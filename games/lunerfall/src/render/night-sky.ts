@@ -25,6 +25,7 @@ const RIDGE_W = 1024;
 const RIDGE_H = 190;
 const RIDGES = [0, 1] as const;
 const GHOST = 0.15;
+const HALOS = [5.4, 2.7] as const;
 const MOONLIGHT = 0xc6_cf_e0;
 
 export interface SkyState {
@@ -140,6 +141,13 @@ export const skylineWork = function* skylineWork(scene: Phaser.Scene, pal: Biome
   }
 };
 
+/** Where a shot hangs the moon, in screen px, and how large. */
+export interface HungMoon {
+  x: number;
+  y: number;
+  size: number;
+}
+
 interface Streak {
   spr: Phaser.GameObjects.Image;
   t: number;
@@ -166,6 +174,8 @@ export class NightSky {
   private flashT = 0;
   private flashIn = 2;
   private last = 0;
+  /** A shot's own moon, in place of the night's. */
+  hung: HungMoon | null = null;
   readonly pinned: Phaser.GameObjects.Image[];
 
   constructor(scene: Phaser.Scene) {
@@ -180,7 +190,7 @@ export class NightSky {
       .setScrollFactor(0)
       .setDepth(-60);
 
-    this.halos = [5.4, 2.7].map((scale, i) =>
+    this.halos = HALOS.map((scale, i) =>
       scene.add
         .image(0, 0, "fx-glow")
         .setScale(scale)
@@ -215,7 +225,7 @@ export class NightSky {
 
     this.moon = scene.add.image(0, 0, MOON).setScrollFactor(0).setDepth(-57);
     this.ghost = scene.add.image(0, 0, MOON).setScrollFactor(0).setDepth(-11);
-    this.pinned = [this.image, this.moon, this.ghost, ...this.halos];
+    this.pinned = [this.image];
 
     for (const layer of RIDGES) {
       this.ridges.push(
@@ -293,21 +303,23 @@ export class NightSky {
     this.stir();
     const dark = Math.round(state.dark * STEPS) / STEPS;
     this.paint(pal, dark, state.blood);
-    const x = Math.round(BASE_W * (0.78 - state.fallen * 0.36));
-    const y = Math.round(MOON_TOP + (MOON_SET - MOON_TOP) * state.fallen ** 1.25);
+    const { size, x, y } = this.hang(state.fallen);
     const tone = state.blood ? 0xe8_54_80 : mix(0xff_ff_ff, MOONLIGHT, dark);
     this.moon
       .setPosition(x, y)
+      .setScale(size)
       .setTint(tone)
       .setAlpha(0.42 + 0.58 * dark);
-    const above = Math.min(1, Math.max(0, (BASE_H * 0.62 - y) / 30));
+    const above = this.hung ? 0 : Math.min(1, Math.max(0, (BASE_H * 0.62 - y) / 30));
     this.ghost
       .setPosition(x, y)
+      .setScale(size)
       .setTint(tone)
       .setAlpha(GHOST * dark * above);
 
     for (const [i, h] of this.halos.entries()) {
       h.setPosition(x, y)
+        .setScale((HALOS[i] ?? 1) * size)
         .setTint(state.blood ? 0xe8_3f_a0 : mix(0xbf_d4_ff, pal.lamp, 0.25))
         .setAlpha((i === 0 ? 0.3 : 0.5) * dark);
     }
@@ -319,6 +331,22 @@ export class NightSky {
       const day = mix(pal.sky[1], pal.sky[0], near ? 0.85 : 0.35);
       r.setTint(mix(day, DARK, dark * (near ? 0.62 : 0.45)));
     }
+  }
+
+  private hang(fallen: number) {
+    const { zoom } = this.image.scene.cameras.main;
+
+    const at = this.hung ?? {
+      size: 1,
+      x: Math.round(BASE_W * (0.78 - fallen * 0.36)),
+      y: Math.round(MOON_TOP + (MOON_SET - MOON_TOP) * fallen ** 1.25),
+    };
+
+    return {
+      size: at.size / zoom,
+      x: (at.x - BASE_W / 2) / zoom + BASE_W / 2,
+      y: (at.y - BASE_H / 2) / zoom + BASE_H / 2,
+    };
   }
 
   private paint(pal: BiomePalette, dark: number, blood: boolean) {

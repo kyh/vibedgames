@@ -23,6 +23,9 @@ export interface ActorPose {
   frame: number;
 }
 
+/** Seconds a slain boss holds together before the last blast takes it apart. */
+export const BOSS_BREAKS = 0.66;
+
 const frames = (clip: string, first: number, last: number, elapsed: number, duration: number) => {
   const progress = Math.max(0, Math.min(1, elapsed / duration));
 
@@ -164,7 +167,7 @@ const bossPose = (state: BossState, t: number, landed: boolean) => {
     }
 
     case "dead": {
-      return full("death", t, 1.1);
+      return full("death", t < BOSS_BREAKS ? t * 0.3 : 0.2 + (t - BOSS_BREAKS) * 3, 1.1);
     }
 
     case "idle": {

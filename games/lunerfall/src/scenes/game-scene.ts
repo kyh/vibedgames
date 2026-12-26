@@ -14,7 +14,6 @@ import { bossKind } from "../data/bosses.ts";
 import { HEROES } from "../data/heroes.ts";
 import type { HeroDef } from "../data/heroes.ts";
 import { RELICS } from "../data/relics.ts";
-import type { RunMods } from "../data/relics.ts";
 import type { Enemy } from "../entities/enemy.ts";
 import { Player } from "../entities/player.ts";
 import { isJsonString, isJsonValue } from "../net/json.ts";
@@ -53,6 +52,7 @@ import { Coach } from "./coach.ts";
 import type { SceneChrome, SceneHooks } from "./scene-hooks.ts";
 import { ScreenFx } from "./screen-fx.ts";
 import { CALL_NIGHT, KNEEL, Siege } from "./siege.ts";
+import type { HungMoon } from "../render/night-sky.ts";
 import { TrailerStaging } from "./trailer-staging.ts";
 import type { TrailerInputs, TrailerStageOpts } from "./trailer-staging.ts";
 import { VersusFlow } from "./versus-flow.ts";
@@ -805,13 +805,15 @@ export class GameScene extends Scene implements SceneHooks {
   }
 
   private tempo(dts: number) {
+    const { tempo } = this.trailer;
+
     if (this.run.slow <= 0 || this.isOnline()) {
-      return 1;
+      return tempo;
     }
 
-    this.run.slow -= dts;
+    this.run.slow -= dts * tempo;
 
-    return SLOW;
+    return SLOW * tempo;
   }
 
   private bossPose() {
@@ -874,7 +876,7 @@ export class GameScene extends Scene implements SceneHooks {
     const { player } = this.seat;
     this.tellApart();
     this.callBack();
-    this.rig.update(dts, player.body, player.drawn, this.interest());
+    this.rig.update(dts * this.trailer.tempo, player.body, player.drawn, this.interest());
     const night = this.director.phase === "night" && this.seat.mode === "coop";
     const boss = night && this.director.bossNight;
     this.setMood(night, boss);
@@ -1547,6 +1549,7 @@ export class GameScene extends Scene implements SceneHooks {
 
   trailerStage(o: TrailerStageOpts) {
     this.trailer.stage(o);
+    this.dark = o.calm === true ? 0 : 1;
   }
 
   trailerZoom(z: number) {
@@ -1558,12 +1561,36 @@ export class GameScene extends Scene implements SceneHooks {
     this.rig.pin = at;
   }
 
-  trailerMoonfall(x: number, y: number) {
-    this.trailer.moonfall(x, y);
+  trailerMoonfall(x: number, y: number, left?: number) {
+    this.trailer.moonfall(x, y, left);
   }
 
   trailerSpawnEnemy(name: EnemyName, x: number, y: number, affixId?: string) {
-    this.trailer.spawnEnemy(name, x, y, affixId);
+    return this.trailer.spawnEnemy(name, x, y, affixId);
+  }
+
+  trailerRift(name: EnemyName, x: number, y: number, left: number) {
+    this.trailer.rift(name, x, y, left);
+  }
+
+  trailerBolt(x: number, y: number, left?: number) {
+    this.trailer.bolt(x, y, left);
+  }
+
+  trailerSummon(x: number, y: number) {
+    this.trailer.summon(x, y);
+  }
+
+  trailerMoon(moon: HungMoon | null) {
+    this.trailer.hang(moon);
+  }
+
+  trailerFell() {
+    this.trailer.fell();
+  }
+
+  trailerPace(tempo: number) {
+    this.trailer.pace(tempo);
   }
 
   trailerSetInput(provider: (() => TrailerInputs) | null) {
@@ -1571,19 +1598,15 @@ export class GameScene extends Scene implements SceneHooks {
   }
 
   trailerTick(steps: number) {
-    this.trailer.tick(steps);
+    for (let i = 0; i < steps; i += 1) {
+      this.trailer.tick(1);
+      const { player } = this.seat;
+      this.rig.update(STEP, player.body, player.drawn, this.interest());
+    }
   }
 
   trailerFreeze(seconds: number) {
     this.trailer.freeze(seconds);
-  }
-
-  trailerMods(m: Partial<RunMods>) {
-    this.trailer.mods(m);
-  }
-
-  trailerBanner(text: string, ms: number) {
-    this.trailer.banner(text, ms);
   }
 
   trailerWorld() {

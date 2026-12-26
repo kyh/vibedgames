@@ -87,6 +87,8 @@ export class BannerHud {
   sub!: Phaser.GameObjects.Text;
   plate!: Phaser.GameObjects.Image;
   private shown = true;
+  /** Says nothing at all, not even what a player must know: for a filmed shot. */
+  quiet = false;
   private span = { bottom: 0, left: 0, right: 0, top: 0 };
   private ink = 1;
   active: BannerEntry | null = null;
@@ -134,6 +136,10 @@ export class BannerHud {
   }
 
   show(text: string, ms: number, kind: BannerKind) {
+    if (this.quiet) {
+      return;
+    }
+
     if (
       kind !== "critical" &&
       kind !== "connecting" &&
@@ -201,6 +207,7 @@ export class BannerHud {
     const y = (row - BASE_H / 2) * pin + BASE_H / 2;
     this.text.setY(y);
     this.sub.setY(y + (this.text.height + 3) * pin);
+    this.back(this.text.alpha);
     this.setShown(this.shown || entry.kind === "critical");
   }
 

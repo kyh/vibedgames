@@ -146,8 +146,10 @@ class SceneFx {
   readonly scorches: SpritePool;
   private readonly labels: LabelFx[] = [];
   private nextLabel = 0;
+  private readonly clock: Phaser.Time.Clock;
 
   constructor(scene: Phaser.Scene) {
+    this.clock = scene.time;
     ensureGlow(scene);
     ensureParticleTextures(scene);
     this.particles = new SpritePool(scene, PARTICLES);
@@ -181,7 +183,7 @@ class SceneFx {
   }
 
   private readonly update = (_time: number, delta: number) => {
-    const ms = Math.max(0, delta);
+    const ms = Math.max(0, delta) * this.clock.timeScale;
     this.particles.update(ms);
     this.scorches.update(ms);
 
@@ -264,7 +266,7 @@ export const clearFx = (scene: Phaser.Scene) => {
   pools.get(scene)?.clear();
 };
 
-const glow = (
+export const glow = (
   scene: Phaser.Scene,
   x: number,
   y: number,

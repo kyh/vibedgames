@@ -30,6 +30,7 @@ import type { SeatState } from "../state/seat-state.ts";
 import {
   debris,
   explosion,
+  glow,
   groundShock,
   hitBurst,
   hitSpark,
@@ -62,7 +63,7 @@ const SIGHT_Y = 128;
 const SIGHT_IN = 10;
 
 /** The blow a falling boss goes out on. */
-export const LAST_CRACK = 4;
+export const LAST_CRACK = 3;
 
 const SURGE_CLIMB = 20;
 const SURGE_FALL = 260;
@@ -253,6 +254,11 @@ export class Combat {
     );
   }
 
+  /** Nobody in the crowd starts an attack for this long. */
+  truce(seconds: number) {
+    this.held = seconds;
+  }
+
   /** Move the crowd, handing out turns to attack to those the target can see. */
   stepEnemies(dt: number) {
     this.held = Math.max(0, this.held - dt);
@@ -384,7 +390,6 @@ export class Combat {
     this.run.slow = 1.1;
     this.siege.hush();
     this.run.score += 120 * this.director.biome;
-    this.siege.scatter(x, y - 20, 24, 2);
     this.banners.show(`${boss.body.kind.name} SLAIN`, 1800, "payoff");
   }
 
@@ -393,8 +398,12 @@ export class Combat {
     this.run.bossDeadT += dt;
     const now = Math.floor(this.run.bossDeadT / 0.22);
 
-    if (now !== before && this.run.bossDeadT < 1.08) {
+    if (now !== before && now <= LAST_CRACK) {
       this.bossCrackFx(boss.body.x, boss.body.y, now, boss.body.kind.tint);
+
+      if (now === LAST_CRACK) {
+        this.siege.scatter(boss.body.x, boss.body.y - 20, 24, 2);
+      }
     }
   }
 
@@ -407,7 +416,10 @@ export class Combat {
       soulBurst(this.scene, x, y - 30, 0xff_ff_ff);
       impactRing(this.scene, x, y - 18, tint, 130);
       impactRing(this.scene, x, y - 18, 0xff_ff_ff, 84);
-      debris(this.scene, x, y - 20, tint, 26);
+      glow(this.scene, x, y - 24, 0xff_ff_ff, 5, 220);
+      debris(this.scene, x, y - 24, tint, 26);
+      debris(this.scene, x, y - 24, 0xff_ff_ff, 16);
+      debris(this.scene, x, y - 44, 0xff_d1_5c, 14);
       sfx.nova("essential");
       this.hooks.shake(0.9);
 

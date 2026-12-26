@@ -144,6 +144,10 @@ export class WorldBuilder {
       e.destroy();
     }
 
+    for (const m of this.room.moonfalls) {
+      m.mark?.destroy();
+    }
+
     const loose = [
       this.room.arrows,
       this.room.shots,
@@ -317,6 +321,15 @@ export class WorldBuilder {
     for (const t of this.parallax?.objects ?? []) {
       if (t.name === FG_TREE_NAME) {
         t.destroy();
+      }
+    }
+  }
+
+  /** Leave nothing but the far ridge between the shot and the moon. */
+  clearTrees() {
+    for (const o of this.parallax?.objects ?? []) {
+      if (o.type === "Image") {
+        o.destroy();
       }
     }
   }

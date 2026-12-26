@@ -12,7 +12,8 @@ import type { Boss } from "../entities/boss.ts";
 import { Enemy } from "../entities/enemy.ts";
 import type { Player } from "../entities/player.ts";
 import type { NetVersus } from "../net/snapshot.ts";
-import { FALL_TIME } from "../render/drops.ts";
+import { BOLT_TIME, FALL_TIME } from "../render/drops.ts";
+import type { HungMoon } from "../render/night-sky.ts";
 import type { RoomState } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
@@ -30,6 +31,8 @@ import type { SceneChrome, SceneHooks } from "./scene-hooks.ts";
 import type { Siege } from "./siege.ts";
 import { affixOf, applyAffix } from "./world-builder.ts";
 import type { WorldBuilder } from "./world-builder.ts";
+
+const COMBO_HELD = 6;
 
 export interface TrailerStagingDeps {
   scene: Scene;
@@ -68,6 +71,8 @@ export class TrailerStaging {
     { sx: number; sy: number; x: number; y: number }
   >();
   pinScale = 1;
+  /** How fast the shot runs: below 1 is real slow motion, more frames of the same fight. */
+  tempo = 1;
 
   constructor(deps: TrailerStagingDeps) {
     this.scene = deps.scene;
@@ -98,6 +103,7 @@ export class TrailerStaging {
       reseed(o.seed);
     }
 
+    this.pace(1);
     this.reset(o);
 
     if (o.versus === true) {
@@ -106,7 +112,9 @@ export class TrailerStaging {
       this.stageNight(o);
     }
 
-    if (o.fgTrees === false) {
+    if (o.trees === "none") {
+      this.builder.clearTrees();
+    } else if (o.trees !== "all") {
       this.builder.dropForegroundTrees();
     }
 
@@ -136,9 +144,10 @@ export class TrailerStaging {
     this.run.hearts = o.hearts ?? this.run.maxHearts;
     this.run.gold = o.gold ?? 0;
     this.run.score = o.score ?? 0;
-    this.run.combo = 0;
-    this.run.comboT = 0;
+    this.run.combo = o.combo ?? 0;
+    this.run.comboT = o.combo === undefined ? 0 : COMBO_HELD;
     this.combat.lastCrit = false;
+    this.combat.truce(o.truce ?? 0);
     this.scene.tweens.killTweensOf(this.chrome.comboText);
     this.chrome.comboText.setAlpha(0);
     this.run.downed = null;
@@ -195,7 +204,13 @@ export class TrailerStaging {
       this.seat.remote = this.hooks.spawnPlayer(HEROES[o.hero2], g, 0, 0);
     }
 
-    this.builder.build(o.seed ?? 1);
+    this.builder.build(o.map ?? o.seed ?? 1);
+    this.builder.setOmen(o.omen ?? "none");
+    this.builder.sky.hung = o.moon ?? null;
+
+    if (o.beaconAt) {
+      this.siege.setBeacon(o.beaconAt);
+    }
 
     if (o.calm === true) {
       this.siege.openShrine();
@@ -207,10 +222,19 @@ export class TrailerStaging {
     }
   }
 
+  /** Slow or restore the whole scene: the fight, its effects and its sprites together. */
+  pace(tempo: number) {
+    this.tempo = tempo;
+    this.scene.tweens.timeScale = tempo;
+    this.scene.time.timeScale = tempo;
+    this.scene.anims.globalTimeScale = tempo;
+  }
+
   private dress(hud: TrailerHudOpts) {
     this.chrome.host.root.setVisible(this.seat.mode === "versus" && (hud.hearts ?? false));
     this.chrome.guest.root.setVisible(this.seat.mode === "versus" && (hud.hearts ?? false));
     this.banners.setShown(hud.banner ?? false);
+    this.banners.quiet = hud.banner !== true;
     this.chrome.comboText.setVisible(hud.combo ?? false);
 
     const parts: HudParts = {
@@ -276,6 +300,40 @@ export class TrailerStaging {
     }
 
     this.room.enemies.push(e);
+
+    return e;
+  }
+
+  /** Open the ground for one more of them, on the game's own telegraph. */
+  rift(name: EnemyName, x: number, y: number, left: number) {
+    this.siege.openRift({ affix: null, name, x, y }, left);
+  }
+
+  /** Lightning marked for a spot. */
+  bolt(x: number, y: number, left = BOLT_TIME) {
+    this.siege.callBolt({ x, y }, left);
+  }
+
+  /** The boss's own entrance, roar and all. */
+  summon(x: number, y: number) {
+    const { biome } = this.director;
+    this.builder.dropBoss();
+    this.room.boss = this.builder.bossView(x, y, biome);
+    this.room.bossAnnounced = false;
+    this.siege.announceBoss(biome, x, y);
+  }
+
+  /** Hang the moon where a shot wants it, or give it back to the night. */
+  hang(moon: HungMoon | null) {
+    this.builder.sky.hung = moon;
+  }
+
+  /** Put the staged second hero down, for someone to bring back. */
+  fell() {
+    if (this.seat.remote) {
+      this.lastStand.enter(this.seat.remote);
+      this.run.freeze = 9999;
+    }
   }
 
   /** Scripted input source: sampled once per frame in place of the keyboard
@@ -285,8 +343,8 @@ export class TrailerStaging {
   }
 
   /** Bring a piece of the moon down on a spot, on the game's own telegraph. */
-  moonfall(x: number, y: number) {
-    this.siege.addMoonfall({ fall: "relic", landed: false, left: FALL_TIME, x, y });
+  moonfall(x: number, y: number, left = FALL_TIME) {
+    this.siege.addMoonfall({ fall: "relic", landed: false, left, x, y });
   }
 
   /** Advance the sim by n fixed steps while the screen is black — pre-rolls
@@ -320,16 +378,6 @@ export class TrailerStaging {
   /** Freeze (seconds — the existing hitstop clock) or unfreeze (0) the sim. */
   freeze(seconds: number) {
     this.run.freeze = seconds;
-  }
-
-  /** Mid-shot mod tweak (e.g. arm 100% ward once a last stand is staged). */
-  mods(m: Partial<RunMods>) {
-    Object.assign(this.run.mods, m);
-  }
-
-  /** Fire the game's own centre banner (visible only if the shot's HUD opts in). */
-  banner(text: string, ms: number) {
-    this.banners.show(text, ms, "critical");
   }
 
   /** Live handles for choreography: steering reads positions, boss direction
@@ -375,7 +423,17 @@ export interface TrailerStageOpts {
   calm?: boolean;
   /** Default true: nothing spawns but what the shot places. */
   quiet?: boolean;
+  /** Seconds the crowd closes in before anyone swings. */
+  truce?: number;
   bossAt?: { x: number; y: number };
+  /** The vigil's beacon, and how far lit it already is. */
+  beaconAt?: { x: number; y: number; fill: number };
+  /** A moon hung for the shot instead of the night's own. */
+  moon?: HungMoon;
+  /** Kills already strung together. */
+  combo?: number;
+  /** Which map, when the shot wants another seed for its luck. */
+  map?: number;
   /** Raises the map and seeds the gameplay RNG, for repeatable shots. */
   seed?: number;
   mods?: Partial<RunMods>;
@@ -384,9 +442,8 @@ export interface TrailerStageOpts {
   score?: number;
   /** Pre-owned relic ids: narrows shrine and cache offers deterministically. */
   ownedRelics?: readonly string[];
-  /** Draw the in-front parallax tree layer (default true). false for combat
-   * shots, where a foreground trunk otherwise occludes the fight. */
-  fgTrees?: boolean;
+  /** Which trees stand in the shot. By default all but the ones in front, whose trunks hide a fight. */
+  trees?: "all" | "behind" | "none";
   playerAt?: { x: number; y: number };
   player2At?: { x: number; y: number };
   hud?: TrailerHudOpts;
