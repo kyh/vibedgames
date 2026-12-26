@@ -76,6 +76,10 @@ const runBatchRemotely = async (file: string) => {
     { cwd: web, stdio: "inherit" },
   );
 
+  if (result.error) {
+    throw result.error;
+  }
+
   return result.status ?? 1;
 };
 
