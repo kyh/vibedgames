@@ -33,6 +33,17 @@ pnpm dev:web                           # http://localhost:5173
 
 Liveness: `curl -s -o /dev/null -w '%{http_code}' localhost:5173/auth/login` → `200`. (`/` answers `307` — it redirects to a featured game — so don't use it as a health check.)
 
+## Cloud sessions
+
+The same text in every kyh repo: change it in `kyh/init` first, then copy it out.
+
+A Claude Code cloud session, on this repo alone or on several in a project thread, is set up by the
+"kyh" cloud environment's setup script. It installs dependencies, writes `.env` from each
+`.env.example` with fresh secrets, adds the user Postgres runs as (sessions run as root) and links
+the Vercel Blob stores, with no real key in the session. It starts no process, so carry on from the
+quickstart as on a laptop. Anything else a cloud session needs goes in that script: a `SessionStart`
+hook doesn't run in project threads.
+
 ## Environment
 
 One file, two consumers. Everything lives in the repo-root `.env`; template is `.env.example`.
@@ -191,9 +202,9 @@ ln -s "$PWD/skills/<name>" ~/.claude/skills/<name>
 
 Do **not** bulk-link them: `~/.claude/skills/` is the global namespace shared with `~/.agents/skills`, and a link shadows any same-named skill already there. Some tools still need runtime deps in the target project (`vg check canvas` and `net` want `playwright`; without it `canvas` runs hosted against the build). The `vg asset` Python tools run on Pyodide bundled into the CLI (uv on PATH is a faster path), and `vg asset render-model` falls back to the hosted `render-model` recipe.
 
-## Claude Code on the web (remote sessions)
+## The CLI in a cloud session
 
-A fresh remote clone resolves `.claude/skills/` automatically (the symlinks are committed), but `node_modules` and the `vg` CLI are not present and `vg` is not on PATH. Most sessions only need `pnpm install`; for end-to-end CLI testing (`vg deploy`/`generate`/`whoami`) run `pnpm install && pnpm dogfood` (see Dogfooding above). To reach the backend you also need:
+A cloud session (see Cloud sessions) starts without `vg` on PATH. For end-to-end CLI testing (`vg deploy`/`generate`/`whoami`) run `pnpm dogfood` (see Dogfooding above). To reach the backend you also need:
 
 - **Auth:** `VG_TOKEN` set as an environment secret (an API key from Settings: `vg login` needs a person at a browser, and its access token lasts an hour). `VG_API_URL` defaults to prod; override for local/staging. `vg playtest run` needs only these — the decision model's key lives on the server.
 - **Network:** egress allowed to `registry.npmjs.org` and the target API host.

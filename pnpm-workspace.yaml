@@ -43,6 +43,9 @@ linkWorkspacePackages: true
 # package.json says `warn` so npm and npx keep working on another Node; pnpm downloads the pinned one.
 runtimeOnFail: download
 
+# A script installs first when node_modules is missing or behind the lockfile.
+verifyDepsBeforeRun: install
+
 publicHoistPattern:
   - "@cloudflare/workers-types"
 allowBuilds:
