@@ -1,7 +1,7 @@
 # Drawn styles in three.js: the shared part
 
-Cel, comic, print, pixel, neon, one-bit and retro are one module and seven lists
-of settings. The shaders that read a list never change: a new style is a new
+Cel, low-poly, comic, print, pixel, neon, one-bit and retro are one module and
+eight lists of settings. The shaders that read a list never change: a new style is a new
 list. This file is the wiring, the order to tune in, the cost and the traps. The
 list, and what is particular to a style, is in that style's own file.
 

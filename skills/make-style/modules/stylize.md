@@ -51,6 +51,10 @@ export interface Shading {
   bands: number;
   /** What a surface's colour is multiplied by in shadow. Shift the hue, don't only darken. */
   shade: ColorRepresentation;
+  /** Light every triangle as one flat face. The models have to be low-poly already. */
+  facets?: boolean;
+  /** 0–1: how far faces in shadow still differ by the way they turn. */
+  fill?: number;
   /** Print dots in place of the middle tones: their spacing in pixels at 1080p. */
   dots?: number;
   /** Pull every surface toward one colour, 0–1. */
@@ -136,6 +140,8 @@ export interface Liquid {
   };
   /** 0–1: shade each cell on its own, like slabs. */
   slabs?: number;
+  /** Folded into flat triangles, each this many metres. `tilt` 0–1 is how rough it is. */
+  facets?: { size: number; tilt: number };
   /** Ink stripes that follow a slow swell. */
   contours?: { color: ColorRepresentation; spacing: number };
   /** Rock, snow or weed that floats on top. The lines cut through it. */
@@ -219,7 +225,7 @@ uniform vec4 uDrawWash;  // colour, amount
 uniform vec3 uDrawShade;
 uniform vec2 uDrawEdge;  // shine, rim
 uniform vec4 uDrawGrid;  // colour * glow, size
-uniform float uDrawScale, uDrawKey;
+uniform float uDrawScale, uDrawKey, uDrawFill;
 varying vec3 vDrawWorld;
 `;
 
@@ -234,7 +240,11 @@ const DRAWN_LIGHT = /* glsl */ `
   vec3 light = reflectedLight.directDiffuse * PI * uDrawKey;
   float key = max(light.r, max(light.g, light.b));
   vec3 hue = light / max(key, 0.0001);
-  float tone = pow(clamp(key, 0.0, 1.0), 0.6);
+  #ifdef DRAW_FACETS
+    float tone = clamp(key, 0.0, 1.0); // the step from face to face is the drawing: keep all of it
+  #else
+    float tone = pow(clamp(key, 0.0, 1.0), 0.6);
+  #endif
   float lit;
   if (uDrawTone.x < 1.5) {
     lit = 1.0;
@@ -252,8 +262,11 @@ const DRAWN_LIGHT = /* glsl */ `
     float soft = 1.4 / (uDrawTone.y * uDrawScale);
     lit = smoothstep(ink - soft, ink + soft, far);
   }
+  // In shadow the sky is the light: faces turned up or to one side get more of it.
+  float open = dot(inverseTransformDirection(normal, viewMatrix), vec3(0.42, 0.80, 0.42));
+  vec3 shade = uDrawShade * (1.0 + uDrawFill * 0.6 * open);
   // Extra light, such as a muzzle flash, lifts the tone it lands on.
-  vec3 color = drawAlbedo * mix(uDrawShade, hue * max(1.0, min(key, 1.6)), lit);
+  vec3 color = drawAlbedo * mix(shade, hue * max(1.0, min(key, 1.6)), lit);
   vec3 toEye = normalize(vViewPosition);
   #if NUM_DIR_LIGHTS > 0
     float shine = dot(normal, normalize(directionalLights[0].direction + toEye));
@@ -276,6 +289,7 @@ const screenScale = uniform(1);
 
 interface DrawnUniforms {
   uDrawEdge: { value: number[] };
+  uDrawFill: { value: number };
   uDrawGrid: { value: number[] };
   uDrawKey: { value: number };
   uDrawScale: { value: number };
@@ -311,6 +325,7 @@ export const makeDrawn = <M extends Lit>(material: M, look: Shading, extra: Draw
   const grid = new Color(extra.grid?.color ?? 0).multiplyScalar(extra.grid?.glow ?? 1);
   const next: DrawnUniforms = {
     uDrawEdge: uniform([extra.shine ?? 0, extra.rim ?? 0]),
+    uDrawFill: uniform(look.fill ?? 0),
     uDrawKey: sunKey,
     uDrawGrid: uniform([...grid.toArray(), extra.grid?.size ?? 0]),
     uDrawScale: screenScale,
@@ -321,6 +336,7 @@ export const makeDrawn = <M extends Lit>(material: M, look: Shading, extra: Draw
   const u = drawnUniforms.get(material) ?? next;
   drawnUniforms.set(material, u);
   u.uDrawEdge.value = next.uDrawEdge.value;
+  u.uDrawFill.value = next.uDrawFill.value;
   u.uDrawGrid.value = next.uDrawGrid.value;
   u.uDrawShade.value = next.uDrawShade.value;
   u.uDrawTone.value = next.uDrawTone.value;
@@ -370,6 +386,10 @@ export const makeDrawn = <M extends Lit>(material: M, look: Shading, extra: Draw
       )
       .replace("#include <color_fragment>", DRAWN_ALBEDO)
       .replace("#include <opaque_fragment>", DRAWN_LIGHT);
+    if (look.facets) {
+      shader.vertexShader = `#define FLAT_SHADED\n${shader.vertexShader}`;
+      shader.fragmentShader = `#define FLAT_SHADED\n#define DRAW_FACETS\n${shader.fragmentShader}`;
+    }
     if (material instanceof MeshToonMaterial) {
       // Its own ramp never goes below 0.7, which would leave no shadow side.
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -384,7 +404,7 @@ export const makeDrawn = <M extends Lit>(material: M, look: Shading, extra: Draw
       );
     }
   };
-  material.customProgramCacheKey = () => `drawn:${snap}:${original.key}`;
+  material.customProgramCacheKey = () => `drawn:${snap}:${look.facets ? 1 : 0}:${original.key}`;
   material.needsUpdate = true;
   return material;
 };
@@ -484,7 +504,7 @@ export const makeLiquid = (
   look: Liquid,
   { horizon, toSun }: { horizon: ColorRepresentation; toSun: Vector3 },
 ) => {
-  const { contours, cover, edge, lines, sparks } = look;
+  const { contours, cover, edge, facets, lines, sparks } = look;
   const glowing = (part?: { color: ColorRepresentation; glow?: number }) =>
     new Color(part?.color ?? 0).multiplyScalar(part?.glow ?? 1);
   const material = new ShaderMaterial({
@@ -501,6 +521,7 @@ export const makeLiquid = (
         uDeep: uniform(new Color(look.deep)),
         uEdge: uniform(glowing(edge)),
         uEdgeShape: uniform([edge?.width ?? 0, edge?.laps ?? 0]),
+        uFacet: uniform([facets?.size ?? 0, facets?.tilt ?? 0]),
         uFlow: uniform([look.flow, look.slabs ?? 0, contours?.spacing ?? 0]),
         uHorizon: uniform(new Color(horizon)),
         uLine: uniform(glowing(lines)),
@@ -533,7 +554,7 @@ export const makeLiquid = (
       varying vec3 vWorld;
       uniform float uTime;
       uniform sampler2D uShore;
-      uniform vec2 uScreen, uEdgeShape, uLineMore;
+      uniform vec2 uScreen, uEdgeShape, uLineMore, uFacet;
       uniform mat4 uFromClip;
       uniform vec3 uShallow, uDeep, uLine, uUnder, uContour, uCover, uEdge, uSparks, uHorizon, uToSun;
       uniform vec3 uFlow, uCoverShape;
@@ -569,6 +590,19 @@ export const makeLiquid = (
         return patches < 0.02 ? 0.0 : stroke(net(wander(p, t), t).z, width * patches) * smoothstep(0.02, 0.1, patches) * seen;
       }
 
+      // One flat tone for the triangle a point is in, from a swell sampled at its corners.
+      float facet(vec2 p, float t) {
+        vec2 q = vec2(p.x - p.y * 0.57735, p.y * 1.1547), g = floor(q), f = q - g;
+        bool low = f.x + f.y < 1.0;
+        vec2 a = low ? g : g + 1.0, b = g + vec2(1.0, 0.0), c = g + vec2(0.0, 1.0);
+        float ha = noise(a * 0.71 + t), hb = noise(b * 0.71 + t), hc = noise(c * 0.71 + t);
+        vec2 slope = low ? vec2(hb - ha, hc - ha) : vec2(ha - hc, ha - hb);
+        slope = vec2(slope.x, 0.57735 * slope.x * -1.0 + 1.1547 * slope.y);
+        float px = max(length(dFdx(p)), length(dFdy(p)));
+        // Far off, triangles are smaller than pixels. Leave the calm colour.
+        return dot(-slope, normalize(uToSun.xz + 1e-4)) * (1.0 - smoothstep(0.25, 0.9, px));
+      }
+
       void main() {
         float t = uTime * uFlow.x;
         vec3 ray = normalize(vWorld - cameraPosition);
@@ -591,6 +625,8 @@ export const makeLiquid = (
           float thick = 0.10 + 0.32 * noise(at * vec2(0.4, 1.1) + 9.0);
           color = mix(color, uContour, stroke(abs(fract(level) - 0.5), thick * 0.5) * (1.0 - smoothstep(0.05, 0.25, fwidth(level))));
         }
+
+        if (uFacet.x > 0.0) color *= 1.0 + uFacet.y * facet(vWorld.xz / uFacet.x, t);
 
         float line = 0.0;
         if (uLineShape.x > 0.0) {

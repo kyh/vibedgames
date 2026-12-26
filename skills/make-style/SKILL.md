@@ -1,6 +1,6 @@
 ---
 name: make-style
-description: 'Give any game a whole visual style, and know which styles there are: realistic or photorealistic, cel-shaded or toon, comic with ink and print dots, woodblock print (ukiyo-e), pixelated, synthwave neon, 1-bit dither, PS1 retro, plus drawn water, lava, ice, swamp and glowing water. For three.js, Phaser and other engines, new games and existing ones. Use when the person says "make it realistic", "next-gen graphics", "make it cel-shaded", anime, cartoon, comic, neon, low-res or "like" another game, asks what styles they could have, or the scene looks like default three.js.'
+description: 'Give any game a whole visual style, and know which styles there are: realistic or photorealistic, cel-shaded or toon, low-poly, comic with ink and print dots, woodblock print (ukiyo-e), pixelated, synthwave neon, 1-bit dither, PS1 retro, plus drawn water, lava, ice, swamp and glowing water. For three.js, Phaser and other engines, new games and existing ones. Use when the person says "make it realistic", "next-gen graphics", "make it cel-shaded", anime, cartoon, low-poly, comic, neon, low-res or "like" another game, asks what styles they could have, or the scene looks like default three.js.'
 ---
 
 # Make a style
@@ -28,6 +28,7 @@ what the game is, say which and why, and show it: it takes one word to change.
 | ------------------------------------ | ------------------------------------------------------ | --------------------------------------------- | ----------------------------------------------------------------- |
 | [Realistic](references/realistic.md) | Rough, worn surfaces under real sun, sky and haze      | Driving, survival, shooters, a place to be in | The most work, and the only one that shows up a bad model         |
 | [Cel](references/cel.md)             | Two flat tones, thin ink, foam drawn on the water      | Adventure, platformers, anything bright       | Give it the game's own colours or it looks stock                  |
+| [Low-poly](references/low-poly.md)   | Few flat triangles, soft light, no lines or textures   | Cosy, exploration, racing, strategy           | Needs models with few triangles, not only a setting               |
 | [Comic](references/comic.md)         | Thick ink, shadows made of dots, banded sunset         | Brawlers, shooters, superheroes               | Dots stay on the screen while things move, so keep them small     |
 | [Print](references/print.md)         | Woodblock: few inks, contour waves, paper grain        | Calm, strategy, sailing, folklore             | Low contrast by nature. The hero needs the one red                |
 | [Pixel](references/pixel.md)         | 3D drawn at 216 rows in 32 colours                     | Retro action, top-down, dioramas              | Needs a palette made from this game                               |
@@ -63,7 +64,7 @@ same frame in both, and let the person choose from pictures.
 Read the style's file. **What makes it** is the style; the code is one way to get
 there. Which way depends on the game:
 
-- **three.js, a drawn style**: the seven share one module,
+- **three.js, a drawn style**: all eight share one module,
   [stylize.md](modules/stylize.md). Read [drawn.md](references/drawn.md) for the
   wiring and the tuning order, then the style's settings.
 - **three.js, realistic**: twelve passes in a fixed order, each captured before the

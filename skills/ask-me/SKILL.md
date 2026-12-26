@@ -70,7 +70,7 @@ anything already answered; drill deeper wherever an answer is vague.
    important) what's explicitly OUT? Push back hard here; the first version
    should be playable end-to-end in one sitting of work.
 9. **Art direction.** Offer styles by name from `make-style` §1: realistic, cel,
-   comic, print, pixel, neon, one-bit or retro, narrowed to the three that suit the
+   low-poly, comic, print, pixel, neon, one-bit or retro, narrowed to the three that suit the
    hook. Then the place and the hour ("salt desert, low sun"). Generated assets
    are cheap (`vg generate`), so ask for vibe and references, not asset lists.
    If they can't picture the choice, generate one image of the same scene in each
@@ -104,7 +104,7 @@ anything already answered; drill deeper wherever an answer is vague.
 | Movement         | A few button moves, context moves (wall jump, slide), chained moves                          | `game-feel` (Movement depth)            |
 | Camera           | Locked, camera window, look-ahead, camera zones                                              | `game-feel` (Camera)                    |
 | Reason to return | Collections, social presence, daily rhythm, visible growth, replayability, prestige          | `game-balance` (Reasons to come back)   |
-| Art style        | Realistic, cel, comic, print, pixel, neon, one-bit, retro                                    | `make-style` §1, then the style's file  |
+| Art style        | Realistic, cel, low-poly, comic, print, pixel, neon, one-bit, retro                          | `make-style` §1, then the style's file  |
 | 2D pixel mood    | Cozy, moody, misty, crisp, retro, lush, pastel                                               | `pixel-look` §1                         |
 | How art is made  | Pixel sprites, drawn vector shapes, generated 3D models, models built in Blender             | `pixel-art`, `vector-art`, `blender`    |
 | Playing together | Solo, quick match, room list, private link                                                   | `multiplayer` (Quick match)             |
