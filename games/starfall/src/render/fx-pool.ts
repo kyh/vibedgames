@@ -3,6 +3,7 @@ import { BlendModes } from "phaser";
 
 import type { Vec } from "../shared/constants.ts";
 import { BattleFx, REDUCED_MOTION } from "./battle-fx.ts";
+import { RockFx } from "./rock-fx.ts";
 
 export type FxImportance = "common" | "important";
 
@@ -115,6 +116,7 @@ interface BossCue {
 
 export class FxPool {
   readonly battle: BattleFx;
+  readonly rock: RockFx;
   private readonly scene: Phaser.Scene;
   private readonly sparkAdd: Phaser.GameObjects.Particles.ParticleEmitter;
   private readonly debrisNormal: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -131,6 +133,7 @@ export class FxPool {
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
     this.battle = new BattleFx(scene);
+    this.rock = new RockFx(scene);
     this.sparkAdd = scene.add.particles(0, 0, "spark", {
       alpha: { end: 0, start: 1 },
       angle: { max: 360, min: 0 },
@@ -169,6 +172,7 @@ export class FxPool {
 
   reset() {
     this.battle.reset();
+    this.rock.reset();
     this.shatters.length = 0;
     this.rings.length = 0;
     this.converges.length = 0;
@@ -370,6 +374,7 @@ export class FxPool {
   /** Redraw all pooled stroke FX. Call once per frame. */
   update(dt: number, now: number) {
     this.battle.update(now);
+    this.rock.update(dt, now);
     const sg = this.shatterGfx;
     sg.clear();
     this.shatters = this.shatters.filter((g) => now - g.bornAt < SHATTER_LIFE_MS);

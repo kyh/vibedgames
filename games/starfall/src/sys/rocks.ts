@@ -4,6 +4,7 @@ import type { PeerRoster } from "../net/peer-roster.ts";
 import { asWireRecord, wireNum, wireStr } from "../net/wire-read.ts";
 import type { WireRecord, WireValue } from "../net/wire-read.ts";
 import type { FxPool } from "../render/fx-pool.ts";
+import type { TraumaCamera } from "../render/trauma-camera.ts";
 import { now as simNow } from "../shared/clock.ts";
 import { MAGNET_RANGE, SALVAGE_MULT } from "../shared/constants.ts";
 import type { SharedState, Vec } from "../shared/constants.ts";
@@ -15,8 +16,9 @@ import {
   ORE_LUMEN,
   ORE_SCOOP_R,
   Terrain,
+  nodeSpot,
 } from "../shared/terrain.ts";
-import type { LooseOre } from "../shared/terrain.ts";
+import type { CutResult, LooseOre } from "../shared/terrain.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Progression } from "./progression.ts";
@@ -49,6 +51,8 @@ const GLOW_R = 1100;
 const HOT_MS = 420;
 const MAX_HOT = 40;
 const FLIGHT_MS = 240;
+const SLIVER_R = 10;
+const SPARK_TINT = 0xff_c4_84;
 
 interface OreSpec {
   name: string;
@@ -96,6 +100,7 @@ export interface RocksDeps {
   pilot: Pilot;
   fx: FxPool;
   progress: Progression;
+  trauma: TraumaCamera;
 }
 
 const intList = (v: WireValue | undefined, cap: number) => {
@@ -171,6 +176,8 @@ export class Rocks {
 
   private chipAt = 0;
 
+  private breakAt = 0;
+
   private scoopStreak = 0;
 
   private readonly world: SharedState;
@@ -185,6 +192,8 @@ export class Rocks {
 
   private readonly progress: Progression;
 
+  private readonly trauma: TraumaCamera;
+
   constructor(deps: RocksDeps) {
     this.world = deps.world;
     this.link = deps.link;
@@ -192,6 +201,7 @@ export class Rocks {
     this.pilot = deps.pilot;
     this.fx = deps.fx;
     this.progress = deps.progress;
+    this.trauma = deps.trauma;
   }
 
   /** A run rebuilt from nothing: the next frame builds its rock anew. */
@@ -347,10 +357,10 @@ export class Rocks {
       const x = cuts[i] ?? 0;
       const y = cuts[i + 1] ?? 0;
       const r = Math.min(CUT_RADIUS_MAX, cuts[i + 2] ?? 0);
-      const { removed } = this.terrain.cut(x, y, r, Math.min(CUT_POWER_MAX, cuts[i + 3] ?? 0), now);
+      const got = this.terrain.cut(x, y, r, Math.min(CUT_POWER_MAX, cuts[i + 3] ?? 0), now);
 
-      if (removed > 0) {
-        this.chips(x, y, r, removed, now, false);
+      if (got.removed > 0) {
+        this.chips(x, y, r, got, now, false);
       }
     }
   }
@@ -361,25 +371,38 @@ export class Rocks {
       return 0;
     }
 
-    const op = [Math.round(x), Math.round(y), Math.round(radius), Math.round(power)] as const;
-    const { removed } = this.terrain.cut(...op, now);
+    const got = this.wear(x, y, radius, power, now);
 
-    if (removed > 0) {
-      if (!this.link.offline) {
-        this.cuts.push(...op);
-
-        if (this.cuts.length > MAX_UNSENT * 4) {
-          this.cuts.splice(0, 4);
-        }
+    if (got.broke.length > 0) {
+      for (const idx of this.terrain.slivers(x, y, radius)) {
+        const at = nodeSpot(idx);
+        got.broke.push(...this.wear(at.x, at.y, SLIVER_R, CUT_POWER_MAX, now).broke);
       }
-
-      this.chips(op[0], op[1], op[2], removed, now, mine);
     }
 
-    return removed;
+    if (got.removed > 0) {
+      this.chips(x, y, radius, got, now, mine);
+    }
+
+    return got.removed;
   }
 
-  private chips(x: number, y: number, r: number, removed: number, now: number, mine: boolean) {
+  private wear(x: number, y: number, radius: number, power: number, now: number) {
+    const op = [Math.round(x), Math.round(y), Math.round(radius), Math.round(power)] as const;
+    const got = this.terrain.cut(...op, now);
+
+    if (got.removed > 0 && !this.link.offline) {
+      this.cuts.push(...op);
+
+      if (this.cuts.length > MAX_UNSENT * 4) {
+        this.cuts.splice(0, 4);
+      }
+    }
+
+    return got;
+  }
+
+  private chips(x: number, y: number, r: number, got: CutResult, now: number, mine: boolean) {
     if (mine || this.near(x, y, GLOW_R)) {
       this.hot.push({ at: now, r: r + 14, x, y });
     }
@@ -388,23 +411,41 @@ export class Rocks {
       this.hot.shift();
     }
 
-    const n = Math.min(mine ? 10 : 5, 2 + Math.round(removed / 26));
     const out = this.terrain.normal(x, y);
     const aim = out ? (Math.atan2(out.y, out.x) * 180) / Math.PI : 0;
-    const spread = out ? 75 : 180;
-    this.fx.debris(x, y, n, 0x9f_b4_cc, {
+    const spread = out ? 65 : 180;
+    this.fx.sparks(x, y, Math.min(mine ? 7 : 3, 2 + Math.round(got.removed / 40)), SPARK_TINT, {
       angleMax: aim + spread,
       angleMin: aim - spread,
-      lifeMax: 620,
-      lifeMin: 280,
-      speedMax: 190,
-      speedMin: 50,
+      lifeMax: 300,
+      lifeMin: 120,
+      scale: 0.5,
+      speedMax: 320,
+      speedMin: 90,
     });
+    this.fx.rock.hit({
+      broke: got.broke.map((idx) => nodeSpot(idx)),
+      out,
+      radius: r,
+      x,
+      y,
+    });
+    const broken = got.broke.length;
 
-    if (now - this.chipAt > 45 && this.near(x, y, 700)) {
+    if (mine && broken > 0) {
+      this.trauma.add(Math.min(0.12, broken * 0.012));
+    }
+
+    if (broken > 2 && now - this.breakAt > 90 && this.near(x, y, 800)) {
+      this.breakAt = now;
+      sfx.play("rock_break", {
+        gain: (mine ? 0.7 : 0.35) * Math.min(1, 0.45 + broken / 24),
+        rate: (broken > 14 ? 0.7 : 1) * (0.88 + Math.random() * 0.24),
+      });
+    } else if (now - this.chipAt > 45 && this.near(x, y, 700)) {
       this.chipAt = now;
       sfx.play("rock_chip", {
-        gain: (mine ? 0.55 : 0.25) * Math.min(1, 0.5 + removed / 260),
+        gain: (mine ? 0.55 : 0.25) * Math.min(1, 0.5 + got.removed / 260),
         rate: (r > 60 ? 0.65 : 1) * (0.85 + Math.random() * 0.3),
       });
     }

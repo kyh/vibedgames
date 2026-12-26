@@ -355,7 +355,7 @@ export class GameScene extends Scene {
       pilot,
       trauma,
     });
-    this.rocks = new Rocks({ fx, link, pilot, progress: this.progress, roster, world });
+    this.rocks = new Rocks({ fx, link, pilot, progress: this.progress, roster, trauma, world });
     this.terrainView = new TerrainView(this, this.rocks);
     this.ai = new EnemyAi({ rocks: this.rocks, world });
     this.hostCombat = new HostCombat({

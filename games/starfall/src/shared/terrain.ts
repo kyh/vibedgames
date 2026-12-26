@@ -45,6 +45,8 @@ const DEPTH_PER_PX = 0.7;
 const TRACE_STEP = 7;
 const BARREN_BELOW = 0.5;
 const RIM_OPEN = 70;
+const LUMP_SEED = 77;
+const SLIVER_NODES = 22;
 const OPEN_RUN = "~";
 
 const STREWN = [
@@ -77,8 +79,8 @@ export interface LooseOre {
 export interface CutResult {
   /** Rock worn away, in node units (drives the debris and the sound). */
   removed: number;
-  /** Nodes that opened. */
-  opened: number;
+  /** Nodes that opened, by index. */
+  broke: number[];
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -118,6 +120,9 @@ const wornOut = (base: number) => Math.min(WEAR_MAX, base + WEAR_PAST_OPEN);
 
 const nodeX = (idx: number) => ((idx % GRID) + 0.5) * CELL;
 const nodeY = (idx: number) => (Math.floor(idx / GRID) + 0.5) * CELL;
+
+/** Where a node is, px. */
+export const nodeSpot = (idx: number) => ({ x: nodeX(idx), y: nodeY(idx) }) satisfies Vec;
 
 const chunkOf = (idx: number) =>
   Math.floor(Math.floor(idx / GRID) / CHUNK) * CHUNKS + Math.floor((idx % GRID) / CHUNK);
@@ -478,9 +483,11 @@ export class Terrain {
   }
 
   /** Wear the rock down around a point: `power` at the middle, fading to
-   *  nothing at `radius`. All whole numbers, so every copy agrees. */
+   *  nothing at `radius`. Rock is uneven in lumps two nodes wide, so a wall
+   *  breaks off in pieces rather than melting back; a cut narrower than a node
+   *  takes that node whole. All whole numbers, so every copy agrees. */
   cut(cx: number, cy: number, radius: number, power: number, now: number) {
-    const out: CutResult = { opened: 0, removed: 0 };
+    const out: CutResult = { broke: [], removed: 0 };
     const r = clamp(radius, 1, CUT_RADIUS_MAX);
     const p = clamp(power, 1, CUT_POWER_MAX);
     const i0 = Math.max(0, Math.floor((cx - r) / CELL));
@@ -495,12 +502,70 @@ export class Terrain {
         const far = (dx * dx + dy * dy) / (r * r);
 
         if (far < 1) {
-          this.wearNode(j * GRID + i, Math.round(p * Math.min(1, (1 - far) * 1.35)), now, out);
+          const lump = hash2(Math.floor(i / 2), Math.floor(j / 2), LUMP_SEED);
+          const give = r < CELL ? 1 : 0.5 + lump;
+          this.wearNode(
+            j * GRID + i,
+            Math.round(p * Math.min(1, (1 - far) * 1.35) * give),
+            now,
+            out,
+          );
         }
       }
     }
 
     return out;
+  }
+
+  /** Rock near a cut that no longer hangs on to anything bigger than a few
+   *  nodes, by index. */
+  slivers(cx: number, cy: number, radius: number) {
+    const out: number[] = [];
+    const seen = new Set<number>();
+    const i0 = Math.max(0, Math.floor((cx - radius) / CELL) - 1);
+    const j0 = Math.max(0, Math.floor((cy - radius) / CELL) - 1);
+    const i1 = Math.min(GRID - 1, Math.ceil((cx + radius) / CELL) + 1);
+    const j1 = Math.min(GRID - 1, Math.ceil((cy + radius) / CELL) + 1);
+
+    for (let j = j0; j <= j1; j += 1) {
+      for (let i = i0; i <= i1; i += 1) {
+        if (!seen.has(j * GRID + i) && this.node(i, j) > 0) {
+          out.push(...this.sliverAt(j * GRID + i, seen));
+        }
+      }
+    }
+
+    return out;
+  }
+
+  private sliverAt(from: number, seen: Set<number>) {
+    const piece = [from];
+    seen.add(from);
+    let anchored = false;
+
+    for (const idx of piece) {
+      for (const step of [1, -1, GRID, -GRID]) {
+        const next = idx + step;
+
+        if (this.node(next % GRID, Math.floor(next / GRID)) <= 0 || piece.includes(next)) {
+          continue;
+        }
+
+        if (seen.has(next) || piece.length >= SLIVER_NODES) {
+          anchored = true;
+          break;
+        }
+
+        seen.add(next);
+        piece.push(next);
+      }
+
+      if (anchored) {
+        break;
+      }
+    }
+
+    return anchored ? [] : piece;
   }
 
   private wearNode(idx: number, amount: number, now: number, out: CutResult) {
@@ -520,7 +585,7 @@ export class Terrain {
     out.removed += Math.max(0, Math.min(base, next) - Math.min(base, was));
 
     if (was < base && next >= base) {
-      out.opened += 1;
+      out.broke.push(idx);
     }
 
     this.setWear(idx, next, now);
