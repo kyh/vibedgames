@@ -84,21 +84,27 @@ without moving it:
 ```ts
 class Paper extends Phaser.Scene {
   create() {
-    const paper = this.textures.createCanvas("paper", 256, 256)!;
-    const grain = paper.context.createImageData(256, 256);
-    for (let i = 0; i < grain.data.length; i += 4) {
-      const v = 225 + Math.random() * 30;
-      grain.data.set([v, v, v * 0.97, 255], i);
+    if (!this.textures.exists("paper")) {
+      const paper = this.textures.createCanvas("paper", 256, 256)!;
+      const grain = paper.context.createImageData(256, 256);
+      for (let i = 0; i < grain.data.length; i += 4) {
+        const v = 225 + Math.random() * 30;
+        grain.data.set([v, v, v * 0.97, 255], i);
+      }
+      paper.context.putImageData(grain, 0, 0);
+      paper.refresh();
     }
-    paper.context.putImageData(grain, 0, 0);
-    paper.refresh();
     const { height, width } = this.scale;
     const sheet = this.add
       .tileSprite(0, 0, width, height, "paper")
       .setOrigin(0)
       .setBlendMode(Phaser.BlendModes.MULTIPLY);
-    this.scale.on("resize", (size: Phaser.Structs.Size) => {
+    const fit = (size: Phaser.Structs.Size) => {
       sheet.setSize(size.width, size.height);
+    };
+    this.scale.on("resize", fit);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off("resize", fit);
     });
   }
 }
