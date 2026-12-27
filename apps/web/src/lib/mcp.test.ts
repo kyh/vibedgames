@@ -1,10 +1,10 @@
-import { blenderCommands } from "@repo/contract/asset/workflow";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, describe, test } from "node:test";
 import { startD1 } from "@repo/service/d1.test-utils";
 import type { JsonValue } from "@repo/contract/json";
 import { getRequiredScope } from "@repo/contract/base";
+import { CAPABILITIES, inputFields, toolName } from "@repo/contract/surface-parity";
 import type { ORPCContext } from "@repo/service/orpc";
 import { createAuth } from "@repo/service/identity/auth";
 import { MAX_RPC_BODY_BYTES } from "@repo/service/generate/limits";
@@ -163,6 +163,12 @@ const callResult = z.object({
   }),
 });
 
+const readSkill = async (args: { [key: string]: JsonValue }) => {
+  const { body } = await rpc("tools/call", { arguments: args, name: "skills" });
+
+  return callResult.parse(body).result;
+};
+
 describe("mcp endpoint", () => {
   test("initializes as vibedgames, its instructions naming live tools and no credential", async () => {
     const { body, response } = await rpc("initialize", {
@@ -197,67 +203,40 @@ describe("mcp endpoint", () => {
     );
   });
 
-  test("lists one canonical name per tool, grouping Blender tools together", async () => {
-    const tools = await listTools();
-    const names = tools.map((tool) => tool.name).toSorted();
-    assert.deepStrictEqual(
-      names,
-      [
-        ...blenderCommands.map((command) => `blender_${command.replaceAll("-", "_")}`),
-        "asset_audio_master",
-        "asset_frames_to_video",
-        "asset_inspect",
-        "asset_optimize",
-        "asset_render_model",
-        "asset_texture_compress",
-        "asset_align_framing",
-        "asset_aseprite_inspect",
-        "asset_build_sequence_gif",
-        "asset_chroma_clean",
-        "asset_compare_reference",
-        "asset_scale_image",
-        "asset_manifest_check",
-        "asset_manifest_export_json",
-        "asset_normalize_canvas",
-        "asset_normalize_factory",
-        "asset_pack_spritesheet",
-        "asset_pixel_snapper",
-        "asset_pixel_snapper_sheet",
-        "asset_process_sheet",
-        "asset_recover_component_frames",
-        "asset_sheet_probe",
-        "asset_check_spritesheet",
-        "asset_size_contract",
-        "asset_sizes",
-        "asset_sprite_baseline",
-        "asset_sprite_presets",
-        "asset_sprite_prompt",
-        "asset_trailer_render",
-        "asset_video_probe",
-        "asset_video_to_sheet",
-        "check",
-        "credits",
-        "deploy",
-        "games_list",
-        "games_delete",
-        "fork",
-        "games_browse",
-        "generate_pricing",
-        "job_status",
-        "generate_upload",
-        "playtest_run",
-        "skills",
-        "whoami",
-        "generate_animate_3d",
-        "generate_3d",
-        "generate_image",
-        "generate_music",
-        "generate_sound",
-        "generate_speech",
-        "generate_video",
-        "generate_remove_background",
-      ].toSorted(),
+  test("has a tool named for each vg command that reaches the server, taking its fields, or says why not", async () => {
+    const tools = z
+      .array(
+        z.looseObject({
+          inputSchema: z.looseObject({ properties: z.record(z.string(), z.unknown()).optional() }),
+          name: z.string(),
+        }),
+      )
+      .parse(await listTools());
+
+    const argumentsOf = new Map(
+      tools.map((tool) => [tool.name, Object.keys(tool.inputSchema.properties ?? {}).toSorted()]),
     );
+
+    const expected = new Map(
+      Object.entries(CAPABILITIES)
+        .filter(([, { noTool }]) => noTool === undefined)
+        .map(([command, capability]) => [toolName(command), inputFields(capability).toSorted()]),
+    );
+
+    assert.deepStrictEqual(
+      [...expected.keys()].filter((name) => !argumentsOf.has(name)),
+      [],
+      "add these tools, or a noTool reason to CAPABILITIES in @repo/contract/surface-parity",
+    );
+    assert.deepStrictEqual(
+      [...argumentsOf.keys()].filter((name) => !expected.has(name)),
+      [],
+      "add a vg command of the same name for these tools, or drop its noTool",
+    );
+
+    for (const [name, fields] of expected) {
+      assert.deepStrictEqual(argumentsOf.get(name), fields, name);
+    }
   });
 
   test("/install/mcp names every tool, each once", async () => {
@@ -412,6 +391,7 @@ describe("mcp endpoint", () => {
     assert.deepStrictEqual(one.result.structuredContent, {
       content: "---\nname: deploy\n---\nShip it.",
       description: "Ship a game",
+      files: [],
       name: "deploy",
     });
     const unknown = await rpc("tools/call", { arguments: { name: "nope" }, name: "skills" });
@@ -419,6 +399,28 @@ describe("mcp endpoint", () => {
     assert.strictEqual(missing.result.isError, true);
     assert.match(missing.result.content[0]?.text ?? "", /NOT_FOUND/u);
     assert.match(missing.result.content[0]?.text ?? "", /Call skills without a name/u);
+  });
+
+  test("names a skill's other files, and reads one as vg skills --file does", async () => {
+    const skill = await readSkill({ name: "phaser" });
+    assert.deepStrictEqual(z.object({ files: z.unknown() }).parse(skill.structuredContent), {
+      files: ["references/scenes.md"],
+    });
+
+    const file = await readSkill({ file: "references/scenes.md", name: "phaser" });
+    assert.deepStrictEqual(file.structuredContent, {
+      content: "# Scenes",
+      file: "references/scenes.md",
+      name: "phaser",
+    });
+
+    const missing = await readSkill({ file: "references/nope.md", name: "phaser" });
+    assert.strictEqual(missing.isError, true);
+    assert.match(missing.content[0]?.text ?? "", /NOT_FOUND/u);
+
+    const nameless = await readSkill({ file: "references/scenes.md" });
+    assert.strictEqual(nameless.isError, true);
+    assert.match(nameless.content[0]?.text ?? "", /BAD_REQUEST/u);
   });
 
   test("refuses an argument a tool does not take, and names the ones it does", async () => {
@@ -432,9 +434,9 @@ describe("mcp endpoint", () => {
     assert.strictEqual(result.isError, true);
     assert.match(
       result.content[0]?.text ?? "",
-      /Unknown argument \\"verbose\\": this tool takes name\. Nothing ran\./u,
+      /Unknown argument \\"verbose\\": this tool takes file, name\. Nothing ran\./u,
     );
-    assert.match(result.content[0]?.text ?? "", /Call again with only name/u);
+    assert.match(result.content[0]?.text ?? "", /Call again with only file, name/u);
   });
 
   test("refuses any argument to a tool that takes none", async () => {
