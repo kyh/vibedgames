@@ -1,0 +1,43 @@
+{
+  "name": "@vibedgames/animation-lab",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Inspect, measure and compare browser game animations in the running game",
+  "keywords": [
+    "animation",
+    "gamedev",
+    "vibedgames"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kyh/vibedgames",
+    "directory": "packages/animation-lab"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "clean": "rm -rf .cache .turbo dist node_modules",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsrs --noEmit && tsrs -p test --noEmit"
+  },
+  "devDependencies": {
+    "@kyh/tsconfig": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

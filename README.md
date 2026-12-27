@@ -77,7 +77,7 @@ otherwise.
 Games can use these packages for multiplayer, controls and testing.
 [`@vibedgames/multiplayer`](./packages/multiplayer) (host-authoritative shared
 state over WebSockets), [`@vibedgames/gamepad`](./packages/gamepad) (touch
-and controller input) and [`@vibedgames/playtest`](./packages/playtest) (diagnostics and test hooks).
+and controller input), [`@vibedgames/playtest`](./packages/playtest) (diagnostics and test hooks) and [`@vibedgames/animation-lab`](./packages/animation-lab) (clip testing and visual comparisons).
 
 Deploys, hosting and multiplayer are free. Generation and cloud runs bill against
 your credit balance (`vg credits`).
@@ -109,6 +109,7 @@ packages/
   asset-tools/   Image + sprite-sheet logic behind `vg asset`
   multiplayer/   npm: @vibedgames/multiplayer
   gamepad/       npm: @vibedgames/gamepad
+  animation-lab/ npm: @vibedgames/animation-lab (shared viewer and motion checks)
   playtest/      npm: @vibedgames/playtest (the contract a playtest drives a game through)
   embed/         postMessage bridge between an embedded game and its wrapper
   evals/         Agent tool-use evals and blind visual benchmarks
@@ -141,7 +142,7 @@ Platform Workers deploy from Cloudflare Workers Builds on push to `main`.
 
 ## Releasing
 
-npm packages (`vibedgames`, `@vibedgames/multiplayer`, `gamepad`, `playtest`, `factory`) publish from CI only, over npm trusted publishing: no token, provenance attached. Never `npm publish` from a machine. The `release` skill (`.claude/skills/release/SKILL.md`) runs these steps:
+npm packages (`vibedgames`, `@vibedgames/multiplayer`, `gamepad`, `playtest`, `animation-lab`, `factory`) publish from CI only, over npm trusted publishing: no token, provenance attached. Never `npm publish` from a machine. The `release` skill (`.claude/skills/release/SKILL.md`) runs these steps:
 
 1. Bump `version` and the package's `CHANGELOG.md` in a PR, and merge it to `main`.
 2. Tag that commit `<npm name>@<version>` and push the tag. Push **one tag per `git push`**: GitHub starts no run when more than three tags arrive at once.

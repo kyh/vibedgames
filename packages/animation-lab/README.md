@@ -1,0 +1,65 @@
+# @vibedgames/animation-lab
+
+Give a browser game a lazy-loaded `?viewer=1` page. The game supplies the real assets, camera, renderer and gameplay timing. The lab owns clip time, diagnostics, controls and the browser API. It has no engine dependency.
+
+## Connect a game
+
+Install with `npm install @vibedgames/animation-lab` after release, or use `workspace:^` in this monorepo. In the game's viewer branch, dynamically import the viewer module after the game has loaded its assets. Keep this branch separate from normal gameplay.
+
+```ts
+import { createAnimationLab, spriteSheet } from "@vibedgames/animation-lab";
+
+const lab = createAnimationLab({
+  title: "Practice stage",
+  canvas,
+  characters: [
+    {
+      id: "runner",
+      clips: () => [
+        spriteSheet("run", [100, 75, 125, 100], (i) => sprite.setFrame(i)),
+        { id: "attack", start: () => resetAndAttackDummy() },
+      ],
+    },
+  ],
+});
+
+function update(deltaSeconds) {
+  const elapsed = lab.tick(deltaSeconds);
+  advanceLiveSimulation(elapsed);
+  render();
+}
+```
+
+Use one clock per character. Stop the engine's automatic clip player during absolute seeking. Call `lab.dispose()` on scene shutdown. A live scenario runs its `start` callback each time it is selected or restarted. Keep simulation updates separate from clip playback. For deterministic scenarios, use `replayClip(id, { duration, timestep, reset, step, sample })`. Each seek restores your seeded checkpoint and steps to the requested time. Avoid seeking a live simulation that cannot reproduce a pose.
+
+For WebGL, register `afterRender(draw)` to invoke the callback after the next render in the same task. Use an origin-clean canvas. Captures include the game canvas, excluding DOM panels and other canvas layers. Video requires MediaRecorder and canvas captureStream. Keep the viewer tab active during capture.
+
+## Inspect a movement
+
+Deep link with `?viewer=1&char=runner&clip=run`. Use left and right arrows to switch characters, up and down to change actions. Step by authored sprite holds or 1/60 second for continuous poses. Select a failure to jump to its worst sample. Save a baseline, edit the game, reopen the same character and clip on the same origin and compare. The baseline stores a JPEG sheet and report in local storage. Save the corresponding source separately.
+
+```sh
+vg playtest open 'http://localhost:5173/?viewer=1'
+vg playtest wait --fn '!!window.__ANIMATION_LAB__'
+vg animation list --json
+vg animation inspect runner run
+vg animation analyze runner run --json
+vg animation capture runner run --output run.jpg
+vg animation baseline runner run
+vg animation compare runner run
+vg animation test --all
+```
+
+Commands use the current playtest session. The sweep exits 1 for failed checks and lists skipped live scenarios. Review unavailable checks separately. The browser exposes `window.__ANIMATION_LAB__` with `list`, `select`, `state`, `play(false)`, `seek(seconds)`, `step(1)`, `setLoop`, `setSpeed`, `view`, `sample`, `analyze(profile)`, `guidance`, `testAll`, `setParameters`, `screenshot`, `record`, `onionSkin`, `captureContactSheet(views)`, `baseline` and `compare`. Await captures sequentially. Changing a parameter updates the game via its setter. Persist accepted values in game source.
+
+## Supply evidence for skeletal checks
+
+Return a fresh pose from `seek(seconds)` at every time including the exact end before wrapping. Supply local unit quaternions in XYZW order and world joint points in metres, Y up. For in-place locomotion add cumulative world displacement as `travel`. Leave it out for baked world motion. Report signed rig-specific joint angles in degrees as `angles`. Use matching keys in `profile.limits`. A gait declares speed in m/s, cadence in steps/min, stride in metres per two steps and lean in degrees. The speed check validates the declared cadence and stride. Lean is an authoring target.
+
+Set `profile.loop` only for intentional loops. Prefer explicit stance intervals, for example `contacts: { footL: [[0, 0.32]] }` in normalized cycle time. Split intervals at the seam. With only `feet: ["footL"]` the lab estimates contacts near each foot's minimum height. Inspect these estimates before adjusting animation. Default review thresholds are 2 cm horizontal drift, 1440°/s peak joint speed, 3° seam rotation and 120°/s change in seam velocity. Calibrate per movement. Impacts and stylized poses may exceed them deliberately.
+
+## Examples in the repository
+
+- Lunerfall uses `phaserClip` with retimed attack frames, strike markers and reach overlays.
+- Battle Arena uses `threePose` after updating world matrices. Try `?viewer=1&char=knight&clip=Running_A` with Trails, Skeleton and Side. Running clips use the champion's base speed and estimated foot contacts. One stage unit is treated as one metre.
+- MOBA keeps real combat in live scenarios. Use the faction switch and cast spells against the dummy. Review recordings for effects that depend on simulation state.

@@ -213,6 +213,9 @@ export class WorldView {
   private readonly host: Phaser.Scene;
   private frame = { x: 0, y: 0, width: 0, height: 0, zoom: 1 };
 
+  get canvas() {
+    return this.renderer.domElement;
+  }
   constructor(host: Phaser.Scene) {
     this.host = host;
     const { renderer, scene, sun } = this;
