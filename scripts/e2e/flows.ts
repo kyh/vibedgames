@@ -209,6 +209,13 @@ export const FLOWS = {
         }
 
         const readme = await see(page, "A seeded game for the source page flow.");
+        const leftPrivate = page.getByRole("button", { name: "Make remixable" });
+
+        if (await leftPrivate.isVisible()) {
+          await leftPrivate.click();
+          await see(page, "Anyone can read and remix this source.");
+        }
+
         await page
           .getByRole("navigation", { name: "Files" })
           .getByRole("button", { name: "src/main.ts" })
