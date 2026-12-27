@@ -111,6 +111,9 @@ const AMBUSH_TINT = 0xd8_a6_ff;
 const WARHEAD = { growth: 760, range: 105 };
 const BARREL_POWER = [0.25, 0.18, 0.19] as const;
 
+/** What one barrel of the ship's own gun hits for, before any skill adds to it. */
+export const barrelPower = (barrels: number) => BARREL_POWER[barrels - 1] ?? BARREL_POWER[0];
+
 const letGo = (g: Guns) => {
   if (g.charged) {
     return { power: CHARGE_POWER, tint: CHARGED_TINT };
@@ -137,7 +140,7 @@ export const ownGun = (g: Guns) => {
     mirror: g.tail,
     name: NAMES[i] ?? NAMES[0],
     pellets: g.barrels,
-    power: (BARREL_POWER[i] ?? BARREL_POWER[0]) * (big?.power ?? 1),
+    power: barrelPower(g.barrels) * (big?.power ?? 1),
     ricochet: g.bounce ? { bounces: 2, retargetRange: 340 } : null,
     ripens: g.long ? RIPENS : null,
     sfx: "pulse",

@@ -685,7 +685,7 @@ try {
   await untilArg(
     guest,
     (id) =>
-      JSON.stringify(window.__starfall?.client?.players[id]?.state ?? {}).includes('"up":128'),
+      JSON.stringify(window.__starfall?.client?.players[id]?.state ?? {}).includes('"up":4096'),
     "host sees the bought skill",
     lateId,
   );

@@ -20,6 +20,7 @@ import type { Pilot } from "../state/pilot.ts";
 import { BEAM_CULL_MARGIN, newBeam } from "./beam.ts";
 import type { Beam, TargetRef } from "./beam.ts";
 import { DEG, dist2, inWorld, rotateToward } from "./geometry.ts";
+import { isVeiled } from "./perks.ts";
 import { bitePower, rockBite } from "./rock-bite.ts";
 import type { Rocks } from "./rocks.ts";
 
@@ -441,14 +442,14 @@ export class BeamSim {
    *  is drawn. Null when unknown, dead or absent. */
   playerPos(id: string) {
     if (id === this.link.myId) {
-      return this.pilot.spawned && this.pilot.alive
+      return this.pilot.spawned && this.pilot.alive && !isVeiled(this.pilot, simNow())
         ? { x: this.pilot.shipX, y: this.pilot.shipY }
         : null;
     }
 
     const st = this.link.peerStates.get(id) ?? null;
 
-    return st && st.alive ? { x: st.x, y: st.y } : null;
+    return st && st.alive && !st.veiled ? { x: st.x, y: st.y } : null;
   }
 
   private lockPos(b: Beam, ref: TargetRef) {

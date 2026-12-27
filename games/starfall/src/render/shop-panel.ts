@@ -283,7 +283,9 @@ export class ShopPanel {
     const path = PATHS[Number(key) - 1];
 
     if (arrow) {
-      this.mark(stepSkill(this.pinned, ...arrow));
+      const [dx, dy] = arrow;
+      const flat = this.root?.classList.contains("flat") === true;
+      this.mark(flat ? stepSkill(this.pinned, dy, -dx) : stepSkill(this.pinned, dx, dy));
     } else if (path) {
       this.markOn(path);
     } else if (key === "Enter") {

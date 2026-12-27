@@ -1,3 +1,4 @@
+import { barrelPower } from "../shared/guns.ts";
 import type { Weapon } from "../shared/constants.ts";
 
 /** What one shot takes out of the rock. */
@@ -47,13 +48,13 @@ const BITES = new Map<string, RockBite>([
 ]);
 
 const GUN_BITE = bite(37, 70);
+const BLAST_BITE = bite(62, 90);
 const GUN_VOLLEY_POWER = 0.29;
-const BARREL_POWER = 0.25;
 
 /** The widest cut any weapon makes. */
 export const WIDEST_BITE = Math.max(...Array.from(BITES.values(), (b) => b.radius));
 
-export const rockBite = (w: Weapon) => BITES.get(w.name) ?? GUN_BITE;
+export const rockBite = (w: Weapon) => BITES.get(w.name) ?? (w.explosion ? BLAST_BITE : GUN_BITE);
 
 /** Hardness a shot wears away at the middle of its cut. The ship's own gun
  *  shares one volley's worth between its barrels: more of them fight harder,
@@ -62,7 +63,7 @@ export const bitePower = (w: Weapon) => {
   const { perPower } = rockBite(w);
   const own = !BITES.has(w.name) && w.pellets > 1;
 
-  const saved = Math.max(1, w.power / BARREL_POWER);
+  const saved = Math.max(1, w.power / barrelPower(w.pellets));
 
   return Math.round(perPower * (own ? (GUN_VOLLEY_POWER / w.pellets) * saved : w.power));
 };

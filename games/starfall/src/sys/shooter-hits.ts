@@ -200,6 +200,31 @@ export class ShooterHits {
       if (!b.vanished) {
         this.hitRivals(pass, b);
       }
+
+      if (b.weapon.explosion && !b.exploding && !b.vanished) {
+        this.burstOnShips(pass, b);
+      }
+    }
+  }
+
+  private burstOnShips(pass: HitPass, b: Beam) {
+    const { link, pilot } = this;
+    const meets = (x: number, y: number) => beamHitSeg(b, x, y) !== null;
+    const mine = !pass.owner.local && pilot.spawned && pilot.alive;
+
+    const met =
+      (mine && meets(pilot.shipX, pilot.shipY)) ||
+      [...link.peerStates].some(
+        ([id, st]) =>
+          id !== pass.owner.id &&
+          !link.rivals.has(id) &&
+          st !== null &&
+          exposed(st) &&
+          meets(st.x, st.y),
+      );
+
+    if (met) {
+      this.sim.onBeamHit(pass.beams, b, pass.owner, pass.now);
     }
   }
 

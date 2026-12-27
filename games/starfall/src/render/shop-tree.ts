@@ -179,6 +179,8 @@ const growIn = (tree: HTMLElement, path: Path, box: TreeBox) => {
   }
 };
 
+const FLAT_UNDER = 200;
+
 /** Draw the trees to fill the room they have now. */
 export const growTrees = (root: HTMLElement) => {
   const plot = [...root.querySelectorAll<HTMLElement>(".shop-plot")].find((p) => p.clientWidth > 0);
@@ -188,7 +190,7 @@ export const growTrees = (root: HTMLElement) => {
   }
 
   const { clientHeight: height, clientWidth: width } = plot;
-  const box = { flat: width > height * 1.6, height, width } satisfies TreeBox;
+  const box = { flat: height < FLAT_UNDER, height, width } satisfies TreeBox;
   root.classList.toggle("flat", box.flat);
 
   for (const path of PATHS) {

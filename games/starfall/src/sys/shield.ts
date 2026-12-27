@@ -268,7 +268,7 @@ export class Shield {
     this.hooks = deps.hooks;
   }
 
-  /** A full shield, with what TANK skills add. */
+  /** A full shield, with what JUGGERNAUT skills add. */
   get max() {
     return shieldMax(this.pilot.skills);
   }
@@ -566,6 +566,7 @@ export class Shield {
     this.shieldModUntil = 0;
     this.phasedUntil = 0;
     this.phaseReadyAt = 0;
+    this.gaspedAt = -Infinity;
     this.contactIframeUntil = 0;
     this.ramImmunity.clear();
     this.impactArcs = [];

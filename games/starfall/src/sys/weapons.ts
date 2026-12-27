@@ -38,7 +38,7 @@ import {
   exposed,
 } from "../shared/constants.ts";
 import type { SharedState, Vec, Weapon, PlayerNetState } from "../shared/constants.ts";
-import { BARE_GUNS, CHARGE_MS, gunsOf, ownGun, spinGap } from "../shared/guns.ts";
+import { BARE_GUNS, CHARGE_MS, SPIN_MS, gunsOf, ownGun, spinGap } from "../shared/guns.ts";
 import type { Opening } from "../shared/guns.ts";
 import { rand } from "../shared/rng.ts";
 import { TREES, digBore } from "../shared/upgrades.ts";
@@ -228,7 +228,8 @@ export class Weapons {
 
     const rateMult = this.pilot.boosts.has("overdrive") ? OVERDRIVE_RATE_MULT : 1;
     const { skills, weapon } = this.pilot;
-    const interval = weapon.intervalMs * rateMult * spinGap(skills, this.heldMs);
+    const hurry = rateMult * spinGap(skills, this.heldMs);
+    const interval = weapon.intervalMs * hurry;
     this.shootCooldown = Math.max(-interval, this.shootCooldown - delta);
 
     if (!this.pilot.alive || !this.pilot.spawned || now < this.hooks.shield().phasedUntil) {
@@ -238,17 +239,17 @@ export class Weapons {
     }
 
     if (!this.hooks.isFiring()) {
-      this.heldMs = 0;
+      this.heldMs = Math.max(0, this.heldMs - delta);
       this.windupAcc = 0;
       this.saveCharge(delta);
 
       return;
     }
 
-    this.heldMs += delta;
+    this.heldMs = Math.min(SPIN_MS, this.heldMs + delta);
     this.lobCraters(delta, now);
 
-    const windupMs = this.pilot.weapon.windupMs * rateMult;
+    const windupMs = this.pilot.weapon.windupMs * hurry;
 
     if (windupMs > 0) {
       this.windupAcc = Math.min(windupMs, this.windupAcc + delta);

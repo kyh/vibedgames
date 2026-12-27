@@ -438,7 +438,7 @@
          them for the marked skill. The camera moves the ship above it. */
       #shop {
         --knot: 42px;
-        --tall: clamp(330px, 60vh, 640px);
+        --tall: clamp(240px, calc(100vh - 340px), 620px);
         --edge: rgba(127, 178, 255, 0.26);
         --soft: #a3b7d1;
         position: fixed;
@@ -964,7 +964,7 @@
       /* Narrower: the card goes along the bottom. */
       @media (max-width: 1099px) {
         #shop {
-          --tall: clamp(300px, 46vh, 560px);
+          --tall: clamp(236px, calc(100vh - 470px), 540px);
           grid-template: auto auto auto auto / minmax(0, 1fr);
         }
         .shop-info {
@@ -1006,11 +1006,19 @@
           justify-content: space-between;
           width: 170px;
         }
+        #shop .shop-strip {
+          align-content: center;
+          width: 118px;
+        }
       }
       /* Room for one tree: tabs pick which. */
-      @media (max-width: 859px), (max-width: 1099px) and (max-height: 700px), (max-height: 619px) {
+      @media (max-width: 859px), (max-width: 1099px) and (max-height: 700px) {
         #shop {
+          --tall: clamp(236px, calc(100vh - 410px), 540px);
           width: min(560px, calc(100vw - 16px));
+        }
+        .shop-guide {
+          display: none;
         }
         .shop-tabs {
           display: grid;
@@ -1061,6 +1069,15 @@
         .shop-tree {
           padding-bottom: 20px;
           border: 0 !important;
+        }
+      }
+      /* Short of height: the limb names sit right on top of the last skills. */
+      @media (max-height: 800px) {
+        .shop-limbs small {
+          display: none;
+        }
+        .shop-plot {
+          margin-top: 18px;
         }
       }
       @media (max-width: 600px) {
@@ -1133,7 +1150,7 @@
       }
       /* A phone on its side: the tree lies down too, root to the left, under
          the ship and between the thumbs. */
-      @media (max-height: 450px) {
+      @media (max-width: 1099px) and (max-height: 450px) {
         #shop {
           --knot: 28px;
           --tall: 112px;

@@ -75,7 +75,7 @@ export const SKILLS = {
   },
   hail: {
     brief: "Fires ever faster",
-    does: "Keep the trigger down and any gun speeds up, to 1.7x in 2 seconds.",
+    does: "Keep firing and any gun speeds up, to 1.7x in 2 seconds.",
     name: "HAILSTORM",
   },
   tractor: {
@@ -156,7 +156,7 @@ export const SKILLS = {
   },
   ambush: {
     brief: "First shot hits 3x",
-    does: "Open fire while cloaked, and that first shot hits 3x as hard.",
+    does: "Open fire while cloaked, and your own gun's first shot hits 3x as hard.",
     name: "AMBUSH",
   },
   phantom: {
@@ -166,7 +166,7 @@ export const SKILLS = {
   },
   gasp: {
     brief: "Hurt? Vanish, bolt",
-    does: "Vanish and bolt for 3 seconds when your shield runs low, every 20 seconds.",
+    does: "Vanish and bolt for 3 seconds when your shield runs low. Firing gives you away. Every 20 seconds.",
     name: "LAST GASP",
   },
   hunt: {

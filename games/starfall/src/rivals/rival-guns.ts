@@ -7,7 +7,7 @@ import {
 } from "../net/fire-wire.ts";
 import { OVERDRIVE_RATE_MULT, SHIP_RADIUS } from "../shared/constants.ts";
 import type { Vec, Weapon } from "../shared/constants.ts";
-import { BARE_GUNS, CHARGE_MS, gunsOf, ownGun, spinGap } from "../shared/guns.ts";
+import { BARE_GUNS, CHARGE_MS, SPIN_MS, gunsOf, ownGun, spinGap } from "../shared/guns.ts";
 import { rand } from "../shared/rng.ts";
 import type { TargetRef } from "../sys/beam.ts";
 import { CRATER_WEAPON, QUAKE_WEAPON, REFLECT_WEAPON, SHRAPNEL_WEAPON } from "../sys/volley.ts";
@@ -91,14 +91,14 @@ export const pullTrigger = (
   const saves = pilot.skills.has("charge") && pilot.specialBase === null;
 
   if (!held) {
-    r.heldMs = 0;
+    r.heldMs = Math.max(0, r.heldMs - dtMs);
     r.savedMs = saves ? Math.min(CHARGE_MS, r.savedMs + dtMs) : 0;
     r.windup = r.savedMs / CHARGE_MS;
 
     return out;
   }
 
-  r.heldMs += dtMs;
+  r.heldMs = Math.min(SPIN_MS, r.heldMs + dtMs);
 
   if (r.shootIn <= 0) {
     r.shootIn += interval;
