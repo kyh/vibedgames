@@ -24,7 +24,6 @@ import {
   EARLY_SPAWN_INTERVAL_MS,
   EARLY_SPAWN_RING_MAX,
   EARLY_SPAWN_WINDOW_S,
-  ELITE_HP_BASE,
   ENEMY_DEBUT_SUPPRESS_MS,
   ENEMY_DESPAWN_INTERVAL_MS,
   ENEMY_DESPAWN_MIN_DIST,
@@ -47,7 +46,6 @@ import {
   asteroidCap,
   asteroidSpawnIntervalMs,
   bossHp,
-  eliteHp,
   enemyCap,
   enemySpawnIntervalMs,
   enemySpawnWeight,
@@ -59,6 +57,7 @@ import {
   wavePulse,
 } from "../shared/constants.ts";
 import type { EnemyKind, SharedState, UfoState, Vec } from "../shared/constants.ts";
+import { NOISE_LOUD, dangerOf } from "../shared/noise.ts";
 import { rand } from "../shared/rng.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
@@ -71,8 +70,10 @@ import type { Rocks } from "../sys/rocks.ts";
 import type { HostCombat } from "./host-combat.ts";
 import { HostRock } from "./host-rock.ts";
 import type { PeerRoster } from "./peer-roster.ts";
+import { Swarms, freshEnemy } from "./swarms.ts";
+import type { Quarry } from "./swarms.ts";
 import type { WireRecord, WireValue } from "./wire-read.ts";
-import { STANDINGS_KEY, encodeWorld } from "./world-wire.ts";
+import { LOUD_KEY, STANDINGS_KEY, encodeLoud, encodeWorld } from "./world-wire.ts";
 
 /** Late-built collaborators the director consults. */
 export interface HostDirectorHooks {
@@ -123,6 +124,7 @@ export interface HostDirectorDeps {
   hooks: HostDirectorHooks;
 }
 
+const NOISE_DRAW = 4;
 const RIVAL_BAIT_R = 1600;
 const UFO_HOP_MIN = 500;
 const UFO_HOP_MAX = 1500;
@@ -134,6 +136,25 @@ const UFO_FOLLOW_PX = 60;
 const BOSS_ENTRY_MIN = 1000;
 const BOSS_ENTRY_MAX = 1600;
 const BOSS_ENTRY_CLEAR = 900;
+
+const meanDanger = (players: readonly Quarry[], tSec: number) =>
+  players.length === 0
+    ? dangerOf(0, tSec)
+    : players.reduce((sum, p) => sum + dangerOf(p.noise, tSec), 0) / players.length;
+
+const drawOf = (p: Quarry) => 1 + p.noise * NOISE_DRAW;
+
+const pickQuarry = (players: readonly Quarry[]) => {
+  let roll = rand() * players.reduce((sum, p) => sum + drawOf(p), 0);
+
+  const picked = players.find((p) => {
+    roll -= drawOf(p);
+
+    return roll <= 0;
+  });
+
+  return picked ?? players.at(-1) ?? null;
+};
 
 /** Host-only world director: the authoritative tick (asteroid/UFO/enemy spawn cadence, pulls, magnets, breathers, boss guarantee, BEACON control) and the fixed-rate delta share of the world to guests. */
 export class HostDirector {
@@ -178,6 +199,8 @@ export class HostDirector {
 
   private readonly hostRock: HostRock;
 
+  private readonly swarms: Swarms;
+
   private leftBehindAt = 0;
 
   private ufoLooksAt = 0;
@@ -194,6 +217,7 @@ export class HostDirector {
     this.progress = deps.progress;
     this.rocks = deps.rocks;
     this.hostRock = new HostRock(deps.world, deps.rocks);
+    this.swarms = new Swarms({ ...deps, roll: weightedEnemyRoll });
     this.hooks = deps.hooks;
   }
 
@@ -263,14 +287,22 @@ export class HostDirector {
     this.hostTickPickups(now);
 
     this.hostTickBeacon(now, tSec, players);
-    this.hostSpawnEnemies(now, tSec, intensity, pressure, wave, players);
+    const rivals = this.rivalsNear(players);
+    const danger = meanDanger(players, tSec);
+    const cap = enemyCap(danger, pressure);
+    this.hostSpawnEnemies(now, tSec, danger, cap, players);
+
+    if (tSec * 1000 >= ARENA_SAFE_MS && !this.link.trailer) {
+      this.swarms.tick(now, tSec, [...players, ...rivals], players, this.debuted);
+    }
+
     this.hostMaybeSpawnBoss(now, tSec, intensity, players);
-    this.ai.hostSimEnemies(now, dt, players, this.rivalsNear(players));
+    this.ai.hostSimEnemies(now, dt, players, rivals);
     this.hostApplyPulls(now);
     w.pulls = w.pulls.filter((p) => p.until > now);
 
     if (!this.link.trailer) {
-      this.hostDespawnBreather(now, intensity, pressure, wave, players);
+      this.hostDespawnBreather(now, cap);
     }
 
     w.enemyShots = w.enemyShots.filter(
@@ -409,7 +441,12 @@ export class HostDirector {
       }
     }
 
-    this.link.patchShared({ [STANDINGS_KEY]: board });
+    this.link.patchShared({
+      [LOUD_KEY]: encodeLoud(
+        [...this.livingPlayers(), ...this.livingRivals()].filter((s) => s.noise >= NOISE_LOUD),
+      ),
+      [STANDINGS_KEY]: board,
+    });
   }
 
   /** Boss down: free the arena-wide slot and arm the spawn cooldown. */
@@ -593,11 +630,11 @@ export class HostDirector {
     return best;
   }
 
-  private arrival(players: readonly Vec[], maxR: number, r: number) {
+  private arrival(players: readonly Vec[], maxR: number, r: number, near: Vec | null = null) {
     let walledOff: (Vec & { ang: number }) | null = null;
 
     for (let i = 0; i < 6; i += 1) {
-      const anchor = this.anchor(players);
+      const anchor = near ?? this.anchor(players);
       const p = this.rocks.openRing(anchor, ENEMY_SPAWN_CLEARANCE, maxR, r, rand, 6);
 
       if (p && players.every((q) => Math.hypot(q.x - p.x, q.y - p.y) >= ENEMY_SPAWN_CLEARANCE)) {
@@ -735,15 +772,34 @@ export class HostDirector {
     return holders;
   }
 
+  private presentShips() {
+    const { myId, peerStates, rivals } = this.link;
+    const { shipX, shipY, spawned } = this.pilot;
+    const out: Vec[] = spawned ? [{ x: shipX, y: shipY }] : [];
+
+    for (const [id, st] of peerStates) {
+      if (id !== myId && !rivals.has(id) && st?.present === true) {
+        out.push({ x: st.x, y: st.y });
+      }
+    }
+
+    return out;
+  }
+
   private livingPlayers() {
     const { terrain } = this.rocks;
-    const out: Vec[] = [];
+    const out: Quarry[] = [];
 
     const now = simNow();
     const seen = now >= this.hooks.phasedUntil() && !isVeiled(this.pilot, now);
 
     if (this.pilot.alive && this.pilot.spawned && seen) {
-      out.push({ x: this.pilot.shipX, y: this.pilot.shipY });
+      out.push({
+        id: this.link.myId ?? "",
+        noise: this.pilot.noise.level,
+        x: this.pilot.shipX,
+        y: this.pilot.shipY,
+      });
     }
 
     const { myId } = this.link;
@@ -759,7 +815,7 @@ export class HostDirector {
       const p = this.roster.lead(id, t);
 
       if (p) {
-        out.push(p);
+        out.push({ id, noise: st.round === this.rocks.round ? st.noise : 0, ...p });
       }
     }
 
@@ -767,7 +823,13 @@ export class HostDirector {
   }
 
   private rivalsNear(players: readonly Vec[]) {
-    const out: Vec[] = [];
+    return this.livingRivals().filter((r) =>
+      players.some((p) => Math.hypot(p.x - r.x, p.y - r.y) < RIVAL_BAIT_R),
+    );
+  }
+
+  private livingRivals() {
+    const out: Quarry[] = [];
 
     for (const id of this.link.rivals) {
       const st = this.link.peerStates.get(id);
@@ -776,9 +838,7 @@ export class HostDirector {
         continue;
       }
 
-      if (players.some((p) => Math.hypot(p.x - st.x, p.y - st.y) < RIVAL_BAIT_R)) {
-        out.push({ x: st.x, y: st.y });
-      }
+      out.push({ id, noise: st.noise, x: st.x, y: st.y });
     }
 
     return out;
@@ -787,10 +847,9 @@ export class HostDirector {
   private hostSpawnEnemies(
     now: number,
     tSec: number,
-    intensity: number,
-    pressure: number,
-    wave: number,
-    players: Vec[],
+    danger: number,
+    cap: number,
+    players: readonly Quarry[],
   ) {
     if (tSec * 1000 < ARENA_SAFE_MS) {
       return;
@@ -809,40 +868,33 @@ export class HostDirector {
       return;
     }
 
-    if (w.enemies.length >= enemyCap(intensity, pressure, wave)) {
+    if (w.enemies.length >= cap) {
       return;
     }
 
     const interval = early
-      ? Math.min(enemySpawnIntervalMs(intensity), EARLY_SPAWN_INTERVAL_MS)
-      : enemySpawnIntervalMs(intensity);
+      ? Math.min(enemySpawnIntervalMs(danger), EARLY_SPAWN_INTERVAL_MS)
+      : enemySpawnIntervalMs(danger);
 
     if (now - this.lastEnemySpawnAt < interval) {
       return;
     }
 
-    const pick = this.pickSpawnKind(intensity);
+    const near = pickQuarry(players);
+    const pick = this.pickSpawnKind(dangerOf(near?.noise ?? 0, tSec));
 
     if (!pick) {
       return;
     }
 
     const { kind, isDebut } = pick;
-    const placed = this.placeEnemySpawn(kind, early, players);
+    const placed = this.placeEnemySpawn(kind, early, players, near);
 
     if (!placed) {
       return;
     }
 
-    const e = spawnEnemyState(kind, placed.x, placed.y);
-    e.angle = placed.ang;
-
-    if (ELITE_HP_BASE.has(kind)) {
-      e.hp = eliteHp(kind, tSec);
-      e.maxHp = e.hp;
-    }
-
-    w.enemies.push(e);
+    w.enemies.push(freshEnemy(kind, placed, placed.ang, tSec));
     this.lastEnemySpawnAt = now;
 
     if (isDebut) {
@@ -851,7 +903,7 @@ export class HostDirector {
     }
   }
 
-  private hostSeedDebutWave(now: number, players: Vec[]) {
+  private hostSeedDebutWave(now: number, players: readonly Vec[]) {
     const w = this.world;
 
     for (let i = 0; i < EARLY_FODDER_SEED_COUNT; i += 1) {
@@ -889,12 +941,17 @@ export class HostDirector {
     return kind ? { isDebut: false, kind } : null;
   }
 
-  private placeEnemySpawn(kind: EnemyKind, early: boolean, players: Vec[]) {
+  private placeEnemySpawn(
+    kind: EnemyKind,
+    early: boolean,
+    players: readonly Vec[],
+    near: Vec | null,
+  ) {
     const w = this.world;
     let placed: { x: number; y: number; ang: number } | null = null;
 
     if (early && EARLY_FODDER_KINDS.includes(kind) && players.length > 0) {
-      placed = this.arrival(players, EARLY_SPAWN_RING_MAX, 16);
+      placed = this.arrival(players, EARLY_SPAWN_RING_MAX, 16, near);
     }
 
     const { beacon } = w;
@@ -911,19 +968,13 @@ export class HostDirector {
       }
     }
 
-    return placed ?? this.arrival(players, EARLY_SPAWN_RING_MAX, 26);
+    return placed ?? this.arrival(players, EARLY_SPAWN_RING_MAX, 26, near);
   }
 
-  private hostDespawnBreather(
-    now: number,
-    intensity: number,
-    pressure: number,
-    wave: number,
-    players: Vec[],
-  ) {
+  private hostDespawnBreather(now: number, cap: number) {
     const w = this.world;
 
-    if (w.enemies.length <= enemyCap(intensity, pressure, wave) + ENEMY_DESPAWN_SLACK) {
+    if (w.enemies.length <= cap + ENEMY_DESPAWN_SLACK) {
       return;
     }
 
@@ -931,6 +982,7 @@ export class HostDirector {
       return;
     }
 
+    const ships = this.presentShips();
     let farIdx = -1;
     let farDist = -1;
 
@@ -941,13 +993,13 @@ export class HostDirector {
         continue;
       }
 
-      if (e.kind === "dreadnought") {
+      if (e.kind === "dreadnought" || this.ai.rushing(e.id, now)) {
         continue;
       }
 
       let minD = Infinity;
 
-      for (const p of players) {
+      for (const p of ships) {
         minD = Math.min(minD, Math.hypot(e.x - p.x, e.y - p.y));
       }
 
@@ -957,7 +1009,7 @@ export class HostDirector {
       }
     }
 
-    if (farIdx === -1 || farDist <= ENEMY_DESPAWN_MIN_DIST) {
+    if (ships.length === 0 || farIdx === -1 || farDist <= ENEMY_DESPAWN_MIN_DIST) {
       return;
     }
 

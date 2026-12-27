@@ -4,7 +4,7 @@ import { Math as PhaserMath } from "phaser";
 import type Phaser from "phaser";
 import { sfx } from "../audio/sfx.ts";
 import type { WireValue } from "../net/wire-read.ts";
-import { STANDINGS_KEY, readStandings } from "../net/world-wire.ts";
+import { LOUD_KEY, STANDINGS_KEY, readLoud, readStandings } from "../net/world-wire.ts";
 import { isRival, rivalColor } from "../rivals/rival-id.ts";
 import { now as simNow } from "../shared/clock.ts";
 import {
@@ -28,7 +28,8 @@ import {
   callsign,
   comboMult,
 } from "../shared/constants.ts";
-import type { EnemyState, SharedState } from "../shared/constants.ts";
+import { NOISE_LOUD } from "../shared/noise.ts";
+import type { EnemyState, SharedState, Vec } from "../shared/constants.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Cargo } from "../sys/cargo.ts";
@@ -49,6 +50,8 @@ import {
 } from "./minimap.ts";
 import type { MinimapFrame } from "./minimap.ts";
 import { MinimapRock } from "./minimap-rock.ts";
+import { NoiseHud } from "./noise-hud.ts";
+import { drawMinimapLoud } from "./noise-view.ts";
 import { OreHud } from "./ore-hud.ts";
 import type { ShipView } from "./ship-view.ts";
 import { hexCss } from "./tint.ts";
@@ -69,12 +72,18 @@ export interface HudDeps {
 
 const COUNT_FROM_S = 10;
 const LAST_CALL_S = 8;
+const HEARD_MS = 4000;
+const LOUD_MS = 5000;
+const CROWD_R = 700;
+const CROWD_FULL = 10;
 
 /** The DOM HUD and minimap: boss bar, weapon/shield/mod/boost/combo readouts, player count, the death overlay with recovery card, round standings/recap, and the battle presentation directors. */
 export class Hud {
   private readonly flightHud = new FlightHud();
 
   private readonly oreHud = new OreHud();
+
+  private readonly noiseHud = new NoiseHud();
 
   readonly minimapRock: MinimapRock;
 
@@ -144,6 +153,16 @@ export class Hud {
   private relayedRaw: WireValue | undefined = undefined;
 
   private relayed: ReadonlyMap<string, number> = new Map();
+
+  private loudRaw: WireValue | undefined = undefined;
+
+  private loud: ReadonlyMap<string, Vec> = new Map();
+
+  private notice: { text: string; until: number } | null = null;
+
+  private wasLoud = false;
+
+  private toldLoud = false;
 
   private readonly world: SharedState;
 
@@ -276,6 +295,42 @@ export class Hud {
 
       g.fillStyle(tint, 1).fillCircle(map.x0 + px * map.sx, map.y0 + py * map.sy, isMe ? 3 : 2);
     }
+
+    drawMinimapLoud(g, this.link, this.pilot, this.loudFar(), map, now);
+  }
+
+  private loudFar() {
+    const raw = this.link.sharedState?.[LOUD_KEY];
+
+    if (raw !== this.loudRaw) {
+      this.loudRaw = raw;
+      this.loud = readLoud(raw);
+    }
+
+    return this.loud;
+  }
+
+  /** My digging, once a frame: `heard` when it just called a swarm. */
+  hear(heard: boolean, now: number) {
+    const loud = this.pilot.noise.level >= NOISE_LOUD;
+    const louder = loud && !this.wasLoud;
+    this.wasLoud = loud;
+
+    if (!this.link.started || this.link.trailer) {
+      return;
+    }
+
+    if (heard) {
+      this.notice = { text: "THEY HEARD YOU DIGGING", until: now + HEARD_MS };
+      sfx.play("noise_heard");
+    } else if (louder) {
+      sfx.play("noise_loud");
+
+      if (!this.toldLoud) {
+        this.toldLoud = true;
+        this.notice = { text: "DIGGING THIS LOUD DRAWS ENEMIES", until: now + LOUD_MS };
+      }
+    }
   }
 
   private roundStandings() {
@@ -342,18 +397,21 @@ export class Hud {
 
     const remS = Math.max(0, Math.ceil(ROUND_LENGTH_S - rel));
     const last = remS <= ROUND_LAST_S && remS > ROUND_LAST_S - LAST_CALL_S;
-    const showPulse = (last || remS <= COUNT_FROM_S) && now >= this.recapUntil;
+    const called = last || remS <= COUNT_FROM_S;
+    const notice = this.notice !== null && now < this.notice.until ? this.notice.text : null;
+    const showPulse = (called || notice !== null) && now >= this.recapUntil;
 
     if (this.pulseEl) {
       this.pulseEl.style.opacity = showPulse ? "1" : "0";
     }
 
     if (showPulse) {
-      const text = this.lastCall(remS);
+      const text = called ? this.lastCall(remS) : (notice ?? "");
 
       if (text !== this.lastPulseText) {
         this.lastPulseText = text;
         setText(this.pulseEl, text);
+        this.pulseEl?.classList.toggle("alarm", !called);
       }
     }
   }
@@ -430,6 +488,10 @@ export class Hud {
     );
 
     this.updateBossBar(boss ?? null, presentation);
+    this.noiseHud.update(
+      this.pilot.noise,
+      presentation && this.pilot.spawned && this.pilot.alive && !this.link.paused,
+    );
     this.oreHud.update(
       this.pilot.hold,
       presentation && this.pilot.spawned && !this.link.paused,
@@ -634,9 +696,16 @@ export class Hud {
     }
   }
 
+  private crowd() {
+    const { shipX, shipY } = this.pilot;
+
+    return this.world.enemies.filter((e) => Math.hypot(e.x - shipX, e.y - shipY) < CROWD_R).length;
+  }
+
   updateBattlePresentation(now: number) {
     const beat = this.battleBeat.update({
       bossAlive: this.world.enemies.some((enemy) => enemy.kind === "dreadnought" && enemy.hp > 0),
+      danger: Math.max(this.pilot.noise.level, this.crowd() / CROWD_FULL),
       epoch: this.rocks.roundStart,
       now,
       presenting:

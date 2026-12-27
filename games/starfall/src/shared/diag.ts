@@ -78,6 +78,9 @@ export interface Diagnostics {
   rock: Contact | null;
   /** Pieces of ore aboard. */
   ore: number;
+  /** How loud my digging is, 0 to 1. At 1 a swarm comes for me; it fades when
+   *  I stop digging. */
+  noise: number;
   /** The nearest shop (inside its rim nothing can hurt you), or null. */
   shop: Contact | null;
   /** In a shop: guns are off, and `buyable` can be bought. */
@@ -106,6 +109,7 @@ export const diag: Diagnostics = {
   frame: 0,
   invulnerable: false,
   net: null,
+  noise: 0,
   ore: 0,
   pickups: [],
   player: { speed: 0, x: 0, y: 0 },

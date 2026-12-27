@@ -72,6 +72,12 @@ export const HOT_KEY = "en";
 export const ROCK_SEED_KEY = "ts";
 export const STANDINGS_KEY = "sb";
 
+/** Shared key: loud diggers, `[id, x, y, …]`. */
+export const LOUD_KEY = "ld";
+
+/** Shared key: the last swarm each ship called, `[x, y, server time]` by id. */
+export const SWARMS_KEY = "sw";
+
 /** A mover whose position strays this far from the line its row describes
  *  (px) is rewritten: a long frame on the host, or the row's rounding. */
 export const DRIFT_PX = 6;
@@ -341,6 +347,46 @@ export const readStandings = (v: WireValue | undefined) => {
       if (id !== null && pts !== null) {
         out.set(id, pts);
       }
+    }
+  }
+
+  return out;
+};
+
+/** Every loud digger, for the maps of ships too far off to see it. */
+export const encodeLoud = (ships: readonly { id: string; x: number; y: number }[]) =>
+  ships.flatMap((s) => [s.id, Math.round(s.x), Math.round(s.y)]) satisfies WireValue;
+
+export const readLoud = (v: WireValue | undefined) => {
+  const out = new Map<string, Vec>();
+
+  if (Array.isArray(v)) {
+    for (let i = 0; i + 2 < v.length; i += 3) {
+      const id = wireStr(v[i]);
+      const x = wireNum(v[i + 1]);
+      const y = wireNum(v[i + 2]);
+
+      if (id !== null && x !== null && y !== null) {
+        out.set(id, { x, y });
+      }
+    }
+  }
+
+  return out;
+};
+
+export const encodeSwarm = (from: Vec, t: number) =>
+  [Math.round(from.x), Math.round(from.y), Math.round(t)] satisfies WireValue;
+
+/** The last swarm each ship called: where it came in, and when. */
+export const readSwarms = (v: WireValue | undefined) => {
+  const out = new Map<string, Vec & { t: number }>();
+
+  for (const [id, row] of Object.entries(asWireRecord(v) ?? {})) {
+    const [x, y, t] = Array.isArray(row) ? row.map((n) => wireNum(n)) : [];
+
+    if (x !== undefined && y !== undefined && t !== undefined) {
+      out.set(id, { t: t ?? 0, x: x ?? 0, y: y ?? 0 });
     }
   }
 

@@ -141,6 +141,44 @@
         transform: rotate(45deg) scale(1.7);
         transition: none;
       }
+      #noise {
+        display: flex;
+        align-items: flex-end;
+        gap: 2px;
+        height: 11px;
+        margin-top: 6px;
+        color: #9cbbd5;
+        font-size: 11px;
+        line-height: 11px;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+      }
+      #noise[hidden] {
+        display: none;
+      }
+      #noise span {
+        margin-right: 6px;
+      }
+      #noise i {
+        width: 4px;
+        background: currentColor;
+        opacity: 0.22;
+      }
+      #noise i.on {
+        opacity: 1;
+      }
+      #noise.loud {
+        color: #ffa03c;
+      }
+      #noise.heard {
+        color: #ff4a3d;
+        animation: noise-heard 420ms steps(1) infinite;
+      }
+      @keyframes noise-heard {
+        50% {
+          opacity: 0.45;
+        }
+      }
       #weapon-mastery {
         margin-top: 4px;
         color: #9cbbd5;
@@ -421,6 +459,10 @@
         opacity: 0;
         transition: opacity 0.25s ease;
         font-variant-numeric: tabular-nums;
+      }
+      #pulse.alarm {
+        color: #ffb27a;
+        border-color: rgba(255, 110, 70, 0.55);
       }
       @keyframes combo-pop {
         0% {
@@ -1602,6 +1644,7 @@
         #bossbar,
         #bosshp,
         #overlay,
+        #noise.heard,
         #pulse {
           animation: none;
           transition: none;
@@ -1637,6 +1680,17 @@
           </div>
           <div id="shieldmod"></div>
           <div id="shieldmodbar"></div>
+        </div>
+        <div
+          id="noise"
+          hidden
+          role="meter"
+          aria-label="Digging noise"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <span>noise</span>
         </div>
         <div id="boosts"></div>
       </div>

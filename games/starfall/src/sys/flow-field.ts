@@ -1,5 +1,7 @@
 import type { Vec } from "../shared/constants.ts";
 import { WORLD_W } from "../shared/constants.ts";
+import { NOISE_PULL_PX } from "../shared/noise.ts";
+import type { Loud } from "../shared/noise.ts";
 import type { Terrain } from "../shared/terrain.ts";
 
 const CELL = 40;
@@ -28,9 +30,10 @@ const AROUND: readonly (readonly [number, number])[] = [
 ];
 
 /**
- * The way through the rock to the nearest player: steps to go from every open
- * cell in reach, spread outward from the players a few times a second. The
- * host steers every enemy that has rock in its way by it.
+ * The way through the rock to the player who seems nearest: steps to go from
+ * every open cell in reach, spread outward from the players a few times a
+ * second. A quiet player starts some steps behind a loud one, as enemies judge
+ * it. The host steers every enemy that has rock in its way by it.
  */
 export class FlowField {
   private readonly steps = new Uint16Array(SIDE * SIDE).fill(FAR);
@@ -45,29 +48,34 @@ export class FlowField {
     this.terrain = terrain;
   }
 
-  update(players: readonly Vec[], now: number) {
+  update(players: readonly Loud[], now: number) {
     if (now < this.readyAt && this.readyAt - now <= REFRESH_MS) {
       return;
     }
 
     this.readyAt = now + REFRESH_MS;
     this.steps.fill(FAR);
+    const starts = startsOf(players);
+
+    const reach = REACH + (starts.at(-1)?.behind ?? 0);
+    let head = 0;
     let tail = 0;
 
-    for (const p of players) {
-      const cell = cellAt(p.x, p.y);
+    while (head < tail || starts.length > 0) {
+      const reached = head < tail ? (this.steps[this.queue[head] ?? 0] ?? 0) : Infinity;
+      const [start] = starts;
 
-      if (cell !== null && this.steps[cell] !== 0) {
-        this.steps[cell] = 0;
-        tail = this.push(cell, tail);
+      if (start && start.behind <= reached) {
+        starts.shift();
+        tail = this.enter(start, tail);
+        continue;
       }
-    }
 
-    for (let head = 0; head < tail; head += 1) {
       const cell = this.queue[head] ?? 0;
-      const next = (this.steps[cell] ?? 0) + 1;
+      const next = reached + 1;
+      head += 1;
 
-      if (next > REACH) {
+      if (next > reach) {
         break;
       }
 
@@ -84,6 +92,16 @@ export class FlowField {
         }
       }
     }
+  }
+
+  private enter({ behind, cell }: Start, tail: number) {
+    if (cell === null || (this.steps[cell] ?? FAR) <= behind) {
+      return tail;
+    }
+
+    this.steps[cell] = behind;
+
+    return this.push(cell, tail);
   }
 
   private push(cell: number, tail: number) {
@@ -183,4 +201,23 @@ const cellAt = (x: number, y: number) => {
   const j = Math.floor(y / CELL);
 
   return i < 0 || j < 0 || i >= SIDE || j >= SIDE ? null : j * SIDE + i;
+};
+
+interface Start {
+  cell: number | null;
+  behind: number;
+}
+
+const startsOf = (players: readonly Loud[]) => {
+  const loudest = Math.max(0, ...players.map((p) => p.noise));
+
+  return players
+    .map(
+      (p) =>
+        ({
+          behind: Math.round(((loudest - p.noise) * NOISE_PULL_PX) / CELL),
+          cell: cellAt(p.x, p.y),
+        }) satisfies Start,
+    )
+    .toSorted((a, b) => a.behind - b.behind);
 };

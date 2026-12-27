@@ -67,6 +67,8 @@ import {
   spawnEnemyState,
 } from "../shared/constants.ts";
 import type { EnemyState, SharedState, Vec } from "../shared/constants.ts";
+import { seemsNearest } from "../shared/noise.ts";
+import type { Loud } from "../shared/noise.ts";
 import { rand } from "../shared/rng.ts";
 import { FlowField } from "./flow-field.ts";
 import { DEG, nearestOf, nearestPlayers, rotateToward, wrapAngle } from "./geometry.ts";
@@ -106,6 +108,8 @@ export interface EnemySim {
   wentY: number;
   wentAt: number;
   chewAt: number;
+  /** Part of a swarm, still racing in. */
+  rushUntil: number;
 }
 
 const LOOK_MS = 120;
@@ -121,6 +125,11 @@ const CHEW_EVERY_MS = 170;
 const CHEW_POWER = 9;
 const CHEW_MARGIN = 14;
 
+const RUSH_SPEED = 330;
+const RUSH_MS = 12_000;
+const RUSH_UNTIL_PX = 520;
+const RUSH_FROM_PX = 2200;
+
 /** One enemy's steering frame: the chosen target and the vector to it. */
 export interface EnemyAim {
   target: Vec;
@@ -134,6 +143,8 @@ export interface EnemyAiDeps {
   world: SharedState;
   rocks: Rocks;
 }
+
+const loudest = (ships: readonly Loud[]) => ships.toSorted((a, b) => b.noise - a.noise)[0] ?? null;
 
 const breakThrough = (e: EnemyState, sim: EnemySim, aim: EnemyAim, dt: number) => {
   e.angle = rotateToward(e.angle, aim.desired, 90 * DEG * dt);
@@ -181,6 +192,7 @@ export class EnemyAi {
         nextBurstShotAt: 0,
         orbitDir: rand() < 0.5 ? 1 : -1,
         phaseUntil: 0,
+        rushUntil: 0,
         wentAt: 0,
         wentX: 0,
         wentY: 0,
@@ -190,6 +202,15 @@ export class EnemyAi {
     }
 
     return sim;
+  }
+
+  /** Have a new enemy race in, whatever its kind, until it is near its prey. */
+  rush(id: string, now: number) {
+    this.simFor(id).rushUntil = now + RUSH_MS;
+  }
+
+  rushing(id: string, now: number) {
+    return (this.enemySim.get(id)?.rushUntil ?? 0) > now;
   }
 
   private hostSpawnShot(enemy: EnemyState, angle: number, speed: number, now: number) {
@@ -205,16 +226,16 @@ export class EnemyAi {
   }
 
   /** Host AI: steering, telegraphs and firing for every enemy (§6.1). */
-  hostSimEnemies(now: number, dt: number, players: Vec[], others: readonly Vec[]) {
+  hostSimEnemies(now: number, dt: number, players: Loud[], others: readonly Loud[]) {
     const targets = [...players, ...others];
-    this.flow.update(players, now);
+    this.flow.update(targets, now);
 
     for (const e of this.world.enemies) {
       const sim = this.simFor(e.id);
       const kbDecay = Math.exp(-4 * dt);
       sim.kbVx *= kbDecay;
       sim.kbVy *= kbDecay;
-      const target = this.enemyTarget(e, targets);
+      const target = this.enemyTarget(e, targets, now);
 
       if (!target) {
         e.vx *= Math.exp(-1 * dt);
@@ -233,8 +254,16 @@ export class EnemyAi {
           ? this.wayRound(e, sim, target, now)
           : { desired: Math.atan2(dy, dx), dist, dx, dy, target };
 
+      if (dist < RUSH_UNTIL_PX) {
+        sim.rushUntil = 0;
+      }
+
       if (blind && e.kind === "dreadnought") {
         breakThrough(e, sim, aim, dt);
+      } else if (sim.rushUntil > now) {
+        e.angle = aim.desired;
+        e.vx = Math.cos(aim.desired) * RUSH_SPEED;
+        e.vy = Math.sin(aim.desired) * RUSH_SPEED;
       } else {
         this.simEnemyKind(e, sim, aim, players, now, dt);
       }
@@ -300,11 +329,24 @@ export class EnemyAi {
     this.rocks.cut(x, y, r + CHEW_MARGIN, CHEW_POWER, now, false);
   }
 
-  private enemyTarget(e: EnemyState, players: Vec[]) {
-    const target = nearestOf(players, e.x, e.y);
+  private prey(e: EnemyState, ships: Loud[], now: number) {
+    if (e.kind === "dreadnought") {
+      return nearestOf(ships, e.x, e.y);
+    }
+
+    const caller = this.rushing(e.id, now)
+      ? loudest(ships.filter((s) => Math.hypot(s.x - e.x, s.y - e.y) < RUSH_FROM_PX))
+      : null;
+
+    return caller ?? seemsNearest(ships, e);
+  }
+
+  private enemyTarget(e: EnemyState, players: Loud[], now: number) {
+    const target = this.prey(e, players, now);
+
     const { beacon } = this.world;
 
-    if (beacon && (e.kind === "drone" || e.kind === "wasp")) {
+    if (beacon && !this.rushing(e.id, now) && (e.kind === "drone" || e.kind === "wasp")) {
       const bd = Math.hypot(beacon.x - e.x, beacon.y - e.y);
 
       if (
