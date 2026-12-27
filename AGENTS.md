@@ -286,6 +286,9 @@ The surfaces here:
 - **`/api/v1` and `/openapi.json`**: every procedure, straight from the contract.
 - **The site alone**: API keys, connected apps, invites and `/admin`, which need a browser session.
 - **Credit** is bought and redeemed on the site and in `vg credits`, never over MCP (ChatGPT's app rules).
+- **`@vibedgames/playtest`** publishes the `window` contract that `vg playtest` and the hosted check tools read, so a change to that contract changes both ends and the `playtest` skill.
+- **`@vibedgames/multiplayer` and `@vibedgames/gamepad`** run inside a game and have no command or tool: what moves with them is their README and skill. `multiplayer`'s protocol also lives in `apps/party`.
+- **`vgf`** (`apps/factory`) runs `vg` and the skills rather than the API, so a renamed command or skill changes its `src/` and `agents/` too.
 - **`skills/`**: a changed command changes every skill that cites it.
 
 ## Key Architectural Decisions
