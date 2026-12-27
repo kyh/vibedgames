@@ -60,3 +60,41 @@ export const resolveCover = (a: Point, health: readonly number[]) => {
     }
   }
 };
+
+export const moveWithCover = (a: Point, dx: number, dz: number, health: readonly number[]) => {
+  let x = dx;
+  let z = dz;
+
+  for (let pass = 0; pass < 3; pass += 1) {
+    const end = { x: a.x + x, z: a.z + z };
+    const wall = cover[obstruction(a, end, health, 0.45 - 1e-7)];
+
+    if (!wall) {
+      a.x = end.x;
+      a.z = end.z;
+      break;
+    }
+
+    const sx = a.x - wall.x;
+    const sz = a.z - wall.z;
+    const r = wall.radius + 0.45;
+    const speed2 = x * x + z * z;
+    const dot = sx * x + sz * z;
+    const disc = dot * dot - speed2 * (sx * sx + sz * sz - r * r);
+
+    if (speed2 === 0) {
+      break;
+    }
+
+    const t = Math.max(0, Math.min(1, (-dot - Math.sqrt(Math.max(0, disc))) / speed2));
+    a.x += x * t;
+    a.z += z * t;
+    const nx = (a.x - wall.x) / r;
+    const nz = (a.z - wall.z) / r;
+    const inward = Math.min(0, x * nx + z * nz);
+    x = (x - nx * inward) * (1 - t);
+    z = (z - nz * inward) * (1 - t);
+  }
+
+  resolveCover(a, health);
+};

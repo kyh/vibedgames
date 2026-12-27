@@ -1,3 +1,4 @@
+import { GuestMotion } from "./prediction.ts";
 import { cover } from "./arena.ts";
 import { predictMotion, ai, at, fresh, step } from "./sim.ts";
 import { heroes, kitCount, spellsFor } from "./heroes.ts";
@@ -576,6 +577,8 @@ test("escape requires a fresh press within half a second and preserves the norma
 test("a slight analog tilt gives a full escape dash", () => {
   const s = duel();
   const a = at(s.p, 0);
+  a.z = 0;
+  at(s.p, 1).z = -3;
   a.recovery = 0.5;
   a.cd[1] = 2;
   step(s, [{ ...dash, x: 9 / 55 }]);
@@ -663,4 +666,34 @@ test("a second dash tap takes the new direction in a batched guest update", () =
   step(s, [next]);
   assert.equal(a.escapeCd, 7);
   assert.equal(a.dx, 1);
+});
+
+test("a high-speed launch cannot cross the centre of cover or tunnel through it", () => {
+  for (const i of [0, 1]) {
+    for (const speed of [135, 410]) {
+      const s = behindCover(i);
+      const c = at(cover, i);
+      const a = at(s.p, 0);
+      a.vz = -speed;
+      const guest = structuredClone(a);
+      predictMotion(guest, {}, 1 / 60, s.coverHp);
+      step(s, []);
+      assert.ok(a.z >= c.z + c.radius + 0.45 - 1e-6);
+      assert.equal(a.z, guest.z);
+    }
+  }
+});
+
+test("a guest escape stays queued across a fractional prediction tick", () => {
+  const s = duel();
+  const a = at(s.p, 0);
+  a.cd[1] = 2;
+  a.recovery = 0.4;
+  a.dashHeld = true;
+  const guest = new GuestMotion();
+  guest.receive(s, 0, null);
+  guest.advance(s, 0, { ...dash, dashTap: true, x: -1 }, 0.005, 5);
+  const next = guest.advance(s, 0, { keys: [false, false] }, 0.012, 17);
+  assert.equal(at(next.p, 0).escapeCd, 7);
+  assert.equal(at(next.p, 0).dx, -1);
 });

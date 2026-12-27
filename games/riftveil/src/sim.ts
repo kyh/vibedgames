@@ -1,4 +1,12 @@
-import { arenaRadius, cover, resolveCover, obstruction, jumpHeight, jumpTime } from "./arena.ts";
+import {
+  arenaRadius,
+  cover,
+  moveWithCover,
+  resolveCover,
+  obstruction,
+  jumpHeight,
+  jumpTime,
+} from "./arena.ts";
 import { spellsFor } from "./heroes.ts";
 
 type Spell = ReturnType<typeof spellsFor>[number];
@@ -646,15 +654,14 @@ const reflect = (s: Game, shields: Map<number, Spell>) => {
   });
 };
 
-const moveBody = (a: Fighter, { x, z }: Point, dt: number) => {
+const moveBody = (a: Fighter, { x, z }: Point, dt: number, health: readonly number[]) => {
   if (!a.dash) {
     a.dx += (x * 5.6 - a.dx) * 0.24;
     a.dz += (z * 5.6 - a.dz) * 0.24;
   }
 
   const v = a.dash ? 27 : 1;
-  a.x += (a.dx * v + a.vx) * dt;
-  a.z += (a.dz * v + a.vz) * dt;
+  moveWithCover(a, (a.dx * v + a.vx) * dt, (a.dz * v + a.vz) * dt, health);
   a.vx *= 0.923;
   a.vz *= 0.923;
 };
@@ -667,8 +674,7 @@ export const predictMotion = (a: Fighter, input: Input, dt: number, health: read
     dodge(a, spell, move);
   }
 
-  moveBody(a, move, dt);
-  resolveCover(a, health);
+  moveBody(a, move, dt, health);
 };
 
 const movePlayers = (s: Game, alive: boolean[], moves: Point[], dt: number) => {
@@ -678,8 +684,7 @@ const movePlayers = (s: Game, alive: boolean[], moves: Point[], dt: number) => {
     }
 
     const a = at(s.p, i);
-    moveBody(a, at(moves, i), dt);
-    resolveCover(a, s.coverHp);
+    moveBody(a, at(moves, i), dt, s.coverHp);
 
     if (len(a.x, a.z) > s.r && !a.dash && !a.ward) {
       a.h = Math.max(0, a.h - dt * (s.time <= 0 ? 55 : 14));
@@ -702,10 +707,8 @@ const separate = (s: Game, alive: boolean[]) => {
 
       if (l < 1.6 && !a.dash && !b.dash) {
         const f = (1.6 - l) / 2 / l;
-        a.x -= dx * f;
-        a.z -= dz * f;
-        b.x += dx * f;
-        b.z += dz * f;
+        moveWithCover(a, -dx * f, -dz * f, s.coverHp);
+        moveWithCover(b, dx * f, dz * f, s.coverHp);
       }
     }
   }

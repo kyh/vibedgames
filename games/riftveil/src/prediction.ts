@@ -1,4 +1,5 @@
-import { resolveCover } from "./arena.ts";
+import { latchInput } from "./wire.ts";
+import { moveWithCover } from "./arena.ts";
 import { Reconciler } from "@vibedgames/multiplayer";
 import type { Fighter, Game, Input } from "./sim.ts";
 import { at, predictMotion } from "./sim.ts";
@@ -15,11 +16,13 @@ export class GuestMotion {
   });
   private body: Fighter | undefined;
   private elapsed = 0;
+  private pending: Input | undefined;
   private readonly history: { t: number; input: Input }[] = [];
 
   clear() {
     this.correction.clear();
     this.body = undefined;
+    this.pending = undefined;
     this.elapsed = 0;
     this.history.length = 0;
   }
@@ -67,7 +70,8 @@ export class GuestMotion {
 
     this.elapsed += elapsed;
 
-    let sample = input;
+    let sample = latchInput(this.pending, input);
+    this.pending = this.elapsed < dt ? sample : undefined;
 
     while (this.elapsed >= dt) {
       this.elapsed -= dt;
@@ -80,14 +84,10 @@ export class GuestMotion {
 
       predictMotion(body, sample, dt, world.coverHp);
 
-      if (sample.dashTap === true) {
-        sample = { ...input, dashTap: false };
-      }
+      sample = input.dashTap === true ? { ...input, dashTap: false } : input;
 
       const offset = this.correction.step(body.x, body.z, tickMs, t);
-      body.x += offset.x;
-      body.z += offset.y;
-      resolveCover(body, world.coverHp);
+      moveWithCover(body, offset.x, offset.y, world.coverHp);
     }
 
     const players = [...world.p];
