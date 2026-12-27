@@ -3,7 +3,7 @@ name: audio
 description: "Give a browser game its sound: a sound effect, music or voice line is generated with `vg generate sound|music|speech`, not synthesized by hand. Then make it sound finished: one master chain and buses, a mix led by the player's own action, voice limits, take pools, loudness per family, and audio QA when you cannot listen. Use when the game is silent, harsh, delayed, thin, repetitive, or needs sound."
 ---
 
-# Audio
+# Make the audio
 
 Sound closes more of the gap between prototype and game than any other single
 pass, and it is the pass agents get wrong most confidently, because **an agent

@@ -4,15 +4,22 @@ import type { RunMods } from "../data/relics.ts";
 import type { RunRecap } from "../data/run-recap.ts";
 import type { Player } from "../entities/player.ts";
 import type { NetLastStand, NetVersus } from "../net/snapshot.ts";
-import type { Offer } from "../sys/run.ts";
 import type { VersusMatch } from "../sys/versus.ts";
 
-export type SceneState = "active" | "dead" | "transition" | "connecting";
+export type SceneState = "active" | "dead" | "connecting";
 
 export interface LastStandLive {
   pl: Player;
   bleedT: number;
   reviveT: number;
+}
+
+/** What the end of a run has to tell. */
+export interface Tally {
+  foes: number;
+  bestCombo: number;
+  /** What landed the last blow, as it reads after "SLAIN BY". */
+  by: string;
 }
 
 export interface RunState {
@@ -24,23 +31,39 @@ export interface RunState {
   combo: number;
   comboT: number;
   freeze: number;
+  /** Seconds of slow motion left, for the beats that decide a night. */
+  slow: number;
   acc: number;
   mods: RunMods;
   ownedRelics: Set<string>;
-  offers: Offer[];
-  pendingOffer: Offer | null;
-  mustClear: boolean;
-  cleared: boolean;
   bossDeadT: number;
   deadT: number;
-  transT: number;
-  transBuilt: boolean;
   runRecap: RunRecap | null;
-  flashedBiome: number;
+  tally: Tally;
+  /** Killing blows Last Ember has already turned tonight. */
+  embers: number;
+  /** Shards picked up all run, spent or not: what moondust is paid on. */
+  taken: number;
+  /** Where the run stood when this player came in; null until that is known. */
+  since: Readonly<{ night: number; taken: number }> | null;
+  /** Damage before any relic: the Forge of whoever began the run. */
+  bare: number;
+  /** Moondust already put away for this run. */
+  banked: number;
+  /** The best score as it stood before this run banked its own. */
+  bestBefore: number | null;
+  /** Whether the run pays: one opened late to look at does not. */
+  counts: boolean;
+  /** Kills since the last heart fell: a dry spell makes the next one likelier. */
+  dry: number;
+  /** The last line meant for the other screen, and how many there have been. */
+  told: Readonly<{ code: number; n: number }>;
   downed: LastStandLive | null;
   downedNet: NetLastStand | null;
   match: VersusMatch | null;
   matchNet: NetVersus | null;
+  /** A guest's word from the host on the rival's life, 0..1. */
+  rivalNet: number | null;
 }
 
 export const metaMods = () => {
@@ -57,13 +80,19 @@ export const newRunState = (mods = metaMods()) =>
   ({
     acc: 0,
     bossDeadT: 0,
-    cleared: false,
     combo: 0,
     comboT: 0,
     deadT: 0,
     downed: null,
     downedNet: null,
-    flashedBiome: 0,
+    dry: 0,
+    taken: 0,
+    since: null,
+    bare: mods.dmg,
+    banked: 0,
+    bestBefore: null,
+    counts: true,
+    embers: 0,
     freeze: 0,
     gold: 0,
     hearts: mods.maxHearts,
@@ -71,13 +100,12 @@ export const newRunState = (mods = metaMods()) =>
     matchNet: null,
     maxHearts: mods.maxHearts,
     mods,
-    mustClear: false,
-    offers: [],
     ownedRelics: new Set(),
-    pendingOffer: null,
+    rivalNet: null,
     runRecap: null,
     score: 0,
+    slow: 0,
     state: "active",
-    transBuilt: false,
-    transT: 0,
+    told: { code: 0, n: 0 },
+    tally: { bestCombo: 0, by: "", foes: 0 },
   }) satisfies RunState;

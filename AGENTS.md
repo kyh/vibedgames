@@ -196,7 +196,7 @@ For the surfaces marked Partly, `pnpm typecheck`, `pnpm build` and their tests a
 
 `pnpm dogfood` builds + npm-links the local `vg` CLI, then runs `pnpm skills:sync`, which syncs `.claude/skills/` to match `skills/*` (creates new relative symlinks, removes stale ones) and checks cross-skill references. Symlinks are committed, so a fresh clone gets working skills automatically — only the `npm link` step is per-machine. `pnpm dogfood:reset` undoes the link.
 
-Run `pnpm skills:sync` after adding or removing a skill, then commit the symlink change in `.claude/skills/`.
+Run `pnpm skills:sync` after adding, removing or editing a skill: it holds each one to "The pattern" in `skills/README.md`, and CI runs it too. Then commit the symlink change in `.claude/skills/`.
 
 ### Using a skill outside this repo
 

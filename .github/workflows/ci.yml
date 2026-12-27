@@ -50,6 +50,12 @@ jobs:
       - name: Knip
         run: pnpm knip
 
+      # Fails on a broken reference, a skill off the pattern in skills/README.md, or a stale symlink.
+      - name: Skills
+        run: |
+          pnpm skills:sync
+          test -z "$(git status --porcelain .claude/skills)"
+
       - name: Blender scripts
         working-directory: packages/recipes
         run: |

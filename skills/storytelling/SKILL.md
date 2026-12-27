@@ -1,9 +1,9 @@
 ---
 name: storytelling
-description: "Build multi-shot narrative image, video and audio sequences with `vg generate`: storyboards, shot lists, first-to-last-frame chains, continuity."
+description: "Build multi-shot narrative image, video and audio sequences with `vg generate`: storyboards, shot lists, first-to-last-frame chains, continuity. Use when a game needs an intro, cutscene, reveal or ending."
 ---
 
-# Storytelling with `vg generate`
+# Tell a story
 
 Use this skill when the user wants a sequence, not a single asset. Load
 references as needed:
@@ -94,7 +94,7 @@ names the task, the catalog names the model. With no model named:
 - Shots with a speaking character: `asset-pipeline` →
   `references/character-lipsync.md`.
 
-## Quality bar
+## Done means
 
 Before returning:
 

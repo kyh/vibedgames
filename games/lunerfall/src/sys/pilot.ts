@@ -13,7 +13,8 @@ export interface PilotView {
   onWall: number;
   dashReady: boolean;
   nearestEnemy: (PilotTarget & { inReach: boolean }) | null;
-  exits: (PilotTarget & { open: boolean })[];
+  /** The shrine at the middle of the map. */
+  home: PilotTarget | null;
   pickup: PilotTarget | null;
 }
 
@@ -47,10 +48,8 @@ export class Pilot {
   private jumpFrames = 0;
   private hopping = false;
 
-  exit(view: PilotView, index: number) {
-    const door = view.exits[index] ?? view.exits[0];
-
-    return door ? this.steer(view, door.step) : IDLE;
+  home(view: PilotView) {
+    return view.home && Math.abs(view.home.dx) > 24 ? this.steer(view, view.home.step) : IDLE;
   }
 
   fight(view: PilotView) {

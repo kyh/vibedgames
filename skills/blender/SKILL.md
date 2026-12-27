@@ -1,9 +1,9 @@
 ---
 name: blender
-description: "Create, edit, inspect, animate and export game assets in persistent cloud Blender scenes using Vibedgames MCP."
+description: "Create, edit, inspect, animate and export game assets in persistent cloud Blender scenes using Vibedgames MCP. Use when a game needs custom geometry, materials, rigs or an editable 3D scene."
 ---
 
-# Blender for game assets
+# Use Blender for game assets
 
 Use this workflow when the user needs custom geometry, materials, rigs, lighting or an editable scene. Each scene gets its own offline Blender 4.2 in the cloud, kept open between calls and put to sleep 3 minutes after the last one; the next call after that wakes it in a few seconds. Calls on one scene run one at a time, in order. Scene data survives in private snapshots. Python variables, temporary files and UI state do not: write each script as if Blender had just opened the scene.
 

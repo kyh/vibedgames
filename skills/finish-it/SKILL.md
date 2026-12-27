@@ -1,6 +1,6 @@
 ---
 name: finish-it
-description: "Get a stalled or sprawling game project to ship: diagnose the death loop, cut to the core, set a binary finish line."
+description: "Get a stalled or sprawling game project to ship: diagnose the death loop, cut to the core, set a binary finish line. Use when a project keeps growing, restarting or never feels done."
 ---
 
 # Finish it
@@ -70,7 +70,9 @@ scope creep — route it to `NEXT_GAME.md` and switch to finishing mode.
 9. **If the user resists** ("one more feature"): offer to swap it for an
    existing checklist item. Never silently extend.
 
-## Shipping checklist (binary; all boxes or no ship)
+## Done means
+
+Binary: every box, or it does not ship.
 
 - [ ] Title screen: name + how to start + minimal controls hint
 - [ ] Core loop playable start-to-finish with no dev knowledge
@@ -94,6 +96,10 @@ scope creep — route it to `NEXT_GAME.md` and switch to finishing mode.
 - [ ] Deployed URL cold-loads in incognito; one full session played LIVE
 - [ ] (Multiplayer) host-leave/rejoin tested; solo player not soft-locked
 
-Related skills: `game-playbook` (the build order that avoids stalling),
-`game-review` (release gate), `deploy` (the finish line), `design-lenses` (is the core loop enough),
-`ask-me` (scope the next game properly before starting).
+## Related skills
+
+- `game-playbook`: the build order that avoids stalling.
+- `game-review`: release gate.
+- `deploy`: the finish line.
+- `design-lenses`: is the core loop enough.
+- `ask-me`: scope the next game properly before starting.

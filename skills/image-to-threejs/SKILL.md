@@ -1,11 +1,9 @@
 ---
 name: image-to-threejs
-description: "Turn a reference image into a rigged, procedural Three.js prop as TypeScript code (hinges, sockets, colliders) for props that must animate or come apart."
-metadata:
-  short-description: "Reference image -> component spec -> procedural Three.js factory with pivots + sockets."
+description: "Turn a reference image into a rigged, procedural Three.js prop as TypeScript code (hinges, sockets, colliders) for props that must animate or come apart. Use when a prop has to open, turn or break apart. For a still prop, a generated mesh is quicker."
 ---
 
-# Image to Three.js
+# Make a Three.js prop from an image
 
 When the deliverable is an editable Blender scene or a baked GLB, follow the `blender` skill. Use this workflow for a JavaScript factory.
 

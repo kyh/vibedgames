@@ -1,9 +1,9 @@
 ---
 name: aseprite
-description: "Parse Aseprite files (.ase/.aseprite) — layers, cels, tags, slices, palettes, tilesets — into JSON, durations and bounds for engines and tools."
+description: "Parse Aseprite files (.ase/.aseprite) — layers, cels, tags, slices, palettes, tilesets — into JSON, durations and bounds for engines and tools. Use when a game has .ase or .aseprite sources to load, inspect or convert."
 ---
 
-# Aseprite Inference
+# Read Aseprite files
 
 An `.ase`/`.aseprite` file is a structured timeline of layered pixel (or tilemap) cels. Read and verify the file rather than hard-coding expectations; output what you know _and_ what you assumed.
 
@@ -19,7 +19,7 @@ An `.ase`/`.aseprite` file is a structured timeline of layered pixel (or tilemap
 2. **Per-frame timing:** `header.speed` is deprecated; each frame has its own duration (fallback to speed only when a frame duration is 0).
 3. **Separate decode modes:** fast metadata pass first; pixel/tile decode only when needed.
 
-## Quick Start
+## Quick start
 
 Turn a file into JSON — needs nothing but `vg`:
 
@@ -36,13 +36,13 @@ vg asset aseprite-inspect path/to/sprite.aseprite --json --decode-cels
 Add `--pretty` to indent the JSON. Decoding is capped by `--max-decompress-mib`
 (default 64), so a hostile file can't make it allocate.
 
-## What You Can Infer Reliably
+## What you can infer reliably
 
 Structure-only: frame count + per-frame durations + total timeline; layer hierarchy (child levels), blend modes, opacities, flags, optional UUIDs; per-frame/per-layer cel placement, linked cels, z-index, opacity; tags (ranges + direction/repeat); slices (frame-keyed rects, optional 9-slice + pivot); tilesets/tilemaps (tile dims, count, masks with ID + flips); palettes + transparency index; user data on layers/cels/tags/tilesets.
 
 With `--decode-cels`: per-cel `decodedBounds` (tight non-transparent extents; union them per frame yourself).
 
-## Common Workflows
+## Common workflows
 
 ### 1) Build engine metadata (JSON)
 
@@ -66,7 +66,7 @@ Use slice keys per frame for runtime hitboxes. Use pivot when present; otherwise
 - **Build anims from the exported per-frame `duration`s** — `createFromAseprite` does this; hand-rolled anims must pass `frames: [{ key, frame, duration }]` with no `frameRate`.
 - **Per-frame durations and retiming:** `phaser` → `references/spritesheets-and-textures.md`.
 
-## Anti-Patterns
+## Anti-patterns
 
 - **"speed" is authoritative** — it's deprecated; frame duration is the timeline. Apply the speed fallback only when a frame duration is 0.
 - **Palette always exists / always 256 entries** — parse palette chunks when present; indexed sprites still need transparency-index handling.
@@ -77,7 +77,7 @@ Use slice keys per frame for runtime hitboxes. Use pivot when present; otherwise
 - **Assuming UI grouping equals render grouping** — group compositing depends on header flags + blend/opacity validity. Treat groups as structural unless building a renderer.
 - **Conflating authoring vs render intent** — tags/slices/user data describe intent, pixels describe appearance; they can disagree. Output both, don't "correct" one with the other unless asked.
 
-## References & Scripts
+## References
 
 - `vg asset aseprite-inspect` — binary parser + JSON; optional cel/tile decode
 - `references/aseprite-format-cheatsheet.md` — chunk map + gotchas

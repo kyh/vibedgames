@@ -1,17 +1,15 @@
 ---
 name: pixel-snapper
-description: "Recover the true low-resolution pixel grid from upscaled or AI-generated fake pixel art PNGs; palette-quantize and slice known-layout sheets."
-metadata:
-  short-description: "Recover native pixel grids from fake pixel art."
+description: "Recover the true low-resolution pixel grid from upscaled or AI-generated fake pixel art PNGs; palette-quantize and slice known-layout sheets. Use when pixel art has soft edges, uneven pixels or far too much resolution. Skip for photos, vector art and art already at its native size."
 ---
 
-# Pixel Snapper
+# Snap pixels to their grid
 
 Recover the underlying low-resolution pixel grid from images that _look_ like pixel art but are stored at high resolution with anti-aliased/smudged edges (e.g. a 1024×1024 AI-generated character that conceptually has ~100×100 chunky pixels).
 
 `vg asset pixel-snapper` is a Node port of an MIT-licensed Rust implementation (see `references/credits.md`), dimensionally identical to upstream. `vg asset pixel-snapper-sheet` is a known-layout spritesheet helper: crops frames, snaps them together as one strip so every frame shares a single pixel grid, reassembles.
 
-## Discover, Don't Resize
+## Discover, don't resize
 
 Naive downscale (Lanczos/bilinear/nearest) averages neighbors → blur or aliasing. Snapping instead _discovers_ where the conceptual pixel boundaries already exist and snaps to them. **Output resolution is a property of the input, not a parameter.**
 
@@ -24,13 +22,13 @@ Naive downscale (Lanczos/bilinear/nearest) averages neighbors → blur or aliasi
 
 **Core principles**: output resolution is discovered, not specified · `k_colors` is the only user-facing knob (other tunables live in `DEFAULT_SNAP_CONFIG`) · always inspect the output by eye — dimensions are a sanity check, not a quality check · keep the source PNG so you can re-snap with a different `k_colors` later · **key the background out before snapping** — a wide flat matte gives the walker nothing but its own edges to lock onto, and the recovered "grid" collapses to a handful of pixels · **snapping needs resolution to find the grid — feed it a large source (≥~512px across the subject; a lone character ~1024²). Undersized inputs (256²) blur the grid away or trip the 64×64 fallback; the fix is to regenerate larger, not to upscale a small source first.**
 
-## When to Use
+## When to skip
 
 Use when the user has AI-generated "pixel art" (gpt-image, retro-diffusion, etc.) and wants a cleaner/smaller/palette-quantized version, needs a high-res mockup converted to a true pixel-art asset, wants to recover an upscaled retro asset's grid, or mentions "snap to pixel grid", "fake pixel art", "downsample to native res", or the Hugo-Dz repo.
 
 Skip for: photographs / continuous-tone / vector art (no grid to recover); already-native pixel art (would just round-trip, possibly losing detail); spritesheet _layout_ recovery where rows/cols are unknown (probe first — `vg asset pixel-snapper-sheet` expects known `--cols`/`--rows`).
 
-## Quick Start
+## Quick start
 
 Nothing to install beyond `vg`:
 
@@ -62,7 +60,7 @@ See `references/usage-examples.md` for batch processing and verification recipes
 5. **Iterate** — common fixes: different `k_colors` (halve/double); non-square cells (snapper picks the smaller pitch → may need pre-resize); exactly 64×64 output = step-detection fallback fired (input may lack detectable pixel structure). `vg asset pixel-snapper` prints a warning for both collapse modes and `--strict` turns them into exit 1, so a batch can stop instead of writing a 2×2 file that looks like a success.
 6. **Save to `game-assets/<slug>/runs/<timestamp>-pixel-snapper-<subject>/`**, never directly into `public/`. Copy the approved result to `game-assets/<slug>/`, and into `public/` from there (the layout is in `pixel-art`, Execution rule 6).
 
-## Anti-Patterns
+## Anti-patterns
 
 DO NOT treat snapping as a mandatory cleanup step for every asset — use it only when the input has a recoverable pixel grid.
 
@@ -73,7 +71,7 @@ DO NOT treat snapping as a mandatory cleanup step for every asset — use it onl
 - **Running on already-snapped outputs** — re-snapping round-trips k-means and loses data. Always snap from the original source; keep snapped outputs as terminal artifacts.
 - **Dropping snapped output straight into `public/`** — save to `game-assets/<slug>/runs/<timestamp>-pixel-snapper-<subject>/`, promote after review.
 
-## Variation Guidance
+## Variation guidance
 
 Don't run the same parameters on every input.
 

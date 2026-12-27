@@ -1,9 +1,9 @@
 ---
 name: procedural-animation
-description: Animate 2D gameplay in Phaser. Use for simultaneous characters, item handoffs, steering, followers, timed actions and interruptible reactions.
+description: "Animate 2D gameplay in Phaser. Use for simultaneous characters, item handoffs, steering, followers, timed actions and interruptible reactions."
 ---
 
-# Animate from gameplay state
+# Animate gameplay
 
 Choose the readable pose for each state first. For a jump, compress before
 takeoff, lengthen on ascent, settle on contact. Use game events for takeoff

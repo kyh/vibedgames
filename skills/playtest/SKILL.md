@@ -1,13 +1,13 @@
 ---
 name: playtest
-description: "Drive a real browser against a game with `vg playtest`: smoke checks, scripted playtests, `vg playtest run` (a model plays the game and reports), softlock detection, screenshots and visual diffs, on localhost or a deployed URL."
+description: "Drive a real browser against a game with `vg playtest`: smoke checks, scripted playtests, `vg playtest run` (a model plays the game and reports), softlock detection, screenshots and visual diffs, on localhost or a deployed URL. Use when checking that a game really plays, after a change and before a deploy."
 ---
 
-# Playtest
+# Playtest a game
 
 A build that compiles proves nothing. A game that renders proves almost nothing. **Playtesting proves it plays** — that the loop runs, input moves the player, the objective is reachable, and nothing throws along the way.
 
-## The Tool: `vg playtest`
+## The tool: `vg playtest`
 
 For interactive local testing, use the CLI. `vg playtest` is a passthrough to [agent-browser](https://github.com/vercel-labs/agent-browser), a native browser-automation CLI built for agents — `vg` installs it and its browser on first use, so **there is nothing to add to the game's `package.json` to drive it**. No test runner, no devDependencies, no MCP server to configure. (The one optional dependency is on the game's side: `@vibedgames/playtest` types and publishes the diagnostics contract below.)
 
@@ -46,7 +46,7 @@ vg playtest --game               # reads the slug from ./vibedgames.json
 
 That is the fastest possible loop after `vg deploy`: ship it, then play it.
 
-## Start Here: The 60-Second Smoke Check
+## Start here: the 60-second smoke check
 
 The smoke check below, `playtest_run` and `vg playtest run` need `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__`. For gated hooks use `vg playtest open 'https://my-game.vibedgames.com/?test=1'` interactively. For `vg playtest run` and `vg check scripted-playtest`, supply the test URL with `--url`.
 
@@ -72,7 +72,7 @@ vg playtest console    # console.error — treat as product failure
 
 **Treat any console error or failed asset request as a failure** unless you can name why it's benign.
 
-## The Diagnostics Contract
+## The diagnostics contract
 
 The browser can see pixels; it can't see whether the player is stuck. Games expose two globals so a playtest can measure real state instead of guessing from screenshots:
 
@@ -87,7 +87,7 @@ Two rules worth knowing before you read it: JSON-serializable primitives only, n
 
 Adding this contract to a game is a prerequisite, not an optional extra. Without it a playtest can only assert "pixels changed".
 
-## Scripted Playtest: Prove It Plays
+## Scripted playtest: prove it plays
 
 A smoke check proves the game loads; a scripted playtest proves it _plays_. It drives real held input and measures **progression**:
 
@@ -106,7 +106,7 @@ Adapt `--script` to the game's core verb: a runner holds forward and switches la
 
 Metric meanings, flags, difficulty/fairness runs, and driving keys by hand: `references/scripted-playtest.md`.
 
-## Autonomous Playtest: Let a Model Play It
+## Autonomous playtest: let a model play it
 
 The sweep proves the game _can_ be played. It cannot tell you whether a player who is _trying_ gets anywhere — whether the objective is findable from what the game shows, whether the first hazard is readable, whether a run ends in a wall. For that, hand the controls to a model:
 
@@ -134,7 +134,7 @@ Two things will mislead you if you don't know them. **Read the renderer string b
 
 Determinism setup, readiness signals, flake classification, and the full footgun list: `references/canvas-determinism.md`.
 
-## Screenshots and Visual Diffs
+## Screenshots and visual diffs
 
 Visual comparison is built in — there is no separate image-diff tool to install:
 
@@ -159,7 +159,7 @@ A diff catches a change; it can't tell you the frame was wrong to begin with. Fo
 
 **Metrics and eyes, both.** Appearance work reports numbers _and_ same-camera before/after pairs; a number that improves while the frame still looks wrong is a failure. A metric is worth most on the first problem and less on every one after — alternate a measured pass with a by-eye pass that carries no number, and ask "would you show this to someone?". A harness check can be true and useless: it covers what it was written for, not the frame.
 
-## Proof Discipline
+## Proof discipline
 
 - **Plant the defect first.** A check is trusted only after it has failed on
   the fault it looks for (a hidden player, a stuck key, a missing asset). A
@@ -190,7 +190,7 @@ A diff catches a change; it can't tell you the frame was wrong to begin with. Fo
   never a single still or a number; and the report says which of them no
   agent can perceive (sound, feel at speed), so a person checks those.
 
-## Anti-Patterns
+## Anti-patterns
 
 ❌ **Sleep-driven steps** — `wait 2000` then click
 ✅ `wait --fn "window.__GAME_DIAGNOSTICS__?.frame > 10"`
@@ -210,19 +210,7 @@ A diff catches a change; it can't tell you the frame was wrong to begin with. Fo
 ❌ **Calling a game verified because it rendered**
 ✅ Run the bot; renders ≠ plays
 
-## When You're Done
-
-- [ ] Smoke check passes: boots, reaches a live frame, zero console/page errors
-- [ ] Diagnostics contract exposed and honest (no silent no-op hooks)
-- [ ] Scripted playtest moves, scores under `--script --expect-progress` with the game's core verb, and reports `longestStuckRun` ≤ 2
-- [ ] `__GAME_PLAYTEST__` published, and `vg playtest run` scores within the run with `meanConfidence` ≥ 0.3 — or the diagnostics gained what the playtester was missing
-- [ ] Fail state triggers and retry restores play (for games that can be lost)
-- [ ] Deployed build playtested with `vg playtest --game <slug>`, not just localhost
-- [ ] Evidence is fresh: a new run id / output dir whenever code or assets changed — never relabel an old report as current evidence
-- [ ] Expected viewport/state pairs declared before capturing; a required capture that failed is listed as failed, not dropped
-- [ ] For a build anyone will see: `game-review`'s adversarial panel has run on it. These checks prove it plays; that skill decides whether it is good
-
-## Bundled Resources
+## References
 
 - `vg check scripted-playtest` — the progression-measuring bot; run it, read the JSON report
 - `vg asset compare-reference` — reference-vs-capture side-by-side plus blurred twin, for visual-parity review
@@ -233,6 +221,14 @@ A diff catches a change; it can't tell you the frame was wrong to begin with. Fo
 
 For anything generic — the snapshot/ref loop, sessions, auth, waiting, troubleshooting — read `vg playtest skills get core` rather than these files.
 
-## Remember
+## Done means
 
-Any game becomes testable by adding one small, stable seam for readiness and state. The goal is not coverage — it's the ability to answer "does this actually play?" in under a minute, every time, without the human opening a browser.
+- [ ] Smoke check passes: boots, reaches a live frame, zero console/page errors
+- [ ] Diagnostics contract exposed and honest (no silent no-op hooks)
+- [ ] Scripted playtest moves, scores under `--script --expect-progress` with the game's core verb, and reports `longestStuckRun` ≤ 2
+- [ ] `__GAME_PLAYTEST__` published, and `vg playtest run` scores within the run with `meanConfidence` ≥ 0.3 — or the diagnostics gained what the playtester was missing
+- [ ] Fail state triggers and retry restores play (for games that can be lost)
+- [ ] Deployed build playtested with `vg playtest --game <slug>`, not just localhost
+- [ ] Evidence is fresh: a new run id / output dir whenever code or assets changed — never relabel an old report as current evidence
+- [ ] Expected viewport/state pairs declared before capturing; a required capture that failed is listed as failed, not dropped
+- [ ] For a build anyone will see: `game-review`'s adversarial panel has run on it. These checks prove it plays; that skill decides whether it is good
