@@ -1,4 +1,4 @@
-/** 1 → "1ST", 2 → "2ND", 3 → "3RD", 4 → "4TH"… (sector standings surfaces). */
+/** 1 → "1ST", 2 → "2ND", 3 → "3RD", 4 → "4TH"… (round standings surfaces). */
 export const ordinal = (rank: number) => {
   const mod100 = rank % 100;
   const mod10 = rank % 10;
@@ -18,7 +18,7 @@ export const ordinal = (rank: number) => {
   return `${rank}TH`;
 };
 
-/** Thousands-grouped points for the sector surfaces (1240 → "1,240"). */
+/** Thousands-grouped points for the round surfaces (1240 → "1,240"). */
 export const fmtPts = (pts: number) => pts.toLocaleString("en-US");
 
 /** Counter-hints surfaced after 3 deaths to the same cause (≤8 words). */

@@ -9,16 +9,20 @@ import {
   TWIN_POWER_MULT,
   WEAPONS_SPECIAL,
   WEAPON_DEFAULT,
+  UFO_RADIUS,
 } from "../shared/constants.ts";
 import type { Vec, Weapon } from "../shared/constants.ts";
+import type { Guns } from "../shared/guns.ts";
 import { mulberry32 } from "../shared/rng.ts";
+import { TREES } from "../shared/upgrades.ts";
 import { newBeam } from "./beam.ts";
 import type { Beam, TargetRef } from "./beam.ts";
 import { DEG } from "./geometry.ts";
 
-/** What left the gun: a weapon volley (pellets, a mine, a NOVA ring), a SENTRY
- *  turret bolt, a REFLECT return bolt, or an ARC / TESLA bolt with its hops. */
-export type FireKind = "volley" | "turret" | "reflect" | "chain";
+/** What left the gun: a weapon volley (pellets, a mine, a NOVA ring), a single
+ *  bolt from anywhere (a SENTRY turret, a REFLECT return, a DEMOLITION charge),
+ *  a ring of bolts (SHRAPNEL), or an ARC / TESLA bolt with its hops. */
+export type FireKind = "volley" | "bolt" | "burst" | "chain";
 
 export interface FireSpec {
   kind: FireKind;
@@ -28,10 +32,10 @@ export interface FireSpec {
   t: number;
   /** WEAPONS_SPECIAL index, or one of the FIRE_* codes (net/fire-wire.ts). */
   code: number;
-  /** Shooter level the weapon was scaled for. */
-  level: number;
+  /** What the shooter's skills made of its guns. */
+  guns: Guns;
   weapon: Weapon;
-  /** Ship centre (the turret for a turret bolt) and aim. */
+  /** Ship centre, or wherever a bolt or burst left from, and aim. */
   x: number;
   y: number;
   angle: number;
@@ -39,7 +43,8 @@ export interface FireSpec {
   seed: number;
   /** TWIN drone orbit angle at the shot; null without the booster. */
   twin: number | null;
-  /** HOMING locks taken by the shooter at the nose and at the twin drone. */
+  /** HOMING locks taken by the shooter at the nose and at the twin drone; for a
+   *  burst, what it burst from, which it flies clear of. */
   lock: TargetRef | null;
   twinLock: TargetRef | null;
   /** ARC / TESLA bolt anchors, muzzle first. */
@@ -52,6 +57,45 @@ export const SENTRY_WEAPON = WEAPONS_SPECIAL.find((w) => w.sentry) ?? WEAPON_DEF
 
 /** REFLECT return bolt: NORMAL stats in the mod's tint. */
 export const REFLECT_WEAPON: Weapon = { ...WEAPON_DEFAULT, tint: SHIELD_MOD_SPECS.reflect.tint };
+
+/** SHRAPNEL: what a kill bursts into. */
+export const SHRAPNEL_WEAPON: Weapon = {
+  ...WEAPON_DEFAULT,
+  length: 9,
+  name: "SHRAPNEL",
+  power: 0.3,
+  range: 210,
+  speed: 560,
+  tint: TREES.gunner.tint,
+  width: 2,
+};
+
+const SHRAPNEL_BOLTS = 8;
+
+/** DEMOLITION's charge. */
+export const CRATER_WEAPON: Weapon = {
+  ...WEAPON_DEFAULT,
+  explosion: { growth: 620, range: 120 },
+  length: 9,
+  name: "CRATER CHARGE",
+  power: 0.6,
+  sfx: "boom",
+  speed: 420,
+  tint: TREES.miner.tint,
+  width: 5,
+};
+
+/** SHOCKWAVE's blast, round the ship that rammed. */
+export const QUAKE_WEAPON: Weapon = {
+  ...WEAPON_DEFAULT,
+  explosion: { growth: 900, range: 170 },
+  length: 0,
+  name: "SHOCKWAVE",
+  power: 0.45,
+  sfx: "nova",
+  speed: 0,
+  tint: TREES.tank.tint,
+};
 
 /** PLASMA CONE per-shot tint gradient endpoints (hot pink -> orange). */
 export const PLASMA_TINT_A = 0xff_2d_78;
@@ -132,9 +176,23 @@ export const buildVolley = (spec: FireSpec) => {
       return [b];
     }
 
-    case "turret":
-    case "reflect": {
+    case "bolt": {
       return [newBeam({ x, y }, angle, w, t)];
+    }
+
+    case "burst": {
+      return Array.from({ length: SHRAPNEL_BOLTS }, (_, i) => {
+        const out = angle + (Math.PI * 2 * i) / SHRAPNEL_BOLTS;
+        const clear = spec.lock?.kind === "ufo" ? UFO_RADIUS + 8 : 0;
+        const at = { x: x + Math.cos(out) * clear, y: y + Math.sin(out) * clear };
+        const b = newBeam(at, out, w, t);
+
+        if (spec.lock && spec.lock.kind !== "ufo") {
+          b.hitIds.add(spec.lock.id);
+        }
+
+        return b;
+      });
     }
 
     case "volley": {

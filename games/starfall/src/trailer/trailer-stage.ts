@@ -8,9 +8,7 @@ import {
   BOOSTER_KINDS,
   BOOSTER_SPECS,
   ELITE_HP_BASE,
-  LEVEL_CAP,
   OVERSHIELD_BONUS,
-  SHIELD_MAX,
   SHIELD_MOD_DURATION_MS,
   SHIELD_MOD_KINDS,
   SIPHON_OVERHEAL_MAX,
@@ -19,12 +17,14 @@ import {
   WEAPON_DEFAULT,
   bossHp,
   eliteHp,
-  scaleWeaponForLevel,
   spawnEnemyState,
   spawnItemState,
   spawnOpeningAsteroid,
 } from "../shared/constants.ts";
 import type { ItemDrop } from "../shared/constants.ts";
+import { ORE_LUMEN } from "../shared/ore.ts";
+import { gunsOf, scalePickup } from "../shared/guns.ts";
+import { SKILLS, TIER_MAX, downTree, pathDepth } from "../shared/upgrades.ts";
 import { newBeam } from "../sys/beam.ts";
 import { dist2 } from "../sys/geometry.ts";
 import type { SceneInternals } from "../scenes/game-scene.ts";
@@ -36,7 +36,7 @@ const STAGED_BOLT_LEN = 14;
  *  surface. Only ever called by the trailer director under ?trailer=1 (the
  *  same query flag that forced this session offline in create()), so none
  *  of this runs in normal play. Every lever routes through the same code
- *  paths gameplay uses — spawn factories, hostDamageEnemy, gainXp, die —
+ *  paths gameplay uses — spawn factories, hostDamageEnemy, addPoints, die —
  *  so staged shots are real gameplay. */
 export const installTrailerStage: (scene: SceneInternals) => TrailerStageApi = (scene) => {
   const staging: TrailerStaging = {
@@ -60,6 +60,13 @@ export const installTrailerStage: (scene: SceneInternals) => TrailerStageApi = (
       }
 
       scene.view.asteroidObjs.clear();
+    },
+    buyGun: () => {
+      const depth = Math.min(TIER_MAX, pathDepth(scene.pilot.skills, "gunner") + 1);
+      const [...fitted] = downTree("gunner", depth);
+      const newest = fitted.at(-1) ?? "twin";
+      scene.pilot.skills.add(newest);
+      scene.progress.fitted(simNow(), SKILLS[newest].name);
     },
     clearWorld: () => {
       sfx.stopAll();
@@ -107,7 +114,7 @@ export const installTrailerStage: (scene: SceneInternals) => TrailerStageApi = (
       scene.progress.comboExpiresAt = 0;
       scene.weapons.windupAcc = 0;
       scene.weapons.shootCooldown = 0;
-      scene.shield.shieldHp = SHIELD_MAX;
+      scene.shield.shieldHp = scene.shield.max;
       scene.shield.overHp = 0;
       scene.shield.shieldMod = null;
       scene.shield.shieldModUntil = 0;
@@ -128,7 +135,7 @@ export const installTrailerStage: (scene: SceneInternals) => TrailerStageApi = (
     },
     grantBooster: (kind) => {
       if (kind === "repair") {
-        scene.shield.shieldHp = Math.max(scene.shield.shieldHp, SHIELD_MAX);
+        scene.shield.shieldHp = Math.max(scene.shield.shieldHp, scene.shield.max);
         scene.shield.lastDamageAt = 0;
       } else {
         scene.pilot.boosts.set(kind, simNow() + BOOSTER_SPECS[kind].durationMs);
@@ -149,13 +156,10 @@ export const installTrailerStage: (scene: SceneInternals) => TrailerStageApi = (
       }
 
       scene.pilot.specialBase = weapon;
-      scene.pilot.weapon = scaleWeaponForLevel(weapon, scene.progress.level);
+      scene.pilot.weapon = scalePickup(weapon, gunsOf(scene.pilot.skills));
       scene.pilot.weaponUntil = simNow() + SPECIAL_WEAPON_DURATION_MS;
       scene.weapons.windupAcc = 0;
       scene.weapons.shootCooldown = 0;
-    },
-    grantXp: (amount) => {
-      scene.progress.gainXp(amount, simNow());
     },
     killEnemy: (id) => {
       const idx = scene.world.enemies.findIndex((en) => en.id === id);
@@ -176,7 +180,6 @@ export const installTrailerStage: (scene: SceneInternals) => TrailerStageApi = (
     player: () => ({
       alive: scene.pilot.alive,
       angle: scene.pilot.shipAngle,
-      level: scene.progress.level,
       shieldHp: scene.shield.shieldHp,
       vx: scene.pilot.shipVX,
       vy: scene.pilot.shipVY,
@@ -191,10 +194,13 @@ export const installTrailerStage: (scene: SceneInternals) => TrailerStageApi = (
         e.hp = Math.max(1, hp);
       }
     },
-    setLevel: (level, xpIntoLevel = 0) => {
-      scene.progress.level = Math.max(1, Math.min(LEVEL_CAP, Math.round(level)));
-      scene.progress.xp = Math.max(0, xpIntoLevel);
-      scene.pilot.specialBase = null;
+    setGun: (level) => {
+      scene.pilot.skills.clear();
+
+      for (const skill of downTree("gunner", level - 1)) {
+        scene.pilot.skills.add(skill);
+      }
+
       scene.pilot.weaponUntil = 0;
       scene.progress.applyBaseLoadout(simNow());
     },
@@ -242,9 +248,6 @@ export const installTrailerStage: (scene: SceneInternals) => TrailerStageApi = (
     setShieldHp: (hp) => {
       scene.shield.shieldHp = Math.max(0, Math.min(SIPHON_OVERHEAL_MAX, hp));
     },
-    setXp: (xpIntoLevel) => {
-      scene.progress.xp = Math.max(0, xpIntoLevel);
-    },
     spawnAsteroid: (x, y, radius) => {
       const a = spawnOpeningAsteroid(x, y);
       a.radius = PhaserMath.Clamp(radius, ASTEROID_MIN_RADIUS, ASTEROID_MAX_RADIUS);
@@ -266,7 +269,7 @@ export const installTrailerStage: (scene: SceneInternals) => TrailerStageApi = (
         e.hp = bossHp(Math.max(1, Object.keys(scene.link.peers).length));
         e.maxHp = e.hp;
       } else if (ELITE_HP_BASE.has(kind)) {
-        e.hp = eliteHp(kind, scene.host.maxPresentLevel());
+        e.hp = eliteHp(kind, 0);
         e.maxHp = e.hp;
       }
 
@@ -306,8 +309,8 @@ export const installTrailerStage: (scene: SceneInternals) => TrailerStageApi = (
       item.vy = 0;
       scene.world.items.push(item);
     },
-    spawnShards: (count, x, y) => {
-      scene.hostCombat.hostSpawnShards(x, y, count);
+    spawnOre: (x, y) => {
+      scene.hostCombat.hostDropOre(x, y, ORE_LUMEN, 1);
     },
     stagePeerBolts: (id, bolts) => {
       if (!bolts) {

@@ -7,24 +7,20 @@ import {
   COMBO_WINDOW_MS,
   LEECH_FIELD_HEAL,
   LEECH_FIELD_RANGE,
-  LEVEL_CAP,
-  SHIELD_MAX,
   SHIELD_MOD_SPECS,
   SIPHON_HEAL_ASTEROID,
   SIPHON_HEAL_ENEMY,
   SIPHON_HEAL_PLAYER,
-  SIPHON_OVERHEAL_MAX,
-  XP_DEATH_MAX_DELEVELS,
-  XP_DEATH_PENALTY_FRAC,
-  baseRegenMult,
-  baseWeaponForLevel,
   comboMult,
-  scaleWeaponForLevel,
-  xpToNext,
 } from "../shared/constants.ts";
+import { gunsOf, ownGun, scalePickup } from "../shared/guns.ts";
+import { hullLevel, shieldMax } from "../shared/upgrades.ts";
 import type { Pilot } from "../state/pilot.ts";
 import { dist2 } from "./geometry.ts";
 import type { Shield } from "./shield.ts";
+
+const MEND_PER_ORE = 4;
+const MEND_TINT = 0x7d_ff_a1;
 
 /** Scene input + late-built collaborators progression feeds back into. */
 export interface ProgressionHooks {
@@ -51,21 +47,14 @@ export interface ProgressionDeps {
   hooks: ProgressionHooks;
 }
 
-/** Kill credit, combo streak, XP and levelling: the single XP sink, level-up loadout + feedback, and the death tax. */
+/** Kill credit, combo streak and points, and the loadout the ship's upgrades add up to. */
 export class Progression {
-  /** Levelling: you level by destroying things; XP is into the current level. */
-  level = 1;
+  /** Points earned this run, never falling: feeds diag.score. */
+  runPoints = 0;
 
-  xp = 0;
-
-  /** Monotonic cumulative XP earned this run — feeds diag.score. Unlike
-   *  `xp` (into-level progress) it never drops on level-up or death tax. */
-  runXp = 0;
-
-  /** dir-006 sector chase: pts this sector. Accrues wherever runXp does
-   *  (pre-cap-discard, one sink), owner-resets to 0 at each sector boundary,
-   *  and deaths cost exactly 0 — monotonic within a sector. Pure scoreboard. */
-  sectorScore = 0;
+  /** Points this round: a scoreboard and nothing more. Deaths cost none, and
+   *  its owner takes it back to 0 when a round starts. */
+  roundScore = 0;
 
   streak = 0;
 
@@ -91,12 +80,15 @@ export class Progression {
     this.hooks = deps.hooks;
   }
 
-  /** Level 1, nothing earned: a run rebuilt from nothing (the playtest seed hook). */
+  /** Nothing earned: a run rebuilt from nothing (the playtest seed hook). */
   restart() {
-    this.level = 1;
-    this.xp = 0;
-    this.runXp = 0;
-    this.sectorScore = 0;
+    this.runPoints = 0;
+    this.turnRound();
+  }
+
+  /** A new round: its score and any combo start over. */
+  turnRound() {
+    this.roundScore = 0;
     this.streak = 0;
     this.comboExpiresAt = 0;
     this.comboTier = 1;
@@ -112,10 +104,10 @@ export class Progression {
     x = this.pilot.shipX,
     y = this.pilot.shipY,
   ) {
-    if (this.hooks.shield().shieldMod === "siphon" && this.pilot.alive) {
+    if (this.hooks.shield().wears("siphon") && this.pilot.alive) {
       const heal = SIPHON_HEAL[kind];
       this.hooks.shield().shieldHp = Math.min(
-        SIPHON_OVERHEAL_MAX,
+        this.hooks.shield().overhealMax,
         this.hooks.shield().shieldHp + heal,
       );
       this.hooks.shield().siphonPulseUntil = now + 250;
@@ -137,7 +129,7 @@ export class Progression {
       dist2(x, y, this.pilot.shipX, this.pilot.shipY) <= LEECH_FIELD_RANGE * LEECH_FIELD_RANGE
     ) {
       this.hooks.shield().shieldHp = Math.min(
-        SHIELD_MAX,
+        shieldMax(this.pilot.skills),
         this.hooks.shield().shieldHp + LEECH_FIELD_HEAL,
       );
       this.fx.sparks(this.pilot.shipX, this.pilot.shipY, 3, SHIELD_MOD_SPECS.leech.tint, {
@@ -149,7 +141,7 @@ export class Progression {
     this.streak += 1;
     this.comboExpiresAt = now + COMBO_WINDOW_MS;
     const mult = comboMult(this.streak);
-    this.gainXp(base * mult, now);
+    this.addPoints(base * mult);
 
     if (mult > this.comboTier && mult >= 2) {
       sfx.play("combo_up", { priority: "local", rate: 2 ** ((2 * (mult - 2)) / 12) });
@@ -172,35 +164,37 @@ export class Progression {
     this.comboTier = mult;
   }
 
-  /** The single XP sink: add XP, roll up levels, fire the level-up feedback.
-   *  Kills route here combo-multiplied (via registerKill); orbs + asteroid
-   *  chips call this directly (flat). */
-  gainXp(amount: number, now: number) {
+  /** Everything that scores comes through here: kills combo-multiplied (via
+   *  registerKill), ore and asteroid chips flat. */
+  addPoints(amount: number) {
     if (amount <= 0 || !this.pilot.alive) {
       return;
     }
 
-    this.runXp += amount;
-    this.sectorScore += amount;
-    this.xp += amount;
-    let leveled = false;
+    this.runPoints += amount;
+    this.roundScore += amount;
+  }
 
-    while (this.level < LEVEL_CAP && this.xp >= xpToNext(this.level)) {
-      this.xp -= xpToNext(this.level);
-      this.level += 1;
-      leveled = true;
-    }
+  private mendedAt = 0;
 
-    if (this.level >= LEVEL_CAP) {
-      this.xp = 0;
-    }
+  /** Ore came aboard: PATCHWORK turns it into shield. */
+  mend(count: number, now: number) {
+    const shield = this.hooks.shield();
 
-    if (leveled) {
-      this.onLevelUp(now);
+    if (this.pilot.skills.has("mend") && this.pilot.alive && shield.shieldHp < shield.max) {
+      shield.shieldHp = Math.min(shield.max, shield.shieldHp + MEND_PER_ORE * count);
+
+      if (now - this.mendedAt > 140) {
+        this.mendedAt = now;
+        const { shipX, shipY } = this.pilot;
+        this.fx.ring(shipX, shipY, 40, 16, 240, MEND_TINT, 0.95, "important");
+        this.fx.sparks(shipX, shipY, 5, MEND_TINT, { lifeMax: 320, lifeMin: 180, speedMax: 90 });
+      }
     }
   }
 
-  private onLevelUp(now: number) {
+  /** A shop just fitted something: the hull shows it, and it sounds paid for. */
+  fitted(now: number, label: string) {
     this.applyBaseLoadout(now);
     sfx.play("combo_up", { priority: "local", rate: 1.5 });
     this.trauma.add(0.12);
@@ -208,9 +202,9 @@ export class Progression {
     this.fx.hullUpgrade(
       this.pilot.shipX,
       this.pilot.shipY,
-      shipHullPoints(this.level),
+      shipHullPoints(hullLevel(this.pilot.skills)),
       this.pilot.shipAngle,
-      this.level,
+      label,
     );
     this.fx.ring(this.pilot.shipX, this.pilot.shipY, 8, 110, 450, tint, 0.75, "important");
     this.fx.converge(this.pilot.shipX, this.pilot.shipY, 16, 60, 320, 0xff_ff_ff, "important");
@@ -223,36 +217,18 @@ export class Progression {
     });
   }
 
-  /** Apply the level's regen + weapon. A held special is re-scaled for the new
-   *  level (from its unscaled base, so it never compounds); otherwise the level
-   *  base weapon. Called on level-up, respawn, and special expiry. */
+  /** Load what the guns are worth now. A held special is re-scaled from its
+   *  unscaled base, so it never compounds; otherwise the ship's own gun. Called
+   *  on a purchase, a respawn, a death and a special's expiry. */
   applyBaseLoadout(now: number) {
-    this.pilot.regenMult = baseRegenMult(this.level);
+    const guns = gunsOf(this.pilot.skills);
 
     if (this.pilot.weaponUntil > now && this.pilot.specialBase) {
-      this.pilot.weapon = scaleWeaponForLevel(this.pilot.specialBase, this.level);
+      this.pilot.weapon = scalePickup(this.pilot.specialBase, guns);
     } else {
       this.pilot.specialBase = null;
-      this.pilot.weapon = baseWeaponForLevel(this.level);
-    }
-  }
-
-  /** Death tax: lose XP_DEATH_PENALTY_FRAC of progress into the current level;
-   *  de-level at most XP_DEATH_MAX_DELEVELS, never below the level floor. The
-   *  leader pays the most absolute XP (anti-snowball); a fresh player barely
-   *  notices (cheap early levels). */
-  applyDeathXpPenalty() {
-    this.xp -= Math.round(xpToNext(this.level) * XP_DEATH_PENALTY_FRAC);
-    let delevels = 0;
-
-    while (this.xp < 0 && this.level > 1 && delevels < XP_DEATH_MAX_DELEVELS) {
-      this.level -= 1;
-      this.xp += xpToNext(this.level);
-      delevels += 1;
-    }
-
-    if (this.xp < 0) {
-      this.xp = 0;
+      this.pilot.weaponUntil = 0;
+      this.pilot.weapon = ownGun(guns);
     }
   }
 }

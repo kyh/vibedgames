@@ -14,19 +14,21 @@ import {
   ENEMY_SHOT_TINT,
   ENEMY_SHOT_WIDTH,
   ENEMY_SPECS,
+  INTEREST_RADIUS,
   ITEM_DRAW_RADIUS,
-  SHARD_TINT,
   SHIELD_MOD_KINDS,
   SINGULARITY_PULL_MS,
   SINGULARITY_PULL_RANGE,
   asteroidUnitVerts,
 } from "../shared/constants.ts";
-import type { EnemyKind, EnemyState, ItemState, SharedState } from "../shared/constants.ts";
+import { ORE_CORE, ORE_SPECS, holdTotal } from "../shared/ore.ts";
+import type { Vec, EnemyKind, EnemyState, ItemState, SharedState } from "../shared/constants.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Beam } from "../sys/beam.ts";
 import { DEG, dist2, inWorld } from "../sys/geometry.ts";
 import type { RemoteFire } from "../sys/remote-fire.ts";
+import type { Rocks } from "../sys/rocks.ts";
 import { SINGULARITY_TINT } from "../sys/weapons.ts";
 import type { Weapons } from "../sys/weapons.ts";
 import { REDUCED_MOTION } from "./battle-fx.ts";
@@ -36,7 +38,7 @@ import type { PipTarget } from "./edge-pips.ts";
 import { fleetPose, hostileShotLook } from "./fleet-acting.ts";
 import type { FxImportance, FxPool } from "./fx-pool.ts";
 import type { Layers } from "./layers.ts";
-import { itemTint } from "./tint.ts";
+import { cssToInt, itemTint } from "./tint.ts";
 import type { TraumaCamera } from "./trauma-camera.ts";
 import {
   GLAIVE_TRI,
@@ -50,6 +52,7 @@ import {
   graceAlpha,
   hexagonPoints,
   strokeClosed,
+  fillDiamond,
   strokeDiamond,
   strokeHexRing,
   strokeRegularPolygon,
@@ -104,6 +107,10 @@ export const LANCER_TRAIL_MS = 1000 / 60;
 /** Trailer mode: the pip pass draws this (clears the layer, zero alloc). */
 export const NO_PIPS: readonly PipTarget[] = [];
 
+const SCENT_MIN_ORE = 10;
+const SCENT_MAX = 3;
+const CORE_LOOK_MS = 1500;
+
 export const SPLINTER_LIFE_MS = 7000;
 
 export const SPLINTER_PX = 2;
@@ -151,6 +158,7 @@ export interface WorldViewDeps {
   layers: Layers;
   trauma: TraumaCamera;
   host: HostDirector;
+  rocks: Rocks;
   hooks: WorldViewHooks;
 }
 
@@ -184,6 +192,12 @@ export class WorldView {
 
   private readonly host: HostDirector;
 
+  private readonly rocks: Rocks;
+
+  private core: Vec | null = null;
+
+  private coreLookAt = 0;
+
   private readonly hooks: WorldViewHooks;
 
   constructor(deps: WorldViewDeps) {
@@ -195,11 +209,12 @@ export class WorldView {
     this.layers = deps.layers;
     this.trauma = deps.trauma;
     this.host = deps.host;
+    this.rocks = deps.rocks;
     this.hooks = deps.hooks;
   }
 
-  /** Tiny wireframe crystals, one pooled Graphics pass (additive layer):
-   *  4-point diamond + vertical facet, gentle pulse, fade in the last 1.5s. */
+  /** Ore adrift: crystals in the ore's colour, one pooled Graphics pass
+   *  (additive layer), bigger for a bigger lump, blinking out at the end. */
   drawShards(now: number) {
     const g = this.layers.shardGfx;
     g.clear();
@@ -211,9 +226,13 @@ export class WorldView {
         continue;
       }
 
-      const alpha = 0.9 * Math.min(1, left / 1500);
-      const r = 2.5 + 0.7 * Math.sin(now / 180 + s.x * 0.05);
-      g.lineStyle(1, SHARD_TINT, alpha);
+      const ending = left < 4000 && Math.floor(now / 160) % 2 === 1;
+      const alpha = ending ? 0.35 : 0.95;
+      const tint = ORE_SPECS.get(s.kind)?.tint ?? 0xff_ff_ff;
+      const r = 3.2 + Math.min(5, Math.sqrt(s.count)) + 0.6 * Math.sin(now / 180 + s.x * 0.05);
+      g.fillStyle(tint, alpha * 0.3);
+      fillDiamond(g, s.x, s.y, r);
+      g.lineStyle(1.2, tint, alpha);
       strokeDiamond(g, s.x, s.y, r);
       g.lineBetween(s.x, s.y - r, s.x, s.y + r);
     }
@@ -635,12 +654,45 @@ export class WorldView {
     g.fillCircle(b.x, b.y, 5);
 
     if (b.controllerId !== null && b.controllerId !== "" && !b.contested && Math.random() < 0.3) {
-      const c = this.host.playerPos(b.controllerId);
+      const hidden = this.link.peerStates.get(b.controllerId)?.veiled === true;
+      const c = hidden ? null : this.host.playerPos(b.controllerId);
 
       if (c) {
         this.fx.converge(c.x, c.y, 1, BEACON_RADIUS, 500, BEACON_TINT);
       }
     }
+  }
+
+  private nearCore(now: number) {
+    if (now >= this.coreLookAt) {
+      this.coreLookAt = now + CORE_LOOK_MS;
+      const { shipX, shipY } = this.pilot;
+      this.core = this.rocks.terrain.nearestSeam(shipX, shipY, ORE_CORE);
+    }
+
+    const at = this.core;
+    const tint = ORE_SPECS.get(ORE_CORE)?.tint ?? 0xff_ff_ff;
+
+    return at ? [{ glyph: "ore", tint, x: at.x, y: at.y } satisfies PipTarget] : [];
+  }
+
+  private loadedRivals() {
+    const { myId, peerStates, peers } = this.link;
+    const out: (PipTarget & { hold: number })[] = [];
+
+    for (const [id, st] of peerStates) {
+      const hold = st?.alive === true && !st.veiled ? holdTotal(st.hold) : 0;
+
+      if (!st || id === myId || hold < SCENT_MIN_ORE) {
+        continue;
+      }
+
+      if (Math.hypot(st.x - this.pilot.shipX, st.y - this.pilot.shipY) < INTEREST_RADIUS) {
+        out.push({ glyph: "ship", hold, tint: cssToInt(peers[id]?.color), x: st.x, y: st.y });
+      }
+    }
+
+    return out.toSorted((a, b) => b.hold - a.hold).slice(0, SCENT_MAX);
   }
 
   /** The ONE viewport-edge pip pass (dir-004 mandate, shared component):
@@ -667,7 +719,11 @@ export class WorldView {
       targets.push({ blink: true, glyph: "circle", tint: 0xff_ff_ff, x: u.x, y: u.y });
     }
 
-    const tSec = Math.max(0, (now - this.world.arenaEpoch) / 1000);
+    if (this.pilot.skills.has("hunt")) {
+      targets.push(...this.loadedRivals(), ...this.nearCore(now));
+    }
+
+    const tSec = Math.max(0, (now - this.rocks.roundStart) / 1000);
 
     if (tSec < EARLY_SPAWN_WINDOW_S && this.world.enemies.length > 0) {
       const view = this.scene.cameras.main.worldView;

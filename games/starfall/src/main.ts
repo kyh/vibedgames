@@ -1,5 +1,5 @@
 import type { Types } from "phaser";
-import { Game, Scale, WEBGL } from "phaser";
+import { BlendModes, Core, Game, Renderer, Scale, WEBGL } from "phaser";
 import { probeWebGL, showWebGLVeil } from "@repo/embed";
 
 import { BootScene } from "./scenes/boot-scene.ts";
@@ -36,6 +36,8 @@ declare global {
   }
 }
 
+const ONE = 1;
+
 const webgl = probeWebGL();
 
 if (!webgl.ok) {
@@ -44,6 +46,18 @@ if (!webgl.ok) {
 }
 
 const game = new Game(config);
+
+const addLightPlainly = () => {
+  if (game.renderer instanceof Renderer.WebGL.WebGLRenderer) {
+    const add = game.renderer.blendModes[BlendModes.ADD];
+
+    if (add) {
+      add.func = [ONE, ONE, ONE, ONE];
+    }
+  }
+};
+
+game.events.once(Core.Events.READY, addLightPlainly);
 
 game.canvas.addEventListener("webglcontextlost", () => {
   console.error("WebGL context lost");

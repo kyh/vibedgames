@@ -2,6 +2,7 @@ import { decodeFire } from "../net/fire-wire.ts";
 import type { PeerRoster } from "../net/peer-roster.ts";
 import type { WireValue } from "../net/wire-read.ts";
 import { SENTRY_LIFETIME_MS } from "../shared/constants.ts";
+import { digBore } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Beam } from "./beam.ts";
 import type { BeamOwner, BeamSim } from "./beam-sim.ts";
@@ -27,6 +28,7 @@ interface Shooter {
   beams: Beam[];
   turret: Turret | null;
   at: number | null;
+  round: number;
 }
 
 export interface RemoteFireDeps {
@@ -111,6 +113,12 @@ export class RemoteFire {
         continue;
       }
 
+      if (st.round !== sh.round) {
+        sh.round = st.round;
+        sh.beams = [];
+        sh.turret = null;
+      }
+
       const at = this.roster.renderTime(id, perfNow);
 
       if (at === null) {
@@ -191,6 +199,11 @@ export class RemoteFire {
         at: null,
         beams: [],
         owner: {
+          bore: () => {
+            const st = this.link.peerStates.get(id);
+
+            return st ? digBore(st.skills) : 0;
+          },
           hull: () => {
             const st = this.link.peerStates.get(id);
 
@@ -200,6 +213,7 @@ export class RemoteFire {
           local: false,
         },
         queue: [],
+        round: 0,
         turret: null,
       };
       this.shooters.set(id, sh);

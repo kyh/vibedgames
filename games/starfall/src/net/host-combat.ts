@@ -4,26 +4,31 @@ import {
   ASTEROID_MAX_RADIUS,
   BOOSTER_KINDS,
   BOSS_PHASE_MIN_MS,
-  BOSS_REWARD_SHARDS,
   FODDER_DROP_CHANCE,
-  FODDER_SHARD_MAX,
-  FODDER_SHARD_MIN,
   ITEMS_MAX_LIVE,
+  KILL_ORE,
   LOOT_BOOSTER_WEIGHTS,
   LOOT_CLASSES,
   LOOT_PITY,
   LOOT_SHIELD_WEIGHTS,
   SHARDS_MAX_LIVE,
+  SHARD_LIFETIME_MS,
   SHIELD_MOD_KINDS,
   SPLITTER_CHILDREN,
   SPLITTER_CHILD_SPEED,
+  SHARD_DRIFT_SPEED,
+  SPILL_DRIFT_SPEED,
+  KNOCK_GAP_MS,
+  SPILL_GAP_MS,
+  SPILL_LIFETIME_MS,
+  SPILL_PIECES_MAX,
   SPLITTER_GRACE_MS,
   UFO_BLINK_MS,
   WARDEN_SHIELDED_DR,
   WARDEN_VENT_DR,
   WEAPONS_SPECIAL,
   asteroidDestroyedBy,
-  asteroidShardCount,
+  asteroidIron,
   asteroidSpeed,
   bossPhase,
   rollLootClass,
@@ -34,10 +39,13 @@ import {
   spawnWeaponItemState,
 } from "../shared/constants.ts";
 import type { ItemDrop, LootClass, SharedState } from "../shared/constants.ts";
+import { KNOCK_MAX, ORE_IRON } from "../shared/ore.ts";
 import { rand } from "../shared/rng.ts";
 import type { EnemyAi } from "../sys/enemy-ai.ts";
 import { DEG } from "../sys/geometry.ts";
-import type { HostHit } from "./intents.ts";
+import type { HostHit, Spill } from "./intents.ts";
+
+const KNOCK_SLACK = 0.6;
 
 /** Director state HostCombat reports into; the director is built after it. */
 export interface HostCombatHooks {
@@ -71,9 +79,13 @@ export interface HostCombatDeps {
   hooks: HostCombatHooks;
 }
 
-/** Host-side resolution of reported hits: damage the shared asteroid/UFO/enemy, kill and split, shed shards, roll loot with per-class pity. */
+/** Host-side resolution of reported hits: damage the shared asteroid/UFO/enemy, kill and split, drop ore, roll loot with per-class pity. */
 export class HostCombat {
   private lootPity = { booster: 0, shield: 0, weapon: 0 } satisfies Record<LootClass, number>;
+
+  private readonly spilledAt = new Map<string, number>();
+
+  private readonly knockedAt = new Map<string, number>();
 
   private readonly world: SharedState;
 
@@ -127,7 +139,7 @@ export class HostCombat {
 
     if (asteroidDestroyedBy(a.radius, damage)) {
       w.asteroids.splice(idx, 1);
-      this.hostSpawnShards(a.x, a.y, asteroidShardCount(a.radius));
+      this.hostDropOre(a.x, a.y, ORE_IRON, asteroidIron(a.radius));
       this.hostRollLoot(a.x, a.y, ASTEROID_DROP_CHANCE, false);
     } else {
       const newRadius = a.radius - ASTEROID_MAX_RADIUS * Math.min(damage, 1);
@@ -242,8 +254,10 @@ export class HostCombat {
     this.ai.enemySim.delete(e.id);
     const now = simNow();
 
+    const drop = KILL_ORE[e.kind];
+    this.hostDropOre(e.x, e.y, drop.kind, drop.pieces, drop.count);
+
     if (e.kind === "dreadnought") {
-      this.hostSpawnShards(e.x, e.y, BOSS_REWARD_SHARDS);
       this.hostRollLoot(e.x, e.y, 1, true);
       this.hostRollLoot(e.x, e.y, 1, true);
       this.hooks.onBossKilled(now);
@@ -266,29 +280,90 @@ export class HostCombat {
     }
 
     if (e.kind === "drone" || e.kind === "wasp") {
-      this.hostSpawnShards(
-        e.x,
-        e.y,
-        FODDER_SHARD_MIN + Math.floor(rand() * (FODDER_SHARD_MAX - FODDER_SHARD_MIN + 1)),
-      );
       this.hostRollLoot(e.x, e.y, FODDER_DROP_CHANCE, true);
     } else {
       this.hostRollLoot(e.x, e.y, 1, true);
     }
   }
 
-  /** Spawn `count` score shards at (x,y); oldest culled past the hard cap so
-   *  a swarm wipe can't flood the wire (separate array; ITEMS_MAX_LIVE
-   *  untouched). */
-  hostSpawnShards(x: number, y: number, count: number) {
+  /** Set `pieces` of ore adrift at (x,y), worth `count` each. */
+  hostDropOre(x: number, y: number, kind: number, pieces: number, count = 1) {
     const w = this.world;
 
-    for (let i = 0; i < count; i += 1) {
-      w.shards.push(spawnShardState(x, y));
+    for (let i = 0; i < pieces; i += 1) {
+      w.shards.push(
+        spawnShardState(x, y, {
+          count,
+          drift: SHARD_DRIFT_SPEED,
+          kind,
+          lifeMs: SHARD_LIFETIME_MS,
+          scatter: 6 + pieces * 4,
+        }),
+      );
     }
 
-    if (w.shards.length > SHARDS_MAX_LIVE) {
-      w.shards.splice(0, w.shards.length - SHARDS_MAX_LIVE);
+    this.capShards();
+  }
+
+  /** A ship died with ore aboard: it breaks into a few pieces that hold all of
+   *  it. One spill per ship every SPILL_GAP_MS, whatever it asks for. */
+  hostSpill(from: string, spill: Spill, now: number) {
+    if (now - (this.spilledAt.get(from) ?? -Infinity) < SPILL_GAP_MS) {
+      return;
+    }
+
+    this.spilledAt.set(from, now);
+    const each = Math.floor(SPILL_PIECES_MAX / Math.max(1, spill.ore.size));
+
+    for (const [kind, total] of spill.ore) {
+      const pieces = Math.min(each, total);
+
+      for (let i = 0; i < pieces; i += 1) {
+        const count = Math.floor((total * (i + 1)) / pieces) - Math.floor((total * i) / pieces);
+        this.world.shards.push(
+          spawnShardState(spill.x, spill.y, {
+            count,
+            drift: SPILL_DRIFT_SPEED,
+            kind,
+            lifeMs: SPILL_LIFETIME_MS,
+            scatter: 70,
+          }),
+        );
+      }
+    }
+
+    this.capShards();
+  }
+
+  /** A raider's hit shook ore out of a ship: a few pieces, close by. One lot
+   *  per ship every KNOCK_GAP_MS (less what the net bunches up), and never more than a hit is good for. */
+  hostKnock(from: string, spill: Spill, now: number) {
+    if (now - (this.knockedAt.get(from) ?? -Infinity) < KNOCK_GAP_MS * KNOCK_SLACK) {
+      return;
+    }
+
+    this.knockedAt.set(from, now);
+
+    for (const [kind, total] of spill.ore) {
+      this.hostDropOre(spill.x, spill.y, kind, 1, Math.min(KNOCK_MAX, total));
+    }
+  }
+
+  private capShards() {
+    const { shards } = this.world;
+
+    while (shards.length > SHARDS_MAX_LIVE) {
+      let worst = 0;
+
+      for (const [i, s] of shards.entries()) {
+        const than = shards[worst];
+
+        if (than && s.count * s.kind < than.count * than.kind) {
+          worst = i;
+        }
+      }
+
+      shards.splice(worst, 1);
     }
   }
 

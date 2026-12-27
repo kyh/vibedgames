@@ -1,12 +1,20 @@
-import { WEAPONS_SPECIAL, baseWeaponForLevel, scaleWeaponForLevel } from "../shared/constants.ts";
+import { WEAPONS_SPECIAL } from "../shared/constants.ts";
 import type { Vec, Weapon } from "../shared/constants.ts";
+import { BARE_GUNS, ownGun, packGuns, scalePickup, unpackGuns } from "../shared/guns.ts";
+import type { Guns } from "../shared/guns.ts";
 import { decodeTarget, encodeTarget } from "../sys/beam.ts";
-import { REFLECT_WEAPON, SENTRY_WEAPON } from "../sys/volley.ts";
+import {
+  CRATER_WEAPON,
+  QUAKE_WEAPON,
+  REFLECT_WEAPON,
+  SENTRY_WEAPON,
+  SHRAPNEL_WEAPON,
+} from "../sys/volley.ts";
 import type { FireKind, FireSpec } from "../sys/volley.ts";
 import { asWireRecord, wireNum, wireStr } from "./wire-read.ts";
 import type { WireRecord, WireValue } from "./wire-read.ts";
 
-/** The shooter's base weapon at its level. */
+/** The shooter's own gun. */
 export const FIRE_BASE = -1;
 
 /** A SENTRY turret bolt (fires the unscaled SENTRY stat block). */
@@ -15,28 +23,37 @@ export const FIRE_TURRET = -2;
 /** A REFLECT return bolt. */
 export const FIRE_REFLECT = -3;
 
-const KIND_CODES: readonly FireKind[] = ["volley", "turret", "reflect", "chain"];
+/** What a kill bursts into (SHRAPNEL). */
+export const FIRE_SHRAPNEL = -4;
+
+/** The charge a DEMOLITION miner lobs. */
+export const FIRE_CRATER = -5;
+
+/** The blast round a ram (SHOCKWAVE). */
+export const FIRE_QUAKE = -6;
+
+const FIXED: ReadonlyMap<number, Weapon> = new Map([
+  [FIRE_TURRET, SENTRY_WEAPON],
+  [FIRE_REFLECT, REFLECT_WEAPON],
+  [FIRE_SHRAPNEL, SHRAPNEL_WEAPON],
+  [FIRE_CRATER, CRATER_WEAPON],
+  [FIRE_QUAKE, QUAKE_WEAPON],
+]);
+
+const KIND_CODES: readonly FireKind[] = ["volley", "bolt", "burst", "chain"];
 
 const q1 = (n: number) => Math.round(n * 10) / 10;
 const q3 = (n: number) => Math.round(n * 1000) / 1000;
 
-/** The weapon a code names at a level, or null for a code this build lacks. */
-export const fireWeapon: (code: number, level: number) => Weapon | null = (code, level) => {
+/** The weapon a code names, or null for a code this build lacks. */
+export const fireWeapon: (code: number, guns: Guns) => Weapon | null = (code, guns) => {
   if (code === FIRE_BASE) {
-    return baseWeaponForLevel(level);
-  }
-
-  if (code === FIRE_TURRET) {
-    return SENTRY_WEAPON;
-  }
-
-  if (code === FIRE_REFLECT) {
-    return REFLECT_WEAPON;
+    return ownGun(guns);
   }
 
   const w = WEAPONS_SPECIAL[code];
 
-  return w ? scaleWeaponForLevel(w, level) : null;
+  return w ? scalePickup(w, guns) : (FIXED.get(code) ?? null);
 };
 
 export const encodeFire = (spec: FireSpec) => {
@@ -53,7 +70,7 @@ export const encodeFire = (spec: FireSpec) => {
   }
 
   if (spec.code >= 0 || spec.code === FIRE_BASE) {
-    out.l = spec.level;
+    out.l = packGuns(spec.guns);
   }
 
   if (spec.weapon.jitterDeg > 0 || spec.weapon.sfx === "plasma") {
@@ -123,8 +140,9 @@ export const decodeFire: (payload: WireValue) => FireSpec | null = (payload) => 
     return null;
   }
 
-  const level = wireNum(p.l) ?? 1;
-  const weapon = fireWeapon(code, level);
+  const packed = wireNum(p.l);
+  const guns = packed === null ? BARE_GUNS : unpackGuns(packed);
+  const weapon = fireWeapon(code, guns);
 
   if (!weapon) {
     return null;
@@ -140,8 +158,8 @@ export const decodeFire: (payload: WireValue) => FireSpec | null = (payload) => 
     angle,
     chain,
     code,
+    guns,
     kind,
-    level,
     lock: readLock(p.h),
     seed: wireNum(p.s) ?? 0,
     t,

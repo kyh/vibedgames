@@ -1,4 +1,6 @@
 import type { PlayerNetState } from "./constants.ts";
+import { packHold } from "./ore.ts";
+import { packSkills } from "./upgrades.ts";
 
 /** 0.1px — positions. */
 export const q1 = (n: number) => Math.round(n * 10) / 10;
@@ -16,7 +18,7 @@ export const playerToWire = (s: PlayerNetState) => ({
   alive: s.alive,
   angle: q2(s.angle),
   invuln: s.invuln,
-  level: s.level,
+  hold: packHold(s.hold),
   magnet: s.magnet,
   mod: s.shieldMod?.kind ?? "",
   modOn: s.shieldMod?.active === true,
@@ -24,17 +26,19 @@ export const playerToWire = (s: PlayerNetState) => ({
   overHp: s.overHp,
   phased: s.shieldMod?.phased === true,
   present: s.present,
-  sectorScore: s.sectorScore,
+  round: s.round,
+  roundScore: s.roundScore,
   shieldHp: s.shieldHp,
   streak: s.streak,
   t: Math.round(s.t),
   tesla: s.tesla,
   twin: s.twin,
+  up: packSkills(s.skills),
+  veiled: s.veiled,
   vx: Math.round(s.vx),
   vy: Math.round(s.vy),
   weaponName: s.weaponName,
   windup: q2(s.windup),
   x: q1(s.x),
-  xp: s.xp,
   y: q1(s.y),
 });

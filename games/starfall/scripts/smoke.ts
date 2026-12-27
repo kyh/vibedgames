@@ -2,6 +2,19 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { OFFLINE_PLAYER_ID, applyPatch, diffState } from "@vibedgames/multiplayer";
+import { gunsOf, packGuns, scalePickup, unpackGuns } from "../src/shared/guns.ts";
+import {
+  SKILL_IDS,
+  buySkill,
+  buyable,
+  downTree,
+  isSkill,
+  offer,
+  packSkills,
+  stripSkills,
+  unpackSkills,
+} from "../src/shared/upgrades.ts";
+import type { Skill } from "../src/shared/upgrades.ts";
 import type { PatchOp } from "@vibedgames/multiplayer";
 
 import { BattleBeatDirector, waveBattleBeat } from "../src/render/battle-beat.ts";
@@ -32,6 +45,8 @@ import {
   readStandings,
   toSim,
 } from "../src/net/world-wire.ts";
+import { HOLD_KIND_MAX, ORE_CORE, ORE_IRON, ORE_LUMEN } from "../src/shared/ore.ts";
+import type { Hold } from "../src/shared/ore.ts";
 import {
   burstLifetime,
   burstStage,
@@ -41,15 +56,23 @@ import {
 import {
   ELITE_HP_BASE,
   ENEMY_SPECS,
-  LEVEL_CAP,
   eliteHp,
   eliteHpMult,
-  enemyKillXp,
-  scaleWeaponForLevel,
+  enemyPoints,
   spawnEnemyState,
   WEAPONS_SPECIAL,
 } from "../src/shared/constants.ts";
 import type { EnemyKind } from "../src/shared/constants.ts";
+import {
+  CELL,
+  CHUNK,
+  CHUNKS,
+  GRID,
+  HUB_R,
+  RING_2_R,
+  RING_3_R,
+  Terrain,
+} from "../src/shared/terrain.ts";
 import { WeaponMastery } from "../src/shared/weapon-mastery.ts";
 import { Link } from "../src/state/link.ts";
 import { buildVolley } from "../src/sys/volley.ts";
@@ -101,15 +124,15 @@ console.log("PASS charge windups per enemy kind and boss phase");
 for (const kind of ELITE_HP_BASE.keys()) {
   const elite = spawnEnemyState(kind, 0, 0);
   assert.equal(
-    enemyKillXp(elite),
-    ENEMY_SPECS[kind].xp,
+    enemyPoints(elite),
+    ENEMY_SPECS[kind].points,
     `${kind}: an unstamped elite pays its spec`,
   );
 
-  for (let level = 1; level <= LEVEL_CAP; level += 1) {
-    elite.maxHp = eliteHp(kind, level);
-    const want = Math.round(ENEMY_SPECS[kind].xp * eliteHpMult(level));
-    assert.equal(enemyKillXp(elite), want, `${kind} stamped at L${level}`);
+  for (const at of [0, 300, 600]) {
+    elite.maxHp = eliteHp(kind, at);
+    const want = Math.round(ENEMY_SPECS[kind].points * eliteHpMult(at));
+    assert.equal(enemyPoints(elite), want, `${kind} stamped at ${at}s`);
   }
 }
 
@@ -117,9 +140,9 @@ const drone = spawnEnemyState("drone", 0, 0);
 
 drone.maxHp = 999;
 
-assert.equal(enemyKillXp(drone), ENEMY_SPECS.drone.xp, "fodder pays its flat spec");
+assert.equal(enemyPoints(drone), ENEMY_SPECS.drone.points, "fodder pays its flat spec");
 
-console.log("PASS kill XP rides the elite's own HP stamp");
+console.log("PASS kill points ride the elite's own HP stamp");
 
 const tail = { x: 0, y: 0 };
 const head = { x: 1000, y: 0 };
@@ -505,6 +528,7 @@ console.log("PASS weapon mastery windows, generations, stacking and expiry");
 
 const worldAt = (t: number) => ({
   arenaEpoch: t - 60_000,
+  rockSeed: 7,
   asteroids: [
     { id: "rock0001", radius: 41.26, rot: 0, vx: 12.34, vy: -5.67, x: 1200.4, y: 800.6 },
     { id: "rock0002", radius: 12, rot: 0, vx: 0, vy: 30, x: 300, y: 300 },
@@ -516,7 +540,8 @@ const worldAt = (t: number) => ({
   playH: 2160,
   playW: 3840,
   pulls: [],
-  sectorBossIdx: -1,
+  round: 0,
+  roundBossIdx: -1,
   shards: [],
   ufo: null,
 });
@@ -525,7 +550,8 @@ const touched = (ops: PatchOp[]) =>
   ops.flatMap(([path]) => {
     const p = path.slice(0, 2).join("/");
 
-    return !p.startsWith(HOT_KEY) && !["arenaEpoch", "playW", "playH", "sectorBossIdx"].includes(p)
+    return !p.startsWith(HOT_KEY) &&
+      !["arenaEpoch", "ts", "playW", "playH", "roundBossIdx"].includes(p)
       ? [p]
       : [];
   });
@@ -599,21 +625,53 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
   );
   console.log("PASS host shares carry only the rows a guest cannot extrapolate");
 
+  const ship = new Set<Skill>();
+
+  const purse: Hold = new Map([
+    [ORE_IRON, 900],
+    [ORE_LUMEN, 900],
+    [ORE_CORE, 900],
+  ]);
+
+  const state = (skill: Skill) => offer(ship, purse, skill);
+  assert.deepEqual(buyable(ship, purse), ["twin", "tractor", "plating", "burner"]);
+  assert.equal(state("pierce"), "needs");
+  assert.ok(buySkill(ship, purse, "twin") && buySkill(ship, purse, "burner"));
+  assert.ok(buySkill(ship, purse, "tail"));
+  assert.equal(state("stash"), "otherPath", "a second skill picks the path");
+  assert.equal(state("plating"), "ready", "every trunk stays open");
+  assert.ok(
+    ["bounce", "shrapnel", "pierce", "charge"].every(
+      (id) => isSkill(id) && buySkill(ship, purse, id),
+    ),
+  );
+  assert.equal(state("seek"), "otherEnd", "one end per ship");
+  assert.deepEqual(unpackSkills(packSkills(ship)), new Set(SKILL_IDS.filter((id) => ship.has(id))));
+  const fitted = gunsOf(ship, true);
+  assert.deepEqual(unpackGuns(packGuns(fitted)), fitted);
+  const iron = purse.get(ORE_IRON) ?? 0;
+  stripSkills(ship, purse);
+  assert.equal(ship.size, 0);
+  assert.equal(purse.get(ORE_IRON), iron + Math.floor((900 - iron) / 2));
+  console.log("PASS skills: one path past its fork, one end, half back on a strip");
+
   const scatter = WEAPONS_SPECIAL.find((w) => w.name === "SCATTER");
   assert.ok(scatter);
+
+  const guns = gunsOf(downTree("gunner", 3), true);
 
   const sent: FireSpec = {
     angle: 0.7,
     chain: null,
     code: WEAPONS_SPECIAL.indexOf(scatter),
     kind: "volley",
-    level: 2,
+    guns,
     lock: null,
     seed: 4242,
     t: 1000,
     twin: 1.1,
     twinLock: null,
-    weapon: scaleWeaponForLevel(scatter, 2),
+    weapon: scalePickup(scatter, guns),
     x: 500,
     y: 400,
   };
@@ -695,14 +753,19 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
   intents.asteroidHit("rock0001", 1 / 3);
   intents.shotConsumed("shot0001");
   intents.pull(10, 20, 800);
-  intents.flush(inboxLink);
+  intents.spill(100, 200, new Map([[ORE_IRON, HOLD_KIND_MAX]]));
+  intents.knock(5, 6, new Map([[ORE_IRON, 4]]));
+  intents.flush(inboxLink, 3);
   assert.deepEqual(delivered, {
     hits: [
       { damage: 25, id: "enemy001", kind: "enemy", kx: 3, ky: -4 },
       { damage: 0.333, id: "rock0001", kind: "asteroid" },
     ],
     pulls: [{ ms: 800, x: 10, y: 20 }],
+    knock: { ore: new Map([[ORE_IRON, 4]]), x: 5, y: 6 },
     shots: ["shot0001"],
+    round: 3,
+    spill: { ore: new Map([[ORE_IRON, HOLD_KIND_MAX]]), x: 100, y: 200 },
   });
   inboxLink.destroy();
   console.log("PASS a frame's intents reach the host as one batch");
@@ -730,4 +793,143 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
   assert.equal(soloLink.claimed("i:item0001"), false);
   soloLink.destroy();
   console.log("PASS a solo claim is granted at once and lapses");
+}
+
+const nodesOf = (t: Terrain) => {
+  const out: number[] = [];
+
+  for (let j = 0; j < GRID; j += 1) {
+    for (let i = 0; i < GRID; i += 1) {
+      out.push(t.node(i, j));
+    }
+  }
+
+  return out;
+};
+
+const built = (seed: number) => {
+  const t = new Terrain();
+  t.build(seed);
+
+  return t;
+};
+
+{
+  const host = built(7);
+  const guest = built(7);
+  assert.deepEqual(nodesOf(host), nodesOf(guest), "one seed, one map");
+
+  const face = host.nearestRock((GRID * CELL) / 2 + 900, (GRID * CELL) / 2, 2000);
+  assert.ok(face, "there is rock near the middle");
+
+  const cuts = Array.from(
+    { length: 40 },
+    (_, i) =>
+      [Math.round(face.x) + (i % 7) * 9, Math.round(face.y) + (i % 5) * 11, 40, 17] as const,
+  );
+
+  let removed = 0;
+
+  for (const c of cuts) {
+    removed += host.cut(...c, 1000).removed;
+  }
+
+  for (const c of cuts.toReversed()) {
+    guest.cut(...c, 2000);
+  }
+
+  assert.ok(removed > 0, "the cuts bit");
+  assert.deepEqual(nodesOf(host), nodesOf(guest), "cuts land the same in any order");
+
+  const digger = built(7);
+  const told = built(7);
+  let past = 0;
+
+  for (let i = 0; i < 30; i += 1) {
+    const cut = [Math.round(face.x), Math.round(face.y), 12, 17] as const;
+    const got = digger.cut(...cut, 1000);
+
+    if (got.worn) {
+      told.cut(...cut, 1000);
+      past += got.removed === 0 ? 1 : 0;
+    }
+  }
+
+  assert.ok(past > 0, "some cuts only wear rock that is already open");
+  assert.deepEqual(nodesOf(digger), nodesOf(told), "those cuts reach the others too");
+
+  const late = built(7);
+
+  for (const key of host.cutChunks()) {
+    const text = host.encodeChunk(key);
+    assert.ok(text.length <= CHUNK * CHUNK, "a chunk packs into a character a node");
+    late.mergeChunk(key, text, 3000);
+    late.mergeChunk(key, text, 3000);
+  }
+
+  assert.deepEqual(nodesOf(host), nodesOf(late), "the saved chunks rebuild the worn map");
+  assert.equal(CHUNK * CHUNKS, GRID);
+  console.log("PASS rock: same map from a seed, cuts in any order, saved chunks");
+
+  for (const seed of [1, 7, 99, 4242]) {
+    const t = built(seed);
+    const mid = Math.floor(GRID / 2);
+    const flown = new Uint8Array(GRID * GRID);
+    const queue = [mid * GRID + mid];
+    flown[queue[0] ?? 0] = 1;
+
+    for (const idx of queue) {
+      const i = idx % GRID;
+      const j = Math.floor(idx / GRID);
+
+      for (const [di, dj] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const ni = i + di;
+        const nj = j + dj;
+        const n = nj * GRID + ni;
+
+        if (ni >= 0 && nj >= 0 && ni < GRID && nj < GRID && flown[n] === 0 && t.node(ni, nj) <= 0) {
+          flown[n] = 1;
+          queue.push(n);
+        }
+      }
+    }
+
+    for (const [from, to] of [
+      [HUB_R, RING_2_R],
+      [RING_2_R, RING_3_R],
+      [RING_3_R, RING_3_R + 2200],
+    ] as const) {
+      let open = 0;
+      let reached = 0;
+      let total = 0;
+
+      for (let j = 0; j < GRID; j += 1) {
+        for (let i = 0; i < GRID; i += 1) {
+          const r = Math.hypot(i - mid, j - mid) * CELL;
+
+          if (r < from || r >= to) {
+            continue;
+          }
+
+          total += 1;
+
+          if (t.node(i, j) <= 0) {
+            open += 1;
+            reached += flown[j * GRID + i] ?? 0;
+          }
+        }
+      }
+
+      const label = `seed ${seed}, ring from ${from}`;
+      assert.ok(open / total > 0.65 && open / total < 0.94, `${label}: ${open / total} open`);
+      assert.ok(reached / open > 0.5, `${label}: only ${reached / open} reachable without digging`);
+    }
+  }
+
+  console.log("PASS rock: every ring is mostly open, and most of it can be flown to");
 }

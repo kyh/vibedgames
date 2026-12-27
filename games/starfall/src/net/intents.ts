@@ -1,3 +1,6 @@
+import { HOLD_KIND_MAX, ORE_SPECS } from "../shared/ore.ts";
+import type { Hold } from "../shared/ore.ts";
+import type { PlayerNetState } from "../shared/constants.ts";
 import type { Link } from "../state/link.ts";
 import { asWireRecord, wireNum, wireStr } from "./wire-read.ts";
 import type { WireRecord, WireValue } from "./wire-read.ts";
@@ -13,6 +16,19 @@ export interface IntentBatch {
   hits: HostHit[];
   shots: string[];
   pulls: { x: number; y: number; ms: number }[];
+  /** What the sender's death dropped, and where. */
+  spill: Spill | null;
+  /** What a raider's hit just shook out of the sender. */
+  knock: Spill | null;
+  /** The round the sender was in. */
+  round: number;
+}
+
+export interface Spill {
+  x: number;
+  y: number;
+  /** Pieces by ore kind. */
+  ore: Hold;
 }
 
 const q3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -65,6 +81,38 @@ const readHit: (raw: WireValue) => HostHit | null = (raw) => {
   return null;
 };
 
+const spillWire = (x: number, y: number, ore: Hold) =>
+  [
+    q1(x),
+    q1(y),
+    ...Array.from(ORE_SPECS.keys(), (kind) => ore.get(kind) ?? 0),
+  ] satisfies WireValue[];
+
+const readSpill = (raw: WireValue | undefined) => {
+  if (!Array.isArray(raw)) {
+    return null;
+  }
+
+  const x = wireNum(raw[0]);
+  const y = wireNum(raw[1]);
+
+  if (x === null || y === null) {
+    return null;
+  }
+
+  const ore: Hold = new Map();
+
+  for (const [i, kind] of [...ORE_SPECS.keys()].entries()) {
+    const count = Math.floor(wireNum(raw[i + 2]) ?? 0);
+
+    if (count > 0) {
+      ore.set(kind, Math.min(HOLD_KIND_MAX, count));
+    }
+  }
+
+  return { ore, x, y } satisfies Spill;
+};
+
 export const readIntents = (payload: WireValue) => {
   const p = asWireRecord(payload);
 
@@ -101,7 +149,29 @@ export const readIntents = (payload: WireValue) => {
     }
   }
 
-  return { hits, pulls, shots: strings(p.c) };
+  return {
+    hits,
+    knock: readSpill(p.k),
+    pulls,
+    round: wireNum(p.n) ?? 0,
+    shots: strings(p.c),
+    spill: readSpill(p.o),
+  };
+};
+
+/** Sent by everyone who saw a player leave for good: the host may be too far
+ *  off to know what that ship carried. */
+export const LEFT_EVENT = "left_ore";
+
+export const leftWire = (id: string, last: PlayerNetState) =>
+  ({ i: id, n: last.round, o: spillWire(last.x, last.y, last.hold) }) satisfies WireRecord;
+
+export const readLeft = (payload: WireValue) => {
+  const p = asWireRecord(payload);
+  const id = wireStr(p?.i);
+  const spill = readSpill(p?.o);
+
+  return id === null || spill === null ? null : { id, round: wireNum(p?.n) ?? 0, spill };
 };
 
 /** The per-frame outbox. Producers queue; the scene flushes once per frame. */
@@ -109,6 +179,8 @@ export class HostIntents {
   private hits: WireValue[] = [];
   private shots: string[] = [];
   private pulls: WireValue[] = [];
+  private dropped: WireValue[] | null = null;
+  private knocked: WireValue[] | null = null;
 
   asteroidHit(id: string, damage: number) {
     this.hits.push(["a", id, q3(damage)]);
@@ -135,9 +207,21 @@ export class HostIntents {
     this.pulls.push([q1(x), q1(y), Math.round(ms)]);
   }
 
-  /** Send this frame's batch (if any) and start a new one. */
-  flush(link: Link) {
-    if (this.hits.length === 0 && this.shots.length === 0 && this.pulls.length === 0) {
+  /** My death at (x,y): the host sets the ore adrift. */
+  spill(x: number, y: number, ore: Hold) {
+    this.dropped = spillWire(x, y, ore);
+  }
+
+  /** A hit shook this ore out of my hold at (x,y). */
+  knock(x: number, y: number, ore: Hold) {
+    this.knocked = spillWire(x, y, ore);
+  }
+
+  /** Send this frame's batch (if any), all of it from `round`, and start a new one. */
+  flush(link: Link, round: number) {
+    const quiet = this.hits.length + this.shots.length + this.pulls.length === 0;
+
+    if (quiet && this.dropped === null && this.knocked === null) {
       return;
     }
 
@@ -155,9 +239,21 @@ export class HostIntents {
       batch.g = this.pulls;
     }
 
+    if (this.dropped !== null) {
+      batch.o = this.dropped;
+      batch.n = round;
+    }
+
+    if (this.knocked !== null) {
+      batch.k = this.knocked;
+      batch.n = round;
+    }
+
     this.hits = [];
     this.shots = [];
     this.pulls = [];
+    this.dropped = null;
+    this.knocked = null;
     link.toHost("intents", batch);
   }
 }

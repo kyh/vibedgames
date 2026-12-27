@@ -4,8 +4,9 @@ import type { Player, PlayerMap } from "@vibedgames/multiplayer";
 
 import { sfx } from "../audio/sfx.ts";
 import { GameScene } from "../scenes/game-scene.ts";
-import { ENEMY_SPECS, xpToNext } from "../shared/constants.ts";
+import { ENEMY_SPECS } from "../shared/constants.ts";
 import type { EnemyKind, EnemyState, ShieldModKind, Vec } from "../shared/constants.ts";
+import { downTree, packSkills } from "../shared/upgrades.ts";
 import { runTrailer } from "./trailer-shell.ts";
 import type { TrailerScene } from "./trailer-shell.ts";
 import type { TrailerStageApi } from "./trailer-staging.ts";
@@ -70,9 +71,9 @@ type PeerNetState = {
   vy: number;
   alive: boolean;
   present: boolean;
-  level: number;
+  up: number;
   shieldHp: number;
-  sectorScore: number;
+  roundScore: number;
   weaponName: string;
   mod?: ShieldModKind;
   modOn?: boolean;
@@ -425,11 +426,11 @@ const direct = (scene: GameScene) => {
     return zones;
   };
 
-  const spawnShardRing = (rnd: () => number, center: Vec, count: number, rMax: number) => {
+  const spawnOreRing = (rnd: () => number, center: Vec, count: number, rMax: number) => {
     for (let i = 0; i < count; i += 1) {
       const ang = (TAU * (i + 0.5)) / count + (rnd() - 0.5) * 0.5;
       const r = rMax * (0.7 + 0.3 * rnd());
-      api.spawnShards(1, center.x + Math.cos(ang) * r, center.y + Math.sin(ang) * r * 0.62);
+      api.spawnOre(center.x + Math.cos(ang) * r, center.y + Math.sin(ang) * r * 0.62);
     }
   };
 
@@ -451,10 +452,10 @@ const direct = (scene: GameScene) => {
     const state: PeerNetState = {
       alive: true,
       angle: opts.baseAim,
-      level: opts.level,
       present: true,
-      sectorScore: opts.score,
+      roundScore: opts.score,
       shieldHp: 100,
+      up: packSkills(downTree("gunner", opts.level - 1)),
       vx: 0,
       vy: 0,
       weaponName: "BEAM",
@@ -672,7 +673,7 @@ const direct = (scene: GameScene) => {
       show(hud.combo, true);
       const a = anchor(-100, 0);
       const rnd = mulberry(5);
-      api.setLevel(3);
+      api.setGun(3);
       api.setPlayerPose({ angle: -Math.PI / 2, vx: 0, vy: 0, x: a.x, y: a.y });
       api.grantWeapon("SUPERNOVA");
       spawnOval(rnd, ["drone", "drone", "wasp"], 26, a, 290, 250, a);
@@ -721,7 +722,6 @@ const direct = (scene: GameScene) => {
       }
 
       engage(610, 0.34, 0);
-      api.setXp(0);
       floorShield();
     },
     setup: () => {
@@ -730,7 +730,7 @@ const direct = (scene: GameScene) => {
       cam.setZoom(2.5);
       const a = anchor(-800, -200);
       const rnd = mulberry(1);
-      api.setLevel(1);
+      api.setGun(1);
       api.setPlayerPose({ angle: 0, vx: 250, vy: 0, x: a.x, y: a.y });
 
       for (let i = 0; i < 32; i += 1) {
@@ -780,7 +780,6 @@ const direct = (scene: GameScene) => {
         staging.fire = false;
       }
 
-      api.setXp(0);
       floorShield();
     },
     setup: () => {
@@ -789,7 +788,7 @@ const direct = (scene: GameScene) => {
       show(hud.root, true);
       show(hud.right, false);
       const a = anchor(-200, -640);
-      api.setLevel(1);
+      api.setGun(1);
       api.setPlayerPose({ angle: 0, vx: 200, vy: 0, x: a.x, y: a.y });
       s3 = { crystal: { x: a.x + 142, y: a.y - 4 }, picked: false };
       api.spawnItem("weapon", "LASER", s3.crystal.x, s3.crystal.y);
@@ -822,32 +821,30 @@ const direct = (scene: GameScene) => {
     teardown: sceneReset,
   };
 
-  const LEVEL_CUE = 1680;
+  const BUY_CUE = 1680;
   const ORB_DRIP_MS = 300;
   const ORB_RING_R = 245;
   let s4Rings = 0;
-  let s4Leveled = false;
+  let s4Bought = false;
   let s4Rnd = mulberry(22);
 
-  const levelUp: TrailerScene = {
+  const upgrade: TrailerScene = {
     duration: 2000,
-    id: "level-up",
+    id: "upgrade",
     run: (t) => {
       const wobble = 0.15 * Math.sin(t * 0.002);
       steer(-Math.PI / 2 + wobble, 0.12);
       staging.fire = false;
       const drip = Math.floor(t / ORB_DRIP_MS);
 
-      if (drip > s4Rings && t < LEVEL_CUE) {
+      if (drip > s4Rings && t < BUY_CUE) {
         s4Rings = drip;
-        spawnShardRing(s4Rnd, api.player(), 18, ORB_RING_R);
+        spawnOreRing(s4Rnd, api.player(), 18, ORB_RING_R);
       }
 
-      if (t < LEVEL_CUE) {
-        api.setXp(0);
-      } else if (!s4Leveled) {
-        s4Leveled = true;
-        api.grantXp(xpToNext(1));
+      if (t >= BUY_CUE && !s4Bought) {
+        s4Bought = true;
+        api.buyGun();
       }
 
       floorShield();
@@ -855,16 +852,16 @@ const direct = (scene: GameScene) => {
     setup: () => {
       stage();
       s4Rings = 0;
-      s4Leveled = false;
+      s4Bought = false;
       s4Rnd = mulberry(22);
       cam.setZoom(2);
       show(hud.root, true);
       show(hud.right, false);
       const a = anchor(600, 260);
-      api.setLevel(1, 0);
+      api.setGun(1);
       api.setPlayerPose({ angle: -Math.PI / 2, vx: 0, vy: -60, x: a.x, y: a.y });
       api.grantBooster("magnet");
-      spawnShardRing(mulberry(2), a, 22, ORB_RING_R);
+      spawnOreRing(mulberry(2), a, 22, ORB_RING_R);
       boulder(mulberry(41), a, 0.92, -0.15, { count: 23, spread: 192 });
       boulder(mulberry(43), a, -0.28, 0.94, { count: 11, spread: 116 });
       dressRocks(mulberry(42), {
@@ -919,7 +916,7 @@ const direct = (scene: GameScene) => {
       cam.setZoom(2.15);
       const a = anchor(-400, 250);
       const rnd = mulberry(3);
-      api.setLevel(3);
+      api.setGun(3);
       api.setPlayerPose({ angle: 0, vx: 0, vy: 0, x: a.x, y: a.y });
       api.grantWeapon("CHAIN REACTOR");
 
@@ -981,7 +978,7 @@ const direct = (scene: GameScene) => {
       cam.setZoom(1.9);
       const a = anchor(-100, 40);
       const rnd = mulberry(15);
-      api.setLevel(3);
+      api.setGun(3);
       api.setPlayerPose({ angle: 0, vx: 0, vy: 0, x: a.x, y: a.y });
       api.grantWeapon("SINGULARITY");
       const k = { x: a.x + 330, y: a.y - 20 };
@@ -1025,7 +1022,7 @@ const direct = (scene: GameScene) => {
       stage();
       cam.setZoom(1.9);
       const a = anchor(300, 500);
-      api.setLevel(3);
+      api.setGun(3);
       api.setPlayerPose({ angle: RAILGUN_LANE, vx: 0, vy: 0, x: a.x, y: a.y });
       api.grantWeapon("RAILGUN");
       api.grantBooster("overdrive");
@@ -1101,7 +1098,7 @@ const direct = (scene: GameScene) => {
       cam.setZoom(1.9);
       const a = anchor(1000, 500);
       const rnd = mulberry(18);
-      api.setLevel(3);
+      api.setGun(3);
       api.setPlayerPose({ angle: 0, vx: 120, vy: 0, x: a.x, y: a.y });
       api.grantWeapon("MINES");
       spawnRing(rnd, ["wasp"], 8, a, 86, 150, a, { from: Math.PI * 0.55, to: Math.PI * 1.45 });
@@ -1147,7 +1144,7 @@ const direct = (scene: GameScene) => {
       cam.setZoom(1.75);
       const a = anchor(-400, 150);
       const rnd = mulberry(6);
-      api.setLevel(3);
+      api.setGun(3);
       api.setPlayerPose({ angle: 0, vx: 181, vy: 0, x: a.x, y: a.y });
       api.grantWeapon("SEEKER SWARM");
       api.grantBooster("twin");
@@ -1229,7 +1226,7 @@ const direct = (scene: GameScene) => {
       cam.setZoom(2.15);
       const a = anchor(-900, 100);
       const rnd = mulberry(7);
-      api.setLevel(3);
+      api.setGun(3);
       api.setPlayerPose({ angle: 0, vx: 60, vy: 0, x: a.x, y: a.y });
 
       for (let i = 0; i < 20; i += 1) {
@@ -1288,7 +1285,7 @@ const direct = (scene: GameScene) => {
       s11 = { popped: false, splitterId: "", wardenId: "" };
       cam.setZoom(2);
       const a = anchor(-1200, -400);
-      api.setLevel(3);
+      api.setGun(3);
       api.setPlayerPose({ angle: 0, vx: 0, vy: 0, x: a.x - 29, y: a.y + 44 });
       s11.wardenId = api.spawnEnemy("warden", a.x + 170, a.y + 15, a);
       api.setEnemyHp(s11.wardenId, 600);
@@ -1357,7 +1354,7 @@ const direct = (scene: GameScene) => {
       show(hud.right, false);
       const a = anchor(600, -300);
       const rnd = mulberry(26);
-      api.setLevel(3);
+      api.setGun(3);
       api.setPlayerPose({ angle: 0, vx: 0, vy: 0, x: a.x, y: a.y });
       api.grantShieldMod("reflect");
       api.setShieldHp(100);
@@ -1467,7 +1464,7 @@ const direct = (scene: GameScene) => {
       camLock.x = b.x;
       camLock.y = b.y;
       staging.camPos = camLock;
-      api.setLevel(3);
+      api.setGun(3);
       api.setPlayerPose({ angle: -Math.PI / 2, vx: -40, vy: 0, x: b.x - 40, y: b.y + 150 });
       api.spawnBeacon(b.x, b.y, 0.6, 40);
       installPeers();
@@ -1565,7 +1562,7 @@ const direct = (scene: GameScene) => {
       s14 = { dead: false, rammed: false, rammer: -1, ramming: false, rivalHp: 100 };
       cam.setZoom(2.4);
       const a = anchor(260, 120);
-      api.setLevel(3);
+      api.setGun(3);
       api.setPlayerPose({ angle: 0, vx: 0, vy: 0, x: a.x, y: a.y });
       api.setShieldHp(100);
       api.spawnAsteroid(a.x + 199, a.y + 135, 55);
@@ -1659,7 +1656,7 @@ const direct = (scene: GameScene) => {
       cam.setZoom(1.5);
       const a = edgeAnchor(330, -350);
       const rnd = mulberry(9);
-      api.setLevel(3);
+      api.setGun(3);
       api.setPlayerPose({ angle: Math.PI / 2, vx: 0, vy: 191, x: a.x, y: a.y });
       const c = { x: a.x + 150, y: a.y };
       spawnOval(rnd, ["drone"], 34, c, 345, 279, a);
@@ -1720,7 +1717,7 @@ const direct = (scene: GameScene) => {
       show(hud.countdown, false);
       const a = anchor(300, -100);
       const rnd = mulberry(10);
-      api.setLevel(2, 30);
+      api.setGun(2);
       api.setPlayerPose({ angle: 0.3, vx: 152, vy: -45, x: a.x, y: a.y });
       api.setShieldHp(30);
       api.grantBooster("nitro");
@@ -1808,7 +1805,7 @@ const direct = (scene: GameScene) => {
       cam.setZoom(1);
       const a = anchor(500, 0);
       const rnd = mulberry(17);
-      api.setLevel(3);
+      api.setGun(3);
       const start = { angle: Math.PI - 0.44, vx: -40, vy: 0, x: a.x + 260, y: a.y - 150 };
       api.setPlayerPose(start);
       api.grantWeapon("DRILL");
@@ -1925,7 +1922,7 @@ const direct = (scene: GameScene) => {
 
       const a = anchor(500, 0);
       const rnd = mulberry(11);
-      api.setLevel(3);
+      api.setGun(3);
       const start = { angle: -Math.PI / 2, vx: -120, vy: 0, x: a.x, y: a.y + 147 };
       api.setPlayerPose(start);
       api.grantWeapon("PLASMA STORM");
@@ -1970,7 +1967,7 @@ const direct = (scene: GameScene) => {
 
     for (const c of clusters) {
       for (let i = 0; i < 7; i += 1) {
-        api.spawnShards(1, c.x + (rnd() - 0.5) * 110, c.y + (rnd() - 0.5) * 90);
+        api.spawnOre(c.x + (rnd() - 0.5) * 110, c.y + (rnd() - 0.5) * 90);
       }
     }
   };
@@ -2073,7 +2070,7 @@ const direct = (scene: GameScene) => {
       show(hud.root, true);
       show(hud.left, false);
       show(hud.players, false);
-      api.setLevel(3);
+      api.setGun(3);
       api.setShieldHp(100);
       api.setPlayerPose({ angle: 0, vx: 0, vy: 0, x: b.x + 50, y: b.y + 10 });
       api.grantBooster("magnet");
@@ -2165,7 +2162,7 @@ const direct = (scene: GameScene) => {
       supernovaOpen,
       calmOpen,
       pickup,
-      levelUp,
+      upgrade,
       chainReactor,
       singularity,
       railgun,

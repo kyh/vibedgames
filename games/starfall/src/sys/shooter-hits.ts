@@ -8,9 +8,9 @@ import {
   ENEMY_SPECS,
   LANCER_CHARGE_HIT_RADIUS,
   UFO_RADIUS,
-  XP,
+  POINTS,
   asteroidDestroyedBy,
-  enemyKillXp,
+  enemyPoints,
 } from "../shared/constants.ts";
 import type { AsteroidState, SharedState, Vec } from "../shared/constants.ts";
 import type { Pilot } from "../state/pilot.ts";
@@ -18,6 +18,7 @@ import { beamHitsCircle } from "./beam.ts";
 import type { Beam } from "./beam.ts";
 import type { BeamOwner, BeamSim } from "./beam-sim.ts";
 import { DEG } from "./geometry.ts";
+import type { Perks } from "./perks.ts";
 import type { Progression } from "./progression.ts";
 import type { Weapons } from "./weapons.ts";
 
@@ -31,6 +32,8 @@ export interface ShooterHitsDeps {
   sim: BeamSim;
   progress: Progression;
   intents: HostIntents;
+  /** Built after the hits; resolved at call time. */
+  perks: () => Perks;
 }
 
 interface HitPass {
@@ -64,6 +67,8 @@ export class ShooterHits {
 
   private readonly intents: HostIntents;
 
+  private readonly perks: () => Perks;
+
   constructor(deps: ShooterHitsDeps) {
     this.world = deps.world;
     this.pilot = deps.pilot;
@@ -72,6 +77,7 @@ export class ShooterHits {
     this.sim = deps.sim;
     this.progress = deps.progress;
     this.intents = deps.intents;
+    this.perks = deps.perks;
   }
 
   private recordMasteryContact(beam: Beam, enemyId: string, now: number) {
@@ -96,6 +102,7 @@ export class ShooterHits {
 
     this.predictedKills.set(id, now);
     this.progress.registerKill(xp, now, kind, x, y);
+    this.perks().onKill(kind === "ufo" ? { kind } : { id, kind }, { x, y }, now);
 
     return true;
   }
@@ -209,10 +216,10 @@ export class ShooterHits {
         const destroyed = asteroidDestroyedBy(a.radius, b.weapon.power);
 
         const predicted =
-          destroyed && this.predictKill(a.id, XP.ASTEROID_DESTROY, "asteroid", a.x, a.y, now);
+          destroyed && this.predictKill(a.id, POINTS.ASTEROID_DESTROY, "asteroid", a.x, a.y, now);
 
         if (!predicted) {
-          this.progress.gainXp(XP.ASTEROID_CHIP, now);
+          this.progress.addPoints(POINTS.ASTEROID_CHIP);
         }
 
         if (pass.sparksOk || destroyed) {
@@ -260,7 +267,7 @@ export class ShooterHits {
         const killed = e.hp - dmg <= 0;
 
         if (killed) {
-          this.predictKill(e.id, enemyKillXp(e), "enemy", e.x, e.y, now);
+          this.predictKill(e.id, enemyPoints(e), "enemy", e.x, e.y, now);
         }
 
         e.blinkUntil = now + 150;
@@ -311,7 +318,7 @@ export class ShooterHits {
     const killed = u.hp - b.weapon.power * 100 <= 0;
 
     if (killed) {
-      this.predictKill(u.id, XP.UFO_DESTROY, "ufo", u.x, u.y, now);
+      this.predictKill(u.id, POINTS.UFO_DESTROY, "ufo", u.x, u.y, now);
     }
 
     if (pass.sparksOk || killed) {
