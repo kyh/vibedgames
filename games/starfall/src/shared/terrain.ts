@@ -84,6 +84,9 @@ export interface LooseOre {
 export interface CutResult {
   /** Rock worn away, in node units (drives the debris and the sound). */
   removed: number;
+  /** Something wore, even past open: that thins the wall beside it, so every
+   *  copy of the map needs it. */
+  worn: boolean;
   /** Nodes that opened, by index. */
   broke: number[];
 }
@@ -560,7 +563,7 @@ export class Terrain {
    *  breaks off in pieces rather than melting back; a cut narrower than a node
    *  takes that node whole. All whole numbers, so every copy agrees. */
   cut(cx: number, cy: number, radius: number, power: number, now: number) {
-    const out: CutResult = { broke: [], removed: 0 };
+    const out: CutResult = { broke: [], removed: 0, worn: false };
     const r = clamp(radius, 1, CUT_RADIUS_MAX);
     const p = clamp(power, 1, CUT_POWER_MAX);
     const i0 = Math.max(0, Math.floor((cx - r) / CELL));
@@ -655,6 +658,7 @@ export class Terrain {
       return;
     }
 
+    out.worn = true;
     out.removed += Math.max(0, Math.min(base, next) - Math.min(base, was));
 
     if (was < base && next >= base) {

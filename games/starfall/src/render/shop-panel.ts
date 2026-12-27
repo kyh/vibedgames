@@ -261,6 +261,7 @@ export class ShopPanel {
     } else if (path) {
       this.markOn(path);
     } else if (key === "Enter") {
+      this.mark(this.marked);
       this.buy();
     } else if (key.toLowerCase() === "x") {
       this.strip();
@@ -364,6 +365,7 @@ export class ShopPanel {
       this.armed = null;
       this.skills = null;
       this.covers = null;
+      this.shown = "";
 
       return;
     }

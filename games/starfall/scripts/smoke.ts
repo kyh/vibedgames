@@ -841,6 +841,23 @@ const built = (seed: number) => {
   assert.ok(removed > 0, "the cuts bit");
   assert.deepEqual(nodesOf(host), nodesOf(guest), "cuts land the same in any order");
 
+  const digger = built(7);
+  const told = built(7);
+  let past = 0;
+
+  for (let i = 0; i < 30; i += 1) {
+    const cut = [Math.round(face.x), Math.round(face.y), 12, 17] as const;
+    const got = digger.cut(...cut, 1000);
+
+    if (got.worn) {
+      told.cut(...cut, 1000);
+      past += got.removed === 0 ? 1 : 0;
+    }
+  }
+
+  assert.ok(past > 0, "some cuts only wear rock that is already open");
+  assert.deepEqual(nodesOf(digger), nodesOf(told), "those cuts reach the others too");
+
   const late = built(7);
 
   for (const key of host.cutChunks()) {

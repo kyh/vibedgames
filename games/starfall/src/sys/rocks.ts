@@ -408,7 +408,7 @@ export class Rocks {
     const op = [Math.round(x), Math.round(y), Math.round(radius), Math.round(power)] as const;
     const got = this.terrain.cut(...op, now);
 
-    if (got.removed > 0 && !this.link.offline) {
+    if (got.worn && !this.link.offline) {
       this.cuts.push(...op);
 
       if (this.cuts.length > MAX_UNSENT * 4) {
