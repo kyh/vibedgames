@@ -17,7 +17,7 @@ import { ITEM_BY_ID, MAX_ITEMS } from "../data/items.ts";
 import { BOSS_POS, CAMPS, SPAWNS, clampToArena, resolveObstacles } from "../data/map.ts";
 import type { CampSpec } from "../data/map.ts";
 import { destructibleProps } from "../data/props.ts";
-import { standAt, walk } from "./walk.ts";
+import { walk } from "./walk.ts";
 import { nextId } from "./types.ts";
 import type { Unit, World } from "./types.ts";
 import {
@@ -803,7 +803,7 @@ const clampAll = (w: World) => {
   for (const u of w.units.values()) {
     const r = resolveObstacles(u.x, u.y, u.radius);
     const c = clampToArena(r.x, r.y, u.radius);
-    const e = u.kind === "prop" ? c : standAt(c.x, c.y, u.radius);
+    const e = u.kind === "prop" ? c : walk(u.x, u.y, c.x, c.y, u.radius);
     u.x = e.x;
     u.y = e.y;
   }
@@ -839,7 +839,7 @@ export const stepBody = (w: World, u: Unit, dt: number, bodies: ReadonlyMap<stri
   const e = walk(fromX, fromY, u.x, u.y, u.radius);
   const r = resolveObstacles(e.x, e.y, u.radius);
   const c = clampToArena(r.x, r.y, u.radius);
-  const s = standAt(c.x, c.y, u.radius);
+  const s = walk(e.x, e.y, c.x, c.y, u.radius);
   u.x = s.x;
   u.y = s.y;
 };

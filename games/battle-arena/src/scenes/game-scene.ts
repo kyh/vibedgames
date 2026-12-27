@@ -483,6 +483,7 @@ export class GameScene {
 
   private showHud(me: Unit | null, frameDt: number) {
     if (me) {
+      this.hud.aimBlocked = this.aimStop.blocked;
       this.hud.update(this.world, me, this.controls.scoreHeld(), frameDt);
       this.fx.audio.setListener(me.x, me.y, this.aimX, this.aimY);
 

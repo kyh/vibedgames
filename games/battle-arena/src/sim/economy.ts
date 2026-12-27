@@ -116,7 +116,7 @@ const awardAssists = (w: World, killer: Unit | null, victim: Unit) => {
   }
 };
 
-export const awardKill = (w: World, killerId: string | null, victim: Unit) => {
+export const awardKill = (w: World, killerId: string | null, victim: Unit, killerName: string) => {
   const killer = killerId !== null && killerId !== "" ? findByOwner(w, killerId) : null;
 
   if (killer && killer !== victim && killer.team !== victim.team) {
@@ -157,7 +157,7 @@ export const awardKill = (w: World, killerId: string | null, victim: Unit) => {
   } else {
     w.fx.push({
       killer: killerId ?? "",
-      killerName: killer?.name ?? "the arena",
+      killerName,
       t: "kill",
       victim: victim.ownerId,
       victimName: victim.name,

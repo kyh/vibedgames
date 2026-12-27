@@ -3,6 +3,7 @@ import type { SenderClock } from "@vibedgames/multiplayer";
 import { INTERP_DELAY_MS } from "../data/config.ts";
 import { isJsonNumber, isJsonObject, isJsonString } from "../data/json.ts";
 import type { JsonObject, JsonValue } from "../data/json.ts";
+import { firstCover } from "../sim/cover.ts";
 import { ALL_ABILITY_KEYS } from "../sim/types.ts";
 import type { PendingStrike, Projectile, Unit, World } from "../sim/types.ts";
 import { isFxEvent } from "./fx-wire.ts";
@@ -698,8 +699,11 @@ export class NetMirror {
 
       if (p) {
         const dt = Math.min(MAX_SHOT_AHEAD_MS, Math.max(0, world.now - base.n)) / 1000;
-        p.x = base.x + p.vx * dt;
-        p.y = base.y + p.vy * dt;
+        const x = base.x + p.vx * dt;
+        const y = base.y + p.vy * dt;
+        const stop = firstCover(base.x, base.y, x, y);
+        p.x = stop?.x ?? x;
+        p.y = stop?.y ?? y;
       }
     }
   }

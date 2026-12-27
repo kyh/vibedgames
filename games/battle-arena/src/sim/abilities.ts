@@ -15,7 +15,7 @@ import {
   isUntargetable,
 } from "./stats.ts";
 import { applyKnockback, dealDamage, isEnemy, spawnProjectile } from "./combat.ts";
-import { exposed } from "./cover.ts";
+import { exposed, inTouch } from "./cover.ts";
 import { abilityRegions } from "./hit-shapes.ts";
 import type { HitRegion } from "./hit-shapes.ts";
 import type { AbilityKey, GroundEffect, PendingStrike, Unit, World } from "./types.ts";
@@ -182,7 +182,7 @@ const targetsInRegion = (
           continue;
         }
 
-        if (exposed(ox, oy, t)) {
+        if (inTouch({ radius: c.radius, x: ox, y: oy }, t)) {
           out.push(t);
         }
       }
@@ -192,12 +192,14 @@ const targetsInRegion = (
 
     case "corridor": {
       return corridorHits(w, c, ox, oy, dir, region.length, region.halfWidth).filter((t) =>
-        exposed(ox, oy, t),
+        inTouch({ radius: c.radius, x: ox, y: oy }, t),
       );
     }
 
     case "circleSelf": {
-      return aoeEnemies(w, c.team, ox, oy, region.radius).filter((t) => exposed(ox, oy, t));
+      return aoeEnemies(w, c.team, ox, oy, region.radius).filter((t) =>
+        inTouch({ radius: c.radius, x: ox, y: oy }, t),
+      );
     }
 
     case "circleAt": {

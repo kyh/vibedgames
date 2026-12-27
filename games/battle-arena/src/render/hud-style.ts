@@ -136,6 +136,10 @@ body.ba-mouse-mode canvas{cursor:default}
 #ba-reticle i:nth-child(3){left:0;top:13px;width:8px;height:4px}
 #ba-reticle i:nth-child(4){right:0;top:13px;width:8px;height:4px}
 #ba-reticle b{position:absolute;left:13px;top:13px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(53,32,15,.75)}
+#ba-reticle{transition:rotate .1s,scale .1s}
+#ba-reticle.blocked{rotate:45deg;scale:1.15}
+#ba-reticle.blocked i{background:#e83a3a;box-shadow:0 0 0 1.5px #fff}
+#ba-reticle.blocked b{opacity:0}
 #ba-reticle.fire i{transform:scale(1.3)}
 #ba-reticle.hit i{background:var(--ba-gold)}
 #ba-reticle.hitcrit i{background:var(--ba-berry);transform:scale(1.5)}

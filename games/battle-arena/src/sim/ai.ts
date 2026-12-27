@@ -3,7 +3,7 @@ import type { ChampDef } from "../data/champions.ts";
 import { ITEM_BY_ID } from "../data/items.ts";
 import type { ActiveKind } from "../data/items.ts";
 import { SIM_DT } from "../data/config.ts";
-import { exposed } from "./cover.ts";
+import { exposed, firstCover, inTouch } from "./cover.ts";
 import { dist, norm, rand } from "./math.ts";
 import { clearWalk, heading } from "./walk.ts";
 import { isInThrone } from "../data/map.ts";
@@ -19,6 +19,11 @@ const BUY_LISTS = new Map<string, string[]>([
   ["str", ["vitality", "ringmail", "bulwark", "whetstone", "swiftboots"]],
   ["agi", ["whetstone", "quiver", "reaver", "vampiric", "boots", "swiftboots"]],
 ]);
+
+const canStrike = (u: Unit, target: Unit) =>
+  u.attackType === "ranged"
+    ? firstCover(u.x, u.y, target.x, target.y) === null
+    : inTouch(u, target);
 
 const routeTo = (u: Unit, gx: number, gy: number) => heading(u.x, u.y, gx, gy, u.radius);
 
@@ -130,7 +135,7 @@ const tickSkeleton = (w: World, u: Unit) => {
   const aim = norm(target.x - u.x, target.y - u.y);
   const d = dist(u, target);
 
-  const open = d < SIGHT && exposed(u.x, u.y, target);
+  const open = d < SIGHT && canStrike(u, target);
 
   if (d > u.attackRange * 0.8 || !open) {
     const to = routeTo(u, target.x, target.y);
@@ -380,7 +385,7 @@ const fight = (w: World, u: Unit, def: ChampDef, target: Unit) => {
   const move = routeTo(u, target.x, target.y);
   const d = dist(u, target);
   const wantRange = u.attackRange * 0.8;
-  const open = d < SIGHT && exposed(u.x, u.y, target);
+  const open = d < SIGHT && canStrike(u, target);
 
   if (d > wantRange || !open) {
     u.moveX = move.x;

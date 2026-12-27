@@ -495,6 +495,8 @@ export class Hud {
   private lastAttackSeen = 0;
   private fireUntil = 0;
   private hitFlashUntil = 0;
+  aimBlocked = false;
+  private reticleBlocked = false;
   private reticleVisible = false;
   private lastHitSeen = 0;
   private hitDirUntil = 0;
@@ -1766,6 +1768,11 @@ export class Hud {
 
     if (!show) {
       return;
+    }
+
+    if (this.aimBlocked !== this.reticleBlocked) {
+      this.reticleBlocked = this.aimBlocked;
+      this.reticleEl.classList.toggle("blocked", this.aimBlocked);
     }
 
     if (me.lastAttackAt !== this.lastAttackSeen) {

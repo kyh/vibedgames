@@ -11,7 +11,7 @@ import {
 import { MELEE_HALF_ANGLE, MELEE_OVERREACH, RANGED_BASIC_HIT_RADIUS } from "./combat-geometry.ts";
 import { ATTACK_VARIANCE, attackIntervalMs, respawnTime } from "../data/config.ts";
 import type { DamageType } from "../data/config.ts";
-import { exposed, firstCover } from "./cover.ts";
+import { exposed, firstCover, inTouch } from "./cover.ts";
 import type { CoverHit } from "./cover.ts";
 import { angleDelta, angleOf, norm, rand } from "./math.ts";
 import {
@@ -68,7 +68,12 @@ export const applyKnockback = (u: Unit, fromX: number, fromY: number, force: num
   u.kbUntil = w.now + 260;
 };
 
-export const handleDeath = (w: World, victim: Unit, killerId: string | null) => {
+export const handleDeath = (
+  w: World,
+  victim: Unit,
+  killerId: string | null,
+  killerName = "the arena",
+) => {
   victim.alive = false;
   victim.vx = 0;
   victim.vy = 0;
@@ -104,7 +109,7 @@ export const handleDeath = (w: World, victim: Unit, killerId: string | null) => 
     }
 
     victim.respawnAt = w.now + respawnTime(victim.level) * 1000;
-    awardKill(w, killerId, victim);
+    awardKill(w, killerId, victim, killerName);
   } else if (victim.kind === "creep") {
     victim.respawnAt = w.now + 1200;
     awardCreepKill(w, killerId, victim);
@@ -175,7 +180,7 @@ export const dealDamage = (
   }
 
   if (victim.hp <= 0) {
-    handleDeath(w, victim, attacker?.ownerId ?? null);
+    handleDeath(w, victim, attacker?.ownerId ?? null, attacker?.name);
   }
 
   return heavy;
@@ -236,6 +241,7 @@ const breakProp = (w: World, prop: Unit, killerId: string | null) => {
       gold: PROP_COIN_GOLD,
       id: nextId(w, "coin"),
       landAt: w.now,
+      loot: true,
       x: prop.x,
       y: prop.y,
     });
@@ -484,7 +490,7 @@ const doSpinHit = (w: World, u: Unit, s: SwingHit, aoe: number) => {
       continue;
     }
 
-    if (Math.hypot(t.x - u.x, t.y - u.y) > aoe + t.radius || !exposed(u.x, u.y, t)) {
+    if (Math.hypot(t.x - u.x, t.y - u.y) > aoe + t.radius || !inTouch(u, t)) {
       continue;
     }
 
@@ -543,7 +549,7 @@ const meleeConeHits = (w: World, u: Unit, raw: number) => {
     const ry = t.y - u.y;
     const d = Math.hypot(rx, ry);
 
-    if (d > reach + t.radius || !exposed(u.x, u.y, t)) {
+    if (d > reach + t.radius || !inTouch(u, t)) {
       continue;
     }
 

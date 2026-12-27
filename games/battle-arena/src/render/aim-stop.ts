@@ -10,6 +10,7 @@ import { join, paint } from "./forest/shapes.ts";
 const EXTRA_REACH = 5;
 const SHOT_HEIGHT = 1.35;
 const EASE = 14;
+const CLEAR_OF_HERO = 3.2;
 
 const bar = (wide: number, long: number, z: number, color: number, turn: number) =>
   paint(new THREE.BoxGeometry(wide, long, 0.05).rotateZ(turn).translate(0, 0, z), color);
@@ -22,7 +23,15 @@ const crossGeometry = () =>
     bar(0.16, 0.86, 0.05, 0xe8_3a_3a, -Math.PI / 4),
   ]);
 
-const behindCover = (w: World, me: Unit, reach: number) => {
+const wallAhead = (w: World, me: Unit, reach: number) => {
+  const wall = firstCover(me.x, me.y, me.x + me.aimX * reach, me.y + me.aimY * reach);
+
+  if (!wall) {
+    return null;
+  }
+
+  let wasted = false;
+
   for (const t of w.units.values()) {
     if (!t.alive || t.kind === "prop" || t.kind === "boss" || !isEnemy(me, t)) {
       continue;
@@ -32,23 +41,35 @@ const behindCover = (w: World, me: Unit, reach: number) => {
     const ry = t.y - me.y;
     const along = rx * me.aimX + ry * me.aimY;
     const across = Math.abs(rx * me.aimY - ry * me.aimX);
-    const lined = along > 0 && along < reach && across < RANGED_BASIC_HIT_RADIUS + t.radius;
+    const width = RANGED_BASIC_HIT_RADIUS + t.radius;
 
-    if (lined && !isUntargetable(t) && !exposed(me.x, me.y, t)) {
-      return true;
+    if (along <= 0 || along >= reach || across >= width || isUntargetable(t)) {
+      continue;
     }
+
+    const flown = Math.min(along, wall.far);
+    const x = me.x + me.aimX * flown;
+    const y = me.y + me.aimY * flown;
+
+    if (Math.hypot(t.x - x, t.y - y) <= width && exposed(x, y, t)) {
+      return null;
+    }
+
+    wasted = true;
   }
 
-  return false;
+  return wasted ? wall : null;
 };
 
-/** A cross on the hedge, stone or cliff that will stop the local hero's shot at
- *  someone lined up behind it. */
+/** Tells the local hero that a hedge, stone or cliff will stop the shot at whoever
+ *  is lined up behind it: the crosshair turns red, and a cross marks the spot when
+ *  it is far enough ahead to sit clear of the hero. */
 export class AimStop {
   private readonly mesh = new THREE.Mesh(
     crossGeometry(),
     new THREE.MeshBasicMaterial({ depthTest: false, vertexColors: true }),
   );
+  blocked = false;
   private shown = 0;
 
   constructor(scene: THREE.Scene) {
@@ -60,15 +81,14 @@ export class AimStop {
   update(w: World, me: Unit | null, camera: THREE.Camera, dt: number) {
     const reach = me ? me.attackRange + EXTRA_REACH : 0;
 
-    const wall =
-      me?.alive === true && me.attackType === "ranged" && behindCover(w, me, reach)
-        ? firstCover(me.x, me.y, me.x + me.aimX * reach, me.y + me.aimY * reach)
-        : null;
+    const wall = me?.alive === true && me.attackType === "ranged" ? wallAhead(w, me, reach) : null;
 
-    this.shown += ((wall ? 1 : 0) - this.shown) * Math.min(1, dt * EASE);
+    this.blocked = wall !== null;
+    const marked = wall !== null && wall.far > CLEAR_OF_HERO;
+    this.shown += ((marked ? 1 : 0) - this.shown) * Math.min(1, dt * EASE);
     this.mesh.visible = this.shown > 0.05;
 
-    if (wall) {
+    if (wall && marked) {
       const height = Math.max(0, surfaceHeight(wall.x, wall.y)) + SHOT_HEIGHT;
       this.mesh.position.set(wall.x, height, wall.y);
     }
@@ -78,6 +98,7 @@ export class AimStop {
   }
 
   clear() {
+    this.blocked = false;
     this.shown = 0;
     this.mesh.visible = false;
   }

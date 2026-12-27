@@ -11,11 +11,14 @@ export interface CoverHit extends Vec2 {
   far: number;
 }
 
+type Body = Vec2 & { radius: number };
+
 const STRIDE = 0.2;
 const TOO_STEEP = 0.5;
 const DAIS_SOLID = 4.6;
 const BACK_OFF = 0.08;
 const FLANK = 0.75;
+const STONE_SHOT = 0.85;
 
 const levelAt = (x: number, y: number) => {
   const t = TILES[tileAt(x, y)] ?? "trees";
@@ -92,7 +95,7 @@ export const firstCover = (ax: number, ay: number, bx: number, by: number) => {
   let far = entersDisc(a, ux, uy, whole, DAIS);
 
   for (const o of OBSTACLES) {
-    far = Math.min(far, entersDisc(a, ux, uy, whole, o));
+    far = Math.min(far, entersDisc(a, ux, uy, whole, { ...o, radius: o.radius * STONE_SHOT }));
   }
 
   const ground = groundStop(a, ux, uy, Math.min(far, whole));
@@ -101,7 +104,7 @@ export const firstCover = (ax: number, ay: number, bx: number, by: number) => {
     return null;
   }
 
-  const stop = Math.max(0, (ground ? ground.far - STRIDE / 2 : far) - BACK_OFF);
+  const stop = Math.max(0, (ground ? ground.far - STRIDE : far) - BACK_OFF);
 
   return {
     cover: ground?.cover ?? "stone",
@@ -112,7 +115,7 @@ export const firstCover = (ax: number, ay: number, bx: number, by: number) => {
 };
 
 /** Can a blow from (x, y) reach any side of this body, or is it behind cover? */
-export const exposed = (x: number, y: number, body: { x: number; y: number; radius: number }) => {
+export const exposed = (x: number, y: number, body: Body) => {
   if (!firstCover(x, y, body.x, body.y)) {
     return true;
   }
@@ -123,3 +126,7 @@ export const exposed = (x: number, y: number, body: { x: number; y: number; radi
 
   return !firstCover(x, y, body.x + sx, body.y + sy) || !firstCover(x, y, body.x - sx, body.y - sy);
 };
+
+/** Can these two bodies trade blows? A blade needs an open way in both
+ *  directions, so nobody swings down off a cliff at someone who can't swing back. */
+export const inTouch = (a: Body, b: Body) => exposed(a.x, a.y, b) && exposed(b.x, b.y, a);
