@@ -25,6 +25,12 @@ interface Lesson {
 const LESSONS: readonly Lesson[] = [
   { does: "MOVE", keys: "A D", touch: "STICK", tried: (i) => i.left || i.right },
   { does: "JUMP", keys: "SPACE", touch: null, tried: (i) => i.jumpPressed },
+  {
+    does: "JUMP AGAIN IN AIR",
+    keys: "SPACE X2",
+    touch: "JUMP X2",
+    tried: (_, b) => b.leaps > 0,
+  },
   { does: "ATTACK", keys: "J", touch: "ATK", tried: (i) => i.attackPressed && !i.down },
   { does: "DASH", keys: "SHIFT", touch: null, tried: (i) => i.dashPressed },
   {

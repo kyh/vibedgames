@@ -23,10 +23,6 @@ export const weaponLook = (weapon: Weapon) => {
     return "orb";
   }
 
-  if (weapon.homing) {
-    return "missile";
-  }
-
   switch (weapon.sfx) {
     case "rapid": {
       return "rapid";
@@ -78,8 +74,11 @@ export const weaponLook = (weapon: Weapon) => {
       return "mine";
     }
 
+    case "seek": {
+      return "missile";
+    }
+
     case "pulse":
-    case "seek":
     case "sentry": {
       return "bolt";
     }

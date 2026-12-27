@@ -391,7 +391,7 @@ export const RELICS: Relic[] = [
     apply: (m) => {
       m.feather += 1;
     },
-    desc: "jump once more in the air",
+    desc: "jump a third time in the air",
     id: "feather",
     name: "Crow Feather",
     price: 38,

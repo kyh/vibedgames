@@ -218,6 +218,9 @@ export const isPlayerCheckpoint = (v: JsonValue | undefined): v is PlayerBodyChe
     "diveY",
     "slamLock",
     "jumpsLeft",
+    "leaps",
+    "lift",
+    "risen",
   ]) &&
   bools(v, [
     "grounded",

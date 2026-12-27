@@ -3,6 +3,7 @@ import type { ControlsManifest } from "@repo/embed";
 export const CONTROLS: ControlsManifest = [
   { action: "move", input: "WASD", method: "keys" },
   { action: "jump", input: "SPACE", method: "keys" },
+  { action: "double jump", input: "SPACE TWICE", method: "keys" },
   { action: "dash", input: "SHIFT", method: "keys" },
   { action: "attack", input: "J", method: "keys" },
   { action: "attack", input: "X", method: "keys" },
@@ -11,6 +12,7 @@ export const CONTROLS: ControlsManifest = [
   { action: "special", input: "K", method: "keys" },
   { action: "move", input: "DRAG STICK", method: "touch" },
   { action: "jump", input: "JUMP", method: "touch" },
+  { action: "double jump", input: "JUMP TWICE", method: "touch" },
   { action: "dash", input: "DASH", method: "touch" },
   { action: "attack", input: "ATK", method: "touch" },
   { action: "drop", input: "DOWN", method: "touch" },
@@ -18,6 +20,7 @@ export const CONTROLS: ControlsManifest = [
   { action: "special", input: "SP", method: "touch" },
   { action: "move", input: "STICK", method: "controller" },
   { action: "jump", input: "A", method: "controller" },
+  { action: "double jump", input: "A TWICE", method: "controller" },
   { action: "dash", input: "B", method: "controller" },
   { action: "attack", input: "X", method: "controller" },
   { action: "drop", input: "DOWN", method: "controller" },

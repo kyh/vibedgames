@@ -1,4 +1,4 @@
-import { TILE } from "../config.ts";
+import { STEP, TILE } from "../config.ts";
 import type { HeroKit } from "../data/heroes.ts";
 import type { Grid } from "../sys/grid.ts";
 import { footing } from "../sys/nav.ts";
@@ -12,21 +12,20 @@ const GROUND_DECEL = 3400;
 const AIR_ACCEL = 1550;
 const AIR_DECEL = 1050;
 
-const JUMP_V = 374;
-const G_RISE = 1250;
-const G_FALL = 1780;
-const FALL_CAP = 430;
-const APEX_V = 45;
-const APEX_MULT = 0.55;
-const JUMP_CUT = 0.42;
-const AIR_JUMP_V = 340;
+const JUMP_V = 252;
+const GRAVITY = 1005;
+const FALL_CAP = 372;
+const JUMP_LIFT = 0.13;
+const WALL_LIFT = 0.07;
+const AIR_LIFT = 0.08;
+const TAP_LIFT = 0.06;
+const JUMP_CUT = 0.2;
 const COYOTE = 0.1;
 const CALLING = 0.3;
 const JUMP_BUFFER = 0.11;
 
 const WALL_SLIDE_MAX = 62;
 const WALL_JUMP_VX = 168;
-const WALL_JUMP_VY = 330;
 const WALL_LOCK = 0.16;
 
 const DASH_SPEED = 500;
@@ -37,7 +36,7 @@ const DASH_CD = 0.45;
 export const DASH_IFRAMES = 0.18;
 
 const DASH_BUFFER = 0.1;
-const STOMP_BOUNCE = 300;
+const STOMP_BOUNCE = 269;
 
 const LAND_MIN = 130;
 const SOLE = 2;
@@ -55,7 +54,7 @@ const WALL_COYOTE = 0.08;
 const HURT_IFRAMES = 0.9;
 const HURT_STUN = 0.24;
 const HURT_KB = 150;
-const HURT_POP = 120;
+const HURT_POP = 108;
 
 const HW = 6;
 const BODY_H = 21;
@@ -64,20 +63,20 @@ const CORNER = 2;
 const HEAD_NUDGE = 5;
 const LEDGE_SNAP = 6;
 
-const PAD_V = 590;
+const PAD_V = 529;
 const DIVE_HANG = 0.09;
 const DIVE_SPEED = 620;
 const DIVE_LOCK = 0.3;
 const DIVE_MIN = 16;
 const DIVE_SHALLOW = 46;
 const DIVE_FULL = 150;
-const DIVE_POP = 230;
+const DIVE_POP = 206;
 const DIVE_REACH = 13;
-const SPIKE_POP = 430;
+const SPIKE_POP = 386;
 const SPIKE_WIDE = 96;
-const SPIKE_AIR = 0.62;
-const SPIKE_STUN = 0.5;
-const SPIKE_OVER = 0.25;
+const SPIKE_AIR = 0.75;
+const SPIKE_STUN = 0.6;
+const SPIKE_OVER = 0.33;
 const SPIKE_IFRAMES = 1.3;
 const KNEEL_STILL = 20;
 
@@ -180,9 +179,11 @@ export class PlayerBody {
   kneel = 0;
   /** Falling blade first: down and attack in the air. */
   diving = false;
-  /** Jumps a build adds in the air, and how many are left of them. */
-  airJumps = 0;
-  private jumpsLeft = 0;
+  /** Jumps to be had in the air, and how many are left of them. */
+  airJumps = 1;
+  private jumpsLeft = 1;
+  /** Counts the jumps made in the air, for a viewer to show each one once. */
+  leaps = 0;
   journal: BodyEdge[] | null = null;
 
   private attackTime = 0;
@@ -201,6 +202,8 @@ export class PlayerBody {
   private hurtStun = 0;
   private airDash = true;
   private jumping = false;
+  private lift = 0;
+  private risen = 0;
   private coyote = 0;
   private jumpBuf = 0;
   private dashBuf = 0;
@@ -259,12 +262,15 @@ export class PlayerBody {
       jumpsLeft: this.jumpsLeft,
       jumping: this.jumping,
       landVy: this.landVy,
+      leaps: this.leaps,
+      lift: this.lift,
       pendingHeal: this.pendingHeal,
       pendingPrick: this.pendingPrick,
       pendingShot: structuredClone(this.pendingShot),
       pendingSlam: this.pendingSlam,
       prevX: this.prevX,
       prevY: this.prevY,
+      risen: this.risen,
       slamLock: this.slamLock,
       specialActive: this.specialActive,
       specialBuf: this.specialBuf,
@@ -330,6 +336,9 @@ export class PlayerBody {
     this.airDash = state.airDash;
     this.jumping = state.jumping;
     this.jumpsLeft = state.jumpsLeft;
+    this.leaps = state.leaps;
+    this.lift = state.lift;
+    this.risen = state.risen;
     this.coyote = state.coyote;
     this.jumpBuf = state.jumpBuf;
     this.dashBuf = state.dashBuf;
@@ -440,6 +449,7 @@ export class PlayerBody {
     }
 
     this.vy = this.diving ? -DIVE_POP : -STOMP_BOUNCE;
+    this.jumping = false;
     this.grounded = false;
     this.airDash = true;
     this.jumpsLeft = this.airJumps;
@@ -484,6 +494,7 @@ export class PlayerBody {
     this.hurtStun = HURT_STUN;
     this.vx = dir * HURT_KB;
     this.vy = -HURT_POP;
+    this.jumping = false;
     this.grounded = false;
     this.attackStep = 0;
     this.dashTime = 0;
@@ -840,10 +851,10 @@ export class PlayerBody {
     }
 
     const lift = this.lipOver(this.x + out);
-    const pop = Math.max(SPIKE_POP, Math.sqrt(2 * G_RISE * (lift + 14)));
+    const pop = Math.max(SPIKE_POP, Math.sqrt(2 * GRAVITY * (lift + 14)));
     this.toss = out === 0 ? 0 : (out + Math.sign(out) * HW) / SPIKE_AIR;
     this.vx = this.toss;
-    this.hurtStun = lift === 0 ? SPIKE_STUN : pop / G_RISE + SPIKE_OVER;
+    this.hurtStun = lift === 0 ? SPIKE_STUN : pop / GRAVITY + SPIKE_OVER;
 
     if (this.iframes <= 0) {
       this.iframes = SPIKE_IFRAMES;
@@ -857,12 +868,14 @@ export class PlayerBody {
     this.vy = -pop;
     this.grounded = false;
     this.airDash = true;
+    this.jumpsLeft = this.airJumps;
     this.jumping = false;
     this.ev.onSquash?.(0.8, 1.25, 200);
   }
 
   private spring() {
     this.vy = -PAD_V;
+    this.jumpBuf = 0;
     this.grounded = false;
     this.airDash = true;
     this.jumpsLeft = this.airJumps;
@@ -936,7 +949,7 @@ export class PlayerBody {
     this.vx = approach(this.vx, 0, GROUND_DECEL * dt);
 
     if (!this.grounded) {
-      this.vy = Math.min(this.vy + G_FALL * dt, FALL_CAP);
+      this.vy = Math.min(this.vy + GRAVITY * dt, FALL_CAP);
     }
 
     this.moveX(this.vx * dt);
@@ -1069,18 +1082,47 @@ export class PlayerBody {
       this.tryJump();
     }
 
-    if (this.jumping && this.vy < 0 && !this.jumpHeld) {
+    this.jumping &&= this.vy < 0;
+
+    if (this.jumping && !this.jumpHeld && this.risen >= TAP_LIFT) {
       this.vy *= JUMP_CUT;
       this.jumping = false;
     }
 
-    if (this.vy >= 0) {
-      this.jumping = false;
-    }
-
-    if (!this.grounded) {
+    if (this.jumping && this.risen < this.lift) {
+      this.vy = -JUMP_V;
+      this.risen += dt;
+    } else if (!this.grounded) {
       this.applyGravity(dt);
     }
+  }
+
+  private leap(lift: number) {
+    this.vy = -JUMP_V;
+    this.lift = lift;
+    this.risen = 0;
+    this.jumping = true;
+    this.jumpBuf = 0;
+  }
+
+  private get landing() {
+    const under = this.y + this.vy * Math.max(0, this.jumpBuf - STEP);
+
+    return (
+      this.vy > 0 &&
+      (this.grid.solidInRect(this.x - HW, this.y, this.x + HW, under) ||
+        (!this.dropping && this.oneWayBetween(under)))
+    );
+  }
+
+  private oneWayBetween(under: number) {
+    for (let top = Math.ceil((this.y - EPS) / TILE) * TILE; top <= under; top += TILE) {
+      if (this.oneWayUnderFeet(top)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   private applyRun(dt: number, swinging: boolean, rooted: boolean) {
@@ -1111,42 +1153,32 @@ export class PlayerBody {
 
   private tryJump() {
     if (this.grounded || this.coyote > 0) {
-      this.vy = -JUMP_V;
+      this.leap(JUMP_LIFT);
       this.grounded = false;
       this.coyote = 0;
-      this.jumpBuf = 0;
-      this.jumping = true;
       this.ev.onSquash?.(0.9, 1.15, 130);
       this.ev.onJump?.();
     } else if (this.wallDir !== 0 || this.wallAgo > 0) {
       const side = this.wallDir === 0 ? this.wallWas : this.wallDir;
-      this.vy = -WALL_JUMP_VY;
+      this.leap(WALL_LIFT);
+      this.jumpsLeft = this.airJumps;
       this.vx = -side * WALL_JUMP_VX;
       this.facing = side > 0 ? -1 : 1;
       this.wallAgo = 0;
       this.wallLock = WALL_LOCK;
-      this.jumpBuf = 0;
-      this.jumping = true;
       this.ev.onJump?.();
       this.ev.onWallJump?.(side);
-    } else if (this.jumpsLeft > 0) {
+    } else if (this.jumpsLeft > 0 && this.vy >= -JUMP_V && !this.landing) {
       this.jumpsLeft -= 1;
-      this.vy = -AIR_JUMP_V;
-      this.jumpBuf = 0;
-      this.jumping = true;
+      this.leaps += 1;
+      this.leap(AIR_LIFT);
       this.ev.onSquash?.(0.85, 1.2, 150);
       this.ev.onAirJump?.();
     }
   }
 
   private applyGravity(dt: number) {
-    let g = this.vy < 0 ? G_RISE : G_FALL;
-
-    if (this.jumpHeld && Math.abs(this.vy) < APEX_V) {
-      g *= APEX_MULT;
-    }
-
-    this.vy = Math.min(this.vy + g * dt, FALL_CAP);
+    this.vy = Math.min(this.vy + GRAVITY * dt, FALL_CAP);
     const pressingWall = this.againstWall;
 
     if (pressingWall && this.vy > WALL_SLIDE_MAX && this.hurtStun <= 0) {

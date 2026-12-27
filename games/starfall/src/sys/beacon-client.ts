@@ -4,11 +4,11 @@ import type { FxPool } from "../render/fx-pool.ts";
 import type { TraumaCamera } from "../render/trauma-camera.ts";
 import {
   BEACON_CHARGE_S,
-  BEACON_HOLD_BONUS_XP,
+  BEACON_HOLD_POINTS,
   BEACON_RADIUS,
   BEACON_TICK_MS,
   BEACON_TINT,
-  BEACON_XP_PER_TICK,
+  BEACON_POINTS_PER_TICK,
 } from "../shared/constants.ts";
 import type { BeaconState, SharedState } from "../shared/constants.ts";
 import type { Link } from "../state/link.ts";
@@ -70,7 +70,7 @@ export class BeaconClient {
     const ended = prev && (!b || b.activeAt !== prev.activeAt) && now >= prev.diesAt - 100;
 
     if (ended === true && prev.controllerId !== null && !prev.contested) {
-      this.beaconPayoutFx(prev, now);
+      this.beaconPayoutFx(prev);
     }
 
     if (!b) {
@@ -100,7 +100,7 @@ export class BeaconClient {
     return PhaserMath.Clamp(1 - d / 3500, 0.2, 1);
   }
 
-  private beaconPayoutFx(prev: BeaconState, now: number) {
+  private beaconPayoutFx(prev: BeaconState) {
     this.fx.ring(prev.x, prev.y, 40, BEACON_RADIUS, 650, BEACON_TINT, 0.9);
     this.fx.sparks(prev.x, prev.y, 14, BEACON_TINT, {
       lifeMax: 500,
@@ -110,7 +110,7 @@ export class BeaconClient {
     });
 
     if (prev.controllerId === this.link.myId) {
-      this.progress.gainXp(BEACON_HOLD_BONUS_XP, now);
+      this.progress.addPoints(BEACON_HOLD_POINTS);
       this.trauma.add(0.08);
       sfx.play("beacon_active", { rate: 1.4 });
     }
@@ -144,7 +144,7 @@ export class BeaconClient {
       this.beaconTickIdx = tickIdx;
 
       if (b.controllerId === this.link.myId && !b.contested && this.pilot.alive) {
-        this.progress.gainXp(BEACON_XP_PER_TICK * elapsed, now);
+        this.progress.addPoints(BEACON_POINTS_PER_TICK * elapsed);
         this.fx.converge(this.pilot.shipX, this.pilot.shipY, 3, 60, 320, BEACON_TINT);
       }
     }

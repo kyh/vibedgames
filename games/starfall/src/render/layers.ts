@@ -2,6 +2,7 @@ import type { Inset } from "@vibedgames/gamepad/phaser";
 import { BlendModes } from "phaser";
 import type Phaser from "phaser";
 import { BattleBackdrop } from "./battle-backdrop.ts";
+import { EdgeLane } from "./edge-lane.ts";
 import { EdgePips } from "./edge-pips.ts";
 
 /** The shared draw surfaces: one pooled Graphics per entity class, redrawn
@@ -14,6 +15,7 @@ export interface Layers {
   enemyShotGfx: Phaser.GameObjects.Graphics;
   telegraphGfx: Phaser.GameObjects.Graphics;
   beaconGfx: Phaser.GameObjects.Graphics;
+  edgeLane: EdgeLane;
   edgePips: EdgePips;
   haloGfx: Phaser.GameObjects.Graphics;
   muzzleGfx: Phaser.GameObjects.Graphics;
@@ -25,23 +27,28 @@ export interface Layers {
   safeInset: Inset;
 }
 
-export const createLayers = (scene: Phaser.Scene) => ({
-  battleBackdrop: new BattleBackdrop(scene),
-  beaconGfx: scene.add.graphics().setDepth(5).setBlendMode(BlendModes.ADD),
-  beamGfx: scene.add.graphics().setDepth(12),
-  edgePips: new EdgePips(scene, 40),
-  enemyShotGfx: scene.add.graphics().setDepth(12),
-  flashRect: scene.add
-    .rectangle(0, 0, 4, 4, 0xff_ff_ff)
-    .setOrigin(0)
-    .setScrollFactor(0)
-    .setDepth(90)
-    .setAlpha(0),
-  haloGfx: scene.add.graphics().setDepth(11).setBlendMode(BlendModes.ADD),
-  minimapGfx: scene.add.graphics().setScrollFactor(0).setDepth(100),
-  muzzleGfx: scene.add.graphics().setDepth(19).setBlendMode(BlendModes.ADD),
-  safeInset: { bottom: 0, left: 0, right: 0, top: 0 },
-  shardGfx: scene.add.graphics().setDepth(4).setBlendMode(BlendModes.ADD),
-  splinterGfx: scene.add.graphics().setDepth(15),
-  telegraphGfx: scene.add.graphics().setDepth(13).setBlendMode(BlendModes.ADD),
-});
+export const createLayers = (scene: Phaser.Scene) => {
+  const edgeLane = new EdgeLane();
+
+  return {
+    battleBackdrop: new BattleBackdrop(scene),
+    beaconGfx: scene.add.graphics().setDepth(5).setBlendMode(BlendModes.ADD),
+    beamGfx: scene.add.graphics().setDepth(12),
+    edgeLane,
+    edgePips: new EdgePips(scene, 40, edgeLane),
+    enemyShotGfx: scene.add.graphics().setDepth(12),
+    flashRect: scene.add
+      .rectangle(0, 0, 4, 4, 0xff_ff_ff)
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(90)
+      .setAlpha(0),
+    haloGfx: scene.add.graphics().setDepth(11).setBlendMode(BlendModes.ADD),
+    minimapGfx: scene.add.graphics().setScrollFactor(0).setDepth(100),
+    muzzleGfx: scene.add.graphics().setDepth(19).setBlendMode(BlendModes.ADD),
+    safeInset: { bottom: 0, left: 0, right: 0, top: 0 },
+    shardGfx: scene.add.graphics().setDepth(4).setBlendMode(BlendModes.ADD),
+    splinterGfx: scene.add.graphics().setDepth(15),
+    telegraphGfx: scene.add.graphics().setDepth(13).setBlendMode(BlendModes.ADD),
+  } satisfies Layers;
+};

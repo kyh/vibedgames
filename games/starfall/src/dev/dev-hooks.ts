@@ -8,20 +8,14 @@ import {
   BOOSTER_SPECS,
   ELITE_HP_BASE,
   OVERSHIELD_BONUS,
-  SHIELD_MAX,
   SHIELD_MOD_DURATION_MS,
   SHIELD_MOD_KINDS,
-  SIPHON_OVERHEAL_MAX,
   SPECIAL_WEAPON_DURATION_MS,
   WEAPONS_SPECIAL,
   arenaIntensity,
   eliteHp,
-  scaleWeaponForLevel,
-  sectorIdx,
-  sectorRelT,
   spawnEnemyState,
   spawnItemState,
-  xpToNext,
 } from "../shared/constants.ts";
 import type {
   BoostNetState,
@@ -30,15 +24,23 @@ import type {
   ItemState,
   SharedState,
   ShieldModKind,
+  Vec,
 } from "../shared/constants.ts";
+import { ORE_IRON, ORE_SPECS } from "../shared/ore.ts";
+import { CELL } from "../shared/terrain.ts";
+import type { LooseOre, Terrain } from "../shared/terrain.ts";
+import { gunsOf, scalePickup } from "../shared/guns.ts";
+import type { Rival } from "../rivals/rival.ts";
+import type { Skill } from "../shared/upgrades.ts";
+import { isVeiled } from "../sys/perks.ts";
 
 /** Diag snapshot surfaced to headless reviewers via `__starfall.summary()`. */
 export interface StarfallSummary {
   alive: boolean;
-  level: number;
-  xp: number;
-  runXp: number;
-  xpToNext: number;
+  skills: Skill[];
+  veiled: boolean;
+  hold: Partial<Record<string, number>>;
+  runPoints: number;
   streak: number;
   weapon: string;
   weaponUntil: number;
@@ -60,10 +62,12 @@ export interface StarfallSummary {
   /** Other players' shots this client is flying (rebuilt from fire events). */
   remoteBeams: number;
   isHost: boolean;
+  docked: boolean;
+  shops: readonly Vec[];
   intensity: number;
   now: number;
   recovery: { remainingMs: number; protectionMs: number; recapUntil: number };
-  sector: { idx: number; rel: number; score: number; best: number; bossIdx: number };
+  round: { idx: number; rel: number; score: number; best: number; bossIdx: number };
 }
 
 /** `__starfall.scene`: the live-state probes the two-client harness reads. */
@@ -100,8 +104,29 @@ export interface StarfallDevHooks {
   fire: () => void;
   spawnBeacon: (x?: number, y?: number, chargeS?: number, activeS?: number) => boolean;
   setArenaEpoch: (epochMs: number) => void;
+  /** Buy at the shop I am in. */
+  buy: (skill: Skill) => boolean;
+  /** Fit skills for free, wherever I am. */
+  fit: (skills: Skill[]) => void;
+  grantOre: (iron: number, lumen: number, core: number) => void;
   intensity: () => number;
   summary: () => StarfallSummary;
+  /** The rivals flown here, live. */
+  rivals: () => ReadonlyMap<string, Rival>;
+  /** Put my ship down at a point (nearest open space is not looked for). */
+  warp: (x: number, y: number) => void;
+  /** Cut the rock as if one of my shots had. */
+  cut: (x: number, y: number, radius: number, power: number) => number;
+  /** How solid the rock is at a point (above 0 blocks). */
+  rock: (x: number, y: number) => number;
+  /** The nearest rock face to a point, the nearest ore still in rock, and the
+   *  loose ore round it. */
+  survey: (
+    x: number,
+    y: number,
+    reach: number,
+    kind?: number,
+  ) => { face: Vec | null; vein: Vec | null; loose: LooseOre[] };
 }
 
 declare global {
@@ -110,13 +135,48 @@ declare global {
   }
 }
 
+const nearestVein = (terrain: Terrain, x: number, y: number, reach: number, kind = 0) => {
+  let best: Vec | null = null;
+  let bestDist = reach;
+
+  for (let j = Math.floor((y - reach) / CELL); j <= (y + reach) / CELL; j += 1) {
+    for (let i = Math.floor((x - reach) / CELL); i <= (x + reach) / CELL; i += 1) {
+      const at = { x: (i + 0.5) * CELL, y: (j + 0.5) * CELL };
+      const dist = Math.hypot(at.x - x, at.y - y);
+
+      const ore = terrain.oreIn(i, j);
+
+      if (dist < bestDist && ore > 0 && (kind === 0 || ore === kind)) {
+        best = at;
+        bestDist = dist;
+      }
+    }
+  }
+
+  return best;
+};
+
 export const installDevHooks = (scene: SceneInternals) => {
   if (!import.meta.env.DEV) {
     return;
   }
 
+  const roundT = () => Math.max(0, (simNow() - scene.rocks.roundStart) / 1000);
+
   window.__starfall = {
+    buy: (skill) => scene.shops.buy(skill, simNow()),
+    fit: (skills) => {
+      scene.pilot.skills.clear();
+
+      for (const skill of skills) {
+        scene.pilot.skills.add(skill);
+      }
+
+      scene.progress.applyBaseLoadout(simNow());
+      scene.shield.shieldHp = scene.shield.max;
+    },
     client: scene.link.rawClient,
+    cut: (x, y, radius, power) => scene.rocks.cut(x, y, radius, power, simNow()),
     damage: (amount: number) =>
       scene.shield.applyDamage(
         amount,
@@ -140,7 +200,12 @@ export const installDevHooks = (scene: SceneInternals) => {
         return;
       }
 
-      scene.hostCombat.hostSpawnShards(x ?? scene.pilot.shipX + 120, y ?? scene.pilot.shipY, count);
+      scene.hostCombat.hostDropOre(
+        x ?? scene.pilot.shipX + 120,
+        y ?? scene.pilot.shipY,
+        ORE_IRON,
+        count,
+      );
     },
     fire: () => {
       scene.weapons.fireWeapon(simNow());
@@ -153,10 +218,18 @@ export const installDevHooks = (scene: SceneInternals) => {
       }
 
       if (kind === "repair") {
-        scene.shield.shieldHp = Math.max(scene.shield.shieldHp, SHIELD_MAX);
+        scene.shield.shieldHp = Math.max(scene.shield.shieldHp, scene.shield.max);
         scene.shield.lastDamageAt = 0;
       } else {
         scene.pilot.boosts.set(kind, simNow() + BOOSTER_SPECS[kind].durationMs);
+      }
+    },
+    grantOre: (iron: number, lumen: number, core: number) => {
+      const { hold } = scene.pilot;
+      const counts = [iron, lumen, core];
+
+      for (const [i, kind] of [...ORE_SPECS.keys()].entries()) {
+        hold.set(kind, (hold.get(kind) ?? 0) + (counts[i] ?? 0));
       }
     },
     grantShield: (raw: string) => {
@@ -181,11 +254,11 @@ export const installDevHooks = (scene: SceneInternals) => {
       }
 
       scene.pilot.specialBase = weapon;
-      scene.pilot.weapon = scaleWeaponForLevel(weapon, scene.progress.level);
+      scene.pilot.weapon = scalePickup(weapon, gunsOf(scene.pilot.skills));
       scene.pilot.weaponUntil = simNow() + SPECIAL_WEAPON_DURATION_MS;
       scene.weapons.windupAcc = 0;
     },
-    intensity: () => arenaIntensity(Math.max(0, (simNow() - scene.world.arenaEpoch) / 1000)),
+    intensity: () => arenaIntensity(roundT()),
     scene: {
       get hostSnapshotReady() {
         return scene.link.hostSnapshotReady;
@@ -223,8 +296,9 @@ export const installDevHooks = (scene: SceneInternals) => {
     },
     setShield: (hp: number) => {
       const now = simNow();
-      scene.shield.shieldHp = Math.min(SIPHON_OVERHEAL_MAX, hp);
+      scene.shield.shieldHp = Math.min(scene.shield.overhealMax, hp);
       scene.shield.lastDamageAt = now;
+      scene.pilot.foughtAt = now;
       scene.shield.regenActive = false;
 
       if (scene.shield.shieldHp <= 0 && scene.pilot.alive) {
@@ -254,7 +328,7 @@ export const installDevHooks = (scene: SceneInternals) => {
       const e = spawnEnemyState(kind, x ?? scene.pilot.shipX + 320, y ?? scene.pilot.shipY);
 
       if (ELITE_HP_BASE.has(kind)) {
-        e.hp = eliteHp(kind, scene.host.maxPresentLevel());
+        e.hp = eliteHp(kind, roundT());
         e.maxHp = e.hp;
       }
 
@@ -303,12 +377,15 @@ export const installDevHooks = (scene: SceneInternals) => {
       asteroids: scene.world.asteroids.length,
       beams: scene.weapons.beams.length,
       boosts: scene.net.boostsNetState(),
+      docked: scene.shops.dock !== null,
       enemies: scene.world.enemies.map((e) => e.kind),
       enemyShots: scene.world.enemyShots.length,
-      intensity: arenaIntensity(Math.max(0, (simNow() - scene.world.arenaEpoch) / 1000)),
+      hold: Object.fromEntries(
+        Array.from(scene.pilot.hold, ([kind, n]) => [ORE_SPECS.get(kind)?.name ?? kind, n]),
+      ),
+      intensity: arenaIntensity(roundT()),
       isHost: scene.link.amHost,
       items: scene.world.items.map((it) => it.kind),
-      level: scene.progress.level,
       mines: scene.weapons.beams.filter((b) => b.mine !== null && !b.exploding && !b.vanished)
         .length,
       mod: scene.shield.shieldMod
@@ -330,25 +407,39 @@ export const installDevHooks = (scene: SceneInternals) => {
         (n, id) => n + scene.remoteFire.beamsOf(id).filter((b) => !b.vanished).length,
         0,
       ),
-      runXp: scene.progress.runXp,
-      sector: {
-        best: scene.hud.sectorBest,
-        bossIdx: scene.world.sectorBossIdx,
-        idx: sectorIdx(Math.max(0, (simNow() - scene.world.arenaEpoch) / 1000)),
-        rel: sectorRelT(Math.max(0, (simNow() - scene.world.arenaEpoch) / 1000)),
-        score: Math.round(scene.progress.sectorScore),
+      runPoints: scene.progress.runPoints,
+      round: {
+        best: scene.hud.roundBest,
+        bossIdx: scene.world.roundBossIdx,
+        idx: scene.rocks.round,
+        rel: roundT(),
+        score: Math.round(scene.progress.roundScore),
       },
       sentry: scene.weapons.sentry
         ? { x: scene.weapons.sentry.x, y: scene.weapons.sentry.y }
         : null,
       shards: scene.world.shards.length,
+      shops: scene.rocks.terrain.shops,
       shieldHp: Math.round(scene.shield.shieldHp * 10) / 10,
       streak: scene.progress.streak,
+      skills: [...scene.pilot.skills],
+      veiled: isVeiled(scene.pilot, simNow()),
       weapon: scene.pilot.weapon.name,
       weaponUntil: scene.pilot.weaponUntil,
       windup: scene.weapons.windupFrac(),
-      xp: scene.progress.xp,
-      xpToNext: xpToNext(scene.progress.level),
     }),
+    rivals: () => scene.rivals.flownHere,
+    rock: (x, y) => scene.rocks.terrain.sample(x, y),
+    survey: (x, y, reach, kind) => ({
+      face: scene.rocks.terrain.nearestRock(x, y, reach),
+      loose: [...scene.rocks.terrain.looseNear(x, y, reach)],
+      vein: nearestVein(scene.rocks.terrain, x, y, reach, kind),
+    }),
+    warp: (x: number, y: number) => {
+      scene.pilot.shipX = x;
+      scene.pilot.shipY = y;
+      scene.pilot.shipVX = 0;
+      scene.pilot.shipVY = 0;
+    },
   };
 };

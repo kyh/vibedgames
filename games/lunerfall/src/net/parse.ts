@@ -55,7 +55,7 @@ export const readNetInputs = (v: JsonValue | undefined) => {
   return { room: v.room, seq: v.seq, t: v.t, ticks: bits };
 };
 
-const playerRow = (v: JsonValue): v is NetPlayerRow => numbers(v, 10);
+const playerRow = (v: JsonValue): v is NetPlayerRow => numbers(v, 11);
 const enemyRow = (v: JsonValue): v is NetEnemyRow => numbers(v, 6);
 const bossRow = (v: JsonValue | undefined): v is NetBossRow => numbers(v, 8);
 const projRow = (v: JsonValue): v is NetProjRow => numbers(v, 6);

@@ -39,6 +39,9 @@ export class Link {
    *  once per patch, a remote's pose interpolated. Null for me, for peers
    *  mid-drop and for peers out of interest range. */
   readonly peerStates = new Map<string, PlayerNetState | null>();
+  /** The ids in `peerStates` that are rivals the host flies (src/rivals/), not
+   *  people: `peers` holds people alone. Filled each frame with their states. */
+  readonly rivals = new Set<string>();
   /** False until the player dismisses the start screen. Gates spawning so the
    *  ship isn't dropped into a live arena while the controls are still up. */
   started = false;
@@ -53,6 +56,10 @@ export class Link {
    *  so every trailer guard is dead code in normal play. A trailer session is
    *  always offline, and its staged fake peers are what `peers` serves. */
   trailer: TrailerStaging | null = null;
+
+  /** The trailer's stage: its own small map, with no rock. Set before the
+   *  world is seeded. */
+  bareStage = false;
 
   private client: MultiplayerClient | null = null;
   private readonly inbox: LinkOptions["inbox"];
@@ -156,6 +163,10 @@ export class Link {
    *  host never re-adopts its own stale snapshot. */
   get amHost() {
     return this.live && this.client?.isHost === true;
+  }
+
+  get hostId() {
+    return this.client?.hostId ?? null;
   }
 
   get myId() {

@@ -1,4 +1,4 @@
-import { STEP } from "../config.ts";
+import { BEAT } from "../config.ts";
 import type { BodyInput, PlayerBody } from "../entities/player-body.ts";
 
 const LEFT = 1;
@@ -100,7 +100,7 @@ export const advanceTick = (body: PlayerBody, bits: number) => {
   }
 
   body.buffer(tickInput(bits));
-  body.step(STEP);
+  body.step(BEAT);
 
   if (isStomp(bits)) {
     body.applyEdge({ kind: "bounce" });
