@@ -39,7 +39,8 @@ and renders on Vibedgames' servers (billed from $0.01).
   --keep-harness        Leave the temporary page in <project>/.i2t-render (local runs only)
   --where <where>       auto (default), local or cloud`;
 
-const OPTIONS = {
+/** Its flags; `surface-parity.test.ts` holds them to the fields `asset_render_model` takes. */
+export const OPTIONS = {
   elevation: { type: "string" },
   export: { type: "string" },
   "export-meshes": { default: false, type: "boolean" },

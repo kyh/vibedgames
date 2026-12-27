@@ -282,8 +282,8 @@ The same text in every kyh repo with more than one way in, up to the list of sur
 
 The surfaces here:
 
-- **`vg` and `/mcp`**: a command that reaches the server and its tool call one procedure and share a name (`vg generate image`, `generate_image`). The exceptions, each with its reason, are in `apps/web/AGENTS.md`. A new or renamed tool also changes the list in `mcp.test.ts` and the `/install/mcp` page.
-- **`/api/v1` and `/openapi.json`**: every procedure, straight from the contract.
+- **`vg` and `/mcp`**: a command that reaches the server and its tool call one procedure and share a name (`vg generate image`, `generate_image`). `packages/contract/src/surface-parity.ts` lists every command, its procedures and each exception with its reason (no tool, no command, a field with no flag), and tests in the contract and the CLI (`surface-parity.test.ts`) and on `/mcp` (`mcp.test.ts`) fail on a difference it does not explain or one that is gone. A new or renamed tool also changes the `/install/mcp` page.
+- **`/api/v1` and `/openapi.json`**: every procedure, straight from the contract (`openapi-spec.test.ts` holds it).
 - **The site alone**: API keys, connected apps, invites and `/admin`, which need a browser session.
 - **Credit** is bought and redeemed on the site and in `vg credits`, never over MCP (ChatGPT's app rules).
 - **`@vibedgames/playtest`** publishes the `window` contract that `vg playtest` and the hosted check tools read, so a change to that contract changes both ends and the `playtest` skill.
