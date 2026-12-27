@@ -234,6 +234,10 @@ export const SOUNDS = {
     noise(0.08, 0.46, 760 * jitter(0.3), { pass: "lowpass", sweepTo: 180 }),
     tone(128 * jitter(0.15), 0.09, "sine", 0.44, { slideTo: 58 }),
   ],
+  leap: () => [
+    tone(440 * jitter(0.1), 0.15, "sine", 0.2, { slideTo: 880 * jitter(0.08) }),
+    noise(0.14, 0.14, 1500 * jitter(0.2), { sweepTo: 3600 }),
+  ],
   meteor: () => [
     tone(980, 1.4, "sine", 0.1, { slideTo: 130 }),
     noise(1.4, 0.12, 3400, { sweepTo: 380 }),
@@ -909,6 +913,9 @@ class Sfx {
   }
   jump(priority: SfxPriority = "routine") {
     this.play(SOUNDS.jump(), priority);
+  }
+  leap(priority: SfxPriority = "routine") {
+    this.play(SOUNDS.leap(), priority);
   }
   hurt(priority: SfxPriority = "essential") {
     this.play(SOUNDS.hurt(), priority, 0.14);

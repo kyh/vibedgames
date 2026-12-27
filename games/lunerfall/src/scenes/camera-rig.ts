@@ -11,14 +11,18 @@ const HEADING = 0.7;
 const HEADING_FADE = 0.35;
 const HEADING_STOPPED = 1.6;
 const HIGH = 0.4;
-const HIGH_MOST = 46;
+const HIGH_MOST = 24;
+const HIGH_SHOT = 46;
 const STRIDE = 60;
 const FOLLOW_X = 11;
 const FOCUS_Y = 0.6;
 const LANDED_Y = 6.5;
 const AIR_Y = 8;
 const RIDING = 40;
-const RISE = 74;
+const RISE = 0.24;
+const HOP = 64;
+const SOAR = 40;
+const SOAR_Y = 12;
 const FALL = 12;
 const FALL_LEAD = 0.27;
 const FALLING = 120;
@@ -84,6 +88,7 @@ export class CameraRig {
   private warps = -1;
   private cellars: readonly number[] = [];
   private cellar = 0;
+  private sag = 0;
   /** A fixed point to frame instead of the player: the trailer's locked-off shots. */
   pin: Interest | null = null;
   /** How far the view has risen above the lowest it can sit, in px. */
@@ -156,8 +161,12 @@ export class CameraRig {
 
     const drop = !landed && body.vy > FALLING ? body.vy * FALL_LEAD : 0;
     this.drop += (drop - this.drop) * ease(landed ? DROP_SETTLE : DROP_EASE, dt);
-    const wantY = clamp(this.floorY, at.y - FALL, at.y + RISE) + this.drop;
-    this.y.chase(wantY, landed ? LANDED_Y : AIR_Y, dt);
+    const rise = Math.max(HOP, BASE_H * RISE - this.sag - this.biasY);
+    const soaring = !landed && this.floorY > at.y + rise;
+    const level = soaring ? at.y + SOAR : Math.max(this.floorY, at.y - FALL);
+    const wantY = level + this.drop;
+    const aloft = soaring ? SOAR_Y : AIR_Y;
+    this.y.chase(wantY, landed ? LANDED_Y : aloft, dt);
 
     const [pull, most] = interest?.rival ? [0.5, DUEL_BIAS] : [0.22, BIAS];
     const wantBiasX = interest ? clamp((interest.x - at.x) * pull, -most, most) : 0;
@@ -212,8 +221,8 @@ export class CameraRig {
     );
 
     const levelY = this.y.at + this.biasY - BASE_H / 2 - (BASE_H * (FOCUS_Y - 0.5)) / zoom;
-    const down = clamp((low.hi - levelY) * HIGH, 0, HIGH_MOST);
-    const baseY = clamp(levelY + down, low.lo, low.hi + this.cellar);
+    this.sag = clamp((low.hi - levelY) * HIGH, 0, this.pin ? HIGH_SHOT : HIGH_MOST);
+    const baseY = clamp(levelY + this.sag, low.lo, low.hi + this.cellar);
 
     this.climb = Math.max(0, low.hi - baseY);
     this.cam.setScroll(

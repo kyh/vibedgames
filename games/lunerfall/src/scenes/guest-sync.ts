@@ -811,7 +811,7 @@ export class GuestSync {
       this.run.matchNet !== null &&
       vsPhaseFrozen(this.run.matchNet.phase);
 
-    this.seat.player.body.airJumps = this.run.mods.feather;
+    this.seat.player.body.airJumps = 1 + this.run.mods.feather;
     this.prediction.sample(this.seat.controlsPaused ? NEUTRAL_INPUT : this.seat.guestIn, frozen);
     const { body } = this.seat.player;
     this.run.acc = Math.min(this.run.acc + dts, MAX_LAG);
@@ -952,7 +952,7 @@ export class GuestSync {
       sfx.dash();
     }
 
-    this.remoteJump(prev, next);
+    this.remoteJump(prev, next, pup);
 
     if (next.attackStep > 0 && next.swingId > prev.swingId) {
       this.combat.showSwing(pup, next.attackStep);
@@ -999,18 +999,15 @@ export class GuestSync {
     }
   }
 
-  private remoteJump(prev: PlayerPose, next: PlayerPose) {
+  private remoteJump(prev: PlayerPose, next: PlayerPose, pup: Player) {
     if (next.grounded) {
       return;
     }
 
-    const again = !prev.grounded && prev.vy > -60 && next.vy < -240;
-
-    if (again) {
-      featherPuff(this.scene, next.x, next.y);
-    }
-
-    if (again || (prev.grounded && next.vy < 0)) {
+    if (next.leaps > prev.leaps) {
+      featherPuff(this.scene, next.x, next.y, pup.color);
+      sfx.leap();
+    } else if (prev.grounded && next.vy < 0) {
       sfx.jump();
     }
   }
