@@ -2833,7 +2833,7 @@ export class Fx {
   }
 
   /** Drop every floating number and reset the combo. For a hard cut in the
-   *  view (trailer scene changes); gameplay never needs it. */
+   *  view, or your own death, whose screen sits on top of them. */
   clearNumbers() {
     this.numbers.clear();
   }

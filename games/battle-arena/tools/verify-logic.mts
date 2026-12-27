@@ -207,6 +207,7 @@ test("creep loot does not retire the first boss-coin lesson; rematch keeps it le
 
   const hints = new Hints(
     () => false,
+    () => false,
     (message) => {
       messages.push(message);
     },
@@ -249,6 +250,7 @@ test("observing the economy never alters coin schedules or payouts", () => {
   const shown: string[] = [];
 
   const hints = new Hints(
+    () => false,
     () => false,
     (text) => {
       shown.push(text);

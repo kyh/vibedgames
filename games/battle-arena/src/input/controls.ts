@@ -104,6 +104,11 @@ export class Controls {
     return document.pointerLockElement === this.canvas;
   }
 
+  /** A mouse player whose cursor is still free: aiming starts with a click. */
+  get needsClick() {
+    return this.byMouse && !this.uiMode && !this.locked;
+  }
+
   /** Request pointer lock (call from a user gesture). Safe if already locked.
    *  Newer browsers return a Promise that rejects when the request is invalid
    *  (e.g. not a trusted gesture, or an embedded document) — swallow both the

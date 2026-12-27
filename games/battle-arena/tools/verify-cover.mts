@@ -3,8 +3,10 @@ import { test } from "node:test";
 import { DELIVERY_PADS, SPAWNS } from "../src/data/map.ts";
 import { TILES } from "../src/data/terrain.ts";
 import { GRID_N, HILL_H, isBlocked, tileCenter, tileIndex } from "../src/data/tiles.ts";
+import { castAbility } from "../src/sim/abilities.ts";
 import { spawnProjectile } from "../src/sim/combat.ts";
 import { exposed, firstCover } from "../src/sim/cover.ts";
+import { groundPoint } from "../src/sim/ground-aim.ts";
 import type { FxEvent } from "../src/sim/types.ts";
 import { createWorld, setHeroInput, spawnHero, step } from "../src/sim/world.ts";
 
@@ -167,4 +169,26 @@ test("camps and item drops have open ground around them, and nothing sits inside
   assert.ok(HILL_H > 0.5);
   assert.ok(isBlocked(TILES[tileIndex(GRID_N / 2 + 5, GRID_N / 2 + 11)] ?? "grass"));
   assert.equal(tileCenter(GRID_N / 2 + 4), 9);
+});
+
+test("a leap from behind a stone lands its blow on the far side", () => {
+  const { shooter, target, world } = duel({ x: -27.31, y: -0.84 }, { x: -28.62, y: 2.7 }, "knight");
+
+  const before = target.hp;
+  const reach = Math.hypot(target.x - shooter.x, target.y - shooter.y);
+  const dir = { x: (target.x - shooter.x) / reach, y: (target.y - shooter.y) / reach };
+  assert.ok(castAbility(world, shooter, "JUMP", { dir }));
+
+  for (let i = 0; i < 20; i += 1) {
+    step(world);
+  }
+
+  assert.ok(target.hp < before);
+});
+
+test("a ground spell lands on the enemy under the crosshair, else a fixed throw ahead", () => {
+  const { shooter, target, world } = duel({ x: 19, y: 26 }, { x: 19.5, y: 21 }, "mage");
+  const up = { x: 0, y: -1 };
+  assert.deepEqual(groundPoint(world, shooter, "W", up), { x: target.x, y: target.y });
+  assert.deepEqual(groundPoint(world, shooter, "W", { x: 1, y: 0 }), { x: 27, y: 26 });
 });

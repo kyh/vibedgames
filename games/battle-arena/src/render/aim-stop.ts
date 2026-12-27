@@ -7,7 +7,7 @@ import { isUntargetable } from "../sim/stats.ts";
 import type { Unit, World } from "../sim/types.ts";
 import { join, paint } from "./forest/shapes.ts";
 
-const EXTRA_REACH = 5;
+const EXTRA_REACH = 7.5;
 const SHOT_HEIGHT = 1.35;
 const EASE = 14;
 const CLEAR_OF_HERO = 3.2;

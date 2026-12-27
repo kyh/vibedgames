@@ -235,7 +235,7 @@ export const CHAMPIONS: ChampDef[] = [
       E: ab({
         castRange: 10,
         cooldown: [14, 13, 12, 11],
-        desc: "Arm a trap — first enemy in is rooted and hurt.",
+        desc: "Arm a trap — first enemy in is rooted and hurt. Reaches over walls.",
         effect: "ranger:E",
         key: "E",
         manaCost: [0, 0, 0, 0],
@@ -281,7 +281,7 @@ export const CHAMPIONS: ChampDef[] = [
       R: ab({
         castRange: 14,
         cooldown: [60, 54, 48],
-        desc: "Blanket a wide area in arrows.",
+        desc: "Blanket a wide area in arrows. Reaches over walls.",
         effect: "ranger:R",
         key: "R",
         manaCost: [0, 0, 0],
@@ -369,7 +369,7 @@ export const CHAMPIONS: ChampDef[] = [
       E: ab({
         castRange: 10,
         cooldown: [12, 11, 10, 9],
-        desc: "Rain embers over an area — burns and slows all who stand in it.",
+        desc: "Rain embers over an area — burns and slows all who stand in it. Reaches over walls.",
         effect: "mage:E",
         key: "E",
         manaCost: [0, 0, 0, 0],
@@ -416,7 +416,7 @@ export const CHAMPIONS: ChampDef[] = [
       R: ab({
         castRange: 13,
         cooldown: [75, 66, 57],
-        desc: "Call down a meteor after a brief telegraph — massive burst.",
+        desc: "Call down a meteor after a brief telegraph — massive burst. Reaches over walls.",
         effect: "mage:R",
         key: "R",
         manaCost: [0, 0, 0],
@@ -432,7 +432,7 @@ export const CHAMPIONS: ChampDef[] = [
       W: ab({
         castRange: 9,
         cooldown: [10, 9, 8, 7],
-        desc: "Detonate a ring of frost — damage and heavy slow.",
+        desc: "Detonate a ring of frost — damage and heavy slow. Reaches over walls.",
         effect: "mage:W",
         key: "W",
         manaCost: [0, 0, 0, 0],
@@ -680,7 +680,7 @@ export const CHAMPIONS: ChampDef[] = [
       W: ab({
         castRange: 8,
         cooldown: [11, 10.5, 10, 9.5],
-        desc: "Call down a pillar of holy light — damage and stun where it lands.",
+        desc: "Call down a pillar of holy light — damage and stun where it lands. Reaches over walls.",
         effect: "blackknight:W",
         key: "W",
         manaCost: [0, 0, 0, 0],
@@ -749,7 +749,7 @@ export const CHAMPIONS: ChampDef[] = [
       E: ab({
         castRange: 8,
         cooldown: [13, 12, 11, 10],
-        desc: "Vines erupt from the bog — damage and root everyone caught.",
+        desc: "Vines erupt from the bog — damage and root everyone caught. Reaches over walls.",
         effect: "witch:E",
         key: "E",
         manaCost: [0, 0, 0, 0],
@@ -792,7 +792,7 @@ export const CHAMPIONS: ChampDef[] = [
       R: ab({
         castRange: 8,
         cooldown: [80, 70, 60],
-        desc: "Tear a void open over the ground — everyone it swallows becomes a harmless mushroom.",
+        desc: "Tear a void open over the ground — everyone it swallows becomes a harmless mushroom. Reaches over walls.",
         effect: "witch:R",
         key: "R",
         manaCost: [0, 0, 0],
@@ -803,7 +803,7 @@ export const CHAMPIONS: ChampDef[] = [
       W: ab({
         castRange: 8,
         cooldown: [13, 12, 11, 10],
-        desc: "Spill the cauldron — acid eats the floor, burning and slowing all who wade in.",
+        desc: "Spill the cauldron — acid eats the floor, burning and slowing all who wade in. Reaches over walls.",
         effect: "witch:W",
         key: "W",
         manaCost: [0, 0, 0, 0],

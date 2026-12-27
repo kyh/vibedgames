@@ -125,7 +125,7 @@ body{--ba-card-top:max(calc(124px + env(safe-area-inset-top)),17vh)}
 #ba-intro.fight{color:#ffd95e}
 #ba-intro.small{font-size:28px;-webkit-text-stroke-width:7px}
 #ba-intro.pop{animation:ba-pop .34s cubic-bezier(.2,1.8,.4,1)}
-#ba-cc{position:fixed;top:38%;left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:5px;font:400 38px/1 var(--ba-display);color:#fff;-webkit-text-stroke:9px var(--ba-berry-deep);paint-order:stroke fill;filter:drop-shadow(0 4px 0 rgba(53,32,15,.7));pointer-events:none;z-index:7}
+#ba-cc{position:fixed;white-space:nowrap;top:38%;left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:5px;font:400 38px/1 var(--ba-display);color:#fff;-webkit-text-stroke:9px var(--ba-berry-deep);paint-order:stroke fill;filter:drop-shadow(0 4px 0 rgba(53,32,15,.7));pointer-events:none;z-index:7}
 #ba-cc.show{display:flex;animation:ba-cc .22s cubic-bezier(.2,1.7,.4,1)}
 @keyframes ba-cc{from{transform:translateX(-50%) scale(1.5)}}
 #ba-cc i{width:150px;height:11px;border-radius:7px;border:3px solid #fff;background:linear-gradient(var(--ba-gold),var(--ba-gold)) left/calc(var(--t,100)*1%) 100% no-repeat var(--ba-bark-deep)}
@@ -229,6 +229,7 @@ body.ba-touch-on #ba-feed{top:calc(76px + env(safe-area-inset-top))}
 #ba-menu-btn{top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));left:auto}
 #ba-kit-btn{top:calc(62px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));left:auto}
 #ba-feed,body.ba-touch-on #ba-feed{top:calc(66px + env(safe-area-inset-top))}
+.ba-kill:nth-last-child(n+4){display:none}
 .ba-abil{width:50px;height:50px;border-width:3px}
 .ba-abil.ult{width:56px;height:56px}
 .ba-abil.util{width:40px;height:40px}
@@ -253,6 +254,10 @@ body.ba-touch-on #ba-feed{top:calc(76px + env(safe-area-inset-top))}
 .ba-end-sub{font-size:15px;margin-top:8px}
 .ba-end-btns .ba-btn{padding:11px 18px;font-size:15px}
 .ba-rtitle{font-size:42px;-webkit-text-stroke-width:8px}
+}
+@media (max-width:520px){
+#ba-feed,body.ba-touch-on #ba-feed{top:calc(140px + env(safe-area-inset-top))}
+.ba-kill:nth-last-child(n+3){display:none}
 }
 @media (max-height:500px) and (min-width:521px){
 body{--ba-card-top:calc(112px + env(safe-area-inset-top))}

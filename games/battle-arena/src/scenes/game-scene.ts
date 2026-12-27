@@ -51,6 +51,7 @@ import { Environment } from "../render/environment.ts";
 import { Fx } from "../render/fx.ts";
 import { Hud } from "../render/hud.ts";
 import { Hints } from "../render/hints.ts";
+import { groundPoint } from "../sim/ground-aim.ts";
 import { sensePlaytest } from "../playtest/sense.ts";
 import type { NetDiagnostics } from "@vibedgames/playtest";
 
@@ -298,6 +299,7 @@ export class GameScene {
     });
     this.hints = new Hints(
       () => this.touch?.active ?? false,
+      () => this.controls.needsClick,
       (t) => {
         this.hud.showHint(t);
       },
@@ -1118,7 +1120,7 @@ export class GameScene {
       }
     }
 
-    this.readAbilities(me, host, castPoint);
+    this.readAbilities(me, host);
     this.readHop(me, host);
     this.readDash(me, host, mv, castPoint);
     this.readItems(me, host, castPoint);
@@ -1188,7 +1190,7 @@ export class GameScene {
     }
   }
 
-  private readAbilities(me: Unit, host: boolean, castPoint: Vec2) {
+  private readAbilities(me: Unit, host: boolean) {
     const keys = [...this.controls.consumeAbilities(), ...(this.touch?.consumeAbilities() ?? [])];
 
     for (const key of keys) {
@@ -1196,7 +1198,8 @@ export class GameScene {
         this.fx.audio.castDeny();
       }
 
-      this.dispatchCast(host, me, key, { x: this.aimX, y: this.aimY }, castPoint);
+      const aim = { x: this.aimX, y: this.aimY };
+      this.dispatchCast(host, me, key, aim, groundPoint(this.world, me, key, aim));
     }
   }
 
@@ -1245,6 +1248,8 @@ export class GameScene {
       if (this.hud.isShopOpen) {
         this.hints.notifyShopOpened();
       }
+    } else if (buy) {
+      this.hints.say("The shop is at your camp");
     }
   }
 

@@ -147,7 +147,9 @@ const CSS = `
   padding:calc(20px + env(safe-area-inset-top,0px)) calc(20px + env(safe-area-inset-right,0px))
     calc(20px + env(safe-area-inset-bottom,0px)) calc(20px + env(safe-area-inset-left,0px));
   background:rgba(40,24,10,.5);color:var(--ba-ink);font:800 14px var(--ba-body);text-align:center}
-.ba-p-panel{width:min(92vw,640px);max-height:min(86vh,680px);overflow-y:auto;padding:22px 28px 20px}
+.ba-p-panel{width:min(92vw,640px);max-height:min(92vh,680px);display:flex;flex-direction:column;align-items:center;padding:22px 28px 20px}
+.ba-p-panel>*{flex:none}
+.ba-p-panel>.ba-p-groups{flex:0 1 auto;min-height:0;overflow-y:auto}
 .ba-p-title{font:400 clamp(38px,7vw,58px)/1 var(--ba-display);color:var(--ba-gold);
   -webkit-text-stroke:10px var(--ba-bark-deep);paint-order:stroke fill}
 .ba-p-sub{font:900 16px var(--ba-body);margin-top:10px}
@@ -155,6 +157,13 @@ const CSS = `
 .ba-pause .vg-pause-sound{background:var(--ba-bark);border:3px solid #fff;font:900 14px var(--ba-body);color:#fff}
 @media (max-width:520px){
   .ba-p-panel{padding:18px 14px 14px}
+}
+@media (max-height:500px){
+  .ba-pause{padding-block:8px}
+  .ba-p-panel{max-height:calc(100vh - 78px);padding:12px 20px 14px}
+  .ba-p-title{font-size:34px;-webkit-text-stroke-width:8px}
+  .ba-p-sub{margin-top:4px}
+  .ba-p-btns{margin-top:12px}
 }`;
 
 const pauseButton = (label: string, tone: string, onPress: () => void) => {

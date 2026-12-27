@@ -3,7 +3,13 @@ import { CHAMP_BY_ID, valAt } from "../data/champions.ts";
 import { iconUrl } from "../data/icon-art.ts";
 import { abilityIcon, portrait, statusIcon } from "../data/icons.ts";
 import { ITEMS, ITEM_BY_ID, MAX_ITEMS } from "../data/items.ts";
-import { KILL_GOAL_FFA, LEVEL_CAP, XP_CURVE, respawnTime } from "../data/config.ts";
+import {
+  KILL_GOAL_FFA,
+  LEVEL_CAP,
+  SPAWN_GUARD_RADIUS,
+  XP_CURVE,
+  respawnTime,
+} from "../data/config.ts";
 import { ARENA, HEX_R, SPAWNS } from "../data/map.ts";
 import { ALL_ABILITY_KEYS } from "../sim/types.ts";
 import type { AbilityKey, Unit, World } from "../sim/types.ts";
@@ -51,6 +57,7 @@ const hex = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
 const PLATE_KEEP_OUT_IDS = [
   "ba-top",
+  "ba-rank",
   "ba-goal-banner",
   "ba-left",
   "ba-abilities",
@@ -271,6 +278,14 @@ const heldBy = (me: Unit, now: number) => {
     return null;
   }
 
+  const camp = SPAWNS.some(
+    (sp) => sp.slot !== me.slot && Math.hypot(me.x - sp.x, me.y - sp.y) <= SPAWN_GUARD_RADIUS,
+  );
+
+  if (camp) {
+    return { until: now + 1e9, word: "ENEMY CAMP" };
+  }
+
   for (const [kind, word] of HELD_WORDS) {
     const until = Math.max(0, ...me.statuses.filter((s) => s.kind === kind).map((s) => s.until));
 
@@ -284,43 +299,47 @@ const heldBy = (me: Unit, now: number) => {
 
 const ARROW_HALF = 20;
 
-const slideOff = (
-  boxes: readonly { bottom: number; left: number; right: number; top: number }[],
-  x: number,
-  y: number,
-) => {
-  let px = x;
-  let py = y;
+interface Box {
+  bottom: number;
+  left: number;
+  right: number;
+  top: number;
+}
 
-  for (const box of boxes) {
-    const left = box.left - ARROW_HALF;
-    const right = box.right + ARROW_HALF;
-    const top = box.top - ARROW_HALF;
-    const bottom = box.bottom + ARROW_HALF;
+const under = (box: Box, x: number, y: number) =>
+  x > box.left - ARROW_HALF &&
+  x < box.right + ARROW_HALF &&
+  y > box.top - ARROW_HALF &&
+  y < box.bottom + ARROW_HALF;
 
-    if (px <= left || px >= right || py <= top || py >= bottom) {
-      continue;
-    }
-
-    const ways = [
-      { cost: px - left, x: left, y: py },
-      { cost: right - px, x: right, y: py },
-      { cost: py - top, x: px, y: top },
-      { cost: bottom - py, x: px, y: bottom },
-    ].filter(
-      (way) =>
-        way.x >= ARROW_HALF &&
-        way.x <= window.innerWidth - ARROW_HALF &&
-        way.y >= ARROW_HALF &&
-        way.y <= window.innerHeight - ARROW_HALF,
-    );
-
-    const [way] = ways.toSorted((a, b) => a.cost - b.cost);
-    px = way?.x ?? px;
-    py = way?.y ?? py;
+const slideOff = (boxes: readonly Box[], x: number, y: number) => {
+  if (!boxes.some((box) => under(box, x, y))) {
+    return { x, y };
   }
 
-  return { x: px, y: py };
+  const xs = [x, ...boxes.flatMap((box) => [box.left - ARROW_HALF, box.right + ARROW_HALF])];
+  const ys = [y, ...boxes.flatMap((box) => [box.top - ARROW_HALF, box.bottom + ARROW_HALF])];
+  let best = { x, y };
+  let least = Infinity;
+
+  for (const px of xs) {
+    for (const py of ys) {
+      const far = Math.hypot(px - x, py - y);
+
+      const onScreen =
+        px >= ARROW_HALF &&
+        px <= window.innerWidth - ARROW_HALF &&
+        py >= ARROW_HALF &&
+        py <= window.innerHeight - ARROW_HALF;
+
+      if (far < least && onScreen && !boxes.some((box) => under(box, px, py))) {
+        best = { x: px, y: py };
+        least = far;
+      }
+    }
+  }
+
+  return best;
 };
 
 const DEBUFF_KINDS = new Set(["stun", "root", "slow", "dot", "damageAmp", "hex"]);
@@ -1272,6 +1291,21 @@ export class Hud {
         });
       }
     }
+
+    const pads = [...document.querySelectorAll(".ba-tbtn")].flatMap((el) => {
+      const box = el.getBoundingClientRect();
+
+      return box.width > 0 ? [box] : [];
+    });
+
+    if (pads.length > 0) {
+      this.plateKeepOut.push({
+        bottom: Math.max(...pads.map((box) => box.bottom)),
+        left: Math.min(...pads.map((box) => box.left)),
+        right: Math.max(...pads.map((box) => box.right)),
+        top: Math.min(...pads.map((box) => box.top)),
+      });
+    }
   }
 
   private createPlate(u: Unit, me: Unit) {
@@ -1777,6 +1811,7 @@ export class Hud {
 
       if (!this.respawnShown) {
         this.respawnShown = true;
+        this.fx.clearNumbers();
         this.respawnEl.hidden = false;
       }
 
@@ -1889,7 +1924,7 @@ export class Hud {
     }
 
     if (held) {
-      const left = (held.until - w.now) / Math.max(1, held.until - this.heldFrom);
+      const left = (held.until - w.now) / Math.max(1000, held.until - this.heldFrom);
       this.heldEl.style.setProperty("--t", `${Math.round(Math.min(1, left) * 100)}`);
     }
   }

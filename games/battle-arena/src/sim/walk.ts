@@ -210,7 +210,8 @@ const DIAGONAL = Math.SQRT2;
 const FIELD_CACHE = 48;
 const UNREACHED = 1e9;
 const SOLID_COST = 30;
-const BODY = 0.7;
+const BODY = 0.76;
+const DAIS_BERTH = 0.85;
 const TOUCH = 0.05;
 const props = destructibleProps();
 const routes = new Map<number, Float32Array>();
@@ -271,7 +272,7 @@ const daisGap = (x: number, y: number) =>
   Math.hypot(x - BOSS_POS.x, y - BOSS_POS.y) - BOSS_PLATFORM_RADIUS;
 
 const routable = (i: number) =>
-  open(i) && daisGap(tileCenter(i % GRID_N), tileCenter(Math.floor(i / GRID_N))) > BODY - TOUCH;
+  open(i) && daisGap(tileCenter(i % GRID_N), tileCenter(Math.floor(i / GRID_N))) > DAIS_BERTH;
 
 const canStep = (cx: number, cy: number, dx: number, dy: number) => {
   if (dx === 0 || dy === 0) {

@@ -4,15 +4,14 @@ import { ITEM_BY_ID } from "../data/items.ts";
 import type { ActiveKind } from "../data/items.ts";
 import { SIM_DT } from "../data/config.ts";
 import { exposed, firstCover, inTouch } from "./cover.ts";
-import { dist, norm, rand } from "./math.ts";
+import { dist, norm } from "./math.ts";
 import { clearWalk, heading } from "./walk.ts";
-import { isInThrone } from "../data/map.ts";
 import { castAbility, activateItem } from "./abilities.ts";
 import { isEnemy } from "./combat.ts";
 import { buyItem, homeSpawn, inOwnBase } from "./home-base.ts";
 import { isDisabled, isUntargetable } from "./stats.ts";
 import { ALL_ABILITY_KEYS } from "./types.ts";
-import type { AbilityKey, Unit, World } from "./types.ts";
+import type { Unit, World } from "./types.ts";
 
 const BUY_LISTS = new Map<string, string[]>([
   ["int", ["tome", "arcaneorb", "vitality", "wardstone", "phaseband", "elixir"]],
@@ -319,25 +318,20 @@ const skeletonBetween = (w: World, u: Unit, to: { x: number; y: number }) => {
   return null;
 };
 
-const driftToThrone = (w: World, u: Unit) => {
-  const jx = (rand(w) - 0.5) * 0.3;
-  const jy = (rand(w) - 0.5) * 0.3;
+const PATROL_MS = 5000;
+const PATROL_RING = 8;
 
-  if (isInThrone(u.x, u.y)) {
-    u.moveX = jx;
-    u.moveY = jy;
-  } else {
-    const toCenter = routeTo(u, jx * 8, jy * 8);
-    u.moveX = toCenter.x;
-    u.moveY = toCenter.y;
-  }
-
+const patrolThrone = (w: World, u: Unit) => {
+  const turn = u.slot * 1.05 + Math.floor(w.now / PATROL_MS) * 2.4;
+  const goal = { x: Math.cos(turn) * PATROL_RING, y: Math.sin(turn) * PATROL_RING };
+  const there = dist(u, goal) < 1.2;
+  const step = routeTo(u, goal.x, goal.y);
+  u.moveX = there ? 0 : step.x;
+  u.moveY = there ? 0 : step.y;
   u.aimX = u.moveX || u.aimX;
   u.aimY = u.moveY || u.aimY;
   u.attackHeld = false;
 };
-
-const overCover = (def: ChampDef, key: AbilityKey) => def.abilities[key].targeting === "ground";
 
 const castBest = (
   w: World,
@@ -359,7 +353,7 @@ const castBest = (
 
     const range = def.abilities[key].castRange || u.attackRange + 3;
 
-    if (d > range + target.radius || (!open && !overCover(def, key))) {
+    if (d > range + target.radius || !open) {
       continue;
     }
 
@@ -455,7 +449,7 @@ const tickBot = (w: World, u: Unit, median: number) => {
     if (creep) {
       fight(w, u, def, creep);
     } else {
-      driftToThrone(w, u);
+      patrolThrone(w, u);
     }
 
     return;

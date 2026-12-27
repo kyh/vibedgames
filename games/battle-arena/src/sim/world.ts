@@ -776,6 +776,25 @@ const separation = (w: World) => {
   }
 };
 
+const CAMP_BURN_MS = 250;
+
+const burnTrespasser = (
+  w: World,
+  u: Unit,
+  sp: { slot: number; x: number; y: number },
+  dt: number,
+) => {
+  applyKnockback(u, sp.x, sp.y, 10, w);
+
+  if (Math.floor(w.now / CAMP_BURN_MS) === Math.floor((w.now - dt * 1000) / CAMP_BURN_MS)) {
+    return;
+  }
+
+  const owner = [...w.units.values()].find((o) => o.kind === "hero" && slotOf(o) === sp.slot);
+  const source = owner ? `${owner.name}'s camp` : "an enemy camp";
+  dealDamage(w, null, u, (SPAWN_GUARD_DPS * CAMP_BURN_MS) / 1000, "pure", { source });
+};
+
 const fountains = (w: World, dt: number) => {
   for (const u of w.units.values()) {
     if (u.kind !== "hero" || !u.alive) {
@@ -792,8 +811,7 @@ const fountains = (w: World, dt: number) => {
           u.hp = Math.min(u.maxHp, u.hp + u.maxHp * FOUNTAIN_HEAL_PER_SEC * dt);
         }
       } else if (d2 <= SPAWN_GUARD_RADIUS * SPAWN_GUARD_RADIUS) {
-        dealDamage(w, null, u, SPAWN_GUARD_DPS * dt, "pure", { silentFx: true });
-        applyKnockback(u, sp.x, sp.y, 10, w);
+        burnTrespasser(w, u, sp, dt);
       }
     }
   }

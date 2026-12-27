@@ -15,7 +15,7 @@ import {
   isUntargetable,
 } from "./stats.ts";
 import { applyKnockback, dealDamage, isEnemy, spawnProjectile } from "./combat.ts";
-import { exposed, inTouch } from "./cover.ts";
+import { inTouch } from "./cover.ts";
 import { abilityRegions } from "./hit-shapes.ts";
 import type { HitRegion } from "./hit-shapes.ts";
 import type { AbilityKey, GroundEffect, PendingStrike, Unit, World } from "./types.ts";
@@ -182,7 +182,7 @@ const targetsInRegion = (
           continue;
         }
 
-        if (inTouch({ radius: c.radius, x: ox, y: oy }, t)) {
+        if (inTouch(c, t)) {
           out.push(t);
         }
       }
@@ -192,14 +192,12 @@ const targetsInRegion = (
 
     case "corridor": {
       return corridorHits(w, c, ox, oy, dir, region.length, region.halfWidth).filter((t) =>
-        inTouch({ radius: c.radius, x: ox, y: oy }, t),
+        inTouch(c, t),
       );
     }
 
     case "circleSelf": {
-      return aoeEnemies(w, c.team, ox, oy, region.radius).filter((t) =>
-        inTouch({ radius: c.radius, x: ox, y: oy }, t),
-      );
+      return aoeEnemies(w, c.team, ox, oy, region.radius).filter((t) => inTouch(c, t));
     }
 
     case "circleAt": {
@@ -1368,7 +1366,7 @@ const tickZone = (w: World, g: GroundEffect) => {
 
   if (g.enemyDps !== undefined && g.enemyDps !== 0) {
     for (const t of aoeEnemies(w, g.team, g.x, g.y, g.radius)) {
-      if (g.effect === "whirlwind" && !exposed(g.x, g.y, t)) {
+      if (g.effect === "whirlwind" && (!owner || !inTouch(owner, t))) {
         continue;
       }
 

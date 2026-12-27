@@ -58,6 +58,8 @@ export interface DamageOpts {
   ap?: number;
   silentFx?: boolean;
   forceCrit?: boolean;
+  /** Who to name when nobody struck the blow. */
+  source?: string;
 }
 
 export const applyKnockback = (u: Unit, fromX: number, fromY: number, force: number, w: World) => {
@@ -183,7 +185,7 @@ export const dealDamage = (
   }
 
   if (victim.hp <= 0) {
-    handleDeath(w, victim, attacker?.ownerId ?? null, attacker?.name);
+    handleDeath(w, victim, attacker?.ownerId ?? null, attacker?.name ?? opts.source);
   }
 
   return heavy;
