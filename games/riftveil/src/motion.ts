@@ -26,7 +26,7 @@ export const movement = (hero: number) => {
   let support = 1;
   let moving = false;
   const knight = hero === 1;
-  const oracle = hero === 2;
+  const runPeriod = [0.498, 0.515, 0.467, 0.453, 0.483, 0.476][hero] ?? 0.498;
 
   return (a: Fighter, dt: number, time: number, cast: number) => {
     const yaw = Math.atan2(a.fx, a.fz);
@@ -55,8 +55,8 @@ export const movement = (hero: number) => {
 
     const dash = a.dash > 0 ? 1 : 0;
     const breath = Math.sin(time * (knight ? 2.5 : 3.3));
-    const period = 0.86 - (oracle ? 0.475 : 0.448) * speed + (knight ? 0.017 : 0);
-    const duty = 0.59 - 0.32 * speed;
+    const period = 0.86 + (runPeriod - 0.86) * speed;
+    const duty = 0.59 - 0.355 * speed;
     const distance = period * 5.6;
 
     if (pace >= 0.03 || dash) {
@@ -74,7 +74,7 @@ export const movement = (hero: number) => {
     const phase = cycle * 2 * Math.PI;
     const weight = 1 - speed;
     const high = Math.sin(phase) ** 2;
-    const height = 0.97 - 0.142 * speed + 0.116 * high * speed - 0.115 * dash - 0.067 * cast;
+    const height = 0.97 - 0.135 * speed + 0.095 * high * speed - 0.115 * dash - 0.067 * cast;
 
     return {
       recovery,

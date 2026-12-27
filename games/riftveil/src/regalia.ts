@@ -1,3 +1,4 @@
+import { choreography } from "./choreography.ts";
 import * as T from "three";
 import { legSolver } from "./footwork.ts";
 import { movement } from "./motion.ts";
@@ -62,8 +63,7 @@ export const fighter = (
   const motion = movement(hero);
   const armLift = knight ? 0.096 : 0.052;
   const incline = oracle ? 0.135 : 0.266;
-  const sweepAngle = oracle ? 1.39 : 1.03;
-  const heightAngle = knight ? 2.25 : 1.79;
+  const animate = choreography(hero, [body, ...limbs.flatMap(({ arm, fore }) => [arm, fore])]);
 
   return {
     root,
@@ -78,10 +78,12 @@ export const fighter = (
       root.rotation.y = Math.atan2(a.fx, a.fz);
       life = Math.max(0, life - dt);
 
+      const progress = duration > 0 ? 1 - life / duration : 1;
+
       const strength =
         life > 0
-          ? T.MathUtils.smoothstep(duration - life, 0, 0.085) *
-            T.MathUtils.smoothstep(life, 0, duration * 0.65)
+          ? T.MathUtils.smoothstep(progress, 0, 0.19) *
+            T.MathUtils.smoothstep(life, 0, duration * 0.28)
           : 0;
 
       const cast = ["flare", "storm", "nova"].includes(action) ? strength : 0;
@@ -91,7 +93,6 @@ export const fighter = (
         recovery,
         lean,
         stride,
-
         phase,
         cycle,
         height,
@@ -111,32 +112,31 @@ export const fighter = (
         -0.22 * cos(phase) * speed + twist - 0.28 * weight,
         -0.2 * lean + 0.09 * cast,
       );
+
+      for (const { d, plant, arm, fore, orb } of limbs) {
+        plant(hip.position.y, cycle, duty, distance, stride, lean, speed, cast, dash, recovery);
+        const swingLeg = -d * sin(phase);
+        const leading = hero === 2 || hero === 3 ? d > 0 : d < 0;
+        const reach = leading || action !== "flare" ? cast : 0;
+        arm.rotation.set(
+          -0.06 + 0.82 * swingLeg * stride + 0.58 * dash + 0.09 * d * weight,
+          d * 0.13,
+          d * (armLift + 0.035 * breath + 0.19 * recoil + 0.17 * speed),
+        );
+        fore.rotation.set(
+          -0.48 - (0.86 + 0.43 * d * sin(phase - 0.4)) * speed + d * 0.23 * weight + 0.09 * breath,
+          0,
+          0,
+        );
+        orb.scale.setScalar(0.3 + 0.13 * sin(t * 4) + reach * 0.94);
+      }
+
+      animate(action, progress, cast, cycle, Math.max(0, stride), dt);
       head.rotation.set(
         -0.09 * stride + 0.035 * breath,
         -body.rotation.y * 0.82 - hip.rotation.y * 0.74,
         -0.12 * lean + 0.027 * sin(t * 1.7),
       );
-
-      for (const { d, plant, arm, fore, orb } of limbs) {
-        plant(hip.position.y, cycle, duty, distance, stride, lean, speed, cast, dash, recovery);
-        const swingLeg = -d * sin(phase);
-        const reach = d < 0 || action !== "flare" ? cast : 0;
-        const liftSpread = action === "storm" ? 0.36 : 0.07;
-        const spread = action === "nova" ? sweepAngle : liftSpread;
-        const raise = action === "storm" ? heightAngle : 1.58;
-        arm.rotation.set(
-          -0.06 + 0.82 * swingLeg * stride - reach * raise + 0.58 * dash + 0.09 * d * weight,
-          d * 0.13,
-          d * (armLift + 0.035 * breath + reach * spread + 0.19 * recoil + 0.17 * speed),
-        );
-        fore.rotation.x =
-          -0.48 -
-          (0.86 + 0.43 * d * sin(phase - 0.4)) * speed +
-          (action === "storm" ? -0.46 : 0.38) * reach +
-          d * 0.23 * weight +
-          0.09 * breath;
-        orb.scale.setScalar(0.3 + 0.13 * sin(t * 4) + reach * 0.94);
-      }
     },
   };
 };

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { heroes } from "./heroes.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -140,5 +141,35 @@ test("An abrupt stop holds the supporting boot through ground contact", () => {
     assert.equal(steps, 12);
     assert.ok(peak > 0.06);
     assert.ok(contact && Math.abs(contact.z + 0.129) < 0.005);
+  }
+});
+
+test("the nine baked tracks contain continuous rotations and the sprint loops cleanly", () => {
+  const data = readFileSync(new URL("../public/movement.bin", import.meta.url));
+  const frames = 37;
+  const joints = 5;
+  const stride = joints * 8;
+  assert.equal(data.length, 9 * frames * stride);
+
+  const rotation = (offset: number) =>
+    new T.Quaternion(...[0, 2, 4, 6].map((byte) => data.readInt16LE(offset + byte) / 32_767));
+
+  for (let clip = 0; clip < 9; clip += 1) {
+    for (let joint = 0; joint < joints; joint += 1) {
+      const start = clip * frames * stride + joint * 8;
+      const first = rotation(start);
+      let last = first;
+
+      for (let frame = 0; frame < frames; frame += 1) {
+        const pose = rotation(start + frame * stride);
+        assert.ok(Math.abs(pose.length() - 1) < 0.0001);
+        assert.ok(Math.abs(pose.dot(last)) > 0.92);
+        last = pose;
+      }
+
+      if (clip === 0) {
+        assert.deepEqual(first, last);
+      }
+    }
   }
 });

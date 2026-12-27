@@ -64,3 +64,9 @@ Online play trusts the current host. It does not provide ranked matchmaking, dur
 Additional checks with the dev server running include `node tools/check.mts handoff` for host departure after victory, `node tools/results-check.mts` for a controlled final knockout with two rendered clients, and `node tools/render-check.mts` for sampled poses. See [QA notes](art/QA.md) for the results and limitations.
 
 The runtime loads the six meshes in roster order from `vanguard.bin`. Each starts with four little-endian unsigned 32-bit counts for vertices, front indices, rear indices and face indices. Each 20-byte vertex stores three signed 16-bit position coordinates in ten-thousandths of a world unit, two normalized unsigned 16-bit texture coordinates, four byte-sized joint indices, four normalized byte weights and a normalized 16-bit shade. A contiguous unsigned 16-bit index buffer follows.
+
+## Character motion
+
+The run and casting performances come from Meshy’s biped library. A Mixamo rig on Low Poly Knight supplied the source joint motion. Only retargeted rotations ship with the game. The fighter meshes still use the six Vanguard designs.
+
+`movement.bin` stores a run loop followed by excerpts from Meshy actions 125, 127, 129–133 and 136. Each track contains 37 samples of the chest, right upper arm, right forearm, left upper arm and left forearm in that order. Each local quaternion uses four signed little-endian 16-bit components in XYZW order scaled by 32767. The renderer blends these with the character’s stance and keeps the legs under the foot placement solver. The 3D viewer slows down signature casts so the full gesture is visible.

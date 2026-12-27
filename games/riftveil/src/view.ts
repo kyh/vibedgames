@@ -544,7 +544,7 @@ const pose = (e: Game["events"][number], c: number) => {
   const { x, z, k, i } = e;
 
   if (k !== "strike" && k !== "ko" && k !== "return") {
-    const castTime = k === "dash" ? 0.25 : 0.52;
+    const castTime = k === "flare" ? 0.44 : 0.82;
     at(units, i).play(k, k === "hit" ? 0.24 : castTime);
   }
 
@@ -1042,7 +1042,7 @@ export const inspect = (hero: number, model: Fighter, dialog: HTMLDialogElement)
   dialog.querySelector("#castModel")?.addEventListener(
     "click",
     () => {
-      figure.play("nova", 0.81);
+      figure.play("nova", 1.32);
     },
     { signal },
   );
