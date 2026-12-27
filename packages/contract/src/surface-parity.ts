@@ -101,18 +101,12 @@ export const CAPABILITIES: Capabilities = {
   ),
   "asset render-model": {
     noFlag: {
-      names: [
-        "elevation",
-        "export_meshes",
-        "export_name",
-        "factory",
-        "map_stripped",
-        "project_url",
-        "size",
-        "transparent",
-        "views",
-      ],
-      why: "the command parses its own flags, spelled with dashes, and packs the project itself",
+      names: ["export_name", "project_url"],
+      why: "--export is export_name, and the command packs and uploads the project itself",
+    },
+    ownFlags: {
+      names: ["export", "help", "keep_harness", "out_dir", "project"],
+      why: "the short name for export_name, and the folders on this machine it reads and writes",
     },
     procedures: [contract.asset.renderModel],
   },

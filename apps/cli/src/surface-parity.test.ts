@@ -11,6 +11,7 @@ import {
   SHARED_FLAGS,
 } from "@repo/contract/surface-parity";
 
+import { OPTIONS as RENDER_MODEL_OPTIONS } from "./commands/asset/render-model.ts";
 import { CHECK_TOOLS } from "./commands/check.ts";
 import { mainCommand } from "./main-command.ts";
 
@@ -80,7 +81,15 @@ test("every command the surfaces name exists", () => {
   );
 });
 
-for (const { flags, name } of commands) {
+const PARSED_FLAGS = new Map([
+  [
+    "asset render-model",
+    Object.keys(RENDER_MODEL_OPTIONS).map((flag) => flag.replaceAll("-", "_")),
+  ],
+]);
+
+for (const { flags: declared, name } of commands) {
+  const flags = PARSED_FLAGS.get(name) ?? declared;
   const capability = CAPABILITIES[name];
 
   if (capability !== undefined) {
