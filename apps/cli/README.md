@@ -88,6 +88,7 @@ vg distribute <target>  # package for a portal, iOS or Android
 | `vg playtest run`                                       | `playtest_run`                           | `playtest.run`                                               |
 | `vg check canvas\|scripted-playtest`                    | `check`                                  | `playtest.check`                                             |
 | `vg credits`                                            | `credits` (balance only)                 | `credits.me`                                                 |
+| `vg report issue`                                       | `report_issue`                           | `report.issue`                                               |
 | `vg skills`                                             | `skills`                                 | (`/.well-known/agent-skills`)                                |
 | `vg whoami`                                             | `whoami`                                 | `auth.me`                                                    |
 

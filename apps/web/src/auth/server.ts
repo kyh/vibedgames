@@ -1,6 +1,7 @@
 import type {
   BillingConfig,
   DecisionProviderConfig,
+  IssueTrackerConfig,
   MediaJobs,
   MediaProviderConfig,
   R2Config,
@@ -108,6 +109,11 @@ export const getServerContext = () => {
     stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
   };
 
+  const issueTracker: IssueTrackerConfig = {
+    apiBaseUrl: env.GITHUB_API_BASE_URL,
+    token: env.GITHUB_ISSUES_TOKEN,
+  };
+
   const recipeService: MediaJobs | undefined = env.MEDIA_JOBS;
 
   const mediaJobs: MediaJobs | undefined =
@@ -121,6 +127,7 @@ export const getServerContext = () => {
     billing,
     db,
     decision,
+    issueTracker,
     media,
     mediaJobs,
     productionUrl,
@@ -165,6 +172,7 @@ export const createRpcContext = async (headers: Headers, surface: OAuthSurface =
     media,
     mediaJobs,
     decision,
+    issueTracker,
     sendsEmail,
     signing,
   } = getServerContext();
@@ -175,6 +183,7 @@ export const createRpcContext = async (headers: Headers, surface: OAuthSurface =
     db,
     decision,
     headers,
+    issueTracker,
     media,
     mediaJobs,
     oauthResource: oauthResources(baseUrl)[surface],

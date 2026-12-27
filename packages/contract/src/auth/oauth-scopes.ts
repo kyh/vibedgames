@@ -18,7 +18,8 @@ export type OAuthScope = keyof typeof OAUTH_SCOPES;
 
 /**
  * What a procedure requires of an access token: one of the scopes above, or
- * OpenID's `profile` for reading who the token belongs to.
+ * OpenID's `profile` for what touches nothing of the account: reading who the
+ * token belongs to, and reporting a Vibedgames bug.
  */
 export type RequiredScope = OAuthScope | "profile";
 
