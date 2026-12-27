@@ -122,6 +122,21 @@ const run = (
   }
 };
 
+const parsed = (players: number[][]) =>
+  readSnapshot({
+    acks: [],
+    boss: null,
+    enemies: [],
+    lastStand: null,
+    players,
+    proj: [],
+    room: 1,
+    run: runTag("host:1"),
+    t: 10,
+    term: 0,
+    vs: null,
+  });
+
 const embedded = (g: World["grid"], b: PlayerBody) =>
   g.solidInRect(b.x - PLAYER_HALF_W, b.y - PLAYER_BODY_H, b.x + PLAYER_HALF_W, b.y);
 
@@ -500,6 +515,23 @@ check(
   }
 
   check("a spring pad throws higher than a jump", FLOOR_Y - apex > 80, `${FLOOR_Y - apex}px`);
+
+  let least = Infinity;
+
+  for (let after = 0; after < 14; after += 1) {
+    const m = new PlayerBody(g, 11 * TILE + 8, FLOOR_Y, HEROES.axion.kit);
+    let thrown = m.y;
+
+    for (let f = 0; f < 90; f += 1) {
+      m.buffer(inp({ jumpHeld: f >= after && f < after + 6, jumpPressed: f === after }));
+      m.step(STEP);
+      thrown = Math.min(thrown, m.y);
+    }
+
+    least = Math.min(least, FLOOR_Y - thrown);
+  }
+
+  check("a jump pressed on a spring pad never cuts the throw short", least > 100, `${least}px`);
 }
 
 {
@@ -1470,22 +1502,9 @@ const script = (f: number) => ({
       readNetInputs({ room: 1, seq: 9.5, t: 1e12, ticks: [1] }) === null &&
       readNetInputs({ room: 1, seq: 9, ticks: [3, 4] }) === null,
   );
-  check(
-    "the snapshot parser rejects a short player row",
-    readSnapshot({
-      acks: [],
-      boss: null,
-      enemies: [],
-      lastStand: null,
-      players: [[1, 2, 3]],
-      proj: [],
-      room: 1,
-      run: runTag("host:1"),
-      t: 10,
-      term: 0,
-      vs: null,
-    }) === null,
-  );
+
+  check("the snapshot parser takes the row a hero sends", parsed([encodePlayer(b)]) !== null);
+  check("the snapshot parser rejects a short player row", parsed([[1, 2, 3]]) === null);
   const tag = runTag("host:1:x");
   check(
     "run tags are stable and distinct",
@@ -2259,24 +2278,155 @@ const script = (f: number) => ({
 }
 
 {
-  const apexOf = (jumps: number) => {
+  const arc = (presses: number[], hold: number, jumps = 1) => {
     const b = spawn(8 * TILE + 8 + 90);
     b.airJumps = jumps;
+    run(b, 1, {});
     let apex = b.y;
+    let air = 0;
 
-    for (let f = 0; f < 90; f += 1) {
-      b.buffer(inp({ jumpHeld: true, jumpPressed: f === 6 || f === 28 || f === 50 }));
+    for (let f = 0; f < 200 && (f === 0 || !b.grounded); f += 1) {
+      const last = presses.findLast((at) => at <= f) ?? 0;
+      b.buffer(inp({ jumpHeld: f - last < hold, jumpPressed: presses.includes(f) }));
       b.step(STEP);
       apex = Math.min(apex, b.y);
+      air = f + 1;
     }
 
-    return FLOOR_Y - apex;
+    return { air: air / 60, leaps: b.leaps, up: FLOOR_Y - apex };
   };
 
+  const once = arc([0], 60);
+  const twice = arc([0, 25], 60);
+  const thrice = arc([0, 25, 50, 75], 60);
+  const fed = arc([0, 25, 50, 75], 60, 2);
   check(
-    "a feather buys one more jump in the air, and only one",
-    apexOf(1) > apexOf(0) + 20 && apexOf(2) > apexOf(1) + 10,
-    `${apexOf(0).toFixed(0)}, ${apexOf(1).toFixed(0)}, ${apexOf(2).toFixed(0)}px`,
+    "a held jump hangs for most of a second",
+    once.air > 0.75 && once.air < 0.95,
+    `${once.air.toFixed(2)} s`,
+  );
+  check(
+    "a tap is a hop, a hold is a jump",
+    arc([0], 2).up < once.up / 2,
+    `${arc([0], 2).up.toFixed(0)} and ${once.up.toFixed(0)}px`,
+  );
+  check(
+    "every hero jumps twice, and only twice",
+    twice.up > once.up + 40 && twice.leaps === 1 && thrice.leaps === 1,
+    `${once.up.toFixed(0)}, ${twice.up.toFixed(0)}px`,
+  );
+  check(
+    "a feather buys a third jump, and only that",
+    fed.up > twice.up + 20 && fed.leaps === 2,
+    `${fed.up.toFixed(0)}px`,
+  );
+  check("a tapped second jump is lower than a held one", arc([0, 25], 3).up < twice.up - 20);
+
+  const gaps = Array.from({ length: 12 }, (_, i) => i + 2);
+  const dropped = gaps.filter((gap) => [1, 4, 60].some((hold) => arc([0, gap], hold).leaps !== 1));
+  check(
+    "a second press jumps again however soon it comes",
+    dropped.length === 0,
+    `lost ${dropped.join(" ")}`,
+  );
+}
+
+{
+  const early = spawn(8 * TILE + 8 + 90, FLOOR_Y - 60);
+  let asked = false;
+  let again = false;
+
+  for (let f = 0; f < 90 && !again; f += 1) {
+    const press: boolean = !asked && early.vy > 0 && FLOOR_Y - early.y < 12;
+    asked ||= press;
+    early.buffer(inp({ jumpHeld: asked, jumpPressed: press }));
+    early.step(STEP);
+    again = asked && early.vy < 0;
+  }
+
+  check(
+    "a jump asked for just above the ground waits for it and keeps the second one",
+    again && early.leaps === 0 && FLOOR_Y - early.y < 6,
+  );
+}
+
+{
+  let lost = 0;
+
+  for (let up = 40; up < 100; up += 1) {
+    for (let at = 1; at < 40; at += 1) {
+      const b = spawn(8 * TILE + 8 + 90, FLOOR_Y);
+      b.y -= up;
+      b.grounded = false;
+      b.vy = 0;
+      let rose = false;
+
+      for (let f = 0; f < 60; f += 1) {
+        b.buffer(inp({ jumpHeld: f >= at, jumpPressed: f === at }));
+        b.step(STEP);
+        rose ||= f >= at && b.vy < -100;
+      }
+
+      lost += rose ? 0 : 1;
+    }
+  }
+
+  check("no jump press on the way down is ever swallowed", lost === 0, `${lost} lost`);
+}
+
+{
+  let spent = 0;
+
+  for (let up = 40; up < 100; up += 1) {
+    const g = testGrid();
+    const top = (ROWS - 6) * TILE;
+
+    for (let col = 14; col < 22; col += 1) {
+      g.set(col, ROWS - 6, CELL.oneWay);
+    }
+
+    const b = new PlayerBody(g, 17 * TILE, top - up, HEROES.axion.kit);
+    let asked = false;
+
+    for (let f = 0; f < 90 && (!asked || !b.grounded) && b.leaps === 0; f += 1) {
+      const press: boolean = !asked && b.vy > 0 && top - b.y < b.vy * 0.08;
+      asked ||= press;
+      b.buffer(inp({ jumpHeld: asked, jumpPressed: press }));
+      b.step(STEP);
+
+      if (asked && b.vy < 0) {
+        break;
+      }
+    }
+
+    spent += b.leaps;
+  }
+
+  check(
+    "a jump asked for just above a platform keeps the second one too",
+    spent === 0,
+    `${spent} spent`,
+  );
+}
+
+{
+  const b = spawn();
+  b.buffer(inp({ jumpHeld: true, jumpPressed: true }));
+  b.step(STEP);
+  run(b, 2, { jumpHeld: true });
+  const from = b.y;
+  b.applyHurt(1);
+  let apex = b.y;
+
+  for (let f = 0; f < 30; f += 1) {
+    run(b, 1, { jumpHeld: true });
+    apex = Math.min(apex, b.y);
+  }
+
+  check(
+    "a hit at the start of a jump ends the jump",
+    from - apex < 12,
+    `${(from - apex).toFixed(0)}px`,
   );
 }
 

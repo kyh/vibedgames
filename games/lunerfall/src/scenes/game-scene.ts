@@ -568,8 +568,8 @@ export class GameScene extends Scene implements SceneHooks {
 
     const pl: Player = new Player(this, grid, x, y, hero, {
       onAirJump: () => {
-        featherPuff(this, pl.x, pl.y);
-        sfx.jump(voice());
+        featherPuff(this, pl.x, pl.y, pl.color);
+        sfx.leap(voice());
       },
       onDash: () => {
         kick(0.08, pl.body.facing);
@@ -1240,7 +1240,7 @@ export class GameScene extends Scene implements SceneHooks {
     }
 
     for (const pl of livePlayers(this.seat)) {
-      pl.body.airJumps = this.run.mods.feather;
+      pl.body.airJumps = 1 + this.run.mods.feather;
 
       if (!inputDriven(this.seat, pl)) {
         pl.step(dt);

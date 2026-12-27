@@ -453,17 +453,36 @@ export const landPuff = (scene: Phaser.Scene, x: number, y: number) => {
   }
 };
 
-/** What an air jump kicks off from: a few feathers and a ring. */
-export const featherPuff = (scene: Phaser.Scene, x: number, y: number) => {
-  shockRing(scene, x, y, 16, 0xcf_e2_ff);
+/** What an air jump kicks off from: a flat ripple of the hero's own light, and feathers shaken loose. */
+export const featherPuff = (scene: Phaser.Scene, x: number, y: number, tint: number) => {
+  for (const [wide, color, life] of [
+    [24, tint, 320],
+    [13, 0xf4_f7_fb, 200],
+  ] as const) {
+    fx(scene).particles.spawn(x, y + 2, life, {
+      add: true,
+      alpha: 1,
+      color,
+      depth: 62,
+      ease: 2.4,
+      end: 4,
+      key: "fx-ring",
+      sx: wide / 30 / 4,
+      sy: (wide / 30 / 4) * 0.34,
+    });
+  }
 
-  for (let i = 0; i < 6; i += 1) {
-    fx(scene).particles.spawn(x + (Math.random() - 0.5) * 12, y, 420 + Math.random() * 220, {
-      alpha: 0.9,
-      color: i % 2 === 0 ? 0xf4_f7_fb : 0x9f_b4_d8,
+  for (let i = -1; i <= 1; i += 2) {
+    smoke(scene, x + i * 4, y + 2, i * (22 + Math.random() * 10), 12, 9);
+  }
+
+  for (let i = 0; i < 9; i += 1) {
+    fx(scene).particles.spawn(x + (Math.random() - 0.5) * 16, y, 460 + Math.random() * 260, {
+      alpha: 1,
+      color: i % 2 === 0 ? 0xf4_f7_fb : tint,
       depth: 9,
-      dx: (Math.random() - 0.5) * 34,
-      dy: 10 + Math.random() * 16,
+      dx: (Math.random() - 0.5) * 46,
+      dy: 14 + Math.random() * 26,
       key: "fx-px",
       spin: (Math.random() - 0.5) * 9,
       sx: 2,
