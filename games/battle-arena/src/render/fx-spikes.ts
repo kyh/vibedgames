@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { terrainHeight } from "../data/terrain.ts";
+import { surfaceHeight } from "../data/terrain.ts";
 import { uploadPrefix } from "./buffer-upload.ts";
 import { createCrystalGeometry, createShardGeometry } from "./fx-geometry.ts";
 import { Bank } from "./fx-spike-bank.ts";
@@ -124,7 +124,7 @@ export class SpikePool {
     this.active.push({
       bank,
       exit: exitMs,
-      gy: terrainHeight(x, z),
+      gy: surfaceHeight(x, z),
       h: h * j,
       hold: holdMs,
       idx,

@@ -1,6 +1,8 @@
-import { controlGroups, createPauseShell } from "@repo/embed";
+import { controlGroups, createPauseShell, resumeGame } from "@repo/embed";
 import type { ControlMethod, MuteAccessor } from "@repo/embed";
 import { CONTROLS } from "../controls.ts";
+import { backToLobby } from "../scenes/lobby-link.ts";
+import { ensureTheme } from "./ui-theme.ts";
 
 export interface PauseOverlay {
   /** Mount the overlay. Idempotent while shown. */
@@ -21,29 +23,27 @@ export interface PauseOverlayOpts {
 }
 
 const METHOD_LABEL = {
-  camera: "CAMERA",
-  controller: "CONTROLLER",
-  keys: "KEYBOARD",
-  mouse: "MOUSE",
-  touch: "TOUCH",
+  camera: "Camera",
+  controller: "Controller",
+  keys: "Keyboard",
+  mouse: "Mouse",
+  touch: "Touch",
 } satisfies Record<ControlMethod, string>;
 
 const GROUP_CSS = `
-.ba-p-groups{display:flex;flex-wrap:wrap;gap:16px 30px;justify-content:center;align-items:flex-start;
-  margin:20px 4px 4px;text-align:left}
+.ba-p-groups{display:flex;flex-wrap:wrap;gap:16px 34px;justify-content:center;align-items:flex-start;
+  margin:18px 4px 4px;text-align:left}
 .ba-p-g{min-width:206px;flex:0 1 auto}
-.ba-p-gt{font:800 10px ui-monospace,monospace;letter-spacing:.26em;text-align:center;
-  color:rgba(255,210,74,.62);border-bottom:1px solid rgba(255,210,74,.18);
-  padding-bottom:5px;margin-bottom:9px}
+.ba-p-gt{font:400 14px var(--ba-display);text-align:center;color:var(--ba-berry-deep);margin-bottom:9px}
 .ba-p-rows{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}
-.ba-p-k{justify-self:end;font:800 10px ui-monospace,monospace;color:#ffd24a;
-  background:rgba(10,14,24,.92);border:1px solid rgba(255,255,255,.3);border-radius:4px;
-  padding:2px 6px;white-space:nowrap}
-.ba-p-a{font:600 11px ui-monospace,monospace;color:#e8e2d4;opacity:.78}
+.ba-p-k{justify-self:end;font:900 12px var(--ba-body);color:var(--ba-ink);background:#fff;
+  border:2px solid var(--ba-bark);border-bottom-width:4px;border-radius:8px;padding:1px 7px;white-space:nowrap}
+.ba-p-a{font:800 14px var(--ba-body)}
 /* Compact strip variant (the lobby): same chips and method headers, flowing
    inline instead of stacking into a card. */
-.ba-p-strip{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:7px 16px}
-.ba-p-strip .ba-p-gt{border-bottom:none;margin:0;padding:0 2px}
+.ba-p-strip{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 14px}
+.ba-p-strip .ba-p-gt{margin:0;padding:0 2px;font-size:13px}
+.ba-p-strip .ba-p-a{font-size:13px}
 .ba-p-e{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 @media (max-width:520px){
   .ba-p-g{min-width:0;width:100%}
@@ -146,55 +146,45 @@ const CSS = `
 .ba-pause{display:flex;flex-direction:column;align-items:center;justify-content:center;
   padding:calc(20px + env(safe-area-inset-top,0px)) calc(20px + env(safe-area-inset-right,0px))
     calc(20px + env(safe-area-inset-bottom,0px)) calc(20px + env(safe-area-inset-left,0px));
-  background:radial-gradient(ellipse at 50% 42%,rgba(12,14,22,.58),rgba(5,6,10,.85));
-  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
-  color:#e8e2d4;font-family:ui-monospace,'SF Mono',Menlo,monospace;text-align:center}
-.ba-p-panel{position:relative;width:min(92vw,600px);max-height:min(86vh,640px);overflow-y:auto;
-  padding:26px 28px 20px;border-radius:6px;
-  background:radial-gradient(ellipse 70% 38% at 50% 0%,rgba(255,160,40,.09),transparent),
-    linear-gradient(172deg,rgba(31,33,46,.97),rgba(16,17,26,.97));
-  border:1px solid rgba(255,210,74,.38);
-  box-shadow:0 0 0 1px rgba(0,0,0,.85),0 0 0 4px rgba(21,23,33,.92),0 0 0 5px rgba(255,210,74,.14),
-    0 26px 70px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.07)}
-.ba-p-panel::before{content:"";position:absolute;inset:7px;border:1px solid rgba(255,255,255,.06);
-  border-radius:3px;pointer-events:none}
-.ba-p-title{font:900 italic clamp(36px,7vw,54px)/1 system-ui,sans-serif;letter-spacing:-2px;
-  color:#ffd24a;text-shadow:0 2px 0 rgba(0,0,0,.6),0 0 44px rgba(255,160,40,.35)}
-.ba-p-rule{display:flex;align-items:center;gap:10px;margin:13px auto 9px;max-width:340px;
-  color:#ffd24a;font-size:9px;line-height:1}
-.ba-p-rule::before{content:"";flex:1;height:1px;
-  background:linear-gradient(90deg,transparent,rgba(255,210,74,.55))}
-.ba-p-rule::after{content:"";flex:1;height:1px;
-  background:linear-gradient(90deg,rgba(255,210,74,.55),transparent)}
-.ba-p-sub{font:600 11px ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;
-  color:#d8a052}
-.ba-p-hint{margin-top:16px;font:700 10px ui-monospace,monospace;letter-spacing:.16em;
-  text-transform:uppercase;opacity:.5}
+  background:rgba(40,24,10,.5);color:var(--ba-ink);font:800 14px var(--ba-body);text-align:center}
+.ba-p-panel{width:min(92vw,640px);max-height:min(86vh,680px);overflow-y:auto;padding:22px 28px 20px}
+.ba-p-title{font:400 clamp(38px,7vw,58px)/1 var(--ba-display);color:var(--ba-gold);
+  -webkit-text-stroke:10px var(--ba-bark-deep);paint-order:stroke fill}
+.ba-p-sub{font:900 16px var(--ba-body);margin-top:10px}
+.ba-p-btns{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin-top:20px}
+.ba-pause .vg-pause-sound{background:var(--ba-bark);border:3px solid #fff;font:900 14px var(--ba-body);color:#fff}
 @media (max-width:520px){
-  .ba-p-panel{padding:20px 16px 16px}
+  .ba-p-panel{padding:18px 14px 14px}
 }`;
 
+const pauseButton = (label: string, tone: string, onPress: () => void) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `ba-btn ${tone}`;
+  button.textContent = label;
+  button.addEventListener("click", onPress);
+
+  return button;
+};
+
 const renderPanel = (overlay: HTMLElement, opts: PauseOverlayOpts) => {
+  ensureTheme();
   ensureControlCardStyle();
   const coarse = window.matchMedia("(pointer: coarse)").matches;
   const live = opts.isLive?.() ?? false;
 
   const panel = document.createElement("div");
-  panel.className = "ba-p-panel";
+  panel.className = "ba-p-panel ba-sign";
 
   const title = document.createElement("div");
   title.className = "ba-p-title";
   title.textContent = "PAUSED";
 
-  const rule = document.createElement("div");
-  rule.className = "ba-p-rule";
-  rule.textContent = "◆";
-
   const sub = document.createElement("div");
   sub.className = "ba-p-sub";
-  sub.textContent = live ? "the arena fights on without you" : "the arena holds its breath";
+  sub.textContent = live ? "The match goes on without you" : "The match is waiting for you";
 
-  panel.append(title, rule, sub);
+  panel.append(title, sub);
 
   const card = buildControlsCard(coarse);
 
@@ -202,12 +192,15 @@ const renderPanel = (overlay: HTMLElement, opts: PauseOverlayOpts) => {
     panel.append(card);
   }
 
-  const hint = document.createElement("div");
-  hint.className = "ba-p-hint";
-  hint.textContent = coarse ? "tap to re-enter the fray" : "any key · click — re-enter the fray";
-  panel.append(hint);
-
+  const buttons = document.createElement("div");
+  buttons.className = "ba-p-btns";
+  const resume = pauseButton("RESUME", "green", resumeGame);
+  buttons.append(resume, pauseButton("LEAVE MATCH", "blue", backToLobby));
+  panel.append(buttons);
   overlay.append(panel);
+  requestAnimationFrame(() => {
+    resume.focus({ preventScroll: true });
+  });
 };
 
 /**

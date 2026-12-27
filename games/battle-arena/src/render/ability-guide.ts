@@ -3,6 +3,7 @@ import { CHAMP_BY_ID, valAt } from "../data/champions.ts";
 import { abilityIcon } from "../data/icons.ts";
 import { ALL_ABILITY_KEYS } from "../sim/types.ts";
 import type { AbilityKey, Unit } from "../sim/types.ts";
+import { ensureTheme } from "./ui-theme.ts";
 
 const KEYS = {
   DASH: "Shift",
@@ -26,23 +27,25 @@ const ensureStyle = () => {
     return;
   }
 
+  ensureTheme();
   const style = document.createElement("style");
   style.id = "ba-kit-style";
   style.textContent = `
-.ba-kit-guide{box-sizing:border-box;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:16px;border:1px solid #a58a42;border-radius:14px;background:#111722;color:#f4efd9;font:14px/1.5 ui-monospace,monospace;box-shadow:0 18px 65px #000b;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
-.ba-kit-guide::backdrop{background:#030710b8}
+.ba-kit-guide{box-sizing:border-box;width:min(580px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:18px 20px;background:var(--ba-cream);color:var(--ba-ink);border:5px solid var(--ba-bark);border-radius:24px;box-shadow:0 8px 0 var(--ba-bark-deep),0 18px 40px rgba(30,18,6,.45);font:800 15px/1.45 var(--ba-body);overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.ba-kit-guide::backdrop{background:rgba(40,24,10,.55)}
 .ba-kit-header{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.ba-kit-header h2{font:800 18px/1.2 ui-monospace,monospace;margin:0;color:#ffd24a}
-.ba-kit-guide button{min-width:44px;min-height:44px;border:1px solid #647080;border-radius:8px;background:#1c2637;color:#fff;font:700 12px ui-monospace,monospace;cursor:pointer}
-.ba-kit-guide button:focus-visible{outline:3px solid #ffd24a;outline-offset:2px}
-.ba-kit-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:16px 0 12px}
-.ba-kit-tabs button{display:flex;flex-direction:column;align-items:center;padding:6px 2px;gap:4px}
-.ba-kit-tabs img{width:32px;height:32px;border-radius:5px}
-.ba-kit-tabs span{font-size:10px;line-height:1.2}
-.ba-kit-tabs [aria-pressed=true]{border-color:#ffd24a;background:#3d3522}
-.ba-kit-copy h3{font-size:18px;color:#ffd24a;margin:8px 0}
-.ba-kit-copy p{margin:10px 0}.ba-kit-facts{color:#b9dcff}.ba-kit-note{font-size:11px;color:#b8c0cf}
-@media(max-height:480px){.ba-kit-guide{padding:12px}.ba-kit-tabs{margin:8px 0}.ba-kit-tabs img{width:24px;height:24px}.ba-kit-copy p{margin:6px 0}}
+.ba-kit-header h2{font:400 24px/1.2 var(--ba-display);margin:0;color:var(--ba-berry-deep)}
+.ba-kit-guide button{min-width:44px;min-height:44px;border:3px solid var(--ba-bark);border-radius:15px;background:#fff;color:var(--ba-ink);font:900 14px var(--ba-body);cursor:pointer}
+.ba-kit-header button{padding:0 16px}
+.ba-kit-guide button:focus-visible{outline:4px solid var(--ba-sky);outline-offset:2px}
+.ba-kit-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:14px 0 10px}
+.ba-kit-tabs button{display:flex;flex-direction:column;align-items:center;padding:7px 2px 5px;gap:3px}
+.ba-kit-tabs img{width:38px;height:38px;border-radius:11px}
+.ba-kit-tabs span{font-size:12px;line-height:1.15}
+.ba-kit-tabs [aria-pressed=true]{border-color:var(--ba-gold-deep);background:#ffe9a8}
+.ba-kit-copy h3{font:400 20px var(--ba-display);margin:8px 0}
+.ba-kit-copy p{margin:9px 0}.ba-kit-facts{color:#1768ad}.ba-kit-note{font-size:13px}
+@media(max-height:480px){.ba-kit-guide{padding:10px 14px}.ba-kit-tabs{margin:6px 0}.ba-kit-tabs img{width:24px;height:24px}.ba-kit-copy p{margin:5px 0}}
 `;
   document.head.append(style);
 };

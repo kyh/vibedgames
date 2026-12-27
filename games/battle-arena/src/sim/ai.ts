@@ -2,8 +2,9 @@ import { CHAMP_BY_ID } from "../data/champions.ts";
 import type { ChampDef } from "../data/champions.ts";
 import { ITEM_BY_ID } from "../data/items.ts";
 import type { ActiveKind } from "../data/items.ts";
+import { SIM_DT } from "../data/config.ts";
 import { dist, norm, rand } from "./math.ts";
-import { nearestStair, onPlateau } from "./elevation.ts";
+import { heading } from "./walk.ts";
 import { isInThrone } from "../data/map.ts";
 import { castAbility, activateItem } from "./abilities.ts";
 import { isEnemy } from "./combat.ts";
@@ -18,19 +19,7 @@ const BUY_LISTS = new Map<string, string[]>([
   ["agi", ["whetstone", "quiver", "reaver", "vampiric", "boots", "swiftboots"]],
 ]);
 
-const routeTo = (u: Unit, gx: number, gy: number) => {
-  if (onPlateau(u.x, u.y) === onPlateau(gx, gy)) {
-    return norm(gx - u.x, gy - u.y);
-  }
-
-  const wp = nearestStair(u.x, u.y);
-
-  if (Math.hypot(u.x - wp.x, u.y - wp.y) < 1.8) {
-    return norm(gx - u.x, gy - u.y);
-  }
-
-  return norm(wp.x - u.x, wp.y - u.y);
-};
+const routeTo = (u: Unit, gx: number, gy: number) => heading(u.x, u.y, gx, gy, u.radius);
 
 const nearestEnemy = (w: World, u: Unit) => {
   let best: Unit | null = null;
@@ -72,6 +61,39 @@ const medianKills = (w: World) => {
   return ks[Math.floor(ks.length / 2)] ?? 0;
 };
 
+const GUARD_REACH = 11;
+const GUARD_LEASH = 20;
+const GRUDGE_MS = 3000;
+const GO_HOME_HEAL = 0.25;
+
+const attackerOf = (w: World, u: Unit) => {
+  let best: Unit | null = null;
+  let last = w.now - GRUDGE_MS;
+
+  for (const t of w.units.values()) {
+    const at = u.recentDamageFrom[t.ownerId] ?? 0;
+
+    if (t.kind === "hero" && t.alive && at > last && !isUntargetable(t)) {
+      best = t;
+      last = at;
+    }
+  }
+
+  return best;
+};
+
+const guardTarget = (w: World, u: Unit, hx: number, hy: number) => {
+  const target = attackerOf(w, u) ?? nearestEnemy(w, u);
+
+  if (!target || Math.hypot(target.x - hx, target.y - hy) > GUARD_LEASH) {
+    return null;
+  }
+
+  const provoked = (u.recentDamageFrom[target.ownerId] ?? 0) > w.now - GRUDGE_MS;
+
+  return provoked || dist(u, target) <= GUARD_REACH ? target : null;
+};
+
 const tickSkeleton = (w: World, u: Unit) => {
   const hx = u.homeX ?? u.x;
   const hy = u.homeY ?? u.y;
@@ -83,20 +105,11 @@ const tickSkeleton = (w: World, u: Unit) => {
     return;
   }
 
-  let target = nearestEnemy(w, u);
-
-  if (target) {
-    const dTarget = dist(u, target);
-    const targetFromHome = Math.hypot(target.x - hx, target.y - hy);
-
-    if (dTarget > 11 || targetFromHome > 14 || distHome > 15) {
-      target = null;
-    }
-  }
+  const target = guardTarget(w, u, hx, hy);
 
   if (!target) {
     if (distHome > 5) {
-      const to = norm(hx - u.x, hy - u.y);
+      const to = routeTo(u, hx, hy);
       u.moveX = to.x;
       u.moveY = to.y;
       u.aimX = to.x || u.aimX;
@@ -106,6 +119,7 @@ const tickSkeleton = (w: World, u: Unit) => {
       u.moveY = 0;
     }
 
+    u.hp = Math.min(u.maxHp, u.hp + u.maxHp * GO_HOME_HEAL * SIM_DT);
     u.attackHeld = false;
 
     return;
@@ -115,8 +129,9 @@ const tickSkeleton = (w: World, u: Unit) => {
   const d = dist(u, target);
 
   if (d > u.attackRange * 0.8) {
-    u.moveX = aim.x;
-    u.moveY = aim.y;
+    const to = routeTo(u, target.x, target.y);
+    u.moveX = to.x;
+    u.moveY = to.y;
   } else {
     u.moveX = 0;
     u.moveY = 0;
@@ -173,7 +188,7 @@ const nearestPickup = (w: World, u: Unit, maxR: number) => {
 };
 
 const walkTo = (u: Unit, x: number, y: number) => {
-  const to = norm(x - u.x, y - u.y);
+  const to = routeTo(u, x, y);
   u.moveX = to.x;
   u.moveY = to.y;
   u.aimX = to.x || u.aimX;
@@ -204,6 +219,55 @@ const retreat = (w: World, u: Unit) => {
   if (en && dist(u, en) < 6) {
     tryActive(w, u, "blink");
   }
+};
+
+const SIGHT = 16;
+const FARM_REACH = 20;
+const FARM_LEVEL = 4;
+const NEARBY = 8;
+const GOLEM_LEVEL = 6;
+
+const nearestCreep = (w: World, u: Unit) => {
+  const strong = u.level >= GOLEM_LEVEL && u.hp > u.maxHp * 0.75;
+  let best: Unit | null = null;
+  let bestD = u.level < FARM_LEVEL ? FARM_REACH : NEARBY;
+
+  for (const t of w.units.values()) {
+    if (t.kind !== "creep" || !t.alive) {
+      continue;
+    }
+
+    const golem = t.champId === "frostgolem";
+    const started = t.hp < t.maxHp * 0.9;
+    const d = dist(u, t) - (golem && strong ? 12 : 0);
+
+    if (d < bestD && (!golem || strong || (started && u.level >= GOLEM_LEVEL))) {
+      best = t;
+      bestD = d;
+    }
+  }
+
+  return best;
+};
+
+const BLOCKING = 2.6;
+
+const skeletonBetween = (w: World, u: Unit, to: { x: number; y: number }) => {
+  for (const t of w.units.values()) {
+    const ahead = (t.x - u.x) * (to.x - u.x) + (t.y - u.y) * (to.y - u.y) > 0;
+
+    if (
+      t.kind === "creep" &&
+      t.alive &&
+      t.champId !== "frostgolem" &&
+      ahead &&
+      dist(u, t) < BLOCKING
+    ) {
+      return t;
+    }
+  }
+
+  return null;
 };
 
 const driftToThrone = (w: World, u: Unit) => {
@@ -262,6 +326,10 @@ const fight = (w: World, u: Unit, def: ChampDef, target: Unit) => {
       continue;
     }
 
+    if (key === "R" && target.kind === "creep") {
+      continue;
+    }
+
     if (key === "R" && !(target.hp < target.maxHp * 0.55 || d < 6)) {
       continue;
     }
@@ -307,13 +375,25 @@ const tickBot = (w: World, u: Unit, median: number) => {
   const target = pickTarget(w, u);
 
   if (pickup && (!target || dist(u, pickup) < dist(u, target) - 3)) {
-    walkTo(u, pickup.x, pickup.y);
+    const blocker = skeletonBetween(w, u, pickup);
+
+    if (blocker) {
+      fight(w, u, def, blocker);
+    } else {
+      walkTo(u, pickup.x, pickup.y);
+    }
 
     return;
   }
 
-  if (!target || dist(u, target) > 13) {
-    driftToThrone(w, u);
+  if (!target || dist(u, target) > SIGHT) {
+    const creep = nearestCreep(w, u);
+
+    if (creep) {
+      fight(w, u, def, creep);
+    } else {
+      driftToThrone(w, u);
+    }
 
     return;
   }

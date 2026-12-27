@@ -25,7 +25,7 @@ import type { SceneOpts } from "./scenes/game-scene.ts";
 import { Menu } from "./scenes/menu-scene.ts";
 import { MenuStage } from "./render/menu-stage.ts";
 import { roomId } from "./net/protocol.ts";
-import { DUNGEON_MODELS, MAP_STORAGE_KEY, parseMapData } from "./data/map-format.ts";
+import { KIT_MODELS, MAP_STORAGE_KEY, parseMapData } from "./data/map-format.ts";
 import { applyMapData } from "./data/map.ts";
 import { setDecorOverride } from "./data/decor.ts";
 import { buildPlaytestManifest } from "./playtest/manifest.ts";
@@ -123,7 +123,7 @@ interface PropSpec {
 }
 
 const PROP_SPECS: PropSpec[] = [
-  ...DUNGEON_MODELS.map((m) => ({ name: m, url: `./models/dungeon/${m}.gltf` })),
+  ...KIT_MODELS.map((m) => ({ name: m, url: `./models/kit/${m}.gltf` })),
   { name: "vampire_throne", url: "./models/props/Vampire_Throne.gltf" },
   { name: "paladin_statue", url: "./models/props/paladin_statue.gltf" },
   { name: "mushroom", url: "./models/props/Mushroom.gltf" },
@@ -140,7 +140,7 @@ const fetchBundledMap = async () => {
     const parsed = parseMapData(parseJson(await res.text()));
 
     if (!parsed) {
-      console.warn("[map] maps/default.json is invalid — using the procedural arena");
+      console.warn("[map] maps/default.json is invalid — using the default forest");
     }
 
     return parsed;
@@ -257,7 +257,7 @@ const main = async () => {
         await lib.loadCharacter(
           p.name,
           p.url,
-          p.url.includes("/dungeon/") ? { matte: true, tint: 0xca_bb_9f } : { matte: true },
+          p.url.includes("/kit/") ? { matte: true, tint: 0xca_bb_9f } : { matte: true },
         );
       }),
       ...ARENA_WEAPON_MODELS.map(async (m) => {
@@ -422,7 +422,7 @@ const main = async () => {
   });
 
   setPauseHandlers({
-    escapePauses: () => activeScene !== null && !activeScene.isGuideOpen,
+    escapePauses: () => activeScene !== null && !activeScene.isMenuOpen,
     onPause: () => {
       pauseOverlay.show();
       activeScene?.pauseAudio();

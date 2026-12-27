@@ -1,7 +1,9 @@
+import { ensureTheme } from "../render/ui-theme.ts";
 import type { AbilityReadiness } from "../render/hud-readability.ts";
 import { CHAMP_BY_ID } from "../data/champions.ts";
 import { abilityIcon } from "../data/icons.ts";
 import { ALL_ABILITY_KEYS } from "../sim/types.ts";
+import { iconUrl } from "../data/icon-art.ts";
 import type { AbilityKey } from "../sim/types.ts";
 
 interface Stick {
@@ -23,14 +25,14 @@ export const isTouchInput = () =>
 type BtnId = AbilityKey | "B" | "J";
 
 const BTN_KEYS: { id: BtnId; label: string }[] = [
-  { id: "Q", label: "1" },
-  { id: "W", label: "2" },
-  { id: "E", label: "3" },
-  { id: "R", label: "4" },
+  { id: "Q", label: "" },
+  { id: "W", label: "" },
+  { id: "E", label: "" },
+  { id: "R", label: "ULT" },
   { id: "DASH", label: "DASH" },
-  { id: "JUMP", label: "JUMP↯" },
+  { id: "JUMP", label: "LEAP" },
   { id: "J", label: "HOP" },
-  { id: "B", label: "B" },
+  { id: "B", label: "SHOP" },
 ];
 
 const ABILITY_IDS = new Set<string>(["Q", "W", "E", "R", "DASH", "JUMP"]);
@@ -54,15 +56,16 @@ const injectTouchStyle = () => {
   }
 
   touchStyleInjected = true;
+  ensureTheme();
   const s = document.createElement("style");
   s.textContent = `
-.ba-tbtn{position:relative;width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(20,26,42,.7);border:2px solid rgba(255,255,255,.25);color:#fff;overflow:hidden;background-size:cover;background-position:center;touch-action:none}
-.ba-tbtn.press{filter:brightness(1.6);border-color:rgba(255,209,71,.8)}
-.ba-tbtn .ba-tl{font:800 18px ui-monospace,monospace;pointer-events:none}
-.ba-tbtn .ba-tl.word{font-size:11px;letter-spacing:.5px}
-.ba-tbtn .ba-tl.kc{position:absolute;right:6px;bottom:4px;font:800 10px/14px ui-monospace,monospace;color:#ffd24a;background:rgba(5,8,16,.85);border-radius:4px;padding:0 4px}
-.ba-tbtn.blocked{filter:saturate(.35)}.ba-tbtn.queued{border-color:#ffd24a}.ba-tstate{position:absolute;left:0;right:0;top:18px;text-align:center;font:800 9px ui-monospace,monospace;background:#09101dcc;color:#ffe7a4;pointer-events:none}.ba-tstate:empty{display:none}
-.ba-tcd{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(5,8,16,.75) calc(var(--cd,0)*1%),transparent 0);pointer-events:none}
+.ba-tbtn{position:relative;width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--ba-bark);border:3px solid #fff;box-shadow:0 4px 0 var(--ba-bark-deep);color:#fff;overflow:hidden;background-size:cover;background-position:center;touch-action:none}
+.ba-tbtn.press{transform:translateY(3px) scale(.95);filter:brightness(1.35);box-shadow:none}
+.ba-tbtn .ba-tl{font:400 19px var(--ba-display);pointer-events:none}
+.ba-tbtn .ba-tl.word{position:absolute;left:0;right:0;bottom:0;text-align:center;font:900 11px/16px var(--ba-body);padding-bottom:3px;background:rgba(53,32,15,.86)}
+.ba-tbtn[hidden]{display:none}
+.ba-tbtn.blocked{filter:saturate(.35)}.ba-tbtn.queued{border-color:var(--ba-gold)}.ba-tstate{position:absolute;left:0;right:0;top:17px;text-align:center;font:900 10px var(--ba-body);background:rgba(53,32,15,.85);color:#fff;pointer-events:none}.ba-tstate:empty{display:none}
+.ba-tcd{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(40,22,10,.74) calc(var(--cd,0)*1%),transparent 0);pointer-events:none}
 `;
   document.head.append(s);
 };
@@ -83,8 +86,8 @@ const stickEl = () => {
   const knob = document.createElement("div");
   knob.className = "knob";
   el.append(base, knob);
-  base.style.cssText = `position:absolute;width:${STICK_R * 2}px;height:${STICK_R * 2}px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);transform:translate(-50%,-50%)`;
-  knob.style.cssText = `position:absolute;width:${KNOB_R * 2}px;height:${KNOB_R * 2}px;border-radius:50%;background:rgba(255,255,255,.35);transform:translate(-50%,-50%)`;
+  base.style.cssText = `position:absolute;width:${STICK_R * 2}px;height:${STICK_R * 2}px;border-radius:50%;background:rgba(53,32,15,.28);border:4px solid rgba(255,255,255,.7);transform:translate(-50%,-50%)`;
+  knob.style.cssText = `position:absolute;width:${KNOB_R * 2}px;height:${KNOB_R * 2}px;border-radius:50%;background:#fff;box-shadow:0 4px 0 rgba(53,32,15,.55);transform:translate(-50%,-50%)`;
 
   return { base, el, knob };
 };
@@ -138,10 +141,13 @@ export class TouchControls {
 
       if (b.id === "J") {
         el.style.gridColumn = "2";
+        el.style.backgroundImage = `url("${iconUrl("touch-hop")}")`;
       }
 
       if (b.id === "B") {
         el.style.gridColumn = "3";
+        el.style.backgroundImage = `url("${iconUrl("touch-shop")}")`;
+        el.hidden = true;
       }
 
       const label = document.createElement("span");
@@ -203,9 +209,16 @@ export class TouchControls {
     }
   }
 
-  /** Paint the local champ's ability icons onto Q/W/E/R and demote the digit
-   *  labels to corner keycaps. DASH/JUMP get the shared glyph icon (abilityIcon
-   *  special-cases them) but keep their word label. Idempotent per champ. */
+  /** The shop button shows only while the shop is in reach. */
+  setShopNear(near: boolean) {
+    const button = this.buttons.get("B");
+
+    if (button) {
+      button.el.hidden = !near;
+    }
+  }
+
+  /** Paint the local champ's ability icons onto their buttons. */
   bindChamp(champId: string) {
     if (champId === this.champBound) {
       return;
@@ -222,10 +235,6 @@ export class TouchControls {
 
       btn.el.setAttribute("aria-label", CHAMP_BY_ID[champId]?.abilities[key].name ?? key);
       btn.el.style.backgroundImage = `url("${abilityIcon(champId, key)}")`;
-
-      if (key === "Q" || key === "W" || key === "E" || key === "R") {
-        btn.label.classList.add("kc");
-      }
     }
   }
 

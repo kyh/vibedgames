@@ -17,7 +17,7 @@ import { ITEM_BY_ID, MAX_ITEMS } from "../data/items.ts";
 import { BOSS_POS, CAMPS, SPAWNS, clampToArena, resolveObstacles } from "../data/map.ts";
 import type { CampSpec } from "../data/map.ts";
 import { destructibleProps } from "../data/props.ts";
-import { resolveElevation } from "./elevation.ts";
+import { standAt, walk } from "./walk.ts";
 import { nextId } from "./types.ts";
 import type { Unit, World } from "./types.ts";
 import {
@@ -29,8 +29,9 @@ import {
 } from "./stats.ts";
 import { applyKnockback, dealDamage, resolveAttacks, stepProjectiles } from "./combat.ts";
 import { castAbility, tickAbilities } from "./abilities.ts";
-import { tickEconomy, updateLeader } from "./economy.ts";
+import { standings, tickEconomy, updateLeader } from "./economy.ts";
 import { tickBots } from "./ai.ts";
+import { rand } from "./math.ts";
 
 const BOT_NAMES = ["Ru{}", "Vex", "Kato", "Mire", "Brak", "Nyx", "Orin", "Pyra"];
 
@@ -510,14 +511,20 @@ export const ensureBots = (w: World) => {
 
   let added = bots.length;
 
+  const taken = new Set(
+    [...w.units.values()].flatMap((u) => (u.kind === "hero" ? [u.champId] : [])),
+  );
+
   for (let s = 0; s < SPAWNS.length && added < want; s += 1) {
     if (usedSlots.has(s)) {
       continue;
     }
 
-    const idx = added;
+    const free = BOT_CHAMPS.filter((id) => !taken.has(id));
+    const champId = free[Math.floor(rand(w) * free.length)] ?? DEFAULT_CHAMP;
+    taken.add(champId);
     spawnHero(w, {
-      champId: BOT_CHAMPS[idx % BOT_CHAMPS.length] ?? DEFAULT_CHAMP,
+      champId,
       id: `bot:${s}`,
       isBot: true,
       name: botName(w, s + 1),
@@ -646,6 +653,14 @@ const MOVE_DECEL = 26;
 const isDashing = (w: World, u: Unit) =>
   w.now < u.dashUntil && Math.hypot(u.dashVx, u.dashVy) > 0.01;
 
+const moveBy = (u: Unit, dx: number, dy: number) => {
+  const r = resolveObstacles(u.x + dx, u.y + dy, u.radius);
+  const c = clampToArena(r.x, r.y, u.radius);
+  const e = walk(u.x, u.y, c.x, c.y, u.radius);
+  u.x = e.x;
+  u.y = e.y;
+};
+
 export const moveUnit = (w: World, u: Unit, dt: number) => {
   if (w.now < u.dashUntil) {
     u.steerVx = u.dashVx;
@@ -695,15 +710,7 @@ export const moveUnit = (w: World, u: Unit, dt: number) => {
   u.vx = vx;
   u.vy = vy;
 
-  let nx = u.x + vx * dt;
-  let ny = u.y + vy * dt;
-  const r = resolveObstacles(nx, ny, u.radius);
-  nx = r.x;
-  ny = r.y;
-  const c = clampToArena(nx, ny, u.radius);
-  const e = resolveElevation(u.x, u.y, c.x, c.y, u.radius);
-  u.x = e.x;
-  u.y = e.y;
+  moveBy(u, vx * dt, vy * dt);
 
   if (!isDashing(w, u) && (u.aimX !== 0 || u.aimY !== 0)) {
     u.facing = Math.atan2(u.aimY, u.aimX);
@@ -763,7 +770,7 @@ const separation = (w: World) => {
       continue;
     }
 
-    const e = resolveElevation(p.x, p.y, u.x, u.y, u.radius);
+    const e = walk(p.x, p.y, u.x, u.y, u.radius);
     u.x = e.x;
     u.y = e.y;
   }
@@ -796,8 +803,9 @@ const clampAll = (w: World) => {
   for (const u of w.units.values()) {
     const r = resolveObstacles(u.x, u.y, u.radius);
     const c = clampToArena(r.x, r.y, u.radius);
-    u.x = c.x;
-    u.y = c.y;
+    const e = u.kind === "prop" ? c : standAt(c.x, c.y, u.radius);
+    u.x = e.x;
+    u.y = e.y;
   }
 };
 
@@ -828,16 +836,49 @@ export const stepBody = (w: World, u: Unit, dt: number, bodies: ReadonlyMap<stri
     }
   }
 
-  const e = resolveElevation(fromX, fromY, u.x, u.y, u.radius);
+  const e = walk(fromX, fromY, u.x, u.y, u.radius);
   const r = resolveObstacles(e.x, e.y, u.radius);
   const c = clampToArena(r.x, r.y, u.radius);
-  u.x = c.x;
-  u.y = c.y;
+  const s = standAt(c.x, c.y, u.radius);
+  u.x = s.x;
+  u.y = s.y;
 };
+
+const PODIUM = [
+  { x: 0, y: 9.6 },
+  { x: -2.5, y: 7.7 },
+  { x: 2.5, y: 7.7 },
+  { x: -4.8, y: 6.6 },
+  { x: 4.8, y: 6.6 },
+  { x: -6.9, y: 5.4 },
+] as const;
 
 const endMatch = (w: World, winner: string, name: string) => {
   w.phase = "ended";
   w.winner = winner;
+
+  for (const u of w.units.values()) {
+    u.vx = 0;
+    u.vy = 0;
+  }
+
+  for (const [i, u] of standings(w).entries()) {
+    const spot = PODIUM[i];
+
+    if (!spot) {
+      continue;
+    }
+
+    u.alive = true;
+    u.aimX = 0;
+    u.aimY = 1;
+    u.hp = u.maxHp;
+    u.statuses = [];
+    u.x = spot.x;
+    u.y = spot.y;
+  }
+
+  w.projectiles.clear();
   w.fx.push({ kind: "matchend", t: "notify", text: `${name} WINS` });
 };
 

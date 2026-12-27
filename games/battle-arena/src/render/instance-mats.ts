@@ -3,7 +3,7 @@ import { isMesh } from "./mesh.ts";
 
 /** Clone every mesh material under `root` per-instance (optionally tinting),
  *  returning the standard-material list for emissive/opacity writes. */
-export const cloneMats = (root: THREE.Object3D, tint: THREE.Color | null) => {
+export const cloneMats = (root: THREE.Object3D) => {
   const out: THREE.MeshStandardMaterial[] = [];
   root.traverse((o) => {
     if (!isMesh(o)) {
@@ -17,10 +17,6 @@ export const cloneMats = (root: THREE.Object3D, tint: THREE.Color | null) => {
 
     for (const mat of list) {
       if (mat instanceof THREE.MeshStandardMaterial) {
-        if (tint) {
-          mat.color.lerp(tint, 0.18);
-        }
-
         out.push(mat);
       }
     }

@@ -3,7 +3,7 @@ import { CHAMPIONS } from "../data/champions.ts";
 import type { ChampDef } from "../data/champions.ts";
 import { ATTACK_SETS } from "../data/clip-timing.ts";
 import { SIM_DT, LEVEL_CAP, XP_CURVE } from "../data/config.ts";
-import { abilityIcon, attackIcon, champSigil } from "../data/icons.ts";
+import { abilityIcon, attackIcon, portrait } from "../data/icons.ts";
 import { CAMPS } from "../data/map.ts";
 import { terrainHeight } from "../data/terrain.ts";
 import { castAbility } from "../sim/abilities.ts";
@@ -1179,7 +1179,7 @@ export class ViewerScene {
     const rosterButtons = ROSTER.map((e) => {
       const icon =
         e.kind === "champ"
-          ? `<img src="${champSigil(e.id)}" alt="">`
+          ? `<img src="${portrait(e.id)}" alt="">`
           : `<span class="vwr-dot"></span>`;
 
       return `<button class="vwr" data-id="${e.id}">${icon}<span class="vwr-txt"><b>${e.label}</b><i>${e.sub}</i></span></button>`;

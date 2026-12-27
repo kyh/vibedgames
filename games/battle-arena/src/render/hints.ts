@@ -80,7 +80,7 @@ const RULES: Rule[] = [
     done: (_w, me) => me.lastCastAt > 0,
     id: "ability",
     text: "Press 1 — ability",
-    touch: "Tap 1 — ability",
+    touch: "Tap a round button — ability",
     when: (w, me) => w.gameTime > 12 && me.abilities.Q.rank >= 1 && me.abilities.Q.readyAt <= w.now,
   },
   {
@@ -106,8 +106,8 @@ const RULES: Rule[] = [
   {
     done: (_w, me) => me.items.length > 0,
     id: "shop600",
-    text: "600 gold — press B at base",
-    touch: "600 gold — tap B at base",
+    text: "600 gold — press B at your camp",
+    touch: "600 gold — tap SHOP at your camp",
     when: (_w, me) => me.gold >= 600 && me.items.length === 0,
   },
   {
@@ -128,7 +128,7 @@ const RULES: Rule[] = [
     done: (_w, me) => me.lastCastKey === "JUMP",
     id: "jump",
     text: "Space then click — jump attack",
-    touch: "Tap JUMP↯ — leaping strike",
+    touch: "Tap LEAP — leaping strike",
     when: (w, me) => w.gameTime > 40 && me.alive,
   },
 ];

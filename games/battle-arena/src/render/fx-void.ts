@@ -10,8 +10,8 @@ const HOLE = {
   filamentScale: 2.2,
   halo: 0.9,
   haloFalloff: 2.4,
-  height: 0.52,
-  horizon: 0.22,
+  height: 0.78,
+  horizon: 0.13,
   reach: 4.5,
   ringGlow: 1.4,
   ringWidth: 0.05,
@@ -129,7 +129,11 @@ void main() {
   if (alpha < 0.002) discard;
 
   // Premultiplied: inside the shadow the colour is zero and the alpha is one.
-  gl_FragColor = vec4(color * (1.0 - shadow), alpha);
+  // The heart is wound violet clay with a lit rim, never a flat black disc.
+  float spiral = sin(ang * 3.0 + 9.0 * sqrt(max(r, 0.0)) - uTime * 9.0);
+  vec3 heart = mix(vec3(0.10, 0.03, 0.22), vec3(0.42, 0.16, 0.72), smoothstep(0.1, 0.8, spiral) * (0.35 + 0.65 * r));
+  heart += vec3(0.30, 0.22, 0.42) * smoothstep(0.55, 1.0, r) * (0.5 + 0.5 * vLocal.y / max(len, 1e-3));
+  gl_FragColor = vec4(mix(color, heart, shadow), alpha);
 }`;
 
 type VoidUniforms = {

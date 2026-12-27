@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import type { DamageType } from "../data/config.ts";
 import type { Status } from "../sim/types.ts";
-import { makeRuneMaterial } from "./fx-shaders.ts";
+import { makeBubbleMaterial, makeRuneMaterial } from "./fx-shaders.ts";
+import type { BubbleMaterial } from "./fx-shaders.ts";
 import type { ParticlePools, SpawnOptions } from "./fx-particles.ts";
 
 /** Narrow view of a UnitView that StatusFx needs (constructor param). */
@@ -140,7 +141,7 @@ const sharedRootRingGeo = () => {
 };
 
 const sharedDomeGeo = () => {
-  domeGeo ??= new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+  domeGeo ??= new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2);
 
   return domeGeo;
 };
@@ -152,8 +153,8 @@ const sharedDomeRimGeo = () => {
 };
 
 const ICE = new THREE.Color(0x7f_d4_ff);
-const SLOW_TINT_LERP = 0.55;
-const DOME_R = 1.1;
+const SLOW_TINT_LERP = 0.16;
+const DOME_R = 1.35;
 const scratchOpts: SpawnOptions = { life: 0.4, size: 0.3, x: 0, y: 0, z: 0 };
 
 const ONSET = new Map<string, { color: number; n: number; speed: number; size: number }>(
@@ -175,7 +176,7 @@ export class StatusFx {
   private rootRing: THREE.Mesh | null = null;
   private rootMat: THREE.MeshBasicMaterial | null = null;
   private dome: THREE.Mesh | null = null;
-  private domeMat: THREE.MeshBasicMaterial | null = null;
+  private domeMat: BubbleMaterial | null = null;
   private domeRim: THREE.Mesh | null = null;
   private domeRimMat: THREE.MeshBasicMaterial | null = null;
   private rune: THREE.Mesh | null = null;
@@ -208,8 +209,6 @@ export class StatusFx {
   private fHex = false;
   private fTaunt = false;
   private fDot: DamageType | "" = "";
-  private frost: THREE.Mesh | null = null;
-  private frostMat: THREE.MeshBasicMaterial | null = null;
   private nextHexEmit = 0;
   private readonly wasOn = new Set<string>();
 
@@ -246,7 +245,6 @@ export class StatusFx {
     this.tickRoot(now);
 
     this.setSlow(this.fSlow);
-    this.tickFrost(this.fSlow, dt, now);
     this.tickSlow(px, py, pz, now);
 
     this.tickHex(px, py, pz, now);
@@ -302,13 +300,6 @@ export class StatusFx {
       this.runeMat?.dispose();
     }
 
-    if (this.frost) {
-      g.remove(this.frost);
-      this.frostMat?.dispose();
-    }
-
-    this.frost = null;
-    this.frostMat = null;
     this.overhead = null;
     this.rootRing = null;
     this.dome = null;
@@ -474,18 +465,11 @@ export class StatusFx {
       return;
     }
 
-    this.domeMat = new THREE.MeshBasicMaterial({
-      color: 0x9f_d0_ff,
-      depthWrite: false,
-      opacity: 0.18,
-      side: THREE.DoubleSide,
-      transparent: true,
-    });
+    this.domeMat = makeBubbleMaterial(0x7f_c0_ff);
     this.dome = new THREE.Mesh(sharedDomeGeo(), this.domeMat);
     this.dome.position.y = 0.05;
     this.target.group.add(this.dome);
     this.domeRimMat = new THREE.MeshBasicMaterial({
-      blending: THREE.AdditiveBlending,
       color: 0x9f_d0_ff,
       depthWrite: false,
       opacity: 0.5,
@@ -524,14 +508,6 @@ export class StatusFx {
 
     if (this.rune) {
       this.rune.visible = false;
-    }
-
-    if (this.frost) {
-      this.frost.visible = false;
-    }
-
-    if (this.frostMat) {
-      this.frostMat.opacity = 0;
     }
 
     this.runeAlpha = 0;
@@ -599,7 +575,7 @@ export class StatusFx {
           scratchOpts.drag = 0;
           scratchOpts.stretch = true;
           scratchOpts.bright = 1;
-          this.pools.spawn("add", scratchOpts);
+          this.pools.spawn("bit", scratchOpts);
         }
       }
     }
@@ -621,7 +597,7 @@ export class StatusFx {
       scratchOpts.drag = 0;
       scratchOpts.stretch = false;
       scratchOpts.bright = 1;
-      this.pools.spawn("add", scratchOpts);
+      this.pools.spawn("bit", scratchOpts);
     }
   }
 
@@ -651,7 +627,7 @@ export class StatusFx {
         scratchOpts.drag = 0;
         scratchOpts.stretch = false;
         scratchOpts.bright = 1;
-        this.pools.spawn("add", scratchOpts);
+        this.pools.spawn("bit", scratchOpts);
       }
     }
   }
@@ -674,7 +650,7 @@ export class StatusFx {
         scratchOpts.drag = 0;
         scratchOpts.stretch = false;
         scratchOpts.bright = 1;
-        this.pools.spawn("add", scratchOpts);
+        this.pools.spawn("bit", scratchOpts);
       }
     }
   }
@@ -731,11 +707,8 @@ export class StatusFx {
         scratchOpts.drag = 2.5;
         scratchOpts.stretch = false;
         scratchOpts.bright = 1;
-        scratchOpts.alpha = 0.55;
-        this.pools.spawn("normal", scratchOpts);
+        this.pools.spawn("puff", scratchOpts);
       }
-
-      scratchOpts.alpha = 1;
     }
   }
 
@@ -756,7 +729,7 @@ export class StatusFx {
         scratchOpts.drag = 0;
         scratchOpts.stretch = false;
         scratchOpts.bright = 1;
-        this.pools.spawn("add", scratchOpts);
+        this.pools.spawn("bit", scratchOpts);
       }
 
       this.addEmissive(0.015, 0.01, 0.033);
@@ -782,7 +755,7 @@ export class StatusFx {
           scratchOpts.drag = 0;
           scratchOpts.stretch = false;
           scratchOpts.bright = 1;
-          this.pools.spawn("add", scratchOpts);
+          this.pools.spawn("bit", scratchOpts);
         }
       }
 
@@ -809,7 +782,7 @@ export class StatusFx {
       const s = DOME_R * (1.15 - 0.15 * k);
       this.dome.scale.setScalar(s);
       this.domeRim.scale.setScalar(s / DOME_R);
-      this.domeMat.opacity = 0.18;
+      this.domeMat.fade(1);
       this.domeRimMat.opacity = 0.5;
       this.dome.visible = true;
       this.domeRim.visible = true;
@@ -821,7 +794,7 @@ export class StatusFx {
         this.dome.visible = false;
         this.domeRim.visible = false;
       } else {
-        this.domeMat.opacity = 0.18 * (1 - k);
+        this.domeMat.fade(1 - k);
         this.domeRimMat.opacity = 0.5 * (1 - k);
       }
     }
@@ -851,7 +824,7 @@ export class StatusFx {
         scratchOpts.drag = 2.5;
         scratchOpts.stretch = true;
         scratchOpts.bright = 1;
-        this.pools.spawn("add", scratchOpts);
+        this.pools.spawn("bit", scratchOpts);
       }
     }
 
@@ -862,37 +835,6 @@ export class StatusFx {
         this.wasOn.add(s.kind);
       }
     }
-  }
-
-  private tickFrost(on: boolean, dt: number, now: number) {
-    if (!on && !this.frost) {
-      return;
-    }
-
-    if (!this.frost) {
-      this.frostMat = new THREE.MeshBasicMaterial({
-        blending: THREE.AdditiveBlending,
-        color: 0x6f_c8_ee,
-        depthWrite: false,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        transparent: true,
-      });
-      this.frost = new THREE.Mesh(sharedDomeGeo(), this.frostMat);
-      this.frost.scale.set(0.8, 1.45, 0.8);
-      this.frost.position.y = 0.05;
-      this.target.group.add(this.frost);
-    }
-
-    const mat = this.frostMat;
-
-    if (!mat) {
-      return;
-    }
-
-    const want = on ? 0.3 + 0.06 * Math.sin(now * 0.008) : 0;
-    mat.opacity += (want - mat.opacity) * Math.min(1, dt * 9);
-    this.frost.visible = mat.opacity > 0.02;
   }
 
   private setSlow(on: boolean) {

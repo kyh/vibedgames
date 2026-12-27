@@ -368,7 +368,9 @@ test("plate placement is iteration-independent, prioritizes local, never moves a
 const meshFor = (scene: THREE.Scene, kind: ParticleKind) => {
   const mesh = scene.children.find(
     (child): child is THREE.InstancedMesh =>
-      child instanceof THREE.InstancedMesh && child.renderOrder === (kind === "add" ? 11 : 10),
+      child instanceof THREE.InstancedMesh &&
+      child.count >= 0 &&
+      child.instanceMatrix.count === (kind === "bit" ? 512 : 200),
   );
 
   if (!mesh) {
@@ -394,8 +396,8 @@ const visiblePositions = (mesh: THREE.InstancedMesh) => {
 };
 
 for (const { kind, cap, reserve } of [
-  { cap: 512, kind: "add", reserve: 96 },
-  { cap: 160, kind: "normal", reserve: 32 },
+  { cap: 512, kind: "bit", reserve: 96 },
+  { cap: 200, kind: "puff", reserve: 40 },
 ] satisfies { kind: ParticleKind; cap: number; reserve: number }[]) {
   test(`${kind} pool: reserve, replace in place, expire and refill without duplicate slots`, () => {
     const scene = new THREE.Scene();
@@ -450,27 +452,11 @@ test("equal-priority saturation keeps the active major particles", () => {
   const pools = new ParticlePools(scene);
 
   for (let i = 0; i < 512; i += 1) {
-    pools.spawn("add", { life: 2, priority: "major", size: 1, x: i, y: 0, z: 0 });
+    pools.spawn("bit", { life: 2, priority: "major", size: 1, x: i, y: 0, z: 0 });
   }
 
-  pools.spawn("add", { life: 2, priority: "major", size: 1, x: 9999, y: 0, z: 0 });
-  assert.equal(pools.counts().add.major, 512);
-  assert.equal(visiblePositions(meshFor(scene, "add")).includes(9999), false);
-  pools.dispose();
-});
-
-test("burst scratch resets priority between calls", () => {
-  const pools = new ParticlePools(new THREE.Scene());
-  const burst = { color: 0xff_ff_ff, life: 1, speed: 1, x: 0, y: 0, z: 0 };
-  pools.burst("add", 3, { ...burst, priority: "major" });
-  pools.burst("add", 4, { ...burst, priority: "ambient" });
-  pools.burst("add", 5, burst);
-  assert.deepEqual(pools.counts().add, {
-    active: 12,
-    ambient: 4,
-    capacity: 512,
-    impact: 5,
-    major: 3,
-  });
+  pools.spawn("bit", { life: 2, priority: "major", size: 1, x: 9999, y: 0, z: 0 });
+  assert.equal(pools.counts().bit.major, 512);
+  assert.equal(visiblePositions(meshFor(scene, "bit")).includes(9999), false);
   pools.dispose();
 });

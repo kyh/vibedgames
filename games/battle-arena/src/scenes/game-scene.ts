@@ -1,3 +1,4 @@
+import { ITEM_BY_ID } from "../data/items.ts";
 import { abilityReadiness } from "../render/hud-readability.ts";
 import { readPreference } from "../data/preferences.ts";
 import { AbilityGuide } from "../render/ability-guide.ts";
@@ -70,7 +71,7 @@ export interface SceneOpts {
   skipIntro?: boolean;
 }
 
-const SOLO_SEED = 0x1_23_4a_bc;
+const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 type Online =
   | { kind: "offline" }
@@ -234,7 +235,7 @@ export class GameScene {
       this.mirror = new NetMirror(this.net.hostClock);
     } else {
       this.mirror = new NetMirror();
-      this.world = this.createSoloWorld(opts.seed ?? SOLO_SEED);
+      this.world = this.createSoloWorld(opts.seed ?? randomSeed());
 
       if (opts.skipIntro === true) {
         this.introTime = INTRO_S;
@@ -273,7 +274,12 @@ export class GameScene {
               this.rematch();
             },
           }
-        : { kind: "offline" },
+        : {
+            kind: "offline",
+            rematch: () => {
+              this.restartSolo(randomSeed(), 0);
+            },
+          },
     );
     this.hud.setPlateAnchors((id) => this.worldView.plateAnchor(id));
     this.guide = new AbilityGuide((open) => {
@@ -296,7 +302,7 @@ export class GameScene {
 
     this.statusEl = document.createElement("div");
     this.statusEl.style.cssText =
-      "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:800 22px ui-monospace,monospace;color:#9fd0ff;text-shadow:0 2px 6px #000;z-index:9;pointer-events:none";
+      "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:400 28px var(--ba-display);color:#fff;-webkit-text-stroke:8px var(--ba-bark-deep);paint-order:stroke fill;z-index:9;pointer-events:none";
     document.body.append(this.statusEl);
 
     view.startIntro();
@@ -322,9 +328,9 @@ export class GameScene {
     return world;
   }
 
-  /** Playtest hook: a fresh seeded solo match, live at once. Never online —
-   *  a staged world must not be written into a shared room. */
-  restartSolo(seed: number) {
+  /** A fresh seeded solo match, live at once unless `introTime` is 0. Never
+   *  online: a staged world must not be written into a shared room. */
+  restartSolo(seed: number, introTime = INTRO_S) {
     if (this.net) {
       return;
     }
@@ -333,7 +339,7 @@ export class GameScene {
     this.blend.forget();
     this.acc = 0;
     this.takedowns = 0;
-    this.introTime = INTRO_S;
+    this.introTime = introTime;
     this.resetMatchPresentation();
   }
 
@@ -387,12 +393,27 @@ export class GameScene {
     return this.world.phase === "ended" ? "" : "Joining the arena…";
   }
 
+  private victor() {
+    if (this.world.phase !== "ended") {
+      return null;
+    }
+
+    for (const u of this.world.units.values()) {
+      if (u.kind === "hero" && u.team === this.world.winner) {
+        return u;
+      }
+    }
+
+    return null;
+  }
+
   private localUnit() {
     return this.world.units.get(this.localId) ?? null;
   }
 
-  get isGuideOpen() {
-    return this.guide.open;
+  /** A panel is up that Escape closes, so Escape must not pause as well. */
+  get isMenuOpen() {
+    return this.guide.open || this.hud.isShopOpen;
   }
 
   /** `elapsed` is the real time since the last frame (s, main.ts caps it at a
@@ -401,12 +422,7 @@ export class GameScene {
     const frameDt = Math.min(elapsed, MAX_VISUAL_DT);
     this.guide.update(this.localUnit());
     this.controls.update(this.controlsPaused || this.guide.open ? 0 : frameDt);
-    const inspect = this.controls.consumeGuide();
-
-    if (inspect && !this.controlsPaused && !this.guide.open && this.world.phase === "playing") {
-      this.guide.show(this.champId, this.localUnit());
-    }
-
+    this.readMenus();
     this.introTime += frameDt;
 
     if (this.net) {
@@ -438,6 +454,30 @@ export class GameScene {
     this.worldView.sync(this.world, rdt);
     this.statusEl.textContent = this.statusLine(me);
 
+    this.showHud(me, frameDt);
+    this.hints.update(this.world, me);
+    this.driveIntro();
+    this.driveMusic(frameDt, me);
+    this.frameWorld(me, rdt, frameDt);
+    this.view.render();
+    this.blend.restore();
+  }
+
+  private readMenus() {
+    const inspect = this.controls.consumeGuide();
+    const menuOpen = this.hud.isShopOpen || this.world.phase === "ended";
+    this.controls.menuKeys = menuOpen && !this.controlsPaused && !this.guide.open;
+
+    for (const move of this.controls.consumeMenu()) {
+      this.hud.menuStep(move);
+    }
+
+    if (inspect && !this.controlsPaused && !this.guide.open && this.world.phase === "playing") {
+      this.guide.show(this.champId, this.localUnit());
+    }
+  }
+
+  private showHud(me: Unit | null, frameDt: number) {
     if (me) {
       this.hud.update(this.world, me, this.controls.scoreHeld(), frameDt);
       this.fx.audio.setListener(me.x, me.y, this.aimX, this.aimY);
@@ -451,31 +491,37 @@ export class GameScene {
     } else if (this.world.phase === "ended") {
       this.hud.updateUnassigned(this.world, frameDt);
     }
+  }
 
-    this.hints.update(this.world, me);
-    this.driveIntro();
-    this.driveMusic(frameDt, me);
-    const cx = me ? me.x : 0;
-    const cy = me ? me.y : 0;
-    this.view.follow(
-      cx,
-      cy,
-      this.aimX,
-      this.aimY,
-      this.controls.aimPitch(),
-      rdt,
-      terrainHeight(cx, cy),
-    );
-    this.view.tickAura(this.world.gameTime);
+  private frameWorld(me: Unit | null, rdt: number, frameDt: number) {
+    const star = this.victor() ?? me;
+    const cx = star?.x ?? 0;
+    const cy = star?.y ?? 0;
+
+    if (this.world.phase === "ended" && star) {
+      this.worldView.victorId = star.id;
+      this.view.salute(star, frameDt);
+    } else {
+      this.worldView.victorId = "";
+      this.view.follow(
+        cx,
+        cy,
+        this.aimX,
+        this.aimY,
+        this.controls.aimPitch(),
+        rdt,
+        terrainHeight(cx, cy),
+      );
+    }
+
+    this.view.tickAura(this.introTime);
     this.environment.setLocalPos(cx, cy);
 
     if (me) {
       this.environment.setHomeSlot(me.slot);
     }
 
-    this.environment.update(this.world.gameTime);
-    this.view.render();
-    this.blend.restore();
+    this.environment.update(this.introTime, this.view.camera);
   }
 
   private tickLocal(elapsed: number, frameDt: number) {
@@ -681,6 +727,7 @@ export class GameScene {
       return;
     }
 
+    touch.setShopNear(this.canShop());
     const def = CHAMP_BY_ID[me.champId];
 
     if (!def) {
@@ -1171,7 +1218,11 @@ export class GameScene {
   }
 
   private readItems(me: Unit, host: boolean, castPoint: Vec2) {
-    for (const slot of [...this.controls.consumeItems(), ...this.hud.consumeItemTaps()]) {
+    const active = me.items.flatMap((id, slot) => (ITEM_BY_ID[id]?.active ? [slot] : []));
+
+    const byPad = this.controls.consumePadItems().flatMap((n) => active[n] ?? []);
+
+    for (const slot of [...this.controls.consumeItems(), ...byPad, ...this.hud.consumeItemTaps()]) {
       if (host) {
         activateItem(this.world, me, slot, castPoint);
       } else {
@@ -1344,6 +1395,7 @@ export class GameScene {
     this.hud.resetMatch(this.world, this.localUnit());
     this.hints.resetMatch();
     this.resetMusicDriver();
+    this.view.endSalute();
     this.aimInit = false;
     this.boundChamp = "";
 
@@ -1370,6 +1422,7 @@ export class GameScene {
     this.controls.consumeJump();
     this.controls.consumeDash();
     this.controls.consumeItems();
+    this.controls.consumePadItems();
     this.controls.consumeBuy();
     this.touch?.consumeAbilities();
     this.touch?.consumeJumpAttack();

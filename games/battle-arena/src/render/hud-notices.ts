@@ -1,4 +1,4 @@
-import { attackIcon, champSigil } from "../data/icons.ts";
+import { attackIcon, portrait } from "../data/icons.ts";
 import type { Unit, World } from "../sim/types.ts";
 import type { Fx } from "./fx.ts";
 
@@ -66,7 +66,7 @@ const feedSigil = (u: Unit | undefined) => {
 
   const img = document.createElement("img");
   img.className = "ba-ks";
-  img.src = champSigil(u.champId);
+  img.src = portrait(u.champId);
   img.alt = "";
 
   return img;

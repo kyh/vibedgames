@@ -3,8 +3,13 @@ import { castAbility } from "../src/sim/abilities.ts";
 import { strikeMs, castStrikeMs, swingClip } from "../src/data/clip-timing.ts";
 import { attackIntervalMs } from "../src/data/config.ts";
 import { CAMPS } from "../src/data/map.ts";
-import { PLATEAU_H, PLATEAU_R, STAIR_RUN, groundHeight, onPlateau } from "../src/sim/elevation.ts";
+import { floorAt, resetTiles, terrainHeight } from "../src/data/terrain.ts";
+import { HILL_H, isHill } from "../src/data/tiles.ts";
+import { heading } from "../src/sim/walk.ts";
+import { openField } from "./open-field.mts";
 import type { FxEvent, Unit, World } from "../src/sim/types.ts";
+
+openField();
 
 let pass = 0;
 let fail = 0;
@@ -395,72 +400,70 @@ const runUntil = (w: World, fxLog: FxEvent[], pred: () => boolean, maxMs = 4000)
   check("second swing is normal damage", hp1 - b.hp < 55, `dealt=${(hp1 - b.hp).toFixed(0)}`);
 }
 
-const walk = (w: World, u: Unit, mx: number, my: number, ms: number) => {
+const walkTo = (w: World, u: Unit, x: number, y: number, ms: number) => {
   const until = w.now + ms;
-  let everOn = false;
-  let everOff = false;
 
-  while (w.now < until) {
-    u.moveX = mx;
-    u.moveY = my;
+  while (w.now < until && Math.hypot(u.x - x, u.y - y) > 1.5) {
+    const h = heading(u.x, u.y, x, y, u.radius);
+    u.moveX = h.x;
+    u.moveY = h.y;
     step(w);
-
-    if (onPlateau(u.x, u.y)) {
-      everOn = true;
-    } else {
-      everOff = true;
-    }
   }
 
-  return { everOff, everOn };
+  return Math.hypot(u.x - x, u.y - y) <= 1.5;
 };
 
+resetTiles();
+
 {
-  let escaped = 0;
-
-  for (let k = 0; k < 12; k += 1) {
-    const a2 = (k / 12) * Math.PI * 2;
-    const { w, a } = setup("knight", "ranger", 30);
-    a.x = 0;
-    a.y = 0;
-
-    if (walk(w, a, Math.cos(a2), Math.sin(a2), 6000).everOff) {
-      escaped += 1;
-    }
-  }
-
-  check("every heading off the throne finds a stair", escaped === 12, `${escaped}/12`);
-
+  let left = 0;
   let climbed = 0;
 
   for (let k = 0; k < 12; k += 1) {
     const a2 = (k / 12) * Math.PI * 2;
     const { w, a } = setup("knight", "ranger", 30);
-    a.x = Math.cos(a2) * 18;
-    a.y = Math.sin(a2) * 18;
+    a.x = Math.cos(a2) * 24;
+    a.y = Math.sin(a2) * 24;
 
-    if (walk(w, a, -Math.cos(a2), -Math.sin(a2), 6000).everOn) {
+    if (walkTo(w, a, 0, 8, 15_000) && isHill(floorAt(a.x, a.y))) {
       climbed += 1;
+    }
+
+    if (walkTo(w, a, Math.cos(a2) * 24, Math.sin(a2) * 24, 15_000)) {
+      left += 1;
     }
   }
 
-  check("every heading into the throne finds a stair", climbed === 12, `${climbed}/12`);
+  check("every side of the moat finds a way up to the throne", climbed === 12, `${climbed}/12`);
+  check("the throne hill finds a way down to every side", left === 12, `${left}/12`);
 
   let worst = 0;
-  const stair = Math.PI / 4;
 
-  for (let r = PLATEAU_R + STAIR_RUN; r > PLATEAU_R - 1; r -= 0.1) {
-    const h1 = groundHeight(Math.cos(stair) * r, Math.sin(stair) * r);
-    const h2 = groundHeight(Math.cos(stair) * (r - 0.1), Math.sin(stair) * (r - 0.1));
-    worst = Math.max(worst, Math.abs(h2 - h1));
+  for (let x = 12.05; x < 15.7; x += 0.1) {
+    worst = Math.max(worst, Math.abs(terrainHeight(x + 0.1, 7) - terrainHeight(x, 7)));
   }
 
-  check("stairs ramp, never teleport", worst < 0.12, `max lift ${worst.toFixed(3)}u per 0.1u`);
+  check("ramps climb, never teleport", worst < 0.12, `max lift ${worst.toFixed(3)}u per 0.1u`);
+
+  const { w, a } = setup("knight", "ranger", 30);
+  a.x = 14.5;
+  a.y = 0;
+  const until = w.now + 1500;
+
+  while (w.now < until) {
+    a.moveX = -1;
+    a.moveY = 0;
+    step(w);
+  }
+
   check(
-    "the plateau top is a real level",
-    groundHeight(0, 0) === PLATEAU_H && groundHeight(20, 0) === 0,
+    "a cliff stops you",
+    a.x > 12 && terrainHeight(0, 8) > HILL_H && terrainHeight(20, 0) < 0,
+    `x=${a.x.toFixed(2)}`,
   );
 }
+
+openField();
 
 for (const [champ, shots] of [
   ["ranger", 9],

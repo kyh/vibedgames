@@ -5,6 +5,10 @@ import { isMesh } from "./mesh.ts";
 
 const loader = new GLTFLoader();
 
+/** Phones bake the forest's shadow once, so a hero there keeps only its blob. */
+export const LIVE_SHADOWS =
+  !("matchMedia" in window) || !window.matchMedia("(pointer:coarse)").matches;
+
 const loadGltf = async (url: string) => {
   try {
     return await loader.loadAsync(url);
@@ -19,7 +23,7 @@ export class ModelLibrary {
 
   /** Load a character/prop GLB or gltf (no clips). `matte` kills the glossy
    *  KayKit default (roughness ~0.45 + full IBL = plastic sheen); `tint`
-   *  multiplies the atlas (the dungeon pack's pale mortar swatch reads as
+   *  multiplies the atlas (the prop kit's pale mortar swatch reads as
    *  glowing seams without a warm-dark grade). */
   async loadCharacter(name: string, url: string, opts?: { matte?: boolean; tint?: number }) {
     const gltf = await loadGltf(url);
@@ -48,7 +52,7 @@ export class ModelLibrary {
       }
 
       if (isMesh(o)) {
-        o.castShadow = false;
+        o.castShadow = LIVE_SHADOWS;
         o.receiveShadow = true;
         const geo = o.geometry;
 

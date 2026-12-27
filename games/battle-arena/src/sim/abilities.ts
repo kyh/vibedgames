@@ -5,7 +5,15 @@ import { HOP_HEIGHT } from "../data/config.ts";
 import { ITEM_BY_ID } from "../data/items.ts";
 import { angleDelta, angleOf, dist, norm } from "./math.ts";
 import { clampToArena, resolveObstacles } from "../data/map.ts";
-import { addStatus, cleanseDisables, isDisabled, isSilenced, isUntargetable } from "./stats.ts";
+import { standAt } from "./walk.ts";
+import {
+  addStatus,
+  cleanseDisables,
+  isDisabled,
+  isRooted,
+  isSilenced,
+  isUntargetable,
+} from "./stats.ts";
 import { applyKnockback, dealDamage, isEnemy, spawnProjectile } from "./combat.ts";
 import { abilityRegions } from "./hit-shapes.ts";
 import type { HitRegion } from "./hit-shapes.ts";
@@ -704,6 +712,13 @@ const dispatchEffect = (
   }
 };
 
+const blinkSpot = (u: Unit, dir: { x: number; y: number }, range: number) => {
+  const dest = clampToArena(u.x + dir.x * range, u.y + dir.y * range, u.radius);
+  const clear = resolveObstacles(dest.x, dest.y, u.radius);
+
+  return standAt(clear.x, clear.y, u.radius);
+};
+
 const castMotion = (
   w: World,
   c: Unit,
@@ -718,8 +733,7 @@ const castMotion = (
       startDash(c, dir, v("speed"), def.castRange, w);
     } else {
       const range = v("range");
-      const dest = clampToArena(c.x + dir.x * range, c.y + dir.y * range, c.radius);
-      const safe = resolveObstacles(dest.x, dest.y, c.radius);
+      const safe = blinkSpot(c, dir, range);
       w.fx.push({ t: "blink", tx: safe.x, ty: safe.y, x: c.x, y: c.y });
       c.x = safe.x;
       c.y = safe.y;
@@ -792,6 +806,10 @@ export const castableDef = (w: World, caster: Unit, key: AbilityKey) => {
   const slot = caster.abilities[key];
 
   if (!def || slot.rank < 1 || isSilenced(caster) || w.now < slot.readyAt) {
+    return null;
+  }
+
+  if ((key === "DASH" || key === "JUMP") && isRooted(caster)) {
     return null;
   }
 
@@ -1184,7 +1202,7 @@ const applyEffectStrike = (w: World, c: Unit, s: PendingStrike, def: AbilityDef,
           dirY: Math.sin(a),
           dtype: "physical",
           kind: "arrow",
-          radius: 1,
+          radius: 0,
           range: def.castRange,
           speed: 28,
         });
@@ -1499,8 +1517,7 @@ export const activateItem = (
     case "blink": {
       const dir = norm(u.aimX, u.aimY);
       const range = a.range ?? 9;
-      const dest = clampToArena(u.x + dir.x * range, u.y + dir.y * range, u.radius);
-      const safe = resolveObstacles(dest.x, dest.y, u.radius);
+      const safe = blinkSpot(u, dir, range);
       w.fx.push({ t: "blink", tx: safe.x, ty: safe.y, x: u.x, y: u.y });
       u.x = safe.x;
       u.y = safe.y;

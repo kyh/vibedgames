@@ -1,6 +1,6 @@
 # Battle Arena
 
-3D online PvP action-RPG (Three.js): pick a champion, fight bots or other players in a hexagonal dungeon hall. Deployed at `battle-arena.vibedgames.com`.
+3D online PvP action-RPG (Three.js): pick a champion, fight five bots or other players for the throne in a forest of rivers, bridges and hills. The rules follow Overthrow: six players, first to 20 kills, coins thrown from the middle, item drops on the sides. Skeleton camps and two golem glades pay gold in between. The look is written down in [`art/LOOK.md`](art/LOOK.md). Deployed at `battle-arena.vibedgames.com`.
 
 ## Develop
 

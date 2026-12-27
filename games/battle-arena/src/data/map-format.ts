@@ -1,6 +1,8 @@
 import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
 import type { JsonValue } from "./json.ts";
 import { clampToArena } from "./map.ts";
+import { FLOOR_TYPES, GRID_N, tileCenter, tileCoord } from "./tiles.ts";
+import type { FloorType } from "./tiles.ts";
 
 /** Render-only prop placement (mirrors decor.ts's Decor shape). */
 export interface MapProp {
@@ -15,9 +17,9 @@ export interface MapProp {
   h?: number;
 }
 
-/** Circle collider the sim resolves against. `model` is a render hint — the
- *  editor only emits it for "wall_run" (rendered as continuous wall segments);
- *  hand-authored maps may name any loaded prop to render at the collider. */
+/** Circle collider the sim resolves against. `model` is a render hint: "post"
+ *  and "stone" are drawn in the forest's own stone, any other name is a loaded
+ *  prop planted at the collider. */
 export interface MapCollider {
   x: number;
   y: number;
@@ -26,14 +28,8 @@ export interface MapCollider {
   model?: string;
 }
 
-/** The four floor-tile bands the arena floor is built from. */
-export const FLOOR_TYPES = ["flag", "worn", "dirt", "grate"] as const;
-
-export type FloorType = (typeof FLOOR_TYPES)[number];
-
-/** One painted floor cell: (x, y) is the cell center on the 4u tile grid
- *  (multiples of 4, sim plane), `t` the tile band. Cells not listed keep the
- *  procedural floor. */
+/** One repainted tile: (x, y) is the tile's center (sim plane), `t` what it
+ *  becomes. Tiles not listed keep the default forest. */
 export interface MapFloorCell {
   x: number;
   y: number;
@@ -50,59 +46,32 @@ export interface MapData {
 /** The editor's offline-draft slot (read at boot for ?auto quick-starts). */
 export const MAP_STORAGE_KEY = "ba-map";
 
-/** KayKit Dungeon pieces registered in the ModelLibrary at boot (main.ts loads
- *  each from ./models/dungeon/{name}.gltf). Lives here — not main.ts — so the
+/** KayKit pieces registered in the ModelLibrary at boot (main.ts loads each
+ *  from ./models/kit/{name}.gltf). Lives here — not main.ts — so the
  *  editor's palette can import the vocabulary without pulling in the boot
  *  module's side effects. */
-export const DUNGEON_MODELS = [
-  "floor_tile_large",
-  "wall",
-  "pillar",
-  "pillar_decorated",
-  "column",
+export const KIT_MODELS = [
   "torch_lit",
   "crate_large",
+  "crates_stacked",
   "barrel_large",
+  "keg",
+  "keg_decorated",
   "banner_red",
-  "banner_blue",
-  "floor_foundation_allsides",
-  "floor_foundation_corner",
-  "stairs",
-  "wall_corner",
-  "wall_broken",
-  "wall_gated",
-  "wall_pillar",
-  "stairs_wide",
-  "floor_tile_large_rocks",
-  "floor_tile_big_grate",
-  "floor_dirt_large",
-  "floor_tile_small_weeds_A",
-  "rubble_half",
-  "rocks",
-  "rocks_small",
-  "rocks_gold",
+  "chest",
   "chest_gold",
   "chest_large_gold",
   "chest_mimic",
-  "chest",
   "coin_stack_small",
   "coin_stack_medium",
-  "keg",
-  "keg_decorated",
-  "crates_stacked",
-  "trunk_large_A",
-  "post",
-  "candle_triple",
+  "rocks_gold",
   "sword_shield_broken",
-  "scaffold_frame_small",
   "bucket_pickaxes",
-  "banner_thin_yellow",
-  "banner_white",
 ];
 
-/** Everything the editor palette can place (dungeon set + standalone props). */
+/** Everything the editor palette can place. */
 export const PLACEABLE_MODELS: string[] = [
-  ...DUNGEON_MODELS,
+  ...KIT_MODELS,
   "vampire_throne",
   "paladin_statue",
   "mushroom",
@@ -110,7 +79,7 @@ export const PLACEABLE_MODELS: string[] = [
 
 const MAX_PROPS = 2000;
 const MAX_COLLIDERS = 512;
-const MAX_FLOOR_CELLS = 4096;
+const MAX_FLOOR_CELLS = GRID_N * GRID_N;
 const POS_MARGIN = -3;
 
 const clampNum = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -201,8 +170,6 @@ const parseCollider = (v: JsonValue) => {
 
 const isFloorType = (v: JsonValue | undefined): v is FloorType => FLOOR_TYPES.some((t) => t === v);
 
-const snapCell = (v: number) => Math.round(v / 4) * 4;
-
 const parseFloorCell = (v: JsonValue) => {
   if (!isJsonObject(v)) {
     return null;
@@ -214,15 +181,15 @@ const parseFloorCell = (v: JsonValue) => {
 
   return {
     t: v.t,
-    x: snapCell(clampNum(v.x, -200, 200)),
-    y: snapCell(clampNum(v.y, -200, 200)),
+    x: tileCenter(tileCoord(v.x)),
+    y: tileCenter(tileCoord(v.y)),
   };
 };
 
 /** Boundary parser: unknown JSON → MapData or null (never throws). Validates
  *  types, clamps numeric ranges, and clamps positions into the hex (+apron).
  *  Strict per-entry — one malformed prop rejects the whole map, so a bad file
- *  falls back to the procedural arena instead of half-loading. */
+ *  falls back to the default forest instead of half-loading. */
 export const parseMapData = (raw: JsonValue) => {
   if (!isJsonObject(raw)) {
     return null;

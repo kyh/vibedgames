@@ -712,6 +712,12 @@ importers:
 
   games/battle-arena:
     dependencies:
+      '@fontsource/nunito':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/titan-one':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@repo/embed':
         specifier: workspace:*
         version: link:../../packages/embed
@@ -2321,11 +2327,17 @@ packages:
   '@fontsource/bangers@5.3.1':
     resolution: {integrity: sha512-L1n8Io4bVm2JwEMvjq3wjlkR40faOhC1/LH7A/3aIKVG8+6j/ynoCKjIoWN8riIP2cHdi4oMZ0Z8nvMD/AWIkg==}
 
+  '@fontsource/nunito@6.0.0':
+    resolution: {integrity: sha512-vGan0V7Bano5Y2F2/E/y7PVx509Mst2ab6KVZlI15v29nPk6tfEHGqwtH6Vhse+s74hiDOVsG0JY7SpiXm0XqQ==}
+
   '@fontsource/russo-one@5.3.1':
     resolution: {integrity: sha512-+KMKhGlKfnsNmiFoF8gldTDI4PznXH96uWWFwBQ3NeCQNefTkGzKd9OB9Q+Cy23fNaTx5qCJh0UkVv1cV32BIw==}
 
   '@fontsource/silkscreen@5.3.1':
     resolution: {integrity: sha512-NsQhXTDd00V2kmK4QdQs5SQBg6zM2aUM67yp5V2fBAiE95yYO5yR7WMJj7rC/N5tyCesZdzJBzWvcQcgvxFGXw==}
+
+  '@fontsource/titan-one@6.0.0':
+    resolution: {integrity: sha512-tzoF1DjHuu8H+Gt4SNEk7HlYPjfqxv63Ot+dj6lTebNhmKILOZipOw8mKjEasnC+3eMlG7DuN7aD7ghREOExaw==}
 
   '@gltf-transform/core@4.5.1':
     resolution: {integrity: sha512-OWgBYssKHKoXMIrMb2N20jXqWRnMP9HdtcTFQBEAJtz4P+OOxx5fozl5eAeK7nktIs5uDE/lu4NbkE5VCZaR9g==}
@@ -7512,9 +7524,13 @@ snapshots:
 
   '@fontsource/bangers@5.3.1': {}
 
+  '@fontsource/nunito@6.0.0': {}
+
   '@fontsource/russo-one@5.3.1': {}
 
   '@fontsource/silkscreen@5.3.1': {}
+
+  '@fontsource/titan-one@6.0.0': {}
 
   '@gltf-transform/core@4.5.1':
     dependencies:

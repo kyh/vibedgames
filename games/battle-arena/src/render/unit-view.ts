@@ -5,6 +5,7 @@ import { HOP_HEIGHT, JUMP_MS } from "../data/config.ts";
 import type { DamageType } from "../data/config.ts";
 import type { Unit } from "../sim/types.ts";
 import { effectiveAttackSpeed } from "../sim/stats.ts";
+import { LIVE_SHADOWS } from "./models.ts";
 import type { ModelLibrary } from "./models.ts";
 import { AnimatedCharacter } from "./animated-character.ts";
 import { WeaponTrail } from "./weapon-trail.ts";
@@ -12,8 +13,8 @@ import type { TrailOverride } from "./weapon-trail.ts";
 import { terrainHeight } from "../data/terrain.ts";
 import { CHAMP_FX } from "./fx.ts";
 import type { Fx } from "./fx.ts";
-import { applyDissolve } from "./dissolve.ts";
-import type { DissolveHandle } from "./dissolve.ts";
+import { clothOf, paintBody } from "./body-paint.ts";
+import type { BodyPaint } from "./body-paint.ts";
 import { StatusFx } from "./status-fx.ts";
 import type { PlateAnchor } from "./hud-readability.ts";
 import { LOCAL_COLOR } from "./palette.ts";
@@ -22,7 +23,7 @@ import type { AnimationEvent } from "./animation-events.ts";
 import { cloneMats, disposeMat } from "./instance-mats.ts";
 
 const TRAIL_OVERRIDE = new Map<string, TrailOverride>([
-  ["paladin_hammer", { axis: "y", base: 0.48, opacity: 0.62, tip: 1.15 }],
+  ["paladin_hammer", { axis: "y", base: 0.48, tip: 1.15 }],
   ["sword_2handed", { axis: "y", base: 0.34, tip: 1.05 }],
 ]);
 
@@ -66,6 +67,16 @@ const JUMP_START_MS = 340;
 const JUMP_LAND_MS = 340;
 const GOLD = new THREE.Color(0xff_d2_4a);
 
+const FLASH_WHITE = new THREE.Color(0xff_ff_ff);
+const FLASH_RED = new THREE.Color(0xff_3a_34);
+const FLASH_WHITE_MS = 55;
+const FLASH_MS = 150;
+const FLASH_GAP_MS = 380;
+const BIG_FLASH = 0.38;
+const BODY_FLASH = 0.72;
+const CORPSE_MS = 620;
+const CORPSE_SHRINK_MS = 220;
+
 const jumpPhaseAt: (remain: number, elapsed: number) => "land" | "start" | "idle" = (
   remain,
   elapsed,
@@ -76,6 +87,12 @@ const jumpPhaseAt: (remain: number, elapsed: number) => "land" | "start" | "idle
 
   return elapsed < JUMP_START_MS ? "start" : "idle";
 };
+
+export interface ViewMoment {
+  spinning: boolean;
+  /** Set for the match winner. */
+  cheers: boolean;
+}
 
 export interface ViewDef {
   id: string;
@@ -171,6 +188,9 @@ export class UnitView {
   private readonly actionEvents = new AnimationEvents();
   private lastHitShown = -1;
   private lastFlinchAt = -1;
+  private flashAt = -9999;
+  private corpseGone = false;
+  private cheerT = 0;
   private jumpPhase = "";
   private oneShotUntil = 0;
   private deadAt = -1;
@@ -183,7 +203,8 @@ export class UnitView {
   private readonly weaponMats: THREE.MeshStandardMaterial[] = [];
   private readonly trails: WeaponTrail[] = [];
   private readonly blob: THREE.Mesh;
-  private readonly dissolve: DissolveHandle;
+  private readonly paint: BodyPaint;
+  private readonly weaponPaint: BodyPaint;
   private statusFx: StatusFx | null = null;
   private prevHop = 0;
   private squash = 0;
@@ -229,8 +250,7 @@ export class UnitView {
     const bodyBounds = new THREE.Box3().setFromObject(this.char.root);
     this.plateHeight = Math.max(0.8, Number.isFinite(bodyBounds.max.y) ? bodyBounds.max.y : 1.4);
 
-    const tint = new THREE.Color(isLocal ? LOCAL_COLOR : color);
-    this.mats = cloneMats(this.char.root, tint);
+    this.mats = cloneMats(this.char.root);
 
     const melee = def.attackType === "melee";
 
@@ -253,8 +273,12 @@ export class UnitView {
     }
 
     const ringColor = isLocal ? LOCAL_COLOR : color;
-    this.dissolve = applyDissolve(this.mats);
-    this.dissolve.setEdge(isCreep ? 0xcf_d8_e0 : ringColor);
+    this.paint = paintBody(this.mats, {
+      cloth: clothOf(this.char.root),
+      color: ringColor,
+      fades: isCreep,
+    });
+    this.weaponPaint = paintBody(this.weaponMats, { fades: isCreep });
 
     const innerR = (isLocal ? 1.15 : 0.7) * this.baseScale;
     const outerR = (isLocal ? 1.35 : 0.95) * this.baseScale;
@@ -277,7 +301,7 @@ export class UnitView {
         color: 0x00_00_00,
         depthWrite: false,
         map: blobTex(),
-        opacity: 0.42,
+        opacity: LIVE_SHADOWS ? 0.24 : 0.42,
         transparent: true,
       }),
     );
@@ -296,7 +320,7 @@ export class UnitView {
 
     if (this.char.attach(w, bone)) {
       this.weapons.push(w);
-      this.weaponMats.push(...cloneMats(w, null));
+      this.weaponMats.push(...cloneMats(w));
 
       if (trail) {
         this.trails.push(trail);
@@ -315,8 +339,8 @@ export class UnitView {
     );
   }
 
-  update(u: Unit, now: number, dt: number, fx: Fx | null, opts: { spinning: boolean }) {
-    const { spinning } = opts;
+  update(u: Unit, now: number, dt: number, fx: Fx | null, opts: ViewMoment) {
+    const { cheers, spinning } = opts;
     const respawned = u.alive && !this.wasAlive;
     const jumped = (u.x - this.group.position.x) ** 2 + (u.y - this.group.position.z) ** 2 > 36;
 
@@ -330,7 +354,7 @@ export class UnitView {
     this.wasAlive = u.alive;
 
     if (!u.alive) {
-      this.updateDead(u, now, dt, fx, groundY);
+      this.updateDead(u, now, dt, fx);
 
       return;
     }
@@ -341,7 +365,13 @@ export class UnitView {
 
     this.playEventOneShots(u, now, fx);
     this.playHitFlinch(u, now, spinning, respawned || jumped);
-    this.playBaseClip(u, now, spinning);
+
+    if (cheers) {
+      this.cheer(dt);
+    } else {
+      this.playBaseClip(u, now, spinning);
+    }
+
     this.char.update(dt);
     this.updateTrails(dt);
 
@@ -370,10 +400,19 @@ export class UnitView {
   }
 
   private updateHitGlow(u: Unit, now: number) {
-    const flash = Math.max(0, 1 - (now - u.lastHitAt) / 110);
+    if (u.lastHitAt > 0 && u.lastHitAt - this.flashAt > FLASH_GAP_MS) {
+      this.flashAt = u.lastHitAt;
+    }
+
+    const since = now - this.flashAt;
+    const color = since < FLASH_WHITE_MS ? FLASH_WHITE : FLASH_RED;
+    const fade = since < FLASH_MS ? 1 - Math.max(0, since / FLASH_MS - 0.6) * 2.5 : 0;
+    const amount = fade * (this.def.rig === "large" && this.isCreep ? BIG_FLASH : BODY_FLASH);
+    this.paint.flash(color, amount);
+    this.weaponPaint.flash(color, amount);
 
     for (const m of this.mats) {
-      m.emissive.setRGB(flash, flash * 0.85, flash * 0.7);
+      m.emissive.setRGB(0, 0, 0);
     }
 
     const glint = u.pendingAttack ? 0.35 : 0;
@@ -435,7 +474,7 @@ export class UnitView {
     );
   }
 
-  private updateDead(u: Unit, now: number, dt: number, fx: Fx | null, groundY: number) {
+  private updateDead(u: Unit, now: number, dt: number, fx: Fx | null) {
     this.recoilZ = 0;
     this.recoilX = 0;
     this.pose.position.set(0, 0, 0);
@@ -454,21 +493,13 @@ export class UnitView {
     }
 
     this.ring.visible = false;
-    const k = Math.min(1, (now - this.deadAt) / 600);
+    const left = 1 - Math.max(0, now - this.deadAt - CORPSE_MS) / CORPSE_SHRINK_MS;
+    this.pose.scale.setScalar(Math.max(0.001, Math.min(1, left)));
 
-    if (this.isCreep) {
-      this.dissolve.set(k);
-      this.group.position.y = groundY - 0.4 * k;
-    } else {
-      this.dissolve.set(0.55 * k);
-      const op = 1 - k * 0.82;
-      const glow = (1 - k) * 0.25;
-
-      for (const m of this.mats) {
-        m.transparent = true;
-        m.opacity = op;
-        m.emissive.setRGB(glow * 0.5, glow * 0.6, glow);
-      }
+    if (left <= 0 && !this.corpseGone) {
+      this.corpseGone = true;
+      this.pose.visible = false;
+      fx?.poof(u.x, 0.35, u.y, 7, { size: 1.1, speed: 2.4 });
     }
 
     this.statusFx?.update(u, dt, now);
@@ -478,13 +509,9 @@ export class UnitView {
 
   private revive() {
     if (this.deadShown) {
-      this.dissolve.set(0);
-
-      for (const m of this.mats) {
-        m.opacity = 1;
-        m.transparent = false;
-        m.emissive.setRGB(0, 0, 0);
-      }
+      this.corpseGone = false;
+      this.pose.visible = true;
+      this.pose.scale.setScalar(1);
     }
 
     this.deadShown = false;
@@ -629,6 +656,12 @@ export class UnitView {
     } else {
       ch.play(locomotion(u, this.def.twoHanded ?? false), { fade: 0.16 });
     }
+  }
+
+  private cheer(dt: number) {
+    this.char.play("Skeletons_Taunt", { fade: 0.15 });
+    this.cheerT += dt;
+    this.pose.position.set(0, Math.max(0, Math.sin(this.cheerT * 6.5)) * 0.32, 0);
   }
 
   private playJumpPhase(u: Unit, now: number) {

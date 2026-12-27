@@ -1,3 +1,4 @@
+import { pauseGame } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
 import type { AbilityKey } from "../sim/types.ts";
 
@@ -27,6 +28,27 @@ const ITEM_BY_CODE = new Map<string, number>([
   ["Digit0", 5],
 ]);
 
+export type MenuStep = "left" | "right" | "up" | "down" | "confirm";
+
+const MENU_STEP = new Map<string, MenuStep>([
+  ["ArrowDown", "down"],
+  ["ArrowLeft", "left"],
+  ["ArrowRight", "right"],
+  ["ArrowUp", "up"],
+  ["Enter", "confirm"],
+  ["NumpadEnter", "confirm"],
+]);
+
+const PAD_MENU_STEP = [
+  ["a", "confirm"],
+  ["down", "down"],
+  ["left", "left"],
+  ["right", "right"],
+  ["up", "up"],
+] as const;
+
+const PAD_ITEM = ["up", "right", "down", "left"] as const;
+
 const swallowEvent = (e: Event) => {
   e.preventDefault();
 };
@@ -35,6 +57,7 @@ export class Controls {
   private readonly keys = new Set<string>();
   private abilityQueue: AbilityKey[] = [];
   private itemQueue: number[] = [];
+  private menuQueue: MenuStep[] = [];
   private buyPressed = false;
   private guidePressed = false;
   private jumpPressed = false;
@@ -49,6 +72,12 @@ export class Controls {
   private padStrafe = 0;
   private padAttack = false;
   private uiMode = false;
+
+  /** True while an in-match menu takes the arrow keys, Enter and the D-pad. */
+  menuKeys = false;
+
+  private padItems: number[] = [];
+  private byMouse = window.matchMedia("(pointer: fine)").matches;
 
   private readonly canvas: HTMLElement;
   private readonly absoluteAim: boolean;
@@ -66,6 +95,8 @@ export class Controls {
     this.canvas.addEventListener("mousedown", this.onMouseDown);
     window.addEventListener("mouseup", this.onMouseUp);
     window.addEventListener("blur", this.onBlur);
+    window.addEventListener("pointerdown", this.onPointerDown, { capture: true });
+    document.addEventListener("pointerlockchange", this.onLockChange);
     window.addEventListener("contextmenu", swallowEvent);
   }
 
@@ -78,7 +109,7 @@ export class Controls {
    *  (e.g. not a trusted gesture, or an embedded document) — swallow both the
    *  sync throw and the async rejection so it never surfaces as an error. */
   lockPointer() {
-    if (this.locked || this.uiMode) {
+    if (this.locked || this.uiMode || !this.byMouse) {
       return;
     }
 
@@ -173,6 +204,26 @@ export class Controls {
       }
     }
 
+    if (this.menuKeys) {
+      this.readMenuPad();
+    } else {
+      this.readActionPad();
+    }
+  }
+
+  private readMenuPad() {
+    for (const [button, step] of PAD_MENU_STEP) {
+      if (this.pad.justPressed(button)) {
+        this.menuQueue.push(step);
+      }
+    }
+
+    if (this.pad.justPressed("b") || this.pad.justPressed("select")) {
+      this.buyPressed = true;
+    }
+  }
+
+  private readActionPad() {
     if (this.pad.justPressed("a")) {
       this.jumpPressed = true;
     }
@@ -201,17 +252,45 @@ export class Controls {
       this.buyPressed = true;
     }
 
+    for (const [n, button] of PAD_ITEM.entries()) {
+      if (this.pad.justPressed(button)) {
+        this.padItems.push(n);
+      }
+    }
+
+    if (this.pad.justPressed("start")) {
+      pauseGame();
+    }
+
     if (this.pad.justPressed("ls")) {
       this.guidePressed = true;
     }
   }
 
   private readonly onKeyDown = (e: KeyboardEvent) => {
+    const { code } = e;
+
+    if (this.menuKeys) {
+      const step = MENU_STEP.get(code);
+
+      if (code === "Escape") {
+        this.buyPressed = true;
+
+        return;
+      }
+
+      if (step) {
+        e.preventDefault();
+        this.menuQueue.push(step);
+
+        return;
+      }
+    }
+
     if (e.repeat) {
       return;
     }
 
-    const { code } = e;
     this.keys.add(code);
     this.hadInput = true;
     const ability = ABILITY_BY_CODE.get(code);
@@ -230,8 +309,18 @@ export class Controls {
       e.preventDefault();
     } else if (code === "ShiftLeft" || code === "ShiftRight") {
       this.dashPressed = true;
-    } else if (code === "Tab") {
+    } else if (code === "Tab" && !this.uiMode) {
       e.preventDefault();
+    }
+  };
+
+  private readonly onPointerDown = (e: PointerEvent) => {
+    this.byMouse = e.pointerType === "mouse";
+  };
+
+  private readonly onLockChange = () => {
+    if (!this.locked && !this.uiMode) {
+      pauseGame();
     }
   };
 
@@ -361,6 +450,22 @@ export class Controls {
     return out;
   }
 
+  /** Drain D-pad item presses, as places among the items that do something. */
+  consumePadItems() {
+    const out = this.padItems;
+    this.padItems = [];
+
+    return out;
+  }
+
+  /** Drain the moves a player made through an open menu, by key or pad. */
+  consumeMenu() {
+    const out = this.menuQueue;
+    this.menuQueue = [];
+
+    return out;
+  }
+
   consumeBuy() {
     const b = this.buyPressed;
     this.buyPressed = false;
@@ -377,7 +482,7 @@ export class Controls {
   }
 
   scoreHeld() {
-    return this.keys.has("Tab") || this.pad.isButtonDown("start");
+    return this.keys.has("Tab") || this.pad.isButtonDown("rs");
   }
 
   consumedAnyInput() {
@@ -397,6 +502,7 @@ export class Controls {
     this.keys.clear();
     this.abilityQueue = [];
     this.itemQueue = [];
+    this.menuQueue = [];
     this.buyPressed = false;
     this.guidePressed = false;
     this.jumpPressed = false;
@@ -418,6 +524,8 @@ export class Controls {
     this.canvas.removeEventListener("mousedown", this.onMouseDown);
     window.removeEventListener("mouseup", this.onMouseUp);
     window.removeEventListener("blur", this.onBlur);
+    window.removeEventListener("pointerdown", this.onPointerDown, { capture: true });
+    document.removeEventListener("pointerlockchange", this.onLockChange);
     window.removeEventListener("contextmenu", swallowEvent);
   }
 }

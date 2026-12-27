@@ -21,6 +21,7 @@ import { creepReward } from "./creeps.ts";
 import { rand, randPick, randRange } from "./math.ts";
 import { syncAbilityRanks } from "./ranks.ts";
 import { recomputeStats } from "./stats.ts";
+import { standAt } from "./walk.ts";
 import type { Coin, Unit, World } from "./types.ts";
 import { nextId } from "./types.ts";
 
@@ -29,7 +30,8 @@ const ITEMS_BY_COST = [...ITEMS].toSorted((a, b) => a.cost - b.cost);
 
 export const heroes = (w: World) => [...w.units.values()].filter((u) => u.kind === "hero");
 
-const standings = (w: World) => heroes(w).toSorted((a, b) => b.kills - a.kills || b.gold - a.gold);
+export const standings = (w: World) =>
+  heroes(w).toSorted((a, b) => b.kills - a.kills || b.gold - a.gold);
 
 const findByOwner = (w: World, ownerId: string) => {
   for (const u of w.units.values()) {
@@ -200,9 +202,8 @@ export const updateLeader = (w: World) => {
 
 const throwCoin = (w: World) => {
   const ang = randRange(w, 0, Math.PI * 2);
-  const r = randRange(w, 9, 22);
-  const tx = Math.cos(ang) * r;
-  const ty = Math.sin(ang) * r;
+  const r = randRange(w, 8, 25);
+  const { x: tx, y: ty } = standAt(Math.cos(ang) * r, Math.sin(ang) * r, 1);
   w.coins.push({
     expireAt: w.now + (900 + COIN_LIFETIME * 1000),
     fromX: BOSS_POS.x,

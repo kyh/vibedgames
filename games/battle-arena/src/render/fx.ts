@@ -1,24 +1,26 @@
 import * as THREE from "three";
 import { HOP_HEIGHT } from "../data/config.ts";
-import { terrainHeight } from "../data/terrain.ts";
+import { surfaceHeight } from "../data/terrain.ts";
 import type { FxEvent, GroundEffect, World } from "../sim/types.ts";
 import { Audio } from "./audio.ts";
 import { ChunkPool } from "./fx-chunks.ts";
 import { DamageNumbers } from "./damage-numbers.ts";
 import {
+  makeBubbleMaterial,
   makeCrackMaterial,
   makeRingMaterial,
+  makeRuneMaterial,
   makeSlashMaterial,
   makeVortexMaterial,
   fxClock,
   tickFxShaders,
 } from "./fx-shaders.ts";
-import type { CrackMaterial } from "./fx-shaders.ts";
-import { fxTex, preloadFxTextures, uploadFxTextures, whenFxTexturesReady } from "./fx-textures.ts";
+import type { BubbleMaterial, CrackMaterial } from "./fx-shaders.ts";
 import { createRockGeometry } from "./fx-geometry.ts";
 import { createBurningRockMaterial } from "./fx-rock.ts";
-import { createBeamMaterial } from "./fx-beam.ts";
-import type { BeamMaterial } from "./fx-beam.ts";
+import { StarPool } from "./fx-star.ts";
+import type { StarOpts } from "./fx-star.ts";
+import { SwirlPool } from "./fx-swirl.ts";
 import { SpikePool } from "./fx-spikes.ts";
 import { BoltPool } from "./fx-bolt.ts";
 import { PillarPool } from "./fx-pillar.ts";
@@ -26,7 +28,7 @@ import { VoidPool } from "./fx-void.ts";
 import { RibbonPool } from "./fx-ribbon.ts";
 import { createBrewPoolMaterial } from "./fx-pool.ts";
 import type { BrewPoolMaterial } from "./fx-pool.ts";
-import { HDR_BRIGHT, ParticlePools } from "./fx-particles.ts";
+import { ParticlePools } from "./fx-particles.ts";
 import type { ParticlePriority, SpawnOptions } from "./fx-particles.ts";
 import { Telegraphs, groundFxColor } from "./telegraph.ts";
 import type { View } from "./view.ts";
@@ -48,16 +50,6 @@ const uniformColor = (mat: THREE.ShaderMaterial, name: string) => {
 
   if (!(v instanceof THREE.Color)) {
     throw new TypeError(`fx: uniform ${name} is not a Color`);
-  }
-
-  return v;
-};
-
-const uniformVec2 = (mat: THREE.ShaderMaterial, name: string) => {
-  const v: unknown = uniform(mat, name).value;
-
-  if (!(v instanceof THREE.Vector2)) {
-    throw new TypeError(`fx: uniform ${name} is not a Vector2`);
   }
 
   return v;
@@ -150,23 +142,15 @@ export const CHAMP_FX = new Map<string, FxPalette>(
 );
 
 const RING_POOL = 16;
-const BEAM_POOL = 4;
 const CONE_POOL = 8;
 const DOME_POOL = 4;
 const SLASH_POOL = 10;
-const FLARE_POOL = 10;
 
-const SLASH_SPRITES = {
-  arc: { off: [0, 0.5], rot: 0, scale: [0.52, 0.5], tex: "slash-arc" },
-  spin: { off: [0, 0], rot: 0, scale: [1, 1], tex: "slash-spin" },
-  white: { off: [0, 0], rot: 0, scale: [1, 1], tex: "slash-white" },
-  wind: { off: [0, 0], rot: 0, scale: [1, 1], tex: "slash-wind" },
-} as const;
-
-export type SlashTex = keyof typeof SLASH_SPRITES;
+const CLOUD = 0xff_fc_f4;
+const EARTH = 0xf0_dc_b0;
+const FLAME = { ash: 0x4a_20_26, hot: 0xff_f0_8a, red: 0xf0_4a_24 } as const;
 
 const CRACK_POOL = 6;
-const BEAM_H = 7;
 
 interface Ring {
   mesh: THREE.Mesh;
@@ -183,15 +167,6 @@ interface ZonePiece {
   seenAt: number;
 }
 
-interface Beam {
-  mesh: THREE.Mesh;
-  mat: BeamMaterial;
-  life: number;
-  maxLife: number;
-  h: number;
-  r: number;
-}
-
 interface ConeDecal {
   pivot: THREE.Group;
   mesh: THREE.Mesh;
@@ -205,10 +180,9 @@ interface ConeDecal {
 
 interface Dome {
   mesh: THREE.Mesh;
-  mat: THREE.MeshBasicMaterial;
+  mat: BubbleMaterial;
   life: number;
   maxLife: number;
-  opacity: number;
   r: number;
 }
 
@@ -243,28 +217,28 @@ interface ZoneAnim {
 
 const scratch: SpawnOptions = { life: 0.3, size: 0.5, x: 0, y: 0, z: 0 };
 
-const sp = (x: number, y: number, z: number) => {
+const sp = (x: number, h: number, z: number) => {
   scratch.x = x;
-  scratch.y = y;
+  scratch.y = surfaceHeight(x, z) + h;
   scratch.z = z;
   scratch.vx = 0;
   scratch.vy = 0;
   scratch.vz = 0;
   scratch.color = 0xff_ff_ff;
-  scratch.cr = undefined;
-  scratch.cg = undefined;
-  scratch.cb = undefined;
   scratch.size = 0.5;
   scratch.life = 0.3;
   scratch.gravity = 0;
   scratch.drag = 0;
   scratch.stretch = false;
   scratch.bright = 1;
-  scratch.alpha = 1;
+  scratch.to = undefined;
   scratch.priority = "impact";
 
   return scratch;
 };
+
+const STAR_GAP_MS = 220;
+const SMALL_HEAL = 15;
 
 export class Fx {
   readonly pools: ParticlePools;
@@ -275,19 +249,13 @@ export class Fx {
   readonly pillars: PillarPool;
   readonly voids: VoidPool;
   readonly ribbons: RibbonPool;
+  readonly stars: StarPool;
+  private readonly swirls: SwirlPool;
   private readonly rings: Ring[] = [];
-  private readonly beams: Beam[] = [];
   private readonly cones: ConeDecal[] = [];
   private readonly domes: Dome[] = [];
   private readonly slashes: Slash[] = [];
-  private readonly flares: {
-    sprite: THREE.Sprite;
-    mat: THREE.SpriteMaterial;
-    life: number;
-    maxLife: number;
-    s0: number;
-    grow: number;
-  }[] = [];
+  private readonly starAt = new Map<string, number>();
   private readonly cracks: Crack[] = [];
   private readonly coneGeoCache = new Map<number, THREE.CircleGeometry>();
   private readonly rimGeoCache = new Map<number, THREE.RingGeometry>();
@@ -299,7 +267,6 @@ export class Fx {
   private readonly rockMat = createBurningRockMaterial(fxClock);
   private pendingWarm: { renderer: THREE.WebGLRenderer; camera: THREE.Camera } | null = null;
   private readonly warmParked: { mesh: THREE.Mesh; ownMat: boolean }[] = [];
-  private texturesReady = false;
   private readonly boltFrom = new THREE.Vector3();
   private readonly boltTo = new THREE.Vector3();
   private delayed: Delayed[] = [];
@@ -331,7 +298,6 @@ export class Fx {
   private localMelee = true;
   private hitsThisFrame = 0;
   private heavyThisFrame = false;
-  private flashGain = 1;
 
   private readonly scene: THREE.Scene;
   private readonly view: View;
@@ -344,9 +310,11 @@ export class Fx {
     this.chunks = new ChunkPool(scene);
     this.spikes = new SpikePool(scene);
     this.bolts = new BoltPool(scene, fxClock);
-    this.pillars = new PillarPool(scene, fxClock);
+    this.pillars = new PillarPool(scene);
     this.voids = new VoidPool(scene, fxClock);
     this.ribbons = new RibbonPool(scene, fxClock);
+    this.stars = new StarPool(scene);
+    this.swirls = new SwirlPool(scene);
 
     for (let i = 0; i < RING_POOL; i += 1) {
       const mat = makeRingMaterial();
@@ -355,16 +323,6 @@ export class Fx {
       mesh.visible = false;
       scene.add(mesh);
       this.rings.push({ life: 0, mat, maxLife: 1, maxR: 1, mesh, opacity: 1 });
-    }
-
-    const beamGeo = new THREE.CylinderGeometry(0.55, 0.9, BEAM_H, 16, 12, true);
-
-    for (let i = 0; i < BEAM_POOL; i += 1) {
-      const mat = createBeamMaterial(fxClock);
-      const mesh = new THREE.Mesh(beamGeo, mat);
-      mesh.visible = false;
-      scene.add(mesh);
-      this.beams.push({ h: BEAM_H, life: 0, mat, maxLife: 1, mesh, r: 1 });
     }
 
     for (let i = 0; i < CONE_POOL; i += 1) {
@@ -394,22 +352,7 @@ export class Fx {
       this.slashes.push({ life: 0, mat, maxLife: 1, mesh, pivot });
     }
 
-    preloadFxTextures();
     this.warmRig(scene);
-
-    for (let i = 0; i < FLARE_POOL; i += 1) {
-      const mat = new THREE.SpriteMaterial({
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        map: fxTex("flare-star"),
-        transparent: true,
-      });
-
-      const sprite = new THREE.Sprite(mat);
-      sprite.visible = false;
-      scene.add(sprite);
-      this.flares.push({ grow: 1, life: 0, mat, maxLife: 1, s0: 1, sprite });
-    }
 
     for (let i = 0; i < CRACK_POOL; i += 1) {
       const mat = makeCrackMaterial();
@@ -420,21 +363,14 @@ export class Fx {
       this.cracks.push({ life: 0, mat, maxLife: 1, mesh });
     }
 
-    const domeGeo = new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2);
+    const domeGeo = new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2);
 
     for (let i = 0; i < DOME_POOL; i += 1) {
-      const mat = new THREE.MeshBasicMaterial({
-        blending: THREE.NormalBlending,
-        color: 0xff_ff_ff,
-        depthWrite: false,
-        transparent: true,
-        wireframe: true,
-      });
-
+      const mat = makeBubbleMaterial(0xff_ff_ff);
       const mesh = new THREE.Mesh(domeGeo, mat);
       mesh.visible = false;
       scene.add(mesh);
-      this.domes.push({ life: 0, mat, maxLife: 1, mesh, opacity: 1, r: 1 });
+      this.domes.push({ life: 0, mat, maxLife: 1, mesh, r: 1 });
     }
 
     this.numbers = new DamageNumbers(view);
@@ -455,19 +391,12 @@ export class Fx {
    */
   warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera) {
     this.pendingWarm = { camera, renderer };
-    void this.markTexturesReady(renderer);
-  }
-
-  private async markTexturesReady(renderer: THREE.WebGLRenderer) {
-    await whenFxTexturesReady();
-    uploadFxTextures(renderer);
-    this.texturesReady = true;
   }
 
   private flushWarm() {
     const w = this.pendingWarm;
 
-    if (!w || !this.texturesReady) {
+    if (!w) {
       return;
     }
 
@@ -486,27 +415,6 @@ export class Fx {
 
     park(new THREE.Mesh(this.cometGeo, this.rockMat), false);
     park(new THREE.Mesh(this.ringPlane, createBrewPoolMaterial(fxClock)), true);
-
-    for (const blending of [THREE.AdditiveBlending, THREE.NormalBlending]) {
-      park(
-        new THREE.Mesh(
-          this.texQuad,
-          new THREE.MeshBasicMaterial({
-            blending,
-            depthWrite: false,
-            map: fxTex("glow-soft"),
-            side: THREE.DoubleSide,
-            transparent: true,
-          }),
-        ),
-        true,
-      );
-    }
-  }
-
-  setFlashGain(gain: number) {
-    this.flashGain = gain;
-    this.pools.setAddGain(gain);
   }
 
   update(w: World, dt: number) {
@@ -577,13 +485,12 @@ export class Fx {
     this.voids.update(vdt);
     this.ribbons.update(vdt);
     this.stepRings(vdt);
-    this.stepBeams(vdt);
     this.stepCones(vdt);
     this.stepDomes(vdt);
     this.stepSlashes(vdt);
     this.stepCracks(vdt);
-    this.stepFlares(vdt);
-    this.stepTexActors(vdt);
+    this.stars.update(vdt);
+    this.swirls.update(vdt);
     this.telegraphs.update(w.now);
 
     for (const [id, p] of this.zonePieces) {
@@ -681,7 +588,7 @@ export class Fx {
 
       case "heal": {
         this.fountain(e.x, e.y, 10, 0x6b_ff_8e);
-        this.numbers.spawn(`+${Math.round(e.amount)}`, e.x, e.y, "heal", this.nowMs);
+        this.healNumber(e);
         break;
       }
 
@@ -714,7 +621,7 @@ export class Fx {
 
       case "coinGrab": {
         this.fountain(e.x, e.y, 14, 0xff_d2_4a);
-        this.numbers.spawn(`+${e.gold}`, e.x, e.y, "gold", this.nowMs);
+        this.numbers.add(e.gold, e.x, e.y, "gold", this.nowMs, "");
         this.view.addTrauma(0.12);
         this.audio.coin();
         break;
@@ -747,7 +654,7 @@ export class Fx {
 
   private perfectDodgeFx(e: FxOf<"perfectDodge">) {
     this.impactRing(e.x, e.y, 0x66_ff_e0, 2.2);
-    this.flash(e.x, 1.1, e.y, 0x9f_ff_e8, 1, 1.8);
+    this.flash(e.x, 1.1, e.y, 0x9f_ff_e8, 1);
 
     if (e.unit === this.localId) {
       this.slowMo = Math.max(this.slowMo, 0.2);
@@ -772,7 +679,7 @@ export class Fx {
 
     this.hitFeel(e, { distantBasic, heavy, mine, onMe });
     this.audio.hit(e.x, e.y, e.dtype, onMe);
-    this.hitNumber(e.x, e.y, e.amount, e.dx, e.dy, heavy, e.by);
+    this.hitNumber(e, heavy);
   }
 
   private hitVisuals(
@@ -781,31 +688,30 @@ export class Fx {
   ) {
     const { color, distantBasic, heavy, priority } = o;
 
-    if (!distantBasic) {
-      this.flash(e.x, 1.1, e.y, 0xff_ff_ff, heavy ? 1.2 : 0.55, heavy ? 2.2 : 1.4, priority);
-      this.impactRing(e.x, e.y, color, heavy ? 2.1 : 1.2);
+    if (distantBasic) {
+      this.sparks(e.x, 1.1, e.y, e.dx, e.dy, 3, color, priority);
+
+      return;
     }
+
+    this.sparks(e.x, 1.1, e.y, e.dx, e.dy, heavy ? 14 : 6, color, priority);
+
+    if (!heavy && this.nowMs - (this.starAt.get(e.to) ?? -STAR_GAP_MS) < STAR_GAP_MS) {
+      return;
+    }
+
+    this.starAt.set(e.to, this.nowMs);
+    this.star(e.x + e.dx * 0.5, 1.2, e.y + e.dy * 0.5, heavy ? 1.35 : 0.8, color, {
+      life: heavy ? 0.2 : 0.13,
+      spikes: heavy ? 11 : 8,
+    });
+    this.poof(e.x + e.dx * 0.6, 0.9, e.y + e.dy * 0.6, heavy ? 5 : 2, {
+      size: heavy ? 0.85 : 0.5,
+      speed: heavy ? 3.4 : 2.2,
+    });
 
     if (heavy) {
-      this.flare("impact-burst", e.x, 1.15, e.y, 0xff_f2_d0, 2, 0.14, Math.random() * Math.PI);
-    }
-
-    let sparkCount = 8;
-
-    if (heavy) {
-      sparkCount = 20;
-    } else if (distantBasic) {
-      sparkCount = 3;
-    }
-
-    this.sparks(e.x, 1.1, e.y, e.dx, e.dy, sparkCount, color, priority);
-
-    if (!distantBasic) {
-      this.burst(e.x, 1.1, e.y, heavy ? 7 : 4, color, 5, 0.16, priority);
-    }
-
-    if (heavy) {
-      this.impactRing(e.x, e.y, 0xff_d2_4a, 2.8);
+      this.shockwave(e.x, e.y, 0xff_d2_4a, 3, 0.34);
     }
   }
 
@@ -850,7 +756,7 @@ export class Fx {
       o.life = 0.35 + Math.random() * 0.2;
       o.size = 0.28;
       o.color = fc;
-      this.pools.spawn("add", o);
+      this.pools.spawn("bit", o);
     }
   }
 
@@ -885,7 +791,7 @@ export class Fx {
 
   private explosionFx(e: FxOf<"explosion">) {
     if (e.kind === "bolt") {
-      this.flash(e.x, 1.1, e.y, 0xc8_a8_ff, 0.7, 1.5);
+      this.flash(e.x, 1.1, e.y, 0xc8_a8_ff, 0.7);
       this.implode(e.x, e.y, 0xb0_70_ff, e.radius * 0.7, 5, 0.16);
       this.impactRing(e.x, e.y, 0xb0_70_ff, e.radius * 0.8);
 
@@ -894,8 +800,8 @@ export class Fx {
 
     const color = EXPLOSION_COLOR.get(e.kind) ?? 0xff_a0_30;
     const big = e.kind === "meteor";
-    this.flash(e.x, 0.9, e.y, 0xff_ff_ff, big ? 2.4 : 1.5, 2.4, "major");
-    this.burst(e.x, 0.8, e.y, big ? 26 : 16, color, big ? 9 : 7, 0.5, "major");
+    this.star(e.x, 1, e.y, big ? 4.4 : 2.6, color, { life: big ? 0.3 : 0.22, spikes: 13 });
+    this.burst(e.x, 0.8, e.y, big ? 20 : 12, color, big ? 9 : 7, 0.5, "major");
     this.shockwave(e.x, e.y, color, e.radius);
     this.explosionKindFx(e);
     this.view.addTrauma((big ? 0.5 : 0.22) * this.att(e.x, e.y));
@@ -928,7 +834,7 @@ export class Fx {
       }
 
       case "hexring": {
-        this.voids.open(e.x, terrainHeight(e.x, e.y), e.y, e.radius, { life: 1.7 });
+        this.voids.open(e.x, surfaceHeight(e.x, e.y), e.y, e.radius, { life: 1.1 });
         this.implode(e.x, e.y, 0xb9_8a_e0, e.radius, 10, 0.24);
         this.shockwave(e.x, e.y, 0x7f_e0_8a, e.radius, 0.5, 0.7);
         this.spikes.scatter(e.x, e.y, e.radius * 0.75, 6, 0xb9_8a_e0, {
@@ -992,48 +898,21 @@ export class Fx {
       }
 
       case "smite": {
-        this.pillars.strike(e.x, terrainHeight(e.x, e.y), e.y, e.radius);
-        this.texDecal("ground-crack", e.x, e.y, { additive: false, life: 1.8, size: 4.4 });
-        this.texSprite("electric-splat", e.x, 0.8, e.y, {
-          color: 0xff_f2_c0,
-          grow: 1.7,
-          life: 0.3,
-          size: 3.2,
-        });
+        this.pillars.strike(e.x, surfaceHeight(e.x, e.y), e.y, e.radius);
+        this.crack(e.x, e.y, Math.random() * Math.PI, e.radius, e.radius, 0xff_e6_a0, 1.8);
+        this.star(e.x, 0.9, e.y, 2.6, 0xff_d7_6a, { life: 0.26, spikes: 12 });
+        this.poof(e.x, 0.4, e.y, 9, { color: 0xff_f4_d0, size: 1.3, speed: 5 });
         this.sparks(e.x, 0.4, e.y, 0, 1, 10, 0xff_f2_c0);
         this.crossGlint(e.x, 3, e.y, 0, 1, 0xff_e6_a0, 1.1);
         break;
       }
 
       case "meteor": {
-        this.beam(e.x, e.y, 0xff_80_40, 9, 1.2);
+        this.boom(e.x, e.y, e.radius, 22, "major");
         this.debris(e.x, e.y, 6, 0x80_40_30);
-        this.chunks.burst(e.x, e.y, 8, 0x5a_2a_18, 8);
-        this.smoke(e.x, e.y, 8, "major");
-        this.texDecal("shock-burst", e.x, e.y, {
-          color: 0xff_b0_60,
-          grow: 4.5,
-          life: 0.5,
-          size: 3,
-        });
-        this.texDecal("scorch-decal", e.x, e.y, {
-          color: 0xff_80_40,
-          life: 2.2,
-          size: e.radius * 1.7,
-        });
-
-        for (let i = 0; i < 4; i += 1) {
-          this.texFlipbook(
-            "fire-sprite",
-            4,
-            4,
-            e.x + (Math.random() - 0.5) * e.radius,
-            0.8 + Math.random(),
-            e.y + (Math.random() - 0.5) * e.radius,
-            { life: 0.55, rise: 1.4, size: 1.6 + Math.random() },
-          );
-        }
-
+        this.chunks.burst(e.x, e.y, 12, 0x5a_2a_18, 9);
+        this.shockwave(e.x, e.y, 0xff_f0_c0, e.radius * 1.5, 0.55);
+        this.crack(e.x, e.y, Math.random() * Math.PI, e.radius, e.radius, 0xff_80_40, 3);
         this.telegraphs.spawnResidue(e.x, e.y, e.radius * 0.8, 0x1a_0f_0a, 4);
         const mx = e.x;
         const my = e.y;
@@ -1043,8 +922,7 @@ export class Fx {
           this.delay(t, () => {
             const a = Math.random() * Math.PI * 2;
             const rr = Math.random() * mr * 0.6;
-            this.burst(mx + Math.cos(a) * rr, 0.4, my + Math.sin(a) * rr, 5, 0xff_80_40, 4, 0.4);
-            this.smoke(mx + Math.cos(a) * rr, my + Math.sin(a) * rr, 2);
+            this.flames(mx + Math.cos(a) * rr, my + Math.sin(a) * rr, 4, 0.5);
           });
         }
 
@@ -1058,19 +936,13 @@ export class Fx {
           holdMs: 260,
           w: 0.3,
         });
-        this.texDecal("scorch-decal", e.x, e.y, { color: 0xff_70_30, life: 1.5, size: 3.4 });
-        this.texFlipbook("fire-sprite", 4, 4, e.x, 1, e.y, {
-          life: 0.55,
-          rise: 1,
-          size: 2.6,
-        });
-        this.smoke(e.x, e.y, 4);
+        this.boom(e.x, e.y, e.radius * 0.8, 11);
+        this.telegraphs.spawnResidue(e.x, e.y, e.radius * 0.6, 0x1a_0f_0a, 2);
         break;
       }
 
       case "keg": {
-        this.burst(e.x, 0.8, e.y, 8, 0xff_80_40, 7, 0.4);
-        this.smoke(e.x, e.y, 6);
+        this.boom(e.x, e.y, e.radius, 16, "major");
         this.telegraphs.spawnResidue(e.x, e.y, e.radius * 0.7, 0x1a_0f_0a, 3);
 
         if (this.within(e.x, e.y, 12)) {
@@ -1082,13 +954,7 @@ export class Fx {
 
       case "hexbolt": {
         this.bubbles(e.x, e.y, 8, 0x9f_ef_a8, e.radius * 0.7);
-        this.texSprite("swirl-lines", e.x, 1.2, e.y, {
-          color: 0x9f_ef_a8,
-          grow: 1.6,
-          life: 0.4,
-          size: 2.4,
-          spin: Math.PI * 2,
-        });
+        this.poof(e.x, 1, e.y, 6, { color: 0xc8_f8_c0, size: 1, speed: 3 });
         break;
       }
 
@@ -1099,9 +965,9 @@ export class Fx {
   }
 
   private deathFx(e: FxOf<"death">) {
-    this.flash(e.x, 1, e.y, 0xff_ff_ff, 1.2, 2, "major");
-    this.burst(e.x, 1, e.y, 16, 0x99_a0_b5, 6, 0.6, "major");
-    this.smoke(e.x, e.y, 4, "major");
+    this.star(e.x, 1.1, e.y, 2.4, 0xff_8a_6a, { life: 0.24, spikes: 12 });
+    this.poof(e.x, 0.9, e.y, 13, { priority: "major", size: 1.7, speed: 4.4 });
+    this.burst(e.x, 1, e.y, 10, 0xff_f0_d0, 6, 0.6, "major");
 
     if (e.by !== "" && e.by === this.localOwnerId) {
       this.hardFreeze = Math.max(this.hardFreeze, 0.1);
@@ -1109,7 +975,7 @@ export class Fx {
       this.view.addTrauma(0.45);
       this.view.punchFov(4);
       this.shockwave(e.x, e.y, 0xff_d2_4a, 3.5);
-      this.flash(e.x, 1.2, e.y, 0xff_ff_ff, 1.8, 2.6, "major");
+      this.swirls.rise(e.x, e.y, 0xff_d2_4a, 3, 1.1, 0.8);
       this.audio.killConfirm();
     } else if (e.team === this.localTeam && this.localTeam !== "") {
       this.slowMo = Math.max(this.slowMo, 0.35);
@@ -1128,9 +994,10 @@ export class Fx {
   private levelupFx(e: FxOf<"levelup">) {
     this.implode(e.x, e.y, 0xff_d2_4a, 2, 10, 0.25);
     this.delay(0.18, () => {
-      this.fountain(e.x, e.y, 16, 0xff_d2_4a);
-      this.shockwave(e.x, e.y, 0xff_d2_4a, 3);
-      this.beam(e.x, e.y, 0xff_d2_4a);
+      this.fountain(e.x, e.y, 14, 0xff_d2_4a);
+      this.shockwave(e.x, e.y, 0xff_d2_4a, 3, 0.5);
+      this.swirls.rise(e.x, e.y, 0xff_e0_7a, 3.8, 1.15, 1.1);
+      this.star(e.x, 2.6, e.y, 1.3, 0xff_d2_4a, { life: 0.3, spikes: 8 });
     });
     this.audio.levelup();
   }
@@ -1211,7 +1078,7 @@ export class Fx {
       }
 
       case "bulwark": {
-        this.flash(x, 1.2, y, 0xff_d2_4a, 1, 1.6);
+        this.flash(x, 1.2, y, 0xff_d2_4a, 1);
         break;
       }
 
@@ -1283,13 +1150,7 @@ export class Fx {
 
       case "E": {
         this.implode(x, y, 0xea_f2_ff, 2.2, 10, 0.26);
-        this.texShell("hex-shield", x, 1.25, y, {
-          color: 0x5f_a0_ff,
-          life: 1.6,
-          r: 2,
-          repeat: [4, 2],
-          scrollY: 0.02,
-        });
+        this.castDome(x, y, 0x5f_a0_ff, 2, 0.7);
         this.shockwave(x, y, 0xea_f2_ff, 2, 0.4, 0.8);
         this.dust(x, y, 4);
         this.sparks(x, 0.4, y, 0, 1, 4, 0xff_f2_c0);
@@ -1307,7 +1168,7 @@ export class Fx {
 
       case "DASH": {
         this.castStreak(x, y, dx, dy, 0x8f_d0_ff, 18, 10, 0.14);
-        this.flash(x + dx, 1.15, y + dy, 0xea_f2_ff, 0.9, 1.6);
+        this.flash(x + dx, 1.15, y + dy, 0xea_f2_ff, 0.9);
         this.footDust(x, y, -dx, -dy);
         this.castDome(x, y, 0xea_f2_ff, 1, 0.24);
         this.crossGlint(x, 1.2, y, dx, dy, 0xea_f2_ff, 0.8);
@@ -1337,13 +1198,7 @@ export class Fx {
 
       case "W": {
         this.implode(x, y, 0xff_e6_a0, 2, 10, 0.26);
-        this.texShell("electro-ball", x, 2.3, y, {
-          color: 0xff_e6_a0,
-          life: 1.4,
-          r: 0.9,
-          repeat: [2, 1],
-          scrollY: 0.06,
-        });
+        this.star(x, 2.6, y, 1.2, 0xff_d2_6a, { life: 0.34, spikes: 8 });
         this.fountain(x, y, 12, 0xff_e6_a0);
         break;
       }
@@ -1355,9 +1210,9 @@ export class Fx {
       }
 
       case "R": {
-        this.beam(x, y, 0xff_e6_a0);
+        this.swirls.rise(x, y, 0xff_e6_a0, 5.5, 0.8, 0.7);
         this.implode(x, y, 0xff_e6_a0, 3, 10, 0.28);
-        this.flash(x, 4.5, y, 0xff_e6_a0, 2, 1.6);
+        this.flash(x, 4.5, y, 0xff_e6_a0, 2);
         this.crossGlint(x, 8, y, dx, dy, 0xff_f2_c0, 1.6);
         this.crossGlint(x, 9.2, y, -dy, dx, 0xff_e6_a0, 1.2);
         break;
@@ -1401,14 +1256,14 @@ export class Fx {
 
       case "E": {
         this.castStreak(x, y, dx, dy, 0xff_80_40, 12, 8, 0.3);
-        this.flash(x + dx * 0.6, 1.3, y + dy * 0.6, 0xff_b0_60, 1, 1.7);
+        this.flash(x + dx * 0.6, 1.3, y + dy * 0.6, 0xff_b0_60, 1);
         this.sparks(x + dx * 0.6, 1.2, y + dy * 0.6, dx, dy, 6, 0xff_80_40);
         break;
       }
 
       case "R": {
-        this.beam(x, y, 0xff_5a_2c);
-        this.flash(x, 4, y, 0xff_80_40, 2, 2.2);
+        this.swirls.rise(x, y, 0xff_7a_2c, 4.6, 1, 0.8);
+        this.flash(x, 4, y, 0xff_80_40, 2);
         this.castStreak(x, y, 0, 1, 0xff_5a_2c, 3, 8, 1.2);
         break;
       }
@@ -1446,33 +1301,22 @@ export class Fx {
       }
 
       case "E": {
-        this.smoke(x, y, 10);
-        this.castDome(x, y, 0x6a_5a_9a, 2.4, 0.5);
+        this.poof(x, 0.8, y, 16, { color: 0x8a_7a_c0, size: 1.9, speed: 4.6, to: 0x3a_2c_5c });
         this.telegraphs.spawnResidue(x, y, 2.4, 0x20_18_30, 2);
         break;
       }
 
       case "R": {
         this.castStreak(x, y, dx, dy, 0xff_30_60, 22, 14, 0.14);
-        this.texSprite("galaxy", x, 1.8, y, {
-          color: 0xc0_a8_ff,
-          life: 0.45,
-          size: 2.8,
-          spin: Math.PI * 2,
-        });
-        this.texSprite("dark-shock", x, 1.8, y, {
-          color: 0x8a_5f_d0,
-          grow: 1.5,
-          life: 0.45,
-          size: 3.4,
-        });
+        this.poof(x, 1.1, y, 9, { color: 0x6a_4a_a8, size: 1.5, speed: 3.6, to: 0x2c_1c_4a });
+        this.star(x, 1.4, y, 1.7, 0xb0_7a_ff, { life: 0.22, spikes: 8 });
         this.smoke(x, y, 3);
         break;
       }
 
       case "DASH": {
-        this.castStreak(x, y, dx, dy, 0x6a_5a_9a, 16, 10, 0.14);
-        this.smoke(x, y, 6);
+        this.castStreak(x, y, dx, dy, 0x9a_8a_da, 16, 10, 0.14);
+        this.poof(x, 0.8, y, 8, { color: 0x8a_7a_c0, size: 1.4, speed: 3, to: 0x3a_2c_5c });
         this.spawnResidue(x, y, 1.6, 0x20_18_30, 2);
         this.footDust(x, y, -dx, -dy);
         break;
@@ -1500,7 +1344,7 @@ export class Fx {
 
       case "W": {
         this.castDome(x, y, 0xff_d7_6a, 1.6, 0.3);
-        this.flash(x, 1.2, y, 0xff_f2_c0, 1.1, 1.8);
+        this.flash(x, 1.2, y, 0xff_f2_c0, 1.1);
         this.sparks(x, 0.4, y, 0, 1, 8, 0xff_f2_c0);
         this.crossGlint(x + dx, 1.4, y + dy, dx, dy, 0xff_e6_a0, 1);
         break;
@@ -1514,31 +1358,15 @@ export class Fx {
 
       case "R": {
         this.implode(x, y, 0xff_f2_c0, 4, 12, 0.24);
-        this.beam(x, y, 0xff_d7_6a, 6, 0.8);
-        this.texSprite("holy-wings", x, 2.4, y, {
-          color: 0xff_e6_a0,
-          grow: 1.25,
-          life: 1.1,
-          size: 6.5,
-        });
-        this.texStreak("trail-holy", x + 1.4, 0.2, y, x + 1.4, 5, y, {
-          color: 0xff_d7_6a,
-          len: 2.4,
-          life: 0.8,
-          w: 0.9,
-        });
-        this.texStreak("trail-holy", x - 1.2, 0.2, y + 0.8, x - 1.2, 5, y + 0.8, {
-          color: 0xff_d7_6a,
-          len: 2.4,
-          life: 0.8,
-          w: 0.9,
-        });
+        this.swirls.rise(x, y, 0xff_d7_6a, 5, 1.7, 1.1);
+        this.swirls.rise(x, y, 0xff_f2_c0, 4, 1.1, 0.9);
+        this.star(x, 2.8, y, 2, 0xff_d7_6a, { life: 0.34, spikes: 10 });
         break;
       }
 
       case "DASH": {
         this.castStreak(x, y, dx, dy, 0xff_d7_6a, 16, 10, 0.16);
-        this.flash(x + dx, 1.15, y + dy, 0xff_f2_c0, 1, 1.6);
+        this.flash(x + dx, 1.15, y + dy, 0xff_f2_c0, 1);
         this.footDust(x, y, -dx, -dy);
         this.footDust(x, y, -dx, -dy);
         this.castDome(x, y, 0xff_e6_a0, 1, 0.24);
@@ -1628,7 +1456,6 @@ export class Fx {
           height: 1,
           life: 0.34,
           span: 3.1,
-          tex: "spin",
           tilt: 0,
         });
         this.burst(x, 1.1, y, 12, 0xbf_e0_ff, 7, 0.3);
@@ -1688,19 +1515,19 @@ export class Fx {
 
       case "ranger:Q": {
         this.castStreak(x, y, dx, dy, 0xff_e6_a0, 20, 12, 0.45);
-        this.flash(x + dx, 1.3, y + dy, 0xff_ff_ff, 0.9, 1.6);
+        this.flash(x + dx, 1.3, y + dy, 0xff_ff_ff, 0.9);
         break;
       }
 
       case "mage:Q": {
         this.castStreak(x, y, dx, dy, 0xff_a0_30, 14, 12, 0.22);
-        this.flash(x + dx, 1.3, y + dy, 0xff_d0_60, 1.2, 2);
+        this.flash(x + dx, 1.3, y + dy, 0xff_d0_60, 1.2);
         break;
       }
 
       case "witch:Q": {
         this.castStreak(x, y, dx, dy, 0x7f_e0_8a, 16, 10, 0.12);
-        this.flash(x + dx, 1.3, y + dy, 0xb0_ff_b8, 0.9, 1.6);
+        this.flash(x + dx, 1.3, y + dy, 0xb0_ff_b8, 0.9);
         break;
       }
 
@@ -1708,7 +1535,6 @@ export class Fx {
         this.slashArc(x, y, Math.atan2(dy, dx), r, 0xff_d7_6a, {
           life: 0.32,
           span: 1,
-          tex: "arc",
           tilt: 0.25,
         });
         this.sectorRim(x, y, dx, dy, 0xff_f2_c0, r, 0.96);
@@ -1775,7 +1601,7 @@ export class Fx {
         const ang = Math.atan2(dy, dx);
         this.slashArc(x, y, ang, 2.6, 0xff_5a_78, { life: 0.28, span: 0.6, tilt: 0.55 });
         this.slashArc(x, y, ang, 2.6, 0xff_30_60, { dir: -1, life: 0.28, span: 0.6, tilt: -0.55 });
-        this.flash(x, 1.2, y, 0xff_50_70, 1.3, 2);
+        this.flash(x, 1.2, y, 0xff_50_70, 1.3);
         this.crossGlint(x, 1.2, y, dx, dy, 0xff_30_60, 1.6);
         this.impactRing(x, y, 0xff_30_60, 2.4);
         this.drips(x, y, 8, 0x8a_10_20);
@@ -1812,7 +1638,7 @@ export class Fx {
       }
 
       case "ranger": {
-        this.flash(x, HOP_HEIGHT, y, 0xff_e6_a0, 1, 1.7);
+        this.flash(x, HOP_HEIGHT, y, 0xff_e6_a0, 1);
         this.crossGlint(x, HOP_HEIGHT, y, dx, dy, 0xff_f2_c0, 1.4);
         const base = Math.atan2(dy, dx);
 
@@ -1831,7 +1657,7 @@ export class Fx {
       }
 
       case "mage": {
-        this.flash(x, HOP_HEIGHT, y, 0xff_d0_60, 1.5, 2.2);
+        this.flash(x, HOP_HEIGHT, y, 0xff_d0_60, 1.5);
         this.burst(x, HOP_HEIGHT, y, 14, 0xff_80_40, 7, 0.4);
         this.shockwave(x, y, 0xff_80_40, r, 0.36, 0.9, HOP_HEIGHT);
         this.shockwave(x, y, 0xff_d0_60, r * 0.55, 0.26, 0.95, HOP_HEIGHT);
@@ -1861,7 +1687,7 @@ export class Fx {
       case "blackknight": {
         this.shockwave(x, y, 0xff_d7_6a, r);
         this.crack(x, y, Math.random() * Math.PI, r, r, 0xff_d7_6a, 2.4);
-        this.beam(x, y, 0xff_d7_6a, 8, 1.1);
+        this.swirls.rise(x, y, 0xff_d7_6a, 4, 1.4, 0.8);
         this.burst(x, 1, y, 14, 0xff_d7_6a, 8, 0.4);
         this.chunks.burst(x, y, 6, 0x7a_62_38, 6);
         this.smoke(x, y, 4);
@@ -1958,7 +1784,7 @@ export class Fx {
           o.size = 0.22;
           o.life = 0.5;
           o.priority = "ambient";
-          this.pools.spawn("add", o);
+          this.pools.spawn("bit", o);
         }
 
         break;
@@ -1974,7 +1800,7 @@ export class Fx {
     });
 
     v.seenAt = now;
-    v.obj.position.set(g.x, terrainHeight(g.x, g.y) + 1.3, g.y);
+    v.obj.position.set(g.x, surfaceHeight(g.x, g.y) + 1.3, g.y);
     v.obj.scale.set(r * 0.55, 2.6, r * 0.55);
     v.obj.rotation.y = now * 0.004;
 
@@ -2011,7 +1837,7 @@ export class Fx {
       o.life = 0.3;
       o.stretch = true;
       o.priority = "ambient";
-      this.pools.spawn("add", o);
+      this.pools.spawn("bit", o);
     }
   }
 
@@ -2029,7 +1855,7 @@ export class Fx {
         o.life = 0.35;
         o.stretch = true;
         o.priority = "ambient";
-        this.pools.spawn("add", o);
+        this.pools.spawn("bit", o);
       }
     }
 
@@ -2056,12 +1882,12 @@ export class Fx {
 
       c.seenAt = now;
       const k = remain / 650;
-      c.obj.position.set(g.x + k * 5, terrainHeight(g.x, g.y) + k * 17, g.y - k * 2.5);
+      c.obj.position.set(g.x + k * 5, surfaceHeight(g.x, g.y) + k * 17, g.y - k * 2.5);
       c.obj.rotation.x += 0.055;
       c.obj.rotation.z += 0.031;
       this.rockMat.setCharge(1 - k);
-      this.trailAt(c.obj.position.x, c.obj.position.y, c.obj.position.z, 0xff_80_40, 0.8);
-      this.trailAt(c.obj.position.x, c.obj.position.y + 0.6, c.obj.position.z, 0x80_40_30, 0.5);
+      this.flameAt(c.obj.position.x, c.obj.position.y, c.obj.position.z, 1.5);
+      this.flameAt(c.obj.position.x + 0.4, c.obj.position.y + 1.1, c.obj.position.z - 0.2, 1.1);
     }
 
     if (remain > 0 && remain < 400 && now >= st.next2) {
@@ -2084,7 +1910,7 @@ export class Fx {
       o.size = 0.24;
       o.life = 0.5;
       o.priority = "ambient";
-      this.pools.spawn("add", o);
+      this.pools.spawn("bit", o);
     }
   }
 
@@ -2095,7 +1921,7 @@ export class Fx {
       const mesh = new THREE.Mesh(this.ringPlane, mat);
       mesh.rotation.x = -Math.PI / 2;
       mesh.renderOrder = 4.5;
-      mesh.position.set(g.x, terrainHeight(g.x, g.y) + 0.06, g.y);
+      mesh.position.set(g.x, surfaceHeight(g.x, g.y) + 0.06, g.y);
       mesh.scale.setScalar((r * mat.quad) / 2);
 
       return { obj: mesh, ownMat: mat };
@@ -2136,16 +1962,14 @@ export class Fx {
       st.next2 = now + 600;
       const o = sp(g.x + (Math.random() - 0.5) * r, 0.5, g.y + (Math.random() - 0.5) * r);
       o.vy = 1.2;
-      o.cr = 0.16;
-      o.cg = 0.24;
-      o.cb = 0.15;
-      o.size = 1.2;
+      o.color = 0xb4_ec_9a;
+      o.to = 0x4a_7a_3a;
+      o.size = 0.9;
       o.life = 1.1;
       o.gravity = 1;
       o.drag = 1.2;
-      o.alpha = 0.8;
       o.priority = "ambient";
-      this.pools.spawn("normal", o);
+      this.pools.spawn("bit", o);
     }
   }
 
@@ -2166,7 +1990,7 @@ export class Fx {
       o.life = 0.5;
       o.stretch = true;
       o.priority = "ambient";
-      this.pools.spawn("add", o);
+      this.pools.spawn("bit", o);
     }
 
     for (let i = 0; i < 2; i += 1) {
@@ -2180,7 +2004,7 @@ export class Fx {
       o.life = 0.55;
       o.stretch = true;
       o.priority = "ambient";
-      this.pools.spawn("add", o);
+      this.pools.spawn("bit", o);
     }
   }
   private zoneRunes(g: GroundEffect, now: number, r: number) {
@@ -2188,19 +2012,8 @@ export class Fx {
     const runeColor = ownTrap ? 0x9a_ff_c0 : (RUNE_COLOR.get(g.effect) ?? 0);
 
     if (runeColor !== 0) {
-      const runeTex = g.effect === "hexring" ? "rune-circle-a" : "rune-circle-b";
-
       const piece = this.zonePiece(`rune:${g.id}`, () => {
-        const mat = new THREE.MeshBasicMaterial({
-          blending: THREE.AdditiveBlending,
-          color: runeColor,
-          depthWrite: false,
-          map: fxTex(runeTex),
-          opacity: 0.9,
-          side: THREE.DoubleSide,
-          transparent: true,
-        });
-
+        const mat = makeRuneMaterial(runeColor);
         const mesh = new THREE.Mesh(this.ringPlane, mat);
         mesh.rotation.x = -Math.PI / 2;
 
@@ -2208,8 +2021,8 @@ export class Fx {
       });
 
       piece.seenAt = now;
-      piece.obj.position.set(g.x, terrainHeight(g.x, g.y) + 0.14, g.y);
-      piece.obj.scale.setScalar(r * 1.15);
+      piece.obj.position.set(g.x, surfaceHeight(g.x, g.y) + 0.14, g.y);
+      piece.obj.scale.setScalar(r * 1.06);
       piece.obj.rotation.z = now * 0.0008;
     }
   }
@@ -2243,7 +2056,7 @@ export class Fx {
     o.size = 0.24;
     o.life = 0.4;
     o.priority = "ambient";
-    this.pools.spawn("add", o);
+    this.pools.spawn("bit", o);
   }
 
   /** Pass-through to the telegraph residue decals (scorch/frost/smoke stains). */
@@ -2258,7 +2071,8 @@ export class Fx {
 
   /** Respawn beam + converge + ring at a hero's revive point. */
   respawnBurst(x: number, y: number, color: number, isLocal: boolean) {
-    this.beam(x, y, color, 10, 1.1);
+    this.swirls.rise(x, y, color, 4.2, 1.2, 1);
+    this.poof(x, 0.5, y, 8, { size: 1.3, speed: 3.6 });
     this.implode(x, y, color, 2.5, 12, 0.3);
     this.delay(0.15, () => {
       this.shockwave(x, y, color, 2.5);
@@ -2282,7 +2096,7 @@ export class Fx {
     this.audio.attack(champId, x, y, local);
   }
 
-  /** Omnidirectional energy burst (fire/magic) — additive. */
+  /** Omnidirectional energy burst (fire/magic) of solid pellets. */
   burst(
     x: number,
     y: number,
@@ -2307,11 +2121,11 @@ export class Fx {
       o.stretch = true;
       o.color = color;
       o.priority = priority;
-      this.pools.spawn("add", o);
+      this.pools.spawn("bit", o);
     }
   }
 
-  /** Directional hit sparks — a cone along (dx,dz), stretched, additive. */
+  /** Directional hit sparks — a cone along (dx,dz), stretched. */
   sparks(
     x: number,
     y: number,
@@ -2338,29 +2152,102 @@ export class Fx {
       o.stretch = true;
       o.color = color;
       o.priority = priority;
-      this.pools.spawn("add", o);
+      this.pools.spawn("bit", o);
     }
   }
 
-  /** Rising smoke — NORMAL blend, outlives the fire. (x,z) in sim coords. */
-  smoke(x: number, z: number, n: number, priority: ParticlePriority = "impact") {
+  poof(
+    x: number,
+    h: number,
+    z: number,
+    n: number,
+    opts: {
+      size?: number;
+      speed?: number;
+      color?: number;
+      to?: number;
+      priority?: ParticlePriority;
+    } = {},
+  ) {
+    const { color = CLOUD, priority = "impact", size = 1, speed = 3, to } = opts;
+    const turn = Math.random() * Math.PI * 2;
+
     for (let i = 0; i < n; i += 1) {
-      const g = 0.18 + Math.random() * 0.1;
-      const a = Math.random() * Math.PI * 2;
-      const o = sp(x + (Math.random() - 0.5), 0.6, z + (Math.random() - 0.5));
-      o.vx = Math.cos(a) * 1.2;
-      o.vz = Math.sin(a) * 1.2;
-      o.vy = 1.6 + Math.random() * 1.4;
-      o.gravity = 1;
-      o.drag = 1.2;
-      o.life = 0.9 + Math.random() * 0.7;
-      o.size = 1.1 + Math.random() * 0.9;
-      o.cr = g;
-      o.cg = g;
-      o.cb = g;
+      const a = turn + i * 2.4;
+      const far = 0.35 + 0.65 * Math.sqrt((i + 0.5) / n);
+      const o = sp(x + Math.cos(a) * 0.2, h, z + Math.sin(a) * 0.2);
+      o.vx = Math.cos(a) * speed * far;
+      o.vz = Math.sin(a) * speed * far;
+      o.vy = (1.1 - far) * speed * 0.8 + 0.5;
+      o.drag = 4.2;
+      o.gravity = 1.4;
+      o.life = 0.34 + Math.random() * 0.3;
+      o.size = size * (1.25 - 0.6 * far) * (0.8 + Math.random() * 0.4);
+      o.color = color;
+      o.to = to;
       o.priority = priority;
-      this.pools.spawn("normal", o);
+      this.pools.spawn("puff", o);
     }
+  }
+
+  private boom(x: number, z: number, r: number, n: number, priority: ParticlePriority = "impact") {
+    for (let i = 0; i < n; i += 1) {
+      const a = i * 2.4 + Math.random();
+      const far = Math.sqrt((i + 0.5) / n);
+      const o = sp(x + Math.cos(a) * r * 0.2, 0.7, z + Math.sin(a) * r * 0.2);
+      const soot = i % 3 === 0;
+      o.vx = Math.cos(a) * r * 3.4 * far;
+      o.vz = Math.sin(a) * r * 3.4 * far;
+      o.vy = (1.25 - far) * r * 2.4 + Math.random();
+      o.drag = 4;
+      o.gravity = 2.5;
+      o.life = 0.24 + Math.random() * 0.2 + far * 0.14;
+      o.size = Math.min(1.9, r * (0.46 - 0.16 * far)) * (0.8 + Math.random() * 0.4);
+      o.color = soot ? FLAME.red : FLAME.hot;
+      o.bright = soot ? 1.1 : 1.45;
+      o.to = soot ? FLAME.ash : FLAME.red;
+      o.priority = priority;
+      this.pools.spawn("puff", o);
+    }
+
+    this.poof(x, 0.4, z, Math.ceil(n / 3), { priority, size: r * 0.5, speed: r * 3.4 });
+  }
+
+  private flames(x: number, z: number, n: number, spread: number) {
+    for (let i = 0; i < n; i += 1) {
+      const o = sp(
+        x + (Math.random() - 0.5) * spread * 2,
+        0.25,
+        z + (Math.random() - 0.5) * spread * 2,
+      );
+
+      o.vy = 1.8 + Math.random() * 1.4;
+      o.life = 0.35 + Math.random() * 0.25;
+      o.size = 0.7 + Math.random() * 0.5;
+      o.color = FLAME.hot;
+      o.bright = 1.45;
+      o.to = FLAME.red;
+      this.pools.spawn("puff", o);
+    }
+  }
+
+  /** One burning ball at a world height — tails of falling and flying fire. */
+  flameAt(x: number, y: number, z: number, size: number) {
+    const o = sp(x, 0, z);
+    o.y = y;
+    o.vy = 0.5;
+    o.life = 0.3 + Math.random() * 0.16;
+    o.size = size * (0.8 + Math.random() * 0.4);
+    o.color = FLAME.hot;
+    o.bright = 1.45;
+    o.to = Math.random() < 0.4 ? FLAME.ash : FLAME.red;
+    o.priority = "ambient";
+    this.pools.spawn("puff", o);
+  }
+
+  /** Drifting cloud balls that outlive the hit. (x,z) in sim coords. */
+  smoke(x: number, z: number, n: number, priority: ParticlePriority = "impact") {
+    this.poof(x, 0.6, z, n, { priority, size: 1.15, speed: 2.4 });
   }
 
   /** Low ground dust kicked behind the feet on a run (kx,kz = back-kick dir). */
@@ -2368,61 +2255,44 @@ export class Fx {
     const l = Math.hypot(kx, kz) || 1;
 
     for (let i = 0; i < 2; i += 1) {
-      const g = 0.22 + Math.random() * 0.08;
-      const o = sp(x + (Math.random() - 0.5) * 0.4, 0.25, z + (Math.random() - 0.5) * 0.4);
+      const o = sp(x + (Math.random() - 0.5) * 0.4, 0.14, z + (Math.random() - 0.5) * 0.4);
       o.vx = (kx / l) * 1.1 + (Math.random() - 0.5);
       o.vz = (kz / l) * 1.1 + (Math.random() - 0.5);
       o.vy = 0.5 + Math.random() * 0.6;
-      o.gravity = -1.5;
       o.drag = 2.5;
       o.life = 0.3 + Math.random() * 0.2;
-      o.size = 0.35 + Math.random() * 0.25;
-      o.cr = g;
-      o.cg = g * 0.95;
-      o.cb = g * 0.85;
+      o.size = 0.34 + Math.random() * 0.26;
+      o.color = EARTH;
       o.priority = "ambient";
-      this.pools.spawn("normal", o);
+      this.pools.spawn("puff", o);
     }
   }
 
-  /** Small NORMAL-blend dust pops at ground level (cleave linger, landings). */
+  /** Kicked earth at ground level (landings, cleaves). */
   dust(x: number, z: number, n: number) {
-    for (let i = 0; i < n; i += 1) {
-      const g = 0.24 + Math.random() * 0.08;
-      const a = Math.random() * Math.PI * 2;
-      const o = sp(x + (Math.random() - 0.5) * 0.8, 0.3, z + (Math.random() - 0.5) * 0.8);
-      o.vx = Math.cos(a) * 1.6;
-      o.vz = Math.sin(a) * 1.6;
-      o.vy = 0.8 + Math.random() * 0.8;
-      o.gravity = -2;
-      o.drag = 2.2;
-      o.life = 0.35 + Math.random() * 0.15;
-      o.size = 0.4 + Math.random() * 0.3;
-      o.cr = g;
-      o.cg = g * 0.95;
-      o.cb = g * 0.85;
-      this.pools.spawn("normal", o);
-    }
+    this.poof(x, 0.2, z, n + 2, { color: EARTH, size: 0.85, speed: 3.2 });
   }
 
-  /** A single fading additive puff — projectiles call this each frame. */
-  trail(x: number, y: number, color: number) {
-    const o = sp(x, 1.1, y);
+  /** One pellet left behind by a projectile — called each frame. */
+  trail(x: number, h: number, y: number, color: number) {
+    const o = sp(x, 0, y);
+    o.y = h;
     o.life = 0.22;
     o.size = 0.45;
     o.color = color;
     o.priority = "ambient";
-    this.pools.spawn("add", o);
+    this.pools.spawn("bit", o);
   }
 
   /** Trail puff at an explicit height (coin arcs, aerial paths). */
   trailAt(x: number, h: number, y: number, color: number, size = 0.4) {
-    const o = sp(x, h, y);
+    const o = sp(x, 0, y);
+    o.y = h;
     o.life = 0.25;
     o.size = size;
     o.color = color;
     o.priority = "ambient";
-    this.pools.spawn("add", o);
+    this.pools.spawn("bit", o);
   }
 
   /** A single rising additive mote (delivery helix, ult-ready gold flecks). */
@@ -2433,43 +2303,17 @@ export class Fx {
     o.size = size;
     o.color = color;
     o.priority = "ambient";
-    this.pools.spawn("add", o);
+    this.pools.spawn("bit", o);
   }
 
-  /** NORMAL-blend smoke puff at an explicit height (fireball tracer). */
-  smokePuff(x: number, h: number, y: number) {
-    const g = 0.2 + Math.random() * 0.08;
-    const o = sp(x, h, y);
-    o.vy = 0.6;
-    o.gravity = 0.6;
-    o.drag = 1.5;
-    o.life = 0.5 + Math.random() * 0.3;
-    o.size = 0.5;
-    o.cr = g;
-    o.cg = g;
-    o.cb = g;
-    o.alpha = 0.7;
-    o.priority = "ambient";
-    this.pools.spawn("normal", o);
+  /** A solid spiked flash, `h` above the ground. */
+  star(x: number, h: number, z: number, radius: number, color: number, opts: StarOpts = {}) {
+    this.stars.pop(x, surfaceHeight(x, z) + h, z, radius, color, opts);
   }
 
-  /** Quick additive flash — pops big then fades. `bright` >1 blooms. */
-  flash(
-    x: number,
-    y: number,
-    z: number,
-    color: number,
-    size: number,
-    bright = 1,
-    priority: ParticlePriority = "impact",
-  ) {
-    const o = sp(x, y, z);
-    o.life = 0.12;
-    o.size = size;
-    o.color = color;
-    o.bright = bright > 1 ? HDR_BRIGHT : 1;
-    o.priority = priority;
-    this.pools.spawn("add", o);
+  /** Quick small star: muzzle pops, item uses, cast tells. */
+  flash(x: number, h: number, z: number, color: number, size: number) {
+    this.star(x, h, z, 0.35 + size * 0.75, color, { life: 0.14, spikes: 7 });
   }
 
   fountain(x: number, y: number, n: number, color: number) {
@@ -2483,7 +2327,7 @@ export class Fx {
       o.life = 0.7 + Math.random() * 0.4;
       o.size = 0.5 + Math.random() * 0.5;
       o.color = color;
-      this.pools.spawn("add", o);
+      this.pools.spawn("bit", o);
     }
   }
 
@@ -2513,7 +2357,7 @@ export class Fx {
       o.size = 0.5 + Math.random() * 0.5;
       o.stretch = true;
       o.color = color;
-      this.pools.spawn("add", o);
+      this.pools.spawn("bit", o);
     }
   }
 
@@ -2529,160 +2373,8 @@ export class Fx {
       o.size = 0.35 + Math.random() * 0.3;
       o.stretch = true;
       o.color = color;
-      this.pools.spawn("add", o);
+      this.pools.spawn("bit", o);
     }
-  }
-
-  /** Camera-facing authored sprite pop (flare star, impact burst): scale-pop
-   *  then fade — the anime "glint" beat. */
-  flare(
-    tex: "flare-star" | "impact-burst" | "glow-soft",
-    x: number,
-    y: number,
-    z: number,
-    color: number,
-    size = 2,
-    life = 0.18,
-    spin = 0,
-  ) {
-    const f = this.flares.find((e) => e.life <= 0);
-
-    if (!f) {
-      return;
-    }
-
-    f.maxLife = life;
-    f.life = life;
-    f.s0 = size;
-    f.grow = tex === "impact-burst" ? 1.5 : 1.15;
-    f.mat.map = fxTex(tex);
-    f.mat.color.setHex(color).multiplyScalar(this.flashGain);
-    f.mat.rotation = spin;
-    f.mat.opacity = 1;
-    f.sprite.position.set(x, y, z);
-    f.sprite.scale.setScalar(size * 0.6);
-    f.sprite.visible = true;
-  }
-
-  private stepFlares(dt: number) {
-    for (const f of this.flares) {
-      if (f.life <= 0) {
-        continue;
-      }
-
-      f.life -= dt;
-
-      if (f.life <= 0) {
-        f.sprite.visible = false;
-        continue;
-      }
-
-      const t = 1 - f.life / f.maxLife;
-      const pop = 0.6 + 0.4 * Math.min(1, t / 0.3) + (f.grow - 1) * t;
-      f.sprite.scale.setScalar(f.s0 * pop);
-      f.mat.opacity = 1 - t * t;
-    }
-  }
-
-  private readonly texActors: {
-    obj: THREE.Object3D;
-    mats: THREE.Material[];
-    life: number;
-    maxLife: number;
-    tick: (k: number) => void;
-  }[] = [];
-  private readonly texQuad = new THREE.PlaneGeometry(1, 1);
-  private readonly texSphere = new THREE.SphereGeometry(1, 20, 12);
-
-  private texActor(
-    obj: THREE.Object3D,
-    mats: THREE.Material[],
-    life: number,
-    tick: (k: number) => void,
-  ) {
-    if (this.texActors.length >= 40) {
-      for (const m of mats) {
-        m.dispose();
-      }
-
-      return;
-    }
-
-    this.scene.add(obj);
-    this.texActors.push({ life, mats, maxLife: life, obj, tick });
-  }
-
-  private stepTexActors(dt: number) {
-    for (let i = this.texActors.length - 1; i >= 0; i -= 1) {
-      const a = this.texActors[i];
-
-      if (!a) {
-        continue;
-      }
-
-      a.life -= dt;
-
-      if (a.life <= 0) {
-        this.scene.remove(a.obj);
-
-        for (const m of a.mats) {
-          m.dispose();
-        }
-
-        this.texActors.splice(i, 1);
-        continue;
-      }
-
-      a.tick(1 - a.life / a.maxLife);
-    }
-  }
-
-  /** Authored flat ground decal (scorch, crack, rune circle). */
-  texDecal(
-    tex: string,
-    x: number,
-    z: number,
-    opts: {
-      size?: number;
-      color?: number;
-      life?: number;
-      spinRate?: number;
-      grow?: number;
-      additive?: boolean;
-      fade?: "out" | "inout";
-      y?: number;
-    } = {},
-  ) {
-    const {
-      size = 3,
-      color = 0xff_ff_ff,
-      life = 1.2,
-      spinRate = 0,
-      grow = 1,
-      additive = true,
-      fade = "out",
-      y = 0.07,
-    } = opts;
-
-    const mat = new THREE.MeshBasicMaterial({
-      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-      color,
-      depthWrite: false,
-      map: fxTex(tex),
-      side: THREE.DoubleSide,
-      transparent: true,
-    });
-
-    const m = new THREE.Mesh(this.texQuad, mat);
-    m.rotation.x = -Math.PI / 2;
-    m.rotation.z = Math.random() * Math.PI * 2;
-    m.position.set(x, terrainHeight(x, z) + y, z);
-    m.scale.setScalar(size);
-    this.texActor(m, [mat], life, (k) => {
-      m.rotation.z += spinRate * 0.016;
-      m.scale.setScalar(size * (1 + (grow - 1) * k));
-      mat.opacity = fade === "inout" ? Math.sin(Math.min(1, k * 1.05) * Math.PI) : 1 - k * k;
-    });
   }
 
   /** A bolt out of the sky onto (x,z) — smites, storm calls, spawn strikes. */
@@ -2694,7 +2386,7 @@ export class Fx {
     haloColor: number,
     opts: { life?: number; scale?: number } = {},
   ) {
-    const gy = terrainHeight(x, z);
+    const gy = surfaceHeight(x, z);
     this.boltFrom.set(
       x + (Math.random() - 0.5) * 1.2,
       gy + height,
@@ -2704,143 +2396,9 @@ export class Fx {
     this.bolts.strike(this.boltFrom, this.boltTo, { ...opts, color, haloColor });
   }
 
-  /** Flipbook sprite (grid sheet) played once (flames, puffs). */
-  texFlipbook(
-    tex: string,
-    cols: number,
-    rows: number,
-    x: number,
-    y: number,
-    z: number,
-    opts: { size?: number; color?: number; life?: number; rise?: number } = {},
-  ) {
-    const { size = 2, color = 0xff_ff_ff, life = 0.6, rise = 0 } = opts;
-    const map = fxTex(tex).clone();
-    map.repeat.set(1 / cols, 1 / rows);
-
-    const mat = new THREE.SpriteMaterial({
-      blending: THREE.AdditiveBlending,
-      color,
-      depthWrite: false,
-      map,
-      transparent: true,
-    });
-
-    const spr = new THREE.Sprite(mat);
-    spr.position.set(x, y, z);
-    spr.scale.setScalar(size);
-    const frames = cols * rows;
-    this.texActor(spr, [mat], life, (k) => {
-      const f = Math.min(frames - 1, Math.floor(k * frames));
-      map.offset.set((f % cols) / cols, 1 - 1 / rows - Math.floor(f / cols) / rows);
-      spr.position.y = y + rise * k;
-      mat.opacity = Math.sin(Math.min(1, k * 1.15) * Math.PI);
-    });
-  }
-
-  /** Textured shell (shield bubbles, storm orbs). */
-  texShell(
-    tex: string,
-    x: number,
-    y: number,
-    z: number,
-    opts: {
-      r?: number;
-      color?: number;
-      life?: number;
-      repeat?: [number, number];
-      scrollY?: number;
-    } = {},
-  ) {
-    const { r = 1.9, color = 0xff_ff_ff, life = 1.6, repeat = [3, 2], scrollY = 0 } = opts;
-    const map = fxTex(tex, { wrap: true }).clone();
-    map.repeat.set(repeat[0], repeat[1]);
-
-    const mat = new THREE.MeshBasicMaterial({
-      blending: THREE.AdditiveBlending,
-      color,
-      depthWrite: false,
-      map,
-      side: THREE.DoubleSide,
-      transparent: true,
-    });
-
-    const m = new THREE.Mesh(this.texSphere, mat);
-    m.position.set(x, y, z);
-    m.scale.setScalar(r);
-    this.texActor(m, [mat], life, (k) => {
-      map.offset.y += scrollY * 0.016;
-      map.offset.x += 0.002;
-      m.scale.setScalar(r * (1 + 0.04 * Math.sin(k * Math.PI * 6)));
-      mat.opacity = Math.sin(Math.min(1, k * 1.02) * Math.PI) * 0.8;
-    });
-  }
-
-  /** Camera-facing authored sprite with inout fade (wings, portals, swirls). */
-  texSprite(
-    tex: string,
-    x: number,
-    y: number,
-    z: number,
-    opts: { size?: number; color?: number; life?: number; grow?: number; spin?: number } = {},
-  ) {
-    const { size = 3, color = 0xff_ff_ff, life = 0.8, grow = 1.15, spin = 0 } = opts;
-
-    const mat = new THREE.SpriteMaterial({
-      blending: THREE.AdditiveBlending,
-      color,
-      depthWrite: false,
-      map: fxTex(tex),
-      rotation: Math.random() * spin,
-      transparent: true,
-    });
-
-    const spr = new THREE.Sprite(mat);
-    spr.position.set(x, y, z);
-    spr.scale.setScalar(size);
-    this.texActor(spr, [mat], life, (k) => {
-      spr.scale.setScalar(size * (1 + (grow - 1) * k));
-      mat.opacity = Math.sin(Math.min(1, k * 1.05) * Math.PI);
-    });
-  }
-
-  /** Stretched streak flying A→B (comet tails, rising light). */
-  texStreak(
-    tex: string,
-    x0: number,
-    y0: number,
-    z0: number,
-    x1: number,
-    y1: number,
-    z1: number,
-    opts: { w?: number; len?: number; color?: number; life?: number } = {},
-  ) {
-    const { w = 1.2, len = 5, color = 0xff_ff_ff, life = 0.45 } = opts;
-
-    const mat = new THREE.MeshBasicMaterial({
-      blending: THREE.AdditiveBlending,
-      color,
-      depthWrite: false,
-      map: fxTex(tex),
-      side: THREE.DoubleSide,
-      transparent: true,
-    });
-
-    const m = new THREE.Mesh(this.texQuad, mat);
-    m.scale.set(len, w, 1);
-    const from = new THREE.Vector3(x0, y0, z0);
-    const dir = new THREE.Vector3(x1 - x0, y1 - y0, z1 - z0);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir.clone().normalize());
-    this.texActor(m, [mat], life, (k) => {
-      m.position.copy(from).addScaledVector(dir, k);
-      mat.opacity = Math.sin(Math.min(1, k * 1.1) * Math.PI);
-    });
-  }
-
-  /** Muzzle-flash star: an authored 4-point flare sprite over two stretched
-   *  glint particles (the sprite is the read, the particles are the motion). */
+  /** Four-point glint with two pellets thrown off to its sides. */
   crossGlint(x: number, y: number, z: number, dx: number, dy: number, color: number, s = 0.9) {
-    this.flare("flare-star", x, y, z, color, s * 2.4, 0.16, Math.random() * 0.6 - 0.3);
+    this.star(x, y, z, s * 1.15, color, { spikes: 4, turn: Math.PI / 4 + Math.random() * 0.5 });
     const l = Math.hypot(dx, dy) || 1;
     const px = -dy / l;
     const pz = dx / l;
@@ -2855,14 +2413,12 @@ export class Fx {
       o.stretch = true;
       o.color = color;
       o.bright = 1.6;
-      this.pools.spawn("add", o);
+      this.pools.spawn("bit", o);
     }
   }
 
   /** Matter chunks that arc out, land, and fade — cheap permanence. */
   debris(x: number, y: number, n: number, color: number) {
-    const c = new THREE.Color(color);
-
     for (let i = 0; i < n; i += 1) {
       const a = Math.random() * Math.PI * 2;
       const spd = 3 + Math.random() * 3;
@@ -2873,10 +2429,8 @@ export class Fx {
       o.gravity = -22;
       o.life = 0.9 + Math.random() * 0.4;
       o.size = 0.3 + Math.random() * 0.2;
-      o.cr = c.r;
-      o.cg = c.g;
-      o.cb = c.b;
-      this.pools.spawn("normal", o);
+      o.color = color;
+      this.pools.spawn("bit", o);
     }
   }
 
@@ -2892,7 +2446,7 @@ export class Fx {
       o.size = 0.35;
       o.stretch = true;
       o.color = 0x9f_e8_ff;
-      this.pools.spawn("add", o);
+      this.pools.spawn("bit", o);
     }
   }
 
@@ -2905,7 +2459,7 @@ export class Fx {
       o.life = 0.45 + Math.random() * 0.3;
       o.size = 0.2 + Math.random() * 0.15;
       o.color = color;
-      this.pools.spawn("add", o);
+      this.pools.spawn("bit", o);
     }
   }
 
@@ -2932,9 +2486,9 @@ export class Fx {
     r.opacity = opacity;
     uniformColor(r.mat, "uColor").setHex(color);
     uniform(r.mat, "uT").value = 0;
-    uniform(r.mat, "uAlpha").value = opacity * this.flashGain;
+    uniform(r.mat, "uAlpha").value = opacity;
     uniform(r.mat, "uSeed").value = Math.random() * 20;
-    r.mesh.position.set(x, terrainHeight(x, y) + 0.12 + lift, y);
+    r.mesh.position.set(x, surfaceHeight(x, y) + 0.12 + lift, y);
     r.mesh.scale.setScalar(0.2);
     r.mesh.visible = true;
   }
@@ -2961,46 +2515,6 @@ export class Fx {
       const cubicOut = 1 - (1 - t) ** 3;
       r.mesh.scale.setScalar(0.2 + cubicOut * r.maxR);
       uniform(r.mat, "uT").value = t;
-    }
-  }
-
-  /** A rising vertical light pillar (level-up / respawn / signature payoff). */
-  beam(x: number, y: number, color: number, h = BEAM_H, r = 1) {
-    const b = this.beams.find((e) => e.life <= 0);
-
-    if (!b) {
-      return;
-    }
-
-    b.maxLife = 0.5;
-    b.life = 0.5;
-    b.h = h;
-    b.r = r;
-    b.mat.setColor(0xff_ff_ff, color);
-    b.mat.setOpacity(0.8 * this.flashGain);
-    b.mat.reseed();
-    b.mesh.position.set(x, terrainHeight(x, y) + (h / BEAM_H) * 3.2, y);
-    b.mesh.scale.set(r, h / BEAM_H, r);
-    b.mesh.visible = true;
-  }
-
-  private stepBeams(dt: number) {
-    for (const b of this.beams) {
-      if (b.life <= 0) {
-        continue;
-      }
-
-      b.life -= dt;
-
-      if (b.life <= 0) {
-        b.mesh.visible = false;
-        continue;
-      }
-
-      const t = b.life / b.maxLife;
-      const g = 1 + (1 - t) * 0.6;
-      b.mesh.scale.set(b.r * g, (b.h / BEAM_H) * (1 + (1 - t) * 0.5), b.r * g);
-      b.mat.setOpacity(0.8 * t * this.flashGain);
     }
   }
 
@@ -3056,7 +2570,7 @@ export class Fx {
     c.opacity = 0.85;
     c.grow = reach * 1.12;
     c.s0 = reach * 0.5;
-    c.pivot.position.set(x, terrainHeight(x, y) + 0.14, y);
+    c.pivot.position.set(x, surfaceHeight(x, y) + 0.14, y);
     c.pivot.rotation.set(0, Math.atan2(-dy, dx), 0);
     c.pivot.rotateX(-Math.PI / 2);
     c.pivot.scale.setScalar(c.s0);
@@ -3087,7 +2601,7 @@ export class Fx {
     c.opacity = 0.9;
     c.grow = reach;
     c.s0 = reach;
-    c.pivot.position.set(x, terrainHeight(x, y) + 0.15, y);
+    c.pivot.position.set(x, surfaceHeight(x, y) + 0.15, y);
     c.pivot.rotation.set(0, Math.atan2(-dy, dx), 0);
     c.pivot.rotateX(-Math.PI / 2);
     c.pivot.scale.setScalar(reach);
@@ -3129,7 +2643,6 @@ export class Fx {
       life?: number;
       height?: number;
       dir?: 1 | -1;
-      tex?: SlashTex;
     } = {},
   ) {
     const s = this.slashes.find((e) => e.life <= 0);
@@ -3138,8 +2651,7 @@ export class Fx {
       return;
     }
 
-    const { tilt = 0.5, span = 1.05, life = 0.26, height = 1.15, dir = 1, tex = "white" } = opts;
-    const reg = SLASH_SPRITES[tex];
+    const { tilt = 0.5, span = 1.05, life = 0.26, height = 1.15, dir = 1 } = opts;
     s.maxLife = life;
     s.life = life;
     uniformColor(s.mat, "uColor").setHex(color);
@@ -3147,11 +2659,7 @@ export class Fx {
     uniform(s.mat, "uSpan").value = span;
     uniform(s.mat, "uSeed").value = Math.random() * 20;
     uniform(s.mat, "uDir").value = dir;
-    uniform(s.mat, "uMap").value = fxTex(reg.tex, tex === "wind" ? { srgb: true } : {});
-    uniformVec2(s.mat, "uUVOff").set(reg.off[0], reg.off[1]);
-    uniformVec2(s.mat, "uUVScale").set(reg.scale[0], reg.scale[1]);
-    uniform(s.mat, "uRot").value = reg.rot;
-    s.pivot.position.set(x, terrainHeight(x, y) + height, y);
+    s.pivot.position.set(x, surfaceHeight(x, y) + height, y);
     s.pivot.rotation.set(0, -facing, 0);
     s.mesh.rotation.set(-Math.PI / 2 + tilt, 0, 0);
     s.pivot.scale.setScalar(reach);
@@ -3197,7 +2705,7 @@ export class Fx {
     c.maxLife = life;
     c.life = life;
     c.mat.arm(color, pulse);
-    c.mesh.position.set(x, terrainHeight(x, y) + 0.09, y);
+    c.mesh.position.set(x, surfaceHeight(x, y) + 0.17, y);
     c.mesh.rotation.z = -ang;
     c.mesh.scale.set(len, wid, 1);
     c.mesh.visible = true;
@@ -3221,28 +2729,22 @@ export class Fx {
     }
   }
 
-  private readonly ghostTint = new THREE.Color();
+  /** Two tinted balls left where a dash passed. */
   ghost(x: number, y: number, color: number) {
-    this.ghostTint.setHex(color).multiplyScalar(0.4);
-
     for (const [h, size] of [
-      [1.15, 1.5],
-      [0.45, 1],
+      [1.15, 1],
+      [0.45, 0.75],
     ] as const) {
       const o = sp(x, h, y);
       o.life = 0.3;
       o.size = size;
-      o.cr = this.ghostTint.r;
-      o.cg = this.ghostTint.g;
-      o.cb = this.ghostTint.b;
-      this.pools.spawn("add", o);
+      o.color = color;
+      this.pools.spawn("puff", o);
     }
   }
 
-  /** Falling droplets (poison/brew liquid) — NORMAL blend, gravity. */
+  /** Falling droplets of poison or brew. */
   drips(x: number, y: number, n: number, color: number) {
-    const c = new THREE.Color(color);
-
     for (let i = 0; i < n; i += 1) {
       const o = sp(
         x + (Math.random() - 0.5) * 0.8,
@@ -3256,26 +2758,22 @@ export class Fx {
       o.gravity = -16;
       o.life = 0.45 + Math.random() * 0.2;
       o.size = 0.2 + Math.random() * 0.12;
-      o.cr = c.r;
-      o.cg = c.g;
-      o.cb = c.b;
-      o.alpha = 0.85;
-      this.pools.spawn("normal", o);
+      o.color = color;
+      this.pools.spawn("bit", o);
     }
   }
 
-  /** A wireframe hemisphere shell that pops around the caster — shields/buffs. */
+  /** A bubble that pops around the caster — shields and buffs. */
   castDome(x: number, y: number, color: number, r: number, life = 0.4) {
     const d = this.domes.find((e) => e.life <= 0);
 
     if (d) {
       d.maxLife = life;
       d.life = life;
-      d.opacity = 0.8;
       d.r = r;
-      d.mat.color.setHex(color);
-      d.mat.opacity = 0.8;
-      d.mesh.position.set(x, terrainHeight(x, y) + 0.1, y);
+      d.mat.paint(color);
+      d.mat.fade(1);
+      d.mesh.position.set(x, surfaceHeight(x, y) + 0.1, y);
       d.mesh.scale.setScalar(r);
       d.mesh.visible = true;
     }
@@ -3298,41 +2796,23 @@ export class Fx {
 
       const t = d.life / d.maxLife;
       d.mesh.scale.setScalar(d.r * (1 + (1 - t) * 0.08));
-      d.mat.opacity = d.opacity * t;
+      d.mat.fade(Math.min(1, t * 2.2));
     }
   }
 
-  private hitNumber(
-    x: number,
-    y: number,
-    amount: number,
-    dx: number,
-    dy: number,
-    heavy: boolean,
-    by: string,
-  ) {
-    const mine = by !== "" && by === this.localId;
+  private healNumber(e: FxOf<"heal">) {
+    if (e.amount >= SMALL_HEAL && (e.x - this.lx) ** 2 + (e.y - this.ly) ** 2 < 1.44) {
+      this.numbers.add(e.amount, e.x, e.y, "heal", this.nowMs, this.localId);
+    }
+  }
 
-    if (mine) {
+  private hitNumber(e: FxOf<"hit">, heavy: boolean) {
+    if (e.by !== "" && e.by === this.localId) {
       this.numbers.bumpCombo(this.nowMs);
-      this.numbers.spawn(`${amount}`, x, y, heavy ? "crit" : "mine", this.nowMs, dx, dy);
-
-      return;
+      this.numbers.add(e.amount, e.x, e.y, heavy ? "crit" : "mine", this.nowMs, e.to);
+    } else if (e.to === this.localId) {
+      this.numbers.add(e.amount, e.x, e.y, "incoming", this.nowMs, e.to);
     }
-
-    const onMe = (x - this.lx) ** 2 + (y - this.ly) ** 2 < 1.44;
-
-    if (onMe) {
-      this.numbers.spawn(`${amount}`, x, y, "incoming", this.nowMs, dx, dy);
-
-      return;
-    }
-
-    if (amount < 50) {
-      return;
-    }
-
-    this.numbers.spawn(`${amount}`, x, y, "bystander", this.nowMs, dx, dy);
   }
 
   /** Drop every floating number and reset the combo. For a hard cut in the
@@ -3366,9 +2846,11 @@ export class Fx {
     this.pillars.clear();
     this.voids.clear();
     this.ribbons.clear();
+    this.stars.clear();
+    this.swirls.clear();
     this.telegraphs.clear();
 
-    for (const effect of [...this.rings, ...this.beams, ...this.domes, ...this.cracks]) {
+    for (const effect of [...this.rings, ...this.domes, ...this.cracks]) {
       effect.life = 0;
       effect.mesh.visible = false;
     }
@@ -3377,17 +2859,6 @@ export class Fx {
       effect.life = 0;
       effect.pivot.visible = false;
     }
-
-    for (const flare of this.flares) {
-      flare.life = 0;
-      flare.sprite.visible = false;
-    }
-
-    for (const actor of this.texActors) {
-      actor.life = 0;
-    }
-
-    this.stepTexActors(0);
 
     for (const piece of this.zonePieces.values()) {
       this.scene.remove(piece.obj);
@@ -3416,12 +2887,6 @@ export class Fx {
       r.mat.dispose();
     }
 
-    for (const b of this.beams) {
-      this.scene.remove(b.mesh);
-      b.mesh.geometry.dispose();
-      b.mat.dispose();
-    }
-
     for (const c of this.cones) {
       this.scene.remove(c.pivot);
       c.mat.dispose();
@@ -3443,17 +2908,13 @@ export class Fx {
       c.mat.dispose();
     }
 
-    for (const flare of this.flares) {
-      this.scene.remove(flare.sprite);
-      flare.mat.dispose();
-    }
-
-    this.flares.length = 0;
     this.spikes.dispose();
     this.bolts.dispose();
     this.pillars.dispose();
     this.voids.dispose();
     this.ribbons.dispose();
+    this.stars.dispose();
+    this.swirls.dispose();
 
     for (const [, p] of this.zonePieces) {
       this.scene.remove(p.obj);
@@ -3485,7 +2946,5 @@ export class Fx {
     this.vortexGeo.dispose();
     this.cometGeo.dispose();
     this.rockMat.dispose();
-    this.texQuad.dispose();
-    this.texSphere.dispose();
   }
 }

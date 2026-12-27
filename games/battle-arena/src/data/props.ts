@@ -1,4 +1,4 @@
-import { CAMPS, PARTITION_RUNS, SPAWNS } from "./map.ts";
+import { CAMPS, SPAWNS } from "./map.ts";
 
 export interface PropSpec {
   model: string;
@@ -24,6 +24,14 @@ export const KEG_BLAST = { damage: 70, radius: 2.4 };
 export const PROP_COIN_GOLD = 20;
 export const PROP_COIN_CHANCE = 0.35;
 export const PROP_RESPAWN_MS = 50_000;
+
+const WAYSIDE = [
+  { x: 28.5, y: 9.6 },
+  { x: 5.4, y: 25.6 },
+  { x: -29.4, y: 14.6 },
+  { x: 29.6, y: 22.6 },
+  { x: 3.2, y: 39.6 },
+] as const;
 
 /** The destructible prop layout for the current map. Deterministic — every
  *  client computes the identical list (order matters: unit.slot = index). */
@@ -62,25 +70,15 @@ export const destructibleProps = () => {
     const ang = Math.atan2(c.y, c.x);
     const ox = Math.cos(ang);
     const oy = Math.sin(ang);
-    const tx = -Math.sin(ang);
-    const ty = Math.cos(ang);
-    add("crate_large", CRATE, c.x + ox * 2.6, c.y + oy * 2.6, i, 0.85);
-    add("barrel_large", BARREL, c.x + ox * 2.6 + oy * 1, c.y + oy * 2.6 - ox * 1, i * 2, 0.78);
+    const kind = i % 3;
+    add("crate_large", CRATE, c.x + ox * 2.8, c.y + oy * 2.8, i, 0.85);
+    add("barrel_large", BARREL, c.x + ox * 2.8 + oy * 1.1, c.y + oy * 2.8 - ox * 1.1, i * 2, 0.78);
 
-    if (i === 3) {
-      add("keg", KEG, c.x + ox * 2.6 + tx * 0.8, c.y + oy * 2.6 + ty * 0.8, 1.1, 0.9, true);
-      add("keg", KEG, c.x + ox * 2.6 - tx * 0.6, c.y + oy * 2.6 - ty * 0.6, 2.3, 0.9, true);
-      add("crates_stacked", STACK, c.x - tx * 2.8, c.y - ty * 2.8, ang + 1.1, 0.85);
-    } else if (i === 4) {
-      add(
-        "keg_decorated",
-        KEG,
-        c.x + ox * 1.7 + tx * 2.4,
-        c.y + oy * 1.7 + ty * 2.4,
-        0.7,
-        0.9,
-        true,
-      );
+    if (kind === 0) {
+      add("keg", KEG, c.x + ox * 2.8 - oy * 0.9, c.y + oy * 2.8 + ox * 0.9, 1.1, 0.9, true);
+      add("crates_stacked", STACK, c.x + oy * 3.2, c.y - ox * 3.2, ang + 1.1, 0.85);
+    } else if (kind === 1) {
+      add("keg_decorated", KEG, c.x - oy * 2.9, c.y + ox * 2.9, 0.7, 0.9, true);
     }
   }
 
@@ -88,20 +86,15 @@ export const destructibleProps = () => {
     const ang = Math.atan2(s.y, s.x);
     const rx = -Math.sin(ang);
     const ry = Math.cos(ang);
-    add("crate_large", CRATE, s.x + rx * 3.4, s.y + ry * 3.4, i, 0.8);
-    add("barrel_large", BARREL, s.x - rx * 3.4, s.y - ry * 3.4, i * 2, 0.78);
+    add("crate_large", CRATE, s.x + rx * 4.4, s.y + ry * 4.4, i, 0.8);
+    add("crate_large", CRATE, s.x + rx * 5.5, s.y + ry * 5.3, i + 0.6, 0.7);
+    add("barrel_large", BARREL, s.x - rx * 4.4, s.y - ry * 4.4, i * 2, 0.78);
   }
 
-  for (const [i, run] of PARTITION_RUNS.entries()) {
-    const tx = Math.cos(run.dir);
-    const ty = Math.sin(run.dir);
-    const end = (run.offsets.at(-1) ?? 3) + 2.2;
-    const side = i % 2 === 0 ? 1 : -1;
-
-    if (i % 3 === 0) {
-      add("barrel_large", BARREL, run.x + tx * end * side, run.y + ty * end * side, i * 1.7, 0.8);
-    } else {
-      add("crate_large", CRATE, run.x + tx * end * side, run.y + ty * end * side, i * 1.7, 0.8);
+  for (const [i, p] of WAYSIDE.entries()) {
+    for (const side of [1, -1]) {
+      const model = i % 2 === 0 ? "barrel_large" : "crate_large";
+      add(model, i % 2 === 0 ? BARREL : CRATE, p.x * side, p.y * side, i * 1.7, 0.8);
     }
   }
 

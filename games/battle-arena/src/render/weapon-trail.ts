@@ -1,13 +1,14 @@
 import * as THREE from "three";
 import { uploadPrefix } from "./buffer-upload.ts";
-import { fxTex } from "./fx-textures.ts";
 
 const MAX_SEG = 28;
 const SUBDIV = 4;
 const MAX_ROWS = (MAX_SEG - 1) * SUBDIV + 1;
-const FADE_MS = 260;
-const TIP_EXT = 1.1;
+const FADE_MS = 170;
+const TIP_EXT = 0.35;
 const BASE_FRAC = 0.34;
+const MAX_WIDTH = 0.75;
+const HEAD_TAPER = 0.22;
 
 /** Per-weapon override for blades whose bbox longest-axis heuristic degenerates
  *  (2H/hammer heads are wider than the shaft). `axis` = the swing axis of the
@@ -26,44 +27,32 @@ attribute float aAge;    // 0 fresh → 1 expired
 attribute float aAcross; // 0 base edge → 1 blade tip edge
 varying float vAge;
 varying float vAcross;
-varying float vAlong;    // arc-length coordinate for the panning noise
-attribute float aAlong;
 void main() {
   vAge = aAge;
   vAcross = aAcross;
-  vAlong = aAlong;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
 const COVERAGE_GLSL = `
-uniform sampler2D uNoise;
-float coverage(float age, float across, float along) {
-  // CRESCENT taper: near-LINEAR narrowing from the blade to the tail — the
-  // arc is full-width at the blade line and ends in a long sharp point.
-  float cut = 1.05 * pow(age, 0.85);
-  float body = smoothstep(cut, cut + 0.34, across);
-  float n = texture2D(uNoise, vec2(along * 0.18, across * 0.8)).r;
-  // tail roughing (authored noise) — the fade-out edge stays organic
-  float tail = 1.0 - smoothstep(0.74, 1.0, age + (n - 0.5) * 0.14);
-  // erosion dissolve past mid-age: threshold climbs, streaks tear open
-  float er = smoothstep(0.0, 0.35, n + 0.85 - age * 1.35);
-  return body * tail * er * (1.0 - 0.4 * age);
-}`;
+float coverage(float age, float across) {
+  // A crescent: a point at the blade, a belly just behind it, a long point at the tail.
+  float head = smoothstep(0.0, HEAD, age);
+  float cut = 1.0 - sqrt(head) * pow(1.0 - age, 0.7);
+  float aa = fwidth(across) + 0.01;
+  return smoothstep(cut, cut + aa, across);
+}`.replace("HEAD", HEAD_TAPER.toFixed(2));
 
 const FRAG = `
 uniform vec3 uColor;
 uniform float uOpacity;
 varying float vAge;
 varying float vAcross;
-varying float vAlong;
 ${""}
 COVERAGE
 void main() {
-  // NORMAL blending keeps the champ color TRUE (additive summed toward white
-  // over the bright floor); the blade line alone runs HDR so bloom catches it
-  float edge = smoothstep(0.8, 0.98, vAcross);
-  vec3 c = mix(uColor, vec3(1.0), edge * 0.4) * (0.9 + 0.8 * edge * (1.0 - vAge));
-  float a = coverage(vAge, vAcross, vAlong) * uOpacity;
+  float edge = smoothstep(0.62, 0.68, vAcross);
+  vec3 c = mix(mix(uColor, vec3(1.0), 0.15), vec3(1.0, 0.97, 0.86), edge);
+  float a = coverage(vAge, vAcross) * uOpacity;
   if (a < 0.004) discard;
   gl_FragColor = vec4(c, a);
 }`.replace("COVERAGE", COVERAGE_GLSL);
@@ -72,11 +61,10 @@ const FRAG_DEPTH = `
 uniform float uOpacity;
 varying float vAge;
 varying float vAcross;
-varying float vAlong;
 ${""}
 COVERAGE
 void main() {
-  float a = coverage(vAge, vAcross, vAlong) * uOpacity;
+  float a = coverage(vAge, vAcross) * uOpacity;
   if (a < 0.05) discard; // near-invisible texels must not claim depth
   gl_FragColor = vec4(0.0);
 }`.replace("COVERAGE", COVERAGE_GLSL);
@@ -113,11 +101,9 @@ export class WeaponTrail {
   private readonly posAttr: THREE.BufferAttribute;
   private readonly ageAttr: THREE.BufferAttribute;
   private readonly acrossAttr: THREE.BufferAttribute;
-  private readonly alongAttr: THREE.BufferAttribute;
   private readonly posArr = new Float32Array(MAX_ROWS * 2 * 3);
   private readonly ageArr = new Float32Array(MAX_ROWS * 2);
   private readonly acrossArr = new Float32Array(MAX_ROWS * 2);
-  private readonly alongArr = new Float32Array(MAX_ROWS * 2);
   private readonly segs: {
     bx: number;
     by: number;
@@ -126,14 +112,13 @@ export class WeaponTrail {
     ty: number;
     tz: number;
     t: number;
-    s: number;
   }[] = [];
-  private arc = 0;
   private activeUntil = 0;
   private clock = 0;
   private readonly baseLocal: THREE.Vector3;
   private readonly tipLocal: THREE.Vector3;
   private readonly v = new THREE.Vector3();
+  private readonly wide: number;
 
   constructor(weapon: THREE.Object3D, color: number, override?: TrailOverride) {
     const box = new THREE.Box3().setFromObject(weapon);
@@ -158,6 +143,8 @@ export class WeaponTrail {
     const half = (box.max[axis] - box.min[axis]) / 2;
     this.baseLocal[axis] = box.min[axis] + half * 2 * baseFrac;
     this.tipLocal[axis] = ctr[axis] + half * (1 + tipExt);
+    const reach = this.tipLocal[axis] - this.baseLocal[axis];
+    this.wide = Math.min(1, MAX_WIDTH / Math.max(0.01, reach * weapon.getWorldScale(this.v).x));
 
     this.geom = new THREE.BufferGeometry();
     this.posAttr = new THREE.BufferAttribute(this.posArr, 3).setUsage(THREE.DynamicDrawUsage);
@@ -168,11 +155,9 @@ export class WeaponTrail {
     }
 
     this.acrossAttr = new THREE.BufferAttribute(this.acrossArr, 1);
-    this.alongAttr = new THREE.BufferAttribute(this.alongArr, 1).setUsage(THREE.DynamicDrawUsage);
     this.geom.setAttribute("position", this.posAttr);
     this.geom.setAttribute("aAge", this.ageAttr);
     this.geom.setAttribute("aAcross", this.acrossAttr);
-    this.geom.setAttribute("aAlong", this.alongAttr);
     const idx: number[] = [];
 
     for (let i = 0; i < MAX_ROWS - 1; i += 1) {
@@ -188,8 +173,7 @@ export class WeaponTrail {
 
     const uniforms = {
       uColor: { value: new THREE.Color(color) },
-      uNoise: { value: fxTex("noise-streak", { wrap: true }) },
-      uOpacity: { value: override?.opacity ?? 0.5 },
+      uOpacity: { value: override?.opacity ?? 0.9 },
     };
 
     this.matPre = new THREE.ShaderMaterial({
@@ -237,7 +221,7 @@ export class WeaponTrail {
     if (now < this.activeUntil) {
       this.weapon.updateWorldMatrix(true, false);
       const m = this.weapon.matrixWorld;
-      this.v.copy(this.baseLocal).applyMatrix4(m);
+      this.v.lerpVectors(this.tipLocal, this.baseLocal, this.wide).applyMatrix4(m);
       const bx = this.v.x;
       const by = this.v.y;
       const bz = this.v.z;
@@ -245,13 +229,7 @@ export class WeaponTrail {
       const tx = this.v.x;
       const ty = this.v.y;
       const tz = this.v.z;
-      const prev = this.segs.at(-1);
-
-      if (prev) {
-        this.arc += Math.hypot(tx - prev.tx, ty - prev.ty, tz - prev.tz) * 0.22;
-      }
-
-      this.segs.push({ bx, by, bz, s: this.arc, t: now, tx, ty, tz });
+      this.segs.push({ bx, by, bz, t: now, tx, ty, tz });
 
       if (this.segs.length > MAX_SEG) {
         this.segs.shift();
@@ -279,7 +257,6 @@ export class WeaponTrail {
 
     const pos = this.posArr;
     const age = this.ageArr;
-    const along = this.alongArr;
     let row = 0;
     const { segs } = this;
 
@@ -291,7 +268,6 @@ export class WeaponTrail {
       ty: number,
       tz: number,
       a: number,
-      s: number,
     ) => {
       const o = row * 6;
       pos[o] = bx;
@@ -303,8 +279,6 @@ export class WeaponTrail {
       const o2 = row * 2;
       age[o2] = a;
       age[o2 + 1] = a;
-      along[o2] = s;
-      along[o2 + 1] = s;
       row += 1;
     };
 
@@ -320,7 +294,6 @@ export class WeaponTrail {
         bx: (p.bx + 2 * c.bx + q.bx) / 4,
         by: (p.by + 2 * c.by + q.by) / 4,
         bz: (p.bz + 2 * c.bz + q.bz) / 4,
-        s: c.s,
         t: c.t,
         tx: (p.tx + 2 * c.tx + q.tx) / 4,
         ty: (p.ty + 2 * c.ty + q.ty) / 4,
@@ -350,7 +323,6 @@ export class WeaponTrail {
           cr(s0.ty, s1.ty, s2.ty, s3.ty, t, k0, k1, k2),
           cr(s0.tz, s1.tz, s2.tz, s3.tz, t, k0, k1, k2),
           Math.min(1, Math.max(0, a1 + (a2 - a1) * t)),
-          s1.s + (s2.s - s1.s) * t,
         );
       }
     }
@@ -358,7 +330,6 @@ export class WeaponTrail {
     const verts = row * 2;
     uploadPrefix(this.posAttr, verts * 3);
     uploadPrefix(this.ageAttr, verts);
-    uploadPrefix(this.alongAttr, verts);
     this.geom.setDrawRange(0, (row - 1) * 6);
   }
 

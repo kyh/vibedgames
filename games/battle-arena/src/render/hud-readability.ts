@@ -1,4 +1,5 @@
 import { CHAMP_BY_ID } from "../data/champions.ts";
+import { isRooted } from "../sim/stats.ts";
 import type { AbilityKey, Unit } from "../sim/types.ts";
 
 export interface PlateAnchor {
@@ -60,7 +61,7 @@ export const readablePlates = (candidates: PlateCandidate[], keepOut: readonly S
   return accepted;
 };
 
-type Block = "DEAD" | "LOCKED" | "STUN" | "SILENCE" | "HEX";
+type Block = "DEAD" | "LOCKED" | "STUN" | "SILENCE" | "HEX" | "ROOT";
 
 export type AbilityReadiness =
   | { kind: "blocked"; label: Block; queued: boolean }
@@ -92,6 +93,10 @@ export const abilityReadiness: (unit: Unit, key: AbilityKey, now: number) => Abi
     if (unit.statuses.some((status) => status.kind === kind)) {
       return { kind: "blocked", label, queued };
     }
+  }
+
+  if ((key === "DASH" || key === "JUMP") && isRooted(unit)) {
+    return { kind: "blocked", label: "ROOT", queued };
   }
 
   return { kind: unit.abilities[key].readyAt > now ? "cooldown" : "available", queued };

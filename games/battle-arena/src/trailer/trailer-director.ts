@@ -1,24 +1,18 @@
 import * as THREE from "three";
 import { CHAMP_BY_ID } from "../data/champions.ts";
-import { SIM_DT, XP_CURVE } from "../data/config.ts";
+import { SIM_DT } from "../data/config.ts";
 import { BOSS_POS, CAMPS, SPAWNS } from "../data/map.ts";
 import { castAbility } from "../sim/abilities.ts";
 import { grantXp } from "../sim/economy.ts";
-import { groundHeight } from "../sim/elevation.ts";
+import { terrainHeight } from "../data/terrain.ts";
 import { clamp, lerp, norm } from "../sim/math.ts";
-import { breakStealth, recomputeStats } from "../sim/stats.ts";
+import type { Vec2 } from "../sim/math.ts";
+import { breakStealth } from "../sim/stats.ts";
 import { ALL_ABILITY_KEYS, nextId } from "../sim/types.ts";
 import type { AbilityKey, Unit, World } from "../sim/types.ts";
-import {
-  createWorld,
-  setHeroInput,
-  spawnCreep,
-  spawnHero,
-  step,
-  syncAbilityRanks,
-  tryJump,
-} from "../sim/world.ts";
+import { createWorld, setHeroInput, spawnCreep, spawnHero, step } from "../sim/world.ts";
 import { Environment } from "../render/environment.ts";
+import { HERO_SHOWN } from "../render/forest/clay.ts";
 import { Fx } from "../render/fx.ts";
 import type { ModelLibrary } from "../render/models.ts";
 import type { View } from "../render/view.ts";
@@ -32,6 +26,8 @@ const FAR_RESPAWN = 1e15;
 const CAMP_NEVER = 1e8;
 const COIN_FLIGHT_MS = 900;
 
+const WINGS = { x: -30, y: -42 };
+
 const clamp01 = (t: number) => clamp(t, 0, 1);
 
 const easeInOut = (t: number) => {
@@ -40,7 +36,11 @@ const easeInOut = (t: number) => {
   return c < 0.5 ? 4 * c * c * c : 1 - (-2 * c + 2) ** 3 / 2;
 };
 
-const ramp = (t: number, t0: number, t1: number) => easeInOut((t - t0) / (t1 - t0));
+const unleash = (...units: Unit[]) => {
+  for (const u of units) {
+    u.isBot = true;
+  }
+};
 
 const aimAt = (u: Unit, at: { x: number; y: number }, mx = 0, my = 0, attack = false) => {
   const d = norm(at.x - u.x, at.y - u.y);
@@ -76,6 +76,43 @@ interface SceneSpec {
   teardown?: () => void;
 }
 
+interface Lens {
+  az: number;
+  dist: number;
+  up: number;
+  look?: number;
+  fov?: number;
+  lead?: number;
+}
+
+type Mark = [unit: Unit, x: number, y: number, toX: number, toY: number, hp?: number];
+
+interface ShotSpec {
+  id: string;
+  duration: number;
+  star: Unit;
+  marks: Mark[];
+  cues?: [at: number, act: () => void][];
+  film: (k: number, t: number) => void;
+  run?: (t: number) => void;
+  rate?: (t: number) => number;
+  start?: () => void;
+  preRoll?: number;
+  heat?: 0 | 1 | 2 | 3;
+}
+
+const TRACK_EASE = 0.08;
+
+const four = (units: Unit[]) => {
+  const [a, b, c, d] = units;
+
+  if (!a || !b || !c || !d) {
+    throw new Error("unreachable: the troupe has four of each");
+  }
+
+  return [a, b, c, d] as const;
+};
+
 class Director {
   private readonly world: World;
   private readonly worldView: WorldView;
@@ -91,7 +128,6 @@ class Director {
   private readonly heroes: Unit[];
   private readonly warriors: Unit[] = [];
   private readonly minions: Unit[] = [];
-  private readonly casters: Unit[] = [];
   private readonly golem: Unit;
   private readonly creeps: Unit[] = [];
   private readonly parkSpot = new Map<string, { x: number; y: number; f: number }>();
@@ -99,6 +135,9 @@ class Director {
   private holding = true;
   private pending: (() => void) | null = null;
   private acc = 0;
+  private rate = 1;
+  private readonly track: Vec2 = { x: 0, y: 0 };
+  private trackFresh = true;
   private focusId = "";
   private readonly camPos = new THREE.Vector3(0, 26, 34);
   private readonly camLook = new THREE.Vector3(0, 2, 0);
@@ -137,30 +176,12 @@ class Director {
     this.witch = this.addHero("witch", 5);
     this.heroes = [this.knight, this.ranger, this.mage, this.rogue, this.bk, this.witch];
 
-    const camp0 = { x: 38.05, y: 0 };
-    const camp2 = { x: -19.02, y: 32.95 };
-    const camp5 = { x: 19.02, y: -32.95 };
-    const lair = { x: 25.01, y: 43.33 };
-
     for (let i = 0; i < 4; i += 1) {
-      const a = (i / 4) * Math.PI * 2;
-      this.warriors.push(
-        this.addCreep("skwarrior", camp0.x + Math.cos(a) * 2.2, camp0.y + Math.sin(a) * 2.2),
-      );
+      this.warriors.push(this.addCreep("skwarrior", WINGS.x + i * 2, WINGS.y));
+      this.minions.push(this.addCreep("skminion", WINGS.x + i * 2, WINGS.y + 2.4));
     }
 
-    for (let i = 0; i < 4; i += 1) {
-      const a = (i / 4) * Math.PI * 2 + 0.7;
-      this.minions.push(
-        this.addCreep("skminion", camp2.x + Math.cos(a) * 2, camp2.y + Math.sin(a) * 2),
-      );
-    }
-
-    for (let i = 0; i < 2; i += 1) {
-      this.casters.push(this.addCreep("skmage", camp5.x + (i === 0 ? -1.6 : 1.6), camp5.y + 0.8));
-    }
-
-    this.golem = this.addCreep("frostgolem", lair.x, lair.y);
+    this.golem = this.addCreep("frostgolem", WINGS.x, WINGS.y - 5);
     this.parkAll();
 
     w.fx.length = 0;
@@ -230,6 +251,7 @@ class Director {
     u.facing = facing;
     u.aimX = Math.cos(facing);
     u.aimY = Math.sin(facing);
+    u.isBot = false;
     u.swingCount = 0;
     u.lastAttackAt = this.world.now - 9999;
 
@@ -269,7 +291,8 @@ class Director {
     w.coins = [];
     w.deliveries = [];
     w.fx.length = 0;
-    this.fx.clearNumbers();
+    this.fx.resetMatch();
+    HERO_SHOWN.value = 0;
 
     for (const u of w.units.values()) {
       if (u.kind === "prop" && !u.alive) {
@@ -310,11 +333,6 @@ class Director {
 
   private expose(stops: number) {
     this.view.renderer.toneMappingExposure = stops;
-  }
-
-  private damp(gain: number) {
-    this.fx.setFlashGain(gain);
-    this.view.bloomScale = gain;
   }
 
   private cast(u: Unit, key: AbilityKey, px: number, py: number) {
@@ -373,7 +391,6 @@ class Director {
         this.pending = null;
         this.camMode = "cinematic";
         this.expose(1);
-        this.damp(1);
         spec.setup();
 
         if (spec.burn !== undefined) {
@@ -396,7 +413,7 @@ class Director {
     const timer = new THREE.Timer();
     this.view.renderer.setAnimationLoop((t) => {
       timer.update(t);
-      const frameDt = Math.min(timer.getDelta(), 1 / 30);
+      const frameDt = Math.min(timer.getDelta(), 1 / 30) * this.rate;
 
       if (this.holding) {
         this.acc = 0;
@@ -423,11 +440,11 @@ class Director {
       this.worldView.sync(this.world, rdt);
       const focus = this.world.units.get(this.focusId);
 
-      if (focus) {
+      if (focus && this.camMode === "follow") {
         this.environment.setLocalPos(focus.x, focus.y);
       }
 
-      this.environment.update(this.world.gameTime);
+      this.environment.update(this.world.gameTime, this.view.camera);
       this.view.tickAura(this.world.gameTime);
 
       if (this.camMode === "follow" && focus) {
@@ -438,7 +455,7 @@ class Director {
           focus.aimY,
           0,
           rdt,
-          groundHeight(focus.x, focus.y),
+          terrainHeight(focus.x, focus.y),
         );
       } else {
         this.view.cinematic(this.camPos, this.camLook, rdt, this.camFov);
@@ -452,814 +469,686 @@ class Director {
         this.fx.audio.setMutedEphemeral(false);
         this.fx.audio.music?.setIntensity(this.musicLevel);
       },
-      scenes: [
-        this.sceneColdOpen(),
-        this.sceneHallReveal(),
-        this.sceneSignature(),
-        this.scenePlayersEye(),
-        this.sceneRosterRogue(),
-        this.sceneRosterRanger(),
-        this.sceneRosterWitch(),
-        this.sceneRosterMage(),
-        this.sceneDestruction(),
-        this.sceneLootPop(),
-        this.sceneGolemBoss(),
-        this.sceneFrenzy(),
-        this.sceneFourWay(),
-        this.sceneHeroPose(),
-      ],
+      cutMs: 0,
+      scenes: this.shots(),
     });
   }
 
-  private sceneColdOpen() {
+  private frame(at: Vec2, { az, dist, up, look = 1.2, fov = 46, lead = 0 }: Lens) {
+    const ground = terrainHeight(at.x, at.y);
+    const side = az + Math.PI / 2;
+    this.camPos.set(at.x + Math.cos(az) * dist, ground + up, at.y + Math.sin(az) * dist);
+    this.camLook.set(at.x + Math.cos(side) * lead, ground + look, at.y + Math.sin(side) * lead);
+    this.camFov = fov;
+  }
+
+  private middle(units: Unit[]) {
+    let x = 0;
+    let y = 0;
+
+    for (const u of units) {
+      x += u.x / units.length;
+      y += u.y / units.length;
+    }
+
+    if (this.trackFresh) {
+      this.trackFresh = false;
+      this.track.x = x;
+      this.track.y = y;
+    } else {
+      this.track.x += (x - this.track.x) * TRACK_EASE;
+      this.track.y += (y - this.track.y) * TRACK_EASE;
+    }
+
+    return this.track;
+  }
+
+  private confetti(x: number, y: number) {
+    for (const color of [0xff_d2_4a, 0x6b_ff_8e, 0x9f_d0_ff]) {
+      this.fx.fountain(x, y, 16, color);
+    }
+  }
+
+  private shot(spec: ShotSpec) {
     const cues = new Cues();
 
     return this.scene({
-      duration: 3000,
-      id: "cold-open-clash",
+      duration: spec.duration,
+      id: spec.id,
       run: (t) => {
-        cues.at(t >= 320, "q", () => {
-          this.cast(this.knight, "Q", 16.5, -5.5);
-        });
-        const w3 = this.warriors.at(2);
-
-        if (t >= 600 && w3 && w3.alive) {
-          aimAt(this.knight, w3, 0, 0, true);
-        } else if (t >= 600) {
-          setHeroInput(this.knight, 0, 0, this.knight.aimX, this.knight.aimY, false);
+        for (const [i, [at, act]] of (spec.cues ?? []).entries()) {
+          cues.at(t >= at, `${i}`, act);
         }
 
-        const kp = ramp(t, 0, 3000);
-        const kl = ramp(t, 500, 1300);
-        this.camPos.set(lerp(20.9, 22.4, kp), lerp(2.55, 2.35, kp), lerp(-0.2, -2.2, kp));
-        this.camLook.set(lerp(18.4, 20.2, kl), lerp(1.25, 1.15, kl), lerp(-5.6, -7.6, kl));
-        this.camFov = 50;
+        this.rate = spec.rate?.(t) ?? 1;
+        spec.run?.(t);
+        spec.film(clamp01(t / spec.duration), t);
       },
       setup: () => {
         cues.reset();
         this.restage();
-        this.focus(this.knight);
-        this.music(1);
-        this.damp(0.5);
-        this.place(this.knight, 20, -6, Math.atan2(1.4, -3.1));
-        const [w1, w2, w3] = this.warriors;
+        this.rate = 1;
+        this.trackFresh = true;
+        this.worldView.victorId = "";
+        this.focus(spec.star);
+        this.music(spec.heat ?? 3);
 
-        if (w1) {
-          this.place(w1, 16.9, -4.6, 0);
-          w1.hp = 180;
+        for (const [u, x, y, tx, ty, hp] of spec.marks) {
+          this.place(u, x, y, Math.atan2(ty - y, tx - x));
+          u.hp = hp ?? u.maxHp;
         }
 
-        if (w2) {
-          this.place(w2, 16.2, -7.2, 0);
-          w2.hp = 180;
-        }
-
-        if (w3) {
-          this.place(w3, 21.3, -10.1, Math.PI / 2);
-          w3.hp = 300;
-        }
-
-        aimAt(this.knight, { x: 16.5, y: -5.5 });
-        this.preRoll(8);
-        this.setCam(20.9, 2.55, -0.2, 18.4, 1.25, -5.6, 50);
+        spec.start?.();
+        this.preRoll(spec.preRoll ?? 6);
+        spec.film(0, 0);
       },
     });
   }
 
-  private sceneHallReveal() {
-    const cues = new Cues();
-    const COIN = { x: -12.38, y: -7.15 };
+  private shots() {
+    const { knight, ranger, mage, rogue, bk, witch, golem } = this;
+    const [w0, w1, w2] = four(this.warriors);
+    const [m0, m1, m2] = four(this.minions);
 
-    return this.scene({
-      duration: 3400,
-      id: "hall-reveal",
-      run: (t) => {
-        cues.at(t >= 150, "coin", () => {
-          this.throwCoin(COIN.x, COIN.y, 300);
-        });
-
-        for (const h of this.heroes) {
-          const d = norm(-h.x, -h.y);
-          setHeroInput(h, d.x, d.y, d.x, d.y, false);
-        }
-
-        const k = ramp(t, 0, 3400);
-        this.camPos.set(lerp(33, 14.5, k), lerp(19, 6.2, k), lerp(27, 13.5, k));
-        this.camLook.set(lerp(2, 0.5, k), lerp(4.5, 3.2, k), lerp(2, 0.5, k));
-        this.camFov = lerp(56, 50, k);
-      },
-      setup: () => {
-        cues.reset();
-        this.restage();
-        this.focus(this.rogue);
-        this.music(1);
-
-        for (const h of this.heroes) {
-          const sp = SPAWNS[h.slot % SPAWNS.length];
-
-          if (!sp) {
-            continue;
+    return [
+      this.shot({
+        duration: 1900,
+        film: (k) => {
+          const y = lerp(34, 27.5, easeInOut(k));
+          this.setCam(lerp(3.4, 1.2, k), lerp(1.7, 3.1, k), y, 0, lerp(3.4, 5.2, k), 0, 50);
+        },
+        heat: 2,
+        id: "rally",
+        marks: [
+          [knight, 0.4, 26.4, 0, 0],
+          [bk, -2.2, 27.6, 0, 0],
+          [ranger, 2.6, 27.8, 0, 0],
+          [rogue, -0.6, 24, 0, 0],
+          [witch, -1, 29.8, 0, 0],
+          [mage, 1.6, 30.2, 0, 0],
+        ],
+        run: () => {
+          for (const h of this.heroes) {
+            const d = norm(-h.x * 0.15, -20);
+            setHeroInput(h, d.x, d.y, d.x, d.y, false);
           }
-
-          const a = Math.atan2(sp.y, sp.x);
-          this.place(h, Math.cos(a) * 27, Math.sin(a) * 27, a + Math.PI);
-        }
-
-        this.preRoll(6);
-        this.setCam(33, 19, 27, 2, 4.5, 2, 56);
-      },
-    });
-  }
-
-  private sceneSignature() {
-    const cues = new Cues();
-
-    return this.scene({
-      duration: 2200,
-      id: "signature-clean",
-      run: (t) => {
-        cues.at(t >= 300, "r", () => {
-          this.cast(this.bk, "R", this.bk.x, this.bk.y);
-        });
-        const k = ramp(t, 0, 2200);
-        const az = lerp(2.238, 1.885, k);
-        this.camPos.set(-16 + Math.cos(az) * 6.8, lerp(2.7, 2.3, k), -14 + Math.sin(az) * 6.8);
-        this.camLook.set(-15.5, 1.4, -13.3);
-        this.camFov = 48;
-      },
-      setup: () => {
-        cues.reset();
-        this.restage();
-        this.focus(this.bk);
-        this.music(1);
-        this.expose(0.88);
-        this.damp(0.5);
-        this.place(this.bk, -16, -14, Math.atan2(2.2, 2.8));
-        const [w] = this.warriors;
-
-        if (w) {
-          this.place(w, -13.2, -11.8, Math.atan2(-2.2, -2.8));
-        }
-
-        this.preRoll(6);
-        this.setCam(-20.2, 2.7, -8.7, -15.4, 1.4, -13.2, 48);
-      },
-    });
-  }
-
-  private scenePlayersEye() {
-    const cues = new Cues();
-
-    return this.scene({
-      duration: 2800,
-      id: "players-eye",
-      run: (t) => {
-        const k = this.knight;
-        cues.at(t >= 620, "hop", () => {
-          tryJump(this.world, k);
-        });
-        const target = nearestAlive(this.warriors, k);
-
-        if (t < 1700 || !target) {
-          const inward = norm(-k.x, -k.y);
-          const swing = Math.sin(clamp01((t - 800) / 700) * Math.PI) * -0.6;
-          const a = Math.atan2(inward.y, inward.x) + swing;
-          setHeroInput(k, inward.x, inward.y, Math.cos(a), Math.sin(a), false);
-        } else {
-          const gap = Math.hypot(target.x - k.x, target.y - k.y);
-          const d = norm(target.x - k.x, target.y - k.y);
-          const close = gap > 2.6;
-          setHeroInput(k, close ? d.x : 0, close ? d.y : 0, d.x, d.y, true);
-        }
-      },
-      setup: () => {
-        cues.reset();
-        this.restage();
-        this.focus(this.knight);
-        this.music(2);
-        this.place(this.knight, 38, 22, Math.atan2(-22, -38));
-        const [w1, w2] = this.warriors;
-
-        if (w1) {
-          this.place(w1, 27, 14.6, Math.atan2(7.4, 11));
-          w1.hp = 70;
-        }
-
-        if (w2) {
-          this.place(w2, 29.2, 17, Math.atan2(5, 8.8));
-        }
-
-        this.preRoll(3);
-        this.camMode = "follow";
-        this.view.follow(
-          this.knight.x,
-          this.knight.y,
-          this.knight.aimX,
-          this.knight.aimY,
-          0,
-          1,
-          groundHeight(this.knight.x, this.knight.y),
-        );
-      },
-    });
-  }
-
-  private sceneRosterRogue() {
-    const cues = new Cues();
-
-    return this.scene({
-      duration: 950,
-      id: "roster-1",
-      run: (t) => {
-        cues.at(t >= 0, "q", () => {
-          this.cast(this.rogue, "Q", 22.6, 9.4);
-        });
-        const k = ramp(t, 150, 700);
-        this.camLook.set(lerp(22, 22.9, k), lerp(1.05, 1.15, k), lerp(9.3, 9, k));
-      },
-      setup: () => {
-        cues.reset();
-        this.restage();
-        this.focus(this.rogue);
-        this.music(2);
-        this.damp(0.5);
-        this.place(this.rogue, 26, 8, Math.atan2(1.4, -3.4));
-        const [m] = this.minions;
-
-        if (m) {
-          this.place(m, 22.6, 9.4, Math.atan2(-1.4, 3.4));
-          m.hp = 150;
-        }
-
-        this.preRoll(4);
-        this.setCam(17.7, 2.2, 8.6, 22, 1.05, 9.3, 44);
-      },
-    });
-  }
-
-  private sceneRosterRanger() {
-    const cues = new Cues();
-
-    return this.scene({
-      burn: 320,
-      duration: 950,
-      id: "roster-3",
-      run: (t) => {
-        const k = ramp(t, 0, 950);
-        this.camPos.set(lerp(-6.4, -5.4, k), lerp(2.2, 2.5, k), lerp(-30.6, -31.8, k));
-      },
-      setup: () => {
-        cues.reset();
-        this.restage();
-        this.focus(this.ranger);
-        this.expose(0.92);
-        this.damp(0.45);
-        this.place(this.ranger, 0, -38, Math.PI / 2);
-
-        const ring = [
-          { x: 3.2, y: -36.8 },
-          { x: -0.6, y: -34.6 },
-          { x: -3.2, y: -39.2 },
-          { x: 1.2, y: -41.2 },
-        ];
-
-        for (const [i, m] of this.minions.entries()) {
-          const p = ring[i];
-
-          if (!p) {
-            continue;
-          }
-
-          this.place(m, p.x, p.y, Math.atan2(-38 - p.y, -p.x));
-          m.hp = 100;
-        }
-
-        this.preRoll(6);
-        this.cast(this.ranger, "JUMP", 0, -32);
-        this.preRoll(9);
-        this.setCam(-6.4, 2.2, -30.6, 1.2, 3.2, -37, 50);
-      },
-    });
-  }
-
-  private sceneRosterWitch() {
-    const cues = new Cues();
-
-    return this.scene({
-      duration: 1200,
-      id: "roster-5",
-      run: (t) => {
-        cues.at(t >= 60, "r", () => {
-          this.cast(this.witch, "R", 15.4, -19.2);
-        });
-        const k = ramp(t, 550, 1050);
-        this.camPos.set(lerp(8.4, 10, k), lerp(3.2, 1.6, k), lerp(-24.4, -23, k));
-      },
-      setup: () => {
-        cues.reset();
-        this.restage();
-        this.focus(this.witch);
-        this.damp(0.75);
-        this.place(this.witch, 12.4, -20.2, Math.atan2(0.8, 3.3));
-
-        const pack = [
-          { u: this.warriors[0], x: 15.2, y: -17.9 },
-          { u: this.minions[0], x: 16.6, y: -19.2 },
-          { u: this.minions[1], x: 15.4, y: -21 },
-        ];
-
-        for (const p of pack) {
-          if (p.u) {
-            this.place(p.u, p.x, p.y, Math.atan2(-20.2 - p.y, 12.4 - p.x));
-          }
-        }
-
-        this.preRoll(5);
-        this.setCam(8.4, 3.2, -24.4, 15, 1.2, -19.6);
-      },
-    });
-  }
-
-  private sceneRosterMage() {
-    return this.scene({
-      burn: 350,
-      duration: 1400,
-      id: "roster-6",
-      run: (t) => {
-        const k = ramp(t, 0, 1400);
-        this.camPos.set(lerp(6.6, 5.6, k), lerp(2.6, 2.8, k), lerp(19.6, 18.2, k));
-      },
-      setup: () => {
-        this.restage();
-        this.focus(this.mage);
-        this.expose(0.84);
-        this.place(this.mage, 0, 17, -Math.PI / 2);
-
-        const pack = [
-          { u: this.warriors[0], x: -1.4, y: 8.6 },
-          { u: this.warriors[1], x: 1.5, y: 9.4 },
-          { u: this.minions[0], x: -0.2, y: 7.2 },
-          { u: this.minions[1], x: 1.9, y: 7.8 },
-        ];
-
-        for (const p of pack) {
-          if (p.u) {
-            this.place(p.u, p.x, p.y, -Math.PI / 2);
-          }
-        }
-
-        this.cast(this.mage, "R", 0, 9);
-        this.preRoll(14);
-        this.setCam(6.6, 2.6, 19.6, 1, 2.4, 12.6, 56);
-      },
-    });
-  }
-
-  private sceneDestruction() {
-    const cues = new Cues();
-
-    return this.scene({
-      duration: 2050,
-      id: "destruction",
-      run: (t) => {
-        cues.at(t >= 120, "r", () => {
-          this.cast(this.knight, "R", this.knight.x - 1, this.knight.y);
-        });
-
-        if (t < 1100) {
-          setHeroInput(this.knight, -1, 0.12, -1, 0.12, false);
-        } else {
-          setHeroInput(this.knight, -1, -0.25, -1, -0.25, false);
-        }
-
-        const k = this.knight;
-        this.camPos.set(k.x + 3.5, 1.75, k.y + 4.3);
-        this.camLook.set(k.x - 2.4, 1, k.y - 0.3);
-        this.camFov = 52;
-      },
-      setup: () => {
-        cues.reset();
-        this.restage();
-        this.focus(this.knight);
-        this.music(2);
-        this.place(this.knight, -32, 1.4, Math.PI);
-        setHeroInput(this.knight, -1, 0.1, -1, 0.1, false);
-        this.preRoll(4);
-        this.setCam(-28.5, 1.75, 5.7, -33.2, 1, 1.1);
-      },
-    });
-  }
-
-  private sceneLootPop() {
-    const cues = new Cues();
-
-    return this.scene({
-      duration: 2400,
-      id: "loot-pop",
-      run: (t) => {
-        const [sm] = this.casters;
-
-        if (t < 520 && sm && sm.alive) {
-          aimAt(this.ranger, sm, 0, 0, true);
-        } else if (t < 780) {
-          setHeroInput(this.ranger, 0, 0, this.ranger.aimX, this.ranger.aimY, false);
-        }
-
-        cues.at(t >= 780, "dash", () => {
-          const [c] = this.world.coins;
-
-          if (c) {
-            this.cast(this.ranger, "DASH", c.x, c.y);
-          }
-        });
-        cues.at(t >= 1250, "lvl", () => {
-          grantXp(this.world, this.ranger, 400);
-        });
-
-        if (t >= 700) {
-          const k = ramp(t, 700, 1200);
-          this.camLook.set(
-            lerp(21.4, this.ranger.x, k),
-            lerp(1, 1.15, k),
-            lerp(-12.6, this.ranger.y, k),
+        },
+        star: knight,
+      }),
+      this.shot({
+        cues: [
+          [
+            60,
+            () => {
+              this.cast(knight, "JUMP", bk.x, bk.y);
+            },
+          ],
+          [
+            640,
+            () => {
+              this.cast(bk, "Q", knight.x, knight.y);
+            },
+          ],
+          [
+            900,
+            () => {
+              this.cast(knight, "Q", bk.x, bk.y);
+            },
+          ],
+        ],
+        duration: 1300,
+        film: (k) => {
+          this.frame(this.middle([knight, bk]), { az: lerp(0.5, 0.05, k), dist: 6.4, up: 2.2 });
+        },
+        id: "clash",
+        marks: [
+          [knight, 0.4, 21.6, 0, 16],
+          [bk, -0.2, 16.6, 0, 22],
+        ],
+        run: () => {
+          aimAt(bk, knight, 0, 0, false);
+        },
+        star: knight,
+      }),
+      this.shot({
+        cues: [
+          [
+            40,
+            () => {
+              this.cast(ranger, "Q", rogue.x, rogue.y);
+            },
+          ],
+          [
+            470,
+            () => {
+              this.cast(ranger, "DASH", ranger.x + 4, ranger.y + 5);
+            },
+          ],
+        ],
+        duration: 1000,
+        film: (k) => {
+          this.frame({ x: -13.2, y: 7 }, { az: lerp(1.3, 1.05, k), dist: 7.8, look: 1.3, up: 2.4 });
+        },
+        id: "multishot",
+        marks: [
+          [ranger, -10.6, 7.6, -16, 7],
+          [rogue, -16.2, 6.8, -10, 7.6, 240],
+          [w0, -18.2, 8.4, -10, 7.6, 60],
+          [m0, -17.4, 5.4, -10, 7.6, 60],
+        ],
+        run: () => {
+          aimAt(rogue, ranger, 0.9, 0.1, false);
+        },
+        star: ranger,
+      }),
+      this.shot({
+        cues: [
+          [
+            40,
+            () => {
+              this.cast(mage, "DASH", 18.4, 31);
+            },
+          ],
+          [
+            240,
+            () => {
+              this.cast(mage, "W", 18.6, 30.6);
+            },
+          ],
+          [
+            820,
+            () => {
+              this.cast(mage, "Q", w0.x, w0.y);
+            },
+          ],
+        ],
+        duration: 1350,
+        film: (k) => {
+          this.frame({ x: 18.4, y: 30.6 }, { az: lerp(1.9, 1.35, k), dist: 7.6, up: 3.4 });
+        },
+        id: "nova",
+        marks: [
+          [mage, 12.6, 34, 18, 31],
+          [w0, 20.6, 29.6, 18, 31, 260],
+          [w1, 16.4, 28.8, 18, 31, 260],
+          [m0, 20.4, 32.4, 18, 31, 90],
+          [m1, 17, 33, 18, 31, 90],
+        ],
+        star: mage,
+      }),
+      this.shot({
+        cues: [
+          [
+            40,
+            () => {
+              this.cast(witch, "R", -13.6, 21.6);
+            },
+          ],
+        ],
+        duration: 1600,
+        film: (k) => {
+          this.frame(
+            { x: -13.2, y: 22 },
+            { az: lerp(-1.9, -1.35, k), dist: 8.4, look: 2.1, up: 3.2 },
           );
-        }
-      },
-      setup: () => {
-        cues.reset();
-        this.restage();
-        this.focus(this.ranger);
-        this.expose(0.88);
-        this.damp(0.5);
-        this.ranger.level = 11;
-        this.ranger.xp = (XP_CURVE[11] ?? 4000) - 200;
-        syncAbilityRanks(this.ranger);
-        recomputeStats(this.ranger);
-        this.ranger.hp = this.ranger.maxHp;
-        this.place(this.ranger, 24, -14, Math.atan2(2.2, -5.5));
-        const [sm] = this.casters;
-
-        if (sm) {
-          this.place(sm, 18.5, -11.8, Math.atan2(-2.2, 5.5));
-          sm.hp = 40;
-        }
-
-        this.preRoll(3);
-        this.setCam(15.6, 2.6, -8.4, 21.4, 1, -12.6);
-      },
-    });
-  }
-
-  private sceneGolemBoss() {
-    const cues = new Cues();
-    let dodgedAt = -1;
-    let mark: { x: number; y: number } | null = null;
-
-    return this.scene({
-      duration: 4400,
-      id: "golem-boss",
-      run: (t) => {
-        const g = this.golem;
-        const r = this.rogue;
-
-        if (dodgedAt < 0) {
-          const away = norm(r.x - g.x, r.y - g.y);
-          const gap = Math.hypot(r.x - g.x, r.y - g.y);
-
-          if (t < 1200 && gap < 5.2) {
-            setHeroInput(r, away.x - away.y, away.y + away.x, -away.x, -away.y, false);
-          } else {
-            aimAt(r, g, 0, 0, false);
+        },
+        id: "hex",
+        marks: [
+          [witch, -9, 24.6, -13.6, 21.6],
+          [knight, -14.4, 20.4, -9, 24],
+          [bk, -15.6, 23, -9, 24],
+          [ranger, -12.4, 21.8, -9, 24],
+        ],
+        run: () => {
+          for (const u of [knight, bk, ranger]) {
+            aimAt(u, witch, 0.4, 0.2, false);
           }
-        }
+        },
+        star: witch,
+      }),
+      this.shot({
+        cues: [
+          [
+            0,
+            () => {
+              this.cast(rogue, "E", rogue.x, rogue.y);
+            },
+          ],
+          [
+            520,
+            () => {
+              this.cast(rogue, "R", mage.x, mage.y);
+            },
+          ],
+          [
+            560,
+            () => {
+              breakStealth(rogue);
+            },
+          ],
+        ],
+        duration: 1250,
+        film: (k) => {
+          this.frame({ x: 2.6, y: 9.6 }, { az: lerp(1.75, 1.35, k), dist: 6.4, up: 1.9 });
+        },
+        id: "execute",
+        marks: [
+          [rogue, -0.6, 9.4, 4, 9.8],
+          [mage, 3.8, 9.8, 8, 9, 160],
+        ],
+        rate: (t) => (t > 600 && t < 900 ? 0.35 : 1),
+        run: () => {
+          setHeroInput(rogue, 0.35, 0.02, 1, 0.05, false);
+          setHeroInput(mage, 0, 0, 0.6, -0.1, false);
+        },
+        star: rogue,
+      }),
+      this.shot({
+        cues: [
+          [
+            60,
+            () => {
+              this.cast(knight, "R", knight.x, knight.y);
+            },
+          ],
+        ],
+        duration: 1500,
+        film: (k) => {
+          this.frame({ x: -22, y: 34 }, { az: lerp(0.9, 1.6, k), dist: 8.4, look: 1, up: 4 });
+        },
+        id: "whirlwind",
+        marks: [
+          [knight, -20.4, 35.4, -22, 34],
+          [w0, -22.4, 32.4, -20, 35, 330],
+          [w1, -24.2, 34.6, -20, 35, 330],
+          [m0, -22.6, 36.4, -20, 35, 120],
+          [m1, -20.6, 32.6, -20, 35, 120],
+          [m2, -24.6, 32.4, -20, 35, 220],
+        ],
+        run: (t) => {
+          const a = t * 0.004 + 3.4;
+          setHeroInput(knight, Math.cos(a), Math.sin(a), Math.cos(a), Math.sin(a), false);
+        },
+        star: knight,
+      }),
+      this.shot({
+        duration: 2100,
+        film: () => {
+          this.camMode = "follow";
+        },
+        id: "players-eye",
+        marks: [
+          [ranger, 3, 9.4, -4, 7],
+          [knight, -2.6, 8, 3, 9, 700],
+          [witch, -6.4, 5.6, 3, 9],
+          [rogue, -4.4, 10, 3, 9, 520],
+        ],
+        run: (t) => {
+          const foe = nearestAlive([knight, rogue, witch], ranger);
 
-        const pending = g.pendingAttack;
-
-        const dodgeNow =
-          dodgedAt < 0 &&
-          ((pending !== null && this.world.now >= pending.resolveAt - 220) || t >= 2600);
-
-        cues.at(dodgeNow, "dodge", () => {
-          dodgedAt = t;
-          this.cast(r, "DASH", g.x + (g.x - r.x), g.y + (g.y - r.y));
-        });
-        cues.at(dodgedAt >= 0 && t >= dodgedAt + 450, "execute", () => {
-          aimAt(r, g, 0, 0, false);
-          this.cast(r, "R", g.x, g.y);
-        });
-
-        if (mark === null && !g.alive) {
-          mark = { x: g.x, y: g.y };
-        }
-
-        const m = mark ?? g;
-        const lensX = m.x + 2.8;
-        const lensY = m.y - 4.6;
-
-        if (dodgedAt >= 0 && t >= dodgedAt + 1300) {
-          const [c] = this.world.coins;
-
-          if (c) {
-            const d = norm(c.x - r.x, c.y - r.y);
-            setHeroInput(r, d.x * 0.5, d.y * 0.5, d.x, d.y, false);
-          } else {
-            const toLens = norm(lensX - r.x, lensY - r.y);
-            setHeroInput(r, 0, 0, toLens.x, toLens.y, false);
+          if (foe) {
+            aimAt(ranger, foe, Math.sin(t * 0.004) * 0.7, 0.3, true);
           }
-        }
-
-        const kA = ramp(t, 0, 1400);
-        const kB = ramp(t, 1400, 2400);
-        const kC = ramp(t, 3000, 3800);
-        const px = lerp(lerp(17.5, 19.2, kA), 24, kB);
-        const ph = lerp(lerp(7.5, 6.6, kA), 2.6, kB);
-        const py = lerp(lerp(11.5, 13.2, kA), 16.5, kB);
-        this.camPos.set(lerp(px, lensX, kC), lerp(ph, 2.3, kC), lerp(py, lensY, kC));
-        const lx = lerp(28.5, 29.5, kB);
-        const lh = lerp(lerp(2.6, 2.3, kA), 1.5, kB);
-        const ly = 22.5;
-        this.camLook.set(lerp(lx, r.x, kC), lerp(lh, 1.15, kC), lerp(ly, r.y, kC));
-        this.camFov = lerp(lerp(55, 50, kB), 46, kC);
-      },
-      setup: () => {
-        cues.reset();
-        dodgedAt = -1;
-        mark = null;
-        this.restage();
-        this.focus(this.rogue);
-        this.music(3);
-        this.place(this.golem, 28, 22, Math.atan2(4.5, 5.5));
-        this.golem.hp = 620;
-        this.golem.swingCount = 1;
-        this.place(this.rogue, 32, 26, Math.atan2(-4.5, -5.5));
-        this.preRoll(6);
-        this.setCam(17.5, 7.5, 11.5, 28.5, 2.6, 22.5, 55);
-      },
-    });
-  }
-
-  private sceneFrenzy() {
-    const cues = new Cues();
-    const horde: Unit[] = [];
-    const BLINK_MS = 2600;
-    const JUMP_MS = 3300;
-    const anchor = new THREE.Vector2();
-    const preBlink = new THREE.Vector2();
-
-    return this.scene({
-      duration: 4400,
-      id: "arena-frenzy",
-      run: (t) => {
-        const m = this.mage;
-        const target = nearestAlive(horde, m);
-        const sway = Math.sin(t * 0.003) * 0.35;
-
-        if (target) {
-          const d = norm(target.x - m.x, target.y - m.y);
-          setHeroInput(m, -d.y * sway, d.x * sway, d.x, d.y, false);
-        }
-
-        cues.at(t >= 100, "e", () => {
-          this.cast(m, "E", -4, -23.5);
-        });
-        cues.at(t >= 800, "q1", () => {
-          const at = nearestAlive(this.warriors, m);
-          this.cast(m, "Q", at ? at.x : -4.5, at ? at.y : -24);
-        });
-        cues.at(t >= 1800, "w", () => {
-          this.cast(m, "W", -3, -22);
-        });
-        cues.at(t >= BLINK_MS, "blink", () => {
-          this.cast(m, "DASH", m.x - 8, m.y + 1.5);
-        });
-        cues.at(t >= JUMP_MS, "jump", () => {
-          this.cast(m, "JUMP", m.x, m.y - 4);
-        });
-        cues.at(t >= 3900, "q2", () => {
-          const at = nearestAlive(horde, m);
-          this.cast(m, "Q", at ? at.x : m.x, at ? at.y : m.y - 6);
-        });
-        const az = Math.PI / 3 + (Math.PI / 2) * (t / 4400);
-        const air = clamp01((t - JUMP_MS + 50) / 260) * (1 - clamp01((t - JUMP_MS - 820) / 260));
-
-        if (t < BLINK_MS) {
-          preBlink.set(m.x, m.y);
-        }
-
-        const kBlink = ramp(t, BLINK_MS, BLINK_MS + 450);
-        anchor.set(lerp(preBlink.x, m.x, kBlink), lerp(preBlink.y, m.y, kBlink));
-        this.camPos.set(
-          anchor.x + Math.cos(az) * 7.6,
-          3 + air * 2.1,
-          anchor.y + Math.sin(az) * 7.6,
-        );
-        this.camLook.set(
-          anchor.x + Math.cos(az + Math.PI / 2) * 1.2,
-          1.9 + air * 2,
-          anchor.y + Math.sin(az + Math.PI / 2) * 1.2,
-        );
-        this.camFov = 52;
-      },
-      setup: () => {
-        cues.reset();
-        this.restage();
-        this.focus(this.mage);
-        this.music(3);
-        this.expose(0.78);
-        this.damp(0.55);
-        this.place(this.mage, -4, -18, -Math.PI / 2);
-        anchor.set(-4, -18);
-        preBlink.set(-4, -18);
-
-        const staging = [
-          { u: this.warriors[0], x: -7.5, y: -24.5 },
-          { u: this.warriors[1], x: -1, y: -25.5 },
-          { u: this.warriors[2], x: -4.5, y: -26.5 },
-          { u: this.minions[0], x: -9.5, y: -22.5 },
-          { u: this.minions[1], x: 1.5, y: -23 },
-          { u: this.casters[0], x: -10, y: -26 },
-          { u: this.casters[1], x: -1.5, y: -28.6 },
-          { u: this.warriors[3], x: -12.5, y: -22 },
-          { u: this.minions[2], x: 3.5, y: -26 },
-          { u: this.minions[3], x: -6.5, y: -28.5 },
-        ];
-
-        horde.length = 0;
-
-        for (const h of staging) {
-          if (!h.u) {
-            continue;
+        },
+        cues: [
+          [
+            260,
+            () => {
+              this.cast(ranger, "W", ranger.x, ranger.y);
+            },
+          ],
+          [
+            700,
+            () => {
+              this.cast(ranger, "Q", knight.x, knight.y);
+            },
+          ],
+          [
+            1300,
+            () => {
+              this.cast(ranger, "JUMP", ranger.x, ranger.y);
+            },
+          ],
+        ],
+        star: ranger,
+        start: () => {
+          unleash(knight, witch, rogue);
+        },
+      }),
+      this.shot({
+        duration: 1900,
+        film: (k) => {
+          this.frame(golem, { az: lerp(-2.5, -2.1, k), dist: 10.4, fov: 48, look: 2.4, up: 2 });
+        },
+        id: "golem",
+        marks: [
+          [golem, 27, 42, 22, 38, 2600],
+          [bk, 23.8, 39.6, 27, 42],
+          [knight, 25.8, 37.6, 27, 42],
+          [mage, 31.4, 38.4, 27, 42],
+        ],
+        cues: [
+          [
+            150,
+            () => {
+              this.cast(knight, "W", golem.x, golem.y);
+            },
+          ],
+          [
+            420,
+            () => {
+              this.cast(mage, "Q", golem.x, golem.y);
+            },
+          ],
+          [
+            900,
+            () => {
+              this.cast(bk, "W", golem.x, golem.y);
+            },
+          ],
+          [
+            1300,
+            () => {
+              this.cast(knight, "JUMP", golem.x, golem.y);
+            },
+          ],
+        ],
+        run: () => {
+          for (const u of [bk, knight, mage]) {
+            aimAt(u, golem, 0, 0, true);
           }
+        },
+        star: knight,
+      }),
+      this.shot({
+        cues: [
+          [
+            40,
+            () => {
+              this.cast(ranger, "JUMP", ranger.x, ranger.y);
+            },
+          ],
+        ],
+        duration: 1050,
+        film: (k) => {
+          this.frame({ x: 17, y: -7 }, { az: lerp(1.35, 1.05, k), dist: 7.4, look: 2.4, up: 1.7 });
+        },
+        id: "tempest",
+        marks: [
+          [ranger, 17, -7, 19, -3],
+          [m0, 13, -6.4, 17, -7, 60],
+          [m1, 14.6, -9.2, 17, -7, 60],
+          [m2, 18.4, -9.4, 17, -7, 60],
+          [w0, 20.8, -7.8, 17, -7, 90],
+        ],
+        rate: (t) => (t > 330 && t < 620 ? 0.5 : 1),
+        star: ranger,
+      }),
+      this.shot({
+        cues: [
+          [
+            80,
+            () => {
+              this.cast(bk, "R", bk.x, bk.y);
+            },
+          ],
+        ],
+        duration: 1250,
+        film: (k) => {
+          this.frame({ x: 8, y: 8 }, { az: lerp(0.3, 0.75, k), dist: 7.4, look: 1.4, up: 2.4 });
+        },
+        id: "oblivion",
+        marks: [
+          [bk, 8, 8, 11, 9],
+          [rogue, 10.6, 8.6, 8, 8, 500],
+          [witch, 7.4, 11, 8, 8],
+          [ranger, 5.6, 7, 8, 8],
+          [mage, 9.4, 5.6, 8, 8],
+        ],
+        star: bk,
+      }),
+      this.shot({
+        cues: [
+          [
+            0,
+            () => {
+              this.cast(ranger, "R", 17, 7);
+            },
+          ],
+          [
+            700,
+            () => {
+              this.cast(knight, "DASH", 10, 6);
+            },
+          ],
+        ],
+        duration: 1400,
+        film: (k) => {
+          this.frame({ x: 17, y: 7 }, { az: lerp(1.3, 1.65, k), dist: 9.6, look: 1.6, up: 4.4 });
+        },
+        id: "rain",
+        marks: [
+          [ranger, 25.4, 7.4, 17, 7],
+          [knight, 18.4, 6.4, 10, 6],
+          [w0, 16, 8.2, 25, 7, 240],
+          [w1, 14.6, 6, 25, 7, 240],
+          [m0, 19.6, 8, 25, 7, 80],
+          [m1, 17.4, 5.6, 25, 7, 80],
+        ],
+        preRoll: 10,
+        run: () => {
+          setHeroInput(knight, -1, 0, -1, 0, false);
+        },
+        star: ranger,
+      }),
+      this.shot({
+        cues: [
+          [
+            0,
+            () => {
+              this.throwCoin(1, 25, 300);
+            },
+          ],
+          [
+            880,
+            () => {
+              this.cast(rogue, "DASH", 1, 25);
+            },
+          ],
+        ],
+        duration: 1650,
+        film: (k) => {
+          const e = easeInOut(k * 1.3);
+          this.setCam(
+            lerp(1.4, 2.6, e),
+            lerp(4.6, 2.9, e),
+            lerp(33.5, 30.6, e),
+            lerp(0, 1, e),
+            lerp(4.4, 1, e),
+            lerp(12, 24.6, e),
+            48,
+          );
+        },
+        id: "coin",
+        marks: [
+          [rogue, 8.6, 27.4, 1, 25],
+          [bk, -5, 24.4, 1, 25],
+        ],
+        run: () => {
+          const goal = { x: 1, y: 25 };
 
-          this.place(h.u, h.x, h.y, Math.atan2(-18 - h.y, -4 - h.x));
-          horde.push(h.u);
-        }
-
-        this.preRoll(12);
-        this.setCam(1.5, 3.2, -12, -4.5, 1.5, -19.5, 52);
-      },
-    });
-  }
-
-  private sceneFourWay() {
-    const cues = new Cues();
-
-    return this.scene({
-      duration: 4300,
-      id: "four-way",
-      run: (t) => {
-        const a = this.bk;
-        const rv = this.ranger;
-        const mg = this.mage;
-        const vp = this.rogue;
-
-        cues.at(t >= 0, "volley", () => {
-          this.cast(rv, "Q", a.x, a.y);
-        });
-
-        if (t < 700) {
-          aimAt(rv, a, -Math.SQRT1_2, -Math.SQRT1_2, false);
-        } else if (t < 2500) {
-          aimAt(rv, a, 0, 0, false);
-        }
-
-        cues.at(t >= 350, "bastion", () => {
-          this.cast(a, "E", a.x, a.y);
-        });
-        const stepOut = t >= 1600 && t < 1900;
-
-        if (t < 2400) {
-          aimAt(a, rv, stepOut ? Math.SQRT1_2 : 0, stepOut ? Math.SQRT1_2 : 0, false);
-        }
-
-        cues.at(t >= 900, "blink", () => {
-          this.cast(mg, "DASH", 11.5, 12.5);
-        });
-        cues.at(t >= 1400, "nova", () => {
-          this.cast(mg, "W", rv.x, rv.y);
-        });
-
-        if (t >= 1000) {
-          aimAt(mg, rv, 0, 0, false);
-        }
-
-        cues.at(t >= 1900, "smoke", () => {
-          this.cast(vp, "E", vp.x, vp.y);
-        });
-
-        cues.at(t >= 2400, "brace", () => {
-          rv.hp = rv.maxHp;
-        });
-        cues.at(t >= 2500, "slam", () => {
-          this.cast(a, "R", a.x, a.y);
-        });
-
-        if (t >= 2600 && t < 3100) {
-          const d = norm(rv.x - vp.x, rv.y - vp.y);
-          setHeroInput(vp, d.x, d.y, d.x, d.y, false);
-        }
-
-        cues.at(t >= 3050, "focus", () => {
-          this.focus(vp);
-        });
-        cues.at(t >= 3100, "execute", () => {
-          rv.hp = 60;
-          setHeroInput(vp, 0, 0, vp.aimX, vp.aimY, false);
-          aimAt(vp, rv, 0, 0, false);
-          this.cast(vp, "R", rv.x, rv.y);
-        });
-        cues.at(t >= 3350, "reveal", () => {
-          breakStealth(vp);
-        });
-
-        const p = 0.34 * ramp(t, 0, 1400) + 0.14 * ramp(t, 1400, 2400) + 0.52 * ramp(t, 2400, 4300);
-        const az = lerp(-0.904, -0.175, p);
-        const rad = lerp(9.6, 10.4, p);
-        const kC = ramp(t, 3200, 4300);
-        const sx = (vp.x + rv.x) / 2;
-        const sy = (vp.y + rv.y) / 2;
-        this.camPos.set(
-          lerp(10.2 + Math.cos(az) * rad, sx + 5.4, kC),
-          lerp(lerp(2.6, 4.4, ramp(t, 600, 2000)) - 1.4 * ramp(t, 2400, 4300), 5.3, kC),
-          lerp(10.2 + Math.sin(az) * rad, sy - 6.4, kC),
-        );
-        this.camLook.set(
-          lerp(lerp(9.4, 11.2, p), sx, kC),
-          lerp(lerp(2, 1.7, p), 1.5, kC),
-          lerp(lerp(9.6, 11.4, p), sy, kC),
-        );
-        this.camFov = 50;
-      },
-      setup: () => {
-        cues.reset();
-        this.restage();
-        this.focus(this.bk);
-        this.music(3);
-        this.expose(0.8);
-        this.place(this.bk, 6.36, 6.36, Math.PI / 4);
-        this.place(this.ranger, 12.37, 12.37, (5 * Math.PI) / 4);
-        this.place(this.mage, 7, 17, -Math.PI / 4);
-        this.place(this.rogue, 12.6, 16.4, (5 * Math.PI) / 4);
-        this.preRoll(4);
-        this.setCam(16.13, 2.6, 2.66, 9.4, 2, 9.6, 50);
-      },
-    });
-  }
-
-  private sceneHeroPose() {
-    const cues = new Cues();
-    const LIP = { x: 7.35, y: -7.35 };
-    const COIN = { x: 10.47, y: -10.47 };
-    const ORBIT = { x: 8.9, y: -8.9 };
-
-    return this.scene({
-      duration: 3000,
-      id: "hero-pose",
-      run: (t) => {
-        if (t >= 950) {
-          const [c] = this.world.coins;
-
-          if (c) {
-            aimAt(this.bk, c, c.x - this.bk.x, c.y - this.bk.y, false);
-          } else {
-            setHeroInput(this.bk, 0, 0, this.bk.aimX, this.bk.aimY, false);
+          for (const u of [rogue, bk]) {
+            const far = Math.hypot(goal.x - u.x, goal.y - u.y) > 0.8;
+            const d = norm(goal.x - u.x, goal.y - u.y);
+            setHeroInput(u, far ? d.x : 0, far ? d.y : 0, d.x, d.y, false);
           }
-        }
-
-        cues.at(t >= 2050, "stop", () => {
-          setHeroInput(this.bk, 0, 0, this.bk.aimX, this.bk.aimY, false);
-        });
-        const k = ramp(t, 0, 1900);
-        const kS = ramp(t, 1500, 2450);
-        const az = lerp(-1.9, -Math.PI / 4, k);
-        const gh = groundHeight(this.bk.x, this.bk.y);
-        const rad = lerp(6.4, 4.3, kS);
-        const lat = lerp(1.8, 0, kS);
-        this.camPos.set(
-          lerp(ORBIT.x, this.bk.x, kS) + Math.cos(az) * rad,
-          gh + lerp(2.35, 1.95, kS),
-          lerp(ORBIT.y, this.bk.y, kS) + Math.sin(az) * rad,
-        );
-        this.camLook.set(
-          this.bk.x + Math.cos(az + Math.PI / 2) * lat,
-          gh + lerp(1.25, 1, kS),
-          this.bk.y + Math.sin(az + Math.PI / 2) * lat,
-        );
-        this.camFov = 45;
-      },
-      setup: () => {
-        cues.reset();
-        this.restage();
-        this.focus(this.bk);
-        this.music(1);
-        this.place(this.bk, LIP.x, LIP.y, -Math.PI / 4);
-        this.throwCoin(COIN.x, COIN.y, 300);
-        this.setCam(6.83, 4.35, -14.96, LIP.x, 3.25, LIP.y, 45);
-      },
-      teardown: () => {
-        this.holding = true;
-      },
-    });
+        },
+        star: rogue,
+      }),
+      this.shot({
+        cues: [
+          [
+            40,
+            () => {
+              this.cast(mage, "JUMP", mage.x, mage.y);
+            },
+          ],
+        ],
+        duration: 1100,
+        film: (k) => {
+          this.frame({ x: 40, y: 1 }, { az: lerp(2.3, 1.95, k), dist: 8.6, look: 2.1, up: 1.9 });
+        },
+        id: "ember",
+        marks: [
+          [mage, 40, 1, 38, 4],
+          [w0, 36.6, -0.4, 40, 1, 90],
+          [w1, 43.4, 2.2, 40, 1, 90],
+          [w2, 41.8, -2.4, 40, 1, 90],
+          [m0, 38.2, -2.6, 40, 1, 60],
+          [m1, 43, -0.6, 40, 1, 60],
+        ],
+        rate: (t) => (t > 380 && t < 640 ? 0.5 : 1),
+        star: mage,
+      }),
+      this.shot({
+        duration: 2500,
+        film: (k) => {
+          this.frame(this.middle(this.heroes), {
+            az: lerp(0.7, 2.1, k),
+            dist: lerp(12.5, 10.5, k),
+            fov: 50,
+            look: 1.8,
+            up: lerp(5.4, 4.2, k),
+          });
+        },
+        id: "brawl",
+        marks: [
+          [knight, 0, 9.6, 3, 9, 3600],
+          [bk, 4.4, 10, 0, 9, 3600],
+          [ranger, 8.2, 6.4, 0, 9, 3600],
+          [rogue, -3.4, 10.6, 0, 9, 3600],
+          [mage, -7.4, 7.6, 0, 9, 3600],
+          [witch, 2.6, 6.8, 0, 9, 3600],
+        ],
+        preRoll: 8,
+        star: knight,
+        start: () => {
+          unleash(...this.heroes);
+        },
+      }),
+      this.shot({
+        cues: [
+          [
+            0,
+            () => {
+              this.cast(mage, "R", 0.6, 9.4);
+            },
+          ],
+          [
+            1150,
+            () => {
+              this.cast(knight, "JUMP", mage.x, mage.y);
+            },
+          ],
+        ],
+        duration: 1900,
+        film: (k) => {
+          this.frame(
+            { x: 0, y: 9 },
+            {
+              az: lerp(1.9, 1.45, k),
+              dist: lerp(10.6, 9.6, k),
+              fov: 54,
+              look: 2.8,
+              up: 2.4,
+            },
+          );
+        },
+        id: "meteor",
+        marks: [
+          [mage, -8, 7.4, 0, 9],
+          [bk, 1.6, 9, -8, 7, 260],
+          [witch, 0.2, 10.8, -8, 7, 200],
+          [ranger, -0.4, 7.6, -8, 7, 240],
+          [knight, -3.8, 10.2, -8, 7],
+        ],
+        star: mage,
+      }),
+      this.shot({
+        cues: [
+          [
+            60,
+            () => {
+              this.cast(bk, "Q", knight.x, knight.y);
+            },
+          ],
+          [
+            560,
+            () => {
+              this.cast(knight, "JUMP", bk.x, bk.y);
+            },
+          ],
+        ],
+        duration: 1900,
+        film: (k) => {
+          this.frame(this.middle([knight, bk]), { az: lerp(1.15, 0.8, k), dist: 6.4, up: 1.7 });
+        },
+        id: "last-blow",
+        marks: [
+          [knight, 5, 10, 9, 7],
+          [bk, 8.8, 7.2, 5, 10, 90],
+        ],
+        rate: (t) => (t > 820 && t < 1500 ? 0.32 : 1),
+        run: () => {
+          aimAt(knight, bk, 0, 0, false);
+          aimAt(bk, knight, 0, 0, false);
+        },
+        star: knight,
+      }),
+      this.shot({
+        cues: [
+          [
+            0,
+            () => {
+              this.confetti(0, 8.6);
+            },
+          ],
+          [
+            900,
+            () => {
+              this.confetti(1.4, 8);
+            },
+          ],
+        ],
+        duration: 2700,
+        film: (k) => {
+          const e = easeInOut(k);
+          this.setCam(
+            lerp(1, 0.4, e),
+            lerp(3.1, 4.2, e),
+            lerp(13.2, 18.8, e),
+            0,
+            lerp(3.6, 5.8, e),
+            6,
+            50,
+          );
+        },
+        heat: 1,
+        id: "crown",
+        marks: [
+          [knight, 0, 8.6, 1.4, 14],
+          [witch, -2.8, 7.7, -1.4, 14],
+          [ranger, 2.8, 7.7, 2.4, 14],
+          [rogue, -5.2, 6.4, -2, 14],
+          [mage, 5.2, 6.4, 3, 14],
+        ],
+        preRoll: 30,
+        run: () => {
+          this.worldView.victorId = knight.id;
+        },
+        star: knight,
+      }),
+    ];
   }
 }
 

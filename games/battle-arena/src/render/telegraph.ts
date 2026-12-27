@@ -1,9 +1,8 @@
 import * as THREE from "three";
 import type { Team } from "../data/config.ts";
-import { terrainHeight } from "../data/terrain.ts";
+import { surfaceHeight } from "../data/terrain.ts";
 import type { GroundEffect } from "../sim/types.ts";
 import { NOISE_GLSL } from "./fx-noise.ts";
-import { fxClock } from "./fx-shaders.ts";
 
 /** Detonate-telegraph durations by effect (ms). Anything else falls back to 1200. */
 export const TELEGRAPH_MS = new Map<string, number>([
@@ -47,7 +46,6 @@ uniform vec3 uRim;
 uniform float uFill;
 uniform float uPulse;
 uniform float uAlpha;
-uniform float uTime;
 uniform float uSeed;
 uniform float uStain;
 varying vec2 vUv;
@@ -57,18 +55,15 @@ void main() {
   float d = length(p);
   if (d > 1.0) discard;
 
-  vec3 np = vec3(p * 2.6, uSeed);
-  float grain = fbm2(np);                       // -1..1, the boundary chew
-  float mottle = 0.72 + 0.28 * fbm2(np * 2.3 + vec3(0.0, 0.0, uTime * 0.08));
+  float grain = snoise(vec3(p * 1.5, uSeed));
 
   float rim = (smoothstep(0.90, 0.955, d) - smoothstep(0.97, 1.0, d)) * uPulse;
 
   // The fill edge is a FRONT, not a step: it advances with a chewed, feathered
   // leading edge, which is what makes a detonation fuse read as something
   // spreading across the floor rather than a disc being scaled up.
-  float edge = d + grain * 0.07 * mix(0.35, 1.0, uStain);
+  float edge = d + grain * mix(0.02, 0.14, uStain);
   float interior = (1.0 - smoothstep(uFill - 0.08, uFill + 0.015, edge)) * uAlpha;
-  interior *= mix(1.0, mottle, uStain);
 
   float base = (1.0 - d) * 0.10 * max(uPulse, uAlpha);
   float a = rim + interior + base;
@@ -83,7 +78,6 @@ type DecalUniforms = {
   uFill: THREE.IUniform<number>;
   uPulse: THREE.IUniform<number>;
   uAlpha: THREE.IUniform<number>;
-  uTime: THREE.IUniform<number>;
   uSeed: THREE.IUniform<number>;
   uStain: THREE.IUniform<number>;
 };
@@ -98,7 +92,7 @@ interface Decal {
 }
 
 const placeDecal = (d: Decal, x: number, y: number, radius: number) => {
-  d.mesh.position.set(x, terrainHeight(x, y) + 0.12, y);
+  d.mesh.position.set(x, surfaceHeight(x, y) + 0.12, y);
   d.mesh.scale.setScalar(Math.max(0.01, radius));
   d.mesh.visible = true;
 };
@@ -163,7 +157,6 @@ export class Telegraphs {
         uRim: { value: new THREE.Color(HOSTILE_RIM) },
         uSeed: { value: i * 13.77 },
         uStain: { value: 0 },
-        uTime: fxClock,
       };
 
       const mat = new THREE.ShaderMaterial({

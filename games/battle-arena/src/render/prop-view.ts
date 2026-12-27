@@ -20,7 +20,7 @@ export class PropView {
   constructor(scene: THREE.Scene, lib: ModelLibrary, u: Unit, spec: PropSpec | undefined) {
     const inst = lib.instance(spec?.model ?? u.champId);
     this.group.add(inst);
-    this.mats = cloneMats(inst, null);
+    this.mats = cloneMats(inst);
     this.baseScale = spec?.scale ?? 1;
     this.group.position.set(u.x, terrainHeight(u.x, u.y), u.y);
     this.group.rotation.y = spec?.rot ?? 0;
@@ -55,7 +55,7 @@ export class PropView {
       bs * (1 - 0.16 * this.squash),
       bs * (1 + 0.1 * this.squash),
     );
-    const flash = Math.max(0, 1 - (now - u.lastHitAt) / 110);
+    const flash = u.lastHitAt > 0 ? Math.max(0, 1 - (now - u.lastHitAt) / 110) : 0;
 
     for (const m of this.mats) {
       m.emissive.setRGB(flash, flash * 0.85, flash * 0.6);
