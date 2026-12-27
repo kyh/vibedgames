@@ -76,3 +76,15 @@ test("keeps blank lines and unbroken words of a problem", () => {
 test("keeps the title to one redacted line", () => {
   assert.equal(issueTitle("deploy fails\n for a@b.co"), "deploy fails for [redacted]");
 });
+
+test("redacts the tool and client lines too", () => {
+  const body = issueBody(
+    { problem: "It broke.", title: "A title", tool_name: "vg_abcdefghijklmnopqrstuvwx" },
+    "agent/1.0 (someone@example.com)",
+  );
+
+  assert.match(
+    body,
+    /- \*\*Tool:\*\* `\[redacted\]`\n- \*\*Client:\*\* `agent\/1\.0 \(\[redacted\]\)`/u,
+  );
+});

@@ -56,7 +56,7 @@ const prose = (text: string | undefined) =>
   text === undefined ? undefined : wrapped(redact(text));
 
 const inlineCode = (text: string) =>
-  `\`${text
+  `\`${redact(text)
     .replaceAll(/[\p{Cc}`]+/gu, " ")
     .trim()
     .slice(0, MAX_CLIENT_LENGTH)}\``;

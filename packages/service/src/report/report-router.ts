@@ -26,7 +26,6 @@ const issue = z.object({
   created_at: z.iso.datetime(),
   html_url: z.url(),
   number: z.number().int(),
-  state: z.string(),
   title: z.string(),
 });
 
@@ -85,10 +84,18 @@ const clientOf = (headers: Headers) => {
   return version === null ? (headers.get("user-agent") ?? "unknown") : `vg ${version}`;
 };
 
+const newestReports = async (tracker: ReturnType<typeof trackerOf>, state: "all" | "open") =>
+  z.array(issue).parse(
+    await requestGitHub(tracker, {
+      method: "GET",
+      query: { labels: AGENT_LABEL, per_page: "100", state },
+    }),
+  );
+
 /**
- * Files one agent's report. The newest agent-reported issues are read first:
- * an open one with the same title answers instead of a second copy, and they
- * are what the hourly cap counts, so it needs no table of its own.
+ * Files one agent's report, unless one of the 100 newest open reports has its
+ * title, which answers instead. The hourly cap counts closed reports too.
+ * Both read GitHub's own list, so neither needs a table.
  */
 export const fileIssue = async (
   config: IssueTrackerConfig | undefined,
@@ -98,16 +105,12 @@ export const fileIssue = async (
   const tracker = trackerOf(config);
   const title = issueTitle(input.title);
 
-  const recent = z.array(issue).parse(
-    await requestGitHub(tracker, {
-      method: "GET",
-      query: { labels: AGENT_LABEL, per_page: "100", state: "all" },
-    }),
-  );
+  const [open, recent] = await Promise.all([
+    newestReports(tracker, "open"),
+    newestReports(tracker, "all"),
+  ]);
 
-  const same = recent.find(
-    (known) => known.state === "open" && known.title.toLowerCase() === title.toLowerCase(),
-  );
+  const same = open.find((known) => known.title.toLowerCase() === title.toLowerCase());
 
   if (same !== undefined) {
     return { created: false, number: same.number, url: same.html_url };

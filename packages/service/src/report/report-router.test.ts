@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
-import type { JsonValue } from "@repo/contract/json";
 import { reportIssueInput } from "@repo/contract/report/report-schema";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
@@ -20,11 +19,16 @@ const issueOf = (number: number, title: string, ageMs = 0, state = "open") => ({
 const issues = (count: number, ageMs: number) =>
   Array.from({ length: count }, (_, index) => issueOf(index + 1, `Issue ${index}`, ageMs));
 
-let known: JsonValue = [];
+let known: ReturnType<typeof issueOf>[] = [];
 let created: UpstreamReply = {};
 
+const listed = (query: URLSearchParams) =>
+  known
+    .filter(({ state }) => query.get("state") === "all" || state === query.get("state"))
+    .slice(0, Number(query.get("per_page")));
+
 const upstream = await startUpstream((request) =>
-  request.method === "GET" ? { json: known } : created,
+  request.method === "GET" ? { json: listed(request.url.searchParams) } : created,
 );
 
 after(upstream.close);
@@ -97,6 +101,17 @@ test("answers with the open issue that has the title, not a copy", async () => {
     url: "https://github.com/kyh/vibedgames/issues/3",
   });
   assert.equal(posts().length, 0);
+});
+
+test("finds an open report behind a hundred newer closed ones", async () => {
+  const closed = Array.from({ length: 100 }, (_, index) =>
+    issueOf(index + 10, `Closed ${index}`, 2 * 60 * 60 * 1000, "closed"),
+  );
+
+  known = [...closed, issueOf(3, input.title, 3 * 60 * 60 * 1000)];
+
+  const filed = await fileIssue(tracker, input, headers);
+  assert.deepEqual([filed.created, filed.number], [false, 3]);
 });
 
 test("files again once the earlier issue is closed", async () => {
