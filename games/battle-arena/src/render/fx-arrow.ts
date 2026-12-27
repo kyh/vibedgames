@@ -22,7 +22,11 @@ export const arrowMaterial = () => {
   return mat;
 };
 
-const CAP = 24;
+/** Seconds an arrow of a volley takes to come down. */
+export const ARROW_FALL = 0.24;
+
+const CAP = 110;
+const DROP = 11;
 const STAY = 2.6;
 const SHRINK = 0.3;
 const QUIVER = 0.42;
@@ -30,6 +34,7 @@ const DEEP = 0.42;
 
 interface Stuck {
   age: number;
+  drop: number;
   turn: number;
   tilt: number;
   x: number;
@@ -37,7 +42,8 @@ interface Stuck {
   z: number;
 }
 
-/** Arrows left standing in the hedge, bark or earth that stopped them. */
+/** Arrows left standing in the hedge, bark or earth that stopped them, and the
+ *  ones a volley drops out of the sky. */
 export class StuckArrows {
   private readonly mesh: THREE.InstancedMesh;
   private readonly arrows: Stuck[] = [];
@@ -53,13 +59,31 @@ export class StuckArrows {
     scene.add(this.mesh);
   }
 
-  stick(x: number, height: number, z: number, dx: number, dz: number) {
+  /** An arrow out of the sky onto (x, z). It lands `ARROW_FALL` seconds later. */
+  rain(x: number, ground: number, z: number) {
+    this.add({
+      age: -ARROW_FALL,
+      drop: DROP,
+      tilt: 1 + Math.random() * 0.22,
+      turn: -0.5 + Math.random() * 0.4,
+      x,
+      y: ground - 0.42,
+      z,
+    });
+  }
+
+  private add(arrow: Stuck) {
     if (this.arrows.length >= CAP) {
       this.arrows.shift();
     }
 
-    this.arrows.push({
+    this.arrows.push(arrow);
+  }
+
+  stick(x: number, height: number, z: number, dx: number, dz: number) {
+    this.add({
       age: 0,
+      drop: 0,
       tilt: (Math.random() - 0.35) * 0.3,
       turn: Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.24,
       x: x + dx * DEEP,
@@ -82,8 +106,14 @@ export class StuckArrows {
     }
 
     for (const [i, a] of this.arrows.entries()) {
-      const hum = Math.max(0, 1 - a.age / QUIVER);
-      this.pose.position.set(a.x, a.y, a.z);
+      const hum = a.age < 0 ? 0 : Math.max(0, 1 - a.age / QUIVER);
+      const up = a.drop * Math.max(0, -a.age / ARROW_FALL);
+      const back = up / Math.tan(a.tilt);
+      this.pose.position.set(
+        a.x - Math.sin(a.turn) * back,
+        a.y + up,
+        a.z - Math.cos(a.turn) * back,
+      );
       this.pose.rotation.set(a.tilt + Math.sin(a.age * 70) * 0.16 * hum * hum, a.turn, 0);
       this.pose.scale.setScalar(Math.max(0.001, Math.min(1, (STAY - a.age) / SHRINK)));
       this.pose.updateMatrix();

@@ -1,14 +1,118 @@
 import * as THREE from "three";
 import { surfaceHeight } from "../data/terrain.ts";
 import { uploadPrefix } from "./buffer-upload.ts";
+import { join, paint, place } from "./forest/shapes.ts";
 import { createCrystalGeometry, createShardGeometry } from "./fx-geometry.ts";
 import { Bank } from "./fx-spike-bank.ts";
-import { createCrystalMaterial } from "./fx-crystal.ts";
-import { fxClock } from "./fx-shaders.ts";
+import { createToonMaterial } from "./fx-toon.ts";
 
 const SHARD_RATIO = 1.6;
 
+/** What breaks out of the ground. Each kind is one draw call. */
+export type SpikeKind = "cap" | "crystal" | "slab" | "vine";
+
+const VINE = [
+  [0, 0, 0.16],
+  [0.13, 0.2, 0.14],
+  [0.2, 0.42, 0.12],
+  [0.15, 0.63, 0.1],
+  [0, 0.8, 0.08],
+  [-0.2, 0.9, 0.06],
+  [-0.38, 0.84, 0.045],
+  [-0.44, 0.7, 0.02],
+] as const;
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+const vineGeometry = () => {
+  const parts: THREE.BufferGeometry[] = [];
+
+  for (const [i, [x, y, r]] of VINE.entries()) {
+    const next = VINE[i + 1];
+
+    if (!next) {
+      break;
+    }
+
+    const [nx, ny, nr] = next;
+    const run = new THREE.Vector3(nx - x, ny - y, 0);
+    const length = run.length();
+    const turn = new THREE.Quaternion().setFromUnitVectors(UP, run.normalize());
+    parts.push(
+      new THREE.CylinderGeometry(nr, r, length * 1.12, 7)
+        .applyQuaternion(turn)
+        .translate((x + nx) / 2, (y + ny) / 2, 0),
+    );
+
+    if (i > 0 && i < 6) {
+      const out = i % 2 === 0 ? 1 : -1;
+      parts.push(
+        new THREE.ConeGeometry(0.045, 0.17, 5)
+          .rotateX((out * Math.PI) / 2)
+          .translate(x, y, out * (r + 0.05)),
+      );
+    }
+  }
+
+  return paint(join(parts), 0x5a_78_48, 0xff_ff_ff, 0.8);
+};
+
+const capGeometry = () =>
+  join([
+    paint(
+      new THREE.CylinderGeometry(0.13, 0.19, 0.6, 9).translate(0, 0.3, 0),
+      0xd8_c4_a0,
+      0xff_f4_dc,
+    ),
+    paint(
+      place(
+        new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2),
+        [0, 0.5, 0],
+        [0, 0, 0],
+        [0.5, 0.5, 0.5],
+      ),
+      0x7a_2e_b4,
+      0xc8_6c_f0,
+    ),
+    ...[0, 1, 2, 3, 4].map((k) =>
+      paint(
+        place(
+          new THREE.IcosahedronGeometry(1, 1),
+          k === 0 ? [0, 0.98, 0] : [Math.cos(k * 1.57) * 0.36, 0.82, Math.sin(k * 1.57) * 0.36],
+          [0, 0, 0],
+          [0.1, 0.05, 0.1],
+        ),
+        0xff_f6_e0,
+      ),
+    ),
+  ]);
+
+const slabGeometry = () => {
+  const box = new THREE.BoxGeometry(1, 1, 0.5, 3, 2, 1);
+  const at = box.getAttribute("position");
+
+  for (let i = 0; i < at.count; i += 1) {
+    const x = at.getX(i);
+    const up = at.getY(i) + 0.5;
+    const z = at.getZ(i);
+    const slim = 1 - 0.42 * up;
+    const rough = Math.sin(x * 9.1 + 0.7) * Math.cos(z * 13 + x * 4);
+    at.setXYZ(
+      i,
+      x * slim + 0.06 * rough * up,
+      up * (0.86 + 0.3 * rough + 0.22 * x) - 0.14,
+      z * (1 - 0.55 * up) + 0.05 * Math.sin(x * 17 + up * 5),
+    );
+  }
+
+  const wedge = box.toNonIndexed();
+  wedge.computeVertexNormals();
+
+  return paint(wedge, 0x6a_3e_20, 0xf0_b4_70, 1.3);
+};
+
 export interface SpikeOpts {
+  kind?: SpikeKind;
   h?: number;
   w?: number;
   riseMs?: number;
@@ -36,22 +140,50 @@ interface Spike {
   t: number;
 }
 
+const toonBank = () => {
+  const mat = createToonMaterial({ rim: 0.22, shade: 0.6, step: 0.55 });
+  mat.vertexColors = true;
+
+  return mat;
+};
+
 export class SpikePool {
   private readonly blades: Bank;
   private readonly shards: Bank;
-  private readonly material: THREE.Material;
+  private readonly vines: Bank;
+  private readonly caps: Bank;
+  private readonly slabs: Bank;
+  private readonly banks: readonly Bank[];
+  private readonly material = toonBank();
   private active: Spike[] = [];
   private readonly dummy = new THREE.Object3D();
   private readonly color = new THREE.Color();
+  private readonly lean = new THREE.Vector3();
+  private readonly turn = new THREE.Quaternion();
 
   constructor(scene: THREE.Scene) {
-    this.material = createCrystalMaterial(fxClock);
-    this.blades = new Bank(
-      scene,
-      createCrystalGeometry({ bend: 0.26, roughness: 0.38, seed: 7, sides: 6, taper: 0.2 }),
-      this.material,
+    const bank = (geo: THREE.BufferGeometry) => new Bank(scene, geo, this.material);
+    this.blades = bank(
+      paint(
+        createCrystalGeometry({ bend: 0.26, roughness: 0.38, seed: 7, sides: 6, taper: 0.2 }),
+        0x86_96_b4,
+        0xff_ff_ff,
+        0.7,
+      ),
     );
-    this.shards = new Bank(scene, createShardGeometry(3, 5), this.material);
+    this.shards = bank(paint(createShardGeometry(3, 5), 0x92_a0_ba, 0xff_ff_ff));
+    this.vines = bank(vineGeometry());
+    this.caps = bank(capGeometry());
+    this.slabs = bank(slabGeometry());
+    this.banks = [this.blades, this.shards, this.vines, this.caps, this.slabs];
+  }
+
+  private bankFor(kind: SpikeKind, h: number, w: number) {
+    if (kind === "crystal") {
+      return h / w <= SHARD_RATIO ? this.shards : this.blades;
+    }
+
+    return { cap: this.caps, slab: this.slabs, vine: this.vines }[kind];
   }
 
   /** A ring of `n` spikes at radius `r` around (x,z). */
@@ -68,6 +200,38 @@ export class SpikePool {
       const a = Math.random() * Math.PI * 2;
       const rr = Math.sqrt(Math.random()) * r;
       this.one(x + Math.cos(a) * rr, z + Math.sin(a) * rr, a, color, opts);
+    }
+  }
+
+  /** Clay slabs heaved up in a broken ring, leaning away from the blow. */
+  heave(x: number, z: number, r: number, n: number, h: number, holdMs = 900) {
+    this.ring(x, z, r, n, 0xff_ff_ff, {
+      exitMs: 420,
+      h,
+      holdMs,
+      jitter: 0.6,
+      kind: "slab",
+      riseMs: 90,
+      tiltOut: 0.75,
+      w: ((r * Math.PI * 2) / n) * 0.72,
+    });
+  }
+
+  /** Two slabs shoved apart either side of a line through (x, z). */
+  split(x: number, z: number, dx: number, dz: number, gap: number, h: number) {
+    for (const side of [1, -1]) {
+      const ox = -dz * side;
+      const oz = dx * side;
+      this.one(x + ox * gap, z + oz * gap, Math.atan2(oz, ox), 0xff_ff_ff, {
+        exitMs: 380,
+        h,
+        holdMs: 650,
+        jitter: 0.4,
+        kind: "slab",
+        riseMs: 80,
+        tiltOut: 0.7,
+        w: 1.05,
+      });
     }
   }
 
@@ -103,9 +267,10 @@ export class SpikePool {
       exitMs = 260,
       tiltOut = 0.18,
       jitter = 0.35,
+      kind = "crystal",
     } = opts;
 
-    const bank = h / w <= SHARD_RATIO ? this.shards : this.blades;
+    const bank = this.bankFor(kind, h, w);
     const idx = bank.free.pop();
 
     if (idx === undefined) {
@@ -117,10 +282,10 @@ export class SpikePool {
     }
 
     const j = 1 - jitter / 2 + Math.random() * jitter;
-    const yaw = Math.random() * Math.PI * 2;
+    const yaw = kind === "slab" ? Math.PI / 2 - outward : Math.random() * Math.PI * 2;
     const tilt = tiltOut * (0.5 + Math.random());
     const wx = w * (0.75 + Math.random() * 0.55);
-    const wz = w * (0.75 + Math.random() * 0.55);
+    const wz = kind === "crystal" ? w * (0.75 + Math.random() * 0.55) : wx;
     this.active.push({
       bank,
       exit: exitMs,
@@ -148,7 +313,7 @@ export class SpikePool {
   }
 
   update(dt: number) {
-    if (this.active.length === 0 && this.blades.mesh.count === 0 && this.shards.mesh.count === 0) {
+    if (this.active.length === 0 && this.banks.every((b) => b.mesh.count === 0)) {
       return;
     }
 
@@ -172,7 +337,6 @@ export class SpikePool {
         this.dummy.scale.setScalar(0.0001);
         this.dummy.updateMatrix();
         s.bank.mesh.setMatrixAt(s.idx, this.dummy.matrix);
-        s.bank.birth.setX(s.idx, 0);
         const last = this.active.at(-1);
 
         if (last) {
@@ -196,15 +360,17 @@ export class SpikePool {
         k = 1 - u * u;
       }
 
-      s.bank.birth.setX(s.idx, Math.max(0, 1 - s.t / (s.rise * 2.2)));
       this.dummy.position.set(s.x, s.gy, s.z);
-      this.dummy.rotation.set(Math.sin(s.outward) * s.tilt, s.yaw, -Math.cos(s.outward) * s.tilt);
+      this.lean.set(Math.sin(s.outward), 0, -Math.cos(s.outward));
+      this.dummy.quaternion
+        .setFromAxisAngle(this.lean, s.tilt)
+        .multiply(this.turn.setFromAxisAngle(UP, s.yaw));
       this.dummy.scale.set(s.wx, Math.max(0.001, s.h * k), s.wz);
       this.dummy.updateMatrix();
       s.bank.mesh.setMatrixAt(s.idx, this.dummy.matrix);
     }
 
-    for (const bank of [this.blades, this.shards]) {
+    for (const bank of this.banks) {
       if (bank.live === 0 && bank.mesh.count === 0) {
         continue;
       }
@@ -212,7 +378,6 @@ export class SpikePool {
       const n = bank.highWater;
       bank.mesh.count = bank.live > 0 ? n : 0;
       uploadPrefix(bank.mesh.instanceMatrix, n * 16);
-      uploadPrefix(bank.birth, n);
 
       if (bank.live === 0) {
         bank.highWater = 0;
@@ -229,8 +394,10 @@ export class SpikePool {
   }
 
   dispose() {
-    this.blades.dispose();
-    this.shards.dispose();
+    for (const bank of this.banks) {
+      bank.dispose();
+    }
+
     this.material.dispose();
   }
 }

@@ -1,66 +1,13 @@
 import * as THREE from "three";
-import { NOISE_GLSL } from "./fx-noise.ts";
 
 const CLOCK = { value: 0 };
 
-/** The shared clock, for materials built outside this module (crystals, bolts,
- *  beams). Handing out the same box means they freeze with everything else. */
+/** The shared clock, for materials built outside this module (goo, rock). Handing out the same box means they freeze with everything else. */
 export const fxClock = CLOCK;
 
 /** Advance the global shader clock (call once per frame with the fx dt). */
 export const tickFxShaders = (dt: number) => {
   CLOCK.value += dt;
-};
-
-const CHEAP_NOISE_GLSL = `
-float hash21(vec2 p){ p = fract(p*vec2(234.34,435.345)); p += dot(p,p+34.23); return fract(p.x*p.y); }
-float vnoise(vec2 p){
-  vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
-  float a = hash21(i), b = hash21(i+vec2(1,0)), c = hash21(i+vec2(0,1)), d = hash21(i+vec2(1,1));
-  return mix(mix(a,b,f.x), mix(c,d,f.x), f.y);
-}
-float fbm(vec2 p){ return 0.6*vnoise(p) + 0.4*vnoise(p*2.3 + 7.7); }`;
-
-const ballCache = new Map<number, THREE.ShaderMaterial>();
-
-/** Solid glowing ball for projectile cores, keyed by color: a pale heart that
- *  rolls through bands of the effect's own colour. */
-export const energyBallMaterial = (color: number) => {
-  let mat = ballCache.get(color);
-
-  if (mat) {
-    return mat;
-  }
-
-  mat = new THREE.ShaderMaterial({
-    fragmentShader: `
-      uniform float uTime; uniform vec3 uColor;
-      varying vec3 vN; varying vec3 vV; varying vec2 vUv;
-      ${CHEAP_NOISE_GLSL}
-      void main(){
-        float roll = fbm(vUv*vec2(6.0, 4.0) + vec2(uTime*2.2, -uTime*1.1));
-        float face = max(0.0, dot(normalize(vN), normalize(vV)));
-        float heart = smoothstep(0.62, 0.7, face * 0.75 + roll * 0.45);
-        vec3 c = mix(uColor * 0.92, mix(uColor, vec3(1.0, 0.97, 0.8), 0.8), heart);
-        gl_FragColor = vec4(c, 1.0);
-      }`,
-    uniforms: {
-      uColor: { value: new THREE.Color(color) },
-      uTime: CLOCK,
-    },
-    vertexShader: `
-      varying vec3 vN; varying vec3 vV; varying vec2 vUv;
-      void main(){
-        vUv = uv;
-        vN = normalize(normalMatrix * normal);
-        vec4 mv = modelViewMatrix * vec4(position,1.0);
-        vV = normalize(-mv.xyz);
-        gl_Position = projectionMatrix * mv;
-      }`,
-  });
-  ballCache.set(color, mat);
-
-  return mat;
 };
 
 const FLAT_VERT = `
@@ -126,15 +73,17 @@ export const makeSlashMaterial = () =>
         float along = clamp((th - tail) / max(0.001, head - tail), 0.0, 1.0);
         float reach = (th + uSpan) / (2.0 * uSpan);
         float belly = pow(max(0.0, sin(clamp(reach, 0.0, 1.0) * 3.14159)), 0.6);
-        float wide = 0.34 * belly * smoothstep(0.0, 0.5, along) * (1.0 - 0.45 * uT);
+        float wide = 0.46 * belly * smoothstep(0.0, 0.5, along) * (1.0 - 0.4 * uT);
         float aa = fwidth(r) * 1.3;
         float outer = 0.97;
         float body = smoothstep(outer - wide - aa, outer - wide, r) * (1.0 - smoothstep(outer - aa, outer, r));
         if (body < 0.02) discard;
         float depth = (outer - r) / max(0.001, wide);
         vec3 cream = vec3(1.0, 0.97, 0.86);
-        vec3 c = mix(cream, mix(uColor, cream, 0.25), smoothstep(0.5, 0.62, depth));
-        gl_FragColor = vec4(c, body * 0.96);
+        float ink = fwidth(depth) + 0.02;
+        vec3 c = mix(cream, mix(uColor, cream, 0.12), smoothstep(0.52, 0.52 + ink, depth));
+        c = mix(c, uColor * 0.62, smoothstep(0.86, 0.86 + ink, depth));
+        gl_FragColor = vec4(c, body);
       }`,
     side: THREE.DoubleSide,
     transparent: true,
@@ -220,27 +169,33 @@ export const makeCrackMaterial = () => {
     fragmentShader: `
       uniform float uTime; uniform vec3 uColor; uniform float uT; uniform float uSeed; uniform float uPulse; uniform float uGrow;
       varying vec2 vUv;
-      ${NOISE_GLSL}
+      float h1(float n){ return fract(sin(n * 91.345) * 47453.5453); }
+      // Straight-edged spikes torn out from the middle, no two the same length.
+      float burst(vec2 p, float arms, float grow){
+        float r = length(p);
+        float kink = abs(fract(r * 3.1 + uSeed) - 0.5) + 0.5 * abs(fract(r * 7.3 - uSeed) - 0.5);
+        float at = (atan(p.y, p.x) / 6.28318 + 1.0) * arms + uSeed + kink * 0.75;
+        float id = mod(floor(at), arms);
+        float off = abs(fract(at) - 0.5) * 2.0;
+        float reach = mix(0.55, 1.0, h1(id + floor(uSeed))) * grow;
+        return mix(reach, 0.2 * grow, pow(off, 0.36)) - r;
+      }
       void main(){
         vec2 p = (vUv - 0.5) * 2.0;
         float r = length(p);
         if (r > 1.0) discard;
-        float ang = atan(p.y, p.x);
-
-        // Noise runs on a ring, not on the raw angle, so the decal closes on itself.
-        vec3 q = vec3(cos(ang) * 1.5, sin(ang) * 1.5, r * 0.9 + uSeed);
-        float arm = seam(q, 0.42) * (1.0 - smoothstep(0.3, 0.98, r));
-        float pit = 1.0 - smoothstep(0.16, 0.3, r + snoise(q * 1.4) * 0.07);
-        float open = 1.0 - smoothstep(uGrow, uGrow + 0.12, r);
-        float shut = smoothstep(0.6, 1.0, uT) * 0.6;
-        float deep = max(arm, pit) * open - shut;
-        float aa = fwidth(deep) + 0.02;
-        float a = smoothstep(0.3, 0.3 + aa, deep);
+        float shut = smoothstep(0.62, 1.0, uT);
+        float size = uGrow * (1.0 - shut * shut);
+        float hole = burst(p, 10.0, size);
+        float aa = fwidth(hole) + 0.004;
+        float a = smoothstep(0.0, aa, hole);
         if (a < 0.02) discard;
-        float heat = clamp(1.0 - uT * 1.8 + uPulse * (0.35 + 0.25 * sin(uTime * 12.6)), 0.0, 1.0);
-        vec3 earth = mix(vec3(0.16, 0.085, 0.045), vec3(0.09, 0.05, 0.035), smoothstep(0.5, 0.56, deep));
-        vec3 c = mix(earth, uColor, heat * smoothstep(0.62, 0.66, deep));
-        gl_FragColor = vec4(c, min(a, 1.0));
+        float seam = burst(p * 1.5, 10.0, size) - 0.02;
+        float heat = clamp(1.0 - uT * 1.5 + uPulse * (0.35 + 0.25 * sin(uTime * 12.6)), 0.0, 1.0);
+        vec3 c = mix(vec3(0.60, 0.34, 0.16), vec3(0.24, 0.12, 0.07), smoothstep(0.035, 0.035 + aa, hole));
+        vec3 glow = mix(uColor, vec3(1.0, 0.95, 0.78), smoothstep(0.12, 0.12 + aa, seam));
+        c = mix(c, glow, smoothstep(0.0, aa * 1.75, seam) * step(0.02, heat) * smoothstep(0.0, 0.25, heat));
+        gl_FragColor = vec4(c, a);
       }`,
     side: THREE.DoubleSide,
     transparent: true,
@@ -263,26 +218,54 @@ export const makeCrackMaterial = () => {
   });
 };
 
-export const makeRuneMaterial = (color: number) =>
+/** Two solid blades of wind chasing each other round a disc. */
+export const makeWhirlMaterial = (color: number, turn: number) =>
+  new THREE.ShaderMaterial({
+    depthWrite: false,
+    fragmentShader: `
+      uniform float uTime; uniform vec3 uColor; uniform float uTurn;
+      varying vec2 vUv;
+      void main(){
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        float turn = fract((atan(p.y, p.x) / 6.28318 + uTime * 2.1 + uTurn) * 2.0);
+        float lap = clamp((turn - 0.34) / 0.66, 0.0, 1.0);
+        float wide = 0.23 * pow(lap, 0.8) * smoothstep(1.0, 0.9, lap);
+        float outer = 0.98 - 0.1 * (1.0 - lap);
+        float aa = fwidth(r) * 1.3;
+        float body = smoothstep(outer - wide - aa, outer - wide, r) * (1.0 - smoothstep(outer - aa, outer, r));
+        if (wide < 0.03 || body < 0.02) discard;
+        float depth = (outer - r) / wide;
+        vec3 c = mix(vec3(1.0, 0.97, 0.86), uColor, smoothstep(0.45, 0.5, depth));
+        c = mix(c, uColor * 0.62, smoothstep(0.84, 0.89, depth));
+        gl_FragColor = vec4(c, body);
+      }`,
+    side: THREE.DoubleSide,
+    transparent: true,
+    uniforms: {
+      uColor: { value: new THREE.Color(color) },
+      uTime: CLOCK,
+      uTurn: { value: turn },
+    },
+    vertexShader: FLAT_VERT,
+  });
+
+/** Six chunky dashes turning under a hero who carries a buff. */
+export const makeBuffRingMaterial = (color: number) =>
   new THREE.ShaderMaterial({
     depthWrite: false,
     fragmentShader: `
       uniform float uTime; uniform vec3 uColor; uniform float uAlpha;
       varying vec2 vUv;
       void main(){
-        vec2 p = (vUv - 0.5) * 2.0;
+        vec2 p = vUv * 2.0 - 1.0;
         float r = length(p);
-        if (r > 1.0) discard;
-        float th = atan(p.y, p.x);
-        // outer band (solid) + mid band (dashed, counter-rotating) + 4 ticks
-        float outer = 1.0 - smoothstep(0.02, 0.045, abs(r - 0.93));
-        float dash = step(0.5, fract((th + uTime * 0.9) * 2.5464)); // 16 dashes
-        float mid = (1.0 - smoothstep(0.02, 0.05, abs(r - 0.74))) * dash;
-        float tickA = cos((th - uTime * 0.45) * 4.0);
-        float ticks = smoothstep(0.965, 0.995, tickA) * (1.0 - smoothstep(0.5, 0.62, abs(r - 0.45) / 0.45));
-        float a = (outer * 0.85 + mid * 0.6 + ticks * 0.7) * uAlpha;
-        if (a < 0.01) discard;
-        gl_FragColor = vec4(mix(uColor, vec3(1.0), outer * 0.45), a);
+        float lap = abs(fract((atan(p.y, p.x) / 6.28318 + uTime * 0.12) * 6.0) - 0.5) * 2.0;
+        float d = max(abs(r - 0.86) - 0.09 * uAlpha, (lap - 0.62) * 0.5 * r);
+        float aa = fwidth(d) + 0.003;
+        float body = 1.0 - smoothstep(-aa, 0.0, d);
+        if (body < 0.02) discard;
+        gl_FragColor = vec4(mix(uColor * 0.6, mix(uColor, vec3(1.0), 0.45), smoothstep(-0.03, -0.03 - aa, d)), body);
       }`,
     side: THREE.DoubleSide,
     transparent: true,
@@ -290,35 +273,6 @@ export const makeRuneMaterial = (color: number) =>
       uAlpha: { value: 1 },
       uColor: { value: new THREE.Color(color) },
       uTime: CLOCK,
-    },
-    vertexShader: FLAT_VERT,
-  });
-
-export const makeVortexMaterial = (color: number, upward = false) =>
-  new THREE.ShaderMaterial({
-    depthWrite: false,
-    fragmentShader: `
-      uniform float uTime; uniform vec3 uColor; uniform float uAlpha; uniform float uUp;
-      varying vec2 vUv;
-      ${CHEAP_NOISE_GLSL}
-      void main(){
-        // diagonal stripes racing around the drum
-        float stripes = 0.5 + 0.5*sin((vUv.x*6.0 + vUv.y*2.0) * 6.2831 - uTime*9.0);
-        float rough = 0.7 + 0.3*vnoise(vec2(vUv.x*8.0, vUv.y*3.0 - uTime*2.0));
-        float hfade = mix(1.0 - smoothstep(0.15, 1.0, vUv.y), smoothstep(0.0, 0.85, vUv.y), uUp);
-        float band = smoothstep(0.62, 0.7, stripes * rough);
-        float a = band * hfade * uAlpha * 0.7;
-        vec3 c = mix(uColor, vec3(1.0), 0.55);
-        if (a < 0.004) discard;
-        gl_FragColor = vec4(c, a);
-      }`,
-    side: THREE.DoubleSide,
-    transparent: true,
-    uniforms: {
-      uAlpha: { value: 1 },
-      uColor: { value: new THREE.Color(color) },
-      uTime: CLOCK,
-      uUp: { value: upward ? 1 : 0 },
     },
     vertexShader: FLAT_VERT,
   });

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { Pool } from "./fx-particle-pool.ts";
 import type { SpawnOptions } from "./fx-particle-pool.ts";
 import { createToonMaterial } from "./fx-toon.ts";
@@ -10,17 +11,34 @@ export type ParticleKind = "bit" | "puff";
 const BIT_CAP = 512;
 const PUFF_CAP = 200;
 
+const LOBES = [
+  [0.1, 0.75, 0.25],
+  [0.85, 0.15, 0.3],
+  [-0.7, 0.35, 0.55],
+  [-0.4, -0.2, -0.85],
+  [0.45, 0.25, -0.75],
+  [0.2, -0.35, 0.9],
+  [-0.9, -0.1, -0.15],
+  [0.4, -0.85, -0.1],
+].map(([x, y, z]) => new THREE.Vector3(x, y, z).normalize());
+
 const puffGeometry = () => {
-  const geo = new THREE.IcosahedronGeometry(0.34, 2);
+  const geo = mergeVertices(
+    new THREE.IcosahedronGeometry(1, 6).deleteAttribute("normal").deleteAttribute("uv"),
+  );
+
   const at = geo.getAttribute("position");
+  const v = new THREE.Vector3();
 
   for (let i = 0; i < at.count; i += 1) {
-    const x = at.getX(i);
-    const y = at.getY(i);
-    const z = at.getZ(i);
-    const k = 1 + 0.035 * Math.sin(x * 21 + 1) * Math.cos(y * 19) + 0.02 * Math.sin(z * 23);
-    at.setXYZ(i, x * k, y * k, z * k);
+    v.fromBufferAttribute(at, i).normalize();
+    const near = Math.max(...LOBES.map((l) => l.dot(v)));
+    const swell = Math.sqrt(Math.max(0, 1 - ((1 - near) / 0.3) ** 2));
+    v.multiplyScalar(0.34 * (0.84 + 0.26 * swell));
+    at.setXYZ(i, v.x, v.y, v.z);
   }
+
+  geo.computeVertexNormals();
 
   return geo;
 };
@@ -45,7 +63,7 @@ export class ParticlePools {
     );
     this.puff = new Pool(
       puffGeometry(),
-      createToonMaterial({ rim: 0.18, shade: 0.52, step: 0.35 }),
+      createToonMaterial({ rim: 0.16, shade: 0.6, step: 0.2 }),
       PUFF_CAP,
       40,
       true,

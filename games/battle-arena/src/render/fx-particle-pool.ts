@@ -44,6 +44,7 @@ const scratchScale = new THREE.Vector3();
 const scratchMat = new THREE.Matrix4();
 const scratchDir = new THREE.Vector3();
 const scratchCol = new THREE.Color();
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const ZERO_MAT = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -366,7 +367,7 @@ export class Pool {
 
       scratchScale.set(sc, sc, sc * (1 + Math.min(3, speed * 0.16)));
     } else {
-      scratchQuat.identity();
+      scratchQuat.setFromAxisAngle(Y_AXIS, idx * 2.4);
       scratchScale.set(sc, sc, sc);
     }
 

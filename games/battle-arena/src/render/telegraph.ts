@@ -55,20 +55,20 @@ void main() {
   float d = length(p);
   if (d > 1.0) discard;
 
-  float grain = snoise(vec3(p * 1.5, uSeed));
+  float aa = fwidth(d) * 1.2;
 
-  float rim = (smoothstep(0.90, 0.955, d) - smoothstep(0.97, 1.0, d)) * uPulse;
+  // Zone marks: a hard painted band on the true radius, a white line inside it.
+  float rim = smoothstep(0.925 - aa, 0.925, d) * (1.0 - smoothstep(1.0 - aa, 1.0, d)) * uPulse;
+  float line = smoothstep(0.895 - aa, 0.895, d) * (1.0 - smoothstep(0.925 - aa, 0.925, d)) * uPulse * 0.9;
 
-  // The fill edge is a FRONT, not a step: it advances with a chewed, feathered
-  // leading edge, which is what makes a detonation fuse read as something
-  // spreading across the floor rather than a disc being scaled up.
-  float edge = d + grain * mix(0.02, 0.14, uStain);
-  float interior = (1.0 - smoothstep(uFill - 0.08, uFill + 0.015, edge)) * uAlpha;
+  // Stains keep a chewed edge; a fuse is a clean disc filling up.
+  float edge = d + snoise(vec3(p * 1.5, uSeed)) * 0.14 * uStain;
+  float interior = (1.0 - smoothstep(uFill - aa, uFill, edge)) * uAlpha * (1.0 - rim) * (1.0 - line);
 
-  float base = (1.0 - d) * 0.10 * max(uPulse, uAlpha);
-  float a = rim + interior + base;
+  float base = 0.09 * uPulse * (1.0 - uStain) * (1.0 - rim) * (1.0 - line);
+  float a = rim + line + interior + base;
   if (a <= 0.004) discard;
-  vec3 col = (uRim * rim + uColor * (interior + base)) / a;
+  vec3 col = (uRim * rim + vec3(1.0, 0.98, 0.9) * line + uColor * (interior + base)) / a;
   gl_FragColor = vec4(col, min(a, 1.0));
 }`;
 
@@ -106,10 +106,14 @@ const styleZone = (d: Decal, g: GroundEffect, localTeam: Team, now: number) => {
   if (hostile) {
     d.uni.uRim.value.setHex(HOSTILE_RIM);
   } else {
-    d.uni.uRim.value.setHex(color).multiplyScalar(0.45);
+    d.uni.uRim.value.setHex(color).multiplyScalar(0.8);
   }
 
-  if (g.detonateAt !== undefined) {
+  if (g.effect === "whirlwind") {
+    d.uni.uFill.value = 0;
+    d.uni.uAlpha.value = 0;
+    d.uni.uPulse.value = hostile ? 0.8 : 0;
+  } else if (g.detonateAt !== undefined) {
     const total = TELEGRAPH_MS.get(g.effect) ?? 1200;
     const remaining = g.detonateAt - now;
     d.uni.uFill.value = Math.min(1, Math.max(0, 1 - remaining / total));

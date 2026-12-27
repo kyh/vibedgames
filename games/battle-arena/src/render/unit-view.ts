@@ -169,6 +169,12 @@ const castClip = (def: ViewDef) => {
   return attackClip(def);
 };
 
+const DASH_LANES = [
+  ["body", 0, 0.95, 0.5],
+  ["left", 0.55, 1.45, 0.13],
+  ["right", -0.55, 0.5, 0.13],
+] as const;
+
 export class UnitView {
   readonly group = new THREE.Group();
   private readonly platePoint: PlateAnchor = { x: 0, y: 0, z: 0 };
@@ -209,9 +215,7 @@ export class UnitView {
   private prevHop = 0;
   private squash = 0;
   private wasDashing = false;
-  private lastDashTrailAt = 0;
   private lastDashDustAt = 0;
-  private lastGhostAt = 0;
   private lastUltMoteAt = 0;
   private spawnClipPending = false;
   private mushroom: THREE.Object3D | null = null;
@@ -715,18 +719,17 @@ export class UnitView {
     if (dashing && fx) {
       const primary = CHAMP_FX.get(this.def.id)?.primary ?? 0x9f_d0_ff;
 
-      if (now - this.lastDashTrailAt > 40) {
-        this.lastDashTrailAt = now;
-        fx.castStreak(u.x, u.y, -u.dashVx, -u.dashVy, primary, 6, 2, 0.35);
-      }
+      const speed = Math.hypot(u.dashVx, u.dashVy) || 1;
+      const { x, y, z } = this.group.position;
 
-      if (now - this.lastGhostAt > 70) {
-        this.lastGhostAt = now;
-        fx.ghost(this.group.position.x, this.group.position.z, primary);
-
-        if (this.def.id === "witch") {
-          fx.crossGlint(u.x, 1, u.y, -u.dashVy, u.dashVx, 0xb9_8a_e0, 0.6);
-        }
+      for (const [lane, side, lift, width] of DASH_LANES) {
+        fx.tails.follow(
+          `${u.id}:${lane}`,
+          x - (u.dashVy / speed) * side,
+          y + lift,
+          z + (u.dashVx / speed) * side,
+          { color: primary, life: 0.26, width },
+        );
       }
 
       if (now - this.lastDashDustAt > 80) {

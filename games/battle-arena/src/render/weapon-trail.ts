@@ -4,10 +4,10 @@ import { uploadPrefix } from "./buffer-upload.ts";
 const MAX_SEG = 28;
 const SUBDIV = 4;
 const MAX_ROWS = (MAX_SEG - 1) * SUBDIV + 1;
-const FADE_MS = 170;
+const FADE_MS = 200;
 const TIP_EXT = 0.35;
 const BASE_FRAC = 0.34;
-const MAX_WIDTH = 0.75;
+const MAX_WIDTH = 1.05;
 const HEAD_TAPER = 0.22;
 
 /** Per-weapon override for blades whose bbox longest-axis heuristic degenerates

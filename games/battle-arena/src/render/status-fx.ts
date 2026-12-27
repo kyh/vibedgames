@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { DamageType } from "../data/config.ts";
 import type { Status } from "../sim/types.ts";
-import { makeBubbleMaterial, makeRuneMaterial } from "./fx-shaders.ts";
+import { makeBubbleMaterial, makeBuffRingMaterial } from "./fx-shaders.ts";
 import type { BubbleMaterial } from "./fx-shaders.ts";
 import type { ParticlePools, SpawnOptions } from "./fx-particles.ts";
 
@@ -126,12 +126,12 @@ const icons = () => {
 let rootRingGeo: THREE.RingGeometry | null = null;
 let domeGeo: THREE.SphereGeometry | null = null;
 let domeRimGeo: THREE.RingGeometry | null = null;
-let runeGeo: THREE.PlaneGeometry | null = null;
+let buffGeo: THREE.PlaneGeometry | null = null;
 
-const sharedRuneGeo = () => {
-  runeGeo ??= new THREE.PlaneGeometry(2, 2);
+const sharedBuffGeo = () => {
+  buffGeo ??= new THREE.PlaneGeometry(2, 2);
 
-  return runeGeo;
+  return buffGeo;
 };
 
 const sharedRootRingGeo = () => {
@@ -179,9 +179,9 @@ export class StatusFx {
   private domeMat: BubbleMaterial | null = null;
   private domeRim: THREE.Mesh | null = null;
   private domeRimMat: THREE.MeshBasicMaterial | null = null;
-  private rune: THREE.Mesh | null = null;
-  private runeMat: THREE.ShaderMaterial | null = null;
-  private runeAlpha = 0;
+  private buffRing: THREE.Mesh | null = null;
+  private buffMat: THREE.ShaderMaterial | null = null;
+  private buffSize = 0;
   private readonly baseColors: THREE.Color[] = [];
   private readonly accentColor: THREE.Color;
   private slowApplied = false;
@@ -257,7 +257,7 @@ export class StatusFx {
 
     this.tickShield(now);
 
-    this.tickRune(dt);
+    this.tickBuff(dt);
 
     this.tickHaste(u, px, py, pz, now);
 
@@ -295,16 +295,16 @@ export class StatusFx {
       this.domeRimMat?.dispose();
     }
 
-    if (this.rune) {
-      g.remove(this.rune);
-      this.runeMat?.dispose();
+    if (this.buffRing) {
+      g.remove(this.buffRing);
+      this.buffMat?.dispose();
     }
 
     this.overhead = null;
     this.rootRing = null;
     this.dome = null;
     this.domeRim = null;
-    this.rune = null;
+    this.buffRing = null;
   }
 
   private scan(statuses: Status[]) {
@@ -444,20 +444,20 @@ export class StatusFx {
     return ring;
   }
 
-  private ensureRune() {
-    if (this.rune) {
-      return this.rune;
+  private ensureBuff() {
+    if (this.buffRing) {
+      return this.buffRing;
     }
 
-    this.runeMat = makeRuneMaterial(0xff_d7_6a);
-    const rune = new THREE.Mesh(sharedRuneGeo(), this.runeMat);
-    rune.rotation.x = -Math.PI / 2;
-    rune.position.y = 0.15;
-    rune.scale.setScalar(1.35);
-    this.target.group.add(rune);
-    this.rune = rune;
+    this.buffMat = makeBuffRingMaterial(0xff_d7_6a);
+    const buffRing = new THREE.Mesh(sharedBuffGeo(), this.buffMat);
+    buffRing.rotation.x = -Math.PI / 2;
+    buffRing.position.y = 0.15;
+    buffRing.scale.setScalar(1.35);
+    this.target.group.add(buffRing);
+    this.buffRing = buffRing;
 
-    return rune;
+    return buffRing;
   }
 
   private ensureDome() {
@@ -506,11 +506,11 @@ export class StatusFx {
       this.domeRim.visible = false;
     }
 
-    if (this.rune) {
-      this.rune.visible = false;
+    if (this.buffRing) {
+      this.buffRing.visible = false;
     }
 
-    this.runeAlpha = 0;
+    this.buffSize = 0;
     this.wasOn.clear();
   }
 
@@ -655,37 +655,37 @@ export class StatusFx {
     }
   }
 
-  private tickRune(dt: number) {
-    let runeColor = 0;
+  private tickBuff(dt: number) {
+    let buffColor = 0;
 
     if (this.fArmor) {
-      runeColor = 0xff_d7_6a;
+      buffColor = 0xff_d7_6a;
     } else if (this.fShield) {
-      runeColor = 0x9f_d0_ff;
+      buffColor = 0x9f_d0_ff;
     } else if (this.fAtkSpd) {
-      runeColor = 0xff_e6_a0;
+      buffColor = 0xff_e6_a0;
     }
 
-    const wantAlpha = runeColor === 0 ? 0 : 0.75;
-    this.runeAlpha += (wantAlpha - this.runeAlpha) * Math.min(1, dt * 10);
+    const wantAlpha = buffColor === 0 ? 0 : 0.75;
+    this.buffSize += (wantAlpha - this.buffSize) * Math.min(1, dt * 10);
 
-    if (runeColor !== 0 || this.runeAlpha > 0.02) {
-      const rune = this.ensureRune();
-      rune.visible = this.runeAlpha > 0.02;
+    if (buffColor !== 0 || this.buffSize > 0.02) {
+      const buffRing = this.ensureBuff();
+      buffRing.visible = this.buffSize > 0.02;
 
-      if (this.runeMat) {
-        const { uAlpha, uColor } = this.runeMat.uniforms;
+      if (this.buffMat) {
+        const { uAlpha, uColor } = this.buffMat.uniforms;
 
         if (uAlpha) {
-          uAlpha.value = this.runeAlpha;
+          uAlpha.value = this.buffSize;
         }
 
-        if (uColor && runeColor !== 0 && uColor.value instanceof THREE.Color) {
-          uColor.value.setHex(runeColor);
+        if (uColor && buffColor !== 0 && uColor.value instanceof THREE.Color) {
+          uColor.value.setHex(buffColor);
         }
       }
-    } else if (this.rune) {
-      this.rune.visible = false;
+    } else if (this.buffRing) {
+      this.buffRing.visible = false;
     }
   }
 

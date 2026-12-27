@@ -33,7 +33,9 @@ export const createToonMaterial = (look: ToonLook) => {
         `#include <project_vertex>
         vec3 toonN = normal;
         #ifdef USE_INSTANCING
-          toonN = mat3(instanceMatrix) * toonN;
+          mat3 toonM = mat3(instanceMatrix);
+          toonN /= vec3(dot(toonM[0], toonM[0]), dot(toonM[1], toonM[1]), dot(toonM[2], toonM[2])) + 1e-6;
+          toonN = toonM * toonN;
         #endif
         vToonN = mat3(modelMatrix) * toonN;
         vToonV = (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;`,

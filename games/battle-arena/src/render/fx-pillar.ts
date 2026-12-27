@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 const POOL = 3;
 const HEIGHT = 16;
-const FALL = 0.09;
+const FALL = 0.035;
 const HOLD = 0.26;
 const LIFE = 0.62;
 

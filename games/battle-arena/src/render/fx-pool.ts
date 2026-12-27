@@ -1,351 +1,89 @@
 import * as THREE from "three";
-import { NOISE_GLSL } from "./fx-noise.ts";
-
-const POOL = {
-  boilRate: 0.5,
-  boundary: 0.16,
-  boundaryGlow: 0.4,
-  caustic: 0.25,
-  causticScale: 2.2,
-  core: 0.12,
-  coreSize: 0.4,
-  craze: 0.55,
-  crust: 0.95,
-  etch: 0.35,
-  etchScale: 1.6,
-  flow: 0.5,
-  gloss: 0.42,
-  heat: 0.55,
-  heatFalloff: 1.4,
-  pitScale: 1.6,
-  pits: 0.12,
-  plates: 0.62,
-  quad: 2.6,
-  relief: 0.8,
-  ringSpeed: 0.4,
-  rings: 1.3,
-  seam: 0.05,
-  seamGlow: 1.15,
-  sheen: 0.32,
-  warp: 0.45,
-} as const;
-
-const BOG = {
-  acid: 0x86_f0_7a,
-  edge: 0x9f_ef_a8,
-  hot: 0xdc_ff_b0,
-  plate: 0x24_31_0c,
-  sludge: 0x0a_11_04,
-} as const;
 
 const VERT = `
-varying vec2 vUv;
-varying vec3 vViewDir;
+varying vec2 vP;
 void main() {
-  vUv = uv;
-  vec4 world = modelMatrix * vec4(position, 1.0);
-  vViewDir = cameraPosition - world.xyz;
-  gl_Position = projectionMatrix * viewMatrix * world;
+  vP = position.xy;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
 const FRAG = `
-#define TAU 6.283185307179586
 uniform float uTime;
-uniform float uQuadSize;
-uniform float uRadius;
-uniform float uGrown;   // how far the corrosion has spread, metres
-uniform float uFront;   // brightness of the leading edge, 0 once it lands
-uniform float uSpent;   // 1 fresh → the acid going inert
-uniform float uBoil;    // the surge envelope
-uniform float uSeed;
+uniform float uGrown;
 uniform float uFade;
-uniform vec3  uColorSludge;
-uniform vec3  uColorCrust;
-uniform vec3  uColorAcid;
-uniform vec3  uColorHot;
-uniform vec3  uColorEdge;
-varying vec2 vUv;
-varying vec3 vViewDir;
+uniform float uSeed;
+varying vec2 vP;
 
-${NOISE_GLSL}
-
-const vec3 LIGHT_DIR = normalize(vec3(0.44, 0.83, 0.29)); // the arena sun
-
-float snoise01(vec3 p) { return snoise(p) * 0.5 + 0.5; }
-vec2 hash21(float p) {
-  vec3 p3 = fract(vec3(p) * vec3(0.1031, 0.1030, 0.0973));
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.xx + p3.yz) * p3.zy);
+vec2 hash2(vec2 p) {
+  vec2 q = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+  return fract(sin(q + uSeed) * 43758.5453);
 }
 
-/** Nearest-cell voronoi: x = distance to the nearest centre, y = its hash. */
-vec2 voronoi2(vec2 p) {
-  vec2 n = floor(p);
-  vec2 f = fract(p);
-  float md = 8.0;
-  float id = 0.0;
+// Fat bubbles that swell and pop, each on its own clock: x = inside, y = glint.
+vec2 bubbles(vec2 p) {
+  vec2 cell = floor(p);
+  vec2 best = vec2(0.0);
   for (int j = -1; j <= 1; j++) {
     for (int i = -1; i <= 1; i++) {
-      vec2 g = vec2(float(i), float(j));
-      vec2 o = hash21(dot(n + g, vec2(7.13, 113.17)));
-      vec2 r = g + o - f;
-      float d = dot(r, r);
-      if (d < md) { md = d; id = nhash11(dot(n + g, vec2(31.7, 57.1))); }
+      vec2 id = cell + vec2(float(i), float(j));
+      vec2 h = hash2(id);
+      float beat = fract(uTime * (0.35 + h.x * 0.45) + h.y);
+      float size = (0.12 + 0.24 * h.y) * smoothstep(0.0, 0.55, beat) * step(beat, 0.9);
+      vec2 d = p - id - 0.2 - 0.6 * h;
+      float r = length(d);
+      float aa = fwidth(r) + 0.004;
+      best.x = max(best.x, 1.0 - smoothstep(size - aa, size, r));
+      best.y = max(best.y, 1.0 - smoothstep(size * 0.3 - aa, size * 0.3, length(d + size * vec2(0.34, -0.36))));
     }
   }
-  return vec2(sqrt(md), id);
-}
-
-/**
- * Two-nearest voronoi: x = distance to the nearest cell EDGE, y = a hash of
- * the winning cell. The second loop walks the winner's neighbours and
- * measures the distance to each bisector — the standard crack-network
- * construction, and the reason these seams fork and meet at proper junctions
- * instead of ending in mid-air.
- */
-vec2 voronoiEtch(vec2 p) {
-  vec2 n = floor(p);
-  vec2 f = fract(p);
-  vec2 mg = vec2(0.0);
-  vec2 mr = vec2(0.0);
-  float md = 8.0;
-  float id = 0.0;
-  for (int j = -1; j <= 1; j++) {
-    for (int i = -1; i <= 1; i++) {
-      vec2 g = vec2(float(i), float(j));
-      vec2 o = hash21(dot(n + g, vec2(7.13, 113.17)));
-      vec2 r = g + o - f;
-      float d = dot(r, r);
-      if (d < md) { md = d; mr = r; mg = g; id = nhash11(dot(n + g, vec2(31.7, 57.1))); }
-    }
-  }
-  float edge = 8.0;
-  for (int j = -1; j <= 1; j++) {
-    for (int i = -1; i <= 1; i++) {
-      vec2 g = mg + vec2(float(i), float(j));
-      vec2 o = hash21(dot(n + g, vec2(7.13, 113.17)));
-      vec2 r = g + o - f;
-      vec2 diff = r - mr;
-      float dd = dot(diff, diff);
-      if (dd > 1e-5) edge = min(edge, dot(0.5 * (mr + r), normalize(diff)));
-    }
-  }
-  return vec2(edge, id);
-}
-
-/**
- * Gas breaking the surface: a jittered grid where every cell keeps its own
- * clock and size and draws the expanding rim of one bubble. Because the phase
- * is a fract() of a per-cell rate the pool boils continuously without any two
- * cells ever being in step. Returns (rim brightness, the dark crater under it).
- */
-vec2 surfaceBoil(vec2 p, float scale, float rate, float seed) {
-  vec2 g = p * scale;
-  vec2 n = floor(g);
-  vec2 f = fract(g);
-  float rim = 0.0;
-  float crater = 0.0;
-  for (int j = -1; j <= 1; j++) {
-    for (int i = -1; i <= 1; i++) {
-      vec2 o = vec2(float(i), float(j));
-      float cell = dot(n + o, vec2(41.3, 289.1)) + seed;
-      float id = nhash11(cell);
-      vec2 jitter = hash21(cell * 1.37);
-      float phase = fract(uTime * rate * (0.45 + id * 1.1) + id * 9.0);
-      float size = 0.16 + id * 0.30;
-      float r = phase * size;
-      float d = length(o + jitter - f);
-      float w = max(0.018, size * 0.22 * (1.0 - phase * 0.6));
-      float ring = smoothstep(w, 0.0, abs(d - r)) * (1.0 - phase) * (1.0 - phase);
-      rim = max(rim, ring);
-      crater = max(crater, smoothstep(r, r * 0.2, d) * (1.0 - phase) * 0.8);
-    }
-  }
-  return vec2(rim, crater);
+  return best;
 }
 
 void main() {
-  vec2 p = vec2(vUv.x - 0.5, 0.5 - vUv.y) * uQuadSize;
-  float rad = length(p);
-  vec2 dir = rad > 1e-4 ? p / rad : vec2(1.0, 0.0);
-
-  /* ---- the corroded boundary ---- */
-  float bearing = fbm2(vec3(dir * 1.9, uSeed)) * 0.5 + 0.5;
-  float bite = snoise01(vec3(dir * 5.4, uSeed * 3.1 + uTime * 0.05));
-  // Held INSIDE the footprint: the telegraph's hostile rim runs around the
-  // zone's true radius, and a pool that spilled past it would lie about where
-  // the burn stops.
-  float outer = min(uRadius, uRadius * (0.80 + bearing * 0.16 + bite * 0.05) + ${POOL.boundary.toFixed(3)} * 0.5);
-  float aa = fwidth(rad) + 0.02;
-  if (rad > outer + aa * 6.0) discard;
-
-  /* ---- how much detail this pixel can actually resolve ---- */
-  // Metres of floor one pixel covers: a centimetre near the camera, tens of
-  // centimetres out where the floor is nearly edge-on. Fading the fine terms
-  // as the footprint outgrows their features is what a mip chain does for a
-  // texture, and it is the only thing that keeps a procedural surface from
-  // sparkling into white speckle at a grazing angle.
-  float footprint = max(fwidth(p.x), fwidth(p.y));
-  float detail = 1.0 - smoothstep(0.02, 0.13, footprint);
-
-  /* ---- the etched stone ---- */
-  vec2 warp = vec2(fbm2(vec3(p * 0.6, uSeed)), fbm2(vec3(p * 0.6, uSeed + 23.1))) * ${POOL.warp.toFixed(3)};
-  vec2 plate = voronoiEtch((p + warp) * ${POOL.plates.toFixed(3)});
-  // A second, much finer network over the first: acid does not shatter stone
-  // into plates the way heat does — it CRAZES it.
-  vec2 craze = voronoiEtch((p - warp * 0.4) * ${(POOL.plates * 4.3).toFixed(3)} + 31.7);
-
-  float seamA = 1.0 - smoothstep(0.0, ${POOL.seam.toFixed(3)}, plate.x);
-  float seamB = 1.0 - smoothstep(0.0, ${(POOL.seam * 1.6).toFixed(3)}, craze.x);
-  float seam = max(seamA, seamB * ${POOL.craze.toFixed(3)} * detail);
-  // The wide bleached lip either side of a channel — where the acid has wicked
-  // into the stone. A channel is a stain first and a light second.
-  float lip = max(1.0 - smoothstep(${POOL.seam.toFixed(3)}, ${(POOL.seam * 3.4).toFixed(3)}, plate.x),
-                  (1.0 - smoothstep(${POOL.seam.toFixed(3)}, ${(POOL.seam * 3).toFixed(3)}, craze.x)) * ${(POOL.craze * 0.6).toFixed(3)} * detail);
-
-  /* ---- pits eaten clean through ---- */
-  vec2 pitCell = voronoi2(p * ${POOL.pitScale.toFixed(3)} + uSeed * 5.0);
-  float pitMask = step(${(1 - POOL.pits).toFixed(3)}, pitCell.y);
-  float pit = pitMask * smoothstep(0.42, 0.16, pitCell.x);
-  float pitRim = pitMask * smoothstep(0.10, 0.0, abs(pitCell.x - 0.34));
-
-  /* ---- relief ---- */
-  float grain = fbm2(vec3(p * 3.4, uSeed * 5.0)) * 0.5 + 0.5;
-  // Plates stand proud, channels and pits are sunk, grain on top. The gradient
-  // is taken in WORLD space — screen derivatives of p invert the pixel
-  // footprint — so the lighting is right however the camera is angled.
-  float height = smoothstep(0.0, ${(POOL.seam * 3).toFixed(3)}, plate.x) * 0.7 + grain * 0.3 - pit * 0.55;
-  vec2 dpx = dFdx(p);
-  vec2 dpy = dFdy(p);
-  float det = dpx.x * dpy.y - dpx.y * dpy.x;
-  vec2 grad = vec2(0.0);
-  if (abs(det) > 1e-9) {
-    float hx = dFdx(height);
-    float hy = dFdy(height);
-    grad = vec2(hx * dpy.y - hy * dpx.y, -hx * dpy.x + hy * dpx.x) / det;
-  }
-  vec3 N = normalize(vec3(-grad.x * ${POOL.relief.toFixed(3)}, 1.0, -grad.y * ${POOL.relief.toFixed(3)}));
-  float lambert = clamp(dot(N, LIGHT_DIR), 0.0, 1.0);
-
-  /* ---- it is wet ---- */
-  vec3 V = normalize(vViewDir);
-  vec3 H = normalize(LIGHT_DIR + V);
-  float spec = pow(clamp(dot(N, H), 0.0, 1.0), ${(8 + 82 * POOL.gloss).toFixed(2)}) * ${POOL.sheen.toFixed(3)};
-  // The bleached lip is dry stone, not liquid: a tight lobe left running
-  // across it draws one continuous jagged highlight over the whole pool.
-  spec *= (1.0 - lip * 0.65) * detail;
-  float sheen = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0) * ${(POOL.sheen * 0.35).toFixed(3)};
-
-  /* ---- how live the acid still is ---- */
-  float surge = 1.0 + uBoil;
-  float radial = clamp(rad / max(uRadius, 0.05), 0.0, 1.0);
-  float heat = ${POOL.heat.toFixed(3)} * uSpent * pow(1.0 - radial, ${POOL.heatFalloff.toFixed(3)});
-  // Not static: brightness crawls along the inside of every channel.
-  float pump = 0.5 + 0.5 * (snoise(vec3(p * 1.7, uTime * ${POOL.flow.toFixed(3)} + uSeed * 3.0)) * 0.5 + 0.5);
-  heat *= pump * surge;
-
-  // Caustics on the standing acid, drawn where the crust is NOT.
-  vec2 cp = p * ${POOL.causticScale.toFixed(3)};
-  float c1 = snoise(vec3(cp, uTime * 0.7 + uSeed));
-  float c2 = snoise(vec3(cp * 1.43 + 11.0, -uTime * 0.53 + uSeed));
-  float caustic = pow(clamp(1.0 - abs(c1 + c2) * 0.9, 0.0, 1.0), 6.0) * ${POOL.caustic.toFixed(3)} * uSpent * detail;
-
-  /* ---- gas coming off it ---- */
-  vec2 boil = surfaceBoil(p, ${(POOL.pitScale * 0.62).toFixed(3)}, ${POOL.boilRate.toFixed(3)}, uSeed * 11.0) * detail;
-
-  /* ---- the corrosion racing out to the boundary ---- */
-  float open = smoothstep(uGrown + 0.25, uGrown - 0.5, rad);
-  // Eaten rather than wiped in: the growing edge is chewed by its own noise,
-  // so the pool spreads the way a stain does.
-  float chew = snoise01(vec3(p * ${POOL.etchScale.toFixed(3)}, uSeed * 7.0)) * ${POOL.etch.toFixed(3)};
-  open = clamp(open - chew * smoothstep(uGrown - 1.2, uGrown + 0.1, rad), 0.0, 1.0);
-  float front = smoothstep(0.6, 0.0, abs(rad - uGrown)) * uFront;
-
-  /* ---- the furniture: boundary band, centre pool, pressure rings ---- */
-  float inner = max(0.01, outer - ${POOL.boundary.toFixed(3)});
-  float band = smoothstep(outer + aa, outer - aa, rad) * smoothstep(inner - aa, inner + aa, rad);
-  float pool = smoothstep(${POOL.coreSize.toFixed(3)} * uRadius, 0.0, rad) * ${POOL.core.toFixed(3)} * uSpent;
-  float ring = pow(0.5 + 0.5 * cos((radial * ${POOL.rings.toFixed(3)} - uTime * ${POOL.ringSpeed.toFixed(3)}) * TAU), 8.0);
-  ring *= smoothstep(uRadius, uRadius * 0.2, rad) * 0.35;
-
-  /* ---- put it together ---- */
-  vec3 crust = mix(uColorSludge, uColorCrust, plate.y * 0.8 + grain * 0.2);
-  crust *= mix(0.42, 1.3, lambert);
-  crust = mix(crust, uColorCrust * 1.4, lip * 0.4);
-  crust = mix(crust, uColorSludge * 0.35, boil.y * 0.7);
-
-  float acidMask = clamp(seam * 0.95 + pit * 0.85 + pitRim + front * 0.8 + boil.x * 0.9, 0.0, 1.0);
-  vec3 acid = mix(uColorAcid, uColorHot, clamp(heat * 0.5 + front + boil.x * 0.5, 0.0, 1.0));
-
-  vec3 color = crust * (1.0 - acidMask);
-  color += acid * acidMask * (heat + front * 1.5) * ${POOL.seamGlow.toFixed(3)};
-  // Bounce onto the stone either side of a channel.
-  color += uColorAcid * lip * heat * 0.3;
-  color += uColorHot * caustic * heat * (1.0 - acidMask) * 0.8;
-  color += uColorEdge * (band * ${POOL.boundaryGlow.toFixed(3)} + pool * surge + ring) * 0.9;
-  // Weighted to where there is actually standing acid to reflect off.
-  color += (spec + sheen) * mix(uColorAcid, uColorHot, 0.55) * (0.12 + acidMask * 0.95);
-
-  float alpha = ${POOL.crust.toFixed(3)} * (1.0 - acidMask * 0.35) + acidMask + band * 0.9 + pool * 0.5;
-  alpha = clamp(alpha, 0.0, 1.0) * open * uFade;
-  if (alpha < 0.004) discard;
-  gl_FragColor = vec4(color, alpha);
+  float r = length(vP);
+  float a = atan(vP.y, vP.x);
+  float lobes = 0.05 * sin(a * 5.0 + uSeed + uTime * 0.7) + 0.035 * sin(a * 9.0 - uSeed * 2.0 - uTime * 0.9);
+  float edge = (0.92 + lobes) * uGrown * uFade;
+  float aa = fwidth(r) + 0.004;
+  float body = 1.0 - smoothstep(edge - aa, edge, r);
+  if (body < 0.02) discard;
+  float swirl = sin(a * 2.0 + r * 7.0 - uTime * 1.6 + 0.8 * sin(a * 3.0 + uTime));
+  vec3 deep = vec3(0.10, 0.42, 0.16);
+  vec3 goo = vec3(0.30, 0.78, 0.22);
+  vec3 pale = vec3(0.62, 0.95, 0.32);
+  vec3 col = mix(goo, pale, smoothstep(0.42, 0.5, swirl) * 0.7);
+  col = mix(deep, col, smoothstep(0.0, aa * 2.0, edge - 0.09 - r));
+  float lip = smoothstep(edge - 0.045 - aa, edge - 0.045, r) * step(0.0, vP.y + 0.35 * vP.x);
+  col = mix(col, pale, lip * 0.8);
+  vec2 bub = bubbles(vP * 3.4);
+  col = mix(col, pale * 1.05, bub.x * 0.75);
+  col = mix(col, vec3(1.0, 1.0, 0.9), bub.y);
+  gl_FragColor = vec4(col, body);
 }`;
 
-/** What the zone tells the pool each frame. */
-export interface BrewPoolState {
-  radius: number;
-  grown: number;
-  front: number;
-  spent: number;
-  boil: number;
-  fade: number;
-}
+export type BrewPoolMaterial = ReturnType<typeof createBrewPoolMaterial>;
 
-export type BrewPoolMaterial = THREE.ShaderMaterial & {
-  sync: (state: BrewPoolState) => void;
-  /** The quad-to-footprint ratio, for whoever scales the mesh. */
-  readonly quad: number;
-};
-
+/** A puddle of thick green goo: solid colour bands, a dark rim, fat bubbles. */
 export const createBrewPoolMaterial = (clock: { value: number }) => {
   const uniforms = {
-    uBoil: { value: 0 },
-    uColorAcid: { value: new THREE.Color(BOG.acid) },
-    uColorCrust: { value: new THREE.Color(BOG.plate) },
-    uColorEdge: { value: new THREE.Color(BOG.edge) },
-    uColorHot: { value: new THREE.Color(BOG.hot) },
-    uColorSludge: { value: new THREE.Color(BOG.sludge) },
     uFade: { value: 1 },
-    uFront: { value: 1 },
     uGrown: { value: 0 },
-    uQuadSize: { value: 10 },
-    uRadius: { value: 3 },
-    uSeed: { value: Math.random() * 100 },
-    uSpent: { value: 1 },
+    uSeed: { value: Math.random() * 6 },
     uTime: clock,
   };
 
   const mat = new THREE.ShaderMaterial({
-    blending: THREE.NormalBlending,
     depthWrite: false,
     fragmentShader: FRAG,
-    side: THREE.DoubleSide,
     transparent: true,
     uniforms,
     vertexShader: VERT,
   });
 
   return Object.assign(mat, {
-    quad: POOL.quad,
-    sync: (s: BrewPoolState) => {
-      uniforms.uQuadSize.value = s.radius * POOL.quad;
-      uniforms.uRadius.value = s.radius;
-      uniforms.uGrown.value = s.grown;
-      uniforms.uFront.value = s.front;
-      uniforms.uSpent.value = s.spent;
-      uniforms.uBoil.value = s.boil;
-      uniforms.uFade.value = s.fade;
+    sync: (grown: number, fade: number) => {
+      uniforms.uGrown.value = grown;
+      uniforms.uFade.value = fade;
     },
   });
 };
