@@ -23,7 +23,15 @@ interface Num {
   key: string;
   total: number;
   mergeUntil: number;
-  lane: number;
+  born: number;
+  lift: number;
+}
+
+interface Tile {
+  half: number;
+  high: number;
+  x: number;
+  y: number;
 }
 
 const scaleCurve = (t: number) => {
@@ -69,6 +77,23 @@ const SIGN: Record<NumberStyle, string> = {
 
 const MERGE_MS = 420;
 const SIDE_PX = 62;
+const GLYPH_WIDE = 0.62;
+const LIFT_EASE = 14;
+
+const clearOf = (taken: readonly Tile[], tile: Tile) => {
+  let { y } = tile;
+
+  for (const o of taken.toSorted((p, q) => q.y - p.y)) {
+    const wide = Math.abs(o.x - tile.x) < o.half + tile.half;
+    const high = (o.high + tile.high) / 2;
+
+    if (wide && Math.abs(o.y - y) < high) {
+      y = o.y - high;
+    }
+  }
+
+  return tile.y - y;
+};
 
 const lifeFor = (style: NumberStyle) => {
   if (style === "crit") {
@@ -95,6 +120,7 @@ export class DamageNumbers {
   private readonly pool: Num[] = [];
   private combo = 0;
   private comboLastAt = 0;
+  private births = 0;
 
   private readonly view: View;
 
@@ -113,9 +139,10 @@ export class DamageNumbers {
         "transform-origin:50% 50%;visibility:hidden;";
       this.layer.append(el);
       this.pool.push({
+        born: 0,
         el,
         key: "",
-        lane: 0,
+        lift: -1,
         life: 0,
         live: false,
         maxLife: 1,
@@ -185,12 +212,9 @@ export class DamageNumbers {
     }
 
     const side = SIDE[style];
-
-    const busy = this.pool.filter(
-      (p) => p.live && SIDE[p.style] === side && (p.x - x) ** 2 + (p.z - y) ** 2 < 4,
-    );
-
-    n.lane = busy.length === 0 ? 0 : Math.max(...busy.map((p) => p.lane)) + 1;
+    this.births += 1;
+    n.born = this.births;
+    n.lift = -1;
     n.x = x;
     n.z = y;
     n.y = surfaceHeight(x, y) + (side === 0 ? 3.2 : 1.9);
@@ -223,11 +247,10 @@ export class DamageNumbers {
   /** Advance the arcs and reproject. `dt` is REAL seconds — numbers keep reading
    *  during hit-stop (a frozen number mid-air is what you're meant to be reading). */
   update(dt: number) {
-    for (const n of this.pool) {
-      if (!n.live) {
-        continue;
-      }
+    const taken: Tile[] = [];
+    const live = this.pool.filter((n) => n.live).toSorted((a, b) => a.born - b.born);
 
+    for (const n of live) {
       n.life += dt;
 
       if (n.life >= n.maxLife) {
@@ -249,9 +272,20 @@ export class DamageNumbers {
       const t = n.life / n.maxLife;
       const scale = scaleCurve(t);
       const rot = n.spin * t;
+
+      const tile = {
+        half: ((n.el.textContent.length + 0.4) * n.size * GLYPH_WIDE) / 2,
+        high: n.size * 1.05,
+        x: s.x + SIDE[n.style] * SIDE_PX,
+        y: s.y,
+      };
+
+      const lift = clearOf(taken, tile);
+      n.lift = n.lift < 0 ? lift : n.lift + (lift - n.lift) * Math.min(1, dt * LIFT_EASE);
+      taken.push({ ...tile, y: s.y - n.lift });
       n.el.style.visibility = "visible";
       n.el.style.transform =
-        `translate3d(${(s.x + SIDE[n.style] * SIDE_PX).toFixed(1)}px,${(s.y - n.lane * n.size).toFixed(1)}px,0)` +
+        `translate3d(${tile.x.toFixed(1)}px,${Math.max(n.size, s.y - n.lift).toFixed(1)}px,0)` +
         ` translate(-50%,-50%) rotate(${rot.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
     }
   }
