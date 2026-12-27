@@ -801,7 +801,7 @@ try {
 
   const loudDig = await late.evaluate(({ x, y }) => {
     let n = 0;
-    window.__starfall?.setNoise(0.97);
+    window.__starfall?.setNoise(0.999);
 
     return Number(
       setInterval(() => {
