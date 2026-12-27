@@ -299,7 +299,8 @@ export class Hud {
         continue;
       }
 
-      const pts = peers[id]?.visible === false ? this.relayedStandings().get(id) : undefined;
+      const away = peers[id]?.visible === false || this.link.rivals.has(id);
+      const pts = away ? this.relayedStandings().get(id) : undefined;
 
       if (pts !== undefined) {
         rows.push({ id, pts });

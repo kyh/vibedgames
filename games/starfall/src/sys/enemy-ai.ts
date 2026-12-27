@@ -205,7 +205,8 @@ export class EnemyAi {
   }
 
   /** Host AI: steering, telegraphs and firing for every enemy (§6.1). */
-  hostSimEnemies(now: number, dt: number, players: Vec[]) {
+  hostSimEnemies(now: number, dt: number, players: Vec[], others: readonly Vec[]) {
+    const targets = [...players, ...others];
     this.flow.update(players, now);
 
     for (const e of this.world.enemies) {
@@ -213,7 +214,7 @@ export class EnemyAi {
       const kbDecay = Math.exp(-4 * dt);
       sim.kbVx *= kbDecay;
       sim.kbVy *= kbDecay;
-      const target = this.enemyTarget(e, players);
+      const target = this.enemyTarget(e, targets);
 
       if (!target) {
         e.vx *= Math.exp(-1 * dt);

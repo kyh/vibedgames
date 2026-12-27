@@ -30,6 +30,7 @@ import { ORE_IRON, ORE_SPECS } from "../shared/ore.ts";
 import { CELL } from "../shared/terrain.ts";
 import type { LooseOre, Terrain } from "../shared/terrain.ts";
 import { gunsOf, scalePickup } from "../shared/guns.ts";
+import type { Rival } from "../rivals/rival.ts";
 import type { Skill } from "../shared/upgrades.ts";
 
 /** Diag snapshot surfaced to headless reviewers via `__starfall.summary()`. */
@@ -108,6 +109,8 @@ export interface StarfallDevHooks {
   grantOre: (iron: number, lumen: number, core: number) => void;
   intensity: () => number;
   summary: () => StarfallSummary;
+  /** The rivals flown here, live. */
+  rivals: () => ReadonlyMap<string, Rival>;
   /** Put my ship down at a point (nearest open space is not looked for). */
   warp: (x: number, y: number) => void;
   /** Cut the rock as if one of my shots had. */
@@ -422,6 +425,7 @@ export const installDevHooks = (scene: SceneInternals) => {
       weaponUntil: scene.pilot.weaponUntil,
       windup: scene.weapons.windupFrac(),
     }),
+    rivals: () => scene.rivals.flownHere,
     rock: (x, y) => scene.rocks.terrain.sample(x, y),
     survey: (x, y, reach, kind) => ({
       face: scene.rocks.terrain.nearestRock(x, y, reach),

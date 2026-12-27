@@ -126,7 +126,7 @@ const open = async (browser: Browser, url: string, name: string) => {
       errors.push(`${name}: ${m.text()}`);
     }
   });
-  await page.goto(`${url}/?room=${room}`);
+  await page.goto(`${url}/?room=${room}&rivals=0`);
   await until(
     page,
     () => window.__starfall?.client?.connectionStatus === "connected",

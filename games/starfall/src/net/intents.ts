@@ -1,6 +1,6 @@
 import { HOLD_KIND_MAX, ORE_SPECS } from "../shared/ore.ts";
 import type { Hold } from "../shared/ore.ts";
-import type { PlayerNetState } from "../shared/constants.ts";
+import type { PlayerNetState, Vec } from "../shared/constants.ts";
 import type { Link } from "../state/link.ts";
 import { asWireRecord, wireNum, wireStr } from "./wire-read.ts";
 import type { WireRecord, WireValue } from "./wire-read.ts";
@@ -11,9 +11,23 @@ export type HostHit =
   | { kind: "enemy"; id: string; damage: number; kx: number; ky: number }
   | { kind: "ufo"; damage: number };
 
+/** What one ship's shots did to another in one frame, before its shield has a say. */
+export interface Salvo {
+  /** From shots, which a REFLECTOR can throw back. */
+  shot: number;
+  /** From blasts, which it cannot. */
+  blast: number;
+  /** A blast, a glaive or a big shot: the target is left alone longer after. */
+  heavy: boolean;
+  /** Where it struck. */
+  at: Vec;
+}
+
 /** A decoded `intents` event. */
 export interface IntentBatch {
   hits: HostHit[];
+  /** Hits on the ships the host flies (rivals/). */
+  strikes: { id: string; salvo: Salvo }[];
   shots: string[];
   pulls: { x: number; y: number; ms: number }[];
   /** What the sender's death dropped, and where. */
@@ -79,6 +93,37 @@ const readHit: (raw: WireValue) => HostHit | null = (raw) => {
   }
 
   return null;
+};
+
+const readStrike = (raw: WireValue) => {
+  const [who, shot, blast, heavy, x, y] = Array.isArray(raw) ? raw : [];
+  const id = wireStr(who);
+
+  return id === null
+    ? null
+    : {
+        id,
+        salvo: {
+          at: { x: wireNum(x) ?? 0, y: wireNum(y) ?? 0 },
+          blast: Math.max(0, wireNum(blast) ?? 0),
+          heavy: heavy === 1,
+          shot: Math.max(0, wireNum(shot) ?? 0),
+        } satisfies Salvo,
+      };
+};
+
+const readStrikes = (raw: WireValue | undefined) => {
+  const out: IntentBatch["strikes"] = [];
+
+  for (const one of Array.isArray(raw) ? raw : []) {
+    const strike = readStrike(one);
+
+    if (strike) {
+      out.push(strike);
+    }
+  }
+
+  return out;
 };
 
 const spillWire = (x: number, y: number, ore: Hold) =>
@@ -156,6 +201,7 @@ export const readIntents = (payload: WireValue) => {
     round: wireNum(p.n) ?? 0,
     shots: strings(p.c),
     spill: readSpill(p.o),
+    strikes: readStrikes(p.r),
   };
 };
 
@@ -179,6 +225,7 @@ export class HostIntents {
   private hits: WireValue[] = [];
   private shots: string[] = [];
   private pulls: WireValue[] = [];
+  private strikes: WireValue[] = [];
   private dropped: WireValue[] | null = null;
   private knocked: WireValue[] | null = null;
 
@@ -194,6 +241,11 @@ export class HostIntents {
 
   ufoHit(damage: number) {
     this.hits.push(["u", q3(damage)]);
+  }
+
+  /** My shots struck a ship the host flies. */
+  rivalHit(id: string, { at, blast, heavy, shot }: Salvo) {
+    this.strikes.push([id, q1(shot), q1(blast), heavy ? 1 : 0, q1(at.x), q1(at.y)]);
   }
 
   /** An enemy shot my shield (or hull) consumed. */
@@ -219,7 +271,8 @@ export class HostIntents {
 
   /** Send this frame's batch (if any), all of it from `round`, and start a new one. */
   flush(link: Link, round: number) {
-    const quiet = this.hits.length + this.shots.length + this.pulls.length === 0;
+    const quiet =
+      this.hits.length + this.shots.length + this.pulls.length + this.strikes.length === 0;
 
     if (quiet && this.dropped === null && this.knocked === null) {
       return;
@@ -239,6 +292,11 @@ export class HostIntents {
       batch.g = this.pulls;
     }
 
+    if (this.strikes.length > 0) {
+      batch.r = this.strikes;
+      batch.n = round;
+    }
+
     if (this.dropped !== null) {
       batch.o = this.dropped;
       batch.n = round;
@@ -252,6 +310,7 @@ export class HostIntents {
     this.hits = [];
     this.shots = [];
     this.pulls = [];
+    this.strikes = [];
     this.dropped = null;
     this.knocked = null;
     link.toHost("intents", batch);

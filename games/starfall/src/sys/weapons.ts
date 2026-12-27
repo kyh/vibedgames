@@ -1,15 +1,16 @@
+import { isRival } from "../rivals/rival-id.ts";
 import type Phaser from "phaser";
 import { sfx } from "../audio/sfx.ts";
 import type { PlayOpts } from "../audio/sfx.ts";
 import { weaponSound } from "../audio/weapon-sound.ts";
 import {
-  FIRE_BASE,
   FIRE_CRATER,
   FIRE_QUAKE,
   FIRE_REFLECT,
   FIRE_SHRAPNEL,
   FIRE_TURRET,
   encodeFire,
+  weaponCode,
 } from "../net/fire-wire.ts";
 import type { HostIntents } from "../net/intents.ts";
 import { weaponLook } from "../render/combat-visuals.ts";
@@ -33,6 +34,7 @@ import {
   POINTS,
   asteroidDestroyedBy,
   enemyPoints,
+  PVP_DAMAGE_MULT,
   exposed,
 } from "../shared/constants.ts";
 import type { SharedState, Vec, Weapon, PlayerNetState } from "../shared/constants.ts";
@@ -90,12 +92,6 @@ export const SINGULARITY_TINT = WEAPONS_SPECIAL.find((w) => w.singularity)?.tint
 /** TWIN orbit phase — derived from the wall clock with the exact formula
  *  remotes use, so the owner's drone and every remote render agree. */
 export const twinAngle = () => (simNow() / 1000) * TWIN_ORBIT_DEG_PER_S * DEG;
-
-const weaponCode = (w: Weapon) => {
-  const idx = WEAPONS_SPECIAL.findIndex((special) => special.name === w.name);
-
-  return idx === -1 ? FIRE_BASE : idx;
-};
 
 /** Muzzle burst radius per weapon family (§9). */
 export const muzzleBurstSize = (look: WeaponLook) => {
@@ -207,11 +203,17 @@ export class Weapons {
     const { link, pilot } = deps;
     this.owner = {
       bore: () => digBore(pilot.skills),
+      cut: (x, y, radius, power) => {
+        this.rocks.cut(x, y, radius, power, simNow());
+      },
       hull: () => (pilot.alive ? { x: pilot.shipX, y: pilot.shipY } : null),
       get id() {
         return link.myId;
       },
       local: true,
+      pull: (x, y, ms) => {
+        this.intents.pull(x, y, ms);
+      },
     };
   }
 
@@ -1168,6 +1170,15 @@ export class Weapons {
       }
 
       case "player": {
+        if (isRival(ref.id)) {
+          this.intents.rivalHit(ref.id, {
+            at: { x: this.pilot.shipX, y: this.pilot.shipY },
+            blast: 0,
+            heavy: false,
+            shot: dmgHp * PVP_DAMAGE_MULT,
+          });
+        }
+
         break;
       }
 

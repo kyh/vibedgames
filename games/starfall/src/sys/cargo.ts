@@ -1,5 +1,5 @@
 import { sfx } from "../audio/sfx.ts";
-import type { HostIntents } from "../net/intents.ts";
+import type { HostIntents, Spill } from "../net/intents.ts";
 import { KNOCK_GAP_MS, SALVAGE_MULT, SPILL_LIFETIME_MS } from "../shared/constants.ts";
 import {
   HOLD_KIND_MAX,
@@ -21,7 +21,8 @@ export const FLIGHT_MS = 240;
 const STREAK_MS = 700;
 const STREAK_MAX = 14;
 
-const REFINE_EVERY = 3;
+/** A REFINERY makes lumen of every so many pieces of iron. */
+export const REFINE_EVERY = 3;
 const KNOCK_SHARE = 0.06;
 const KNOCK_THROW = 230;
 
@@ -47,6 +48,30 @@ export interface CargoDeps {
   intents: HostIntents;
   progress: Progression;
 }
+
+/** Shake a little ore out of a hold, thrown the raider's way. Null when there
+ *  is none. */
+export const knockLoose = (hold: Hold, from: Vec, raider: Vec) => {
+  const ore: Hold = new Map();
+
+  for (const [kind, count] of hold) {
+    const off = Math.min(KNOCK_MAX, Math.ceil(count * KNOCK_SHARE));
+
+    if (off > 0) {
+      ore.set(kind, off);
+      hold.set(kind, count - off);
+    }
+  }
+
+  const dx = raider.x - from.x;
+  const dy = raider.y - from.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const thrown = Math.min(dist, KNOCK_THROW) / dist;
+
+  return ore.size > 0
+    ? ({ ore, x: from.x + dx * thrown, y: from.y + dy * thrown } satisfies Spill)
+    : null;
+};
 
 /** My hold: ore flying in, ore banked, and all of it lost when I die. */
 export class Cargo {
@@ -165,24 +190,11 @@ export class Cargo {
     }
 
     const { hold, shipX, shipY } = this.pilot;
-    const lost: Hold = new Map();
+    const lost = knockLoose(hold, { x: shipX, y: shipY }, raider);
 
-    for (const [kind, count] of hold) {
-      const off = Math.min(KNOCK_MAX, Math.ceil(count * KNOCK_SHARE));
-
-      if (off > 0) {
-        lost.set(kind, off);
-        hold.set(kind, count - off);
-      }
-    }
-
-    if (lost.size > 0) {
+    if (lost) {
       this.knockedAt = now;
-      const dx = raider.x - shipX;
-      const dy = raider.y - shipY;
-      const dist = Math.hypot(dx, dy) || 1;
-      const thrown = Math.min(dist, KNOCK_THROW) / dist;
-      this.intents.knock(shipX + dx * thrown, shipY + dy * thrown, lost);
+      this.intents.knock(lost.x, lost.y, lost.ore);
     }
   }
 

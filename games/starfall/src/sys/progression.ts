@@ -19,7 +19,7 @@ import type { Pilot } from "../state/pilot.ts";
 import { dist2 } from "./geometry.ts";
 import type { Shield } from "./shield.ts";
 
-const MEND_PER_ORE = 4;
+export const MEND_PER_ORE = 4;
 const MEND_TINT = 0x7d_ff_a1;
 
 /** Scene input + late-built collaborators progression feeds back into. */

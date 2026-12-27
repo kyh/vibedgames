@@ -15,9 +15,6 @@ import type { Progression } from "./progression.ts";
 import type { Rocks } from "./rocks.ts";
 import type { Shield } from "./shield.ts";
 
-/** Fastest a ship flies inside a shop, px/s. */
-export const DOCK_SPEED = 130;
-
 export interface ShopsDeps {
   pilot: Pilot;
   progress: Progression;

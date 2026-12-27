@@ -137,7 +137,7 @@ export class Rocks {
 
   private readonly inbox = new Map<string, Batch[]>();
 
-  private readonly pending = new Map<number, { at: number; kind: number }>();
+  private readonly pending = new Map<number, { at: number; kind: number | null }>();
 
   private readonly merged = new Map<string, WireValue>();
 
@@ -502,7 +502,7 @@ export class Rocks {
   }
 
   private grab(piece: LooseOre, now: number) {
-    const key = `${CLAIM_PREFIX}${this.round}:${piece.idx}`;
+    const key = this.claimKey(piece.idx);
 
     if (this.link.claimed(key)) {
       return;
@@ -511,6 +511,26 @@ export class Rocks {
     const kind = this.cargo.dig(piece.x, piece.y, piece.kind, now);
     this.pending.set(piece.idx, { at: now, kind });
     this.link.claim(key, CLAIM_TTL_MS);
+  }
+
+  /** The key a piece of loose ore is claimed by. */
+  claimKey(idx: number) {
+    return `${CLAIM_PREFIX}${this.round}:${idx}`;
+  }
+
+  /** Claim a piece for a ship this client flies that is not mine: my hold
+   *  never sees it. False when someone has it already. */
+  grabFor(idx: number, now: number) {
+    const key = this.claimKey(idx);
+
+    if (this.pending.has(idx) || this.link.claimed(key)) {
+      return false;
+    }
+
+    this.pending.set(idx, { at: now, kind: null });
+    this.link.claim(key, CLAIM_TTL_MS);
+
+    return true;
   }
 
   /** Mine and on its way in: no longer drawn where it lay. */
@@ -536,11 +556,11 @@ export class Rocks {
     this.pending.delete(idx);
     this.terrain.take(idx, now);
 
-    if (!pending || owner !== this.link.myId) {
-      return;
-    }
+    const kind = pending?.kind ?? null;
 
-    this.cargo.dug(pending.kind, now);
+    if (kind !== null && owner === this.link.myId) {
+      this.cargo.dug(kind, now);
+    }
   }
 
   /** Once per frame: my cuts to the room, and as host the worn chunks. */

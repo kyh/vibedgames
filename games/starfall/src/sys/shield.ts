@@ -8,6 +8,7 @@ import type { Layers } from "../render/layers.ts";
 import type { TraumaCamera } from "../render/trauma-camera.ts";
 import { shipHullPoints } from "../render/vector-shapes.ts";
 import type { WorldView } from "../render/world-view.ts";
+import { isRival } from "../rivals/rival-id.ts";
 import { now as simNow } from "../shared/clock.ts";
 import {
   AEGIS_REGEN_DELAY_MS,
@@ -73,6 +74,7 @@ import type { Pilot } from "../state/pilot.ts";
 import { beamHitSeg } from "./beam.ts";
 import type { Beam } from "./beam.ts";
 import type { Cargo } from "./cargo.ts";
+import { bounceOff } from "./flight.ts";
 import { DEG, dist2, segHitsCircle } from "./geometry.ts";
 import type { Progression } from "./progression.ts";
 import type { RemoteFire } from "./remote-fire.ts";
@@ -102,7 +104,8 @@ export interface ShieldHooks {
  *  range come from the shared table, not the wire). */
 export const TESLA_SPEC = WEAPONS_SPECIAL.find((w) => w.aura);
 
-const rams = (st: PlayerNetState) =>
+/** A ship is going fast enough to ram, and built for it. */
+export const rams = (st: PlayerNetState) =>
   (st.shieldMod?.kind === "ram" && st.shieldMod.active) ||
   (st.skills.has("ram") && Math.hypot(st.vx, st.vy) > RAM_ARM_SPEED);
 
@@ -306,26 +309,6 @@ export class Shield {
       this.shieldMod === "reflect" ||
       (this.pilot.skills.has("reflect") && simNow() >= this.reflectReadyAt)
     );
-  }
-
-  private bounceOff(cx: number, cy: number, scale: number) {
-    let nx = this.pilot.shipX - cx;
-    let ny = this.pilot.shipY - cy;
-    const len = Math.hypot(nx, ny) || 1;
-    nx /= len;
-    ny /= len;
-    const dot = this.pilot.shipVX * nx + this.pilot.shipVY * ny;
-
-    if (dot < 0) {
-      this.pilot.shipVX = (this.pilot.shipVX - 2 * dot * nx) * scale;
-      this.pilot.shipVY = (this.pilot.shipVY - 2 * dot * ny) * scale;
-    } else {
-      this.pilot.shipVX *= scale;
-      this.pilot.shipVY *= scale;
-    }
-
-    this.pilot.shipX += nx * 2;
-    this.pilot.shipY += ny * 2;
   }
 
   private shieldHitFx(now: number, impactX: number, impactY: number, amount: number) {
@@ -632,7 +615,7 @@ export class Shield {
 
         this.progress.addPoints(POINTS.ASTEROID_CHIP);
         this.intents.asteroidHit(a.id, RAM_ASTEROID_CHIP);
-        this.bounceOff(a.x, a.y, 0.6);
+        bounceOff(this.pilot, a, 0.6);
 
         if (this.applyDamage(RAM_SELF_DRAIN, a.x, a.y, "ASTEROID", null, now) !== "drained") {
           return false;
@@ -658,7 +641,7 @@ export class Shield {
         return false;
       }
 
-      this.bounceOff(a.x, a.y, 0.5);
+      bounceOff(this.pilot, a, 0.5);
       this.contactIframeUntil = now + CONTACT_IFRAME_MS;
       break;
     }
@@ -703,7 +686,7 @@ export class Shield {
         e.blinkUntil = now + 150;
 
         if (charging) {
-          this.bounceOff(e.x, e.y, 0.6);
+          bounceOff(this.pilot, e, 0.6);
           this.trauma.add(0.3);
         }
 
@@ -727,7 +710,7 @@ export class Shield {
         return false;
       }
 
-      this.bounceOff(e.x, e.y, 0.5);
+      bounceOff(this.pilot, e, 0.5);
       this.intents.enemyHit(e.id, 0, nx * RAM_KNOCKBACK * 0.5, ny * RAM_KNOCKBACK * 0.5);
       this.contactIframeUntil = now + CONTACT_IFRAME_MS;
       break;
@@ -812,7 +795,7 @@ export class Shield {
         return false;
       }
 
-      this.bounceOff(u.x, u.y, 0.5);
+      bounceOff(this.pilot, u, 0.5);
       this.contactIframeUntil = now + CONTACT_IFRAME_MS;
     }
 
@@ -852,7 +835,7 @@ export class Shield {
         return false;
       }
 
-      this.bounceOff(st.x, st.y, 0.5);
+      bounceOff(this.pilot, st, 0.5);
       this.contactIframeUntil = now + CONTACT_IFRAME_MS;
     }
 
@@ -1018,7 +1001,13 @@ export class Shield {
     const { myId } = this.link;
 
     if (killerId !== null && killerId !== "" && myId !== null && myId !== "") {
-      this.link.sendTo(killerId, "player_killed", { cause, killerId, victimId: myId });
+      const news = { cause, killerId, victimId: myId };
+
+      if (isRival(killerId)) {
+        this.link.toHost("player_killed", news);
+      } else {
+        this.link.sendTo(killerId, "player_killed", news);
+      }
     }
 
     this.hooks.pushMyState(now);

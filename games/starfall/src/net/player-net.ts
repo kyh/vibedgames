@@ -1,4 +1,6 @@
 import { FixedRate } from "@vibedgames/multiplayer";
+import { isRival } from "../rivals/rival-id.ts";
+import type { Rivals } from "../rivals/rivals.ts";
 import { now as simNow } from "../shared/clock.ts";
 import { PLAYER_NET_HZ, POINTS, entityId } from "../shared/constants.ts";
 import type { BoostNetState, PlayerNetState, SharedState } from "../shared/constants.ts";
@@ -17,7 +19,7 @@ import type { HostCombat } from "./host-combat.ts";
 import { LEFT_EVENT, readIntents, readLeft } from "./intents.ts";
 import type { PeerRoster } from "./peer-roster.ts";
 import { removeById } from "./shared-world.ts";
-import { asWireRecord } from "./wire-read.ts";
+import { asWireRecord, wireStr } from "./wire-read.ts";
 import type { WireValue } from "./wire-read.ts";
 import type { WorldSync } from "./world-sync.ts";
 
@@ -34,6 +36,7 @@ export interface PlayerNetDeps {
   rocks: Rocks;
   roster: PeerRoster;
   perks: Perks;
+  rivals: Rivals;
 }
 
 /** My ship on the wire — a fixed-rate push of flat primitives, stamped with server time for the receivers' interpolation — and the inbound event router: other players' shots, kill credit, and host intents when I am host. */
@@ -64,6 +67,8 @@ export class PlayerNet {
 
   private readonly perks: Perks;
 
+  private readonly rivals: Rivals;
+
   constructor(deps: PlayerNetDeps) {
     this.world = deps.world;
     this.pilot = deps.pilot;
@@ -77,6 +82,7 @@ export class PlayerNet {
     this.rocks = deps.rocks;
     this.roster = deps.roster;
     this.perks = deps.perks;
+    this.rivals = deps.rivals;
   }
 
   /** `elapsedMs`: real wall-clock time since the last frame. */
@@ -97,14 +103,11 @@ export class PlayerNet {
     return out;
   }
 
-  pushMyState(now: number) {
-    if (this.link.myId === null || this.link.myId === "") {
-      return;
-    }
-
+  /** My ship as everyone else sees it. */
+  myState(now: number) {
     const { boosts } = this.pilot;
 
-    const state: PlayerNetState = {
+    return {
       alive: this.pilot.alive,
       angle: this.pilot.shipAngle,
       invuln: now < this.pilot.invulnUntil,
@@ -129,9 +132,13 @@ export class PlayerNet {
       windup: this.weapons.windupFrac(),
       x: this.pilot.shipX,
       y: this.pilot.shipY,
-    };
+    } satisfies PlayerNetState;
+  }
 
-    this.link.pushMyState(playerToWire(state));
+  pushMyState(now: number) {
+    if (this.link.myId !== null && this.link.myId !== "") {
+      this.link.pushMyState(playerToWire(this.myState(now)));
+    }
   }
 
   handleEvent(event: string, payload: WireValue, from: string) {
@@ -148,9 +155,7 @@ export class PlayerNet {
     }
 
     if (event === "player_killed") {
-      if (asWireRecord(payload)?.killerId === this.link.myId) {
-        this.killedPlayer(from);
-      }
+      this.creditKill(payload, from);
 
       return;
     }
@@ -175,6 +180,12 @@ export class PlayerNet {
       this.hostCombat.hostHandleHit(hit);
     }
 
+    if (batch.round === this.rocks.round) {
+      for (const { id, salvo } of batch.strikes) {
+        this.rivals.struck(id, from, salvo);
+      }
+    }
+
     for (const id of batch.shots) {
       removeById(this.world.enemyShots, id);
     }
@@ -194,7 +205,21 @@ export class PlayerNet {
     }
   }
 
-  private killedPlayer(id: string) {
+  private creditKill(payload: WireValue, from: string) {
+    const news = asWireRecord(payload);
+    const killer = wireStr(news?.killerId);
+    const named = wireStr(news?.victimId);
+    const victim = named !== null && isRival(named) && from === this.link.hostId ? named : from;
+
+    if (killer === this.link.myId) {
+      this.killedPlayer(victim);
+    } else if (killer !== null && isRival(killer) && this.sync.prepareHost()) {
+      this.rivals.scored(killer, victim);
+    }
+  }
+
+  /** I brought a ship down. */
+  killedPlayer(id: string) {
     const st = this.link.peerStates.get(id);
     const at = st ? { x: st.x, y: st.y } : { x: this.pilot.shipX, y: this.pilot.shipY };
     const now = simNow();

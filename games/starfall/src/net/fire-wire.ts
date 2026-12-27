@@ -56,6 +56,13 @@ export const fireWeapon: (code: number, guns: Guns) => Weapon | null = (code, gu
   return w ? scalePickup(w, guns) : (FIXED.get(code) ?? null);
 };
 
+/** The code that names a weapon: a pickup's, or the ship's own gun. */
+export const weaponCode = (w: Weapon) => {
+  const idx = WEAPONS_SPECIAL.findIndex((special) => special.name === w.name);
+
+  return idx === -1 ? FIRE_BASE : idx;
+};
+
 export const encodeFire = (spec: FireSpec) => {
   const out: WireRecord = {
     a: q3(spec.angle),

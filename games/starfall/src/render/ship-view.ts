@@ -1,3 +1,4 @@
+import { rivalColor } from "../rivals/rival-id.ts";
 import { BlendModes, Math as PhaserMath } from "phaser";
 import type Phaser from "phaser";
 import {
@@ -201,6 +202,11 @@ export class ShipView {
       } else {
         this.syncRemoteShip(id, rec, throttled, now);
       }
+    }
+
+    for (const id of this.link.rivals) {
+      seen.add(id);
+      this.syncRemoteShip(id, this.shipRec(id, rivalColor(id)), throttled, now);
     }
 
     for (const [id, rec] of this.ships) {

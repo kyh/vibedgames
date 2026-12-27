@@ -4,6 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { OFFLINE_PLAYER_ID, applyPatch, diffState } from "@vibedgames/multiplayer";
 import { gunsOf, packGuns, scalePickup, unpackGuns } from "../src/shared/guns.ts";
 import {
+  PATHS,
   SKILL_IDS,
   buySkill,
   buyable,
@@ -15,6 +16,15 @@ import {
   unpackSkills,
 } from "../src/shared/upgrades.ts";
 import type { Skill } from "../src/shared/upgrades.ts";
+import { natureOf, newRivalId } from "../src/rivals/rival-id.ts";
+import {
+  RIVALS_HOT_KEY,
+  RIVALS_KEY,
+  encodeRivals,
+  readRivalPoses,
+  readRivals,
+} from "../src/rivals/rival-wire.ts";
+import { newRival, rivalState } from "../src/rivals/rival.ts";
 import type { PatchOp } from "@vibedgames/multiplayer";
 
 import { BattleBeatDirector, waveBattleBeat } from "../src/render/battle-beat.ts";
@@ -755,6 +765,7 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
   intents.pull(10, 20, 800);
   intents.spill(100, 200, new Map([[ORE_IRON, HOLD_KIND_MAX]]));
   intents.knock(5, 6, new Map([[ORE_IRON, 4]]));
+  intents.rivalHit("rival-00a", { at: { x: 7, y: 8 }, blast: 0, heavy: true, shot: 12.5 });
   intents.flush(inboxLink, 3);
   assert.deepEqual(delivered, {
     hits: [
@@ -766,9 +777,51 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
     shots: ["shot0001"],
     round: 3,
     spill: { ore: new Map([[ORE_IRON, HOLD_KIND_MAX]]), x: 100, y: 200 },
+    strikes: [
+      { id: "rival-00a", salvo: { at: { x: 7, y: 8 }, blast: 0, heavy: true, shot: 12.5 } },
+    ],
   });
   inboxLink.destroy();
   console.log("PASS a frame's intents reach the host as one batch");
+
+  for (const path of PATHS) {
+    for (let i = 0; i < 40; i += 1) {
+      const id = newRivalId(path);
+      const { build, path: read } = natureOf(id);
+      assert.equal(read, path, "a rival's path is read back from its id");
+      const skills = new Set<Skill>();
+      const hold: Hold = new Map();
+
+      for (const skill of build) {
+        for (const kind of [ORE_IRON, ORE_LUMEN, ORE_CORE]) {
+          hold.set(kind, HOLD_KIND_MAX);
+        }
+
+        assert.ok(buySkill(skills, hold, skill), `${id} can buy ${skill} in its turn`);
+      }
+    }
+  }
+
+  {
+    const flown = newRival(newRivalId("raider"), 0);
+    flown.pilot.shipX = 1200.5;
+    flown.pilot.hold.set(ORE_LUMEN, 9);
+    flown.pilot.skills.add("burner");
+    flown.score = 77;
+    const shared = rivalState(flown, 4, 5000, 0);
+    const rows = encodeRivals(new Map([[flown.id, shared]]), 5000);
+    const poses = readRivalPoses(rows[RIVALS_HOT_KEY]);
+    assert.ok(poses, "the rivals' poses decode");
+    const read = readRivals(rows[RIVALS_KEY], poses.poses, poses.t).get(flown.id);
+    assert.deepEqual(
+      read,
+      { ...shared, hold: read?.hold },
+      "a rival reads the same on every client",
+    );
+    assert.equal(read?.hold.get(ORE_LUMEN), 9);
+  }
+
+  console.log("PASS rivals: every build can be bought, and every client reads the same ship");
 
   const grants: [string, string | null][] = [];
 

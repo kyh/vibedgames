@@ -12,8 +12,12 @@ const CLOAK_AFTER_MS = 2000;
 
 /** How long FRENZY runs after a kill. */
 export const FRENZY_MS = 5000;
-const QUAKE_GAP_MS = 900;
-const STOLEN_IRON = 3;
+
+/** One SHOCKWAVE this often at most. */
+export const QUAKE_GAP_MS = 900;
+
+/** Iron PLUNDER tears out of an enemy. */
+export const STOLEN_IRON = 3;
 
 /** Is my ship out of sight: CLOAK bought, and quiet for long enough. */
 export const isVeiled = (pilot: Pilot, now: number) =>
