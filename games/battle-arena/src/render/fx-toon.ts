@@ -1,10 +1,17 @@
 import * as THREE from "three";
+import { fadeGlsl, HERO_AT, HERO_SHOWN } from "./forest/clay.ts";
 
 const SUN_GLSL = "normalize(vec3(-19.0, 21.0, 11.0))";
 
 export interface ToonLook {
   /** Multiplier for the side away from the sun. */
   shade: number;
+  /** Tint of that side. Defaults to a plain darkening. */
+  cool?: number;
+  /** Lit from above as well as from the sun, for round soft matter. */
+  soft?: boolean;
+  /** Dither away in front of the camera and the local hero. */
+  clear?: boolean;
   /** Strength of the pale edge light. */
   rim: number;
   /** 0 = smooth clay, 1 = hard two-tone. */
@@ -17,12 +24,19 @@ export interface ToonLook {
  */
 export const createToonMaterial = (look: ToonLook) => {
   const uniforms = {
+    uHero: HERO_AT,
+    uHeroShown: HERO_SHOWN,
     uToonRim: { value: look.rim },
-    uToonShade: { value: new THREE.Color().setScalar(look.shade) },
+    uToonShade: { value: new THREE.Color(look.cool ?? 0xff_ff_ff).multiplyScalar(look.shade) },
     uToonStep: { value: look.step },
   };
 
   const mat = new THREE.MeshBasicMaterial();
+
+  mat.defines = {
+    ...(look.clear === true && { TOON_CLEAR: "" }),
+    ...(look.soft === true && { TOON_SOFT: "" }),
+  };
 
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -47,8 +61,19 @@ export const createToonMaterial = (look: ToonLook) => {
         uniform vec3 uToonShade;
         uniform float uToonRim;
         uniform float uToonStep;
+        #ifdef TOON_CLEAR
+          uniform vec3 uHero;
+          uniform float uHeroShown;
+        #endif
         varying vec3 vToonN;
         varying vec3 vToonV;`,
+      )
+      .replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>
+        #ifdef TOON_CLEAR
+          ${fadeGlsl("vToonV", "0.9")}
+        #endif`,
       )
       .replace(
         "#include <color_fragment>",
@@ -56,12 +81,15 @@ export const createToonMaterial = (look: ToonLook) => {
         vec3 toonN = normalize(vToonN);
         float toonL = dot(toonN, ${SUN_GLSL}) * 0.5 + 0.5;
         float toonLit = mix(toonL, smoothstep(0.36, 0.52, toonL), uToonStep);
+        #ifdef TOON_SOFT
+          toonLit = smoothstep(0.18, 0.92, toonL * 0.55 + (toonN.y * 0.5 + 0.5) * 0.45);
+        #endif
         // Colours pushed past 1 are burning: their dark side stays warm.
         float toonHot = smoothstep(1.0, 1.35, max(diffuseColor.r, diffuseColor.g));
         vec3 toonDark = mix(uToonShade, vec3(1.0, 0.72, 0.42), toonHot);
         diffuseColor.rgb *= mix(toonDark, vec3(1.0), toonLit);
         float toonRim = 1.0 - max(0.0, dot(toonN, normalize(-vToonV)));
-        diffuseColor.rgb += toonRim * toonRim * toonRim * uToonRim * toonLit;`,
+        diffuseColor.rgb += toonRim * toonRim * uToonRim * mix(0.55, 1.0, toonLit);`,
       );
   };
 

@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { CHAMP_BY_ID } from "../data/champions.ts";
-import { ABILITY_CLIPS, TWO_H_SPEED, clipSpeed, swingClip } from "../data/clip-timing.ts";
+import { ABILITY_CLIPS, TWO_H_SPEED, clipSpeed, strikeMs, swingClip } from "../data/clip-timing.ts";
 import { HOP_HEIGHT, JUMP_MS } from "../data/config.ts";
 import type { DamageType } from "../data/config.ts";
 import type { Unit } from "../sim/types.ts";
-import { effectiveAttackSpeed } from "../sim/stats.ts";
+import { effectiveAttackSpeed, isStealthed } from "../sim/stats.ts";
 import { LIVE_SHADOWS } from "./models.ts";
 import type { ModelLibrary } from "./models.ts";
 import { AnimatedCharacter } from "./animated-character.ts";
@@ -170,10 +170,38 @@ const castClip = (def: ViewDef) => {
 };
 
 const DASH_LANES = [
-  ["body", 0, 0.95, 0.5],
-  ["left", 0.55, 1.45, 0.13],
-  ["right", -0.55, 0.5, 0.13],
+  ["body", 0, 0.95, 0.36],
+  ["left", 0.55, 1.45, 0.1],
+  ["right", -0.55, 0.5, 0.1],
 ] as const;
+
+const SMOKE_DASH = [
+  ["left", 0.4, 1.3, 0.08],
+  ["right", -0.4, 0.7, 0.08],
+] as const;
+
+const PAINTED_CASTS = new Set([
+  "blackknight:Q",
+  "knight:Q",
+  "rogue:JUMP",
+  "rogue:Q",
+  "rogue:R",
+  "rogue:W",
+]);
+
+const warnOfSlam = (u: Unit, now: number, fx: Fx | null) => {
+  if (u.champId !== "frostgolem" || !u.alive || !fx) {
+    return;
+  }
+
+  const interval = 1000 / Math.max(0.1, effectiveAttackSpeed(u));
+  const windup = strikeMs(swingClip(u.champId, u.swingCount), interval);
+  const since = now - u.lastAttackAt;
+
+  if (since >= 0 && since < windup) {
+    fx.golemWarns(u, since / windup);
+  }
+};
 
 export class UnitView {
   readonly group = new THREE.Group();
@@ -388,10 +416,15 @@ export class UnitView {
 
     if (this.isLocal) {
       this.updateUltRing(u, now, fx);
+
+      if (isStealthed(u) && !this.isLocal) {
+        this.ringMat.opacity = 0.1;
+      }
     }
 
     this.updateHitGlow(u, now);
     this.updateStatusFx(u, now, dt, fx);
+    warnOfSlam(u, now, fx);
   }
 
   private updateFootDust(u: Unit, now: number, fx: Fx) {
@@ -433,6 +466,7 @@ export class UnitView {
           accent: CHAMP_FX.get(this.def.id)?.accent ?? 0x9f_d0_ff,
           bodyMats: this.mats,
           group: this.group,
+          height: this.plateHeight,
           isLocal: this.isLocal,
           weaponMats: this.weaponMats,
         },
@@ -583,7 +617,10 @@ export class UnitView {
     if (window.remaining > 0) {
       ch.play(clip, { fade: 0.06, loop: false, offset: window.offset, timeScale: ts });
       this.oneShotUntil = window.until;
-      this.emitTrails(window.remaining);
+
+      if (!PAINTED_CASTS.has(`${this.def.id}:${u.lastCastKey ?? ""}`)) {
+        this.emitTrails(window.remaining);
+      }
     }
   }
 
@@ -722,7 +759,7 @@ export class UnitView {
       const speed = Math.hypot(u.dashVx, u.dashVy) || 1;
       const { x, y, z } = this.group.position;
 
-      for (const [lane, side, lift, width] of DASH_LANES) {
+      for (const [lane, side, lift, width] of this.def.id === "rogue" ? SMOKE_DASH : DASH_LANES) {
         fx.tails.follow(
           `${u.id}:${lane}`,
           x - (u.dashVy / speed) * side,
@@ -735,6 +772,7 @@ export class UnitView {
       if (now - this.lastDashDustAt > 80) {
         this.lastDashDustAt = now;
         fx.footDust(u.x, u.y, -u.dashVx, -u.dashVy);
+        fx.dashWake(this.def.id, u.x, u.y);
       }
     }
 

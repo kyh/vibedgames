@@ -58,6 +58,15 @@ const SIDE = {
   mine: 1,
 } satisfies Record<NumberStyle, number>;
 
+const SIGN: Record<NumberStyle, string> = {
+  banner: "",
+  crit: "",
+  gold: "+",
+  heal: "+",
+  incoming: "−",
+  mine: "",
+};
+
 const MERGE_MS = 420;
 const SIDE_PX = 62;
 
@@ -140,7 +149,7 @@ export class DamageNumbers {
   /** Show an amount on `target`. A flurry adds up in one number that pops again
    *  with each hit, so numbers never pile up on a hero's head. */
   add(amount: number, x: number, y: number, style: NumberStyle, now: number, target: string) {
-    const sign = style === "heal" || style === "gold" ? "+" : "";
+    const sign = SIGN[style];
     const key = `${SIDE[style]}:${sign}:${target}`;
     const open = this.pool.find((n) => n.live && n.key === key && now < n.mergeUntil);
 

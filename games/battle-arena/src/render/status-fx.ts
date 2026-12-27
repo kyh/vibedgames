@@ -3,6 +3,7 @@ import type { DamageType } from "../data/config.ts";
 import type { Status } from "../sim/types.ts";
 import { makeBubbleMaterial, makeBuffRingMaterial } from "./fx-shaders.ts";
 import type { BubbleMaterial } from "./fx-shaders.ts";
+import { StatusProps } from "./status-props.ts";
 import type { ParticlePools, SpawnOptions } from "./fx-particles.ts";
 
 /** Narrow view of a UnitView that StatusFx needs (constructor param). */
@@ -17,6 +18,8 @@ export interface StatusFxTarget {
   accent: number;
   /** True for the local player's own unit (stealth reads honest-but-faint for enemies). */
   isLocal: boolean;
+  /** Top of the head above the feet. */
+  height: number;
 }
 
 /** Narrow view of the synced Unit fields StatusFx reads. Unit satisfies this. */
@@ -29,7 +32,7 @@ export interface StatusFxUnit {
   moveSpeed: number;
 }
 
-const drawIcon = (kind: "star" | "chain" | "mute") => {
+const drawIcon = (kind: "star" | "mute") => {
   const c = document.createElement("canvas");
   c.width = 96;
   c.height = 96;
@@ -62,12 +65,6 @@ const drawIcon = (kind: "star" | "chain" | "mute") => {
 
     g.closePath();
     g.fill();
-  } else if (kind === "chain") {
-    g.ellipse(34, 48, 16, 24, -0.5, 0, Math.PI * 2);
-    g.stroke();
-    g.beginPath();
-    g.ellipse(62, 48, 16, 24, 0.5, 0, Math.PI * 2);
-    g.stroke();
   } else {
     g.moveTo(24, 38);
     g.lineTo(40, 38);
@@ -89,7 +86,6 @@ const drawIcon = (kind: "star" | "chain" | "mute") => {
 interface IconMats {
   star: THREE.SpriteMaterial;
   mute: THREE.SpriteMaterial;
-  chain: THREE.SpriteMaterial;
 }
 
 let iconMats: IconMats | null = null;
@@ -100,14 +96,9 @@ const icons = () => {
   }
 
   iconMats = {
-    chain: new THREE.SpriteMaterial({
-      color: 0xc8_b8_9a,
-      depthWrite: false,
-      map: drawIcon("chain"),
-      transparent: true,
-    }),
     mute: new THREE.SpriteMaterial({
-      color: 0xdb_e4_ff,
+      color: 0xff_5a_7a,
+      depthTest: false,
       depthWrite: false,
       map: drawIcon("mute"),
       transparent: true,
@@ -123,7 +114,6 @@ const icons = () => {
   return iconMats;
 };
 
-let rootRingGeo: THREE.RingGeometry | null = null;
 let domeGeo: THREE.SphereGeometry | null = null;
 let domeRimGeo: THREE.RingGeometry | null = null;
 let buffGeo: THREE.PlaneGeometry | null = null;
@@ -134,14 +124,8 @@ const sharedBuffGeo = () => {
   return buffGeo;
 };
 
-const sharedRootRingGeo = () => {
-  rootRingGeo ??= new THREE.RingGeometry(0.7, 0.9, 28);
-
-  return rootRingGeo;
-};
-
 const sharedDomeGeo = () => {
-  domeGeo ??= new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+  domeGeo ??= new THREE.SphereGeometry(1, 30, 20);
 
   return domeGeo;
 };
@@ -153,28 +137,27 @@ const sharedDomeRimGeo = () => {
 };
 
 const ICE = new THREE.Color(0x7f_d4_ff);
-const SLOW_TINT_LERP = 0.16;
+const SLOW_TINT_LERP = 0.3;
 const DOME_R = 1.35;
+const DOME_ROOM = 0.68;
 const scratchOpts: SpawnOptions = { life: 0.4, size: 0.3, x: 0, y: 0, z: 0 };
 
 const ONSET = new Map<string, { color: number; n: number; speed: number; size: number }>(
   Object.entries({
-    damageAmp: { color: 0x9a_7b_ff, n: 12, size: 0.28, speed: 2.8 },
-    dot: { color: 0xff_7a_2c, n: 12, size: 0.28, speed: 2.6 },
-    hex: { color: 0xd0_7b_ff, n: 16, size: 0.3, speed: 3.2 },
-    root: { color: 0x9a_d4_6a, n: 12, size: 0.28, speed: 2.6 },
-    silence: { color: 0xdb_e4_ff, n: 10, size: 0.26, speed: 2.6 },
-    slow: { color: 0x9f_e8_ff, n: 18, size: 0.3, speed: 3 },
-    stun: { color: 0xff_d2_4a, n: 14, size: 0.3, speed: 3.4 },
-    taunt: { color: 0xff_5a_3c, n: 12, size: 0.28, speed: 2.8 },
+    damageAmp: { color: 0x9a_7b_ff, n: 12, size: 0.66, speed: 2.8 },
+    dot: { color: 0xff_7a_2c, n: 12, size: 0.66, speed: 2.6 },
+    hex: { color: 0xd0_7b_ff, n: 16, size: 0.72, speed: 3.2 },
+    root: { color: 0x9a_d4_6a, n: 12, size: 0.66, speed: 2.6 },
+    silence: { color: 0xdb_e4_ff, n: 10, size: 0.6, speed: 2.6 },
+    slow: { color: 0x9f_e8_ff, n: 18, size: 0.72, speed: 3 },
+    stun: { color: 0xff_d2_4a, n: 14, size: 0.72, speed: 3.4 },
+    taunt: { color: 0xff_5a_3c, n: 12, size: 0.66, speed: 2.8 },
   } satisfies Record<string, { color: number; n: number; speed: number; size: number }>),
 );
 
 export class StatusFx {
   private overhead: THREE.Sprite | null = null;
-  private overheadKind: "star" | "chain" | "mute" | "" = "";
-  private rootRing: THREE.Mesh | null = null;
-  private rootMat: THREE.MeshBasicMaterial | null = null;
+  private overheadKind: "star" | "mute" | "" = "";
   private dome: THREE.Mesh | null = null;
   private domeMat: BubbleMaterial | null = null;
   private domeRim: THREE.Mesh | null = null;
@@ -211,6 +194,8 @@ export class StatusFx {
   private fDot: DamageType | "" = "";
   private nextHexEmit = 0;
   private readonly wasOn = new Set<string>();
+  private fBurn = false;
+  private readonly props: StatusProps;
 
   private readonly target: StatusFxTarget;
   private readonly pools: ParticlePools;
@@ -218,6 +203,7 @@ export class StatusFx {
   constructor(target: StatusFxTarget, pools: ParticlePools) {
     this.target = target;
     this.pools = pools;
+    this.props = new StatusProps(target.group);
 
     for (const m of target.bodyMats) {
       this.baseColors.push(m.color.clone());
@@ -242,7 +228,9 @@ export class StatusFx {
 
     this.tickOverhead(now);
 
-    this.tickRoot(now);
+    this.props.wear("vines", this.fRoot, dt, now);
+    this.props.wear("ice", this.fSlow && !this.fRoot, dt, now);
+    this.props.wear("fire", this.fBurn, dt, now);
 
     this.setSlow(this.fSlow);
     this.tickSlow(px, py, pz, now);
@@ -280,11 +268,6 @@ export class StatusFx {
       g.remove(this.overhead);
     }
 
-    if (this.rootRing) {
-      g.remove(this.rootRing);
-      this.rootMat?.dispose();
-    }
-
     if (this.dome) {
       g.remove(this.dome);
       this.domeMat?.dispose();
@@ -300,8 +283,8 @@ export class StatusFx {
       this.buffMat?.dispose();
     }
 
+    this.props.dispose();
     this.overhead = null;
-    this.rootRing = null;
     this.dome = null;
     this.domeRim = null;
     this.buffRing = null;
@@ -322,6 +305,7 @@ export class StatusFx {
     this.fHex = false;
     this.fTaunt = false;
     this.fDot = "";
+    this.fBurn = false;
 
     for (const s of statuses) {
       switch (s.kind) {
@@ -356,7 +340,12 @@ export class StatusFx {
         }
 
         case "dot": {
-          this.fDot = s.dtype;
+          if (s.dtype === "magic" && s.id !== "rogue:Q") {
+            this.fBurn = true;
+          } else {
+            this.fDot = s.dtype;
+          }
+
           break;
         }
 
@@ -423,27 +412,6 @@ export class StatusFx {
     return sprite;
   }
 
-  private ensureRootRing() {
-    if (this.rootRing) {
-      return this.rootRing;
-    }
-
-    this.rootMat = new THREE.MeshBasicMaterial({
-      color: 0x6a_7a_3a,
-      depthWrite: false,
-      opacity: 0.5,
-      side: THREE.DoubleSide,
-      transparent: true,
-    });
-    const ring = new THREE.Mesh(sharedRootRingGeo(), this.rootMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.12;
-    this.target.group.add(ring);
-    this.rootRing = ring;
-
-    return ring;
-  }
-
   private ensureBuff() {
     if (this.buffRing) {
       return this.buffRing;
@@ -467,7 +435,7 @@ export class StatusFx {
 
     this.domeMat = makeBubbleMaterial(0x7f_c0_ff);
     this.dome = new THREE.Mesh(sharedDomeGeo(), this.domeMat);
-    this.dome.position.y = 0.05;
+    this.dome.position.y = this.target.height * 0.5;
     this.target.group.add(this.dome);
     this.domeRimMat = new THREE.MeshBasicMaterial({
       color: 0x9f_d0_ff,
@@ -491,10 +459,7 @@ export class StatusFx {
       this.overhead.visible = false;
     }
 
-    if (this.rootRing) {
-      this.rootRing.visible = false;
-    }
-
+    this.props.hide();
     this.shieldOn = false;
     this.shieldEndAt = 0;
 
@@ -515,12 +480,10 @@ export class StatusFx {
   }
 
   private tickOverhead(now: number) {
-    let wantOverhead: "star" | "chain" | "mute" | "" = "";
+    let wantOverhead: "star" | "mute" | "" = "";
 
     if (this.fStun) {
       wantOverhead = "star";
-    } else if (this.fRoot) {
-      wantOverhead = "chain";
     } else if (this.fSilence) {
       wantOverhead = "mute";
     }
@@ -533,24 +496,19 @@ export class StatusFx {
         this.overheadKind = wantOverhead;
       }
 
-      const a = now * 0.0022;
-      sprite.position.set(Math.cos(a) * 0.45, 2.3, Math.sin(a) * 0.45);
+      const stunned = wantOverhead === "star";
+      const a = now * (stunned ? 0.006 : 0.0022);
+      const orbit = stunned ? 0.5 : 0;
+      sprite.center.set(stunned ? 0.5 : -0.25, stunned ? 0.5 : 0.7);
+      sprite.scale.setScalar(stunned ? 0.62 : 1 + 0.08 * Math.sin(now * 0.01));
+      sprite.position.set(
+        Math.cos(a) * orbit,
+        this.target.height + (stunned ? 0.1 : 0),
+        Math.sin(a) * orbit,
+      );
       sprite.visible = true;
     } else if (this.overhead) {
       this.overhead.visible = false;
-    }
-  }
-
-  private tickRoot(now: number) {
-    if (this.fRoot) {
-      const ring = this.ensureRootRing();
-      ring.visible = true;
-
-      if (this.rootMat) {
-        this.rootMat.opacity = 0.5 * (0.85 + 0.15 * Math.sin(now * 0.00628));
-      }
-    } else if (this.rootRing) {
-      this.rootRing.visible = false;
     }
   }
 
@@ -569,7 +527,7 @@ export class StatusFx {
           scratchOpts.vy = -0.5 - Math.random();
           scratchOpts.vz = (Math.random() - 0.5) * 0.4;
           scratchOpts.color = 0x9f_e8_ff;
-          scratchOpts.size = 0.24;
+          scratchOpts.size = 0.55;
           scratchOpts.life = 0.55;
           scratchOpts.gravity = -1;
           scratchOpts.drag = 0;
@@ -591,7 +549,7 @@ export class StatusFx {
       scratchOpts.vy = 1.1 + Math.random() * 0.6;
       scratchOpts.vz = (Math.random() - 0.5) * 0.5;
       scratchOpts.color = 0xd0_7b_ff;
-      scratchOpts.size = 0.26;
+      scratchOpts.size = 0.62;
       scratchOpts.life = 0.6;
       scratchOpts.gravity = 0;
       scratchOpts.drag = 0;
@@ -611,21 +569,21 @@ export class StatusFx {
   private tickDot(px: number, py: number, pz: number, now: number) {
     if (this.fDot !== "" && now >= this.nextDotEmit) {
       this.nextDotEmit = now + 200;
-      const color = this.fDot === "magic" ? 0x7f_ff_8e : 0xff_7a_2c;
+      const poison = this.fDot === "magic";
 
       for (let i = 0; i < 2; i += 1) {
         scratchOpts.x = px + (Math.random() - 0.5) * 0.5;
-        scratchOpts.y = py + 0.9 + Math.random() * 0.5;
+        scratchOpts.y = py + 0.9 + Math.random() * 0.7;
         scratchOpts.z = pz + (Math.random() - 0.5) * 0.5;
         scratchOpts.vx = (Math.random() - 0.5) * 0.6;
-        scratchOpts.vy = 1.4 + Math.random();
+        scratchOpts.vy = poison ? 1.4 + Math.random() : 0.4;
         scratchOpts.vz = (Math.random() - 0.5) * 0.6;
-        scratchOpts.color = color;
-        scratchOpts.size = 0.26;
+        scratchOpts.color = poison ? 0xa8_f0_3c : 0xe0_20_40;
+        scratchOpts.size = 0.6 + Math.random() * 0.5;
         scratchOpts.life = 0.35 + Math.random() * 0.2;
-        scratchOpts.gravity = -1;
+        scratchOpts.gravity = poison ? 0 : -14;
         scratchOpts.drag = 0;
-        scratchOpts.stretch = false;
+        scratchOpts.stretch = !poison;
         scratchOpts.bright = 1;
         this.pools.spawn("bit", scratchOpts);
       }
@@ -644,7 +602,7 @@ export class StatusFx {
         scratchOpts.vy = 2;
         scratchOpts.vz = 0;
         scratchOpts.color = 0x6b_ff_8e;
-        scratchOpts.size = 0.24;
+        scratchOpts.size = 0.55;
         scratchOpts.life = 0.5 + Math.random() * 0.3;
         scratchOpts.gravity = 0;
         scratchOpts.drag = 0;
@@ -723,7 +681,7 @@ export class StatusFx {
         scratchOpts.vy = 1.2;
         scratchOpts.vz = 0;
         scratchOpts.color = 0x9a_7b_ff;
-        scratchOpts.size = 0.26;
+        scratchOpts.size = 0.62;
         scratchOpts.life = 0.7;
         scratchOpts.gravity = 0;
         scratchOpts.drag = 0;
@@ -749,7 +707,7 @@ export class StatusFx {
           scratchOpts.vy = 1.2 + Math.random() * 0.8;
           scratchOpts.vz = (Math.random() - 0.5) * 0.5;
           scratchOpts.color = 0xff_44_22;
-          scratchOpts.size = 0.24;
+          scratchOpts.size = 0.55;
           scratchOpts.life = 0.4;
           scratchOpts.gravity = -1;
           scratchOpts.drag = 0;
@@ -779,9 +737,9 @@ export class StatusFx {
 
     if (this.shieldOn) {
       const k = Math.min(1, (now - this.shieldShownAt) / 120);
-      const s = DOME_R * (1.15 - 0.15 * k);
+      const s = Math.max(DOME_R, this.target.height * DOME_ROOM) * (1.15 - 0.15 * k);
       this.dome.scale.setScalar(s);
-      this.domeRim.scale.setScalar(s / DOME_R);
+      this.domeRim.scale.setScalar(0.9);
       this.domeMat.fade(1);
       this.domeRimMat.opacity = 0.5;
       this.dome.visible = true;
@@ -865,7 +823,7 @@ export class StatusFx {
     if (on) {
       const op = this.target.isLocal ? 0.32 + 0.08 * Math.sin(now * 0.006) : 0.18;
 
-      for (const m of this.target.bodyMats) {
+      for (const m of [...this.target.bodyMats, ...this.target.weaponMats]) {
         m.transparent = true;
         m.opacity = op;
       }
@@ -874,7 +832,7 @@ export class StatusFx {
     } else if (this.stealthApplied) {
       this.stealthApplied = false;
 
-      for (const m of this.target.bodyMats) {
+      for (const m of [...this.target.bodyMats, ...this.target.weaponMats]) {
         m.opacity = 1;
         m.transparent = false;
       }

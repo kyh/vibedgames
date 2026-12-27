@@ -58,6 +58,7 @@ const PLATE_KEEP_OUT_IDS = [
   "ba-menu-btn",
   "ba-kit-btn",
   "ba-minimap",
+  "ba-feed",
 ];
 
 const plateNameColor = (u: Unit, me: Unit) => {
@@ -258,6 +259,70 @@ const hpTier: (frac: number) => "hi" | "mid" | "low" = (frac) => {
   return frac >= 0.3 ? "mid" : "low";
 };
 
+const HELD_WORDS = [
+  ["hex", "HEXED"],
+  ["stun", "STUNNED"],
+  ["silence", "SILENCED"],
+  ["root", "ROOTED"],
+] as const;
+
+const heldBy = (me: Unit, now: number) => {
+  if (!me.alive) {
+    return null;
+  }
+
+  for (const [kind, word] of HELD_WORDS) {
+    const until = Math.max(0, ...me.statuses.filter((s) => s.kind === kind).map((s) => s.until));
+
+    if (until > now) {
+      return { until, word };
+    }
+  }
+
+  return null;
+};
+
+const ARROW_HALF = 20;
+
+const slideOff = (
+  boxes: readonly { bottom: number; left: number; right: number; top: number }[],
+  x: number,
+  y: number,
+) => {
+  let px = x;
+  let py = y;
+
+  for (const box of boxes) {
+    const left = box.left - ARROW_HALF;
+    const right = box.right + ARROW_HALF;
+    const top = box.top - ARROW_HALF;
+    const bottom = box.bottom + ARROW_HALF;
+
+    if (px <= left || px >= right || py <= top || py >= bottom) {
+      continue;
+    }
+
+    const ways = [
+      { cost: px - left, x: left, y: py },
+      { cost: right - px, x: right, y: py },
+      { cost: py - top, x: px, y: top },
+      { cost: bottom - py, x: px, y: bottom },
+    ].filter(
+      (way) =>
+        way.x >= ARROW_HALF &&
+        way.x <= window.innerWidth - ARROW_HALF &&
+        way.y >= ARROW_HALF &&
+        way.y <= window.innerHeight - ARROW_HALF,
+    );
+
+    const [way] = ways.toSorted((a, b) => a.cost - b.cost);
+    px = way?.x ?? px;
+    py = way?.y ?? py;
+  }
+
+  return { x: px, y: py };
+};
+
 const DEBUFF_KINDS = new Set(["stun", "root", "slow", "dot", "damageAmp", "hex"]);
 
 const TIPS: string[] = [
@@ -307,7 +372,7 @@ const nextButton = (buttons: HTMLButtonElement[], from: HTMLButtonElement, step:
 const heroesByKills = (w: World) =>
   [...w.units.values()]
     .filter((u) => u.kind === "hero")
-    .toSorted((a, b) => b.kills - a.kills || b.gold - a.gold);
+    .toSorted((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.slot - b.slot);
 
 const standingRows = (w: World, me: Unit | null) => {
   const heroes = heroesByKills(w).toSorted(
@@ -510,6 +575,10 @@ export class Hud {
   private introText = "";
   private hintText = "";
   private lastBannerOp = "";
+  private heldEl!: HTMLElement;
+  private heldText!: HTMLElement;
+  private heldWord = "";
+  private heldFrom = 0;
   private bestStreak = 0;
   private lastMe: Unit | null = null;
   private lastLowOp = -1;
@@ -604,6 +673,7 @@ export class Hud {
       <div id="ba-arrow-delivery" class="ba-arrow">▲</div>
       <div id="ba-reticle"><i></i><i></i><i></i><i></i><b></b></div>
       <div id="ba-hitdir"></div>
+      <div id="ba-cc"><span></span><i></i></div>
       <div id="ba-respawn" hidden>
         <div class="ba-rtitle">YOU DIED</div>
         <div class="ba-rslain"></div>
@@ -655,6 +725,8 @@ export class Hud {
     this.shopEl = byId("ba-shop");
     this.endEl = byId("ba-end");
     this.goalBanner = byId("ba-goal-banner");
+    this.heldEl = byId("ba-cc");
+    this.heldText = query(this.heldEl, "span");
     this.hintEl = byId("ba-hint");
     this.introEl = byId("ba-intro");
     this.reticleEl = byId("ba-reticle");
@@ -850,7 +922,8 @@ export class Hud {
 
   /** Contextual hint slot (fed by render/hints.ts via the scene). Empty hides. */
   showHint(requested: string) {
-    const text = this.shownEnd || this.presentationBlocked ? "" : requested;
+    const waits = this.shownEnd || this.presentationBlocked || this.lastBannerOp !== "0";
+    const text = waits ? "" : requested;
 
     if (text === this.hintText) {
       return;
@@ -908,6 +981,7 @@ export class Hud {
     this.updateGoalBanner(w);
     this.updateReticle(w, me);
     this.updateHitDir(w, me);
+    this.updateHeld(w, me);
     this.updateArrows();
     this.drawMinimap(w, me);
 
@@ -1803,6 +1877,23 @@ export class Hud {
     }
   }
 
+  private updateHeld(w: World, me: Unit) {
+    const held = heldBy(me, w.now);
+    const word = held?.word ?? "";
+
+    if (word !== this.heldWord) {
+      this.heldWord = word;
+      this.heldFrom = w.now;
+      this.heldText.textContent = word;
+      this.heldEl.classList.toggle("show", word !== "");
+    }
+
+    if (held) {
+      const left = (held.until - w.now) / Math.max(1, held.until - this.heldFrom);
+      this.heldEl.style.setProperty("--t", `${Math.round(Math.min(1, left) * 100)}`);
+    }
+  }
+
   private updateHitDir(w: World, me: Unit) {
     if (me.alive && me.lastHitAt > 0 && me.lastHitAt !== this.lastHitSeen) {
       this.lastHitSeen = me.lastHitAt;
@@ -1860,9 +1951,9 @@ export class Hud {
       return;
     }
 
-    const px = behind ? W / 2 : Math.max(40, Math.min(W - 40, s.x));
-    const top = Math.abs(px - W / 2) < 170 ? 132 : 40;
-    const py = behind ? H - 40 : Math.max(top, Math.min(H - 40, s.y));
+    const edgeX = behind ? W / 2 : Math.max(40, Math.min(W - 40, s.x));
+    const edgeY = behind ? H - 40 : Math.max(40, Math.min(H - 40, s.y));
+    const { x: px, y: py } = slideOff(this.plateKeepOut, edgeX, edgeY);
 
     const deg = behind
       ? 180

@@ -4,19 +4,30 @@ import { createToonMaterial } from "./fx-toon.ts";
 
 const lay = (geo: THREE.BufferGeometry, z: number) => geo.rotateX(Math.PI / 2).translate(0, 0, z);
 
+const VANE = new THREE.Shape([
+  new THREE.Vector2(0, 0),
+  new THREE.Vector2(0.42, 0),
+  new THREE.Vector2(0.52, 0.13),
+  new THREE.Vector2(0.17, 0.13),
+]);
+
 const vane = (turn: number) =>
-  new THREE.BoxGeometry(0.03, 0.2, 0.36).translate(0, 0.13, -1.2).rotateZ(turn);
+  new THREE.ExtrudeGeometry(VANE, { bevelEnabled: false, depth: 0.022 })
+    .translate(0, 0.03, -0.011)
+    .rotateY(Math.PI / 2)
+    .translate(0, 0, -0.92)
+    .rotateZ(turn);
 
 /** A chunky toy arrow lying along +z, its point at the origin. */
 export const arrowGeometry = () =>
   join([
-    paint(lay(new THREE.ConeGeometry(0.15, 0.36, 6), -0.18), 0xff_f4_d8),
-    paint(lay(new THREE.CylinderGeometry(0.055, 0.055, 1.05, 6), -0.85), 0xb0_7a_3e),
-    ...[0, 1, 2].map((k) => paint(vane((k * Math.PI * 2) / 3), 0xf0_5a_3c)),
+    paint(lay(new THREE.ConeGeometry(0.11, 0.34, 6), -0.17), 0xff_f4_d8),
+    paint(lay(new THREE.CylinderGeometry(0.04, 0.04, 1.14, 6), -0.86), 0xc8_90_4c),
+    ...[0, 1, 2].map((k) => paint(vane((k * Math.PI * 2) / 3), k === 0 ? 0xff_f4_dc : 0xff_8a_2c)),
   ]);
 
 export const arrowMaterial = () => {
-  const mat = createToonMaterial({ rim: 0.25, shade: 0.62, step: 0.7 });
+  const mat = createToonMaterial({ clear: true, rim: 0.25, shade: 0.62, step: 0.7 });
   mat.vertexColors = true;
 
   return mat;
@@ -27,13 +38,16 @@ export const ARROW_FALL = 0.24;
 
 const CAP = 110;
 const DROP = 11;
-const STAY = 2.6;
+const STAY = 1.7;
+const LOOSE_SPEED = 26;
+const LOOSE_LIFE = 0.42;
 const SHRINK = 0.3;
 const QUIVER = 0.42;
 const DEEP = 0.42;
 
 interface Stuck {
   age: number;
+  climbing?: boolean;
   drop: number;
   turn: number;
   tilt: number;
@@ -72,6 +86,20 @@ export class StuckArrows {
     });
   }
 
+  /** An arrow shot straight up out of sight. */
+  loose(x: number, y: number, z: number) {
+    this.add({
+      age: STAY - LOOSE_LIFE,
+      climbing: true,
+      drop: 0,
+      tilt: -Math.PI / 2 + (Math.random() - 0.5) * 0.34,
+      turn: Math.random() * Math.PI * 2,
+      x,
+      y,
+      z,
+    });
+  }
+
   private add(arrow: Stuck) {
     if (this.arrows.length >= CAP) {
       this.arrows.shift();
@@ -101,14 +129,17 @@ export class StuckArrows {
       a.age += dt;
     }
 
-    while ((this.arrows[0]?.age ?? 0) > STAY) {
-      this.arrows.shift();
+    for (let i = this.arrows.length - 1; i >= 0; i -= 1) {
+      if ((this.arrows[i]?.age ?? 0) > STAY) {
+        this.arrows.splice(i, 1);
+      }
     }
 
     for (const [i, a] of this.arrows.entries()) {
-      const hum = a.age < 0 ? 0 : Math.max(0, 1 - a.age / QUIVER);
-      const up = a.drop * Math.max(0, -a.age / ARROW_FALL);
-      const back = up / Math.tan(a.tilt);
+      const hum = a.age < 0 || a.climbing === true ? 0 : Math.max(0, 1 - a.age / QUIVER);
+      const climb = a.climbing === true ? (a.age - STAY + LOOSE_LIFE) * LOOSE_SPEED : 0;
+      const up = a.drop * Math.max(0, -a.age / ARROW_FALL) + climb;
+      const back = climb > 0 ? 0 : up / Math.tan(a.tilt);
       this.pose.position.set(
         a.x - Math.sin(a.turn) * back,
         a.y + up,

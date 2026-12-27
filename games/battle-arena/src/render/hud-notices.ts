@@ -57,7 +57,7 @@ const toastKind: (kind: string) => ToastKind = (kind) => {
   }
 };
 
-const feedCap = () => (window.innerWidth < 720 ? 3 : 5);
+const feedCap = () => (window.innerWidth < 720 ? 3 : 4);
 
 const feedSigil = (u: Unit | undefined) => {
   if (!u || u.kind !== "hero" || !u.champId) {

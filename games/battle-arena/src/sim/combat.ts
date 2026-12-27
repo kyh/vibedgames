@@ -36,6 +36,9 @@ export const isBreakable = (u: Unit) => u.kind === "prop" && u.alive;
 const MELEE_CLEAVE_CAP = 3;
 const MELEE_CLEAVE_FALLOFF = 0.5;
 
+/** Where a golem's fists land: this far ahead of it, this wide. */
+export const GOLEM_SLAM = { ahead: 2, radius: 2.6 } as const;
+
 const meleeReach = (u: Unit) => u.attackRange + MELEE_OVERREACH;
 
 const UNIFORM_SWING: RhythmStep = { dmgMult: 1, timeMult: 1 };
@@ -583,6 +586,18 @@ const doMeleeHit = (w: World, u: Unit, s: SwingHit) => {
     u.kind === "hero"
       ? (CHAMP_BY_ID[u.champId]?.cleaveTargets ?? MELEE_CLEAVE_CAP)
       : MELEE_CLEAVE_CAP;
+
+  if (u.champId === "frostgolem") {
+    w.fx.push({
+      dx: s.fx,
+      dy: s.fy,
+      r: GOLEM_SLAM.radius,
+      t: "strike",
+      tag: "golem",
+      x: u.x + s.fx * GOLEM_SLAM.ahead,
+      y: u.y + s.fy * GOLEM_SLAM.ahead,
+    });
+  }
 
   const hits = meleeConeHits(w, u, s.raw);
 

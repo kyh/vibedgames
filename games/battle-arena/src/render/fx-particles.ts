@@ -9,7 +9,7 @@ export type { ParticlePriority, SpawnOptions } from "./fx-particle-pool.ts";
 export type ParticleKind = "bit" | "puff";
 
 const BIT_CAP = 512;
-const PUFF_CAP = 200;
+const PUFF_CAP = 340;
 
 const LOBES = [
   [0.1, 0.75, 0.25],
@@ -24,7 +24,7 @@ const LOBES = [
 
 const puffGeometry = () => {
   const geo = mergeVertices(
-    new THREE.IcosahedronGeometry(1, 6).deleteAttribute("normal").deleteAttribute("uv"),
+    new THREE.IcosahedronGeometry(1, 5).deleteAttribute("normal").deleteAttribute("uv"),
   );
 
   const at = geo.getAttribute("position");
@@ -33,8 +33,8 @@ const puffGeometry = () => {
   for (let i = 0; i < at.count; i += 1) {
     v.fromBufferAttribute(at, i).normalize();
     const near = Math.max(...LOBES.map((l) => l.dot(v)));
-    const swell = Math.sqrt(Math.max(0, 1 - ((1 - near) / 0.3) ** 2));
-    v.multiplyScalar(0.34 * (0.84 + 0.26 * swell));
+    const swell = Math.exp(-(((1 - near) / 0.2) ** 1.6));
+    v.multiplyScalar(0.34 * (0.88 + 0.22 * swell));
     at.setXYZ(i, v.x, v.y, v.z);
   }
 
@@ -63,11 +63,19 @@ export class ParticlePools {
     );
     this.puff = new Pool(
       puffGeometry(),
-      createToonMaterial({ rim: 0.16, shade: 0.6, step: 0.2 }),
+      createToonMaterial({
+        clear: true,
+        cool: 0xb0_c4_f2,
+        rim: 0.22,
+        shade: 0.5,
+        soft: true,
+        step: 0,
+      }),
       PUFF_CAP,
       40,
       true,
     );
+    this.puff.mesh.castShadow = true;
     scene.add(this.puff.mesh);
     scene.add(this.bit.mesh);
   }

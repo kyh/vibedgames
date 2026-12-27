@@ -44,13 +44,13 @@ export const coinObjective = (w: World, me: Unit | null, previousId: string | nu
     return {
       live: !flying,
       target,
-      text: flying ? `◈ COIN LANDING ${remaining}s` : `◈ COIN ${remaining}s LEFT`,
+      text: flying ? `◈ COIN LANDING ${remaining}s` : `◈ COIN GONE IN ${remaining}s`,
     };
   }
 
   const text =
     w.boss.alive && w.nextCoinAt > w.gameTime
-      ? `◈ COIN ${Math.ceil(w.nextCoinAt - w.gameTime)}s`
+      ? `◈ NEXT COIN ${Math.ceil(w.nextCoinAt - w.gameTime)}s`
       : "";
 
   return { live: false, target: null, text };
@@ -66,7 +66,7 @@ export const deliveryObjective = (w: World, me: Unit | null, previousId: string 
     return {
       live: true,
       target,
-      text: `▣ ${reward} ${Math.max(1, Math.ceil((target.expireAt - w.now) / 1000))}s LEFT`,
+      text: `▣ ${reward} GONE IN ${Math.max(1, Math.ceil((target.expireAt - w.now) / 1000))}s`,
     };
   }
 
@@ -74,6 +74,8 @@ export const deliveryObjective = (w: World, me: Unit | null, previousId: string 
     live: false,
     target: null,
     text:
-      w.nextDeliveryAt > w.gameTime ? `▣ DROP ${Math.ceil(w.nextDeliveryAt - w.gameTime)}s` : "",
+      w.nextDeliveryAt > w.gameTime
+        ? `▣ NEXT ITEM ${Math.ceil(w.nextDeliveryAt - w.gameTime)}s`
+        : "",
   };
 };

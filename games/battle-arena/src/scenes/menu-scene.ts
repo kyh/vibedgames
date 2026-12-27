@@ -1,3 +1,4 @@
+import { KILL_GOAL_FFA } from "../data/config.ts";
 import { createSoundToggle, isOfflineRequested, watchControlContext } from "@repo/embed";
 import type { MuteAccessor } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
@@ -249,7 +250,7 @@ export class Menu {
     this.el.innerHTML = `
       <div class="ba-top">
         <div class="ba-logo">BATTLE ARENA</div>
-        <div class="ba-tag">Contest the throne. Grab the coins. Don't let anyone run away with it.</div>
+        <div class="ba-tag">First to ${KILL_GOAL_FFA} kills wins. Hedges, cliffs and stones stop shots.</div>
         <div class="ba-info ba-sign" id="ba-info"></div>
       </div>
       <div class="ba-bottom">

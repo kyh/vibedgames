@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { HOP_HEIGHT } from "../data/config.ts";
 import { surfaceHeight } from "../data/terrain.ts";
+import { GOLEM_SLAM } from "../sim/combat.ts";
 import { firstCover } from "../sim/cover.ts";
 import type { FxEvent, GroundEffect, World } from "../sim/types.ts";
 import { Audio } from "./audio.ts";
@@ -83,13 +84,14 @@ const FIZZLE_COLOR = new Map<string, number>([
 ]);
 
 const EXPLOSION_COLOR = new Map<string, number>([
-  ["hexring", 0x7f_e0_8a],
+  ["hexbolt", 0xb4_f0_3c],
+  ["hexring", 0xc8_7a_f4],
   ["keg", 0xff_b0_50],
   ["meteor", 0xff_5a_2c],
   ["nova", 0x7f_d4_ff],
   ["smite", 0xff_d7_6a],
   ["trap", 0x9a_ff_c0],
-  ["vines", 0x4a_7a_3a],
+  ["vines", 0x8c_dc_4c],
 ]);
 
 const STONE_LOOK = { bits: [0xc8_c2_b2, 0x8a_84_7a, 0xe6_e0_d0], puff: 0xf0_ea_dc } as const;
@@ -249,6 +251,7 @@ const jawGeometry = () =>
   ]);
 
 const STAR_GAP_MS = 220;
+const PUFF_MORE = 1.7;
 const SMALL_HEAL = 15;
 
 export class Fx {
@@ -271,7 +274,17 @@ export class Fx {
   private readonly brewPools = new Map<string, BrewPoolMaterial>();
   private readonly jawGeo = jawGeometry();
   private readonly jawMat = createToonMaterial({ rim: 0.3, shade: 0.55, step: 0.6 });
-  private readonly cometGeo = createRockGeometry({ craters: 6, cuts: 8, detail: 2, seed: 4 });
+  private readonly cometGeo = createRockGeometry({
+    craterDepth: 0.16,
+    craterSize: 0.62,
+    craters: 6,
+    cuts: 0,
+    detail: 6,
+    lumpiness: 0.2,
+    roughness: 0,
+    seed: 4,
+    smooth: true,
+  });
   private readonly rockMat = createBurningRockMaterial(fxClock);
   private pendingWarm: { renderer: THREE.WebGLRenderer; camera: THREE.Camera } | null = null;
   private readonly warmParked: { mesh: THREE.Mesh; ownMat: boolean }[] = [];
@@ -947,26 +960,16 @@ export class Fx {
         this.boom(e.x, e.y, e.radius, 26, "major");
         this.spikes.heave(e.x, e.y, e.radius * 0.72, 11, 1.25, 1500);
         this.chunks.burst(e.x, e.y, 16, 0x5a_2a_18, 10);
-        this.shockwave(e.x, e.y, 0xff_f0_c0, e.radius * 1.5, 0.55);
+        this.shockwave(e.x, e.y, 0xff_f0_c0, e.radius, 0.55);
         this.crack(e.x, e.y, Math.random() * Math.PI, e.radius, e.radius, 0xff_80_40, 3);
         this.telegraphs.spawnResidue(e.x, e.y, e.radius * 0.8, 0x1a_0f_0a, 4);
-        const mx = e.x;
-        const my = e.y;
-        const mr = e.radius;
-
-        for (const t of [0.35, 0.75, 1.2]) {
-          this.delay(t, () => {
-            const a = Math.random() * Math.PI * 2;
-            const rr = Math.random() * mr * 0.6;
-            this.flames(mx + Math.cos(a) * rr, my + Math.sin(a) * rr, 4, 0.5);
-          });
-        }
+        this.blaze(e.x, e.y, e.radius * 0.7, 9, 1.5, 1300);
 
         break;
       }
 
       case "fireball": {
-        this.boom(e.x, e.y, e.radius, 15);
+        this.boom(e.x, e.y, e.radius, 13);
         this.chunks.burst(e.x, e.y, 5, 0x5a_2a_18, 6);
         this.telegraphs.spawnResidue(e.x, e.y, e.radius * 0.6, 0x1a_0f_0a, 2);
         break;
@@ -1008,7 +1011,7 @@ export class Fx {
       this.view.addTrauma(0.45);
       this.view.punchFov(4);
       this.shockwave(e.x, e.y, 0xff_d2_4a, 3.5);
-      this.swirls.rise(e.x, e.y, 0xff_d2_4a, 3, 1.1, 0.8);
+      this.fountain(e.x, e.y, 14, 0xff_c8_2c);
       this.audio.killConfirm();
     } else if (e.team === this.localTeam && this.localTeam !== "") {
       this.slowMo = Math.max(this.slowMo, 0.35);
@@ -1229,7 +1232,7 @@ export class Fx {
       case "W": {
         this.implode(x, y, 0xff_d2_6a, 2, 10, 0.26);
         this.star(x, 2.6, y, 1.9, 0xff_d2_6a, { life: 0.34, spikes: 8 });
-        this.swirls.rise(x, y, 0xff_d2_6a, 3.2, 1, 0.7);
+        this.shockwave(x, y, 0xff_d2_6a, 2.4, 0.4);
         this.dust(x, y, 6);
         break;
       }
@@ -1241,9 +1244,20 @@ export class Fx {
       }
 
       case "R": {
-        this.swirls.rise(x, y, 0xff_d2_6a, 6.5, 1.1, 0.7);
-        this.star(x, 2.9, y, 2.2, 0xff_d2_6a, { life: 0.26, spikes: 10 });
-        this.smoke(x, y, 6);
+        for (let i = 0; i < 9; i += 1) {
+          this.delay(i * 0.022, () => {
+            const a = i * 2.4;
+            this.stuck.loose(
+              x + Math.cos(a) * 0.35,
+              surfaceHeight(x, y) + 1.6,
+              y + Math.sin(a) * 0.35,
+            );
+          });
+        }
+
+        this.star(x, 2.3, y, 2.6, 0xff_d2_6a, { life: 0.26, spikes: 10 });
+        this.shockwave(x, y, 0xff_e6_a0, 3.4, 0.42);
+        this.wave(x, y, 2.2, 8, CLOUD);
         break;
       }
 
@@ -1286,8 +1300,17 @@ export class Fx {
       }
 
       case "R": {
-        this.swirls.rise(x, y, 0xff_7a_2c, 4.6, 1, 0.8);
-        this.flash(x, 4, y, 0xff_80_40, 2);
+        this.spikes.ring(x, y, 1.5, 8, 0xff_ff_ff, {
+          exitMs: 220,
+          h: 2.2,
+          holdMs: 340,
+          kind: "flame",
+          riseMs: 130,
+          tiltOut: -0.2,
+          w: 0.95,
+        });
+        this.shockwave(x, y, 0xff_8a_3c, 2.6, 0.4);
+        this.star(x, 3.2, y, 2, 0xff_7a_2c, { life: 0.26, spikes: 11 });
         break;
       }
 
@@ -1324,16 +1347,15 @@ export class Fx {
       }
 
       case "E": {
-        this.poof(x, 0.9, y, 12, { color: 0xb4_96_f0, size: 2.7, speed: 5.4, to: 0x70_50_c0 });
+        this.poof(x, 0.9, y, 12, { color: 0xb4_96_f0, size: 2.3, speed: 5, to: 0x70_50_c0 });
         this.wave(x, y, 2.8, 10, 0xd8_c4_ff, 0x8a_68_d8);
         break;
       }
 
       case "R": {
         this.castStreak(x, y, dx, dy, 0xff_30_60, 22, 14, 0.14);
-        this.poof(x, 1.1, y, 9, { color: 0xa0_74_f0, size: 2.1, speed: 4.2, to: 0x64_40_b4 });
-        this.star(x, 1.4, y, 1.7, 0xb0_7a_ff, { life: 0.22, spikes: 8 });
-        this.smoke(x, y, 3);
+        this.poof(x, 1.1, y, 5, { color: 0xa0_74_f0, size: 1.4, speed: 3.2, to: 0x64_40_b4 });
+        this.star(x, 1.4, y, 1.7, 0xff_30_60, { life: 0.2, spikes: 8 });
         break;
       }
 
@@ -1377,8 +1399,14 @@ export class Fx {
 
       case "R": {
         this.implode(x, y, 0xff_f2_c0, 4, 12, 0.24);
-        this.swirls.rise(x, y, 0xff_d7_6a, 5, 1.7, 1.1);
-        this.swirls.rise(x, y, 0xff_f2_c0, 4, 1.1, 0.9);
+        this.spikes.ring(x, y, 1.6, 6, 0xff_d2_4a, {
+          exitMs: 240,
+          h: 2.3,
+          holdMs: 300,
+          tiltOut: 0.12,
+          w: 0.62,
+        });
+        this.shockwave(x, y, 0xff_f2_c0, 3, 0.36);
         this.star(x, 2.8, y, 2, 0xff_d7_6a, { life: 0.34, spikes: 10 });
         break;
       }
@@ -1422,7 +1450,9 @@ export class Fx {
 
       case "R": {
         this.implode(x, y, 0xb9_8a_e0, 3, 12, 0.26);
-        this.swirls.rise(x, y, 0xb9_7a_f0, 4.4, 1.2, 0.8);
+        this.star(x, 2.4, y, 2.2, 0xb0_5a_f0, { life: 0.28, spikes: 9 });
+        this.poof(x, 1.4, y, 9, { color: 0xd4_9a_f8, size: 2, speed: 4.6, to: 0x84_44_cc });
+        this.bubbles(x, y, 12, 0xb4_f0_3c, 1.8);
         break;
       }
 
@@ -1499,6 +1529,11 @@ export class Fx {
         break;
       }
 
+      case "golem": {
+        this.golemSlam(x, y, r);
+        break;
+      }
+
       case "ranger:Q": {
         this.castStreak(x, y, dx, dy, 0xff_d2_6a, 20, 14, 0.6);
         this.star(x + dx * 0.9, 1.3, y + dy * 0.9, 2.1, 0xff_c8_4a, { life: 0.17, spikes: 9 });
@@ -1531,10 +1566,10 @@ export class Fx {
       }
 
       case "blackknight:R": {
-        this.crack(x, y, Math.random() * Math.PI, 4.2, 4.2, 0xff_c8_3a, 2.6);
-        this.spikes.heave(x, y, 3.3, 12, 1.15, 1500);
-        this.wave(x, y, 5, 16, CLOUD);
-        this.shockwave(x, y, 0xff_d7_6a, 5.5);
+        this.crack(x, y, Math.random() * Math.PI, r, r, 0xff_c8_3a, 2.6);
+        this.spikes.heave(x, y, r * 0.7, 12, 1.15, 1500);
+        this.wave(x, y, r, 16, CLOUD);
+        this.shockwave(x, y, 0xff_d7_6a, r, 0.5);
         this.burst(x, 1.2, y, 20, 0xff_c8_3a, 9, 0.4);
         this.chunks.burst(x, y, 14, 0x8a_54_2c, 8);
 
@@ -1553,14 +1588,39 @@ export class Fx {
     }
   }
 
+  private golemSlam(x: number, y: number, r: number) {
+    this.crack(x, y, Math.random() * Math.PI, r, r, 0x7f_d4_ff, 1.9);
+    this.spikes.heave(x, y, r * 0.72, 9, 0.8);
+    this.spikes.ring(x, y, r * 0.4, 5, 0x5c_c0_ff, { h: 1.3, holdMs: 700, tiltOut: 0.4, w: 0.6 });
+    this.wave(x, y, r, 12, 0xe6_f7_ff, 0x9a_d4_f4);
+    this.shockwave(x, y, 0xd4_f2_ff, r, 0.4);
+    this.chunks.burst(x, y, 9, 0x8a_d4_ff, 7);
+
+    if (this.within(x, y, 12)) {
+      this.view.addTrauma(0.22);
+      this.bumpFreeze(40);
+    }
+  }
+
+  /** The ring a golem's raised arms are about to come down on. */
+  golemWarns(u: { id: string; x: number; y: number; facing: number }, fill: number) {
+    this.telegraphs.threat(
+      `slam:${u.id}`,
+      u.x + Math.cos(u.facing) * GOLEM_SLAM.ahead,
+      u.y + Math.sin(u.facing) * GOLEM_SLAM.ahead,
+      GOLEM_SLAM.radius,
+      fill,
+    );
+  }
+
   private groundSplit(x: number, y: number, dx: number, dy: number) {
     const ang = Math.atan2(dy, dx);
     const kx = x;
     const ky = y;
-    const end = Math.min(6.4, firstCover(x, y, x + dx * 6.4, y + dy * 6.4)?.far ?? 6.4);
+    const end = Math.min(7, firstCover(x, y, x + dx * 7, y + dy * 7)?.far ?? 7);
 
-    for (let seg = 0; seg < 5; seg += 1) {
-      const d = 1.3 + seg * 1.25;
+    for (let seg = 0; seg < 6; seg += 1) {
+      const d = 1.2 + seg * 1.12;
 
       if (d > end) {
         break;
@@ -1612,8 +1672,19 @@ export class Fx {
         this.crack(x + dx * 3, y + dy * 3, Math.atan2(dy, dx), 3.3, 0.85, 0xff_30_60, 2.2, 1);
         this.castStreak(x, y, dx, dy, 0xff_30_60, 20, 14, 0.2);
 
-        for (const d of [1.4, 3, 4.6]) {
-          this.poof(x + dx * d, 0.4, y + dy * d, 4, { color: EARTH, size: 1.05, speed: 3 });
+        for (let i = 0; i < 8; i += 1) {
+          const d = 1 + i * 0.62;
+          const side = (i % 2 === 0 ? 1 : -1) * 0.22;
+          this.delay(i * 0.022, () => {
+            this.spikes.ring(x + dx * d - dy * side, y + dy * d + dx * side, 0.01, 1, 0xf0_24_54, {
+              exitMs: 260,
+              h: 1.1 + (i % 3) * 0.3,
+              holdMs: 420,
+              riseMs: 70,
+              tiltOut: 0.4,
+              w: 0.52,
+            });
+          });
         }
 
         break;
@@ -1621,12 +1692,27 @@ export class Fx {
 
       case "R": {
         const ang = Math.atan2(dy, dx);
-        this.slashArc(x, y, ang, 2.6, 0xff_5a_78, { life: 0.28, span: 0.6, tilt: 0.55 });
-        this.slashArc(x, y, ang, 2.6, 0xff_30_60, { dir: -1, life: 0.28, span: 0.6, tilt: -0.55 });
-        this.flash(x, 1.2, y, 0xff_50_70, 1.3);
-        this.crossGlint(x, 1.2, y, dx, dy, 0xff_30_60, 1.6);
-        this.impactRing(x, y, 0xff_30_60, 2.4);
-        this.drips(x, y, 8, 0x8a_10_20);
+        this.slashArc(x, y, ang, 3.4, 0xff_30_60, { life: 0.4, span: 0.95, tilt: 0.95 });
+        this.delay(0.07, () => {
+          this.slashArc(x, y, ang, 3.4, 0xc0_10_3c, {
+            dir: -1,
+            life: 0.42,
+            span: 0.95,
+            tilt: -0.95,
+          });
+          this.star(x, 1.3, y, 3, 0xe0_18_48, { life: 0.3, spikes: 11 });
+          this.chunks.burst(x, y, 14, 0xf0_20_50, 9);
+          this.shockwave(x, y, 0xff_30_60, 3.2, 0.42);
+          this.spikes.ring(x, y, 1.25, 8, 0xf0_24_54, {
+            exitMs: 240,
+            h: 1.5,
+            holdMs: 420,
+            riseMs: 80,
+            tiltOut: 0.75,
+            w: 0.5,
+          });
+        });
+        this.drips(x, y, 10, 0xc0_10_30);
 
         if (this.within(x, y, 10)) {
           this.bumpFreeze(35);
@@ -1710,7 +1796,7 @@ export class Fx {
         this.wave(x, y, r, 13, CLOUD);
         this.crack(x, y, Math.random() * Math.PI, r, r, 0xff_c8_3a, 1.9);
         this.spikes.heave(x, y, r * 0.72, 9, 0.85);
-        this.swirls.rise(x, y, 0xff_d7_6a, 4, 1.4, 0.8);
+        this.shockwave(x, y, 0xff_f2_c0, r, 0.4);
         this.burst(x, 1, y, 14, 0xff_d7_6a, 8, 0.4);
         this.chunks.burst(x, y, 6, 0x7a_62_38, 6);
         this.smoke(x, y, 4);
@@ -1724,7 +1810,7 @@ export class Fx {
       }
 
       case "witch": {
-        this.wave(x, y, r, 12, 0xd0_f4_6a, 0x7c_d0_3c);
+        this.wave(x, y, r, 12, 0xd4_9a_f8, 0x84_44_cc);
         this.bubbles(x, y, 8, 0x9f_ef_a8, r * 0.85);
         this.spikes.scatter(x, y, r * 0.6, 4, 0xff_ff_ff, {
           exitMs: 250,
@@ -1882,16 +1968,23 @@ export class Fx {
       return;
     }
 
-    st.next = now + 32;
-    const a = Math.random() * Math.PI * 2;
-    const rr = Math.sqrt(Math.random()) * r * 0.94;
-    const x = g.x + Math.cos(a) * rr;
-    const y = g.y + Math.sin(a) * rr;
-    this.stuck.rain(x, surfaceHeight(x, y), y);
+    st.next = now + 230;
+    const n = Math.round(r * 1.7);
+    const turn = Math.random() * Math.PI * 2;
 
-    this.delay(ARROW_FALL, () => {
-      this.poof(x, 0.15, y, 3, { color: EARTH, priority: "ambient", size: 0.8, speed: 2.4 });
-    });
+    for (let i = 0; i < n; i += 1) {
+      const a = turn + i * 2.4;
+      const rr = Math.sqrt((i + Math.random()) / n) * r * 0.94;
+      const x = g.x + Math.cos(a) * rr;
+      const y = g.y + Math.sin(a) * rr;
+      const late = Math.random() * 0.09;
+      this.delay(late, () => {
+        this.stuck.rain(x, surfaceHeight(x, y), y);
+      });
+      this.delay(late + ARROW_FALL, () => {
+        this.poof(x, 0.15, y, 2, { color: EARTH, priority: "ambient", size: 0.9, speed: 2.4 });
+      });
+    }
   }
 
   private meteorAmbient(g: GroundEffect, st: ZoneAnim, now: number, r: number) {
@@ -1966,7 +2059,7 @@ export class Fx {
     if (st.born) {
       st.born = false;
       this.star(g.x, 0.9, g.y, 2.2, 0x8a_e0_4c, { life: 0.2, spikes: 9 });
-      this.wave(g.x, g.y, r, 12, 0xd0_f4_6a, 0x7c_d0_3c);
+      this.wave(g.x, g.y, r, 12, 0xd4_9a_f8, 0x84_44_cc);
     }
 
     if (now >= st.next) {
@@ -1978,8 +2071,8 @@ export class Fx {
       st.next2 = now + 420;
       const o = sp(g.x + (Math.random() - 0.5) * r, 0.3, g.y + (Math.random() - 0.5) * r);
       o.vy = 1.5;
-      o.color = 0xc4_f0_5c;
-      o.to = 0x3c_a0_40;
+      o.color = 0xd4_9a_f8;
+      o.to = 0x84_44_cc;
       o.size = 1.1;
       o.life = 0.9;
       o.priority = "ambient";
@@ -1988,39 +2081,34 @@ export class Fx {
   }
 
   private cinderfallAmbient(g: GroundEffect, st: ZoneAnim, now: number, r: number) {
+    if (st.born) {
+      st.born = false;
+      this.star(g.x, 0.8, g.y, 2.6, 0xff_7a_2c, { life: 0.24, spikes: 11 });
+      this.wave(g.x, g.y, r, 10, FLAME.hot, FLAME.red);
+      this.blaze(g.x, g.y, r * 0.9, 8, 1.7, 620);
+    }
+
+    if (now >= st.next2 && g.until - now > 350) {
+      st.next2 = now + 330;
+      this.blaze(g.x, g.y, r * 0.9, 6, 1.6, Math.min(700, g.until - now - 200));
+    }
+
     if (now < st.next) {
       return;
     }
 
-    st.next = now + 140;
-
-    for (let i = 0; i < 3; i += 1) {
-      const a = Math.random() * Math.PI * 2;
-      const rr = Math.sqrt(Math.random()) * r;
-      const o = sp(g.x + Math.cos(a) * rr, 0.2, g.y + Math.sin(a) * rr);
-      o.vy = 2 + Math.random() * 1.4;
-      o.color = i % 2 ? 0xff_80_40 : 0xff_b0_60;
-      o.size = 0.28;
-      o.life = 0.5;
-      o.stretch = true;
-      o.priority = "ambient";
-      this.pools.spawn("bit", o);
-    }
-
-    for (let i = 0; i < 2; i += 1) {
-      const a = Math.random() * Math.PI * 2;
-      const rr = Math.sqrt(Math.random()) * r;
-      const o = sp(g.x + Math.cos(a) * rr, 3.6 + Math.random() * 1.2, g.y + Math.sin(a) * rr);
-      o.vy = -5 - Math.random() * 2;
-      o.vx = (Math.random() - 0.5) * 1.2;
-      o.color = 0xff_b0_60;
-      o.size = 0.24;
-      o.life = 0.55;
-      o.stretch = true;
-      o.priority = "ambient";
-      this.pools.spawn("bit", o);
-    }
+    st.next = now + 90;
+    const a = Math.random() * Math.PI * 2;
+    const rr = Math.sqrt(Math.random()) * r;
+    const o = sp(g.x + Math.cos(a) * rr, 0.6, g.y + Math.sin(a) * rr);
+    o.vy = 3 + Math.random() * 2;
+    o.color = 0xff_c0_40;
+    o.size = 0.7;
+    o.life = 0.55;
+    o.priority = "ambient";
+    this.pools.spawn("bit", o);
   }
+
   private ownTrap(g: GroundEffect, now: number) {
     if (g.team !== this.localTeam) {
       return;
@@ -2182,17 +2270,19 @@ export class Fx {
     const { color = CLOUD, priority = "impact", size = 1, speed = 3, to } = opts;
     const turn = Math.random() * Math.PI * 2;
 
-    for (let i = 0; i < n; i += 1) {
+    const balls = Math.ceil(n * PUFF_MORE);
+
+    for (let i = 0; i < balls; i += 1) {
       const a = turn + i * 2.4;
-      const far = 0.35 + 0.65 * Math.sqrt((i + 0.5) / n);
+      const far = 0.25 + 0.75 * Math.sqrt((i + 0.5) / balls);
       const o = sp(x + Math.cos(a) * 0.2, h, z + Math.sin(a) * 0.2);
       o.vx = Math.cos(a) * speed * far;
       o.vz = Math.sin(a) * speed * far;
       o.vy = (1.1 - far) * speed * 0.8 + 0.5;
       o.drag = 4.2;
       o.gravity = 1.4;
-      o.life = 0.34 + Math.random() * 0.3;
-      o.size = size * (1.25 - 0.6 * far) * (0.8 + Math.random() * 0.4);
+      o.life = 0.4 + Math.random() ** 2 * 0.62;
+      o.size = size * (1.05 - 0.5 * far) * (0.5 + Math.random() * 0.62);
       o.color = color;
       o.to = to;
       o.priority = priority;
@@ -2204,16 +2294,18 @@ export class Fx {
   wave(x: number, z: number, r: number, n: number, color: number, to = color) {
     const turn = Math.random() * Math.PI;
 
-    for (let i = 0; i < n; i += 1) {
-      const a = turn + ((i + Math.random() * 0.5) / n) * Math.PI * 2;
+    const balls = Math.ceil(n * PUFF_MORE);
+
+    for (let i = 0; i < balls; i += 1) {
+      const a = turn + ((i + Math.random() * 0.5) / balls) * Math.PI * 2;
       const o = sp(x + Math.cos(a) * r * 0.35, 0.3, z + Math.sin(a) * r * 0.35);
-      const speed = r * (3 + Math.random() * 0.8);
+      const speed = r * (2.3 + Math.random() * 1.3);
       o.vx = Math.cos(a) * speed;
       o.vz = Math.sin(a) * speed;
       o.vy = 0.8 + Math.random();
       o.drag = 4.4;
-      o.life = 0.42 + Math.random() * 0.24;
-      o.size = Math.min(2.6, 0.55 + r * 0.42) * (0.75 + Math.random() * 0.5);
+      o.life = 0.42 + Math.random() ** 2 * 0.6;
+      o.size = Math.min(2, 0.45 + r * 0.32) * (0.5 + Math.random() * 0.66);
       o.color = color;
       o.to = to;
       this.pools.spawn("puff", o);
@@ -2221,9 +2313,11 @@ export class Fx {
   }
 
   private boom(x: number, z: number, r: number, n: number, priority: ParticlePriority = "impact") {
-    for (let i = 0; i < n; i += 1) {
+    const balls = Math.ceil(n * PUFF_MORE);
+
+    for (let i = 0; i < balls; i += 1) {
       const a = i * 2.4 + Math.random();
-      const far = Math.sqrt((i + 0.5) / n);
+      const far = Math.sqrt((i + 0.5) / balls);
       const o = sp(x + Math.cos(a) * r * 0.25, 0.7, z + Math.sin(a) * r * 0.25);
       const soot = i % 3 === 0;
       o.vx = Math.cos(a) * r * 3.1 * far;
@@ -2231,8 +2325,8 @@ export class Fx {
       o.vy = (1.35 - far) * r * 2.2 + Math.random();
       o.drag = 4;
       o.gravity = 2.5;
-      o.life = 0.3 + Math.random() * 0.22 + (soot ? 0.22 : 0);
-      o.size = Math.min(4.6, r * (1.12 - 0.45 * far)) * (0.8 + Math.random() * 0.4);
+      o.life = 0.36 + Math.random() * 0.26 + (soot ? 0.3 + Math.random() * 0.35 : 0);
+      o.size = Math.min(3.6, r * (0.92 - 0.4 * far)) * (0.6 + Math.random() * 0.6);
       o.color = soot ? FLAME.red : FLAME.hot;
       o.bright = soot ? 1.1 : 1.45;
       o.to = soot ? FLAME.ash : FLAME.red;
@@ -2241,6 +2335,31 @@ export class Fx {
     }
 
     this.wave(x, z, r * 1.15, Math.ceil(n * 0.7), CLOUD);
+  }
+
+  /** What a hero sheds along a dash, on top of the streak. */
+  dashWake(champ: string, x: number, y: number) {
+    switch (champ) {
+      case "rogue": {
+        this.poof(x, 0.8, y, 3, { color: 0xb4_96_f0, size: 1.3, speed: 1.6, to: 0x70_50_c0 });
+        break;
+      }
+
+      case "witch": {
+        this.bubbles(x, y, 3, 0xb4_f0_3c, 0.5);
+        this.poof(x, 0.6, y, 1, { color: 0xd4_9a_f8, size: 1.1, speed: 1.4, to: 0x84_44_cc });
+        break;
+      }
+
+      case "ranger": {
+        this.sparks(x, 0.7, y, 0, 1, 2, 0x8c_dc_4c);
+        break;
+      }
+
+      default: {
+        this.poof(x, 0.3, y, 1, { size: 1, speed: 1.6 });
+      }
+    }
   }
 
   private lunge(x: number, y: number, dx: number, dy: number, color: number, puff = CLOUD) {
@@ -2261,22 +2380,17 @@ export class Fx {
     }
   }
 
-  private flames(x: number, z: number, n: number, spread: number) {
-    for (let i = 0; i < n; i += 1) {
-      const o = sp(
-        x + (Math.random() - 0.5) * spread * 2,
-        0.25,
-        z + (Math.random() - 0.5) * spread * 2,
-      );
-
-      o.vy = 1.8 + Math.random() * 1.4;
-      o.life = 0.35 + Math.random() * 0.25;
-      o.size = 0.7 + Math.random() * 0.5;
-      o.color = FLAME.hot;
-      o.bright = 1.45;
-      o.to = FLAME.red;
-      this.pools.spawn("puff", o);
-    }
+  private blaze(x: number, z: number, r: number, n: number, h: number, holdMs: number) {
+    this.spikes.scatter(x, z, r, n, 0xff_ff_ff, {
+      exitMs: 260,
+      h,
+      holdMs,
+      jitter: 0.9,
+      kind: "flame",
+      riseMs: 150,
+      tiltOut: 0.12,
+      w: h * 0.52,
+    });
   }
 
   /** One burning ball at a world height — tails of falling and flying fire. */

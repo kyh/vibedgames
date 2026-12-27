@@ -101,13 +101,13 @@ const makeLootPickup = (lib: ModelLibrary, id: string) => {
   return pivot;
 };
 
-const ARROW_TAIL: TailLook = { color: 0xff_b8_2c, life: 0.17, width: 0.17 };
+const ARROW_TAIL: TailLook = { color: 0xff_c0_4a, life: 0.12, width: 0.1 };
 
 const SHOT_TAIL = new Map<string, TailLook>([
   ["arrow", ARROW_TAIL],
-  ["bolt", { color: 0x9a_4c_ff, life: 0.2, width: 0.24 }],
+  ["bolt", { color: 0x9a_4c_ff, life: 0.13, width: 0.17 }],
   ["fireball", { color: 0xff_5a_1c, life: 0.24, width: 0.46 }],
-  ["hexbolt", { color: 0x5c_cc_2c, life: 0.3, width: 0.3 }],
+  ["hexbolt", { color: 0x9a_4c_e0, life: 0.3, width: 0.3 }],
 ]);
 
 const SHOT_GEO = new Map(

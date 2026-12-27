@@ -31,13 +31,20 @@ const GROUND_COLORS = new Map<string, number>(
 export const groundFxColor = (effect: string) => GROUND_COLORS.get(effect) ?? 0xff_aa_44;
 
 const HOSTILE_RIM = 0xff_40_30;
-const MAX_DECALS = 8;
+const MAX_DECALS = 28;
+const RINGS = 12;
+const SPOKES = 48;
+const LIFT = 0.1;
+const LEAVE_MS = 170;
 
 const VERT = `
 varying vec2 vUv;
 void main() {
   vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  vec4 lifted = projectionMatrix * (mv + vec4(0.0, 0.0, 0.3, 0.0));
+  gl_Position.z = lifted.z / lifted.w * gl_Position.w;
 }`;
 
 const FRAG = `
@@ -48,6 +55,7 @@ uniform float uPulse;
 uniform float uAlpha;
 uniform float uSeed;
 uniform float uStain;
+uniform float uShow;
 varying vec2 vUv;
 ${NOISE_GLSL}
 void main() {
@@ -69,7 +77,7 @@ void main() {
   float a = rim + line + interior + base;
   if (a <= 0.004) discard;
   vec3 col = (uRim * rim + vec3(1.0, 0.98, 0.9) * line + uColor * (interior + base)) / a;
-  gl_FragColor = vec4(col, min(a, 1.0));
+  gl_FragColor = vec4(col, min(a, 1.0) * uShow);
 }`;
 
 type DecalUniforms = {
@@ -79,11 +87,17 @@ type DecalUniforms = {
   uPulse: THREE.IUniform<number>;
   uAlpha: THREE.IUniform<number>;
   uSeed: THREE.IUniform<number>;
+  uShow: THREE.IUniform<number>;
   uStain: THREE.IUniform<number>;
 };
 
 interface Decal {
   mesh: THREE.Mesh;
+  at: THREE.BufferAttribute;
+  x: number;
+  y: number;
+  radius: number;
+  leftAt: number;
   uni: DecalUniforms;
   zoneId: string | null;
   residueBorn: number;
@@ -91,10 +105,55 @@ interface Decal {
   seenFrame: number;
 }
 
+const GRID: [number, number][] = [[0, 0]];
+const GRID_INDEX: number[] = [];
+
+for (let r = 1; r <= RINGS; r += 1) {
+  for (let s = 0; s < SPOKES; s += 1) {
+    const a = (s / SPOKES) * Math.PI * 2;
+    const at = r / RINGS / (r === RINGS ? Math.cos(Math.PI / SPOKES) : 1);
+    GRID.push([Math.cos(a) * at, Math.sin(a) * at]);
+    const next = (s + 1) % SPOKES;
+    const inner = r === 1 ? 0 : 1 + (r - 2) * SPOKES;
+    const outer = 1 + (r - 1) * SPOKES;
+
+    if (r === 1) {
+      GRID_INDEX.push(0, outer + next, outer + s);
+    } else {
+      GRID_INDEX.push(inner + s, outer + next, outer + s, inner + s, inner + next, outer + next);
+    }
+  }
+}
+
+const GRID_UV = new THREE.Float32BufferAttribute(
+  GRID.flatMap(([x, y]) => [x / 2 + 0.5, y / 2 + 0.5]),
+  2,
+);
+
 const placeDecal = (d: Decal, x: number, y: number, radius: number) => {
-  d.mesh.position.set(x, surfaceHeight(x, y) + 0.12, y);
-  d.mesh.scale.setScalar(Math.max(0.01, radius));
   d.mesh.visible = true;
+  d.leftAt = 0;
+  d.uni.uShow.value = 1;
+
+  if (d.x === x && d.y === y && d.radius === radius) {
+    return;
+  }
+
+  d.x = x;
+  d.y = y;
+  d.radius = radius;
+  d.mesh.position.set(x, 0, y);
+
+  for (const [i, [px, py]] of GRID.entries()) {
+    d.at.setXYZ(
+      i,
+      px * radius,
+      surfaceHeight(x + px * radius, y + py * radius) + LIFT,
+      py * radius,
+    );
+  }
+
+  d.at.needsUpdate = true;
 };
 
 const styleZone = (d: Decal, g: GroundEffect, localTeam: Team, now: number) => {
@@ -150,7 +209,6 @@ export class Telegraphs {
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
-    const geo = new THREE.PlaneGeometry(2, 2);
 
     for (let i = 0; i < MAX_DECALS; i += 1) {
       const uni: DecalUniforms = {
@@ -160,6 +218,7 @@ export class Telegraphs {
         uPulse: { value: 0 },
         uRim: { value: new THREE.Color(HOSTILE_RIM) },
         uSeed: { value: i * 13.77 },
+        uShow: { value: 1 },
         uStain: { value: 0 },
       };
 
@@ -173,12 +232,30 @@ export class Telegraphs {
         vertexShader: VERT,
       });
 
+      const at = new THREE.Float32BufferAttribute(new Float32Array(GRID.length * 3), 3);
+      at.setUsage(THREE.DynamicDrawUsage);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", at);
+      geo.setAttribute("uv", GRID_UV);
+      geo.setIndex(GRID_INDEX);
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.rotation.x = -Math.PI / 2;
+      mesh.frustumCulled = false;
       mesh.renderOrder = 4;
       mesh.visible = false;
       scene.add(mesh);
-      this.decals.push({ mesh, residueBorn: 0, residueLife: 0, seenFrame: 0, uni, zoneId: null });
+      this.decals.push({
+        at,
+        leftAt: 0,
+        mesh,
+        radius: 0,
+        residueBorn: 0,
+        residueLife: 0,
+        seenFrame: 0,
+        uni,
+        x: 0,
+        y: 0,
+        zoneId: null,
+      });
       this.free.push(MAX_DECALS - 1 - i);
     }
   }
@@ -225,7 +302,8 @@ export class Telegraphs {
 
       if (d.seenFrame !== this.frame) {
         this.zoneById.delete(id);
-        this.release(idx);
+        d.zoneId = null;
+        d.leftAt = Math.max(1, now);
       }
     }
   }
@@ -266,16 +344,16 @@ export class Telegraphs {
       fill > 0.8 ? 0.5 + 0.5 * (0.5 + 0.5 * Math.sin(this.lastNow * 0.0377)) : 0.8;
   }
 
+  /** A caller-driven red danger ring that fills up to the blow. */
+  threat(id: string, x: number, y: number, radius: number, fill: number) {
+    this.mark(id, x, y, radius, HOSTILE_RIM, fill);
+  }
+
   /** One-shot rimless stain (meteor scorch 0x1a0f0a 4s, frost floor 0x7fd4ff
    *  1.2s, rogue smoke pool 0x201830 2s). `life` in seconds. */
   spawnResidue(x: number, y: number, r: number, color: number, life: number) {
-    const idx = this.acquire();
-
-    if (idx === -1) {
-      return;
-    }
-
-    const d = this.decals[idx];
+    const idx = this.free.pop();
+    const d = this.decals[idx ?? -1];
 
     if (!d) {
       return;
@@ -300,7 +378,21 @@ export class Telegraphs {
     for (let i = 0; i < this.decals.length; i += 1) {
       const d = this.decals[i];
 
-      if (!d || d.residueLife <= 0) {
+      if (!d) {
+        continue;
+      }
+
+      if (d.leftAt > 0) {
+        d.uni.uShow.value = Math.max(0, 1 - (now - d.leftAt) / LEAVE_MS);
+
+        if (d.uni.uShow.value === 0) {
+          this.release(i);
+        }
+
+        continue;
+      }
+
+      if (d.residueLife <= 0) {
         continue;
       }
 
@@ -326,6 +418,7 @@ export class Telegraphs {
       decal.mesh.visible = false;
       decal.zoneId = null;
       decal.residueLife = 0;
+      decal.leftAt = 0;
       decal.seenFrame = 0;
       this.free.push(index);
     }
@@ -334,6 +427,7 @@ export class Telegraphs {
   dispose() {
     for (const d of this.decals) {
       this.scene.remove(d.mesh);
+      d.mesh.geometry.dispose();
       const m = d.mesh.material;
 
       if (Array.isArray(m)) {
@@ -345,21 +439,21 @@ export class Telegraphs {
       }
     }
 
-    const [first] = this.decals;
-
-    if (first) {
-      first.mesh.geometry.dispose();
-    }
-
     this.decals.length = 0;
     this.zoneById.clear();
     this.free.length = 0;
   }
 
   private acquire() {
-    const idx = this.free.pop();
+    if (this.free.length === 0) {
+      const spare = this.decals.findIndex((d) => d.residueLife > 0 || d.leftAt > 0);
 
-    return idx ?? -1;
+      if (spare !== -1) {
+        this.release(spare);
+      }
+    }
+
+    return this.free.pop() ?? -1;
   }
 
   private release(idx: number) {
@@ -372,6 +466,7 @@ export class Telegraphs {
     d.mesh.visible = false;
     d.zoneId = null;
     d.residueLife = 0;
+    d.leftAt = 0;
     this.free.push(idx);
   }
 }

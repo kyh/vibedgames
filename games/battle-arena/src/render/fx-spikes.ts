@@ -9,7 +9,7 @@ import { createToonMaterial } from "./fx-toon.ts";
 const SHARD_RATIO = 1.6;
 
 /** What breaks out of the ground. Each kind is one draw call. */
-export type SpikeKind = "cap" | "crystal" | "slab" | "vine";
+export type SpikeKind = "cap" | "crystal" | "flame" | "slab" | "vine";
 
 const VINE = [
   [0, 0, 0.16],
@@ -24,7 +24,8 @@ const VINE = [
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-const vineGeometry = () => {
+/** A thorny shoot that curls over at the top. */
+export const vineGeometry = () => {
   const parts: THREE.BufferGeometry[] = [];
 
   for (const [i, [x, y, r]] of VINE.entries()) {
@@ -87,6 +88,43 @@ const capGeometry = () =>
     ),
   ]);
 
+const FLAME_RING = [
+  [0, 0.2],
+  [0.12, 0.4],
+  [0.28, 0.5],
+  [0.46, 0.4],
+  [0.66, 0.24],
+  [0.84, 0.11],
+  [1, 0.01],
+] as const;
+
+const tongue = (low: number, top: number) => {
+  const geo = new THREE.LatheGeometry(
+    FLAME_RING.map(([y, r]) => new THREE.Vector2(r, y)),
+    10,
+  );
+
+  const at = geo.getAttribute("position");
+
+  for (let i = 0; i < at.count; i += 1) {
+    const up = at.getY(i);
+    at.setX(i, at.getX(i) + Math.sin(up * 4.2) * 0.16 * up);
+    at.setZ(i, at.getZ(i) + Math.sin(up * 5.4 + 1) * 0.08 * up);
+  }
+
+  geo.computeVertexNormals();
+
+  return paint(geo, low, top, 1.25);
+};
+
+/** A fat clay flame: one tall tongue and two small ones at its foot. */
+export const flameGeometry = () =>
+  join([
+    tongue(0xff_d8_4a, 0xf0_38_1c),
+    place(tongue(0xff_e8_7a, 0xff_6a_1c), [0.34, 0, 0.1], [0, 2, -0.24], [0.5, 0.52, 0.5]),
+    place(tongue(0xff_e8_7a, 0xff_6a_1c), [-0.3, 0, -0.14], [0, 4, 0.26], [0.44, 0.44, 0.44]),
+  ]);
+
 const slabGeometry = () => {
   const box = new THREE.BoxGeometry(1, 1, 0.5, 3, 2, 1);
   const at = box.getAttribute("position");
@@ -140,8 +178,8 @@ interface Spike {
   t: number;
 }
 
-const toonBank = () => {
-  const mat = createToonMaterial({ rim: 0.22, shade: 0.6, step: 0.55 });
+const toonBank = (shade: number) => {
+  const mat = createToonMaterial({ clear: true, rim: 0.22, shade, step: 0.55 });
   mat.vertexColors = true;
 
   return mat;
@@ -153,8 +191,10 @@ export class SpikePool {
   private readonly vines: Bank;
   private readonly caps: Bank;
   private readonly slabs: Bank;
+  private readonly flames: Bank;
   private readonly banks: readonly Bank[];
-  private readonly material = toonBank();
+  private readonly material = toonBank(0.6);
+  private readonly fire = toonBank(0.86);
   private active: Spike[] = [];
   private readonly dummy = new THREE.Object3D();
   private readonly color = new THREE.Color();
@@ -175,7 +215,9 @@ export class SpikePool {
     this.vines = bank(vineGeometry());
     this.caps = bank(capGeometry());
     this.slabs = bank(slabGeometry());
-    this.banks = [this.blades, this.shards, this.vines, this.caps, this.slabs];
+    this.flames = new Bank(scene, flameGeometry(), this.fire);
+    this.flames.mesh.castShadow = false;
+    this.banks = [this.blades, this.shards, this.vines, this.caps, this.slabs, this.flames];
   }
 
   private bankFor(kind: SpikeKind, h: number, w: number) {
@@ -183,7 +225,7 @@ export class SpikePool {
       return h / w <= SHARD_RATIO ? this.shards : this.blades;
     }
 
-    return { cap: this.caps, slab: this.slabs, vine: this.vines }[kind];
+    return { cap: this.caps, flame: this.flames, slab: this.slabs, vine: this.vines }[kind];
   }
 
   /** A ring of `n` spikes at radius `r` around (x,z). */
@@ -360,6 +402,10 @@ export class SpikePool {
         k = 1 - u * u;
       }
 
+      if (s.bank === this.flames) {
+        k *= 1 + 0.16 * Math.sin(s.t * 0.021 + s.x * 5) + 0.08 * Math.sin(s.t * 0.047 + s.z * 7);
+      }
+
       this.dummy.position.set(s.x, s.gy, s.z);
       this.lean.set(Math.sin(s.outward), 0, -Math.cos(s.outward));
       this.dummy.quaternion
@@ -399,5 +445,6 @@ export class SpikePool {
     }
 
     this.material.dispose();
+    this.fire.dispose();
   }
 }

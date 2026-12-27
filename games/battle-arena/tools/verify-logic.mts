@@ -158,12 +158,12 @@ test("loot never becomes the boss objective; landing and expiry follow the sim c
   const { world, me } = soloFixture();
   world.coins.push({ ...coin("loot"), loot: true });
   assert.equal(coinObjective(world, me).target, null);
-  assert.equal(coinObjective(world, me).text, "◈ COIN 8s");
+  assert.equal(coinObjective(world, me).text, "◈ NEXT COIN 8s");
   world.coins.push(coin("boss", 5));
   assert.equal(coinObjective(world, me).text, "◈ COIN LANDING 1s");
   assert.equal(coinObjective(world, me).live, false);
   world.now = 900;
-  assert.equal(coinObjective(world, me).text, "◈ COIN 9s LEFT");
+  assert.equal(coinObjective(world, me).text, "◈ COIN GONE IN 9s");
   assert.equal(coinObjective(world, me).live, true);
   world.now = 9900;
   assert.equal(coinObjective(world, me).target, null);
@@ -187,9 +187,9 @@ test("nearest objective stays retained until removed; snapshot order cannot flip
 test("full belt explains delivery gold; expired and claimed drops lose their target", () => {
   const { world, me } = soloFixture();
   world.deliveries.push({ expireAt: 30_000, id: "drop", x: 0, y: 0 });
-  assert.equal(deliveryObjective(world, me).text, "▣ ITEM 30s LEFT");
+  assert.equal(deliveryObjective(world, me).text, "▣ ITEM GONE IN 30s");
   me.items = ["one", "two", "three", "four", "five", "six"];
-  assert.equal(deliveryObjective(world, me).text, "▣ GOLD 30s LEFT");
+  assert.equal(deliveryObjective(world, me).text, "▣ GOLD GONE IN 30s");
   world.now = 30_000;
   assert.equal(deliveryObjective(world, me).target, null);
   world.deliveries = [];
@@ -370,7 +370,7 @@ const meshFor = (scene: THREE.Scene, kind: ParticleKind) => {
     (child): child is THREE.InstancedMesh =>
       child instanceof THREE.InstancedMesh &&
       child.count >= 0 &&
-      child.instanceMatrix.count === (kind === "bit" ? 512 : 200),
+      child.instanceMatrix.count === (kind === "bit" ? 512 : 340),
   );
 
   if (!mesh) {
@@ -397,7 +397,7 @@ const visiblePositions = (mesh: THREE.InstancedMesh) => {
 
 for (const { kind, cap, reserve } of [
   { cap: 512, kind: "bit", reserve: 96 },
-  { cap: 200, kind: "puff", reserve: 40 },
+  { cap: 340, kind: "puff", reserve: 40 },
 ] satisfies { kind: ParticleKind; cap: number; reserve: number }[]) {
   test(`${kind} pool: reserve, replace in place, expire and refill without duplicate slots`, () => {
     const scene = new THREE.Scene();

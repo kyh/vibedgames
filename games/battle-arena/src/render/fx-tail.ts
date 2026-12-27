@@ -21,8 +21,11 @@ const FRAG = `
 varying vec3 vTint;
 varying float vSide;
 void main() {
-  float heart = 1.0 - smoothstep(0.42, 0.5, abs(vSide));
-  gl_FragColor = vec4(mix(vTint, vec3(1.0, 0.97, 0.86), heart), 1.0);
+  float edge = abs(vSide);
+  float aa = fwidth(edge) + 0.02;
+  float heart = 1.0 - smoothstep(0.58 - aa, 0.58 + aa, edge);
+  vec3 cream = vec3(1.0, 0.97, 0.86);
+  gl_FragColor = vec4(mix(mix(vTint, cream, 0.22), cream, heart), 1.0);
 }`;
 
 export interface TailLook {
