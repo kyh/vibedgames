@@ -131,10 +131,10 @@ const makeToy = (geo: THREE.BufferGeometry | undefined) => {
   return mesh;
 };
 
-const placeProjectile = (p: Projectile, mesh: THREE.Object3D, now: number) => {
+const placeProjectile = (p: Projectile, mesh: THREE.Object3D, now: number, isNew: boolean) => {
   const drop = p.launchH * Math.max(0, 1 - p.traveled / 5);
   const height = Math.max(0, surfaceHeight(p.x, p.y)) + 1.1 + drop;
-  const glide = p.traveled < 1 ? 1 : 0.3;
+  const glide = isNew ? 1 : 0.3;
   mesh.position.set(p.x, mesh.position.y + (height - mesh.position.y) * glide, p.y);
   mesh.rotation.set(0, Math.atan2(p.vx, p.vy), p.kind === "arrow" ? 0 : now * 0.012);
 
@@ -383,6 +383,7 @@ export class WorldView {
     for (const p of w.projectiles.values()) {
       seenP.add(p.id);
       let mesh = this.projectiles.get(p.id);
+      const isNew = mesh === undefined;
 
       if (!mesh) {
         mesh = makeToy(SHOT_GEO.get(p.kind));
@@ -390,7 +391,7 @@ export class WorldView {
         this.scene.add(mesh);
       }
 
-      placeProjectile(p, mesh, now);
+      placeProjectile(p, mesh, now, isNew);
       this.fx?.tails.follow(
         p.id,
         mesh.position.x,

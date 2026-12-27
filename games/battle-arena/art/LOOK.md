@@ -8,7 +8,9 @@ A clay toy diorama: a sunny forest clearing you could pick up. The mood referenc
 - Every surface shows a pressed or brushed relief. Nothing is flat, nothing is glossy except hero armour.
 - Greens are warm and saturated, paths orange-brown, water turquoise with a white shoreline. No grey haze over the play space.
 - Shadows are long, soft and warm, falling from one low sun.
-- Threat marks (red and orange rings) read on grass, path, stone and water.
+- Your own hero is never lost: behind a wall or a crowd they show as a flat cyan silhouette, with their ring on top.
+- Threat marks (red and orange rings) drape over the ground and read on grass, path, stone and water.
+- What looks solid is solid. Trees, hedges, stones, the king's dais and cliff faces stop shots, and the hit shows on the thing that stopped it.
 - Nothing in an effect is see-through smoke or additive glow. Effects are solid lit shapes.
 - All text is rounded and heavy, with an outline. No monospace, no dark glass panels.
 
@@ -32,15 +34,20 @@ A clay toy diorama: a sunny forest clearing you could pick up. The mood referenc
 
 ## Effects
 
-| Moment     | Shape                                                                                                            |
-| ---------- | ---------------------------------------------------------------------------------------------------------------- |
-| Any hit    | White spiked star for a few frames, victim solid white then red, one thin ring                                   |
-| Smoke      | Lit balls that swell and shrink. White for dust, red to black for explosions                                     |
-| Swings     | One solid cream crescent                                                                                         |
-| Level up   | Pale yellow ribbons spiralling up                                                                                |
-| Shield     | Soap bubble with one painted highlight                                                                           |
-| Holy smite | Solid cream column that slams down and pinches shut                                                              |
-| Numbers    | Crimson with a white rim. Crits yellow with a crimson rim. White is damage taken. Only your own fights show them |
+| Moment        | Shape                                                                                                                                              |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Any hit       | White spiked star for a few frames, victim solid white then red, one thin ring                                                                     |
+| Shot in cover | The shot breaks where it lands. Arrows stay stuck in the wood or stone for a moment                                                                |
+| Smoke         | Shaded balls that swell and shrink. White for dust, red to black for explosions                                                                    |
+| Fire          | Clay flames with a hot core. They cool from yellow through red to ash, never through green                                                         |
+| Swings        | One solid cream crescent, authored per swing and sweeping left to right with the arm                                                               |
+| Shots         | A solid head with a pointed tail that tapers behind it                                                                                             |
+| Ground        | Slabs, crystals, vines and flames break out of it and sink back. Cracks lie flat                                                                   |
+| Statuses      | A solid prop on the hero: ice round slowed feet, vines round rooted ones, flames when burning                                                             |
+| Level up      | Pale yellow ribbons spiralling up                                                                                                                  |
+| Shield        | Soap bubble with one painted highlight                                                                                                             |
+| Holy smite    | Solid cream column that slams down and pinches shut                                                                                                |
+| Numbers       | Crimson with a white rim. Crits yellow with a crimson rim. White is damage taken. They move up rather than overlap. Only your own fights show them |
 
 ## Interface
 
