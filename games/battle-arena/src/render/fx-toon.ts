@@ -18,7 +18,7 @@ export interface ToonLook {
 export const createToonMaterial = (look: ToonLook) => {
   const uniforms = {
     uToonRim: { value: look.rim },
-    uToonShade: { value: new THREE.Color(look.shade) },
+    uToonShade: { value: new THREE.Color().setScalar(look.shade) },
     uToonStep: { value: look.step },
   };
 

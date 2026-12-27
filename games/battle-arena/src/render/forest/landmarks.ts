@@ -411,7 +411,8 @@ export const buildLandmarks = (plants: Planter, withObstacles: boolean) => {
 
       const isPost = o.model === "post";
       const size = o.radius / (isPost ? 0.6 : 1.05);
-      stand(
+
+      const mesh = stand(
         isPost ? postGeo : menhirGeo,
         stone,
         o.x,
@@ -420,6 +421,8 @@ export const buildLandmarks = (plants: Planter, withObstacles: boolean) => {
         isPost ? 0 : i * 1.7,
         size,
       );
+
+      mesh.scale.y = o.height / (isPost ? 2.4 : 2.6);
     }
   }
 

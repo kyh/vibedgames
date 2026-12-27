@@ -1571,6 +1571,7 @@ export class GameScene {
    *  offline only, the sim itself is frozen by simply not calling update(). */
   pauseAudio() {
     this.controlsPaused = true;
+    this.controls.menuKeys = false;
     this.guide.close();
     this.resetHeldInput();
     this.controls.setMouseMode(true);
