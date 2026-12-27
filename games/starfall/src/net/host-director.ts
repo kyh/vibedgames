@@ -58,6 +58,7 @@ import {
 } from "../shared/constants.ts";
 import type { EnemyKind, SharedState, UfoState, Vec } from "../shared/constants.ts";
 import { NOISE_LOUD, dangerOf } from "../shared/noise.ts";
+import type { Quarry } from "../shared/noise.ts";
 import { rand } from "../shared/rng.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
@@ -71,7 +72,6 @@ import type { HostCombat } from "./host-combat.ts";
 import { HostRock } from "./host-rock.ts";
 import type { PeerRoster } from "./peer-roster.ts";
 import { Swarms, freshEnemy } from "./swarms.ts";
-import type { Quarry } from "./swarms.ts";
 import type { WireRecord, WireValue } from "./wire-read.ts";
 import { LOUD_KEY, STANDINGS_KEY, encodeLoud, encodeWorld } from "./world-wire.ts";
 
@@ -290,7 +290,10 @@ export class HostDirector {
     const rivals = this.rivalsNear(players);
     const danger = meanDanger(players, tSec);
     const cap = enemyCap(danger, pressure);
-    this.hostSpawnEnemies(now, tSec, danger, cap, players);
+
+    if (!this.swarms.waiting) {
+      this.hostSpawnEnemies(now, tSec, danger, cap, players);
+    }
 
     if (tSec * 1000 >= ARENA_SAFE_MS && !this.link.trailer) {
       this.swarms.tick(now, tSec, [...players, ...rivals], players, this.debuted);

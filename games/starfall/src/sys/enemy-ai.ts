@@ -67,8 +67,8 @@ import {
   spawnEnemyState,
 } from "../shared/constants.ts";
 import type { EnemyState, SharedState, Vec } from "../shared/constants.ts";
-import { seemsNearest } from "../shared/noise.ts";
-import type { Loud } from "../shared/noise.ts";
+import { callerOr, seemsNearest } from "../shared/noise.ts";
+import type { Quarry } from "../shared/noise.ts";
 import { rand } from "../shared/rng.ts";
 import { FlowField } from "./flow-field.ts";
 import { DEG, nearestOf, nearestPlayers, rotateToward, wrapAngle } from "./geometry.ts";
@@ -110,6 +110,8 @@ export interface EnemySim {
   chewAt: number;
   /** Part of a swarm, still racing in. */
   rushUntil: number;
+  /** The ship it was called by. */
+  caller: string;
 }
 
 const LOOK_MS = 120;
@@ -128,7 +130,7 @@ const CHEW_MARGIN = 14;
 const RUSH_SPEED = 330;
 const RUSH_MS = 12_000;
 const RUSH_UNTIL_PX = 520;
-const RUSH_FROM_PX = 2200;
+const TRACK_MS = 2000;
 
 /** One enemy's steering frame: the chosen target and the vector to it. */
 export interface EnemyAim {
@@ -143,8 +145,6 @@ export interface EnemyAiDeps {
   world: SharedState;
   rocks: Rocks;
 }
-
-const loudest = (ships: readonly Loud[]) => ships.toSorted((a, b) => b.noise - a.noise)[0] ?? null;
 
 const breakThrough = (e: EnemyState, sim: EnemySim, aim: EnemyAim, dt: number) => {
   e.angle = rotateToward(e.angle, aim.desired, 90 * DEG * dt);
@@ -164,6 +164,8 @@ export class EnemyAi {
   private readonly rocks: Rocks;
 
   readonly flow: FlowField;
+
+  private readonly tracks = new Map<string, { field: FlowField; usedAt: number }>();
 
   constructor(deps: EnemyAiDeps) {
     this.world = deps.world;
@@ -193,6 +195,7 @@ export class EnemyAi {
         orbitDir: rand() < 0.5 ? 1 : -1,
         phaseUntil: 0,
         rushUntil: 0,
+        caller: "",
         wentAt: 0,
         wentX: 0,
         wentY: 0,
@@ -204,9 +207,47 @@ export class EnemyAi {
     return sim;
   }
 
-  /** Have a new enemy race in, whatever its kind, until it is near its prey. */
-  rush(id: string, now: number) {
-    this.simFor(id).rushUntil = now + RUSH_MS;
+  /** Have a new enemy race in after `caller`, whatever its kind, until it is near. */
+  rush(id: string, caller: string, now: number) {
+    const sim = this.simFor(id);
+    sim.rushUntil = now + RUSH_MS;
+    sim.caller = caller;
+  }
+
+  /** The way to this ship alone, for the swarm it called. */
+  track(ship: Quarry, now: number) {
+    const track = this.tracks.get(ship.id) ?? {
+      field: new FlowField(this.rocks.terrain),
+      usedAt: now,
+    };
+
+    track.usedAt = now;
+    track.field.update([ship], now);
+    this.tracks.set(ship.id, track);
+
+    return track.field;
+  }
+
+  private keepTracks(targets: readonly Quarry[], now: number) {
+    const callers = new Set<string>();
+
+    for (const sim of this.enemySim.values()) {
+      if (sim.rushUntil > now) {
+        callers.add(sim.caller);
+      }
+    }
+
+    for (const ship of targets) {
+      if (callers.has(ship.id)) {
+        this.track(ship, now);
+      }
+    }
+
+    for (const [id, { usedAt }] of this.tracks) {
+      if (Math.abs(now - usedAt) > TRACK_MS) {
+        this.tracks.delete(id);
+      }
+    }
   }
 
   rushing(id: string, now: number) {
@@ -226,9 +267,10 @@ export class EnemyAi {
   }
 
   /** Host AI: steering, telegraphs and firing for every enemy (§6.1). */
-  hostSimEnemies(now: number, dt: number, players: Loud[], others: readonly Loud[]) {
+  hostSimEnemies(now: number, dt: number, players: Quarry[], others: readonly Quarry[]) {
     const targets = [...players, ...others];
     this.flow.update(targets, now);
+    this.keepTracks(targets, now);
 
     for (const e of this.world.enemies) {
       const sim = this.simFor(e.id);
@@ -301,7 +343,8 @@ export class EnemyAi {
       sim.wentAt = now;
     }
 
-    const way = this.flow.heading(e.x, e.y);
+    const track = sim.rushUntil > now ? this.tracks.get(sim.caller) : undefined;
+    const way = (track?.field ?? this.flow).heading(e.x, e.y);
     const desired = way ? Math.atan2(way.y, way.x) : Math.atan2(target.y - e.y, target.x - e.x);
 
     if (way === null || now - sim.wentAt > JAM_MS) {
@@ -329,19 +372,17 @@ export class EnemyAi {
     this.rocks.cut(x, y, r + CHEW_MARGIN, CHEW_POWER, now, false);
   }
 
-  private prey(e: EnemyState, ships: Loud[], now: number) {
+  private prey(e: EnemyState, ships: Quarry[], now: number) {
     if (e.kind === "dreadnought") {
       return nearestOf(ships, e.x, e.y);
     }
 
-    const caller = this.rushing(e.id, now)
-      ? loudest(ships.filter((s) => Math.hypot(s.x - e.x, s.y - e.y) < RUSH_FROM_PX))
-      : null;
+    const sim = this.enemySim.get(e.id);
 
-    return caller ?? seemsNearest(ships, e);
+    return sim && sim.rushUntil > now ? callerOr(ships, e, sim.caller) : seemsNearest(ships, e);
   }
 
-  private enemyTarget(e: EnemyState, players: Loud[], now: number) {
+  private enemyTarget(e: EnemyState, players: Quarry[], now: number) {
     const target = this.prey(e, players, now);
 
     const { beacon } = this.world;

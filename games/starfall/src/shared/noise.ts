@@ -26,6 +26,11 @@ export interface Loud extends Vec {
   noise: number;
 }
 
+/** A living ship enemies can be sent after. */
+export interface Quarry extends Loud {
+  id: string;
+}
+
 const seemsOff = (from: Vec, ship: Loud) =>
   Math.hypot(ship.x - from.x, ship.y - from.y) - ship.noise * NOISE_PULL_PX;
 
@@ -41,6 +46,13 @@ export const seemsNearest = (ships: readonly Loud[], from: Vec) => {
 
   return best;
 };
+
+const CALLER_PX = 2200;
+
+/** The ship a rushing enemy goes for: its caller, however loud others are. */
+export const callerOr = (ships: readonly Quarry[], from: Vec, caller: string) =>
+  ships.find((s) => s.id === caller && Math.hypot(s.x - from.x, s.y - from.y) < CALLER_PX) ??
+  seemsNearest(ships, from);
 
 /** What is left of the noise once a swarm was called. */
 export const NOISE_AFTER = 0.5;

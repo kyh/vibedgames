@@ -7,7 +7,7 @@ import {
 } from "../shared/constants.ts";
 import type { EnemyKind, SharedState, Vec } from "../shared/constants.ts";
 import { SWARM_GAP_MS, dangerOf, swarmSize } from "../shared/noise.ts";
-import type { Loud } from "../shared/noise.ts";
+import type { Quarry } from "../shared/noise.ts";
 import { rand } from "../shared/rng.ts";
 import type { Link } from "../state/link.ts";
 import type { EnemyAi } from "../sys/enemy-ai.ts";
@@ -15,9 +15,7 @@ import type { Rocks } from "../sys/rocks.ts";
 import type { WireRecord } from "./wire-read.ts";
 import { SWARMS_KEY, encodeSwarm, readSwarms } from "./world-wire.ts";
 
-/** A living ship the host sends enemies after. */
-export type Quarry = Loud & { id: string };
-
+const PACK_MIN = 5;
 const GATE_MIN = 1350;
 const GATE_MAX = 1550;
 const GATE_TRIES = 14;
@@ -29,11 +27,15 @@ const TRACE_TO = 420;
 const WASPS = 0.45;
 const ELITE_EVERY_S = 200;
 
+type Way = Pick<EnemyAi["flow"], "heading" | "reaches">;
+
 export interface SwarmsDeps {
-  world: SharedState;
-  link: Link;
-  rocks: Rocks;
-  ai: EnemyAi;
+  world: Pick<SharedState, "enemies">;
+  link: Pick<Link, "patchShared" | "sharedState" | "stampAt">;
+  rocks: Pick<Rocks, "openRing"> & { terrain: Pick<Rocks["terrain"], "clear"> };
+  ai: Pick<EnemyAi, "rush"> & {
+    track: (ship: Quarry, now: number) => Way;
+  };
   /** One kind out of `kinds`, by how likely each is at this danger. */
   roll: (kinds: readonly EnemyKind[], danger: number) => EnemyKind | null;
 }
@@ -57,15 +59,20 @@ export const freshEnemy = (kind: EnemyKind, at: Vec, angle: number, tSec: number
  * mark the side it comes from, and a promoted host calls none twice.
  */
 export class Swarms {
-  private readonly world: SharedState;
+  private readonly world: SwarmsDeps["world"];
 
-  private readonly link: Link;
+  private readonly link: SwarmsDeps["link"];
 
-  private readonly rocks: Rocks;
+  private readonly rocks: SwarmsDeps["rocks"];
 
-  private readonly ai: EnemyAi;
+  private readonly ai: SwarmsDeps["ai"];
 
   private readonly roll: SwarmsDeps["roll"];
+
+  private readonly owed = new Set<string>();
+
+  /** A swarm is due and the arena is too full for it: let nothing else in. */
+  waiting = false;
 
   constructor(deps: SwarmsDeps) {
     this.world = deps.world;
@@ -75,7 +82,8 @@ export class Swarms {
     this.roll = deps.roll;
   }
 
-  /** Send a pack after every ship at full noise. `seen`: elites met so far. */
+  /** Send a pack after every ship that was at full noise and has not gone silent
+   *  since. `seen`: elites met so far. */
   tick(
     now: number,
     tSec: number,
@@ -83,9 +91,23 @@ export class Swarms {
     players: readonly Vec[],
     seen: ReadonlySet<EnemyKind>,
   ) {
+    this.waiting = false;
+
     for (const ship of ships) {
-      if (ship.noise >= 1 && !this.lately(now).has(ship.id)) {
-        this.call(now, tSec, ship, players, seen);
+      if (ship.noise <= 0) {
+        this.owed.delete(ship.id);
+      } else if (ship.noise >= 1 && !this.lately(now).has(ship.id)) {
+        this.owed.add(ship.id);
+      }
+
+      if (!this.owed.has(ship.id)) {
+        continue;
+      }
+
+      if (ENEMY_CAP_MAX - this.world.enemies.length < PACK_MIN) {
+        this.waiting = true;
+      } else if (this.call(now, tSec, ship, players, seen)) {
+        this.owed.delete(ship.id);
       }
     }
   }
@@ -105,31 +127,34 @@ export class Swarms {
     seen: ReadonlySet<EnemyKind>,
   ) {
     const room = ENEMY_CAP_MAX - this.world.enemies.length;
-    const gate = room > 0 ? this.gate(ship, players) : null;
+    const way = this.ai.track(ship, now);
+    const gate = this.gate(ship, players, way);
 
     if (!gate) {
-      return;
+      return false;
     }
 
-    this.record(now, ship.id, this.sideOf(gate, ship));
+    this.record(now, ship.id, this.sideOf(gate, ship, way));
 
     for (const kind of this.kinds(tSec, seen).slice(0, room)) {
       const at = this.rocks.openRing(gate, 0, SPREAD, ENEMY_SPECS[kind].hitRadius, rand, 10);
       const { x, y } = at ?? gate;
       const e = freshEnemy(kind, { x, y }, Math.atan2(ship.y - y, ship.x - x), tSec);
       this.world.enemies.push(e);
-      this.ai.rush(e.id, now);
+      this.ai.rush(e.id, ship.id, now);
     }
+
+    return true;
   }
 
-  private gate(ship: Vec, players: readonly Vec[]) {
+  private gate(ship: Vec, players: readonly Vec[], way: Way) {
     let walledOff: Vec | null = null;
 
     for (let i = 0; i < GATE_TRIES; i += 1) {
       const p = this.rocks.openRing(ship, GATE_MIN, GATE_MAX, 26, rand, 6);
 
       if (p && players.every((q) => Math.hypot(q.x - p.x, q.y - p.y) >= BYSTANDER_CLEAR)) {
-        if (this.ai.flow.reaches(p.x, p.y)) {
+        if (way.reaches(p.x, p.y)) {
           return p;
         }
 
@@ -140,11 +165,11 @@ export class Swarms {
     return walledOff;
   }
 
-  private sideOf(gate: Vec, ship: Vec) {
+  private sideOf(gate: Vec, ship: Vec, track: Way) {
     let { x, y } = gate;
 
     for (let i = 0; i < TRACE_STEPS && Math.hypot(ship.x - x, ship.y - y) > TRACE_TO; i += 1) {
-      const way = this.rocks.terrain.clear({ x, y }, ship) ? null : this.ai.flow.heading(x, y);
+      const way = this.rocks.terrain.clear({ x, y }, ship) ? null : track.heading(x, y);
 
       if (!way) {
         break;
