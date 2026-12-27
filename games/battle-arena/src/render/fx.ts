@@ -578,7 +578,12 @@ export class Fx {
       }
 
       case "heal": {
-        this.fountain(e.x, e.y, 10, 0x6b_ff_8e);
+        this.fountain(e.x, e.y, 10, 0x5c_e0_5c);
+
+        if (e.amount >= SMALL_HEAL) {
+          this.swirls.rise(e.x, e.y, 0x5c_e0_5c, 2.8, 0.9, 0.7);
+        }
+
         this.healNumber(e);
         break;
       }
@@ -611,7 +616,8 @@ export class Fx {
       }
 
       case "coinGrab": {
-        this.fountain(e.x, e.y, 14, 0xff_d2_4a);
+        this.fountain(e.x, e.y, 14, 0xff_c8_2c);
+        this.star(e.x, 1.4, e.y, 1.8, 0xff_c8_2c, { life: 0.22, spikes: 8 });
         this.numbers.add(e.gold, e.x, e.y, "gold", this.nowMs, "");
         this.view.addTrauma(0.12);
         this.audio.coin();
@@ -997,8 +1003,9 @@ export class Fx {
   }
 
   private deathFx(e: FxOf<"death">) {
-    this.star(e.x, 1.1, e.y, 2.4, 0xff_8a_6a, { life: 0.24, spikes: 12 });
-    this.poof(e.x, 0.9, e.y, 13, { priority: "major", size: 1.7, speed: 4.4 });
+    this.star(e.x, 1.1, e.y, 3.1, 0xff_6a_4a, { life: 0.24, spikes: 12 });
+    this.poof(e.x, 0.9, e.y, 11, { priority: "major", size: 2.5, speed: 4.6 });
+    this.wave(e.x, e.y, 2.6, 10, CLOUD);
     this.burst(e.x, 1, e.y, 10, 0xff_f0_d0, 6, 0.6, "major");
 
     if (e.by !== "" && e.by === this.localOwnerId) {
