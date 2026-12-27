@@ -1,4 +1,4 @@
-import { PATHS, TREES, TIER_MAX, buildName, packSkills, pathDepth } from "../shared/upgrades.ts";
+import { TREES, TIER_MAX, depthOf, limbTaken, packSkills, treeOf } from "../shared/upgrades.ts";
 import type { Skills } from "../shared/upgrades.ts";
 import type { WeaponMasteryState } from "../shared/weapon-mastery.ts";
 import { hexCss } from "./tint.ts";
@@ -87,15 +87,13 @@ export class FlightHud {
     }
 
     this.built = packed;
-    build.replaceChildren(
-      ...PATHS.filter((path) => pathDepth(skills, path) > 0).map((path) => {
-        const el = document.createElement("span");
-        el.textContent = `${buildName(skills, path)} ${pathDepth(skills, path)}/${TIER_MAX}`;
-        el.style.color = hexCss(TREES[path].tint);
+    const path = treeOf(skills);
 
-        return el;
-      }),
-    );
+    if (path) {
+      const name = limbTaken(skills)?.name ?? TREES[path].name;
+      build.textContent = `${name} ${depthOf(skills)}/${TIER_MAX}`;
+      build.style.color = hexCss(TREES[path].tint);
+    }
   }
 
   reset() {

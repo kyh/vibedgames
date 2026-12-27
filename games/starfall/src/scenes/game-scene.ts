@@ -95,7 +95,7 @@ const MULTIPLAYER_HOST = import.meta.env.DEV
   ? "http://localhost:8787"
   : "https://party.vibedgames.com";
 
-const ROOM_DEFAULT = "starfall-arena-v13";
+const ROOM_DEFAULT = "starfall-arena-v14";
 
 const ROOM_PARAM = import.meta.env.DEV ? new URLSearchParams(location.search).get("room") : null;
 const ROOM = ROOM_PARAM === null || ROOM_PARAM === "" ? ROOM_DEFAULT : ROOM_PARAM;

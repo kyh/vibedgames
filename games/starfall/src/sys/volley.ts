@@ -14,7 +14,7 @@ import {
 import type { Vec, Weapon } from "../shared/constants.ts";
 import type { Guns } from "../shared/guns.ts";
 import { mulberry32 } from "../shared/rng.ts";
-import { TREES } from "../shared/upgrades.ts";
+import { PLATE_TINT, TREES } from "../shared/upgrades.ts";
 import { newBeam } from "./beam.ts";
 import type { Beam, TargetRef } from "./beam.ts";
 import { DEG } from "./geometry.ts";
@@ -94,7 +94,7 @@ export const QUAKE_WEAPON: Weapon = {
   power: 0.45,
   sfx: "nova",
   speed: 0,
-  tint: TREES.tank.tint,
+  tint: PLATE_TINT,
 };
 
 /** PLASMA CONE per-shot tint gradient endpoints (hot pink -> orange). */
@@ -125,7 +125,9 @@ const pellets = (
   for (let i = 0; i < n; i += 1) {
     const spread = n > 1 ? -weapon.spreadDeg / 2 + (weapon.spreadDeg * i) / (n - 1) : 0;
     const jitter = (roll() * 2 - 1) * weapon.jitterDeg;
-    const b = newBeam(origin, aim + (spread + jitter) * DEG, weapon, now);
+    const side = (i - (n - 1) / 2) * weapon.abreast;
+    const from = { x: origin.x - Math.sin(aim) * side, y: origin.y + Math.cos(aim) * side };
+    const b = newBeam(from, aim + (spread + jitter) * DEG, weapon, now);
     b.target = weapon.homing ? lock : null;
     out.push(b);
   }

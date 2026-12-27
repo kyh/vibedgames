@@ -18,12 +18,12 @@ import type { PlayerNetState, SharedState, Vec } from "../shared/constants.ts";
 import { gunsOf, ownGun, scalePickup } from "../shared/guns.ts";
 import { HOLD_KIND_MAX, ORE_IRON, ORE_LUMEN, ORE_SPECS, holdTotal } from "../shared/ore.ts";
 import { rand } from "../shared/rng.ts";
-import { buySkill, digOf, oreYield, scoopReach, spillHold } from "../shared/upgrades.ts";
+import { PATHS, buySkill, digOf, oreYield, spillHold } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { TargetRef } from "../sys/beam.ts";
 import { REFINE_EVERY, knockLoose } from "../sys/cargo.ts";
 import { flyShip } from "../sys/flight.ts";
-import { FRENZY_MS, QUAKE_GAP_MS, STOLEN_IRON } from "../sys/perks.ts";
+import { QUAKE_GAP_MS, STOLEN_IRON, breakCover, reachNow, thrillOf } from "../sys/perks.ts";
 import { itemClaimKey, shardClaimKey } from "../sys/pickups.ts";
 import { MEND_PER_ORE, SIPHON_HEAL } from "../sys/progression.ts";
 import type { Rocks } from "../sys/rocks.ts";
@@ -241,10 +241,7 @@ export class RivalCrew {
     const count = (path: Rival["nature"]["path"]) =>
       [...this.rivals.values()].filter((r) => r.nature.path === path).length;
 
-    const paths = (["gunner", "miner", "tank", "raider"] as const).map((path) => ({
-      n: count(path) + rand(),
-      path,
-    }));
+    const paths = PATHS.map((path) => ({ n: count(path) + rand(), path }));
 
     return paths.toSorted((a, b) => a.n - b.n)[0]?.path ?? "gunner";
   }
@@ -288,6 +285,7 @@ export class RivalCrew {
     pilot.spawned = true;
     pilot.respawnAt = 0;
     pilot.foughtAt = 0;
+    pilot.hiddenUntil = 0;
     pilot.specialBase = null;
     pilot.invulnUntil = now + INVULNERABLE_MS;
     refit(r);
@@ -426,8 +424,8 @@ export class RivalCrew {
       return;
     }
 
-    const { shipX, shipY, skills } = r.pilot;
-    const reach = scoopReach(skills);
+    const { shipX, shipY } = r.pilot;
+    const reach = reachNow(r.pilot);
     const near = (p: Vec, by = reach) => Math.hypot(p.x - shipX, p.y - shipY) <= by;
 
     for (const piece of this.rocks.terrain.looseNear(shipX, shipY, reach)) {
@@ -691,7 +689,7 @@ export class RivalCrew {
       return;
     }
 
-    const { alive, boosts, skills } = r.pilot;
+    const { alive, skills } = r.pilot;
     r.score += points;
 
     if (victim.kind === "player" && !isRival(victim.id)) {
@@ -715,10 +713,7 @@ export class RivalCrew {
       bank(r, ORE_IRON, STOLEN_IRON);
     }
 
-    if (skills.has("frenzy") && victim.kind !== "asteroid") {
-      boosts.set("overdrive", now + FRENZY_MS);
-      boosts.set("nitro", now + FRENZY_MS);
-    }
+    thrillOf(r.pilot, victim, now);
   }
 
   private quake(r: Rival, now: number) {
@@ -737,7 +732,7 @@ export class RivalCrew {
     angle: number,
     lock: TargetRef | null = null,
   ) {
-    r.pilot.foughtAt = simNow();
+    breakCover(r.pilot, simNow());
     this.hooks.fire(r, rivalExtra(which, at, angle, this.link.serverNow(), lock));
   }
 }

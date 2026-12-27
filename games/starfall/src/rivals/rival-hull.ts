@@ -22,6 +22,7 @@ import type { ShieldModNetState, Vec } from "../shared/constants.ts";
 import { regenWait, shieldMax, shieldRegen } from "../shared/upgrades.ts";
 import type { Pilot } from "../state/pilot.ts";
 import { DEG, wrapAngle } from "../sys/geometry.ts";
+import { gasps } from "../sys/perks.ts";
 
 /** What a hit came to. */
 export type HitResult = "missed" | "drained" | "dead";
@@ -39,6 +40,8 @@ export class RivalHull {
   hurtAt = -Infinity;
 
   private phaseReadyAt = 0;
+
+  private gaspedAt = -Infinity;
 
   private reflectReadyAt = 0;
 
@@ -152,6 +155,10 @@ export class RivalHull {
     const side = wrapAngle(Math.atan2(at.y - pilot.shipY, at.x - pilot.shipX) - pilot.shipAngle);
     const plated = pilot.skills.has("front") && Math.abs(side) <= (BULWARK_CONE_DEG / 2) * DEG;
     this.hp -= plated ? amount * PLATE_FRONT_MULT : amount;
+
+    if (gasps(pilot, this.hp, this.gaspedAt, now)) {
+      this.gaspedAt = now;
+    }
 
     return (this.hp <= 0 ? "dead" : "drained") satisfies HitResult;
   }

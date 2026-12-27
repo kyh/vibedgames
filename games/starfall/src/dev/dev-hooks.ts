@@ -32,11 +32,13 @@ import type { LooseOre, Terrain } from "../shared/terrain.ts";
 import { gunsOf, scalePickup } from "../shared/guns.ts";
 import type { Rival } from "../rivals/rival.ts";
 import type { Skill } from "../shared/upgrades.ts";
+import { isVeiled } from "../sys/perks.ts";
 
 /** Diag snapshot surfaced to headless reviewers via `__starfall.summary()`. */
 export interface StarfallSummary {
   alive: boolean;
   skills: Skill[];
+  veiled: boolean;
   hold: Partial<Record<string, number>>;
   runPoints: number;
   streak: number;
@@ -421,6 +423,7 @@ export const installDevHooks = (scene: SceneInternals) => {
       shieldHp: Math.round(scene.shield.shieldHp * 10) / 10,
       streak: scene.progress.streak,
       skills: [...scene.pilot.skills],
+      veiled: isVeiled(scene.pilot, simNow()),
       weapon: scene.pilot.weapon.name,
       weaponUntil: scene.pilot.weaponUntil,
       windup: scene.weapons.windupFrac(),

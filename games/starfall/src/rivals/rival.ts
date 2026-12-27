@@ -73,8 +73,10 @@ export interface Rival {
   readonly mind: Mind;
   score: number;
   shootIn: number;
-  /** Fire held for this long, for OVERCHARGE. */
+  /** The trigger has been down this long (HAILSTORM). */
   heldMs: number;
+  /** Fire held back for this long (OVERCHARGE). */
+  savedMs: number;
   craterAt: number;
   quakeAt: number;
   knockedAt: number;
@@ -126,6 +128,7 @@ export const newRival = (id: string, now: number) => {
     nature: natureOf(id),
     pilot,
     quakeAt: 0,
+    savedMs: 0,
     score: 0,
     shootIn: 0,
     smelted: 0,

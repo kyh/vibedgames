@@ -1,11 +1,10 @@
 import { rand } from "../shared/rng.ts";
-import { PATHS, SKILL_IDS, TREES, placeOf } from "../shared/upgrades.ts";
-import type { Path, Skill } from "../shared/upgrades.ts";
+import { PATHS, ROUTES, routeOf } from "../shared/upgrades.ts";
+import type { Path, Route, Skill } from "../shared/upgrades.ts";
 
 const PREFIX = "rival-";
 const NAME_LEN = 5;
 const LETTERS = "abcdefghjkmnpqrstuvwxyz23456789";
-const EXTRA_ODDS = 0.55;
 
 const COLORS = [
   "hsl(206, 100%, 50%)",
@@ -36,14 +35,14 @@ export const isRival = (id: string | null) => id?.startsWith(PREFIX) === true;
 
 /** A new rival of one path. */
 export const newRivalId = (path: Path) => {
-  const side = rand() < 0.5 ? 0 : 1;
+  const route = Math.floor(rand() * ROUTES.length);
 
   const name = Array.from(
     { length: NAME_LEN },
     () => LETTERS[Math.floor(rand() * LETTERS.length)] ?? "a",
   ).join("");
 
-  return `${PREFIX}${PATHS.indexOf(path)}${side}${name}`;
+  return `${PREFIX}${PATHS.indexOf(path)}${route}${name}`;
 };
 
 const rollOf = (id: string, salt: number) => {
@@ -60,21 +59,20 @@ const rollOf = (id: string, salt: number) => {
 export const rivalColor = (id: string) =>
   COLORS[Math.floor(rollOf(id, 5) * COLORS.length)] ?? COLORS[0];
 
-const NERVE = { gunner: 0.65, miner: 0.2, raider: 0.85, tank: 0.6 } satisfies Record<Path, number>;
+const NERVE = { gunner: 0.65, miner: 0.2, raider: 0.85 } satisfies Record<Path, number>;
+const JUGGERNAUT_NERVE = 0.6;
+
+const nerveOf = (path: Path, route: Route) =>
+  path === "miner" && route >= 2 ? JUGGERNAUT_NERVE : NERVE[path];
 
 export const natureOf = (id: string) => {
   const path = PATHS[Number(id.charAt(PREFIX.length))] ?? PATHS[0];
-  const { branches, trunk } = TREES[path];
-  const branch = branches[id.charAt(PREFIX.length + 1) === "1" ? 1 : 0];
-  const others = SKILL_IDS.filter((s) => placeOf(s).tier === 1 && s !== trunk);
-  const extra = others[Math.floor(rollOf(id, 11) * others.length)];
-  const [first, ...rest] = branch.skills;
-  const second = extra && rollOf(id, 13) < EXTRA_ODDS ? [extra] : [];
+  const route = ROUTES[Number(id.charAt(PREFIX.length + 1))] ?? ROUTES[0];
 
   return {
     aim: 0.35 + rollOf(id, 17) * 0.55,
-    build: [trunk, first, ...second, ...rest],
-    nerve: NERVE[path] * (0.75 + rollOf(id, 19) * 0.5),
+    build: routeOf(path, route),
+    nerve: nerveOf(path, route) * (0.75 + rollOf(id, 19) * 0.5),
     path,
   } satisfies Nature;
 };

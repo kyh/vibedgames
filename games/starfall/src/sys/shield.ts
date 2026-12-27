@@ -68,7 +68,7 @@ import type {
   SharedState,
   Vec,
 } from "../shared/constants.ts";
-import { regenWait, shieldMax, shieldRegen } from "../shared/upgrades.ts";
+import { TREES, regenWait, shieldMax, shieldRegen } from "../shared/upgrades.ts";
 import type { Skill } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
@@ -77,6 +77,7 @@ import type { Beam } from "./beam.ts";
 import type { Cargo } from "./cargo.ts";
 import { bounceOff } from "./flight.ts";
 import { DEG, dist2, segHitsCircle } from "./geometry.ts";
+import { gasps } from "./perks.ts";
 import type { Progression } from "./progression.ts";
 import type { RemoteFire } from "./remote-fire.ts";
 import type { ShooterHits } from "./shooter-hits.ts";
@@ -182,6 +183,8 @@ export class Shield {
   phasedUntil = 0;
 
   phaseReadyAt = 0;
+
+  private gaspedAt = -Infinity;
 
   /** Post-contact-drain immunity vs ALL contact sources (rock = one hit). */
   contactIframeUntil = 0;
@@ -441,12 +444,23 @@ export class Shield {
     }
 
     this.shieldHitFx(now, fromX, fromY, amount);
+    this.gasp(now);
 
     if (!wasLow && this.shieldHp < this.max * SHIELD_LOW_FRACTION) {
       this.trauma.add(0.15);
     }
 
     return "drained";
+  }
+
+  private gasp(now: number) {
+    if (!gasps(this.pilot, this.shieldHp + this.overHp, this.gaspedAt, now)) {
+      return;
+    }
+
+    this.gaspedAt = now;
+    this.fx.vanish(this.pilot.shipX, this.pilot.shipY, TREES.raider.tint);
+    sfx.play("shield_break", { gain: 0.6, priority: "local", rate: 1.5 });
   }
 
   private plateFx() {

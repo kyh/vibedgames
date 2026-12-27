@@ -6,14 +6,16 @@ import {
   SKILLS,
   SKILL_IDS,
   TREES,
-  commits,
-  committedTo,
   costOf,
+  limbOf,
+  needsOf,
   offer,
   packSkills,
-  picksPath,
   placeOf,
   refundOf,
+  shutBy,
+  shutOutBy,
+  treeOf,
 } from "../shared/upgrades.ts";
 import type { Skill, Skills } from "../shared/upgrades.ts";
 import type { Shops } from "../sys/shops.ts";
@@ -22,14 +24,17 @@ import {
   buildTrees,
   cycleOn,
   firstMark,
+  growTrees,
+  markAfter,
   paintTrees,
   shopNode,
-  stepSkill,
+  skillIcon,
 } from "./shop-tree.ts";
 import { hexCss } from "./tint.ts";
+import { stepSkill } from "./tree-shape.ts";
 
 const HINTS = {
-  keys: { buy: "ENTER", move: "1-4, ARROWS OR MOUSE", strip: "X" },
+  keys: { buy: "ENTER", move: "1-3, ARROWS OR MOUSE", strip: "X" },
   pad: { buy: "X", move: "D-PAD", strip: "Y" },
   touch: { buy: "", move: "", strip: "" },
 } as const;
@@ -37,7 +42,7 @@ const HINTS = {
 const CONFIRM_MS = 4000;
 const SETTLE_MS = 800;
 const THINK_MS = 350;
-const RULE = "PAST THE FORK YOU KEEP ONE TREE THIS ROUND";
+const RULE = "ONE TREE A ROUND. AT A FORK, PICK A SIDE.";
 
 type ShopHints = keyof typeof HINTS;
 
@@ -69,33 +74,50 @@ const priced = (kind: number, text: string, enough = true) => {
   return part;
 };
 
-const why = (skills: Skills, hold: Hold, skill: Skill) => {
-  const { needs, path, rival } = placeOf(skill);
-  const other = rival ? SKILLS[rival].name : "";
+const shutsWhat = (skills: Skills, hold: Hold, skill: Skill) => {
+  const [across] = shutBy(skills, hold, skill);
 
+  if (!across) {
+    return "";
+  }
+
+  if (skills.size === 0) {
+    return `PICKS ${TREES[placeOf(skill).path].name} FOR THE ROUND`;
+  }
+
+  const [mine, other] = [limbOf(skill), limbOf(across)];
+
+  return mine && other && mine !== other
+    ? `PICKS ${mine.name}: SHUTS ${other.name}`
+    : `SHUTS ${SKILLS[across].name}: ONE OR THE OTHER`;
+};
+
+const why = (skills: Skills, hold: Hold, skill: Skill) => {
   switch (offer(skills, hold, skill)) {
     case "owned": {
       return "FITTED";
     }
 
     case "needs": {
+      const needs = needsOf(skill);
+
       return `NEEDS ${needs ? SKILLS[needs].name : ""} FIRST`;
     }
 
-    case "otherPath": {
-      return `YOU WENT ${TREES[committedTo(skills) ?? path].name} THIS ROUND`;
+    case "otherTree": {
+      return `YOU GREW ${TREES[treeOf(skills) ?? placeOf(skill).path].name} THIS ROUND`;
     }
 
-    case "otherEnd": {
-      return `YOU TOOK ${other}: ONE OR THE OTHER`;
+    case "otherLimb": {
+      const took = shutOutBy(skills, skill);
+      const limb = took ? limbOf(took) : null;
+      const name = limb === limbOf(skill) && took ? SKILLS[took].name : limb?.name;
+
+      return `YOU TOOK ${name ?? ""}: ONE OR THE OTHER`;
     }
 
     default: {
-      if (picksPath(skills, skill)) {
-        return `PICKS ${TREES[path].name} FOR THE ROUND: OTHER TREES STOP AT THEIR FIRST SKILL`;
-      }
-
-      return rival ? `SHUTS ${other}: ONE OR THE OTHER` : "";
+      return shutsWhat(skills, hold, skill);
     }
   }
 };
@@ -126,9 +148,9 @@ export interface ShopActions {
   strip: () => boolean;
 }
 
-/** The four skill trees, up while I am docked (index.html owns the node and
- *  its look). One skill is marked at a time, and what it does and costs reads
- *  underneath. */
+/** The three skill trees, up while I am docked (index.html owns the node and
+ *  its look). One skill is marked at a time, and a card says what it does and
+ *  costs. */
 export class ShopPanel {
   /** The mouse is on the panel, so it steers nothing. */
   hovered = false;
@@ -141,6 +163,8 @@ export class ShopPanel {
   private readonly status = shopNode("span", "shop-status");
 
   private readonly guide = shopNode("span", "shop-guide");
+
+  private readonly picture = shopNode("div", "shop-picture");
 
   private readonly title = shopNode("div", "shop-title");
 
@@ -155,6 +179,8 @@ export class ShopPanel {
   private readonly stripButton = press("shop-strip", "strip");
 
   private shown = "";
+
+  private grown = "";
 
   private pinned: Skill = "twin";
 
@@ -189,7 +215,7 @@ export class ShopPanel {
     const head = shopNode("div", "shop-head");
     head.append(this.status, shopNode("span", "shop-rule", RULE), this.guide);
     const words = shopNode("div", "shop-words");
-    words.append(this.title, this.does, this.note);
+    words.append(this.picture, this.title, this.does, this.note);
     const till = shopNode("div", "shop-till");
     till.append(this.cost, this.buyButton);
     const info = shopNode("div", "shop-info");
@@ -318,14 +344,13 @@ export class ShopPanel {
 
     const ready = offer(skills, hold, marked) === "ready";
 
-    if (ready && commits(skills, marked) && !this.confirm(marked)) {
+    if (ready && shutBy(skills, hold, marked).length > 0 && !this.confirm(marked)) {
       return;
     }
 
     if (this.actions.buy(marked)) {
       this.boughtAt = now;
-      const next = SKILL_IDS.find((id) => placeOf(id).needs === marked);
-      this.mark(next && placeOf(next).tier > 2 ? next : marked);
+      this.mark(markAfter(marked));
     } else {
       this.refuse();
     }
@@ -391,6 +416,8 @@ export class ShopPanel {
 
     if (key !== this.shown) {
       this.shown = key;
+      root.hidden = false;
+      this.grow(root, size);
       this.status.textContent = guard > 0 ? `SHELTER IN ${guard}` : "SAFE HERE, GUNS OFF";
       this.status.classList.toggle("open", guard > 0);
       this.guide.textContent = HINTS[hints].move;
@@ -398,11 +425,17 @@ export class ShopPanel {
       const armed = this.armed === "strip" ? null : this.armed;
       paintTrees(root, { armed, hold, marked: this.marked, skills });
       this.describe(skills, hold, hints);
-      root.hidden = false;
       this.covers = { bottom: root.offsetTop + root.offsetHeight, top: root.offsetTop };
     }
 
     root.hidden = false;
+  }
+
+  private grow(root: HTMLElement, size: string) {
+    if (size !== this.grown) {
+      this.grown = size;
+      growTrees(root);
+    }
   }
 
   private describe(skills: Skills, hold: Hold, hints: ShopHints) {
@@ -410,9 +443,12 @@ export class ShopPanel {
     const { path } = placeOf(marked);
     const { does, name } = SKILLS[marked];
     const state = offer(skills, hold, marked);
-    const branch = TREES[path].branches.find((b) => b.skills.some((s) => s === marked));
     this.root?.style.setProperty("--mark", hexCss(TREES[path].tint));
-    this.title.replaceChildren(name, shopNode("small", "", branch?.name ?? TREES[path].name));
+    this.title.replaceChildren(
+      name,
+      shopNode("small", "", limbOf(marked)?.name ?? TREES[path].name),
+    );
+    this.picture.replaceChildren(skillIcon(marked));
     this.does.textContent = does;
     this.note.textContent = why(skills, hold, marked);
     this.note.classList.toggle("warn", state === "ready" || state === "short");

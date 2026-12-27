@@ -12,6 +12,7 @@ import {
   isSkill,
   offer,
   packSkills,
+  TIER_MAX,
   stripSkills,
   unpackSkills,
 } from "../src/shared/upgrades.ts";
@@ -644,31 +645,31 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
   ]);
 
   const state = (skill: Skill) => offer(ship, purse, skill);
-  assert.deepEqual(buyable(ship, purse), ["twin", "tractor", "plating", "burner"]);
+  assert.deepEqual(buyable(ship, purse), ["twin", "tractor", "burner"]);
   assert.equal(state("pierce"), "needs");
-  assert.ok(buySkill(ship, purse, "twin") && buySkill(ship, purse, "burner"));
+  assert.ok(buySkill(ship, purse, "twin") && buySkill(ship, purse, "front"));
+  assert.equal(state("burner"), "otherTree", "the first skill picks the tree");
   assert.ok(buySkill(ship, purse, "tail"));
-  assert.equal(state("stash"), "otherPath", "a second skill picks the path");
-  assert.equal(state("plating"), "ready", "every trunk stays open");
+  assert.equal(state("pierce"), "otherLimb", "one limb per ship");
+  assert.equal(state("seek"), "otherLimb", "and nothing further up the other");
   assert.ok(
-    ["bounce", "shrapnel", "pierce", "charge"].every(
-      (id) => isSkill(id) && buySkill(ship, purse, id),
-    ),
+    ["bounce", "drone", "shrapnel"].every((id) => isSkill(id) && buySkill(ship, purse, id)),
   );
-  assert.equal(state("seek"), "otherEnd", "one end per ship");
+  assert.equal(state("hail"), "otherLimb", "one end per ship");
+  assert.equal(ship.size, TIER_MAX, "a tree is climbed end to end");
   assert.deepEqual(unpackSkills(packSkills(ship)), new Set(SKILL_IDS.filter((id) => ship.has(id))));
-  const fitted = gunsOf(ship, true);
+  const fitted = gunsOf(ship, "charged");
   assert.deepEqual(unpackGuns(packGuns(fitted)), fitted);
   const iron = purse.get(ORE_IRON) ?? 0;
   stripSkills(ship, purse);
   assert.equal(ship.size, 0);
   assert.equal(purse.get(ORE_IRON), iron + Math.floor((900 - iron) / 2));
-  console.log("PASS skills: one path past its fork, one end, half back on a strip");
+  console.log("PASS skills: one tree, one side of each fork, half back on a strip");
 
   const scatter = WEAPONS_SPECIAL.find((w) => w.name === "SCATTER");
   assert.ok(scatter);
 
-  const guns = gunsOf(downTree("gunner", 3), true);
+  const guns = gunsOf(downTree("gunner", 6), "charged");
 
   const sent: FireSpec = {
     angle: 0.7,

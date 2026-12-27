@@ -3,8 +3,8 @@ import { HOLD_KIND_MAX, ORE_CORE, ORE_IRON, ORE_LUMEN } from "./ore.ts";
 import type { Hold } from "./ore.ts";
 import { ORE_SCOOP_R } from "./terrain.ts";
 
-/** The four ways to build a ship, in the order the shop lists them. */
-export const PATHS = ["gunner", "miner", "tank", "raider"] as const;
+/** The three ways to build a ship, in the order the shop lists them. */
+export const PATHS = ["gunner", "miner", "raider"] as const;
 
 export type Path = (typeof PATHS)[number];
 
@@ -16,12 +16,17 @@ interface SkillSpec {
   does: string;
 }
 
-/** Every skill. The order is the wire's (packSkills): add new ones at the end. */
+/** Every skill. The order is the wire's (packSkills). */
 export const SKILLS = {
   twin: {
     brief: "Two shots at once",
     does: "Fire two shots at once. Every GUNNER skill also makes the guns you pick up hit harder.",
     name: "TWIN GUNS",
+  },
+  front: {
+    brief: "Halves hits ahead",
+    does: "Block half of whatever hits you from ahead.",
+    name: "FRONT PLATE",
   },
   pierce: {
     brief: "Shots go through",
@@ -33,10 +38,20 @@ export const SKILLS = {
     does: "Hold your fire for 1 second and your gun's next volley hits up to 4x as hard, rock included.",
     name: "OVERCHARGE",
   },
+  long: {
+    brief: "Hits harder afar",
+    does: "Hit far targets 1.6x as hard, with much faster shots.",
+    name: "LONGSHOT",
+  },
   seek: {
-    brief: "3 guns, shots home",
-    does: "Steer every shot into your target, and add a third gun.",
+    brief: "Shots chase",
+    does: "Every shot steers itself into your target.",
     name: "LOCK-ON",
+  },
+  warhead: {
+    brief: "4x shots explode",
+    does: "Blow up everything around wherever an OVERCHARGE volley lands.",
+    name: "WARHEAD",
   },
   tail: {
     brief: "Fires backward too",
@@ -48,15 +63,30 @@ export const SKILLS = {
     does: "Bounce your gun's shots off rock and into the next target.",
     name: "RICOCHET",
   },
+  drone: {
+    brief: "Fights beside you",
+    does: "Launch a drone that fires and digs beside you.",
+    name: "DRONE",
+  },
   shrapnel: {
     brief: "3 guns, kills burst",
     does: "Burst what you destroy into more shots, and those can chain. Adds a third gun.",
     name: "SHRAPNEL",
   },
+  hail: {
+    brief: "Fires ever faster",
+    does: "Keep the trigger down and any gun speeds up, to 1.7x in 2 seconds.",
+    name: "HAILSTORM",
+  },
   tractor: {
     brief: "Pulls ore, digs 2x",
     does: "Pull ore in from afar, and dig twice as fast.",
     name: "TRACTOR",
+  },
+  mend: {
+    brief: "Ore mends shield",
+    does: "Mend your shield with every piece of ore you scoop.",
+    name: "PATCHWORK",
   },
   bore: { brief: "Drills through rock", does: "Drill your shots on through rock.", name: "BORER" },
   refine: {
@@ -64,35 +94,30 @@ export const SKILLS = {
     does: "Turn every third piece of iron you dig into lumen, without leaving the safe middle.",
     name: "REFINERY",
   },
+  wide: {
+    brief: "Huge cuts",
+    does: "Carve cuts nearly twice as wide as a bare ship.",
+    name: "WIDE BIT",
+  },
   lode: {
-    brief: "Huge cuts, 2x ore",
-    does: "Carve huge cuts, and get two pieces for every one.",
+    brief: "Digs up 2x ore",
+    does: "Get two pieces for every piece of ore you dig.",
     name: "MOTHERLODE",
-  },
-  drone: {
-    brief: "Fights beside you",
-    does: "Launch a drone that fires and digs beside you.",
-    name: "DRONE",
-  },
-  mend: {
-    brief: "Ore mends shield",
-    does: "Mend your shield with every piece of ore you scoop.",
-    name: "PATCHWORK",
   },
   crater: {
     brief: "Lobs big charges",
     does: "Lob a charge every 3 seconds you fire. It craters rock and ships alike.",
     name: "DEMOLITION",
   },
-  plating: {
-    brief: "Shield 140",
-    does: "Soak up more: shield 140, back up sooner.",
-    name: "HEAVY SHIELD",
-  },
   ram: {
     brief: "Ramming hurts them",
     does: "Ram anything at speed. They take the damage, you take a scratch.",
     name: "RAM",
+  },
+  plating: {
+    brief: "Shield 140",
+    does: "Soak up more: shield 140, back up sooner.",
+    name: "HEAVY SHIELD",
   },
   breach: {
     brief: "Fly through rock",
@@ -103,16 +128,6 @@ export const SKILLS = {
     brief: "Shield 200, blasts",
     does: "Shield 200. Set off a blast with every ram.",
     name: "SHOCKWAVE",
-  },
-  front: {
-    brief: "Halves hits ahead",
-    does: "Block half of whatever hits you from ahead.",
-    name: "FRONT PLATE",
-  },
-  drain: {
-    brief: "Kills fill shield",
-    does: "Drain every kill: 18 shield back, 40 from a pilot.",
-    name: "LEECH",
   },
   reflect: {
     brief: "Throws shots back",
@@ -139,6 +154,21 @@ export const SKILLS = {
     does: "Slip through a heavy hit unharmed, every 8 seconds.",
     name: "PHASE",
   },
+  ambush: {
+    brief: "First shot hits 3x",
+    does: "Open fire while cloaked, and that first shot hits 3x as hard.",
+    name: "AMBUSH",
+  },
+  phantom: {
+    brief: "Kills hide you",
+    does: "Vanish again with every kill, ready to ambush the next one.",
+    name: "PHANTOM",
+  },
+  gasp: {
+    brief: "Hurt? Vanish, bolt",
+    does: "Vanish and bolt for 3 seconds when your shield runs low, every 20 seconds.",
+    name: "LAST GASP",
+  },
   hunt: {
     brief: "Arrows to the rich",
     does: "Track loaded rivals, and core in the rock, with arrows.",
@@ -149,10 +179,20 @@ export const SKILLS = {
     does: "Knock ore out of rivals you hit, and iron out of enemies you kill.",
     name: "PLUNDER",
   },
+  drain: {
+    brief: "Kills fill shield",
+    does: "Drain every kill: 18 shield back, 40 from a pilot.",
+    name: "LEECH",
+  },
   frenzy: {
     brief: "Kills speed you up",
     does: "Go wild on a kill: fire and fly faster for 5 seconds.",
     name: "FRENZY",
+  },
+  sweep: {
+    brief: "Kills pull ore in",
+    does: "Pull in all the ore around you for 4 seconds after a kill.",
+    name: "CLEAN SWEEP",
   },
 } satisfies Record<string, SkillSpec>;
 
@@ -165,12 +205,14 @@ export const isSkill = (key: string): key is Skill => key in SKILLS;
 
 export const SKILL_IDS = Object.keys(SKILLS).filter(isSkill);
 
-interface Branch {
+interface Limb {
   name: string;
   /** How it plays, in a few words. */
   pitch: string;
-  /** From the fork to the end of the branch. */
+  /** From the fork to the crown. */
   skills: readonly [Skill, Skill, Skill];
+  /** How it ends: a ship gets one of the two. */
+  crown: readonly [Skill, Skill];
 }
 
 interface Tree {
@@ -178,89 +220,116 @@ interface Tree {
   tint: number;
   /** Who it is for, in one line. */
   about: string;
-  trunk: Skill;
-  branches: readonly [Branch, Branch];
+  trunk: readonly [Skill, Skill];
+  limbs: readonly [Limb, Limb];
 }
 
-/** One tree per path: a first skill open to every ship, then a fork. */
+/** One tree per path: a trunk, a fork into two limbs, and a last choice at the
+ *  end of each. */
 export const TREES = {
   gunner: {
     about: "Win fights with your own gun",
-    branches: [
-      { name: "MARKSMAN", pitch: "Few shots, all big", skills: ["pierce", "charge", "seek"] },
-      { name: "STORM", pitch: "Shots everywhere", skills: ["tail", "bounce", "shrapnel"] },
+    limbs: [
+      {
+        crown: ["seek", "warhead"],
+        name: "MARKSMAN",
+        pitch: "Few shots, all big",
+        skills: ["pierce", "charge", "long"],
+      },
+      {
+        crown: ["shrapnel", "hail"],
+        name: "STORM",
+        pitch: "Shots everywhere",
+        skills: ["tail", "bounce", "drone"],
+      },
     ],
     name: "GUNNER",
     tint: 0xff_d0_8a,
-    trunk: "twin",
+    trunk: ["twin", "front"],
   },
   miner: {
     about: "Strip the rock, get rich",
-    branches: [
-      { name: "EXCAVATOR", pitch: "Dig deep, get rich", skills: ["bore", "refine", "lode"] },
-      { name: "DEMOLISHER", pitch: "Dig while you fight", skills: ["drone", "mend", "crater"] },
+    limbs: [
+      {
+        crown: ["lode", "crater"],
+        name: "EXCAVATOR",
+        pitch: "Dig deep, get rich",
+        skills: ["bore", "refine", "wide"],
+      },
+      {
+        crown: ["quake", "reflect"],
+        name: "JUGGERNAUT",
+        pitch: "Crash through it all",
+        skills: ["ram", "plating", "breach"],
+      },
     ],
     name: "MINER",
     tint: 0x7f_e3_ff,
-    trunk: "tractor",
-  },
-  tank: {
-    about: "Outlast everyone",
-    branches: [
-      { name: "JUGGERNAUT", pitch: "Crash into them", skills: ["ram", "breach", "quake"] },
-      { name: "FORTRESS", pitch: "Let them hit you", skills: ["front", "drain", "reflect"] },
-    ],
-    name: "TANK",
-    tint: 0x8f_b4_ff,
-    trunk: "plating",
+    trunk: ["tractor", "mend"],
   },
   raider: {
     about: "Live off their digging",
-    branches: [
-      { name: "GHOST", pitch: "Get home unseen", skills: ["stash", "cloak", "slip"] },
-      { name: "PIRATE", pitch: "Rob the rich", skills: ["hunt", "steal", "frenzy"] },
+    limbs: [
+      {
+        crown: ["phantom", "gasp"],
+        name: "GHOST",
+        pitch: "Strike unseen",
+        skills: ["cloak", "slip", "ambush"],
+      },
+      {
+        crown: ["frenzy", "sweep"],
+        name: "PIRATE",
+        pitch: "Rob the rich",
+        skills: ["hunt", "steal", "drain"],
+      },
     ],
     name: "RAIDER",
     tint: 0xd8_a6_ff,
-    trunk: "burner",
+    trunk: ["burner", "stash"],
   },
 } satisfies Record<Path, Tree>;
 
-/** Steps from the trunk to the end of a branch. */
-export const TIER_MAX = 4;
+/** What JUGGERNAUT adds to a miner's hull is drawn in, and its blasts. */
+export const PLATE_TINT = 0x8f_b4_ff;
 
-const COMMIT_TIER = 2;
+/** Ways through a tree: a limb, then one of its two ends. */
+export const ROUTES = [0, 1, 2, 3] as const;
+
+export type Route = (typeof ROUTES)[number];
+
+/** Every skill on one way through a tree, root first. */
+export const routeOf = (path: Path, route: Route) => {
+  const { limbs, trunk } = TREES[path];
+  const limb = limbs[route < 2 ? 0 : 1];
+
+  return [...trunk, ...limb.skills, limb.crown[route % 2 === 0 ? 0 : 1]] as const;
+};
+
+/** Steps from the root to the end of a limb. */
+export const TIER_MAX = 6;
+
+const TRUNK = 2;
 
 /** Where a skill sits. */
 export interface Place {
   path: Path;
-  /** 1 (the trunk) to TIER_MAX (the end of a branch). */
+  /** 1 (the root) to TIER_MAX (the end of a limb). */
   tier: number;
-  /** The skill before it; null for a trunk. */
-  needs: Skill | null;
-  /** The end of the tree's other branch: a ship gets one of the two. */
-  rival: Skill | null;
+  /** The way through the tree it is on; the first of them where several share it. */
+  route: Route;
+  /** Everything to buy before it, root first. */
+  line: readonly Skill[];
 }
 
-const placeTree = (path: Path) => {
-  const { branches, trunk } = TREES[path];
-  const out: [Skill, Place][] = [[trunk, { needs: null, path, rival: null, tier: 1 }]];
-
-  for (const [side, branch] of branches.entries()) {
-    let needs: Skill = trunk;
-
-    for (const [i, skill] of branch.skills.entries()) {
-      const tier = i + COMMIT_TIER;
-      const other = branches[1 - side]?.skills.at(-1) ?? null;
-      out.push([skill, { needs, path, rival: tier === TIER_MAX ? other : null, tier }]);
-      needs = skill;
-    }
-  }
-
-  return out;
-};
-
-const PLACES: ReadonlyMap<Skill, Place> = new Map(PATHS.flatMap((path) => placeTree(path)));
+const PLACES: ReadonlyMap<Skill, Place> = new Map(
+  PATHS.flatMap((path) =>
+    ROUTES.toReversed().flatMap((route) =>
+      routeOf(path, route).map(
+        (skill, i, all) => [skill, { line: all.slice(0, i), path, route, tier: i + 1 }] as const,
+      ),
+    ),
+  ),
+);
 
 export const placeOf = (skill: Skill) => {
   const place = PLACES.get(skill);
@@ -272,17 +341,35 @@ export const placeOf = (skill: Skill) => {
   return place;
 };
 
+/** The skill to buy right before this one; null at a root. */
+export const needsOf = (skill: Skill) => placeOf(skill).line.at(-1) ?? null;
+
+/** The limb a skill is on; null on a trunk. */
+export const limbOf = (skill: Skill) => {
+  const { path, route, tier } = placeOf(skill);
+
+  return tier > TRUNK ? TREES[path].limbs[route < 2 ? 0 : 1] : null;
+};
+
 type Cost = readonly (readonly [kind: number, count: number])[];
 
 const COSTS: readonly Cost[] = [
-  [[ORE_IRON, 30]],
-  [[ORE_IRON, 45]],
+  [[ORE_IRON, 25]],
+  [[ORE_IRON, 35]],
   [
-    [ORE_IRON, 45],
-    [ORE_LUMEN, 30],
+    [ORE_IRON, 40],
+    [ORE_LUMEN, 10],
   ],
   [
-    [ORE_LUMEN, 60],
+    [ORE_IRON, 40],
+    [ORE_LUMEN, 25],
+  ],
+  [
+    [ORE_LUMEN, 45],
+    [ORE_CORE, 10],
+  ],
+  [
+    [ORE_LUMEN, 55],
     [ORE_CORE, 30],
   ],
 ];
@@ -294,65 +381,57 @@ export const costOf = (skill: Skill) => COSTS[placeOf(skill).tier - 1] ?? FREE;
 /** The first skill any ship can buy costs this much iron. */
 export const FIRST_COST = COSTS[0]?.[0]?.[1] ?? 0;
 
-/** The path this ship has gone down past a fork, or null. */
-export const committedTo = (skills: Skills) => {
-  for (const skill of skills) {
-    const { path, tier } = placeOf(skill);
+/** The tree this ship grows this round, or null before its first skill. */
+export const treeOf = (skills: Skills) => {
+  const [first] = skills;
 
-    if (tier >= COMMIT_TIER) {
-      return path;
+  return first ? placeOf(first).path : null;
+};
+
+/** How far up its tree the ship is, 0 to TIER_MAX. */
+export const depthOf = (skills: Skills) => {
+  let depth = 0;
+
+  for (const skill of skills) {
+    depth = Math.max(depth, placeOf(skill).tier);
+  }
+
+  return depth;
+};
+
+/** The limb this ship took at the fork, or null. */
+export const limbTaken = (skills: Skills) => {
+  for (const skill of skills) {
+    const limb = limbOf(skill);
+
+    if (limb) {
+      return limb;
     }
   }
 
   return null;
 };
 
-/** Buying this one would pick the ship's path for the round. */
-export const picksPath = (skills: Skills, skill: Skill) =>
-  placeOf(skill).tier >= COMMIT_TIER && committedTo(skills) === null;
-
-/** How far down a path the ship is, 0 to TIER_MAX. */
-export const pathDepth = (skills: Skills, path: Path) => {
-  let depth = 0;
-
-  for (const skill of skills) {
-    const place = placeOf(skill);
-
-    if (place.path === path) {
-      depth = Math.max(depth, place.tier);
-    }
-  }
-
-  return depth;
-};
-
-/** A path as the HUD writes it: the branch it went furthest down, once it has. */
-export const buildName = (skills: Skills, path: Path) => {
-  const tree = TREES[path];
-  const depth = pathDepth(skills, path);
-
-  if (depth < COMMIT_TIER) {
-    return tree.name;
-  }
-
-  const branch = tree.branches.find((b) =>
-    skills.has(b.skills[depth - COMMIT_TIER] ?? b.skills[0]),
-  );
-
-  return branch?.name ?? tree.name;
-};
-
-/** The first `depth` skills down one side of a tree. */
-export const downTree = (path: Path, depth: number, side: 0 | 1 = 0) => {
-  const { branches, trunk } = TREES[path];
-
-  return new Set<Skill>([trunk, ...branches[side].skills].slice(0, depth));
-};
+/** The first `depth` skills on one way through a tree. */
+export const downTree = (path: Path, depth: number, route: Route = 0) =>
+  new Set<Skill>(routeOf(path, route).slice(0, depth));
 
 export const canPay = (hold: Hold, cost: Cost) =>
   cost.every(([kind, count]) => (hold.get(kind) ?? 0) >= count);
 
-export type Offer = "owned" | "ready" | "short" | "needs" | "otherPath" | "otherEnd";
+export type Offer = "owned" | "ready" | "short" | "needs" | "otherTree" | "otherLimb";
+
+/** The skill this ship owns that shuts another one on the same tree: the first
+ *  one it took on the other side of a fork. */
+export const shutOutBy = (skills: Skills, skill: Skill) => {
+  const { line } = placeOf(skill);
+
+  const across = [...skills].filter(
+    (own) => own !== skill && !line.includes(own) && !placeOf(own).line.includes(skill),
+  );
+
+  return across.toSorted((a, b) => placeOf(a).tier - placeOf(b).tier)[0] ?? null;
+};
 
 /** Whether a skill can be bought right now, and if not, why. */
 export const offer: (skills: Skills, hold: Hold, skill: Skill) => Offer = (skills, hold, skill) => {
@@ -360,34 +439,30 @@ export const offer: (skills: Skills, hold: Hold, skill: Skill) => Offer = (skill
     return "owned";
   }
 
-  const { needs, path, rival, tier } = placeOf(skill);
-  const picked = committedTo(skills);
+  const { line, path } = placeOf(skill);
+  const tree = treeOf(skills);
 
-  if (tier >= COMMIT_TIER && picked !== null && picked !== path) {
-    return "otherPath";
+  if (tree !== null && tree !== path) {
+    return "otherTree";
   }
 
-  if (rival !== null && skills.has(rival)) {
-    return "otherEnd";
+  if (shutOutBy(skills, skill)) {
+    return "otherLimb";
   }
 
-  if (needs !== null && !skills.has(needs)) {
+  if (line.some((need) => !skills.has(need))) {
     return "needs";
   }
 
   return canPay(hold, costOf(skill)) ? "ready" : "short";
 };
 
-/** Buying this one shuts something else for the round. */
-export const commits = (skills: Skills, skill: Skill) =>
-  picksPath(skills, skill) || placeOf(skill).rival !== null;
-
 /** What buying this one shuts for the round. */
 export const shutBy = (skills: Skills, hold: Hold, skill: Skill) => {
   const after = new Set<Skill>([...skills, skill]);
 
   const shut = (owned: Skills, id: Skill) =>
-    ["otherEnd", "otherPath"].includes(offer(owned, hold, id));
+    ["otherLimb", "otherTree"].includes(offer(owned, hold, id));
 
   return SKILL_IDS.filter((id) => shut(after, id) && !shut(skills, id));
 };
@@ -508,14 +583,14 @@ interface Dig {
 
 const DIG_BARE: Dig = { power: 1, width: 1 };
 const DIG_TRACTOR: Dig = { power: 1.5, width: 1.4 };
-const DIG_LODE: Dig = { power: 1.9, width: 1.8 };
+const DIG_WIDE: Dig = { power: 1.9, width: 1.8 };
 
 /** Widest any ship's dig multiplies a weapon's cut. */
-export const DIG_WIDTH_MAX = DIG_LODE.width;
+export const DIG_WIDTH_MAX = DIG_WIDE.width;
 
 export const digOf = (skills: Skills) => {
-  if (skills.has("lode")) {
-    return DIG_LODE;
+  if (skills.has("wide")) {
+    return DIG_WIDE;
   }
 
   return skills.has("tractor") ? DIG_TRACTOR : DIG_BARE;

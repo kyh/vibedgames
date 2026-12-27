@@ -6,14 +6,15 @@ import type { WireRecord, WireValue } from "../net/wire-read.ts";
 import type { FxPool } from "../render/fx-pool.ts";
 import type { TraumaCamera } from "../render/trauma-camera.ts";
 import { now as simNow } from "../shared/clock.ts";
-import { MAGNET_RANGE, ROUND_LENGTH_S, roundIdx, roundRelT } from "../shared/constants.ts";
+import { ROUND_LENGTH_S, roundIdx, roundRelT } from "../shared/constants.ts";
 import type { SharedState, Vec } from "../shared/constants.ts";
 import { CUT_POWER_MAX, CUT_RADIUS_MAX, Terrain, nodeSpot, roundSeed } from "../shared/terrain.ts";
 import type { CutResult, LooseOre } from "../shared/terrain.ts";
-import { DIG_WIDTH_MAX, digOf, scoopReach } from "../shared/upgrades.ts";
+import { DIG_WIDTH_MAX, digOf } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Cargo } from "./cargo.ts";
+import { reachNow } from "./perks.ts";
 import { WIDEST_BITE } from "./rock-bite.ts";
 
 export const CUT_EVENT = "cut";
@@ -490,7 +491,7 @@ export class Rocks {
       return;
     }
 
-    const r = pilot.boosts.has("magnet") ? MAGNET_RANGE : scoopReach(pilot.skills);
+    const r = reachNow(pilot);
 
     for (const piece of this.terrain.looseNear(pilot.shipX, pilot.shipY, r)) {
       const far = Math.hypot(piece.x - pilot.shipX, piece.y - pilot.shipY);

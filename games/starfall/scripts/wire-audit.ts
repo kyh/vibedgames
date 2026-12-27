@@ -422,7 +422,7 @@ for (let i = 1; i <= TICKS; i += 1) {
 const worldAvg = worldTotal / TICKS;
 const syncBytes = bytes(shared7);
 
-const GUNNER_BUILD = downTree("gunner", 4);
+const GUNNER_BUILD = downTree("gunner", 6);
 const GUNS = gunsOf(GUNNER_BUILD);
 
 const player: (i: number) => PlayerNetState = (i) => ({

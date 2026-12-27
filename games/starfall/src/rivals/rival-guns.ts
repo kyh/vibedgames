@@ -7,11 +7,12 @@ import {
 } from "../net/fire-wire.ts";
 import { OVERDRIVE_RATE_MULT, SHIP_RADIUS } from "../shared/constants.ts";
 import type { Vec, Weapon } from "../shared/constants.ts";
-import { BARE_GUNS, CHARGE_MS, gunsOf, ownGun } from "../shared/guns.ts";
+import { BARE_GUNS, CHARGE_MS, gunsOf, ownGun, spinGap } from "../shared/guns.ts";
 import { rand } from "../shared/rng.ts";
 import type { TargetRef } from "../sys/beam.ts";
 import { CRATER_WEAPON, QUAKE_WEAPON, REFLECT_WEAPON, SHRAPNEL_WEAPON } from "../sys/volley.ts";
 import type { FireKind, FireSpec } from "../sys/volley.ts";
+import { breakCover, opensWith } from "../sys/perks.ts";
 import { twinAngle } from "../sys/weapons.ts";
 import type { Rival } from "./rival.ts";
 
@@ -46,12 +47,12 @@ export const rivalExtra = (
     y: at.y,
   }) satisfies FireSpec;
 
-const volley = (r: Rival, lock: TargetRef | null, t: number) => {
+const volley = (r: Rival, lock: TargetRef | null, t: number, now: number) => {
   const { pilot } = r;
-  const own = pilot.specialBase === null;
-  const charged = own && pilot.skills.has("charge") && r.heldMs >= CHARGE_MS;
-  const guns = gunsOf(pilot.skills, charged);
-  const weapon = charged ? ownGun(guns) : pilot.weapon;
+  const charged = pilot.skills.has("charge") && r.savedMs >= CHARGE_MS;
+  const opening = opensWith(pilot, charged, now);
+  const guns = gunsOf(pilot.skills, opening);
+  const weapon = opening ? ownGun(guns) : pilot.weapon;
   const homes = weapon.homing ? lock : null;
   const twin = pilot.skills.has("drone") ? twinAngle() : null;
 
@@ -85,22 +86,25 @@ export const pullTrigger = (
   const out: FireSpec[] = [];
   const { pilot } = r;
   const rate = pilot.boosts.has("overdrive") ? OVERDRIVE_RATE_MULT : 1;
-  const interval = pilot.weapon.intervalMs * rate;
+  const interval = pilot.weapon.intervalMs * rate * spinGap(pilot.skills, r.heldMs);
   r.shootIn = Math.max(-interval, r.shootIn - dtMs);
   const saves = pilot.skills.has("charge") && pilot.specialBase === null;
 
   if (!held) {
-    r.heldMs = saves ? Math.min(CHARGE_MS, r.heldMs + dtMs) : 0;
-    r.windup = r.heldMs / CHARGE_MS;
+    r.heldMs = 0;
+    r.savedMs = saves ? Math.min(CHARGE_MS, r.savedMs + dtMs) : 0;
+    r.windup = r.savedMs / CHARGE_MS;
 
     return out;
   }
 
+  r.heldMs += dtMs;
+
   if (r.shootIn <= 0) {
     r.shootIn += interval;
-    pilot.foughtAt = now;
-    out.push(volley(r, lock, t));
-    r.heldMs = 0;
+    out.push(volley(r, lock, t, now));
+    breakCover(pilot, now);
+    r.savedMs = 0;
     r.windup = 0;
   }
 

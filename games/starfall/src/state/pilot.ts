@@ -27,6 +27,9 @@ export interface Pilot {
   /** When I last fired or was hit (0 = not yet): a shop takes a while to
    *  shelter a ship fresh from a fight, and leaving one costs the hold. */
   foughtAt: number;
+  /** A cloak closed at once (PHANTOM, LAST GASP), and holds until then unless I
+   *  fire. */
+  hiddenUntil: number;
   /** Where a pause picked the ship up, to set it down again; else null. */
   returnTo: Vec | null;
   weapon: Weapon;
@@ -48,6 +51,7 @@ export const newPilot: () => Pilot = () => ({
   alive: true,
   boosts: new Map(),
   foughtAt: 0,
+  hiddenUntil: 0,
   hold: new Map(),
   invulnUntil: 0,
   kickX: 0,

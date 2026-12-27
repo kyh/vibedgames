@@ -38,7 +38,8 @@ import {
   exposed,
 } from "../shared/constants.ts";
 import type { SharedState, Vec, Weapon, PlayerNetState } from "../shared/constants.ts";
-import { BARE_GUNS, CHARGE_MS, gunsOf, ownGun } from "../shared/guns.ts";
+import { BARE_GUNS, CHARGE_MS, gunsOf, ownGun, spinGap } from "../shared/guns.ts";
+import type { Opening } from "../shared/guns.ts";
 import { rand } from "../shared/rng.ts";
 import { TREES, digBore } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
@@ -47,6 +48,7 @@ import { newBeam, targetKey } from "./beam.ts";
 import type { Beam, TargetRef } from "./beam.ts";
 import type { BeamOwner, BeamSim } from "./beam-sim.ts";
 import { DEG, dist2, wrapAngle } from "./geometry.ts";
+import { breakCover, opensWith } from "./perks.ts";
 import type { Progression } from "./progression.ts";
 import { bitePower, rockBite } from "./rock-bite.ts";
 import type { Rocks } from "./rocks.ts";
@@ -153,6 +155,8 @@ export class Weapons {
 
   private chargeAcc = 0;
 
+  private heldMs = 0;
+
   private craterIn = 0;
 
   /** SENTRY turret (owner-simulated; remotes place theirs from my SENTRY volleys). */
@@ -223,7 +227,8 @@ export class Weapons {
     }
 
     const rateMult = this.pilot.boosts.has("overdrive") ? OVERDRIVE_RATE_MULT : 1;
-    const interval = this.pilot.weapon.intervalMs * rateMult;
+    const { skills, weapon } = this.pilot;
+    const interval = weapon.intervalMs * rateMult * spinGap(skills, this.heldMs);
     this.shootCooldown = Math.max(-interval, this.shootCooldown - delta);
 
     if (!this.pilot.alive || !this.pilot.spawned || now < this.hooks.shield().phasedUntil) {
@@ -233,12 +238,14 @@ export class Weapons {
     }
 
     if (!this.hooks.isFiring()) {
+      this.heldMs = 0;
       this.windupAcc = 0;
       this.saveCharge(delta);
 
       return;
     }
 
+    this.heldMs += delta;
     this.lobCraters(delta, now);
 
     const windupMs = this.pilot.weapon.windupMs * rateMult;
@@ -271,6 +278,7 @@ export class Weapons {
   dropCharge() {
     this.windupAcc = 0;
     this.chargeAcc = 0;
+    this.heldMs = 0;
   }
 
   /** Something worth a shot sits ahead: a ship, a rock close by. */
@@ -309,13 +317,6 @@ export class Weapons {
     }
   }
 
-  private takeCharge() {
-    const charged = this.chargeAcc === CHARGE_MS && this.ownGunUp;
-    this.chargeAcc = 0;
-
-    return charged;
-  }
-
   private lobCraters(delta: number, now: number) {
     this.craterIn = Math.max(0, this.craterIn - delta);
 
@@ -343,6 +344,10 @@ export class Weapons {
       return this.chargeAcc / CHARGE_MS;
     }
 
+    if (opensWith(this.pilot, false, simNow()) === "ambush") {
+      return 1;
+    }
+
     const rateMult = this.pilot.boosts.has("overdrive") ? OVERDRIVE_RATE_MULT : 1;
     const windupMs = this.pilot.weapon.windupMs * rateMult;
 
@@ -351,7 +356,8 @@ export class Weapons {
 
   /** One volley of the current weapon (pellets / arc cast / mine / nova). */
   fireWeapon(now: number) {
-    this.pilot.foughtAt = now;
+    const opening = opensWith(this.pilot, this.chargeAcc === CHARGE_MS, now);
+    breakCover(this.pilot, now);
 
     const nose = {
       x: this.pilot.shipX + Math.cos(this.pilot.shipAngle) * SHIP_RADIUS,
@@ -379,7 +385,13 @@ export class Weapons {
         this.sim.capMines(this.beams);
       }
 
-      this.fire(this.volleySpec(now, w, this.takeCharge()));
+      this.chargeAcc = 0;
+      this.fire(this.volleySpec(now, w, opening));
+
+      if (opening === "ambush") {
+        this.fx.battle.burst(nose.x, nose.y, 34, TREES.raider.tint, "muzzle", this.pilot.shipAngle);
+        sfx.play("fire_heavy", { gain: 0.7, priority: "local", rate: 1.2 });
+      }
 
       if (isNova(w)) {
         this.fx.battle.burst(
@@ -418,9 +430,9 @@ export class Weapons {
     this.link.broadcast("fire", encodeFire({ ...spec, t: this.link.serverNow() }));
   }
 
-  private volleySpec(now: number, held: Weapon, charged = false) {
-    const guns = gunsOf(this.pilot.skills, charged);
-    const w = charged ? ownGun(guns) : held;
+  private volleySpec(now: number, held: Weapon, opening: Opening = null) {
+    const guns = gunsOf(this.pilot.skills, opening);
+    const w = opening ? ownGun(guns) : held;
     const { shipX: x, shipY: y, shipAngle: angle } = this.pilot;
     const nose = { x: x + Math.cos(angle) * SHIP_RADIUS, y: y + Math.sin(angle) * SHIP_RADIUS };
     const twin = this.droneOut() ? twinAngle() : null;
@@ -496,7 +508,7 @@ export class Weapons {
       Partial<Pick<FireSpec, "lock">>,
     now: number,
   ) {
-    this.pilot.foughtAt = now;
+    breakCover(this.pilot, now);
     this.fire({
       chain: null,
       guns: BARE_GUNS,

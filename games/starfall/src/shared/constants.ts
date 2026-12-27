@@ -306,6 +306,10 @@ export interface Weapon {
   /** SINGULARITY: at `range` (or first contact) the orb freezes, emits the
    *  shared pull for SINGULARITY_PULL_MS, then pops its `explosion`. */
   singularity: boolean;
+  /** Gap between barrels that fire side by side, px. */
+  abreast: number;
+  /** Once it has flown `at` px, a shot hits `power` times as hard (LONGSHOT). */
+  ripens: { at: number; power: number } | null;
   sfx: WeaponSfx;
 }
 
@@ -328,6 +332,8 @@ export const WEAPON_DEFAULT: Weapon = {
   power: 0.25,
   range: 0,
   ricochet: null,
+  abreast: 0,
+  ripens: null,
   sentry: false,
   sfx: "pulse",
   singularity: false,
@@ -675,6 +681,8 @@ export const FLAK_FRAG_WEAPON: Weapon = {
   power: 0.12,
   range: 0,
   ricochet: null,
+  abreast: 0,
+  ripens: null,
   sentry: false,
   sfx: "boom",
   singularity: false,

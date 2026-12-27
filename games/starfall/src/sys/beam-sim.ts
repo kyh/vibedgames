@@ -62,6 +62,14 @@ const MINE_ROCK_R = 40;
 const BORE_STEP = 6;
 const PASSED_R = 26;
 
+const ripen = (b: Beam) => {
+  const { ripens, width, ...rest } = b.weapon;
+
+  if (ripens && b.traveled >= ripens.at) {
+    b.weapon = { ...rest, power: rest.power * ripens.power, ripens: null, width: width + 1.5 };
+  }
+};
+
 /**
  * Beam flight for any shooter: straight, homing, ricochet, glaive, flak,
  * mines, explosions and the SINGULARITY collapse. My beams and every remote
@@ -392,6 +400,7 @@ export class BeamSim {
     b.head.x += sx;
     b.head.y += sy;
     b.traveled += step;
+    ripen(b);
 
     if (this.meetRock(beams, b, owner, now)) {
       return;
