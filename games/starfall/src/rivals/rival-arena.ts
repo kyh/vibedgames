@@ -6,9 +6,11 @@ import type { OreFields } from "./ore-fields.ts";
 import type { Rival } from "./rival.ts";
 import type { WayFinder } from "./way-finder.ts";
 
-const OPENING_PEACE_MS = 40_000;
+const OPENING_PEACE_MS = 75_000;
 const RESPAWN_PEACE_MS = 8000;
 const HUNTERS_MAX = 2;
+const PROVOKED = 45;
+const ASKED_FOR_IT = 100;
 
 /** What a foe looks like from a rival's seat. */
 export interface Foe extends Vec {
@@ -31,12 +33,22 @@ export interface Arena {
   /** Since when each ship has been alive this time. */
   upSince: ReadonlyMap<string, number>;
   roundStart: number;
+  /** Ore someone dropped as they died, which they have first call on. */
+  owed: (shard: string) => boolean;
   now: number;
   /** Seconds since the last frame. */
   dt: number;
   /** One route is worked out a frame: true once it is taken. */
   routed: boolean;
 }
+
+/** Whether a ship has given a rival cause to fight it. One stray shot of a
+ *  person's is let go. */
+export const provoked = (r: Rival, id: string, now: number, harm = PROVOKED) => {
+  const sore = r.mind.grudges.get(id);
+
+  return sore !== undefined && sore.until > now && (isRival(id) || sore.harm >= harm);
+};
 
 const huntersOf = (arena: Arena, id: string, but: Rival) => {
   let n = 0;
@@ -69,9 +81,8 @@ export const fairGame = (arena: Arena, r: Rival, id: string, st: PlayerNetState)
   }
 
   const { now } = arena;
-  const provoked = (r.mind.grudges.get(id) ?? 0) > now;
 
-  if (!provoked && !isRival(id)) {
+  if (!isRival(id) && !provoked(r, id, now, ASKED_FOR_IT)) {
     const up = arena.upSince.get(id) ?? now;
 
     if (now - arena.roundStart < OPENING_PEACE_MS || now - up < RESPAWN_PEACE_MS) {

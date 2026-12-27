@@ -28,6 +28,7 @@ import {
   PVP_EXPLOSION_IFRAME_MS,
   PVP_HIT_IFRAME_MS,
   PVP_MAX_SINGLE_HIT,
+  RIVAL_MAX_SINGLE_HIT,
   RAM_ARM_SPEED,
   RAM_ASTEROID_CHIP,
   RAM_ASTEROID_DESTROY_R,
@@ -203,6 +204,9 @@ export class Shield {
   impactArcs: { angle: number; diesAt: number }[] = [];
 
   deathCause = "";
+
+  /** The ship that brought me down, or null. */
+  killedBy: string | null = null;
 
   deathHint = "";
 
@@ -877,7 +881,8 @@ export class Shield {
       beamDrain = REFLECT_BOUNCE_COST;
     }
 
-    const total = Math.min(PVP_MAX_SINGLE_HIT, beamDrain + volley.aoeDrain);
+    const most = isRival(id) ? RIVAL_MAX_SINGLE_HIT : PVP_MAX_SINGLE_HIT;
+    const total = Math.min(most, beamDrain + volley.aoeDrain);
     const res = this.applyDamage(total, volley.impact.x, volley.impact.y, "PLAYER", id, now);
 
     if (res === "drained" && st.skills.has("steal")) {
@@ -995,6 +1000,7 @@ export class Shield {
     this.progress.streak = 0;
     this.progress.comboTier = 1;
     this.deathCause = cause;
+    this.killedBy = killerId;
     const count = (this.deathCounts.get(cause) ?? 0) + 1;
     this.deathCounts.set(cause, count);
     this.deathHint = count >= 3 ? (DEATH_HINTS.get(cause) ?? "") : "";

@@ -24,7 +24,6 @@ import type { BeamOwner, BeamSim } from "./beam-sim.ts";
 import { DEG } from "./geometry.ts";
 import type { Perks } from "./perks.ts";
 import type { Progression } from "./progression.ts";
-import type { Rocks } from "./rocks.ts";
 import type { Weapons } from "./weapons.ts";
 
 const HEAVY_POWER = 0.9;
@@ -40,7 +39,6 @@ export interface ShooterHitsDeps {
   progress: Progression;
   intents: HostIntents;
   link: Link;
-  rocks: Rocks;
   /** Built after the hits; resolved at call time. */
   perks: () => Perks;
 }
@@ -102,8 +100,6 @@ export class ShooterHits {
 
   private readonly link: Link;
 
-  private readonly rocks: Rocks;
-
   private readonly perks: () => Perks;
 
   constructor(deps: ShooterHitsDeps) {
@@ -115,7 +111,6 @@ export class ShooterHits {
     this.progress = deps.progress;
     this.intents = deps.intents;
     this.link = deps.link;
-    this.rocks = deps.rocks;
     this.perks = deps.perks;
   }
 
@@ -209,18 +204,12 @@ export class ShooterHits {
   }
 
   private hitRivals(pass: HitPass, b: Beam) {
-    const { link, rocks } = this;
+    const { link } = this;
 
     for (const id of link.rivals) {
       const st = id === pass.owner.id ? null : link.peerStates.get(id);
 
       if (!st || !exposed(st) || b.hitIds.has(id) || beamHitSeg(b, st.x, st.y) === null) {
-        continue;
-      }
-
-      const sheltered = rocks.terrain.shopAt(st.x, st.y) !== null;
-
-      if (sheltered) {
         continue;
       }
 

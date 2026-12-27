@@ -51,13 +51,13 @@ const bump = (r: Rival, h: Hazards, amount: number, at: Vec, by: string | null =
   bounceOff(r.pilot, at, 0.5);
 };
 
-const ram = (r: Rival, h: Hazards, id: string, at: Vec) => {
+const ram = (r: Rival, h: Hazards, id: string, at: Vec, by: string | null = null) => {
   if (!r.hull.spare(`ram:${id}`, RAM_IMMUNITY_MS, h.now)) {
     return false;
   }
 
   h.rammed(r);
-  h.hurt(r, RAM_SELF_DRAIN, at, null);
+  h.hurt(r, RAM_SELF_DRAIN, at, by);
 
   return true;
 };
@@ -149,7 +149,7 @@ const meetShips = (r: Rival, h: Hazards) => {
       }
 
       if (r.hull.rams()) {
-        ram(r, h, id, st);
+        ram(r, h, id, st, id);
       }
     }
 

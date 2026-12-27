@@ -11,6 +11,7 @@ import type { PhaserGamepad } from "@vibedgames/gamepad/phaser";
 import { isPlaytestRequested } from "@vibedgames/playtest";
 import { Input, Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
 import type Phaser from "phaser";
+import { FarGuns } from "../audio/far-guns.ts";
 import { sfx } from "../audio/sfx.ts";
 import { installDevHooks } from "../dev/dev-hooks.ts";
 import { AttractBattle } from "../fx/attract-battle.ts";
@@ -173,6 +174,7 @@ export class GameScene extends Scene {
   private readonly stepper = new SimStepper();
   private lastFrameAt = Number.NaN;
   private readonly intents = new HostIntents();
+  private readonly farGuns = new FarGuns();
   private readonly trauma = new TraumaCamera();
   private wreckView!: WreckView;
   private hud!: Hud;
@@ -461,7 +463,6 @@ export class GameScene extends Scene {
       perks: () => this.perks,
       pilot,
       progress: this.progress,
-      rocks: this.rocks,
       sim: this.sim,
       weapons: this.weapons,
       world,
@@ -489,6 +490,9 @@ export class GameScene extends Scene {
       hits: this.hits,
       hooks: {
         flown: (id) => this.rivals.flownShip(id),
+        heard: (spec) => {
+          this.farGuns.hear(spec, { x: pilot.shipX, y: pilot.shipY }, simNow());
+        },
         renderTime: (id, perfNow) =>
           this.link.rivals.has(id)
             ? this.rivals.renderTime(id, perfNow)
@@ -930,6 +934,7 @@ export class GameScene extends Scene {
 
   private forceOfflineSolo() {
     this.link.goOffline();
+    this.rivals.restart();
     this.sync.ensureSeeded();
     this.beginPlay();
   }

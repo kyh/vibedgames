@@ -777,6 +777,10 @@ export const asteroidContactDamage = (r: number) =>
 
 export const PVP_DAMAGE_MULT = 1;
 export const PVP_MAX_SINGLE_HIT = 90;
+
+/** The most one hit of a rival the game flies takes off a person: nobody is
+ *  behind it to be proud of a one-shot. */
+export const RIVAL_MAX_SINGLE_HIT = 50;
 export const PVP_HIT_IFRAME_MS = 120;
 export const PVP_EXPLOSION_IFRAME_MS = 300;
 

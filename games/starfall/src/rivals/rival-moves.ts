@@ -7,6 +7,7 @@ import type { TargetRef } from "../sys/beam.ts";
 import { DEG, rotateToward, wrapAngle } from "../sys/geometry.ts";
 import type { Steer } from "../sys/flight.ts";
 import type { Arena, Foe } from "./rival-arena.ts";
+import { isRival } from "./rival-id.ts";
 import { foeOf } from "./rival-mind.ts";
 import type { Rival } from "./rival.ts";
 
@@ -25,6 +26,9 @@ const PASS_GAP_MS = 1500;
 const KEEP_MIN = 150;
 const KEEP_MAX = 290;
 const FIRE_RANGE = 440;
+const FIRE_RANGE_PERSON = 290;
+const WEAVE = 0.5;
+const WEAVE_MS = 210;
 const FIRE_CONE = 11 * DEG;
 const WOBBLE = 10 * DEG;
 const SETTLING = 30 * DEG;
@@ -281,10 +285,24 @@ const fight = (r: Rival, arena: Arena, foe: Foe) => {
   const thrust = rams || dist > KEEP_MAX ? 1 : Math.max(0, (dist - KEEP_MIN) / KEEP_MAX);
 
   return {
-    fire: lined && dist < FIRE_RANGE && inBurst(r, now),
+    fire: lined && dist < reachOf(foe) && inBurst(r, now),
     lock: foe.ref,
     steer: { aim: true, angle: aim, brake: false, thrust },
   } satisfies Orders;
+};
+
+const reachOf = (foe: Foe) =>
+  foe.ref.kind === "player" && !isRival(foe.ref.id) ? FIRE_RANGE_PERSON : FIRE_RANGE;
+
+const flee = (r: Rival, arena: Arena, to: Vec) => {
+  const out = flyTo(r, arena, to, SHOP_R * 0.55);
+  const { now } = arena;
+  const angle = out.steer.angle + Math.sin(now / WEAVE_MS) * WEAVE;
+  const chased = now - r.hull.hurtAt < 2500 && !out.steer.brake;
+
+  return chased && !rockAhead(r, arena, angle, 140)
+    ? ({ ...out, steer: { ...out.steer, angle } } satisfies Orders)
+    : out;
 };
 
 const orders: (r: Rival, arena: Arena) => Orders = (r, arena) => {
@@ -307,6 +325,10 @@ const orders: (r: Rival, arena: Arena) => Orders = (r, arena) => {
 
     case "shop": {
       return flyTo(r, arena, goal.at, SHOP_R * 0.55);
+    }
+
+    case "flee": {
+      return flee(r, arena, goal.to);
     }
 
     case "stalk": {

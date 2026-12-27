@@ -36,7 +36,7 @@ import { pullTrigger, rivalExtra } from "./rival-guns.ts";
 import { meetHazards } from "./rival-harm.ts";
 import type { Hazards } from "./rival-harm.ts";
 import { isRival, newRivalId } from "./rival-id.ts";
-import { nextSkill, think, usableGun } from "./rival-mind.ts";
+import { nextSkill, putBy, think, usableGun } from "./rival-mind.ts";
 import { handle } from "./rival-moves.ts";
 import { newRival, rivalState } from "./rival.ts";
 import type { Rival } from "./rival.ts";
@@ -45,6 +45,7 @@ import { WayFinder } from "./way-finder.ts";
 const CLAIM_MS = 25_000;
 const ASK_MS = 5000;
 const GRUDGE_MS = 9000;
+const SPARE_MS = 60_000;
 const SPAWN_CLEAR = 1000;
 const SPAWN_ROOM = 40;
 const RAM_ROCK_SPEED = 40;
@@ -111,25 +112,25 @@ const shop = (r: Rival, now: number) => {
     mind.buyAt = now + 900 + rand() * 1600;
   }
 
-  const next = nextSkill(r);
-
-  if (mind.goal.kind !== "shop" || !next || now < mind.buyAt) {
+  if ((mind.goal.kind !== "shop" && mind.goal.kind !== "flee") || now < mind.buyAt) {
     return;
   }
 
+  const next = nextSkill(r);
   const before = hull.max;
 
-  if (buySkill(pilot.skills, pilot.hold, next)) {
+  if (next && buySkill(pilot.skills, pilot.hold, next)) {
     hull.hp += hull.max - before;
     mind.buyAt = now + 500 + rand() * 900;
     refit(r);
+  } else {
+    putBy(r);
   }
 };
 
 const bank = (r: Rival, kind: number, count: number) => {
   const { hold, skills } = r.pilot;
   hold.set(kind, Math.min(HOLD_KIND_MAX, (hold.get(kind) ?? 0) + count));
-  r.score += (ORE_SPECS.get(kind)?.points ?? 0) * count;
 
   if (skills.has("mend")) {
     r.hull.heal(MEND_PER_ORE * count);
@@ -310,6 +311,12 @@ export class RivalCrew {
       this.ships.set(r.id, rivalState(r, this.rocks.round, t, now));
     }
 
+    for (const id of this.upSince.keys()) {
+      if (!this.ships.has(id)) {
+        this.upSince.delete(id);
+      }
+    }
+
     for (const [id, st] of this.ships) {
       if (!st.alive) {
         this.upSince.delete(id);
@@ -323,6 +330,7 @@ export class RivalCrew {
       dt,
       fields: this.fields,
       now,
+      owed: (shard) => this.hostCombat.owed(shard, now),
       roundStart: this.rocks.roundStart,
       routed: false,
       ships: this.ships,
@@ -425,8 +433,16 @@ export class RivalCrew {
     for (const piece of this.rocks.terrain.looseNear(shipX, shipY, reach)) {
       if (near(piece) && now - piece.bornAt > SETTLE_MS) {
         const key = this.rocks.claimKey(piece.idx);
+
+        if (this.asked.has(key)) {
+          continue;
+        }
+
         this.ask(key, r, now, (one) => {
-          bank(one, refined(one, piece.kind), oreYield(one.pilot.skills));
+          const kind = refined(one, piece.kind);
+          const count = oreYield(one.pilot.skills);
+          bank(one, kind, count);
+          one.score += (ORE_SPECS.get(kind)?.points ?? 0) * count;
         });
 
         if (!this.rocks.grabFor(piece.idx, now)) {
@@ -435,7 +451,7 @@ export class RivalCrew {
       }
     }
 
-    const shards = this.world.shards.filter((s) => near(s));
+    const shards = this.world.shards.filter((s) => near(s) && !this.hostCombat.owed(s.id, now));
 
     for (const s of shards) {
       this.world.shards.splice(this.world.shards.indexOf(s), 1);
@@ -580,7 +596,9 @@ export class RivalCrew {
 
   private hurt(r: Rival, amount: number, at: Vec, by: string | null, now: number) {
     if (by !== null) {
-      r.mind.grudges.set(by, now + GRUDGE_MS);
+      const sore = r.mind.grudges.get(by);
+      const harm = amount + (sore && sore.until > now ? sore.harm : 0);
+      r.mind.grudges.set(by, { harm, until: now + GRUDGE_MS });
       r.mind.thinkAt = Math.min(r.mind.thinkAt, now + 120);
     }
 
@@ -675,6 +693,11 @@ export class RivalCrew {
 
     const { alive, boosts, skills } = r.pilot;
     r.score += points;
+
+    if (victim.kind === "player" && !isRival(victim.id)) {
+      r.mind.spared.set(victim.id, now + SPARE_MS);
+      r.mind.grudges.delete(victim.id);
+    }
 
     if (!alive) {
       return;

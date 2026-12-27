@@ -38,6 +38,8 @@ export interface RemoteFireHooks {
   renderTime: (id: string, perfNow: number) => number | null;
   /** The rivals this client flies: null for a ship flown elsewhere. */
   flown: (id: string) => FlownShip | null;
+  /** A shot leaves another ship, to be heard if it is near. */
+  heard: (spec: FireSpec) => void;
 }
 
 /** A ship this client flies, though it is not mine: its shots count from here. */
@@ -265,6 +267,8 @@ export class RemoteFire {
     if (late > MAX_CATCH_UP_MS && !isMine) {
       return;
     }
+
+    this.hooks.heard(spec);
 
     if (isMine) {
       this.sim.capMines(sh.beams);

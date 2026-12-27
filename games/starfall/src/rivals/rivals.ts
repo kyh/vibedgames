@@ -3,7 +3,7 @@ import { encodeFire } from "../net/fire-wire.ts";
 import type { Salvo } from "../net/intents.ts";
 import type { PeerRoster } from "../net/peer-roster.ts";
 import { now as simNow } from "../shared/clock.ts";
-import { INTEREST_RADIUS, POINTS, entityId } from "../shared/constants.ts";
+import { INTEREST_RADIUS, POINTS, RESPAWN_DELAY_MS, entityId } from "../shared/constants.ts";
 import type { PlayerNetState, SharedState, Vec } from "../shared/constants.ts";
 import { rand } from "../shared/rng.ts";
 import type { Link } from "../state/link.ts";
@@ -58,6 +58,8 @@ export class Rivals {
   private readonly feed: RivalFeed;
 
   private readonly flown = new Map<string, FlownShip>();
+
+  private readonly fellAt = new Map<string, number>();
 
   private shown = new Map<string, PlayerNetState>();
 
@@ -117,6 +119,7 @@ export class Rivals {
     this.crew.clear();
     this.feed.clear();
     this.flown.clear();
+    this.fellAt.clear();
     this.shown.clear();
     this.flying = false;
   }
@@ -227,6 +230,13 @@ export class Rivals {
     }
 
     this.crew.turnRound(now, [...people.values()]);
+    this.fellAt.clear();
+
+    for (const id of this.flown.keys()) {
+      if (!this.crew.rivals.has(id)) {
+        this.flown.delete(id);
+      }
+    }
   }
 
   private fillSeats(now: number, people: readonly Vec[]) {
@@ -328,16 +338,23 @@ export class Rivals {
     }
   }
 
-  /** A player says a rival brought them down. */
+  /** A player says a rival brought them down: heard once a life. */
   scored(killer: string, victim: string) {
-    const st = this.link.peerStates.get(victim) ?? this.hooks.myState(simNow());
+    const now = simNow();
+
+    if (now - (this.fellAt.get(victim) ?? -Infinity) < RESPAWN_DELAY_MS) {
+      return;
+    }
+
+    this.fellAt.set(victim, now);
+    const st = this.link.peerStates.get(victim) ?? this.hooks.myState(now);
 
     this.crew.killed(
       killer,
       { id: victim, kind: "player" },
       { x: st.x, y: st.y },
       POINTS.PLAYER_KILL,
-      simNow(),
+      now,
     );
   }
 

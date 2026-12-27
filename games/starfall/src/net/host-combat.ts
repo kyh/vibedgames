@@ -41,11 +41,13 @@ import {
 import type { ItemDrop, LootClass, SharedState } from "../shared/constants.ts";
 import { KNOCK_MAX, ORE_IRON } from "../shared/ore.ts";
 import { rand } from "../shared/rng.ts";
+import { isRival } from "../rivals/rival-id.ts";
 import type { EnemyAi } from "../sys/enemy-ai.ts";
 import { DEG } from "../sys/geometry.ts";
 import type { HostHit, Spill } from "./intents.ts";
 
 const KNOCK_SLACK = 0.6;
+const OWED_MS = 6000;
 
 /** Director state HostCombat reports into; the director is built after it. */
 export interface HostCombatHooks {
@@ -84,6 +86,8 @@ export class HostCombat {
   private lootPity = { booster: 0, shield: 0, weapon: 0 } satisfies Record<LootClass, number>;
 
   private readonly spilledAt = new Map<string, number>();
+
+  private readonly owedUntil = new Map<string, number>();
 
   private readonly knockedAt = new Map<string, number>();
 
@@ -313,6 +317,13 @@ export class HostCombat {
     }
 
     this.spilledAt.set(from, now);
+
+    for (const [id, until] of this.owedUntil) {
+      if (until <= now) {
+        this.owedUntil.delete(id);
+      }
+    }
+
     const each = Math.floor(SPILL_PIECES_MAX / Math.max(1, spill.ore.size));
 
     for (const [kind, total] of spill.ore) {
@@ -320,19 +331,29 @@ export class HostCombat {
 
       for (let i = 0; i < pieces; i += 1) {
         const count = Math.floor((total * (i + 1)) / pieces) - Math.floor((total * i) / pieces);
-        this.world.shards.push(
-          spawnShardState(spill.x, spill.y, {
-            count,
-            drift: SPILL_DRIFT_SPEED,
-            kind,
-            lifeMs: SPILL_LIFETIME_MS,
-            scatter: 70,
-          }),
-        );
+
+        const piece = spawnShardState(spill.x, spill.y, {
+          count,
+          drift: SPILL_DRIFT_SPEED,
+          kind,
+          lifeMs: SPILL_LIFETIME_MS,
+          scatter: 70,
+        });
+
+        this.world.shards.push(piece);
+
+        if (!isRival(from)) {
+          this.owedUntil.set(piece.id, now + OWED_MS);
+        }
       }
     }
 
     this.capShards();
+  }
+
+  /** A person's wreck is theirs to come back for: rivals let it lie at first. */
+  owed(shard: string, now: number) {
+    return (this.owedUntil.get(shard) ?? 0) > now;
   }
 
   /** A raider's hit shook ore out of a ship: a few pieces, close by. One lot

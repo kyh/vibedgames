@@ -12,10 +12,17 @@ import type { Nature } from "./rival-id.ts";
 export type Goal =
   | { kind: "dig"; field: OreField; node: Vec | null }
   | { kind: "grab"; at: Vec; until: number }
-  | { kind: "shop"; at: Vec; fleeing: boolean }
+  | { kind: "shop"; at: Vec }
+  | { kind: "flee"; to: Vec }
   | { kind: "fight"; foe: TargetRef; until: number }
   | { kind: "stalk"; id: string; until: number }
   | { kind: "roam"; to: Vec };
+
+/** What a rival holds against a ship. */
+export interface Grudge {
+  harm: number;
+  until: number;
+}
 
 /** What a rival has in its head: all of it can be thought up again. */
 export interface Mind {
@@ -48,8 +55,10 @@ export interface Mind {
   wobbleAt: number;
   /** Whether it fancies its chances against a ship, until it thinks again. */
   opinions: Map<string, { keen: boolean; until: number }>;
-  /** Who shot it, and until when it minds. */
-  grudges: Map<string, number>;
+  /** Who shot it, how much that hurt, and until when it minds. */
+  grudges: Map<string, Grudge>;
+  /** People it brought down, and until when it leaves them be. */
+  spared: Map<string, number>;
   /** It has been in the shop since, and buys then. */
   dockedAt: number;
   buyAt: number;
@@ -90,6 +99,7 @@ export const newMind = (now: number) =>
     reactAt: 0,
     seen: null,
     shiftUntil: 0,
+    spared: new Map(),
     stuckAt: now,
     stuckFrom: { x: 0, y: 0 },
     thinkAt: 0,

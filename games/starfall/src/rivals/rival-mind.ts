@@ -7,7 +7,7 @@ import { canPay, costOf } from "../shared/upgrades.ts";
 import type { TargetRef } from "../sys/beam.ts";
 import type { OreField } from "./ore-fields.ts";
 import { isRival } from "./rival-id.ts";
-import { fairGame, foeAt } from "./rival-arena.ts";
+import { fairGame, foeAt, provoked } from "./rival-arena.ts";
 import type { Arena, Foe } from "./rival-arena.ts";
 import type { Goal, Rival } from "./rival.ts";
 
@@ -26,8 +26,18 @@ const OPINION_MS = 7000;
 const KEEN_AT = 0.62;
 const TRUCE = 0.16;
 const RICH = 90;
-const SATED = 240;
+const LADEN = 130;
+const SURPLUS = 110;
+const POCKET = 12;
+const WORTH_ROBBING = 15;
 const MENDED = 0.75;
+const PRESSED_MS = 1200;
+const GRAB_MS = 900;
+const SEEK_MS = 5000;
+const THREAT_R = 480;
+const BOLD = 0.8;
+const REFUGE_MAX = 3600;
+const AWAY = 1100;
 const FIELD_WALK = 900;
 const BUY_MS = 900;
 
@@ -59,6 +69,43 @@ const canShop = (r: Rival) => {
 
   return next !== null && canPay(r.pilot.hold, costOf(next));
 };
+
+const needsOf = (r: Rival) => {
+  const needs = new Map<number, number>();
+
+  for (const skill of r.nature.build) {
+    if (!r.pilot.skills.has(skill)) {
+      for (const [ore, count] of costOf(skill)) {
+        needs.set(ore, (needs.get(ore) ?? 0) + count);
+      }
+    }
+  }
+
+  return needs;
+};
+
+const surplusOf = (r: Rival) => {
+  const needs = needsOf(r);
+  let sum = 0;
+
+  for (const [ore, count] of r.pilot.hold) {
+    sum += Math.max(0, count - (needs.get(ore) ?? 0));
+  }
+
+  return sum;
+};
+
+/** At a shop it puts by all it has no use for, so it never flies about with a
+ *  fortune: whoever robs it gets what a player would be carrying. */
+export const putBy = (r: Rival) => {
+  const needs = needsOf(r);
+
+  for (const [ore, count] of r.pilot.hold) {
+    r.pilot.hold.set(ore, Math.min(count, (needs.get(ore) ?? 0) + POCKET));
+  }
+};
+
+const hasErrand = (r: Rival) => canShop(r) || surplusOf(r) > SURPLUS;
 
 const nearestShop = (r: Rival, arena: Arena) =>
   arena.terrain.shops.toSorted((a, b) => far(a, at(r)) - far(b, at(r)))[0] ?? null;
@@ -124,11 +171,19 @@ const dig = (r: Rival, arena: Arena) => {
 };
 
 const keenOn = (r: Rival, arena: Arena, id: string, st: PlayerNetState) => {
-  const { grudges, opinions } = r.mind;
+  const { opinions, spared } = r.mind;
+  const { nerve, path } = r.nature;
   const { now } = arena;
 
-  if ((grudges.get(id) ?? 0) > now && r.nature.nerve > 0.25) {
+  if (provoked(r, id, now) && nerve > 0.25) {
     return true;
+  }
+
+  const person = !isRival(id);
+  const theirs = holdTotal(st.hold);
+
+  if (person && (theirs < WORTH_ROBBING || (spared.get(id) ?? 0) > now)) {
+    return false;
   }
 
   const held = opinions.get(id);
@@ -137,14 +192,13 @@ const keenOn = (r: Rival, arena: Arena, id: string, st: PlayerNetState) => {
     return held.keen;
   }
 
-  const { nerve, path } = r.nature;
-  const spoils = Math.min(1, holdTotal(st.hold) / RICH) * (path === "raider" ? 0.6 : 0.35);
-  const edge = (r.hull.hp - st.shieldHp) / 200 + (r.pilot.skills.size - st.skills.size) * 0.04;
-  const burden = Math.min(1, holdTotal(r.pilot.hold) / RICH) * 0.25;
+  const spoils = Math.min(1, theirs / RICH) * (path === "raider" ? 0.6 : 0.35);
+  const ahead = person ? 0 : (r.pilot.skills.size - st.skills.size) * 0.04;
+  const edge = (r.hull.hp - st.shieldHp) / 200 + ahead;
+  const burden = Math.min(1, holdTotal(r.pilot.hold) / LADEN) * 0.35;
 
   const keen =
-    nerve * 0.6 + spoils + edge - burden + (rand() - 0.5) * 0.3 >
-    KEEN_AT + (isRival(id) ? TRUCE : 0);
+    nerve * 0.6 + spoils + edge - burden + (rand() - 0.5) * 0.3 > KEEN_AT + (person ? 0 : TRUCE);
 
   opinions.set(id, { keen, until: now + OPINION_MS * (0.7 + rand() * 0.6) });
 
@@ -211,7 +265,7 @@ const spoilsNear = (r: Rival, arena: Arena) => {
     }
   };
 
-  for (const s of world.shards) {
+  for (const s of world.shards.filter((one) => !arena.owed(one.id))) {
     weigh(s, LOOT_R, 2 + s.count * wantOf(r, s.kind));
   }
 
@@ -280,81 +334,167 @@ const fightOn = (r: Rival, arena: Arena, foe: TargetRef) => {
   return { foe, kind: "fight", until: now + LOSE_SIGHT_MS } satisfies Goal;
 };
 
-const flees = (r: Rival, arena: Arena) => {
-  const { goal } = r.mind;
-  const { frac, hurtAt } = r.hull;
+const threatTo = (r: Rival, arena: Arena) => {
+  const me = at(r);
+  let worst: Vec | null = null;
+  let worstDist = THREAT_R;
 
-  if (goal.kind === "shop" && goal.fleeing) {
-    return frac < MENDED;
+  for (const [id, st] of arena.ships) {
+    const dist = far(st, me);
+    const minded = !isRival(id) || provoked(r, id, arena.now);
+    const seen = id !== r.id && st.alive && st.present && !st.veiled && minded;
+
+    if (seen && dist < worstDist && arena.terrain.clear(me, st)) {
+      worst = st;
+      worstDist = dist;
+    }
   }
 
-  return frac < 0.5 - r.nature.nerve * 0.28 && arena.now - hurtAt < HURT_MS;
+  return worst;
+};
+
+const wantsOut = (r: Rival, arena: Arena, threat: Vec | null) => {
+  const { goal } = r.mind;
+  const { frac, hurtAt } = r.hull;
+  const load = Math.min(1, holdTotal(r.pilot.hold) / LADEN);
+
+  if (goal.kind === "flee" && frac < MENDED) {
+    return true;
+  }
+
+  if (frac < 0.6 - r.nature.nerve * 0.25 + load * 0.1 && arena.now - hurtAt < HURT_MS) {
+    return true;
+  }
+
+  const docked = arena.terrain.shopAt(r.pilot.shipX, r.pilot.shipY) !== null;
+
+  return threat !== null && load === 1 && !docked && r.nature.nerve < BOLD;
+};
+
+const refugeFrom = (r: Rival, arena: Arena, threat: Vec | null) => {
+  const me = at(r);
+
+  if (!threat) {
+    return nearestShop(r, arena) ?? me;
+  }
+
+  const dist = Math.max(1, far(threat, me));
+  const away = { x: (me.x - threat.x) / dist, y: (me.y - threat.y) / dist } satisfies Vec;
+
+  const shops = arena.terrain.shops
+    .map((s) => ({ d: far(s, me), s }))
+    .filter(({ d, s }) => {
+      const past = ((s.x - me.x) * away.x + (s.y - me.y) * away.y) / Math.max(1, d);
+
+      return d < SHOP_R || (d < REFUGE_MAX && past > -0.35);
+    })
+    .toSorted((a, b) => a.d - b.d);
+
+  const { playH, playW } = arena.world;
+
+  return (
+    shops[0]?.s ?? {
+      x: Math.min(playW - 200, Math.max(200, me.x + away.x * AWAY)),
+      y: Math.min(playH - 200, Math.max(200, me.y + away.y * AWAY)),
+    }
+  );
+};
+
+const flight = (r: Rival, arena: Arena) => {
+  const threat = threatTo(r, arena);
+
+  if (!wantsOut(r, arena, threat)) {
+    return null;
+  }
+
+  const { x, y } = refugeFrom(r, arena, threat);
+
+  return { kind: "flee", to: { x, y } } satisfies Goal;
 };
 
 const shopping = (r: Rival, arena: Arena) => {
   const { goal } = r.mind;
 
-  if (goal.kind === "shop" && !goal.fleeing && far(goal.at, at(r)) < SHOP_R) {
-    return arena.now < r.mind.buyAt + BUY_MS || canShop(r) ? goal : null;
+  if (goal.kind === "shop" && far(goal.at, at(r)) < SHOP_R) {
+    return arena.now < r.mind.buyAt + BUY_MS || hasErrand(r) ? goal : null;
   }
 
-  const shop = canShop(r) ? nearestShop(r, arena) : null;
+  const shop = hasErrand(r) ? nearestShop(r, arena) : null;
 
-  return shop ? ({ at: shop, fleeing: false, kind: "shop" } satisfies Goal) : null;
+  return shop ? ({ at: shop, kind: "shop" } satisfies Goal) : null;
 };
 
 const keepUp = (r: Rival, arena: Arena) => {
   const { goal } = r.mind;
+  const { now } = arena;
+  let chase: Extract<Goal, { kind: "stalk" }> | null = null;
 
-  if (goal.kind === "stalk" && arena.now < goal.until) {
-    const st = arena.ships.get(goal.id);
-
-    return st && fairGame(arena, r, goal.id, st) ? goal : null;
+  if (goal.kind === "stalk") {
+    chase = goal;
+  } else if (goal.kind === "fight" && goal.foe.kind === "player") {
+    chase = { id: goal.foe.id, kind: "stalk", until: now + SEEK_MS };
   }
 
-  return null;
+  const st = chase ? arena.ships.get(chase.id) : undefined;
+
+  return chase &&
+    st &&
+    now < chase.until &&
+    fairGame(arena, r, chase.id, st) &&
+    keenOn(r, arena, chase.id, st)
+    ? chase
+    : null;
 };
 
-const pastime: (r: Rival, arena: Arena) => Goal = (r, arena) => {
-  const work = keepUp(r, arena) ?? stalk(r, arena) ?? (sated(r) ? null : dig(r, arena));
+const pastime: (r: Rival, arena: Arena) => Goal = (r, arena) =>
+  stalk(r, arena) ?? dig(r, arena) ?? roam(arena);
 
-  return work ?? roam(arena);
-};
-
-const sated = (r: Rival) => nextSkill(r) === null && holdTotal(r.pilot.hold) > SATED;
-
-const choose: (r: Rival, arena: Arena) => Goal = (r, arena) => {
-  if (flees(r, arena)) {
-    const shop = nearestShop(r, arena);
-
-    if (shop) {
-      return { at: shop, fleeing: true, kind: "shop" };
-    }
-  }
-
-  const docked = arena.terrain.shopAt(r.pilot.shipX, r.pilot.shipY) !== null;
-  const prey = docked ? null : (shipPrey(r, arena) ?? enemyPrey(r, arena));
-
-  if (prey) {
-    return fightOn(r, arena, prey);
-  }
-
+const quarrel = (r: Rival, arena: Arena) => {
   const { goal } = r.mind;
+  const ship = shipPrey(r, arena);
 
-  if (goal.kind === "fight" && !docked && arena.now < goal.until && foeAt(arena, goal.foe)) {
+  if (ship) {
+    return fightOn(r, arena, ship);
+  }
+
+  const engaged =
+    goal.kind === "fight" && arena.now < goal.until && foeAt(arena, goal.foe) !== null;
+
+  if (engaged && goal.foe.kind === "player") {
     return goal;
   }
 
+  const chase = keepUp(r, arena);
+
+  if (chase && arena.now - r.hull.hurtAt > PRESSED_MS) {
+    return chase;
+  }
+
+  const beast = enemyPrey(r, arena);
+
+  if (beast) {
+    return fightOn(r, arena, beast);
+  }
+
+  return engaged ? goal : chase;
+};
+
+const errand: (r: Rival, arena: Arena, docked: boolean) => Goal = (r, arena, docked) => {
+  const { goal } = r.mind;
   const shop = shopping(r, arena);
 
   if (shop && docked) {
     return shop;
   }
 
+  if (goal.kind === "grab" && arena.now < goal.until && far(goal.at, at(r)) > 25) {
+    return goal;
+  }
+
   const spoils = spoilsNear(r, arena);
 
   if (spoils) {
-    return { at: spoils, kind: "grab", until: arena.now + 2500 };
+    return { at: spoils, kind: "grab", until: arena.now + GRAB_MS };
   }
 
   if (goal.kind === "roam" && far(goal.to, at(r)) > 200 && goal.to.x > 0) {
@@ -362,6 +502,18 @@ const choose: (r: Rival, arena: Arena) => Goal = (r, arena) => {
   }
 
   return shop ?? pastime(r, arena);
+};
+
+const choose: (r: Rival, arena: Arena) => Goal = (r, arena) => {
+  const out = flight(r, arena);
+
+  if (out) {
+    return out;
+  }
+
+  const docked = arena.terrain.shopAt(r.pilot.shipX, r.pilot.shipY) !== null;
+
+  return (docked ? null : quarrel(r, arena)) ?? errand(r, arena, docked);
 };
 
 const roam = (arena: Arena) => {
