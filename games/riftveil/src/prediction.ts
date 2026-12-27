@@ -1,5 +1,5 @@
 import { latchInput } from "./wire.ts";
-import { moveWithCover } from "./arena.ts";
+import { obstruction, resolveCover } from "./arena.ts";
 import { Reconciler } from "@vibedgames/multiplayer";
 import type { Fighter, Game, Input } from "./sim.ts";
 import { at, predictMotion } from "./sim.ts";
@@ -58,6 +58,14 @@ export class GuestMotion {
       }
     }
 
+    if (obstruction(current, replay, world.coverHp, 0.449) > -1) {
+      this.correction.clear();
+      resolveCover(replay, world.coverHp);
+      this.body = replay;
+
+      return;
+    }
+
     this.body = { ...replay, x: current.x, z: current.z };
   }
 
@@ -87,7 +95,13 @@ export class GuestMotion {
       sample = input.dashTap === true ? { ...input, dashTap: false } : input;
 
       const offset = this.correction.step(body.x, body.z, tickMs, t);
-      moveWithCover(body, offset.x, offset.y, world.coverHp);
+      body.x += offset.x;
+      body.z += offset.y;
+
+      if (obstruction(body, body, world.coverHp, 0.45) > -1) {
+        resolveCover(body, world.coverHp);
+        this.correction.clear();
+      }
     }
 
     const players = [...world.p];

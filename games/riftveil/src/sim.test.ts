@@ -697,3 +697,20 @@ test("a guest escape stays queued across a fractional prediction tick", () => {
   assert.equal(at(next.p, 0).escapeCd, 7);
   assert.equal(at(next.p, 0).dx, -1);
 });
+
+test("host corrections put a guest on the authoritative side of intact cover", () => {
+  for (const i of [0, 1]) {
+    const s = behindCover(i);
+    const body = at(s.p, 0);
+    const guest = new GuestMotion();
+    guest.receive(s, 0, null);
+    guest.advance(s, 0, {}, 1 / 60, 20);
+    body.z = at(cover, i).z - 2;
+    guest.receive(s, 0, 20);
+
+    for (let n = 1; n < 6; n += 1) {
+      const corrected = guest.advance(s, 0, {}, 1 / 60, 20 + (n * 1000) / 60);
+      assert.equal(at(corrected.p, 0).z, body.z);
+    }
+  }
+});
