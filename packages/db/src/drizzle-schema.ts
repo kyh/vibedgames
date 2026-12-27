@@ -106,6 +106,7 @@ export const deployment = sqliteTable(
       .references(() => game.id, { onDelete: "cascade" }),
     id: text("id").primaryKey().notNull(),
     sourceBytes: integer("source_bytes"),
+    sourceKey: text("source_key"),
     status: text("status", { enum: ["pending", "ready"] }).notNull(),
     totalBytes: integer("total_bytes").notNull(),
   },
