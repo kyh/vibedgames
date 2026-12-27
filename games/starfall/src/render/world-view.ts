@@ -1,3 +1,4 @@
+import { isRival, rivalColor } from "../rivals/rival-id.ts";
 import { Math as PhaserMath } from "phaser";
 import type Phaser from "phaser";
 import { sfx } from "../audio/sfx.ts";
@@ -688,7 +689,8 @@ export class WorldView {
       }
 
       if (Math.hypot(st.x - this.pilot.shipX, st.y - this.pilot.shipY) < INTEREST_RADIUS) {
-        out.push({ glyph: "ship", hold, tint: cssToInt(peers[id]?.color), x: st.x, y: st.y });
+        const color = isRival(id) ? rivalColor(id) : peers[id]?.color;
+        out.push({ glyph: "ship", hold, tint: cssToInt(color), x: st.x, y: st.y });
       }
     }
 

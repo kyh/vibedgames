@@ -5,11 +5,16 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { flagValue, inSequence, poll, startVite } from "@repo/smoke";
 import { EVICTION_TIMEOUT_MS, RECONNECT_GRACE_MS } from "@vibedgames/multiplayer";
 import { chromium } from "playwright-core";
-import type { Browser, Page } from "playwright-core";
+import type { Browser, BrowserContext, Page } from "playwright-core";
 
 const gameDir = path.resolve(import.meta.dirname, "..");
 const urlFlag = flagValue("--url", process.argv);
 const room = `t${process.pid}-${Date.now().toString(36)}`;
+
+const RIVALS_LAG_MS = 80;
+
+const NO_DRAW =
+  "WebGLRenderingContext.prototype.drawArrays = WebGLRenderingContext.prototype.drawElements = () => {};";
 
 const startDev = async () => {
   const port = 5400 + Math.floor(Math.random() * 400);
@@ -117,8 +122,30 @@ const assertTicking = async (page: Page, ms: number, label: string) => {
 
 const errors: string[] = [];
 
-const open = async (browser: Browser, url: string, name: string) => {
+const delayed = async (context: BrowserContext, lagMs: number) => {
+  await context.routeWebSocket(/\/parties\//u, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => {
+      setTimeout(() => {
+        server.send(m);
+      }, lagMs / 2);
+    });
+    server.onMessage((m) => {
+      setTimeout(() => {
+        ws.send(m);
+      }, lagMs / 2);
+    });
+  });
+};
+
+const open = async (browser: Browser, url: string, name: string, rivals = 0) => {
   const context = await browser.newContext();
+
+  if (rivals > 0) {
+    await delayed(context, RIVALS_LAG_MS);
+    await context.addInitScript({ content: NO_DRAW });
+  }
+
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
   page.on("console", (m) => {
@@ -126,7 +153,7 @@ const open = async (browser: Browser, url: string, name: string) => {
       errors.push(`${name}: ${m.text()}`);
     }
   });
-  await page.goto(`${url}/?room=${room}`);
+  await page.goto(`${url}/?room=${room}${rivals > 0 ? "-rivals" : ""}&rivals=${rivals}`);
   await until(
     page,
     () => window.__starfall?.client?.connectionStatus === "connected",
@@ -141,8 +168,14 @@ const startPlay = async (page: Page, name: string) => {
   await until(page, () => window.__starfall?.summary().alive, `${name} spawned`);
 };
 
-const join = async (browser: Browser, url: string, name: string, expectHost: boolean) => {
-  const page = await open(browser, url, name);
+const join = async (
+  browser: Browser,
+  url: string,
+  name: string,
+  expectHost: boolean,
+  rivals = 0,
+) => {
+  const page = await open(browser, url, name, rivals);
   const n = await net(page);
   assert.equal(n.isHost, expectHost, `${name} host role`);
   await startPlay(page, name);
@@ -205,6 +238,93 @@ const rockOver = ([x0, y0, size, gap]: readonly [number, number, number, number]
   }
 
   return out;
+};
+
+const rivalsOnline = async (browser: Browser, url: string) => {
+  const host = await join(browser, url, "rival host", true, 4);
+  const guest = await join(browser, url, "rival guest", false, 4);
+  await until(host, () => (window.__starfall?.rivals().size ?? 0) >= 2, "rivals join");
+  await until(
+    host,
+    () =>
+      [...(window.__starfall?.rivals().values() ?? [])].some(
+        ({ pilot }) => (pilot.hold.get(1) ?? 0) >= 12 || pilot.skills.size > 0,
+      ),
+    "a rival banks the ore it digs, over a slow link",
+    90_000,
+  );
+  step("rivals bank what they dig over a slow link");
+
+  const before = await summary(guest);
+
+  const prey = await host.evaluate(() => {
+    const [r] = window.__starfall?.rivals().values() ?? [];
+    const now = window.__starfall?.summary().now ?? 0;
+
+    if (r) {
+      r.pilot.alive = true;
+      r.pilot.skills.clear();
+      r.pilot.invulnUntil = now;
+      r.pilot.foughtAt = now + 60_000;
+      r.hull.hp = 1;
+    }
+
+    return r?.id ?? "";
+  });
+
+  await guest.evaluate(
+    ([id, n]) => window.__starfall?.scene.netSendEvent("intents", { n, r: [[id, 40, 0, 0, 0, 0]] }),
+    [prey, before.round.idx] as const,
+  );
+  await untilArg(
+    guest,
+    (had) => (window.__starfall?.summary().runPoints ?? 0) >= had + 45,
+    "the guest is paid for a rival it brought down",
+    before.runPoints,
+  );
+  step("a guest's hits bring a rival down, and it gets the credit");
+
+  const flown = await host.evaluate(() => {
+    const r = [...(window.__starfall?.rivals().values() ?? [])].find((one) => one.pilot.alive);
+
+    if (r) {
+      r.score = 123_456;
+      r.pilot.skills.add("twin");
+    }
+
+    return r?.id ?? "";
+  });
+
+  await untilArg(
+    guest,
+    (id) => {
+      const rows = Object.entries(window.__starfall?.client?.sharedState?.rv ?? {});
+      const row: unknown = rows.find(([rowId]) => rowId === id)?.[1];
+
+      return Array.isArray(row) && Number(row[4]) >= 123_456;
+    },
+    "the guest has the rival's new score and skill",
+    flown,
+  );
+  await host.context().close();
+  await until(
+    guest,
+    () => window.__starfall?.client?.isHost,
+    "guest takes over the rivals",
+    40_000,
+  );
+  await untilArg(
+    guest,
+    (id) => {
+      const r = window.__starfall?.rivals().get(id);
+
+      return r !== undefined && r.score >= 123_456 && r.pilot.skills.has("twin");
+    },
+    "the rival flies on with its score and skills",
+    flown,
+  );
+  step("host leaves → the next one flies the same rivals on");
+  await guest.context().close();
 };
 
 const step = (name: string, note?: string) => {
@@ -565,7 +685,7 @@ try {
   await untilArg(
     guest,
     (id) =>
-      JSON.stringify(window.__starfall?.client?.players[id]?.state ?? {}).includes('"up":128'),
+      JSON.stringify(window.__starfall?.client?.players[id]?.state ?? {}).includes('"up":4096'),
     "host sees the bought skill",
     lateId,
   );
@@ -669,6 +789,10 @@ try {
   const left = (await standing()) / intact;
   assert.ok(left < 1 && left > 0.8, `one tampered client left ${left} of the rock standing`);
   step("one tampered client cannot wipe the map");
+
+  await guest.context().close();
+  await late.context().close();
+  await rivalsOnline(browser, vite.url);
 
   assert.deepEqual(errors, [], "console errors");
   console.log("PASS no console errors on any client");

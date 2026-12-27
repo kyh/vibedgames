@@ -8,6 +8,7 @@ import type { Layers } from "../render/layers.ts";
 import type { TraumaCamera } from "../render/trauma-camera.ts";
 import { shipHullPoints } from "../render/vector-shapes.ts";
 import type { WorldView } from "../render/world-view.ts";
+import { isRival } from "../rivals/rival-id.ts";
 import { now as simNow } from "../shared/clock.ts";
 import {
   AEGIS_REGEN_DELAY_MS,
@@ -27,6 +28,8 @@ import {
   PVP_EXPLOSION_IFRAME_MS,
   PVP_HIT_IFRAME_MS,
   PVP_MAX_SINGLE_HIT,
+  PVP_VOLLEY_MS,
+  RIVAL_MAX_SINGLE_HIT,
   RAM_ARM_SPEED,
   RAM_ASTEROID_CHIP,
   RAM_ASTEROID_DESTROY_R,
@@ -66,14 +69,16 @@ import type {
   SharedState,
   Vec,
 } from "../shared/constants.ts";
-import { regenWait, shieldMax, shieldRegen } from "../shared/upgrades.ts";
+import { TREES, regenWait, shieldMax, shieldRegen } from "../shared/upgrades.ts";
 import type { Skill } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import { beamHitSeg } from "./beam.ts";
 import type { Beam } from "./beam.ts";
 import type { Cargo } from "./cargo.ts";
+import { bounceOff } from "./flight.ts";
 import { DEG, dist2, segHitsCircle } from "./geometry.ts";
+import { gasps } from "./perks.ts";
 import type { Progression } from "./progression.ts";
 import type { RemoteFire } from "./remote-fire.ts";
 import type { ShooterHits } from "./shooter-hits.ts";
@@ -102,7 +107,8 @@ export interface ShieldHooks {
  *  range come from the shared table, not the wire). */
 export const TESLA_SPEC = WEAPONS_SPECIAL.find((w) => w.aura);
 
-const rams = (st: PlayerNetState) =>
+/** A ship is going fast enough to ram, and built for it. */
+export const rams = (st: PlayerNetState) =>
   (st.shieldMod?.kind === "ram" && st.shieldMod.active) ||
   (st.skills.has("ram") && Math.hypot(st.vx, st.vy) > RAM_ARM_SPEED);
 
@@ -114,6 +120,8 @@ export const TESLA_TINT = TESLA_SPEC?.tint ?? 0x00_aa_ff;
 
 /** One shooter's same-frame PvP drains against me, summed before the clamp. */
 export interface Volley {
+  /** The beams that hit. */
+  beams: Beam[];
   beamDrain: number;
   aoeDrain: number;
   anyExploding: boolean;
@@ -179,12 +187,16 @@ export class Shield {
 
   phaseReadyAt = 0;
 
+  private gaspedAt = -Infinity;
+
   /** Post-contact-drain immunity vs ALL contact sources (rock = one hit). */
   contactIframeUntil = 0;
 
   /** A shooter's beam can overlap my hull for several frames: brief
    *  per-SHOOTER i-frames after each volley drain (§A.2). */
   pvpIframeUntil = new Map<string, number>();
+
+  private readonly openVolleys = new Map<string, { beams: Beam[]; left: number; until: number }>();
 
   /** RAM: per-target contact immunity after a hit (id → until). */
   ramImmunity = new Map<string, number>();
@@ -200,6 +212,9 @@ export class Shield {
   impactArcs: { angle: number; diesAt: number }[] = [];
 
   deathCause = "";
+
+  /** The ship that brought me down, or null. */
+  killedBy: string | null = null;
 
   deathHint = "";
 
@@ -258,7 +273,7 @@ export class Shield {
     this.hooks = deps.hooks;
   }
 
-  /** A full shield, with what TANK skills add. */
+  /** A full shield, with what JUGGERNAUT skills add. */
   get max() {
     return shieldMax(this.pilot.skills);
   }
@@ -306,26 +321,6 @@ export class Shield {
       this.shieldMod === "reflect" ||
       (this.pilot.skills.has("reflect") && simNow() >= this.reflectReadyAt)
     );
-  }
-
-  private bounceOff(cx: number, cy: number, scale: number) {
-    let nx = this.pilot.shipX - cx;
-    let ny = this.pilot.shipY - cy;
-    const len = Math.hypot(nx, ny) || 1;
-    nx /= len;
-    ny /= len;
-    const dot = this.pilot.shipVX * nx + this.pilot.shipVY * ny;
-
-    if (dot < 0) {
-      this.pilot.shipVX = (this.pilot.shipVX - 2 * dot * nx) * scale;
-      this.pilot.shipVY = (this.pilot.shipVY - 2 * dot * ny) * scale;
-    } else {
-      this.pilot.shipVX *= scale;
-      this.pilot.shipVY *= scale;
-    }
-
-    this.pilot.shipX += nx * 2;
-    this.pilot.shipY += ny * 2;
   }
 
   private shieldHitFx(now: number, impactX: number, impactY: number, amount: number) {
@@ -454,12 +449,23 @@ export class Shield {
     }
 
     this.shieldHitFx(now, fromX, fromY, amount);
+    this.gasp(now);
 
     if (!wasLow && this.shieldHp < this.max * SHIELD_LOW_FRACTION) {
       this.trauma.add(0.15);
     }
 
     return "drained";
+  }
+
+  private gasp(now: number) {
+    if (!gasps(this.pilot, this.shieldHp + this.overHp, this.gaspedAt, now)) {
+      return;
+    }
+
+    this.gaspedAt = now;
+    this.fx.vanish(this.pilot.shipX, this.pilot.shipY, TREES.raider.tint);
+    sfx.play("shield_break", { gain: 0.6, priority: "local", rate: 1.5 });
   }
 
   private plateFx() {
@@ -565,6 +571,8 @@ export class Shield {
     this.shieldModUntil = 0;
     this.phasedUntil = 0;
     this.phaseReadyAt = 0;
+    this.gaspedAt = -Infinity;
+    this.openVolleys.clear();
     this.contactIframeUntil = 0;
     this.ramImmunity.clear();
     this.impactArcs = [];
@@ -632,7 +640,7 @@ export class Shield {
 
         this.progress.addPoints(POINTS.ASTEROID_CHIP);
         this.intents.asteroidHit(a.id, RAM_ASTEROID_CHIP);
-        this.bounceOff(a.x, a.y, 0.6);
+        bounceOff(this.pilot, a, 0.6);
 
         if (this.applyDamage(RAM_SELF_DRAIN, a.x, a.y, "ASTEROID", null, now) !== "drained") {
           return false;
@@ -658,7 +666,7 @@ export class Shield {
         return false;
       }
 
-      this.bounceOff(a.x, a.y, 0.5);
+      bounceOff(this.pilot, a, 0.5);
       this.contactIframeUntil = now + CONTACT_IFRAME_MS;
       break;
     }
@@ -703,7 +711,7 @@ export class Shield {
         e.blinkUntil = now + 150;
 
         if (charging) {
-          this.bounceOff(e.x, e.y, 0.6);
+          bounceOff(this.pilot, e, 0.6);
           this.trauma.add(0.3);
         }
 
@@ -727,7 +735,7 @@ export class Shield {
         return false;
       }
 
-      this.bounceOff(e.x, e.y, 0.5);
+      bounceOff(this.pilot, e, 0.5);
       this.intents.enemyHit(e.id, 0, nx * RAM_KNOCKBACK * 0.5, ny * RAM_KNOCKBACK * 0.5);
       this.contactIframeUntil = now + CONTACT_IFRAME_MS;
       break;
@@ -812,7 +820,7 @@ export class Shield {
         return false;
       }
 
-      this.bounceOff(u.x, u.y, 0.5);
+      bounceOff(this.pilot, u, 0.5);
       this.contactIframeUntil = now + CONTACT_IFRAME_MS;
     }
 
@@ -852,7 +860,7 @@ export class Shield {
         return false;
       }
 
-      this.bounceOff(st.x, st.y, 0.5);
+      bounceOff(this.pilot, st, 0.5);
       this.contactIframeUntil = now + CONTACT_IFRAME_MS;
     }
 
@@ -872,21 +880,54 @@ export class Shield {
     return true;
   }
 
-  private playerVolleyDamage(id: string, st: PlayerNetState, now: number) {
-    const iframeUntil = this.pvpIframeUntil.get(id) ?? 0;
+  private landing(id: string, now: number) {
+    const open = this.openVolleys.get(id);
 
-    if (now < iframeUntil) {
+    return open && open.left > 0 && now < open.until ? open : null;
+  }
+
+  private openVolley(id: string, heavy: boolean, now: number) {
+    const open = {
+      beams: new Array<Beam>(),
+      left: isRival(id) ? RIVAL_MAX_SINGLE_HIT : PVP_MAX_SINGLE_HIT,
+      until: heavy ? 0 : now + PVP_VOLLEY_MS,
+    };
+
+    this.pvpIframeUntil.set(id, now + (heavy ? PVP_EXPLOSION_IFRAME_MS : PVP_HIT_IFRAME_MS));
+    this.openVolleys.set(id, open);
+
+    return open;
+  }
+
+  private playerVolleyDamage(id: string, st: PlayerNetState, now: number) {
+    const spared = now < (this.pvpIframeUntil.get(id) ?? 0);
+    const landing = spared ? this.landing(id, now) : null;
+
+    if (spared && !landing) {
       return true;
     }
 
-    const volley = this.collectVolley(st, this.remoteFire.beamsOf(id));
+    const flown = this.remoteFire.beamsOf(id);
+
+    const volley = landing
+      ? this.collectVolley(
+          { ...st, tesla: false },
+          flown.filter((b) => !b.exploding && !landing.beams.includes(b)),
+        )
+      : this.collectVolley(st, flown);
 
     if (!volley.impact) {
       return true;
     }
 
     const heavy = volley.anyExploding || volley.anyGlaive || volley.maxPower >= 0.9;
-    this.pvpIframeUntil.set(id, now + (heavy ? PVP_EXPLOSION_IFRAME_MS : PVP_HIT_IFRAME_MS));
+
+    if (landing && heavy) {
+      return true;
+    }
+
+    const open = landing ?? this.openVolley(id, heavy, now);
+    open.beams.push(...volley.beams);
     let { beamDrain } = volley;
 
     if (beamDrain > 0 && this.reflectArmed()) {
@@ -894,7 +935,8 @@ export class Shield {
       beamDrain = REFLECT_BOUNCE_COST;
     }
 
-    const total = Math.min(PVP_MAX_SINGLE_HIT, beamDrain + volley.aoeDrain);
+    const total = Math.min(open.left, beamDrain + volley.aoeDrain);
+    open.left -= total;
     const res = this.applyDamage(total, volley.impact.x, volley.impact.y, "PLAYER", id, now);
 
     if (res === "drained" && st.skills.has("steal")) {
@@ -910,6 +952,7 @@ export class Shield {
       anyGlaive: false,
       aoeDrain: 0,
       beamDrain: 0,
+      beams: [],
       impact: null,
       maxPower: 0,
       reflectAngle: 0,
@@ -944,6 +987,7 @@ export class Shield {
         continue;
       }
 
+      v.beams.push(b);
       const { power } = b.weapon;
       v.maxPower = Math.max(v.maxPower, power);
       const hopMult = b.chain ? (b.weapon.arc?.falloff ?? 1) ** chainSeg : 1;
@@ -1012,13 +1056,20 @@ export class Shield {
     this.progress.streak = 0;
     this.progress.comboTier = 1;
     this.deathCause = cause;
+    this.killedBy = killerId;
     const count = (this.deathCounts.get(cause) ?? 0) + 1;
     this.deathCounts.set(cause, count);
     this.deathHint = count >= 3 ? (DEATH_HINTS.get(cause) ?? "") : "";
     const { myId } = this.link;
 
     if (killerId !== null && killerId !== "" && myId !== null && myId !== "") {
-      this.link.sendTo(killerId, "player_killed", { cause, killerId, victimId: myId });
+      const news = { cause, killerId, victimId: myId };
+
+      if (isRival(killerId)) {
+        this.link.toHost("player_killed", news);
+      } else {
+        this.link.sendTo(killerId, "player_killed", news);
+      }
     }
 
     this.hooks.pushMyState(now);

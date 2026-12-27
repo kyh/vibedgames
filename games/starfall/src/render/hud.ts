@@ -5,6 +5,7 @@ import type Phaser from "phaser";
 import { sfx } from "../audio/sfx.ts";
 import type { WireValue } from "../net/wire-read.ts";
 import { STANDINGS_KEY, readStandings } from "../net/world-wire.ts";
+import { isRival, rivalColor } from "../rivals/rival-id.ts";
 import { now as simNow } from "../shared/clock.ts";
 import {
   BEACON_TINT,
@@ -299,7 +300,8 @@ export class Hud {
         continue;
       }
 
-      const pts = peers[id]?.visible === false ? this.relayedStandings().get(id) : undefined;
+      const away = peers[id]?.visible === false || this.link.rivals.has(id);
+      const pts = away ? this.relayedStandings().get(id) : undefined;
 
       if (pts !== undefined) {
         rows.push({ id, pts });
@@ -651,6 +653,14 @@ export class Hud {
     sfx.setBattleBeat(beat);
   }
 
+  private colorOf(id: string | null) {
+    if (id === null) {
+      return null;
+    }
+
+    return isRival(id) ? rivalColor(id) : (this.link.peers[id]?.color ?? null);
+  }
+
   private updateRecovery(now: number, presentation: boolean) {
     const recovering =
       presentation && this.pilot.spawned && !this.pilot.alive && this.pilot.respawnAt > 0;
@@ -674,7 +684,14 @@ export class Hud {
 
     const remaining = PhaserMath.Clamp(this.pilot.respawnAt - now, 0, RESPAWN_DELAY_MS);
     const progress = 1 - remaining / RESPAWN_DELAY_MS;
-    setText(this.causeEl, this.shield.deathCause ? `— ${this.shield.deathCause}` : "");
+    const { deathCause, killedBy } = this.shield;
+    const cause = killedBy === null ? deathCause : callsign(killedBy);
+    setText(this.causeEl, cause ? `— ${cause}` : "");
+
+    if (this.causeEl) {
+      this.causeEl.style.color = this.colorOf(killedBy) ?? "";
+    }
+
     setText(this.hintEl, this.shield.deathHint);
     setText(this.countdownEl, `Re-entry in ${(remaining / 1000).toFixed(1)}s`);
     setText(

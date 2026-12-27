@@ -1,22 +1,12 @@
 import { sfx } from "../audio/sfx.ts";
 import { SHOP_GUARD_MS } from "../shared/constants.ts";
 import type { Vec } from "../shared/constants.ts";
-import {
-  SKILLS,
-  buySkill,
-  buyable,
-  committedTo,
-  placeOf,
-  stripSkills,
-} from "../shared/upgrades.ts";
+import { SKILLS, buySkill, buyable, stripSkills } from "../shared/upgrades.ts";
 import type { Skill } from "../shared/upgrades.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Progression } from "./progression.ts";
 import type { Rocks } from "./rocks.ts";
 import type { Shield } from "./shield.ts";
-
-/** Fastest a ship flies inside a shop, px/s. */
-export const DOCK_SPEED = 130;
 
 export interface ShopsDeps {
   pilot: Pilot;
@@ -94,13 +84,9 @@ export class Shops {
     return best;
   }
 
-  /** The hold pays for a skill right now: on any path until one is picked,
-   *  then on that path alone. */
+  /** The hold pays for a skill right now. */
   canBuy() {
-    const { hold, skills } = this.pilot;
-    const picked = committedTo(skills);
-
-    return buyable(skills, hold).some((skill) => picked === null || placeOf(skill).path === picked);
+    return buyable(this.pilot.skills, this.pilot.hold).length > 0;
   }
 
   /** Buy a skill here. False (and it sounds refused) when it is not on offer. */

@@ -17,11 +17,12 @@ import {
 } from "../shared/constants.ts";
 import type { ItemState, ShardState, SharedState } from "../shared/constants.ts";
 import { gunsOf, scalePickup } from "../shared/guns.ts";
-import { scoopReach, shieldMax } from "../shared/upgrades.ts";
+import { shieldMax } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Cargo } from "./cargo.ts";
 import { dist2 } from "./geometry.ts";
+import { reachNow } from "./perks.ts";
 import type { Shield } from "./shield.ts";
 import type { Weapons } from "./weapons.ts";
 
@@ -297,7 +298,7 @@ export class Pickups {
       return;
     }
 
-    const r2 = scoopReach(this.pilot.skills) ** 2;
+    const r2 = reachNow(this.pilot) ** 2;
     const { shards } = this.world;
 
     for (let i = shards.length - 1; i >= 0; i -= 1) {

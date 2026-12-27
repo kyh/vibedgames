@@ -306,6 +306,10 @@ export interface Weapon {
   /** SINGULARITY: at `range` (or first contact) the orb freezes, emits the
    *  shared pull for SINGULARITY_PULL_MS, then pops its `explosion`. */
   singularity: boolean;
+  /** Gap between barrels that fire side by side, px. */
+  abreast: number;
+  /** Once it has flown `at` px, a shot hits `power` times as hard (LONGSHOT). */
+  ripens: { at: number; power: number } | null;
   sfx: WeaponSfx;
 }
 
@@ -328,6 +332,8 @@ export const WEAPON_DEFAULT: Weapon = {
   power: 0.25,
   range: 0,
   ricochet: null,
+  abreast: 0,
+  ripens: null,
   sentry: false,
   sfx: "pulse",
   singularity: false,
@@ -675,6 +681,8 @@ export const FLAK_FRAG_WEAPON: Weapon = {
   power: 0.12,
   range: 0,
   ricochet: null,
+  abreast: 0,
+  ripens: null,
   sentry: false,
   sfx: "boom",
   singularity: false,
@@ -777,7 +785,16 @@ export const asteroidContactDamage = (r: number) =>
 
 export const PVP_DAMAGE_MULT = 1;
 export const PVP_MAX_SINGLE_HIT = 90;
+
+/** The most one hit of a rival the game flies takes off a person: nobody is
+ *  behind it to be proud of a one-shot. */
+export const RIVAL_MAX_SINGLE_HIT = 50;
 export const PVP_HIT_IFRAME_MS = 120;
+
+/** Barrels that fire side by side can land a frame apart: light hits this close
+ *  together are one volley, and all of them count. */
+export const PVP_VOLLEY_MS = 25;
+
 export const PVP_EXPLOSION_IFRAME_MS = 300;
 
 /** After any hull/asteroid/UFO drain: bounce + immunity vs ALL contact. */

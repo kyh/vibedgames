@@ -51,6 +51,7 @@ import {
   enemyCap,
   enemySpawnIntervalMs,
   enemySpawnWeight,
+  exposed,
   playerPressure,
   spawnAsteroidState,
   spawnEnemyState,
@@ -70,13 +71,15 @@ import type { Rocks } from "../sys/rocks.ts";
 import type { HostCombat } from "./host-combat.ts";
 import { HostRock } from "./host-rock.ts";
 import type { PeerRoster } from "./peer-roster.ts";
-import type { WireValue } from "./wire-read.ts";
+import type { WireRecord, WireValue } from "./wire-read.ts";
 import { STANDINGS_KEY, encodeWorld } from "./world-wire.ts";
 
 /** Late-built collaborators the director consults. */
 export interface HostDirectorHooks {
   /** WorldSync.prepareHost — adopt the accepted room world before any host tick/command (sync is built after the director). */
   prepareHost: () => boolean;
+  /** The rivals this host flies, for the room (rivals/rivals.ts). */
+  rivals: () => WireRecord;
   /** My PHASE shield-mod window end (Shield is built after the director). */
   phasedUntil: () => number;
 }
@@ -120,6 +123,7 @@ export interface HostDirectorDeps {
   hooks: HostDirectorHooks;
 }
 
+const RIVAL_BAIT_R = 1600;
 const UFO_HOP_MIN = 500;
 const UFO_HOP_MAX = 1500;
 const BEACON_RING_MAX = 2600;
@@ -261,7 +265,7 @@ export class HostDirector {
     this.hostTickBeacon(now, tSec, players);
     this.hostSpawnEnemies(now, tSec, intensity, pressure, wave, players);
     this.hostMaybeSpawnBoss(now, tSec, intensity, players);
-    this.ai.hostSimEnemies(now, dt, players);
+    this.ai.hostSimEnemies(now, dt, players, this.rivalsNear(players));
     this.hostApplyPulls(now);
     w.pulls = w.pulls.filter((p) => p.until > now);
 
@@ -297,7 +301,10 @@ export class HostDirector {
 
   private share(now: number) {
     const stamp = Math.round(this.link.serverAt(now));
-    this.link.patchShared(encodeWorld(this.world, now, stamp, this.link.sharedState ?? {}));
+    this.link.patchShared({
+      ...encodeWorld(this.world, now, stamp, this.link.sharedState ?? {}),
+      ...this.hooks.rivals(),
+    });
   }
 
   private hostAdoptClocks(now: number) {
@@ -428,7 +435,7 @@ export class HostDirector {
     const t = performance.now();
 
     for (const [id, st] of this.link.peerStates) {
-      if (id === myId || !st || !st.alive || !st.present) {
+      if (id === myId || this.link.rivals.has(id) || !st || !st.alive || !st.present) {
         continue;
       }
 
@@ -743,7 +750,9 @@ export class HostDirector {
     const t = performance.now();
 
     for (const [id, st] of this.link.peerStates) {
-      if (id === myId || !st || !st.alive || st.veiled || st.shieldMod?.phased === true) {
+      const hidden = !st || !st.alive || st.veiled || st.shieldMod?.phased === true;
+
+      if (id === myId || hidden || this.link.rivals.has(id)) {
         continue;
       }
 
@@ -755,6 +764,24 @@ export class HostDirector {
     }
 
     return out.filter((p) => !terrain.shopAt(p.x, p.y));
+  }
+
+  private rivalsNear(players: readonly Vec[]) {
+    const out: Vec[] = [];
+
+    for (const id of this.link.rivals) {
+      const st = this.link.peerStates.get(id);
+
+      if (!st || !exposed(st) || st.veiled || this.rocks.terrain.shopAt(st.x, st.y)) {
+        continue;
+      }
+
+      if (players.some((p) => Math.hypot(p.x - st.x, p.y - st.y) < RIVAL_BAIT_R)) {
+        out.push({ x: st.x, y: st.y });
+      }
+    }
+
+    return out;
   }
 
   private hostSpawnEnemies(

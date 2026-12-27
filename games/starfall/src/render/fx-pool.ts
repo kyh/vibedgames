@@ -357,6 +357,18 @@ export class FxPool {
     });
   }
 
+  /** A ship drops out of sight. */
+  vanish(x: number, y: number, tint: number) {
+    this.ring(x, y, 34, 8, 260, tint, 0.9, "important");
+    this.sparks(x, y, 12, tint, {
+      importance: "important",
+      lifeMax: 420,
+      lifeMin: 200,
+      speedMax: 210,
+      speedMin: 60,
+    });
+  }
+
   /** One intact hull echo distinguishes growth from a kill's flying fragments. */
   hullUpgrade(x: number, y: number, points: readonly Vec[], rot: number, label: string) {
     this.hullCue = { bornAt: this.scene.time.now, points, rot, x, y };

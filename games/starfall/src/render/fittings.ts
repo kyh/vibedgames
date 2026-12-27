@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { SHIP_RADIUS } from "../shared/constants.ts";
-import { PATHS, TREES, pathDepth } from "../shared/upgrades.ts";
+import { PLATE_TINT, TREES, depthOf, limbTaken, treeOf } from "../shared/upgrades.ts";
 import type { Path, Skills } from "../shared/upgrades.ts";
 
 const R = SHIP_RADIUS;
@@ -44,12 +44,10 @@ const jaws = (g: Phaser.GameObjects.Graphics, tier: number, s: number, sw: numbe
 };
 
 const plates = (g: Phaser.GameObjects.Graphics, tier: number, s: number, sw: number) => {
-  const { tint } = TREES.tank;
-
   for (const side of [-1, 1]) {
     for (let k = 0; k < Math.min(2, tier); k += 1) {
       const out = R + 2 + k * 2.6;
-      g.lineStyle(sw * 1.6, tint, 1 - k * 0.25);
+      g.lineStyle(sw * 1.6, PLATE_TINT, 1 - k * 0.25);
       g.beginPath();
       g.arc(0, 0, out * s, side * 0.55, side * 2.2, side < 0);
       g.strokePath();
@@ -77,27 +75,35 @@ const fins = (g: Phaser.GameObjects.Graphics, tier: number, s: number, sw: numbe
   }
 };
 
-const FITTINGS: Record<Path, typeof barrels> = {
+const FITTINGS = {
   gunner: barrels,
   miner: jaws,
   raider: fins,
-  tank: plates,
-};
+} satisfies Record<Path, typeof barrels>;
 
-/** What each path adds to a hull, in the path's colour: guns at the nose, jaws
- *  for a digger, plates for a tank, fins for a raider. Drawn at scale `s`, nose
- *  to +x. */
+const TRUNK = 2;
+
+/** What a tree adds to a hull, in the tree's colour: guns at the nose, jaws for
+ *  a digger with plates for a JUGGERNAUT, fins for a raider. Drawn at scale
+ *  `s`, nose to +x. */
 export const drawFittings = (
   g: Phaser.GameObjects.Graphics,
   skills: Skills,
   s: number,
   sw: number,
 ) => {
-  for (const path of PATHS.toReversed()) {
-    const depth = pathDepth(skills, path);
+  const path = treeOf(skills);
 
-    if (depth > 0) {
-      FITTINGS[path](g, depth, s, sw);
-    }
+  if (!path) {
+    return;
+  }
+
+  const depth = depthOf(skills);
+
+  if (limbTaken(skills)?.name === "JUGGERNAUT") {
+    jaws(g, 1, s, sw);
+    plates(g, depth - TRUNK, s, sw);
+  } else {
+    FITTINGS[path](g, Math.ceil(depth / 2), s, sw);
   }
 };

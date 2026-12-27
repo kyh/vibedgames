@@ -6,14 +6,15 @@ import type { WireRecord, WireValue } from "../net/wire-read.ts";
 import type { FxPool } from "../render/fx-pool.ts";
 import type { TraumaCamera } from "../render/trauma-camera.ts";
 import { now as simNow } from "../shared/clock.ts";
-import { MAGNET_RANGE, ROUND_LENGTH_S, roundIdx, roundRelT } from "../shared/constants.ts";
+import { ROUND_LENGTH_S, roundIdx, roundRelT } from "../shared/constants.ts";
 import type { SharedState, Vec } from "../shared/constants.ts";
 import { CUT_POWER_MAX, CUT_RADIUS_MAX, Terrain, nodeSpot, roundSeed } from "../shared/terrain.ts";
 import type { CutResult, LooseOre } from "../shared/terrain.ts";
-import { DIG_WIDTH_MAX, digOf, scoopReach } from "../shared/upgrades.ts";
+import { DIG_WIDTH_MAX, digOf } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Cargo } from "./cargo.ts";
+import { reachNow } from "./perks.ts";
 import { WIDEST_BITE } from "./rock-bite.ts";
 
 export const CUT_EVENT = "cut";
@@ -137,7 +138,7 @@ export class Rocks {
 
   private readonly inbox = new Map<string, Batch[]>();
 
-  private readonly pending = new Map<number, { at: number; kind: number }>();
+  private readonly pending = new Map<number, { at: number; kind: number | null }>();
 
   private readonly merged = new Map<string, WireValue>();
 
@@ -490,7 +491,7 @@ export class Rocks {
       return;
     }
 
-    const r = pilot.boosts.has("magnet") ? MAGNET_RANGE : scoopReach(pilot.skills);
+    const r = reachNow(pilot);
 
     for (const piece of this.terrain.looseNear(pilot.shipX, pilot.shipY, r)) {
       const far = Math.hypot(piece.x - pilot.shipX, piece.y - pilot.shipY);
@@ -502,7 +503,7 @@ export class Rocks {
   }
 
   private grab(piece: LooseOre, now: number) {
-    const key = `${CLAIM_PREFIX}${this.round}:${piece.idx}`;
+    const key = this.claimKey(piece.idx);
 
     if (this.link.claimed(key)) {
       return;
@@ -511,6 +512,26 @@ export class Rocks {
     const kind = this.cargo.dig(piece.x, piece.y, piece.kind, now);
     this.pending.set(piece.idx, { at: now, kind });
     this.link.claim(key, CLAIM_TTL_MS);
+  }
+
+  /** The key a piece of loose ore is claimed by. */
+  claimKey(idx: number) {
+    return `${CLAIM_PREFIX}${this.round}:${idx}`;
+  }
+
+  /** Claim a piece for a ship this client flies that is not mine: my hold
+   *  never sees it. False when someone has it already. */
+  grabFor(idx: number, now: number) {
+    const key = this.claimKey(idx);
+
+    if (this.pending.has(idx) || this.link.claimed(key)) {
+      return false;
+    }
+
+    this.pending.set(idx, { at: now, kind: null });
+    this.link.claim(key, CLAIM_TTL_MS);
+
+    return true;
   }
 
   /** Mine and on its way in: no longer drawn where it lay. */
@@ -536,11 +557,11 @@ export class Rocks {
     this.pending.delete(idx);
     this.terrain.take(idx, now);
 
-    if (!pending || owner !== this.link.myId) {
-      return;
-    }
+    const kind = pending?.kind ?? null;
 
-    this.cargo.dug(pending.kind, now);
+    if (kind !== null && owner === this.link.myId) {
+      this.cargo.dug(kind, now);
+    }
   }
 
   /** Once per frame: my cuts to the room, and as host the worn chunks. */

@@ -39,6 +39,9 @@ export class Link {
    *  once per patch, a remote's pose interpolated. Null for me, for peers
    *  mid-drop and for peers out of interest range. */
   readonly peerStates = new Map<string, PlayerNetState | null>();
+  /** The ids in `peerStates` that are rivals the host flies (src/rivals/), not
+   *  people: `peers` holds people alone. Filled each frame with their states. */
+  readonly rivals = new Set<string>();
   /** False until the player dismisses the start screen. Gates spawning so the
    *  ship isn't dropped into a live arena while the controls are still up. */
   started = false;
