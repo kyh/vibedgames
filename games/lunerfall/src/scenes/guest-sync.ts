@@ -3,7 +3,7 @@ import type { Scene } from "phaser";
 import { Interpolator } from "@vibedgames/multiplayer";
 
 import { sfx } from "../audio/sfx.ts";
-import { COLORS, MAX_LAG, MAX_STEPS, STEP } from "../config.ts";
+import { COLORS, MAX_LAG, MAX_STEPS, PACE, STEP } from "../config.ts";
 import { bossKind, midriff } from "../data/bosses.ts";
 import { ENEMIES, LIT_FUSE } from "../data/enemies.ts";
 import type { EnemyKind } from "../data/enemies.ts";
@@ -244,7 +244,7 @@ export class GuestSync {
       return;
     }
 
-    this.director.coast(dts);
+    this.director.coast(dts * PACE);
     this.versus.noticeOpponentGone(sess);
     this.predict(dts, frameAt, sess);
     this.renderViews();

@@ -1,39 +1,60 @@
 const FRAME = 16 / 9;
-const TALL = { hi: 272, lo: 208, want: 238 };
+const TALL = { hand: 255, desk: 272 };
+const NEAR = [0.955, 1.09] as const;
+const LOOSE = [0.79, 1.18] as const;
+const FINE = 4;
 
 export const clampAspect = (a: number) => Math.min(2.5, Math.max(1.4, a));
 
 const windowSize = () => {
   if (typeof window === "undefined" || window.innerHeight <= 0) {
-    return { aspect: FRAME, tall: TALL.want, upright: false };
+    return { aspect: FRAME, dense: false, tall: TALL.desk, upright: false, want: TALL.desk };
   }
 
   const { devicePixelRatio, innerHeight, innerWidth } = window;
-  const upright = innerWidth < innerHeight && window.matchMedia("(pointer: coarse)").matches;
+  const coarse = window.matchMedia("(pointer: coarse)").matches;
+  const upright = innerWidth < innerHeight && coarse;
   const tall = (upright ? innerWidth : innerHeight) * devicePixelRatio;
 
-  return { aspect: upright ? innerHeight / innerWidth : innerWidth / innerHeight, tall, upright };
+  return {
+    aspect: upright ? innerHeight / innerWidth : innerWidth / innerHeight,
+    dense: devicePixelRatio >= 2,
+    tall,
+    upright,
+    want: coarse ? TALL.hand : TALL.desk,
+  };
 };
 
-const wholePixels = (screen: number) => {
-  const zoom = Math.max(1, Math.round(screen / TALL.want));
+const wholePixels = (screen: number, want: number, dense: boolean) => {
+  const zoom = Math.max(1, Math.round(screen / want));
 
-  const fits = [zoom, zoom + 1, zoom - 1]
-    .map((z) => (z > 0 ? Math.ceil(screen / z) : 0))
-    .find((h) => h >= TALL.lo && h <= TALL.hi);
+  const whole = [zoom, zoom + 1, zoom - 1].flatMap((z) => (z > 0 ? [Math.ceil(screen / z)] : []));
 
-  return fits ?? TALL.want + 2;
+  const within = ([lo, hi]: readonly [number, number]) =>
+    whole.find((h) => h >= want * lo && h <= want * hi);
+
+  return within(NEAR) ?? (dense && screen / want >= FINE ? want : (within(LOOSE) ?? want));
 };
 
-const { aspect, tall, upright } = windowSize();
+const { aspect, dense, tall, upright, want } = windowSize();
 
 /** The page opened on a phone held upright, so the view is only a guess at the screen it will be played on. */
 export const GUESSED_VIEW = upright;
 
-export const BASE_H = wholePixels(tall);
+/** Whole screen pixels per art pixel wherever that keeps the view's size; on a dense screen the size wins. */
+export const BASE_H = wholePixels(tall, want, dense);
 export const BASE_W = Math.round((BASE_H * clampAspect(aspect)) / 2) * 2;
 export const TILE = 16;
 export const STEP = 1 / 60;
+
+const FILM =
+  typeof window !== "undefined" && new URLSearchParams(window.location.search).has("trailer");
+
+/** How fast the game's own time runs against the clock on the wall. `?trailer` films are cut to the full pace. */
+export const PACE = FILM ? 1 : 0.88;
+
+/** Seconds of game time in one tick. Ticks themselves stay 60 a second, which is what the net counts. */
+export const BEAT = STEP * PACE;
 
 /** How far apart two heroes start, so that nobody stands inside the other. */
 export const APART = 22;
