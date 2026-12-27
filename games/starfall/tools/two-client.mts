@@ -13,6 +13,9 @@ const room = `t${process.pid}-${Date.now().toString(36)}`;
 
 const RIVALS_LAG_MS = 80;
 
+const NO_DRAW =
+  "WebGLRenderingContext.prototype.drawArrays = WebGLRenderingContext.prototype.drawElements = () => {};";
+
 const startDev = async () => {
   const port = 5400 + Math.floor(Math.random() * 400);
   const child = await startVite({ gameDir, port, timeoutMs: 60_000 });
@@ -140,12 +143,7 @@ const open = async (browser: Browser, url: string, name: string, rivals = 0) => 
 
   if (rivals > 0) {
     await delayed(context, RIVALS_LAG_MS);
-    await context.addInitScript(() => {
-      const gl = WebGLRenderingContext.prototype;
-      const skip = () => {};
-      gl.drawArrays = skip;
-      gl.drawElements = skip;
-    });
+    await context.addInitScript({ content: NO_DRAW });
   }
 
   const page = await context.newPage();
