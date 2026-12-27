@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { parseJson } from "@vibedgames/multiplayer";
 import type { JsonValue } from "@vibedgames/multiplayer";
 
-import { APART, TILE } from "../src/config.ts";
+import { BEAT, APART, TILE } from "../src/config.ts";
 import { ENEMIES } from "../src/data/enemies.ts";
 import { HEROES } from "../src/data/heroes.ts";
 import {
@@ -61,8 +61,9 @@ import { decodeEdge, decodePlayer, encodeEdge, encodePlayer, runTag } from "../s
 import type { NetRoom } from "../src/net/snapshot.ts";
 import { heldBits, mergePresses, pressBits, unpackInput } from "../src/net/uplink.ts";
 import { checkpointRng, rand, reseed, restoreRng } from "../src/sys/rng.ts";
+import { Spring } from "../src/sys/spring.ts";
 
-const STEP = 1 / 60;
+const STEP = BEAT;
 const FLOOR_Y = (ROWS - 2) * TILE;
 
 let pass = 0;
@@ -210,12 +211,37 @@ console.log("lunerfall physics sim\n");
 }
 
 {
+  const eye = new Spring();
+  const slow = new Spring();
+  let past = 0;
+
+  for (let t = 0; t < 1; t += 1 / 120) {
+    eye.chase(100, 11, 1 / 120);
+    past = Math.max(past, eye.at);
+  }
+
+  for (let t = 0; t < 1; t += 1 / 30) {
+    slow.chase(100, 11, 1 / 30);
+  }
+
+  check(
+    "the camera settles without overshooting, the same at any frame rate",
+    past <= 100 && eye.at > 99 && Math.abs(eye.at - slow.at) < 0.1,
+    `${past.toFixed(2)} ${slow.at.toFixed(2)}`,
+  );
+}
+
+{
   const b = spawn();
   const x0 = b.x;
   b.buffer(inp({ dashPressed: true, right: true }));
   b.step(STEP);
   check("i-frames active during dash", b.iframes > 0 && b.dashing);
-  run(b, 9, { right: true });
+
+  for (let f = 0; f < 20 && b.dashing; f += 1) {
+    run(b, 1, { right: true });
+  }
+
   const dist = b.x - x0;
   check("dash covers 78–95px", dist > 78 && dist < 95, `${dist.toFixed(1)}px`);
 }
@@ -1044,7 +1070,7 @@ const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
   let sawWave = false;
   const volleys: number[] = [];
 
-  for (let f = 0; f < 300; f += 1) {
+  for (let f = 0; f < 3000 && volleys.length < 3; f += 1) {
     boss.step(STEP, 200, FLOOR_Y);
 
     if (
@@ -1069,11 +1095,7 @@ const nightOf = (night: number, seconds: number, at: Spot, world: World) => {
     volleys.every((f, i) => i === 0 || f - (volleys[i - 1] ?? 0) > 20),
     volleys.join(","),
   );
-  check(
-    "boss can fire a flame wave",
-    sawWave || boss.state !== "wave",
-    "wave or non-wave state ok",
-  );
+  check("boss can fire a flame wave", sawWave);
 
   while (boss.hp > maxHp / 2) {
     boss.step(STEP, 200, FLOOR_Y);

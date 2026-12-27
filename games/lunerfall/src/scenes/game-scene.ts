@@ -5,7 +5,17 @@ import type { ButtonOptions, PhaserGamepad, Viewport } from "@vibedgames/gamepad
 
 import { pauseGame, resumeGame } from "@repo/embed";
 import { sfx } from "../audio/sfx.ts";
-import { BASE_H, BASE_W, COLORS, MAX_LAG, MAX_STEPS, PIXEL_FONT, STEP } from "../config.ts";
+import {
+  BASE_H,
+  BASE_W,
+  BEAT,
+  COLORS,
+  MAX_LAG,
+  MAX_STEPS,
+  PACE,
+  PIXEL_FONT,
+  STEP,
+} from "../config.ts";
 import { HERO_NAMES } from "../data/animations.ts";
 import type { EnemyName } from "../data/animations.ts";
 import { biomePalette } from "../data/biomes.ts";
@@ -213,6 +223,7 @@ export class GameScene extends Scene implements SceneHooks {
       this.chrome.fadeRect.setAlpha(1);
     }
 
+    this.trailer.pace(1);
     this.wireSceneEvents();
   }
 
@@ -881,7 +892,7 @@ export class GameScene extends Scene implements SceneHooks {
     const night = this.director.phase === "night" && this.seat.mode === "coop";
     const boss = night && this.director.bossNight;
     this.setMood(night, boss);
-    this.footfalls(dts);
+    this.footfalls(dts * PACE);
     this.orbit.update(this.orbitTime(dts), this.orbitCount(), this.wearers());
     this.dark += ((night ? 1 : 0) - this.dark) * (1 - Math.exp(-DUSK * dts));
     const { hpFrac } = this.bossLife() ?? { hpFrac: this.director.t < 1 ? 1 : 0 };
@@ -951,7 +962,7 @@ export class GameScene extends Scene implements SceneHooks {
   }
 
   private orbitTime(dts: number) {
-    this.orbitT += dts;
+    this.orbitT += dts * PACE;
 
     return this.seat.role === "guest" ? this.orbitT : this.combat.moonT;
   }
@@ -1105,13 +1116,13 @@ export class GameScene extends Scene implements SceneHooks {
 
     if (this.run.freeze > 0) {
       this.run.freeze -= STEP;
-      this.director.tick(STEP);
+      this.director.tick(BEAT);
 
       if (guestMoved && this.seat.remote && !this.run.match) {
         this.combat.playerOffense(this.seat.remote);
       }
     } else {
-      this.simStep(STEP);
+      this.simStep(BEAT);
     }
 
     this.hostNet.drainGuest();
@@ -1125,7 +1136,7 @@ export class GameScene extends Scene implements SceneHooks {
     }
 
     const pace = this.run.deadT < DEATH_BEAT ? 0.35 : 1;
-    const crawl = Math.min(dts, 1 / 30) * (this.run.deadT < DEATH_STOP ? 0 : pace);
+    const crawl = Math.min(dts, 1 / 30) * PACE * (this.run.deadT < DEATH_STOP ? 0 : pace);
 
     for (const pl of livePlayers(this.seat)) {
       if (crawl > 0) {
