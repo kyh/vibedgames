@@ -29,13 +29,15 @@ import {
 import { hexCss } from "./tint.ts";
 
 const HINTS = {
-  keys: { buy: "ENTER", move: "1-4 AND ARROWS PICK", strip: "X" },
-  pad: { buy: "X", move: "D-PAD PICKS", strip: "Y" },
+  keys: { buy: "ENTER", move: "1-4, ARROWS OR MOUSE", strip: "X" },
+  pad: { buy: "X", move: "D-PAD", strip: "Y" },
   touch: { buy: "", move: "", strip: "" },
 } as const;
 
-const CONFIRM_MS = 3000;
-const SETTLE_MS = 400;
+const CONFIRM_MS = 4000;
+const SETTLE_MS = 800;
+const THINK_MS = 350;
+const RULE = "PAST THE FORK YOU KEEP ONE TREE THIS ROUND";
 
 type ShopHints = keyof typeof HINTS;
 
@@ -90,7 +92,7 @@ const why = (skills: Skills, hold: Hold, skill: Skill) => {
 
     default: {
       if (picksPath(skills, skill)) {
-        return `PICKS ${TREES[path].name}: OTHER TREES STOP AT THEIR FIRST SKILL`;
+        return `PICKS ${TREES[path].name} FOR THE ROUND: OTHER TREES STOP AT THEIR FIRST SKILL`;
       }
 
       return rival ? `SHUTS ${other}: ONE OR THE OTHER` : "";
@@ -131,6 +133,9 @@ export class ShopPanel {
   /** The mouse is on the panel, so it steers nothing. */
   hovered = false;
 
+  /** The strip of screen the panel covers, in CSS pixels; null when shut. */
+  covers: { top: number; bottom: number } | null = null;
+
   private readonly root = document.querySelector<HTMLElement>("#shop");
 
   private readonly status = shopNode("span", "shop-status");
@@ -151,7 +156,15 @@ export class ShopPanel {
 
   private shown = "";
 
-  private marked: Skill = "twin";
+  private pinned: Skill = "twin";
+
+  private hover: Skill | null = null;
+
+  private clicked: Skill | null = null;
+
+  private aimed = false;
+
+  private boughtAt = 0;
 
   private armed: Sure | null = null;
 
@@ -174,7 +187,7 @@ export class ShopPanel {
     }
 
     const head = shopNode("div", "shop-head");
-    head.append(this.status, this.guide);
+    head.append(this.status, shopNode("span", "shop-rule", RULE), this.guide);
     const words = shopNode("div", "shop-words");
     words.append(this.title, this.does, this.note);
     const till = shopNode("div", "shop-till");
@@ -192,26 +205,32 @@ export class ShopPanel {
     });
     root.addEventListener("pointerleave", () => {
       this.hovered = false;
+      this.hover = null;
     });
     root.addEventListener("pointermove", (e) => {
-      const skill = e.pointerType === "mouse" ? skillAt(e.target) : null;
-
-      if (skill) {
-        this.mark(skill);
+      if (e.pointerType === "mouse") {
+        this.aimed ||= this.settled;
+        this.hover = skillAt(e.target);
       }
     });
     root.addEventListener("click", (e) => {
-      this.click(e.target, e instanceof PointerEvent && e.pointerType === "mouse");
+      const mouse = e instanceof PointerEvent && e.pointerType === "mouse";
+
+      if (this.aimed || !mouse) {
+        this.click(e.target);
+      }
     });
   }
 
-  private click(target: EventTarget | null, mouse: boolean) {
+  private click(target: EventTarget | null) {
     const skill = skillAt(target);
 
     if (skill) {
+      const again = skill === this.clicked;
       this.mark(skill);
+      this.clicked = skill;
 
-      if (mouse) {
+      if (again) {
         this.buy();
       }
 
@@ -238,7 +257,7 @@ export class ShopPanel {
     const path = PATHS[Number(key) - 1];
 
     if (arrow) {
-      this.mark(stepSkill(this.marked, ...arrow));
+      this.mark(stepSkill(this.pinned, ...arrow));
     } else if (path) {
       this.markOn(path);
     } else if (key === "Enter") {
@@ -249,16 +268,23 @@ export class ShopPanel {
   }
 
   private mark(skill: Skill) {
-    if (skill !== this.marked) {
-      this.marked = skill;
+    this.clicked = null;
+    this.hover = null;
+
+    if (skill !== this.pinned) {
+      this.pinned = skill;
       this.armed = null;
     }
   }
 
   private markOn(path: (typeof PATHS)[number]) {
     if (this.skills && this.hold) {
-      this.mark(cycleOn(path, this.skills, this.hold, this.marked));
+      this.mark(cycleOn(path, this.skills, this.hold, this.pinned));
     }
+  }
+
+  private get marked() {
+    return this.hover ?? this.pinned;
   }
 
   private get settled() {
@@ -268,10 +294,11 @@ export class ShopPanel {
   private confirm(what: Sure) {
     const now = performance.now();
 
-    if (this.armed === what && now - this.armedAt < CONFIRM_MS) {
-      this.armed = null;
+    if (this.armed === what) {
+      const sure = now - this.armedAt >= THINK_MS;
+      this.armed = sure ? null : what;
 
-      return true;
+      return sure;
     }
 
     this.armed = what;
@@ -281,9 +308,10 @@ export class ShopPanel {
   }
 
   private buy() {
-    const { hold, marked, skills } = this;
+    const { hold, pinned: marked, skills } = this;
+    const now = performance.now();
 
-    if (!this.settled || !skills || !hold) {
+    if (!this.settled || !skills || !hold || now - this.boughtAt < THINK_MS) {
       return;
     }
 
@@ -294,6 +322,7 @@ export class ShopPanel {
     }
 
     if (this.actions.buy(marked)) {
+      this.boughtAt = now;
       const next = SKILL_IDS.find((id) => placeOf(id).needs === marked);
       this.mark(next && placeOf(next).tier > 2 ? next : marked);
     } else {
@@ -310,7 +339,7 @@ export class ShopPanel {
   private refuse() {
     for (const node of [
       this.buyButton,
-      this.root?.querySelector(`[data-skill="${this.marked}"]`) ?? null,
+      this.root?.querySelector(`[data-skill="${this.pinned}"]`) ?? null,
     ]) {
       node?.classList.remove("no");
       node?.getBoundingClientRect();
@@ -329,8 +358,12 @@ export class ShopPanel {
     if (!shops?.dock) {
       root.hidden = true;
       this.hovered = false;
+      this.hover = null;
+      this.clicked = null;
+      this.aimed = false;
       this.armed = null;
       this.skills = null;
+      this.covers = null;
 
       return;
     }
@@ -339,7 +372,7 @@ export class ShopPanel {
 
     if (this.skills === null) {
       this.openedAt = now;
-      this.marked = firstMark(skills, hold);
+      this.pinned = firstMark(skills, hold);
     }
 
     this.skills = skills;
@@ -351,7 +384,8 @@ export class ShopPanel {
 
     const guard = Math.ceil(shops.guardMs / 1000);
     const counts = Array.from(ORE_SPECS.keys(), (kind) => hold.get(kind) ?? 0);
-    const key = [packSkills(skills), counts, hints, this.marked, this.armed, guard].join("|");
+    const size = `${innerWidth}x${innerHeight}`;
+    const key = [packSkills(skills), counts, hints, this.marked, this.armed, guard, size].join("|");
 
     if (key !== this.shown) {
       this.shown = key;
@@ -359,8 +393,11 @@ export class ShopPanel {
       this.status.classList.toggle("open", guard > 0);
       this.guide.textContent = HINTS[hints].move;
       root.dataset.hints = hints;
-      paintTrees(root, skills, hold, this.marked);
+      const armed = this.armed === "strip" ? null : this.armed;
+      paintTrees(root, { armed, hold, marked: this.marked, skills });
       this.describe(skills, hold, hints);
+      root.hidden = false;
+      this.covers = { bottom: root.offsetTop + root.offsetHeight, top: root.offsetTop };
     }
 
     root.hidden = false;
@@ -368,13 +405,13 @@ export class ShopPanel {
 
   private describe(skills: Skills, hold: Hold, hints: ShopHints) {
     const { marked } = this;
-    const { path, tier } = placeOf(marked);
+    const { path } = placeOf(marked);
     const { does, name } = SKILLS[marked];
     const state = offer(skills, hold, marked);
     const branch = TREES[path].branches.find((b) => b.skills.some((s) => s === marked));
     this.root?.style.setProperty("--mark", hexCss(TREES[path].tint));
     this.title.replaceChildren(name, shopNode("small", "", branch?.name ?? TREES[path].name));
-    this.does.textContent = tier === 1 ? `${does} ${TREES[path].about}` : does;
+    this.does.textContent = does;
     this.note.textContent = why(skills, hold, marked);
     this.note.classList.toggle("warn", state === "ready" || state === "short");
     this.cost.replaceChildren(
@@ -386,13 +423,13 @@ export class ShopPanel {
     );
     this.buyButton.dataset.state = state;
     this.buyButton.classList.toggle("armed", this.armed === marked);
-    labelled(this.buyButton, HINTS[hints].buy, this.armed === marked ? "AGAIN TO CONFIRM" : "BUY");
+    labelled(this.buyButton, HINTS[hints].buy, this.armed === marked ? "CONFIRM" : "BUY");
 
     const back = [...refundOf(skills)].filter(([, count]) => count > 0);
     const sure = this.armed === "strip";
     this.stripButton.hidden = back.length === 0;
     this.stripButton.classList.toggle("armed", sure);
-    const words = shopNode("span", "", sure ? "AGAIN TO STRIP" : "START OVER, HALF BACK");
+    const words = shopNode("span", "", sure ? "CONFIRM" : "START OVER, HALF BACK");
     const returns = shopNode("span", "shop-cost");
     returns.append(...back.map(([kind, count]) => priced(kind, `${count}`)));
     labelled(this.stripButton, HINTS[hints].strip, words, returns);

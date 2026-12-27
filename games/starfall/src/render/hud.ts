@@ -206,11 +206,12 @@ export class Hud {
     this.pulseEl = document.querySelector("#pulse");
   }
 
-  drawMinimap(now: number) {
+  /** `open`: nothing (the shop) lies over it. */
+  drawMinimap(now: number, open: boolean) {
     const g = this.layers.minimapGfx;
     g.clear();
 
-    if (this.link.trailer || !this.link.started) {
+    if (this.link.trailer || !this.link.started || !open) {
       this.minimapRock.hide();
 
       return;

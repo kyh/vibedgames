@@ -1,6 +1,6 @@
 # Starfall
 
-Top-down 32-player arena shooter (Phaser): drop into a shared arena, level up, and fight for the top of the board. Deployed at `starfall.vibedgames.com`.
+Top-down 32-player arena shooter (Phaser): drop into a shared arena, dig ore, buy your way down a skill tree at the shops, and raid anyone carrying more than you. Deployed at `starfall.vibedgames.com`.
 
 ## Develop
 

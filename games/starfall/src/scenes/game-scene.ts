@@ -122,8 +122,7 @@ const NO_SHOPS: readonly Vec[] = [];
 const SPAWN_ROOM = 90;
 const DOCK_DRAG = 5;
 
-const SHOP_ON_TOP_W = 600;
-const SHOP_LIFT = 0.19;
+const SHOP_HUD_H = 40;
 const RAM_RIM = [-1.2, -0.6, 0, 0.6, 1.2] as const;
 const RAM_REACH = SHIP_RADIUS + 2;
 const RAM_CUT = { keep: 0.98, power: 62, radius: 44 };
@@ -716,7 +715,7 @@ export class GameScene extends Scene {
     this.view.drawBeams(now);
     this.view.updateSplinters(dt, now);
     this.fx.update(dt, this.time.now);
-    this.hud.drawMinimap(now);
+    this.hud.drawMinimap(now, this.shops.dock === null);
     this.link.trailer?.frame?.();
     this.updateCamera(dt, time);
     this.terrainView.update(now, this.hull());
@@ -1461,9 +1460,18 @@ export class GameScene extends Scene {
   }
 
   private shopLift(dt: number) {
-    const { height, width } = this.scale;
-    const covered = this.shops.dock !== null && width <= SHOP_ON_TOP_W;
-    const target = covered ? (height * SHOP_LIFT) / this.cameras.main.zoom : 0;
+    const { height } = this.scale;
+    const { covers } = this.shopPanel;
+    const view = document.documentElement.clientHeight;
+    let target = 0;
+
+    if (covers) {
+      const above = covers.top - SHOP_HUD_H;
+      const below = view - covers.bottom;
+      const middle = above >= below ? SHOP_HUD_H + above / 2 : covers.bottom + below / 2;
+      target = ((middle / view - 0.5) * height) / this.cameras.main.zoom;
+    }
+
     this.lift += (target - this.lift) * (1 - Math.exp(-6 * dt));
 
     return this.lift;

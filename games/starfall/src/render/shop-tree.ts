@@ -1,3 +1,4 @@
+import { ORE_SPECS } from "../shared/ore.ts";
 import type { Hold } from "../shared/ore.ts";
 import {
   PATHS,
@@ -7,8 +8,10 @@ import {
   TREES,
   buyable,
   committedTo,
+  costOf,
   offer,
   placeOf,
+  shutBy,
 } from "../shared/upgrades.ts";
 import type { Path, Skill, Skills } from "../shared/upgrades.ts";
 import { hexCss } from "./tint.ts";
@@ -21,8 +24,8 @@ export const shopNode = (tag: string, className: string, text = "") => {
   return node;
 };
 
-const button = (className: string, data: "skill" | "path", value: string, label: string) => {
-  const node = shopNode("button", className, label);
+const button = (className: string, data: "skill" | "path", value: string) => {
+  const node = shopNode("button", className);
   node.setAttribute("type", "button");
   node.tabIndex = -1;
   node.dataset[data] = value;
@@ -30,31 +33,54 @@ const button = (className: string, data: "skill" | "path", value: string, label:
   return node;
 };
 
+const skillNode = (className: string, skill: Skill) => {
+  const { brief, name } = SKILLS[skill];
+  const node = button(`shop-skill ${className}`, "skill", skill);
+  const price = shopNode("span", "shop-price");
+
+  for (const [kind] of costOf(skill)) {
+    const dot = shopNode("i", "");
+    dot.dataset.kind = `${kind}`;
+    dot.style.setProperty("--ore", hexCss(ORE_SPECS.get(kind)?.tint ?? 0xff_ff_ff));
+    price.append(dot);
+  }
+
+  node.append(shopNode("b", "", name), shopNode("span", "shop-brief", brief), price);
+
+  return node;
+};
+
 const buildTree = (path: Path, hint: string) => {
-  const { branches, name, tint, trunk } = TREES[path];
+  const { about, branches, name, tint, trunk } = TREES[path];
   const tree = shopNode("div", "shop-tree");
   tree.dataset.tree = path;
   tree.style.setProperty("--tint", hexCss(tint));
 
   const head = shopNode("div", "shop-name", name);
   head.prepend(shopNode("kbd", "", hint));
+  head.append(shopNode("small", "", about));
 
   const grid = shopNode("div", "shop-grid");
   const fork = shopNode("div", "shop-fork");
-  fork.append(...branches.map((b) => shopNode("span", "", b.name)));
-  const first = button("shop-skill trunk", "skill", trunk, SKILLS[trunk].name);
-  grid.append(first, fork);
+
+  for (const branch of branches) {
+    const side = shopNode("span", "", branch.name);
+    side.append(shopNode("small", "", branch.pitch));
+    fork.append(side);
+  }
+
+  grid.append(skillNode("trunk", trunk), fork);
 
   for (const [side, branch] of branches.entries()) {
     for (const [i, skill] of branch.skills.entries()) {
-      const node = button("shop-skill", "skill", skill, SKILLS[skill].name);
+      const node = skillNode(i === branch.skills.length - 1 ? "end" : "", skill);
       node.style.setProperty("--side", `${side + 1}`);
       node.style.setProperty("--step", `${i + 3}`);
-      node.classList.toggle("end", i === branch.skills.length - 1);
       grid.append(node);
     }
   }
 
+  grid.append(shopNode("span", "shop-or", "OR"));
   tree.append(head, grid);
 
   return tree;
@@ -73,7 +99,8 @@ export const buildTabs = () => {
   const row = shopNode("div", "shop-tabs");
 
   for (const path of PATHS) {
-    const tab = button("shop-tab", "path", path, TREES[path].name);
+    const tab = button("shop-tab", "path", path);
+    tab.append(shopNode("b", "", TREES[path].name), shopNode("small", ""));
     tab.style.setProperty("--tint", hexCss(TREES[path].tint));
     row.append(tab);
   }
@@ -81,8 +108,25 @@ export const buildTabs = () => {
   return row;
 };
 
+interface TreePaint {
+  skills: Skills;
+  hold: Hold;
+  marked: Skill;
+  /** The skill one press from being bought: what it would shut goes dim. */
+  armed: Skill | null;
+}
+
+const paintPrice = (node: HTMLElement, hold: Hold, skill: Skill) => {
+  for (const [kind, count] of costOf(skill)) {
+    const dot = node.querySelector(`[data-kind="${kind}"]`);
+    dot?.classList.toggle("need", (hold.get(kind) ?? 0) < count);
+  }
+};
+
 /** Show what I own, what I can have and which one is marked. */
-export const paintTrees = (root: HTMLElement, skills: Skills, hold: Hold, marked: Skill) => {
+export const paintTrees = (root: HTMLElement, { armed, hold, marked, skills }: TreePaint) => {
+  const shut = armed ? shutBy(skills, hold, armed) : [];
+
   for (const node of root.querySelectorAll<HTMLElement>("[data-skill]")) {
     const skill = SKILL_IDS.find((id) => id === node.dataset.skill);
 
@@ -93,7 +137,9 @@ export const paintTrees = (root: HTMLElement, skills: Skills, hold: Hold, marked
         node.dataset.state = state;
       }
 
+      paintPrice(node, hold, skill);
       node.classList.toggle("marked", skill === marked);
+      node.classList.toggle("shuts", shut.includes(skill));
       node.setAttribute("aria-pressed", `${skill === marked}`);
     }
   }
@@ -107,7 +153,19 @@ export const paintTrees = (root: HTMLElement, skills: Skills, hold: Hold, marked
   }
 
   for (const tab of root.querySelectorAll<HTMLElement>("[data-path]")) {
+    const mine = SKILL_IDS.filter((skill) => placeOf(skill).path === tab.dataset.path);
+    const owned = mine.filter((skill) => skills.has(skill)).length;
+    const count = tab.querySelector("small");
     tab.classList.toggle("on", tab.dataset.path === path);
+    tab.classList.toggle("shut", picked !== null && tab.dataset.path !== picked);
+    tab.classList.toggle(
+      "can",
+      mine.some((skill) => offer(skills, hold, skill) === "ready"),
+    );
+
+    if (count) {
+      count.textContent = owned > 0 ? `${owned}/${TIER_MAX}` : "";
+    }
   }
 };
 

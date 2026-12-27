@@ -10,52 +10,150 @@ export type Path = (typeof PATHS)[number];
 
 interface SkillSpec {
   name: string;
+  /** What it does in a few words, on the tree itself. */
+  brief: string;
   /** What it does, as the shop says it. */
   does: string;
 }
 
 /** Every skill. The order is the wire's (packSkills): add new ones at the end. */
 export const SKILLS = {
-  twin: { does: "Fire two shots at once.", name: "TWIN GUNS" },
-  pierce: { does: "Punch your shots through every target.", name: "PIERCER" },
+  twin: {
+    brief: "Two shots at once",
+    does: "Fire two shots at once. Every GUNNER skill also makes the guns you pick up hit harder.",
+    name: "TWIN GUNS",
+  },
+  pierce: {
+    brief: "Shots go through",
+    does: "Punch your gun's shots through every target in line.",
+    name: "PIERCER",
+  },
   charge: {
-    does: "Hold your fire for 1 second and the next volley hits 4x as hard.",
+    brief: "Wait, then hit 4x",
+    does: "Hold your fire for 1 second and your gun's next volley hits up to 4x as hard, rock included.",
     name: "OVERCHARGE",
   },
-  seek: { does: "Add a third gun, and steer every shot into your target.", name: "LOCK-ON" },
-  tail: { does: "Fire backward with every shot too.", name: "TAIL GUNS" },
-  bounce: { does: "Bounce shots off rock and into the next target.", name: "RICOCHET" },
+  seek: {
+    brief: "3 guns, shots home",
+    does: "Steer every shot into your target, and add a third gun.",
+    name: "LOCK-ON",
+  },
+  tail: {
+    brief: "Fires backward too",
+    does: "Fire backward with every shot too. Nobody chases you for free.",
+    name: "TAIL GUNS",
+  },
+  bounce: {
+    brief: "Shots bounce on",
+    does: "Bounce your gun's shots off rock and into the next target.",
+    name: "RICOCHET",
+  },
   shrapnel: {
-    does: "Add a third gun. What you destroy bursts into more shots, and those can chain.",
+    brief: "3 guns, kills burst",
+    does: "Burst what you destroy into more shots, and those can chain. Adds a third gun.",
     name: "SHRAPNEL",
   },
-  tractor: { does: "Pull ore in from afar, and dig twice as fast.", name: "TRACTOR" },
-  bore: { does: "Drill your shots on through rock.", name: "BORER" },
-  refine: { does: "Melt every third piece of iron you dig into lumen.", name: "REFINERY" },
-  lode: { does: "Carve huge cuts, and get two pieces for every one.", name: "MOTHERLODE" },
-  drone: { does: "Launch a drone that fires and digs beside you.", name: "DRONE" },
-  mend: { does: "Mend your shield with every piece of ore you scoop.", name: "PATCHWORK" },
+  tractor: {
+    brief: "Pulls ore, digs 2x",
+    does: "Pull ore in from afar, and dig twice as fast.",
+    name: "TRACTOR",
+  },
+  bore: { brief: "Drills through rock", does: "Drill your shots on through rock.", name: "BORER" },
+  refine: {
+    brief: "Iron turns to lumen",
+    does: "Turn every third piece of iron you dig into lumen, without leaving the safe middle.",
+    name: "REFINERY",
+  },
+  lode: {
+    brief: "Huge cuts, 2x ore",
+    does: "Carve huge cuts, and get two pieces for every one.",
+    name: "MOTHERLODE",
+  },
+  drone: {
+    brief: "Fights beside you",
+    does: "Launch a drone that fires and digs beside you.",
+    name: "DRONE",
+  },
+  mend: {
+    brief: "Ore mends shield",
+    does: "Mend your shield with every piece of ore you scoop.",
+    name: "PATCHWORK",
+  },
   crater: {
+    brief: "Lobs big charges",
     does: "Lob a charge every 3 seconds you fire. It craters rock and ships alike.",
     name: "DEMOLITION",
   },
-  plating: { does: "Soak up more: shield 140, back up sooner.", name: "HEAVY SHIELD" },
-  ram: { does: "Ram anything at speed. They take the damage.", name: "RAM" },
-  breach: { does: "Smash straight through rock as you fly.", name: "BREACH" },
-  quake: { does: "Shield 200. Set off a blast with every ram.", name: "SHOCKWAVE" },
-  front: { does: "Block half of whatever hits you from ahead.", name: "FRONT PLATE" },
-  drain: { does: "Drain every kill to refill your shield.", name: "LEECH" },
-  reflect: { does: "Shield 200. Throw shots back where they came from.", name: "REFLECTOR" },
-  burner: { does: "Outrun them all: fly 25% faster.", name: "AFTERBURNER" },
-  stash: { does: "Stash half your ore where death can't spill it.", name: "SMUGGLER" },
-  cloak: { does: "Vanish 2 seconds after your last shot or hit.", name: "CLOAK" },
-  slip: { does: "Slip through a heavy hit unharmed, every 8 seconds.", name: "PHASE" },
-  hunt: { does: "Track loaded rivals, and core in the rock, with arrows.", name: "HUNTER" },
+  plating: {
+    brief: "Shield 140",
+    does: "Soak up more: shield 140, back up sooner.",
+    name: "HEAVY SHIELD",
+  },
+  ram: {
+    brief: "Ramming hurts them",
+    does: "Ram anything at speed. They take the damage, you take a scratch.",
+    name: "RAM",
+  },
+  breach: {
+    brief: "Fly through rock",
+    does: "Smash straight through rock as you fly.",
+    name: "BREACH",
+  },
+  quake: {
+    brief: "Shield 200, blasts",
+    does: "Shield 200. Set off a blast with every ram.",
+    name: "SHOCKWAVE",
+  },
+  front: {
+    brief: "Halves hits ahead",
+    does: "Block half of whatever hits you from ahead.",
+    name: "FRONT PLATE",
+  },
+  drain: {
+    brief: "Kills fill shield",
+    does: "Drain every kill: 18 shield back, 40 from a pilot.",
+    name: "LEECH",
+  },
+  reflect: {
+    brief: "Throws shots back",
+    does: "Shield 200. Throw shots back where they came from.",
+    name: "REFLECTOR",
+  },
+  burner: {
+    brief: "Fly 25% faster",
+    does: "Outrun them all: fly 25% faster.",
+    name: "AFTERBURNER",
+  },
+  stash: {
+    brief: "Keep half on death",
+    does: "Stash half your ore where death can't spill it.",
+    name: "SMUGGLER",
+  },
+  cloak: {
+    brief: "Vanish when quiet",
+    does: "Vanish 2 seconds after your last shot or hit.",
+    name: "CLOAK",
+  },
+  slip: {
+    brief: "Dodge a big hit",
+    does: "Slip through a heavy hit unharmed, every 8 seconds.",
+    name: "PHASE",
+  },
+  hunt: {
+    brief: "Arrows to the rich",
+    does: "Track loaded rivals, and core in the rock, with arrows.",
+    name: "HUNTER",
+  },
   steal: {
+    brief: "Hits knock ore out",
     does: "Knock ore out of rivals you hit, and iron out of enemies you kill.",
     name: "PLUNDER",
   },
-  frenzy: { does: "Go wild on a kill: fire and fly faster for 5 seconds.", name: "FRENZY" },
+  frenzy: {
+    brief: "Kills speed you up",
+    does: "Go wild on a kill: fire and fly faster for 5 seconds.",
+    name: "FRENZY",
+  },
 } satisfies Record<string, SkillSpec>;
 
 export type Skill = keyof typeof SKILLS;
@@ -69,6 +167,8 @@ export const SKILL_IDS = Object.keys(SKILLS).filter(isSkill);
 
 interface Branch {
   name: string;
+  /** How it plays, in a few words. */
+  pitch: string;
   /** From the fork to the end of the branch. */
   skills: readonly [Skill, Skill, Skill];
 }
@@ -85,40 +185,40 @@ interface Tree {
 /** One tree per path: a first skill open to every ship, then a fork. */
 export const TREES = {
   gunner: {
-    about: "Win fights. Every step makes gun pickups hit harder too.",
+    about: "Win fights with your own gun",
     branches: [
-      { name: "MARKSMAN", skills: ["pierce", "charge", "seek"] },
-      { name: "STORM", skills: ["tail", "bounce", "shrapnel"] },
+      { name: "MARKSMAN", pitch: "Few shots, all big", skills: ["pierce", "charge", "seek"] },
+      { name: "STORM", pitch: "Shots everywhere", skills: ["tail", "bounce", "shrapnel"] },
     ],
     name: "GUNNER",
     tint: 0xff_d0_8a,
     trunk: "twin",
   },
   miner: {
-    about: "Get rich. Strip the rock before anyone else reaches it.",
+    about: "Strip the rock, get rich",
     branches: [
-      { name: "EXCAVATOR", skills: ["bore", "refine", "lode"] },
-      { name: "DEMOLISHER", skills: ["drone", "mend", "crater"] },
+      { name: "EXCAVATOR", pitch: "Dig deep, get rich", skills: ["bore", "refine", "lode"] },
+      { name: "DEMOLISHER", pitch: "Dig while you fight", skills: ["drone", "mend", "crater"] },
     ],
     name: "MINER",
     tint: 0x7f_e3_ff,
     trunk: "tractor",
   },
   tank: {
-    about: "Outlast everyone. Be the thing they crash into.",
+    about: "Outlast everyone",
     branches: [
-      { name: "JUGGERNAUT", skills: ["ram", "breach", "quake"] },
-      { name: "FORTRESS", skills: ["front", "drain", "reflect"] },
+      { name: "JUGGERNAUT", pitch: "Crash into them", skills: ["ram", "breach", "quake"] },
+      { name: "FORTRESS", pitch: "Let them hit you", skills: ["front", "drain", "reflect"] },
     ],
     name: "TANK",
     tint: 0x8f_b4_ff,
     trunk: "plating",
   },
   raider: {
-    about: "Live off other people's digging, and be gone.",
+    about: "Live off their digging",
     branches: [
-      { name: "GHOST", skills: ["stash", "cloak", "slip"] },
-      { name: "PIRATE", skills: ["hunt", "steal", "frenzy"] },
+      { name: "GHOST", pitch: "Get home unseen", skills: ["stash", "cloak", "slip"] },
+      { name: "PIRATE", pitch: "Rob the rich", skills: ["hunt", "steal", "frenzy"] },
     ],
     name: "RAIDER",
     tint: 0xd8_a6_ff,
@@ -281,6 +381,16 @@ export const offer: (skills: Skills, hold: Hold, skill: Skill) => Offer = (skill
 /** Buying this one shuts something else for the round. */
 export const commits = (skills: Skills, skill: Skill) =>
   picksPath(skills, skill) || placeOf(skill).rival !== null;
+
+/** What buying this one shuts for the round. */
+export const shutBy = (skills: Skills, hold: Hold, skill: Skill) => {
+  const after = new Set<Skill>([...skills, skill]);
+
+  const shut = (owned: Skills, id: Skill) =>
+    ["otherEnd", "otherPath"].includes(offer(owned, hold, id));
+
+  return SKILL_IDS.filter((id) => shut(after, id) && !shut(skills, id));
+};
 
 /** The skills on offer this moment. */
 export const buyable = (skills: Skills, hold: Hold) =>
