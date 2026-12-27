@@ -281,6 +281,16 @@ export type FxEvent =
   | { t: "levelup"; x: number; y: number }
   | { t: "explosion"; x: number; y: number; radius: number; kind: string }
   | { t: "fizzle"; x: number; y: number; kind: string }
+  | {
+      t: "coverHit";
+      x: number;
+      y: number;
+      dx: number;
+      dy: number;
+      /** The shot's kind, and what it ran into: "leaf", "stone" or "earth". */
+      kind: string;
+      cover: string;
+    }
   | { t: "blink"; x: number; y: number; tx: number; ty: number }
   | { t: "heal"; x: number; y: number; amount: number }
   | { t: "perfectDodge"; x: number; y: number; unit: string }

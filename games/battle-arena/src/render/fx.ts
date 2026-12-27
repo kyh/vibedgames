@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import { HOP_HEIGHT } from "../data/config.ts";
 import { surfaceHeight } from "../data/terrain.ts";
+import { firstCover } from "../sim/cover.ts";
 import type { FxEvent, GroundEffect, World } from "../sim/types.ts";
 import { Audio } from "./audio.ts";
+import { StuckArrows } from "./fx-arrow.ts";
 import { ChunkPool } from "./fx-chunks.ts";
 import { DamageNumbers } from "./damage-numbers.ts";
 import {
@@ -94,6 +96,14 @@ const EXPLOSION_COLOR = new Map<string, number>([
 const RUNE_COLOR = new Map<string, number>([
   ["hexring", 0xb9_8a_e0],
   ["smite", 0xff_d7_6a],
+]);
+
+const STONE_LOOK = { bits: [0xc8_c2_b2, 0x8a_84_7a, 0xe6_e0_d0], puff: 0xf0_ea_dc } as const;
+
+const COVER_LOOK = new Map<string, { bits: readonly number[]; puff: number }>([
+  ["earth", { bits: [0xb0_74_40, 0x8a_54_2c, 0x7a_bf_3c], puff: 0xe0_b8_84 }],
+  ["leaf", { bits: [0x8a_d0_44, 0x5a_a8_34, 0xc0_ea_62], puff: 0xc4_ec_8a }],
+  ["stone", STONE_LOOK],
 ]);
 
 const propWoodColor = (model: string) => {
@@ -250,6 +260,7 @@ export class Fx {
   readonly voids: VoidPool;
   readonly ribbons: RibbonPool;
   readonly stars: StarPool;
+  private readonly stuck: StuckArrows;
   private readonly swirls: SwirlPool;
   private readonly rings: Ring[] = [];
   private readonly cones: ConeDecal[] = [];
@@ -314,6 +325,7 @@ export class Fx {
     this.voids = new VoidPool(scene, fxClock);
     this.ribbons = new RibbonPool(scene, fxClock);
     this.stars = new StarPool(scene);
+    this.stuck = new StuckArrows(scene);
     this.swirls = new SwirlPool(scene);
 
     for (let i = 0; i < RING_POOL; i += 1) {
@@ -490,6 +502,7 @@ export class Fx {
     this.stepSlashes(vdt);
     this.stepCracks(vdt);
     this.stars.update(vdt);
+    this.stuck.update(vdt);
     this.swirls.update(vdt);
     this.telegraphs.update(w.now);
 
@@ -553,6 +566,11 @@ export class Fx {
 
       case "fizzle": {
         this.fizzleFx(e);
+        break;
+      }
+
+      case "coverHit": {
+        this.coverHitFx(e);
         break;
       }
 
@@ -758,6 +776,45 @@ export class Fx {
       o.color = fc;
       this.pools.spawn("bit", o);
     }
+  }
+
+  private coverHitFx(e: FxOf<"coverHit">) {
+    const arrow = e.kind === "arrow";
+    const color = FIZZLE_COLOR.get(e.kind) ?? 0xb0_70_ff;
+    const near = this.within(e.x, e.y, 18);
+    const h = 1.1 + Math.max(0, surfaceHeight(e.x, e.y)) - surfaceHeight(e.x, e.y);
+    const { bits, puff } = COVER_LOOK.get(e.cover) ?? STONE_LOOK;
+    this.star(e.x - e.dx * 0.15, h, e.y - e.dy * 0.15, arrow ? 0.62 : 0.85, color, {
+      life: 0.13,
+      spikes: 7,
+    });
+
+    for (let i = 0; i < (near ? 9 : 4); i += 1) {
+      const side = (Math.random() - 0.5) * 7;
+      const back = 1.5 + Math.random() * 3.5;
+      const o = sp(e.x - e.dx * 0.1, h + (Math.random() - 0.5) * 0.3, e.y - e.dy * 0.1);
+      o.vx = -e.dx * back - e.dy * side;
+      o.vz = -e.dy * back + e.dx * side;
+      o.vy = 1.5 + Math.random() * 3.5;
+      o.gravity = -13;
+      o.drag = 1.2;
+      o.life = 0.4 + Math.random() * 0.25;
+      o.size = 0.5 + Math.random() * 0.35;
+      o.color = bits[i % bits.length] ?? color;
+      this.pools.spawn("bit", o);
+    }
+
+    this.poof(e.x - e.dx * 0.25, h - 0.2, e.y - e.dy * 0.25, near ? 4 : 2, {
+      color: puff,
+      size: 0.62,
+      speed: 2.4,
+    });
+
+    if (arrow && e.cover !== "stone") {
+      this.stuck.stick(e.x, surfaceHeight(e.x, e.y) + h, e.y, e.dx, e.dy);
+    }
+
+    this.audio.thud(e.cover, arrow, e.x, e.y);
   }
 
   private propBreakFx(e: FxOf<"propBreak">) {
@@ -1487,29 +1544,7 @@ export class Fx {
       }
 
       case "knight:W": {
-        const ang = Math.atan2(dy, dx);
-        const kx = x;
-        const ky = y;
-
-        for (let seg = 0; seg < 3; seg += 1) {
-          const d = 1.6 + seg * 2.3;
-          this.delay(seg * 0.06, () => {
-            this.crack(kx + dx * d, ky + dy * d, ang, 2.4, 1.2, 0x8f_d0_ff, 2.4);
-            this.dust(kx + dx * d, ky + dy * d, 3);
-            this.sparks(kx + dx * d, 0.4, ky + dy * d, dx, dy, 4, 0xbf_e0_ff);
-          });
-        }
-
-        this.delay(0.14, () => {
-          this.impactRing(kx + dx * 6.4, ky + dy * 6.4, 0xea_f2_ff, 2.4);
-          this.chunks.burst(kx + dx * 6.4, ky + dy * 6.4, 5, 0x6a_70_78, 5);
-        });
-
-        if (this.within(x, y, 14)) {
-          this.view.kick(dx, dy, 0.4);
-          this.view.addTrauma(0.1);
-        }
-
+        this.groundSplit(x, y, dx, dy);
         break;
       }
 
@@ -1567,6 +1602,37 @@ export class Fx {
       default: {
         this.impactRing(x, y, 0x9f_d0_ff, Math.max(1.2, r * 0.6));
       }
+    }
+  }
+
+  private groundSplit(x: number, y: number, dx: number, dy: number) {
+    const ang = Math.atan2(dy, dx);
+    const kx = x;
+    const ky = y;
+    const end = Math.min(6.4, firstCover(x, y, x + dx * 6.4, y + dy * 6.4)?.far ?? 6.4);
+
+    for (let seg = 0; seg < 3; seg += 1) {
+      const d = 1.6 + seg * 2.3;
+
+      if (d > end) {
+        break;
+      }
+
+      this.delay(seg * 0.06, () => {
+        this.crack(kx + dx * d, ky + dy * d, ang, 2.4, 1.2, 0x8f_d0_ff, 2.4);
+        this.dust(kx + dx * d, ky + dy * d, 3);
+        this.sparks(kx + dx * d, 0.4, ky + dy * d, dx, dy, 4, 0xbf_e0_ff);
+      });
+    }
+
+    this.delay(0.14, () => {
+      this.impactRing(kx + dx * end, ky + dy * end, 0xea_f2_ff, 2.4);
+      this.chunks.burst(kx + dx * end, ky + dy * end, 5, 0x6a_70_78, 5);
+    });
+
+    if (this.within(x, y, 14)) {
+      this.view.kick(dx, dy, 0.4);
+      this.view.addTrauma(0.1);
     }
   }
 
@@ -2847,6 +2913,7 @@ export class Fx {
     this.voids.clear();
     this.ribbons.clear();
     this.stars.clear();
+    this.stuck.clear();
     this.swirls.clear();
     this.telegraphs.clear();
 
@@ -2914,6 +2981,7 @@ export class Fx {
     this.voids.dispose();
     this.ribbons.dispose();
     this.stars.dispose();
+    this.stuck.dispose();
     this.swirls.dispose();
 
     for (const [, p] of this.zonePieces) {

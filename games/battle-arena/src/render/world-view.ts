@@ -7,6 +7,7 @@ import type { Coin, Projectile, Unit, World } from "../sim/types.ts";
 import type { ModelLibrary } from "./models.ts";
 import { AnimatedCharacter } from "./animated-character.ts";
 import { surfaceHeight, terrainHeight } from "../data/terrain.ts";
+import { arrowGeometry, arrowMaterial } from "./fx-arrow.ts";
 import type { Fx } from "./fx.ts";
 import { energyBallMaterial } from "./fx-shaders.ts";
 import { groundFxColor } from "./telegraph.ts";
@@ -105,41 +106,21 @@ const PROJECTILE_COLOR = new Map<string, number>([
 const projectileColor = (kind: string) => PROJECTILE_COLOR.get(kind) ?? 0xff_ff_ff;
 
 const PROJ_GEO = {
-  fletch: new THREE.ConeGeometry(0.15, 0.36, 4),
-  shaft: new THREE.CylinderGeometry(0.06, 0.06, 1.1, 6),
   shard: new THREE.ConeGeometry(0.16, 1.1, 6),
   sphere: new THREE.SphereGeometry(1, 12, 12),
 };
 
-const projMatCache = new Map<string, THREE.MeshBasicMaterial>();
-
-const projMat = (key: string, make: () => THREE.MeshBasicMaterial) => {
-  let m = projMatCache.get(key);
-
-  if (!m) {
-    m = make();
-    projMatCache.set(key, m);
-  }
-
-  return m;
-};
+const ARROW_GEO = arrowGeometry();
+const ARROW_MAT = arrowMaterial();
 
 const makeProjectileMesh = (p: Projectile) => {
   const color = projectileColor(p.kind);
   const g = new THREE.Group();
 
   if (p.kind === "arrow") {
-    const wood = projMat("shaft", () => new THREE.MeshBasicMaterial({ color: 0xb0_7a_3e }));
-    const pale = projMat("fletch", () => new THREE.MeshBasicMaterial({ color: 0xff_f4_d8 }));
-    const shaft = new THREE.Mesh(PROJ_GEO.shaft, wood);
-    shaft.rotation.x = Math.PI / 2;
-    const tip = new THREE.Mesh(PROJ_GEO.fletch, pale);
-    tip.rotation.x = Math.PI / 2;
-    tip.position.z = 0.66;
-    const tail = new THREE.Mesh(PROJ_GEO.fletch, pale);
-    tail.rotation.x = Math.PI / 2;
-    tail.position.z = -0.5;
-    g.add(shaft, tip, tail);
+    const arrow = new THREE.Mesh(ARROW_GEO, ARROW_MAT);
+    arrow.position.z = 0.7;
+    g.add(arrow);
   } else if (p.kind === "bolt") {
     const shard = new THREE.Mesh(PROJ_GEO.shard, energyBallMaterial(color));
     shard.rotation.x = Math.PI / 2;

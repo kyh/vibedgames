@@ -45,6 +45,7 @@ import type { Controls } from "../input/controls.ts";
 import type { TouchControls } from "../input/touch.ts";
 import type { ModelLibrary } from "../render/models.ts";
 import type { View } from "../render/view.ts";
+import { AimStop } from "../render/aim-stop.ts";
 import { WorldView } from "../render/world-view.ts";
 import { Environment } from "../render/environment.ts";
 import { Fx } from "../render/fx.ts";
@@ -147,6 +148,7 @@ export class GameScene {
   /** The room; tools/two-client.mts drops and redials it. */
   net: MultiplayerClient | null = null;
   private readonly worldView: WorldView;
+  private readonly aimStop: AimStop;
   private readonly environment: Environment;
   private readonly fx: Fx;
   private readonly hud: Hud;
@@ -243,6 +245,7 @@ export class GameScene {
     }
 
     this.worldView = new WorldView(view.scene, lib);
+    this.aimStop = new AimStop(view.scene);
     this.worldView.localId = this.localId;
     this.worldView.setupBoss();
     this.environment = new Environment(view.scene, lib);
@@ -452,6 +455,7 @@ export class GameScene {
     this.fx.update(this.world, frameDt);
     const rdt = frameDt * this.fx.scaleNow();
     this.worldView.sync(this.world, rdt);
+    this.aimStop.update(this.world, this.localUnit(), this.view.camera, rdt);
     this.statusEl.textContent = this.statusLine(me);
 
     this.showHud(me, frameDt);
@@ -1391,6 +1395,7 @@ export class GameScene {
 
   private resetMatchPresentation() {
     this.worldView.resetCharacters();
+    this.aimStop.clear();
     this.fx.resetMatch();
     this.hud.resetMatch(this.world, this.localUnit());
     this.hints.resetMatch();

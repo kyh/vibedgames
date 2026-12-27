@@ -11,6 +11,8 @@ import {
 import { MELEE_HALF_ANGLE, MELEE_OVERREACH, RANGED_BASIC_HIT_RADIUS } from "./combat-geometry.ts";
 import { ATTACK_VARIANCE, attackIntervalMs, respawnTime } from "../data/config.ts";
 import type { DamageType } from "../data/config.ts";
+import { exposed, firstCover } from "./cover.ts";
+import type { CoverHit } from "./cover.ts";
 import { angleDelta, angleOf, norm, rand } from "./math.ts";
 import {
   absorbShield,
@@ -204,7 +206,7 @@ const breakProp = (w: World, prop: Unit, killerId: string | null) => {
       const inRange =
         (t.x - prop.x) ** 2 + (t.y - prop.y) ** 2 <= (KEG_BLAST.radius + t.radius) ** 2;
 
-      if (!inRange) {
+      if (!inRange || !exposed(prop.x, prop.y, t)) {
         continue;
       }
 
@@ -297,7 +299,7 @@ const burstProjectile = (w: World, p: Projectile) => {
 
     const reach = p.radius + u.radius;
 
-    if ((u.x - p.x) ** 2 + (u.y - p.y) ** 2 <= reach * reach) {
+    if ((u.x - p.x) ** 2 + (u.y - p.y) ** 2 <= reach * reach && exposed(p.x, p.y, u)) {
       dealDamage(w, owner, u, p.damage, p.dtype, { ap: owner?.abilityPower, isAttack: p.isAttack });
       applyOnHit(w, p, u);
     }
@@ -327,6 +329,11 @@ export const spawnProjectile = (w: World, owner: Unit, a: SpawnProjArgs) => {
   dx = d.x;
   dy = d.y;
 
+  const muzzle = owner.radius + 0.3;
+  const x = owner.x + dx * muzzle;
+  const y = owner.y + dy * muzzle;
+  const pressed = firstCover(owner.x, owner.y, x, y) !== null;
+
   const p: Projectile = {
     burstAtEnd: a.burstAtEnd ?? false,
     damage: a.damage,
@@ -348,8 +355,8 @@ export const spawnProjectile = (w: World, owner: Unit, a: SpawnProjArgs) => {
     traveled: 0,
     vx: dx * a.speed,
     vy: dy * a.speed,
-    x: owner.x + dx * (owner.radius + 0.3),
-    y: owner.y + dy * (owner.radius + 0.3),
+    x: pressed ? owner.x : x,
+    y: pressed ? owner.y : y,
   };
 
   w.projectiles.set(p.id, p);
@@ -376,7 +383,7 @@ const scanProjectileHits = (w: World, p: Projectile) => {
     const reach = p.hitRadius + u.radius;
     const overlap = (u.x - p.x) ** 2 + (u.y - p.y) ** 2 <= reach * reach;
 
-    if (overlap) {
+    if (overlap && exposed(p.x, p.y, u)) {
       onProjectileHit(w, p, u);
 
       if (!p.pierce) {
@@ -405,6 +412,23 @@ const expireProjectile = (w: World, p: Projectile) => {
   }
 };
 
+const strikeCover = (w: World, p: Projectile, wall: CoverHit) => {
+  if (p.radius > 0) {
+    burstProjectile(w, p);
+  }
+
+  const speed = p.speed || 1;
+  w.fx.push({
+    cover: wall.cover,
+    dx: p.vx / speed,
+    dy: p.vy / speed,
+    kind: p.kind,
+    t: "coverHit",
+    x: p.x,
+    y: p.y,
+  });
+};
+
 export const stepProjectiles = (w: World, dt: number) => {
   const flying = [...w.projectiles.values()];
 
@@ -419,14 +443,17 @@ export const stepProjectiles = (w: World, dt: number) => {
       }
     }
 
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.traveled += p.speed * dt;
+    const wall = firstCover(p.x, p.y, p.x + p.vx * dt, p.y + p.vy * dt);
+    p.x = wall?.x ?? p.x + p.vx * dt;
+    p.y = wall?.y ?? p.y + p.vy * dt;
+    p.traveled += wall?.far ?? p.speed * dt;
 
     const consumed = scanProjectileHits(w, p);
 
-    if (consumed || p.traveled >= p.range) {
-      if (!consumed) {
+    if (consumed || wall || p.traveled >= p.range) {
+      if (!consumed && wall) {
+        strikeCover(w, p, wall);
+      } else if (!consumed) {
         expireProjectile(w, p);
       }
 
@@ -457,7 +484,7 @@ const doSpinHit = (w: World, u: Unit, s: SwingHit, aoe: number) => {
       continue;
     }
 
-    if (Math.hypot(t.x - u.x, t.y - u.y) > aoe + t.radius) {
+    if (Math.hypot(t.x - u.x, t.y - u.y) > aoe + t.radius || !exposed(u.x, u.y, t)) {
       continue;
     }
 
@@ -516,7 +543,7 @@ const meleeConeHits = (w: World, u: Unit, raw: number) => {
     const ry = t.y - u.y;
     const d = Math.hypot(rx, ry);
 
-    if (d > reach + t.radius) {
+    if (d > reach + t.radius || !exposed(u.x, u.y, t)) {
       continue;
     }
 

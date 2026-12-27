@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DELIVERY_PADS, SPAWNS } from "../src/data/map.ts";
+import { TILES } from "../src/data/terrain.ts";
+import { GRID_N, HILL_H, isBlocked, tileCenter, tileIndex } from "../src/data/tiles.ts";
+import { spawnProjectile } from "../src/sim/combat.ts";
+import { exposed, firstCover } from "../src/sim/cover.ts";
+import type { FxEvent } from "../src/sim/types.ts";
+import { createWorld, setHeroInput, spawnHero, step } from "../src/sim/world.ts";
+
+interface Spot {
+  x: number;
+  y: number;
+}
+
+const duel = (a: Spot, b: Spot, champId = "ranger") => {
+  const world = createWorld(7);
+  world.units.clear();
+
+  const [shooter, target] = [a, b].map((at, slot) => {
+    const hero = spawnHero(world, {
+      champId: slot === 0 ? champId : "knight",
+      id: `h${slot}`,
+      isBot: false,
+      name: `h${slot}`,
+      ownerId: `o${slot}`,
+      slot,
+      team: `t${slot}`,
+    });
+
+    hero.statuses.length = 0;
+    hero.x = at.x;
+    hero.y = at.y;
+
+    return hero;
+  });
+
+  assert.ok(shooter && target);
+  world.phase = "playing";
+
+  return { shooter, target, world };
+};
+
+const shoot = (a: Spot, b: Spot, radius = 0) => {
+  const { shooter, target, world } = duel(a, b);
+  const before = target.hp;
+  const seen: FxEvent[] = [];
+
+  spawnProjectile(world, shooter, {
+    burstAtEnd: radius > 0,
+    damage: 50,
+    dirX: b.x - a.x,
+    dirY: b.y - a.y,
+    dtype: "physical",
+    kind: radius > 0 ? "fireball" : "arrow",
+    radius,
+    range: 30,
+    speed: 28,
+  });
+
+  for (let i = 0; i < 90; i += 1) {
+    step(world);
+    seen.push(...world.fx);
+    target.x = b.x;
+    target.y = b.y;
+    shooter.x = a.x;
+    shooter.y = a.y;
+  }
+
+  return { hurt: target.hp < before, wall: seen.find((e) => e.t === "coverHit") };
+};
+
+const HEDGE = { x: 10, y: 23 };
+
+const CASES = [
+  { a: { x: 10, y: 19.5 }, b: { x: 10, y: 26 }, cover: "leaf", name: "a hedge" },
+  { a: { x: 34, y: 23.5 }, b: { x: 34, y: 30.5 }, cover: "stone", name: "a standing stone" },
+  { a: { x: -7, y: 0 }, b: { x: 7, y: 0 }, cover: "stone", name: "the king's dais" },
+  { a: { x: 30, y: -6.5 }, b: { x: 37, y: 0 }, cover: "earth", name: "a cliff, from below" },
+];
+
+for (const c of CASES) {
+  test(`${c.name} stops an arrow and says so`, () => {
+    const { hurt, wall } = shoot(c.a, c.b);
+    assert.equal(hurt, false);
+    assert.ok(wall?.t === "coverHit");
+    assert.equal(wall.cover, c.cover);
+    assert.equal(exposed(c.a.x, c.a.y, { ...c.b, radius: 0.6 }), false);
+  });
+
+  test(`${c.name} keeps a blast on its own side`, () => {
+    assert.equal(shoot(c.a, c.b, 3).hurt, false);
+  });
+}
+
+test("arrows fly down off a hill, over water and along a ramp", () => {
+  assert.equal(shoot({ x: 37, y: 0 }, { x: 30, y: -6.5 }).hurt, true);
+  assert.equal(shoot({ x: 26, y: 7 }, { x: 14, y: 7 }).hurt, true);
+  assert.equal(shoot({ x: 41, y: 12 }, { x: 41, y: 4 }).hurt, true);
+  assert.equal(shoot({ x: 18.7, y: -3 }, { x: 18.7, y: 3 }).hurt, true);
+});
+
+test("a shot loosed with the muzzle inside a hedge does not start on the far side", () => {
+  const { hurt } = shoot({ x: HEDGE.x, y: 21.35 }, { x: HEDGE.x, y: 24.7 });
+  assert.equal(hurt, false);
+});
+
+test("a blade does not cut through a hedge or up a cliff", () => {
+  const pairs = [
+    { a: { x: 23.3, y: 17 }, b: { x: 26.7, y: 17 } },
+    { a: { x: 31.3, y: -3 }, b: { x: 32.8, y: -3 } },
+  ];
+
+  for (const { a, b } of pairs) {
+    const { shooter, target, world } = duel(a, b, "knight");
+
+    for (let i = 0; i < 120; i += 1) {
+      setHeroInput(shooter, 0, 0, 1, 0, true);
+      step(world);
+      target.x = b.x;
+      target.y = b.y;
+      shooter.x = a.x;
+      shooter.y = a.y;
+    }
+
+    assert.ok(shooter.swingCount > 1);
+    assert.equal(target.recentDamageFrom[shooter.ownerId], undefined);
+  }
+});
+
+test("the same blade lands with nothing in the way", () => {
+  const { shooter, target, world } = duel({ x: 27, y: -8 }, { x: 28.5, y: -8 }, "knight");
+
+  for (let i = 0; i < 120; i += 1) {
+    setHeroInput(shooter, 0, 0, 1, 0, true);
+    step(world);
+    target.x = 28.5;
+    target.y = -8;
+    shooter.x = 27;
+    shooter.y = -8;
+  }
+
+  assert.notEqual(target.recentDamageFrom[shooter.ownerId], undefined);
+});
+
+test("cover is the same for both halves of the map", () => {
+  for (let i = 0; i < 4000; i += 1) {
+    const [ax = 0, ay = 0, bx = 0, by = 0] = [i * 7.31, i * 3.77, i * 5.13, i * 9.71].map(
+      (v) => (v % 84) - 42,
+    );
+
+    const one = firstCover(ax, ay, bx, by);
+    const other = firstCover(-ax, -ay, -bx, -by);
+    assert.equal(one === null, other === null, `${ax},${ay} to ${bx},${by}`);
+  }
+});
+
+test("camps and item drops have open ground around them, and nothing sits inside cover", () => {
+  for (const at of [...SPAWNS, ...DELIVERY_PADS]) {
+    const open = Array.from({ length: 12 }, (_, k) => (k * Math.PI) / 6).filter(
+      (t) => !firstCover(at.x, at.y, at.x + Math.cos(t) * 5, at.y + Math.sin(t) * 5),
+    );
+
+    assert.ok(open.length >= 6, `${at.x},${at.y}: ${open.length} of 12 lines open`);
+  }
+
+  assert.ok(HILL_H > 0.5);
+  assert.ok(isBlocked(TILES[tileIndex(GRID_N / 2 + 5, GRID_N / 2 + 11)] ?? "grass"));
+  assert.equal(tileCenter(GRID_N / 2 + 4), 9);
+});

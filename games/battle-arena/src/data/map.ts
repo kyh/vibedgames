@@ -87,8 +87,9 @@ export interface Obstacle {
   model?: string;
 }
 
-/** Old stones: a pair of posts at the outer end of every bridge, and standing
- *  stones to fight around on the open ground outside the moat. Exported
+/** Old stones: a pair of posts at the outer end of every bridge, a ring of
+ *  standing stones round the throne, and more to fight around on the open
+ *  ground outside the moat. All of them stop shots. Exported
  *  separately from OBSTACLES so the map editor can recover the pristine default
  *  after a custom map was applied. */
 export const buildDefaultObstacles = () => {
@@ -102,6 +103,9 @@ export const buildDefaultObstacles = () => {
   ];
 
   const stones = [
+    { x: 9.6, y: 0 },
+    { x: 4.9, y: 8.4 },
+    { x: -4.9, y: 8.4 },
     { x: 17, y: 18.5 },
     { x: 20.5, y: 15 },
     { x: -20, y: 16 },

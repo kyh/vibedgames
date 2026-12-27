@@ -3,15 +3,16 @@ import type { ChampDef } from "../data/champions.ts";
 import { ITEM_BY_ID } from "../data/items.ts";
 import type { ActiveKind } from "../data/items.ts";
 import { SIM_DT } from "../data/config.ts";
+import { exposed } from "./cover.ts";
 import { dist, norm, rand } from "./math.ts";
-import { heading } from "./walk.ts";
+import { clearWalk, heading } from "./walk.ts";
 import { isInThrone } from "../data/map.ts";
 import { castAbility, activateItem } from "./abilities.ts";
 import { isEnemy } from "./combat.ts";
 import { buyItem, homeSpawn, inOwnBase } from "./home-base.ts";
 import { isDisabled, isUntargetable } from "./stats.ts";
 import { ALL_ABILITY_KEYS } from "./types.ts";
-import type { Unit, World } from "./types.ts";
+import type { AbilityKey, Unit, World } from "./types.ts";
 
 const BUY_LISTS = new Map<string, string[]>([
   ["int", ["tome", "arcaneorb", "vitality", "wardstone", "phaseband", "elixir"]],
@@ -61,6 +62,7 @@ const medianKills = (w: World) => {
   return ks[Math.floor(ks.length / 2)] ?? 0;
 };
 
+const SIGHT = 16;
 const GUARD_REACH = 11;
 const GUARD_LEASH = 20;
 const GRUDGE_MS = 3000;
@@ -128,7 +130,9 @@ const tickSkeleton = (w: World, u: Unit) => {
   const aim = norm(target.x - u.x, target.y - u.y);
   const d = dist(u, target);
 
-  if (d > u.attackRange * 0.8) {
+  const open = d < SIGHT && exposed(u.x, u.y, target);
+
+  if (d > u.attackRange * 0.8 || !open) {
     const to = routeTo(u, target.x, target.y);
     u.moveX = to.x;
     u.moveY = to.y;
@@ -139,7 +143,7 @@ const tickSkeleton = (w: World, u: Unit) => {
 
   u.aimX = aim.x;
   u.aimY = aim.y;
-  u.attackHeld = d <= u.attackRange + target.radius + 0.5;
+  u.attackHeld = open && d <= u.attackRange + target.radius + 0.5;
 };
 
 const pickTarget = (w: World, u: Unit) => {
@@ -209,19 +213,59 @@ const shop = (w: World, u: Unit, def: ChampDef) => {
   }
 };
 
+const DUCK_REACHES = [2.5, 4.5] as const;
+const DUCK_WAYS = 12;
+
+const hidingSpot = (u: Unit, foe: Unit, home: { x: number; y: number }) => {
+  let best: { x: number; y: number } | null = null;
+  let bestD = Math.hypot(u.x - home.x, u.y - home.y) - 1;
+
+  for (const reach of DUCK_REACHES) {
+    for (let k = 0; k < DUCK_WAYS; k += 1) {
+      const a = (k / DUCK_WAYS) * Math.PI * 2;
+      const x = u.x + Math.cos(a) * reach;
+      const y = u.y + Math.sin(a) * reach;
+      const nearer = Math.hypot(x - foe.x, y - foe.y) < dist(u, foe) - 1;
+      const d = Math.hypot(x - home.x, y - home.y);
+
+      if (
+        d < bestD &&
+        !nearer &&
+        clearWalk(u.x, u.y, x, y, u.radius) &&
+        !exposed(foe.x, foe.y, { radius: u.radius, x, y })
+      ) {
+        best = { x, y };
+        bestD = d;
+      }
+    }
+
+    if (best) {
+      return best;
+    }
+  }
+
+  return null;
+};
+
 const retreat = (w: World, u: Unit) => {
   tryActive(w, u, "heal");
   tryActive(w, u, "shield");
   const sp = homeSpawn(u.slot);
-  walkTo(u, sp.x, sp.y);
   const en = nearestEnemy(w, u);
+  const shooter = en?.attackType === "ranged" && dist(u, en) < SIGHT ? en : null;
+  const hide = shooter && exposed(shooter.x, shooter.y, u) ? hidingSpot(u, shooter, sp) : null;
+
+  if (hide) {
+    walkTo(u, hide.x, hide.y);
+  } else {
+    walkTo(u, sp.x, sp.y);
+  }
 
   if (en && dist(u, en) < 6) {
     tryActive(w, u, "blink");
   }
 };
 
-const SIGHT = 16;
 const FARM_REACH = 20;
 const FARM_LEVEL = 4;
 const NEARBY = 8;
@@ -288,30 +332,18 @@ const driftToThrone = (w: World, u: Unit) => {
   u.attackHeld = false;
 };
 
-const fight = (w: World, u: Unit, def: ChampDef, target: Unit) => {
-  const aim = norm(target.x - u.x, target.y - u.y);
-  const move = routeTo(u, target.x, target.y);
-  const d = dist(u, target);
-  const wantRange = u.attackRange * 0.8;
+const overCover = (def: ChampDef, key: AbilityKey) => def.abilities[key].targeting === "ground";
 
-  if (d > wantRange) {
-    u.moveX = move.x;
-    u.moveY = move.y;
-
-    if (d > 8) {
-      tryActive(w, u, "haste");
-    }
-  } else {
-    u.moveX = aim.y * 0.4;
-    u.moveY = -aim.x * 0.4;
-  }
-
-  u.aimX = aim.x;
-  u.aimY = aim.y;
-  u.attackHeld = d <= u.attackRange + target.radius + 0.6;
-
+const castBest = (
+  w: World,
+  u: Unit,
+  def: ChampDef,
+  target: Unit,
+  now: { aim: { x: number; y: number }; closing: boolean; open: boolean },
+) => {
+  const { aim, closing, open } = now;
   const point = { x: target.x, y: target.y };
-  const closing = d > wantRange;
+  const d = dist(u, target);
 
   for (const key of ALL_ABILITY_KEYS) {
     const slot = u.abilities[key];
@@ -322,7 +354,7 @@ const fight = (w: World, u: Unit, def: ChampDef, target: Unit) => {
 
     const range = def.abilities[key].castRange || u.attackRange + 3;
 
-    if (d > range + target.radius) {
+    if (d > range + target.radius || (!open && !overCover(def, key))) {
       continue;
     }
 
@@ -341,6 +373,32 @@ const fight = (w: World, u: Unit, def: ChampDef, target: Unit) => {
     castAbility(w, u, key, { dir: aim, point });
     break;
   }
+};
+
+const fight = (w: World, u: Unit, def: ChampDef, target: Unit) => {
+  const aim = norm(target.x - u.x, target.y - u.y);
+  const move = routeTo(u, target.x, target.y);
+  const d = dist(u, target);
+  const wantRange = u.attackRange * 0.8;
+  const open = d < SIGHT && exposed(u.x, u.y, target);
+
+  if (d > wantRange || !open) {
+    u.moveX = move.x;
+    u.moveY = move.y;
+
+    if (d > 8) {
+      tryActive(w, u, "haste");
+    }
+  } else {
+    u.moveX = aim.y * 0.4;
+    u.moveY = -aim.x * 0.4;
+  }
+
+  u.aimX = aim.x;
+  u.aimY = aim.y;
+  u.attackHeld = open && d <= u.attackRange + target.radius + 0.6;
+
+  castBest(w, u, def, target, { aim, closing: d > wantRange || !open, open });
 };
 
 const tickBot = (w: World, u: Unit, median: number) => {

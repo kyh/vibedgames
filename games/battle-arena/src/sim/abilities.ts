@@ -15,6 +15,7 @@ import {
   isUntargetable,
 } from "./stats.ts";
 import { applyKnockback, dealDamage, isEnemy, spawnProjectile } from "./combat.ts";
+import { exposed } from "./cover.ts";
 import { abilityRegions } from "./hit-shapes.ts";
 import type { HitRegion } from "./hit-shapes.ts";
 import type { AbilityKey, GroundEffect, PendingStrike, Unit, World } from "./types.ts";
@@ -181,18 +182,22 @@ const targetsInRegion = (
           continue;
         }
 
-        out.push(t);
+        if (exposed(ox, oy, t)) {
+          out.push(t);
+        }
       }
 
       return out;
     }
 
     case "corridor": {
-      return corridorHits(w, c, ox, oy, dir, region.length, region.halfWidth);
+      return corridorHits(w, c, ox, oy, dir, region.length, region.halfWidth).filter((t) =>
+        exposed(ox, oy, t),
+      );
     }
 
     case "circleSelf": {
-      return aoeEnemies(w, c.team, ox, oy, region.radius);
+      return aoeEnemies(w, c.team, ox, oy, region.radius).filter((t) => exposed(ox, oy, t));
     }
 
     case "circleAt": {
@@ -1361,6 +1366,10 @@ const tickZone = (w: World, g: GroundEffect) => {
 
   if (g.enemyDps !== undefined && g.enemyDps !== 0) {
     for (const t of aoeEnemies(w, g.team, g.x, g.y, g.radius)) {
+      if (g.effect === "whirlwind" && !exposed(g.x, g.y, t)) {
+        continue;
+      }
+
       dealDamage(w, owner, t, g.enemyDps * (g.tickInterval / 1000), g.dtype ?? "physical", {
         silentFx: true,
       });
