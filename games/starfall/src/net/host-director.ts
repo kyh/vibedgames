@@ -250,6 +250,7 @@ export class HostDirector {
     w.ufo = null;
     w.beacon = null;
     this.ai.enemySim.clear();
+    this.swarms.reset();
     this.bossAlive = false;
     this.lastBossKilledAt = 0;
     this.lastBeaconStartedAt = 0;
@@ -267,6 +268,7 @@ export class HostDirector {
 
     if (!this.wasHost) {
       this.hostAdoptClocks(now);
+      this.swarms.reset();
     }
 
     if (this.world.round !== this.rocks.round) {

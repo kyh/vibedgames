@@ -150,3 +150,42 @@ export const dangerOf = (noise: number, tSec: number) => {
 /** Ships in the swarm that full noise brings. */
 export const swarmSize = (tSec: number) =>
   Math.round(SWARM_START + SWARM_GROWTH * Math.min(1, Math.max(0, tSec / ROUND_S)));
+
+/** Room a swarm waits for in a full arena. */
+export const PACK_MIN = 5;
+
+/** Who is owed a swarm. A ship at full noise is, until one comes for it or it
+ *  goes silent, so a full arena puts a swarm off and does not cancel it. */
+export class SwarmDebts {
+  private readonly owed = new Set<string>();
+
+  /** A swarm is due and there is no room for it. */
+  waiting = false;
+
+  /** The ships to send a swarm after now, with `room` for that many enemies.
+   *  Those swarmed `lately` run up no new debt. */
+  due(ships: readonly Quarry[], lately: ReadonlyMap<string, unknown>, room: number) {
+    for (const { id, noise } of ships) {
+      if (noise <= 0) {
+        this.owed.delete(id);
+      } else if (noise >= 1 && !lately.has(id)) {
+        this.owed.add(id);
+      }
+    }
+
+    const due = ships.filter((s) => this.owed.has(s.id));
+    this.waiting = due.length > 0 && room < PACK_MIN;
+
+    return this.waiting ? [] : due;
+  }
+
+  /** Its swarm came. */
+  paid(id: string) {
+    this.owed.delete(id);
+  }
+
+  clear() {
+    this.owed.clear();
+    this.waiting = false;
+  }
+}

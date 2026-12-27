@@ -40,8 +40,6 @@ import {
 import { FIRE_BASE, decodeFire, encodeFire } from "../src/net/fire-wire.ts";
 import { HostIntents, readIntents } from "../src/net/intents.ts";
 import type { IntentBatch } from "../src/net/intents.ts";
-import { Swarms } from "../src/net/swarms.ts";
-import type { SwarmsDeps } from "../src/net/swarms.ts";
 import { asWireRecord } from "../src/net/wire-read.ts";
 import type { WireRecord } from "../src/net/wire-read.ts";
 import {
@@ -76,7 +74,6 @@ import {
   eliteHp,
   eliteHpMult,
   enemyPoints,
-  ENEMY_CAP_MAX,
   spawnEnemyState,
   WEAPONS_SPECIAL,
 } from "../src/shared/constants.ts";
@@ -88,6 +85,8 @@ import {
   NOISE_CALM_S,
   NOISE_FASTEST_S,
   NOISE_HEARD_MS,
+  PACK_MIN,
+  SwarmDebts,
   addNoise,
   callerOr,
   dangerOf,
@@ -1108,72 +1107,49 @@ const built = (seed: number) => {
 }
 
 {
-  const world: SwarmsDeps["world"] = { enemies: [] };
+  const first: Quarry = { id: "p1", noise: 1, x: 4000, y: 4000 };
+  const second: Quarry = { id: "p2", noise: 1, x: 5600, y: 4000 };
+  const ships = [first, second];
+  const none = new Map<string, unknown>();
+  const debts = new SwarmDebts();
 
-  const ships: Quarry[] = [
-    { id: "p1", noise: 1, x: 4000, y: 4000 },
-    { id: "p2", noise: 1, x: 4300, y: 4000 },
-  ];
-
-  const [first, second] = ships;
-  assert.ok(first && second);
-  const rushed: string[] = [];
-  let sharedState: WireRecord = {};
-
-  const swarms = new Swarms({
-    ai: {
-      rush: (_id, caller) => {
-        rushed.push(caller);
-      },
-      track: () => ({ heading: () => null, reaches: () => true }),
-    },
-    link: {
-      patchShared: (patch) => {
-        sharedState = { ...sharedState, ...patch };
-      },
-      get sharedState() {
-        return sharedState;
-      },
-      stampAt: (t) => t,
-    },
-    rocks: {
-      openRing: (at, min) => ({ x: at.x + min, y: at.y }),
-      terrain: { clear: () => true },
-    },
-    roll: () => null,
-    world,
-  });
-
-  const tick = (now: number) => {
-    swarms.tick(now, 60, ships, ships, new Set());
-  };
-
-  world.enemies = Array.from({ length: ENEMY_CAP_MAX }, () => spawnEnemyState("drone", 9000, 9000));
-  tick(20_000);
-  assert.ok(swarms.waiting, "a full arena holds the swarm, and lets nothing else in");
-  assert.equal(rushed.length, 0);
-
+  assert.deepEqual(debts.due(ships, none, PACK_MIN - 1), []);
+  assert.ok(debts.waiting, "a full arena holds the swarm, and lets nothing else in");
   first.noise = NOISE_AFTER;
   second.noise = 0;
-  tick(26_000);
-  world.enemies = [];
-  tick(27_000);
-  assert.ok(!swarms.waiting);
-  assert.ok(rushed.length >= 5, "the swarm that was held still comes");
-  assert.ok(
-    rushed.every((id) => id === "p1"),
-    "unless the ship went silent",
+  assert.deepEqual(
+    debts.due(ships, none, 40),
+    [first],
+    "it still comes, unless the ship is silent",
   );
+  assert.ok(!debts.waiting);
+  debts.paid("p1");
+  assert.deepEqual(debts.due(ships, none, 40), [], "and comes once");
 
-  const sent = rushed.length;
-  tick(28_000);
-  assert.equal(rushed.length, sent, "and comes once");
+  first.noise = 1;
+  assert.deepEqual(debts.due(ships, new Map([["p1", 0]]), 40), [], "not two close together");
+  debts.due(ships, none, 0);
+  debts.clear();
+  first.noise = 0.3;
+  assert.ok(!debts.waiting);
+  assert.deepEqual(debts.due(ships, none, 40), [], "a new round owes nobody");
 
   first.noise = 1;
   second.noise = 1;
   assert.equal(callerOr(ships, first, "p2"), second, "each pack goes for the ship that called it");
   assert.equal(callerOr(ships, second, "p1"), first);
   assert.equal(callerOr([second], first, "p1"), second, "a lost caller leaves the nearest");
+
+  const pack = { x: 4400, y: 4000 };
+  const shared = new FlowField(new Terrain());
+  shared.update(ships, 0);
+  const own = new FlowField(new Terrain());
+  own.update([second], 0);
+  assert.ok(
+    (shared.heading(pack.x, pack.y)?.x ?? 0) < 0,
+    "round rock, the shared way is the nearest",
+  );
+  assert.ok((own.heading(pack.x, pack.y)?.x ?? 0) > 0, "a pack's own way leads to its caller");
 
   console.log("PASS a swarm waits for room, and goes for the ship that called it");
 }
