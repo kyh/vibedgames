@@ -3,7 +3,7 @@ import * as T from "three";
 const { sin, cos, PI, acos, max, min } = Math;
 const down = new T.Vector3(0, -1, 0);
 
-export const legSolver = (thigh: T.Group, shin: T.Group, boot: T.Group, d: number) => {
+export const legSolver = (thigh: T.Object3D, shin: T.Object3D, boot: T.Object3D, d: number) => {
   const segment = new T.Vector3();
   const bend = new T.Vector3();
   const knee = new T.Vector3();
@@ -29,6 +29,8 @@ export const legSolver = (thigh: T.Group, shin: T.Group, boot: T.Group, d: numbe
     dash: number,
     recovery?: { rest: number; support: number },
   ) => {
+    shin.position.set(0, -length, 0);
+    boot.position.set(0, -length, 0);
     const u = (cycle + (d === 1 ? 0 : 0.5) + duty * 0.5) % 1;
     const swing = max(0, (u - duty) / (1 - duty));
     const flight = sin(PI * swing);

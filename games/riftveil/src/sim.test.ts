@@ -1,3 +1,5 @@
+import { heroes, kitCount, spellsFor } from "./heroes.ts";
+import { worldPacket, snapshot } from "./wire.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ai, at, fresh, step } from "./sim.ts";
@@ -422,4 +424,25 @@ test("Meteor warns before heavy impact and Vortex pulls to the marked point", ()
   }
 
   assert.ok(at(ice.p, 1).vx > 0);
+});
+
+test("all six fighters can fire with every loadout and share it over the relay", () => {
+  assert.equal(heroes.length, 6);
+  const kits = new Set<string>();
+
+  for (let kit = 0; kit < kitCount; kit += 1) {
+    const s = fresh(8, [kit]);
+    s.phase = "fight";
+    s.time = 60;
+    step(s, [{ keys: [true] }]);
+    const spells = spellsFor(kit);
+    kits.add(spells.map((spell) => spell.kind).join(","));
+    assert.equal(at(s.shots, 0).kind, spells[0].kind);
+    const payload = { ack: [], serial: 0, seats: [], t: 0, s: snapshot(s) };
+    assert.equal(at(worldPacket.parse(payload).s.p, 0).kit, kit);
+    at(payload.s.p, 0).kit = kitCount;
+    assert.equal(worldPacket.safeParse(payload).success, false);
+  }
+
+  assert.equal(kits.size, 18);
 });

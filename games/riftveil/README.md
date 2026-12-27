@@ -17,11 +17,14 @@ Use **3D view** on the fighter screen to inspect the in-game model. Drag or pres
 
 Pick your fighter and equip two of their three signature spells before practice or joining a room. Click an equipped spell to remove it, then choose its replacement. The selection screen shows the final Q and E bindings. Your kit stays with you through rounds and rematches.
 
-| Fighter | Primary | Mobility | Signature choices                                                |
-| ------- | ------- | -------- | ---------------------------------------------------------------- |
-| Cael    | Flare   | Dash     | Nova reflects shots, Storm calls lightning, Mend restores health |
-| Varr    | Salvo   | Rush     | Blast repels, Meteor hits a wide area, Recoil leaps backward     |
-| Iria    | Shard   | Glide    | Vortex pulls inward, Frost clears bolts, Ward shields you        |
+| Fighter | Primary  | Mobility | Signature choices                                                |
+| ------- | -------- | -------- | ---------------------------------------------------------------- |
+| Cael    | Flare    | Dash     | Nova reflects shots, Storm calls lightning, Mend restores health |
+| Varr    | Salvo    | Rush     | Blast repels, Meteor hits a wide area, Recoil leaps backward     |
+| Iria    | Shard    | Glide    | Vortex pulls inward, Frost clears bolts, Ward shields you        |
+| Sola    | Sunburst | Glide    | Blast, Mend, Meteor                                              |
+| Ren     | Gale     | Rush     | Vortex, Nova, Recoil                                             |
+| Nyx     | Eclipse  | Dash     | Storm, Ward, Frost                                               |
 
 ## Controls
 
@@ -54,8 +57,10 @@ With the development server running and Chromium installed at /usr/bin/chromium,
 
 ## Production notes
 
-The characters are original articulated Three.js meshes with animated clothing, swept silver hair and colored accents. The illustrations are original generated art. The ten Sound clips include a wind bed, impacts and hazard cues. No Spellscape model, game code, or audio is bundled.
+The six fighters use the supplied Elemental Vanguard sculpt, separated and simplified in Blender, with custom skin weights and projected front, rear and portrait illustrations. Each skeleton uses 13 bones for movement, aiming and two-leg inverse kinematics. The illustrations are original generated art. The ten Sound clips include a wind bed, impacts and hazard cues. No Spellscape model, game code, or audio is bundled.
 
 Online play trusts the current host. It does not provide ranked matchmaking, durable match persistence or a dedicated authoritative server.
 
 Additional checks with the dev server running include `node tools/check.mts handoff` for host departure after victory, `node tools/results-check.mts` for a controlled final knockout with two rendered clients, and `node tools/render-check.mts` for sampled poses. See [QA notes](art/QA.md) for the results and limitations.
+
+The runtime loads the six meshes in roster order from `vanguard.bin`. Each starts with four little-endian unsigned 32-bit counts for vertices, front indices, rear indices and face indices. Each 20-byte vertex stores three signed 16-bit position coordinates in ten-thousandths of a world unit, two normalized unsigned 16-bit texture coordinates, four byte-sized joint indices, four normalized byte weights and a normalized 16-bit shade. A contiguous unsigned 16-bit index buffer follows.

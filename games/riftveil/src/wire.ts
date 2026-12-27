@@ -1,3 +1,4 @@
+import { kitCount } from "./heroes.ts";
 import { z } from "zod";
 import type { Game } from "./sim.ts";
 
@@ -9,7 +10,10 @@ const mark = { ...point, id: z.int(), i: seat, life: z.number() };
 const fighter = z.object({
   ...point,
   ...velocity,
-  kit: z.int().min(0).max(8),
+  kit: z
+    .int()
+    .min(0)
+    .max(kitCount - 1),
   target: z.int().min(-1).max(7),
   h: z.number().min(0).max(100),
   dx: z.number(),

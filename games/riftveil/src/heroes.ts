@@ -7,7 +7,7 @@ const spell = (
   description: string,
 ) => ({ kind, name, radius, cooldown, color, description });
 
-export const heroes = [
+const founders = [
   {
     name: "Cael",
     title: "Rift duelist",
@@ -46,9 +46,53 @@ export const heroes = [
   },
 ] as const;
 
+const [cael, varr, iria] = founders;
+
+export const heroes = [
+  ...founders,
+  {
+    name: "Sola",
+    title: "Sun breaker",
+    color: "#ffcb54",
+    spells: [
+      spell("spark", "Sunburst", 0.89, 0.45, 0xff_c8_34, "Rapid, light solar shots"),
+      iria.spells[1],
+      varr.spells[2],
+      cael.spells[4],
+      varr.spells[3],
+    ],
+  },
+  {
+    name: "Ren",
+    title: "Gale monk",
+    color: "#75f5bf",
+    spells: [
+      spell("gale", "Gale", 0.89, 1.06, 0x70_ff_b6, "Heavy knockback wind palm"),
+      varr.spells[1],
+      iria.spells[2],
+      cael.spells[2],
+      varr.spells[4],
+    ],
+  },
+  {
+    name: "Nyx",
+    title: "Dusk reaper",
+    color: "#e994ff",
+    spells: [
+      spell("lance", "Eclipse", 0.89, 1.18, 0xdf_72_ff, "Fast high-damage lance"),
+      cael.spells[1],
+      cael.spells[3],
+      iria.spells[4],
+      iria.spells[3],
+    ],
+  },
+] as const;
+
+export const kitCount = heroes.length * 3;
+
 export const heroFor = (kit: number) => heroes[Math.floor(kit / 3)] ?? heroes[0];
 
-const kits = Array.from({ length: 9 }, (_, kit) => {
+const kits = Array.from({ length: kitCount }, (_, kit) => {
   const [a, b, c, d, e] = heroFor(kit).spells;
   const omitted = kit % 3;
 

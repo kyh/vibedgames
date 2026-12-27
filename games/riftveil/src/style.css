@@ -732,17 +732,17 @@ aside:has(#loadout) {
 }
 .splash {
   left: auto;
-  width: max(51vw, 70vh);
+  width: max(54vw, 90vh);
   mask-image: linear-gradient(102deg, transparent 8%, black 39%);
 }
 .splash div {
   position: absolute;
   inset: -3% 0 auto;
   width: 100%;
-  aspect-ratio: 2/3;
+  aspect-ratio: 1;
   min-height: 106%;
-  background-position: var(--face) center;
-  background-size: 300% 100%;
+  background-position: var(--face);
+  background-size: 300% 200%;
   animation: arrival 0.43s cubic-bezier(0.15, 0.78, 0.27, 1);
 }
 #loadout:after {
@@ -910,12 +910,12 @@ aside:has(#loadout) {
   box-shadow: inset 0 0 0 3px #fff;
 }
 #heroes {
-  gap: 10px;
-  width: 85%;
+  gap: clamp(2px, 0.36vw, 8px);
+  width: 96%;
 }
 #heroes button {
-  width: 33.33%;
-  height: clamp(78px, min(18vh, 13vw), 220px);
+  width: 16.666%;
+  height: clamp(63px, min(15vh, 8.4vw), 160px);
   clip-path: polygon(14% 0, 100% 0, 86% 100%, 0 100%);
   padding: 3px;
   background: #637283;
@@ -933,7 +933,7 @@ aside:has(#loadout) {
 #heroes i {
   inset: 3px;
   clip-path: inherit;
-  background-size: 300% auto;
+  background-size: 300% 200%;
 }
 #heroes i:after,
 #choices i:after {
@@ -944,7 +944,7 @@ aside:has(#loadout) {
 }
 #heroes b {
   padding: 0 8% 7% 0;
-  font: italic 900 clamp(13px, 1.37vw, 25px) system-ui;
+  font: italic 900 clamp(11px, 1.08vw, 21px) system-ui;
   text-shadow: 0 1px 5px black;
 }
 #heroes [aria-pressed="true"] {
@@ -1135,10 +1135,10 @@ aside:has(#loadout) {
     background: linear-gradient(0deg, #030713 12%, #030713b0 49%, transparent 73%);
   }
   #heroes {
-    width: min(100%, 62vh);
+    width: min(100%, 78vh);
   }
   #heroes button {
-    height: clamp(76px, min(15vh, 21vw), 160px);
+    height: clamp(58px, min(11vh, 16vw), 145px);
   }
   #basekit > div {
     max-width: 43vw;

@@ -1,3 +1,4 @@
+import { heroes } from "./heroes.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as T from "three";
@@ -61,7 +62,7 @@ const checkPlant = (hero: number, d: number, dx: number, dz: number) => {
 };
 
 test("Both boots plant, travel and lift for every fighter in all four directions", () => {
-  for (const hero of [0, 1, 2]) {
+  for (const hero of heroes.keys()) {
     for (const d of [-1, 1]) {
       checkPlant(hero, d, 0, 5.6);
       checkPlant(hero, d, 0, -5.6);
@@ -94,7 +95,7 @@ test("Stops and reversals preserve momentum and settle at different frame rates"
 });
 
 test("An abrupt stop holds the supporting boot through ground contact", () => {
-  for (const hero of [0, 1, 2]) {
+  for (const hero of heroes.keys()) {
     const walk = movement(hero);
     const { hip, boot, plant } = makeLeg(1);
     const model = { ...at(fresh().p, 0), fx: 0, fz: 1, dx: 0, dz: 5.6 };

@@ -433,9 +433,16 @@ const prepare = (s: Game, alive: boolean[], inputs: Input[], dt: number) => {
   return { moves, casts };
 };
 
+const speeds = new Map([
+  ["shard", 30],
+  ["spark", 24],
+  ["gale", 18],
+  ["lance", 34],
+]);
+
 const fire = (s: Game, i: number, kind: string) => {
   const a = at(s.p, i);
-  const speed = kind === "shard" ? 30 : 22;
+  const speed = speeds.get(kind) ?? 22;
   event(s, "flare", a, i);
 
   for (const angle of kind === "salvo" ? [0, -0.22, 0.22] : [0]) {
@@ -616,6 +623,9 @@ const separate = (s: Game, alive: boolean[]) => {
 };
 
 const boltStats = new Map<string, [number, number]>([
+  ["spark", [6, 7]],
+  ["gale", [8, 23]],
+  ["lance", [17, 11]],
   ["salvo", [5, 6]],
   ["shard", [11, 17]],
 ]);

@@ -137,7 +137,7 @@ const rematchHost = async (pages: Page[]) =>
 
 const tournament = async (browser: Browser, host: Page) => {
   const guests = await Promise.all(
-    Array.from({ length: 7 }, async (_, i) => await openPage(browser, host.url(), (i + 1) % 3)),
+    Array.from({ length: 7 }, async (_, i) => await openPage(browser, host.url(), (i + 1) % 6)),
   );
 
   const pages = [host, ...guests];
@@ -155,7 +155,7 @@ const tournament = async (browser: Browser, host: Page) => {
     pages.map(async (page, index) => {
       await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.playing);
       const kit = await page.evaluate(() => window.__GAME_DIAGNOSTICS__.player?.kit);
-      assert.equal(kit, (index % 3) * 3 + 2);
+      assert.equal(kit, (index % 6) * 3 + 2);
 
       const { me } = await snapshot(page);
 

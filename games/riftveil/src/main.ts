@@ -1,5 +1,5 @@
 import { selectKit, icon } from "./select.ts";
-import { spellsFor, heroFor } from "./heroes.ts";
+import { spellsFor, heroFor, kitCount } from "./heroes.ts";
 import { z as schema } from "zod";
 import { aimAt, bindAim, freePointer, lookKeys, resetSight, sight } from "./aim.ts";
 import { enableAudio, sound, windVolume } from "./audio.ts";
@@ -81,7 +81,11 @@ click("#mute", () => {
 
 let state = fresh();
 let kit = 2;
-const kitId = schema.int().min(0).max(8);
+
+const kitId = schema
+  .int()
+  .min(0)
+  .max(kitCount - 1);
 
 const kitFor = (client: MultiplayerClient, id: string) =>
   kitId.safeParse(client.players[id]?.state?.kit).data;
@@ -100,7 +104,7 @@ const match = () =>
         return kitFor(net, id) ?? at(state.p, i).kit;
       }
 
-      return (i * 4 + 2) % 9;
+      return (i * 5 + 2) % kitCount;
     }),
   );
 
@@ -119,7 +123,7 @@ const inspectFighter = async (index: number) => {
   const dialog = document.createElement("dialog");
   dialog.id = "studio";
   dialog.setAttribute("aria-label", heroFor(index * 3).name);
-  dialog.innerHTML = `<button id="closeModel">Back</button><h2>${heroFor(index * 3).name}</h2><footer><span>Drag or use ← → to rotate</span><button id="zoomModel" aria-pressed="false">Close-up</button>${index === 1 ? '<button id="helmModel" aria-pressed="true">Helmet</button>' : ""}<button id="runModel" aria-pressed="false">Run</button><button id="castModel">Cast</button></footer>`;
+  dialog.innerHTML = `<button id="closeModel">Back</button><h2>${heroFor(index * 3).name}</h2><footer><span>Drag or use ← → to rotate</span><button id="zoomModel" aria-pressed="false">Close-up</button>${index === 1 ? '<button id="helmModel" aria-pressed="false">Helmet</button>' : ""}<button id="runModel" aria-pressed="false">Run</button><button id="castModel">Cast</button></footer>`;
   document.body.append(dialog);
   const model = at(fresh().p, 0);
   model.z = 0;

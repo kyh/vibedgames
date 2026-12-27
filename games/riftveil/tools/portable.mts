@@ -25,6 +25,8 @@ for (const file of readdirSync("public")) {
 
   if (file.endsWith(".png")) {
     resources[file] = data(file, "image/png");
+  } else if (file.endsWith(".bin")) {
+    resources[file] = data(file, "application/octet-stream");
   } else if (file.endsWith(".mp3")) {
     resources[file] = data(file, "audio/mpeg");
   } else {

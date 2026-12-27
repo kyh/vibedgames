@@ -3,6 +3,10 @@ import { asset } from "./asset.ts";
 import { heroes, heroFor } from "./heroes.ts";
 
 const glyphs = new Map([
+  ["spark", "M16 1V6M16 26V31M1 16H6M26 16H31M7 16A9 9 0 1 0 25 16A9 9 0 1 0 7 16"],
+  ["gale", "M2 11H19C28 11 21 0 17 7M2 17H26C33 17 30 7 26 10M5 23H18Q25 27 18 30"],
+  ["lance", "M26 20A12 12 0 1 1 12 4Q7 25 26 20ZM24 3V15M18 9H30"],
+
   ["flare", "M4 23L17 6C27 -1 36 13 25 20L9 29 13 22ZM17 14A5 5 0 1 0 27 14A5 5 0 1 0 17 14"],
   ["dash", "M3 9L17 15 3 28 27 15 12 5M3 16H10M20 5L31 15 19 24"],
   [
@@ -31,6 +35,9 @@ const glyphs = new Map([
 
 export const icon = (kind: string) =>
   `<svg viewBox="0 0 32 32" aria-hidden="true"><path stroke="currentColor" stroke-linejoin="round" stroke-width="2" fill="none" d="${glyphs.get(kind) ?? ""}"/></svg>`;
+
+const spellArt = ["nova", "storm", "mend", "blast", "meteor", "recoil", "vortex", "frost", "ward"];
+const tile = (i: number) => `${(i % 3) * 50}% ${Math.floor(i / 3) * 100}%`;
 
 const stage = `
 <article id="loadout">
@@ -128,7 +135,8 @@ export const selectKit = (
       .entries()) {
       const btn = document.createElement("button");
       btn.style.setProperty("--spell", `#${s.color.toString(16).padStart(6, "0")}`);
-      btn.innerHTML = `<i style="background-position:${i * 50}% ${index * 50}%"></i><kbd></kbd><b>${icon(s.kind)}${s.name}</b><span>${s.description}</span><small>${s.cooldown}s cooldown</small>`;
+      const artIndex = spellArt.indexOf(s.kind);
+      btn.innerHTML = `<i style="background-position:${(artIndex % 3) * 50}% ${Math.floor(artIndex / 3) * 50}%"></i><kbd></kbd><b>${icon(s.kind)}${s.name}</b><span>${s.description}</span><small>${s.cooldown}s cooldown</small>`;
       btn.addEventListener("click", () => {
         toggle(i);
       });
@@ -142,7 +150,7 @@ export const selectKit = (
     index = i;
     const hero = heroFor(i * 3);
     root.style.setProperty("--accent", hero.color);
-    root.style.setProperty("--face", `${i * 50}%`);
+    root.style.setProperty("--face", tile(i));
     splash.replaceChildren(document.createElement("div"));
     profile.innerHTML = portrait(hero);
 
@@ -153,7 +161,7 @@ export const selectKit = (
 
   for (const [i, hero] of heroes.entries()) {
     const btn = document.createElement("button");
-    btn.innerHTML = `<i style="background-position:${i * 50}% 30%"></i><b>${hero.name}</b>`;
+    btn.innerHTML = `<i style="background-position:${tile(i)}"></i><b>${hero.name}</b>`;
     btn.addEventListener("click", () => {
       sound("dash", 0.21);
       show(i);
@@ -215,8 +223,8 @@ export const selectKit = (
 
     const active = choices.hidden === true ? index : focused;
 
-    const offset = e.key === "ArrowRight" ? 1 : 2;
-    const target = buttons[active < 0 ? 0 : (active + offset) % 3];
+    const offset = e.key === "ArrowRight" ? 1 : buttons.length - 1;
+    const target = buttons[active < 0 ? 0 : (active + offset) % buttons.length];
     target?.focus();
 
     if (choices.hidden === true) {

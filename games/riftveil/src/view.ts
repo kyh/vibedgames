@@ -952,7 +952,7 @@ export const inspect = (hero: number, model: Fighter, dialog: HTMLDialogElement)
   }
 
   const figure = actor;
-  figure.helmet(true);
+  figure.helmet(false);
   orbit.material.color.setHex(tint);
   backlight.material.color.setHex(tint);
   let angle = -0.3;
@@ -1052,7 +1052,7 @@ export const inspect = (hero: number, model: Fighter, dialog: HTMLDialogElement)
     const dt = Math.max(0, Math.min(0.1, (now - lastTime) / 1000));
     lastTime = now;
     const padding = Math.max(1, 480 / innerHeight);
-    const height = zoom ? Math.max(0.435, 0.244 / cam.aspect) * padding : 1.65 * padding;
+    const height = zoom ? Math.max(0.37, 0.235 / cam.aspect) * padding : 1.65 * padding;
     const width = height * cam.aspect;
     Object.assign(lens, { left: -width, right: width, top: height, bottom: -height });
     lens.position.set(0, zoom ? 1.8 : 1.79, 5);
