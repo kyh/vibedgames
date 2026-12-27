@@ -288,14 +288,24 @@ const rivalsOnline = async (browser: Browser, url: string) => {
     const r = [...(window.__starfall?.rivals().values() ?? [])].find((one) => one.pilot.alive);
 
     if (r) {
-      r.score = 1234;
+      r.score = 123_456;
       r.pilot.skills.add("twin");
     }
 
     return r?.id ?? "";
   });
 
-  await sleep(600);
+  await untilArg(
+    guest,
+    (id) => {
+      const rows = Object.entries(window.__starfall?.client?.sharedState?.rv ?? {});
+      const row: unknown = rows.find(([rowId]) => rowId === id)?.[1];
+
+      return Array.isArray(row) && Number(row[4]) >= 123_456;
+    },
+    "the guest has the rival's new score and skill",
+    flown,
+  );
   await host.context().close();
   await until(
     guest,
@@ -308,7 +318,7 @@ const rivalsOnline = async (browser: Browser, url: string) => {
     (id) => {
       const r = window.__starfall?.rivals().get(id);
 
-      return r !== undefined && r.score >= 1234 && r.pilot.skills.has("twin");
+      return r !== undefined && r.score >= 123_456 && r.pilot.skills.has("twin");
     },
     "the rival flies on with its score and skills",
     flown,
