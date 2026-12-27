@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./gltf": "./src/gltf/gltf-ops.ts",
+    "./python-text-hooks": "./src/python-text-hooks.ts",
     "./render-model": "./src/browser/render-model.ts",
     "./tools": "./src/tools.ts"
   },

@@ -267,6 +267,30 @@ skills/        # The skills shipped to end users (47), one directory each
 
 `@repo/contract` is the single source of truth and `@repo/service` implements it; clients (`apps/web`'s browser code, the `vg` CLI) type against `@repo/contract`, and only server code imports `@repo/service`. Feature layout, bases, middleware and how `root-router.test.ts` holds them: `packages/contract/AGENTS.md`.
 
+## Surface parity
+
+The same text in every kyh repo with more than one way in, up to the list of surfaces: change it in
+`kyh/init` first, then copy it out.
+
+- **A capability ships on every surface in the same change.** A surface is a way in to the product:
+  an app, a command, a tool, an API, a published package. Adding, renaming or removing something, go
+  through the list below and say in the PR what changed on each.
+- **Define it once, in the contract**: input, output, permission, errors. A command and a tool for
+  the same thing share its name and field names.
+- **The words move too**: docs, skills, tool descriptions, `--help`, `/llms.txt`.
+- **A gap needs its reason in the list.** Fix one your change caused; report any other.
+
+The surfaces here:
+
+- **`vg` and `/mcp`**: a command that reaches the server and its tool call one procedure and share a name (`vg generate image`, `generate_image`). `packages/contract/src/surface-parity.ts` lists every command, its procedures and each exception with its reason (no tool, no command, a field with no flag), and tests in the contract and the CLI (`surface-parity.test.ts`) and on `/mcp` (`mcp.test.ts`) fail on a difference it does not explain or one that is gone. A new or renamed tool also changes the `/install/mcp` page.
+- **`/api/v1` and `/openapi.json`**: every procedure, straight from the contract (`openapi-spec.test.ts` holds it).
+- **The site alone**: API keys, connected apps, invites and `/admin`, which need a browser session.
+- **Credit** is bought and redeemed on the site and in `vg credits`, never over MCP (ChatGPT's app rules).
+- **`@vibedgames/playtest`** publishes the `window` contract that `vg playtest` and the hosted check tools read, so a change to that contract changes both ends and the `playtest` skill.
+- **`@vibedgames/multiplayer` and `@vibedgames/gamepad`** run inside a game and have no command or tool: what moves with them is their README and skill. `apps/party` is the server end of `multiplayer`'s protocol.
+- **`vgf`** (`apps/factory`) runs `vg` and the skills rather than the API, so a renamed command or skill changes its `src/` and `agents/` too.
+- **`skills/`**: a changed command changes every skill that cites it.
+
 ## Key Architectural Decisions
 
 - **Games are untrusted user code.** Session cookies are host-only on the web host (`www.vibedgames.com`; `crossSubDomainCookies` stays off). Games on `{slug}.vibedgames.com` subdomains cannot access auth cookies. Nothing may frame the web host: a game is same-site with it, so a framed `/device` or `/oauth/consent` would arrive with the `SameSite=Lax` session. The web Worker's first request middleware (`apps/web/src/start.ts`, headers in `src/lib/security-headers.ts`) puts `Content-Security-Policy: frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` on every response it renders, redirects included, and `Strict-Transport-Security` for the host alone over HTTPS; static assets are served before the Worker and carry none. The games Worker sends its own `frame-ancestors` (the web host, any `*.vibedgames.com` and localhost) so only the play view frames a game. Never weaken these boundaries.

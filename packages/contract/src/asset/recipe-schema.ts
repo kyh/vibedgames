@@ -436,8 +436,8 @@ interface HostedAssetTool {
   title: string;
   /** What it does and how its arguments go, as `vg asset <name>` takes them. */
   description: string;
-  /** False keeps it off MCP: a multi-step pipeline whose steps an agent drives from a shell. */
-  mcp?: false;
+  /** Why it has no MCP tool; without it, it has one. */
+  noTool?: string;
 }
 
 /**
@@ -520,7 +520,7 @@ export const HOSTED_ASSET_TOOLS = {
   "rebuild-object": {
     description:
       "Rebuilds an object from a reference image as a rigged procedural three.js factory, one pipeline step per call: the first argument names the step and `next <spec.json>` names the next one (the image-to-threejs skill).",
-    mcp: false,
+    noTool: "a pipeline of many steps, each driven from a shell on the project's files",
     title: "Rebuild an object as three.js code",
   },
   "recover-component-frames": {
