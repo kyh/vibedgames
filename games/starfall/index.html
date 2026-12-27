@@ -9,7 +9,7 @@
     <title>Starfall</title>
     <meta
       name="description"
-      content="Online multiplayer arena shooter. Drop in, level up, blast your friends among the stars."
+      content="Online space brawl for 32 pilots. Dig ore out of the rock, grow a skill tree, and raid anyone carrying more than you."
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64" />
@@ -52,6 +52,28 @@
         justify-content: space-between;
         align-items: flex-start;
       }
+      /* Rock runs behind the readouts: a soft dark pool keeps them legible. */
+      #hudleft,
+      #hudright {
+        position: relative;
+      }
+      #hudleft::before,
+      #hudright::before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        inset: -30px -60px -34px -40px;
+        background: radial-gradient(
+          ellipse 62% 62% at 34% 40%,
+          rgba(2, 5, 14, 0.82),
+          rgba(2, 5, 14, 0.6) 45%,
+          rgba(2, 5, 14, 0) 100%
+        );
+      }
+      #hudright::before {
+        inset: -30px -40px -34px -60px;
+        transform: scaleX(-1);
+      }
       #hudleft {
         width: min(220px, 44vw);
       }
@@ -77,33 +99,47 @@
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
-      #flight-progress {
+      #build {
         display: flex;
-        align-items: center;
         flex-wrap: wrap;
-        gap: 3px 7px;
+        gap: 3px 10px;
         margin-top: 5px;
-        color: #9cabbc;
         font:
           10px/1.4 ui-monospace,
           "SF Mono",
           Menlo,
           monospace;
+        letter-spacing: 0.4px;
+      }
+      #ore {
+        display: flex;
+        gap: 11px;
+        margin-top: 6px;
+        color: #d1deeb;
+        font:
+          11px/1.3 ui-monospace,
+          "SF Mono",
+          Menlo,
+          monospace;
         font-variant-numeric: tabular-nums;
       }
-      #flight-level {
-        color: #d1deeb;
+      #ore[hidden] {
+        display: none;
       }
-      #flight-xp-track {
-        width: 38px;
-        height: 2px;
-        background: rgba(156, 171, 188, 0.2);
+      #ore span {
+        display: flex;
+        align-items: center;
+        gap: 5px;
       }
-      #flight-xp-fill {
-        display: block;
-        width: 0;
-        height: 100%;
-        background: #9cbbd5;
+      #ore i {
+        width: 6px;
+        height: 6px;
+        transform: rotate(45deg);
+        transition: transform 160ms ease-out;
+      }
+      #ore .pop i {
+        transform: rotate(45deg) scale(1.7);
+        transition: none;
       }
       #weapon-mastery {
         margin-top: 4px;
@@ -115,7 +151,7 @@
           monospace;
       }
       #weapon-mastery[hidden],
-      #flight-progress[hidden],
+      #build[hidden],
       #weapon-time[hidden] {
         display: none;
       }
@@ -197,13 +233,8 @@
       #hudright {
         text-align: right;
       }
-      /* dir-006: persistent sector line — the ambient mid-game chase. */
-      #sector {
-        font-size: 11px;
-        opacity: 0.55;
-        margin-top: 4px;
-        letter-spacing: 1px;
-        font-variant-numeric: tabular-nums;
+      #hudright[hidden] {
+        display: none;
       }
       /* Nothing but the start card until play begins. Visibility, not
          display: the reflow-forcing reads in render/hud.ts must keep working. */
@@ -295,7 +326,7 @@
         animation: combo-pop 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
       }
 
-      /* dir-006 sector surfaces: recap banner (boundary, 10s) + standings
+      /* dir-006 round surfaces: recap banner (boundary, 10s) + standings
          pulse (rel 180/360, 5s). DOM like the bossbar — zero input capture;
          the scene only flips opacity + rewrites text. Gold = the shared-event
          family (BEACON_TINT #ffd166). */
@@ -400,6 +431,865 @@
         }
         100% {
           transform: translateX(-50%) scale(1);
+        }
+      }
+
+      /* The shop: three trees that grow from the ground up, with a card beside
+         them for the marked skill. The camera moves the ship above it. */
+      #shop {
+        --knot: 42px;
+        --tall: clamp(240px, calc(100vh - 340px), 620px);
+        --edge: rgba(127, 178, 255, 0.26);
+        --soft: #a3b7d1;
+        position: fixed;
+        left: 50%;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        transform: translateX(-50%);
+        display: grid;
+        grid-template: auto auto 1fr / minmax(0, 1fr) 232px;
+        width: min(1280px, calc(100vw - 32px));
+        background: rgba(3, 7, 22, 0.95);
+        border: 1px solid var(--edge);
+        color: #c3d5e8;
+        font:
+          12px/1.4 ui-monospace,
+          "SF Mono",
+          Menlo,
+          monospace;
+        cursor: default;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        animation: shop-in 180ms ease-out;
+      }
+      #shop[hidden],
+      #shop [hidden] {
+        display: none !important;
+      }
+      @keyframes shop-in {
+        from {
+          opacity: 0;
+          transform: translateX(-50%) translateY(14px);
+        }
+      }
+      #shop button {
+        margin: 0;
+        border-radius: 0;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      #shop b {
+        font-weight: inherit;
+      }
+      #shop kbd {
+        padding: 0 4px;
+        border: 1px solid rgba(195, 213, 232, 0.5);
+        color: #e1eaf4;
+        font: inherit;
+        font-size: 10px;
+        letter-spacing: 0;
+      }
+      #shop[data-hints="touch"] kbd,
+      #shop[data-hints="pad"] .shop-name kbd {
+        display: none;
+      }
+      .shop-head {
+        grid-column: 1 / -1;
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 5px 12px;
+        border-bottom: 1px solid var(--edge);
+        color: var(--soft);
+        font-size: 11px;
+        letter-spacing: 0.1em;
+        white-space: nowrap;
+      }
+      .shop-status {
+        color: #7dffa1;
+      }
+      .shop-status.open {
+        color: #ffd166;
+      }
+      .shop-rule {
+        color: #e9f1fa;
+      }
+      .shop-tabs {
+        display: none;
+      }
+      .shop-trees {
+        grid-row: 3;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .shop-tree {
+        display: flex;
+        flex-direction: column;
+        padding: 9px 8px 8px;
+        background: radial-gradient(
+          90% 46% at 50% 100%,
+          color-mix(in srgb, var(--tint) 9%, transparent),
+          transparent
+        );
+        transition: opacity 160ms;
+      }
+      .shop-tree + .shop-tree {
+        border-left: 1px solid rgba(127, 178, 255, 0.16);
+      }
+      .shop-limbs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        color: var(--tint);
+        font-size: 11.5px;
+        line-height: 1.35;
+        letter-spacing: 0.1em;
+        text-align: center;
+        white-space: nowrap;
+      }
+      .shop-limbs small {
+        display: block;
+        color: var(--soft);
+        font-size: 10.5px;
+        letter-spacing: -0.02em;
+      }
+      .shop-plot {
+        position: relative;
+        margin-top: 12px;
+        height: var(--tall);
+      }
+      .shop-name {
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 14px;
+        color: var(--tint);
+        font-size: 14px;
+        letter-spacing: 0.14em;
+        white-space: nowrap;
+      }
+      .shop-name small {
+        color: var(--soft);
+        font-size: 10.5px;
+        letter-spacing: 0;
+      }
+      .shop-tree.shut :is(.shop-name, .shop-limbs) {
+        opacity: 0.72;
+      }
+      .shop-wood {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        pointer-events: none;
+      }
+      /* The rim is drawn under all of the bark, so joints have no seam. */
+      .rim path {
+        fill: none;
+        stroke: rgba(127, 178, 255, 0.34);
+        stroke-width: 3;
+        stroke-linejoin: round;
+      }
+      .bark path {
+        fill: #0b1534;
+      }
+      .rim :is([data-state="ready"], [data-state="short"]) {
+        stroke: color-mix(in srgb, var(--tint) 62%, #0b1534);
+      }
+      .rim [data-state="owned"] {
+        stroke: var(--tint);
+      }
+      .bark [data-state="owned"] {
+        fill: color-mix(in srgb, var(--tint) 42%, #060c22);
+      }
+      .sap path {
+        fill: none;
+        stroke: none;
+        stroke-width: 2;
+        stroke-linecap: round;
+      }
+      .sap [data-state="owned"] {
+        stroke: color-mix(in srgb, var(--tint) 55%, #ffffff);
+      }
+      /* The way on: light runs up the wood to what I can buy. */
+      .sap [data-state="ready"] {
+        stroke: var(--tint);
+        stroke-dasharray: 3 11;
+        animation: sap-up 900ms linear infinite;
+      }
+      @keyframes sap-up {
+        from {
+          stroke-dashoffset: 14;
+        }
+      }
+      .leaves path {
+        fill: rgba(127, 178, 255, 0.13);
+        stroke: rgba(127, 178, 255, 0.34);
+        stroke-width: 1;
+        stroke-linejoin: round;
+      }
+      .leaves [data-state="owned"] {
+        fill: color-mix(in srgb, var(--tint) 55%, transparent);
+        stroke: var(--tint);
+      }
+      .shop-wood :is([data-state="otherTree"], [data-state="otherLimb"]) {
+        opacity: 0.4;
+      }
+      .shop-wood .shuts {
+        opacity: 0.35;
+        stroke: #ffd166;
+      }
+      #shop .shop-skill {
+        position: absolute;
+        width: var(--knot);
+        height: var(--knot);
+        padding: 0;
+        transform: translate(-50%, -50%);
+        background: none;
+        border: 0;
+        color: var(--soft);
+      }
+      #shop .shop-skill.end {
+        --knot: 48px;
+      }
+      /* A finger needs more room than the knot. */
+      .shop-skill::before {
+        content: "";
+        position: absolute;
+        inset: -5px;
+      }
+      .shop-knot {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #0a1330;
+        border: 2px solid rgba(127, 178, 255, 0.4);
+        border-radius: 50%;
+      }
+      .shop-skill.end .shop-knot {
+        inset: 5px;
+        border-radius: 5px;
+        transform: rotate(45deg);
+      }
+      .shop-skill.end .shop-icon {
+        transform: rotate(-45deg);
+      }
+      .shop-icon {
+        display: block;
+        width: 23px;
+        height: 23px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .shop-label {
+        position: absolute;
+        top: 50%;
+        left: calc(100% + 7px);
+        width: max-content;
+        padding: 1px 3px;
+        transform: translateY(-50%);
+        color: #dde8f4;
+        font-size: 11.5px;
+        line-height: 1.25;
+        text-align: left;
+        white-space: nowrap;
+        text-shadow:
+          0 0 3px #030716,
+          0 0 3px #030716,
+          0 0 6px #030716;
+      }
+      .shop-label b {
+        display: block;
+      }
+      [data-label="left"] .shop-label {
+        left: auto;
+        right: calc(100% + 7px);
+        text-align: right;
+      }
+      [data-label="over"] .shop-label {
+        top: auto;
+        bottom: calc(100% + 1px);
+        left: 50%;
+        transform: translateX(-50%);
+        text-align: center;
+      }
+      .shop-brief {
+        display: block;
+        max-width: 80px;
+        line-height: 1.15;
+        white-space: normal;
+        color: #93a8c4;
+        font-size: 10.5px;
+        letter-spacing: -0.02em;
+      }
+      /* Beside the trunk there is room to spare. */
+      .shop-skill.trunk .shop-brief {
+        max-width: none;
+        white-space: nowrap;
+      }
+      [data-label="left"] .shop-brief {
+        margin-left: auto;
+      }
+      [data-label="over"] .shop-brief {
+        display: none;
+      }
+      .shop-price {
+        position: absolute;
+        top: calc(100% + 1px);
+        left: 50%;
+        display: flex;
+        gap: 6px;
+        padding: 3px 4px;
+        transform: translate(-50%, -7px);
+        background: #030716;
+        border-radius: 6px;
+      }
+      .shop-price i {
+        box-sizing: border-box;
+        width: 6px;
+        height: 6px;
+        border: 1px solid var(--ore);
+        background: var(--ore);
+        transform: rotate(45deg);
+      }
+      /* Hollow: not enough of this ore yet. */
+      .shop-price .need {
+        background: transparent;
+      }
+      .shop-skill[data-state="short"] .shop-knot {
+        border-color: var(--tint);
+        color: #dde8f4;
+      }
+      .shop-skill[data-state="ready"] .shop-knot {
+        border-color: var(--tint);
+        color: #ffffff;
+        box-shadow:
+          inset 0 0 12px -2px var(--tint),
+          0 0 16px -2px var(--tint);
+      }
+      .shop-skill[data-state="ready"] .shop-label {
+        color: #ffffff;
+      }
+      .shop-skill[data-state="owned"] .shop-knot {
+        background: var(--tint);
+        border-color: color-mix(in srgb, var(--tint) 50%, #ffffff);
+        color: #04101f;
+      }
+      .shop-skill[data-state="owned"] .shop-price {
+        display: none;
+      }
+      .shop-skill:is([data-state="otherTree"], [data-state="otherLimb"]) .shop-knot {
+        background: #060c20;
+        border-style: dashed;
+        border-color: rgba(127, 178, 255, 0.24);
+        color: #64779a;
+      }
+      .shop-skill:is([data-state="otherTree"], [data-state="otherLimb"]) .shop-label,
+      .shop-skill:is([data-state="otherTree"], [data-state="otherLimb"]) .shop-brief {
+        color: #7d90ad;
+      }
+      .shop-skill:is([data-state="otherTree"], [data-state="otherLimb"]) .shop-price {
+        display: none;
+      }
+      /* What the purchase waiting for a yes would shut. */
+      .shop-skill.shuts .shop-knot {
+        border-style: dashed;
+        border-color: #ffd166;
+        box-shadow: none;
+      }
+      #shop .shop-skill.shuts {
+        opacity: 0.55;
+      }
+      .shop-skill.shuts .shop-label b {
+        text-decoration: line-through;
+      }
+      .shop-skill.marked {
+        z-index: 1;
+      }
+      .shop-skill.marked .shop-knot {
+        outline: 2px solid #ffffff;
+        outline-offset: 2px;
+      }
+      #shop .no {
+        animation: shop-no 220ms linear;
+      }
+      @keyframes shop-no {
+        25% {
+          translate: -4px 0;
+        }
+        75% {
+          translate: 4px 0;
+        }
+      }
+      .shop-info {
+        grid-row: 3;
+        grid-column: 2;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 16px 14px 14px;
+        background: #071029;
+        border-left: 1px solid var(--edge);
+        box-shadow: inset 0 3px 0 var(--mark);
+      }
+      .shop-words {
+        flex: 1;
+        min-width: 0;
+      }
+      .shop-picture {
+        display: grid;
+        place-items: center;
+        width: 74px;
+        height: 74px;
+        margin-bottom: 14px;
+        background: color-mix(in srgb, var(--mark) 12%, transparent);
+        border: 2px solid var(--mark);
+        border-radius: 50%;
+        color: var(--mark);
+      }
+      .shop-picture .shop-icon {
+        width: 42px;
+        height: 42px;
+        stroke-width: 1.5;
+      }
+      .shop-title {
+        color: var(--mark);
+        font-size: 16px;
+        letter-spacing: 0.08em;
+      }
+      .shop-title small {
+        display: block;
+        margin: 1px 0 10px;
+        color: var(--soft);
+        font-size: 11px;
+      }
+      .shop-does {
+        color: #e9f1fa;
+        font-size: 12.5px;
+      }
+      .shop-note {
+        margin-top: 10px;
+        color: var(--soft);
+        font-size: 11px;
+      }
+      .shop-fork {
+        display: grid;
+        gap: 7px;
+        margin-top: 9px;
+      }
+      #shop .shop-side {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 44px;
+        padding: 5px 9px;
+        background: color-mix(in srgb, var(--mark) 10%, transparent);
+        border: 1px solid var(--mark);
+        color: #e9f1fa;
+        text-align: left;
+      }
+      .shop-side .shop-icon {
+        flex: none;
+        color: var(--mark);
+      }
+      .shop-side small {
+        display: block;
+        color: var(--soft);
+        font-size: 10.5px;
+        letter-spacing: -0.02em;
+      }
+      .shop-note.warn {
+        color: #ffd166;
+      }
+      .shop-till {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .shop-cost {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 12px;
+        color: #e1eaf4;
+        font-variant-numeric: tabular-nums;
+      }
+      .shop-cost span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .shop-cost .need {
+        color: #ff9d92;
+      }
+      .shop-cost i {
+        width: 6px;
+        height: 6px;
+        transform: rotate(45deg);
+      }
+      .shop-cost small {
+        color: var(--soft);
+        font-size: 10.5px;
+      }
+      #shop .shop-buy {
+        width: 100%;
+        height: 42px;
+        padding: 0 8px;
+        background: transparent;
+        border: 1px solid var(--edge);
+        color: #7d90ad;
+        letter-spacing: 0.1em;
+        white-space: nowrap;
+      }
+      #shop .shop-buy[data-state="ready"] {
+        background: var(--mark);
+        border-color: var(--mark);
+        color: #04101f;
+      }
+      #shop .shop-buy[data-state="owned"] {
+        visibility: hidden;
+      }
+      #shop .shop-buy kbd {
+        margin-right: 7px;
+        border-color: currentColor;
+        color: inherit;
+      }
+      #shop .shop-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 6px;
+        padding: 7px 8px;
+        background: transparent;
+        border: 1px solid var(--edge);
+        color: var(--soft);
+        font-size: 11px;
+      }
+      .shop-strip .shop-cost {
+        grid-column: 1 / -1;
+      }
+      #shop .shop-strip .shop-cost small {
+        display: none;
+      }
+      #shop .armed,
+      #shop .shop-buy.armed {
+        background: #ffd166;
+        border-color: #ffd166;
+        color: #04101f;
+      }
+      #shop .armed .shop-cost,
+      #shop .armed kbd {
+        color: inherit;
+      }
+      /* Narrower: the card goes along the bottom. */
+      @media (max-width: 1099px) {
+        #shop {
+          --tall: clamp(236px, calc(100vh - 470px), 540px);
+          grid-template: auto auto auto auto / minmax(0, 1fr);
+        }
+        .shop-info {
+          grid-row: 4;
+          grid-column: 1;
+          flex-direction: row;
+          min-height: 112px;
+          padding: 11px 12px;
+          border-top: 1px solid var(--edge);
+          border-left: 0;
+          box-shadow: inset 3px 0 0 var(--mark);
+        }
+        .shop-words {
+          position: relative;
+          padding-left: 60px;
+        }
+        .shop-picture {
+          position: absolute;
+          left: 0;
+          width: 46px;
+          height: 46px;
+          margin: 0;
+        }
+        .shop-picture .shop-icon {
+          width: 26px;
+          height: 26px;
+        }
+        .shop-title {
+          font-size: 14px;
+        }
+        .shop-fork {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .shop-title small {
+          display: inline;
+          margin: 0 0 0 8px;
+        }
+        .shop-note {
+          margin-top: 4px;
+        }
+        .shop-till {
+          justify-content: space-between;
+          width: 170px;
+        }
+        #shop .shop-strip {
+          align-content: center;
+          width: 118px;
+        }
+      }
+      /* Room for one tree: tabs pick which. */
+      @media (max-width: 859px), (max-width: 1099px) and (max-height: 700px) {
+        #shop {
+          --tall: clamp(236px, calc(100vh - 410px), 540px);
+          width: min(560px, calc(100vw - 16px));
+        }
+        .shop-guide {
+          display: none;
+        }
+        .shop-tabs {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        #shop .shop-tab {
+          position: relative;
+          height: 40px;
+          padding: 0;
+          background: transparent;
+          border: 0;
+          border-bottom: 1px solid var(--edge);
+          color: var(--soft);
+          letter-spacing: 0.08em;
+        }
+        .shop-tab small {
+          margin-left: 6px;
+          font-size: 10.5px;
+          letter-spacing: 0;
+        }
+        .shop-tab.can::after {
+          content: "";
+          position: absolute;
+          top: 6px;
+          right: 6px;
+          width: 6px;
+          height: 6px;
+          background: var(--tint);
+          transform: rotate(45deg);
+        }
+        #shop .shop-tab.shut {
+          color: #7d90ad;
+          text-decoration: line-through;
+        }
+        #shop .shop-tab.on {
+          background: #0a1330;
+          border-bottom-color: transparent;
+          color: var(--tint);
+          box-shadow: inset 0 2px 0 var(--tint);
+        }
+        .shop-trees {
+          display: block;
+        }
+        .shop-tree:not(.on),
+        .shop-name {
+          display: none;
+        }
+        .shop-tree {
+          padding-bottom: 20px;
+          border: 0 !important;
+        }
+      }
+      /* Short of height: the limb names sit right on top of the last skills. */
+      @media (max-height: 800px) {
+        .shop-limbs small {
+          display: none;
+        }
+        .shop-plot {
+          margin-top: 18px;
+        }
+      }
+      @media (max-width: 600px) {
+        /* Clear of the thumbs, which steer from the bottom. */
+        #shop {
+          --knot: 38px;
+          --tall: clamp(290px, 43vh, 420px);
+          top: calc(96px + env(safe-area-inset-top, 0px));
+          bottom: auto;
+        }
+        #shop .shop-skill.end {
+          --knot: 44px;
+        }
+        .shop-guide,
+        .shop-rule {
+          display: none;
+        }
+        .shop-info {
+          flex-wrap: wrap;
+          align-content: space-between;
+          gap: 8px 10px;
+          min-height: 132px;
+        }
+        .shop-words {
+          flex: 1 0 100%;
+          min-height: 88px;
+        }
+        .shop-till {
+          flex: 1;
+          flex-direction: row;
+          align-items: center;
+        }
+        .shop-till .shop-cost {
+          flex: 1;
+        }
+        #shop .shop-strip {
+          width: 88px;
+          height: 40px;
+          padding: 0 6px;
+          line-height: 1.2;
+          text-align: left;
+        }
+        #shop .shop-strip .shop-cost {
+          display: none;
+        }
+        #shop .shop-buy {
+          width: 104px;
+          height: 44px;
+        }
+      }
+      @media (max-width: 600px) and (max-height: 760px) {
+        #shop {
+          --knot: 34px;
+          --tall: max(236px, 38vh);
+        }
+        #shop .shop-skill.end {
+          --knot: 40px;
+        }
+        .shop-head,
+        .shop-limbs small,
+        .shop-skill .shop-brief {
+          display: none;
+        }
+        .shop-plot {
+          margin-top: 20px;
+        }
+        .shop-info {
+          min-height: 118px;
+          padding: 9px 10px;
+        }
+      }
+      /* A phone on its side: the tree lies down too, root to the left, under
+         the ship and between the thumbs. */
+      @media (max-width: 1099px) and (max-height: 450px) {
+        #shop {
+          --knot: 34px;
+          --tall: clamp(150px, calc(100vh - 212px), 216px);
+          width: calc(100vw - 284px);
+          bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+        }
+        #shop .shop-skill.end {
+          --knot: 36px;
+        }
+        .shop-skill::before {
+          inset: -3px;
+        }
+        .shop-skill.end .shop-knot {
+          inset: 3px;
+        }
+        .shop-icon {
+          width: 19px;
+          height: 19px;
+        }
+        .shop-head,
+        .shop-limbs,
+        .shop-brief,
+        .shop-price {
+          display: none;
+        }
+        #shop .shop-tab {
+          height: 36px;
+          font-size: 11px;
+        }
+        .shop-tree {
+          padding: 4px 6px;
+        }
+        .shop-plot {
+          margin: 0;
+        }
+        .shop-skill .shop-label {
+          top: calc(100% - 1px);
+          right: auto;
+          bottom: auto;
+          left: 50%;
+          transform: translateX(-50%);
+          font-size: 10px;
+          letter-spacing: -0.04em;
+          text-align: center;
+        }
+        .shop-skill[data-label="left"] .shop-label {
+          top: auto;
+          bottom: calc(100% - 1px);
+        }
+        .shop-skill.end .shop-label {
+          top: 50%;
+          right: auto;
+          bottom: auto;
+          left: calc(100% + 3px);
+          transform: translateY(-50%);
+        }
+        .shop-info {
+          min-height: 72px;
+          gap: 8px;
+          padding: 5px 8px 5px 10px;
+          font-size: 11px;
+          line-height: 1.25;
+        }
+        .shop-words {
+          padding: 0;
+        }
+        .shop-picture {
+          display: none;
+        }
+        .shop-title,
+        .shop-does {
+          font-size: 11px;
+        }
+        .shop-note,
+        #shop .shop-strip {
+          margin: 0;
+          font-size: 10.5px;
+        }
+        .shop-till {
+          gap: 4px;
+          width: 112px;
+        }
+        #shop .shop-buy {
+          height: 38px;
+        }
+        .shop-fork {
+          margin-top: 4px;
+        }
+        #shop .shop-side {
+          min-height: 38px;
+          padding: 2px 7px;
+          line-height: 1.15;
+        }
+        .shop-side small {
+          display: none;
+        }
+        .shop-till .shop-cost small {
+          display: none;
+        }
+        #shop .shop-strip {
+          max-width: 92px;
+          padding: 0 6px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #shop,
+        #shop .no,
+        #shop .sap path {
+          animation: none;
         }
       }
 
@@ -594,10 +1484,6 @@
         letter-spacing: 0.05em;
       }
       @media (max-width: 600px) {
-        #sector {
-          line-height: 1.5;
-          letter-spacing: 0.04em;
-        }
         #recap {
           padding: 10px 14px;
         }
@@ -662,7 +1548,7 @@
         }
       }
       /* Narrow HUD notices share intrinsic rows: modifiers/boosts can wrap,
-         then the boss and sector notice follow without guessed top offsets. */
+         then the boss and round notice follow without guessed top offsets. */
       @media (max-width: 600px) {
         #hud {
           display: grid;
@@ -742,11 +1628,8 @@
         </div>
         <div id="weaponbar"></div>
         <div id="weapon-mastery" hidden></div>
-        <div id="flight-progress" hidden>
-          <span id="flight-level"></span>
-          <span id="flight-xp"></span>
-          <span id="flight-xp-track" aria-hidden="true"><span id="flight-xp-fill"></span></span>
-        </div>
+        <div id="build" hidden></div>
+        <div id="ore" hidden></div>
         <div id="shield">
           <div id="shieldrow">
             <span>shield</span>
@@ -759,7 +1642,6 @@
       </div>
       <div id="hudright">
         <div id="players">connecting&hellip;</div>
-        <div id="sector"></div>
       </div>
       <div
         id="bossbar"
@@ -776,6 +1658,7 @@
       <div id="recap" hidden></div>
       <div id="pulse" hidden></div>
     </div>
+    <div id="shop" hidden role="group" aria-label="Shop"></div>
     <div id="combo">
       <div id="comboval">&times;2 &middot; 3</div>
       <div id="combobar"></div>

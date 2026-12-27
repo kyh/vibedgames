@@ -37,6 +37,9 @@ const SFX_NAMES = [
   "fire_scatter",
   "arc_zap",
   "hit_spark",
+  "rock_chip",
+  "rock_break",
+  "ore",
   "enemy_death",
   "shield_hit",
   "shield_break",
@@ -290,6 +293,14 @@ const RECIPES = {
     durMs: 30,
     render: (t, dur) => 0.3 * square(TAU * 1200 * t) * env(t, dur, 0.001, 3),
   },
+  ore: {
+    durMs: 170,
+    render: (t, dur) => {
+      const bell = Math.sin(TAU * 1175 * t) + 0.45 * Math.sin(TAU * 2349 * t);
+
+      return 0.24 * bell * env(t, dur, 0.002, 2.4);
+    },
+  },
   pickup: {
     durMs: 120,
     render: (t, dur) => {
@@ -353,6 +364,27 @@ const RECIPES = {
       const click = t2 < 0.005 ? 0.5 * rng() : 0;
 
       return 0.55 * saw(slidePhase(t2, d2, 180, 70)) * env(t2, d2, 0.001, 2) + click;
+    },
+  },
+  rock_break: {
+    durMs: 420,
+    render: (t, dur, rng) => {
+      const snap = t < 0.02 ? 0.6 * rng() : 0;
+      const tumble = Math.max(0, Math.sin(TAU * (26 - 22 * (t / 0.42)) * t)) ** 3;
+      const rubble = 0.42 * rng() * tumble * env(t, dur, 0.004, 1.7);
+      const boom = 0.62 * Math.sin(slidePhase(t, dur, 120, 42)) * env(t, dur, 0.003, 2.4);
+
+      return snap + rubble + boom;
+    },
+  },
+  rock_chip: {
+    durMs: 110,
+    render: (t, dur, rng) => {
+      const crack = t < 0.012 ? 0.55 * rng() : 0;
+      const grit = 0.3 * rng() * env(t, dur, 0.002, 3) * (Math.sin(TAU * 70 * t) > -0.2 ? 1 : 0.25);
+      const thud = 0.5 * Math.sin(slidePhase(t, dur, 190, 70)) * env(t, dur, 0.002, 2);
+
+      return crack + grit + thud;
     },
   },
   respawn: {

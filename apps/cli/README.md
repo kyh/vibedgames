@@ -92,12 +92,13 @@ vg distribute <target>  # package for a portal, iOS or Android
 | `vg playtest run`                                       | `playtest_run`                           | `playtest.run`                                               |
 | `vg check canvas\|scripted-playtest`                    | `check`                                  | `playtest.check`                                             |
 | `vg credits`                                            | `credits` (balance only)                 | `credits.me`                                                 |
-| `vg skills`                                             | `skills`                                 | (`/.well-known/agent-skills`)                                |
+| `vg skills [name] [--file <path>]`                      | `skills`                                 | (`/.well-known/agent-skills`)                                |
 | `vg whoami`                                             | `whoami`                                 | `auth.me`                                                    |
 
 Local-only commands (`new`, `init`, `update`, `config`, `login`, `logout`,
-`distribute`, `completions`, the interactive `vg playtest` primitives and
-`vg check net`) have no tool. Neither do `vg generate run` (any model by endpoint id), the
+`distribute`, `completions`, `vg asset tilemap-editor`, the interactive `vg playtest`
+primitives and `vg check net`) have no tool. Neither do `vg credits buy` and `redeem` (app
+directories ban selling credit), nor `vg generate run` (any model by endpoint id), the
 model search behind it and `vg asset rebuild-object`'s pipeline steps: MCP directories refuse a
 tool that runs operations it does not list, so MCP gets one tool per default model and per
 `vg asset` tool instead.

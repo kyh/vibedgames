@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import type { Scene } from "phaser";
 
-import { BASE_H, BASE_W, STEP } from "../config.ts";
+import { BASE_H, BASE_W, BEAT, PACE } from "../config.ts";
 import type { EnemyName, HeroName } from "../data/animations.ts";
 import { ENEMIES } from "../data/enemies.ts";
 import { HEROES } from "../data/heroes.ts";
@@ -223,9 +223,9 @@ export class TrailerStaging {
   /** Slow or restore the whole scene: the fight, its effects and its sprites together. */
   pace(tempo: number) {
     this.tempo = tempo;
-    this.scene.tweens.timeScale = tempo;
-    this.scene.time.timeScale = tempo;
-    this.scene.anims.globalTimeScale = tempo;
+    this.scene.tweens.timeScale = tempo * PACE;
+    this.scene.time.timeScale = tempo * PACE;
+    this.scene.anims.globalTimeScale = tempo * PACE;
   }
 
   private dress(hud: TrailerHudOpts) {
@@ -347,7 +347,7 @@ export class TrailerStaging {
         }
       }
 
-      this.hooks.simStep(STEP);
+      this.hooks.simStep(BEAT);
     }
 
     this.seat.player.render(1);

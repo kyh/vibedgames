@@ -385,9 +385,9 @@ const moths: Beat = {
       cast(
         gs,
         [
-          ["moth", 1893, 402],
-          ["moth", 1994, 402],
-          ["moth", 2095, 402],
+          ["moth", 1865, 402],
+          ["moth", 1989, 402],
+          ["moth", 2113, 402],
         ],
         0,
       );
@@ -396,7 +396,7 @@ const moths: Beat = {
     lead: 560,
     parts: [
       [-560, 9000, "right"],
-      [-260, 500, "jump"],
+      [-380, 500, "jump"],
     ],
     stage: {
       hero: "axion",
@@ -502,10 +502,12 @@ const warden: Beat = {
     parts: [
       [-80, 0, "attack"],
       [120, 0, "attack"],
-      [320, 300, "jump"],
-      [340, 190, "right"],
-      [620, 300, "down"],
-      [630, 0, "attack"],
+      [270, 300, "jump"],
+      [290, 190, "right"],
+      [530, 300, "down"],
+      [540, 0, "attack"],
+      [960, 60, "right"],
+      [980, 0, "attack"],
     ],
     stage: {
       hero: "axion",

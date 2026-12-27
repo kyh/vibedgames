@@ -3,30 +3,36 @@ import type Phaser from "phaser";
 import { BASE_H, BASE_W } from "../config.ts";
 import type { PlayerBody } from "../entities/player-body.ts";
 import { REDUCED_MOTION } from "../sys/screen.ts";
+import { Spring } from "../sys/spring.ts";
 
 const DEAD_X = 8;
-const LOOK_MAX = Math.min(88, BASE_W * 0.18);
-const HEADING = 2.1;
-const HEADING_FADE = 0.45;
-const HEADING_STOPPED = 3.6;
+const LOOK_MAX = Math.min(84, BASE_W * 0.18);
+const HEADING = 0.7;
+const HEADING_FADE = 0.35;
+const HEADING_STOPPED = 1.6;
 const HIGH = 0.4;
-const HIGH_MOST = 46;
+const HIGH_MOST = 24;
+const HIGH_SHOT = 46;
 const STRIDE = 60;
-const LOOK_EASE = 5.5;
-const FOLLOW_X = 14;
+const FOLLOW_X = 11;
 const FOCUS_Y = 0.6;
-const SNAP_Y = 9;
-const DRIFT_Y = 3.2;
-const RISE = 74;
+const LANDED_Y = 6.5;
+const AIR_Y = 8;
+const RIDING = 40;
+const RISE = 0.24;
+const HOP = 64;
+const SOAR = 40;
+const SOAR_Y = 12;
 const FALL = 12;
 const FALL_LEAD = 0.27;
 const FALLING = 120;
-const DROP_EASE = 11;
-const DROP_SETTLE = 4;
+const DROP_EASE = 7;
+const DROP_SETTLE = 3;
 const BIAS = 26;
 const DUEL_BIAS = BASE_W * 0.3;
+const BIAS_EASE = 1.3;
 const TRAUMA_DECAY = 1.9;
-const SHAKE_PX = 7;
+const SHAKE_PX = 5;
 const KICK_DECAY = 14;
 const EDGE = 6;
 const CELLAR_EASE = 2.4;
@@ -66,10 +72,11 @@ export class CameraRig {
   private width = BASE_W;
   private height = BASE_H;
   private anchorX = 0;
-  private look = 0;
   private heading = 0;
-  private x = 0;
-  private y = 0;
+  private readonly x = new Spring();
+  private readonly y = new Spring();
+  private shownX = 0;
+  private stood = 0;
   private floorY = 0;
   private drop = 0;
   private biasX = 0;
@@ -81,6 +88,7 @@ export class CameraRig {
   private warps = -1;
   private cellars: readonly number[] = [];
   private cellar = 0;
+  private sag = 0;
   /** A fixed point to frame instead of the player: the trailer's locked-off shots. */
   pin: Interest | null = null;
   /** How far the view has risen above the lowest it can sit, in px. */
@@ -118,12 +126,11 @@ export class CameraRig {
 
   private cut(at: Interest) {
     this.anchorX = at.x;
-    this.look = 0;
     this.heading = 0;
     this.floorY = at.y;
     this.drop = 0;
-    this.x = at.x;
-    this.y = at.y;
+    this.x.set(at.x);
+    this.y.set(at.y);
     this.biasX = 0;
     this.biasY = 0;
   }
@@ -133,7 +140,7 @@ export class CameraRig {
 
     if (this.pin) {
       this.cut(this.pin);
-      this.place(dt);
+      this.place(dt, null);
 
       return;
     }
@@ -144,9 +151,7 @@ export class CameraRig {
     }
 
     this.anchorX = clamp(this.anchorX, at.x - DEAD_X, at.x + DEAD_X);
-    const lead = this.steer(dt, body) * LOOK_MAX;
-    this.look += (lead - this.look) * ease(LOOK_EASE, dt);
-    this.x += (this.anchorX + this.look - this.x) * ease(FOLLOW_X, dt);
+    this.x.chase(this.anchorX + this.steer(dt, body) * LOOK_MAX, FOLLOW_X, dt);
 
     const landed = body.grounded || body.wallDir !== 0;
 
@@ -156,15 +161,19 @@ export class CameraRig {
 
     const drop = !landed && body.vy > FALLING ? body.vy * FALL_LEAD : 0;
     this.drop += (drop - this.drop) * ease(landed ? DROP_SETTLE : DROP_EASE, dt);
-    const wantY = clamp(this.floorY, at.y - FALL, at.y + RISE) + this.drop;
-    this.y += (wantY - this.y) * ease(landed ? SNAP_Y : DRIFT_Y * 2.6, dt);
+    const rise = Math.max(HOP, BASE_H * RISE - this.sag - this.biasY);
+    const soaring = !landed && this.floorY > at.y + rise;
+    const level = soaring ? at.y + SOAR : Math.max(this.floorY, at.y - FALL);
+    const wantY = level + this.drop;
+    const aloft = soaring ? SOAR_Y : AIR_Y;
+    this.y.chase(wantY, landed ? LANDED_Y : aloft, dt);
 
     const [pull, most] = interest?.rival ? [0.5, DUEL_BIAS] : [0.22, BIAS];
     const wantBiasX = interest ? clamp((interest.x - at.x) * pull, -most, most) : 0;
     const wantBiasY = interest ? clamp((interest.y - at.y) * 0.18, -BIAS * 0.7, BIAS * 0.5) : 0;
-    this.biasX += (wantBiasX - this.biasX) * ease(1.8, dt);
-    this.biasY += (wantBiasY - this.biasY) * ease(1.8, dt);
-    this.place(dt);
+    this.biasX += (wantBiasX - this.biasX) * ease(BIAS_EASE, dt);
+    this.biasY += (wantBiasY - this.biasY) * ease(BIAS_EASE, dt);
+    this.place(dt, at.x);
   }
 
   private steer(dt: number, { againstWall, vx }: PlayerBody) {
@@ -179,7 +188,19 @@ export class CameraRig {
     return Math.sign(this.heading) * k * k * (3 - 2 * k);
   }
 
-  private place(dt: number) {
+  private column(x: number, dt: number, hero: number | null) {
+    const moved = Math.abs(x - this.shownX);
+    this.shownX = x;
+
+    const kept = hero === null ? x : Math.round(hero) - this.stood;
+    const riding = moved > RIDING * dt && Math.abs(kept - x) < 1;
+    const left = riding ? kept : Math.round(x);
+    this.stood = hero === null ? 0 : Math.round(hero) - left;
+
+    return left;
+  }
+
+  private place(dt: number, hero: number | null) {
     this.trauma = Math.max(0, this.trauma - TRAUMA_DECAY * dt);
     const settle = Math.exp(-KICK_DECAY * dt);
     this.kickX *= settle;
@@ -188,19 +209,24 @@ export class CameraRig {
     const sx = Math.sin(this.t * 97) * 0.6 + Math.sin(this.t * 61 + 1.3) * 0.4;
     const sy = Math.sin(this.t * 83 + 2.1) * 0.6 + Math.sin(this.t * 53) * 0.4;
     const { zoom } = this.cam;
-    const under = this.cellars[Math.floor((this.x / this.width) * this.cellars.length)] ?? 0;
+    const under = this.cellars[Math.floor((this.x.at / this.width) * this.cellars.length)] ?? 0;
     this.cellar += (under - this.cellar) * ease(CELLAR_EASE, dt);
     const low = span(this.height, BASE_H, zoom);
     const wide = span(this.width, BASE_W, zoom);
-    const baseX = clamp(this.x + this.biasX - BASE_W / 2, this.left + wide.lo, this.left + wide.hi);
 
-    const levelY = this.y + this.biasY - BASE_H / 2 - (BASE_H * (FOCUS_Y - 0.5)) / zoom;
-    const down = clamp((low.hi - levelY) * HIGH, 0, HIGH_MOST);
-    const baseY = clamp(levelY + down, low.lo, low.hi + this.cellar);
+    const baseX = clamp(
+      this.x.at + this.biasX - BASE_W / 2,
+      this.left + wide.lo,
+      this.left + wide.hi,
+    );
+
+    const levelY = this.y.at + this.biasY - BASE_H / 2 - (BASE_H * (FOCUS_Y - 0.5)) / zoom;
+    this.sag = clamp((low.hi - levelY) * HIGH, 0, this.pin ? HIGH_SHOT : HIGH_MOST);
+    const baseY = clamp(levelY + this.sag, low.lo, low.hi + this.cellar);
 
     this.climb = Math.max(0, low.hi - baseY);
     this.cam.setScroll(
-      Math.round(baseX + sx * amp + this.kickX),
+      this.column(baseX, dt, hero) + Math.round(sx * amp + this.kickX),
       Math.round(baseY + sy * amp + this.kickY),
     );
   }

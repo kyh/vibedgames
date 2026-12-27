@@ -1,6 +1,5 @@
 import { Math as PhaserMath } from "phaser";
 import { sfx } from "../audio/sfx.ts";
-import type { HostIntents } from "../net/intents.ts";
 import type { FxPool } from "../render/fx-pool.ts";
 import type { TraumaCamera } from "../render/trauma-camera.ts";
 import type { WorldView } from "../render/world-view.ts";
@@ -13,6 +12,7 @@ import {
   MINE_TRIGGER_RADIUS,
   SHIP_RADIUS,
   SINGULARITY_PULL_MS,
+  exposed,
 } from "../shared/constants.ts";
 import type { SharedState, Vec, Weapon } from "../shared/constants.ts";
 import type { Link } from "../state/link.ts";
@@ -20,16 +20,26 @@ import type { Pilot } from "../state/pilot.ts";
 import { BEAM_CULL_MARGIN, newBeam } from "./beam.ts";
 import type { Beam, TargetRef } from "./beam.ts";
 import { DEG, dist2, inWorld, rotateToward } from "./geometry.ts";
+import { isVeiled } from "./perks.ts";
+import { bitePower, rockBite } from "./rock-bite.ts";
+import type { Rocks } from "./rocks.ts";
 
 /** Who fired a set of beams. */
 export interface BeamOwner {
   /** The shooter's player id (null before this client has one). */
   readonly id: string | null;
-  /** My own beams: the only ones that report to the host (SINGULARITY pulls)
-   *  and that shake my camera or play sound. A remote player's are visual. */
+  /** My own beams: the only ones that shake my camera and play sound. */
   readonly local: boolean;
+  /** Rock this ship's shots drill on through, past what the weapon does, px. */
+  bore: () => number;
   /** Where a returning glaive flies home to; null once the shooter is down. */
   hull: () => Vec | null;
+  /** Wear the rock. Only the client that flies the shooter does: a remote
+   *  player's beams are a picture here, and its cuts arrive by themselves. */
+  cut: (x: number, y: number, radius: number, power: number) => void;
+  /** Ask for a SINGULARITY's pull, for as long as `ms`: again the shooter's
+   *  own client alone. */
+  pull: (x: number, y: number, ms: number) => void;
 }
 
 /** Late-built state the simulation consults. */
@@ -45,9 +55,21 @@ export interface BeamSimDeps {
   fx: FxPool;
   trauma: TraumaCamera;
   view: WorldView;
-  intents: HostIntents;
+  rocks: Rocks;
   hooks: BeamSimHooks;
 }
+
+const MINE_ROCK_R = 40;
+const BORE_STEP = 6;
+const PASSED_R = 26;
+
+const ripen = (b: Beam) => {
+  const { ripens, width, ...rest } = b.weapon;
+
+  if (ripens && b.traveled >= ripens.at) {
+    b.weapon = { ...rest, power: rest.power * ripens.power, ripens: null, width: width + 1.5 };
+  }
+};
 
 /**
  * Beam flight for any shooter: straight, homing, ricochet, glaive, flak,
@@ -68,7 +90,7 @@ export class BeamSim {
 
   private readonly view: WorldView;
 
-  private readonly intents: HostIntents;
+  private readonly rocks: Rocks;
 
   private readonly hooks: BeamSimHooks;
 
@@ -79,14 +101,14 @@ export class BeamSim {
     this.fx = deps.fx;
     this.trauma = deps.trauma;
     this.view = deps.view;
-    this.intents = deps.intents;
+    this.rocks = deps.rocks;
     this.hooks = deps.hooks;
   }
 
   /** Advance every live beam by `dt`; returns the list without the vanished
    *  (fresh FLAK fragments are appended to it and fly this same step). */
   step(beams: Beam[], owner: BeamOwner, dt: number, now: number) {
-    const live = beams.filter((b) => !b.vanished);
+    const live = beams.filter((b) => !b.vanished && !b.spent);
 
     for (const b of live) {
       if (this.updateStationaryBeam(b, owner, dt, now)) {
@@ -136,6 +158,12 @@ export class BeamSim {
         b.vanished = true;
 
         return true;
+      }
+
+      if (!b.blasted) {
+        b.blasted = true;
+
+        owner.cut(b.head.x, b.head.y, rockBite(b.weapon).radius, bitePower(b.weapon));
       }
 
       b.explosionRadius += explosion.growth * dt;
@@ -213,16 +241,151 @@ export class BeamSim {
     b.tail.x = b.head.x - Math.cos(b.angle) * b.weapon.length;
     b.tail.y = b.head.y - Math.sin(b.angle) * b.weapon.length;
 
+    if (!gl.returning && this.boreRock(b, owner)) {
+      gl.returning = true;
+      b.hitIds.clear();
+    }
+
     if (!inWorld(b.head.x, b.head.y, BEAM_CULL_MARGIN, this.world.playW, this.world.playH)) {
       b.vanished = true;
     }
+  }
+
+  private boreRock(b: Beam, owner: BeamOwner) {
+    const { bore, radius } = rockBite(b.weapon);
+    const reach = bore + owner.bore();
+    const from = b.rockFrom;
+    const dx = b.head.x - from.x;
+    const dy = b.head.y - from.y;
+    const far = Math.hypot(dx, dy);
+    const steps = Math.max(1, Math.ceil(far / BORE_STEP));
+    const stride = far / steps;
+    b.rockFrom = { ...b.head };
+
+    for (let i = 1; i <= steps; i += 1) {
+      const x = from.x + (dx * i) / steps;
+      const y = from.y + (dy * i) / steps;
+
+      if (this.rocks.terrain.solidAt(x, y)) {
+        if (b.bored === 0) {
+          this.rockSparks(b, x, y);
+        }
+
+        b.boreCover = radius * 0.7;
+
+        owner.cut(x, y, radius, bitePower(b.weapon));
+      } else {
+        b.boreCover -= stride;
+      }
+
+      if (b.boreCover > 0) {
+        b.bored += stride;
+      }
+
+      if (b.bored > reach) {
+        b.head = { x, y };
+        this.rockSparks(b, x, y);
+
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  private meetRock(beams: Beam[], b: Beam, owner: BeamOwner, now: number) {
+    const w = b.weapon;
+
+    if (w.phasesRock) {
+      this.biteInPassing(b, owner);
+
+      return false;
+    }
+
+    const plain = !w.explosion && !w.flak && !w.singularity && !w.ricochet;
+
+    if ((w.through && !w.ricochet) || (plain && owner.bore() > 0)) {
+      if (this.boreRock(b, owner)) {
+        b.spent = true;
+      }
+
+      return b.spent;
+    }
+
+    const from = b.rockFrom;
+    const { terrain } = this.rocks;
+    const hit = terrain.trace(from.x, from.y, b.head.x, b.head.y);
+    b.rockFrom = { ...b.head };
+
+    if (!hit) {
+      return false;
+    }
+
+    const n = terrain.normal(hit.x, hit.y) ?? { x: -Math.cos(b.angle), y: -Math.sin(b.angle) };
+    b.head = hit;
+    this.rockSparks(b, hit.x, hit.y);
+
+    if (!w.explosion) {
+      const bx = hit.x + Math.cos(b.angle) * 5;
+      const by = hit.y + Math.sin(b.angle) * 5;
+      const rough = 0.86 + Math.random() * 0.32;
+      owner.cut(
+        bx + (Math.random() - 0.5) * 12,
+        by + (Math.random() - 0.5) * 12,
+        rockBite(w).radius * rough,
+        bitePower(w),
+      );
+    }
+
+    if (w.singularity) {
+      this.startCollapse(b, owner, now);
+    } else if (w.ricochet && b.bouncesLeft > 0) {
+      b.head = { x: hit.x + n.x * 3, y: hit.y + n.y * 3 };
+      this.ricochetBounce(b, n.x, n.y);
+      b.rockFrom = { ...b.head };
+    } else if (w.flak || w.explosion) {
+      b.head = { x: hit.x + n.x * 3, y: hit.y + n.y * 3 };
+      this.onBeamHit(beams, b, owner, now);
+    } else {
+      b.spent = true;
+    }
+
+    return true;
+  }
+
+  private biteInPassing(b: Beam, owner: BeamOwner) {
+    const from = b.rockFrom;
+    b.rockFrom = { ...b.head };
+    const hit = b.bored > 0 ? null : this.rocks.terrain.trace(from.x, from.y, b.head.x, b.head.y);
+
+    if (!hit) {
+      return;
+    }
+
+    b.bored = 1;
+    this.rockSparks(b, hit.x, hit.y);
+
+    owner.cut(hit.x, hit.y, rockBite(b.weapon).radius, bitePower(b.weapon));
+  }
+
+  private rockSparks(b: Beam, x: number, y: number) {
+    this.fx.battle.burst(x, y, 12 + b.weapon.power * 12, b.weapon.tint, "impact", b.angle);
+    this.fx.sparks(x, y, 3, b.weapon.tint, {
+      angleMax: b.angle / DEG + 180 + 70,
+      angleMin: b.angle / DEG + 180 - 70,
+      lifeMax: 220,
+      lifeMin: 110,
+      scale: 0.45,
+      speedMax: 260,
+      speedMin: 90,
+    });
   }
 
   private updateFlyingBeam(beams: Beam[], b: Beam, owner: BeamOwner, dt: number, now: number) {
     const { homing } = b.weapon;
 
     if (homing && b.target) {
-      const pos = this.resolveTarget(b.target);
+      const pos = this.lockPos(b, b.target);
 
       if (pos) {
         const desired = Math.atan2(pos.y - b.head.y, pos.x - b.head.x);
@@ -238,6 +401,11 @@ export class BeamSim {
     b.head.x += sx;
     b.head.y += sy;
     b.traveled += step;
+    ripen(b);
+
+    if (this.meetRock(beams, b, owner, now)) {
+      return;
+    }
 
     if (b.weapon.flak && b.traveled >= b.weapon.flak.burstDist) {
       this.burstFlak(beams, b, owner, now);
@@ -274,14 +442,24 @@ export class BeamSim {
    *  is drawn. Null when unknown, dead or absent. */
   playerPos(id: string) {
     if (id === this.link.myId) {
-      return this.pilot.spawned && this.pilot.alive
+      return this.pilot.spawned && this.pilot.alive && !isVeiled(this.pilot, simNow())
         ? { x: this.pilot.shipX, y: this.pilot.shipY }
         : null;
     }
 
     const st = this.link.peerStates.get(id) ?? null;
 
-    return st && st.alive ? { x: st.x, y: st.y } : null;
+    return st && st.alive && !st.veiled ? { x: st.x, y: st.y } : null;
+  }
+
+  private lockPos(b: Beam, ref: TargetRef) {
+    const pos = this.resolveTarget(ref);
+
+    if (!pos || !b.weapon.through) {
+      return pos;
+    }
+
+    return dist2(pos.x, pos.y, b.head.x, b.head.y) < PASSED_R * PASSED_R ? null : pos;
   }
 
   private resolveTarget(ref: TargetRef) {
@@ -321,7 +499,9 @@ export class BeamSim {
         continue;
       }
 
-      if (this.mineTriggered(b.head.x, b.head.y, owner)) {
+      const byRock = this.rocks.terrain.nearestRock(b.head.x, b.head.y, MINE_ROCK_R) !== null;
+
+      if (byRock || this.mineTriggered(b.head.x, b.head.y, owner)) {
         this.detonateMine(b, owner);
       }
     }
@@ -368,7 +548,8 @@ export class BeamSim {
       if (
         t >= this.pilot.invulnUntil &&
         t >= this.hooks.phasedUntil() &&
-        dist2(this.pilot.shipX, this.pilot.shipY, x, y) <= r2
+        dist2(this.pilot.shipX, this.pilot.shipY, x, y) <= r2 &&
+        this.rocks.terrain.shopAt(this.pilot.shipX, this.pilot.shipY) === null
       ) {
         return true;
       }
@@ -379,7 +560,7 @@ export class BeamSim {
         continue;
       }
 
-      if (!st || !st.alive || st.invuln || st.shieldMod?.phased === true) {
+      if (!st || !exposed(st) || this.rocks.terrain.shopAt(st.x, st.y)) {
         continue;
       }
 
@@ -481,13 +662,9 @@ export class BeamSim {
     b.diesAt = 0;
     b.tail = { ...b.head };
 
-    if (!owner.local) {
-      return;
-    }
+    owner.pull(b.head.x, b.head.y, pullMs);
 
-    this.intents.pull(b.head.x, b.head.y, pullMs);
-
-    if (this.view.onScreen(b.head.x, b.head.y)) {
+    if (owner.local && this.view.onScreen(b.head.x, b.head.y)) {
       sfx.play("fire_laser", { gain: 0.6, rate: 0.5 });
     }
   }
@@ -539,6 +716,7 @@ export class BeamSim {
     const dot = dx * nx + dy * ny;
     b.angle = Math.atan2(dy - 2 * dot * ny, dx - 2 * dot * nx);
     this.retargetRicochet(b);
+    b.target = null;
     b.tail = { ...b.head };
     b.released = false;
     this.fx.battle.burst(b.head.x, b.head.y, 20, b.weapon.tint, "impact", b.angle);
@@ -551,6 +729,7 @@ export class BeamSim {
 
   private retargetRicochet(b: Beam) {
     const range = b.weapon.ricochet?.retargetRange ?? 0;
+    const { terrain } = this.rocks;
 
     if (range <= 0) {
       return;
@@ -567,7 +746,7 @@ export class BeamSim {
 
       const d = dist2(e.x, e.y, b.head.x, b.head.y);
 
-      if (d <= r2 && d < bestD) {
+      if (d <= r2 && d < bestD && terrain.clear(b.head, e)) {
         bestD = d;
         best = { x: e.x, y: e.y };
       }
@@ -581,7 +760,7 @@ export class BeamSim {
 
         const d = dist2(a.x, a.y, b.head.x, b.head.y);
 
-        if (d <= r2 && d < bestD) {
+        if (d <= r2 && d < bestD && terrain.clear(b.head, a)) {
           bestD = d;
           best = { x: a.x, y: a.y };
         }

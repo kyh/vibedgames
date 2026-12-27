@@ -1,11 +1,13 @@
 import { decodeFire } from "../net/fire-wire.ts";
-import type { PeerRoster } from "../net/peer-roster.ts";
+import { asWireRecord, wireStr } from "../net/wire-read.ts";
 import type { WireValue } from "../net/wire-read.ts";
+import { isRival } from "../rivals/rival-id.ts";
 import { SENTRY_LIFETIME_MS } from "../shared/constants.ts";
+import { digBore } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Beam } from "./beam.ts";
 import type { BeamOwner, BeamSim } from "./beam-sim.ts";
-import type { ShooterHits } from "./shooter-hits.ts";
+import type { Landing, ShooterHits } from "./shooter-hits.ts";
 import { buildVolley } from "./volley.ts";
 import type { FireSpec } from "./volley.ts";
 
@@ -27,13 +29,31 @@ interface Shooter {
   beams: Beam[];
   turret: Turret | null;
   at: number | null;
+  round: number;
+}
+
+/** What the other ships' shots need to know of who flies them. */
+export interface RemoteFireHooks {
+  /** The moment (server time) a ship is drawn at, or null before any word of it. */
+  renderTime: (id: string, perfNow: number) => number | null;
+  /** The rivals this client flies: null for a ship flown elsewhere. */
+  flown: (id: string) => FlownShip | null;
+  /** A shot leaves another ship, to be heard if it is near. */
+  heard: (spec: FireSpec) => void;
+}
+
+/** A ship this client flies, though it is not mine: its shots count from here. */
+export interface FlownShip {
+  cut: (x: number, y: number, radius: number, power: number) => void;
+  pull: (x: number, y: number, ms: number) => void;
+  land: (hit: Landing) => void;
 }
 
 export interface RemoteFireDeps {
   link: Link;
-  roster: PeerRoster;
   sim: BeamSim;
   hits: ShooterHits;
+  hooks: RemoteFireHooks;
 }
 
 /**
@@ -52,7 +72,7 @@ export class RemoteFire {
 
   private readonly link: Link;
 
-  private readonly roster: PeerRoster;
+  private readonly hooks: RemoteFireHooks;
 
   private readonly sim: BeamSim;
 
@@ -60,7 +80,7 @@ export class RemoteFire {
 
   constructor(deps: RemoteFireDeps) {
     this.link = deps.link;
-    this.roster = deps.roster;
+    this.hooks = deps.hooks;
     this.sim = deps.sim;
     this.hits = deps.hits;
   }
@@ -71,19 +91,27 @@ export class RemoteFire {
    *  newest, and a shot landing between two poses would read as a pose. A
    *  shot from a shooter with no state yet never plays anyway. Events are
    *  not interest-filtered: a shooter out of range fires from past the edge
-   *  of the screen, so its shots are dropped here, like the hull. */
+   *  of the screen, so its shots are dropped here, like the hull. The host
+   *  fires for the rivals it flies, and names them. */
   receive(from: string, payload: WireValue) {
-    if (from === this.link.myId || this.link.peers[from]?.visible === false) {
+    const { hostId, myId, peers } = this.link;
+    const by = wireStr(asWireRecord(payload)?.by) ?? from;
+    const forged = by !== from && (from !== hostId || !isRival(by));
+
+    if (from === myId || forged || peers[by]?.visible === false) {
       return;
     }
 
     const spec = decodeFire(payload);
 
-    if (!spec) {
-      return;
+    if (spec) {
+      this.fire(by, spec);
     }
+  }
 
-    const { queue } = this.shooterFor(from);
+  /** A ship fires: it plays when that ship is drawn at the moment it did. */
+  fire(id: string, spec: FireSpec) {
+    const { queue } = this.shooterFor(id);
     queue.push(spec);
 
     if (queue.length > QUEUE_CAP) {
@@ -93,10 +121,10 @@ export class RemoteFire {
 
   /** Once per frame, after the roster refresh. */
   update(perfNow: number) {
-    const { peers, peerStates } = this.link;
+    const { peers, peerStates, rivals } = this.link;
 
     for (const [id, sh] of this.shooters) {
-      if (!(id in peers)) {
+      if (!(id in peers) && !rivals.has(id)) {
         this.shooters.delete(id);
         continue;
       }
@@ -111,7 +139,13 @@ export class RemoteFire {
         continue;
       }
 
-      const at = this.roster.renderTime(id, perfNow);
+      if (st.round !== sh.round) {
+        sh.round = st.round;
+        sh.beams = [];
+        sh.turret = null;
+      }
+
+      const at = this.hooks.renderTime(id, perfNow);
 
       if (at === null) {
         continue;
@@ -122,7 +156,7 @@ export class RemoteFire {
 
       if (sh.beams.length > 0) {
         sh.beams = this.sim.step(sh.beams, sh.owner, dt, at);
-        this.hits.react(sh.beams, sh.owner, at);
+        this.hits.react(sh.beams, sh.owner, at, this.hooks.flown(id)?.land ?? null);
         this.sim.tickMines(sh.beams, sh.owner, at);
       }
 
@@ -191,6 +225,14 @@ export class RemoteFire {
         at: null,
         beams: [],
         owner: {
+          bore: () => {
+            const st = this.link.peerStates.get(id);
+
+            return st ? digBore(st.skills) : 0;
+          },
+          cut: (x, y, radius, power) => {
+            this.hooks.flown(id)?.cut(x, y, radius, power);
+          },
           hull: () => {
             const st = this.link.peerStates.get(id);
 
@@ -198,8 +240,12 @@ export class RemoteFire {
           },
           id,
           local: false,
+          pull: (x, y, ms) => {
+            this.hooks.flown(id)?.pull(x, y, ms);
+          },
         },
         queue: [],
+        round: 0,
         turret: null,
       };
       this.shooters.set(id, sh);
@@ -221,6 +267,8 @@ export class RemoteFire {
     if (late > MAX_CATCH_UP_MS && !isMine) {
       return;
     }
+
+    this.hooks.heard(spec);
 
     if (isMine) {
       this.sim.capMines(sh.beams);

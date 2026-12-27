@@ -1,4 +1,6 @@
 import { applyPatch, diffState } from "@vibedgames/multiplayer";
+import { gunsOf, ownGun, scalePickup } from "../src/shared/guns.ts";
+import { downTree } from "../src/shared/upgrades.ts";
 import type { JsonValue } from "@vibedgames/multiplayer";
 
 import { FIRE_BASE, encodeFire } from "../src/net/fire-wire.ts";
@@ -15,8 +17,6 @@ import {
   WORLD_H,
   WORLD_NET_HZ,
   WORLD_W,
-  baseWeaponForLevel,
-  scaleWeaponForLevel,
 } from "../src/shared/constants.ts";
 import type {
   EnemyState,
@@ -131,8 +131,10 @@ const makeShot = (now: number) => ({
 });
 
 const makeShard = (now: number) => ({
+  count: 2,
   diesAt: now + 8000,
   id: id(),
+  kind: 2,
   vx: fv() / 10,
   vy: fv() / 10,
   x: fx(),
@@ -159,6 +161,7 @@ const makePull = (now: number) => ({
 
 const atCaps: (now: number) => SharedState = (now) => ({
   arenaEpoch: now - ARENA_AGE_MS,
+  rockSeed: 7,
   asteroids: Array.from({ length: ASTEROID_CAP_MAX }, makeAsteroid),
   beacon: {
     activeAt: now + 8000,
@@ -174,7 +177,8 @@ const atCaps: (now: number) => SharedState = (now) => ({
   playH: WORLD_H,
   playW: WORLD_W,
   pulls: Array.from({ length: 4 }, () => makePull(now)),
-  sectorBossIdx: 0,
+  round: 0,
+  roundBossIdx: 0,
   shards: Array.from({ length: SHARDS_MAX_LIVE }, () => makeShard(now)),
   ufo: { blinkUntil: now, destX: fx(), destY: fy(), hp: 58, id: id(), x: fx(), y: fy() },
 });
@@ -240,7 +244,8 @@ const v6Shared = (w: SharedState) => ({
   playH: w.playH,
   playW: w.playW,
   pulls: w.pulls.map((p) => ({ id: p.id, until: Math.round(p.until), x: q1(p.x), y: q1(p.y) })),
-  sectorBossIdx: w.sectorBossIdx,
+  round: 0,
+  roundBossIdx: w.roundBossIdx,
   shards: w.shards.map((s) => ({
     diesAt: Math.round(s.diesAt),
     id: s.id,
@@ -417,28 +422,36 @@ for (let i = 1; i <= TICKS; i += 1) {
 const worldAvg = worldTotal / TICKS;
 const syncBytes = bytes(shared7);
 
+const GUNNER_BUILD = downTree("gunner", 6);
+const GUNS = gunsOf(GUNNER_BUILD);
+
 const player: (i: number) => PlayerNetState = (i) => ({
   alive: true,
   angle: (i * 0.05) % (Math.PI * 2),
   invuln: false,
-  level: 3,
+  hold: new Map([
+    [1, 90],
+    [2, 21],
+  ]),
   magnet: true,
   nitro: true,
   overHp: 42,
   present: true,
-  sectorScore: 512,
+  round: 1,
+  roundScore: 512,
   shieldHp: 87,
   shieldMod: { active: true, kind: "overshield", phased: false },
   streak: 41,
   t: EPOCH + 1234.567 + (i * 1000) / PLAYER_NET_HZ,
   tesla: false,
+  skills: GUNNER_BUILD,
   twin: false,
+  veiled: false,
   vx: 287.123 - i,
   vy: -41.987 + i,
   weaponName: "CHAIN REACTOR",
   windup: (i % 10) / 10,
   x: 3811.928 + i * 9.6,
-  xp: 111,
   y: 2011.462 - i * 1.4,
 });
 
@@ -461,15 +474,15 @@ const playerAvg = playerTotal / PLAYER_SAMPLES;
 const fireSpec: (weaponIdx: number | null, lock: boolean) => FireSpec = (weaponIdx, lock) => {
   const weapon =
     weaponIdx === null
-      ? baseWeaponForLevel(3)
-      : scaleWeaponForLevel(WEAPONS_SPECIAL[weaponIdx] ?? baseWeaponForLevel(3), 3);
+      ? ownGun(GUNS)
+      : scalePickup(WEAPONS_SPECIAL[weaponIdx] ?? ownGun(GUNS), GUNS);
 
   return {
     angle: 2.3456789,
     chain: null,
     code: weaponIdx ?? FIRE_BASE,
     kind: "volley",
-    level: 3,
+    guns: GUNS,
     lock: lock ? { id: "k3j9x0ab", kind: "enemy" } : null,
     seed: 31_415,
     t: EPOCH + 1234.567,

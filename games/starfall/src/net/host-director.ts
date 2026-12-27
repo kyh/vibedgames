@@ -2,10 +2,8 @@ import { FixedRate } from "@vibedgames/multiplayer";
 import { Math as PhaserMath } from "phaser";
 import { now as simNow } from "../shared/clock.ts";
 import {
-  ASTEROID_CULL_MARGIN,
   BEACON_ACTIVE_S,
   BEACON_CHARGE_S,
-  BEACON_EDGE_MARGIN,
   BEACON_LURE_FRACTION,
   BEACON_LURE_RING_MAX,
   BEACON_LURE_RING_MIN,
@@ -18,6 +16,8 @@ import {
   BOSS_SPAWN_COOLDOWN_MS,
   BOSS_SPAWN_INTENSITY,
   BOSS_SPAWN_MIN_PLAYERS,
+  DRIFT_RING_MAX,
+  DRIFT_RING_MIN,
   EARLY_FODDER_KINDS,
   EARLY_FODDER_SEED_COUNT,
   EARLY_SEED_RING_MAX,
@@ -32,37 +32,33 @@ import {
   ENEMY_KINDS,
   ENEMY_SPAWN_CLEARANCE,
   ITEM_SPEED,
+  LEFT_BEHIND_DIST,
   MAGNET_PULL_SPEED,
-  SECTOR_BOSS_AT_S,
+  ROUND_BOSS_AT_S,
   SHARD_DRIFT_SPEED,
   SHARD_MAGNET_PULL_SPEED,
   SINGULARITY_PULL_RANGE,
   SINGULARITY_PULL_SPEED,
   STANDINGS_RELAY_HZ,
+  UFO_RADIUS,
   UFO_SPAWN_RATE,
   WORLD_NET_HZ,
   arenaIntensity,
   asteroidCap,
   asteroidSpawnIntervalMs,
   bossHp,
-  edgeSpawn,
   eliteHp,
   enemyCap,
   enemySpawnIntervalMs,
   enemySpawnWeight,
-  playHeightForPlayers,
-  playWidthForPlayers,
+  exposed,
   playerPressure,
-  randomWorldPoint,
-  ringSpawnPoint,
-  sectorIdx,
-  sectorRelT,
   spawnAsteroidState,
   spawnEnemyState,
   spawnUfoState,
   wavePulse,
 } from "../shared/constants.ts";
-import type { EnemyKind, SharedState, Vec } from "../shared/constants.ts";
+import type { EnemyKind, SharedState, UfoState, Vec } from "../shared/constants.ts";
 import { rand } from "../shared/rng.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
@@ -70,15 +66,20 @@ import type { EnemyAi } from "../sys/enemy-ai.ts";
 import { inWorld, magnetPull } from "../sys/geometry.ts";
 import { itemClaimKey, shardClaimKey } from "../sys/pickups.ts";
 import type { Progression } from "../sys/progression.ts";
+import { isVeiled } from "../sys/perks.ts";
+import type { Rocks } from "../sys/rocks.ts";
 import type { HostCombat } from "./host-combat.ts";
+import { HostRock } from "./host-rock.ts";
 import type { PeerRoster } from "./peer-roster.ts";
-import type { WireValue } from "./wire-read.ts";
+import type { WireRecord, WireValue } from "./wire-read.ts";
 import { STANDINGS_KEY, encodeWorld } from "./world-wire.ts";
 
 /** Late-built collaborators the director consults. */
 export interface HostDirectorHooks {
   /** WorldSync.prepareHost — adopt the accepted room world before any host tick/command (sync is built after the director). */
   prepareHost: () => boolean;
+  /** The rivals this host flies, for the room (rivals/rivals.ts). */
+  rivals: () => WireRecord;
   /** My PHASE shield-mod window end (Shield is built after the director). */
   phasedUntil: () => number;
 }
@@ -118,8 +119,21 @@ export interface HostDirectorDeps {
   ai: EnemyAi;
   hostCombat: HostCombat;
   progress: Progression;
+  rocks: Rocks;
   hooks: HostDirectorHooks;
 }
+
+const RIVAL_BAIT_R = 1600;
+const UFO_HOP_MIN = 500;
+const UFO_HOP_MAX = 1500;
+const BEACON_RING_MAX = 2600;
+
+const BEACON_CRATER = { cuts: 3, power: 62, radius: 460 };
+const LEFT_BEHIND_EVERY_MS = 1000;
+const UFO_FOLLOW_PX = 60;
+const BOSS_ENTRY_MIN = 1000;
+const BOSS_ENTRY_MAX = 1600;
+const BOSS_ENTRY_CLEAR = 900;
 
 /** Host-only world director: the authoritative tick (asteroid/UFO/enemy spawn cadence, pulls, magnets, breathers, boss guarantee, BEACON control) and the fixed-rate delta share of the world to guests. */
 export class HostDirector {
@@ -160,6 +174,14 @@ export class HostDirector {
 
   private readonly progress: Progression;
 
+  private readonly rocks: Rocks;
+
+  private readonly hostRock: HostRock;
+
+  private leftBehindAt = 0;
+
+  private ufoLooksAt = 0;
+
   private readonly hooks: HostDirectorHooks;
 
   constructor(deps: HostDirectorDeps) {
@@ -170,6 +192,8 @@ export class HostDirector {
     this.ai = deps.ai;
     this.hostCombat = deps.hostCombat;
     this.progress = deps.progress;
+    this.rocks = deps.rocks;
+    this.hostRock = new HostRock(deps.world, deps.rocks);
     this.hooks = deps.hooks;
   }
 
@@ -185,6 +209,30 @@ export class HostDirector {
     this.debuted = new Set();
     this.debutSuppressUntil = 0;
     this.lastBeaconStartedAt = 0;
+    this.leftBehindAt = 0;
+    this.ufoLooksAt = 0;
+  }
+
+  /** A new round's map is up: nothing of the last one is left on it. */
+  turnRound(now: number) {
+    const w = this.world;
+    w.round = this.rocks.round;
+    w.asteroids = [];
+    w.enemies = [];
+    w.enemyShots = [];
+    w.items = [];
+    w.shards = [];
+    w.pulls = [];
+    w.ufo = null;
+    w.beacon = null;
+    this.ai.enemySim.clear();
+    this.bossAlive = false;
+    this.lastBossKilledAt = 0;
+    this.lastBeaconStartedAt = 0;
+    this.lastAsteroidSpawnAt = now;
+    this.lastEnemySpawnAt = now;
+    this.debuted = new Set();
+    this.debutSuppressUntil = 0;
   }
 
   /** One fixed step of the host sim at sim time `now`. */
@@ -197,28 +245,27 @@ export class HostDirector {
       this.hostAdoptClocks(now);
     }
 
+    if (this.world.round !== this.rocks.round) {
+      this.turnRound(now);
+    }
+
     const w = this.world;
-    const tSec = Math.max(0, (now - w.arenaEpoch) / 1000);
+    const tSec = Math.max(0, (now - this.rocks.roundStart) / 1000);
     const intensity = arenaIntensity(tSec);
     const pc = Math.max(1, Object.keys(this.link.peers).length);
     const pressure = playerPressure(pc);
     const wave = wavePulse(tSec);
-    const wantW = playWidthForPlayers(pc);
-
-    if (wantW > w.playW) {
-      w.playW = wantW;
-      w.playH = playHeightForPlayers(pc);
-    }
-
-    this.hostTickAsteroids(now, intensity, pressure, wave);
-    this.hostTickUfo(now, dt);
+    const players = this.livingPlayers();
+    this.hostRock.step(now);
+    this.hostDropLeftBehind(now, players);
+    this.hostTickAsteroids(now, intensity, pressure, wave, players);
+    this.hostTickUfo(now, dt, players);
     this.hostTickPickups(now);
 
-    const players = this.livingPlayers();
     this.hostTickBeacon(now, tSec, players);
     this.hostSpawnEnemies(now, tSec, intensity, pressure, wave, players);
-    this.hostMaybeSpawnBoss(now, intensity, players);
-    this.ai.hostSimEnemies(now, dt, players);
+    this.hostMaybeSpawnBoss(now, tSec, intensity, players);
+    this.ai.hostSimEnemies(now, dt, players, this.rivalsNear(players));
     this.hostApplyPulls(now);
     w.pulls = w.pulls.filter((p) => p.until > now);
 
@@ -254,7 +301,10 @@ export class HostDirector {
 
   private share(now: number) {
     const stamp = Math.round(this.link.serverAt(now));
-    this.link.patchShared(encodeWorld(this.world, now, stamp, this.link.sharedState ?? {}));
+    this.link.patchShared({
+      ...encodeWorld(this.world, now, stamp, this.link.sharedState ?? {}),
+      ...this.hooks.rivals(),
+    });
   }
 
   private hostAdoptClocks(now: number) {
@@ -265,38 +315,76 @@ export class HostDirector {
 
     if (b) {
       this.lastBeaconStartedAt = b.activeAt - BEACON_CHARGE_S * 1000;
-    } else if ((now - this.world.arenaEpoch) / 1000 >= BEACON_MIN_T_S) {
+    } else if ((now - this.rocks.roundStart) / 1000 >= BEACON_MIN_T_S) {
       this.lastBeaconStartedAt = now;
     }
   }
 
-  private hostTickAsteroids(now: number, intensity: number, pressure: number, wave: number) {
+  private hostTickAsteroids(
+    now: number,
+    intensity: number,
+    pressure: number,
+    wave: number,
+    players: readonly Vec[],
+  ) {
     const w = this.world;
 
     if (
-      w.asteroids.length < asteroidCap(intensity, pressure, wave) &&
-      now - this.lastAsteroidSpawnAt > asteroidSpawnIntervalMs(intensity)
+      w.asteroids.length >= asteroidCap(intensity, pressure, wave) ||
+      now - this.lastAsteroidSpawnAt <= asteroidSpawnIntervalMs(intensity)
     ) {
-      w.asteroids.push(spawnAsteroidState(w.playW, w.playH));
-      this.lastAsteroidSpawnAt = now;
+      return;
     }
 
-    w.asteroids = w.asteroids.filter((a) =>
-      inWorld(a.x, a.y, ASTEROID_CULL_MARGIN, w.playW, w.playH),
-    );
+    this.lastAsteroidSpawnAt = now;
+    const anchor = this.anchor(players);
+    const at = this.rocks.openRing(anchor, DRIFT_RING_MIN, DRIFT_RING_MAX, 60, rand, 12);
+
+    if (at) {
+      const inward = Math.atan2(anchor.y - at.y, anchor.x - at.x);
+      w.asteroids.push(spawnAsteroidState(at, inward + (rand() - 0.5) * 1.4));
+    }
   }
 
-  private hostTickUfo(now: number, dt: number) {
+  private hostTickUfo(now: number, dt: number, players: readonly Vec[]) {
     const w = this.world;
     const weaponItemsInFlight = w.items.filter((it) => it.kind === "weapon").length;
 
     if (!w.ufo && !this.link.trailer && weaponItemsInFlight < 2 && rand() < UFO_SPAWN_RATE * dt) {
-      w.ufo = spawnUfoState(w.playW, w.playH);
+      const at = this.arrival(players, DRIFT_RING_MAX, UFO_RADIUS);
+      w.ufo = at ? spawnUfoState(at) : null;
     }
 
-    if (w.ufo && w.ufo.x === w.ufo.destX && w.ufo.y === w.ufo.destY) {
-      w.ufo.destX = rand() * w.playW;
-      w.ufo.destY = rand() * w.playH;
+    const u = w.ufo;
+
+    if (u && u.x === u.destX && u.y === u.destY && now >= this.ufoLooksAt) {
+      this.ufoLooksAt = now + 200;
+      this.sendUfo(u, players);
+    }
+  }
+
+  private sendUfo(u: UfoState, players: readonly Vec[]) {
+    const way = this.ai.flow.heading(u.x, u.y);
+
+    if (way && !players.some((p) => this.rocks.terrain.clear(u, p))) {
+      u.destX = u.x + way.x * UFO_FOLLOW_PX;
+      u.destY = u.y + way.y * UFO_FOLLOW_PX;
+
+      return;
+    }
+
+    for (let i = 0; i < 10; i += 1) {
+      const to =
+        i < 5
+          ? this.around(this.anchor(players), 100, UFO_HOP_MIN, 60)
+          : this.around(u, UFO_HOP_MIN / 2, UFO_HOP_MAX, 60);
+
+      if (this.rocks.terrain.clear(u, to)) {
+        u.destX = to.x;
+        u.destY = to.y;
+
+        return;
+      }
     }
   }
 
@@ -312,12 +400,12 @@ export class HostDirector {
     const { myId } = this.link;
 
     if (myId !== null && myId !== "" && this.pilot.spawned) {
-      board.push(myId, Math.round(this.progress.sectorScore));
+      board.push(myId, Math.round(this.progress.roundScore));
     }
 
     for (const [id, st] of this.link.peerStates) {
       if (id !== myId && st?.present === true) {
-        board.push(id, Math.round(st.sectorScore));
+        board.push(id, Math.round(st.roundScore));
       }
     }
 
@@ -347,7 +435,7 @@ export class HostDirector {
     const t = performance.now();
 
     for (const [id, st] of this.link.peerStates) {
-      if (id === myId || !st || !st.alive || !st.present) {
+      if (id === myId || this.link.rivals.has(id) || !st || !st.alive || !st.present) {
         continue;
       }
 
@@ -390,7 +478,7 @@ export class HostDirector {
       return;
     }
 
-    if (sectorRelT(tSec) < BEACON_MIN_T_S) {
+    if (tSec < BEACON_MIN_T_S) {
       return;
     }
 
@@ -409,12 +497,24 @@ export class HostDirector {
       return;
     }
 
+    const at = this.beaconSpot(players);
+
+    if (at) {
+      this.hostSpawnBeacon(at.x, at.y, now);
+    }
+  }
+
+  private beaconSpot(players: readonly Vec[]) {
     let best: Vec | null = null;
     let bestClearance = -1;
 
     for (let i = 0; i < 12; i += 1) {
-      const c = randomWorldPoint(BEACON_EDGE_MARGIN, BEACON_EDGE_MARGIN, w.playW, w.playH);
+      const c = this.around(this.anchor(players), BEACON_PLAYER_CLEARANCE, BEACON_RING_MAX, 600);
       let nearest = Infinity;
+
+      if (this.rocks.terrain.shopAt(c.x, c.y, BEACON_RADIUS + 60)) {
+        continue;
+      }
 
       for (const p of players) {
         nearest = Math.min(nearest, Math.hypot(p.x - c.x, p.y - c.y));
@@ -430,11 +530,7 @@ export class HostDirector {
       }
     }
 
-    if (!best) {
-      return;
-    }
-
-    this.hostSpawnBeacon(best.x, best.y, now);
+    return best;
   }
 
   /** Create the shared beacon entry (also the dev-hook entrypoint; custom
@@ -455,6 +551,94 @@ export class HostDirector {
       y,
     };
     this.lastBeaconStartedAt = now;
+
+    for (let i = 0; i < BEACON_CRATER.cuts; i += 1) {
+      this.rocks.cut(x, y, BEACON_CRATER.radius, BEACON_CRATER.power, now, false);
+    }
+  }
+
+  private anchor(players: readonly Vec[]) {
+    return (
+      players[Math.floor(rand() * players.length)] ?? {
+        x: this.world.playW / 2,
+        y: this.world.playH / 2,
+      }
+    );
+  }
+
+  private around(c: Vec, minR: number, maxR: number, margin: number) {
+    const a = rand() * Math.PI * 2;
+    const r = minR + rand() * (maxR - minR);
+
+    return {
+      x: PhaserMath.Clamp(c.x + Math.cos(a) * r, margin, this.world.playW - margin),
+      y: PhaserMath.Clamp(c.y + Math.sin(a) * r, margin, this.world.playH - margin),
+    } satisfies Vec;
+  }
+
+  private bossEntry(players: readonly Vec[]) {
+    let best = this.around(this.anchor(players), BOSS_ENTRY_MIN, BOSS_ENTRY_MAX, 60);
+    let bestGap = -1;
+
+    for (let i = 0; i < 12 && bestGap < BOSS_ENTRY_CLEAR; i += 1) {
+      const p = this.around(this.anchor(players), BOSS_ENTRY_MIN, BOSS_ENTRY_MAX, 60);
+      const gap = Math.min(...players.map((q) => Math.hypot(q.x - p.x, q.y - p.y)));
+
+      if (gap > bestGap) {
+        bestGap = gap;
+        best = p;
+      }
+    }
+
+    return best;
+  }
+
+  private arrival(players: readonly Vec[], maxR: number, r: number) {
+    let walledOff: (Vec & { ang: number }) | null = null;
+
+    for (let i = 0; i < 6; i += 1) {
+      const anchor = this.anchor(players);
+      const p = this.rocks.openRing(anchor, ENEMY_SPAWN_CLEARANCE, maxR, r, rand, 6);
+
+      if (p && players.every((q) => Math.hypot(q.x - p.x, q.y - p.y) >= ENEMY_SPAWN_CLEARANCE)) {
+        const at = { ...p, ang: Math.atan2(anchor.y - p.y, anchor.x - p.x) };
+
+        if (this.ai.flow.reaches(p.x, p.y)) {
+          return at;
+        }
+
+        walledOff ??= at;
+      }
+    }
+
+    return walledOff;
+  }
+
+  private hostDropLeftBehind(now: number, players: readonly Vec[]) {
+    if (
+      players.length === 0 ||
+      this.link.trailer ||
+      now - this.leftBehindAt < LEFT_BEHIND_EVERY_MS
+    ) {
+      return;
+    }
+
+    this.leftBehindAt = now;
+    const w = this.world;
+
+    const near = (e: Vec) =>
+      players.some((p) => Math.hypot(p.x - e.x, p.y - e.y) <= LEFT_BEHIND_DIST);
+
+    w.asteroids = w.asteroids.filter(near);
+    w.ufo = w.ufo && near(w.ufo) ? w.ufo : null;
+    w.enemies = w.enemies.filter((e) => e.kind === "dreadnought" || near(e));
+    const boss = w.enemies.find((e) => !near(e));
+
+    if (boss) {
+      const p = this.bossEntry(players);
+      boss.x = p.x;
+      boss.y = p.y;
+    }
   }
 
   /** Position of a player by id: me from the live ship, a remote where it
@@ -551,31 +735,14 @@ export class HostDirector {
     return holders;
   }
 
-  /** Highest level among present players (default 1 when unknowable) — the
-   *  host sees every player. Drives elite HP stamping at spawn; kill XP reads
-   *  the multiplier back off the elite (enemyKillXp), so qa-018's cost and
-   *  reward move together. */
-  maxPresentLevel() {
-    let max = this.pilot.spawned ? this.progress.level : 1;
-    const { myId } = this.link;
-
-    for (const [id, st] of this.link.peerStates) {
-      if (id === myId || !st || !st.present) {
-        continue;
-      }
-
-      if (st.level > max) {
-        max = st.level;
-      }
-    }
-
-    return Math.max(1, max);
-  }
-
   private livingPlayers() {
+    const { terrain } = this.rocks;
     const out: Vec[] = [];
 
-    if (this.pilot.alive && this.pilot.spawned && simNow() >= this.hooks.phasedUntil()) {
+    const now = simNow();
+    const seen = now >= this.hooks.phasedUntil() && !isVeiled(this.pilot, now);
+
+    if (this.pilot.alive && this.pilot.spawned && seen) {
       out.push({ x: this.pilot.shipX, y: this.pilot.shipY });
     }
 
@@ -583,7 +750,9 @@ export class HostDirector {
     const t = performance.now();
 
     for (const [id, st] of this.link.peerStates) {
-      if (id === myId || !st || !st.alive || st.shieldMod?.phased === true) {
+      const hidden = !st || !st.alive || st.veiled || st.shieldMod?.phased === true;
+
+      if (id === myId || hidden || this.link.rivals.has(id)) {
         continue;
       }
 
@@ -591,6 +760,24 @@ export class HostDirector {
 
       if (p) {
         out.push(p);
+      }
+    }
+
+    return out.filter((p) => !terrain.shopAt(p.x, p.y));
+  }
+
+  private rivalsNear(players: readonly Vec[]) {
+    const out: Vec[] = [];
+
+    for (const id of this.link.rivals) {
+      const st = this.link.peerStates.get(id);
+
+      if (!st || !exposed(st) || st.veiled || this.rocks.terrain.shopAt(st.x, st.y)) {
+        continue;
+      }
+
+      if (players.some((p) => Math.hypot(p.x - st.x, p.y - st.y) < RIVAL_BAIT_R)) {
+        out.push({ x: st.x, y: st.y });
       }
     }
 
@@ -651,7 +838,7 @@ export class HostDirector {
     e.angle = placed.ang;
 
     if (ELITE_HP_BASE.has(kind)) {
-      e.hp = eliteHp(kind, this.maxPresentLevel());
+      e.hp = eliteHp(kind, tSec);
       e.maxHp = e.hp;
     }
 
@@ -668,7 +855,7 @@ export class HostDirector {
     const w = this.world;
 
     for (let i = 0; i < EARLY_FODDER_SEED_COUNT; i += 1) {
-      const placed = this.ringPlacementNear(players, EARLY_SEED_RING_MAX);
+      const placed = this.arrival(players, EARLY_SEED_RING_MAX, 16);
 
       if (!placed) {
         break;
@@ -707,7 +894,7 @@ export class HostDirector {
     let placed: { x: number; y: number; ang: number } | null = null;
 
     if (early && EARLY_FODDER_KINDS.includes(kind) && players.length > 0) {
-      placed = this.ringPlacementNear(players);
+      placed = this.arrival(players, EARLY_SPAWN_RING_MAX, 16);
     }
 
     const { beacon } = w;
@@ -719,48 +906,12 @@ export class HostDirector {
       const y = PhaserMath.Clamp(beacon.y + Math.sin(ang) * r, 30, w.playH - 30);
       const clear = players.every((p) => Math.hypot(p.x - x, p.y - y) >= ENEMY_SPAWN_CLEARANCE);
 
-      if (clear) {
+      if (clear && this.rocks.terrain.openAround(x, y, 16)) {
         placed = { ang: Math.atan2(beacon.y - y, beacon.x - x), x, y };
       }
     }
 
-    for (let i = 0; i < 5 && !placed; i += 1) {
-      const c = edgeSpawn(30, w.playW, w.playH);
-      const clear = players.every((p) => Math.hypot(p.x - c.x, p.y - c.y) >= ENEMY_SPAWN_CLEARANCE);
-
-      if (clear) {
-        placed = c;
-      }
-    }
-
-    return placed;
-  }
-
-  private ringPlacementNear(players: Vec[], maxR = EARLY_SPAWN_RING_MAX) {
-    for (let i = 0; i < 8; i += 1) {
-      const anchor = players[Math.floor(rand() * players.length)];
-
-      if (!anchor) {
-        return null;
-      }
-
-      const c = ringSpawnPoint(
-        anchor.x,
-        anchor.y,
-        ENEMY_SPAWN_CLEARANCE,
-        maxR,
-        this.world.playW,
-        this.world.playH,
-      );
-
-      const clear = players.every((p) => Math.hypot(p.x - c.x, p.y - c.y) >= ENEMY_SPAWN_CLEARANCE);
-
-      if (clear) {
-        return c;
-      }
-    }
-
-    return null;
+    return placed ?? this.arrival(players, EARLY_SPAWN_RING_MAX, 26);
   }
 
   private hostDespawnBreather(
@@ -821,7 +972,7 @@ export class HostDirector {
     this.lastBreatherDespawnAt = now;
   }
 
-  private hostMaybeSpawnBoss(now: number, intensity: number, players: Vec[]) {
+  private hostMaybeSpawnBoss(now: number, tSec: number, intensity: number, players: Vec[]) {
     const w = this.world;
     this.bossAlive = w.enemies.some((e) => e.kind === "dreadnought");
 
@@ -829,13 +980,11 @@ export class HostDirector {
       return;
     }
 
-    const tSec = Math.max(0, (now - w.arenaEpoch) / 1000);
-    const sIdx = sectorIdx(tSec);
+    const { round } = this.rocks;
 
-    if (sectorRelT(tSec) >= SECTOR_BOSS_AT_S && w.sectorBossIdx < sIdx && players.length > 0) {
-      if (this.hostForceSpawnBoss(players)) {
-        w.sectorBossIdx = sIdx;
-      }
+    if (tSec >= ROUND_BOSS_AT_S && w.roundBossIdx < round && players.length > 0) {
+      this.hostSpawnBoss(players);
+      w.roundBossIdx = round;
 
       return;
     }
@@ -858,52 +1007,18 @@ export class HostDirector {
       return;
     }
 
-    let placed: { x: number; y: number; ang: number } | null = null;
-
-    for (let i = 0; i < 8 && !placed; i += 1) {
-      const c = edgeSpawn(30, this.world.playW, this.world.playH);
-
-      if (players.every((p) => Math.hypot(p.x - c.x, p.y - c.y) >= ENEMY_SPAWN_CLEARANCE)) {
-        placed = c;
-      }
-    }
-
-    if (!placed) {
-      return;
-    }
-
-    const e = spawnEnemyState("dreadnought", placed.x, placed.y);
-    e.angle = placed.ang;
-    e.hp = bossHp(Math.max(1, Object.keys(this.link.peers).length));
-    e.maxHp = e.hp;
-    w.enemies.push(e);
-    this.bossAlive = true;
-    w.sectorBossIdx = sIdx;
+    this.hostSpawnBoss(players);
+    w.roundBossIdx = round;
   }
 
-  private hostForceSpawnBoss(players: Vec[]) {
-    const w = this.world;
-    let placed: { x: number; y: number; ang: number } | null = null;
-
-    for (let i = 0; i < 8 && !placed; i += 1) {
-      const c = edgeSpawn(30, w.playW, w.playH);
-
-      if (players.every((p) => Math.hypot(p.x - c.x, p.y - c.y) >= ENEMY_SPAWN_CLEARANCE)) {
-        placed = c;
-      }
-    }
-
-    if (!placed) {
-      return false;
-    }
-
-    const e = spawnEnemyState("dreadnought", placed.x, placed.y);
-    e.angle = placed.ang;
+  private hostSpawnBoss(players: Vec[]) {
+    const anchor = this.anchor(players);
+    const at = this.bossEntry(players);
+    const e = spawnEnemyState("dreadnought", at.x, at.y);
+    e.angle = Math.atan2(anchor.y - at.y, anchor.x - at.x);
     e.hp = bossHp(Math.max(1, Object.keys(this.link.peers).length));
     e.maxHp = e.hp;
-    w.enemies.push(e);
+    this.world.enemies.push(e);
     this.bossAlive = true;
-
-    return true;
   }
 }

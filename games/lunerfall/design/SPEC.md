@@ -43,7 +43,8 @@ reached and left.
 
 ## Combat model
 
-- **Universal:** run, jump, wall-slide, **dash** (i-frames), **head-stomp**,
+- **Universal:** run, jump, **double jump** (back on landing, on a stomp and on a
+  wall jump), wall-slide, **dash** (i-frames), **head-stomp**,
   **dive slam** (down + attack in the air; wider the further you fall).
 - **Lethality:** a small **heart pool** (4); enemies die in **1–2 hits** early on. A
   hit costs more each time the world turns, and the game says so when it does.

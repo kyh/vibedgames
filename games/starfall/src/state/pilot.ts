@@ -1,5 +1,7 @@
-import { baseWeaponForLevel } from "../shared/constants.ts";
-import type { BoosterKind, Weapon } from "../shared/constants.ts";
+import type { BoosterKind, Vec, Weapon } from "../shared/constants.ts";
+import { BARE_GUNS, ownGun } from "../shared/guns.ts";
+import type { Hold } from "../shared/ore.ts";
+import type { Skill } from "../shared/upgrades.ts";
 import { WeaponMastery } from "../shared/weapon-mastery.ts";
 
 /** My ship: pose, life cycle and loadout. One mutable record the scene owns
@@ -22,14 +24,24 @@ export interface Pilot {
   /** 0 = no respawn pending. */
   respawnAt: number;
   invulnUntil: number;
+  /** When I last fired or was hit (0 = not yet): a shop takes a while to
+   *  shelter a ship fresh from a fight, and leaving one costs the hold. */
+  foughtAt: number;
+  /** A cloak closed at once (PHANTOM, LAST GASP), and holds until then unless I
+   *  fire. */
+  hiddenUntil: number;
+  /** Where a pause picked the ship up, to set it down again; else null. */
+  returnTo: Vec | null;
   weapon: Weapon;
   /** 0 on the base weapon; a held special reverts when this passes. */
   weaponUntil: number;
   /** Unscaled base of the held special (null on base weapon) — re-scaled per
-   *  level so specials grow with you without compounding. */
+   *  gun level so specials grow with you without compounding. */
   specialBase: Weapon | null;
-  /** Shield-regen speed multiplier from the current level (baseRegenMult). */
-  regenMult: number;
+  /** Upgrades bought this round. */
+  readonly skills: Set<Skill>;
+  /** Ore aboard, by kind: what shops take, and what a death drops. */
+  hold: Hold;
   /** Timed boosters by kind → expiry; stack across kinds, mirrored on the wire. */
   boosts: Map<BoosterKind, number>;
   mastery: WeaponMastery;
@@ -38,12 +50,15 @@ export interface Pilot {
 export const newPilot: () => Pilot = () => ({
   alive: true,
   boosts: new Map(),
+  foughtAt: 0,
+  hiddenUntil: 0,
+  hold: new Map(),
   invulnUntil: 0,
   kickX: 0,
   kickY: 0,
   mastery: new WeaponMastery(),
-  regenMult: 1,
   respawnAt: 0,
+  returnTo: null,
   shipAngle: 0,
   shipVX: 0,
   shipVY: 0,
@@ -52,6 +67,7 @@ export const newPilot: () => Pilot = () => ({
   spawned: false,
   specialBase: null,
   thrust: 0,
-  weapon: baseWeaponForLevel(1),
+  skills: new Set(),
+  weapon: ownGun(BARE_GUNS),
   weaponUntil: 0,
 });

@@ -45,8 +45,10 @@ import type { WireRecord, WireValue } from "./wire-read.ts";
  *   so the whole set goes each share, as an array (the smallest whole). It
  *   goes even when empty: its `t` is the share's stamp, which times the
  *   host's stream on every guest (net/world-sync.ts).
- * - `playW`, `playH`, `sectorBossIdx`: primitives.
- * - `sb`: every present player's sector score, `[id, pts, id, pts, …]`,
+ * - `playW`, `playH`, `round`, `roundBossIdx`: primitives.
+ * - `ts`: the seed every client builds the same rock from; `tr`: the chunks of
+ *   it worn away since, written by the host's Rocks (sys/rocks.ts).
+ * - `sb`: every present player's round score, `[id, pts, id, pts, …]`,
  *   relayed a couple of times a second (HostDirector) — only the host sees
  *   every player, and guests rank the ones out of their interest range by
  *   it (render/hud.ts).
@@ -67,6 +69,7 @@ export const UFO_KEY = "uf";
 export const BEACON_KEY = "bc";
 export const DETAILS_KEY = "ec";
 export const HOT_KEY = "en";
+export const ROCK_SEED_KEY = "ts";
 export const STANDINGS_KEY = "sb";
 
 /** A mover whose position strays this far from the line its row describes
@@ -210,7 +213,9 @@ export const encodeWorld = (w: SharedState, now: number, stamp: number, room: Wi
     [EPOCH_KEY]: epoch,
     playH: w.playH,
     playW: w.playW,
-    sectorBossIdx: w.sectorBossIdx,
+    round: w.round,
+    roundBossIdx: w.roundBossIdx,
+    [ROCK_SEED_KEY]: w.rockSeed,
   };
 
   patch[ASTEROIDS_KEY] = encodeMovers(room, at, {
@@ -229,7 +234,7 @@ export const encodeWorld = (w: SharedState, now: number, stamp: number, room: Wi
     key: SHARDS_KEY,
     list: w.shards,
     qv: q1,
-    tail: (s) => [arena(s.diesAt)],
+    tail: (s) => [arena(s.diesAt), s.kind, s.count],
   });
   patch[ITEMS_KEY] = encodeMovers(room, at, {
     key: ITEMS_KEY,
@@ -324,7 +329,7 @@ export interface Aged<T> {
   e: T;
 }
 
-/** The relayed standings (`sb`): player id → sector score. */
+/** The relayed standings (`sb`): player id → round score. */
 export const readStandings = (v: WireValue | undefined) => {
   const out = new Map<string, number>();
 
@@ -416,8 +421,18 @@ export const readShotRow = (id: string, row: WireValue | undefined, epoch: numbe
   return { at: m.at, e: { diesAt: epoch + dies, id, vx: m.vx, vy: m.vy, x: m.x, y: m.y } };
 };
 
-export const readShardRow = (id: string, row: WireValue | undefined, epoch: number) =>
-  readShotRow(id, row, epoch);
+export const readShardRow = (id: string, row: WireValue | undefined, epoch: number) => {
+  const drift = readShotRow(id, row, epoch);
+
+  if (!drift || !Array.isArray(row)) {
+    return null;
+  }
+
+  const kind = wireNum(row[6]);
+  const count = wireNum(row[7]);
+
+  return kind === null || count === null ? null : { at: drift.at, e: { ...drift.e, count, kind } };
+};
 
 export const readItemRow = (id: string, row: WireValue | undefined, epoch: number) => {
   const shot = readShotRow(id, row, epoch);
