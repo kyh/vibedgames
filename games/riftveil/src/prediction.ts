@@ -1,3 +1,4 @@
+import { resolveCover } from "./arena.ts";
 import { Reconciler } from "@vibedgames/multiplayer";
 import type { Fighter, Game, Input } from "./sim.ts";
 import { at, predictMotion } from "./sim.ts";
@@ -50,7 +51,7 @@ export class GuestMotion {
 
     for (const sample of this.history) {
       if (sample.t > ack + tickMs / 2) {
-        predictMotion(replay, sample.input, dt);
+        predictMotion(replay, sample.input, dt, world.coverHp);
       }
     }
 
@@ -66,24 +67,45 @@ export class GuestMotion {
 
     this.elapsed += elapsed;
 
+    let sample = input;
+
     while (this.elapsed >= dt) {
       this.elapsed -= dt;
       const t = now - this.elapsed * 1000;
-      this.history.push({ t, input });
+      this.history.push({ t, input: sample });
 
       if (this.history.length > 90) {
         this.history.shift();
       }
 
-      predictMotion(body, input, dt);
+      predictMotion(body, sample, dt, world.coverHp);
+
+      if (sample.dashTap === true) {
+        sample = { ...input, dashTap: false };
+      }
+
       const offset = this.correction.step(body.x, body.z, tickMs, t);
       body.x += offset.x;
       body.z += offset.y;
+      resolveCover(body, world.coverHp);
     }
 
     const players = [...world.p];
-    const { x, z, dx, dz, fx, fz, dash } = body;
-    players[seat] = { ...at(world.p, seat), x, z, dx, dz, fx, fz, dash };
+    const { x, z, dx, dz, fx, fz, dash, air, jumpCd, escapeCd, recovery } = body;
+    players[seat] = {
+      ...at(world.p, seat),
+      x,
+      z,
+      dx,
+      dz,
+      fx,
+      fz,
+      dash,
+      air,
+      jumpCd,
+      escapeCd,
+      recovery,
+    };
 
     return { ...world, p: players };
   }

@@ -1,3 +1,4 @@
+import { obstruction, cover } from "./arena.ts";
 import * as T from "three";
 import { spellsFor } from "./heroes.ts";
 import type { Fighter } from "./sim.ts";
@@ -58,7 +59,13 @@ export const previews = (scene: T.Scene) => {
   const rays = [path.clone(), path.clone()];
   scene.add(path, ...rays);
 
-  return (a: Fighter, look: typeof sight, t: number, active: boolean) => {
+  return (
+    a: Fighter,
+    look: typeof sight,
+    t: number,
+    active: boolean,
+    health: readonly number[],
+  ) => {
     const dx = Math.sin(look.yaw);
     const dz = -Math.cos(look.yaw);
     const spells = spellsFor(a.kit);
@@ -82,17 +89,34 @@ export const previews = (scene: T.Scene) => {
       ring.intensity.value = aimed ? brightness : 0.55;
     }
 
+    const distance = (angle: number) => {
+      const x = Math.sin(angle);
+      const z = -Math.cos(angle);
+
+      const c =
+        cover[obstruction(a, { x: a.x + x * look.range, z: a.z + z * look.range }, health, 0.14)];
+
+      if (!c) {
+        return look.range;
+      }
+
+      const along = (c.x - a.x) * x + (c.z - a.z) * z;
+      const across = (c.x - a.x) * z - (c.z - a.z) * x;
+
+      return Math.max(0, along - Math.sqrt(Math.max(0, (c.radius + 0.14) ** 2 - across ** 2)));
+    };
+
     for (const [i, ray] of rays.entries()) {
       ray.visible = active && spells[0].kind === "salvo";
 
       if (ray.visible) {
         const direction = look.yaw + (i === 0 ? -0.22 : 0.22);
         ray.rotation.y = -direction;
-        ray.scale.y = look.range;
+        ray.scale.y = distance(direction);
         ray.position.set(
-          a.x + Math.sin(direction) * look.range * 0.5,
+          a.x + Math.sin(direction) * ray.scale.y * 0.5,
           0.043,
-          a.z - Math.cos(direction) * look.range * 0.5,
+          a.z - Math.cos(direction) * ray.scale.y * 0.5,
         );
       }
     }
@@ -100,7 +124,7 @@ export const previews = (scene: T.Scene) => {
     path.material.color.setHex(spells[0].color);
     path.visible = active;
     path.rotation.y = -look.yaw;
-    path.scale.y = look.range;
-    path.position.set(a.x + dx * look.range * 0.5, 0.044, a.z + dz * look.range * 0.5);
+    path.scale.y = distance(look.yaw);
+    path.position.set(a.x + dx * path.scale.y * 0.5, 0.044, a.z + dz * path.scale.y * 0.5);
   };
 };

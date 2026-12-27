@@ -1,3 +1,5 @@
+import { monuments } from "./monuments.ts";
+import { jumpHeight, obstruction } from "./arena.ts";
 import { accretion, molten } from "./surge.ts";
 import { heroFor, spellsFor } from "./heroes.ts";
 import { impact } from "./impacts.ts";
@@ -19,6 +21,22 @@ const hud = document.querySelector("#hud");
 if (!(world instanceof HTMLCanvasElement) || !hud) {
   throw new Error("Missing arena canvas or HUD");
 }
+
+const panels = ["#spells", "#escape", "#roster", "#radar", "#pause", "#mute"].map((selector) =>
+  document.querySelector(selector),
+);
+
+let bounds: DOMRect[] = [];
+
+const coveredLabel = (x: number, y: number) =>
+  bounds.some(
+    (rect) =>
+      rect.width > 0 &&
+      x > rect.left - 25 &&
+      x < rect.right + 25 &&
+      y > rect.top - 14 &&
+      y < rect.bottom + 14,
+  );
 
 const renderer = new T.WebGLRenderer({
   canvas: world,
@@ -140,7 +158,7 @@ key.shadow.normalBias = 0.035;
 
 key.shadow.bias = -0.0003;
 
-Object.assign(key.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 48 });
+Object.assign(key.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 48 });
 
 key.shadow.camera.updateProjectionMatrix();
 
@@ -200,6 +218,7 @@ ctx.fillStyle = gradient;
 ctx.fillRect(0, 0, 128, 128);
 
 const tex = new T.CanvasTexture(canvas);
+const updateCover = monuments(scene, stone, tex);
 
 const glow = (c: number, size: number, parent: T.Object3D = scene) => {
   const a = new T.Sprite(
@@ -329,7 +348,14 @@ const units = palette.map((c, i) => {
     play(k: string, time: number) {
       avatar?.play(k, time);
     },
-    draw(a: Fighter | undefined, dt: number, t: number, follow: number) {
+    draw(
+      a: Fighter | undefined,
+      dt: number,
+      t: number,
+      follow: number,
+      health: readonly number[],
+      viewer: Fighter,
+    ) {
       const visible = a !== undefined && a.h > 0;
 
       if (!avatar) {
@@ -347,15 +373,23 @@ const units = palette.map((c, i) => {
         return;
       }
 
-      bubble.position.set(a.x, 1.08, a.z);
+      bubble.position.set(a.x, 1.08 + jumpHeight(a.air), a.z);
       bubble.rotation.y = t * 2;
       avatar.draw(a, dt, t);
       base.position.set(a.x, 0.025, a.z);
       base.scale.setScalar(0.67);
       shadow.position.set(a.x, 0.018, a.z);
 
-      const p = new vec(a.x, 2.19, a.z).project(cam);
-      tag.hidden = follow === i || p.z > 1 || p.z < 0 || Math.abs(p.x) > 1 || p.y > 0.73;
+      const p = new vec(a.x, 2.19 + jumpHeight(a.air), a.z).project(cam);
+      tag.hidden =
+        follow === i ||
+        obstruction(viewer, a, health) >= 0 ||
+        obstruction(cam.position, a, health, 0.15) >= 0 ||
+        coveredLabel(((1 + p.x) * innerWidth) / 2, ((1 - p.y) * innerHeight) / 2) ||
+        p.z > 1 ||
+        p.z < 0 ||
+        Math.abs(p.x) > 1 ||
+        p.y > 0.73;
 
       if (!tag.hidden) {
         tag.style.top = `${(1 - p.y) * 50}%`;
@@ -553,12 +587,53 @@ const pose = (e: Game["events"][number], c: number) => {
   }
 };
 
+const terrainEffect = ({ x, z, k }: Game["events"][number]) => {
+  if (k === "jump" || k === "escape") {
+    showWaves(x, z, k === "jump" ? 0x98_ff_ef : 0xff_dc_7b, "dash", false);
+
+    return true;
+  }
+
+  if (k === "block" || k === "shatter") {
+    const broken = k === "shatter";
+    sparks(x, 1.1, z, broken ? 0xff_94_22 : 0xff_dd_88, broken ? 27 : 7, broken ? 1.3 : 0.5);
+
+    if (broken) {
+      showWaves(x, z, 0xff_94_22, k, true);
+
+      for (let j = 0; j < 13; j += 1) {
+        const piece = mesh(new T.OctahedronGeometry(0.17), flat(j % 2 ? 0xff_bb_48 : 0xff_68_25));
+        const dir = j * 2.4;
+        const height = 0.6 + r() * 1.6;
+        effect(piece, 0.52 + r() * 0.33, (u) => {
+          piece.position.set(
+            x + sin(dir) * u * 2.6,
+            (1 - u) * (height + 4 * u),
+            z + cos(dir) * u * 2.6,
+          );
+          piece.rotation.set(8 * u, dir + u * 4, dir);
+          piece.scale.set(1 - u, 2.4 * (1 - u), 1 - u);
+        });
+      }
+    }
+
+    return true;
+  }
+
+  return false;
+};
+
 const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
   const { x, z, k, i } = e;
+
+  if (terrainEffect(e)) {
+    return;
+  }
+
   const cue = spellCue(caster, e);
   const c = cue?.color ?? at(color, i);
   illuminate(e, me, c);
-  const hit = k === "hit" || k === "ko";
+  const hit = ["hit", "ko"].includes(k);
   const big = k === "strike" || k === "nova";
 
   pose(e, c);
@@ -817,9 +892,12 @@ const updateCamera = (
   const { yaw, range, focus } = camera;
   const X = sin(yaw);
   const Z = -cos(yaw);
-  const back = cam.aspect < 1 ? 6.1 : 4.26;
-  const offset = Math.min(1.19, cam.aspect * 0.79);
-  const height = 2.62 + Math.max(0, 8 - range) * 0.41;
+  const back = (cam.aspect < 1 ? 6.1 : 4.26) + jumpHeight(a.air) * 0.41;
+
+  const offset =
+    Math.min(1.19, cam.aspect * 0.79) + jumpHeight(a.air) * (cam.aspect < 1 ? 0.39 : 0.14);
+
+  const height = 2.62 + jumpHeight(a.air) * 0.32 + Math.max(0, 8 - range) * 0.41;
   cam.position.set(a.x - X * back - Z * offset, height + shake * r(), a.z - Z * back + X * offset);
   cam.lookAt(a.x + X * range, 1.12, a.z + Z * range);
   const fov = focus ? 49 : 62;
@@ -833,7 +911,7 @@ const updateCamera = (
   eclipse *= Math.exp(-dt * 3.15);
   dome.material.color.copy(skyDay).lerp(skyNight, eclipse);
   key.intensity = 2.75 - 1.45 * eclipse;
-  preview(a, camera, t, player.h > 0 && (s.phase === "fight" || s.phase === "ready"));
+  preview(a, camera, t, player.h > 0 && (s.phase === "fight" || s.phase === "ready"), s.coverHp);
   shake *= Math.exp(-dt * 12);
   dome.position.set(cam.position.x, 1, cam.position.z);
   cam.updateMatrixWorld();
@@ -852,6 +930,8 @@ export const draw = (
   const a = at(s.p, follow);
 
   updateCamera(s, player, a, t, dt, look);
+  updateCover(s.coverHp, cam, a);
+  bounds = panels.flatMap((panel) => (panel ? [panel.getBoundingClientRect()] : []));
   edge.scale.setScalar(s.r);
   floor.scale.setScalar(s.r);
   lavaTime.value = t;
@@ -874,7 +954,7 @@ export const draw = (
   }
 
   for (const [i, o] of units.entries()) {
-    o.draw(s.p[i], dt, t, follow);
+    o.draw(s.p[i], dt, t, follow, s.coverHp, a);
   }
 
   showSpells(s, t);

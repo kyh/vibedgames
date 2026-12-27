@@ -324,7 +324,7 @@ u:empty {
   }
   #mute,
   #pause {
-    top: 75px;
+    top: 87px;
     right: 8px;
   }
   #pause {
@@ -590,7 +590,10 @@ header section {
   letter-spacing: 1px;
 }
 #spells u {
-  background: #040913de;
+  background: linear-gradient(transparent, #040913ed 38% 62%, transparent);
+  inset: 0 0 13px;
+  padding-top: 6px;
+  text-shadow: 0 1px 4px black;
 }
 #roster {
   top: 24%;
@@ -1363,5 +1366,92 @@ aside:has(#loadout) {
     right: auto;
     padding: 9px 12px;
     font-size: 12px;
+  }
+}
+#reserve {
+  font: 700 10px system-ui;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94ffda;
+  white-space: nowrap;
+  display: block;
+}
+#escape {
+  position: absolute;
+  left: 50%;
+  top: 26%;
+  transform: translateX(-50%);
+  font: italic 900 clamp(11px, 1.4vw, 18px) system-ui;
+  color: #fff0a0;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 5px #060314;
+  padding: 0.25em 1.9em;
+  background: linear-gradient(90deg, transparent, #411612dc 25% 75%, transparent);
+  white-space: nowrap;
+}
+#spells button.escape {
+  background: linear-gradient(#9d4e14, #42190c);
+  border-color: #ffec9c;
+  color: #fff5ba !important;
+  box-shadow: 0 0 18px #ff893b;
+}
+#radar .crystal,
+#radar .pillar {
+  position: absolute;
+  width: 8%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: #ffb24d;
+  border: 1px solid #ffd698;
+  z-index: 1;
+}
+#radar .pillar {
+  background: #3476ae;
+  border-color: #9cdbff;
+  transform: translate(-50%, -50%);
+}
+#radar span,
+#radar .self {
+  z-index: 2;
+}
+@media (pointer: coarse), (max-width: 650px) {
+  #spells {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    bottom: 10px;
+  }
+  #spells button {
+    width: clamp(48px, 15vw, 62px);
+    padding: 5px 0;
+    font-size: 9px;
+  }
+  #spells button:first-child {
+    grid-row: 2;
+    grid-column: 3;
+  }
+  #spells button:nth-child(2) {
+    grid-row: 2;
+    grid-column: 2;
+  }
+  #spells button:nth-child(3) {
+    grid-column: 2;
+  }
+  #spells button:nth-child(5) {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  #spells svg {
+    width: 23px;
+  }
+}
+@media (pointer: fine) and (max-height: 455px) {
+  #spells {
+    flex-direction: row;
+    gap: 4px;
+  }
+  #spells button {
+    width: 53px;
+    padding: 2px 0;
   }
 }

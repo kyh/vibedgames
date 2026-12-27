@@ -35,11 +35,16 @@ Pick your fighter and equip two of their three signature spells before practice 
 | Right mouse button               | Hold for precision aiming                               |
 | Mouse wheel                      | Adjust ground spell distance                            |
 | Hold F or left click             | Fire bolts that strike the first opponent in their path |
-| Space                            | Dash in your movement direction and cancel knockback    |
+| Space                            | Jump over bolts and low shockwaves                      |
+| Shift                            | Dash in your movement direction and cancel knockback    |
 | Q                                | Cast your first equipped spell                          |
 | E                                | Cast your second equipped spell                         |
 | Escape                           | Pause practice or open the live match menu              |
 | M                                | Toggle the sound mix                                    |
+
+On the 28-metre platform, blue obelisks block incoming bolts and shockwaves permanently. Amber crystals lose one glowing band per bolt and shatter on the third hit. Ground spells still strike behind cover and during a jump. Use the radar diamonds to locate the nearest shelter.
+
+Press Space or tap Jump to leap. Time the apex to clear a projectile. You can dash in the air. Press Shift or tap your mobility skill within half a second of a hit to break knockback. If your dash is recharging, this consumes a separate escape charge that returns after seven seconds. Look for the gold Break prompt.
 
 Use the spell icons on touchscreens. Landscape offers the most room. The numbers and colored accents identify fighters. You aim every shot yourself. The crosshair shows your line of fire. Aim up to reach farther or down to cast closer. The violet circle shows Storm’s landing area and the cyan ring shows Nova’s reach while each is ready. The white arrow on the radar marks your position. Click the arena to capture the mouse and press Escape to release it. As health falls, incoming hits launch you farther. Lava drains health, so dash back to safety. The platform starts shrinking after 15 seconds.
 

@@ -8,6 +8,7 @@ const glyphs = new Map([
   ["lance", "M26 20A12 12 0 1 1 12 4Q7 25 26 20ZM24 3V15M18 9H30"],
 
   ["flare", "M4 23L17 6C27 -1 36 13 25 20L9 29 13 22ZM17 14A5 5 0 1 0 27 14A5 5 0 1 0 17 14"],
+  ["jump", "M5 16L16 5L27 16M5 25L16 14L27 25"],
   ["dash", "M3 9L17 15 3 28 27 15 12 5M3 16H10M20 5L31 15 19 24"],
   [
     "nova",
@@ -70,7 +71,7 @@ const element = (panel: HTMLElement, selector: string) => {
 const portrait = (hero: ReturnType<typeof heroFor>) => {
   const [primary, dodge] = hero.spells;
 
-  return `<small>${hero.title}</small><h2>${hero.name}</h2><div id="basekit">${[primary, dodge].map((s, i) => `<div>${icon(s.kind)}<div><b>${s.name}</b><kbd>${i === 0 ? "F" : "Space"}</kbd><span>${s.description}</span></div></div>`).join("")}</div>`;
+  return `<small>${hero.title}</small><h2>${hero.name}</h2><div id="basekit">${[primary, dodge].map((s, i) => `<div>${icon(s.kind)}<div><b>${s.name}</b><kbd>${i === 0 ? "F" : "Shift"}</kbd><span>${s.description}</span></div></div>`).join("")}</div>`;
 };
 
 export const selectKit = (

@@ -53,13 +53,22 @@ export const windVolume = (level: number, delay: number) => {
   }
 };
 
+const aliases = new Map([
+  ["block", "hit"],
+  ["shatter", "ko"],
+  ["jump", "dash"],
+  ["escape", "return"],
+]);
+
 const levels = new Map([
   ["flare", 0.34],
+  ["block", 0.4],
+  ["jump", 0.28],
   ["return", 1],
 ]);
 
 export const sound = (name: string, volume: number) => {
-  const clip = clips.get(name);
+  const clip = clips.get(aliases.get(name) ?? name);
 
   if (!mixer || !clip || !mixer.output.gain.value) {
     return;

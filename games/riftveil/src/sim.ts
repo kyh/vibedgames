@@ -1,3 +1,4 @@
+import { arenaRadius, cover, resolveCover, obstruction, jumpHeight, jumpTime } from "./arena.ts";
 import { spellsFor } from "./heroes.ts";
 
 type Spell = ReturnType<typeof spellsFor>[number];
@@ -46,6 +47,11 @@ export interface Fighter extends Point {
   cd: number[];
   dash: number;
   ward: number;
+  air: number;
+  jumpCd: number;
+  escapeCd: number;
+  recovery: number;
+  dashHeld: boolean;
   up: number[];
   pick: number;
 }
@@ -55,6 +61,8 @@ export interface Input {
   z?: number;
   aim?: { x: number; z: number };
   pick?: number;
+  jump?: boolean;
+  dashTap?: boolean;
   keys?: boolean[];
 }
 
@@ -62,6 +70,7 @@ interface Round {
   phase: "ready" | "draw" | "pick" | "fight" | "end";
   time: number;
   r: number;
+  coverHp: number[];
   shots: Shot[];
   marks: Mark[];
   p: Fighter[];
@@ -101,12 +110,13 @@ export const fresh: (n?: number, kits?: readonly number[]) => Game = (n = 8, kit
 
 const start: (roster: Pick<Fighter, "kit" | "up">[]) => Round = (roster) => {
   const n = roster.length;
-  const radius = n === 2 ? 6 : 9;
+  const radius = n === 2 ? 6 : 10.5;
 
   return {
     phase: "ready",
     time: 2.5,
-    r: 12,
+    r: arenaRadius,
+    coverHp: cover.map((c) => (c.crystal ? 3 : 1)),
     shots: [],
     marks: [],
     p: roster.map(({ kit, up }, i) => {
@@ -128,6 +138,11 @@ const start: (roster: Pick<Fighter, "kit" | "up">[]) => Round = (roster) => {
         cd: [0, 0, 0, 0],
         dash: 0,
         ward: 0,
+        air: 0,
+        jumpCd: 0,
+        escapeCd: 0,
+        recovery: 0,
+        dashHeld: false,
         kit,
         up,
         pick: -1,
@@ -162,6 +177,7 @@ const hit = (s: Game, i: number, x: number, z: number, d: number, force: number,
     (((1 + (100 - a.h) * 0.012) * (1 + 0.14 * b.up.filter((v) => v === 0).length)) /
       (1 + 0.21 * a.up.filter((v) => v === 2).length));
 
+  a.recovery = 0.5;
   a.vx += (x / l) * power;
   a.vz += (z / l) * power;
   a.h = Math.max(0, a.h - d);
@@ -218,6 +234,30 @@ const shouldCast = (
   return distance < spell.radius - 0.5 || danger;
 };
 
+const leapOverBolt = (s: Game, a: Fighter, i: number) => {
+  if (a.jumpCd > 0 || at(a.cd, 1) === 0) {
+    return false;
+  }
+
+  return s.shots.some((q) => {
+    if (q.i === i || q.life > 1.65 - (0.105 + 0.012 * (q.id % 4))) {
+      return false;
+    }
+
+    const dx = a.x - q.x;
+    const dz = a.z - q.z;
+
+    const time = (dx * q.vx + dz * q.vz) / (q.vx * q.vx + q.vz * q.vz);
+
+    return (
+      time > 0.18 &&
+      time < 0.32 &&
+      len(dx - time * q.vx, dz - time * q.vz) < 1.5 &&
+      obstruction(q, a, s.coverHp, 0.14) < 0
+    );
+  });
+};
+
 export const ai = (s: Game, i = 1) => {
   const target = closest(s, i);
 
@@ -231,6 +271,7 @@ export const ai = (s: Game, i = 1) => {
   const z = b.z - a.z;
   const l = len(x, z) || 1;
   const edge = len(a.x, a.z) > s.r - 2;
+  const barrier = obstruction(a, b, s.coverHp, 0.4);
   const side = Math.sin(s.t * 1.9 + i * 2) > 0.25 ? 1 : -1;
   const attack = s.time < 59 - (i % 4) * 0.3;
   const ranged = s.time < 57 && Math.cos(s.t * 1.1 + i * 1.7) > 0.87;
@@ -243,11 +284,16 @@ export const ai = (s: Game, i = 1) => {
   const lead = ranged && rangedReady ? 0.24 : Math.min(0.28, l / 34);
   const near = s.shots.some((q) => q.i !== i && len(q.x - a.x, q.z - a.z) < 3);
 
+  const blocked = barrier >= 0 && !at(cover, barrier).crystal;
+  const pursuit = l > 6 ? 1 : -0.45;
+  const advance = blocked ? 0.25 : pursuit;
+
   return {
-    x: edge ? -a.x : (x / l) * (l > 6 ? 1 : -0.45) + (z / l) * side,
-    z: edge ? -a.z : (z / l) * (l > 6 ? 1 : -0.45) - (x / l) * side,
+    jump: leapOverBolt(s, a, i),
+    x: edge ? -a.x : (x / l) * advance + (z / l) * side,
+    z: edge ? -a.z : (z / l) * advance - (x / l) * side,
     keys: [
-      attack && Math.sin(s.t * 2.6 + i * 5) > 0.42,
+      attack && !blocked && Math.sin(s.t * 2.6 + i * 5) > 0.42,
       edge || (near && Math.sin(s.t * 5) > 0.5),
       attack && shouldCast(spells[2], a, l, near, edge, ranged),
       attack && shouldCast(spells[3], a, l, near, edge, ranged),
@@ -303,13 +349,18 @@ export const step = (s: Game, inputs: Input[], dt = 1 / 60) => {
     return;
   }
 
-  s.r = Math.max(0.01, 12 - Math.max(0, 45 - s.time) * 0.31);
+  s.r = Math.max(0.01, arenaRadius - Math.max(0, 45 - s.time) * 0.36);
   const alive = s.p.map((a) => a.h > 0);
   const { moves, casts } = prepare(s, alive, inputs, dt);
   const shields = cast(s, alive, casts, inputs);
   reflect(s, shields);
   movePlayers(s, alive, moves, dt);
   separate(s, alive);
+
+  for (const a of s.p) {
+    resolveCover(a, s.coverHp);
+  }
+
   projectiles(s, alive, dt);
   results(s, alive);
 };
@@ -341,13 +392,15 @@ const dodge = (a: Fighter, spell: Spell, move: Point) => {
 
   if (duration !== undefined) {
     const backward = spell.kind === "recoil";
-    const useMove = !backward && (move.x !== 0 || move.z !== 0);
+    const magnitude = len(move.x, move.z);
+    const useMove = !backward && magnitude > 0;
     const sign = backward ? -1 : 1;
+    a.recovery = 0;
     a.dash = duration;
     a.vx = 0;
     a.vz = 0;
-    a.dx = useMove ? move.x : a.fx * sign;
-    a.dz = useMove ? move.z : a.fz * sign;
+    a.dx = useMove ? move.x / magnitude : a.fx * sign;
+    a.dz = useMove ? move.z / magnitude : a.fz * sign;
 
     return true;
   }
@@ -390,8 +443,26 @@ const prepareBody = (a: Fighter, u: Input, dt: number) => {
   a.dash = Math.max(0, a.dash - dt);
   a.ward = Math.max(0, a.ward - dt);
 
+  a.air = Math.max(0, a.air - dt);
+  a.jumpCd = Math.max(0, a.jumpCd - dt);
+  a.escapeCd = Math.max(0, a.escapeCd - dt);
+  a.recovery = Math.max(0, a.recovery - dt);
+  const pressed = u.keys?.[1] === true && (!a.dashHeld || u.dashTap === true);
+  a.dashHeld = u.keys?.[1] === true;
+
   if (a.dash > 0) {
     return { move };
+  }
+
+  if (pressed && a.recovery > 0 && at(a.cd, 1) > 0 && a.escapeCd === 0) {
+    a.escapeCd = 7;
+
+    return { move, spell: spellsFor(a.kit)[1], escape: true };
+  }
+
+  if (u.jump === true && a.jumpCd === 0) {
+    a.air = jumpTime;
+    a.jumpCd = 1.25;
   }
 
   const slot = [1, 2, 3, 0].find((k) => a.cd[k] === 0 && u.keys?.[k] === true);
@@ -418,7 +489,17 @@ const prepare = (s: Game, alive: boolean[], inputs: Input[], dt: number) => {
 
     const a = at(s.p, i);
     const u = inputs[i] ?? {};
-    const { move, spell } = prepareBody(a, u, dt);
+    const previousAir = a.air;
+    const { move, spell, escape } = prepareBody(a, u, dt);
+
+    if (a.air > previousAir) {
+      event(s, "jump", a, i);
+    }
+
+    if (escape === true) {
+      event(s, "escape", a, i);
+    }
+
     moves[i] = move;
 
     if (!spell) {
@@ -490,7 +571,13 @@ const repel = (s: Game, i: number, spell: Spell, alive: boolean[]) => {
   const [damage, force] = repelStats.get(spell.kind) ?? [14, 24];
 
   for (const [j, p] of s.p.entries()) {
-    if (j !== i && alive[j] === true && len(p.x - a.x, p.z - a.z) < spell.radius) {
+    if (
+      j !== i &&
+      alive[j] === true &&
+      jumpHeight(p.air) < 0.85 &&
+      len(p.x - a.x, p.z - a.z) < spell.radius &&
+      obstruction(a, p, s.coverHp) < 0
+    ) {
       hit(s, j, p.x - a.x, p.z - a.z, damage, force, i);
     }
   }
@@ -534,7 +621,7 @@ const reflect = (s: Game, shields: Map<number, Spell>) => {
       const p = at(s.p, j);
       const dist = len(q.x - p.x, q.z - p.z);
 
-      if (j !== q.i && dist < spell.radius && dist < d) {
+      if (j !== q.i && dist < spell.radius && dist < d && obstruction(q, p, s.coverHp) < 0) {
         i = j;
         d = dist;
       }
@@ -572,7 +659,7 @@ const moveBody = (a: Fighter, { x, z }: Point, dt: number) => {
   a.vz *= 0.923;
 };
 
-export const predictMotion = (a: Fighter, input: Input, dt: number) => {
+export const predictMotion = (a: Fighter, input: Input, dt: number, health: readonly number[]) => {
   faceAim(a, input.aim);
   const { move, spell } = prepareBody(a, input, dt);
 
@@ -581,6 +668,7 @@ export const predictMotion = (a: Fighter, input: Input, dt: number) => {
   }
 
   moveBody(a, move, dt);
+  resolveCover(a, health);
 };
 
 const movePlayers = (s: Game, alive: boolean[], moves: Point[], dt: number) => {
@@ -591,6 +679,7 @@ const movePlayers = (s: Game, alive: boolean[], moves: Point[], dt: number) => {
 
     const a = at(s.p, i);
     moveBody(a, at(moves, i), dt);
+    resolveCover(a, s.coverHp);
 
     if (len(a.x, a.z) > s.r && !a.dash && !a.ward) {
       a.h = Math.max(0, a.h - dt * (s.time <= 0 ? 55 : 14));
@@ -650,6 +739,24 @@ const detonate = (s: Game, q: Mark, alive: boolean[]) => {
 
 const projectiles = (s: Game, alive: boolean[], dt: number) => {
   s.shots = s.shots.filter((q) => {
+    const block = obstruction(q, { x: q.x + q.vx * dt, z: q.z + q.vz * dt }, s.coverHp, 0.14);
+
+    if (block >= 0) {
+      const c = at(cover, block);
+
+      if (c.crystal) {
+        s.coverHp[block] = at(s.coverHp, block) - 1;
+      }
+
+      if (at(s.coverHp, block) > 0) {
+        event(s, "block", q, q.i);
+      } else {
+        event(s, "shatter", c, q.i);
+      }
+
+      return false;
+    }
+
     q.x += q.vx * dt;
     q.z += q.vz * dt;
     q.life -= dt;
@@ -659,7 +766,7 @@ const projectiles = (s: Game, alive: boolean[], dt: number) => {
         continue;
       }
 
-      if (len(a.x - q.x, a.z - q.z) < flareRadius && !a.dash) {
+      if (len(a.x - q.x, a.z - q.z) < flareRadius && !a.dash && jumpHeight(a.air) < 1.12) {
         const [damage, force] = boltStats.get(q.kind ?? "flare") ?? [9, 11];
         hit(s, j, q.vx, q.vz, damage, force, q.i);
 

@@ -1,8 +1,9 @@
+import { cover } from "./arena.ts";
+import { predictMotion, ai, at, fresh, step } from "./sim.ts";
 import { heroes, kitCount, spellsFor } from "./heroes.ts";
-import { worldPacket, snapshot } from "./wire.ts";
+import { worldPacket, snapshot, latchInput } from "./wire.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ai, at, fresh, step } from "./sim.ts";
 
 const dash = { keys: [false, true] };
 const nova = { keys: [false, false, true] };
@@ -45,7 +46,7 @@ test("damage increases launch, dash cancels knockback and rescues", () => {
   at(s.p, 1).h = 30;
   step(s, [nova, nova]);
   assert.ok(-at(s.p, 1).vz > at(s.p, 0).vz);
-  at(s.p, 1).z = -13;
+  at(s.p, 1).z = -s.r - 1;
   step(s, []);
   assert.ok(at(s.p, 1).h < 16);
   step(s, [{}, { ...dash, z: 1 }]);
@@ -54,7 +55,7 @@ test("damage increases launch, dash cancels knockback and rescues", () => {
     step(s, []);
   }
 
-  assert.ok(at(s.p, 1).z > -12);
+  assert.ok(at(s.p, 1).z > -s.r);
   assert.equal(at(s.p, 1).vz, 0);
 });
 
@@ -168,7 +169,7 @@ test("live fighters hold their aim when foes cross or leave, spectators follow a
   s.time = 60;
   const player = at(s.p, 0);
   const foe = at(s.p, 4);
-  step(s, [{ aim: { x: 6, z: 9 } }]);
+  step(s, [{ aim: { x: 6, z: player.z } }]);
   assert.equal(player.fx, 1);
   assert.equal(player.fz, 0);
   foe.x = 2;
@@ -445,4 +446,221 @@ test("all six fighters can fire with every loadout and share it over the relay",
   }
 
   assert.equal(kits.size, 18);
+});
+
+const behindCover = (index: number) => {
+  const s = duel();
+  const c = at(cover, index);
+  Object.assign(at(s.p, 0), { x: c.x, z: c.z + 2 });
+  Object.assign(at(s.p, 1), { x: c.x, z: c.z - 2 });
+
+  return s;
+};
+
+test("each bolt chips amber, only the next bolt gets through, stone remains", () => {
+  for (const i of [0, 1]) {
+    const s = behindCover(i);
+    const target = at(s.p, 1);
+
+    for (let n = 1; n <= 4; n += 1) {
+      at(s.p, 0).cd[0] = 0;
+      step(s, [{ keys: [true], aim: { x: target.x, z: target.z } }]);
+
+      for (let j = 0; j < 16; j += 1) {
+        step(s, []);
+      }
+
+      assert.equal(s.coverHp[i], i === 0 ? 1 : Math.max(0, 3 - n));
+      assert.equal(target.h < 100, i === 1 && n === 4);
+
+      if (n === 3 && i === 1) {
+        assert.ok(s.events.some((e) => e.k === "shatter"));
+      }
+    }
+  }
+});
+
+test("pillars occlude nova but aimed ground strikes reach behind them", () => {
+  const s = behindCover(0);
+  const target = at(s.p, 1);
+  step(s, [nova]);
+  assert.equal(target.h, 100);
+  step(s, [{ keys: [false, false, false, true], aim: { x: target.x, z: target.z } }]);
+
+  for (let i = 0; i < 55; i += 1) {
+    step(s, []);
+  }
+
+  assert.ok(target.h < 100);
+});
+
+test("predicted and authoritative dashes stop at solid cover and pass through debris", () => {
+  for (const broken of [false, true]) {
+    const s = behindCover(1);
+    const c = at(cover, 1);
+
+    if (broken) {
+      s.coverHp[1] = 0;
+    }
+
+    at(s.p, 1).x = -5;
+    const body = at(s.p, 0);
+    const predicted = structuredClone(body);
+
+    for (let j = 0; j < 12; j += 1) {
+      const input = j === 0 ? { ...dash, z: -1 } : {};
+      step(s, [input]);
+      predictMotion(predicted, input, 1 / 60, s.coverHp);
+      assert.equal(body.z, predicted.z);
+    }
+
+    assert.equal(body.z < c.z, broken);
+  }
+});
+
+test("jump dodges bolts and shockwaves at height and leaves the fighter vulnerable after landing", () => {
+  const s = duel();
+  const a = at(s.p, 0);
+  step(s, [{ jump: true }]);
+
+  for (let j = 0; j < 15; j += 1) {
+    step(s, []);
+  }
+
+  step(s, [{}, { keys: [true] }]);
+  step(s, [{}, nova]);
+
+  for (let j = 0; j < 24; j += 1) {
+    step(s, []);
+  }
+
+  assert.equal(a.h, 100);
+  assert.equal(a.air, 0);
+  at(s.p, 1).cd[2] = 0;
+  step(s, [{ jump: true }, nova]);
+  assert.ok(a.h < 100);
+});
+
+test("escape requires a fresh press within half a second and preserves the normal dash cooldown", () => {
+  for (const delay of [0, 31]) {
+    const s = duel();
+    const a = at(s.p, 1);
+    a.cd[1] = 3;
+    step(s, [nova, dash]);
+    step(s, [{}, dash]);
+    assert.equal(a.escapeCd, 0);
+
+    for (let j = 0; j <= delay; j += 1) {
+      step(s, []);
+    }
+
+    step(s, [{}, { ...dash, z: 1 }]);
+    assert.equal(a.escapeCd, delay === 0 ? 7 : 0);
+    assert.ok(at(a.cd, 1) > 2);
+
+    if (!delay) {
+      assert.equal(a.vz, 0);
+      assert.equal(a.recovery, 0);
+
+      for (let j = 0; j < 16; j += 1) {
+        step(s, []);
+      }
+
+      a.recovery = 0.5;
+      step(s, [{}, dash]);
+      assert.equal(a.dash, 0);
+    }
+  }
+});
+
+test("a slight analog tilt gives a full escape dash", () => {
+  const s = duel();
+  const a = at(s.p, 0);
+  a.recovery = 0.5;
+  a.cd[1] = 2;
+  step(s, [{ ...dash, x: 9 / 55 }]);
+
+  for (let i = 0; i < 10; i += 1) {
+    step(s, []);
+  }
+
+  assert.ok(a.x > 4.8);
+});
+
+test("a bot can anticipate a direct shot while dash recharges", () => {
+  const s = duel();
+  const a = at(s.p, 0);
+  a.z = 4;
+  at(s.p, 1).z = -4;
+  a.cd[1] = 2;
+  step(s, [{}, { keys: [true], aim: { x: 0, z: 4 } }]);
+
+  for (let i = 0; i < 30; i += 1) {
+    step(s, [{ jump: ai(s, 0).jump === true }]);
+  }
+
+  assert.ok(a.jumpCd > 0);
+  assert.equal(a.h, 100);
+});
+
+test("batched guest taps survive release before the next host tick", () => {
+  const s = duel();
+  const a = at(s.p, 0);
+  const release = { keys: [false, false, false, false], jump: false, x: 0 };
+  a.cd[1] = 2;
+  a.recovery = 0.4;
+  step(s, [latchInput({ ...dash, x: 0.2 }, release)]);
+  assert.equal(a.escapeCd, 7);
+  assert.equal(a.dx, 1);
+  step(s, [release, latchInput({ jump: true }, release)]);
+  assert.ok(at(s.p, 1).air > 0);
+  assert.equal(a.dashHeld, false);
+});
+
+test("bots on either side wait to perceive an incoming bolt before jumping", () => {
+  for (const i of [0, 1]) {
+    const s = duel();
+    const bot = at(s.p, i);
+    const shooter = at(s.p, 1 - i);
+    bot.z = 4;
+    bot.cd[1] = 2;
+    shooter.z = -4;
+    const fire = { keys: [true], aim: { x: 0, z: 4 } };
+    step(s, i ? [fire] : [{}, fire]);
+    assert.equal(ai(s, i).jump, false);
+
+    for (let j = 0; j < 8; j += 1) {
+      step(s, []);
+    }
+
+    assert.equal(ai(s, i).jump, true);
+  }
+});
+
+test("a fresh dash press between samples escapes while a held dash does not", () => {
+  for (const input of [
+    dash,
+    latchInput({ keys: [false, false] }, dash),
+    { ...dash, dashTap: true },
+  ]) {
+    const s = duel();
+    const a = at(s.p, 0);
+    a.cd[1] = 2;
+    step(s, [dash, nova]);
+    step(s, [input]);
+    assert.equal(a.escapeCd, input === dash ? 0 : 7);
+  }
+});
+
+test("a second dash tap takes the new direction in a batched guest update", () => {
+  const first = latchInput({ ...dash, x: -1 }, { keys: [false, false], x: 0 });
+  const next = latchInput(first, { ...dash, dashTap: true, x: 1 });
+  const s = duel();
+  const a = at(s.p, 0);
+  a.cd[1] = 2;
+  a.recovery = 0.4;
+  a.dashHeld = true;
+  step(s, [next]);
+  assert.equal(a.escapeCd, 7);
+  assert.equal(a.dx, 1);
 });

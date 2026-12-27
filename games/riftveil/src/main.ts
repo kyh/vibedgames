@@ -1,3 +1,4 @@
+import { arenaRadius, cover } from "./arena.ts";
 import { selectKit, icon } from "./select.ts";
 import { spellsFor, heroFor, kitCount } from "./heroes.ts";
 import { z as schema } from "zod";
@@ -5,7 +6,7 @@ import { aimAt, bindAim, freePointer, lookKeys, resetSight, sight } from "./aim.
 import { enableAudio, sound, windVolume } from "./audio.ts";
 import type { JsonValue } from "@vibedgames/multiplayer";
 import { GuestMotion } from "./prediction.ts";
-import { worldPacket, inputPacket, snapshot } from "./wire.ts";
+import { worldPacket, inputPacket, snapshot, latchInput } from "./wire.ts";
 import type { Game, Input } from "./sim.ts";
 import { MultiplayerClient, FixedRate, Interpolator, lerp } from "@vibedgames/multiplayer";
 import { attachDomGamepad } from "@vibedgames/gamepad/dom";
@@ -158,7 +159,15 @@ const guest = new GuestMotion();
 
 const remote = new Map<
   string,
-  { input: Input; stamp: number; serial: number; sent: number; ack: number | null; elapsed: number }
+  {
+    input: Input;
+    pending: Input | undefined;
+    stamp: number;
+    serial: number;
+    sent: number;
+    ack: number | null;
+    elapsed: number;
+  }
 >();
 
 let seats: string[] = [];
@@ -239,7 +248,7 @@ const home = () => {
 const help = () => {
   panelText(
     "Eight-player arena",
-    `<p>Last fighter standing wins the round. Win three rounds to take the match. Knock rivals into lava. Lower health means longer launches. Dash back to safety before the ring closes.</p><p><strong>WASD</strong> to move. Move the mouse or use arrows to aim. Look up to reach farther, down to aim closer. Hold right click for precision. Click the arena to capture the mouse, Esc to release.</p><p><strong>Click / F</strong> · Hold to fire<br><strong>Space</strong> · Evade in your movement direction<br><strong>Q / E</strong> · Your two chosen spells. Ground rings show the reach of ready spells.</p><p>Drag left side to move, right side to aim. Tap icons to cast. Pick an upgrade after each round.</p>${button(
+    `<p>Last fighter standing wins the round. Win three rounds to take the match. Knock rivals into lava. Lower health means longer launches. Blue pillars block fire. Amber crystals break in three hits. Aim ground spells behind cover.</p><p><strong>WASD</strong> to move. Move the mouse or use arrows to aim. Look up to reach farther, down to aim closer. Hold right click for precision. Click the arena to capture the mouse, Esc to release.</p><p><strong>Click / F</strong> · Hold to fire<br><strong>Space</strong> · Jump over bolts and shockwaves<br><strong>Shift</strong> · Dash in your movement direction. Tap within 0.5s of a hit to escape even while recharging, once every 7s.<br><strong>Q / E</strong> · Your two chosen spells. Ground rings show the reach of ready spells.</p><p>Drag left side to move, right side to aim. Tap icons to cast. Pick an upgrade after each round.</p>${button(
       "close",
       "Back",
     )}`,
@@ -383,9 +392,13 @@ const recordInput = (from: string, data: JsonValue) => {
 
   if (seats.includes(from) && packet.success && packet.data.serial === serial) {
     const { t, ...input } = packet.data;
+    const last = remote.get(from);
+    const stamp = performance.now();
+    const prior = last?.serial === serial && stamp - last.stamp < 550 ? last.pending : undefined;
     remote.set(from, {
-      input,
-      stamp: performance.now(),
+      pending: latchInput(prior, input),
+      input: { ...input, dashTap: false },
+      stamp,
       serial,
       sent: t,
       ack: remote.get(from)?.ack ?? null,
@@ -414,7 +427,7 @@ const connect = async (id: string) => {
   net = new MultiplayerClient({
     host: "https://party.vibedgames.com",
     party: "vg-server",
-    room: `riftveil-heroes-v2-${id}`,
+    room: `riftveil-heroes-v3-${id}`,
     maxPlayers: 8,
     fallbackMs: 7500,
     onEvent: (type, data, from) => {
@@ -591,13 +604,21 @@ const syncMatch = (
       client.sendEvent("world", world, { except: playerId });
     }
   } else if (!client.isHost && playing) {
-    if (rate.due(dt * 1000)) {
+    const send = rate.due(dt * 1000);
+
+    if (send) {
       client.sendToHost("input", { ...input, serial, t: client.serverNow() - dt * 1000 });
       taps = {};
     }
 
     const quiet = performance.now() - lastPacket > 550;
-    state = guest.advance(interp.sample() ?? state, me, quiet ? {} : input, dt, client.serverNow());
+    state = guest.advance(
+      interp.sample() ?? state,
+      me,
+      quiet ? {} : { ...input, dashTap: send && input.dashTap === true },
+      dt,
+      client.serverNow(),
+    );
 
     if (performance.now() - lastPacket > 4000) {
       waiting("Waiting for host…");
@@ -620,7 +641,7 @@ const showPause = () => {
   touch = {};
   panelText(
     online ? "Match continues online" : "Paused",
-    `<p>WASD to move · Mouse to aim · Hold F to fire<br>Space to evade · Q and E cast your selected spells</p>${button(
+    `<p>WASD to move · Mouse to aim · Hold F to fire<br>Space to jump · Shift to dash or break a hit · Q and E cast your selected spells</p>${button(
       "resume",
       "Resume",
       "primary",
@@ -649,7 +670,7 @@ click("#pause", pauseGame);
 let keys: Record<string, boolean> = {};
 let taps: Record<string, boolean> = {};
 let touch: Record<string, boolean> = {};
-const codes = ["KeyF", "Space", "KeyQ", "KeyE"];
+const codes = ["KeyF", "ShiftLeft", "KeyQ", "KeyE"];
 
 const buttons: HTMLElement[] = [];
 
@@ -659,10 +680,18 @@ const equip = (loadout: number) => {
   touch = {};
   taps = {};
 
-  const timers = spellsFor(loadout).map((spell, i) => {
+  const timers = [
+    ...spellsFor(loadout),
+    {
+      kind: "jump",
+      name: "Jump",
+      description: "Leap over bolts and shockwaves",
+      color: 0x9b_ff_dc,
+    },
+  ].map((spell, i) => {
     const b = document.createElement("button");
     b.style.color = `#${spell.color.toString(16).padStart(6, "0")}`;
-    b.innerHTML = `<span>${at(["F / LMB", "Space", "Q", "E"], i)}</span>${icon(spell.kind)}${spell.name}<u></u>`;
+    b.innerHTML = `<span>${at(["F / LMB", "Shift", "Q", "E", "Space"], i)}</span>${icon(spell.kind)}${spell.name}<u></u>`;
     b.title = spell.description;
     b.addEventListener("pointerdown", (e) => {
       b.setPointerCapture(e.pointerId);
@@ -700,6 +729,15 @@ window.addEventListener("keydown", (e) => {
   }
 
   keys[e.code] = true;
+
+  if (e.code === "Space") {
+    taps[4] = true;
+  }
+
+  if (e.code === "ShiftRight") {
+    taps[1] = true;
+  }
+
   taps[codes.indexOf(e.code)] = true;
 
   if (e.code === "Escape" && !playing) {
@@ -770,8 +808,11 @@ const controls: (dt: number) => Input = (dt) => {
     z: x * Math.sin(yaw) + z * Math.cos(yaw),
     pick,
     aim: aimAt(at(state.p, me)),
+    jump: taps[4] === true,
+    dashTap: taps[1] === true,
     keys: codes.map(
       (k, i) =>
+        (i === 1 && keys.ShiftRight === true) ||
         keys[k] === true ||
         touch[i] === true ||
         taps[i] === true ||
@@ -919,16 +960,31 @@ const dots = Array.from({ length: 8 }, () => {
   return dot;
 });
 
+const obstacles = cover.map((c) => {
+  const mark = document.createElement("div");
+  mark.className = c.crystal ? "crystal" : "pillar";
+  $("#radar").prepend(mark);
+
+  return mark;
+});
+
 const radar = (s: Game, colors: string[]) => {
   const { yaw } = sight;
-  $("#safe").style.transform = `scale(${s.r / 12})`;
+  $("#safe").style.transform = `scale(${s.r / arenaRadius})`;
+
+  for (const [i, c] of cover.entries()) {
+    const mark = at(obstacles, i);
+    mark.hidden = s.coverHp[i] === 0;
+    mark.style.left = `${String(50 + ((c.x * Math.cos(yaw) + c.z * Math.sin(yaw)) * 46) / arenaRadius)}%`;
+    mark.style.top = `${String(50 + ((c.z * Math.cos(yaw) - c.x * Math.sin(yaw)) * 46) / arenaRadius)}%`;
+  }
 
   for (const [i, a] of s.p.entries()) {
     const dot = at(dots, i);
     dot.hidden = a.h <= 0;
     dot.classList.toggle("self", i === me);
     dot.style.color = at(colors, i);
-    const scale = 46 / Math.max(12, Math.hypot(a.x, a.z));
+    const scale = 46 / Math.max(arenaRadius, Math.hypot(a.x, a.z));
     dot.style.left = `${50 + (a.x * Math.cos(yaw) + a.z * Math.sin(yaw)) * scale}%`;
     dot.style.top = `${50 + (a.z * Math.cos(yaw) - a.x * Math.sin(yaw)) * scale}%`;
   }
@@ -991,8 +1047,35 @@ const ui = () => {
   $("#notice").textContent = notice(s);
   $("#danger").textContent = danger(a.h, a.target, out);
 
+  mobilityHud(s, a);
+};
+
+const mobilityHud = (s: Game, a: Game["p"][number]) => {
+  const escape =
+    a.recovery > 0 && (a.escapeCd === 0 || at(a.cd, 1) === 0) && a.h > 0 && s.phase === "fight";
+
+  $("#escape").hidden = !escape;
+
+  if (escape) {
+    const [, { name }] = spellsFor(a.kit);
+    $("#escape").textContent = matchMedia("(pointer: coarse)").matches
+      ? `Tap ${name} to escape`
+      : `Shift · ${name} to escape`;
+  }
+
+  $("#reserve").hidden = a.h <= 0;
+  $("#reserve").textContent =
+    a.escapeCd > 0 ? `Escape  ${a.escapeCd.toFixed(1)}s` : "◆ Escape ready";
+
   for (const [i, node] of buttons.entries()) {
-    const time = at(a.cd, i);
+    node.parentElement?.classList.toggle("escape", escape && i === 1);
+    const time = i === 4 ? a.jumpCd : at(a.cd, i);
+
+    if (i === 1 && escape) {
+      node.textContent = "";
+      continue;
+    }
+
     node.textContent = time > 0 ? time.toFixed(1) : "";
   }
 };
@@ -1021,7 +1104,10 @@ const inputFor = (i: number, u: Input, t: number) => {
   packet.elapsed += 1000 / 60;
   packet.ack = packet.sent + packet.elapsed;
 
-  return packet.input;
+  const next = packet.pending ?? packet.input;
+  packet.pending = undefined;
+
+  return next;
 };
 
 const tick = () => {
@@ -1055,6 +1141,7 @@ const tick = () => {
         state,
         state.p.map((_, i) => inputFor(i, u, t)),
       );
+      u.dashTap = false;
       acc -= 1 / 60;
       taps = {};
     }

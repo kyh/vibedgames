@@ -1,6 +1,7 @@
+import { cover } from "./arena.ts";
 import { kitCount } from "./heroes.ts";
 import { z } from "zod";
-import type { Game } from "./sim.ts";
+import type { Game, Input } from "./sim.ts";
 
 const seat = z.int().min(0).max(7);
 const point = { x: z.number(), z: z.number() };
@@ -23,6 +24,11 @@ const fighter = z.object({
   cd: z.array(z.number()).length(4),
   dash: z.number(),
   ward: z.number(),
+  air: z.number(),
+  jumpCd: z.number(),
+  escapeCd: z.number(),
+  recovery: z.number(),
+  dashHeld: z.boolean(),
   up: z.array(z.int().min(0).max(2)).max(16),
   pick: z.int(),
 });
@@ -36,6 +42,7 @@ export const worldPacket = z.object({
     phase: z.enum(["ready", "draw", "pick", "fight", "end"]),
     time: z.number(),
     r: z.number(),
+    coverHp: z.array(z.int().min(0).max(3)).length(cover.length),
     shots: z.array(z.object({ ...mark, ...velocity, kind: z.string().optional() })),
     marks: z.array(
       z.object({
@@ -71,6 +78,8 @@ export const inputPacket = z.object({
   serial: z.int(),
   x: z.number().optional(),
   z: z.number().optional(),
+  jump: z.boolean().optional(),
+  dashTap: z.boolean().optional(),
   keys: z.array(z.boolean()).length(4).optional(),
   aim: z.object({ x: aimAxis, z: aimAxis }).optional(),
   pick: z.int().min(-1).max(2).optional(),
@@ -86,6 +95,7 @@ const velocityOf = (value: { vx: number; vz: number }) => ({
 
 export const snapshot = (s: Game) => ({
   ...s,
+  coverHp: [...s.coverHp],
   time: round(s.time),
   r: round(s.r),
   t: round(s.t),
@@ -95,6 +105,10 @@ export const snapshot = (s: Game) => ({
     ...velocityOf(a),
     h: round(a.h),
     cd: a.cd.map(round),
+    air: round(a.air),
+    jumpCd: round(a.jumpCd),
+    recovery: round(a.recovery),
+    escapeCd: round(a.escapeCd),
     dash: round(a.dash),
     ward: round(a.ward),
     dx: round(a.dx),
@@ -106,3 +120,24 @@ export const snapshot = (s: Game) => ({
   shots: s.shots.map((q) => ({ ...q, ...position(q), ...velocityOf(q), life: round(q.life) })),
   marks: s.marks.map((q) => ({ ...q, ...position(q), life: round(q.life) })),
 });
+
+export const latchInput = (previous: Input | undefined, current: Input) => {
+  if (!previous) {
+    return current;
+  }
+
+  const dash = previous.keys?.[1] === true && current.dashTap !== true;
+
+  return {
+    ...current,
+    x: dash ? previous.x : current.x,
+    z: dash ? previous.z : current.z,
+    aim: dash ? previous.aim : current.aim,
+    dashTap:
+      previous.dashTap === true ||
+      current.dashTap === true ||
+      (!dash && current.keys?.[1] === true),
+    jump: previous.jump === true || current.jump === true,
+    keys: [0, 1, 2, 3].map((i) => previous.keys?.[i] === true || current.keys?.[i] === true),
+  };
+};

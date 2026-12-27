@@ -28,15 +28,20 @@ export const legSolver = (thigh: T.Object3D, shin: T.Object3D, boot: T.Object3D,
     cast: number,
     dash: number,
     recovery?: { rest: number; support: number },
+    flight = 0,
+    settle = 0,
   ) => {
     shin.position.set(0, -length, 0);
     boot.position.set(0, -length, 0);
     const u = (cycle + (d === 1 ? 0 : 0.5) + duty * 0.5) % 1;
     const swing = max(0, (u - duty) / (1 - duty));
-    const flight = sin(PI * swing);
+    const swingHeight = sin(PI * swing);
     const sweep = distance * (duty * 0.5 - u + swing * swing * (3 - 2 * swing));
-    let lift = flight * flight * (0.076 + 0.162 * speed) * (1 + 0.49 * cos(PI * swing)) * speed;
-    let pitch = flight * flight * (0.14 + 0.35 * cos(PI * swing)) * speed;
+
+    let lift =
+      swingHeight * swingHeight * (0.076 + 0.162 * speed) * (1 + 0.49 * cos(PI * swing)) * speed;
+
+    let pitch = swingHeight * swingHeight * (0.14 + 0.35 * cos(PI * swing)) * speed;
     const stance = d * (0.083 + 0.082 * cast);
     let x = stance + sweep * lateral;
     let z = sweep * forward - d * (0.129 * (1 - speed) + 0.27 * dash);
@@ -74,7 +79,12 @@ export const legSolver = (thigh: T.Object3D, shin: T.Object3D, boot: T.Object3D,
       previousPitch = pitch;
     }
 
-    const outward = 0.16 * d + 0.38 * lateral;
+    const tuck = flight ** 1.35;
+    lift = T.MathUtils.lerp(lift, d > 0 ? 0.53 : 0.22, tuck);
+    x = T.MathUtils.lerp(x, d * (d > 0 ? 0.325 : 0.215), flight) + d * 0.11 * settle;
+    z = T.MathUtils.lerp(z, d > 0 ? 0.07 : -0.42, flight);
+    pitch += flight * 0.72;
+    const outward = d * (0.16 + 0.49 * tuck + 0.25 * settle) + 0.38 * lateral;
     segment.set(x, 0.109 + lift - height, z);
     const reach = min(length * 2 - 0.0001, segment.length());
     segment.normalize();

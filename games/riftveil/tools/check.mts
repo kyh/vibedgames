@@ -168,6 +168,19 @@ const tournament = async (browser: Browser, host: Page) => {
     [0, 1, 2, 3, 4, 5, 6, 7],
   );
   console.log("Live seats", slots);
+  const [guest] = guests;
+  assert.ok(guest);
+  const seat = await guest.evaluate(() => window.__GAME_DIAGNOSTICS__.me);
+  await guest.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.phase === "fight");
+  await guest.keyboard.press("Space");
+  await host.waitForFunction(
+    (index) =>
+      window.__GAME_DIAGNOSTICS__.state.events.some((e) => e.i === index && e.k === "jump"),
+    seat,
+    { timeout: 30_000 },
+  );
+  console.log("Host confirmed jump from seat", seat);
+
   await Promise.all(
     guests.map(async (page) => {
       await page.keyboard.down("s");

@@ -2,7 +2,13 @@
 
 ## Automated combat
 
-All 22 tests passed, covering the nine fighter kits and their different cooldowns and effects. The simulation tests cover manual aim, misses, stationary dash, ground targeting and spectator handoff. They cover simultaneous dash priority, reflection, knockback and recovery, round and match progression, draw replay, eight independent seats, multi-target Nova, all possible winners, bot leading and upgrade persistence. A reviewer also ran a 17-round progression and verified bystander interception.
+All 34 simulation tests and four motion tests passed. They cover the 18 fighter kits and their different cooldowns and effects. The simulation tests cover manual aim, misses, stationary dash, ground targeting and spectator handoff. They cover simultaneous dash priority, reflection, knockback and recovery, round and match progression, draw replay, eight independent seats, multi-target Nova, all possible winners, bot leading and upgrade persistence. A reviewer also ran a 17-round progression and verified bystander interception.
+
+## Cover and mobility
+
+Regression tests check permanent cover, three-hit crystals, aimed strikes behind cover, dash prediction through debris, airborne dodges, landing vulnerability and bot reactions. They also check short analog inputs and guest escape taps when a press and release arrive together. A held key cannot spend the reserve charge until the player releases and presses again.
+
+Chromium checks exercised Space and Shift in practice and touch buttons in portrait and landscape emulation. Controlled combat frames showed the view behind a pillar, jump phases, crystal damage, shattering and the escape prompt.
 
 ## Manual aim and selection
 
