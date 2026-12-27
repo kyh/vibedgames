@@ -98,49 +98,81 @@ const ribbon = (course: readonly Spot[], wide: (k: number) => number) => {
   return `${lineThrough([...left, ...right.toReversed()])}Z`;
 };
 
-const leaf = (from: Spot, turn: number, size: number) => {
+const LEAVES = {
+  gunner: { at: 0.45, long: 1.2, one: 0.24, other: -0.24 },
+  miner: { at: 0.62, long: 0.95, one: 0.62, other: -0.62 },
+  raider: { at: 0.72, long: 1.15, one: 0.85, other: 0.1 },
+} satisfies Record<Path, { at: number; long: number; one: number; other: number }>;
+
+const leaf = (path: Path, from: Spot, turn: number, span: number) => {
+  const { at: belly, long, one, other } = LEAVES[path];
+  const size = span * long;
   const tip = { x: from.x + Math.cos(turn) * size, y: from.y + Math.sin(turn) * size };
 
   const side = (by: number) => ({
-    x: from.x + Math.cos(turn + by) * size * 0.6,
-    y: from.y + Math.sin(turn + by) * size * 0.6,
+    x: from.x + Math.cos(turn + by) * size * belly,
+    y: from.y + Math.sin(turn + by) * size * belly,
   });
 
-  const [a, b] = [side(0.62), side(-0.62)];
+  const [a, b] = [side(one), side(other)];
+
+  if (path === "miner") {
+    return `${lineThrough([from, a, tip, b])}Z`;
+  }
 
   return `M${at(from.x)} ${at(from.y)}Q${at(a.x)} ${at(a.y)} ${at(tip.x)} ${at(tip.y)}Q${at(b.x)} ${at(b.y)} ${at(from.x)} ${at(from.y)}Z`;
 };
 
-const sprig = (from: Spot, turn: number, long: number) => {
+const sprig = (path: Path, from: Spot, turn: number, long: number) => {
   const end = { x: from.x + Math.cos(turn) * long, y: from.y + Math.sin(turn) * long };
   const mid = { x: (from.x + end.x) / 2, y: (from.y + end.y) / 2 };
 
   return [
     lineThrough([from, end]),
-    leaf(end, turn, long * 0.62),
-    leaf(mid, turn + 0.95, long * 0.5),
-    leaf(mid, turn - 0.95, long * 0.5),
+    leaf(path, end, turn, long * 0.62),
+    leaf(path, mid, turn + 0.95, long * 0.5),
+    leaf(path, mid, turn - 0.95, long * 0.5),
   ].join("");
 };
 
-const leavesOn = (skill: Skill, course: readonly Spot[], box: TreeBox) => {
-  const { route, tier } = placeOf(skill);
-  const from = course[Math.floor(course.length * 0.52)];
+const CANOPY = [-0.12, -0.5, -0.9, -2.24, -2.64, -3.02, 0.3, 2.84] as const;
 
-  if (!from || tier === 1) {
+const canopy = (path: Path, end: Spot, box: TreeBox) => {
+  const room = box.flat ? 10 : Math.min(15, box.width * 0.04);
+  const out = box.flat ? 13 : 21;
+
+  return CANOPY.map((turn) =>
+    leaf(path, { x: end.x + Math.cos(turn) * out, y: end.y + Math.sin(turn) * out }, turn, room),
+  ).join("");
+};
+
+const SPRIGS = [0.36, 0.64] as const;
+
+const leavesOn = (skill: Skill, course: readonly Spot[], box: TreeBox) => {
+  const { path, route, tier } = placeOf(skill);
+  const end = course.at(-1);
+
+  if (!end || tier === 1) {
     return "";
   }
 
-  const long = box.flat ? 9 : 17;
-
-  if (tier === 2) {
-    return sprig(from, box.flat ? -Math.PI / 3 : (-Math.PI * 5) / 6, long);
+  if (tier === ROWS) {
+    return canopy(path, end, box);
   }
 
-  const inward = route < 2 ? -0.55 : Math.PI + 0.55;
-  const flatInward = route < 2 ? 0.8 : -0.8;
+  const long = box.flat ? 9 : 17;
+  const inward = route < 2 ? 1 : -1;
 
-  return tier === ROWS ? "" : sprig(from, box.flat ? flatInward : inward, long);
+  return SPRIGS.map((k, i) => {
+    const from = course[Math.round((course.length - 1) * k)] ?? end;
+    const side = tier === 2 && i === 0 ? -inward : inward;
+
+    if (box.flat) {
+      return sprig(path, from, side * 0.8, long);
+    }
+
+    return sprig(path, from, side > 0 ? -0.55 : Math.PI + 0.55, long);
+  }).join("");
 };
 
 /** Every stretch of a tree's wood, the ones nearest the ground first. */

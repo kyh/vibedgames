@@ -790,6 +790,11 @@ export const PVP_MAX_SINGLE_HIT = 90;
  *  behind it to be proud of a one-shot. */
 export const RIVAL_MAX_SINGLE_HIT = 50;
 export const PVP_HIT_IFRAME_MS = 120;
+
+/** Barrels that fire side by side can land a frame apart: light hits this close
+ *  together are one volley, and all of them count. */
+export const PVP_VOLLEY_MS = 25;
+
 export const PVP_EXPLOSION_IFRAME_MS = 300;
 
 /** After any hull/asteroid/UFO drain: bounce + immunity vs ALL contact. */

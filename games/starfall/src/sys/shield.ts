@@ -28,6 +28,7 @@ import {
   PVP_EXPLOSION_IFRAME_MS,
   PVP_HIT_IFRAME_MS,
   PVP_MAX_SINGLE_HIT,
+  PVP_VOLLEY_MS,
   RIVAL_MAX_SINGLE_HIT,
   RAM_ARM_SPEED,
   RAM_ASTEROID_CHIP,
@@ -119,6 +120,8 @@ export const TESLA_TINT = TESLA_SPEC?.tint ?? 0x00_aa_ff;
 
 /** One shooter's same-frame PvP drains against me, summed before the clamp. */
 export interface Volley {
+  /** The beams that hit. */
+  beams: Beam[];
   beamDrain: number;
   aoeDrain: number;
   anyExploding: boolean;
@@ -192,6 +195,8 @@ export class Shield {
   /** A shooter's beam can overlap my hull for several frames: brief
    *  per-SHOOTER i-frames after each volley drain (§A.2). */
   pvpIframeUntil = new Map<string, number>();
+
+  private readonly openVolleys = new Map<string, { beams: Beam[]; until: number }>();
 
   /** RAM: per-target contact immunity after a hit (id → until). */
   ramImmunity = new Map<string, number>();
@@ -567,6 +572,7 @@ export class Shield {
     this.phasedUntil = 0;
     this.phaseReadyAt = 0;
     this.gaspedAt = -Infinity;
+    this.openVolleys.clear();
     this.contactIframeUntil = 0;
     this.ramImmunity.clear();
     this.impactArcs = [];
@@ -877,18 +883,39 @@ export class Shield {
   private playerVolleyDamage(id: string, st: PlayerNetState, now: number) {
     const iframeUntil = this.pvpIframeUntil.get(id) ?? 0;
 
-    if (now < iframeUntil) {
+    const spared = now < iframeUntil;
+    const open = this.openVolleys.get(id);
+
+    if (spared && (!open || now >= open.until)) {
       return true;
     }
 
-    const volley = this.collectVolley(st, this.remoteFire.beamsOf(id));
+    const flown = this.remoteFire.beamsOf(id);
+
+    const volley = spared
+      ? this.collectVolley(
+          { ...st, tesla: false },
+          flown.filter((b) => !b.exploding && open?.beams.includes(b) !== true),
+        )
+      : this.collectVolley(st, flown);
 
     if (!volley.impact) {
       return true;
     }
 
     const heavy = volley.anyExploding || volley.anyGlaive || volley.maxPower >= 0.9;
-    this.pvpIframeUntil.set(id, now + (heavy ? PVP_EXPLOSION_IFRAME_MS : PVP_HIT_IFRAME_MS));
+
+    if (spared) {
+      if (heavy) {
+        return true;
+      }
+
+      open?.beams.push(...volley.beams);
+    } else {
+      this.pvpIframeUntil.set(id, now + (heavy ? PVP_EXPLOSION_IFRAME_MS : PVP_HIT_IFRAME_MS));
+      this.openVolleys.set(id, { beams: volley.beams, until: heavy ? 0 : now + PVP_VOLLEY_MS });
+    }
+
     let { beamDrain } = volley;
 
     if (beamDrain > 0 && this.reflectArmed()) {
@@ -913,6 +940,7 @@ export class Shield {
       anyGlaive: false,
       aoeDrain: 0,
       beamDrain: 0,
+      beams: [],
       impact: null,
       maxPower: 0,
       reflectAngle: 0,
@@ -947,6 +975,7 @@ export class Shield {
         continue;
       }
 
+      v.beams.push(b);
       const { power } = b.weapon;
       v.maxPower = Math.max(v.maxPower, power);
       const hopMult = b.chain ? (b.weapon.arc?.falloff ?? 1) ** chainSeg : 1;

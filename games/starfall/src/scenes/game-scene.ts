@@ -1318,7 +1318,7 @@ export class GameScene extends Scene {
       };
     }
 
-    if (!this.pointerSeen || this.shopPanel.hovered) {
+    if (!this.pointerSeen || this.shopPanel.holdsHelm) {
       return null;
     }
 

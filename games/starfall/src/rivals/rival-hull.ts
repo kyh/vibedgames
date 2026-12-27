@@ -8,6 +8,7 @@ import {
   PVP_EXPLOSION_IFRAME_MS,
   PVP_HIT_IFRAME_MS,
   PVP_MAX_SINGLE_HIT,
+  PVP_VOLLEY_MS,
   RAM_ARM_SPEED,
   REFLECT_BOUNCE_COST,
   REFLECT_MIN_SHIELD,
@@ -47,6 +48,8 @@ export class RivalHull {
 
   private readonly spared = new Map<string, number>();
 
+  private readonly openVolleys = new Map<string, number>();
+
   private readonly pilot: Pilot;
 
   constructor(pilot: Pilot) {
@@ -66,6 +69,7 @@ export class RivalHull {
     this.phasedUntil = 0;
     this.hurtAt = -Infinity;
     this.spared.clear();
+    this.openVolleys.clear();
   }
 
   tick(now: number, dt: number) {
@@ -121,8 +125,14 @@ export class RivalHull {
   salvo(from: string, hit: Salvo, now: number) {
     const wait = hit.heavy ? PVP_EXPLOSION_IFRAME_MS : PVP_HIT_IFRAME_MS;
 
-    if (this.untouchable(now) || !this.spare(from, wait, now)) {
+    const sameVolley = !hit.heavy && now < (this.openVolleys.get(from) ?? 0);
+
+    if (this.untouchable(now) || (!sameVolley && !this.spare(from, wait, now))) {
       return null;
+    }
+
+    if (!sameVolley) {
+      this.openVolleys.set(from, hit.heavy ? 0 : now + PVP_VOLLEY_MS);
     }
 
     const got = hit.shot > 0 ? this.bounce(hit.shot, now) : { drain: 0, thrown: false };

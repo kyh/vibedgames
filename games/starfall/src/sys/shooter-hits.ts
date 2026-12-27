@@ -201,7 +201,7 @@ export class ShooterHits {
         this.hitRivals(pass, b);
       }
 
-      if (b.weapon.explosion && !b.exploding && !b.vanished) {
+      if (b.weapon.explosion && !b.exploding && !b.vanished && b.collapseUntil === 0) {
         this.burstOnShips(pass, b);
       }
     }
@@ -223,7 +223,9 @@ export class ShooterHits {
           meets(st.x, st.y),
       );
 
-    if (met) {
+    if (met && b.weapon.singularity) {
+      this.sim.startCollapse(b, pass.owner, pass.now);
+    } else if (met) {
       this.sim.onBeamHit(pass.beams, b, pass.owner, pass.now);
     }
   }

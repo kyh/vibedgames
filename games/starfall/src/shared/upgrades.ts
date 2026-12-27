@@ -50,7 +50,7 @@ export const SKILLS = {
   },
   warhead: {
     brief: "4x shots explode",
-    does: "Blow up everything around wherever an OVERCHARGE volley lands.",
+    does: "OVERCHARGE volleys explode where they land, and take 0.7 seconds, not 1.",
     name: "WARHEAD",
   },
   tail: {
@@ -96,7 +96,7 @@ export const SKILLS = {
   },
   wide: {
     brief: "Huge cuts",
-    does: "Carve cuts nearly twice as wide as a bare ship.",
+    does: "Cut wider and deeper: about half as much rock again with every shot.",
     name: "WIDE BIT",
   },
   lode: {
@@ -166,7 +166,7 @@ export const SKILLS = {
   },
   gasp: {
     brief: "Hurt? Vanish, bolt",
-    does: "Vanish and bolt for 3 seconds when your shield runs low. Firing gives you away. Every 20 seconds.",
+    does: "Low on shield, vanish and bolt for 3 seconds. Firing shows you. Ready every 20 seconds.",
     name: "LAST GASP",
   },
   hunt: {

@@ -179,7 +179,7 @@ const growIn = (tree: HTMLElement, path: Path, box: TreeBox) => {
   }
 };
 
-const FLAT_UNDER = 200;
+const FLAT_UNDER = 225;
 
 /** Draw the trees to fill the room they have now. */
 export const growTrees = (root: HTMLElement) => {

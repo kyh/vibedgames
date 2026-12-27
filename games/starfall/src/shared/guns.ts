@@ -23,8 +23,11 @@ export interface Guns {
   ambush: boolean;
 }
 
-/** Hold fire this long to charge a volley. */
-export const CHARGE_MS = 1000;
+const CHARGE_MS = 1000;
+const WARHEAD_CHARGE_MS = 700;
+
+/** How long a ship holds its fire to charge a volley. */
+export const chargeMs = (skills: Skills) => (skills.has("warhead") ? WARHEAD_CHARGE_MS : CHARGE_MS);
 
 const CHARGE_POWER = 4;
 const AMBUSH_POWER = 3;
@@ -133,7 +136,7 @@ export const ownGun = (g: Guns) => {
     ...WEAPON_DEFAULT,
     abreast: g.barrels > 2 ? 6 : 8,
     explosion: bursts ? WARHEAD : null,
-    homing: g.seek ? { acquireRange: 440, turnDegPerSec: 150 * quick } : null,
+    homing: g.seek ? { acquireRange: 380, turnDegPerSec: 130 } : null,
     intervalMs: 250 - 20 * i,
     jitterDeg: g.barrels > 2 ? 2 : 1,
     length: big ? 22 : WEAPON_DEFAULT.length,

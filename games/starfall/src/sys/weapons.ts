@@ -38,7 +38,7 @@ import {
   exposed,
 } from "../shared/constants.ts";
 import type { SharedState, Vec, Weapon, PlayerNetState } from "../shared/constants.ts";
-import { BARE_GUNS, CHARGE_MS, SPIN_MS, gunsOf, ownGun, spinGap } from "../shared/guns.ts";
+import { BARE_GUNS, SPIN_MS, chargeMs, gunsOf, ownGun, spinGap } from "../shared/guns.ts";
 import type { Opening } from "../shared/guns.ts";
 import { rand } from "../shared/rng.ts";
 import { TREES, digBore } from "../shared/upgrades.ts";
@@ -310,9 +310,10 @@ export class Weapons {
     }
 
     const before = this.chargeAcc;
-    this.chargeAcc = Math.min(CHARGE_MS, before + delta);
+    const full = chargeMs(this.pilot.skills);
+    this.chargeAcc = Math.min(full, before + delta);
 
-    if (before < CHARGE_MS && this.chargeAcc === CHARGE_MS) {
+    if (before < full && this.chargeAcc === full) {
       sfx.play("shield_regen", { gain: 0.5, priority: "local", rate: 1.8 });
       this.fx.converge(this.pilot.shipX, this.pilot.shipY, 8, 34, 220, TREES.gunner.tint);
     }
@@ -342,7 +343,7 @@ export class Weapons {
   /** 0–1 charge fraction: a windup weapon's, or OVERCHARGE's. */
   windupFrac() {
     if (this.pilot.skills.has("charge") && this.ownGunUp) {
-      return this.chargeAcc / CHARGE_MS;
+      return this.chargeAcc / chargeMs(this.pilot.skills);
     }
 
     if (opensWith(this.pilot, false, simNow()) === "ambush") {
@@ -357,7 +358,7 @@ export class Weapons {
 
   /** One volley of the current weapon (pellets / arc cast / mine / nova). */
   fireWeapon(now: number) {
-    const opening = opensWith(this.pilot, this.chargeAcc === CHARGE_MS, now);
+    const opening = opensWith(this.pilot, this.chargeAcc >= chargeMs(this.pilot.skills), now);
     breakCover(this.pilot, now);
 
     const nose = {

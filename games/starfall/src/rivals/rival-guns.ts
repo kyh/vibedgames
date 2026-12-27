@@ -7,7 +7,7 @@ import {
 } from "../net/fire-wire.ts";
 import { OVERDRIVE_RATE_MULT, SHIP_RADIUS } from "../shared/constants.ts";
 import type { Vec, Weapon } from "../shared/constants.ts";
-import { BARE_GUNS, CHARGE_MS, SPIN_MS, gunsOf, ownGun, spinGap } from "../shared/guns.ts";
+import { BARE_GUNS, SPIN_MS, chargeMs, gunsOf, ownGun, spinGap } from "../shared/guns.ts";
 import { rand } from "../shared/rng.ts";
 import type { TargetRef } from "../sys/beam.ts";
 import { CRATER_WEAPON, QUAKE_WEAPON, REFLECT_WEAPON, SHRAPNEL_WEAPON } from "../sys/volley.ts";
@@ -49,7 +49,7 @@ export const rivalExtra = (
 
 const volley = (r: Rival, lock: TargetRef | null, t: number, now: number) => {
   const { pilot } = r;
-  const charged = pilot.skills.has("charge") && r.savedMs >= CHARGE_MS;
+  const charged = pilot.skills.has("charge") && r.savedMs >= chargeMs(pilot.skills);
   const opening = opensWith(pilot, charged, now);
   const guns = gunsOf(pilot.skills, opening);
   const weapon = opening ? ownGun(guns) : pilot.weapon;
@@ -92,8 +92,8 @@ export const pullTrigger = (
 
   if (!held) {
     r.heldMs = Math.max(0, r.heldMs - dtMs);
-    r.savedMs = saves ? Math.min(CHARGE_MS, r.savedMs + dtMs) : 0;
-    r.windup = r.savedMs / CHARGE_MS;
+    r.savedMs = saves ? Math.min(chargeMs(pilot.skills), r.savedMs + dtMs) : 0;
+    r.windup = r.savedMs / chargeMs(pilot.skills);
 
     return out;
   }
