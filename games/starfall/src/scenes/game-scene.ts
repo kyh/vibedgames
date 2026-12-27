@@ -124,6 +124,8 @@ const DOCK_DRAG = 5;
 
 const SHOP_ON_TOP_W = 600;
 const SHOP_LIFT = 0.19;
+const RAM_RIM = [-1.2, -0.6, 0, 0.6, 1.2] as const;
+const RAM_REACH = SHIP_RADIUS + 2;
 const RAM_CUT = { keep: 0.98, power: 62, radius: 44 };
 
 const TRAILER = new URLSearchParams(location.search).has("trailer");
@@ -748,7 +750,7 @@ export class GameScene extends Scene {
     this.pickups.clear();
     this.weapons.beams = [];
     this.weapons.sentry = null;
-    this.weapons.windupAcc = 0;
+    this.weapons.dropCharge();
     this.openingRocksSeeded = false;
   }
 
@@ -1286,19 +1288,29 @@ export class GameScene extends Scene {
 
   private ramRock(body: Vec) {
     const { pilot } = this;
-    const speed = Math.hypot(pilot.shipVX, pilot.shipVY);
 
-    if (!this.shield.ramsRock()) {
+    if (!this.shield.ramsRock(pilot.thrust > 0)) {
       return;
     }
 
-    const x = body.x + (pilot.shipVX / speed) * SHIP_RADIUS;
-    const y = body.y + (pilot.shipVY / speed) * SHIP_RADIUS;
+    const heading = pilot.thrust > 0 ? pilot.shipAngle : Math.atan2(pilot.shipVY, pilot.shipVX);
+    const { terrain } = this.rocks;
 
-    if (
-      this.rocks.terrain.solidAt(x, y) &&
-      this.rocks.cut(x, y, RAM_CUT.radius, RAM_CUT.power, simNow()) > 0
-    ) {
+    const blocked = RAM_RIM.some((side) => {
+      const at = heading + side;
+      const x = body.x + Math.cos(at) * RAM_REACH;
+
+      return terrain.solidAt(x, body.y + Math.sin(at) * RAM_REACH);
+    });
+
+    if (!blocked) {
+      return;
+    }
+
+    const x = body.x + Math.cos(heading) * SHIP_RADIUS;
+    const y = body.y + Math.sin(heading) * SHIP_RADIUS;
+
+    if (this.rocks.cut(x, y, RAM_CUT.radius, RAM_CUT.power, simNow()) > 0) {
       pilot.shipVX *= RAM_CUT.keep;
       pilot.shipVY *= RAM_CUT.keep;
     }
@@ -1388,9 +1400,20 @@ export class GameScene extends Scene {
       return true;
     }
 
-    return this.gamepad.isTouch
-      ? this.gamepad.getStick().active || this.gamepad.isButtonDown("fire")
-      : this.input.activePointer.isDown;
+    if (!this.gamepad.isTouch) {
+      return this.input.activePointer.isDown;
+    }
+
+    return (
+      this.gamepad.isButtonDown("fire") ||
+      (this.gamepad.getStick().active && (!this.savesFire() || this.weapons.preyAhead()))
+    );
+  }
+
+  private savesFire() {
+    const { skills } = this.pilot;
+
+    return skills.has("cloak") || skills.has("charge");
   }
 
   private myTint() {

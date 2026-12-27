@@ -14,6 +14,7 @@ import {
   ENEMY_SHOT_TINT,
   ENEMY_SHOT_WIDTH,
   ENEMY_SPECS,
+  INTEREST_RADIUS,
   ITEM_DRAW_RADIUS,
   SHIELD_MOD_KINDS,
   SINGULARITY_PULL_MS,
@@ -22,7 +23,6 @@ import {
 } from "../shared/constants.ts";
 import { ORE_CORE, ORE_SPECS, holdTotal } from "../shared/ore.ts";
 import type { Vec, EnemyKind, EnemyState, ItemState, SharedState } from "../shared/constants.ts";
-import { TREES } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Beam } from "../sys/beam.ts";
@@ -38,7 +38,7 @@ import type { PipTarget } from "./edge-pips.ts";
 import { fleetPose, hostileShotLook } from "./fleet-acting.ts";
 import type { FxImportance, FxPool } from "./fx-pool.ts";
 import type { Layers } from "./layers.ts";
-import { itemTint } from "./tint.ts";
+import { cssToInt, itemTint } from "./tint.ts";
 import type { TraumaCamera } from "./trauma-camera.ts";
 import {
   GLAIVE_TRI,
@@ -110,7 +110,6 @@ export const NO_PIPS: readonly PipTarget[] = [];
 const SCENT_MIN_ORE = 10;
 const SCENT_MAX = 3;
 const CORE_LOOK_MS = 1500;
-const RAIDER_TINT = TREES.raider.tint;
 
 export const SPLINTER_LIFE_MS = 7000;
 
@@ -655,7 +654,8 @@ export class WorldView {
     g.fillCircle(b.x, b.y, 5);
 
     if (b.controllerId !== null && b.controllerId !== "" && !b.contested && Math.random() < 0.3) {
-      const c = this.host.playerPos(b.controllerId);
+      const hidden = this.link.peerStates.get(b.controllerId)?.veiled === true;
+      const c = hidden ? null : this.host.playerPos(b.controllerId);
 
       if (c) {
         this.fx.converge(c.x, c.y, 1, BEACON_RADIUS, 500, BEACON_TINT);
@@ -671,20 +671,24 @@ export class WorldView {
     }
 
     const at = this.core;
-    const tint = ORE_SPECS.get(ORE_CORE)?.tint ?? RAIDER_TINT;
+    const tint = ORE_SPECS.get(ORE_CORE)?.tint ?? 0xff_ff_ff;
 
-    return at ? [{ glyph: "diamond", tint, x: at.x, y: at.y } satisfies PipTarget] : [];
+    return at ? [{ glyph: "ore", tint, x: at.x, y: at.y } satisfies PipTarget] : [];
   }
 
   private loadedRivals() {
-    const { myId, peerStates } = this.link;
+    const { myId, peerStates, peers } = this.link;
     const out: (PipTarget & { hold: number })[] = [];
 
     for (const [id, st] of peerStates) {
       const hold = st?.alive === true && !st.veiled ? holdTotal(st.hold) : 0;
 
-      if (st && id !== myId && hold >= SCENT_MIN_ORE) {
-        out.push({ glyph: "diamond", hold, tint: RAIDER_TINT, x: st.x, y: st.y });
+      if (!st || id === myId || hold < SCENT_MIN_ORE) {
+        continue;
+      }
+
+      if (Math.hypot(st.x - this.pilot.shipX, st.y - this.pilot.shipY) < INTEREST_RADIUS) {
+        out.push({ glyph: "ship", hold, tint: cssToInt(peers[id]?.color), x: st.x, y: st.y });
       }
     }
 

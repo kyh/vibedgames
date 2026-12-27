@@ -45,6 +45,8 @@ import type { EnemyAi } from "../sys/enemy-ai.ts";
 import { DEG } from "../sys/geometry.ts";
 import type { HostHit, Spill } from "./intents.ts";
 
+const KNOCK_SLACK = 0.6;
+
 /** Director state HostCombat reports into; the director is built after it. */
 export interface HostCombatHooks {
   /** Frees the arena-wide boss slot and arms the spawn cooldown. */
@@ -334,9 +336,9 @@ export class HostCombat {
   }
 
   /** A raider's hit shook ore out of a ship: a few pieces, close by. One lot
-   *  per ship every KNOCK_GAP_MS, and never more than a hit is good for. */
+   *  per ship every KNOCK_GAP_MS (less what the net bunches up), and never more than a hit is good for. */
   hostKnock(from: string, spill: Spill, now: number) {
-    if (now - (this.knockedAt.get(from) ?? -Infinity) < KNOCK_GAP_MS) {
+    if (now - (this.knockedAt.get(from) ?? -Infinity) < KNOCK_GAP_MS * KNOCK_SLACK) {
       return;
     }
 

@@ -678,9 +678,13 @@ export class Hud {
     setText(this.countdownEl, `Re-entry in ${(remaining / 1000).toFixed(1)}s`);
     setText(
       this.recoveryLoadoutEl,
-      this.cargo.lastSpill > 0
-        ? `DROPPED ${this.cargo.lastSpill} ORE · UPGRADES KEPT`
-        : "UPGRADES KEPT",
+      [
+        this.cargo.lastSpill > 0 ? `DROPPED ${this.cargo.lastSpill} ORE` : "",
+        this.cargo.lastStash > 0 ? `STASHED ${this.cargo.lastStash}` : "",
+        "SKILLS KEPT",
+      ]
+        .filter((part) => part !== "")
+        .join(" · "),
     );
 
     if (this.recoveryFillEl) {

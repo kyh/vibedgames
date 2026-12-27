@@ -9,6 +9,7 @@ import {
   TWIN_POWER_MULT,
   WEAPONS_SPECIAL,
   WEAPON_DEFAULT,
+  UFO_RADIUS,
 } from "../shared/constants.ts";
 import type { Vec, Weapon } from "../shared/constants.ts";
 import type { Guns } from "../shared/guns.ts";
@@ -181,7 +182,10 @@ export const buildVolley = (spec: FireSpec) => {
 
     case "burst": {
       return Array.from({ length: SHRAPNEL_BOLTS }, (_, i) => {
-        const b = newBeam({ x, y }, angle + (Math.PI * 2 * i) / SHRAPNEL_BOLTS, w, t);
+        const out = angle + (Math.PI * 2 * i) / SHRAPNEL_BOLTS;
+        const clear = spec.lock?.kind === "ufo" ? UFO_RADIUS + 8 : 0;
+        const at = { x: x + Math.cos(out) * clear, y: y + Math.sin(out) * clear };
+        const b = newBeam(at, out, w, t);
 
         if (spec.lock && spec.lock.kind !== "ufo") {
           b.hitIds.add(spec.lock.id);

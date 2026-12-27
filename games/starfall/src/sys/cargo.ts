@@ -1,8 +1,16 @@
 import { sfx } from "../audio/sfx.ts";
 import type { HostIntents } from "../net/intents.ts";
 import { KNOCK_GAP_MS, SALVAGE_MULT, SPILL_LIFETIME_MS } from "../shared/constants.ts";
-import { HOLD_KIND_MAX, KNOCK_MAX, ORE_IRON, ORE_LUMEN, ORE_SPECS } from "../shared/ore.ts";
+import {
+  HOLD_KIND_MAX,
+  KNOCK_MAX,
+  ORE_IRON,
+  ORE_LUMEN,
+  ORE_SPECS,
+  holdTotal,
+} from "../shared/ore.ts";
 import type { Hold } from "../shared/ore.ts";
+import type { Vec } from "../shared/constants.ts";
 import { oreYield, spillHold } from "../shared/upgrades.ts";
 import type { Pilot } from "../state/pilot.ts";
 import type { Progression } from "./progression.ts";
@@ -15,6 +23,7 @@ const STREAK_MAX = 14;
 
 const REFINE_EVERY = 3;
 const KNOCK_SHARE = 0.06;
+const KNOCK_THROW = 230;
 
 /** A scooped piece on its way to my hull. */
 export interface OreFlight {
@@ -43,8 +52,10 @@ export interface CargoDeps {
 export class Cargo {
   flights: OreFlight[] = [];
 
-  /** Pieces the last death dropped (the recovery card says so). */
+  /** Pieces the last death dropped, and kept (the recovery card says so). */
   lastSpill = 0;
+
+  lastStash = 0;
 
   /** Where the last death dropped it, until it is gone. */
   wreck: Wreck | null = null;
@@ -86,10 +97,17 @@ export class Cargo {
     this.flights = this.flights.filter((f) => now - f.at < FLIGHT_MS);
   }
 
-  /** Ore dug from rock: a MINER's yield and SALVAGE add up, and a REFINERY
-   *  makes lumen of some of the iron. */
-  dug(raw: number, now: number) {
+  /** Ore dug from rock starts for the hull. What it lands as: a REFINERY makes
+   *  lumen of some of the iron. */
+  dig(x: number, y: number, raw: number, now: number) {
     const kind = this.refined(raw);
+    this.reel(x, y, kind, now);
+
+    return kind;
+  }
+
+  /** Dug ore is mine: a MINER's yield and SALVAGE add up. */
+  dug(kind: number, now: number) {
     const salvage = this.pilot.boosts.has("salvage") ? SALVAGE_MULT - 1 : 0;
     this.bank(kind, oreYield(this.pilot.skills) + salvage, now);
   }
@@ -139,8 +157,9 @@ export class Cargo {
     });
   }
 
-  /** A raider's hit shakes a little of my hold loose. */
-  knock(now: number) {
+  /** A raider's hit shakes a little of my hold loose, and throws it their way:
+   *  out of my own scoop. */
+  knock(raider: Vec, now: number) {
     if (now - this.knockedAt < KNOCK_GAP_MS) {
       return;
     }
@@ -159,7 +178,11 @@ export class Cargo {
 
     if (lost.size > 0) {
       this.knockedAt = now;
-      this.intents.knock(shipX, shipY, lost);
+      const dx = raider.x - shipX;
+      const dy = raider.y - shipY;
+      const dist = Math.hypot(dx, dy) || 1;
+      const thrown = Math.min(dist, KNOCK_THROW) / dist;
+      this.intents.knock(shipX + dx * thrown, shipY + dy * thrown, lost);
     }
   }
 
@@ -167,11 +190,8 @@ export class Cargo {
   spill(now: number) {
     const { hold, shipX, shipY, skills } = this.pilot;
     const lost = spillHold(skills, hold);
-    this.lastSpill = 0;
-
-    for (const count of lost.values()) {
-      this.lastSpill += count;
-    }
+    this.lastSpill = holdTotal(lost);
+    this.lastStash = holdTotal(hold);
 
     if (this.lastSpill > 0) {
       this.intents.spill(shipX, shipY, lost);

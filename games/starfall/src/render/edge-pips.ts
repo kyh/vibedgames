@@ -71,7 +71,7 @@ export const drawArrow = (
   );
 };
 
-export type PipGlyph = "diamond" | "triangle" | "circle";
+export type PipGlyph = "diamond" | "triangle" | "circle" | "ore" | "ship";
 
 export interface PipTarget {
   x: number;
@@ -117,6 +117,19 @@ export class EdgePips {
 
       if (t.glyph === "triangle") {
         drawArrow(g, at, size, t.tint, 0.9);
+      } else if (t.glyph === "ore" || t.glyph === "ship") {
+        const back = size * 1.9;
+        const mark = { ang, x: px - Math.cos(ang) * back, y: py - Math.sin(ang) * back };
+        drawArrow(g, at, size * 1.15, t.tint, 1);
+
+        if (t.glyph === "ship") {
+          drawArrow(g, { ...mark, ang: -Math.PI / 2 }, size * 0.95, 0xff_ff_ff, 0.95);
+        } else {
+          const r = size * 0.8;
+          g.fillStyle(t.tint, 1);
+          g.fillTriangle(mark.x, mark.y - r, mark.x + r * 0.75, mark.y, mark.x - r * 0.75, mark.y);
+          g.fillTriangle(mark.x, mark.y + r, mark.x + r * 0.75, mark.y, mark.x - r * 0.75, mark.y);
+        }
       } else if (t.glyph === "diamond") {
         g.lineStyle(2 * s, t.tint, 0.9);
         g.beginPath();

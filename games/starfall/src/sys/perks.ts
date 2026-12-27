@@ -10,7 +10,8 @@ import type { Weapons } from "./weapons.ts";
 
 const CLOAK_AFTER_MS = 2000;
 
-const FRENZY_MS = 5000;
+/** How long FRENZY runs after a kill. */
+export const FRENZY_MS = 5000;
 const QUAKE_GAP_MS = 900;
 const STOLEN_IRON = 3;
 
@@ -75,6 +76,8 @@ export class Perks {
 
   /** My hull just rammed something. */
   onRam(now: number) {
+    this.pilot.foughtAt = now;
+
     if (!this.pilot.skills.has("quake") || now - this.quakeAt < QUAKE_GAP_MS) {
       return;
     }

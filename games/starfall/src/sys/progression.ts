@@ -20,6 +20,7 @@ import { dist2 } from "./geometry.ts";
 import type { Shield } from "./shield.ts";
 
 const MEND_PER_ORE = 4;
+const MEND_TINT = 0x7d_ff_a1;
 
 /** Scene input + late-built collaborators progression feeds back into. */
 export interface ProgressionHooks {
@@ -174,13 +175,21 @@ export class Progression {
     this.roundScore += amount;
   }
 
+  private mendedAt = 0;
+
   /** Ore came aboard: PATCHWORK turns it into shield. */
   mend(count: number, now: number) {
     const shield = this.hooks.shield();
 
     if (this.pilot.skills.has("mend") && this.pilot.alive && shield.shieldHp < shield.max) {
       shield.shieldHp = Math.min(shield.max, shield.shieldHp + MEND_PER_ORE * count);
-      shield.siphonPulseUntil = now + 200;
+
+      if (now - this.mendedAt > 140) {
+        this.mendedAt = now;
+        const { shipX, shipY } = this.pilot;
+        this.fx.ring(shipX, shipY, 40, 16, 240, MEND_TINT, 0.95, "important");
+        this.fx.sparks(shipX, shipY, 5, MEND_TINT, { lifeMax: 320, lifeMin: 180, speedMax: 90 });
+      }
     }
   }
 

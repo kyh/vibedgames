@@ -287,13 +287,13 @@ export class Shield {
 
   /** Flying hard enough to go through rock. A ship built for it needs far less
    *  of a run-up than the RAM pickup does. */
-  ramsRock() {
+  ramsRock(thrusting: boolean) {
     const { shipVX, shipVY, skills } = this.pilot;
     const speed = Math.hypot(shipVX, shipVY);
 
     return (
       (this.shieldMod === "ram" && speed > RAM_ARM_SPEED) ||
-      (skills.has("breach") && speed > RAM_ROCK_SPEED)
+      (skills.has("breach") && (thrusting || speed > RAM_ROCK_SPEED))
     );
   }
 
@@ -395,7 +395,7 @@ export class Shield {
       this.phasedUntil = now + PHASE_DURATION_MS;
       this.phaseReadyAt = now + PHASE_COOLDOWN_MS;
 
-      if (this.shieldMod === "phase") {
+      if (!this.pilot.skills.has("slip")) {
         this.shieldHp -= Math.min(PHASE_COST, Math.max(0, this.shieldHp - 1));
       }
 
@@ -403,6 +403,13 @@ export class Shield {
       this.pilot.foughtAt = now;
       this.regenActive = false;
       this.shieldBreakFx(now);
+      this.fx.hullUpgrade(
+        this.pilot.shipX,
+        this.pilot.shipY,
+        shipHullPoints(),
+        this.pilot.shipAngle,
+        "PHASED",
+      );
       sfx.play("shield_break", { gain: 0.6, rate: 1.25 });
 
       return "phased";
@@ -418,6 +425,7 @@ export class Shield {
 
       if (Math.abs(rel) <= ((BULWARK_CONE_DEG / 2) * Math.PI) / 180) {
         mitigated *= this.shieldMod === "bulwark" ? BULWARK_FRONT_MULT : PLATE_FRONT_MULT;
+        this.plateFx();
       }
     }
 
@@ -452,6 +460,27 @@ export class Shield {
     }
 
     return "drained";
+  }
+
+  private plateFx() {
+    const { shipAngle, shipX, shipY } = this.pilot;
+    const facing = shipAngle / DEG;
+    const { tint } = SHIELD_MOD_SPECS.bulwark;
+
+    for (const side of [-0.6, 0, 0.6]) {
+      const at = shipAngle + side;
+      this.fx.sparks(shipX + Math.cos(at) * 22, shipY + Math.sin(at) * 22, 5, tint, {
+        angleMax: facing + 80,
+        angleMin: facing - 80,
+        importance: "important",
+        lifeMax: 320,
+        lifeMin: 160,
+        speedMax: 240,
+        speedMin: 80,
+      });
+    }
+
+    sfx.play("shield_hit", { gain: 0.5, priority: "local", rate: 0.7 });
   }
 
   /** Base regen (Halo grammar) + overheal decay + mod/booster expiry. */
@@ -869,7 +898,7 @@ export class Shield {
     const res = this.applyDamage(total, volley.impact.x, volley.impact.y, "PLAYER", id, now);
 
     if (res === "drained" && st.skills.has("steal")) {
-      this.cargo.knock(now);
+      this.cargo.knock(st, now);
     }
 
     return res === "drained";
@@ -932,7 +961,7 @@ export class Shield {
         v.reflectAngle = Math.atan2(b.tail.y - b.head.y, b.tail.x - b.head.x);
       }
 
-      v.impact ??= { x: b.head.x, y: b.head.y };
+      v.impact ??= b.exploding ? { ...b.head } : { ...b.tail };
     }
 
     return v;
@@ -976,7 +1005,7 @@ export class Shield {
     this.shieldMod = null;
     this.shieldModUntil = 0;
     this.pilot.boosts.clear();
-    this.weapons.windupAcc = 0;
+    this.weapons.dropCharge();
     this.regenActive = false;
     this.impactArcs = [];
     this.phasedUntil = 0;

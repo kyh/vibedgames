@@ -23,10 +23,10 @@ import { TESLA_TINT } from "../sys/shield.ts";
 import type { Shield } from "../sys/shield.ts";
 import { SENTRY_WEAPON } from "../sys/volley.ts";
 import { twinAngle } from "../sys/weapons.ts";
-import { isVeiled } from "../sys/perks.ts";
+import { FRENZY_MS, isVeiled } from "../sys/perks.ts";
 import type { Weapons } from "../sys/weapons.ts";
 import { PARTICLE_SOFT_BUDGET } from "./fx-pool.ts";
-import { hullLevel, packSkills, shieldMax } from "../shared/upgrades.ts";
+import { TREES, hullLevel, packSkills, shieldMax } from "../shared/upgrades.ts";
 import type { Skills } from "../shared/upgrades.ts";
 import { drawFittings } from "./fittings.ts";
 import type { FxPool } from "./fx-pool.ts";
@@ -43,6 +43,10 @@ import {
 import type { WorldView } from "./world-view.ts";
 
 const NO_SKILLS: Skills = new Set();
+
+const SKILL_RING_R = 31;
+const CHARGING_TINT = 0xff_9a_3c;
+const CHARGED_TINT = 0xff_d8_8a;
 
 const VEIL_OWN = 0.4;
 const VEIL_NEAR = 0.22;
@@ -315,7 +319,12 @@ export class ShipView {
     }
 
     if (this.weapons.droneOut()) {
-      this.drawTwinDrone(this.pilot.shipX, this.pilot.shipY, twinAngle());
+      this.drawTwinDrone(
+        this.pilot.shipX,
+        this.pilot.shipY,
+        twinAngle(),
+        this.pilot.skills.has("drone"),
+      );
     }
 
     this.drawWindupGlow(
@@ -326,9 +335,39 @@ export class ShipView {
       this.pilot.weapon.tint,
     );
 
+    this.drawSkillRings(now);
+
     if (this.weapons.teslaActive(now)) {
       this.drawTeslaAura(this.pilot.shipX, this.pilot.shipY, now);
     }
+  }
+
+  private drawSkillRings(now: number) {
+    const { boosts, shipX, shipY, skills } = this.pilot;
+    const wild = ((boosts.get("overdrive") ?? 0) - now) / FRENZY_MS;
+
+    if (skills.has("frenzy") && wild > 0) {
+      this.drawGauge(shipX, shipY, SKILL_RING_R + 5, Math.min(1, wild), TREES.raider.tint, 2.5);
+    }
+
+    if (skills.has("charge") && this.pilot.specialBase === null) {
+      const frac = this.weapons.windupFrac();
+      const full = frac === 1;
+      const pulse = full ? 2.5 + Math.sin(now / 70) : 1.75;
+      this.drawGauge(shipX, shipY, SKILL_RING_R, frac, full ? CHARGED_TINT : CHARGING_TINT, pulse);
+    }
+  }
+
+  private drawGauge(x: number, y: number, r: number, frac: number, tint: number, width: number) {
+    if (frac <= 0) {
+      return;
+    }
+
+    const g = this.layers.haloGfx;
+    g.lineStyle(width, tint, 0.95);
+    g.beginPath();
+    g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+    g.strokePath();
   }
 
   private syncRemoteShip(id: string, rec: ShipObjs, throttled: boolean, now: number) {
@@ -385,8 +424,10 @@ export class ShipView {
         rec.lastShieldHp = st.shieldHp;
       } else {
         rec.gfx.setAlpha(shipAlpha(st.shieldMod?.phased === true, st.invuln, now));
-        this.drawRemoteShipDecor(id, rec, st, now);
+        this.drawRemoteShipDecor(rec, st, now);
       }
+
+      this.drawRemoteSentry(id, now);
     }
 
     configureTrail(rec, st.alive && st.nitro, throttled);
@@ -400,7 +441,15 @@ export class ShipView {
     }
   }
 
-  private drawRemoteShipDecor(id: string, rec: ShipObjs, st: PlayerNetState, now: number) {
+  private drawRemoteSentry(id: string, now: number) {
+    const turret = this.remoteFire.turretOf(id);
+
+    if (turret) {
+      this.drawSentry(turret.x, turret.y, now + turret.leftMs, now);
+    }
+  }
+
+  private drawRemoteShipDecor(rec: ShipObjs, st: PlayerNetState, now: number) {
     if (st.shieldHp < rec.lastShieldHp) {
       rec.flashUntil = now + 80;
       this.fx.sparks(rec.gfx.x, rec.gfx.y, 6, SHIELD_RING_TINT, {
@@ -429,19 +478,18 @@ export class ShipView {
     );
 
     if (st.twin) {
-      this.drawTwinDrone(rec.gfx.x, rec.gfx.y, (now / 1000) * TWIN_ORBIT_DEG_PER_S * DEG);
+      this.drawTwinDrone(
+        rec.gfx.x,
+        rec.gfx.y,
+        (now / 1000) * TWIN_ORBIT_DEG_PER_S * DEG,
+        st.skills.has("drone"),
+      );
     }
 
     this.drawWindupGlow(rec.gfx.x, rec.gfx.y, st.angle, st.windup, weaponTint(st.weaponName));
 
     if (st.tesla) {
       this.drawTeslaAura(rec.gfx.x, rec.gfx.y, now);
-    }
-
-    const turret = this.remoteFire.turretOf(id);
-
-    if (turret) {
-      this.drawSentry(turret.x, turret.y, now + turret.leftMs, now);
     }
   }
 
@@ -555,7 +603,7 @@ export class ShipView {
       }
 
       case "ram": {
-        g.lineStyle(1, tint, mod.active ? 0.9 : 0.35);
+        g.lineStyle(mod.active ? 4 : 1, tint, mod.active ? 1 : 0.35);
         g.beginPath();
         g.arc(x, y, SHIELD_HALO_RADIUS, angle - Math.PI / 4, angle + Math.PI / 4);
         g.strokePath();
@@ -643,12 +691,18 @@ export class ShipView {
     }
   }
 
-  private drawTwinDrone(cx: number, cy: number, orbitAngle: number) {
+  private drawTwinDrone(cx: number, cy: number, orbitAngle: number, bought: boolean) {
     const g = this.layers.haloGfx;
     const x = cx + Math.cos(orbitAngle) * TWIN_ORBIT_RADIUS;
     const y = cy + Math.sin(orbitAngle) * TWIN_ORBIT_RADIUS;
-    g.lineStyle(1, BOOSTER_SPECS.twin.tint, 0.9);
-    strokeRegularPolygon(g, x, y, 3, 3, orbitAngle);
+    const tint = bought ? TREES.miner.tint : BOOSTER_SPECS.twin.tint;
+    const r = bought ? 6 : 3;
+    g.lineStyle(bought ? 1.75 : 1, tint, 0.95);
+    strokeRegularPolygon(g, x, y, r, 3, orbitAngle);
+
+    if (bought) {
+      g.fillStyle(0xff_ff_ff, 0.95).fillCircle(x, y, 1.6);
+    }
   }
 
   private drawWindupGlow(x: number, y: number, angle: number, frac: number, tint: number) {

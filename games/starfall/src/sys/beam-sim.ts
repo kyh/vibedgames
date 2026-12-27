@@ -718,6 +718,7 @@ export class BeamSim {
     const dot = dx * nx + dy * ny;
     b.angle = Math.atan2(dy - 2 * dot * ny, dx - 2 * dot * nx);
     this.retargetRicochet(b);
+    b.target = null;
     b.tail = { ...b.head };
     b.released = false;
     this.fx.battle.burst(b.head.x, b.head.y, 20, b.weapon.tint, "impact", b.angle);

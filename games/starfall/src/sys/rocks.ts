@@ -508,8 +508,8 @@ export class Rocks {
       return;
     }
 
-    this.pending.set(piece.idx, { at: now, kind: piece.kind });
-    this.cargo.reel(piece.x, piece.y, piece.kind, now);
+    const kind = this.cargo.dig(piece.x, piece.y, piece.kind, now);
+    this.pending.set(piece.idx, { at: now, kind });
     this.link.claim(key, CLAIM_TTL_MS);
   }
 

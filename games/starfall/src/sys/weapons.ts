@@ -135,6 +135,9 @@ const ARC_GROUND_RANGE = 240;
 
 const CRATER_GAP_MS = 3000;
 
+const PREY_RANGE = 460;
+const PREY_ROCK_RANGE = 170;
+
 const SHRAPNEL_BEAMS_MAX = 160;
 
 const BOLTS = {
@@ -260,6 +263,32 @@ export class Weapons {
 
   private get ownGunUp() {
     return this.pilot.specialBase === null;
+  }
+
+  /** Let go of any charge being built, a weapon's or OVERCHARGE's. */
+  dropCharge() {
+    this.windupAcc = 0;
+    this.chargeAcc = 0;
+  }
+
+  /** Something worth a shot sits ahead: a ship, a rock close by. */
+  preyAhead() {
+    const { shipAngle, shipX, shipY } = this.pilot;
+
+    const nose = {
+      x: shipX + Math.cos(shipAngle) * SHIP_RADIUS,
+      y: shipY + Math.sin(shipAngle) * SHIP_RADIUS,
+    };
+
+    const face = {
+      x: shipX + Math.cos(shipAngle) * PREY_ROCK_RANGE,
+      y: shipY + Math.sin(shipAngle) * PREY_ROCK_RANGE,
+    };
+
+    return (
+      this.acquireHomingTarget(nose, PREY_RANGE) !== null ||
+      this.rocks.terrain.trace(nose.x, nose.y, face.x, face.y) !== null
+    );
   }
 
   private saveCharge(delta: number) {
@@ -465,6 +494,7 @@ export class Weapons {
       Partial<Pick<FireSpec, "lock">>,
     now: number,
   ) {
+    this.pilot.foughtAt = now;
     this.fire({
       chain: null,
       guns: BARE_GUNS,
