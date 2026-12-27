@@ -578,13 +578,7 @@ export class Fx {
       }
 
       case "heal": {
-        this.fountain(e.x, e.y, 10, 0x5c_e0_5c);
-
-        if (e.amount >= SMALL_HEAL) {
-          this.swirls.rise(e.x, e.y, 0x5c_e0_5c, 2.8, 0.9, 0.7);
-        }
-
-        this.healNumber(e);
+        this.healFx(e);
         break;
       }
 
@@ -2657,8 +2651,16 @@ export class Fx {
     }
   }
 
-  private healNumber(e: FxOf<"heal">) {
-    if (e.amount >= SMALL_HEAL && (e.x - this.lx) ** 2 + (e.y - this.ly) ** 2 < 1.44) {
+  private healFx(e: FxOf<"heal">) {
+    this.fountain(e.x, e.y, 10, 0x5c_e0_5c);
+
+    if (e.amount < SMALL_HEAL) {
+      return;
+    }
+
+    this.swirls.rise(e.x, e.y, 0x5c_e0_5c, 2.8, 0.9, 0.7);
+
+    if ((e.x - this.lx) ** 2 + (e.y - this.ly) ** 2 < 1.44) {
       this.numbers.add(e.amount, e.x, e.y, "heal", this.nowMs, this.localId);
     }
   }
