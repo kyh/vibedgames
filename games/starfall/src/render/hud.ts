@@ -50,7 +50,6 @@ import {
 } from "./minimap.ts";
 import type { MinimapFrame } from "./minimap.ts";
 import { MinimapRock } from "./minimap-rock.ts";
-import { NoiseHud } from "./noise-hud.ts";
 import { drawMinimapLoud } from "./noise-view.ts";
 import { OreHud } from "./ore-hud.ts";
 import type { ShipView } from "./ship-view.ts";
@@ -82,8 +81,6 @@ export class Hud {
   private readonly flightHud = new FlightHud();
 
   private readonly oreHud = new OreHud();
-
-  private readonly noiseHud = new NoiseHud();
 
   readonly minimapRock: MinimapRock;
 
@@ -488,10 +485,6 @@ export class Hud {
     );
 
     this.updateBossBar(boss ?? null, presentation);
-    this.noiseHud.update(
-      this.pilot.noise,
-      presentation && this.pilot.spawned && this.pilot.alive && !this.link.paused,
-    );
     this.oreHud.update(
       this.pilot.hold,
       presentation && this.pilot.spawned && !this.link.paused,
