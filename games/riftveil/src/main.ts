@@ -119,7 +119,7 @@ const inspectFighter = async (index: number) => {
   const dialog = document.createElement("dialog");
   dialog.id = "studio";
   dialog.setAttribute("aria-label", heroFor(index * 3).name);
-  dialog.innerHTML = `<button id="closeModel">Back</button><h2>${heroFor(index * 3).name}</h2><footer><span>Drag or use ← → to rotate</span><button id="zoomModel" aria-pressed="false">Close-up</button><button id="runModel" aria-pressed="false">Run</button><button id="castModel">Cast</button></footer>`;
+  dialog.innerHTML = `<button id="closeModel">Back</button><h2>${heroFor(index * 3).name}</h2><footer><span>Drag or use ← → to rotate</span><button id="zoomModel" aria-pressed="false">Close-up</button>${index === 1 ? '<button id="helmModel" aria-pressed="true">Helmet</button>' : ""}<button id="runModel" aria-pressed="false">Run</button><button id="castModel">Cast</button></footer>`;
   document.body.append(dialog);
   const model = at(fresh().p, 0);
   model.z = 0;

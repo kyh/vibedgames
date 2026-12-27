@@ -952,6 +952,7 @@ export const inspect = (hero: number, model: Fighter, dialog: HTMLDialogElement)
   }
 
   const figure = actor;
+  figure.helmet(true);
   orbit.material.color.setHex(tint);
   backlight.material.color.setHex(tint);
   let angle = -0.3;
@@ -1020,6 +1021,16 @@ export const inspect = (hero: number, model: Fighter, dialog: HTMLDialogElement)
     },
     { signal },
   );
+  const helmet = dialog.querySelector("#helmModel");
+  helmet?.addEventListener(
+    "click",
+    () => {
+      const visible = helmet.getAttribute("aria-pressed") !== "true";
+      figure.helmet(visible);
+      helmet.setAttribute("aria-pressed", String(visible));
+    },
+    { signal },
+  );
   dialog.querySelector("#runModel")?.addEventListener(
     "click",
     () => {
@@ -1041,10 +1052,10 @@ export const inspect = (hero: number, model: Fighter, dialog: HTMLDialogElement)
     const dt = Math.max(0, Math.min(0.1, (now - lastTime) / 1000));
     lastTime = now;
     const padding = Math.max(1, 480 / innerHeight);
-    const height = zoom ? 0.64 * padding : 1.65 * padding;
+    const height = zoom ? Math.max(0.435, 0.244 / cam.aspect) * padding : 1.65 * padding;
     const width = height * cam.aspect;
     Object.assign(lens, { left: -width, right: width, top: height, bottom: -height });
-    lens.position.set(0, zoom ? 1.73 : 1.79, 5);
+    lens.position.set(0, zoom ? 1.8 : 1.79, 5);
     lens.rotation.x = zoom ? 0 : -0.14;
     lens.updateProjectionMatrix();
     model.dz = running ? 5.6 : 0;

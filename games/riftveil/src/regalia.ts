@@ -1,3 +1,4 @@
+import { tailored } from "./folds.ts";
 import { drape, sway } from "./drape.ts";
 import { legSolver } from "./footwork.ts";
 import { movement } from "./motion.ts";
@@ -40,10 +41,10 @@ if(surfaceType>3.5){
  outgoingLight=paint*2.4+vec3(.13,.025,.004);
 }else if(surfaceType>1.5){
  float a=atan(surfacePoint.z,surfacePoint.x);
- float stripe=abs(surfacePoint.y-.113+.018*sin(4.*a)+.005*sin(31.*a));
- float gloss=(1.-smoothstep(.009,.014,stripe))*(.61+.39*sin(15.*a+2.));
+ float stripe=abs(surfacePoint.y-.103+.019*sin(3.*a)+.006*sin(31.*a));
+ float gloss=(1.-smoothstep(.009,.014,stripe))*smoothstep(.15,.68,sin(7.*a+.9)+.55*cos(17.*a+.5)+.26);
  float shadeBand=.55+.45*smoothstep(-.11,-.035,dot(normal,vec3(.28,.74,.49)));
- outgoingLight=paint*shadeBand*vec3(.86,.83,.98)+gloss*vec3(.21,.23,.24)*facing+.08*rim;
+ outgoingLight=paint*shadeBand*vec3(.86,.83,.98)+gloss*(.25*paint+vec3(.05,.052,.065))*facing+.032*rim;
 
 }else if(surfaceType>.5){
  float shine=smoothstep(.54,.69,dot(normal,vec3(.4,.72,.51)));
@@ -52,8 +53,7 @@ if(surfaceType>3.5){
 float edge=1.-smoothstep(.013,.14,facing);
 float closeup=1.-smoothstep(4.,9.,length(vViewPosition));
 if(surfaceType<.5){
- float fold=sin(101.*surfacePoint.y+9.*surfacePoint.x+16.*surfacePoint.z);
- outgoingLight*=.965+.035*fold;
+ outgoingLight*=mix(vec3(.77,.78,.89),vec3(1.),smoothstep(-.24,-.18,normal.y));
 }
 outgoingLight=mix(outgoingLight,vec3(.013,.009,.032),edge*(.49+.34*closeup));
 #include <opaque_fragment>
@@ -89,26 +89,33 @@ const contour = (rows: [number, number, number, number?][], folds: number) => {
 };
 
 const train = (d: number, from: number, to: number) => {
-  const g = new T.PlaneGeometry(1, 1, Math.ceil((to - from) * 4), 12);
+  const g = new T.PlaneGeometry(1, 1, Math.ceil((to - from) * 9), 12);
   const p = g.getAttribute("position");
+
+  const tones = [];
 
   for (let j = 0; j < p.count; j += 1) {
     const v = 0.5 - p.getY(j);
     const u = from + (p.getX(j) + 0.5) * (to - from);
     const taper = 0.83 + 0.18 * sin(v * 3.14) - 0.52 * v ** 5;
     const hem = (d > 0 ? 0.627 : 0.704) - 0.12 * u - 0.068 * Math.abs(u);
+    const trough = Math.max(0, -cos(u * 8 + v * 2.3) - 0.14 * v);
+    const tone = 1 - 0.61 * trough * trough;
+    tones.push(tone, tone, tone);
     p.setXYZ(
       j,
       d * (u * 0.077 * taper * (0.47 + 0.53 * sin(PI * v * 0.95)) + 0.078 * sin(v * PI)),
-      -hem * v,
+      -hem * v + 0.027 * v ** 4 * sin(7 * u + 2 * d),
       -0.012 -
         0.19 * v +
         (0.056 + 0.041 * sin(v * PI)) * u +
-        0.01 * cos(u * 7 + v * 3) -
+        (0.008 + 0.029 * v) * cos(u * 8 + v * 2.3) -
         0.101 * sin(v * 3),
     );
   }
 
+  g.name = "fabric";
+  g.setAttribute("color", new T.Float32BufferAttribute(tones, 3));
   g.computeVertexNormals();
 
   return g;
@@ -122,22 +129,29 @@ const frost = 0xda_f5_ff;
 const glacier = 0x48_8d_cc;
 
 const skirt = (d: number, from: number, to: number) => {
-  const panel = new T.PlaneGeometry(1, 1, 14, 7);
+  const panel = new T.PlaneGeometry(1, 1, 25, 10);
   const p = panel.getAttribute("position");
+
+  const tones = [];
 
   for (let i = 0; i < p.count; i += 1) {
     const v = 0.5 - p.getY(i);
     const u = from + (to - from) * (0.5 + p.getX(i));
     const a = 0.32 + v * 0.53 + u * 2.26;
-    const r = 0.185 + 0.153 * v + 0.02 * sin(u * 16 + v * 2) * v;
+    const r = 0.185 + 0.153 * v + 0.036 * sin(u * 19 + v * 2) * v;
+    const trough = Math.max(0, -cos(u * 19 + v * 2) - 0.14 * v);
+    const tone = 1 - 0.61 * trough * trough;
+    tones.push(tone, tone, tone);
     p.setXYZ(
       i,
       d * (sin(a) * r - 0.14),
-      -0.02 - v * (0.28 + 0.29 * u + 0.055 * sin(6 * u)),
+      -0.02 - v * (0.28 + 0.29 * u + 0.055 * sin(6 * u)) + 0.034 * v ** 3 * cos(19 * u + 2 * d),
       0.04 + cos(a) * r * 0.84 - 0.096 * v,
     );
   }
 
+  panel.name = "fabric";
+  panel.setAttribute("color", new T.Float32BufferAttribute(tones, 3));
   panel.computeVertexNormals();
 
   return panel;
@@ -177,7 +191,8 @@ const sculpt = (hero: number) => {
     ry = 0,
     rz = 0,
   ) => {
-    const hair = geometry.hasAttribute("color") || geometry.name === "lock";
+    const hair =
+      (geometry.hasAttribute("color") && geometry.name !== "fabric") || geometry.name === "lock";
 
     let finish = Number(metals.has(c));
 
@@ -306,7 +321,7 @@ const fringe = (add: SculptTools["add"], oracle: boolean, main: number, light: n
     const part = oracle ? -0.016 : -0.067;
 
     const y = oracle
-      ? 0.047 - 0.092 * Math.abs(f) ** 3
+      ? 0.024 + 0.018 * sin(j * 4.71) - 0.084 * Math.abs(f) ** 3
       : 0.023 + 0.028 * sin(j * 4.95) - 0.041 * Math.abs(f) ** 5;
 
     const z = 0.153 - f * f * 0.062;
@@ -329,7 +344,7 @@ const hairstyle = ({ add }: SculptTools, oracle: boolean) => {
   const main = oracle ? 0xbf_d8_fa : 0xc8_be_e2;
   const shade = oracle ? 0x72_94_c7 : 0x83_77_aa;
   const light = oracle ? 0xe1_f4_ff : 0xed_e8_fa;
-  const cap = new T.SphereGeometry(1, 40, 22, 0, 2 * PI, 0, 1.6);
+  const cap = new T.SphereGeometry(1, 40, 22, 0, 2 * PI, 0, 1.395);
   cap.scale(0.163, 0.18, 0.172);
   cap.name = "lock";
   add(cap, main, 0, 0.043, -0.016);
@@ -339,8 +354,9 @@ const hairstyle = ({ add }: SculptTools, oracle: boolean) => {
       [0.168, 0.102, 0.094, -0.053],
       [0.088, 0.153, 0.14, -0.05],
       [0.002, 0.151, 0.116, -0.068],
-      [-0.09, 0.134, 0.083, -0.081],
-      [-0.125, 0.11, 0.049, -0.087],
+      [-0.062, 0.116, 0.074, -0.077],
+      [-0.093, 0.056, 0.032, -0.072],
+      [-0.097, 0.01, 0.008, -0.068],
     ],
     0.01,
   );
@@ -355,34 +371,43 @@ const hairstyle = ({ add }: SculptTools, oracle: boolean) => {
       const x = d * sin(a);
       const z = cos(a);
 
-      const turn = oracle ? 0.016 : 0.045;
-      const reach = oracle ? 0.142 + 0.14 * sin(a) : 0.106 + 0.046 * sin(j * 2);
+      const turn = oracle ? 0.033 : 0.031;
+
+      const reach = oracle
+        ? 0.126 + 0.037 * sin(a) + 0.041 * sin(j * 3.95)
+        : 0.135 + 0.031 * sin(j * 2);
+
       add(
         strand(
-          0.04,
+          0.05,
           [0, 0.215, -0.033],
           [x * 0.123, 0.17, z * 0.133 - 0.023],
           [x * 0.164, 0.086, z * 0.175 - 0.024],
           [x * 0.16, 0.002, z * 0.161 - 0.028],
-          [x * (0.136 + turn * sin(j * 7)), -reach, z * 0.149 - 0.034 + turn * cos(j)],
+          [
+            x * (0.152 + 0.01 * sin(j * 3.3)),
+            -reach * 0.72,
+            z * 0.157 - 0.037 + 0.023 * cos(j * 3.4),
+          ],
+          [x * (0.14 + turn * sin(j * 4.3)), -reach, z * 0.149 - 0.034 + turn * cos(j * 3.4)],
         ),
         j % 3 === 1 ? main : shade,
       );
     }
 
     for (let j = 0; j < 3; j += 1) {
-      const x = 0.134 + j * 0.018;
+      const x = 0.126 + j * 0.012;
       add(
         strand(
-          0.028,
+          0.022,
           [0, 0.214, 0.002],
           [d * 0.109, 0.154, 0.086],
           [d * x, 0.043, 0.092 - j * 0.028],
-          [d * (x + 0.003), -0.068, 0.066 - j * 0.016],
+          [d * (x + 0.003), -0.068, 0.077 - j * 0.017],
           [
-            d * (oracle ? 0.18 + 0.016 * j : 0.086 + j * 0.019),
-            oracle ? -0.268 + 0.034 * j : -0.116 + 0.022 * j,
-            0.158 - 0.042 * j,
+            d * (oracle ? 0.177 + 0.015 * j : 0.131 + j * 0.014),
+            oracle ? -0.237 + 0.042 * j : -0.116 + 0.022 * j,
+            (oracle ? 0.158 : 0.096) - 0.042 * j,
           ],
         ),
         j === 0 ? light : main,
@@ -407,6 +432,74 @@ const hairstyle = ({ add }: SculptTools, oracle: boolean) => {
       );
     }
   }
+};
+
+const mane = ({ add, oval }: SculptTools) => {
+  const base = new T.SphereGeometry(1, 32, 18, 0, 2 * PI, 0, 1.59);
+  base.name = "lock";
+  add(base.scale(0.155, 0.165, 0.161), 0x42_19_26, 0, 0.075, -0.034);
+  oval(0x2c_12_22, 0, 0.019, -0.077, 0.151, 0.174, 0.123);
+
+  for (const d of [-1, 1]) {
+    oval(0xb6_62_49, 0.125 * d, -0.034, -0.009, 0.025, 0.045, 0.025);
+    oval(gold, 0.139 * d, -0.065, 0.004, 0.009, 0.012, 0.009);
+
+    for (let i = 0; i < 11; i += 1) {
+      const a = 1.08 + i * 0.196;
+      const x = d * sin(a);
+      const z = cos(a);
+      add(
+        strand(
+          0.053,
+          [0, 0.209, -0.012],
+          [x * 0.13, 0.147, z * 0.143 - 0.033],
+          [x * 0.152, 0.085, z * 0.176 - 0.03],
+          [x * 0.147, 0.014, z * 0.173 - 0.051],
+          [
+            x * (0.142 + 0.025 * sin(i * 2)),
+            -0.044 - (0.061 * i) / 10 + 0.024 * sin(i * 3.73),
+            z * 0.19 - 0.07,
+          ],
+        ),
+        i % 3 === 0 ? 0x76_25_24 : 0x42_19_26,
+      );
+    }
+  }
+
+  const crest = [-1, -0.79, -0.56, -0.27, 0.037, 0.36, 0.59, 0.81, 1];
+
+  for (const [i, f] of crest.entries()) {
+    const z = 0.156 - 0.071 * f * f;
+    const lift = 0.01 * cos(i * 2.8);
+
+    const lock = strand(
+      0.052 + 0.007 * sin(i * 4.61),
+      [
+        0.161 * f - 0.023,
+        0.232 - 0.086 * f * f + 0.017 * sin(i * 3.8),
+        -0.123 + 0.038 * sin(i * 2),
+      ],
+      [0.154 * f - 0.024, 0.238 - 0.074 * f * f + lift, -0.019],
+      [0.152 * f - 0.023, 0.214 - 0.063 * f * f + lift, 0.081 - 0.038 * f * f],
+      [0.143 * f - 0.011, 0.161 - 0.042 * f * f, z - 0.003 + lift],
+      [0.142 * f, 0.108 - 0.024 * f * f, z + 0.012 + lift],
+      [0.125 * f + 0.017 * cos(8 * f), 0.055 - 0.08 * f * f + 0.027 * sin(9 * f), z - 0.005],
+    );
+
+    add(lock, 0x99_30_23);
+  }
+
+  add(
+    strand(
+      0.032,
+      [-0.021, 0.18, 0.088],
+      [-0.063, 0.127, 0.158],
+      [-0.074, 0.085, 0.17],
+      [-0.048, 0.027, 0.171],
+      [-0.049, -0.006, 0.16],
+    ),
+    0xb9_36_21,
+  );
 };
 
 const helm = ({ add, curve, oval }: SculptTools) => {
@@ -529,21 +622,27 @@ const crown = ({ add, curve }: SculptTools) => {
   add(new T.OctahedronGeometry(1).scale(0.04, 0.107, 0.028), ice, 0, 0.118, 0.184);
 };
 
-const plait = ({ oval, add }: SculptTools) => {
+const plait = ({ add }: SculptTools) => {
   for (let j = 0; j < 10; j += 1) {
     const t = j / 10;
 
     for (const d of [-1, 1]) {
-      oval(
-        d > 0 ? frost : 0xbe_d2_ee,
-        d * 0.024 * (1 - t * 0.61),
-        -0.068 * j + d * 0.014,
-        -0.048 * sin((PI * t) / 2),
-        0.043 * (1 - t * 0.5),
-        0.061 * (1 - t * 0.45),
-        0.043 * (1 - t * 0.51),
-        d * 0.63,
-      );
+      const w = 0.056 * (1 - t * 0.46);
+      const y = -0.065 * j + 0.027 * d;
+      const z = -0.046 * sin((PI * t) / 2);
+
+      const arc = new T.CatmullRomCurve3([
+        new V(0, y + 0.031, z),
+        new V(d * w * 0.79, y, z - 0.024),
+        new V(d * w * 0.68, y - 0.023, z - 0.043),
+        new V(-d * w * 0.12, y - 0.045, z - 0.048),
+        new V(-d * w * 0.48, y - 0.071, z - 0.025),
+        new V(0, y - 0.09, z),
+      ]);
+
+      const tuck = new T.TubeGeometry(arc, 16, w * 0.51, 10, false);
+      tuck.name = "lock";
+      add(tuck, d > 0 ? 0xc9_db_f7 : 0x94_b8_e7);
     }
   }
 
@@ -553,7 +652,7 @@ const plait = ({ oval, add }: SculptTools) => {
 
 const pennant = ({ add }: SculptTools, knight: boolean) => {
   for (const d of [-1, 1]) {
-    const g = new T.PlaneGeometry(1, 1, 4, 14);
+    const g = new T.PlaneGeometry(1, 1, 10, 14);
     const p = g.getAttribute("position");
 
     for (let j = 0; j < p.count; j += 1) {
@@ -563,7 +662,11 @@ const pennant = ({ add }: SculptTools, knight: boolean) => {
         j,
         d * (0.075 + 0.176 * t + 0.047 * sin(t * 6)) + x * (0.137 - 0.112 * t * t),
         -0.48 * t + 0.072 * sin(t * 6) - 0.088 * d * x * t,
-        -0.12 - 0.422 * t + 0.047 * sin(t * 9) + d * 0.025 * x,
+        -0.12 -
+          0.422 * t +
+          0.047 * sin(t * 9) +
+          d * 0.025 * x +
+          0.012 * sin(11 * x + 3 * t) * (1 - t),
       );
     }
 
@@ -632,7 +735,7 @@ const plates = ({ add, band, curve }: SculptTools) => {
 
 const winterDress = ({ add, curve, band }: SculptTools) => {
   add(
-    contour(
+    tailored(
       [
         [0.546, 0.143, 0.128],
         [0.463, 0.238, 0.183],
@@ -640,7 +743,7 @@ const winterDress = ({ add, curve, band }: SculptTools) => {
         [0.185, 0.159, 0.142],
         [0.087, 0.178, 0.143],
       ],
-      0.016,
+      "coat",
     ),
     0x34_4e_89,
   );
@@ -831,7 +934,7 @@ export const fighter = (
           [0, 0.184, 0.163],
           [0.12 * d, 0.389, 0.163],
           [0.18 * d, 0.474, 0.155],
-          [0.11 * d, 0.565, 0.124],
+          [0.11 * d, 0.537, 0.112],
         );
         curve(
           bronze,
@@ -840,7 +943,7 @@ export const fighter = (
           [0.086 * d, 0.423, 0.167],
           [0.075 * d, 0.532, 0.147],
         );
-        curve(gold, 0.007, [0, 0.377, 0.176], [0.11 * d, 0.468, 0.162], [0.082 * d, 0.547, 0.152]);
+        curve(gold, 0.007, [0, 0.377, 0.176], [0.11 * d, 0.468, 0.162], [0.082 * d, 0.53, 0.139]);
         curve(
           navy,
           0.019,
@@ -867,29 +970,6 @@ export const fighter = (
           );
           oval(gold, 0.067 * d, h + 0.022, -0.16, 0.009, 0.009, 0.009);
         }
-
-        if (!knight) {
-          curve(
-            gold,
-            0.006,
-            [0.067 * d, 0.63, 0.135],
-            [0.145 * d, 0.63, 0.043],
-            [0.142 * d, 0.63, -0.068],
-            [0.082 * d, 0.63, -0.127],
-            [0, 0.63, -0.148],
-          );
-          add(
-            new T.CylinderGeometry(0.154, 0.119, 0.075, 24, 1, true, d * 0.48, 2.68 * d).scale(
-              1,
-              1,
-              0.92,
-            ),
-            navy,
-            0,
-            0.593,
-            -0.006,
-          );
-        }
       }
     }
 
@@ -909,7 +989,7 @@ export const fighter = (
       black,
     );
     add(
-      contour(
+      tailored(
         [
           [0.56, 0.12, 0.09],
           [0.5, 0.24, 0.14],
@@ -919,8 +999,8 @@ export const fighter = (
           [0.23, 0.17, 0.127],
           [0.19, 0.164, 0.121],
         ],
-        0.033,
-      ),
+        "coat",
+      ).scale(oracle ? 0.83 : 1, 1, oracle ? 0.84 : 1),
       white,
     );
     band(gold, 0.19, 0.022, 0.172, 0.172, 0.72);
@@ -937,8 +1017,22 @@ export const fighter = (
       silver,
     );
     band(gold, 0.467, 0.012, 0.254, 0.257, 0.68);
-    band(navy, 0.607, 0.108, 0.093, 0.119);
-    band(gold, 0.635, 0.011, 0.104, 0.105);
+    add(
+      new T.CylinderGeometry(0.063, 0.068, 0.141, 32),
+      knight ? 0x92_4a_34 : 0xd8_95_80,
+      0,
+      0.677,
+      -0.009,
+    );
+    add(
+      new T.CylinderGeometry(0.066, 0.065, 0.038, 32).rotateZ(-0.175),
+      knight ? 0x66_2d_26 : 0xb3_67_62,
+      0,
+      0.698,
+      -0.009,
+    );
+    band(navy, 0.607, 0.12, 0.082, 0.108);
+    band(gold, 0.66, 0.007, 0.086, 0.087);
 
     for (const d of [-1, 1]) {
       curve(
@@ -967,25 +1061,13 @@ export const fighter = (
       );
 
       if (hero === 0) {
-        curve(gold, 0.008, [0, 0.19, 0.13], [0.14 * d, 0.38, 0.108], [0, 0.57, 0.126]);
+        curve(gold, 0.008, [0, 0.19, 0.13], [0.14 * d, 0.38, 0.108], [0, 0.51, 0.088]);
       }
 
       oval(gold, 0.092 * d, 0.065, -0.108, 0.02, 0.02, 0.015);
     }
 
     if (knight) {
-      for (const d of [-1, 1]) {
-        curve(
-          bronze,
-          0.007,
-          [0, 0.561, 0.151],
-          [0.108 * d, 0.587, 0.118],
-          [0.143 * d, 0.618, 0.019],
-          [0.09 * d, 0.629, -0.114],
-          [0, 0.639, -0.147],
-        );
-      }
-
       plates(tools);
     } else if (oracle) {
       winterDress(tools);
@@ -1024,7 +1106,7 @@ export const fighter = (
   body.add(gem);
   glow(color, 0.3, gem);
 
-  const head = section("head", body, 0, 0.766, 0, (tools) => {
+  const head = section("head", body, 0, 0.803, 0.016, (tools) => {
     if (knight) {
       helm(tools);
 
@@ -1059,7 +1141,28 @@ export const fighter = (
   });
 
   head.scale.setScalar(knight ? 0.87 : 0.846);
-  const gaze = knight ? null : expression(head, oracle);
+  let gaze = knight ? null : expression(head, oracle, false);
+  let portrait: T.Group | undefined;
+
+  const helmet = (visible: boolean) => {
+    if (!knight) {
+      return;
+    }
+
+    if (!visible && !portrait) {
+      portrait = section("portrait", head, 0, 0, 0, mane);
+      portrait.scale.x = 0.94;
+      gaze = expression(portrait, false, true);
+    }
+
+    const [shell] = head.children;
+
+    if (shell && portrait) {
+      shell.visible = visible;
+      portrait.visible = !visible;
+    }
+  };
+
   const braid = oracle ? section("plait", head, 0, -0.034, -0.194, plait) : null;
 
   const streamer = oracle
@@ -1317,7 +1420,7 @@ export const fighter = (
 
       oval(white, 0, 0, 0, 0.089, 0.116, 0.089);
       add(
-        contour(
+        tailored(
           [
             [0, 0.101, 0.105],
             [-0.092, 0.104, 0.105],
@@ -1327,7 +1430,8 @@ export const fighter = (
             [-0.236, 0.091, 0.083],
             [-0.294, 0.072, 0.072],
           ],
-          0.04,
+          "sleeve",
+          d,
         ),
         white,
       );
@@ -1340,7 +1444,7 @@ export const fighter = (
         }
       }
 
-      band(gold, -0.095, 0.016, 0.105, 0.105);
+      band(gold, -0.067, 0.009, 0.114, 0.114);
       band(navy, -0.27, 0.062, 0.089, 0.087);
       band(gold, -0.235, 0.012, 0.091, 0.091);
       band(gold, 0.024, 0.014, 0.107, 0.111);
@@ -1376,21 +1480,20 @@ export const fighter = (
 
       if (oracle) {
         add(
-          contour(
+          tailored(
             [
               [0.017, 0.086, 0.092],
               [-0.115, 0.097, 0.101],
               [-0.22, 0.138, 0.13],
               [-0.28, 0.176, 0.162],
             ],
-            0.068,
+            "bell",
+            d,
           ),
           navy,
         );
-        band(glacier, -0.27, 0.027, 0.175, 0.181);
-        band(navy, -0.244, 0.073, 0.094, 0.167);
+
         band(black, -0.197, 0.04, 0.057, 0.099);
-        band(frost, -0.25, 0.007, 0.168, 0.173);
       }
 
       oval(navy, 0, 0, 0, 0.075, 0.072, 0.073);
@@ -1471,7 +1574,7 @@ export const fighter = (
     }
 
     const cuff = new T.Mesh(
-      new T.CylinderGeometry(0.1, 0.096, 0.031, 18, 1, true),
+      new T.CylinderGeometry(0.091, 0.091, 0.017, 18, 1, true),
       new T.MeshStandardMaterial({
         color,
         emissive: color,
@@ -1480,34 +1583,43 @@ export const fighter = (
     );
 
     arm.add(cuff);
-    cuff.position.y = -0.183;
+    cuff.position.y = -0.262;
     const orb = glow(color, 0.5, fore);
     orb.position.set(0, -0.39, 0.05);
 
     return { d, plant, arm, fore, tail, orb };
   });
 
+  const wrap = tailored(
+    [
+      [0.046, 0.103, 0.098],
+      [0.039, 0.128, 0.126],
+      [0.028, 0.154, 0.149],
+      [0.012, 0.158, 0.152],
+      [-0.004, 0.158, 0.152],
+      [-0.013, 0.155, 0.151],
+      [-0.033, 0.155, 0.151],
+      [-0.046, 0.132, 0.129],
+      [-0.048, 0.093, 0.091],
+    ],
+    "wrap",
+    oracle ? -1 : 1,
+  );
+
   const scarf = new T.Mesh(
-    contour(
-      [
-        [0.034, 0.119, 0.113],
-        [0.021, 0.136, 0.128],
-        [-0.002, 0.143, 0.146],
-        [-0.014, 0.131, 0.14],
-        [-0.032, 0.14, 0.139],
-      ],
-      0.04,
-    ),
+    wrap,
     new T.MeshStandardMaterial({
       color: scarfHue,
+      vertexColors: true,
+      roughness: 0.96,
       emissive: scarfHue,
-      emissiveIntensity: knight ? 0.1 : 0.19,
+      emissiveIntensity: 0.045,
     }),
   );
 
   body.add(scarf);
-  scarf.position.y = 0.589;
-  scarf.rotation.z = 0.13;
+  scarf.position.y = 0.578;
+  scarf.rotation.z = knight ? -0.153 : 0.112;
   let action = "";
   let life = 0;
   let duration = 0;
@@ -1519,6 +1631,7 @@ export const fighter = (
 
   return {
     root,
+    helmet,
     play: (k: string, time: number) => {
       action = k;
       life = time;
