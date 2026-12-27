@@ -804,6 +804,19 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
   }
 
   {
+    const { hull } = newRival(newRivalId("raider"), 0);
+    const barrel = { at: { x: 0, y: 0 }, blast: 0, heavy: false, shot: 60 };
+
+    const drains = [0, 10, 20, 60, 130].map(
+      (ms) => hull.salvo("p1", barrel, 9000 + ms)?.drain ?? 0,
+    );
+
+    assert.deepEqual(drains, [60, 30, 0, 0, 60], "barrels landing apart share one hit's cap");
+
+    console.log("PASS a volley that lands over a few frames is capped as one hit");
+  }
+
+  {
     const flown = newRival(newRivalId("raider"), 0);
     flown.pilot.shipX = 1200.5;
     flown.pilot.hold.set(ORE_LUMEN, 9);

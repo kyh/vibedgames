@@ -48,7 +48,7 @@ export class RivalHull {
 
   private readonly spared = new Map<string, number>();
 
-  private readonly openVolleys = new Map<string, number>();
+  private readonly openVolleys = new Map<string, { left: number; until: number }>();
 
   private readonly pilot: Pilot;
 
@@ -125,19 +125,23 @@ export class RivalHull {
   salvo(from: string, hit: Salvo, now: number) {
     const wait = hit.heavy ? PVP_EXPLOSION_IFRAME_MS : PVP_HIT_IFRAME_MS;
 
-    const sameVolley = !hit.heavy && now < (this.openVolleys.get(from) ?? 0);
+    const open = this.openVolleys.get(from);
+    const sameVolley = !hit.heavy && open !== undefined && open.left > 0 && now < open.until;
 
     if (this.untouchable(now) || (!sameVolley && !this.spare(from, wait, now))) {
       return null;
     }
 
-    if (!sameVolley) {
-      this.openVolleys.set(from, hit.heavy ? 0 : now + PVP_VOLLEY_MS);
-    }
-
     const got = hit.shot > 0 ? this.bounce(hit.shot, now) : { drain: 0, thrown: false };
+    const allowed = sameVolley ? open.left : PVP_MAX_SINGLE_HIT;
+    const drain = Math.min(allowed, got.drain + hit.blast);
 
-    return { drain: Math.min(PVP_MAX_SINGLE_HIT, got.drain + hit.blast), thrown: got.thrown };
+    this.openVolleys.set(from, {
+      left: allowed - drain,
+      until: sameVolley ? open.until : now + (hit.heavy ? 0 : PVP_VOLLEY_MS),
+    });
+
+    return { drain, thrown: got.thrown };
   }
 
   /** Take a hit from `at`. */

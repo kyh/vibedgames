@@ -196,7 +196,7 @@ export class Shield {
    *  per-SHOOTER i-frames after each volley drain (§A.2). */
   pvpIframeUntil = new Map<string, number>();
 
-  private readonly openVolleys = new Map<string, { beams: Beam[]; until: number }>();
+  private readonly openVolleys = new Map<string, { beams: Beam[]; left: number; until: number }>();
 
   /** RAM: per-target contact immunity after a hit (id → until). */
   ramImmunity = new Map<string, number>();
@@ -880,22 +880,39 @@ export class Shield {
     return true;
   }
 
-  private playerVolleyDamage(id: string, st: PlayerNetState, now: number) {
-    const iframeUntil = this.pvpIframeUntil.get(id) ?? 0;
-
-    const spared = now < iframeUntil;
+  private landing(id: string, now: number) {
     const open = this.openVolleys.get(id);
 
-    if (spared && (!open || now >= open.until)) {
+    return open && open.left > 0 && now < open.until ? open : null;
+  }
+
+  private openVolley(id: string, heavy: boolean, now: number) {
+    const open = {
+      beams: new Array<Beam>(),
+      left: isRival(id) ? RIVAL_MAX_SINGLE_HIT : PVP_MAX_SINGLE_HIT,
+      until: heavy ? 0 : now + PVP_VOLLEY_MS,
+    };
+
+    this.pvpIframeUntil.set(id, now + (heavy ? PVP_EXPLOSION_IFRAME_MS : PVP_HIT_IFRAME_MS));
+    this.openVolleys.set(id, open);
+
+    return open;
+  }
+
+  private playerVolleyDamage(id: string, st: PlayerNetState, now: number) {
+    const spared = now < (this.pvpIframeUntil.get(id) ?? 0);
+    const landing = spared ? this.landing(id, now) : null;
+
+    if (spared && !landing) {
       return true;
     }
 
     const flown = this.remoteFire.beamsOf(id);
 
-    const volley = spared
+    const volley = landing
       ? this.collectVolley(
           { ...st, tesla: false },
-          flown.filter((b) => !b.exploding && open?.beams.includes(b) !== true),
+          flown.filter((b) => !b.exploding && !landing.beams.includes(b)),
         )
       : this.collectVolley(st, flown);
 
@@ -905,17 +922,12 @@ export class Shield {
 
     const heavy = volley.anyExploding || volley.anyGlaive || volley.maxPower >= 0.9;
 
-    if (spared) {
-      if (heavy) {
-        return true;
-      }
-
-      open?.beams.push(...volley.beams);
-    } else {
-      this.pvpIframeUntil.set(id, now + (heavy ? PVP_EXPLOSION_IFRAME_MS : PVP_HIT_IFRAME_MS));
-      this.openVolleys.set(id, { beams: volley.beams, until: heavy ? 0 : now + PVP_VOLLEY_MS });
+    if (landing && heavy) {
+      return true;
     }
 
+    const open = landing ?? this.openVolley(id, heavy, now);
+    open.beams.push(...volley.beams);
     let { beamDrain } = volley;
 
     if (beamDrain > 0 && this.reflectArmed()) {
@@ -923,8 +935,8 @@ export class Shield {
       beamDrain = REFLECT_BOUNCE_COST;
     }
 
-    const most = isRival(id) ? RIVAL_MAX_SINGLE_HIT : PVP_MAX_SINGLE_HIT;
-    const total = Math.min(most, beamDrain + volley.aoeDrain);
+    const total = Math.min(open.left, beamDrain + volley.aoeDrain);
+    open.left -= total;
     const res = this.applyDamage(total, volley.impact.x, volley.impact.y, "PLAYER", id, now);
 
     if (res === "drained" && st.skills.has("steal")) {
