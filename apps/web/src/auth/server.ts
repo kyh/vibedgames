@@ -92,6 +92,7 @@ export const getServerContext = () => {
     env.ARTIFACTS_API_TOKEN !== ""
       ? {
           accountId: env.ARTIFACTS_ACCOUNT_ID,
+          apiBaseUrl: env.ARTIFACTS_API_BASE_URL === "" ? undefined : env.ARTIFACTS_API_BASE_URL,
           apiToken: env.ARTIFACTS_API_TOKEN,
           namespace: env.ARTIFACTS_NAMESPACE,
         }

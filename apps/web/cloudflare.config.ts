@@ -39,6 +39,11 @@ const artifactsSecrets = {
   ARTIFACTS_API_TOKEN: bindings.secret(),
 };
 
+// WARNING: dev only; it points the source pages at the fake `pnpm e2e source` starts.
+const localArtifacts = {
+  ARTIFACTS_API_BASE_URL: bindings.secret(),
+};
+
 // WARNING: only production binds the recipe Worker; a Preview would otherwise run jobs on prod containers.
 const recipeService = {
   MEDIA_JOBS: bindings.worker({ worker: "vibedgames-media" }),
@@ -91,12 +96,14 @@ export default defineConfig(({ isPreview, mode }) => {
 
   const deployed = isPreview ? base : { ...base, ...recipeService };
 
-  const env: typeof base & Partial<typeof optionalSecrets & typeof recipeService> =
+  const env: typeof base &
+    Partial<typeof optionalSecrets & typeof localArtifacts & typeof recipeService> =
     mode === "production"
       ? deployed
       : {
           ...base,
           ...optionalSecrets,
+          ...localArtifacts,
           ARTIFACTS_NAMESPACE: artifactsNamespace("vibedgames-games-dev"),
           AUTH_ALLOWED_HOSTS: bindings.json([...hosts, ...LOCAL_HOSTS]),
         };
