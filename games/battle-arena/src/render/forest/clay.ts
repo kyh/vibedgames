@@ -198,10 +198,10 @@ float clayCloud(vec3 p) {
 }
 `;
 
-/** Dither away what stands between the camera and the hero. `rel` is GLSL for
- *  the fragment's place relative to the camera, `most` how much may go. */
-export const fadeGlsl = (rel: string, most = "1.02") => `
-  if (uHeroShown > 0.5) {
+/** How much a point stands in the way, 0–1, between the camera and the hero or
+ *  against the lens. `rel` is GLSL for the point's place relative to the camera.
+ *  Declares `hide`. */
+export const inTheWayGlsl = (rel: string) => `
     vec3 toHero = uHero - cameraPosition;
     float far = length(toHero);
     vec3 dir = toHero / far;
@@ -211,15 +211,19 @@ export const fadeGlsl = (rel: string, most = "1.02") => `
     float wide = mix(1.6, 2.6, clamp(along / far, 0.0, 1.0));
     float hide = smoothstep(wide + 1.3, wide, off) * smoothstep(far - 0.6, far - 2.2, along);
     hide = max(hide, smoothstep(5.0, 3.2, length(rel)));
-    vec2 cell = mod(floor(gl_FragCoord.xy), 4.0);
-    float order = mod(cell.x * 7.0 + cell.y * 13.0 + mod(cell.x * cell.y, 3.0) * 5.0, 16.0) / 16.0;
-    if (hide * ${most} > order + 0.02) discard;
-  }
 `;
 
 const FADE = `
 #ifdef CLAY_FADE
-${fadeGlsl("vClayWorld - cameraPosition")}
+  if (uHeroShown > 0.5) {
+    ${inTheWayGlsl("vClayWorld - cameraPosition")}
+    vec2 cell = floor(mod(gl_FragCoord.xy, 4.0));
+    vec2 half2 = floor(cell * 0.5);
+    vec2 odd = cell - half2 * 2.0;
+    float fine = mod(odd.x * 2.0 + odd.y * 3.0, 4.0);
+    float wide4 = mod(half2.x * 2.0 + half2.y * 3.0, 4.0);
+    if (hide * 1.02 > (fine * 4.0 + wide4 + 0.5) / 16.0) discard;
+  }
 #endif
 `;
 

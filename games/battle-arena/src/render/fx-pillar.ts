@@ -38,7 +38,10 @@ void main() {
   float core = smoothstep(0.62 - aa, 0.62 + aa, facing);
   float cap = 1.0 - smoothstep(0.55, 1.0, vClimb);
   if (cap < 0.02) discard;
-  gl_FragColor = vec4(mix(uEdge, uCore, core), cap);
+  float turn = atan(vNormalW.z, vNormalW.x) * 7.0 + vWorld.y * 0.75;
+  float groove = smoothstep(0.35, 0.9, sin(turn)) * 0.55;
+  vec3 lit = mix(uEdge * 0.86, uEdge, smoothstep(0.1, 0.5, facing));
+  gl_FragColor = vec4(mix(lit, uCore, core * (1.0 - groove)), cap);
 }`;
 
 interface Pillar {

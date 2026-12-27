@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { fadeGlsl, HERO_AT, HERO_SHOWN } from "./forest/clay.ts";
+import { inTheWayGlsl, HERO_AT, HERO_SHOWN } from "./forest/clay.ts";
 
 const SUN_GLSL = "normalize(vec3(-19.0, 21.0, 11.0))";
 
@@ -10,7 +10,7 @@ export interface ToonLook {
   cool?: number;
   /** Lit from above as well as from the sun, for round soft matter. */
   soft?: boolean;
-  /** Dither away in front of the camera and the local hero. */
+  /** Shrink out of the way in front of the lens and the local hero. */
   clear?: boolean;
   /** Strength of the pale edge light. */
   rim: number;
@@ -41,7 +41,26 @@ export const createToonMaterial = (look: ToonLook) => {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vToonN;\nvarying vec3 vToonV;")
+      .replace(
+        "#include <common>",
+        `#include <common>
+        varying vec3 vToonN;
+        varying vec3 vToonV;
+        #ifdef TOON_CLEAR
+          uniform vec3 uHero;
+          uniform float uHeroShown;
+        #endif`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        #if defined(TOON_CLEAR) && defined(USE_INSTANCING)
+          if (uHeroShown > 0.5) {
+            ${inTheWayGlsl("(modelMatrix * instanceMatrix[3]).xyz - cameraPosition")}
+            transformed *= 1.0 - 0.6 * hide;
+          }
+        #endif`,
+      )
       .replace(
         "#include <project_vertex>",
         `#include <project_vertex>
@@ -61,19 +80,8 @@ export const createToonMaterial = (look: ToonLook) => {
         uniform vec3 uToonShade;
         uniform float uToonRim;
         uniform float uToonStep;
-        #ifdef TOON_CLEAR
-          uniform vec3 uHero;
-          uniform float uHeroShown;
-        #endif
         varying vec3 vToonN;
         varying vec3 vToonV;`,
-      )
-      .replace(
-        "#include <clipping_planes_fragment>",
-        `#include <clipping_planes_fragment>
-        #ifdef TOON_CLEAR
-          ${fadeGlsl("vToonV", "0.9")}
-        #endif`,
       )
       .replace(
         "#include <color_fragment>",
@@ -86,7 +94,7 @@ export const createToonMaterial = (look: ToonLook) => {
         #endif
         // Colours pushed past 1 are burning: their dark side stays warm.
         float toonHot = smoothstep(1.0, 1.35, max(diffuseColor.r, diffuseColor.g));
-        vec3 toonDark = mix(uToonShade, vec3(1.0, 0.72, 0.42), toonHot);
+        vec3 toonDark = mix(uToonShade, vec3(0.82, 0.34, 0.1), toonHot);
         diffuseColor.rgb *= mix(toonDark, vec3(1.0), toonLit);
         float toonRim = 1.0 - max(0.0, dot(toonN, normalize(-vToonV)));
         diffuseColor.rgb += toonRim * toonRim * uToonRim * mix(0.55, 1.0, toonLit);`,

@@ -146,6 +146,10 @@ export class TailPool {
 
   update(dt: number) {
     this.clock += dt;
+  }
+
+  /** Write the strips out. Call after every head of the frame has been fed, or tails trail a frame behind. */
+  draw() {
     let live = false;
 
     for (const [i, tail] of this.tails.entries()) {
@@ -194,7 +198,8 @@ export class TailPool {
       const len = Math.hypot(dx, dy, dz) || 1;
       const left = Math.max(0, 1 - (this.clock - node.at) / tail.life);
       const along = 1 - n / Math.max(1, tail.nodes.length - 1);
-      const half = tail.width * Math.min(left, Math.max(0, along)) ** 0.75;
+      const nose = n === 0 ? 0 : 1;
+      const half = tail.width * nose * Math.min(left, Math.max(0, along)) ** 0.75;
 
       for (let e = 0; e < 2; e += 1) {
         const at = (v + e) * 3;

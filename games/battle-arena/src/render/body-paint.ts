@@ -1,18 +1,14 @@
 import * as THREE from "three";
-import { HERO_AT, HERO_SHOWN, fadeGlsl } from "./forest/clay.ts";
 import { isMesh } from "./mesh.ts";
 
 const CLOTH = /_(?:cape|hat|mask)$/iu;
 
-const UNIFORMS =
-  "uniform vec4 uFlash;\nuniform vec3 uCloth;\nuniform vec3 uHero;\nuniform float uHeroShown;";
+const UNIFORMS = "uniform vec4 uFlash;\nuniform vec3 uCloth;";
 
 const FLASH_GLSL = "outgoingLight = mix(outgoingLight, uFlash.rgb, uFlash.a);";
 
 const CLOTH_GLSL =
   "diffuseColor.rgb = uCloth * (0.45 + 1.1 * dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)));";
-
-const FADE_GLSL = fadeGlsl("transpose(mat3(viewMatrix)) * -vViewPosition", "0.7");
 
 /** Dress a hero's cape, hat or hood in the player's colour, so two players on
  *  one hero stay apart. Returns the materials that wear it. */
@@ -32,14 +28,12 @@ interface Paint {
   /** Materials that wear the player's colour. */
   cloth?: ReadonlySet<THREE.Material>;
   color?: number;
-  /** Dither out of the way when between the camera and the hero. */
-  fades?: boolean;
 }
 
 /** Let a whole body flash one flat colour, and paint its cloth. */
 export const paintBody = (
   materials: THREE.Material[],
-  { cloth = new Set(), color = 0xff_ff_ff, fades = false }: Paint = {},
+  { cloth = new Set(), color = 0xff_ff_ff }: Paint = {},
 ) => {
   const uFlash = { value: new THREE.Vector4(1, 1, 1, 0) };
   const uCloth = { value: new THREE.Color(color) };
@@ -51,20 +45,14 @@ export const paintBody = (
       Object.assign(shader.uniforms, {
         uCloth,
         uFlash,
-        uHero: HERO_AT,
-        uHeroShown: HERO_SHOWN,
       });
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", `#include <common>\n${UNIFORMS}`)
-        .replace(
-          "#include <clipping_planes_fragment>",
-          `#include <clipping_planes_fragment>\n${fades ? FADE_GLSL : ""}`,
-        )
         .replace("#include <map_fragment>", `#include <map_fragment>\n${dressed ? CLOTH_GLSL : ""}`)
         .replace("#include <opaque_fragment>", `${FLASH_GLSL}\n#include <opaque_fragment>`);
     };
 
-    mat.customProgramCacheKey = () => `ba-body${dressed ? "-cloth" : ""}${fades ? "-fade" : ""}`;
+    mat.customProgramCacheKey = () => `ba-body${dressed ? "-cloth" : ""}`;
     mat.needsUpdate = true;
   }
 

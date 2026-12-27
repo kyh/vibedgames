@@ -185,6 +185,8 @@ const toonBank = (shade: number) => {
   return mat;
 };
 
+const YOUNG_MS = 320;
+
 export class SpikePool {
   private readonly blades: Bank;
   private readonly shards: Bank;
@@ -228,6 +230,17 @@ export class SpikePool {
     return { cap: this.caps, flame: this.flames, slab: this.slabs, vine: this.vines }[kind];
   }
 
+  private yieldTo(x: number, z: number, r: number) {
+    for (const s of this.active) {
+      const standing = s.rise + s.hold;
+
+      if (s.t > YOUNG_MS && s.t < standing && (s.x - x) ** 2 + (s.z - z) ** 2 < r * r) {
+        s.hold = Math.max(0, s.t - s.rise);
+        s.exit = Math.min(s.exit, 220);
+      }
+    }
+  }
+
   /** A ring of `n` spikes at radius `r` around (x,z). */
   ring(x: number, z: number, r: number, n: number, color: number, opts: SpikeOpts = {}) {
     for (let i = 0; i < n; i += 1) {
@@ -238,6 +251,10 @@ export class SpikePool {
 
   /** Spikes scattered inside a disc (vine patches, mushroom sprouts). */
   scatter(x: number, z: number, r: number, n: number, color: number, opts: SpikeOpts = {}) {
+    if (opts.kind !== "flame") {
+      this.yieldTo(x, z, r);
+    }
+
     for (let i = 0; i < n; i += 1) {
       const a = Math.random() * Math.PI * 2;
       const rr = Math.sqrt(Math.random()) * r;
@@ -247,6 +264,8 @@ export class SpikePool {
 
   /** Clay slabs heaved up in a broken ring, leaning away from the blow. */
   heave(x: number, z: number, r: number, n: number, h: number, holdMs = 900) {
+    this.yieldTo(x, z, r);
+
     this.ring(x, z, r, n, 0xff_ff_ff, {
       exitMs: 420,
       h,
@@ -284,6 +303,8 @@ export class SpikePool {
    * shape for every "matter erupts" beat.
    */
   erupt(x: number, z: number, r: number, n: number, color: number, opts: SpikeOpts = {}) {
+    this.yieldTo(x, z, r);
+
     this.ring(x, z, r, n, color, opts);
     const h = opts.h ?? 1.2;
     const w = opts.w ?? 0.4;

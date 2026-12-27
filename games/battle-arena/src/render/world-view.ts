@@ -287,6 +287,7 @@ export class WorldView {
     this.syncCoins(w, now);
     this.syncDeliveries(w, now);
     this.syncBoss(now, dt);
+    this.fx?.tails.draw();
   }
 
   private syncUnits(w: World, now: number, dt: number) {

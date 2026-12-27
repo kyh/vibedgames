@@ -149,7 +149,24 @@ export const CHAMP_FX = new Map<string, FxPalette>(
 
 const RING_POOL = 16;
 const DOME_POOL = 4;
-const SLASH_POOL = 10;
+const SLASH_POOL = 18;
+const CORE_BALLS = 3;
+
+const SWIPE_FLAT = { dir: -1, span: 1.3, tilt: 0.22 } as const;
+
+const SWIPES = [
+  ["Chop", { dir: -1, span: 1.15, tilt: 0.6 }],
+  ["Diagonal", { dir: -1, span: 1.25, tilt: 0.42 }],
+  ["Stab", { dir: -1, span: 0.4, tilt: 0.5 }],
+  ["Punch", { dir: -1, span: 0.5, tilt: 0.4 }],
+] as const;
+
+const METEOR_TAIL = [
+  [0.7, 2.1],
+  [1.3, 1.75],
+  [1.9, 1.4],
+  [2.5, 1.05],
+] as const;
 
 const CLOUD = 0xff_fc_f4;
 const EARTH = 0xf0_dc_b0;
@@ -226,6 +243,7 @@ const sp = (x: number, h: number, z: number) => {
   scratch.stretch = false;
   scratch.bright = 1;
   scratch.to = undefined;
+  scratch.via = undefined;
   scratch.priority = "impact";
 
   return scratch;
@@ -624,7 +642,7 @@ export class Fx {
 
       case "coinGrab": {
         this.fountain(e.x, e.y, 14, 0xff_c8_2c);
-        this.star(e.x, 1.4, e.y, 1.8, 0xff_c8_2c, { life: 0.22, spikes: 8 });
+        this.star(e.x, 1.4, e.y, 1.8, 0xff_c8_2c, { life: 0.22, pull: 0, spikes: 8 });
         this.numbers.add(e.gold, e.x, e.y, "gold", this.nowMs, "");
         this.view.addTrauma(0.12);
         this.audio.coin();
@@ -705,7 +723,7 @@ export class Fx {
     }
 
     this.starAt.set(e.to, this.nowMs);
-    this.star(e.x + e.dx * 0.5, 1.2, e.y + e.dy * 0.5, heavy ? 2.1 : 1.2, color, {
+    this.star(e.x + e.dx * 0.5, 1.75, e.y + e.dy * 0.5, heavy ? 2.1 : 1.35, color, {
       life: heavy ? 0.2 : 0.13,
       spikes: heavy ? 11 : 8,
     });
@@ -770,12 +788,12 @@ export class Fx {
     const near = this.within(e.x, e.y, 18);
     const h = 1.1 + Math.max(0, surfaceHeight(e.x, e.y)) - surfaceHeight(e.x, e.y);
     const { bits, puff } = COVER_LOOK.get(e.cover) ?? STONE_LOOK;
-    this.star(e.x - e.dx * 0.15, h, e.y - e.dy * 0.15, arrow ? 1 : 1.3, color, {
-      life: 0.13,
-      spikes: 7,
+    this.star(e.x - e.dx * 0.15, h, e.y - e.dy * 0.15, arrow ? 1.5 : 1.8, color, {
+      life: 0.15,
+      spikes: 8,
     });
 
-    for (let i = 0; i < (near ? 9 : 4); i += 1) {
+    for (let i = 0; i < (near ? 18 : 7); i += 1) {
       const side = (Math.random() - 0.5) * 7;
       const back = 1.5 + Math.random() * 3.5;
       const o = sp(e.x - e.dx * 0.1, h + (Math.random() - 0.5) * 0.3, e.y - e.dy * 0.1);
@@ -785,16 +803,20 @@ export class Fx {
       o.gravity = -13;
       o.drag = 1.2;
       o.life = 0.4 + Math.random() * 0.25;
-      o.size = 0.5 + Math.random() * 0.35;
+      o.size = 0.6 + Math.random() * 0.75;
       o.color = bits[i % bits.length] ?? color;
       this.pools.spawn("bit", o);
     }
 
-    this.poof(e.x - e.dx * 0.25, h - 0.2, e.y - e.dy * 0.25, near ? 4 : 2, {
+    this.poof(e.x - e.dx * 0.25, h - 0.2, e.y - e.dy * 0.25, near ? 7 : 3, {
       color: puff,
-      size: 1,
-      speed: 3,
+      size: 1.35,
+      speed: 3.6,
     });
+
+    if (near) {
+      this.chunks.burst(e.x - e.dx * 0.3, e.y - e.dy * 0.3, 5, bits[0] ?? color, 5);
+    }
 
     if (arrow && e.cover !== "stone") {
       this.stuck.stick(e.x, surfaceHeight(e.x, e.y) + h, e.y, e.dx, e.dy);
@@ -827,9 +849,14 @@ export class Fx {
     const c = e.dtype === "magic" ? 0xc0_70_ff : 0xff_e6_a0;
     const dx = Math.cos(e.ang);
     const dy = Math.sin(e.ang);
-    this.crossGlint(e.x + dx * 0.4, 1.15, e.y + dy * 0.4, dx, dy, c, 0.7);
-    this.flash(e.x, 1.1, e.y, c, 0.7);
-    this.sparks(e.x, 1.1, e.y, dx, dy, 7, c);
+    const magic = e.dtype === "magic";
+    const side = magic ? 0.75 : 0.3;
+    const out = magic ? 0.5 : 0.9;
+    const mx = e.x + dx * out - dy * side;
+    const my = e.y + dy * out + dx * side;
+    const h = magic ? 2 : 1.25;
+    this.star(mx, h, my, magic ? 0.95 : 0.8, c, { life: 0.12, pull: 0, spikes: 7 });
+    this.sparks(mx, h, my, dx, dy, 7, c);
   }
 
   private explosionFx(e: FxOf<"explosion">) {
@@ -2006,8 +2033,12 @@ export class Fx {
       c.obj.rotation.x += 0.055;
       c.obj.rotation.z += 0.031;
       this.rockMat.setCharge(1 - k);
-      this.flameAt(c.obj.position.x, c.obj.position.y, c.obj.position.z, 1.5);
-      this.flameAt(c.obj.position.x + 0.4, c.obj.position.y + 1.1, c.obj.position.z - 0.2, 1.1);
+      const { x, y, z } = c.obj.position;
+
+      for (const [back, size] of METEOR_TAIL) {
+        const off = back + Math.random() * 0.3;
+        this.flameAt(x + off * 0.29, y + off, z - off * 0.15, size);
+      }
     }
 
     if (remain > 0 && remain < 400 && now >= st.next2) {
@@ -2319,17 +2350,19 @@ export class Fx {
       const a = i * 2.4 + Math.random();
       const far = Math.sqrt((i + 0.5) / balls);
       const o = sp(x + Math.cos(a) * r * 0.25, 0.7, z + Math.sin(a) * r * 0.25);
-      const soot = i % 3 === 0;
+      const smoulders = i % 3 === 1;
+      const core = i < CORE_BALLS;
       o.vx = Math.cos(a) * r * 3.1 * far;
       o.vz = Math.sin(a) * r * 3.1 * far;
       o.vy = (1.35 - far) * r * 2.2 + Math.random();
       o.drag = 4;
       o.gravity = 2.5;
-      o.life = 0.36 + Math.random() * 0.26 + (soot ? 0.3 + Math.random() * 0.35 : 0);
-      o.size = Math.min(3.6, r * (0.92 - 0.4 * far)) * (0.6 + Math.random() * 0.6);
-      o.color = soot ? FLAME.red : FLAME.hot;
-      o.bright = soot ? 1.1 : 1.45;
-      o.to = soot ? FLAME.ash : FLAME.red;
+      o.life = smoulders ? 0.72 + Math.random() * 0.3 : 0.46 + Math.random() * 0.12;
+      o.size = Math.min(4, r * (core ? 1.25 : 0.78 - 0.34 * far)) * (0.7 + Math.random() * 0.45);
+      o.color = FLAME.hot;
+      o.bright = 1.4;
+      o.via = FLAME.red;
+      o.to = smoulders ? FLAME.ash : FLAME.red;
       o.priority = priority;
       this.pools.spawn("puff", o);
     }
@@ -2398,10 +2431,11 @@ export class Fx {
     const o = sp(x, 0, z);
     o.y = y;
     o.vy = 0.5;
-    o.life = 0.3 + Math.random() * 0.16;
+    o.life = 0.16 + Math.random() * 0.12;
     o.size = size * (0.8 + Math.random() * 0.4);
     o.color = FLAME.hot;
     o.bright = 1.45;
+    o.via = FLAME.red;
     o.to = Math.random() < 0.4 ? FLAME.ash : FLAME.red;
     o.priority = "ambient";
     this.pools.spawn("puff", o);
@@ -2453,7 +2487,7 @@ export class Fx {
 
   /** Quick small star: muzzle pops, item uses, cast tells. */
   flash(x: number, h: number, z: number, color: number, size: number) {
-    this.star(x, h, z, 0.45 + size * 1.05, color, { life: 0.14, spikes: 7 });
+    this.star(x, h, z, 0.45 + size * 1.05, color, { life: 0.14, pull: 0, spikes: 7 });
   }
 
   fountain(x: number, y: number, n: number, color: number) {
@@ -2643,6 +2677,16 @@ export class Fx {
     s.mesh.rotation.set(-Math.PI / 2 + tilt, 0, 0);
     s.pivot.scale.setScalar(reach);
     s.pivot.visible = true;
+  }
+
+  /** The crescent a basic swing cuts, laid on the arc its clip strikes along. */
+  swipe(u: { x: number; y: number; facing: number; radius: number }, clip: string, color: number) {
+    if (clip.endsWith("_Spin")) {
+      return;
+    }
+
+    const cut = SWIPES.find(([name]) => clip.includes(name))?.[1] ?? SWIPE_FLAT;
+    this.slashArc(u.x, u.y, u.facing, u.radius + 2.5, color, { height: 1.3, life: 0.24, ...cut });
   }
 
   private stepSlashes(dt: number) {

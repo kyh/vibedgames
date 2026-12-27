@@ -125,7 +125,7 @@ body{--ba-card-top:max(calc(124px + env(safe-area-inset-top)),17vh)}
 #ba-intro.fight{color:#ffd95e}
 #ba-intro.small{font-size:28px;-webkit-text-stroke-width:7px}
 #ba-intro.pop{animation:ba-pop .34s cubic-bezier(.2,1.8,.4,1)}
-#ba-cc{position:fixed;top:77%;left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:5px;font:400 38px/1 var(--ba-display);color:#fff;-webkit-text-stroke:9px var(--ba-berry-deep);paint-order:stroke fill;filter:drop-shadow(0 4px 0 rgba(53,32,15,.7));pointer-events:none;z-index:7}
+#ba-cc{position:fixed;top:38%;left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:5px;font:400 38px/1 var(--ba-display);color:#fff;-webkit-text-stroke:9px var(--ba-berry-deep);paint-order:stroke fill;filter:drop-shadow(0 4px 0 rgba(53,32,15,.7));pointer-events:none;z-index:7}
 #ba-cc.show{display:flex;animation:ba-cc .22s cubic-bezier(.2,1.7,.4,1)}
 @keyframes ba-cc{from{transform:translateX(-50%) scale(1.5)}}
 #ba-cc i{width:150px;height:11px;border-radius:7px;border:3px solid #fff;background:linear-gradient(var(--ba-gold),var(--ba-gold)) left/calc(var(--t,100)*1%) 100% no-repeat var(--ba-bark-deep)}

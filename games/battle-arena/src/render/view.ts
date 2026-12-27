@@ -567,7 +567,10 @@ export class View {
     const coarse = "matchMedia" in window && window.matchMedia("(pointer:coarse)").matches;
     this.quality = !coarse && this.prNow >= 1.5 ? "high" : "low";
 
-    this.composer = new EffectComposer(this.renderer);
+    this.composer = new EffectComposer(
+      this.renderer,
+      new THREE.WebGLRenderTarget(w, h, { stencilBuffer: true, type: THREE.HalfFloatType }),
+    );
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.composer.addPass(new OutputPass());
     this.grade = new ShaderPass(GradeShader);

@@ -67,13 +67,13 @@ export const makeSlashMaterial = () =>
         float th = atan(p.y * uDir, p.x);
         float head = mix(-uSpan, uSpan, smoothstep(0.0, 0.34, uT));
         float lane = floor(r * 26.0);
-        float chase = smoothstep(0.24, 0.94, uT + (h1(lane) - 0.5) * 0.22);
+        float chase = smoothstep(0.26, 1.0, uT + (h1(lane) - 0.5) * 0.08);
         float tail = mix(-uSpan, uSpan, chase);
         if (th > head || th < tail) discard;
         float along = clamp((th - tail) / max(0.001, head - tail), 0.0, 1.0);
         float reach = (th + uSpan) / (2.0 * uSpan);
         float belly = pow(max(0.0, sin(clamp(reach, 0.0, 1.0) * 3.14159)), 0.6);
-        float wide = 0.46 * belly * smoothstep(0.0, 0.5, along) * (1.0 - 0.4 * uT);
+        float wide = 0.4 * belly * smoothstep(0.0, 0.5, along) * (1.0 - 0.4 * uT);
         float aa = fwidth(r) * 1.3;
         float outer = 0.97;
         float body = smoothstep(outer - wide - aa, outer - wide, r) * (1.0 - smoothstep(outer - aa, outer, r));

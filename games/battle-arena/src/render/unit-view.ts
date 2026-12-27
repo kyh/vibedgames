@@ -8,8 +8,7 @@ import { effectiveAttackSpeed, isStealthed } from "../sim/stats.ts";
 import { LIVE_SHADOWS } from "./models.ts";
 import type { ModelLibrary } from "./models.ts";
 import { AnimatedCharacter } from "./animated-character.ts";
-import { WeaponTrail } from "./weapon-trail.ts";
-import type { TrailOverride } from "./weapon-trail.ts";
+import { ringOnTop, showThrough } from "./silhouette.ts";
 import { terrainHeight } from "../data/terrain.ts";
 import { CHAMP_FX } from "./fx.ts";
 import type { Fx } from "./fx.ts";
@@ -22,18 +21,13 @@ import { AnimationEvents, animationWindow } from "./animation-events.ts";
 import type { AnimationEvent } from "./animation-events.ts";
 import { cloneMats, disposeMat } from "./instance-mats.ts";
 
-const TRAIL_OVERRIDE = new Map<string, TrailOverride>([
-  ["paladin_hammer", { axis: "y", base: 0.48, tip: 1.15 }],
-  ["sword_2handed", { axis: "y", base: 0.34, tip: 1.05 }],
-]);
-
-const TRAIL_COLOR = new Map<string, number>([
+const SWIPE_COLOR = new Map<string, number>([
   ["blackknight", 0xff_c2_4a],
   ["knight", 0x6a_9a_ff],
   ["rogue", 0xff_70_90],
 ]);
 
-const CREEP_TRAIL_COLOR = 0x9f_b8_e0;
+const CREEP_SWIPE_COLOR = 0x9f_b8_e0;
 
 const MODEL_YAW = 0;
 
@@ -180,14 +174,7 @@ const SMOKE_DASH = [
   ["right", -0.4, 0.7, 0.08],
 ] as const;
 
-const PAINTED_CASTS = new Set([
-  "blackknight:Q",
-  "knight:Q",
-  "rogue:JUMP",
-  "rogue:Q",
-  "rogue:R",
-  "rogue:W",
-]);
+const SWIPE_LEAD_MS = 70;
 
 const warnOfSlam = (u: Unit, now: number, fx: Fx | null) => {
   if (u.champId !== "frostgolem" || !u.alive || !fx) {
@@ -235,7 +222,8 @@ export class UnitView {
   private readonly weapons: THREE.Object3D[] = [];
   private readonly mats: THREE.MeshStandardMaterial[] = [];
   private readonly weaponMats: THREE.MeshStandardMaterial[] = [];
-  private readonly trails: WeaponTrail[] = [];
+  private swipe: { at: number; clip: string } | null = null;
+  private deadFor = 0;
   private readonly blob: THREE.Mesh;
   private readonly paint: BodyPaint;
   private readonly weaponPaint: BodyPaint;
@@ -284,33 +272,20 @@ export class UnitView {
 
     this.mats = cloneMats(this.char.root);
 
-    const melee = def.attackType === "melee";
-
     if (def.weaponR !== undefined && def.weaponR !== "") {
-      this.mountHand(
-        def.weaponR,
-        "handslot.r",
-        melee,
-        TRAIL_COLOR.get(def.id) ?? CREEP_TRAIL_COLOR,
-      );
+      this.mountHand(def.weaponR, "handslot.r");
     }
 
     if (def.weaponL !== undefined && def.weaponL !== "") {
-      this.mountHand(
-        def.weaponL,
-        "handslot.l",
-        melee && Boolean(def.weaponR),
-        def.id === "rogue" ? 0xff_70_90 : CREEP_TRAIL_COLOR,
-      );
+      this.mountHand(def.weaponL, "handslot.l");
     }
 
     const ringColor = isLocal ? LOCAL_COLOR : color;
     this.paint = paintBody(this.mats, {
       cloth: clothOf(this.char.root),
       color: ringColor,
-      fades: isCreep,
     });
-    this.weaponPaint = paintBody(this.weaponMats, { fades: isCreep });
+    this.weaponPaint = paintBody(this.weaponMats);
 
     const innerR = (isLocal ? 1.15 : 0.7) * this.baseScale;
     const outerR = (isLocal ? 1.35 : 0.95) * this.baseScale;
@@ -326,6 +301,11 @@ export class UnitView {
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.position.y = 0.1;
     this.group.add(this.ring);
+
+    if (isLocal) {
+      showThrough(this.char.root);
+      ringOnTop(this.ring, this.ringMat);
+    }
 
     this.blob = new THREE.Mesh(
       new THREE.CircleGeometry(0.85, 20),
@@ -345,21 +325,13 @@ export class UnitView {
     this.spawnClipPending = true;
   }
 
-  private mountHand(name: string, bone: string, withTrail: boolean, trailColor: number) {
+  private mountHand(name: string, bone: string) {
     const w = this.lib.instance(name);
     mountWeapon(w, name);
-    const trail = withTrail ? new WeaponTrail(w, trailColor, TRAIL_OVERRIDE.get(name)) : null;
 
     if (this.char.attach(w, bone)) {
       this.weapons.push(w);
       this.weaponMats.push(...cloneMats(w));
-
-      if (trail) {
-        this.trails.push(trail);
-        this.scene.add(trail.mesh);
-      }
-    } else {
-      trail?.dispose();
     }
   }
 
@@ -405,7 +377,6 @@ export class UnitView {
     }
 
     this.char.update(dt);
-    this.updateTrails(dt);
 
     this.updateSquash(u, dt, fx, hopY);
     this.updateDashFx(u, now, fx);
@@ -425,6 +396,7 @@ export class UnitView {
     this.updateHitGlow(u, now);
     this.updateStatusFx(u, now, dt, fx);
     warnOfSlam(u, now, fx);
+    this.drawSwipe(u, now, fx);
   }
 
   private updateFootDust(u: Unit, now: number, fx: Fx) {
@@ -524,10 +496,19 @@ export class UnitView {
     if (!this.deadShown) {
       this.char.play("Death_A", { clamp: true, fade: 0.12, loop: false });
       this.deadShown = true;
+      this.deadFor = 0;
+      this.swipe = null;
       this.deadAt = now;
       this.oneShotUntil = 0;
       const soul = new THREE.Color(this.def.attackDamageType === "magic" ? 0x9a_7b_ff : 0x9f_d0_ff);
       fx?.fountain(u.x, u.y, 12, soul.getHex());
+    }
+
+    this.deadFor += dt * 1000;
+
+    if (this.deadFor > FLASH_MS) {
+      this.paint.flash(FLASH_WHITE, 0);
+      this.weaponPaint.flash(FLASH_WHITE, 0);
     }
 
     this.ring.visible = false;
@@ -542,7 +523,6 @@ export class UnitView {
 
     this.statusFx?.update(u, dt, now);
     this.char.update(dt);
-    this.updateTrails(dt);
   }
 
   private revive() {
@@ -617,10 +597,6 @@ export class UnitView {
     if (window.remaining > 0) {
       ch.play(clip, { fade: 0.06, loop: false, offset: window.offset, timeScale: ts });
       this.oneShotUntil = window.until;
-
-      if (!PAINTED_CASTS.has(`${this.def.id}:${u.lastCastKey ?? ""}`)) {
-        this.emitTrails(window.remaining);
-      }
     }
   }
 
@@ -641,7 +617,7 @@ export class UnitView {
     if (window.remaining > 0) {
       ch.play(clip, { fade: 0.04, loop: false, offset: window.offset, timeScale: ts });
       this.oneShotUntil = window.until;
-      this.emitTrails(window.remaining);
+      this.swipe = { at: action.at + strikeMs(clip, intervalMs) - SWIPE_LEAD_MS, clip };
       fx?.attackSound(this.def.id, u.x, u.y, this.isLocal);
     }
   }
@@ -691,7 +667,6 @@ export class UnitView {
       this.playJumpPhase(u, now);
     } else if (spinning) {
       ch.play(SPIN_LOOP_CLIP, { fade: 0.1, loop: true, timeScale: TWO_H_SPEED });
-      this.emitTrails(150);
     } else if (now < u.dashUntil) {
       ch.play("Running_B", { fade: 0.1 });
     } else {
@@ -837,6 +812,10 @@ export class UnitView {
       pivot.scale.setScalar(this.mushScale);
       this.pose.add(pivot);
       this.mushroom = pivot;
+
+      if (this.isLocal) {
+        showThrough(inst);
+      }
     }
 
     if (this.mushroom) {
@@ -846,20 +825,21 @@ export class UnitView {
     this.char.root.visible = !on;
   }
 
-  private emitTrails(dur: number) {
-    if (this.hexShown) {
+  private drawSwipe(u: Unit, now: number, fx: Fx | null) {
+    if (!this.swipe || now < this.swipe.at) {
       return;
     }
 
-    for (const t of this.trails) {
-      t.emit(dur);
+    const { at, clip } = this.swipe;
+    this.swipe = null;
+
+    if (now - at < 160 && !this.hexShown && this.def.attackType === "melee" && !this.isGolem()) {
+      fx?.swipe(u, clip, SWIPE_COLOR.get(this.def.id) ?? CREEP_SWIPE_COLOR);
     }
   }
 
-  private updateTrails(dt: number) {
-    for (const t of this.trails) {
-      t.update(dt);
-    }
+  private isGolem() {
+    return this.def.id === "frostgolem";
   }
 
   dispose(scene: THREE.Scene) {
@@ -867,11 +847,6 @@ export class UnitView {
     scene.remove(this.blob);
     this.blob.geometry.dispose();
     disposeMat(this.blob.material);
-
-    for (const t of this.trails) {
-      scene.remove(t.mesh);
-      t.dispose();
-    }
 
     this.statusFx?.dispose();
     this.char.dispose();

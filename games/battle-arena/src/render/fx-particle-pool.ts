@@ -36,6 +36,8 @@ export interface SpawnOptions {
   bright?: number;
   /** Colour the particle turns into over its life. Omit to keep one colour. */
   to?: number;
+  /** Colour passed through halfway to `to`, so yellow fire cools through red and not through olive. */
+  via?: number;
 }
 
 const scratchPos = new THREE.Vector3();
@@ -68,6 +70,7 @@ interface Slot {
   r1: number;
   g1: number;
   b1: number;
+  via: THREE.Color;
 }
 
 const makeSlot: () => Slot = () => ({
@@ -87,6 +90,7 @@ const makeSlot: () => Slot = () => ({
   r1: 1,
   s0: 1,
   stretch: false,
+  via: new THREE.Color(),
   vx: 0,
   vy: 0,
   vz: 0,
@@ -120,6 +124,12 @@ const fillSlot = (s: Slot, o: SpawnOptions) => {
   s.r1 = o.to === undefined ? s.r : scratchCol.r;
   s.g1 = o.to === undefined ? s.g : scratchCol.g;
   s.b1 = o.to === undefined ? s.b : scratchCol.b;
+
+  if (o.via === undefined) {
+    s.via.setRGB((s.r + s.r1) / 2, (s.g + s.g1) / 2, (s.b + s.b1) / 2);
+  } else {
+    s.via.setHex(o.via);
+  }
 };
 
 const swell = (left: number, puff: boolean) => {
@@ -375,11 +385,13 @@ export class Pool {
     this.mesh.setMatrixAt(idx, scratchMat);
 
     const k = Math.min(1, (1 - t) * 1.6);
+    const early = Math.min(1, k * 2);
+    const late = Math.max(0, k * 2 - 1);
     this.colorAttr.setXYZ(
       idx,
-      s.r + (s.r1 - s.r) * k,
-      s.g + (s.g1 - s.g) * k,
-      s.b + (s.b1 - s.b) * k,
+      s.r + (s.via.r - s.r) * early + (s.r1 - s.via.r) * late,
+      s.g + (s.via.g - s.g) * early + (s.g1 - s.via.g) * late,
+      s.b + (s.via.b - s.b) * early + (s.b1 - s.via.b) * late,
     );
   }
 

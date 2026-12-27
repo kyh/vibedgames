@@ -5,17 +5,17 @@ const CAP = 28;
 const VERT = `
 attribute vec4 aAt;     // world centre, radius
 attribute vec4 aShape;  // life 0..1, turn, spikes, seed
-attribute vec3 aTint;
+attribute vec4 aTint;   // colour, how far it floats toward the eye
 varying vec2 vP;
 varying vec4 vShape;
 varying vec3 vTint;
 void main() {
   vP = position.xy * 2.0;
   vShape = aShape;
-  vTint = aTint;
+  vTint = aTint.rgb;
   vec4 mv = viewMatrix * vec4(aAt.xyz, 1.0);
   mv.xy += vP * aAt.w;
-  mv.z += 0.9;
+  mv.z += aTint.w;
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -54,6 +54,8 @@ export interface StarOpts {
   spikes?: number;
   life?: number;
   turn?: number;
+  /** How far it floats toward the eye, clear of the body it marks. */
+  pull?: number;
 }
 
 /** Solid spiked flashes: white heart, tinted edge, gone in a few frames. */
@@ -62,7 +64,7 @@ export class StarPool {
   private readonly geo = new THREE.InstancedBufferGeometry();
   private readonly at = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4);
   private readonly rays = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4);
-  private readonly tint = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
+  private readonly tint = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4);
   private readonly life = new Float32Array(CAP);
   private readonly span = new Float32Array(CAP);
   private readonly color = new THREE.Color();
@@ -103,7 +105,7 @@ export class StarPool {
   }
 
   pop(x: number, y: number, z: number, radius: number, color: number, opts: StarOpts = {}) {
-    const { life = 0.16, spikes = 9, turn = Math.random() * 6 } = opts;
+    const { life = 0.16, pull = 0.9, spikes = 9, turn = Math.random() * 6 } = opts;
     const i = this.next;
     this.next = (i + 1) % CAP;
     this.life[i] = life;
@@ -111,7 +113,7 @@ export class StarPool {
     this.at.setXYZW(i, x, y, z, radius);
     this.rays.setXYZW(i, 0, turn, spikes, Math.floor(Math.random() * 60));
     this.color.setHex(color);
-    this.tint.setXYZ(i, this.color.r, this.color.g, this.color.b);
+    this.tint.setXYZW(i, this.color.r, this.color.g, this.color.b, pull);
     this.at.needsUpdate = true;
     this.rays.needsUpdate = true;
     this.tint.needsUpdate = true;
