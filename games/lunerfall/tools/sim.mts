@@ -2321,6 +2321,14 @@ const script = (f: number) => ({
     `${fed.up.toFixed(0)}px`,
   );
   check("a tapped second jump is lower than a held one", arc([0, 25], 3).up < twice.up - 20);
+
+  const gaps = Array.from({ length: 12 }, (_, i) => i + 2);
+  const dropped = gaps.filter((gap) => [1, 4, 60].some((hold) => arc([0, gap], hold).leaps !== 1));
+  check(
+    "a second press jumps again however soon it comes",
+    dropped.length === 0,
+    `lost ${dropped.join(" ")}`,
+  );
 }
 
 {
@@ -2364,6 +2372,41 @@ const script = (f: number) => ({
   }
 
   check("no jump press on the way down is ever swallowed", lost === 0, `${lost} lost`);
+}
+
+{
+  let spent = 0;
+
+  for (let up = 40; up < 100; up += 1) {
+    const g = testGrid();
+    const top = (ROWS - 6) * TILE;
+
+    for (let col = 14; col < 22; col += 1) {
+      g.set(col, ROWS - 6, CELL.oneWay);
+    }
+
+    const b = new PlayerBody(g, 17 * TILE, top - up, HEROES.axion.kit);
+    let asked = false;
+
+    for (let f = 0; f < 90 && (!asked || !b.grounded) && b.leaps === 0; f += 1) {
+      const press: boolean = !asked && b.vy > 0 && top - b.y < b.vy * 0.08;
+      asked ||= press;
+      b.buffer(inp({ jumpHeld: asked, jumpPressed: press }));
+      b.step(STEP);
+
+      if (asked && b.vy < 0) {
+        break;
+      }
+    }
+
+    spent += b.leaps;
+  }
+
+  check(
+    "a jump asked for just above a platform keeps the second one too",
+    spent === 0,
+    `${spent} spent`,
+  );
 }
 
 {

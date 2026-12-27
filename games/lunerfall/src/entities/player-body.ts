@@ -1116,9 +1116,13 @@ export class PlayerBody {
   }
 
   private oneWayBetween(under: number) {
-    const top = Math.ceil((this.y - EPS) / TILE) * TILE;
+    for (let top = Math.ceil((this.y - EPS) / TILE) * TILE; top <= under; top += TILE) {
+      if (this.oneWayUnderFeet(top)) {
+        return true;
+      }
+    }
 
-    return top <= under && this.oneWayUnderFeet(top);
+    return false;
   }
 
   private applyRun(dt: number, swinging: boolean, rooted: boolean) {
@@ -1164,7 +1168,7 @@ export class PlayerBody {
       this.wallLock = WALL_LOCK;
       this.ev.onJump?.();
       this.ev.onWallJump?.(side);
-    } else if (this.jumpsLeft > 0 && this.vy > -JUMP_V && !this.landing) {
+    } else if (this.jumpsLeft > 0 && this.vy >= -JUMP_V && !this.landing) {
       this.jumpsLeft -= 1;
       this.leaps += 1;
       this.leap(AIR_LIFT);
