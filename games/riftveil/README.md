@@ -62,7 +62,7 @@ With the development server running and Chromium installed at /usr/bin/chromium,
 
 ## Production notes
 
-The six fighters use the supplied Elemental Vanguard sculpt, separated and simplified in Blender, with custom skin weights and projected front, rear and portrait illustrations. Each skeleton uses 13 bones for movement, aiming and two-leg inverse kinematics. The illustrations are original generated art. The ten Sound clips include a wind bed, impacts and hazard cues. No Spellscape model, game code, or audio is bundled.
+The six fighters use the supplied Elemental Vanguard sculpt, separated and simplified in Blender, with custom skin weights and projected front, rear and portrait illustrations. Each skeleton uses 15 bones, including two wrist joints weighted at load time. The illustrations are original generated art. The ten Sound clips include a wind bed, impacts and hazard cues. No Spellscape model, game code, or audio is bundled.
 
 Online play trusts the current host. It does not provide ranked matchmaking, durable match persistence or a dedicated authoritative server.
 
@@ -74,4 +74,4 @@ The runtime loads the six meshes in roster order from `vanguard.bin`. Each start
 
 The run and casting performances come from Meshy’s biped library. A Mixamo rig on Low Poly Knight supplied the source joint motion. Only retargeted rotations ship with the game. The fighter meshes still use the six Vanguard designs.
 
-`movement.bin` stores a run loop followed by excerpts from Meshy actions 125, 127, 129–133 and 136. Each track contains 37 samples of the chest, right upper arm, right forearm, left upper arm and left forearm in that order. Each local quaternion uses four signed little-endian 16-bit components in XYZW order scaled by 32767. The renderer blends these with the character’s stance and keeps the legs under the foot placement solver. The 3D viewer slows down signature casts so the full gesture is visible.
+`movement.bin` stores a run loop followed by excerpts from Meshy actions 125, 127, 129–133 and 136. Each track contains 37 samples of the chest, right upper arm, right forearm, left upper arm and left forearm in that order. Each local quaternion uses four signed little-endian 16-bit components in XYZW order scaled by 32767. The renderer blends these with the character’s stance and follows each shoulder swing with elbow and wrist movement. Foot contact uses world-space inverse kinematics. Leg recovery blends into hip-driven forward kinematics. See [movement profiles and biomechanics](art/MOTION.md) for the cadence, stride, pitch and joint limits. The 3D viewer slows down signature casts so the full gesture is visible.

@@ -1,3 +1,4 @@
+import { streamers } from "./streamers.ts";
 import { monuments } from "./monuments.ts";
 import { jumpHeight, obstruction } from "./arena.ts";
 import { accretion, molten } from "./surge.ts";
@@ -404,7 +405,7 @@ const units = palette.map((c, i) => {
 interface Effect {
   a: T.Object3D;
   d: number;
-  fn: (t: number) => void;
+  fn: (t: number, s: Game) => void;
   t: number;
 }
 
@@ -444,22 +445,6 @@ const sparks = (x: number, y: number, z: number, c: number, count: number, v = 1
       a.position.set(x + cos(ang) * l * k, y + h * k - 2 * k * k, z + sin(ang) * l * k);
       a.scale.set(0.035, 0.19, 0.035).multiplyScalar(1 - k);
     });
-  }
-};
-
-const helix = (o: T.Group, c: number) => {
-  for (const side of [-1, 1]) {
-    const pts = Array.from({ length: 26 }, (_, j) => {
-      const u = j / 25;
-      const rad = (0.065 + 0.31 * sin(PI * u) + r() * 0.012) * side;
-
-      return new vec(cos(u * 6) * rad, sin(u * 6) * rad, 0.19 - u * 4.5);
-    });
-
-    const trail = mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 36, 0.026, 5), flat(c), o);
-    trail.material.blending = T.AdditiveBlending;
-    trail.material.transparent = true;
-    trail.material.depthWrite = false;
   }
 };
 
@@ -506,7 +491,7 @@ const showBolts = (x: number, z: number, c: number) => {
 
     bolt.material.transparent = true;
     effect(bolt, 0.43, (t) => {
-      bolt.material.opacity = (1 - t) * (0.6 + r());
+      bolt.material.opacity = (1 - t) * (0.5 + 0.45 * r());
     });
   }
 };
@@ -519,7 +504,7 @@ const showWaves = (x: number, z: number, c: number, k: string, hit: boolean) => 
       arc.position.set(x, 0.28 + j * 0.38, z);
       effect(arc, 0.35 + j * 0.08, (t) => {
         arc.scale.setScalar(1.3 * Math.sqrt(t));
-        arc.position.y += 0.018;
+        arc.position.y = 0.28 + j * 0.38 + t * 0.55;
         arc.material.opacity = (1 - t) * 0.7;
       });
     }
@@ -534,6 +519,28 @@ const showWaves = (x: number, z: number, c: number, k: string, hit: boolean) => 
       wave.material.opacity = 1 - t;
     });
   }
+};
+
+const dashWake = (x: number, z: number, i: number, c: number) => {
+  const wake = new T.Group();
+  scene.add(wake);
+  const plume = streamers(wake, c, 1, 0);
+  let tracking = true;
+  effect(wake, 0.38, (age, s) => {
+    const a = at(s.p, i);
+
+    if (tracking) {
+      const dx = a.x - x;
+      const dz = a.z - z;
+      const distance = Math.hypot(dx, dz);
+      wake.position.set(a.x, 1 + jumpHeight(a.air), a.z);
+      wake.rotation.y = Math.atan2(dx, dz);
+      plume.extent.value = Math.min(distance, 6);
+      tracking = a.dash > 0;
+    }
+
+    plume.age.value = age;
+  });
 };
 
 let shake = 0;
@@ -552,7 +559,7 @@ const illuminate = (e: Game["events"][number], me: number, c: number) => {
 
     flareLight.position.set(x, 2.35, z);
     flareLight.color.setHex(c);
-    flareLight.intensity = k === "flare" ? 19 : 122;
+    flareLight.intensity = k === "flare" ? 15 : 77;
   }
 };
 
@@ -574,7 +581,11 @@ const spellCue = (a: Fighter, e: Game["events"][number]) => {
   return spells.find((v) => v.radius === e.radius);
 };
 
-const pose = (e: Game["events"][number], c: number) => {
+const pose = (e: Game["events"][number], c: number, caster: Fighter) => {
+  if (e.k === "dash" && caster.ward <= 0) {
+    dashWake(e.x, e.z, e.i, c);
+  }
+
   const { x, z, k, i } = e;
 
   if (k !== "strike" && k !== "ko" && k !== "return") {
@@ -636,7 +647,7 @@ const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
   const hit = ["hit", "ko"].includes(k);
   const big = k === "strike" || k === "nova";
 
-  pose(e, c);
+  pose(e, c, caster);
 
   if ((hit || big) && i === me) {
     shake = 0.11;
@@ -646,7 +657,7 @@ const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
   a.position.set(x, 1, z);
   effect(a, 0.38, (t) => {
     a.scale.setScalar((big ? 7 : 3.8) * (1 - t));
-    a.material.opacity = (i === me ? 0.67 : 0.39) * (1 - t);
+    a.material.opacity = (i === me ? 0.46 : 0.24) * (1 - t);
   });
 
   if (big || cue?.kind === "ward") {
@@ -782,7 +793,7 @@ const makeSpell = (q: Spell, kit: number) => {
   if ("vx" in q) {
     mesh(ball, flat(0xff_ff_ff), o);
     glow(c, 3.7, o).material.opacity = 0.89;
-    helix(o, c);
+    const tailFlow = streamers(o, c, 0, 4.7);
     const comet = mesh(new T.ConeGeometry(0.13, 2.25, 9), flat(0xff_ff_ff), o);
     comet.rotation.x = -PI / 2;
     comet.position.z = -1.1;
@@ -809,7 +820,13 @@ const makeSpell = (q: Spell, kit: number) => {
 
         o.position.set(shot.x, 1.12, shot.z);
         o.rotation.y = Math.atan2(shot.vx, shot.vz);
-        o.rotation.z = t * 13;
+        tailFlow.age.value = t;
+        tailFlow.extent.value = Math.min(
+          4.7,
+          Math.max(0, 1.65 - shot.life) * Math.hypot(shot.vx, shot.vz),
+        );
+        comet.scale.y = Math.min(1, tailFlow.extent.value / 2.25);
+        comet.position.z = -comet.scale.y * 1.1;
 
         if (r() < 0.45) {
           sparks(shot.x, 1, shot.z, c, 1, 0.22);
@@ -967,7 +984,7 @@ export const draw = (
       remove(f.a);
       fx.splice(j, 1);
     } else {
-      f.fn(f.t / f.d);
+      f.fn(f.t / f.d, s);
     }
   }
 

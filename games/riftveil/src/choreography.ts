@@ -1,25 +1,11 @@
 import * as T from "three";
-import { asset } from "./asset.ts";
 
 const frames = 37;
 const joints = 5;
-const response = await fetch(asset("movement.bin"));
-
-if (!response.ok) {
-  throw new Error("Missing motion tracks");
-}
-
-const packed = new Int16Array(await response.arrayBuffer());
-
-if (packed.length !== 9 * frames * joints * 4) {
-  throw new Error("Invalid motion tracks");
-}
-
-const keys = Float32Array.from(packed, (value) => value / 32_767);
 const signatures = [4, 2, 1, 5, 3, 6];
 const bolts = [7, 6, 8, 8, 7, 6];
 
-export const choreography = (hero: number, targets: T.Bone[]) => {
+export const choreography = (hero: number, targets: T.Bone[], keys: Float32Array) => {
   const from = new T.Quaternion();
   const to = new T.Quaternion();
   const previous = targets.map(() => new T.Quaternion());

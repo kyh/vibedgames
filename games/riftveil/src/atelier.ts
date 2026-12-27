@@ -28,15 +28,6 @@ const [file, materials] = await Promise.all([
 
 const cache = new Map<string, T.BufferGeometry>();
 
-export const joint = (parent: T.Object3D, name: string, x = 0, y = 0, z = 0) => {
-  const bone = new T.Bone();
-  bone.name = name;
-  bone.position.set(x, y, z);
-  parent.add(bone);
-
-  return bone;
-};
-
 export const mount = (
   parent: T.Object3D,
   name: string,
@@ -77,8 +68,8 @@ while (offset < file.byteLength) {
   const positions = [];
   const uv = [];
   const colors = [];
-  const joints = [];
-  const weights = [];
+  const joints: number[] = [];
+  const weights: number[] = [];
   const covered = [];
 
   for (let i = 0; i < count; i += 1) {
@@ -94,6 +85,32 @@ while (offset < file.byteLength) {
     for (let k = 0; k < 4; k += 1) {
       joints.push(data.getUint8(j + 10 + k));
       weights.push(data.getUint8(j + 14 + k) / 255);
+    }
+
+    const hand = 1 - T.MathUtils.smoothstep(y, 0.9, 1.01);
+
+    if (hand > 0) {
+      const start = i * 4;
+
+      for (let k = start; k < start + 4; k += 1) {
+        const bone = joints[k];
+
+        if (bone !== 4 && bone !== 9) {
+          continue;
+        }
+
+        const index = bone === 4 ? 13 : 14;
+        const slot = weights.indexOf(0, start);
+
+        if (slot >= start && slot < start + 4) {
+          const weight = weights[k] ?? 0;
+          joints[slot] = index;
+          weights[slot] = weight * hand;
+          weights[k] = weight * (1 - hand);
+        } else if (hand > 0.5) {
+          joints[k] = index;
+        }
+      }
     }
 
     const tone = data.getUint16(j + 18, true) / 65_535;

@@ -1,10 +1,12 @@
+import { iceRidge } from "./ice.ts";
+import { streamers } from "./streamers.ts";
 import { surge } from "./surge.ts";
 import * as T from "three";
 
 const profiles = new Map([
   ["nova", { id: 0, seconds: 0.46 }],
   ["blast", { id: 1, seconds: 0.54 }],
-  ["frost", { id: 2, seconds: 0.72 }],
+  ["frost", { id: 2, seconds: 0.94 }],
   ["mend", { id: 3, seconds: 0.76 }],
   ["ward", { id: 4, seconds: 0.8 }],
   ["storm", { id: 5, seconds: 0.51 }],
@@ -12,7 +14,16 @@ const profiles = new Map([
   ["meteor", { id: 7, seconds: 0.82 }],
 ]);
 
-const topology = () => {
+const flourishes = new Map([
+  ["nova", 6],
+  ["blast", 7],
+  ["storm", 5],
+  ["meteor", 2],
+  ["vortex", 3],
+  ["frost", 4],
+]);
+
+const topology = (count: number) => {
   const positions: number[] = [];
   const indices: number[] = [];
 
@@ -27,7 +38,7 @@ const topology = () => {
     }
   }
 
-  for (let shard = 1; shard <= 80; shard += 1) {
+  for (let shard = 1; shard <= count; shard += 1) {
     const n = positions.length / 3;
     positions.push(0, 0, -shard, 0, 1, -shard);
 
@@ -76,12 +87,18 @@ vec3 arc(float along, float side, float band, float bloom){
     strength=.77*taper;
     h+=.18+.105*band+.14*wave;
     if(spell==0){
-      h+=.51*along+.15*sin(theta*2.);
+      theta=phase+spin*(along*2.55+age*4.);
+      h=.18+.33*band+sin(theta+phase)*.65;
+      width=.32;
       r*=.85+.18*along;
       tip=.44;
     }else if(spell==1||spell==7){
       h+=chop*chop*(spell==7?1.35:.66)*(1.-age);
-      width=.78;
+      if(spell==1){
+        h+=2.4*taper*taper*(1.-age);
+        r*=.3+.7*along;
+      }
+      width=.57;
       tip=.21;
       if(spell==7&&band>3.){r*=.44;h+=along*2.1*(1.-age);}
     }else if(spell==2){
@@ -123,13 +140,7 @@ vec3 splinter(float facet,float height,float id,float bloom){
   float l=.15+size*.55;
   float tilt=.74;
   strength=.4+phase*.6;
-  if(spell==2){
-    h=.08;
-    r=reach*bloom*(.6+.28*phase);
-    w=.045+size*.14;
-    l=.56+size*2.18;
-    tilt=.2+phase*.4;
-  }else if(spell==3||spell==4){
+  if(spell==3||spell==4){
     h=.1+age*(1.+size*1.6);
     r*=.65;
     l=.08+.18*size;
@@ -184,7 +195,7 @@ void main(){
    opacity*=.78*core+.36*fine+.51*pow(max(0.,1.-edge),1.6);
  }
  vec3 color=mix(tint*tint,vec3(1.),min(1.,heat+.18*(1.-smoothstep(.02,.18,age))));
- gl_FragColor=vec4(color,min(1.,opacity)*smoothstep(.4,3.8,1./gl_FragCoord.w));
+ gl_FragColor=vec4(color,min(.86,opacity)*smoothstep(.85,4.7,1./gl_FragCoord.w));
  #include <colorspace_fragment>
 }
 `;
@@ -208,7 +219,7 @@ export const impact = (
     side: T.DoubleSide,
     transparent: true,
     forceSinglePass: true,
-    blending: T.AdditiveBlending,
+    blending: T.NormalBlending,
     depthWrite: false,
     uniforms: {
       age,
@@ -218,10 +229,16 @@ export const impact = (
     },
   });
 
-  const front = new T.Mesh(topology(), material);
+  if (kind === "frost") {
+    iceRidge(a, age, radius);
+  }
+
+  const front = new T.Mesh(topology(kind === "frost" ? 0 : 80), material);
   front.frustumCulled = false;
   front.renderOrder = 3;
   surge(a, profile.id, radius, new T.Color(color), age);
+  const mode = flourishes.get(kind);
+  const flourish = mode === undefined ? undefined : streamers(a, color, mode, radius);
   a.add(front);
   scene.add(a);
 
@@ -230,6 +247,10 @@ export const impact = (
     d: profile.seconds,
     fn: (t: number) => {
       age.value = t;
+
+      if (flourish) {
+        flourish.age.value = t;
+      }
     },
   };
 };

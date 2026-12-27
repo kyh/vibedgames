@@ -1,10 +1,12 @@
+import { rig } from "./rig.ts";
+import { limits } from "./posture.ts";
 import { readFileSync } from "node:fs";
 import { heroes } from "./heroes.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as T from "three";
 import { legSolver } from "./footwork.ts";
-import { movement } from "./motion.ts";
+import { movement, gaitProfile } from "./motion.ts";
 import { at, fresh } from "./sim.ts";
 
 const makeLeg = (d: number) => {
@@ -31,7 +33,7 @@ const checkPlant = (hero: number, d: number, dx: number, dz: number) => {
   let frames = 0;
   let highest = 0;
 
-  for (let k = 0; k < 144; k += 1) {
+  for (let k = 0; k < 240; k += 1) {
     const time = k / 60;
     const gait = walk(model, 1 / 60, time, 0);
     const { height, cycle, duty, distance, stride, lean, speed } = gait;
@@ -169,6 +171,218 @@ test("the nine baked tracks contain continuous rotations and the sprint loops cl
 
       if (clip === 0) {
         assert.deepEqual(first, last);
+      }
+    }
+  }
+});
+
+const tracks = Float32Array.from(
+  new Int16Array(
+    Uint8Array.from(readFileSync(new URL("../public/movement.bin", import.meta.url))).buffer,
+  ),
+  (value) => value / 32_767,
+);
+
+const makeRig = (hero: number) => rig(new T.Scene(), 0, () => new T.Sprite(), hero, tracks);
+
+const checkStride = (hero: number, dx: number, dz: number) => {
+  const model = makeRig(hero);
+  const fighter = { ...at(fresh().p, 0), x: 0, z: 0, dx, dz, fx: 0, fz: 1 };
+  const speed = Math.hypot(dx, dz) / 5.6;
+  const profile = gaitProfile(hero, speed, dz / 5.6, dx / 5.6);
+  const samples = 80;
+  const dt = profile.period / samples;
+  const previous = model.bones.map(() => new T.Quaternion());
+  const reference = model.bones.map(() => new T.Quaternion());
+
+  const soles = [7, 12].map((i) => ({
+    boot: at(model.bones, i),
+    contact: new T.Vector3(),
+    down: false,
+    frames: 0,
+  }));
+
+  for (let j = 0; j <= samples * 5; j += 1) {
+    fighter.z += dt * dz;
+    fighter.x += dt * dx;
+    model.draw(fighter, dt, j * dt);
+
+    if (j < samples * 3) {
+      continue;
+    }
+
+    for (const [i, bone] of model.bones.entries()) {
+      const q = bone.quaternion;
+      assert.ok(Number.isFinite(q.w) && Math.abs(q.length() - 1) < 0.00001);
+
+      if (j > samples * 3) {
+        assert.ok(
+          q.angleTo(at(previous, i)) < 0.39,
+          `${hero} ${bone.name} ${dx} ${dz} snapped ${j} ${q.angleTo(at(previous, i))}`,
+        );
+      }
+
+      if (j === samples * 4) {
+        at(reference, i).copy(q);
+      }
+
+      if (j === samples * 5) {
+        assert.ok(q.angleTo(at(reference, i)) < 0.001, `${hero} ${bone.name} loop seam`);
+      }
+
+      at(previous, i).copy(q);
+    }
+
+    const upright = model.head.getWorldQuaternion(new T.Quaternion());
+    assert.ok(upright.angleTo(new T.Quaternion()) < 0.14);
+
+    for (const foot of soles) {
+      const point = foot.boot.localToWorld(new T.Vector3(0, -0.095, 0));
+      assert.ok(point.y > -0.003);
+
+      if (point.y < 0.00001) {
+        if (!foot.down) {
+          foot.contact.copy(point);
+        }
+
+        assert.ok(point.distanceTo(foot.contact) < 0.01, `sliding ${hero} ${dx} ${dz}`);
+        foot.frames += 1;
+        foot.down = true;
+      } else {
+        foot.down = false;
+      }
+    }
+  }
+
+  for (const foot of soles) {
+    assert.ok(foot.frames >= 19);
+  }
+};
+
+test("full rig keeps both feet planted, head steady and each live gait loop continuous", () => {
+  for (const hero of heroes.keys()) {
+    checkStride(hero, 0, 1.18);
+    checkStride(hero, 0, 5.6);
+    checkStride(hero, 0, -5.6);
+    checkStride(hero, 5.6, 0);
+    checkStride(hero, -5.6, 0);
+
+    for (const x of [-1, 1]) {
+      for (const z of [-1, 1]) {
+        checkStride(hero, x * 5.6 * Math.SQRT1_2, z * 5.6 * Math.SQRT1_2);
+      }
+    }
+  }
+});
+
+test("cast transitions keep shoulders, elbows and wrists within their motion envelopes", () => {
+  const origin = new T.Quaternion();
+
+  for (const hero of heroes.keys()) {
+    const model = makeRig(hero);
+    const a = { ...at(fresh().p, 0), x: 0, z: 0, dz: 5.6, fx: 0, fz: 1 };
+    const last = model.bones.map(() => new T.Quaternion());
+    let deviation = 0;
+
+    for (let j = 0; j < 240; j += 1) {
+      if (j % 60 === 0) {
+        model.play(at(["flare", "nova", "storm", "hit"], j / 60), 0.64);
+      }
+
+      a.z += a.dz / 60;
+      model.draw(a, 1 / 60, j / 60);
+
+      for (const [i, bone] of model.bones.entries()) {
+        const q = bone.quaternion;
+
+        if (j > 0) {
+          assert.ok(q.angleTo(at(last, i)) < 0.65, `${hero} ${bone.name} snapped at ${j}`);
+        }
+
+        at(last, i).copy(q);
+
+        if (bone.name === "wrist") {
+          const angle = Math.abs(bone.rotation.z);
+          deviation = Math.max(deviation, angle);
+          assert.ok(angle <= limits.wrist + 0.001);
+          assert.ok(Math.abs(bone.rotation.x) <= limits.flex + 0.001);
+        }
+
+        if (bone.name === "shoulder") {
+          assert.ok(q.angleTo(origin) <= limits.shoulder + 0.001);
+        }
+
+        if (bone.name === "elbow") {
+          const flex = new T.Vector3(0, -1, 0).applyQuaternion(q).angleTo(new T.Vector3(0, -1, 0));
+          assert.ok(flex <= limits.elbow + 0.001);
+        }
+
+        if (bone.name === "knee") {
+          assert.ok(q.angleTo(origin) <= T.MathUtils.degToRad(145) + 0.001);
+        }
+      }
+    }
+
+    assert.ok(deviation > 0.03);
+  }
+});
+
+test("stopping mid-swing recovers from the solved ankle without a pop", () => {
+  for (const [frames, dx, dz] of [
+    [64, 0, -5.6],
+    [91, 5.6, 0],
+    [72, 0, 5.6],
+  ] as const) {
+    for (const hero of heroes.keys()) {
+      const model = makeRig(hero);
+      const a = { ...at(fresh().p, 0), fx: 0, fz: 1, dx, dz, x: 0, z: 0 };
+
+      for (let j = 0; j < frames; j += 1) {
+        a.z += dz / 60;
+        a.x += dx / 60;
+        model.draw(a, 1 / 60, j / 60);
+      }
+
+      const feet = [at(model.bones, 7), at(model.bones, 12)];
+      const points = feet.map((b) => b.getWorldPosition(new T.Vector3()));
+      model.draw({ ...a, dx: 0, dz: 0 }, 1 / 60, frames / 60);
+
+      for (const [i, boot] of feet.entries()) {
+        const delta = boot.getWorldPosition(new T.Vector3()).distanceTo(at(points, i));
+        assert.ok(delta < 0.1, `${hero} moved ${delta} m on frame ${frames}`);
+      }
+    }
+  }
+});
+
+test("lateral runs keep the knees apart and on their own side", () => {
+  for (const hero of heroes.keys()) {
+    for (const sign of [-1, 1]) {
+      const model = makeRig(hero);
+      const a = { ...at(fresh().p, 0), fx: 0, fz: 1, dx: 5.6 * sign, dz: 0 };
+      const left = new T.Vector3();
+      const right = new T.Vector3();
+      const leftBoot = new T.Vector3();
+      const rightBoot = new T.Vector3();
+      const shin = new T.Line3(right, rightBoot);
+      const sample = new T.Vector3();
+      const nearest = new T.Vector3();
+
+      for (let frame = 0; frame < 180; frame += 1) {
+        a.x += a.dx / 60;
+        model.draw(a, 1 / 60, frame / 60);
+        at(model.bones, 6).getWorldPosition(left);
+        at(model.bones, 11).getWorldPosition(right);
+        at(model.bones, 7).getWorldPosition(leftBoot);
+        at(model.bones, 12).getWorldPosition(rightBoot);
+
+        for (let k = 0; k <= 20; k += 1) {
+          sample.lerpVectors(left, leftBoot, k / 20);
+          shin.closestPointToPoint(sample, true, nearest);
+          assert.ok(nearest.distanceTo(sample) > 0.13, `${hero} shin clearance on frame ${frame}`);
+        }
+
+        assert.ok(right.x - left.x > 0.13, `${hero} crossed knees on frame ${frame}`);
       }
     }
   }

@@ -15,6 +15,35 @@ const spring = () => {
   };
 };
 
+export const gaits = {
+  walk: { cadence: 132, lean: 0.075, contact: 0.59 },
+  run: { cadence: 206, lean: 0.245, contact: 0.205 },
+  retreat: { cadence: 224, lean: -0.102, contact: 0.218 },
+  strafe: { cadence: 236, lean: 0.087, contact: 0.208 },
+};
+
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+export const gaitProfile = (hero: number, speed: number, forward: number, lateral: number) => {
+  const tempo = [1, 0.962, 1.045, 1.063, 1.019, 1.035][hero] ?? 1;
+  const side = (lateral * lateral) / Math.max(0.0001, speed * speed);
+  const direction = forward >= 0 ? gaits.run : gaits.retreat;
+  const run = Math.max(0, Math.min(1, (speed - 0.22) / 0.56));
+
+  const cadence =
+    tempo *
+    mix(gaits.walk.cadence, mix(direction.cadence, gaits.strafe.cadence, side), run) *
+    Math.min(1, speed * 5);
+
+  const period = 120 / Math.max(1, cadence);
+  const strideLength = period * speed * 5.6;
+  const contact = mix(gaits.walk.contact, mix(direction.contact, gaits.strafe.contact, side), run);
+  const duty = Math.min(contact, (0.72 - 0.27 * side) / Math.max(0.01, strideLength));
+  const tilt = mix(gaits.walk.lean, mix(direction.lean, gaits.strafe.lean, side), run) * speed;
+
+  return { period, cadence, strideLength, duty, tilt };
+};
+
 export const movement = (hero: number) => {
   const advance = spring();
   const cloth = spring();
@@ -26,7 +55,7 @@ export const movement = (hero: number) => {
   let support = 1;
   let moving = false;
   const knight = hero === 1;
-  const runPeriod = [0.498, 0.515, 0.467, 0.453, 0.483, 0.476][hero] ?? 0.498;
+  const dodge = spring();
 
   return (a: Fighter, dt: number, time: number, cast: number) => {
     const yaw = Math.atan2(a.fx, a.fz);
@@ -53,13 +82,12 @@ export const movement = (hero: number) => {
       10,
     );
 
-    const dash = a.dash > 0 ? 1 : 0;
-    const breath = Math.sin(time * (knight ? 2.5 : 3.3));
-    const period = 0.86 + (runPeriod - 0.86) * speed;
-    const duty = 0.59 - 0.355 * speed;
-    const distance = period * 5.6;
+    const dash = dodge(a.dash > 0 ? 1 : 0, dt, 42);
+    const breath = Math.sin(time * (knight ? 2.5 : 3.3)) * Math.max(0, 1 - speed * 6);
+    const { period, cadence, strideLength, duty, tilt } = gaitProfile(hero, speed, stride, lean);
+    const distance = strideLength / Math.max(0.15, speed);
 
-    if (pace >= 0.03 || dash) {
+    if (pace >= 0.03 || a.dash > 0) {
       rest = 0;
     } else {
       if (rest === 0) {
@@ -70,14 +98,23 @@ export const movement = (hero: number) => {
     }
 
     const recovery = rest > 0 && rest < 0.38 ? { rest, support } : undefined;
-    cycle = (cycle + (dt * Math.min(1, speed * 5)) / period) % 1;
+    cycle = (cycle + (dt * cadence) / 120) % 1;
     const phase = cycle * 2 * Math.PI;
     const weight = 1 - speed;
     const high = Math.sin(phase) ** 2;
-    const height = 0.97 - 0.135 * speed + 0.095 * high * speed - 0.115 * dash - 0.067 * cast;
+
+    const height =
+      0.97 -
+      0.052 * Math.abs(lean * stride) -
+      0.155 * Math.sqrt(speed) +
+      0.082 * high * speed -
+      0.115 * dash -
+      0.067 * cast;
 
     return {
       recovery,
+      tilt,
+      period,
       speed,
       lean,
       stride,

@@ -15,7 +15,8 @@ void main(){
   float h=y*lift*(1.8+crest*2.);
   if(spell==2||spell==0){
     r*=.94+.06*cos(5.*y);
-    h*=spell==2?1.:.65;
+    h*=spell==2?1.:.42;
+    if(spell==0){r*=.94+.13*sin(3.*u+age*6.);h+=.16*cos(3.*u+age*6.);}
   }else if(spell==6){
     r=reach*(.06+.94*y*y)*(1.-.86*age);
     h=y*4.*(1.-age*.65);
@@ -64,9 +65,9 @@ void main(){
    bright=.04+.88*exp(-ray*9.);
    body=.09+field*.35;
  }
- float alpha=(body+bright)*(1.-smoothstep(.24,1.,age))*(1.-smoothstep(.72,1.,y));
+ float alpha=(body*.74+bright*.8)*(1.-smoothstep(.24,1.,age))*(1.-smoothstep(.72,1.,y));
  vec3 hue=spell==7?vec3(1.,.038,.005):tint*tint;
- gl_FragColor=vec4(mix(hue,vec3(1.),min(1.,bright*bright)),min(1.,alpha)*smoothstep(.4,3.8,1./gl_FragCoord.w)*(spell==2?.76:1.));
+ gl_FragColor=vec4(mix(hue,vec3(1.),min(1.,bright*bright)),min(1.,alpha)*smoothstep(.85,4.7,1./gl_FragCoord.w)*(spell==2?.76:1.));
  #include <colorspace_fragment>
 }`;
 
@@ -91,7 +92,7 @@ export const surge = (
       depthWrite: false,
       side: T.DoubleSide,
       forceSinglePass: true,
-      blending: T.AdditiveBlending,
+      blending: T.NormalBlending,
     }),
   );
 
