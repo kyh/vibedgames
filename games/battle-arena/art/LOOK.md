@@ -43,7 +43,7 @@ A clay toy diorama: a sunny forest clearing you could pick up. The mood referenc
 | Swings        | One solid cream crescent, authored per swing and sweeping left to right with the arm                                                               |
 | Shots         | A solid head with a pointed tail that tapers behind it                                                                                             |
 | Ground        | Slabs, crystals, vines and flames break out of it and sink back. Cracks lie flat                                                                   |
-| Statuses      | A solid prop on the hero: ice round slowed feet, vines round rooted ones, flames when burning                                                             |
+| Statuses      | A solid prop on the hero: ice round slowed feet, vines round rooted ones, flames when burning                                                      |
 | Level up      | Pale yellow ribbons spiralling up                                                                                                                  |
 | Shield        | Soap bubble with one painted highlight                                                                                                             |
 | Holy smite    | Solid cream column that slams down and pinches shut                                                                                                |
