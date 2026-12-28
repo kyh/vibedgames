@@ -24,6 +24,18 @@ export interface PlateCandidate {
   compact: boolean;
 }
 
+/** The screen a name plate takes up. */
+export const plateBox = ({ x, y, compact }: PlateCandidate) => {
+  const half = compact ? 17 : 56;
+
+  return {
+    bottom: y + (compact ? 6 : 30),
+    left: x - half,
+    right: x + half,
+    top: y - 4,
+  } satisfies ScreenBox;
+};
+
 /** Greedy priority is stable across snapshot iteration order. Labels never
  * move away from their actor to find space; lower-priority clutter yields. */
 export const readablePlates = (candidates: PlateCandidate[], keepOut: readonly ScreenBox[]) => {
@@ -33,14 +45,7 @@ export const readablePlates = (candidates: PlateCandidate[], keepOut: readonly S
   for (const candidate of candidates.toSorted(
     (a, b) => a.priority - b.priority || a.distance - b.distance || a.id.localeCompare(b.id),
   )) {
-    const half = candidate.compact ? 17 : 56;
-
-    const box = {
-      bottom: candidate.y + (candidate.compact ? 6 : 22),
-      left: candidate.x - half,
-      right: candidate.x + half,
-      top: candidate.y - 4,
-    };
+    const box = plateBox(candidate);
 
     if (
       occupied.some(

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { hash2 } from "../../data/hash.ts";
-import { CAMPS, DELIVERY_PADS, isGolemCamp, OBSTACLES, SPAWNS } from "../../data/map.ts";
+import { CAMPS, DELIVERY_PADS, isGolemCamp, OBSTACLES, SPAWNS, TENTS } from "../../data/map.ts";
 import {
   bedHeight,
   floorAt,
@@ -151,6 +151,7 @@ export const forestPieces = (coarse: boolean) => {
 const nearAny = (x: number, y: number, spots: readonly { x: number; y: number }[], r: number) =>
   spots.some((s) => Math.hypot(s.x - x, s.y - y) < r);
 
+const TENT_BERTH = 2.7;
 const GOLEMS = CAMPS.filter(isGolemCamp);
 
 const treeTint = (x: number, y: number, k: number) => {
@@ -183,6 +184,11 @@ const plantTrees = (plants: Planter, inner: Float32Array) => {
       const wander = front ? 0.3 : 0.9;
       const px = x + (hash2(cx, cy + 1) - 0.5) * 2 * wander;
       const py = y + (hash2(cx + 1, cy) - 0.5) * 2 * wander;
+
+      if (nearAny(px, py, TENTS, TENT_BERTH)) {
+        continue;
+      }
+
       const tall = front ? 1.05 + k * 0.4 : 1.5 + k * 0.65;
       const pink = nearAny(px, py, GOLEMS, BLOSSOM_NEAR);
 

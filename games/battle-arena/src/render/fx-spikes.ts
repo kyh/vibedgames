@@ -375,12 +375,15 @@ export class SpikePool {
     }
   }
 
-  update(dt: number) {
+  /** `dt` holds still during hit-stop; `real` does not, so a spike born on the
+   *  blow still finishes breaking the ground. */
+  update(dt: number, real = dt) {
     if (this.active.length === 0 && this.banks.every((b) => b.mesh.count === 0)) {
       return;
     }
 
     const ms = dt * 1000;
+    const youngMs = real * 1000;
 
     for (let i = this.active.length - 1; i >= 0; i -= 1) {
       const s = this.active[i];
@@ -389,7 +392,7 @@ export class SpikePool {
         continue;
       }
 
-      s.t += ms;
+      s.t += s.t < s.rise ? youngMs : ms;
       const total = s.rise + s.hold + s.exit;
 
       if (s.t >= total) {

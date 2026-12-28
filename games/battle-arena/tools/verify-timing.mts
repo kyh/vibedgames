@@ -346,10 +346,10 @@ const runUntil = (w: World, fxLog: FxEvent[], pred: () => boolean, maxMs = 4000)
   const hpC = c2.hp;
   const fx: FxEvent[] = [];
   runUntil(w, fx, () => b.hp < hpB, 4000);
-  check("mage bolt splashes the neighbor", c2.hp < hpC, `c ${hpC.toFixed(0)}→${c2.hp.toFixed(0)}`);
+  check("mage ember splashes the neighbor", c2.hp < hpC, `c ${hpC.toFixed(0)}→${c2.hp.toFixed(0)}`);
   check(
-    "bolt splash explosion fx",
-    fx.some((e) => e.t === "explosion" && e.kind === "bolt"),
+    "ember splash explosion fx",
+    fx.some((e) => e.t === "explosion" && e.kind === "ember"),
   );
 }
 

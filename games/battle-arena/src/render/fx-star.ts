@@ -120,7 +120,7 @@ export class StarPool {
     this.mesh.visible = true;
   }
 
-  update(dt: number) {
+  update(dt: number, real = dt) {
     if (!this.mesh.visible) {
       return;
     }
@@ -134,7 +134,8 @@ export class StarPool {
         continue;
       }
 
-      const now = left - dt;
+      const span = this.span[i] ?? 1;
+      const now = left - (span - left < span * 0.25 ? real : dt);
       this.life[i] = now;
 
       if (now <= 0) {
@@ -144,7 +145,7 @@ export class StarPool {
       }
 
       live += 1;
-      this.rays.setX(i, 1 - now / (this.span[i] ?? 1));
+      this.rays.setX(i, 1 - now / span);
     }
 
     this.rays.needsUpdate = true;

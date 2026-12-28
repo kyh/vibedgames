@@ -161,6 +161,13 @@ const ART = {
       { color: CREAM, d: circle(0, 0, 9) },
     ],
   },
+  "attack-ember": {
+    back: RED_LOW,
+    pieces: [
+      { color: FIRE, d: "M0 -25C12 -12 17 -3 17 7A17 17 0 0 1 -17 7C-17 -1 -8 -6 0 -25Z" },
+      { color: SUN, d: "M0 -8C7 0 9 5 9 11A9 9 0 0 1 -9 11C-9 6 -4 2 0 -8Z" },
+    ],
+  },
   "attack-melee": {
     back: RED_LOW,
     pieces: [...moved("rotate(45)", sword()), ...moved("rotate(-45)", sword())],

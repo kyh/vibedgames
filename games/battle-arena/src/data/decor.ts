@@ -1,5 +1,5 @@
 import { hash2 } from "./hash.ts";
-import { BOSS_HEIGHT, CAMPS, isGolemCamp, SPAWNS } from "./map.ts";
+import { beside, BOSS_HEIGHT, CAMPS, DRESSING, isGolemCamp, SPAWNS } from "./map.ts";
 import type { MapProp } from "./map-format.ts";
 
 export interface Decor {
@@ -51,19 +51,16 @@ const dressLairs = (add: AddDecor) => {
     const oy = Math.sin(a);
 
     if (isGolemCamp(c)) {
-      add("rocks_gold", c.x + ox * 3.4, c.y + oy * 3.4, a, 1.2);
-      add("bucket_pickaxes", c.x + ox * 3 - oy * 1.8, c.y + oy * 3 + ox * 1.8, a + 1, 1);
+      const ore = beside(c, ...DRESSING.ore);
+      const picks = beside(c, ...DRESSING.pickaxes);
+      add("rocks_gold", ore.x, ore.y, a, 1.2);
+      add("bucket_pickaxes", picks.x, picks.y, a + 1, 1);
       add("sword_shield_broken", c.x + ox * 2.8 + oy * 2.2, c.y + oy * 2.8 - ox * 2.2, a, 0.9);
       continue;
     }
 
-    add(
-      "banner_red",
-      c.x + ox * 2.2 - oy * 1.9,
-      c.y + oy * 2.2 + ox * 1.9,
-      faceSim(-ox, -oy),
-      0.85,
-    );
+    const flag = beside(c, ...DRESSING.banner);
+    add("banner_red", flag.x, flag.y, faceSim(-ox, -oy), 0.85);
     add(
       i % 2 === 0 ? "chest" : "chest_mimic",
       c.x + ox * 2.4,
@@ -99,10 +96,9 @@ const dressBases = (add: AddDecor) => {
   for (const s of SPAWNS) {
     const a = Math.atan2(s.y, s.x);
 
-    for (const side of [-1, 1]) {
-      const x = s.x - Math.cos(a) * 4.6 - Math.sin(a) * 2.6 * side;
-      const y = s.y - Math.sin(a) * 4.6 + Math.cos(a) * 2.6 * side;
-      add("torch_lit", x, y, a, 1);
+    for (const [out, side] of DRESSING.torches) {
+      const p = beside(s, out, side);
+      add("torch_lit", p.x, p.y, a, 1);
     }
 
     add(

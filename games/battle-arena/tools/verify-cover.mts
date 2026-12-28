@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DELIVERY_PADS, SPAWNS } from "../src/data/map.ts";
+import { DELIVERY_PADS, OBSTACLES, SPAWNS, TENTS } from "../src/data/map.ts";
 import { TILES } from "../src/data/terrain.ts";
 import { GRID_N, HILL_H, isBlocked, tileCenter, tileIndex } from "../src/data/tiles.ts";
 import { castAbility } from "../src/sim/abilities.ts";
@@ -74,9 +74,19 @@ const shoot = (a: Spot, b: Spot, radius = 0) => {
 
 const HEDGE = { x: 10, y: 23 };
 
+const TENT = TENTS.find((t) => t.slot === 1);
+
+assert.ok(TENT);
+
 const CASES = [
+  {
+    a: { x: TENT.x + 4, y: TENT.y - 3 },
+    b: { x: TENT.x - 3.2, y: TENT.y - 0.8 },
+    cover: "cloth",
+    name: "a tent",
+  },
   { a: { x: 10, y: 19.5 }, b: { x: 10, y: 26 }, cover: "leaf", name: "a hedge" },
-  { a: { x: 34, y: 23.5 }, b: { x: 34, y: 30.5 }, cover: "stone", name: "a standing stone" },
+  { a: { x: 31.4, y: 19.9 }, b: { x: 31.4, y: 26.9 }, cover: "stone", name: "a standing stone" },
   { a: { x: -7, y: 0 }, b: { x: 7, y: 0 }, cover: "stone", name: "the king's dais" },
   { a: { x: 30, y: -6.5 }, b: { x: 37, y: 0 }, cover: "earth", name: "a cliff, from below" },
 ];
@@ -191,4 +201,57 @@ test("a ground spell lands on the enemy under the crosshair, else a fixed throw 
   const up = { x: 0, y: -1 };
   assert.deepEqual(groundPoint(world, shooter, "W", up), { x: target.x, y: target.y });
   assert.deepEqual(groundPoint(world, shooter, "W", { x: 1, y: 0 }), { x: 27, y: 26 });
+});
+
+test("a hero can't walk through a tent, an ore boulder or a torch", () => {
+  for (const solid of OBSTACLES) {
+    const out = Math.hypot(solid.x, solid.y);
+    const from = 1 - (solid.radius + 1.8) / out;
+    const { shooter, world } = duel({ x: solid.x * from, y: solid.y * from }, HEDGE);
+
+    for (let i = 0; i < 45; i += 1) {
+      setHeroInput(shooter, solid.x - shooter.x, solid.y - shooter.y, 0, 1, false);
+      step(world);
+      const gap = Math.hypot(shooter.x - solid.x, shooter.y - solid.y) - solid.radius;
+      assert.ok(gap > shooter.radius - 0.12, `${solid.x},${solid.y}: ${gap.toFixed(2)}`);
+    }
+  }
+});
+
+test("a golem lured out of its glade walks home", () => {
+  for (const at of [
+    { x: 23, y: 29 },
+    { x: 35, y: 25 },
+    { x: 7, y: 39 },
+    { x: 21, y: 51 },
+  ]) {
+    const world = createWorld(3);
+    step(world);
+    const golem = [...world.units.values()].find((u) => u.champId === "frostgolem" && u.x > 0);
+    assert.ok(golem);
+    golem.x = at.x;
+    golem.y = at.y;
+
+    for (let i = 0; i < 1200; i += 1) {
+      step(world);
+    }
+
+    const away = Math.hypot(golem.x - (golem.homeX ?? 0), golem.y - (golem.homeY ?? 0));
+    assert.ok(away < 6, `from ${at.x},${at.y} it stopped ${away.toFixed(1)} from home`);
+  }
+});
+
+test("a lunge cuts whoever it runs into, at any distance it can reach", () => {
+  for (const far of [2, 3, 3.5, 4, 4.4]) {
+    const { shooter, target, world } = duel({ x: 26, y: 12 }, { x: 26, y: 12 - far }, "rogue");
+    shooter.abilities.Q.rank = 1;
+    const before = target.hp;
+    assert.equal(castAbility(world, shooter, "Q", { dir: { x: 0, y: -1 }, point: target }), true);
+
+    for (let i = 0; i < 20; i += 1) {
+      step(world);
+    }
+
+    assert.ok(target.hp < before - 20, `missed at ${far}`);
+  }
 });

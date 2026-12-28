@@ -58,7 +58,7 @@ export const makeSlashMaterial = () =>
   new THREE.ShaderMaterial({
     depthWrite: false,
     fragmentShader: `
-      uniform vec3 uColor; uniform float uT; uniform float uSpan; uniform float uSeed; uniform float uDir;
+      uniform vec3 uColor; uniform float uT; uniform float uSpan; uniform float uSeed; uniform float uDir; uniform float uWide;
       varying vec2 vUv;
       float h1(float n){ return fract(sin(n * 78.233 + uSeed) * 43758.5453); }
       void main(){
@@ -73,7 +73,7 @@ export const makeSlashMaterial = () =>
         float along = clamp((th - tail) / max(0.001, head - tail), 0.0, 1.0);
         float reach = (th + uSpan) / (2.0 * uSpan);
         float belly = pow(max(0.0, sin(clamp(reach, 0.0, 1.0) * 3.14159)), 0.6);
-        float wide = 0.4 * belly * smoothstep(0.0, 0.5, along) * (1.0 - 0.4 * uT);
+        float wide = uWide * belly * smoothstep(0.0, 0.5, along) * (1.0 - 0.4 * uT);
         float aa = fwidth(r) * 1.3;
         float outer = 0.97;
         float body = smoothstep(outer - wide - aa, outer - wide, r) * (1.0 - smoothstep(outer - aa, outer, r));
@@ -93,6 +93,7 @@ export const makeSlashMaterial = () =>
       uSeed: { value: 0 },
       uSpan: { value: 1.1 },
       uT: { value: 0 },
+      uWide: { value: 0.4 },
     },
     vertexShader: FLAT_VERT,
   });
@@ -218,19 +219,22 @@ export const makeCrackMaterial = () => {
   });
 };
 
-/** Two solid blades of wind chasing each other round a disc. */
-export const makeWhirlMaterial = (color: number, turn: number) =>
-  new THREE.ShaderMaterial({
+/** Two solid blades of wind chasing each other round a disc. `show` thins them
+ *  from full (1) to nothing (0). */
+export const makeWhirlMaterial = (color: number, turn: number) => {
+  const show = { value: 1 };
+
+  const mat = new THREE.ShaderMaterial({
     depthWrite: false,
     fragmentShader: `
-      uniform float uTime; uniform vec3 uColor; uniform float uTurn;
+      uniform float uTime; uniform vec3 uColor; uniform float uTurn; uniform float uShow;
       varying vec2 vUv;
       void main(){
         vec2 p = vUv * 2.0 - 1.0;
         float r = length(p);
         float turn = fract((atan(p.y, p.x) / 6.28318 + uTime * 2.1 + uTurn) * 2.0);
         float lap = clamp((turn - 0.34) / 0.66, 0.0, 1.0);
-        float wide = 0.23 * pow(lap, 0.8) * smoothstep(1.0, 0.9, lap);
+        float wide = 0.23 * uShow * pow(lap, 0.8) * smoothstep(1.0, 0.9, lap);
         float outer = 0.98 - 0.1 * (1.0 - lap);
         float aa = fwidth(r) * 1.3;
         float body = smoothstep(outer - wide - aa, outer - wide, r) * (1.0 - smoothstep(outer - aa, outer, r));
@@ -244,11 +248,19 @@ export const makeWhirlMaterial = (color: number, turn: number) =>
     transparent: true,
     uniforms: {
       uColor: { value: new THREE.Color(color) },
+      uShow: show,
       uTime: CLOCK,
       uTurn: { value: turn },
     },
     vertexShader: FLAT_VERT,
   });
+
+  return Object.assign(mat, {
+    show: (amount: number) => {
+      show.value = Math.max(0, amount);
+    },
+  });
+};
 
 /** Six chunky dashes turning under a hero who carries a buff. */
 export const makeBuffRingMaterial = (color: number) =>

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { DamageType } from "../data/config.ts";
 import type { Status } from "../sim/types.ts";
+import { swellTo } from "./fx-ease.ts";
 import { makeBubbleMaterial, makeBuffRingMaterial } from "./fx-shaders.ts";
 import type { BubbleMaterial } from "./fx-shaders.ts";
 import { StatusProps } from "./status-props.ts";
@@ -140,6 +141,7 @@ const ICE = new THREE.Color(0x7f_d4_ff);
 const SLOW_TINT_LERP = 0.3;
 const DOME_R = 1.35;
 const DOME_ROOM = 0.68;
+const DOME_OPENS_MS = 200;
 const scratchOpts: SpawnOptions = { life: 0.4, size: 0.3, x: 0, y: 0, z: 0 };
 
 const ONSET = new Map<string, { color: number; n: number; speed: number; size: number }>(
@@ -736,8 +738,10 @@ export class StatusFx {
     }
 
     if (this.shieldOn) {
-      const k = Math.min(1, (now - this.shieldShownAt) / 120);
-      const s = Math.max(DOME_R, this.target.height * DOME_ROOM) * (1.15 - 0.15 * k);
+      const s =
+        Math.max(DOME_R, this.target.height * DOME_ROOM) *
+        swellTo((now - this.shieldShownAt) / DOME_OPENS_MS);
+
       this.dome.scale.setScalar(s);
       this.domeRim.scale.setScalar(0.9);
       this.domeMat.fade(1);

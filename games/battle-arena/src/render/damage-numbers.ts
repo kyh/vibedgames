@@ -1,5 +1,6 @@
 import { surfaceHeight } from "../data/terrain.ts";
 import { DISPLAY_FONT } from "./ui-theme.ts";
+import type { ScreenBox } from "./hud-readability.ts";
 import type { View } from "./view.ts";
 
 const COMBO_WINDOW = 1500;
@@ -78,7 +79,9 @@ const SIGN: Record<NumberStyle, string> = {
 const MERGE_MS = 420;
 const SIDE_PX = 62;
 const GLYPH_WIDE = 0.62;
-const LIFT_EASE = 14;
+const LIFT_EASE = 8;
+const LIFT_AWAY = 40;
+const BREATHING = 8;
 
 const clearOf = (taken: readonly Tile[], tile: Tile) => {
   let { y } = tile;
@@ -94,6 +97,13 @@ const clearOf = (taken: readonly Tile[], tile: Tile) => {
 
   return tile.y - y;
 };
+
+const tileOf = (box: ScreenBox) => ({
+  half: (box.right - box.left) / 2,
+  high: box.bottom - box.top,
+  x: (box.left + box.right) / 2,
+  y: (box.top + box.bottom) / 2,
+});
 
 const lifeFor = (style: NumberStyle) => {
   if (style === "crit") {
@@ -123,6 +133,9 @@ export class DamageNumbers {
   private births = 0;
 
   private readonly view: View;
+
+  /** What the interface already draws over the fight, in pixels. */
+  avoid: readonly ScreenBox[] = [];
 
   constructor(view: View) {
     this.view = view;
@@ -244,10 +257,10 @@ export class DamageNumbers {
     n.el.style.filter = "drop-shadow(0 2px 0 rgba(60,20,16,.55))";
   }
 
-  /** Advance the arcs and reproject. `dt` is REAL seconds — numbers keep reading
-   *  during hit-stop (a frozen number mid-air is what you're meant to be reading). */
-  update(dt: number) {
-    const taken: Tile[] = [];
+  /** Advance the arcs and reproject. `dt` holds still during hit-stop; `real` does
+   *  not, so a number still gets out from under a name while the blow is frozen. */
+  update(dt: number, real = dt) {
+    const taken = this.avoid.map(tileOf);
     const live = this.pool.filter((n) => n.live).toSorted((a, b) => a.born - b.born);
 
     for (const n of live) {
@@ -274,14 +287,23 @@ export class DamageNumbers {
       const rot = n.spin * t;
 
       const tile = {
-        half: ((n.el.textContent.length + 0.4) * n.size * GLYPH_WIDE) / 2,
-        high: n.size * 1.05,
+        half: ((n.el.textContent.length + 0.4) * n.size * GLYPH_WIDE * Math.max(1, scale)) / 2,
+        high: n.size * 1.05 * Math.max(1, scale) + BREATHING,
         x: s.x + SIDE[n.style] * SIDE_PX,
         y: s.y,
       };
 
       const lift = clearOf(taken, tile);
-      n.lift = n.lift < 0 ? lift : n.lift + (lift - n.lift) * Math.min(1, dt * LIFT_EASE);
+
+      if (n.lift < 0) {
+        n.lift = lift;
+      } else if (lift > n.lift) {
+        n.lift += (lift - n.lift) * Math.min(1, real * LIFT_AWAY);
+      } else {
+        const sunk = n.lift + (lift - n.lift) * Math.min(1, real * LIFT_EASE);
+        n.lift = sunk + clearOf(taken, { ...tile, y: s.y - sunk });
+      }
+
       taken.push({ ...tile, y: s.y - n.lift });
       n.el.style.visibility = "visible";
       n.el.style.transform =

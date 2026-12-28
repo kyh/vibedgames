@@ -5,6 +5,7 @@ import {
   DELIVERY_PADS,
   OBSTACLES,
   SPAWNS,
+  TENTS,
 } from "../../data/map.ts";
 import { hash2 } from "../../data/hash.ts";
 import { surfaceHeight, terrainHeight } from "../../data/terrain.ts";
@@ -379,18 +380,14 @@ export const buildLandmarks = (plants: Planter, withObstacles: boolean) => {
   for (const s of SPAWNS) {
     const a = Math.atan2(s.y, s.x);
     const ground = terrainHeight(s.x, s.y) - 0.05;
-    const inward = Math.atan2(-s.x, -s.y);
     stand(springGeo, stone, s.x, ground, s.y, a);
+    const inward = Math.atan2(-s.x, -s.y);
     const team = own(tent(slotColor(s.slot)));
 
-    for (const [along, back, size, lean] of [
-      [0, 5.6, 1.35, 0],
-      [5.3, 3.1, 0.95, -0.7],
-      [-5.3, 3.1, 0.95, 0.7],
-    ] as const) {
-      const x = s.x + Math.cos(a) * back - Math.sin(a) * along;
-      const y = s.y + Math.sin(a) * back + Math.cos(a) * along;
-      stand(team, painted, x, terrainHeight(x, y), y, inward - lean, size);
+    for (const t of TENTS) {
+      if (t.slot === s.slot) {
+        stand(team, painted, t.x, terrainHeight(t.x, t.y), t.y, inward - t.lean, t.size);
+      }
     }
   }
 

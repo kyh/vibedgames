@@ -55,7 +55,7 @@ const FX_FIELDS = {
     required: { ...POINT, dx: "number", dy: "number", r: "number", tag: "string" },
   },
   swing: {
-    required: { ...POINT, ang: "number", dtype: "damage", melee: "boolean", r: "number" },
+    required: { ...POINT, ang: "number", kind: "string" },
   },
 } satisfies Record<FxEvent["t"], FxFields>;
 

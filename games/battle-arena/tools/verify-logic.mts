@@ -484,7 +484,7 @@ test("a warning ring marked before the zone sweep stays one ring", () => {
   assert.equal(scene.children.filter((o) => o.visible).length, 0);
 });
 
-test("nobody lands on the podium still dashing or in the air", () => {
+test("the podium starts clean: nobody dashing, in the air or flashing, no spell still running", () => {
   const world = createWorld(3);
   const hero = human(world, "o0", 0);
 
@@ -492,8 +492,12 @@ test("nobody lands on the podium still dashing or in the air", () => {
   hero.kills = world.killGoal;
   hero.dashUntil = world.now + 900;
   hero.jumpUntil = world.now + 900;
+  hero.lastHitAt = world.now;
+  hero.abilities.R.rank = 1;
+  assert.equal(castAbility(world, hero, "R", { dir: { x: 0, y: 1 }, point: hero }), true);
   step(world);
 
   assert.equal(world.phase, "ended");
+  assert.deepEqual([world.grounds.length, world.strikes.length, hero.lastHitAt], [0, 0, 0]);
   assert.ok(hero.dashUntil <= world.now && hero.jumpUntil <= world.now);
 });

@@ -18,7 +18,7 @@ import { LOCAL_COLOR, slotColor } from "./palette.ts";
 import { backToLobby } from "../scenes/lobby-link.ts";
 import type { MenuStep } from "../input/controls.ts";
 import type { View } from "./view.ts";
-import { abilityReadiness, readablePlates } from "./hud-readability.ts";
+import { abilityReadiness, plateBox, readablePlates } from "./hud-readability.ts";
 import type {
   AbilityReadiness,
   PlateAnchor,
@@ -66,6 +66,8 @@ const PLATE_KEEP_OUT_IDS = [
   "ba-kit-btn",
   "ba-minimap",
   "ba-feed",
+  "ba-toasts",
+  "ba-cc",
 ];
 
 const plateNameColor = (u: Unit, me: Unit) => {
@@ -1406,6 +1408,7 @@ export class Hud {
     }
 
     const placed = new Set<string>();
+    const boxes: ScreenBox[] = [...this.plateKeepOut];
 
     for (const candidate of readablePlates(candidates, this.plateKeepOut)) {
       const plate = this.plates.get(candidate.id);
@@ -1416,7 +1419,10 @@ export class Hud {
 
       placed.add(candidate.id);
       placePlate(plate, candidate);
+      boxes.push(plateBox(candidate));
     }
+
+    this.fx.keepNumbersOff(boxes);
 
     for (const [id, plate] of this.plates) {
       if (!seen.has(id)) {
@@ -1921,6 +1927,7 @@ export class Hud {
       this.heldFrom = w.now;
       this.heldText.textContent = word;
       this.heldEl.classList.toggle("show", word !== "");
+      this.plateKeepOutAt = 0;
     }
 
     if (held) {

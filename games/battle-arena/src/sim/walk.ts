@@ -213,8 +213,12 @@ const SOLID_COST = 30;
 const BODY = 0.76;
 const DAIS_BERTH = 0.85;
 const TOUCH = 0.05;
+const WIDE_BODY = 0.97;
 const props = destructibleProps();
-const routes = new Map<number, Float32Array>();
+
+/** How wide a body is to walls and routes. A golem's shoulders brush the
+ *  hedges, so anything that fits a tile can walk home through it. */
+export const footing = (radius: number) => Math.min(radius, WIDE_BODY);
 
 const NEIGHBOURS = [
   [1, 0],
@@ -227,8 +231,27 @@ const NEIGHBOURS = [
   [-1, -1],
 ] as const;
 
-const edgeCost = new Float32Array(GRID_N * GRID_N * NEIGHBOURS.length);
-const taken = new Uint8Array(GRID_N * GRID_N);
+interface Lanes {
+  body: number;
+  edgeCost: Float32Array;
+  taken: Uint8Array;
+  routes: Map<number, Float32Array>;
+}
+
+const lanesFor = (body: number) => {
+  const lanes: Lanes = {
+    body,
+    edgeCost: new Float32Array(GRID_N * GRID_N * NEIGHBOURS.length),
+    routes: new Map(),
+    taken: new Uint8Array(GRID_N * GRID_N),
+  };
+
+  return lanes;
+};
+
+const NARROW = lanesFor(BODY);
+const WIDE = lanesFor(WIDE_BODY + TOUCH);
+const lanesOf = (radius: number) => (radius > BODY ? WIDE : NARROW);
 
 const gapToStep = (o: Vec2, i: number, dx: number, dy: number) => {
   const x = o.x - tileCenter(i % GRID_N);
@@ -239,7 +262,7 @@ const gapToStep = (o: Vec2, i: number, dx: number, dy: number) => {
   return Math.hypot(x - dx * TILE * t, y - dy * TILE * t);
 };
 
-const priceSteps = () => {
+const priceSteps = ({ body, edgeCost, taken }: Lanes) => {
   for (let i = 0; i < edgeCost.length; i += 1) {
     const [dx, dy] = NEIGHBOURS[i % NEIGHBOURS.length] ?? [0, 0];
     edgeCost[i] = dx !== 0 && dy !== 0 ? DIAGONAL : 1;
@@ -248,7 +271,7 @@ const priceSteps = () => {
   taken.fill(0);
 
   for (const o of [...OBSTACLES, ...props]) {
-    const gap = o.radius + BODY;
+    const gap = o.radius + body;
     const ox = tileCoord(o.x);
     const oy = tileCoord(o.y);
 
@@ -287,7 +310,7 @@ const canStep = (cx: number, cy: number, dx: number, dy: number) => {
   );
 };
 
-const spread = (goal: number) => {
+const spread = ({ edgeCost }: Lanes, goal: number) => {
   const far = new Float32Array(GRID_N * GRID_N).fill(UNREACHED);
   far[goal] = 0;
   let front = [goal];
@@ -322,7 +345,8 @@ const spread = (goal: number) => {
   return far;
 };
 
-const routeTo = (goal: number) => {
+const routeTo = (lanes: Lanes, goal: number) => {
+  const { routes } = lanes;
   const known = routes.get(goal);
 
   if (known) {
@@ -332,7 +356,7 @@ const routeTo = (goal: number) => {
     return known;
   }
 
-  const far = spread(goal);
+  const far = spread(lanes, goal);
   routes.set(goal, far);
 
   if (routes.size > FIELD_CACHE) {
@@ -402,7 +426,7 @@ const goalTile = (x: number, y: number) => {
 
 /** Walking distance between two points, in world units. */
 export const walkDistance = (ax: number, ay: number, bx: number, by: number) => {
-  const d = routeTo(goalTile(bx, by))[goalTile(ax, ay)] ?? UNREACHED;
+  const d = routeTo(NARROW, goalTile(bx, by))[goalTile(ax, ay)] ?? UNREACHED;
 
   return d >= UNREACHED ? Infinity : d * TILE;
 };
@@ -439,7 +463,7 @@ const openWalk = (ax: number, ay: number, to: Vec2, radius: number) =>
 const LOOK_AHEAD = 7;
 const ARRIVED = 0.3;
 
-const downhill = (far: Float32Array, from: number) => {
+const downhill = ({ edgeCost }: Lanes, far: Float32Array, from: number) => {
   const cx = from % GRID_N;
   const cy = Math.floor(from / GRID_N);
   let to = from;
@@ -468,7 +492,7 @@ const tilePoint = (i: number) => ({
   y: tileCenter(Math.floor(i / GRID_N)),
 });
 
-const joinRoute = (far: Float32Array, ax: number, ay: number, radius: number) => {
+const joinRoute = ({ taken }: Lanes, far: Float32Array, ax: number, ay: number, radius: number) => {
   const here = goalTile(ax, ay);
   let best = here;
   let least = Infinity;
@@ -493,7 +517,7 @@ const joinRoute = (far: Float32Array, ax: number, ay: number, radius: number) =>
   return best;
 };
 
-const lastTile = (to: Vec2, radius: number) => {
+const lastTile = ({ taken }: Lanes, to: Vec2, radius: number) => {
   const own = goalTile(to.x, to.y);
 
   if (taken[own] === 0) {
@@ -525,16 +549,17 @@ export const nextWaypoint = (ax: number, ay: number, bx: number, by: number, rad
     return { x: bx, y: by };
   }
 
-  const far = routeTo(lastTile({ x: bx, y: by }, radius));
-  let at = joinRoute(far, ax, ay, radius);
+  const lanes = lanesOf(radius);
+  const far = routeTo(lanes, lastTile(lanes, { x: bx, y: by }, radius));
+  let at = joinRoute(lanes, far, ax, ay, radius);
   let best = tilePoint(at);
 
   if (Math.hypot(best.x - ax, best.y - ay) < ARRIVED) {
-    best = tilePoint(downhill(far, at));
+    best = tilePoint(downhill(lanes, far, at));
   }
 
   for (let k = 0; k < LOOK_AHEAD; k += 1) {
-    const to = downhill(far, at);
+    const to = downhill(lanes, far, at);
 
     if (to === at) {
       break;
@@ -583,8 +608,11 @@ export const heading = (ax: number, ay: number, bx: number, by: number, radius =
 
 const rebuild = () => {
   buildWalls();
-  priceSteps();
-  routes.clear();
+
+  for (const lanes of [NARROW, WIDE]) {
+    priceSteps(lanes);
+    lanes.routes.clear();
+  }
 };
 
 rebuild();

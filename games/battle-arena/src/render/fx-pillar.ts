@@ -115,13 +115,13 @@ export class PillarPool {
     pose(p);
   }
 
-  update(dt: number) {
+  update(dt: number, real = dt) {
     for (const p of this.pillars) {
       if (!p.live) {
         continue;
       }
 
-      p.t += dt;
+      p.t += p.t < FALL ? real : dt;
 
       if (p.t >= LIFE) {
         p.live = false;

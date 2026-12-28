@@ -5,7 +5,7 @@ import type { ActiveKind } from "../data/items.ts";
 import { SIM_DT } from "../data/config.ts";
 import { exposed, firstCover, inTouch } from "./cover.ts";
 import { dist, norm } from "./math.ts";
-import { clearWalk, heading } from "./walk.ts";
+import { clearWalk, footing, heading } from "./walk.ts";
 import { castAbility, activateItem } from "./abilities.ts";
 import { isEnemy } from "./combat.ts";
 import { buyItem, homeSpawn, inOwnBase } from "./home-base.ts";
@@ -24,7 +24,7 @@ const canStrike = (u: Unit, target: Unit) =>
     ? firstCover(u.x, u.y, target.x, target.y) === null
     : inTouch(u, target);
 
-const routeTo = (u: Unit, gx: number, gy: number) => heading(u.x, u.y, gx, gy, u.radius);
+const routeTo = (u: Unit, gx: number, gy: number) => heading(u.x, u.y, gx, gy, footing(u.radius));
 
 const nearestEnemy = (w: World, u: Unit) => {
   let best: Unit | null = null;

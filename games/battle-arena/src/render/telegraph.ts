@@ -39,8 +39,10 @@ const LEAVE_MS = 170;
 
 const VERT = `
 varying vec2 vUv;
+varying vec3 vAt;
 void main() {
   vUv = uv;
+  vAt = (modelMatrix * vec4(position, 1.0)).xyz;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mv;
   vec4 lifted = projectionMatrix * (mv + vec4(0.0, 0.0, 0.3, 0.0));
@@ -57,11 +59,16 @@ uniform float uSeed;
 uniform float uStain;
 uniform float uShow;
 varying vec2 vUv;
+varying vec3 vAt;
 ${NOISE_GLSL}
 void main() {
   vec2 p = vUv * 2.0 - 1.0;
   float d = length(p);
   if (d > 1.0) discard;
+
+  // Paint lies on the ground, never up the face of a cliff.
+  vec3 lie = normalize(cross(dFdx(vAt), dFdy(vAt)));
+  if (abs(lie.y) < 0.6) discard;
 
   float aa = fwidth(d) * 1.2;
 

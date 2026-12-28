@@ -78,13 +78,65 @@ export const CAMPS: CampSpec[] = [
 
 export const isGolemCamp = (c: CampSpec) => c.id.startsWith("golem");
 
-/** `model` is a render hint only — the sim reads just x/y/radius. */
+/** A spot beside a site on the rim: `out` away from the throne, `side` along it. */
+export const beside = (site: Vec2, out: number, side: number) => {
+  const a = Math.atan2(site.y, site.x);
+
+  return {
+    x: site.x + Math.cos(a) * out - Math.sin(a) * side,
+    y: site.y + Math.sin(a) * out + Math.cos(a) * side,
+  } satisfies Vec2;
+};
+
+/** Where the loose dressing stands beside its camp, base or glade, as
+ *  [out, side] for `beside`. */
+export const DRESSING = {
+  banner: [2.2, 1.9],
+  ore: [3.4, 0],
+  pickaxes: [3, 1.8],
+  torches: [
+    [-4.6, -2.6],
+    [-4.6, 2.6],
+  ],
+} as const;
+
+const THRONE_TORCH_R = 8.2;
+
+/** The six torches round the dais. */
+export const THRONE_TORCHES: Vec2[] = Array.from({ length: 6 }, (_, i) => {
+  const a = (i * Math.PI) / 3;
+
+  return { x: Math.cos(a) * THRONE_TORCH_R, y: Math.sin(a) * THRONE_TORCH_R };
+});
+
+const TENT_WALL = 1.75;
+
+/** Three tents behind every spawn: the big one at the back, a small one either side. */
+export const TENTS = SPAWNS.flatMap((s) =>
+  (
+    [
+      [0, 5.6, 1.35, 0],
+      [4.9, 4.7, 0.95, -0.7],
+      [-4.9, 4.7, 0.95, 0.7],
+    ] as const
+  ).map(([side, out, size, lean]) => ({ ...beside(s, out, side), lean, size, slot: s.slot })),
+);
+
+/** Lower than this and a shot flies over it: it only blocks bodies. */
+export const SHOT_CLEARS = 1.2;
+
+const TRIP = 1;
+
+/** `model` is a render hint only — the sim reads x/y/radius/height. A shot is
+ *  stopped by anything taller than SHOT_CLEARS. */
 export interface Obstacle {
   x: number;
   y: number;
   radius: number;
   height: number;
   model?: string;
+  /** Canvas, not stone: what a shot sounds and looks like when it hits. */
+  cloth?: boolean;
 }
 
 /** Old stones: a pair of posts at the outer end of every bridge, a ring of
@@ -109,11 +161,30 @@ export const buildDefaultObstacles = () => {
     { x: 17, y: 18.5 },
     { x: 20.5, y: 15 },
     { x: -20, y: 16 },
-    { x: 34, y: 27 },
+    { x: 31.4, y: 23.4 },
     { x: -6, y: 33 },
   ];
 
   const out: Obstacle[] = [];
+
+  const trip = (site: Vec2, [away, side]: readonly [number, number], radius: number) => {
+    out.push({ height: TRIP, radius, ...beside(site, away, side) });
+  };
+
+  for (const c of CAMPS) {
+    if (isGolemCamp(c)) {
+      out.push({ height: 1.9, radius: 1.45, ...beside(c, ...DRESSING.ore) });
+      trip(c, DRESSING.pickaxes, 0.35);
+    } else {
+      trip(c, DRESSING.banner, 0.2);
+    }
+  }
+
+  for (const s of SPAWNS) {
+    for (const spot of DRESSING.torches) {
+      trip(s, spot, 0.2);
+    }
+  }
 
   for (const p of posts.flatMap(both)) {
     out.push({ height: 2.4, model: "post", radius: 0.6, x: p.x, y: p.y });
@@ -126,7 +197,14 @@ export const buildDefaultObstacles = () => {
   return out;
 };
 
-export const OBSTACLES: Obstacle[] = buildDefaultObstacles();
+const FIXTURES: Obstacle[] = [
+  ...TENTS.map((t) => ({ cloth: true, height: 3, radius: TENT_WALL * t.size, x: t.x, y: t.y })),
+  ...THRONE_TORCHES.map((p) => ({ ...p, height: TRIP, radius: 0.2 })),
+];
+
+/** Everything solid that isn't terrain. The tents and the throne's torches are
+ *  part of every map, so they are always in it, custom map or not. */
+export const OBSTACLES: Obstacle[] = [...buildDefaultObstacles(), ...FIXTURES];
 
 /** Replace the arena with a custom map — IN PLACE, because the sim and the
  *  renderer both hold references to OBSTACLES and TILES. Must run before world
@@ -137,6 +215,8 @@ export const applyMapData = (data: MapData) => {
   for (const c of data.colliders) {
     OBSTACLES.push({ height: c.height, model: c.model, radius: c.radius, x: c.x, y: c.y });
   }
+
+  OBSTACLES.push(...FIXTURES);
 
   for (const f of data.floor ?? []) {
     paintTile(tileAt(f.x, f.y), f.t);

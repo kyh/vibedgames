@@ -1402,10 +1402,12 @@ const tickGround = (w: World) => {
     if (g.effect === "whirlwind") {
       const owner = w.units.get(g.ownerId);
 
-      if (owner && owner.alive) {
-        g.x = owner.x;
-        g.y = owner.y;
+      if (!owner || !owner.alive) {
+        continue;
       }
+
+      g.x = owner.x;
+      g.y = owner.y;
     }
 
     if (g.detonateAt !== undefined && w.now >= g.detonateAt) {

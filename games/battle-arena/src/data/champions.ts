@@ -447,7 +447,7 @@ export const CHAMPIONS: ChampDef[] = [
       }),
     },
     attackDamageType: "magic",
-    attackKind: "bolt",
+    attackKind: "ember",
     attackType: "ranged",
     attr: { agi: 13, int: 28, str: 13 },
     base: {

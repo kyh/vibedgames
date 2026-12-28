@@ -508,9 +508,7 @@ const doSpinHit = (w: World, u: Unit, s: SwingHit, aoe: number) => {
 const doRangedHit = (w: World, u: Unit, s: SwingHit) => {
   w.fx.push({
     ang: u.facing,
-    dtype: u.attackDamageType,
-    melee: false,
-    r: 0.8,
+    kind: u.attackKind,
     t: "swing",
     x: u.x + s.fx * 0.45,
     y: u.y + s.fy * 0.45,

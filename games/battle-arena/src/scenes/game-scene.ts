@@ -46,6 +46,7 @@ import type { TouchControls } from "../input/touch.ts";
 import type { ModelLibrary } from "../render/models.ts";
 import type { View } from "../render/view.ts";
 import { AimStop } from "../render/aim-stop.ts";
+import { HeroHidden } from "../render/hero-hidden.ts";
 import { WorldView } from "../render/world-view.ts";
 import { Environment } from "../render/environment.ts";
 import { Fx } from "../render/fx.ts";
@@ -149,6 +150,7 @@ export class GameScene {
   /** The room; tools/two-client.mts drops and redials it. */
   net: MultiplayerClient | null = null;
   private readonly worldView: WorldView;
+  private readonly heroHidden = new HeroHidden();
   private readonly aimStop: AimStop;
   private readonly environment: Environment;
   private readonly fx: Fx;
@@ -529,6 +531,7 @@ export class GameScene {
     }
 
     this.environment.update(this.introTime, this.view.camera);
+    this.heroHidden.update(me, this.world.units.values(), this.view.camera.position, frameDt);
   }
 
   private tickLocal(elapsed: number, frameDt: number) {

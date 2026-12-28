@@ -174,7 +174,20 @@ const SMOKE_DASH = [
   ["right", -0.4, 0.7, 0.08],
 ] as const;
 
+const VENOM = 0x5c_e0_4c;
+
 const SWIPE_LEAD_MS = 70;
+const SLOW_BLOW_MS = 340;
+const REAR_BACK = 0.3;
+const FOLLOW_THROUGH = 0.2;
+
+const leanFor = (now: number, from: number, hit: number) => {
+  if (now < hit) {
+    return -REAR_BACK * Math.min(1, (now - from) / 90) * Math.min(1, (hit - now) / 60);
+  }
+
+  return FOLLOW_THROUGH * Math.max(0, 1 - (now - hit) / 180);
+};
 
 const warnOfSlam = (u: Unit, now: number, fx: Fx | null) => {
   if (u.champId !== "frostgolem" || !u.alive || !fx) {
@@ -230,6 +243,7 @@ export class UnitView {
   private statusFx: StatusFx | null = null;
   private prevHop = 0;
   private squash = 0;
+  private blow: { from: number; hit: number } | null = null;
   private wasDashing = false;
   private lastDashDustAt = 0;
   private lastUltMoteAt = 0;
@@ -355,6 +369,7 @@ export class UnitView {
 
     const groundY = terrainHeight(u.x, u.y);
     this.place(u, dt, respawned || jumped, hopY, groundY);
+    this.pose.rotation.x = this.blow ? leanFor(now, this.blow.from, this.blow.hit) : 0;
     this.wasAlive = u.alive;
 
     if (!u.alive) {
@@ -409,7 +424,9 @@ export class UnitView {
   }
 
   private updateHitGlow(u: Unit, now: number) {
-    if (u.lastHitAt > 0 && u.lastHitAt - this.flashAt > FLASH_GAP_MS) {
+    if (u.lastHitAt === 0) {
+      this.flashAt = -FLASH_MS;
+    } else if (u.lastHitAt - this.flashAt > FLASH_GAP_MS) {
       this.flashAt = u.lastHitAt;
     }
 
@@ -485,6 +502,8 @@ export class UnitView {
   }
 
   private updateDead(u: Unit, now: number, dt: number, fx: Fx | null) {
+    this.blow = null;
+    this.pose.rotation.x = 0;
     this.recoilZ = 0;
     this.recoilX = 0;
     this.pose.position.set(0, 0, 0);
@@ -619,7 +638,19 @@ export class UnitView {
       this.oneShotUntil = window.until;
       this.swipe = { at: action.at + strikeMs(clip, intervalMs) - SWIPE_LEAD_MS, clip };
       fx?.attackSound(this.def.id, u.x, u.y, this.isLocal);
+      this.coil(u, action.at, strikeMs(clip, intervalMs), fx);
     }
+  }
+
+  private coil(u: Unit, from: number, takes: number, fx: Fx | null) {
+    if (this.isCreep || this.def.attackType !== "melee" || takes < SLOW_BLOW_MS) {
+      this.blow = null;
+
+      return;
+    }
+
+    this.blow = { from, hit: from + takes };
+    fx?.windupGlint(u, SWIPE_COLOR.get(this.def.id) ?? CREEP_SWIPE_COLOR);
   }
 
   private playHitFlinch(u: Unit, now: number, spinning: boolean, snapped: boolean) {
@@ -729,7 +760,8 @@ export class UnitView {
     const dashing = now < u.dashUntil;
 
     if (dashing && fx) {
-      const primary = CHAMP_FX.get(this.def.id)?.primary ?? 0x9f_d0_ff;
+      const venom = this.def.id === "rogue" && u.lastCastKey === "Q";
+      const primary = venom ? VENOM : (CHAMP_FX.get(this.def.id)?.primary ?? 0x9f_d0_ff);
 
       const speed = Math.hypot(u.dashVx, u.dashVy) || 1;
       const { x, y, z } = this.group.position;
@@ -747,7 +779,7 @@ export class UnitView {
       if (now - this.lastDashDustAt > 80) {
         this.lastDashDustAt = now;
         fx.footDust(u.x, u.y, -u.dashVx, -u.dashVy);
-        fx.dashWake(this.def.id, u.x, u.y);
+        fx.dashWake(venom ? "venom" : this.def.id, u.x, u.y);
       }
     }
 

@@ -251,7 +251,14 @@ export type FxEvent =
       amount: number;
       crit?: boolean;
     }
-  | { t: "swing"; x: number; y: number; ang: number; r: number; melee: boolean; dtype: DamageType }
+  | {
+      t: "swing";
+      x: number;
+      y: number;
+      ang: number;
+      /** What was thrown, for the flash at the hand. */
+      kind: string;
+    }
   | { t: "strike"; tag: string; x: number; y: number; dx: number; dy: number; r: number }
   | {
       t: "cast";
@@ -287,7 +294,7 @@ export type FxEvent =
       y: number;
       dx: number;
       dy: number;
-      /** The shot's kind, and what it ran into: "leaf", "stone" or "earth". */
+      /** The shot's kind, and what it ran into: "leaf", "stone", "earth" or "cloth". */
       kind: string;
       cover: string;
     }

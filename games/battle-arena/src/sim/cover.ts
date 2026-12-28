@@ -1,9 +1,9 @@
-import { BOSS_POS, OBSTACLES } from "../data/map.ts";
+import { BOSS_POS, OBSTACLES, SHOT_CLEARS } from "../data/map.ts";
 import { rampClimb, TILES } from "../data/terrain.ts";
 import { HILL_H, isBlocked, isHill, isRamp, tileAt } from "../data/tiles.ts";
 import type { Vec2 } from "./math.ts";
 
-export type CoverKind = "leaf" | "stone" | "earth";
+export type CoverKind = "leaf" | "stone" | "earth" | "cloth";
 
 export interface CoverHit extends Vec2 {
   cover: CoverKind;
@@ -79,8 +79,8 @@ const groundStop = (a: Vec2, ux: number, uy: number, far: number) => {
   }
 };
 
-/** What a shot flying from a to b runs into first. Trees, hedges, stones, the
- *  king's dais and the face of a hill stop it; it flies down off a hill and up
+/** What a shot flying from a to b runs into first. Trees, hedges, stones, tents,
+ *  the king's dais and the face of a hill stop it; it flies down off a hill and up
  *  a ramp. Null when nothing is in the way. */
 export const firstCover = (ax: number, ay: number, bx: number, by: number) => {
   const whole = Math.hypot(bx - ax, by - ay);
@@ -93,9 +93,22 @@ export const firstCover = (ax: number, ay: number, bx: number, by: number) => {
   const ux = (bx - ax) / whole;
   const uy = (by - ay) / whole;
   let far = entersDisc(a, ux, uy, whole, DAIS);
+  let cloth = false;
 
   for (const o of OBSTACLES) {
-    far = Math.min(far, entersDisc(a, ux, uy, whole, { ...o, radius: o.radius * STONE_SHOT }));
+    if (o.height < SHOT_CLEARS) {
+      continue;
+    }
+
+    const at = entersDisc(a, ux, uy, whole, {
+      ...o,
+      radius: o.radius * (o.cloth === true ? 1 : STONE_SHOT),
+    });
+
+    if (at < far) {
+      far = at;
+      cloth = o.cloth ?? false;
+    }
   }
 
   const ground = groundStop(a, ux, uy, Math.min(far, whole));
@@ -107,7 +120,7 @@ export const firstCover = (ax: number, ay: number, bx: number, by: number) => {
   const stop = Math.max(0, (ground ? ground.far - STRIDE : far) - BACK_OFF);
 
   return {
-    cover: ground?.cover ?? "stone",
+    cover: ground?.cover ?? (cloth ? "cloth" : "stone"),
     far: stop,
     x: ax + ux * stop,
     y: ay + uy * stop,

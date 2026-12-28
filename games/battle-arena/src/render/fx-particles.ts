@@ -86,9 +86,9 @@ export class ParticlePools {
   }
 
   /** Step both pools. Zero allocations. 2 draw calls total regardless of load. */
-  update(dt: number) {
-    this.bit.update(dt);
-    this.puff.update(dt);
+  update(dt: number, real = dt) {
+    this.bit.update(dt, real);
+    this.puff.update(dt, real);
   }
 
   /** On-demand primitive telemetry; never scans pools during the render loop. */

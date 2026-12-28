@@ -106,6 +106,7 @@ const ARROW_TAIL: TailLook = { color: 0xff_c0_4a, life: 0.12, width: 0.1 };
 const SHOT_TAIL = new Map<string, TailLook>([
   ["arrow", ARROW_TAIL],
   ["bolt", { color: 0x9a_4c_ff, life: 0.13, width: 0.17 }],
+  ["ember", { color: 0xff_7a_1c, life: 0.16, width: 0.24 }],
   ["fireball", { color: 0xff_5a_1c, life: 0.24, width: 0.46 }],
   ["hexbolt", { color: 0x9a_4c_e0, life: 0.3, width: 0.3 }],
 ]);
@@ -114,6 +115,7 @@ const SHOT_GEO = new Map(
   Object.entries({
     arrow: arrowGeometry().translate(0, 0, 0.7),
     bolt: shotGeometry.bolt(),
+    ember: shotGeometry.ember(),
     fireball: shotGeometry.fireball(),
     hexbolt: shotGeometry.hexbolt(),
   }),
@@ -131,11 +133,20 @@ const makeToy = (geo: THREE.BufferGeometry | undefined) => {
   return mesh;
 };
 
+const MUZZLE = 0.9;
+const DIVE = 0.55;
+const CLIMB = 1.6;
+
 const placeProjectile = (p: Projectile, mesh: THREE.Object3D, now: number, isNew: boolean) => {
   const drop = p.launchH * Math.max(0, 1 - p.traveled / 5);
-  const height = Math.max(0, surfaceHeight(p.x, p.y)) + 1.1 + drop;
-  const glide = isNew ? 1 : 0.3;
-  mesh.position.set(p.x, mesh.position.y + (height - mesh.position.y) * glide, p.y);
+  const speed = Math.hypot(p.vx, p.vy) || 1;
+  const back = isNew ? p.traveled + MUZZLE : 0;
+  const foot = surfaceHeight(p.x - (p.vx / speed) * back, p.y - (p.vy / speed) * back);
+  const height = Math.max(0, foot) + 1.1 + drop;
+  const run = Math.hypot(p.x - mesh.position.x, p.y - mesh.position.z);
+  const from = mesh.position.y;
+  const y = isNew ? height : Math.max(from - run * DIVE, Math.min(from + run * CLIMB, height));
+  mesh.position.set(p.x, y, p.y);
   mesh.rotation.set(0, Math.atan2(p.vx, p.vy), p.kind === "arrow" ? 0 : now * 0.012);
 
   if (p.kind === "hexbolt") {

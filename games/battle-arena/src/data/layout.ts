@@ -53,10 +53,14 @@ const PATHS: readonly (readonly Vec2[])[] = [
 
 const PATH_HALF_WIDTH = 1.9;
 
-const CLEARINGS: readonly Disc[] = [
+const CAMP_LAWNS: readonly Disc[] = [
   { r: 8.2, x: 38.7, y: 22.4 },
   { r: 8.2, x: 0, y: 44.7 },
   { r: 8.2, x: -38.7, y: 22.4 },
+];
+
+const CLEARINGS: readonly Disc[] = [
+  ...CAMP_LAWNS,
   { r: 6.4, x: 27, y: 42 },
   { r: 6.2, x: 18.5, y: 30.5 },
   { r: 27, x: 0, y: 0 },
@@ -108,6 +112,7 @@ const wobble = (x: number, y: number) =>
   Math.sin(x * 0.55 + y * 0.31) * 0.9 + Math.sin(y * 0.47 - x * 0.22) * 0.8;
 
 const FOREST_EDGE = 51;
+const TENT_LINE = 49.2;
 
 const hexReach = (x: number, y: number) => {
   let d = -Infinity;
@@ -145,7 +150,9 @@ const plant: (x: number, y: number) => FloorType = (x, y) => {
 
   const reach = hexReach(x, y);
 
-  if (reach > FOREST_EDGE + wobble(x, y)) {
+  const lawn = CAMP_LAWNS.some((d) => inDisc({ ...d, r: d.r + 1.5 }, x, y));
+
+  if (reach > (lawn ? TENT_LINE : FOREST_EDGE + wobble(x, y))) {
     return "trees";
   }
 

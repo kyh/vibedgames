@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { buildDecor } from "../data/decor.ts";
 import type { Decor } from "../data/decor.ts";
 import { hash2 } from "../data/hash.ts";
-import { ARENA, BOSS_HEIGHT, OBSTACLES, SPAWNS } from "../data/map.ts";
+import { ARENA, BOSS_HEIGHT, OBSTACLES, SPAWNS, THRONE_TORCHES } from "../data/map.ts";
 import { surfaceHeight, terrainHeight } from "../data/terrain.ts";
 import { GRID_HALF, HILL_H } from "../data/tiles.ts";
 import { FOREST_TIME, HERO_AT, HERO_SHOWN } from "./forest/clay.ts";
@@ -341,12 +341,8 @@ export class Environment {
   }
 
   private buildBrazier() {
-    const n = 6;
-
-    for (let i = 0; i < n; i += 1) {
-      const a = (i / n) * TAU;
-      const r = 8.2;
-      this.add(this.place("torch_lit", Math.cos(a) * r, Math.sin(a) * r, 2, a));
+    for (const p of THRONE_TORCHES) {
+      this.add(this.place("torch_lit", p.x, p.y, 2, Math.atan2(p.y, p.x)));
     }
 
     const glow = new THREE.PointLight(0xff_b4_54, 14, 13, 1.7);

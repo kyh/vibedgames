@@ -17,7 +17,7 @@ import { ITEM_BY_ID, MAX_ITEMS } from "../data/items.ts";
 import { BOSS_POS, CAMPS, SPAWNS, clampToArena, resolveObstacles } from "../data/map.ts";
 import type { CampSpec } from "../data/map.ts";
 import { destructibleProps } from "../data/props.ts";
-import { walk } from "./walk.ts";
+import { footing, walk } from "./walk.ts";
 import { nextId } from "./types.ts";
 import type { Unit, World } from "./types.ts";
 import {
@@ -654,9 +654,10 @@ const isDashing = (w: World, u: Unit) =>
   w.now < u.dashUntil && Math.hypot(u.dashVx, u.dashVy) > 0.01;
 
 const moveBy = (u: Unit, dx: number, dy: number) => {
-  const r = resolveObstacles(u.x + dx, u.y + dy, u.radius);
-  const c = clampToArena(r.x, r.y, u.radius);
-  const e = walk(u.x, u.y, c.x, c.y, u.radius);
+  const wide = footing(u.radius);
+  const r = resolveObstacles(u.x + dx, u.y + dy, wide);
+  const c = clampToArena(r.x, r.y, wide);
+  const e = walk(u.x, u.y, c.x, c.y, wide);
   u.x = e.x;
   u.y = e.y;
 };
@@ -770,7 +771,7 @@ const separation = (w: World) => {
       continue;
     }
 
-    const e = walk(p.x, p.y, u.x, u.y, u.radius);
+    const e = walk(p.x, p.y, u.x, u.y, footing(u.radius));
     u.x = e.x;
     u.y = e.y;
   }
@@ -819,9 +820,10 @@ const fountains = (w: World, dt: number) => {
 
 const clampAll = (w: World) => {
   for (const u of w.units.values()) {
-    const r = resolveObstacles(u.x, u.y, u.radius);
-    const c = clampToArena(r.x, r.y, u.radius);
-    const e = u.kind === "prop" ? c : walk(u.x, u.y, c.x, c.y, u.radius);
+    const wide = footing(u.radius);
+    const r = resolveObstacles(u.x, u.y, wide);
+    const c = clampToArena(r.x, r.y, wide);
+    const e = u.kind === "prop" ? c : walk(u.x, u.y, c.x, c.y, wide);
     u.x = e.x;
     u.y = e.y;
   }
@@ -878,6 +880,8 @@ const endMatch = (w: World, winner: string, name: string) => {
   for (const u of w.units.values()) {
     u.vx = 0;
     u.vy = 0;
+    u.lastHitAt = 0;
+    u.pendingAttack = null;
   }
 
   for (const [i, u] of standings(w).entries()) {
@@ -899,6 +903,8 @@ const endMatch = (w: World, winner: string, name: string) => {
   }
 
   w.projectiles.clear();
+  w.grounds = [];
+  w.strikes = [];
   w.fx.push({ kind: "matchend", t: "notify", text: `${name} WINS` });
 };
 

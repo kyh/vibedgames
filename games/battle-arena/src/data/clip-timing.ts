@@ -11,7 +11,7 @@ export const CLIP_TIMING = new Map<string, ClipTiming>(
     Melee_2H_Attack_Spinning: { contact: 0.4, dur: 0.667 },
     Melee_1H_Attack_Chop: { contact: 0.54, dur: 1.067 },
     Melee_1H_Attack_Slice_Diagonal: { contact: 0.41, dur: 1 },
-    Melee_1H_Attack_Slice_Horizontal: { contact: 0.3, dur: 1.367 },
+    Melee_1H_Attack_Slice_Horizontal: { contact: 0.21, dur: 1.367 },
     Melee_1H_Attack_Stab: { contact: 0.24, dur: 1.6 },
     Melee_1H_Attack_Jump_Chop: { contact: 0.54, dur: 1.333 },
     Melee_Dualwield_Attack_Chop: { contact: 0.43, dur: 1.267 },

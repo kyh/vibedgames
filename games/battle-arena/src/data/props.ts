@@ -1,4 +1,4 @@
-import { CAMPS, SPAWNS } from "./map.ts";
+import { beside, CAMPS, SPAWNS } from "./map.ts";
 
 export interface PropSpec {
   model: string;
@@ -83,12 +83,12 @@ export const destructibleProps = () => {
   }
 
   for (const [i, s] of SPAWNS.entries()) {
-    const ang = Math.atan2(s.y, s.x);
-    const rx = -Math.sin(ang);
-    const ry = Math.cos(ang);
-    add("crate_large", CRATE, s.x + rx * 4.4, s.y + ry * 4.4, i, 0.8);
-    add("crate_large", CRATE, s.x + rx * 5.5, s.y + ry * 5.3, i + 0.6, 0.7);
-    add("barrel_large", BARREL, s.x - rx * 4.4, s.y - ry * 4.4, i * 2, 0.78);
+    const near = beside(s, 3, 3.1);
+    const by = beside(s, 2.2, 4.1);
+    const far = beside(s, 3, -3.1);
+    add("crate_large", CRATE, near.x, near.y, i, 0.8);
+    add("crate_large", CRATE, by.x, by.y, i + 0.6, 0.7);
+    add("barrel_large", BARREL, far.x, far.y, i * 2, 0.78);
   }
 
   for (const [i, p] of WAYSIDE.entries()) {

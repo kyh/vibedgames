@@ -12,14 +12,23 @@ const tint = new THREE.MeshBasicMaterial({
   depthFunc: THREE.GreaterDepth,
   depthWrite: false,
   fog: false,
-  opacity: 0.62,
+  opacity: 0,
   stencilFunc: THREE.NotEqualStencilFunc,
   stencilRef: SEEN,
   stencilWrite: true,
   stencilZPass: THREE.ReplaceStencilOp,
   toneMapped: false,
   transparent: true,
+  visible: false,
 });
+
+const GHOST_OPACITY = 0.62;
+
+/** How strongly the hero's shape shows through whatever hides them, 0 to 1. */
+export const revealThrough = (amount: number) => {
+  tint.visible = amount > 0;
+  tint.opacity = GHOST_OPACITY * amount;
+};
 
 const marks = (mat: THREE.Material) => {
   mat.stencilWrite = true;
@@ -38,8 +47,8 @@ const ghostOf = (mesh: THREE.Mesh) => {
   return ghost;
 };
 
-/** Keep a body findable: wherever something solid hides it, its flat shape in
- *  the player's colour shows through. The body draws after everything solid, so
+/** Keep a body findable: when something solid hides it, its flat shape in the
+ *  player's colour shows through (`revealThrough` says how strongly). The body draws after everything solid, so
  *  the stencil knows exactly which of its pixels made it to the screen. */
 export const showThrough = (root: THREE.Object3D) => {
   const meshes: THREE.Mesh[] = [];

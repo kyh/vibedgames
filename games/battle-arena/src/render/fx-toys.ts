@@ -74,6 +74,15 @@ export const shotGeometry = {
       0x7a_2c_e0,
       0xe4_b8_ff,
     ),
+  ember: () =>
+    join([
+      ball(0.24, 0xff_7a_10, 0xff_f0_8a),
+      paint(
+        new THREE.ConeGeometry(0.2, 0.8, 9).rotateX(-Math.PI / 2).translate(0, 0, -0.46),
+        0xf0_3c_14,
+        0xff_9a_2c,
+      ),
+    ]),
   fireball: () => ball(0.56, 0xff_6a_10, 0xff_f4_9a),
   hexbolt: () =>
     join([

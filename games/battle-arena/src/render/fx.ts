@@ -8,6 +8,7 @@ import { Audio } from "./audio.ts";
 import { ARROW_FALL, StuckArrows } from "./fx-arrow.ts";
 import { ChunkPool } from "./fx-chunks.ts";
 import { DamageNumbers } from "./damage-numbers.ts";
+import type { ScreenBox } from "./hud-readability.ts";
 import {
   makeBubbleMaterial,
   makeCrackMaterial,
@@ -22,6 +23,7 @@ import { createRockGeometry } from "./fx-geometry.ts";
 import { createBurningRockMaterial } from "./fx-rock.ts";
 import { StarPool } from "./fx-star.ts";
 import { join, paint, place } from "./forest/shapes.ts";
+import { swellTo } from "./fx-ease.ts";
 import { createToonMaterial } from "./fx-toon.ts";
 import type { StarOpts } from "./fx-star.ts";
 import { SwirlPool } from "./fx-swirl.ts";
@@ -79,8 +81,14 @@ const localHitFreezeMs = (hits: number, melee: boolean) => {
 
 const FIZZLE_COLOR = new Map<string, number>([
   ["arrow", 0xff_e6_a0],
+  ["ember", 0xff_8a_2c],
   ["fireball", 0xff_7a_2c],
   ["hexbolt", 0x7f_e0_8a],
+]);
+
+const MUZZLE_COLOR = new Map<string, number>([
+  ["bolt", 0xc0_70_ff],
+  ["ember", 0xff_8a_2c],
 ]);
 
 const EXPLOSION_COLOR = new Map<string, number>([
@@ -97,6 +105,7 @@ const EXPLOSION_COLOR = new Map<string, number>([
 const STONE_LOOK = { bits: [0xc8_c2_b2, 0x8a_84_7a, 0xe6_e0_d0], puff: 0xf0_ea_dc } as const;
 
 const COVER_LOOK = new Map<string, { bits: readonly number[]; puff: number }>([
+  ["cloth", { bits: [0xf2_e6_cc, 0xd0_c0_a0, 0xff_f6_e2], puff: 0xf6_ea_d2 }],
   ["earth", { bits: [0xb0_74_40, 0x8a_54_2c, 0x7a_bf_3c], puff: 0xe0_b8_84 }],
   ["leaf", { bits: [0x8a_d0_44, 0x5a_a8_34, 0xc0_ea_62], puff: 0xc4_ec_8a }],
   ["stone", STONE_LOOK],
@@ -173,6 +182,11 @@ const EARTH = 0xf0_dc_b0;
 const FLAME = { ash: 0x4a_20_26, hot: 0xff_f0_8a, red: 0xf0_4a_24 } as const;
 
 const CRACK_POOL = 6;
+const NEWBORN = 0.05;
+const CRACK_OPENS = 0.1;
+const DOME_SWELLS = 0.16;
+const WHIRL_OPENS = 240;
+const SLASH_CUT = 0.34;
 
 interface Ring {
   mesh: THREE.Mesh;
@@ -187,6 +201,8 @@ interface ZonePiece {
   obj: THREE.Object3D;
   ownMat: THREE.Material | null;
   seenAt: number;
+  show?: (amount: number) => void;
+  leave?: (gone: number) => void;
 }
 
 interface Dome {
@@ -320,6 +336,11 @@ export class Fx {
     killer: string;
     victim: string;
   }[] = [];
+  /** Boxes on the screen that numbers must keep off: name plates, status words. */
+  keepNumbersOff(boxes: readonly ScreenBox[]) {
+    this.numbers.avoid = boxes;
+  }
+
   readonly toasts: { text: string; kind: string }[] = [];
   localId = "";
   localOwnerId = "";
@@ -494,24 +515,30 @@ export class Fx {
     }
 
     const vdt = dt * this.scaleNow();
-    this.numbers.update(vdt);
+    this.numbers.update(vdt, dt);
     tickFxShaders(vdt);
-    this.pools.update(vdt);
+    this.pools.update(vdt, dt);
     this.chunks.update(vdt);
-    this.spikes.update(vdt);
-    this.pillars.update(vdt);
+    this.spikes.update(vdt, dt);
+    this.pillars.update(vdt, dt);
     this.tails.update(vdt);
-    this.stepRings(vdt);
-    this.stepDomes(vdt);
-    this.stepSlashes(vdt);
-    this.stepCracks(vdt);
-    this.stars.update(vdt);
+    this.stepRings(vdt, dt);
+    this.stepDomes(vdt, dt);
+    this.stepSlashes(vdt, dt);
+    this.stepCracks(vdt, dt);
+    this.stars.update(vdt, dt);
     this.stuck.update(vdt);
     this.swirls.update(vdt);
     this.telegraphs.update(w.now);
 
     for (const [id, p] of this.zonePieces) {
-      if (w.now - p.seenAt > 250) {
+      const gone = (w.now - p.seenAt) / 250;
+
+      if (gone > 0) {
+        p.leave?.(gone);
+      }
+
+      if (gone > 1) {
         this.scene.remove(p.obj);
         p.ownMat?.dispose();
         this.zonePieces.delete(id);
@@ -842,14 +869,10 @@ export class Fx {
   }
 
   private swingFx(e: FxOf<"swing">) {
-    if (e.melee) {
-      return;
-    }
-
-    const c = e.dtype === "magic" ? 0xc0_70_ff : 0xff_e6_a0;
+    const c = MUZZLE_COLOR.get(e.kind) ?? 0xff_e6_a0;
     const dx = Math.cos(e.ang);
     const dy = Math.sin(e.ang);
-    const magic = e.dtype === "magic";
+    const magic = e.kind !== "arrow";
     const side = magic ? 0.75 : 0.3;
     const out = magic ? 0.5 : 0.9;
     const mx = e.x + dx * out - dy * side;
@@ -864,6 +887,15 @@ export class Fx {
       this.star(e.x, 1.1, e.y, 1.3, 0xb0_70_ff, { life: 0.16, spikes: 8 });
       this.poof(e.x, 1, e.y, 5, { color: 0xc8_96_ff, size: 0.95, speed: 3, to: 0x6a_34_b0 });
       this.impactRing(e.x, e.y, 0xb0_70_ff, e.radius * 0.8);
+      this.bubbles(e.x, e.y, 5, 0xb4_f0_5c, 0.6);
+
+      return;
+    }
+
+    if (e.kind === "ember") {
+      this.star(e.x, 1.1, e.y, 1.45, 0xff_7a_1c, { life: 0.18, spikes: 5 });
+      this.boom(e.x, e.y, 0.62, 4);
+      this.blaze(e.x, e.y, 0.35, 2, 0.85, 220);
 
       return;
     }
@@ -941,7 +973,7 @@ export class Fx {
           h: 2.3,
           holdMs: 1000,
           kind: "vine",
-          riseMs: 190,
+          riseMs: 90,
           tiltOut: -0.25,
           w: 1.5,
         });
@@ -950,7 +982,7 @@ export class Fx {
           h: 1.6,
           holdMs: 900,
           kind: "vine",
-          riseMs: 240,
+          riseMs: 120,
           w: 1.1,
         });
         this.crack(e.x, e.y, 0, e.radius * 1.05, e.radius * 1.05, 0x9f_ef_6a, 1.7);
@@ -1215,7 +1247,6 @@ export class Fx {
 
       case "E": {
         this.implode(x, y, 0xea_f2_ff, 2.2, 10, 0.26);
-        this.castDome(x, y, 0x5f_a0_ff, 2, 0.7);
         this.shockwave(x, y, 0xea_f2_ff, 2, 0.4, 0.8);
         this.dust(x, y, 4);
         this.sparks(x, 0.4, y, 0, 1, 4, 0xff_f2_c0);
@@ -1363,7 +1394,9 @@ export class Fx {
     switch (key) {
       case "Q": {
         this.castStreak(x, y, dx, dy, 0x7f_ff_8e, 14, 12, 0.2);
-        this.smoke(x, y, 2);
+        this.star(x + dx * 0.6, 1.3, y + dy * 0.6, 1.5, 0x5c_e0_4c, { life: 0.18, spikes: 6 });
+        this.poof(x, 0.8, y, 5, { color: 0xb4_f0_5c, size: 1.2, speed: 2.4, to: 0x2c_8a_3c });
+        this.drips(x, y, 6, 0x4a_c0_3a);
         break;
       }
 
@@ -1536,8 +1569,10 @@ export class Fx {
 
       case "knight:Q": {
         this.slashArc(x, y, Math.atan2(dy, dx), r, 0xdb_e8_ff, {
+          dir: -1,
+          lead: 0.12,
           life: 0.3,
-          span: 0.85,
+          span: 0.95,
           tilt: 0.3,
         });
         this.sparks(x + dx, 1.2, y + dy, dx, dy, 12, 0xea_f2_ff);
@@ -1581,14 +1616,7 @@ export class Fx {
       }
 
       case "blackknight:Q": {
-        this.slashArc(x, y, Math.atan2(dy, dx), r, 0xff_d7_6a, {
-          life: 0.32,
-          span: 1,
-          tilt: 0.25,
-        });
-        this.sparks(x + dx, 1.2, y + dy, dx, dy, 10, 0xff_f2_c0);
-        this.poof(x + dx * r * 0.7, 0.6, y + dy * r * 0.7, 9, { size: 1.7, speed: 4.4 });
-        this.star(x + dx * r * 0.6, 1.1, y + dy * r * 0.6, 1.9, 0xff_c8_3a, { spikes: 9 });
+        this.goldenReap(x, y, dx, dy, r);
         break;
       }
 
@@ -1612,6 +1640,52 @@ export class Fx {
       default: {
         this.impactRing(x, y, 0x9f_d0_ff, Math.max(1.2, r * 0.6));
       }
+    }
+  }
+
+  private goldenReap(x: number, y: number, dx: number, dy: number, r: number) {
+    const ang = Math.atan2(dy, dx);
+    this.slashArc(x, y, ang, r * 1.12, 0xff_b4_1e, {
+      dir: -1,
+      height: 0.75,
+      lead: 0.12,
+      life: 0.42,
+      span: 1.2,
+      tilt: 0.1,
+      wide: 0.62,
+    });
+    this.slashArc(x, y, ang, r * 0.74, 0xe0_78_10, {
+      dir: -1,
+      height: 1.5,
+      life: 0.46,
+      span: 1.2,
+      tilt: 0.1,
+      wide: 0.5,
+    });
+
+    for (let i = 0; i < 9; i += 1) {
+      const a = ang - 0.95 + i * 0.2375;
+      const far = r * (i % 2 === 0 ? 0.88 : 0.68);
+      this.delay(Math.abs(i - 4) * 0.012, () => {
+        const bx = x + Math.cos(a) * far;
+        const by = y + Math.sin(a) * far;
+        this.spikes.ring(bx, by, 0.01, 1, 0xff_c2_30, {
+          exitMs: 240,
+          h: i % 2 === 0 ? 1.5 : 1,
+          holdMs: 340,
+          riseMs: 70,
+          tiltOut: 0.5,
+          w: 0.6,
+        });
+        this.poof(bx, 0.3, by, 1, { color: EARTH, size: 1.3, speed: 2.6 });
+      });
+    }
+
+    this.sparks(x + dx, 0.9, y + dy, dx, dy, 12, 0xff_e0_8a);
+    this.chunks.burst(x + dx * r * 0.6, y + dy * r * 0.6, 6, 0x8a_54_2c, 6);
+
+    if (this.within(x, y, 12)) {
+      this.view.addTrauma(0.12);
     }
   }
 
@@ -1653,7 +1727,7 @@ export class Fx {
         break;
       }
 
-      this.delay(seg * 0.045, () => {
+      this.delay(seg * 0.008, () => {
         const cx = kx + dx * d;
         const cy = ky + dy * d;
         this.crack(cx, cy, ang, 1.35, 0.8, 0x6a_c0_ff, 1.7);
@@ -1662,7 +1736,7 @@ export class Fx {
       });
     }
 
-    this.delay(0.24, () => {
+    this.delay(0.05, () => {
       const cx = kx + dx * end;
       const cy = ky + dy * end;
       this.star(cx, 0.9, cy, 1.9, 0x6a_c0_ff, { life: 0.2, spikes: 9 });
@@ -1680,7 +1754,9 @@ export class Fx {
     switch (key) {
       case "Q": {
         this.slashArc(x, y, Math.atan2(dy, dx), 2.2, 0x7f_ff_8e, {
-          life: 0.24,
+          dir: -1,
+          lead: 0.12,
+          life: 0.26,
           span: 0.7,
           tilt: 0.45,
         });
@@ -1692,6 +1768,8 @@ export class Fx {
 
       case "W": {
         this.slashArc(x + dx * 2, y + dy * 2, Math.atan2(dy, dx), 2.4, 0xff_5a_78, {
+          dir: -1,
+          lead: 0.12,
           life: 0.26,
           span: 0.6,
           tilt: 0.5,
@@ -1702,7 +1780,7 @@ export class Fx {
         for (let i = 0; i < 8; i += 1) {
           const d = 1 + i * 0.62;
           const side = (i % 2 === 0 ? 1 : -1) * 0.22;
-          this.delay(i * 0.022, () => {
+          this.delay(i * 0.009, () => {
             this.spikes.ring(x + dx * d - dy * side, y + dy * d + dx * side, 0.01, 1, 0xf0_24_54, {
               exitMs: 260,
               h: 1.1 + (i % 3) * 0.3,
@@ -1719,25 +1797,21 @@ export class Fx {
 
       case "R": {
         const ang = Math.atan2(dy, dx);
-        this.slashArc(x, y, ang, 3.4, 0xff_30_60, { life: 0.4, span: 0.95, tilt: 0.95 });
-        this.delay(0.07, () => {
-          this.slashArc(x, y, ang, 3.4, 0xc0_10_3c, {
-            dir: -1,
-            life: 0.42,
-            span: 0.95,
-            tilt: -0.95,
-          });
-          this.star(x, 1.3, y, 3, 0xe0_18_48, { life: 0.3, spikes: 11 });
-          this.chunks.burst(x, y, 14, 0xf0_20_50, 9);
-          this.shockwave(x, y, 0xff_30_60, 3.2, 0.42);
-          this.spikes.ring(x, y, 1.25, 8, 0xf0_24_54, {
-            exitMs: 240,
-            h: 1.5,
-            holdMs: 420,
-            riseMs: 80,
-            tiltOut: 0.75,
-            w: 0.5,
-          });
+        const cut = { height: 0.85, life: 0.42, span: 0.95 } as const;
+        this.slashArc(x, y, ang, 3, 0xff_30_60, { ...cut, dir: -1, lead: 0.14, tilt: 0.8 });
+        this.delay(0.05, () => {
+          this.slashArc(x, y, ang, 3, 0xc0_10_3c, { ...cut, dir: 1, lead: 0.14, tilt: -0.5 });
+        });
+        this.star(x, 1.2, y, 3, 0xe0_18_48, { life: 0.3, spikes: 11 });
+        this.chunks.burst(x, y, 14, 0xf0_20_50, 9);
+        this.shockwave(x, y, 0xff_30_60, 3.2, 0.42);
+        this.spikes.ring(x, y, 1.25, 8, 0xf0_24_54, {
+          exitMs: 240,
+          h: 1.5,
+          holdMs: 420,
+          riseMs: 60,
+          tiltOut: 0.75,
+          w: 0.5,
         });
         this.drips(x, y, 10, 0xc0_10_30);
 
@@ -1944,12 +2018,22 @@ export class Fx {
         obj.add(disc);
       }
 
-      return { obj, ownMat: mat };
+      return {
+        leave: (gone: number) => {
+          mat.show(1 - gone * 1.6);
+        },
+        obj,
+        ownMat: mat,
+        show: mat.show,
+      };
     });
 
+    const open = Math.min(1, (now - st.bornAt) / WHIRL_OPENS);
+    const reach = r * (0.3 + 0.7 * (1 - (1 - open) ** 2));
     v.seenAt = now;
     v.obj.position.set(g.x, surfaceHeight(g.x, g.y), g.y);
-    v.obj.scale.set(r, 1, r);
+    v.obj.scale.set(reach, 0.4 + 0.6 * open, reach);
+    v.show?.(0.35 + 0.65 * open);
 
     if (now >= st.next2) {
       st.next2 = now + 90;
@@ -2156,15 +2240,12 @@ export class Fx {
     piece.obj.position.set(g.x, surfaceHeight(g.x, g.y) + 0.08, g.y);
   }
 
-  private zonePiece(
-    id: string,
-    make: () => { obj: THREE.Object3D; ownMat: THREE.Material | null },
-  ) {
+  private zonePiece(id: string, make: () => Omit<ZonePiece, "seenAt">) {
     let p = this.zonePieces.get(id);
 
     if (!p) {
       const m = make();
-      p = { obj: m.obj, ownMat: m.ownMat, seenAt: 0 };
+      p = { ...m, seenAt: 0 };
       this.scene.add(p.obj);
       this.zonePieces.set(id, p);
     }
@@ -2373,6 +2454,12 @@ export class Fx {
   /** What a hero sheds along a dash, on top of the streak. */
   dashWake(champ: string, x: number, y: number) {
     switch (champ) {
+      case "venom": {
+        this.poof(x, 0.7, y, 2, { color: 0xb4_f0_5c, size: 1.1, speed: 1.6, to: 0x2c_8a_3c });
+        this.drips(x, y, 4, 0x4a_c0_3a);
+        break;
+      }
+
       case "rogue": {
         this.poof(x, 0.8, y, 3, { color: 0xb4_96_f0, size: 1.3, speed: 1.6, to: 0x70_50_c0 });
         break;
@@ -2620,13 +2707,13 @@ export class Fx {
     this.shockwave(x, y, color, maxR, 0.2, 0.95);
   }
 
-  private stepRings(dt: number) {
+  private stepRings(dt: number, real: number) {
     for (const r of this.rings) {
       if (r.life <= 0) {
         continue;
       }
 
-      r.life -= dt;
+      r.life -= r.maxLife - r.life < NEWBORN ? real : dt;
 
       if (r.life <= 0) {
         r.mesh.visible = false;
@@ -2643,7 +2730,9 @@ export class Fx {
   /** Anime crescent slash: a pointed arc that sweeps open along `facing` (sim
    *  angle), holds a hot edge, and erodes. `reach` = arc radius; `tilt` lifts
    *  the arc plane off the ground toward the camera (0 = flat ring, ~0.5 =
-   *  reads best from the chase cam); `dir` mirrors the sweep for off-hand cuts. */
+   *  reads best from the chase cam); `dir` -1 sweeps
+   *  left to right, 1 the other way; `lead` starts it partway across, so it is
+   *  already on the victim when the blow counts. */
   slashArc(
     x: number,
     y: number,
@@ -2656,6 +2745,8 @@ export class Fx {
       life?: number;
       height?: number;
       dir?: 1 | -1;
+      wide?: number;
+      lead?: number;
     } = {},
   ) {
     const s = this.slashes.find((e) => e.life <= 0);
@@ -2665,11 +2756,13 @@ export class Fx {
     }
 
     const { tilt = 0.5, span = 1.05, life = 0.26, height = 1.15, dir = 1 } = opts;
+    const { wide = 0.4, lead = 0 } = opts;
     s.maxLife = life;
-    s.life = life;
+    s.life = life * (1 - lead);
     uniformColor(s.mat, "uColor").setHex(color);
-    uniform(s.mat, "uT").value = 0;
+    uniform(s.mat, "uT").value = lead;
     uniform(s.mat, "uSpan").value = span;
+    uniform(s.mat, "uWide").value = wide;
     uniform(s.mat, "uSeed").value = Math.random() * 20;
     uniform(s.mat, "uDir").value = dir;
     s.pivot.position.set(x, surfaceHeight(x, y) + height, y);
@@ -2677,6 +2770,16 @@ export class Fx {
     s.mesh.rotation.set(-Math.PI / 2 + tilt, 0, 0);
     s.pivot.scale.setScalar(reach);
     s.pivot.visible = true;
+  }
+
+  /** A blade catching the light as it is drawn back for a slow blow. */
+  windupGlint(u: { x: number; y: number; facing: number }, color: number) {
+    const side = u.facing + Math.PI / 2;
+    this.star(u.x + Math.cos(side) * 0.6, 2.5, u.y + Math.sin(side) * 0.6, 0.85, color, {
+      life: 0.2,
+      spikes: 4,
+      turn: Math.PI / 4,
+    });
   }
 
   /** The crescent a basic swing cuts, laid on the arc its clip strikes along. */
@@ -2689,13 +2792,13 @@ export class Fx {
     this.slashArc(u.x, u.y, u.facing, u.radius + 2.5, color, { height: 1.3, life: 0.24, ...cut });
   }
 
-  private stepSlashes(dt: number) {
+  private stepSlashes(dt: number, real: number) {
     for (const s of this.slashes) {
       if (s.life <= 0) {
         continue;
       }
 
-      s.life -= dt;
+      s.life -= s.life > s.maxLife * (1 - SLASH_CUT) ? real : dt;
 
       if (s.life <= 0) {
         s.pivot.visible = false;
@@ -2734,13 +2837,13 @@ export class Fx {
     c.mesh.visible = true;
   }
 
-  private stepCracks(dt: number) {
+  private stepCracks(dt: number, real: number) {
     for (const c of this.cracks) {
       if (c.life <= 0) {
         continue;
       }
 
-      c.life -= dt;
+      c.life -= c.maxLife - c.life < CRACK_OPENS ? real : dt;
 
       if (c.life <= 0) {
         c.mesh.visible = false;
@@ -2748,7 +2851,7 @@ export class Fx {
       }
 
       const elapsed = c.maxLife - c.life;
-      c.mat.step(elapsed / c.maxLife, Math.min(1.15, elapsed / 0.13));
+      c.mat.step(elapsed / c.maxLife, Math.min(1.15, elapsed / CRACK_OPENS));
     }
   }
 
@@ -2783,20 +2886,20 @@ export class Fx {
       d.mat.paint(color);
       d.mat.fade(1);
       d.mesh.position.set(x, surfaceHeight(x, y) + 0.1, y);
-      d.mesh.scale.setScalar(r);
+      d.mesh.scale.setScalar(r * swellTo(0));
       d.mesh.visible = true;
     }
 
     this.shockwave(x, y, color, r, life * 0.7, 0.7);
   }
 
-  private stepDomes(dt: number) {
+  private stepDomes(dt: number, real: number) {
     for (const d of this.domes) {
       if (d.life <= 0) {
         continue;
       }
 
-      d.life -= dt;
+      d.life -= d.maxLife - d.life < DOME_SWELLS ? real : dt;
 
       if (d.life <= 0) {
         d.mesh.visible = false;
@@ -2804,7 +2907,7 @@ export class Fx {
       }
 
       const t = d.life / d.maxLife;
-      d.mesh.scale.setScalar(d.r * (1 + (1 - t) * 0.08));
+      d.mesh.scale.setScalar(d.r * swellTo((d.maxLife - d.life) / DOME_SWELLS));
       d.mat.fade(Math.min(1, t * 2.2));
     }
   }

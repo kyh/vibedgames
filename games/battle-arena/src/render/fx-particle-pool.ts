@@ -132,6 +132,8 @@ const fillSlot = (s: Slot, o: SpawnOptions) => {
   }
 };
 
+const NEWBORN = 0.05;
+
 const swell = (left: number, puff: boolean) => {
   if (!puff) {
     return Math.min(1, left * 1.6);
@@ -290,7 +292,7 @@ export class Pool {
     };
   }
 
-  update(dt: number) {
+  update(dt: number, real = dt) {
     for (const rank of RANKED) {
       const list = this.live[rank];
 
@@ -302,7 +304,8 @@ export class Pool {
           continue;
         }
 
-        s.life -= dt;
+        const step = s.maxLife - s.life < NEWBORN ? real : dt;
+        s.life -= step;
 
         if (s.life <= 0) {
           this.mesh.setMatrixAt(idx, ZERO_MAT);
@@ -312,18 +315,18 @@ export class Pool {
           continue;
         }
 
-        s.vy += s.gravity * dt;
+        s.vy += s.gravity * step;
 
         if (s.drag > 0) {
-          const d = Math.max(0, 1 - s.drag * dt);
+          const d = Math.max(0, 1 - s.drag * step);
           s.vx *= d;
           s.vy *= d;
           s.vz *= d;
         }
 
-        s.px += s.vx * dt;
-        s.py += s.vy * dt;
-        s.pz += s.vz * dt;
+        s.px += s.vx * step;
+        s.py += s.vy * step;
+        s.pz += s.vz * step;
         this.writeInstance(idx, s, s.life / s.maxLife);
         this.dirty = true;
       }
