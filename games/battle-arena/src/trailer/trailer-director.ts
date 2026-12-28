@@ -366,6 +366,15 @@ class Director {
     }
   }
 
+  private settle() {
+    this.worldView.sync(this.world, 0);
+    this.worldView.standDown();
+
+    for (let i = 0; i < 24; i += 1) {
+      this.worldView.sync(this.world, 1 / 60);
+    }
+  }
+
   private preRoll(n: number) {
     for (let i = 0; i < n; i += 1) {
       step(this.world);
@@ -541,6 +550,7 @@ class Director {
           u.hp = hp ?? u.maxHp;
         }
 
+        this.settle();
         spec.start?.();
         this.preRoll(spec.preRoll ?? 6);
         spec.film(0, 0);
@@ -675,7 +685,7 @@ class Director {
         ],
         duration: 1250,
         film: (k) => {
-          this.frame({ x: 18.4, y: 30.6 }, { az: lerp(1.9, 1.35, k), dist: 7.6, up: 3.4 });
+          this.frame({ x: 18.4, y: 30.6 }, { az: lerp(-0.9, -1.45, k), dist: 7.6, up: 3.4 });
         },
         id: "nova",
         marks: [
@@ -1119,13 +1129,15 @@ class Director {
           [
             0,
             () => {
-              this.confetti(0, 8.6);
+              this.confetti(-4.1, 5.2);
+              this.confetti(4.1, 5.2);
             },
           ],
           [
             900,
             () => {
-              this.confetti(1.4, 8);
+              this.confetti(-1.5, 6);
+              this.confetti(1.5, 6);
             },
           ],
         ],
@@ -1151,7 +1163,6 @@ class Director {
           [rogue, -5.2, 6.4, -2, 14],
           [mage, 5.2, 6.4, 3, 14],
         ],
-        preRoll: 30,
         run: () => {
           this.worldView.victorId = knight.id;
         },

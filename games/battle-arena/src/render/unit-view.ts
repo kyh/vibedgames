@@ -679,7 +679,8 @@ export class UnitView {
     this.swing = { age: action.age, at: action.at, clip, landed: false, swing };
   }
 
-  private standDown() {
+  /** Drops whatever the body was doing, its status effects included, with no fade. */
+  standDown() {
     this.swing = null;
     this.swipe = null;
     this.blow = null;

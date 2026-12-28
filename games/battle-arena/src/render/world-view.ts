@@ -259,6 +259,13 @@ export class WorldView {
     return this.units.get(id)?.drawnAt() ?? null;
   }
 
+  /** Every body drops what it was doing at once, for a cut to another scene. */
+  standDown() {
+    for (const unit of this.units.values()) {
+      unit.standDown();
+    }
+  }
+
   setupBoss() {
     this.boss = new AnimatedCharacter(this.lib, "Skeleton_Golem", "Large/");
     this.boss.root.position.set(
