@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [touch, android]
+        mode: [android]
     env:
       MODE: ${{ matrix.mode }}
     steps:
@@ -27,12 +27,19 @@ jobs:
         run: |
           test -w /dev/kvm || sudo setfacl -m u:"$USER":rw /dev/kvm
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
-          img='system-images;android-35;google_apis;x86_64'
+          img='system-images;android-35;google_apis_playstore;x86_64'
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           "$sdk/sdkmanager" "platform-tools" "emulator" "$img" >/dev/null
-          echo no | "$sdk/avdmanager" create avd -n test -k "$img"
-          "$ANDROID_HOME/emulator/emulator" -avd test -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 3072 >/tmp/android.log 2>&1 &
-          timeout 130 adb wait-for-device || (tail /tmp/android.log; exit 1)
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$sdk/avdmanager" create avd -n test -k "$img" -p "$ANDROID_AVD_HOME/test.avd"
+          ls -la "$ANDROID_AVD_HOME"
+          find "$HOME" -name 'test.ini' 2>/dev/null | head
+          if [ ! -f "$ANDROID_AVD_HOME/test.ini" ]; then printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/test.avd" > "$ANDROID_AVD_HOME/test.ini"; fi
+          "$ANDROID_HOME/emulator/emulator" -avd test -no-snapshot -no-window -gpu swiftshader -noaudio -no-boot-anim -camera-back none -memory 3072 >/tmp/android.log 2>&1 &
+          sleep 6
+          tail /tmp/android.log
+          timeout 80 adb wait-for-device || (tail /tmp/android.log; exit 1)
           for i in {1..90}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
           adb shell wm size 720x1440
           adb shell wm density 300
