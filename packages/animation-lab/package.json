@@ -35,9 +35,17 @@
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsrs --noEmit && tsrs -p test --noEmit"
   },
+  "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@use-gesture/react": "^10.3.1",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
     "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
     "typescript": "catalog:"
   }
 }

@@ -1,6 +1,6 @@
 # @vibedgames/animation-lab
 
-Give a browser game a lazy-loaded `?viewer=1` page. The game supplies the real assets, camera, renderer and gameplay timing. The lab owns clip time, diagnostics, controls and the browser API. It has no engine dependency.
+Give a browser game a lazy-loaded `?viewer=1` page. The game supplies the real assets, camera, renderer and gameplay timing. The lab owns clip time, diagnostics, controls and the browser API. The viewer loads React, Base UI and @use-gesture/react on demand. Games can use any renderer and do not need to mount a React app.
 
 ## Connect a game
 
@@ -36,7 +36,9 @@ For WebGL, register `afterRender(draw)` to invoke the callback after the next re
 
 ## Inspect a movement
 
-Browse characters and captures on the left, inspect actions and diagnostics on the right, and control playback along the bottom. Drag a side panel by its header on desktop or move the playback bar by its grip. Drop near the outlined home position to pin it there, double-click the handle, or focus it and press Home. Drag the inner edge of either side panel or the right edge of the playback bar to resize on desktop. Double-click that edge to restore the default width. The browser remembers positions and widths for each game across reloads when local storage is available. On small screens, open either panel with its corner button. Drag a numeric field to scrub or click its value to type a precise number. Collapse groups to keep the controls you use together.
+Browse characters and captures on the left, inspect actions and diagnostics on the right, and control playback along the bottom. Drag a side panel by its header on desktop or move the playback bar by its grip. Drop near the outlined home position to pin it there, double-click the handle, or focus it and press Home. Drag the inner edge of either side panel or the right edge of the playback bar to resize on desktop. Double-click that edge to restore the default width. Use **Reset layout** at the right end of the playback bar to restore the positions and widths of all three panels and clear this game's saved layout. On desktop this also shows both side panels. Your selected animation, playback settings and baselines stay intact.
+
+The browser remembers positions and widths for each game across reloads when local storage is available. On small screens, open either panel with its corner button. Drag a numeric field to scrub or click its value to type a precise number. Collapse groups to keep the controls you use together.
 
 Deep link with `?viewer=1&char=runner&clip=run`. Use left and right arrows to switch characters, up and down to change actions. Step by authored sprite holds or 1/60 second for continuous poses. Select a failure to jump to its worst sample. Save a baseline, edit the game, reopen the same character and clip on the same origin and compare. The baseline stores a JPEG sheet and report in local storage. Save the corresponding source separately.
 
