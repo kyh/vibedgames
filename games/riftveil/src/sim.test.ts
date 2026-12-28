@@ -449,6 +449,33 @@ test("all six fighters can fire with every loadout and share it over the relay",
   assert.equal(kits.size, 18);
 });
 
+test("Eclipse catches a grazing hit between ticks but misses outside the radius", () => {
+  for (const offset of [-0.01, 0.01]) {
+    const s = duel();
+    const target = at(s.p, 1);
+    const x = target.x - 17 / 60;
+    const z = target.z + spellsFor(2)[0].radius + offset;
+    s.shots.push({ id: 1, i: 0, x, z, vx: 34, vz: 0, life: 1, kind: "lance" });
+    step(s, []);
+    assert.equal(target.h, offset < 0 ? 83 : 100);
+  }
+});
+
+test("the nearest fighter takes the bolt before a farther seat or crystal", () => {
+  const s = fresh(3);
+  s.phase = "fight";
+  s.time = 60;
+  const c = at(cover, 1);
+  Object.assign(at(s.p, 0), { x: 0, z: 0 });
+  Object.assign(at(s.p, 1), { x: c.x, z: c.z + 2 });
+  Object.assign(at(s.p, 2), { x: c.x, z: c.z + 4 });
+  s.shots.push({ id: 1, i: 0, x: c.x, z: c.z + 6, vx: 0, vz: -360, life: 1 });
+  step(s, []);
+  assert.equal(at(s.p, 2).h, 91);
+  assert.equal(at(s.p, 1).h, 100);
+  assert.equal(s.coverHp[1], 3);
+});
+
 const behindCover = (index: number) => {
   const s = duel();
   const c = at(cover, index);

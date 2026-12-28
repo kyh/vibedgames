@@ -740,9 +740,50 @@ const detonate = (s: Game, q: Mark, alive: boolean[]) => {
   }
 };
 
+// First entry into the hit circle, as a fraction of this tick's displacement.
+const entryTime = (q: Shot, a: Point, dx: number, dz: number) => {
+  const x = q.x - a.x;
+  const z = q.z - a.z;
+  const gap = x * x + z * z - flareRadius * flareRadius;
+
+  if (gap < 0) {
+    return 0;
+  }
+
+  const dot = x * dx + z * dz;
+  const travel = dx * dx + dz * dz;
+  const disc = dot * dot - travel * gap;
+
+  if (dot >= 0 || disc <= 0) {
+    return Infinity;
+  }
+
+  return (-dot - Math.sqrt(disc)) / travel;
+};
+
 const projectiles = (s: Game, alive: boolean[], dt: number) => {
   s.shots = s.shots.filter((q) => {
-    const block = obstruction(q, { x: q.x + q.vx * dt, z: q.z + q.vz * dt }, s.coverHp, 0.14);
+    const dx = q.vx * dt;
+    const dz = q.vz * dt;
+    let first = 1;
+    let target = -1;
+
+    for (const [j, a] of s.p.entries()) {
+      if (j === q.i || alive[j] !== true || a.dash || jumpHeight(a.air) >= 1.12) {
+        continue;
+      }
+
+      const t = entryTime(q, a, dx, dz);
+
+      if (t < first) {
+        first = t;
+        target = j;
+      }
+    }
+
+    // Cover only intercepts the bolt if it lies before the first vulnerable fighter.
+    const end = { x: q.x + dx * first, z: q.z + dz * first };
+    const block = obstruction(q, end, s.coverHp, 0.14);
 
     if (block >= 0) {
       const c = at(cover, block);
@@ -760,22 +801,16 @@ const projectiles = (s: Game, alive: boolean[], dt: number) => {
       return false;
     }
 
-    q.x += q.vx * dt;
-    q.z += q.vz * dt;
-    q.life -= dt;
+    if (target >= 0) {
+      const [damage, force] = boltStats.get(q.kind ?? "flare") ?? [9, 11];
+      hit(s, target, q.vx, q.vz, damage, force, q.i);
 
-    for (const [j, a] of s.p.entries()) {
-      if (j === q.i || alive[j] !== true) {
-        continue;
-      }
-
-      if (len(a.x - q.x, a.z - q.z) < flareRadius && !a.dash && jumpHeight(a.air) < 1.12) {
-        const [damage, force] = boltStats.get(q.kind ?? "flare") ?? [9, 11];
-        hit(s, j, q.vx, q.vz, damage, force, q.i);
-
-        return false;
-      }
+      return false;
     }
+
+    q.x = end.x;
+    q.z = end.z;
+    q.life -= dt;
 
     return q.life > 0;
   });

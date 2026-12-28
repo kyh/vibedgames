@@ -2,7 +2,7 @@
 
 ## Automated combat
 
-All 37 simulation tests and eight motion tests passed. They cover the 18 fighter kits and their different cooldowns and effects. The simulation tests cover manual aim, misses, stationary dash, ground targeting and spectator handoff. They cover simultaneous dash priority, reflection, knockback and recovery, round and match progression, draw replay, eight independent seats, multi-target Nova, all possible winners, bot leading and upgrade persistence. A reviewer also ran a 17-round progression and verified bystander interception.
+The suite includes 39 simulation tests and eight motion tests. They cover the 18 fighter kits and their different cooldowns and effects. The simulation tests cover manual aim, grazing hits, projectile impact order, misses, stationary dash, ground targeting and spectator handoff. They cover simultaneous dash priority, reflection, knockback and recovery, round and match progression, draw replay, eight independent seats, multi-target Nova, all possible winners, bot leading and upgrade persistence. A reviewer also ran a 17-round progression and verified bystander interception.
 
 ## Cover and mobility
 
