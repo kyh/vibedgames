@@ -6,8 +6,10 @@ import { z } from "zod";
 
 import { fetchProviderResponse, readJsonBounded } from "../generate/provider-io.ts";
 import type { IssueTrackerConfig } from "../orpc.ts";
-import { os, requireSession } from "../orpc.ts";
+import { os } from "../orpc.ts";
 import { issueBody, issueTitle } from "./issue-body.ts";
+import type { Reporter } from "./issue-body.ts";
+import { REPORTS_PER_HOUR, spendReportAllowance } from "./report-allowance.ts";
 
 const DEFAULT_BASE_URL = "https://api.github.com";
 const REPOSITORY = "kyh/vibedgames";
@@ -15,15 +17,13 @@ const NEW_ISSUE_URL = `https://github.com/${REPOSITORY}/issues/new`;
 const AGENT_LABEL = "agent reported";
 const LABELS = ["bug", AGENT_LABEL];
 const TIMEOUT_MS = 15_000;
-const HOUR_MS = 60 * 60 * 1000;
-
-/** Issues filed per hour, over all accounts: the repository is public, so a looping agent must not flood it. */
-export const MAX_ISSUES_PER_HOUR = 20;
 
 const byHand = `Do not call this again. Tell the person what broke and that they can file it at ${NEW_ISSUE_URL}, then carry on without it.`;
 
+const REPORTED =
+  "Tell the person what you reported, with this link, then carry on another way. Do not report it again.";
+
 const issue = z.object({
-  created_at: z.iso.datetime(),
   html_url: z.url(),
   number: z.number().int(),
   title: z.string(),
@@ -78,69 +78,62 @@ const trackerOf = (config: IssueTrackerConfig | undefined) => {
   return { apiBaseUrl: configured === "" ? DEFAULT_BASE_URL : configured, token: config.token };
 };
 
-const clientOf = (headers: Headers) => {
+const programOf = (headers: Headers) => {
   const version = headers.get(CLI_VERSION_HEADER);
 
   return version === null ? (headers.get("user-agent") ?? "unknown") : `vg ${version}`;
 };
 
-const newestReports = async (tracker: ReturnType<typeof trackerOf>, state: "all" | "open") =>
-  z.array(issue).parse(
-    await requestGitHub(tracker, {
-      method: "GET",
-      query: { labels: AGENT_LABEL, per_page: "100", state },
-    }),
-  );
-
-/**
- * Files one agent's report, unless one of the 100 newest open reports has its
- * title, which answers instead. The hourly cap counts closed reports too.
- * Both read GitHub's own list, so neither needs a table.
- */
+/** Files one agent's report, unless one of the 100 newest open reports has its title, which answers instead. */
 export const fileIssue = async (
-  config: IssueTrackerConfig | undefined,
+  tracker: ReturnType<typeof trackerOf>,
   input: ReportIssueInput,
-  headers: Headers,
+  reporter: Reporter,
 ) => {
-  const tracker = trackerOf(config);
   const title = issueTitle(input.title);
 
-  const [open, recent] = await Promise.all([
-    newestReports(tracker, "open"),
-    newestReports(tracker, "all"),
-  ]);
+  const open = z.array(issue).parse(
+    await requestGitHub(tracker, {
+      method: "GET",
+      query: { labels: AGENT_LABEL, per_page: "100", state: "open" },
+    }),
+  );
 
   const same = open.find((known) => known.title.toLowerCase() === title.toLowerCase());
 
   if (same !== undefined) {
-    return { created: false, number: same.number, url: same.html_url };
-  }
-
-  const since = Date.now() - HOUR_MS;
-
-  if (
-    recent.filter((known) => Date.parse(known.created_at) > since).length >= MAX_ISSUES_PER_HOUR
-  ) {
-    throw new ORPCError("TOO_MANY_REQUESTS", {
-      data: { guidance: byHand },
-      message: `Agents have filed ${MAX_ISSUES_PER_HOUR} issues in the last hour, the most this takes. File it by hand at ${NEW_ISSUE_URL}`,
-    });
+    return { created: false, guidance: REPORTED, issueUrl: same.html_url, number: same.number };
   }
 
   const filed = issue.parse(
     await requestGitHub(tracker, {
-      body: { body: issueBody(input, clientOf(headers)), labels: LABELS, title },
+      body: { body: issueBody(input, reporter), labels: LABELS, title },
       method: "POST",
     }),
   );
 
-  return { created: true, number: filed.number, url: filed.html_url };
+  return { created: true, guidance: REPORTED, issueUrl: filed.html_url, number: filed.number };
 };
 
 export const reportRouter = {
-  issue: os.report.use(requireSession).issue.handler(async ({ context, input }) => {
-    const filed = await fileIssue(context.issueTracker, input, context.headers);
-    console.info(`[report] ${context.session.user.id} got issue #${filed.number}`);
+  issue: os.report.issue.handler(async ({ context, input }) => {
+    const tracker = trackerOf(context.issueTracker);
+
+    if (!(await spendReportAllowance(context))) {
+      throw new ORPCError("TOO_MANY_REQUESTS", {
+        data: {
+          guidance: "Do not report again this hour. Tell the person about the problem instead.",
+        },
+        message: `Too many problems reported from here this hour: ${REPORTS_PER_HOUR} is the most.`,
+      });
+    }
+
+    const filed = await fileIssue(tracker, input, {
+      program: programOf(context.headers),
+      signedIn: context.session !== null,
+    });
+
+    console.info(`[report] ${context.session?.user.id ?? "signed out"} got issue #${filed.number}`);
 
     return filed;
   }),

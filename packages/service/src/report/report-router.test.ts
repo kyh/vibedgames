@@ -1,23 +1,22 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
-import { reportIssueInput } from "@repo/contract/report/report-schema";
-import { ORPCError } from "@orpc/server";
+import { call, ORPCError } from "@orpc/server";
 import { z } from "zod";
 
+import { startD1 } from "../d1.test-utils.ts";
+import { createAuth } from "../identity/auth.ts";
+import type { ORPCContext } from "../orpc.ts";
 import { startUpstream } from "../upstream.test-utils.ts";
 import type { UpstreamReply } from "../upstream.test-utils.ts";
-import { fileIssue, MAX_ISSUES_PER_HOUR } from "./report-router.ts";
+import { REPORTS_PER_HOUR } from "./report-allowance.ts";
+import { fileIssue, reportRouter } from "./report-router.ts";
 
-const issueOf = (number: number, title: string, ageMs = 0, state = "open") => ({
-  created_at: new Date(Date.now() - ageMs).toISOString().replace(/\.\d+Z$/u, "Z"),
+const issueOf = (number: number, title: string, state = "open") => ({
   html_url: `https://github.com/kyh/vibedgames/issues/${number}`,
   number,
   state,
   title,
 });
-
-const issues = (count: number, ageMs: number) =>
-  Array.from({ length: count }, (_, index) => issueOf(index + 1, `Issue ${index}`, ageMs));
 
 let known: ReturnType<typeof issueOf>[] = [];
 let created: UpstreamReply = {};
@@ -33,6 +32,9 @@ const upstream = await startUpstream((request) =>
 
 after(upstream.close);
 
+const REPORTED =
+  "Tell the person what you reported, with this link, then carry on another way. Do not report it again.";
+
 const input = {
   problem: "deploy answers 500 for a valid slug.",
   title: "deploy returns 500 for a valid slug",
@@ -46,7 +48,30 @@ beforeEach(() => {
 });
 
 const tracker = { apiBaseUrl: upstream.origin, token: "github-token" };
-const headers = new Headers({ "user-agent": "claude-code/2.1.0" });
+const reporter = { program: "claude-code/2.1.0", signedIn: false };
+
+const d1 = await startD1();
+
+after(d1.close);
+
+const { db } = d1;
+
+const context: ORPCContext = {
+  auth: createAuth({ baseURL: "http://localhost:3000", db, secret: "test-secret" }),
+  billing: undefined,
+  db,
+  decision: undefined,
+  headers: new Headers(),
+  issueTracker: tracker,
+  media: undefined,
+  mediaJobs: undefined,
+  oauthScopes: null,
+  productionURL: undefined,
+  r2: undefined,
+  sendsEmail: false,
+  session: null,
+  signing: undefined,
+};
 
 const errorData = z.object({ guidance: z.string() });
 
@@ -67,10 +92,11 @@ const refusalOf = async (promise: Promise<unknown>) => {
 const posts = () => upstream.requests.filter((request) => request.method === "POST");
 
 test("opens an issue with both labels and says who sent it", async () => {
-  assert.deepEqual(await fileIssue(tracker, input, headers), {
+  assert.deepEqual(await fileIssue(tracker, input, reporter), {
     created: true,
+    guidance: REPORTED,
+    issueUrl: "https://github.com/kyh/vibedgames/issues/7",
     number: 7,
-    url: "https://github.com/kyh/vibedgames/issues/7",
   });
 
   const [post] = posts();
@@ -87,7 +113,9 @@ test("opens an issue with both labels and says who sent it", async () => {
 });
 
 test("names the CLI by its version", async () => {
-  await fileIssue(tracker, input, new Headers({ "user-agent": "node", "x-vg-cli": "0.14.0" }));
+  await call(reportRouter.issue, input, {
+    context: { ...context, headers: new Headers({ "user-agent": "node", "x-vg-cli": "0.14.0" }) },
+  });
 
   assert.match(posts()[0]?.body ?? "", /vg 0\.14\.0/u);
 });
@@ -95,63 +123,81 @@ test("names the CLI by its version", async () => {
 test("answers with the open issue that has the title, not a copy", async () => {
   known = [issueOf(3, input.title.toUpperCase())];
 
-  assert.deepEqual(await fileIssue(tracker, input, headers), {
+  assert.deepEqual(await fileIssue(tracker, input, reporter), {
     created: false,
+    guidance: REPORTED,
+    issueUrl: "https://github.com/kyh/vibedgames/issues/3",
     number: 3,
-    url: "https://github.com/kyh/vibedgames/issues/3",
   });
   assert.equal(posts().length, 0);
 });
 
 test("finds an open report behind a hundred newer closed ones", async () => {
   const closed = Array.from({ length: 100 }, (_, index) =>
-    issueOf(index + 10, `Closed ${index}`, 2 * 60 * 60 * 1000, "closed"),
+    issueOf(index + 10, `Closed ${index}`, "closed"),
   );
 
-  known = [...closed, issueOf(3, input.title, 3 * 60 * 60 * 1000)];
+  known = [...closed, issueOf(3, input.title)];
 
-  const filed = await fileIssue(tracker, input, headers);
+  const filed = await fileIssue(tracker, input, reporter);
   assert.deepEqual([filed.created, filed.number], [false, 3]);
 });
 
 test("files again once the earlier issue is closed", async () => {
-  known = [issueOf(3, input.title, 0, "closed")];
+  known = [issueOf(3, input.title, "closed")];
 
-  const filed = await fileIssue(tracker, input, headers);
+  const filed = await fileIssue(tracker, input, reporter);
   assert.equal(filed.created, true);
 });
 
-test("stops at the hourly cap, which older issues do not count towards", async () => {
-  known = issues(MAX_ISSUES_PER_HOUR, 2 * 60 * 60 * 1000);
-  const filed = await fileIssue(tracker, input, headers);
-  assert.equal(filed.created, true);
+const reportFrom = async (ip: string) =>
+  await call(reportRouter.issue, input, {
+    context: { ...context, headers: new Headers({ "cf-connecting-ip": ip }) },
+  });
 
-  known = issues(MAX_ISSUES_PER_HOUR, 60_000);
-  upstream.requests.length = 0;
-  const capped = await refusalOf(fileIssue(tracker, input, headers));
+test("counts each client's reports, parallel ones too, and refuses the sixth in an hour", async () => {
+  const outcomes = await Promise.allSettled(
+    Array.from({ length: REPORTS_PER_HOUR + 1 }, async () => await reportFrom("203.0.113.7")),
+  );
+
+  const refused = outcomes.filter((outcome) => outcome.status === "rejected");
+  assert.equal(refused.length, 1);
+  assert.equal(posts().length, REPORTS_PER_HOUR);
+
+  const capped = await refusalOf(reportFrom("203.0.113.7"));
   assert.equal(capped.code, "TOO_MANY_REQUESTS");
-  assert.equal(posts().length, 0);
+  assert.match(capped.guidance, /Do not report again this hour/u);
+
+  const other = await reportFrom("203.0.113.8");
+  assert.equal(other.number, 7);
+});
+
+test("keeps the count where better-auth prunes it once its hour is over, without the address", async () => {
+  const rows = await db.query.rateLimit.findMany();
+
+  assert.ok(rows.length > 0);
+
+  for (const row of rows) {
+    assert.ok(row.lastRequest > Date.now());
+    assert.doesNotMatch(row.key, /203\.0\.113/u);
+  }
 });
 
 test("without a token, or when GitHub refuses, says how to file it by hand", async () => {
-  const unset = await refusalOf(fileIssue({ ...tracker, token: "" }, input, headers));
+  const unset = await refusalOf(
+    call(reportRouter.issue, input, { context: { ...context, issueTracker: { token: "" } } }),
+  );
+
   assert.equal(unset.code, "PRECONDITION_FAILED");
   assert.match(unset.guidance, /github\.com\/kyh\/vibedgames\/issues\/new/u);
   assert.equal(upstream.requests.length, 0);
 
   created = { json: { message: "Bad credentials" }, status: 401 };
-  const refused = await refusalOf(fileIssue(tracker, input, headers));
+  const refused = await refusalOf(fileIssue(tracker, input, reporter));
   assert.equal(refused.code, "BAD_GATEWAY");
   assert.match(refused.guidance, /Do not call this again/u);
 
   created = { drop: true };
-  const dropped = await refusalOf(fileIssue(tracker, input, headers));
+  const dropped = await refusalOf(fileIssue(tracker, input, reporter));
   assert.equal(dropped.code, "BAD_GATEWAY");
-});
-
-test("the input asks for a title and a problem worth reading", () => {
-  assert.equal(reportIssueInput.safeParse(input).success, true);
-  assert.equal(reportIssueInput.safeParse({ ...input, title: "broken" }).success, false);
-  assert.equal(reportIssueInput.safeParse({ ...input, problem: "it broke" }).success, false);
-  assert.equal(reportIssueInput.safeParse({ ...input, tool_name: "@kyh" }).success, false);
 });

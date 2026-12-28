@@ -76,10 +76,10 @@ When a tool or command is broken in a way only a code change can fix (it keeps f
 vg report issue --title "asset optimize drops the second UV set" \
   --tool_name "asset optimize" \
   --problem "The output GLB has no TEXCOORD_1, so its lightmap is lost." \
-  --steps "vg asset optimize room.glb --out room.min.glb" --field url
+  --call "vg asset optimize room.glb --out room.min.glb" --field issueUrl
 ```
 
-It opens a **public** GitHub issue: leave out names, emails, keys, private URLs and the user's own content. Don't report bugs in the user's game, bad arguments, sign-in or credit. Then tell the user what broke, give them the issue's URL and carry on.
+It opens a **public** GitHub issue: leave out names, emails, keys, private URLs and the user's own content. It needs no login, so a broken sign-in can be reported too, and takes five an hour. Don't report bugs in the user's game, bad arguments, a declined sign-in or missing credit. Then tell the user what broke, give them the issue's URL and carry on.
 
 ## 5. Credit for generation and cloud jobs
 

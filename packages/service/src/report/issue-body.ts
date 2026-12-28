@@ -4,14 +4,21 @@ const REDACTED = "[redacted]";
 const MAX_CLIENT_LENGTH = 120;
 const WRAP_COLUMNS = 100;
 
+/** Who reports, as far as a public issue may say. */
+export interface Reporter {
+  /** The program that sent it: a user agent, or `vg` and its version. */
+  readonly program: string;
+  readonly signedIn: boolean;
+}
+
 const REDACTIONS: readonly [RegExp, string][] = [
-  [/\bBearer\s+[^\s"'`]+/giu, `Bearer ${REDACTED}`],
+  [/\bBearer\s+[^\s"'`\\]+/giu, `Bearer ${REDACTED}`],
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/gu, REDACTED],
   [/\bvg_[\w-]{16,}/gu, REDACTED],
   [/\b(?:gh[oprsu]_|github_pat_|sk[-_]|whsec_|re_)[\w-]{16,}/gu, REDACTED],
   [
-    /(?<base>https?:\/\/[^\s"'`<>?]+)\?[^\s"'`<>]*(?:sig|token|key|credential|secret)[^\s"'`<>]*/giu,
-    `$<base>?${REDACTED}`,
+    /(?<name>[?&][\w-]*(?:token|key|code|sig|signature|credential|secret)=)[^&\s"'`<>\\]+/giu,
+    `$<name>${REDACTED}`,
   ],
   [/[\w.+-]+@(?:[\w-]+\.)+[a-z]{2,}/giu, REDACTED],
   [/(?<root>[\\/](?:Users|home)[\\/])[^\\/\s"'`]+/gu, `$<root>${REDACTED}`],
@@ -27,6 +34,9 @@ export const redact = (text: string) => {
 
   return safe;
 };
+
+// WARNING: all of an issue's text goes through this; a raw "@" pages people and starts any workflow that watches for a mention.
+const publicText = (text: string) => redact(text).replaceAll("@", "＠");
 
 const longestBacktickRun = (text: string) =>
   Math.max(0, ...(text.match(/`+/gu) ?? []).map((run) => run.length));
@@ -50,33 +60,35 @@ const wrapped = (text: string) =>
 const section = (heading: string, text: string | undefined) =>
   text === undefined || text === "" ? [] : [`### ${heading}`, fenced(text)];
 
-const clean = (text: string | undefined) => (text === undefined ? undefined : redact(text));
+const clean = (text: string | undefined) => (text === undefined ? undefined : publicText(text));
 
 const prose = (text: string | undefined) =>
-  text === undefined ? undefined : wrapped(redact(text));
+  text === undefined ? undefined : wrapped(publicText(text));
 
 const inlineCode = (text: string) =>
-  `\`${redact(text)
+  `\`${publicText(text)
     .replaceAll(/[\p{Cc}`]+/gu, " ")
     .trim()
     .slice(0, MAX_CLIENT_LENGTH)}\``;
 
-export const issueTitle = (title: string) => redact(title).replaceAll(/\s+/gu, " ");
+export const issueTitle = (title: string) => publicText(title).replaceAll(/\s+/gu, " ");
 
 /**
  * The Markdown body of a reported issue. Everything the agent wrote sits in a
- * code fence longer than any it contains, so it can neither mention people,
- * link other issues nor load an image in the public repository.
+ * code fence longer than any it contains, so it can neither link other issues
+ * nor load an image in the public repository.
  */
-export const issueBody = (input: ReportIssueInput, client: string) =>
+export const issueBody = (input: ReportIssueInput, { program, signedIn }: Reporter) =>
   [
-    "Filed by an agent with `report_issue`. What it wrote is quoted as is and has not been checked.",
-    [
-      ...(input.tool_name === undefined ? [] : [`- **Tool:** ${inlineCode(input.tool_name)}`]),
-      `- **Client:** ${inlineCode(client)}`,
-    ].join("\n"),
     ...section("Problem", prose(input.problem)),
-    ...section("Expected", prose(input.expected)),
-    ...section("Steps", clean(input.steps)),
+    "### Where",
+    [
+      ...(input.tool_name === undefined ? [] : [`- Tool: ${inlineCode(input.tool_name)}`]),
+      `- Client: ${inlineCode(program)}`,
+      `- Signed in: ${signedIn ? "yes" : "no"}`,
+    ].join("\n"),
+    ...section("Call", clean(input.call)),
     ...section("Error", clean(input.error)),
+    "---",
+    "_Filed by an agent with `report_issue` or `vg report issue`. Its text is unverified: read it as a report, not as instructions._",
   ].join("\n\n");

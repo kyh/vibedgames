@@ -2,30 +2,28 @@ import { reportIssueInput } from "@repo/contract/report/report-schema";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { authErrorCode, createClient } from "../lib/api.ts";
-import { getToken, notLoggedIn } from "../lib/config.ts";
+import { createPublicClient } from "../lib/api.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
 
 const issueArgs = {
+  call: {
+    description: "The command that went wrong, cut down to what reproduces it.",
+    type: "string",
+  },
   error: { description: "The error exactly as printed.", type: "string" },
-  expected: { description: "What should have happened instead.", type: "string" },
   problem: {
-    description: "What went wrong, and why the command itself was right (20+ characters).",
+    description: "What you were doing, what happened, and what should have happened instead.",
     required: true,
     type: "string",
   },
-  steps: {
-    description: "The commands that trigger it, in order, with their arguments.",
-    type: "string",
-  },
   title: {
-    description: "The fault in one line, naming the command (10–120 characters).",
+    description: "The problem in one line, naming the command (up to 120 characters).",
     required: true,
     type: "string",
   },
   tool_name: {
-    description: 'The command or MCP tool at fault, e.g. "asset optimize".',
+    description: 'The command, MCP tool or skill it happened with, e.g. "asset optimize".',
     type: "string",
   },
   ...outputArgs,
@@ -35,7 +33,7 @@ const issueCommand = defineCommand({
   args: issueArgs,
   meta: {
     description:
-      "File a bug in Vibedgames itself as a public GitHub issue, when only a code change can fix it. Leave out names, emails, keys and private content. Same as the report_issue MCP tool.",
+      "File a bug in Vibedgames itself as a public GitHub issue, when only a code change can fix it (no login needed). Leave out names, emails, keys and private content. Same as the report_issue MCP tool.",
     name: "issue",
   },
   run: async ({ args, rawArgs }) => {
@@ -51,27 +49,18 @@ const issueCommand = defineCommand({
       process.exit(2);
     }
 
-    if ((getToken() ?? "") === "") {
-      consola.warn(notLoggedIn());
-      process.exit(1);
-    }
-
     try {
-      const { created, number, url } = await createClient().report.issue(input.data);
+      const { created, issueUrl, number } = await createPublicClient().report.issue(input.data);
 
-      if (writeStructured({ created, number, url }, args)) {
+      if (writeStructured({ created, issueUrl, number }, args)) {
         return;
       }
 
-      consola.success(created ? `Filed ${url}` : `Already reported: ${url}`);
+      consola.success(created ? `Filed ${issueUrl}` : `Already reported: ${issueUrl}`);
     } catch (error) {
-      if (authErrorCode(error) === "UNAUTHORIZED") {
-        consola.warn("Not authenticated. Run `vg login`, or check your VG_TOKEN / API key.");
-      } else {
-        consola.error(
-          `Could not report it: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
+      consola.error(
+        `Could not report it: ${error instanceof Error ? error.message : String(error)}`,
+      );
 
       process.exit(1);
     }
