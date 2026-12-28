@@ -244,12 +244,13 @@ export const makeWhirlMaterial = (color: number, turn: number, ways: number[]) =
         float left = wayAlong(out2) - length(out2);
         if (left < 0.0) discard;
         float turn = fract((atan(p.y, p.x) / 6.28318 + uTime * 2.1 + uTurn) * 2.0);
-        float lap = clamp((turn - 0.34) / 0.66, 0.0, 1.0);
-        float wide = 0.29 * uShow * pow(lap, 0.8) * sqrt(smoothstep(1.0, 0.74, lap)) * smoothstep(0.0, 0.16, left);
+        float tail = mix(0.94, 0.34, uShow);
+        float lap = clamp((turn - tail) / (1.0 - tail), 0.0, 1.0);
+        float wide = 0.29 * sqrt(uShow) * pow(lap, 0.8) * sqrt(smoothstep(1.0, 0.74, lap)) * smoothstep(0.0, 0.16, left);
         float outer = 0.98 - 0.1 * (1.0 - lap);
         float aa = fwidth(r) * 1.3;
         float body = smoothstep(outer - wide - aa, outer - wide, r) * (1.0 - smoothstep(outer - aa, outer, r));
-        if (wide < 0.03 || body < 0.02) discard;
+        if (wide < 0.02 || body < 0.02) discard;
         float depth = (outer - r) / wide;
         vec3 c = mix(vec3(1.0, 0.97, 0.86), uColor, smoothstep(0.45, 0.5, depth));
         c = mix(c, uColor * 0.62, smoothstep(0.84, 0.89, depth));

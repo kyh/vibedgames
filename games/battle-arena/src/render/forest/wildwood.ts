@@ -152,6 +152,7 @@ const nearAny = (x: number, y: number, spots: readonly { x: number; y: number }[
   spots.some((s) => Math.hypot(s.x - x, s.y - y) < r);
 
 const TENT_BERTH = 2.7;
+const BUSH_BERTH = 2.05;
 const GOLEMS = CAMPS.filter(isGolemCamp);
 
 const treeTint = (x: number, y: number, k: number) => {
@@ -161,6 +162,13 @@ const treeTint = (x: number, y: number, k: number) => {
 
   return TINT.copy(pickOf(GREENS, k * 5.3) ?? TINT).multiplyScalar(0.86 + k * 0.3);
 };
+
+const THICKET = [
+  [-0.5, -0.5],
+  [0.5, -0.45],
+  [-0.45, 0.5],
+  [0.5, 0.5],
+] as const;
 
 const plantTrees = (plants: Planter, inner: Float32Array) => {
   for (let cy = 0; cy < GRID_N; cy += 1) {
@@ -186,6 +194,16 @@ const plantTrees = (plants: Planter, inner: Float32Array) => {
       const py = y + (hash2(cx + 1, cy) - 0.5) * 2 * wander;
 
       if (nearAny(px, py, TENTS, TENT_BERTH)) {
+        for (const [ox, oy] of front ? THICKET : []) {
+          if (!nearAny(x + ox, y + oy, TENTS, BUSH_BERTH)) {
+            plants.put("bush", x + ox, bedHeight(x + ox, y + oy), y + oy, {
+              size: 1.3 + hash2(cx + ox, cy + oy) * 0.4,
+              shade: 0.85 + k * 0.3,
+              turn: (k + ox) * TAU,
+            });
+          }
+        }
+
         continue;
       }
 

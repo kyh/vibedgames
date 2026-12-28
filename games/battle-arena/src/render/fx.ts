@@ -662,7 +662,7 @@ export class Fx {
     this.spikes.update(vdt, dt);
     this.pillars.update(vdt, dt, this.view.camera.position);
     this.glows.update(vdt, dt);
-    this.tails.update(vdt);
+    this.tails.update(dt);
     this.stepRings(vdt, dt);
     this.stepDomes(vdt, dt);
     this.stepSlashes(vdt, dt);
@@ -1207,12 +1207,12 @@ export class Fx {
       }
 
       case "trap": {
-        this.spikes.ring(e.x, e.y, e.radius * 0.82, 14, 0xc4_ce_e0, {
+        this.spikes.ring(e.x, e.y, e.radius * 0.82, 14, 0xff_ff_ff, {
           exitMs: 220,
           h: 1.75,
           holdMs: 900,
           jitter: 0.05,
-          kind: "crystal",
+          kind: "tooth",
           riseMs: 60,
           tiltOut: -0.62,
           w: 0.62,
@@ -2400,7 +2400,7 @@ export class Fx {
 
       return {
         leave: (gone: number) => {
-          mat.show(1 - gone * 1.6);
+          mat.show(1 - gone);
         },
         obj,
         ownMat: mat,

@@ -11,7 +11,7 @@ import { createToonMaterial } from "./fx-toon.ts";
 const SHARD_RATIO = 1.6;
 
 /** What breaks out of the ground. Each kind is one draw call. */
-export type SpikeKind = "cap" | "crystal" | "flame" | "slab" | "vine";
+export type SpikeKind = "cap" | "crystal" | "flame" | "slab" | "tooth" | "vine";
 
 const VINE = [
   [0, 0, 0.16],
@@ -210,6 +210,7 @@ export class SpikePool {
   private readonly caps: Bank;
   private readonly slabs: Bank;
   private readonly flames: Bank;
+  private readonly teeth: Bank;
   private readonly banks: readonly Bank[];
   private readonly material = toonBank(0.6);
   private readonly fire = toonBank(0.86, { fire: true });
@@ -235,9 +236,25 @@ export class SpikePool {
     this.vines = bank(vineGeometry());
     this.caps = bank(capGeometry());
     this.slabs = bank(slabGeometry());
+    this.teeth = bank(
+      paint(
+        createCrystalGeometry({ bend: 0.3, roughness: 0.08, seed: 3, sides: 4, taper: 0.12 }),
+        0x7a_48_1c,
+        0xff_dc_74,
+        1.2,
+      ),
+    );
     this.flames = new Bank(scene, flameGeometry(), this.fire);
     this.flames.mesh.castShadow = false;
-    this.banks = [this.blades, this.shards, this.vines, this.caps, this.slabs, this.flames];
+    this.banks = [
+      this.blades,
+      this.shards,
+      this.vines,
+      this.caps,
+      this.slabs,
+      this.flames,
+      this.teeth,
+    ];
   }
 
   private bankFor(kind: SpikeKind, h: number, w: number) {
@@ -245,7 +262,13 @@ export class SpikePool {
       return h / w <= SHARD_RATIO ? this.shards : this.blades;
     }
 
-    return { cap: this.caps, flame: this.flames, slab: this.slabs, vine: this.vines }[kind];
+    return {
+      cap: this.caps,
+      flame: this.flames,
+      slab: this.slabs,
+      tooth: this.teeth,
+      vine: this.vines,
+    }[kind];
   }
 
   /** Send whatever stands within `r` back into the ground. */
@@ -448,6 +471,7 @@ export class SpikePool {
       }
 
       let k: number;
+      let girth = 1;
 
       if (s.t < s.rise) {
         const u = s.t / s.rise;
@@ -457,7 +481,8 @@ export class SpikePool {
         k = 1.12 - 0.12 * Math.min(1, u * 3);
       } else {
         const u = (s.t - s.rise - s.hold) / s.exit;
-        k = 1 - u * u;
+        k = 1 - u * u * (3 - 2 * u);
+        girth = k ** 0.7;
       }
 
       if (s.bank === this.flames) {
@@ -469,7 +494,7 @@ export class SpikePool {
       this.dummy.quaternion
         .setFromAxisAngle(this.lean, s.tilt)
         .multiply(this.turn.setFromAxisAngle(UP, s.yaw));
-      this.dummy.scale.set(s.wx, Math.max(0.001, s.h * k), s.wz);
+      this.dummy.scale.set(s.wx * girth, Math.max(0.001, s.h * k), s.wz * girth);
       this.dummy.updateMatrix();
       s.bank.mesh.setMatrixAt(s.idx, this.dummy.matrix);
     }
@@ -504,5 +529,6 @@ export class SpikePool {
 
     this.material.dispose();
     this.fire.dispose();
+    this.gem.dispose();
   }
 }

@@ -3,6 +3,7 @@ import * as THREE from "three";
 const TAILS = 40;
 const NODES = 14;
 const STEP = 0.22;
+const LANDS = 0.55;
 
 const VERT = `
 attribute vec3 aDir;
@@ -141,6 +142,23 @@ export class TailPool {
 
     if (tail.nodes.length > NODES) {
       tail.nodes.pop();
+    }
+  }
+
+  /** Carry the head of tail `id` on by one more frame of flight, into whatever it hit. */
+  land(id: string) {
+    const tail = this.tails.find((t) => t.id === id);
+    const [head, neck] = tail?.nodes ?? [];
+
+    if (tail && head && neck) {
+      const on = LANDS / (Math.hypot(head.x - neck.x, head.y - neck.y, head.z - neck.z) || 1);
+      tail.nodes.unshift({
+        at: this.clock,
+        x: head.x + (head.x - neck.x) * on,
+        y: head.y + (head.y - neck.y) * on,
+        z: head.z + (head.z - neck.z) * on,
+      });
+      tail.nodes.length = Math.min(tail.nodes.length, NODES);
     }
   }
 

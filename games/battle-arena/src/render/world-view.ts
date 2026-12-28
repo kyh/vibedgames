@@ -503,6 +503,7 @@ export class WorldView {
       if (!seenP.has(id)) {
         this.scene.remove(mesh);
         this.projectiles.delete(id);
+        this.fx?.tails.land(id);
       }
     }
   }

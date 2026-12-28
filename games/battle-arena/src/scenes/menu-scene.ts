@@ -519,7 +519,7 @@ export class Menu {
       if (focused instanceof HTMLButtonElement && focused.classList.contains("ba-btn")) {
         focused.click();
       } else {
-        this.el.querySelector<HTMLButtonElement>("#ba-bots")?.focus();
+        this.el.querySelector<HTMLButtonElement>("#ba-bots")?.click();
       }
     }
   }
