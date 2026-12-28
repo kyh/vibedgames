@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shot: [2]
+        shot: [1]
     env:
       SHOT: ${{ matrix.shot }}
     steps:

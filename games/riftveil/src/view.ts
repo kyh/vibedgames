@@ -671,6 +671,16 @@ const waveImpact = (e: Game["events"][number], c: number, kind: string, big: boo
     });
   }
 
+  if (kind === "meteor") {
+    const contact = glow(0xff_ec_ae, 1);
+    contact.renderOrder = 6;
+    contact.position.set(x, 0.17, z);
+    effect(contact, 0.94, (u) => {
+      contact.scale.set(5.4 - u * 3.2, 2.3 - u, 1);
+      contact.material.opacity = 1 - T.MathUtils.smoothstep(u, 0.38, 1);
+    });
+  }
+
   const flash = glow(0xff_f6_e2, 1);
   flash.position.set(x, 0.48, z);
   effect(flash, 0.19, (t) => {

@@ -30,6 +30,7 @@ void main(){
   }else if(spell==7||spell==5){
     r=(.35+.49*crest+.69*y)*(1.-age)*(spell==5?.42+1.16*spread:1.);
     h=y*16.;
+    if(spell==7){h-=.28;r*=.34+.66*smoothstep(0.,.09,y);}
     u+=y*3.-age*4.;
   }else{
     r*=.82+.18*y;
@@ -160,10 +161,15 @@ export const molten = () =>
  gl_Position=projectionMatrix*eye;}`,
     fragmentShader: `varying vec3 p;varying float rim;
  void main(){
- vec3 q=p*4.+.18*sin(p.zxy*14.);
+ vec3 warp=p+.044*sin(p.yzx*12.+sin(p.zxy*9.))+.011*sin(p.zxy*37.);
+ vec3 q=warp*4.;
+ float grit=sin(q.x*17.+sin(q.y*9.))*sin(q.z*15.+q.x);
+ float crust=.44+.26*sin(q.y*4.+cos(q.x*3.))+.19*sin(q.z*6.-q.x*8.)+.11*grit;
  float seam=abs(sin(q.x+cos(q.y*2.))+sin(q.y+q.z)+cos(q.z-q.x));
- float heat=exp(-seam*6.)+rim*rim*1.65;
- vec3 col=mix(vec3(.14,.022,.04),vec3(1.,.22,.03),smoothstep(.02,.72,heat));
+ float split=abs(sin(q.x*2.6+q.z)+cos(q.y*3.-q.x)+.16*grit);
+ float forks=exp(-split*13.)*(1.-smoothstep(.14,.83,seam));
+ float heat=exp(-seam*5.)+.77*forks+rim*rim*1.65;
+ vec3 col=mix(vec3(.105,.018,.034)+vec3(.41,.066,.031)*crust*crust,vec3(1.,.22,.03),smoothstep(.02,.72,heat));
  gl_FragColor=vec4(col+vec3(.5,.84,.6)*smoothstep(.67,1.,heat),1.);
  }`,
   });
