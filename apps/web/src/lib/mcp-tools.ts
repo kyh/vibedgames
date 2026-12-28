@@ -9,6 +9,7 @@ import { requiresScope } from "@repo/contract/base";
 import { creditEntry } from "@repo/contract/credits/credits-contract";
 import { DEPLOY_DESCRIPTION, deployOutput } from "@repo/contract/games/games-contract";
 import { deployInput } from "@repo/contract/games/games-schema";
+import { skillsInput } from "@repo/contract/skills/skills-schema";
 import {
   HOSTED_ASSET_TOOL_NAMES,
   HOSTED_ASSET_TOOLS,
@@ -82,7 +83,7 @@ const recipeTools = Object.fromEntries(
 );
 
 const hostedTools = Object.fromEntries(
-  HOSTED_ASSET_TOOL_NAMES.filter((name) => !("mcp" in HOSTED_ASSET_TOOLS[name])).map((name) => {
+  HOSTED_ASSET_TOOL_NAMES.filter((name) => !("noTool" in HOSTED_ASSET_TOOLS[name])).map((name) => {
     const toolName = `asset_${name.replaceAll("-", "_")}`;
 
     return [
@@ -532,19 +533,32 @@ export const tools = {
   }),
   ...generateTools,
   ...mediaTools,
+  report_issue: asTool(appRouter.report.issue, {
+    annotations: external,
+    name: "report_issue",
+    title: "Report a Vibedgames bug",
+  }),
   skills: tool
     .meta(
       titledTool({
         annotations: readOnly,
         description:
-          "The Vibedgames game-studio skills: without `name`, every skill and what it is for; with one, its full SKILL.md — how to build, art-direct, add multiplayer to, balance and ship a browser game.",
+          "The Vibedgames game-studio skills: without `name`, every skill and what it is for; with one, its full SKILL.md — how to build, art-direct, add multiplayer to, balance and ship a browser game — and the paths of its other files, which `file` reads.",
         name: "skills",
         title: "Game-studio skills",
       }),
     )
-    .input(z.object({ name: z.string().optional().describe("A skill's name from the list") }))
+    .input(skillsInput)
     .handler(({ context, input }) => {
       if (input.name === undefined) {
+        if (input.file !== undefined) {
+          throw toolError(
+            "BAD_REQUEST",
+            "`file` needs the skill it belongs to.",
+            "Call skills again with that skill's name beside file.",
+          );
+        }
+
         return {
           skills: context.skills.map(({ description, name }) => ({ description, name })),
         };
@@ -560,7 +574,26 @@ export const tools = {
         );
       }
 
-      return { content: skill.content, description: skill.description, name: skill.name };
+      if (input.file !== undefined && input.file !== "SKILL.md") {
+        const file = skill.files.find(({ path }) => path === input.file);
+
+        if (!file) {
+          throw toolError(
+            "NOT_FOUND",
+            `No file "${input.file}" in the ${skill.name} skill.`,
+            `Call skills with name "${skill.name}" and no file: \`files\` lists the paths it has.`,
+          );
+        }
+
+        return { content: file.content, file: file.path, name: skill.name };
+      }
+
+      return {
+        content: skill.content,
+        description: skill.description,
+        files: skill.files.map(({ path }) => path),
+        name: skill.name,
+      };
     }),
   whoami: asTool(appRouter.auth.me, { annotations: readOnly, name: "whoami", title: "Who am I" }),
 };

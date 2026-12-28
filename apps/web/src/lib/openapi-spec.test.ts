@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { PROCEDURES } from "@repo/contract/surface-parity";
 import { z } from "zod";
 
 import { generateOpenAPISpec } from "./openapi-spec.ts";
@@ -48,12 +49,12 @@ describe("OpenAPI spec", async () => {
       spec.servers.map((server) => server.url),
       ["https://www.vibedgames.com/api/v1"],
     );
-    assert.ok(operations.length >= 23, `expected >= 23 operations, got ${operations.length}`);
     assert.ok(operations.every(({ method }) => method === "post"));
 
-    for (const path of ["/auth/me", "/games/deploy", "/generate/run", "/waitlist/join"]) {
-      assert.ok(spec.paths[path], `missing ${path}`);
-    }
+    assert.deepEqual(
+      operations.map(({ path }) => path).toSorted(),
+      PROCEDURES.map(([name]) => `/${name.replaceAll(".", "/")}`).toSorted(),
+    );
   });
 
   test("gives every operation a unique id", () => {
@@ -78,7 +79,7 @@ describe("OpenAPI spec", async () => {
   test("declares credentials only on procedures that check them", () => {
     assert.deepEqual(
       pathsWith((security) => security === undefined),
-      ["/games/browse", "/waitlist/join"],
+      ["/games/browse", "/report/issue", "/waitlist/join"],
     );
 
     for (const { path, operation } of operations) {

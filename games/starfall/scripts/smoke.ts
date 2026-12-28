@@ -28,7 +28,7 @@ import {
 import { newRival, rivalState } from "../src/rivals/rival.ts";
 import type { PatchOp } from "@vibedgames/multiplayer";
 
-import { BattleBeatDirector, waveBattleBeat } from "../src/render/battle-beat.ts";
+import { BattleBeatDirector, dangerBattleBeat } from "../src/render/battle-beat.ts";
 import type { BattleBeatInput } from "../src/render/battle-beat.ts";
 import { BossEncounters } from "../src/render/boss-encounters.ts";
 import type { BossObservation } from "../src/render/boss-encounters.ts";
@@ -55,6 +55,10 @@ import {
   readShotRow,
   readStandings,
   toSim,
+  encodeLoud,
+  encodeSwarm,
+  readLoud,
+  readSwarms,
 } from "../src/net/world-wire.ts";
 import { HOLD_KIND_MAX, ORE_CORE, ORE_IRON, ORE_LUMEN } from "../src/shared/ore.ts";
 import type { Hold } from "../src/shared/ore.ts";
@@ -74,6 +78,25 @@ import {
   WEAPONS_SPECIAL,
 } from "../src/shared/constants.ts";
 import type { EnemyKind } from "../src/shared/constants.ts";
+import {
+  NOISE_AFTER,
+  NOISE_BARE_RATE,
+  NOISE_BARE_S,
+  NOISE_CALM_S,
+  NOISE_FASTEST_S,
+  NOISE_HEARD_MS,
+  PACK_MIN,
+  SwarmDebts,
+  addNoise,
+  callerOr,
+  dangerOf,
+  newNoise,
+  seemsNearest,
+  settleNoise,
+} from "../src/shared/noise.ts";
+import type { Noise, Quarry } from "../src/shared/noise.ts";
+import { packNoise } from "../src/shared/wire.ts";
+import { FlowField } from "../src/sys/flow-field.ts";
 import {
   CELL,
   CHUNK,
@@ -298,29 +321,26 @@ console.log("PASS boss arrival / phase / defeat edges, baselines and epoch chang
 
 const epoch = 10_000;
 
+const rising = (t: number) => t / 25_000;
+
 const frame = (t: number, overrides: Partial<BattleBeatInput> = {}) => ({
   bossAlive: false,
+  danger: rising(t),
   epoch,
   now: epoch + t,
   presenting: true,
   ...overrides,
 });
 
-assert.equal(waveBattleBeat(0), "quiet");
-
-assert.equal(waveBattleBeat(22.5), "crest");
-
-assert.equal(waveBattleBeat(45), "crest");
-
-assert.equal(waveBattleBeat(90), "quiet");
-
-assert.equal(waveBattleBeat(-2), "quiet");
-
-assert.equal(waveBattleBeat(Number.NaN), "quiet");
-
-for (const trough of [1080, 2160, 3600]) {
-  assert.equal(waveBattleBeat(trough), "quiet");
-  assert.equal(waveBattleBeat(trough + 22.5), "crest");
+for (const [danger, mood] of [
+  [0, "quiet"],
+  [0.34, "quiet"],
+  [0.35, "build"],
+  [0.7, "crest"],
+  [1.4, "crest"],
+  [Number.NaN, "quiet"],
+] as const) {
+  assert.equal(dangerBattleBeat(danger), mood);
 }
 
 const smooth = new BattleBeatDirector();
@@ -328,7 +348,7 @@ let prior = smooth.update(frame(0));
 let candidateSince = -1;
 
 for (let t = 100; t <= 25_000; t += 100) {
-  const mood = waveBattleBeat(t / 1000);
+  const mood = dangerBattleBeat(rising(t));
 
   if (mood !== prior && candidateSince < 0) {
     candidateSince = t;
@@ -367,7 +387,11 @@ for (let t = 1040; t < 6040; t += 1000) {
 
 assert.equal(encounter.update(frame(6039)), "aftermath");
 
-assert.equal(encounter.update(frame(6040)), waveBattleBeat(6.04), "aftermath lasts exactly 6s");
+assert.equal(
+  encounter.update(frame(6040)),
+  dangerBattleBeat(rising(6040)),
+  "aftermath lasts exactly 6s",
+);
 
 const stale = new BattleBeatDirector();
 
@@ -377,7 +401,7 @@ stale.bossDefeated(epoch + 20_000, epoch);
 
 assert.equal(
   stale.update(frame(20_000)),
-  waveBattleBeat(20),
+  dangerBattleBeat(rising(20_000)),
   "a defeat across a gap is not an aftermath",
 );
 
@@ -407,7 +431,7 @@ paused.bossDefeated(epoch + 30, epoch);
 
 assert.equal(
   paused.update(frame(40)),
-  waveBattleBeat(0.04),
+  dangerBattleBeat(rising(40)),
   "a defeat while not presenting is dropped",
 );
 
@@ -821,6 +845,7 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
     flown.pilot.shipX = 1200.5;
     flown.pilot.hold.set(ORE_LUMEN, 9);
     flown.pilot.skills.add("burner");
+    flown.pilot.noise.level = 1;
     flown.score = 77;
     const shared = rivalState(flown, 4, 5000, 0);
     const rows = encodeRivals(new Map([[flown.id, shared]]), 5000);
@@ -834,6 +859,9 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
     );
     assert.equal(read?.hold.get(ORE_LUMEN), 9);
   }
+
+  assert.equal(packNoise(0.999), 0.95, "nearly full never reads as full");
+  assert.equal(packNoise(1), 1);
 
   console.log("PASS rivals: every build can be bought, and every client reads the same ship");
 
@@ -999,4 +1027,129 @@ const built = (seed: number) => {
   }
 
   console.log("PASS rock: every ring is mostly open, and most of it can be flown to");
+}
+
+{
+  const STEP_MS = 1000 / 60;
+
+  const digFor = (n: Noise, from: number, seconds: number, rate: number) => {
+    const heard: number[] = [];
+    const steps = Math.round((seconds * 1000) / STEP_MS);
+
+    for (let i = 1; i <= steps; i += 1) {
+      const now = from + i * STEP_MS;
+      addNoise(n, (rate * STEP_MS) / 1000, now);
+
+      if (settleNoise(n, true, now, STEP_MS / 1000)) {
+        heard.push((now - from) / 1000);
+      }
+    }
+
+    return heard;
+  };
+
+  const [bare] = digFor(newNoise(), 0, NOISE_BARE_S + 2, NOISE_BARE_RATE);
+  assert.ok(bare !== undefined && Math.abs(bare - NOISE_BARE_S) < 1.5, `bare ship: ${bare}s`);
+
+  const [best] = digFor(newNoise(), 0, NOISE_BARE_S, NOISE_BARE_RATE * 1000);
+  assert.ok(best !== undefined && best >= NOISE_FASTEST_S - 0.1, `best digger: ${best}s`);
+
+  const n = newNoise();
+  const cuts = digFor(n, 0, NOISE_FASTEST_S + 0.5, NOISE_BARE_RATE * 1000);
+  assert.equal(cuts.length, 1, "full noise is heard once");
+  const after = (NOISE_FASTEST_S + 0.5) * 1000;
+  assert.deepEqual(digFor(n, after, NOISE_HEARD_MS / 1000 - 1, 9000), [], "and holds while it is");
+  assert.equal(n.level, 1);
+
+  const calm = after + NOISE_HEARD_MS + 1000;
+  settleNoise(n, true, calm, 0.016);
+  assert.equal(n.level, NOISE_AFTER, "then it drops, though not to nothing");
+
+  for (let t = 0; t < (NOISE_CALM_S + 2) * 1000; t += STEP_MS) {
+    settleNoise(n, true, calm + t, STEP_MS / 1000);
+  }
+
+  assert.equal(n.level, 0, "a ship that stops digging goes quiet");
+
+  digFor(n, 90_000, 5, 9000);
+  settleNoise(n, false, 95_000, 0.016);
+  assert.equal(n.level, 0, "a death is silence");
+
+  console.log("PASS noise: grows with digging, is heard once, fades when it stops");
+}
+
+{
+  const near = { noise: 0, x: 4000, y: 4000 };
+  const loud = { noise: 1, x: 5200, y: 4000 };
+  const between = { x: 4400, y: 4000 };
+  assert.equal(seemsNearest([near, loud], between), loud, "a loud ship is worth a detour");
+  assert.equal(seemsNearest([near, { ...loud, noise: 0 }], between), near);
+  assert.equal(seemsNearest([near, loud], { x: 4100, y: 4000 }), near, "but not past any distance");
+
+  const flow = new FlowField(new Terrain());
+  flow.update([near, loud], 0);
+  assert.ok((flow.heading(between.x, between.y)?.x ?? 0) > 0, "the way round rock agrees");
+  flow.update([near, { ...loud, noise: 0 }], 10_000);
+  assert.ok((flow.heading(between.x, between.y)?.x ?? 0) < 0);
+
+  for (const t of [0, 300, 600]) {
+    assert.ok(dangerOf(1, t) > dangerOf(0.5, t) && dangerOf(0.5, t) > dangerOf(0, t));
+  }
+
+  const ship = { id: "p1", x: 10.4, y: 20.6 };
+  assert.deepEqual([...readLoud(encodeLoud([ship]))], [["p1", { x: 10, y: 21 }]]);
+
+  const called = { p1: encodeSwarm({ x: 30.4, y: 40 }, 5000.2), p2: encodeSwarm(ship, 9000) };
+  assert.deepEqual(readSwarms(called).get("p1"), { t: 5000, x: 30, y: 40 });
+  assert.equal(readSwarms(called).size, 2);
+
+  console.log("PASS enemies go for the loud, by sight and round the rock");
+}
+
+{
+  const first: Quarry = { id: "p1", noise: 1, x: 4000, y: 4000 };
+  const second: Quarry = { id: "p2", noise: 1, x: 5600, y: 4000 };
+  const ships = [first, second];
+  const none = new Map<string, unknown>();
+  const debts = new SwarmDebts();
+
+  assert.deepEqual(debts.due(ships, none, PACK_MIN - 1), []);
+  assert.ok(debts.waiting, "a full arena holds the swarm, and lets nothing else in");
+  first.noise = NOISE_AFTER;
+  second.noise = 0;
+  assert.deepEqual(
+    debts.due(ships, none, 40),
+    [first],
+    "it still comes, unless the ship is silent",
+  );
+  assert.ok(!debts.waiting);
+  debts.paid("p1");
+  assert.deepEqual(debts.due(ships, none, 40), [], "and comes once");
+
+  first.noise = 1;
+  assert.deepEqual(debts.due(ships, new Map([["p1", 0]]), 40), [], "not two close together");
+  debts.due(ships, none, 0);
+  debts.clear();
+  first.noise = 0.3;
+  assert.ok(!debts.waiting);
+  assert.deepEqual(debts.due(ships, none, 40), [], "a new round owes nobody");
+
+  first.noise = 1;
+  second.noise = 1;
+  assert.equal(callerOr(ships, first, "p2"), second, "each pack goes for the ship that called it");
+  assert.equal(callerOr(ships, second, "p1"), first);
+  assert.equal(callerOr([second], first, "p1"), second, "a lost caller leaves the nearest");
+
+  const pack = { x: 4400, y: 4000 };
+  const shared = new FlowField(new Terrain());
+  shared.update(ships, 0);
+  const own = new FlowField(new Terrain());
+  own.update([second], 0);
+  assert.ok(
+    (shared.heading(pack.x, pack.y)?.x ?? 0) < 0,
+    "round rock, the shared way is the nearest",
+  );
+  assert.ok((own.heading(pack.x, pack.y)?.x ?? 0) > 0, "a pack's own way leads to its caller");
+
+  console.log("PASS a swarm waits for room, and goes for the ship that called it");
 }

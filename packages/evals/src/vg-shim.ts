@@ -15,6 +15,7 @@ const SERVER_COMMANDS = new Set([
   "generate",
   "login",
   "logout",
+  "report",
   "update",
   "whoami",
 ]);

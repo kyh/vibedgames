@@ -66,6 +66,7 @@ For project scaffolding, interactive browser controls or packaging, use the [CLI
 | Ship               | `vg deploy`                                             | `deploy`                                                       |
 | Manage games       | `vg games list\|delete\|browse`, `vg fork`              | `games_list`, `games_delete`, `games_browse`, `fork`           |
 | Account            | `vg whoami`, `vg credits`                               | `whoami`, `credits`                                            |
+| Report a bug       | `vg report issue`                                       | `report_issue`                                                 |
 | Package elsewhere  | `vg distribute itch\|ios\|android\|…`                   | (shell only)                                                   |
 
 One name everywhere: an MCP tool is its `vg` command with `_` for spaces, and the

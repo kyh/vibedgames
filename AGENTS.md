@@ -54,10 +54,10 @@ four values, or delete the lines. Never add them where this guide's own rules fo
 
 One file, two consumers. Everything lives in the repo-root `.env`; template is `.env.example`.
 
-| Consumer                                         | Reaches it via                                                  | Holds                                                                                                                                                                      |
-| ------------------------------------------------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the cf CLI, `pnpm sign-in-code`                  | `process.env`, loaded by each package's `with-env` (dotenv-cli) | `CLOUDFLARE_ACCOUNT_ID` / `_API_TOKEN`, `BETTER_AUTH_SECRET`                                                                                                               |
-| the dev Worker, via the Cloudflare `env` binding | `bindings.secret()` in `apps/web/cloudflare.config.ts`          | `BETTER_AUTH_SECRET`, `FAL_API_KEY`, `TYPESAFE_API_KEY`, `STRIPE_*`, `CLAUDE_*`, `GOOGLE_*`, `OAUTH_PROXY_SECRET`, `OPENAI_APPS_CHALLENGE`, `REVIEWER_*`, `RESEND_API_KEY` |
+| Consumer                                         | Reaches it via                                                  | Holds                                                                                                                                                                                             |
+| ------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the cf CLI, `pnpm sign-in-code`                  | `process.env`, loaded by each package's `with-env` (dotenv-cli) | `CLOUDFLARE_ACCOUNT_ID` / `_API_TOKEN`, `BETTER_AUTH_SECRET`                                                                                                                                      |
+| the dev Worker, via the Cloudflare `env` binding | `bindings.secret()` in `apps/web/cloudflare.config.ts`          | `BETTER_AUTH_SECRET`, `FAL_API_KEY`, `TYPESAFE_API_KEY`, `STRIPE_*`, `CLAUDE_*`, `GOOGLE_*`, `OAUTH_PROXY_SECRET`, `OPENAI_APPS_CHALLENGE`, `REVIEWER_*`, `RESEND_API_KEY`, `GITHUB_ISSUES_TOKEN` |
 
 **The declared secrets are the whole mechanism.** Declaring a name with `bindings.secret()` makes the dev server fold `process.env` into the Worker binding and filter it down to exactly the declared names — so a secret that is in `.env` but not declared silently never reaches the Worker. Adding one means editing two places: `.env.example` and `cloudflare.config.ts` (the `Env` type is generated from it).
 
@@ -267,6 +267,30 @@ skills/        # The skills shipped to end users (47), one directory each
 
 `@repo/contract` is the single source of truth and `@repo/service` implements it; clients (`apps/web`'s browser code, the `vg` CLI) type against `@repo/contract`, and only server code imports `@repo/service`. Feature layout, bases, middleware and how `root-router.test.ts` holds them: `packages/contract/AGENTS.md`.
 
+## Surface parity
+
+The same text in every kyh repo with more than one way in, up to the list of surfaces: change it in
+`kyh/init` first, then copy it out.
+
+- **A capability ships on every surface in the same change.** A surface is a way in to the product:
+  an app, a command, a tool, an API, a published package. Adding, renaming or removing something, go
+  through the list below and say in the PR what changed on each.
+- **Define it once, in the contract**: input, output, permission, errors. A command and a tool for
+  the same thing share its name and field names.
+- **The words move too**: docs, skills, tool descriptions, `--help`, `/llms.txt`.
+- **A gap needs its reason in the list.** Fix one your change caused; report any other.
+
+The surfaces here:
+
+- **`vg` and `/mcp`**: a command that reaches the server and its tool call one procedure and share a name (`vg generate image`, `generate_image`). `packages/contract/src/surface-parity.ts` lists every command, its procedures and each exception with its reason (no tool, no command, a field with no flag), and tests in the contract and the CLI (`surface-parity.test.ts`) and on `/mcp` (`mcp.test.ts`) fail on a difference it does not explain or one that is gone. A new or renamed tool also changes the `/install/mcp` page.
+- **`/api/v1` and `/openapi.json`**: every procedure, straight from the contract (`openapi-spec.test.ts` holds it).
+- **The site alone**: API keys, connected apps, invites and `/admin`, which need a browser session.
+- **Credit** is bought and redeemed on the site and in `vg credits`, never over MCP (ChatGPT's app rules).
+- **`@vibedgames/playtest`** publishes the `window` contract that `vg playtest` and the hosted check tools read, so a change to that contract changes both ends and the `playtest` skill.
+- **`@vibedgames/multiplayer` and `@vibedgames/gamepad`** run inside a game and have no command or tool: what moves with them is their README and skill. `apps/party` is the server end of `multiplayer`'s protocol.
+- **`vgf`** (`apps/factory`) runs `vg` and the skills rather than the API, so a renamed command or skill changes its `src/` and `agents/` too.
+- **`skills/`**: a changed command changes every skill that cites it.
+
 ## Key Architectural Decisions
 
 - **Games are untrusted user code.** Session cookies are host-only on the web host (`www.vibedgames.com`; `crossSubDomainCookies` stays off). Games on `{slug}.vibedgames.com` subdomains cannot access auth cookies. Nothing may frame the web host: a game is same-site with it, so a framed `/device` or `/oauth/consent` would arrive with the `SameSite=Lax` session. The web Worker's first request middleware (`apps/web/src/start.ts`, headers in `src/lib/security-headers.ts`) puts `Content-Security-Policy: frame-ancestors 'none'`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` on every response it renders, redirects included, and `Strict-Transport-Security` for the host alone over HTTPS; static assets are served before the Worker and carry none. The games Worker sends its own `frame-ancestors` (the web host, any `*.vibedgames.com` and localhost) so only the play view frames a game. Never weaken these boundaries.
@@ -340,7 +364,8 @@ Every Worker also watches `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml
 
 - **API token**: all four use the account token `Workers Builds - 2026-04-11`, which needs Workers Scripts, Workers Routes, D1 and Workers R2 Storage, each Edit: a Preview binds its database and bucket by name. A token Workers Builds generates fresh may lack D1.
 - **Build variables, web's Previews only** (Builds → **Previews Base**): `CLOUDFLARE_ACCOUNT_ID` (a variable) and `CLOUDFLARE_D1_TOKEN` (an encrypted secret, D1 Edit), for `pnpm -F @repo/db push:preview`, which pushes the branch's schema to `vibedgames-preview` with `--force` before the Preview deploys. Production needs none: its schema is `pnpm db:push-remote`'s, by hand.
-- **Runtime secrets** stay on each Worker, not in Builds: production's in **Settings** → **Variables & Secrets** (or `cf workers secrets update`), every name web's `cloudflare.config.ts` declares with `bindings.secret()`; a Preview's in **Settings** → **Variables and secrets** with the Previews Base toggle (cf has no command for Previews Base secrets), the same names, with `OAUTH_PROXY_SECRET` equal to production's.
+- **Runtime secrets** stay on each Worker, not in Builds: production's with `cf workers secrets update <NAME> --worker vibedgames-web --type secret_text`, never in the dashboard (below), every name web's `cloudflare.config.ts` declares with `bindings.secret()`; a Preview's in **Settings** → **Variables and secrets** with the Previews Base toggle (cf has no command for Previews Base secrets), the same names, with `OAUTH_PROXY_SECRET` equal to production's.
+- **A dashboard edit to web's Worker, a secret included, blocks its next deploy.** `cf deploy` then compares the Worker with the config and, in CI, aborts on a difference, and one never goes away: Cloudflare returns `environment: "production"` on the `MEDIA_JOBS` binding, which the config cannot declare ([workers-sdk#16167](https://github.com/cloudflare/workers-sdk/issues/16167)). To clear it, read the diff in the build log, copy anything real into the config, then set the Deploy command to `pnpm -F @repo/web exec cf deploy --force`, retry the build (a retry takes the current settings) and put the command back. `--force` stays out of the `deploy` script: it also skips the checks for a traffic split and for changes made through the API.
 - **Media builds its three container images with Docker** inside `cf deploy` (the build command bundles the container's server and copies the built CLI, `apps/cli/dist`, that the tools image runs for the `tool` recipe and the browser image for `playtest-run` and `check`; `vibedgames` is a dev dependency of `@repo/media` only so turbo builds it first), watching `apps/media/*`, `apps/cli/*`, `packages/asset-tools/*`, `packages/contract/*` and `packages/recipes/*`, and web's production binds it as `MEDIA_JOBS`, so connect and deploy `vibedgames-media` before web's first deploy that carries the binding. Its build command keeps the trailing `...` without `^`: `@repo/media`'s own `build` writes the container server the images copy.
 - **Web's production deploy also applies the R2 lifecycle** (`apps/web/infra/r2/vibedgames-games.lifecycle.json`) after `cf deploy`, with `cf r2 buckets lifecycle replace`: it replaces the bucket's rules whole, so applying it every deploy is applying it when it changes.
 - **A Preview goes with its branch** once GitHub deletes the merged head branch (the repo's "Automatically delete head branches"), and it builds on every push, red or green: it never reaches the production database or bucket.

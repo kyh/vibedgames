@@ -119,7 +119,7 @@ type CheckpointBase = {
   rifts: CheckpointRift[];
   pickups: CheckpointPickup[];
   moonfalls: CheckpointMoonfall[];
-  bolts: { x: number; y: number; left: number; biome: number }[];
+  bolts: { x: number; y: number; left: number; dmg: number; biome: number }[];
   beacon: { x: number; y: number; fill: number } | null;
   director: DirectorCheckpoint;
   mods: RunMods;
@@ -448,7 +448,7 @@ const drops = (v: JsonObject) =>
   Array.isArray(v.moonfalls) &&
   v.moonfalls.every(moonfall) &&
   Array.isArray(v.bolts) &&
-  v.bolts.every((b) => isJsonObject(b) && nums(b, ["x", "y", "left", "biome"])) &&
+  v.bolts.every((b) => isJsonObject(b) && nums(b, ["x", "y", "left", "dmg", "biome"])) &&
   (v.beacon === null || (isJsonObject(v.beacon) && nums(v.beacon, ["x", "y", "fill"])));
 
 const omen = (v: JsonValue | undefined) => OMENS.some((o) => o === v);
