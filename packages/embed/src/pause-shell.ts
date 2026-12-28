@@ -194,9 +194,14 @@ export const createPauseShell = (options: PauseShellOptions) => {
   };
 
   const onResumeKeydown = (event: KeyboardEvent) => {
+    if (event.repeat) {
+      event.preventDefault();
+
+      return;
+    }
+
     if (
       event.key === "Escape" ||
-      event.repeat ||
       (isInteractive(event.target) &&
         event.target instanceof Node &&
         root?.contains(event.target) === true) ||
