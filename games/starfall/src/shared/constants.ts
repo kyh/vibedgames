@@ -1731,6 +1731,8 @@ export type PlayerNetState = {
   nitro: boolean;
   twin: boolean;
   magnet: boolean;
+  /** How loud its digging is, 0–1: 1 calls a swarm (shared/noise.ts). */
+  noise: number;
   /** 0–1 windup charge; remotes draw the charging nose glow. */
   windup: number;
   /** TESLA AURA is live (weapon held + firing): victims inside its range

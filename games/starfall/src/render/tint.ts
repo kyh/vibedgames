@@ -86,3 +86,6 @@ export const cssToInt = (css: string | undefined) => {
   return 0xff_ff_ff;
 };
 /* oxlint-enable no-bitwise */
+
+/** A digger loud enough to show on maps. */
+export const LOUD_TINT = 0xff_a0_3c;

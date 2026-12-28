@@ -6,6 +6,7 @@ import type { WireRecord, WireValue } from "../net/wire-read.ts";
 import type { FxPool } from "../render/fx-pool.ts";
 import type { TraumaCamera } from "../render/trauma-camera.ts";
 import { now as simNow } from "../shared/clock.ts";
+import { addNoise } from "../shared/noise.ts";
 import { ROUND_LENGTH_S, roundIdx, roundRelT } from "../shared/constants.ts";
 import type { SharedState, Vec } from "../shared/constants.ts";
 import { CUT_POWER_MAX, CUT_RADIUS_MAX, Terrain, nodeSpot, roundSeed } from "../shared/terrain.ts";
@@ -390,6 +391,10 @@ export class Rocks {
     const power = mine ? hard * dig.power : hard;
 
     const got = this.wear(x, y, radius, power, now);
+
+    if (mine) {
+      addNoise(this.pilot.noise, got.removed, now);
+    }
 
     if (got.broke.length > 0) {
       for (const idx of this.terrain.slivers(x, y, radius)) {
