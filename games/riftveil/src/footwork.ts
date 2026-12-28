@@ -163,6 +163,15 @@ export const legSolver = (thigh: T.Object3D, shin: T.Object3D, boot: T.Object3D,
 
     x = d * Math.max(-0.038, d * (x + slip.x));
     z += slip.y;
+    // Rotate around the ball of the boot, compensating the ankle in the IK target.
+    const roll = recovery ? 0 : T.MathUtils.smoothstep(forward, 0.45, 0.95) * (1-flight) * (1-dash);
+    const push = T.MathUtils.smoothstep(u / duty, 0.71, 1) * (1 - T.MathUtils.smoothstep(swing, 0.06, 0.38));
+    const rollAngle = roll * push * 0.46;
+    const offset = 0.2 * (1 - cos(rollAngle)) + 0.095 * sin(rollAngle);
+    x += offset * sin(outward);
+    z += offset * cos(outward);
+    lift += 0.2 * sin(rollAngle) - 0.095 * (1 - cos(rollAngle));
+    pitch += rollAngle;
     segment.set(x, 0.109 + lift - height, z);
     const reach = min(length * 2 - 0.0001, segment.length());
     segment.normalize();
@@ -196,7 +205,7 @@ export const legSolver = (thigh: T.Object3D, shin: T.Object3D, boot: T.Object3D,
       );
       thigh.quaternion.slerp(fk, weight);
       shin.quaternion.slerp(fk.setFromAxisAngle(axis, 0.61 + 1.47 * fold), weight);
-      pitch -= 0.56 * weight;
+      pitch += (0.53 * roll - 0.56 * (1-roll)) * weight;
     }
 
     const kneeAngle = shin.quaternion.angleTo(neutral);

@@ -111,8 +111,10 @@ export const rig = (
       const settle =
         a.air === 0 ? Math.max(0, 1 - Math.abs(a.jumpCd - (1.25 - jumpTime - 0.065)) / 0.085) : 0;
 
-      hip.position.y = height - 0.057 * recoil - 0.185 * settle;
-      hip.rotation.set(0, pelvisTurn(phase, speed) * (1 - flight), 0);
+      const load = cast * (1 - T.MathUtils.smoothstep(progress, 0.16, 0.39));
+      const thrust = cast * T.MathUtils.smoothstep(progress, 0.17, 0.38);
+      hip.position.y = height - 0.072 * load + 0.044 * thrust - 0.057 * recoil - 0.185 * settle;
+      hip.rotation.set(0, pelvisTurn(phase, speed) * (1 - flight) + (hero === 2 || hero === 3 ? -1 : 1) * (0.16 * load - 0.12 * thrust), 0);
       body.rotation.set(
         0.063 +
           0.23 * flight +

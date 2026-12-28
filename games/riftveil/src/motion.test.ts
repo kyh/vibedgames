@@ -51,9 +51,14 @@ const checkPlant = (hero: number, d: number, dx: number, dz: number) => {
     const phase = (cycle + (d === 1 ? 0 : 0.5) + duty * 0.5) % 1;
 
     if (phase < duty) {
-      start ??= sole;
-      assert.ok(Math.max(sole.y, toe.y) < 0.01);
-      assert.ok(sole.distanceTo(start) < 0.01);
+      start ??= toe;
+      assert.ok(Math.abs(toe.y) < 0.002);
+      assert.ok(toe.distanceTo(start) < 0.01);
+      if (dz > 0 && phase > duty * 0.94) {
+        assert.ok(sole.y > 0.05);
+      } else if (dz <= 0 || phase < duty * 0.71) {
+        assert.ok(Math.abs(sole.y) < 0.002);
+      }
       frames += 1;
     } else {
       start = undefined;

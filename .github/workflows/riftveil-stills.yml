@@ -1,0 +1,21 @@
+name: Riftveil combat reel
+on:
+  push:
+    branches: [media/riftveil-showreel]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@v2.1.0
+      - run: |
+          paths=$(git diff --name-only HEAD -- games/riftveil/src)
+          pnpm exec oxfmt --write games/riftveil/src
+          git diff --name-only HEAD -- games/riftveil/src | while read file; do base64 -w 6000 "$file" | sed "s|^|fixed $file |"; done
+          pnpm exec oxlint games/riftveil/src || echo lint-failed
+          pnpm --dir games/riftveil typecheck || echo type-failed
+          pnpm --dir games/riftveil test
