@@ -45,6 +45,7 @@ export const mainCommand = defineCommand({
         },
       });
     },
+    report: lazy(async () => await import("./commands/report.ts"), "reportCommand"),
     skills: lazy(async () => await import("./commands/skills.ts"), "skillsCommand"),
     update: lazy(async () => await import("./commands/update.ts"), "updateCommand"),
     whoami: lazy(async () => await import("./commands/whoami.ts"), "whoamiCommand"),
