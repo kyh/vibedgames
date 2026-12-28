@@ -13,7 +13,7 @@ the operating system for a build that runs over many rounds. It sits on top of
 
 ## Before the first build: the bar
 
-What the game is lives in `design/GDD.md` (`write-design-doc`): its milestones are
+What the game is lives in `GDD.md` (`write-design-doc`): its milestones are
 the plan and its tables are what streams divide up. How good it has to be lives here.
 
 Write the criteria in the project brief (`art/BAR.md` by default).

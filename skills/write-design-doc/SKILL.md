@@ -5,11 +5,11 @@ description: "Write a game design document (GDD) that an agent can build from: l
 
 # Write the game design document
 
-The document is `design/GDD.md`. Its reader is an agent that has these skills
-and none of this conversation, so it has one job on every line: **say what this
-game is, and name the skill that says how to do it well.** This skill owns the
-document. `ask-me` owns the interview that finds the idea, and `game-playbook`
-owns the build that follows.
+The document is `GDD.md` in the root of the game, beside its `package.json` or
+`index.html`. Its reader is an agent that has these skills and none of this
+conversation, so it has one job on every line: **say what this game is, and name the
+skill that says how to do it well.** This skill owns the document. `ask-me` owns the
+interview that finds the idea, and `game-playbook` owns the build that follows.
 
 - **Decide here, point there.** "Dash goes 4 tiles, once per landing" is a
   decision and belongs in the document. How a dash should ease, buffer and sound
@@ -70,7 +70,7 @@ order, what each must settle, and the **Skills** line to copy into it.
 - **Let the tables grow, not the prose.** Outside its tables, a small arcade game
   needs two to four pages. Each fact is told in one section, and the others name it.
 
-`design/GDD.md` replaces `design/SPEC.md`: carry every decision over, then leave
+`GDD.md` replaces `design/SPEC.md`: carry every decision over, then leave
 one line in the SPEC that points to the document, so there is one place to look.
 
 ## 4. Break it on paper
@@ -88,7 +88,7 @@ Fix what you find in the document itself.
    numbers act on each other (spawn times, prices, paths), run them in a small
    simulation with a lazy player and a careful one (`game-balance` → "Proving depth
    with simulated players"). By hand you will miss the wave nobody can win. If the
-   document quotes a result, keep the script in `design/sim/` and say how the
+   document quotes a result, keep the script in the project and say how the
    simulated players behave.
 4. **Milestones against the rest.** Every row of content and every asset is in a
    milestone. A milestone uses only what it or an earlier one builds: no button to a
