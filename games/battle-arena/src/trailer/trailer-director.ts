@@ -107,6 +107,12 @@ const four = (units: Unit[]) => {
   return [a, b, c, d] as const;
 };
 
+const walkTo = (u: Unit, goal: Vec2) => {
+  const far = Math.hypot(goal.x - u.x, goal.y - u.y) > 0.8;
+  const d = norm(goal.x - u.x, goal.y - u.y);
+  setHeroInput(u, far ? d.x : 0, far ? d.y : 0, d.x, d.y, false);
+};
+
 class Director {
   private readonly world: World;
   private readonly worldView: WorldView;
@@ -619,19 +625,19 @@ class Director {
       this.shot({
         cues: [
           [
-            1180,
+            820,
             () => {
               this.cast(knight, "DASH", ranger.x, ranger.y);
             },
           ],
           [
-            1560,
+            1200,
             () => {
               this.cast(knight, "Q", ranger.x, ranger.y);
             },
           ],
         ],
-        duration: 2300,
+        duration: 1940,
         film: (k) => {
           this.frame({ x: 17.2, y: 19.6 }, { az: lerp(-2.45, -2.95, k), dist: 7.4, up: 2.6 });
         },
@@ -641,9 +647,9 @@ class Director {
           [ranger, 17.3, 24.2, 16.8, 17, 420],
         ],
         run: (t) => {
-          aimAt(ranger, { x: 16.9, y: 17 }, 0, 0, t < 1300);
+          aimAt(ranger, { x: 16.9, y: 17 }, 0, 0, t < 940);
 
-          if (t < 1100) {
+          if (t < 760) {
             aimAt(knight, ranger, 0, 0, false);
           }
         },
@@ -725,33 +731,34 @@ class Director {
             },
           ],
           [
+            480,
+            () => {
+              breakStealth(rogue);
+            },
+          ],
+          [
             960,
             () => {
               this.cast(rogue, "R", mage.x, mage.y);
             },
           ],
-          [
-            1000,
-            () => {
-              breakStealth(rogue);
-            },
-          ],
         ],
         duration: 1700,
         film: (k) => {
-          this.frame({ x: 2.8, y: 9.8 }, { az: lerp(1.95, 1.45, k), dist: 7, up: 2.2 });
+          this.frame({ x: 2.1, y: 10 }, { az: lerp(1.95, 1.82, k), dist: 7.4, up: 3 });
         },
         id: "flank",
         marks: [
-          [rogue, -2.6, 11.4, 3, 10],
-          [mage, 2.4, 10, 5, 8.4, 160],
-          [knight, 6.7, 6.8, 2, 10],
+          [rogue, -2.4, 12.8, 3, 9.4],
+          [mage, 3, 9.4, 7, 7, 160],
+          [w0, 8.2, 6.4, 3, 9.4],
         ],
-        rate: (t) => (t > 1040 && t < 1340 ? 0.35 : 1),
+        rate: (t) => (t > 980 && t < 1120 ? 0.3 : 1),
         run: () => {
           const d = norm(mage.x - rogue.x, mage.y - rogue.y);
-          setHeroInput(rogue, d.x * 0.6, d.y * 0.6, d.x, d.y, false);
-          aimAt(mage, knight, 0, 0, true);
+          const near = Math.hypot(mage.x - rogue.x, mage.y - rogue.y) < 3.4;
+          setHeroInput(rogue, near ? 0 : d.x * 0.5, near ? 0 : d.y * 0.5, d.x, d.y, false);
+          aimAt(mage, w0, 0, 0, true);
         },
         star: rogue,
       }),
@@ -817,47 +824,29 @@ class Director {
         star: ranger,
       }),
       this.shot({
-        duration: 1900,
-        film: (k) => {
-          this.frame(golem, { az: lerp(-2.5, -2.1, k), dist: 10.4, fov: 48, look: 2.4, up: 2 });
-        },
-        id: "golem",
-        marks: [
-          [golem, 27, 42, 22, 38, 2600],
-          [bk, 23.8, 39.6, 27, 42],
-          [knight, 25.8, 37.6, 27, 42],
-          [mage, 31.4, 38.4, 27, 42],
-        ],
         cues: [
           [
-            150,
-            () => {
-              this.cast(knight, "W", golem.x, golem.y);
-            },
-          ],
-          [
             420,
-            () => {
-              this.cast(mage, "Q", golem.x, golem.y);
-            },
-          ],
-          [
-            900,
-            () => {
-              this.cast(bk, "W", golem.x, golem.y);
-            },
-          ],
-          [
-            1300,
             () => {
               this.cast(knight, "JUMP", golem.x, golem.y);
             },
           ],
         ],
+        duration: 1700,
+        film: (k) => {
+          this.frame(
+            { x: 25.4, y: 41.2 },
+            { az: lerp(-2.15, -1.85, k), dist: 9.8, fov: 50, look: 2.2, up: 2.3 },
+          );
+        },
+        id: "golem",
+        marks: [
+          [golem, 27, 42, 20.2, 39.3, 110],
+          [knight, 20.2, 39.3, 27, 42],
+        ],
+        rate: (t) => (t > 640 && t < 860 ? 0.45 : 1),
         run: () => {
-          for (const u of [bk, knight, mage]) {
-            aimAt(u, golem, 0, 0, true);
-          }
+          aimAt(knight, golem, 0, 0, false);
         },
         star: knight,
       }),
@@ -888,34 +877,28 @@ class Director {
       this.shot({
         cues: [
           [
-            350,
-            () => {
-              this.cast(mage, "Q", ranger.x, ranger.y);
-            },
-          ],
-          [
-            700,
+            500,
             () => {
               this.cast(ranger, "R", 9, 13.6);
             },
           ],
         ],
-        duration: 2000,
+        duration: 1800,
         film: (k) => {
           this.frame({ x: 8.8, y: 11.4 }, { az: lerp(0.75, 0.4, k), dist: 9, look: 1.7, up: 2.6 });
         },
         id: "high-ground",
         marks: [
           [ranger, 7.6, 9.1, 9, 13],
-          [mage, 5.6, 13.4, 7.6, 9],
-          [knight, 8.2, 13.2, 7.6, 9, 500],
-          [rogue, 9.7, 11.9, 7.6, 9, 300],
+          [mage, 6.2, 13.8, 7.6, 9, 700],
+          [knight, 9, 13.4, 7.6, 9, 500],
+          [rogue, 10.3, 11.5, 7.6, 9, 300],
         ],
         run: () => {
           aimAt(mage, ranger, 0, 0, true);
           aimAt(ranger, rogue, 0, 0, true);
-          aimAt(knight, ranger, 0.1, -0.1, false);
-          aimAt(rogue, ranger, 0.2, -0.2, false);
+          aimAt(knight, ranger, 0, 0, false);
+          aimAt(rogue, ranger, 0, 0, true);
         },
         star: ranger,
       }),
@@ -931,6 +914,12 @@ class Director {
             560,
             () => {
               this.cast(rogue, "Q", bk.x, bk.y);
+            },
+          ],
+          [
+            980,
+            () => {
+              this.cast(bk, "Q", rogue.x, rogue.y);
             },
           ],
         ],
@@ -953,13 +942,8 @@ class Director {
           [bk, -2.5, 24.9, 1, 25],
         ],
         run: () => {
-          const goal = { x: 1, y: 25 };
-
-          for (const u of [rogue, bk]) {
-            const far = Math.hypot(goal.x - u.x, goal.y - u.y) > 0.8;
-            const d = norm(goal.x - u.x, goal.y - u.y);
-            setHeroInput(u, far ? d.x : 0, far ? d.y : 0, d.x, d.y, false);
-          }
+          walkTo(rogue, { x: 1, y: 25 });
+          walkTo(bk, { x: -1.6, y: 25 });
         },
         star: rogue,
       }),
@@ -1159,9 +1143,9 @@ class Director {
           this.setCam(
             lerp(1.2, -0.4, e),
             lerp(4.4, 5, e),
-            lerp(17.8, 20.6, e),
+            lerp(18.9, 20.8, e),
             0,
-            lerp(5.4, 6.4, e),
+            lerp(5.9, 6.4, e),
             6,
             54,
           );
