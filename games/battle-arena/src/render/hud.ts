@@ -672,6 +672,7 @@ export class Hud {
 
   private build() {
     this.root.innerHTML = `
+      <div id="ba-hitdir"></div>
       <div id="ba-plates"></div>
       <div id="ba-top">
         <div id="ba-timer">8:00</div>
@@ -705,7 +706,6 @@ export class Hud {
       <div id="ba-arrow-coin" class="ba-arrow">◆</div>
       <div id="ba-arrow-delivery" class="ba-arrow">▲</div>
       <div id="ba-reticle"><i></i><i></i><i></i><i></i><b></b></div>
-      <div id="ba-hitdir"></div>
       <div id="ba-cc"><span></span><i></i></div>
       <div id="ba-respawn" hidden>
         <div class="ba-rtitle" id="ba-rtitle">YOU DIED</div>

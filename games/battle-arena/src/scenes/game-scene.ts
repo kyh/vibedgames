@@ -1103,7 +1103,7 @@ export class GameScene {
     }
 
     if (!me.alive) {
-      this.drainMoves();
+      this.drainActionInput();
 
       if (host) {
         setHeroInput(me, 0, 0, this.aimX, this.aimY, false);
@@ -1450,12 +1450,8 @@ export class GameScene {
   }
 
   private drainActionInput() {
-    this.drainMoves();
     this.controls.consumeBuy();
     this.touch?.consumeBuy();
-  }
-
-  private drainMoves() {
     this.controls.consumeAbilities();
     this.controls.consumeAttackEdge();
     this.controls.consumeJump();

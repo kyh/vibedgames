@@ -1964,12 +1964,12 @@ export class Fx {
   private rogueStrikeFx(key: string, x: number, y: number, dx: number, dy: number, r: number) {
     switch (key) {
       case "Q": {
-        this.slashArc(x, y, Math.atan2(dy, dx), 2.5, 0x7f_ff_8e, {
+        this.slashArc(x, y, Math.atan2(dy, dx), 3, 0x7f_ff_8e, {
           dir: -1,
           lead: 0.12,
           life: 0.26,
-          span: 1.15,
-          tilt: 0.45,
+          span: 1.35,
+          tilt: 0.35,
         });
         this.crossGlint(x, 1.2, y, dx, dy, 0x7f_ff_8e, 1.2);
         this.sparks(x, 1.1, y, dx, dy, 8, 0x7f_ff_8e);
