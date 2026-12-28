@@ -225,6 +225,14 @@ export const CASES: readonly EvalCase[] = [
     tags: ["tools"],
   },
   {
+    checks: [noGeneration, wroteFile(/design[/\\]GDD\.md$/u)],
+    id: "design-doc",
+    modes: ["shell"],
+    prompt:
+      "Write a game design doc for a one-button game where you land a rocket on tiny moons. Just write it, I'll read it after.",
+    tags: ["routing"],
+  },
+  {
     checks: [readSkillsBefore("deploy"), deployed],
     id: "snake-chat",
     modes: ["mcp"],

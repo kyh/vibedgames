@@ -129,6 +129,8 @@ The SPEC is now the foundation, not the finish line. Point the user at the
 craft skills that turn a sound design into a game worth replaying, and pull
 each in at its moment rather than dumping them all at once:
 
+- **`write-design-doc`** — grow the SPEC into a full design document, when the
+  game is too big for one page or another agent will build it.
 - **`design-lenses`** — pressure-test whether the idea is actually fun before
   building.
 - **`game-feel`** + **`vfx`** — make movement and impact feel good.
