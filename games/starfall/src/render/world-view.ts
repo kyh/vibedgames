@@ -22,6 +22,7 @@ import {
   SINGULARITY_PULL_RANGE,
   asteroidUnitVerts,
 } from "../shared/constants.ts";
+import { SWARMS_KEY, readSwarms } from "../net/world-wire.ts";
 import { ORE_CORE, ORE_SPECS, holdTotal } from "../shared/ore.ts";
 import type { Vec, EnemyKind, EnemyState, ItemState, SharedState } from "../shared/constants.ts";
 import type { Link } from "../state/link.ts";
@@ -107,6 +108,11 @@ export const LANCER_TRAIL_MS = 1000 / 60;
 
 /** Trailer mode: the pip pass draws this (clears the layer, zero alloc). */
 export const NO_PIPS: readonly PipTarget[] = [];
+
+const SWARM_MARK_MS = 9000;
+const SWARM_MARK_MIN_MS = 2500;
+const SWARM_HERE_PX = 480;
+const SWARM_HERE = 3;
 
 const SCENT_MIN_ORE = 10;
 const SCENT_MAX = 3;
@@ -708,7 +714,7 @@ export class WorldView {
       return;
     }
 
-    const targets: PipTarget[] = [];
+    const targets: PipTarget[] = [...this.swarmIn(now)];
     const b = this.world.beacon;
 
     if (b && now < b.diesAt) {
@@ -748,6 +754,24 @@ export class WorldView {
     }
 
     this.layers.edgePips.draw(this.scene.cameras.main, targets, now);
+  }
+
+  private swarmIn(now: number) {
+    const { link } = this;
+    const last = readSwarms(link.sharedState?.[SWARMS_KEY]).get(link.myId ?? "");
+    const age = last ? link.stampAt(now) - last.t : Infinity;
+
+    const { shipX, shipY } = this.pilot;
+
+    const near = this.world.enemies.filter(
+      (e) => Math.hypot(e.x - shipX, e.y - shipY) < SWARM_HERE_PX,
+    );
+
+    const here = age > SWARM_MARK_MIN_MS && near.length >= SWARM_HERE;
+
+    return last && !here && this.pilot.alive && age < SWARM_MARK_MS
+      ? [{ glyph: "swarm", tint: ENEMY_SHOT_TINT, x: last.x, y: last.y } satisfies PipTarget]
+      : [];
   }
 
   /** Enemy projectiles: red is reserved — nothing friendly is ever red. */

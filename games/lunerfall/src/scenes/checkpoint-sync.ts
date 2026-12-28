@@ -199,6 +199,7 @@ export class CheckpointSync {
         : null,
       bolts: this.room.bolts.map((b) => ({
         biome: b.biome,
+        dmg: b.dmg,
         left: b.left,
         x: b.x,
         y: b.y,
@@ -540,7 +541,7 @@ export class CheckpointSync {
     }
 
     for (const b of c.bolts) {
-      this.siege.callBolt(b, b.left, b.biome);
+      this.siege.callBolt(b, b.left, b.dmg, b.biome);
     }
 
     if (c.beacon) {

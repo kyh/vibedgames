@@ -166,11 +166,15 @@ const flyTo = (r: Rival, arena: Arena, to: Vec, stopWithin = 0) => {
   } satisfies Orders;
 };
 
+const HUSH = 0.6;
+const HUSH_MS = 5000;
+
 const atWork = (r: Rival, now: number) => {
   const { mind } = r;
 
   if (now >= mind.shiftUntil) {
-    const rest = 600 + rand() * 1900 * (1.3 - r.nature.aim);
+    const wary = r.pilot.noise.level > HUSH + (1 - HUSH) * r.nature.nerve;
+    const rest = (wary ? HUSH_MS : 600) + rand() * 1900 * (1.3 - r.nature.aim);
     mind.workFrom = now + rest;
     mind.shiftUntil = now + rest + 600 + rand() * 1100;
   }

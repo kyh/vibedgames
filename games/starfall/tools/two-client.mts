@@ -207,6 +207,12 @@ const seesPeer = async (page: Page, id: string, want: Presence, label: string) =
     [id, want] as const,
   );
 
+const namedIn = ([field, id]: readonly [string, string]) => {
+  const text = JSON.stringify(window.__starfall?.client?.sharedState?.[field] ?? {});
+
+  return text.includes(`"${id}"`) ? text : null;
+};
+
 const CHUNK_PX = 320;
 const MAP_PX = 17_920;
 
@@ -789,6 +795,42 @@ try {
   const left = (await standing()) / intact;
   assert.ok(left < 1 && left > 0.8, `one tampered client left ${left} of the rock standing`);
   step("one tampered client cannot wipe the map");
+
+  const lode = await late.evaluate(solidChunk);
+  assert.ok(lode, "no solid chunk left to dig loudly in");
+
+  const loudDig = await late.evaluate(({ x, y }) => {
+    let n = 0;
+    window.__starfall?.setNoise(0.999);
+
+    return Number(
+      setInterval(() => {
+        n += 1;
+        window.__starfall?.setShield(100);
+        window.__starfall?.cut(x + 60 + ((n * 67) % 200), y + 60 + ((n * 41) % 200), 60, 6);
+      }, 60),
+    );
+  }, lode);
+
+  const calls = ["sw", lateId] as const;
+  await untilArg(guest, namedIn, "the host hears the loud guest and calls a swarm", calls);
+  const heard = await untilArg(late, namedIn, "the guest is told where from", calls);
+  await untilArg(late, namedIn, "the loud guest is on everyone's map", ["ld", lateId] as const);
+  await until(
+    late,
+    () => (window.__starfall?.scene.world.enemies.length ?? 0) >= 4,
+    "the swarm reaches the guest",
+  );
+  await until(
+    late,
+    () => (window.__starfall?.noise() ?? 1) < 1,
+    "the noise drops once the swarm is in",
+  );
+  assert.equal(await late.evaluate(namedIn, calls), heard, "one full meter calls one swarm");
+  await late.evaluate((timer) => {
+    clearInterval(timer);
+  }, loudDig);
+  step("a guest's loud digging calls one swarm, and shows on maps");
 
   await guest.context().close();
   await late.context().close();

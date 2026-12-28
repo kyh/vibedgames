@@ -16,6 +16,7 @@ import {
 } from "../shared/constants.ts";
 import type { PlayerNetState, SharedState, Vec } from "../shared/constants.ts";
 import { gunsOf, ownGun, scalePickup } from "../shared/guns.ts";
+import { NOISE_AFTER, addNoise, settleNoise } from "../shared/noise.ts";
 import { HOLD_KIND_MAX, ORE_IRON, ORE_LUMEN, ORE_SPECS, holdTotal } from "../shared/ore.ts";
 import { rand } from "../shared/rng.ts";
 import { PATHS, buySkill, digOf, oreYield, spillHold } from "../shared/upgrades.ts";
@@ -212,6 +213,7 @@ export class RivalCrew {
         spawned: true,
       });
       hull.hp = st.shieldHp;
+      pilot.noise.level = Math.min(NOISE_AFTER, st.noise);
       r.score = st.roundScore;
       refit(r);
       this.rivals.set(id, r);
@@ -341,6 +343,8 @@ export class RivalCrew {
     const people = [...players.values()];
 
     for (const r of this.rivals.values()) {
+      settleNoise(r.pilot.noise, r.pilot.alive, now, dt);
+
       if (r.pilot.alive) {
         this.fly(r, arena, t);
       } else if (now >= r.pilot.respawnAt) {
@@ -415,8 +419,11 @@ export class RivalCrew {
     }
 
     const dig = digOf(r.pilot.skills);
+    const now = simNow();
+    const removed = this.rocks.cut(x, y, radius * dig.width, power * dig.power, now, false);
+    addNoise(r.pilot.noise, removed, now);
 
-    return this.rocks.cut(x, y, radius * dig.width, power * dig.power, simNow(), false);
+    return removed;
   }
 
   private scoop(r: Rival, now: number) {
