@@ -12,7 +12,7 @@
     "build": "cf build",
     "start": "vite preview",
     "clean": "rm -rf .cache .cloudflare .turbo .tanstack .wrangler dist node_modules",
-    "deploy": "cf deploy && pnpm r2:lifecycle",
+    "deploy": "cf deploy --force && pnpm r2:lifecycle",
     "deploy:preview": "pnpm -F @repo/db push:preview && cf previews deploy",
     "og:video": "node scripts/og-video.ts",
     "preview": "vite preview",
