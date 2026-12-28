@@ -1238,6 +1238,28 @@ export class Audio {
     this.noise({ dur: 0.08, filter: { from: 700, type: "lowpass" }, gain: 0.1 });
   }
 
+  /** A heavy weapon or a heavy body coming down on the ground, hit or miss. */
+  slam(x: number, y: number) {
+    if (!this.mix({ x, y }, 1) || !this.gate("slam", 90)) {
+      return;
+    }
+
+    this.phrase("routine", () => {
+      const at = this.now();
+      const j = jit();
+      this.tone({ at, dur: 0.2, freq: 120 * j, gain: 0.3, slideTo: 48, type: "sine", x, y });
+      this.noise({ at, dur: 0.16, filter: { from: 820, type: "lowpass" }, gain: 0.26, x, y });
+      this.noise({
+        at: at + 0.03,
+        dur: 0.1,
+        filter: { from: 2100 * j, type: "bandpass" },
+        gain: 0.08,
+        x,
+        y,
+      });
+    });
+  }
+
   explosion(x?: number, y?: number) {
     if (!this.gate("boom", 60)) {
       return;

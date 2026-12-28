@@ -377,6 +377,7 @@ const GOLEM_CLOUDS: [number, number, number][] = [
 ];
 
 const GOLEM_SIDES = 5;
+const SLAMS = new Set(["knight:Q", "blackknight:Q", "blackknight:R"]);
 const GOLEM_SKIN = 1.3;
 
 export class Fx {
@@ -1788,6 +1789,10 @@ export class Fx {
   }
 
   private strikeFx(tag: string, x: number, y: number, dx: number, dy: number, r: number) {
+    if (SLAMS.has(tag)) {
+      this.audio.slam(x + dx * 1.5, y + dy * 1.5);
+    }
+
     const [champ = "", key = ""] = tag.split(":");
 
     if (key === "JUMP") {
@@ -2243,6 +2248,7 @@ export class Fx {
   private jumpStrikeFx(champ: string, x: number, y: number, dx: number, dy: number, r: number) {
     switch (champ) {
       case "knight": {
+        this.audio.slam(x, y);
         const ways = waysFrom(x, y, r);
         this.wave(x, y, r, 12, CLOUD);
         this.crack(x, y, Math.random() * Math.PI, r, r, 0x6a_c0_ff, 1.7, 0, ways);

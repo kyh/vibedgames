@@ -41,26 +41,6 @@ const aimAt = (u: Unit, at: { x: number; y: number }, mx = 0, my = 0, attack = f
   setHeroInput(u, mx, my, d.x, d.y, attack);
 };
 
-const nearestAlive = (list: Unit[], to: Unit) => {
-  let best: Unit | null = null;
-  let bestD = Infinity;
-
-  for (const u of list) {
-    if (!u.alive) {
-      continue;
-    }
-
-    const d = (u.x - to.x) ** 2 + (u.y - to.y) ** 2;
-
-    if (d < bestD) {
-      bestD = d;
-      best = u;
-    }
-  }
-
-  return best;
-};
-
 interface SceneSpec {
   id: string;
   duration: number;
@@ -774,20 +754,18 @@ class Director {
         ],
         duration: 1500,
         film: (k) => {
-          this.frame({ x: -22, y: 34 }, { az: lerp(0.9, 1.6, k), dist: 8.4, look: 1, up: 4 });
+          this.frame(knight, { az: lerp(-1.2, -0.85, k), dist: 6.6, look: 0.9, up: 5 });
         },
         id: "whirlwind",
         marks: [
-          [knight, -20.4, 35.4, -22, 34],
-          [w0, -22.4, 32.4, -20, 35, 330],
-          [w1, -24.2, 34.6, -20, 35, 330],
-          [m0, -22.6, 36.4, -20, 35, 120],
-          [m1, -20.6, 32.6, -20, 35, 120],
-          [m2, -24.6, 32.4, -20, 35, 220],
+          [knight, -22, 34, -21, 31],
+          [m0, -24.4, 32.4, -22, 34, 240],
+          [m1, -19.6, 35.4, -22, 34, 240],
+          [m2, -23.6, 37, -22, 34, 240],
         ],
         run: (t) => {
           const a = t * 0.004 + 3.4;
-          setHeroInput(knight, Math.cos(a), Math.sin(a), Math.cos(a), Math.sin(a), false);
+          setHeroInput(knight, 0, 0, Math.cos(a), Math.sin(a), false);
         },
         star: knight,
       }),
@@ -799,18 +777,13 @@ class Director {
         id: "players-eye",
         marks: [
           [ranger, 6.9, 9.5, 4.9, 8.4],
-          [mage, 0.2, 6.9, 6, 9, 320],
-          [witch, -0.8, 10.4, 6, 9, 170],
+          [witch, 0.4, 9.2, 6, 9, 170],
         ],
         run: (t) => {
-          const foe = nearestAlive([mage, witch], ranger);
+          aimAt(witch, ranger, 0, 0, true);
 
-          for (const u of [mage, witch]) {
-            aimAt(u, ranger, 0, 0, true);
-          }
-
-          if (foe) {
-            aimAt(ranger, foe, t > 200 ? -0.3 : 0, t > 200 && t < 700 ? 1 : 0, t > 300);
+          if (witch.alive) {
+            aimAt(ranger, witch, t > 200 ? -0.3 : 0, t > 200 && t < 700 ? 1 : 0, t > 300);
           }
         },
         cues: [
@@ -893,7 +866,7 @@ class Director {
           [ranger, 7.6, 9.1, 9, 13],
           [mage, 6.2, 13.8, 7.6, 9, 700],
           [knight, 9, 13.4, 7.6, 9, 500],
-          [rogue, 10.3, 11.5, 7.6, 9, 300],
+          [rogue, 10.3, 11.5, 7.6, 9, 150],
         ],
         run: () => {
           aimAt(mage, ranger, 0, 0, true);
@@ -1060,7 +1033,7 @@ class Director {
             },
           ],
         ],
-        duration: 1900,
+        duration: 1770,
         film: (k) => {
           this.frame(
             { x: -3, y: 8.8 },
@@ -1075,10 +1048,10 @@ class Director {
         },
         id: "meteor",
         marks: [
-          [mage, -10.4, 7.6, -2, 9],
-          [bk, -2.6, 8.6, -8, 7, 260],
+          [mage, -9.2, 8.2, -2, 9],
+          [bk, 0.2, 8.6, -8, 7, 260],
           [witch, -1.8, 10.6, -8, 7, 200],
-          [ranger, -1.2, 7.4, -8, 7, 240],
+          [ranger, -3.9, 11, -8, 7, 240],
         ],
         star: mage,
       }),
