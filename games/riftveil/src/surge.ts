@@ -15,8 +15,13 @@ void main(){
   float h=y*lift*(1.8+crest*2.);
   if(spell==2||spell==0){
     r*=.94+.06*cos(5.*y);
-    h*=spell==2?1.:.42;
+    h*=spell==2?.32:.36;
     if(spell==0){r*=.94+.13*sin(3.*u+age*6.);h+=.16*cos(3.*u+age*6.);}
+  }else if(spell==1){
+    float curl=.5+.5*sin(u*11.+age*3.);
+    r=reach*spread*(.57+.4*y+.09*crest);
+    h=sin(y*2.5)*lift*(.5+1.54*curl+.28*crest);
+    u+=.22*y*y;
   }else if(spell==6){
     r=reach*(.06+.94*y*y)*(1.-.86*age);
     h=y*4.*(1.-age*.65);
@@ -56,7 +61,15 @@ void main(){
  float edge=.16+.83*field-y;
  float bright=exp(-abs(edge)*46.)+exp(-y*9.);
  float body=smoothstep(-.05,.21,edge)*(.23+.76*field);
- if(spell==6){
+ if(spell==1){
+   float jet=.5+.5*cos(11.*a+3.*age+y*1.5+field);
+   float flame=jet*.44+field*.8-y;
+   body=smoothstep(.08,.41,flame)*(.16+.84*jet);
+   bright=.63*exp(-abs(flame-.19)*14.)+.44*exp(-y*4.);
+ }else if(spell==2){
+   bright*=.16;
+   body=.35*(1.-y)+.22*field;
+ }else if(spell==6){
    float spiral=abs(sin(a*2.+y*13.-age*7.+field*.7));
    bright=exp(-spiral*13.);
    body=(.28+.6*exp(-spiral*3.))*field;
@@ -67,6 +80,7 @@ void main(){
  }
  float alpha=(body*.74+bright*.8)*(1.-smoothstep(.24,1.,age))*(1.-smoothstep(.72,1.,y));
  vec3 hue=spell==7?vec3(1.,.038,.005):tint*tint;
+ if(spell==1)hue=mix(vec3(1.,.018,.003),vec3(1.,.66,.03),body);
  gl_FragColor=vec4(mix(hue,vec3(1.),min(1.,bright*bright)),min(1.,alpha)*smoothstep(.85,4.7,1./gl_FragCoord.w)*(spell==2?.76:1.));
  #include <colorspace_fragment>
 }`;

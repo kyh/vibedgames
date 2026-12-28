@@ -1,8 +1,8 @@
 import * as T from "three";
 
 const profiles = [
-  [1.622, 0.014, 0.128, 0xb7_b6_cb, 0x55_53_75],
-  [1.648, 0.015, 0.115, 0xac_24_3e, 0x4d_11_29],
+  [1.622, 0.01, 0.128, 0xb7_b6_cb, 0x55_53_75],
+  [1.648, 0.009, 0.115, 0xac_24_3e, 0x4d_11_29],
   [1.585, 0.011, 0.122, 0xad_ca_f8, 0x45_54_88],
   [1.561, 0.008, 0.115, 0x4a_38_41, 0x20_18_29],
   [1.618, 0.007, 0.124, 0x38_37_45, 0x13_11_21],
@@ -54,6 +54,8 @@ const fragmentShader = `
 uniform sampler2D paint;
 uniform vec3 strand,shade;
 uniform float nose;
+uniform int hero;
+uniform vec3 complexion;
 varying vec3 rest,n,v;
 varying vec2 atlas;
 varying float tone;
@@ -65,24 +67,56 @@ void main(){
  float y=rest.y-nose;
  float x=abs(rest.x);
  float z=rest.z;
- float head=smoothstep(-.062,-.024,y);
+ float head=smoothstep(-.073,-.048,y);
  float side=1.-smoothstep(.022,.084,z-.17*x);
  float temple=smoothstep(.044,.082,x);
  float hair=side*head*temple;
- float t=26.*(y+.42*z)+.26*sin(z*46.+y*13.);
+ float t=13.*(y+.36*z)+.27*sin(z*19.+y*21.);
+ if(hero==2||hero==5)t=19.*(z-.45*y)+.34*cos(y*23.+z*9.);
  float layer=fract(t);
  vec3 lock=mix(shade,strand,.33+.42*smoothstep(.21,.35,layer)+.17*smoothstep(.1,.24,sun));
  lock*=.65+.35*smoothstep(.012,.07,layer);
  lock+=strand*.24*smoothstep(.65,.7,layer)*(1.-smoothstep(.71,.84,layer));
- float band=1.-smoothstep(.07,.14,y);
+
  float seam=(1.-smoothstep(-.06,-.015,z))*.24;
- col=mix(col,lock,hair*mix(.34,1.,band)*(1.-seam));
+ float fall=1.-smoothstep(.105,.143,y);
+ float zone=smoothstep(-.067,-.049,y)*fall;
+ float jaw=smoothstep(.012,.016,z+.73*y);
+ float mask=1.-smoothstep(.055,.076,z-.10*x);
+ float cheek=zone*smoothstep(.022,.05,x)*mask;
+ float hairline=.035+.33*y+.012*cos(64.*y+z*6.);
+ float templeHair=1.-smoothstep(hairline,hairline+.003,z);
+
+ vec3 skinTone=complexion*mix(vec3(.61,.44,.49),vec3(1.),jaw);
+ vec3 sideColor=mix(skinTone,lock,max(templeHair, smoothstep(.078,.118,x)));
+ if(hero==5||hero==2)sideColor=mix(sideColor,lock,smoothstep(.058,.092,x));
+ if(hero==3&&x>.115&&y<.053)sideColor=mix(vec3(.49,.14,.01),vec3(1.,.55,.03),smoothstep(-.4,.28,sun));
+ col=mix(col,lock,hair*.5*(1.-seam)*(1.-fall));
+ col=mix(col,sideColor,cheek);
+ if(hero==0||hero==1){
+   float forelock=hero==0?.114:.113;
+   float fringe=smoothstep(forelock-.002,forelock+.002,z+.29*x)*smoothstep(.019,.028,y)*(1.-smoothstep(.077,.105,y));
+   col=mix(col,mix(shade,strand,smoothstep(-.25,.2,sun)),fringe);
+ }
+ if(hero==4||hero==3){
+   float bleed=smoothstep(.54,.78,min(col.r,min(col.g,col.b)));
+   col=mix(col,lock,bleed*zone*smoothstep(.054,.073,x));
+ }
+ if(hero==4||hero==0||hero==1||hero==3){
+   vec2 uv=vec2((z-.038+.21*y)/.016,(y-.014)/.027);
+   float ear=length(uv);
+   vec3 base=mix(complexion,complexion*vec3(.63,.41,.42),1.-smoothstep(.52,.71,ear));
+   base=mix(base,shade*.43,smoothstep(.84,.98,ear));
+   float inner=length(uv-vec2(.18,-.19));
+   base=mix(base,complexion,.76*(1.-smoothstep(.25,.35,inner)));
+   col=mix(col,base,(1.-smoothstep(.974,1.,ear))*smoothstep(.05,.076,x)*(1.-smoothstep(.108,.134,x)));
+ }
  float skin=head*(1.-smoothstep(.052,.093,x))*smoothstep(.07,.106,z);
  float light=.76+.24*smoothstep(-.12,.035,sun)+.1*smoothstep(.61,.69,sun);
  col*=mix(vec3(.83,.87,1.),vec3(1.06,1.,.99),smoothstep(-.32,.31,sun));
  col*=mix(light,1.06,skin)*mix(.68+.38*tone,.93+.1*tone,head);
  float rim=(1.-smoothstep(.12,.46,edge))*smoothstep(-.18,.51,normal.y-normal.x*.61);
- col+=vec3(.23,.35,.52)*rim*(1.-skin*.76);
+ col+=vec3(.11,.19,.31)*rim*(1.-skin*.76);
  col=mix(vec3(.012,.009,.028),col,mix(.42,1.,smoothstep(.015,.15,edge)));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
@@ -90,9 +124,10 @@ void main(){
 }`;
 
 export const portrait = (hero:number,map:T.Texture) => {
- const [nose,,,strand,shade]=profiles[hero]??profiles[0];
+ const profile=profiles[hero]??profiles[0];
+ const skin=[0xff_cf_a9,0xee_a5_7a,0xff_e4_d6,0xc7_7e_55,0xf0_ab_7d,0xff_df_c8];
  return new T.ShaderMaterial({
   vertexShader,fragmentShader,vertexColors:true,side:T.DoubleSide,fog:true,
-  uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),paint:{value:map},strand:{value:new T.Color(strand)},shade:{value:new T.Color(shade)},nose:{value:nose}}
+  uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),paint:{value:map},strand:{value:new T.Color(profile[3])},shade:{value:new T.Color(profile[4])},nose:{value:profile[0]},hero:{value:hero},complexion:{value:new T.Color(skin[hero]??0xff_cf_a9)}}
  });
 };
