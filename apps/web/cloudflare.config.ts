@@ -32,6 +32,10 @@ const emailSecrets = {
   RESEND_API_KEY: bindings.secret(),
 };
 
+const issueTrackerSecrets = {
+  GITHUB_ISSUES_TOKEN: bindings.secret(),
+};
+
 // WARNING: only production binds the recipe Worker; a Preview would otherwise run jobs on prod containers.
 const recipeService = {
   MEDIA_JOBS: bindings.worker({ worker: "vibedgames-media" }),
@@ -43,6 +47,7 @@ const optionalSecrets = {
   ...openaiSecrets,
   ...reviewerSecrets,
   ...emailSecrets,
+  ...issueTrackerSecrets,
 };
 
 const PRODUCTION_HOSTS: string[] = [

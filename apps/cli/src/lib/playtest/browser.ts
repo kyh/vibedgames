@@ -68,6 +68,7 @@ export class GameBrowser {
   run(args: string[]) {
     const res = spawnSync(this.bin, ["--session", this.session, ...args], {
       encoding: "utf-8",
+      maxBuffer: 64 * 1024 * 1024,
       timeout: 120_000,
     });
 

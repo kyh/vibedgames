@@ -37,7 +37,7 @@ const errorData = z.looseObject({
 type Issue = NonNullable<z.infer<typeof errorData>["issues"]>[number];
 
 const FAULT =
-  "This failed on the server, not because of the call. Retry once; if it fails again, tell the person and carry on without it.";
+  "This failed on the server, not because of the call. Retry once; if it fails again, file it with report_issue, tell the person and carry on without it.";
 
 const BY_CODE = new Map<string, string>([
   ["BAD_REQUEST", "Check the arguments against this tool's input schema, fix them and call again."],

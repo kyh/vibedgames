@@ -194,6 +194,7 @@ const instructions = [
   "For custom 3D work read the blender skill. Use blender_session, blender_execute_code or blender_import_asset, blender_get_scene_info and blender_look, then blender_export. Use job_status with job_id for Blender, asset and test jobs, or endpoint_id and request_id for generations.",
   "To test a build, call generate_upload, PUT the game tar archive to `uploadUrl` with the returned headers and pass `fileUrl` as `archive_url` to `check` or `playtest_run`. For an uninstrumented canvas build use `check` with `canvas`. Scripted and goal-directed play require both __GAME_DIAGNOSTICS__ and __GAME_TEST_HOOKS__ in test mode. Use `deploy` to publish when requested.",
   "Large files never ride a tool call: PUT them to the upload URL a tool returns.",
+  "When a tool here is broken in a way only a code change can fix, call report_issue once so its developers see it, then carry on.",
 ].join(" ");
 
 const createVibedgamesMcpHandler = (context: McpContext, apps: McpApps) =>

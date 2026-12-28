@@ -42,7 +42,7 @@ const sections: Section[] = [
         "**Transactional data**, such as the history of your generation credit balance: the credits you buy, the codes you redeem, the credits granted to your account and, for each asset-generation request, the model used, the provider’s request identifier, its status and what it cost, and for each asset job our servers run, the job, its status, how long it ran and what it cost. This is how we keep your credit balance.",
         "**Payment data**, when you buy credits: Stripe, our payment processor, collects your card details on its own checkout page and we never receive them. We receive the purchase's identifier, amount and status, and Stripe may tell us your email address and billing country.",
         "**Marketing data**, such as the email address you give us to join the waitlist (and a link to your account, if you are signed in when you join).",
-        "**User-generated content and input data**, such as the games you deploy (their files, name and slug) and, if you deploy with `--source`, your project source (without the files your `.gitignore` or `.vibedgamesignore` excludes, or secret files such as `.env`); the prompts, settings and input files you send to generate assets with `vg generate`, and the 3D models, audio, video and other files you process with `vg asset`; the snapshots of a game’s state, and the questions about it, that `vg playtest run` sends while a model plays the game; and the messages multiplayer games send between players, as well as associated metadata. Metadata includes information on how, when and by whom a piece of content was collected and how that content has been formatted, such as when a game was deployed and each deployed file’s path, type, size and checksum.",
+        "**User-generated content and input data**, such as the games you deploy (their files, name and slug) and, if you deploy with `--source`, your project source (without the files your `.gitignore` or `.vibedgamesignore` excludes, or secret files such as `.env`); the prompts, settings and input files you send to generate assets with `vg generate`, and the 3D models, audio, video and other files you process with `vg asset`; the snapshots of a game’s state, and the questions about it, that `vg playtest run` sends while a model plays the game; the bug reports your agent sends with `vg report issue` or the `report_issue` tool, with the name and version of the program that sent them and whether you were signed in; and the messages multiplayer games send between players, as well as associated metadata. Metadata includes information on how, when and by whom a piece of content was collected and how that content has been formatted, such as when a game was deployed and each deployed file’s path, type, size and checksum.",
         "**Other data** not specifically listed here, which we will use as described in this Privacy Policy or as otherwise disclosed at the time of collection.",
       ),
       p(
@@ -56,7 +56,7 @@ const sections: Section[] = [
         "**Automatic data collection.** We and our service providers may automatically log information about you, your computer or mobile device, and your interaction over time with the Service, such as:",
       ),
       ul(
-        "**Device data**, such as your IP address and your browser’s or device’s user agent (which identifies its type and version). We store both with each signed-in session, and we count requests from each IP address to rate-limit sign-in and other account requests.",
+        "**Device data**, such as your IP address and your browser’s or device’s user agent (which identifies its type and version). We store both with each signed-in session, and we count requests from each IP address to rate-limit sign-in and other account requests. We count bug reports too, under a one-way hash of your account or, if you are signed out, of your IP address.",
         "**Online activity data**, such as the pages and API requests you make to the Service and when you make them, which our hosting provider records in server logs, and when each of your API keys was last used.",
       ),
       p(
@@ -147,11 +147,12 @@ const sections: Section[] = [
         "Credit and generation records stay with your account.",
         "Signing out of the web app deletes that session’s record, including its IP address and user agent. A session also expires after at most seven days without use.",
         "A sign-in or confirmation code expires five minutes after we send it, or after three wrong tries.",
-        "The per-IP counters we keep to rate-limit sign-in and other account requests each cover a minute or less, and expired counters are deleted as new requests come in.",
+        "The per-IP counters we keep to rate-limit sign-in and other account requests each cover a minute or less, and the counters for bug reports an hour. Expired counters are deleted as new requests come in.",
         "Revoking an API key deletes it.",
         "Each game keeps only its current deployment: a new deploy replaces the old files and any source, and deleting a game deletes its files, its source and its records. Players’ browsers may keep copies of the files of games they have played.",
         "We do not store your prompts, the files you upload for generation or the files generated for you; the AI model provider that handles a request keeps those files under its own retention policies. A `vg asset` recipe that runs on your machine sends us nothing. One that runs on our servers reads its inputs into a container that is deleted when the job ends, and we keep its results for up to seven days so they can be fetched, then delete them. Those results, and the 3D models we inspect, optimize or merge, are also handed to the AI model provider’s storage, which keeps them under its own retention policies. We pass playtest snapshots on to the AI model provider and do not keep them.",
         "We relay multiplayer messages without storing them. A room’s game state is held in memory only while players are in the room, and if a player’s connection drops we hold their seat and last state for 30 seconds so they can rejoin.",
+        "A bug report stays on GitHub as a public issue until you ask us to delete it.",
         "Waitlist entries stay until you ask us to remove them.",
       ),
     ],
@@ -168,6 +169,7 @@ const sections: Section[] = [
       ul(
         "**Cloudflare**, which hosts the site, the games, the database, file storage and the multiplayer servers.",
         "**AI model providers**, which receive the prompts, inputs and game state described above, and only when you run a command that needs them.",
+        "**GitHub**, which receives the bug reports your agent sends and publishes them as issues.",
         "**Resend**, which delivers the sign-in and confirmation codes we email to your address.",
       ),
       p(
@@ -183,7 +185,7 @@ const sections: Section[] = [
         "**Business transferees.** We may disclose personal information in the context of actual or prospective business transactions (e.g., investments in Vibedgames, financing of Vibedgames, or the sale, transfer or merger of all or part of Vibedgames or its assets). For example, we may need to share certain personal information with prospective counterparties and their advisers. We may also disclose your personal information to an acquirer, successor, or assignee of Vibedgames as part of any merger, acquisition, sale of assets, or similar transaction, and/or in the event of an insolvency, bankruptcy, or receivership in which personal information is transferred to one or more third parties as one of our business assets.",
       ),
       p(
-        "**Other users and the public.** Your games and other user-generated content and input data are visible to other users of the Service and the public as follows: anyone who visits a game’s address can play it, download its files and see its name; if you deploy with `--source`, any signed-in user can download and fork your project source; and the other players in a multiplayer room receive the messages your game sends. We do not show your account’s name or email address to other users. This information can be seen, collected and used by others, including being cached, copied, screen captured or stored elsewhere by others (e.g., search engines), and we are not responsible for any such use of this information.",
+        "**Other users and the public.** Your games and other user-generated content and input data are visible to other users of the Service and the public as follows: anyone who visits a game’s address can play it, download its files and see its name; if you deploy with `--source`, any signed-in user can download and fork your project source; the other players in a multiplayer room receive the messages your game sends; and a bug report your agent sends becomes a public issue in our GitHub repository. A report does not name your account, and we take out email addresses, keys and signed links we recognize, but the rest is published as written. We do not show your account’s name or email address to other users. This information can be seen, collected and used by others, including being cached, copied, screen captured or stored elsewhere by others (e.g., search engines), and we are not responsible for any such use of this information.",
       ),
     ],
     heading: H.share,
@@ -573,7 +575,7 @@ export const privacyDoc: Doc = {
     ),
   ],
   lead: [
-    p("Effective as of December 24, 2026."),
+    p("Effective as of December 27, 2026."),
     p(
       `To view previous versions of this Privacy Policy, see its [history on GitHub](${siteConfig.repository}/commits/main/apps/web/src/content/privacy.ts).`,
     ),

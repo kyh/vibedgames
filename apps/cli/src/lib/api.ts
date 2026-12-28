@@ -7,11 +7,14 @@ import { getBaseUrl, getToken, notLoggedIn } from "./config.ts";
 import { getAccessToken } from "./oauth.ts";
 import { PACKAGE_VERSION } from "./package-root.ts";
 
-const makeClient: (baseUrl: string) => ContractClient = (baseUrl) =>
+const makeClient: (
+  baseUrl: string,
+  tokenFor?: (baseUrl: string) => Promise<string | null>,
+) => ContractClient = (baseUrl, tokenFor = getAccessToken) =>
   createORPCClient(
     new RPCLink({
       headers: async () => {
-        const token = await getAccessToken(baseUrl);
+        const token = await tokenFor(baseUrl);
 
         return token !== null && token !== ""
           ? { Authorization: `Bearer ${token}`, [CLI_VERSION_HEADER]: PACKAGE_VERSION }
@@ -31,8 +34,20 @@ export const createClient: () => ContractClient = () => {
   return makeClient(getBaseUrl());
 };
 
-/** Client for the public procedures (`games.browse`): sends the login when there is one, works without. */
-export const createPublicClient: () => ContractClient = () => makeClient(getBaseUrl());
+const tokenIfWorking = async (baseUrl: string) => {
+  try {
+    return await getAccessToken(baseUrl);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Client for the public procedures (`games.browse`, `report.issue`): sends the
+ * login when there is one that works, so a broken sign-in never stops them.
+ */
+export const createPublicClient: () => ContractClient = () =>
+  makeClient(getBaseUrl(), tokenIfWorking);
 
 /** The oRPC error code on a failed call, or null for non-oRPC failures. */
 export const authErrorCode: (cause: unknown) => string | null = (cause) =>
