@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useReducedMotion } from "motion/react";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, PlusIcon } from "lucide-react";
 
+import { buttonVariants } from "@repo/ui/components/button";
 import { cn } from "cn";
 
 import type { FeaturedGame } from "#/components/game/data.ts";
@@ -11,14 +12,11 @@ import type { Landing, PromptCard, SetupOption } from "#/lib/landing.ts";
 import { headingId } from "#/lib/doc.ts";
 import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
-const CARD = "rounded-2xl border border-border bg-[oklch(0.165_0.005_285.8)]";
+const CARD = "rounded-2xl bg-card shadow-surface";
 
-const PILL =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap transition-[background-color,scale] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] [&_svg]:size-4 [&_svg]:shrink-0";
+export const PILL_PRIMARY = buttonVariants({ size: "lg" });
 
-export const PILL_PRIMARY = cn(PILL, "bg-foreground text-background hover:bg-foreground/85");
-
-export const PILL_SECONDARY = cn(PILL, "bg-secondary text-foreground hover:bg-secondary/70");
+export const PILL_SECONDARY = buttonVariants({ size: "lg", variant: "secondary" });
 
 const CopyGlyph = ({ copied, className }: { copied: boolean; className?: string }) =>
   copied ? <CheckIcon className={className} /> : <CopyIcon className={className} />;
@@ -172,7 +170,7 @@ export const Showcase = ({ ask, used }: { ask: string; used: string }) => {
         className="absolute inset-0 size-full scale-110 object-cover blur-[2px] brightness-90"
       />
       <div className="relative px-3 py-8 sm:px-12 sm:py-16">
-        <div className="mx-auto max-w-4xl overflow-hidden rounded-xl border border-white/10 bg-[oklch(0.16_0.005_285.8)]/95 shadow-[0_40px_80px_-30px_rgb(0_0_0/0.9)] backdrop-blur">
+        <div className="mx-auto max-w-4xl overflow-hidden rounded-2xl bg-card/95 shadow-surface backdrop-blur">
           <div className="flex items-center gap-1.5 border-b border-white/5 px-4 py-3">
             <span className="size-2.5 rounded-full bg-[#ff5f57]" />
             <span className="size-2.5 rounded-full bg-[#febc2e]" />
@@ -313,7 +311,7 @@ const PromptTile = ({ card }: { card: PromptCard }) => {
       }}
       className={cn(
         CARD,
-        "group flex h-full w-full cursor-pointer flex-col gap-4 p-6 text-left transition-colors outline-none hover:bg-[oklch(0.19_0.005_285.8)] focus-visible:ring-3 focus-visible:ring-ring/50",
+        "group flex h-full w-full cursor-pointer flex-col gap-4 p-6 text-left transition-colors outline-none hover:bg-foreground/2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
       )}
     >
       <span className="text-muted-foreground flex w-full items-center justify-between text-sm">
@@ -415,10 +413,10 @@ const Setup = ({ setup, actions }: { setup: Landing["setup"]; actions?: React.Re
                 setSelected(o.id);
               }}
               className={cn(
-                "h-8 rounded-full px-3.5 text-[13px] transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                "h-8 rounded-full px-3.5 text-[0.8125rem] font-medium shadow-rim transition-[background-color,color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                 o.id === option.id
-                  ? "bg-foreground text-background"
-                  : "text-muted-foreground hover:text-foreground bg-secondary/60",
+                  ? "bg-secondary-active text-foreground"
+                  : "text-foreground/80 bg-card hover:bg-popover",
               )}
             >
               {o.name}

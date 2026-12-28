@@ -22,7 +22,7 @@ export const SHAKE_TRANSITION = {
  * final value on the element as an inline style, so animating a blur *in*
  * parks a `filter: blur(0px)` on it forever — and any filtered ancestor
  * disables `backdrop-filter` on everything inside it. That silently flattens
- * frosted surfaces (see `inputVariants`' frosted variant) in whatever the
+ * frosted surfaces in whatever the
  * panel happens to contain. An exiting element is unmounted moments later, so
  * it can blur freely; a resting one must stay filter-free.
  */

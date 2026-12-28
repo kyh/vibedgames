@@ -101,7 +101,6 @@ const EmailStep = ({ onSent }: { onSent: (email: string) => void }) => {
                   autoCapitalize="none"
                   autoComplete="email"
                   autoCorrect="off"
-                  variant="frosted"
                   {...field}
                   onChange={(e) => {
                     if (send.isError) {

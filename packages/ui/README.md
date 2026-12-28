@@ -26,6 +26,6 @@ Global styles + Tailwind theme:
 
 ## Contents
 
-- `src/components/` — button, dialog, sheet, sidebar, field, input, OTP input, tooltip, avatar, skeleton, spinner, logo, …
+- `src/components/` — badge, button, dialog, sheet, sidebar, field, input, OTP input, tooltip, avatar, skeleton, spinner, logo, …
 - `src/hooks/` — `use-mobile` (breakpoint detection), `use-shake` (error shake animation, reduced-motion aware), `use-delayed-flag` (show a pending indicator only once a request is slow)
 - `src/styles/globals.css` — Tailwind theme tokens

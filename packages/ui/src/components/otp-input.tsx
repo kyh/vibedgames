@@ -42,12 +42,12 @@ const idleTone = (selected: boolean, active: boolean) => {
 };
 
 const CELL_TONE = {
-  active: "border-ring bg-input/40 text-foreground ring-3 ring-ring/50",
-  error: "border-destructive/50 bg-input/40 text-destructive",
-  idle: "border-input bg-input/40 text-foreground",
+  active: "border-ring bg-field text-foreground",
+  error: "border-destructive/50 bg-field text-destructive",
+  idle: "border-input bg-field text-foreground",
   selected: "border-input bg-primary/25 text-foreground",
   success: "border-success/60 bg-success/10 text-success",
-  verifying: "border-input bg-input/40 text-foreground motion-safe:animate-pulse",
+  verifying: "border-input bg-field text-foreground motion-safe:animate-pulse",
 } satisfies Record<"idle" | "active" | "selected" | Exclude<OtpPhase, "editing">, string>;
 
 const glyphMotion = (state: OtpPhase, index: number) =>
@@ -209,8 +209,8 @@ const OTPInput = ({
               <div
                 key={index}
                 className={cn(
-                  "flex h-[var(--otp-cell-h)] w-[var(--otp-cell-w)] items-center justify-center overflow-hidden rounded-lg border font-mono text-lg font-medium tabular-nums backdrop-blur-sm",
-                  "transition-[border-color,background-color,color,box-shadow] duration-150",
+                  "flex h-[var(--otp-cell-h)] w-[var(--otp-cell-w)] items-center justify-center overflow-hidden rounded-xl border font-mono text-lg font-medium tabular-nums",
+                  "transition-[border-color,background-color,color] duration-150",
                   group && index === groupAt && "ml-3",
                   CELL_TONE[tone],
                 )}

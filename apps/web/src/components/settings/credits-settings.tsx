@@ -389,7 +389,7 @@ export const CreditsSettings = ({
                           </div>
                           <span
                             className={`ml-auto font-mono text-xs tabular-nums ${
-                              e.deltaMicro < 0 ? "text-red-300/90" : "text-green-300/90"
+                              e.deltaMicro < 0 ? "text-destructive" : "text-success"
                             }`}
                           >
                             {e.deltaMicro > 0 ? "+" : ""}
