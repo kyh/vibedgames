@@ -1,3 +1,4 @@
+import { plumes } from "./plumes.ts";
 import * as T from "three";
 
 const vertexShader = `
@@ -27,7 +28,7 @@ void main(){
     h=y*4.*(1.-age*.65);
     u+=y*4.-age*5.;
   }else if(spell==7||spell==5){
-    r=(.35+.36*crest+.54*y)*(1.-age)*(spell==5?.55:1.);
+    r=(.35+.49*crest+.69*y)*(1.-age)*(spell==5?.42+1.16*spread:1.);
     h=y*16.;
     u+=y*3.-age*4.;
   }else{
@@ -76,10 +77,12 @@ void main(){
  }else if(spell==7||spell==5){
    float ray=abs(sin(a*3.+field*1.4+age*6.));
    bright=.04+.88*exp(-ray*9.);
-   body=.09+field*.35;
+   body=.2+field*.57+exp(-y*16.);
+   bright+=exp(-y*21.)*(1.-age);
  }
  float alpha=(body*.74+bright*.8)*(1.-smoothstep(.24,1.,age))*(1.-smoothstep(.72,1.,y));
  vec3 hue=spell==7?vec3(1.,.038,.005):tint*tint;
+ if(spell==5)hue=vec3(.32,.009,1.);
  if(spell==1)hue=mix(vec3(1.,.018,.003),vec3(1.,.66,.03),body);
  gl_FragColor=vec4(mix(hue,vec3(1.),min(1.,bright*bright)),min(1.,alpha)*smoothstep(.85,4.7,1./gl_FragCoord.w)*(spell==2?.76:1.));
  #include <colorspace_fragment>
@@ -95,6 +98,8 @@ export const surge = (
   if (spell === 3 || spell === 4) {
     return;
   }
+
+  plumes(parent, spell, reach, tint, age);
 
   const surface = new T.Mesh(
     new T.PlaneGeometry(1, 1, 144, 14),

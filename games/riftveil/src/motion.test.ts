@@ -51,9 +51,16 @@ const checkPlant = (hero: number, d: number, dx: number, dz: number) => {
     const phase = (cycle + (d === 1 ? 0 : 0.5) + duty * 0.5) % 1;
 
     if (phase < duty) {
-      start ??= sole;
-      assert.ok(Math.max(sole.y, toe.y) < 0.01);
-      assert.ok(sole.distanceTo(start) < 0.01);
+      start ??= toe;
+      assert.ok(Math.abs(toe.y) < 0.002);
+      assert.ok(toe.distanceTo(start) < 0.01);
+
+      if (dz > 0 && phase > duty * 0.94) {
+        assert.ok(sole.y > 0.05);
+      } else if (dz <= 0 || phase < duty * 0.71) {
+        assert.ok(Math.abs(sole.y) < 0.002);
+      }
+
       frames += 1;
     } else {
       start = undefined;
@@ -237,7 +244,7 @@ const checkStride = (hero: number, dx: number, dz: number) => {
     assert.ok(upright.angleTo(new T.Quaternion()) < 0.14);
 
     for (const foot of soles) {
-      const point = foot.boot.localToWorld(new T.Vector3(0, -0.095, 0));
+      const point = foot.boot.localToWorld(new T.Vector3(0, -0.095, 0.2));
       assert.ok(point.y > -0.003);
 
       if (point.y < 0.00001) {
@@ -255,7 +262,7 @@ const checkStride = (hero: number, dx: number, dz: number) => {
   }
 
   for (const foot of soles) {
-    assert.ok(foot.frames >= 19);
+    assert.ok(foot.frames >= 19, `${hero} ${dx} ${dz} ${foot.frames} foot contacts`);
   }
 };
 
@@ -385,5 +392,57 @@ test("lateral runs keep the knees apart and on their own side", () => {
         assert.ok(right.x - left.x > 0.13, `${hero} crossed knees on frame ${frame}`);
       }
     }
+  }
+});
+
+const sagittal = (bone: T.Bone) => {
+  const direction = new T.Vector3(0, -1, 0).applyQuaternion(
+    bone.getWorldQuaternion(new T.Quaternion()),
+  );
+
+  return T.MathUtils.radToDeg(Math.atan2(direction.z, -direction.y));
+};
+
+test("forward recovery folds the knee before the thigh peaks on each rig", () => {
+  for (const hero of heroes.keys()) {
+    const model = makeRig(hero);
+    const runner = { ...at(fresh().p, 0), x: 0, z: 0, dx: 0, dz: 5.6, fx: 0, fz: 1 };
+    const phase = movement(hero);
+    let knee = 0;
+    let thigh = 0;
+    let fold = 0;
+    let lift = 0;
+
+    for (let frame = 0; frame < 240; frame += 1) {
+      const { cycle, duty } = phase(runner, 1 / 60, frame / 60, 0);
+      runner.z += 5.6 / 60;
+      model.draw(runner, 1 / 60, frame / 60);
+
+      if (frame < 120) {
+        continue;
+      }
+
+      const swing = (((cycle + 0.5 + duty * 0.5) % 1) - duty) / (1 - duty);
+      const upper = sagittal(at(model.bones, 5));
+      const bend = upper - sagittal(at(model.bones, 6));
+
+      if (bend > knee) {
+        knee = bend;
+        fold = swing;
+      }
+
+      if (upper > thigh) {
+        thigh = upper;
+        lift = swing;
+      }
+
+      const head = model.head.getWorldQuaternion(new T.Quaternion());
+      assert.ok(head.angleTo(new T.Quaternion()) < T.MathUtils.degToRad(5));
+    }
+
+    assert.ok(knee > 92 && knee < 115, `fighter ${hero} knee flexion ${knee}`);
+    assert.ok(thigh > 46 && thigh < 62, `fighter ${hero} thigh flexion ${thigh}`);
+    assert.ok(fold > 0.38 && fold < 0.52, `fighter ${hero} knee timing ${fold}`);
+    assert.ok(lift > 0.62 && lift < 0.78, `fighter ${hero} thigh timing ${lift}`);
   }
 });

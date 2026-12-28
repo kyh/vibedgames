@@ -127,7 +127,7 @@ export const legSolver = (thigh: T.Object3D, shin: T.Object3D, boot: T.Object3D,
       const scale = anchor
         ? T.MathUtils.lerp(
             1,
-            Math.min(1, 0.328 / Math.max(0.001, reach)),
+            Math.min(1, 0.36 / Math.max(0.001, reach)),
             T.MathUtils.smoothstep(recovery.rest, 0, 0.04),
           )
         : 1;
@@ -163,6 +163,19 @@ export const legSolver = (thigh: T.Object3D, shin: T.Object3D, boot: T.Object3D,
 
     x = d * Math.max(-0.038, d * (x + slip.x));
     z += slip.y;
+
+    const roll =
+      Number(!recovery) * T.MathUtils.smoothstep(forward, 0.45, 0.95) * (1 - flight) * (1 - dash);
+
+    const push =
+      T.MathUtils.smoothstep(u / duty, 0.71, 1) * (1 - T.MathUtils.smoothstep(swing, 0.06, 0.38));
+
+    const rollAngle = roll * push * 0.46;
+    const offset = 0.2 * (1 - cos(rollAngle)) + 0.095 * sin(rollAngle);
+    x += offset * sin(outward);
+    z += offset * cos(outward);
+    lift += 0.2 * sin(rollAngle) - 0.095 * (1 - cos(rollAngle));
+    pitch += rollAngle;
     segment.set(x, 0.109 + lift - height, z);
     const reach = min(length * 2 - 0.0001, segment.length());
     segment.normalize();
@@ -186,7 +199,7 @@ export const legSolver = (thigh: T.Object3D, shin: T.Object3D, boot: T.Object3D,
     if (weight > 0) {
       const drive = sin(PI * (swing - 0.17));
       const fold = sin(PI * Math.min(1, 1.22 * swing));
-      fk.setFromAxisAngle(axis, -0.48 - 0.62 * drive * forward);
+      fk.setFromAxisAngle(axis, -0.48 - 0.62 * drive * forward + 0.34 * roll * drive);
       fk.premultiply(swivel.setFromAxisAngle(up, outward));
       fk.premultiply(
         swivel.setFromAxisAngle(
@@ -195,8 +208,8 @@ export const legSolver = (thigh: T.Object3D, shin: T.Object3D, boot: T.Object3D,
         ),
       );
       thigh.quaternion.slerp(fk, weight);
-      shin.quaternion.slerp(fk.setFromAxisAngle(axis, 0.61 + 1.47 * fold), weight);
-      pitch -= 0.56 * weight;
+      shin.quaternion.slerp(fk.setFromAxisAngle(axis, 0.61 + (1.47 - 0.29 * roll) * fold), weight);
+      pitch += (0.53 * roll - 0.56 * (1 - roll)) * weight;
     }
 
     const kneeAngle = shin.quaternion.angleTo(neutral);
