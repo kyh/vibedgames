@@ -60,6 +60,9 @@ Every skill has the same shape, and `pnpm skills:sync` fails on one that doesn't
   - `## Anti-patterns`: what goes wrong.
   - `## Done means`: how to tell that it is finished.
   - `## Related skills`: always last, after `Done means`.
+- **Pointers to part of a skill**: the skill, an arrow and the start of the heading
+  in quotes, as in `game-feel` → "Camera", or `game-feel` → `references/movement-recipes.md`. The
+  sync fails when the heading or file is gone.
 - **Files**: `SKILL.md`, `references/` for reading, `modules/` for code to copy.
 
 ## Conventions

@@ -21,6 +21,9 @@ owns the build that follows.
   their words. Everything else in the document is a default, which the builder may
   change when play says so.
 
+In a factory run the document is `.vgfactory/spec.md`, and `visual.md` beside it holds
+the look and the assets.
+
 ## 1. Gather what is already decided
 
 Read what exists before asking anything: `design/SPEC.md` (from `ask-me`), notes
@@ -47,10 +50,14 @@ release leaves out.
 Follow [references/template.md](references/template.md). It has the sections in
 order, what each must settle, and the **Skills** line to copy into it.
 
-- **Open a skill before you cite it.** Read in full the ones that decide what goes in
-  the section (`game-balance`, `level-design`, the style). For the rest the headings
-  are enough. Use the skill's names for things, and give the section or reference file
-  when only one part applies: `game-balance` (Cost & power curves).
+- **Read the few skills that decide what goes in, and only point to the rest.** Read
+  `game-balance`, the chosen style's file in `make-style`, `level-design` when there
+  are levels or waves, `multiplayer` when it is online, and `game-feel` when the
+  riskiest assumption is about how an action feels. Four or five is normal. The template's pointers are checked, so
+  copy them without opening the skill. A pointer of your own needs a look at that
+  skill's headings first.
+- **Point at the part that applies**: `game-balance` → "Cost & power curves". Use the
+  skill's names for things.
 - **Say it when you go against a skill.** "Portrait, though `ship-ready` asks for
   landscape" stops the builder from putting it back.
 - **Drop what the game doesn't have.** A one-screen arcade game has no story or
@@ -61,7 +68,7 @@ order, what each must settle, and the **Skills** line to copy into it.
 - **One name per thing.** The word in Terms is the word in every table, and later
   in the code.
 - **Let the tables grow, not the prose.** Outside its tables, a small arcade game
-  needs about two pages.
+  needs two to four pages. Each fact is told in one section, and the others name it.
 
 `design/GDD.md` replaces `design/SPEC.md`: carry every decision over, then leave
 one line in the SPEC that points to the document, so there is one place to look.
@@ -79,11 +86,14 @@ Fix what you find in the document itself.
 3. **The numbers.** Walk one full run through the tables: time to the first
    decision, first loss and first win, and what the player owns at each point. When
    numbers act on each other (spawn times, prices, paths), run them in a small
-   throwaway simulation with a lazy player and a careful one (`game-balance`, Proving
-   depth with simulated players). By hand you will miss the wave nobody can win.
+   simulation with a lazy player and a careful one (`game-balance` → "Proving depth
+   with simulated players"). By hand you will miss the wave nobody can win. If the
+   document quotes a result, keep the script in `design/sim/` and say how the
+   simulated players behave.
 4. **Milestones against the rest.** Every row of content and every asset is in a
    milestone. A milestone uses only what it or an earlier one builds: no button to a
-   screen that comes later, no proof that needs a sound that isn't in yet.
+   screen that comes later, no proof that needs a sound that isn't in yet or a yes
+   (to spend, to publish) that nobody has given.
 5. **The same fact twice.** The thirty-second story, the tables and the proofs give
    the same times, distances and words.
 
@@ -98,8 +108,8 @@ answer these from the page:
 - What am I free to change, and what do I have to ask about?
 - What is the player doing in second 20 of a run?
 
-Each question they have to guess at is a hole in the document. Then check every
-skill, section and file that it names: open the skill and find the heading.
+Each question they have to guess at is a hole in the document. Then check the pointers
+that didn't come from the template: the skill, section or file must exist.
 
 ## 6. Hand it over
 
