@@ -21,55 +21,64 @@ outgoingLight=outgoingLight*(1.-spec*.56)+reflection*spec;
 #include <opaque_fragment>
 `;
 
-export const polish = (renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera,floor:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,lava:T.Object3D) => {
- const target=new T.WebGLRenderTarget(480,270);
- const mirror=new T.PerspectiveCamera();
- const direction=new T.Vector3();
- const plane=new T.Plane();
- const up=new T.Vector3(0,1,0);
- const normal=new T.Vector4();
- const corner=new T.Vector4();
- const size=new T.Vector2();
- let ready=false;
- floor.material.onBeforeCompile=(shader)=>{
- shader.uniforms.arenaLight={value:target.texture};
- shader.uniforms.surfacePixels={value:size};
- shader.fragmentShader="uniform sampler2D arenaLight; uniform vec2 surfacePixels;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",gloss);
- };
+export const polish = (
+  renderer: T.WebGLRenderer,
+  scene: T.Scene,
+  cam: T.PerspectiveCamera,
+  floor: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>,
+  lava: T.Object3D,
+) => {
+  const target = new T.WebGLRenderTarget(480, 270);
+  const mirror = new T.PerspectiveCamera();
+  const direction = new T.Vector3();
+  const plane = new T.Plane();
+  const up = new T.Vector3(0, 1, 0);
+  const normal = new T.Vector4();
+  const corner = new T.Vector4();
+  const size = new T.Vector2();
+  let ready = false;
+  floor.material.onBeforeCompile = (shader) => {
+    shader.uniforms.arenaLight = { value: target.texture };
+    shader.uniforms.surfacePixels = { value: size };
+    shader.fragmentShader = `uniform sampler2D arenaLight; uniform vec2 surfacePixels;\n${shader.fragmentShader.replace("#include <opaque_fragment>", gloss)}`;
+  };
 
- return ()=>{
- renderer.getDrawingBufferSize(size);
- mirror.position.copy(cam.position);
- mirror.position.y*=-1;
- cam.getWorldDirection(direction);
- direction.y*=-1;
- mirror.lookAt(direction.add(mirror.position));
- mirror.updateMatrixWorld();
- const projection=mirror.projectionMatrix.copy(cam.projectionMatrix);
- plane.set(up,0).applyMatrix4(mirror.matrixWorldInverse);
- normal.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);
- corner.set(Math.sign(normal.x),Math.sign(normal.y),1,1).applyMatrix4(cam.projectionMatrixInverse);
- normal.multiplyScalar(2/normal.dot(corner));
- const e=projection.elements;
- e[2]=normal.x;
- e[6]=normal.y;
- e[10]=normal.z+1;
- e[14]=normal.w;
- mirror.projectionMatrixInverse.copy(projection).invert();
- const shadows=renderer.shadowMap.autoUpdate;
- const previous=renderer.getRenderTarget();
- floor.visible=false;
- lava.visible=false;
- renderer.shadowMap.autoUpdate=shadows&&!ready;
- renderer.setRenderTarget(target);
- try{
- renderer.render(scene,mirror);
- ready=true;
- }finally{
- renderer.setRenderTarget(previous);
- renderer.shadowMap.autoUpdate=shadows;
- floor.visible=true;
- lava.visible=true;
- }
- };
+  return () => {
+    renderer.getDrawingBufferSize(size);
+    mirror.position.copy(cam.position);
+    mirror.position.y *= -1;
+    cam.getWorldDirection(direction);
+    direction.y *= -1;
+    mirror.lookAt(direction.add(mirror.position));
+    mirror.updateMatrixWorld();
+    const projection = mirror.projectionMatrix.copy(cam.projectionMatrix);
+    plane.set(up, 0).applyMatrix4(mirror.matrixWorldInverse);
+    normal.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+    corner
+      .set(Math.sign(normal.x), Math.sign(normal.y), 1, 1)
+      .applyMatrix4(cam.projectionMatrixInverse);
+    normal.multiplyScalar(2 / normal.dot(corner));
+    const e = projection.elements;
+    e[2] = normal.x;
+    e[6] = normal.y;
+    e[10] = normal.z + 1;
+    e[14] = normal.w;
+    mirror.projectionMatrixInverse.copy(projection).invert();
+    const shadows = renderer.shadowMap.autoUpdate;
+    const previous = renderer.getRenderTarget();
+    floor.visible = false;
+    lava.visible = false;
+    renderer.shadowMap.autoUpdate = shadows && !ready;
+    renderer.setRenderTarget(target);
+
+    try {
+      renderer.render(scene, mirror);
+      ready = true;
+    } finally {
+      renderer.setRenderTarget(previous);
+      renderer.shadowMap.autoUpdate = shadows;
+      floor.visible = true;
+      lava.visible = true;
+    }
+  };
 };

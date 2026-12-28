@@ -19,29 +19,3 @@ jobs:
           pnpm exec oxlint games/riftveil/src || echo lint-failed
           pnpm --dir games/riftveil typecheck || echo type-failed
           pnpm --dir games/riftveil test
-  shot:
-    runs-on: ubuntu-latest
-    timeout-minutes: 22
-    strategy:
-      fail-fast: false
-      matrix:
-        shot: [0,1,2,3,4,5]
-    env:
-      SHOT: ${{ matrix.shot }}
-    steps:
-      - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
-      - uses: pnpm/setup@v2.1.0
-      - run: |
-          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -qq -y ffmpeg)
-      - working-directory: games/riftveil
-        run: |
-          pnpm exec vite --port 5198 > /tmp/vite.log 2>&1 &
-          sleep 8
-          node capture.mjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: shot-${{ matrix.shot }}
-          path: /tmp/part*.mkv
-          retention-days: 2

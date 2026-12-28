@@ -1,6 +1,6 @@
 import * as T from "three";
 
-const vertexShader=`
+const vertexShader = `
 uniform float age, radius, spin;
 uniform int kind;
 varying vec4 fleck;
@@ -56,7 +56,7 @@ void main(){
  gl_Position=projectionMatrix*eye;
 }`;
 
-const fragmentShader=`
+const fragmentShader = `
 uniform vec3 tint;
 uniform int kind;
 varying vec4 fleck;
@@ -76,22 +76,47 @@ void main(){
  #include <colorspace_fragment>
 }`;
 
-const kinds=["nova","blast","frost","mend","ward","storm","vortex","meteor"];
+const kinds = ["nova", "blast", "frost", "mend", "ward", "storm", "vortex", "meteor"];
 
-export const motes=(scene:T.Scene,x:number,z:number,c:number,spell:string,reach:number)=>{
- const kind=kinds.indexOf(spell);
- const g=new T.InstancedBufferGeometry();
- g.setAttribute("position",new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3));
- g.setIndex([0,1,2,2,1,3]);
- g.instanceCount=kind<0?96:540;
- const age={value:0};
- const sprites=new T.Mesh(g,new T.ShaderMaterial({
- vertexShader,fragmentShader,transparent:true,depthWrite:false,
- uniforms:{age,spin:{value:Math.random()*6.28},radius:{value:reach},kind:{value:kind<0?8:kind},tint:{value:new T.Color(c)}}
- }));
- sprites.position.set(x,0,z);
- sprites.frustumCulled=false;
- sprites.renderOrder=5;
- scene.add(sprites);
- return {sprites,age,duration:kind<0?.48:1.12};
+export const motes = (
+  scene: T.Scene,
+  x: number,
+  z: number,
+  c: number,
+  spell: string,
+  reach: number,
+) => {
+  const kind = kinds.indexOf(spell);
+  const g = new T.InstancedBufferGeometry();
+  g.setAttribute(
+    "position",
+    new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3),
+  );
+  g.setIndex([0, 1, 2, 2, 1, 3]);
+  g.instanceCount = kind === -1 ? 96 : 540;
+  const age = { value: 0 };
+
+  const sprites = new T.Mesh(
+    g,
+    new T.ShaderMaterial({
+      vertexShader,
+      fragmentShader,
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        age,
+        spin: { value: Math.random() * 6.28 },
+        radius: { value: reach },
+        kind: { value: kind === -1 ? 8 : kind },
+        tint: { value: new T.Color(c) },
+      },
+    }),
+  );
+
+  sprites.position.set(x, 0, z);
+  sprites.frustumCulled = false;
+  sprites.renderOrder = 5;
+  scene.add(sprites);
+
+  return { sprites, age, duration: kind === -1 ? 0.48 : 1.12 };
 };
