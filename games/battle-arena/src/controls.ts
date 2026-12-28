@@ -22,7 +22,7 @@ export const CONTROLS: ControlsManifest = [
   { action: "jump", input: "A", method: "controller" },
   { action: "dash", input: "B", method: "controller" },
   { action: "abilities", input: "X/Y/LB/RB", method: "controller" },
-  { action: "items", input: "D-PAD", method: "controller" },
+  { action: "items", input: "D-PAD / LT", method: "controller" },
   { action: "shop", input: "SELECT", method: "controller" },
   { action: "kit guide", input: "L3", method: "controller" },
   { action: "scoreboard", input: "R3", method: "controller" },

@@ -47,7 +47,7 @@ const PAD_MENU_STEP = [
   ["up", "up"],
 ] as const;
 
-const PAD_ITEM = ["up", "right", "down", "left"] as const;
+const PAD_ITEM = ["up", "right", "down", "left", "lt"] as const;
 
 const swallowEvent = (e: Event) => {
   e.preventDefault();
@@ -455,7 +455,7 @@ export class Controls {
     return out;
   }
 
-  /** Drain D-pad item presses, as places among the items that do something. */
+  /** Drain D-pad and left-trigger item presses, as places among the items that do something. */
   consumePadItems() {
     const out = this.padItems;
     this.padItems = [];

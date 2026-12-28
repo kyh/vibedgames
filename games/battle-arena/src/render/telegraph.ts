@@ -263,7 +263,6 @@ export class Telegraphs {
   /** Drive one decal per live GroundEffect. Call every frame with `w.grounds`,
    *  the local player's team (FFA: their playerId), and `w.now` (ms). */
   sync(grounds: GroundEffect[], localTeam: Team, now: number) {
-    this.frame += 1;
     this.lastNow = now;
 
     for (const g of grounds) {
@@ -306,12 +305,14 @@ export class Telegraphs {
         d.leftAt = Math.max(1, now);
       }
     }
+
+    this.frame += 1;
   }
 
-  /** A caller-driven marker decal (coin landing sweep). Re-mark every frame to
-   *  keep it alive — anything not re-marked is released by the next sync sweep.
-   *  `fill` 0..1 drives the interior sweep; rim pulses hard when nearly full.
-   *  MUST be called after this frame's sync() (which advances the frame stamp). */
+  /** A caller-driven marker decal (coin landing sweep, golem slam). Re-mark every
+   *  frame to keep it alive, before or after `sync`: anything not marked since the
+   *  last sync is let go by the next one.
+   *  `fill` 0..1 drives the interior sweep; rim pulses hard when nearly full. */
   mark(id: string, x: number, y: number, radius: number, color: number, fill: number) {
     let idx = this.zoneById.get(id);
 

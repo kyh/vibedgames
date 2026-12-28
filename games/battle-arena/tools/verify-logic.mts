@@ -14,6 +14,7 @@ import { Hints } from "../src/render/hints.ts";
 import { coinObjective, deliveryObjective } from "../src/render/objective-state.ts";
 import { ParticlePools } from "../src/render/fx-particles.ts";
 import type { ParticleKind, ParticlePriority } from "../src/render/fx-particles.ts";
+import { Telegraphs } from "../src/render/telegraph.ts";
 
 const human = (
   world: ReturnType<typeof createWorld>,
@@ -461,4 +462,38 @@ test("equal-priority saturation keeps the active major particles", () => {
   assert.equal(pools.counts().bit.major, 512);
   assert.equal(visiblePositions(meshFor(scene, "bit")).includes(9999), false);
   pools.dispose();
+});
+
+test("a warning ring marked before the zone sweep stays one ring", () => {
+  const scene = new THREE.Scene();
+  const rings = new Telegraphs(scene);
+
+  for (let frame = 0; frame < 20; frame += 1) {
+    rings.threat("golem", 0, 0, 3, frame / 20);
+    rings.sync([], "t0", frame * 16);
+    rings.update(frame * 16);
+  }
+
+  assert.equal(scene.children.filter((o) => o.visible).length, 1);
+
+  for (let frame = 20; frame < 80; frame += 1) {
+    rings.sync([], "t0", frame * 16);
+    rings.update(frame * 16);
+  }
+
+  assert.equal(scene.children.filter((o) => o.visible).length, 0);
+});
+
+test("nobody lands on the podium still dashing or in the air", () => {
+  const world = createWorld(3);
+  const hero = human(world, "o0", 0);
+
+  world.phase = "playing";
+  hero.kills = world.killGoal;
+  hero.dashUntil = world.now + 900;
+  hero.jumpUntil = world.now + 900;
+  step(world);
+
+  assert.equal(world.phase, "ended");
+  assert.ok(hero.dashUntil <= world.now && hero.jumpUntil <= world.now);
 });

@@ -892,6 +892,8 @@ const endMatch = (w: World, winner: string, name: string) => {
     u.aimY = 1;
     u.hp = u.maxHp;
     u.statuses = [];
+    u.dashUntil = 0;
+    u.jumpUntil = 0;
     u.x = spot.x;
     u.y = spot.y;
   }
