@@ -3,24 +3,29 @@ import { add, icon, iconButton } from "./fields.ts";
 const sliders =
   "M3 6h4m4 0h10M3 12h10m4 0h4M3 18h6m4 0h8M7 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M13 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M9 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0";
 
-export const dock = (root: ShadowRoot, title: string) => {
+export const dock = (root: ShadowRoot, title: string, side: "left" | "right") => {
+  const left = side === "left";
+  const name = left ? "Animation Lab" : "Inspector";
+  const glyph = left ? "M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11" : sliders;
+  const compact = matchMedia("(max-width: 760px)");
   const panel = add(root, "aside");
-  panel.ariaLabel = "Animation Lab";
+  panel.ariaLabel = name;
+  panel.className = side;
   const header = add(panel, "header");
-  icon(header, sliders);
+  icon(header, glyph);
   const heading = add(header, "div");
-  add(heading, "strong", "Animation Lab");
-  add(heading, "small", title);
+  add(heading, "strong", name);
+  const subtitle = add(heading, "small", title);
 
-  const show = iconButton(root, "Open Animation Lab", sliders, () => {
+  const show = iconButton(root, `Open ${name}`, glyph, () => {
     display(true);
   });
 
-  show.className = "show";
+  show.className = `show ${side}`;
 
   const hide = iconButton(
     header,
-    "Hide Animation Lab",
+    `Hide ${name}`,
     "M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M15 4v16m-8-11 3 3-3 3",
     () => {
       display(false);
@@ -28,6 +33,10 @@ export const dock = (root: ShadowRoot, title: string) => {
   );
 
   const display = (visible: boolean) => {
+    if (visible && compact.matches) {
+      root.querySelector<HTMLButtonElement>("aside:not([hidden]) header button")?.click();
+    }
+
     panel.hidden = !visible;
     show.hidden = visible;
     (visible ? hide : show).focus({ preventScroll: true });
@@ -36,7 +45,7 @@ export const dock = (root: ShadowRoot, title: string) => {
   const resize = add(panel, "div");
   resize.tabIndex = 0;
   resize.className = "resize";
-  resize.ariaLabel = "Resize Animation Lab";
+  resize.ariaLabel = `Resize ${name}`;
   resize.role = "separator";
   resize.ariaOrientation = "vertical";
   resize.ariaValueMin = "240";
@@ -54,7 +63,7 @@ export const dock = (root: ShadowRoot, title: string) => {
   });
   resize.addEventListener("pointermove", (event) => {
     if (resize.hasPointerCapture(event.pointerId)) {
-      setWidth(innerWidth - event.clientX);
+      setWidth(left ? event.clientX : innerWidth - event.clientX);
     }
   });
   resize.addEventListener("dblclick", () => {
@@ -64,11 +73,10 @@ export const dock = (root: ShadowRoot, title: string) => {
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       event.stopPropagation();
       event.preventDefault();
-      setWidth(panel.offsetWidth + (event.key === "ArrowLeft" ? 10 : -10));
+      setWidth(panel.offsetWidth + (event.key === (left ? "ArrowRight" : "ArrowLeft") ? 10 : -10));
     }
   });
   const content = add(panel, "section");
-  const compact = matchMedia("(max-width: 760px)");
 
   const fit = () => {
     panel.hidden = compact.matches;
@@ -80,6 +88,7 @@ export const dock = (root: ShadowRoot, title: string) => {
 
   return {
     content,
+    subtitle,
     dispose: () => {
       compact.removeEventListener("change", fit);
     },

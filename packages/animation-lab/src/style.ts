@@ -1,7 +1,7 @@
 export const style = `
 :host {
   position:fixed;inset:0;pointer-events:none;z-index:2147483646;
-  --bg:#fdfdfd;--ink:#0d0d0d;--surface:#ebebeb;--muted:#636363;--border:#e2e2e2;
+  --transport:60px;--bg:#fdfdfd;--ink:#0d0d0d;--surface:#ebebeb;--muted:#636363;--border:#e2e2e2;
   --quiet:color-mix(in srgb,var(--ink) 70%,transparent);
   --rule:color-mix(in srgb,var(--ink) 6%,transparent);
   --fill-color:color-mix(in srgb,var(--ink) 11%,transparent);
@@ -16,8 +16,8 @@ export const style = `
 }
 *{box-sizing:border-box}
 [hidden],:is(.events,.results,p):empty{display:none!important}
-aside,.show,dialog,.menu{background:var(--bg);pointer-events:auto;color:inherit}
-aside{position:absolute;inset:0 0 0 auto;max-width:100%;display:flex;flex-direction:column;border-left:1px solid var(--border)}
+aside,footer,.show,dialog,.menu{background:var(--bg);pointer-events:auto;color:inherit}
+aside{position:absolute;inset:0 0 var(--transport) auto;max-width:32vw;display:flex;flex-direction:column;border-left:1px solid var(--border)}
 header{display:flex;align-items:center;gap:10px;padding:16px;border-bottom:1px solid var(--border)}
 header div{flex:1}
 strong{font-size:14px;font-weight:600}
@@ -82,6 +82,56 @@ dialog{width:92vw;max-height:90dvh;padding:12px}
 dialog::backdrop{background:#0008}
 dialog button{width:100%;padding:8px;margin-bottom:6px}
 img{width:50%;vertical-align:top}
-@media(max-width:760px){aside{box-shadow:-8px 0 38px #0003}.resize{display:none}}
+
+.left{left:0;right:auto}
+aside.left{border-left:0;border-right:1px solid var(--border)}
+.left .resize{left:auto;right:-4px}
+.left header button svg{transform:scaleX(-1)}
+.show.left{left:12px}
+header div{min-width:0}
+header small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.filter{position:relative}
+.count{position:absolute;right:10px;top:9px;pointer-events:none;font-size:12px;color:var(--muted)}
+.rows>input[type=search]{width:100%;padding:0 42px 0 10px;height:36px;border-bottom:1px solid var(--rule)}
+.choices{position:relative;overflow:auto;max-height:round(down,32dvh,36px);scrollbar-width:thin;scrollbar-color:var(--muted) transparent}
+.left .choices{max-height:round(down,43dvh,36px)}
+.choices>div>small{height:28px}
+.right .choices{max-height:calc(round(down,32dvh,36px) + 28px)}
+.choices small,.rows>small{padding:8px 10px 4px;font-size:11px}
+.choices>div:not(:has(button:not([hidden]))){display:none}
+.choices button{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;padding:0 10px;min-height:36px;text-align:left;overflow-wrap:anywhere}
+.choices button+button,.events button+button{border-top:1px solid var(--rule)}
+.choices button[aria-pressed=true]{background:var(--fill-color);color:var(--ink);font-weight:600}
+kbd{font:500 11px system-ui;color:var(--muted)}
+.events{border-radius:8px;background:var(--surface)}
+footer{display:flex;align-items:center;gap:8px;padding:12px;position:absolute;bottom:0;left:0;right:0;height:var(--transport);border-top:1px solid var(--border)}
+footer>:is(.bar,.row){background:var(--surface);border-radius:8px;overflow:hidden;width:160px}
+footer .bar{width:240px}
+footer .bar+.scrub{flex:1}
+footer.live{justify-content:center}
+footer .scrub:hover,footer .scrub:focus-within{background:var(--surface)}
+footer .bar+.scrub:after{opacity:.65}
+@media(max-width:760px){
+  :host{--transport:100px}
+  aside{max-width:calc(100% - 64px);box-shadow:-8px 0 38px #0003}
+  .resize{display:none}
+  footer{display:grid;grid-template-columns:1fr 1fr;padding:8px;gap:6px}
+  footer>:is(.row,.bar){width:auto;min-width:0;gap:2px}
+  footer .bar{grid-column:1/-1}
+  footer .bar+.scrub{grid-column:1/-1}
+  footer:not(.live) .bar{grid-column:1;grid-row:1}
+  footer:not(.live) .bar+.scrub{grid-column:2;grid-row:1}
+  footer .bar span{display:none}
+  footer .bar button{flex:1}
+}
+
+@media(max-width:760px) and (orientation:portrait){
+  aside{bottom:auto;height:38dvh;border-bottom:1px solid var(--border)}
+  header{padding:8px 12px}
+  section{padding:4px 10px 10px}
+  .left .choices,.right .choices{max-height:none}
+  footer .row{padding:0 6px}
+  .segments button{width:36px}
+}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important}}
 `;

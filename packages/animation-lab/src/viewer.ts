@@ -1,5 +1,15 @@
 import { dock } from "./dock.ts";
-import { add, button, icon, iconButton, picker, group, scrub, toggle } from "./fields.ts";
+import {
+  add,
+  button,
+  icon,
+  iconButton,
+  picker,
+  choiceList,
+  group,
+  scrub,
+  toggle,
+} from "./fields.ts";
 import { traces } from "./traces.ts";
 import type { Adapter, Controller } from "./controller.ts";
 import type { captureTools } from "./capture.ts";
@@ -90,7 +100,8 @@ const tools = (parent: ParentNode, lab: Lab) => {
 };
 
 const transport = (parent: ParentNode, lab: Lab) => {
-  const rows = group(parent, "Playback");
+  const rows = add(parent, "footer");
+  rows.ariaLabel = "Playback";
   const bar = add(rows, "div");
   bar.className = "bar";
   iconButton(bar, "Restart", "M3 4v6h6M3 10a9 9 0 1 1 1 7", () => {
@@ -190,23 +201,22 @@ export const mount = (adapter: Adapter, lab: Lab) => {
   host.id = "animation-lab";
   const root = host.attachShadow({ mode: "open" });
   add(root, "style", style);
-  const panel = dock(root, adapter.title);
+  const library = dock(root, adapter.title, "left");
+  const panel = dock(root, "", "right");
   const { content } = panel;
 
-  const subject = group(content, "Subject");
-
-  const characterField = picker(subject, "Character", (id) => {
+  const characterField = choiceList(library.content, "Characters", (id) => {
     lab.select(id);
   });
 
-  const actionField = picker(subject, "Action", (id) => {
+  const actionField = choiceList(content, "Actions", (id) => {
     lab.select(lab.state().character, id);
   });
 
-  const markers = add(subject, "div");
+  const markers = add(content, "div");
   markers.className = "events";
   const info = add(content, "p");
-  const sync = transport(content, lab);
+  const sync = transport(root, lab);
   const scene = group(content, "Stage");
   const updates: (() => void)[] = [];
   const defaults = lab.state().parameters;
@@ -299,7 +309,7 @@ export const mount = (adapter: Adapter, lab: Lab) => {
 
   const results = add(checks, "div");
   results.className = "results";
-  const capture = group(content, "Capture & compare");
+  const capture = group(library.content, "Capture & compare");
   const clipTools = tools(capture, lab);
 
   const reset = button(content, "Reset", () => {
@@ -356,6 +366,7 @@ export const mount = (adapter: Adapter, lab: Lab) => {
     }
 
     results.replaceChildren();
+    panel.subtitle.textContent = `${character.label ?? character.id} · ${clip.label ?? clip.id}`;
     characterField(adapter.characters, character);
     actionField(
       clips.map((a) => ({ ...a, group: a.group ?? ("seek" in a ? "Animations" : "Scenarios") })),
@@ -381,6 +392,7 @@ export const mount = (adapter: Adapter, lab: Lab) => {
     refresh,
     dispose() {
       window.removeEventListener("keydown", handle);
+      library.dispose();
       panel.dispose();
       host.remove();
     },

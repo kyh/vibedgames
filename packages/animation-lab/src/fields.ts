@@ -88,6 +88,73 @@ interface Choice {
   detail?: string;
 }
 
+export const choiceList = (parent: ParentNode, label: string, choose: (id: string) => void) => {
+  const rows = group(parent, label);
+  rows.classList.add("filter");
+  const count = add(rows, "span");
+  count.className = "count";
+  const search = add(rows, "input");
+  search.type = "search";
+  search.placeholder = `Filter ${label.toLowerCase()}`;
+  search.ariaLabel = search.placeholder;
+  const list = add(rows, "div");
+  list.className = "choices";
+  const empty = add(rows, "small", "No matches");
+
+  const filter = () => {
+    const query = search.value.trim().toLowerCase();
+
+    for (const item of list.querySelectorAll("button")) {
+      item.hidden = !item.textContent.toLowerCase().includes(query);
+    }
+
+    empty.hidden = Boolean(list.querySelector("button:not([hidden])"));
+  };
+
+  search.addEventListener("input", filter);
+  search.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      search.value = "";
+      filter();
+    } else if (event.key === "Enter") {
+      list.querySelector<HTMLButtonElement>("button:not([hidden])")?.click();
+    }
+  });
+
+  return (items: Choice[], selected: Choice) => {
+    count.textContent = String(items.length);
+    list.replaceChildren();
+    let section = "";
+    let container = list;
+
+    for (const item of items) {
+      if (item.group !== undefined && item.group !== section) {
+        section = item.group;
+        container = add(list, "div");
+        add(container, "small", section);
+      }
+
+      const option = button(container, item.label ?? item.id, () => {
+        choose(item.id);
+      });
+
+      option.ariaPressed = String(item.id === selected.id);
+      option.title = item.detail ?? item.id;
+
+      if (item.key !== undefined) {
+        add(option, "kbd", item.key);
+      }
+    }
+
+    filter();
+    const active = list.querySelector<HTMLButtonElement>("button[aria-pressed=true]");
+
+    if (active) {
+      list.scrollTop = active.offsetTop - (list.clientHeight - active.offsetHeight) / 2;
+    }
+  };
+};
+
 export const picker = (parent: ParentNode, name: string, choose: (id: string) => void) => {
   const trigger = button(parent, "", () => {
     menu.togglePopover();
