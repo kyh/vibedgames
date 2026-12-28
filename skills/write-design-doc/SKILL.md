@@ -1,0 +1,150 @@
+---
+name: write-design-doc
+description: "Write a game design document (GDD) that an agent can build from: loop, rules, content tables, look, sound, scope and milestones, each naming the skill that does the work. Use when the person wants a design document, spec or plan for a game before it is built, or wants an existing game written up."
+---
+
+# Write the game design document
+
+The document is `design/GDD.md`. Its reader is an agent that has these skills
+and none of this conversation, so it has one job on every line: **say what this
+game is, and name the skill that says how to do it well.** This skill owns the
+document. `ask-me` owns the interview that finds the idea, and `game-playbook`
+owns the build that follows.
+
+- **Decide here, point there.** "Dash goes 4 tiles, once per landing" is a
+  decision and belongs in the document. How a dash should ease, buffer and sound
+  is craft: write `game-feel` and stop. Copied craft goes stale and drowns the
+  decisions.
+- **Every line can be built or checked.** "Combat is satisfying" is neither.
+  "A grunt dies in 2 hits and drops 1 coin" is both.
+- **Say whose decision it is.** The Decided section lists what the person chose, in
+  their words. Everything else in the document is a default, which the builder may
+  change when play says so.
+
+## 1. Gather what is already decided
+
+Read what exists before asking anything: `design/SPEC.md` (from `ask-me`), notes
+and references the person gave, and for an existing game its source and the
+running build. When the game exists, write down what it does today, and mark each
+planned change _(change)_, so nobody rebuilds what already works.
+
+## 2. Settle the spine
+
+Seven decisions shape all the others: the hook, the 30-second loop, how a run
+ends, perspective and engine, solo or online, the visual style, and what the first
+release leaves out.
+
+- **The hook or the loop is missing, or vague:** run `ask-me` first. A document
+  cannot rescue an idea nobody has had yet.
+- **Those two are clear and others are open:** ask about the ones that would be
+  expensive to change later (online play, 2D or 3D), one at a time with your
+  recommendation. Take a default for the rest.
+- **The person said to just write it, or can't answer now:** pick a default for
+  everything that is open.
+
+## 3. Write each section with its skill open
+
+Follow [references/template.md](references/template.md). It has the sections in
+order, what each must settle, and the **Skills** line to copy into it.
+
+- **Open a skill before you cite it.** Read in full the ones that decide what goes in
+  the section (`game-balance`, `level-design`, the style). For the rest the headings
+  are enough. Use the skill's names for things, and give the section or reference file
+  when only one part applies: `game-balance` (Cost & power curves).
+- **Say it when you go against a skill.** "Portrait, though `ship-ready` asks for
+  landscape" stops the builder from putting it back.
+- **Drop what the game doesn't have.** A one-screen arcade game has no story or
+  economy section. Take the heading out and, if a reader might expect it, put the
+  thing under "Not in this game".
+- **Real rows, not samples.** The enemy table lists every enemy in the first
+  release with its numbers. "And so on" hands the design to the builder.
+- **One name per thing.** The word in Terms is the word in every table, and later
+  in the code.
+- **Let the tables grow, not the prose.** Outside its tables, a small arcade game
+  needs about two pages.
+
+`design/GDD.md` replaces `design/SPEC.md`: carry every decision over, then leave
+one line in the SPEC that points to the document, so there is one place to look.
+
+## 4. Break it on paper
+
+Fix what you find in the document itself.
+
+1. **Degenerate play.** For each system: what if the player stands still, repeats
+   the one best move, hoards, or never takes the risk? Write the rule that answers
+   it.
+2. **Rejection gates** (`design-lenses`), those that paper can fail: no real decision
+   in the first 30 seconds, a main mechanic the player can ignore, challenge that is
+   only more things, rewards that change nothing, a space that shapes no decision.
+3. **The numbers.** Walk one full run through the tables: time to the first
+   decision, first loss and first win, and what the player owns at each point. When
+   numbers act on each other (spawn times, prices, paths), run them in a small
+   throwaway simulation with a lazy player and a careful one (`game-balance`, Proving
+   depth with simulated players). By hand you will miss the wave nobody can win.
+4. **Milestones against the rest.** Every row of content and every asset is in a
+   milestone. A milestone uses only what it or an earlier one builds: no button to a
+   screen that comes later, no proof that needs a sound that isn't in yet.
+5. **The same fact twice.** The thirty-second story, the tables and the proofs give
+   the same times, distances and words.
+
+## 5. Have a stranger read it
+
+Give the document alone to a fresh agent if you can start one, or read it again
+yourself from the top as if you had never seen the game. The reader must be able to
+answer these from the page:
+
+- What do I build first, and how will I know that it worked?
+- Which skills do I open for that, and for the milestone after it?
+- What am I free to change, and what do I have to ask about?
+- What is the player doing in second 20 of a run?
+
+Each question they have to guess at is a hole in the document. Then check every
+skill, section and file that it names: open the skill and find the heading.
+
+## 6. Hand it over
+
+Show the person the pitch, the first milestone and Open questions: the defaults that
+cost the most to change later. That is what they need to look at; the rest is theirs
+to browse. Move what they confirm into Decided.
+
+If they asked for the document, stop here. If they asked for the game, start on the
+first milestone with `game-playbook`.
+
+While the game is built the document stays true: a change to the design goes into
+it in the same change as the code. Other files keep their own jobs and the document
+only links to them: `art/BAR.md` (`game-review`), `art/LOOK.md` (`look`,
+`pixel-look`), `production/ASKS.md` (`production`), `NEXT_GAME.md` (`finish-it`).
+
+## Anti-patterns
+
+- **A document about documents**: market analysis, team roles, version tables, a
+  page on the genre's history. Nobody builds from it.
+- **Adjectives in place of rules**: tight, juicy, rewarding, immersive.
+- **Skill soup**: ten skills on every section. Name the one or two that will change
+  what gets built there.
+- **Twelve weapons on day one.** The first release is one mechanic made deep
+  (`finish-it`). The rest goes under Later.
+- **Silent defaults.** The person finds out in the build that you picked online
+  co-op for them.
+- **Everything at the end.** A plan where the first playable moment is milestone 4
+  finds out in milestone 4 that it isn't fun.
+
+## Done means
+
+- [ ] A fresh reader answers the four questions in step 5 from the page alone.
+- [ ] Each section that has a **Skills** line in the template has one here, and every
+      skill, section and file it names exists.
+- [ ] Decided holds what the person chose and nothing that you chose.
+- [ ] Each table is complete for the first release, with numbers.
+- [ ] The first milestone is playable, tests the riskiest assumption and says what
+      result would stop the project.
+- [ ] Each milestone ends in something a player can do and a check that proves it.
+- [ ] "Not in this game" and "Later" are both filled in.
+
+## Related skills
+
+- `ask-me`: the interview, when the idea is still fuzzy.
+- `game-playbook`: builds from the document.
+- `design-lenses`: judges the design once it can be played.
+- `production`: runs the build when it takes many rounds or several agents.
+- `finish-it`: cuts the scope when the document has grown past what will ship.
