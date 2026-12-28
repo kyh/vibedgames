@@ -144,6 +144,10 @@ export class ShowcaseScene extends Scene {
     this.lab = createAnimationLab({
       title: "Eldermoor",
       canvas: this.view.canvas,
+      hideOverlays: () => {
+        this.view.hideLabels();
+        this.cameras.main.setVisible(false);
+      },
       afterRender: (draw) => {
         this.events.once("postupdate", draw);
       },

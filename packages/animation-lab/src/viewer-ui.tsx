@@ -3,7 +3,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Dock, useLayout, usePanel } from "./dock.tsx";
-import { Camera, Choices, Group, Icon, Scrub, Switch } from "./fields.tsx";
+import { Sections, Camera, Choices, Group, Icon, Scrub, Switch } from "./fields.tsx";
 import { traces } from "./traces.ts";
 import type { Adapter, Controller } from "./controller.ts";
 import type { captureTools } from "./capture.ts";
@@ -181,6 +181,7 @@ const Playback = ({
     <>
       {bar.outline}
       <footer
+        hidden={!layout.visible.bottom}
         aria-label="Playback"
         ref={bar.ref}
         className={(live ? "live" : "") + bar.snapping}
@@ -242,10 +243,31 @@ const Playback = ({
           <Icon path="M3 4h18v16H3zM3 15h18M8 4v11M16 4v11" />
           <span>Reset layout</span>
         </Button>
+        <Button
+          className="hide-bar"
+          title="Hide playback"
+          aria-label="Hide playback"
+          onClick={() => {
+            layout.show("bottom", false);
+          }}
+        >
+          <Icon path="M5 9l7 7 7-7" />
+        </Button>
         {!layout.saved && (
           <output className="storage">Layout cannot be saved in this browser</output>
         )}
       </footer>
+      <Button
+        className="show bottom"
+        title="Open playback"
+        aria-label="Open playback"
+        hidden={layout.visible.bottom}
+        onClick={() => {
+          layout.show("bottom", true);
+        }}
+      >
+        <Icon path="M5 15l7-7 7 7" />
+      </Button>
     </>
   );
 };
@@ -270,97 +292,99 @@ const Viewer = ({ root, adapter, lab, reset, clock, trail, setTrail, info }: Pro
   return (
     <>
       <style>{style}</style>
-      <Dock side="left" layout={layout} subtitle={adapter.title}>
-        <Choices
-          label="Characters"
-          items={adapter.characters}
-          value={character.id}
-          choose={(id) => {
-            lab.select(id);
-          }}
-        />
-        <Capture root={root} lab={lab} live={live} />
-      </Dock>
-      <Dock
-        side="right"
-        layout={layout}
-        subtitle={`${character.label ?? character.id} · ${clip.label ?? clip.id}`}
-      >
-        <Choices
-          label="Actions"
-          items={clips.map((a) => ({
-            ...a,
-            group: a.group ?? ("seek" in a ? "Animations" : "Scenarios"),
-          }))}
-          value={clip.id}
-          choose={(id) => {
-            lab.select(character.id, id);
-          }}
-        />
-        <div className="events">
-          {!live &&
-            clip.events?.map((event) => (
+      <Sections value={layout.sections}>
+        <Dock side="left" layout={layout} subtitle={adapter.title}>
+          <Choices
+            label="Characters"
+            items={adapter.characters}
+            value={character.id}
+            choose={(id) => {
+              lab.select(id);
+            }}
+          />
+          <Capture root={root} lab={lab} live={live} />
+        </Dock>
+        <Dock
+          side="right"
+          layout={layout}
+          subtitle={`${character.label ?? character.id} · ${clip.label ?? clip.id}`}
+        >
+          <Choices
+            label="Actions"
+            items={clips.map((a) => ({
+              ...a,
+              group: a.group ?? ("seek" in a ? "Animations" : "Scenarios"),
+            }))}
+            value={clip.id}
+            choose={(id) => {
+              lab.select(character.id, id);
+            }}
+          />
+          <div className="events">
+            {!live &&
+              clip.events?.map((event) => (
+                <Button
+                  key={event.label}
+                  onClick={() => {
+                    lab.seek(event.time);
+                  }}
+                >
+                  {event.label}
+                </Button>
+              ))}
+          </div>
+          <p>{info}</p>
+          <Group label="Stage">
+            {Object.entries(adapter.parameters ?? {}).map(([name, param]) => (
+              <Scrub
+                key={name}
+                label={name}
+                min={param.min}
+                max={param.max}
+                step={param.step}
+                value={param.value}
+                change={(n) => {
+                  lab.setParameters({ [name]: n });
+                }}
+              />
+            ))}
+            {views.length > 0 && <Camera items={views} root={root} choose={lab.view} />}
+            {Object.entries(adapter.toggles ?? {}).map(([name, t]) => (
+              <Switch
+                key={name}
+                label={name}
+                enabled={t.get()}
+                set={t.set}
+                disabled={t.disabled?.()}
+              />
+            ))}
+            {adapter.project && (
+              <Switch label="Trails" enabled={trail} set={setTrail} disabled={live} />
+            )}
+            {Object.entries(adapter.controls ?? {}).map(([key, fn]) => (
               <Button
-                key={event.label}
+                key={key}
                 onClick={() => {
-                  lab.seek(event.time);
+                  fn();
                 }}
               >
-                {event.label}
+                {key}
               </Button>
             ))}
-        </div>
-        <p>{info}</p>
-        <Group label="Stage">
-          {Object.entries(adapter.parameters ?? {}).map(([name, param]) => (
-            <Scrub
-              key={name}
-              label={name}
-              min={param.min}
-              max={param.max}
-              step={param.step}
-              value={param.value}
-              change={(n) => {
-                lab.setParameters({ [name]: n });
-              }}
-            />
-          ))}
-          {views.length > 0 && <Camera items={views} root={root} choose={lab.view} />}
-          {Object.entries(adapter.toggles ?? {}).map(([name, t]) => (
-            <Switch
-              key={name}
-              label={name}
-              enabled={t.get()}
-              set={t.set}
-              disabled={t.disabled?.()}
-            />
-          ))}
-          {adapter.project && (
-            <Switch label="Trails" enabled={trail} set={setTrail} disabled={live} />
-          )}
-          {Object.entries(adapter.controls ?? {}).map(([key, fn]) => (
-            <Button
-              key={key}
-              onClick={() => {
-                fn();
-              }}
-            >
-              {key}
-            </Button>
-          ))}
-        </Group>
-        {!live && <Diagnostics key={`${character.id}:${clip.id}`} lab={lab} />}
-        <Button
-          className="reset"
-          onClick={() => {
-            setTrail(false);
-            reset();
-          }}
-        >
-          Reset
-          <Icon path="M3 4v6h6M3 10a9 9 0 1 1 1 7" />
-        </Button>
-      </Dock>
+          </Group>
+          {!live && <Diagnostics key={`${character.id}:${clip.id}`} lab={lab} />}
+          <Button
+            className="reset"
+            onClick={() => {
+              setTrail(false);
+              reset();
+            }}
+          >
+            Reset
+            <Icon path="M3 4v6h6M3 10a9 9 0 1 1 1 7" />
+          </Button>
+        </Dock>
+      </Sections>
       <Playback lab={lab} layout={layout} clock={clock} />
     </>
   );

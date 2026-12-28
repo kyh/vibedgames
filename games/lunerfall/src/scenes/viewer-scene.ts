@@ -76,6 +76,7 @@ export class ViewerScene extends Scene {
       },
       toggles: {
         Hitboxes: {
+          overlay: true,
           initial: true,
           get: () => this.fxLayer?.visible ?? false,
           set: (enabled) => {

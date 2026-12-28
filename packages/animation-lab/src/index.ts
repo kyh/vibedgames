@@ -15,19 +15,27 @@ export const createAnimationLab = (adapter: Adapter) => {
   const controller = createController(adapter);
   const lab = { ...controller, ...captureTools(adapter, controller) };
   const ui = mount(adapter, lab);
-  const target = Object.assign(window, { __ANIMATION_LAB__: lab });
+
+  const api = {
+    ...lab,
+    prepareCapture: () => {
+      ui?.prepareCapture();
+    },
+  };
+
+  const target = Object.assign(window, { __ANIMATION_LAB__: api });
 
   return {
     tick(dt: number) {
       const elapsed = lab.tick(dt);
-      ui.refresh();
+      ui?.refresh();
 
       return elapsed;
     },
     dispose() {
-      ui.dispose();
+      ui?.dispose();
 
-      if (target.__ANIMATION_LAB__ === lab) {
+      if (target.__ANIMATION_LAB__ === api) {
         Reflect.deleteProperty(window, "__ANIMATION_LAB__");
       }
     },

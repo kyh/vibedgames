@@ -39,10 +39,12 @@ export interface Adapter {
   canvas: HTMLCanvasElement;
   characters: Character[];
   views?: Record<string, () => void>;
+  hideOverlays?: () => void;
   toggles?: Record<
     string,
     {
       initial: boolean;
+      overlay?: boolean;
       get: () => boolean;
       set: (enabled: boolean) => void;
       disabled?: () => boolean;

@@ -7,7 +7,7 @@ import { isJsonObject, isJsonString } from "../lib/types.ts";
 import { ensureAgentBrowser, projectSessionId } from "./playtest.ts";
 
 const usage =
-  "Open ?viewer=1 with vg playtest open, then vg animation list | guidance | test --all | inspect|analyze|capture|baseline|compare <character> <clip> [--views Front,Side] [--output sheet.jpg] [--json]";
+  "Open ?viewer=1&ui=0 with vg playtest open, then vg animation list | guidance | test --all | inspect|analyze|capture|baseline|compare <character> <clip> [--views Front,Side] [--output sheet.jpg] [--json]";
 
 const expressions = new Map([
   ["list", "lab.list()"],
@@ -55,7 +55,7 @@ export const animationCommand = defineCommand({
       ? `lab.select(${JSON.stringify(character)},${JSON.stringify(clip)});`
       : "";
 
-    const script = `(async()=>{const lab=window.__ANIMATION_LAB__;if(!lab)throw new Error("Open the game's ?viewer=1 and wait for Animation Lab");${select}return ${expression}})()`;
+    const script = `(async()=>{const lab=window.__ANIMATION_LAB__;if(!lab)throw new Error("Open the game's ?viewer=1 and wait for Animation Lab");lab.prepareCapture?.();${select}return ${expression}})()`;
 
     execute(script, verb, args.output, args.json);
   },

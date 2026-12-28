@@ -3,7 +3,7 @@ import { Button } from "@base-ui/react/button";
 import { useDrag } from "@use-gesture/react";
 import { useRef, useState, useEffect } from "react";
 import type { ReactNode } from "react";
-import { home, layoutStore } from "./layout.ts";
+import { home, layoutStore, panelVisibility, setPanel } from "./layout.ts";
 import type { Edge, Position } from "./layout.ts";
 import { Icon } from "./fields.tsx";
 
@@ -19,11 +19,9 @@ export const useLayout = (title: string) => {
     bottom: store.read("bottom"),
   }));
 
-  const [visible, setVisible] = useState(() => {
-    const wide = !matchMedia("(max-width: 760px)").matches;
-
-    return { left: wide, right: wide };
-  });
+  const [compact, setCompact] = useState(() => matchMedia("(max-width: 760px)").matches);
+  const [settings, setSettings] = useState(store.visibility);
+  const visible = panelVisibility(settings, compact);
 
   const [saved, setSaved] = useState(true);
 
@@ -31,7 +29,7 @@ export const useLayout = (title: string) => {
     const media = matchMedia("(max-width: 760px)");
 
     const fit = () => {
-      setVisible({ left: !media.matches, right: !media.matches });
+      setCompact(media.matches);
     };
 
     media.addEventListener("change", fit);
@@ -43,8 +41,7 @@ export const useLayout = (title: string) => {
 
   const reset = () => {
     setPositions({ left: home, right: home, bottom: home });
-    const wide = !matchMedia("(max-width: 760px)").matches;
-    setVisible({ left: wide, right: wide });
+    setSettings(new URLSearchParams());
     setSaved(store.reset());
   };
 
@@ -56,12 +53,31 @@ export const useLayout = (title: string) => {
     }
   };
 
-  const show = (side: "left" | "right", open: boolean) => {
-    const mobile = matchMedia("(max-width: 760px)").matches;
-    setVisible((prev) => ({ ...(mobile ? { left: false, right: false } : prev), [side]: open }));
+  const persist = (next: URLSearchParams) => {
+    setSettings(next);
+    setSaved(store.saveVisibility(next));
   };
 
-  return { positions, visible, update, show, reset, saved };
+  const show = (edge: Edge, open: boolean) => {
+    persist(setPanel(settings, compact, edge, open));
+  };
+
+  const sections = (label: string) => ({
+    open: !settings.has(`section:${label}`),
+    onOpenChange: (open: boolean) => {
+      const next = new URLSearchParams(settings);
+
+      if (open) {
+        next.delete(`section:${label}`);
+      } else {
+        next.set(`section:${label}`, "collapsed");
+      }
+
+      persist(next);
+    },
+  });
+
+  return { positions, visible, sections, update, show, reset, saved };
 };
 
 type Layout = ReturnType<typeof useLayout>;
@@ -128,7 +144,7 @@ export const usePanel = (layout: Layout, edge: Edge, name: string) => {
         setTarget(null);
       }
     },
-    { threshold: 0, pointer: { keys: false }, filterTaps: true },
+    { threshold: 0, pointer: { keys: false } },
   );
 
   const direction = { left: 1, right: -1, bottom: 2 }[edge];

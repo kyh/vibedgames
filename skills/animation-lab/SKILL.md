@@ -17,10 +17,10 @@ Set rig-specific limits for rotation, wrist deviation and elbow flexion using lo
 
 ## Improve one movement
 
-Open the local game and wait for the viewer. Substitute the IDs from the list.
+Use `&ui=0` for testing, hill climbing and recording. This keeps panels, buttons and debug overlays out of the footage while the browser API stays available. Use `&ui=1` to inspect the controls themselves. Wait for the viewer and substitute the IDs from the list.
 
 ```sh
-vg playtest open 'http://localhost:5173/?viewer=1'
+vg playtest open 'http://localhost:5173/?viewer=1&ui=0'
 vg playtest wait --fn '!!window.__ANIMATION_LAB__'
 vg animation list --json
 vg animation inspect knight Running_A

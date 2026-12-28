@@ -283,6 +283,10 @@ export class WorldView {
   setAimGuide(guide: AimGuide | null) {
     this.guide = guide;
   }
+  hideLabels() {
+    this.labels.hidden = true;
+  }
+
   clearUnitViews() {
     for (const b of this.bodies.values()) {
       b.release();

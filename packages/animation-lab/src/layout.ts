@@ -13,7 +13,7 @@ export const layoutStore = (
   title: string,
   storage: () => Pick<Storage, "getItem" | "setItem" | "removeItem">,
 ) => {
-  const key = (edge: Edge) => `animation-lab:layout:${path}:${title}:${edge}`;
+  const key = (edge: Edge | "visibility") => `animation-lab:layout:${path}:${title}:${edge}`;
 
   const read = (edge: Edge) => {
     try {
@@ -45,8 +45,68 @@ export const layoutStore = (
     }
   };
 
-  const reset = () =>
-    [write("left", home), write("right", home), write("bottom", home)].every(Boolean);
+  const visibility = () => {
+    try {
+      return new URLSearchParams(storage().getItem(key("visibility")) ?? "");
+    } catch {
+      return new URLSearchParams();
+    }
+  };
 
-  return { read, write, reset };
+  const saveVisibility = (settings: URLSearchParams) => {
+    try {
+      if (settings.size) {
+        storage().setItem(key("visibility"), settings.toString());
+      } else {
+        storage().removeItem(key("visibility"));
+      }
+
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const reset = () =>
+    [
+      write("left", home),
+      write("right", home),
+      write("bottom", home),
+      saveVisibility(new URLSearchParams()),
+    ].every(Boolean);
+
+  return { read, write, visibility, saveVisibility, reset };
+};
+
+export const panelVisibility = (settings: URLSearchParams, compact: boolean) => ({
+  left: compact ? settings.get("drawer") === "left" : !settings.has("left"),
+  right: compact ? settings.get("drawer") === "right" : !settings.has("right"),
+  bottom: !settings.has(compact ? "compact-bar" : "bottom"),
+});
+
+export const setPanel = (
+  settings: URLSearchParams,
+  compact: boolean,
+  edge: Edge,
+  open: boolean,
+) => {
+  const next = new URLSearchParams(settings);
+
+  if (compact && edge !== "bottom") {
+    if (open) {
+      next.set("drawer", edge);
+    } else {
+      next.delete("drawer");
+    }
+  } else {
+    const name = compact ? "compact-bar" : edge;
+
+    if (open) {
+      next.delete(name);
+    } else {
+      next.set(name, "hidden");
+    }
+  }
+
+  return next;
 };

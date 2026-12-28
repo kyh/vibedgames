@@ -44,6 +44,12 @@ const keyboard = (lab: Lab, adapter: Adapter, event: KeyboardEvent) => {
   event.preventDefault();
 };
 
+export const cleanView = (params: URLSearchParams, automated: boolean) => {
+  const ui = params.get("ui");
+
+  return ui === "0" || (ui !== "1" && automated);
+};
+
 export const mount = (adapter: Adapter, lab: Lab) => {
   const params = new URLSearchParams(location.search);
 
@@ -51,6 +57,22 @@ export const mount = (adapter: Adapter, lab: Lab) => {
     adapter.characters.find((c) => c.id === params.get("char")) ?? lab.current().character;
 
   lab.select(initial.id, initial.clips().find((a) => a.id === params.get("clip"))?.id);
+
+  const prepareCapture = () => {
+    for (const control of Object.values(adapter.toggles ?? {})) {
+      if (control.overlay === true && control.get()) {
+        control.set(false);
+      }
+    }
+
+    adapter.hideOverlays?.();
+  };
+
+  if (cleanView(params, navigator.webdriver)) {
+    prepareCapture();
+
+    return null;
+  }
 
   let ui: ReturnType<typeof import("./viewer-ui.tsx").renderViewer> | undefined;
   let disposed = false;
@@ -92,15 +114,26 @@ export const mount = (adapter: Adapter, lab: Lab) => {
 
   window.addEventListener("keydown", handle);
 
-  return {
-    refresh() {
-      ui?.refresh();
-    },
-    dispose() {
+  const dispose = () => {
+    if (!disposed) {
       disposed = true;
       window.removeEventListener("keydown", handle);
       ui?.dispose();
+      ui = undefined;
       host.remove();
+    }
+  };
+
+  return {
+    prepareCapture() {
+      if (!disposed && params.get("ui") !== "1") {
+        dispose();
+        prepareCapture();
+      }
     },
+    refresh() {
+      ui?.refresh();
+    },
+    dispose,
   };
 };

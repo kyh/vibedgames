@@ -38,12 +38,12 @@ For WebGL, register `afterRender(draw)` to invoke the callback after the next re
 
 Browse characters and captures on the left, inspect actions and diagnostics on the right, and control playback along the bottom. Drag a side panel by its header on desktop or move the playback bar by its grip. Drop near the outlined home position to pin it there, double-click the handle, or focus it and press Home. Drag the inner edge of either side panel or the right edge of the playback bar to resize on desktop. Double-click that edge to restore the default width. Use **Reset layout** at the right end of the playback bar to restore the positions and widths of all three panels and clear this game's saved layout. On desktop this also shows both side panels. Your selected animation, playback settings and baselines stay intact.
 
-The browser remembers positions and widths for each game across reloads when local storage is available. On small screens, open either panel with its corner button. Drag a numeric field to scrub or click its value to type a precise number. Collapse groups to keep the controls you use together.
+The browser remembers panel positions, widths, visibility and collapsed sections per game in local storage. Desktop and mobile keep separate visibility settings. Reset layout clears both and expands every section. When playback is hidden, reopen it from the bottom center. On small screens, open either panel with its corner button. Drag a numeric field to scrub or click its value to type a precise number. Collapse groups to keep the controls you use together.
 
 Deep link with `?viewer=1&char=runner&clip=run`. Use left and right arrows to switch characters, up and down to change actions. Step by authored sprite holds or 1/60 second for continuous poses. Select a failure to jump to its worst sample. Save a baseline, edit the game, reopen the same character and clip on the same origin and compare. The baseline stores a JPEG sheet and report in local storage. Save the corresponding source separately.
 
 ```sh
-vg playtest open 'http://localhost:5173/?viewer=1'
+vg playtest open 'http://localhost:5173/?viewer=1&ui=0'
 vg playtest wait --fn '!!window.__ANIMATION_LAB__'
 vg animation list --json
 vg animation inspect runner run
@@ -53,6 +53,8 @@ vg animation baseline runner run
 vg animation compare runner run
 vg animation test --all
 ```
+
+Automated browsers reporting WebDriver and `vg animation` commands use a clean stage by default. Add `&ui=0` to start clean before recording in any browser, or `&ui=1` to test the controls. A clean stage leaves saved layouts untouched. Mark diagnostic toggles with `overlay: true` and supply `hideOverlays()` for game-specific HUD layers. Call `lab.prepareCapture()` to switch an existing viewer to a clean stage until reload.
 
 Commands use the current playtest session. The sweep exits 1 for failed checks and lists skipped live scenarios. Review unavailable checks separately. The browser exposes `window.__ANIMATION_LAB__` with `list`, `select`, `state`, `play(false)`, `seek(seconds)`, `step(1)`, `setLoop`, `setSpeed`, `view`, `sample`, `analyze(profile)`, `guidance`, `testAll`, `setParameters`, `screenshot`, `record`, `onionSkin`, `captureContactSheet(views)`, `baseline` and `compare`. Await captures sequentially. Changing a parameter updates the game via its setter. Persist accepted values in game source.
 

@@ -5,7 +5,7 @@ import { Input } from "@base-ui/react/input";
 import { Slider } from "@base-ui/react/slider";
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
-import { useState, useEffect, useRef } from "react";
+import { createContext, useContext, useState, useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
 export const Icon = ({ path }: { path: string }) => (
@@ -14,8 +14,14 @@ export const Icon = ({ path }: { path: string }) => (
   </svg>
 );
 
+export const Sections = createContext<
+  (label: string) => { open: boolean; onOpenChange: (value: boolean) => void }
+>(() => {
+  throw new Error("Missing layout");
+});
+
 export const Group = ({ label, children }: { label: string; children: ReactNode }) => (
-  <Collapsible.Root defaultOpen>
+  <Collapsible.Root {...useContext(Sections)(label)}>
     <Collapsible.Trigger className="summary">{label}</Collapsible.Trigger>
     <Collapsible.Panel keepMounted>
       <div className="rows">{children}</div>

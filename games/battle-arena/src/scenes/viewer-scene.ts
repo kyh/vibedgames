@@ -352,6 +352,7 @@ export class ViewerScene {
       },
       toggles: {
         "Hit regions": {
+          overlay: true,
           initial: false,
           get: () => this.showHitViz,
           set: (enabled) => {
@@ -363,6 +364,7 @@ export class ViewerScene {
           },
         },
         Skeleton: {
+          overlay: true,
           initial: false,
           get: () => this.skeleton?.visible ?? false,
           disabled: () => !this.skeleton,
@@ -373,6 +375,7 @@ export class ViewerScene {
           },
         },
         "Ground grid": {
+          overlay: true,
           initial: false,
           get: () => this.grid?.visible ?? false,
           set: (enabled) => {
