@@ -294,7 +294,12 @@ const sp = (x: number, h: number, z: number) => {
 const throwAt = (age: number, leaves: number, lands: number) =>
   Math.min(1, (age - leaves) / (lands - leaves));
 
+const openWay = (x: number, y: number, dx: number, dy: number, most: number) =>
+  Math.min(most, firstCover(x, y, x + dx * most, y + dy * most)?.far ?? most);
+
 const RAMP_RISE = 1.4;
+const RUPTURE_LONG = 6.2;
+const STREAK_FLIES = 0.26;
 const IN_THE_AIR = 0.45;
 
 const tossHeight = (t: number) => 1.5 + Math.sin(t * Math.PI) * 1.4 - t * 1.4;
@@ -1848,7 +1853,7 @@ export class Fx {
     const ang = Math.atan2(dy, dx);
     const kx = x;
     const ky = y;
-    const end = Math.min(7, firstCover(x, y, x + dx * 7, y + dy * 7)?.far ?? 7);
+    const end = openWay(x, y, dx, dy, 7);
 
     for (let seg = 0; seg < 6; seg += 1) {
       const d = 1.2 + seg * 1.12;
@@ -1880,6 +1885,46 @@ export class Fx {
     }
   }
 
+  private rupture(x: number, y: number, dx: number, dy: number) {
+    const ang = Math.atan2(dy, dx);
+    const end = openWay(x, y, dx, dy, RUPTURE_LONG);
+    const mid = end / 2;
+    const ahead = Math.min(0.9, end * 0.3);
+    this.slashArc(x + dx * ahead, y + dy * ahead, ang, 2.9, 0xff_5a_78, {
+      dir: -1,
+      height: 1.5,
+      lead: 0.16,
+      life: 0.28,
+      span: 0.8,
+      tilt: 0.6,
+    });
+    this.crack(x + dx * mid, y + dy * mid, ang, mid * 1.1, 0.85, 0xff_30_60, 2.2, 1);
+    this.castStreak(x, y, dx, dy, 0xff_30_60, 20, 14, 0.2);
+
+    for (let i = 0; i < 9; i += 1) {
+      const d = 0.8 + i * 0.6;
+
+      if (d > end) {
+        break;
+      }
+
+      const side = (i % 2 === 0 ? 1 : -1) * (0.62 - i * 0.04);
+      this.spikes.ring(x + dx * d - dy * side, y + dy * d + dx * side, 0.01, 1, 0xf0_24_54, {
+        exitMs: 260,
+        h: 1.1 + (i % 3) * 0.3,
+        holdMs: 420,
+        riseMs: 35 + i * 8,
+        tiltOut: 0.4,
+        w: 0.52,
+      });
+    }
+
+    if (end < RUPTURE_LONG) {
+      this.star(x + dx * end, 0.9, y + dy * end, 1.5, 0xff_5a_78, { life: 0.18, spikes: 8 });
+      this.poof(x + dx * end, 0.5, y + dy * end, 6, { size: 1.2, speed: 3.4 });
+    }
+  }
+
   private rogueStrikeFx(key: string, x: number, y: number, dx: number, dy: number, r: number) {
     switch (key) {
       case "Q": {
@@ -1897,31 +1942,7 @@ export class Fx {
       }
 
       case "W": {
-        this.slashArc(x + dx * 2, y + dy * 2, Math.atan2(dy, dx), 2.4, 0xff_5a_78, {
-          dir: -1,
-          lead: 0.12,
-          life: 0.26,
-          span: 0.6,
-          tilt: 0.5,
-        });
-        this.crack(x + dx * 3, y + dy * 3, Math.atan2(dy, dx), 3.3, 0.85, 0xff_30_60, 2.2, 1);
-        this.castStreak(x, y, dx, dy, 0xff_30_60, 20, 14, 0.2);
-
-        for (let i = 0; i < 8; i += 1) {
-          const d = 1 + i * 0.62;
-          const side = (i % 2 === 0 ? 1 : -1) * 0.22;
-          this.delay(i * 0.009, () => {
-            this.spikes.ring(x + dx * d - dy * side, y + dy * d + dx * side, 0.01, 1, 0xf0_24_54, {
-              exitMs: 260,
-              h: 1.1 + (i % 3) * 0.3,
-              holdMs: 420,
-              riseMs: 70,
-              tiltOut: 0.4,
-              w: 0.52,
-            });
-          });
-        }
-
+        this.rupture(x, y, dx, dy);
         break;
       }
 
@@ -2846,10 +2867,12 @@ export class Fx {
     spread = 0.25,
   ) {
     const base = Math.atan2(dy, dx);
+    const flies = speed * STREAK_FLIES;
+    const held = speed * (openWay(x, y, dx, dy, flies) / flies);
 
     for (let i = 0; i < n; i += 1) {
       const a = base + (Math.random() - 0.5) * spread;
-      const spd = speed * (0.7 + Math.random() * 0.6);
+      const spd = held * (0.7 + Math.random() * 0.6);
       const o = sp(x + Math.cos(a) * 0.6, 1.15, y + Math.sin(a) * 0.6);
       o.vx = Math.cos(a) * spd;
       o.vz = Math.sin(a) * spd;
@@ -2970,7 +2993,8 @@ export class Fx {
   }
 
   /** Anime crescent slash: a pointed arc that sweeps open along `facing` (sim
-   *  angle), holds a hot edge, and erodes. `reach` = arc radius; `tilt` lifts
+   *  angle), holds a hot edge, and erodes. `wanted` = arc radius,
+   *  cut short by a wall in front; `tilt` lifts
    *  the arc plane off the ground toward the camera (0 = flat ring, ~0.5 =
    *  reads best from the chase cam); `dir` -1 sweeps
    *  left to right, 1 the other way; `lead` starts it partway across, so it is
@@ -2979,7 +3003,7 @@ export class Fx {
     x: number,
     y: number,
     facing: number,
-    reach: number,
+    wanted: number,
     color: number,
     opts: {
       tilt?: number;
@@ -3000,6 +3024,8 @@ export class Fx {
 
     const { tilt = 0.5, span = 1.05, life = 0.26, height = 1.15, dir = 1 } = opts;
     const { wide = 0.4, lead = 0, pitch = 0 } = opts;
+    const open = openWay(x, y, Math.cos(facing), Math.sin(facing), wanted);
+    const reach = open < wanted ? Math.min(wanted, Math.max(1.6, open + 0.5)) : wanted;
     const drop = Math.min(0.9, (height - 0.15) / (reach * Math.sin(Math.min(span, Math.PI / 2))));
     const lean = Math.sign(tilt) * Math.min(Math.abs(tilt), Math.asin(Math.max(0.05, drop)));
     const ahead = surfaceHeight(x + Math.cos(facing) * reach, y + Math.sin(facing) * reach);

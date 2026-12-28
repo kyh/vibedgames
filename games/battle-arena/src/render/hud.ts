@@ -1952,6 +1952,15 @@ export class Hud {
     }
   }
 
+  /** Where the final standings sit on the screen, once they are up. */
+  endCard() {
+    const card = this.endEl.querySelector<HTMLElement>(".ba-end-card");
+
+    return card && this.endEl.hidden === false
+      ? { left: card.offsetLeft, top: card.offsetTop, width: card.offsetWidth }
+      : null;
+  }
+
   private seatHeld(me: Unit) {
     const feet = this.view.worldToScreen(me.x, me.y, surfaceHeight(me.x, me.y));
     const near = this.view.worldToScreen(me.x + 1, me.y, surfaceHeight(me.x, me.y));

@@ -377,3 +377,45 @@ test("a shot from high on a ramp reaches the hill past the ramp's inside corner"
     assert.equal(shoot(from, to).hurt, true, `${from.x},${from.y}`);
   }
 });
+
+test("an arrow that clears a barrel flies on to the enemy behind it", () => {
+  const prop = [...createWorld(7).units.values()].find((u) => u.champId === "barrel_large");
+  assert.ok(prop);
+
+  const aside = prop.radius + 0.6;
+
+  const { shooter, target, world } = duel(
+    { x: prop.x - 2.5, y: prop.y + aside },
+    { x: prop.x + 2.5, y: prop.y + aside },
+  );
+
+  const before = target.hp;
+  world.units.set(prop.id, prop);
+
+  step(world);
+
+  for (const u of world.units.values()) {
+    if (u.kind === "creep") {
+      world.units.delete(u.id);
+    }
+  }
+
+  spawnProjectile(world, shooter, {
+    damage: 50,
+    dirX: 1,
+    dirY: 0,
+    dtype: "physical",
+    hitRadius: 1.15,
+    kind: "arrow",
+    radius: 0,
+    range: 12,
+    speed: 28,
+  });
+
+  for (let i = 0; i < 20; i += 1) {
+    step(world);
+  }
+
+  assert.ok(target.hp < before);
+  assert.equal(prop.hp, prop.maxHp);
+});

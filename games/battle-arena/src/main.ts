@@ -422,7 +422,7 @@ const main = async () => {
   });
 
   setPauseHandlers({
-    escapePauses: () => activeScene !== null && !activeScene.isMenuOpen,
+    escapePauses: () => activeScene !== null && !activeScene.isMenuOpen && !activeScene.isOver,
     onPause: () => {
       pauseOverlay.show();
       activeScene?.pauseAudio();

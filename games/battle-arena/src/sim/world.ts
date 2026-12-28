@@ -663,7 +663,33 @@ const moveBy = (u: Unit, dx: number, dy: number) => {
   u.y = e.y;
 };
 
-export const moveUnit = (w: World, u: Unit, dt: number) => {
+const CAREFUL_STEP = 0.25;
+
+const shoveOffProps = (u: Unit, bodies: ReadonlyMap<string, Unit>) => {
+  for (const p of bodies.values()) {
+    if (p.kind !== "prop" || !p.alive) {
+      continue;
+    }
+
+    const dx = u.x - p.x;
+    const dy = u.y - p.y;
+    const min = u.radius + p.radius;
+    const d2 = dx * dx + dy * dy;
+
+    if (d2 < min * min && d2 > 1e-6) {
+      const d = Math.sqrt(d2);
+      u.x += (dx / d) * (min - d);
+      u.y += (dy / d) * (min - d);
+    }
+  }
+};
+
+export const moveUnit = (
+  w: World,
+  u: Unit,
+  dt: number,
+  bodies: ReadonlyMap<string, Unit> = w.units,
+) => {
   if (w.now < u.dashUntil) {
     u.steerVx = u.dashVx;
     u.steerVy = u.dashVy;
@@ -712,7 +738,16 @@ export const moveUnit = (w: World, u: Unit, dt: number) => {
   u.vx = vx;
   u.vy = vy;
 
-  moveBy(u, vx * dt, vy * dt);
+  const grounded = isDashing(w, u) && w.now >= u.jumpUntil;
+  const hops = grounded ? Math.ceil((Math.hypot(vx, vy) * dt) / CAREFUL_STEP) : 1;
+
+  for (let i = 0; i < Math.max(1, hops); i += 1) {
+    moveBy(u, (vx * dt) / Math.max(1, hops), (vy * dt) / Math.max(1, hops));
+
+    if (grounded) {
+      shoveOffProps(u, bodies);
+    }
+  }
 
   if (!isDashing(w, u) && (u.aimX !== 0 || u.aimY !== 0)) {
     u.facing = Math.atan2(u.aimY, u.aimX);
@@ -836,26 +871,11 @@ const clampAll = (w: World) => {
  *  Shoves between moving bodies are left out — only the host knows where the
  *  others are now; reconciliation absorbs those. */
 export const stepBody = (w: World, u: Unit, dt: number, bodies: ReadonlyMap<string, Unit>) => {
-  moveUnit(w, u, dt);
+  moveUnit(w, u, dt, bodies);
   const fromX = u.x;
   const fromY = u.y;
 
-  for (const p of bodies.values()) {
-    if (p.kind !== "prop" || !p.alive) {
-      continue;
-    }
-
-    const dx = u.x - p.x;
-    const dy = u.y - p.y;
-    const min = u.radius + p.radius;
-    const d2 = dx * dx + dy * dy;
-
-    if (d2 < min * min && d2 > 1e-6) {
-      const d = Math.sqrt(d2);
-      u.x += (dx / d) * (min - d);
-      u.y += (dy / d) * (min - d);
-    }
-  }
+  shoveOffProps(u, bodies);
 
   const e = walk(fromX, fromY, u.x, u.y, u.radius);
   const r = resolveObstacles(e.x, e.y, u.radius);
@@ -867,11 +887,11 @@ export const stepBody = (w: World, u: Unit, dt: number, bodies: ReadonlyMap<stri
 
 const PODIUM = [
   { x: 0, y: 11.5 },
-  { x: -2.3, y: 10 },
-  { x: 2.3, y: 10 },
-  { x: 4.5, y: 10.2 },
-  { x: -4.4, y: 10.2 },
-  { x: 6.6, y: 9.9 },
+  { x: -1.9, y: 10.4 },
+  { x: 1.9, y: 10.4 },
+  { x: 3.7, y: 10.2 },
+  { x: -3.7, y: 10.2 },
+  { x: 5.5, y: 10 },
 ] as const;
 
 const endMatch = (w: World, winner: string, name: string) => {

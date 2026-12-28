@@ -137,7 +137,8 @@ const makeToy = (geo: THREE.BufferGeometry | undefined) => {
 
 const MUZZLE = 0.9;
 const DIVE = 0.55;
-const CLIMB = 1.6;
+const CLIMB = 0.95;
+const LEAD_SPARE = 0.25;
 const LOOKS_AHEAD = 3.2;
 const OVER_AHEAD = [0.8, 1.6, 2.4, LOOKS_AHEAD] as const;
 const BIG_BODY = 0.9;
@@ -171,10 +172,15 @@ const placeProjectile = (p: Projectile, mesh: THREE.Object3D, now: number, isNew
   const uy = p.vy / speed;
   const foot = isNew ? surfaceHeight(p.x - ux * back, p.y - uy * back) : groundUnder(p, ux, uy);
   const height = Math.max(0, foot) + 1.1 + drop;
-  const run = Math.hypot(p.x - mesh.position.x, p.y - mesh.position.z);
+  const lead = Math.min(p.traveled, Math.max(0, p.hitRadius - LEAD_SPARE));
+  const wall = lead > 0 ? firstCover(p.x, p.y, p.x + ux * lead, p.y + uy * lead) : null;
+  const ahead = wall?.far ?? lead;
+  const px = p.x + ux * ahead;
+  const py = p.y + uy * ahead;
+  const run = Math.hypot(px - mesh.position.x, py - mesh.position.z);
   const from = mesh.position.y;
   const y = isNew ? height : Math.max(from - run * DIVE, Math.min(from + run * CLIMB, height));
-  mesh.position.set(p.x, y, p.y);
+  mesh.position.set(px, y, py);
   mesh.rotation.set(0, Math.atan2(p.vx, p.vy), p.kind === "arrow" ? 0 : now * 0.012);
 
   if (p.kind === "hexbolt") {

@@ -85,6 +85,20 @@ const SHADOW_MAP = 2048;
 const HAZE = 0x9a_dc_d6;
 
 const SALUTE_BACK = 8.2;
+const SALUTE_FAR = 15;
+const ROW_LEFT = -4.8;
+const ROW_RIGHT = 6.6;
+const ROW_LONG = ROW_RIGHT - ROW_LEFT;
+const ROW_MIDDLE = (ROW_LEFT + ROW_RIGHT) / 2;
+const GUTTER = 12;
+
+interface Salute {
+  star: { x: number; y: number };
+  me: { x: number } | null;
+  /** The final standings on the screen, once they are up. */
+  card: { left: number; top: number; width: number } | null;
+  dt: number;
+}
 
 export class View {
   private readonly reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null;
@@ -385,29 +399,40 @@ export class View {
     }
   }
 
-  /** The victory shot: stand in front of the winner, low and close, and drift. */
-  salute(at: { x: number; y: number; aimX: number; aimY: number }, dt: number) {
-    const ground = terrainHeight(at.x, at.y);
-
+  /** The victory shot: the line-up from the front, low, drifting a little. It
+   *  stands as far back as the room beside the standings asks for; when the whole
+   *  row can't fit there, it holds the winner and the player. */
+  salute({ star, me, card, dt }: Salute) {
+    const ground = terrainHeight(star.x, star.y);
     this.saluteT += dt;
-    const { aspect } = this.camera;
-    const wide = aspect > 1.2;
+    const wide = window.innerWidth;
+    const high = window.innerHeight;
+    const lens = high / 2 / Math.tan(THREE.MathUtils.degToRad(CAM.fov / 2));
+    const beside = card !== null && card.left > wide * 0.25;
+    const free = beside ? card.left - GUTTER : wide;
+    const back = Math.min(SALUTE_FAR, Math.max(SALUTE_BACK, (lens * ROW_LONG) / free));
+    const shown = (free / lens) * back;
+    const mine = me?.x ?? star.x;
+    const middle = shown < ROW_LONG ? (star.x + mine) / 2 : ROW_MIDDLE;
+    const slack = Math.max(0, (shown - ROW_LONG) / 2);
+
+    const centre = Math.min(
+      ROW_RIGHT - shown / 2 + slack,
+      Math.max(ROW_LEFT + shown / 2 - slack, middle),
+    );
+
     const ease = 1 - Math.max(0, 1 - this.saluteT / 1.4) ** 3;
-    const drift = this.reducedMotion?.matches ? 0 : Math.sin(this.saluteT * 0.22) * 0.16;
-    const yaw = Math.atan2(at.aimX, at.aimY) + drift;
-    const back = (wide ? SALUTE_BACK : SALUTE_BACK * 0.74) + (1 - ease) * 5;
-    const aside = wide ? 1.7 : 0;
-    const sin = Math.sin(yaw);
-    const cos = Math.cos(yaw);
-    const x = at.x + cos * aside;
-    const z = at.y - sin * aside;
-    const eye = Math.max(ground, terrainHeight(x + sin * back, z + cos * back)) + 2.5;
+    const drift = this.reducedMotion?.matches ? 0 : Math.sin(this.saluteT * 0.22) * 0.35;
+    const x = centre + ((wide / 2 - free / 2) / lens) * back;
+    const z = star.y + back + (1 - ease) * 4;
+    const eye = Math.max(ground, terrainHeight(x, z)) + 2.5 + Math.max(0, back - 9) * 0.4;
+    const seat = card !== null && !beside ? Math.max(0, high / 2 - card.top * 0.74) : 0;
     this.cinematic(
-      this.scratchA.set(x + sin * back, eye, z + cos * back),
-      this.look.set(x, ground + (wide ? 1.35 : 0.9), z),
+      this.scratchA.set(x + drift, eye, z),
+      this.look.set(x, ground + 1.3 - (seat / lens) * back, star.y),
       dt,
     );
-    this.aimSun(at.x, at.y);
+    this.aimSun(star.x, star.y);
   }
 
   endSalute() {

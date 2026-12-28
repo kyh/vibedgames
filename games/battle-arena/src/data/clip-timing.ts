@@ -263,7 +263,7 @@ const REACH = new Map<string, number>(
     Melee_Dualwield_Attack_Slice: 0.56,
     Melee_Dualwield_Attack_Stab: 0.28,
     Melee_Unarmed_Attack_Punch_A: 0.42,
-    Melee_Unarmed_Smash: 0.28,
+    Melee_Unarmed_Smash: 0.225,
     Ranged_Bow_Release: 0.03,
     Ranged_Bow_Release_Up: 0.03,
     Ranged_Magic_Raise: 0.22,

@@ -373,6 +373,8 @@ export const spawnProjectile = (w: World, owner: Unit, a: SpawnProjArgs) => {
   w.projectiles.set(p.id, p);
 };
 
+const PROP_GRAZE = 0.25;
+
 const scanProjectileHits = (w: World, p: Projectile) => {
   for (const u of w.units.values()) {
     if (!u.alive || u.kind === "boss") {
@@ -391,7 +393,7 @@ const scanProjectileHits = (w: World, p: Projectile) => {
       continue;
     }
 
-    const reach = p.hitRadius + u.radius;
+    const reach = (u.kind === "prop" ? PROP_GRAZE : p.hitRadius) + u.radius;
     const overlap = (u.x - p.x) ** 2 + (u.y - p.y) ** 2 <= reach * reach;
 
     if (overlap && exposed(p.x, p.y, u)) {

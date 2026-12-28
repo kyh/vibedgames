@@ -423,6 +423,11 @@ export class GameScene {
     return this.guide.open || this.hud.isShopOpen;
   }
 
+  /** The final standings are up: there is no match left to pause. */
+  get isOver() {
+    return this.world.phase === "ended";
+  }
+
   /** `elapsed` is the real time since the last frame (s, main.ts caps it at a
    *  quarter second): the sim advances by it, visuals by at most a 30 fps step. */
   update(elapsed: number) {
@@ -515,7 +520,7 @@ export class GameScene {
 
     if (this.world.phase === "ended" && star) {
       this.worldView.victorId = star.id;
-      this.view.salute(star, frameDt);
+      this.view.salute({ card: this.hud.endCard(), dt: frameDt, me, star });
     } else {
       this.worldView.victorId = "";
       this.view.follow(
