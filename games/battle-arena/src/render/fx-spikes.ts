@@ -323,7 +323,7 @@ export class SpikePool {
     this.yieldTo(x, z, r);
 
     this.ring(x, z, r, n, 0xff_ff_ff, {
-      exitMs: 420,
+      exitMs: 650,
       h,
       holdMs,
       jitter: 0.6,

@@ -108,6 +108,12 @@ export const createToonMaterial = (look: ToonLook) => {
           if (uHeroShown > 0.5) {
             ${inTheWayGlsl("(modelMatrix * instanceMatrix[3]).xyz - cameraPosition")}
             float small = 0.6 * hide;
+            #ifdef TOON_FIRE
+              // A flame at your own feet stands low, or it swallows the body behind it.
+              vec2 fromHero = instanceMatrix[3].xz - uHero.xz;
+              float toEye = dot(fromHero, normalize(cameraPosition.xz - uHero.xz));
+              small = max(small, 0.78 * smoothstep(1.7, 1.0, length(fromHero)) * smoothstep(-0.5, 0.0, toEye));
+            #endif
             #ifdef TOON_CLEAR_BODY
               // By its own size: a ball as wide as the hero has to clear out from further off.
               float girth = 0.36 * length(instanceMatrix[0].xyz);

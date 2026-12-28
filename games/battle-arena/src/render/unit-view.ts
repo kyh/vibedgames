@@ -95,6 +95,7 @@ const HEX_OUT_MS = 300;
 const HEX_SWAP = 0.4;
 const CORPSE_MS = 620;
 const CORPSE_SHRINK_MS = 220;
+const DUST_AT = 0.7;
 
 const popIn = (t: number) => {
   const left = 1 - Math.min(1, Math.max(0, t));
@@ -643,9 +644,12 @@ export class UnitView {
     const left = 1 - Math.max(0, now - this.deadAt - CORPSE_MS) / CORPSE_SHRINK_MS;
     this.pose.scale.setScalar(Math.max(0.001, Math.min(1, left)));
 
-    if (left <= 0 && !this.corpseGone) {
-      this.corpseGone = true;
+    if (left <= 0) {
       this.pose.visible = false;
+    }
+
+    if (left < DUST_AT && !this.corpseGone) {
+      this.corpseGone = true;
       fx?.poof(u.x, 0.35, u.y, 7, { size: 1.1, speed: 2.4 });
     }
 

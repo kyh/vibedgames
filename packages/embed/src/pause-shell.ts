@@ -280,8 +280,14 @@ export const createPauseShell = (options: PauseShellOptions) => {
       requestAnimationFrame(() => root?.style.setProperty("opacity", "1"));
     }
 
+    const pressed = new Set<number>();
+    root.addEventListener("pointerdown", (event) => {
+      pressed.add(event.pointerId);
+    });
     root.addEventListener("pointerup", (event) => {
-      if ((options.modalOpen?.() ?? false) || isInteractive(event.target)) {
+      const fresh = pressed.delete(event.pointerId);
+
+      if (!fresh || (options.modalOpen?.() ?? false) || isInteractive(event.target)) {
         return;
       }
 

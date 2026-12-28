@@ -354,6 +354,7 @@ const DEBUFF_KINDS = new Set(["stun", "root", "slow", "dot", "damageAmp", "hex"]
 
 const END_HOLD_S = 1.5;
 const END_QUIET_S = 0.7;
+const FALL_SHOWS_MS = 700;
 const HIT_DIR_MS = 520;
 const HIT_DIR_FADE_MS = 260;
 
@@ -603,6 +604,7 @@ export class Hud {
   private lastHitSeen = 0;
   private hitDirUntil = 0;
   private endFor = 0;
+  private fellAt = 0;
   private endQuiet = 0;
   private lastHitDirDeg = 1e9;
   private lastHitDirOp = -1;
@@ -777,6 +779,11 @@ export class Hud {
     this.menuBtn =
       menuBtn instanceof HTMLButtonElement ? menuBtn : document.createElement("button");
     this.menuBtn.addEventListener("click", pauseGame);
+    this.menuBtn.addEventListener("pointerup", (event) => {
+      if (event.pointerType === "touch") {
+        pauseGame();
+      }
+    });
     const kit = document.querySelector("#ba-kit-btn");
 
     if (kit instanceof HTMLButtonElement) {
@@ -1863,9 +1870,11 @@ export class Hud {
 
       if (!this.respawnShown) {
         this.respawnShown = true;
+        this.fellAt = w.now;
         this.fx.clearNumbers();
-        this.respawnEl.hidden = false;
       }
+
+      this.respawnEl.hidden = w.now - this.fellAt < Math.min(FALL_SHOWS_MS, left * 500);
 
       if (this.respawnFor !== me.respawnAt) {
         this.respawnFor = me.respawnAt;

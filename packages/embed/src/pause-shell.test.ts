@@ -191,6 +191,29 @@ test("the sound toggle answers a tap without resuming, and M is not a mute key",
   assert.equal(soundResumes, 1, "M resumes like any other key");
 });
 
+test("a button held from before the pause cannot dismiss it", () => {
+  let tapResumes = 0;
+
+  const tapShell = createPauseShell({ className: "tap-shell", fadeMs: 0, render });
+
+  setPauseHandlers({
+    onPause: tapShell.show,
+    onResume: () => {
+      tapResumes += 1;
+      tapShell.hide();
+    },
+  });
+
+  pauseGame();
+
+  const overlay = document.querySelector(".tap-shell");
+  overlay?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1 }));
+  assert.equal(tapResumes, 0, "letting go of an attack held through the pause changes nothing");
+  overlay?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1 }));
+  overlay?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1 }));
+  assert.equal(tapResumes, 1, "a fresh click resumes");
+});
+
 const nextFrame = () => {
   frames.mock.calls.at(-1)?.arguments[0]?.(0);
 };

@@ -1104,7 +1104,7 @@ export class Fx {
       this.star(e.x, 1.1, e.y, 1.45, 0xff_7a_1c, { life: 0.18, spikes: 5 });
       this.boom(e.x, e.y, 0.62, 4);
       this.blaze(e.x, e.y, 0.35, 2, 0.85, 220);
-      this.lamp(e.x, e.y, 0xff_8a_30, 30, { height: 1.4, life: 0.3 });
+      this.lamp(e.x, e.y, 0xff_66_20, 28, { height: 1.4, life: 0.3 });
 
       return;
     }
@@ -1239,7 +1239,7 @@ export class Fx {
 
       case "meteor": {
         this.boom(e.x, e.y, e.radius, 26, "major");
-        this.spikes.heave(e.x, e.y, e.radius * 0.72, 11, 1.25, 1500);
+        this.spikes.heave(e.x, e.y, e.radius * 0.72, 11, 1.25, 850);
         this.chunks.burst(e.x, e.y, 16, 0x5a_2a_18, 10);
         this.shockwave(e.x, e.y, 0xff_f0_c0, e.radius, 0.55);
         this.crack(e.x, e.y, Math.random() * Math.PI, e.radius, e.radius, 0xff_80_40, 3);
@@ -1853,7 +1853,7 @@ export class Fx {
       case "blackknight:R": {
         const ways = waysFrom(x, y, r);
         this.crack(x, y, Math.random() * Math.PI, r, r, 0xff_c8_3a, 2.6, 0, ways);
-        this.spikes.heave(x, y, r * 0.7, 12, 1.15, 1500, ways);
+        this.spikes.heave(x, y, r * 0.7, 12, 1.15, 850, ways);
         this.wave(x, y, r, 16, CLOUD);
         this.shockwave(x, y, 0xff_d7_6a, r, 0.5);
         this.burst(x, 1.2, y, 20, 0xff_c8_3a, 9, 0.4);
@@ -2517,7 +2517,7 @@ export class Fx {
       c.obj.rotation.z += 0.031;
       this.rockMat.setCharge(1 - k);
       const { x, y, z } = c.obj.position;
-      this.glows.keep(g.id, g.x + k * 5, g.y - k * 2.5, 0xff_70_28, 90 * (1 - k * 0.6), 2 + k * 8);
+      this.glows.keep(g.id, g.x + k * 5, g.y - k * 2.5, 0xff_5c_20, 80 * (1 - k * 0.6), 2 + k * 8);
 
       for (const [back, size] of METEOR_TAIL) {
         const off = back + Math.random() * 0.3;
@@ -2648,7 +2648,7 @@ export class Fx {
     }
 
     if (g.until > now) {
-      this.glows.keep(g.id, g.x, g.y, 0xff_78_20, 62 + 14 * Math.sin(now * 0.021 + g.x));
+      this.glows.keep(g.id, g.x, g.y, 0xff_58_18, 46 + 10 * Math.sin(now * 0.021 + g.x));
     }
 
     if (now >= st.next2 && g.until - now > 350) {

@@ -22,6 +22,8 @@ A clay toy diorama: a sunny forest clearing you could pick up. The mood referenc
 - What was live at the last kill plays out on the end screen and is gone within about a second.
 - A ground effect takes its props with it: arrows from a rain thin out and are gone about half a second after its ring.
 - Everything that rose out of the ground goes back by shrinking on every side, never by flattening and then vanishing.
+- A flame at your own feet stands low, so it never hides the body behind it. Fire light is deep orange: a yellower lamp turns green cloth lime.
+- Your own fall plays out clear for 0.7 s before YOU DIED comes up.
 - The red arc that shows where a hit came from sits close round your own hero, never out over the scenery.
 - Nothing in an effect is see-through smoke or an additive card. Effects are solid lit shapes, and only the hottest ones glow.
 - Fire, holy light, frost and hexes light what stands around them: grass, trees, stones and heroes.
