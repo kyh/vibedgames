@@ -5,43 +5,48 @@ on:
 permissions:
   contents: read
 jobs:
-  check:
+  mobile:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
-      - uses: pnpm/setup@v2.1.0
-      - run: |
-          pnpm exec oxlint --fix games/riftveil/src || true
-          pnpm exec oxfmt --write games/riftveil/src
-          git diff --name-only HEAD -- games/riftveil/src | while read file; do base64 -w 6000 "$file" | sed "s|^|fixed $file |"; done
-          pnpm exec oxlint games/riftveil/src || echo lint-failed
-          pnpm --dir games/riftveil typecheck || echo type-failed
-          pnpm --dir games/riftveil test
-  shot:
-    runs-on: ubuntu-latest
-    timeout-minutes: 22
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shot: [0,1,2,3,4,5]
+        mode: [touch, android]
     env:
-      SHOT: ${{ matrix.shot }}
+      MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v6.1.0
         with:
           persist-credentials: false
       - uses: pnpm/setup@v2.1.0
-      - run: |
-          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -qq -y ffmpeg)
       - working-directory: games/riftveil
         run: |
-          pnpm exec vite --port 5198 > /tmp/vite.log 2>&1 &
-          sleep 8
-          node capture.mjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: shot-${{ matrix.shot }}
-          path: /tmp/part*.mkv
-          retention-days: 2
+          sed -i 's|/src/main.ts|/bench.js|' index.html
+          pnpm exec vite build
+      - if: matrix.mode == 'android'
+        run: |
+          test -w /dev/kvm || sudo setfacl -m u:"$USER":rw /dev/kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          img='system-images;android-35;google_apis;x86_64'
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          "$sdk/sdkmanager" "platform-tools" "emulator" "$img" >/dev/null
+          echo no | "$sdk/avdmanager" create avd -n test -k "$img"
+          "$ANDROID_HOME/emulator/emulator" -avd test -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 3072 >/tmp/android.log 2>&1 &
+          timeout 130 adb wait-for-device || (tail /tmp/android.log; exit 1)
+          for i in {1..90}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
+          adb shell wm size 720x1440
+          adb shell wm density 300
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put system user_rotation 1
+          adb reverse tcp:5198 tcp:5198
+          adb shell 'echo "chrome --no-first-run --disable-fre --disable-default-apps --enable-unsafe-swiftshader" >/data/local/tmp/chrome-command-line'
+          adb shell am set-debug-app --persistent com.android.chrome
+          adb shell monkey -p com.android.chrome 1
+          adb forward tcp:9222 localabstract:chrome_devtools_remote
+          sleep 15
+          curl -fsS http://127.0.0.1:9222/json/version || (adb shell pm list packages | grep -E "chrome|webview"; tail /tmp/android.log; exit 1)
+      - working-directory: games/riftveil
+        run: |
+          pnpm exec vite preview --port 5198 --host 127.0.0.1 &
+          sleep 5
+          node bench.mjs
