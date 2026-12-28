@@ -153,7 +153,8 @@ the same twice, `cinematography` when a shot needs direction
 
 One row for each thing that has to be made. The skill in the row is how it gets made, so
 pick it here. Above the table, say what may be spent on generating assets, or that the
-builder asks first.
+builder asks first. Once `art/BAR.md` exists, its Budgets section holds the spend cap and
+the devices: move them there and leave a link.
 
 | Asset | Used by | Skill | Size, frames or clips | Milestone |
 | ----- | ------- | ----- | --------------------- | --------- |
