@@ -95,7 +95,8 @@ const HEX_OUT_MS = 300;
 const HEX_SWAP = 0.4;
 const CORPSE_MS = 620;
 const CORPSE_SHRINK_MS = 220;
-const DUST_AT = 0.7;
+const DUST_AT = 0.98;
+const GOLEM_STANDS_MS = 260;
 
 const popIn = (t: number) => {
   const left = 1 - Math.min(1, Math.max(0, t));
@@ -527,10 +528,13 @@ export class UnitView {
       m.emissive.setRGB(0, 0, 0);
     }
 
-    const glint = u.pendingAttack ? 0.35 : 0;
+    const drawn = this.isGolem() ? 0.1 : 0.35;
+    this.glint(u.pendingAttack ? drawn : 0);
+  }
 
+  private glint(amount: number) {
     for (const m of this.weaponMats) {
-      m.emissive.setRGB(glint, glint, glint);
+      m.emissive.setRGB(amount, amount, amount);
     }
   }
 
@@ -624,6 +628,7 @@ export class UnitView {
 
     if (!this.deadShown) {
       this.char.play("Death_A", { fade: 0.12, loop: false });
+      this.glint(0);
       this.deadShown = true;
       this.deadFor = 0;
       this.swipe = null;
@@ -641,7 +646,12 @@ export class UnitView {
     }
 
     this.ring.visible = false;
-    const left = 1 - Math.max(0, now - this.deadAt - CORPSE_MS) / CORPSE_SHRINK_MS;
+    const lain = now - this.deadAt;
+
+    const left = this.isGolem()
+      ? Number(lain < GOLEM_STANDS_MS)
+      : 1 - Math.max(0, lain - CORPSE_MS) / CORPSE_SHRINK_MS;
+
     this.pose.scale.setScalar(Math.max(0.001, Math.min(1, left)));
 
     if (left <= 0) {
@@ -650,7 +660,12 @@ export class UnitView {
 
     if (left < DUST_AT && !this.corpseGone) {
       this.corpseGone = true;
-      fx?.poof(u.x, 0.35, u.y, 7, { size: 1.1, speed: 2.4 });
+
+      if (this.isGolem()) {
+        fx?.golemBreaks(u.x, u.y);
+      } else {
+        fx?.poof(u.x, 0.5, u.y, 10, { size: 1.9, speed: 2.2 });
+      }
     }
 
     this.statusFx?.update(u, dt, now);

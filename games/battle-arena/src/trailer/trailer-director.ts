@@ -658,25 +658,25 @@ class Director {
       this.shot({
         cues: [
           [
-            40,
+            220,
             () => {
               this.cast(mage, "DASH", 18.4, 31);
             },
           ],
           [
-            240,
+            420,
             () => {
               this.cast(mage, "W", 18.6, 30.6);
             },
           ],
           [
-            820,
+            1000,
             () => {
               this.cast(mage, "Q", w0.x, w0.y);
             },
           ],
         ],
-        duration: 1250,
+        duration: 1380,
         film: (k) => {
           this.frame({ x: 18.4, y: 30.6 }, { az: lerp(-1.2, -1.65, k), dist: 7.6, up: 3.4 });
         },
@@ -684,7 +684,7 @@ class Director {
         marks: [
           [mage, 12.6, 34, 18, 31],
           [w0, 20.6, 29.6, 18, 31, 260],
-          [w1, 16.4, 28.8, 18, 31, 260],
+          [w1, 15, 28, 18, 31, 260],
           [m0, 20.4, 32.4, 18, 31, 90],
           [m1, 17, 33, 18, 31, 90],
         ],
@@ -754,11 +754,11 @@ class Director {
           [w0, 8.2, 6.4, 3, 9.4],
         ],
         rate: (t) => (t > 980 && t < 1120 ? 0.3 : 1),
-        run: () => {
+        run: (t) => {
           const d = norm(mage.x - rogue.x, mage.y - rogue.y);
           const near = Math.hypot(mage.x - rogue.x, mage.y - rogue.y) < 3.4;
           setHeroInput(rogue, near ? 0 : d.x * 0.5, near ? 0 : d.y * 0.5, d.x, d.y, false);
-          aimAt(mage, w0, 0, 0, true);
+          aimAt(mage, t < 1000 ? w0 : rogue, 0, 0, t < 700);
         },
         star: rogue,
       }),
@@ -841,7 +841,7 @@ class Director {
         },
         id: "golem",
         marks: [
-          [golem, 27, 42, 20.2, 39.3, 110],
+          [golem, 27, 42, 20.2, 39.3, 60],
           [knight, 20.2, 39.3, 27, 42],
         ],
         rate: (t) => (t > 640 && t < 860 ? 0.45 : 1),
@@ -883,7 +883,7 @@ class Director {
             },
           ],
         ],
-        duration: 1800,
+        duration: 1720,
         film: (k) => {
           this.frame({ x: 8.8, y: 11.4 }, { az: lerp(0.75, 0.4, k), dist: 9, look: 1.7, up: 2.6 });
         },
@@ -990,7 +990,6 @@ class Director {
           [bk, 8, 8, 11, 9],
           [rogue, 7, 4.9, 8, 8, 500],
           [witch, 5.6, 9.4, 8, 8],
-          [ranger, 5, 6.2, 8, 8],
           [mage, 10.4, 5.8, 8, 8],
         ],
         star: bk,

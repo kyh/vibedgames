@@ -2004,6 +2004,32 @@ export class Fx {
     return this.view.camera.position.distanceTo(at) > LENS_ROOM;
   }
 
+  /** A golem breaks into the ice it was made of. */
+  golemBreaks(x: number, y: number) {
+    this.chunks.burst(x, y, 16, 0x8a_c8_ee, 4.5, 3);
+    this.chunks.burst(x, y, 12, 0xe6_f4_ff, 6, 2.4);
+    this.poof(x, 2.2, y, 9, {
+      color: 0xe6_f7_ff,
+      priority: "major",
+      size: 2.6,
+      speed: 3.4,
+      to: 0x9a_d4_f4,
+    });
+    this.poof(x, 0.8, y, 8, {
+      color: 0xe6_f7_ff,
+      priority: "major",
+      size: 2.2,
+      speed: 4.2,
+      to: 0x9a_d4_f4,
+    });
+    this.wave(x, y, 3.2, 10, 0xe6_f7_ff, 0x9a_d4_f4);
+    this.shockwave(x, y, 0xd4_f2_ff, 3.6, 0.4);
+
+    if (this.within(x, y, 12)) {
+      this.view.addTrauma(0.3);
+    }
+  }
+
   /** The ring a golem's raised arms are about to come down on. */
   golemWarns(u: { id: string; x: number; y: number; facing: number }, fill: number) {
     this.telegraphs.threat(
