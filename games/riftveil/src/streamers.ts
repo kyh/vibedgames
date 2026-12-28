@@ -1,13 +1,13 @@
 import * as T from "three";
 
-const geometry = (count: number) => {
+const geometry = (count: number, segments: number) => {
   const points: number[] = [];
   const index: number[] = [];
 
   for (let band = 0; band < count; band += 1) {
-    for (let j = 0; j <= 48; j += 1) {
+    for (let j = 0; j <= segments; j += 1) {
       const n = points.length / 3;
-      points.push(j / 48, -1, band, j / 48, 1, band);
+      points.push(j / segments, -1, band, j / segments, 1, band);
 
       if (j > 0) {
         index.push(n - 2, n - 1, n, n, n - 1, n + 1);
@@ -71,11 +71,11 @@ void main(){
      float band=radial+side*width*taper;
      p=vec3(cos(angle)*band,sin(angle)*band,-u*extent*lengthScale);
      if(style==1){
-       float turn=(u-.5)*2.63;
-       float radius=2.13+side*wave*(id<1.?.41:.14)-id*.16;
+       float turn=(u-.5)*(id<1.?2.76:1.9-.16*id)+.17*sin(id*4.);
+       float radius=2.13+side*wave*(id<1.?.48:.082)-id*(.12+.036*id);
        float offset=sin(turn)*radius;
        float tilt=.56*sin(age*6.)+.11*id;
-       p.xy=vec2(cos(tilt),sin(tilt))*offset+vec2(-sin(tilt),cos(tilt))*(side*wave*.16+.09*id-.17);
+       p.xy=vec2(cos(tilt),sin(tilt))*offset+vec2(-sin(tilt),cos(tilt))*(side*wave*(id<1.?.195:.047)+.05*id-.11);
        p.z=cos(turn)*radius-1.93-.06*id;
      }else if(style==2){
        p.xy*=1.5;
@@ -83,7 +83,7 @@ void main(){
      }else if(style==4){
        p.y+=.23*u+.048*sin(21.*u+age*24.+phi);
      }
-     if(id>=5.){
+     if(id>=(style==1?3.:5.)){
        float f=fract(age*(1.62+seed)+seed*7.);
        float rise=.08+f*(style==1?1.6:.78);
        p.xy=vec2(cos(phi),sin(phi))*rise+vec2(-sin(phi),cos(phi))*.026*side*wave;
@@ -119,7 +119,7 @@ void main(){
    r+=side*sweep*.37;
    p=vec3(cos(phase)*r,h+side*.31*sweep,sin(phase)*r);
  }
- ink=vec3(u,side,seed);
+ ink=vec3(u,side,mode==0&&style==1?id:seed);
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
 }`;
 
@@ -153,7 +153,12 @@ void main(){
    fire=mix(tint*tint,vec3(1.),filament*(.72+.27*(1.-u)));
    if(style==4)fire=mix(fire,vec3(1.,.52,.015),.36*(1.-u));
    if(style==1){
-     power=blade*smoothstep(0.,.12,u)*(1.-smoothstep(.88,1.,u));
+     if(ink.z<1.){
+       blade=1.-smoothstep(.1,.97,abs(v-.12));
+       blade+=.26*exp(-abs(v-.22)*8.);
+     }
+     float intensity=ink.z<1.?1.:ink.z<3.?.81-.18*ink.z:.8;
+     power=blade*intensity*smoothstep(0.,.12,u)*(1.-smoothstep(.88,1.,u));
      fire=mix(vec3(.004,.75,.38),vec3(.91,1.,1.),smoothstep(.47,.88,blade));
    }
  }
@@ -192,7 +197,12 @@ export const streamers = (
   });
 
   const count = mode === 1 ? 5 : 12;
-  const strips = new T.Mesh(geometry(mode === 0 || mode === 8 ? 27 : count), material);
+
+  const strips = new T.Mesh(
+    geometry(mode === 0 || mode === 8 ? 27 : count, style === 1 ? 96 : 48),
+    material,
+  );
+
   strips.frustumCulled = false;
   strips.renderOrder = 4;
   parent.add(strips);

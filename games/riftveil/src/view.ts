@@ -877,8 +877,9 @@ const dissipate = (o: T.Group, opacity: { value: number }, c: number) => {
     const star = glow(0xdd_ff_f4, 1);
     star.position.copy(o.position);
     star.material.rotation = angle;
+    star.renderOrder = 7;
     effect(star, 0.18, (t) => {
-      star.scale.set(4 * (1 - t), 0.38 * (1 - t), 1);
+      star.scale.set(5 * (1 - t), 0.52 * (1 - t), 1);
       star.material.opacity = 1 - t;
     });
   }
