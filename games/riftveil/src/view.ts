@@ -1,3 +1,5 @@
+import { polish } from "./polish.ts";
+import { motes } from "./motes.ts";
 import { reflectedLight } from "./portrait.ts";
 import { streamers } from "./streamers.ts";
 import { monuments } from "./monuments.ts";
@@ -165,6 +167,7 @@ Object.assign(key.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, n
 key.shadow.camera.updateProjectionMatrix();
 
 floor.receiveShadow = true;
+const reflect = polish(renderer,scene,cam,floor,lava);
 
 const rim = new T.DirectionalLight(0x98_c9_ff, 1.12);
 
@@ -648,6 +651,11 @@ const terrainEffect = ({ x, z, k }: Game["events"][number]) => {
   return false;
 };
 
+const scatter=(x:number,z:number,c:number,kind:string,reach:number)=>{
+const {sprites,age,duration}=motes(scene,x,z,c,kind,reach);
+effect(sprites,duration,(u)=>{age.value=u;});
+};
+
 const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
   const { x, z, k, i } = e;
 
@@ -691,6 +699,10 @@ const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
       flash.material.opacity = 0.96 * (1 - t);
     });
     const radius = e.radius ?? 1.5;
+    if (big) {
+      scatter(x,z,c,cue?.kind ?? k,radius);
+    }
+
     const pulse = impact(scene, x, z, cue?.kind ?? k, radius, c);
     const ground = spill(pulse.a, c, radius * 1.32, 0);
     effect(pulse.a, pulse.d, (age) => {
@@ -699,6 +711,10 @@ const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
       ground.material.opacity = 0.88 * (1 - age) ** 1.6;
     });
   } else {
+    if (hit) {
+      scatter(x,z,0xff_b8_69,"hit",1.23);
+    }
+
     sparks(x, 1, z, c, hit ? 12 : 4, 0.7);
     showWaves(x, z, c, k, hit);
   }
@@ -834,6 +850,7 @@ const spill = (group: T.Group, c: number, radius: number, y: number) => {
 
 const dissipate = (o: T.Group, opacity: { value: number }, c: number) => {
   const { x, y, z } = o.position;
+  scatter(x,z,c,"gale",1.88);
   sparks(x, y, z, c, 8, 0.62);
 
   for (const angle of [-0.42, 1.15]) {
@@ -1100,6 +1117,7 @@ export const draw = (
   dust.position.y = 0.6 * sin(t * 0.83);
   reflectedLight.origin.value.copy(flareLight.position);
   reflectedLight.radiance.value.copy(flareLight.color).multiplyScalar(flareLight.intensity / 42);
+  reflect();
   renderer.render(scene, cam);
 };
 
