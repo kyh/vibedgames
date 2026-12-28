@@ -4,30 +4,77 @@ on:
     branches: [media/riftveil-showreel]
 permissions:
   contents: read
-  actions: read
 jobs:
-  film:
+  mobile:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [android]
+    env:
+      MODE: ${{ matrix.mode }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v6.1.0
         with:
-          pattern: "shot-*"
-          merge-multiple: true
-          run-id: 52336534992
-          github-token: ${{ github.token }}
-      - run: |
-          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -qq -y ffmpeg)
-          ffmpeg -loglevel error -i part0.mkv -i part2.mkv -i part1.mkv -i part3.mkv -i part4.mkv -i part5.mkv -filter_complex "[0:v]trim=start_frame=0:end_frame=44,setpts=N/(30*TB)[v0];[0:a]atrim=start_sample=0:end_sample=70400,asetpts=N/SR/TB,afade=t=in:d=0.012,afade=t=out:st=1.39667:d=0.07[a0];[1:v]trim=start_frame=9:end_frame=67,setpts=N/(30*TB)[v1];[1:a]atrim=start_sample=14400:end_sample=107200,asetpts=N/SR/TB,afade=t=in:d=0.012,afade=t=out:st=1.86333:d=0.07[a1];[2:v]trim=start_frame=4:end_frame=58,setpts=N/(30*TB)[v2];[2:a]atrim=start_sample=6400:end_sample=92800,asetpts=N/SR/TB,afade=t=in:d=0.012,afade=t=out:st=1.73000:d=0.07[a2];[3:v]trim=start_frame=4:end_frame=61,setpts=N/(30*TB)[v3];[3:a]atrim=start_sample=6400:end_sample=97600,asetpts=N/SR/TB,afade=t=in:d=0.012,afade=t=out:st=1.83000:d=0.07[a3];[4:v]trim=start_frame=3:end_frame=54,setpts=N/(30*TB)[v4];[4:a]atrim=start_sample=4800:end_sample=86400,asetpts=N/SR/TB,afade=t=in:d=0.012,afade=t=out:st=1.63000:d=0.07[a4];[5:v]trim=start_frame=22:end_frame=79,setpts=N/(30*TB)[v5];[5:a]atrim=start_sample=35200:end_sample=126400,asetpts=N/SR/TB,afade=t=in:d=0.012,afade=t=out:st=1.83000:d=0.07[a5];[v0][v1][v2][v3][v4][v5]concat=n=6:v=1:a=0,settb=1/30,setpts=N[v];[a0][a1][a2][a3][a4][a5]concat=n=6:v=0:a=1[mix];[mix]loudnorm=I=-16:TP=-1.5:LRA=8,aresample=48000,apad=whole_len=513600,atrim=end_sample=513600,asettb=1/48000,asetpts=N[a]" -map "[v]" -map "[a]" -r 30 -c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p -c:a aac -b:a 192k -t 10.700000 -movflags +faststart Riftveil.mp4
-          ffprobe -v error -show_entries stream=codec_name,duration,width,height,nb_frames -of compact Riftveil.mp4
-          ffmpeg -loglevel error -i Riftveil.mp4 -vf "select='eq(n,32)+eq(n,59)+eq(n,146)+eq(n,202)+eq(n,252)+eq(n,314)',scale=576:324,tile=2x3" -frames:v 1 -q:v 2 poster.jpg
-          ffmpeg -loglevel error -i Riftveil.mp4 -c:v libx264 -preset slow -b:v 3300k -maxrate 3700k -bufsize 4000k -c:a copy -movflags +faststart Reel.mp4
-          ffprobe -v error -show_entries stream=codec_name,duration,width,height,nb_frames -of compact Reel.mp4
-          ffmpeg -hide_banner -i Reel.mp4 -filter:a volumedetect -f null - 2>&1 | grep volume
-          wc -c Reel.mp4
-          base64 -w 6000 poster.jpg | sed 's/^/frame-poster /'
-          base64 -w 6000 Reel.mp4 | sed 's/^/reel /'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Riftveil
-          path: Riftveil.mp4
-          retention-days: 30
+          persist-credentials: false
+      - uses: pnpm/setup@v2.1.0
+      - working-directory: games/riftveil
+        run: |
+          sed -i 's|/src/main.ts|/bench.js|' index.html
+          sed -i 's|<head>|<head><script>onerror=m=>fetch("http://127.0.0.1:5199/"+encodeURIComponent("ERR "+m))</script>|' index.html
+          pnpm exec vite build
+      - if: matrix.mode == 'android'
+        run: |
+          test -w /dev/kvm || sudo setfacl -m u:"$USER":rw /dev/kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          img='system-images;android-35;google_apis_playstore;x86_64'
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          "$sdk/sdkmanager" "platform-tools" "emulator" "$img" >/dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$sdk/avdmanager" create avd -n test -k "$img" -p "$ANDROID_AVD_HOME/test.avd"
+          ls -la "$ANDROID_AVD_HOME"
+          find "$HOME" -name 'test.ini' 2>/dev/null | head
+          if [ ! -f "$ANDROID_AVD_HOME/test.ini" ]; then printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/test.avd" > "$ANDROID_AVD_HOME/test.ini"; fi
+          "$ANDROID_HOME/emulator/emulator" -avd test -no-snapshot -no-window -gpu swiftshader -noaudio -no-boot-anim -camera-back none -memory 3072 >/tmp/android.log 2>&1 &
+          sleep 6
+          tail /tmp/android.log
+          timeout 80 adb wait-for-device || (tail /tmp/android.log; exit 1)
+          for i in {1..90}; do if adb shell getprop sys.boot_completed | grep -q 1; then break; fi; sleep 2; done
+          adb shell wm size 720x1440
+          adb shell wm density 300
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put system user_rotation 1
+          adb reverse tcp:5198 tcp:5198
+          adb shell 'echo "chrome --no-first-run --disable-fre --disable-default-apps --enable-unsafe-swiftshader" >/data/local/tmp/chrome-command-line'
+          adb shell am set-debug-app --persistent com.android.chrome
+          adb shell monkey -p com.android.chrome 1
+          adb forward tcp:9222 localabstract:chrome_devtools_remote
+          sleep 15
+          curl -fsS http://127.0.0.1:9222/json/version || (adb shell pm list packages | grep -E "chrome|webview"; tail /tmp/android.log; exit 1)
+      - working-directory: games/riftveil
+        run: |
+          pnpm exec vite preview --port 5198 --host 127.0.0.1 &
+          sleep 5
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb reverse tcp:5199 tcp:5199
+          node bench.mjs &
+          pid=$!
+          adb shell am start -a android.intent.action.VIEW -d http://127.0.0.1:5198/ -p com.android.chrome
+          for i in {1..5}; do
+            sleep 6
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null || true
+            adb exec-out cat /sdcard/ui.xml > /tmp/ui.xml
+            python3 -c 'import re,subprocess,xml.etree.ElementTree as ET
+          for e in ET.parse("/tmp/ui.xml").iter("node"):
+            t=e.get("text","")
+            if t:print(t[:60])
+            if t.lower() in ["use without an account","no thanks","accept & continue","continue without an account","got it","skip","more","continue","not now"]:
+              x,y,r,b=map(int,re.findall("[0-9]+", e.get("bounds")))
+              subprocess.run(["adb","shell","input","tap",str((x+r)//2),str((y+b)//2)])
+              break' || true
+            if [ -f /tmp/started ]; then break; fi
+          done
+          curl -s http://127.0.0.1:9222/json/list | head -c 800
+          wait "$pid"
