@@ -95,14 +95,14 @@ vec3 arc(float along, float side, float band, float bloom){
     }else if(spell==1||spell==7){
       h+=chop*chop*(spell==7?1.35:.66)*(1.-age);
       if(spell==1){
-        h+=2.4*taper*taper*(1.-age);
+        h=.1+.85*taper*taper*(1.-age);
         r*=.3+.7*along;
       }
       width=.57;
       tip=.21;
       if(spell==7&&band>3.){r*=.44;h+=along*2.1*(1.-age);}
     }else if(spell==2){
-      h=.12+.18*band*chop;
+      h=.07+.04*band*chop; strength*=.44;
       width=.42;
       r*=.93+.07*chop;
     }else if(spell==3){
@@ -140,7 +140,12 @@ vec3 splinter(float facet,float height,float id,float bloom){
   float l=.15+size*.55;
   float tilt=.74;
   strength=.4+phase*.6;
-  if(spell==3||spell==4){
+  if(spell==1){
+    h=.04+age*(3.+size*6.)-age*age*8.;
+    w*=1.42;
+    l*=.39;
+    tilt=1.26;
+  }else if(spell==3||spell==4){
     h=.1+age*(1.+size*1.6);
     r*=.65;
     l=.08+.18*size;
@@ -182,6 +187,7 @@ const fragmentShader = `
 varying vec3 stroke;
 varying float strength;
 uniform vec3 tint;
+uniform int spell;
 uniform float age;
 void main(){
  float opacity=strength*(1.-smoothstep(.19,1.,age));
@@ -195,6 +201,10 @@ void main(){
    opacity*=.78*core+.36*fine+.51*pow(max(0.,1.-edge),1.6);
  }
  vec3 color=mix(tint*tint,vec3(1.),min(1.,heat+.18*(1.-smoothstep(.02,.18,age))));
+ if(spell==1){
+   color=mix(vec3(.96,.055,.003),vec3(1.,.75,.085),min(1.,heat+.25*strength));
+   if(stroke.z<0.&&mod(stroke.z,3.)<1.)color=vec3(.075,.011,.019);
+ }
  gl_FragColor=vec4(color,min(.86,opacity)*smoothstep(.85,4.7,1./gl_FragCoord.w));
  #include <colorspace_fragment>
 }

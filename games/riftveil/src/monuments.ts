@@ -192,7 +192,7 @@ export const monuments = (scene: T.Scene, pattern: T.Texture, gradient: T.Textur
         inlay=mix(patina,inlay,0.2);
         float crystal = smoothstep(0.35,0.9,inlay.b);
         float bevel = pow(1.0-max(0.0,dot(normal,normalize(vViewPosition))),3.0);
-        totalEmissiveRadiance += inlay * (0.32 + 0.63 * crystal + 0.38 * bevel);
+        totalEmissiveRadiance += inlay * (0.23 + 0.38 * crystal + 0.3 * bevel);
       `,
       );
     };
@@ -220,8 +220,8 @@ export const monuments = (scene: T.Scene, pattern: T.Texture, gradient: T.Textur
 
     const bands = Array.from({ length: c.crystal ? 3 : 0 }, (_, i) => {
       const strip = new T.Mesh(
-        new T.TorusGeometry(0.96, 0.027, 5, 8),
-        new T.MeshBasicMaterial({ color: 0xff_f0_a3 }),
+        new T.TorusGeometry(0.96, 0.018, 5, 8),
+        new T.MeshBasicMaterial({ color: 0xff_b9_56 }),
       );
 
       strip.rotation.x = PI / 2;
