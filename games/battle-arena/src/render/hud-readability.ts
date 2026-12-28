@@ -40,6 +40,31 @@ export const plateBox = ({ x, y, compact }: PlateCandidate) => {
   } satisfies ScreenBox;
 };
 
+const HEAD = { high: 62, wide: 30 };
+
+/** The head under a full name plate, at the size the camera shows your own hero. */
+export const headBox = (candidate: PlateCandidate) => {
+  const { bottom } = plateBox(candidate);
+  const scale = window.innerHeight / 1080;
+
+  return {
+    bottom: bottom + HEAD.high * scale,
+    left: candidate.x - HEAD.wide * scale,
+    right: candidate.x + HEAD.wide * scale,
+    top: bottom,
+  } satisfies ScreenBox;
+};
+
+const covers = (box: ScreenBox, other: ScreenBox, grip: number) =>
+  box.left + grip < other.right &&
+  box.right - grip > other.left &&
+  box.top + grip < other.bottom &&
+  box.bottom - grip > other.top;
+
+/** Is this plate properly under something that will not give way? */
+export const buried = (candidate: PlateCandidate, fixed: readonly ScreenBox[]) =>
+  fixed.some((other) => covers(plateBox(candidate), other, GRIP));
+
 /** Greedy priority is stable across snapshot iteration order. Labels never
  * move away from their actor to find space; lower-priority clutter yields. */
 export const readablePlates = (candidates: PlateCandidate[], keepOut: readonly ScreenBox[]) => {
@@ -56,15 +81,7 @@ export const readablePlates = (candidates: PlateCandidate[], keepOut: readonly S
     const box = plateBox(candidate);
     const grip = candidate.shown === true ? GRIP : 0;
 
-    if (
-      occupied.some(
-        (other) =>
-          box.left + grip < other.right &&
-          box.right - grip > other.left &&
-          box.top + grip < other.bottom &&
-          box.bottom - grip > other.top,
-      )
-    ) {
+    if (occupied.some((other) => covers(box, other, grip))) {
       continue;
     }
 

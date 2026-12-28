@@ -537,13 +537,11 @@ export class GameScene {
     }
 
     this.environment.update(this.introTime, this.view.camera);
-    this.heroHidden.update(
-      me,
-      this.world.units.values(),
-      this.view.camera.position,
-      this.world.now,
-      frameDt,
-    );
+    this.heroHidden.update(me, this.world.units.values(), this.view.camera.position, {
+      dt: frameDt,
+      engulfed: me !== null && this.fx.standsOn(me.x, me.y),
+      now: this.world.now,
+    });
   }
 
   private tickLocal(elapsed: number, frameDt: number) {

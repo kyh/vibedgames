@@ -243,7 +243,7 @@ const main = async () => {
 
   const loadArenaOnce = async () => {
     await runJobs([
-      lib.loadCharacter(BOSS_MODEL, `./models/characters/${BOSS_MODEL}.glb`),
+      lib.loadCharacter(BOSS_MODEL, `./models/characters/${BOSS_MODEL}.glb`, { aside: true }),
       ...ENEMY_MODELS.map(async (m) => {
         await lib.loadCharacter(m, `./models/characters/${m}.glb`);
       }),
@@ -254,11 +254,11 @@ const main = async () => {
         await lib.loadClips(`./models/animations/${c}.glb`, "Large/");
       }),
       ...PROP_SPECS.map(async (p) => {
-        await lib.loadCharacter(
-          p.name,
-          p.url,
-          p.url.includes("/kit/") ? { matte: true, tint: 0xca_bb_9f } : { matte: true },
-        );
+        await lib.loadCharacter(p.name, p.url, {
+          aside: p.name !== "mushroom",
+          matte: true,
+          tint: p.url.includes("/kit/") ? 0xca_bb_9f : undefined,
+        });
       }),
       ...ARENA_WEAPON_MODELS.map(async (m) => {
         await lib.loadCharacter(m, `./models/weapons/${m}.gltf`);

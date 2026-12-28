@@ -5,6 +5,8 @@ const HEIGHT = 16;
 const FALL = 0.035;
 const HOLD = 0.26;
 const LIFE = 0.62;
+const NEAR = 0.5;
+const THIN = 0.6;
 
 const VERT = `
 uniform vec3 uCentre;
@@ -131,6 +133,14 @@ export class PillarPool {
 
       pose(p);
     }
+  }
+
+  /** Is someone at sim (x, y) inside or right behind a standing shaft? */
+  covers(x: number, y: number) {
+    return this.pillars.some(
+      ({ centre, live, radius }) =>
+        live && radius.value > THIN && Math.hypot(centre.x - x, centre.z - y) < radius.value + NEAR,
+    );
   }
 
   clear() {

@@ -55,15 +55,15 @@ const entersDisc = (
 
 const DAIS = { ...BOSS_POS, radius: DAIS_SOLID };
 
-const groundStop = (a: Vec2, ux: number, uy: number, far: number) => {
-  let level = levelAt(a.x, a.y);
+const groundStop = (a: Vec2, ux: number, uy: number, far: number, behind: number) => {
+  let level = levelAt(a.x - ux * behind, a.y - uy * behind);
   let brink = { far: -Infinity, level: 0 };
 
-  for (let d = Math.min(STRIDE, far); ; d = Math.min(d + STRIDE, far)) {
+  for (let d = Math.min(STRIDE - behind, far); ; d = Math.min(d + STRIDE, far)) {
     const x = a.x + ux * d;
     const y = a.y + uy * d;
 
-    if (isBlocked(TILES[tileAt(x, y)] ?? "trees")) {
+    if (d > 0 && isBlocked(TILES[tileAt(x, y)] ?? "trees")) {
       return { cover: "leaf", far: d } as const;
     }
 
@@ -75,7 +75,7 @@ const groundStop = (a: Vec2, ux: number, uy: number, far: number) => {
 
     const acrossNotch = d - brink.far <= NOTCH && next <= brink.level;
 
-    if (next - level > TOO_STEEP && !acrossNotch) {
+    if (d > 0 && next - level > TOO_STEEP && !acrossNotch) {
       return { cover: "earth", far: d } as const;
     }
 
@@ -89,8 +89,9 @@ const groundStop = (a: Vec2, ux: number, uy: number, far: number) => {
 
 /** What a shot flying from a to b runs into first. Trees, hedges, stones, tents,
  *  the king's dais and the face of a hill stop it; it flies down off a hill, up
- *  a ramp, and across a narrow notch in a hill's edge. Null when nothing is in the way. */
-export const firstCover = (ax: number, ay: number, bx: number, by: number) => {
+ *  a ramp, and across a narrow notch in a hill's edge. `flown` is how far a shot already
+ *  in the air has come along this line. Null when nothing is in the way. */
+export const firstCover = (ax: number, ay: number, bx: number, by: number, flown = 0) => {
   const whole = Math.hypot(bx - ax, by - ay);
 
   if (whole < 1e-4) {
@@ -119,7 +120,7 @@ export const firstCover = (ax: number, ay: number, bx: number, by: number) => {
     }
   }
 
-  const ground = groundStop(a, ux, uy, Math.min(far, whole));
+  const ground = groundStop(a, ux, uy, Math.min(far, whole), Math.min(flown, NOTCH));
 
   if (!ground && far === Infinity) {
     return null;

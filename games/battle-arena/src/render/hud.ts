@@ -18,7 +18,7 @@ import { LOCAL_COLOR, slotColor } from "./palette.ts";
 import { backToLobby } from "../scenes/lobby-link.ts";
 import type { MenuStep } from "../input/controls.ts";
 import type { View } from "./view.ts";
-import { abilityReadiness, plateBox, readablePlates } from "./hud-readability.ts";
+import { abilityReadiness, buried, headBox, plateBox, readablePlates } from "./hud-readability.ts";
 import type {
   AbilityReadiness,
   PlateAnchor,
@@ -1271,7 +1271,7 @@ export class Hud {
       return;
     }
 
-    this.plateKeepOutAt = w.now + 200;
+    this.plateKeepOutAt = w.now + 80;
     this.plateKeepOut = [];
 
     for (const id of PLATE_KEEP_OUT_IDS) {
@@ -1429,6 +1429,8 @@ export class Hud {
     const readable = new Set(readablePlates(candidates, this.plateKeepOut).map(({ id }) => id));
     const placed = new Set<string>();
     const boxes: ScreenBox[] = [...this.plateKeepOut];
+    const mine = candidates.find((c) => c.priority === 0);
+    const fixed = mine ? [...this.plateKeepOut, plateBox(mine)] : this.plateKeepOut;
 
     for (const candidate of candidates) {
       const plate = this.plates.get(candidate.id);
@@ -1439,7 +1441,9 @@ export class Hud {
 
       const wanted = readable.has(candidate.id);
       plate.torn = wanted === plate.shown ? 0 : plate.torn + dt;
-      const settled = candidate.priority === 0 || plate.torn >= PLATE_SETTLE_S;
+
+      const settled =
+        candidate.priority === 0 || plate.torn >= PLATE_SETTLE_S || buried(candidate, fixed);
 
       if (settled ? !wanted : !plate.shown) {
         continue;
@@ -1450,7 +1454,7 @@ export class Hud {
       boxes.push(plateBox(candidate));
     }
 
-    this.fx.keepNumbersOff(boxes);
+    this.fx.keepNumbersOff(mine ? [...boxes, headBox(mine)] : boxes);
 
     return placed;
   }

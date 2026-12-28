@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { surfaceHeight } from "../data/terrain.ts";
+import { surfaceHeight, terrainHeight } from "../data/terrain.ts";
 
 const RINGS = 12;
 const SPOKES = 48;
@@ -53,4 +53,26 @@ export const drape = (mesh: THREE.Mesh, x: number, y: number, radius: number) =>
   }
 
   at.needsUpdate = true;
+};
+
+const BED_LIFT = 0.07;
+
+/** Press a `drapedDisc` mesh into the ground itself, under any water: `len` by
+ *  `wid`, turned to sim angle `ang`. */
+export const press = (
+  mesh: THREE.Mesh,
+  at: { x: number; y: number; ang: number; len: number; wid: number },
+) => {
+  mesh.position.set(at.x, 0, at.y);
+  const points = mesh.geometry.getAttribute("position");
+  const cos = Math.cos(at.ang);
+  const sin = Math.sin(at.ang);
+
+  for (const [i, [u, v]] of GRID.entries()) {
+    const px = u * at.len * cos - v * at.wid * sin;
+    const py = u * at.len * sin + v * at.wid * cos;
+    points.setXYZ(i, px, terrainHeight(at.x + px, at.y + py) + BED_LIFT, py);
+  }
+
+  points.needsUpdate = true;
 };

@@ -440,21 +440,30 @@ const strikeCover = (w: World, p: Projectile, wall: CoverHit) => {
   });
 };
 
+const ARM = 0.9;
+
+const steer = (w: World, p: Projectile) => {
+  if (p.targetId === null || p.targetId === "") {
+    return false;
+  }
+
+  const t = w.units.get(p.targetId);
+
+  if (t && t.alive && !isUntargetable(t)) {
+    const d = norm(t.x - p.x, t.y - p.y);
+    p.vx = d.x * p.speed;
+    p.vy = d.y * p.speed;
+  }
+
+  return true;
+};
+
 export const stepProjectiles = (w: World, dt: number) => {
   const flying = [...w.projectiles.values()];
 
   for (const p of flying) {
-    if (p.targetId !== null && p.targetId !== "") {
-      const t = w.units.get(p.targetId);
-
-      if (t && t.alive && !isUntargetable(t)) {
-        const d = norm(t.x - p.x, t.y - p.y);
-        p.vx = d.x * p.speed;
-        p.vy = d.y * p.speed;
-      }
-    }
-
-    const wall = firstCover(p.x, p.y, p.x + p.vx * dt, p.y + p.vy * dt);
+    const flown = steer(w, p) ? 0 : p.traveled + ARM;
+    const wall = firstCover(p.x, p.y, p.x + p.vx * dt, p.y + p.vy * dt, flown);
     p.x = wall?.x ?? p.x + p.vx * dt;
     p.y = wall?.y ?? p.y + p.vy * dt;
     p.traveled += wall?.far ?? p.speed * dt;

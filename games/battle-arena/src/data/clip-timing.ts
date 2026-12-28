@@ -30,7 +30,6 @@ export const CLIP_TIMING = new Map<string, ClipTiming>(
     Jump_Start: { contact: 0.5, dur: 0.6 },
     Jump_Land: { contact: 0.5, dur: 0.667 },
     Dodge_Forward: { contact: 0.5, dur: 0.4 },
-    PickUp: { contact: 0.5, dur: 1.3 },
     Melee_Blocking: { contact: 0.5, dur: 1.067 },
     Dodge_Backward: { contact: 0.5, dur: 0.4 },
     Spawn_Air: { contact: 0.5, dur: 1.3 },
@@ -42,6 +41,7 @@ export const CLIP_TIMING = new Map<string, ClipTiming>(
 
 const CLIP_SPEED = new Map<string, number>(
   Object.entries({
+    Throw: 3.2,
     Ranged_Magic_Summon: 3,
     Ranged_Magic_Raise: 1.75,
     Melee_1H_Attack_Jump_Chop: 2.9,
@@ -112,7 +112,7 @@ export const ABILITY_CLIPS = new Map<string, Partial<Record<string, string>>>(
     },
     ranger: {
       DASH: "Dodge_Forward",
-      E: "PickUp",
+      E: "Throw",
       JUMP: "Melee_1H_Attack_Jump_Chop",
       Q: "Ranged_Bow_Release_Up",
       R: "Ranged_Bow_Release_Up",

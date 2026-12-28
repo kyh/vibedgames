@@ -20,6 +20,8 @@ const FLAT_VERT = `
     gl_Position.z = lifted.z / lifted.w * gl_Position.w;
   }`;
 
+const PRESSED_VERT = FLAT_VERT.replace("0.7", "0.12");
+
 /** A thin white hoop with a tinted inner lip. It thins as it opens, and its
  *  outer edge is always the true radius. */
 export const makeRingMaterial = () =>
@@ -201,7 +203,7 @@ export const makeCrackMaterial = () => {
     side: THREE.DoubleSide,
     transparent: true,
     uniforms,
-    vertexShader: FLAT_VERT,
+    vertexShader: PRESSED_VERT,
   });
 
   return Object.assign(mat, {

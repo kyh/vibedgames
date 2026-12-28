@@ -31,7 +31,7 @@ import { SpikePool } from "./fx-spikes.ts";
 import { PillarPool } from "./fx-pillar.ts";
 import { TailPool } from "./fx-tail.ts";
 import { createBrewPoolMaterial } from "./fx-pool.ts";
-import { drape, drapedDisc } from "./ground-drape.ts";
+import { drape, drapedDisc, press } from "./ground-drape.ts";
 import type { BrewPoolMaterial } from "./fx-pool.ts";
 import { ParticlePools } from "./fx-particles.ts";
 import type { ParticlePriority, SpawnOptions } from "./fx-particles.ts";
@@ -363,6 +363,11 @@ export class Fx {
     this.numberStep = { dt: 0, real: 0 };
   }
 
+  /** Does a solid shaft of light stand on sim (x, y)? */
+  standsOn(x: number, y: number) {
+    return this.pillars.covers(x, y);
+  }
+
   private numberStep = { dt: 0, real: 0 };
 
   /** Boxes on the screen that numbers must keep off: name plates, status words. */
@@ -425,8 +430,8 @@ export class Fx {
 
     for (let i = 0; i < CRACK_POOL; i += 1) {
       const mat = makeCrackMaterial();
-      const mesh = new THREE.Mesh(this.ringPlane, mat);
-      mesh.rotation.x = -Math.PI / 2;
+      const mesh = new THREE.Mesh(drapedDisc(), mat);
+      mesh.frustumCulled = false;
       mesh.visible = false;
       scene.add(mesh);
       this.cracks.push({ life: 0, mat, maxLife: 1, mesh });
@@ -2855,9 +2860,7 @@ export class Fx {
     c.maxLife = life;
     c.life = life;
     c.mat.arm(color, pulse);
-    c.mesh.position.set(x, surfaceHeight(x, y) + 0.17, y);
-    c.mesh.rotation.z = -ang;
-    c.mesh.scale.set(len, wid, 1);
+    press(c.mesh, { ang, len, wid, x, y });
     c.mesh.visible = true;
   }
 
@@ -3044,6 +3047,7 @@ export class Fx {
 
     for (const c of this.cracks) {
       this.scene.remove(c.mesh);
+      c.mesh.geometry.dispose();
       c.mat.dispose();
     }
 

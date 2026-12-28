@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
+import { standAside } from "./forest/clay.ts";
 import { isMesh } from "./mesh.ts";
 
 const loader = new GLTFLoader();
@@ -17,6 +18,12 @@ const loadGltf = async (url: string) => {
   }
 };
 
+interface ModelGrade {
+  aside?: boolean;
+  matte?: boolean;
+  tint?: number;
+}
+
 export class ModelLibrary {
   private readonly templates = new Map<string, THREE.Object3D>();
   private readonly clips = new Map<string, THREE.AnimationClip>();
@@ -24,8 +31,9 @@ export class ModelLibrary {
   /** Load a character/prop GLB or gltf (no clips). `matte` kills the glossy
    *  KayKit default (roughness ~0.45 + full IBL = plastic sheen); `tint`
    *  multiplies the atlas (the prop kit's pale mortar swatch reads as
-   *  glowing seams without a warm-dark grade). */
-  async loadCharacter(name: string, url: string, opts?: { matte?: boolean; tint?: number }) {
+   *  glowing seams without a warm-dark grade); `aside` lets scenery dither out
+   *  from between the camera and the hero. */
+  async loadCharacter(name: string, url: string, opts?: ModelGrade) {
     const gltf = await loadGltf(url);
     const { scene } = gltf;
     const graded = new Set<THREE.Material>();
@@ -43,6 +51,10 @@ export class ModelLibrary {
           if (opts.matte === true) {
             m.roughness = Math.max(m.roughness, 0.82);
             m.envMapIntensity = 0.35;
+          }
+
+          if (opts.aside === true) {
+            standAside(m);
           }
 
           if (opts.tint !== undefined) {

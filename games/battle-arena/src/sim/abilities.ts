@@ -327,7 +327,7 @@ const dispatchRanger = (
         dtype: "physical",
         effect: "trap",
         enemyDps: v("damage"),
-        nextTick: w.now,
+        nextTick: w.now + castStrikeMs(c.champId, "E"),
         ownerId: c.id,
         radius: v("radius"),
         rootMs: v("root") * 1000,
@@ -1415,7 +1415,7 @@ const tickGround = (w: World) => {
     }
 
     if (g.effect === "trap") {
-      if (springTrap(w, g)) {
+      if (w.now >= g.nextTick && springTrap(w, g)) {
         continue;
       }
 

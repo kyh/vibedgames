@@ -173,8 +173,10 @@ export const buildDefaultObstacles = () => {
 
   for (const c of CAMPS) {
     if (isGolemCamp(c)) {
-      out.push({ height: 1.9, radius: 1.45, ...beside(c, ...DRESSING.ore) });
-      trip(c, DRESSING.pickaxes, 0.35);
+      out.push(
+        { height: 1.9, radius: 1.45, ...beside(c, ...DRESSING.ore) },
+        { height: 1.5, radius: 0.5, ...beside(c, ...DRESSING.pickaxes) },
+      );
     } else {
       out.push({ cloth: true, height: 2.2, radius: 0.5, ...beside(c, ...DRESSING.banner) });
     }

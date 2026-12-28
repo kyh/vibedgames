@@ -26,6 +26,7 @@ interface Num {
   mergeUntil: number;
   born: number;
   column: number;
+  sat: number;
   slide: number;
   lift: number;
 }
@@ -87,6 +88,8 @@ const BREATHING = 8;
 const DOWN_COSTS = 1.6;
 const SIDE_COSTS = 0.6;
 const STAY = 70;
+const MOVE_AGAIN_S = 0.3;
+const FASTEST = 2200;
 const OFF_SCREEN = 5000;
 const FULL_HEIGHT = 1080;
 const SMALLEST = 0.62;
@@ -128,10 +131,10 @@ const seat = (taken: readonly Tile[], tile: Tile, column: number) => {
   return { column, cost: least.cost + Math.abs(slide) * SIDE_COSTS, lift: least.lift, slide };
 };
 
-const seatFor = (taken: readonly Tile[], tile: Tile, column: number | null) => {
+const seatFor = (taken: readonly Tile[], tile: Tile, column: number | null, fixed: boolean) => {
   const held = column === null ? null : seat(taken, tile, column);
 
-  if (held !== null && held.cost < STAY) {
+  if (held !== null && (fixed || held.cost < STAY)) {
     return held;
   }
 
@@ -139,6 +142,12 @@ const seatFor = (taken: readonly Tile[], tile: Tile, column: number | null) => {
   const [best = seat(taken, tile, 0)] = seats;
 
   return held !== null && held.cost < best.cost + STAY ? held : best;
+};
+
+const toward = (from: number, to: number, ease: number, dt: number) => {
+  const most = FASTEST * dt;
+
+  return from + Math.min(most, Math.max(-most, (to - from) * Math.min(1, dt * ease)));
 };
 
 const sizeOnScreen = () => Math.min(1, Math.max(SMALLEST, window.innerHeight / FULL_HEIGHT));
@@ -201,6 +210,7 @@ export class DamageNumbers {
         el,
         key: "",
         column: 0,
+        sat: 0,
         lift: Number.NaN,
         life: 0,
         live: false,
@@ -341,22 +351,30 @@ export class DamageNumbers {
       };
 
       const fresh = Number.isNaN(n.lift);
-      const { column, lift, slide } = seatFor(taken, tile, fresh ? null : n.column);
+
+      const { column, lift, slide } = seatFor(
+        taken,
+        tile,
+        fresh ? null : n.column,
+        n.sat < MOVE_AGAIN_S,
+      );
 
       if (fresh) {
         n.lift = lift;
         n.slide = slide;
       } else {
         const settling = column === n.column && Math.abs(lift) < Math.abs(n.lift);
-        n.lift += (lift - n.lift) * Math.min(1, real * (settling ? LIFT_EASE : LIFT_AWAY));
-        n.slide += (slide - n.slide) * Math.min(1, real * LIFT_AWAY);
+        n.lift = toward(n.lift, lift, settling ? LIFT_EASE : LIFT_AWAY, real);
+        n.slide = toward(n.slide, slide, LIFT_AWAY, real);
 
         if (settling) {
           const at = { ...tile, x: tile.x + n.slide, y: s.y - n.lift };
-          n.lift += clearOf(taken, at, n.lift < 0 ? -1 : 1);
+          const short = clearOf(taken, at, n.lift < 0 ? -1 : 1);
+          n.lift = toward(n.lift, n.lift + short, LIFT_AWAY, real);
         }
       }
 
+      n.sat = column === n.column && !fresh ? n.sat + real : 0;
       n.column = column;
       taken.push({ ...tile, x: tile.x + n.slide, y: s.y - n.lift });
       n.el.style.visibility = "visible";

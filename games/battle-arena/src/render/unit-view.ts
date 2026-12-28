@@ -5,7 +5,7 @@ import { JUMP_MS } from "../data/config.ts";
 import { Hop } from "./hop.ts";
 import type { DamageType } from "../data/config.ts";
 import type { Unit } from "../sim/types.ts";
-import { effectiveAttackSpeed, isStealthed } from "../sim/stats.ts";
+import { effectiveAttackSpeed, isDisabled, isStealthed } from "../sim/stats.ts";
 import { LIVE_SHADOWS } from "./models.ts";
 import type { ModelLibrary } from "./models.ts";
 import { AnimatedCharacter } from "./animated-character.ts";
@@ -859,6 +859,12 @@ export class UnitView {
   }
 
   private drawSwipe(u: Unit, now: number, fx: Fx | null) {
+    if (this.swipe && isDisabled(u)) {
+      this.swipe = null;
+      this.blow = null;
+      this.oneShotUntil = now;
+    }
+
     if (!this.swipe || now < this.swipe.at) {
       return;
     }

@@ -4,7 +4,7 @@ import { buildDecor } from "../data/decor.ts";
 import type { Decor } from "../data/decor.ts";
 import { hash2 } from "../data/hash.ts";
 import { ARENA, BOSS_HEIGHT, OBSTACLES, SPAWNS, THRONE_TORCHES } from "../data/map.ts";
-import { surfaceHeight, terrainHeight } from "../data/terrain.ts";
+import { smoothstep, surfaceHeight, terrainHeight } from "../data/terrain.ts";
 import { GRID_HALF, HILL_H } from "../data/tiles.ts";
 import { FOREST_TIME, HERO_AT, HERO_SHOWN } from "./forest/clay.ts";
 import { buildGround, groundMaterials } from "./forest/ground.ts";
@@ -123,7 +123,10 @@ const SHAFTS = [
   { x: 27, y: 45 },
 ] as const;
 
-const CROWN_UP = 6.6;
+const CROWN_UP = 8;
+const CROWN_SIZE = 1.15;
+const CROWN_GONE = 6.5;
+const CROWN_FULL = 13;
 
 export class Environment {
   private crownMesh: THREE.Mesh | null = null;
@@ -333,7 +336,7 @@ export class Environment {
 
     const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = true;
-    mesh.scale.setScalar(1.15);
+    mesh.scale.setScalar(CROWN_SIZE);
     this.ownedGeos.push(geo);
     this.ownedMats.push(mat);
     this.add(mesh);
@@ -503,6 +506,9 @@ export class Environment {
       const bob = reduced ? 0 : Math.sin(t * 1.3) * 0.25;
       this.crownMesh.position.y = HILL_H + BOSS_HEIGHT + CROWN_UP + bob;
       this.crownMesh.rotation.y = reduced ? 0 : t * 0.35;
+      const away = camera ? camera.position.distanceTo(this.crownMesh.position) : CROWN_FULL;
+      this.crownMesh.scale.setScalar(CROWN_SIZE * smoothstep(CROWN_GONE, CROWN_FULL, away));
+      this.crownMesh.visible = away > CROWN_GONE;
     }
 
     this.pulseWarnRims(t, reduced);

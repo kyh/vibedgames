@@ -18,6 +18,11 @@ const TALLEST = 4.2;
 const BODY_TALL = 1.7;
 const FADE_S = 0.12;
 const GIRTH = 1.15;
+const BIG = 0.9;
+const BIG_GIRTH = 1.5;
+
+const girthOf = (o: { radius: number }) => o.radius * (o.radius > BIG ? BIG_GIRTH : GIRTH);
+
 const HIDES = 0.65;
 const SHOWS = 0.35;
 
@@ -49,8 +54,7 @@ const covered = (me: Body, others: Iterable<Body>, eye: Vector3, now: number) =>
   const walls = OBSTACLES.filter((o) => o.height >= SHOT_CLEARS && inLine(o, o.radius));
 
   const crowd = [...others].filter(
-    (o) =>
-      (o.alive || now - o.lastHitAt < FALLING_MS) && o.id !== me.id && inLine(o, o.radius * GIRTH),
+    (o) => (o.alive || now - o.lastHitAt < FALLING_MS) && o.id !== me.id && inLine(o, girthOf(o)),
   );
 
   let hidden = 0;
@@ -72,7 +76,7 @@ const covered = (me: Body, others: Iterable<Body>, eye: Vector3, now: number) =>
         y < ground ||
         walls.some((o) => within(o, o.height)) ||
         crowd.some((o) =>
-          within({ ...o, radius: o.radius * GIRTH }, BODY_TALL * Math.max(1, o.radius / 0.6)),
+          within({ ...o, radius: girthOf(o) }, BODY_TALL * Math.max(1, o.radius / 0.6)),
         )
       ) {
         hidden += 1;
@@ -91,7 +95,13 @@ export class HeroHidden {
   private on = false;
   private shown = 0;
 
-  update(me: Body | null, others: Iterable<Body>, eye: Vector3, now: number, dt: number) {
+  /** `engulfed`: an effect with a body of its own stands on the hero. */
+  update(
+    me: Body | null,
+    others: Iterable<Body>,
+    eye: Vector3,
+    { now, dt, engulfed }: { now: number; dt: number; engulfed: boolean },
+  ) {
     if (me === null || !me.alive) {
       this.on = false;
       this.shown = 0;
@@ -101,9 +111,9 @@ export class HeroHidden {
     }
 
     const share = covered(me, others, eye, now);
-    this.on = share > (this.on ? SHOWS : HIDES);
+    this.on = engulfed || share > (this.on ? SHOWS : HIDES);
     const step = dt / FADE_S;
     this.shown = Math.min(1, Math.max(0, this.shown + (this.on ? step : -step)));
-    revealThrough(this.shown);
+    revealThrough(this.shown, engulfed);
   }
 }

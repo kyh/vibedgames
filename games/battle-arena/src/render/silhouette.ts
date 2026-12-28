@@ -3,6 +3,7 @@ import { LOCAL_COLOR } from "./palette.ts";
 import { isMesh } from "./mesh.ts";
 
 const SEEN = 1;
+const TRACED = 2;
 const HERO_ORDER = 5;
 const RING_ORDER = 21;
 const GHOST_ORDER = 22;
@@ -24,8 +25,10 @@ const tint = new THREE.MeshBasicMaterial({
 
 const GHOST_OPACITY = 0.62;
 
-/** How strongly the hero's shape shows through whatever hides them, 0 to 1. */
-export const revealThrough = (amount: number) => {
+/** How strongly the hero's shape shows through whatever hides them, 0 to 1.
+ *  `drownedOut`: an effect was drawn over the body after the body itself. */
+export const revealThrough = (amount: number, drownedOut = false) => {
+  tint.stencilRef = drownedOut ? TRACED : SEEN;
   tint.visible = amount > 0;
   tint.opacity = GHOST_OPACITY * amount;
 };

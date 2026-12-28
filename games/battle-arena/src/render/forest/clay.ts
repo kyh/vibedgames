@@ -213,10 +213,9 @@ export const inTheWayGlsl = (rel: string) => `
     hide = max(hide, smoothstep(5.0, 3.2, length(rel)));
 `;
 
-const FADE = `
-#ifdef CLAY_FADE
+const ditherOut = (rel: string) => `
   if (uHeroShown > 0.5) {
-    ${inTheWayGlsl("vClayWorld - cameraPosition")}
+    ${inTheWayGlsl(rel)}
     vec2 cell = floor(mod(gl_FragCoord.xy, 4.0));
     vec2 half2 = floor(cell * 0.5);
     vec2 odd = cell - half2 * 2.0;
@@ -224,8 +223,32 @@ const FADE = `
     float wide4 = mod(half2.x * 2.0 + half2.y * 3.0, 4.0);
     if (hide * 1.02 > (fine * 4.0 + wide4 + 0.5) / 16.0) discard;
   }
+`;
+
+const FADE = `
+#ifdef CLAY_FADE
+  ${ditherOut("vClayWorld - cameraPosition")}
 #endif
 `;
+
+/** Let a loaded model dither out of the way like the trees do. */
+export const standAside = (mat: THREE.MeshStandardMaterial) => {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uHero = HERO_AT;
+    shader.uniforms.uHeroShown = HERO_SHOWN;
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform vec3 uHero;\nuniform float uHeroShown;",
+      )
+      .replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>\n${ditherOut("-vViewPosition * mat3(viewMatrix)")}`,
+      );
+  };
+
+  mat.customProgramCacheKey = () => "stand-aside";
+};
 
 const COLOR = `
   clayRelief = texture2D(uRelief, clayUv()).rgb;

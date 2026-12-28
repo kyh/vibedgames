@@ -23,7 +23,6 @@ const RIG_LARGE_FALLBACK = new Map<string, string>(
     Melee_2H_Attack_Stab: "Melee_2H_Attack",
     Melee_Unarmed_Attack_Kick: "Melee_Unarmed_Kick",
     Melee_Unarmed_Attack_Punch_A: "Melee_Unarmed_Punch",
-    PickUp: "Idle_A",
     Ranged_Magic_Shoot: "Melee_2H_Attack",
     Ranged_Magic_Spellcasting: "Melee_2H_Attack",
     Running_B: "Running_A",
