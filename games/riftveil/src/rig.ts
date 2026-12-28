@@ -45,7 +45,7 @@ export const rig = (
     const orb = glow(color, 0.5, wrist);
     orb.position.set(0.006 * d, -0.078, 0.025);
 
-    return { d, plant, arm, fore, orb, wrist, follow };
+    return { d, thigh, plant, arm, fore, orb, wrist, follow };
   });
 
   bones.push(...limbs.map((l) => l.wrist));
@@ -53,6 +53,8 @@ export const rig = (
   let life = 0;
   let duration = 0;
   const motion = movement(hero);
+  const cancelRoll = new T.Quaternion();
+  const forwardAxis = new T.Vector3(0, 0, 1);
   const armLift = knight ? 0.096 : 0.052;
   const incline = oracle ? 0.76 : 1;
 
@@ -113,8 +115,16 @@ export const rig = (
 
       const load = cast * (1 - T.MathUtils.smoothstep(progress, 0.16, 0.39));
       const thrust = cast * T.MathUtils.smoothstep(progress, 0.17, 0.38);
+      const drive = T.MathUtils.smoothstep(stride, 0.55, 1) * (1 - flight) * (1 - cast);
+      const roll = 0.043 * cos(phase) * drive;
+      cancelRoll.setFromAxisAngle(forwardAxis, -roll);
       hip.position.y = height - 0.072 * load + 0.044 * thrust - 0.057 * recoil - 0.185 * settle;
-      hip.rotation.set(0, pelvisTurn(phase, speed) * (1 - flight) + (hero === 2 || hero === 3 ? -1 : 1) * (0.16 * load - 0.12 * thrust), 0);
+      hip.rotation.set(
+        0,
+        pelvisTurn(phase, speed) * (1 - flight) +
+          (hero === 2 || hero === 3 ? -1 : 1) * (0.16 * load - 0.12 * thrust),
+        roll,
+      );
       body.rotation.set(
         0.063 +
           0.23 * flight +
@@ -127,9 +137,9 @@ export const rig = (
         -0.2 * lean + 0.09 * cast,
       );
 
-      for (const { d, plant, arm, fore, orb } of limbs) {
+      for (const { d, thigh, plant, arm, fore, orb } of limbs) {
         plant(
-          hip.position.y,
+          hip.position.y + d * 0.094 * sin(roll),
           cycle,
           duty,
           distance,
@@ -144,6 +154,7 @@ export const rig = (
           hip.rotation.y,
           root,
         );
+        thigh.quaternion.premultiply(cancelRoll);
         const swingLeg = -d * sin(phase);
         const leading = hero === 2 || hero === 3 ? d > 0 : d < 0;
         const reach = leading || action !== "flare" ? cast : 0;
@@ -175,6 +186,8 @@ export const rig = (
         limb.follow(dt);
       }
 
+      body.rotation.y = T.MathUtils.lerp(body.rotation.y, -0.092 * sin(phase - 0.35), drive);
+      body.rotation.z = T.MathUtils.lerp(body.rotation.z, -0.088 * cos(phase), drive);
       stabilize(hip, body, head, breath);
     },
   };

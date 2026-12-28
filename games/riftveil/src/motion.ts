@@ -25,7 +25,8 @@ export const gaits = {
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export const gaitProfile = (hero: number, speed: number, forward: number, lateral: number) => {
-  const tempo = [1, 0.974, 1.032, 1.045, 1.016, 1.027][hero] ?? 1;
+  const sprint = [1, 0.974, 1.032, 1.045, 1.016, 1.027][hero] ?? 1;
+  const tempo = forward > 0 ? sprint : ([1, 0.962, 1.045, 1.063, 1.019, 1.035][hero] ?? 1);
   const side = (lateral * lateral) / Math.max(0.0001, speed * speed);
   const direction = forward >= 0 ? gaits.run : gaits.retreat;
   const run = Math.max(0, Math.min(1, (speed - 0.22) / 0.56));
@@ -123,7 +124,7 @@ export const movement = (hero: number) => {
       phase,
       cycle,
       height: recovery
-        ? Math.min(height, 0.926 + 0.044 * Math.min(1, Math.max(0, (rest - 0.16) / 0.2)))
+        ? Math.min(height, 0.912 + 0.058 * Math.min(1, Math.max(0, (rest - 0.16) / 0.2)))
         : height,
       breath,
       weight,

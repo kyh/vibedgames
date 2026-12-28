@@ -13,7 +13,7 @@ jobs:
           persist-credentials: false
       - uses: pnpm/setup@v2.1.0
       - run: |
-          paths=$(git diff --name-only HEAD -- games/riftveil/src)
+          pnpm exec oxlint --fix games/riftveil/src || true
           pnpm exec oxfmt --write games/riftveil/src
           git diff --name-only HEAD -- games/riftveil/src | while read file; do base64 -w 6000 "$file" | sed "s|^|fixed $file |"; done
           pnpm exec oxlint games/riftveil/src || echo lint-failed
