@@ -457,7 +457,7 @@ export class View {
       this.resetImpulses();
     }
 
-    this.shake = Math.max(0, this.shake - dt * 1.6);
+    this.shake = Math.max(0, this.shake - dt * 3.4);
     this.shakeT += dt * 31;
 
     this.flashAmt *= Math.max(0, 1 - 9 * dt);
