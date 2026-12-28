@@ -448,6 +448,12 @@ export class UnitView {
 
     this.revive();
     this.playSpawnClips(u, now, fx, respawned && !over);
+
+    if (over && !this.posed) {
+      this.dropHex();
+      this.wasHidden = false;
+    }
+
     this.updateHex(u, now, dt, fx);
 
     this.playEventOneShots(u, now, fx);
@@ -594,13 +600,7 @@ export class UnitView {
     );
   }
 
-  private updateDead(u: Unit, now: number, dt: number, fx: Fx | null) {
-    this.blow = null;
-    this.pose.rotation.x = 0;
-    this.recoilZ = 0;
-    this.recoilX = 0;
-    this.pose.position.set(0, 0, 0);
-
+  private dropHex() {
     if (this.hexShown || this.morph > 0) {
       this.setHex(false);
       this.morph = 0;
@@ -610,6 +610,16 @@ export class UnitView {
         this.mushroom.visible = false;
       }
     }
+  }
+
+  private updateDead(u: Unit, now: number, dt: number, fx: Fx | null) {
+    this.blow = null;
+    this.pose.rotation.x = 0;
+    this.recoilZ = 0;
+    this.recoilX = 0;
+    this.pose.position.set(0, 0, 0);
+
+    this.dropHex();
 
     if (!this.deadShown) {
       this.char.play("Death_A", { fade: 0.12, loop: false });

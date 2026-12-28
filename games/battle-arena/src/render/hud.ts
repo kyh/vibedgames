@@ -352,6 +352,11 @@ const slideOff = (boxes: readonly Box[], x: number, y: number) => {
 
 const DEBUFF_KINDS = new Set(["stun", "root", "slow", "dot", "damageAmp", "hex"]);
 
+const END_HOLD_S = 1.5;
+const END_QUIET_S = 0.7;
+const HIT_DIR_MS = 520;
+const HIT_DIR_FADE_MS = 260;
+
 const TIPS: string[] = [
   "Dashing grants brief invulnerability",
   "Buy items while standing at base",
@@ -597,6 +602,8 @@ export class Hud {
   private reticleVisible = false;
   private lastHitSeen = 0;
   private hitDirUntil = 0;
+  private endFor = 0;
+  private endQuiet = 0;
   private lastHitDirDeg = 1e9;
   private lastHitDirOp = -1;
   private respawnShown = false;
@@ -985,6 +992,7 @@ export class Hud {
       this.updateEnd(w, me);
     }
 
+    this.ageEnd(frameDt);
     this.notices.update(frameDt);
     this.lastMe = me;
 
@@ -1034,6 +1042,8 @@ export class Hud {
 
   /** A late visitor sees the accepted result without inventing a player seat. */
   updateUnassigned(w: World, frameDt: number) {
+    this.ageEnd(frameDt);
+
     if (w.phase !== "ended") {
       return;
     }
@@ -2011,7 +2021,7 @@ export class Hud {
 
     if (me.alive && me.lastHitAt > 0 && me.lastHitAt !== this.lastHitSeen) {
       this.lastHitSeen = me.lastHitAt;
-      this.hitDirUntil = w.now + 600;
+      this.hitDirUntil = w.now + HIT_DIR_MS;
       const s1 = this.view.worldToScreen(me.x, me.y);
       const s2 = this.view.worldToScreen(me.x - me.lastHitDx * 4, me.y - me.lastHitDy * 4);
       const ang = Math.atan2(s2.y - s1.y, s2.x - s1.x);
@@ -2024,12 +2034,18 @@ export class Hud {
     }
 
     const left = this.hitDirUntil - w.now;
-    const op = left > 0 ? 0.9 * (left / 600) : 0;
+    const op = left > 0 ? Math.min(1, left / HIT_DIR_FADE_MS) : 0;
     const q = Math.round(op * 50);
 
     if (q !== this.lastHitDirOp) {
       this.lastHitDirOp = q;
       this.hitDirEl.style.opacity = (q / 50).toFixed(2);
+    }
+
+    if (q > 0) {
+      const at = this.view.worldToScreen(me.x, me.y);
+      this.hitDirEl.style.left = `${Math.round(at.x)}px`;
+      this.hitDirEl.style.top = `${Math.round(at.y)}px`;
     }
   }
 
@@ -2133,6 +2149,9 @@ export class Hud {
     }
 
     this.shownEnd = true;
+    this.endFor = 0;
+    this.endQuiet = END_QUIET_S;
+    this.endEl.classList.add("fresh");
     this.notices.hold();
     this.showHint("");
     this.showIntro("");
@@ -2205,7 +2224,24 @@ export class Hud {
     nextButton(buttons, focused, step)?.focus();
   }
 
+  private endPress() {
+    const chosen = this.endFor >= END_HOLD_S && this.endQuiet >= END_QUIET_S;
+    this.endQuiet = 0;
+
+    return chosen;
+  }
+
+  private ageEnd(frameDt: number) {
+    this.endFor += frameDt;
+    this.endQuiet += frameDt;
+    this.endEl.classList.toggle("fresh", this.endFor < END_HOLD_S);
+  }
+
   private onEndButton(act: string | undefined) {
+    if (!this.endPress()) {
+      return;
+    }
+
     if (act === "hero") {
       backToLobby();
     } else {

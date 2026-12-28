@@ -190,6 +190,32 @@ const injectStyle = () => {
   .ba-help .ba-p-strip{gap:3px 9px;padding:3px 10px}
   .ba-help .ba-p-strip .ba-p-k,.ba-help .ba-p-strip .ba-p-a,.ba-help .ba-p-strip .ba-p-gt{font-size:10px}
 }
+@media (max-height: 520px) and (max-width: 640px){
+  .ba-chips{gap:5px}
+  .ba-chip{width:86px;box-sizing:border-box;gap:3px;padding:4px 3px}
+  .ba-cs{width:22px;height:22px}
+  .ba-cn{font-size:10px}
+  .ba-start{gap:8px}
+  .ba-row2{gap:8px}
+  .ba-row2 input{width:108px;padding:7px 9px;box-sizing:border-box}
+  .ba-actions{gap:8px}
+  .ba-actions .ba-btn{padding:10px 11px;font-size:13px}
+}
+@media (max-width: 389px) and (max-height: 600px){
+  .ba-info{padding:6px 10px 8px}
+  .ba-i-abrow{gap:5px}
+  .ba-i-a{width:38px}
+  .ba-i-a img{width:32px;height:32px}
+  .ba-chips{gap:5px;margin-bottom:8px}
+  .ba-chip{width:90px;box-sizing:border-box;gap:3px;padding:4px 3px}
+  .ba-cs{width:22px;height:22px}
+  .ba-cn{font-size:10.5px}
+  .ba-row2{margin-bottom:8px}
+  .ba-actions .ba-btn{padding:10px 14px}
+  .ba-help{margin-top:10px}
+  .ba-help .ba-p-strip{gap:3px 7px;padding:4px 8px}
+  .ba-help .ba-p-strip .ba-p-k,.ba-help .ba-p-strip .ba-p-a,.ba-help .ba-p-strip .ba-p-gt{font-size:10px}
+}
 `;
   document.head.append(s);
 };

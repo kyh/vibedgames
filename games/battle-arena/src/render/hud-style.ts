@@ -149,7 +149,7 @@ body{--ba-card-top:max(calc(124px + env(safe-area-inset-top)),17vh)}
 #ba-reticle.fire i{transform:scale(1.3)}
 #ba-reticle.hit i{background:var(--ba-gold)}
 #ba-reticle.hitcrit i{background:var(--ba-berry);transform:scale(1.5)}
-#ba-hitdir{position:fixed;left:50%;top:50%;width:min(64vh,92vw);height:min(64vh,92vw);translate:-50% -50%;border-radius:50%;pointer-events:none;opacity:0;background:conic-gradient(from calc(var(--a,0deg) - 30deg),transparent 4deg,#ef3f56 30deg,transparent 56deg);-webkit-mask:radial-gradient(circle,transparent 67%,#000 67.4%,#000 69.6%,transparent 70%);mask:radial-gradient(circle,transparent 67%,#000 67.4%,#000 69.6%,transparent 70%)}
+#ba-hitdir{position:fixed;left:50%;top:50%;width:min(38vh,60vw);height:min(38vh,60vw);translate:-50% -50%;border-radius:50%;pointer-events:none;opacity:0;background:conic-gradient(from calc(var(--a,0deg) - 30deg),transparent 4deg,#ef3f56 30deg,transparent 56deg);-webkit-mask:radial-gradient(circle,transparent 63%,#000 63.8%,#000 69%,transparent 69.8%);mask:radial-gradient(circle,transparent 63%,#000 63.8%,#000 69%,transparent 69.8%)}
 #ba-minimap{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom));width:176px;height:156px;pointer-events:none;filter:drop-shadow(0 4px 0 rgba(53,32,15,.85))}
 #ba-respawn{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(70,20,20,.25),rgba(50,16,16,.68));color:#fff;pointer-events:none}
 .ba-rtitle{font:400 62px/1 var(--ba-display);color:#ff6a6e;-webkit-text-stroke:11px #fff;paint-order:stroke fill;filter:drop-shadow(0 6px 0 rgba(53,16,16,.8))}
@@ -203,7 +203,8 @@ body{--ba-card-top:max(calc(124px + env(safe-area-inset-top)),17vh)}
 .ba-end-best{font:900 14px var(--ba-body);margin-top:12px;text-align:center}
 .ba-end-best.nb{color:var(--ba-berry-deep);font-size:17px}
 .ba-end-btns{display:flex;gap:14px;justify-content:center;margin-top:14px}
-.ba-end-btns .ba-btn{padding:14px 18px;white-space:nowrap}
+.ba-end-btns .ba-btn{padding:14px 18px;white-space:nowrap;transition:opacity .2s}
+#ba-end.fresh .ba-end-btns .ba-btn{opacity:.45}
 @keyframes ba-in{from{opacity:0;transform:translateX(24px)}}
 @keyframes ba-pop{from{opacity:0;scale:.4}}
 /* touch mode (any viewport): the touch grid (bottom-right) duplicates the

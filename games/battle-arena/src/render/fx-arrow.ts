@@ -39,6 +39,7 @@ export const ARROW_FALL = 0.24;
 const CAP = 110;
 const DROP = 11;
 const STAY = 1.7;
+const RAIN_STAY = 0.75;
 const LOOSE_SPEED = 26;
 const LOOSE_LIFE = 0.42;
 const SHRINK = 0.3;
@@ -47,6 +48,7 @@ const DEEP = 0.42;
 
 interface Stuck {
   age: number;
+  stay: number;
   climbing?: boolean;
   drop: number;
   turn: number;
@@ -77,6 +79,7 @@ export class StuckArrows {
   rain(x: number, ground: number, z: number) {
     this.add({
       age: -ARROW_FALL,
+      stay: RAIN_STAY + Math.random() * 0.25,
       drop: DROP,
       tilt: 1 + Math.random() * 0.22,
       turn: -0.5 + Math.random() * 0.4,
@@ -91,6 +94,7 @@ export class StuckArrows {
     this.add({
       age: STAY - LOOSE_LIFE,
       climbing: true,
+      stay: STAY,
       drop: 0,
       tilt: -Math.PI / 2 + (Math.random() - 0.5) * 0.34,
       turn: Math.random() * Math.PI * 2,
@@ -112,6 +116,7 @@ export class StuckArrows {
     this.add({
       age: 0,
       drop: 0,
+      stay: STAY,
       tilt: (Math.random() - 0.35) * 0.3,
       turn: Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.24,
       x: x + dx * DEEP,
@@ -130,7 +135,9 @@ export class StuckArrows {
     }
 
     for (let i = this.arrows.length - 1; i >= 0; i -= 1) {
-      if ((this.arrows[i]?.age ?? 0) > STAY) {
+      const arrow = this.arrows[i];
+
+      if (arrow && arrow.age > arrow.stay) {
         this.arrows.splice(i, 1);
       }
     }
@@ -146,7 +153,7 @@ export class StuckArrows {
         a.z - Math.cos(a.turn) * back,
       );
       this.pose.rotation.set(a.tilt + Math.sin(a.age * 70) * 0.16 * hum * hum, a.turn, 0);
-      this.pose.scale.setScalar(Math.max(0.001, Math.min(1, (STAY - a.age) / SHRINK)));
+      this.pose.scale.setScalar(Math.max(0.001, Math.min(1, (a.stay - a.age) / SHRINK)));
       this.pose.updateMatrix();
       this.mesh.setMatrixAt(i, this.pose.matrix);
     }
