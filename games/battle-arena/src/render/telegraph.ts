@@ -83,6 +83,9 @@ void main() {
   // Stains keep a chewed edge; a fuse is a clean disc filling up.
   float edge = d + snoise(vec3(p * 1.5, uSeed)) * 0.14 * uStain;
   float interior = (1.0 - smoothstep(uFill - aa, uFill, edge)) * uAlpha * (1.0 - rim) * (1.0 - line);
+  // The colour gathers towards the front of the fill and thins behind it.
+  float front = clamp(d / max(uFill, 0.05), 0.0, 1.0);
+  interior *= mix(mix(0.5, 1.7, front * front * front), 1.0, uStain);
 
   float base = 0.09 * uPulse * (1.0 - uStain) * (1.0 - rim) * (1.0 - line);
   float a = rim + line + interior + base;

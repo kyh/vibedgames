@@ -102,7 +102,7 @@ const FLAME_RING = [
 const tongue = (low: number, top: number) => {
   const geo = new THREE.LatheGeometry(
     FLAME_RING.map(([y, r]) => new THREE.Vector2(r, y)),
-    10,
+    14,
   );
 
   const at = geo.getAttribute("position");
@@ -183,8 +183,8 @@ interface Spike {
   t: number;
 }
 
-const toonBank = (shade: number) => {
-  const mat = createToonMaterial({ clear: true, rim: 0.22, shade, step: 0.55 });
+const toonBank = (shade: number, fire = false) => {
+  const mat = createToonMaterial({ clear: true, fire, rim: 0.22, shade, step: 0.55 });
   mat.vertexColors = true;
 
   return mat;
@@ -201,7 +201,7 @@ export class SpikePool {
   private readonly flames: Bank;
   private readonly banks: readonly Bank[];
   private readonly material = toonBank(0.6);
-  private readonly fire = toonBank(0.86);
+  private readonly fire = toonBank(0.86, true);
   private active: Spike[] = [];
   private readonly dummy = new THREE.Object3D();
   private readonly color = new THREE.Color();

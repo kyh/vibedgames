@@ -33,9 +33,9 @@ import type { Planter } from "./planter.ts";
 const DIRT = new THREE.Color(0xc4_8c_56);
 const SAND = new THREE.Color(0xec_cf_92);
 const MUD = new THREE.Color(0x6d_7a_62);
-const GRASS = new THREE.Color(0x7a_bf_3c);
-const GRASS_SHADE = new THREE.Color(0x44_8c_3a);
-const GRASS_SUN = new THREE.Color(0xa8_d8_4e);
+const GRASS = new THREE.Color(0x66_b0_3a);
+const GRASS_SHADE = new THREE.Color(0x34_7e_3c);
+const GRASS_SUN = new THREE.Color(0x94_c8_46);
 const PAVE = new THREE.Color(0xc4_a8_82);
 
 const MAT_LEVEL = 0.56;

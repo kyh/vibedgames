@@ -38,6 +38,8 @@ export interface SpawnOptions {
   to?: number;
   /** Colour passed through halfway to `to`, so yellow fire cools through red and not through olive. */
   via?: number;
+  /** Fire: its folds glow while it is young. */
+  burns?: boolean;
 }
 
 const scratchPos = new THREE.Vector3();
@@ -71,11 +73,13 @@ interface Slot {
   g1: number;
   b1: number;
   via: THREE.Color;
+  burns: boolean;
 }
 
 const makeSlot: () => Slot = () => ({
   b: 1,
   b1: 1,
+  burns: false,
   drag: 0,
   g: 1,
   g1: 1,
@@ -109,6 +113,7 @@ const fillSlot = (s: Slot, o: SpawnOptions) => {
   s.gravity = o.gravity ?? 0;
   s.drag = o.drag ?? 0;
   s.stretch = o.stretch ?? false;
+  s.burns = o.burns ?? false;
   const bright = o.bright ?? 1;
 
   scratchCol.setHex(o.color ?? 0xff_ff_ff);
@@ -157,6 +162,7 @@ export class Pool {
   private readonly livePos: number[] = [];
   private readonly free: number[] = [];
   private readonly colorAttr: THREE.InstancedBufferAttribute;
+  private readonly heat: THREE.InstancedBufferAttribute;
   private highWater = 0;
   private dirty = false;
 
@@ -181,6 +187,9 @@ export class Pool {
     this.colorAttr = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
     this.colorAttr.setUsage(THREE.DynamicDrawUsage);
     this.mesh.instanceColor = this.colorAttr;
+    this.heat = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
+    this.heat.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute("aHeat", this.heat);
 
     for (let i = cap - 1; i >= 0; i -= 1) {
       this.free.push(i);
@@ -337,6 +346,7 @@ export class Pool {
       this.mesh.count = n;
       uploadPrefix(this.mesh.instanceMatrix, n * 16);
       uploadPrefix(this.colorAttr, n * 3);
+      uploadPrefix(this.heat, n);
 
       this.dirty = this.liveCount() > 0;
     }
@@ -387,6 +397,7 @@ export class Pool {
     scratchMat.compose(scratchPos, scratchQuat, scratchScale);
     this.mesh.setMatrixAt(idx, scratchMat);
 
+    this.heat.setX(idx, s.burns ? Math.max(0, 1 - (1 - t) * 1.15) : 0);
     const k = Math.min(1, (1 - t) * 1.6);
     const early = Math.min(1, k * 2);
     const late = Math.max(0, k * 2 - 1);

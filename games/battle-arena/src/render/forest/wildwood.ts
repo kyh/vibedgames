@@ -59,13 +59,13 @@ export const forestPieces = (coarse: boolean) => {
   const leaves = clay(
     0xff_ff_ff,
     {
-      depth: 1.15,
-      drift: 0.15,
+      depth: 0.72,
+      drift: 0.28,
       fade: true,
       glow: 0.35,
-      pits: 0.42,
+      pits: 0.34,
       relief: "leaf",
-      size: 1.5,
+      size: 1.15,
       sway: 0.016,
     },
     { roughness: 0.9, vertexColors: true },

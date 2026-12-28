@@ -46,7 +46,7 @@ void main() {
   float a = smoothstep(0.0, aa, body);
   if (a < 0.02) discard;
   float core = smoothstep(0.0, aa, star(vP * 1.6, grow) );
-  vec3 col = mix(mix(vTint, vec3(1.0, 0.95, 0.72), 0.12), vec3(1.0, 0.97, 0.86), core);
+  vec3 col = mix(mix(vTint, vec3(1.0, 0.95, 0.72), 0.12), vec3(1.9, 1.75, 1.35), core);
   gl_FragColor = vec4(col, a);
 }`;
 

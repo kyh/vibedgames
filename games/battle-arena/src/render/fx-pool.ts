@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { SUN_GLSL } from "./sun.ts";
 
 const VERT = `
 varying vec2 vP;
@@ -25,10 +26,10 @@ vec2 hash2(vec2 p) {
   return fract(sin(q + uSeed) * 43758.5453);
 }
 
-// Fat bubbles that swell and pop, each on its own clock: x = inside, y = glint.
-vec2 bubbles(vec2 p) {
+// Fat bubbles that swell and pop, each on its own clock, as a height.
+float bubbles(vec2 p) {
   vec2 cell = floor(p);
-  vec2 best = vec2(0.0);
+  float best = 0.0;
   for (int j = -1; j <= 1; j++) {
     for (int i = -1; i <= 1; i++) {
       vec2 id = cell + vec2(float(i), float(j));
@@ -37,9 +38,7 @@ vec2 bubbles(vec2 p) {
       float size = (0.12 + 0.24 * h.y) * smoothstep(0.0, 0.55, beat) * step(beat, 0.9);
       vec2 d = p - id - 0.2 - 0.6 * h;
       float r = length(d);
-      float aa = fwidth(r) + 0.004;
-      best.x = max(best.x, 1.0 - smoothstep(size - aa, size, r));
-      best.y = max(best.y, 1.0 - smoothstep(size * 0.3 - aa, size * 0.3, length(d + size * vec2(0.34, -0.36))));
+      best = max(best, sqrt(max(0.0, size * size - r * r)));
     }
   }
   return best;
@@ -56,18 +55,32 @@ void main() {
   float body = 1.0 - smoothstep(edge - aa, edge, r);
   if (body < 0.02 || abs(lie.y) < 0.6) discard;
   float swirl = sin(a * 2.0 + r * 7.0 - uTime * 1.6 + 0.8 * sin(a * 3.0 + uTime));
-  vec3 deep = vec3(0.10, 0.42, 0.16);
-  vec3 goo = vec3(0.30, 0.78, 0.22);
-  vec3 pale = vec3(0.62, 0.95, 0.32);
-  vec3 col = mix(goo, pale, smoothstep(0.42, 0.5, swirl) * 0.7);
-  col = mix(deep, col, smoothstep(0.0, aa * 2.0, edge - 0.09 - r));
-  float lip = smoothstep(edge - 0.045 - aa, edge - 0.045, r) * step(0.0, vP.y + 0.35 * vP.x);
-  col = mix(col, pale, lip * 0.8);
-  vec2 bub = bubbles(vP * 3.4);
-  col = mix(col, pale * 1.05, bub.x * 0.75);
-  col = mix(col, vec3(1.0, 1.0, 0.9), bub.y);
+  vec3 deep = vec3(0.0, 0.13, 0.12);
+  vec3 goo = vec3(0.02, 0.42, 0.24);
+  vec3 pale = vec3(0.3, 0.9, 0.3);
+  float dome = bubbles(vP * 3.4);
+  float brim = sqrt(clamp((edge - r) / 0.13, 0.0, 1.0));
+
+  // The goo stands proud of the grass: lit as a wet skin over its own height.
+  float high = brim * 0.34 + dome * 1.5 + swirl * 0.05;
+  vec3 px = dFdx(vAt);
+  vec3 py = dFdy(vAt);
+  vec3 up = lie * sign(lie.y);
+  vec3 r1 = cross(py, up);
+  vec3 r2 = cross(up, px);
+  float det = dot(px, r1);
+  vec3 slope = sign(det) * (dFdx(high) * r1 + dFdy(high) * r2);
+  vec3 n = normalize(abs(det) * up - slope);
+  vec3 eye = normalize(cameraPosition - vAt);
+  float sun = clamp(dot(n, SUN_AT) * 0.75 + 0.3, 0.0, 1.0);
+  sun *= mix(0.35, 1.0, smoothstep(0.02, 0.1, edge - r));
+  float wet = pow(max(0.0, dot(n, normalize(SUN_AT + eye))), 70.0);
+  float skin = pow(1.0 - max(0.0, dot(n, eye)), 3.0);
+  vec3 col = mix(deep, mix(goo, pale, 0.35 + 0.35 * swirl), sun);
+  col = mix(col, pale * 1.15, smoothstep(0.05, 0.3, dome) * 0.45);
+  col = mix(col, vec3(0.7, 0.95, 0.8), skin * 0.14) + vec3(1.0, 1.0, 0.85) * wet * 1.3;
   gl_FragColor = vec4(col, body);
-}`;
+}`.replaceAll("SUN_AT", SUN_GLSL);
 
 export type BrewPoolMaterial = ReturnType<typeof createBrewPoolMaterial>;
 

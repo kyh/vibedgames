@@ -62,7 +62,11 @@ const wet = (mat: THREE.MeshStandardMaterial) => {
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${HEAD}`)
       .replace("#include <color_fragment>", COLOR)
-      .replace("#include <normal_fragment_maps>", NORMAL);
+      .replace("#include <normal_fragment_maps>", NORMAL)
+      .replace(
+        "#include <lights_fragment_end>",
+        "#include <lights_fragment_end>\nreflectedLight.directSpecular = 0.3 * reflectedLight.directSpecular / (0.3 + reflectedLight.directSpecular);",
+      );
   };
 
   mat.customProgramCacheKey = () => "forest-water";
@@ -75,7 +79,7 @@ export const riverMaterial = () =>
     new THREE.MeshStandardMaterial({
       envMapIntensity: 0.7,
       metalness: 0,
-      roughness: 0.22,
+      roughness: 0.26,
       transparent: true,
     }),
   );

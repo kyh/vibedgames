@@ -30,6 +30,7 @@ import type { StarOpts } from "./fx-star.ts";
 import { SwirlPool } from "./fx-swirl.ts";
 import { SpikePool } from "./fx-spikes.ts";
 import type { SpikeKind } from "./fx-spikes.ts";
+import { GlowPool } from "./fx-glow.ts";
 import { PillarPool } from "./fx-pillar.ts";
 import { TailPool } from "./fx-tail.ts";
 import { createBrewPoolMaterial } from "./fx-pool.ts";
@@ -90,7 +91,7 @@ const FIZZLE_COLOR = new Map<string, number>([
   ["hexbolt", 0x7f_e0_8a],
 ]);
 
-const CLOUD = 0xff_fc_f4;
+const CLOUD = 0xf0_ea_e0;
 const WAKE_STEP = 1.25;
 const WAKE_WIDE = 0.74;
 
@@ -206,7 +207,17 @@ const METEOR_TAIL = [
 ] as const;
 
 const EARTH = 0xf0_dc_b0;
-const FLAME = { ash: 0x4a_20_26, hot: 0xff_f0_8a, red: 0xf0_4a_24 } as const;
+
+const EXPLOSION_GLOW = new Map<string, readonly [power: number, life: number]>([
+  ["meteor", [190, 1]],
+  ["keg", [150, 0.7]],
+  ["smite", [120, 0.6]],
+  ["fireball", [130, 0.55]],
+  ["nova", [90, 0.7]],
+  ["hexring", [80, 0.6]],
+]);
+
+const FLAME = { ash: 0x4a_20_26, hot: 0xff_c2_4a, red: 0xf0_4a_24 } as const;
 
 const CRACK_POOL = 6;
 const NEWBORN = 0.05;
@@ -288,6 +299,7 @@ const sp = (x: number, h: number, z: number) => {
   scratch.gravity = 0;
   scratch.drag = 0;
   scratch.stretch = false;
+  scratch.burns = false;
   scratch.bright = 1;
   scratch.to = undefined;
   scratch.via = undefined;
@@ -348,6 +360,7 @@ export class Fx {
   readonly chunks: ChunkPool;
   readonly spikes: SpikePool;
   readonly pillars: PillarPool;
+  private readonly glows: GlowPool;
   readonly tails: TailPool;
   readonly stars: StarPool;
   private readonly stuck: StuckArrows;
@@ -455,6 +468,7 @@ export class Fx {
     this.chunks = new ChunkPool(scene);
     this.spikes = new SpikePool(scene);
     this.pillars = new PillarPool(scene);
+    this.glows = new GlowPool(scene, window.matchMedia("(pointer:coarse)").matches);
     this.tails = new TailPool(scene);
     this.stars = new StarPool(scene);
     this.stuck = new StuckArrows(scene);
@@ -613,6 +627,7 @@ export class Fx {
     this.chunks.update(vdt);
     this.spikes.update(vdt, dt);
     this.pillars.update(vdt, dt);
+    this.glows.update(vdt, dt);
     this.tails.update(vdt);
     this.stepRings(vdt, dt);
     this.stepDomes(vdt, dt);
@@ -849,6 +864,7 @@ export class Fx {
     });
 
     if (heavy) {
+      this.glows.flash(e.x, e.y, 0xff_dc_90, 34, { height: 1.8, life: 0.2 });
       this.shockwave(e.x, e.y, 0xff_d2_4a, 3, 0.34);
     }
   }
@@ -977,6 +993,7 @@ export class Fx {
       this.poof(e.x, 1, e.y, 5, { color: 0xc8_96_ff, size: 0.95, speed: 3, to: 0x6a_34_b0 });
       this.impactRing(e.x, e.y, 0xb0_70_ff, e.radius * 0.8);
       this.bubbles(e.x, e.y, 5, 0xb4_f0_5c, 0.6);
+      this.glows.flash(e.x, e.y, 0xb0_60_ff, 26, { height: 1.4, life: 0.25 });
 
       return;
     }
@@ -985,12 +1002,18 @@ export class Fx {
       this.star(e.x, 1.1, e.y, 1.45, 0xff_7a_1c, { life: 0.18, spikes: 5 });
       this.boom(e.x, e.y, 0.62, 4);
       this.blaze(e.x, e.y, 0.35, 2, 0.85, 220);
+      this.glows.flash(e.x, e.y, 0xff_8a_30, 30, { height: 1.4, life: 0.3 });
 
       return;
     }
 
     const color = EXPLOSION_COLOR.get(e.kind) ?? 0xff_a0_30;
     const big = e.kind === "meteor";
+    const [power, life] = EXPLOSION_GLOW.get(e.kind) ?? [60, 0.4];
+    this.glows.flash(e.x, e.y, e.kind === "smite" ? 0xff_a8_60 : color, power, {
+      height: 3.2,
+      life,
+    });
     this.star(e.x, 1, e.y, Math.max(2.6, e.radius * 1.2), color, {
       life: big ? 0.3 : 0.22,
       pull: BEHIND_THEM,
@@ -1185,6 +1208,7 @@ export class Fx {
       this.fountain(e.x, e.y, 14, 0xff_d2_4a);
       this.shockwave(e.x, e.y, 0xff_d2_4a, 3, 0.5);
       this.swirls.rise(e.x, e.y, 0xff_e0_7a, 3.8, 1.15, 1.1);
+      this.glows.flash(e.x, e.y, 0xff_d8_6a, 60, { life: 0.8 });
       this.star(e.x, 2.6, e.y, 1.3, 0xff_d2_4a, { life: 0.3, spikes: 8 });
     });
     this.audio.levelup();
@@ -2379,6 +2403,7 @@ export class Fx {
       c.obj.rotation.z += 0.031;
       this.rockMat.setCharge(1 - k);
       const { x, y, z } = c.obj.position;
+      this.glows.keep(g.id, g.x + k * 5, g.y - k * 2.5, 0xff_70_28, 90 * (1 - k * 0.6), 2 + k * 8);
 
       for (const [back, size] of METEOR_TAIL) {
         const off = back + Math.random() * 0.3;
@@ -2506,6 +2531,10 @@ export class Fx {
       this.star(g.x, 0.8, g.y, 2.6, 0xff_7a_2c, { life: 0.24, spikes: 11 });
       this.wave(g.x, g.y, r, 10, FLAME.hot, FLAME.red);
       this.blaze(g.x, g.y, r * 0.9, 8, 1.7, 620);
+    }
+
+    if (g.until > now) {
+      this.glows.keep(g.id, g.x, g.y, 0xff_78_20, 62 + 14 * Math.sin(now * 0.021 + g.x));
     }
 
     if (now >= st.next2 && g.until - now > 350) {
@@ -2769,6 +2798,7 @@ export class Fx {
       o.size = Math.min(4, r * (core ? 1.25 : 0.78 - 0.34 * far)) * (0.7 + Math.random() * 0.45);
       o.color = FLAME.hot;
       o.bright = 1.4;
+      o.burns = true;
       o.via = FLAME.red;
       o.to = smoulders ? FLAME.ash : FLAME.red;
       o.priority = priority;
@@ -2849,6 +2879,7 @@ export class Fx {
     o.size = size * (0.8 + Math.random() * 0.4);
     o.color = FLAME.hot;
     o.bright = 1.45;
+    o.burns = true;
     o.via = FLAME.red;
     o.to = Math.random() < 0.4 ? FLAME.ash : FLAME.red;
     o.priority = "ambient";
@@ -3330,6 +3361,7 @@ export class Fx {
     this.chunks.clear();
     this.spikes.clear();
     this.pillars.clear();
+    this.glows.clear();
     this.tails.clear();
     this.stars.clear();
     this.stuck.clear();
@@ -3393,6 +3425,7 @@ export class Fx {
 
     this.spikes.dispose();
     this.pillars.dispose();
+    this.glows.dispose();
     this.tails.dispose();
     this.stars.dispose();
     this.stuck.dispose();

@@ -8,23 +8,24 @@ A clay toy diorama: a sunny forest clearing you could pick up. The mood referenc
 - Every surface shows a pressed or brushed relief. Nothing is flat, nothing is glossy except hero armour.
 - Greens are warm and saturated, paths orange-brown, water turquoise with a white shoreline. No grey haze over the play space.
 - Shadows are long, soft and warm, falling from one low sun.
-- Your own hero is never lost: once most of the body is behind a cliff, a stone or a crowd it shows as one flat cyan silhouette, with its ring on top. A puff or a petal in front of an arm never triggers it, and smoke that bursts on top of them shrinks out of the way. A solid shaft of light standing on them lets the silhouette through too. Trees, the throne and every prop dither away between the lens and the hero, and the crown over the throne shrinks to nothing as the lens comes near.
+- Your own hero is never lost: once most of the body is behind a cliff, a stone or a crowd it shows as one cyan shape, deep in the middle and bright round the rim, with its ring on top. A puff or a petal in front of an arm never triggers it, and smoke that bursts on top of them shrinks out of the way. A solid shaft of light standing on them lets the silhouette through too. Trees, the throne and every prop dither away between the lens and the hero, and the crown over the throne shrinks to nothing as the lens comes near.
 - Threat marks (red and orange rings) drape over the ground and read on grass, path, stone and water.
 - What looks solid is solid. Trees, hedges, stones, the king's dais and cliff faces stop shots, and the hit shows on the thing that stopped it.
-- Nothing in an effect is see-through smoke or additive glow. Effects are solid lit shapes.
+- Nothing in an effect is see-through smoke or an additive card. Effects are solid lit shapes, and only the hottest ones glow.
+- Fire, holy light, frost and hexes light what stands around them: grass, trees, stones and heroes.
 - All text is rounded and heavy, with an outline. No monospace, no dark glass panels.
 
 ## Values
 
-| What        | Value                                                                               |
-| ----------- | ----------------------------------------------------------------------------------- |
-| Camera      | elevation 0.76 rad, 13.5 back, 45° vertical FOV (`CAM` in `src/render/view.ts`)     |
-| Sun         | `#ffe8b4` at 3.9, hemisphere `#bfe4ff` over `#6c7c44` at 0.62                       |
-| Tone curve  | Neutral, exposure 1, once                                                           |
-| Fog         | 30 to 135, the sky's horizon colour                                                 |
-| Grass       | `#7abf3c`, shade `#448c3a`, sun `#a8d84e` (`src/render/forest/ground.ts`)           |
-| Post        | No bloom. Light comes from the shapes themselves                                    |
-| Clay relief | `src/render/forest/clay.ts`: `stroke` for ground, wood and stone, `leaf` for crowns |
+| What        | Value                                                                                                 |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| Camera      | elevation 0.76 rad, 13.5 back, 45° vertical FOV (`CAM` in `src/render/view.ts`)                       |
+| Sun         | `#ffe0a8` at 4.4, low from the left (`src/render/sun.ts`); hemisphere `#9cc4ff` over `#5c6c44` at 0.6 |
+| Tone curve  | Neutral, exposure 1, once                                                                             |
+| Fog         | 30 to 135, the sky's horizon colour                                                                   |
+| Grass       | `#66b03a`, shade `#347e3c`, sun `#94c846` (`src/render/forest/ground.ts`)                             |
+| Post        | Bloom at 0.3 over a threshold of 1.4, so only fire, stars and light shafts glow. None on phones       |
+| Clay relief | `src/render/forest/clay.ts`: `stroke` for ground, wood and stone, `leaf` for crowns                   |
 
 ## Who is who
 
@@ -38,7 +39,7 @@ A clay toy diorama: a sunny forest clearing you could pick up. The mood referenc
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Any hit        | White spiked star for a few frames, victim solid white then red, one thin ring                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Shot in cover  | The shot breaks where it lands. Arrows stay stuck in the wood or stone for a moment                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Smoke          | Shaded balls that swell and shrink. White for dust, red to black for explosions                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Smoke          | Lobed balls that swell and shrink, dark in their folds. Cream for dust, orange to black for explosions, whose folds burn (`aCrease`, `aHeat`)                                                                                                                                                                                                                                                                                                                                                                                      |
 | Fire           | Clay flames with a hot core. They cool from yellow through red to ash, never through green                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Swings         | One solid cream crescent, authored per swing and sweeping left to right with the arm. It is already on the victim on the frame the blow counts The clip is bent so the tip of the weapon reaches the target on that same frame (`REACH` in `clip-timing.ts`, measured from the models) Nothing is drawn past a wall in front: crescents, gashes, slabs, dust, shockwaves and the ring that warns of a slam all end on it (`blade-way.ts`) A basic swing is always thinner and shorter than any ability, the knight's spin included |
 | Shots          | A solid head with a pointed tail that tapers behind it. Mage throws orange embers, witch and skeleton mage purple bolts, ranger gold arrows. Off a hill they leave at the shooter's height and dive                                                                                                                                                                                                                                                                                                                                |

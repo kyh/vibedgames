@@ -6,10 +6,12 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import { ARENA, BOSS_HEIGHT, BOSS_PLATFORM_RADIUS, HEX_R } from "../data/map.ts";
 import { terrainHeight } from "../data/terrain.ts";
 import { HILL_H } from "../data/tiles.ts";
+import { SUN_FROM } from "./sun.ts";
 
 const INTRO_S = 2.4;
 
@@ -22,7 +24,7 @@ const CAM = {
   posLerp: 10,
 };
 
-const BASE_VIGNETTE = 0.12;
+const BASE_VIGNETTE = 0.3;
 
 const GradeShader = {
   fragmentShader: `
@@ -52,14 +54,14 @@ const GradeShader = {
     }`,
   uniforms: {
     tDiffuse: { value: null },
-    uContrast: { value: 1.05 },
+    uContrast: { value: 1.1 },
     uFlash: { value: 0 },
-    uGain: { value: new THREE.Vector3(1.02, 1.01, 0.98) },
+    uGain: { value: new THREE.Vector3(1.04, 1, 0.95) },
     uLens: { value: 0 },
-    uLift: { value: new THREE.Vector3(0.004, 0.004, 0.018) },
+    uLift: { value: new THREE.Vector3(0.002, 0.004, 0.026) },
     uSaturation: { value: 1.08 },
     uTexel: { value: new THREE.Vector2(1 / 1920, 1 / 1080) },
-    uVigStart: { value: 0.72 },
+    uVigStart: { value: 0.5 },
     uVignette: { value: BASE_VIGNETTE },
   },
   vertexShader:
@@ -79,7 +81,6 @@ export const fovForAspect = (base: number, aspect: number) => {
   return Math.min(110, (Math.atan(Math.tan((base * Math.PI) / 360) / aspect) * 360) / Math.PI);
 };
 
-const SUN_FROM = new THREE.Vector3(-19, 21, 11);
 const SUN_REACH = 30;
 const SHADOW_MAP = 2048;
 const HAZE = 0x9a_dc_d6;
@@ -178,8 +179,8 @@ export class View {
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(0, 1, 0);
 
-    this.scene.add(new THREE.HemisphereLight(0xbf_e4_ff, 0x6c_7c_44, 0.62));
-    this.sun = new THREE.DirectionalLight(0xff_e8_b4, 3.9);
+    this.scene.add(new THREE.HemisphereLight(0x9c_c4_ff, 0x5c_6c_44, 0.6));
+    this.sun = new THREE.DirectionalLight(0xff_e0_a8, 4.4);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
     this.sun.shadow.camera.near = 1;
@@ -602,6 +603,11 @@ export class View {
       new THREE.WebGLRenderTarget(w, h, { stencilBuffer: true, type: THREE.HalfFloatType }),
     );
     this.composer.addPass(new RenderPass(this.scene, this.camera));
+
+    if (!coarse) {
+      this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.3, 0.5, 1.4));
+    }
+
     this.composer.addPass(new OutputPass());
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);

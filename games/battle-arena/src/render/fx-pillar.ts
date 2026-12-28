@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { SUN_GLSL } from "./sun.ts";
 
 const POOL = 3;
 const HEIGHT = 16;
@@ -53,8 +54,9 @@ void main() {
   float groove = 1.0 - smoothstep(0.02, 0.34, strand);
   vec3 across = vec3(-out3.z, 0.35, out3.x);
   vec3 bent = normalize(out3 - across * cos(turn) * 0.75);
-  float sun = smoothstep(-0.35, 0.75, dot(bent, normalize(vec3(-0.6, 0.66, 0.46))));
-  vec3 body = mix(uEdge, uCore, core * (1.0 - groove));
+  float sun = smoothstep(-0.35, 0.75, dot(bent, ${SUN_GLSL}));
+  float heart = smoothstep(0.35, 0.95, facing);
+  vec3 body = mix(uEdge, uCore, max(core * (1.0 - groove * 0.45), heart * 0.8));
   vec3 shade = mix(vec3(0.86, 0.6, 0.36), vec3(1.0), sun);
   gl_FragColor = vec4(body * shade * mix(1.0, 0.84, groove), cap);
 }`;

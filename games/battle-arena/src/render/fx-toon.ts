@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { inTheWayGlsl, HERO_AT, HERO_SHOWN } from "./forest/clay.ts";
-
-const SUN_GLSL = "normalize(vec3(-19.0, 21.0, 11.0))";
+import { fxClock } from "./fx-shaders.ts";
+import { SUN_GLSL } from "./sun.ts";
 
 export interface ToonLook {
   /** Multiplier for the side away from the sun. */
@@ -17,6 +17,11 @@ export interface ToonLook {
   rim: number;
   /** 0 = smooth clay, 1 = hard two-tone. */
   step: number;
+  /** The shape carries `aCrease` (0 in its folds, 1 on its lobes) and each copy
+   *  an `aHeat`: folds are dark in smoke and burn in fire. */
+  lobed?: boolean;
+  /** Lit from inside: a hot heart, a red skin and a tip that licks about. */
+  fire?: boolean;
 }
 
 /**
@@ -27,6 +32,7 @@ export const createToonMaterial = (look: ToonLook) => {
   const uniforms = {
     uHero: HERO_AT,
     uHeroShown: HERO_SHOWN,
+    uToonClock: fxClock,
     uToonRim: { value: look.rim },
     uToonShade: { value: new THREE.Color(look.cool ?? 0xff_ff_ff).multiplyScalar(look.shade) },
     uToonStep: { value: look.step },
@@ -38,6 +44,8 @@ export const createToonMaterial = (look: ToonLook) => {
     ...(look.clear !== undefined && look.clear !== false && { TOON_CLEAR: "" }),
     ...(look.clear === "body" && { TOON_CLEAR_BODY: "" }),
     ...(look.soft === true && { TOON_SOFT: "" }),
+    ...(look.lobed === true && { TOON_LOBED: "" }),
+    ...(look.fire === true && { TOON_FIRE: "" }),
   };
 
   mat.onBeforeCompile = (shader) => {
@@ -48,6 +56,15 @@ export const createToonMaterial = (look: ToonLook) => {
         `#include <common>
         varying vec3 vToonN;
         varying vec3 vToonV;
+        #ifdef TOON_LOBED
+          attribute float aCrease;
+          attribute float aHeat;
+          varying float vCrease;
+          varying float vHeat;
+        #endif
+        #ifdef TOON_FIRE
+          uniform float uToonClock;
+        #endif
         #ifdef TOON_CLEAR
           uniform vec3 uHero;
           uniform float uHeroShown;
@@ -56,6 +73,17 @@ export const createToonMaterial = (look: ToonLook) => {
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
+        #ifdef TOON_LOBED
+          vCrease = aCrease;
+          vHeat = aHeat;
+        #endif
+        #if defined(TOON_FIRE) && defined(USE_INSTANCING)
+          float lick = position.y * position.y;
+          float beat = uToonClock * 11.0 - position.y * 5.0 + instanceMatrix[3].x * 3.7 + instanceMatrix[3].z * 5.3;
+          transformed.x += sin(beat) * 0.2 * lick;
+          transformed.z += cos(beat * 0.83) * 0.14 * lick;
+          transformed.y += sin(beat * 1.7) * 0.12 * lick;
+        #endif
         #if defined(TOON_CLEAR) && defined(USE_INSTANCING)
           if (uHeroShown > 0.5) {
             ${inTheWayGlsl("(modelMatrix * instanceMatrix[3]).xyz - cameraPosition")}
@@ -87,7 +115,11 @@ export const createToonMaterial = (look: ToonLook) => {
         uniform float uToonRim;
         uniform float uToonStep;
         varying vec3 vToonN;
-        varying vec3 vToonV;`,
+        varying vec3 vToonV;
+        #ifdef TOON_LOBED
+          varying float vCrease;
+          varying float vHeat;
+        #endif`,
       )
       .replace(
         "#include <color_fragment>",
@@ -96,14 +128,25 @@ export const createToonMaterial = (look: ToonLook) => {
         float toonL = dot(toonN, ${SUN_GLSL}) * 0.5 + 0.5;
         float toonLit = mix(toonL, smoothstep(0.36, 0.52, toonL), uToonStep);
         #ifdef TOON_SOFT
-          toonLit = smoothstep(0.18, 0.92, toonL * 0.55 + (toonN.y * 0.5 + 0.5) * 0.45);
+          toonLit = smoothstep(0.26, 0.86, toonL * 0.55 + (toonN.y * 0.5 + 0.5) * 0.45);
         #endif
         // Colours pushed past 1 are burning: their dark side stays warm.
         float toonHot = smoothstep(1.0, 1.35, max(diffuseColor.r, diffuseColor.g));
-        vec3 toonDark = mix(uToonShade, vec3(0.82, 0.34, 0.1), toonHot);
+        vec3 toonDark = mix(uToonShade, vec3(0.62, 0.2, 0.08), toonHot);
         diffuseColor.rgb *= mix(toonDark, vec3(1.0), toonLit);
         float toonRim = 1.0 - max(0.0, dot(toonN, normalize(-vToonV)));
-        diffuseColor.rgb += toonRim * toonRim * uToonRim * mix(0.55, 1.0, toonLit);`,
+        diffuseColor.rgb += toonRim * toonRim * uToonRim * mix(0.55, 1.0, toonLit);
+        #ifdef TOON_FIRE
+          float heart = smoothstep(0.3, 0.92, 1.0 - toonRim);
+          diffuseColor.rgb = vColor.rgb * mix(vec3(1.05, 0.42, 0.24), vec3(1.4, 1.12, 0.22), heart);
+        #endif
+        #ifdef TOON_LOBED
+          float fold = 1.0 - smoothstep(0.0, 0.8, vCrease);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.6, 0.56, 0.68), fold * (1.0 - vHeat));
+          float burn = smoothstep(0.8 - vHeat * 0.72, 1.25 - vHeat * 0.6, fold);
+          vec3 ember = mix(vec3(1.5, 0.34, 0.03), vec3(2.5, 1.12, 0.1), burn * vHeat);
+          diffuseColor.rgb = mix(diffuseColor.rgb, ember, burn * step(0.01, vHeat));
+        #endif`,
       );
   };
 

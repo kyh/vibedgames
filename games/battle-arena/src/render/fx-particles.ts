@@ -11,33 +11,47 @@ export type ParticleKind = "bit" | "puff";
 const BIT_CAP = 512;
 const PUFF_CAP = 340;
 
-const LOBES = [
-  [0.1, 0.75, 0.25],
-  [0.85, 0.15, 0.3],
-  [-0.7, 0.35, 0.55],
-  [-0.4, -0.2, -0.85],
-  [0.45, 0.25, -0.75],
-  [0.2, -0.35, 0.9],
-  [-0.9, -0.1, -0.15],
-  [0.4, -0.85, -0.1],
-].map(([x, y, z]) => new THREE.Vector3(x, y, z).normalize());
+const LOBES = 17;
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+
+const lobes = Array.from({ length: LOBES }, (_, i) => {
+  const y = 1 - ((i + 0.5) / LOBES) * 2;
+  const flat = Math.sqrt(1 - y * y);
+  const a = i * GOLDEN + Math.sin(i * 7.3) * 0.3;
+
+  return {
+    at: new THREE.Vector3(Math.cos(a) * flat, y, Math.sin(a) * flat),
+    wide: 0.68 + 0.16 * Math.sin(i * 4.1 + 1),
+  };
+});
 
 const puffGeometry = () => {
   const geo = mergeVertices(
-    new THREE.IcosahedronGeometry(1, 5).deleteAttribute("normal").deleteAttribute("uv"),
+    new THREE.IcosahedronGeometry(1, 7).deleteAttribute("normal").deleteAttribute("uv"),
   );
 
   const at = geo.getAttribute("position");
+  const crease = new Float32Array(at.count);
   const v = new THREE.Vector3();
 
   for (let i = 0; i < at.count; i += 1) {
     v.fromBufferAttribute(at, i).normalize();
-    const near = Math.max(...LOBES.map((l) => l.dot(v)));
-    const swell = Math.exp(-(((1 - near) / 0.2) ** 1.6));
-    v.multiplyScalar(0.34 * (0.88 + 0.22 * swell));
+    let bulge = 0;
+    let beside = 0;
+
+    for (const { at: lobe, wide } of lobes) {
+      const off = v.distanceTo(lobe) / wide;
+      const reach = Math.sqrt(Math.max(0, 1 - off * off)) * (0.68 + wide * 0.42);
+      beside = Math.max(beside, Math.min(bulge, reach));
+      bulge = Math.max(bulge, reach);
+    }
+
+    crease[i] = Math.min(1, Math.max(0, (bulge - beside) / 0.42));
+    v.multiplyScalar(0.34 * (0.7 + 0.42 * bulge));
     at.setXYZ(i, v.x, v.y, v.z);
   }
 
+  geo.setAttribute("aCrease", new THREE.BufferAttribute(crease, 1));
   geo.computeVertexNormals();
 
   return geo;
@@ -65,9 +79,10 @@ export class ParticlePools {
       puffGeometry(),
       createToonMaterial({
         clear: "body",
-        cool: 0xb0_c4_f2,
-        rim: 0.22,
-        shade: 0.5,
+        cool: 0xa4_b4_f0,
+        lobed: true,
+        rim: 0.14,
+        shade: 0.46,
         soft: true,
         step: 0,
       }),
