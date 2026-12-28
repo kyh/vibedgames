@@ -28,7 +28,7 @@ export const polish = (
   floor: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>,
   lava: T.Object3D,
 ) => {
-  const target = new T.WebGLRenderTarget(480, 270);
+  const target = new T.WebGLRenderTarget(...(matchMedia("(pointer: coarse)").matches ? [320, 180] as const : [480, 270] as const));
   const mirror = new T.PerspectiveCamera();
   const direction = new T.Vector3();
   const plane = new T.Plane();

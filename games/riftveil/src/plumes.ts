@@ -52,14 +52,15 @@ void main(){
    }
  }else if(id<88.){
    layer=1.;
-   float travel=clamp(t*(.9+.47*rnd)+u*.089,0.,1.);
+   float travel=clamp(t*(.9+.47*rnd)+u*(.053+.14*seed)*tail,0.,1.);
    r=reach*(.14+travel*(.41+seed));
    h=.09+travel*((spell==7?14.:8.)*rnd+1.9)-travel*travel*8.;
    if(spell==6){a-=travel*6.;r=reach*(1.-travel);h=.2+travel*3.;}
    if(spell==2){r=reach*(.6+.4*travel);h*=.64;}
-   h+=v*arc*(.019+.054*seed);
-   a+=.022*v*arc;
-   fade=1.-smoothstep(.55,1.,t);
+   float sweep=arc*(.24+.76*u);
+   h+=sweep*(.043+.17*seed+v*(.013+.046*rnd));
+   a+=sweep*(.065*sin(id)+.012*v)+t*(seed-.5);
+   fade=smoothstep(.0,.04,t)*(1.-smoothstep(.24,.88,t));
  }else{
    layer=2.;
    r=reach*(.32+.56*seed)*(.52+.48*bloom);
@@ -97,9 +98,8 @@ void main(){
    color=mix(hue,vec3(.018,.011,.029),smoothstep(.18,.79,age));
    if(spell==2)color=vec3(.46,.93,1.);
  }else if(brush.w>.5){
-   alpha=1.-smoothstep(.48,1.,edge);
-   color=mix(hue,vec3(1.),u);
-   if(spell==7&&s>.66)color=vec3(.045,.006,.009);
+   alpha=(1.-smoothstep(.08,.92,edge))*smoothstep(.0,.52,u)*(1.-smoothstep(.82,1.,u));
+   color=mix(hue,vec3(1.),u*u);
  }
  gl_FragColor=vec4(color,alpha*fade*smoothstep(1.,4.1,1./gl_FragCoord.w));
  #include <colorspace_fragment>
