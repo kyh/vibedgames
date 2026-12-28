@@ -94,7 +94,7 @@ const Capture = ({ root, lab, live }: { root: ShadowRoot; lab: Lab; live: boolea
         async () => {
           setImages([await lab.onionSkin()]);
         },
-        live,
+        live || lab.state().duration === 0,
       )}
       <Dialog.Root
         open={images.length > 0}
@@ -167,6 +167,14 @@ const action = (label: string, path: string, click: () => void, disabled = false
   </Button>
 );
 
+const readout = (duration: number | null, time: number) => {
+  if (duration === null) {
+    return "Live";
+  }
+
+  return duration === 0 ? "Held pose" : `${time.toFixed(2)} / ${duration.toFixed(2)} s`;
+};
+
 const Playback = ({
   lab,
   clock,
@@ -180,6 +188,7 @@ const Playback = ({
   const time = useSyncExternalStore(clock.subscribe, clock.read);
   const s = lab.state();
   const live = s.duration === null;
+  const still = live || s.duration === 0;
 
   return (
     <>
@@ -188,7 +197,7 @@ const Playback = ({
         hidden={!layout.visible.bottom}
         aria-label="Playback"
         ref={bar.ref}
-        className={(live ? "live" : "") + bar.snapping}
+        className={(still ? "live" : "") + bar.snapping}
         style={bar.style}
       >
         <div {...bar.handle} className="grip" aria-label="Move playback bar" />
@@ -203,7 +212,7 @@ const Playback = ({
             () => {
               lab.step(-1);
             },
-            live,
+            still,
           )}
           {s.playing
             ? action("Pause", "M6 4h4v16H6zM14 4h4v16h-4z", () => {
@@ -218,11 +227,9 @@ const Playback = ({
             () => {
               lab.step(1);
             },
-            live,
+            still,
           )}
-          <span>
-            {s.duration === null ? "Live" : `${time.toFixed(2)} / ${s.duration.toFixed(2)} s`}
-          </span>
+          <span>{readout(s.duration, time)}</span>
         </div>
         <Scrub
           label="Time (s)"
@@ -235,7 +242,7 @@ const Playback = ({
           }}
         />
         <Scrub label="Speed" min={0.1} step={0.05} max={2} value={s.speed} change={lab.setSpeed} />
-        <Switch label="Loop" enabled={s.loop} set={lab.setLoop} disabled={live} />
+        <Switch label="Loop" enabled={s.loop} set={lab.setLoop} disabled={still} />
         <Button
           className="layout-reset"
           aria-label="Reset layout"

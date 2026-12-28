@@ -309,6 +309,8 @@ export class ViewerScene {
     this.fx.warm(view.renderer, view.camera);
     this.fx.localOwnerId = OWNER;
     this.worldView.fx = this.fx;
+    view.refreshShadows();
+    view.render();
   }
 
   init() {
@@ -426,7 +428,6 @@ export class ViewerScene {
         clips: () => this.actions(entry),
       })),
     });
-    this.view.refreshShadows();
   }
 
   private camera(offset: number) {
@@ -833,6 +834,7 @@ export class ViewerScene {
     this.fx.update(this.world, dt);
     const rdt = dt * this.fx.scaleNow();
     this.worldView.sync(this.world, rdt);
+    this.worldView.show(DUMMY_ID, this.tab === "abilities");
     this.updateCamera(delta);
     this.view.render();
     this.draw?.();

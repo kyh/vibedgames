@@ -36,6 +36,8 @@ the same packages any user's game can install:
   error path.
 - **`@vibedgames/gamepad`** — touch overlay + physical controllers. Every game
   ships a `src/controls.ts` manifest so the web app can render its controls.
+- **`@vibedgames/animation-lab`** — the `?viewer=1` page in the games that use
+  it: plays, checks and captures the game's own clips, driven by `vg animation`.
 - **`@repo/embed`** — postMessage bridge used when the game runs inside the web
   app's player chrome (`game-started`, pause/resume).
 

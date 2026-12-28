@@ -10,6 +10,7 @@ interface Entry {
 }
 
 export interface Clip extends Entry {
+  /** Seconds. 0 is a held pose: selectable and capturable, with no motion to check. */
   duration: number;
   events?: { time: number; label: string }[];
   frames?: number[];
@@ -118,7 +119,7 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
   };
 
   const activate = (next: Character, actions: (Clip | Scenario)[], action: Clip | Scenario) => {
-    if ("seek" in action && !(Number.isFinite(action.duration) && action.duration > 0)) {
+    if ("seek" in action && !(Number.isFinite(action.duration) && action.duration >= 0)) {
       throw new Error("Invalid duration");
     }
 
@@ -160,13 +161,14 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
     const elapsed = dt * speed;
 
     if ("seek" in clip) {
+      const { duration } = clip;
       const t = time + elapsed;
 
-      if (!loop && t >= clip.duration) {
+      if (!loop && t >= duration) {
         playing = false;
       }
 
-      seek(loop ? t % clip.duration : t);
+      seek(loop && duration > 0 ? t % duration : t);
     }
 
     return elapsed;
@@ -224,9 +226,32 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
     }
 
     const { duration } = clip;
+
+    if (duration === 0) {
+      return [
+        { check: "held-pose", status: "unavailable", detail: "A single pose. No motion to check." },
+      ] satisfies ReturnType<typeof analyzePoses>;
+    }
+
     const count = Math.min(3600, Math.max(2, Math.ceil(duration * 120)));
 
     return analyzePoses(sample(count), duration, { ...clip.profile, ...profile });
+  };
+
+  const check = (owner: Character, actions: (Clip | Scenario)[], action: Clip) => {
+    try {
+      activate(owner, actions, action);
+
+      return analyze();
+    } catch (error) {
+      return [
+        {
+          check: "clip-error",
+          status: "fail",
+          detail: error instanceof Error ? error.message : String(error),
+        },
+      ] satisfies ReturnType<typeof analyzePoses>;
+    }
   };
 
   const testAll = () => {
@@ -241,9 +266,7 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
             return { character: c.id, clip: action.id, skipped: "live scenario" };
           }
 
-          activate(c, actions, action);
-
-          return { character: c.id, clip: action.id, findings: analyze() };
+          return { character: c.id, clip: action.id, findings: check(c, actions, action) };
         });
       });
     } finally {

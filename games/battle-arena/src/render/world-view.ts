@@ -361,6 +361,10 @@ export class WorldView {
     this.syncBoss(now, dt);
   }
 
+  show(id: string, visible: boolean) {
+    this.units.get(id)?.show(visible);
+  }
+
   private syncUnits(w: World, now: number, dt: number) {
     const seen = new Set<string>();
     const seenProps = new Set<string>();

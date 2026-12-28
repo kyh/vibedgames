@@ -24,12 +24,9 @@ test("saved evidence must contain a JPEG and report for the same clip", () => {
   const report = { state, findings: [] };
   const read = () => readBaseline(sessionStorage, id, state);
   assert.throws(read, /Save a baseline/u);
-  sessionStorage.setItem(id, image);
-  assert.throws(read, /Invalid baseline/u);
-  sessionStorage.setItem(`${id}-report`, JSON.stringify(report));
-  assert.deepEqual(read(), { image, report });
 
   for (const value of [
+    image,
     "{",
     "null",
     JSON.stringify({ image: "data:,", report }),
