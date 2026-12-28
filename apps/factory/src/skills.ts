@@ -14,7 +14,7 @@ const INSTALLED = `${INSTALL_FOLDER}/.agents/skills`;
 export const ROLE_SKILLS = {
   artist: ["prepare-assets", "generate", "use-blender"],
   creative: ["make-game", "critique-design", "playtest"],
-  designer: ["make-game", "balance-game", "design-onboarding", "design-levels"],
+  designer: ["write-design-doc", "balance-game", "design-onboarding", "design-levels"],
   director: ["finish-it", "critique-design", "run-production"],
   engineer: ["tune-feel", "animate-sprites", "make-vfx", "playtest"],
   qa: ["playtest", "design-onboarding", "tune-feel", "review-game"],

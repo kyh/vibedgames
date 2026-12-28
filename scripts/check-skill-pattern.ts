@@ -32,6 +32,7 @@ const VERBS = new Set([
   "test",
   "tune",
   "use",
+  "write",
 ]);
 
 const SHARED_SECTIONS = [

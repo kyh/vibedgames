@@ -13,6 +13,9 @@ the operating system for a build that runs over many rounds. It sits on top of
 
 ## Before the first build: the bar
 
+What the game is lives in `design/GDD.md` (`write-design-doc`): its milestones are
+the plan and its tables are what streams divide up. How good it has to be lives here.
+
 Write the criteria in the project brief (`art/BAR.md` by default).
 In factory runs use the existing `.vgfactory/spec.md` and visual guide.
 Use the same criteria in `review-game`.
@@ -24,7 +27,7 @@ Use the same criteria in `review-game`.
   budgets (`make-ship-ready`), and spend caps for generation (`vg generate
   pricing` per endpoint, and a total the person agreed to).
 
-Every spec number lives in that file and nowhere else.
+Every quality number lives in that file and nowhere else.
 
 ## The ask register
 

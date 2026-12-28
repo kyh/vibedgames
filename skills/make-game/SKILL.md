@@ -19,7 +19,9 @@ how they fit together and how to make the result _fun_.
    CLI examples below show shell equivalents. See `set-up-vg` for connection
    or local setup. Sign in when a task requires it. Local play and hand-made
    art can proceed without an account.
-1. **Start with one playable interaction.** Keep an existing project's engine
+1. **Start with one playable interaction.** If the project has a
+   `design/GDD.md`, build its milestones in order and open the skills each one
+   names; this recipe fills what it leaves open. Keep an existing project's engine
    and conventions. In a new local project use `vg new <slug> --engine phaser`
    for 2D or `--engine threejs` for 3D. With only hosted tools, build a
    self-contained web game with a root `index.html` and relative asset paths.
@@ -274,6 +276,8 @@ and whether they could start again. Report any missing playtest evidence.
 This playbook is the index; when a step needs real depth, load the module:
 
 - `ask-me` — the idea is fuzzy; interview the user into a build-ready spec.
+- `write-design-doc` — the person wants the whole game on paper first: a design
+  document with milestones, each naming the skills it needs.
 - `tune-feel` — tuning numbers for input forgiveness, movement, hitstop,
   trauma shake, audio feel, and the steps for improving an existing game. The craft checklist above is the summary; that's
   the reference.
