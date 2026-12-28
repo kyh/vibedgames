@@ -19,7 +19,7 @@ jobs:
           pnpm exec oxlint --fix games/riftveil/src || true
           pnpm exec oxfmt --write games/riftveil/src
           pnpm exec oxlint games/riftveil/src || true
-          for f in view.ts atelier.ts portrait.ts impacts.ts streamers.ts surge.ts; do base64 -w 4800 "games/riftveil/src/$f" | sed "s/^/source-$f /"; done
+          for f in view.ts atelier.ts portrait.ts impacts.ts streamers.ts surge.ts monuments.ts; do base64 -w 4800 "games/riftveil/src/$f" | sed "s/^/source-$f /"; done
           pnpm --filter @repo/riftveil typecheck || true
       - working-directory: games/riftveil
         run: |

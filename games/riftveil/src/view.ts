@@ -1,3 +1,4 @@
+import { reflectedLight } from "./portrait.ts";
 import { streamers } from "./streamers.ts";
 import { monuments } from "./monuments.ts";
 import { jumpHeight, obstruction } from "./arena.ts";
@@ -232,7 +233,16 @@ const glow = (c: number, size: number, parent: T.Object3D = scene) => {
   return a;
 };
 
-const rock = new T.MeshStandardMaterial({ map: stone, color: 0x31_2a_40, flatShading: true });
+const rock = new T.MeshStandardMaterial({ map: stone, color: 0x55_49_62, flatShading: true, fog:false });
+rock.onBeforeCompile=(shader)=>{
+  shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+  float sky=clamp(.45+.55*normal.y,0.,1.);
+  float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+  vec3 haze=mix(vec3(.021,.022,.055),vec3(.15,.13,.18),sky);
+  outgoingLight=mix(outgoingLight,haze,smoothstep(8.,65.,length(vViewPosition)));
+  outgoingLight+=edge*sky*vec3(.61,.27,.13);
+  #include <opaque_fragment>`);
+};
 const shards: [T.Mesh, number][] = [];
 const geo = new T.IcosahedronGeometry(1);
 
@@ -410,7 +420,6 @@ interface Effect {
 }
 
 const fx: Effect[] = [];
-const ball = new T.SphereGeometry(0.23, 16, 12);
 
 const effect = (a: T.Object3D, d: number, fn: Effect["fn"]) => {
   fx.push({ a, d, fn, t: 0 });
@@ -426,7 +435,6 @@ const remove = (a: T.Object3D) => {
     if (
       m instanceof T.Mesh &&
       m.geometry instanceof T.BufferGeometry &&
-      m.geometry !== ball &&
       m.geometry !== geo
     ) {
       m.geometry.dispose();
@@ -670,12 +678,13 @@ const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
       });
     }
 
-    const pulse = impact(scene, x, z, cue?.kind ?? k, e.radius ?? 1.5, c);
-    const ground=spill(pulse.a,c,(e.radius??1.5)*1.32,0);
-    effect(pulse.a,pulse.d,(age)=>{
+    const radius = e.radius ?? 1.5;
+    const pulse = impact(scene, x, z, cue?.kind ?? k, radius, c);
+    const ground = spill(pulse.a, c, radius * 1.32, 0);
+    effect(pulse.a, pulse.d, (age) => {
       pulse.fn(age);
-      ground.scale.setScalar(0.24+Math.min(1,age*4));
-      ground.material.opacity=0.64*(1-age)**2;
+      ground.scale.setScalar(0.24 + Math.min(1, age * 4));
+      ground.material.opacity = 0.64 * (1 - age) ** 2;
     });
   } else {
     sparks(x, 1, z, c, hit ? 12 : 4, 0.7);
@@ -717,6 +726,7 @@ let last = 0;
 export const reset = () => {
   last = 0;
   eclipse = 0;
+  reflectedLight.radiance.value.setScalar(0);
   flareLight.intensity = 0;
   shake = 0;
 
@@ -785,11 +795,23 @@ const charge = (parent: T.Group, mark: Game["marks"][number], c: number) => {
   };
 };
 
-const spill = (group:T.Group,c:number,radius:number,y:number) => {
-  const pool = mesh(new T.PlaneGeometry(radius*2,radius*2),new T.MeshBasicMaterial({map:tex,color:c,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),group);
-  pool.rotation.x=-PI/2;
-  pool.position.y=y;
-  pool.material.opacity=0.44;
+const spill = (group: T.Group, c: number, radius: number, y: number) => {
+  const pool = mesh(
+    new T.PlaneGeometry(radius * 2, radius * 2),
+    new T.MeshBasicMaterial({
+      map: tex,
+      color: c,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+    group,
+  );
+
+  pool.rotation.x = -PI / 2;
+  pool.position.y = y;
+  pool.material.opacity = 0.44;
+
   return pool;
 };
 
@@ -808,12 +830,20 @@ const makeSpell = (q: Spell, kit: number) => {
     const lance = style === "lance";
     const wind = style === "gale";
     const size = style === "salvo" ? 0.42 : 0.62;
-    const pool=spill(o,c,1.62,-1.094);
-    pool.scale.y=1.6;
-    const core = mesh(ball, flat(c), o);
-    core.material.color.lerp(new T.Color(0xff_ff_ff), wind ? 0.15 : 0.38);
-    core.scale.set(wind ? 0.92 : size, wind || lance ? 0.23 : size, lance ? 2.6 : 1.18);
-    glow(c, style === "salvo" ? 1.65 : 2.34, o).material.opacity = 0.36;
+    const pool = spill(o, c, 1.62, -1.094);
+    pool.scale.y = 1.6;
+    const core = mesh(geo, new T.ShaderMaterial({
+      uniforms:{tint:{value:new T.Color(c)}},
+      vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec3 v;uniform vec3 tint;
+      void main(){
+        float shine=pow(max(0.,1.-abs(v.x*.53+v.y*.87-.14)),6.);
+        gl_FragColor=vec4(mix(tint*tint,vec3(1.),shine+.17),1.);
+        #include <colorspace_fragment>
+      }`
+    }), o);
+    core.scale.set(wind ? .065 : size*.21, lance ? .054 : size*.23, lance ? .65 : .27);
+    glow(c, style === "salvo" ? 1.65 : 2.34, o).material.opacity = 0.52;
     const tailFlow = streamers(o, c, 0, 4.7, style);
 
     o.rotation.order = "YXZ";
@@ -826,6 +856,7 @@ const makeSpell = (q: Spell, kit: number) => {
           return;
         }
 
+        core.rotation.z=t*9;
         o.position.set(shot.x, 1.12, shot.z);
         o.rotation.y = Math.atan2(shot.vx, shot.vz);
         tailFlow.age.value = t;
@@ -934,7 +965,7 @@ const updateCamera = (
   eclipse *= Math.exp(-dt * 3.15);
   dome.material.color.copy(skyDay).lerp(skyNight, eclipse);
   key.intensity = 2.75 - 1.45 * eclipse;
-  floor.material.color.setHex(0xad_a1_bb).multiplyScalar(1-0.48*eclipse);
+  floor.material.color.setHex(0xad_a1_bb).multiplyScalar(1 - 0.48 * eclipse);
   preview(a, camera, t, player.h > 0 && (s.phase === "fight" || s.phase === "ready"), s.coverHp);
   shake *= Math.exp(-dt * 12);
   dome.position.set(cam.position.x, 1, cam.position.z);
@@ -1010,6 +1041,8 @@ export const draw = (
 
   dust.rotation.y = t * 0.04;
   dust.position.y = 0.6 * sin(t * 0.83);
+  reflectedLight.origin.value.copy(flareLight.position);
+  reflectedLight.radiance.value.copy(flareLight.color).multiplyScalar(flareLight.intensity/42);
   renderer.render(scene, cam);
 };
 
@@ -1168,6 +1201,7 @@ export const inspect = (hero: number, model: Fighter, dialog: HTMLDialogElement)
     model.dx = model.dz * model.fx;
     model.dz *= model.fz;
     figure.draw(model, dt, now / 1000);
+    reflectedLight.radiance.value.setScalar(0);
     renderer.render(studio, lens);
     frameId = requestAnimationFrame(renderModel);
   };

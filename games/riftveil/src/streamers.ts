@@ -33,25 +33,18 @@ void main(){
  float sweep=sin(3.14159*u);
  float spin=mod(id,2.)*2.-1.;
  vec3 p;
- if(mode<2){
-   float w=mode==0?.14:.23;
-   float turn=phi+spin*(u*(3.+seed*3.)+age*(mode==0?6.:2.2));
-   float spread=mode==0?.05+.46*sweep:.23+.44*sweep;
-   float r=spread*(.48+seed*.67)+w*side*sweep;
-   p=vec3(cos(turn)*r,sin(turn)*r,-u*extent*(.67+.33*seed));
-   p.y+=mode==1?.39*side*sweep+.29*(seed-.5):.12*sweep*side;
-   if(mode==0){
+ if(mode==1){
+   float turn=phi+spin*(u*(3.+seed*3.)+age*2.2);
+   float r=(.23+.44*sweep)*(.48+seed*.67)+.23*side*sweep;
+   p=vec3(cos(turn)*r,sin(turn)*r+.39*side*sweep+.29*(seed-.5),-u*extent*(.67+.33*seed));
+ }else if(mode==0){
      float wave=sin(3.14159*u);
      float taper=pow(1.-u,1.6);
      float angle=phi+age*4.+u*3.;
      float width=.045+.115*seed;
      float lengthScale=.55+.45*seed;
      float radial=.025+.18*wave;
-     if(style==1){
-       angle=phi+age*2.+u*1.25;
-       radial=(.27+.62*wave)*taper;
-       width=.14;
-     }else if(style==2){
+     if(style==2){
        angle=phi-age*1.8;
        radial=.03+.38*abs(sin(6.28*u))*taper;
        width=.075;
@@ -70,11 +63,24 @@ void main(){
      float band=radial+side*width*taper;
      p=vec3(cos(angle)*band,sin(angle)*band,-u*extent*lengthScale);
      if(style==1){
-       p.x=(mod(id,2.)*2.-1.)*(.06+wave*(.5+seed*.58)+side*width*taper);
-       p.y=.36*sin(phi+age*3.)*wave+side*.08*taper;
-       p.z*=.72;
+       float blade=1.-u*u;
+       float sweepAngle=phi*.51+.25*sin(age*6.);
+       float bladeWidth=(.008+.19*wave)*side;
+       vec2 axis=vec2(cos(sweepAngle),sin(sweepAngle));
+       p.xy=axis*(u*1.66+bladeWidth)+vec2(-axis.y,axis.x)*bladeWidth*.74;
+       p.z=.24-u*u*1.36+side*.15*blade*wave;
+     }else if(style==2){
+       p.xy*=1.5;
+       p.z+=.58*(1.-u);
+     }else if(style==4){
+       p.y+=.23*u+.048*sin(21.*u+age*24.+phi);
      }
-   }
+     if(id>=5.){
+       float f=fract(age*(1.62+seed)+seed*7.);
+       float rise=.08+f*(style==1?1.6:.78);
+       p.xy=vec2(cos(phi),sin(phi))*rise+vec2(-sin(phi),cos(phi))*.026*side*wave;
+       p.z=-(f*.91+u*.09)*extent;
+     }
  }else{
    float t=clamp((age-.13*seed)*1.15,0.,1.);
    float bloom=1.-pow(1.-t,4.);
@@ -130,15 +136,22 @@ void main(){
    float filament=1.-smoothstep(.03,.24,abs(v+.25*grain));
    float blade=(1.-smoothstep(.45,.97,abs(v)))*(.55+.45*filament);
    float fleck=step(.82,sin(78.*u+ink.z*68.+age*14.));
-   power=(blade+.17*fleck)*(1.-smoothstep(.18,1.,u));
-   fire=mix(tint*tint,vec3(1.),filament*(.2+.35*(1.-u)));
-   if(style==4)fire=mix(fire,vec3(1.,.5,.015),.45*(1.-u));
+   power=(blade+.17*fleck)*(1.-smoothstep(style==1?.53:.18,1.,u));
+   fire=mix(tint*tint,vec3(1.),filament*(.72+.27*(1.-u)));
+   if(style==4)fire=mix(fire,vec3(1.,.52,.015),.36*(1.-u));
+   if(style==1)fire=mix(vec3(.005,.78,.54),vec3(.91,1.,1.),smoothstep(.19,.68,blade));
  }
  gl_FragColor=vec4(fire,power*smoothstep(.8,3.9,1./gl_FragCoord.w));
  #include <colorspace_fragment>
 }`;
 
-export const streamers = (parent: T.Object3D, color: number, mode: number, length: number, kind = "" ) => {
+export const streamers = (
+  parent: T.Object3D,
+  color: number,
+  mode: number,
+  length: number,
+  kind = "",
+) => {
   const style = ["flare", "gale", "lance", "shard", "salvo", "spark"].indexOf(kind);
   const age = { value: 0 };
   const extent = { value: length };
@@ -151,10 +164,16 @@ export const streamers = (parent: T.Object3D, color: number, mode: number, lengt
     side: T.DoubleSide,
     forceSinglePass: true,
     blending: mode === 0 ? T.NormalBlending : T.AdditiveBlending,
-    uniforms: { style: { value: style }, tint: { value: new T.Color(color) }, mode: { value: mode }, age, extent },
+    uniforms: {
+      style: { value: style },
+      tint: { value: new T.Color(color) },
+      mode: { value: mode },
+      age,
+      extent,
+    },
   });
 
-  const strips = new T.Mesh(geometry(mode < 2 ? 5 : 12), material);
+  const strips = new T.Mesh(geometry(mode === 0 ? 23 : mode === 1 ? 5 : 12), material);
   strips.frustumCulled = false;
   strips.renderOrder = 4;
   parent.add(strips);

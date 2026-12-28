@@ -9,17 +9,29 @@ const profiles = [
   [1.621, 0.008, 0.117, 0x6b_31_69, 0x31_14_39],
 ] as const;
 
-export const sculpt = (hero: number,x: number,y: number,z: number) => {
-  const [nose,depth,front] = profiles[hero] ?? profiles[0];
+export const sculpt = (hero: number, x: number, y: number, z: number) => {
+  const [nose, depth, front] = profiles[hero] ?? profiles[0];
+
   if (y < nose - 0.08 || y > nose + 0.09 || z < 0.04) {
     return z;
   }
+
   const across = x / 0.019;
-  const height = (y-nose)/0.021;
-  const bridge = Math.exp(-across*across-height*height);
-  const lip = Math.exp(-0.32*across*across-((height+0.95)**2));
-  const cheek = Math.exp(-((height-1.6)**2)*0.27);
-  return z+T.MathUtils.smoothstep(z,0.04,front-0.025)*(depth*bridge-0.003*lip+0.007*cheek*Math.min(1,(x/0.055)**2));
+  const height = (y - nose) / 0.021;
+  const bridge = Math.exp(-across * across - height * height);
+  const lip = Math.exp(-0.32 * across * across - (height + 0.95) ** 2);
+  const cheek = Math.exp(-((height - 1.6) ** 2) * 0.27);
+
+  return (
+    z +
+    T.MathUtils.smoothstep(z, 0.04, front - 0.025) *
+      (depth * bridge - 0.003 * lip + 0.007 * cheek * Math.min(1, (x / 0.055) ** 2))
+  );
+};
+
+export const reflectedLight = {
+  origin: { value: new T.Vector3() },
+  radiance: { value: new T.Color(0) },
 };
 
 const vertexShader = `
@@ -27,9 +39,10 @@ const vertexShader = `
 #include <morphtarget_pars_vertex>
 #include <skinning_pars_vertex>
 #include <fog_pars_vertex>
-varying vec3 rest,n,v;
+uniform vec3 origin;
+varying vec3 rest,n,v,source;
 varying vec2 atlas;
-varying float tone;
+varying float tone,viewSide;
 void main(){
  #include <morphinstance_vertex>
  #include <beginnormal_vertex>
@@ -41,24 +54,27 @@ void main(){
  #include <skinning_vertex>
  #include <project_vertex>
  #include <fog_vertex>
+ source=(viewMatrix*vec4(origin,1.)).xyz-mvPosition.xyz;
  rest=position;
  n=normalize(transformedNormal);
  v=-mvPosition.xyz;
  atlas=uv;
  tone=color.r;
+ viewSide=(modelViewMatrix*skinMatrix*vec4(1.,0.,0.,0.)).z;
 }`;
 
 const fragmentShader = `
 #include <common>
 #include <fog_pars_fragment>
 uniform sampler2D paint;
+uniform vec3 radiance;
 uniform vec3 strand,shade;
 uniform float nose;
 uniform int hero;
 uniform vec3 complexion;
-varying vec3 rest,n,v;
+varying vec3 rest,n,v,source;
 varying vec2 atlas;
-varying float tone;
+varying float tone,viewSide;
 void main(){
  vec3 col=texture2D(paint,atlas).rgb;
  vec3 normal=normalize(n);
@@ -80,54 +96,78 @@ void main(){
 
  float seam=(1.-smoothstep(-.06,-.015,z))*.24;
  float fall=1.-smoothstep(.105,.143,y);
- float zone=smoothstep(-.067,-.049,y)*fall;
+ float zone=smoothstep(hero==1?-.028:-.055,hero==1?-.012:-.033,y)*fall;
  float jaw=smoothstep(.012,.016,z+.73*y);
- float mask=1.-smoothstep(.055,.076,z-.10*x);
- float cheek=zone*smoothstep(.022,.05,x)*mask;
- float hairline=.035+.33*y+.012*cos(64.*y+z*6.);
+ float mask=1.-smoothstep(.056,.085,z-.075*x);
+ float cheek=zone*smoothstep(.015,.042,x)*mask;
+ float hairline=.041+.33*y+.009*cos(64.*y+z*6.);
  float templeHair=1.-smoothstep(hairline,hairline+.003,z);
 
  vec3 skinTone=complexion*mix(vec3(.61,.44,.49),vec3(1.),jaw);
- vec3 sideColor=mix(skinTone,lock,max(templeHair, smoothstep(.078,.118,x)));
+ vec3 sideColor=mix(skinTone,lock,max(templeHair, smoothstep(.068,.09,x)));
  if(hero==5||hero==2)sideColor=mix(sideColor,lock,smoothstep(.058,.092,x));
- if(hero==3&&x>.115&&y<.053)sideColor=mix(vec3(.49,.14,.01),vec3(1.,.55,.03),smoothstep(-.4,.28,sun));
+ if(hero==3&&rest.x>.115&&y<.055&&z<.01)sideColor=col;
  col=mix(col,lock,hair*.5*(1.-seam)*(1.-fall));
  col=mix(col,sideColor,cheek);
  if(hero==0||hero==1){
-   float forelock=hero==0?.114:.113;
-   float fringe=smoothstep(forelock-.002,forelock+.002,z+.29*x)*smoothstep(.019,.028,y)*(1.-smoothstep(.077,.105,y));
-   col=mix(col,mix(shade,strand,smoothstep(-.25,.2,sun)),fringe);
+   float fringe=smoothstep(.009,.026,y)*(1.-smoothstep(.071,.092,y));
+   float farEye=smoothstep(.006,.018,-viewSide*rest.x);
+   float glare=1.-smoothstep(.003,.026,abs(y-.043));
+   float paintOver=fringe*farEye*glare*smoothstep(.086,.104,z);
+   col=mix(col,lock,paintOver);
+   if(hero==0 && x>.086 && z<.085 && y>-.01)col=mix(col,lock,smoothstep(.086,.112,x));
  }
  if(hero==4||hero==3){
    float bleed=smoothstep(.54,.78,min(col.r,min(col.g,col.b)));
-   col=mix(col,lock,bleed*zone*smoothstep(.054,.073,x));
+   col=mix(col,lock,bleed*smoothstep(-.084,-.058,y)*fall*smoothstep(.045,.061,x));
+   if(hero==4 && y<.045 && y>-.106 && x>.056 && z>.057){
+      col=mix(col,lock,smoothstep(.056,.066,x)*(1.-smoothstep(.107,.135,x)));
+   }
  }
- if(hero==4||hero==0||hero==1||hero==3){
+ if(hero==4||hero==1){
    vec2 uv=vec2((z-.038+.21*y)/.016,(y-.014)/.027);
    float ear=length(uv);
    vec3 base=mix(complexion,complexion*vec3(.63,.41,.42),1.-smoothstep(.52,.71,ear));
    base=mix(base,shade*.43,smoothstep(.84,.98,ear));
    float inner=length(uv-vec2(.18,-.19));
    base=mix(base,complexion,.76*(1.-smoothstep(.25,.35,inner)));
-   col=mix(col,base,(1.-smoothstep(.974,1.,ear))*smoothstep(.05,.076,x)*(1.-smoothstep(.108,.134,x)));
+   col=mix(col,base,(1.-smoothstep(.974,1.,ear))*smoothstep(.05,.067,x)*(1.-smoothstep(.122,.145,x))*smoothstep(.35,.83,abs(viewSide)));
  }
+ if(hero==3 && rest.x<-.11 && y<.036 && y>-.058)col=mix(col,lock,smoothstep(-.058,-.028,y));
+ if(hero==3 && rest.x>.13 && z<.012 && y<.034 && y>-.06)col=mix(col,vec3(.85,.34,.007),smoothstep(.13,.164,rest.x)*.73);
  float skin=head*(1.-smoothstep(.052,.093,x))*smoothstep(.07,.106,z);
  float light=.76+.24*smoothstep(-.12,.035,sun)+.1*smoothstep(.61,.69,sun);
  col*=mix(vec3(.83,.87,1.),vec3(1.06,1.,.99),smoothstep(-.32,.31,sun));
  col*=mix(light,1.06,skin)*mix(.68+.38*tone,.93+.1*tone,head);
- float rim=(1.-smoothstep(.12,.46,edge))*smoothstep(-.18,.51,normal.y-normal.x*.61);
+ float rim=(1.-smoothstep(.12,.4,edge))*smoothstep(-.18,.51,normal.y-normal.x*.61);
  col+=vec3(.11,.19,.31)*rim*(1.-skin*.76);
  col=mix(vec3(.012,.009,.028),col,mix(.42,1.,smoothstep(.015,.15,edge)));
+ float d2=dot(source,source);
+ float bounce=max(0.,dot(normal,source)*inversesqrt(0.1+d2));
+ col+=radiance*(.16+.84*bounce)*(.2+col+rim*.6)/(1.+.43*d2);
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  #include <fog_fragment>
 }`;
 
-export const portrait = (hero:number,map:T.Texture) => {
- const profile=profiles[hero]??profiles[0];
- const skin=[0xff_cf_a9,0xee_a5_7a,0xff_e4_d6,0xc7_7e_55,0xf0_ab_7d,0xff_df_c8];
- return new T.ShaderMaterial({
-  vertexShader,fragmentShader,vertexColors:true,side:T.DoubleSide,fog:true,
-  uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),paint:{value:map},strand:{value:new T.Color(profile[3])},shade:{value:new T.Color(profile[4])},nose:{value:profile[0]},hero:{value:hero},complexion:{value:new T.Color(skin[hero]??0xff_cf_a9)}}
- });
+export const portrait = (hero: number, map: T.Texture) => {
+  const profile = profiles[hero] ?? profiles[0];
+  const skin = [0xff_cf_a9, 0xee_a5_7a, 0xff_e4_d6, 0xc7_7e_55, 0xf0_ab_7d, 0xff_df_c8];
+
+  return new T.ShaderMaterial({
+    vertexShader,
+    fragmentShader,
+    vertexColors: true,
+    side: T.DoubleSide,
+    fog: true,
+    uniforms: {
+      ...T.UniformsUtils.clone(T.UniformsLib.fog), ...reflectedLight,
+      paint: { value: map },
+      strand: { value: new T.Color(profile[3]) },
+      shade: { value: new T.Color(profile[4]) },
+      nose: { value: profile[0] },
+      hero: { value: hero },
+      complexion: { value: new T.Color(skin[hero] ?? 0xff_cf_a9) },
+    },
+  });
 };

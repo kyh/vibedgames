@@ -35,12 +35,4 @@ return document.querySelector('#world').toDataURL('image/jpeg',.93).split(',')[1
 if(data.length<30000) throw Error('empty canvas');
 for(const chunk of data.match(/.{1,6000}/g))console.log('frame-'+name+' '+chunk);
 }
-await p.goto("http://localhost:5198/?test=1");
-p.setDefaultTimeout(90000);
-await p.click('#solo');await p.click('#next');await p.click('#confirm');
-await p.waitForFunction(()=>window.__GAME_DIAGNOSTICS__?.state?.phase==='fight');
-await p.keyboard.press('q');
-await p.waitForTimeout(800);
-const shot=await p.screenshot({type:'jpeg',quality:93});
-for(const chunk of shot.toString('base64').match(/.{1,6000}/g))console.log('frame-match '+chunk);
 }finally{await browser.close()}

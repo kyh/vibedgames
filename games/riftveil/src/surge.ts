@@ -18,10 +18,10 @@ void main(){
     h*=spell==2?.32:.36;
     if(spell==0){r*=.94+.13*sin(3.*u+age*6.);h+=.16*cos(3.*u+age*6.);}
   }else if(spell==1){
-    float curl=.5+.5*sin(u*11.+age*3.);
+    float curl=.48+.29*sin(u*11.+age*3.)+.23*cos(u*5.-age*2.+sin(u*8.));
     r=reach*spread*(.57+.4*y+.09*crest);
     h=sin(y*2.5)*lift*(.5+1.54*curl+.28*crest);
-    u+=.22*y*y;
+    u+=.39*y*y+.095*sin(u*5.+y*3.);
   }else if(spell==6){
     r=reach*(.06+.94*y*y)*(1.-.86*age);
     h=y*4.*(1.-age*.65);
@@ -62,7 +62,7 @@ void main(){
  float bright=exp(-abs(edge)*46.)+exp(-y*9.);
  float body=smoothstep(-.05,.21,edge)*(.23+.76*field);
  if(spell==1){
-   float jet=.5+.5*cos(11.*a+3.*age+y*1.5+field);
+   float jet=.5+.5*cos(11.*a+3.*age+y*1.5+field*2.+sin(7.*a+y*3.));
    float flame=jet*.44+field*.8-y;
    body=smoothstep(.08,.41,flame)*(.16+.84*jet);
    bright=.63*exp(-abs(flame-.19)*14.)+.44*exp(-y*4.);
