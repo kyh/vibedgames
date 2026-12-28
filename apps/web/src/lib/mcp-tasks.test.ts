@@ -106,6 +106,7 @@ const contextFor = (userId: string | null) => async (headers: Headers) =>
     billing: undefined,
     db,
     decision: undefined,
+    issueTracker: undefined,
     mediaJobs: undefined,
     headers,
     media: {

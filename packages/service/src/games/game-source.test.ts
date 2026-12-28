@@ -102,6 +102,7 @@ const contextAs = (
     db,
     decision: undefined,
     headers: new Headers(),
+    issueTracker: undefined,
     media: undefined,
     mediaJobs: undefined,
     oauthScopes,

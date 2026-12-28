@@ -79,7 +79,7 @@ describe("OpenAPI spec", async () => {
   test("declares credentials only on procedures that check them", () => {
     assert.deepEqual(
       pathsWith((security) => security === undefined),
-      ["/games/browse", "/games/source", "/waitlist/join"],
+      ["/games/browse", "/games/source", "/report/issue", "/waitlist/join"],
     );
 
     for (const { path, operation } of operations) {

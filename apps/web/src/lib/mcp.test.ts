@@ -62,6 +62,7 @@ const contextWith =
       billing: undefined,
       db,
       decision: undefined,
+      issueTracker: undefined,
       mediaJobs: undefined,
       headers,
       media: undefined,
@@ -671,6 +672,7 @@ describe("mcp endpoint", () => {
     const schemes = new Map(tools.map((tool) => [tool.name, tool._meta.securitySchemes]));
     assert.deepStrictEqual(schemes.get("skills"), [{ type: "noauth" }]);
     assert.deepStrictEqual(schemes.get("games_browse"), [{ type: "noauth" }]);
+    assert.deepStrictEqual(schemes.get("report_issue"), [{ type: "noauth" }]);
     assert.deepStrictEqual(schemes.get("games_list"), [{ scopes: ["games:read"], type: "oauth2" }]);
     assert.deepStrictEqual(schemes.get("games_source"), [
       { type: "noauth" },
@@ -755,7 +757,7 @@ describe("mcp endpoint", () => {
       .filter(([, tool]) => getRequiredScope(tool) === undefined)
       .map(([name]) => name);
 
-    assert.deepStrictEqual(unscoped, ["games_source", "games_browse", "skills"]);
+    assert.deepStrictEqual(unscoped, ["games_source", "games_browse", "report_issue", "skills"]);
   });
 
   test("runs a tool inside the token's scopes", async () => {

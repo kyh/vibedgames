@@ -33,6 +33,8 @@ import { livePlayers } from "../state/seat-state.ts";
 import type { SeatState } from "../state/seat-state.ts";
 import {
   DEBUTS,
+  bossHarm,
+  eliteHarm,
   enemyHarm,
   enemyHaste,
   enemyVigor,
@@ -130,6 +132,20 @@ export interface SiegeDeps {
   hooks: SceneHooks;
   lastStand: LastStand;
 }
+
+const tollOf = (night: number) => {
+  const cost = enemyHarm(night) + 1;
+
+  if (cost > 1) {
+    return `EVERY BLOW NOW COSTS ${cost} HEARTS\nCOLORED FOES AND BOSSES TAKE ${cost + 1}`;
+  }
+
+  if (bossHarm(night) > 0) {
+    return "BOSSES NOW TAKE 2 HEARTS A BLOW";
+  }
+
+  return eliteHarm(night) > 0 ? "COLORED FOES NOW TAKE 2 HEARTS A BLOW" : "";
+};
 
 /** The night itself: what the director calls for, made real, and everything it leaves lying around. */
 export class Siege {
@@ -326,9 +342,7 @@ export class Siege {
     const omen = OMEN_KINDS[this.director.omen];
 
     if (omen.name === "") {
-      const cost = enemyHarm(this.director.night) + 1;
-      const line = cost > 1 ? `\nEVERY BLOW COSTS ${cost} HEARTS` : "";
-      this.banners.show(`NIGHT ${this.director.night}${line}`, 1400, "objective");
+      this.banners.show(`NIGHT ${this.director.night}`, 1400, "objective");
     } else {
       sfx.omen();
       this.screen.flash(omen.color, 0.16, 900);
@@ -418,9 +432,9 @@ export class Siege {
   }
 
   /** Mark the ground: lightning is coming down on it, or whatever that realm's boss sends instead. */
-  callBolt(at: Spot, left: number, biome = 0) {
+  callBolt(at: Spot, left: number, dmg = 1, biome = 0) {
     const spr = dropSprite(this.scene, "bolt", at.x, at.y);
-    this.room.bolts.push({ biome, id: projId(this.room), left, spr, x: at.x, y: at.y });
+    this.room.bolts.push({ biome, dmg, id: projId(this.room), left, spr, x: at.x, y: at.y });
   }
 
   private stormBreaks() {
@@ -542,9 +556,9 @@ export class Siege {
       this.screen.flash(pal.sky[1], 1, 1300);
       this.builder.paint(this.director.biome);
       this.hooks.shake(0.7);
-      const cost = enemyHarm(this.director.night);
-      const news = cost > 0 ? `${pal.name}\nEVERY BLOW NOW COSTS ${cost + 1} HEARTS` : pal.name;
-      this.banners.show(`THE WORLD TURNS\n${news}`, cost > 0 ? 4200 : 2600, "payoff");
+      const toll = tollOf(this.director.night);
+      const news = toll === "" ? pal.name : `${pal.name}\n${toll}`;
+      this.banners.show(`THE WORLD TURNS\n${news}`, toll === "" ? 2600 : 4200, "payoff");
     } else {
       this.screen.flash(SUNLIGHT, 0.5, 900);
       this.banners.show(`NIGHT ${survived} SURVIVED`, 2200, "payoff");
@@ -723,6 +737,7 @@ export class Siege {
 
     if (affix) {
       applyAffix(e, affix);
+      e.body.dmgOutMult += eliteHarm(night);
     }
 
     e.body.fullHp = e.body.hp;

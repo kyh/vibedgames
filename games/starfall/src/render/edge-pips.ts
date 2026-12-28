@@ -9,6 +9,7 @@ import {
   PIP_SIZE,
 } from "../shared/constants.ts";
 import type { Vec } from "../shared/constants.ts";
+import { REDUCED_MOTION } from "./battle-fx.ts";
 import type { EdgeLane } from "./edge-lane.ts";
 
 const HUD_W = 240;
@@ -71,7 +72,48 @@ export const drawArrow = (
   );
 };
 
-export type PipGlyph = "diamond" | "triangle" | "circle" | "ore" | "ship";
+const CHEVRONS = 3;
+const CHEVRON_MS = 640;
+const SWARM_SCALE = 1.9;
+const SWARM_RING = 0.36;
+
+const roundShip = (view: Phaser.Geom.Rectangle, t: Vec) => {
+  const ang = Math.atan2(t.y - view.centerY, t.x - view.centerX);
+  const r = Math.min(view.width, view.height) * SWARM_RING;
+
+  return {
+    ang,
+    x: view.centerX + Math.cos(ang) * r,
+    y: view.centerY + Math.sin(ang) * r,
+  } satisfies EdgeSpot;
+};
+
+const drawChevrons = (
+  g: Phaser.GameObjects.Graphics,
+  at: EdgeSpot,
+  size: number,
+  tint: number,
+  now: number,
+) => {
+  const cos = Math.cos(at.ang);
+  const sin = Math.sin(at.ang);
+  const lead = REDUCED_MOTION.matches ? 0 : (now % CHEVRON_MS) / CHEVRON_MS;
+
+  for (let i = 0; i < CHEVRONS; i += 1) {
+    const back = (i + lead) * size * 0.95;
+    const x = at.x - cos * back;
+    const y = at.y - sin * back;
+    const wide = size * (1.7 - 0.2 * i);
+    g.lineStyle(size * 0.26, tint, 1 - (i + lead) / CHEVRONS);
+    g.beginPath();
+    g.moveTo(x + cos * size * 0.6 - sin * wide, y + sin * size * 0.6 + cos * wide);
+    g.lineTo(x - cos * size * 0.3, y - sin * size * 0.3);
+    g.lineTo(x + cos * size * 0.6 + sin * wide, y + sin * size * 0.6 - cos * wide);
+    g.strokePath();
+  }
+};
+
+export type PipGlyph = "diamond" | "triangle" | "circle" | "ore" | "ship" | "swarm";
 
 export interface PipTarget {
   x: number;
@@ -106,6 +148,11 @@ export class EdgePips {
     const size = PIP_SIZE * s;
 
     for (const t of targets) {
+      if (t.glyph === "swarm") {
+        drawChevrons(g, roundShip(view, t), size * SWARM_SCALE, t.tint, now);
+        continue;
+      }
+
       const wanted = edgeSpot(view, s, t);
 
       if (!wanted || (t.blink === true && Math.floor(now / 250) % 2 === 1)) {

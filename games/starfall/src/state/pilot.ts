@@ -1,5 +1,7 @@
 import type { BoosterKind, Vec, Weapon } from "../shared/constants.ts";
 import { BARE_GUNS, ownGun } from "../shared/guns.ts";
+import { newNoise } from "../shared/noise.ts";
+import type { Noise } from "../shared/noise.ts";
 import type { Hold } from "../shared/ore.ts";
 import type { Skill } from "../shared/upgrades.ts";
 import { WeaponMastery } from "../shared/weapon-mastery.ts";
@@ -45,6 +47,8 @@ export interface Pilot {
   /** Timed boosters by kind → expiry; stack across kinds, mirrored on the wire. */
   boosts: Map<BoosterKind, number>;
   mastery: WeaponMastery;
+  /** How loud my digging is. */
+  readonly noise: Noise;
 }
 
 export const newPilot: () => Pilot = () => ({
@@ -57,6 +61,7 @@ export const newPilot: () => Pilot = () => ({
   kickX: 0,
   kickY: 0,
   mastery: new WeaponMastery(),
+  noise: newNoise(),
   respawnAt: 0,
   returnTo: null,
   shipAngle: 0,

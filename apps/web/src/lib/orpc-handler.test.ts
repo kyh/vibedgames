@@ -30,6 +30,7 @@ const contextFor: (request: Request) => ORPCContext = (request) => ({
   billing: undefined,
   db,
   decision: undefined,
+  issueTracker: undefined,
   mediaJobs: undefined,
   headers: request.headers,
   media: undefined,

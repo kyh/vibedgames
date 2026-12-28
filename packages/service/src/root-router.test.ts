@@ -58,6 +58,7 @@ const contextAs: (
   billing: undefined,
   db,
   decision: undefined,
+  issueTracker: undefined,
   mediaJobs: undefined,
   headers: new Headers(),
   media: undefined,

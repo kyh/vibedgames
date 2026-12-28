@@ -22,6 +22,8 @@ const FAR = 232;
 const REACH_Y = 120;
 const MAX_ALIVE = 26;
 const BOSS_ALIVE = 5;
+const SWARM_FROM = 7;
+const SWARM = 0.7;
 const MERCY = [6, 3, 2, 1.5, 1];
 const FIRST_STEPS = 9;
 const FIRST_STRIDE = 20;
@@ -117,13 +119,23 @@ export const nightLength = (night: number) =>
 
 /** Extra health per enemy, so late nights outgrow a stacked build slowly. */
 export const enemyVigor = (night: number) =>
-  Math.floor((night - 1) / 3) + Math.max(0, Math.floor((night - 7) * 0.75));
+  Math.floor((night - 1) / 3) + Math.max(0, Math.floor((night - 5) * 0.6));
 
 /** How much quicker the crowd moves than on the first night. */
 export const enemyHaste = (night: number) => 1 + Math.min(0.35, 0.025 * (night - 1));
 
-/** Extra hearts every blow takes, one more with each world after the second. */
-export const enemyHarm = (night: number) => Math.max(0, Math.ceil(night / NIGHTS_PER_BIOME) - 2);
+/** Extra hearts every blow takes, one more with each world after the third. */
+export const enemyHarm = (night: number) => Math.max(0, biomeOf(night) - 3);
+
+/** Extra hearts on top of that from an elite, from the second world on. */
+export const eliteHarm = (night: number) => (biomeOf(night) < 2 ? 0 : 1);
+
+/** Extra hearts on top of that from a boss, from the third world on. */
+export const bossHarm = (night: number) => (biomeOf(night) < 3 ? 0 : 1);
+
+/** Seconds between arrivals: a build that has come together by the seventh night meets a real crowd. */
+export const arrivalGap = (night: number) =>
+  Math.max(0.7, 1.8 - night * 0.07) * (night < SWARM_FROM ? 1 : SWARM);
 
 /** Seconds the dark holds back after it lands a blow, while a new arrival finds their feet. */
 export const mercy = (night: number) => MERCY[night - 1] ?? 0.6;
@@ -406,7 +418,7 @@ export class Director {
       }
 
       const rush = this.omen === "blood" ? BLOOD_RUSH : 1;
-      this.spawnT = Math.max(0.7, 1.8 - this.night * 0.07) * (0.8 + rand() * 0.4) * rush;
+      this.spawnT = arrivalGap(this.night) * (0.8 + rand() * 0.4) * rush;
     }
 
     return cues;

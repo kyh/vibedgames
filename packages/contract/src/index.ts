@@ -13,6 +13,7 @@ import { creditsContract } from "./credits/credits-contract.ts";
 import { gamesContract } from "./games/games-contract.ts";
 import { generateContract } from "./generate/generate-contract.ts";
 import { playtestContract } from "./playtest/playtest-contract.ts";
+import { reportContract } from "./report/report-contract.ts";
 import { waitlistContract } from "./waitlist/waitlist-contract.ts";
 
 /** The API's single source of truth: @repo/service implements it, clients type against it. */
@@ -26,6 +27,7 @@ export const contract = {
   games: gamesContract,
   generate: generateContract,
   playtest: playtestContract,
+  report: reportContract,
   waitlist: waitlistContract,
 };
 

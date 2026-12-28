@@ -543,6 +543,11 @@ export const tools = {
   }),
   ...generateTools,
   ...mediaTools,
+  report_issue: asTool(appRouter.report.issue, {
+    annotations: external,
+    name: "report_issue",
+    title: "Report a Vibedgames bug",
+  }),
   skills: tool
     .meta(
       titledTool({

@@ -57,6 +57,7 @@ export const docsDoc: Doc = {
             "vg asset <tool>          # sprite, sheet, model and audio processing",
             "vg blender <command>     # private cloud Blender scenes: session, execute-code, look, render, export",
             "vg job status <job_id>   # follow a hosted asset, Blender, playtest or check job",
+            "vg report issue          # report a bug in Vibedgames as a public GitHub issue",
             "vg distribute <target>   # package for itch, Poki, iOS, Android, …",
             "",
             "vg generate image | video | 3d | animate-3d | music | sound | speech | remove-background",
@@ -153,6 +154,7 @@ export const docsDoc: Doc = {
             ["Test a build", "`playtest_run`, `check`"],
             ["Publish and manage games", "`deploy`, `games_list`, `games_delete`, `fork`"],
             ["Check your account", "`whoami`, `credits`"],
+            ["Report a bug in Vibedgames", "`report_issue`"],
           ],
         },
         {

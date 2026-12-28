@@ -114,6 +114,7 @@ export class PlayerNet {
       hold: this.pilot.hold,
       magnet: boosts.has("magnet"),
       nitro: boosts.has("nitro"),
+      noise: this.pilot.noise.level,
       overHp: Math.max(0, Math.round(this.shield.overHp)),
       present: this.pilot.spawned,
       round: this.rocks.round,
