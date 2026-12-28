@@ -7,6 +7,8 @@ import type { Coin, Projectile, Unit, World } from "../sim/types.ts";
 import type { ModelLibrary } from "./models.ts";
 import { AnimatedCharacter } from "./animated-character.ts";
 import { surfaceHeight, terrainHeight } from "../data/terrain.ts";
+import { firstCover } from "../sim/cover.ts";
+import type { Lump } from "./body-bulk.ts";
 import { arrowGeometry } from "./fx-arrow.ts";
 import type { Fx } from "./fx.ts";
 import {
@@ -136,12 +138,38 @@ const makeToy = (geo: THREE.BufferGeometry | undefined) => {
 const MUZZLE = 0.9;
 const DIVE = 0.55;
 const CLIMB = 1.6;
+const LOOKS_AHEAD = 3.2;
+const OVER_AHEAD = [0.8, 1.6, 2.4, LOOKS_AHEAD] as const;
+const BIG_BODY = 0.9;
+const NEAR_BODY = 7;
+
+const groundUnder = (p: Projectile, ux: number, uy: number) => {
+  const here = surfaceHeight(p.x, p.y);
+  const flown = p.traveled + MUZZLE;
+  const wall = firstCover(p.x, p.y, p.x + ux * LOOKS_AHEAD, p.y + uy * LOOKS_AHEAD, flown);
+
+  if (wall && wall.cover === "earth") {
+    return here;
+  }
+
+  let top = here;
+
+  for (const d of OVER_AHEAD) {
+    if (p.traveled + d < p.range) {
+      top = Math.max(top, surfaceHeight(p.x + ux * d, p.y + uy * d));
+    }
+  }
+
+  return top;
+};
 
 const placeProjectile = (p: Projectile, mesh: THREE.Object3D, now: number, isNew: boolean) => {
   const drop = p.launchH * Math.max(0, 1 - p.traveled / 5);
   const speed = Math.hypot(p.vx, p.vy) || 1;
   const back = isNew ? p.traveled + MUZZLE : 0;
-  const foot = surfaceHeight(p.x - (p.vx / speed) * back, p.y - (p.vy / speed) * back);
+  const ux = p.vx / speed;
+  const uy = p.vy / speed;
+  const foot = isNew ? surfaceHeight(p.x - ux * back, p.y - uy * back) : groundUnder(p, ux, uy);
   const height = Math.max(0, foot) + 1.1 + drop;
   const run = Math.hypot(p.x - mesh.position.x, p.y - mesh.position.z);
   const from = mesh.position.y;
@@ -299,7 +327,7 @@ export class WorldView {
     this.syncGrounds(w, now);
     this.syncCoins(w, now);
     this.syncDeliveries(w, now);
-    this.syncBoss(now, dt);
+    this.syncBoss(now, dt, w.phase === "ended");
     this.fx?.tails.draw();
   }
 
@@ -321,6 +349,7 @@ export class WorldView {
       seen.add(u.id);
       this.unitView(u).update(u, now, dt, this.fx, {
         cheers: u.id === this.victorId,
+        over: w.phase === "ended",
         spinning: this.spinners.has(u.id),
         trailsMs: this.trailsMs,
       });
@@ -340,6 +369,19 @@ export class WorldView {
         this.props.delete(id);
       }
     }
+  }
+
+  /** Where the bodies of the big creatures near (x, y) are in their present pose. */
+  bulkNear(w: World, x: number, y: number) {
+    const lumps: Lump[] = [];
+
+    for (const u of w.units.values()) {
+      if (u.kind === "creep" && u.radius > BIG_BODY && Math.hypot(u.x - x, u.y - y) < NEAR_BODY) {
+        lumps.push(...(this.units.get(u.id)?.bulk() ?? []));
+      }
+    }
+
+    return lumps;
   }
 
   private propView(u: Unit) {
@@ -431,17 +473,17 @@ export class WorldView {
     }
   }
 
-  private syncBoss(now: number, dt: number) {
+  private syncBoss(now: number, dt: number, over: boolean) {
     if (!this.boss) {
       return;
     }
 
     this.boss.update(dt);
 
-    if (this.bossReturnAt && now >= this.bossReturnAt) {
+    if (this.bossReturnAt && (over || now >= this.bossReturnAt)) {
       this.boss.play("Idle_B", { fade: 0.2 });
       this.bossReturnAt = 0;
-    } else if (!this.bossReturnAt && now >= this.bossNextTaunt) {
+    } else if (!over && !this.bossReturnAt && now >= this.bossNextTaunt) {
       this.boss.play("Skeletons_Taunt", { fade: 0.2, loop: false });
       this.bossReturnAt = now + this.boss.clipDuration("Skeletons_Taunt") * 1000;
       this.bossNextTaunt = now + 13_000;

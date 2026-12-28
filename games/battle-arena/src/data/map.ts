@@ -192,8 +192,8 @@ export const buildDefaultObstacles = () => {
   }
 
   for (const s of SPAWNS) {
-    for (const spot of DRESSING.torches) {
-      trip(s, spot, 0.2);
+    for (const [away, side] of DRESSING.torches) {
+      out.push({ height: 1.9, radius: 0.3, ...beside(s, away, side) });
     }
   }
 

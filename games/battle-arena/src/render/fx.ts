@@ -294,6 +294,9 @@ const sp = (x: number, h: number, z: number) => {
 const throwAt = (age: number, leaves: number, lands: number) =>
   Math.min(1, (age - leaves) / (lands - leaves));
 
+const RAMP_RISE = 1.4;
+const IN_THE_AIR = 0.45;
+
 const tossHeight = (t: number) => 1.5 + Math.sin(t * Math.PI) * 1.4 - t * 1.4;
 
 const jawGeometry = () =>
@@ -2999,6 +3002,9 @@ export class Fx {
     const { wide = 0.4, lead = 0, pitch = 0 } = opts;
     const drop = Math.min(0.9, (height - 0.15) / (reach * Math.sin(Math.min(span, Math.PI / 2))));
     const lean = Math.sign(tilt) * Math.min(Math.abs(tilt), Math.asin(Math.max(0.05, drop)));
+    const ahead = surfaceHeight(x + Math.cos(facing) * reach, y + Math.sin(facing) * reach);
+    const rise = ahead - surfaceHeight(x, y);
+    const slope = Math.abs(rise) < RAMP_RISE ? Math.atan2(rise, reach) : 0;
     s.maxLife = life;
     s.life = life * (1 - lead);
     uniformColor(s.mat, "uColor").setHex(color);
@@ -3008,7 +3014,7 @@ export class Fx {
     uniform(s.mat, "uSeed").value = Math.random() * 20;
     uniform(s.mat, "uDir").value = dir;
     s.pivot.position.set(x, surfaceHeight(x, y) + height, y);
-    s.pivot.rotation.set(0, -facing, pitch);
+    s.pivot.rotation.set(0, -facing, pitch + slope);
     s.mesh.rotation.set(-Math.PI / 2 + lean, 0, 0);
     s.pivot.scale.setScalar(reach);
     s.pivot.visible = true;
@@ -3037,7 +3043,7 @@ export class Fx {
 
     const cut = SWIPES.find(([name]) => clip.includes(name))?.[1] ?? SWIPE_FLAT;
     this.slashArc(u.x, u.y, u.facing, u.radius + 2.5, color, {
-      height: 1.3 + up,
+      height: 1.3 + up * IN_THE_AIR,
       life: 0.24,
       ...cut,
     });

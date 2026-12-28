@@ -226,6 +226,12 @@ export class AnimatedCharacter {
   }
 
   dispose() {
+    this.root.traverse((o) => {
+      if (o instanceof THREE.SkinnedMesh) {
+        o.skeleton.dispose();
+      }
+    });
+
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.root);
     this.actions.clear();

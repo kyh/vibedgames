@@ -23,7 +23,7 @@ const tint = new THREE.MeshBasicMaterial({
   visible: false,
 });
 
-const GHOST_OPACITY = 0.62;
+const GHOST_OPACITY = 0.76;
 
 /** How strongly the hero's shape shows through whatever hides them, 0 to 1.
  *  `drownedOut`: an effect was drawn over the body after the body itself. */

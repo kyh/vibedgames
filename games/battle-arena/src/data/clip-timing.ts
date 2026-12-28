@@ -275,8 +275,8 @@ const REACH = new Map<string, number>(
 
 const HURRY = 1.6;
 
-/** A clip bent so its reach falls on the blow: the wind-up is stretched or hurried
- *  to fit, then the clip runs on at its own rate. Seconds into the clip. */
+const COMES_IN = new Map<string, number>([["Melee_2H_Attack_Spin", 0.33]]);
+
 export interface Swing {
   after: number;
   reach: number;
@@ -294,7 +294,7 @@ export const swingFor = (clip: string, hitMs: number, rate: number) => {
   return {
     after: rate,
     reach,
-    skip: Math.max(0, reach - takes * rate * HURRY),
+    skip: Math.max((COMES_IN.get(clip) ?? 0) * (t?.dur ?? 0), reach - takes * rate * HURRY),
     takes,
   } satisfies Swing;
 };

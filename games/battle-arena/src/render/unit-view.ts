@@ -21,6 +21,7 @@ import { LIVE_SHADOWS } from "./models.ts";
 import type { ModelLibrary } from "./models.ts";
 import { AnimatedCharacter } from "./animated-character.ts";
 import { ringOnTop, showThrough } from "./silhouette.ts";
+import { BodyBulk } from "./body-bulk.ts";
 import { terrainHeight } from "../data/terrain.ts";
 import { CHAMP_FX } from "./fx.ts";
 import type { Fx } from "./fx.ts";
@@ -97,6 +98,8 @@ export interface ViewMoment {
   spinning: boolean;
   /** Set for the match winner. */
   cheers: boolean;
+  /** The match is over: everyone drops what they were doing and faces front. */
+  over: boolean;
   /** How far the drawn bodies trail the match clock (ms). */
   trailsMs: number;
 }
@@ -285,12 +288,21 @@ export class UnitView {
   private mushScale = 1;
   private hexShown = false;
 
+  private measured: BodyBulk | null = null;
+
   private readonly scene: THREE.Scene;
   private readonly lib: ModelLibrary;
   private readonly color: number;
   private readonly isLocal: boolean;
   private readonly isCreep: boolean;
   private readonly identity: { champId: string; team: string };
+
+  /** The body's bulk in its present pose, in the world. */
+  bulk() {
+    this.measured ??= new BodyBulk(this.char.root);
+
+    return this.measured.lumps();
+  }
 
   constructor(
     scene: THREE.Scene,
@@ -392,14 +404,14 @@ export class UnitView {
   }
 
   update(u: Unit, now: number, dt: number, fx: Fx | null, opts: ViewMoment) {
-    const { cheers, spinning, trailsMs } = opts;
+    const { cheers, over, spinning, trailsMs } = opts;
     const respawned = u.alive && !this.wasAlive;
     const jumped = (u.x - this.group.position.x) ** 2 + (u.y - this.group.position.z) ** 2 > 36;
 
     const hopY = u.alive ? this.hop.at(landsAt(u), now - trailsMs) : this.hop.fall(now - trailsMs);
 
     const groundY = terrainHeight(u.x, u.y);
-    this.heading = this.headingOf(u, now, fx) + MODEL_YAW;
+    this.heading = (over ? Math.atan2(u.aimX, u.aimY) : this.headingOf(u, now, fx)) + MODEL_YAW;
     this.place(u, dt, respawned || jumped, hopY, groundY);
     this.pose.rotation.x = this.blow ? leanFor(now, this.blow.from, this.blow.hit) : 0;
     this.wasAlive = u.alive;
@@ -416,6 +428,11 @@ export class UnitView {
 
     this.playEventOneShots(u, now, fx);
     this.breakCast(u, now, fx);
+
+    if (over) {
+      this.standDown();
+    }
+
     this.driveSwing(now, dt);
     this.playHitFlinch(u, now, spinning, respawned || jumped);
 
@@ -660,6 +677,15 @@ export class UnitView {
     this.char.play(clip, { fade, loop: false, offset: from, timeScale: 0 });
     this.oneShotUntil = action.at + Math.min(2500, Math.max(240, ends));
     this.swing = { age: action.age, at: action.at, clip, landed: false, swing };
+  }
+
+  private standDown() {
+    this.swing = null;
+    this.swipe = null;
+    this.blow = null;
+    this.castLands = 0;
+    this.oneShotUntil = 0;
+    this.jumpPhase = "";
   }
 
   private driveSwing(now: number, dt: number) {

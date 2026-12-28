@@ -94,7 +94,7 @@ const dressBases = (add: AddDecor) => {
 
     for (const [out, side] of DRESSING.torches) {
       const p = beside(s, out, side);
-      add("torch_lit", p.x, p.y, a, 1);
+      add("torch_lit", p.x, p.y, a, 1.7);
     }
 
     add(

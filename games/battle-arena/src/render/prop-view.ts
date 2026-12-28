@@ -6,13 +6,13 @@ import type { Fx } from "./fx.ts";
 import { cloneMats } from "./instance-mats.ts";
 import type { ModelLibrary } from "./models.ts";
 
-/** A destructible prop (barrel/crate/keg): the sim unit is authoritative for
- *  alive/hp; this shows the model, a hit flash + squash bounce, and hides the
- *  body on break (the shatter itself is the propBreak fx event). */
+const CRATE_TALL = 1.7;
+
 export class PropView {
   readonly group = new THREE.Group();
   private readonly mats: THREE.MeshStandardMaterial[];
   private readonly baseScale: number;
+  private readonly tall: number;
   private wasAlive = true;
   private squash = 0;
   private lastHitShown = -1;
@@ -24,7 +24,8 @@ export class PropView {
     this.baseScale = spec?.scale ?? 1;
     this.group.position.set(u.x, terrainHeight(u.x, u.y), u.y);
     this.group.rotation.y = spec?.rot ?? 0;
-    this.group.scale.setScalar(this.baseScale);
+    this.tall = u.champId === "crate_large" ? CRATE_TALL : 1;
+    this.group.scale.set(this.baseScale, this.baseScale * this.tall, this.baseScale);
     scene.add(this.group);
   }
 
@@ -52,7 +53,7 @@ export class PropView {
     const bs = this.baseScale;
     this.group.scale.set(
       bs * (1 + 0.1 * this.squash),
-      bs * (1 - 0.16 * this.squash),
+      bs * this.tall * (1 - 0.16 * this.squash),
       bs * (1 + 0.1 * this.squash),
     );
     const flash = u.lastHitAt > 0 ? Math.max(0, 1 - (now - u.lastHitAt) / 110) : 0;

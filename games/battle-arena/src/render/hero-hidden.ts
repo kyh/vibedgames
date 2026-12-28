@@ -1,6 +1,7 @@
-import type { Vector3 } from "three";
+import { Line3, Vector3 } from "three";
 import { OBSTACLES, SHOT_CLEARS } from "../data/map.ts";
 import { surfaceHeight } from "../data/terrain.ts";
+import type { Lump } from "./body-bulk.ts";
 import { revealThrough } from "./silhouette.ts";
 
 interface Body {
@@ -21,10 +22,13 @@ const GIRTH = 1.15;
 const BIG = 0.9;
 const BIG_GIRTH = 1.5;
 
+const SIGHT = new Line3();
+const NEAREST = new Vector3();
+
 const girthOf = (o: { radius: number }) => o.radius * (o.radius > BIG ? BIG_GIRTH : GIRTH);
 
-const HIDES = 0.65;
-const SHOWS = 0.35;
+const BY_ANYTHING = [0.65, 0.35] as const;
+const BY_A_GIANT = [0.35, 0.1] as const;
 
 const POINTS = [
   [0.35, -0.25],
@@ -42,7 +46,7 @@ const covered = (
   me: Body,
   others: Iterable<Body>,
   eye: Vector3,
-  { now, squat }: { now: number; squat: boolean },
+  { now, squat, bulk }: { now: number; squat: boolean; bulk: readonly Lump[] },
 ) => {
   const foot = surfaceHeight(me.x, me.y);
   const flat = Math.hypot(eye.x - me.x, eye.z - me.y) || 1;
@@ -60,7 +64,11 @@ const covered = (
   const walls = OBSTACLES.filter((o) => o.height >= SHOT_CLEARS && inLine(o, o.radius));
 
   const crowd = [...others].filter(
-    (o) => (o.alive || now - o.lastHitAt < FALLING_MS) && o.id !== me.id && inLine(o, girthOf(o)),
+    (o) =>
+      (o.alive || now - o.lastHitAt < FALLING_MS) &&
+      o.id !== me.id &&
+      (o.radius <= BIG || bulk.length === 0) &&
+      inLine(o, girthOf(o)),
   );
 
   let hidden = 0;
@@ -68,6 +76,15 @@ const covered = (
   for (const [high, side] of POINTS) {
     const px = me.x - dz * side;
     const pz = me.y + dx * side;
+    SIGHT.start.set(px, foot + high * (squat ? SQUAT : 1), pz);
+    SIGHT.end.copy(eye);
+
+    if (
+      bulk.some((b) => SIGHT.closestPointToPoint(b.at, true, NEAREST).distanceTo(b.at) < b.radius)
+    ) {
+      hidden += 1;
+      continue;
+    }
 
     for (let d = STEP; d < reach; d += STEP) {
       const x = px + dx * d;
@@ -102,12 +119,19 @@ export class HeroHidden {
   private shown = 0;
 
   /** `engulfed`: an effect with a body of its own hides the hero.
-   *  `squat`: the hero is a mushroom right now, half as tall. */
+   *  `squat`: the hero is a mushroom right now, half as tall.
+   *  `bulk`: where the big creatures around the hero have put their bodies. */
   update(
     me: Body | null,
     others: Iterable<Body>,
     eye: Vector3,
-    { now, dt, engulfed, squat }: { now: number; dt: number; engulfed: boolean; squat: boolean },
+    {
+      now,
+      dt,
+      engulfed,
+      squat,
+      bulk,
+    }: { now: number; dt: number; engulfed: boolean; squat: boolean; bulk: readonly Lump[] },
   ) {
     if (me === null || !me.alive) {
       this.on = false;
@@ -117,8 +141,9 @@ export class HeroHidden {
       return;
     }
 
-    const share = covered(me, others, eye, { now, squat });
-    this.on = engulfed || share > (this.on ? SHOWS : HIDES);
+    const share = covered(me, others, eye, { bulk, now, squat });
+    const [hides, shows] = bulk.length > 0 ? BY_A_GIANT : BY_ANYTHING;
+    this.on = engulfed || share > (this.on ? shows : hides);
     const step = dt / FADE_S;
     this.shown = Math.min(1, Math.max(0, this.shown + (this.on ? step : -step)));
     revealThrough(this.shown, engulfed);

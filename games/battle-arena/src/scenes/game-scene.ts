@@ -538,6 +538,7 @@ export class GameScene {
 
     this.environment.update(this.introTime, this.view.camera);
     this.heroHidden.update(me, this.world.units.values(), this.view.camera.position, {
+      bulk: me ? this.worldView.bulkNear(this.world, me.x, me.y) : [],
       dt: frameDt,
       engulfed: me !== null && this.fx.shaftHides(me.x, me.y, this.view.camera.position),
       now: this.world.now,

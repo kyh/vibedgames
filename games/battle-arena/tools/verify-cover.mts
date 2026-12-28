@@ -356,3 +356,24 @@ test("a crate stops even a piercing shot, and a torch on the dais stops an arrow
     assert.ok(cut, `torch ${torch.x},${torch.y}`);
   }
 });
+
+test("a shot from high on a ramp reaches the hill past the ramp's inside corner", () => {
+  const pairs = [
+    [
+      { x: 13.8, y: 4.9 },
+      { x: 9.5, y: 2.7 },
+    ],
+    [
+      { x: 13.7, y: -4.5 },
+      { x: 5.8, y: 0.5 },
+    ],
+    [
+      { x: 38.3, y: 6.8 },
+      { x: 32.5, y: 3.7 },
+    ],
+  ] as const;
+
+  for (const [from, to] of pairs) {
+    assert.equal(shoot(from, to).hurt, true, `${from.x},${from.y}`);
+  }
+});

@@ -866,12 +866,12 @@ export const stepBody = (w: World, u: Unit, dt: number, bodies: ReadonlyMap<stri
 };
 
 const PODIUM = [
-  { x: 0, y: 9.6 },
-  { x: -2.5, y: 7.7 },
-  { x: 2.5, y: 7.7 },
-  { x: -4.8, y: 6.6 },
-  { x: 4.8, y: 6.6 },
-  { x: -6.9, y: 5.4 },
+  { x: 0, y: 11.5 },
+  { x: -2.3, y: 10 },
+  { x: 2.3, y: 10 },
+  { x: 4.5, y: 10.2 },
+  { x: -4.4, y: 10.2 },
+  { x: 6.6, y: 9.9 },
 ] as const;
 
 const endMatch = (w: World, winner: string, name: string) => {

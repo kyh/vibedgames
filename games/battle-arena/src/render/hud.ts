@@ -305,6 +305,7 @@ const heldBy = (me: Unit, now: number) => {
 
 const ARROW_HALF = 20;
 const RING_BELOW = 0.95;
+const KEY_TAB = 18;
 
 interface Box {
   bottom: number;
@@ -605,9 +606,11 @@ export class Hud {
   private hintText = "";
   private lastBannerOp = "";
   private heldEl!: HTMLElement;
+  private abilitiesEl!: HTMLElement;
   private heldText!: HTMLElement;
   private heldWord = "";
   private heldTop = -1;
+  private heldAside = 0;
   private heldFrom = 0;
   private bestStreak = 0;
   private lastMe: Unit | null = null;
@@ -796,6 +799,7 @@ export class Hud {
     });
 
     const abilEl = byId("ba-abilities");
+    this.abilitiesEl = abilEl;
 
     for (const key of ALL_ABILITY_KEYS) {
       if (key === "DASH") {
@@ -1952,12 +1956,20 @@ export class Hud {
     const feet = this.view.worldToScreen(me.x, me.y, surfaceHeight(me.x, me.y));
     const near = this.view.worldToScreen(me.x + 1, me.y, surfaceHeight(me.x, me.y));
     const across = Math.hypot(near.x - feet.x, near.y - feet.y);
+    const bar = this.abilitiesEl.getBoundingClientRect();
+    const right = (window.innerWidth + this.heldEl.offsetWidth) / 2;
+    const aside = bar.width > 0 ? Math.min(0, Math.round(bar.left - KEY_TAB - right)) : 0;
     const lowest = window.innerHeight - this.heldEl.offsetHeight - 6;
     const top = Math.round(Math.min(lowest, feet.y + across * RING_BELOW));
 
     if (top !== this.heldTop) {
       this.heldTop = top;
       this.heldEl.style.top = `${top}px`;
+    }
+
+    if (aside !== this.heldAside) {
+      this.heldAside = aside;
+      this.heldEl.style.marginLeft = `${aside}px`;
     }
   }
 

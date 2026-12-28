@@ -17,14 +17,19 @@ uniform float uSeat;
 varying vec3 vNormalW;
 varying vec3 vWorld;
 varying float vClimb;
+varying float vHigh;
 void main() {
   float t = uv.y;
   float skirt = 0.75 * pow(1.0 - t, 9.0) + 0.3 * t;
-  vec3 world = uCentre + vec3(position.x, 0.0, position.z) * uRadius * (1.0 + skirt);
-  world.y += mix(uSeat, 1.0, t) * uHeight;
+  float high = mix(uSeat, 1.0, t) * uHeight;
+  float strand = 0.5 + 0.5 * sin(atan(position.z, position.x) * 5.0 + high * 0.95);
+  float swell = 0.1 * pow(strand, 0.6) + 0.04 * sin(high * 2.3);
+  vec3 world = uCentre + vec3(position.x, 0.0, position.z) * uRadius * (1.0 + skirt + swell);
+  world.y += high;
   vNormalW = normal;
   vWorld = world;
   vClimb = t;
+  vHigh = high;
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }`;
 
@@ -34,6 +39,7 @@ uniform vec3 uEdge;
 varying vec3 vNormalW;
 varying vec3 vWorld;
 varying float vClimb;
+varying float vHigh;
 void main() {
   vec3 toEye = cameraPosition - vWorld;
   float facing = abs(dot(normalize(vNormalW.xz), normalize(toEye.xz)));
@@ -41,10 +47,16 @@ void main() {
   float core = smoothstep(0.62 - aa, 0.62 + aa, facing);
   float cap = 1.0 - smoothstep(0.55, 1.0, vClimb);
   if (cap < 0.02) discard;
-  float turn = atan(vNormalW.z, vNormalW.x) * 7.0 + vWorld.y * 0.75;
-  float groove = smoothstep(0.35, 0.9, sin(turn)) * 0.55;
-  vec3 lit = mix(uEdge * 0.86, uEdge, smoothstep(0.1, 0.5, facing));
-  gl_FragColor = vec4(mix(lit, uCore, core * (1.0 - groove)), cap);
+  vec3 out3 = normalize(vec3(vNormalW.x, 0.0, vNormalW.z));
+  float turn = atan(out3.z, out3.x) * 5.0 + vHigh * 0.95;
+  float strand = 0.5 + 0.5 * sin(turn);
+  float groove = 1.0 - smoothstep(0.02, 0.34, strand);
+  vec3 across = vec3(-out3.z, 0.35, out3.x);
+  vec3 bent = normalize(out3 - across * cos(turn) * 0.75);
+  float sun = smoothstep(-0.35, 0.75, dot(bent, normalize(vec3(-0.6, 0.66, 0.46))));
+  vec3 body = mix(uEdge, uCore, core * (1.0 - groove));
+  vec3 shade = mix(vec3(0.86, 0.6, 0.36), vec3(1.0), sun);
+  gl_FragColor = vec4(body * shade * mix(1.0, 0.84, groove), cap);
 }`;
 
 interface Pillar {
@@ -69,7 +81,7 @@ const pose = (p: Pillar) => {
 /** Solid shafts of light that slam down, stand for a beat and pinch shut. */
 export class PillarPool {
   private readonly pillars: Pillar[] = [];
-  private readonly geometry = new THREE.CylinderGeometry(1, 1, 1, 28, 12, true);
+  private readonly geometry = new THREE.CylinderGeometry(1, 1, 1, 40, 30, true);
 
   constructor(scene: THREE.Scene) {
     for (let i = 0; i < POOL; i += 1) {
