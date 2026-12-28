@@ -5,7 +5,7 @@ const POOL = 4;
 const POOL_COARSE = 2;
 const RISE = 0.05;
 const REACH = 13;
-const TOGETHER = 170;
+const TOGETHER = 110;
 
 interface Glow {
   light: THREE.PointLight;

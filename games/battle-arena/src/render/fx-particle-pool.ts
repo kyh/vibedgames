@@ -388,7 +388,7 @@ export class Pool {
         scratchQuat.identity();
       }
 
-      scratchScale.set(sc, sc, sc * (1 + Math.min(3, speed * 0.16)));
+      scratchScale.set(sc, sc, sc * (1 + Math.min(1.3, speed * 0.12)));
     } else {
       scratchQuat.setFromAxisAngle(Y_AXIS, idx * 2.4);
       scratchScale.set(sc, sc, sc);

@@ -58,6 +58,8 @@ export interface StarOpts {
   pull?: number;
 }
 
+const CROWDED = 3.2;
+
 /** Solid spiked flashes: white heart, tinted edge, gone in a few frames. */
 export class StarPool {
   private readonly mesh: THREE.Mesh;
@@ -110,7 +112,7 @@ export class StarPool {
     this.next = (i + 1) % CAP;
     this.life[i] = life;
     this.span[i] = life;
-    this.at.setXYZW(i, x, y, z, radius);
+    this.at.setXYZW(i, x, y, z, radius * this.elbowRoom(i, x, z));
     this.rays.setXYZW(i, 0, turn, spikes, Math.floor(Math.random() * 60));
     this.color.setHex(color);
     this.tint.setXYZW(i, this.color.r, this.color.g, this.color.b, pull);
@@ -118,6 +120,20 @@ export class StarPool {
     this.rays.needsUpdate = true;
     this.tint.needsUpdate = true;
     this.mesh.visible = true;
+  }
+
+  private elbowRoom(self: number, x: number, z: number) {
+    let near = 0;
+
+    for (let i = 0; i < CAP; i += 1) {
+      const lit = i !== self && (this.life[i] ?? 0) > 0;
+
+      if (lit && Math.hypot(this.at.getX(i) - x, this.at.getZ(i) - z) < CROWDED) {
+        near += 1;
+      }
+    }
+
+    return near === 0 ? 1 : Math.max(0.4, 0.8 - near * 0.15);
   }
 
   update(dt: number, real = dt) {

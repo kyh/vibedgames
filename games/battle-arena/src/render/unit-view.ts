@@ -78,6 +78,7 @@ const FLASH_RED = new THREE.Color(0xff_3a_34);
 const FLASH_WHITE_MS = 55;
 const FLASH_MS = 150;
 const FLASH_GAP_MS = 380;
+const OWN_FLASH = 0.55;
 const BIG_FLASH = 0.38;
 const BODY_FLASH = 0.72;
 const CORPSE_MS = 620;
@@ -485,8 +486,9 @@ export class UnitView {
     const color = since < FLASH_WHITE_MS ? FLASH_WHITE : FLASH_RED;
     const fade = since < FLASH_MS ? 1 - Math.max(0, since / FLASH_MS - 0.6) * 2.5 : 0;
     const amount = fade * (this.def.rig === "large" && this.isCreep ? BIG_FLASH : BODY_FLASH);
-    this.paint.flash(color, amount);
-    this.weaponPaint.flash(color, amount);
+    const shown = this.isLocal ? amount * OWN_FLASH : amount;
+    this.paint.flash(color, shown);
+    this.weaponPaint.flash(color, shown);
 
     for (const m of this.mats) {
       m.emissive.setRGB(0, 0, 0);
@@ -564,7 +566,7 @@ export class UnitView {
     }
 
     if (!this.deadShown) {
-      this.char.play("Death_A", { clamp: true, fade: 0.12, loop: false });
+      this.char.play("Death_A", { fade: 0.12, loop: false });
       this.deadShown = true;
       this.deadFor = 0;
       this.swipe = null;

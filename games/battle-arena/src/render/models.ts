@@ -20,8 +20,6 @@ const loadGltf = async (url: string) => {
 
 interface ModelGrade {
   aside?: boolean;
-  /** A thin sheet, seen from both sides. */
-  sheet?: boolean;
   matte?: boolean;
   tint?: number;
 }
@@ -53,10 +51,6 @@ export class ModelLibrary {
           if (opts.matte === true) {
             m.roughness = Math.max(m.roughness, 0.82);
             m.envMapIntensity = 0.35;
-          }
-
-          if (opts.sheet === true) {
-            m.side = THREE.DoubleSide;
           }
 
           if (opts.aside === true) {

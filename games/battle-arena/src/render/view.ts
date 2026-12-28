@@ -605,7 +605,7 @@ export class View {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
 
     if (!coarse) {
-      this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.3, 0.5, 1.4));
+      this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.22, 0.4, 1.5));
     }
 
     this.composer.addPass(new OutputPass());

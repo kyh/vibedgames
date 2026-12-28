@@ -77,7 +77,7 @@ const pose = (p: Pillar) => {
   const out = clamp01((p.t - HOLD) / (LIFE - HOLD));
   const punch = 1 + 0.5 * (1 - clamp01((p.t - FALL) / 0.12));
   p.seat.value = 1 - clamp01(p.t / FALL);
-  p.radius.value = p.footprint * 0.26 * punch * (1 - out * out);
+  p.radius.value = p.footprint * 0.2 * punch * (1 - out * out);
 };
 
 /** Solid shafts of light that slam down, stand for a beat and pinch shut. */

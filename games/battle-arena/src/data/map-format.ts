@@ -57,7 +57,6 @@ export const KIT_MODELS = [
   "barrel_large",
   "keg",
   "keg_decorated",
-  "banner_red",
   "chest",
   "chest_gold",
   "chest_large_gold",

@@ -11,6 +11,8 @@ A clay toy diorama: a sunny forest clearing you could pick up. The mood referenc
 - Your own hero is never lost: once most of the body is behind a cliff, a stone or a crowd it shows as one cyan shape, deep in the middle and bright round the rim, with its ring on top. A puff or a petal in front of an arm never triggers it, and smoke that bursts on top of them shrinks out of the way. A solid shaft of light standing on them lets the silhouette through too. Trees, the throne and every prop dither away between the lens and the hero, and the crown over the throne shrinks to nothing as the lens comes near.
 - Threat marks (red and orange rings) drape over the ground and read on grass, path, stone and water.
 - What looks solid is solid. Trees, hedges, stones, the king's dais and cliff faces stop shots, and the hit shows on the thing that stopped it.
+- Smoke, sparks and chips shrink out of the way round your own hero, by their own size. Stars that go off together share the room, and all the effect lamps together have one budget, so a pile-up never bleaches out.
+- A body is never without a pose: a finished move holds its last frame until the next one has faded in.
 - Nothing in an effect is see-through smoke or an additive card. Effects are solid lit shapes, and only the hottest ones glow.
 - Fire, holy light, frost and hexes light what stands around them: grass, trees, stones and heroes.
 - All text is rounded and heavy, with an outline. No monospace, no dark glass panels.

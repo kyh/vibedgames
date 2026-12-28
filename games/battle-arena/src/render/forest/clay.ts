@@ -209,8 +209,8 @@ export const inTheWayGlsl = (rel: string) => `
     float along = dot(rel, dir);
     float off = length(rel - dir * along);
     float wide = mix(1.6, 2.6, clamp(along / far, 0.0, 1.0));
-    float hide = smoothstep(wide + 1.3, wide, off) * smoothstep(far - 0.6, far - 2.2, along);
-    hide = max(hide, smoothstep(5.0, 3.2, length(rel)));
+    float hide = smoothstep(wide + 0.8, wide + 0.2, off) * smoothstep(far - 0.6, far - 2.2, along);
+    hide = max(hide, smoothstep(4.4, 3.4, length(rel)));
 `;
 
 const ditherOut = (rel: string) => `

@@ -1,8 +1,12 @@
 import * as THREE from "three";
 import {
+  beside,
   BOSS_HEIGHT,
   BOSS_PLATFORM_RADIUS,
+  CAMPS,
   DELIVERY_PADS,
+  DRESSING,
+  isGolemCamp,
   OBSTACLES,
   SPAWNS,
   TENTS,
@@ -81,6 +85,81 @@ export const tent = (team: number) => {
   );
   flag.computeVertexNormals();
   parts.push(paint(flag, team));
+
+  return join(parts);
+};
+
+const CLOTH_W = 1.16;
+const CLOTH_H = 1.62;
+
+const hung = (
+  [wide, from, to, out]: readonly [number, number, number, number],
+  low: number,
+  top: number,
+) => {
+  const g = new THREE.PlaneGeometry(wide, from - to, 10, 12).translate(0, (from + to) / 2, 0);
+  const at = g.getAttribute("position");
+
+  for (let i = 0; i < at.count; i += 1) {
+    const x = at.getX(i);
+    const down = (from - at.getY(i)) / (from - to);
+    const notch = 0.42 * down ** 3 * Math.max(0, 1 - Math.abs(x) / (wide * 0.5));
+    at.setY(i, at.getY(i) + notch);
+    at.setZ(i, out + (0.05 + 0.1 * down) * Math.sin(x * 6.5 + down * 2.2));
+  }
+
+  g.computeVertexNormals();
+
+  return paint(g, low, top);
+};
+
+const warBanner = () => {
+  const bar = 2.2;
+  const bone = 0xf4_ea_d2;
+  const socket = 0x3a_1a_1c;
+
+  const parts = [
+    paint(
+      new THREE.CylinderGeometry(0.06, 0.08, 2.7, 8).translate(0, 1.35, -0.1),
+      0x5a_36_20,
+      0x9a_66_3a,
+    ),
+    paint(
+      place(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 8), [0, bar, 0], [0, 0, Math.PI / 2]),
+      0x8a_5a_34,
+    ),
+    paint(place(new THREE.ConeGeometry(0.13, 0.34, 8), [0, 2.84, -0.1]), 0xd8_8a_1c, 0xff_d2_4a),
+    hung([CLOTH_W, bar, bar - CLOTH_H, 0.05], 0xe0_98_24, 0xff_cc_4c),
+    hung([CLOTH_W - 0.16, bar, bar - CLOTH_H + 0.13, 0.075], 0x8a_18_24, 0xd8_3a_38),
+    paint(
+      place(new THREE.SphereGeometry(0.24, 14, 10), [0, 1.62, 0.14], [0, 0, 0], [1, 0.92, 0.36]),
+      bone,
+    ),
+    paint(place(softBox(), [0, 1.4, 0.15], [0, 0, 0], [0.26, 0.16, 0.12]), bone),
+  ];
+
+  for (const side of [-1, 1]) {
+    parts.push(
+      paint(
+        place(
+          new THREE.SphereGeometry(0.075, 8, 6),
+          [side * 0.095, 1.6, 0.21],
+          [0, 0, 0],
+          [1, 1.1, 0.5],
+        ),
+        socket,
+      ),
+      paint(place(new THREE.SphereGeometry(0.08, 8, 6), [side * 0.76, bar, 0]), 0xff_c8_3c),
+      paint(
+        place(
+          new THREE.TorusGeometry(0.075, 0.03, 6, 12),
+          [side * 0.42, bar, 0],
+          [0, Math.PI / 2, 0],
+        ),
+        0xff_c8_3c,
+      ),
+    );
+  }
 
   return join(parts);
 };
@@ -388,6 +467,15 @@ export const buildLandmarks = (plants: Planter, withObstacles: boolean) => {
       if (t.slot === s.slot) {
         stand(team, painted, t.x, terrainHeight(t.x, t.y), t.y, inward - t.lean, t.size);
       }
+    }
+  }
+
+  const standard = own(warBanner());
+
+  for (const c of CAMPS) {
+    if (!isGolemCamp(c)) {
+      const at = beside(c, ...DRESSING.banner);
+      stand(standard, painted, at.x, terrainHeight(at.x, at.y), at.y, Math.atan2(-c.x, -c.y));
     }
   }
 

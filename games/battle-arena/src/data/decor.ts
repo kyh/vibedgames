@@ -60,8 +60,6 @@ const dressLairs = (add: AddDecor) => {
       continue;
     }
 
-    const flag = beside(c, ...DRESSING.banner);
-    add("banner_red", flag.x, flag.y, faceSim(-ox, -oy), 0.85);
     const chest = beside(c, ...DRESSING.chest);
     add(i % 2 === 0 ? "chest" : "chest_mimic", chest.x, chest.y, faceSim(-ox, -oy), 0.8);
   }

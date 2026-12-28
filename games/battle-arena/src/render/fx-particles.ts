@@ -25,6 +25,14 @@ const lobes = Array.from({ length: LOBES }, (_, i) => {
   };
 });
 
+const chipGeometry = () => {
+  const geo = new THREE.OctahedronGeometry(0.17, 0);
+  geo.scale(1, 0.62, 1);
+  geo.computeVertexNormals();
+
+  return geo;
+};
+
 const puffGeometry = () => {
   const geo = mergeVertices(
     new THREE.IcosahedronGeometry(1, 7).deleteAttribute("normal").deleteAttribute("uv"),
@@ -69,8 +77,8 @@ export class ParticlePools {
   constructor(scene: THREE.Scene) {
     this.scene = scene;
     this.bit = new Pool(
-      new THREE.IcosahedronGeometry(0.16, 1),
-      createToonMaterial({ rim: 0.12, shade: 0.72, step: 0.4 }),
+      chipGeometry(),
+      createToonMaterial({ clear: "body", cool: 0xc0_b0_f0, rim: 0.1, shade: 0.5, step: 0.35 }),
       BIT_CAP,
       96,
       false,

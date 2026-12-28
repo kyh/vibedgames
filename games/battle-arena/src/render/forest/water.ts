@@ -39,7 +39,7 @@ const NORMAL = `
   {
     vec2 a = texture2D(uCloud, vAt.xz * 0.11 + uTime * 0.013).rg;
     vec2 b = texture2D(uCloud, vAt.zx * 0.13 - uTime * 0.011).rg;
-    vec3 ripple = vec3(a.g - b.r, 0.0, a.r - b.g) * 0.5;
+    vec3 ripple = vec3(a.g - b.r, 0.0, a.r - b.g) * mix(0.12, 0.5, smoothstep(46.0, 14.0, length(vViewPosition)));
     normal = normalize(normal + mat3(viewMatrix) * ripple);
   }
 `;
@@ -65,7 +65,7 @@ const wet = (mat: THREE.MeshStandardMaterial) => {
       .replace("#include <normal_fragment_maps>", NORMAL)
       .replace(
         "#include <lights_fragment_end>",
-        "#include <lights_fragment_end>\nreflectedLight.directSpecular = 0.3 * reflectedLight.directSpecular / (0.3 + reflectedLight.directSpecular);",
+        "#include <lights_fragment_end>\nreflectedLight.directSpecular = 0.17 * reflectedLight.directSpecular / (0.17 + reflectedLight.directSpecular);",
       );
   };
 

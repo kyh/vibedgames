@@ -257,7 +257,6 @@ const main = async () => {
         await lib.loadCharacter(p.name, p.url, {
           aside: p.name !== "mushroom",
           matte: true,
-          sheet: p.name === "banner_red",
           tint: p.url.includes("/kit/") ? 0xca_bb_9f : undefined,
         });
       }),

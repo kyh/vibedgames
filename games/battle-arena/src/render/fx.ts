@@ -91,7 +91,7 @@ const FIZZLE_COLOR = new Map<string, number>([
   ["hexbolt", 0x7f_e0_8a],
 ]);
 
-const CLOUD = 0xf0_ea_e0;
+const CLOUD = 0xee_e2_cc;
 const WAKE_STEP = 1.25;
 const WAKE_WIDE = 0.74;
 
@@ -209,10 +209,10 @@ const METEOR_TAIL = [
 const EARTH = 0xf0_dc_b0;
 
 const EXPLOSION_GLOW = new Map<string, readonly [power: number, life: number]>([
-  ["meteor", [190, 1]],
-  ["keg", [150, 0.7]],
-  ["smite", [120, 0.6]],
-  ["fireball", [130, 0.55]],
+  ["meteor", [160, 1]],
+  ["keg", [130, 0.7]],
+  ["smite", [90, 0.6]],
+  ["fireball", [100, 0.5]],
   ["nova", [90, 0.7]],
   ["hexring", [80, 0.6]],
 ]);
@@ -339,6 +339,8 @@ const jawGeometry = () =>
     }),
   ]);
 
+const FIRE_LEADS_MS = 90;
+
 const CLEAVE_RISES = 0.52;
 
 const CLEAVE_BANDS = [
@@ -463,6 +465,7 @@ export class Fx {
   constructor(scene: THREE.Scene, view: View) {
     this.scene = scene;
     this.view = view;
+    this.jawMat.vertexColors = true;
     this.pools = new ParticlePools(scene);
     this.telegraphs = new Telegraphs(scene);
     this.chunks = new ChunkPool(scene);
@@ -1011,7 +1014,7 @@ export class Fx {
     const big = e.kind === "meteor";
     const [power, life] = EXPLOSION_GLOW.get(e.kind) ?? [60, 0.4];
     this.glows.flash(e.x, e.y, e.kind === "smite" ? 0xff_a8_60 : color, power, {
-      height: 3.2,
+      height: 4,
       life,
     });
     this.star(e.x, 1, e.y, Math.max(2.6, e.radius * 1.2), color, {
@@ -2520,7 +2523,7 @@ export class Fx {
   }
 
   private cinderfallAmbient(g: GroundEffect, st: ZoneAnim, now: number, r: number) {
-    if (now - st.bornAt < ARM_MS.cinderfall) {
+    if (now - st.bornAt < ARM_MS.cinderfall - FIRE_LEADS_MS) {
       this.cinderGathers(g, st, now, r);
 
       return;

@@ -89,7 +89,9 @@ export const createToonMaterial = (look: ToonLook) => {
             ${inTheWayGlsl("(modelMatrix * instanceMatrix[3]).xyz - cameraPosition")}
             float small = 0.6 * hide;
             #ifdef TOON_CLEAR_BODY
-              small = max(small, 0.8 * smoothstep(1.9, 0.9, off) * smoothstep(far + 0.1, far - 0.7, along));
+              // By its own size: a ball as wide as the hero has to clear out from further off.
+              float girth = 0.36 * length(instanceMatrix[0].xyz);
+              small = max(small, 0.82 * smoothstep(1.25 + girth, 0.45 + girth, off) * smoothstep(far + 0.2, far - 0.6, along - 0.6 * girth));
             #endif
             transformed *= 1.0 - small;
           }
@@ -142,7 +144,7 @@ export const createToonMaterial = (look: ToonLook) => {
         #endif
         #ifdef TOON_LOBED
           float fold = 1.0 - smoothstep(0.0, 0.8, vCrease);
-          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.6, 0.56, 0.68), fold * (1.0 - vHeat));
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.74, 0.7, 0.78), fold * (1.0 - vHeat));
           float burn = smoothstep(0.8 - vHeat * 0.72, 1.25 - vHeat * 0.6, fold);
           vec3 ember = mix(vec3(1.5, 0.34, 0.03), vec3(2.5, 1.12, 0.1), burn * vHeat);
           diffuseColor.rgb = mix(diffuseColor.rgb, ember, burn * step(0.01, vHeat));
