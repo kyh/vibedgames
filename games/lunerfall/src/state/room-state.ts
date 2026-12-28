@@ -105,6 +105,7 @@ export interface Bolt extends Spot {
   id: number;
   /** Whose boss called it; 0 for a storm. */
   biome: number;
+  dmg: number;
   spr: Phaser.GameObjects.Sprite;
   left: number;
 }
