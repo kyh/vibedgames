@@ -5,11 +5,12 @@ description: "Write a game design document (GDD) that an agent can build from: l
 
 # Write the game design document
 
-The document is `design/GDD.md`. Its reader is an agent that has these skills
-and none of this conversation, so it has one job on every line: **say what this
-game is, and name the skill that says how to do it well.** This skill owns the
-document. `ask-me` owns the interview that finds the idea, and `game-playbook`
-owns the build that follows.
+The document is `design/GDD.md`, with `design/` in the root of the game, beside its
+`package.json` or `index.html`. Its reader is an agent that has these skills and none
+of this conversation, so it has one job on every line: **say what this game is, and
+name the skill that says how to do it well.** This skill owns the document. `ask-me`
+owns the interview that finds the idea, and `game-playbook` owns the build that
+follows.
 
 - **Decide here, point there.** "Dash goes 4 tiles, once per landing" is a
   decision and belongs in the document. How a dash should ease, buffer and sound
