@@ -25,17 +25,17 @@
     "sign-in-code": "dotenv -e ../../.env -- node scripts/sign-in-code.ts"
   },
   "dependencies": {
-    "@better-auth/api-key": "1.7.31",
-    "@better-auth/cimd": "1.7.31",
+    "@better-auth/api-key": "1.7.32",
+    "@better-auth/cimd": "1.7.32",
     "@better-auth/core": "1.7.31",
-    "@better-auth/drizzle-adapter": "1.7.31",
-    "@better-auth/mcp": "1.7.31",
-    "@better-auth/oauth-provider": "1.7.31",
+    "@better-auth/drizzle-adapter": "1.7.32",
+    "@better-auth/mcp": "1.7.32",
+    "@better-auth/oauth-provider": "1.7.32",
     "@orpc/server": "catalog:",
     "@repo/contract": "workspace:^",
     "@repo/db": "workspace:^",
     "@repo/recipes": "workspace:^",
-    "better-auth": "1.7.31",
+    "better-auth": "1.7.32",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -45,8 +45,8 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "drizzle-orm": "1.0.0-rc.6",
-    "miniflare": "5.20261216.0",
-    "msw": "3.0.11",
+    "miniflare": "5.20261217.1",
+    "msw": "3.0.13",
     "typescript": "catalog:"
   }
 }

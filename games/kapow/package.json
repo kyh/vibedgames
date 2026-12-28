@@ -12,7 +12,7 @@
     "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
-    "@fontsource/bangers": "^5.3.1",
+    "@fontsource/bangers": "^6.0.0",
     "@repo/embed": "workspace:*",
     "@vibedgames/gamepad": "workspace:^",
     "@vibedgames/multiplayer": "workspace:^",

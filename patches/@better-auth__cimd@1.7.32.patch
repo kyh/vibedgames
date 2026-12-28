@@ -1,5 +1,5 @@
 diff --git a/dist/index.mjs b/dist/index.mjs
-index 98800a5930c1fa244925d07c53716381c8a7f0ed..f5eef3e2415c37ec5b8f814e851a2f140c3c3f32 100644
+index 6e79249d4cf186e7f74bcbfc70cf6f58f9dc0204..268147d03ee74e04250d8145609e23c614901a12 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
 @@ -241,7 +241,7 @@ function validateCimdMetadata(clientIdUrl, raw, options = {}) {

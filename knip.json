@@ -15,18 +15,16 @@
       "ignoreBinaries": ["vg"]
     },
     "apps/web": {
-      "entry": ["cloudflare.config.ts", "mcp-apps/gallery/main.tsx"]
+      "entry": ["mcp-apps/gallery/main.tsx"]
     },
     "apps/party": {
-      "entry": ["cloudflare.config.ts"],
       "ignoreDependencies": ["wrangler"]
     },
     "apps/games": {
-      "entry": ["cloudflare.config.ts", "src/index.ts"],
       "ignoreDependencies": ["wrangler"]
     },
     "apps/media": {
-      "entry": ["cloudflare.config.ts", "container/server.ts"],
+      "entry": ["container/server.ts"],
       "ignoreDependencies": ["vibedgames", "wrangler"]
     },
     "packages/evals": {
