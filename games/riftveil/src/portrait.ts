@@ -9,6 +9,16 @@ const profiles = [
   [1.621, 0.008, 0.117, 0x6b_31_69, 0x31_14_39],
 ] as const;
 
+export const fringeOffset = (hero:number,x:number,y:number,z:number) => {
+  const h=y-(profiles[hero]??profiles[0])[0];
+  if(hero>1||h<0||h>.13||z<.094)return 0;
+  const tip=T.MathUtils.smoothstep(h,.002,.027)*(1-T.MathUtils.smoothstep(h,.042,.112));
+  if(hero===1){
+    return -.015*tip*T.MathUtils.smoothstep(z,.098,.119)*(1-T.MathUtils.smoothstep(x,-.047,-.018));
+  }
+  return -.009*tip*T.MathUtils.smoothstep(z,.109,.12)*(1-T.MathUtils.smoothstep(x,-.038,-.02));
+};
+
 export const sculpt = (hero: number, x: number, y: number, z: number) => {
   const [nose, depth, front] = profiles[hero] ?? profiles[0];
 
@@ -26,7 +36,7 @@ export const sculpt = (hero: number, x: number, y: number, z: number) => {
   return (
     z +
     T.MathUtils.smoothstep(z, 0.04, front - 0.025) *
-      (depth * bridge + .007 * jaw - 0.001 * lip + 0.007 * cheek * Math.min(1, (x / 0.055) ** 2))
+      (depth * bridge + 0.007 * jaw - 0.001 * lip + 0.007 * cheek * Math.min(1, (x / 0.055) ** 2))
   );
 };
 
@@ -111,17 +121,21 @@ void main(){
  col=mix(col,lock,hair*.5*(1.-seam)*(1.-fall));
  col=mix(col,sideColor,cheek);
  if(hero==0||hero==1){
-   float block=hero==0?.117:.102;
-   float fringe=smoothstep(block-.004,block,z)*smoothstep(-.013,.008,y)*(1.-smoothstep(.084,.116,y));
-   if(hero==1)fringe*=1.-smoothstep(-.037,-.023,rest.x);
-   float rib=fract((rest.x-y*.26)*54.+sin(y*34.)*.21);
-   vec3 bangs=mix(shade,strand, .5+.5*smoothstep(.06,.21,rib));
+   float block=hero==0?.115:.108;
+   float fringe=smoothstep(block-.004,block,z)*smoothstep(.004,.014,y)*(1.-smoothstep(.084,.116,y));
+   if(hero==1)fringe*=1.-smoothstep(-.039,-.035,rest.x);
+   float rib=fract((rest.x-y*.36)*33.+sin(y*40.+rest.x*21.)*.19);
+   vec3 bangs=mix(shade,strand,.24+.72*smoothstep(.025,.095,rib));
    bangs+=strand*.28*smoothstep(.3,.4,rib)*(1.-smoothstep(.52,.57,rib));
+   float strands=smoothstep(.52,.73,col.b);
+   if(hero==0)fringe*=1.-.85*strands;
+   else fringe*=1.-.82*smoothstep(.08,.17,col.r-col.g*2.8);
    col=mix(col,bangs,fringe);
    if(hero==1&&y<-.014&&y>-.15&&x>.07){
-     float tear=smoothstep(.38,.65,min(col.r,min(col.g,col.b)));
+     float tear=smoothstep(.12,.28,min(col.r,min(col.g,col.b)));
      col=mix(col,vec3(.58,.102,.013),tear);
    }
+   if(hero==0 && y<-.026 && y>-.13 && x>.068)col=mix(col,vec3(.015,.135,.175),smoothstep(.08,.116,x)*smoothstep(.13,.44,col.b));
    if(hero==0 && x>.086 && z<.085 && y>-.01)col=mix(col,lock,smoothstep(.086,.112,x));
  }
  if(hero==4||hero==3){
@@ -129,10 +143,11 @@ void main(){
    col=mix(col,lock,bleed*smoothstep(-.084,-.058,y)*fall*smoothstep(.045,.061,x));
    if(hero==4){
       float curl=smoothstep(.053,.062,x)*(1.-smoothstep(.10,.12,x));
-      float taper=smoothstep(-.18,-.1,y)*(1.-smoothstep(.008,.063,y));
-      col=mix(col,lock,curl*taper*smoothstep(.058,.073,z));
-      float templeMask=smoothstep(.032,.058,x)*(1.-smoothstep(.063,.083,z))*zone;
+      float taper=smoothstep(-.18,-.1,y)*(1.-smoothstep(.057,.082,y));
+      col=mix(col,lock,curl*taper*smoothstep(.069,.078,z));
+      float templeMask=smoothstep(.032,.058,x)*(1.-smoothstep(.068,.081,z))*zone;
       col=mix(col,sideColor,templeMask);
+      col=mix(col,lock,curl*taper*smoothstep(.075,.087,z));
    }
  }
  if(hero==4||hero==1){
@@ -146,12 +161,13 @@ void main(){
  }
  if(hero==3 && rest.x<-.11 && y<.036 && y>-.058)col=mix(col,lock,smoothstep(-.058,-.028,y));
  if(hero==3 && rest.x>.13 && z<.012 && y<.034 && y>-.06)col=mix(col,vec3(.85,.34,.007),smoothstep(.13,.164,rest.x)*.73);
- if(hero==5&&x>.074&&y<.03&&y>-.071)col=mix(col,lock,smoothstep(.074,.093,x));
+ if(hero==5&&x>.054&&y<.03&&y>-.075)col=mix(col,lock,smoothstep(.054,.073,x));
  if(hero==2&&z<-.069&&y<.005&&y>-.27){
-   float braid=.53+.25*cos(y*137.+abs(rest.x)*52.);
+   float braid=.48+.37*smoothstep(-.72,-.51,cos(y*137.+abs(rest.x)*52.));
    col=mix(col,mix(shade,strand,braid),1.-smoothstep(-.11,-.069,z));
  }
  if(hero==3&&rest.x>.12&&z<.025&&y<.04&&y>-.11)col=mix(col,vec3(.86,.37,.018),.72*smoothstep(.12,.15,rest.x));
+ if(hero==3 && rest.x>.153 && y<.055 && y>-.11)col=mix(col,vec3(.95,.4,.012),smoothstep(.153,.181,rest.x)*.82);
  float skin=head*(1.-smoothstep(.052,.093,x))*smoothstep(.07,.106,z);
  float light=.76+.24*smoothstep(-.12,.035,sun)+.1*smoothstep(.61,.69,sun);
  col*=mix(vec3(.83,.87,1.),vec3(1.06,1.,.99),smoothstep(-.32,.31,sun));

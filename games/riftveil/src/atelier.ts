@@ -1,5 +1,5 @@
 import { glove, fitPalm } from "./gloves.ts";
-import { portrait, sculpt } from "./portrait.ts";
+import { portrait, sculpt, fringeOffset } from "./portrait.ts";
 import * as T from "three";
 import { asset } from "./asset.ts";
 
@@ -80,7 +80,9 @@ while (offset < file.byteLength) {
     const x = data.getInt16(j, true) / 10_000;
     const y = data.getInt16(j + 2, true) / 10_000;
     const z = data.getInt16(j + 4, true) / 10_000;
-    positions.push(...fitPalm(meshes.length, data.getUint8(j+10),x,y,sculpt(meshes.length, x, y, z)));
+    positions.push(
+      ...fitPalm(meshes.length, data.getUint8(j + 10), x+fringeOffset(meshes.length,x,y,z), y, sculpt(meshes.length, x, y, z)),
+    );
     const shrink = 0.53 * T.MathUtils.smoothstep(y, 1.59, 1.73);
     covered.push(-shrink * x, shrink * (1.74 - y), -shrink * z);
     uv.push(data.getUint16(j + 6, true) / 65_535, data.getUint16(j + 8, true) / 65_535);
@@ -147,10 +149,14 @@ export const skin = (hero: number, bones: T.Bone[]) => {
     throw new Error("Unknown fighter");
   }
 
-  for(const index of [13,14]){
-    const wrist=bones[index];
-    if(wrist)glove(hero,wrist,index===14);
+  for (const index of [13, 14]) {
+    const wrist = bones[index];
+
+    if (wrist) {
+      glove(hero, wrist, index === 14);
+    }
   }
+
   const mesh = new T.SkinnedMesh(geo, paints);
   mesh.normalizeSkinWeights();
   bones[0]?.updateWorldMatrix(true, true);
