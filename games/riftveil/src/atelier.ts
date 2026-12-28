@@ -1,3 +1,4 @@
+import { portrait, sculpt } from "./portrait.ts";
 import * as T from "three";
 import { asset } from "./asset.ts";
 
@@ -8,7 +9,7 @@ const atlas = async (name: string) => {
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
 
-  return new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide });
+  return map;
 };
 
 const read = async () => {
@@ -21,7 +22,7 @@ const read = async () => {
   return await response.arrayBuffer();
 };
 
-const [file, materials] = await Promise.all([
+const [file, maps] = await Promise.all([
   read(),
   Promise.all(["figure.png", "reverse.png", "expressions.png"].map(atlas)),
 ]);
@@ -48,6 +49,7 @@ export const mount = (
   return mesh;
 };
 
+const materials = Array.from({length:6},(_,hero)=>maps.map((map)=>portrait(hero,map)));
 const meshes: T.BufferGeometry[] = [];
 let offset = 0;
 
@@ -77,7 +79,7 @@ while (offset < file.byteLength) {
     const x = data.getInt16(j, true) / 10_000;
     const y = data.getInt16(j + 2, true) / 10_000;
     const z = data.getInt16(j + 4, true) / 10_000;
-    positions.push(x, y, z);
+    positions.push(x, y, sculpt(meshes.length,x,y,z));
     const shrink = 0.53 * T.MathUtils.smoothstep(y, 1.59, 1.73);
     covered.push(-shrink * x, shrink * (1.74 - y), -shrink * z);
     uv.push(data.getUint16(j + 6, true) / 65_535, data.getUint16(j + 8, true) / 65_535);
@@ -138,11 +140,12 @@ while (offset < file.byteLength) {
 export const skin = (hero: number, bones: T.Bone[]) => {
   const geo = meshes[hero];
 
-  if (!geo) {
+  const paints=materials[hero];
+  if (!geo || !paints) {
     throw new Error("Unknown fighter");
   }
 
-  const mesh = new T.SkinnedMesh(geo, materials);
+  const mesh = new T.SkinnedMesh(geo, paints);
   mesh.normalizeSkinWeights();
   bones[0]?.updateWorldMatrix(true, true);
   mesh.bind(new T.Skeleton(bones));

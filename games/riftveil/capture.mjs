@@ -6,12 +6,6 @@ p.on('pageerror',e=>console.log(e.message));
 p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,400))});
 await p.goto('http://localhost:5198/');
 await p.waitForTimeout(4500);
-try{
-const tab=await browser.newPage({viewport:{width:768,height:432}});
-await tab.setContent('<video muted playsinline style="position:fixed;inset:0;width:100%;height:100%" src="https://spellscape-pp4uxn2byqco.meshy.art/landing-assets/3d-games/spellscape-pp4uxn2byqco/listing/01a2abc2-f29f-716e-aea2-0bd96ed437ec/preview.mp4"></video>');
-await tab.waitForFunction(()=>document.querySelector('video')?.readyState>=2,null,{timeout:18000});
-for(const t of [2,6,10,13]){await tab.evaluate(t=>{document.querySelector('video').currentTime=t},t);await tab.waitForTimeout(1100);let b=await tab.screenshot({type:'jpeg'});for(const chunk of b.toString('base64').match(/.{1,6000}/g))console.log('frame-ref'+t+' '+chunk)}
-}catch(e){console.log(e.message)}
 for(let h=0;h<6;h++){
 const data=await p.evaluate(async(h)=>{
 const {fighter}=await import('/src/regalia.ts'),{fresh}=await import('/src/sim.ts'),T=await import('/review.mjs');
