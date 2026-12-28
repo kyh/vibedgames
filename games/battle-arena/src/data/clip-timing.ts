@@ -132,7 +132,7 @@ export const ABILITY_CLIPS = new Map<string, Partial<Record<string, string>>>(
       JUMP: "Melee_1H_Attack_Jump_Chop",
       Q: "Ranged_Magic_Shoot",
       R: "Ranged_Magic_Raise",
-      W: "Ranged_Magic_Summon",
+      W: "Throw",
     },
   } satisfies Record<string, Partial<Record<string, string>>>),
 );
@@ -189,4 +189,56 @@ export const castStrikeMs = (champId: string, key: string) => {
   }
 
   return (t.contact * t.dur * 1000) / clipSpeed(clip);
+};
+
+/** Spells set down on the ground strike on their own clock, this long after the cast. */
+export const ARM_MS = {
+  brew: 300,
+  hexring: 500,
+  nova: 400,
+  rain: 300,
+  smite: 450,
+  vines: 500,
+} as const;
+
+const ARMED = new Map<string, number>([
+  ["blackknight:W", ARM_MS.smite],
+  ["mage:W", ARM_MS.nova],
+  ["ranger:R", ARM_MS.rain],
+  ["witch:E", ARM_MS.vines],
+  ["witch:R", ARM_MS.hexring],
+  ["witch:W", ARM_MS.brew],
+]);
+
+const RUSHES = new Set(["rogue:Q", "rogue:R"]);
+
+/** When the blow of a cast lands: on the clip's contact, unless the ability has
+ *  its own clock. A rush strikes as it arrives, at `rushUntil`. */
+export const castBlowMs = (champId: string, key: string, castAt: number, rushUntil: number) => {
+  const id = `${champId}:${key}`;
+
+  if (RUSHES.has(id)) {
+    return Math.max(castAt + 40, rushUntil);
+  }
+
+  return castAt + (ARMED.get(id) ?? castStrikeMs(champId, key));
+};
+
+const HURRY = 1.6;
+
+/** How to play a cast's clip so its contact frame meets a blow `hitMs` after the
+ *  cast: a little faster first, and past the start of the wind-up if that is not
+ *  enough. `skip` is seconds into the clip. */
+export const castPace = (clip: string, hitMs: number) => {
+  const speed = clipSpeed(clip);
+  const t = CLIP_TIMING.get(clip);
+
+  if (!t || hitMs <= 0) {
+    return { skip: 0, speed };
+  }
+
+  const contact = t.contact * t.dur * 1000;
+  const paced = Math.min(speed * HURRY, Math.max(speed, contact / hitMs));
+
+  return { skip: Math.max(0, contact - hitMs * paced) / 1000, speed: paced };
 };

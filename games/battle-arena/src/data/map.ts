@@ -181,7 +181,12 @@ export const buildDefaultObstacles = () => {
         { height: 1.5, radius: 0.55, ...beside(c, ...DRESSING.swords) },
       );
     } else {
-      out.push({ cloth: true, height: 2.2, radius: 0.28, ...beside(c, ...DRESSING.banner) });
+      const [away, side] = DRESSING.banner;
+
+      for (const along of [-0.45, 0, 0.45]) {
+        out.push({ cloth: true, height: 2.2, radius: 0.28, ...beside(c, away, side + along) });
+      }
+
       trip(c, DRESSING.chest, 0.6);
     }
   }

@@ -1,17 +1,17 @@
 import * as THREE from "three";
-import { castStrikeMs } from "../data/clip-timing.ts";
+import { ARM_MS, castStrikeMs } from "../data/clip-timing.ts";
 import type { Team } from "../data/config.ts";
 import type { GroundEffect } from "../sim/types.ts";
 import { NOISE_GLSL } from "./fx-noise.ts";
-import { drape, drapedDisc } from "./ground-drape.ts";
+import { coat, groundCoat } from "./ground-drape.ts";
 
 /** Detonate-telegraph durations by effect (ms). Anything else falls back to 1200. */
 export const TELEGRAPH_MS = new Map<string, number>([
   ["meteor", 1200],
-  ["smite", 450],
-  ["nova", 400],
-  ["vines", 500],
-  ["hexring", 500],
+  ["smite", ARM_MS.smite],
+  ["nova", ARM_MS.nova],
+  ["vines", ARM_MS.vines],
+  ["hexring", ARM_MS.hexring],
   ["oblivion", castStrikeMs("blackknight", "R")],
 ]);
 
@@ -25,7 +25,7 @@ const GROUND_COLORS = new Map<string, number>(
     oblivion: 0xff_c8_3a,
     rain: 0xff_e0_8a,
     smite: 0xff_d7_6a,
-    trap: 0x9a_ff_c0,
+    trap: 0xff_b8_4a,
     vines: 0x6a_b0_4a,
     whirlwind: 0xff_ff_ff,
   } satisfies Record<string, number>),
@@ -125,7 +125,7 @@ const placeDecal = (d: Decal, x: number, y: number, radius: number) => {
   d.x = x;
   d.y = y;
   d.radius = radius;
-  drape(d.mesh, x, y, radius);
+  coat(d.mesh, x, y, radius);
 };
 
 const styleZone = (d: Decal, g: GroundEffect, localTeam: Team, now: number) => {
@@ -204,7 +204,7 @@ export class Telegraphs {
         vertexShader: VERT,
       });
 
-      const mesh = new THREE.Mesh(drapedDisc(), mat);
+      const mesh = new THREE.Mesh(groundCoat(), mat);
       mesh.frustumCulled = false;
       mesh.renderOrder = 4;
       mesh.visible = false;

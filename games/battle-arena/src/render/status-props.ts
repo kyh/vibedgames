@@ -46,9 +46,34 @@ const fire = () =>
     place(flameGeometry(), [0, 0.7, -0.44], [0, 4, 0], [0.62, 1, 0.62]),
   ]);
 
+const jaws = () =>
+  join([
+    ...[-1, 1].map((side) =>
+      paint(
+        new THREE.TorusGeometry(0.66, 0.1, 7, 14, Math.PI)
+          .rotateX(side * 0.62)
+          .translate(0, 0.12, side * 0.2),
+        0x5e_66_78,
+        0x9a_a6_ba,
+      ),
+    ),
+    ...around(12, 0.62, (k) =>
+      paint(
+        new THREE.ConeGeometry(0.13, 0.62, 5).rotateZ(0.5).translate(0, 0.42 + (k % 2) * 0.1, 0),
+        0xa8_b2_c4,
+        0xff_ff_ff,
+      ),
+    ),
+    paint(
+      new THREE.TorusGeometry(0.72, 0.1, 7, 22).rotateX(Math.PI / 2).translate(0, 0.12, 0),
+      0x5e_66_78,
+    ),
+  ]);
+
 const looks = {
   fire: { make: fire, shade: 0.86, tint: 0xff_ff_ff },
   ice: { make: iceFeet, shade: 0.7, tint: 0xff_ff_ff },
+  jaws: { make: jaws, shade: 0.6, tint: 0xff_ff_ff },
   vines: { make: cuffs, shade: 0.6, tint: 0x7c_c0_48 },
 } as const;
 

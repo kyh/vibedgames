@@ -32,7 +32,7 @@ import type { SpikeKind } from "./fx-spikes.ts";
 import { PillarPool } from "./fx-pillar.ts";
 import { TailPool } from "./fx-tail.ts";
 import { createBrewPoolMaterial } from "./fx-pool.ts";
-import { drape, drapedDisc, press } from "./ground-drape.ts";
+import { coat, drapedDisc, groundCoat, press } from "./ground-drape.ts";
 import type { BrewPoolMaterial } from "./fx-pool.ts";
 import { ParticlePools } from "./fx-particles.ts";
 import type { ParticlePriority, SpawnOptions } from "./fx-particles.ts";
@@ -123,7 +123,7 @@ const EXPLOSION_COLOR = new Map<string, number>([
   ["meteor", 0xff_5a_2c],
   ["nova", 0x7f_d4_ff],
   ["smite", 0xff_d7_6a],
-  ["trap", 0x9a_ff_c0],
+  ["trap", 0xff_b8_4a],
   ["vines", 0x8c_dc_4c],
 ]);
 
@@ -309,6 +309,8 @@ const jawGeometry = () =>
     }),
   ]);
 
+const BREW_FLIES_MS = 200;
+const BREW_SPREADS_MS = 180;
 const STAR_GAP_MS = 220;
 const PUFF_MORE = 1.7;
 const SMALL_HEAL = 15;
@@ -352,6 +354,7 @@ export class Fx {
   private nowMs = 0;
   private readonly numbers: DamageNumbers;
   readonly audio = new Audio();
+  private readonly castLines = new Map<string, { dx: number; dy: number; x: number; y: number }>();
   private readonly zoneAnim = new Map<string, ZoneAnim>();
   private zoneSweepAt = 0;
   readonly feed: {
@@ -737,7 +740,16 @@ export class Fx {
     }
   }
 
+  /** The line a hero last cast along. */
+  castHeading(unitId: string) {
+    return this.castLines.get(unitId);
+  }
+
   private castFx(e: FxOf<"cast">) {
+    if (e.unitId !== undefined) {
+      this.castLines.set(e.unitId, { dx: e.dx, dy: e.dy, x: e.x, y: e.y });
+    }
+
     this.signatureCast(`${e.champId}:${e.key}`, e.x, e.y, e.dx, e.dy);
     this.audio.cast(e.champId, e.key, e.x, e.y, e.unitId === this.localId);
 
@@ -1037,14 +1049,17 @@ export class Fx {
       }
 
       case "trap": {
-        this.spikes.ring(e.x, e.y, e.radius * 0.7, 7, 0x58_c0_5c, {
-          exitMs: 250,
-          h: 1.7,
-          holdMs: 850,
-          kind: "vine",
-          tiltOut: -0.3,
-          w: 1.1,
+        this.spikes.ring(e.x, e.y, e.radius * 0.82, 14, 0xc4_ce_e0, {
+          exitMs: 220,
+          h: 1.75,
+          holdMs: 900,
+          jitter: 0.05,
+          kind: "crystal",
+          riseMs: 60,
+          tiltOut: -0.62,
+          w: 0.62,
         });
+        this.sparks(e.x, 0.8, e.y, 0, -1, 12, 0xff_e0_8a);
         this.wave(e.x, e.y, e.radius * 0.8, 8, EARTH, 0xb0_84_4c);
         break;
       }
@@ -2004,6 +2019,12 @@ export class Fx {
         this.wave(x, y, r, 13, CLOUD);
         this.crack(x, y, Math.random() * Math.PI, r, r, 0xff_c8_3a, 1.9);
         this.spikes.heave(x, y, r * 0.72, 9, 0.85);
+        this.spikes.ring(x, y, r * 0.42, 8, 0xff_c8_3a, {
+          h: 1.9,
+          holdMs: 520,
+          tiltOut: 0.55,
+          w: 0.6,
+        });
         this.shockwave(x, y, 0xff_f2_c0, r, 0.4);
         this.burst(x, 1, y, 14, 0xff_d7_6a, 8, 0.4);
         this.chunks.burst(x, y, 6, 0x7a_62_38, 6);
@@ -2260,10 +2281,10 @@ export class Fx {
     const pool = this.zonePiece(g.id, () => {
       const mat = createBrewPoolMaterial(fxClock);
       this.brewPools.set(g.id, mat);
-      const mesh = new THREE.Mesh(drapedDisc(), mat);
+      const mesh = new THREE.Mesh(groundCoat(), mat);
       mesh.frustumCulled = false;
       mesh.renderOrder = 4.5;
-      drape(mesh, g.x, g.y, r);
+      coat(mesh, g.x, g.y, r);
 
       return {
         leave: (gone: number) => {
@@ -2279,9 +2300,14 @@ export class Fx {
     const brewPool = this.brewPools.get(g.id);
 
     if (brewPool) {
-      const age = (now - st.bornAt) / 1000;
-      const spread = Math.min(1, age / 0.36);
+      const spread = Math.min(1, Math.max(0, now - st.bornAt - BREW_FLIES_MS) / BREW_SPREADS_MS);
       brewPool.sync(1 - (1 - spread) ** 3, 1);
+    }
+
+    if (now - st.bornAt < BREW_FLIES_MS) {
+      this.brewInFlight(g, (now - st.bornAt) / BREW_FLIES_MS);
+
+      return;
     }
 
     if (st.born) {
@@ -2306,6 +2332,26 @@ export class Fx {
       o.priority = "ambient";
       this.pools.spawn("puff", o);
     }
+  }
+
+  private brewInFlight(g: GroundEffect, t: number) {
+    const from = this.castLines.get(g.ownerId);
+
+    if (!from) {
+      return;
+    }
+
+    const o = sp(
+      from.x + (g.x - from.x) * t,
+      1.5 + Math.sin(t * Math.PI) * 1.5 - t * 1.1,
+      from.y + (g.y - from.y) * t,
+    );
+
+    o.color = 0xb4_f0_5c;
+    o.to = 0x5a_b8_34;
+    o.size = 1.3;
+    o.life = 0.14;
+    this.pools.spawn("puff", o);
   }
 
   private cinderfallAmbient(g: GroundEffect, st: ZoneAnim, now: number, r: number) {

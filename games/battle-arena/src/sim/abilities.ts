@@ -1,6 +1,6 @@
 import { CHAMP_BY_ID, valAt } from "../data/champions.ts";
 import type { AbilityDef } from "../data/champions.ts";
-import { castStrikeMs } from "../data/clip-timing.ts";
+import { ARM_MS, castStrikeMs } from "../data/clip-timing.ts";
 import { HOP_HEIGHT } from "../data/config.ts";
 import { ITEM_BY_ID } from "../data/items.ts";
 import { angleDelta, angleOf, dist, norm } from "./math.ts";
@@ -32,11 +32,6 @@ const JUMP_DIVE_MS = 200;
 
 const CAST_BUFFER_LEAD = 350;
 const CAST_BUFFER_MS = 300;
-
-const SMITE_ARM_MS = 450;
-const NOVA_ARM_MS = 400;
-const VINES_ARM_MS = 500;
-const HEXRING_ARM_MS = 500;
 
 const clampCastRange = (c: Unit, p: { x: number; y: number }, range: number) => {
   const dx = p.x - c.x;
@@ -347,7 +342,7 @@ const dispatchRanger = (
         dtype: "physical",
         effect: "rain",
         enemyDps: v("dps"),
-        nextTick: w.now + 300,
+        nextTick: w.now + ARM_MS.rain,
         ownerId: c.id,
         radius: v("radius"),
         slowPct: v("slow"),
@@ -388,11 +383,11 @@ const dispatchMage = (
 
     case "mage:W": {
       pushGround(w, {
-        detonateAt: w.now + NOVA_ARM_MS,
+        detonateAt: w.now + ARM_MS.nova,
         detonateDmg: v("damage"),
         detonateDtype: "magic",
         effect: "nova",
-        nextTick: w.now + NOVA_ARM_MS,
+        nextTick: w.now + ARM_MS.nova,
         ownerId: c.id,
         radius: v("radius"),
         slowMs: v("slowDur") * 1000,
@@ -400,7 +395,7 @@ const dispatchMage = (
         team: c.team,
         telegraph: true,
         tickInterval: 9999,
-        until: w.now + NOVA_ARM_MS + 200,
+        until: w.now + ARM_MS.nova + 200,
         x: point.x,
         y: point.y,
       });
@@ -568,18 +563,18 @@ const dispatchBlackKnight = (
 
     case "blackknight:W": {
       pushGround(w, {
-        detonateAt: w.now + SMITE_ARM_MS,
+        detonateAt: w.now + ARM_MS.smite,
         detonateDmg: v("damage"),
         detonateDtype: "physical",
         effect: "smite",
-        nextTick: w.now + SMITE_ARM_MS,
+        nextTick: w.now + ARM_MS.smite,
         ownerId: c.id,
         radius: v("radius"),
         stunMs: v("stun") * 1000,
         team: c.team,
         telegraph: true,
         tickInterval: 9999,
-        until: w.now + SMITE_ARM_MS + 200,
+        until: w.now + ARM_MS.smite + 200,
         x: point.x,
         y: point.y,
       });
@@ -631,7 +626,7 @@ const dispatchWitch = (
         dtype: "magic",
         effect: "brew",
         enemyDps: v("dps"),
-        nextTick: w.now + 300,
+        nextTick: w.now + ARM_MS.brew,
         ownerId: c.id,
         radius: v("radius"),
         slowPct: v("slow"),
@@ -648,18 +643,18 @@ const dispatchWitch = (
 
     case "witch:E": {
       pushGround(w, {
-        detonateAt: w.now + VINES_ARM_MS,
+        detonateAt: w.now + ARM_MS.vines,
         detonateDmg: v("damage"),
         detonateDtype: "magic",
         effect: "vines",
-        nextTick: w.now + VINES_ARM_MS,
+        nextTick: w.now + ARM_MS.vines,
         ownerId: c.id,
         radius: v("radius"),
         rootMs: v("root") * 1000,
         team: c.team,
         telegraph: true,
         tickInterval: 9999,
-        until: w.now + VINES_ARM_MS + 200,
+        until: w.now + ARM_MS.vines + 200,
         x: point.x,
         y: point.y,
       });
@@ -669,18 +664,18 @@ const dispatchWitch = (
 
     case "witch:R": {
       pushGround(w, {
-        detonateAt: w.now + HEXRING_ARM_MS,
+        detonateAt: w.now + ARM_MS.hexring,
         detonateDmg: 0,
         effect: "hexring",
         hexMs: v("duration") * 1000,
-        nextTick: w.now + HEXRING_ARM_MS,
+        nextTick: w.now + ARM_MS.hexring,
         ownerId: c.id,
         radius: v("radius"),
         slowPct: v("slow"),
         team: c.team,
         telegraph: true,
         tickInterval: 9999,
-        until: w.now + HEXRING_ARM_MS + 200,
+        until: w.now + ARM_MS.hexring + 200,
         x: point.x,
         y: point.y,
       });

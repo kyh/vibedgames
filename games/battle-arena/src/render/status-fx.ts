@@ -183,6 +183,7 @@ export class StatusFx {
   private fStun = false;
   private fSilence = false;
   private fRoot = false;
+  private fSnared = false;
   private fSlow = false;
   private fHeal = false;
   private fShield = false;
@@ -230,7 +231,8 @@ export class StatusFx {
 
     this.tickOverhead(now);
 
-    this.props.wear("vines", this.fRoot, dt, now);
+    this.props.wear("vines", this.fRoot && !this.fSnared, dt, now);
+    this.props.wear("jaws", this.fSnared, dt, now);
     this.props.wear("ice", this.fSlow && !this.fRoot, dt, now);
     this.props.wear("fire", this.fBurn, dt, now);
 
@@ -296,6 +298,7 @@ export class StatusFx {
     this.fStun = false;
     this.fSilence = false;
     this.fRoot = false;
+    this.fSnared = statuses.some((s) => s.kind === "root" && s.id === "trap");
     this.fSlow = false;
     this.fHeal = false;
     this.fShield = false;

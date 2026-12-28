@@ -68,6 +68,10 @@ const PLATE_KEEP_OUT_IDS = [
   "ba-feed",
   "ba-toasts",
   "ba-cc",
+  "ba-hint",
+  "ba-rtitle",
+  "ba-rslain",
+  "ba-rtip",
 ];
 
 const plateNameColor = (u: Unit, me: Unit) => {
@@ -300,6 +304,7 @@ const heldBy = (me: Unit, now: number) => {
 };
 
 const ARROW_HALF = 20;
+const RING_BELOW = 0.95;
 
 interface Box {
   bottom: number;
@@ -602,6 +607,7 @@ export class Hud {
   private heldEl!: HTMLElement;
   private heldText!: HTMLElement;
   private heldWord = "";
+  private heldTop = -1;
   private heldFrom = 0;
   private bestStreak = 0;
   private lastMe: Unit | null = null;
@@ -699,10 +705,10 @@ export class Hud {
       <div id="ba-hitdir"></div>
       <div id="ba-cc"><span></span><i></i></div>
       <div id="ba-respawn" hidden>
-        <div class="ba-rtitle">YOU DIED</div>
-        <div class="ba-rslain"></div>
+        <div class="ba-rtitle" id="ba-rtitle">YOU DIED</div>
+        <div class="ba-rslain" id="ba-rslain"></div>
         <div class="ba-rwrap"><div class="ba-rring"></div><div class="ba-rtimer"></div></div>
-        <div class="ba-rtip"></div>
+        <div class="ba-rtip" id="ba-rtip"></div>
       </div>
       <canvas id="ba-minimap" width="352" height="312"></canvas>
       <div id="ba-shop" hidden></div>
@@ -1942,6 +1948,19 @@ export class Hud {
     }
   }
 
+  private seatHeld(me: Unit) {
+    const feet = this.view.worldToScreen(me.x, me.y, surfaceHeight(me.x, me.y));
+    const near = this.view.worldToScreen(me.x + 1, me.y, surfaceHeight(me.x, me.y));
+    const across = Math.hypot(near.x - feet.x, near.y - feet.y);
+    const lowest = window.innerHeight - this.heldEl.offsetHeight - 6;
+    const top = Math.round(Math.min(lowest, feet.y + across * RING_BELOW));
+
+    if (top !== this.heldTop) {
+      this.heldTop = top;
+      this.heldEl.style.top = `${top}px`;
+    }
+  }
+
   private updateHeld(w: World, me: Unit) {
     const held = heldBy(me, w.now);
     const word = held?.word ?? "";
@@ -1951,12 +1970,14 @@ export class Hud {
       this.heldFrom = w.now;
       this.heldText.textContent = word;
       this.heldEl.classList.toggle("show", word !== "");
+      this.hintEl.classList.toggle("quiet", word !== "");
       this.plateKeepOutAt = 0;
     }
 
     if (held) {
       const left = (held.until - w.now) / Math.max(1000, held.until - this.heldFrom);
       this.heldEl.style.setProperty("--t", `${Math.round(Math.min(1, left) * 100)}`);
+      this.seatHeld(me);
     }
   }
 

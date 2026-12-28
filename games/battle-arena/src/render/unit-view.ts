@@ -3,6 +3,8 @@ import { CHAMP_BY_ID } from "../data/champions.ts";
 import {
   ABILITY_CLIPS,
   TWO_H_SPEED,
+  castBlowMs,
+  castPace,
   castStrikeMs,
   clipSpeed,
   strikeMs,
@@ -198,6 +200,7 @@ const leanFor = (now: number, from: number, hit: number) => {
   return FOLLOW_THROUGH * Math.max(0, 1 - (now - hit) / 180);
 };
 
+const HOLD_LINE_MS = 120;
 const SLAMS = new Set(["blackknight:R", "knight:W"]);
 
 const landsAt = (u: Unit) => {
@@ -226,6 +229,8 @@ const warnOfSlam = (u: Unit, now: number, fx: Fx | null) => {
 
 export class UnitView {
   readonly group = new THREE.Group();
+  private heading = 0;
+  private castLands = 0;
   private readonly platePoint: PlateAnchor = { x: 0, y: 0, z: 0 };
   private readonly plateHeight: number;
   private readonly pose = new THREE.Group();
@@ -387,6 +392,7 @@ export class UnitView {
     const hopY = u.alive ? this.hop.at(landsAt(u), now - trailsMs) : this.hop.fall(now - trailsMs);
 
     const groundY = terrainHeight(u.x, u.y);
+    this.heading = this.headingOf(u, now, fx) + MODEL_YAW;
     this.place(u, dt, respawned || jumped, hopY, groundY);
     this.pose.rotation.x = this.blow ? leanFor(now, this.blow.from, this.blow.hit) : 0;
     this.wasAlive = u.alive;
@@ -402,6 +408,7 @@ export class UnitView {
     this.updateHex(u, now);
 
     this.playEventOneShots(u, now, fx);
+    this.breakCast(u, now);
     this.playHitFlinch(u, now, spinning, respawned || jumped);
 
     if (cheers) {
@@ -492,7 +499,7 @@ export class UnitView {
       this.pose.position.set(0, 0, 0);
       this.groundY = groundY;
       this.group.position.set(u.x, groundY + hopY, u.y);
-      this.yaw = Math.atan2(u.aimX, u.aimY) + MODEL_YAW;
+      this.yaw = this.heading;
       this.placed = true;
     } else {
       this.group.position.x = u.x;
@@ -507,8 +514,8 @@ export class UnitView {
     this.blob.visible = u.alive;
     this.blob.scale.setScalar(this.baseScale * Math.max(0.45, 1 - hopY * 0.28));
 
-    const targetYaw = Math.atan2(u.aimX, u.aimY) + MODEL_YAW;
-    const d = Math.atan2(Math.sin(targetYaw - this.yaw), Math.cos(targetYaw - this.yaw));
+    const turn = this.heading - this.yaw;
+    const d = Math.atan2(Math.sin(turn), Math.cos(turn));
     this.yaw += d * Math.min(1, 16 * dt);
     this.group.rotation.y = this.yaw;
     const c = Math.cos(this.yaw);
@@ -629,13 +636,39 @@ export class UnitView {
       return;
     }
 
-    const ts = clipSpeed(clip);
-    const window = animationWindow(ch.clipDuration(clip), ts, action);
+    const lands = castBlowMs(this.def.id, u.lastCastKey, action.at, u.dashUntil);
+    const { skip, speed } = castPace(clip, lands - action.at);
+    const window = animationWindow(ch.clipDuration(clip), speed, action, skip);
 
     if (window.remaining > 0) {
-      ch.play(clip, { fade: 0.06, loop: false, offset: window.offset, timeScale: ts });
+      const fade = skip > 0 ? 0.03 : 0.06;
+      ch.play(clip, { fade, loop: false, offset: window.offset, timeScale: speed });
       this.oneShotUntil = window.until;
+      this.castLands = lands;
     }
+  }
+
+  private breakCast(u: Unit, now: number) {
+    if (now >= this.castLands || !isDisabled(u)) {
+      return;
+    }
+
+    this.castLands = 0;
+    this.lastFlinchAt = now;
+    this.oneShotUntil = now + HIT_ANIM_MS;
+    this.char.play("Hit_A", { fade: 0.05, loop: false });
+  }
+
+  private headingOf(u: Unit, now: number, fx: Fx | null) {
+    const at = u.lastCastAt;
+    const key = u.lastCastKey;
+    const held = key === "DASH" || key === "JUMP" || key === "" ? undefined : fx?.castHeading(u.id);
+
+    if (!held || now < at || now > castBlowMs(this.def.id, key, at, u.dashUntil) + HOLD_LINE_MS) {
+      return Math.atan2(u.aimX, u.aimY);
+    }
+
+    return Math.atan2(held.dx, held.dy);
   }
 
   private playAttack(u: Unit, action: AnimationEvent, fx: Fx | null) {
