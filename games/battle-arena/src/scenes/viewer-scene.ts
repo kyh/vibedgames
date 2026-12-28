@@ -35,6 +35,8 @@ const SWING_GAP_S = 0.5;
 const SWING_TS = 1.2;
 
 const MIN_DIST = 3;
+const CLIP_DIST = 5.5;
+const STAGE_DIST = 11;
 const MAX_DIST = 18;
 const MIN_PITCH = 0.06;
 const MAX_PITCH = 1.35;
@@ -260,7 +262,7 @@ export class ViewerScene {
 
   private yaw = 0;
   private pitch = 0.3;
-  private dist = 11;
+  private dist = STAGE_DIST;
   private readonly target = new THREE.Vector3(SUBJECT.x, 0, SUBJECT.y);
   private panX = 0;
   private panZ = 0;
@@ -309,6 +311,8 @@ export class ViewerScene {
     this.fx.warm(view.renderer, view.camera);
     this.fx.localOwnerId = OWNER;
     this.worldView.fx = this.fx;
+    view.refreshShadows();
+    view.render();
   }
 
   init() {
@@ -426,7 +430,6 @@ export class ViewerScene {
         clips: () => this.actions(entry),
       })),
     });
-    this.view.refreshShadows();
   }
 
   private camera(offset: number) {
@@ -434,6 +437,7 @@ export class ViewerScene {
     this.panZ = 0;
     this.yaw = (this.solo?.root.rotation.y ?? Math.PI / 2) + offset;
     this.pitch = 0.15;
+    this.dist = this.tab === "animations" ? CLIP_DIST : STAGE_DIST;
     this.updateCamera(1);
   }
   private scenario(entry: RosterEntry, action: AbilityKey | "attack" | null) {
@@ -833,6 +837,7 @@ export class ViewerScene {
     this.fx.update(this.world, dt);
     const rdt = dt * this.fx.scaleNow();
     this.worldView.sync(this.world, rdt);
+    this.worldView.show(DUMMY_ID, this.tab === "abilities");
     this.updateCamera(delta);
     this.view.render();
     this.draw?.();

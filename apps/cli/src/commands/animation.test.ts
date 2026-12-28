@@ -3,40 +3,49 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { test } from "node:test";
-import { animationRequest, evidenceOutput } from "./animation.ts";
+import { animationScript, saveEvidence } from "./animation.ts";
 
-test("reject ambiguous animation evidence requests before touching the browser", () => {
-  const frame = ["frame", "hero", "run"];
+const clip = { character: "hero", clip: "run" };
 
-  for (const args of [
-    { _: ["test"] },
-    { _: ["record", "hero", "run"] },
-    { _: ["record", "hero", "run"], output: "run.webm", seconds: "31" },
-    { _: frame, at: "-1" },
-    { _: frame, at: "Infinity" },
-    { _: frame, views: "Front,Side" },
-    { _: frame, params: '{"speed":"fast"}' },
-    { _: ["capture", "hero", "run"], at: "1" },
-    { _: ["describe"], output: "ignored" },
-  ]) {
-    assert.throws(() => animationRequest(args));
+test("reject bad values before touching the browser, naming the flag", () => {
+  for (const [flag, options] of [
+    ["--seconds", { seconds: "31" }],
+    ["--seconds", { seconds: "" }],
+    ["--at", { at: "-1" }],
+    ["--at", { at: "Infinity" }],
+    ["--at", { at: " " }],
+    ["--params", { params: '{"speed":"fast"}' }],
+    ["--params", { params: "{" }],
+    ["--views", { views: "Front,,Side" }],
+    ["--out", { out: " " }],
+  ] as const) {
+    assert.throws(() => animationScript("frame", { ...clip, ...options }), {
+      message: new RegExp(`^${flag}: `, "u"),
+    });
   }
 });
 
 test("serialize user input as data and keep output paths local", () => {
-  const clip = 'slash"\n()';
+  const id = 'slash"\n()';
 
-  const { script } = animationRequest({
-    _: ["frame", "hero", clip],
-    params: '{"scale":1.2}',
+  const script = animationScript("frame", {
     at: "0.2",
-    output: "local.png",
+    character: "hero",
+    clip: id,
+    out: "local.png",
+    params: '{"scale":1.2}',
   });
 
-  assert.ok(script.includes(JSON.stringify(clip)));
+  assert.ok(script.includes(JSON.stringify(id)));
   assert.ok(script.includes('"scale":1.2'));
   assert.ok(script.includes('"at":0.2'));
   assert.ok(!script.includes("local.png"));
+});
+
+test("record leaves the selection to the recorder, so the clip starts on camera", () => {
+  assert.ok(animationScript("frame", clip).includes("lab.select("));
+  assert.ok(!animationScript("record", clip).includes("lab.select("));
+  assert.ok(!animationScript("test", {}).includes("lab.select("));
 });
 
 test("comparison exports both sheets with separate reports and no inline media", (t) => {
@@ -48,7 +57,7 @@ test("comparison exports both sheets with separate reports and no inline media",
   const before = nodePath.join(dir, "run.test.before.jpg");
   const report = { findings: [] };
 
-  const result = evidenceOutput(
+  const result = saveEvidence(
     "compare",
     {
       before: { image: "data:image/jpeg;base64,YQ==", report },
@@ -60,6 +69,6 @@ test("comparison exports both sheets with separate reports and no inline media",
   assert.deepEqual(result, { before: { path: before, report }, after: { path, ...report } });
   assert.equal(readFileSync(before, "utf-8"), "a");
   assert.equal(readFileSync(path, "utf-8"), "b");
-  assert.throws(() => evidenceOutput("frame", "data:text/plain;base64,YQ==", path));
+  assert.throws(() => saveEvidence("frame", "data:text/plain;base64,YQ==", path));
   assert.equal(readFileSync(path, "utf-8"), "b");
 });

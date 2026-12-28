@@ -61,9 +61,7 @@ export const readBaseline = (storage: Storage, id: string, selected: Selection) 
   let data: unknown;
 
   try {
-    const legacy = raw.startsWith("data:");
-    const json: unknown = JSON.parse(legacy ? (storage.getItem(`${id}-report`) ?? "null") : raw);
-    data = legacy ? { image: raw, report: json } : json;
+    data = JSON.parse(raw);
   } catch (error) {
     throw new Error(invalid.message, { cause: error });
   }
@@ -135,8 +133,8 @@ export const captureTools = (adapter: Adapter, lab: Controller) => {
   const onionSkin = async () => {
     const { duration, time, playing } = lab.state();
 
-    if (duration === null) {
-      throw new Error("Choose a clip");
+    if (duration === null || duration === 0) {
+      throw new Error("Choose a clip that moves");
     }
 
     const ctx = surface(canvas.width, canvas.height);
