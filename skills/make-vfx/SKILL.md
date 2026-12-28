@@ -171,7 +171,9 @@ an abilities smoke test that casts every kit and asserts the fx event fired.
 
 ## Verify
 
-Contact-sheet harness: a showcase scene behind `?viewer=1` exposes
+For games using Animation Lab, open `?viewer=1&ui=0` with `vg playtest open` and wait for `window.__ANIMATION_LAB__`. Discover IDs with `vg animation describe --json`. Record a fresh cast with `vg animation record mage cast-R --seconds 3 --output meteor.webm` (Battle Arena). Compare telegraph, contact and decay at gameplay scale against the same background. For seekable replays, use `vg animation frame <character> <clip> --at 0.22 --output impact.png`. See the animation-lab skill for matched baseline sheets.
+
+For a custom Phaser harness, a showcase scene behind `?viewer=1` can expose
 `window.__game`; `select(i)` + `demoCast('Q')`, then
 `game.renderer.snapshotArea(x, y, w, h, cb)` at +60/220/450/900 ms → one
 contact sheet per kit. Half-res sheets lose thin beams — check full-res

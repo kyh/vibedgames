@@ -237,6 +237,7 @@ export const CAPABILITIES: Capabilities = {
 
 /** Commands that never reach the server for their work, so no tool can do it; a group covers its subcommands. */
 export const LOCAL_COMMANDS: CommandReasons = {
+  animation: "drives the local Animation Lab browser session and saves evidence on this machine",
   "asset tilemap-editor": "an editor in this machine's browser, saving to the project's files",
   "check net": "needs the multiplayer server, which a sealed container cannot reach",
   completions: "prints a completion script for this machine's shell",

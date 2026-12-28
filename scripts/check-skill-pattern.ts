@@ -29,6 +29,7 @@ const VERBS = new Set([
   "snap",
   "teach",
   "tell",
+  "test",
   "tune",
   "use",
 ]);

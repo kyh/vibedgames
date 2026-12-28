@@ -1,4 +1,4 @@
-import type Phaser from "phaser";
+import { createAnimationLab } from "@vibedgames/animation-lab";
 import { Scene } from "phaser";
 
 import { CREEPS, SIM_DT, enemyOf } from "../data/config.ts";
@@ -12,7 +12,7 @@ import { dist } from "../sim/math.ts";
 import { N_BOSS, N_LARGE, N_SMALL, baseUnit, issueOrder, spawnHero, step } from "../sim/world.ts";
 import type { Unit, World } from "../sim/types.ts";
 import { nextId } from "../sim/types.ts";
-import { FONT } from "../render/font.ts";
+
 import { WorldView } from "../render/view.ts";
 import { buildGalleryNav } from "./gallery-nav.ts";
 
@@ -69,11 +69,6 @@ const stageStats = (e: Extract<Entry, { type: "creep" | "neutral" }>) => {
   return N_SMALL;
 };
 
-const GROUP_LABEL = { creep: "CREEPS", hero: "HEROES", neutral: "NEUTRALS" } satisfies Record<
-  Entry["type"],
-  string
->;
-
 const heroInfo = (def: HeroDef) => {
   const s = (k: keyof HeroStats) => Math.round(def.base[k]);
 
@@ -86,7 +81,7 @@ const heroInfo = (def: HeroDef) => {
 
   for (const k of ABILITY_KEYS) {
     const a = def.abilities[k];
-    lines.push(`[${k}] ${a.name}`, a.desc);
+    lines.push(`[${k}] ${a.name}`, a.desc, "");
   }
 
   return lines.join("\n");
@@ -127,12 +122,9 @@ export class ShowcaseScene extends Scene {
   private mode: "idle" | "walk" | "attack" = "idle";
   private busyUntil = 0;
   private deathAt = 0;
-  private listButtons: { idx: number; box: Phaser.GameObjects.Rectangle }[] = [];
-  private actionBar: Phaser.GameObjects.GameObject[] = [];
-  private info!: Phaser.GameObjects.Text;
-  private infoName!: Phaser.GameObjects.Text;
-  private factionLabel!: Phaser.GameObjects.Text;
-
+  private lab?: ReturnType<typeof createAnimationLab>;
+  private elapsed = 0;
+  private action = "idle";
   constructor() {
     super("Showcase");
   }
@@ -143,18 +135,70 @@ export class ShowcaseScene extends Scene {
     this.mode = "idle";
     this.busyUntil = 0;
     this.deathAt = 0;
-    this.listButtons = [];
-    this.actionBar = [];
-
     this.cameras.main.centerOn(STAGE.x + DUMMY_DX / 2, STAGE.y);
-    this.cameras.main.setZoom(1);
+    this.cameras.main.setZoom(1.2);
 
     this.view = new WorldView(this);
 
-    this.buildChrome();
-    this.buildList();
-    this.select(0);
+    buildGalleryNav(this, "viewer");
+    this.lab = createAnimationLab({
+      title: "Eldermoor",
+      onEscape: () => {
+        this.scene.start("Menu");
+      },
+      canvas: this.view.canvas,
+      hideOverlays: () => {
+        this.view.hideLabels();
+        this.cameras.main.setVisible(false);
+      },
+      afterRender: (draw) => {
+        this.events.once("postupdate", draw);
+      },
+      controls: {
+        "Switch faction": () => {
+          this.faction = enemyOf(this.faction);
+          this.run(this.index, this.action);
+        },
+      },
+      info: () => this.describe(),
+      characters: ENTRIES.map((e, index) => ({
+        id: e.type === "hero" ? e.id : e.label,
+        label: e.label,
+        clips: () => {
+          const actions = ["idle", "walk", "attack", "death"].map((id) => ({
+            id,
+            start: () => {
+              this.run(index, id);
+            },
+          }));
 
+          if (e.type !== "hero") {
+            return actions;
+          }
+
+          const def = HERO_BY_ID[e.id] ?? DEFAULT_HERO;
+
+          return [
+            ...actions,
+            ...ABILITY_KEYS.flatMap((key) =>
+              def.abilities[key].targeting === "passive"
+                ? []
+                : [
+                    {
+                      id: key,
+                      key,
+                      label: def.abilities[key].name,
+                      start: () => {
+                        this.run(index, key);
+                      },
+                    },
+                  ],
+            ),
+          ];
+        },
+      })),
+    });
+    this.events.once("shutdown", () => this.lab?.dispose());
     const veil = document.querySelector("#veil");
 
     if (veil) {
@@ -235,9 +279,53 @@ export class ShowcaseScene extends Scene {
 
     this.view.playerHeroId = this.subject.id;
     this.view.playerTeam = this.faction;
-    this.refreshInfo();
-    this.buildActionBar();
-    this.highlightList();
+  }
+
+  private run(index: number, id: string) {
+    this.action = id;
+    this.select(index);
+
+    if (id === "idle") {
+      this.demoIdle();
+    }
+
+    if (id === "walk") {
+      this.demoWalk();
+    }
+
+    if (id === "attack") {
+      this.demoAttack();
+    }
+
+    if (id === "death") {
+      this.demoDeath();
+    }
+
+    const ability = ABILITY_KEYS.find((k) => k === id);
+
+    if (ability) {
+      this.demoCast(ability);
+    }
+  }
+
+  private describe() {
+    const e = ENTRIES[this.index];
+    const u = this.subject;
+
+    if (e?.type === "hero") {
+      const def = HERO_BY_ID[e.id] ?? DEFAULT_HERO;
+
+      return [this.faction, def.title, heroInfo(def)].join("\n");
+    }
+
+    return u
+      ? [
+          this.faction,
+          e?.label,
+          `HP ${Math.round(u.maxHp)}   DMG ${Math.round(u.baseDamage)}   ARMOR ${u.armor}`,
+          `range ${u.attackRange}   move ${Math.round(u.moveSpeedBase)}`,
+        ].join("\n")
+      : "";
   }
 
   private demoIdle() {
@@ -265,7 +353,7 @@ export class ShowcaseScene extends Scene {
       dealDamage(this.world, null, this.subject, 1e9, "pure", {});
     }
 
-    this.deathAt = this.time.now + 2200;
+    this.deathAt = this.elapsed + 2200;
   }
   private demoCast(key: AbilityKey) {
     const sub = this.subject;
@@ -281,7 +369,7 @@ export class ShowcaseScene extends Scene {
     }
 
     this.mode = "idle";
-    this.busyUntil = this.time.now + 1500;
+    this.busyUntil = this.elapsed + 1500;
     sub.hero.abilities[key].readyAt = 0;
 
     if (def.targeting === "unit") {
@@ -300,9 +388,10 @@ export class ShowcaseScene extends Scene {
   }
 
   override update(_t: number, deltaMs: number) {
-    const dt = Math.min(0.05, deltaMs / 1000);
+    const dt = this.lab?.tick(Math.min(0.05, deltaMs / 1000)) ?? 0;
+    this.elapsed += dt * 1000;
 
-    if (this.deathAt && this.time.now >= this.deathAt) {
+    if (this.deathAt && this.elapsed >= this.deathAt) {
       this.deathAt = 0;
       this.select(this.index);
 
@@ -330,7 +419,7 @@ export class ShowcaseScene extends Scene {
       steps += 1;
     }
 
-    if (sub?.alive === true && this.mode === "idle" && this.time.now >= this.busyUntil) {
+    if (sub?.alive === true && this.mode === "idle" && this.elapsed >= this.busyUntil) {
       if (sub.order.type !== "hold") {
         sub.order = { type: "hold" };
       }
@@ -349,243 +438,5 @@ export class ShowcaseScene extends Scene {
     }
 
     this.view.sync(this.world, dt);
-  }
-
-  private buildChrome() {
-    const W = this.scale.width;
-    buildGalleryNav(this, "viewer");
-    this.add
-      .text(W / 2, 64, "ELDERMOOR — UI", {
-        color: "#f4eee0",
-        fontFamily: FONT,
-        fontSize: "20px",
-        stroke: "#1e2a3a",
-        strokeThickness: 4,
-      })
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(1000);
-
-    this.factionLabel = this.add
-      .text(W - 16, 20, "", { color: "#cfe8ff", fontFamily: FONT, fontSize: "15px" })
-      .setOrigin(1, 0)
-      .setScrollFactor(0)
-      .setDepth(1000)
-      .setInteractive({ useHandCursor: true });
-    this.factionLabel.on("pointerdown", () => {
-      this.faction = this.faction === "radiant" ? "dire" : "radiant";
-      this.select(this.index);
-    });
-
-    this.infoName = this.add
-      .text(W - 16, 58, "", {
-        align: "right",
-        color: "#fff3c4",
-        fontFamily: FONT,
-        fontSize: "20px",
-        stroke: "#27343c",
-        strokeThickness: 4,
-      })
-      .setOrigin(1, 0)
-      .setScrollFactor(0)
-      .setDepth(1000);
-    this.info = this.add
-      .text(W - 16, 92, "", {
-        align: "right",
-        color: "#e8eef2",
-        fontFamily: FONT,
-        fontSize: "13px",
-        lineSpacing: 4,
-        stroke: "#1a242c",
-        strokeThickness: 2,
-      })
-      .setOrigin(1, 0)
-      .setScrollFactor(0)
-      .setDepth(1000);
-
-    this.input.keyboard?.on("keydown-ESC", () => this.scene.start("Menu"));
-    this.add
-      .text(16, this.scale.height - 22, "Esc → menu", {
-        color: "#9fb0bd",
-        fontFamily: FONT,
-        fontSize: "12px",
-      })
-      .setScrollFactor(0)
-      .setDepth(1000);
-  }
-
-  private buildList() {
-    let y = 56;
-    let group = "";
-
-    for (let i = 0; i < ENTRIES.length; i += 1) {
-      const e = ENTRIES[i];
-
-      if (!e) {
-        continue;
-      }
-
-      const g = GROUP_LABEL[e.type];
-
-      if (g !== group) {
-        group = g;
-        this.add
-          .text(16, y, g, { color: "#8fa6b4", fontFamily: FONT, fontSize: "12px" })
-          .setScrollFactor(0)
-          .setDepth(1000);
-        y += 20;
-      }
-
-      const box = this.add
-        .rectangle(16, y, 196, 24, 0x12_20_2a, 0.85)
-        .setOrigin(0, 0)
-        .setStrokeStyle(1, 0x33_50_5f)
-        .setScrollFactor(0)
-        .setDepth(1000)
-        .setInteractive({ useHandCursor: true });
-
-      this.add
-        .text(26, y + 5, e.label, { color: "#dbe7ee", fontFamily: FONT, fontSize: "13px" })
-        .setScrollFactor(0)
-        .setDepth(1001);
-      const idx = i;
-      box.on("pointerdown", () => {
-        this.select(idx);
-      });
-      this.listButtons.push({ box, idx });
-      y += 28;
-    }
-  }
-
-  private highlightList() {
-    for (const b of this.listButtons) {
-      b.box.setStrokeStyle(
-        b.idx === this.index ? 3 : 1,
-        b.idx === this.index ? 0xff_e1_4a : 0x33_50_5f,
-      );
-    }
-  }
-
-  private buildActionBar() {
-    for (const o of this.actionBar) {
-      o.destroy();
-    }
-
-    this.actionBar = [];
-    const e = ENTRIES[this.index];
-
-    if (!e) {
-      return;
-    }
-
-    const labels: { t: string; fn: () => void; hot?: boolean }[] = [
-      {
-        fn: () => {
-          this.demoIdle();
-        },
-        t: "Idle",
-      },
-      {
-        fn: () => {
-          this.demoWalk();
-        },
-        t: "Walk",
-      },
-      {
-        fn: () => {
-          this.demoAttack();
-        },
-        t: "Attack",
-      },
-    ];
-
-    if (e.type === "hero") {
-      const def = HERO_BY_ID[e.id] ?? DEFAULT_HERO;
-
-      for (const k of ABILITY_KEYS) {
-        const ab = def.abilities[k];
-
-        if (ab.targeting === "passive") {
-          continue;
-        }
-
-        labels.push({
-          fn: () => {
-            this.demoCast(k);
-          },
-          hot: true,
-          t: `${k} · ${ab.name}`,
-        });
-      }
-    }
-
-    labels.push({
-      fn: () => {
-        this.demoDeath();
-      },
-      t: "Death",
-    });
-
-    const W = this.scale.width;
-    const barY = this.scale.height - 54;
-    let x = Math.max(220, (W - labels.length * 132) / 2);
-
-    for (const l of labels) {
-      const w = l.t.length > 10 ? 150 : 96;
-
-      const box = this.add
-        .rectangle(x, barY, w, 36, l.hot === true ? 0x3a_2a_14 : 0x14_20_28, 0.92)
-        .setOrigin(0, 0.5)
-        .setStrokeStyle(2, l.hot === true ? 0xc9_94_1e : 0x3f_64_75)
-        .setScrollFactor(0)
-        .setDepth(1000)
-        .setInteractive({ useHandCursor: true });
-
-      const txt = this.add
-        .text(x + w / 2, barY, l.t, {
-          color: l.hot === true ? "#ffe6a3" : "#dbe7ee",
-          fontFamily: FONT,
-          fontSize: "13px",
-        })
-        .setOrigin(0.5)
-        .setScrollFactor(0)
-        .setDepth(1001);
-
-      box.on("pointerover", () => box.setFillStyle(l.hot === true ? 0x5a_3f_1e : 0x1d_2f_3a, 1));
-      box.on("pointerout", () => box.setFillStyle(l.hot === true ? 0x3a_2a_14 : 0x14_20_28, 0.92));
-      box.on("pointerdown", l.fn);
-      this.actionBar.push(box, txt);
-      x += w + 10;
-    }
-  }
-
-  private refreshInfo() {
-    const e = ENTRIES[this.index];
-
-    if (!e) {
-      return;
-    }
-
-    this.factionLabel.setText(
-      `Faction: ${this.faction === "radiant" ? "Radiant ☀" : "Dire 🌙"}  (click)`,
-    );
-
-    if (e.type === "hero") {
-      const def = HERO_BY_ID[e.id] ?? DEFAULT_HERO;
-      this.infoName.setText(`${def.name} — ${def.title}`);
-      this.info.setText(heroInfo(def));
-    } else {
-      const u = this.subject;
-      this.infoName.setText(e.label);
-      this.info.setText(
-        u
-          ? [
-              e.type === "neutral" ? "Neutral monster" : "Lane creep",
-              `HP ${Math.round(u.maxHp)}   DMG ${Math.round(u.baseDamage)}   ARMOR ${u.armor}`,
-              `range ${u.attackRange}   move ${Math.round(u.moveSpeedBase)}`,
-            ].join("\n")
-          : "",
-      );
-    }
   }
 }

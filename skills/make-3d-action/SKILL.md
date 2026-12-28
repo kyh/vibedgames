@@ -5,6 +5,8 @@ description: "Make a 3D action game hold up: enemies and bots that reach, recove
 
 # Make a 3D action game hold up
 
+Use the `test-animation` skill to inspect character clips, test movement and compare revisions in the game.
+
 For custom meshes and animation checks, use the `use-blender` skill and inspect poses with `blender_look` before GLB export.
 
 The `use-threejs` skill owns the engine (controllers, physics engines, GLTF

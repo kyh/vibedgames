@@ -5,6 +5,8 @@ description: "Drive a real browser against a game with `vg playtest`: smoke chec
 
 # Playtest a game
 
+Use the `test-animation` skill to inspect character clips, test movement and compare revisions in the game.
+
 A build that compiles proves nothing. A game that renders proves almost nothing. **Playtesting proves it plays** — that the loop runs, input moves the player, the objective is reachable, and nothing throws along the way.
 
 ## The tool: `vg playtest`
