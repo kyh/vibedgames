@@ -1244,7 +1244,7 @@ export class Fx {
         this.shockwave(e.x, e.y, 0xff_f0_c0, e.radius, 0.55);
         this.crack(e.x, e.y, Math.random() * Math.PI, e.radius, e.radius, 0xff_80_40, 3);
         this.telegraphs.spawnResidue(e.x, e.y, e.radius * 0.8, 0x1a_0f_0a, 4);
-        this.blaze(e.x, e.y, e.radius * 0.7, 9, 1.5, 1300);
+        this.blaze(e.x, e.y, e.radius * 0.55, 6, 1.05, 420);
 
         break;
       }
@@ -1369,7 +1369,7 @@ export class Fx {
 
   private notifyFx(e: FxOf<"notify">) {
     if (e.kind === "matchend") {
-      this.slowMo = Math.max(this.slowMo, 1.2);
+      this.clearStage();
     } else {
       this.toasts.push({ kind: e.kind, text: e.text });
 
@@ -1524,7 +1524,7 @@ export class Fx {
 
       case "W": {
         this.implode(x, y, 0xff_d2_6a, 2, 10, 0.26);
-        this.swirls.rise(x, y, 0x5c_f0_a8, 3, 1.1, 0.8);
+        this.swirls.rise(x, y, 0xff_ec_c0, 3, 1.1, 0.8);
         this.plantArrows(x, y);
         break;
       }
@@ -3488,20 +3488,24 @@ export class Fx {
   /** An accepted rematch owns a fresh presentation clock, while the loaded
    * materials, fixed pools and audio context remain reusable. */
   resetMatch() {
-    this.delayed.length = 0;
     this.localHits.length = 0;
     this.toasts.length = 0;
     this.feed.length = 0;
-    this.zoneAnim.clear();
-    this.zoneSweepAt = 0;
     this.nowMs = 0;
-    this.clock = 0;
-    this.slowMo = 0;
-    this.hardFreeze = 0;
     this.hitsThisFrame = 0;
     this.bestStreak = 0;
     this.heavyThisFrame = false;
     this.lastDeath = null;
+    this.clearStage();
+    this.clock = 0;
+  }
+
+  private clearStage() {
+    this.delayed.length = 0;
+    this.zoneAnim.clear();
+    this.zoneSweepAt = 0;
+    this.slowMo = 0;
+    this.hardFreeze = 0;
     this.numbers.clear();
     this.pools.clear();
     this.chunks.clear();

@@ -120,7 +120,7 @@ export const awardKill = (w: World, killerId: string | null, victim: Unit, kille
   const killer = killerId !== null && killerId !== "" ? findByOwner(w, killerId) : null;
 
   if (killer && killer !== victim && killer.team !== victim.team) {
-    killer.kills += 1;
+    killer.kills += w.decided ? 0 : 1;
     killer.killStreak += 1;
 
     if (!killer.isBot) {

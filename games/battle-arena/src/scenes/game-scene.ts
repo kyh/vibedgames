@@ -457,9 +457,10 @@ export class GameScene {
       this.fx.lastDeath = null;
     }
 
+    const ended = this.world.phase === "ended";
     this.worldView.trailsMs = 0;
 
-    if (this.amHost) {
+    if (this.amHost && !ended) {
       const alpha = this.net ? this.hostNet.alpha : this.acc / SIM_DT;
       this.blend.draw(this.world, alpha);
       this.worldView.trailsMs = (1 - Math.min(1, alpha)) * SIM_DT * 1000;
@@ -468,13 +469,22 @@ export class GameScene {
     this.countTakedowns();
     this.fx.update(this.world, frameDt);
     const rdt = frameDt * this.fx.scaleNow();
+    this.worldView.victorId = (ended ? (this.victor() ?? me)?.id : null) ?? "";
+
+    if (ended) {
+      this.showHud(me, frameDt);
+    }
+
     this.worldView.sync(this.world, rdt);
     this.frameWorld(me, rdt, frameDt);
     this.view.camera.updateMatrixWorld();
     this.aimStop.update(this.world, this.localUnit(), this.view.camera, rdt);
     this.statusEl.textContent = this.statusLine(me);
 
-    this.showHud(me, frameDt);
+    if (!ended) {
+      this.showHud(me, frameDt);
+    }
+
     this.fx.drawNumbers();
     this.hints.update(this.world, me);
     this.driveIntro();
@@ -520,10 +530,8 @@ export class GameScene {
     const cy = star?.y ?? 0;
 
     if (this.world.phase === "ended" && star) {
-      this.worldView.victorId = star.id;
       this.view.salute({ card: this.hud.endCard(), dt: frameDt, me, star });
     } else {
-      this.worldView.victorId = "";
       this.view.follow(
         cx,
         cy,
@@ -1171,12 +1179,10 @@ export class GameScene {
       this.aimInit = true;
     }
 
-    if (this.touch?.active === true) {
-      const look = this.touch.lookVec();
+    const look = this.touch?.lookVec();
 
-      if (look) {
-        this.controls.applyStickLook(look.x, look.y, dt);
-      }
+    if (look) {
+      this.controls.applyStickLook(look.x, look.y, dt);
     }
 
     const yaw = this.controls.aimYaw();
@@ -1185,10 +1191,11 @@ export class GameScene {
   }
 
   private readMove() {
-    if (this.touch?.active === true) {
-      const m = this.touch.moveVec();
+    const attack = this.controls.attackDown() || this.touch?.attackDown() === true;
+    const stick = this.touch?.moveVec();
 
-      return { attack: this.touch.attackDown(), mv: this.rotateToAim(-m.y, m.x) };
+    if (stick && Math.hypot(stick.x, stick.y) > 0) {
+      return { attack, mv: this.rotateToAim(-stick.y, stick.x) };
     }
 
     const { fwd, strafe } = this.controls.moveAxes();
@@ -1200,7 +1207,7 @@ export class GameScene {
       mv.y /= l;
     }
 
-    return { attack: this.controls.attackDown(), mv };
+    return { attack, mv };
   }
 
   private dispatchCast(host: boolean, me: Unit, key: AbilityKey, dir: Vec2, point: Vec2) {

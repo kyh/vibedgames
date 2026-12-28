@@ -84,13 +84,13 @@ body:has(#hud.ba-ended) #ba-touch{display:none!important}
 .ba-abil-gap{width:8px;flex:0 0 auto}
 .ba-abil .ba-ic,.ba-abil .ba-cd{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:13px}
 .ba-abil.util .ba-ic,.ba-abil.util .ba-cd{border-radius:10px}
-.ba-abil.oncd .ba-ic{filter:saturate(.35) brightness(.7)}
+.ba-abil.oncd .ba-ic{filter:saturate(.6) brightness(.88)}
 .ba-abil.locked .ba-ic{filter:grayscale(1) brightness(.5)}
 .ba-abil.locked{border-color:#c9b99b}
-.ba-abil.blocked .ba-ic{filter:saturate(.15) brightness(.5)}
+.ba-abil.blocked .ba-ic{filter:saturate(.3) brightness(.68)}
 .ba-abil.blocked .ba-cdtext,.ba-abil.queued .ba-cdtext{font:900 11px/1.1 var(--ba-body);white-space:pre-line;text-align:center;-webkit-text-stroke-width:3px}
 .ba-abil.queued{border-color:var(--ba-gold)}
-.ba-cd{background:conic-gradient(rgba(40,22,10,.74) calc(var(--cd,0)*1%),transparent 0)}
+.ba-cd{background:conic-gradient(rgba(40,22,10,.5) calc(var(--cd,0)*1%),transparent 0)}
 .ba-key{position:absolute;z-index:1;top:-11px;left:-9px;min-width:22px;padding:1px 4px 2px;text-align:center;border-radius:9px;background:#fff;color:var(--ba-ink);font:400 13px/17px var(--ba-display);box-shadow:0 2px 0 rgba(53,32,15,.6)}
 .ba-abil.util .ba-key{font:900 13px/17px system-ui,sans-serif}
 .ba-cdtext{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:400 22px var(--ba-display);color:#fff;-webkit-text-stroke:5px var(--ba-bark-deep);paint-order:stroke fill}
@@ -302,6 +302,13 @@ body:has(#ba-respawn:not([hidden])) #ba-toasts{visibility:hidden}
 #ba-abilities{display:grid;grid-template-columns:repeat(3,56px);align-items:end}
 #ba-abilities .ba-abil-gap{display:none}
 }
+@media (max-height:500px) and (min-width:521px) and (max-width:700px){
+#ba-end{column-gap:10px;padding-inline:8px}
+.ba-st{grid-template-columns:14px 24px minmax(0,1fr) 34px 42px 44px;gap:4px;font-size:12px}
+.ba-st.head em,.ba-st.head i{font-size:9px;letter-spacing:0}
+.ba-end-btns{gap:8px}
+.ba-end-btns .ba-btn{padding:10px;font-size:13px}
+}
 @media (prefers-reduced-motion:reduce){
 .ba-kill,.ba-toast,.ba-rtitle,.ba-end-title,.ba-end-best.nb,.ba-abil.ready,#ba-intro.pop,#ba-cc.show,#ba-objective .live{animation:none}
 }
@@ -328,7 +335,13 @@ body.ba-touch-on #ba-vitals{width:122px}
 .ba-st{grid-template-columns:14px 24px minmax(0,1fr) 32px 36px 38px;gap:4px;font-size:12px}
 .ba-end-btns .ba-btn{padding:10px;font-size:13px}
 }
+@media (max-width:389px){
+#ba-toasts{top:calc(178px + env(safe-area-inset-top));width:max-content;max-width:92vw}
+body.ba-touch-on #ba-hint{top:calc(228px + env(safe-area-inset-top))}
+}
 @media (max-width:339px){
+body.ba-touch-on .ba-item-chip{width:26px;height:26px}
+#ba-items{gap:2px}
 body.ba-touch-on #ba-vitals{width:102px}
 body.ba-touch-on #ba-hptext{padding-left:12px;font-size:10px}
 body.ba-touch-on #ba-hint{left:auto;right:8px;transform:none;max-width:200px}

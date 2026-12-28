@@ -949,18 +949,17 @@ const checkWin = (w: World) => {
     return;
   }
 
-  const heroes = [...w.units.values()].filter((u) => u.kind === "hero");
-  const first = heroes.find((u) => u.kills >= w.killGoal);
+  const ranked = standings(w);
+  const [first] = ranked;
 
-  if (first) {
+  if (first && first.kills >= w.killGoal) {
     w.decided = { at: w.now, name: first.name, team: first.team };
 
     return;
   }
 
   if (w.gameTime >= w.matchTime) {
-    const sorted = [...heroes].toSorted((a, b) => b.kills - a.kills);
-    const [top, second] = sorted;
+    const [top, second] = ranked;
 
     if (!top) {
       return;

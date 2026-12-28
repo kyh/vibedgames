@@ -89,8 +89,18 @@ const SHADE = 0.88;
 const SHADE_EASE = 14;
 const BIG_FLASH = 0.7;
 const BODY_FLASH = 1;
+const HEX_PUFF = 0xc9_9a_f0;
+const HEX_IN_MS = 170;
+const HEX_OUT_MS = 300;
+const HEX_SWAP = 0.4;
 const CORPSE_MS = 620;
 const CORPSE_SHRINK_MS = 220;
+
+const popIn = (t: number) => {
+  const left = 1 - Math.min(1, Math.max(0, t));
+
+  return Math.max(0.001, 1 - 2.4 * left ** 3 + 1.4 * left ** 2);
+};
 
 const jumpPhaseAt: (remain: number, elapsed: number) => "land" | "start" | "idle" = (
   remain,
@@ -298,6 +308,8 @@ export class UnitView {
   private mushroom: THREE.Object3D | null = null;
   private mushScale = 1;
   private hexShown = false;
+  private morph = 0;
+  private posed = false;
 
   private measured: BodyBulk | null = null;
 
@@ -423,7 +435,7 @@ export class UnitView {
 
     const groundY = terrainHeight(u.x, u.y);
     this.heading = (over ? Math.atan2(u.aimX, u.aimY) : this.headingOf(u, now, fx)) + MODEL_YAW;
-    this.place(u, dt, respawned || jumped, hopY, groundY);
+    this.place(u, dt, respawned || jumped || (over && !this.posed), hopY, groundY);
     this.pose.rotation.x = this.blow ? leanFor(now, this.blow.from, this.blow.hit) : 0;
     this.wasAlive = u.alive;
 
@@ -434,15 +446,21 @@ export class UnitView {
     }
 
     this.revive();
-    this.playSpawnClips(u, now, fx, respawned);
-    this.updateHex(u, now);
+    this.playSpawnClips(u, now, fx, respawned && !over);
+    this.updateHex(u, now, dt, fx);
 
     this.playEventOneShots(u, now, fx);
     this.breakCast(u, now, fx);
 
     if (over) {
       this.standDown();
+
+      if (!this.posed) {
+        this.char.play(locomotion(u, this.def.twoHanded ?? false), { fade: 0 });
+      }
     }
+
+    this.posed = over;
 
     this.driveSwing(now, dt);
     this.playHitFlinch(u, now, spinning, respawned || jumped);
@@ -575,8 +593,14 @@ export class UnitView {
     this.recoilX = 0;
     this.pose.position.set(0, 0, 0);
 
-    if (this.hexShown) {
+    if (this.hexShown || this.morph > 0) {
       this.setHex(false);
+      this.morph = 0;
+      this.char.root.visible = true;
+
+      if (this.mushroom) {
+        this.mushroom.visible = false;
+      }
     }
 
     if (!this.deadShown) {
@@ -645,19 +669,26 @@ export class UnitView {
     }
   }
 
-  private updateHex(u: Unit, now: number) {
+  private updateHex(u: Unit, now: number, dt: number, fx: Fx | null) {
     const hexed = u.statuses.some((st) => st.kind === "hex");
 
     if (hexed !== this.hexShown) {
       this.setHex(hexed);
+      fx?.poof(u.x, 0.7, u.y, 7, { color: HEX_PUFF, size: 1.15, speed: 2.6 });
     }
 
-    if (this.mushroom && this.hexShown) {
+    const step = (dt * 1000) / (hexed ? HEX_IN_MS : HEX_OUT_MS);
+    this.morph = Math.min(1, Math.max(0, this.morph + (hexed ? step : -step)));
+    this.char.root.visible = this.morph < HEX_SWAP;
+
+    if (this.mushroom) {
+      const grown = popIn((this.morph - HEX_SWAP) / (1 - HEX_SWAP));
       const b = Math.sin(now * 0.009);
+      this.mushroom.visible = this.morph >= HEX_SWAP;
       this.mushroom.scale.set(
-        this.mushScale * (1 - 0.07 * b),
-        this.mushScale * (1 + 0.12 * b),
-        this.mushScale * (1 - 0.07 * b),
+        grown * this.mushScale * (1 - 0.07 * b),
+        grown * this.mushScale * (1 + 0.12 * b),
+        grown * this.mushScale * (1 - 0.07 * b),
       );
       this.mushroom.position.y = Math.max(0, b) * 0.14;
     }
@@ -890,7 +921,7 @@ export class UnitView {
 
     this.prevHop = hopY;
     this.squash *= Math.max(0, 1 - 9 * dt);
-    const bs = this.baseScale;
+    const bs = this.baseScale * popIn(1 - this.morph / HEX_SWAP);
     this.char.root.scale.set(
       bs * (1 + 0.12 * this.squash),
       bs * (1 - 0.18 * this.squash),
@@ -991,12 +1022,6 @@ export class UnitView {
         showThrough(inst);
       }
     }
-
-    if (this.mushroom) {
-      this.mushroom.visible = on;
-    }
-
-    this.char.root.visible = !on;
   }
 
   private drawSwipe(u: Unit, now: number, fx: Fx | null) {
