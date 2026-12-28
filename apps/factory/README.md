@@ -219,7 +219,7 @@ published skills, and the `vg` CLI available:
 | Phase      | Subagent                  | Does                                                                  |
 | ---------- | ------------------------- | --------------------------------------------------------------------- |
 | `concept`  | 💡 Creative director      | Compares directions and captures references for the preview           |
-| `spec`     | 🧭 Gameplay designer      | Defines the loop and testable targets in `spec.md`                    |
+| `spec`     | 🧭 Gameplay designer      | Writes the design document, milestones and proofs in `spec.md`        |
 | `visual`   | 🎥 Visual director        | Specifies framing, motion, UI and asset requirements in `visual.md`   |
 | `scaffold` | 🛠️ Engineer               | `vg new` the engine (phaser/threejs) + install                        |
 | `assets`   | 🎨 Artist                 | `vg generate` the first art set (sprites, VFX, bg)                    |

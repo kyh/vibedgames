@@ -66,6 +66,7 @@ No shell (ChatGPT, claude.ai)? Use the MCP server at \`${url}/mcp\` instead: the
 - [Discover](${url}/discover): games already shipped on the platform, playable in the browser.
 - [Multiplayer package](https://www.npmjs.com/package/@vibedgames/multiplayer): the npm package a game imports for shared state.
 - [Gamepad package](https://www.npmjs.com/package/@vibedgames/gamepad): on-screen and physical controller input.
+- [Animation Lab package](https://www.npmjs.com/package/@vibedgames/animation-lab): a viewer page that plays, checks and captures a game's animation clips, driven by \`vg animation\`.
 - [CLI package](${siteConfig.npm}): the \`vg\` binary on npm.
 - [Sitemap](${url}/sitemap.xml): every crawlable page on the web host.
 `;

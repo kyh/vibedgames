@@ -243,3 +243,56 @@ test("sweep samples each actual clip even if catalog IDs collide", () => {
   );
   assert.equal(lab.current().clip, initial);
 });
+
+test("the sweep reports a broken clip and a held pose, then checks the rest", () => {
+  const pose = { rotations: { arm: [0, 0, 0, 1] as const } };
+
+  const clips = [
+    { id: "t-pose", duration: 0, seek: () => pose },
+    { id: "negative", duration: -1, seek: () => pose },
+    {
+      id: "throws",
+      duration: 1,
+      seek: () => {
+        throw new Error("Missing bone");
+      },
+    },
+    { id: "idle", duration: 1, seek: () => pose },
+  ];
+
+  const lab = createController({ characters: [{ id: "hero", clips: () => clips }] });
+  lab.tick(0.5);
+  assert.equal(lab.state().time, 0);
+
+  const results = lab
+    .testAll()
+    .map((r) => [r.clip, r.findings?.[0]?.check, r.findings?.[0]?.status, r.findings?.[0]?.detail]);
+
+  assert.deepEqual(results.slice(0, 3), [
+    ["t-pose", "held-pose", "unavailable", "A single pose. No motion to check."],
+    ["negative", "clip-error", "fail", "Invalid duration"],
+    ["throws", "clip-error", "fail", "Missing bone"],
+  ]);
+  assert.deepEqual(
+    lab.testAll()[3]?.findings?.filter((f) => f.status === "fail"),
+    [],
+  );
+  assert.equal(lab.current().clip.id, "t-pose");
+});
+
+const turning = (degrees: (phase: number) => number, count = 120) =>
+  Array.from({ length: count + 1 }, (_, i) => {
+    const half = (degrees(i / count) * Math.PI) / 360;
+
+    return { rotations: { knee: [Math.sin(half), 0, 0, Math.cos(half)] as const } };
+  }) satisfies Pose[];
+
+const seam = (poses: Pose[], profile = {}) =>
+  analyzePoses(poses, 1, { loop: true, ...profile }).find((f) => f.check === "loop-velocity");
+
+test("a seam no sharper than the stride passes, a velocity flip at the seam fails", () => {
+  const stride = turning((t) => 60 * Math.abs(((t * 2 + 0.5) % 1) - 0.5) * 2);
+  assert.equal(seam(stride)?.status, "pass");
+  assert.equal(seam(stride, { seamVelocity: 120 })?.status, "fail");
+  assert.equal(seam(turning((t) => 60 * Math.sin(Math.PI * t)))?.status, "fail");
+});

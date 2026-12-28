@@ -1071,6 +1071,11 @@ export class UnitView {
     return this.def.id === "frostgolem";
   }
 
+  show(visible: boolean) {
+    this.group.visible = visible;
+    this.blob.visible &&= visible;
+  }
+
   dispose(scene: THREE.Scene) {
     scene.remove(this.group);
     scene.remove(this.blob);

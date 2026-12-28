@@ -48,23 +48,23 @@ vg playtest wait --fn '!!window.__ANIMATION_LAB__'
 vg animation describe --json
 vg animation inspect runner run
 vg animation analyze runner run --json
-vg animation capture runner run --output run.jpg
-vg animation frame runner run --at 0.18 --output contact.png
-vg animation record runner attack --seconds 2 --output attack.webm
-vg animation baseline runner run --output original.jpg
-vg animation compare runner run --output candidate.jpg --json
-vg animation test --all
+vg animation capture runner run --out run.jpg
+vg animation frame runner run --at 0.18 --out contact.png
+vg animation record runner attack --seconds 2 --out attack.webm
+vg animation baseline runner run --out original.jpg
+vg animation compare runner run --out candidate.jpg --json
+vg animation test
 ```
 
 Automated browsers reporting WebDriver and `vg animation` commands use a clean stage by default. Add `&ui=0` to start clean before recording in any browser, or `&ui=1` to test the controls. A clean stage leaves saved layouts untouched. Mark diagnostic toggles with `overlay: true` and supply `hideOverlays()` for game-specific HUD layers. Call `lab.prepareCapture()` to switch an existing viewer to a clean stage until reload.
 
-Commands use the current playtest session. The sweep exits 1 for failed checks and lists skipped live scenarios. Review unavailable checks separately. The browser exposes `window.__ANIMATION_LAB__` with `describe`, `list`, `select`, `state`, `play(false)`, `seek(seconds)`, `step(1)`, `setLoop`, `setSpeed`, `view`, `sample`, `analyze(profile)`, `guidance`, `testAll`, `setParameters`, `screenshot`, `record(seconds, { character, clip })`, `onionSkin`, `captureContactSheet(views)`, `baseline(views)` and `compare(views)`. Await captures sequentially. While `busy()` is true, overlapping captures and scene edits reject. Recording with a selection restarts the action after the recorder starts. Without a selection it records current playback. Changing a parameter updates the game via its setter. Persist accepted values in game source.
+Commands use the current playtest session. Each has its own flags in `vg animation <command> --help`. `test` checks every clip, exits 1 for failed checks and lists skipped live scenarios. A clip that throws is reported as a failed `clip-error` and the sweep carries on. Review unavailable checks separately. The browser exposes `window.__ANIMATION_LAB__` with `describe`, `list`, `select`, `state`, `play(false)`, `seek(seconds)`, `step(1)`, `setLoop`, `setSpeed`, `view`, `sample`, `analyze(profile)`, `guidance`, `testAll`, `setParameters`, `screenshot`, `record(seconds, { character, clip })`, `onionSkin`, `captureContactSheet(views)`, `baseline(views)` and `compare(views)`. Await captures sequentially. While `busy()` is true, overlapping captures and scene edits reject. Recording with a selection restarts the action after the recorder starts. Without a selection it records current playback. Changing a parameter updates the game via its setter. Persist accepted values in game source.
 
 ## Supply evidence for skeletal checks
 
 Return a fresh pose from `seek(seconds)` at every time including the exact end before wrapping. Supply local unit quaternions in XYZW order and world joint points in metres, Y up. For in-place locomotion add cumulative world displacement as `travel`. Leave it out for baked world motion. Report signed rig-specific joint angles in degrees as `angles`. Use matching keys in `profile.limits`. A gait declares speed in m/s, cadence in steps/min, stride in metres per two steps and lean in degrees. The speed check validates the declared cadence and stride. Lean is an authoring target.
 
-Set `profile.loop` only for intentional loops. Prefer explicit stance intervals, for example `contacts: { footL: [[0, 0.32]] }` in normalized cycle time. Split intervals at the seam. With only `feet: ["footL"]` the lab estimates contacts near each foot's minimum height. Inspect these estimates before adjusting animation. Default review thresholds are 2 cm horizontal drift, 1440°/s peak joint speed, 3° seam rotation and 120°/s change in seam velocity. Calibrate per movement. Impacts and stylized poses may exceed them deliberately.
+Give a held pose `duration: 0`. It can be shown and captured, and its motion checks report as unavailable. Set `profile.loop` only for intentional loops. Prefer explicit stance intervals, for example `contacts: { footL: [[0, 0.32]] }` in normalized cycle time. Split intervals at the seam. With only `feet: ["footL"]` the lab estimates contacts near each foot's minimum height. Inspect these estimates before adjusting animation. Default review thresholds are 2 cm horizontal drift, 1440°/s peak joint speed, and 3° seam rotation. Seam velocity compares the loop point with the clip itself: it fails when a joint changes speed there by over 120°/s and by over 1.5 times its sharpest change inside the clip. Set `profile.seamVelocity` in °/s for a fixed limit. Calibrate per movement. Impacts and stylized poses may exceed them deliberately.
 
 ## Compare art direction and effects
 
@@ -73,9 +73,9 @@ Use `describe` to discover camera presets, clip kinds and numeric controls. For 
 In Battle Arena, try one change at a time in the same viewer session.
 
 ```sh
-vg animation baseline knight Running_A --views Front,Side --output best.jpg
-vg animation compare knight Running_A --views Front,Side --params '{"Travel speed multiplier":1.05}' --output trial.jpg --json
-vg animation record mage cast-R --seconds 3 --output meteor.webm
+vg animation baseline knight Running_B --views Front,Side --out best.jpg
+vg animation compare knight Running_B --views Front,Side --params '{"Travel speed multiplier":1.05}' --out trial.jpg --json
+vg animation record mage cast-R --seconds 3 --out meteor.webm
 ```
 
 Compare writes `trial.before.jpg` and `trial.jpg` with both reports on stdout. Baselines are keyed by game title, character, clip and ordered view names within the origin. Omitting views uses the current camera. Implement `saveView()` to return a callback that restores manual orbit and zoom after a multi-view sheet. Supply `onEscape()` for a game-specific exit shortcut.
@@ -83,5 +83,5 @@ Compare writes `trial.before.jpg` and `trial.jpg` with both reports on stdout. B
 ## Examples in the repository
 
 - Lunerfall uses `phaserClip` with retimed attack frames, strike markers and reach overlays.
-- Battle Arena uses `threePose` after updating world matrices. Try `?viewer=1&char=knight&clip=Running_A` with Trails, Skeleton and Side. Running clips use the champion's base speed and estimated foot contacts. One stage unit is treated as one metre.
+- Battle Arena uses `threePose` after updating world matrices. Try `?viewer=1&char=knight&clip=Running_B` with Trails, Skeleton and Side. Running clips use the champion's base speed and estimated foot contacts. One stage unit is treated as one metre.
 - MOBA keeps real combat in live scenarios. Use the faction switch and cast spells against the dummy. Review recordings for effects that depend on simulation state.

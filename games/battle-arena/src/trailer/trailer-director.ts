@@ -585,7 +585,7 @@ class Director {
         },
         id: "clash",
         marks: [
-          [knight, 0.4, 21.6, 0, 16],
+          [knight, 0.5, 23.6, 0, 16],
           [bk, -0.2, 16.6, 0, 22],
         ],
         run: () => {
@@ -672,7 +672,7 @@ class Director {
         ],
         duration: 1250,
         film: (k) => {
-          this.frame({ x: 18.4, y: 30.6 }, { az: lerp(-0.9, -1.45, k), dist: 7.6, up: 3.4 });
+          this.frame({ x: 18.4, y: 30.6 }, { az: lerp(-1.2, -1.65, k), dist: 7.6, up: 3.4 });
         },
         id: "nova",
         marks: [
@@ -784,7 +784,7 @@ class Director {
         star: knight,
       }),
       this.shot({
-        duration: 1850,
+        duration: 1350,
         film: () => {
           this.camMode = "follow";
         },
@@ -812,14 +812,8 @@ class Director {
               this.cast(ranger, "Q", witch.x, witch.y);
             },
           ],
-          [
-            1250,
-            () => {
-              this.cast(ranger, "JUMP", ranger.x, ranger.y);
-            },
-          ],
         ],
-        preRoll: 30,
+        preRoll: 50,
         star: ranger,
       }),
       this.shot({
@@ -936,7 +930,7 @@ class Director {
           [
             560,
             () => {
-              this.cast(rogue, "DASH", 1, 25);
+              this.cast(rogue, "Q", bk.x, bk.y);
             },
           ],
         ],
@@ -944,10 +938,10 @@ class Director {
         film: (k) => {
           const e = easeInOut(k * 1.3);
           this.setCam(
-            lerp(1.4, 2.6, e),
+            lerp(1.4, 1.7, e),
             lerp(4.6, 2.9, e),
             lerp(33.5, 30.6, e),
-            lerp(0, 1, e),
+            lerp(0.4, 1, e),
             lerp(3, 1, e),
             lerp(18, 24.6, e),
             48,
@@ -956,7 +950,7 @@ class Director {
         id: "coin",
         marks: [
           [rogue, 6.4, 26.6, 1, 25],
-          [bk, -3.6, 24.6, 1, 25],
+          [bk, -2.5, 24.9, 1, 25],
         ],
         run: () => {
           const goal = { x: 1, y: 25 };
@@ -1046,15 +1040,15 @@ class Director {
         ],
         duration: 1600,
         film: (k) => {
-          this.setCam(lerp(2.4, -1.8, k), lerp(4.8, 4.2, k), 18.6, lerp(0.5, -0.2, k), 3.5, 8, 50);
+          this.setCam(lerp(2.4, -1.8, k), lerp(4.8, 4.2, k), 18.2, lerp(0.5, -0.2, k), 3.5, 8, 50);
         },
         id: "brawl",
         marks: [
-          [knight, -1.3, 11.2, 1.4, 11, 3600],
-          [bk, 1.4, 11, -1.3, 11.2, 3600],
-          [witch, -4.4, 10, 0, 11, 3600],
+          [knight, -1.2, 11.9, 1.4, 11.7, 3600],
+          [bk, 1.4, 11.7, -1.2, 11.9, 3600],
+          [witch, -4.2, 9.6, 0, 11, 3600],
           [rogue, -6.6, 9.6, -4.4, 10, 3600],
-          [ranger, 4.2, 10.4, 6.6, 9.4, 3600],
+          [ranger, 4.2, 9.9, 6.6, 9.2, 3600],
           [mage, 6.8, 9.4, 4.2, 10.4, 3600],
         ],
         preRoll: 22,
@@ -1128,12 +1122,12 @@ class Director {
         ],
         duration: 1900,
         film: (k) => {
-          this.frame(this.middle([knight, bk]), { az: lerp(-0.25, 0.1, k), dist: 6.6, up: 1.5 });
+          this.frame(this.middle([knight, bk]), { az: lerp(0.45, 0.75, k), dist: 7.4, up: 1.7 });
         },
         id: "last-blow",
         marks: [
-          [knight, 5, 10, 9, 7],
-          [bk, 8.8, 7.2, 5, 10, 90],
+          [knight, 3.2, 11.3, 9, 7],
+          [bk, 8.8, 7.2, 3.2, 11.3, 90],
         ],
         rate: (t) => (t > 640 && t < 980 ? 0.4 : 1),
         run: () => {
@@ -1176,8 +1170,8 @@ class Director {
         id: "crown",
         marks: [
           [knight, 0, 11, 0.6, 16],
-          [witch, -1.9, 10.2, -0.8, 16],
-          [ranger, 1.9, 10.2, 1.2, 16],
+          [witch, -2.1, 9.6, -0.8, 16],
+          [ranger, 2.1, 9.8, 1.2, 16],
           [rogue, -3.7, 10.6, -2, 16],
           [mage, 3.7, 10.6, 2.2, 16],
           [bk, -5.4, 10.2, -3, 16],
