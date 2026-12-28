@@ -16,6 +16,7 @@ and playable, and each has its own README with routes, options and controls.
 | [Ancients of Eldermoor](./moba)    | Phaser 4          | online match   | `pnpm dev:moba`           | `moba.vibedgames.com`           |
 | [Pacman](./pacman)                 | Three.js          | shared room    | `pnpm dev:pacman`         | `pacman.vibedgames.com`         |
 | [Pong](./pong)                     | Three.js          | 1v1            | `pnpm dev:pong`           | `pong.vibedgames.com`           |
+| [Riftveil](./riftveil)             | Three.js          | 8p spell arena | `pnpm dev:riftveil`       | `riftveil.vibedgames.com`       |
 | [Starfall](./starfall)             | Phaser 4          | 32p arena      | `pnpm dev:starfall`       | `starfall.vibedgames.com`       |
 | [Strikeforce](./strikeforce)       | Three.js          | DM + PvE       | `pnpm dev:strikeforce`    | `strikeforce.vibedgames.com`    |
 | [Showdown](./showdown)             | Three.js          | 8p royale      | `pnpm dev:showdown`       | `showdown.vibedgames.com`       |
