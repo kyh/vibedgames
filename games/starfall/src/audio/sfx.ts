@@ -37,6 +37,9 @@ const SFX_NAMES = [
   "fire_scatter",
   "arc_zap",
   "hit_spark",
+  "rock_chip",
+  "rock_break",
+  "ore",
   "enemy_death",
   "shield_hit",
   "shield_break",
@@ -57,6 +60,8 @@ const SFX_NAMES = [
   "boss_arrival",
   "boss_phase",
   "boss_defeat",
+  "noise_loud",
+  "noise_heard",
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
@@ -94,6 +99,8 @@ const IMPORTANT = new Set<SfxName>([
   "boss_arrival",
   "boss_phase",
   "boss_defeat",
+  "noise_loud",
+  "noise_heard",
 ]);
 
 const RANK = { important: 2, local: 1, music: 0, routine: 0 } satisfies Record<VoiceRole, number>;
@@ -290,6 +297,14 @@ const RECIPES = {
     durMs: 30,
     render: (t, dur) => 0.3 * square(TAU * 1200 * t) * env(t, dur, 0.001, 3),
   },
+  ore: {
+    durMs: 170,
+    render: (t, dur) => {
+      const bell = Math.sin(TAU * 1175 * t) + 0.45 * Math.sin(TAU * 2349 * t);
+
+      return 0.24 * bell * env(t, dur, 0.002, 2.4);
+    },
+  },
   pickup: {
     durMs: 120,
     render: (t, dur) => {
@@ -355,6 +370,27 @@ const RECIPES = {
       return 0.55 * saw(slidePhase(t2, d2, 180, 70)) * env(t2, d2, 0.001, 2) + click;
     },
   },
+  rock_break: {
+    durMs: 420,
+    render: (t, dur, rng) => {
+      const snap = t < 0.02 ? 0.6 * rng() : 0;
+      const tumble = Math.max(0, Math.sin(TAU * (26 - 22 * (t / 0.42)) * t)) ** 3;
+      const rubble = 0.42 * rng() * tumble * env(t, dur, 0.004, 1.7);
+      const boom = 0.62 * Math.sin(slidePhase(t, dur, 120, 42)) * env(t, dur, 0.003, 2.4);
+
+      return snap + rubble + boom;
+    },
+  },
+  rock_chip: {
+    durMs: 110,
+    render: (t, dur, rng) => {
+      const crack = t < 0.012 ? 0.55 * rng() : 0;
+      const grit = 0.3 * rng() * env(t, dur, 0.002, 3) * (Math.sin(TAU * 70 * t) > -0.2 ? 1 : 0.25);
+      const thud = 0.5 * Math.sin(slidePhase(t, dur, 190, 70)) * env(t, dur, 0.002, 2);
+
+      return crack + grit + thud;
+    },
+  },
   respawn: {
     durMs: 250,
     render: (t, dur) => 0.3 * Math.sin(slidePhase(t, dur, 220, 440)) * env(t, dur, 0.12, 1.2),
@@ -400,6 +436,24 @@ const RECIPES = {
   shield_regen: {
     durMs: 400,
     render: (t, dur) => 0.3 * Math.sin(slidePhase(t, dur, 300, 900)) * env(t, dur, 0.08, 1.2),
+  },
+  noise_heard: {
+    durMs: 900,
+    render: (t, dur, rng) => {
+      const wail = TAU * 230 * t - (90 / 3.4) * Math.cos(TAU * 3.4 * t);
+      const rasp = Math.sin(wail) * (0.6 + 0.4 * rng());
+
+      return (0.3 * rasp + 0.3 * Math.sin(slidePhase(t, dur, 74, 104))) * env(t, dur, 0.05, 1.1);
+    },
+  },
+  noise_loud: {
+    durMs: 260,
+    render: (t, dur) => {
+      const half = dur / 2;
+      const local = t % half;
+
+      return 0.24 * Math.sin(TAU * (t < half ? 196 : 262) * t) * env(local, half, 0.012, 1.6);
+    },
   },
   telegraph_warn: {
     durMs: 140,

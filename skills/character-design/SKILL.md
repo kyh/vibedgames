@@ -1,9 +1,9 @@
 ---
 name: character-design
-description: "Create consistent characters with `vg generate`: reference and expression sheets, outfit variants, identity-preserving edits, character-to-video."
+description: "Create consistent characters with `vg generate`: reference and expression sheets, outfit variants, identity-preserving edits, character-to-video. Use when a character has to look like the same person in more than one image or clip."
 ---
 
-# Character design with `vg generate`
+# Design characters
 
 Use this skill when the user wants to create, refine, or preserve a character.
 Load the reference files when needed:
@@ -76,7 +76,7 @@ names the task, the catalog names the model. With no model named:
 - A game sprite or 3D character: `pixel-art`, `animated-spritesheets` or
   `model-catalog` → `references/3d.md`, which pick their own endpoints.
 
-## Quality bar
+## Done means
 
 Reject or retry when:
 

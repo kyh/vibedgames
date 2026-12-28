@@ -3,12 +3,12 @@ import {
   ENEMY_SPECS,
   INVULN_BLINK_MS,
   LANCER_CHARGE_RANGE,
-  LEVEL_CAP,
   SHIP_HULL_DEG,
   SHIP_RADIUS,
   UFO_RADIUS,
 } from "../shared/constants.ts";
 import type { EnemyKind, EnemyState, Vec } from "../shared/constants.ts";
+import { HULL_LEVEL_MAX } from "../shared/upgrades.ts";
 import { DEG } from "../sys/geometry.ts";
 import { usesLockedAim } from "./charge-progress.ts";
 
@@ -114,12 +114,12 @@ export const enemyHullPoints = (kind: EnemyKind) => {
   }
 };
 
-/** Visual ship scale by level (collision hitbox stays SHIP_RADIUS — leveling
- *  makes you LOOK bigger/tougher, not easier to hit). L1 1.0 → L5 ~1.52. */
+/** Visual ship scale by hull level (collision hitbox stays SHIP_RADIUS —
+ *  upgrades make you LOOK bigger/tougher, not easier to hit). */
 export const shipScaleForLevel = (level: number) => {
-  const L = Math.max(1, Math.min(LEVEL_CAP, Math.round(level)));
+  const L = Math.max(1, Math.min(HULL_LEVEL_MAX, Math.round(level)));
 
-  return 1 + (L - 1) * 0.2;
+  return 1 + (L - 1) * 0.17;
 };
 
 export const shipHullPoints = (level = 1) => {
@@ -342,6 +342,11 @@ export const blinkAlpha = (now: number) =>
   Math.floor(now / INVULN_BLINK_MS) % 2 === 0 ? 0.9 : 0.3;
 
 /** 4-point open diamond, 1px stroke (mine + booster shells). */
+export const fillDiamond = (g: Phaser.GameObjects.Graphics, x: number, y: number, r: number) => {
+  g.fillTriangle(x, y - r, x + r, y, x, y + r);
+  g.fillTriangle(x, y - r, x - r, y, x, y + r);
+};
+
 export const strokeDiamond = (g: Phaser.GameObjects.Graphics, x: number, y: number, r: number) => {
   g.beginPath();
   g.moveTo(x, y - r);

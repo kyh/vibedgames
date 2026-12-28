@@ -54,7 +54,7 @@
     "plugin:openai": "pnpm -F @repo/openai-plugin zip",
     "knip": "knip",
     "format:fix": "oxfmt --write",
-    "verify": "pnpm typecheck && pnpm lint && pnpm format && pnpm knip && pnpm test"
+    "verify": "pnpm typecheck && pnpm lint && pnpm format && pnpm knip && pnpm skills:sync && pnpm test"
   },
   "devDependencies": {
     "@interfere/landmines": "^0.1.1",

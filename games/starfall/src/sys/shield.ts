@@ -8,6 +8,7 @@ import type { Layers } from "../render/layers.ts";
 import type { TraumaCamera } from "../render/trauma-camera.ts";
 import { shipHullPoints } from "../render/vector-shapes.ts";
 import type { WorldView } from "../render/world-view.ts";
+import { isRival } from "../rivals/rival-id.ts";
 import { now as simNow } from "../shared/clock.ts";
 import {
   AEGIS_REGEN_DELAY_MS,
@@ -27,6 +28,8 @@ import {
   PVP_EXPLOSION_IFRAME_MS,
   PVP_HIT_IFRAME_MS,
   PVP_MAX_SINGLE_HIT,
+  PVP_VOLLEY_MS,
+  RIVAL_MAX_SINGLE_HIT,
   RAM_ARM_SPEED,
   RAM_ASTEROID_CHIP,
   RAM_ASTEROID_DESTROY_R,
@@ -38,6 +41,8 @@ import {
   RAM_SELF_DRAIN,
   REFLECT_BOUNCE_COST,
   REFLECT_MIN_SHIELD,
+  REFLECT_REST_MS,
+  PLATE_FRONT_MULT,
   RESPAWN_DELAY_MS,
   SHIELD_LOW_FRACTION,
   SHIELD_MAX,
@@ -48,13 +53,12 @@ import {
   SHIELD_RING_TINT,
   SHIP_RADIUS,
   SIPHON_OVERHEAL_DECAY_PER_S,
+  SIPHON_OVERHEAL_MAX,
   UFO_RADIUS,
   WEAPONS_SPECIAL,
-  XP,
+  POINTS,
   asteroidContactDamage,
-  baseRegenMult,
-  baseWeaponForLevel,
-  enemyKillXp,
+  enemyPoints,
   enemyShotHit,
 } from "../shared/constants.ts";
 import type {
@@ -65,26 +69,48 @@ import type {
   SharedState,
   Vec,
 } from "../shared/constants.ts";
+import { TREES, regenWait, shieldMax, shieldRegen } from "../shared/upgrades.ts";
+import type { Skill } from "../shared/upgrades.ts";
 import type { Link } from "../state/link.ts";
 import type { Pilot } from "../state/pilot.ts";
 import { beamHitSeg } from "./beam.ts";
 import type { Beam } from "./beam.ts";
+import type { Cargo } from "./cargo.ts";
+import { bounceOff } from "./flight.ts";
 import { DEG, dist2, segHitsCircle } from "./geometry.ts";
+import { gasps } from "./perks.ts";
 import type { Progression } from "./progression.ts";
 import type { RemoteFire } from "./remote-fire.ts";
 import type { ShooterHits } from "./shooter-hits.ts";
 import type { Weapons } from "./weapons.ts";
+
+const RAM_ROCK_SPEED = 40;
+
+const FITTED_MODS = [
+  ["reflect", "reflect"],
+  ["ram", "ram"],
+  ["slip", "phase"],
+  ["drain", "siphon"],
+  ["front", "bulwark"],
+] as const satisfies readonly (readonly [Skill, ShieldModKind])[];
 
 /** Scene lookups + the late-built net push the shield needs. */
 export interface ShieldHooks {
   myTint: () => number;
   /** Immediate net push on death (PlayerNet is built after the shield). */
   pushMyState: (now: number) => void;
+  /** I rammed something: a skill may answer. */
+  onRam: (now: number) => void;
 }
 
 /** TESLA AURA spec for victim-side adjudication (the RAM pattern: power and
  *  range come from the shared table, not the wire). */
 export const TESLA_SPEC = WEAPONS_SPECIAL.find((w) => w.aura);
+
+/** A ship is going fast enough to ram, and built for it. */
+export const rams = (st: PlayerNetState) =>
+  (st.shieldMod?.kind === "ram" && st.shieldMod.active) ||
+  (st.skills.has("ram") && Math.hypot(st.vx, st.vy) > RAM_ARM_SPEED);
 
 export const TESLA_POWER = TESLA_SPEC?.power ?? 0.27;
 
@@ -94,6 +120,8 @@ export const TESLA_TINT = TESLA_SPEC?.tint ?? 0x00_aa_ff;
 
 /** One shooter's same-frame PvP drains against me, summed before the clamp. */
 export interface Volley {
+  /** The beams that hit. */
+  beams: Beam[];
   beamDrain: number;
   aoeDrain: number;
   anyExploding: boolean;
@@ -128,6 +156,7 @@ export interface ShieldDeps {
   hits: ShooterHits;
   weapons: Weapons;
   progress: Progression;
+  cargo: Cargo;
   view: WorldView;
   remoteFire: RemoteFire;
   intents: HostIntents;
@@ -140,7 +169,7 @@ export class Shield {
    *  (id → time) — stops stale snapshots resurrecting them into the shield. */
   recentConsumedShots = new Map<string, number>();
 
-  shieldHp = SHIELD_MAX;
+  shieldHp: number = SHIELD_MAX;
 
   overHp = 0;
 
@@ -158,12 +187,16 @@ export class Shield {
 
   phaseReadyAt = 0;
 
+  private gaspedAt = -Infinity;
+
   /** Post-contact-drain immunity vs ALL contact sources (rock = one hit). */
   contactIframeUntil = 0;
 
   /** A shooter's beam can overlap my hull for several frames: brief
    *  per-SHOOTER i-frames after each volley drain (§A.2). */
   pvpIframeUntil = new Map<string, number>();
+
+  private readonly openVolleys = new Map<string, { beams: Beam[]; left: number; until: number }>();
 
   /** RAM: per-target contact immunity after a hit (id → until). */
   ramImmunity = new Map<string, number>();
@@ -180,7 +213,12 @@ export class Shield {
 
   deathCause = "";
 
+  /** The ship that brought me down, or null. */
+  killedBy: string | null = null;
+
   deathHint = "";
+
+  private reflectReadyAt = 0;
 
   private readonly deathCounts = new Map<string, number>();
 
@@ -206,6 +244,8 @@ export class Shield {
 
   private readonly progress: Progression;
 
+  private readonly cargo: Cargo;
+
   private readonly view: WorldView;
 
   private readonly remoteFire: RemoteFire;
@@ -226,40 +266,61 @@ export class Shield {
     this.hits = deps.hits;
     this.weapons = deps.weapons;
     this.progress = deps.progress;
+    this.cargo = deps.cargo;
     this.view = deps.view;
     this.remoteFire = deps.remoteFire;
     this.intents = deps.intents;
     this.hooks = deps.hooks;
   }
 
-  private ramArmed() {
+  /** A full shield, with what JUGGERNAUT skills add. */
+  get max() {
+    return shieldMax(this.pilot.skills);
+  }
+
+  /** As far past full as SIPHON heals. */
+  get overhealMax() {
+    return this.max + SIPHON_OVERHEAL_MAX - SHIELD_MAX;
+  }
+
+  /** A shield mod works on me: picked up, or bought as a skill. */
+  wears(kind: ShieldModKind) {
     return (
-      this.shieldMod === "ram" && Math.hypot(this.pilot.shipVX, this.pilot.shipVY) > RAM_ARM_SPEED
+      this.shieldMod === kind ||
+      FITTED_MODS.some(([skill, mod]) => mod === kind && this.pilot.skills.has(skill))
+    );
+  }
+
+  private fittedMod() {
+    return FITTED_MODS.find(([skill]) => this.pilot.skills.has(skill))?.[1] ?? null;
+  }
+
+  /** Fast enough to ram, with the pickup or the hull for it. */
+  ramArmed() {
+    return this.wears("ram") && Math.hypot(this.pilot.shipVX, this.pilot.shipVY) > RAM_ARM_SPEED;
+  }
+
+  /** Flying hard enough to go through rock. A ship built for it needs far less
+   *  of a run-up than the RAM pickup does. */
+  ramsRock(thrusting: boolean) {
+    const { shipVX, shipVY, skills } = this.pilot;
+    const speed = Math.hypot(shipVX, shipVY);
+
+    return (
+      (this.shieldMod === "ram" && speed > RAM_ARM_SPEED) ||
+      (skills.has("breach") && (thrusting || speed > RAM_ROCK_SPEED))
     );
   }
 
   private reflectArmed() {
-    return this.shieldMod === "reflect" && this.shieldHp > REFLECT_MIN_SHIELD;
-  }
-
-  private bounceOff(cx: number, cy: number, scale: number) {
-    let nx = this.pilot.shipX - cx;
-    let ny = this.pilot.shipY - cy;
-    const len = Math.hypot(nx, ny) || 1;
-    nx /= len;
-    ny /= len;
-    const dot = this.pilot.shipVX * nx + this.pilot.shipVY * ny;
-
-    if (dot < 0) {
-      this.pilot.shipVX = (this.pilot.shipVX - 2 * dot * nx) * scale;
-      this.pilot.shipVY = (this.pilot.shipVY - 2 * dot * ny) * scale;
-    } else {
-      this.pilot.shipVX *= scale;
-      this.pilot.shipVY *= scale;
+    if (this.shieldHp <= REFLECT_MIN_SHIELD) {
+      return false;
     }
 
-    this.pilot.shipX += nx * 2;
-    this.pilot.shipY += ny * 2;
+    return (
+      this.shieldMod === "reflect" ||
+      (this.pilot.skills.has("reflect") && simNow() >= this.reflectReadyAt)
+    );
   }
 
   private shieldHitFx(now: number, impactX: number, impactY: number, amount: number) {
@@ -283,7 +344,7 @@ export class Shield {
       lifeMin: 150,
       scale: 0.6 * this.view.hullGlow(),
     });
-    const fraction = Math.max(0, Math.min(1, this.shieldHp / SHIELD_MAX));
+    const fraction = Math.max(0, Math.min(1, this.shieldHp / this.max));
     sfx.play("shield_hit", { rate: 0.85 + 0.3 * fraction });
     this.trauma.add(amount >= 40 ? 0.25 : 0.12);
   }
@@ -322,16 +383,28 @@ export class Shield {
     }
 
     if (
-      this.shieldMod === "phase" &&
+      this.wears("phase") &&
       now >= this.phaseReadyAt &&
       (amount >= PHASE_TRIGGER_HIT || amount >= this.shieldHp + this.overHp)
     ) {
       this.phasedUntil = now + PHASE_DURATION_MS;
       this.phaseReadyAt = now + PHASE_COOLDOWN_MS;
-      this.shieldHp -= Math.min(PHASE_COST, Math.max(0, this.shieldHp - 1));
+
+      if (!this.pilot.skills.has("slip")) {
+        this.shieldHp -= Math.min(PHASE_COST, Math.max(0, this.shieldHp - 1));
+      }
+
       this.lastDamageAt = now;
+      this.pilot.foughtAt = now;
       this.regenActive = false;
       this.shieldBreakFx(now);
+      this.fx.hullUpgrade(
+        this.pilot.shipX,
+        this.pilot.shipY,
+        shipHullPoints(),
+        this.pilot.shipAngle,
+        "PHASED",
+      );
       sfx.play("shield_break", { gain: 0.6, rate: 1.25 });
 
       return "phased";
@@ -339,18 +412,19 @@ export class Shield {
 
     let mitigated = amount;
 
-    if (this.shieldMod === "bulwark" && now < this.shieldModUntil) {
+    if (this.wears("bulwark")) {
       let rel =
         Math.atan2(fromY - this.pilot.shipY, fromX - this.pilot.shipX) - this.pilot.shipAngle;
 
       rel = Math.atan2(Math.sin(rel), Math.cos(rel));
 
       if (Math.abs(rel) <= ((BULWARK_CONE_DEG / 2) * Math.PI) / 180) {
-        mitigated *= BULWARK_FRONT_MULT;
+        mitigated *= this.shieldMod === "bulwark" ? BULWARK_FRONT_MULT : PLATE_FRONT_MULT;
+        this.plateFx();
       }
     }
 
-    const wasLow = this.shieldHp < SHIELD_MAX * SHIELD_LOW_FRACTION;
+    const wasLow = this.shieldHp < this.max * SHIELD_LOW_FRACTION;
     let rest = mitigated;
 
     if (this.overHp > 0) {
@@ -361,6 +435,7 @@ export class Shield {
 
     this.shieldHp -= rest;
     this.lastDamageAt = now;
+    this.pilot.foughtAt = now;
     this.regenActive = false;
 
     if (this.shieldHp <= 0 && this.link.trailer?.deathless === true) {
@@ -374,12 +449,44 @@ export class Shield {
     }
 
     this.shieldHitFx(now, fromX, fromY, amount);
+    this.gasp(now);
 
-    if (!wasLow && this.shieldHp < SHIELD_MAX * SHIELD_LOW_FRACTION) {
+    if (!wasLow && this.shieldHp < this.max * SHIELD_LOW_FRACTION) {
       this.trauma.add(0.15);
     }
 
     return "drained";
+  }
+
+  private gasp(now: number) {
+    if (!gasps(this.pilot, this.shieldHp + this.overHp, this.gaspedAt, now)) {
+      return;
+    }
+
+    this.gaspedAt = now;
+    this.fx.vanish(this.pilot.shipX, this.pilot.shipY, TREES.raider.tint);
+    sfx.play("shield_break", { gain: 0.6, priority: "local", rate: 1.5 });
+  }
+
+  private plateFx() {
+    const { shipAngle, shipX, shipY } = this.pilot;
+    const facing = shipAngle / DEG;
+    const { tint } = SHIELD_MOD_SPECS.bulwark;
+
+    for (const side of [-0.6, 0, 0.6]) {
+      const at = shipAngle + side;
+      this.fx.sparks(shipX + Math.cos(at) * 22, shipY + Math.sin(at) * 22, 5, tint, {
+        angleMax: facing + 80,
+        angleMin: facing - 80,
+        importance: "important",
+        lifeMax: 320,
+        lifeMin: 160,
+        speedMax: 240,
+        speedMin: 80,
+      });
+    }
+
+    sfx.play("shield_hit", { gain: 0.5, priority: "local", rate: 0.7 });
   }
 
   /** Base regen (Halo grammar) + overheal decay + mod/booster expiry. */
@@ -399,35 +506,36 @@ export class Shield {
       return;
     }
 
-    if (this.shieldHp > SHIELD_MAX) {
-      this.shieldHp = Math.max(SHIELD_MAX, this.shieldHp - SIPHON_OVERHEAL_DECAY_PER_S * dt);
+    if (this.shieldHp > this.max) {
+      this.shieldHp = Math.max(this.max, this.shieldHp - SIPHON_OVERHEAL_DECAY_PER_S * dt);
     }
 
-    const delay = this.shieldMod === "aegis" ? AEGIS_REGEN_DELAY_MS : SHIELD_REGEN_DELAY_MS;
+    const wait = this.shieldMod === "aegis" ? AEGIS_REGEN_DELAY_MS : SHIELD_REGEN_DELAY_MS;
+    const delay = wait * regenWait(this.pilot.skills);
 
-    if (this.shieldHp < SHIELD_MAX && now - this.lastDamageAt >= delay) {
+    if (this.shieldHp < this.max && now - this.lastDamageAt >= delay) {
       if (!this.regenActive) {
         this.regenActive = true;
         sfx.play("shield_regen");
       }
 
       const rate =
-        (SHIELD_MAX / (SHIELD_REGEN_FULL_MS / 1000)) *
-        this.pilot.regenMult *
+        (this.max / (SHIELD_REGEN_FULL_MS / 1000)) *
+        shieldRegen(this.pilot.skills) *
         (this.shieldMod === "aegis" ? AEGIS_REGEN_MULT : 1);
 
-      this.shieldHp = Math.min(SHIELD_MAX, this.shieldHp + rate * dt);
+      this.shieldHp = Math.min(this.max, this.shieldHp + rate * dt);
 
-      if (this.shieldHp >= SHIELD_MAX) {
+      if (this.shieldHp >= this.max) {
         this.regenActive = false;
       }
-    } else if (this.shieldHp >= SHIELD_MAX) {
+    } else if (this.shieldHp >= this.max) {
       this.regenActive = false;
     }
 
     if (
       this.shieldHp > 0 &&
-      this.shieldHp < SHIELD_MAX * SHIELD_LOW_FRACTION &&
+      this.shieldHp < this.max * SHIELD_LOW_FRACTION &&
       !this.regenActive &&
       now - this.lastShieldLowAt >= 1200
     ) {
@@ -448,13 +556,14 @@ export class Shield {
   }
 
   private fireReflectBeam(angle: number, now: number) {
+    this.reflectReadyAt = now + REFLECT_REST_MS;
     this.weapons.fireBolt("reflect", { x: this.pilot.shipX, y: this.pilot.shipY }, angle, now);
   }
 
   /** Full shield, no mod, no pending immunity: a run rebuilt from nothing (the playtest seed hook). */
   restart() {
     this.recentConsumedShots.clear();
-    this.shieldHp = SHIELD_MAX;
+    this.shieldHp = this.max;
     this.overHp = 0;
     this.lastDamageAt = 0;
     this.regenActive = false;
@@ -462,6 +571,8 @@ export class Shield {
     this.shieldModUntil = 0;
     this.phasedUntil = 0;
     this.phaseReadyAt = 0;
+    this.gaspedAt = -Infinity;
+    this.openVolleys.clear();
     this.contactIframeUntil = 0;
     this.ramImmunity.clear();
     this.impactArcs = [];
@@ -513,9 +624,10 @@ export class Shield {
         }
 
         this.ramImmunity.set(a.id, now + RAM_IMMUNITY_MS);
+        this.hooks.onRam(now);
 
         if (a.radius <= RAM_ASTEROID_DESTROY_R) {
-          this.hits.predictKill(a.id, XP.ASTEROID_DESTROY, "asteroid", a.x, a.y, now);
+          this.hits.predictKill(a.id, POINTS.ASTEROID_DESTROY, "asteroid", a.x, a.y, now);
           this.intents.asteroidHit(a.id, 1);
           this.fx.sparks(a.x, a.y, 8, SHIELD_MOD_SPECS.ram.tint, {
             lifeMax: 250,
@@ -526,9 +638,9 @@ export class Shield {
           continue;
         }
 
-        this.progress.gainXp(XP.ASTEROID_CHIP, now);
+        this.progress.addPoints(POINTS.ASTEROID_CHIP);
         this.intents.asteroidHit(a.id, RAM_ASTEROID_CHIP);
-        this.bounceOff(a.x, a.y, 0.6);
+        bounceOff(this.pilot, a, 0.6);
 
         if (this.applyDamage(RAM_SELF_DRAIN, a.x, a.y, "ASTEROID", null, now) !== "drained") {
           return false;
@@ -554,7 +666,7 @@ export class Shield {
         return false;
       }
 
-      this.bounceOff(a.x, a.y, 0.5);
+      bounceOff(this.pilot, a, 0.5);
       this.contactIframeUntil = now + CONTACT_IFRAME_MS;
       break;
     }
@@ -589,16 +701,17 @@ export class Shield {
         }
 
         this.ramImmunity.set(e.id, now + RAM_IMMUNITY_MS);
+        this.hooks.onRam(now);
 
         if (e.hp - RAM_DAMAGE <= 0) {
-          this.hits.predictKill(e.id, enemyKillXp(e), "enemy", e.x, e.y, now);
+          this.hits.predictKill(e.id, enemyPoints(e), "enemy", e.x, e.y, now);
         }
 
         this.intents.enemyHit(e.id, RAM_DAMAGE, nx * RAM_KNOCKBACK, ny * RAM_KNOCKBACK);
         e.blinkUntil = now + 150;
 
         if (charging) {
-          this.bounceOff(e.x, e.y, 0.6);
+          bounceOff(this.pilot, e, 0.6);
           this.trauma.add(0.3);
         }
 
@@ -622,7 +735,7 @@ export class Shield {
         return false;
       }
 
-      this.bounceOff(e.x, e.y, 0.5);
+      bounceOff(this.pilot, e, 0.5);
       this.intents.enemyHit(e.id, 0, nx * RAM_KNOCKBACK * 0.5, ny * RAM_KNOCKBACK * 0.5);
       this.contactIframeUntil = now + CONTACT_IFRAME_MS;
       break;
@@ -688,9 +801,10 @@ export class Shield {
 
       if (imm === undefined || now >= imm) {
         this.ramImmunity.set(u.id, now + RAM_IMMUNITY_MS);
+        this.hooks.onRam(now);
 
         if (u.hp - RAM_DAMAGE <= 0) {
-          this.hits.predictKill(u.id, XP.UFO_DESTROY, "ufo", u.x, u.y, now);
+          this.hits.predictKill(u.id, POINTS.UFO_DESTROY, "ufo", u.x, u.y, now);
         }
 
         this.intents.ufoHit(RAM_DAMAGE / 100);
@@ -706,7 +820,7 @@ export class Shield {
         return false;
       }
 
-      this.bounceOff(u.x, u.y, 0.5);
+      bounceOff(this.pilot, u, 0.5);
       this.contactIframeUntil = now + CONTACT_IFRAME_MS;
     }
 
@@ -739,20 +853,14 @@ export class Shield {
     const contact2 = SHIP_RADIUS * 2 * (SHIP_RADIUS * 2);
     const touching = dist2(st.x, st.y, this.pilot.shipX, this.pilot.shipY) <= contact2;
 
-    if (
-      touching &&
-      st.shieldMod?.kind === "ram" &&
-      st.shieldMod.active &&
-      !st.invuln &&
-      now >= this.contactIframeUntil
-    ) {
+    if (touching && rams(st) && !st.invuln && now >= this.contactIframeUntil) {
       const res = this.applyDamage(RAM_PVP_DRAIN, st.x, st.y, "PLAYER", id, now);
 
       if (res !== "drained") {
         return false;
       }
 
-      this.bounceOff(st.x, st.y, 0.5);
+      bounceOff(this.pilot, st, 0.5);
       this.contactIframeUntil = now + CONTACT_IFRAME_MS;
     }
 
@@ -761,6 +869,7 @@ export class Shield {
 
       if (imm === undefined || now >= imm) {
         this.ramImmunity.set(id, now + RAM_IMMUNITY_MS);
+        this.hooks.onRam(now);
 
         if (this.applyDamage(RAM_SELF_DRAIN, st.x, st.y, "PLAYER", id, now) !== "drained") {
           return false;
@@ -771,21 +880,54 @@ export class Shield {
     return true;
   }
 
-  private playerVolleyDamage(id: string, st: PlayerNetState, now: number) {
-    const iframeUntil = this.pvpIframeUntil.get(id) ?? 0;
+  private landing(id: string, now: number) {
+    const open = this.openVolleys.get(id);
 
-    if (now < iframeUntil) {
+    return open && open.left > 0 && now < open.until ? open : null;
+  }
+
+  private openVolley(id: string, heavy: boolean, now: number) {
+    const open = {
+      beams: new Array<Beam>(),
+      left: isRival(id) ? RIVAL_MAX_SINGLE_HIT : PVP_MAX_SINGLE_HIT,
+      until: heavy ? 0 : now + PVP_VOLLEY_MS,
+    };
+
+    this.pvpIframeUntil.set(id, now + (heavy ? PVP_EXPLOSION_IFRAME_MS : PVP_HIT_IFRAME_MS));
+    this.openVolleys.set(id, open);
+
+    return open;
+  }
+
+  private playerVolleyDamage(id: string, st: PlayerNetState, now: number) {
+    const spared = now < (this.pvpIframeUntil.get(id) ?? 0);
+    const landing = spared ? this.landing(id, now) : null;
+
+    if (spared && !landing) {
       return true;
     }
 
-    const volley = this.collectVolley(st, this.remoteFire.beamsOf(id));
+    const flown = this.remoteFire.beamsOf(id);
+
+    const volley = landing
+      ? this.collectVolley(
+          { ...st, tesla: false },
+          flown.filter((b) => !b.exploding && !landing.beams.includes(b)),
+        )
+      : this.collectVolley(st, flown);
 
     if (!volley.impact) {
       return true;
     }
 
     const heavy = volley.anyExploding || volley.anyGlaive || volley.maxPower >= 0.9;
-    this.pvpIframeUntil.set(id, now + (heavy ? PVP_EXPLOSION_IFRAME_MS : PVP_HIT_IFRAME_MS));
+
+    if (landing && heavy) {
+      return true;
+    }
+
+    const open = landing ?? this.openVolley(id, heavy, now);
+    open.beams.push(...volley.beams);
     let { beamDrain } = volley;
 
     if (beamDrain > 0 && this.reflectArmed()) {
@@ -793,8 +935,13 @@ export class Shield {
       beamDrain = REFLECT_BOUNCE_COST;
     }
 
-    const total = Math.min(PVP_MAX_SINGLE_HIT, beamDrain + volley.aoeDrain);
+    const total = Math.min(open.left, beamDrain + volley.aoeDrain);
+    open.left -= total;
     const res = this.applyDamage(total, volley.impact.x, volley.impact.y, "PLAYER", id, now);
+
+    if (res === "drained" && st.skills.has("steal")) {
+      this.cargo.knock(st, now);
+    }
 
     return res === "drained";
   }
@@ -805,6 +952,7 @@ export class Shield {
       anyGlaive: false,
       aoeDrain: 0,
       beamDrain: 0,
+      beams: [],
       impact: null,
       maxPower: 0,
       reflectAngle: 0,
@@ -839,6 +987,7 @@ export class Shield {
         continue;
       }
 
+      v.beams.push(b);
       const { power } = b.weapon;
       v.maxPower = Math.max(v.maxPower, power);
       const hopMult = b.chain ? (b.weapon.arc?.falloff ?? 1) ** chainSeg : 1;
@@ -856,7 +1005,7 @@ export class Shield {
         v.reflectAngle = Math.atan2(b.tail.y - b.head.y, b.tail.x - b.head.x);
       }
 
-      v.impact ??= { x: b.head.x, y: b.head.y };
+      v.impact ??= b.exploding ? { ...b.head } : { ...b.tail };
     }
 
     return v;
@@ -891,30 +1040,36 @@ export class Shield {
     this.pilot.invulnUntil = 0;
     this.weapons.beams = [];
     this.weapons.sentry = null;
-    this.progress.applyDeathXpPenalty();
+    this.cargo.spill(now);
     this.pilot.specialBase = null;
-    this.pilot.weapon = baseWeaponForLevel(this.progress.level);
     this.pilot.weaponUntil = 0;
-    this.pilot.regenMult = baseRegenMult(this.progress.level);
+    this.progress.applyBaseLoadout(now);
     this.shieldHp = 0;
     this.overHp = 0;
     this.shieldMod = null;
     this.shieldModUntil = 0;
     this.pilot.boosts.clear();
-    this.weapons.windupAcc = 0;
+    this.weapons.dropCharge();
     this.regenActive = false;
     this.impactArcs = [];
     this.phasedUntil = 0;
     this.progress.streak = 0;
     this.progress.comboTier = 1;
     this.deathCause = cause;
+    this.killedBy = killerId;
     const count = (this.deathCounts.get(cause) ?? 0) + 1;
     this.deathCounts.set(cause, count);
     this.deathHint = count >= 3 ? (DEATH_HINTS.get(cause) ?? "") : "";
     const { myId } = this.link;
 
     if (killerId !== null && killerId !== "" && myId !== null && myId !== "") {
-      this.link.sendTo(killerId, "player_killed", { cause, killerId, victimId: myId });
+      const news = { cause, killerId, victimId: myId };
+
+      if (isRival(killerId)) {
+        this.link.toHost("player_killed", news);
+      } else {
+        this.link.sendTo(killerId, "player_killed", news);
+      }
     }
 
     this.hooks.pushMyState(now);
@@ -934,7 +1089,7 @@ export class Shield {
 
   /** Wire shape of my shield mod: `active` = ram-armed / reflect->40 / phase-ready. */
   shieldModNetState(now: number) {
-    const mod = this.shieldMod;
+    const mod = this.shieldMod ?? this.fittedMod();
 
     if (!mod) {
       return null;

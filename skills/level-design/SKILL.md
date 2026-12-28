@@ -1,9 +1,9 @@
 ---
 name: level-design
-description: "Design levels, waves, arenas and difficulty progression: structure, pacing, teaching through geometry, guiding the eye, wave grammar for endless games."
+description: "Design levels, waves, arenas and difficulty progression: structure, pacing, teaching through geometry, guiding the eye, wave grammar for endless games. Use when building or fixing a level, map or wave, or when players get lost or bored."
 ---
 
-# Level design
+# Design levels
 
 Levels are authored arguments: each one teaches an idea, tests it, twists it,
 and concludes. These patterns apply equally to hand-built tilemaps and
@@ -191,7 +191,10 @@ counts as designed. Apply on top of the core rules.
   side, jump-ups, cover you can peek over, door widths, stair routes) and
   check each is present, working and framed by a camera.
 
-Related skills: `game-playbook` (build order), `onboarding` (the first 30
-seconds), `game-balance` (wave economy/scaling math), `phaser` (tilemaps),
-`game-ui` (minimap, compass and waypoint markers when the world alone can't
-guide).
+## Related skills
+
+- `game-playbook`: build order.
+- `onboarding`: the first 30 seconds.
+- `game-balance`: wave economy/scaling math.
+- `phaser`: tilemaps.
+- `game-ui`: minimap, compass and waypoint markers when the world alone can't guide.

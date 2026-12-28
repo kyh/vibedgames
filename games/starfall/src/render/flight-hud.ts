@@ -1,10 +1,10 @@
-import { LEVEL_CAP, xpToNext } from "../shared/constants.ts";
+import { TREES, TIER_MAX, depthOf, limbTaken, packSkills, treeOf } from "../shared/upgrades.ts";
+import type { Skills } from "../shared/upgrades.ts";
 import type { WeaponMasteryState } from "../shared/weapon-mastery.ts";
+import { hexCss } from "./tint.ts";
 
 export type FlightHudState = Readonly<{
-  level: number;
-  /** Progress into the current level, not lifetime or sector score. */
-  xp: number;
+  skills: Skills;
   weaponUntil: number;
   now: number;
   active: boolean;
@@ -37,12 +37,10 @@ const setAttribute = (node: HTMLElement, name: string, value: string) => {
   }
 };
 
-/** DOM view of level / XP / special-weapon time / mastery (index.html owns the nodes). */
+/** DOM view of upgrades bought / special-weapon time / mastery (index.html owns the nodes). */
 export class FlightHud {
-  private readonly progress = document.querySelector<HTMLElement>("#flight-progress");
-  private readonly level = document.querySelector<HTMLElement>("#flight-level");
-  private readonly xp = document.querySelector<HTMLElement>("#flight-xp");
-  private readonly fill = document.querySelector<HTMLElement>("#flight-xp-fill");
+  private readonly build = document.querySelector<HTMLElement>("#build");
+  private built = 0;
   private readonly time = document.querySelector<HTMLElement>("#weapon-time");
   private readonly mastery = document.querySelector<HTMLElement>("#weapon-mastery");
 
@@ -53,9 +51,6 @@ export class FlightHud {
       return;
     }
 
-    const capped = state.level >= LEVEL_CAP;
-    const cost = xpToNext(state.level);
-    const progress = Math.max(0, Math.min(cost, state.xp));
     const seconds = Math.max(0, Math.ceil((state.weaponUntil - state.now) / 1000));
 
     if (this.mastery) {
@@ -64,27 +59,7 @@ export class FlightHud {
       setText(this.mastery, text);
     }
 
-    if (this.progress) {
-      this.progress.hidden = false;
-      setAttribute(
-        this.progress,
-        "aria-label",
-        capped
-          ? `Level ${state.level}, maximum level`
-          : `Level ${state.level}, ${Math.floor(progress)} of ${cost} XP to next level`,
-      );
-    }
-
-    setText(this.level, `LV ${state.level}`);
-    setText(this.xp, capped ? "MAX" : `${Math.floor(progress)}/${cost} XP`);
-
-    if (this.fill) {
-      const width = capped ? "100%" : `${Math.round((progress / cost) * 100)}%`;
-
-      if (this.fill.style.width !== width) {
-        this.fill.style.width = width;
-      }
-    }
+    this.showBuild(state.skills);
 
     if (this.time) {
       this.time.hidden = seconds === 0;
@@ -97,9 +72,33 @@ export class FlightHud {
     }
   }
 
+  private showBuild(skills: Skills) {
+    const { build } = this;
+
+    if (!build) {
+      return;
+    }
+
+    const packed = packSkills(skills);
+    build.hidden = packed === 0;
+
+    if (packed === this.built) {
+      return;
+    }
+
+    this.built = packed;
+    const path = treeOf(skills);
+
+    if (path) {
+      const name = limbTaken(skills)?.name ?? TREES[path].name;
+      build.textContent = `${name} ${depthOf(skills)}/${TIER_MAX}`;
+      build.style.color = hexCss(TREES[path].tint);
+    }
+  }
+
   reset() {
-    if (this.progress) {
-      this.progress.hidden = true;
+    if (this.build) {
+      this.build.hidden = true;
     }
 
     if (this.mastery) {

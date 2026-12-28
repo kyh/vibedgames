@@ -3,7 +3,7 @@ name: game-feel
 description: "Tune how a game feels — input forgiveness (coyote time, input buffering), movement curves, hitstop, screen shake, squash and stretch, camera, stick curves and aim assist, audio feel — with concrete numbers. Use for a jump, dash or hit, or to find what an existing game that feels off is missing."
 ---
 
-# Game feel: the numbers
+# Tune game feel
 
 Game feel = real-time control + simulated space + polish (Swink). The polish
 (studios call it **juice**) amplifies the simulation but never lies about it: if the screen shakes,
@@ -340,6 +340,9 @@ Downwell"), run the reference game side-by-side and A/B the same maneuver —
 match cadence and stop distances by eye and SFX timing by ear; memory of feel
 is unreliable.
 
-Related skills: `game-playbook` (build order + basic craft pass), `phaser`
-(engine APIs), `onboarding` (difficulty feel), `design-lenses` (is it fun at
-all).
+## Related skills
+
+- `game-playbook`: build order + basic craft pass.
+- `phaser`: engine APIs.
+- `onboarding`: difficulty feel.
+- `design-lenses`: is it fun at all.

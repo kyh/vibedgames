@@ -3,7 +3,7 @@ name: game-review
 description: "Gate a game before it ships with a panel of fresh adversarial reviewer agents: one breaks it, one plays it cold, others judge feel, look, sound and release-readiness against a written bar. Use when a game is called done, before every deploy of a polished build, or when the person wants AAA quality or taste."
 ---
 
-# Game review: adversarial agents gate the build
+# Review the game
 
 The agent that built a game is the worst judge of it. It knows what each
 thing is meant to be, so it sees intent instead of pixels, forgives its own

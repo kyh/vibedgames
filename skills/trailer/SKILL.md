@@ -3,7 +3,7 @@ name: trailer
 description: "Plan, capture, cut and review a game trailer or gameplay montage: make the game filmable (stepped clock, seeds, director camera, clean feed), a shot list on a measured music grid, frame-stepped capture with real slow motion, music/VO/SFX through `vg generate`, and measurable gates before anyone watches. Use for a launch trailer, reveal, teaser, store video, social cut or highlight montage."
 ---
 
-# Trailer and montage
+# Make a trailer
 
 A trailer is the game's first impression for everyone who hasn't played it.
 The common failure is not bad editing; it is a feature list at 60 fps with no

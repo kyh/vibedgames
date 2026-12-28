@@ -3,7 +3,7 @@ name: action-3d
 description: "Make a 3D action game hold up: enemies and bots that reach, recover and read, bosses that telegraph, first-person weapons and view models, collision that equals the picture, stairs and doors that work, ragdolls that rest, and rigged characters that don't tear or slide. Use when enemies get stuck or feel harmless, guns look like toys or clip, players walk through walls or snag, or characters T-pose, slide or bend wrong."
 ---
 
-# 3D action: enemies, weapons, world and bodies
+# Make a 3D action game hold up
 
 For custom meshes and animation checks, use the `blender` skill and inspect poses with `blender_look` before GLB export.
 

@@ -1,9 +1,9 @@
 ---
 name: model-catalog
-description: "Pick a `vg generate` endpoint for a task, and the default endpoint IDs the media skills use when none is named."
+description: "Pick a `vg generate` endpoint for a task, and the default endpoint IDs the media skills use when none is named. Use when choosing a model, or when cost, speed or quality matters."
 ---
 
-# Models Catalog
+# Pick a model
 
 For procedural models or further edits to generated assets, use the `blender` skill and export a GLB.
 

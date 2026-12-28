@@ -2,9 +2,33 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { OFFLINE_PLAYER_ID, applyPatch, diffState } from "@vibedgames/multiplayer";
+import { gunsOf, packGuns, scalePickup, unpackGuns } from "../src/shared/guns.ts";
+import {
+  PATHS,
+  SKILL_IDS,
+  buySkill,
+  buyable,
+  downTree,
+  isSkill,
+  offer,
+  packSkills,
+  TIER_MAX,
+  stripSkills,
+  unpackSkills,
+} from "../src/shared/upgrades.ts";
+import type { Skill } from "../src/shared/upgrades.ts";
+import { natureOf, newRivalId } from "../src/rivals/rival-id.ts";
+import {
+  RIVALS_HOT_KEY,
+  RIVALS_KEY,
+  encodeRivals,
+  readRivalPoses,
+  readRivals,
+} from "../src/rivals/rival-wire.ts";
+import { newRival, rivalState } from "../src/rivals/rival.ts";
 import type { PatchOp } from "@vibedgames/multiplayer";
 
-import { BattleBeatDirector, waveBattleBeat } from "../src/render/battle-beat.ts";
+import { BattleBeatDirector, dangerBattleBeat } from "../src/render/battle-beat.ts";
 import type { BattleBeatInput } from "../src/render/battle-beat.ts";
 import { BossEncounters } from "../src/render/boss-encounters.ts";
 import type { BossObservation } from "../src/render/boss-encounters.ts";
@@ -31,7 +55,13 @@ import {
   readShotRow,
   readStandings,
   toSim,
+  encodeLoud,
+  encodeSwarm,
+  readLoud,
+  readSwarms,
 } from "../src/net/world-wire.ts";
+import { HOLD_KIND_MAX, ORE_CORE, ORE_IRON, ORE_LUMEN } from "../src/shared/ore.ts";
+import type { Hold } from "../src/shared/ore.ts";
 import {
   burstLifetime,
   burstStage,
@@ -41,15 +71,42 @@ import {
 import {
   ELITE_HP_BASE,
   ENEMY_SPECS,
-  LEVEL_CAP,
   eliteHp,
   eliteHpMult,
-  enemyKillXp,
-  scaleWeaponForLevel,
+  enemyPoints,
   spawnEnemyState,
   WEAPONS_SPECIAL,
 } from "../src/shared/constants.ts";
 import type { EnemyKind } from "../src/shared/constants.ts";
+import {
+  NOISE_AFTER,
+  NOISE_BARE_RATE,
+  NOISE_BARE_S,
+  NOISE_CALM_S,
+  NOISE_FASTEST_S,
+  NOISE_HEARD_MS,
+  PACK_MIN,
+  SwarmDebts,
+  addNoise,
+  callerOr,
+  dangerOf,
+  newNoise,
+  seemsNearest,
+  settleNoise,
+} from "../src/shared/noise.ts";
+import type { Noise, Quarry } from "../src/shared/noise.ts";
+import { packNoise } from "../src/shared/wire.ts";
+import { FlowField } from "../src/sys/flow-field.ts";
+import {
+  CELL,
+  CHUNK,
+  CHUNKS,
+  GRID,
+  HUB_R,
+  RING_2_R,
+  RING_3_R,
+  Terrain,
+} from "../src/shared/terrain.ts";
 import { WeaponMastery } from "../src/shared/weapon-mastery.ts";
 import { Link } from "../src/state/link.ts";
 import { buildVolley } from "../src/sys/volley.ts";
@@ -101,15 +158,15 @@ console.log("PASS charge windups per enemy kind and boss phase");
 for (const kind of ELITE_HP_BASE.keys()) {
   const elite = spawnEnemyState(kind, 0, 0);
   assert.equal(
-    enemyKillXp(elite),
-    ENEMY_SPECS[kind].xp,
+    enemyPoints(elite),
+    ENEMY_SPECS[kind].points,
     `${kind}: an unstamped elite pays its spec`,
   );
 
-  for (let level = 1; level <= LEVEL_CAP; level += 1) {
-    elite.maxHp = eliteHp(kind, level);
-    const want = Math.round(ENEMY_SPECS[kind].xp * eliteHpMult(level));
-    assert.equal(enemyKillXp(elite), want, `${kind} stamped at L${level}`);
+  for (const at of [0, 300, 600]) {
+    elite.maxHp = eliteHp(kind, at);
+    const want = Math.round(ENEMY_SPECS[kind].points * eliteHpMult(at));
+    assert.equal(enemyPoints(elite), want, `${kind} stamped at ${at}s`);
   }
 }
 
@@ -117,9 +174,9 @@ const drone = spawnEnemyState("drone", 0, 0);
 
 drone.maxHp = 999;
 
-assert.equal(enemyKillXp(drone), ENEMY_SPECS.drone.xp, "fodder pays its flat spec");
+assert.equal(enemyPoints(drone), ENEMY_SPECS.drone.points, "fodder pays its flat spec");
 
-console.log("PASS kill XP rides the elite's own HP stamp");
+console.log("PASS kill points ride the elite's own HP stamp");
 
 const tail = { x: 0, y: 0 };
 const head = { x: 1000, y: 0 };
@@ -264,29 +321,26 @@ console.log("PASS boss arrival / phase / defeat edges, baselines and epoch chang
 
 const epoch = 10_000;
 
+const rising = (t: number) => t / 25_000;
+
 const frame = (t: number, overrides: Partial<BattleBeatInput> = {}) => ({
   bossAlive: false,
+  danger: rising(t),
   epoch,
   now: epoch + t,
   presenting: true,
   ...overrides,
 });
 
-assert.equal(waveBattleBeat(0), "quiet");
-
-assert.equal(waveBattleBeat(22.5), "crest");
-
-assert.equal(waveBattleBeat(45), "crest");
-
-assert.equal(waveBattleBeat(90), "quiet");
-
-assert.equal(waveBattleBeat(-2), "quiet");
-
-assert.equal(waveBattleBeat(Number.NaN), "quiet");
-
-for (const trough of [1080, 2160, 3600]) {
-  assert.equal(waveBattleBeat(trough), "quiet");
-  assert.equal(waveBattleBeat(trough + 22.5), "crest");
+for (const [danger, mood] of [
+  [0, "quiet"],
+  [0.34, "quiet"],
+  [0.35, "build"],
+  [0.7, "crest"],
+  [1.4, "crest"],
+  [Number.NaN, "quiet"],
+] as const) {
+  assert.equal(dangerBattleBeat(danger), mood);
 }
 
 const smooth = new BattleBeatDirector();
@@ -294,7 +348,7 @@ let prior = smooth.update(frame(0));
 let candidateSince = -1;
 
 for (let t = 100; t <= 25_000; t += 100) {
-  const mood = waveBattleBeat(t / 1000);
+  const mood = dangerBattleBeat(rising(t));
 
   if (mood !== prior && candidateSince < 0) {
     candidateSince = t;
@@ -333,7 +387,11 @@ for (let t = 1040; t < 6040; t += 1000) {
 
 assert.equal(encounter.update(frame(6039)), "aftermath");
 
-assert.equal(encounter.update(frame(6040)), waveBattleBeat(6.04), "aftermath lasts exactly 6s");
+assert.equal(
+  encounter.update(frame(6040)),
+  dangerBattleBeat(rising(6040)),
+  "aftermath lasts exactly 6s",
+);
 
 const stale = new BattleBeatDirector();
 
@@ -343,7 +401,7 @@ stale.bossDefeated(epoch + 20_000, epoch);
 
 assert.equal(
   stale.update(frame(20_000)),
-  waveBattleBeat(20),
+  dangerBattleBeat(rising(20_000)),
   "a defeat across a gap is not an aftermath",
 );
 
@@ -373,7 +431,7 @@ paused.bossDefeated(epoch + 30, epoch);
 
 assert.equal(
   paused.update(frame(40)),
-  waveBattleBeat(0.04),
+  dangerBattleBeat(rising(40)),
   "a defeat while not presenting is dropped",
 );
 
@@ -505,6 +563,7 @@ console.log("PASS weapon mastery windows, generations, stacking and expiry");
 
 const worldAt = (t: number) => ({
   arenaEpoch: t - 60_000,
+  rockSeed: 7,
   asteroids: [
     { id: "rock0001", radius: 41.26, rot: 0, vx: 12.34, vy: -5.67, x: 1200.4, y: 800.6 },
     { id: "rock0002", radius: 12, rot: 0, vx: 0, vy: 30, x: 300, y: 300 },
@@ -516,7 +575,8 @@ const worldAt = (t: number) => ({
   playH: 2160,
   playW: 3840,
   pulls: [],
-  sectorBossIdx: -1,
+  round: 0,
+  roundBossIdx: -1,
   shards: [],
   ufo: null,
 });
@@ -525,7 +585,8 @@ const touched = (ops: PatchOp[]) =>
   ops.flatMap(([path]) => {
     const p = path.slice(0, 2).join("/");
 
-    return !p.startsWith(HOT_KEY) && !["arenaEpoch", "playW", "playH", "sectorBossIdx"].includes(p)
+    return !p.startsWith(HOT_KEY) &&
+      !["arenaEpoch", "ts", "playW", "playH", "roundBossIdx"].includes(p)
       ? [p]
       : [];
   });
@@ -599,21 +660,53 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
   );
   console.log("PASS host shares carry only the rows a guest cannot extrapolate");
 
+  const ship = new Set<Skill>();
+
+  const purse: Hold = new Map([
+    [ORE_IRON, 900],
+    [ORE_LUMEN, 900],
+    [ORE_CORE, 900],
+  ]);
+
+  const state = (skill: Skill) => offer(ship, purse, skill);
+  assert.deepEqual(buyable(ship, purse), ["twin", "tractor", "burner"]);
+  assert.equal(state("pierce"), "needs");
+  assert.ok(buySkill(ship, purse, "twin") && buySkill(ship, purse, "front"));
+  assert.equal(state("burner"), "otherTree", "the first skill picks the tree");
+  assert.ok(buySkill(ship, purse, "tail"));
+  assert.equal(state("pierce"), "otherLimb", "one limb per ship");
+  assert.equal(state("seek"), "otherLimb", "and nothing further up the other");
+  assert.ok(
+    ["bounce", "drone", "shrapnel"].every((id) => isSkill(id) && buySkill(ship, purse, id)),
+  );
+  assert.equal(state("hail"), "otherLimb", "one end per ship");
+  assert.equal(ship.size, TIER_MAX, "a tree is climbed end to end");
+  assert.deepEqual(unpackSkills(packSkills(ship)), new Set(SKILL_IDS.filter((id) => ship.has(id))));
+  const fitted = gunsOf(ship, "charged");
+  assert.deepEqual(unpackGuns(packGuns(fitted)), fitted);
+  const iron = purse.get(ORE_IRON) ?? 0;
+  stripSkills(ship, purse);
+  assert.equal(ship.size, 0);
+  assert.equal(purse.get(ORE_IRON), iron + Math.floor((900 - iron) / 2));
+  console.log("PASS skills: one tree, one side of each fork, half back on a strip");
+
   const scatter = WEAPONS_SPECIAL.find((w) => w.name === "SCATTER");
   assert.ok(scatter);
+
+  const guns = gunsOf(downTree("gunner", 6), "charged");
 
   const sent: FireSpec = {
     angle: 0.7,
     chain: null,
     code: WEAPONS_SPECIAL.indexOf(scatter),
     kind: "volley",
-    level: 2,
+    guns,
     lock: null,
     seed: 4242,
     t: 1000,
     twin: 1.1,
     twinLock: null,
-    weapon: scaleWeaponForLevel(scatter, 2),
+    weapon: scalePickup(scatter, guns),
     x: 500,
     y: 400,
   };
@@ -695,17 +788,82 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
   intents.asteroidHit("rock0001", 1 / 3);
   intents.shotConsumed("shot0001");
   intents.pull(10, 20, 800);
-  intents.flush(inboxLink);
+  intents.spill(100, 200, new Map([[ORE_IRON, HOLD_KIND_MAX]]));
+  intents.knock(5, 6, new Map([[ORE_IRON, 4]]));
+  intents.rivalHit("rival-00a", { at: { x: 7, y: 8 }, blast: 0, heavy: true, shot: 12.5 });
+  intents.flush(inboxLink, 3);
   assert.deepEqual(delivered, {
     hits: [
       { damage: 25, id: "enemy001", kind: "enemy", kx: 3, ky: -4 },
       { damage: 0.333, id: "rock0001", kind: "asteroid" },
     ],
     pulls: [{ ms: 800, x: 10, y: 20 }],
+    knock: { ore: new Map([[ORE_IRON, 4]]), x: 5, y: 6 },
     shots: ["shot0001"],
+    round: 3,
+    spill: { ore: new Map([[ORE_IRON, HOLD_KIND_MAX]]), x: 100, y: 200 },
+    strikes: [
+      { id: "rival-00a", salvo: { at: { x: 7, y: 8 }, blast: 0, heavy: true, shot: 12.5 } },
+    ],
   });
   inboxLink.destroy();
   console.log("PASS a frame's intents reach the host as one batch");
+
+  for (const path of PATHS) {
+    for (let i = 0; i < 40; i += 1) {
+      const id = newRivalId(path);
+      const { build, path: read } = natureOf(id);
+      assert.equal(read, path, "a rival's path is read back from its id");
+      const skills = new Set<Skill>();
+      const hold: Hold = new Map();
+
+      for (const skill of build) {
+        for (const kind of [ORE_IRON, ORE_LUMEN, ORE_CORE]) {
+          hold.set(kind, HOLD_KIND_MAX);
+        }
+
+        assert.ok(buySkill(skills, hold, skill), `${id} can buy ${skill} in its turn`);
+      }
+    }
+  }
+
+  {
+    const { hull } = newRival(newRivalId("raider"), 0);
+    const barrel = { at: { x: 0, y: 0 }, blast: 0, heavy: false, shot: 60 };
+
+    const drains = [0, 10, 20, 60, 130].map(
+      (ms) => hull.salvo("p1", barrel, 9000 + ms)?.drain ?? 0,
+    );
+
+    assert.deepEqual(drains, [60, 30, 0, 0, 60], "barrels landing apart share one hit's cap");
+
+    console.log("PASS a volley that lands over a few frames is capped as one hit");
+  }
+
+  {
+    const flown = newRival(newRivalId("raider"), 0);
+    flown.pilot.shipX = 1200.5;
+    flown.pilot.hold.set(ORE_LUMEN, 9);
+    flown.pilot.skills.add("burner");
+    flown.pilot.noise.level = 1;
+    flown.score = 77;
+    const shared = rivalState(flown, 4, 5000, 0);
+    const rows = encodeRivals(new Map([[flown.id, shared]]), 5000);
+    const poses = readRivalPoses(rows[RIVALS_HOT_KEY]);
+    assert.ok(poses, "the rivals' poses decode");
+    const read = readRivals(rows[RIVALS_KEY], poses.poses, poses.t).get(flown.id);
+    assert.deepEqual(
+      read,
+      { ...shared, hold: read?.hold },
+      "a rival reads the same on every client",
+    );
+    assert.equal(read?.hold.get(ORE_LUMEN), 9);
+  }
+
+  assert.equal(packNoise(0.999), 0.95, "nearly full never reads as full");
+  assert.equal(packNoise(1), 1);
+
+  console.log("PASS rivals: every build can be bought, and every client reads the same ship");
 
   const grants: [string, string | null][] = [];
 
@@ -730,4 +888,268 @@ const rowOf = (room: WireRecord, key: string, id: string) => asWireRecord(room[k
   assert.equal(soloLink.claimed("i:item0001"), false);
   soloLink.destroy();
   console.log("PASS a solo claim is granted at once and lapses");
+}
+
+const nodesOf = (t: Terrain) => {
+  const out: number[] = [];
+
+  for (let j = 0; j < GRID; j += 1) {
+    for (let i = 0; i < GRID; i += 1) {
+      out.push(t.node(i, j));
+    }
+  }
+
+  return out;
+};
+
+const built = (seed: number) => {
+  const t = new Terrain();
+  t.build(seed);
+
+  return t;
+};
+
+{
+  const host = built(7);
+  const guest = built(7);
+  assert.deepEqual(nodesOf(host), nodesOf(guest), "one seed, one map");
+
+  const face = host.nearestRock((GRID * CELL) / 2 + 900, (GRID * CELL) / 2, 2000);
+  assert.ok(face, "there is rock near the middle");
+
+  const cuts = Array.from(
+    { length: 40 },
+    (_, i) =>
+      [Math.round(face.x) + (i % 7) * 9, Math.round(face.y) + (i % 5) * 11, 40, 17] as const,
+  );
+
+  let removed = 0;
+
+  for (const c of cuts) {
+    removed += host.cut(...c, 1000).removed;
+  }
+
+  for (const c of cuts.toReversed()) {
+    guest.cut(...c, 2000);
+  }
+
+  assert.ok(removed > 0, "the cuts bit");
+  assert.deepEqual(nodesOf(host), nodesOf(guest), "cuts land the same in any order");
+
+  const digger = built(7);
+  const told = built(7);
+  let past = 0;
+
+  for (let i = 0; i < 30; i += 1) {
+    const cut = [Math.round(face.x), Math.round(face.y), 12, 17] as const;
+    const got = digger.cut(...cut, 1000);
+
+    if (got.worn) {
+      told.cut(...cut, 1000);
+      past += got.removed === 0 ? 1 : 0;
+    }
+  }
+
+  assert.ok(past > 0, "some cuts only wear rock that is already open");
+  assert.deepEqual(nodesOf(digger), nodesOf(told), "those cuts reach the others too");
+
+  const late = built(7);
+
+  for (const key of host.cutChunks()) {
+    const text = host.encodeChunk(key);
+    assert.ok(text.length <= CHUNK * CHUNK, "a chunk packs into a character a node");
+    late.mergeChunk(key, text, 3000);
+    late.mergeChunk(key, text, 3000);
+  }
+
+  assert.deepEqual(nodesOf(host), nodesOf(late), "the saved chunks rebuild the worn map");
+  assert.equal(CHUNK * CHUNKS, GRID);
+  console.log("PASS rock: same map from a seed, cuts in any order, saved chunks");
+
+  for (const seed of [1, 7, 99, 4242]) {
+    const t = built(seed);
+    const mid = Math.floor(GRID / 2);
+    const flown = new Uint8Array(GRID * GRID);
+    const queue = [mid * GRID + mid];
+    flown[queue[0] ?? 0] = 1;
+
+    for (const idx of queue) {
+      const i = idx % GRID;
+      const j = Math.floor(idx / GRID);
+
+      for (const [di, dj] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const ni = i + di;
+        const nj = j + dj;
+        const n = nj * GRID + ni;
+
+        if (ni >= 0 && nj >= 0 && ni < GRID && nj < GRID && flown[n] === 0 && t.node(ni, nj) <= 0) {
+          flown[n] = 1;
+          queue.push(n);
+        }
+      }
+    }
+
+    for (const [from, to] of [
+      [HUB_R, RING_2_R],
+      [RING_2_R, RING_3_R],
+      [RING_3_R, RING_3_R + 2200],
+    ] as const) {
+      let open = 0;
+      let reached = 0;
+      let total = 0;
+
+      for (let j = 0; j < GRID; j += 1) {
+        for (let i = 0; i < GRID; i += 1) {
+          const r = Math.hypot(i - mid, j - mid) * CELL;
+
+          if (r < from || r >= to) {
+            continue;
+          }
+
+          total += 1;
+
+          if (t.node(i, j) <= 0) {
+            open += 1;
+            reached += flown[j * GRID + i] ?? 0;
+          }
+        }
+      }
+
+      const label = `seed ${seed}, ring from ${from}`;
+      assert.ok(open / total > 0.65 && open / total < 0.94, `${label}: ${open / total} open`);
+      assert.ok(reached / open > 0.5, `${label}: only ${reached / open} reachable without digging`);
+    }
+  }
+
+  console.log("PASS rock: every ring is mostly open, and most of it can be flown to");
+}
+
+{
+  const STEP_MS = 1000 / 60;
+
+  const digFor = (n: Noise, from: number, seconds: number, rate: number) => {
+    const heard: number[] = [];
+    const steps = Math.round((seconds * 1000) / STEP_MS);
+
+    for (let i = 1; i <= steps; i += 1) {
+      const now = from + i * STEP_MS;
+      addNoise(n, (rate * STEP_MS) / 1000, now);
+
+      if (settleNoise(n, true, now, STEP_MS / 1000)) {
+        heard.push((now - from) / 1000);
+      }
+    }
+
+    return heard;
+  };
+
+  const [bare] = digFor(newNoise(), 0, NOISE_BARE_S + 2, NOISE_BARE_RATE);
+  assert.ok(bare !== undefined && Math.abs(bare - NOISE_BARE_S) < 1.5, `bare ship: ${bare}s`);
+
+  const [best] = digFor(newNoise(), 0, NOISE_BARE_S, NOISE_BARE_RATE * 1000);
+  assert.ok(best !== undefined && best >= NOISE_FASTEST_S - 0.1, `best digger: ${best}s`);
+
+  const n = newNoise();
+  const cuts = digFor(n, 0, NOISE_FASTEST_S + 0.5, NOISE_BARE_RATE * 1000);
+  assert.equal(cuts.length, 1, "full noise is heard once");
+  const after = (NOISE_FASTEST_S + 0.5) * 1000;
+  assert.deepEqual(digFor(n, after, NOISE_HEARD_MS / 1000 - 1, 9000), [], "and holds while it is");
+  assert.equal(n.level, 1);
+
+  const calm = after + NOISE_HEARD_MS + 1000;
+  settleNoise(n, true, calm, 0.016);
+  assert.equal(n.level, NOISE_AFTER, "then it drops, though not to nothing");
+
+  for (let t = 0; t < (NOISE_CALM_S + 2) * 1000; t += STEP_MS) {
+    settleNoise(n, true, calm + t, STEP_MS / 1000);
+  }
+
+  assert.equal(n.level, 0, "a ship that stops digging goes quiet");
+
+  digFor(n, 90_000, 5, 9000);
+  settleNoise(n, false, 95_000, 0.016);
+  assert.equal(n.level, 0, "a death is silence");
+
+  console.log("PASS noise: grows with digging, is heard once, fades when it stops");
+}
+
+{
+  const near = { noise: 0, x: 4000, y: 4000 };
+  const loud = { noise: 1, x: 5200, y: 4000 };
+  const between = { x: 4400, y: 4000 };
+  assert.equal(seemsNearest([near, loud], between), loud, "a loud ship is worth a detour");
+  assert.equal(seemsNearest([near, { ...loud, noise: 0 }], between), near);
+  assert.equal(seemsNearest([near, loud], { x: 4100, y: 4000 }), near, "but not past any distance");
+
+  const flow = new FlowField(new Terrain());
+  flow.update([near, loud], 0);
+  assert.ok((flow.heading(between.x, between.y)?.x ?? 0) > 0, "the way round rock agrees");
+  flow.update([near, { ...loud, noise: 0 }], 10_000);
+  assert.ok((flow.heading(between.x, between.y)?.x ?? 0) < 0);
+
+  for (const t of [0, 300, 600]) {
+    assert.ok(dangerOf(1, t) > dangerOf(0.5, t) && dangerOf(0.5, t) > dangerOf(0, t));
+  }
+
+  const ship = { id: "p1", x: 10.4, y: 20.6 };
+  assert.deepEqual([...readLoud(encodeLoud([ship]))], [["p1", { x: 10, y: 21 }]]);
+
+  const called = { p1: encodeSwarm({ x: 30.4, y: 40 }, 5000.2), p2: encodeSwarm(ship, 9000) };
+  assert.deepEqual(readSwarms(called).get("p1"), { t: 5000, x: 30, y: 40 });
+  assert.equal(readSwarms(called).size, 2);
+
+  console.log("PASS enemies go for the loud, by sight and round the rock");
+}
+
+{
+  const first: Quarry = { id: "p1", noise: 1, x: 4000, y: 4000 };
+  const second: Quarry = { id: "p2", noise: 1, x: 5600, y: 4000 };
+  const ships = [first, second];
+  const none = new Map<string, unknown>();
+  const debts = new SwarmDebts();
+
+  assert.deepEqual(debts.due(ships, none, PACK_MIN - 1), []);
+  assert.ok(debts.waiting, "a full arena holds the swarm, and lets nothing else in");
+  first.noise = NOISE_AFTER;
+  second.noise = 0;
+  assert.deepEqual(
+    debts.due(ships, none, 40),
+    [first],
+    "it still comes, unless the ship is silent",
+  );
+  assert.ok(!debts.waiting);
+  debts.paid("p1");
+  assert.deepEqual(debts.due(ships, none, 40), [], "and comes once");
+
+  first.noise = 1;
+  assert.deepEqual(debts.due(ships, new Map([["p1", 0]]), 40), [], "not two close together");
+  debts.due(ships, none, 0);
+  debts.clear();
+  first.noise = 0.3;
+  assert.ok(!debts.waiting);
+  assert.deepEqual(debts.due(ships, none, 40), [], "a new round owes nobody");
+
+  first.noise = 1;
+  second.noise = 1;
+  assert.equal(callerOr(ships, first, "p2"), second, "each pack goes for the ship that called it");
+  assert.equal(callerOr(ships, second, "p1"), first);
+  assert.equal(callerOr([second], first, "p1"), second, "a lost caller leaves the nearest");
+
+  const pack = { x: 4400, y: 4000 };
+  const shared = new FlowField(new Terrain());
+  shared.update(ships, 0);
+  const own = new FlowField(new Terrain());
+  own.update([second], 0);
+  assert.ok(
+    (shared.heading(pack.x, pack.y)?.x ?? 0) < 0,
+    "round rock, the shared way is the nearest",
+  );
+  assert.ok((own.heading(pack.x, pack.y)?.x ?? 0) > 0, "a pack's own way leads to its caller");
+
+  console.log("PASS a swarm waits for room, and goes for the ship that called it");
 }

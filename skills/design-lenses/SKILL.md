@@ -1,9 +1,9 @@
 ---
 name: design-lenses
-description: "Critique a game's design through Schell's lenses, MDA and systems thinking, ranking findings by severity with fixes. Design-level review, not bugs or feel tuning."
+description: "Critique a game's design through Schell's lenses, MDA and systems thinking, ranking findings by severity with fixes. Design-level review, not bugs or feel tuning. Use when a game works but isn't fun, or the person asks what is wrong with the design."
 ---
 
-# Design lens review
+# Critique the design
 
 A lens is a viewpoint plus questions, not a rule (Schell). This skill runs a
 battery of lenses against a game and outputs findings an agent can implement.
@@ -181,6 +181,9 @@ implementable change.
 = boring. What is the player still learning at minute 1, 3, 5? "Nothing" by
 minute 1 = no legs, regardless of polish.
 
-Related skills: `game-feel` (implements Juiciness/Feedback findings),
-`onboarding` (implements Accessibility/Flow findings), `game-balance`
-(implements Choices/Reward findings), `game-playbook` (the build recipe).
+## Related skills
+
+- `game-feel`: implements Juiciness/Feedback findings.
+- `onboarding`: implements Accessibility/Flow findings.
+- `game-balance`: implements Choices/Reward findings.
+- `game-playbook`: the build recipe.

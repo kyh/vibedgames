@@ -1,12 +1,9 @@
 ---
 name: pixel-art
-description: "Generate 2D pixel art assets with `vg generate`: characters, still sprites, backgrounds and parallax layers, background removal, and effect sprites derived from generated video."
-metadata:
-  author: Vibedgames
-  version: "0.1.0"
+description: "Generate 2D pixel art assets with `vg generate`: characters, still sprites, backgrounds and parallax layers, background removal, and effect sprites derived from generated video. Use when a game needs pixel art made, not drawn by hand."
 ---
 
-# 2D Game Assets
+# Make pixel art
 
 > Requires a signed-in `vg` CLI; the Vibedgames server holds the model API keys. If `vg` isn't on PATH or says you're not logged in, follow the `vg-setup` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`).
 
@@ -20,13 +17,11 @@ Always use `--json` so output is machine-readable. Use `--download` to save file
 
 **Craft rule (all paths): no baked shadows in the sprite.** Prompt against cast/contact/ground shadows, base ellipses, and floor lines — the engine adds shadows at render time, and a baked-in shadow fights the engine's.
 
-**Ship pixel art as PNG or lossless WebP, never lossy** (why and how: `asset-pipeline` → PNG Dimension Listing).
+**Ship pixel art as PNG or lossless WebP, never lossy** (why and how: `asset-pipeline` → PNG dimension listing).
 
 **Craft rule: the uniform-pixel-grid rule applies to sprites and tiles only.** FX, weather particles, and swung weapons may scale, rotate, and move sub-pixel — mixed pixel sizes on those layers read smoother, not wrong (every good pixel-art game cheats here). Don't pixel-snap particle/FX layers or force effects onto the sprite grid.
 
 **Convention: keep prompt + model per sequence in a `*-sources.json` next to the assets** (e.g. `combat-fx-sources.json`), so any sheet can be regenerated without the session that made it.
-
----
 
 ## Execution rules, follow these strictly
 
@@ -74,8 +69,6 @@ layer1-sky game-assets/pirate-carrot/backgrounds/layer1-sky.png
 https://...
 ```
 
----
-
 ## Models in the stack
 
 These recipes' prompts are written and tested for Nano Banana Pro (it returns PNG and holds a sheet's grid), so they name it instead of the `model-catalog` image default. A single non-pixel sprite or prop uses the catalog default with `--background transparent`.
@@ -84,8 +77,6 @@ These recipes' prompts are written and tested for Nano Banana Pro (it returns PN
 - **Nano Banana Pro Edit**: `fal-ai/nano-banana-pro/edit`, edits that reference the character (image → pixel art, background layers 2–3)
 - **Background removal**: `vg generate remove-background` (the `model-catalog` default), on every character and cut-out layer
 - For another model, see `model-catalog`.
-
----
 
 ## Recipe 1. Generate character
 
@@ -111,13 +102,9 @@ vg generate run fal-ai/nano-banana-pro/edit \
 
 Read `result.images[0].url` from the tool result — that is `CHARACTER_URL`, needed by Recipes 2 and 4. (`downloaded_files` holds local paths, not urls.)
 
----
-
 ## Recipe 2. Animated characters
 
 Animated characters are pose boards: use `animated-spritesheets`. Recipe 1's `CHARACTER_URL` is the identity reference for its anchor step, which re-renders the character on a chroma matte that `process-sheet` can key (Recipe 1's white background can't be).
-
----
 
 ## Recipe 3. Remove backgrounds
 
@@ -126,8 +113,6 @@ vg generate remove-background --image_url "<character_url>" --prompt "the charac
 ```
 
 **The cut-out is segmentation, not chroma-key.** It removes the background even when the subject shares the background's color — a white-armored character on a white background comes out clean, with the white armor intact. Do **not** reach for ffmpeg `colorkey`/`chromakey` to cut sprite backgrounds: it punches holes in any same-colored part of the subject. It also handles a multi-frame sheet in a single call, keeping every frame, and the result keeps the input's dimensions.
-
----
 
 ## Recipe 4. Generate backgrounds
 
@@ -160,8 +145,6 @@ vg generate remove-background --image_url "<layer3_url>" --prompt "the foregroun
 ```bash
 vg generate run fal-ai/nano-banana-pro --prompt "$ISO_MAP_PROMPT" --aspect_ratio "1:1" --resolution "1K" --download ./game-assets/<slug>/backgrounds/map.png --json
 ```
-
----
 
 ## Recipe 5. Animated FX from a generated video (explosions, fire, magic)
 
@@ -212,13 +195,9 @@ This same pattern works for muzzle flashes, magic bursts, impact sparks, and por
 
 **Still-image FX boards use the same two lanes.** `--background transparent` on the gpt-image endpoints fails for glowing effects — it returns alpha≈254 with the glow painted in (solid sprites and props cut fine). Energy art (fire, lightning, magic) goes on flat black, drawn with ADD. Matter art (smoke, debris, liquid) goes on flat `#00FF00` (`#FF00FF` for green effects) → chroma-key + despill.
 
----
-
 ## Recipe 6. Ability/spell FX boards (12 still frames)
 
 One board per effect: a 4×3 grid of 12 consecutive frames on a Recipe 5 matte (energy on black, matter on `#00FF00`), sliced to a 128-px 12×1 strip. Prompt shape, the slicing chain and the aim/offset rules live in [references/fx-boards.md](references/fx-boards.md); the template is `$FX_BOARD_PROMPT` in [references/prompts.md](references/prompts.md) (Recipe 6).
-
----
 
 ## Parameters
 

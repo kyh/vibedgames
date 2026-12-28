@@ -3,7 +3,7 @@ name: onboarding
 description: "Design a game's first minute: invisible tutorials, difficulty curves, failure and retry loops, assist modes. Use when players quit early or don't get it."
 ---
 
-# Onboarding & difficulty
+# Design the onboarding
 
 A Vibedgames player arrives cold from a link, mid-conversation, with seconds
 of patience. The first session is the whole funnel: studios call it the
@@ -119,7 +119,9 @@ multiple input schemes, pause anywhere.
 - **Show improvement against the player's own best first** (times, a ghost,
   an early enemy that returns in groups), then friends or nearby scores.
 
-## Audit checklist (every "no" is a defect)
+## Done means
+
+Every answer is yes. Each "no" is a defect:
 
 1. Meaningful input within 5s of load?
 2. Core verb performed in real play within 30s?
@@ -137,6 +139,9 @@ multiple input schemes, pause anywhere.
 14. Something softens after 3–5 failures at the same spot?
 15. Score/goal visible at all times?
 
-Related skills: `design-lenses` (finds the problems this skill fixes),
-`level-design` (teaching through geometry), `game-feel` (the juicy first
-input), `game-playbook` (build order).
+## Related skills
+
+- `design-lenses`: finds the problems this skill fixes.
+- `level-design`: teaching through geometry.
+- `game-feel`: the juicy first input.
+- `game-playbook`: build order.

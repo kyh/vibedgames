@@ -1,9 +1,9 @@
 ---
 name: deploy
-description: "Deploy a static browser game (Vite, Phaser, Three.js, plain HTML) to Vibedgames with the deploy tool or `vg deploy`."
+description: "Deploy a static browser game (Vite, Phaser, Three.js, plain HTML) to Vibedgames with the deploy tool or `vg deploy`. Use when the person wants a game live, a link to share, or an update to one already online."
 ---
 
-# Vibedgames Deploy
+# Deploy a game
 
 For a connected `deploy` tool, build and preview the game first. When the user wants it live, call `deploy` with the chosen `slug` and `bundle: true`. PUT the bytes of `tar -czf game.tgz -C dist .` to `bundleUpload.url` with `bundleUpload.headers`. Call `deploy` again with the same `slug`, returned `deploymentId` and `publish: true`. Check `published` and verify the returned URL. For a small text-only game, pass `files` with each file's `path` and `content`, including `index.html`, in one publish call.
 

@@ -46,6 +46,16 @@ export interface Beam {
   traveled: number;
   /** GLAIVE visual spin. */
   spin: number;
+  /** Where the rock was last checked up to (sys/beam-sim.ts meetRock). */
+  rockFrom: Vec;
+  /** Rock drilled through so far by a piercing beam, px. */
+  bored: number;
+  /** How much further the hole it last cut still counts as rock, px. */
+  boreCover: number;
+  /** Stopped by rock: it still hits what it reached this frame, then goes. */
+  spent: boolean;
+  /** This blast has taken its bite out of the rock. */
+  blasted: boolean;
   /** HUD mastery tracking for the local RAILGUN/GLAIVE window; null otherwise. */
   mastery: MasteryShot | null;
 }
@@ -58,6 +68,9 @@ export const BEAM_CULL_MARGIN = 200;
 export const newBeam = (origin: Vec, angle: number, weapon: Weapon, now: number) => {
   const b: Beam = {
     angle,
+    blasted: false,
+    boreCover: 0,
+    bored: 0,
     bouncesLeft: weapon.ricochet?.bounces ?? 0,
     chain: null,
     collapseUntil: 0,
@@ -71,6 +84,8 @@ export const newBeam = (origin: Vec, angle: number, weapon: Weapon, now: number)
     mastery: null,
     mine: null,
     released: false,
+    rockFrom: { ...origin },
+    spent: false,
     spin: now % 1000,
     tail: { ...origin },
     target: null,

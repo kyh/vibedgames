@@ -1,5 +1,3 @@
-import { arenaIntensity, wavePulse } from "../shared/constants.ts";
-
 export type BattleBeat = "quiet" | "build" | "crest" | "aftermath";
 
 export type BattleBeatInput = Readonly<{
@@ -7,29 +5,21 @@ export type BattleBeatInput = Readonly<{
   epoch: number;
   presenting: boolean;
   bossAlive: boolean;
+  danger: number;
 }>;
 
 const SETTLE_MS = 700;
 const GAP_MS = 1500;
 const AFTERMATH_MS = 6000;
 
-/** Read the existing 90s wave phase without the unbounded difficulty ramp: once
- * gameplay intensity caps, its absolute value loses the trough entirely. */
-export const waveBattleBeat: (tSec: number) => Exclude<BattleBeat, "aftermath"> = (tSec) => {
-  if (!Number.isFinite(tSec)) {
+/** The mood that `danger` calls for: how loud I dig, or how thick the enemies
+ *  round me are, 0 to 1. */
+export const dangerBattleBeat: (danger: number) => Exclude<BattleBeat, "aftermath"> = (danger) => {
+  if (!(danger >= 0.35)) {
     return "quiet";
   }
 
-  const t = Math.max(0, tSec);
-  const phase = t % 90;
-  const phasePeak = 1.2 * (1 + phase / 180);
-  const pressure = (arenaIntensity(phase) / phasePeak) * wavePulse(t);
-
-  if (pressure < 0.35) {
-    return "quiet";
-  }
-
-  return pressure >= 0.68 ? "crest" : "build";
+  return danger >= 0.7 ? "crest" : "build";
 };
 
 /** Music/backdrop mood with hysteresis; a boss defeat resolves into an aftermath. */
@@ -81,7 +71,7 @@ export class BattleBeatDirector {
       return "aftermath";
     }
 
-    return waveBattleBeat((input.now - input.epoch) / 1000);
+    return dangerBattleBeat(input.danger);
   }
 
   private isImmediate(input: BattleBeatInput, adopt: boolean, desired: BattleBeat) {

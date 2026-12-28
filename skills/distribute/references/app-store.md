@@ -39,7 +39,7 @@ between the build and the shell, not native code:
   fills its memory, and iOS kills the web view's process with no error in
   the game: the app shows white.
 - **Map touch on purpose.** Set `OrbitControls`' `touches` (and any custom
-  controls) explicitly (`threejs` → Camera Controls); the defaults were
+  controls) explicitly (`threejs` → Camera controls); the defaults were
   chosen for a mouse.
 - **Resolve every animation clip at startup** and fail loudly on a missing
   name (`threejs` → `references/generated-assets.md` § 4); a renamed clip

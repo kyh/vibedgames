@@ -1,10 +1,14 @@
 import { now as simNow } from "./clock.ts";
+import { ORE_CORE, ORE_IRON, ORE_LUMEN } from "./ore.ts";
+import type { Hold } from "./ore.ts";
 import { rand } from "./rng.ts";
+import type { Skills } from "./upgrades.ts";
 
-export const WORLD_W = 7680;
-export const WORLD_H = 4320;
+/** The map: a square of diggable rock (shared/terrain.ts). */
+export const WORLD_W = 17_920;
+export const WORLD_H = 17_920;
 
-/** 1-player play size (the arena felt right at this for solo). */
+/** The trailer's own small, rock-free stage. */
 export const BASE_WORLD_W = 3840;
 export const BASE_WORLD_H = 2160;
 
@@ -12,22 +16,6 @@ export const BASE_WORLD_H = 2160;
  *  single knob for the bleed ring (starfield + masks reference it). Keeps the
  *  arena from looking hard-cut at the boundary. */
 export const WORLD_BLEED_PX = 1200;
-
-/** Play-area linear scale from player count: 1.0 at 1p → 2.0 at 32p (so the
- *  play box grows from BASE_WORLD to the full WORLD max). sqrt so each added
- *  player widens the arena less than the last. Both dims scale equally, so the
- *  16:9 aspect (and the minimap) is preserved. */
-export const worldScaleForPlayers = (playerCount: number) => {
-  const n = Math.max(1, playerCount);
-
-  return Math.min(2, 1 + (Math.sqrt(n) - 1) / (Math.sqrt(32) - 1));
-};
-
-export const playWidthForPlayers = (playerCount: number) =>
-  Math.min(WORLD_W, Math.round(BASE_WORLD_W * worldScaleForPlayers(playerCount)));
-
-export const playHeightForPlayers = (playerCount: number) =>
-  Math.min(WORLD_H, Math.round(BASE_WORLD_H * worldScaleForPlayers(playerCount)));
 
 export const SHIP_RADIUS = 8;
 
@@ -69,12 +57,9 @@ export const INVULNERABLE_MS = 2000;
 /** Invulnerability blink: alpha alternates 0.3/0.9 on this period. */
 export const INVULN_BLINK_MS = 200;
 
-/** Respawn keeps this far from the world edges. */
-export const RESPAWN_EDGE_MARGIN = 300;
-
-/** First spawn lands in the central region (this fraction inset per side) so
- *  the opening camera never shows past the world border. */
-export const INITIAL_SPAWN_CENTER_FRAC = 1 / 3;
+/** Ships arrive in this ring round the middle of the map, px. */
+export const RESPAWN_RING_MIN = 380;
+export const RESPAWN_RING_MAX = 1500;
 
 /** Respawn re-rolls until this far from every enemy + big asteroid. */
 export const RESPAWN_CLEARANCE = 700;
@@ -128,16 +113,18 @@ export const enemyCap = (intensity: number, pressure: number, wave = 1) =>
 export const enemySpawnIntervalMs = (intensity: number) =>
   Math.min(8000, Math.max(700, 2100 / intensity));
 
-/** Host seeds this many asteroids at arena start (don't wait for the interval). */
-export const ASTEROID_SEED_COUNT = 7;
-
 export const ASTEROID_MAX_RADIUS = 80;
 export const ASTEROID_MIN_RADIUS = 5;
 export const ASTEROID_VERTEX_COUNT = 12;
 export const ASTEROID_ROT_SPEED = 0.3;
 
-/** Removed once this far past the world edge. */
-export const ASTEROID_CULL_MARGIN = ASTEROID_MAX_RADIUS + 20;
+/** Loose rocks drift in from this far around a player, off screen. */
+export const DRIFT_RING_MIN = 950;
+export const DRIFT_RING_MAX = 1700;
+
+/** A loose rock or enemy this far from every player is dropped, so the caps
+ *  are always spent on someone. */
+export const LEFT_BEHIND_DIST = 2800;
 
 /** Size-inverse speed retune: 36 px/s (r=80) … 171 px/s (r=5). */
 export const asteroidSpeed = (radius: number) =>
@@ -169,62 +156,62 @@ export const SPECIAL_WEAPON_DURATION_MS = 20_000;
  *  replacing; the extended expiry never reaches past now + this cap. */
 export const ITEM_STACK_CAP_MS = 60_000;
 
-export const SHARD_LIFETIME_MS = 8000;
+/** Ore a kill drops drifts this long. */
+export const SHARD_LIFETIME_MS = 14_000;
 
-/** Generous pickup radius (items are 15): shards are hoover candy. */
-export const SHARD_PICKUP_RADIUS = 40;
+/** What a dead ship drops drifts longer: worth a detour, and worth a fight. */
+export const SPILL_LIFETIME_MS = 45_000;
+
+/** Pieces a dead ship's hold breaks into, at most. */
+export const SPILL_PIECES_MAX = 15;
+
+/** One spill per ship in this long. */
+export const SPILL_GAP_MS = 2000;
+
+/** Hits shake ore out of a ship no more often than this (PLUNDER). */
+export const KNOCK_GAP_MS = 700;
+
 export const SHARD_DRIFT_SPEED = 18;
 
+/** A dead ship's ore stays about where it fell, so the marker on it holds. */
+export const SPILL_DRIFT_SPEED = 4;
+
 /** Host cap; oldest culled past it (one swarm wipe can't flood the wire). */
-export const SHARDS_MAX_LIVE = 48;
-export const SHARD_TINT = 0x9f_fc_e8;
+export const SHARDS_MAX_LIVE = 72;
 
 /** MAGNET pulls shards harder than items (140). */
 export const SHARD_MAGNET_PULL_SPEED = 320;
 
-/** Fodder kills always drop 1-2 shards. */
-export const FODDER_SHARD_MIN = 1;
-export const FODDER_SHARD_MAX = 2;
+/** Pieces of ore every kill drops: iron from the small fry, lumen from the
+ *  elites, and from the boss the core for one top tier. */
+export const KILL_ORE = {
+  dreadnought: { count: 4, kind: ORE_CORE, pieces: 8 },
+  drone: { count: 1, kind: ORE_IRON, pieces: 1 },
+  lancer: { count: 2, kind: ORE_LUMEN, pieces: 1 },
+  sniper: { count: 1, kind: ORE_IRON, pieces: 3 },
+  spawner: { count: 2, kind: ORE_LUMEN, pieces: 2 },
+  splitter: { count: 1, kind: ORE_LUMEN, pieces: 2 },
+  warden: { count: 2, kind: ORE_LUMEN, pieces: 2 },
+  wasp: { count: 1, kind: ORE_IRON, pieces: 2 },
+} satisfies Record<EnemyKind, { count: number; kind: number; pieces: number }>;
 
-/** Asteroid destroys drop shards scaled by radius: ~radius/15, 1..5. */
-export const asteroidShardCount = (radius: number) =>
-  Math.max(1, Math.min(5, Math.round(radius / 15)));
+/** Iron in a drifting asteroid, by size: 1..3 pieces. */
+export const asteroidIron = (radius: number) => Math.max(1, Math.min(3, Math.round(radius / 25)));
 
-/** Non-enemy XP awards. Enemy per-kill XP lives in ENEMY_SPECS[kind].xp. */
-export const XP = {
+/** What everything but an enemy scores (enemies: ENEMY_SPECS[kind].points).
+ *  Points rank the round and buy nothing. */
+export const POINTS = {
   /** Flat per asteroid chip hit, never combo-multiplied. */
   ASTEROID_CHIP: 1,
   ASTEROID_DESTROY: 6,
-  /** The boss: a marquee XP event without one-shotting you to the cap. */
-  BOSS_DESTROY: 600,
-  /** Orb (former score shard) pickup. Flat, never combo-multiplied. */
-  ORB: 4,
   PLAYER_KILL: 45,
   UFO_DESTROY: 60,
 } as const;
 
-/** Bounded so the base loadout stays a notch below specials — caps the
- *  snowball. Short (3) so each level is a big, visible step: the ship hull
- *  upgrades AND every weapon (base + picked-up specials) scales each level. */
-export const LEVEL_CAP = 3;
-export const XP_BASE = 70;
-export const XP_GROWTH = 1.6;
-
-/** XP needed to go from `level` → `level+1`. Super-linear: L1→2 = 70,
- *  L2→3 = 112 — 182 total to cap. */
-export const xpToNext = (level: number) =>
-  Math.round(XP_BASE * XP_GROWTH ** (Math.max(1, level) - 1));
-
-/** On death: lose this fraction of progress INTO the current level. Absolute
- *  loss scales with level cost, so the leader pays the most (anti-snowball);
- *  floor-protected to drop at most XP_DEATH_MAX_DELEVELS. */
-export const XP_DEATH_PENALTY_FRAC = 0.35;
-export const XP_DEATH_MAX_DELEVELS = 1;
-
 /** Kill-streak window; refreshed per kill, hard reset on expiry/death. */
 export const COMBO_WINDOW_MS = 4000;
 
-/** Combo multiplier — now multiplies XP gain on kills (not orbs/chips). */
+/** Combo multiplier on kill points (not on ore or chips). */
 export const comboMult = (streak: number) => {
   if (streak >= 15) {
     return 5;
@@ -243,15 +230,6 @@ export const comboMult = (streak: number) => {
   }
 
   return 1;
-};
-
-/** Shield-regen speed multiplier for a given level. Gentle (1.0 → 1.4 at cap):
- *  levelling makes your shield recover faster between fights without raising max
- *  HP, so the PvP eHP gap to a fresh player stays narrow. */
-export const baseRegenMult = (level: number) => {
-  const L = Math.max(1, Math.min(LEVEL_CAP, Math.round(level)));
-
-  return 1 + 0.15 * (L - 1);
 };
 
 export type WeaponSfx =
@@ -328,6 +306,10 @@ export interface Weapon {
   /** SINGULARITY: at `range` (or first contact) the orb freezes, emits the
    *  shared pull for SINGULARITY_PULL_MS, then pops its `explosion`. */
   singularity: boolean;
+  /** Gap between barrels that fire side by side, px. */
+  abreast: number;
+  /** Once it has flown `at` px, a shot hits `power` times as hard (LONGSHOT). */
+  ripens: { at: number; power: number } | null;
   sfx: WeaponSfx;
 }
 
@@ -350,6 +332,8 @@ export const WEAPON_DEFAULT: Weapon = {
   power: 0.25,
   range: 0,
   ricochet: null,
+  abreast: 0,
+  ripens: null,
   sentry: false,
   sfx: "pulse",
   singularity: false,
@@ -359,65 +343,6 @@ export const WEAPON_DEFAULT: Weapon = {
   tint: 0xff_ff_ff,
   width: 1,
   windupMs: 0,
-};
-
-const baseWeaponTint = (L: number) => {
-  if (L >= 3) {
-    return 0xff_f1_a8;
-  }
-
-  if (L >= 2) {
-    return 0xea_f6_ff;
-  }
-
-  return 0xff_ff_ff;
-};
-
-export const baseWeaponForLevel: (level: number) => Weapon = (level) => {
-  const L = Math.max(1, Math.min(LEVEL_CAP, Math.round(level)));
-  const power = 0.25 + 0.075 * (L - 1);
-  const intervalMs = Math.round(250 - 26 * (L - 1));
-  const tint = baseWeaponTint(L);
-
-  return {
-    ...WEAPON_DEFAULT,
-    intervalMs,
-    jitterDeg: L >= 3 ? 2 : 1,
-    mirror: false,
-    name: L <= 1 ? "BEAM" : `BEAM Lv${L}`,
-    pellets: L,
-    power,
-    sfx: "pulse",
-    spreadDeg: (L - 1) * 7,
-    tint,
-    width: L >= 3 ? 2 : 1,
-  };
-};
-
-/** Per-level multiplier applied to a PICKED-UP special weapon, so specials get
- *  stronger as you level too (the base weapon scales via baseWeaponForLevel). */
-export const weaponLevelMult = (level: number) => {
-  const L = Math.max(1, Math.min(LEVEL_CAP, Math.round(level)));
-
-  return 1 + (L - 1) * 0.18;
-};
-
-/** Return a level-scaled clone of a special weapon (more power + a bit faster).
- *  Same `name`, so HUD + pickup-stacking still match. L1 returns the input ref. */
-export const scaleWeaponForLevel = (w: Weapon, level: number) => {
-  const L = Math.max(1, Math.min(LEVEL_CAP, Math.round(level)));
-
-  if (L <= 1) {
-    return w;
-  }
-
-  const fireMult = 1 + (L - 1) * 0.07;
-
-  return {
-    ...w,
-    intervalMs: Math.max(40, Math.round(w.intervalMs / fireMult)),
-    power: w.power * weaponLevelMult(L),
-  };
 };
 
 const defineWeapon = (
@@ -756,6 +681,8 @@ export const FLAK_FRAG_WEAPON: Weapon = {
   power: 0.12,
   range: 0,
   ricochet: null,
+  abreast: 0,
+  ripens: null,
   sentry: false,
   sfx: "boom",
   singularity: false,
@@ -858,7 +785,16 @@ export const asteroidContactDamage = (r: number) =>
 
 export const PVP_DAMAGE_MULT = 1;
 export const PVP_MAX_SINGLE_HIT = 90;
+
+/** The most one hit of a rival the game flies takes off a person: nobody is
+ *  behind it to be proud of a one-shot. */
+export const RIVAL_MAX_SINGLE_HIT = 50;
 export const PVP_HIT_IFRAME_MS = 120;
+
+/** Barrels that fire side by side can land a frame apart: light hits this close
+ *  together are one volley, and all of them count. */
+export const PVP_VOLLEY_MS = 25;
+
 export const PVP_EXPLOSION_IFRAME_MS = 300;
 
 /** After any hull/asteroid/UFO drain: bounce + immunity vs ALL contact. */
@@ -910,6 +846,9 @@ export const SHIELD_MOD_SPECS = {
 export const BULWARK_CONE_DEG = 140;
 export const BULWARK_FRONT_MULT = 0.35;
 
+/** The same, off a bought FRONT PLATE. */
+export const PLATE_FRONT_MULT = 0.5;
+
 /** LEECH FIELD: each of YOUR enemy kills within range heals this much. */
 export const LEECH_FIELD_RANGE = 240;
 export const LEECH_FIELD_HEAL = 10;
@@ -927,6 +866,9 @@ export const REFLECT_MIN_SHIELD = 40;
 
 /** Shield drain per bounce (replaces the incoming volley's damage). */
 export const REFLECT_BOUNCE_COST = 12;
+
+/** A bought REFLECTOR throws back one shot, then needs this long. */
+export const REFLECT_REST_MS = 500;
 
 /** RAM is armed above this speed. */
 export const RAM_ARM_SPEED = 220;
@@ -1005,7 +947,7 @@ export const BOOSTER_SPECS = {
   twin: { durationMs: 20_000, name: "TWIN", tint: 0xa7_8b_fa },
 } satisfies Record<BoosterKind, BoosterSpec>;
 
-/** SALVAGE: XP-orb pickups are worth this multiple while held. */
+/** SALVAGE: ore is worth this multiple while held. */
 export const SALVAGE_MULT = 2;
 
 /** intervalMs & windupMs × this at fire time (+50% rate). */
@@ -1117,8 +1059,8 @@ export interface EnemySpec {
   tint: number;
   hitRadius: number;
   hp: number;
-  /** XP awarded on kill (combo-multiplied via registerKill). */
-  xp: number;
+  /** Scored on kill (combo-multiplied via registerKill). */
+  points: number;
 }
 
 /** v3 fodder rule: one NORMAL BEAM hit = power 0.25 x 100 = 25 HP, so
@@ -1130,27 +1072,22 @@ export interface EnemySpec {
  *  kill a dodging full-shield player (30 dmg / 2.8s cooldown vs 2.5s regen
  *  delay). */
 export const ENEMY_SPECS = {
-  dreadnought: { hitRadius: 60, hp: 14_000, name: "DREADNOUGHT", tint: 0xff_2d_2d, xp: 600 },
-  drone: { hitRadius: 7, hp: 20, name: "DRONE", tint: 0xff_7a_6b, xp: 5 },
-  lancer: { hitRadius: 9, hp: 160, name: "LANCER", tint: 0xd9_04_29, xp: 20 },
-  sniper: { hitRadius: 8, hp: 35, name: "SNIPER", tint: 0xff_5e_c7, xp: 14 },
-  spawner: { hitRadius: 14, hp: 500, name: "HIVE", tint: 0xc7_7d_ff, xp: 24 },
-  splitter: { hitRadius: 12, hp: 240, name: "SPLITTER", tint: 0xff_95_80, xp: 16 },
-  warden: { hitRadius: 16, hp: 520, name: "WARDEN", tint: 0xff_b3_47, xp: 28 },
-  wasp: { hitRadius: 8, hp: 25, name: "WASP", tint: 0xff_47_57, xp: 12 },
+  dreadnought: { hitRadius: 60, hp: 14_000, name: "DREADNOUGHT", points: 600, tint: 0xff_2d_2d },
+  drone: { hitRadius: 7, hp: 20, name: "DRONE", points: 5, tint: 0xff_7a_6b },
+  lancer: { hitRadius: 9, hp: 160, name: "LANCER", points: 20, tint: 0xd9_04_29 },
+  sniper: { hitRadius: 8, hp: 35, name: "SNIPER", points: 14, tint: 0xff_5e_c7 },
+  spawner: { hitRadius: 14, hp: 500, name: "HIVE", points: 24, tint: 0xc7_7d_ff },
+  splitter: { hitRadius: 12, hp: 240, name: "SPLITTER", points: 16, tint: 0xff_95_80 },
+  warden: { hitRadius: 16, hp: 520, name: "WARDEN", points: 28, tint: 0xff_b3_47 },
+  wasp: { hitRadius: 8, hp: 25, name: "WASP", points: 12, tint: 0xff_47_57 },
 } satisfies Record<EnemyKind, EnemySpec>;
 
-/** Point-blank sustained DPS of baseWeaponForLevel(L): L1 100, L2 ~290, L3 ~606. */
-export const baseBeamDps = (level: number) => {
-  const w = baseWeaponForLevel(level);
+/** Elites toughen over the round, whatever anyone has bought: guns are worth
+ *  paying for because nothing scales to meet them. */
+export const eliteHpMult = (roundS: number) =>
+  1 + 1.6 * Math.min(1, Math.max(0, roundS) / ROUND_LENGTH_S);
 
-  return (w.pellets * w.power * 100) / (w.intervalMs / 1000);
-};
-
-/** L1 1.0, L2 ~2.90, L3 ~6.06 — elite TTK becomes level-invariant by construction. */
-export const eliteHpMult = (maxLevel: number) => baseBeamDps(maxLevel) / baseBeamDps(1);
-
-/** Lv1-room elite HP (mirrors ENEMY_SPECS hp for these kinds). Kinds absent
+/** Elite HP at the start of a round (mirrors ENEMY_SPECS hp for these kinds). Kinds absent
  *  here (fodder, sniper, dreadnought) never route through eliteHp(). */
 export const ELITE_HP_BASE: ReadonlyMap<EnemyKind, number> = new Map([
   ["lancer", 160],
@@ -1159,27 +1096,22 @@ export const ELITE_HP_BASE: ReadonlyMap<EnemyKind, number> = new Map([
   ["spawner", 500],
 ]);
 
-/** HP the host stamps on an elite at spawn (the bossHp pattern): base × the
- *  room's beam-DPS multiplier. Stamped once — a mid-fight level-up never
- *  retro-buffs a live elite. Lv3 room: lancer 970 / splitter 1,455 /
- *  warden 3,152 / hive 3,030. */
-export const eliteHp = (kind: EnemyKind, maxLevel: number) => {
+/** HP the host stamps on an elite at spawn, `roundS` into the round. Stamped
+ *  once: a live elite never grows. */
+export const eliteHp = (kind: EnemyKind, roundS: number) => {
   const base = ELITE_HP_BASE.get(kind) ?? ENEMY_SPECS[kind].hp;
 
-  return Math.round(base * eliteHpMult(maxLevel));
+  return Math.round(base * eliteHpMult(roundS));
 };
 
-/** Kill XP for an enemy. Elites pay round(base × the multiplier their HP was
- *  stamped with at spawn — maxHp over the Lv1 base), so pts-per-second
- *  survives the durability retune and cost and reward move together;
- *  everything else (fodder, sniper, boss) pays the flat spec value. Read off
- *  the enemy itself: the shooter predicting the kill needs no view of who
- *  else is in the room. A Lv1 room pays exactly the pre-retune numbers. */
-export const enemyKillXp = (e: Pick<EnemyState, "kind" | "maxHp">) => {
-  const { xp } = ENEMY_SPECS[e.kind];
+/** Points for a kill. Elites pay by the HP they were stamped with, read off
+ *  the enemy itself, so the shooter predicting the kill needs to know nothing
+ *  else; everything else pays its flat spec. */
+export const enemyPoints = (e: Pick<EnemyState, "kind" | "maxHp">) => {
+  const { points } = ENEMY_SPECS[e.kind];
   const base = ELITE_HP_BASE.get(e.kind);
 
-  return base === undefined ? xp : Math.round((xp * e.maxHp) / base);
+  return base === undefined ? points : Math.round((points * e.maxHp) / base);
 };
 
 /** Enemies never fire unless their target is within this range (≈ on screen). */
@@ -1245,23 +1177,20 @@ export const BEACON_MIN_T_S = 90;
  *  interval is measured start-to-start: end-to-next-start comes to ~132s). */
 export const BEACON_MIN_INTERVAL_S = 180;
 
-/** Trickle cadence + amount: 3 XP/s to the SOLE controller (owner-simulated,
- *  flat — no per-level scaling; at LEVEL_CAP it honestly pays run-score only). */
+/** Trickle cadence + amount: 3 points/s to the SOLE controller (owner-
+ *  simulated, flat). */
 export const BEACON_TICK_MS = 1000;
-export const BEACON_XP_PER_TICK = 3;
+export const BEACON_POINTS_PER_TICK = 3;
 
-/** Controlled at expiry: bonus XP + ONE guaranteed pity-fed loot crystal at
+/** Controlled at expiry: bonus points + ONE guaranteed pity-fed loot crystal at
  *  the beacon center (chance=1, ITEMS_MAX_LIVE bypassed like UFO drops). */
-export const BEACON_HOLD_BONUS_XP = 40;
+export const BEACON_HOLD_POINTS = 40;
 
 /** Event tint family: solar gold + white core. Distinct from warden amber by
  *  geometry (a huge static hex ring). Keep gold off enemy and player kit. */
 export const BEACON_TINT = 0xff_d1_66;
 
-/** Placement: ≥ this far inside the barrier... */
-export const BEACON_EDGE_MARGIN = 600;
-
-/** ...and ≥ this far from every present player (fair approach run). If no
+/** Placement: ≥ this far from every present player (fair approach run). If no
  *  candidate satisfies it, the farthest-from-nearest-player candidate wins. */
 export const BEACON_PLAYER_CLEARANCE = 900;
 
@@ -1296,25 +1225,22 @@ export type BeaconState = {
   contested: boolean;
 };
 
-export const SECTOR_LENGTH_S = 540;
+/** A round: one map, one hold, one set of upgrades. */
+export const ROUND_LENGTH_S = 600;
 
-/** Guaranteed DREADNOUGHT beat: at this sector-relative second a sector that
+/** Guaranteed DREADNOUGHT beat: at this round-relative second a round that
  *  has not seen a dreadnought spawn yet force-spawns one (host rule, additive
  *  to the organic gates — see hostMaybeSpawnBoss). */
-export const SECTOR_BOSS_AT_S = 405;
+export const ROUND_BOSS_AT_S = 405;
 
 /** Recap banner show length at each boundary (non-blocking DOM). */
-export const SECTOR_RECAP_SHOW_S = 10;
+export const ROUND_RECAP_SHOW_S = 6;
 
-/** Standings pulse length at each SECTOR_PULSE_AT_S beat. */
-export const SECTOR_PULSE_S = 5;
+/** The last stretch of a round, called out as it starts. */
+export const ROUND_LAST_S = 60;
 
-/** Pulse beats: the two intensity troughs with no beacon (rel 90/270 host the
- *  beacon cadence; rel 450's slot normally belongs to the boss fight). */
-export const SECTOR_PULSE_AT_S = [180, 360] as const;
-
-export const sectorIdx = (tSec: number) => Math.floor(Math.max(0, tSec) / SECTOR_LENGTH_S);
-export const sectorRelT = (tSec: number) => Math.max(0, tSec) % SECTOR_LENGTH_S;
+export const roundIdx = (tSec: number) => Math.floor(Math.max(0, tSec) / ROUND_LENGTH_S);
+export const roundRelT = (tSec: number) => Math.max(0, tSec) % ROUND_LENGTH_S;
 
 const CALLSIGN_TABLE = [
   "KESTREL",
@@ -1463,7 +1389,6 @@ export const BOSS_SPAWN_INTENSITY = 2.3;
 /** … and only in a busy room; small rooms wait out the cooldown then get one. */
 export const BOSS_SPAWN_MIN_PLAYERS = 4;
 export const BOSS_SPAWN_COOLDOWN_MS = 150_000;
-export const BOSS_REWARD_SHARDS = 30;
 
 /** Boss HP scales with the room so a zerg can't delete it instantly. */
 export const bossHp = (playerCount: number) =>
@@ -1573,6 +1498,16 @@ export const WORLD_NET_HZ = 20;
  *  (net/peer-roster.ts). */
 export const REMOTE_RENDER_DELAY_MS = 100;
 
+/** A ship a rival can hit: flying, and neither fresh nor phased. */
+export const exposed = (st: PlayerNetState) =>
+  st.alive && !st.invuln && st.shieldMod?.phased !== true;
+
+/** A shop shelters a ship this long after it last fired or was hit. */
+export const SHOP_GUARD_MS = 2000;
+
+/** Pausing online this soon after a fight counts as a death. */
+export const PAUSE_FIGHT_MS = 5000;
+
 /** Interest radius (px, on the player-state `x`/`y`): two players farther
  *  apart stop receiving each other's state — the host still sees everyone.
  *  The widest view served, 3840×2160 at zoom 1, reaches 2203 px to its
@@ -1580,7 +1515,7 @@ export const REMOTE_RENDER_DELAY_MS = 100;
  *  ~200 ms a reveal takes, so nobody pops in on screen. */
 export const INTEREST_RADIUS = 2400;
 
-/** The host's relay of every player's sector score (guests rank the players
+/** The host's relay of every player's round score (guests rank the players
  *  out of their interest range from it). */
 export const STANDINGS_RELAY_HZ = 2;
 
@@ -1682,7 +1617,8 @@ export type PullState = {
   until: number;
 };
 
-/** Score shard: host-owned, drifts, +SHARD_SCORE on touch, 8s lifetime. */
+/** Ore adrift: what kills and dead ships drop. Host-owned; rock's own ore is
+ *  part of the terrain instead (LooseOre). */
 export type ShardState = {
   id: string;
   x: number;
@@ -1691,6 +1627,9 @@ export type ShardState = {
   vy: number;
   /** Host-clock expiry timestamp. */
   diesAt: number;
+  /** Which ore, and how many pieces of it. */
+  kind: number;
+  count: number;
 };
 
 /**
@@ -1705,7 +1644,7 @@ export type SharedState = {
   items: ItemState[];
   enemies: EnemyState[];
   enemyShots: EnemyShotState[];
-  /** v3 score shards: separate capped array; never counts vs ITEMS_MAX_LIVE. */
+  /** Ore adrift: separate capped array; never counts vs ITEMS_MAX_LIVE. */
   shards: ShardState[];
   /** v3.1 SINGULARITY pulls (host-applied; see PullState). */
   pulls: PullState[];
@@ -1714,17 +1653,21 @@ export type SharedState = {
   /** Epoch-ms wall clock of arena start — the intensity director's t=0.
    *  Lives in sharedState so it survives host migration. */
   arenaEpoch: number;
-  /** dir-006: last sectorIdx in which a dreadnought spawned (organic or
+  /** dir-006: last roundIdx in which a dreadnought spawned (organic or
    *  forced) — the guaranteed-boss satisfied-marker. Host-written, -1 until
    *  the first spawn; lives here so a migrated host never double-guarantees.
    *  Absent on legacy snapshots → the local copy's value carries over. */
-  sectorBossIdx: number;
-  /** Play-area bounds (host-owned, grow-only with player count). All clients
-   *  clamp/spawn/cull/render the barrier to these so they agree. The VISUAL
-   *  extent (starfield + mask) stays the fixed WORLD_W/H max; the gap between
-   *  the barrier and the max just reads as more star-bleed. */
+  roundBossIdx: number;
+  /** The round everything here belongs to: a host that finds another one up
+   *  clears it all away. */
+  round: number;
+  /** Play-area bounds (host-owned). All clients clamp/spawn/cull/render the
+   *  barrier to these so they agree: the whole map, or the trailer's stage. */
   playW: number;
   playH: number;
+  /** What the map's rock is built from (shared/terrain.ts): 0 = no rock,
+   *  null = not known yet. */
+  rockSeed: number | null;
 };
 
 export type ShieldModNetState = {
@@ -1764,15 +1707,19 @@ export type PlayerNetState = {
    *  present:true). */
   present: boolean;
   invuln: boolean;
-  /** Current level (1..LEVEL_CAP). */
-  level: number;
-  /** XP into the current level. */
-  xp: number;
+  /** Upgrades bought: what the hull shows and what the ship does. */
+  skills: Skills;
+  /** CLOAK is up: rivals and enemies can't see it. */
+  veiled: boolean;
+  /** Ore aboard, by kind. */
+  hold: Hold;
+  /** The round this ship is in: a new one is a new ship. */
+  round: number;
   streak: number;
-  /** dir-006 sector chase: pts this sector (accrues with runXp pre-cap-
+  /** dir-006 round chase: pts this round (accrues with runPoints pre-cap-
    *  discard, owner-reset at each boundary). Pure scoreboard — confers zero
    *  power. */
-  sectorScore: number;
+  roundScore: number;
   weaponName: string;
   /** Base shield 0–100; remotes render the ring straight from this. */
   shieldHp: number;
@@ -1784,22 +1731,14 @@ export type PlayerNetState = {
   nitro: boolean;
   twin: boolean;
   magnet: boolean;
+  /** How loud its digging is, 0–1: 1 calls a swarm (shared/noise.ts). */
+  noise: number;
   /** 0–1 windup charge; remotes draw the charging nose glow. */
   windup: number;
   /** TESLA AURA is live (weapon held + firing): victims inside its range
    *  adjudicate their own drain from this, RAM-style. */
   tesla: boolean;
 };
-
-export const randomWorldPoint = (
-  marginX = RESPAWN_EDGE_MARGIN,
-  marginY = marginX,
-  w = BASE_WORLD_W,
-  h = BASE_WORLD_H,
-) => ({
-  x: marginX + rand() * (w - marginX * 2),
-  y: marginY + rand() * (h - marginY * 2),
-});
 
 /** Deterministic per-id unit outline (fractions of radius). Outline jitter is
  *  draw-only (collision is radius-based); deriving it from the id keeps it off
@@ -1844,50 +1783,8 @@ export const entityId = () =>
     .toString(36)
     .padStart(8, "0");
 
-/** Pick a point just past a random play-area edge, plus an inward heading. */
-export const edgeSpawn = (margin: number, w = BASE_WORLD_W, h = BASE_WORLD_H) => {
-  const side = Math.floor(rand() * 4);
-  const spread = rand() * (Math.PI / 2);
-
-  if (side <= 1) {
-    const y = -margin + rand() * (h + margin * 2);
-    const x = side === 0 ? -margin : w + margin;
-    const ang = side === 0 ? spread - Math.PI * 0.25 : spread + Math.PI * 0.75;
-
-    return { ang, x, y };
-  }
-
-  const x = -margin + rand() * (w + margin * 2);
-  const y = side === 2 ? -margin : h + margin;
-  const ang = side === 2 ? spread + Math.PI * 0.25 : spread - Math.PI * 0.75;
-
-  return { ang, x, y };
-};
-
-/** Point in the ring [minR..maxR] around (px,py), clamped into the play bounds
- *  with `margin` inset; the heading aims back at the anchor. Clamping near a
- *  corner can pull the point under minR — callers re-check clearance and
- *  re-roll. Uniform radius (not area-uniform) slightly biases inward, which is
- *  the point: early threats err closer. */
-export const ringSpawnPoint = (
-  px: number,
-  py: number,
-  minR: number,
-  maxR: number,
-  w = BASE_WORLD_W,
-  h = BASE_WORLD_H,
-  margin = 40,
-) => {
-  const a = rand() * Math.PI * 2;
-  const r = minR + rand() * (maxR - minR);
-  const x = Math.min(w - margin, Math.max(margin, px + Math.cos(a) * r));
-  const y = Math.min(h - margin, Math.max(margin, py + Math.sin(a) * r));
-
-  return { ang: Math.atan2(py - y, px - x), x, y };
-};
-
-export const spawnAsteroidState = (w = BASE_WORLD_W, h = BASE_WORLD_H) => {
-  const { x, y, ang } = edgeSpawn(ASTEROID_MAX_RADIUS, w, h);
+/** A loose rock drifting from `at` along `ang`. */
+export const spawnAsteroidState = (at: Vec, ang: number) => {
   const radius = ASTEROID_MIN_RADIUS + rand() * (ASTEROID_MAX_RADIUS - ASTEROID_MIN_RADIUS);
   const speed = asteroidSpeed(radius);
 
@@ -1897,8 +1794,8 @@ export const spawnAsteroidState = (w = BASE_WORLD_W, h = BASE_WORLD_H) => {
     rot: 0,
     vx: Math.cos(ang) * speed,
     vy: Math.sin(ang) * speed,
-    x,
-    y,
+    x: at.x,
+    y: at.y,
   };
 };
 
@@ -1927,19 +1824,15 @@ export const spawnOpeningAsteroid = (x: number, y: number) => {
   };
 };
 
-export const spawnUfoState = (w = BASE_WORLD_W, h = BASE_WORLD_H) => {
-  const { x, y } = edgeSpawn(30, w, h);
-
-  return {
-    blinkUntil: 0,
-    destX: rand() * w,
-    destY: rand() * h,
-    hp: UFO_HP,
-    id: entityId(),
-    x,
-    y,
-  };
-};
+export const spawnUfoState = (at: Vec) => ({
+  blinkUntil: 0,
+  destX: at.x,
+  destY: at.y,
+  hp: UFO_HP,
+  id: entityId(),
+  x: at.x,
+  y: at.y,
+});
 
 /** Generic item factory — every drop class ships through here. */
 export const spawnItemState = (x: number, y: number, drop: ItemDrop) => {
@@ -1956,17 +1849,30 @@ export const spawnItemState = (x: number, y: number, drop: ItemDrop) => {
   };
 };
 
-/** Score shard at (x,y) with a small position scatter + slow random drift,
- *  so a multi-shard drop fans out instead of stacking into one sprite. */
-export const spawnShardState = (x: number, y: number) => {
+/** One piece of ore to set adrift. */
+export interface ShardOre {
+  kind: number;
+  count: number;
+  lifeMs: number;
+  /** How far from the spot it may start, px. */
+  scatter: number;
+  /** Speed it floats off at, px/s. */
+  drift: number;
+}
+
+/** Ore adrift at (x,y) with a small position scatter + slow random drift,
+ *  so a multi-piece drop fans out instead of stacking into one sprite. */
+export const spawnShardState = (x: number, y: number, ore: ShardOre) => {
   const ang = rand() * Math.PI * 2;
-  const scatter = rand() * 10;
+  const scatter = rand() * ore.scatter;
 
   return {
-    diesAt: simNow() + SHARD_LIFETIME_MS,
+    count: ore.count,
+    diesAt: simNow() + ore.lifeMs,
     id: entityId(),
-    vx: Math.cos(ang) * SHARD_DRIFT_SPEED,
-    vy: Math.sin(ang) * SHARD_DRIFT_SPEED,
+    kind: ore.kind,
+    vx: Math.cos(ang) * ore.drift,
+    vy: Math.sin(ang) * ore.drift,
     x: x + Math.cos(ang) * scatter,
     y: y + Math.sin(ang) * scatter,
   };

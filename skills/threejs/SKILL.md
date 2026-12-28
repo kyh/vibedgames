@@ -1,9 +1,9 @@
 ---
 name: threejs
-description: "Build and debug 3D browser apps and games with Three.js or React Three Fiber: scene, materials, lighting, GLTF, physics, character controllers, cameras, post-processing, performance."
+description: "Build and debug 3D browser apps and games with Three.js or React Three Fiber: scene, materials, lighting, GLTF, physics, character controllers, cameras, post-processing, performance. Use when building, fixing or speeding up anything 3D in the browser."
 ---
 
-# Three.js
+# Use Three.js
 
 Use the `blender` skill to author and visually verify custom models. Load the GLB from `blender_export` after inspecting and optimizing it.
 
@@ -83,15 +83,13 @@ A change in activity or pose should remain legible after particles disperse.
   each completed action remains readable when you cover the HUD. On
   replay restore the original actors, lighting and camera together.
 
----
-
-## Prebuilt Modules — copy the hard parts, generate the rest
+## Prebuilt modules — copy the hard parts, generate the rest
 
 `modules/` holds a small set of TypeScript files, one per `.md` (copy the code block into `src/modules/`), for the parts of a 3D game that are hard to get right and the same across games: framerate-independent smoothing + a deterministic PRNG (`math.ts`), Y-up orientation-frame helpers + a grounded character controller (`character-movement.ts`), a Rapier kinematic character-collision resolver (`kinematic-resolver.ts`), and effect plumbing — beat envelope, timeline cues, depth prepass for soft particles, camera-facing strips, lightning, a shockwave pass (`vfx.ts`). Copy these into the project rather than re-deriving them — inverted axes, framerate-dependent smoothing, and mis-wired Rapier controllers are the classic ways this goes wrong.
 
 Everything else — camera rigs, enemy waves, pathfinding, steering, minimaps, input schemes — is **not** prebuilt on purpose: it differs per game and is cheap to write, so generate it live against the references below. Read `modules/summary.md` before pulling anything in.
 
-## Reference Files
+## References
 
 Scene setup is inline below. Read the relevant reference before working on that area:
 
@@ -124,11 +122,9 @@ Scene setup is inline below. Read the relevant reference before working on that 
 
 Recipes for all three are in `references/physics.md`; don't simulate things that want authored feel.
 
----
+## Quick start: essential setup
 
-## Quick Start: Essential Setup
-
-### Minimal Setup (Vite + npm)
+### Minimal setup (Vite + npm)
 
 Scaffold with `vg new <slug> --engine threejs` (Vite + TypeScript, `three` from npm), or `npm install three` in any Vite project. Import Three.js and its addons (`three/addons/...`) from the package — never from a CDN URL or an import map: a deployed game would then depend on a third-party origin at runtime, and the URL pins a version that silently drifts from the one your types and tools assume.
 
@@ -192,8 +188,6 @@ window.addEventListener("resize", () => {
 });
 ```
 
----
-
 ## Geometries
 
 Built-in primitives cover most simple app needs. Use `BufferGeometry` only for custom shapes.
@@ -216,8 +210,6 @@ const material = new THREE.MeshStandardMaterial({ color: 0x44aa88 });
 const mesh = new THREE.Mesh(geometry, material);
 scene.add(mesh);
 ```
-
----
 
 ## Materials
 
@@ -247,8 +239,6 @@ Choose material based on lighting needs and visual style.
 ```
 
 Concrete per-surface values (painted metal, rubber, ceramic, glass, cloth, emissive) are in `references/graphics-recipes.md`. Two rules that matter more than the numbers: metals/glossy surfaces need an environment map or they render flat gray (see `references/advanced-topics.md`), and objects should differ by roughness/metalness contrast, not hue alone.
-
----
 
 ## Lighting
 
@@ -291,8 +281,6 @@ mainLight.shadow.mapSize.height = 2048;
 mesh.castShadow = true;
 mesh.receiveShadow = true;
 ```
-
----
 
 ## Animation
 
@@ -338,9 +326,7 @@ renderer.setAnimationLoop(() => {
 });
 ```
 
----
-
-## Camera Controls
+## Camera controls
 
 Import OrbitControls from examples for interactive camera movement:
 
@@ -366,11 +352,9 @@ MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }` and `controls.touches = {
 ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }`. Constrain pan (say,
 vertical only) after `controls.update()` each frame, never before.
 
----
+## Common scene patterns
 
-## Common Scene Patterns
-
-### Rotating Cube (Hello World)
+### Rotating cube (hello world)
 
 ```javascript
 const geometry = new THREE.BoxGeometry(1, 1, 1);
@@ -385,7 +369,7 @@ renderer.setAnimationLoop((time) => {
 });
 ```
 
-### Floating Particle Field
+### Floating particle field
 
 ```javascript
 const particleCount = 1000;
@@ -404,7 +388,7 @@ const particles = new THREE.Points(geometry, material);
 scene.add(particles);
 ```
 
-### Animated Background with Foreground Object
+### Animated background with foreground object
 
 ```javascript
 // Background grid
@@ -421,8 +405,6 @@ const mainMesh = new THREE.Mesh(mainGeometry, mainMaterial);
 scene.add(mainMesh);
 ```
 
----
-
 ## Colors
 
 Three.js uses hexadecimal color format: `0xRRGGBB`
@@ -434,9 +416,7 @@ Common hex colors:
 - Cyan: `0x00ffff`, Magenta: `0xff00ff`, Yellow: `0xffff00`
 - Orange: `0xff8800`, Purple: `0x8800ff`, Pink: `0xff0088`
 
----
-
-## Anti-Patterns to Avoid
+## Anti-patterns
 
 - **Wrong OrbitControls path** → `THREE.OrbitControls` is undefined in modern Three.js. Import from `three/addons/controls/OrbitControls.js`.
 - **A big world drawn far from the origin** → 32-bit GPU floats lose precision, so close-up geometry and the camera jitter a few kilometres out. Rebase the origin: when the player passes ~1–2 km from (0,0,0), shift the world (and every stored position) back so the camera stays near zero.
@@ -449,9 +429,7 @@ Common hex colors:
 - **Everything in one function / hardcoded values** → split into `createScene()`/`createLights()`/`createMeshes()`; hoist constants into a `CONFIG` object.
 - **Unguarded `localStorage`** → throws in a sandboxed iframe (games run embedded in the web app) and the game boot-dies. Wrap every read/write in `try/catch`.
 
----
-
-## Variation Guidance
+## Variation guidance
 
 Each game should feel its own, not templated: bright colors, snappy controls, particle effects.
 
@@ -459,8 +437,6 @@ Vary geometry (not always a cube), material style, color palette, and animation 
 
 Use ES modules from the `three` npm package; CommonJS and the global `THREE` are legacy.
 
----
+## Related skills
 
-## See Also
-
-See the **Reference Files** table near the top for the full map of `references/` (gameplay systems, physics, controllers/camera, GLTF loading, game patterns, generated assets, advanced topics, debugging) and `vg check canvas`. For 2D games use the `phaser` skill; for engine-agnostic feel/balance/level/onboarding craft use the `game-feel`, `game-balance`, `level-design` and `onboarding` skills. When a brief names a rendering technique (SSR, CSM, GTAO, TAA, volumetric fog, ray tracing…), `look` → `references/rendering-techniques.md` gives the r187 class that implements it, whether it is WebGPU-only, and the substitute when the browser has none; performance techniques (LOD, HLOD, impostors, culling, time slicing) are in `ship-ready` → `references/performance.md`.
+See the **References** table near the top for the full map of `references/` (gameplay systems, physics, controllers/camera, GLTF loading, game patterns, generated assets, advanced topics, debugging) and `vg check canvas`. For 2D games use the `phaser` skill; for engine-agnostic feel/balance/level/onboarding craft use the `game-feel`, `game-balance`, `level-design` and `onboarding` skills. When a brief names a rendering technique (SSR, CSM, GTAO, TAA, volumetric fog, ray tracing…), `look` → `references/rendering-techniques.md` gives the r187 class that implements it, whether it is WebGPU-only, and the substitute when the browser has none; performance techniques (LOD, HLOD, impostors, culling, time slicing) are in `ship-ready` → `references/performance.md`.

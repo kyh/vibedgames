@@ -1,6 +1,6 @@
 # Starfall
 
-Top-down 32-player arena shooter (Phaser): drop into a shared arena, level up, and fight for the top of the board. Deployed at `starfall.vibedgames.com`.
+Top-down 32-player arena shooter (Phaser): drop into a shared arena, dig ore, buy your way down a skill tree at the shops, and raid anyone carrying more than you. Deployed at `starfall.vibedgames.com`.
 
 ## Develop
 
@@ -27,7 +27,7 @@ pnpm --filter @repo/starfall build
 
 ## Netcode
 
-Multiplayer is host-authoritative via `@vibedgames/multiplayer`: everyone joins one 32-player room (`starfall-arena-v10`; bump the suffix whenever the wire format changes), and the first host seeds the world explicitly — no `initialState`, so host migration never wipes it.
+Multiplayer is host-authoritative via `@vibedgames/multiplayer`: everyone joins one 32-player room (`starfall-arena-v15`; bump the suffix whenever the wire format changes), and the first host seeds the world explicitly — no `initialState`, so host migration never wipes it.
 
 - **One clock for stamps.** Every stamp on the wire is the room's server time (`client.serverNow()`): player state and `fire` events carry one, and every time in the world rides as ms since the arena epoch, which is server time too. So a stamp means the same instant to every client and nothing changes when the host does. A client sends nothing until its first clock probe answers (`Link.connected`).
 - **Your ship is local.** It moves the frame you steer. Each client sends its pose as flat primitives at 20 Hz (`FixedRate`); unchanged keys never ride the wire.
@@ -37,6 +37,7 @@ Multiplayer is host-authoritative via `@vibedgames/multiplayer`: everyone joins 
 - **The host sim steps on wall-clock fixed steps** (1/60 s, `net/sim-step.ts`): an accumulator over `performance.now()` with a capped catch-up drives movement, the director and the enemy AI, each share is stamped at the newest step, and the world is drawn between its last two steps by the accumulator's leftover fraction.
 - **Intents go to the host only**, one batched event per frame (`net/intents.ts`: damage dealt, enemy shots a shield ate, SINGULARITY pulls); the host applies its own directly. A promoted host keeps its own extrapolated world rather than the departed host's last snapshot.
 - **Pickups are claimed.** Two ships can reach one drop within a round trip, so items and XP shards go first come, first served through server claims (`sys/pickups.ts`, keys `i:<id>` / `s:<id>`, each lapsing shortly after its pickup would expire): the drop vanishes with its sparkle on contact, its effect lands when the claim comes back yours, and every client drops a granted pickup at once. The host takes no shortcut — its own claims go through the server too.
-- **Interest management.** Players farther apart than `INTEREST_RADIUS` (2400 px, past the corner of the widest view) stop receiving each other's state; such a ship reads `visible: false` and is gone for that client — hull, pose buffer, shots, minimap dot — but its clock stays, so it comes back drawn as far behind as its stream needs, not short of it while a new clock learns. The host sees everyone, so enemy targeting, beacon control and magnets never depend on what a guest can see, and it relays every player's sector score (`sb`) so the standings stay arena-wide.
+- **Interest management.** Players farther apart than `INTEREST_RADIUS` (2400 px, past the corner of the widest view) stop receiving each other's state; such a ship reads `visible: false` and is gone for that client — hull, pose buffer, shots, minimap dot — but its clock stays, so it comes back drawn as far behind as its stream needs, not short of it while a new clock learns. The host sees everyone, so enemy targeting, beacon control and magnets never depend on what a guest can see, and it relays every player's sector score (`sb`) so the standings stay arena-wide, and where the loud diggers are (`ld`) so they show on maps past that range.
+- **Digging is noisy** (`shared/noise.ts`). Each client counts the rock its own ship cuts into a noise level that rides its state; the host counts the rivals'. The louder a ship, the more and tougher enemies the host sends it, the further off they pick it over a quieter ship, and at full noise a swarm comes for it.
 
 `node scripts/wire-audit.ts` measures both wires at the 32-player caps.

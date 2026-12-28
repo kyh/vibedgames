@@ -1,5 +1,6 @@
 import { isPlaytestRequested, publishDiagnostics, publishTestHooks } from "@vibedgames/playtest";
 import type { NetDiagnostics } from "@vibedgames/playtest";
+import type { Skill } from "./upgrades.ts";
 
 /** True when the playtest surface (hooks, manifest, rich senses) is live. */
 export const PLAYTEST_SURFACE = import.meta.env.DEV || isPlaytestRequested();
@@ -32,9 +33,8 @@ export interface Threat extends Contact {
 
 export interface Diagnostics {
   frame: number;
-  /** Run XP — the objective metric: cumulative XP earned this run. Monotonic
-   *  (never drops on level-up or the death tax), so `after > before` is a
-   *  sound progression assertion. */
+  /** Points earned this run, the objective metric. Never drops, so
+   *  `after > before` is a sound progression assertion. */
   score: number;
   /** Always false: starfall is endless (death respawns, a run never "ends"). */
   complete: boolean;
@@ -62,7 +62,8 @@ export interface Diagnostics {
   /** Shield is the health bar: 0 = the next hit kills. */
   shield: number;
   shieldMax: number;
-  level: number;
+  /** Skills bought this round. */
+  skills: Skill[];
   weapon: string;
   firing: boolean;
   /** Degrees between the nose and the led aim line to `target`; 0 = dead on. */
@@ -71,8 +72,21 @@ export interface Diagnostics {
   target: Target | null;
   /** Nearest things that hurt on contact, tightest gap first. */
   threats: Threat[];
-  /** Nearest pickups: XP orbs, weapons, shield mods, boosters. */
+  /** Nearest pickups: ore, weapons, shield mods, boosters. */
   pickups: Contact[];
+  /** Nearest face of the fixed rock (it blocks and can be cut), or null. */
+  rock: Contact | null;
+  /** Pieces of ore aboard. */
+  ore: number;
+  /** How loud my digging is, 0 to 1. At 1 a swarm comes for me; it fades when
+   *  I stop digging. */
+  noise: number;
+  /** The nearest shop (inside its rim nothing can hurt you), or null. */
+  shop: Contact | null;
+  /** In a shop: guns are off, and `buyable` can be bought. */
+  docked: boolean;
+  /** Skills the ore aboard pays for, open to this ship now. */
+  buyable: Skill[];
   /** Distance from the ship to each arena wall. */
   walls: { left: number; right: number; up: number; down: number };
   /** Viewport in CSS px and camera zoom: the ship sits at its centre, so a
@@ -87,21 +101,27 @@ export const diag: Diagnostics = {
   alive: false,
   beacon: null,
   beams: 0,
+  buyable: [],
   complete: false,
+  docked: false,
   entities: 0,
   firing: false,
   frame: 0,
   invulnerable: false,
-  level: 1,
   net: null,
+  noise: 0,
+  ore: 0,
   pickups: [],
   player: { speed: 0, x: 0, y: 0 },
   respawnInMs: 0,
+  rock: null,
   score: 0,
   shield: 0,
   shieldMax: 0,
+  shop: null,
   target: null,
   threats: [],
+  skills: [],
   view: { h: 0, w: 0, zoom: 1 },
   walls: { down: 0, left: 0, right: 0, up: 0 },
   weapon: "",

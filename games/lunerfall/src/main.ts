@@ -1,12 +1,13 @@
 import type { Types } from "phaser";
 import { Game, Scale, WEBGL } from "phaser";
-import { probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import { pauseGame, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
 
 import { sfx } from "./audio/sfx.ts";
 import { BASE_H, BASE_W } from "./config.ts";
 import { createLunerfallPauseOverlay } from "./pause-overlay.ts";
 import { BootScene } from "./scenes/boot-scene.ts";
 import { installTestHooks } from "./sys/diag.ts";
+import { HELD_UPRIGHT } from "./sys/upright.ts";
 import { GameScene } from "./scenes/game-scene.ts";
 import { SelectScene } from "./scenes/select-scene.ts";
 
@@ -68,13 +69,58 @@ const activeGame = () => {
 };
 
 let froze = false;
-const pauseOverlay = createLunerfallPauseOverlay();
+
+const pauseOverlay = createLunerfallPauseOverlay(() => {
+  const scene = activeGame();
+
+  if (!scene || scene.over) {
+    return null;
+  }
+
+  return scene.isOnline()
+    ? {
+        act: () => {
+          scene.leaveOnline();
+        },
+        label: scene.isVersus() || !scene.alone ? "LEAVE" : "END RUN",
+        live: scene.isVersus() ? "THE DUEL GOES ON" : "THE NIGHT GOES ON",
+      }
+    : {
+        act: () => {
+          scene.forfeit();
+        },
+        label: "END RUN",
+        live: null,
+      };
+});
+
+const pauseIfAlone = () => {
+  const scene = activeGame();
+
+  if (scene && !scene.isOnline() && !scene.over && !params.has("trailer")) {
+    pauseGame();
+  }
+};
+
+window.addEventListener("blur", pauseIfAlone);
+
+HELD_UPRIGHT.addEventListener("change", (turned) => {
+  if (turned.matches) {
+    pauseIfAlone();
+  }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    pauseIfAlone();
+  }
+});
 
 setPauseHandlers({
   escapePauses: () => {
     const scene = activeGame();
 
-    return scene !== null && !scene.isVersus();
+    return scene !== null && !scene.over;
   },
   onPause: () => {
     sfx.setPaused(true);

@@ -16,7 +16,8 @@ import { INTERP_MS, lerpPlayer } from "../src/net/interp.ts";
 import { Prediction, STEP_MS } from "../src/net/predict.ts";
 import { decodeEdge, decodePlayer, encodePlayer } from "../src/net/snapshot.ts";
 import type { NetAck, NetInputs, NetPlayerRow, PlayerPose } from "../src/net/snapshot.ts";
-import { Grid, ROWS } from "../src/sys/grid.ts";
+import { ROWS } from "../src/sys/grid.ts";
+import { testGrid } from "./test-grid.mts";
 
 const FLOOR_Y = (ROWS - 2) * TILE;
 const { warrior } = ENEMIES;
@@ -255,7 +256,7 @@ const tenth = (v: number) => Math.round(v * 10) / 10;
 const pace = (t: number) => (Math.floor(t / 0.6) % 2 === 0 ? { right: true } : { left: true });
 
 const run = (sc: Scenario) => {
-  const grid = Grid.test();
+  const grid = testGrid();
   const { kit } = HEROES.axion;
   const hostBody = new PlayerBody(grid, sc.spawnX, sc.spawnY, kit);
   const guestBody = new PlayerBody(grid, sc.spawnX, sc.spawnY, kit);
@@ -605,7 +606,7 @@ for (const oneWay of [60, 120]) {
 }
 
 {
-  const probe = new PlayerBody(Grid.test(), 8 * TILE, 10 * TILE, HEROES.axion.kit);
+  const probe = new PlayerBody(testGrid(), 8 * TILE, 10 * TILE, HEROES.axion.kit);
 
   for (let f = 0; f < 120 && !(probe.vy > 60 && probe.y > 10 * TILE + 12); f += 1) {
     probe.buffer({ ...NEUTRAL, ...off(f / 60) });
@@ -656,6 +657,31 @@ for (const oneWay of [60, 120]) {
     o.replays === 1 && o.pullBack < 0.5,
   );
   check("…and the guest ends where the host's copy is", o.endError < 0.05);
+}
+
+{
+  let fell = false;
+
+  const o = run({
+    ...floor,
+    guestHz: 60,
+    host: (t, body) => {
+      if (!fell && t > 1) {
+        fell = true;
+        body.x += 40;
+        body.y -= 20;
+        body.down();
+      }
+    },
+    input: () => ({}),
+    jitter: 20,
+    name: "down",
+    oneWay: 60,
+    seconds: 3,
+  });
+
+  console.log(`  downed and laid somewhere safe by the host: ${fmt(o)}`);
+  check("a guest laid elsewhere lies where the host put it", fell && o.endError < 0.05);
 }
 
 {

@@ -43,6 +43,13 @@ with fresh secrets, adds the user Postgres runs as (sessions are root) and links
 stores without a real key. It starts no process: carry on from the quickstart. Whatever else a cloud
 session needs goes there, not in a `SessionStart` hook, which project threads never run.
 
+An app with a Vercel Blob store names it in its `.env.example`: `BLOB_STORE_ID` and, commented out,
+`VERCEL_PROJECT_ID`, `VERCEL_ORG_ID` and `VERCEL_GIT_REPO_SLUG` (this repo's name). They are ids, not
+secrets. The setup script links every app that has all four, so a new store needs those lines and no
+change to the environment. Cloud sessions then read and write the live store. The script skips ids
+that name another repo, so a new repo made from `kyh/init` never writes to init's store: replace all
+four values, or delete the lines. Never add them where this guide's own rules forbid it.
+
 ## Environment
 
 One file, two consumers. Everything lives in the repo-root `.env`; template is `.env.example`.
@@ -189,7 +196,7 @@ For the surfaces marked Partly, `pnpm typecheck`, `pnpm build` and their tests a
 
 `pnpm dogfood` builds + npm-links the local `vg` CLI, then runs `pnpm skills:sync`, which syncs `.claude/skills/` to match `skills/*` (creates new relative symlinks, removes stale ones) and checks cross-skill references. Symlinks are committed, so a fresh clone gets working skills automatically — only the `npm link` step is per-machine. `pnpm dogfood:reset` undoes the link.
 
-Run `pnpm skills:sync` after adding or removing a skill, then commit the symlink change in `.claude/skills/`.
+Run `pnpm skills:sync` after adding, removing or editing a skill: it holds each one to "The pattern" in `skills/README.md`, and CI runs it too. Then commit the symlink change in `.claude/skills/`.
 
 ### Using a skill outside this repo
 
@@ -259,6 +266,30 @@ skills/        # The skills shipped to end users (47), one directory each
 ### Contract-first API
 
 `@repo/contract` is the single source of truth and `@repo/service` implements it; clients (`apps/web`'s browser code, the `vg` CLI) type against `@repo/contract`, and only server code imports `@repo/service`. Feature layout, bases, middleware and how `root-router.test.ts` holds them: `packages/contract/AGENTS.md`.
+
+## Surface parity
+
+The same text in every kyh repo with more than one way in, up to the list of surfaces: change it in
+`kyh/init` first, then copy it out.
+
+- **A capability ships on every surface in the same change.** A surface is a way in to the product:
+  an app, a command, a tool, an API, a published package. Adding, renaming or removing something, go
+  through the list below and say in the PR what changed on each.
+- **Define it once, in the contract**: input, output, permission, errors. A command and a tool for
+  the same thing share its name and field names.
+- **The words move too**: docs, skills, tool descriptions, `--help`, `/llms.txt`.
+- **A gap needs its reason in the list.** Fix one your change caused; report any other.
+
+The surfaces here:
+
+- **`vg` and `/mcp`**: a command that reaches the server and its tool call one procedure and share a name (`vg generate image`, `generate_image`). `packages/contract/src/surface-parity.ts` lists every command, its procedures and each exception with its reason (no tool, no command, a field with no flag), and tests in the contract and the CLI (`surface-parity.test.ts`) and on `/mcp` (`mcp.test.ts`) fail on a difference it does not explain or one that is gone. A new or renamed tool also changes the `/install/mcp` page.
+- **`/api/v1` and `/openapi.json`**: every procedure, straight from the contract (`openapi-spec.test.ts` holds it).
+- **The site alone**: API keys, connected apps, invites and `/admin`, which need a browser session.
+- **Credit** is bought and redeemed on the site and in `vg credits`, never over MCP (ChatGPT's app rules).
+- **`@vibedgames/playtest`** publishes the `window` contract that `vg playtest` and the hosted check tools read, so a change to that contract changes both ends and the `playtest` skill.
+- **`@vibedgames/multiplayer` and `@vibedgames/gamepad`** run inside a game and have no command or tool: what moves with them is their README and skill. `apps/party` is the server end of `multiplayer`'s protocol.
+- **`vgf`** (`apps/factory`) runs `vg` and the skills rather than the API, so a renamed command or skill changes its `src/` and `agents/` too.
+- **`skills/`**: a changed command changes every skill that cites it.
 
 ## Key Architectural Decisions
 

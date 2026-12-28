@@ -8,7 +8,7 @@ interface SpecialBody {
   dead: boolean;
   downed: boolean;
   specialActive: boolean;
-  attackStep: number;
+  striking: boolean;
   dashTime: number;
   hurtStun: number;
   specialCd: number;
@@ -24,7 +24,7 @@ export const specialReadiness: (body: SpecialBody) => SpecialReadiness = (body) 
     return { kind: "cooldown", remaining: body.specialCd };
   }
 
-  if (body.specialActive || body.attackStep > 0 || body.dashTime > 0 || body.hurtStun > 0) {
+  if (body.specialActive || body.striking || body.dashTime > 0 || body.hurtStun > 0) {
     return { kind: "busy" };
   }
 
