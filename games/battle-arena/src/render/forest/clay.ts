@@ -136,6 +136,9 @@ export const FOREST_TIME = { value: 0 };
 export const HERO_AT = { value: new THREE.Vector3(0, 1, 0) };
 export const HERO_SHOWN = { value: 0 };
 
+/** Where the other heroes stand (xyz), and whether each is in sight (w). */
+export const OTHERS_AT = { value: Array.from({ length: 5 }, () => new THREE.Vector4()) };
+
 interface ClayLook {
   /** Which relief is pressed into it, how large a repeat (world units), how deep. */
   relief: "stroke" | "leaf";
@@ -209,8 +212,8 @@ export const inTheWayGlsl = (rel: string) => `
     float along = dot(rel, dir);
     float off = length(rel - dir * along);
     float wide = mix(1.6, 2.6, clamp(along / far, 0.0, 1.0));
-    float hide = smoothstep(wide + 0.8, wide + 0.2, off) * smoothstep(far - 0.6, far - 2.2, along);
-    hide = max(hide, smoothstep(4.4, 3.4, length(rel)));
+    float hide = smoothstep(wide + 0.6, wide + 0.3, off) * smoothstep(far - 0.6, far - 2.2, along);
+    hide = max(hide, smoothstep(6.6, 6.1, length(rel)));
 `;
 
 const ditherOut = (rel: string) => `

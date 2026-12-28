@@ -218,7 +218,7 @@ const EXPLOSION_GLOW = new Map<string, readonly [power: number, life: number]>([
   ["hexring", [80, 0.6]],
 ]);
 
-const FLAME = { ash: 0x4a_20_26, hot: 0xff_c2_4a, red: 0xf0_4a_24 } as const;
+const FLAME = { ash: 0x6a_50_4a, hot: 0xff_c2_4a, red: 0xf0_4a_24 } as const;
 
 const CRACK_POOL = 6;
 const NEWBORN = 0.05;
@@ -639,7 +639,7 @@ export class Fx {
     this.pools.update(vdt, dt);
     this.chunks.update(vdt);
     this.spikes.update(vdt, dt);
-    this.pillars.update(vdt, dt);
+    this.pillars.update(vdt, dt, this.view.camera.position);
     this.glows.update(vdt, dt);
     this.tails.update(vdt);
     this.stepRings(vdt, dt);
@@ -1134,7 +1134,11 @@ export class Fx {
       }
 
       case "smite": {
-        this.pillars.strike(e.x, surfaceHeight(e.x, e.y), e.y, e.radius);
+        this.pillars.strike(
+          new THREE.Vector3(e.x, surfaceHeight(e.x, e.y), e.y),
+          e.radius,
+          this.view.camera.position,
+        );
         this.crack(e.x, e.y, Math.random() * Math.PI, e.radius, e.radius, 0xff_d2_4a, 1.8);
         this.spikes.heave(e.x, e.y, e.radius * 0.74, 8, 0.75);
         this.star(e.x, 0.9, e.y, 2.6, 0xff_d7_6a, { life: 0.26, spikes: 12 });
@@ -1431,7 +1435,7 @@ export class Fx {
 
       case "W": {
         this.implode(x, y, 0xff_d2_6a, 2, 10, 0.26);
-        this.swirls.rise(x, y, 0xff_d2_6a, 3, 1.1, 0.8);
+        this.swirls.rise(x, y, 0x5c_f0_a8, 3, 1.1, 0.8);
         this.plantArrows(x, y);
         break;
       }
@@ -2828,7 +2832,7 @@ export class Fx {
       o.bright = 1.4;
       o.burns = true;
       o.via = FLAME.red;
-      o.to = smoulders ? FLAME.ash : FLAME.red;
+      o.to = i % 4 === 0 ? FLAME.red : FLAME.ash;
       o.priority = priority;
       this.pools.spawn("puff", o);
     }
@@ -2909,7 +2913,7 @@ export class Fx {
     o.bright = 1.45;
     o.burns = true;
     o.via = FLAME.red;
-    o.to = Math.random() < 0.4 ? FLAME.ash : FLAME.red;
+    o.to = Math.random() < 0.75 ? FLAME.ash : FLAME.red;
     o.priority = "ambient";
     this.pools.spawn("puff", o);
   }

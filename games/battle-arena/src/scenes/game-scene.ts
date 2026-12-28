@@ -428,9 +428,10 @@ export class GameScene {
     return this.world.phase === "ended";
   }
 
-  /** `elapsed` is the real time since the last frame (s, main.ts caps it at a
+  /** `since` is the real time since the last frame (s, main.ts caps it at a
    *  quarter second): the sim advances by it, visuals by at most a 30 fps step. */
-  update(elapsed: number) {
+  update(since: number) {
+    const elapsed = Math.max(0, since);
     const frameDt = Math.min(elapsed, MAX_VISUAL_DT);
     this.guide.update(this.localUnit());
     this.controls.update(this.controlsPaused || this.guide.open ? 0 : frameDt);

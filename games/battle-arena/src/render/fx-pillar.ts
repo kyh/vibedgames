@@ -9,6 +9,7 @@ const LIFE = 0.62;
 const NEAR = 0.5;
 const BESIDE = 0.2;
 const THIN = 0.3;
+const WIDEST = 0.052;
 
 const VERT = `
 uniform vec3 uCentre;
@@ -73,11 +74,12 @@ interface Pillar {
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
-const pose = (p: Pillar) => {
+const pose = (p: Pillar, eye: THREE.Vector3) => {
   const out = clamp01((p.t - HOLD) / (LIFE - HOLD));
   const punch = 1 + 0.5 * (1 - clamp01((p.t - FALL) / 0.12));
   p.seat.value = 1 - clamp01(p.t / FALL);
-  p.radius.value = p.footprint * 0.2 * punch * (1 - out * out);
+  const wide = Math.min(p.footprint * 0.2, WIDEST * eye.distanceTo(p.centre));
+  p.radius.value = wide * punch * (1 - out * out);
 };
 
 /** Solid shafts of light that slam down, stand for a beat and pinch shut. */
@@ -116,8 +118,9 @@ export class PillarPool {
     }
   }
 
-  /** Slam a column down on (x, groundY, z); its width follows the zone it marks. */
-  strike(x: number, groundY: number, z: number, footprint: number) {
+  /** Slam a column down at a spot. Its width follows the zone it marks, but
+   *  one close to the eye stays narrow, so it never fills the view. */
+  strike(at: THREE.Vector3, footprint: number, eye: THREE.Vector3) {
     const p = this.pillars.find((e) => !e.live);
 
     if (!p) {
@@ -127,12 +130,12 @@ export class PillarPool {
     p.live = true;
     p.t = 0;
     p.footprint = footprint;
-    p.centre.set(x, groundY, z);
+    p.centre.copy(at);
     p.mesh.visible = true;
-    pose(p);
+    pose(p, eye);
   }
 
-  update(dt: number, real = dt) {
+  update(dt: number, real: number, eye: THREE.Vector3) {
     for (const p of this.pillars) {
       if (!p.live) {
         continue;
@@ -146,7 +149,7 @@ export class PillarPool {
         continue;
       }
 
-      pose(p);
+      pose(p, eye);
     }
   }
 

@@ -2003,6 +2003,10 @@ export class Hud {
   }
 
   private updateHitDir(w: World, me: Unit) {
+    if (!me.alive) {
+      this.lastHitSeen = me.lastHitAt;
+    }
+
     if (me.alive && me.lastHitAt > 0 && me.lastHitAt !== this.lastHitSeen) {
       this.lastHitSeen = me.lastHitAt;
       this.hitDirUntil = w.now + 600;

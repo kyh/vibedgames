@@ -67,7 +67,7 @@ const dressLairs = (add: AddDecor) => {
 
 const dressThrone = (add: AddDecor) => {
   const top = { h: BOSS_HEIGHT };
-  add("vampire_throne", 0, -2.7, faceSim(0, 2.9), 2.1, top);
+  add("vampire_throne", 0, -2.7, faceSim(0, 2.9), 1.6, top);
   add("chest_gold", 2.7, 1.2, -2.2, 1, top);
   add("chest_large_gold", -2.4, -1.7, 0.9, 1, top);
   add("chest", -2.9, 1.6, 2.6, 0.9, top);

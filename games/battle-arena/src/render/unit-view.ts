@@ -267,6 +267,7 @@ export class UnitView {
   private lastHitShown = -1;
   private lastFlinchAt = -1;
   private shaded = 0;
+  private landing = 0;
   private flashAt = -9999;
   private corpseGone = false;
   private cheerT = 0;
@@ -626,6 +627,7 @@ export class UnitView {
       fx?.respawnBurst(u.x, u.y, this.isLocal ? LOCAL_COLOR : this.color, this.isLocal);
       this.char.play("Spawn_Air", { fade: 0, loop: false });
       this.oneShotUntil = now + clipWindowMs(this.char.clipDuration("Spawn_Air"));
+      this.landing = this.oneShotUntil;
     }
 
     if (this.spawnClipPending) {
@@ -633,7 +635,13 @@ export class UnitView {
       const spawnClip = this.isCreep ? "Skeletons_Awaken_Floor" : "Spawn_Air";
       this.char.play(spawnClip, { fade: 0, loop: false });
       this.oneShotUntil = now + clipWindowMs(this.char.clipDuration(spawnClip));
+      this.landing = this.isCreep ? 0 : this.oneShotUntil;
       fx?.dust(u.x, u.y, 4);
+    }
+
+    if (this.landing === this.oneShotUntil && now < this.landing && Math.hypot(u.vx, u.vy) > 1) {
+      this.landing = 0;
+      this.oneShotUntil = now;
     }
   }
 

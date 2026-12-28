@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { inTheWayGlsl, HERO_AT, HERO_SHOWN } from "./forest/clay.ts";
+import { inTheWayGlsl, HERO_AT, HERO_SHOWN, OTHERS_AT } from "./forest/clay.ts";
 import { fxClock } from "./fx-shaders.ts";
 import { SUN_GLSL } from "./sun.ts";
 
@@ -34,6 +34,7 @@ export const createToonMaterial = (look: ToonLook) => {
   const uniforms = {
     uHero: HERO_AT,
     uHeroShown: HERO_SHOWN,
+    uOthers: OTHERS_AT,
     uToonClock: fxClock,
     uToonRim: { value: look.rim },
     uToonShade: { value: new THREE.Color(look.cool ?? 0xff_ff_ff).multiplyScalar(look.shade) },
@@ -74,6 +75,7 @@ export const createToonMaterial = (look: ToonLook) => {
         #ifdef TOON_CLEAR
           uniform vec3 uHero;
           uniform float uHeroShown;
+          uniform vec4 uOthers[5];
         #endif`,
       )
       .replace(
@@ -101,6 +103,13 @@ export const createToonMaterial = (look: ToonLook) => {
               // By its own size: a ball as wide as the hero has to clear out from further off.
               float girth = 0.36 * length(instanceMatrix[0].xyz);
               small = max(small, 0.82 * smoothstep(1.25 + girth, 0.45 + girth, off) * smoothstep(far + 0.2, far - 0.6, along - 0.6 * girth));
+              for (int i = 0; i < 5; i++) {
+                vec3 to = uOthers[i].xyz - cameraPosition;
+                float reach = length(to);
+                float upTo = dot(rel, to) / reach;
+                float beside = length(rel - to / reach * upTo);
+                small = max(small, uOthers[i].w * 0.72 * smoothstep(1.0 + girth, 0.4 + girth, beside) * smoothstep(reach + 0.2, reach - 0.6, upTo - 0.6 * girth));
+              }
             #endif
             transformed *= 1.0 - small;
           }
@@ -170,12 +179,12 @@ export const createToonMaterial = (look: ToonLook) => {
           diffuseColor.rgb = vColor.rgb * mix(vec3(1.05, 0.42, 0.24), vec3(1.4, 1.12, 0.22), heart);
         #endif
         #ifdef TOON_LOBED
-          if (vCrease < vHeat.y * 1.08 - 0.06) discard;
+          if (vCrease < vHeat.y * 0.62 - 0.02) discard;
           float fold = 1.0 - smoothstep(0.0, 0.8, vCrease);
           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.74, 0.7, 0.78), fold * (1.0 - vHeat.x));
           float burn = smoothstep(0.8 - vHeat.x * 0.72, 1.25 - vHeat.x * 0.6, fold);
           vec3 ember = mix(vec3(1.5, 0.34, 0.03), vec3(2.5, 1.12, 0.1), burn * vHeat.x);
-          diffuseColor.rgb = mix(diffuseColor.rgb, ember, burn * step(0.01, vHeat.x));
+          diffuseColor.rgb = mix(diffuseColor.rgb, ember, burn * smoothstep(0.0, 0.2, vHeat.x));
         #endif`,
       );
   };

@@ -21,6 +21,8 @@ import {
 import type { TailLook } from "./fx-tail.ts";
 import { groundFxColor } from "./telegraph.ts";
 import { slotColor } from "./palette.ts";
+import { OTHERS_AT } from "./forest/clay.ts";
+import { isStealthed } from "../sim/stats.ts";
 import { PropView } from "./prop-view.ts";
 import { UnitView } from "./unit-view.ts";
 import type { ViewDef } from "./unit-view.ts";
@@ -217,6 +219,24 @@ const makeDeliveryView = () => {
   return { crate, group, pointer };
 };
 
+const CHEST = 1.1;
+
+const showOthers = (w: World, localId: string) => {
+  const others = [...w.units.values()].filter(
+    (u) => u.kind === "hero" && u.id !== localId && u.alive && !isStealthed(u),
+  );
+
+  for (const [i, at] of OTHERS_AT.value.entries()) {
+    const u = others[i];
+
+    if (u) {
+      at.set(u.x, surfaceHeight(u.x, u.y) + CHEST, u.y, 1);
+    } else {
+      at.w = 0;
+    }
+  }
+};
+
 export class WorldView {
   private readonly units = new Map<string, UnitView>();
   private readonly props = new Map<string, PropView>();
@@ -335,6 +355,7 @@ export class WorldView {
     }
 
     this.syncUnits(w, now, dt);
+    showOthers(w, this.localId);
     this.syncProjectiles(w, now);
 
     this.syncGrounds(w);

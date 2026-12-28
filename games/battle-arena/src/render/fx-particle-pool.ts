@@ -147,10 +147,12 @@ const swell = (left: number, puff: boolean) => {
   const age = 1 - left;
   const open = Math.min(1, 0.45 + age * 5);
 
-  return open * (0.92 + 0.2 * age) * Math.min(1, left * 5);
+  const shut = Math.min(1, left * 1.6);
+
+  return open * shut * (2 - shut);
 };
 
-const WHOLE = 0.52;
+const WHOLE = 0.3;
 
 const torn = (left: number) => Math.max(0, 1 - left / WHOLE);
 

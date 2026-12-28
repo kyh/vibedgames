@@ -261,9 +261,11 @@ body.ba-touch-on #ba-hint{top:calc(142px + env(safe-area-inset-top))}
 .ba-end-sub{font-size:15px;margin-top:8px}
 .ba-end-btns .ba-btn{padding:11px 18px;font-size:15px}
 .ba-rtitle{font-size:42px;-webkit-text-stroke-width:8px}
+body:not(.ba-touch-on) #ba-feed{top:calc(114px + env(safe-area-inset-top))}
+body:has(#ba-board.force) :is(#ba-left,#ba-minimap,#ba-hint,#ba-feed,#ba-abilities,#ba-kit-btn,#ba-objective){visibility:hidden}
 }
 @media (max-width:520px){
-#ba-feed,body.ba-touch-on #ba-feed{top:calc(140px + env(safe-area-inset-top))}
+body:not(.ba-touch-on) #ba-feed,body.ba-touch-on #ba-feed{top:calc(140px + env(safe-area-inset-top))}
 .ba-kill:nth-last-child(n+3){display:none}
 }
 @media (min-width:721px) and (max-width:1180px){

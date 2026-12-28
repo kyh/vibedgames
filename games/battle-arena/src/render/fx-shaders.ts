@@ -123,7 +123,7 @@ export const makeBubbleMaterial = (color: number) => {
         float ndv = max(0.0, dot(n, normalize(vV)));
         float rim = smoothstep(0.5, 0.18, ndv);
         float band = smoothstep(0.02, 0.0, abs(fract(vW.y * 0.55 - uTime * 0.35) - 0.5) - 0.05) * 0.16;
-        float glint = smoothstep(0.972, 0.982, dot(n, normalize(vec3(-0.42, 0.62, 0.66))));
+        float glint = 0.6 * smoothstep(0.984, 0.996, dot(n, normalize(vec3(-0.42, 0.62, 0.66))));
         vec3 c = mix(uColor, vec3(1.0), max(rim * rim * 0.55, glint));
         float a = max(max(0.1 + rim * 0.62, band), glint * 0.9) * uAlpha;
         gl_FragColor = vec4(c, a);
