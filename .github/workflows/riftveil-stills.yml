@@ -4,44 +4,36 @@ on:
     branches: [media/riftveil-showreel]
 permissions:
   contents: read
+  actions: read
 jobs:
-  check:
+  film:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/download-artifact@v4
         with:
-          persist-credentials: false
-      - uses: pnpm/setup@v2.1.0
-      - run: |
-          pnpm exec oxlint --fix games/riftveil/src || true
-          pnpm exec oxfmt --write games/riftveil/src
-          git diff --name-only HEAD -- games/riftveil/src | while read file; do base64 -w 6000 "$file" | sed "s|^|fixed $file |"; done
-          pnpm exec oxlint games/riftveil/src || echo lint-failed
-          pnpm --dir games/riftveil typecheck || echo type-failed
-          pnpm --dir games/riftveil test
-  shot:
-    runs-on: ubuntu-latest
-    timeout-minutes: 22
-    strategy:
-      fail-fast: false
-      matrix:
-        shot: [5]
-    env:
-      SHOT: ${{ matrix.shot }}
-    steps:
-      - uses: actions/checkout@v6.1.0
+          pattern: "shot-[01234]"
+          merge-multiple: true
+          run-id: 52282052229
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
         with:
-          persist-credentials: false
-      - uses: pnpm/setup@v2.1.0
+          pattern: "shot-5"
+          merge-multiple: true
+          run-id: 52282663742
+          github-token: ${{ github.token }}
       - run: |
           command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -qq -y ffmpeg)
-      - working-directory: games/riftveil
-        run: |
-          pnpm exec vite --port 5198 > /tmp/vite.log 2>&1 &
-          sleep 8
-          node capture.mjs
+          ffmpeg -loglevel error -i part0.mkv -i part2.mkv -i part1.mkv -i part3.mkv -i part4.mkv -i part5.mkv -filter_complex "[0:v]trim=start_frame=0:end_frame=44,setpts=N/(30*TB)[v0];[0:a]atrim=start_sample=0:end_sample=70400,asetpts=N/SR/TB,afade=t=in:d=0.012,afade=t=out:st=1.39667:d=0.07[a0];[1:v]trim=start_frame=9:end_frame=67,setpts=N/(30*TB)[v1];[1:a]atrim=start_sample=14400:end_sample=107200,asetpts=N/SR/TB,afade=t=in:d=0.012,afade=t=out:st=1.86333:d=0.07[a1];[2:v]trim=start_frame=4:end_frame=58,setpts=N/(30*TB)[v2];[2:a]atrim=start_sample=6400:end_sample=92800,asetpts=N/SR/TB,afade=t=in:d=0.012,afade=t=out:st=1.73000:d=0.07[a2];[3:v]trim=start_frame=4:end_frame=61,setpts=N/(30*TB)[v3];[3:a]atrim=start_sample=6400:end_sample=97600,asetpts=N/SR/TB,afade=t=in:d=0.012,afade=t=out:st=1.83000:d=0.07[a3];[4:v]trim=start_frame=3:end_frame=54,setpts=N/(30*TB)[v4];[4:a]atrim=start_sample=4800:end_sample=86400,asetpts=N/SR/TB,afade=t=in:d=0.012,afade=t=out:st=1.63000:d=0.07[a4];[5:v]trim=start_frame=22:end_frame=79,setpts=N/(30*TB)[v5];[5:a]atrim=start_sample=35200:end_sample=126400,asetpts=N/SR/TB,afade=t=in:d=0.012,afade=t=out:st=1.83000:d=0.07[a5];[v0][v1][v2][v3][v4][v5]concat=n=6:v=1:a=0,settb=1/30,setpts=N[v];[a0][a1][a2][a3][a4][a5]concat=n=6:v=0:a=1[mix];[mix]loudnorm=I=-16:TP=-1.5:LRA=8,aresample=48000,apad=whole_len=513600,atrim=end_sample=513600,asettb=1/48000,asetpts=N[a]" -map "[v]" -map "[a]" -r 30 -c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p -c:a aac -b:a 192k -t 10.700000 -movflags +faststart Riftveil.mp4
+          ffprobe -v error -show_entries stream=codec_name,duration,width,height,nb_frames -of compact Riftveil.mp4
+          ffmpeg -loglevel error -i Riftveil.mp4 -vf "select='eq(n,32)+eq(n,59)+eq(n,146)+eq(n,202)+eq(n,252)+eq(n,314)',scale=576:324,tile=2x3" -frames:v 1 -q:v 2 poster.jpg
+          ffmpeg -loglevel error -i Riftveil.mp4 -c:v libx264 -preset slow -b:v 3300k -maxrate 3700k -bufsize 4000k -c:a copy -movflags +faststart Reel.mp4
+          ffprobe -v error -show_entries stream=codec_name,duration,width,height,nb_frames -of compact Reel.mp4
+          ffmpeg -hide_banner -i Reel.mp4 -filter:a volumedetect -f null - 2>&1 | grep volume
+          wc -c Reel.mp4
+          base64 -w 6000 poster.jpg | sed 's/^/frame-poster /'
+          base64 -w 6000 Reel.mp4 | sed 's/^/reel /'
       - uses: actions/upload-artifact@v4
         with:
-          name: shot-${{ matrix.shot }}
-          path: /tmp/part*.mkv
-          retention-days: 2
+          name: Riftveil
+          path: Riftveil.mp4
+          retention-days: 30
