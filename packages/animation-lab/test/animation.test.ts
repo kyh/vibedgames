@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { analyzePoses, phaserClip, replayClip, spriteSheet, threePose } from "../src/index.ts";
+import {
+  analyzePoses,
+  bakeClip,
+  phaserClip,
+  replayClip,
+  spriteSheet,
+  threePose,
+  threeViews,
+} from "../src/index.ts";
 import type { Pose } from "../src/index.ts";
 import { createController } from "../src/controller.ts";
 
@@ -123,6 +131,108 @@ test("fixed-step replay reproduces earlier poses after a backwards seek", () => 
   assert.deepEqual(clip.seek(0.5), { frame: 30 });
   assert.deepEqual(clip.seek(1), { frame: 60 });
   assert.deepEqual(clip.seek(0.5), { frame: 30 });
+});
+
+const vector = (x = 0, y = 0, z = 0) => {
+  const v = {
+    x,
+    y,
+    z,
+    set: (a: number, b: number, c: number) => {
+      Object.assign(v, { x: a, y: b, z: c });
+    },
+  };
+
+  return v;
+};
+
+const node = () => {
+  const quaternion = {
+    x: 0,
+    y: 0,
+    z: 0,
+    w: 1,
+    set: (x: number, y: number, z: number, w: number) => {
+      Object.assign(quaternion, { x, y, z, w });
+    },
+  };
+
+  return { position: vector(), quaternion, scale: vector(1, 1, 1), visible: true };
+};
+
+test("baked motion runs once and seeks between its steps in any order", () => {
+  const shown = node();
+  let runs = 0;
+
+  const clip = bakeClip("spring", {
+    duration: 0.2,
+    timestep: 0.1,
+    nodes: [shown],
+    record: () => {
+      const actor = node();
+      let ticks = 0;
+      runs += 1;
+
+      return {
+        nodes: [actor],
+        step: () => {
+          ticks += 1;
+          actor.position.set(ticks, 0, 0);
+          actor.quaternion.set(0, 0, 0, ticks % 2 === 0 ? 1 : -1);
+          actor.visible = ticks < 2;
+        },
+      };
+    },
+    sample: () => ({ points: { body: [shown.position.x, 0, 0] } }),
+  });
+
+  assert.deepEqual(clip.seek(0.15).points?.body?.[0].toFixed(3), "1.500");
+  assert.equal(shown.quaternion.w ** 2, 1);
+  clip.seek(0.2);
+  assert.equal(shown.position.x, 2);
+  assert.equal(shown.visible, false);
+  clip.seek(0);
+  assert.equal(shown.position.x, 0);
+  assert.equal(shown.visible, true);
+  assert.equal(runs, 1);
+});
+
+test("a bake whose rigs differ says so instead of posing the wrong joints", () => {
+  const clip = bakeClip("walk", {
+    duration: 1,
+    timestep: 0.1,
+    nodes: [node()],
+    record: () => ({ nodes: [], step: () => {} }),
+    sample: () => ({}),
+  });
+
+  assert.throws(() => clip.seek(0), /Recorded 0 nodes for the 1 on show/u);
+});
+
+test("camera presets circle the character's front and restore a manual orbit", () => {
+  const camera = {
+    position: vector(1, 2, 3),
+    matrixWorldInverse: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -4, 1] },
+    projectionMatrix: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, 0, 0] },
+    updateMatrixWorld: () => {},
+  };
+
+  const orbit = { target: vector(), update: () => {} };
+
+  const { views, saveView, project } = threeViews(camera, orbit, {
+    facing: Math.PI,
+    distance: 2,
+    pitch: 0,
+  });
+
+  const restore = saveView();
+  views.Front();
+  assert.ok(Math.abs(camera.position.z + 2) < 1e-9);
+  assert.equal(orbit.target.y, 0.9);
+  restore();
+  assert.deepEqual([camera.position.x, camera.position.y, camera.position.z], [1, 2, 3]);
+  assert.deepEqual(project([0, 0, 0]), [0.5, 0.5]);
+  assert.deepEqual(project([2, 2, 0]), [0.75, 0.25]);
 });
 
 test("a missing channel cannot borrow a pass from another joint or a partial interval", () => {

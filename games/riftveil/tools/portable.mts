@@ -34,27 +34,29 @@ for (const file of readdirSync("public")) {
   }
 }
 
-const view = find("view", ".js");
 const entry = find("index", ".js");
-const helpers = files.filter((file) => file.endsWith(".js") && file !== view && file !== entry);
 
-const embedHelper = (text: string) => {
+const chunks = files.filter(
+  (file) => file.endsWith(".js") && file !== entry && !file.startsWith("viewer"),
+);
+
+const embedChunks: (text: string) => string = (text) => {
   let code = text;
 
-  for (const helper of helpers) {
-    code = code.replaceAll(`./${helper}`, data(`assets/${helper}`, "text/javascript"));
+  for (const chunk of chunks) {
+    if (code.includes(`./${chunk}`)) {
+      const embedded = Buffer.from(embedChunks(read(`assets/${chunk}`))).toString("base64");
+      code = code.replaceAll(`./${chunk}`, `data:text/javascript;base64,${embedded}`);
+    }
   }
 
   return code;
 };
 
-const moduleUrl = `data:text/javascript;base64,${Buffer.from(
-  embedHelper(read(`assets/${view}`)),
-).toString("base64")}`;
-
-const js = embedHelper(read(`assets/${entry}`))
-  .replace(`./${view}`, moduleUrl)
-  .replaceAll(/__vite__mapDeps\(\[[0-9,]+\]\)/gu, "[]");
+const js = embedChunks(read(`assets/${entry}`)).replaceAll(
+  /__vite__mapDeps\(\[[0-9,]+\]\)/gu,
+  "[]",
+);
 
 const css = read(`assets/${find("index", ".css")}`).replaceAll(
   "/cover.png",

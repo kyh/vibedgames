@@ -23,13 +23,19 @@ if (packed.length !== 9 * 37 * 5 * 4) {
 
 const keys = Float32Array.from(packed, (value) => value / 32_767);
 
+type Glow = (c: number, size: number, parent: T.Object3D) => T.Sprite;
+
+/** The bones and the motion that drives them, with no mesh to draw. */
+export const skeleton = (scene: T.Object3D, color: number, glow: Glow, hero: number) =>
+  rig(scene, color, glow, hero, keys);
+
 export const fighter = (
-  scene: T.Scene,
+  scene: T.Object3D,
   color: number,
-  glow: (c: number, size: number, parent: T.Object3D) => T.Sprite,
+  glow: Glow,
   hero = 0,
 ) => {
-  const model = rig(scene, color, glow, hero, keys);
+  const model = skeleton(scene, color, glow, hero);
   const { root, bones, head } = model;
   const knight = hero === 1;
   const mesh = skin(hero, bones);
