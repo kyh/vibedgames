@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shot: [0,1,2,3,4,5]
+        shot: [3,4]
     env:
       SHOT: ${{ matrix.shot }}
     steps:
@@ -31,23 +31,3 @@ jobs:
           name: shot-${{ matrix.shot }}
           path: /tmp/part*.mkv
           retention-days: 2
-  film:
-    needs: shot
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: shot-*
-          merge-multiple: true
-      - run: |
-          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -qq -y ffmpeg)
-          for i in 0 2 1 3 4 5; do echo "file part$i.mkv" >> cuts; done
-          ffmpeg -loglevel error -f concat -safe 0 -i cuts -c:v libx264 -preset medium -crf 17 -maxrate 6800k -bufsize 8000k -pix_fmt yuv420p -af 'loudnorm=I=-16:TP=-1.5:LRA=8,aresample=48000' -c:a aac -b:a 192k -movflags +faststart Riftveil.mp4
-          ffprobe -v error -show_entries stream=codec_name,duration,width,height,nb_frames -of compact Riftveil.mp4
-          sha256sum Riftveil.mp4
-          base64 -w 6000 Riftveil.mp4 | sed 's/^/reel /'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Riftveil
-          path: Riftveil.mp4
-          retention-days: 30

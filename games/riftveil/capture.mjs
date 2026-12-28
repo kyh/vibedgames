@@ -14,9 +14,11 @@ const {draw,reset}=await import('/src/view.ts');
 const {fresh,step,ai}=await import('/src/sim.ts');
 const {spellsFor}=await import('/src/heroes.ts');
 const kit=[2,5,14,16,10,8][index];
-const s=fresh(8,[kit,[5,8,17,2,14,5][index],11,8,14,2,17,5]);
+const s=fresh(8,[kit,[5,8,17,2,14,5][index],index===4?16:11,8,14,2,17,5]);
 reset();s.phase='fight';s.time=60;
 const points=[[0,4],[.4,-3],[-2.9,-1.6],[3.7,-2.8],[-6,5],[1,-8],[-6,-4],[6,6]];
+if(index===4){points[3]=[3.1,1];points[1]=[-.6,-3];points[2]=[-1.9,-1.4]}
+if(index===3){points[1]=[1,-2.4];points[3]=[3,-1]}
 s.p.forEach((a,i)=>Object.assign(a,{x:points[i][0],z:points[i][1]}));
 const cues=[];
 const canvas=document.querySelector('#world');
@@ -25,7 +27,7 @@ const plans=[
  [[12,3],[35,0],[96,0],[126,2]],
  [[44,0],[82,2],[119,0]],
  [[13,0],[45,2],[100,0],[124,3]],
- [[10,0],[38,3],[82,0],[124,2]],
+ [[10,0],[38,3],[82,0],[111,2]],
  [[10,0],[50,2],[89,0],[124,3]]
 ];
 const hero=s.p[0], rival=s.p[1];
@@ -46,15 +48,16 @@ let x=toward?0:j<88?(index%2?-.59:.59):j<120?(index%2?.38:-.38):0;
 let z=toward?-1:j<87?-.08:j<123?-.48:.22;
 if(j===62&&index===1){keys[1]=true;x=.9;z=-.35}
 if(j===75&&index===2){keys[1]=true;x=-.75;z=-.65}
-if(j===64&&index===3){keys[1]=true;x=-.65;z=-.68}
+if(index===3&&j>40){x=.29;z=.02}
+if(index===4&&j>40){x=j<80?.28:.02;z=j<86?-.1:.11}
 return {x,z,keys,aim:{x:target.x,z:target.z},jump:j===52&&index===4};
 }
 if(i===1||i===2||i===3){
 const d=Math.hypot(hero.x-a.x,hero.z-a.z)||1;
-const advance=d>(i===1?3:3.5)?.34:-.09;
-keys[0]=j===[0,30,72,117][i];
+const advance=index===4&&i===3?(d>1.3?.28:0):d>(i===1?3:3.5)?.34:-.09;
+keys[0]=j===(index===4?[0,57,84,146]:[0,30,72,117])[i];
 if(i===1&&j===105&&index===0)keys[0]=true;
-return {x:(hero.x-a.x)*advance/d,z:(hero.z-a.z)*advance/d,aim:hero,keys,jump:i===3&&j===56};
+return {x:(hero.x-a.x)*advance/d,z:(hero.z-a.z)*advance/d,aim:hero,keys,jump:index!==4&&i===3&&j===56};
 }
 const b=s.p[i===7?4:i+1];
 keys[0]=j===18+i*12;
@@ -64,7 +67,7 @@ step(s,u);
 for(const e of s.events)if(e.id>last){last=e.id;if(e.i===0)console.info('beat',f,e.k,e.radius)}
 }
 const u=Math.max(0,f/80), ease=u*u*(3-2*u);
-const angles=[[-.33,.77],[-.87,.35],[-1.36,-.12],[.83,-.61],[.3,2.32],[-.38,.46]][index];
+const angles=[[-.33,.77],[-.87,.35],[-1.36,-.12],[.71,-.32],[-.38,.68],[-.38,.46]][index];
 const yaw=angles[0]+(angles[1]-angles[0])*ease;
 draw(s,0,s.t,1/30,(k,v)=>{if(f>=0)cues.push([f,k,v])},{yaw,focus:false,range:8});
 return f<0?'':canvas.toDataURL('image/jpeg',.965).split(',')[1]
@@ -97,11 +100,5 @@ let b=execFileSync('ffmpeg',['-loglevel','error','-i','/tmp/part'+index+'.mkv','
 for(const chunk of b.toString('base64').match(/.{1,6000}/g))console.log('frame-'+tag+' '+chunk)
 }
 
-if(index===0){try{
-const tab=await browser.newPage({viewport:{width:432,height:243}});
-await tab.setContent('<video muted playsinline style="position:fixed;inset:0;width:100%;height:100%" src="https://spellscape-pp4uxn2byqco.meshy.art/landing-assets/3d-games/spellscape-pp4uxn2byqco/listing/01a2abc2-f29f-716e-aea2-0bd96ed437ec/preview.mp4"></video>');
-await tab.waitForFunction(()=>document.querySelector('video')?.readyState>=2,null,{timeout:18000});
-for(const t of [1.4,1.6,1.8,2,2.2,2.4,2.6,2.8,5.2,5.4,5.6,5.8,6,6.2,6.4,6.6,12.1,12.3,12.5,12.7,12.9,13.1,13.3,13.5]){await tab.evaluate(t=>{document.querySelector('video').currentTime=t},t);await tab.waitForTimeout(400);let b=await tab.screenshot({type:'jpeg'});for(const chunk of b.toString('base64').match(/.{1,6000}/g))console.log('frame-ref'+Math.round(t*10)+' '+chunk)}
-}catch(e){console.log(e.message)}
-}
+if(index===0){}
 }finally{await browser.close()}
