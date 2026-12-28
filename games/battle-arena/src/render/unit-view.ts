@@ -1,6 +1,13 @@
 import * as THREE from "three";
 import { CHAMP_BY_ID } from "../data/champions.ts";
-import { ABILITY_CLIPS, TWO_H_SPEED, clipSpeed, strikeMs, swingClip } from "../data/clip-timing.ts";
+import {
+  ABILITY_CLIPS,
+  TWO_H_SPEED,
+  castStrikeMs,
+  clipSpeed,
+  strikeMs,
+  swingClip,
+} from "../data/clip-timing.ts";
 import { JUMP_MS } from "../data/config.ts";
 import { Hop } from "./hop.ts";
 import type { DamageType } from "../data/config.ts";
@@ -192,6 +199,18 @@ const leanFor = (now: number, from: number, hit: number) => {
   return FOLLOW_THROUGH * Math.max(0, 1 - (now - hit) / 180);
 };
 
+const SLAMS = new Set(["blackknight:R", "knight:W"]);
+
+const landsAt = (u: Unit) => {
+  if (!SLAMS.has(`${u.champId}:${u.lastCastKey}`)) {
+    return u.jumpUntil;
+  }
+
+  const blow = u.lastCastAt + castStrikeMs(u.champId, u.lastCastKey);
+
+  return u.jumpUntil - JUMP_MS < blow ? Math.min(u.jumpUntil, blow) : u.jumpUntil;
+};
+
 const warnOfSlam = (u: Unit, now: number, fx: Fx | null) => {
   if (u.champId !== "frostgolem" || !u.alive || !fx) {
     return;
@@ -366,7 +385,7 @@ export class UnitView {
     const respawned = u.alive && !this.wasAlive;
     const jumped = (u.x - this.group.position.x) ** 2 + (u.y - this.group.position.z) ** 2 > 36;
 
-    const hopY = u.alive ? this.hop.at(u.jumpUntil, now - trailsMs) : 0;
+    const hopY = u.alive ? this.hop.at(landsAt(u), now - trailsMs) : 0;
 
     const groundY = terrainHeight(u.x, u.y);
     this.place(u, dt, respawned || jumped, hopY, groundY);
@@ -685,7 +704,7 @@ export class UnitView {
 
   private playBaseClip(u: Unit, now: number, spinning: boolean) {
     const ch = this.char;
-    const airborne = u.jumpUntil > now;
+    const airborne = landsAt(u) > now;
 
     if (!airborne && this.jumpPhase) {
       this.jumpPhase = "";

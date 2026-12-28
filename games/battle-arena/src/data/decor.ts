@@ -53,21 +53,17 @@ const dressLairs = (add: AddDecor) => {
     if (isGolemCamp(c)) {
       const ore = beside(c, ...DRESSING.ore);
       const picks = beside(c, ...DRESSING.pickaxes);
+      const swords = beside(c, ...DRESSING.swords);
       add("rocks_gold", ore.x, ore.y, a, 1.2);
       add("bucket_pickaxes", picks.x, picks.y, a + 1, 1);
-      add("sword_shield_broken", c.x + ox * 2.8 + oy * 2.2, c.y + oy * 2.8 - ox * 2.2, a, 0.9);
+      add("sword_shield_broken", swords.x, swords.y, a, 0.9);
       continue;
     }
 
     const flag = beside(c, ...DRESSING.banner);
     add("banner_red", flag.x, flag.y, faceSim(-ox, -oy), 0.85);
-    add(
-      i % 2 === 0 ? "chest" : "chest_mimic",
-      c.x + ox * 2.4,
-      c.y + oy * 2.4,
-      faceSim(-ox, -oy),
-      0.8,
-    );
+    const chest = beside(c, ...DRESSING.chest);
+    add(i % 2 === 0 ? "chest" : "chest_mimic", chest.x, chest.y, faceSim(-ox, -oy), 0.8);
   }
 };
 

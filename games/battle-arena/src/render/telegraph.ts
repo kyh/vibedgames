@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { castStrikeMs } from "../data/clip-timing.ts";
 import type { Team } from "../data/config.ts";
 import type { GroundEffect } from "../sim/types.ts";
 import { NOISE_GLSL } from "./fx-noise.ts";
@@ -11,14 +12,17 @@ export const TELEGRAPH_MS = new Map<string, number>([
   ["nova", 400],
   ["vines", 500],
   ["hexring", 500],
+  ["oblivion", castStrikeMs("blackknight", "R")],
 ]);
 
 const GROUND_COLORS = new Map<string, number>(
   Object.entries({
     brew: 0x7f_e0_8a,
+    cinderfall: 0xff_62_1c,
     hexring: 0xb9_8a_e0,
     meteor: 0xff_44_22,
     nova: 0x7f_d4_ff,
+    oblivion: 0xff_c8_3a,
     rain: 0xff_e0_8a,
     smite: 0xff_d7_6a,
     trap: 0x9a_ff_c0,
@@ -30,6 +34,7 @@ const GROUND_COLORS = new Map<string, number>(
 /** Interior color for a ground-effect tag (shared with any zone-ambient fx). */
 export const groundFxColor = (effect: string) => GROUND_COLORS.get(effect) ?? 0xff_aa_44;
 
+const BURNING = new Set(["cinderfall"]);
 const HOSTILE_RIM = 0xff_40_30;
 const MAX_DECALS = 28;
 const LEAVE_MS = 170;
@@ -150,7 +155,7 @@ const styleZone = (d: Decal, g: GroundEffect, localTeam: Team, now: number) => {
     (g.allyHps !== undefined && g.allyHps !== 0)
   ) {
     d.uni.uFill.value = 1;
-    d.uni.uAlpha.value = 0.26 + 0.04 * Math.sin(now * 0.004);
+    d.uni.uAlpha.value = (BURNING.has(g.effect) ? 0.58 : 0.26) + 0.04 * Math.sin(now * 0.004);
     d.uni.uPulse.value = 0.7;
   } else if (g.telegraph === true) {
     d.uni.uFill.value = 0;
@@ -160,7 +165,7 @@ const styleZone = (d: Decal, g: GroundEffect, localTeam: Team, now: number) => {
       : 0.4 * (0.65 + 0.35 * Math.sin(now * 0.00942));
   } else {
     d.uni.uFill.value = 1;
-    d.uni.uAlpha.value = 0.26 + 0.04 * Math.sin(now * 0.004);
+    d.uni.uAlpha.value = (BURNING.has(g.effect) ? 0.58 : 0.26) + 0.04 * Math.sin(now * 0.004);
     d.uni.uPulse.value = 0.7;
   }
 };

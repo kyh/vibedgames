@@ -540,9 +540,28 @@ const dispatchBlackKnight = (
   const v = (f: string) => valAt(def.values[f], r);
 
   switch (def.effect) {
-    case "blackknight:Q":
-    case "blackknight:R": {
+    case "blackknight:Q": {
       scheduleStrike(w, c, key, castStrikeMs(c.champId, key), dir, point);
+
+      return true;
+    }
+
+    case "blackknight:R": {
+      const windup = castStrikeMs(c.champId, key);
+      scheduleStrike(w, c, key, windup, dir, point);
+      pushGround(w, {
+        detonateAt: w.now + windup,
+        effect: "oblivion",
+        nextTick: w.now + windup,
+        ownerId: c.id,
+        radius: v("radius"),
+        team: c.team,
+        telegraph: true,
+        tickInterval: 0,
+        until: w.now + windup,
+        x: c.x,
+        y: c.y,
+      });
 
       return true;
     }
@@ -1394,19 +1413,27 @@ const tickZone = (w: World, g: GroundEffect) => {
   }
 };
 
+const WORN = new Set(["oblivion", "whirlwind"]);
+
+const wear = (w: World, g: GroundEffect) => {
+  const owner = w.units.get(g.ownerId);
+
+  if (!owner || !owner.alive) {
+    return false;
+  }
+
+  g.x = owner.x;
+  g.y = owner.y;
+
+  return g.effect !== "oblivion" || (w.now < g.until && !isDisabled(owner));
+};
+
 const tickGround = (w: World) => {
   const keep: GroundEffect[] = [];
 
   for (const g of w.grounds) {
-    if (g.effect === "whirlwind") {
-      const owner = w.units.get(g.ownerId);
-
-      if (!owner || !owner.alive) {
-        continue;
-      }
-
-      g.x = owner.x;
-      g.y = owner.y;
+    if (WORN.has(g.effect) && !wear(w, g)) {
+      continue;
     }
 
     if (g.detonateAt !== undefined && w.now >= g.detonateAt) {

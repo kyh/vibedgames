@@ -123,6 +123,7 @@ const SHAFTS = [
   { x: 27, y: 45 },
 ] as const;
 
+const WATER_ORDER = -0.75;
 const CROWN_UP = 8;
 const CROWN_SIZE = 1.15;
 const CROWN_GONE = 6.5;
@@ -220,7 +221,7 @@ export class Environment {
 
     const river = new THREE.Mesh(riverGeometry(), this.river);
     river.receiveShadow = true;
-    river.renderOrder = 1;
+    river.renderOrder = WATER_ORDER;
     land.add(river);
 
     this.landGeos = [...ground.geometries.map((g) => g.geo), ...marks.geometries, river.geometry];

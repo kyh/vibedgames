@@ -40,9 +40,9 @@ export const plateBox = ({ x, y, compact }: PlateCandidate) => {
   } satisfies ScreenBox;
 };
 
-const HEAD = { high: 62, wide: 30 };
+const HEAD = { high: 118, wide: 36 };
 
-/** The head under a full name plate, at the size the camera shows your own hero. */
+/** The body under a full name plate, at the size the camera shows your own hero. */
 export const headBox = (candidate: PlateCandidate) => {
   const { bottom } = plateBox(candidate);
   const scale = window.innerHeight / 1080;

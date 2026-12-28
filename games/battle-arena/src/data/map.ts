@@ -92,8 +92,10 @@ export const beside = (site: Vec2, out: number, side: number) => {
  *  [out, side] for `beside`. */
 export const DRESSING = {
   banner: [2.2, 1.9],
+  chest: [2.4, 0],
   ore: [3.4, 0],
   pickaxes: [3, 1.8],
+  swords: [2.8, -2.2],
   torches: [
     [-4.6, -2.6],
     [-4.6, 2.6],
@@ -176,9 +178,11 @@ export const buildDefaultObstacles = () => {
       out.push(
         { height: 1.9, radius: 1.45, ...beside(c, ...DRESSING.ore) },
         { height: 1.5, radius: 0.5, ...beside(c, ...DRESSING.pickaxes) },
+        { height: 1.5, radius: 0.55, ...beside(c, ...DRESSING.swords) },
       );
     } else {
       out.push({ cloth: true, height: 2.2, radius: 0.5, ...beside(c, ...DRESSING.banner) });
+      trip(c, DRESSING.chest, 0.6);
     }
   }
 

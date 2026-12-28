@@ -15,6 +15,7 @@ type Body = Vec2 & { radius: number };
 
 const STRIDE = 0.2;
 const TOO_STEEP = 0.5;
+const TOO_HIGH = 1.05;
 const DAIS_SOLID = 4.6;
 const BACK_OFF = 0.08;
 const FLANK = 0.75;
@@ -75,7 +76,7 @@ const groundStop = (a: Vec2, ux: number, uy: number, far: number, behind: number
 
     const acrossNotch = d - brink.far <= NOTCH && next <= brink.level;
 
-    if (d > 0 && next - level > TOO_STEEP && !acrossNotch) {
+    if (d > 0 && next - level > TOO_HIGH && !acrossNotch) {
       return { cover: "earth", far: d } as const;
     }
 

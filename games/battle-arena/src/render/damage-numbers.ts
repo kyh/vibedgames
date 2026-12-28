@@ -63,11 +63,11 @@ const LOOKS = {
 
 const SIDE = {
   banner: 0,
-  crit: 1,
-  gold: -1,
-  heal: -1,
-  incoming: -1,
-  mine: 1,
+  crit: 0.6,
+  gold: -1.4,
+  heal: -1.4,
+  incoming: -1.4,
+  mine: 0.6,
 } satisfies Record<NumberStyle, number>;
 
 const SIGN: Record<NumberStyle, string> = {
@@ -86,7 +86,7 @@ const LIFT_EASE = 8;
 const LIFT_AWAY = 40;
 const BREATHING = 8;
 const DOWN_COSTS = 1.6;
-const SIDE_COSTS = 0.6;
+const SIDE_COSTS = 1.15;
 const STAY = 70;
 const MOVE_AGAIN_S = 0.3;
 const FASTEST = 2200;

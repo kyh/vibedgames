@@ -1300,6 +1300,18 @@ export class Fx {
     }
   }
 
+  private plantArrows(x: number, y: number) {
+    for (let i = 0; i < 8; i += 1) {
+      this.delay(i * 0.024, () => {
+        const a = (i / 8) * Math.PI * 2;
+        const px = x + Math.cos(a) * 1.5;
+        const py = y + Math.sin(a) * 1.5;
+        this.stuck.rain(px, surfaceHeight(px, py), py);
+        this.poof(px, 0.25, py, 1, { size: 0.7, speed: 1.4 });
+      });
+    }
+  }
+
   private rangerCast(key: string, x: number, y: number, dx: number, dy: number) {
     switch (key) {
       case "Q": {
@@ -1310,9 +1322,8 @@ export class Fx {
 
       case "W": {
         this.implode(x, y, 0xff_d2_6a, 2, 10, 0.26);
-        this.star(x, 2.6, y, 1.9, 0xff_d2_6a, { life: 0.34, spikes: 8 });
-        this.shockwave(x, y, 0xff_d2_6a, 2.4, 0.4);
-        this.dust(x, y, 6);
+        this.swirls.rise(x, y, 0xff_d2_6a, 3, 1.1, 0.8);
+        this.plantArrows(x, y);
         break;
       }
 
@@ -1827,23 +1838,29 @@ export class Fx {
 
       case "R": {
         const ang = Math.atan2(dy, dx);
-        const cut = { height: 0.85, life: 0.42, span: 0.95 } as const;
-        this.slashArc(x, y, ang, 3, 0xff_30_60, { ...cut, dir: -1, lead: 0.14, tilt: 0.8 });
+        const cut = { height: 0.95, life: 0.46, span: 1.05 } as const;
+        this.slashArc(x, y, ang, 4.4, 0xff_30_60, { ...cut, dir: -1, lead: 0.14, tilt: 0.8 });
         this.delay(0.05, () => {
-          this.slashArc(x, y, ang, 3, 0xc0_10_3c, { ...cut, dir: 1, lead: 0.14, tilt: -0.5 });
+          this.slashArc(x, y, ang, 4.4, 0xc0_10_3c, { ...cut, dir: 1, lead: 0.14, tilt: -0.5 });
         });
-        this.star(x, 1.2, y, 3, 0xe0_18_48, { life: 0.3, spikes: 11 });
-        this.chunks.burst(x, y, 14, 0xf0_20_50, 9);
-        this.shockwave(x, y, 0xff_30_60, 3.2, 0.42);
-        this.spikes.ring(x, y, 1.25, 8, 0xf0_24_54, {
-          exitMs: 240,
-          h: 1.5,
-          holdMs: 420,
+        this.star(x, 1.3, y, 4, 0xe0_18_48, { life: 0.3, spikes: 13 });
+        this.chunks.burst(x, y, 18, 0xf0_20_50, 11);
+        this.wave(x, y, 3.4, 12, 0xff_9a_b0, 0xc0_10_3c);
+        this.shockwave(x, y, 0xff_30_60, 4.6, 0.46);
+
+        for (const turn of [-0.7, 0.7]) {
+          this.crack(x, y, ang + turn, 4, 0.7, 0xff_30_60, 2.2, 1);
+        }
+
+        this.spikes.ring(x, y, 1.7, 11, 0xf0_24_54, {
+          exitMs: 260,
+          h: 2.2,
+          holdMs: 460,
           riseMs: 60,
-          tiltOut: 0.75,
-          w: 0.5,
+          tiltOut: 0.8,
+          w: 0.6,
         });
-        this.drips(x, y, 10, 0xc0_10_30);
+        this.drips(x, y, 14, 0xc0_10_30);
 
         if (this.within(x, y, 10)) {
           this.bumpFreeze(35);
