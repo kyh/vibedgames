@@ -19,12 +19,12 @@ export const style = `
 [hidden],:is(.events,.results,p):empty{display:none!important}
 aside,footer,.show,dialog,.menu{background:var(--bg);pointer-events:auto;color:inherit}
 aside,footer{border:1px solid var(--border);border-radius:14px;box-shadow:0 2px 5px #0002,0 8px 28px #0002}
-aside{position:absolute;top:var(--gap);right:var(--gap);max-height:var(--available);max-width:32vw;display:flex;flex-direction:column}
+aside{width:var(--width,300px);position:absolute;top:var(--gap);right:var(--gap);max-height:var(--available);max-width:32vw;display:flex;flex-direction:column}
 aside.left{left:var(--gap);right:auto}
 @media(min-width:761px){
   aside{--limit:calc(100vw - 2 * var(--gap) - 100%);translate:clamp(calc(-1 * var(--limit)),var(--x,0px),0px) clamp(0px,var(--y,0px),var(--available) - 100%)}
   aside.left{translate:clamp(0px,var(--x,0px),var(--limit)) clamp(0px,var(--y,0px),var(--available) - 100%)}
-  aside:focus-within,aside:active{z-index:1}
+  :is(aside,footer):is(:focus-within,:active){z-index:1}
   header{cursor:grab;touch-action:none;user-select:none}
   header:active{cursor:grabbing}
 }
@@ -93,7 +93,7 @@ dialog::backdrop{background:#0008}
 dialog button{width:100%;padding:8px;margin-bottom:6px}
 img{width:50%;vertical-align:top}
 
-.left .resize{left:auto;right:-4px}
+.left .resize,footer .resize{left:auto;right:-4px}
 .left header button svg{transform:scaleX(-1)}
 .show.left{left:12px}
 header div{min-width:0}
@@ -112,18 +112,33 @@ header small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .choices button[aria-pressed=true]{background:var(--fill-color);color:var(--ink);font-weight:600}
 kbd{font:500 11px system-ui;color:var(--muted)}
 .events{border-radius:8px;background:var(--surface)}
-footer{display:flex;align-items:center;gap:8px;padding:8px;position:absolute;bottom:8px;margin:auto;inset-inline:var(--gap);max-width:960px;height:var(--transport)}
+footer{display:flex;align-items:center;gap:8px;padding:8px;position:absolute;bottom:8px;margin:auto;inset-inline:var(--gap);max-width:var(--width,960px);height:var(--transport);--travel:calc(50vw - 50% - var(--gap));translate:clamp(calc(-1 * var(--travel)),var(--x,0px),var(--travel)) clamp(calc(16px + 100% - 100dvh),var(--y,0px),0px)}
 footer>:is(.bar,.row){background:var(--surface);border-radius:8px;overflow:hidden;width:160px}
-footer .bar{width:240px}
+footer .bar{width:232px}
 footer .bar+.scrub{flex:1}
-footer.live{justify-content:center;max-width:594px}
+footer.live{justify-content:center;max-width:var(--width,732px)}
+footer.live .bar+.scrub+.scrub{flex:1}
+.grip{cursor:grab;touch-action:none;display:grid;place-items:center;width:18px;height:36px;border-radius:6px;color:var(--muted);flex:none}
+.grip:before{content:"";width:12px;height:18px;background:radial-gradient(currentColor 1.25px,transparent 1.5px) 0 0/6px 6px}
+.grip:hover{background:var(--surface)}
+.grip:focus-visible{outline:none}
+.grip:focus-visible:before{outline:2px solid var(--quiet);outline-offset:3px}
+.grip:active{cursor:grabbing}
+.target{position:absolute;border:2px dashed #399bff;border-radius:14px;background:#399bff16;pointer-events:none}
+.snapping{outline:2px solid #399bff}
+.snapping:after{content:"Release to pin";position:absolute;left:50%;translate:-50% 0;top:100%;margin-top:6px;background:#1769c2;color:white;font-size:12px;padding:4px 9px;border-radius:7px;white-space:nowrap}
+footer.snapping:after{top:auto;bottom:100%;margin:0 0 6px}
 footer .scrub:hover,footer .scrub:focus-within{background:var(--surface)}
 footer .bar+.scrub:after{opacity:.65}
 @media(max-width:760px){
-  :host{--gap:8px;--transport:96px}
+  :host{--gap:8px;--transport:110px}
   aside{max-width:calc(100% - 72px)}
   .resize{display:none}
-  footer{display:grid;grid-template-columns:1fr 1fr;padding:8px;gap:6px}
+  footer{display:grid;grid-template-columns:1fr 1fr;padding:22px 8px 8px;gap:6px}
+  footer:focus-within{z-index:1}
+  .grip{position:absolute;border-radius:13px 13px 0 0;top:0;left:0;width:100%;height:22px}
+  .grip:focus-visible:before{background:var(--quiet);outline:none}
+  .grip:before{width:40px;height:4px;border-radius:2px;background:var(--fill-color)}
   footer>:is(.row,.bar){width:auto;min-width:0;gap:2px}
   footer .bar{grid-column:1/-1}
   footer .bar+.scrub{grid-column:1/-1}

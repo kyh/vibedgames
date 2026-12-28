@@ -1,4 +1,4 @@
-import { dock } from "./dock.ts";
+import { dock, playbackBar } from "./dock.ts";
 import {
   add,
   button,
@@ -99,9 +99,7 @@ const tools = (parent: ParentNode, lab: Lab) => {
   return [sheet, baseline, compare, onion];
 };
 
-const transport = (parent: ParentNode, lab: Lab) => {
-  const rows = add(parent, "footer");
-  rows.ariaLabel = "Playback";
+const transport = (rows: HTMLElement, lab: Lab) => {
   const bar = add(rows, "div");
   bar.className = "bar";
   iconButton(bar, "Restart", "M3 4v6h6M3 10a9 9 0 1 1 1 7", () => {
@@ -202,7 +200,7 @@ export const mount = (adapter: Adapter, lab: Lab) => {
   const root = host.attachShadow({ mode: "open" });
   add(root, "style", style);
   const library = dock(root, adapter.title, "left");
-  const panel = dock(root, "", "right");
+  const panel = dock(root, adapter.title, "right");
   const { content } = panel;
 
   const characterField = choiceList(library.content, "Characters", (id) => {
@@ -216,7 +214,7 @@ export const mount = (adapter: Adapter, lab: Lab) => {
   const markers = add(content, "div");
   markers.className = "events";
   const info = add(content, "p");
-  const sync = transport(root, lab);
+  const sync = transport(playbackBar(root, adapter.title), lab);
   const scene = group(content, "Stage");
   const updates: (() => void)[] = [];
   const defaults = lab.state().parameters;
