@@ -27,7 +27,7 @@ const plans=[
  [[12,3],[35,0],[96,0],[126,2]],
  [[44,0],[82,2],[119,0]],
  [[13,0],[45,2],[100,0],[124,3]],
- [[10,0],[38,3],[82,0],[111,2]],
+ [[10,0],[112,3],[94,0],[76,2]],
  [[10,0],[50,2],[89,0],[124,3]]
 ];
 const hero=s.p[0], rival=s.p[1];
@@ -49,13 +49,13 @@ let z=toward?-1:j<87?-.08:j<123?-.48:.22;
 if(j===62&&index===1){keys[1]=true;x=.9;z=-.35}
 if(j===75&&index===2){keys[1]=true;x=-.75;z=-.65}
 if(index===3&&j>40){x=.29;z=.02}
-if(index===4&&j>40){x=j<80?.28:.02;z=j<86?-.1:.11}
+if(index===4&&j>40){x=j<80?.12:.02;z=j<86?-.1:.11}
 return {x,z,keys,aim:{x:target.x,z:target.z},jump:j===52&&index===4};
 }
 if(i===1||i===2||i===3){
 const d=Math.hypot(hero.x-a.x,hero.z-a.z)||1;
 const advance=index===4&&i===3?(d>1.3?.28:0):d>(i===1?3:3.5)?.34:-.09;
-keys[0]=j===(index===4?[0,57,84,146]:[0,30,72,117])[i];
+keys[0]=j===(index===4?[0,100,104,146]:[0,30,72,117])[i];
 if(i===1&&j===105&&index===0)keys[0]=true;
 return {x:(hero.x-a.x)*advance/d,z:(hero.z-a.z)*advance/d,aim:hero,keys,jump:index!==4&&i===3&&j===56};
 }
@@ -67,7 +67,7 @@ step(s,u);
 for(const e of s.events)if(e.id>last){last=e.id;if(e.i===0)console.info('beat',f,e.k,e.radius)}
 }
 const u=Math.max(0,f/80), ease=u*u*(3-2*u);
-const angles=[[-.33,.77],[-.87,.35],[-1.36,-.12],[.71,-.32],[-.38,.68],[-.38,.46]][index];
+const angles=[[-.33,.77],[-.87,.35],[-1.36,-.12],[.71,-.32],[-.34,.26],[-.38,.46]][index];
 const yaw=angles[0]+(angles[1]-angles[0])*ease;
 draw(s,0,s.t,1/30,(k,v)=>{if(f>=0)cues.push([f,k,v])},{yaw,focus:false,range:8});
 return f<0?'':canvas.toDataURL('image/jpeg',.965).split(',')[1]
