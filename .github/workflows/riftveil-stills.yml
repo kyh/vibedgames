@@ -1,0 +1,20 @@
+name: Riftveil combat stills
+on:
+  push:
+    branches: [media/riftveil-9d788b7]
+permissions:
+  contents: read
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@v2.1.0
+      - working-directory: games/riftveil
+        run: |
+          pnpm exec vite --port 5198 > /tmp/vite.log 2>&1 &
+          sleep 8
+          node capture.mjs
