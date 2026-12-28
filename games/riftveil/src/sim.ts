@@ -740,8 +740,7 @@ const detonate = (s: Game, q: Mark, alive: boolean[]) => {
   }
 };
 
-// First entry into the hit circle, as a fraction of this tick's displacement.
-const entryTime = (q: Shot, a: Point, dx: number, dz: number) => {
+const fighterEntryFraction = (q: Shot, a: Point, dx: number, dz: number) => {
   const x = q.x - a.x;
   const z = q.z - a.z;
   const gap = x * x + z * z - flareRadius * flareRadius;
@@ -773,7 +772,7 @@ const projectiles = (s: Game, alive: boolean[], dt: number) => {
         continue;
       }
 
-      const t = entryTime(q, a, dx, dz);
+      const t = fighterEntryFraction(q, a, dx, dz);
 
       if (t < first) {
         first = t;
@@ -781,7 +780,6 @@ const projectiles = (s: Game, alive: boolean[], dt: number) => {
       }
     }
 
-    // Cover only intercepts the bolt if it lies before the first vulnerable fighter.
     const end = { x: q.x + dx * first, z: q.z + dz * first };
     const block = obstruction(q, end, s.coverHp, 0.14);
 
