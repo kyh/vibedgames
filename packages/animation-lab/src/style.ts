@@ -123,6 +123,8 @@ footer .bar{width:232px}
 footer .bar+.scrub{flex:1}
 footer.live{justify-content:center;max-width:var(--width,732px)}
 footer.live .bar+.scrub+.scrub{flex:1}
+footer.live .bar{width:auto}
+footer.live .bar span{display:inline;padding-inline:6px;white-space:nowrap}
 .grip{cursor:grab;touch-action:none;display:grid;place-items:center;width:18px;height:36px;border-radius:6px;color:var(--muted);flex:none}
 .grip:before{content:"";width:12px;height:18px;background:radial-gradient(currentColor 1.25px,transparent 1.5px) 0 0/6px 6px}
 .grip:hover{background:var(--surface)}
