@@ -832,23 +832,23 @@ const spill = (group: T.Group, c: number, radius: number, y: number) => {
   return pool;
 };
 
-const dissipate = (o: T.Group, opacity: {value:number}, c:number) => {
-  const {x,y,z}=o.position;
-  sparks(x,y,z,c,8,0.62);
+const dissipate = (o: T.Group, opacity: { value: number }, c: number) => {
+  const { x, y, z } = o.position;
+  sparks(x, y, z, c, 8, 0.62);
 
-  for(const angle of [-0.42,1.15]){
-    const star=glow(0xdd_ff_f4,1);
+  for (const angle of [-0.42, 1.15]) {
+    const star = glow(0xdd_ff_f4, 1);
     star.position.copy(o.position);
-    star.material.rotation=angle;
-    effect(star,0.18,(t)=>{
-      star.scale.set(4*(1-t),0.38*(1-t),1);
-      star.material.opacity=1-t;
+    star.material.rotation = angle;
+    effect(star, 0.18, (t) => {
+      star.scale.set(4 * (1 - t), 0.38 * (1 - t), 1);
+      star.material.opacity = 1 - t;
     });
   }
 
-  effect(o,0.235,(t)=>{
-    opacity.value=(1-t)**1.4;
-    o.scale.set(1+0.19*t,1-0.65*t,1-t);
+  effect(o, 0.235, (t) => {
+    opacity.value = (1 - t) ** 1.4;
+    o.scale.set(1 + 0.19 * t, 1 - 0.65 * t, 1 - t);
   });
 };
 
@@ -886,8 +886,8 @@ const makeSpell = (q: Spell, kit: number) => {
     );
 
     core.scale.set(wind ? 0.065 : size * 0.21, lance ? 0.054 : size * 0.23, lance ? 0.65 : 0.27);
-    const aura=glow(c, style === "salvo" ? 1.65 : 2.34, o);
-    aura.material.opacity=0.52;
+    const aura = glow(c, style === "salvo" ? 1.65 : 2.34, o);
+    aura.material.opacity = 0.52;
     const tailFlow = streamers(o, c, 0, 4.7, style);
 
     o.rotation.order = "YXZ";
@@ -900,7 +900,7 @@ const makeSpell = (q: Spell, kit: number) => {
           core.visible = false;
           aura.visible = false;
           pool.visible = false;
-          dissipate(o,tailFlow.opacity,c);
+          dissipate(o, tailFlow.opacity, c);
         } else {
           remove(o);
         }
@@ -943,7 +943,9 @@ const makeSpell = (q: Spell, kit: number) => {
   return {
     o,
     owner: q.i,
-    finish: () => remove(o),
+    finish: () => {
+      remove(o);
+    },
     draw(mark: Spell, t: number) {
       o.position.set(mark.x, 0.045, mark.z);
 
