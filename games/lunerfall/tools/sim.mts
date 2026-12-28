@@ -32,7 +32,11 @@ import {
 } from "../src/entities/player-body.ts";
 import type { BodyInput } from "../src/entities/player-body.ts";
 import {
+  arrivalGap,
+  bossHarm,
+  eliteHarm,
   enemyHarm,
+  enemyVigor,
   CALM,
   Director,
   isBossNight,
@@ -1685,7 +1689,7 @@ const script = (f: number) => ({
     accumulator: 0,
     arrows: [],
     beacon: { fill: 0.4, x: 80, y: 60 },
-    bolts: [{ biome: 0, left: 0.5, x: 70, y: 60 }],
+    bolts: [{ biome: 0, dmg: 1, left: 0.5, x: 70, y: 60 }],
     boss: boss.checkpoint(),
     bossDeathAge: 0,
     combo: 0,
@@ -2482,11 +2486,42 @@ const script = (f: number) => ({
 }
 
 {
-  const costs = [1, 5, 6, 10, 11, 15, 16].map((night) => enemyHarm(night) + 1);
+  const worlds = [1, 5, 6, 10, 11, 15, 16, 20, 21];
+  const costs = worlds.map((night) => enemyHarm(night) + 1);
+  const elites = worlds.map((night) => enemyHarm(night) + eliteHarm(night) + 1);
+  const bosses = worlds.map((night) => enemyHarm(night) + bossHarm(night) + 1);
   check(
-    "a blow only costs more when the world turns",
-    costs.join(",") === "1,1,1,1,2,2,3",
-    costs.join(","),
+    "a blow only costs more when the world turns: elites first, then bosses, then all",
+    costs.join(",") === "1,1,1,1,1,1,2,2,3" &&
+      elites.join(",") === "1,1,2,2,2,2,3,3,4" &&
+      bosses.join(",") === "1,1,1,1,2,2,3,3,4",
+    `${costs.join(",")}; ${elites.join(",")}; ${bosses.join(",")}`,
+  );
+  const gaps = Array.from({ length: 20 }, (_, i) => arrivalGap(i + 1));
+  check(
+    "the dark never sends them slower as the nights go on",
+    gaps.every((gap, i) => i === 0 || gap <= (gaps[i - 1] ?? 0)),
+    gaps.map((gap) => gap.toFixed(2)).join(","),
+  );
+  const steps = Array.from({ length: 19 }, (_, i) => enemyVigor(i + 2) - enemyVigor(i + 1));
+  check(
+    "enemies toughen night by night, never by more than two hits at once",
+    steps.every((step) => step >= 0 && step <= 2),
+    steps.join(","),
+  );
+}
+
+{
+  const archer = new EnemyBody(ENEMIES.archer, testGrid(), 200, FLOOR_Y);
+  const plain = archer.blow(ENEMIES.archer.attackDmg);
+  archer.dmgOutMult = 1.5;
+  const brutal = archer.blow(ENEMIES.archer.attackDmg);
+  archer.dmgOutMult += eliteHarm(6);
+  const late = archer.blow(ENEMIES.archer.attackDmg);
+  check(
+    "a brutal blow costs one heart more, on any night",
+    plain === 1 && brutal === 2 && late === 3,
+    `${plain}, ${brutal}, ${late}`,
   );
 }
 

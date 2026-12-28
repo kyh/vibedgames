@@ -46,8 +46,10 @@ reached and left.
 - **Universal:** run, jump, **double jump** (back on landing, on a stomp and on a
   wall jump), wall-slide, **dash** (i-frames), **head-stomp**,
   **dive slam** (down + attack in the air; wider the further you fall).
-- **Lethality:** a small **heart pool** (4); enemies die in **1–2 hits** early on. A
-  hit costs more each time the world turns, and the game says so when it does.
+- **Lethality:** a small **heart pool** (4); enemies die in **1–2 hits** early on. From
+  the second world (night 6) an elite takes 2 hearts a blow, from the third
+  (night 11) a boss does too, and every world after that all blows cost one more.
+  The game says so as the world turns.
 - **Fair crowds:** a few may attack at once, the rest close in and wait; nothing
   attacks from off screen; every blow is announced by a glint.
 - **Per-hero verb:** Axion's smash, Reaper's leap, Riven's blink, Mooni's heal,
