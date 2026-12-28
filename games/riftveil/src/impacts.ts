@@ -23,7 +23,7 @@ const flourishes = new Map([
   ["frost", 4],
 ]);
 
-const topology = (count: number) => {
+const topology = () => {
   const positions: number[] = [];
   const indices: number[] = [];
 
@@ -35,18 +35,6 @@ const topology = (count: number) => {
       if (j > 0) {
         indices.push(n - 2, n - 1, n, n, n - 1, n + 1);
       }
-    }
-  }
-
-  for (let shard = 1; shard <= count; shard += 1) {
-    const n = positions.length / 3;
-    positions.push(0, 0, -shard, 0, 1, -shard);
-
-    for (let j = 0; j < 4; j += 1) {
-      positions.push(j + 1, 0.3, -shard);
-      const p = n + 2 + j;
-      const q = n + 2 + ((j + 1) % 4);
-      indices.push(n, p, q, n + 1, q, p);
     }
   }
 
@@ -63,7 +51,6 @@ uniform int spell;
 varying vec3 stroke;
 varying float strength;
 const float tau=6.2831853;
-float seed(float id){return fract(id*fract(id*.13787)*83.21);}
 vec3 arc(float along, float side, float band, float bloom){
   float spin=mod(band,2.)*2.-1.;
   float taper=sin(along*3.1415926);
@@ -130,55 +117,10 @@ vec3 arc(float along, float side, float band, float bloom){
   }
   return vec3(r*cos(theta),h,r*sin(theta));
 }
-vec3 splinter(float facet,float height,float id,float bloom){
-  float size=seed(id+4.);
-  float phase=seed(id+13.);
-  float a=id*2.39996;
-  float r=reach*bloom*(.34+.6*phase);
-  float h=.18+age*(2.+size*6.)-age*age*5.;
-  float w=.013+.025*size;
-  float l=.15+size*.55;
-  float tilt=.74;
-  strength=.4+phase*.6;
-  if(spell==1){
-    h=.04+age*(3.+size*6.)-age*age*8.;
-    w*=1.42;
-    l*=.39;
-    tilt=1.26;
-  }else if(spell==3||spell==4){
-    h=.1+age*(1.+size*1.6);
-    r*=.65;
-    l=.08+.18*size;
-    tilt=.01;
-    a+=age*1.57;
-  }else if(spell==5){
-    tilt=.12;
-    l*=2.;
-  }else if(spell==6){
-    a-=age*7.;
-    r=reach*(1.-age*.9)*(.4+.6*phase);
-    h=.22+size*2.2*(1.-age);
-    tilt=-.84;
-  }else if(spell==7){
-    h*=2.2;
-    tilt=.38;
-    w*=1.75;
-  }
-  float reveal=bloom*(1.-age*age);
-  float f=facet*1.570796;
-  float edge=step(.5,facet)*w*reveal;
-  float lengthwise=l*height*reveal;
-  vec2 dir=vec2(cos(a),sin(a));
-  vec2 p=dir*(r+edge*cos(f)+lengthwise*tilt)+vec2(-dir.y,dir.x)*edge*sin(f);
-  strength*=.73+.27*cos(f);
-  return vec3(p.x,h+lengthwise,p.y);
-}
 void main(){
   float bloom=1.-pow(max(0.,1.-age*2.5),3.);
   stroke=position;
-  vec3 point;
-  if(position.z<0.){point=splinter(position.x,position.y,-position.z,bloom);}
-  else{point=arc(position.x,position.y,position.z,bloom);}
+  vec3 point=arc(position.x,position.y,position.z,bloom);
   gl_Position=projectionMatrix*modelViewMatrix*vec4(point,1.);
 }
 `;
@@ -191,19 +133,15 @@ uniform int spell;
 uniform float age;
 void main(){
  float opacity=strength*(1.-smoothstep(.19,1.,age));
- float heat=.12*pow(max(0.,stroke.y),3.);
- if(stroke.z>=0.){
-   float edge=abs(stroke.y);
-   float filament=abs(stroke.y-.53*sin(26.*stroke.x+4.*age+stroke.z));
-   float core=1.-smoothstep(.025,.16,edge);
-   float fine=1.-smoothstep(.01,.07,filament);
-   heat=.72*core*core+.12*fine;
-   opacity*=.78*core+.36*fine+.51*pow(max(0.,1.-edge),1.6);
- }
+ float edge=abs(stroke.y);
+ float filament=abs(stroke.y-.53*sin(26.*stroke.x+4.*age+stroke.z));
+ float core=1.-smoothstep(.025,.16,edge);
+ float fine=1.-smoothstep(.01,.07,filament);
+ float heat=.72*core*core+.12*fine;
+ opacity*=.78*core+.36*fine+.51*pow(max(0.,1.-edge),1.6);
  vec3 color=mix(tint*tint,vec3(1.),min(1.,heat+.18*(1.-smoothstep(.02,.18,age))));
  if(spell==1){
    color=mix(vec3(.96,.055,.003),vec3(1.,.75,.085),min(1.,heat+.25*strength));
-   if(stroke.z<0.&&mod(stroke.z,3.)<1.)color=vec3(.075,.011,.019);
  }
  gl_FragColor=vec4(color,min(.86,opacity)*smoothstep(.85,4.7,1./gl_FragCoord.w));
  #include <colorspace_fragment>
@@ -243,7 +181,7 @@ export const impact = (
     iceRidge(a, age, radius);
   }
 
-  const front = new T.Mesh(topology(kind === "frost" ? 0 : 80), material);
+  const front = new T.Mesh(topology(), material);
   front.frustumCulled = false;
   front.renderOrder = 3;
   surge(a, profile.id, radius, new T.Color(color), age);

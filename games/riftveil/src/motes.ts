@@ -42,16 +42,29 @@ void main(){
  }
  vec3 origin=vec3(cos(angle)*r,height,sin(angle)*r);
  vec4 eye=modelViewMatrix*vec4(origin,1.);
- float coarse=step(.86,size);
- float width=(.009+.02*seed+coarse*.028)*(.55+.45*speed);
- float stretch=1.15+2.08*delay;
- if(kind==2||kind==5)stretch*=1.56;
+ float style=hash(id+381.);
+ float petal=step(.78,style);
+ float flash=1.-step(.09,style);
+ float spinPhase=twist*mix(.31,.79,style)+seed*31.;
+ float flutter=sin(spinPhase);
+ eye.xy+=petal*travel*vec2(.29*flutter,.17*cos(spinPhase));
+ float width=(.011+.022*seed+petal*(.022+.044*delay)+flash*.068)*(.59+.41*speed);
+ float stretch=1.+.35*delay;
+ if(petal>.5){
+   stretch=1.27+1.25*size;
+   if(kind==2||kind==5)stretch*=1.34;
+ }else if(flash<.5){
+   stretch+=3.6*(1.-smoothstep(.0,.32,u))*size;
+ }
  if(kind==8)width*=.75;
- vec2 p=position.xy*width*vec2(1.,stretch);
- float a=twist+cos(twist)*u;
+ vec2 p=position.xy*width*vec2(mix(1.,.24+.76*abs(flutter),petal),stretch);
+ vec3 velocity=vec3(cos(angle),1.2+seed-3.*u,sin(angle));
+ vec2 axis=(modelViewMatrix*vec4(velocity,0.)).xy;
+ float a=petal>.5?spinPhase+.7*flutter:atan(-axis.x,axis.y+.00001);
+ if(flash>.5)a=.25*seed;
  eye.xy+=mat2(cos(a),sin(a),-sin(a),cos(a))*p;
  float weight=smoothstep(.0,.042,u)*(1.-smoothstep(.58,1.,life));
- fleck=vec4(seed,coarse,weight*smoothstep(.02,.21,height),.5+.5*cos(twist));
+ fleck=vec4(seed,style,weight*smoothstep(.02,.21,height),.5+.5*cos(twist));
  local=position.xy;
  gl_Position=projectionMatrix*eye;
 }`;
@@ -62,15 +75,28 @@ uniform int kind;
 varying vec4 fleck;
 varying vec2 local;
 void main(){
- float shape=abs(local.x)+abs(local.y)*.84;
- float edge=1.-smoothstep(.61,1.,shape);
+ float x=local.x,y=local.y;
+ float d=length(local);
+ float edge=1.-smoothstep(.06,1.,d);
  vec3 hue=tint;
  if(kind==7||kind==1)hue=mix(vec3(.98,.041,.002),vec3(1.,.77,.075),fleck.x);
  if(kind==5)hue=vec3(.52,.089,1.);
- vec3 col=mix(hue,vec3(1.),fleck.w*.86);
- if(fleck.y>.5){
-    col=local.x>0.?hue*1.35:mix(hue,vec3(1.),fleck.w);
-    if(fleck.x<.32)col=vec3(.029,.012,.041);
+ vec3 col=mix(hue,vec3(1.),.84*fleck.w*(1.-d*.6));
+ if(fleck.y>.78){
+   float bend=(.19+.36*fleck.x)*(1.-y*y);
+   float rib=x+bend-.19;
+   float span=(.57+.17*y)*sqrt(max(0.,1.-y*y));
+   float rim=abs(rib)+.065*sin(10.*y+fleck.x*17.);
+   edge=(1.-smoothstep(span-.17,span+.12,rim))*(1.-smoothstep(.66,1.,abs(y)));
+   float sheen=1.-smoothstep(.0,.13,abs(rib+.08));
+   col=mix(hue*(.42+.56*fleck.w),vec3(1.),.12+.52*sheen*fleck.w+.25*y*y);
+   if(kind==7&&fleck.x<.15)col*=.058;
+   edge*=.56+.44*fleck.w;
+ }else if(fleck.y<.09){
+   float ray=min(abs(x),abs(y));
+   float core=1.-smoothstep(.0,.28,d);
+   edge=(core+.93*exp(-21.*ray)+.24*edge)*(1.-smoothstep(.18,1.,d))*(.28+.72*fleck.w);
+   col=mix(hue,vec3(1.),.57+.43*core);
  }
  gl_FragColor=vec4(col,edge*fleck.z*smoothstep(1.25,3.4,1./gl_FragCoord.w));
  #include <colorspace_fragment>

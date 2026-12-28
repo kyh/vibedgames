@@ -42,16 +42,18 @@ const coveredLabel = (x: number, y: number) =>
       y < rect.bottom + 14,
   );
 
+const mobile = matchMedia("(pointer: coarse)").matches;
+
 const renderer = new T.WebGLRenderer({
   canvas: world,
-  antialias: true,
+  antialias: !mobile,
 });
 
 const scene = new T.Scene();
 const cam = new T.PerspectiveCamera(56, 1, 0.05, 175);
 
 const resize = () => {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6, 1500 / innerWidth));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6, (mobile ? 960 : 1500) / innerWidth));
   renderer.setSize(innerWidth, innerHeight, false);
   cam.aspect = innerWidth / innerHeight;
   cam.updateProjectionMatrix();
@@ -156,7 +158,9 @@ key.castShadow = true;
 
 key.position.multiplyScalar(2.6);
 
-key.shadow.mapSize.set(1024, 1024);
+const shadowSize = mobile ? 512 : 1024;
+
+key.shadow.mapSize.set(shadowSize, shadowSize);
 
 key.shadow.normalBias = 0.035;
 
@@ -461,7 +465,7 @@ const sparks = (x: number, y: number, z: number, c: number, count: number, v = 1
     a.rotation.set(r() * 5, r() * 5, r() * 5);
     effect(a, 0.22 + r() * 0.46, (k) => {
       a.position.set(x + cos(ang) * l * k, y + h * k - 2 * k * k, z + sin(ang) * l * k);
-      a.scale.set(0.035, 0.19, 0.035).multiplyScalar(1 - k);
+      a.scale.set(0.016, 0.045 + l * 0.047, 0.016).multiplyScalar(1 - k);
     });
   }
 };
@@ -1127,7 +1131,7 @@ export const draw = (
 
   if (dt > 0.06 && slow % 6 === 0) {
     const ratio = renderer.getPixelRatio();
-    const target = Math.max(960 / innerWidth, ratio * 0.8);
+    const target = Math.max((mobile ? 720 : 960) / innerWidth, ratio * 0.8);
 
     if (target < ratio) {
       renderer.setPixelRatio(target);
