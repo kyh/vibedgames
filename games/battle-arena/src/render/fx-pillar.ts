@@ -6,7 +6,8 @@ const FALL = 0.035;
 const HOLD = 0.26;
 const LIFE = 0.62;
 const NEAR = 0.5;
-const THIN = 0.6;
+const BESIDE = 0.2;
+const THIN = 0.3;
 
 const VERT = `
 uniform vec3 uCentre;
@@ -135,12 +136,29 @@ export class PillarPool {
     }
   }
 
-  /** Is someone at sim (x, y) inside or right behind a standing shaft? */
-  covers(x: number, y: number) {
-    return this.pillars.some(
-      ({ centre, live, radius }) =>
-        live && radius.value > THIN && Math.hypot(centre.x - x, centre.z - y) < radius.value + NEAR,
-    );
+  /** Is someone at sim (x, y) inside a standing shaft, or anywhere behind it as
+   *  seen from `eye`? */
+  hides(x: number, y: number, eye: THREE.Vector3) {
+    const far = Math.hypot(eye.x - x, eye.z - y) || 1;
+    const dx = (eye.x - x) / far;
+    const dz = (eye.z - y) / far;
+
+    return this.pillars.some(({ centre, live, radius }) => {
+      const wide = radius.value;
+
+      if (!live || wide <= THIN) {
+        return false;
+      }
+
+      const rx = centre.x - x;
+      const rz = centre.z - y;
+      const along = rx * dx + rz * dz;
+      const aside = Math.abs(rz * dx - rx * dz);
+
+      return (
+        Math.hypot(rx, rz) < wide + NEAR || (along > 0 && along < far && aside < wide + BESIDE)
+      );
+    });
   }
 
   clear() {

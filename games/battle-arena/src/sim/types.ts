@@ -268,7 +268,18 @@ export type FxEvent =
       /** What was thrown, for the flash at the hand. */
       kind: string;
     }
-  | { t: "strike"; tag: string; x: number; y: number; dx: number; dy: number; r: number }
+  | {
+      t: "strike";
+      tag: string;
+      x: number;
+      y: number;
+      dx: number;
+      dy: number;
+      r: number;
+      /** Where a leaping blow took off: it hurts everyone from here to (x, y). */
+      ox?: number;
+      oy?: number;
+    }
   | {
       t: "cast";
       x: number;

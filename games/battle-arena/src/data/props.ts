@@ -78,7 +78,7 @@ export const destructibleProps = () => {
       add("keg", KEG, c.x + ox * 2.8 - oy * 0.9, c.y + oy * 2.8 + ox * 0.9, 1.1, 0.9, true);
       add("crates_stacked", STACK, c.x + oy * 3.2, c.y - ox * 3.2, ang + 1.1, 0.85);
     } else if (kind === 1) {
-      add("keg_decorated", KEG, c.x - oy * 2.9, c.y + ox * 2.9, 0.7, 0.9, true);
+      add("keg", KEG, c.x - oy * 2.9, c.y + ox * 2.9, 0.7, 0.9, true);
     }
   }
 

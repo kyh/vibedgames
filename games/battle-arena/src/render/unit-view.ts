@@ -67,7 +67,6 @@ const JUMP_IDLE_CLIP = "Jump_Idle";
 const JUMP_LAND_CLIP = "Jump_Land";
 const JUMP_START_MS = 340;
 const JUMP_LAND_MS = 340;
-const GOLD = new THREE.Color(0xff_d2_4a);
 
 const FLASH_WHITE = new THREE.Color(0xff_ff_ff);
 const FLASH_RED = new THREE.Color(0xff_3a_34);
@@ -385,7 +384,7 @@ export class UnitView {
     const respawned = u.alive && !this.wasAlive;
     const jumped = (u.x - this.group.position.x) ** 2 + (u.y - this.group.position.z) ** 2 > 36;
 
-    const hopY = u.alive ? this.hop.at(landsAt(u), now - trailsMs) : 0;
+    const hopY = u.alive ? this.hop.at(landsAt(u), now - trailsMs) : this.hop.fall(now - trailsMs);
 
     const groundY = terrainHeight(u.x, u.y);
     this.place(u, dt, respawned || jumped, hopY, groundY);
@@ -821,8 +820,8 @@ export class UnitView {
     }
 
     const pulse = 0.5 + 0.5 * Math.sin(now * 0.0075);
-    this.ringMat.color.copy(this.ringBase).lerp(GOLD, 0.55 + 0.4 * pulse);
-    this.ringMat.opacity = 0.55 + 0.2 * pulse;
+    this.ringMat.color.copy(this.ringBase).multiplyScalar(1 + 0.25 * pulse);
+    this.ringMat.opacity = 0.6 + 0.4 * pulse;
 
     if (fx && now - this.lastUltMoteAt > 500) {
       this.lastUltMoteAt = now;

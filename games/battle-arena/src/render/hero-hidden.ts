@@ -36,8 +36,14 @@ const POINTS = [
 ] as const;
 
 const FALLING_MS = 1100;
+const SQUAT = 0.55;
 
-const covered = (me: Body, others: Iterable<Body>, eye: Vector3, now: number) => {
+const covered = (
+  me: Body,
+  others: Iterable<Body>,
+  eye: Vector3,
+  { now, squat }: { now: number; squat: boolean },
+) => {
   const foot = surfaceHeight(me.x, me.y);
   const flat = Math.hypot(eye.x - me.x, eye.z - me.y) || 1;
   const dx = (eye.x - me.x) / flat;
@@ -66,7 +72,7 @@ const covered = (me: Body, others: Iterable<Body>, eye: Vector3, now: number) =>
     for (let d = STEP; d < reach; d += STEP) {
       const x = px + dx * d;
       const z = pz + dz * d;
-      const y = foot + high + climb * d;
+      const y = foot + high * (squat ? SQUAT : 1) + climb * d;
       const ground = surfaceHeight(x, z);
 
       const within = (o: { x: number; y: number; radius: number }, tall: number) =>
@@ -95,12 +101,13 @@ export class HeroHidden {
   private on = false;
   private shown = 0;
 
-  /** `engulfed`: an effect with a body of its own stands on the hero. */
+  /** `engulfed`: an effect with a body of its own hides the hero.
+   *  `squat`: the hero is a mushroom right now, half as tall. */
   update(
     me: Body | null,
     others: Iterable<Body>,
     eye: Vector3,
-    { now, dt, engulfed }: { now: number; dt: number; engulfed: boolean },
+    { now, dt, engulfed, squat }: { now: number; dt: number; engulfed: boolean; squat: boolean },
   ) {
     if (me === null || !me.alive) {
       this.on = false;
@@ -110,7 +117,7 @@ export class HeroHidden {
       return;
     }
 
-    const share = covered(me, others, eye, now);
+    const share = covered(me, others, eye, { now, squat });
     this.on = engulfed || share > (this.on ? SHOWS : HIDES);
     const step = dt / FADE_S;
     this.shown = Math.min(1, Math.max(0, this.shown + (this.on ? step : -step)));

@@ -539,8 +539,9 @@ export class GameScene {
     this.environment.update(this.introTime, this.view.camera);
     this.heroHidden.update(me, this.world.units.values(), this.view.camera.position, {
       dt: frameDt,
-      engulfed: me !== null && this.fx.standsOn(me.x, me.y),
+      engulfed: me !== null && this.fx.shaftHides(me.x, me.y, this.view.camera.position),
       now: this.world.now,
+      squat: me?.statuses.some((q) => q.kind === "hex") ?? false,
     });
   }
 
@@ -1096,6 +1097,8 @@ export class GameScene {
     }
 
     if (!me.alive) {
+      this.drainMoves();
+
       if (host) {
         setHeroInput(me, 0, 0, this.aimX, this.aimY, false);
       }
@@ -1441,18 +1444,22 @@ export class GameScene {
   }
 
   private drainActionInput() {
+    this.drainMoves();
+    this.controls.consumeBuy();
+    this.touch?.consumeBuy();
+  }
+
+  private drainMoves() {
     this.controls.consumeAbilities();
     this.controls.consumeAttackEdge();
     this.controls.consumeJump();
     this.controls.consumeDash();
     this.controls.consumeItems();
     this.controls.consumePadItems();
-    this.controls.consumeBuy();
     this.touch?.consumeAbilities();
     this.touch?.consumeJumpAttack();
     this.touch?.consumeJump();
     this.touch?.consumeDash();
-    this.touch?.consumeBuy();
     this.hud.consumeItemTaps();
   }
 

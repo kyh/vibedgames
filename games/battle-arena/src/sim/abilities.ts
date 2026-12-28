@@ -1036,6 +1036,8 @@ const applyJumpStrike = (w: World, c: Unit, s: PendingStrike, def: AbilityDef, r
   w.fx.push({
     dx: dir.x,
     dy: dir.y,
+    ox: s.ox,
+    oy: s.oy,
     r: v("radius"),
     t: "strike",
     tag: def.effect,

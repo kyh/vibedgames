@@ -28,6 +28,7 @@ import { createToonMaterial } from "./fx-toon.ts";
 import type { StarOpts } from "./fx-star.ts";
 import { SwirlPool } from "./fx-swirl.ts";
 import { SpikePool } from "./fx-spikes.ts";
+import type { SpikeKind } from "./fx-spikes.ts";
 import { PillarPool } from "./fx-pillar.ts";
 import { TailPool } from "./fx-tail.ts";
 import { createBrewPoolMaterial } from "./fx-pool.ts";
@@ -85,6 +86,29 @@ const FIZZLE_COLOR = new Map<string, number>([
   ["ember", 0xff_8a_2c],
   ["fireball", 0xff_7a_2c],
   ["hexbolt", 0x7f_e0_8a],
+]);
+
+const CLOUD = 0xff_fc_f4;
+const WAKE_STEP = 1.25;
+const WAKE_WIDE = 0.74;
+
+const WAKES = new Map<
+  string,
+  { color: number; crack: number; dust: number; h: number; kind: SpikeKind; w: number }
+>([
+  [
+    "blackknight",
+    { color: 0xff_ff_ff, crack: 0xff_c8_3a, dust: CLOUD, h: 0.95, kind: "slab", w: 1.15 },
+  ],
+  ["knight", { color: 0xff_ff_ff, crack: 0x6a_c0_ff, dust: CLOUD, h: 0.8, kind: "slab", w: 1 }],
+  [
+    "rogue",
+    { color: 0xf0_24_54, crack: 0xff_30_60, dust: 0xff_9a_b0, h: 1.2, kind: "crystal", w: 0.5 },
+  ],
+  [
+    "witch",
+    { color: 0xff_ff_ff, crack: 0x9f_ef_a8, dust: 0xd4_9a_f8, h: 0.7, kind: "cap", w: 0.7 },
+  ],
 ]);
 
 const MUZZLE_COLOR = new Map<string, number>([
@@ -178,7 +202,6 @@ const METEOR_TAIL = [
   [2.5, 1.05],
 ] as const;
 
-const CLOUD = 0xff_fc_f4;
 const EARTH = 0xf0_dc_b0;
 const FLAME = { ash: 0x4a_20_26, hot: 0xff_f0_8a, red: 0xf0_4a_24 } as const;
 
@@ -363,9 +386,9 @@ export class Fx {
     this.numberStep = { dt: 0, real: 0 };
   }
 
-  /** Does a solid shaft of light stand on sim (x, y)? */
-  standsOn(x: number, y: number) {
-    return this.pillars.covers(x, y);
+  /** Does a solid shaft of light stand on sim (x, y), or between it and the lens? */
+  shaftHides(x: number, y: number, eye: THREE.Vector3) {
+    return this.pillars.hides(x, y, eye);
   }
 
   private numberStep = { dt: 0, real: 0 };
@@ -612,6 +635,7 @@ export class Fx {
       }
 
       case "strike": {
+        this.wake(e);
         this.strikeFx(e.tag, e.x, e.y, e.dx, e.dy, e.r);
         break;
       }
@@ -1876,6 +1900,42 @@ export class Fx {
     }
   }
 
+  private wake(e: FxOf<"strike">) {
+    const { dx, dy, ox, oy, r, x, y } = e;
+    const [champ = ""] = e.tag.split(":");
+    const look = WAKES.get(champ);
+
+    if (ox === undefined || oy === undefined || !look) {
+      return;
+    }
+
+    const long = Math.hypot(x - ox, y - oy);
+    const ang = Math.atan2(dy, dx);
+    const rows = Math.max(1, Math.round(long / WAKE_STEP));
+    this.crack((ox + x) / 2, (oy + y) / 2, ang, long / 2 + 0.4, r * 0.55, look.crack, 1.7);
+
+    for (let i = 0; i < rows; i += 1) {
+      const d = (i / rows) * long;
+
+      for (const side of [-1, 1]) {
+        const wide = r * WAKE_WIDE * side;
+        const px = ox + dx * d - dy * wide;
+        const py = oy + dy * d + dx * wide;
+        this.spikes.ring(px, py, 0.01, 1, look.color, {
+          exitMs: 320,
+          h: look.h,
+          holdMs: 420,
+          jitter: 0.4,
+          kind: look.kind,
+          riseMs: 60,
+          tiltOut: 0.5,
+          w: look.w,
+        });
+        this.poof(px, 0.3, py, 3, { color: look.dust, size: 1.15, speed: 2.8 });
+      }
+    }
+  }
+
   private jumpStrikeFx(champ: string, x: number, y: number, dx: number, dy: number, r: number) {
     switch (champ) {
       case "knight": {
@@ -2205,7 +2265,14 @@ export class Fx {
       mesh.renderOrder = 4.5;
       drape(mesh, g.x, g.y, r);
 
-      return { obj: mesh, ownGeo: mesh.geometry, ownMat: mat };
+      return {
+        leave: (gone: number) => {
+          mat.sync(1, Math.max(0, 1 - gone) ** 0.5);
+        },
+        obj: mesh,
+        ownGeo: mesh.geometry,
+        ownMat: mat,
+      };
     });
 
     pool.seenAt = now;
@@ -2214,7 +2281,7 @@ export class Fx {
     if (brewPool) {
       const age = (now - st.bornAt) / 1000;
       const spread = Math.min(1, age / 0.36);
-      brewPool.sync(1 - (1 - spread) ** 3, Math.min(1, Math.max(0, (g.until - now) / 400)) ** 0.5);
+      brewPool.sync(1 - (1 - spread) ** 3, 1);
     }
 
     if (st.born) {

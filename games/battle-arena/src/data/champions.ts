@@ -119,7 +119,7 @@ export const CHAMPIONS: ChampDef[] = [
       JUMP: ab({
         castRange: 5,
         cooldown: [8],
-        desc: "Leap and bring the greatsword down — a slowing shockwave on landing.",
+        desc: "Leap and bring the greatsword down — slows everyone from take-off to landing.",
         effect: "knight:JUMP",
         key: "JUMP",
         manaCost: [0],
@@ -516,7 +516,7 @@ export const CHAMPIONS: ChampDef[] = [
       JUMP: ab({
         castRange: 5,
         cooldown: [7],
-        desc: "Plunge from above with both blades — a tight burst on landing.",
+        desc: "Plunge with both blades — cuts everyone from take-off to landing.",
         effect: "rogue:JUMP",
         key: "JUMP",
         manaCost: [0],
@@ -636,7 +636,7 @@ export const CHAMPIONS: ChampDef[] = [
       JUMP: ab({
         castRange: 5,
         cooldown: [9],
-        desc: "Leap and shatter the earth — a wide stunning slam.",
+        desc: "Leap and shatter the earth — stuns everyone from take-off to landing.",
         effect: "blackknight:JUMP",
         key: "JUMP",
         manaCost: [0],
@@ -764,7 +764,7 @@ export const CHAMPIONS: ChampDef[] = [
       JUMP: ab({
         castRange: 5,
         cooldown: [8],
-        desc: "Dive off the broom — a cursed burst that slows on landing.",
+        desc: "Dive off the broom — a cursed trail that slows everyone from take-off to landing.",
         effect: "witch:JUMP",
         key: "JUMP",
         manaCost: [0],
