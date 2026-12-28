@@ -64,7 +64,7 @@ export class ParticlePools {
     this.puff = new Pool(
       puffGeometry(),
       createToonMaterial({
-        clear: true,
+        clear: "body",
         cool: 0xb0_c4_f2,
         rim: 0.22,
         shade: 0.5,

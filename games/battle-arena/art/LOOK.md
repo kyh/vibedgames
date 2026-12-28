@@ -8,7 +8,7 @@ A clay toy diorama: a sunny forest clearing you could pick up. The mood referenc
 - Every surface shows a pressed or brushed relief. Nothing is flat, nothing is glossy except hero armour.
 - Greens are warm and saturated, paths orange-brown, water turquoise with a white shoreline. No grey haze over the play space.
 - Shadows are long, soft and warm, falling from one low sun.
-- Your own hero is never lost: once most of the body is behind a cliff, a stone or a crowd it shows as one flat cyan silhouette, with its ring on top. A puff or a petal in front of an arm never triggers it.
+- Your own hero is never lost: once most of the body is behind a cliff, a stone or a crowd it shows as one flat cyan silhouette, with its ring on top. A puff or a petal in front of an arm never triggers it, and smoke that bursts on top of them shrinks out of the way.
 - Threat marks (red and orange rings) drape over the ground and read on grass, path, stone and water.
 - What looks solid is solid. Trees, hedges, stones, the king's dais and cliff faces stop shots, and the hit shows on the thing that stopped it.
 - Nothing in an effect is see-through smoke or additive glow. Effects are solid lit shapes.
@@ -34,23 +34,24 @@ A clay toy diorama: a sunny forest clearing you could pick up. The mood referenc
 
 ## Effects
 
-| Moment        | Shape                                                                                                                                                                                               |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Any hit       | White spiked star for a few frames, victim solid white then red, one thin ring                                                                                                                      |
-| Shot in cover | The shot breaks where it lands. Arrows stay stuck in the wood or stone for a moment                                                                                                                 |
-| Smoke         | Shaded balls that swell and shrink. White for dust, red to black for explosions                                                                                                                     |
-| Fire          | Clay flames with a hot core. They cool from yellow through red to ash, never through green                                                                                                          |
-| Swings        | One solid cream crescent, authored per swing and sweeping left to right with the arm. It is already on the victim on the frame the blow counts                                                      |
-| Shots         | A solid head with a pointed tail that tapers behind it. Mage throws orange embers, witch and skeleton mage purple bolts, ranger gold arrows. Off a hill they leave at the shooter's height and dive |
-| Ground        | Slabs, crystals, vines and flames break out of it and sink back. Cracks lie flat                                                                                                                    |
-| Statuses      | A solid prop on the hero: ice round slowed feet, vines round rooted ones, flames when burning                                                                                                       |
-| Hit-stop      | Freezes the fighters and old effects. Shapes born on the blow finish opening, at least half size two frames after the damage                                                                        |
-| Level up      | Pale yellow ribbons spiralling up                                                                                                                                                                   |
-| Shield        | One soap bubble with one painted highlight. It swells open, never pops in                                                                                                                           |
-| Golden reap   | The black knight's Q: one huge low gold crescent, a second chasing it, gold blades torn up along the drag. Nothing like his basic                                                                   |
-| Whirlwind     | Blades of wind that open out over a quarter second and thin away as the spin stops                                                                                                                  |
-| Holy smite    | Solid cream column that slams down and pinches shut                                                                                                                                                 |
-| Numbers       | Crimson with a white rim. Crits yellow with a crimson rim. White is damage taken. They move up rather than overlap each other, a name or a status word. Only your own fights show them              |
+| Moment        | Shape                                                                                                                                                                                                                                         |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Any hit       | White spiked star for a few frames, victim solid white then red, one thin ring                                                                                                                                                                |
+| Shot in cover | The shot breaks where it lands. Arrows stay stuck in the wood or stone for a moment                                                                                                                                                           |
+| Smoke         | Shaded balls that swell and shrink. White for dust, red to black for explosions                                                                                                                                                               |
+| Fire          | Clay flames with a hot core. They cool from yellow through red to ash, never through green                                                                                                                                                    |
+| Swings        | One solid cream crescent, authored per swing and sweeping left to right with the arm. It is already on the victim on the frame the blow counts                                                                                                |
+| Shots         | A solid head with a pointed tail that tapers behind it. Mage throws orange embers, witch and skeleton mage purple bolts, ranger gold arrows. Off a hill they leave at the shooter's height and dive                                           |
+| Ground        | Slabs, crystals, vines and flames break out of it and sink back. Cracks lie flat                                                                                                                                                              |
+| Statuses      | A solid prop on the hero: ice round slowed feet, vines round rooted ones, flames when burning                                                                                                                                                 |
+| Hit-stop      | Freezes the fighters and old effects. Shapes born on the blow finish opening, at least half size two frames after the damage                                                                                                                  |
+| Level up      | Pale yellow ribbons spiralling up                                                                                                                                                                                                             |
+| Pools         | Goo, danger rings and stains are draped over the ground: they climb steps, cross bridges and run down banks, never a flat sheet                                                                                                               |
+| Shield        | The knight: one soap bubble with one painted highlight, swelling open. The black knight never shares it: a ring of gold slabs heaves up round him and a green mend coils up his body                                                          |
+| Golden reap   | The black knight's Q: one huge low gold crescent, a second chasing it, gold blades torn up along the drag. Nothing like his basic                                                                                                             |
+| Whirlwind     | Blades of wind that open out over a quarter second and thin away as the spin stops                                                                                                                                                            |
+| Holy smite    | Solid cream column that slams down and pinches shut                                                                                                                                                                                           |
+| Numbers       | Crimson with a white rim. Crits yellow with a crimson rim. White is damage taken. They step up, aside or down rather than overlap each other, a name, a status word or the clock, and shrink on small screens. Only your own fights show them |
 
 ## Interface
 

@@ -127,6 +127,15 @@ export type Unit = {
 
   jumpUntil: number;
 
+  /** What a bot has made up its mind to do, so it follows through. */
+  mind: {
+    fetching: boolean;
+    fleeing: boolean;
+    foeId: string;
+    /** Where a fleeing hero is ducking to, kept for a moment. */
+    nook: { x: number; y: number; until: number };
+  };
+
   respawnAt: number;
 
   kills: number;

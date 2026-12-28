@@ -212,6 +212,7 @@ export const parseFrame = (payload: JsonValue) => {
 };
 
 const blankProjectile: () => Projectile = () => ({
+  burstAtEnd: false,
   damage: 0,
   dtype: "physical",
   hitIds: [],
@@ -235,7 +236,7 @@ const blankProjectile: () => Projectile = () => ({
   y: 0,
 });
 
-const PROJECTILE_TEMPLATE: JsonObject = { ...blankProjectile(), burstAtEnd: false };
+const PROJECTILE_TEMPLATE: JsonObject = blankProjectile();
 
 const blankGround = () => ({
   effect: "",

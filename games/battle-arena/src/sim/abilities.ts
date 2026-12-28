@@ -262,7 +262,6 @@ const dispatchKnight = (
         pct: v("speed"),
         until: w.now + v("duration") * 1000,
       });
-      w.fx.push({ amount: v("shield"), t: "heal", x: c.x, y: c.y });
 
       return true;
     }
@@ -968,7 +967,7 @@ const applyJumpStrike = (w: World, c: Unit, s: PendingStrike, def: AbilityDef, r
   const v = (f: string) => valAt(def.values[f], r);
   const ap = c.abilityPower;
   const dir = { x: s.dx, y: s.dy };
-  const point = { x: s.px, y: s.py };
+  const point = { x: c.x, y: c.y };
 
   const dtype =
     def.effect.startsWith("mage") || def.effect.startsWith("witch") ? "magic" : "physical";

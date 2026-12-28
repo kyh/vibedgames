@@ -22,7 +22,11 @@ export interface PlateCandidate {
   distance: number;
   priority: number;
   compact: boolean;
+  /** On screen last frame: it keeps its place until it is properly covered. */
+  shown?: boolean;
 }
+
+const GRIP = 9;
 
 /** The screen a name plate takes up. */
 export const plateBox = ({ x, y, compact }: PlateCandidate) => {
@@ -43,17 +47,22 @@ export const readablePlates = (candidates: PlateCandidate[], keepOut: readonly S
   const occupied: ScreenBox[] = [...keepOut];
 
   for (const candidate of candidates.toSorted(
-    (a, b) => a.priority - b.priority || a.distance - b.distance || a.id.localeCompare(b.id),
+    (a, b) =>
+      a.priority - b.priority ||
+      Number(b.shown ?? false) - Number(a.shown ?? false) ||
+      a.distance - b.distance ||
+      a.id.localeCompare(b.id),
   )) {
     const box = plateBox(candidate);
+    const grip = candidate.shown === true ? GRIP : 0;
 
     if (
       occupied.some(
         (other) =>
-          box.left < other.right &&
-          box.right > other.left &&
-          box.top < other.bottom &&
-          box.bottom > other.top,
+          box.left + grip < other.right &&
+          box.right - grip > other.left &&
+          box.top + grip < other.bottom &&
+          box.bottom - grip > other.top,
       )
     ) {
       continue;

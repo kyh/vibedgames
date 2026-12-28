@@ -172,7 +172,9 @@ const runUntil = (w: World, fxLog: FxEvent[], pred: () => boolean, maxMs = 4000)
   );
   check(
     "JUMP strike fx at landing point",
-    fx.some((e) => e.t === "strike" && e.tag === "knight:JUMP" && Math.abs(e.x - 5) < 0.01),
+    fx.some(
+      (e) => e.t === "strike" && e.tag === "knight:JUMP" && Math.hypot(e.x - a.x, e.y - a.y) < 0.5,
+    ),
   );
 }
 

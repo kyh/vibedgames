@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import type { Team } from "../data/config.ts";
-import { surfaceHeight } from "../data/terrain.ts";
 import type { GroundEffect } from "../sim/types.ts";
 import { NOISE_GLSL } from "./fx-noise.ts";
+import { drape, drapedDisc } from "./ground-drape.ts";
 
 /** Detonate-telegraph durations by effect (ms). Anything else falls back to 1200. */
 export const TELEGRAPH_MS = new Map<string, number>([
@@ -32,9 +32,6 @@ export const groundFxColor = (effect: string) => GROUND_COLORS.get(effect) ?? 0x
 
 const HOSTILE_RIM = 0xff_40_30;
 const MAX_DECALS = 28;
-const RINGS = 12;
-const SPOKES = 48;
-const LIFT = 0.1;
 const LEAVE_MS = 170;
 
 const VERT = `
@@ -100,7 +97,6 @@ type DecalUniforms = {
 
 interface Decal {
   mesh: THREE.Mesh;
-  at: THREE.BufferAttribute;
   x: number;
   y: number;
   radius: number;
@@ -111,31 +107,6 @@ interface Decal {
   residueLife: number;
   seenFrame: number;
 }
-
-const GRID: [number, number][] = [[0, 0]];
-const GRID_INDEX: number[] = [];
-
-for (let r = 1; r <= RINGS; r += 1) {
-  for (let s = 0; s < SPOKES; s += 1) {
-    const a = (s / SPOKES) * Math.PI * 2;
-    const at = r / RINGS / (r === RINGS ? Math.cos(Math.PI / SPOKES) : 1);
-    GRID.push([Math.cos(a) * at, Math.sin(a) * at]);
-    const next = (s + 1) % SPOKES;
-    const inner = r === 1 ? 0 : 1 + (r - 2) * SPOKES;
-    const outer = 1 + (r - 1) * SPOKES;
-
-    if (r === 1) {
-      GRID_INDEX.push(0, outer + next, outer + s);
-    } else {
-      GRID_INDEX.push(inner + s, outer + next, outer + s, inner + s, inner + next, outer + next);
-    }
-  }
-}
-
-const GRID_UV = new THREE.Float32BufferAttribute(
-  GRID.flatMap(([x, y]) => [x / 2 + 0.5, y / 2 + 0.5]),
-  2,
-);
 
 const placeDecal = (d: Decal, x: number, y: number, radius: number) => {
   d.mesh.visible = true;
@@ -149,18 +120,7 @@ const placeDecal = (d: Decal, x: number, y: number, radius: number) => {
   d.x = x;
   d.y = y;
   d.radius = radius;
-  d.mesh.position.set(x, 0, y);
-
-  for (const [i, [px, py]] of GRID.entries()) {
-    d.at.setXYZ(
-      i,
-      px * radius,
-      surfaceHeight(x + px * radius, y + py * radius) + LIFT,
-      py * radius,
-    );
-  }
-
-  d.at.needsUpdate = true;
+  drape(d.mesh, x, y, radius);
 };
 
 const styleZone = (d: Decal, g: GroundEffect, localTeam: Team, now: number) => {
@@ -239,19 +199,12 @@ export class Telegraphs {
         vertexShader: VERT,
       });
 
-      const at = new THREE.Float32BufferAttribute(new Float32Array(GRID.length * 3), 3);
-      at.setUsage(THREE.DynamicDrawUsage);
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", at);
-      geo.setAttribute("uv", GRID_UV);
-      geo.setIndex(GRID_INDEX);
-      const mesh = new THREE.Mesh(geo, mat);
+      const mesh = new THREE.Mesh(drapedDisc(), mat);
       mesh.frustumCulled = false;
       mesh.renderOrder = 4;
       mesh.visible = false;
       scene.add(mesh);
       this.decals.push({
-        at,
         leftAt: 0,
         mesh,
         radius: 0,

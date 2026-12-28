@@ -176,7 +176,7 @@ export const buildDefaultObstacles = () => {
       out.push({ height: 1.9, radius: 1.45, ...beside(c, ...DRESSING.ore) });
       trip(c, DRESSING.pickaxes, 0.35);
     } else {
-      trip(c, DRESSING.banner, 0.2);
+      out.push({ cloth: true, height: 2.2, radius: 0.5, ...beside(c, ...DRESSING.banner) });
     }
   }
 

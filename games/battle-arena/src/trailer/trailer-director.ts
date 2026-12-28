@@ -361,6 +361,7 @@ class Director {
 
     for (let i = Math.round(ms / 1000 / dt); i > 0; i -= 1) {
       this.fx.update(this.world, dt);
+      this.fx.drawNumbers();
       this.worldView.sync(this.world, dt * this.fx.scaleNow());
     }
   }
@@ -461,6 +462,8 @@ class Director {
         this.view.cinematic(this.camPos, this.camLook, rdt, this.camFov);
       }
 
+      this.view.camera.updateMatrixWorld();
+      this.fx.drawNumbers();
       this.view.render();
     });
 

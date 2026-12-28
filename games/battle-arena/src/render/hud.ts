@@ -464,10 +464,13 @@ interface Plate {
   fill: HTMLDivElement;
   name: HTMLDivElement;
   shown: boolean;
+  torn: number;
   x: number;
   y: number;
   hp: string;
 }
+
+const PLATE_SETTLE_S = 0.2;
 
 const byId = (id: string) => {
   const el = document.querySelector(`#${id}`);
@@ -991,7 +994,7 @@ export class Hud {
 
     this.sawSuddenDeath = w.suddenDeath;
     this.updateLowHp(w, me);
-    this.updatePlates(w, me);
+    this.updatePlates(w, me, frameDt);
     this.updateVitals(w, me);
     this.updateAbilities(w, me);
     this.updateItems(w, me);
@@ -1324,8 +1327,9 @@ export class Hud {
     fill.style.background = plateFillColor(u, me);
     bar.append(fill);
     wrap.append(name, bar);
+    wrap.style.display = "none";
     byId("ba-plates").append(wrap);
-    const plate = { fill, hp: "", name, shown: true, wrap, x: Number.NaN, y: Number.NaN };
+    const plate = { fill, hp: "", name, shown: false, torn: 0, wrap, x: Number.NaN, y: Number.NaN };
     this.plates.set(u.id, plate);
 
     return plate;
@@ -1368,7 +1372,7 @@ export class Hud {
     };
   }
 
-  private updatePlates(w: World, me: Unit) {
+  private updatePlates(w: World, me: Unit, dt: number) {
     this.refreshPlateKeepOut(w);
     const seen = new Set<string>();
     const candidates: PlateCandidate[] = [];
@@ -1398,7 +1402,7 @@ export class Hud {
         continue;
       }
 
-      candidates.push(candidate);
+      candidates.push({ ...candidate, shown: plate.shown });
       const hp = `${Math.max(0, (u.hp / u.maxHp) * 100)}%`;
 
       if (hp !== plate.hp) {
@@ -1407,13 +1411,37 @@ export class Hud {
       }
     }
 
+    const placed = this.placePlates(candidates, dt);
+
+    for (const [id, plate] of this.plates) {
+      if (!seen.has(id)) {
+        plate.wrap.remove();
+        this.plates.delete(id);
+      } else if (plate.shown && !placed.has(id)) {
+        plate.shown = false;
+        plate.torn = 0;
+        plate.wrap.style.display = "none";
+      }
+    }
+  }
+
+  private placePlates(candidates: PlateCandidate[], dt: number) {
+    const readable = new Set(readablePlates(candidates, this.plateKeepOut).map(({ id }) => id));
     const placed = new Set<string>();
     const boxes: ScreenBox[] = [...this.plateKeepOut];
 
-    for (const candidate of readablePlates(candidates, this.plateKeepOut)) {
+    for (const candidate of candidates) {
       const plate = this.plates.get(candidate.id);
 
       if (!plate) {
+        continue;
+      }
+
+      const wanted = readable.has(candidate.id);
+      plate.torn = wanted === plate.shown ? 0 : plate.torn + dt;
+      const settled = candidate.priority === 0 || plate.torn >= PLATE_SETTLE_S;
+
+      if (settled ? !wanted : !plate.shown) {
         continue;
       }
 
@@ -1424,15 +1452,7 @@ export class Hud {
 
     this.fx.keepNumbersOff(boxes);
 
-    for (const [id, plate] of this.plates) {
-      if (!seen.has(id)) {
-        plate.wrap.remove();
-        this.plates.delete(id);
-      } else if (plate.shown && !placed.has(id)) {
-        plate.shown = false;
-        plate.wrap.style.display = "none";
-      }
-    }
+    return placed;
   }
 
   private updateVitals(w: World, me: Unit) {

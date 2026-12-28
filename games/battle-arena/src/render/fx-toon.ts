@@ -10,8 +10,9 @@ export interface ToonLook {
   cool?: number;
   /** Lit from above as well as from the sun, for round soft matter. */
   soft?: boolean;
-  /** Shrink out of the way in front of the lens and the local hero. */
-  clear?: boolean;
+  /** Shrink out of the way in front of the lens and the local hero. "body" also
+   *  makes way right in front of the hero, for smoke that bursts on top of them. */
+  clear?: boolean | "body";
   /** Strength of the pale edge light. */
   rim: number;
   /** 0 = smooth clay, 1 = hard two-tone. */
@@ -34,7 +35,8 @@ export const createToonMaterial = (look: ToonLook) => {
   const mat = new THREE.MeshBasicMaterial();
 
   mat.defines = {
-    ...(look.clear === true && { TOON_CLEAR: "" }),
+    ...(look.clear !== undefined && look.clear !== false && { TOON_CLEAR: "" }),
+    ...(look.clear === "body" && { TOON_CLEAR_BODY: "" }),
     ...(look.soft === true && { TOON_SOFT: "" }),
   };
 
@@ -57,7 +59,11 @@ export const createToonMaterial = (look: ToonLook) => {
         #if defined(TOON_CLEAR) && defined(USE_INSTANCING)
           if (uHeroShown > 0.5) {
             ${inTheWayGlsl("(modelMatrix * instanceMatrix[3]).xyz - cameraPosition")}
-            transformed *= 1.0 - 0.6 * hide;
+            float small = 0.6 * hide;
+            #ifdef TOON_CLEAR_BODY
+              small = max(small, 0.8 * smoothstep(1.9, 0.9, off) * smoothstep(far + 0.1, far - 0.7, along));
+            #endif
+            transformed *= 1.0 - small;
           }
         #endif`,
       )

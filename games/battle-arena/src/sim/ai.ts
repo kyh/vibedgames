@@ -150,6 +150,26 @@ const tickSkeleton = (w: World, u: Unit) => {
   u.attackHeld = open && d <= u.attackRange + target.radius + 0.5;
 };
 
+const HOLD_ON = 3;
+
+const stayOn = (w: World, u: Unit, target: Unit | null) => {
+  const { mind } = u;
+  const old = w.units.get(mind.foeId);
+
+  const keeps =
+    old !== undefined &&
+    target !== null &&
+    old.alive &&
+    old.kind === target.kind &&
+    !isUntargetable(old) &&
+    dist(u, old) < dist(u, target) + HOLD_ON;
+
+  const chosen = keeps ? old : target;
+  mind.foeId = chosen?.id ?? "";
+
+  return chosen;
+};
+
 const pickTarget = (w: World, u: Unit) => {
   let target = nearestEnemy(w, u);
 
@@ -251,16 +271,58 @@ const hidingSpot = (u: Unit, foe: Unit, home: { x: number; y: number }) => {
   return null;
 };
 
+const STILL_HIDDEN = 1.2;
+const DUCK_MS = 900;
+
+const slipAway = (w: World, u: Unit, foe: Unit, home: { x: number; y: number }) => {
+  if (exposed(foe.x, foe.y, u)) {
+    const { nook } = u.mind;
+
+    if (w.now >= nook.until) {
+      Object.assign(nook, hidingSpot(u, foe, home) ?? home, { until: w.now + DUCK_MS });
+    }
+
+    walkTo(u, nook.x, nook.y);
+
+    return;
+  }
+
+  const to = routeTo(u, home.x, home.y);
+  const next = { radius: u.radius, x: u.x + to.x * STILL_HIDDEN, y: u.y + to.y * STILL_HIDDEN };
+
+  if (exposed(foe.x, foe.y, next)) {
+    walkTo(u, u.x, u.y);
+  } else {
+    walkTo(u, home.x, home.y);
+  }
+};
+
+const HOME_REACH = 1;
+
+const standGround = (u: Unit, foe: Unit | null) => {
+  u.moveX = 0;
+  u.moveY = 0;
+  u.attackHeld = false;
+
+  if (foe && dist(u, foe) <= u.attackRange + foe.radius + 0.6 && canStrike(u, foe)) {
+    const aim = norm(foe.x - u.x, foe.y - u.y);
+    u.aimX = aim.x;
+    u.aimY = aim.y;
+    u.attackHeld = true;
+  }
+};
+
 const retreat = (w: World, u: Unit) => {
   tryActive(w, u, "heal");
   tryActive(w, u, "shield");
   const sp = homeSpawn(u.slot);
   const en = nearestEnemy(w, u);
   const shooter = en?.attackType === "ranged" && dist(u, en) < SIGHT ? en : null;
-  const hide = shooter && exposed(shooter.x, shooter.y, u) ? hidingSpot(u, shooter, sp) : null;
 
-  if (hide) {
-    walkTo(u, hide.x, hide.y);
+  if (dist(u, sp) < HOME_REACH) {
+    standGround(u, en);
+  } else if (shooter) {
+    slipAway(w, u, shooter, sp);
   } else {
     walkTo(u, sp.x, sp.y);
   }
@@ -374,6 +436,23 @@ const castBest = (
   }
 };
 
+const SWAY_MS = 1400;
+const SWAY_REACH = 0.9;
+
+const sway = (w: World, u: Unit, target: Unit, aim: { x: number; y: number }) => {
+  const side = (Math.floor(w.now / SWAY_MS) + u.slot) % 2 === 0 ? 1 : -1;
+  const to = { x: aim.y * side, y: -aim.x * side };
+  const spot = { radius: u.radius, x: u.x + to.x * SWAY_REACH, y: u.y + to.y * SWAY_REACH };
+
+  const keepsAim =
+    clearWalk(u.x, u.y, spot.x, spot.y, u.radius) &&
+    (u.attackType === "ranged"
+      ? firstCover(spot.x, spot.y, target.x, target.y) === null
+      : inTouch(spot, target));
+
+  return keepsAim ? { x: to.x * 0.4, y: to.y * 0.4 } : { x: 0, y: 0 };
+};
+
 const fight = (w: World, u: Unit, def: ChampDef, target: Unit) => {
   const aim = norm(target.x - u.x, target.y - u.y);
   const move = routeTo(u, target.x, target.y);
@@ -389,8 +468,9 @@ const fight = (w: World, u: Unit, def: ChampDef, target: Unit) => {
       tryActive(w, u, "haste");
     }
   } else {
-    u.moveX = aim.y * 0.4;
-    u.moveY = -aim.x * 0.4;
+    const step = sway(w, u, target, aim);
+    u.moveX = step.x;
+    u.moveY = step.y;
   }
 
   u.aimX = aim.x;
@@ -400,6 +480,9 @@ const fight = (w: World, u: Unit, def: ChampDef, target: Unit) => {
   castBest(w, u, def, target, { aim, closing: d > wantRange || !open, open });
 };
 
+const FLEE = 0.32;
+const BRAVE_AGAIN = 0.42;
+
 const tickBot = (w: World, u: Unit, median: number) => {
   const def = CHAMP_BY_ID[u.champId];
 
@@ -407,7 +490,8 @@ const tickBot = (w: World, u: Unit, median: number) => {
     return;
   }
 
-  const lowHp = u.hp < u.maxHp * 0.32;
+  const { mind } = u;
+  mind.fleeing = u.hp < u.maxHp * (mind.fleeing ? BRAVE_AGAIN : FLEE);
   const trailing = u.kills <= median;
 
   if (inOwnBase(u)) {
@@ -422,16 +506,20 @@ const tickBot = (w: World, u: Unit, median: number) => {
     return;
   }
 
-  if (lowHp) {
+  if (mind.fleeing) {
     retreat(w, u);
 
     return;
   }
 
-  const pickup = nearestPickup(w, u, trailing ? 22 : 12);
-  const target = pickTarget(w, u);
+  const keen = mind.fetching ? HOLD_ON : 0;
+  const pickup = nearestPickup(w, u, (trailing ? 22 : 12) + keen);
+  const target = stayOn(w, u, pickTarget(w, u));
+  mind.fetching = false;
 
-  if (pickup && (!target || dist(u, pickup) < dist(u, target) - 3)) {
+  if (pickup && (!target || dist(u, pickup) < dist(u, target) - 3 + keen)) {
+    mind.fetching = true;
+
     const blocker = skeletonBetween(w, u, pickup);
 
     if (blocker) {

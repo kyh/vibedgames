@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { CHAMP_BY_ID } from "../data/champions.ts";
 import { ABILITY_CLIPS, TWO_H_SPEED, clipSpeed, strikeMs, swingClip } from "../data/clip-timing.ts";
-import { HOP_HEIGHT, JUMP_MS } from "../data/config.ts";
+import { JUMP_MS } from "../data/config.ts";
+import { Hop } from "./hop.ts";
 import type { DamageType } from "../data/config.ts";
 import type { Unit } from "../sim/types.ts";
 import { effectiveAttackSpeed, isStealthed } from "../sim/stats.ts";
@@ -86,6 +87,8 @@ export interface ViewMoment {
   spinning: boolean;
   /** Set for the match winner. */
   cheers: boolean;
+  /** How far the drawn bodies trail the match clock (ms). */
+  trailsMs: number;
 }
 
 export interface ViewDef {
@@ -228,6 +231,7 @@ export class UnitView {
   private jumpPhase = "";
   private oneShotUntil = 0;
   private deadAt = -1;
+  private readonly hop = new Hop();
   private lastDustAt = 0;
   private hitIdx = 0;
   private recoilX = 0;
@@ -358,14 +362,11 @@ export class UnitView {
   }
 
   update(u: Unit, now: number, dt: number, fx: Fx | null, opts: ViewMoment) {
-    const { cheers, spinning } = opts;
+    const { cheers, spinning, trailsMs } = opts;
     const respawned = u.alive && !this.wasAlive;
     const jumped = (u.x - this.group.position.x) ** 2 + (u.y - this.group.position.z) ** 2 > 36;
 
-    const hopY =
-      u.alive && u.jumpUntil > now
-        ? Math.sin((1 - (u.jumpUntil - now) / JUMP_MS) * Math.PI) * HOP_HEIGHT
-        : 0;
+    const hopY = u.alive ? this.hop.at(u.jumpUntil, now - trailsMs) : 0;
 
     const groundY = terrainHeight(u.x, u.y);
     this.place(u, dt, respawned || jumped, hopY, groundY);

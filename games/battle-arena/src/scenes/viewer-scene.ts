@@ -758,6 +758,8 @@ export class ViewerScene {
     const rdt = dt * this.fx.scaleNow();
     this.worldView.sync(this.world, rdt);
     this.updateCamera(dt);
+    this.view.camera.updateMatrixWorld();
+    this.fx.drawNumbers();
     this.view.render();
   }
 

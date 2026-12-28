@@ -451,22 +451,28 @@ export class GameScene {
       this.fx.lastDeath = null;
     }
 
+    this.worldView.trailsMs = 0;
+
     if (this.amHost) {
-      this.blend.draw(this.world, this.net ? this.hostNet.alpha : this.acc / SIM_DT);
+      const alpha = this.net ? this.hostNet.alpha : this.acc / SIM_DT;
+      this.blend.draw(this.world, alpha);
+      this.worldView.trailsMs = (1 - Math.min(1, alpha)) * SIM_DT * 1000;
     }
 
     this.countTakedowns();
     this.fx.update(this.world, frameDt);
     const rdt = frameDt * this.fx.scaleNow();
     this.worldView.sync(this.world, rdt);
+    this.frameWorld(me, rdt, frameDt);
+    this.view.camera.updateMatrixWorld();
     this.aimStop.update(this.world, this.localUnit(), this.view.camera, rdt);
     this.statusEl.textContent = this.statusLine(me);
 
     this.showHud(me, frameDt);
+    this.fx.drawNumbers();
     this.hints.update(this.world, me);
     this.driveIntro();
     this.driveMusic(frameDt, me);
-    this.frameWorld(me, rdt, frameDt);
     this.view.render();
     this.blend.restore();
   }
@@ -531,7 +537,13 @@ export class GameScene {
     }
 
     this.environment.update(this.introTime, this.view.camera);
-    this.heroHidden.update(me, this.world.units.values(), this.view.camera.position, frameDt);
+    this.heroHidden.update(
+      me,
+      this.world.units.values(),
+      this.view.camera.position,
+      this.world.now,
+      frameDt,
+    );
   }
 
   private tickLocal(elapsed: number, frameDt: number) {

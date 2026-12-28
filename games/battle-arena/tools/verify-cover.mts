@@ -8,7 +8,7 @@ import { spawnProjectile } from "../src/sim/combat.ts";
 import { exposed, firstCover } from "../src/sim/cover.ts";
 import { groundPoint } from "../src/sim/ground-aim.ts";
 import type { FxEvent } from "../src/sim/types.ts";
-import { createWorld, setHeroInput, spawnHero, step } from "../src/sim/world.ts";
+import { createWorld, ensureBots, setHeroInput, spawnHero, step } from "../src/sim/world.ts";
 
 interface Spot {
   x: number;
@@ -253,5 +253,59 @@ test("a lunge cuts whoever it runs into, at any distance it can reach", () => {
     }
 
     assert.ok(target.hp < before - 20, `missed at ${far}`);
+  }
+});
+
+test("a leap stopped by a stone slams down where the hero stands, not behind it", () => {
+  const { shooter, target, world } = duel({ x: 20.5, y: 17 }, { x: 20.5, y: 12.6 }, "knight");
+  const before = target.hp;
+  assert.equal(castAbility(world, shooter, "JUMP", { dir: { x: 0, y: -1 }, point: target }), true);
+  let slams = 0;
+
+  for (let i = 0; i < 20; i += 1) {
+    world.fx.length = 0;
+    step(world);
+
+    for (const e of world.fx) {
+      if (e.t === "strike") {
+        slams += 1;
+        assert.ok(Math.hypot(e.x - shooter.x, e.y - shooter.y) < 0.5, `slam at ${e.x},${e.y}`);
+      }
+    }
+  }
+
+  assert.equal(slams, 1);
+  assert.equal(target.hp, before);
+});
+
+test("heroes on one hilltop can hit each other across a notch in its edge", () => {
+  assert.equal(firstCover(-4.35, 10.36, -10.75, 9.06), null);
+});
+
+test("bots don't shiver on the spot", () => {
+  const world = createWorld(3);
+  ensureBots(world);
+  const seen = new Map<string, { x: number; y: number; way: number }[]>();
+  const stuck = new Map<string, number>();
+  const span = 60;
+
+  for (let t = 0; t < 200 * 30; t += 1) {
+    step(world);
+
+    for (const u of world.units.values()) {
+      if (u.kind !== "hero") {
+        continue;
+      }
+
+      const trail = u.alive ? (seen.get(u.id) ?? []) : [];
+      trail.push({ way: Math.atan2(u.moveY, u.moveX), x: u.x, y: u.y });
+      seen.set(u.id, trail.slice(-span));
+      const flips = trail.filter((p, i) => Math.cos(p.way - (trail[i - 1] ?? p).way) < -0.4);
+      const wide = Math.max(...trail.map((p) => Math.hypot(p.x - u.x, p.y - u.y)));
+      const shivers = trail.length >= span && flips.length >= 6 && wide < 1;
+      const held = shivers ? (stuck.get(u.id) ?? 0) + 1 : 0;
+      stuck.set(u.id, held);
+      assert.ok(held < 60, `${u.champId} shivers at ${u.x.toFixed(1)},${u.y.toFixed(1)}`);
+    }
   }
 });

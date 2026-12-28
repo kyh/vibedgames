@@ -3,8 +3,11 @@ import * as THREE from "three";
 const VERT = `
 varying vec2 vP;
 void main() {
-  vP = position.xy;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vP = vec2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  vec4 lifted = projectionMatrix * (mv + vec4(0.0, 0.0, 0.32, 0.0));
+  gl_Position.z = lifted.z / lifted.w * gl_Position.w;
 }`;
 
 const FRAG = `
@@ -75,6 +78,7 @@ export const createBrewPoolMaterial = (clock: { value: number }) => {
   const mat = new THREE.ShaderMaterial({
     depthWrite: false,
     fragmentShader: FRAG,
+    side: THREE.DoubleSide,
     transparent: true,
     uniforms,
     vertexShader: VERT,

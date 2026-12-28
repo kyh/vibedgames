@@ -19,6 +19,7 @@ const DAIS_SOLID = 4.6;
 const BACK_OFF = 0.08;
 const FLANK = 0.75;
 const STONE_SHOT = 0.85;
+const NOTCH = 3;
 
 const levelAt = (x: number, y: number) => {
   const t = TILES[tileAt(x, y)] ?? "trees";
@@ -56,6 +57,7 @@ const DAIS = { ...BOSS_POS, radius: DAIS_SOLID };
 
 const groundStop = (a: Vec2, ux: number, uy: number, far: number) => {
   let level = levelAt(a.x, a.y);
+  let brink = { far: -Infinity, level: 0 };
 
   for (let d = Math.min(STRIDE, far); ; d = Math.min(d + STRIDE, far)) {
     const x = a.x + ux * d;
@@ -67,7 +69,13 @@ const groundStop = (a: Vec2, ux: number, uy: number, far: number) => {
 
     const next = levelAt(x, y);
 
-    if (next - level > TOO_STEEP) {
+    if (level - next > TOO_STEEP) {
+      brink = { far: d, level };
+    }
+
+    const acrossNotch = d - brink.far <= NOTCH && next <= brink.level;
+
+    if (next - level > TOO_STEEP && !acrossNotch) {
       return { cover: "earth", far: d } as const;
     }
 
@@ -80,8 +88,8 @@ const groundStop = (a: Vec2, ux: number, uy: number, far: number) => {
 };
 
 /** What a shot flying from a to b runs into first. Trees, hedges, stones, tents,
- *  the king's dais and the face of a hill stop it; it flies down off a hill and up
- *  a ramp. Null when nothing is in the way. */
+ *  the king's dais and the face of a hill stop it; it flies down off a hill, up
+ *  a ramp, and across a narrow notch in a hill's edge. Null when nothing is in the way. */
 export const firstCover = (ax: number, ay: number, bx: number, by: number) => {
   const whole = Math.hypot(bx - ax, by - ay);
 

@@ -31,6 +31,7 @@ import { SpikePool } from "./fx-spikes.ts";
 import { PillarPool } from "./fx-pillar.ts";
 import { TailPool } from "./fx-tail.ts";
 import { createBrewPoolMaterial } from "./fx-pool.ts";
+import { drape, drapedDisc } from "./ground-drape.ts";
 import type { BrewPoolMaterial } from "./fx-pool.ts";
 import { ParticlePools } from "./fx-particles.ts";
 import type { ParticlePriority, SpawnOptions } from "./fx-particles.ts";
@@ -200,6 +201,7 @@ interface Ring {
 interface ZonePiece {
   obj: THREE.Object3D;
   ownMat: THREE.Material | null;
+  ownGeo?: THREE.BufferGeometry;
   seenAt: number;
   show?: (amount: number) => void;
   leave?: (gone: number) => void;
@@ -336,6 +338,33 @@ export class Fx {
     killer: string;
     victim: string;
   }[] = [];
+  private sweepZonePieces(now: number) {
+    for (const [id, p] of this.zonePieces) {
+      const gone = (now - p.seenAt) / 250;
+
+      if (gone > 0) {
+        p.leave?.(gone);
+      }
+
+      if (gone > 1) {
+        this.scene.remove(p.obj);
+        p.ownMat?.dispose();
+        p.ownGeo?.dispose();
+        this.zonePieces.delete(id);
+        this.brewPools.delete(id);
+      }
+    }
+  }
+
+  /** Lay the damage numbers out. Call once the camera has moved and the name plates
+   *  are placed, so nothing on the screen trails the bodies by a frame. */
+  drawNumbers() {
+    this.numbers.update(this.numberStep.dt, this.numberStep.real);
+    this.numberStep = { dt: 0, real: 0 };
+  }
+
+  private numberStep = { dt: 0, real: 0 };
+
   /** Boxes on the screen that numbers must keep off: name plates, status words. */
   keepNumbersOff(boxes: readonly ScreenBox[]) {
     this.numbers.avoid = boxes;
@@ -515,7 +544,7 @@ export class Fx {
     }
 
     const vdt = dt * this.scaleNow();
-    this.numbers.update(vdt, dt);
+    this.numberStep = { dt: vdt, real: dt };
     tickFxShaders(vdt);
     this.pools.update(vdt, dt);
     this.chunks.update(vdt);
@@ -531,20 +560,7 @@ export class Fx {
     this.swirls.update(vdt);
     this.telegraphs.update(w.now);
 
-    for (const [id, p] of this.zonePieces) {
-      const gone = (w.now - p.seenAt) / 250;
-
-      if (gone > 0) {
-        p.leave?.(gone);
-      }
-
-      if (gone > 1) {
-        this.scene.remove(p.obj);
-        p.ownMat?.dispose();
-        this.zonePieces.delete(id);
-        this.brewPools.delete(id);
-      }
-    }
+    this.sweepZonePieces(w.now);
 
     if (this.clock >= this.zoneSweepAt) {
       this.zoneSweepAt = this.clock + 2;
@@ -1452,7 +1468,16 @@ export class Fx {
       }
 
       case "E": {
-        this.castDome(x, y, 0xff_e6_a0, 2.4, 0.5);
+        this.spikes.ring(x, y, 1.5, 7, 0xff_c8_4a, {
+          exitMs: 260,
+          h: 1.3,
+          holdMs: 460,
+          jitter: 0.15,
+          kind: "slab",
+          riseMs: 110,
+          tiltOut: 0.1,
+          w: 1.15,
+        });
         this.sparks(x, 0.4, y, 0, 1, 8, 0xff_f2_c0);
         break;
       }
@@ -2153,13 +2178,12 @@ export class Fx {
     const pool = this.zonePiece(g.id, () => {
       const mat = createBrewPoolMaterial(fxClock);
       this.brewPools.set(g.id, mat);
-      const mesh = new THREE.Mesh(this.ringPlane, mat);
-      mesh.rotation.x = -Math.PI / 2;
+      const mesh = new THREE.Mesh(drapedDisc(), mat);
+      mesh.frustumCulled = false;
       mesh.renderOrder = 4.5;
-      mesh.position.set(g.x, surfaceHeight(g.x, g.y) + 0.06, g.y);
-      mesh.scale.setScalar(r);
+      drape(mesh, g.x, g.y, r);
 
-      return { obj: mesh, ownMat: mat };
+      return { obj: mesh, ownGeo: mesh.geometry, ownMat: mat };
     });
 
     pool.seenAt = now;
@@ -2982,6 +3006,7 @@ export class Fx {
     for (const piece of this.zonePieces.values()) {
       this.scene.remove(piece.obj);
       piece.ownMat?.dispose();
+      piece.ownGeo?.dispose();
     }
 
     this.zonePieces.clear();
@@ -3032,6 +3057,7 @@ export class Fx {
     for (const [, p] of this.zonePieces) {
       this.scene.remove(p.obj);
       p.ownMat?.dispose();
+      p.ownGeo?.dispose();
     }
 
     this.zonePieces.clear();

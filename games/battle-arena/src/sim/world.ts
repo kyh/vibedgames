@@ -122,6 +122,7 @@ export const blankCombatant: (
   magicResist: 0,
   maxHp: 1,
   mercy: 0,
+  mind: { fetching: false, fleeing: false, foeId: "", nook: { until: 0, x: 0, y: 0 } },
   moveSpeed: 0,
   moveX: 0,
   moveY: 0,

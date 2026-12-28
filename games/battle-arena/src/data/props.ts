@@ -84,10 +84,8 @@ export const destructibleProps = () => {
 
   for (const [i, s] of SPAWNS.entries()) {
     const near = beside(s, 3, 3.1);
-    const by = beside(s, 2.2, 4.1);
     const far = beside(s, 3, -3.1);
     add("crate_large", CRATE, near.x, near.y, i, 0.8);
-    add("crate_large", CRATE, by.x, by.y, i + 0.6, 0.7);
     add("barrel_large", BARREL, far.x, far.y, i * 2, 0.78);
   }
 

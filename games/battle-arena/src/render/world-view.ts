@@ -205,6 +205,8 @@ export class WorldView {
   localId = "";
   /** The match winner, who cheers. */
   victorId = "";
+  /** How far the drawn bodies trail the last step (ms), when a host blends steps. */
+  trailsMs = 0;
 
   private readonly scene: THREE.Scene;
   private readonly lib: ModelLibrary;
@@ -320,6 +322,7 @@ export class WorldView {
       this.unitView(u).update(u, now, dt, this.fx, {
         cheers: u.id === this.victorId,
         spinning: this.spinners.has(u.id),
+        trailsMs: this.trailsMs,
       });
     }
 
