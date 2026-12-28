@@ -40,7 +40,7 @@ float star(vec2 p, float grow) {
 
 void main() {
   float t = vShape.x;
-  float grow = min(1.0, 0.72 + t * 2.4) * (1.0 - smoothstep(0.32, 1.0, t));
+  float grow = min(1.0, 0.4 + t * 3.4) * (1.0 - smoothstep(0.32, 1.0, t));
   float body = star(vP, grow);
   float aa = fwidth(body) + 0.004;
   float a = smoothstep(0.0, aa, body);

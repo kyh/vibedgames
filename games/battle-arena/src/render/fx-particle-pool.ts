@@ -146,10 +146,13 @@ const swell = (left: number, puff: boolean) => {
 
   const age = 1 - left;
   const open = Math.min(1, 0.45 + age * 5);
-  const shut = Math.min(1, left * 1.45);
 
-  return open * shut * (2 - shut);
+  return open * (0.92 + 0.2 * age) * Math.min(1, left * 5);
 };
+
+const WHOLE = 0.52;
+
+const torn = (left: number) => Math.max(0, 1 - left / WHOLE);
 
 export class Pool {
   readonly mesh: THREE.InstancedMesh;
@@ -187,7 +190,7 @@ export class Pool {
     this.colorAttr = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
     this.colorAttr.setUsage(THREE.DynamicDrawUsage);
     this.mesh.instanceColor = this.colorAttr;
-    this.heat = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
+    this.heat = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2);
     this.heat.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute("aHeat", this.heat);
 
@@ -287,7 +290,8 @@ export class Pool {
     }
   }
 
-  private liveCount() {
+  /** How many are in the air. */
+  liveCount() {
     return this.live.ambient.length + this.live.impact.length + this.live.major.length;
   }
 
@@ -346,7 +350,7 @@ export class Pool {
       this.mesh.count = n;
       uploadPrefix(this.mesh.instanceMatrix, n * 16);
       uploadPrefix(this.colorAttr, n * 3);
-      uploadPrefix(this.heat, n);
+      uploadPrefix(this.heat, n * 2);
 
       this.dirty = this.liveCount() > 0;
     }
@@ -397,7 +401,7 @@ export class Pool {
     scratchMat.compose(scratchPos, scratchQuat, scratchScale);
     this.mesh.setMatrixAt(idx, scratchMat);
 
-    this.heat.setX(idx, s.burns ? Math.max(0, 1 - (1 - t) * 1.15) : 0);
+    this.heat.setXY(idx, s.burns ? Math.max(0, 1 - (1 - t) * 1.15) : 0, torn(t));
     const k = Math.min(1, (1 - t) * 1.6);
     const early = Math.min(1, k * 2);
     const late = Math.max(0, k * 2 - 1);

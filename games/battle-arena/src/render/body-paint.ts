@@ -18,9 +18,17 @@ const TRIMS = new Map<string, Cloth["trim"]>([
   ["mask", [0, 0]],
 ]);
 
-const UNIFORMS = "uniform vec4 uFlash;\nuniform vec3 uCloth;";
+const UNIFORMS = "uniform vec4 uFlash;\nuniform vec3 uCloth;\nuniform float uShade;";
 
-const FLASH_GLSL = "outgoingLight = mix(outgoingLight, uFlash.rgb, uFlash.a);";
+const FINISH_GLSL = `
+  vec3 toEye = normalize(vViewPosition);
+  float edge = 1.0 - clamp(dot(normal, toEye), 0.0, 1.0);
+  float upper = smoothstep(-0.35, 0.7, normal.y);
+  float form = dot(outgoingLight, vec3(0.3, 0.55, 0.15));
+  outgoingLight += vec3(1.0, 0.93, 0.74) * pow(edge, 3.0) * upper * 0.62;
+  vec3 shadow = vec3(0.2, 0.1, 0.42) * (0.45 + 1.5 * form) + vec3(0.34, 0.92, 1.0) * edge * edge * 1.15;
+  outgoingLight = mix(outgoingLight, shadow, uShade);
+  outgoingLight = mix(outgoingLight, uFlash.rgb * (0.42 + 0.5 * sqrt(form) + 0.5 * edge * edge), uFlash.a);`;
 
 const CLOTH_VARY = "varying vec3 vSewn;";
 
@@ -63,7 +71,7 @@ interface Paint {
   color?: number;
 }
 
-/** Let a whole body flash one flat colour, and dye its cloth: brushed, darker
+/** Light a body's edges, let it flash one colour without losing its form, and dye its cloth: brushed, darker
  *  toward the hem and edged with gold braid. */
 export const paintBody = (
   materials: THREE.Material[],
@@ -71,12 +79,13 @@ export const paintBody = (
 ) => {
   const uFlash = { value: new THREE.Vector4(1, 1, 1, 0) };
   const uCloth = { value: new THREE.Color(color) };
+  const uShade = { value: 0 };
 
   for (const mat of materials) {
     const cut = cloth.get(mat);
 
     mat.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { uCloth, uFlash });
+      Object.assign(shader.uniforms, { uCloth, uFlash, uShade });
 
       if (cut) {
         Object.assign(shader.uniforms, {
@@ -94,7 +103,7 @@ export const paintBody = (
           `#include <common>\n${UNIFORMS}\n${cut ? CLOTH_UNIFORMS : ""}`,
         )
         .replace("#include <map_fragment>", `#include <map_fragment>\n${cut ? CLOTH_GLSL : ""}`)
-        .replace("#include <opaque_fragment>", `${FLASH_GLSL}\n#include <opaque_fragment>`);
+        .replace("#include <opaque_fragment>", `${FINISH_GLSL}\n#include <opaque_fragment>`);
     };
 
     mat.customProgramCacheKey = () => `ba-body${cut ? "-cloth" : ""}`;
@@ -104,6 +113,9 @@ export const paintBody = (
   return {
     flash(tone: THREE.Color, amount: number) {
       uFlash.value.set(tone.r, tone.g, tone.b, amount);
+    },
+    shade(amount: number) {
+      uShade.value = amount;
     },
   };
 };

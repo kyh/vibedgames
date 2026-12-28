@@ -149,17 +149,19 @@ body{--ba-card-top:max(calc(124px + env(safe-area-inset-top)),17vh)}
 #ba-reticle.fire i{transform:scale(1.3)}
 #ba-reticle.hit i{background:var(--ba-gold)}
 #ba-reticle.hitcrit i{background:var(--ba-berry);transform:scale(1.5)}
-#ba-hitdir{position:fixed;left:50%;top:50%;width:min(240px,44vh);height:min(240px,44vh);translate:-50% -50%;border-radius:50%;pointer-events:none;opacity:0;background:conic-gradient(from calc(var(--a,0deg) - 30deg),transparent 6deg,#ef3f56 7deg 53deg,transparent 54deg);-webkit-mask:radial-gradient(circle,transparent 64%,#000 64.6%,#000 69.6%,transparent 70.2%);mask:radial-gradient(circle,transparent 64%,#000 64.6%,#000 69.6%,transparent 70.2%)}
+#ba-hitdir{position:fixed;left:50%;top:50%;width:min(64vh,92vw);height:min(64vh,92vw);translate:-50% -50%;border-radius:50%;pointer-events:none;opacity:0;background:conic-gradient(from calc(var(--a,0deg) - 30deg),transparent 4deg,#ef3f56 30deg,transparent 56deg);-webkit-mask:radial-gradient(circle,transparent 67%,#000 67.4%,#000 69.6%,transparent 70%);mask:radial-gradient(circle,transparent 67%,#000 67.4%,#000 69.6%,transparent 70%)}
 #ba-minimap{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom));width:176px;height:156px;pointer-events:none;filter:drop-shadow(0 4px 0 rgba(53,32,15,.85))}
 #ba-respawn{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(70,20,20,.25),rgba(50,16,16,.68));color:#fff;pointer-events:none}
-.ba-rtitle{font:400 62px/1 var(--ba-display);color:#ff6a6e;-webkit-text-stroke:11px #fff;paint-order:stroke fill;filter:drop-shadow(0 6px 0 rgba(53,16,16,.8));animation:ba-pop .4s cubic-bezier(.2,1.8,.4,1)}
+.ba-rtitle{font:400 62px/1 var(--ba-display);color:#ff6a6e;-webkit-text-stroke:11px #fff;paint-order:stroke fill;filter:drop-shadow(0 6px 0 rgba(53,16,16,.8))}
 .ba-rslain{font:900 16px var(--ba-body);margin-top:10px}
 .ba-rwrap{position:relative;width:84px;height:84px;margin-top:14px;border-radius:50%;background:var(--ba-bark-deep)}
 .ba-rring{position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--ba-gold) calc(var(--cd,0)*1%),rgba(255,255,255,.25) 0);-webkit-mask:radial-gradient(circle,transparent 53%,#000 55%);mask:radial-gradient(circle,transparent 53%,#000 55%)}
 .ba-rtimer{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:400 24px var(--ba-display)}
 .ba-rtip{font:800 15px var(--ba-body);margin-top:14px}
+#ba-respawn>*{animation:ba-after .3s .75s both}
+@keyframes ba-after{from{opacity:0;translate:0 14px}}
 #ba-shop{position:fixed;bottom:120px;left:50%;transform:translateX(-50%);width:min(92vw,600px);max-height:46vh;overflow-y:auto;background:var(--ba-cream);color:var(--ba-ink);border:5px solid var(--ba-bark);border-radius:24px;box-shadow:0 7px 0 var(--ba-bark-deep),0 18px 30px rgba(30,18,6,.35);padding:14px;pointer-events:auto;z-index:8}
-.ba-shop-head{display:flex;align-items:center;gap:10px;font:400 21px var(--ba-display);color:var(--ba-berry-deep);margin:0 4px 10px}
+.ba-shop-head{position:sticky;top:-14px;z-index:1;display:flex;align-items:center;gap:10px;font:400 21px var(--ba-display);color:var(--ba-berry-deep);background:var(--ba-cream);margin:-14px -14px 0;padding:14px 18px 10px}
 .ba-shop-close{margin-left:auto;padding:9px 14px!important;font-size:13px!important}
 .ba-shop-hint{font:800 13px var(--ba-body);color:var(--ba-ink);opacity:.75}
 /* minmax(0,…): grid items default to min-width:auto, so plain 1fr columns
@@ -317,5 +319,14 @@ body.ba-touch-on #ba-hint{top:calc(152px + env(safe-area-inset-top))}
 #ba-left{bottom:calc(100px + env(safe-area-inset-bottom))}
 #ba-abilities{left:50%;right:auto;transform:translateX(-50%);gap:6px}
 body.ba-touch-on #ba-abilities{display:none}
+}
+@media (max-width:389px){
+body.ba-touch-on #ba-left{max-width:132px}
+body.ba-touch-on #ba-vitals{width:122px}
+.ba-st{grid-template-columns:14px 24px minmax(0,1fr) 32px 36px 38px;gap:4px;font-size:12px}
+.ba-end-btns .ba-btn{padding:10px;font-size:13px}
+}
+@media (max-width:339px){
+body.ba-touch-on #ba-vitals{width:102px}
 }
 `;

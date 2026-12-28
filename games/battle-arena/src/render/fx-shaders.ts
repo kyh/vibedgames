@@ -68,14 +68,12 @@ export const makeSlashMaterial = () =>
     fragmentShader: `
       uniform vec3 uColor; uniform float uT; uniform float uSpan; uniform float uSeed; uniform float uDir; uniform float uWide;
       varying vec2 vUv;
-      float h1(float n){ return fract(sin(n * 78.233 + uSeed) * 43758.5453); }
       void main(){
         vec2 p = vUv * 2.0 - 1.0;
         float r = length(p);
         float th = atan(p.y * uDir, p.x);
         float head = mix(-uSpan, uSpan, smoothstep(0.0, 0.34, uT));
-        float lane = floor(r * 26.0);
-        float chase = smoothstep(0.26, 1.0, uT + (h1(lane) - 0.5) * 0.08);
+        float chase = smoothstep(0.26, 1.0, uT + 0.035 * sin(r * 21.0 + uSeed));
         float tail = mix(-uSpan, uSpan, chase);
         if (th > head || th < tail) discard;
         float along = clamp((th - tail) / max(0.001, head - tail), 0.0, 1.0);
@@ -243,10 +241,11 @@ export const makeWhirlMaterial = (color: number, turn: number, ways: number[]) =
         vec2 p = vUv * 2.0 - 1.0;
         float r = length(p);
         vec2 out2 = (vWorld.xz - uAt.xy) / uAt.z;
-        if (length(out2) > wayAlong(out2)) discard;
+        float left = wayAlong(out2) - length(out2);
+        if (left < 0.0) discard;
         float turn = fract((atan(p.y, p.x) / 6.28318 + uTime * 2.1 + uTurn) * 2.0);
         float lap = clamp((turn - 0.34) / 0.66, 0.0, 1.0);
-        float wide = 0.29 * uShow * pow(lap, 0.8) * sqrt(smoothstep(1.0, 0.74, lap));
+        float wide = 0.29 * uShow * pow(lap, 0.8) * sqrt(smoothstep(1.0, 0.74, lap)) * smoothstep(0.0, 0.16, left);
         float outer = 0.98 - 0.1 * (1.0 - lap);
         float aa = fwidth(r) * 1.3;
         float body = smoothstep(outer - wide - aa, outer - wide, r) * (1.0 - smoothstep(outer - aa, outer, r));

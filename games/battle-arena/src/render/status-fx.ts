@@ -217,7 +217,7 @@ export class StatusFx {
 
   update(u: StatusFxUnit, dt: number, now: number) {
     if (!u.alive) {
-      this.clearWhileDead(now);
+      this.clearWhileDead();
 
       return;
     }
@@ -257,14 +257,14 @@ export class StatusFx {
 
     this.tickEnrage(px, py, pz, now);
 
-    this.setStealth(this.fStealth, now);
+    this.setStealth(this.fStealth);
 
     this.setEmpower(u.empowerNext > 0);
   }
 
   dispose() {
     this.setSlow(false);
-    this.setStealth(false, 0);
+    this.setStealth(false);
     this.setEmpower(false);
     const g = this.target.group;
 
@@ -455,9 +455,9 @@ export class StatusFx {
     this.target.group.add(this.domeRim);
   }
 
-  private clearWhileDead(now: number) {
+  private clearWhileDead() {
     this.setSlow(false);
-    this.setStealth(false, now);
+    this.setStealth(false);
     this.setEmpower(false);
 
     if (this.overhead) {
@@ -826,9 +826,13 @@ export class StatusFx {
     }
   }
 
-  private setStealth(on: boolean, now: number) {
+  private setStealth(on: boolean) {
+    if (this.target.isLocal) {
+      return;
+    }
+
     if (on) {
-      const op = this.target.isLocal ? 0.32 + 0.08 * Math.sin(now * 0.006) : 0.18;
+      const op = 0.18;
 
       for (const m of [...this.target.bodyMats, ...this.target.weaponMats]) {
         m.transparent = true;

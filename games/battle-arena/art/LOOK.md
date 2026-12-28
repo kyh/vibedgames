@@ -13,6 +13,10 @@ A clay toy diorama: a sunny forest clearing you could pick up. The mood referenc
 - What looks solid is solid. Trees, hedges, stones, the king's dais and cliff faces stop shots, and the hit shows on the thing that stopped it.
 - Smoke, sparks and chips shrink out of the way round your own hero, by their own size. Stars that go off together share the room, and all the effect lamps together have one budget, so a pile-up never bleaches out.
 - A body is never without a pose: a finished move holds its last frame until the next one has faded in.
+- Light favours the fight: the frame falls off cool and dark toward its corners, and every body has a warm edge light. A body that is hit flashes, but its form stays readable through the flash.
+- Your own hero in Vanish is a solid violet shadow with a bright edge, never see-through. Only enemies fade.
+- Dust is tan, darker than any spell, and splits along its folds as it goes. It gives way as the air fills up, so a brawl shows its spells first.
+- What was live at the last kill plays out on the end screen and is gone within about a second.
 - Nothing in an effect is see-through smoke or an additive card. Effects are solid lit shapes, and only the hottest ones glow.
 - Fire, holy light, frost and hexes light what stands around them: grass, trees, stones and heroes.
 - All text is rounded and heavy, with an outline. No monospace, no dark glass panels.

@@ -51,8 +51,9 @@ export const waysFrom = (x: number, y: number, most: number) => {
 export const WAYS_GLSL = `
 uniform float uWays[${WAYS}];
 float wayAlong(vec2 p) {
-  float at = atan(p.y, p.x) / 6.283185307179586 * ${WAYS}.0;
-  return uWays[(int(floor(at + 0.5)) + ${WAYS}) % ${WAYS}];
+  float at = (atan(p.y, p.x) / 6.283185307179586 + 1.0) * ${WAYS}.0;
+  int k = int(floor(at));
+  return mix(uWays[k % ${WAYS}], uWays[(k + 1) % ${WAYS}], smoothstep(0.0, 1.0, fract(at)));
 }`;
 
 /** An open disc: nothing stops it anywhere. */

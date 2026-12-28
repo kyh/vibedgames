@@ -78,7 +78,15 @@ const FLASH_RED = new THREE.Color(0xff_3a_34);
 const FLASH_WHITE_MS = 55;
 const FLASH_MS = 150;
 const FLASH_GAP_MS = 380;
-const OWN_FLASH = 0.55;
+
+const GATHER_COLOR = new Map([
+  ["mage", 0xff_8a_2c],
+  ["witch", 0x9a_f0_4c],
+]);
+
+const OWN_FLASH = 0.7;
+const SHADE = 0.88;
+const SHADE_EASE = 14;
 const BIG_FLASH = 0.38;
 const BODY_FLASH = 0.72;
 const CORPSE_MS = 620;
@@ -258,6 +266,7 @@ export class UnitView {
   private readonly actionEvents = new AnimationEvents();
   private lastHitShown = -1;
   private lastFlinchAt = -1;
+  private shaded = 0;
   private flashAt = -9999;
   private corpseGone = false;
   private cheerT = 0;
@@ -454,13 +463,10 @@ export class UnitView {
 
     if (this.isLocal) {
       this.updateUltRing(u, now, fx);
-
-      if (isStealthed(u) && !this.isLocal) {
-        this.ringMat.opacity = 0.1;
-      }
     }
 
     this.updateHitGlow(u, now);
+    this.updateShade(u, dt);
     this.updateStatusFx(u, now, dt, fx);
     warnOfSlam(u, now, fx);
     this.drawSwipe(u, now, fx);
@@ -499,6 +505,13 @@ export class UnitView {
     for (const m of this.weaponMats) {
       m.emissive.setRGB(glint, glint, glint);
     }
+  }
+
+  private updateShade(u: Unit, dt: number) {
+    const wanted = this.isLocal && isStealthed(u) ? SHADE : 0;
+    this.shaded += (wanted - this.shaded) * Math.min(1, dt * SHADE_EASE);
+    this.paint.shade(this.shaded);
+    this.weaponPaint.shade(this.shaded);
   }
 
   private updateStatusFx(u: Unit, now: number, dt: number, fx: Fx | null) {
@@ -611,7 +624,7 @@ export class UnitView {
   private playSpawnClips(u: Unit, now: number, fx: Fx | null, respawned: boolean) {
     if (respawned && !this.isCreep) {
       fx?.respawnBurst(u.x, u.y, this.isLocal ? LOCAL_COLOR : this.color, this.isLocal);
-      this.char.play("Spawn_Air", { fade: 0.05, loop: false });
+      this.char.play("Spawn_Air", { fade: 0, loop: false });
       this.oneShotUntil = now + clipWindowMs(this.char.clipDuration("Spawn_Air"));
     }
 
@@ -762,6 +775,10 @@ export class UnitView {
   private coil(u: Unit, from: number, takes: number, fx: Fx | null) {
     if (this.isCreep || this.def.attackType !== "melee" || takes < SLOW_BLOW_MS) {
       this.blow = null;
+
+      if (this.def.attackDamageType === "magic") {
+        fx?.gather(u, takes, GATHER_COLOR.get(this.def.id) ?? 0x9f_d0_ff);
+      }
 
       return;
     }

@@ -1,8 +1,9 @@
 import * as THREE from "three";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Ways } from "./blade-way.ts";
 import { surfaceHeight } from "../data/terrain.ts";
 import { uploadPrefix } from "./buffer-upload.ts";
-import { join, paint, place } from "./forest/shapes.ts";
+import { join, paint, place, softBox } from "./forest/shapes.ts";
 import { createCrystalGeometry, createShardGeometry } from "./fx-geometry.ts";
 import { Bank } from "./fx-spike-bank.ts";
 import { createToonMaterial } from "./fx-toon.ts";
@@ -127,7 +128,10 @@ export const flameGeometry = () =>
   ]);
 
 const slabGeometry = () => {
-  const box = new THREE.BoxGeometry(1, 1, 0.5, 3, 2, 1);
+  const box = mergeVertices(
+    softBox(5, 9).scale(1, 1, 0.56).deleteAttribute("normal").deleteAttribute("uv"),
+  );
+
   const at = box.getAttribute("position");
 
   for (let i = 0; i < at.count; i += 1) {
@@ -144,10 +148,9 @@ const slabGeometry = () => {
     );
   }
 
-  const wedge = box.toNonIndexed();
-  wedge.computeVertexNormals();
+  box.computeVertexNormals();
 
-  return paint(wedge, 0x6a_3e_20, 0xf0_b4_70, 1.3);
+  return paint(box, 0x6a_3e_20, 0xf0_b4_70, 1.3);
 };
 
 export interface SpikeOpts {
@@ -184,7 +187,7 @@ interface Spike {
 }
 
 const toonBank = (shade: number, fire = false) => {
-  const mat = createToonMaterial({ clear: true, fire, rim: 0.22, shade, step: 0.55 });
+  const mat = createToonMaterial({ clear: true, fire, grain: !fire, rim: 0.22, shade, step: 0.55 });
   mat.vertexColors = true;
 
   return mat;

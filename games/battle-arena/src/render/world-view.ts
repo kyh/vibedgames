@@ -337,7 +337,7 @@ export class WorldView {
     this.syncUnits(w, now, dt);
     this.syncProjectiles(w, now);
 
-    this.syncGrounds(w, now);
+    this.syncGrounds(w);
     this.syncCoins(w, now);
     this.syncDeliveries(w, now);
     this.syncBoss(now, dt, w.phase === "ended");
@@ -682,17 +682,19 @@ export class WorldView {
     }
   }
 
-  private syncGrounds(w: World, now: number) {
+  private syncGrounds(w: World) {
     const { fx } = this;
 
     if (!fx) {
       return;
     }
 
+    const now = fx.zoneClock(w);
+    const grounds = w.phase === "ended" ? [] : w.grounds;
     const localTeam = w.units.get(this.localId)?.team ?? "";
-    fx.telegraphs.sync(w.grounds, localTeam, now);
+    fx.telegraphs.sync(grounds, localTeam, now);
 
-    for (const g of w.grounds) {
+    for (const g of grounds) {
       fx.zoneAmbient(g, now);
 
       if (g.enemyDps === undefined || g.enemyDps === 0) {

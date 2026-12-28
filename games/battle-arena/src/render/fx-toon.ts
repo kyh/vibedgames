@@ -18,8 +18,10 @@ export interface ToonLook {
   /** 0 = smooth clay, 1 = hard two-tone. */
   step: number;
   /** The shape carries `aCrease` (0 in its folds, 1 on its lobes) and each copy
-   *  an `aHeat`: folds are dark in smoke and burn in fire. */
+   *  an `aHeat`: how hot its folds burn, and how far it has come apart along them. */
   lobed?: boolean;
+  /** Worked matter: broken tone and a few hairline cracks. */
+  grain?: boolean;
   /** Lit from inside: a hot heart, a red skin and a tip that licks about. */
   fire?: boolean;
 }
@@ -46,6 +48,7 @@ export const createToonMaterial = (look: ToonLook) => {
     ...(look.soft === true && { TOON_SOFT: "" }),
     ...(look.lobed === true && { TOON_LOBED: "" }),
     ...(look.fire === true && { TOON_FIRE: "" }),
+    ...(look.grain === true && { TOON_GRAIN: "" }),
   };
 
   mat.onBeforeCompile = (shader) => {
@@ -56,11 +59,14 @@ export const createToonMaterial = (look: ToonLook) => {
         `#include <common>
         varying vec3 vToonN;
         varying vec3 vToonV;
+        #ifdef TOON_GRAIN
+          varying vec3 vToonP;
+        #endif
         #ifdef TOON_LOBED
           attribute float aCrease;
-          attribute float aHeat;
+          attribute vec2 aHeat;
           varying float vCrease;
-          varying float vHeat;
+          varying vec2 vHeat;
         #endif
         #ifdef TOON_FIRE
           uniform float uToonClock;
@@ -73,6 +79,9 @@ export const createToonMaterial = (look: ToonLook) => {
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
+        #if defined(TOON_GRAIN) && defined(USE_INSTANCING)
+          vToonP = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)) + instanceMatrix[3].x * 3.0;
+        #endif
         #ifdef TOON_LOBED
           vCrease = aCrease;
           vHeat = aHeat;
@@ -118,15 +127,33 @@ export const createToonMaterial = (look: ToonLook) => {
         uniform float uToonStep;
         varying vec3 vToonN;
         varying vec3 vToonV;
+        #ifdef TOON_GRAIN
+          varying vec3 vToonP;
+          float grit(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+          float worn(vec3 p) {
+            vec3 i = floor(p);
+            vec3 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            vec4 low = vec4(grit(i), grit(i + vec3(1, 0, 0)), grit(i + vec3(0, 1, 0)), grit(i + vec3(1, 1, 0)));
+            vec4 high = vec4(grit(i + vec3(0, 0, 1)), grit(i + vec3(1, 0, 1)), grit(i + vec3(0, 1, 1)), grit(i + vec3(1, 1, 1)));
+            vec4 across = mix(low, high, f.z);
+            return mix(mix(across.x, across.y, f.x), mix(across.z, across.w, f.x), f.y);
+          }
+        #endif
         #ifdef TOON_LOBED
           varying float vCrease;
-          varying float vHeat;
+          varying vec2 vHeat;
         #endif`,
       )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
         vec3 toonN = normalize(vToonN);
+        #ifdef TOON_GRAIN
+          float coarse = worn(vToonP * 5.0);
+          diffuseColor.rgb *= 0.72 + 0.4 * coarse + 0.2 * worn(vToonP * vec3(23.0, 9.0, 23.0));
+          diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(0.012, 0.035, abs(coarse - 0.5)));
+        #endif
         float toonL = dot(toonN, ${SUN_GLSL}) * 0.5 + 0.5;
         float toonLit = mix(toonL, smoothstep(0.36, 0.52, toonL), uToonStep);
         #ifdef TOON_SOFT
@@ -143,11 +170,12 @@ export const createToonMaterial = (look: ToonLook) => {
           diffuseColor.rgb = vColor.rgb * mix(vec3(1.05, 0.42, 0.24), vec3(1.4, 1.12, 0.22), heart);
         #endif
         #ifdef TOON_LOBED
+          if (vCrease < vHeat.y * 1.08 - 0.06) discard;
           float fold = 1.0 - smoothstep(0.0, 0.8, vCrease);
-          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.74, 0.7, 0.78), fold * (1.0 - vHeat));
-          float burn = smoothstep(0.8 - vHeat * 0.72, 1.25 - vHeat * 0.6, fold);
-          vec3 ember = mix(vec3(1.5, 0.34, 0.03), vec3(2.5, 1.12, 0.1), burn * vHeat);
-          diffuseColor.rgb = mix(diffuseColor.rgb, ember, burn * step(0.01, vHeat));
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.74, 0.7, 0.78), fold * (1.0 - vHeat.x));
+          float burn = smoothstep(0.8 - vHeat.x * 0.72, 1.25 - vHeat.x * 0.6, fold);
+          vec3 ember = mix(vec3(1.5, 0.34, 0.03), vec3(2.5, 1.12, 0.1), burn * vHeat.x);
+          diffuseColor.rgb = mix(diffuseColor.rgb, ember, burn * step(0.01, vHeat.x));
         #endif`,
       );
   };

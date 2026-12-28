@@ -114,6 +114,11 @@ export class ParticlePools {
     this.puff.update(dt, real);
   }
 
+  /** Cloud balls in the air. */
+  get clouds() {
+    return this.puff.liveCount();
+  }
+
   /** On-demand primitive telemetry; never scans pools during the render loop. */
   counts() {
     return { bit: this.bit.counts(), puff: this.puff.counts() };

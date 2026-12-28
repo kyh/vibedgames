@@ -91,7 +91,8 @@ const FIZZLE_COLOR = new Map<string, number>([
   ["hexbolt", 0x7f_e0_8a],
 ]);
 
-const CLOUD = 0xee_e2_cc;
+const CLOUD = 0xe2_d2_b4;
+const CROWDED_AIR = 110;
 const WAKE_STEP = 1.25;
 const WAKE_WIDE = 0.74;
 
@@ -206,7 +207,7 @@ const METEOR_TAIL = [
   [2.5, 1.05],
 ] as const;
 
-const EARTH = 0xf0_dc_b0;
+const EARTH = 0xd8_bc_8c;
 
 const EXPLOSION_GLOW = new Map<string, readonly [power: number, life: number]>([
   ["meteor", [160, 1]],
@@ -353,7 +354,7 @@ const BREW_LANDS_MS = 270;
 const BREW_SPREADS_MS = 170;
 const TRAP_LANDS_MS = 190;
 const STAR_GAP_MS = 220;
-const PUFF_MORE = 1.7;
+const PUFF_MORE = 1.25;
 const SMALL_HEAL = 15;
 
 export class Fx {
@@ -406,6 +407,14 @@ export class Fx {
     killer: string;
     victim: string;
   }[] = [];
+  private afterMs = 0;
+
+  /** The match clock. It runs on once the match is over, so that whatever was
+   *  live at the last kill still plays out instead of hanging in the air. */
+  zoneClock(w: World) {
+    return w.now + this.afterMs;
+  }
+
   private sweepZonePieces(now: number) {
     for (const [id, p] of this.zonePieces) {
       const gone = (now - p.seenAt) / 250;
@@ -565,6 +574,7 @@ export class Fx {
   update(w: World, dt: number) {
     this.flushWarm();
     this.nowMs = w.now;
+    this.afterMs = w.phase === "ended" ? this.afterMs + dt * 1000 : 0;
     const me = w.units.get(this.localId);
 
     if (me) {
@@ -639,9 +649,9 @@ export class Fx {
     this.stars.update(vdt, dt);
     this.stuck.update(vdt);
     this.swirls.update(vdt);
-    this.telegraphs.update(w.now);
+    this.telegraphs.update(this.zoneClock(w));
 
-    this.sweepZonePieces(w.now);
+    this.sweepZonePieces(this.zoneClock(w));
 
     if (this.clock >= this.zoneSweepAt) {
       this.zoneSweepAt = this.clock + 2;
@@ -1444,7 +1454,7 @@ export class Fx {
           });
         }
 
-        this.star(x, 2.3, y, 2.6, 0xff_d2_6a, { life: 0.26, spikes: 10 });
+        this.star(x, 2.7, y, 1.6, 0xff_d2_6a, { life: 0.26, spikes: 10 });
         this.shockwave(x, y, 0xff_e6_a0, 3.4, 0.42);
         this.wave(x, y, 2.2, 8, CLOUD);
         break;
@@ -1500,7 +1510,7 @@ export class Fx {
           w: 0.95,
         });
         this.shockwave(x, y, 0xff_8a_3c, 2.6, 0.4);
-        this.star(x, 3.2, y, 2, 0xff_7a_2c, { life: 0.26, spikes: 11 });
+        this.star(x, 3.2, y, 1.3, 0xff_7a_2c, { life: 0.26, spikes: 11 });
         break;
       }
 
@@ -1609,7 +1619,7 @@ export class Fx {
           ways: waysFrom(x, y, 1.6),
         });
         this.shockwave(x, y, 0xff_f2_c0, 3, 0.36);
-        this.star(x, 2.8, y, 2, 0xff_d7_6a, { life: 0.34, spikes: 10 });
+        this.star(x, 3, y, 1.4, 0xff_d7_6a, { life: 0.34, spikes: 10 });
         break;
       }
 
@@ -1652,7 +1662,7 @@ export class Fx {
 
       case "R": {
         this.implode(x, y, 0xb9_8a_e0, 3, 12, 0.26);
-        this.star(x, 2.4, y, 2.2, 0xb0_5a_f0, { life: 0.28, spikes: 9 });
+        this.star(x, 2.9, y, 1.4, 0xb0_5a_f0, { life: 0.28, spikes: 9 });
         this.poof(x, 1.4, y, 9, { color: 0xd4_9a_f8, size: 2, speed: 4.6, to: 0x84_44_cc });
         this.bubbles(x, y, 12, 0xb4_f0_3c, 1.8);
         break;
@@ -2396,7 +2406,15 @@ export class Fx {
         mesh.castShadow = true;
         this.rockMat.setHeading(-5, -17, 2.5);
 
-        return { obj: mesh, ownMat: null };
+        const full = mesh.scale.x;
+
+        return {
+          leave: (gone: number) => {
+            mesh.scale.setScalar(full * Math.max(0.001, 1 - gone));
+          },
+          obj: mesh,
+          ownMat: null,
+        };
       });
 
       c.seenAt = now;
@@ -2723,6 +2741,13 @@ export class Fx {
     }
   }
 
+  private clouds(n: number, color: number) {
+    const dirt = color === CLOUD || color === EARTH;
+    const room = dirt ? Math.max(0.3, 0.85 - this.pools.clouds / CROWDED_AIR) : 1;
+
+    return Math.max(1, Math.round(n * PUFF_MORE * room));
+  }
+
   poof(
     x: number,
     h: number,
@@ -2739,7 +2764,7 @@ export class Fx {
     const { color = CLOUD, priority = "impact", size = 1, speed = 3, to } = opts;
     const turn = Math.random() * Math.PI * 2;
 
-    const balls = Math.ceil(n * PUFF_MORE);
+    const balls = this.clouds(n, color);
 
     for (let i = 0; i < balls; i += 1) {
       const a = turn + i * 2.4;
@@ -2764,7 +2789,7 @@ export class Fx {
     const turn = Math.random() * Math.PI;
 
     const ways = waysFrom(x, z, r);
-    const balls = Math.ceil(n * PUFF_MORE);
+    const balls = this.clouds(n, color);
 
     for (let i = 0; i < balls; i += 1) {
       const a = turn + ((i + Math.random() * 0.5) / balls) * Math.PI * 2;
@@ -2986,15 +3011,24 @@ export class Fx {
   }
 
   /** Particles converging inward from a ring — THE anticipation layer. */
-  implode(x: number, y: number, color: number, r: number, n: number, life = 0.28) {
+  implode(
+    x: number,
+    y: number,
+    color: number,
+    r: number,
+    n: number,
+    life = 0.28,
+    high = 0.6,
+    size = 0.35,
+  ) {
     for (let i = 0; i < n; i += 1) {
       const a = Math.random() * Math.PI * 2;
-      const o = sp(x + Math.cos(a) * r, 0.6 + Math.random() * 1, y + Math.sin(a) * r);
+      const o = sp(x + Math.cos(a) * r, high + Math.random(), y + Math.sin(a) * r);
       const v = r / life;
       o.vx = -Math.cos(a) * v;
       o.vz = -Math.sin(a) * v;
       o.life = life * (0.85 + Math.random() * 0.3);
-      o.size = 0.35 + Math.random() * 0.3;
+      o.size = size + Math.random() * 0.3;
       o.stretch = true;
       o.color = color;
       this.pools.spawn("bit", o);
@@ -3156,6 +3190,18 @@ export class Fx {
       spikes: 4,
       turn: Math.PI / 4,
     });
+  }
+
+  /** Power drawn in over a caster's head while the shot is being made. */
+  gather(u: { x: number; y: number; aimX: number; aimY: number }, takes: number, color: number) {
+    const x = u.x + u.aimX * 0.5;
+    const y = u.y + u.aimY * 0.5;
+
+    for (let i = 0; i < 3; i += 1) {
+      this.delay((takes * i) / 3000, () => {
+        this.implode(x, y, color, 1.7, 5, takes / 2400, 2.1, 0.9);
+      });
+    }
   }
 
   /** The crescent a basic swing cuts, laid on the arc its clip strikes along. */

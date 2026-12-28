@@ -24,7 +24,7 @@ const CAM = {
   posLerp: 10,
 };
 
-const BASE_VIGNETTE = 0.3;
+const BASE_VIGNETTE = 0.46;
 
 const GradeShader = {
   fragmentShader: `
@@ -48,7 +48,9 @@ const GradeShader = {
       float l = dot(c, vec3(0.2126,0.7152,0.0722));
       c = mix(vec3(l), c, uSaturation);
       float r = length(vUv-0.5)*1.4142;
-      c *= 1.0 - uVignette*smoothstep(uVigStart,1.0,r);
+      float far = smoothstep(uVigStart, 1.0, r);
+      c = mix(c, vec3(l) * vec3(0.82, 0.94, 1.12), far * 0.18);
+      c *= 1.0 - uVignette * far * vec3(1.0, 0.94, 0.8);
       c += (vec3(1.0)-c) * uFlash;
       gl_FragColor = vec4(clamp(c,0.0,1.0),1.0);
     }`,
@@ -61,7 +63,7 @@ const GradeShader = {
     uLift: { value: new THREE.Vector3(0.002, 0.004, 0.026) },
     uSaturation: { value: 1.08 },
     uTexel: { value: new THREE.Vector2(1 / 1920, 1 / 1080) },
-    uVigStart: { value: 0.5 },
+    uVigStart: { value: 0.3 },
     uVignette: { value: BASE_VIGNETTE },
   },
   vertexShader:
