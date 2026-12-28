@@ -54,11 +54,13 @@ const checkPlant = (hero: number, d: number, dx: number, dz: number) => {
       start ??= toe;
       assert.ok(Math.abs(toe.y) < 0.002);
       assert.ok(toe.distanceTo(start) < 0.01);
+
       if (dz > 0 && phase > duty * 0.94) {
         assert.ok(sole.y > 0.05);
       } else if (dz <= 0 || phase < duty * 0.71) {
         assert.ok(Math.abs(sole.y) < 0.002);
       }
+
       frames += 1;
     } else {
       start = undefined;
@@ -242,7 +244,7 @@ const checkStride = (hero: number, dx: number, dz: number) => {
     assert.ok(upright.angleTo(new T.Quaternion()) < 0.14);
 
     for (const foot of soles) {
-      const point = foot.boot.localToWorld(new T.Vector3(0, -0.095, 0));
+      const point = foot.boot.localToWorld(new T.Vector3(0, -0.095, 0.2));
       assert.ok(point.y > -0.003);
 
       if (point.y < 0.00001) {
@@ -260,7 +262,7 @@ const checkStride = (hero: number, dx: number, dz: number) => {
   }
 
   for (const foot of soles) {
-    assert.ok(foot.frames >= 19);
+    assert.ok(foot.frames >= 19, `${hero} ${dx} ${dz} ${foot.frames} foot contacts`);
   }
 };
 

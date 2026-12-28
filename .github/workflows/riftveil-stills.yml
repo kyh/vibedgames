@@ -19,3 +19,10 @@ jobs:
           pnpm exec oxlint games/riftveil/src || echo lint-failed
           pnpm --dir games/riftveil typecheck || echo type-failed
           pnpm --dir games/riftveil test
+  shot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+      

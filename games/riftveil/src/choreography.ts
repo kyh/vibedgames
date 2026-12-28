@@ -50,6 +50,7 @@ export const choreography = (hero: number, targets: T.Bone[], keys: Float32Array
         const hold = 0.22 * release * (1 - T.MathUtils.smoothstep(progress, 0.4, 0.78));
         const phase = (progress - delay) * (1 - hold) + 0.46 * hold;
         q.slerp(sample(i, clip, phase), cast);
+
         if (i === 0) {
           node.rotateX(cast * (0.18 * release - 0.08));
         } else if (i % 2 === 1) {

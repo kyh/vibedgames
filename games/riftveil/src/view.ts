@@ -573,7 +573,7 @@ const illuminate = (e: Game["events"][number], me: number, c: number) => {
 
     flareLight.position.set(x, 2.35, z);
     flareLight.color.setHex(c);
-    flareLight.intensity = k === "flare" ? 15 : 77;
+    flareLight.intensity = k === "flare" ? 17 : 108;
   }
 };
 
@@ -670,7 +670,7 @@ const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
   const a = glow(hit ? 0xff_b8_69 : c, 5);
   a.position.set(x, 1, z);
   effect(a, 0.38, (t) => {
-    a.scale.setScalar((big ? 7 : 3.8) * (1 - t));
+    a.scale.setScalar((big ? 8.5 : 3.8) * (1 - t));
     a.material.opacity = (i === me ? 0.29 : 0.16) * (1 - t);
   });
 
@@ -684,13 +684,19 @@ const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
       });
     }
 
+    const flash = glow(0xff_f6_e2, 1);
+    flash.position.set(x, 0.48, z);
+    effect(flash, 0.19, (t) => {
+      flash.scale.set(8 * (1 - t), 3 * (1 - t), 1);
+      flash.material.opacity = 0.96 * (1-t);
+    });
     const radius = e.radius ?? 1.5;
     const pulse = impact(scene, x, z, cue?.kind ?? k, radius, c);
     const ground = spill(pulse.a, c, radius * 1.32, 0);
     effect(pulse.a, pulse.d, (age) => {
       pulse.fn(age);
       ground.scale.setScalar(0.24 + Math.min(1, age * 4));
-      ground.material.opacity = 0.64 * (1 - age) ** 2;
+      ground.material.opacity = 0.88 * (1 - age) ** 1.6;
     });
   } else {
     sparks(x, 1, z, c, hit ? 12 : 4, 0.7);
@@ -758,6 +764,7 @@ const charge = (parent: T.Group, mark: Game["marks"][number], c: number) => {
   const halo = glow(c, meteor ? 5 : 3, body);
   halo.material.opacity = 0.75;
 
+  const fire = meteor ? streamers(body, c, 8, 1) : null;
   const orbit = mark.pull ? accretion(body) : null;
 
   if (meteor) {
@@ -782,6 +789,10 @@ const charge = (parent: T.Group, mark: Game["marks"][number], c: number) => {
 
   return (life: number, t: number) => {
     body.rotation.y = mark.pull ? 0 : t * 6;
+
+    if (fire) {
+      fire.age.value = t;
+    }
 
     if (orbit) {
       orbit.value = t;

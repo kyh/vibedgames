@@ -33,7 +33,15 @@ void main(){
  float sweep=sin(3.14159*u);
  float spin=mod(id,2.)*2.-1.;
  vec3 p;
- if(mode==1){
+ if(mode==8){
+   float t=fract(seed+age*.87);
+   float turn=phi+u*2.+age*3.1;
+   float radius=(1.17+.22*sin(phi+u*12.-age*8.))*(1.-u)+side*sweep*.48;
+   p=vec3(radius*cos(turn),.19+u*(2.5+3.1*seed),radius*sin(turn));
+   if(id>=12.){
+     p=vec3(cos(phi)*(1.1+t*.79+side*sweep*.063),.42+4.*t+u*.48,sin(phi)*(1.1+t*.68+side*sweep*.083));
+   }
+ }else if(mode==1){
    float turn=phi+spin*(u*(3.+seed*3.)+age*2.2);
    float r=(.23+.44*sweep)*(.48+seed*.67)+.23*side*sweep;
    p=vec3(cos(turn)*r,sin(turn)*r+.39*side*sweep+.29*(seed-.5),-u*extent*(.67+.33*seed));
@@ -63,12 +71,12 @@ void main(){
      float band=radial+side*width*taper;
      p=vec3(cos(angle)*band,sin(angle)*band,-u*extent*lengthScale);
      if(style==1){
-       float blade=1.-u*u;
-       float sweepAngle=phi*.51+.25*sin(age*6.);
-       float bladeWidth=(.008+.19*wave)*side;
-       vec2 axis=vec2(cos(sweepAngle),sin(sweepAngle));
-       p.xy=axis*(u*1.66+bladeWidth)+vec2(-axis.y,axis.x)*bladeWidth*.74;
-       p.z=.24-u*u*1.36+side*.15*blade*wave;
+       float turn=(u-.5)*2.63;
+       float radius=2.13+side*wave*(id<1.?.41:.14)-id*.16;
+       float offset=sin(turn)*radius;
+       float tilt=.56*sin(age*6.)+.11*id;
+       p.xy=vec2(cos(tilt),sin(tilt))*offset+vec2(-sin(tilt),cos(tilt))*(side*wave*.16+.09*id-.17);
+       p.z=cos(turn)*radius-1.93-.06*id;
      }else if(style==2){
        p.xy*=1.5;
        p.z+=.58*(1.-u);
@@ -132,6 +140,10 @@ void main(){
  power*=smoothstep(0.,.14,u)*(1.-smoothstep(.63,1.,u));
  if(mode>0)power*=.74*(1.-smoothstep(.24,1.,age));
  vec3 fire=mix(tint*tint,vec3(1.),min(1.,core+.38*thread));
+ if(mode==8){
+   power=(1.-smoothstep(.17,.98,edge))*(1.-smoothstep(.12,1.,u))*.78;
+   fire=mix(vec3(.83,.008,.001),vec3(1.,.81,.09),core+.43*plume);
+ }
  if(mode==0){
    float filament=1.-smoothstep(.03,.24,abs(v+.25*grain));
    float blade=(1.-smoothstep(.45,.97,abs(v)))*(.55+.45*filament);
@@ -139,7 +151,10 @@ void main(){
    power=(blade+.17*fleck)*(1.-smoothstep(style==1?.53:.18,1.,u));
    fire=mix(tint*tint,vec3(1.),filament*(.72+.27*(1.-u)));
    if(style==4)fire=mix(fire,vec3(1.,.52,.015),.36*(1.-u));
-   if(style==1)fire=mix(vec3(.005,.78,.54),vec3(.91,1.,1.),smoothstep(.19,.68,blade));
+   if(style==1){
+     power=blade*smoothstep(0.,.12,u)*(1.-smoothstep(.88,1.,u));
+     fire=mix(vec3(.004,.75,.38),vec3(.91,1.,1.),smoothstep(.47,.88,blade));
+   }
  }
  gl_FragColor=vec4(fire,power*smoothstep(.8,3.9,1./gl_FragCoord.w));
  #include <colorspace_fragment>
@@ -174,7 +189,7 @@ export const streamers = (
   });
 
   const count = mode === 1 ? 5 : 12;
-  const strips = new T.Mesh(geometry(mode === 0 ? 23 : count), material);
+  const strips = new T.Mesh(geometry(mode === 0 || mode === 8 ? 27 : count), material);
   strips.frustumCulled = false;
   strips.renderOrder = 4;
   parent.add(strips);

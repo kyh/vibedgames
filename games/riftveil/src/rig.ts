@@ -139,7 +139,7 @@ export const rig = (
 
       for (const { d, thigh, plant, arm, fore, orb } of limbs) {
         plant(
-          hip.position.y + d * 0.094 * sin(roll),
+          hip.position.y + d * 0.094 * sin(roll) + 0.014 * (1 - cos(roll)),
           cycle,
           duty,
           distance,

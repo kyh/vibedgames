@@ -4,14 +4,14 @@ import { surge } from "./surge.ts";
 import * as T from "three";
 
 const profiles = new Map([
-  ["nova", { id: 0, seconds: 0.46 }],
-  ["blast", { id: 1, seconds: 0.54 }],
+  ["nova", { id: 0, seconds: 0.65 }],
+  ["blast", { id: 1, seconds: 0.69 }],
   ["frost", { id: 2, seconds: 0.94 }],
   ["mend", { id: 3, seconds: 0.76 }],
   ["ward", { id: 4, seconds: 0.8 }],
-  ["storm", { id: 5, seconds: 0.51 }],
+  ["storm", { id: 5, seconds: 0.68 }],
   ["vortex", { id: 6, seconds: 0.74 }],
-  ["meteor", { id: 7, seconds: 0.82 }],
+  ["meteor", { id: 7, seconds: 0.99 }],
 ]);
 
 const flourishes = new Map([
