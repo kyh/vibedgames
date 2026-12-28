@@ -206,6 +206,17 @@ export class AnimatedCharacter {
     return true;
   }
 
+  sampleClip(name: string, seconds: number) {
+    if (this.currentName !== name || this.current?.loop !== THREE.LoopOnce) {
+      this.playOnce(name, { fade: 0, clamp: true });
+    }
+
+    if (this.current) {
+      this.current.time = seconds;
+      this.mixer.update(0);
+      this.root.updateMatrixWorld(true);
+    }
+  }
   update(dt: number) {
     this.mixer.update(dt);
 
