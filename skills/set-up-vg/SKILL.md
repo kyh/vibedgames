@@ -37,7 +37,7 @@ Only commands that reach Vibedgames need an account: `deploy`, `fork`, `games li
 URL references fall back to Vibedgames), `credits`, `playtest run`, `whoami`,
 and any `vg asset` or `vg check` run that goes to the cloud (`--where cloud`, or
 `auto` when a tool it needs isn't installed).
-`vg games browse`, `vg new` and plain `vg playtest` work without an account. The first
+`vg games browse`, `vg report issue`, `vg new` and plain `vg playtest` work without an account. The first
 `vg playtest` installs `agent-browser` globally (`npm install -g`) and a
 browser for it; tell the user before running it the first time.
 
@@ -68,7 +68,20 @@ Then re-run `vg whoami --json` to confirm.
 Never ask the user to paste a token into the chat, and never write one into
 game code. A deployed game is public, so anyone could copy a token from it.
 
-## 4. Credit for generation and cloud jobs
+## 4. Report a bug in Vibedgames
+
+When a tool or command is broken in a way only a code change can fix (it keeps failing on valid input, returns a wrong result or contradicts its own description), file it once with `report_issue`, or from a shell:
+
+```sh
+vg report issue --title "asset optimize drops the second UV set" \
+  --tool_name "asset optimize" \
+  --problem "The output GLB has no TEXCOORD_1, so its lightmap is lost." \
+  --call "vg asset optimize room.glb --out room.min.glb" --field issueUrl
+```
+
+It opens a **public** GitHub issue: leave out names, emails, keys, private URLs and the user's own content. It needs no login, so a broken sign-in can be reported too, and takes five an hour. Don't report bugs in the user's game, bad arguments, a declined sign-in or missing credit. Then tell the user what broke, give them the issue's URL and carry on.
+
+## 5. Credit for generation and cloud jobs
 
 Hosted generation and cloud processing spend account credit. New accounts start at $0. Use `--where local` on supported processing commands to prevent a paid cloud fallback.
 `vg deploy`, hosting and multiplayer are free. To check credit:

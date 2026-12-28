@@ -435,6 +435,7 @@ const player: (i: number) => PlayerNetState = (i) => ({
   ]),
   magnet: true,
   nitro: true,
+  noise: (i % 100) / 100,
   overHp: 42,
   present: true,
   round: 1,

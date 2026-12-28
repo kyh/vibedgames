@@ -294,9 +294,16 @@ export const installMcp: Landing = {
         tools: ["deploy", "games_list", "games_delete", "fork", "games_browse"],
       },
       {
-        text: "Upload a file or a built game, follow a job until it finishes, and check who you are and what you have left.",
+        text: "Upload a file or a built game, follow a job until it finishes, check who you are and what you have left, and report a bug in Vibedgames.",
         title: "Files, jobs and account",
-        tools: ["generate_upload", "job_status", "whoami", "credits", "generate_pricing"],
+        tools: [
+          "generate_upload",
+          "job_status",
+          "whoami",
+          "credits",
+          "generate_pricing",
+          "report_issue",
+        ],
       },
     ],
     docHeading: "What your agent gets",

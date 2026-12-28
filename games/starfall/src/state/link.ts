@@ -146,6 +146,12 @@ export class Link {
     return this.serverNow() + (simT - simNow());
   }
 
+  /** The stamp for something that happened at sim-clock instant `simT`: server
+   *  time, or in a room of one the sim clock itself, which stops in a pause. */
+  stampAt(simT: number) {
+    return this.offline ? simT : this.serverAt(simT);
+  }
+
   /** In the arena — connected, or reconnecting after a drop — or offline. A
    *  drop keeps the local world ticking on prediction (nobody stares at a
    *  frozen arena); readmission reconciles it. Admitted but still waiting on

@@ -62,6 +62,7 @@ export const readNetState = (player: Player | undefined) => {
     hold: unpackHold(wireNum(s.hold) ?? 0),
     magnet: s.magnet === true,
     nitro: s.nitro === true,
+    noise: wireNum(s.noise) ?? 0,
     overHp: wireNum(s.overHp) ?? 0,
     present: s.present !== false,
     round: wireNum(s.round) ?? 0,

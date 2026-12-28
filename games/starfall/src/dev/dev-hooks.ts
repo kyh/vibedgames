@@ -110,6 +110,9 @@ export interface StarfallDevHooks {
   fit: (skills: Skill[]) => void;
   grantOre: (iron: number, lumen: number, core: number) => void;
   intensity: () => number;
+  /** How loud my digging is. */
+  noise: () => number;
+  setNoise: (level: number) => void;
   summary: () => StarfallSummary;
   /** The rivals flown here, live. */
   rivals: () => ReadonlyMap<string, Rival>;
@@ -259,6 +262,13 @@ export const installDevHooks = (scene: SceneInternals) => {
       scene.weapons.windupAcc = 0;
     },
     intensity: () => arenaIntensity(roundT()),
+    noise: () => scene.pilot.noise.level,
+    setNoise: (level) => {
+      const { noise } = scene.pilot;
+      noise.level = Math.min(0.999, level);
+      noise.heardUntil = 0;
+      noise.cutAt = simNow();
+    },
     scene: {
       get hostSnapshotReady() {
         return scene.link.hostSnapshotReady;

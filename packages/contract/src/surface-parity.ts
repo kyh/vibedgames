@@ -230,6 +230,7 @@ export const CAPABILITIES: Capabilities = {
     },
     procedures: [contract.playtest.run],
   },
+  "report issue": { procedures: [contract.report.issue] },
   skills: { input: skillsInput, procedures: [] },
   whoami: { procedures: [contract.auth.me] },
 };

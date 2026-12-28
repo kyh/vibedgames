@@ -4,7 +4,7 @@ import { SHIELD_MOD_KINDS } from "../shared/constants.ts";
 import type { PlayerNetState } from "../shared/constants.ts";
 import { packHold, unpackHold } from "../shared/ore.ts";
 import { packSkills, unpackSkills } from "../shared/upgrades.ts";
-import { q1, q2 } from "../shared/wire.ts";
+import { packNoise, q1, q2 } from "../shared/wire.ts";
 
 /** Shared key: what each rival carries and wears, a row by id that changes a
  *  field at a time. */
@@ -37,6 +37,7 @@ export const encodeRivals = (ships: ReadonlyMap<string, PlayerNetState>, t: numb
       s.weaponName,
       s.shieldMod?.kind ?? "",
       q2(s.windup),
+      packNoise(s.noise),
     ];
     hot.push([id, q1(s.x), q1(s.y), Math.round(s.vx), Math.round(s.vy), q2(s.angle)]);
   }
@@ -97,6 +98,7 @@ const readRow = (row: WireValue, pose: RivalPose, t: number) => {
     invuln: on(1),
     magnet: false,
     nitro: on(2),
+    noise: wireNum(cells[9]) ?? 0,
     overHp: 0,
     present: true,
     round: round ?? 0,

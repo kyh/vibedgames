@@ -60,6 +60,8 @@ const SFX_NAMES = [
   "boss_arrival",
   "boss_phase",
   "boss_defeat",
+  "noise_loud",
+  "noise_heard",
 ] as const;
 
 export type SfxName = (typeof SFX_NAMES)[number];
@@ -97,6 +99,8 @@ const IMPORTANT = new Set<SfxName>([
   "boss_arrival",
   "boss_phase",
   "boss_defeat",
+  "noise_loud",
+  "noise_heard",
 ]);
 
 const RANK = { important: 2, local: 1, music: 0, routine: 0 } satisfies Record<VoiceRole, number>;
@@ -432,6 +436,24 @@ const RECIPES = {
   shield_regen: {
     durMs: 400,
     render: (t, dur) => 0.3 * Math.sin(slidePhase(t, dur, 300, 900)) * env(t, dur, 0.08, 1.2),
+  },
+  noise_heard: {
+    durMs: 900,
+    render: (t, dur, rng) => {
+      const wail = TAU * 230 * t - (90 / 3.4) * Math.cos(TAU * 3.4 * t);
+      const rasp = Math.sin(wail) * (0.6 + 0.4 * rng());
+
+      return (0.3 * rasp + 0.3 * Math.sin(slidePhase(t, dur, 74, 104))) * env(t, dur, 0.05, 1.1);
+    },
+  },
+  noise_loud: {
+    durMs: 260,
+    render: (t, dur) => {
+      const half = dur / 2;
+      const local = t % half;
+
+      return 0.24 * Math.sin(TAU * (t < half ? 196 : 262) * t) * env(local, half, 0.012, 1.6);
+    },
   },
   telegraph_warn: {
     durMs: 140,
