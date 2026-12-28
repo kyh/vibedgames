@@ -34,10 +34,10 @@ to read one skill without installing it.
 
 Only commands that reach Vibedgames need an account: `deploy`, `fork`, `games list`, `games delete`,
 `generate` (except runs the `codex` provider handles locally; `--async` runs and
-URL references fall back to Vibedgames), `credits`, `playtest run`, `report issue`, `whoami`,
+URL references fall back to Vibedgames), `credits`, `playtest run`, `whoami`,
 and any `vg asset` or `vg check` run that goes to the cloud (`--where cloud`, or
 `auto` when a tool it needs isn't installed).
-`vg games browse`, `vg new` and plain `vg playtest` work without an account. The first
+`vg games browse`, `vg report issue`, `vg new` and plain `vg playtest` work without an account. The first
 `vg playtest` installs `agent-browser` globally (`npm install -g`) and a
 browser for it; tell the user before running it the first time.
 
