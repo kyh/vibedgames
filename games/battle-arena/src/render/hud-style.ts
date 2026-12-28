@@ -259,6 +259,10 @@ body.ba-touch-on #ba-feed{top:calc(76px + env(safe-area-inset-top))}
 #ba-feed,body.ba-touch-on #ba-feed{top:calc(140px + env(safe-area-inset-top))}
 .ba-kill:nth-last-child(n+3){display:none}
 }
+@media (min-width:721px) and (max-width:1180px){
+#ba-cc{top:73%;font-size:28px;-webkit-text-stroke-width:7px}
+#ba-cc i{width:110px;height:9px}
+}
 @media (max-height:620px) and (min-width:521px){
 #ba-end{padding-block:6px}
 .ba-end-title{font-size:64px}
