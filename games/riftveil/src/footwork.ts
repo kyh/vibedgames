@@ -199,7 +199,7 @@ export const legSolver = (thigh: T.Object3D, shin: T.Object3D, boot: T.Object3D,
     if (weight > 0) {
       const drive = sin(PI * (swing - 0.17));
       const fold = sin(PI * Math.min(1, 1.22 * swing));
-      fk.setFromAxisAngle(axis, -0.48 - 0.62 * drive * forward);
+      fk.setFromAxisAngle(axis, -0.48 - 0.62 * drive * forward + 0.34 * roll * drive);
       fk.premultiply(swivel.setFromAxisAngle(up, outward));
       fk.premultiply(
         swivel.setFromAxisAngle(
@@ -208,7 +208,7 @@ export const legSolver = (thigh: T.Object3D, shin: T.Object3D, boot: T.Object3D,
         ),
       );
       thigh.quaternion.slerp(fk, weight);
-      shin.quaternion.slerp(fk.setFromAxisAngle(axis, 0.61 + 1.47 * fold), weight);
+      shin.quaternion.slerp(fk.setFromAxisAngle(axis, 0.61 + (1.47 - 0.29 * roll) * fold), weight);
       pitch += (0.53 * roll - 0.56 * (1 - roll)) * weight;
     }
 

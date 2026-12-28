@@ -100,6 +100,7 @@ export const surge = (
   }
 
   plumes(parent, spell, reach, tint, age);
+
   const surface = new T.Mesh(
     new T.PlaneGeometry(1, 1, 144, 14),
     new T.ShaderMaterial({

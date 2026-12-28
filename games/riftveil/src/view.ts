@@ -688,7 +688,7 @@ const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
     flash.position.set(x, 0.48, z);
     effect(flash, 0.19, (t) => {
       flash.scale.set(8 * (1 - t), 3 * (1 - t), 1);
-      flash.material.opacity = 0.96 * (1-t);
+      flash.material.opacity = 0.96 * (1 - t);
     });
     const radius = e.radius ?? 1.5;
     const pulse = impact(scene, x, z, cue?.kind ?? k, radius, c);
@@ -832,6 +832,26 @@ const spill = (group: T.Group, c: number, radius: number, y: number) => {
   return pool;
 };
 
+const dissipate = (o: T.Group, opacity: {value:number}, c:number) => {
+  const {x,y,z}=o.position;
+  sparks(x,y,z,c,8,0.62);
+
+  for(const angle of [-0.42,1.15]){
+    const star=glow(0xdd_ff_f4,1);
+    star.position.copy(o.position);
+    star.material.rotation=angle;
+    effect(star,0.18,(t)=>{
+      star.scale.set(4*(1-t),0.38*(1-t),1);
+      star.material.opacity=1-t;
+    });
+  }
+
+  effect(o,0.235,(t)=>{
+    opacity.value=(1-t)**1.4;
+    o.scale.set(1+0.19*t,1-0.65*t,1-t);
+  });
+};
+
 const makeSpell = (q: Spell, kit: number) => {
   const o = new T.Group();
   const spells = spellsFor(kit);
@@ -866,7 +886,8 @@ const makeSpell = (q: Spell, kit: number) => {
     );
 
     core.scale.set(wind ? 0.065 : size * 0.21, lance ? 0.054 : size * 0.23, lance ? 0.65 : 0.27);
-    glow(c, style === "salvo" ? 1.65 : 2.34, o).material.opacity = 0.52;
+    const aura=glow(c, style === "salvo" ? 1.65 : 2.34, o);
+    aura.material.opacity=0.52;
     const tailFlow = streamers(o, c, 0, 4.7, style);
 
     o.rotation.order = "YXZ";
@@ -874,6 +895,16 @@ const makeSpell = (q: Spell, kit: number) => {
     return {
       o,
       owner: q.i,
+      finish() {
+        if (wind) {
+          core.visible = false;
+          aura.visible = false;
+          pool.visible = false;
+          dissipate(o,tailFlow.opacity,c);
+        } else {
+          remove(o);
+        }
+      },
       draw(shot: Spell, t: number) {
         if (!("vx" in shot)) {
           return;
@@ -912,6 +943,7 @@ const makeSpell = (q: Spell, kit: number) => {
   return {
     o,
     owner: q.i,
+    finish: () => remove(o),
     draw(mark: Spell, t: number) {
       o.position.set(mark.x, 0.045, mark.z);
 
@@ -949,7 +981,7 @@ const showSpells = (s: Game, t: number) => {
 
   for (const [id, spell] of objects) {
     if (!live.has(id)) {
-      remove(spell.o);
+      spell.finish();
       objects.delete(id);
     }
   }

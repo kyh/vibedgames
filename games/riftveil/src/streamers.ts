@@ -126,6 +126,7 @@ void main(){
 const fragmentShader = `
 varying vec3 ink;
 uniform vec3 tint;
+uniform float opacity;
 uniform float age;
 uniform int mode,style;
 void main(){
@@ -156,7 +157,7 @@ void main(){
      fire=mix(vec3(.004,.75,.38),vec3(.91,1.,1.),smoothstep(.47,.88,blade));
    }
  }
- gl_FragColor=vec4(fire,power*smoothstep(.8,3.9,1./gl_FragCoord.w));
+ gl_FragColor=vec4(fire,opacity*power*smoothstep(.8,3.9,1./gl_FragCoord.w));
  #include <colorspace_fragment>
 }`;
 
@@ -169,6 +170,7 @@ export const streamers = (
 ) => {
   const style = ["flare", "gale", "lance", "shard", "salvo", "spark"].indexOf(kind);
   const age = { value: 0 };
+  const opacity = { value: 1 };
   const extent = { value: length };
 
   const material = new T.ShaderMaterial({
@@ -185,6 +187,7 @@ export const streamers = (
       mode: { value: mode },
       age,
       extent,
+      opacity,
     },
   });
 
@@ -194,5 +197,5 @@ export const streamers = (
   strips.renderOrder = 4;
   parent.add(strips);
 
-  return { age, extent };
+  return { age, extent, opacity };
 };

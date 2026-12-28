@@ -105,18 +105,34 @@ void main(){
  #include <colorspace_fragment>
 }`;
 
-export const plumes = (parent:T.Group,spell:number,reach:number,tint:T.Color,age:{value:number})=>{
- const plane=new T.PlaneGeometry(1,1,32,4);
- const g=new T.InstancedBufferGeometry();
- g.setIndex(plane.index);
- g.setAttribute("position",plane.getAttribute("position"));
- g.setAttribute("uv",plane.getAttribute("uv"));
- g.instanceCount=112;
- const surface=new T.Mesh(g,new T.ShaderMaterial({
- vertexShader,fragmentShader,uniforms:{age,reach:{value:reach},tint:{value:tint},spell:{value:spell}},
- transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true
- }));
- surface.frustumCulled=false;
- surface.renderOrder=2;
- parent.add(surface);
+export const plumes = (
+  parent: T.Group,
+  spell: number,
+  reach: number,
+  tint: T.Color,
+  age: { value: number },
+) => {
+  const plane = new T.PlaneGeometry(1, 1, 32, 4);
+  const g = new T.InstancedBufferGeometry();
+  g.setIndex(plane.index);
+  g.setAttribute("position", plane.getAttribute("position"));
+  g.setAttribute("uv", plane.getAttribute("uv"));
+  g.instanceCount = 112;
+
+  const surface = new T.Mesh(
+    g,
+    new T.ShaderMaterial({
+      vertexShader,
+      fragmentShader,
+      uniforms: { age, reach: { value: reach }, tint: { value: tint }, spell: { value: spell } },
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      forceSinglePass: true,
+    }),
+  );
+
+  surface.frustumCulled = false;
+  surface.renderOrder = 2;
+  parent.add(surface);
 };

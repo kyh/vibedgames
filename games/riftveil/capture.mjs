@@ -55,9 +55,9 @@ return {x,z,keys,aim:{x:target.x,z:target.z},jump:j===52&&index===4};
 if(i===1||i===2||i===3){
 const d=Math.hypot(hero.x-a.x,hero.z-a.z)||1;
 const advance=index===4&&i===3?(d>1.3?.28:0):d>(i===1?3:3.5)?.34:-.09;
-keys[0]=j===(index===4?[0,100,104,146]:[0,30,72,117])[i];
+keys[0]=j===(index===4?[0,100,104,146]:[0,30,index===0?103:index===5?52:72,117])[i];
 if(i===1&&j===105&&index===0)keys[0]=true;
-return {x:(hero.x-a.x)*advance/d,z:(hero.z-a.z)*advance/d,aim:hero,keys,jump:index!==4&&i===3&&j===56};
+return {x:(hero.x-a.x)*advance/d,z:(hero.z-a.z)*advance/d,aim:hero,keys,jump:index!==4&&i===3&&j===(index===1?80:index===5?97:56)};
 }
 const b=s.p[i===7?4:i+1];
 keys[0]=j===18+i*12;
