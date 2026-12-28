@@ -22,6 +22,7 @@ export interface Profile {
   slideMeters?: number;
   snapDegreesPerSecond?: number;
   seamDegrees?: number;
+  /** Fixed limit in °/s. Left out, the seam is held to the clip's own fastest changes. */
   seamVelocity?: number;
 }
 
@@ -64,6 +65,10 @@ const angle = (a: Rotation, b: Rotation) => {
   );
 };
 
+const SEAM_VELOCITY_FLOOR = 120;
+
+const SEAM_VELOCITY_RATIO = 1.5;
+
 const angularVelocity = ([x, y, z, w]: Rotation, [a, b, c, d]: Rotation, dt: number) => {
   const axis = [
     w * a - x * d - y * c + z * b,
@@ -77,6 +82,28 @@ const angularVelocity = ([x, y, z, w]: Rotation, [a, b, c, d]: Rotation, dt: num
   const scale = (dot < 0 ? -degrees : degrees) / (dt * (length || 1));
 
   return axis.map((n) => n * scale);
+};
+
+const sharpestTurn = (samples: readonly Pose[], joint: string, dt: number) => {
+  const velocities = samples.slice(1).map((sample, i) => {
+    const from = samples[i]?.rotations?.[joint];
+    const to = sample.rotations?.[joint];
+
+    return from && to ? angularVelocity(from, to, dt) : null;
+  });
+
+  let sharpest = 0;
+
+  for (const [i, before] of velocities.entries()) {
+    const after = velocities[i + 2];
+
+    if (before && after) {
+      const change = after.map((v, axis) => v - (before[axis] ?? 0));
+      sharpest = Math.max(sharpest, Math.hypot(...change));
+    }
+  }
+
+  return sharpest;
 };
 
 export const analyzePoses = (samples: readonly Pose[], duration: number, profile: Profile = {}) => {
@@ -180,7 +207,8 @@ export const analyzePoses = (samples: readonly Pose[], duration: number, profile
       "loop-velocity",
       joint,
       Math.hypot(...error),
-      profile.seamVelocity ?? 120,
+      profile.seamVelocity ??
+        Math.max(SEAM_VELOCITY_FLOOR, SEAM_VELOCITY_RATIO * sharpestTurn(samples, joint, dt)),
       0,
       "Match incoming and outgoing angular velocities (°/s).",
     );

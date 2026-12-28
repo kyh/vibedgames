@@ -25,6 +25,7 @@ export const aboutDoc: Doc = {
             "**Asset generation** — `vg generate` reaches a catalog of more than a thousand image, video, audio and 3D model endpoints, so sprites, tilesets, music and sound effects come out of the same terminal the game is built in.",
             "**Skills** — the game-design, engine, art-pipeline and shipping playbooks an agent loads to do the work well, installed with `npx vibedgames init --skills` and published at [/.well-known/agent-skills/index.json](/.well-known/agent-skills/index.json).",
             "**Touch controls** — `@vibedgames/gamepad` adds an on-screen joystick and buttons so a desktop-built game is playable on a phone.",
+            "**Animation checks** — `@vibedgames/animation-lab` adds a viewer page to a game, where `vg animation` catches sliding feet, snapping joints and broken loops.",
           ],
           kind: "ul",
         },
