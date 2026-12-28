@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DELIVERY_PADS, OBSTACLES, SPAWNS, TENTS } from "../src/data/map.ts";
+import { DELIVERY_PADS, OBSTACLES, SPAWNS, TENTS, THRONE_TORCHES } from "../src/data/map.ts";
 import { TILES } from "../src/data/terrain.ts";
 import { GRID_N, HILL_H, isBlocked, tileCenter, tileIndex } from "../src/data/tiles.ts";
 import { castAbility } from "../src/sim/abilities.ts";
@@ -307,5 +307,52 @@ test("bots don't shiver on the spot", () => {
       stuck.set(u.id, held);
       assert.ok(held < 60, `${u.champId} shivers at ${u.x.toFixed(1)},${u.y.toFixed(1)}`);
     }
+  }
+});
+
+test("a crate stops even a piercing shot, and a torch on the dais stops an arrow", () => {
+  const crate = [...createWorld(7).units.values()].find((u) => u.kind === "prop");
+  assert.ok(crate);
+
+  const { shooter, target, world } = duel(
+    { x: crate.x - 2, y: crate.y },
+    { x: crate.x + 2.4, y: crate.y },
+  );
+
+  world.units.set(crate.id, crate);
+
+  const before = target.hp;
+
+  spawnProjectile(world, shooter, {
+    damage: 1,
+    dirX: 1,
+    dirY: 0,
+    dtype: "physical",
+    kind: "arrow",
+    pierce: true,
+    radius: 0,
+    range: 20,
+    speed: 28,
+  });
+
+  for (let i = 0; i < 40; i += 1) {
+    step(world);
+  }
+
+  assert.equal(target.hp, before);
+  assert.ok(crate.hp < crate.maxHp);
+
+  for (const torch of THRONE_TORCHES) {
+    const out = Math.hypot(torch.x, torch.y);
+    const [nx, ny] = [-torch.y / out, torch.x / out];
+
+    const cut = firstCover(
+      torch.x - nx * 1.5,
+      torch.y - ny * 1.5,
+      torch.x + nx * 1.5,
+      torch.y + ny * 1.5,
+    );
+
+    assert.ok(cut, `torch ${torch.x},${torch.y}`);
   }
 });

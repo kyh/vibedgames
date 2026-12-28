@@ -194,6 +194,7 @@ export const castStrikeMs = (champId: string, key: string) => {
 /** Spells set down on the ground strike on their own clock, this long after the cast. */
 export const ARM_MS = {
   brew: 300,
+  cinderfall: 500,
   hexring: 500,
   nova: 400,
   rain: 300,
@@ -201,44 +202,108 @@ export const ARM_MS = {
   vines: 500,
 } as const;
 
+/** When the witch's brew leaves her hand, and the ranger's trap leaves his. */
+export const THROWN_MS = { brew: 130, trap: 110 } as const;
+
 const ARMED = new Map<string, number>([
   ["blackknight:W", ARM_MS.smite],
+  ["mage:E", ARM_MS.cinderfall],
   ["mage:W", ARM_MS.nova],
+  ["ranger:E", THROWN_MS.trap],
   ["ranger:R", ARM_MS.rain],
   ["witch:E", ARM_MS.vines],
   ["witch:R", ARM_MS.hexring],
-  ["witch:W", ARM_MS.brew],
+  ["witch:W", THROWN_MS.brew],
 ]);
+
+/** An airborne shot fires this far through its hover. */
+export const HOVER_FIRES = 0.45;
 
 const RUSHES = new Set(["rogue:Q", "rogue:R"]);
 
-/** When the blow of a cast lands: on the clip's contact, unless the ability has
- *  its own clock. A rush strikes as it arrives, at `rushUntil`. */
-export const castBlowMs = (champId: string, key: string, castAt: number, rushUntil: number) => {
-  const id = `${champId}:${key}`;
+interface Caster {
+  champId: string;
+  dashUntil: number;
+  jumpUntil: number;
+  lastCastAt: number;
+  lastCastKey: string;
+}
+
+/** When the arm, blade or staff of a unit's last cast must have done its work: on
+ *  the frame the blow counts, or as the thing it throws leaves the hand. A rush
+ *  strikes as it arrives and a leap as it lands. */
+export const castBlowAt = (u: Caster, hovers: boolean) => {
+  const id = `${u.champId}:${u.lastCastKey}`;
+  const at = u.lastCastAt;
 
   if (RUSHES.has(id)) {
-    return Math.max(castAt + 40, rushUntil);
+    return Math.max(at + 40, u.dashUntil);
   }
 
-  return castAt + (ARMED.get(id) ?? castStrikeMs(champId, key));
+  if (u.lastCastKey === "JUMP") {
+    return at + Math.max(40, (u.jumpUntil - at) * (hovers ? HOVER_FIRES : 1));
+  }
+
+  return at + (ARMED.get(id) ?? castStrikeMs(u.champId, u.lastCastKey));
 };
+
+const REACH = new Map<string, number>(
+  Object.entries({
+    Melee_1H_Attack_Chop: 0.575,
+    Melee_1H_Attack_Jump_Chop: 0.59,
+    Melee_1H_Attack_Slice_Diagonal: 0.4,
+    Melee_1H_Attack_Slice_Horizontal: 0.195,
+    Melee_1H_Attack_Stab: 0.28,
+    Melee_2H_Attack: 0.39,
+    Melee_2H_Attack_Chop: 0.53,
+    Melee_2H_Attack_Slice: 0.385,
+    Melee_2H_Attack_Spin: 0.515,
+    Melee_2H_Slam: 0.36,
+    Melee_Dualwield_Attack_Chop: 0.395,
+    Melee_Dualwield_Attack_Slice: 0.56,
+    Melee_Dualwield_Attack_Stab: 0.28,
+    Melee_Unarmed_Attack_Punch_A: 0.42,
+    Melee_Unarmed_Smash: 0.28,
+    Ranged_Bow_Release: 0.03,
+    Ranged_Bow_Release_Up: 0.03,
+    Ranged_Magic_Raise: 0.22,
+    Ranged_Magic_Shoot: 0.3,
+    Ranged_Magic_Summon: 0.71,
+    Throw: 0.52,
+  } satisfies Record<string, number>),
+);
 
 const HURRY = 1.6;
 
-/** How to play a cast's clip so its contact frame meets a blow `hitMs` after the
- *  cast: a little faster first, and past the start of the wind-up if that is not
- *  enough. `skip` is seconds into the clip. */
-export const castPace = (clip: string, hitMs: number) => {
-  const speed = clipSpeed(clip);
+/** A clip bent so its reach falls on the blow: the wind-up is stretched or hurried
+ *  to fit, then the clip runs on at its own rate. Seconds into the clip. */
+export interface Swing {
+  after: number;
+  reach: number;
+  skip: number;
+  takes: number;
+}
+
+/** `rate` is the clip's own playback rate, `hitMs` how long after its start the
+ *  blow counts. A wind-up too long to hurry starts part of the way in. */
+export const swingFor = (clip: string, hitMs: number, rate: number) => {
   const t = CLIP_TIMING.get(clip);
+  const takes = Math.max(1, hitMs) / 1000;
+  const reach = t ? (REACH.get(clip) ?? t.contact) * t.dur : takes * rate;
 
-  if (!t || hitMs <= 0) {
-    return { skip: 0, speed };
-  }
+  return {
+    after: rate,
+    reach,
+    skip: Math.max(0, reach - takes * rate * HURRY),
+    takes,
+  } satisfies Swing;
+};
 
-  const contact = t.contact * t.dur * 1000;
-  const paced = Math.min(speed * HURRY, Math.max(speed, contact / hitMs));
+/** Where in its clip a swing is, `ageMs` after it began. */
+export const swingTime = (s: Swing, ageMs: number) => {
+  const age = ageMs / 1000;
 
-  return { skip: Math.max(0, contact - hitMs * paced) / 1000, speed: paced };
+  return age < s.takes
+    ? s.skip + (s.reach - s.skip) * Math.max(0, age / s.takes)
+    : s.reach + (age - s.takes) * s.after;
 };

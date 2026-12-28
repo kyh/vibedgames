@@ -210,7 +210,7 @@ export const buildDefaultObstacles = () => {
 
 const FIXTURES: Obstacle[] = [
   ...TENTS.map((t) => ({ cloth: true, height: 3, radius: TENT_WALL * t.size, x: t.x, y: t.y })),
-  ...THRONE_TORCHES.map((p) => ({ ...p, height: TRIP, radius: 0.2 })),
+  ...THRONE_TORCHES.map((p) => ({ ...p, height: 2.2, radius: 0.3 })),
 ];
 
 /** Everything solid that isn't terrain. The tents and the throne's torches are

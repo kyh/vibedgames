@@ -177,6 +177,13 @@ export class AnimatedCharacter {
     this.current?.setEffectiveTimeScale(s);
   }
 
+  /** Put `clipName` at `time` seconds, if it is still the clip that plays. */
+  seek(clipName: string, time: number) {
+    if (this.current && this.currentName === clipName) {
+      this.current.time = Math.min(this.current.getClip().duration, time);
+    }
+  }
+
   /** Attach an object to a named bone (e.g. "handslot.r") so it follows the
    *  hand through animations. Matches on a normalized name because GLTFLoader
    *  strips reserved chars (handslot.r → handslotr). Returns false if not found. */

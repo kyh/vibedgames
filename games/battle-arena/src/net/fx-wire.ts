@@ -54,6 +54,9 @@ const FX_FIELDS = {
   strike: {
     required: { ...POINT, dx: "number", dy: "number", r: "number", tag: "string" },
   },
+  tick: {
+    required: { amount: "number", by: "string", to: "string", x: "number", y: "number" },
+  },
   swing: {
     required: { ...POINT, ang: "number", kind: "string" },
   },

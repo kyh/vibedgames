@@ -32,6 +32,7 @@ import type { SpikeKind } from "./fx-spikes.ts";
 import { PillarPool } from "./fx-pillar.ts";
 import { TailPool } from "./fx-tail.ts";
 import { createBrewPoolMaterial } from "./fx-pool.ts";
+import { ARM_MS, THROWN_MS } from "../data/clip-timing.ts";
 import { coat, drapedDisc, groundCoat, press } from "./ground-drape.ts";
 import type { BrewPoolMaterial } from "./fx-pool.ts";
 import { ParticlePools } from "./fx-particles.ts";
@@ -290,6 +291,11 @@ const sp = (x: number, h: number, z: number) => {
   return scratch;
 };
 
+const throwAt = (age: number, leaves: number, lands: number) =>
+  Math.min(1, (age - leaves) / (lands - leaves));
+
+const tossHeight = (t: number) => 1.5 + Math.sin(t * Math.PI) * 1.4 - t * 1.4;
+
 const jawGeometry = () =>
   join([
     paint(new THREE.TorusGeometry(0.8, 0.09, 8, 26).rotateX(Math.PI / 2), 0x5e_66_78, 0x9a_a6_ba),
@@ -309,8 +315,17 @@ const jawGeometry = () =>
     }),
   ]);
 
-const BREW_FLIES_MS = 200;
-const BREW_SPREADS_MS = 180;
+const CLEAVE_RISES = 0.52;
+
+const CLEAVE_BANDS = [
+  { color: 0xdb_e8_ff, far: 0.6, wide: 0.46 },
+  { color: 0x5c_a8_ff, far: 0.92, wide: 0.42 },
+  { color: 0x2a_6c_f0, far: 1.26, wide: 0.4 },
+] as const;
+
+const BREW_LANDS_MS = 270;
+const BREW_SPREADS_MS = 170;
+const TRAP_LANDS_MS = 190;
 const STAR_GAP_MS = 220;
 const PUFF_MORE = 1.7;
 const SMALL_HEAL = 15;
@@ -543,7 +558,11 @@ export class Fx {
     this.heavyThisFrame = false;
 
     for (const e of w.fx) {
-      this.handle(e, w);
+      if (e.t === "tick") {
+        this.tickNumber(e);
+      } else {
+        this.handle(e, w);
+      }
     }
 
     w.fx.length = 0;
@@ -1422,9 +1441,10 @@ export class Fx {
       }
 
       case "E": {
-        this.castStreak(x, y, dx, dy, 0xff_80_40, 12, 8, 0.3);
-        this.flash(x + dx * 0.6, 1.3, y + dy * 0.6, 0xff_b0_60, 1);
-        this.sparks(x + dx * 0.6, 1.2, y + dy * 0.6, dx, dy, 6, 0xff_80_40);
+        this.implode(x + dx * 0.4, y + dy * 0.4, 0xff_b0_40, 1.5, 7, 0.24);
+        this.delay(ARM_MS.cinderfall / 1000 - 0.05, () => {
+          this.castStreak(x, y, dx, dy, 0xff_80_40, 12, 8, 0.3);
+        });
         break;
       }
 
@@ -1496,8 +1516,8 @@ export class Fx {
       }
 
       case "JUMP": {
-        this.implode(x, y, 0x6a_5a_9a, 1.8, 8, 0.2);
-        this.smoke(x, y, 2);
+        this.implode(x, y, 0xff_5a_78, 1.8, 8, 0.2);
+        this.poof(x, 0.4, y, 4, { color: 0xff_9a_b0, size: 1.1, speed: 2.6, to: 0xc0_10_3c });
         break;
       }
 
@@ -1648,21 +1668,7 @@ export class Fx {
       }
 
       case "knight:Q": {
-        this.slashArc(x, y, Math.atan2(dy, dx), r, 0xdb_e8_ff, {
-          dir: -1,
-          lead: 0.12,
-          life: 0.3,
-          span: 0.95,
-          tilt: 0.3,
-        });
-        this.sparks(x + dx, 1.2, y + dy, dx, dy, 12, 0xea_f2_ff);
-        this.poof(x + dx * r * 0.7, 0.6, y + dy * r * 0.7, 8, { size: 1.5, speed: 4 });
-        this.star(x + dx * r * 0.6, 1.1, y + dy * r * 0.6, 1.7, 0x8f_d0_ff, { spikes: 9 });
-
-        if (this.within(x, y, 12)) {
-          this.view.addTrauma(0.08);
-        }
-
+        this.cleave(x, y, dx, dy, r);
         break;
       }
 
@@ -1720,6 +1726,47 @@ export class Fx {
       default: {
         this.impactRing(x, y, 0x9f_d0_ff, Math.max(1.2, r * 0.6));
       }
+    }
+  }
+
+  private cleave(x: number, y: number, dx: number, dy: number, r: number) {
+    const ang = Math.atan2(dy, dx);
+
+    for (const [i, { color, far, wide }] of CLEAVE_BANDS.entries()) {
+      this.delay(i * 0.025, () => {
+        this.slashArc(x, y, ang, r * far, color, {
+          dir: i === 1 ? 1 : -1,
+          height: 0.45,
+          lead: 0.16,
+          life: 0.36 + i * 0.05,
+          pitch: CLEAVE_RISES,
+          span: 0.9,
+          tilt: 0,
+          wide,
+        });
+      });
+    }
+
+    for (let i = 0; i < 6; i += 1) {
+      const a = ang + (i - 2.5) * 0.27;
+      this.spikes.ring(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.01, 1, 0xff_ff_ff, {
+        aim: a,
+        exitMs: 300,
+        h: 0.95,
+        holdMs: 420,
+        jitter: 0.3,
+        kind: "slab",
+        riseMs: 60,
+        tiltOut: 0.65,
+        w: 0.95,
+      });
+      this.poof(x + Math.cos(a) * r, 0.3, y + Math.sin(a) * r, 2, { size: 1.3, speed: 3.4 });
+    }
+
+    this.sparks(x + dx, 1.2, y + dy, dx, dy, 12, 0xbf_e0_ff);
+
+    if (this.within(x, y, 12)) {
+      this.view.addTrauma(0.1);
     }
   }
 
@@ -1877,7 +1924,7 @@ export class Fx {
 
       case "R": {
         const ang = Math.atan2(dy, dx);
-        const cut = { height: 0.95, life: 0.46, span: 1.05 } as const;
+        const cut = { height: 1.7, life: 0.46, span: 1.05 } as const;
         this.slashArc(x, y, ang, 4.4, 0xff_30_60, { ...cut, dir: -1, lead: 0.14, tilt: 0.8 });
         this.delay(0.05, () => {
           this.slashArc(x, y, ang, 4.4, 0xc0_10_3c, { ...cut, dir: 1, lead: 0.14, tilt: -0.5 });
@@ -2006,7 +2053,7 @@ export class Fx {
         this.slashArc(x, y, ang, 1.9, 0xff_5a_78, { life: 0.24, span: 0.55, tilt: 0.5 });
         this.slashArc(x, y, ang, 1.9, 0xff_30_60, { dir: -1, life: 0.24, span: 0.55, tilt: -0.5 });
         this.impactRing(x, y, 0xff_30_60, r);
-        this.smoke(x, y, 2);
+        this.poof(x, 0.4, y, 5, { color: 0xff_9a_b0, size: 1.2, speed: 3, to: 0xc0_10_3c });
 
         if (this.within(x, y, 10)) {
           this.bumpFreeze(35);
@@ -2100,7 +2147,7 @@ export class Fx {
       }
 
       case "trap": {
-        this.ownTrap(g, now);
+        this.ownTrap(g, st, now);
         break;
       }
 
@@ -2300,12 +2347,12 @@ export class Fx {
     const brewPool = this.brewPools.get(g.id);
 
     if (brewPool) {
-      const spread = Math.min(1, Math.max(0, now - st.bornAt - BREW_FLIES_MS) / BREW_SPREADS_MS);
+      const spread = Math.min(1, Math.max(0, now - st.bornAt - BREW_LANDS_MS) / BREW_SPREADS_MS);
       brewPool.sync(1 - (1 - spread) ** 3, 1);
     }
 
-    if (now - st.bornAt < BREW_FLIES_MS) {
-      this.brewInFlight(g, (now - st.bornAt) / BREW_FLIES_MS);
+    if (now - st.bornAt < BREW_LANDS_MS) {
+      this.brewInFlight(g, throwAt(now - st.bornAt, THROWN_MS.brew, BREW_LANDS_MS));
 
       return;
     }
@@ -2337,15 +2384,11 @@ export class Fx {
   private brewInFlight(g: GroundEffect, t: number) {
     const from = this.castLines.get(g.ownerId);
 
-    if (!from) {
+    if (!from || t < 0) {
       return;
     }
 
-    const o = sp(
-      from.x + (g.x - from.x) * t,
-      1.5 + Math.sin(t * Math.PI) * 1.5 - t * 1.1,
-      from.y + (g.y - from.y) * t,
-    );
+    const o = sp(from.x + (g.x - from.x) * t, tossHeight(t), from.y + (g.y - from.y) * t);
 
     o.color = 0xb4_f0_5c;
     o.to = 0x5a_b8_34;
@@ -2354,7 +2397,24 @@ export class Fx {
     this.pools.spawn("puff", o);
   }
 
+  private cinderGathers(g: GroundEffect, st: ZoneAnim, now: number, r: number) {
+    if (now < st.next) {
+      return;
+    }
+
+    st.next = now + 110;
+    const t = (now - st.bornAt) / ARM_MS.cinderfall;
+    this.implode(g.x, g.y, 0xff_b0_40, r * 0.9, 4, 0.24);
+    this.blaze(g.x, g.y, r * 0.8, 3, 0.35 + t * 0.35, 160);
+  }
+
   private cinderfallAmbient(g: GroundEffect, st: ZoneAnim, now: number, r: number) {
+    if (now - st.bornAt < ARM_MS.cinderfall) {
+      this.cinderGathers(g, st, now, r);
+
+      return;
+    }
+
     if (st.born) {
       st.born = false;
       this.star(g.x, 0.8, g.y, 2.6, 0xff_7a_2c, { life: 0.24, spikes: 11 });
@@ -2383,8 +2443,10 @@ export class Fx {
     this.pools.spawn("bit", o);
   }
 
-  private ownTrap(g: GroundEffect, now: number) {
-    if (g.team !== this.localTeam) {
+  private ownTrap(g: GroundEffect, st: ZoneAnim, now: number) {
+    const t = throwAt(now - st.bornAt, THROWN_MS.trap, TRAP_LANDS_MS);
+
+    if (g.team !== this.localTeam || t < 0) {
       return;
     }
 
@@ -2392,10 +2454,28 @@ export class Fx {
       const jaw = new THREE.Mesh(this.jawGeo, this.jawMat);
       jaw.castShadow = true;
 
-      return { obj: jaw, ownMat: null };
+      return {
+        leave: (gone: number) => {
+          jaw.position.set(g.x, surfaceHeight(g.x, g.y) + 0.08, g.y);
+          jaw.scale.setScalar(Math.max(0.01, 1 - gone));
+        },
+        obj: jaw,
+        ownMat: null,
+      };
     });
 
     piece.seenAt = now;
+    const from = this.castLines.get(g.ownerId);
+
+    if (t < 1 && from) {
+      const x = from.x + (g.x - from.x) * t;
+      const y = from.y + (g.y - from.y) * t;
+      piece.obj.position.set(x, surfaceHeight(x, y) + tossHeight(t), y);
+      piece.obj.rotation.y = t * 7;
+
+      return;
+    }
+
     piece.obj.position.set(g.x, surfaceHeight(g.x, g.y) + 0.08, g.y);
   }
 
@@ -2900,6 +2980,7 @@ export class Fx {
     color: number,
     opts: {
       tilt?: number;
+      pitch?: number;
       span?: number;
       life?: number;
       height?: number;
@@ -2915,7 +2996,9 @@ export class Fx {
     }
 
     const { tilt = 0.5, span = 1.05, life = 0.26, height = 1.15, dir = 1 } = opts;
-    const { wide = 0.4, lead = 0 } = opts;
+    const { wide = 0.4, lead = 0, pitch = 0 } = opts;
+    const drop = Math.min(0.9, (height - 0.15) / (reach * Math.sin(Math.min(span, Math.PI / 2))));
+    const lean = Math.sign(tilt) * Math.min(Math.abs(tilt), Math.asin(Math.max(0.05, drop)));
     s.maxLife = life;
     s.life = life * (1 - lead);
     uniformColor(s.mat, "uColor").setHex(color);
@@ -2925,8 +3008,8 @@ export class Fx {
     uniform(s.mat, "uSeed").value = Math.random() * 20;
     uniform(s.mat, "uDir").value = dir;
     s.pivot.position.set(x, surfaceHeight(x, y) + height, y);
-    s.pivot.rotation.set(0, -facing, 0);
-    s.mesh.rotation.set(-Math.PI / 2 + tilt, 0, 0);
+    s.pivot.rotation.set(0, -facing, pitch);
+    s.mesh.rotation.set(-Math.PI / 2 + lean, 0, 0);
     s.pivot.scale.setScalar(reach);
     s.pivot.visible = true;
   }
@@ -2942,13 +3025,22 @@ export class Fx {
   }
 
   /** The crescent a basic swing cuts, laid on the arc its clip strikes along. */
-  swipe(u: { x: number; y: number; facing: number; radius: number }, clip: string, color: number) {
+  swipe(
+    u: { x: number; y: number; facing: number; radius: number },
+    clip: string,
+    color: number,
+    up: number,
+  ) {
     if (clip.endsWith("_Spin")) {
       return;
     }
 
     const cut = SWIPES.find(([name]) => clip.includes(name))?.[1] ?? SWIPE_FLAT;
-    this.slashArc(u.x, u.y, u.facing, u.radius + 2.5, color, { height: 1.3, life: 0.24, ...cut });
+    this.slashArc(u.x, u.y, u.facing, u.radius + 2.5, color, {
+      height: 1.3 + up,
+      life: 0.24,
+      ...cut,
+    });
   }
 
   private stepSlashes(dt: number, real: number) {
@@ -3090,6 +3182,23 @@ export class Fx {
     } else if (e.to === this.localId) {
       this.numbers.add(e.amount, e.x, e.y, "incoming", this.nowMs, e.to);
     }
+  }
+
+  private tickNumber(e: FxOf<"tick">) {
+    if (e.amount < 1) {
+      return;
+    }
+
+    if (e.by === this.localId) {
+      this.numbers.add(e.amount, e.x, e.y, "mine", this.nowMs, e.to);
+    } else if (e.to === this.localId) {
+      this.numbers.add(e.amount, e.x, e.y, "incoming", this.nowMs, e.to);
+    }
+  }
+
+  /** A cast was stunned out of its wind-up: what it had raised sinks back. */
+  castBroken(x: number, y: number) {
+    this.spikes.settle(x, y, 3.4);
   }
 
   /** Drop every floating number and reset the combo. For a hard cut in the

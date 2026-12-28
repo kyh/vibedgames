@@ -158,6 +158,8 @@ export interface SpikeOpts {
   exitMs?: number;
   tiltOut?: number;
   jitter?: number;
+  /** Lean this way instead of out from the ring's centre. */
+  aim?: number;
 }
 
 interface Spike {
@@ -230,6 +232,11 @@ export class SpikePool {
     return { cap: this.caps, flame: this.flames, slab: this.slabs, vine: this.vines }[kind];
   }
 
+  /** Send whatever stands within `r` back into the ground. */
+  settle(x: number, z: number, r: number) {
+    this.yieldTo(x, z, r);
+  }
+
   private yieldTo(x: number, z: number, r: number) {
     for (const s of this.active) {
       const standing = s.rise + s.hold;
@@ -245,7 +252,7 @@ export class SpikePool {
   ring(x: number, z: number, r: number, n: number, color: number, opts: SpikeOpts = {}) {
     for (let i = 0; i < n; i += 1) {
       const a = (i / n) * Math.PI * 2 + Math.random() * 0.25;
-      this.one(x + Math.cos(a) * r, z + Math.sin(a) * r, a, color, opts);
+      this.one(x + Math.cos(a) * r, z + Math.sin(a) * r, opts.aim ?? a, color, opts);
     }
   }
 

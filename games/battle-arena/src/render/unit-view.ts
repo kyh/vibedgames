@@ -3,13 +3,15 @@ import { CHAMP_BY_ID } from "../data/champions.ts";
 import {
   ABILITY_CLIPS,
   TWO_H_SPEED,
-  castBlowMs,
-  castPace,
+  castBlowAt,
   castStrikeMs,
   clipSpeed,
   strikeMs,
   swingClip,
+  swingFor,
+  swingTime,
 } from "../data/clip-timing.ts";
+import type { Swing } from "../data/clip-timing.ts";
 import { JUMP_MS } from "../data/config.ts";
 import { Hop } from "./hop.ts";
 import type { DamageType } from "../data/config.ts";
@@ -27,7 +29,7 @@ import type { BodyPaint } from "./body-paint.ts";
 import { StatusFx } from "./status-fx.ts";
 import type { PlateAnchor } from "./hud-readability.ts";
 import { LOCAL_COLOR } from "./palette.ts";
-import { AnimationEvents, animationWindow } from "./animation-events.ts";
+import { AnimationEvents } from "./animation-events.ts";
 import type { AnimationEvent } from "./animation-events.ts";
 import { cloneMats, disposeMat } from "./instance-mats.ts";
 
@@ -201,6 +203,7 @@ const leanFor = (now: number, from: number, hit: number) => {
 };
 
 const HOLD_LINE_MS = 120;
+const SIM_STEP_MS = 34;
 const SLAMS = new Set(["blackknight:R", "knight:W"]);
 
 const landsAt = (u: Unit) => {
@@ -231,6 +234,9 @@ export class UnitView {
   readonly group = new THREE.Group();
   private heading = 0;
   private castLands = 0;
+  private readonly hovers: boolean;
+  private swing: { age: number; at: number; clip: string; landed: boolean; swing: Swing } | null =
+    null;
   private readonly platePoint: PlateAnchor = { x: 0, y: 0, z: 0 };
   private readonly plateHeight: number;
   private readonly pose = new THREE.Group();
@@ -300,6 +306,7 @@ export class UnitView {
     this.color = color;
     this.isLocal = isLocal;
     this.isCreep = isCreep;
+    this.hovers = CHAMP_BY_ID[def.id]?.abilities.JUMP.values.air !== undefined;
     this.identity = identity;
     this.def = def;
     this.baseScale = def.scale ?? 1;
@@ -408,7 +415,8 @@ export class UnitView {
     this.updateHex(u, now);
 
     this.playEventOneShots(u, now, fx);
-    this.breakCast(u, now);
+    this.breakCast(u, now, fx);
+    this.driveSwing(now, dt);
     this.playHitFlinch(u, now, spinning, respawned || jumped);
 
     if (cheers) {
@@ -626,8 +634,6 @@ export class UnitView {
   }
 
   private playCast(u: Unit, action: AnimationEvent) {
-    const ch = this.char;
-
     const clip =
       (u.lastCastKey ? ABILITY_CLIPS.get(this.def.id)?.[u.lastCastKey] : undefined) ??
       castClip(this.def);
@@ -636,19 +642,46 @@ export class UnitView {
       return;
     }
 
-    const lands = castBlowMs(this.def.id, u.lastCastKey, action.at, u.dashUntil);
-    const { skip, speed } = castPace(clip, lands - action.at);
-    const window = animationWindow(ch.clipDuration(clip), speed, action, skip);
+    this.castLands = castBlowAt(u, this.hovers);
+    this.playSwing(clip, action, this.castLands - action.at, clipSpeed(clip));
+  }
 
-    if (window.remaining > 0) {
-      const fade = skip > 0 ? 0.03 : 0.06;
-      ch.play(clip, { fade, loop: false, offset: window.offset, timeScale: speed });
-      this.oneShotUntil = window.until;
-      this.castLands = lands;
+  private playSwing(clip: string, action: AnimationEvent, hitMs: number, rate: number) {
+    const swing = swingFor(clip, hitMs, rate);
+    const duration = this.char.clipDuration(clip);
+    const from = swingTime(swing, action.age);
+
+    if (duration <= 0 || from >= duration) {
+      return;
+    }
+
+    const ends = (swing.takes + (duration - swing.reach) / swing.after) * 1000;
+    const fade = swing.skip > 0 ? 0.03 : 0.05;
+    this.char.play(clip, { fade, loop: false, offset: from, timeScale: 0 });
+    this.oneShotUntil = action.at + Math.min(2500, Math.max(240, ends));
+    this.swing = { age: action.age, at: action.at, clip, landed: false, swing };
+  }
+
+  private driveSwing(now: number, dt: number) {
+    if (!this.swing || this.swing.landed) {
+      return;
+    }
+
+    const { at, clip, swing } = this.swing;
+    const told = now - at;
+    const takes = swing.takes * 1000;
+    const landed = told >= takes;
+    const smooth = Math.min(takes, told + SIM_STEP_MS, Math.max(told, this.swing.age + dt * 1000));
+    this.swing.age = landed ? told : smooth;
+    this.char.seek(clip, swingTime(swing, this.swing.age));
+
+    if (landed) {
+      this.swing.landed = true;
+      this.char.setTimeScale(swing.after);
     }
   }
 
-  private breakCast(u: Unit, now: number) {
+  private breakCast(u: Unit, now: number, fx: Fx | null) {
     if (now >= this.castLands || !isDisabled(u)) {
       return;
     }
@@ -656,7 +689,9 @@ export class UnitView {
     this.castLands = 0;
     this.lastFlinchAt = now;
     this.oneShotUntil = now + HIT_ANIM_MS;
+    this.swing = null;
     this.char.play("Hit_A", { fade: 0.05, loop: false });
+    fx?.castBroken(u.x, u.y);
   }
 
   private headingOf(u: Unit, now: number, fx: Fx | null) {
@@ -664,7 +699,7 @@ export class UnitView {
     const key = u.lastCastKey;
     const held = key === "DASH" || key === "JUMP" || key === "" ? undefined : fx?.castHeading(u.id);
 
-    if (!held || now < at || now > castBlowMs(this.def.id, key, at, u.dashUntil) + HOLD_LINE_MS) {
+    if (!held || now < at || now > castBlowAt(u, this.hovers) + HOLD_LINE_MS) {
       return Math.atan2(u.aimX, u.aimY);
     }
 
@@ -683,14 +718,13 @@ export class UnitView {
     const ts =
       clipDur > 0 ? Math.max(clipSpeed(clip), (clipDur * 1000) / intervalMs) : clipSpeed(clip);
 
-    const window = animationWindow(clipDur, ts, action);
+    const hitMs = strikeMs(clip, intervalMs);
 
-    if (window.remaining > 0) {
-      ch.play(clip, { fade: 0.04, loop: false, offset: window.offset, timeScale: ts });
-      this.oneShotUntil = window.until;
-      this.swipe = { at: action.at + strikeMs(clip, intervalMs) - SWIPE_LEAD_MS, clip };
+    if (action.age < clipDur * 1000) {
+      this.playSwing(clip, action, hitMs, ts);
+      this.swipe = { at: action.at + hitMs - SWIPE_LEAD_MS, clip };
       fx?.attackSound(this.def.id, u.x, u.y, this.isLocal);
-      this.coil(u, action.at, strikeMs(clip, intervalMs), fx);
+      this.coil(u, action.at, hitMs, fx);
     }
   }
 
@@ -924,7 +958,8 @@ export class UnitView {
     this.swipe = null;
 
     if (now - at < 160 && !this.hexShown && this.def.attackType === "melee" && !this.isGolem()) {
-      fx?.swipe(u, clip, SWIPE_COLOR.get(this.def.id) ?? CREEP_SWIPE_COLOR);
+      const up = this.group.position.y - this.groundY;
+      fx?.swipe(u, clip, SWIPE_COLOR.get(this.def.id) ?? CREEP_SWIPE_COLOR, up);
     }
   }
 

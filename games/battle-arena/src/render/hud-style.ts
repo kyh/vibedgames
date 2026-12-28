@@ -219,6 +219,10 @@ body.ba-touch-on .ba-item-chip{width:28px;height:28px;border-width:2px;border-ra
    coarse pointer, so the kill feed starts below it */
 body.ba-touch-on #ba-feed{top:calc(76px + env(safe-area-inset-top))}
 /* phone compaction — narrow (portrait) OR short (landscape) viewports */
+@media (min-width:721px) and (min-height:501px){
+body.ba-touch-on #ba-minimap{left:calc(16px + env(safe-area-inset-left));right:auto;top:calc(222px + env(safe-area-inset-top));bottom:auto;width:140px;height:124px}
+body.ba-touch-on #ba-hint{top:calc(142px + env(safe-area-inset-top))}
+}
 @media (max-width:720px),(max-height:500px){
 #ba-board{display:none}
 /* the tapped-timer scoreboard drops below #ba-top instead of over it — the

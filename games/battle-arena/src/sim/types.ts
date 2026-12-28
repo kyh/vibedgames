@@ -261,6 +261,14 @@ export type FxEvent =
       crit?: boolean;
     }
   | {
+      t: "tick";
+      x: number;
+      y: number;
+      by: string;
+      to: string;
+      amount: number;
+    }
+  | {
       t: "swing";
       x: number;
       y: number;

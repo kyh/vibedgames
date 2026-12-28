@@ -379,7 +379,7 @@ const scanProjectileHits = (w: World, p: Projectile) => {
       continue;
     }
 
-    if (u.team === p.team || u.id === p.ownerId) {
+    if (u.id === p.ownerId || (u.team === p.team && u.kind !== "prop")) {
       continue;
     }
 
@@ -395,9 +395,15 @@ const scanProjectileHits = (w: World, p: Projectile) => {
     const overlap = (u.x - p.x) ** 2 + (u.y - p.y) ** 2 <= reach * reach;
 
     if (overlap && exposed(p.x, p.y, u)) {
+      if (u.team === p.team) {
+        w.fx.push({ kind: p.kind, t: "fizzle", x: p.x, y: p.y });
+
+        return true;
+      }
+
       onProjectileHit(w, p, u);
 
-      if (!p.pierce) {
+      if (!p.pierce || u.kind === "prop") {
         return true;
       }
 

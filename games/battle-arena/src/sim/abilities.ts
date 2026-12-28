@@ -1,6 +1,6 @@
 import { CHAMP_BY_ID, valAt } from "../data/champions.ts";
 import type { AbilityDef } from "../data/champions.ts";
-import { ARM_MS, castStrikeMs } from "../data/clip-timing.ts";
+import { ARM_MS, HOVER_FIRES, castStrikeMs } from "../data/clip-timing.ts";
 import { HOP_HEIGHT } from "../data/config.ts";
 import { ITEM_BY_ID } from "../data/items.ts";
 import { angleDelta, angleOf, dist, norm } from "./math.ts";
@@ -408,7 +408,7 @@ const dispatchMage = (
         dtype: "magic",
         effect: "cinderfall",
         enemyDps: v("dps"),
-        nextTick: w.now + 500,
+        nextTick: w.now + ARM_MS.cinderfall,
         ownerId: c.id,
         radius: v("radius"),
         slowPct: v("slow"),
@@ -797,7 +797,7 @@ const dispatch = (
     if (def.values.air) {
       const airMs = castMotion(w, c, def, key, dir);
       addStatus(c, { id: "jump", kind: "untargetable", until: w.now + v("iframe") * 1000 });
-      scheduleStrike(w, c, key, airMs * 0.45, dir, { x: c.x, y: c.y });
+      scheduleStrike(w, c, key, airMs * HOVER_FIRES, dir, { x: c.x, y: c.y });
 
       return true;
     }
@@ -1385,9 +1385,11 @@ const tickZone = (w: World, g: GroundEffect) => {
         continue;
       }
 
+      const before = t.hp;
       dealDamage(w, owner, t, g.enemyDps * (g.tickInterval / 1000), g.dtype ?? "physical", {
         silentFx: true,
       });
+      w.fx.push({ amount: before - t.hp, by: g.ownerId, t: "tick", to: t.id, x: t.x, y: t.y });
 
       if (g.slowPct !== undefined && g.slowPct !== 0 && t.alive) {
         addStatus(t, { id: g.effect, kind: "slow", pct: g.slowPct, until: w.now + 600 });
