@@ -156,7 +156,7 @@ void main(){
    if(hero==0)col=mix(col,vec3(.015,.135,.175),smoothstep(.08,.116,x)*smoothstep(.13,.44,col.b)*smoothstep(-.096,-.063,y)*(1.-smoothstep(-.05,-.024,y)));
    if(hero==0 && x>.086 && z<.085 && y>-.01)col=mix(col,lock,smoothstep(.086,.112,x));
  }
- if(hero==4||hero==3){
+ if((hero==4||hero==3)&&y>-.18){
    float bleed=smoothstep(.54,.78,min(col.r,min(col.g,col.b)));
    col=mix(col,lock,bleed*smoothstep(-.084,-.058,y)*fall*smoothstep(.045,.061,x));
    if(hero==4){
@@ -166,7 +166,7 @@ void main(){
       float templeMask=smoothstep(.032,.058,x)*(1.-smoothstep(.068,.081,z))*zone;
       col=mix(col,sideColor,templeMask);
       col=mix(col,lock,curl*taper*smoothstep(.075,.087,z));
-      if(y<.018 && x>.066 && z>.062)col=mix(col,lock,smoothstep(.018,.058,.04-y)*smoothstep(.062,.088,z));
+      if(y<.018 && x>.066 && z>.062)col=mix(col,lock,taper*smoothstep(.018,.058,.04-y)*smoothstep(.062,.088,z));
    }
  }
  if(hero==4||hero==1){
@@ -184,9 +184,15 @@ void main(){
    float bob=smoothstep(.056,.074,x+.14*y)*(1.-smoothstep(.018,.071,y))*smoothstep(-.094,-.054,y);
    col=mix(col,lock,bob);
  }
- if(hero==2 && z<-.1){
-   float spill=smoothstep(.35,.67,col.r)*smoothstep(-.26,-.17,y)*(1.-smoothstep(-.12,-.067,y));
-   col=mix(col,col*vec3(.55,.72,1.),spill*(1.-smoothstep(-.142,-.1,z)));
+ if(hero==2 && z<-.067 && rest.y>1.09 && rest.y<1.54){
+   float axis=min(.215,.04+.86*(1.53-rest.y));
+   float lateral=rest.x-axis;
+   float braid=1.-smoothstep(.042,.064,abs(lateral));
+   braid*=smoothstep(1.09,1.14,rest.y)*(1.-smoothstep(1.5,1.54,rest.y));
+   braid*=smoothstep(-.15,-.117,z)*(1.-smoothstep(-.097,-.067,z));
+   float weave=cos(136.*y+abs(lateral)*73.);
+   vec3 dye=mix(shade,strand,.28+.67*smoothstep(-.8,-.28,weave));
+   col=mix(col,dye,braid);
  }
  if(hero==3&&rest.x>.12&&z<.025&&y<.04&&y>-.11)col=mix(col,vec3(.86,.37,.018),.72*smoothstep(.12,.15,rest.x));
  if(hero==3 && rest.x>.153 && y<.055 && y>-.11)col=mix(col,vec3(.95,.4,.012),smoothstep(.153,.181,rest.x)*.82);
