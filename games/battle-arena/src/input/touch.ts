@@ -62,7 +62,7 @@ const injectTouchStyle = () => {
 .ba-tbtn{position:relative;width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--ba-bark);border:3px solid #fff;box-shadow:0 4px 0 var(--ba-bark-deep);color:#fff;overflow:hidden;background-size:cover;background-position:center;touch-action:none}
 .ba-tbtn.press{transform:translateY(3px) scale(.95);filter:brightness(1.35);box-shadow:none}
 .ba-tbtn .ba-tl{font:400 19px var(--ba-display);pointer-events:none}
-.ba-tbtn .ba-tl.word{position:absolute;left:0;right:0;bottom:0;text-align:center;font:900 11px/16px var(--ba-body);padding-bottom:3px;background:rgba(53,32,15,.86)}
+.ba-tbtn .ba-tl.word{position:absolute;left:0;right:0;bottom:0;text-align:center;font:900 11px/16px var(--ba-body);padding-bottom:3px;background:rgba(53,32,15,.86);color:#fff;filter:none;opacity:1}
 .ba-tbtn[hidden]{display:none}
 .ba-tbtn.blocked{filter:saturate(.35)}.ba-tbtn.queued{border-color:var(--ba-gold)}.ba-tstate{position:absolute;left:0;right:0;top:17px;text-align:center;font:900 10px var(--ba-body);background:rgba(53,32,15,.85);color:#fff;pointer-events:none}.ba-tstate:empty{display:none}
 .ba-tcd{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(40,22,10,.74) calc(var(--cd,0)*1%),transparent 0);pointer-events:none}

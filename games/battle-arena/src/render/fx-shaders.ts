@@ -81,7 +81,7 @@ export const makeSlashMaterial = () =>
         float along = clamp((th - tail) / max(0.001, head - tail), 0.0, 1.0);
         float reach = (th + uSpan) / (2.0 * uSpan);
         float belly = pow(max(0.0, sin(clamp(reach, 0.0, 1.0) * 3.14159)), 0.6);
-        float wide = uWide * belly * smoothstep(0.0, 0.5, along) * (1.0 - 0.4 * uT);
+        float wide = uWide * belly * smoothstep(0.0, 0.5, along) * sqrt(smoothstep(1.0, 0.8, along)) * (1.0 - 0.4 * uT);
         float aa = fwidth(r) * 1.3;
         float outer = 0.97;
         float body = smoothstep(outer - wide - aa, outer - wide, r) * (1.0 - smoothstep(outer - aa, outer, r));
@@ -229,20 +229,24 @@ export const makeCrackMaterial = () => {
 
 /** Two solid blades of wind chasing each other round a disc. `show` thins them
  *  from full (1) to nothing (0). */
-export const makeWhirlMaterial = (color: number, turn: number) => {
+export const makeWhirlMaterial = (color: number, turn: number, ways: number[]) => {
   const show = { value: 1 };
+  const at = { value: new THREE.Vector3() };
 
   const mat = new THREE.ShaderMaterial({
     depthWrite: false,
     fragmentShader: `
-      uniform float uTime; uniform vec3 uColor; uniform float uTurn; uniform float uShow;
-      varying vec2 vUv;
+      uniform float uTime; uniform vec3 uColor; uniform float uTurn; uniform float uShow; uniform vec3 uAt;
+      varying vec2 vUv; varying vec3 vWorld;
+      ${WAYS_GLSL}
       void main(){
         vec2 p = vUv * 2.0 - 1.0;
         float r = length(p);
+        vec2 out2 = (vWorld.xz - uAt.xy) / uAt.z;
+        if (length(out2) > wayAlong(out2)) discard;
         float turn = fract((atan(p.y, p.x) / 6.28318 + uTime * 2.1 + uTurn) * 2.0);
         float lap = clamp((turn - 0.34) / 0.66, 0.0, 1.0);
-        float wide = 0.23 * uShow * pow(lap, 0.8) * smoothstep(1.0, 0.9, lap);
+        float wide = 0.29 * uShow * pow(lap, 0.8) * sqrt(smoothstep(1.0, 0.74, lap));
         float outer = 0.98 - 0.1 * (1.0 - lap);
         float aa = fwidth(r) * 1.3;
         float body = smoothstep(outer - wide - aa, outer - wide, r) * (1.0 - smoothstep(outer - aa, outer, r));
@@ -257,13 +261,21 @@ export const makeWhirlMaterial = (color: number, turn: number) => {
     uniforms: {
       uColor: { value: new THREE.Color(color) },
       uShow: show,
+      uAt: at,
       uTime: CLOCK,
       uTurn: { value: turn },
+      uWays: { value: ways },
     },
-    vertexShader: FLAT_VERT,
+    vertexShader: FLAT_VERT.replace(
+      "varying vec2 vUv;",
+      "varying vec2 vUv; varying vec3 vWorld;",
+    ).replace("vUv = uv;", "vUv = uv; vWorld = (modelMatrix * vec4(position, 1.0)).xyz;"),
   });
 
   return Object.assign(mat, {
+    at: (x: number, y: number, reach: number) => {
+      at.value.set(x, y, reach);
+    },
     show: (amount: number) => {
       show.value = Math.max(0, amount);
     },

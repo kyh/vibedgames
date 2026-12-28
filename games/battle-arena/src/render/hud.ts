@@ -273,9 +273,9 @@ const hpTier: (frac: number) => "hi" | "mid" | "low" = (frac) => {
 };
 
 const HELD_WORDS = [
-  ["hex", "HEXED"],
   ["stun", "STUNNED"],
   ["silence", "SILENCED"],
+  ["hex", "HEXED"],
   ["root", "ROOTED"],
 ] as const;
 

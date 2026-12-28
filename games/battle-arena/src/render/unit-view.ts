@@ -685,6 +685,8 @@ export class UnitView {
     this.blow = null;
     this.castLands = 0;
     this.oneShotUntil = 0;
+    this.statusFx?.dispose();
+    this.statusFx = null;
     this.jumpPhase = "";
   }
 

@@ -191,6 +191,7 @@ const CORE_BALLS = 3;
 const SWIPE_FLAT = { dir: -1, span: 1.3, tilt: 0.22 } as const;
 
 const SWIPES = [
+  ["1H_Attack_Chop", { dir: -1, pitch: 0.28, span: 0.78, tilt: 1.3, wide: 0.42 }],
   ["Chop", { dir: -1, span: 1.15, tilt: 0.6 }],
   ["Diagonal", { dir: -1, span: 1.25, tilt: 0.42 }],
   ["Stab", { dir: -1, span: 0.4, tilt: 0.5 }],
@@ -212,6 +213,8 @@ const NEWBORN = 0.05;
 const CRACK_OPENS = 0.1;
 const DOME_SWELLS = 0.16;
 const WHIRL_OPENS = 240;
+const WHIRL_LOOKS = 0.15;
+const LENS_ROOM = 9;
 const SLASH_CUT = 0.34;
 
 interface Ring {
@@ -300,6 +303,8 @@ const RAMP_RISE = 1.4;
 const RUPTURE_LONG = 6.2;
 const STREAK_FLIES = 0.26;
 const IN_THE_AIR = 0.45;
+
+const BEHIND_THEM = -1.1;
 
 const tossHeight = (t: number) => 1.5 + Math.sin(t * Math.PI) * 1.4 - t * 1.4;
 
@@ -988,6 +993,7 @@ export class Fx {
     const big = e.kind === "meteor";
     this.star(e.x, 1, e.y, Math.max(2.6, e.radius * 1.2), color, {
       life: big ? 0.3 : 0.22,
+      pull: BEHIND_THEM,
       spikes: 13,
     });
     this.burst(e.x, 0.8, e.y, big ? 20 : 12, color, big ? 9 : 7, 0.5, "major");
@@ -1659,14 +1665,14 @@ export class Fx {
 
     switch (tag) {
       case "spin": {
-        this.wave(x, y, r, 9, CLOUD);
-        this.slashArc(x, y, Math.atan2(dy, dx), r * 1.2, 0xbf_e0_ff, {
-          height: 1,
-          life: 0.34,
-          span: 3.1,
+        this.slashArc(x, y, Math.atan2(dy, dx), r * 0.86, 0xbf_e0_ff, {
+          height: 0.7,
+          lead: 0.18,
+          life: 0.3,
+          span: 2.5,
           tilt: 0,
+          wide: 0.17,
         });
-        this.burst(x, 1.1, y, 12, 0xbf_e0_ff, 7, 0.3);
         this.dust(x, y, 5);
 
         if (this.within(x, y, 12)) {
@@ -1863,6 +1869,11 @@ export class Fx {
     }
   }
 
+  /** Far enough from the eye to be drawn without filling the picture. */
+  offLens(at: THREE.Vector3) {
+    return this.view.camera.position.distanceTo(at) > LENS_ROOM;
+  }
+
   /** The ring a golem's raised arms are about to come down on. */
   golemWarns(u: { id: string; x: number; y: number; facing: number }, fill: number) {
     this.telegraphs.threat(
@@ -1978,7 +1989,7 @@ export class Fx {
         this.delay(0.05, () => {
           this.slashArc(x, y, ang, 4.4, 0xc0_10_3c, { ...cut, dir: 1, lead: 0.14, tilt: -0.5 });
         });
-        this.star(x, 1.3, y, 4, 0xe0_18_48, { life: 0.3, pull: -1.1, spikes: 13 });
+        this.star(x, 1.3, y, 4, 0xe0_18_48, { life: 0.3, pull: BEHIND_THEM, spikes: 13 });
         this.chunks.burst(x, y, 18, 0xf0_20_50, 11);
         this.wave(x, y, 3.4, 12, 0xff_9a_b0, 0xc0_10_3c);
         this.shockwave(x, y, 0xff_30_60, 4.6, 0.46);
@@ -2239,7 +2250,9 @@ export class Fx {
 
   private whirlwindAmbient(g: GroundEffect, st: ZoneAnim, now: number, r: number) {
     const v = this.zonePiece(g.id, () => {
-      const mat = makeWhirlMaterial(0x7a_c4_ff, 0);
+      const ways = openWays();
+      const mat = makeWhirlMaterial(0x7a_c4_ff, 0, ways);
+      const from = { x: Infinity, y: Infinity };
       const obj = new THREE.Group();
 
       for (const [size, lift, tilt] of [
@@ -2261,7 +2274,18 @@ export class Fx {
         },
         obj,
         ownMat: mat,
-        show: mat.show,
+        show: (amount: number) => {
+          mat.show(amount);
+          const { x, z } = obj.position;
+
+          if (Math.hypot(x - from.x, z - from.y) > WHIRL_LOOKS) {
+            from.x = x;
+            from.y = z;
+            showWays(ways, r, waysFrom(x, z, r));
+          }
+
+          mat.at(x, z, r);
+        },
       };
     });
 
@@ -3069,7 +3093,8 @@ export class Fx {
     const { wide = 0.4, lead = 0, pitch = 0 } = opts;
     const open = bladeWay(x, y, Math.cos(facing), Math.sin(facing), wanted);
     const reach = open < wanted ? Math.min(wanted, Math.max(1.6, open + 0.5)) : wanted;
-    const drop = Math.min(0.9, (height - 0.15) / (reach * Math.sin(Math.min(span, Math.PI / 2))));
+    const lowest = Math.max(0.1, Math.min(span, Math.PI / 2) - pitch);
+    const drop = Math.min(0.96, (height - 0.15) / (reach * Math.sin(lowest)));
     const lean = Math.sign(tilt) * Math.min(Math.abs(tilt), Math.asin(Math.max(0.05, drop)));
     const ahead = surfaceHeight(x + Math.cos(facing) * reach, y + Math.sin(facing) * reach);
     const rise = ahead - surfaceHeight(x, y);

@@ -568,6 +568,7 @@ export class WorldView {
     const from = terrainHeight(c.fromX, c.fromY) + BOSS_HEIGHT;
     const height = 0.5 + from + (surfaceHeight(c.x, c.y) - from) * t + Math.sin(t * Math.PI) * 6;
     mesh.position.set(x, height, z);
+    mesh.visible = this.fx?.offLens(mesh.position) !== false;
     this.flyingCoins.add(c.id);
 
     if (!this.fx) {
@@ -575,10 +576,15 @@ export class WorldView {
     }
 
     this.fx.telegraphs.mark(`coin:${c.id}`, c.x, c.y, 1.2, 0xff_d2_4a, Math.min(1, Math.max(0, t)));
-    this.fx.tails.follow(c.id, x, height, z, COIN_TAIL);
+
+    if (mesh.visible) {
+      this.fx.tails.follow(c.id, x, height, z, COIN_TAIL);
+    }
   }
 
   private groundCoin(c: Coin, mesh: THREE.Object3D, now: number) {
+    mesh.visible = true;
+
     if (this.flyingCoins.has(c.id)) {
       this.flyingCoins.delete(c.id);
       this.fx?.impactRing(c.x, c.y, 0xff_d2_4a, 1.2);
