@@ -24,8 +24,12 @@ const Capture = ({ root, lab, live }: { root: ShadowRoot; lab: Lab; live: boolea
 
   const task = (label: string, run: () => Promise<void>, disabled = false) => (
     <Button
-      disabled={disabled}
+      disabled={disabled || lab.busy()}
       onClick={() => {
+        if (lab.busy()) {
+          return;
+        }
+
         setMessage("Capturing…");
 
         const execute = async () => {
@@ -245,10 +249,11 @@ const Playback = ({
         </Button>
         <Button
           className="hide-bar"
+          ref={bar.hideButton}
           title="Hide playback"
           aria-label="Hide playback"
           onClick={() => {
-            layout.show("bottom", false);
+            bar.handleToggle();
           }}
         >
           <Icon path="M5 9l7 7 7-7" />
@@ -262,9 +267,8 @@ const Playback = ({
         title="Open playback"
         aria-label="Open playback"
         hidden={layout.visible.bottom}
-        onClick={() => {
-          layout.show("bottom", true);
-        }}
+        ref={bar.showButton}
+        onClick={bar.handleToggle}
       >
         <Icon path="M5 15l7-7 7 7" />
       </Button>
@@ -372,7 +376,12 @@ const Viewer = ({ root, adapter, lab, reset, clock, trail, setTrail, info }: Pro
               </Button>
             ))}
           </Group>
-          {!live && <Diagnostics key={`${character.id}:${clip.id}`} lab={lab} />}
+          {!live && (
+            <Diagnostics
+              key={JSON.stringify([character.id, clip.id, lab.state().parameters])}
+              lab={lab}
+            />
+          )}
           <Button
             className="reset"
             onClick={() => {
@@ -418,6 +427,7 @@ export const renderViewer = (root: ShadowRoot, adapter: Adapter, lab: Lab, reset
   let snapshot = "";
 
   const refresh = () => {
+    container.inert = lab.busy();
     const { clip } = lab.current();
     const s = lab.state();
 
@@ -431,6 +441,7 @@ export const renderViewer = (root: ShadowRoot, adapter: Adapter, lab: Lab, reset
     const info = [clip.detail, adapter.info?.()].filter(Boolean).join("\n");
 
     const next = JSON.stringify([
+      lab.busy(),
       s.character,
       s.clip,
       s.loop,

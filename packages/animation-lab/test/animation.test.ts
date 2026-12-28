@@ -124,3 +124,122 @@ test("fixed-step replay reproduces earlier poses after a backwards seek", () => 
   assert.deepEqual(clip.seek(1), { frame: 60 });
   assert.deepEqual(clip.seek(0.5), { frame: 30 });
 });
+
+test("a missing channel cannot borrow a pass from another joint or a partial interval", () => {
+  const pose: Pose = {
+    rotations: { arm: [0, 0, 0, 1] },
+    angles: { arm: 5 },
+    points: { left: [0, 0, 0] },
+  };
+
+  const report = analyzePoses([pose, pose, {}], 1, {
+    loop: true,
+    limits: { arm: [0, 15], wrist: [0, 10] },
+    contacts: { left: [[0, 1]] },
+    feet: ["right"],
+  });
+
+  for (const [check, joint] of [
+    ["joint-snapping", "arm"],
+    ["loop-continuity", "arm"],
+    ["loop-velocity", "arm"],
+    ["joint-limits", "arm"],
+    ["joint-limits", "wrist"],
+    ["foot-sliding", "left"],
+    ["foot-sliding", "right"],
+  ]) {
+    assert.deepEqual(
+      report.filter((f) => f.check === check && f.joint === joint).map((f) => f.status),
+      ["unavailable"],
+    );
+  }
+});
+
+test("a bad stance window cannot hide measured failures or include a swing sample", () => {
+  const poses: Pose[] = [1, 0, 0, 1].map((x) => ({ points: { foot: [x, 0, 0] } }));
+
+  const stance = (stop: number) =>
+    analyzePoses(poses, 1, { contacts: { foot: [[0.1, stop]] } }).find(
+      (f) => f.check === "foot-sliding",
+    );
+
+  assert.equal(stance(0.9)?.status, "pass");
+  assert.equal(stance(Number.NaN)?.status, "unavailable");
+  const report = analyzePoses([...poses, {}], 1, { contacts: { foot: [[0, 1]] } });
+  assert.equal(report[0]?.status, "fail");
+});
+
+test("sampling freezes a reused pose before restoring playback", () => {
+  const angles = { elbow: 0 };
+
+  const clip = {
+    id: "move",
+    duration: 1,
+    profile: { limits: { elbow: [0, 90] as const } },
+    seek(t: number) {
+      angles.elbow = t * 100;
+
+      return { angles };
+    },
+  };
+
+  const lab = createController({ characters: [{ id: "hero", clips: () => [clip] }] });
+  lab.seek(0.2);
+  assert.deepEqual(
+    lab.sample(2).map((p) => p.angles?.elbow),
+    [0, 50, 100],
+  );
+  assert.equal(lab.analyze()[0]?.status, "fail");
+  assert.equal(angles.elbow, 20);
+  assert.throws(() => lab.analyze({ snapDegreesPerSecond: Number.NaN }));
+});
+
+test("a repeated Phaser texture is a hold even when its timeline index changes", () => {
+  const clip = phaserClip(
+    "hold",
+    {
+      msPerFrame: 50,
+      frames: Array.from({ length: 2 }, () => ({ duration: 0, textureFrame: "still" })),
+    },
+    () => {},
+  );
+
+  const frames = [clip.seek(0), clip.seek(0.1)];
+  assert.equal(
+    analyzePoses(frames, 0.1).find((f) => f.check === "sprite-frames")?.status,
+    "warning",
+  );
+  assert.equal(
+    analyzePoses([{}, ...frames], 0.1).find((f) => f.check === "sprite-frames")?.status,
+    "fail",
+  );
+});
+
+test("a constant angular velocity across the seam is independent of sampling rate", () => {
+  const poses: Pose[] = [0, 1, 2, 3, 4].map((i) => ({
+    rotations: { wheel: [0, 0, Math.sin((i * Math.PI) / 4), Math.cos((i * Math.PI) / 4)] },
+  }));
+
+  const seam = analyzePoses(poses, 1, { loop: true }).find((f) => f.check === "loop-velocity");
+  assert.equal(seam?.status, "pass");
+  assert.ok((seam.measured ?? 1) < 1e-6);
+});
+
+test("sweep samples each actual clip even if catalog IDs collide", () => {
+  const clips = [1, 10].map((leg) => ({
+    id: "run",
+    duration: 1,
+    profile: { limits: { leg: [0, 2] as const } },
+    seek: () => ({ angles: { leg } }),
+  }));
+
+  const lab = createController({ characters: [{ id: "hero", clips: () => clips }] });
+  const initial = lab.current().clip;
+  const results = lab.testAll();
+
+  assert.deepEqual(
+    results.map((r) => r.findings?.find((f) => f.check === "joint-limits")?.status),
+    ["pass", "fail"],
+  );
+  assert.equal(lab.current().clip, initial);
+});

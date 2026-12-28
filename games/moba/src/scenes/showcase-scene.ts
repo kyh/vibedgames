@@ -143,6 +143,9 @@ export class ShowcaseScene extends Scene {
     buildGalleryNav(this, "viewer");
     this.lab = createAnimationLab({
       title: "Eldermoor",
+      onEscape: () => {
+        this.scene.start("Menu");
+      },
       canvas: this.view.canvas,
       hideOverlays: () => {
         this.view.hideLabels();

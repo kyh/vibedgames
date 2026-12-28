@@ -22,13 +22,15 @@ Use `&ui=0` for testing, hill climbing and recording. This keeps panels, buttons
 ```sh
 vg playtest open 'http://localhost:5173/?viewer=1&ui=0'
 vg playtest wait --fn '!!window.__ANIMATION_LAB__'
-vg animation list --json
+vg animation describe --json
 vg animation inspect knight Running_A
 vg animation analyze knight Running_A --json
 vg animation capture knight Running_A --views Front,Side --output run.jpg
-vg animation baseline knight Running_A
+vg animation frame knight Running_A --at 0.18 --views Side --output contact.png
+vg animation baseline knight Running_A --views Front,Side --output best.jpg
+vg animation compare knight Running_A --views Front,Side --params '{"Travel speed multiplier":1.05}' --output trial.jpg --json
 ```
 
 Inspect the contact sheet, normal-speed playback and gameplay view. For attacks, compare anticipation, contact and recovery with the real hit event. For sprites, inspect silhouette and frame holds. Review unavailable checks explicitly. Save the best source and parameters separately from the browser's visual baseline.
 
-Change one cause at a time. Recheck foot sliding, joint snapping, joint limits and loop pose and velocity. Run `vg animation compare knight Running_A` in the same origin and browser session. Keep a candidate only when it improves the requested feel and preserves gameplay timing and mechanical correctness. Restore the previous best otherwise. Stop at the user's budget or after two attempts without improvement. Run `vg animation test --all` to check other clips. Report remaining failures, skipped live scenarios and missing measurements. Show before and after evidence.
+Change one cause at a time. Recheck foot sliding, joint snapping, joint limits and loop pose and velocity. Use parameter names and ranges from `describe`. They stay active in the viewer until changed or reloaded. Compare `trial.before.jpg` and `trial.jpg` plus both reports with identical view order, viewport, seed and origin. For a live effect use `vg animation record mage cast-R --seconds 3 --output meteor.webm` in Battle Arena. Inspect the warning, impact and decay against the gameplay background. Check whether the target and next threat stay readable. Use a seeded replay for exact frame comparisons. Keep a candidate only when it improves the requested feel and preserves gameplay timing and mechanical correctness. Restore the previous best otherwise. Stop at the user's budget or after two attempts without improvement. Run `vg animation test --all` to check other clips. Report remaining failures, skipped live scenarios and missing measurements. Show before and after evidence.

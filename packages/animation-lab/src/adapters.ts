@@ -13,6 +13,11 @@ export const spriteSheet = (
 
   const total = durationsMs.reduce((sum, n) => sum + n, 0);
   const duration = (gameMs ?? total) / 1000;
+
+  if (!(duration > 0 && Number.isFinite(duration) && Number.isFinite(total))) {
+    throw new Error("Invalid sprite duration");
+  }
+
   let offset = 0;
 
   const frames = durationsMs.map((ms) => {
@@ -43,8 +48,8 @@ export const phaserClip = (
   },
   display: (frame: string | number) => void,
   gameMs?: number,
-) =>
-  spriteSheet(
+) => {
+  const timeline = spriteSheet(
     id,
     animation.frames.map((f) => f.duration || animation.msPerFrame),
     (i) => {
@@ -56,6 +61,16 @@ export const phaserClip = (
     },
     gameMs,
   );
+
+  return {
+    ...timeline,
+    seek(seconds) {
+      const { frame } = timeline.seek(seconds);
+
+      return { frame: animation.frames[frame]?.textureFrame };
+    },
+  } satisfies Clip;
+};
 
 interface Bone {
   name: string;

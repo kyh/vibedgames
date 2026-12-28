@@ -1,7 +1,7 @@
 import { Separator } from "@base-ui/react/separator";
 import { Button } from "@base-ui/react/button";
 import { useDrag } from "@use-gesture/react";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useLayoutEffect } from "react";
 import type { ReactNode } from "react";
 import { home, layoutStore, panelVisibility, setPanel } from "./layout.ts";
 import type { Edge, Position } from "./layout.ts";
@@ -84,6 +84,24 @@ type Layout = ReturnType<typeof useLayout>;
 
 export const usePanel = (layout: Layout, edge: Edge, name: string) => {
   const ref = useRef<HTMLElement>(null);
+  const hideButton = useRef<HTMLButtonElement>(null);
+  const showButton = useRef<HTMLButtonElement>(null);
+  const transferFocus = useRef(false);
+  const visible = layout.visible[edge];
+
+  useLayoutEffect(() => {
+    if (transferFocus.current) {
+      transferFocus.current = false;
+      const target = visible ? hideButton : showButton;
+      target.current?.focus({ preventScroll: true });
+    }
+  }, [visible]);
+
+  const handleToggle = () => {
+    transferFocus.current = true;
+    layout.show(edge, !visible);
+  };
+
   const pos = layout.positions[edge];
   const bottom = edge === "bottom";
   const min = bottom ? 732 : 240;
@@ -219,7 +237,7 @@ export const usePanel = (layout: Layout, edge: Edge, name: string) => {
 
   const snapping = target && !pos.x && !pos.y ? " snapping" : "";
 
-  return { ref, style, handle, size, outline, snapping };
+  return { ref, style, handle, size, outline, snapping, hideButton, showButton, handleToggle };
 };
 
 export const Dock = ({
@@ -261,9 +279,8 @@ export const Dock = ({
             onPointerDown={(e) => {
               e.stopPropagation();
             }}
-            onClick={() => {
-              layout.show(side, false);
-            }}
+            ref={panel.hideButton}
+            onClick={panel.handleToggle}
           >
             <Icon path="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M15 4v16m-8-11 3 3-3 3" />
           </Button>
@@ -275,9 +292,8 @@ export const Dock = ({
         className={`show ${side}`}
         hidden={open}
         aria-label={`Open ${name}`}
-        onClick={() => {
-          layout.show(side, true);
-        }}
+        ref={panel.showButton}
+        onClick={panel.handleToggle}
       >
         <Icon path={glyph} />
       </Button>

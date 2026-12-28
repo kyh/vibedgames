@@ -64,6 +64,21 @@ const angle = (a: Rotation, b: Rotation) => {
   );
 };
 
+const angularVelocity = ([x, y, z, w]: Rotation, [a, b, c, d]: Rotation, dt: number) => {
+  const axis = [
+    w * a - x * d - y * c + z * b,
+    w * b - y * d - z * a + x * c,
+    w * c - z * d - x * b + y * a,
+  ];
+
+  const dot = x * a + y * b + z * c + w * d;
+  const length = Math.hypot(...axis);
+  const degrees = (360 / Math.PI) * Math.atan2(length, Math.abs(dot));
+  const scale = (dot < 0 ? -degrees : degrees) / (dt * (length || 1));
+
+  return axis.map((n) => n * scale);
+};
+
 export const analyzePoses = (samples: readonly Pose[], duration: number, profile: Profile = {}) => {
   const findings: Finding[] = [];
   const dt = duration / (samples.length - 1);
@@ -72,7 +87,27 @@ export const analyzePoses = (samples: readonly Pose[], duration: number, profile
     throw new Error("Expected at least two poses and a positive duration");
   }
 
+  for (const threshold of [
+    profile.slideMeters,
+    profile.snapDegreesPerSecond,
+    profile.seamDegrees,
+    profile.seamVelocity,
+    profile.contactHeight,
+  ]) {
+    if (threshold !== undefined && !(Number.isFinite(threshold) && threshold >= 0)) {
+      throw new RangeError("Expected finite, nonnegative diagnostic thresholds");
+    }
+  }
+
   const worst = new Map<string, Finding>();
+
+  const unavailable = (check: string, joint: string, detail: string) => {
+    const key = JSON.stringify([check, joint]);
+
+    if (worst.get(key)?.status !== "fail") {
+      worst.set(key, { check, joint, status: "unavailable", detail });
+    }
+  };
 
   const record = (
     check: string,
@@ -85,7 +120,12 @@ export const analyzePoses = (samples: readonly Pose[], duration: number, profile
     const key = JSON.stringify([check, joint]);
     const value = Number.isFinite(measured) ? measured : Number.MAX_VALUE;
 
-    if ((worst.get(key)?.measured ?? -1) >= value) {
+    const previous = worst.get(key);
+
+    if (
+      (previous?.measured ?? -1) >= value ||
+      (previous?.status === "unavailable" && value <= limit)
+    ) {
       return;
     }
 
@@ -103,71 +143,84 @@ export const analyzePoses = (samples: readonly Pose[], duration: number, profile
   const [first] = samples;
   const last = samples.at(-1);
 
+  const seam = (joint: string) => {
+    const start = first?.rotations?.[joint];
+    const end = last?.rotations?.[joint];
+    const next = samples[1]?.rotations?.[joint];
+    const before = samples.at(-2)?.rotations?.[joint];
+
+    if (start && end) {
+      record(
+        "loop-continuity",
+        joint,
+        angle(start, end),
+        profile.seamDegrees ?? 3,
+        0,
+        "Match the first and last local rotations (°).",
+      );
+    } else {
+      unavailable("loop-continuity", joint, "Supply rotations at both loop endpoints.");
+    }
+
+    if (samples.length < 3 || !start || !end || !next || !before) {
+      unavailable(
+        "loop-velocity",
+        joint,
+        "Supply rotations at and adjacent to both loop endpoints.",
+      );
+
+      return;
+    }
+
+    const incoming = angularVelocity(before, end, dt);
+    const outgoing = angularVelocity(start, next, dt);
+    const error = outgoing.map((v, i) => v - (incoming[i] ?? 0));
+
+    record(
+      "loop-velocity",
+      joint,
+      Math.hypot(...error),
+      profile.seamVelocity ?? 120,
+      0,
+      "Match incoming and outgoing angular velocities (°/s).",
+    );
+  };
+
   const joints = () => {
-    for (const [i, sample] of samples.entries()) {
-      const prev = samples[i - 1];
+    const rotations = new Set(samples.flatMap((sample) => Object.keys(sample.rotations ?? {})));
 
-      for (const [joint, q] of Object.entries(sample.rotations ?? {})) {
-        const prior = prev?.rotations?.[joint];
-
-        if (prior) {
-          record(
-            "joint-snapping",
-            joint,
-            angle(prior, q) / dt,
-            profile.snapDegreesPerSecond ?? 1440,
-            i,
-            "Peak °/s. Check key spacing and intentional impacts.",
-          );
-        }
-
-        const seam = () => {
-          if (profile.loop === true && i === 0) {
-            const end = last?.rotations?.[joint];
-            const next = samples[1]?.rotations?.[joint];
-            const before = samples.at(-2)?.rotations?.[joint];
-
-            if (end) {
-              record(
-                "loop-continuity",
-                joint,
-                angle(q, end),
-                profile.seamDegrees ?? 3,
-                0,
-                "Match the first and last local rotations (°).",
-              );
-            }
-
-            if (end && next && before) {
-              const sign = (u: Rotation, v: Rotation) =>
-                u.reduce((sum, n, k) => sum + n * (v[k] ?? 0), 0) < 0 ? -1 : 1;
-
-              const error = q.map(
-                (n, k) =>
-                  (next[k] ?? 0) * sign(q, next) -
-                  n -
-                  ((end[k] ?? 0) - (before[k] ?? 0) * sign(end, before)) * sign(q, end),
-              );
-
-              record(
-                "loop-velocity",
-                joint,
-                (Math.hypot(...error) * 360) / Math.PI / dt,
-                profile.seamVelocity ?? 120,
-                0,
-                "Match incoming and outgoing angular velocities (°/s).",
-              );
-            }
-          }
-        };
-
-        seam();
+    for (const joint of rotations) {
+      if (profile.loop === true) {
+        seam(joint);
       }
 
+      for (let i = 1; i < samples.length; i += 1) {
+        const prior = samples[i - 1]?.rotations?.[joint];
+        const q = samples[i]?.rotations?.[joint];
+
+        if (!prior || !q) {
+          unavailable("joint-snapping", joint, "Missing local rotation samples.");
+          continue;
+        }
+
+        record(
+          "joint-snapping",
+          joint,
+          angle(prior, q) / dt,
+          profile.snapDegreesPerSecond ?? 1440,
+          i,
+          "Peak °/s. Check key spacing and intentional impacts.",
+        );
+      }
+    }
+
+    for (const [i, sample] of samples.entries()) {
       for (const [joint, [low, high]] of Object.entries(profile.limits ?? {})) {
         const value = sample.angles?.[joint];
 
-        if (value !== undefined) {
+        if (value === undefined) {
+          unavailable("joint-limits", joint, "Missing signed angle samples for this limit.");
+        } else {
           record(
             "joint-limits",
             joint,
@@ -185,31 +238,30 @@ export const analyzePoses = (samples: readonly Pose[], duration: number, profile
 
   const feet = () => {
     for (const [joint, windows] of Object.entries(contactWindows(samples, profile))) {
+      if (!windows.length) {
+        unavailable("foot-sliding", joint, "No measurable contact interval for this foot.");
+      }
+
       for (const [start, stop] of windows) {
-        const index = Math.round(start * (samples.length - 1));
+        const index = Math.ceil(start * (samples.length - 1) - 1e-9);
+        const end = Math.floor(stop * (samples.length - 1) + 1e-9);
         const origin = groundPoint(samples[index], joint);
 
-        if (!origin || stop > 1 || start < 0 || Math.round(stop * (samples.length - 1)) <= index) {
-          findings.push({
-            check: "foot-sliding",
+        if (!origin || !(start >= 0 && stop <= 1 && end > index)) {
+          unavailable(
+            "foot-sliding",
             joint,
-            status: "unavailable",
-            detail: "Supply a measurable stance window and ground-relative positions.",
-          });
+            "Supply a measurable stance window and ground-relative positions.",
+          );
           continue;
         }
 
-        for (let i = index + 1; i <= Math.round(stop * (samples.length - 1)); i += 1) {
+        for (let i = index + 1; i <= end; i += 1) {
           const p = groundPoint(samples[i], joint);
 
           if (!p) {
-            findings.push({
-              check: "foot-sliding",
-              joint,
-              status: "unavailable",
-              detail: "Missing stance sample.",
-            });
-            break;
+            unavailable("foot-sliding", joint, "Missing stance sample.");
+            continue;
           }
 
           record(
@@ -241,13 +293,16 @@ export const analyzePoses = (samples: readonly Pose[], duration: number, profile
     );
   }
 
-  if (first?.frame !== undefined) {
+  if (samples.some((s) => s.frame !== undefined)) {
     const frames = new Set(samples.map((s) => s.frame));
+    const missing = frames.delete(undefined);
     const status = frames.size === 1 ? "warning" : "pass";
     findings.push({
       check: "sprite-frames",
-      status: frames.has(undefined) ? "fail" : status,
-      detail: `${frames.size} distinct frames. Inspect spacing and holds.`,
+      status: missing ? "fail" : status,
+      detail: missing
+        ? "Missing sprite frame samples."
+        : `${frames.size} distinct frames. Inspect spacing and holds.`,
     });
   }
 

@@ -45,24 +45,40 @@ Deep link with `?viewer=1&char=runner&clip=run`. Use left and right arrows to sw
 ```sh
 vg playtest open 'http://localhost:5173/?viewer=1&ui=0'
 vg playtest wait --fn '!!window.__ANIMATION_LAB__'
-vg animation list --json
+vg animation describe --json
 vg animation inspect runner run
 vg animation analyze runner run --json
 vg animation capture runner run --output run.jpg
-vg animation baseline runner run
-vg animation compare runner run
+vg animation frame runner run --at 0.18 --output contact.png
+vg animation record runner attack --seconds 2 --output attack.webm
+vg animation baseline runner run --output original.jpg
+vg animation compare runner run --output candidate.jpg --json
 vg animation test --all
 ```
 
 Automated browsers reporting WebDriver and `vg animation` commands use a clean stage by default. Add `&ui=0` to start clean before recording in any browser, or `&ui=1` to test the controls. A clean stage leaves saved layouts untouched. Mark diagnostic toggles with `overlay: true` and supply `hideOverlays()` for game-specific HUD layers. Call `lab.prepareCapture()` to switch an existing viewer to a clean stage until reload.
 
-Commands use the current playtest session. The sweep exits 1 for failed checks and lists skipped live scenarios. Review unavailable checks separately. The browser exposes `window.__ANIMATION_LAB__` with `list`, `select`, `state`, `play(false)`, `seek(seconds)`, `step(1)`, `setLoop`, `setSpeed`, `view`, `sample`, `analyze(profile)`, `guidance`, `testAll`, `setParameters`, `screenshot`, `record`, `onionSkin`, `captureContactSheet(views)`, `baseline` and `compare`. Await captures sequentially. Changing a parameter updates the game via its setter. Persist accepted values in game source.
+Commands use the current playtest session. The sweep exits 1 for failed checks and lists skipped live scenarios. Review unavailable checks separately. The browser exposes `window.__ANIMATION_LAB__` with `describe`, `list`, `select`, `state`, `play(false)`, `seek(seconds)`, `step(1)`, `setLoop`, `setSpeed`, `view`, `sample`, `analyze(profile)`, `guidance`, `testAll`, `setParameters`, `screenshot`, `record(seconds, { character, clip })`, `onionSkin`, `captureContactSheet(views)`, `baseline(views)` and `compare(views)`. Await captures sequentially. While `busy()` is true, overlapping captures and scene edits reject. Recording with a selection restarts the action after the recorder starts. Without a selection it records current playback. Changing a parameter updates the game via its setter. Persist accepted values in game source.
 
 ## Supply evidence for skeletal checks
 
 Return a fresh pose from `seek(seconds)` at every time including the exact end before wrapping. Supply local unit quaternions in XYZW order and world joint points in metres, Y up. For in-place locomotion add cumulative world displacement as `travel`. Leave it out for baked world motion. Report signed rig-specific joint angles in degrees as `angles`. Use matching keys in `profile.limits`. A gait declares speed in m/s, cadence in steps/min, stride in metres per two steps and lean in degrees. The speed check validates the declared cadence and stride. Lean is an authoring target.
 
 Set `profile.loop` only for intentional loops. Prefer explicit stance intervals, for example `contacts: { footL: [[0, 0.32]] }` in normalized cycle time. Split intervals at the seam. With only `feet: ["footL"]` the lab estimates contacts near each foot's minimum height. Inspect these estimates before adjusting animation. Default review thresholds are 2 cm horizontal drift, 1440°/s peak joint speed, 3° seam rotation and 120°/s change in seam velocity. Calibrate per movement. Impacts and stylized poses may exceed them deliberately.
+
+## Compare art direction and effects
+
+Use `describe` to discover camera presets, clip kinds and numeric controls. For a seekable clip, match camera, viewport, seed and time across revisions. Inspect full-resolution PNGs for edges and contrast, contact sheets for spacing, and recordings for motion. For live scenarios use `record` and compare the same event in each take. If you need repeatable timing, expose a seeded `replayClip`. Frame sampling can miss brief events.
+
+In Battle Arena, try one change at a time in the same viewer session.
+
+```sh
+vg animation baseline knight Running_A --views Front,Side --output best.jpg
+vg animation compare knight Running_A --views Front,Side --params '{"Travel speed multiplier":1.05}' --output trial.jpg --json
+vg animation record mage cast-R --seconds 3 --output meteor.webm
+```
+
+Compare writes `trial.before.jpg` and `trial.jpg` with both reports on stdout. Baselines are keyed by game title, character, clip and ordered view names within the origin. Omitting views uses the current camera. Implement `saveView()` to return a callback that restores manual orbit and zoom after a multi-view sheet. Supply `onEscape()` for a game-specific exit shortcut.
 
 ## Examples in the repository
 

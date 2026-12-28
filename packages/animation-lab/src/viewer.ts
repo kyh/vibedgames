@@ -17,7 +17,9 @@ const keyboard = (lab: Lab, adapter: Adapter, event: KeyboardEvent) => {
   const key = event.key.toLowerCase();
   const match = clips.find((a) => a.key?.toLowerCase() === key);
 
-  if (match) {
+  if (key === "escape" && adapter.onEscape) {
+    adapter.onEscape();
+  } else if (match) {
     lab.select(character.id, match.id);
   } else if (key === "arrowleft" || key === "arrowright") {
     const chars = adapter.characters;
@@ -107,7 +109,11 @@ export const mount = (adapter: Adapter, lab: Lab) => {
   void load();
 
   const handle = (e: KeyboardEvent) => {
-    if (!e.defaultPrevented && !root.querySelector('[role="dialog"],[role="listbox"]')) {
+    if (
+      !lab.busy() &&
+      !e.defaultPrevented &&
+      !root.querySelector('[role="dialog"],[role="listbox"]')
+    ) {
       keyboard(lab, adapter, e);
     }
   };

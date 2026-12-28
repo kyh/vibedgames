@@ -1,6 +1,10 @@
 import type { Adapter, Controller } from "./controller.ts";
 
 const surface = (width: number, height: number) => {
+  if (!(width > 0 && height > 0 && Number.isFinite(height))) {
+    throw new Error("Invalid canvas size");
+  }
+
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -13,8 +17,85 @@ const surface = (width: number, height: number) => {
   return ctx;
 };
 
+export const captureLock = () => {
+  let busy = false;
+
+  const exclusive =
+    <Args extends unknown[], Result>(capture: (...args: Args) => Promise<Result>) =>
+    async (...args: Args) => {
+      if (busy) {
+        throw new Error("Capture already in progress");
+      }
+
+      busy = true;
+
+      try {
+        return await capture(...args);
+      } finally {
+        busy = false;
+      }
+    };
+
+  return { busy: () => busy, exclusive };
+};
+
+const isObject = (value: unknown): value is object =>
+  Object(value) === value && !Array.isArray(value);
+
+const isString = (value: unknown): value is string =>
+  Object.prototype.toString.call(value) === "[object String]";
+
+interface Selection {
+  character: string;
+  clip: string;
+}
+
+export const readBaseline = (storage: Storage, id: string, selected: Selection) => {
+  const raw = storage.getItem(id);
+
+  if (raw === null) {
+    throw new Error("Save a baseline for this clip and views first");
+  }
+
+  const invalid = new Error("Invalid baseline. Save a new baseline for this clip.");
+  let data: unknown;
+
+  try {
+    const legacy = raw.startsWith("data:");
+    const json: unknown = JSON.parse(legacy ? (storage.getItem(`${id}-report`) ?? "null") : raw);
+    data = legacy ? { image: raw, report: json } : json;
+  } catch (error) {
+    throw new Error(invalid.message, { cause: error });
+  }
+
+  if (!isObject(data) || !("image" in data) || !("report" in data)) {
+    throw invalid;
+  }
+
+  const { image, report } = data;
+
+  if (
+    !isString(image) ||
+    !image.startsWith("data:image/jpeg;base64,/9j/") ||
+    !isObject(report) ||
+    !("state" in report) ||
+    !("findings" in report) ||
+    !isObject(report.state) ||
+    !("character" in report.state) ||
+    !("clip" in report.state) ||
+    report.state.character !== selected.character ||
+    report.state.clip !== selected.clip ||
+    !Array.isArray(report.findings)
+  ) {
+    throw invalid;
+  }
+
+  return { image, report };
+};
+
 export const captureTools = (adapter: Adapter, lab: Controller) => {
   const { canvas } = adapter;
+  const { busy, exclusive } = captureLock();
 
   const draw = async (
     ctx: CanvasRenderingContext2D,
@@ -40,7 +121,15 @@ export const captureTools = (adapter: Adapter, lab: Controller) => {
       requestAnimationFrame(copy);
     }
 
-    await promise;
+    const timer = setTimeout(() => {
+      reject(new Error("Timed out waiting for the next rendered frame"));
+    }, 5000);
+
+    try {
+      await promise;
+    } finally {
+      clearTimeout(timer);
+    }
   };
 
   const onionSkin = async () => {
@@ -53,20 +142,23 @@ export const captureTools = (adapter: Adapter, lab: Controller) => {
     const ctx = surface(canvas.width, canvas.height);
 
     const drawAt = async (t: number, opacity: number) => {
-      lab.seek((t + duration) % duration);
+      lab.seek(t);
       ctx.globalAlpha = opacity;
       await draw(ctx, 0, 0, canvas.width, canvas.height);
     };
 
     try {
       await drawAt(time, 1);
-      await drawAt(time - duration / 8, 0.26);
-      await drawAt(time + duration / 8, 0.22);
+      await drawAt((time + (duration * 7) / 8) % duration, 0.26);
+      await drawAt((time + duration / 8) % duration, 0.22);
 
       return ctx.canvas.toDataURL();
     } finally {
-      lab.seek(time);
-      lab.play(playing);
+      try {
+        lab.seek(time);
+      } finally {
+        lab.play(playing);
+      }
     }
   };
 
@@ -86,8 +178,16 @@ export const captureTools = (adapter: Adapter, lab: Controller) => {
 
     const w = 384;
     const h = Math.round((w * canvas.height) / canvas.width);
-    const rows = views.length ? views : [""];
+
+    if (views.some((v) => !v || !Object.hasOwn(adapter.views ?? {}, v))) {
+      throw new Error("Unknown camera");
+    }
+
+    const rows = views.length ? [...views] : [""];
     const ctx = surface(4 * w, 2 * (h + 22) * rows.length);
+
+    const { view: original } = lab.state();
+    const restore = views.length ? adapter.saveView?.() : undefined;
 
     try {
       for (const [row, view] of rows.entries()) {
@@ -109,54 +209,68 @@ export const captureTools = (adapter: Adapter, lab: Controller) => {
         }
       }
 
-      return ctx.canvas.toDataURL("image/jpeg", 0.92);
+      const image = ctx.canvas.toDataURL("image/jpeg", 0.92);
+
+      if (!image.startsWith("data:image/jpeg;base64,")) {
+        throw new Error("Could not encode contact sheet");
+      }
+
+      return image;
     } finally {
-      lab.seek(time);
-      lab.play(playing);
+      try {
+        lab.seek(time);
+      } finally {
+        lab.play(playing);
+
+        if (rows[0] !== "" && original !== undefined) {
+          lab.view(original);
+        }
+
+        restore?.();
+      }
     }
   };
 
-  const key = () => JSON.stringify([adapter.title, lab.state().character, lab.state().clip]);
+  const key = (views: string[]) => {
+    const { character, clip } = lab.state();
 
-  const evidence = async () => {
-    const state = lab.state();
+    return JSON.stringify([adapter.title, character, clip, ...views]);
+  };
+
+  const evidence = async (views: string[]) => {
+    const state = structuredClone(lab.state());
     const findings = lab.analyze();
-    const image = await captureContactSheet();
+    const image = await captureContactSheet(views);
 
     return { state, findings, image };
   };
 
-  const baseline = async () => {
-    const id = key();
-    const snapshot = await evidence();
-    localStorage.setItem(id, snapshot.image);
-    localStorage.setItem(
-      `${id}-report`,
-      JSON.stringify({ state: snapshot.state, findings: snapshot.findings }),
-    );
+  const baseline = async (views: string[] = []) => {
+    const id = key(views);
+    const snapshot = await evidence(views);
+    const { image, state, findings } = snapshot;
+    localStorage.setItem(id, JSON.stringify({ image, report: { state, findings } }));
 
     return snapshot;
   };
 
-  const compare = async () => {
-    const previous = localStorage.getItem(key());
+  const compare = async (views: string[] = []) => {
+    const rows = [...views];
+    const before = readBaseline(localStorage, key(rows), lab.state());
+    const jpeg = new Image();
+    jpeg.src = before.image;
+    await jpeg.decode();
 
-    if (previous === null) {
-      throw new Error("Save a baseline for this clip first");
-    }
-
-    const report: unknown = JSON.parse(localStorage.getItem(`${key()}-report`) ?? "null");
-    const before = { image: previous, report };
-
-    return { before, after: await evidence() };
+    return { before, after: await evidence(rows) };
   };
 
-  const record = async (seconds = 3) => {
-    if (!(seconds > 0 && seconds <= 30)) {
+  const record = async (seconds = 3, restart?: Selection) => {
+    if (!(Number.isFinite(seconds) && seconds > 0 && seconds <= 30)) {
       throw new Error("Choose up to 30 seconds");
     }
 
     const stream = canvas.captureStream(30);
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     try {
       const recorder = new MediaRecorder(stream);
@@ -173,19 +287,40 @@ export const captureTools = (adapter: Adapter, lab: Controller) => {
         resolve(new Blob(chunks, { type: recorder.mimeType }));
       });
       recorder.start();
-      setTimeout(() => {
+
+      if (restart) {
+        lab.select(restart.character, restart.clip);
+      }
+
+      timer = setTimeout(() => {
         if (recorder.state !== "inactive") {
           recorder.stop();
         }
       }, seconds * 1000);
 
-      return await promise;
+      const video = await promise;
+
+      if (!video.size) {
+        throw new Error("Recording produced no frames");
+      }
+
+      return video;
     } finally {
+      clearTimeout(timer);
+
       for (const track of stream.getTracks()) {
         track.stop();
       }
     }
   };
 
-  return { onionSkin, screenshot, captureContactSheet, baseline, compare, record };
+  return {
+    busy,
+    onionSkin: exclusive(onionSkin),
+    screenshot: exclusive(screenshot),
+    captureContactSheet: exclusive(captureContactSheet),
+    baseline: exclusive(baseline),
+    compare: exclusive(compare),
+    record: exclusive(record),
+  };
 };

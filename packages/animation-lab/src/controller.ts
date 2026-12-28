@@ -39,6 +39,8 @@ export interface Adapter {
   canvas: HTMLCanvasElement;
   characters: Character[];
   views?: Record<string, () => void>;
+  saveView?: () => () => void;
+  onEscape?: () => void;
   hideOverlays?: () => void;
   toggles?: Record<
     string,
@@ -72,6 +74,7 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
   let playing = true;
   let loop = true;
   let speed = 1;
+  let [view] = Object.keys(adapter.views ?? {});
   let pose: Pose = {};
   const parameters = adapter.parameters ?? {};
 
@@ -93,6 +96,7 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
     loop,
     speed,
     duration: "seek" in clip ? clip.duration : null,
+    view,
     pose,
     parameters: Object.fromEntries(Object.entries(parameters).map(([k, p]) => [k, p.value])),
   });
@@ -106,25 +110,14 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
       throw new TypeError("Expected seconds");
     }
 
-    time = Math.min(clip.duration, Math.max(0, seconds));
-    pose = clip.seek(time);
+    const next = Math.min(clip.duration, Math.max(0, seconds));
+    pose = clip.seek(next);
+    time = next;
 
     return pose;
   };
 
-  const select = (id: string, name?: string) => {
-    const next = required(
-      adapter.characters.find((c) => c.id === id),
-      "Unknown character",
-    );
-
-    const actions = next.clips();
-
-    const action = required(
-      name === undefined ? actions[0] : actions.find((a) => a.id === name),
-      "Unknown action",
-    );
-
+  const activate = (next: Character, actions: (Clip | Scenario)[], action: Clip | Scenario) => {
     if ("seek" in action && !(Number.isFinite(action.duration) && action.duration > 0)) {
       throw new Error("Invalid duration");
     }
@@ -141,6 +134,22 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
     } else {
       clip.start();
     }
+  };
+
+  const select = (id: string, name?: string) => {
+    const next = required(
+      adapter.characters.find((c) => c.id === id),
+      "Unknown character",
+    );
+
+    const actions = next.clips();
+
+    const action = required(
+      name === undefined ? actions[0] : actions.find((a) => a.id === name),
+      "Unknown action",
+    );
+
+    activate(next, actions, action);
   };
 
   const tick = (dt: number) => {
@@ -195,7 +204,9 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
     const { duration } = clip;
 
     try {
-      return Array.from({ length: count + 1 }, (_, i) => seek((duration * i) / count));
+      return Array.from({ length: count + 1 }, (_, i) =>
+        structuredClone(seek(duration * (i / count))),
+      );
     } finally {
       seek(saved);
     }
@@ -219,22 +230,24 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
   };
 
   const testAll = () => {
-    const saved = state();
+    const saved = { character, clips, clip, time, playing };
 
     try {
-      return adapter.characters.flatMap((c) =>
-        c.clips().map((action) => {
+      return adapter.characters.flatMap((c) => {
+        const actions = c.clips();
+
+        return actions.map((action) => {
           if (!("seek" in action)) {
             return { character: c.id, clip: action.id, skipped: "live scenario" };
           }
 
-          select(c.id, action.id);
+          activate(c, actions, action);
 
           return { character: c.id, clip: action.id, findings: analyze() };
-        }),
-      );
+        });
+      });
     } finally {
-      select(saved.character, saved.clip);
+      activate(saved.character, saved.clips, saved.clip);
 
       if ("seek" in clip) {
         seek(saved.time);
@@ -283,9 +296,10 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
       playing = value;
     },
     seek: (seconds: number) => {
+      const result = seek(seconds);
       playing = false;
 
-      return seek(seconds);
+      return result;
     },
     setLoop: (value: boolean) => {
       loop = value;
@@ -302,6 +316,7 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
         Object.entries(adapter.views ?? {}).find(([key]) => key === id),
         "Unknown camera",
       )[1]();
+      view = id;
     },
   };
 };

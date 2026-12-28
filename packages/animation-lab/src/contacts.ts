@@ -8,7 +8,10 @@ export const contactWindows = (samples: readonly Pose[], profile: Profile) => {
       continue;
     }
 
-    const heights = samples.map((s) => s.points?.[joint]?.[1] ?? Number.NaN);
+    const heights = samples.map(
+      (s) => (s.points?.[joint]?.[1] ?? Number.NaN) + (s.travel?.[1] ?? 0),
+    );
+
     const floor = Math.min(...heights);
     let start = -1;
     const windows: [number, number][] = [];

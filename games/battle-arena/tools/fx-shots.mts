@@ -4,7 +4,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { inSequence } from "@repo/smoke";
 
-const URL = process.env.VG_URL ?? "http://localhost:5194/?viewer=1";
+const viewer = new URL(process.env.VG_URL ?? "http://localhost:5194/?viewer=1");
+
+viewer.searchParams.set("ui", "0");
+
 const OUT = process.argv[2] ?? "fx-shots";
 const SHARED_SESSION = process.env.VG_SESSION;
 const SESSION = SHARED_SESSION ?? `battle-arena-fx-${process.pid}`;
@@ -15,75 +18,75 @@ const ERUPTION =
 
 const SHOTS = [
   {
-    ability: "Meteor",
+    ability: "cast-R",
     cam: [3.4, 1.6, 4.2],
-    champ: "V-yx",
+    champ: "mage",
     find: "o.isMesh && o.material && o.material.flatShading && o.position.y > 1.2 && o.position.y < 4.5",
     name: "meteor-rock",
   },
   {
-    ability: "Meteor",
+    ability: "cast-R",
     cam: [6, 3.5, 9],
-    champ: "V-yx",
-    find: "o.isMesh && o.visible && o.material && o.material.uniforms && o.material.uniforms.uShell",
+    champ: "mage",
+    find: "o.isMesh && o.visible && o.material && o.material.uniforms && o.material.uniforms.uShell?.value.getHex() === 0xff8040",
     name: "meteor-impact",
   },
   {
-    ability: "Frost Nova",
+    ability: "cast-W",
     cam: [5.5, 3.4, 6.5],
-    champ: "V-yx",
+    champ: "mage",
     find: ERUPTION,
     name: "frost-nova",
   },
   {
-    ability: "Bog Grasp",
+    ability: "cast-E",
     cam: [5.5, 3.4, 6.5],
-    champ: "Grimelda",
+    champ: "witch",
     find: ERUPTION,
     name: "bog-grasp",
   },
   {
-    ability: "Snare Trap",
+    ability: "cast-E",
     cam: [5.5, 3.4, 6.5],
-    champ: "Sylva",
+    champ: "ranger",
     find: ERUPTION,
     name: "snare-trap",
   },
   {
-    ability: "Consecrating Smite",
+    ability: "cast-W",
     aim: "o.material.uniforms.uCentre.value",
     cam: [7, 5, 9],
-    champ: "Aurelius",
+    champ: "blackknight",
     find: "o.isMesh && o.visible && o.material && o.material.uniforms && o.material.uniforms.uGrown && o.material.uniforms.uHeight && o.material.uniforms.uGrown.value > 0.99 && o.material.uniforms.uCharge.value < 0.4",
     name: "smite",
   },
   {
-    ability: "Grand Hex",
+    ability: "cast-R",
     cam: [6, 2.5, 7],
-    champ: "Grimelda",
+    champ: "witch",
     find: "o.isMesh && o.visible && o.material && o.material.uniforms && o.material.uniforms.uHorizon && o.material.uniforms.uChurn && o.material.uniforms.uChurn.value < 0.05",
     name: "grand-hex",
   },
   {
-    ability: "Cauldron Brew",
+    ability: "cast-W",
     cam: [4, 5.5, 5],
-    champ: "Grimelda",
+    champ: "witch",
     find: "o.isMesh && o.visible && o.material && o.material.uniforms && o.material.uniforms.uGrown && o.material.uniforms.uSpent && o.material.uniforms.uFront.value < 0.05",
     name: "cauldron-brew",
   },
   {
-    ability: "Hex Bolt",
+    ability: "cast-Q",
     aim: "o.material.uniforms.uHead.value",
     cam: [3, 1.5, 3.5],
-    champ: "Grimelda",
+    champ: "witch",
     find: "o.isMesh && o.visible && o.material && o.material.uniforms && o.material.uniforms.uSpan && o.material.uniforms.uHead && o.material.uniforms.uSpan.value > 4.4",
     name: "hex-bolt",
   },
   {
-    ability: "Seismic Slam",
+    ability: "cast-W",
     cam: [0.2, 6.5, 1.2],
-    champ: "Garran",
-    find: "o.isMesh && o.visible && o.material && o.material.uniforms && o.material.uniforms.uPulse && o.material.uniforms.uT && o.material.uniforms.uT.value < 0.4",
+    champ: "knight",
+    find: "o.isMesh && o.visible && o.material && o.material.uniforms && o.material.uniforms.uGrow?.value >= 1 && o.material.uniforms.uT && o.material.uniforms.uT.value < 0.4",
     name: "seismic-slam",
   },
 ];
@@ -101,18 +104,6 @@ const evalRaw = (js: string) =>
     .join("\n")
     .trim();
 
-const evalJs = (js: string) => {
-  const out = evalRaw(js);
-
-  try {
-    const parsed: unknown = JSON.parse(out);
-
-    return parsed;
-  } catch {
-    return out;
-  }
-};
-
 const pollEval: (
   js: string,
   done: (out: string) => boolean,
@@ -129,18 +120,10 @@ const pollEval: (
   return await pollEval(js, done, attempts - 1);
 };
 
-const clickByText = (label: string) =>
-  evalJs(
-    `(() => { const el = [...document.querySelectorAll("*")].find((e) => e.children.length === 0 && (e.textContent || "").trim().startsWith(${JSON.stringify(label)})); if (el) (el.closest("button") || el.parentElement || el).click(); return !!el; })()`,
-  );
-
-const armFreeze = (
-  shot:
-    | { ability: string; cam: number[]; champ: string; find: string; name: string; aim?: undefined }
-    | { ability: string; aim: string; cam: number[]; champ: string; find: string; name: string },
-) =>
-  evalJs(`(() => {
+const armFreeze = (shot: (typeof SHOTS)[number]) =>
+  evalRaw(`(() => {
   const w = window;
+  w.__ANIMATION_LAB__.select(${JSON.stringify(shot.champ)}, ${JSON.stringify(shot.ability)});
   const test = (o) => { try { return (${shot.find}); } catch { return false; } };
   const aim = ${shot.aim !== undefined && shot.aim !== "" ? `(o) => (${shot.aim})` : "null"};
   const cam = ${JSON.stringify(shot.cam)};
@@ -184,7 +167,7 @@ const armFreeze = (
 
 const openBrowser: (attempt: number) => Promise<void> = async (attempt) => {
   try {
-    ab("open", URL, "--headed");
+    ab("open", "about:blank");
     ab("set", "viewport", "1280", "800");
   } catch (error) {
     if (attempt === 2) {
@@ -197,9 +180,13 @@ const openBrowser: (attempt: number) => Promise<void> = async (attempt) => {
 };
 
 const shoot = async (shot: (typeof SHOTS)[number]) => {
-  ab("navigate", URL);
+  ab("navigate", viewer.href);
 
-  const booted = await pollEval("!!window.__view", (out) => out === "true", 60);
+  const booted = await pollEval(
+    "!!(window.__view && window.__ANIMATION_LAB__)",
+    (out) => out === "true",
+    60,
+  );
 
   if (booted !== "true") {
     console.log(`✗ ${shot.name} — viewer never published window.__view`);
@@ -207,11 +194,6 @@ const shoot = async (shot: (typeof SHOTS)[number]) => {
     return { frozen: false, reason: "no-boot", shot: shot.name };
   }
 
-  await sleep(6000);
-
-  const champ = clickByText(shot.champ);
-  await sleep(600);
-  const ability = clickByText(shot.ability);
   armFreeze(shot);
   await sleep(500);
 
@@ -219,7 +201,11 @@ const shoot = async (shot: (typeof SHOTS)[number]) => {
   const hit = hitOut === "null" ? null : hitOut;
 
   ab("screenshot", `${OUT}/${shot.name}.png`);
-  console.log(`${hit === null ? "✗" : "✓"} ${shot.name}`, { ability, champ }, hit ?? "");
+  console.log(
+    `${hit === null ? "✗" : "✓"} ${shot.name}`,
+    { ability: shot.ability, champ: shot.champ },
+    hit ?? "",
+  );
 
   return { frozen: hit !== null, reason: hit === null ? "no-freeze" : null, shot: shot.name };
 };

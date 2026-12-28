@@ -336,6 +336,20 @@ export class ViewerScene {
         this.draw = draw;
       },
       info: () => (this.tab === "abilities" ? this.hud : "Drag to orbit · wheel to zoom"),
+      saveView: () => {
+        const { yaw, pitch, dist: distance, panX, panZ } = this;
+        const target = this.target.clone();
+
+        return () => {
+          this.yaw = yaw;
+          this.pitch = pitch;
+          this.dist = distance;
+          this.panX = panX;
+          this.panZ = panZ;
+          this.target.copy(target);
+          this.updateCamera(0);
+        };
+      },
       views: {
         Front: () => {
           this.camera(0);
