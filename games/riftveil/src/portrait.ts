@@ -19,13 +19,14 @@ export const sculpt = (hero: number, x: number, y: number, z: number) => {
   const across = x / 0.019;
   const height = (y - nose) / 0.021;
   const bridge = Math.exp(-across * across - height * height);
+  const jaw = Math.exp(-0.24 * across * across - (height + 1.8) ** 2);
   const lip = Math.exp(-0.32 * across * across - (height + 0.95) ** 2);
   const cheek = Math.exp(-((height - 1.6) ** 2) * 0.27);
 
   return (
     z +
     T.MathUtils.smoothstep(z, 0.04, front - 0.025) *
-      (depth * bridge - 0.003 * lip + 0.007 * cheek * Math.min(1, (x / 0.055) ** 2))
+      (depth * bridge + .007 * jaw - 0.001 * lip + 0.007 * cheek * Math.min(1, (x / 0.055) ** 2))
   );
 };
 
@@ -110,18 +111,28 @@ void main(){
  col=mix(col,lock,hair*.5*(1.-seam)*(1.-fall));
  col=mix(col,sideColor,cheek);
  if(hero==0||hero==1){
-   float fringe=smoothstep(.009,.026,y)*(1.-smoothstep(.071,.092,y));
-   float farEye=smoothstep(.006,.018,-viewSide*rest.x);
-   float glare=1.-smoothstep(.003,.026,abs(y-.043));
-   float paintOver=fringe*farEye*glare*smoothstep(.086,.104,z);
-   col=mix(col,lock,paintOver);
+   float block=hero==0?.117:.102;
+   float fringe=smoothstep(block-.004,block,z)*smoothstep(-.013,.008,y)*(1.-smoothstep(.084,.116,y));
+   if(hero==1)fringe*=1.-smoothstep(-.037,-.023,rest.x);
+   float rib=fract((rest.x-y*.26)*54.+sin(y*34.)*.21);
+   vec3 bangs=mix(shade,strand, .5+.5*smoothstep(.06,.21,rib));
+   bangs+=strand*.28*smoothstep(.3,.4,rib)*(1.-smoothstep(.52,.57,rib));
+   col=mix(col,bangs,fringe);
+   if(hero==1&&y<-.014&&y>-.15&&x>.07){
+     float tear=smoothstep(.38,.65,min(col.r,min(col.g,col.b)));
+     col=mix(col,vec3(.58,.102,.013),tear);
+   }
    if(hero==0 && x>.086 && z<.085 && y>-.01)col=mix(col,lock,smoothstep(.086,.112,x));
  }
  if(hero==4||hero==3){
    float bleed=smoothstep(.54,.78,min(col.r,min(col.g,col.b)));
    col=mix(col,lock,bleed*smoothstep(-.084,-.058,y)*fall*smoothstep(.045,.061,x));
-   if(hero==4 && y<.045 && y>-.106 && x>.056 && z>.057){
-      col=mix(col,lock,smoothstep(.056,.066,x)*(1.-smoothstep(.107,.135,x)));
+   if(hero==4){
+      float curl=smoothstep(.053,.062,x)*(1.-smoothstep(.10,.12,x));
+      float taper=smoothstep(-.18,-.1,y)*(1.-smoothstep(.008,.063,y));
+      col=mix(col,lock,curl*taper*smoothstep(.058,.073,z));
+      float templeMask=smoothstep(.032,.058,x)*(1.-smoothstep(.063,.083,z))*zone;
+      col=mix(col,sideColor,templeMask);
    }
  }
  if(hero==4||hero==1){
@@ -131,10 +142,16 @@ void main(){
    base=mix(base,shade*.43,smoothstep(.84,.98,ear));
    float inner=length(uv-vec2(.18,-.19));
    base=mix(base,complexion,.76*(1.-smoothstep(.25,.35,inner)));
-   col=mix(col,base,(1.-smoothstep(.974,1.,ear))*smoothstep(.05,.067,x)*(1.-smoothstep(.122,.145,x))*smoothstep(.35,.83,abs(viewSide)));
+   col=mix(col,base,(1.-smoothstep(.974,1.,ear))*smoothstep(.05,.067,x)*(1.-smoothstep(.122,.145,x))*smoothstep(.12,.64,abs(viewSide)));
  }
  if(hero==3 && rest.x<-.11 && y<.036 && y>-.058)col=mix(col,lock,smoothstep(-.058,-.028,y));
  if(hero==3 && rest.x>.13 && z<.012 && y<.034 && y>-.06)col=mix(col,vec3(.85,.34,.007),smoothstep(.13,.164,rest.x)*.73);
+ if(hero==5&&x>.074&&y<.03&&y>-.071)col=mix(col,lock,smoothstep(.074,.093,x));
+ if(hero==2&&z<-.069&&y<.005&&y>-.27){
+   float braid=.53+.25*cos(y*137.+abs(rest.x)*52.);
+   col=mix(col,mix(shade,strand,braid),1.-smoothstep(-.11,-.069,z));
+ }
+ if(hero==3&&rest.x>.12&&z<.025&&y<.04&&y>-.11)col=mix(col,vec3(.86,.37,.018),.72*smoothstep(.12,.15,rest.x));
  float skin=head*(1.-smoothstep(.052,.093,x))*smoothstep(.07,.106,z);
  float light=.76+.24*smoothstep(-.12,.035,sun)+.1*smoothstep(.61,.69,sun);
  col*=mix(vec3(.83,.87,1.),vec3(1.06,1.,.99),smoothstep(-.32,.31,sun));
@@ -161,7 +178,8 @@ export const portrait = (hero: number, map: T.Texture) => {
     side: T.DoubleSide,
     fog: true,
     uniforms: {
-      ...T.UniformsUtils.clone(T.UniformsLib.fog), ...reflectedLight,
+      ...T.UniformsUtils.clone(T.UniformsLib.fog),
+      ...reflectedLight,
       paint: { value: map },
       strand: { value: new T.Color(profile[3]) },
       shade: { value: new T.Color(profile[4]) },

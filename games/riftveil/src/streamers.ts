@@ -173,7 +173,8 @@ export const streamers = (
     },
   });
 
-  const strips = new T.Mesh(geometry(mode === 0 ? 23 : mode === 1 ? 5 : 12), material);
+  const count = mode === 1 ? 5 : 12;
+  const strips = new T.Mesh(geometry(mode === 0 ? 23 : count), material);
   strips.frustumCulled = false;
   strips.renderOrder = 4;
   parent.add(strips);
