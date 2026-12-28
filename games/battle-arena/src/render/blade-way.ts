@@ -47,6 +47,32 @@ export const waysFrom = (x: number, y: number, most: number) => {
   };
 };
 
+/** Which way a burst is pushed by what stands round it, or null in the open. */
+export const leanFrom = (ways: Ways, most: number, room: number) => {
+  let x = 0;
+  let y = 0;
+  let shut = false;
+
+  for (let i = 0; i < WAYS; i += 1) {
+    const a = (i / WAYS) * Math.PI * 2;
+    const lost = most - ways(a);
+    shut ||= lost > most * 0.4;
+    x -= Math.cos(a) * lost;
+    y -= Math.sin(a) * lost;
+  }
+
+  const far = Math.hypot(x, y);
+
+  if (!shut || far < 0.01) {
+    return null;
+  }
+
+  const angle = Math.atan2(y, x);
+  const step = Math.min(room, ways(angle) * 0.6);
+
+  return { x: Math.cos(angle) * step, y: Math.sin(angle) * step };
+};
+
 /** Clips a disc drawn over p, -1 to 1, to the ways written by `showWays`. */
 export const WAYS_GLSL = `
 uniform float uWays[${WAYS}];

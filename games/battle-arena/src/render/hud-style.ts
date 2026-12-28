@@ -330,5 +330,9 @@ body.ba-touch-on #ba-vitals{width:122px}
 }
 @media (max-width:339px){
 body.ba-touch-on #ba-vitals{width:102px}
+body.ba-touch-on #ba-hptext{padding-left:12px;font-size:10px}
+body.ba-touch-on #ba-hint{left:auto;right:8px;transform:none;max-width:200px}
+.ba-st{grid-template-columns:14px 24px minmax(0,1fr) 30px 40px 42px}
+.ba-st.head em,.ba-st.head i{font-size:9px;letter-spacing:0}
 }
 `;

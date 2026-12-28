@@ -28,7 +28,7 @@ const FINISH_GLSL = `
   outgoingLight += vec3(1.0, 0.93, 0.74) * pow(edge, 3.0) * upper * 0.62;
   vec3 shadow = vec3(0.2, 0.1, 0.42) * (0.45 + 1.5 * form) + vec3(0.34, 0.92, 1.0) * edge * edge * 1.15;
   outgoingLight = mix(outgoingLight, shadow, uShade);
-  outgoingLight = mix(outgoingLight, uFlash.rgb * (0.42 + 0.5 * sqrt(form) + 0.5 * edge * edge), uFlash.a);`;
+  outgoingLight = mix(outgoingLight, outgoingLight * 0.8 + uFlash.rgb * (0.08 + 1.15 * edge * edge * edge), uFlash.a);`;
 
 const CLOTH_VARY = "varying vec3 vSewn;";
 
@@ -71,7 +71,7 @@ interface Paint {
   color?: number;
 }
 
-/** Light a body's edges, let it flash one colour without losing its form, and dye its cloth: brushed, darker
+/** Light a body's edges, let a hit flash along them without losing its own colours, and dye its cloth: brushed, darker
  *  toward the hem and edged with gold braid. */
 export const paintBody = (
   materials: THREE.Material[],

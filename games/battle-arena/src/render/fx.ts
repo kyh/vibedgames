@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { bladeWay, openWay, openWays, showWays, waysFrom } from "./blade-way.ts";
+import { bladeWay, leanFrom, openWay, openWays, showWays, waysFrom } from "./blade-way.ts";
 import type { Ways } from "./blade-way.ts";
 import { HOP_HEIGHT } from "../data/config.ts";
 import { surfaceHeight } from "../data/terrain.ts";
@@ -31,6 +31,7 @@ import { SwirlPool } from "./fx-swirl.ts";
 import { SpikePool } from "./fx-spikes.ts";
 import type { SpikeKind } from "./fx-spikes.ts";
 import { GlowPool } from "./fx-glow.ts";
+import type { FlashOpts } from "./fx-glow.ts";
 import { PillarPool } from "./fx-pillar.ts";
 import { TailPool } from "./fx-tail.ts";
 import { createBrewPoolMaterial } from "./fx-pool.ts";
@@ -38,6 +39,7 @@ import { ARM_MS, THROWN_MS } from "../data/clip-timing.ts";
 import { coat, drapedDisc, groundCoat, press } from "./ground-drape.ts";
 import type { BrewPoolMaterial } from "./fx-pool.ts";
 import { ParticlePools } from "./fx-particles.ts";
+import { HUSH } from "./forest/clay.ts";
 import type { ParticlePriority, SpawnOptions } from "./fx-particles.ts";
 import { Telegraphs, groundFxColor } from "./telegraph.ts";
 import type { View } from "./view.ts";
@@ -209,6 +211,16 @@ const METEOR_TAIL = [
 
 const EARTH = 0xd8_bc_8c;
 
+const HUSH_FOR = 1.8;
+const HUSH_REACH = 11;
+const HUSH_IN = 6;
+const HUSH_OUT = 1.1;
+
+const COVER_STOPS = new Set(["bolt", "ember", "fireball", "hexbolt", "keg"]);
+const WALL_LOOK = 2.4;
+const WALL_ROOM = 0.7;
+const WALL_DIM = 0.22;
+
 const EXPLOSION_GLOW = new Map<string, readonly [power: number, life: number]>([
   ["meteor", [160, 1]],
   ["keg", [130, 0.7]],
@@ -220,6 +232,7 @@ const EXPLOSION_GLOW = new Map<string, readonly [power: number, life: number]>([
 
 const FLAME = { ash: 0x6a_50_4a, hot: 0xff_c2_4a, red: 0xf0_4a_24 } as const;
 
+const BITS_KEPT = 0.6;
 const CRACK_POOL = 6;
 const NEWBORN = 0.05;
 const CRACK_OPENS = 0.1;
@@ -354,7 +367,7 @@ const BREW_LANDS_MS = 270;
 const BREW_SPREADS_MS = 170;
 const TRAP_LANDS_MS = 190;
 const STAR_GAP_MS = 220;
-const PUFF_MORE = 1.25;
+const PUFF_MORE = 0.95;
 const SMALL_HEAL = 15;
 
 export class Fx {
@@ -364,6 +377,7 @@ export class Fx {
   readonly spikes: SpikePool;
   readonly pillars: PillarPool;
   private readonly glows: GlowPool;
+  private wall: { floor: number; ways: Ways; x: number; y: number } | null = null;
   readonly tails: TailPool;
   readonly stars: StarPool;
   private readonly stuck: StuckArrows;
@@ -461,6 +475,7 @@ export class Fx {
   readonly localHits: { crit: boolean }[] = [];
   /** Best kill streak this match (end-card stat). */
   bestStreak = 0;
+  private fighting = 0;
   private lx = 0;
   private ly = 0;
   private localTeam = "";
@@ -633,6 +648,12 @@ export class Fx {
       }
     }
 
+    if (w.phase === "ended") {
+      this.fighting = 0;
+      HUSH.value = 0;
+    }
+
+    this.hush(dt);
     const vdt = dt * this.scaleNow();
     this.numberStep = { dt: vdt, real: dt };
     tickFxShaders(vdt);
@@ -684,6 +705,12 @@ export class Fx {
 
   private att(x: number, y: number) {
     return Math.min(1, Math.max(0.2, 1 - Math.hypot(x - this.lx, y - this.ly) / 38));
+  }
+
+  private hush(dt: number) {
+    this.fighting = Math.max(0, this.fighting - dt);
+    const to = this.fighting > 0 ? 1 : 0;
+    HUSH.value += (to - HUSH.value) * Math.min(1, dt * (to > HUSH.value ? HUSH_IN : HUSH_OUT));
   }
 
   private within(x: number, y: number, r: number) {
@@ -835,6 +862,11 @@ export class Fx {
     const heavy = e.crit ?? false;
     const mine = e.by !== "" && e.by === this.localId;
     const onMe = e.to === this.localId;
+
+    if (mine || onMe || this.within(e.x, e.y, HUSH_REACH)) {
+      this.fighting = HUSH_FOR;
+    }
+
     const distantBasic = !mine && !onMe && !heavy && !this.within(e.x, e.y, 14);
     const priority: ParticlePriority = mine || onMe || heavy ? "major" : "impact";
     this.hitVisuals(e, { color, distantBasic, heavy, priority });
@@ -1001,12 +1033,69 @@ export class Fx {
   }
 
   private explosionFx(e: FxOf<"explosion">) {
+    if (!COVER_STOPS.has(e.kind)) {
+      this.burstFx(e);
+
+      return;
+    }
+
+    const lean = leanFrom(waysFrom(e.x, e.y, WALL_LOOK), WALL_LOOK, WALL_ROOM);
+
+    if (!lean) {
+      this.burstFx(e);
+
+      return;
+    }
+
+    const x = e.x + lean.x;
+    const y = e.y + lean.y;
+    const ways = waysFrom(x, y, WALL_LOOK);
+    this.wall = { floor: surfaceHeight(x, y), ways, x, y };
+    this.burstFx({ ...e, x, y });
+    this.wall = null;
+  }
+
+  private hold(o: SpawnOptions) {
+    const { wall } = this;
+
+    if (!wall) {
+      return;
+    }
+
+    const { vx = 0, vy = 0, vz = 0 } = o;
+    const speed = Math.hypot(vx, vz);
+    const drift = o.drag !== undefined && o.drag > 0 ? speed / o.drag : speed * o.life;
+    const room = Math.max(0, wall.ways(Math.atan2(vz, vx)) - o.size * 0.35);
+    const share = drift > room ? room / drift : 1;
+    o.vx = vx * share;
+    o.vz = vz * share;
+    o.vy = vy * 0.6;
+    o.y += wall.floor - surfaceHeight(o.x, o.z);
+    o.x = wall.x + (o.x - wall.x) * share;
+    o.z = wall.y + (o.z - wall.y) * share;
+  }
+
+  private lamp(x: number, y: number, color: number, power: number, opts: FlashOpts) {
+    const { height = 2.2 } = opts;
+    const shut = this.wall !== null;
+
+    this.glows.flash(x, y, color, shut ? power * WALL_DIM : power, {
+      ...opts,
+      height: shut ? Math.min(0.7, height) : height,
+    });
+  }
+
+  private burstFx(e: FxOf<"explosion">) {
+    if (this.within(e.x, e.y, HUSH_REACH)) {
+      this.fighting = HUSH_FOR;
+    }
+
     if (e.kind === "bolt") {
       this.star(e.x, 1.1, e.y, 1.3, 0xb0_70_ff, { life: 0.16, spikes: 8 });
       this.poof(e.x, 1, e.y, 5, { color: 0xc8_96_ff, size: 0.95, speed: 3, to: 0x6a_34_b0 });
       this.impactRing(e.x, e.y, 0xb0_70_ff, e.radius * 0.8);
       this.bubbles(e.x, e.y, 5, 0xb4_f0_5c, 0.6);
-      this.glows.flash(e.x, e.y, 0xb0_60_ff, 26, { height: 1.4, life: 0.25 });
+      this.lamp(e.x, e.y, 0xb0_60_ff, 26, { height: 1.4, life: 0.25 });
 
       return;
     }
@@ -1015,7 +1104,7 @@ export class Fx {
       this.star(e.x, 1.1, e.y, 1.45, 0xff_7a_1c, { life: 0.18, spikes: 5 });
       this.boom(e.x, e.y, 0.62, 4);
       this.blaze(e.x, e.y, 0.35, 2, 0.85, 220);
-      this.glows.flash(e.x, e.y, 0xff_8a_30, 30, { height: 1.4, life: 0.3 });
+      this.lamp(e.x, e.y, 0xff_8a_30, 30, { height: 1.4, life: 0.3 });
 
       return;
     }
@@ -1023,7 +1112,7 @@ export class Fx {
     const color = EXPLOSION_COLOR.get(e.kind) ?? 0xff_a0_30;
     const big = e.kind === "meteor";
     const [power, life] = EXPLOSION_GLOW.get(e.kind) ?? [60, 0.4];
-    this.glows.flash(e.x, e.y, e.kind === "smite" ? 0xff_a8_60 : color, power, {
+    this.lamp(e.x, e.y, e.kind === "smite" ? 0xff_a8_60 : color, power, {
       height: 4,
       life,
     });
@@ -1181,7 +1270,7 @@ export class Fx {
 
       case "hexbolt": {
         this.poof(e.x, 0.9, e.y, 9, { color: 0xb4_f0_5c, size: 1.7, speed: 3.6, to: 0x2c_8a_3c });
-        this.bubbles(e.x, e.y, 9, 0xd4_ff_8a, e.radius * 0.8);
+        this.bubbles(e.x, e.y, 9, 0xd4_ff_8a, this.wall ? 0.5 : e.radius * 0.8);
         break;
       }
 
@@ -2696,7 +2785,7 @@ export class Fx {
     life: number,
     priority: ParticlePriority = "impact",
   ) {
-    for (let i = 0; i < n; i += 1) {
+    for (let i = 0; i < Math.ceil(n * BITS_KEPT); i += 1) {
       const a = Math.random() * Math.PI * 2;
       const up = Math.random() * 0.8 + 0.2;
       const spd = speed * (0.5 + Math.random());
@@ -2710,6 +2799,7 @@ export class Fx {
       o.stretch = true;
       o.color = color;
       o.priority = priority;
+      this.hold(o);
       this.pools.spawn("bit", o);
     }
   }
@@ -2784,6 +2874,7 @@ export class Fx {
       o.color = color;
       o.to = to;
       o.priority = priority;
+      this.hold(o);
       this.pools.spawn("puff", o);
     }
   }
@@ -2808,6 +2899,7 @@ export class Fx {
       o.size = Math.min(2, 0.45 + r * 0.32) * (0.5 + Math.random() * 0.66);
       o.color = color;
       o.to = to;
+      this.hold(o);
       this.pools.spawn("puff", o);
     }
   }
@@ -2834,6 +2926,7 @@ export class Fx {
       o.via = FLAME.red;
       o.to = i % 4 === 0 ? FLAME.red : FLAME.ash;
       o.priority = priority;
+      this.hold(o);
       this.pools.spawn("puff", o);
     }
 

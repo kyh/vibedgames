@@ -133,11 +133,20 @@ export const clayTextures = () => {
 
 /** Uniforms every forest material reads; written once a frame. */
 export const FOREST_TIME = { value: 0 };
+/** How far the forest steps back for a fight, 0 to 1. */
+
+export const HUSH = { value: 0 };
 export const HERO_AT = { value: new THREE.Vector3(0, 1, 0) };
 export const HERO_SHOWN = { value: 0 };
 
 /** Where the other heroes stand (xyz), and whether each is in sight (w). */
 export const OTHERS_AT = { value: Array.from({ length: 5 }, () => new THREE.Vector4()) };
+
+/** The land, plants and water go darker, cooler and greyer; bodies and effects don't. */
+export const HUSH_GLSL = `
+  float hushed = dot(outgoingLight, vec3(0.3, 0.55, 0.15));
+  outgoingLight = mix(outgoingLight, mix(vec3(hushed), outgoingLight, 0.72) * vec3(0.76, 0.8, 0.88), uHush);
+`;
 
 interface ClayLook {
   /** Which relief is pressed into it, how large a repeat (world units), how deep. */
@@ -188,6 +197,7 @@ uniform sampler2D uCloud;
 uniform float uTime;
 uniform vec3 uHero;
 uniform float uHeroShown;
+uniform float uHush;
 vec3 clayRelief;
 vec2 clayUv() {
   vec3 n = abs(normalize(vClayNormal));
@@ -317,6 +327,7 @@ export const pressClay = (mat: THREE.MeshStandardMaterial, look: ClayLook) => {
     shader.uniforms.uRelief = { value: tex[look.relief] };
     shader.uniforms.uCloud = { value: tex.cloud };
     shader.uniforms.uTime = FOREST_TIME;
+    shader.uniforms.uHush = HUSH;
     shader.uniforms.uHero = HERO_AT;
     shader.uniforms.uHeroShown = HERO_SHOWN;
     shader.vertexShader = shader.vertexShader
@@ -330,7 +341,8 @@ export const pressClay = (mat: THREE.MeshStandardMaterial, look: ClayLook) => {
       )
       .replace("#include <color_fragment>", `#include <color_fragment>\n${COLOR}`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${NORMAL}`)
-      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${LIGHT}`);
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${LIGHT}`)
+      .replace("#include <opaque_fragment>", `${HUSH_GLSL}\n#include <opaque_fragment>`);
   };
 
   mat.customProgramCacheKey = () => "clay";

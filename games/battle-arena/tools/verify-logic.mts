@@ -496,6 +496,11 @@ test("the podium starts clean: nobody dashing, in the air or flashing, no spell 
   hero.abilities.R.rank = 1;
   assert.equal(castAbility(world, hero, "R", { dir: { x: 0, y: 1 }, point: hero }), true);
   step(world);
+  assert.equal(world.phase, "playing", "the deciding blow is seen first");
+
+  for (let frame = 0; frame < 40; frame += 1) {
+    step(world);
+  }
 
   assert.equal(world.phase, "ended");
   assert.deepEqual([world.grounds.length, world.strikes.length, hero.lastHitAt], [0, 0, 0]);

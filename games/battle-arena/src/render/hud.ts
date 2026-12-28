@@ -387,7 +387,9 @@ const nextButton = (buttons: HTMLButtonElement[], from: HTMLButtonElement, step:
     const along = (sideways ? dx : dy) * sign;
     const cost = along + Math.abs(sideways ? dy : dx) * 3;
 
-    if (along > 4 && cost < bestCost) {
+    const sameRow = !sideways || Math.abs(dy) < Math.max(a.height, b.height) * 0.8;
+
+    if (sameRow && along > 4 && cost < bestCost) {
       best = button;
       bestCost = cost;
     }

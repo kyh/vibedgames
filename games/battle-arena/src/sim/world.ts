@@ -170,6 +170,7 @@ export const createWorld = (seed: number, opts: { soloMercy?: boolean } = {}) =>
     boss,
     campRespawnAt: {},
     coins: [],
+    decided: null,
     deliveries: [],
     fx: [],
     gameTime: 0,
@@ -894,6 +895,8 @@ const PODIUM = [
   { x: 5.5, y: 10 },
 ] as const;
 
+const LAST_BLOW_MS = 1100;
+
 const endMatch = (w: World, winner: string, name: string) => {
   w.phase = "ended";
   w.winner = winner;
@@ -905,7 +908,11 @@ const endMatch = (w: World, winner: string, name: string) => {
     u.pendingAttack = null;
   }
 
-  for (const [i, u] of standings(w).entries()) {
+  const places = standings(w).toSorted(
+    (a, b) => Number(b.team === winner) - Number(a.team === winner),
+  );
+
+  for (const [i, u] of places.entries()) {
     const spot = PODIUM[i];
 
     if (!spot) {
@@ -934,14 +941,21 @@ const checkWin = (w: World) => {
     return;
   }
 
-  const heroes = [...w.units.values()].filter((u) => u.kind === "hero");
-
-  for (const u of heroes) {
-    if (u.kills >= w.killGoal) {
-      endMatch(w, u.team, u.name);
-
-      return;
+  if (w.decided) {
+    if (w.now - w.decided.at >= LAST_BLOW_MS) {
+      endMatch(w, w.decided.team, w.decided.name);
     }
+
+    return;
+  }
+
+  const heroes = [...w.units.values()].filter((u) => u.kind === "hero");
+  const first = heroes.find((u) => u.kills >= w.killGoal);
+
+  if (first) {
+    w.decided = { at: w.now, name: first.name, team: first.team };
+
+    return;
   }
 
   if (w.gameTime >= w.matchTime) {

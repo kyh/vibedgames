@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { FIELD_N, readField, riverField, smoothField, WATER_Y } from "../../data/terrain.ts";
-import { clayTextures, FOREST_TIME } from "./clay.ts";
+import { clayTextures, FOREST_TIME, HUSH, HUSH_GLSL } from "./clay.ts";
 import { fillPatch } from "./contour.ts";
 
 const HEAD = `
 uniform sampler2D uCloud;
 uniform float uTime;
+uniform float uHush;
 varying vec2 vWet;
 varying vec3 vAt;
 `;
@@ -50,6 +51,7 @@ const wet = (mat: THREE.MeshStandardMaterial) => {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uCloud = { value: cloud };
     shader.uniforms.uTime = FOREST_TIME;
+    shader.uniforms.uHush = HUSH;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -63,6 +65,7 @@ const wet = (mat: THREE.MeshStandardMaterial) => {
       .replace("#include <common>", `#include <common>\n${HEAD}`)
       .replace("#include <color_fragment>", COLOR)
       .replace("#include <normal_fragment_maps>", NORMAL)
+      .replace("#include <opaque_fragment>", `${HUSH_GLSL}\n#include <opaque_fragment>`)
       .replace(
         "#include <lights_fragment_end>",
         "#include <lights_fragment_end>\nreflectedLight.directSpecular = 0.17 * reflectedLight.directSpecular / (0.17 + reflectedLight.directSpecular);",

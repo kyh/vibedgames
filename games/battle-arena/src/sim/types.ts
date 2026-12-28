@@ -336,6 +336,8 @@ export interface World {
   gameTime: number;
   phase: GamePhase;
   winner: Team | null;
+  /** The kill that decided the match, while its blow still plays out. */
+  decided: { team: Team; name: string; at: number } | null;
   killGoal: number;
   matchTime: number;
   suddenDeath: boolean;

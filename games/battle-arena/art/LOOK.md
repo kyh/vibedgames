@@ -14,6 +14,9 @@ A clay toy diorama: a sunny forest clearing you could pick up. The mood referenc
 - Smoke, sparks and chips shrink out of the way round your own hero and in front of every other hero you can see, by their own size. Stars that go off together share the room, and all the effect lamps together have one budget, so a pile-up never bleaches out.
 - A body is never without a pose: a finished move holds its last frame until the next one has faded in.
 - Light favours the fight: the frame falls off cool and dark toward its corners, and every body has a warm edge light. A body that is hit flashes, but its form stays readable through the flash.
+- A hit runs white, then red, round the edges of the body. It never paints over the body's own colours.
+- The forest steps back for a fight: land, plants and water go a little darker, cooler and greyer while blows land within 11 metres, and come back after. Bodies and effects keep their full colour (`HUSH`).
+- A burst that cover stops stays on its own side of it: it leans off the wall, its smoke rolls along the foot, and its light doesn't reach whoever stands above.
 - Your own hero in Vanish is a solid violet shadow with a bright edge, never see-through. Only enemies fade.
 - Dust is tan, darker than any spell. It goes by shrinking whole and splits along its folds only at the very end; burning smoke cools to ash first. It gives way as the air fills up, so a brawl shows its spells first.
 - What was live at the last kill plays out on the end screen and is gone within about a second.

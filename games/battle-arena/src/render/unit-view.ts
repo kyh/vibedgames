@@ -87,8 +87,8 @@ const GATHER_COLOR = new Map([
 const OWN_FLASH = 0.7;
 const SHADE = 0.88;
 const SHADE_EASE = 14;
-const BIG_FLASH = 0.38;
-const BODY_FLASH = 0.72;
+const BIG_FLASH = 0.7;
+const BODY_FLASH = 1;
 const CORPSE_MS = 620;
 const CORPSE_SHRINK_MS = 220;
 
