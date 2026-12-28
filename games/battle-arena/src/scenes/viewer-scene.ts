@@ -1,9 +1,9 @@
+import { createAnimationLab, threePose } from "@vibedgames/animation-lab";
 import * as THREE from "three";
 import { CHAMPIONS } from "../data/champions.ts";
 import type { ChampDef } from "../data/champions.ts";
 import { ATTACK_SETS } from "../data/clip-timing.ts";
 import { SIM_DT, LEVEL_CAP, XP_CURVE } from "../data/config.ts";
-import { abilityIcon, attackIcon, portrait } from "../data/icons.ts";
 import { CAMPS } from "../data/map.ts";
 import { terrainHeight } from "../data/terrain.ts";
 import { castAbility } from "../sim/abilities.ts";
@@ -14,6 +14,7 @@ import { recomputeStats } from "../sim/stats.ts";
 import { ALL_ABILITY_KEYS } from "../sim/types.ts";
 import type { AbilityKey, Unit, World } from "../sim/types.ts";
 import { createWorld, spawnHero, step, syncAbilityRanks } from "../sim/world.ts";
+import { Environment } from "../render/environment.ts";
 import { Fx } from "../render/fx.ts";
 import { AnimatedCharacter } from "../render/animated-character.ts";
 import type { ModelLibrary } from "../render/models.ts";
@@ -25,8 +26,8 @@ type ViewerKeycaps = { [K in AbilityKey]?: string };
 
 const VIEWER_KEYCAP: ViewerKeycaps = { DASH: "⇧", JUMP: "␣" };
 
-const SUBJECT = { x: 0, y: 16 };
-const DUMMY = { x: 7, y: 16 };
+const SUBJECT = { x: 20.5, y: 24.7 };
+const DUMMY = { x: 27.5, y: 24.7 };
 const DUMMY_ID = "h-dummy";
 const OWNER = "viewer";
 
@@ -226,69 +227,10 @@ const regionColor = (s: DrawRegion) => {
   return s.forward === 0 ? 0xff_c8_3c : 0x3c_c8_ff;
 };
 
-const HOTKEY_ABILITY = { e: "E", q: "Q", r: "R", w: "W" } as const;
-
-let styled = false;
-
-const injectStyle = () => {
-  if (styled) {
-    return;
-  }
-
-  styled = true;
-  const s = document.createElement("style");
-  s.textContent = `
-#ba-viewer{position:fixed;inset:0;z-index:40;pointer-events:none;font-family:ui-monospace,monospace;color:#fff}
-#ba-viewer button{pointer-events:auto;cursor:pointer;font:700 11px ui-monospace,monospace;color:#fff;background:rgba(30,38,60,.9);border:1px solid rgba(255,255,255,.18);border-radius:7px;padding:6px 10px}
-#ba-viewer button:hover{border-color:#ffd24a;color:#ffd24a}
-#ba-viewer input{pointer-events:auto;background:rgba(10,14,24,.9);border:1px solid rgba(255,255,255,.2);border-radius:6px;color:#fff;font:600 11px ui-monospace,monospace;padding:5px 7px}
-.vw-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;padding:8px 12px;background:linear-gradient(#080a12ee,#080a1200)}
-.vw-logo{font:900 italic 16px system-ui,sans-serif;letter-spacing:-1px;color:#ffd24a;margin-right:6px}
-.vw-name{font:700 12px ui-monospace,monospace;color:#9fd0ff;margin-right:auto}
-.vw-roster{position:absolute;top:46px;left:10px;bottom:44px;width:206px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;background:rgba(8,10,18,.82);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px;pointer-events:auto}
-.vw-roster-h{font:800 10px ui-monospace,monospace;letter-spacing:1px;opacity:.55;padding:6px 2px 2px}
-.vwr{display:flex;align-items:center;gap:8px;text-align:left;background:rgba(20,26,42,.85);border-radius:6px;padding:5px 8px}
-.vwr img{width:26px;height:26px;border-radius:5px;flex:none;background:#0a0e18}
-.vwr-dot{width:26px;height:26px;border-radius:5px;flex:none;background:radial-gradient(circle at 40% 35%,#cfd8e0 0%,#5a6474 55%,#1a2030 100%)}
-.vwr-txt{display:flex;flex-direction:column;min-width:0}
-.vwr-txt b{font-size:11px}
-.vwr-txt i{font-style:normal;font-size:9px;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#ba-viewer .vwr.on{border-color:#ffd24a;background:rgba(64,54,20,.9)}
-.vw-panel{position:absolute;top:46px;right:10px;bottom:44px;width:280px;display:flex;flex-direction:column;gap:6px;background:rgba(8,10,18,.85);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px;pointer-events:auto}
-.vw-tabs{display:flex;gap:4px}
-.vwt{flex:1}
-#ba-viewer .vwt.on{border-color:#ffd24a;color:#ffd24a;background:rgba(64,54,20,.9)}
-.vw-body{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:4px;min-height:0}
-.vw-sect{font:800 10px ui-monospace,monospace;letter-spacing:1px;opacity:.55;padding:7px 2px 2px}
-.vw-dim{opacity:.6;font-weight:600;letter-spacing:0}
-.vwa{display:flex;align-items:center;gap:8px;text-align:left;background:rgba(20,26,42,.85);border-radius:6px;padding:6px 8px}
-.vwa img{width:34px;height:34px;border-radius:6px;flex:none;background:#0a0e18}
-.vwa-key{font:900 12px ui-monospace,monospace;color:#ffd24a;width:14px;flex:none;text-align:center}
-.vwa-txt{display:flex;flex-direction:column;min-width:0}
-.vwa-txt b{font-size:11px}
-.vwa-txt i{font-style:normal;font-size:9px;opacity:.65;line-height:1.25;white-space:normal}
-#ba-viewer .vwa.on{border-color:#7dffb0;background:rgba(20,52,34,.9)}
-.vw-note{font:600 9px ui-monospace,monospace;opacity:.45;padding:8px 2px;line-height:1.4}
-.vw-ctl{display:flex;align-items:center;gap:8px;padding:2px 0}
-.vw-chk{display:flex;align-items:center;gap:4px;font:600 11px ui-monospace,monospace}
-#vw-speed{flex:1;padding:0}
-#vw-speed-val{font:700 10px ui-monospace,monospace;opacity:.8;width:38px;text-align:right}
-.vw-clips{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:3px;min-height:0}
-.vwc{display:flex;justify-content:space-between;gap:6px;text-align:left;background:rgba(20,26,42,.85);border-radius:5px;padding:4px 8px;font-weight:600}
-.vwc span{opacity:.5;font-weight:600}
-#ba-viewer .vwc.on{border-color:#7dffb0;color:#7dffb0;background:rgba(20,52,34,.9)}
-.vw-help{position:absolute;left:0;right:0;bottom:0;text-align:center;padding:8px;font:600 11px ui-monospace,monospace;opacity:.55;background:linear-gradient(#080a1200,#080a12dd)}
-.vw-dummyhp{position:absolute;top:52px;left:50%;transform:translateX(-50%);width:340px;max-width:60vw;display:flex;flex-direction:column;gap:3px;align-items:center;pointer-events:none}
-.vw-dh-bar{width:100%;height:9px;border-radius:5px;background:rgba(10,14,22,.85);border:1px solid rgba(255,80,90,.35);overflow:hidden}
-.vw-dh-bar>i{display:block;height:100%;background:linear-gradient(90deg,#ff5a5a,#ff9a5a);transition:width .08s linear}
-.vw-dh-txt{font:700 11px ui-monospace,monospace;color:#ffd9b0;text-shadow:0 1px 2px #000;letter-spacing:.02em}
-`;
-  document.head.append(s);
-};
-
 export class ViewerScene {
   private readonly world: World;
   private readonly worldView: WorldView;
+  private readonly environment: Environment;
   private readonly fx: Fx;
   private readonly scene: THREE.Scene;
   private acc = 0;
@@ -309,13 +251,18 @@ export class ViewerScene {
   private soloBlob: THREE.Mesh | null = null;
   private soloChainAt = -1;
   private activeClip = "";
-  private loop = true;
-  private speed = 1;
+  private lab?: ReturnType<typeof createAnimationLab>;
+  private hud = "";
+  private bones: Parameters<typeof threePose>[0] = [];
+  private skeleton?: THREE.SkeletonHelper;
+  private grid?: THREE.GridHelper;
+  private travelScale = 1;
+  private draw?: () => void;
   private attackIdx = 0;
 
-  private yaw = 0;
+  private yaw = -2.3;
   private pitch = 0.3;
-  private dist = 10;
+  private dist = 8;
   private readonly target = new THREE.Vector3(SUBJECT.x, 0, SUBJECT.y);
   private panX = 0;
   private panZ = 0;
@@ -324,14 +271,9 @@ export class ViewerScene {
   private lastPX = 0;
   private lastPY = 0;
 
-  private searchQ = "";
-  private panelEl: HTMLElement | null = null;
-  private nameEl: HTMLElement | null = null;
-  private dummyHudEl: HTMLElement | null = null;
   private showHitViz = false;
   private hitVizGroup: THREE.Group | null = null;
   private hitVizKey = "";
-  private rosterEl: HTMLElement | null = null;
   private readonly view: View;
   private readonly lib: ModelLibrary;
 
@@ -364,6 +306,8 @@ export class ViewerScene {
 
     this.spawnDummy();
 
+    this.environment = new Environment(this.scene, lib, { decor: false });
+    this.environment.setup();
     this.worldView = new WorldView(this.scene, lib);
     this.fx = new Fx(this.scene, view);
     this.fx.warm(view.renderer, view.camera);
@@ -372,10 +316,211 @@ export class ViewerScene {
   }
 
   init() {
-    this.buildUI();
     this.bindInput();
-    this.applyMode();
+    this.lab = createAnimationLab({
+      title: "Battle Arena",
+      project: (point) => {
+        const screen = new THREE.Vector3(...point).project(this.view.camera);
+
+        return [(screen.x + 1) / 2, (1 - screen.y) / 2];
+      },
+      parameters: {
+        "Travel speed multiplier": {
+          value: 1,
+          min: 0,
+          max: 2,
+          step: 0.05,
+          set: (value) => {
+            this.travelScale = value;
+          },
+        },
+      },
+      canvas: this.view.renderer.domElement,
+      afterRender: (draw) => {
+        this.draw = draw;
+      },
+      info: () => (this.tab === "abilities" ? this.hud : "Drag to orbit · wheel to zoom"),
+      saveView: () => {
+        const { yaw, pitch, dist: distance, panX, panZ } = this;
+        const target = this.target.clone();
+
+        return () => {
+          this.yaw = yaw;
+          this.pitch = pitch;
+          this.dist = distance;
+          this.panX = panX;
+          this.panZ = panZ;
+          this.target.copy(target);
+          this.updateCamera(0);
+        };
+      },
+      views: {
+        Front: () => {
+          this.camera(0);
+        },
+        Side: () => {
+          this.camera(Math.PI / 2);
+        },
+        Rear: () => {
+          this.camera(Math.PI);
+        },
+        "Three-quarter": () => {
+          this.camera(0.65);
+        },
+      },
+      toggles: {
+        "Hit regions": {
+          overlay: true,
+          initial: false,
+          get: () => this.showHitViz,
+          set: (enabled) => {
+            this.showHitViz = enabled;
+
+            if (this.hitVizGroup) {
+              this.hitVizGroup.visible = enabled;
+            }
+          },
+        },
+        Skeleton: {
+          overlay: true,
+          initial: false,
+          get: () => this.skeleton?.visible ?? false,
+          disabled: () => !this.skeleton,
+          set: (enabled) => {
+            if (this.skeleton) {
+              this.skeleton.visible = enabled;
+            }
+          },
+        },
+        "Ground grid": {
+          overlay: true,
+          initial: false,
+          get: () => this.grid?.visible ?? false,
+          set: (enabled) => {
+            if (!this.grid && enabled) {
+              this.grid = new THREE.GridHelper(10, 20);
+              this.scene.add(this.grid);
+              this.grid.position.set(
+                SUBJECT.x,
+                terrainHeight(SUBJECT.x, SUBJECT.y) + 0.09,
+                SUBJECT.y,
+              );
+            }
+
+            if (this.grid) {
+              this.grid.visible = enabled;
+            }
+          },
+        },
+      },
+      controls: {
+        "Reset stage": () => {
+          this.reset();
+        },
+        "Map editor": () => {
+          location.href = `${location.pathname}?editor=1`;
+        },
+        Lobby: () => {
+          location.href = location.pathname;
+        },
+      },
+      characters: ROSTER.map((entry) => ({
+        id: entry.id,
+        label: entry.label,
+        clips: () => this.actions(entry),
+      })),
+    });
     this.view.refreshShadows();
+  }
+
+  private camera(offset: number) {
+    this.panX = 0;
+    this.panZ = 0;
+    this.yaw = (this.solo?.root.rotation.y ?? Math.PI / 2) + offset;
+    this.pitch = 0.15;
+    this.updateCamera(1);
+  }
+  private scenario(entry: RosterEntry, action: AbilityKey | "attack" | null) {
+    this.select(entry.id);
+    this.setTab("abilities");
+    this.applyMode();
+    this.updateCamera(1);
+    this.action = action;
+    this.nextCastAt = 0;
+    this.nextSwingT = 0;
+
+    if (this.solo) {
+      this.solo.play("Idle_B", { fade: 0 });
+      this.activeClip = "Idle_B";
+    }
+  }
+  private actions(entry: RosterEntry) {
+    const { champ } = entry;
+
+    const abilities = champ
+      ? ALL_ABILITY_KEYS.map((key) => ({
+          id: `cast-${key}`,
+          key: VIEWER_KEYCAP[key] ?? key,
+          label: champ.abilities[key].name,
+          detail: champ.abilities[key].desc,
+          start: () => {
+            this.scenario(entry, key);
+          },
+        }))
+      : [];
+
+    const clips = this.clipList(entry).map((id) => ({
+      id,
+      group: clipGroup(id),
+      duration: this.clipDuration(id, entry),
+      profile: {
+        feet: champ && id.startsWith("Running") ? ["footl", "footr"] : [],
+        loop: /^(?:Idle|Walking|Running|Sprint)/u.test(id),
+      },
+      seek: (seconds: number) => {
+        this.select(entry.id);
+        this.setTab("animations");
+        this.activeClip = id;
+        this.soloChainAt = -1;
+        this.solo?.sampleClip(id, seconds);
+
+        const pose = threePose(this.bones);
+        const yaw = this.solo?.root.rotation.y ?? 0;
+
+        const distance = id.startsWith("Running")
+          ? seconds * (champ?.base.moveSpeed ?? 0) * this.travelScale
+          : 0;
+
+        return {
+          ...pose,
+          travel: [Math.sin(yaw) * distance, 0, Math.cos(yaw) * distance] satisfies [
+            number,
+            number,
+            number,
+          ],
+        };
+      },
+    }));
+
+    return [
+      {
+        id: "basic-attack",
+        key: "A",
+        label: "Basic attack",
+        start: () => {
+          this.scenario(entry, "attack");
+        },
+      },
+      {
+        id: "standby",
+        label: "Stand by",
+        start: () => {
+          this.scenario(entry, null);
+        },
+      },
+      ...abilities,
+      ...clips,
+    ];
   }
 
   private spawnDummy() {
@@ -486,6 +631,21 @@ export class ViewerScene {
     blob.position.set(SUBJECT.x, terrainHeight(SUBJECT.x, SUBJECT.y) + 0.08, SUBJECT.y);
     this.scene.add(blob);
     this.solo = char;
+    this.bones = [];
+    char.root.traverse((node) => {
+      if (node instanceof THREE.Bone) {
+        this.bones.push(node);
+      }
+    });
+    this.skeleton = new THREE.SkeletonHelper(char.root);
+    this.skeleton.visible = false;
+
+    if (!Array.isArray(this.skeleton.material)) {
+      this.skeleton.material.depthTest = false;
+    }
+
+    this.skeleton.renderOrder = 100;
+    this.scene.add(this.skeleton);
     this.soloEntry = entry;
     this.soloBlob = blob;
     this.soloChainAt = -1;
@@ -504,6 +664,11 @@ export class ViewerScene {
   }
 
   private disposeSolo() {
+    this.skeleton?.removeFromParent();
+    this.skeleton?.dispose();
+    this.skeleton = undefined;
+    this.bones = [];
+
     if (this.solo) {
       this.scene.remove(this.solo.root);
       this.solo.dispose();
@@ -563,95 +728,8 @@ export class ViewerScene {
       this.removeHero();
       this.ensureSolo(this.selected);
     }
-
-    this.renderRosterActive();
-    this.renderPanel();
-
-    if (this.nameEl) {
-      this.nameEl.textContent = `${this.selected.label} · ${this.selected.sub}`;
-    }
   }
 
-  /** Select an ability as the looping action (radio). Clicking the selected
-   *  ability again deselects → idle. The loop walks into range and re-casts. */
-  cast(key: AbilityKey) {
-    if (this.selected.kind !== "champ") {
-      return;
-    }
-
-    if (this.tab !== "abilities") {
-      this.setTab("abilities");
-    }
-
-    this.action = this.action === key ? null : key;
-    this.nextCastAt = 0;
-    this.renderPanel();
-  }
-
-  /** Select BASIC ATTACK as the looping action (radio; re-click deselects).
-   *  Champ: continuous sim auto-attack. Creep/boss: standalone swing loop. */
-  attack() {
-    if (this.selected.kind === "champ" && this.tab !== "abilities") {
-      this.setTab("abilities");
-    }
-
-    this.action = this.action === "attack" ? null : "attack";
-    this.nextSwingT = 0;
-    this.renderPanel();
-  }
-
-  /** Play a raw clip on the standalone subject (Animations tab). */
-  playClip(name: string) {
-    if (this.simMode) {
-      this.setTab("animations");
-    }
-
-    const char = this.solo;
-
-    if (!char) {
-      return;
-    }
-
-    const { loop } = this;
-    char.play(name, { fade: 0.12, loop, timeScale: this.speed });
-    this.activeClip = name;
-
-    if (loop) {
-      this.soloChainAt = -1;
-    } else {
-      const d = this.clipDuration(name);
-      this.soloChainAt = d > 0 ? this.t + d / Math.max(0.1, this.speed) + 0.05 : -1;
-    }
-
-    this.refreshClipHighlight();
-  }
-
-  setLoop(v: boolean) {
-    this.loop = v;
-    const el = document.querySelector("#vw-loop");
-
-    if (el instanceof HTMLInputElement) {
-      el.checked = v;
-    }
-  }
-
-  setSpeed(v: number) {
-    this.speed = clamp(v, 0.1, 2);
-    this.solo?.setTimeScale(this.speed);
-    const el = document.querySelector("#vw-speed");
-
-    if (el instanceof HTMLInputElement) {
-      el.value = String(this.speed);
-    }
-
-    const lab = document.querySelector("#vw-speed-val");
-
-    if (lab) {
-      lab.textContent = `${this.speed.toFixed(2)}×`;
-    }
-  }
-
-  /** Re-place subject + dummy at their posts. */
   reset() {
     const h = this.hero();
 
@@ -697,8 +775,8 @@ export class ViewerScene {
     };
   }
 
-  private clipList() {
-    const large = this.selected.rig === "large";
+  private clipList(entry: RosterEntry) {
+    const large = entry.rig === "large";
     const out: string[] = [];
 
     for (const n of this.lib.clipNames()) {
@@ -714,13 +792,14 @@ export class ViewerScene {
     return out;
   }
 
-  private clipDuration(name: string) {
-    const prefix = this.selected.rig === "large" ? "Large/" : "";
+  private clipDuration(name: string, entry = this.selected) {
+    const prefix = entry.rig === "large" ? "Large/" : "";
 
     return this.lib.getClip(prefix + name)?.duration ?? 0;
   }
 
-  update(dt: number) {
+  update(delta: number) {
+    const dt = this.lab?.tick(delta) ?? delta;
     this.t += dt;
 
     if (this.simMode) {
@@ -744,23 +823,27 @@ export class ViewerScene {
     const { solo } = this;
 
     if (solo) {
-      solo.update(dt);
+      if (this.tab === "abilities") {
+        solo.update(dt);
+      }
 
       if (this.soloChainAt > 0 && this.t >= this.soloChainAt) {
         this.soloChainAt = -1;
-        solo.play("Idle_B", { fade: 0.25, loop: true, timeScale: this.speed });
+        solo.play("Idle_B", { fade: 0.25, loop: true });
         this.activeClip = "Idle_B";
-        this.refreshClipHighlight();
       }
     }
 
     this.fx.update(this.world, dt);
     const rdt = dt * this.fx.scaleNow();
     this.worldView.sync(this.world, rdt);
-    this.updateCamera(dt);
+    this.updateCamera(delta);
+    this.environment.update(this.t, this.view.camera);
     this.view.camera.updateMatrixWorld();
     this.fx.drawNumbers();
     this.view.render();
+    this.draw?.();
+    this.draw = undefined;
   }
 
   private driveSubject() {
@@ -1061,19 +1144,9 @@ export class ViewerScene {
   }
 
   private updateDummyHud(d: Unit) {
-    const el = this.dummyHudEl;
-
-    if (!el) {
-      return;
-    }
-
     const dps = Math.round(this.dummyDmgWindow.reduce((s, x) => s + x.d, 0) / 3);
-    const pct = Math.max(0, Math.min(100, (d.hp / d.maxHp) * 100));
-    el.innerHTML =
-      `<div class="vw-dh-bar"><i style="width:${pct.toFixed(1)}%"></i></div>` +
-      `<span class="vw-dh-txt">DUMMY ${Math.round(d.hp)}/${d.maxHp} · hit ${this.dummyLastDmg} · ${dps} DPS · deaths ${this.dummyKills}</span>`;
+    this.hud = `Dummy ${Math.round(d.hp)}/${d.maxHp} · hit ${this.dummyLastDmg} · ${dps} DPS · deaths ${this.dummyKills}`;
   }
-
   private updateCamera(dt: number) {
     const h = this.hero();
     let sx = SUBJECT.x;
@@ -1156,288 +1229,5 @@ export class ViewerScene {
       },
       { passive: false },
     );
-    window.addEventListener("keydown", (e) => {
-      if (document.activeElement instanceof HTMLInputElement) {
-        return;
-      }
-
-      const k = e.key.toLowerCase();
-
-      if (k === "q" || k === "w" || k === "e" || k === "r") {
-        if (this.selected.kind === "champ") {
-          this.cast(HOTKEY_ABILITY[k]);
-        }
-      } else if (k === "a") {
-        this.attack();
-      }
-    });
-  }
-
-  private buildUI() {
-    injectStyle();
-    const ui = document.createElement("div");
-    ui.id = "ba-viewer";
-
-    const rosterButtons = ROSTER.map((e) => {
-      const icon =
-        e.kind === "champ"
-          ? `<img src="${portrait(e.id)}" alt="">`
-          : `<span class="vwr-dot"></span>`;
-
-      return `<button class="vwr" data-id="${e.id}">${icon}<span class="vwr-txt"><b>${e.label}</b><i>${e.sub}</i></span></button>`;
-    }).join("");
-
-    ui.innerHTML = `
-      <div class="vw-top">
-        <span class="vw-logo">CHARACTER VIEWER</span>
-        <span class="vw-name" id="vw-name"></span>
-        <button id="vw-hitviz">HIT SURFACE</button>
-        <button id="vw-reset">RESET</button>
-        <button id="vw-editor">MAP EDITOR</button>
-        <button id="vw-lobby">LOBBY</button>
-      </div>
-      <div class="vw-roster" id="vw-roster">
-        <div class="vw-roster-h">CHAMPIONS</div>
-        ${rosterButtons}
-      </div>
-      <div class="vw-panel">
-        <div class="vw-tabs">
-          <button class="vwt" id="vw-tab-abilities" data-tab="abilities">ABILITIES</button>
-          <button class="vwt" id="vw-tab-animations" data-tab="animations">ANIMATIONS</button>
-        </div>
-        <div class="vw-body" id="vw-body"></div>
-      </div>
-      <div class="vw-dummyhp" id="vw-dummyhp"></div>
-      <div class="vw-help">LMB drag orbit · wheel zoom · RMB pan · Q/W/E/R cast · A attack</div>`;
-    document.body.append(ui);
-    this.panelEl = document.querySelector("#vw-body");
-    this.nameEl = document.querySelector("#vw-name");
-    this.dummyHudEl = document.querySelector("#vw-dummyhp");
-    this.rosterEl = document.querySelector("#vw-roster");
-
-    const firstCreep = ui.querySelector(`.vwr[data-id="${CREEPS[0]?.id ?? ""}"]`);
-
-    if (firstCreep) {
-      const h = document.createElement("div");
-      h.className = "vw-roster-h";
-      h.textContent = "ENEMIES";
-      firstCreep.before(h);
-    }
-
-    for (const btn of ui.querySelectorAll<HTMLButtonElement>(".vwr")) {
-      btn.addEventListener("click", () => {
-        const { id } = btn.dataset;
-
-        if (id !== undefined && id !== "") {
-          this.select(id);
-        }
-      });
-    }
-
-    for (const btn of ui.querySelectorAll<HTMLButtonElement>(".vwt")) {
-      btn.addEventListener("click", () => {
-        const { tab } = btn.dataset;
-
-        if (tab === "abilities" || tab === "animations") {
-          this.setTab(tab);
-        }
-      });
-    }
-
-    const hv = document.querySelector("#vw-hitviz");
-    hv?.addEventListener("click", () => {
-      this.showHitViz = !this.showHitViz;
-      hv.classList.toggle("on", this.showHitViz);
-
-      if (!this.showHitViz && this.hitVizGroup) {
-        this.hitVizGroup.visible = false;
-      }
-    });
-    document.querySelector("#vw-reset")?.addEventListener("click", () => {
-      this.reset();
-    });
-    document.querySelector("#vw-editor")?.addEventListener("click", () => {
-      location.href = `${location.pathname}?editor=1`;
-    });
-    document.querySelector("#vw-lobby")?.addEventListener("click", () => {
-      location.href = location.pathname;
-    });
-  }
-
-  private renderRosterActive() {
-    for (const btn of this.rosterEl?.querySelectorAll<HTMLButtonElement>(".vwr") ?? []) {
-      btn.classList.toggle("on", btn.dataset.id === this.selected.id);
-    }
-
-    document.querySelector("#vw-tab-abilities")?.classList.toggle("on", this.tab === "abilities");
-    document.querySelector("#vw-tab-animations")?.classList.toggle("on", this.tab === "animations");
-  }
-
-  private renderPanel() {
-    const box = this.panelEl;
-
-    if (!box) {
-      return;
-    }
-
-    this.renderRosterActive();
-
-    if (this.tab === "abilities") {
-      this.renderAbilities(box);
-    } else {
-      this.renderClips(box);
-    }
-  }
-
-  private renderAbilities(box: HTMLElement) {
-    const def = this.selected.champ;
-    const atkOn = this.action === "attack";
-
-    if (!def) {
-      box.innerHTML = `
-        <div class="vw-sect">BASIC ATTACK</div>
-        <button class="vwa ${atkOn ? "on" : ""}" id="vw-atk">
-          <img src="${attackIcon("melee")}" alt="">
-          <span class="vwa-key">A</span>
-          <span class="vwa-txt"><b>Basic Attack ${atkOn ? "· LOOPING" : ""}</b><i>Swings on repeat. Click again to stop.</i></span>
-        </button>
-        <div class="vw-note">Enemies have no abilities — browse their full rig on the ANIMATIONS tab.</div>`;
-      document.querySelector("#vw-atk")?.addEventListener("click", () => {
-        this.attack();
-      });
-
-      return;
-    }
-
-    const abilityRows = ALL_ABILITY_KEYS.map((key) => {
-      const a = def.abilities[key];
-      const on = this.action === key;
-
-      return `
-        <button class="vwa ${on ? "on" : ""}" data-key="${key}" title="${a.desc}">
-          <img src="${abilityIcon(def.id, key)}" alt="">
-          <span class="vwa-key">${VIEWER_KEYCAP[key] ?? key}</span>
-          <span class="vwa-txt"><b>${a.name}${a.isUltimate ? " ★" : ""}${on ? " · LOOPING" : ""}</b><i>${a.desc}</i></span>
-        </button>`;
-    }).join("");
-
-    box.innerHTML = `
-      <div class="vw-sect">BASIC ATTACK</div>
-      <button class="vwa ${atkOn ? "on" : ""}" id="vw-atk">
-        <img src="${attackIcon(def.attackKind)}" alt="">
-        <span class="vwa-key">A</span>
-        <span class="vwa-txt"><b>Basic Attack ${atkOn ? "· LOOPING" : ""}</b><i>Walks into range and swings at the dummy.</i></span>
-      </button>
-      <div class="vw-sect">ABILITIES <span class="vw-dim">(max rank · no cooldowns)</span></div>
-      ${abilityRows}
-      <div class="vw-note">Pick an action — it repeats through the real sim (walk into range, face the dummy, fire). Click the selected action again to idle.</div>`;
-    document.querySelector("#vw-atk")?.addEventListener("click", () => {
-      this.attack();
-    });
-
-    for (const btn of box.querySelectorAll<HTMLButtonElement>(".vwa[data-key]")) {
-      btn.addEventListener("click", () => {
-        const { key } = btn.dataset;
-        const match = ALL_ABILITY_KEYS.find((k) => k === key);
-
-        if (match) {
-          this.cast(match);
-        }
-      });
-    }
-  }
-
-  private renderClips(box: HTMLElement) {
-    const q = this.searchQ.trim().toLowerCase();
-    const grouped = new Map<string, string[]>();
-
-    for (const name of this.clipList()) {
-      if (q && !name.toLowerCase().includes(q)) {
-        continue;
-      }
-
-      const g = clipGroup(name);
-      const arr = grouped.get(g);
-
-      if (arr) {
-        arr.push(name);
-      } else {
-        grouped.set(g, [name]);
-      }
-    }
-
-    const sections = CLIP_GROUPS.flatMap((g) => {
-      if (!grouped.has(g)) {
-        return [];
-      }
-
-      const rows = (grouped.get(g) ?? [])
-        .map(
-          (n) =>
-            `<button class="vwc ${n === this.activeClip ? "on" : ""}" data-clip="${n}">${n}<span>${this.clipDuration(n).toFixed(2)}s</span></button>`,
-        )
-        .join("");
-
-      return [`<div class="vw-sect">${g}</div>${rows}`];
-    }).join("");
-
-    box.innerHTML = `
-      <input id="vw-search" placeholder="search clips…" value="${this.searchQ}">
-      <div class="vw-ctl">
-        <label class="vw-chk"><input type="checkbox" id="vw-loop" ${this.loop ? "checked" : ""}>loop</label>
-        <input type="range" id="vw-speed" min="0.1" max="2" step="0.05" value="${this.speed}">
-        <span id="vw-speed-val">${this.speed.toFixed(2)}×</span>
-      </div>
-      <div class="vw-clips" id="vw-clips">${sections}</div>`;
-    const search = document.querySelector("#vw-search");
-
-    if (search instanceof HTMLInputElement) {
-      search.addEventListener("input", () => {
-        this.searchQ = search.value;
-        const at = search.selectionStart;
-        this.renderClips(box);
-        const again = document.querySelector("#vw-search");
-
-        if (again instanceof HTMLInputElement) {
-          again.focus();
-
-          if (at !== null) {
-            again.setSelectionRange(at, at);
-          }
-        }
-      });
-    }
-
-    const loopEl = document.querySelector("#vw-loop");
-
-    if (loopEl instanceof HTMLInputElement) {
-      loopEl.addEventListener("change", () => {
-        this.setLoop(loopEl.checked);
-      });
-    }
-
-    const speedEl = document.querySelector("#vw-speed");
-
-    if (speedEl instanceof HTMLInputElement) {
-      speedEl.addEventListener("input", () => {
-        this.setSpeed(Number(speedEl.value));
-      });
-    }
-
-    for (const btn of box.querySelectorAll<HTMLButtonElement>(".vwc")) {
-      btn.addEventListener("click", () => {
-        const { clip } = btn.dataset;
-
-        if (clip !== undefined && clip !== "") {
-          this.playClip(clip);
-        }
-      });
-    }
-  }
-
-  private refreshClipHighlight() {
-    for (const btn of document.querySelectorAll<HTMLButtonElement>(".vwc")) {
-      btn.classList.toggle("on", btn.dataset.clip === this.activeClip);
-    }
   }
 }

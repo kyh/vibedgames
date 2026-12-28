@@ -28,6 +28,7 @@
     "./json": "./src/json.ts",
     "./openapi": "./src/openapi.ts",
     "./playtest/playtest-schema": "./src/playtest/playtest-schema.ts",
+    "./report/report-schema": "./src/report/report-schema.ts",
     "./run-in-order": "./src/run-in-order.ts",
     "./skills/skills-schema": "./src/skills/skills-schema.ts",
     "./surface-parity": "./src/surface-parity.ts"

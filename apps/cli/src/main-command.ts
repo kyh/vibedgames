@@ -21,6 +21,7 @@ export const mainCommand = defineCommand({
   subCommands: {
     blender: lazy(async () => await import("./commands/blender.ts"), "blenderCommand"),
     job: lazy(async () => await import("./commands/generate.ts"), "jobCommand"),
+    animation: lazy(async () => await import("./commands/animation.ts"), "animationCommand"),
     asset: lazy(async () => await import("./commands/asset.ts"), "assetCommand"),
     check: lazy(async () => await import("./commands/check.ts"), "checkCommand"),
     completions: lazy(async () => await import("./commands/completions.ts"), "completionsCommand"),
@@ -45,6 +46,7 @@ export const mainCommand = defineCommand({
         },
       });
     },
+    report: lazy(async () => await import("./commands/report.ts"), "reportCommand"),
     skills: lazy(async () => await import("./commands/skills.ts"), "skillsCommand"),
     update: lazy(async () => await import("./commands/update.ts"), "updateCommand"),
     whoami: lazy(async () => await import("./commands/whoami.ts"), "whoamiCommand"),

@@ -45,7 +45,7 @@ import { rand } from "../sys/rng.ts";
 import { REDUCED_MOTION } from "../sys/screen.ts";
 import { BLADE_UP, NOTICES, REINFORCED, SPARED } from "../data/notices.ts";
 import { slamOf, sparkTo } from "../render/bursts.ts";
-import { enemyHarm, mercy } from "../sys/director.ts";
+import { bossHarm, enemyHarm, mercy } from "../sys/director.ts";
 import type { Director } from "../sys/director.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { LastStand } from "./last-stand.ts";
@@ -353,7 +353,7 @@ export class Combat {
     }
 
     for (const m of boss.body.pendingMarks.splice(0)) {
-      this.siege.callBolt(m, m.left, this.director.biome);
+      this.siege.callBolt(m, m.left, 1 + bossHarm(this.director.night), this.director.biome);
     }
 
     if (boss.body.pendingAdds) {
@@ -375,9 +375,9 @@ export class Combat {
       }
 
       if (atk && rectsOverlap(atk, pb.hurtBox())) {
-        this.hurtPlayer(boss.body.kind.name, atk.dmg, Math.sign(pb.x - boss.body.x) || 1, pl);
+        this.hurtByBoss(atk.dmg, Math.sign(pb.x - boss.body.x) || 1, pl);
       } else if (boss.body.harmful && rectsOverlap(boss.body.bodyBox(), pb.hurtBox())) {
-        this.hurtPlayer(boss.body.kind.name, 1, Math.sign(pb.x - boss.body.x) || 1, pl);
+        this.hurtByBoss(1, Math.sign(pb.x - boss.body.x) || 1, pl);
       }
     }
   }
@@ -448,7 +448,7 @@ export class Combat {
 
     for (const pl of livePlayers(this.seat)) {
       if (!pl.body.dead && Math.hypot(pl.x - b.x, pl.y - PLAYER_BODY_H / 2 - b.y) < b.r + 8) {
-        this.hurtPlayer(this.bossName, b.dmg, Math.sign(pl.x - b.x) || 1, pl);
+        this.hurtByBoss(b.dmg, Math.sign(pl.x - b.x) || 1, pl);
       }
     }
   }
@@ -518,7 +518,7 @@ export class Combat {
 
       for (const pl of livePlayers(this.seat)) {
         if (!h.hitPlayer && !pl.body.dead && rectsOverlap(box, pl.body.hurtBox())) {
-          this.hurtPlayer(this.bossName, h.dmg, Math.sign(h.vx) || 1, pl);
+          this.hurtByBoss(h.dmg, Math.sign(h.vx) || 1, pl);
           h.hitPlayer = true;
         }
       }
@@ -813,7 +813,7 @@ export class Combat {
         if (!pl.body.dead && rectsOverlap(box, pl.body.hurtBox())) {
           this.hurtPlayer(
             b.biome > 0 ? this.bossName : this.boltName(),
-            1,
+            b.dmg,
             Math.sign(pl.x - b.x) || 1,
             pl,
           );
@@ -1080,13 +1080,13 @@ export class Combat {
 
       if (eb.pendingProjectile) {
         const { vx, vy, x, y } = eb.pendingProjectile;
-        this.spawnArrow(x, y, vx, vy, eb.kind.attackDmg ?? 1);
+        this.spawnArrow(x, y, vx, vy, eb.blow(eb.kind.attackDmg));
         sfx.arrow();
         eb.pendingProjectile = null;
       }
 
       for (const at of eb.pendingBolts.splice(0)) {
-        this.siege.callBolt(at, STORM_WARN);
+        this.siege.callBolt(at, STORM_WARN, eb.blow());
       }
 
       if (eb.pendingBlast) {
@@ -1273,6 +1273,10 @@ export class Combat {
   breakCombo() {
     this.run.combo = 0;
     this.scene.tweens.add({ alpha: 0, duration: 320, targets: this.chrome.comboText });
+  }
+
+  private hurtByBoss(dmg: number, dir: number, pl: Player) {
+    this.hurtPlayer(this.bossName, dmg + bossHarm(this.director.night), dir, pl);
   }
 
   private hurtPlayer(by: string, dmg: number, dir: number, pl: Player) {

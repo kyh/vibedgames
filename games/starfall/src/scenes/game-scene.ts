@@ -37,6 +37,7 @@ import type { Layers } from "../render/layers.ts";
 import { SHOP_PAD_KEYS, ShopPanel } from "../render/shop-panel.ts";
 import { WreckView } from "../render/wreck-view.ts";
 import { ShopView } from "../render/shop-view.ts";
+import { NoiseView } from "../render/noise-view.ts";
 import { ShipView } from "../render/ship-view.ts";
 import { Starfield } from "../render/starfield.ts";
 import { TerrainView } from "../render/terrain-view.ts";
@@ -67,6 +68,7 @@ import {
 } from "../shared/constants.ts";
 import type { SharedState, Vec, PlayerNetState } from "../shared/constants.ts";
 import { PLAYTEST_SURFACE, diag, installTestHooks } from "../shared/diag.ts";
+import { settleNoise } from "../shared/noise.ts";
 import { holdTotal } from "../shared/ore.ts";
 import { rand, reseed } from "../shared/rng.ts";
 import { downTree } from "../shared/upgrades.ts";
@@ -95,7 +97,7 @@ const MULTIPLAYER_HOST = import.meta.env.DEV
   ? "http://localhost:8787"
   : "https://party.vibedgames.com";
 
-const ROOM_DEFAULT = "starfall-arena-v14";
+const ROOM_DEFAULT = "starfall-arena-v15";
 
 const ROOM_PARAM = import.meta.env.DEV ? new URLSearchParams(location.search).get("room") : null;
 const ROOM = ROOM_PARAM === null || ROOM_PARAM === "" ? ROOM_DEFAULT : ROOM_PARAM;
@@ -179,6 +181,8 @@ export class GameScene extends Scene {
   private wreckView!: WreckView;
   private hud!: Hud;
   private view!: WorldView;
+  private noiseView!: NoiseView;
+
   private shipView!: ShipView;
   private net!: PlayerNet;
   private beacon!: BeaconClient;
@@ -539,6 +543,7 @@ export class GameScene extends Scene {
       buy: (skill) => this.shops.buy(skill, simNow()),
       strip: () => this.shops.strip(simNow()),
     });
+    this.noiseView = new NoiseView(this, link, pilot);
     this.shipView = new ShipView({
       fx,
       layers,
@@ -716,6 +721,8 @@ export class GameScene extends Scene {
       this.progress.applyBaseLoadout(now);
     }
 
+    this.hud.hear(settleNoise(this.pilot.noise, this.pilot.alive, now, dt), now);
+
     this.pilot.mastery.advance(now, this.pilot.alive, this.pilot.weapon.name);
 
     if (this.progress.streak > 0 && now >= this.progress.comboExpiresAt) {
@@ -733,6 +740,7 @@ export class GameScene extends Scene {
     }
 
     this.shipView.syncShips(now);
+    this.noiseView.update(now);
     this.view.syncAsteroids(now);
     this.view.syncUfo(now);
     this.view.syncItems();
@@ -961,6 +969,7 @@ export class GameScene extends Scene {
     diag.entities = this.world.enemies.length + this.world.asteroids.length;
     diag.beams = this.weapons.beams.length;
     diag.ore = holdTotal(this.pilot.hold);
+    diag.noise = this.pilot.noise.level;
     this.publishNet();
 
     if (PLAYTEST_SURFACE) {

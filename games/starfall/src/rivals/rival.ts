@@ -147,6 +147,7 @@ export const rivalState = (r: Rival, round: number, t: number, now: number) => {
     invuln: now < pilot.invulnUntil,
     magnet: false,
     nitro: pilot.boosts.has("nitro"),
+    noise: pilot.noise.level,
     overHp: 0,
     present: true,
     round,

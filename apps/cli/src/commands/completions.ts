@@ -24,6 +24,7 @@ const SUBCOMMANDS = [
   "job",
   "blender",
   "credits",
+  "report",
   "skills",
   "config",
   "update",

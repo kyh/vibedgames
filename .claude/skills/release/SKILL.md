@@ -1,6 +1,6 @@
 ---
 name: release
-description: 'Ship Vibedgames to any of its release channels, picked per run: the npm packages (`vibedgames` CLI, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`, `@vibedgames/factory`; CI publishes them on a tag), the OpenAI plugin zip (ChatGPT/Codex directory), the Claude directory connector, and the MCP Registry entry. Detects which channels changed since their last release and asks which to ship. Use when the user wants to release, publish, resubmit or ship a new version. Args optional: targets and bump, e.g. "release cli minor", "release openai", "release claude", "release npm patch", "release all".'
+description: 'Ship Vibedgames to any of its release channels, picked per run: the npm packages (`vibedgames` CLI, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`, `@vibedgames/animation-lab`, `@vibedgames/factory`; CI publishes them on a tag), the OpenAI plugin zip (ChatGPT/Codex directory), the Claude directory connector, and the MCP Registry entry. Detects which channels changed since their last release and asks which to ship. Use when the user wants to release, publish, resubmit or ship a new version. Args optional: targets and bump, e.g. "release cli minor", "release openai", "release claude", "release npm patch", "release all".'
 allowed-tools: Bash(*), Read, Edit, Write, AskUserQuestion
 ---
 
@@ -10,18 +10,19 @@ Ship one or more release channels. Each channel has its own version, change path
 
 ## Targets
 
-| Target        | What ships                                                 | Version lives in                           | Change paths                         | Tag prefix                 |
-| ------------- | ---------------------------------------------------------- | ------------------------------------------ | ------------------------------------ | -------------------------- |
-| `cli`         | `vibedgames` on npm                                        | `apps/cli/package.json`                    | `apps/cli`                           | `vibedgames@`              |
-| `multiplayer` | `@vibedgames/multiplayer` on npm                           | `packages/multiplayer/package.json`        | `packages/multiplayer`               | `@vibedgames/multiplayer@` |
-| `gamepad`     | `@vibedgames/gamepad` on npm                               | `packages/gamepad/package.json`            | `packages/gamepad`                   | `@vibedgames/gamepad@`     |
-| `playtest`    | `@vibedgames/playtest` on npm                              | `packages/playtest/package.json`           | `packages/playtest`                  | `@vibedgames/playtest@`    |
-| `factory`     | `@vibedgames/factory` + five platform packages on npm      | `apps/factory/package.json`                | `apps/factory`                       | `@vibedgames/factory@`     |
-| `openai`      | zip for the ChatGPT/Codex plugin directory (manual upload) | `apps/openai-plugin/plugin.json` `version` | `apps/openai-plugin`, `skills`       | `openai-plugin@`           |
-| `claude`      | Claude directory connector listing (manual form)           | none: `/mcp` deploys with every push       | `apps/web/src/lib/mcp*.ts`, `skills` | `claude-connector@<date>`  |
-| `registry`    | MCP Registry entry (`mcp-publisher publish`)               | `server.json` `version`                    | `server.json`                        | `mcp-registry@`            |
+| Target          | What ships                                                 | Version lives in                           | Change paths                         | Tag prefix                   |
+| --------------- | ---------------------------------------------------------- | ------------------------------------------ | ------------------------------------ | ---------------------------- |
+| `cli`           | `vibedgames` on npm                                        | `apps/cli/package.json`                    | `apps/cli`                           | `vibedgames@`                |
+| `multiplayer`   | `@vibedgames/multiplayer` on npm                           | `packages/multiplayer/package.json`        | `packages/multiplayer`               | `@vibedgames/multiplayer@`   |
+| `gamepad`       | `@vibedgames/gamepad` on npm                               | `packages/gamepad/package.json`            | `packages/gamepad`                   | `@vibedgames/gamepad@`       |
+| `animation-lab` | `@vibedgames/animation-lab` on npm                         | `packages/animation-lab/package.json`      | `packages/animation-lab`             | `@vibedgames/animation-lab@` |
+| `playtest`      | `@vibedgames/playtest` on npm                              | `packages/playtest/package.json`           | `packages/playtest`                  | `@vibedgames/playtest@`      |
+| `factory`       | `@vibedgames/factory` + five platform packages on npm      | `apps/factory/package.json`                | `apps/factory`                       | `@vibedgames/factory@`       |
+| `openai`        | zip for the ChatGPT/Codex plugin directory (manual upload) | `apps/openai-plugin/plugin.json` `version` | `apps/openai-plugin`, `skills`       | `openai-plugin@`             |
+| `claude`        | Claude directory connector listing (manual form)           | none: `/mcp` deploys with every push       | `apps/web/src/lib/mcp*.ts`, `skills` | `claude-connector@<date>`    |
+| `registry`      | MCP Registry entry (`mcp-publisher publish`)               | `server.json` `version`                    | `server.json`                        | `mcp-registry@`              |
 
-Aliases: `npm` = cli + multiplayer + gamepad + playtest + factory; `directories` = openai + claude; `all` = every target.
+Aliases: `npm` = cli + multiplayer + gamepad + playtest + animation-lab + factory; `directories` = openai + claude; `all` = every target.
 
 - Current branch: !`git rev-parse --abbrev-ref HEAD`
 - Working tree: !`git status --short`
@@ -50,7 +51,7 @@ Run in parallel:
 
 - `git status --porcelain` — if dirty in unrelated files, surface and ask whether to proceed.
 - `git fetch origin main && git status -sb` — must be on `main`, level with `origin/main`. CI refuses a tag on a commit that is not on main.
-- `npm view <pkg> version` for each candidate (`vibedgames`, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`, `@vibedgames/factory`) — current published.
+- `npm view <pkg> version` for each candidate (`vibedgames`, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`, `@vibedgames/animation-lab`, `@vibedgames/factory`) — current published.
 - The release set is what "Choosing what ships" picked: a single changed package (e.g. only `@vibedgames/gamepad`) still ships. Stop only if _every_ candidate dropped (nothing to release).
 
 ### 2. Bump

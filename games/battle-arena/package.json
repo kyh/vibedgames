@@ -16,6 +16,7 @@
     "@fontsource/nunito": "^6.0.0",
     "@fontsource/titan-one": "^6.0.0",
     "@repo/embed": "workspace:*",
+    "@vibedgames/animation-lab": "workspace:^",
     "@vibedgames/gamepad": "workspace:^",
     "@vibedgames/multiplayer": "workspace:^",
     "@vibedgames/playtest": "workspace:^",

@@ -721,6 +721,9 @@ importers:
       '@repo/embed':
         specifier: workspace:*
         version: link:../../packages/embed
+      '@vibedgames/animation-lab':
+        specifier: workspace:^
+        version: link:../../packages/animation-lab
       '@vibedgames/gamepad':
         specifier: workspace:^
         version: link:../../packages/gamepad
@@ -1012,6 +1015,9 @@ importers:
       '@repo/embed':
         specifier: workspace:*
         version: link:../../packages/embed
+      '@vibedgames/animation-lab':
+        specifier: workspace:^
+        version: link:../../packages/animation-lab
       '@vibedgames/gamepad':
         specifier: workspace:^
         version: link:../../packages/gamepad
@@ -1052,6 +1058,9 @@ importers:
       '@repo/embed':
         specifier: workspace:*
         version: link:../../packages/embed
+      '@vibedgames/animation-lab':
+        specifier: workspace:^
+        version: link:../../packages/animation-lab
       '@vibedgames/gamepad':
         specifier: workspace:^
         version: link:../../packages/gamepad
@@ -1408,6 +1417,37 @@ importers:
       vite:
         specifier: 'catalog:'
         version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  packages/animation-lab:
+    dependencies:
+      '@base-ui/react':
+        specifier: ^1.9.0
+        version: 1.9.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@use-gesture/react':
+        specifier: ^10.3.1
+        version: 10.3.1(react@19.3.1)
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@kyh/tsconfig':
+        specifier: 'catalog:'
+        version: 1.4.0(typescript@7.1.2)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
 
   packages/asset-tools:
     dependencies:
