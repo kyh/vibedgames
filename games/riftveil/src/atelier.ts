@@ -81,7 +81,13 @@ while (offset < file.byteLength) {
     const y = data.getInt16(j + 2, true) / 10_000;
     const z = data.getInt16(j + 4, true) / 10_000;
     positions.push(
-      ...fitPalm(meshes.length, data.getUint8(j + 10), x+fringeOffset(meshes.length,x,y,z), y, sculpt(meshes.length, x, y, z)),
+      ...fitPalm(
+        meshes.length,
+        data.getUint8(j + 10),
+        x + fringeOffset(meshes.length, x, y, z),
+        y,
+        sculpt(meshes.length, x, y, z),
+      ),
     );
     const shrink = 0.53 * T.MathUtils.smoothstep(y, 1.59, 1.73);
     covered.push(-shrink * x, shrink * (1.74 - y), -shrink * z);

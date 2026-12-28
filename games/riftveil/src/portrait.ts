@@ -9,14 +9,31 @@ const profiles = [
   [1.621, 0.008, 0.117, 0x6b_31_69, 0x31_14_39],
 ] as const;
 
-export const fringeOffset = (hero:number,x:number,y:number,z:number) => {
-  const h=y-(profiles[hero]??profiles[0])[0];
-  if(hero>1||h<0||h>.13||z<.094)return 0;
-  const tip=T.MathUtils.smoothstep(h,.002,.027)*(1-T.MathUtils.smoothstep(h,.042,.112));
-  if(hero===1){
-    return -.015*tip*T.MathUtils.smoothstep(z,.098,.119)*(1-T.MathUtils.smoothstep(x,-.047,-.018));
+export const fringeOffset = (hero: number, x: number, y: number, z: number) => {
+  const h = y - (profiles[hero] ?? profiles[0])[0];
+
+  if (hero > 1 || h < 0 || h > 0.13 || z < 0.094) {
+    return 0;
   }
-  return -.009*tip*T.MathUtils.smoothstep(z,.109,.12)*(1-T.MathUtils.smoothstep(x,-.038,-.02));
+
+  const tip =
+    T.MathUtils.smoothstep(h, 0.002, 0.027) * (1 - T.MathUtils.smoothstep(h, 0.042, 0.112));
+
+  if (hero === 1) {
+    return (
+      -0.015 *
+      tip *
+      T.MathUtils.smoothstep(z, 0.098, 0.119) *
+      (1 - T.MathUtils.smoothstep(x, -0.047, -0.018))
+    );
+  }
+
+  return (
+    -0.009 *
+    tip *
+    T.MathUtils.smoothstep(z, 0.109, 0.12) *
+    (1 - T.MathUtils.smoothstep(x, -0.038, -0.02))
+  );
 };
 
 export const sculpt = (hero: number, x: number, y: number, z: number) => {
@@ -122,8 +139,9 @@ void main(){
  col=mix(col,sideColor,cheek);
  if(hero==0||hero==1){
    float block=hero==0?.115:.108;
-   float fringe=smoothstep(block-.004,block,z)*smoothstep(.004,.014,y)*(1.-smoothstep(.084,.116,y));
-   if(hero==1)fringe*=1.-smoothstep(-.039,-.035,rest.x);
+   float fringe=smoothstep(block-.004,block,z)*smoothstep(hero==0?.016:.002,hero==0?.023:.012,y)*(1.-smoothstep(.084,.116,y));
+   if(hero==1)fringe*=1.-smoothstep(-.035,-.027,rest.x);
+   if(hero==1)fringe=max(fringe,smoothstep(.109,.121,z)*smoothstep(.058,.073,y)*(1.-smoothstep(.099,.118,y))*smoothstep(.026,.044,-rest.x));
    float rib=fract((rest.x-y*.36)*33.+sin(y*40.+rest.x*21.)*.19);
    vec3 bangs=mix(shade,strand,.24+.72*smoothstep(.025,.095,rib));
    bangs+=strand*.28*smoothstep(.3,.4,rib)*(1.-smoothstep(.52,.57,rib));
@@ -131,23 +149,24 @@ void main(){
    if(hero==0)fringe*=1.-.85*strands;
    else fringe*=1.-.82*smoothstep(.08,.17,col.r-col.g*2.8);
    col=mix(col,bangs,fringe);
-   if(hero==1&&y<-.014&&y>-.15&&x>.07){
-     float tear=smoothstep(.12,.28,min(col.r,min(col.g,col.b)));
+   if(hero==1&&y<-.014&&y>-.135&&x>.07){
+     float tear=smoothstep(.11,.27,min(col.r,min(col.g,col.b)))*smoothstep(-.135,-.087,y);
      col=mix(col,vec3(.58,.102,.013),tear);
    }
-   if(hero==0 && y<-.026 && y>-.13 && x>.068)col=mix(col,vec3(.015,.135,.175),smoothstep(.08,.116,x)*smoothstep(.13,.44,col.b));
+   if(hero==0)col=mix(col,vec3(.015,.135,.175),smoothstep(.08,.116,x)*smoothstep(.13,.44,col.b)*smoothstep(-.096,-.063,y)*(1.-smoothstep(-.05,-.024,y)));
    if(hero==0 && x>.086 && z<.085 && y>-.01)col=mix(col,lock,smoothstep(.086,.112,x));
  }
  if(hero==4||hero==3){
    float bleed=smoothstep(.54,.78,min(col.r,min(col.g,col.b)));
    col=mix(col,lock,bleed*smoothstep(-.084,-.058,y)*fall*smoothstep(.045,.061,x));
    if(hero==4){
-      float curl=smoothstep(.053,.062,x)*(1.-smoothstep(.10,.12,x));
+      float curl=smoothstep(.054,.062,x)*(1.-smoothstep(.071,.083,x+.09*y));
       float taper=smoothstep(-.18,-.1,y)*(1.-smoothstep(.057,.082,y));
       col=mix(col,lock,curl*taper*smoothstep(.069,.078,z));
       float templeMask=smoothstep(.032,.058,x)*(1.-smoothstep(.068,.081,z))*zone;
       col=mix(col,sideColor,templeMask);
       col=mix(col,lock,curl*taper*smoothstep(.075,.087,z));
+      if(y<.018 && x>.066 && z>.062)col=mix(col,lock,smoothstep(.018,.058,.04-y)*smoothstep(.062,.088,z));
    }
  }
  if(hero==4||hero==1){
@@ -161,10 +180,13 @@ void main(){
  }
  if(hero==3 && rest.x<-.11 && y<.036 && y>-.058)col=mix(col,lock,smoothstep(-.058,-.028,y));
  if(hero==3 && rest.x>.13 && z<.012 && y<.034 && y>-.06)col=mix(col,vec3(.85,.34,.007),smoothstep(.13,.164,rest.x)*.73);
- if(hero==5&&x>.054&&y<.03&&y>-.075)col=mix(col,lock,smoothstep(.054,.073,x));
- if(hero==2&&z<-.069&&y<.005&&y>-.27){
-   float braid=.48+.37*smoothstep(-.72,-.51,cos(y*137.+abs(rest.x)*52.));
-   col=mix(col,mix(shade,strand,braid),1.-smoothstep(-.11,-.069,z));
+ if(hero==5){
+   float bob=smoothstep(.056,.074,x+.14*y)*(1.-smoothstep(.018,.071,y))*smoothstep(-.094,-.054,y);
+   col=mix(col,lock,bob);
+ }
+ if(hero==2 && z<-.1){
+   float spill=smoothstep(.35,.67,col.r)*smoothstep(-.26,-.17,y)*(1.-smoothstep(-.12,-.067,y));
+   col=mix(col,col*vec3(.55,.72,1.),spill*(1.-smoothstep(-.142,-.1,z)));
  }
  if(hero==3&&rest.x>.12&&z<.025&&y<.04&&y>-.11)col=mix(col,vec3(.86,.37,.018),.72*smoothstep(.12,.15,rest.x));
  if(hero==3 && rest.x>.153 && y<.055 && y>-.11)col=mix(col,vec3(.95,.4,.012),smoothstep(.153,.181,rest.x)*.82);

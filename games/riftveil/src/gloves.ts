@@ -13,8 +13,8 @@ const cache = new Map<number, T.BufferGeometry>();
 
 const leather = new T.MeshStandardMaterial({
   vertexColors: true,
-  roughness: 0.59,
-  metalness: 0.15,
+  roughness: 0.47,
+  metalness: 0.12, emissive: 0x0e_0b_15,
 });
 
 const make = (hero: number, right: boolean) => {

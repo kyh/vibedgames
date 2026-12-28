@@ -18,9 +18,11 @@ jobs:
           pnpm exec oxfmt --write games/riftveil/src
           pnpm exec oxlint --fix games/riftveil/src || true
           pnpm exec oxfmt --write games/riftveil/src
-          pnpm exec oxlint games/riftveil/src || true
+          pnpm exec oxlint games/riftveil/src
           for f in view.ts atelier.ts portrait.ts impacts.ts streamers.ts surge.ts monuments.ts gloves.ts; do base64 -w 4800 "games/riftveil/src/$f" | sed "s/^/source-$f /"; done
-          pnpm --filter @repo/riftveil typecheck || true
+          pnpm --filter @repo/riftveil typecheck
+          pnpm --filter @repo/riftveil test
+          pnpm --filter @repo/riftveil build
       - working-directory: games/riftveil
         run: |
           echo 'export * from "three"' > review.mjs

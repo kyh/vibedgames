@@ -233,16 +233,26 @@ const glow = (c: number, size: number, parent: T.Object3D = scene) => {
   return a;
 };
 
-const rock = new T.MeshStandardMaterial({ map: stone, color: 0x55_49_62, flatShading: true, fog:false });
-rock.onBeforeCompile=(shader)=>{
-  shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
+const rock = new T.MeshStandardMaterial({
+  map: stone,
+  color: 0x55_49_62,
+  flatShading: true,
+  fog: false,
+});
+
+rock.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <opaque_fragment>",
+    `
   float sky=clamp(.45+.55*normal.y,0.,1.);
   float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
   vec3 haze=mix(vec3(.021,.022,.055),vec3(.15,.13,.18),sky);
   outgoingLight=mix(outgoingLight,haze,smoothstep(8.,65.,length(vViewPosition)));
   outgoingLight+=edge*sky*vec3(.61,.27,.13);
-  #include <opaque_fragment>`);
+  #include <opaque_fragment>`,
+  );
 };
+
 const shards: [T.Mesh, number][] = [];
 const geo = new T.IcosahedronGeometry(1);
 
@@ -432,11 +442,7 @@ const remove = (a: T.Object3D) => {
       m.material.dispose();
     }
 
-    if (
-      m instanceof T.Mesh &&
-      m.geometry instanceof T.BufferGeometry &&
-      m.geometry !== geo
-    ) {
+    if (m instanceof T.Mesh && m.geometry instanceof T.BufferGeometry && m.geometry !== geo) {
       m.geometry.dispose();
     }
   });
@@ -832,17 +838,23 @@ const makeSpell = (q: Spell, kit: number) => {
     const size = style === "salvo" ? 0.42 : 0.62;
     const pool = spill(o, c, 1.62, -1.094);
     pool.scale.y = 1.6;
-    const core = mesh(geo, new T.ShaderMaterial({
-      uniforms:{tint:{value:new T.Color(c)}},
-      vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader:`varying vec3 v;uniform vec3 tint;
+
+    const core = mesh(
+      geo,
+      new T.ShaderMaterial({
+        uniforms: { tint: { value: new T.Color(c) } },
+        vertexShader: `varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+        fragmentShader: `varying vec3 v;uniform vec3 tint;
       void main(){
         float shine=pow(max(0.,1.-abs(v.x*.53+v.y*.87-.14)),6.);
         gl_FragColor=vec4(mix(tint*tint,vec3(1.),shine+.17),1.);
         #include <colorspace_fragment>
-      }`
-    }), o);
-    core.scale.set(wind ? .065 : size*.21, lance ? .054 : size*.23, lance ? .65 : .27);
+      }`,
+      }),
+      o,
+    );
+
+    core.scale.set(wind ? 0.065 : size * 0.21, lance ? 0.054 : size * 0.23, lance ? 0.65 : 0.27);
     glow(c, style === "salvo" ? 1.65 : 2.34, o).material.opacity = 0.52;
     const tailFlow = streamers(o, c, 0, 4.7, style);
 
@@ -856,7 +868,7 @@ const makeSpell = (q: Spell, kit: number) => {
           return;
         }
 
-        core.rotation.z=t*9;
+        core.rotation.z = t * 9;
         o.position.set(shot.x, 1.12, shot.z);
         o.rotation.y = Math.atan2(shot.vx, shot.vz);
         tailFlow.age.value = t;
@@ -1042,7 +1054,7 @@ export const draw = (
   dust.rotation.y = t * 0.04;
   dust.position.y = 0.6 * sin(t * 0.83);
   reflectedLight.origin.value.copy(flareLight.position);
-  reflectedLight.radiance.value.copy(flareLight.color).multiplyScalar(flareLight.intensity/42);
+  reflectedLight.radiance.value.copy(flareLight.color).multiplyScalar(flareLight.intensity / 42);
   renderer.render(scene, cam);
 };
 
