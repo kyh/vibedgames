@@ -3,6 +3,42 @@ import { add, icon, iconButton } from "./fields.ts";
 const sliders =
   "M3 6h4m4 0h10M3 12h10m4 0h4M3 18h6m4 0h8M7 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M13 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M9 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0";
 
+const movable = (panel: HTMLElement, header: HTMLElement, compact: MediaQueryList) => {
+  let x = 0;
+  let y = 0;
+
+  header.addEventListener("pointerdown", (event) => {
+    if (
+      compact.matches ||
+      event.button !== 0 ||
+      (event.target instanceof Element && event.target.closest("button"))
+    ) {
+      return;
+    }
+
+    const bounds = panel.getBoundingClientRect();
+    x = event.clientX - bounds.left;
+    y = event.clientY - bounds.top;
+    header.setPointerCapture(event.pointerId);
+    header.focus({ preventScroll: true });
+  });
+
+  header.addEventListener("pointermove", (event) => {
+    if (header.hasPointerCapture(event.pointerId)) {
+      panel.style.setProperty("--x", `${event.clientX - x - panel.offsetLeft}px`);
+      panel.style.setProperty("--y", `${event.clientY - y - panel.offsetTop}px`);
+    }
+  });
+
+  header.addEventListener("dblclick", () => {
+    panel.style.removeProperty("--x");
+    panel.style.removeProperty("--y");
+  });
+
+  header.tabIndex = -1;
+  header.title = "Drag to move · Double-click to reset position";
+};
+
 export const dock = (root: ShadowRoot, title: string, side: "left" | "right") => {
   const left = side === "left";
   const name = left ? "Animation Lab" : "Inspector";
@@ -12,6 +48,7 @@ export const dock = (root: ShadowRoot, title: string, side: "left" | "right") =>
   panel.ariaLabel = name;
   panel.className = side;
   const header = add(panel, "header");
+  movable(panel, header, compact);
   icon(header, glyph);
   const heading = add(header, "div");
   add(heading, "strong", name);
@@ -58,12 +95,14 @@ export const dock = (root: ShadowRoot, title: string, side: "left" | "right") =>
   };
 
   setWidth(300);
+  let origin = 0;
   resize.addEventListener("pointerdown", (event) => {
+    origin = panel.offsetWidth + (left ? -event.clientX : event.clientX);
     resize.setPointerCapture(event.pointerId);
   });
   resize.addEventListener("pointermove", (event) => {
     if (resize.hasPointerCapture(event.pointerId)) {
-      setWidth(left ? event.clientX : innerWidth - event.clientX);
+      setWidth(origin + (left ? event.clientX : -event.clientX));
     }
   });
   resize.addEventListener("dblclick", () => {

@@ -36,7 +36,7 @@ For WebGL, register `afterRender(draw)` to invoke the callback after the next re
 
 ## Inspect a movement
 
-Browse characters and captures on the left, inspect actions and diagnostics on the right, and control playback along the bottom. Drag either panel edge to resize it. On small screens, open either panel with its corner button. Drag a numeric field to scrub or click its value to type a precise number. Collapse groups to keep the controls you use together.
+Browse characters and captures on the left, inspect actions and diagnostics on the right, and control playback along the bottom. On desktop, drag a panel by its header to move it, double-click the header to restore its position, or drag its inner edge to resize it. On small screens, open either panel with its corner button. Drag a numeric field to scrub or click its value to type a precise number. Collapse groups to keep the controls you use together.
 
 Deep link with `?viewer=1&char=runner&clip=run`. Use left and right arrows to switch characters, up and down to change actions. Step by authored sprite holds or 1/60 second for continuous poses. Select a failure to jump to its worst sample. Save a baseline, edit the game, reopen the same character and clip on the same origin and compare. The baseline stores a JPEG sheet and report in local storage. Save the corresponding source separately.
 
