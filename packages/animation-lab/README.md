@@ -36,6 +36,8 @@ For WebGL, register `afterRender(draw)` to invoke the callback after the next re
 
 ## Inspect a movement
 
+Drag the panel edge to resize it. On small screens, open Animation Lab to show the controls. Drag a numeric field to scrub or click its value to type a precise number. Collapse groups to keep the controls you use together.
+
 Deep link with `?viewer=1&char=runner&clip=run`. Use left and right arrows to switch characters, up and down to change actions. Step by authored sprite holds or 1/60 second for continuous poses. Select a failure to jump to its worst sample. Save a baseline, edit the game, reopen the same character and clip on the same origin and compare. The baseline stores a JPEG sheet and report in local storage. Save the corresponding source separately.
 
 ```sh

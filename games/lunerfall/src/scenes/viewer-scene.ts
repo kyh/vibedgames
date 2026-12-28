@@ -74,13 +74,13 @@ export class ViewerScene extends Scene {
       afterRender: (draw) => {
         this.game.events.once("postrender", draw);
       },
-      controls: {
-        "Toggle hitboxes": () => {
-          const layer = this.fxLayer;
-
-          if (layer) {
-            layer.visible = !layer.visible;
-          }
+      toggles: {
+        Hitboxes: {
+          initial: true,
+          get: () => this.fxLayer?.visible ?? false,
+          set: (enabled) => {
+            this.fxLayer?.setVisible(enabled);
+          },
         },
       },
       characters: CHARS.map((char) => ({

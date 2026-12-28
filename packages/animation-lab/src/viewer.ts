@@ -1,24 +1,11 @@
+import { dock } from "./dock.ts";
+import { add, button, icon, iconButton, picker, group, scrub, toggle } from "./fields.ts";
 import { traces } from "./traces.ts";
 import type { Adapter, Controller } from "./controller.ts";
 import type { captureTools } from "./capture.ts";
 import { style } from "./style.ts";
 
 type Lab = Controller & ReturnType<typeof captureTools>;
-
-const add = <K extends keyof HTMLElementTagNameMap>(parent: ParentNode, tag: K, text = "") => {
-  const element = document.createElement(tag);
-  element.textContent = text;
-  parent.append(element);
-
-  return element;
-};
-
-const button = (parent: ParentNode, text: string, click: () => void) => {
-  const b = add(parent, "button", text);
-  b.addEventListener("click", click);
-
-  return b;
-};
 
 const save = (url: string, name: string) => {
   const link = document.createElement("a");
@@ -27,8 +14,9 @@ const save = (url: string, name: string) => {
   link.click();
 };
 
-const tools = (parent: ParentNode, lab: Lab, adapter: Adapter) => {
+const tools = (parent: ParentNode, lab: Lab) => {
   const message = add(parent, "p");
+  message.role = "status";
 
   const task = (label: string, run: () => Promise<void>) =>
     button(parent, label, () => {
@@ -75,22 +63,13 @@ const tools = (parent: ParentNode, lab: Lab, adapter: Adapter) => {
     modal.addEventListener("close", () => {
       modal.remove();
     });
-    button(modal, "Baseline   /   Current                                      Close ×", () => {
+    button(modal, "Baseline / Current · Close ×", () => {
       modal.close();
     });
     add(modal, "img").src = before.image;
     add(modal, "img").src = after.image;
     modal.showModal();
   });
-
-  for (const [name, p] of Object.entries(adapter.parameters ?? {})) {
-    const label = add(parent, "label", name);
-    const input = add(label, "input");
-    Object.assign(input, { type: "range", min: p.min, max: p.max, step: p.step, value: p.value });
-    input.addEventListener("input", () => {
-      lab.setParameters({ [name]: input.valueAsNumber });
-    });
-  }
 
   const onion = task("Onion skin", async () => {
     const url = await lab.onionSkin();
@@ -110,62 +89,52 @@ const tools = (parent: ParentNode, lab: Lab, adapter: Adapter) => {
   return [sheet, baseline, compare, onion];
 };
 
-const transport = (root: ShadowRoot, lab: Lab) => {
-  const bar = add(root, "footer");
-  button(bar, "Restart", () => {
+const transport = (parent: ParentNode, lab: Lab) => {
+  const rows = group(parent, "Playback");
+  const bar = add(rows, "div");
+  bar.className = "bar";
+  iconButton(bar, "Restart", "M3 4v6h6M3 10a9 9 0 1 1 1 7", () => {
     const s = lab.state();
     lab.select(s.character, s.clip);
   });
 
-  const prev = button(bar, "−1", () => {
+  const prev = iconButton(bar, "Previous frame", "M5 5v14M19 5 9 12l10 7Z", () => {
     lab.step(-1);
   });
 
-  const play = button(bar, "Pause", () => {
-    lab.play(!lab.state().playing);
+  const play = iconButton(bar, "Play", "M6 4v16l13-8Z", () => {
+    lab.play(true);
   });
 
-  const next = button(bar, "+1", () => {
+  const pause = iconButton(bar, "Pause", "M6 5h4v14H6zM14 5h4v14h-4z", () => {
+    lab.play(false);
+  });
+
+  const next = iconButton(bar, "Next frame", "M19 5v14M5 5l10 7-10 7Z", () => {
     lab.step(1);
   });
 
-  const loop = button(bar, "Loop", () => {
-    lab.setLoop(!lab.state().loop);
+  const out = add(bar, "span");
+
+  const time = scrub(rows, "Time (s)", 0, 0.001, (seconds) => {
+    lab.seek(seconds);
   });
 
-  const speed = add(bar, "select");
-  speed.ariaLabel = "Playback speed";
-
-  for (const value of [0.1, 0.25, 0.5, 1, 1.5, 2]) {
-    add(speed, "option", `${value}×`).value = String(value);
-  }
-
-  speed.addEventListener("change", () => {
-    lab.setSpeed(Number(speed.value));
-  });
-  const slider = add(bar, "input");
-  slider.type = "range";
-  slider.step = "any";
-  slider.ariaLabel = "Time in seconds";
-  slider.addEventListener("input", () => {
-    lab.seek(slider.valueAsNumber);
-  });
-  const out = add(bar, "output");
+  const speed = scrub(rows, "Speed", 0.1, 0.05, lab.setSpeed);
+  const loop = toggle(rows, "Loop", () => lab.state().loop, lab.setLoop);
 
   return () => {
     const s = lab.state();
-    play.textContent = s.playing ? "Pause" : "Play";
-    loop.ariaPressed = String(s.loop);
-
-    for (const el of [prev, next, loop, slider]) {
-      el.disabled = s.duration === null;
-    }
-
-    speed.value = String(s.speed);
-    slider.max = String(s.duration ?? 1);
-    slider.value = String(s.time);
+    play.hidden = s.playing;
+    pause.hidden = !s.playing;
+    prev.disabled = s.duration === null;
+    next.disabled = s.duration === null;
+    rows.classList.toggle("live", s.duration === null);
     out.textContent =
       s.duration === null ? "Live" : `${s.time.toFixed(2)} / ${s.duration.toFixed(2)} s`;
+    time(s.time, s.duration ?? 1);
+    speed(s.speed, 2);
+    loop(s.duration === null);
   };
 };
 
@@ -221,56 +190,93 @@ export const mount = (adapter: Adapter, lab: Lab) => {
   host.id = "animation-lab";
   const root = host.attachShadow({ mode: "open" });
   add(root, "style", style);
-  const left = add(root, "aside");
-  add(left, "h1", "Animation Lab");
-  add(left, "strong", adapter.title);
-  add(left, "h2", "Characters");
-  const search = add(left, "input");
-  search.type = "search";
-  search.placeholder = "Filter roster";
+  const panel = dock(root, adapter.title);
+  const { content } = panel;
 
-  const roster = adapter.characters.map((c) =>
-    button(left, c.label ?? c.id, () => {
-      lab.select(c.id);
-    }),
-  );
+  const subject = group(content, "Subject");
 
-  search.addEventListener("input", () => {
-    for (const b of roster) {
-      b.hidden = !b.textContent.toLowerCase().includes(search.value.toLowerCase());
-    }
+  const characterField = picker(subject, "Character", (id) => {
+    lab.select(id);
   });
 
-  add(left, "h2", "Capture & compare");
-  const clipTools = tools(left, lab, adapter);
-  const right = add(root, "aside");
-  const title = add(right, "strong");
-  const actions = add(right, "div");
-  actions.className = "actions";
-  const info = add(right, "p");
-  const controls = add(right, "div");
-  controls.className = "controls";
+  const actionField = picker(subject, "Action", (id) => {
+    lab.select(lab.state().character, id);
+  });
 
-  for (const [key, fn] of Object.entries({ ...adapter.controls, ...adapter.views })) {
-    button(controls, key, fn);
+  const markers = add(subject, "div");
+  markers.className = "events";
+  const info = add(content, "p");
+  const sync = transport(content, lab);
+  const scene = group(content, "Stage");
+  const updates: (() => void)[] = [];
+  const defaults = lab.state().parameters;
+
+  for (const [name, param] of Object.entries(adapter.parameters ?? {})) {
+    const update = scrub(scene, name, param.min, param.step, (n) => {
+      lab.setParameters({ [name]: n });
+    });
+
+    updates.push(() => {
+      update(param.value, param.max);
+    });
+  }
+
+  const cameras = Object.keys(adapter.views ?? {}).map((id) => ({ id }));
+
+  if (cameras.length) {
+    const start = { id: "Choose view" };
+
+    const setCamera = picker(scene, "Camera", (id) => {
+      lab.view(id);
+      setCamera(cameras, { id });
+    });
+
+    setCamera(cameras, start);
+  }
+
+  for (const [name, control] of Object.entries(adapter.toggles ?? {})) {
+    const field = toggle(scene, name, control.get, control.set);
+    updates.push(() => {
+      field(control.disabled?.() ?? false);
+    });
   }
 
   let trail: ReturnType<typeof traces> = null;
 
+  const clearTrail = () => {
+    trail?.remove();
+    trail = null;
+  };
+
   if (adapter.project) {
-    button(controls, "Trails", () => {
-      if (trail) {
-        trail.remove();
-        trail = null;
-      } else {
-        trail = traces(root, adapter, lab);
-      }
+    const field = toggle(
+      scene,
+      "Trails",
+      () => trail !== null,
+
+      (enabled) => {
+        if (enabled && !trail) {
+          trail = traces(root, adapter, lab);
+        }
+
+        if (!enabled) {
+          clearTrail();
+        }
+      },
+    );
+
+    updates.push(() => {
+      field(lab.state().duration === null);
     });
   }
 
-  const markers = add(right, "div");
+  for (const [key, fn] of Object.entries(adapter.controls ?? {})) {
+    button(scene, key, fn);
+  }
 
-  const inspect = button(right, "Run checks", () => {
+  const checks = group(content, "Diagnostics");
+
+  button(checks, "Run checks", () => {
     results.replaceChildren();
 
     for (const f of lab.analyze()) {
@@ -291,14 +297,36 @@ export const mount = (adapter: Adapter, lab: Lab) => {
     }
   });
 
-  const results = add(right, "div");
-  inspect.after(results);
+  const results = add(checks, "div");
+  results.className = "results";
+  const capture = group(content, "Capture & compare");
+  const clipTools = tools(capture, lab);
 
-  const sync = transport(root, lab);
+  const reset = button(content, "Reset", () => {
+    lab.setSpeed(1);
+    lab.setLoop(true);
+
+    lab.setParameters(defaults);
+    clearTrail();
+
+    for (const t of Object.values(adapter.toggles ?? {})) {
+      t.set(t.initial);
+    }
+
+    lab.select(initial.id, initial.clips().find((a) => a.id === params.get("clip"))?.id);
+  });
+
+  reset.className = "reset";
+  icon(reset, "M3 4v6h6M3 10a9 9 0 1 1 1 7");
   let last: ReturnType<Controller["current"]>["clip"] | undefined;
 
   const refresh = () => {
     sync();
+
+    for (const update of updates) {
+      update();
+    }
+
     trail?.render();
     const { clip, clips, character } = lab.current();
     const description = [clip.detail, adapter.info?.()].filter(Boolean).join("\n");
@@ -312,8 +340,7 @@ export const mount = (adapter: Adapter, lab: Lab) => {
     }
 
     last = clip;
-    trail?.remove();
-    trail = null;
+    clearTrail();
     markers.replaceChildren();
 
     if ("seek" in clip) {
@@ -328,45 +355,24 @@ export const mount = (adapter: Adapter, lab: Lab) => {
       b.disabled = !("seek" in clip);
     }
 
-    title.textContent = clip.label ?? clip.id;
     results.replaceChildren();
-    actions.replaceChildren();
+    characterField(adapter.characters, character);
+    actionField(
+      clips.map((a) => ({ ...a, group: a.group ?? ("seek" in a ? "Animations" : "Scenarios") })),
+      clip,
+    );
 
-    for (const [i, b] of roster.entries()) {
-      b.ariaPressed = String(adapter.characters[i] === character);
+    if (checks.parentElement) {
+      checks.parentElement.hidden = !("seek" in clip);
     }
-
-    let previous = "";
-
-    for (const action of clips) {
-      const group = action.group ?? ("seek" in action ? "Animations" : "Scenarios");
-
-      if (group !== previous) {
-        add(actions, "h2", group);
-      }
-
-      previous = group;
-
-      const b = button(
-        actions,
-        [action.key, action.label ?? action.id].filter(Boolean).join(" · "),
-        () => {
-          lab.select(character.id, action.id);
-        },
-      );
-
-      b.ariaPressed = String(action === clip);
-      b.title = action.detail ?? action.id;
-    }
-
-    actions.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest" });
-    inspect.hidden = !("seek" in clip);
   };
 
   refresh();
 
   const handle = (e: KeyboardEvent) => {
-    keyboard(lab, adapter, e);
+    if (!root.querySelector(":popover-open,dialog[open]")) {
+      keyboard(lab, adapter, e);
+    }
   };
 
   window.addEventListener("keydown", handle);
@@ -375,6 +381,7 @@ export const mount = (adapter: Adapter, lab: Lab) => {
     refresh,
     dispose() {
       window.removeEventListener("keydown", handle);
+      panel.dispose();
       host.remove();
     },
   };

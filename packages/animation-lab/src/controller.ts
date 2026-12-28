@@ -39,6 +39,15 @@ export interface Adapter {
   canvas: HTMLCanvasElement;
   characters: Character[];
   views?: Record<string, () => void>;
+  toggles?: Record<
+    string,
+    {
+      initial: boolean;
+      get: () => boolean;
+      set: (enabled: boolean) => void;
+      disabled?: () => boolean;
+    }
+  >;
   controls?: Record<string, () => void>;
   parameters?: Record<string, Parameter>;
   info?: () => string;

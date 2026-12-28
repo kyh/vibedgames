@@ -350,33 +350,49 @@ export class ViewerScene {
           this.camera(0.65);
         },
       },
+      toggles: {
+        "Hit regions": {
+          initial: false,
+          get: () => this.showHitViz,
+          set: (enabled) => {
+            this.showHitViz = enabled;
+
+            if (this.hitVizGroup) {
+              this.hitVizGroup.visible = enabled;
+            }
+          },
+        },
+        Skeleton: {
+          initial: false,
+          get: () => this.skeleton?.visible ?? false,
+          disabled: () => !this.skeleton,
+          set: (enabled) => {
+            if (this.skeleton) {
+              this.skeleton.visible = enabled;
+            }
+          },
+        },
+        "Ground grid": {
+          initial: false,
+          get: () => this.grid?.visible ?? false,
+          set: (enabled) => {
+            if (!this.grid && enabled) {
+              this.grid = new THREE.GridHelper(10, 20);
+              this.scene.add(this.grid);
+              this.grid.position.set(
+                SUBJECT.x,
+                terrainHeight(SUBJECT.x, SUBJECT.y) + 0.09,
+                SUBJECT.y,
+              );
+            }
+
+            if (this.grid) {
+              this.grid.visible = enabled;
+            }
+          },
+        },
+      },
       controls: {
-        "Hit regions": () => {
-          this.showHitViz = !this.showHitViz;
-
-          if (this.hitVizGroup) {
-            this.hitVizGroup.visible = this.showHitViz;
-          }
-        },
-        Skeleton: () => {
-          if (this.skeleton) {
-            this.skeleton.visible = !this.skeleton.visible;
-          }
-        },
-        "Ground grid": () => {
-          this.grid ??= new THREE.GridHelper(10, 20);
-
-          if (this.grid.parent) {
-            this.grid.visible = !this.grid.visible;
-          } else {
-            this.scene.add(this.grid);
-            this.grid.position.set(
-              SUBJECT.x,
-              terrainHeight(SUBJECT.x, SUBJECT.y) + 0.09,
-              SUBJECT.y,
-            );
-          }
-        },
         "Reset stage": () => {
           this.reset();
         },
