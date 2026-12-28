@@ -1,6 +1,7 @@
 import { PhysicalGamepad } from "@vibedgames/gamepad";
 import { CHAMP_BY_ID, valAt } from "../data/champions.ts";
 import { abilityIcon } from "../data/icons.ts";
+import { isTouchInput } from "../input/touch.ts";
 import { ALL_ABILITY_KEYS } from "../sim/types.ts";
 import type { AbilityKey, Unit } from "../sim/types.ts";
 import { ensureTheme } from "./ui-theme.ts";
@@ -12,6 +13,15 @@ const KEYS = {
   Q: "1",
   R: "4",
   W: "2",
+} satisfies Record<AbilityKey, string>;
+
+const TOUCH_KEYS = {
+  DASH: "DASH",
+  E: "Third",
+  JUMP: "LEAP",
+  Q: "First",
+  R: "ULT",
+  W: "Second",
 } satisfies Record<AbilityKey, string>;
 
 const TARGETS = {
@@ -126,15 +136,17 @@ export class AbilityGuide {
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.title.textContent = `${CHAMP_BY_ID[champion]?.name ?? "Champion"} · Kit`;
 
+    const names = isTouchInput() ? TOUCH_KEYS : KEYS;
+
     for (const [key, button] of this.buttons) {
       const ability = CHAMP_BY_ID[champion]?.abilities[key];
       const icon = document.createElement("img");
       icon.src = abilityIcon(champion, key);
       icon.alt = "";
       const label = document.createElement("span");
-      label.textContent = KEYS[key];
+      label.textContent = names[key];
       button.replaceChildren(icon, label);
-      button.setAttribute("aria-label", `Inspect ${KEYS[key]}: ${ability?.name ?? key}`);
+      button.setAttribute("aria-label", `Inspect ${names[key]}: ${ability?.name ?? key}`);
     }
 
     this.select("Q");

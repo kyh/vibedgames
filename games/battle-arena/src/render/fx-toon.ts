@@ -24,6 +24,8 @@ export interface ToonLook {
   grain?: boolean;
   /** Lit from inside: a hot heart, a red skin and a tip that licks about. */
   fire?: boolean;
+  /** Crystal: light gathers in the heart and the root, and runs along the cracks. */
+  gem?: boolean;
 }
 
 /**
@@ -50,6 +52,7 @@ export const createToonMaterial = (look: ToonLook) => {
     ...(look.lobed === true && { TOON_LOBED: "" }),
     ...(look.fire === true && { TOON_FIRE: "" }),
     ...(look.grain === true && { TOON_GRAIN: "" }),
+    ...(look.gem === true && { TOON_GEM: "" }),
   };
 
   mat.onBeforeCompile = (shader) => {
@@ -62,6 +65,9 @@ export const createToonMaterial = (look: ToonLook) => {
         varying vec3 vToonV;
         #ifdef TOON_GRAIN
           varying vec3 vToonP;
+        #endif
+        #ifdef TOON_GEM
+          varying float vGemUp;
         #endif
         #ifdef TOON_LOBED
           attribute float aCrease;
@@ -83,6 +89,9 @@ export const createToonMaterial = (look: ToonLook) => {
         `#include <begin_vertex>
         #if defined(TOON_GRAIN) && defined(USE_INSTANCING)
           vToonP = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)) + instanceMatrix[3].x * 3.0;
+        #endif
+        #ifdef TOON_GEM
+          vGemUp = position.y;
         #endif
         #ifdef TOON_LOBED
           vCrease = aCrease;
@@ -149,6 +158,9 @@ export const createToonMaterial = (look: ToonLook) => {
             return mix(mix(across.x, across.y, f.x), mix(across.z, across.w, f.x), f.y);
           }
         #endif
+        #ifdef TOON_GEM
+          varying float vGemUp;
+        #endif
         #ifdef TOON_LOBED
           varying float vCrease;
           varying vec2 vHeat;
@@ -158,6 +170,9 @@ export const createToonMaterial = (look: ToonLook) => {
         "#include <color_fragment>",
         `#include <color_fragment>
         vec3 toonN = normalize(vToonN);
+        #ifdef TOON_GEM
+          vec3 dye = diffuseColor.rgb;
+        #endif
         #ifdef TOON_GRAIN
           float coarse = worn(vToonP * 5.0);
           diffuseColor.rgb *= 0.72 + 0.4 * coarse + 0.2 * worn(vToonP * vec3(23.0, 9.0, 23.0));
@@ -174,6 +189,15 @@ export const createToonMaterial = (look: ToonLook) => {
         diffuseColor.rgb *= mix(toonDark, vec3(1.0), toonLit);
         float toonRim = 1.0 - max(0.0, dot(toonN, normalize(-vToonV)));
         diffuseColor.rgb += toonRim * toonRim * uToonRim * mix(0.55, 1.0, toonLit);
+        #ifdef TOON_GEM
+          float inside = pow(1.0 - toonRim, 1.6);
+          float root = 1.0 - smoothstep(0.0, 0.85, vGemUp);
+          float seam = 1.0 - smoothstep(0.012, 0.045, abs(coarse - 0.5));
+          vec3 deep = dye * mix(vec3(0.5, 0.44, 0.62), vec3(1.0), toonLit);
+          diffuseColor.rgb = mix(diffuseColor.rgb, deep, 0.6);
+          diffuseColor.rgb += (dye + 0.1) * inside * root * mix(0.55, 1.0, toonLit) * 1.1;
+          diffuseColor.rgb += dye * seam * 0.7 + (dye * 0.5 + 0.14) * pow(toonRim, 3.5) * toonLit;
+        #endif
         #ifdef TOON_FIRE
           float heart = smoothstep(0.3, 0.92, 1.0 - toonRim);
           diffuseColor.rgb = vColor.rgb * mix(vec3(1.05, 0.42, 0.24), vec3(1.4, 1.12, 0.22), heart);

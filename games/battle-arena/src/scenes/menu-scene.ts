@@ -412,6 +412,14 @@ export class Menu {
       return;
     }
 
+    if (event.code === "Enter" && !event.isComposing && event.target instanceof HTMLInputElement) {
+      event.preventDefault();
+      const play = event.target.id === "ba-room" ? "#ba-online" : "#ba-bots";
+      this.el.querySelector<HTMLButtonElement>(play)?.click();
+
+      return;
+    }
+
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
       return;
     }

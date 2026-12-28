@@ -339,6 +339,13 @@ body.ba-touch-on #ba-vitals{width:122px}
 #ba-toasts{top:calc(178px + env(safe-area-inset-top));width:max-content;max-width:92vw}
 body.ba-touch-on #ba-hint{top:calc(228px + env(safe-area-inset-top))}
 }
+@media (max-width:389px) and (max-height:600px){
+#ba-respawn{padding-bottom:34px}
+.ba-rtitle{font-size:36px}
+.ba-rwrap{width:68px;height:68px;margin-top:8px}
+.ba-rtimer{font-size:19px}
+.ba-rtip{margin-top:8px;font-size:13px}
+}
 @media (max-width:339px){
 body.ba-touch-on .ba-item-chip{width:26px;height:26px}
 #ba-items{gap:2px}

@@ -310,6 +310,7 @@ export class UnitView {
   private hexShown = false;
   private morph = 0;
   private posed = false;
+  private wasHidden = false;
 
   private measured: BodyBulk | null = null;
 
@@ -549,6 +550,13 @@ export class UnitView {
     }
 
     this.statusFx?.update(u, dt, now);
+    const hidden = isStealthed(u);
+
+    if (this.wasHidden && !hidden) {
+      fx?.poof(u.x, 0.7, u.y, 6, { color: HEX_PUFF, size: 1.05, speed: 2.6 });
+    }
+
+    this.wasHidden = hidden;
   }
 
   private place(u: Unit, dt: number, snap: boolean, hopY: number, groundY: number) {
@@ -997,7 +1005,8 @@ export class UnitView {
 
   plateAnchor() {
     this.platePoint.x = this.group.position.x;
-    this.platePoint.y = this.group.position.y + (this.hexShown ? 1.2 : this.plateHeight) + 0.12;
+    this.platePoint.y =
+      this.group.position.y + THREE.MathUtils.lerp(this.plateHeight, 1.2, this.morph) + 0.12;
     this.platePoint.z = this.group.position.z;
 
     return this.platePoint;

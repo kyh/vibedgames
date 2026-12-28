@@ -142,6 +142,8 @@ const SLOW_TINT_LERP = 0.3;
 const DOME_R = 1.35;
 const DOME_ROOM = 0.68;
 const DOME_OPENS_MS = 200;
+const VEIL_S = 0.13;
+const STAR_S = 0.12;
 const scratchOpts: SpawnOptions = { life: 0.4, size: 0.3, x: 0, y: 0, z: 0 };
 
 const ONSET = new Map<string, { color: number; n: number; speed: number; size: number }>(
@@ -170,7 +172,8 @@ export class StatusFx {
   private readonly baseColors: THREE.Color[] = [];
   private readonly accentColor: THREE.Color;
   private slowApplied = false;
-  private stealthApplied = false;
+  private veil = 0;
+  private overheadSize = 0;
   private shieldOn = false;
   private shieldShownAt = 0;
   private shieldEndAt = 0;
@@ -229,7 +232,7 @@ export class StatusFx {
 
     this.onsets(u.statuses, px, py, pz);
 
-    this.tickOverhead(now);
+    this.tickOverhead(now, dt);
 
     this.props.wear("vines", this.fRoot && !this.fSnared, dt, now);
     this.props.wear("jaws", this.fSnared, dt, now);
@@ -257,14 +260,14 @@ export class StatusFx {
 
     this.tickEnrage(px, py, pz, now);
 
-    this.setStealth(this.fStealth);
+    this.veilTo(Math.min(1, Math.max(0, this.veil + (this.fStealth ? dt : -dt) / VEIL_S)));
 
     this.setEmpower(u.empowerNext > 0);
   }
 
   dispose() {
     this.setSlow(false);
-    this.setStealth(false);
+    this.veilTo(0);
     this.setEmpower(false);
     const g = this.target.group;
 
@@ -457,7 +460,8 @@ export class StatusFx {
 
   private clearWhileDead() {
     this.setSlow(false);
-    this.setStealth(false);
+    this.veilTo(0);
+    this.overheadSize = 0;
     this.setEmpower(false);
 
     if (this.overhead) {
@@ -484,7 +488,7 @@ export class StatusFx {
     this.wasOn.clear();
   }
 
-  private tickOverhead(now: number) {
+  private tickOverhead(now: number, dt: number) {
     let wantOverhead: "star" | "mute" | "" = "";
 
     if (this.fStun) {
@@ -493,19 +497,24 @@ export class StatusFx {
       wantOverhead = "mute";
     }
 
-    if (wantOverhead !== "") {
+    const shown = wantOverhead !== "";
+    this.overheadSize = Math.min(1, Math.max(0, this.overheadSize + (shown ? dt : -dt) / STAR_S));
+
+    if (this.overheadSize > 0) {
       const sprite = this.ensureOverhead();
 
-      if (wantOverhead !== this.overheadKind) {
+      if (wantOverhead !== "" && wantOverhead !== this.overheadKind) {
         sprite.material = icons()[wantOverhead];
         this.overheadKind = wantOverhead;
       }
 
-      const stunned = wantOverhead === "star";
+      const stunned = this.overheadKind === "star";
       const a = now * (stunned ? 0.006 : 0.0022);
       const orbit = stunned ? 0.5 : 0;
       sprite.center.set(stunned ? 0.5 : -0.25, stunned ? 0.5 : 0.7);
-      sprite.scale.setScalar(stunned ? 0.62 : 1 + 0.08 * Math.sin(now * 0.01));
+      sprite.scale.setScalar(
+        this.overheadSize * (stunned ? 0.62 : 1 + 0.08 * Math.sin(now * 0.01)),
+      );
       sprite.position.set(
         Math.cos(a) * orbit,
         this.target.height + (stunned ? 0.1 : 0),
@@ -826,27 +835,16 @@ export class StatusFx {
     }
   }
 
-  private setStealth(on: boolean) {
-    if (this.target.isLocal) {
+  private veilTo(veil: number) {
+    if (this.target.isLocal || veil === this.veil) {
       return;
     }
 
-    if (on) {
-      const op = 0.18;
+    this.veil = veil;
 
-      for (const m of [...this.target.bodyMats, ...this.target.weaponMats]) {
-        m.transparent = true;
-        m.opacity = op;
-      }
-
-      this.stealthApplied = true;
-    } else if (this.stealthApplied) {
-      this.stealthApplied = false;
-
-      for (const m of [...this.target.bodyMats, ...this.target.weaponMats]) {
-        m.opacity = 1;
-        m.transparent = false;
-      }
+    for (const m of [...this.target.bodyMats, ...this.target.weaponMats]) {
+      m.transparent = veil > 0;
+      m.opacity = 1 - 0.82 * veil;
     }
   }
 

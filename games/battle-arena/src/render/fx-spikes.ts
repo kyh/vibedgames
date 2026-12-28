@@ -186,8 +186,16 @@ interface Spike {
   t: number;
 }
 
-const toonBank = (shade: number, fire = false) => {
-  const mat = createToonMaterial({ clear: true, fire, grain: !fire, rim: 0.22, shade, step: 0.55 });
+const toonBank = (shade: number, lit: { fire?: boolean; gem?: boolean } = {}) => {
+  const mat = createToonMaterial({
+    clear: true,
+    grain: lit.fire !== true,
+    rim: 0.22,
+    shade,
+    step: 0.55,
+    ...lit,
+  });
+
   mat.vertexColors = true;
 
   return mat;
@@ -204,7 +212,8 @@ export class SpikePool {
   private readonly flames: Bank;
   private readonly banks: readonly Bank[];
   private readonly material = toonBank(0.6);
-  private readonly fire = toonBank(0.86, true);
+  private readonly fire = toonBank(0.86, { fire: true });
+  private readonly gem = toonBank(0.66, { gem: true });
   private active: Spike[] = [];
   private readonly dummy = new THREE.Object3D();
   private readonly color = new THREE.Color();
@@ -212,7 +221,7 @@ export class SpikePool {
   private readonly turn = new THREE.Quaternion();
 
   constructor(scene: THREE.Scene) {
-    const bank = (geo: THREE.BufferGeometry) => new Bank(scene, geo, this.material);
+    const bank = (geo: THREE.BufferGeometry, mat = this.material) => new Bank(scene, geo, mat);
     this.blades = bank(
       paint(
         createCrystalGeometry({ bend: 0.26, roughness: 0.38, seed: 7, sides: 6, taper: 0.2 }),
@@ -220,8 +229,9 @@ export class SpikePool {
         0xff_ff_ff,
         0.7,
       ),
+      this.gem,
     );
-    this.shards = bank(paint(createShardGeometry(3, 5), 0x92_a0_ba, 0xff_ff_ff));
+    this.shards = bank(paint(createShardGeometry(3, 5), 0x92_a0_ba, 0xff_ff_ff), this.gem);
     this.vines = bank(vineGeometry());
     this.caps = bank(capGeometry());
     this.slabs = bank(slabGeometry());
