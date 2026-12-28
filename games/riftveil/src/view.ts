@@ -43,6 +43,7 @@ const coveredLabel = (x: number, y: number) =>
   );
 
 const mobile = matchMedia("(pointer: coarse)").matches;
+
 const renderer = new T.WebGLRenderer({
   canvas: world,
   antialias: !mobile,
@@ -158,6 +159,7 @@ key.castShadow = true;
 key.position.multiplyScalar(2.6);
 
 const shadowSize = mobile ? 512 : 1024;
+
 key.shadow.mapSize.set(shadowSize, shadowSize);
 
 key.shadow.normalBias = 0.035;
