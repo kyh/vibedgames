@@ -1178,6 +1178,7 @@ backlight.material.opacity = 0.38;
 /** The model studio for the Animation Lab, lit for every side. */
 export const openStudio = () => {
   backlight.visible = false;
+  stage.material.color.setHex(0xe4_ec_ff);
   reflectedLight.radiance.value.setScalar(0);
 
   return {

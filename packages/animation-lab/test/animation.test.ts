@@ -219,7 +219,7 @@ test("camera presets circle the character's front and restore a manual orbit", (
 
   const orbit = { target: vector(), update: () => {} };
 
-  const { views, saveView, project } = threeViews(camera, orbit, {
+  const { views, saveView, project, follow } = threeViews(camera, orbit, {
     facing: Math.PI,
     distance: 2,
     pitch: 0,
@@ -229,6 +229,10 @@ test("camera presets circle the character's front and restore a manual orbit", (
   views.Front();
   assert.ok(Math.abs(camera.position.z + 2) < 1e-9);
   assert.equal(orbit.target.y, 0.9);
+  const settle = follow(1);
+  assert.ok(camera.position.z < -3.9 && camera.position.y > 0.9);
+  settle();
+  assert.ok(Math.abs(camera.position.z + 2) < 1e-9);
   restore();
   assert.deepEqual([camera.position.x, camera.position.y, camera.position.z], [1, 2, 3]);
   assert.deepEqual(project([0, 0, 0]), [0.5, 0.5]);

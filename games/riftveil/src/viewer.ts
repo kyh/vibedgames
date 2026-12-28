@@ -267,6 +267,17 @@ export const startViewer = () => {
   grid.visible = false;
   studio.add(grid);
 
+  const contactShadows = [0, 1].map(() => {
+    const shadow = new T.Mesh(
+      new T.CircleGeometry(0.2, 24).rotateX(-Math.PI / 2),
+      new T.MeshBasicMaterial({ color: 0, depthWrite: false, opacity: 0.6, transparent: true }),
+    );
+
+    studio.add(shadow);
+
+    return shadow;
+  });
+
   const stand = (hero: number) => {
     const color = Number.parseInt((heroes[hero]?.color ?? "#ffffff").slice(1), 16);
     const sparks: T.Sprite[] = [];
@@ -342,10 +353,16 @@ export const startViewer = () => {
         model.root.updateMatrixWorld(true);
 
         const { points, rotations } = threePose(model.bones);
+        const contacts = toes(model.bones);
+
+        for (const [i, [px, py, pz]] of Object.values(contacts).entries()) {
+          contactShadows[i]?.position.set(px, 0.004, pz);
+          contactShadows[i]?.scale.setScalar(Math.max(0, 1 - py * 1.6));
+        }
 
         return {
           rotations,
-          points: { ...points, ...toes(model.bones) },
+          points: { ...points, ...contacts },
           travel: [x - origin.x, 0, z - origin.z],
           angles: Object.fromEntries(
             model.bones.map((bone) => [
@@ -380,7 +397,7 @@ export const startViewer = () => {
     return clips;
   };
 
-  const stage = threeViews(camera, orbit, { distance: 4.2, target: [0, 0.97, 0] });
+  const stage = threeViews(camera, orbit, { distance: 4.7, target: [0, 0.86, 0] });
   stage.views["Three-quarter"]();
 
   const lab = createAnimationLab({
@@ -437,6 +454,7 @@ export const startViewer = () => {
 
   const fit = () => {
     camera.aspect = innerWidth / innerHeight;
+    camera.fov = camera.aspect < 0.8 ? 44 : 32;
     camera.updateProjectionMatrix();
   };
 
@@ -448,10 +466,9 @@ export const startViewer = () => {
     lab.tick(Math.min(0.1, Math.max(0, now - last) / 1000));
     last = now;
     orbit.update();
-    const lift = (shown?.root.position.y ?? 0) * 0.8;
-    camera.position.y += lift;
+    const settle = stage.follow(shown?.root.position.y ?? 0);
     renderer.render(studio, camera);
-    camera.position.y -= lift;
+    settle();
     const pending = draw;
     draw = undefined;
     pending?.();

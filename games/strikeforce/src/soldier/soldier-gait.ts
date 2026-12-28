@@ -31,7 +31,8 @@ export const STRIDE_NAMES: readonly Stride[] = [
   "crouch-right",
 ];
 
-const PACE = { jog: 4.3, sprint: 5.27, walk: 1.39 };
+/** Metres a second at which each forward stride plays unblended. */
+export const PACE = { jog: 4.3, sprint: 5.27, walk: 1.39 };
 const SHUFFLE: readonly [number, number] = [0.9, 1.6];
 
 const MAX_TWIST = 1.2;

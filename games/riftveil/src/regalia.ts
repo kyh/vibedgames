@@ -29,12 +29,7 @@ type Glow = (c: number, size: number, parent: T.Object3D) => T.Sprite;
 export const skeleton = (scene: T.Object3D, color: number, glow: Glow, hero: number) =>
   rig(scene, color, glow, hero, keys);
 
-export const fighter = (
-  scene: T.Object3D,
-  color: number,
-  glow: Glow,
-  hero = 0,
-) => {
+export const fighter = (scene: T.Object3D, color: number, glow: Glow, hero = 0) => {
   const model = skeleton(scene, color, glow, hero);
   const { root, bones, head } = model;
   const knight = hero === 1;

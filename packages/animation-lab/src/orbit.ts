@@ -23,6 +23,10 @@ interface Orbit {
   update: () => void;
 }
 
+const FOLLOW_BACK = 2;
+
+const FOLLOW_UP = 0.5;
+
 const transform = ({ elements: e }: Matrix, [x, y, z]: Point) => {
   const row = (i: number) =>
     (e[i] ?? 0) * x + (e[i + 4] ?? 0) * y + (e[i + 8] ?? 0) * z + (e[i + 12] ?? 0);
@@ -85,6 +89,21 @@ export const threeViews = (
       );
 
       return [(x + 1) / 2, (1 - y) / 2] as const;
+    },
+    follow: (height: number) => {
+      const { x, y, z } = camera.position;
+      const { x: tx, y: ty, z: tz } = orbit.target;
+      const back = Math.max(0, height) * FOLLOW_BACK;
+      const range = Math.hypot(x - tx, y - ty, z - tz) || 1;
+      camera.position.set(
+        x + ((x - tx) / range) * back,
+        y + ((y - ty) / range) * back + Math.max(0, height) * FOLLOW_UP,
+        z + ((z - tz) / range) * back,
+      );
+
+      return () => {
+        camera.position.set(x, y, z);
+      };
     },
   };
 };
