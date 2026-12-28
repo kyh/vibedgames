@@ -469,7 +469,12 @@ export class GameScene {
     this.countTakedowns();
     this.fx.update(this.world, frameDt);
     const rdt = frameDt * this.fx.scaleNow();
-    this.worldView.victorId = (ended ? (this.victor() ?? me)?.id : null) ?? "";
+    const winner = ended ? (this.victor() ?? me) : null;
+    this.worldView.cheering.clear();
+
+    if (winner) {
+      this.worldView.cheering.add(winner.id);
+    }
 
     if (ended) {
       this.showHud(me, frameDt);

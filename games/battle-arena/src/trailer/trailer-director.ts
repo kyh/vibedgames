@@ -96,6 +96,7 @@ interface ShotSpec {
 }
 
 const TRACK_EASE = 0.08;
+const CHEER_GAP_MS = 170;
 
 const four = (units: Unit[]) => {
   const [a, b, c, d] = units;
@@ -541,7 +542,7 @@ class Director {
         this.restage();
         this.rate = 1;
         this.trackFresh = true;
-        this.worldView.victorId = "";
+        this.worldView.cheering.clear();
         this.focus(spec.star);
         this.music(spec.heat ?? 3);
 
@@ -676,7 +677,7 @@ class Director {
             },
           ],
         ],
-        duration: 1380,
+        duration: 1350,
         film: (k) => {
           this.frame({ x: 18.4, y: 30.6 }, { az: lerp(-1.2, -1.65, k), dist: 7.6, up: 3.4 });
         },
@@ -981,7 +982,7 @@ class Director {
             },
           ],
         ],
-        duration: 1250,
+        duration: 1220,
         film: (k) => {
           this.frame({ x: 8, y: 8 }, { az: lerp(0.3, 0.75, k), dist: 7.4, look: 1.4, up: 2.4 });
         },
@@ -1058,12 +1059,6 @@ class Director {
               this.cast(mage, "R", -2.2, 9.4);
             },
           ],
-          [
-            1150,
-            () => {
-              this.cast(knight, "JUMP", mage.x, mage.y);
-            },
-          ],
         ],
         duration: 1900,
         film: (k) => {
@@ -1084,7 +1079,6 @@ class Director {
           [bk, -2.6, 8.6, -8, 7, 260],
           [witch, -1.8, 10.6, -8, 7, 200],
           [ranger, -1.2, 7.4, -8, 7, 240],
-          [knight, -7.6, 4.2, -9, 8],
         ],
         star: mage,
       }),
@@ -1159,8 +1153,12 @@ class Director {
           [mage, 3.7, 10.6, 2.2, 16],
           [bk, -5.4, 10.2, -3, 16],
         ],
-        run: () => {
-          this.worldView.victorId = knight.id;
+        run: (t) => {
+          for (const [i, u] of [knight, ranger, witch, mage, rogue, bk].entries()) {
+            if (t > i * CHEER_GAP_MS) {
+              this.worldView.cheering.add(u.id);
+            }
+          }
         },
         star: knight,
       }),

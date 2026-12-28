@@ -93,10 +93,11 @@ const HEX_PUFF = 0xc9_9a_f0;
 const HEX_IN_MS = 170;
 const HEX_OUT_MS = 300;
 const HEX_SWAP = 0.4;
-const CORPSE_MS = 620;
-const CORPSE_SHRINK_MS = 220;
-const DUST_AT = 0.98;
-const GOLEM_STANDS_MS = 260;
+const CORPSE_MS = 950;
+const CORPSE_SHRINK_MS = 90;
+const DUST_LEADS_MS = 130;
+const GOLEM_STANDS_MS = 325;
+const GOLEM_CRACKS_MS = 200;
 
 const popIn = (t: number) => {
   const left = 1 - Math.min(1, Math.max(0, t));
@@ -658,13 +659,16 @@ export class UnitView {
       this.pose.visible = false;
     }
 
-    if (left < DUST_AT && !this.corpseGone) {
+    const goes = this.isGolem() ? GOLEM_CRACKS_MS : CORPSE_MS - DUST_LEADS_MS;
+
+    if (lain > goes && !this.corpseGone) {
       this.corpseGone = true;
 
       if (this.isGolem()) {
         fx?.golemBreaks(u.x, u.y);
       } else {
-        fx?.poof(u.x, 0.5, u.y, 10, { size: 1.9, speed: 2.2 });
+        const lies = this.heading + Math.PI;
+        fx?.bodyDust(u.x + Math.sin(lies) * 0.8, u.y + Math.cos(lies) * 0.8);
       }
     }
 

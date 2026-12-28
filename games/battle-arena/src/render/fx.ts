@@ -370,6 +370,15 @@ const STAR_GAP_MS = 220;
 const PUFF_MORE = 0.95;
 const SMALL_HEAL = 15;
 
+const GOLEM_CLOUDS: [number, number, number][] = [
+  [0.9, 2.4, 2.6],
+  [2.2, 2.8, 2],
+  [3.6, 2.6, 1.8],
+];
+
+const GOLEM_SIDES = 5;
+const GOLEM_SKIN = 1.3;
+
 export class Fx {
   readonly pools: ParticlePools;
   readonly telegraphs: Telegraphs;
@@ -2006,28 +2015,36 @@ export class Fx {
 
   /** A golem breaks into the ice it was made of. */
   golemBreaks(x: number, y: number) {
-    this.chunks.burst(x, y, 16, 0x8a_c8_ee, 4.5, 3);
-    this.chunks.burst(x, y, 12, 0xe6_f4_ff, 6, 2.4);
-    this.poof(x, 2.2, y, 9, {
-      color: 0xe6_f7_ff,
-      priority: "major",
-      size: 2.6,
-      speed: 3.4,
-      to: 0x9a_d4_f4,
-    });
-    this.poof(x, 0.8, y, 8, {
-      color: 0xe6_f7_ff,
-      priority: "major",
-      size: 2.2,
-      speed: 4.2,
-      to: 0x9a_d4_f4,
-    });
+    this.chunks.burst(x, y, 18, 0x8a_c8_ee, 4.5, 3);
+    this.chunks.burst(x, y, 14, 0xe6_f4_ff, 6, 2.6);
+
+    for (const [h, size, speed] of GOLEM_CLOUDS) {
+      for (let i = 0; i < GOLEM_SIDES; i += 1) {
+        const a = ((i + h) / GOLEM_SIDES) * Math.PI * 2;
+        this.poof(x + Math.cos(a) * GOLEM_SKIN, h, y + Math.sin(a) * GOLEM_SKIN, 2, {
+          color: 0xe6_f7_ff,
+          priority: "major",
+          size,
+          speed,
+          to: 0x9a_d4_f4,
+        });
+      }
+    }
+
+    this.star(x, 2.2, y, 3.4, 0x9a_dc_ff, { life: 0.2, spikes: 11 });
     this.wave(x, y, 3.2, 10, 0xe6_f7_ff, 0x9a_d4_f4);
     this.shockwave(x, y, 0xd4_f2_ff, 3.6, 0.4);
+    this.audio.explosion(x, y);
 
     if (this.within(x, y, 12)) {
       this.view.addTrauma(0.3);
     }
+  }
+
+  /** Dust thick enough to hide a fallen body while it leaves. */
+  bodyDust(x: number, y: number) {
+    this.poof(x, 0.45, y, 9, { priority: "major", size: 2.2, speed: 1.5 });
+    this.poof(x, 0.3, y, 6, { size: 1.5, speed: 2.6 });
   }
 
   /** The ring a golem's raised arms are about to come down on. */

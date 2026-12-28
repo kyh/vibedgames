@@ -257,8 +257,8 @@ export class WorldView {
   private fireballFlip = false;
   fx: Fx | null = null;
   localId = "";
-  /** The match winner, who cheers. */
-  victorId = "";
+  /** Who cheers: the match winner, or a whole line-up. */
+  readonly cheering = new Set<string>();
   /** How far the drawn bodies trail the last step (ms), when a host blends steps. */
   trailsMs = 0;
 
@@ -386,7 +386,7 @@ export class WorldView {
 
       seen.add(u.id);
       this.unitView(u).update(u, now, dt, this.fx, {
-        cheers: u.id === this.victorId,
+        cheers: this.cheering.has(u.id),
         over: w.phase === "ended",
         spinning: this.spinners.has(u.id),
         trailsMs: this.trailsMs,
