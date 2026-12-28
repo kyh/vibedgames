@@ -1,6 +1,6 @@
 # The design document, section by section
 
-Copy the headings in this order into `GDD.md` and drop the ones the game
+Copy the headings in this order into `design/GDD.md` and drop the ones the game
 doesn't need. Under each heading here: what the section must settle, then its
 **Skills** line. Copy that line into the document and keep only the skills this
 game will use, with the reason where it isn't obvious.

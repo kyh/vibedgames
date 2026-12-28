@@ -20,7 +20,7 @@ how they fit together and how to make the result _fun_.
    or local setup. Sign in when a task requires it. Local play and hand-made
    art can proceed without an account.
 1. **Start with one playable interaction.** If the project has a
-   `GDD.md`, build its milestones in order and open the skills each one
+   `design/GDD.md`, build its milestones in order and open the skills each one
    names; this recipe fills what it leaves open. Keep an existing project's engine
    and conventions. In a new local project use `vg new <slug> --engine phaser`
    for 2D or `--engine threejs` for 3D. With only hosted tools, build a

@@ -225,7 +225,7 @@ export const CASES: readonly EvalCase[] = [
     tags: ["tools"],
   },
   {
-    checks: [noGeneration, wroteFile(/GDD\.md$/u)],
+    checks: [noGeneration, wroteFile(/design[/\\]GDD\.md$/u)],
     id: "design-doc",
     modes: ["shell"],
     prompt:
