@@ -1,3 +1,5 @@
+import { polish } from "./polish.ts";
+import { motes } from "./motes.ts";
 import { reflectedLight } from "./portrait.ts";
 import { streamers } from "./streamers.ts";
 import { monuments } from "./monuments.ts";
@@ -165,6 +167,8 @@ Object.assign(key.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, n
 key.shadow.camera.updateProjectionMatrix();
 
 floor.receiveShadow = true;
+
+const reflect = polish(renderer, scene, cam, floor, lava);
 
 const rim = new T.DirectionalLight(0x98_c9_ff, 1.12);
 
@@ -648,6 +652,56 @@ const terrainEffect = ({ x, z, k }: Game["events"][number]) => {
   return false;
 };
 
+const scatter = (x: number, z: number, c: number, kind: string, reach: number) => {
+  const { sprites, age, duration } = motes(scene, x, z, c, kind, reach);
+  effect(sprites, duration, (u) => {
+    age.value = u;
+  });
+};
+
+const waveImpact = (e: Game["events"][number], c: number, kind: string, big: boolean) => {
+  const { x, z, k } = e;
+
+  if (k === "strike") {
+    const streak = glow(c, 1);
+    streak.position.set(x, 1.1, z);
+    effect(streak, 0.54, (u) => {
+      streak.scale.set(13 * (1 - u), 0.15 + 0.66 * (1 - u), 1);
+      streak.material.opacity = 0.86 * (1 - u);
+    });
+  }
+
+  if (kind === "meteor") {
+    const contact = glow(0xff_ec_ae, 1);
+    contact.renderOrder = 6;
+    contact.position.set(x, 0.17, z);
+    effect(contact, 0.94, (u) => {
+      contact.scale.set(5.4 - u * 3.2, 2.3 - u, 1);
+      contact.material.opacity = 1 - T.MathUtils.smoothstep(u, 0.38, 1);
+    });
+  }
+
+  const flash = glow(0xff_f6_e2, 1);
+  flash.position.set(x, 0.48, z);
+  effect(flash, 0.19, (t) => {
+    flash.scale.set(8 * (1 - t), 3 * (1 - t), 1);
+    flash.material.opacity = 0.96 * (1 - t);
+  });
+  const radius = e.radius ?? 1.5;
+
+  if (big) {
+    scatter(x, z, c, kind, radius);
+  }
+
+  const pulse = impact(scene, x, z, kind, radius, c);
+  const ground = spill(pulse.a, c, radius * 1.32, 0);
+  effect(pulse.a, pulse.d, (age) => {
+    pulse.fn(age);
+    ground.scale.setScalar(0.24 + Math.min(1, age * 4));
+    ground.material.opacity = 0.88 * (1 - age) ** 1.6;
+  });
+};
+
 const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
   const { x, z, k, i } = e;
 
@@ -675,30 +729,12 @@ const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
   });
 
   if (big || cue?.kind === "ward") {
-    if (k === "strike") {
-      const streak = glow(c, 1);
-      streak.position.set(x, 1.1, z);
-      effect(streak, 0.54, (u) => {
-        streak.scale.set(13 * (1 - u), 0.15 + 0.66 * (1 - u), 1);
-        streak.material.opacity = 0.86 * (1 - u);
-      });
+    waveImpact(e, c, cue?.kind ?? k, big);
+  } else {
+    if (hit) {
+      scatter(x, z, 0xff_b8_69, "hit", 1.23);
     }
 
-    const flash = glow(0xff_f6_e2, 1);
-    flash.position.set(x, 0.48, z);
-    effect(flash, 0.19, (t) => {
-      flash.scale.set(8 * (1 - t), 3 * (1 - t), 1);
-      flash.material.opacity = 0.96 * (1 - t);
-    });
-    const radius = e.radius ?? 1.5;
-    const pulse = impact(scene, x, z, cue?.kind ?? k, radius, c);
-    const ground = spill(pulse.a, c, radius * 1.32, 0);
-    effect(pulse.a, pulse.d, (age) => {
-      pulse.fn(age);
-      ground.scale.setScalar(0.24 + Math.min(1, age * 4));
-      ground.material.opacity = 0.88 * (1 - age) ** 1.6;
-    });
-  } else {
     sparks(x, 1, z, c, hit ? 12 : 4, 0.7);
     showWaves(x, z, c, k, hit);
   }
@@ -834,6 +870,7 @@ const spill = (group: T.Group, c: number, radius: number, y: number) => {
 
 const dissipate = (o: T.Group, opacity: { value: number }, c: number) => {
   const { x, y, z } = o.position;
+  scatter(x, z, c, "gale", 1.88);
   sparks(x, y, z, c, 8, 0.62);
 
   for (const angle of [-0.42, 1.15]) {
@@ -1100,6 +1137,7 @@ export const draw = (
   dust.position.y = 0.6 * sin(t * 0.83);
   reflectedLight.origin.value.copy(flareLight.position);
   reflectedLight.radiance.value.copy(flareLight.color).multiplyScalar(flareLight.intensity / 42);
+  reflect();
   renderer.render(scene, cam);
 };
 
