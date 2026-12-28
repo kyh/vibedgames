@@ -419,3 +419,43 @@ test("an arrow that clears a barrel flies on to the enemy behind it", () => {
   assert.ok(target.hp < before);
   assert.equal(prop.hp, prop.maxHp);
 });
+
+test("a barrel takes the whole blast for whoever stands behind it", () => {
+  const prop = [...createWorld(7).units.values()].find((u) => u.champId === "barrel_large");
+  assert.ok(prop);
+
+  const { shooter, target, world } = duel(
+    { x: prop.x - 3, y: prop.y },
+    { x: prop.x + 1.4, y: prop.y },
+  );
+
+  step(world);
+
+  for (const u of world.units.values()) {
+    if (u.kind === "creep") {
+      world.units.delete(u.id);
+    }
+  }
+
+  const before = target.hp;
+  world.units.set(prop.id, prop);
+
+  spawnProjectile(world, shooter, {
+    damage: 50,
+    dirX: 1,
+    dirY: 0,
+    dtype: "magic",
+    hitRadius: 0.55,
+    kind: "fireball",
+    radius: 2.5,
+    range: 12,
+    speed: 20,
+  });
+
+  for (let i = 0; i < 12; i += 1) {
+    step(world);
+  }
+
+  assert.ok(prop.hp < prop.maxHp);
+  assert.ok(target.hp >= before);
+});

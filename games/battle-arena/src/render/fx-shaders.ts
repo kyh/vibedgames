@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { WAYS_GLSL } from "./blade-way.ts";
 
 const CLOCK = { value: 0 };
 
@@ -24,15 +25,18 @@ const PRESSED_VERT = FLAT_VERT.replace("0.7", "0.12");
 
 /** A thin white hoop with a tinted inner lip. It thins as it opens, and its
  *  outer edge is always the true radius. */
-export const makeRingMaterial = () =>
+export const makeRingMaterial = (ways: number[]) =>
   new THREE.ShaderMaterial({
     depthWrite: false,
     fragmentShader: `
       uniform vec3 uColor; uniform float uT; uniform float uAlpha; uniform float uSeed;
+      uniform float uGrown;
       varying vec2 vUv;
+      ${WAYS_GLSL}
       void main(){
         vec2 p = vUv * 2.0 - 1.0;
         float r = length(p);
+        if (r * uGrown > wayAlong(vec2(p.x, -p.y))) discard;
         float a = atan(p.y, p.x);
         float wob = 0.5 + 0.5 * sin(a * 3.0 + uSeed) * sin(a * 5.0 - uSeed * 1.7);
         float wide = mix(0.2, 0.015, sqrt(uT)) * (0.55 + 0.75 * wob) * (0.5 + 0.5 * uAlpha);
@@ -48,8 +52,10 @@ export const makeRingMaterial = () =>
     uniforms: {
       uAlpha: { value: 1 },
       uColor: { value: new THREE.Color(0xff_ff_ff) },
+      uGrown: { value: 0 },
       uSeed: { value: 0 },
       uT: { value: 0 },
+      uWays: { value: ways },
     },
     vertexShader: FLAT_VERT,
   });

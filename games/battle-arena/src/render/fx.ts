@@ -1,8 +1,9 @@
 import * as THREE from "three";
+import { bladeWay, openWay, openWays, showWays, waysFrom } from "./blade-way.ts";
+import type { Ways } from "./blade-way.ts";
 import { HOP_HEIGHT } from "../data/config.ts";
 import { surfaceHeight } from "../data/terrain.ts";
 import { GOLEM_SLAM } from "../sim/combat.ts";
-import { firstCover } from "../sim/cover.ts";
 import type { FxEvent, GroundEffect, World } from "../sim/types.ts";
 import { Audio } from "./audio.ts";
 import { ARROW_FALL, StuckArrows } from "./fx-arrow.ts";
@@ -214,6 +215,7 @@ const WHIRL_OPENS = 240;
 const SLASH_CUT = 0.34;
 
 interface Ring {
+  ways: number[];
   mesh: THREE.Mesh;
   mat: THREE.ShaderMaterial;
   life: number;
@@ -293,9 +295,6 @@ const sp = (x: number, h: number, z: number) => {
 
 const throwAt = (age: number, leaves: number, lands: number) =>
   Math.min(1, (age - leaves) / (lands - leaves));
-
-const openWay = (x: number, y: number, dx: number, dy: number, most: number) =>
-  Math.min(most, firstCover(x, y, x + dx * most, y + dy * most)?.far ?? most);
 
 const RAMP_RISE = 1.4;
 const RUPTURE_LONG = 6.2;
@@ -457,12 +456,13 @@ export class Fx {
     this.swirls = new SwirlPool(scene);
 
     for (let i = 0; i < RING_POOL; i += 1) {
-      const mat = makeRingMaterial();
+      const ways = openWays();
+      const mat = makeRingMaterial(ways);
       const mesh = new THREE.Mesh(this.ringPlane, mat);
       mesh.rotation.x = -Math.PI / 2;
       mesh.visible = false;
       scene.add(mesh);
-      this.rings.push({ life: 0, mat, maxLife: 1, maxR: 1, mesh, opacity: 1 });
+      this.rings.push({ life: 0, mat, maxLife: 1, maxR: 1, mesh, opacity: 1, ways });
     }
 
     for (let i = 0; i < SLASH_POOL; i += 1) {
@@ -1573,6 +1573,7 @@ export class Fx {
           holdMs: 300,
           tiltOut: 0.12,
           w: 0.62,
+          ways: waysFrom(x, y, 1.6),
         });
         this.shockwave(x, y, 0xff_f2_c0, 3, 0.36);
         this.star(x, 2.8, y, 2, 0xff_d7_6a, { life: 0.34, spikes: 10 });
@@ -1691,8 +1692,7 @@ export class Fx {
       }
 
       case "ranger:Q": {
-        this.castStreak(x, y, dx, dy, 0xff_d2_6a, 20, 14, 0.6);
-        this.star(x + dx * 0.9, 1.3, y + dy * 0.9, 2.1, 0xff_c8_4a, { life: 0.17, spikes: 9 });
+        this.star(x + dx * 0.9, 1.3, y + dy * 0.9, 1.5, 0xff_c8_4a, { life: 0.12, spikes: 9 });
         this.poof(x + dx * 0.8, 0.8, y + dy * 0.8, 6, { size: 1.1, speed: 3.6 });
         break;
       }
@@ -1715,8 +1715,9 @@ export class Fx {
       }
 
       case "blackknight:R": {
-        this.crack(x, y, Math.random() * Math.PI, r, r, 0xff_c8_3a, 2.6);
-        this.spikes.heave(x, y, r * 0.7, 12, 1.15, 1500);
+        const ways = waysFrom(x, y, r);
+        this.crack(x, y, Math.random() * Math.PI, r, r, 0xff_c8_3a, 2.6, 0, ways);
+        this.spikes.heave(x, y, r * 0.7, 12, 1.15, 1500, ways);
         this.wave(x, y, r, 16, CLOUD);
         this.shockwave(x, y, 0xff_d7_6a, r, 0.5);
         this.burst(x, 1.2, y, 20, 0xff_c8_3a, 9, 0.4);
@@ -1755,9 +1756,18 @@ export class Fx {
       });
     }
 
+    const ways = waysFrom(x, y, r);
+
     for (let i = 0; i < 6; i += 1) {
       const a = ang + (i - 2.5) * 0.27;
-      this.spikes.ring(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.01, 1, 0xff_ff_ff, {
+      const sx = x + Math.cos(a) * r;
+      const sy = y + Math.sin(a) * r;
+
+      if (ways(a) < r) {
+        continue;
+      }
+
+      this.spikes.ring(sx, sy, 0.01, 1, 0xff_ff_ff, {
         aim: a,
         exitMs: 300,
         h: 0.95,
@@ -1768,7 +1778,7 @@ export class Fx {
         tiltOut: 0.65,
         w: 0.95,
       });
-      this.poof(x + Math.cos(a) * r, 0.3, y + Math.sin(a) * r, 2, { size: 1.3, speed: 3.4 });
+      this.poof(sx, 0.3, sy, 2, { size: 1.3, speed: 3.4 });
     }
 
     this.sparks(x + dx, 1.2, y + dy, dx, dy, 12, 0xbf_e0_ff);
@@ -1798,12 +1808,19 @@ export class Fx {
       wide: 0.5,
     });
 
+    const ways = waysFrom(x, y, r);
+
     for (let i = 0; i < 9; i += 1) {
       const a = ang - 0.95 + i * 0.2375;
       const far = r * (i % 2 === 0 ? 0.88 : 0.68);
+      const bx = x + Math.cos(a) * far;
+      const by = y + Math.sin(a) * far;
+
+      if (ways(a) < far) {
+        continue;
+      }
+
       this.delay(Math.abs(i - 4) * 0.012, () => {
-        const bx = x + Math.cos(a) * far;
-        const by = y + Math.sin(a) * far;
         this.spikes.ring(bx, by, 0.01, 1, 0xff_c2_30, {
           exitMs: 240,
           h: i % 2 === 0 ? 1.5 : 1,
@@ -1817,7 +1834,8 @@ export class Fx {
     }
 
     this.sparks(x + dx, 0.9, y + dy, dx, dy, 12, 0xff_e0_8a);
-    this.chunks.burst(x + dx * r * 0.6, y + dy * r * 0.6, 6, 0x8a_54_2c, 6);
+    const bits = bladeWay(x, y, dx, dy, r * 0.6);
+    this.chunks.burst(x + dx * bits, y + dy * bits, 6, 0x8a_54_2c, 6);
 
     if (this.within(x, y, 12)) {
       this.view.addTrauma(0.12);
@@ -1825,9 +1843,16 @@ export class Fx {
   }
 
   private golemSlam(x: number, y: number, r: number) {
-    this.crack(x, y, Math.random() * Math.PI, r, r, 0x7f_d4_ff, 1.9);
-    this.spikes.heave(x, y, r * 0.72, 9, 0.8);
-    this.spikes.ring(x, y, r * 0.4, 5, 0x5c_c0_ff, { h: 1.3, holdMs: 700, tiltOut: 0.4, w: 0.6 });
+    const ways = waysFrom(x, y, r);
+    this.crack(x, y, Math.random() * Math.PI, r, r, 0x7f_d4_ff, 1.9, 0, ways);
+    this.spikes.heave(x, y, r * 0.72, 9, 0.8, 900, ways);
+    this.spikes.ring(x, y, r * 0.4, 5, 0x5c_c0_ff, {
+      h: 1.3,
+      holdMs: 700,
+      tiltOut: 0.4,
+      w: 0.6,
+      ways,
+    });
     this.wave(x, y, r, 12, 0xe6_f7_ff, 0x9a_d4_f4);
     this.shockwave(x, y, 0xd4_f2_ff, r, 0.4);
     this.chunks.burst(x, y, 9, 0x8a_d4_ff, 7);
@@ -1853,7 +1878,7 @@ export class Fx {
     const ang = Math.atan2(dy, dx);
     const kx = x;
     const ky = y;
-    const end = openWay(x, y, dx, dy, 7);
+    const end = bladeWay(x, y, dx, dy, 7);
 
     for (let seg = 0; seg < 6; seg += 1) {
       const d = 1.2 + seg * 1.12;
@@ -1887,7 +1912,7 @@ export class Fx {
 
   private rupture(x: number, y: number, dx: number, dy: number) {
     const ang = Math.atan2(dy, dx);
-    const end = openWay(x, y, dx, dy, RUPTURE_LONG);
+    const end = bladeWay(x, y, dx, dy, RUPTURE_LONG);
     const mid = end / 2;
     const ahead = Math.min(0.9, end * 0.3);
     this.slashArc(x + dx * ahead, y + dy * ahead, ang, 2.9, 0xff_5a_78, {
@@ -1928,11 +1953,11 @@ export class Fx {
   private rogueStrikeFx(key: string, x: number, y: number, dx: number, dy: number, r: number) {
     switch (key) {
       case "Q": {
-        this.slashArc(x, y, Math.atan2(dy, dx), 2.2, 0x7f_ff_8e, {
+        this.slashArc(x, y, Math.atan2(dy, dx), 2.5, 0x7f_ff_8e, {
           dir: -1,
           lead: 0.12,
           life: 0.26,
-          span: 0.7,
+          span: 1.15,
           tilt: 0.45,
         });
         this.crossGlint(x, 1.2, y, dx, dy, 0x7f_ff_8e, 1.2);
@@ -1953,13 +1978,15 @@ export class Fx {
         this.delay(0.05, () => {
           this.slashArc(x, y, ang, 4.4, 0xc0_10_3c, { ...cut, dir: 1, lead: 0.14, tilt: -0.5 });
         });
-        this.star(x, 1.3, y, 4, 0xe0_18_48, { life: 0.3, spikes: 13 });
+        this.star(x, 1.3, y, 4, 0xe0_18_48, { life: 0.3, pull: -1.1, spikes: 13 });
         this.chunks.burst(x, y, 18, 0xf0_20_50, 11);
         this.wave(x, y, 3.4, 12, 0xff_9a_b0, 0xc0_10_3c);
         this.shockwave(x, y, 0xff_30_60, 4.6, 0.46);
 
+        const ways = waysFrom(x, y, 4);
+
         for (const turn of [-0.7, 0.7]) {
-          this.crack(x, y, ang + turn, 4, 0.7, 0xff_30_60, 2.2, 1);
+          this.crack(x, y, ang + turn, 4, 0.7, 0xff_30_60, 2.2, 1, ways);
         }
 
         this.spikes.ring(x, y, 1.7, 11, 0xf0_24_54, {
@@ -1969,6 +1996,7 @@ export class Fx {
           riseMs: 60,
           tiltOut: 0.8,
           w: 0.6,
+          ways,
         });
         this.drips(x, y, 14, 0xc0_10_30);
 
@@ -2005,6 +2033,12 @@ export class Fx {
 
       for (const side of [-1, 1]) {
         const wide = r * WAKE_WIDE * side;
+        const open = bladeWay(ox + dx * d, oy + dy * d, -dy * side, dx * side, r * WAKE_WIDE);
+
+        if (open < r * WAKE_WIDE) {
+          continue;
+        }
+
         const px = ox + dx * d - dy * wide;
         const py = oy + dy * d + dx * wide;
         this.spikes.ring(px, py, 0.01, 1, look.color, {
@@ -2025,9 +2059,10 @@ export class Fx {
   private jumpStrikeFx(champ: string, x: number, y: number, dx: number, dy: number, r: number) {
     switch (champ) {
       case "knight": {
+        const ways = waysFrom(x, y, r);
         this.wave(x, y, r, 12, CLOUD);
-        this.crack(x, y, Math.random() * Math.PI, r, r, 0x6a_c0_ff, 1.7);
-        this.spikes.heave(x, y, r * 0.72, 8, 0.7);
+        this.crack(x, y, Math.random() * Math.PI, r, r, 0x6a_c0_ff, 1.7, 0, ways);
+        this.spikes.heave(x, y, r * 0.72, 8, 0.7, 900, ways);
         this.chunks.burst(x, y, 4, 0x6a_70_78, 5);
         this.dust(x, y, 4);
 
@@ -2087,14 +2122,16 @@ export class Fx {
       }
 
       case "blackknight": {
+        const ways = waysFrom(x, y, r);
         this.wave(x, y, r, 13, CLOUD);
-        this.crack(x, y, Math.random() * Math.PI, r, r, 0xff_c8_3a, 1.9);
-        this.spikes.heave(x, y, r * 0.72, 9, 0.85);
+        this.crack(x, y, Math.random() * Math.PI, r, r, 0xff_c8_3a, 1.9, 0, ways);
+        this.spikes.heave(x, y, r * 0.72, 9, 0.85, 900, ways);
         this.spikes.ring(x, y, r * 0.42, 8, 0xff_c8_3a, {
           h: 1.9,
           holdMs: 520,
           tiltOut: 0.55,
           w: 0.6,
+          ways,
         });
         this.shockwave(x, y, 0xff_f2_c0, r, 0.4);
         this.burst(x, 1, y, 14, 0xff_d7_6a, 8, 0.4);
@@ -2118,6 +2155,7 @@ export class Fx {
           holdMs: 900,
           kind: "cap",
           w: 0.8,
+          ways: waysFrom(x, y, r * 0.6),
         });
 
         if (this.within(x, y, 12)) {
@@ -2669,12 +2707,14 @@ export class Fx {
   wave(x: number, z: number, r: number, n: number, color: number, to = color) {
     const turn = Math.random() * Math.PI;
 
+    const ways = waysFrom(x, z, r);
     const balls = Math.ceil(n * PUFF_MORE);
 
     for (let i = 0; i < balls; i += 1) {
       const a = turn + ((i + Math.random() * 0.5) / balls) * Math.PI * 2;
-      const o = sp(x + Math.cos(a) * r * 0.35, 0.3, z + Math.sin(a) * r * 0.35);
-      const speed = r * (2.3 + Math.random() * 1.3);
+      const far = Math.min(r, ways(a));
+      const o = sp(x + Math.cos(a) * far * 0.35, 0.3, z + Math.sin(a) * far * 0.35);
+      const speed = far * (2.3 + Math.random() * 1.3);
       o.vx = Math.cos(a) * speed;
       o.vz = Math.sin(a) * speed;
       o.vy = 0.8 + Math.random();
@@ -2962,6 +3002,7 @@ export class Fx {
     uniform(r.mat, "uT").value = 0;
     uniform(r.mat, "uAlpha").value = opacity;
     uniform(r.mat, "uSeed").value = Math.random() * 20;
+    showWays(r.ways, maxR, lift === 0 ? waysFrom(x, y, maxR) : null);
     r.mesh.position.set(x, surfaceHeight(x, y) + 0.12 + lift, y);
     r.mesh.scale.setScalar(0.2);
     r.mesh.visible = true;
@@ -2987,7 +3028,9 @@ export class Fx {
 
       const t = 1 - r.life / r.maxLife;
       const cubicOut = 1 - (1 - t) ** 3;
-      r.mesh.scale.setScalar(0.2 + cubicOut * r.maxR);
+      const grown = 0.2 + cubicOut * r.maxR;
+      r.mesh.scale.setScalar(grown);
+      uniform(r.mat, "uGrown").value = grown / r.maxR;
       uniform(r.mat, "uT").value = t;
     }
   }
@@ -3024,7 +3067,7 @@ export class Fx {
 
     const { tilt = 0.5, span = 1.05, life = 0.26, height = 1.15, dir = 1 } = opts;
     const { wide = 0.4, lead = 0, pitch = 0 } = opts;
-    const open = openWay(x, y, Math.cos(facing), Math.sin(facing), wanted);
+    const open = bladeWay(x, y, Math.cos(facing), Math.sin(facing), wanted);
     const reach = open < wanted ? Math.min(wanted, Math.max(1.6, open + 0.5)) : wanted;
     const drop = Math.min(0.9, (height - 0.15) / (reach * Math.sin(Math.min(span, Math.PI / 2))));
     const lean = Math.sign(tilt) * Math.min(Math.abs(tilt), Math.asin(Math.max(0.05, drop)));
@@ -3104,6 +3147,7 @@ export class Fx {
     color: number,
     life = 2.2,
     pulse = 0,
+    ways?: Ways,
   ) {
     const c = this.cracks.find((e) => e.life <= 0);
 
@@ -3114,7 +3158,7 @@ export class Fx {
     c.maxLife = life;
     c.life = life;
     c.mat.arm(color, pulse);
-    press(c.mesh, { ang, len, wid, x, y });
+    press(c.mesh, { ang, len, ways, wid, x, y });
     c.mesh.visible = true;
   }
 

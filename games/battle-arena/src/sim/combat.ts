@@ -300,11 +300,18 @@ const applyOnHit = (w: World, p: Projectile, u: Unit) => {
   }
 };
 
-const burstProjectile = (w: World, p: Projectile) => {
+const isBehind = (p: Projectile, shield: Unit, u: Unit) =>
+  (u.x - shield.x) * p.vx + (u.y - shield.y) * p.vy > 0;
+
+const burstProjectile = (w: World, p: Projectile, on: Unit | null = null) => {
   const owner = w.units.get(p.ownerId) ?? null;
 
   for (const u of w.units.values()) {
     if (!u.alive || u.kind === "boss" || u.team === p.team) {
+      continue;
+    }
+
+    if (on?.kind === "prop" && u.kind !== "prop" && isBehind(p, on, u)) {
       continue;
     }
 
@@ -323,7 +330,7 @@ const onProjectileHit = (w: World, p: Projectile, primary: Unit) => {
   const owner = w.units.get(p.ownerId) ?? null;
 
   if (p.radius > 0) {
-    burstProjectile(w, p);
+    burstProjectile(w, p, primary);
   } else {
     dealDamage(w, owner, primary, p.damage, p.dtype, {
       ap: owner?.abilityPower,

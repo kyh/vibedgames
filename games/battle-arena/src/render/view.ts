@@ -407,10 +407,14 @@ export class View {
     this.saluteT += dt;
     const wide = window.innerWidth;
     const high = window.innerHeight;
-    const lens = high / 2 / Math.tan(THREE.MathUtils.degToRad(CAM.fov / 2));
+    const half = Math.tan(THREE.MathUtils.degToRad(CAM.fov / 2));
+    const across = Math.min(wide, high) / 2 / half;
     const beside = card !== null && card.left > wide * 0.25;
     const free = beside ? card.left - GUTTER : wide;
-    const back = Math.min(SALUTE_FAR, Math.max(SALUTE_BACK, (lens * ROW_LONG) / free));
+    const wanted = (across * ROW_LONG) / free;
+    const back = Math.min(SALUTE_FAR, Math.max(SALUTE_BACK, wanted));
+    const wider = Math.max(1, wanted / SALUTE_FAR);
+    const lens = across / wider;
     const shown = (free / lens) * back;
     const mine = me?.x ?? star.x;
     const middle = shown < ROW_LONG ? (star.x + mine) / 2 : ROW_MIDDLE;
@@ -431,6 +435,7 @@ export class View {
       this.scratchA.set(x + drift, eye, z),
       this.look.set(x, ground + 1.3 - (seat / lens) * back, star.y),
       dt,
+      THREE.MathUtils.radToDeg(Math.atan(half * wider)) * 2,
     );
     this.aimSun(star.x, star.y);
   }

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Ways } from "./blade-way.ts";
 import { surfaceHeight } from "../data/terrain.ts";
 import { uploadPrefix } from "./buffer-upload.ts";
 import { join, paint, place } from "./forest/shapes.ts";
@@ -160,6 +161,8 @@ export interface SpikeOpts {
   jitter?: number;
   /** Lean this way instead of out from the ring's centre. */
   aim?: number;
+  /** How far the blow got in each direction. No spike stands past it. */
+  ways?: Ways;
 }
 
 interface Spike {
@@ -252,6 +255,11 @@ export class SpikePool {
   ring(x: number, z: number, r: number, n: number, color: number, opts: SpikeOpts = {}) {
     for (let i = 0; i < n; i += 1) {
       const a = (i / n) * Math.PI * 2 + Math.random() * 0.25;
+
+      if (opts.ways && opts.ways(a) < r) {
+        continue;
+      }
+
       this.one(x + Math.cos(a) * r, z + Math.sin(a) * r, opts.aim ?? a, color, opts);
     }
   }
@@ -265,12 +273,17 @@ export class SpikePool {
     for (let i = 0; i < n; i += 1) {
       const a = Math.random() * Math.PI * 2;
       const rr = Math.sqrt(Math.random()) * r;
+
+      if (opts.ways && opts.ways(a) < rr) {
+        continue;
+      }
+
       this.one(x + Math.cos(a) * rr, z + Math.sin(a) * rr, a, color, opts);
     }
   }
 
   /** Clay slabs heaved up in a broken ring, leaning away from the blow. */
-  heave(x: number, z: number, r: number, n: number, h: number, holdMs = 900) {
+  heave(x: number, z: number, r: number, n: number, h: number, holdMs = 900, ways?: Ways) {
     this.yieldTo(x, z, r);
 
     this.ring(x, z, r, n, 0xff_ff_ff, {
@@ -282,6 +295,7 @@ export class SpikePool {
       riseMs: 90,
       tiltOut: 0.75,
       w: ((r * Math.PI * 2) / n) * 0.72,
+      ways,
     });
   }
 

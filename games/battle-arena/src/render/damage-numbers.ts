@@ -93,6 +93,7 @@ const FASTEST = 2200;
 const OFF_SCREEN = 5000;
 const FULL_HEIGHT = 1080;
 const SMALLEST = 0.62;
+const TALL_PHONE = 1.4;
 
 const clearOf = (taken: readonly Tile[], tile: Tile, way: 1 | -1) => {
   let { y } = tile;
@@ -150,7 +151,11 @@ const toward = (from: number, to: number, ease: number, dt: number) => {
   return from + Math.min(most, Math.max(-most, (to - from) * Math.min(1, dt * ease)));
 };
 
-const sizeOnScreen = () => Math.min(1, Math.max(SMALLEST, window.innerHeight / FULL_HEIGHT));
+const sizeOnScreen = () =>
+  Math.min(
+    1,
+    Math.max(SMALLEST, Math.min(window.innerHeight, window.innerWidth * TALL_PHONE) / FULL_HEIGHT),
+  );
 
 const tileOf = (box: ScreenBox) => ({
   half: (box.right - box.left) / 2,

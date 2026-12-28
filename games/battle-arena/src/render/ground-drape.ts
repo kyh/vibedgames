@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Ways } from "./blade-way.ts";
 import { surfaceHeight, terrainHeight } from "../data/terrain.ts";
 import { GRID_HALF, TILE } from "../data/tiles.ts";
 
@@ -167,10 +168,17 @@ export const coat = (mesh: THREE.Mesh, x: number, y: number, radius: number) => 
 const BED_LIFT = 0.07;
 
 /** Press a `drapedDisc` mesh into the ground itself, under any water: `len` by
- *  `wid`, turned to sim angle `ang`. */
+ *  `wid`, turned to sim angle `ang`, and no further than `ways` lets it go. */
 export const press = (
   mesh: THREE.Mesh,
-  at: { x: number; y: number; ang: number; len: number; wid: number },
+  at: {
+    x: number;
+    y: number;
+    ang: number;
+    len: number;
+    wid: number;
+    ways?: Ways;
+  },
 ) => {
   mesh.position.set(at.x, 0, at.y);
   const points = mesh.geometry.getAttribute("position");
@@ -178,8 +186,12 @@ export const press = (
   const sin = Math.sin(at.ang);
 
   for (const [i, [u, v]] of GRID.entries()) {
-    const px = u * at.len * cos - v * at.wid * sin;
-    const py = u * at.len * sin + v * at.wid * cos;
+    const fx = u * at.len * cos - v * at.wid * sin;
+    const fy = u * at.len * sin + v * at.wid * cos;
+    const far = Math.hypot(fx, fy);
+    const held = at.ways ? Math.min(1, at.ways(Math.atan2(fy, fx)) / Math.max(far, 1e-3)) : 1;
+    const px = fx * held;
+    const py = fy * held;
     points.setXYZ(i, px, terrainHeight(at.x + px, at.y + py) + BED_LIFT, py);
   }
 

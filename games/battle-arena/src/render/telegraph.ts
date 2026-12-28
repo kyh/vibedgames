@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { openWays, showWays, WAYS_GLSL, waysFrom } from "./blade-way.ts";
 import { ARM_MS, castStrikeMs } from "../data/clip-timing.ts";
 import type { Team } from "../data/config.ts";
 import type { GroundEffect } from "../sim/types.ts";
@@ -63,10 +64,11 @@ uniform float uShow;
 varying vec2 vUv;
 varying vec3 vAt;
 ${NOISE_GLSL}
+${WAYS_GLSL}
 void main() {
   vec2 p = vUv * 2.0 - 1.0;
   float d = length(p);
-  if (d > 1.0) discard;
+  if (d > 1.0 || d > wayAlong(p)) discard;
 
   // Paint lies on the ground, never up the face of a cliff.
   vec3 lie = normalize(cross(dFdx(vAt), dFdy(vAt)));
@@ -98,6 +100,7 @@ type DecalUniforms = {
   uSeed: THREE.IUniform<number>;
   uShow: THREE.IUniform<number>;
   uStain: THREE.IUniform<number>;
+  uWays: THREE.IUniform<number[]>;
 };
 
 interface Decal {
@@ -113,7 +116,9 @@ interface Decal {
   seenFrame: number;
 }
 
-const placeDecal = (d: Decal, x: number, y: number, radius: number) => {
+const STRUCK = new Set(["oblivion", "whirlwind"]);
+
+const placeDecal = (d: Decal, x: number, y: number, radius: number, struck = false) => {
   d.mesh.visible = true;
   d.leftAt = 0;
   d.uni.uShow.value = 1;
@@ -126,6 +131,7 @@ const placeDecal = (d: Decal, x: number, y: number, radius: number) => {
   d.y = y;
   d.radius = radius;
   coat(d.mesh, x, y, radius);
+  showWays(d.uni.uWays.value, radius, struck ? waysFrom(x, y, radius) : null);
 };
 
 const styleZone = (d: Decal, g: GroundEffect, localTeam: Team, now: number) => {
@@ -192,6 +198,7 @@ export class Telegraphs {
         uSeed: { value: i * 13.77 },
         uShow: { value: 1 },
         uStain: { value: 0 },
+        uWays: { value: openWays() },
       };
 
       const mat = new THREE.ShaderMaterial({
@@ -252,7 +259,7 @@ export class Telegraphs {
       d.zoneId = g.id;
       d.residueLife = 0;
       d.seenFrame = this.frame;
-      placeDecal(d, g.x, g.y, g.radius);
+      placeDecal(d, g.x, g.y, g.radius, STRUCK.has(g.effect));
       styleZone(d, g, localTeam, now);
     }
 
@@ -278,7 +285,15 @@ export class Telegraphs {
    *  frame to keep it alive, before or after `sync`: anything not marked since the
    *  last sync is let go by the next one.
    *  `fill` 0..1 drives the interior sweep; rim pulses hard when nearly full. */
-  mark(id: string, x: number, y: number, radius: number, color: number, fill: number) {
+  mark(
+    id: string,
+    x: number,
+    y: number,
+    radius: number,
+    color: number,
+    fill: number,
+    struck = false,
+  ) {
     let idx = this.zoneById.get(id);
 
     if (idx === undefined) {
@@ -300,7 +315,7 @@ export class Telegraphs {
     d.zoneId = id;
     d.residueLife = 0;
     d.seenFrame = this.frame;
-    placeDecal(d, x, y, radius);
+    placeDecal(d, x, y, radius, struck);
     d.uni.uColor.value.setHex(color);
     d.uni.uRim.value.setHex(color);
     d.uni.uStain.value = 0;
@@ -312,7 +327,7 @@ export class Telegraphs {
 
   /** A caller-driven red danger ring that fills up to the blow. */
   threat(id: string, x: number, y: number, radius: number, fill: number) {
-    this.mark(id, x, y, radius, HOSTILE_RIM, fill);
+    this.mark(id, x, y, radius, HOSTILE_RIM, fill, true);
   }
 
   /** One-shot rimless stain (meteor scorch 0x1a0f0a 4s, frost floor 0x7fd4ff
