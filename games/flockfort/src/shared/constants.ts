@@ -13,7 +13,7 @@ export const SHEEP_HALF = 0.4;
 export const WOLF_HALF = 0.85;
 export const PUP_HALF = 0.7;
 export const SHEEP_SPEED = 5;
-export const WOLF_SPEED = 6.3;
+export const WOLF_SPEED = 6;
 export const PUFF_SPEED = 1.8;
 
 export const SHEEP_LEAP = 3.6;
