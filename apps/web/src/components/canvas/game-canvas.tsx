@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 
-import { featuredGames, gameUrl } from "#/components/game/data.ts";
+import { coverLayout, featuredGames, gameUrl } from "#/components/game/data.ts";
 import { Iframe } from "./iframe.tsx";
 
 const COVER_TRANSITION_S = 0.45;
@@ -12,17 +12,28 @@ const COVER_TRANSITION_S = 0.45;
  */
 export const GameCanvas = ({ slug }: { slug: string }) => {
   const cover = featuredGames.find((game) => game.slug === slug);
+  const { framed, transition } = coverLayout(slug);
 
   return (
     <div className="fixed inset-0 z-0">
       {cover && (
-        <picture>
+        <picture
+          className={
+            framed
+              ? "paper-rush-poster absolute inset-0 block px-4 py-rail-text md:p-rail"
+              : undefined
+          }
+        >
           <source media="(orientation: portrait)" srcSet={cover.previewPortrait} />
           <img
             src={cover.preview}
             alt=""
-            style={{ viewTransitionName: "game-cover" }}
-            className="absolute inset-0 size-full object-cover"
+            style={transition}
+            className={
+              framed
+                ? "size-full object-contain drop-shadow-2xl"
+                : "absolute inset-0 size-full object-cover"
+            }
           />
         </picture>
       )}

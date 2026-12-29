@@ -85,6 +85,41 @@ const wrongCodeFor = (code: string) => (code === "000000" ? "111111" : "000000")
 
 const SETTINGS = "apps/web/src/components/settings";
 
+const checkPoster = async (page: Page, width: number, height: number) => {
+  await page.setViewportSize({ height, width });
+  const file = width > height ? "paper-rush.webp" : "paper-rush-portrait.webp";
+  await page.waitForFunction(
+    (name) => {
+      const image = document.querySelector("picture img");
+      const rail = document.querySelector('a[aria-label="Vibedgames"]')?.parentElement;
+      const dock = document.querySelector('input[aria-label="Game URL"]')?.closest("header");
+
+      if (!(image instanceof HTMLImageElement && rail && dock)) {
+        return false;
+      }
+
+      const box = image.getBoundingClientRect();
+      const nav = rail.getBoundingClientRect();
+
+      return (
+        image.currentSrc.endsWith(name) &&
+        image.complete &&
+        image.naturalWidth > 0 &&
+        getComputedStyle(image).objectFit === "contain" &&
+        box.width > 0 &&
+        box.height > 0 &&
+        (box.top >= nav.bottom || box.left >= nav.right) &&
+        box.bottom <= dock.getBoundingClientRect().top &&
+        box.right <= window.innerWidth
+      );
+    },
+    file,
+    { timeout: SEEN_WITHIN_MS },
+  );
+
+  return `${width}×${height} — ${file} fits between the controls`;
+};
+
 /** Every flow `pnpm e2e` can drive, by name. `pnpm e2e --list` prints this map. */
 export const FLOWS = {
   "api-key": {
@@ -189,6 +224,32 @@ export const FLOWS = {
     },
     signsInItself: true,
     summary: "Search Discover for Paper Rush and play the trailer on its game card",
+  },
+  "game-cover": {
+    files: [
+      "apps/web/src/components/canvas/game-canvas.tsx",
+      "apps/web/src/components/game/data.ts",
+      "apps/web/src/components/discover/game-grid.tsx",
+      "apps/web/src/styles/globals.css",
+    ],
+    route: "/discover?q=paper+rush",
+    run: async ({ page }) => {
+      await page.route("https://paper-rush.vibedgames.com/**", async (route) => {
+        await route.fulfill({ body: "<!doctype html>", contentType: "text/html" });
+      });
+      await page.setViewportSize({ height: 844, width: 390 });
+      await page.getByRole("link", { name: "Paper Rush" }).click();
+      await page.locator('iframe[title="Game"]').waitFor();
+
+      return [
+        await checkPoster(page, 390, 844),
+        await checkPoster(page, 844, 390),
+        await checkPoster(page, 1366, 768),
+        await checkPoster(page, 320, 568),
+      ];
+    },
+    signsInItself: true,
+    summary: "Open Paper Rush from Discover and check its loading poster across screen sizes",
   },
   login: {
     files: [
