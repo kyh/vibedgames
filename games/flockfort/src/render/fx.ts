@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 import { BRACE_RADIUS, BRACE_TIME } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
-import { finish } from "./paint.ts";
+import { FIELD, finish } from "./paint.ts";
 import { PAINT } from "./palette.ts";
 import { block, crag } from "./shapes.ts";
 import { Strokes } from "./strokes.ts";
@@ -166,7 +166,7 @@ export class Fx {
   private bloom = { at: -9, x: 0, z: 0 };
 
   constructor() {
-    const paint = finish(new THREE.MeshLambertMaterial(), { brush: 0 });
+    const paint = finish(new THREE.MeshLambertMaterial(), { ...FIELD, brush: 0 });
     this.mesh = new THREE.InstancedMesh(block(1, 1, 1), paint, CHIPS);
     this.rubble = new THREE.InstancedMesh(crag(0.62, 3, 0), paint, CHIPS);
 
