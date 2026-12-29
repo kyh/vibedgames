@@ -32,9 +32,9 @@ export class Halos {
           void main() {
             vec2 p = gl_PointCoord * 2.0 - 1.0;
             float d = length(p);
-            float soft = pow(max(0.0, 1.0 - d), 2.4);
-            float core = smoothstep(0.2, 0.08, d);
-            gl_FragColor = vec4(mix(vec3(1.0, 0.5, 0.16) * soft, vec3(1.0, 0.9, 0.62), core) * uLit, 1.0);
+            float soft = pow(max(0.0, 1.0 - d), 2.6) * 0.62;
+            float core = smoothstep(0.075, 0.05, d) * 0.55;
+            gl_FragColor = vec4((vec3(1.0, 0.5, 0.16) * soft + vec3(0.5, 0.42, 0.2) * core) * uLit, 1.0);
           }`,
         transparent: true,
         uniforms: { uLit: this.lit, uTall: this.tall },

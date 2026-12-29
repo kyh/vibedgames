@@ -124,9 +124,10 @@ void main() {
   float left = 1.0 - smoothstep(${(BRACE_TIME - 1).toFixed(1)}, ${BRACE_TIME.toFixed(1)}, uAge);
   float band = step(0.72, fract(vHigh * 0.8 - uAge * 0.45));
   float haze = smoothstep(0.2, 0.62, 1.0 - abs(dot(vNormalAt, vToEye))) * 0.24;
-  vec3 shine = normalize(vec3(-0.5, 0.62, 0.6));
-  float glint = smoothstep(0.93, 0.945, dot(vNormalAt, shine)) - smoothstep(0.972, 0.982, dot(vNormalAt, shine));
-  float a = max(max(rim * 0.85, foot), max(glint * 0.75, 0.06 + haze + 0.07 * band)) * left;
+  vec3 near = normalize(vNormalAt);
+  float glint = smoothstep(0.9, 0.904, dot(near, normalize(vec3(-0.55, 0.62, 0.56))));
+  glint *= 1.0 - smoothstep(0.9, 0.904, dot(near, normalize(vec3(-0.46, 0.55, 0.69))));
+  float a = max(max(rim * 0.85, foot), max(glint * 0.9, 0.06 + haze + 0.07 * band)) * left;
   gl_FragColor = vec4(mix(vec3(1.0, 0.92, 0.58), vec3(1.0, 0.66, 0.12), max(foot, rim * 0.7)), a);
   #include <colorspace_fragment>
 }`;
@@ -743,7 +744,7 @@ export class Fx {
   /** A brace goes up, `wait` after it was called: when the feet that raise it strike. */
   dome(x: number, z: number, now: number, wait: number) {
     const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(BRACE_RADIUS, 40, 18, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.SphereGeometry(BRACE_RADIUS, 64, 28, 0, Math.PI * 2, 0, Math.PI / 2),
       new THREE.ShaderMaterial({
         depthTest: false,
         depthWrite: false,
