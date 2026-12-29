@@ -11,6 +11,7 @@ import type { Stroke, StrokeKind } from "./strokes.ts";
 const CHIPS = 260;
 const WORDS = 18;
 const TAU = Math.PI * 2;
+const EYE = { y: Math.sin(0.873), z: Math.cos(0.873) };
 
 /** A light side and a shaded side. */
 export type Wash = readonly [tint: string, shade: string];
@@ -114,8 +115,8 @@ void main() {
   float rim = smoothstep(0.7, 0.86, 1.0 - abs(dot(vNormalAt, vToEye)));
   float foot = 1.0 - smoothstep(0.05, 0.12, vHigh);
   float left = 1.0 - smoothstep(${(BRACE_TIME - 1).toFixed(1)}, ${BRACE_TIME.toFixed(1)}, uAge);
-  float a = max(rim * 0.34, foot * 0.8) * left;
-  gl_FragColor = vec4(mix(vec3(1.0, 0.92, 0.62), vec3(1.0, 0.74, 0.22), foot), a);
+  float a = max(max(rim * 0.5, foot * 0.9), 0.05 + 0.1 * step(0.88, fract(vHigh * 0.9 - uAge * 0.5))) * left;
+  gl_FragColor = vec4(mix(vec3(1.0, 0.94, 0.66), vec3(1.0, 0.68, 0.16), max(foot, rim * 0.6)), a);
   #include <colorspace_fragment>
 }`;
 
@@ -175,6 +176,9 @@ export class Fx {
       this.group.add(sprite);
     }
   }
+
+  /** Whose face nothing may fly across. */
+  hero: { x: number; z: number } | null = null;
 
   /** Where braces stand now. */
   get shields() {
@@ -367,12 +371,13 @@ export class Fx {
 
   /** Teeth on a wall. */
   gnaw(x: number, y: number, z: number, now: number, colors: string[]) {
-    this.chomp(x, y, z, now, 1.25);
+    this.flash(x, y + 0.2, z, now, 0.62);
     this.chip(x, y, z, now, colors, 7, 0.4);
   }
 
-  private chomp(x: number, y: number, z: number, now: number, size: number) {
-    this.stroke("bite", CLAW, now, { life: 0.3, size, turn: some(-0.35, 0.35), x, y, z });
+  /** Jaws snapping shut in front of a muzzle. */
+  chomp(x: number, y: number, z: number, now: number, size: number, wait = 0) {
+    this.stroke("bite", CLAW, now, { life: 0.3, size, turn: some(-0.2, 0.2), wait, x, y, z });
   }
 
   /** A piece bursts the way what it is made of bursts. */
@@ -441,7 +446,6 @@ export class Fx {
   rustle(x: number, z: number, now: number, felled: boolean) {
     const at = { x, y: felled ? 1.2 : 1.8, z };
     this.toss("leaf", ["#c9e85a", "#4fae4d"], now, at, felled ? 26 : 8, 0.24, felled ? 4.4 : 3);
-    this.chomp(x, 1.2, z, now, 1.15);
 
     if (felled) {
       this.roll(x, z, now, 9, 0.8, DUST);
@@ -507,7 +511,22 @@ export class Fx {
 
   /** Something bought: a twinkle. */
   twinkle(x: number, z: number, now: number) {
-    this.toss("spark", GOLD, now, { x, y: 1.7, z }, 9, 0.32, 2.6);
+    this.ring(x, z, now, 2.4, "#ffd45e", 0.45);
+
+    for (let i = 0; i < 10; i += 1) {
+      const a = (i / 10) * TAU;
+      this.stroke("spark", GOLD, now, {
+        drag: 1,
+        life: 0.55,
+        size: some(0.26, 0.38),
+        turn: 0,
+        vy: 4.2,
+        wait: i * 0.022,
+        x: x + Math.cos(a) * 1.35,
+        y: 0.3,
+        z: z + Math.sin(a) * 1.35,
+      });
+    }
   }
 
   /** Lines of speed where a bite met only air. */
@@ -562,7 +581,7 @@ export class Fx {
   /** A boulder comes down. */
   crater(x: number, z: number, now: number) {
     this.stroke("dent", ["#a58358", "#6f5546"], now, { life: 7, size: 2.6, x, y: 0.05, z });
-    this.roll(x, z, now, 18, 1.8, ["#e8cfa0", "#a98a63"]);
+    this.roll(x, z, now, 18, 1.8, ["#d9b98a", "#94755a"]);
     this.chip(x, 0.6, z, now, [PAINT.stone, PAINT.stoneLight, PAINT.stoneDark], 20, 1.5, "rock");
     this.chip(x, 0.3, z, now, ["#8a6a4c", "#6f5546"], 14, 1.2);
     this.ring(x, z, now, 4.4, "#fff3d2", 0.5);
@@ -597,7 +616,7 @@ export class Fx {
   update(now: number, dt: number, rocks: THREE.InstancedMesh, landed: (f: Fall) => void) {
     this.updateChips(now, dt);
     this.updateBlobs(now);
-    this.strokes.update(now, dt);
+    this.strokes.update(now, dt, (s) => (s.kind === "puff" ? this.clear(s.x, s.y, s.z) : 1));
 
     for (const w of this.words) {
       const age = (now - w.born) / 0.95;
@@ -613,6 +632,25 @@ export class Fx {
 
     this.updateDomes(now);
     this.updateFalls(now, rocks, landed);
+  }
+
+  private clear(x: number, y: number, z: number) {
+    if (!this.hero) {
+      return 1;
+    }
+
+    const dx = x - this.hero.x;
+    const dy = y - 1.2;
+    const dz = z - this.hero.z;
+    const toward = dy * EYE.y + dz * EYE.z;
+
+    return toward < 0
+      ? 1
+      : THREE.MathUtils.smoothstep(
+          Math.hypot(dx, dy - toward * EYE.y, dz - toward * EYE.z),
+          1.25,
+          1.75,
+        );
   }
 
   private updateChips(now: number, dt: number) {
@@ -640,7 +678,7 @@ export class Fx {
         p.vz *= 0.55;
       }
 
-      const size = p.size * Math.min(1, (1 - age) * 3.4);
+      const size = p.size * Math.min(1, (1 - age) * 3.4) * this.clear(p.x, p.y, p.z);
       const spin = p.turn + age * (3 + p.turn);
       this.v.set(p.x, p.y, p.z);
       this.q.setFromEuler(this.e.set(spin, p.turn, spin * 0.7));
@@ -739,10 +777,11 @@ export class Fx {
       }
 
       if (left > -0.3 && n < 12) {
-        const y = left > 0 ? 1.4 + left * left * 34 : 1.1;
+        const high = left > 0 ? left * left * 40 : 0;
+        const y = (left > 0 ? 1.4 : 1.1) + high * EYE.z;
         const flat = left > 0 ? 0 : Math.max(0, 1 + left / 0.18);
         const gone = left > -0.1 ? 1 : Math.max(0.01, 1 + (left + 0.1) / 0.2);
-        this.v.set(f.x, y * gone, f.y);
+        this.v.set(f.x, y * gone, f.y - high * EYE.y);
         this.q.setFromAxisAngle(this.s.set(1, 0, 0), Math.max(0, left) * 5);
         this.s.set(gone * (1 + flat * 0.2), gone * (1 - flat * 0.28), gone * (1 + flat * 0.2));
         this.m.compose(this.v, this.q, this.s);

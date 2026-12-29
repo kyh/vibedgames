@@ -64,14 +64,12 @@ export const gapeOf = (since: number) => {
   return Math.max(0.16, 1 - ((since - REAR) / SNAP) ** 3);
 };
 
-const EDGE = 1.02;
-
 /** Turn a heading so the face stays in view: true near the camera, three-quarter at most. */
-export const cheat = (heading: number, side: number) => {
+export const cheat = (heading: number, side: number, most: number) => {
   const rel = Math.atan2(Math.sin(heading), Math.cos(heading));
   const away = Math.abs(rel) > 2.6;
 
-  return Math.tanh(Math.abs(rel) / EDGE) * EDGE * (away && side !== 0 ? side : Math.sign(rel));
+  return Math.tanh(Math.abs(rel) / most) * most * (away && side !== 0 ? side : Math.sign(rel));
 };
 
 /** A jump over its time, 0 to 1: gather on the ground, then fly. */
@@ -136,7 +134,7 @@ const RECOIL = 0.14;
 const struggle = (now: number) => {
   const beat = now % 3.1;
 
-  return beat < 0.7 ? Math.sin(beat * 27) * Math.sin((beat / 0.7) * Math.PI) : 0;
+  return beat < 1.2 ? Math.sin(beat * 15.7) * Math.sin((beat / 1.2) * Math.PI) : 0;
 };
 
 /** Being caught: recoil, a flight off its feet, a wobbling landing, then a struggle now and then. */

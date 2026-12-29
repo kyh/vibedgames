@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { Actor } from "../render/actors.ts";
 import type { Stamps } from "../render/forts.ts";
 import { painted, setNightfall } from "../render/paint.ts";
-import type { PieceKind } from "../shared/constants.ts";
+import { WARE_TOYS } from "../render/wares.ts";
+import { WARES } from "../shared/constants.ts";
 import { MID } from "../sim/map.ts";
 import { newUnit } from "../sim/world.ts";
 import type { Team } from "../sim/world.ts";
@@ -63,7 +64,18 @@ export class Studio {
 
   /** Each fort piece, for its card. */
   pieces(stamps: Stamps) {
-    const shots = new Map<PieceKind, string>();
+    return this.cards(stamps, new THREE.Vector3(0.55, 0.62, 0.9));
+  }
+
+  /** Each thing in the wolves' shop, for its card. */
+  wares() {
+    const toys = new Map(WARES.map((ware) => [ware, WARE_TOYS[ware]()]));
+
+    return this.cards(toys, new THREE.Vector3(0.32, 0.4, 1));
+  }
+
+  private cards<K>(stamps: Map<K, THREE.BufferGeometry>, from: THREE.Vector3) {
+    const shots = new Map<K, string>();
     const paint = painted();
     setNightfall(0, []);
 
@@ -75,10 +87,7 @@ export class Studio {
       this.scene.add(holder);
       holder.updateMatrixWorld(true);
       const ball = new THREE.Box3().setFromObject(holder).getBoundingSphere(new THREE.Sphere());
-      shots.set(
-        kind,
-        this.shoot(CARD, ball.center, ball.radius * 0.9, new THREE.Vector3(0.55, 0.62, 0.9)),
-      );
+      shots.set(kind, this.shoot(CARD, ball.center, ball.radius * 0.9, from.clone()));
       holder.removeFromParent();
     }
 

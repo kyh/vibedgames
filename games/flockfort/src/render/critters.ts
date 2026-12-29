@@ -60,6 +60,8 @@ export interface Limb {
 
 export interface Figure {
   body: THREE.BufferGeometry;
+  /** What the ink line is drawn round, where the body has marks that need none. */
+  line: THREE.BufferGeometry | null;
   ears: Limb;
   arms: Limb;
   feet: Limb;
@@ -118,6 +120,16 @@ const scarfFlap = (color: string) => ({
   ]),
 });
 
+const curlsOnTop = () => [
+  wool(0.2, 0, 1.56, 0.3),
+  wool(0.16, 0.2, 1.5, 0.34),
+  wool(0.16, -0.2, 1.51, 0.33),
+  wool(0.13, 0.03, 1.45, 0.5),
+];
+
+const leg = (long: number, wide: number) =>
+  part(drum(wide * 0.95, wide, long, 12), HOOF, { at: [0, long * 0.5, 0.04], wash: 0.3 });
+
 /** A sheep in its fleece: one round woolly body with a face in it. */
 export const sheepFigure = (color: string) =>
   ({
@@ -132,10 +144,12 @@ export const sheepFigure = (color: string) =>
       fleece(0.72, 0.68, 0.68, 0.17, true).translate(0, 0.9, 0),
       part(ball(0.52, 20), SKIN, { at: [0, 1, 0.23], scale: [1.06, 0.92, 0.92], wash: 0.35 }),
       ...swirls(0.765, 0.725, 0.725).map((g) => g.translate(0, 0.9, 0)),
-      wool(0.2, 0, 1.56, 0.3),
-      wool(0.16, 0.2, 1.5, 0.34),
-      wool(0.16, -0.2, 1.51, 0.33),
-      wool(0.13, 0.03, 1.45, 0.5),
+      ...curlsOnTop(),
+      ...scarf(color, 0.47, 0.55),
+    ]),
+    line: weld([
+      fleece(0.72, 0.68, 0.68, 0.17, false).translate(0, 0.9, 0),
+      ...curlsOnTop(),
       ...scarf(color, 0.47, 0.55),
     ]),
     ears: {
@@ -157,7 +171,10 @@ export const sheepFigure = (color: string) =>
     face: { at: [0, 1, 0.23], size: [0.565, 0.492, 0.492], tilt: -0.1 },
     feet: {
       at: [0.27, 0.14, 0.05],
-      geometry: part(ball(0.22, 12), HOOF, { at: [0, 0, 0.12], scale: [1, 0.8, 1.35] }),
+      geometry: weld([
+        part(ball(0.22, 12), HOOF, { at: [0, 0, 0.1], scale: [1, 0.8, 1.3] }),
+        leg(0.42, 0.15),
+      ]),
     },
     flap: scarfFlap(color),
     snout: null,
@@ -185,6 +202,7 @@ export const shornFigure = (color: string) => {
     ears: { ...woolly.ears, at: [0.45, 1.05, 0.05] },
     face: { at: [0, 0.8, 0.12], size: [0.53, 0.465, 0.485], tilt: -0.1 },
     flap: null,
+    line: null,
     tail: { at: [0, 0.5, -0.52], geometry: wool(0.13, 0, 0, 0) },
     tall: 1.4,
   };
@@ -305,6 +323,7 @@ export const wolfFigure = (color: string) =>
       ]),
     },
     flap: null,
+    line: null,
     snout: {
       at: [0, 1.03, 0.86],
       geometry: weld([

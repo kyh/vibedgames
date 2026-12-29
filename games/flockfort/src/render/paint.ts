@@ -75,6 +75,7 @@ const grain = () => {
 
 /** What every painted surface shares: the clock, the brush, the fog of war and the night. */
 export const world = {
+  uBlend: { value: 1 },
   uClock: { value: 0 },
   uGlow: { value: Array.from({ length: GLOWS }, () => new THREE.Vector3()) },
   uGrain: { value: grain() },
@@ -98,35 +99,40 @@ export const ATMOSPHERE = `
   uniform sampler2D uGrain;
   uniform float uClock;
   uniform float uNight;
+  uniform float uBlend;
   uniform vec3 uGlow[${GLOWS}];
   uniform float uKeep;
-  vec3 atmosphere(vec3 tone, vec2 at, vec2 foot) {
+  vec3 atmosphere(vec3 tone, vec2 foot, float whole) {
     float brushed = texture2D(uGrain, foot * 0.1).g - 0.5 + (texture2D(uGrain, foot * vec2(0.085, 0.1)).b - 0.5) * 0.7;
     float halo = 0.0;
     float warm = 0.0;
+    float hot = 0.0;
+    float wide = 0.03 + whole * 0.17;
     for (int i = 0; i < ${GLOWS}; i++) {
       vec3 g = uGlow[i];
       if (g.z > 0.0) {
-        float near = 1.0 - distance(foot, g.xy) / g.z + brushed * 0.24;
-        halo = max(halo, smoothstep(0.02, 0.07, near));
-        warm = max(warm, smoothstep(0.26, 0.31, near));
+        float near = 1.0 - distance(foot, g.xy) / g.z + brushed * 0.13 * (1.0 - whole);
+        halo = max(halo, smoothstep(0.05 - wide, 0.05 + wide, near));
+        warm = max(warm, smoothstep(0.27 - wide, 0.27 + wide, near));
+        hot = max(hot, smoothstep(0.52 - wide * 2.0, 0.52 + wide * 2.0, near));
       }
     }
     float grey = dot(tone, vec3(0.3, 0.6, 0.1));
     vec3 moon = mix(tone, vec3(grey), 0.45) * vec3(0.15, 0.13, 0.92) + tone * vec3(0.05, 0.03, 0.0) + vec3(0.006, 0.002, 0.045);
     moon *= mix(0.55, 1.12, smoothstep(0.08, 0.5, grey));
-    moon = mix(moon, tone * vec3(0.86, 0.82, 1.04), uKeep);
+    moon = mix(moon, tone * vec3(0.9, 0.86, 1.06), uKeep);
     vec3 dim = moon * vec3(1.7, 1.45, 1.4) + vec3(0.05, 0.012, 0.03) * grey * (1.0 - uKeep);
-    vec3 lamp = mix(tone, vec3(grey), 0.35 * (1.0 - uKeep)) * vec3(1.3, 0.82, 0.42);
+    vec3 lamp = mix(tone, vec3(grey), 0.3 * (1.0 - uKeep)) * mix(vec3(0.98, 0.6, 0.44), vec3(1.26, 0.88, 0.5), hot);
     lamp = mix(lamp, tone * vec3(1.06, 0.96, 0.82), uKeep);
     tone = mix(tone, mix(mix(moon, dim, halo), lamp, warm), uNight);
     vec2 field = foot / ${GRID}.0;
     vec2 beyond = max(abs(field - 0.5) - 0.5, 0.0) * ${GRID}.0;
     float ragged = (texture2D(uGrain, foot * 0.1).g - 0.5) * 0.42 + (texture2D(uGrain, foot * vec2(0.085, 0.1)).b - 0.5) * 0.2;
-    float seen = smoothstep(0.47, 0.51, texture2D(uMist, field).r + ragged);
+    vec4 fog = texture2D(uMist, field);
+    float seen = mix(smoothstep(0.47, 0.51, fog.r + ragged), smoothstep(0.47, 0.51, fog.b + ragged), uBlend);
     seen = mix(seen, 0.55, smoothstep(0.0, 2.0, max(beyond.x, beyond.y)));
     grey = dot(tone, vec3(0.3, 0.6, 0.1));
-    vec3 lost = mix(tone, vec3(grey), mix(0.42, 0.15, uNight)) * mix(vec3(0.4, 0.55, 0.62), vec3(0.4, 0.34, 0.62), uNight);
+    vec3 lost = mix(tone, vec3(grey), 0.12) * mix(vec3(0.42, 0.6, 0.9), vec3(0.42, 0.36, 0.64), uNight);
     return mix(lost, tone, seen);
   }`;
 
@@ -141,6 +147,8 @@ export interface Finish {
   whole?: boolean;
   /** How much of its own colour it keeps at night, for the cast. */
   keep?: number;
+  /** Draw it this many tiles nearer the eye than it stands, to show through what hides it. */
+  near?: number;
   /** How far leaves stir in the wind. */
   wind?: number;
   /** Shader functions, and the lines that set `diffuseColor`, for a surface that paints itself. */
@@ -154,6 +162,7 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
   const {
     brush = 0.09,
     keep = 0,
+    near = 0,
     own,
     shade = "#a9b4dd",
     soft = 0,
@@ -198,6 +207,12 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
           stood = instanceMatrix * stood;
         #endif
         vAt = (modelMatrix * stood).xyz;
+        ${
+          near > 0
+            ? `vec4 drawn = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + ${f(near)}, 1.0);
+        gl_Position.z = (drawn.z / drawn.w) * gl_Position.w;`
+            : ""
+        }
         vFoot = ${whole ? "(modelMatrix * vec4(root, 1.0)).xz" : "vAt.xz"};`,
       );
     shader.fragmentShader = shader.fragmentShader
@@ -228,13 +243,20 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
         float lit = smoothstep(${f(0.15 - soft * 0.17)}, ${f(0.36 + soft * 0.31)}, raw);
         vec3 tone = diffuseColor.rgb * (1.0 + dab * ${f(brush * 3)});
         outgoingLight = mix(tone * uShade, tone * (1.0 + 0.05 * smoothstep(0.62, 0.7, raw)), lit) + emissive;
-        outgoingLight = atmosphere(outgoingLight, vAt.xz, vFoot);
+        outgoingLight = atmosphere(outgoingLight, vFoot, ${whole ? "1.0" : "0.0"});
+        ${
+          keep > 0.4
+            ? `float edge = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
+        float above = dot(normalize(normal), normalize(vec3(-0.35, 0.9, 0.0)));
+        outgoingLight = mix(outgoingLight, vec3(0.62, 0.68, 1.0), uNight * 0.75 * smoothstep(0.52, 0.6, edge) * smoothstep(0.1, 0.3, above));`
+            : ""
+        }
         #include <opaque_fragment>`,
       );
   };
 
   material.customProgramCacheKey = () =>
-    `paint-${brush}-${soft}-${whole}-${wind}-${own?.name ?? ""}`;
+    `paint-${brush}-${soft}-${whole}-${wind}-${near}-${keep > 0.4}-${own?.name ?? ""}`;
 
   return material;
 };
@@ -247,7 +269,7 @@ export const WALL = 8;
 
 /** Paint for a wall: a body behind it shows through as a flat shape. */
 export const walled = () => {
-  const material = painted({ whole: true });
+  const material = painted({ keep: 0.16, whole: true });
   material.stencilWrite = true;
   material.stencilRef = WALL;
   material.stencilZPass = THREE.ReplaceStencilOp;
@@ -267,7 +289,7 @@ export const inked = (color: string, wide = 2.4) => {
       uniform float uFade;
       ${ATMOSPHERE}
       void main() {
-        gl_FragColor = vec4(atmosphere(uInk, vAt.xz, vAt.xz), uFade);
+        gl_FragColor = vec4(atmosphere(uInk, vAt.xz, 0.0), uFade);
         #include <colorspace_fragment>
       }`,
     side: THREE.BackSide,

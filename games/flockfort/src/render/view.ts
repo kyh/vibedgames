@@ -1,9 +1,9 @@
 import * as THREE from "three";
 
 import type { Cue, Pose } from "../net/wire.ts";
-import { GRID, PIECES, PIECE_KINDS } from "../shared/constants.ts";
+import { BITE_WINDUP, GRID, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
-import { MID, PEN, at } from "../sim/map.ts";
+import { MID, PEN, TILE, at } from "../sim/map.ts";
 import { STAGE } from "../sim/vignette.ts";
 import { eyesOf, sees } from "../sim/sight.ts";
 import { isPup } from "../sim/world.ts";
@@ -169,7 +169,7 @@ export class View {
 
   private draw(world: World, poses: Map<string, Pose>, me: Unit | null, now: number, dt: number) {
     const team = me?.team ?? null;
-    this.mist.update(world, team, now, dt, this.wake);
+    this.mist.update(world, team, now, this.wake);
     const eyes = team ? eyesOf(world, team, now) : [];
 
     if (this.wake) {
@@ -213,6 +213,7 @@ export class View {
     this.ground.sway(world, view, behind, now, dt);
     this.lamps(world, poses, me);
     this.forts.domes = this.fx.shields;
+    this.shield(poses, me);
 
     for (const [id, actor] of this.actors) {
       if (!world.units.has(id)) {
@@ -241,10 +242,15 @@ export class View {
 
     if (me && now >= this.mapAt) {
       this.mapAt = now + 0.2;
-      this.hud.drawMap(world, this.mist.seen, shows, me);
+      this.hud.drawMap(world, this.mist.seen, shows, me, world.isNight(now));
     }
 
     this.stage.render();
+  }
+
+  private shield(poses: Map<string, Pose>, me: Unit | null) {
+    const mine = me && !me.puff ? poses.get(me.id) : null;
+    this.fx.hero = mine ? { x: mine.x, z: mine.y } : null;
   }
 
   private lamps(world: World, poses: Map<string, Pose>, me: Unit | null) {
@@ -301,6 +307,23 @@ export class View {
     );
   }
 
+  private static covered(world: World, pose: Pose) {
+    for (let down = 0; down <= 3; down += 1) {
+      for (let x = Math.floor(pose.x) - 1; x <= Math.floor(pose.x) + 1; x += 1) {
+        const i = at(x, Math.floor(pose.y) + down);
+
+        if ((world.tiles[i] ?? 0) > 0 || world.field.tiles[i] === TILE.fence) {
+          return true;
+        }
+      }
+    }
+
+    return (
+      Math.abs(pose.x - MID) < 3.5 &&
+      [PEN.y0, PEN.y1 - 1].some((y) => Math.abs(y - pose.y - 1.5) < 2.5)
+    );
+  }
+
   private static pressed(world: World, pose: Pose) {
     const x = Math.floor(pose.x);
     const y = Math.floor(pose.y);
@@ -348,10 +371,11 @@ export class View {
       this.kickUp(unit, pose, last, pace, now, dt);
     }
 
-    const nudge = this.elbow(unit, pose, actor.own, dt);
+    const nudge = this.elbow(unit, pose, actor.own, !actor.foe, dt);
 
     actor.pose(unit, toss ?? { ...pose, x: pose.x + nudge.x, y: pose.y + nudge.y }, {
       alarm: unit.team === "sheep" && View.hunted(world, pose),
+      behind: View.covered(world, pose),
       dt,
       faint: unit.cloakUntil > now,
       now,
@@ -362,7 +386,7 @@ export class View {
     });
   }
 
-  private elbow(unit: Unit, pose: Pose, own: boolean, dt: number) {
+  private elbow(unit: Unit, pose: Pose, own: boolean, friend: boolean, dt: number) {
     const nudge = this.nudges.get(unit.id) ?? { x: 0, y: 0 };
     let x = 0;
     let y = 0;
@@ -376,10 +400,11 @@ export class View {
         }
 
         const want = (unit.team === "wolf" ? 1.08 : 0.6) + (actor.team === "wolf" ? 1.08 : 0.6);
-        const far = Math.hypot(pose.x - other.x, pose.y - other.y);
+        const deep = (pose.y - other.y) * (unit.team === "wolf" ? 0.66 : 0.85);
+        const far = Math.hypot(pose.x - other.x, deep);
 
         if (far < want) {
-          const a = far < 0.05 ? unit.skin * 2.4 : Math.atan2(pose.y - other.y, pose.x - other.x);
+          const a = far < 0.05 ? unit.skin * 2.4 : Math.atan2(deep, pose.x - other.x);
           const share = actor.own ? 1 : 0.5;
           x += Math.cos(a) * (want - far) * share;
           y += Math.sin(a) * (want - far) * share;
@@ -387,7 +412,7 @@ export class View {
       }
     }
 
-    const long = Math.max(1, Math.hypot(x, y) / 1.05);
+    const long = Math.max(1, Math.hypot(x, y) / (friend ? 1.6 : 1.05));
     const ease = 1 - Math.exp(-dt * 9);
     nudge.x += (x / long - nudge.x) * ease;
     nudge.y += (y / long - nudge.y) * ease;
@@ -457,7 +482,7 @@ export class View {
     const above = (wide: number, low: number, high: number) =>
       heads.some((h) => Math.abs(h.x) < wide && h.y > low && h.y < high);
 
-    this.hud.thin(above(0.26, 0.83, 1.12), above(0.29, 0.6, 0.92));
+    this.hud.thin(above(0.34, 0.8, 1.12), above(0.36, 0.58, 0.94));
 
     const tags = seen
       .filter((a) => a.tag.visible)
@@ -609,6 +634,7 @@ export class View {
 
       case "swing": {
         this.lunges.set(cue.id, cue.n);
+        this.snapJaws(cue.id, cue.n, now);
         break;
       }
 
@@ -627,6 +653,22 @@ export class View {
     }
   }
 
+  private snapJaws(id: string, to: number, now: number) {
+    const from = this.last.get(id);
+
+    if (from && this.mist.sees(from.x, from.y)) {
+      const small = this.actors.get(id)?.team === "sheep" ? 0.8 : 1.2;
+      this.fx.chomp(
+        from.x + Math.cos(to) * 1.75,
+        0.95,
+        from.y + Math.sin(to) * 1.75,
+        now,
+        small,
+        BITE_WINDUP - 0.05,
+      );
+    }
+  }
+
   private powerCue(cue: Cue, world: World, now: number) {
     const unit = world.units.get(cue.id);
 
@@ -640,7 +682,7 @@ export class View {
       case "howl": {
         this.actors.get(cue.id)?.howl(now);
 
-        for (const d of [0.12, 0.34, 0.56]) {
+        for (const d of [0.32, 0.54, 0.76]) {
           this.fx.ring(cue.x, cue.y, now, 9, "#c9a0ff", 0.9, d);
         }
 

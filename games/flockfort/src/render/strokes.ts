@@ -106,6 +106,8 @@ void main() {
   float a = atan(p.y, p.x);
   float d = 1.0;
   float lit = 1.0;
+  float rim = 0.0;
+  float pit = 0.0;
   float late = smoothstep(0.4, 1.0, vAge);
   if (vKind == 0) {
     d = cloud(p);
@@ -164,11 +166,17 @@ void main() {
   } else {
     float edge = 0.72 + (texture2D(uGrain, vec2(cos(a), sin(a)) * 0.09 + vSeed).g - 0.5) * 0.6;
     d = r - edge * (1.0 - smoothstep(0.8, 1.0, vAge));
-    lit = step(edge * 0.66, r + p.y * 0.16);
+    vec2 q = p - vec2(0.0, -0.13);
+    float deep = length(q) - edge * 0.56;
+    lit = step(0.0, deep);
+    rim = step(edge * 0.82, r) * 0.55 * step(-0.2, p.y + 0.3 * sin(a * 5.0 + vSeed * 9.0)) + step(edge * 0.82, r) * 0.45;
+    pit = step(length(p - vec2(0.0, -0.24)), edge * 0.36);
   }
   float cover = 1.0 - smoothstep(-0.5, 0.5, d / max(0.0001, fwidth(d)));
   if (cover < 0.25) discard;
-  gl_FragColor = vec4(atmosphere(mix(vShade, vTint, lit), vWorld.xz, vWorld.xz), cover);
+  vec3 tone = mix(mix(vShade, vTint, lit), vec3(0.86, 0.72, 0.47), rim);
+  tone = mix(tone, vShade * 0.55, pit);
+  gl_FragColor = vec4(atmosphere(tone, vWorld.xz, 0.0), cover);
   #include <colorspace_fragment>
 }`;
 
@@ -222,7 +230,7 @@ export class Strokes {
     }
   }
 
-  update(now: number, dt: number) {
+  update(now: number, dt: number, trim: (s: Stroke) => number) {
     this.live = this.live.filter((s) => now - s.born < s.life && s.born - now < 3);
     let n = 0;
 
@@ -231,7 +239,7 @@ export class Strokes {
 
       if (age >= 0) {
         Strokes.step(s, dt);
-        this.write(n, s, age);
+        this.write(n, s, age, trim(s));
         n += 1;
       }
     }
@@ -255,10 +263,10 @@ export class Strokes {
     s.turn = (s.turn ?? 0) + (s.spin ?? 0) * Math.PI * 2 * dt;
   }
 
-  private write(n: number, s: Live, age: number) {
+  private write(n: number, s: Live, age: number, trim: number) {
     const grown = 1 + ((s.grow ?? 1) - 1) * (1 - (1 - age) ** 3);
     this.at.set([s.x, s.y, s.z], n * 3);
-    this.look.set([KINDS[s.kind], s.size * grown, s.turn ?? 0, age], n * 4);
+    this.look.set([KINDS[s.kind], s.size * grown * trim, s.turn ?? 0, age], n * 4);
     this.c.set(s.tint);
     this.tint.set([this.c.r, this.c.g, this.c.b, s.seed], n * 4);
     this.c.set(s.shade);

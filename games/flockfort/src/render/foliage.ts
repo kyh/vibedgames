@@ -22,8 +22,6 @@ interface Lump {
   r: number;
 }
 
-const DAB = 9;
-
 const clump = (lumps: Lump[], hue: Hue, dabs: number, size: number, seed: number) => {
   const rng = seeded(seed);
   const spot: number[] = [];
@@ -65,10 +63,13 @@ const clump = (lumps: Lump[], hue: Hue, dabs: number, size: number, seed: number
   }
 
   const total = lumps.reduce((sum, l) => sum + l.r * l.r, 0);
-  const u = new THREE.Vector3();
-  const v = new THREE.Vector3();
+  const down = new THREE.Vector3();
+  const side = new THREE.Vector3();
   const mid = new THREE.Vector3();
-  const lean = new THREE.Vector3();
+  const base = new THREE.Vector3();
+  const tip = new THREE.Vector3();
+  const left = new THREE.Vector3();
+  const right = new THREE.Vector3();
 
   for (const l of lumps) {
     const count = Math.round((dabs * l.r * l.r) / total);
@@ -81,31 +82,32 @@ const clump = (lumps: Lump[], hue: Hue, dabs: number, size: number, seed: number
       mid.set(l.x + n.x * l.r, l.y + n.y * l.r * 0.9, l.z + n.z * l.r);
 
       if (
-        lumps.some((o) => o !== l && Math.hypot(mid.x - o.x, mid.y - o.y, mid.z - o.z) < o.r * 0.9)
+        lumps.some((o) => o !== l && Math.hypot(mid.x - o.x, mid.y - o.y, mid.z - o.z) < o.r * 0.86)
       ) {
         continue;
       }
 
-      const r = size * (0.65 + rng() * 0.7);
-      lean.set(n.x + (rng() - 0.5) * 0.6, n.y + (rng() - 0.5) * 0.6, n.z + 0.2).normalize();
-      u.set(lean.y, -lean.x, 0.01).normalize();
-      v.crossVectors(lean, u);
-      const spin = rng() * Math.PI;
-      const tone = toneAt(mid.y, n.y, y > -0.1 ? 0.03 + rng() * 0.1 : -0.05).clone();
+      const long = size * (0.8 + rng() * 0.7);
+      const wide = long * 0.47;
+      down.set(Math.cos(a * 1.7) * 0.25, -1, Math.sin(a * 1.7) * 0.25);
+      down.addScaledVector(n, -down.dot(n)).normalize();
+      side.crossVectors(n, down);
+      down.addScaledVector(side, (rng() - 0.5) * 1.3).normalize();
+      side.crossVectors(n, down);
+      base
+        .copy(mid)
+        .addScaledVector(down, -long * 0.55)
+        .addScaledVector(n, 0.03);
+      tip
+        .copy(mid)
+        .addScaledVector(down, long * 0.75)
+        .addScaledVector(n, long * 0.44);
+      left.copy(mid).addScaledVector(side, wide).addScaledVector(n, 0.07);
+      right.copy(mid).addScaledVector(side, -wide).addScaledVector(n, 0.07);
+      const tone = toneAt(mid.y, n.y, (rng() - 0.42) * 0.3).clone();
 
-      for (let k = 0; k < DAB; k += 1) {
-        for (const step of [-1, k, k + 1]) {
-          p.copy(mid).addScaledVector(n, 0.02);
-
-          if (step >= 0) {
-            const turn = (step / DAB) * Math.PI * 2;
-            const long = r * (1 + 0.22 * Math.cos(turn * 2));
-            p.addScaledVector(u, Math.cos(turn + spin) * long);
-            p.addScaledVector(v, Math.sin(turn + spin) * long);
-          }
-
-          push(p, n, tone);
-        }
+      for (const corner of [base, left, tip, base, tip, right, base, tip, left, base, right, tip]) {
+        push(corner, n, tone);
       }
     }
   }
@@ -146,7 +148,7 @@ const trunk = () => [
 
 /** A tree in one of two builds. Its crown is wider than it is tall, like a cloud on a stick. */
 export const tree = (build: number, hue: Hue) =>
-  weld([...trunk(), clump(CROWNS[build] ?? CROWNS[0] ?? [], hue, 230, 0.15, 11 + build * 7)]);
+  weld([...trunk(), clump(CROWNS[build] ?? CROWNS[0] ?? [], hue, 520, 0.25, 11 + build * 7)]);
 
 export const bush = (hue: Hue) =>
   weld([
@@ -157,8 +159,8 @@ export const bush = (hue: Hue) =>
         { r: 0.44, x: 0.5, y: 0.32, z: 0.06 },
       ],
       hue,
-      110,
-      0.13,
+      230,
+      0.21,
       31,
     ),
   ]);

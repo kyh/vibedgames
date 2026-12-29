@@ -220,7 +220,9 @@ export class Bots {
   }
 
   private static spread(world: World, unit: Unit, dt: number) {
-    const want = unit.team === "wolf" ? 2.2 : 1.2;
+    const wolf = unit.team === "wolf";
+    const want = wolf ? 2.2 : 1.2;
+    const flat = wolf ? 0.6 : 1;
 
     for (const other of world.units.values()) {
       if (other === unit || other.team !== unit.team || other.puff || other.air > 0) {
@@ -228,14 +230,14 @@ export class Bots {
       }
 
       const dx = unit.x - other.x;
-      const dy = unit.y - other.y;
+      const dy = (unit.y - other.y) * flat;
       const far = Math.hypot(dx, dy);
 
       if (far < want) {
         const a =
           far < 0.05 ? unit.skin * 2.4 + (unit.id < other.id ? 0 : Math.PI) : Math.atan2(dy, dx);
 
-        const push = Math.min(0.12, (want - far) * dt * 3.2);
+        const push = Math.min(0.2, (want - far) * dt * 8);
         world.move(unit, Math.cos(a) * push, Math.sin(a) * push);
       }
     }

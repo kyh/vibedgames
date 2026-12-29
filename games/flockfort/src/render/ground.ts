@@ -161,17 +161,41 @@ const denToy = () => {
   ]);
 };
 
-const gateToy = () => {
-  const parts = [
-    part(drum(0.19, 0.19, 5.1, 9), P.wood, {
-      at: [0, 3, 0],
-      turn: [0, 0, Math.PI / 2],
-      wobble: 0.07,
-    }),
-    part(drum(0.02, 0.02, 0.34, 4), P.rope, { at: [0, 2.68, 0] }),
-    part(drum(0.1, 0.3, 0.46, 12), P.gold, { at: [0, 2.32, 0] }),
-    part(ball(0.1, 8), P.clay, { at: [0, 2.06, 0] }),
-  ];
+const beam = () => [
+  part(drum(0.19, 0.19, 5.1, 9), P.wood, {
+    at: [0, 3, 0],
+    turn: [0, 0, Math.PI / 2],
+    wobble: 0.07,
+  }),
+  part(drum(0.02, 0.02, 0.34, 4), P.rope, { at: [0, 2.68, 0] }),
+  part(drum(0.1, 0.3, 0.46, 12), P.gold, { at: [0, 2.32, 0] }),
+  part(ball(0.1, 8), P.clay, { at: [0, 2.06, 0] }),
+];
+
+const swag = () =>
+  Array.from({ length: 9 }, (_, i) => {
+    const x = -1.8 + i * 0.45;
+    const y = 2.95 - Math.cos((x / 2.05) * 1.5) * 0.5;
+
+    return [
+      part(block(0.5, 0.05, 0.05, 0.02), P.rope, {
+        at: [x, y, 0],
+        turn: [0, 0, Math.sin((x / 2.05) * 1.5) * 0.35],
+      }),
+      ...(i % 2
+        ? [
+            part(cone(0.15, 0.32, 3), i % 4 === 1 ? P.clay : P.teal, {
+              at: [x, y - 0.18, 0],
+              scale: [1, 1, 0.2],
+              turn: [Math.PI, 0, 0],
+            }),
+          ]
+        : []),
+    ];
+  }).flat();
+
+const gateToy = (open: boolean) => {
+  const parts = open ? swag() : beam();
 
   for (const x of [-2.05, 2.05]) {
     parts.push(
@@ -380,7 +404,7 @@ export class Ground {
       const dz = b.y - trunk.z;
       const past = dx * ux + dz * uz;
 
-      return past > -0.4 && past < 3 && Math.abs(dx * uz - dz * ux) < b.wide + 0.8;
+      return past > -0.4 && past < 3 && Math.abs(dx * uz - dz * ux) < b.wide + 1.05;
     });
   }
 
@@ -465,10 +489,8 @@ export class Ground {
       this.paint,
       ropes.filter((r) => r.size === 1),
     );
-    this.scatter(gateToy(), this.paint, [
-      { size: 1, turn: 0, x: MID, z: PEN.y0 + 0.5 },
-      { size: 1, turn: 0, x: MID, z: PEN.y1 - 0.5 },
-    ]);
+    this.scatter(gateToy(false), this.paint, [{ size: 1, turn: 0, x: MID, z: PEN.y0 + 0.5 }]);
+    this.scatter(gateToy(true), this.paint, [{ size: 1, turn: 0, x: MID, z: PEN.y1 - 0.5 }]);
   }
 
   build(world: World) {

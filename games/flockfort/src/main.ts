@@ -160,7 +160,7 @@ const showLook = () => {
 
 const studio = new Studio(renderer);
 
-const hud = new Hud(studio, studio.pieces(stamps), name, {
+const hud = new Hud(studio, stamps, name, {
   onCommand: (id) => {
     input.command(id);
   },

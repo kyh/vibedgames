@@ -95,9 +95,11 @@ input {
   gap: 14px;
   transition: opacity 0.2s;
 }
-.coach.thin,
+.coach.thin {
+  opacity: 0;
+}
 .top.thin {
-  opacity: 0.3;
+  opacity: 0.4;
 }
 .clock {
   display: flex;
@@ -112,7 +114,7 @@ input {
   font-variant-numeric: tabular-nums;
 }
 .clock-note {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 .clock.late {
@@ -190,7 +192,7 @@ input {
 .line {
   padding: 2px 14px;
   border-radius: 14px;
-  font-size: 16px;
+  font-size: 18px;
   background: var(--cream);
   box-shadow: 0 0 0 2.5px var(--ink);
   transition:
@@ -294,7 +296,7 @@ input {
   left: 0;
   right: 0;
   bottom: 3px;
-  font-size: 15px;
+  font-size: 15.5px;
   line-height: 17px;
   text-align: center;
 }
@@ -337,8 +339,8 @@ input {
   border-radius: 8px;
   background: var(--ink);
   color: var(--cream);
-  opacity: 0.85;
-  font-size: 12px;
+  opacity: 0.92;
+  font-size: 14px;
 }
 .skill-name {
   display: none;
@@ -532,8 +534,10 @@ input {
   top: calc(104px + var(--safe-t));
   left: 50%;
   width: max-content;
-  max-width: min(480px, 88vw);
-  transition: visibility 0s 0.25s;
+  max-width: min(620px, 88vw);
+  transition:
+    visibility 0s 0.25s,
+    opacity 0.2s;
   padding: 9px 24px;
   font-size: 18px;
   line-height: 1.25;
@@ -575,7 +579,7 @@ input {
   font-size: 21px;
 }
 .wait-text {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
 }
 
@@ -1017,5 +1021,19 @@ body.touch .purse {
   .banner,
   .coach {
     top: calc(92px + var(--safe-t));
+  }
+}
+
+/* A desk screen is read from further away than a laptop. */
+@media (min-width: 1500px) and (min-height: 820px) {
+  .top,
+  .purse,
+  .feed,
+  .map,
+  .bottom,
+  .skills,
+  .coach,
+  .wait {
+    zoom: 1.34;
   }
 }

@@ -4,11 +4,52 @@ import type { MuteAccessor } from "@repo/embed";
 import type { Command } from "../input.ts";
 import { coat } from "../render/palette.ts";
 import { BUILD_MENU, GRID, PIECES, WARES, WARE_SPECS } from "../shared/constants.ts";
-import type { PieceKind } from "../shared/constants.ts";
+import type { PieceKind, Ware } from "../shared/constants.ts";
+import { TILE } from "../sim/map.ts";
+import type { Stamps } from "../render/forts.ts";
 import type { Team, Unit, World } from "../sim/world.ts";
 import { icon } from "./icons.ts";
 import type { IconName } from "./icons.ts";
 import type { Studio } from "./portraits.ts";
+
+const pen = () => {
+  const g = document.createElement("canvas").getContext("2d");
+
+  if (!g) {
+    throw new Error("This browser has no 2D canvas.");
+  }
+
+  return g;
+};
+
+const dot = (g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) => {
+  g.fillStyle = color;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+};
+
+const drawHead = (g: CanvasRenderingContext2D, u: Unit, s: number, mine: boolean) => {
+  const wolf = u.team === "wolf";
+  const r = (mine ? 2.3 : 1.7) * s;
+  const x = u.x * s;
+  const y = u.y * s;
+
+  if (wolf) {
+    g.fillStyle = "#3a2440";
+
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(x + side * r * 1.1, y - r * 1.7);
+      g.lineTo(x + side * r * 1.15, y);
+      g.lineTo(x + side * r * 0.1, y - r * 0.8);
+      g.fill();
+    }
+  }
+
+  dot(g, x, y, r + 0.5 * s, mine ? "#ffffff" : "#3a2440");
+  dot(g, x, y, r, wolf ? "#8460b8" : coat(u.skin));
+};
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "") => {
   const e = document.createElement(tag);
@@ -133,9 +174,10 @@ export class Hud {
   private readonly wait = el("div", "wait patch");
   private readonly waitArrow = el("span", "wait-arrow", "➤");
   private readonly waitText = el("span", "wait-text");
+  private readonly land = pen();
   private readonly studio: Studio;
   private readonly map: HTMLCanvasElement = el("canvas", "map");
-  private readonly shots: Map<PieceKind, string>;
+  private readonly shots: Map<PieceKind | Ware, string>;
   private readonly handlers: HudHandlers;
   private slots: Slot[] = [];
   private team: Team | null = null;
@@ -145,14 +187,16 @@ export class Hud {
   private lastGold = 0;
   private hushTimer = 0;
 
-  constructor(studio: Studio, shots: Map<PieceKind, string>, name: string, handlers: HudHandlers) {
+  constructor(studio: Studio, stamps: Stamps, name: string, handlers: HudHandlers) {
     this.studio = studio;
-    this.shots = shots;
+    this.shots = new Map<PieceKind | Ware, string>([...studio.pieces(stamps), ...studio.wares()]);
     this.handlers = handlers;
     this.clock.append(this.sky, this.clockTime, this.clockNote);
     this.purse.append(icon("acorn"), this.purseNum);
-    this.map.width = GRID * 3;
-    this.map.height = GRID * 3;
+    this.map.width = GRID * 7;
+    this.map.height = GRID * 7;
+    this.land.canvas.width = GRID;
+    this.land.canvas.height = GRID;
     this.buildTitle(name);
     const { top } = this;
     top.append(this.clock, this.flock);
@@ -256,16 +300,11 @@ export class Hud {
       root.type = "button";
       root.setAttribute("aria-label", `${spec.label}: ${spec.hint}`);
 
-      if (team === "sheep") {
-        const img = el("img", "shot");
-        img.src = this.shots.get(kind) ?? "";
-        img.alt = "";
-        img.draggable = false;
-        root.append(img);
-      } else {
-        root.append(icon(ware));
-      }
-
+      const img = el("img", "shot");
+      img.src = this.shots.get(team === "sheep" ? kind : ware) ?? "";
+      img.alt = "";
+      img.draggable = false;
+      root.append(img);
       const cost = el("span", "cost");
       const name = el("span", "card-name", spec.label);
       root.append(el("span", "key", String(i + 1)), name, cost);
@@ -485,47 +524,71 @@ export class Hud {
     this.coach.classList.toggle("thin", tip);
   }
 
-  drawMap(world: World, seen: Uint8Array, shows: (u: Unit) => boolean, me: Unit | null) {
+  drawMap(
+    world: World,
+    seen: Uint8Array,
+    shows: (u: Unit) => boolean,
+    me: Unit | null,
+    night: boolean,
+  ) {
     const g = this.map.getContext("2d");
 
     if (!g || this.map.offsetParent === null) {
       return;
     }
 
-    const S = 3;
-    const px = g.createImageData(GRID * S, GRID * S);
-
-    for (let y = 0; y < GRID * S; y += 1) {
-      for (let x = 0; x < GRID * S; x += 1) {
-        const i = Math.floor(y / S) * GRID + Math.floor(x / S);
-        const [r, gr, b] = SOIL[world.groundAt(i % GRID, Math.floor(i / GRID))] ?? SOIL[0];
-        const k = (seen[i] ?? 0) > 0 ? 1 : 0.6;
-        px.data.set([r * k, gr * k, b * k + (1 - k) * 60, 255], (y * GRID * S + x) * 4);
-      }
-    }
-
-    g.putImageData(px, 0, 0);
+    this.drawLand(g, world, seen, night);
+    const s = this.map.width / GRID;
 
     for (const p of world.pieces.values()) {
       if ((seen[p.y * GRID + p.x] ?? 0) > 0) {
-        const s = PIECES[p.kind].size * S;
-        g.fillStyle = "#d99e35";
-        g.fillRect(p.x * S, p.y * S, s, s);
+        const wide = (PIECES[p.kind].size - 0.24) * s;
+        g.fillStyle = "#f4c65c";
+        g.strokeStyle = "#8f5644";
+        g.lineWidth = 0.28 * s;
+        g.beginPath();
+        g.roundRect((p.x + 0.12) * s, (p.y + 0.12) * s, wide, wide, 0.5 * s);
+        g.fill();
+        g.stroke();
       }
     }
 
     for (const u of world.units.values()) {
-      if (!shows(u)) {
-        continue;
+      if (shows(u)) {
+        drawHead(g, u, s, u.id === me?.id);
       }
+    }
+  }
 
-      g.fillStyle = u.team === "wolf" ? "#7a2f8a" : coat(u.skin);
-      g.strokeStyle = u.id === me?.id ? "#ffffff" : "#43294f";
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(u.x * S, u.y * S, u.id === me?.id ? 6 : 4.5, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
+  private drawLand(g: CanvasRenderingContext2D, world: World, seen: Uint8Array, night: boolean) {
+    const size = this.map.width;
+    const s = size / GRID;
+    const px = this.land.createImageData(GRID, GRID);
+    const dimRed = night ? 0.62 : 1;
+    const dimGreen = night ? 0.5 : 1;
+    const lit = (i: number) => (seen[i] ?? 0) > 0;
+    const grove: number[] = [];
+
+    for (let i = 0; i < GRID * GRID; i += 1) {
+      const tile = world.groundAt(i % GRID, Math.floor(i / GRID));
+      const [r, gr, b] = SOIL[tile === TILE.tree ? 0 : tile] ?? SOIL[0];
+      const k = lit(i) ? 1 : 0.62;
+      px.data.set([r * k * dimRed, gr * k * dimGreen, b * k + (1 - k) * 90, 255], i * 4);
+
+      if (tile === TILE.tree) {
+        grove.push(i);
+      }
+    }
+
+    this.land.putImageData(px, 0, 0);
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(this.land.canvas, 0, 0, size, size);
+    const [bright, dull] = night ? ["#4a5aa8", "#37387a"] : ["#3f9a55", "#2f7360"];
+
+    for (const i of grove) {
+      const color = (lit(i) ? bright : dull) ?? "#3f9a55";
+      dot(g, ((i % GRID) + 0.5) * s, (Math.floor(i / GRID) + 0.5) * s, 0.85 * s, color);
     }
   }
 

@@ -6,8 +6,8 @@ import { eyesOf } from "../sim/sight.ts";
 import type { Team, World } from "../sim/world.ts";
 import { world as painted } from "./paint.ts";
 
-const data = new Uint8Array(GRID * GRID * 2).fill(255);
-const texture = new THREE.DataTexture(data, GRID, GRID, THREE.RGFormat);
+const data = new Uint8Array(GRID * GRID * 4).fill(255);
+const texture = new THREE.DataTexture(data, GRID, GRID);
 
 texture.magFilter = THREE.LinearFilter;
 
@@ -19,45 +19,58 @@ painted.uMist.value = texture;
 
 const RAYS = 220;
 const SCRAP = 16;
+const STEP = 0.32;
+const HOLD = 0.55;
 
-/** The viewer team's sight, tile by tile, eased so the edge drifts and never flickers. */
+/** The viewer team's sight, tile by tile. What is drawn cross-fades between looks, never snaps. */
 export class Mist {
   readonly seen = new Uint8Array(GRID * GRID).fill(1);
-  private readonly level = new Float32Array(GRID * GRID).fill(1);
+  private readonly lastSeen = new Float64Array(GRID * GRID).fill(-9);
   private readonly soft = new Float32Array(GRID * GRID).fill(1);
   private readonly shown = new Uint8Array(GRID * GRID).fill(1);
   private readonly trod = new Float32Array(GRID * GRID);
   private readonly found = new Set<number>();
   private nextAt = 0;
+  private stepAt = -9;
 
   reset() {
     this.found.clear();
     this.nextAt = 0;
+    this.stepAt = -9;
+    this.lastSeen.fill(-9);
   }
 
-  update(
-    world: World,
-    team: Team | null,
-    now: number,
-    dt: number,
-    extra: { x: number; y: number } | null,
-  ) {
+  update(world: World, team: Team | null, now: number, extra: { x: number; y: number } | null) {
     if (now >= this.nextAt || this.nextAt > now + 1) {
       this.nextAt = now + 0.1;
       this.cast(world, team, now, extra);
-      this.tidy();
-      this.tread(world);
+
+      for (let i = 0; i < this.seen.length; i += 1) {
+        if (this.seen[i] === 1) {
+          this.lastSeen[i] = now;
+        }
+      }
     }
 
-    const k = Math.min(1, dt * 7);
+    if (now >= this.stepAt + STEP || this.stepAt > now) {
+      const fresh = now > this.stepAt + 2 || this.stepAt > now;
+      this.stepAt = now;
+      this.advance(world, now, fresh);
+    }
+
+    painted.uBlend.value = Math.min(1, (now - this.stepAt) / STEP);
+  }
+
+  private advance(world: World, now: number, fresh: boolean) {
+    this.tidy(now);
+    this.tread(world);
     this.soften();
 
-    for (let i = 0; i < this.level.length; i += 1) {
-      const from = this.level[i] ?? 0;
-      const next = from + ((this.soft[i] ?? 0) - from) * k;
-      this.level[i] = next;
-      data[i * 2] = Math.round(next * 255);
-      data[i * 2 + 1] = Math.round((this.trod[i] ?? 0) * 255);
+    for (let i = 0; i < this.soft.length; i += 1) {
+      const next = Math.round((this.soft[i] ?? 0) * 255);
+      data[i * 4] = fresh ? next : (data[i * 4 + 2] ?? 0);
+      data[i * 4 + 1] = Math.round((this.trod[i] ?? 0) * 255);
+      data[i * 4 + 2] = next;
     }
 
     texture.needsUpdate = true;
@@ -109,8 +122,9 @@ export class Mist {
     return this.found.has(id);
   }
 
-  private tidy() {
-    this.shown.set(this.seen);
+  private tidy(now: number) {
+    const held = Uint8Array.from(this.lastSeen, (t) => (now - t < HOLD ? 1 : 0));
+    this.shown.set(held);
     const met = new Uint8Array(GRID * GRID);
 
     for (let start = 0; start < met.length; start += 1) {
@@ -118,7 +132,7 @@ export class Mist {
         continue;
       }
 
-      const lit = this.seen[start] ?? 0;
+      const lit = held[start] ?? 0;
       const patch = [start];
       met[start] = 1;
 
@@ -131,7 +145,7 @@ export class Mist {
           [-GRID, i >= GRID],
           [GRID, i < GRID * (GRID - 1)],
         ] as const) {
-          if (ok && met[i + step] === 0 && this.seen[i + step] === lit) {
+          if (ok && met[i + step] === 0 && held[i + step] === lit) {
             met[i + step] = 1;
             patch.push(i + step);
           }

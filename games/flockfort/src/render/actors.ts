@@ -9,12 +9,14 @@ import { faceFor, faceMap } from "./faces.ts";
 import type { Mood } from "./faces.ts";
 import { Spring, biteOf, caught, cheat, flight, gapeOf, heave, joy, wail } from "./motion.ts";
 import { WALL, finish, inked, painted } from "./paint.ts";
+import type { Finish } from "./paint.ts";
 import { COATS, PAINT, coat } from "./palette.ts";
 
 const SIZE = { pup: 0.74, sheep: 1.14, wolf: 1.12 };
+const MOST = { sheep: 0.74, wolf: 1.02 };
 const RING = { sheep: 0.78, wolf: 1.2 };
 const FOE = "#ff3b30";
-const CAST = { brush: 0.02, keep: 0.5, shade: "#c6b3e4", soft: 0.35 };
+const CAST = { brush: 0.02, keep: 0.72, shade: "#c6b3e4", soft: 0.35 };
 
 const skinPaint = painted(CAST);
 const ink = inked(PAINT.ink);
@@ -30,38 +32,25 @@ for (const material of [skinPaint, ink, facePaint]) {
   material.stencilZPass = THREE.ReplaceStencilOp;
 }
 
-const veiled = <T extends THREE.Material>(material: T, opacity: number) => {
+const NEAR = 2.6;
+
+const veiled = <T extends THREE.MeshLambertMaterial>(material: T, look: Finish) => {
+  finish(material, { ...CAST, ...look, near: NEAR });
   material.transparent = true;
-  material.opacity = opacity;
-  material.depthFunc = THREE.GreaterDepth;
-  material.depthWrite = false;
+  material.opacity = 0.8;
   material.stencilWrite = true;
+  material.stencilRef = WALL;
+  material.stencilFuncMask = WALL;
+  material.stencilFunc = THREE.EqualStencilFunc;
 
   return material;
 };
 
-const veil = veiled(new THREE.MeshBasicMaterial({ color: "#5b3f78" }), 0.62);
+const veil = veiled(new THREE.MeshLambertMaterial({ vertexColors: true }), {});
 
-veil.stencilRef = WALL;
-
-veil.stencilFuncMask = WALL + 1;
-
-veil.stencilFunc = THREE.EqualStencilFunc;
-
-veil.stencilZPass = THREE.IncrementStencilOp;
-
-veil.onBeforeCompile = (shader) => {
-  shader.vertexShader = shader.vertexShader
-    .replace("void main() {", "varying float vHigh;\nvoid main() {")
-    .replace(
-      "#include <project_vertex>",
-      "#include <project_vertex>\nvHigh = (modelMatrix * vec4(transformed, 1.0)).y;",
-    );
-  shader.fragmentShader = shader.fragmentShader.replace(
-    "void main() {",
-    "varying float vHigh;\nvoid main() {\nif (vHigh < 0.12) discard;",
-  );
-};
+const veilFace = veiled(new THREE.MeshLambertMaterial({ depthWrite: false, map: faceMap }), {
+  brush: 0,
+});
 
 const ghostSkin = painted(CAST);
 
@@ -148,6 +137,8 @@ export interface Scene {
   toss: number;
   /** How far it has stepped into view, 0 to 1. */
   shown: number;
+  /** Something stands between it and the eye. */
+  behind: boolean;
 }
 
 interface Puppet {
@@ -159,6 +150,7 @@ interface Puppet {
   tail: THREE.Group;
   flap: THREE.Group;
   face: THREE.Mesh;
+  through: THREE.Mesh | null;
   snout: THREE.Group;
   grin: THREE.Mesh;
   maw: THREE.Group;
@@ -180,6 +172,7 @@ export class Actor {
   private readonly squash = new Spring(330, 17);
   private readonly earLag = new Spring(210, 13);
   private readonly tailLag = new Spring(120, 9);
+  private readonly swirl = new Spring(90, 9);
   private readonly lean = new Spring(150, 16);
   private readonly nip = new Spring(200, 22);
   private readonly run = new Spring(130, 23);
@@ -269,7 +262,7 @@ export class Actor {
     return group;
   }
 
-  private solid(geometry: THREE.BufferGeometry, into: THREE.Object3D, line = true) {
+  private solid(geometry: THREE.BufferGeometry, into: THREE.Object3D, line = geometry) {
     const mesh = new THREE.Mesh(geometry, skinPaint);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -278,15 +271,13 @@ export class Actor {
     this.meshes.push({ mesh, role: "skin" });
 
     if (!this.foe) {
-      this.shade(geometry, veil, mesh, 6);
+      this.shade(geometry, veil, mesh, 5);
     }
 
-    if (line) {
-      const edge = new THREE.Mesh(geometry, ink);
-      edge.renderOrder = 1;
-      into.add(edge);
-      this.meshes.push({ mesh: edge, role: "ink" });
-    }
+    const edge = new THREE.Mesh(line, ink);
+    edge.renderOrder = 1;
+    into.add(edge);
+    this.meshes.push({ mesh: edge, role: "ink" });
 
     return mesh;
   }
@@ -299,8 +290,11 @@ export class Actor {
   ) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.renderOrder = order;
+    mesh.visible = false;
     under.add(mesh);
     this.veils.push(mesh);
+
+    return mesh;
   }
 
   private assemble(figure: Figure) {
@@ -309,7 +303,7 @@ export class Actor {
     hip.scale.setScalar(this.size);
     this.root.add(hip);
     hip.add(torso);
-    this.solid(figure.body, torso);
+    this.solid(figure.body, torso, figure.line ?? figure.body);
     const face = new THREE.Mesh(faceFor(this.team, "calm"), facePaint);
     face.position.set(...figure.face.at);
     face.scale.set(...figure.face.size);
@@ -317,6 +311,7 @@ export class Actor {
     face.renderOrder = 1;
     torso.add(face);
     this.meshes.push({ mesh: face, role: "face" });
+    const through = this.foe ? null : this.shade(face.geometry, veilFace, face, 6);
 
     const snout = this.piece(figure.snout, torso);
     const mouth = new THREE.Group();
@@ -344,6 +339,7 @@ export class Actor {
       maw: mouth,
       snout,
       tail: this.piece(figure.tail, torso),
+      through,
       torso,
     };
 
@@ -354,6 +350,7 @@ export class Actor {
   model(unit: Unit) {
     const still = {
       alarm: false,
+      behind: false,
       dt: 0.016,
       faint: false,
       now: 0.4,
@@ -376,7 +373,6 @@ export class Actor {
       }
     }
 
-    this.unveil(false);
     this.ring.visible = false;
     this.tag.visible = false;
     this.smudge.visible = false;
@@ -454,11 +450,15 @@ export class Actor {
     const step = this.born ? gap : gap * Math.min(1, dt * (biting ? 30 : 15));
     this.yaw += step;
     const rel = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
-    const open = cheat(this.yaw, this.side);
+    const open = cheat(this.yaw, this.side, MOST[this.team]);
     const bitten = biting ? Math.max(-1.45, Math.min(1.45, rel)) : open;
     const face = call === 0 ? bitten : (this.side || 1) * 0.95;
     this.side = Math.sign(face);
-    this.show += (face - this.show) * (this.born ? 1 : Math.min(1, dt * (biting ? 30 : 17)));
+    const ease = (face - this.show) * (this.born ? 1 : Math.min(1, dt * (biting ? 26 : 15)));
+    const fast = this.born ? 9 : dt * (biting ? 17 : 8.5);
+    const shift = Math.max(-fast, Math.min(fast, ease));
+    this.show += shift;
+    this.swirl.step(dt > 0 ? Math.max(-1, Math.min(1, (shift / dt) * 0.13)) : 0, dt);
     this.born = false;
 
     return dt > 0 ? step / dt : 0;
@@ -502,11 +502,11 @@ export class Actor {
   ) {
     const rest = Math.sin(now * 2.6 + this.skin * 2) * 0.022 * (1 - k.run);
     const beat = -Math.cos(this.stride * 2) * 0.17 * k.run;
-    const glee = k.crouch * -0.36 + Math.min(0, k.call) * 0.3 + Math.max(0, k.call) * 0.13;
+    const glee = k.crouch * -0.36 + Math.min(0, k.call) * 0.13 + Math.max(0, k.call) * 0.13;
     const chomp = k.bite < 0 ? k.bite * 0.2 : k.bite * 0.1;
-    const shiver = Math.sin(now * 38) * (k.shorn ? 0.008 : 0.022 * k.fear) - k.flop * 0.3;
+    const shiver = Math.sin(now * 23) * 0.03 * k.fear - k.flop * 0.3;
     const work = k.heave < 0 ? k.heave * -0.16 : k.heave * -0.26;
-    const pull = (k.air > 0 ? 0.2 : 0) - k.gather * 0.5 - k.fear * 0.13;
+    const pull = (k.air > 0 ? 0.2 : 0) - k.gather * 0.5 - k.fear * 0.2;
     const aim = rest + beat + glee + chomp + work + pull;
     const tall = 1 + this.squash.step(aim, dt) + shiver;
     const wide = 1 / Math.sqrt(Math.max(0.4, tall));
@@ -530,7 +530,7 @@ export class Actor {
     const fear = s.alarm && !wolf && !shorn ? 1 - run : 0;
 
     this.change(air > 0, shorn);
-    this.stride += dt * s.pace * (wolf ? 1.5 : 2.1) * (shorn ? 2 : 1);
+    this.stride += dt * s.pace * (wolf ? 1.5 : 2.1) * (shorn ? 1.4 : 1);
     const step = this.stride;
     const { crouch, up: jump } = cheer ? joy(now - this.cheerAt) : { crouch: 0, up: 0 };
     this.land(s.toss > 0, now);
@@ -573,7 +573,8 @@ export class Actor {
       dt,
     );
     const reach = this.reach(bite);
-    puppet.hip.position.set(reach.x, lift, reach.z);
+    const shake = Math.sin(now * 29) * 0.035 * fear;
+    puppet.hip.position.set(reach.x + shake, lift, reach.z - fear * 0.1);
     const roll = this.lean.step(Math.max(-0.3, Math.min(0.3, -spin * 0.035)) * (0.3 + run), dt);
     const rock = Math.sin(step) * 0.1 * run - Math.sin(this.show) * run * 0.08;
     puppet.hip.rotation.set(
@@ -589,7 +590,7 @@ export class Actor {
       Actor.pitch(air, pose.a) +
       Math.cos(step * 2) * 0.1 * run +
       work * 0.3 -
-      call * (call > 0 ? 0.5 : 0.3) -
+      call * (call > 0 ? 0.5 : -0.12) -
       jump * 0.2 -
       recoil * 0.5 -
       fear * 0.12;
@@ -610,7 +611,7 @@ export class Actor {
         cheer,
         climb,
         fear,
-        flail: s.toss > 0 ? 1 : Math.abs(sulk),
+        flail: s.toss > 0 ? 1 : 0,
         jump,
         now,
         run,
@@ -634,6 +635,7 @@ export class Actor {
     this.tag.visible = !isPup(unit) && s.shown > 0.6 && s.toss === 0;
     this.tag.position.y = tall + (this.team === "wolf" ? 0.95 : 0.6);
     this.fade(s.faint);
+    this.unveil(s.behind && !s.faint);
   }
 
   private static pitch(air: number, along: number) {
@@ -697,10 +699,10 @@ export class Actor {
       const droop = k.shorn ? -0.55 : 0;
       ear?.rotation.set(
         k.run * -0.35 - k.air * 0.5 + Math.min(0, k.bite) * 0.4,
-        0,
+        this.swirl.at * -0.5,
         side * (flop + droop + (i ? flick : -flick * 0.4)),
       );
-      const wave = k.flail * (2.1 + Math.sin(k.now * 34 + i * 2) * 0.8);
+      const wave = k.flail * (2.1 + Math.sin(k.now * 19 + i * 2) * 0.8);
       const raised = Math.max(k.cheer ? 1.1 + k.jump * 1.75 : 0, -k.work * 2.6, wave);
       const loose = 0.2 + k.air * 1.5 - k.bite * 0.35 + k.fear * 0.9 + k.call * 0.5;
       arm?.rotation.set(
@@ -716,15 +718,19 @@ export class Actor {
 
       if (foot) {
         const up = Math.max(0, Math.cos(k.step + (i ? Math.PI : 0)));
-        const kick = swing * 0.46 * k.run;
-        foot.position.y = fy + up * 0.3 * k.run + (k.air + k.jump) * 0.05;
+        const kick = swing * (k.wolf ? 0.42 : 0.3) * k.run;
+        foot.position.y = fy + up * 0.2 * k.run + (k.air + k.jump) * 0.05;
         foot.position.z = fz + kick - k.air * 0.22;
-        foot.rotation.x = -swing * 0.8 * k.run + (k.air + k.jump * 0.8) * 0.9;
+        foot.rotation.x = -swing * 0.6 * k.run + (k.air + k.jump * 0.8) * 0.9;
       }
     }
 
     const wag = Math.sin(k.now * (k.wolf ? 5 : 9) + unit.skin) * (k.wolf ? 0.24 : 0.16);
-    puppet.tail.rotation.set(drag * 0.9, wag * (1 - k.run * 0.5) - this.lean.at, 0);
+    puppet.tail.rotation.set(
+      drag * 0.9,
+      wag * (1 - k.run * 0.5) - this.lean.at - this.swirl.at * 0.9,
+      0,
+    );
     puppet.flap.rotation.set(k.run * -0.9 + flop * 0.9 - k.air, 0, Math.sin(k.now * 3) * 0.06);
   }
 
@@ -746,6 +752,10 @@ export class Actor {
   private wear(puppet: Puppet, mood: Mood) {
     this.mood = mood;
     puppet.face.geometry = faceFor(this.team, this.mood);
+
+    if (puppet.through) {
+      puppet.through.geometry = puppet.face.geometry;
+    }
   }
 
   private unveil(on: boolean) {
@@ -765,7 +775,6 @@ export class Actor {
 
     this.faint = faint;
     this.smudge.visible = !faint;
-    this.unveil(!faint);
 
     for (const { mesh, role } of this.meshes) {
       mesh.castShadow = !faint && role === "skin";
