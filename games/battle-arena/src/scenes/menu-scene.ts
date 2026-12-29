@@ -10,7 +10,7 @@ import { abilityIcon, portrait } from "../data/icons.ts";
 import { isTouchInput } from "../input/touch.ts";
 import { ALL_ABILITY_KEYS } from "../sim/types.ts";
 import type { AbilityKey } from "../sim/types.ts";
-import { WIDE_LOBBY } from "../render/menu-stage.ts";
+import { HERO_CARD_EDGE, WIDE_LOBBY } from "../render/menu-stage.ts";
 import { ensureTheme } from "../render/ui-theme.ts";
 import { roomId } from "../net/protocol.ts";
 import type { SceneOpts } from "./game-scene.ts";
@@ -137,9 +137,11 @@ const injectStyle = () => {
   .ba-chip{width:84px;padding:5px 3px 5px;border-width:3px;border-radius:17px}
   .ba-chip .ba-cr,.ba-chip .ba-cd2{display:none}
   .ba-cs{width:42px;height:42px;border-radius:12px}
-  .ba-chips,.ba-start{margin-left:320px}
+  .ba-chips,.ba-start{margin-left:${HERO_CARD_EDGE}px}
   .ba-start{display:flex;justify-content:center;align-items:center;gap:16px}
   .ba-row2{margin:0}
+  .ba-row2 input{box-sizing:border-box;width:min(210px,50vw - 407px)}
+  .ba-actions .ba-btn{white-space:nowrap}
 }
 @media (prefers-reduced-motion: reduce){
   .ba-chip{transition:none}
@@ -408,7 +410,7 @@ export class Menu {
 
     const delta = direction === "left" ? -1 : 1;
 
-    if (focused instanceof HTMLButtonElement && focused.classList.contains("ba-btn")) {
+    if (focused instanceof HTMLButtonElement && focused.closest(".ba-actions")) {
       const actions = [...this.el.querySelectorAll<HTMLButtonElement>(".ba-actions .ba-btn")];
       const index = actions.indexOf(focused);
       actions[(index + delta + actions.length) % actions.length]?.focus();

@@ -17,6 +17,15 @@ const HAZE = 0xbf_ea_a8;
 /** From this size up the hero card stands beside the line-up, not above it. */
 export const WIDE_LOBBY = "(min-width: 1100px) and (min-height: 621px)";
 
+/** The hero card's right edge in the wide lobby, in px. */
+export const HERO_CARD_EDGE = 352;
+
+const WIDE_CAM_Z = 12.6;
+const WIDE_LOOK_Y = 0.7;
+const CAM_Y = 3.4;
+const SELECTED_LINEUP_HALF_WIDTH = 7;
+const LINEUP_MARGIN = 12;
+
 interface Slot {
   id: string;
   char: AnimatedCharacter;
@@ -233,17 +242,32 @@ export class MenuStage {
     this.renderer.render(this.scene, this.camera);
   }
 
+  private distanceToFitBesideCard(w: number, h: number) {
+    const focalPx = h / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const halfPx = (w - HERO_CARD_EDGE) / 2 - LINEUP_MARGIN;
+    const depth = (SELECTED_LINEUP_HALF_WIDTH * focalPx) / halfPx;
+
+    return Math.sqrt(Math.max(0, depth ** 2 - (CAM_Y - WIDE_LOOK_Y) ** 2));
+  }
+
   resize() {
     const { innerHeight: h, innerWidth: w } = window;
     this.camera.aspect = w / h;
     this.camera.fov = fovForAspect(STAGE_FOV, this.camera.aspect);
-    const back = this.wide.matches ? 12.6 : CAM_Z;
-    const x = this.camera.aspect < 0.8 ? this.selectedX() : 0;
-    this.camera.position.set(x, 3.4, back);
-    this.camera.lookAt(x, this.wide.matches ? 0.7 : 1.05, 0);
+    const wide = this.wide.matches;
+    const follows = this.camera.aspect < 0.8;
+    const x = follows ? this.selectedX() : 0;
+    let back = CAM_Z;
 
-    if (this.wide.matches) {
-      this.camera.setViewOffset(w, h, -160, 0, w, h);
+    if (wide) {
+      back = follows ? WIDE_CAM_Z : Math.max(WIDE_CAM_Z, this.distanceToFitBesideCard(w, h));
+    }
+
+    this.camera.position.set(x, CAM_Y, back);
+    this.camera.lookAt(x, wide ? WIDE_LOOK_Y : 1.05, 0);
+
+    if (wide) {
+      this.camera.setViewOffset(w, h, -HERO_CARD_EDGE / 2, 0, w, h);
     } else {
       this.camera.clearViewOffset();
     }
