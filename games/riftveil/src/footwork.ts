@@ -1,6 +1,6 @@
 import * as T from "three";
 
-const { sin, cos, PI, acos, max, min } = Math;
+const { sin, cos, PI, acos, max } = Math;
 
 const canPlant = (dash: number, flight: number, speed: number) =>
   dash < 0.01 && flight === 0 && speed > 0.03;
@@ -9,10 +9,20 @@ const neutral = new T.Quaternion();
 const kneeLimit = T.MathUtils.degToRad(145);
 const down = new T.Vector3(0, -1, 0);
 
+const length = 0.448;
+const SOFT = 0.04;
+
+const softReach = (distance: number) => {
+  const eased = length * 2 - SOFT;
+
+  return distance < eased ? distance : length * 2 - SOFT * Math.exp((eased - distance) / SOFT);
+};
+
 export const legSolver = (thigh: T.Object3D, shin: T.Object3D, boot: T.Object3D, d: number) => {
   const segment = new T.Vector3();
   const bend = new T.Vector3();
   const knee = new T.Vector3();
+  const ankle = new T.Vector3();
   const foot = new T.Quaternion();
   const rotation = new T.Quaternion();
   const axis = new T.Vector3(1, 0, 0);
@@ -24,7 +34,6 @@ export const legSolver = (thigh: T.Object3D, shin: T.Object3D, boot: T.Object3D,
   const side = new T.Vector3(0, 0, 1);
   const fk = new T.Quaternion();
   const swivel = new T.Quaternion();
-  const length = 0.448;
   const contact = new T.Vector3();
   let planted = false;
   const slip = new T.Vector2();
@@ -177,8 +186,9 @@ export const legSolver = (thigh: T.Object3D, shin: T.Object3D, boot: T.Object3D,
     lift += 0.2 * sin(rollAngle) - 0.095 * (1 - cos(rollAngle));
     pitch += rollAngle;
     segment.set(x, 0.109 + lift - height, z);
-    const reach = min(length * 2 - 0.0001, segment.length());
+    const reach = softReach(segment.length());
     segment.normalize();
+    ankle.copy(segment).multiplyScalar(reach);
     bend.set(sin(outward), 0, cos(outward));
     bend.addScaledVector(segment, -bend.dot(segment)).normalize();
     const angle = acos(reach / (2 * length));
@@ -187,10 +197,7 @@ export const legSolver = (thigh: T.Object3D, shin: T.Object3D, boot: T.Object3D,
     rotation.setFromAxisAngle(up, outward);
     thigh.quaternion.multiply(rotation);
     knee.copy(segment).multiplyScalar(length);
-    segment
-      .set(x, 0.109 + lift - height, z)
-      .sub(knee)
-      .normalize();
+    segment.copy(ankle).sub(knee).normalize();
     shin.quaternion.setFromUnitVectors(down, segment).multiply(rotation);
 
     shin.quaternion.premultiply(rotation.copy(thigh.quaternion).invert());
