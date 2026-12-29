@@ -5,6 +5,8 @@ interface HandMotion {
   cast: number;
   recoil: number;
   air: number;
+  phase: number;
+  dt: number;
 }
 
 type FingerAngle = [bend: number, spread: number];
@@ -79,11 +81,15 @@ const prepare = (model: T.Object3D, side: "Left" | "Right") => {
 
   const angle = new T.Euler(0, 0, 0, "YXZ");
 
-  return (grip: number, cast: number) => {
+  let grip: number | undefined;
+
+  return (target: number, cast: number, dt: number) => {
+    const step = 15 * dt;
+    grip = grip === undefined || dt === 0 ? target : clamp(target, grip - step, grip + step);
     angle.setFromQuaternion(wrist.quaternion, "YXZ");
     angle.x = clamp(angle.x, -0.31 - 0.47 * cast, 0.32);
     angle.y = clamp(angle.y, -0.94, 0.94);
-    angle.z = clamp(angle.z, -0.23, 0.23);
+    angle.z = clamp(angle.z, -0.214, 0.214);
     wrist.quaternion.setFromEuler(angle);
 
     for (const { joint, open, closed } of fingers) {
@@ -97,9 +103,10 @@ export const createHandPose = (model: T.Object3D) => {
   const left = prepare(model, "Left");
   const right = prepare(model, "Right");
 
-  return ({ speed, cast, recoil, air }: HandMotion) => {
+  return ({ speed, cast, recoil, air, phase, dt }: HandMotion) => {
     const grip = (0.31 + 0.45 * speed + 0.15 * recoil) * (1 - 0.55 * air) * (1 - cast);
-    left(grip, cast);
-    right(grip, cast);
+    const gather = cast * (1 - T.MathUtils.smoothstep(phase, 0.1, 0.3));
+    left(grip + 0.25 * gather, cast, dt);
+    right(grip + 0.54 * gather, cast, dt);
   };
 };

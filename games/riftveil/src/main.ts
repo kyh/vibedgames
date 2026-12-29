@@ -18,7 +18,17 @@ import {
   setPauseHandlers,
 } from "@repo/embed";
 import { publishDiagnostics } from "@vibedgames/playtest";
-import { fresh, step, ai, perks, at } from "./sim.ts";
+import { fresh, step, ai, upgradesFor, at } from "./sim.ts";
+
+import {
+  drawClock,
+  drawStreak,
+  showStandings,
+  toggleStandings,
+  refreshTips,
+  resetStreak,
+  touch as touchLayout,
+} from "./hud.ts";
 
 const portable = Boolean(window.riftFiles);
 
@@ -247,8 +257,8 @@ const home = () => {
 
 const help = () => {
   panelText(
-    "Eight-player arena",
-    `<p>Last fighter standing wins the round. Win three rounds to take the match. Knock rivals into lava. Lower health means longer launches. Blue pillars block fire. Amber crystals break in three hits. Aim ground spells behind cover.</p><p><strong>WASD</strong> to move. Move the mouse or use arrows to aim. Look up to reach farther, down to aim closer. Hold right click for precision. Click the arena to capture the mouse, Esc to release.</p><p><strong>Click / F</strong> · Hold to fire<br><strong>Space</strong> · Jump over bolts and shockwaves<br><strong>Shift</strong> · Dash in your movement direction. Tap within 0.5s of a hit to escape even while recharging, once every 7s.<br><strong>Q / E</strong> · Your two chosen spells. Ground rings show the reach of ready spells.</p><p>Drag left side to move, right side to aim. Tap icons to cast. Pick an upgrade after each round.</p>${button(
+    "How to play",
+    `<p>Be the last one standing in Windfall Vale. Win three rounds to take the match. Low health makes you easier to launch into the fire. Pillars stop bolts and crystals break in three hits.</p><p><strong>WASD</strong> to move. Aim with your mouse or arrows. Look up to aim farther. Right click for precision, click to capture the mouse, Esc to release.</p><p><strong>Click / F</strong> · Hold to fire<br><strong>Space</strong> · Jump over attacks. Press again in the air for a second jump.<br><strong>Shift</strong> · Dodge, or Blink through cover as Iria or Nyx. Tap within half a second of a hit to escape even while recharging, once every 7s.<br><strong>Q / E</strong> · Cast your chosen spells<br><strong>Tab</strong> · Toggle standings and map</p><p>On touch, drag left to move, right to aim and tap icons to cast. Chain hits within four seconds to raise your grade. Pick a spell to improve after each round.</p>${button(
       "close",
       "Back",
     )}`,
@@ -269,6 +279,8 @@ const begin = () => {
   resetSight(at(state.p, me));
   burnTime = -1;
   equip(at(state.p, me).kit);
+  showStandings(false);
+  resetStreak();
   view.reset();
   windVolume(0.1, 0.5);
   notifyGameStarted();
@@ -319,7 +331,9 @@ const blend = (a: Game, b: Game, k: number) => {
 
   return {
     ...a,
-    p: a.p.map((p, i) => move(p, b.p[i])),
+    p: a.p.map((p, i) =>
+      b.events.some((e) => e.id > a.id && e.i === i && e.k === "blink") ? p : move(p, b.p[i]),
+    ),
     shots: a.shots.map((p) =>
       move(
         p,
@@ -397,7 +411,7 @@ const recordInput = (from: string, data: JsonValue) => {
     const prior = last?.serial === serial && stamp - last.stamp < 550 ? last.pending : undefined;
     remote.set(from, {
       pending: latchInput(prior, input),
-      input: { ...input, dashTap: false },
+      input: { ...input, dashTap: false, jump: false },
       stamp,
       serial,
       sent: t,
@@ -427,7 +441,7 @@ const connect = async (id: string) => {
   net = new MultiplayerClient({
     host: "https://party.vibedgames.com",
     party: "vg-server",
-    room: `riftveil-heroes-v3-${id}`,
+    room: `riftveil-heroes-v4-${id}`,
     maxPlayers: 8,
     fallbackMs: 7500,
     onEvent: (type, data, from) => {
@@ -615,7 +629,9 @@ const syncMatch = (
     state = guest.advance(
       interp.sample() ?? state,
       me,
-      quiet ? {} : { ...input, dashTap: send && input.dashTap === true },
+      quiet
+        ? {}
+        : { ...input, dashTap: send && input.dashTap === true, jump: send && input.jump === true },
       dt,
       client.serverNow(),
     );
@@ -641,7 +657,7 @@ const showPause = () => {
   touch = {};
   panelText(
     online ? "Match continues online" : "Paused",
-    `<p>WASD to move · Mouse to aim · Hold F to fire<br>Space to jump · Shift to dash or break a hit · Q and E cast your selected spells</p>${button(
+    `<p>${touchLayout.matches ? "Drag left to move and right to aim. Tap the spell icons to cast, tap Jump twice to dodge, and tap the flag for standings." : "WASD to move · Mouse to aim · Hold F to fire<br>Tap Space twice to double jump · Shift to dodge or escape a hit · Q and E cast your spells · Tab for standings"}</p>${button(
       "resume",
       "Resume",
       "primary",
@@ -667,6 +683,8 @@ $("#pause").hidden = isEmbedded();
 
 click("#pause", pauseGame);
 
+click("#intel", toggleStandings);
+
 let keys: Record<string, boolean> = {};
 let taps: Record<string, boolean> = {};
 let touch: Record<string, boolean> = {};
@@ -685,13 +703,13 @@ const equip = (loadout: number) => {
     {
       kind: "jump",
       name: "Jump",
-      description: "Leap over bolts and shockwaves",
+      description: "Jump over attacks. Tap again in the air to double jump.",
       color: 0x9b_ff_dc,
     },
   ].map((spell, i) => {
     const b = document.createElement("button");
-    b.style.color = `#${spell.color.toString(16).padStart(6, "0")}`;
-    b.innerHTML = `<span>${at(["F / LMB", "Shift", "Q", "E", "Space"], i)}</span>${icon(spell.kind)}${spell.name}<u></u>`;
+    b.style.setProperty("--spell", `#${spell.color.toString(16).padStart(6, "0")}`);
+    b.innerHTML = `${icon(spell.kind)}<span>${at(["F", "Shift", "Q", "E", "Space"], i)}</span><u></u><small>${spell.name}</small><em></em>`;
     b.title = spell.description;
     b.addEventListener("pointerdown", (e) => {
       b.setPointerCapture(e.pointerId);
@@ -725,6 +743,19 @@ bindAim($("#world"), canAim);
 
 window.addEventListener("keydown", (e) => {
   if (e.repeat) {
+    return;
+  }
+
+  if (playing && !paused && e.code === "Tab" && pausable()) {
+    e.preventDefault();
+    toggleStandings();
+
+    return;
+  }
+
+  if (playing && phase === "pick" && ["Digit1", "Digit2", "Digit3"].includes(e.code)) {
+    $(`#pick${Number(e.code.slice(-1)) - 1}`).click();
+
     return;
   }
 
@@ -839,7 +870,7 @@ const scoreboard = (s: Game, colors: string[]) => {
     row.style.opacity = a.h > 0 ? "1" : "0.48";
 
     const text = [
-      `${i === me ? "YOU" : rival}${i + 1}`,
+      `${i === me ? "You" : rival}${i + 1} · ${heroFor(a.kit).name}`,
       a.h > 0 ? String(Math.ceil(a.h)) : "OUT",
       "◆".repeat(at(s.score, i)),
     ];
@@ -883,22 +914,25 @@ const results = (s: Game) => {
     return;
   }
 
-  const benefits = ["+14% launch", "+28% dash recharge rate", "Resist knockback"];
+  const upgrades = upgradesFor(at(s.p, me));
   panelText(
-    win ? "Round won" : `Fighter ${winner} won`,
-    `<small id="choice"></small>${perks.map((n, i) => button(`pick${i}`, `${n} · ${at(benefits, i)}`, "perk")).join("")}`,
+    "Upgrade a spell",
+    `<div id="result">${win ? "You won" : `Fighter ${winner} won`} round ${s.round}</div><div class="upgrades">${upgrades.map(({ spell, slot, rank, benefit }, i) => button(`pick${i}`, `<kbd>${i + 1}</kbd>${icon(spell.kind)}<b>${spell.name}</b><small><span class="shortcut">${at(["F", "", "Q", "E"], slot)} · </span>Rank ${rank} → ${rank + 1}</small><span>${benefit}</span>`, "perk")).join("")}</div><small id="choice"></small>`,
   );
   const choices = document.querySelectorAll(".perk");
 
   const select = (i: number) => {
     pick = i;
+    sound("nova", 0.25);
 
     for (const [j, node] of choices.entries()) {
       node.classList.toggle("chosen", i === j);
+      node.setAttribute("aria-pressed", String(i === j));
     }
   };
 
   for (const [i, choice] of choices.entries()) {
+    choice.setAttribute("aria-pressed", "false");
     choice.addEventListener("click", () => {
       select(i);
     });
@@ -912,6 +946,16 @@ const changed = () =>
 const updatePanel = (s: Game) => {
   if (s.phase === "ready") {
     resetSight(at(s.p, me));
+    resetStreak();
+    showStandings(false);
+  }
+
+  for (const { slot, rank } of upgradesFor(at(s.p, me))) {
+    const label = at(buttons, slot).parentElement?.querySelector("em");
+
+    if (label) {
+      label.textContent = rank > 1 ? `+${rank - 1}` : "";
+    }
   }
 
   ({ phase } = s);
@@ -925,29 +969,13 @@ const updatePanel = (s: Game) => {
   }
 };
 
-const notice = (s: Game) => {
-  if (s.phase === "draw") {
-    return "Draw · Replaying round";
-  }
-
-  if (s.phase === "ready") {
-    return `Aim with mouse or right-side drag  ·  ${Math.ceil(s.time)}`;
-  }
-
-  if (s.time > 59) {
-    return "Fight";
-  }
-
-  return s.time < 45 && s.time > 43 ? "The ring is closing" : "";
-};
-
 const danger = (h: number, target: number, out: boolean) => {
   if (h <= 0) {
     return target < 0 ? "DRAW" : `OUT · WATCHING P${target + 1}`;
   }
 
   if (out) {
-    return "LAVA · DASH BACK";
+    return "Get back inside the ring!";
   }
 
   return h < 35 ? "HIGH KNOCKBACK" : "";
@@ -1001,7 +1029,9 @@ const ui = () => {
   }
 
   if (phase === "pick") {
-    $("#choice").textContent = `Choose an upgrade · ${Math.ceil(s.time)}s`;
+    const { spell } = at(upgradesFor(a), Math.max(0, pick));
+    $("#choice").textContent =
+      `${pick < 0 ? "Auto-pick" : "Selected"} · ${spell.name} · ${Math.ceil(s.time)}s`;
   }
 
   const living = s.p.filter((p) => p.h > 0).length;
@@ -1017,11 +1047,15 @@ const ui = () => {
     "#ebff76",
   ];
 
-  scoreboard(s, colors);
-  $("#alive").textContent = `${living} / 8 alive`;
-  $("#name").textContent = `${heroFor(a.kit).name.toUpperCase()} · ${me + 1}`;
+  if ($("#roster").hidden === false) {
+    scoreboard(s, colors);
+    radar(s, colors);
+  }
+
+  $("#alive").textContent = `${living} left`;
+  $("#name").textContent = heroFor(a.kit).name;
   $("#hud").style.setProperty("--own", at(colors, me));
-  $("#spells").hidden = a.h === 0;
+  $("#vitals").hidden = a.h <= 0;
   $("#sight").hidden = !canAim();
   $("#range").textContent = `${sight.range.toFixed(1)} m`;
   $("#sight").classList.toggle("focus", sight.focus);
@@ -1030,24 +1064,37 @@ const ui = () => {
     freePointer();
   }
 
-  radar(s, colors);
-
   if (out && a.h > 0 && s.phase === "fight" && s.t - burnTime > 0.8) {
     burnTime = s.t;
     sound("burn", 0.9);
   }
 
   $("#mine").textContent = String(Math.ceil(a.h));
-  $("section i").style.width = `${a.h}%`;
+  $("#bar i").style.width = `${a.h}%`;
   const n = at(s.score, me);
-  $("section em").textContent = `${"◆".repeat(n)}${"◇".repeat(3 - n)}`;
-  $("#timer").innerHTML = `<small>ROUND ${s.round}</small>${
-    phase === "ready" ? 60 : Math.max(0, Math.ceil(s.time))
-  }`;
-  $("#notice").textContent = notice(s);
+  $("#wins").textContent = `${"◆".repeat(n)}${"◇".repeat(3 - n)}`;
+  $("#round").textContent = `Round ${s.round}`;
+  drawClock(s, sight.yaw);
+  drawStreak(s, me);
+  refreshTips(s, a);
   $("#danger").textContent = danger(a.h, a.target, out);
 
   mobilityHud(s, a);
+};
+
+const jumpTimer = (a: Game["p"][number]) => {
+  const second = a.air > 0 && !a.doubleJumped;
+  const jumpCd = second ? 0 : a.jumpCd;
+  const jump = at(buttons, 4).parentElement;
+  const count = jump?.querySelector("em");
+
+  if (count) {
+    count.textContent = jumpCd > 0 ? "" : `×${second ? 1 : 2}`;
+  }
+
+  jump?.classList.toggle("second", second);
+
+  return jumpCd;
 };
 
 const mobilityHud = (s: Game, a: Game["p"][number]) => {
@@ -1058,18 +1105,21 @@ const mobilityHud = (s: Game, a: Game["p"][number]) => {
 
   if (escape) {
     const [, { name }] = spellsFor(a.kit);
-    $("#escape").textContent = matchMedia("(pointer: coarse)").matches
+    $("#escape").textContent = touchLayout.matches
       ? `Tap ${name} to escape`
       : `Shift · ${name} to escape`;
   }
 
+  $("#orb").style.setProperty("--charge", `${100 * (1 - a.escapeCd / 7)}%`);
   $("#reserve").hidden = a.h <= 0;
   $("#reserve").textContent =
     a.escapeCd > 0 ? `Escape  ${a.escapeCd.toFixed(1)}s` : "◆ Escape ready";
 
+  const jumpCd = jumpTimer(a);
+
   for (const [i, node] of buttons.entries()) {
     node.parentElement?.classList.toggle("escape", escape && i === 1);
-    const time = i === 4 ? a.jumpCd : at(a.cd, i);
+    const time = i === 4 ? jumpCd : at(a.cd, i);
 
     if (i === 1 && escape) {
       node.textContent = "";
@@ -1142,6 +1192,7 @@ const tick = () => {
         state.p.map((_, i) => inputFor(i, u, t)),
       );
       u.dashTap = false;
+      u.jump = false;
       acc -= 1 / 60;
       taps = {};
     }

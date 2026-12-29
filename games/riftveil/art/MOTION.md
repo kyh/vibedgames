@@ -1,6 +1,6 @@
 # Fighter assets and motion
 
-All six fighters use custom Meshy models built from Riftveil character art. Varr uses a new reference with red hair, an orange scarf, layered shoulder armor and separate knee guards. The selection screen uses portraits rendered from the same meshes as the arena.
+All six fighters use custom Meshy models built from Riftveil character art. Varr uses a new reference with red hair, an orange scarf, layered shoulder armor and separate knee guards. The illustrated selection portraits use the six in-game model renders as their reference. The 3D view shows the game meshes directly.
 
 | Fighter | Triangles | Meshy model task                     | Meshy rig task                       |
 | ------- | --------: | ------------------------------------ | ------------------------------------ |
@@ -25,7 +25,9 @@ The pack uses glTF Transform 4.5.1, meshoptimizer 1.3.0 and Sharp 0.35.6. Remove
 
 The original 13-clip library from the animated [Istra Vesper of Observatory](https://opengame.io/gcd/istra-vesper-of-observatory) GLB remains unchanged. Ship these motions only inside the game under the [OpenGame license](https://github.com/opengamehq/game-character-database/blob/main/LICENSE.md). Keep the library out of standalone model downloads and asset packs.
 
-The simulation controls position, aim and jump height. A 0.64-second jump uses the airborne middle 60% of the source clip and blends back into the stride on landing. The mixer limits sudden turns during transitions to 1,380 degrees per second. In `src/roster.ts`, lower-body tracks keep the stride while the upper body blends between locomotion, casting and hit reactions. The model turns into lateral movement while the spine turns back toward the aim direction. The 3D viewer uses the same fighter factory and follows the head in close-up.
+The simulation controls position, aim and jump height. A 0.64-second jump uses the airborne middle 60% of the source clip and blends back into the stride on landing. A second lift samples a shorter section of that clip starting at the current height. The mixer limits sudden turns during transitions to 1,380 degrees per second. In `src/roster.ts`, lower-body tracks keep the stride while the upper body blends between locomotion, casting and hit reactions. The model turns into lateral movement while the spine turns back toward the aim direction. The 3D viewer uses the same fighter factory and follows the head in close-up.
+
+In `src/casting.ts`, each gesture samples its draw, extension, hold and recovery from the shared library. A planted cast uses its authored hip turn. A moving cast carries the missing hip turn into the spine and angles the arm outward so it stays visible. Bolts still fire on input. A short streak from the palm connects that instant launch to the arm reaching forward at about 100 ms. Sweeps have a wider ink arc. Both effects follow the animated skeleton.
 
 Meshy rigs can use different finger axes and labels. At load time the shared tracks stop at the wrists. In `src/hands.ts`, each rig uses knuckle positions to order the digits and its own bind rotations to prepare open and curled poses. After each mixer update, wrist angles stay within limits and the fingers curl for running and open for casting.
 

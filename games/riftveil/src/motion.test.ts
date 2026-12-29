@@ -291,3 +291,83 @@ test("knees never lock straight and snap back, running or landing a jump", () =>
     }
   }
 });
+
+test("the release hand aims down the shot line even when strafing", () => {
+  for (const [i, hero] of heroes.entries()) {
+    for (const [dx, dz] of [
+      [0, 0],
+      [0, 5.6],
+      [-5.6, 0],
+      [5.6, 0],
+    ] as const) {
+      const a = { ...state(), dx, dz };
+      const model = actor(i);
+
+      for (let frame = -240; frame < 16; frame += 1) {
+        if (frame === 0) {
+          model.play("flare", 0.44);
+        }
+
+        model.draw(a, 1 / 120, frame / 120);
+
+        if (frame === 11 || frame === 15) {
+          const palm = bonePosition(model, "RightHand");
+          assert.ok(
+            palm.z > 0.5 && Math.abs(palm.x) < 0.3,
+            `${hero.name} ${dx},${dz} cast frame ${frame + 1} ${palm.toArray().join(",")}`,
+          );
+        }
+      }
+    }
+  }
+});
+
+test("a second lift carries the rig through the apex without a height reset", () => {
+  for (const i of heroes.keys()) {
+    const a = { ...state(), air: jumpTime / 2 };
+    const model = actor(i);
+    model.draw(a, 0, 0);
+    const { y } = model.root.position;
+    const hip = bonePosition(model, "Hips");
+    a.airStart = y;
+    a.doubleJumped = true;
+    a.air = jumpTime;
+    model.draw(a, 1 / 120, 1 / 120);
+    assert.ok(Math.abs(model.root.position.y - y) < 1e-5);
+    assert.ok(Math.abs(bonePosition(model, "Hips").y - hip.y) < 0.1);
+    a.air = jumpTime / 2;
+    model.draw(a, 1 / 120, jumpTime / 2);
+    assert.ok(model.root.position.y > y + 0.7);
+  }
+});
+
+test("chaining spells mid-stride keeps all 52 joints within the rotation budget", () => {
+  const dt = 1 / 120;
+
+  for (const [i, hero] of heroes.entries()) {
+    const a = { ...state(), dz: 5.6 };
+    const model = actor(i);
+    const { bones } = mesh(model).skeleton;
+    const last = bones.map(() => new T.Quaternion());
+
+    for (let frame = -120; frame < 144; frame += 1) {
+      if (frame === 0 || frame === 64) {
+        model.play("flare", 0.44);
+      } else if (frame === 15) {
+        model.play("nova", 0.82);
+      } else if (frame === 32) {
+        model.play("storm", 0.82);
+      } else if (frame === 52) {
+        model.play("hit", 0.24);
+      }
+
+      model.draw(a, dt, frame * dt);
+
+      for (const [j, bone] of bones.entries()) {
+        const rate = T.MathUtils.radToDeg(bone.quaternion.angleTo(at(last, j))) / dt;
+        assert.ok(frame < 0 || rate < 1440, `${hero.name} ${bone.name} ${rate}°/s`);
+        at(last, j).copy(bone.quaternion);
+      }
+    }
+  }
+});

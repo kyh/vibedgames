@@ -2,7 +2,8 @@ import { bakeClip, createAnimationLab, threePose, threeViews } from "@vibedgames
 import type { Clip, Profile } from "@vibedgames/animation-lab";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { jumpTime } from "./arena.ts";
+import { jumpHeight, jumpTime } from "./arena.ts";
+import { releasePhase } from "./casting.ts";
 import { heroes } from "./heroes.ts";
 import { fighter } from "./regalia.ts";
 import { at, fresh } from "./sim.ts";
@@ -59,6 +60,7 @@ interface Move {
   duration: number;
   startVelocity?: readonly [number, number];
   begin?: (actor: Actor) => void;
+  secondLift?: number;
   events?: { time: number; label: string }[];
   profile?: Profile;
 }
@@ -96,7 +98,13 @@ const cast = (id: string, label: string, seconds: number, velocity?: readonly [n
     begin: ({ play }) => {
       play(id, seconds);
     },
-    events: [{ time: seconds, label: "Cast ends" }],
+    events:
+      id === "hit"
+        ? []
+        : [
+            { time: seconds * releasePhase, label: "Release pose" },
+            { time: seconds, label: "Cast ends" },
+          ],
   };
 
   if (velocity) {
@@ -109,6 +117,8 @@ const cast = (id: string, label: string, seconds: number, velocity?: readonly [n
 const movesOf = (hero: number, cycle: Model["cycle"]) => {
   const slant = FULL_SPEED * Math.SQRT1_2;
   const spell = heroes[hero]?.spells[0].name ?? "Bolt";
+
+  const takeoff = jumpTime * 0.5;
 
   const moves: Move[] = [
     {
@@ -147,6 +157,21 @@ const movesOf = (hero: number, cycle: Model["cycle"]) => {
       events: [{ time: jumpTime, label: "Land" }],
     },
     {
+      id: "double-jump",
+      label: "Double jump",
+      group: "Evade",
+      duration: takeoff + jumpTime + 0.35,
+      begin: ({ body }) => {
+        body.air = jumpTime;
+        body.jumpCd = 1.25;
+      },
+      secondLift: takeoff,
+      events: [
+        { time: takeoff, label: "Second lift" },
+        { time: takeoff + jumpTime, label: "Land" },
+      ],
+    },
+    {
       id: "dash",
       label: "Dash",
       group: "Evade",
@@ -163,6 +188,14 @@ const movesOf = (hero: number, cycle: Model["cycle"]) => {
     cast("storm", "Ground cast", SPELL_TIME),
     cast("hit", "Hit", HIT_TIME),
   ];
+
+  if (heroes[hero]?.spells[1].kind === "blink") {
+    moves.push({ ...cast("blink", "Blink arrival", 0.3), group: "Evade" });
+  }
+
+  if (heroes[hero]?.spells.some((skill) => skill.kind === "ward") === true) {
+    moves.push(cast("ward", "Ward", SPELL_TIME));
+  }
 
   return moves;
 };
@@ -192,6 +225,7 @@ const recorder = (hero: number, move: Move, timestep: number) => {
 
   const body = newBody(move.startVelocity ?? [0, 0]);
   let time = 0;
+  let secondLift = Infinity;
 
   const step = () => {
     const dashing = body.dash > 0;
@@ -199,6 +233,15 @@ const recorder = (hero: number, move: Move, timestep: number) => {
     body.x += body.dx * speed * timestep;
     body.z += body.dz * speed * timestep;
     body.dash = Math.max(0, body.dash - timestep);
+
+    if (time >= secondLift) {
+      secondLift = Infinity;
+      body.airStart = jumpHeight(body.air);
+      body.doubleJumped = true;
+      body.air = jumpTime;
+      body.jumpCd = 1.25;
+    }
+
     body.air = Math.max(0, body.air - timestep);
     body.jumpCd = Math.max(0, body.jumpCd - timestep);
 
@@ -230,6 +273,7 @@ const recorder = (hero: number, move: Move, timestep: number) => {
     }
   }
 
+  secondLift = time + (move.secondLift ?? Infinity);
   move.begin?.({
     body,
     play: (action, seconds) => {

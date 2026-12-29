@@ -237,7 +237,27 @@ const checkArtwork = async (page: Page, selector: string) => {
   assert.ok(loaded, selector);
 };
 
+const checkUpgrades = async (page: Page) => {
+  await page.evaluate(() => {
+    const { state, me } = window.__GAME_DIAGNOSTICS__;
+
+    for (const [i, fighter] of state.p.entries()) {
+      fighter.h = i === me ? 100 : 0;
+    }
+  });
+  await page.waitForSelector("#pick1");
+  assert.equal(await page.textContent("#pick1 b"), "Storm");
+  assert.equal(await page.textContent("#pick2 b"), "Nova");
+  await page.click("#pick1");
+  await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.round === 2);
+  assert.deepEqual(await page.evaluate(() => window.__GAME_DIAGNOSTICS__.player?.up), [1]);
+  await page.waitForFunction(
+    () => document.querySelector("#spells button:nth-child(3) em")?.textContent === "+1",
+  );
+};
+
 const practice = async (page: Page) => {
+  await checkArtwork(page, "main");
   await page.screenshot({ path: "/tmp/title.png" });
   await page.click("#solo");
   await checkArtwork(page, ".splash div");
@@ -253,8 +273,11 @@ const practice = async (page: Page) => {
   const extra = page.locator("#choices button").last();
   await extra.click();
   assert.deepEqual(await page.locator("#choices kbd").allTextContents(), ["+", "Q", "E"]);
+  await page.click("#swap");
+  assert.deepEqual(await page.locator("#choices kbd").allTextContents(), ["+", "E", "Q"]);
   await page.keyboard.press("Escape");
   await page.click("#next");
+  assert.deepEqual(await page.locator("#choices kbd").allTextContents(), ["+", "E", "Q"]);
   assert.equal(await extra.getAttribute("aria-pressed"), "true");
   await extra.click();
   assert.ok(await page.isDisabled("#confirm"));
@@ -271,6 +294,13 @@ const practice = async (page: Page) => {
     window.__GAME_DIAGNOSTICS__.state.events.some((event) => event.i === 0 && event.k === "flare"),
   );
   await page.screenshot({ path: "/tmp/fight.png" });
+  await page.keyboard.up("f");
+  await page.keyboard.up("e");
+  await page.keyboard.press("Tab");
+  assert.ok(await page.isVisible("#radar"));
+  await page.keyboard.press("Tab");
+  assert.ok(await page.isHidden("#radar"));
+  await checkUpgrades(page);
   console.log(await snapshot(page));
 };
 

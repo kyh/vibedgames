@@ -1,0 +1,600 @@
+#world {
+  cursor: none;
+}
+#hud {
+  pointer-events: none;
+  color: #fffae7;
+  font-size: clamp(13px, 1.2vw, 22px);
+  --margin: max(2.25vw, 16px);
+}
+#hud button {
+  pointer-events: auto;
+}
+#hud header {
+  position: absolute;
+  top: 3.5%;
+  left: var(--margin);
+  z-index: 2;
+}
+#intel {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  white-space: nowrap;
+  min-height: 0;
+  padding: 0.28em 1.2em 0.28em 0.65em;
+  filter: none;
+  text-shadow: var(--shadow);
+}
+#intel::before {
+  background: linear-gradient(96deg, #181a1aae, #17121ca3 60%, #2113174f);
+  clip-path: var(--swipe);
+}
+#intel::after {
+  display: none;
+}
+#intel svg {
+  width: 1.32em;
+}
+#wins {
+  color: #ffce57;
+  letter-spacing: 0.16em;
+}
+#roster {
+  padding: 0.75em 1em;
+  margin-top: 6px;
+  background: #251b20da;
+  clip-path: var(--edge);
+  font-size: 0.86em;
+}
+#roster > div {
+  display: grid;
+  gap: 0.6em;
+  grid-template-columns: 1fr 2.5em 3em;
+  line-height: 1.65;
+}
+#roster small {
+  color: #ffbf42;
+}
+#radar {
+  position: absolute;
+  left: 105%;
+  top: 2.5em;
+  width: clamp(96px, 12vw, 160px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #7e3218ab;
+  border: 2px solid var(--ink);
+  box-shadow: 0 0 0 1px var(--paper);
+}
+#safe {
+  position: absolute;
+  inset: 4%;
+  border: 1px solid #ffbc64;
+  border-radius: 50%;
+  background: #151925b9;
+}
+#radar span,
+#radar .pillar,
+#radar .crystal {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+#radar .pillar,
+#radar .crystal {
+  width: 7%;
+  background: #6998c0;
+}
+#radar .crystal {
+  width: 5%;
+  background: #ffbc64;
+}
+#radar span {
+  width: 6%;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 1px 1px #201014;
+}
+#radar .self {
+  width: 11%;
+  clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%);
+  background: white;
+  z-index: 1;
+}
+#clock,
+#sight,
+#danger,
+#escape,
+#notice {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  text-align: center;
+  white-space: nowrap;
+}
+#clock {
+  width: 26%;
+  top: 2.5%;
+  filter: drop-shadow(0 1px 1px #24161880);
+}
+#clock svg {
+  width: 70%;
+  display: block;
+  margin: auto;
+  overflow: visible;
+}
+#sun.moon {
+  fill: #ffffdf;
+  stroke: #423c48;
+}
+#sun.moon path {
+  display: none;
+}
+#compass {
+  position: relative;
+  height: 1.05em;
+  background: linear-gradient(90deg, transparent, #1a142261 16% 84%, transparent);
+}
+#compass:after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 75%;
+  border: 5px solid transparent;
+  border-top-color: #fffade;
+}
+#compass span {
+  position: absolute;
+  translate: -50%;
+  font:
+    0.8em Lora,
+    serif;
+  text-shadow: var(--shadow);
+}
+#timer {
+  display: inline-block;
+  margin-top: 5px;
+  font-size: 1.15em;
+  text-shadow: var(--shadow);
+}
+#sight {
+  top: 50%;
+  translate: -50% -50%;
+  filter: drop-shadow(0 1px 1.5px #201013);
+}
+#sight svg {
+  display: block;
+  transition: scale 0.14s;
+}
+#sight.focus svg {
+  scale: 0.75;
+}
+#range {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  font-size: 0.75em;
+  text-shadow: var(--shadow);
+}
+.enemy {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  text-shadow: var(--shadow);
+  font-size: 0.76em;
+  text-align: center;
+  width: 3.5em;
+}
+.enemy:after {
+  content: "";
+  display: block;
+  height: 0.28em;
+  background: linear-gradient(to right, currentColor var(--hp), #24161d var(--hp));
+  border: 1px solid #251722;
+  clip-path: var(--edge);
+}
+#location {
+  position: absolute;
+  left: var(--margin);
+  top: 19%;
+  text-shadow: var(--shadow);
+  animation: arrive 0.38s ease-out;
+}
+#location div {
+  width: fit-content;
+  position: relative;
+  font:
+    400 min(3.1vw, 6vh) Brush,
+    cursive;
+}
+#location span {
+  display: inline-block;
+  padding: 0.22em 0.86em;
+  font-size: 0.86em;
+  background: #2723218a;
+  clip-path: var(--swipe);
+}
+#notice,
+#escape {
+  padding: 0.5em 1.25em;
+  bottom: 6.5%;
+  color: var(--ink);
+  font-size: 0.96em;
+  isolation: isolate;
+  filter: drop-shadow(0 2px 1px #26161880);
+}
+#notice::before,
+#escape::before,
+#style b::before,
+#style b::after,
+#notice::after,
+#escape::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  clip-path: var(--edge);
+  z-index: -2;
+}
+#notice::after,
+#escape::after,
+#style b::after {
+  inset: 1.6px;
+  background: var(--paper);
+  z-index: -1;
+}
+#escape::after {
+  background: #ffce62;
+}
+#escape:not([hidden]) + #notice,
+#notice:empty,
+#danger:empty {
+  display: none;
+}
+#danger {
+  top: 19%;
+  color: #fff3d6;
+  padding: 0.25em 1em;
+  background: #a33519d9;
+  clip-path: var(--swipe);
+}
+#vitals {
+  position: absolute;
+  left: var(--margin);
+  bottom: 5.6%;
+  display: grid;
+  grid-template-columns: 4em 1fr;
+  gap: 0.2em 0.75em;
+  align-items: center;
+}
+#orb {
+  width: 3.9em;
+  aspect-ratio: 1;
+  border-radius: 48% 50% 51% 47%;
+  background: conic-gradient(#e99450 var(--charge), #412a2c var(--charge));
+  border: 2px solid var(--ink);
+  box-shadow: 0 2px 1px #201216aa;
+  display: grid;
+  place-items: center;
+  grid-row: 2 / 4;
+}
+#orb div {
+  border: 2px solid #281720;
+  width: 87%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 41% 35%, #fff 0 6%, transparent 10%),
+    radial-gradient(
+      circle at 48% 47%,
+      color-mix(in srgb, var(--own), #fff 20%) 0%,
+      color-mix(in srgb, var(--own), #162138 55%) 27%,
+      #112137 35%,
+      #211723 48%,
+      #463333 53%,
+      #2f1d24 68%
+    );
+}
+#identity {
+  grid-column: 2;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  text-shadow: var(--shadow);
+  font-size: 0.96em;
+}
+#reserve {
+  font-size: 0.8em;
+}
+#bar {
+  position: relative;
+  background: #261822eb;
+  clip-path: var(--edge);
+  height: 1.03em;
+  padding: 2px;
+}
+#bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#ffad33, #f56512 26%, #f77e11);
+  transition: width 0.15s;
+  clip-path: var(--edge);
+}
+#mine {
+  position: absolute;
+  inset: 0 auto 0 0.68em;
+  font-size: 0.74em;
+  line-height: 1.4;
+  text-shadow: var(--shadow);
+}
+#spells {
+  display: flex;
+  gap: 0.85em;
+  margin-top: 0.55em;
+}
+#spells button {
+  color: var(--ink);
+  min-height: 0;
+  width: 2.65em;
+  aspect-ratio: 1;
+  padding: 0.4em;
+  rotate: 2deg;
+}
+#spells button:nth-child(odd) {
+  rotate: -3deg;
+}
+#spells button::after {
+  inset: 1.7px;
+  background: linear-gradient(var(--paper) 86%, #fc761f 86%);
+}
+#spells button.second::after,
+#spells button.escape::after {
+  background: #ffd473;
+}
+#spells svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(2px 2px 0 var(--spell));
+}
+#spells svg path {
+  fill: color-mix(in srgb, var(--spell) 60%, transparent);
+}
+#spells span,
+#spells em {
+  position: absolute;
+  right: -0.4em;
+  bottom: -0.5em;
+  padding: 0.06em 0.26em;
+  font:
+    0.75em Lora,
+    serif;
+  rotate: -6deg;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid;
+  line-height: 1.22;
+}
+#spells em {
+  right: -0.5em;
+  top: -0.5em;
+  bottom: auto;
+  background: #ffca51;
+  font-size: 0.66em;
+}
+#spells u:not(:empty) {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0;
+  color: var(--paper);
+  background: #231b23d6;
+  clip-path: var(--edge);
+  text-decoration: none;
+}
+#spells em:empty {
+  display: none;
+}
+#spells small {
+  position: absolute;
+  top: 116%;
+  left: 50%;
+  translate: -50%;
+  font-size: 0.72em;
+  color: var(--paper);
+  text-shadow: var(--shadow);
+  rotate: 0deg;
+}
+#style {
+  position: absolute;
+  right: var(--margin);
+  bottom: 5.3%;
+  display: flex;
+  gap: 0.9em;
+  align-items: flex-end;
+  text-align: right;
+  text-shadow: var(--shadow);
+}
+#style b {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  rotate: 3deg;
+  width: 1.45em;
+  aspect-ratio: 1;
+  font:
+    400 3.25em/1 Brush,
+    cursive;
+  color: var(--ink);
+  filter: drop-shadow(0 2px 1px #23131688);
+  text-shadow: none;
+  padding-right: 0.13em;
+  padding-bottom: 0.15em;
+}
+#style b::after {
+  background:
+    linear-gradient(#ec5b16, #ec5b16) no-repeat 50% 89% / var(--remaining) 9%,
+    var(--paper);
+}
+#style[data-tier="S"] b::after,
+#style[data-tier="A"] b::after {
+  background-color: #ffb741;
+}
+#style strong {
+  display: block;
+  font:
+    400 2em Brush,
+    cursive;
+  color: #ffce65;
+}
+#style small {
+  font-size: 0.92em;
+}
+@media (max-height: 600px), (max-width: 970px) {
+  #hud {
+    font-size: 12px;
+  }
+  #hud #pause,
+  body #mute {
+    width: 31px;
+    height: 31px;
+    padding: 6px;
+  }
+  #hud #pause {
+    margin-right: 38px;
+  }
+  #vitals {
+    bottom: 7%;
+    grid-template-columns: 3.25em 1fr;
+  }
+  #orb {
+    width: 3.25em;
+  }
+  #notice,
+  #escape {
+    bottom: 9%;
+    font-size: 0.95em;
+  }
+  #clock {
+    width: 20%;
+  }
+  #style b {
+    font-size: 2.8em;
+  }
+  #location {
+    top: 16%;
+  }
+}
+@media (pointer: coarse), (max-width: 680px) {
+  #spells {
+    position: fixed;
+    right: var(--margin);
+    bottom: 6%;
+    gap: 1em;
+  }
+  #spells button {
+    width: clamp(40px, 6.5vw, 60px);
+  }
+  #spells span {
+    display: none;
+  }
+  #spells small {
+    font-size: 0.88em;
+    top: 100%;
+  }
+  #vitals {
+    grid-template-columns: 3.3em min(30vw, 190px);
+    bottom: auto;
+    top: 13%;
+  }
+  #orb {
+    width: 3em;
+    grid-row: 1/3;
+  }
+  #identity {
+    grid-column: 2;
+  }
+  #style {
+    bottom: 26%;
+    font-size: 10px;
+  }
+  #location {
+    top: 30%;
+  }
+  #notice,
+  #escape {
+    bottom: 26%;
+  }
+}
+@media (max-width: 680px) {
+  #clock {
+    width: 24%;
+    top: 4%;
+  }
+  #intel {
+    padding: 0.3em;
+    gap: 0.4em;
+  }
+  #wins {
+    display: none;
+  }
+  #reserve {
+    font-size: 0.78em;
+  }
+  #vitals {
+    top: 9%;
+    grid-template-columns: 2.8em min(33vw, 180px);
+  }
+  #orb {
+    width: 2.75em;
+  }
+  #location {
+    top: 20%;
+  }
+  #location div {
+    font-size: 24px;
+  }
+  #hud #style {
+    bottom: 20%;
+  }
+  #style strong {
+    font-size: 1.6em;
+  }
+  #notice,
+  #escape {
+    bottom: calc(6% + min(13vw, 58px));
+  }
+  #hud #spells {
+    bottom: 5%;
+    gap: clamp(7px, 3.2vw, 17px);
+  }
+  #spells button {
+    width: min(13vw, 58px);
+  }
+  #roster {
+    min-width: 156px;
+  }
+}
+@media (max-width: 500px) {
+  #clock {
+    width: 28%;
+    top: 3.4%;
+    left: 56%;
+  }
+  #intel svg {
+    width: 1em;
+  }
+  #hud header {
+    left: 8px;
+  }
+}
+@media (orientation: landscape) and (pointer: coarse),
+  (orientation: landscape) and (max-width: 680px) {
+  #notice,
+  #escape {
+    left: 22%;
+    bottom: 8%;
+  }
+}

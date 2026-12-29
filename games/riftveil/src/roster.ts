@@ -6,6 +6,8 @@ import type { Fighter } from "./sim.ts";
 
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { heroes } from "./heroes.ts";
+import { brushStrokes } from "./brush.ts";
+import { castLayer, castMotion } from "./casting.ts";
 import { createHandPose } from "./hands.ts";
 
 const paceOf = (speed: number) => Math.min(1, speed / 5.6);
@@ -69,6 +71,17 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
   const jump = clip("jump");
   const impact = upper("hit_reaction");
 
+  // WARNING: Physics owns elevation. Replaying the clip's vertical root motion pops on a second lift.
+  const lift = jump[0].tracks.find((track) => track.name === "mixamorigHips.position");
+
+  if (lift) {
+    const rest = lift.values[2] ?? 0;
+
+    for (let i = 2; i < lift.values.length; i += 3) {
+      lift.values[i] = T.MathUtils.lerp(rest, lift.values[i] ?? rest, 0.18);
+    }
+  }
+
   return roster.map((source, hero) => {
     source.scene.traverse((node) => {
       if (!(node instanceof T.SkinnedMesh) || !(node.material instanceof T.MeshStandardMaterial)) {
@@ -79,9 +92,13 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
       node.material.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader.replace(
           "#include <opaque_fragment>",
-          `float rim = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
-           float distanceFade = smoothstep(4.0, 17.0, vViewPosition.z);
-           outgoingLight += vec3(0.32, 0.56, 0.85) * pow(rim, 3.0) * (0.28 + distanceFade);
+          `float edge = clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
+           float key = dot(normal, vec3(-0.4, 0.7, 0.58));
+           float lit = smoothstep(0.07, 0.16, key);
+           vec3 shade = mix(vec3(.64, .68, .83), vec3(1.1, 1.04, .95), lit);
+           vec3 paint = mix(outgoingLight, diffuseColor.rgb * shade, .46);
+           paint += vec3(.31, .28, .24) * lit * (1.0 - smoothstep(.22, .37, edge));
+           outgoingLight = mix(vec3(.005, .005, .012), paint, smoothstep(.15, .28, edge));
            #include <opaque_fragment>`,
         );
       };
@@ -112,10 +129,14 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
 
     const nova = hero === 2 || hero === 5 ? "magic_2h_beam" : "magic_2h_blast";
 
+    const gesture = (name: Parameters<typeof castMotion>[0]) => castMotion(name, clip(name));
+
     const casts = new Map([
-      ["flare", upper(hero === 1 || hero === 5 ? "magic_1h_sweep" : "magic_1h_forward")],
-      ["storm", upper("magic_1h_upward")],
-      ["nova", upper(melee ? "magic_2h_slam" : nova)],
+      ["flare", gesture(hero === 1 || hero === 5 ? "magic_1h_sweep" : "magic_1h_forward")],
+      ["storm", gesture("magic_1h_upward")],
+      ["nova", gesture(melee ? "magic_2h_slam" : nova)],
+      ["ward", gesture("magic_2h_beam")],
+      ["blink", gesture("magic_2h_blast")],
     ]);
 
     return (
@@ -139,13 +160,18 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
         const aura = glow(color, 0.22 * scale, hand);
         aura.position.y = 0.08 * scale;
 
-        return { aura, scale };
+        return { aura, hand, scale };
       });
 
+      const strokes = brushStrokes(root, hands, color);
       const head = model.getObjectByName("mixamorigHead");
       const spine = model.getObjectByName("mixamorigSpine");
 
-      if (!head || !spine) {
+      const hips = model.getObjectByName("mixamorigHips");
+
+      const rightArm = model.getObjectByName("mixamorigRightArm");
+
+      if (!head || !spine || !hips || !rightArm) {
         throw new Error("Missing fighter skeleton");
       }
 
@@ -215,7 +241,7 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
         };
       };
 
-      const spell = layer();
+      const spell = castLayer(mixer, spine, hips, rightArm);
       const hit = layer();
       let speed = 0;
       let back = 0;
@@ -223,16 +249,18 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
       return {
         cycle,
         draw(a: Fighter, dt: number, time: number) {
-          root.position.set(a.x, jumpHeight(a.air), a.z);
+          root.position.set(a.x, jumpHeight(a.air, a.airStart), a.z);
           root.rotation.y = Math.atan2(a.fx, a.fz);
           const pace = a.dash > 0 ? 1 : paceOf(Math.hypot(a.dx, a.dz));
           speed = T.MathUtils.damp(speed, pace, 16, dt);
           back = T.MathUtils.damp(back, Number(a.dx * a.fx + a.dz * a.fz < -0.1), 15, dt);
           const air = T.MathUtils.smoothstep(root.position.y, 0, 0.8);
           const recoil = hit.update(dt, 0.65);
-          const cast = spell.update(dt, 1 - recoil);
           const moving = T.MathUtils.smoothstep(speed, 0, 0.26);
           const walking = moving * (1 - back) * (1 - T.MathUtils.smoothstep(speed, 0.28, 0.65));
+
+          const planted = (1 - Math.max(moving, T.MathUtils.smoothstep(pace, 0, 0.22))) * (1 - air);
+          const cast = spell.update(dt, 1 - recoil, planted);
 
           const weights = [
             (1 - moving) * (1 - air),
@@ -244,22 +272,19 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
 
           for (const [i, pair] of base.entries()) {
             for (const [part, action] of pair.entries()) {
-              action.setEffectiveWeight((weights[i] ?? 0) * (part === 0 ? 1 : 1 - cast - recoil));
+              action.setEffectiveWeight(
+                (weights[i] ?? 0) * (part === 0 ? 1 - cast * planted : 1 - cast - recoil),
+              );
 
               if (i === 3) {
                 action.paused = true;
                 // WARNING: The 0.64 s physics jump fits the airborne portion of the 2.17 s clip.
-                action.time = (0.8 - (0.6 * a.air) / jumpTime) * jump[0].duration;
+                const span = a.doubleJumped ? 0.43 : 0.6;
+                action.time = (0.8 - (span * a.air) / jumpTime) * jump[0].duration;
               } else if (i !== 0) {
                 action.timeScale = a.dash > 0 ? 1.75 : strideRate(speed, i === 2);
               }
             }
-          }
-
-          const radius = 0.22 + 0.04 * Math.sin(time * 4) + 0.59 * cast;
-
-          for (const { aura, scale } of hands) {
-            aura.scale.setScalar(radius * scale);
           }
 
           const side = a.dx * a.fz - a.dz * a.fx;
@@ -279,8 +304,9 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
             sampled.copy(rotation);
           }
 
-          spine.rotateY(-turn * (0.72 + 0.28 * cast));
+          spell.align(cast, turn, moving);
 
+          poseHands({ air, cast, recoil, speed, phase: spell.phase, dt });
           const blend = 1 - (1 - moving) * (1 - air) * Math.exp(-55 * dt);
 
           for (const { rotation, shown, speedLimit } of joints) {
@@ -293,14 +319,15 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
             }
           }
 
-          poseHands({ air, cast, recoil, speed });
+          strokes.draw(a, time, spell.phase, cast);
           started = true;
         },
         head,
-        play(k: string, seconds: number) {
+        play(k: string, seconds: number, tint = color) {
           const animation = casts.get(k);
 
           if (animation) {
+            strokes.cue(animation.name, tint, seconds);
             spell.start(animation, seconds);
           }
 

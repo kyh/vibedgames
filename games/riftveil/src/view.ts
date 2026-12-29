@@ -1,17 +1,17 @@
-import { polish } from "./polish.ts";
+import { valley } from "./valley.ts";
+import { meadow } from "./meadow.ts";
 import { motes } from "./motes.ts";
 import { streamers } from "./streamers.ts";
 import { monuments } from "./monuments.ts";
 import { jumpHeight, obstruction } from "./arena.ts";
 import { accretion, molten } from "./surge.ts";
-import { heroFor, spellsFor } from "./heroes.ts";
+import { heroFor, heroIndex, spellsFor } from "./heroes.ts";
 import { impact } from "./impacts.ts";
 import { previews } from "./sigils.ts";
 import type { sight } from "./aim.ts";
 import { at } from "./sim.ts";
 import type { Fighter, Game } from "./sim.ts";
 import { fighter, palette } from "./regalia.ts";
-import { asset } from "./asset.ts";
 import * as T from "three";
 
 const { sin, cos, random: r, PI } = Math;
@@ -25,9 +25,17 @@ if (!(world instanceof HTMLCanvasElement) || !hud) {
   throw new Error("Missing arena canvas or HUD");
 }
 
-const panels = ["#spells", "#escape", "#roster", "#radar", "#pause", "#mute"].map((selector) =>
-  document.querySelector(selector),
-);
+const panels = [
+  "#spells",
+  "#escape",
+  "#roster",
+  "#radar",
+  "#pause",
+  "#mute",
+  "#style",
+  "#notice",
+  "#intel",
+].map((selector) => document.querySelector(selector));
 
 let bounds: DOMRect[] = [];
 
@@ -75,79 +83,26 @@ const mesh = <G extends T.BufferGeometry, M extends T.Material>(
 
 const flat = (c: number) => new T.MeshBasicMaterial({ color: c, side: T.DoubleSide });
 
-const texture = async (name: string) => {
-  const m = await new T.TextureLoader().loadAsync(asset(`${name}.png`));
-  m.colorSpace = T.SRGBColorSpace;
-  m.anisotropy = 8;
+let seed = 4371;
 
-  return m;
+const random = () => {
+  seed = (seed * 16_807) % 2_147_483_647;
+
+  return seed / 2_147_483_647;
 };
 
-const [sky, stone] = await Promise.all([texture("sky"), texture("floor")]);
-
-scene.fog = new T.FogExp2(0x49_50_73, 0.039);
-
-const dome = mesh(
-  new T.CylinderGeometry(70, 70, 82, 96, 1, true),
-  new T.MeshBasicMaterial({ map: sky, color: 0xd4_ac_ad, side: T.BackSide, fog: false }),
-);
-
-sky.wrapS = T.MirroredRepeatWrapping;
-
-sky.repeat.set(-2, 1);
-
-sky.offset.x = 1.5;
-
-scene.background = new T.Color(0x22_35_46);
-
 const preview = previews(scene);
+const landscape = valley(scene, random);
+const floor = meadow(scene, random, mobile);
+const ambient = new T.HemisphereLight(0xd9_ee_ff, 0xf6_b1_85, 1.27);
+const key = new T.DirectionalLight(0xff_ef_c9, 2.73);
+const rim = new T.DirectionalLight(0xa1_c9_ff, 0.92);
 
-const floor = mesh(
-  new T.CircleGeometry(1, 160),
-  new T.MeshStandardMaterial({
-    map: stone,
-    bumpMap: stone,
-    bumpScale: 0.09,
-    roughness: 0.27,
-    metalness: 0.16,
-    color: 0xad_a1_bb,
-  }),
-);
+key.position.set(5, 8, -4);
 
-floor.rotation.x = -PI / 2;
+rim.position.set(-5, 3, 4);
 
-const lavaTime = { value: 0 };
-
-const lava = mesh(
-  new T.PlaneGeometry(105, 105),
-  new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: T.DoubleSide,
-    uniforms: { t: lavaTime },
-    vertexShader:
-      "varying vec2 p; void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: `varying vec2 p;uniform float t;
- float hash(vec2 p){return fract(sin(dot(p,vec2(31.4,93.7)))*4523.4);}
- float n(vec2 q){vec2 a=floor(q),b=fract(q);b=b*b*(3.-2.*b);return mix(mix(hash(a),hash(a+vec2(1,0)),b.x),mix(hash(a+vec2(0,1)),hash(a+1.),b.x),b.y);}
- void main(){vec2 q=p*1.8;float f=n(q+2.*n(q*.4+t*.24)+t*.16)+n(q*3.-t*.24)*.22;
- float h=pow(1.-abs(f-.58),10.);gl_FragColor=vec4(mix(vec3(.13,.025,.07)+vec3(.67,.065,.01)*f+vec3(.95,.53,.08)*h,vec3(.16,.31,.39),smoothstep(11.,24.,length(p))),1.-smoothstep(16.,35.,length(p)));}`,
-  }),
-);
-
-lava.renderOrder = -3;
-
-lava.rotation.x = -PI / 2;
-
-lava.position.y = -0.08;
-
-scene.add(new T.HemisphereLight(0xc6_ea_ff, 0xaf_43_50, 0.88));
-
-const key = new T.DirectionalLight(0xff_cc_a4, 2.75);
-
-key.position.set(5, 8, -6);
-
-scene.add(key);
+scene.add(key, rim, ambient);
 
 renderer.shadowMap.enabled = true;
 
@@ -169,16 +124,6 @@ Object.assign(key.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, n
 
 key.shadow.camera.updateProjectionMatrix();
 
-floor.receiveShadow = true;
-
-const reflect = polish(renderer, scene, cam, floor, lava);
-
-const rim = new T.DirectionalLight(0x98_c9_ff, 1.12);
-
-rim.position.set(-5, 3, 4);
-
-scene.add(rim);
-
 const ring = (c: number, y = 0.03, inner = 0.97) => {
   const a = mesh(new T.RingGeometry(inner, 1, 100), flat(c));
   a.rotation.x = -PI / 2;
@@ -186,12 +131,6 @@ const ring = (c: number, y = 0.03, inner = 0.97) => {
 
   return a;
 };
-
-const edge = ring(0xff_c4_79);
-
-edge.geometry.dispose();
-
-edge.geometry = new T.RingGeometry(0.994, 1, 160);
 
 const flareLight = new T.PointLight(0x91_e8_ff, 0, 8);
 
@@ -227,7 +166,7 @@ ctx.fillStyle = gradient;
 ctx.fillRect(0, 0, 128, 128);
 
 const tex = new T.CanvasTexture(canvas);
-const updateCover = monuments(scene, stone, tex);
+const updateCover = monuments(scene, tex);
 
 const glow = (c: number, size: number, parent: T.Object3D = scene) => {
   const a = new T.Sprite(
@@ -240,98 +179,22 @@ const glow = (c: number, size: number, parent: T.Object3D = scene) => {
   return a;
 };
 
-const rock = new T.MeshStandardMaterial({
-  map: stone,
-  color: 0x55_49_62,
-  flatShading: true,
-  fog: false,
-});
-
-rock.onBeforeCompile = (shader) => {
-  shader.fragmentShader = shader.fragmentShader.replace(
-    "#include <opaque_fragment>",
-    `
-  float sky=clamp(.45+.55*normal.y,0.,1.);
-  float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-  vec3 haze=mix(vec3(.021,.022,.055),vec3(.15,.13,.18),sky);
-  outgoingLight=mix(outgoingLight,haze,smoothstep(8.,65.,length(vViewPosition)));
-  outgoingLight+=edge*sky*vec3(.61,.27,.13);
-  #include <opaque_fragment>`,
-  );
-};
-
-const shards: [T.Mesh, number][] = [];
 const geo = new T.IcosahedronGeometry(1);
 
-const rubble = new T.IcosahedronGeometry(1, 1);
-const vertices = rubble.getAttribute("position");
-
-for (let i = 0; i < vertices.count; i += 1) {
-  const point = new vec().fromBufferAttribute(vertices, i);
-  point.multiplyScalar(0.84 + 0.31 * sin(point.x * 4 + point.z * 7 + point.y * 9));
-  vertices.setXYZ(i, point.x, point.y, point.z);
-}
-
-rubble.computeVertexNormals();
-
-for (let j = 0; j < 70; j += 1) {
-  const ang = j * 2.4;
-  const L = 32 + r() * 19;
-  const h = r() * 17;
-  const sz = 0.12 + r() ** 4 * 2.75;
-  const a = mesh(rubble, rock);
-  a.position.set(sin(ang) * L, h, cos(ang) * L);
-  a.scale.set(sz, sz * 2.1, sz);
-  a.rotation.set(r() * 2, r() * 3, r());
-  shards.push([a, h]);
-}
-
-for (let j = 0; j < 16; j += 1) {
-  const ang = ((j + 0.5) * PI) / 8;
-  const L = 24 + r() * 6;
-  const h = 3 + r() * 6;
-  const base = new T.Group();
-  base.rotation.z = (r() - 0.5) * 0.32;
-  base.position.set(sin(ang) * L, 0, cos(ang) * L);
-  scene.add(base);
-  base.rotation.y = ang;
-  const a = mesh(new T.CylinderGeometry(0.67, 2.3, h + 9, 10), rock, base);
-  a.position.y = (h - 9) / 2;
-
-  for (const y of [h - 1, h - 0.7, h]) {
-    mesh(new T.CylinderGeometry(1.07, 1.07, 0.09, 10), flat(0xae_86_55), base).position.y = y;
-  }
-
-  const finial = mesh(new T.OctahedronGeometry(0.46), flat(0xff_e7_ac), base);
-  finial.position.y = h + 1;
-  finial.scale.y = 1.8;
-
-  for (const side of [-1, 1]) {
-    const fin = mesh(new T.BoxGeometry(0.19, 5, 0.44), rock, base);
-    fin.position.set(side * 0.91, h - 1, 0);
-    fin.rotation.z = side * -0.14;
-  }
-
-  glow(0xff_ad_53, 3, base).position.y = h + 1;
-  const ornament = mesh(new T.TorusGeometry(0.53, 0.048, 5, 4), flat(0xc2_9e_68), base);
-  ornament.position.set(0, h - 1.94, -1.02);
-  const trim = mesh(new T.BoxGeometry(0.045, h + 1, 0.065), flat(0xbd_97_61), base);
-  trim.position.set(0, (h - 5) / 2, -1.2);
-  trim.rotation.x = 0.095;
-}
+const shellGeometry = new T.IcosahedronGeometry(1.28, 3);
 
 const units = palette.map((c, i) => {
   const actors = new Map<number, ReturnType<typeof fighter>>();
   let avatar: ReturnType<typeof fighter> | undefined;
 
   const prepare = (kit: number) => {
-    const hero = Math.floor(kit / 3);
+    const hero = heroIndex(kit);
     let actor = actors.get(hero);
 
     if (!actor) {
       actor = fighter(scene, c, glow, hero);
       actor.root.traverse((node) => {
-        if (node instanceof T.Mesh) {
+        if (node instanceof T.SkinnedMesh && node.material instanceof T.MeshStandardMaterial) {
           node.castShadow = true;
         }
       });
@@ -345,14 +208,38 @@ const units = palette.map((c, i) => {
     avatar = actor;
   };
 
+  const ward = { value: 0 };
+
   const bubble = mesh(
-    new T.IcosahedronGeometry(1.32, 1),
-    new T.MeshBasicMaterial({
-      color: 0x99_ea_ff,
-      wireframe: true,
+    shellGeometry,
+    new T.ShaderMaterial({
+      uniforms: { ward },
       transparent: true,
-      opacity: 0.44,
       depthWrite: false,
+      vertexShader: `
+        varying vec3 eye, direction;
+        void main() {
+          direction = normalMatrix * normal;
+          vec4 p = modelViewMatrix * vec4(position,1.);
+          eye = -p.xyz;
+          gl_Position = projectionMatrix * p;
+        }`,
+      fragmentShader: `
+        uniform float ward;
+        varying vec3 eye, direction;
+        void main() {
+          vec3 n = normalize(direction);
+          vec3 facet = normalize(cross(dFdx(eye),dFdy(eye)));
+          float facing = max(0.,dot(n,normalize(eye)));
+          float edge = 1.-smoothstep(.16,.29,facing);
+          float rim = 1.-smoothstep(.15,.65,facing);
+          float sweep = sin(facet.x*5.+facet.y*6.-ward*4.);
+          float shimmer = smoothstep(.66,.77,sweep);
+          float alpha = (.68*edge+.27*rim+.34*shimmer*rim)*smoothstep(0.,.16,ward);
+          vec3 pearl = mix(vec3(.04,.5,1.),vec3(.88,1.,1.),edge*.76+shimmer*.21);
+          gl_FragColor = vec4(pearl, min(alpha,.97));
+          #include <colorspace_fragment>
+        }`,
     }),
   );
 
@@ -362,7 +249,13 @@ const units = palette.map((c, i) => {
 
   const shadow = mesh(
     new T.PlaneGeometry(2.6, 1.6),
-    new T.MeshBasicMaterial({ map: tex, color: 0, transparent: true, depthWrite: false }),
+    new T.MeshBasicMaterial({
+      map: tex,
+      color: 0x1a_1e_35,
+      transparent: true,
+      opacity: 0.7,
+      depthWrite: false,
+    }),
   );
 
   shadow.rotation.x = -PI / 2;
@@ -373,8 +266,8 @@ const units = palette.map((c, i) => {
 
   return {
     prepare,
-    play(k: string, time: number) {
-      avatar?.play(k, time);
+    play(k: string, time: number, tint?: number) {
+      avatar?.play(k, time, tint);
     },
     draw(
       a: Fighter | undefined,
@@ -401,14 +294,15 @@ const units = palette.map((c, i) => {
         return;
       }
 
-      bubble.position.set(a.x, 1.08 + jumpHeight(a.air), a.z);
-      bubble.rotation.y = t * 2;
+      bubble.position.set(a.x, 1.08 + jumpHeight(a.air, a.airStart), a.z);
+      ward.value = a.ward;
+      bubble.rotation.y = t * 0.85;
       avatar.draw(a, dt, t);
       base.position.set(a.x, 0.025, a.z);
       base.scale.setScalar(0.67);
       shadow.position.set(a.x, 0.018, a.z);
 
-      const p = new vec(a.x, 2.19 + jumpHeight(a.air), a.z).project(cam);
+      const p = new vec(a.x, 2.19 + jumpHeight(a.air, a.airStart), a.z).project(cam);
       tag.hidden =
         follow === i ||
         obstruction(viewer, a, health) >= 0 ||
@@ -469,11 +363,11 @@ const sparks = (x: number, y: number, z: number, c: number, count: number, v = 1
   }
 };
 
-const showSeal = (x: number, z: number, c: number, k: string) => {
+const showSeal = (x: number, z: number, c: number) => {
   const seal = new T.Group();
   scene.add(seal);
-  seal.position.set(x, 1.18, z);
-  seal.lookAt(cam.position);
+  seal.position.set(x, 0.074, z);
+  seal.rotation.x = -PI / 2;
 
   const bands: T.Material[] = [];
 
@@ -487,8 +381,8 @@ const showSeal = (x: number, z: number, c: number, k: string) => {
     band.material.depthWrite = false;
   }
 
-  effect(seal, k === "flare" ? 0.32 : 0.6, (t) => {
-    seal.scale.setScalar((k === "flare" ? 0.86 : 1.6) * Math.sqrt(t));
+  effect(seal, 0.6, (t) => {
+    seal.scale.setScalar(1.6 * Math.sqrt(t));
     seal.rotation.z = t * 1.2;
 
     for (const material of bands) {
@@ -554,7 +448,7 @@ const dashWake = (x: number, z: number, i: number, c: number) => {
       const dx = a.x - x;
       const dz = a.z - z;
       const distance = Math.hypot(dx, dz);
-      wake.position.set(a.x, 1 + jumpHeight(a.air), a.z);
+      wake.position.set(a.x, 1 + jumpHeight(a.air, a.airStart), a.z);
       wake.rotation.y = Math.atan2(dx, dz);
       plume.extent.value = Math.min(distance, 6);
       tracking = a.dash > 0;
@@ -567,8 +461,12 @@ const dashWake = (x: number, z: number, i: number, c: number) => {
 let shake = 0;
 
 let eclipse = 0;
-const skyDay = new T.Color(0xd4_ac_ad);
-const skyNight = new T.Color(0x47_45_61);
+const sun = new T.Color(0xff_ef_c9);
+const moon = new T.Color(0x85_b3_ff);
+const daylight = new T.Color(0xd9_ee_ff);
+const twilight = new T.Color(0x67_8d_e0);
+const soil = new T.Color(0xf6_b1_85);
+const dusk = new T.Color(0x75_7c_bf);
 
 const illuminate = (e: Game["events"][number], me: number, c: number) => {
   const { x, z, k, i } = e;
@@ -611,17 +509,134 @@ const pose = (e: Game["events"][number], c: number, caster: Fighter) => {
 
   if (k !== "strike" && k !== "ko" && k !== "return") {
     const castTime = k === "flare" ? 0.44 : 0.82;
-    at(units, i).play(k, k === "hit" ? 0.24 : castTime);
+    at(units, i).play(
+      k === "dash" && caster.ward > 0 ? "ward" : k,
+      k === "hit" ? 0.24 : castTime,
+      c,
+    );
   }
 
-  if (k === "return" || k === "flare" || k === "nova") {
-    showSeal(x, z, c, k);
+  if (k === "return" || k === "nova") {
+    showSeal(x, z, c);
   }
 };
 
-const terrainEffect = ({ x, z, k }: Game["events"][number]) => {
+const damageLabels = new Map<number, T.CanvasTexture>();
+
+const damageLabel = (value: number) => {
+  const existing = damageLabels.get(value);
+
+  if (existing) {
+    return existing;
+  }
+
+  const paper = document.createElement("canvas");
+  paper.width = 156;
+  paper.height = 96;
+  const ink = paper.getContext("2d");
+
+  if (!ink) {
+    throw new Error("Unable to paint damage labels");
+  }
+
+  ink.font = "italic bold 72px Georgia, serif";
+  ink.lineJoin = "round";
+  ink.textAlign = "center";
+  ink.strokeStyle = "#22152b";
+  ink.lineWidth = 10;
+  ink.strokeText(String(value), 76, 72);
+  ink.fillStyle = "#ffffff";
+  ink.fillText(String(value), 76, 72);
+  const map = new T.CanvasTexture(paper);
+  map.colorSpace = T.SRGBColorSpace;
+  damageLabels.set(value, map);
+
+  return map;
+};
+
+const scoreHit = ({ x, z, i, damage, owner }: Game["events"][number], me: number) => {
+  if (damage === undefined || damage <= 0 || (owner !== me && i !== me)) {
+    return;
+  }
+
+  const label = new T.Sprite(
+    new T.SpriteMaterial({
+      map: damageLabel(Math.ceil(damage)),
+      color: i === me ? 0xff_88_6b : 0xff_df_75,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+
+  scene.add(label);
+  label.position.set(x, 1.64, z);
+  label.center.x = label.position.clone().project(cam).x > 0 ? 1.12 : -0.12;
+  const scale = Math.min(1.3, 0.056 * label.position.distanceTo(cam.position));
+  const drift = (r() - 0.5) * 1.24;
+  effect(label, 0.69, (u) => {
+    const size = scale * (1 + 0.29 * sin(Math.min(1, u * 3.5) * PI));
+    label.scale.set(size * 1.62, size, 1);
+    label.position.y = 1.64 + 4.24 * u - 2.96 * u * u;
+    label.position.x = x + u * drift;
+    label.material.opacity = 1 - T.MathUtils.smoothstep(u, 0.56, 1);
+  });
+};
+
+const blink = ({ x, z, k, i }: Game["events"][number], a: Fighter) => {
+  const tint = spellsFor(a.kit)[1].color;
+  const entering = k === "blinkIn";
+  const y = 1.03 + jumpHeight(a.air, a.airStart);
+
+  if (entering) {
+    at(units, i).play("blink", 0.3, tint);
+  }
+
+  const gate = new T.Group();
+  scene.add(gate);
+  gate.position.set(x, y, z);
+  gate.lookAt(cam.position);
+  const shell = mesh(new T.RingGeometry(0.93, 1, 6), flat(tint), gate);
+  const light = mesh(new T.RingGeometry(0.94, 0.97, 6), flat(0xff_fc_d8), gate);
+  light.position.z = 0.012;
+  const center = glow(tint, 2.6, gate);
+  effect(gate, 0.31, (u) => {
+    const span = entering ? 1 - u * u : (1 - u) ** 2;
+    gate.scale.set(span * 0.94, 1.07 * span + 0.32, 1);
+    shell.rotation.z = span * 0.66;
+    light.rotation.z = shell.rotation.z;
+    center.material.opacity = span;
+  });
+  sparks(x, y, z, tint, 14, 0.81);
+};
+
+const terrainEffect = (e: Game["events"][number], a: Fighter) => {
+  const { x, z, k } = e;
+
+  if (k === "blink" || k === "blinkIn") {
+    blink(e, a);
+
+    return true;
+  }
+
+  if (k === "doubleJump") {
+    const lift = Math.max(0.22, a.airStart);
+    const gust = ring(0xa9_fc_ff, lift, 0.94);
+    gust.position.set(x, lift, z);
+    gust.material.transparent = true;
+    effect(gust, 0.35, (u) => {
+      gust.scale.setScalar(0.32 + 0.95 * Math.sqrt(u));
+      gust.position.y = lift - u * 0.31;
+      gust.material.opacity = 1 - u;
+    });
+    sparks(x, lift, z, 0xdd_f8_ff, 10, 0.62);
+
+    return true;
+  }
+
   if (k === "jump" || k === "escape") {
-    showWaves(x, z, k === "jump" ? 0x98_ff_ef : 0xff_dc_7b, "dash", false);
+    showWaves(x, z, k === "jump" ? 0xe5_f8_ff : 0xff_dc_7b, k, true);
+    sparks(x, 0.18, z, 0xff_ed_b7, 7, 0.58);
 
     return true;
   }
@@ -708,7 +723,7 @@ const waveImpact = (e: Game["events"][number], c: number, kind: string, big: boo
 const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
   const { x, z, k, i } = e;
 
-  if (terrainEffect(e)) {
+  if (terrainEffect(e, caster)) {
     return;
   }
 
@@ -719,6 +734,7 @@ const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
   const big = k === "strike" || k === "nova";
 
   pose(e, c, caster);
+  scoreHit(e, me);
 
   if ((hit || big) && i === me) {
     shake = 0.11;
@@ -731,7 +747,10 @@ const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
     a.material.opacity = (i === me ? 0.29 : 0.16) * (1 - t);
   });
 
-  if (big || cue?.kind === "ward") {
+  if (cue?.kind === "ward") {
+    showWaves(x, z, c, "ward", true);
+    sparks(x, 0.28, z, c, 9, 0.73);
+  } else if (big) {
     waveImpact(e, c, cue?.kind ?? k, big);
   } else {
     if (hit) {
@@ -892,9 +911,9 @@ const dissipate = (o: T.Group, opacity: { value: number }, c: number) => {
   });
 };
 
-const makeSpell = (q: Spell, kit: number) => {
+const makeSpell = (q: Spell, caster: Fighter) => {
   const o = new T.Group();
-  const spells = spellsFor(kit);
+  const spells = spellsFor(caster.kit);
 
   const c =
     ("vx" in q ? spells[0].color : spells.find((v) => v.radius === q.radius)?.color) ??
@@ -903,6 +922,7 @@ const makeSpell = (q: Spell, kit: number) => {
   scene.add(o);
 
   if ("vx" in q) {
+    const altitude = jumpHeight(caster.air, caster.airStart);
     const style = q.kind ?? "flare";
     const lance = style === "lance";
     const wind = style === "gale";
@@ -951,7 +971,9 @@ const makeSpell = (q: Spell, kit: number) => {
         }
 
         core.rotation.z = t * 9;
-        o.position.set(shot.x, 1.12, shot.z);
+        const descent = altitude * (1 - T.MathUtils.smoothstep(1.65 - shot.life, 0, 0.122));
+        o.position.set(shot.x, 1.12 + descent, shot.z);
+        pool.position.y = -1.094 - descent;
         o.rotation.y = Math.atan2(shot.vx, shot.vz);
         tailFlow.age.value = t;
         tailFlow.extent.value = Math.min(
@@ -960,7 +982,7 @@ const makeSpell = (q: Spell, kit: number) => {
         );
 
         if (r() < 0.45) {
-          sparks(shot.x, 1, shot.z, c, 1, 0.22);
+          sparks(shot.x, 1 + descent, shot.z, c, 1, 0.22);
         }
       },
     };
@@ -1014,7 +1036,7 @@ const showSpells = (s: Game, t: number) => {
         remove(spell.o);
       }
 
-      spell = makeSpell(q, at(s.p, q.i).kit);
+      spell = makeSpell(q, at(s.p, q.i));
       objects.set(q.id, spell);
     }
 
@@ -1043,29 +1065,44 @@ const updateCamera = (
   const { yaw, range, focus } = camera;
   const X = sin(yaw);
   const Z = -cos(yaw);
-  const back = (cam.aspect < 1 ? 6.1 : 4.26) + jumpHeight(a.air) * 0.41;
-
-  const offset =
-    Math.min(1.19, cam.aspect * 0.79) + jumpHeight(a.air) * (cam.aspect < 1 ? 0.39 : 0.14);
-
-  const height = 2.62 + jumpHeight(a.air) * 0.32 + Math.max(0, 8 - range) * 0.41;
-  cam.position.set(a.x - X * back - Z * offset, height + shake * r(), a.z - Z * back + X * offset);
-  cam.lookAt(a.x + X * range, 1.12, a.z + Z * range);
-  const fov = focus ? 49 : 62;
+  const fov = focus ? 47 : 60;
 
   if (Math.abs(cam.fov - fov) > 0.05) {
     cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 16));
     cam.updateProjectionMatrix();
   }
 
+  const altitude = jumpHeight(a.air, a.airStart);
+  const portrait = cam.aspect < 1;
+
+  const back =
+    (portrait ? 6.15 : 5.31) +
+    altitude * 0.38 +
+    (60 - cam.fov) * 0.138 +
+    Math.max(0, range - 13) * 0.048;
+
+  const offset =
+    Math.min(1.05, cam.aspect * 0.68) + altitude * 0.11 + Math.max(0, 8 - range) * 0.11;
+
+  const height =
+    3.11 + altitude * (0.71 - Math.max(0, range - 13) * 0.014) + Math.max(0, 8 - range) * 0.43;
+
+  cam.position.set(a.x - X * back - Z * offset, height + shake * r(), a.z - Z * back + X * offset);
+  cam.lookAt(a.x + X * range, 1.12, a.z + Z * range);
   flareLight.intensity *= Math.exp(-dt * 5.4);
   eclipse *= Math.exp(-dt * 3.15);
-  dome.material.color.copy(skyDay).lerp(skyNight, eclipse);
-  key.intensity = 2.75 - 1.45 * eclipse;
-  floor.material.color.setHex(0xad_a1_bb).multiplyScalar(1 - 0.48 * eclipse);
+  const night = s.round % 2 === 0 ? 1 : 0;
+  const shade = night + (1 - night) * eclipse * 0.53;
+  key.color.lerpColors(sun, moon, shade);
+  key.intensity = (2.73 - 0.74 * night) * (1 - 0.48 * eclipse);
+  ambient.color.lerpColors(daylight, twilight, shade);
+  ambient.groundColor.lerpColors(soil, dusk, shade);
+  rim.intensity = 0.91 - 0.37 * shade;
+  const overflow = Math.max(16.6, Math.hypot(a.x, a.z) + 2);
+  landscape(cam, t, shade, overflow);
+  floor(t, s.r, eclipse, overflow);
   preview(a, camera, t, player.h > 0 && (s.phase === "fight" || s.phase === "ready"), s.coverHp);
   shake *= Math.exp(-dt * 12);
-  dome.position.set(cam.position.x, 1, cam.position.z);
   cam.updateMatrixWorld();
 };
 
@@ -1084,14 +1121,6 @@ export const draw = (
   updateCamera(s, player, a, t, dt, look);
   updateCover(s.coverHp, cam, a);
   bounds = panels.flatMap((panel) => (panel ? [panel.getBoundingClientRect()] : []));
-  edge.scale.setScalar(s.r);
-  floor.scale.setScalar(s.r);
-  lavaTime.value = t;
-
-  for (const [i, [o, h]] of shards.entries()) {
-    o.position.y = h + sin(t + i) * 0.42;
-    o.rotation.y += dt * 0.14;
-  }
 
   for (const [i, aura] of s.p.entries()) {
     at(units, i).prepare(aura.kit);
@@ -1138,7 +1167,6 @@ export const draw = (
 
   dust.rotation.y = t * 0.04;
   dust.position.y = 0.6 * sin(t * 0.83);
-  reflect();
   renderer.render(scene, cam);
 };
 
@@ -1155,7 +1183,7 @@ studio.background = new T.Color(0x07_0e_1c);
 
 const stage = mesh(
   new T.CylinderGeometry(1.23, 1.28, 0.07, 72),
-  new T.MeshStandardMaterial({ map: stone, color: 0x5b_6c_91 }),
+  new T.MeshStandardMaterial({ color: 0x5b_6c_91 }),
   studio,
 );
 

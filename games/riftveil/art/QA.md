@@ -2,9 +2,11 @@
 
 ## Automated combat
 
-The suite includes 39 simulation tests and 26 motion and roster tests. They cover the 18 fighter kits and their different cooldowns and effects. The simulation tests cover manual aim, grazing hits, projectile impact order, misses, stationary dash, ground targeting and spectator handoff. They cover simultaneous dash priority, reflection, knockback and recovery, round and match progression, draw replay, eight independent seats, multi-target Nova, all possible winners, bot leading and upgrade persistence. A reviewer also ran a 17-round progression and verified bystander interception.
+The suite includes 49 simulation tests and 29 motion and roster tests. They cover the 36 ordered fighter kits and their different cooldowns and effects. The simulation tests cover manual aim, grazing hits, projectile impact order, misses, stationary dash, ground targeting and spectator handoff. They cover simultaneous dash priority, reflection, knockback and recovery, round and match progression, draw replay, eight independent seats, multi-target Nova, all possible winners, bot leading and upgrade persistence. A reviewer also ran a 17-round progression and verified bystander interception.
 
 ## Fighter motion
+
+Animation Lab covers 100 actions across the roster, including double jumps and the two Blink and Ward users. Release tests check the reach of the hand on all six rigs and during running and strafing.
 
 The knee speed test samples forward, diagonal, lateral and backward movement plus jumps at 120 Hz. It keeps both knees below 1,440 degrees per second. Each fighter tests both wrists and all 30 finger joints during running, casting and recovery. In a sampled running stride, the tests measure edges near the knees against the bind mesh, check for stray triangles and flag excessive stretching. The roster must stay below 4 MiB with no more than 30,000 triangles per fighter.
 
@@ -12,9 +14,9 @@ A separate check sampled 70 frames per fighter during running, lateral movement 
 
 ## Cover and mobility
 
-Regression tests check permanent cover, three-hit crystals, aimed strikes behind cover, dash prediction through debris, airborne dodges, landing vulnerability and bot reactions. They also check short analog inputs and guest escape taps when a press and release arrive together. A held key cannot spend the reserve charge until the player releases and presses again.
+Regression tests check air boosts, Blink across cover, delayed and fractional acknowledgements from the host, permanent cover, three-hit crystals, aimed strikes behind cover, dash prediction through debris, airborne dodges, landing vulnerability and bot reactions. They also check short analog inputs and guest escape taps when a press and release arrive together. A held key cannot spend the reserve charge until the player releases and presses again.
 
-Chromium checks exercised Space and Shift in practice and touch buttons in portrait and landscape emulation. Controlled combat frames showed the view behind a pillar, jump phases, crystal damage, shattering and the escape prompt.
+Chromium checks exercised a double jump and Blink with touch input, swapped Ward onto Q and verified a rank increase in the next round. The upgrade panel fit 360 × 780, 390 × 844 and 844 × 390 viewports. Additional checks exercised Space and Shift in practice and touch buttons in portrait and landscape emulation. Controlled combat frames showed the view behind a pillar, jump phases, crystal damage, shattering and the escape prompt.
 
 ## Manual aim and selection
 
