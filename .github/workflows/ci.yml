@@ -20,11 +20,11 @@ jobs:
       TURBO_CACHE_MAX_SIZE: 500MB
       TURBO_TELEMETRY_DISABLED: 1
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/setup@v2.1.0
+      - uses: pnpm/setup@v3.2.0
         id: pnpm
         with:
           cache: true
@@ -73,11 +73,11 @@ jobs:
     env:
       TURBO_TELEMETRY_DISABLED: 1
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
-      - uses: pnpm/setup@v2.1.0
+      - uses: pnpm/setup@v3.2.0
         with:
           cache: true
 
@@ -98,7 +98,7 @@ jobs:
   lockfile:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.1.0
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 

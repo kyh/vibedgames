@@ -21,7 +21,7 @@
     "@types/node": "catalog:",
     "cf": "catalog:",
     "esbuild": "^0.28.2",
-    "miniflare": "5.20261216.0",
+    "miniflare": "5.20261217.1",
     "typescript": "catalog:",
     "vibedgames": "workspace:*",
     "wrangler": "catalog:"
