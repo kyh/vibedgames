@@ -8,7 +8,7 @@ import type { Mist } from "./mist.ts";
 import { FIELD, painted } from "./paint.ts";
 import { OTHERS, TOYS, boulder, bunting, link, stone } from "./toys.ts";
 import { hides } from "./hides.ts";
-import type { Body } from "./hides.ts";
+import type { Body, Sees } from "./hides.ts";
 
 const QUARTER = Math.PI / 2;
 const ROOM = 440;
@@ -270,6 +270,14 @@ export class Forts {
     }
   }
 
+  private static dress(p: Piece, part: number, fooled: boolean) {
+    const guise = fooled && p.kind === "hollow" ? "bale" : p.kind;
+    const wear = wearOf(guise, part);
+    const other = wear === 0 && OTHERS.has(guise) && [0, 2, 5].includes((p.x * 3 + p.y * 5) % 7);
+
+    return { looks: `${guise}${wear}${other ? "b" : ""}`, wear };
+  }
+
   private yawOf(p: Piece) {
     if (p.kind === "barn" || p.kind === "chime") {
       return 0;
@@ -290,7 +298,7 @@ export class Forts {
     world: World,
     mist: Mist,
     now: number,
-    camera: THREE.Camera,
+    { camera, sees }: { camera: THREE.Camera; sees: Sees },
     fooled: boolean,
     clear: (x: number, y: number, z: number) => number,
   ) {
@@ -307,11 +315,7 @@ export class Forts {
       }
 
       const part = Math.min(1, p.hp / PIECES[p.kind].hp);
-      const guise = fooled && p.kind === "hollow" ? "bale" : p.kind;
-
-      const wear = wearOf(guise, part);
-      const other = wear === 0 && OTHERS.has(guise) && (p.x * 3 + p.y * 5) % 7 < 3;
-      const looks = `${guise}${wear}${other ? "b" : ""}`;
+      const { looks, wear } = Forts.dress(p, part, fooled);
       const mesh = this.meshes.get(looks);
       const n = counts.get(looks) ?? 0;
 
@@ -328,6 +332,11 @@ export class Forts {
 
       look.wear = wear;
       this.crouch(p, look, camera, dt);
+
+      if (!sees(p.x + 1, p.y + 1, 1.6)) {
+        continue;
+      }
+
       this.stamp(mesh, n, p, look, now);
       counts.set(looks, n + 1);
 
@@ -346,7 +355,7 @@ export class Forts {
     }
 
     this.barsOver(hurt, camera, clear);
-    this.stringUp(world, now);
+    this.stringUp(world, sees, now);
     this.placeStones(world, mist);
 
     for (const id of this.looks.keys()) {
@@ -384,7 +393,7 @@ export class Forts {
     );
   }
 
-  private stringUp(world: World, now: number) {
+  private stringUp(world: World, sees: Sees, now: number) {
     const corner = new Map<number, Piece>();
 
     for (const p of world.pieces.values()) {
@@ -412,10 +421,10 @@ export class Forts {
 
     this.lines.count = n;
     this.lines.instanceMatrix.needsUpdate = true;
-    this.join(corner, now);
+    this.join(corner, sees, now);
   }
 
-  private join(corner: Map<number, Piece>, now: number) {
+  private join(corner: Map<number, Piece>, sees: Sees, now: number) {
     const counts = new Map<string, number>();
 
     for (const p of corner.values()) {
@@ -432,7 +441,7 @@ export class Forts {
         const n = counts.get(fill) ?? 0;
         const ready = next ? Math.min(this.ageOf(p, now), this.ageOf(next, now)) - 0.3 : -1;
 
-        if (mesh && next && ready > 0 && n < LINKS) {
+        if (mesh && next && ready > 0 && n < LINKS && sees(p.x + 1, p.y + 1, 1.6)) {
           const own = Math.sin(p.id * 3.7 + dx);
           const pop = Math.min(1, ready * 5);
           this.at.set(p.x + 1 + dx / 2, 0, p.y + 1 + dy / 2);

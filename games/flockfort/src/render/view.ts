@@ -196,7 +196,7 @@ export class View {
           a: 0,
           f: Math.PI / 2,
           x: MID + off * gap,
-          y: MID + (front ? 0.7 : -2.7) + (i % 2) * (front ? 0.9 : 0.4),
+          y: MID + (front ? 0.1 : -2.9) + (i % 2) * (front ? 0.75 : 0.4),
         });
 
         const actor = this.actors.get(u.id);
@@ -284,7 +284,7 @@ export class View {
     const view = {
       eye: this.stage.camera.position,
       look: this.stage.aim,
-      reach: world === this.dayOnly || this.curtained ? 46 : 27,
+      sees: this.stage.frame(),
     };
 
     painted.uClock.value = now % 1000;
@@ -306,7 +306,8 @@ export class View {
       }
     }
 
-    this.forts.update(world, this.mist, now, this.stage.camera, team === "wolf", (x, y, z) =>
+    const lens = { camera: this.stage.camera, sees: view.sees };
+    this.forts.update(world, this.mist, now, lens, team === "wolf", (x, y, z) =>
       this.fx.clear(x, y, z),
     );
 
@@ -957,77 +958,73 @@ export class View {
   private stackTags(dt: number) {
     const { camera, small } = this.stage;
     const size = TAG * small;
-    const ease = 1 - Math.exp(-dt * 7);
-    const placed: { x: number; y: number; w: number }[] = [];
-
+    const across = (camera.projectionMatrix.elements[0] ?? 1) / DISTANCE;
+    const upward = (camera.projectionMatrix.elements[5] ?? 1) / DISTANCE;
     const seen = [...this.actors.values()].filter((a) => a.root.visible);
 
-    const heads = seen.map((a) => {
+    const clip = (a: Actor, y: number) => {
       const { x, z } = a.root.position;
-      this.spot.set(x, a.team === "wolf" ? 1.7 : 1.15, z).project(camera);
+      this.spot.set(x, y, z).project(camera);
 
-      return { a, foe: a.foe, team: a.team, x: this.spot.x, y: this.spot.y };
-    });
+      return { x: this.spot.x, y: this.spot.y };
+    };
 
-    const bodies = seen.flatMap((a) => {
-      const { x, z } = a.root.position;
-
-      return [0.1, 0.65].map((y) => {
-        this.spot.set(x, y, z).project(camera);
-
-        return { a, x: this.spot.x, y: this.spot.y };
-      });
-    });
+    const heads = seen.map((a) => ({
+      a,
+      foe: a.foe,
+      team: a.team,
+      ...clip(a, a.team === "wolf" ? 1.7 : 1.15),
+    }));
 
     this.hud.avoid(heads.filter((h) => h.a.own || h.foe || h.y > 0.6));
 
-    const tags = seen
-      .filter((a) => a.tag.visible)
-      .toSorted((one, two) => two.root.position.z - one.root.position.z);
+    const bodies = heads.map(({ a, x, y }) => ({
+      a,
+      foot: clip(a, 0.1).y,
+      top: y + 0.35 * upward,
+      wide: (a.team === "wolf" ? 0.95 : 0.7) * across,
+      x,
+    }));
 
-    for (const a of tags) {
+    const placed: { x: number; y: number; half: number }[] = [];
+
+    const rank = (a: Actor) => {
+      const { x, z } = a.root.position;
+
+      return a.own ? -1 : Math.hypot(x - this.focus.x, z - this.focus.y);
+    };
+
+    for (const a of seen.filter((b) => b.tag.visible).toSorted((b, c) => rank(b) - rank(c))) {
       a.tag.scale.set(size * 4, size, 1);
       a.tag.position.y -= this.curtained ? 0.7 : 0;
-      this.spot.copy(a.root.position);
-      this.spot.y += a.tag.position.y;
-      this.spot.applyMatrix4(camera.matrixWorldInverse);
-      const w = a.tagWide * size * 4;
-      let up = 0;
-
-      for (const p of placed) {
-        const near = Math.abs(p.x - this.spot.x) < (p.w + w) / 2;
-
-        if (near && Math.abs(p.y - (this.spot.y + up)) < size * 0.8) {
-          up = p.y + size * 0.8 - this.spot.y;
-        }
-      }
-
-      a.tagLift += (up - a.tagLift) * ease;
-      a.tag.center.set(0.5, 0.5 - a.tagLift / size);
-      this.spot.copy(a.root.position);
-      this.spot.y += a.tag.position.y;
-      this.spot.project(camera);
-      const { x: tx, y: ty } = this.spot;
-      const across = (camera.projectionMatrix.elements[0] ?? 1) / DISTANCE;
-      const half = (w / 2) * across;
-
-      const under =
-        Math.abs(ty) > 0.94 || [-half, 0, half].some((dx) => this.hud.covers(tx + dx, ty));
-
-      const over = [...heads, ...bodies].some(
-        (h) =>
-          h.a !== a && Math.abs(h.x - tx) < 0.045 + (w / 2) * across && Math.abs(h.y - ty) < 0.075,
-      );
 
       if (this.curtained) {
-        a.quiet = a.own || a === this.star ? 0 : 1;
-        a.tag.material.opacity = 1 - a.quiet;
+        a.tag.material.opacity = a.own || a === this.star ? 1 : 0;
         continue;
       }
 
-      a.quiet += ((under || (over && !a.own) ? 1 : 0) - a.quiet) * (1 - Math.exp(-dt * 26));
+      const { x, y } = clip(a, a.root.position.y + a.tag.position.y);
+      const half = a.tagWide * size * 2 * across;
+      const tall = size * 0.36 * upward;
+
+      const under = Math.abs(y) > 0.94 || [-half, 0, half].some((dx) => this.hud.covers(x + dx, y));
+
+      const over = bodies.some(
+        (b) =>
+          b.a !== a && Math.abs(b.x - x) < b.wide + half && y - tall < b.top && y + tall > b.foot,
+      );
+
+      const clash = placed.some(
+        (p) => Math.abs(p.x - x) < p.half + half && Math.abs(p.y - y) < tall * 2.2,
+      );
+
+      const hush = under || over || clash;
+      a.quiet += ((hush ? 1 : 0) - a.quiet) * (1 - Math.exp(-dt * 26));
       a.tag.material.opacity = (1 - a.quiet) * (a.faded ? 0.5 : 1);
-      placed.push({ w, x: this.spot.x, y: this.spot.y + up });
+
+      if (!hush) {
+        placed.push({ half, x, y });
+      }
     }
   }
 

@@ -225,9 +225,7 @@ input {
   font-size: 18px;
   background: var(--cream);
   box-shadow: 0 0 0 2.5px var(--ink);
-  transition:
-    opacity 0.35s,
-    transform 0.35s;
+  transition: opacity 0.08s;
 }
 .line.mine {
   background: var(--gold);
@@ -239,7 +237,6 @@ input {
 }
 .line.gone {
   opacity: 0;
-  transform: translateX(16px);
 }
 
 .bottom {

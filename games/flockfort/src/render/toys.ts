@@ -1,6 +1,7 @@
-import type * as THREE from "three";
+import * as THREE from "three";
 
 import type { PieceKind } from "../shared/constants.ts";
+import { seeded } from "../shared/random.ts";
 import { PAINT as P } from "./palette.ts";
 import { moss, skirt } from "./foliage.ts";
 import { ball, block, cone, crag, drum, hewn, part, ring, weld } from "./shapes.ts";
@@ -35,7 +36,61 @@ const hayBlock = (x: number, z: number, y: number, tall: number, seed: number) =
   ...[-0.46, 0.46].map((d) =>
     part(block(1.03, tall + 0.05, 0.1, 0.05), STRAP, { at: [x, y + tall / 2, z + d], wash: 0.5 }),
   ),
+  ...strewn(x, z, y, tall, seed),
 ];
+
+const strewn = (x: number, z: number, y: number, tall: number, seed: number) => {
+  const rng = seeded(seed * 31 + 7);
+  const tone = () => [P.hayLight, P.hayLight, P.hayDark, "#f7d98a"][Math.floor(rng() * 4)] ?? P.hay;
+
+  const lying = Array.from({ length: 22 }, () => {
+    const long = 0.26 + rng() * 0.3;
+
+    return part(new THREE.CircleGeometry(long / 2, 4), tone(), {
+      at: [x + (rng() - 0.5) * 0.66, y + tall + 0.02, z + (rng() - 0.5) * 1.5],
+      scale: [0.13, 1, 1],
+      turn: [-HALF, 0, (rng() - 0.5) * 0.9],
+      wash: 0,
+      wobble: 0.035,
+    });
+  });
+
+  const facing = [-1, 1].flatMap((end) =>
+    Array.from({ length: 9 }, () =>
+      part(new THREE.CircleGeometry(0.1 + rng() * 0.1, 4), tone(), {
+        at: [x + (rng() - 0.5) * 0.7, y + tall * (0.2 + rng() * 0.6), z + end * 0.985],
+        scale: [1, 0.2, 1],
+        turn: [0, end > 0 ? 0 : Math.PI, (rng() - 0.5) * 1.1],
+        wash: 0,
+        wobble: 0.035,
+      }),
+    ),
+  );
+
+  const along = [-1, 1].flatMap((side) =>
+    Array.from({ length: 12 }, () =>
+      part(new THREE.CircleGeometry(0.13 + rng() * 0.12, 4), tone(), {
+        at: [x + side * 0.505, y + tall * (0.2 + rng() * 0.6), z + (rng() - 0.5) * 1.5],
+        scale: [1, 0.17, 1],
+        turn: [0, side * HALF, (rng() - 0.5) * 0.8],
+        wash: 0,
+        wobble: 0.035,
+      }),
+    ),
+  );
+
+  const ends = [-1, 1].flatMap((end) =>
+    Array.from({ length: 6 }, (_, i) =>
+      part(cone(0.03, 0.24 + rng() * 0.14, 3), tone(), {
+        at: [x + (i - 2.5) * 0.15, y + tall * (0.8 + rng() * 0.14), z + end * 0.98],
+        turn: [end * (0.7 + rng() * 0.7), 0, (rng() - 0.5) * 1.2],
+        wash: 0,
+      }),
+    ),
+  );
+
+  return [...lying, ...facing, ...along, ...ends];
+};
 
 const turned = (parts: Parts, by: number) => parts.map((g) => g.rotateY(by));
 

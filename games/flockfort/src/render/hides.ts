@@ -7,6 +7,9 @@ export interface Body {
   wide: number;
 }
 
+/** Whether something `r` wide standing on the ground is in the picture. */
+export type Sees = (x: number, z: number, r: number) => boolean;
+
 /** Whether something `wide` and `tall` at a spot stands between the eye and a body. */
 export const hides = (
   at: { x: number; z: number; wide: number; tall: number },

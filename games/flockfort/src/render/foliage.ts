@@ -195,6 +195,19 @@ const crown = (lumps: Lump[], hue: number, leaves: number, size: number, seed: n
   return canopy.done();
 };
 
+/** How many corners of a tree come before its loose leaves. */
+export const solidOf = (g: THREE.BufferGeometry) => {
+  const color = g.getAttribute("color");
+
+  for (let i = 0; i < color.count; i += 1) {
+    if (color.getX(i) >= LEAF_MARK && color.getY(i) === 1) {
+      return i;
+    }
+  }
+
+  return color.count;
+};
+
 const TIERS = [
   { foot: 0.62, r: 0.98, top: 1.75 },
   { foot: 1.3, r: 0.8, top: 2.4 },
@@ -435,15 +448,31 @@ export const flowers = (petal: string, heart: string, seed: number) => {
   return weld(parts);
 };
 
-/** Moss hanging over the shoulder of a stone. */
-export const moss = (r: number, x: number, y: number, z: number) => [
-  part(ball(r, 12), P.moss, { at: [x, y, z], scale: [1.1, 0.4, 0.95], wobble: 0.05 }),
-  part(ball(r * 0.62, 10), P.moss, { at: [x - r * 0.55, y - r * 0.22, z + r * 0.5], wobble: 0.04 }),
-  part(ball(r * 0.5, 10), P.crown, {
-    at: [x + r * 0.35, y + r * 0.1, z + r * 0.3],
-    scale: [1.2, 0.5, 1],
-  }),
-];
+/** Moss hanging over the shoulder of a stone, its edge broken into small leaves. */
+export const moss = (r: number, x: number, y: number, z: number) => {
+  const rng = seeded(Math.round((r + x + y + z) * 100) + 900);
+
+  const fringe = Array.from({ length: 22 }, (_, i) => {
+    const a = i * 2.39996;
+    const out = r * (i < 14 ? 1.02 : 0.58) * (0.9 + rng() * 0.2);
+
+    return part(new THREE.CircleGeometry(r * (0.24 + rng() * 0.12), 5), i % 3 ? P.moss : P.crown, {
+      at: [
+        x + Math.cos(a) * out * 1.08,
+        y + (i < 14 ? 0.02 : 0.34) * r,
+        z + Math.sin(a) * out * 0.94,
+      ],
+      scale: [0.8, 1.35, 1],
+      turn: [-Math.PI / 2 + Math.sin(a) * 0.7, Math.cos(a) * 0.7, rng() * 0.8 - a - Math.PI / 2],
+      wash: 0.3,
+    });
+  });
+
+  return [
+    part(ball(r, 10), P.moss, { at: [x, y, z], scale: [1.08, 0.36, 0.94], wobble: 0.05 }),
+    ...fringe,
+  ];
+};
 
 /** A pile of broad stones with moss on top. */
 export const rock = () =>

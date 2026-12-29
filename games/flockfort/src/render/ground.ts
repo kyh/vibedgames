@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { IS_TOUCH } from "../input.ts";
 import { GRID } from "../shared/constants.ts";
 import { seeded } from "../shared/random.ts";
 import { DENS, MID, PEN, TILE, at } from "../sim/map.ts";
@@ -13,6 +14,7 @@ import {
   pebble,
   rock,
   skirt,
+  solidOf,
   stump,
   toadstools,
   tree,
@@ -24,7 +26,7 @@ import { PAINT as P } from "./palette.ts";
 import { ball, block, cone, drum, part, ring, weld } from "./shapes.ts";
 import { fencePost, ropeSpan } from "./toys.ts";
 import { hides } from "./hides.ts";
-import type { Body } from "./hides.ts";
+import type { Body, Sees } from "./hides.ts";
 
 const APRON = 60;
 const LEAF_SHADE = "#8fc4dc";
@@ -306,6 +308,18 @@ export class Ground {
       mesh.frustumCulled = false;
       this.group.add(mesh);
 
+      if (IS_TOUCH) {
+        const solid = solidOf(cut);
+
+        mesh.onBeforeShadow = () => {
+          cut.setDrawRange(0, solid);
+        };
+
+        mesh.onAfterShadow = () => {
+          cut.setDrawRange(0, Infinity);
+        };
+      }
+
       return mesh;
     });
     this.stumps = new THREE.InstancedMesh(stump(), this.paint, 40);
@@ -384,7 +398,7 @@ export class Ground {
    */
   sway(
     world: World,
-    view: { eye: THREE.Vector3; look: THREE.Vector3; reach: number },
+    view: { eye: THREE.Vector3; sees: Sees },
     behind: Body[],
     now: number,
     dt: number,
@@ -410,7 +424,7 @@ export class Ground {
       const down = t.tile >= 0 && world.felled.has(t.tile);
       Ground.ease(t, down, dt);
 
-      if (!Ground.near(t, view)) {
+      if (!view.sees(t.x, t.z, 2.2 * t.size)) {
         continue;
       }
 
@@ -446,10 +460,6 @@ export class Ground {
   private static ease(t: Leafy, down: boolean, dt: number) {
     t.duck += Math.max(-dt * 2.6, Math.min(dt * 5, t.wantDuck - t.duck));
     t.fall += ((down ? 1 : 0) - t.fall) * Math.min(1, dt * (down ? 6 : 2.5));
-  }
-
-  private static near(t: Leafy, view: { eye: THREE.Vector3; look: THREE.Vector3; reach: number }) {
-    return Math.abs(t.x - view.look.x) < view.reach && Math.abs(t.z - view.look.z) < view.reach;
   }
 
   private grow(world: World, rng: () => number) {

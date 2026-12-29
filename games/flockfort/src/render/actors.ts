@@ -86,6 +86,10 @@ ghostSkin.transparent = true;
 
 ghostSkin.opacity = 0.34;
 
+const ghostMask = painted(CAST);
+
+ghostMask.colorWrite = false;
+
 const ghostInk = inked(PAINT.ink, NEAR);
 
 ghostInk.transparent = true;
@@ -207,6 +211,7 @@ export class Actor {
   readonly tagWide: number;
   private readonly whole: Puppet;
   private readonly shorn: Puppet | null;
+  private readonly masks: THREE.Mesh[] = [];
   private readonly meshes: { mesh: THREE.Mesh; role: "skin" | "ink" | "face" }[] = [];
   private readonly squash = new Spring(330, 17);
   private readonly earLag = new Spring(210, 13);
@@ -236,7 +241,6 @@ export class Actor {
   leafy = false;
   /** How far it has sprung up since it was bought, 0 to 1 and a little over. */
   grown = 1;
-  tagLift = 0;
   /** How far its name has faded to keep off a face or the clock, 0 to 1. */
   quiet = 0;
   /** How far a bite may carry it now. */
@@ -357,6 +361,10 @@ export class Actor {
     mesh.renderOrder = 1;
     into.add(mesh);
     this.meshes.push({ mesh, role: "skin" });
+    const mask = new THREE.Mesh(geometry, ghostMask);
+    mask.visible = false;
+    into.add(mask);
+    this.masks.push(mask);
 
     const edge = new THREE.Mesh(outline(line), this.paints.ink);
     edge.renderOrder = 1;
@@ -1077,6 +1085,10 @@ export class Actor {
     }
 
     this.faint = faint;
+
+    for (const mask of this.masks) {
+      mask.visible = faint;
+    }
 
     for (const { mesh, role } of this.meshes) {
       mesh.castShadow = !faint && !this.flying && role === "skin";

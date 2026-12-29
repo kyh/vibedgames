@@ -147,6 +147,26 @@ export class Stage {
     return hit ? { x: hit.x, y: hit.z } : null;
   }
 
+  /** Tells whether something `r` wide on the ground, or the shadow it throws, is in the picture. */
+  frame() {
+    this.camera.updateMatrixWorld();
+
+    const view = new THREE.Matrix4().multiplyMatrices(
+      this.camera.projectionMatrix,
+      this.camera.matrixWorldInverse,
+    );
+
+    const cone = new THREE.Frustum().setFromProjectionMatrix(view);
+    const ball = new THREE.Sphere();
+
+    return (x: number, z: number, r: number) => {
+      ball.center.set(x + 0.8, 1.2, z - 0.9);
+      ball.radius = r + 1.6;
+
+      return cone.intersectsSphere(ball);
+    };
+  }
+
   render() {
     this.renderer.render(this.scene, this.camera);
   }
