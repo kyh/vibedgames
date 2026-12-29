@@ -9,7 +9,9 @@ export type { Pose, Profile, Finding, Point, Rotation } from "./analysis.ts";
 
 export type { Adapter, Clip, Scenario, Character, Parameter } from "./controller.ts";
 
-export { phaserClip, replayClip, spriteSheet, threePose } from "./adapters.ts";
+export { bakeClip, phaserClip, replayClip, spriteSheet, threePose } from "./adapters.ts";
+
+export { threeViews } from "./orbit.ts";
 
 export const createAnimationLab = (adapter: Adapter) => {
   const controller = createController(adapter);

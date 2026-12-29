@@ -85,7 +85,12 @@ const launch = () => {
   }
 };
 
-launch();
+if (params.has("viewer")) {
+  const { startViewer } = await import("./viewer.ts");
+  startViewer(game);
+} else {
+  launch();
+}
 
 const sound = {
   get: () => game.audio.muted,

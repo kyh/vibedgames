@@ -1163,9 +1163,15 @@ const frame = (t: number) => {
   ui();
 };
 
-const code = new URLSearchParams(location.search).get("room");
+const params = new URLSearchParams(location.search);
+const code = params.get("room");
 
-if (code !== null && /^[a-z0-9-]{1,50}$/iu.test(code)) {
+if (params.has("viewer") && !portable) {
+  menu.hidden = true;
+  $("#mute").hidden = true;
+  const { startViewer } = await import("./viewer.ts");
+  startViewer();
+} else if (code !== null && /^[a-z0-9-]{1,50}$/iu.test(code)) {
   home();
   choose(() => {
     void connect(code);

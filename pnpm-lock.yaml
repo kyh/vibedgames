@@ -1193,6 +1193,9 @@ importers:
       '@repo/embed':
         specifier: workspace:*
         version: link:../../packages/embed
+      '@vibedgames/animation-lab':
+        specifier: workspace:^
+        version: link:../../packages/animation-lab
       '@vibedgames/gamepad':
         specifier: workspace:^
         version: link:../../packages/gamepad
@@ -1236,6 +1239,9 @@ importers:
       '@repo/embed':
         specifier: workspace:*
         version: link:../../packages/embed
+      '@vibedgames/animation-lab':
+        specifier: workspace:^
+        version: link:../../packages/animation-lab
       '@vibedgames/gamepad':
         specifier: workspace:^
         version: link:../../packages/gamepad
@@ -1362,6 +1368,9 @@ importers:
       '@repo/embed':
         specifier: workspace:*
         version: link:../../packages/embed
+      '@vibedgames/animation-lab':
+        specifier: workspace:^
+        version: link:../../packages/animation-lab
       '@vibedgames/multiplayer':
         specifier: workspace:^
         version: link:../../packages/multiplayer

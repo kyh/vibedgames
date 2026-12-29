@@ -26,6 +26,10 @@ Pick your fighter and equip two of their three signature spells before practice 
 | Ren     | Gale     | Rush     | Vortex, Nova, Recoil                                             |
 | Nyx     | Eclipse  | Dash     | Storm, Ward, Frost                                               |
 
+## Animation viewer
+
+Open `/?viewer=1` for every fighter's movement, dodges and casts in the [Animation Lab](../../packages/animation-lab/README.md). Each clip is the real rig and motion code, recorded once at 120 steps a second, so it can be scrubbed, measured and compared. The sweep checks that planted toes stay put, that joints stay inside the limits in `src/posture.ts` and that loops close. The portable HTML leaves the viewer out.
+
 ## Controls
 
 | Input                            | Action                                                  |

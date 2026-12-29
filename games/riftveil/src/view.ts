@@ -1175,6 +1175,22 @@ backlight.position.set(0, 1.33, -2);
 
 backlight.material.opacity = 0.38;
 
+/** The model studio for the Animation Lab, lit for every side. */
+export const openStudio = () => {
+  backlight.visible = false;
+  stage.material.color.setHex(0xe4_ec_ff);
+  reflectedLight.radiance.value.setScalar(0);
+
+  return {
+    glow,
+    renderer,
+    studio,
+    tint: (hex: number) => {
+      orbit.material.color.setHex(hex);
+    },
+  };
+};
+
 export const inspect = (hero: number, model: Fighter, dialog: HTMLDialogElement) => {
   const tint = Number.parseInt(heroFor(hero * 3).color.slice(1), 16);
   let actor = models.get(hero);
