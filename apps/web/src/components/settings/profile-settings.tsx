@@ -3,7 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 import { Button } from "@repo/ui/components/button";
 import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
-import { toast } from "@repo/ui/lib/toast";
+import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation } from "@tanstack/react-query";
 
 import type { ShellUser } from "#/components/site/account-menu.tsx";
@@ -76,7 +76,7 @@ export const ProfileSettings = ({ user }: { user: ShellUser }) => {
                 type="email"
                 readOnly
                 aria-readonly
-                className="text-muted-foreground font-mono"
+                variant="mono"
                 value={user.email}
               />
             </FieldContent>

@@ -1,3 +1,5 @@
+/* oxlint-disable outtrue/wrapped-libraries -- published to npm, so it cannot import the private packages/ui */
+
 import { Button } from "@base-ui/react/button";
 import { Dialog } from "@base-ui/react/dialog";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";

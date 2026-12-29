@@ -8,6 +8,19 @@
 @theme {
   --spacing-rail: 3.75rem;
   --spacing-rail-text: 4.75rem;
+  --text-lead: 0.95rem;
+  --text-hero: 2.125rem;
+  --text-hero-lg: 3.5rem;
+  --text-section: 2rem;
+  --text-section-lg: 2.5rem;
+  --color-claude: #d97757;
+  --color-terminal: #27844c;
+  --color-window-close: #ff5f57;
+  --color-window-minimize: #febc2e;
+  --color-window-zoom: #28c840;
+  --shadow-chip: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  --shadow-row: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --shadow-paper: 0 20px 40px -20px rgb(0 0 0 / 0.8);
   /* A lifted card with no border: a faint lit top edge, a hairline of shadow
      where a border would be, then soft layers that fall away below. */
   --shadow-card:
@@ -32,6 +45,7 @@
    fields and code here, prose pages and copyable values with `select-text`. */
 @layer base {
   body {
+    --tile: 10px;
     -webkit-user-select: none;
     user-select: none;
   }

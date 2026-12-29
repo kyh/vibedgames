@@ -57,7 +57,7 @@ const ConsentPage = () => {
 
   return (
     <div className="relative flex min-h-dvh items-center justify-center px-4">
-      <div className="mx-auto flex w-full flex-col sm:w-[380px]">
+      <div className="mx-auto flex w-full flex-col sm:w-95">
         {client ? (
           <OAuthConsent
             clientName={client.name}

@@ -1,3 +1,5 @@
+/* oxlint-disable outtrue/wrapped-libraries -- published to npm, so it cannot import the private packages/ui */
+
 import { Separator } from "@base-ui/react/separator";
 import { Button } from "@base-ui/react/button";
 import { useDrag } from "@use-gesture/react";
@@ -288,7 +290,7 @@ export const Dock = ({
         {children}
       </aside>
       <Button
-        className={`show ${side}`}
+        className={side === "left" ? "show left" : "show right"}
         hidden={panel.open}
         aria-label={`Open ${name}`}
         title={`Open ${name}`}

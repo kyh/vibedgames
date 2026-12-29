@@ -10,7 +10,7 @@ export const Iframe = ({ url }: Props) => (
     key={url}
     name={WRAPPER_FRAME_NAME}
     src={url}
-    className="h-full w-full"
+    className="size-full"
     title="Game"
     allow="camera; microphone"
   />
