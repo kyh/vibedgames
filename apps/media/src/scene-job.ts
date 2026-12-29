@@ -5,14 +5,14 @@ import { z } from "zod";
 
 import type { StartBody } from "./job-book.ts";
 import { JobBook, KEEP_OUTPUTS_MS } from "./job-book.ts";
-import type { SceneBilling } from "./blender-session.ts";
-import { sceneReply } from "./blender-session.ts";
+import type { SceneBilling } from "./scene-container.ts";
+import { sceneReply } from "./scene-container.ts";
 import { JobFailureError } from "./job-failure.ts";
-import { readOutput } from "./job.ts";
+import { readOutput } from "./recipe-container.ts";
 
 /**
  * One call to a Blender session, kept as a job like any recipe's so `job_status` follows it the
- * same way; the session's warm container (`BlenderSession`) runs it.
+ * same way; the session's warm container (`SceneContainer`) runs it.
  */
 export class SceneJob extends DurableObject<Env> {
   private readonly book = new JobBook(this.ctx.storage);

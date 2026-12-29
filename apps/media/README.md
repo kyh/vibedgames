@@ -13,14 +13,23 @@ apps with no machine at all.
 One container per job (a Blender scene keeps one per scene instead), picked by the recipe's `image` in `RECIPES`
 (`@repo/contract/asset/recipe-schema`):
 
-| Image     | Durable Object   | Holds                                                              | Recipes                                                                                                          |
-| --------- | ---------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `tools`   | `RecipeJob`      | ffmpeg, KTX, gltf-transform, the built `vg` CLI                    | `audio-master`, `frames-to-video`, `texture-compress`, `tool`, `trailer-render`, `video-probe`, `video-to-sheet` |
-| `blender` | `BlenderJob`     | Blender                                                            | `add-animations` (cross-rig), `bake`, `fbx-to-glb`, `render`                                                     |
-| `blender` | `BlenderSession` | the same image, one warm container per scene                       | `blender-*` scene calls (see Blender scenes)                                                                     |
-| `browser` | `BrowserJob`     | headless Chromium, vite + three, agent-browser, the built `vg` CLI | `render-model`, `playtest-run`, `check`                                                                          |
+| Image     | Durable Object     | Holds                                                              | Recipes                                                                                                          |
+| --------- | ------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `tools`   | `ToolsContainer`   | ffmpeg, KTX, gltf-transform, the built `vg` CLI                    | `audio-master`, `frames-to-video`, `texture-compress`, `tool`, `trailer-render`, `video-probe`, `video-to-sheet` |
+| `blender` | `BlenderContainer` | Blender                                                            | `add-animations` (cross-rig), `bake`, `fbx-to-glb`, `render`                                                     |
+| `blender` | `SceneContainer`   | the same image, one warm container per scene                       | `blender-*` scene calls (see Blender scenes)                                                                     |
+| `browser` | `BrowserContainer` | headless Chromium, vite + three, agent-browser, the built `vg` CLI | `render-model`, `playtest-run`, `check`                                                                          |
 
 Dockerfiles and the in-container HTTP server are in [`container/`](./container).
+
+Each container app uses Cloudflare's `durable-object` scheduling policy: the
+Durable Object starts its own container through `ctx.container`
+([`src/container.ts`](./src/container.ts)) and names the image and instance size
+as it does. There is no instance cap per app; the two running jobs an account
+may hold and its credit balance are the limit. The policy cannot change on an
+existing app or class, so `RecipeJob`, `BlenderJob`, `BrowserJob` and
+`BlenderSession`, the classes from before it, stay exported and empty
+([`src/retired.ts`](./src/retired.ts)) until their stored data can go.
 
 ## How a job runs
 
@@ -29,9 +38,9 @@ Dockerfiles and the in-container HTTP server are in [`container/`](./container).
 2. The job's Durable Object fetches the inputs (media-host URLs only), streams
    them into a fresh container and calls `runRecipe` there.
 3. The container has no internet and is killed at the recipe's time cap.
-   `BrowserJob` is the one exception: it intercepts the playtest's decision
-   calls (`CLOUD_DECIDE_URL`) and forwards them to the web Worker, so no token
-   enters the container.
+   `BrowserContainer` is the one exception: it intercepts the playtest's decision
+   calls (`CLOUD_DECIDE_URL`), and `DecideProxy` forwards them to the web Worker,
+   so no token enters the container.
 4. On done, outputs are copied into the Durable Object's storage (kept 7 days)
    and the container stops. The web Worker follows with one long-poll
    (`GET /jobs/{id}?wait=N`) and streams each output into generate's storage, so
@@ -45,7 +54,16 @@ credit ledger (`packages/service/src/credits/recipe-metering.ts`), not here.
 ```sh
 pnpm -F @repo/media build              # bundle the container server, copy apps/cli/dist
 pnpm -F @repo/media build:cloudflare   # also build the three images with Docker
+pnpm -F @repo/media exec cf dev        # run the Worker and its containers on this machine
 ```
+
+`deploy` runs [`scripts/push-images.ts`](./scripts/push-images.ts), then `cf deploy`.
+The script tags each image with a hash of its Dockerfile and the files it copies,
+builds and pushes only the ones whose tag Cloudflare's registry does not hold
+yet, and pins the deploy to their digests (`.cache/images.json`). So a deploy that
+touches no image needs no Docker, a slow upload is retried without half a deploy
+behind it, and a revert finds its old image already pushed. Base images and
+apt packages refresh only when a Dockerfile changes.
 
 Deploys from Cloudflare Workers Builds on push to `main`, never by hand. Its
 watch paths are `apps/media/*`, `apps/cli/*`, `packages/asset-tools/*`,
@@ -66,8 +84,8 @@ container.
 
 Scene calls (`blender_execute_code`, `blender_look`, …) do not get a container
 each. Every call is a `SceneJob` (job ids `rcp_scene_…`, followed like any job)
-that hands the work to the scene's `BlenderSession`, one Durable Object and one
-`blender-session` container per scene id. The container keeps one Blender open
+that hands the work to the scene's `SceneContainer`, one Durable Object and one
+container per scene id. The container keeps one Blender open
 (`packages/recipes/src/blender/warm-scene.ts`, `scene_host.py`) and sleeps
 `SCENE_IDLE_SECONDS` (3 min) after the last call. Calls on one scene run one at
 a time, in order. A call:
