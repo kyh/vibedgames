@@ -1,0 +1,172 @@
+/* The embedded player's pause button occupies the lower left corner. */
+.embedded #touch {
+  --pause-space: 76px;
+}
+#touch .driver {
+  --dark: #131a4a;
+  --paint: #225cf1;
+  --light: #8bdaff;
+  --shade: #2535a6;
+  --diameter: clamp(48px, 17dvh, 64px);
+  --base: clamp(64px, 23dvh, 76px);
+  --gap: clamp(8px, 3dvh, 18px);
+  display: none;
+  position: absolute;
+  bottom: max(var(--pause-space, 16px), 8dvh, env(safe-area-inset-bottom));
+  align-items: center;
+  gap: var(--gap);
+  user-select: none;
+  touch-action: none;
+}
+
+#touch .away {
+  --paint: #eb3234;
+  --light: #ffc184;
+  --shade: #b81945;
+}
+
+@media (any-pointer: coarse) {
+  #touch[data-mode="solo"] .home,
+  #touch[data-mode="duo"] .driver {
+    display: flex;
+  }
+}
+
+/* Keep the controls in the two side gutters on a wide phone. */
+@media (orientation: landscape) {
+  #touch .driver {
+    flex-direction: column-reverse;
+    width: 80px;
+    left: env(safe-area-inset-left);
+  }
+  #touch .away {
+    right: env(safe-area-inset-right);
+    left: auto;
+  }
+  #touch[data-mode="solo"] .home {
+    right: env(safe-area-inset-right);
+    width: auto;
+  }
+  #touch[data-mode="solo"] .stick {
+    position: absolute;
+    left: calc(40px - var(--base) / 2);
+    bottom: 0;
+  }
+  #touch[data-mode="solo"] button {
+    align-self: end;
+    margin-right: calc(40px - var(--diameter) / 2);
+  }
+}
+
+/* Face the two players toward each other across a phone or tablet. */
+@media (orientation: portrait) {
+  #touch .driver {
+    --clearance: calc((100dvh - var(--field-height)) / 2);
+    --base: clamp(68px, min(29vw, var(--clearance) - 66px), 136px);
+    --diameter: clamp(52px, 16vw, min(88px, var(--base)));
+    --gap: clamp(12px, 4vw, 36px);
+    --margin: calc((var(--clearance) - var(--base)) / 2);
+    right: 7vw;
+    left: 7vw;
+    bottom: max(var(--pause-space, 0px), var(--margin), env(safe-area-inset-bottom));
+  }
+  #touch .home .stick {
+    margin-right: auto;
+  }
+  #touch .away {
+    flex-direction: row-reverse;
+    top: max(54px, var(--margin), env(safe-area-inset-top));
+    bottom: auto;
+  }
+  #touch .away .stick {
+    margin-left: auto;
+  }
+  #touch .away button {
+    rotate: 180deg;
+  }
+}
+
+#touch .stick,
+#touch button {
+  box-sizing: border-box;
+  position: relative;
+  flex: none;
+  touch-action: none;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 50%;
+}
+
+#touch .stick {
+  width: var(--base);
+  height: var(--base);
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(closest-side, var(--dark) 73%, transparent 74%),
+    repeating-conic-gradient(from -5deg, var(--light) 0deg 10deg, #313265 10deg 90deg);
+  border: 3px solid #444b83;
+  box-shadow:
+    0 4px #0a0d26,
+    inset 0 0 0 3px #242756;
+}
+
+#touch .stick div {
+  width: 48%;
+  height: 48%;
+  border-radius: 50%;
+  background: var(--paint);
+  box-shadow:
+    0 4px 0 2px #090e28,
+    inset -3px -5px var(--shade),
+    inset 3px 4px var(--light);
+}
+#touch .stick.held div {
+  outline: 2px solid white;
+}
+
+#touch button {
+  clip-path: none;
+  width: var(--diameter);
+  height: var(--diameter);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 0;
+  margin: 0;
+  padding: 0 0 3px;
+  color: #fff;
+  font:
+    normal 10px / 1 Turbo,
+    monospace;
+  text-shadow: 0 1px var(--shade);
+  background: var(--paint);
+  box-shadow:
+    0 4px 0 3px var(--dark),
+    inset 0 -5px var(--shade),
+    inset 0 4px var(--light);
+}
+#touch button.held {
+  transform: translateY(3px);
+  box-shadow:
+    0 0 0 3px #fff,
+    inset 0 4px var(--shade);
+}
+#touch button::before {
+  content: "";
+  position: static;
+  border: 0;
+  box-shadow: none;
+  z-index: auto;
+  display: block;
+  width: 35%;
+  height: 35%;
+  background: #fff;
+  clip-path: polygon(0 50%, 50% 0, 100% 50%, 70% 50%, 70% 100%, 30% 100%, 30% 50%);
+}
+#touch .boost::before {
+  clip-path: polygon(42% 0, 89% 0, 59% 38%, 90% 38%, 24% 100%, 41% 57%, 10% 57%);
+  background: #ffe63d;
+}
