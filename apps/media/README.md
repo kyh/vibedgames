@@ -26,10 +26,10 @@ Each container app uses Cloudflare's `durable-object` scheduling policy: the
 Durable Object starts its own container through `ctx.container`
 ([`src/container.ts`](./src/container.ts)) and names the image and instance size
 as it does. There is no instance cap per app; the two running jobs an account
-may hold and its credit balance are the limit. The policy cannot change on an
-existing app or class, so `RecipeJob`, `BlenderJob`, `BrowserJob` and
-`BlenderSession`, the classes from before it, stay exported and empty
-([`src/retired.ts`](./src/retired.ts)) until their stored data can go.
+may hold and its credit balance are the limit.
+
+The four classes marked `deleted` in `cloudflare.config.ts` held jobs before this
+policy. Drop each entry once a deploy lists it as safe to remove.
 
 ## How a job runs
 
