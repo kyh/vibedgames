@@ -185,7 +185,6 @@ export class Hud {
   private readonly waitArrow = el("span", "wait-arrow", "➤");
   private readonly waitText = el("span", "wait-text");
   private readonly land = pen();
-  private readonly studio: Studio;
   private readonly map: HTMLCanvasElement = el("canvas", "map");
   private readonly shots: Map<PieceKind | Ware, string>;
   private readonly handlers: HudHandlers;
@@ -198,7 +197,6 @@ export class Hud {
   private hushTimer = 0;
 
   constructor(studio: Studio, stamps: Stamps, name: string, handlers: HudHandlers) {
-    this.studio = studio;
     this.shots = new Map<PieceKind | Ware, string>([...studio.pieces(stamps), ...studio.wares()]);
     this.handlers = handlers;
     this.clock.append(this.sky, this.clockTime, this.clockNote);
@@ -668,21 +666,11 @@ export class Hud {
     }
 
     this.root.classList.add("over");
-    this.results.replaceChildren(this.scene(world, me));
+    this.results.replaceChildren(Hud.scene(world, me));
     this.results.hidden = false;
   }
 
-  private member(u: Unit, cls: string, mine: boolean) {
-    const spot = el("figure", mine ? `${cls} you` : cls);
-    const img = el("img", "member-shot");
-    img.src = this.studio.member(u.team, u.skin, u.puff);
-    img.alt = "";
-    spot.append(img, el("figcaption", "", mine ? "You" : u.name));
-
-    return spot;
-  }
-
-  private scene(world: World, me: Unit | null) {
+  private static scene(world: World, me: Unit | null) {
     const won = me === null || me.team === world.win;
     const card = el("div", won ? "ending won" : "ending lost");
 
@@ -690,42 +678,30 @@ export class Hud {
       .filter((u) => u.owner === "" && u.team === world.win)
       .toSorted((a, b) => scoreOf(b) - scoreOf(a));
 
-    const stand = el("div", line.length > 3 ? "stand" : "stand few");
-
-    for (const [i, u] of line.entries()) {
-      const spot = this.member(u, i === 0 ? "member star" : "member", u.id === me?.id);
-      spot.style.order = String(i % 2 === 0 ? 10 + i : 10 - i);
-      spot.style.setProperty("--i", String(i));
-      stand.append(spot);
-    }
-
-    card.append(
+    const head = el("div", "ending-head");
+    head.append(
       el("h2", "ending-title", headlineOf(world.win, me)),
       el(
         "p",
         "ending-why",
         world.win === "sheep" ? "The bell rang with sheep still free" : "Every sheep is in the pen",
       ),
-      stand,
     );
+    const foot = el("div", "ending-foot");
     const [star] = line;
 
     if (star && scoreOf(star) > 0) {
       const name = star.id === me?.id ? "You" : star.name;
-      card.append(el("p", "award", `${name} ${deedsOf(star)}: best of the round`));
+      foot.append(el("p", "award", `${name} ${deedsOf(star)}: best of the round`));
     }
 
     if (me && me.team !== world.win) {
-      const mine = el("div", "mine patch");
       const did = deedsOf(me);
-      mine.append(
-        this.member(me, "mine-shot", true),
-        el("p", "mine-did", did === "" ? "You'll get them next round" : `You ${did}`),
-      );
-      card.append(mine);
+      foot.append(el("p", "mine", did === "" ? "You'll get them next round" : `You ${did}`));
     }
 
-    card.append(el("p", "results-next"));
+    foot.append(el("p", "results-next"));
+    card.append(head, foot);
 
     return card;
   }

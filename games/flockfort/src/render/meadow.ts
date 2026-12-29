@@ -82,7 +82,7 @@ const PAINT = `
       trod += texture2D(uMist, (p + off) / ${GRID}.0).g * 0.25;
     }
     trod += blades * 0.22 + dabs * 0.5;
-    vec3 earth = mix(${glsl("#b3c25e")}, ${glsl("#c0cc6c")}, cut(0.06, worn + blades * 0.2));
+    vec3 earth = mix(${glsl("#b4d45c")}, ${glsl("#c3df6b")}, cut(0.06, worn + blades * 0.2));
     c = mix(c, ${glsl("#98c74c")}, cut(0.32, trod));
     c = mix(c, earth, cut(0.46, trod));
 

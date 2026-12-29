@@ -48,16 +48,22 @@ const marked = <T extends THREE.Material>(material: T) => {
   return material;
 };
 
-const front = marked(
-  finish(new THREE.MeshLambertMaterial({ depthWrite: false, map: faceMap }), { ...CAST, brush: 0 }),
-);
+const paintsFor = (veil: THREE.IUniform<number>) => {
+  const face = marked(
+    finish(new THREE.MeshLambertMaterial({ depthWrite: false, map: faceMap }), {
+      ...CAST,
+      brush: 0,
+      veil,
+    }),
+  );
 
-front.transparent = true;
+  face.transparent = true;
 
-const PAINTS = {
-  face: front,
-  ink: marked(inked(PAINT.ink, NEAR)),
-  skin: marked(painted(CAST)),
+  return {
+    face,
+    ink: marked(inked(PAINT.ink, NEAR, veil)),
+    skin: marked(painted({ ...CAST, veil })),
+  };
 };
 
 const outlines = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
@@ -223,6 +229,8 @@ export class Actor {
   private cheerAt = -9;
   private flopAt = -9;
   private wasTossed = false;
+  private readonly veil = { value: 1 };
+  private readonly paints = paintsFor(this.veil);
   /** Whether it comes and goes through leaves, or out in the open. */
   leafy = false;
   /** How far it has sprung up since it was bought, 0 to 1 and a little over. */
@@ -327,14 +335,14 @@ export class Actor {
   }
 
   private solid(geometry: THREE.BufferGeometry, into: THREE.Object3D, line = geometry) {
-    const mesh = new THREE.Mesh(geometry, PAINTS.skin);
+    const mesh = new THREE.Mesh(geometry, this.paints.skin);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.renderOrder = 1;
     into.add(mesh);
     this.meshes.push({ mesh, role: "skin" });
 
-    const edge = new THREE.Mesh(outline(line), PAINTS.ink);
+    const edge = new THREE.Mesh(outline(line), this.paints.ink);
     edge.renderOrder = 1;
     into.add(edge);
     this.meshes.push({ mesh: edge, role: "ink" });
@@ -349,7 +357,7 @@ export class Actor {
     this.root.add(hip);
     hip.add(torso);
     this.solid(figure.body, torso, figure.line ?? figure.body);
-    const face = new THREE.Mesh(faceFor(this.team, "calm", this.fur), PAINTS.face);
+    const face = new THREE.Mesh(faceFor(this.team, "calm", this.fur), this.paints.face);
     face.position.set(...figure.face.at);
     face.scale.set(...figure.face.size);
     face.rotation.x = figure.face.tilt;
@@ -360,7 +368,7 @@ export class Actor {
     const snout = this.piece(figure.snout, torso);
     const mouth = new THREE.Group();
     mouth.visible = false;
-    const smile = new THREE.Mesh(grinToy, PAINTS.skin);
+    const smile = new THREE.Mesh(grinToy, this.paints.skin);
 
     if (figure.snout) {
       snout.add(smile);
@@ -475,6 +483,10 @@ export class Actor {
   }
 
   /** Something heavy lands beside it: squashed, then a jump out of its skin. */
+  startle(until: number) {
+    this.startledTo = until;
+  }
+
   flatten(now: number) {
     this.squash.kick(-11);
     this.frightAt = now + 0.08;
@@ -552,25 +564,18 @@ export class Actor {
     return beat < 0.13 ? "blink" : "calm";
   }
 
-  /** Slip away behind a burst of leaves. */
-  vanish(shown: number) {
-    this.root.scale.setScalar(this.swell(shown));
-    this.tag.visible = false;
-    this.ring.visible = false;
-    this.smudge.visible = shown > 0.5;
-  }
-
   private swell(shown: number) {
     const k = shown * shown * (3 - 2 * shown);
 
     if (!this.leafy) {
-      return 0.74 + k * 0.26 + Math.sin(shown * Math.PI) * 0.1;
+      return 1;
     }
 
     return Math.max(0.001, k * (1 + Math.sin(shown * Math.PI) * 0.3));
   }
 
   private place(pose: Pose, hop: number, reach: number, shown: number) {
+    this.veil.value = this.leafy ? 1 : shown;
     this.root.position.set(pose.x, 0, pose.y);
     this.root.scale.setScalar(this.swell(shown) * this.grown);
     const shrink = 1 - Math.min(0.6, hop * 0.16);
@@ -1042,9 +1047,9 @@ export class Actor {
       mesh.castShadow = !faint && role === "skin";
 
       if (role === "skin") {
-        mesh.material = faint ? ghostSkin : PAINTS.skin;
+        mesh.material = faint ? ghostSkin : this.paints.skin;
       } else if (role === "ink") {
-        mesh.material = faint ? ghostInk : PAINTS.ink;
+        mesh.material = faint ? ghostInk : this.paints.ink;
       }
     }
   }
@@ -1053,6 +1058,10 @@ export class Actor {
     this.root.removeFromParent();
     this.tag.material.map?.dispose();
     this.tag.material.dispose();
+
+    for (const paint of Object.values(this.paints)) {
+      paint.dispose();
+    }
 
     for (const disc of [this.ring, this.smudge]) {
       disc.geometry.dispose();

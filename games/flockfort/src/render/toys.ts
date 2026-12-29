@@ -27,7 +27,7 @@ const straws = (n: number, seed: number, y: number, r: number) =>
 const STRAP = "#c98456";
 
 const hayBlock = (x: number, z: number, y: number, tall: number, seed: number) => [
-  part(block(0.98, tall, 1.94, 0.17), seed % 2 ? P.hay : "#cba055", {
+  part(block(0.98, tall, 1.94, 0.17), seed % 2 ? P.hay : "#dda53c", {
     at: [x, y + tall / 2, z],
     turn: [0, (seed % 3) * 0.02 - 0.02, 0],
     wobble: 0.035,
@@ -136,7 +136,7 @@ const lopped = () =>
     skirt(0.96, 50, 0.9),
   ]);
 
-const STONES = ["#b0a494", "#bbaf9d", "#a89c8f", "#b5a896"] as const;
+const STONES = ["#b2b3c1", "#c3c3cc", "#a3a3b6", "#babac5"] as const;
 
 type Hewn = readonly [x: number, y: number, z: number, w: number, h: number, d: number];
 

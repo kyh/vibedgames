@@ -7,7 +7,7 @@ import { TILE, MID, PEN, at } from "../sim/map.ts";
 import { STAGE } from "../sim/vignette.ts";
 import { eyesOf, sees } from "../sim/sight.ts";
 import { isPup } from "../sim/world.ts";
-import type { Unit, World } from "../sim/world.ts";
+import type { Team, Unit, World } from "../sim/world.ts";
 import type { Hud } from "../ui/hud.ts";
 import { Actor } from "./actors.ts";
 import { FURS } from "./critters.ts";
@@ -61,6 +61,7 @@ export class View {
   private readonly pace = new Map<string, number>();
   private readonly lunges = new Map<string, number>();
   private readonly presence = new Map<string, { seenAt: number; k: number }>();
+  private readonly going = new Map<string, { x: number; y: number }>();
   private readonly landed = new Map<string, number>();
   private readonly tossed = new Map<
     string,
@@ -71,6 +72,7 @@ export class View {
   private readonly spot = new THREE.Vector3();
   private built: World | null = null;
   private mine = "";
+  private curtained = false;
   private snap = true;
   private dawn = true;
   private dayOnly: World | null = null;
@@ -130,8 +132,10 @@ export class View {
     this.snap = true;
     this.dawn = true;
     this.wake = null;
+    this.curtained = false;
     this.last.clear();
     this.presence.clear();
+    this.going.clear();
     this.tossed.clear();
     this.dodges.clear();
     this.howls = [];
@@ -150,6 +154,52 @@ export class View {
     this.stage.orbit(STAGE.x, STAGE.y + 1, 0.12 + Math.sin(now * 0.13) * 0.16);
     this.focus = { ...STAGE };
     this.draw(world, poses, null, now, dt);
+  }
+
+  /** The end of a round: the winners take a bow in the pen, with the losers behind them. */
+  curtain(world: World, me: Unit | null, now: number, dt: number) {
+    this.prepare(world);
+    this.ghosts.hide();
+    const cast = [...world.units.values()].filter((u) => !isPup(u));
+
+    if (!this.curtained) {
+      this.curtained = true;
+      this.tossed.clear();
+      this.fx.reset();
+      this.presence.clear();
+      this.last.clear();
+      this.dawn = true;
+    }
+
+    this.wake = null;
+    const poses = new Map<string, Pose>();
+
+    for (const front of [true, false]) {
+      const row = cast.filter((u) => (u.team === "sheep") === front);
+      const gap = front ? Math.min(2, 8.4 / Math.max(1, row.length - 1)) : 3.4;
+
+      for (const [i, u] of row.entries()) {
+        const off = i - (row.length - 1) / 2;
+        poses.set(u.id, {
+          a: 0,
+          f: Math.PI / 2,
+          x: MID + off * gap,
+          y: MID + (front ? 1.3 : -2.2) + (i % 2) * (front ? 0.9 : 0.4),
+        });
+
+        const actor = this.actors.get(u.id);
+
+        if (u.team === world.win) {
+          actor?.cheer(now + 0.6, now);
+        } else {
+          actor?.startle(now + 0.6);
+        }
+      }
+    }
+
+    this.focus = { x: MID, y: MID };
+    this.stage.bow(MID, MID + 0.6, Math.sin(now * 0.4) * 0.07);
+    this.draw(world, poses, me, now, dt);
   }
 
   frame(
@@ -191,16 +241,10 @@ export class View {
   }
 
   private draw(world: World, poses: Map<string, Pose>, me: Unit | null, now: number, dt: number) {
-    const team = me?.team ?? null;
+    const team = this.curtained ? null : (me?.team ?? null);
     this.mine = me?.id ?? "";
     this.mist.update(world, team, now, this.wake);
-    const eyes = team ? eyesOf(world, team, now) : [];
-
-    if (this.wake) {
-      eyes.push({ keen: true, r: 8, x: this.wake.x, y: this.wake.y });
-    }
-
-    const shows = (u: Unit) => team === null || sees(world, eyes, team, u, now);
+    const shows = this.sight(world, team, now);
 
     for (const unit of world.units.values()) {
       const pose = poses.get(unit.id);
@@ -270,7 +314,7 @@ export class View {
       this.stage.kick(Math.max(0, 0.7 - Math.hypot(f.x - this.focus.x, f.y - this.focus.y) / 30));
       this.onLanded(f.x, f.y);
     });
-    this.stage.setNight(world !== this.dayOnly && world.isNight(now), this.dawn ? 10 : dt);
+    this.stage.setNight(this.dark(world, now), this.dawn ? 10 : dt);
     this.dawn = false;
 
     if (me && now >= this.mapAt) {
@@ -279,6 +323,28 @@ export class View {
     }
 
     this.stage.render();
+  }
+
+  private sight(world: World, team: Team | null, now: number) {
+    if (team === null) {
+      return () => true;
+    }
+
+    const eyes = eyesOf(world, team, now);
+
+    if (this.wake) {
+      eyes.push({ keen: true, r: 8, x: this.wake.x, y: this.wake.y });
+    }
+
+    return (u: Unit) => sees(world, eyes, team, u, now);
+  }
+
+  private dark(world: World, now: number) {
+    if (this.curtained) {
+      return world.win === "wolf";
+    }
+
+    return world !== this.dayOnly && world.isNight(now);
   }
 
   private bodies() {
@@ -446,7 +512,7 @@ export class View {
   private drawUnit(
     world: World,
     unit: Unit,
-    pose: Pose,
+    spot: Pose,
     me: Unit | null,
     shown: boolean,
     now: number,
@@ -454,21 +520,24 @@ export class View {
   ) {
     const foe = me !== null && me.team !== unit.team;
     const actor = this.actorFor(unit, unit.id === me?.id, foe, View.furOf(world, unit));
-    const toss = this.tossOf(unit, this.spotFor(unit, pose, foe, now, dt), now);
-    const shownNow = shown || toss !== null;
-    this.shroud(world, unit.id, actor, pose);
+    const toss = this.tossOf(unit, this.spotFor(unit, spot, foe, now, dt), now);
+    const shownNow = shown || toss !== null || this.holds(unit.id, now);
+    this.shroud(world, unit.id, actor, spot, shownNow);
     const k = this.enter(unit.id, shownNow, actor.leafy, now, dt);
+    const last = this.last.get(unit.id) ?? spot;
+    const pose = shownNow ? spot : this.drift(unit.id, last, dt);
     actor.root.visible = k > 0.06;
-    const last = this.last.get(unit.id) ?? pose;
 
-    if (!shownNow) {
-      actor.vanish(k);
-
+    if (k === 0) {
       return;
     }
 
     const pace = this.paceOf(unit, pose, last, now, dt);
     this.last.set(unit.id, { ...pose });
+
+    if (shownNow && dt > 0) {
+      this.going.set(unit.id, { x: (pose.x - last.x) / dt, y: (pose.y - last.y) / dt });
+    }
 
     const lunge = this.lunges.get(unit.id);
 
@@ -488,10 +557,10 @@ export class View {
     actor.room = this.roomFor(unit.id, pose) - (actor.missed ? 0.75 : 0);
 
     actor.pose(unit, toss ?? this.aside(unit, pose, actor, now, dt), {
-      alarm: sheep && View.hunted(world, pose),
+      alarm: sheep && !this.curtained && View.hunted(world, pose),
       dt,
       faint: unit.cloakUntil > now,
-      hope: unit.puff && View.hopeful(world, unit, this.freed, now),
+      hope: this.hopes(world, unit, now),
       now,
       shown: k,
       tight: sheep && View.pressed(world, pose),
@@ -563,6 +632,14 @@ export class View {
     const left = (1 - k) ** 2 * (1 + 2 * k);
 
     return { x: from.x * left, y: from.y * left };
+  }
+
+  private hopes(world: World, unit: Unit, now: number) {
+    if (this.curtained) {
+      return unit.team === world.win;
+    }
+
+    return unit.puff && View.hopeful(world, unit, this.freed, now);
   }
 
   private static hopeful(world: World, unit: Unit, freed: Map<string, number>, now: number) {
@@ -667,8 +744,31 @@ export class View {
     );
   }
 
-  private shroud(world: World, id: string, actor: Actor, pose: Pose) {
+  private holds(id: string, now: number) {
+    return [...this.tossed.values()].some((t) => t.by === id && now - t.at < FLIGHT * GRIP + 0.4);
+  }
+
+  private drift(id: string, last: Pose, dt: number) {
+    const way = this.going.get(id);
+
+    if (!way) {
+      return last;
+    }
+
+    const quick = Math.hypot(way.x, way.y);
+    const keep = Math.exp(-dt * 5) * Math.min(1, 7 / Math.max(0.1, quick));
+    way.x *= keep;
+    way.y *= keep;
+
+    return { ...last, a: 0, x: last.x + way.x * dt, y: last.y + way.y * dt };
+  }
+
+  private shroud(world: World, id: string, actor: Actor, pose: Pose, shown: boolean) {
     const seen = this.presence.get(id)?.k ?? 0;
+
+    if (seen === 0 && shown) {
+      this.last.set(id, { ...pose });
+    }
 
     if (seen === 0 || seen === 1) {
       actor.leafy = View.wooded(world, this.last.get(id) ?? pose);

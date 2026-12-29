@@ -1326,6 +1326,10 @@ export class Game {
     return least;
   }
 
+  private finished(now: number) {
+    return this.round !== null && this.round.win !== "" && now > this.round.end + 1.6;
+  }
+
   private show(world: World, now: number, dt: number) {
     const me = this.me();
 
@@ -1336,7 +1340,14 @@ export class Game {
     }
 
     this.announcePhase(world, now, me);
-    this.view.frame(world, this.poses, me, now, dt, this.hop === null ? 0 : 1);
+    const over = this.finished(now);
+
+    if (over && world.win) {
+      this.view.curtain(world, me, now, dt);
+    } else {
+      this.view.frame(world, this.poses, me, now, dt, this.hop === null ? 0 : 1);
+    }
+
     const cool = me?.team === "wolf" ? WOLF_LEAP_CD : SHEEP_LEAP_CD;
     const skillCool = me?.team === "wolf" ? HOWL_CD : BRACE_CD;
     this.hud.update(
@@ -1359,7 +1370,6 @@ export class Game {
     );
     this.hud.waitFor(me ? Game.nearestFriend(world, me) : null, this.view.lingering ? null : me);
     this.hud.teach(me ? this.briefly(this.lesson(world, me, now), now) : "");
-    const over = this.round !== null && this.round.win !== "" && now > this.round.end + 1.6;
     this.hud.showResults(over ? world : null, me, (this.round?.end ?? 0) + RESULTS_TIME - now);
     const threat = me ? Game.nearestFoe(world, me) : 99;
     tickMusic(now > world.huntAt && threat < 11 ? 1 - threat / 11 : 0);

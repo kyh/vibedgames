@@ -118,6 +118,18 @@ export class Stage {
     this.light(x, y);
   }
 
+  /** A low, near look at a row of the cast. */
+  bow(x: number, y: number, angle: number) {
+    this.look.set(x, 0, y);
+    this.camera.clearViewOffset();
+    const { aspect } = this.camera;
+    const d = 18 * Math.max(1, 0.95 / aspect);
+    const up = aspect < 1 ? 0.85 : 0.5;
+    this.camera.position.set(x + Math.sin(angle) * d, d * up, y + Math.cos(angle) * d);
+    this.camera.lookAt(x, 1.7, y);
+    this.light(x, y);
+  }
+
   private light(x: number, z: number) {
     const sx = Math.round(x * 4) / 4;
     const sz = Math.round(z * 4) / 4;

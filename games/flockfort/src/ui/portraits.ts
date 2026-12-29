@@ -1,23 +1,18 @@
 import * as THREE from "three";
 
-import { Actor } from "../render/actors.ts";
 import type { Stamps } from "../render/forts.ts";
 import { painted, setNightfall } from "../render/paint.ts";
 import { WARE_TOYS } from "../render/wares.ts";
 import { WARES } from "../shared/constants.ts";
 import { MID } from "../sim/map.ts";
-import { newUnit } from "../sim/world.ts";
-import type { Team } from "../sim/world.ts";
 
 const CARD = 144;
-const CAST = 300;
 
 /** Photographs toys and cast members for the interface, on the game's own renderer. */
 export class Studio {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(24, 1, 0.1, 60);
-  private readonly cast = new Map<string, string>();
 
   constructor(renderer: THREE.WebGLRenderer) {
     this.renderer = renderer;
@@ -92,29 +87,5 @@ export class Studio {
     }
 
     return shots;
-  }
-
-  /** A cast member in its colours: cheering, or as a caught puff. */
-  member(team: Team, skin: number, caught: boolean) {
-    const key = `${team}${skin}${caught}`;
-    const known = this.cast.get(key);
-
-    if (known !== undefined) {
-      return known;
-    }
-
-    const unit = { ...newUnit("cast", "", team, skin, true), puff: caught };
-    const actor = new Actor(unit, false, false);
-    actor.model(unit);
-    this.scene.add(actor.root);
-    actor.root.updateMatrixWorld(true);
-    setNightfall(0, []);
-    const wolf = team === "wolf";
-    const middle = new THREE.Vector3(MID, caught ? 0.95 : 1.12 * (wolf ? 1.56 : 1), MID);
-    const shot = this.shoot(CAST, middle, wolf ? 2.1 : 1.35, new THREE.Vector3(0.25, 0.3, 1));
-    actor.dispose();
-    this.cast.set(key, shot);
-
-    return shot;
   }
 }

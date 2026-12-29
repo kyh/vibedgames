@@ -505,12 +505,13 @@ export class Fx {
       this.toss("leaf", wash, now, { x, y: 0.5, z: z + 0.3 }, 9, 0.34, 3.6);
     }
 
-    for (let i = 0; i < 9; i += 1) {
-      const a = (i / 9) * TAU + some(-0.2, 0.2);
+    for (let i = 0; i < 14; i += 1) {
+      const a = (i / 14) * TAU + some(-0.2, 0.2);
       this.stroke("leaf", i % 2 ? BRUSH : PINE, now, {
         drag: 4,
-        life: some(0.45, 0.6),
-        size: some(0.85, 1.15),
+        grow: 2.1,
+        life: some(0.4, 0.62),
+        size: some(0.26, 0.4),
         turn: a - Math.PI / 2,
         vx: Math.cos(a) * 3.2,
         vy: Math.sin(a) * 2.6,
