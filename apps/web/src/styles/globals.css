@@ -75,6 +75,20 @@
   height: 100%;
   object-fit: cover;
 }
+::view-transition-old(.fit-poster),
+::view-transition-new(.fit-poster) {
+  object-fit: contain;
+}
+
+/* Carry the game's graph paper into the space around the uncropped poster. */
+.paper-rush-poster {
+  background:
+    linear-gradient(#cedfff0d 1px, transparent 1px) center / 26px 26px,
+    linear-gradient(90deg, #cedfff0d 1px, transparent 1px) center / 26px 26px,
+    radial-gradient(ellipse at left center, #204caa66, transparent 67%),
+    radial-gradient(ellipse at right center, #12988e47, transparent 62%),
+    #101b34;
+}
 
 /* The rail stays above a growing cover, and shows itself live rather than as
    two crossfading snapshots, so its tab highlight is seen sliding. */

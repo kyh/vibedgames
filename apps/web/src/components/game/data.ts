@@ -16,6 +16,19 @@ export {
 
 export const DEFAULT_GAME = "starfall";
 
+/** Share the poster's framing with both ends of the Discover transition. */
+export const coverLayout = (slug: string) => {
+  const framed = slug === "paper-rush";
+
+  return {
+    framed,
+    transition: {
+      viewTransitionClass: framed ? "fit-poster" : undefined,
+      viewTransitionName: "game-cover",
+    },
+  };
+};
+
 export const CATEGORY_LABELS: Record<GameCategory, string> = {
   action: "Action",
   arcade: "Arcade",
