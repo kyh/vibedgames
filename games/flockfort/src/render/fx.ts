@@ -494,6 +494,10 @@ export class Fx {
   }
 
   /** Someone slips out of sight, or into it, in a burst of leaves. */
+  whisk(x: number, z: number, now: number) {
+    this.roll(x, z, now, 9, 0.8, DUST);
+  }
+
   burrow(x: number, z: number, now: number) {
     this.roll(x, z, now, 11, 0.9, BRUSH);
 

@@ -1013,7 +1013,9 @@ export class World {
     });
 
     return (
-      spots.find(({ x, y }) => this.fits(pup, x, y) && !inPen(x, y, 1)) ?? {
+      spots.find(
+        ({ x, y }) => this.fits(pup, x, y) && inPen(x, y, 1) === inPen(owner.x, owner.y, 1),
+      ) ?? {
         x: owner.x,
         y: owner.y,
       }

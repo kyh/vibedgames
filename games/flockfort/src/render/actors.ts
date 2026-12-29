@@ -223,6 +223,8 @@ export class Actor {
   private cheerAt = -9;
   private flopAt = -9;
   private wasTossed = false;
+  /** Whether it comes and goes through leaves, or out in the open. */
+  leafy = false;
   /** How far it has sprung up since it was bought, 0 to 1 and a little over. */
   grown = 1;
   tagLift = 0;
@@ -552,21 +554,25 @@ export class Actor {
 
   /** Slip away behind a burst of leaves. */
   vanish(shown: number) {
-    this.root.scale.setScalar(Actor.swell(shown));
+    this.root.scale.setScalar(this.swell(shown));
     this.tag.visible = false;
     this.ring.visible = false;
     this.smudge.visible = shown > 0.5;
   }
 
-  private static swell(shown: number) {
+  private swell(shown: number) {
     const k = shown * shown * (3 - 2 * shown);
+
+    if (!this.leafy) {
+      return 0.74 + k * 0.26 + Math.sin(shown * Math.PI) * 0.1;
+    }
 
     return Math.max(0.001, k * (1 + Math.sin(shown * Math.PI) * 0.3));
   }
 
   private place(pose: Pose, hop: number, reach: number, shown: number) {
     this.root.position.set(pose.x, 0, pose.y);
-    this.root.scale.setScalar(Actor.swell(shown) * this.grown);
+    this.root.scale.setScalar(this.swell(shown) * this.grown);
     const shrink = 1 - Math.min(0.6, hop * 0.16);
     const wide = (this.team === "wolf" ? 1.02 : 0.74) * this.size * shrink;
     this.smudge.position.x = Math.sin(this.yaw) * reach * 0.8;

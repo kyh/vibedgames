@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { Cue, Pose } from "../net/wire.ts";
 import { FLIGHT, GRID, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
-import { MID, PEN, at } from "../sim/map.ts";
+import { TILE, MID, PEN, at } from "../sim/map.ts";
 import { STAGE } from "../sim/vignette.ts";
 import { eyesOf, sees } from "../sim/sight.ts";
 import { isPup } from "../sim/world.ts";
@@ -456,7 +456,8 @@ export class View {
     const actor = this.actorFor(unit, unit.id === me?.id, foe, View.furOf(world, unit));
     const toss = this.tossOf(unit, this.spotFor(unit, pose, foe, now, dt), now);
     const shownNow = shown || toss !== null;
-    const k = this.enter(unit.id, shownNow, now, dt);
+    this.shroud(world, unit.id, actor, pose);
+    const k = this.enter(unit.id, shownNow, actor.leafy, now, dt);
     actor.root.visible = k > 0.06;
     const last = this.last.get(unit.id) ?? pose;
 
@@ -658,7 +659,23 @@ export class View {
     return nudge;
   }
 
-  private enter(id: string, shown: boolean, now: number, dt: number) {
+  private static wooded(world: World, { x, y }: Pose) {
+    return [-1.5, -0.7, 0, 0.7, 1.5].some((dx) =>
+      [-1.5, -0.7, 0, 0.7, 1.5].some(
+        (dy) => world.groundAt(Math.floor(x + dx), Math.floor(y + dy)) === TILE.tree,
+      ),
+    );
+  }
+
+  private shroud(world: World, id: string, actor: Actor, pose: Pose) {
+    const seen = this.presence.get(id)?.k ?? 0;
+
+    if (seen === 0 || seen === 1) {
+      actor.leafy = View.wooded(world, this.last.get(id) ?? pose);
+    }
+  }
+
+  private enter(id: string, shown: boolean, leafy: boolean, now: number, dt: number) {
     const old = this.presence.get(id) ?? { k: shown ? 1 : 0, seenAt: shown ? now : -9 };
 
     if (shown) {
@@ -669,7 +686,11 @@ export class View {
     const was = this.last.get(id);
 
     if (was && ((aim === 0 && old.k === 1) || (aim === 1 && old.k === 0))) {
-      this.fx.burrow(was.x, was.y, now);
+      if (leafy) {
+        this.fx.burrow(was.x, was.y, now);
+      } else {
+        this.fx.whisk(was.x, was.y, now);
+      }
     }
 
     old.k = Math.min(1, Math.max(0, old.k + Math.sign(aim - old.k) * dt * 3.4));
