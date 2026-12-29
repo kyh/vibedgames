@@ -132,6 +132,7 @@ export class Fx {
   private readonly mesh: THREE.InstancedMesh;
   private readonly rubble: THREE.InstancedMesh;
   private readonly words: {
+    text: string;
     sprite: THREE.Sprite;
     born: number;
     size: number;
@@ -176,7 +177,7 @@ export class Fx {
 
       sprite.visible = false;
       sprite.renderOrder = 9;
-      this.words.push({ born: -9, size: 1, sprite, x: 0, y: 0, z: 0 });
+      this.words.push({ born: -9, size: 1, sprite, text: "", x: 0, y: 0, z: 0 });
       this.group.add(sprite);
     }
   }
@@ -654,6 +655,14 @@ export class Fx {
   }
 
   word(text: string, x: number, y: number, z: number, now: number, color = "#ffffff", size = 1) {
+    if (
+      this.words.some(
+        (w) => w.text === text && now - w.born < 0.5 && Math.hypot(w.x - x, w.z - z) < 4,
+      )
+    ) {
+      return;
+    }
+
     const word = this.words[this.nextWord % WORDS];
     this.nextWord += 1;
 
@@ -671,13 +680,13 @@ export class Fx {
 
     word.sprite.material.map = print;
     word.sprite.material.needsUpdate = true;
-    Object.assign(word, { born: now, size, x, y: this.above(x, y, z), z });
+    Object.assign(word, { born: now, size, text, x, y: this.above(x, y, z), z });
   }
 
   private above(x: number, y: number, z: number) {
     let high = y;
 
-    while (high < y + 1.6 && this.clear(x, high + 1, z, 1.1) < 1) {
+    while (high < y + 1.6 && this.clear(x, high + 1, z, 1.3) < 1) {
       high += 0.4;
     }
 

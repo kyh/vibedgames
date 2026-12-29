@@ -890,7 +890,7 @@ export class View {
         this.fx.free(cue.x, cue.y, now, coat(unit?.skin ?? 0));
         this.freed.set(cue.id, now);
         this.actors.get(cue.id)?.cheer(now + 1.3, now + 0.12);
-        this.fx.word("Free!", cue.x, 2.9, cue.y, now, "#a8f5b4", 1);
+        this.fx.word("Free!", cue.x, 3.3, cue.y, now, "#a8f5b4", 1);
         this.actors.get(cue.by)?.cheer(now + 1.9, now);
         break;
       }
