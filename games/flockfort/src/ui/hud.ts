@@ -459,10 +459,14 @@ export class Hud {
   }
 
   tell(text: string, mine: boolean) {
+    if (this.feed.lastElementChild?.textContent === text) {
+      return;
+    }
+
     const line = el("div", mine ? "line mine" : "line", text);
     this.feed.append(line);
 
-    while (this.feed.childElementCount > 4) {
+    while (this.feed.childElementCount > 2) {
       this.feed.firstElementChild?.remove();
     }
 

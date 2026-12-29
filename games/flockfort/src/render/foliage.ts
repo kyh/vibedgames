@@ -22,7 +22,7 @@ interface Lump {
   r: number;
 }
 
-const DAB = 6;
+const DAB = 9;
 
 const clump = (lumps: Lump[], hue: Hue, dabs: number, size: number, seed: number) => {
   const rng = seeded(seed);
@@ -34,8 +34,9 @@ const clump = (lumps: Lump[], hue: Hue, dabs: number, size: number, seed: number
   const tones = [hue.low, hue.mid, hue.top].map((c) => new THREE.Color(c));
   const mix = new THREE.Color();
 
-  const toneAt = (y: number, stray: number) => {
-    const k = Math.min(1, Math.max(0, (y - low) / (high - low) + stray)) * 2;
+  const toneAt = (y: number, up: number, stray: number) => {
+    const height = (y - low) / (high - low);
+    const k = Math.min(0.999, Math.max(0, height * 0.55 + (up * 0.5 + 0.5) * 0.45 + stray)) * 2;
     const from = tones[Math.min(1, Math.floor(k))] ?? mix;
     const to = tones[Math.min(2, Math.floor(k) + 1)] ?? mix;
 
@@ -52,14 +53,14 @@ const clump = (lumps: Lump[], hue: Hue, dabs: number, size: number, seed: number
   const n = new THREE.Vector3();
 
   for (const l of lumps) {
-    const core = ball(l.r * 0.93, 12).toNonIndexed();
+    const core = ball(l.r * 0.97, 14).toNonIndexed();
     const at = core.getAttribute("position");
     const out = core.getAttribute("normal");
 
     for (let i = 0; i < at.count; i += 1) {
       p.set(at.getX(i) + l.x, at.getY(i) * 0.9 + l.y, at.getZ(i) + l.z);
       n.set(out.getX(i), out.getY(i), out.getZ(i));
-      push(p, n, toneAt(p.y, -0.13));
+      push(p, n, toneAt(p.y, n.y, -0.04));
     }
   }
 
@@ -74,30 +75,33 @@ const clump = (lumps: Lump[], hue: Hue, dabs: number, size: number, seed: number
 
     for (let i = 0; i < count; i += 1) {
       const y = 1 - ((i + 0.5) / count) * 1.72;
-      const a = i * 2.39996 + rng() * 0.5;
+      const a = i * 2.39996 + rng() * 0.9;
       const flat = Math.sqrt(Math.max(0, 1 - y * y));
       n.set(Math.cos(a) * flat, y, Math.sin(a) * flat);
       mid.set(l.x + n.x * l.r, l.y + n.y * l.r * 0.9, l.z + n.z * l.r);
 
       if (
-        lumps.some((o) => o !== l && Math.hypot(mid.x - o.x, mid.y - o.y, mid.z - o.z) < o.r * 0.84)
+        lumps.some((o) => o !== l && Math.hypot(mid.x - o.x, mid.y - o.y, mid.z - o.z) < o.r * 0.9)
       ) {
         continue;
       }
 
-      const r = size * (0.7 + rng() * 0.65);
-      lean.set(n.x + (rng() - 0.5) * 1.1, n.y + 0.25 + (rng() - 0.5) * 0.9, n.z + 0.4).normalize();
+      const r = size * (0.65 + rng() * 0.7);
+      lean.set(n.x + (rng() - 0.5) * 0.6, n.y + (rng() - 0.5) * 0.6, n.z + 0.2).normalize();
       u.set(lean.y, -lean.x, 0.01).normalize();
       v.crossVectors(lean, u);
-      const tone = toneAt(mid.y, (rng() - 0.45) * 0.3).clone();
+      const spin = rng() * Math.PI;
+      const tone = toneAt(mid.y, n.y, y > -0.1 ? 0.03 + rng() * 0.1 : -0.05).clone();
 
       for (let k = 0; k < DAB; k += 1) {
         for (const step of [-1, k, k + 1]) {
-          const turn = (step / DAB) * Math.PI * 2;
-          p.copy(mid);
+          p.copy(mid).addScaledVector(n, 0.02);
 
           if (step >= 0) {
-            p.addScaledVector(u, Math.cos(turn) * r).addScaledVector(v, Math.sin(turn) * r);
+            const turn = (step / DAB) * Math.PI * 2;
+            const long = r * (1 + 0.22 * Math.cos(turn * 2));
+            p.addScaledVector(u, Math.cos(turn + spin) * long);
+            p.addScaledVector(v, Math.sin(turn + spin) * long);
           }
 
           push(p, n, tone);
@@ -137,11 +141,12 @@ const trunk = () => [
   part(drum(0.07, 0.12, 0.7, 6), P.bark, { at: [0.26, 1.05, 0.12], turn: [0.3, 0, -0.8] }),
   part(ball(0.2, 8), P.bark, { at: [0.24, 0.06, 0.14], scale: [1.4, 0.6, 0.8] }),
   part(ball(0.2, 8), P.barkDark, { at: [-0.25, 0.05, 0.08], scale: [1.4, 0.55, 0.8] }),
+  skirt(0.36, 14),
 ];
 
 /** A tree in one of two builds. Its crown is wider than it is tall, like a cloud on a stick. */
 export const tree = (build: number, hue: Hue) =>
-  weld([...trunk(), clump(CROWNS[build] ?? CROWNS[0] ?? [], hue, 520, 0.135, 11 + build * 7)]);
+  weld([...trunk(), clump(CROWNS[build] ?? CROWNS[0] ?? [], hue, 230, 0.15, 11 + build * 7)]);
 
 export const bush = (hue: Hue) =>
   weld([
@@ -152,48 +157,42 @@ export const bush = (hue: Hue) =>
         { r: 0.44, x: 0.5, y: 0.32, z: 0.06 },
       ],
       hue,
-      260,
-      0.11,
+      110,
+      0.13,
       31,
     ),
   ]);
 
-const blade = (
-  x: number,
-  z: number,
-  h: number,
-  lean: number,
-  tone: THREE.Color,
-  root: THREE.Color,
+const blades = (
+  spots: { x: number; z: number; h: number; lean: number }[],
+  root: string,
+  light: string,
 ) => {
-  const w = 0.05 + h * 0.06;
-  const spot = [x - w, 0, z, x + w, 0, z, x + lean, h, z + 0.02];
-
-  return { color: [...root.toArray(), ...root.toArray(), ...tone.toArray()], spot };
-};
-
-/** A tuft of grass blades, standing in the light of the lawn it grows from. */
-export const tuft = (light: string, root: string, seed: number) => {
-  const rng = seeded(seed);
   const spot: number[] = [];
   const color: number[] = [];
-  const tip = new THREE.Color(light);
   const foot = new THREE.Color(root);
+  const tip = new THREE.Color(light);
+  const belly = foot.clone().lerp(tip, 0.55);
 
-  for (let i = 0; i < 9; i += 1) {
-    const x = (rng() - 0.5) * 0.9;
-
-    const b = blade(
-      x,
-      (rng() - 0.5) * 0.4,
-      0.2 + rng() * 0.26,
-      x * 0.35 + (rng() - 0.5) * 0.12,
-      tip,
-      foot,
+  for (const { h, lean, x, z } of spots) {
+    const w = 0.028 + h * 0.055;
+    const mx = x + lean * 0.4;
+    const top = [x + lean * 1.15, h, z + 0.03];
+    const near = [x - w * 0.6, 0, z, x + w * 0.6, 0, z];
+    const mid = [mx - w, h * 0.5, z + 0.01, mx + w, h * 0.5, z + 0.01];
+    spot.push(
+      ...near,
+      ...mid.slice(3),
+      ...near.slice(0, 3),
+      ...mid.slice(3),
+      ...mid.slice(0, 3),
+      ...mid,
+      ...top,
     );
 
-    spot.push(...b.spot);
-    color.push(...b.color);
+    for (const c of [foot, foot, belly, foot, belly, belly, belly, belly, tip]) {
+      color.push(c.r, c.g, c.b);
+    }
   }
 
   const g = new THREE.BufferGeometry();
@@ -203,6 +202,44 @@ export const tuft = (light: string, root: string, seed: number) => {
   g.setAttribute("normal", new THREE.Float32BufferAttribute(up, 3));
 
   return g;
+};
+
+/** A tuft of grass, standing in the light of the lawn it grows from. */
+export const tuft = (seed: number) => {
+  const rng = seeded(seed);
+
+  return blades(
+    Array.from({ length: 8 }, () => {
+      const x = (rng() - 0.5) * 0.66;
+
+      return {
+        h: 0.16 + rng() * 0.2,
+        lean: x * 0.4 + (rng() - 0.5) * 0.1,
+        x,
+        z: (rng() - 0.5) * 0.3,
+      };
+    }),
+    "#ffffff",
+    "#ffffff",
+  );
+};
+
+/** Grass lapping the foot of something round, or square when `corner` nears 1. */
+export const skirt = (r: number, count: number, corner = 0, tall = 0.24) => {
+  const rng = seeded(count + Math.round(r * 100));
+
+  return blades(
+    Array.from({ length: count }, (_, i) => {
+      const a = (i / count) * Math.PI * 2 + rng() * 0.3;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      const out = r * (1 - corner + corner / Math.max(Math.abs(c), Math.abs(s))) + rng() * 0.08;
+
+      return { h: tall * (0.6 + rng() * 0.7), lean: c * 0.08, x: c * out, z: s * out };
+    }),
+    "#79c043",
+    "#b2de55",
+  );
 };
 
 /** A few open flowers, petals flat to the sky. */
@@ -240,22 +277,30 @@ export const flowers = (petal: string, heart: string, seed: number) => {
   return weld(parts);
 };
 
-const cap = (r: number, at: readonly [number, number, number], turn: number) =>
-  part(crag(r, turn), P.moss, { at, scale: [1, 0.42, 1], turn: [0, turn, 0] });
+/** Moss hanging over the shoulder of a stone. */
+export const moss = (r: number, x: number, y: number, z: number) => [
+  part(ball(r, 12), P.moss, { at: [x, y, z], scale: [1.1, 0.4, 0.95], wobble: 0.05 }),
+  part(ball(r * 0.62, 10), P.moss, { at: [x - r * 0.55, y - r * 0.22, z + r * 0.5], wobble: 0.04 }),
+  part(ball(r * 0.5, 10), P.crown, {
+    at: [x + r * 0.35, y + r * 0.1, z + r * 0.3],
+    scale: [1.2, 0.5, 1],
+  }),
+];
 
 /** A pile of broad stones with moss on top. */
 export const rock = () =>
   weld([
-    part(crag(0.86, 1), P.stone, { at: [-0.18, 0.42, -0.04], scale: [1.06, 0.92, 0.95] }),
-    part(crag(0.56, 2.3), P.stoneLight, { at: [0.56, 0.26, 0.42], turn: [0.2, 1, 0] }),
-    part(crag(0.34, 3.7), P.stoneDark, { at: [-0.7, 0.14, 0.62] }),
-    cap(0.6, [-0.2, 1.03, -0.12], 0.4),
+    part(crag(0.92, 1, 0), P.stone, { at: [-0.18, 0.44, -0.04], scale: [1.1, 0.95, 0.98] }),
+    part(crag(0.6, 2.3, 0), P.stoneLight, { at: [0.58, 0.24, 0.4], turn: [0.2, 1, 0] }),
+    part(crag(0.36, 3.7, 0), P.stoneDark, { at: [-0.74, 0.12, 0.6] }),
+    ...moss(0.46, -0.24, 1.12, -0.06),
+    skirt(1, 46),
   ]);
 
 export const pebble = () =>
   weld([
-    part(crag(0.26, 1.2), P.stoneLight, { at: [0, 0.07, 0], scale: [1.3, 0.6, 1] }),
-    part(crag(0.15, 2.2), P.stone, { at: [0.36, 0.04, 0.12], scale: [1.2, 0.6, 1] }),
+    part(crag(0.26, 1.2, 0), P.stoneLight, { at: [0, 0.07, 0], scale: [1.3, 0.6, 1] }),
+    part(crag(0.15, 2.2, 0), P.stone, { at: [0.36, 0.04, 0.12], scale: [1.2, 0.6, 1] }),
   ]);
 
 /** A felled tree's stump. */

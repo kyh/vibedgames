@@ -14,7 +14,7 @@ import { COATS, PAINT, coat } from "./palette.ts";
 const SIZE = { pup: 0.74, sheep: 1.14, wolf: 1.12 };
 const RING = { sheep: 0.78, wolf: 1.2 };
 const FOE = "#ff3b30";
-const CAST = { brush: 0.02, shade: "#c6b3e4", soft: 0.35 };
+const CAST = { brush: 0.02, keep: 0.5, shade: "#c6b3e4", soft: 0.35 };
 
 const skinPaint = painted(CAST);
 const ink = inked(PAINT.ink);
@@ -296,6 +296,7 @@ export class Actor {
       tight: false,
       toss: 0,
     };
+
     this.pose(unit, { a: 0, f: Math.PI / 2 - 0.42, x: unit.x, y: unit.y }, still);
     const puppet = unit.puff ? this.shorn : this.whole;
 
@@ -454,6 +455,7 @@ export class Actor {
     const step = this.stride;
     const jump = cheer ? Math.abs(Math.sin(now * 7.5 + unit.skin)) * 0.5 : 0;
     const flung = Math.sin(s.toss * Math.PI) * 2.1;
+
     const lift =
       air * 1.7 +
       Math.abs(Math.sin(step)) * run * (wolf ? 0.3 : 0.34) +
@@ -461,6 +463,7 @@ export class Actor {
       flung +
       Math.max(0, -bite) * 0.12 +
       Math.max(0, -work) * 0.3;
+
     const climb = dt > 0 ? (lift - this.high) / dt : 0;
     this.high = lift;
 
@@ -473,8 +476,9 @@ export class Actor {
     const reach = bite < 0 ? bite * 0.42 : bite * 0.95;
     puppet.hip.position.set(Math.sin(this.yaw) * reach, lift, Math.cos(this.yaw) * reach);
     const roll = this.lean.step(Math.max(-0.3, Math.min(0.3, -spin * 0.035)) * (0.3 + run), dt);
-    const rock = Math.sin(step) * 0.17 * run - Math.sin(this.show) * run * 0.12;
+    const rock = Math.sin(step) * 0.1 * run - Math.sin(this.show) * run * 0.08;
     puppet.hip.rotation.set(0, this.show, roll + rock + s.toss * Math.PI * 2, "YXZ");
+
     const tip =
       run * 0.12 +
       (bite < 0 ? bite * 0.3 : bite * 0.2) +
@@ -483,6 +487,7 @@ export class Actor {
       work * 0.3 -
       call * 0.55 -
       fear * 0.12;
+
     puppet.torso.rotation.set(
       tip - 0.26,
       Math.sin(now * 0.7 + unit.skin * 3) * 0.16 * (1 - run) * (cheer || fear > 0.5 ? 0 : 1),
@@ -525,8 +530,16 @@ export class Actor {
     },
     dt: number,
   ) {
-    const flop = this.earLag.step(Math.max(-1.2, Math.min(1.2, -k.climb * 0.3)) - k.run * 0.3 - k.fear * 0.95, dt);
-    const drag = this.tailLag.step(Math.max(-1, Math.min(1, -k.climb * 0.24)) + k.run * 0.3 + k.call * 0.5, dt);
+    const flop = this.earLag.step(
+      Math.max(-1.2, Math.min(1.2, -k.climb * 0.3)) - k.run * 0.3 - k.fear * 0.95,
+      dt,
+    );
+
+    const drag = this.tailLag.step(
+      Math.max(-1, Math.min(1, -k.climb * 0.24)) + k.run * 0.3 + k.call * 0.5,
+      dt,
+    );
+
     const flick = Math.max(0, Math.sin(k.now * 1.9 + unit.skin * 4) - 0.94) * 6;
     const [, fy, fz] = puppet.figure.feet.at;
 

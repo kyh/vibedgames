@@ -181,14 +181,14 @@ input {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 5px;
+  gap: 9px;
 }
 .line {
-  padding: 1px 12px;
-  border-radius: 12px;
-  font-size: 15px;
-  background: rgba(67, 41, 79, 0.78);
-  color: var(--cream);
+  padding: 2px 14px;
+  border-radius: 14px;
+  font-size: 16px;
+  background: var(--cream);
+  box-shadow: 0 0 0 2.5px var(--ink);
   transition:
     opacity 0.35s,
     transform 0.35s;
@@ -259,8 +259,8 @@ input {
   transform: translateY(-9px);
 }
 .card.poor > :first-child {
-  filter: grayscale(0.9);
-  opacity: 0.45;
+  filter: saturate(0.55);
+  opacity: 0.72;
 }
 .card:active {
   transform: translateY(3px);
@@ -278,6 +278,9 @@ input {
   text-align: center;
   color: var(--cream);
   background: var(--ink);
+}
+.card.poor {
+  background: #e6d3ac;
 }
 .card.poor .cost {
   background: var(--red-deep);
@@ -367,9 +370,6 @@ input {
   background: var(--ink);
   opacity: 0;
   transform: translate(-50%, -8px) scale(0.92);
-  transition:
-    opacity 0.2s,
-    transform 0.2s;
 }
 .banner.on {
   opacity: 1;

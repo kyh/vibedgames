@@ -273,7 +273,12 @@ const wolfFace = (g: Pen, mood: Mood) => {
     const arch = sly || mood === "glad" ? 14 : 0;
     stroke(g, 19, () => {
       g.moveTo(x - side * 36, (mood === "sad" ? 32 : 52 + drop) - arch);
-      g.quadraticCurveTo(x + side * 2, 24 + drop * 0.6 - arch, x + side * 40, mood === "sad" ? 54 : 38);
+      g.quadraticCurveTo(
+        x + side * 2,
+        24 + drop * 0.6 - arch,
+        x + side * 40,
+        mood === "sad" ? 54 : 38,
+      );
     });
     blush(g, x + side * 58, 236, "rgba(255, 140, 170, 0.55)");
   }

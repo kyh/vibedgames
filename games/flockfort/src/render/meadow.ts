@@ -33,10 +33,10 @@ const HELPERS = `
     float dabs = texture2D(uGrain, p * 0.21).g - 0.5;
     float tone = wide * 0.62 + mid * 0.38 + blades * 0.17 + dabs * 0.05;
     vec3 c = ${glsl("#93d047")};
-    c = mix(c, ${glsl("#7cc441")}, cut(0.52, 1.0 - tone + blades * 0.1));
-    c = mix(c, ${glsl("#63b249")}, cut(0.6, 1.0 - tone));
-    c = mix(c, ${glsl("#aedd52")}, cut(0.55, tone));
-    c = mix(c, ${glsl("#c6e867")}, cut(0.63, tone + dabs * 0.12));
+    c = mix(c, ${glsl("#86c944")}, cut(0.52, 1.0 - tone + blades * 0.1));
+    c = mix(c, ${glsl("#74bd47")}, cut(0.6, 1.0 - tone));
+    c = mix(c, ${glsl("#a2d74b")}, cut(0.55, tone));
+    c = mix(c, ${glsl("#b5df58")}, cut(0.63, tone + dabs * 0.12));
     return c;
   }
   vec2 spin(vec2 c) {
@@ -69,18 +69,19 @@ const PAINT = `
     float tooth = texture2D(uGrain, p * 0.33).a - 0.5;
     vec3 c = lawn(p);
 
-    float track = m.r + blades * 0.85 + dabs * 0.55;
-    vec3 dirt = mix(${glsl("#ecd79a")}, ${glsl("#f6e7b4")}, cut(0.09, dabs + tooth * 0.2));
-    dirt = mix(dirt, ${glsl("#dcc084")}, cut(0.13, -dabs + tooth * 0.2));
-    c = mix(c, ${glsl("#5da447")}, cut(0.0, track));
-    c = mix(c, dirt, cut(0.14, track));
+    float track = m.r + blades * 0.4 + dabs * 0.5;
+    float worn = texture2D(uGrain, p * 0.075 + 0.3).g - 0.5;
+    vec3 dirt = mix(${glsl("#ecd79a")}, ${glsl("#f4e3ad")}, cut(0.07, worn));
+    dirt = mix(dirt, ${glsl("#e2c98c")}, cut(0.11, -worn));
+    c = mix(c, ${glsl("#6db046")}, cut(0.02, track));
+    c = mix(c, dirt, cut(0.1, track));
 
     float yard = m.a + dabs * 0.7 + blades * 0.4;
     vec3 slab = slabs(p * 0.72 + dabs * 0.13);
-    float seam = slab.x + tooth * 0.1;
+    float seam = slab.x + tooth * 0.03;
     float lay = cut(0.1, seam) * step(0.13, slab.y + step(1.6, m.a));
     vec3 pave = mix(${glsl("#d9c79c")}, ${glsl("#efe0b6")}, slab.z);
-    pave = mix(pave, ${glsl("#f8edca")}, cut(0.36, seam + dabs * 0.5) * 0.7);
+    pave = mix(pave, ${glsl("#f8edca")}, cut(0.36, seam + worn * 0.5) * 0.55);
     pave = mix(${glsl("#b79f7c")}, pave, cut(0.15, seam));
     vec3 bed = mix(c, ${glsl("#c9b27c")}, cut(1.2, m.a + dabs));
     c = mix(c, mix(bed, pave, lay), cut(0.0, yard));
@@ -124,6 +125,21 @@ export const BLADES = {
     float tip = clamp((vOwn.y - 0.02) * 2.4, 0.0, 1.0);
     diffuseColor.rgb = mix(lawn(vFoot), lawn(vFoot) * vec3(1.32, 1.17, 0.9), tip);`,
   uniforms: { uMasks: { value: masks } },
+};
+
+/** How far inside bare ground (path, paving, water or heath) a spot lies, in tiles. */
+export const bareness = (x: number, z: number) => {
+  const i = Math.floor((x / GRID) * SIDE);
+  const j = Math.floor((z / GRID) * SIDE);
+
+  if (i < 0 || j < 0 || i >= SIDE || j >= SIDE) {
+    return -REACH;
+  }
+
+  const at = (j * SIDE + i) * 4;
+  const deep = Math.max(...data.subarray(at, at + 4));
+
+  return (deep / 255 - 0.5) * REACH * 2;
 };
 
 interface Track {

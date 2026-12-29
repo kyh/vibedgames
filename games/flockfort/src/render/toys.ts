@@ -2,12 +2,16 @@ import type * as THREE from "three";
 
 import type { PieceKind } from "../shared/constants.ts";
 import { PAINT as P } from "./palette.ts";
+import { moss, skirt } from "./foliage.ts";
 import { ball, block, cone, crag, drum, part, ring, weld } from "./shapes.ts";
 
 type Parts = THREE.BufferGeometry[];
 
 /** How worn a piece is drawn: 0 whole, 1 bitten, 2 nearly gone. */
 export type Wear = 0 | 1 | 2;
+
+/** Which of the ways it can be stacked. */
+export type Kin = 0 | 1 | 2;
 
 const HALF = Math.PI / 2;
 
@@ -24,13 +28,13 @@ const straws = (n: number, seed: number, y: number, r: number) =>
   });
 
 const hayBlock = (x: number, z: number, y: number, tall: number, seed: number) => [
-  part(block(0.93, tall, 1.84, 0.17), seed % 2 ? P.hay : "#f2c24f", {
+  part(block(0.98, tall, 1.94, 0.17), seed % 2 ? P.hay : "#f2c24f", {
     at: [x, y + tall / 2, z],
     turn: [0, (seed % 3) * 0.02 - 0.02, 0],
     wobble: 0.035,
   }),
   ...[-0.46, 0.46].map((d) =>
-    part(block(0.98, tall + 0.05, 0.1, 0.05), P.clay, { at: [x, y + tall / 2, z + d], wash: 0.5 }),
+    part(block(1.03, tall + 0.05, 0.1, 0.05), P.clay, { at: [x, y + tall / 2, z + d], wash: 0.5 }),
   ),
 ];
 
@@ -43,19 +47,60 @@ const strands = (x: number, y: number, seed: number) =>
     }),
   );
 
-const bale = (wear: Wear = 0) => {
-  const parts: Parts = [...hayBlock(-0.47, 0, 0, 0.72, 1), ...hayBlock(0.47, 0, 0, 0.7, 2)];
+const turned = (parts: Parts, by: number) => parts.map((g) => g.rotateY(by));
 
-  if (wear < 2) {
-    parts.push(...hayBlock(-0.44, 0.02, 0.68, 0.62, 3), ...strands(-0.44, 1.31, 3));
-  }
+const roll = (x: number, y: number, z: number, long: number, seed: number) => [
+  part(drum(0.5, 0.5, long, 16), seed % 2 ? P.hay : "#f2c24f", {
+    at: [x, y, z],
+    turn: [HALF, 0, 0],
+    wobble: 0.03,
+  }),
+  ...[-0.24, 0.24].map((d) =>
+    part(drum(0.525, 0.525, 0.09, 16), P.clay, {
+      at: [x, y, z + d * long],
+      turn: [HALF, 0, 0],
+      wash: 0.5,
+    }),
+  ),
+  ...[-1, 1].flatMap((side) =>
+    [0.4, 0.27, 0.14].map((r, i) =>
+      part(drum(r, r, 0.04, 14), i % 2 ? P.hay : P.hayLight, {
+        at: [x, y, z + side * (long / 2 + 0.01 + i * 0.012)],
+        turn: [HALF, 0, 0],
+        wash: 0.2,
+      }),
+    ),
+  ),
+];
 
-  if (wear < 1) {
-    parts.push(...hayBlock(0.48, -0.03, 0.66, 0.6, 4), ...strands(0.48, 1.27, 4));
-  }
+const STACKS = [
+  (wear: Wear) => [
+    ...hayBlock(-0.49, 0, 0, 0.72, 1),
+    ...hayBlock(0.49, 0, 0, 0.7, 2),
+    ...(wear < 2 ? [...hayBlock(-0.46, 0.02, 0.68, 0.62, 3), ...strands(-0.44, 1.31, 3)] : []),
+    ...(wear < 1 ? [...hayBlock(0.5, -0.03, 0.66, 0.6, 4), ...strands(0.48, 1.27, 4)] : []),
+  ],
+  (wear: Wear) => [
+    ...hayBlock(-0.49, 0, 0, 0.7, 2),
+    ...hayBlock(0.49, 0, 0, 0.74, 1),
+    ...(wear < 2 ? turned(hayBlock(0.08, 0, 0.7, 0.66, 3), HALF + 0.08) : []),
+    ...(wear < 1 ? turned([...hayBlock(-0.72, 0.1, 0.7, 0.46, 4)], HALF) : []),
+  ],
+  (wear: Wear) => [
+    ...roll(-0.49, 0.49, 0, 1.9, 1),
+    ...roll(0.49, 0.49, 0, 1.84, 2),
+    ...(wear < 2 ? roll(0.02, 1.3, 0.04, 1.66, 3) : []),
+  ],
+];
 
+const bale = (wear: Wear = 0, kin: Kin = 0) => {
+  const parts: Parts = STACKS[kin]?.(wear) ?? [];
   const top = [1.24, 1, 0.72][wear] ?? 1;
-  parts.push(...straws(8 + wear * 8, wear, top, 0.62), ...straws(9 + wear * 6, 5, 0.1, 1.22));
+  parts.push(
+    ...straws(8 + wear * 8, wear + kin * 2, top, 0.62),
+    ...straws(9 + wear * 6, 5 + kin, 0.1, 1.22),
+    skirt(0.97, 54, 0.9),
+  );
 
   return weld(parts);
 };
@@ -78,32 +123,41 @@ const log = (r: number, long: number, at: readonly [number, number, number], alo
   return parts;
 };
 
-const timber = (wear: Wear = 0) => {
-  const parts: Parts = [];
-
-  for (const x of [-0.62, 0, 0.62]) {
-    parts.push(...log(0.31, 1.86, [x, 0.31, 0], false));
+const piles = (kin: Kin, wear: Wear) => {
+  if (kin === 1) {
+    return [
+      ...[-0.62, 0, 0.62].flatMap((z) => log(0.31, 1.9, [0, 0.31, z], true)),
+      ...[-0.31, 0.31]
+        .slice(wear > 1 ? 1 : 0)
+        .flatMap((z) => log(0.31, 1.84, [0.04, 0.86, z], true)),
+      ...(wear === 0 ? log(0.3, 1.76, [-0.04, 1.4, 0.02], true) : []),
+      ...[-0.9, 0.9].flatMap((z) =>
+        [-0.5, 0.5].map((x) =>
+          part(drum(0.07, 0.1, 1.3, 6), P.woodDark, { at: [x, 0.62, z], turn: [z * -0.1, 0, 0] }),
+        ),
+      ),
+    ];
   }
 
-  for (const [i, z] of [-0.6, 0.6, 0].entries()) {
-    if (i < 3 - wear) {
-      parts.push(...log(0.31, 1.86, [0, 0.9, z], true));
-    }
-  }
+  const lift = kin === 2 ? 0.02 : 0;
 
-  if (wear === 0) {
-    for (const x of [-0.32, 0.32]) {
-      parts.push(...log(0.28, 1.7, [x, 1.44, 0], false));
-    }
-  }
+  return [
+    ...[-0.62, 0, 0.62].flatMap((x) => log(0.31, 1.9, [x, 0.31, 0], false)),
+    ...[-0.6, 0.6, 0].slice(0, 3 - wear).flatMap((z) => log(0.31, 1.9, [0, 0.9 + lift, z], true)),
+    ...(wear === 0 && kin === 0
+      ? [-0.32, 0.32].flatMap((x) => log(0.28, 1.7, [x, 1.44, 0], false))
+      : []),
+    ...(wear === 0 && kin === 2 ? turned(log(0.3, 1.9, [0, 1.46, 0], true), 0.72) : []),
+  ];
+};
 
-  for (const [x, z] of [
-    [-0.78, -0.78],
-    [0.78, 0.78],
-  ] as const) {
+const timber = (wear: Wear = 0, kin: Kin = 0) => {
+  const parts: Parts = [...piles(kin, wear), skirt(0.96, 50, 0.9)];
+
+  for (const d of kin === 1 ? [] : [-0.78, 0.78]) {
     parts.push(
-      part(ring(0.35, 0.055), P.rope, { at: [x, 0.62, z], turn: [HALF, 0, 0.3], wash: 0.4 }),
-      part(ring(0.35, 0.055), P.rope, { at: [x, 0.74, z], turn: [HALF, 0, -0.2], wash: 0.4 }),
+      part(ring(0.35, 0.055), P.rope, { at: [d, 0.62, d], turn: [HALF, 0, 0.3], wash: 0.4 }),
+      part(ring(0.35, 0.055), P.rope, { at: [d, 0.74, d], turn: [HALF, 0, -0.2], wash: 0.4 }),
     );
   }
 
@@ -120,43 +174,44 @@ const timber = (wear: Wear = 0) => {
 };
 
 const COURSES = [
-  { count: 4, r: 0.56, spread: 0.46, y: 0.4 },
-  { count: 4, r: 0.52, spread: 0.42, y: 1.02 },
-  { count: 3, r: 0.44, spread: 0.32, y: 1.55 },
+  { count: 4, size: 0.98, spread: 0.68, y: 0.36 },
+  { count: 4, size: 0.86, spread: 0.6, y: 0.98 },
+  { count: 2, size: 0.84, spread: 0.42, y: 1.54 },
 ];
 
-const STONES = [P.stone, P.stoneLight, P.stoneDark, "#c4b6ae"] as const;
+const STONES = [P.stone, P.stoneLight, "#b5a49a", "#d2bfa6"] as const;
 
-const cobble = (wear: Wear = 0) => {
-  const parts: Parts = [
-    part(block(1.72, 0.7, 1.72, 0.2), P.stoneDark, { at: [0, 0.34, 0], wobble: 0.05 }),
-  ];
+const cobble = (wear: Wear = 0, kin: Kin = 0) => {
+  const parts: Parts = [skirt(0.99, 52, 0.7)];
 
   for (const [row, c] of COURSES.entries()) {
-    const count = row === 2 ? c.count - wear * 2 : c.count - (row === 1 && wear === 2 ? 2 : 0);
+    const kept = [c.count, row === 2 ? 0 : c.count, [4, 2, 0][row] ?? 0][wear] ?? c.count;
 
-    for (let i = 0; i < count; i += 1) {
-      const a = (i / c.count) * Math.PI * 2 + 0.78 + row * 0.35;
+    for (let i = 0; i < kept; i += 1) {
+      const a = (i / c.count) * Math.PI * 2 + Math.PI / 4 + (row === 2 ? kin * 1.1 : row * 0.1);
+      const s = c.size * (1 + (((i + kin + row) % 3) - 1) * 0.08);
       parts.push(
-        part(crag(c.r, i + row * 3.1), STONES[(i + row) % 4] ?? P.stone, {
-          at: [Math.cos(a) * c.spread * 1.35, c.y, Math.sin(a) * c.spread * 1.35],
-          scale: [1.1, 0.86, 1.1],
-          turn: [0, i * 1.3 + row, 0],
+        part(block(s * 1.04, s * 0.72, s, 0.2), STONES[(i * 3 + row + kin) % 4] ?? P.stone, {
+          at: [Math.cos(a) * c.spread, c.y, Math.sin(a) * c.spread],
+          turn: [0, (((i * 5 + kin + row) % 5) - 2) * 0.09, (((i + kin) % 3) - 1) * 0.04],
+          wobble: 0.075,
         }),
       );
     }
   }
 
-  const top = [1.86, 1.4, 1.1][wear] ?? 1;
-  parts.push(
-    part(crag(0.4, 5), P.moss, { at: [-0.12, top, 0.05], scale: [1.2, 0.34, 1] }),
-    part(crag(0.26, 6), P.crown, { at: [0.62, 1.22, 0.5], scale: [1.1, 0.4, 1] }),
-    part(crag(0.22, 7), P.moss, { at: [-0.75, 0.72, 0.6], scale: [1, 0.5, 1] }),
-  );
+  if (kin !== 1) {
+    const top = [1.84, 1.3, 0.72][wear] ?? 1;
+    parts.push(...moss(0.3, kin ? 0.16 : -0.14, top, 0.06));
+  }
+
+  if (kin !== 2) {
+    parts.push(...moss(0.24, 0.62, 1.24, 0.6));
+  }
 
   for (let i = 0; i < wear * 4; i += 1) {
     parts.push(
-      part(crag(0.2, i), STONES[i % 4] ?? P.stone, {
+      part(crag(0.2, i, 0), STONES[i % 4] ?? P.stone, {
         at: [Math.cos(i * 2.4) * 1.05, 0.1, Math.sin(i * 2.4) * 1.05],
       }),
     );
@@ -222,15 +277,14 @@ const barn = (wear: Wear = 0) => {
     );
   }
 
-  if (wear < 2) {
-    parts.push(...straws(7, 2, 0.12, 2));
-  }
+  parts.push(skirt(1.86, 90, 0.9));
 
   return weld(parts);
 };
 
 const post = () =>
   weld([
+    skirt(0.4, 18),
     part(drum(0.3, 0.36, 1.15, 9), P.wood, { at: [0, 0.56, 0], wobble: 0.04 }),
     part(drum(0.27, 0.27, 0.05, 9), P.woodLight, { at: [0, 1.15, 0], turn: [0.1, 0, 0.06] }),
     part(drum(0.14, 0.14, 0.06, 9), P.wood, { at: [0, 1.16, 0], turn: [0.1, 0, 0.06], wash: 0 }),
@@ -288,6 +342,7 @@ const clover = () =>
     ...acorn(0.05, 0.52, 0.08, 1.2),
     ...acorn(-0.62, 0.5, 0.05, 1),
     ...acorn(0.12, 0.5, 0.62, 0.9),
+    skirt(0.98, 40, 0.9),
   ]);
 
 const chime = () => {
@@ -367,7 +422,7 @@ const hollow = () => {
 };
 
 /** Every fort piece as one painted geometry, its foot at the origin. */
-export const TOYS: Record<PieceKind, (wear?: Wear) => ReturnType<typeof weld>> = {
+export const TOYS: Record<PieceKind, (wear?: Wear, kin?: Kin) => ReturnType<typeof weld>> = {
   bale,
   barn,
   chime,
@@ -383,6 +438,7 @@ export const TOYS: Record<PieceKind, (wear?: Wear) => ReturnType<typeof weld>> =
 /** One post of the pen's fence, with the rail that runs on to the next. */
 export const fencePost = () =>
   weld([
+    skirt(0.28, 12, 0, 0.18),
     part(drum(0.2, 0.26, 1.5, 9), P.wood, { at: [0, 0.74, 0], wobble: 0.05 }),
     part(drum(0.18, 0.18, 0.05, 9), P.woodLight, { at: [0, 1.5, 0], turn: [0.12, 0, 0.08] }),
     part(ring(0.25, 0.045), P.rope, { at: [0, 0.98, 0], turn: [HALF, 0.12, 0], wash: 0.4 }),

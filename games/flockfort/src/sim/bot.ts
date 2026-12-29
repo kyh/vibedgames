@@ -205,12 +205,38 @@ export class Bots {
         this.sheep(world, unit, mind, now, dt);
       }
 
+      if (!mind.hop && !unit.puff) {
+        Bots.spread(world, unit, dt);
+      }
+
       world.unstick(unit);
     }
 
     for (const id of this.minds.keys()) {
       if (!world.units.has(id)) {
         this.minds.delete(id);
+      }
+    }
+  }
+
+  private static spread(world: World, unit: Unit, dt: number) {
+    const want = unit.team === "wolf" ? 1.9 : 1.15;
+
+    for (const other of world.units.values()) {
+      if (other === unit || other.team !== unit.team || other.puff || other.air > 0) {
+        continue;
+      }
+
+      const dx = unit.x - other.x;
+      const dy = unit.y - other.y;
+      const far = Math.hypot(dx, dy);
+
+      if (far < want) {
+        const a =
+          far < 0.05 ? unit.skin * 2.4 + (unit.id < other.id ? 0 : Math.PI) : Math.atan2(dy, dx);
+
+        const push = Math.min(0.12, (want - far) * dt * 3.2);
+        world.move(unit, Math.cos(a) * push, Math.sin(a) * push);
       }
     }
   }

@@ -1,9 +1,10 @@
 import * as THREE from "three";
 
 import { BRACE_RADIUS, BRACE_TIME } from "../shared/constants.ts";
+import type { PieceKind } from "../shared/constants.ts";
 import { finish } from "./paint.ts";
 import { PAINT } from "./palette.ts";
-import { block } from "./shapes.ts";
+import { block, crag } from "./shapes.ts";
 import { Strokes } from "./strokes.ts";
 import type { Stroke, StrokeKind } from "./strokes.ts";
 
@@ -35,6 +36,7 @@ interface Chip {
   long: number;
   turn: number;
   color: string;
+  round: boolean;
 }
 
 interface Fall {
@@ -43,6 +45,26 @@ interface Fall {
   at: number;
   down: boolean;
 }
+
+const CUTS = { bit: [1, 1.6], plank: [3, 5.5], rock: [0.9, 1.3] } as const;
+
+export type Stuff = "hay" | "leaf" | "roof" | "stone" | "wood";
+
+const STUFF: Record<PieceKind, Stuff> = {
+  bale: "hay",
+  barn: "roof",
+  chime: "wood",
+  clover: "leaf",
+  cobble: "stone",
+  hollow: "hay",
+  honey: "wood",
+  lantern: "wood",
+  post: "wood",
+  timber: "wood",
+};
+
+const STRAW: Wash = ["#fff0a8", "#e0a63c"];
+const SOOT: Wash = ["#efe6dc", "#b9adb4"];
 
 const some = (from: number, to: number) => from + Math.random() * (to - from);
 
@@ -88,13 +110,11 @@ varying vec3 vToEye;
 varying float vHigh;
 uniform float uAge;
 void main() {
-  float rim = pow(1.0 - abs(dot(vNormalAt, vToEye)), 2.0);
-  float foot = 1.0 - smoothstep(0.0, 0.55, vHigh);
-  float band = smoothstep(0.93, 1.0, sin(vHigh * 5.0 - uAge * 6.0));
+  float rim = smoothstep(0.7, 0.86, 1.0 - abs(dot(vNormalAt, vToEye)));
+  float foot = 1.0 - smoothstep(0.05, 0.12, vHigh);
   float left = 1.0 - smoothstep(${(BRACE_TIME - 1).toFixed(1)}, ${BRACE_TIME.toFixed(1)}, uAge);
-  float light = rim * 0.6 + foot * 0.75 + band * 0.3;
-  float a = (light > 0.62 ? 0.8 : light > 0.24 ? 0.36 : 0.14) * left;
-  gl_FragColor = vec4(mix(vec3(1.0, 0.74, 0.22), vec3(1.0, 0.95, 0.7), step(0.24, light)), a);
+  float a = max(rim * 0.34, foot * 0.8) * left;
+  gl_FragColor = vec4(mix(vec3(1.0, 0.92, 0.62), vec3(1.0, 0.74, 0.22), foot), a);
   #include <colorspace_fragment>
 }`;
 
@@ -104,6 +124,7 @@ export class Fx {
   private readonly strokes = new Strokes();
   private readonly chips: Chip[] = [];
   private readonly mesh: THREE.InstancedMesh;
+  private readonly rubble: THREE.InstancedMesh;
   private readonly words: {
     sprite: THREE.Sprite;
     born: number;
@@ -130,15 +151,17 @@ export class Fx {
   private nextWord = 0;
 
   constructor() {
-    this.mesh = new THREE.InstancedMesh(
-      block(1, 1, 1),
-      finish(new THREE.MeshLambertMaterial(), { brush: 0 }),
-      CHIPS,
-    );
-    this.mesh.castShadow = true;
-    this.mesh.frustumCulled = false;
-    this.mesh.setColorAt(0, this.c.set("#fff"));
-    this.group.add(this.mesh, this.strokes.mesh);
+    const paint = finish(new THREE.MeshLambertMaterial(), { brush: 0 });
+    this.mesh = new THREE.InstancedMesh(block(1, 1, 1), paint, CHIPS);
+    this.rubble = new THREE.InstancedMesh(crag(0.62, 3, 0), paint, CHIPS);
+
+    for (const mesh of [this.mesh, this.rubble]) {
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      mesh.setColorAt(0, this.c.set("#fff"));
+    }
+
+    this.group.add(this.mesh, this.rubble, this.strokes.mesh);
 
     for (let i = 0; i < WORDS; i += 1) {
       const sprite = new THREE.Sprite(
@@ -228,12 +251,31 @@ export class Fx {
     }
   }
 
-  private flash(x: number, y: number, z: number, now: number, size: number, wash = FLASH) {
-    this.stroke("star", wash, now, { grow: 1.25, life: 0.2, size, turn: some(0, TAU), x, y, z });
+  private flash(x: number, y: number, z: number, now: number, size: number, back = 0) {
+    this.stroke("star", FLASH, now, {
+      grow: 1.25,
+      life: 0.18,
+      size,
+      turn: some(0, TAU),
+      x,
+      y,
+      z: z - back,
+    });
   }
 
   /** Solid bits of what broke. */
-  chip(x: number, y: number, z: number, now: number, colors: string[], count: number, big: number) {
+  chip(
+    x: number,
+    y: number,
+    z: number,
+    now: number,
+    colors: string[],
+    count: number,
+    big: number,
+    cut: "bit" | "plank" | "rock" = "bit",
+  ) {
+    const [short, long] = CUTS[cut];
+
     for (let i = 0; i < count && this.chips.length < CHIPS; i += 1) {
       const a = Math.random() * TAU;
       const speed = some(1.6, 4.4) * (0.7 + big);
@@ -241,8 +283,9 @@ export class Fx {
         born: now,
         color: colors[i % colors.length] ?? "#fff",
         life: some(0.55, 0.95),
-        long: some(1, 2.6),
-        size: some(0.1, 0.2) * (0.7 + big),
+        long: some(short, long),
+        round: cut === "rock",
+        size: some(0.1, 0.2) * (0.7 + big) * (cut === "rock" ? 1.7 : 1),
         turn: some(0, TAU),
         vx: Math.cos(a) * speed,
         vy: some(4, 8) * (0.6 + big * 0.5),
@@ -273,8 +316,8 @@ export class Fx {
 
   /** Taking off or landing. */
   thump(x: number, z: number, now: number, wide = 0.6) {
-    this.roll(x, z, now, 7, wide, DUST);
-    this.toss("leaf", GRASS, now, { x, y: 0.2, z }, 5, 0.13, 2.6);
+    this.roll(x, z, now, 5, wide * 0.8, DUST);
+    this.toss("leaf", GRASS, now, { x, y: 0.2, z }, 9, 0.17, 2.8);
   }
 
   /** A piece pops up out of the ground. */
@@ -295,12 +338,66 @@ export class Fx {
     this.stroke("claw", CLAW, now, { life: 0.28, size, turn: some(-0.7, 0.7), x, y, z });
   }
 
-  /** A piece bursts. */
-  smash(x: number, z: number, now: number, colors: string[], wide: number) {
-    this.flash(x, 0.9, z, now, 0.9 + wide * 0.45);
-    this.roll(x, z, now, 7 + wide * 3, wide * 0.6, DUST);
-    this.chip(x, 0.9, z, now, colors, 10 + wide * 7, 0.45 + wide * 0.22);
-    this.ring(x, z, now, 1.3 + wide * 0.8, "#fff3d2", 0.4);
+  /** A piece bursts the way what it is made of bursts. */
+  smash(kind: PieceKind, x: number, z: number, now: number, colors: string[], wide: number) {
+    const at = { x, y: 0.7, z };
+
+    switch (STUFF[kind]) {
+      case "hay": {
+        this.toss("puff", STRAW, now, at, 9, 0.34, 3);
+        this.straw(x, z, now, 34);
+        break;
+      }
+
+      case "stone": {
+        this.flash(x, 0.7, z, now, 1.2);
+        this.roll(x, z, now, 11, 1, SOOT);
+        this.chip(x, 1.1, z, now, colors, 15, 1.1, "rock");
+        break;
+      }
+
+      case "roof": {
+        this.roll(x, z, now, 20, 2.4, DUST);
+        this.toss("puff", DUST, now, { ...at, y: 1.6 }, 12, 0.6, 3.4);
+        this.chip(x, 1.9, z, now, [PAINT.red, PAINT.redLight], 22, 1.5);
+        this.chip(x, 1.2, z, now, [PAINT.wood, PAINT.cream], 9, 1.4, "plank");
+        this.ring(x, z, now, 4.4, "#fff3d2", 0.45);
+        break;
+      }
+
+      case "leaf": {
+        this.toss("leaf", GRASS, now, at, 22, 0.24, 3.6);
+        this.chip(x, 0.5, z, now, colors, 8, 0.6);
+        break;
+      }
+
+      default: {
+        this.flash(x, 0.9, z, now, 0.9);
+        this.roll(x, z, now, 5, wide * 0.5, DUST);
+        this.chip(x, 1, z, now, colors, 9 + wide * 2, 0.8, "plank");
+      }
+    }
+  }
+
+  private straw(x: number, z: number, now: number, count: number) {
+    for (let i = 0; i < count; i += 1) {
+      const a = Math.random() * TAU;
+      const speed = some(1.2, 5.4);
+      this.stroke("streak", i % 3 ? STRAW : ["#f3c04c", "#d79a35"], now, {
+        drag: 2.6,
+        life: some(0.6, 1.05),
+        pull: 6,
+        size: some(0.26, 0.5),
+        spin: some(-1.1, 1.1),
+        turn: some(0, TAU),
+        vx: Math.cos(a) * speed,
+        vy: some(2.5, 7),
+        vz: Math.sin(a) * speed,
+        x: x + Math.cos(a) * 0.5,
+        y: some(0.4, 1.4),
+        z: z + Math.sin(a) * 0.5,
+      });
+    }
   }
 
   /** Leaves off a bitten tree. */
@@ -317,8 +414,7 @@ export class Fx {
 
   /** The wool comes off. */
   shear(x: number, z: number, now: number) {
-    this.flash(x, 1, z, now, 1.7);
-    this.claw(x, 1.1, z, now, 1.5);
+    this.flash(x, 1.6, z, now, 2, 1.4);
 
     for (let i = 0; i < 16; i += 1) {
       const a = (i / 16) * TAU + some(-0.2, 0.2);
@@ -348,10 +444,10 @@ export class Fx {
 
   /** Out of the pen. */
   free(x: number, z: number, now: number, color: string) {
-    this.flash(x, 1, z, now, 1.5);
+    this.flash(x, 1.6, z, now, 2, 1.4);
     this.toss("heart", HEART, now, { x, y: 2, z }, 6, 0.3, 4.2);
     this.toss("spark", GOLD, now, { x, y: 1.4, z }, 8, 0.32, 5);
-    this.toss("puff", WOOL, now, { x, y: 0.8, z }, 7, 0.24, 3.6);
+    this.toss("puff", WOOL, now, { x, y: 0.8, z: z - 0.8 }, 7, 0.24, 3.6);
     this.ring(x, z, now, 2.6, "#fffbe6", 0.5);
     this.ring(x, z, now, 3.4, color, 0.6, 0.08);
   }
@@ -413,9 +509,9 @@ export class Fx {
   /** A boulder comes down. */
   crater(x: number, z: number, now: number) {
     this.stroke("dent", ["#a58358", "#6f5546"], now, { life: 7, size: 2.6, x, y: 0.05, z });
-    this.flash(x, 0.8, z, now, 2.6);
-    this.roll(x, z, now, 18, 1.6, DUST);
-    this.chip(x, 0.6, z, now, [PAINT.stone, PAINT.stoneLight, PAINT.path], 26, 1.2);
+    this.roll(x, z, now, 18, 1.8, ["#e8cfa0", "#a98a63"]);
+    this.chip(x, 0.6, z, now, [PAINT.stone, PAINT.stoneLight, PAINT.stoneDark], 20, 1.5, "rock");
+    this.chip(x, 0.3, z, now, ["#8a6a4c", "#6f5546"], 14, 1.2);
     this.ring(x, z, now, 4.4, "#fff3d2", 0.5);
   }
 
@@ -425,7 +521,6 @@ export class Fx {
       new THREE.ShaderMaterial({
         depthWrite: false,
         fragmentShader: DOME_FRAG,
-        side: THREE.DoubleSide,
         transparent: true,
         uniforms: { uAge: { value: 0 } },
         vertexShader: DOME_VERT,
@@ -465,7 +560,8 @@ export class Fx {
   }
 
   private updateChips(now: number, dt: number) {
-    let n = 0;
+    let bits = 0;
+    let rocks = 0;
 
     for (let i = this.chips.length - 1; i >= 0; i -= 1) {
       const p = this.chips[i];
@@ -492,17 +588,24 @@ export class Fx {
       const spin = p.turn + age * (3 + p.turn);
       this.v.set(p.x, p.y, p.z);
       this.q.setFromEuler(this.e.set(spin, p.turn, spin * 0.7));
-      this.m.compose(this.v, this.q, this.s.set(size * p.long, size, size * 0.8));
-      this.mesh.setMatrixAt(n, this.m);
-      this.mesh.setColorAt(n, this.c.set(p.color));
-      n += 1;
+      this.m.compose(this.v, this.q, this.s.set(size * p.long, size, size * (p.round ? 1.1 : 0.8)));
+      const mesh = p.round ? this.rubble : this.mesh;
+      const n = p.round ? rocks : bits;
+      mesh.setMatrixAt(n, this.m);
+      mesh.setColorAt(n, this.c.set(p.color));
+      rocks += p.round ? 1 : 0;
+      bits += p.round ? 0 : 1;
     }
 
-    this.mesh.count = n;
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.count = bits;
+    this.rubble.count = rocks;
 
-    if (this.mesh.instanceColor) {
-      this.mesh.instanceColor.needsUpdate = true;
+    for (const mesh of [this.mesh, this.rubble]) {
+      mesh.instanceMatrix.needsUpdate = true;
+
+      if (mesh.instanceColor) {
+        mesh.instanceColor.needsUpdate = true;
+      }
     }
   }
 
@@ -575,10 +678,10 @@ export class Fx {
         landed(f);
       }
 
-      if (left > -0.7 && n < 12) {
+      if (left > -0.3 && n < 12) {
         const y = left > 0 ? 1.4 + left * left * 34 : 1.1;
         const flat = left > 0 ? 0 : Math.max(0, 1 + left / 0.18);
-        const gone = left > -0.4 ? 1 : Math.max(0.01, 1 + (left + 0.4) / 0.3);
+        const gone = left > -0.1 ? 1 : Math.max(0.01, 1 + (left + 0.1) / 0.2);
         this.v.set(f.x, y * gone, f.y);
         this.q.setFromAxisAngle(this.s.set(1, 0, 0), Math.max(0, left) * 5);
         this.s.set(gone * (1 + flat * 0.2), gone * (1 - flat * 0.28), gone * (1 + flat * 0.2));

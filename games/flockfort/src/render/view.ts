@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { Cue, Pose } from "../net/wire.ts";
 import { GRID, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
-import { MID, at } from "../sim/map.ts";
+import { MID, PEN, at } from "../sim/map.ts";
 import { STAGE } from "../sim/vignette.ts";
 import { eyesOf, sees } from "../sim/sight.ts";
 import { isPup } from "../sim/world.ts";
@@ -247,13 +247,19 @@ export class View {
 
   private lamps(world: World, poses: Map<string, Pose>, me: Unit | null) {
     const pose = me ? poses.get(me.id) : null;
-    const lights = pose ? [{ r: 5, x: pose.x, y: pose.y }] : [];
+    const lights = [PEN.y0 + 0.5, PEN.y1 - 0.5].map((y) => ({ r: 6, x: MID, y }));
+
+    if (pose) {
+      lights.push({ r: 4.2, x: pose.x, y: pose.y });
+    }
 
     for (const p of world.pieces.values()) {
       if (p.kind === "lantern") {
         lights.push({ r: 8, x: p.x + 0.5, y: p.y + 0.5 });
       } else if (p.kind === "honey") {
-        lights.push({ r: 4, x: p.x + 1, y: p.y + 1 });
+        lights.push({ r: 4.5, x: p.x + 1, y: p.y + 1 });
+      } else if (p.kind === "barn") {
+        lights.push({ r: 5, x: p.x + 2, y: p.y + 4.4 });
       }
     }
 
@@ -349,7 +355,6 @@ export class View {
     });
   }
 
-  /** Step in and out of sight: a short grace, then a quick pop, never a blink. */
   private enter(id: string, shown: boolean, now: number, dt: number) {
     const old = this.presence.get(id) ?? { k: shown ? 1 : 0, seenAt: shown ? now : -9 };
 
@@ -364,7 +369,6 @@ export class View {
     return old.k;
   }
 
-  /** A caught sheep flies up in front of its catcher before it turns up in the pen. */
   private tossOf(unit: Unit, now: number) {
     const from = this.tossed.get(unit.id);
 
@@ -392,7 +396,6 @@ export class View {
     }
   }
 
-  /** Lift name tags off each other, nearest the camera first. */
   private stackTags() {
     const { camera, small } = this.stage;
     const size = TAG * small;
@@ -400,10 +403,9 @@ export class View {
 
     const tags = [...this.actors.values()]
       .filter((a) => a.root.visible && a.tag.visible)
-      .map((a) => ({ a, z: a.root.position.z }))
-      .toSorted((one, two) => two.z - one.z);
+      .toSorted((one, two) => two.root.position.z - one.root.position.z);
 
-    for (const { a } of tags) {
+    for (const a of tags) {
       a.tag.scale.set(size * 4, size, 1);
       this.spot.copy(a.root.position);
       this.spot.y += a.tag.position.y;
@@ -487,7 +489,7 @@ export class View {
       case "drop":
       case "smash": {
         if (there && kind) {
-          this.fx.smash(cue.x, cue.y, now, CHIPS[kind], PIECES[kind].size);
+          this.fx.smash(kind, cue.x, cue.y, now, CHIPS[kind], PIECES[kind].size);
         }
 
         if (cue.by === me && cue.n > 0) {

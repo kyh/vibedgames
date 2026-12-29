@@ -1274,7 +1274,7 @@ export class Game {
 
     if (cue.id === this.id()) {
       this.view.stage.kick(0.6);
-      this.hud.shout("Caught! A friend can free you", now, 3, "bad");
+      this.hud.shout("Caught!", now, 1.3, "bad");
     }
   }
 

@@ -8,7 +8,7 @@ import { painted } from "./paint.ts";
 import { TOYS, boulder, stone } from "./toys.ts";
 
 const ROOM = 440;
-const BARS = 160;
+const BARS = 3;
 
 interface Look {
   bornAt: number;
@@ -23,6 +23,50 @@ export type Stamps = Map<PieceKind, THREE.BufferGeometry>;
 export const stampPieces = () => new Map(PIECE_KINDS.map((kind) => [kind, TOYS[kind]()]));
 
 const WORN = new Set<PieceKind>(["bale", "timber", "cobble", "barn"]);
+const KINS = new Set<PieceKind>(["bale", "timber", "cobble"]);
+
+const TOPS: Record<PieceKind, number> = {
+  bale: 1.5,
+  barn: 3.5,
+  chime: 2.4,
+  clover: 1.3,
+  cobble: 2.2,
+  hollow: 1.6,
+  honey: 2.6,
+  lantern: 3,
+  post: 1.4,
+  timber: 1.9,
+};
+
+const SHOWN = 2.6;
+
+const BAR_VERT = `
+attribute float aPart;
+varying vec2 vP;
+varying float vPart;
+void main() {
+  vP = position.xy;
+  vPart = aPart;
+  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+}`;
+
+const BAR_FRAG = `
+varying vec2 vP;
+varying float vPart;
+float pill(vec2 p, vec2 half2) {
+  vec2 q = abs(p) - half2 + half2.y;
+  return length(max(q, 0.0)) - half2.y;
+}
+void main() {
+  vec2 p = vP * vec2(5.4, 1.0);
+  float w = fwidth(p.y);
+  float body = pill(p, vec2(2.7, 0.5));
+  float well = pill(p, vec2(2.5, 0.3));
+  vec3 full = vPart > 0.6 ? vec3(0.42, 0.78, 0.3) : vPart > 0.3 ? vec3(0.97, 0.7, 0.2) : vec3(0.92, 0.33, 0.26);
+  float left = step(p.x, -2.5 + 5.0 * vPart);
+  vec3 c = mix(vec3(0.23, 0.14, 0.25), mix(vec3(0.45, 0.33, 0.44), full, left), 1.0 - smoothstep(-w, w, well));
+  gl_FragColor = vec4(c, 1.0 - smoothstep(-w, w, body));
+}`;
 
 const wearOf = (kind: PieceKind, part: number) => {
   if (!WORN.has(kind) || part > 0.7) {
@@ -32,14 +76,6 @@ const wearOf = (kind: PieceKind, part: number) => {
   return part > 0.36 ? 1 : 2;
 };
 
-const barColor = (part: number) => {
-  if (part > 0.6) {
-    return "#7ee08a";
-  }
-
-  return part > 0.3 ? "#ffd45e" : "#ff6b5e";
-};
-
 /** Every fort piece on the field: pops up when built, flinches when bitten, wears a bar when hurt. */
 export class Forts {
   readonly group = new THREE.Group();
@@ -47,6 +83,7 @@ export class Forts {
   private readonly looks = new Map<number, Look>();
   private readonly known = new Set<number>();
   private readonly bars: THREE.InstancedMesh;
+  private readonly parts = new THREE.InstancedBufferAttribute(new Float32Array(BARS), 1);
   private readonly stones: THREE.InstancedMesh;
   readonly rocks: THREE.InstancedMesh;
   private readonly m = new THREE.Matrix4();
@@ -63,8 +100,12 @@ export class Forts {
     for (const [kind, stamp] of stamps) {
       cuts.set(`${kind}0`, stamp);
 
-      for (const wear of WORN.has(kind) ? ([1, 2] as const) : []) {
-        cuts.set(`${kind}${wear}`, TOYS[kind](wear));
+      for (const wear of WORN.has(kind) ? ([0, 1, 2] as const) : []) {
+        for (const kin of KINS.has(kind) ? ([0, 1, 2] as const) : ([0] as const)) {
+          if (wear + kin > 0) {
+            cuts.set(`${kind}${wear}${kin || ""}`, TOYS[kind](wear, kin));
+          }
+        }
       }
     }
 
@@ -81,12 +122,17 @@ export class Forts {
 
     this.bars = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ depthTest: false, transparent: true }),
-      BARS * 2,
+      new THREE.ShaderMaterial({
+        depthTest: false,
+        fragmentShader: BAR_FRAG,
+        transparent: true,
+        vertexShader: BAR_VERT,
+      }),
+      BARS,
     );
+    this.bars.geometry.setAttribute("aPart", this.parts);
     this.bars.renderOrder = 5;
     this.bars.frustumCulled = false;
-    this.bars.setColorAt(0, this.tint);
     this.stones = new THREE.InstancedMesh(stone(), paint, 40);
     this.stones.castShadow = true;
     this.stones.frustumCulled = false;
@@ -159,7 +205,7 @@ export class Forts {
   /** `fooled`: the viewer is a wolf, to whom a hollow looks like any bale. */
   update(world: World, mist: Mist, now: number, camera: THREE.Camera, fooled: boolean) {
     const counts = new Map<string, number>();
-    let bars = 0;
+    const hurt: { p: Piece; part: number; at: number }[] = [];
 
     for (const p of world.pieces.values()) {
       if (!this.shows(p, mist)) {
@@ -168,7 +214,8 @@ export class Forts {
 
       const part = Math.min(1, p.hp / PIECES[p.kind].hp);
       const guise = fooled && p.kind === "hollow" ? "bale" : p.kind;
-      const looks = `${guise}${wearOf(guise, part)}`;
+      const kin = KINS.has(guise) ? (p.id * 5 + p.x) % 3 : 0;
+      const looks = `${guise}${wearOf(guise, part)}${kin || ""}`;
       const mesh = this.meshes.get(looks);
       const n = counts.get(looks) ?? 0;
 
@@ -180,9 +227,8 @@ export class Forts {
       this.stamp(mesh, n, p, look, now);
       counts.set(looks, n + 1);
 
-      if (part < 0.99 && p.owner !== "" && bars < BARS && mist.sees(p.x, p.y)) {
-        this.bar(bars, p, part, camera);
-        bars += 1;
+      if (part < 0.99 && now - look.hitAt < SHOWN && mist.sees(p.x, p.y)) {
+        hurt.push({ at: look.hitAt, p, part });
       }
     }
 
@@ -195,13 +241,7 @@ export class Forts {
       }
     }
 
-    this.bars.count = bars * 2;
-    this.bars.instanceMatrix.needsUpdate = true;
-
-    if (this.bars.instanceColor) {
-      this.bars.instanceColor.needsUpdate = true;
-    }
-
+    this.barsOver(hurt, camera);
     this.placeStones(world, mist);
 
     for (const id of this.looks.keys()) {
@@ -230,32 +270,37 @@ export class Forts {
     this.at.set(p.x + size / 2, 0, p.y + size / 2);
     this.tilt.set(
       Math.sin(now * 55) * jolt * 0.09,
-      ((p.id * 7) % 4) * (p.kind === "barn" || p.kind === "chime" ? 0 : Math.PI / 2),
+      p.kind === "barn" || p.kind === "chime"
+        ? 0
+        : ((p.id * 7) % 4) * (Math.PI / 2) + Math.sin(p.id * 9.1) * 0.05,
       Math.cos(now * 47) * jolt * 0.09 + (1 - part) * 0.05 * (p.id % 2 ? 1 : -1),
     );
     this.turn.setFromEuler(this.tilt);
     this.size.set(pop, pop * rise * (0.95 + part * 0.05), pop);
     this.m.compose(this.at, this.turn, this.size);
     mesh.setMatrixAt(n, this.m);
-    const flash = (1 + jolt * 1.4) * (0.8 + part * 0.2);
+    const flash = (1 + jolt * 0.55) * (0.8 + part * 0.2);
     const guard = this.guarded(this.at.x, this.at.z, now);
-    this.tint.setRGB(flash * (1 + guard * 0.9), flash * (1 + guard * 0.65), flash);
+    this.tint.setRGB(flash * (1 + guard * 0.3), flash * (1 + guard * 0.22), flash);
     mesh.setColorAt(n, this.tint);
   }
 
-  private bar(i: number, p: Piece, part: number, camera: THREE.Camera) {
-    const { size } = PIECES[p.kind];
-    const wide = size === 1 ? 0.9 : 1.5;
-    this.at.set(p.x + size / 2, size === 4 ? 3.4 : 2.4, p.y + size / 2);
-    this.size.set(wide + 0.14, 0.3, 1);
-    this.m.compose(this.at, camera.quaternion, this.size);
-    this.bars.setMatrixAt(i * 2, this.m);
-    this.bars.setColorAt(i * 2, this.tint.set("#43294f"));
-    this.at.x -= (wide * (1 - part)) / 2;
-    this.size.set(Math.max(0.02, wide * part), 0.17, 1);
-    this.m.compose(this.at, camera.quaternion, this.size);
-    this.bars.setMatrixAt(i * 2 + 1, this.m);
-    this.bars.setColorAt(i * 2 + 1, this.tint.set(barColor(part)));
+  private barsOver(hurt: { p: Piece; part: number; at: number }[], camera: THREE.Camera) {
+    const last = hurt.toSorted((a, b) => b.at - a.at).slice(0, BARS);
+
+    for (const [i, { p, part }] of last.entries()) {
+      const { size } = PIECES[p.kind];
+      const wide = size === 1 ? 1 : 1.5;
+      this.at.set(p.x + size / 2, TOPS[p.kind], p.y + size / 2);
+      this.size.set(wide, wide / 5.4, 1);
+      this.m.compose(this.at, camera.quaternion, this.size);
+      this.bars.setMatrixAt(i, this.m);
+      this.parts.setX(i, part);
+    }
+
+    this.bars.count = last.length;
+    this.bars.instanceMatrix.needsUpdate = true;
+    this.parts.needsUpdate = true;
   }
 
   private placeStones(world: World, mist: Mist) {

@@ -18,7 +18,7 @@ import {
   tree,
   tuft,
 } from "./foliage.ts";
-import { BLADES, MEADOW, survey } from "./meadow.ts";
+import { BLADES, MEADOW, bareness, survey } from "./meadow.ts";
 import { finish, painted } from "./paint.ts";
 import { PAINT as P } from "./palette.ts";
 import { ball, block, cone, crag, drum, part, ring, weld } from "./shapes.ts";
@@ -56,10 +56,14 @@ const gateToy = () => {
     parts.push(
       part(drum(0.24, 0.32, 3.2, 9), P.wood, { at: [x, 1.6, 0], wobble: 0.06 }),
       part(drum(0.22, 0.22, 0.05, 9), P.woodLight, { at: [x, 3.22, 0], turn: [0.1, 0, 0] }),
+      part(block(0.34, 0.08, 0.34, 0.03), P.clay, { at: [x, 2.42, 0.42] }),
+      part(ball(0.17, 12), "#fff0a0", { at: [x, 2.22, 0.42], scale: [1, 1.15, 1], wash: 0 }),
+      part(block(0.28, 0.06, 0.28, 0.03), P.clay, { at: [x, 2.02, 0.42] }),
+      part(block(0.07, 0.07, 0.5, 0.03), P.woodDark, { at: [x, 2.5, 0.24] }),
       part(ring(0.3, 0.06), P.rope, { at: [x, 2.7, 0], turn: [Math.PI / 2, 0.1, 0] }),
       part(ring(0.3, 0.06), P.rope, { at: [x, 2.58, 0], turn: [Math.PI / 2, -0.1, 0] }),
       part(block(0.5, 0.7, 0.06, 0.03), x < 0 ? P.teal : P.clay, {
-        at: [x, 1.9, 0.3],
+        at: [x, 1.5, 0.3],
         turn: [0.06, 0, 0],
         wobble: 0.03,
       }),
@@ -387,9 +391,26 @@ export class Ground {
           (tile === TILE.grass || tile === TILE.tree) &&
           Math.hypot(x - MID, z - MID) > 9 &&
           Math.hypot(x - den.x, z - den.y) > 6 &&
-          field.ponds.every((p) => Math.hypot(x - p.x, z - p.y) > p.r + 1.1)
+          field.ponds.every((p) => Math.hypot(x - p.x, z - p.y) > p.r + 1.1) &&
+          bareness(x, z) < -0.45
         ) {
           spots.push({ size: 0.8 + rng() * 0.6, turn: (rng() - 0.5) * 0.7, x, z });
+        }
+      }
+
+      return spots;
+    };
+
+    const verge = (n: number) => {
+      const spots: Spot[] = [];
+
+      for (let tries = 0; spots.length < n && tries < 60_000; tries += 1) {
+        const x = rng() * GRID;
+        const z = rng() * GRID;
+        const deep = bareness(x, z);
+
+        if (deep > -0.42 && deep < 0.02) {
+          spots.push({ size: 0.8 + rng() * 0.5, turn: (rng() - 0.5) * 0.7, x, z });
         }
       }
 
@@ -403,7 +424,7 @@ export class Ground {
           turn: (rng() - 0.5) * 0.7,
           x: bed.x + (rng() - 0.5) * wide,
           z: bed.z + (rng() - 0.5) * wide * 0.7,
-        })),
+        })).filter((s) => bareness(s.x, s.z) < -0.3),
       );
 
     const blades = finish(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), {
@@ -414,18 +435,8 @@ export class Ground {
       wind: 0.12,
     });
 
-    this.scatter(
-      tuft("#ffffff", "#ffffff", 1),
-      blades,
-      [...green(700, 6), ...patch(60, 6, 2)],
-      false,
-    );
-    this.scatter(
-      tuft("#ffffff", "#ffffff", 2),
-      blades,
-      [...green(500, 6), ...patch(50, 6, 2)],
-      false,
-    );
+    this.scatter(tuft(1), blades, [...green(620, 6), ...patch(60, 6, 2), ...verge(420)], false);
+    this.scatter(tuft(2), blades, [...green(420, 6), ...patch(50, 6, 2), ...verge(420)], false);
     this.scatter(flowers(P.petal, P.gold, 3), this.petals, patch(34, 3, 2.6), false);
     this.scatter(flowers("#ffd86a", P.clay, 4), this.petals, patch(18, 4, 2.4), false);
     this.scatter(flowers("#ff9fc0", P.petal, 5), this.petals, patch(14, 4, 2.4), false);
@@ -433,7 +444,7 @@ export class Ground {
     this.scatter(
       pebble(),
       this.paint,
-      green(110).map((s) => ({ ...s, turn: spin() })),
+      green(70).map((s) => ({ ...s, turn: spin() })),
       false,
     );
     this.scatter(

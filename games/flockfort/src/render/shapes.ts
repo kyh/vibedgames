@@ -106,9 +106,9 @@ export const drum = (top: number, bottom: number, h: number, sides = 12) =>
 export const cone = (r: number, h: number, sides = 14) => new THREE.ConeGeometry(r, h, sides);
 export const ring = (r: number, tube: number) => new THREE.TorusGeometry(r, tube, 8, 20);
 
-/** A stone with broad flat facets. */
-export const crag = (r: number, seed: number) => {
-  const g = new THREE.IcosahedronGeometry(r, 1);
+/** A stone with flat facets; `detail` 0 cuts it in a few broad planes. */
+export const crag = (r: number, seed: number, detail = 1) => {
+  const g = new THREE.IcosahedronGeometry(r, detail);
   const spot = g.getAttribute("position");
 
   for (let i = 0; i < spot.count; i += 1) {

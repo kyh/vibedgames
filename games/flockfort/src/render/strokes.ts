@@ -145,7 +145,7 @@ void main() {
     d = abs(p.x) - 0.13 * (1.0 - abs(p.y)) * (1.0 - late);
   } else if (vKind == 7) {
     float rough = grainAt(vec2(a * 0.16, vSeed));
-    float thick = min(0.17, 0.3 / vSize) * (1.0 - vAge) * (0.45 + rough);
+    float thick = min(0.15, 0.17 / vSize) * (1.0 - vAge) * (0.45 + rough);
     d = abs(r - 0.8) - thick;
     d = max(d, late * 1.1 - 0.15 - rough);
     lit = step(r, 0.8 + thick * 0.2);
@@ -191,7 +191,7 @@ export class Strokes {
         alphaToCoverage: true,
         fragmentShader: FRAG,
         side: THREE.DoubleSide,
-        uniforms: world,
+        uniforms: { ...world, uKeep: { value: 0.4 } },
         vertexShader: VERT,
       }),
     );

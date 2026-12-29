@@ -99,24 +99,31 @@ export const ATMOSPHERE = `
   uniform float uClock;
   uniform float uNight;
   uniform vec3 uGlow[${GLOWS}];
+  uniform float uKeep;
   vec3 atmosphere(vec3 tone, vec2 at, vec2 foot) {
+    float brushed = texture2D(uGrain, at * 0.13).g - 0.5;
     float warm = 0.0;
     for (int i = 0; i < ${GLOWS}; i++) {
       vec3 g = uGlow[i];
-      if (g.z > 0.0) warm += smoothstep(g.z, g.z * 0.25, distance(at, g.xy));
+      if (g.z > 0.0) {
+        float near = 1.0 - distance(at, g.xy) / g.z + brushed * 0.3;
+        warm = max(warm, smoothstep(0.0, 0.16, near) * 0.5 + smoothstep(0.34, 0.5, near) * 0.5);
+      }
     }
-    warm = min(warm, 1.0);
     float grey = dot(tone, vec3(0.3, 0.6, 0.1));
-    vec3 moon = mix(tone, vec3(grey), 0.25) * vec3(0.27, 0.34, 0.82) + vec3(0.012, 0.008, 0.05);
-    vec3 lamp = tone * vec3(1.02, 0.84, 0.62);
-    tone = mix(tone, mix(moon, lamp, warm), uNight);
+    vec3 moon = mix(tone, vec3(grey), 0.5) * vec3(0.17, 0.16, 1.0) + tone * vec3(0.06, 0.03, 0.0) + vec3(0.01, 0.004, 0.06);
+    moon = mix(moon, tone * vec3(0.74, 0.7, 1.0), uKeep);
+    vec3 lamp = mix(tone, vec3(grey), 0.35 * (1.0 - uKeep)) * vec3(1.28, 0.8, 0.42);
+    lamp = mix(lamp, tone * vec3(1.05, 0.95, 0.8), uKeep);
+    vec3 dusk = mix(moon, lamp, warm) + vec3(0.42, 0.06, 0.1) * grey * warm * (1.0 - warm);
+    tone = mix(tone, dusk, uNight);
     vec2 field = foot / ${GRID}.0;
     vec2 beyond = max(abs(field - 0.5) - 0.5, 0.0) * ${GRID}.0;
-    float ragged = (texture2D(uGrain, foot * 0.11).g - 0.5) * 0.34;
-    float seen = smoothstep(0.4, 0.56, texture2D(uMist, field).r + ragged);
+    float ragged = (texture2D(uGrain, foot * 0.1).g - 0.5) * 0.42 + (texture2D(uGrain, foot * vec2(0.085, 0.1)).b - 0.5) * 0.2;
+    float seen = smoothstep(0.47, 0.51, texture2D(uMist, field).r + ragged);
     seen = mix(seen, 0.55, smoothstep(0.0, 2.0, max(beyond.x, beyond.y)));
     grey = dot(tone, vec3(0.3, 0.6, 0.1));
-    vec3 lost = mix(tone, vec3(grey), 0.4) * mix(vec3(0.36, 0.5, 0.66), vec3(0.4, 0.42, 0.62), uNight);
+    vec3 lost = mix(tone, vec3(grey), mix(0.55, 0.2, uNight)) * mix(vec3(0.24, 0.58, 0.8), vec3(0.42, 0.36, 0.72), uNight);
     return mix(lost, tone, seen);
   }`;
 
@@ -129,6 +136,8 @@ export interface Finish {
   brush?: number;
   /** Take the fog of the tile it stands on, so a tree is all in or all out. */
   whole?: boolean;
+  /** How much of its own colour it keeps at night, for the cast. */
+  keep?: number;
   /** How far leaves stir in the wind. */
   wind?: number;
   /** Shader functions, and the lines that set `diffuseColor`, for a surface that paints itself. */
@@ -139,11 +148,20 @@ const f = (n: number) => n.toFixed(4);
 
 /** Paint a lit material flat: two tones, a brushed edge, no shine. */
 export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: Finish = {}) => {
-  const { brush = 0.09, own, shade = "#a9b4dd", soft = 0, whole = false, wind = 0 } = look;
+  const {
+    brush = 0.09,
+    keep = 0,
+    own,
+    shade = "#a9b4dd",
+    soft = 0,
+    whole = false,
+    wind = 0,
+  } = look;
+
   const tint = { value: new THREE.Color(shade) };
 
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, world, own?.uniforms, { uShade: tint });
+    Object.assign(shader.uniforms, world, own?.uniforms, { uKeep: { value: keep }, uShade: tint });
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -181,6 +199,13 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
+        "#include <shadowmap_pars_fragment>",
+        THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+          "return fract( 52.9829189",
+          "return 0.4 + 0.0 * fract( 52.9829189",
+        ),
+      )
+      .replace(
         "#include <common>",
         `#include <common>
         varying vec3 vAt;
@@ -196,8 +221,8 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
         `vec2 skin = vOwn.xz * 0.21 + vOwn.y * vec2(0.13, 0.19);
         float dab = texture2D(uGrain, skin).g - 0.5;
         float raw = dot(reflectedLight.directDiffuse, vec3(1.0)) / max(0.001, dot(diffuseColor.rgb, vec3(1.0)));
-        raw += dab * ${f(0.26 * (1 - soft))};
-        float lit = smoothstep(${f(0.2 - soft * 0.22)}, ${f(0.27 + soft * 0.4)}, raw);
+        raw += dab * ${f(0.2 * (1 - soft))};
+        float lit = smoothstep(${f(0.15 - soft * 0.17)}, ${f(0.36 + soft * 0.31)}, raw);
         vec3 tone = diffuseColor.rgb * (1.0 + dab * ${f(brush * 3)});
         outgoingLight = mix(tone * uShade, tone * (1.0 + 0.05 * smoothstep(0.62, 0.7, raw)), lit) + emissive;
         outgoingLight = atmosphere(outgoingLight, vAt.xz, vFoot);
@@ -232,6 +257,7 @@ export const inked = (color: string, wide = 2.4) => {
     side: THREE.BackSide,
     uniforms: {
       ...world,
+      uKeep: { value: 0.5 },
       uFade: { value: 1 },
       uInk: { value: new THREE.Color(color) },
       uWide: inkWidth,
