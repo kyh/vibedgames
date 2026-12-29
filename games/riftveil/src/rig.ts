@@ -18,7 +18,7 @@ const joint = (parent: T.Object3D, name: string, x = 0, y = 0, z = 0) => {
 };
 
 export const rig = (
-  scene: T.Scene,
+  scene: T.Object3D,
   color: number,
   glow: (c: number, size: number, parent: T.Object3D) => T.Sprite,
   hero: number,

@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@repo/embed": "workspace:*",
+    "@vibedgames/animation-lab": "workspace:^",
     "@vibedgames/multiplayer": "workspace:^",
     "@vibedgames/playtest": "workspace:^",
     "cannon-es": "^0.20.0",

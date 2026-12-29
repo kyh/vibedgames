@@ -99,6 +99,8 @@ export class SoldierModel {
   readonly root = new Group();
   /** Invisible boxes shots are tested against; `userData.part` is "head" or "body". */
   readonly hitboxes: Mesh[];
+  /** Pose on every update, drawn or not, instead of thinning out far and unseen bodies. */
+  everyFrame = false;
   private readonly rig: Group;
   private readonly skin: SkinnedMesh;
   private readonly carbine: Group;
@@ -272,6 +274,10 @@ export class SoldierModel {
   }
 
   private interval() {
+    if (this.everyFrame) {
+      return 0;
+    }
+
     if (this.unseen > 2) {
       return UNSEEN_EVERY;
     }

@@ -32,6 +32,26 @@ function update(deltaSeconds) {
 
 Use one clock per character. Stop the engine's automatic clip player during absolute seeking. Call `lab.dispose()` on scene shutdown. A live scenario runs its `start` callback each time it is selected or restarted. Keep simulation updates separate from clip playback. For deterministic scenarios, use `replayClip(id, { duration, timestep, reset, step, sample })`. Each seek restores your seeded checkpoint and steps to the requested time. Avoid seeking a live simulation that cannot reproduce a pose.
 
+When a pose depends on springs, blends or physics, use `bakeClip(id, { duration, timestep, nodes, record, sample })`. It runs the motion once on a throwaway copy of the rig, then seeks between the recorded steps, so scrubbing and the sweep stay fast. `record` starts a run and returns `{ nodes, step }`, with its nodes in the same order as the `nodes` on screen. Settle the motion before returning, for whole cycles if the clip loops. Keep each run repeatable: seed its random draws.
+
+```ts
+bakeClip("run", {
+  duration: 0.6,
+  timestep: 1 / 120,
+  nodes: [shown.root, ...shown.bones],
+  record: () => {
+    const actor = createRig();
+    return { nodes: [actor.root, ...actor.bones], step: () => actor.update(1 / 120) };
+  },
+  sample: () => {
+    shown.root.updateMatrixWorld(true);
+    return threePose(shown.bones);
+  },
+});
+```
+
+For a Three.js camera with OrbitControls, spread `threeViews(camera, controls, { target, distance, facing })` into the adapter. It supplies the camera presets, `saveView` and `project`. Around each render, call `const settle = stage.follow(height)` and then `settle()` to keep a jump in frame with the ground below it.
+
 For WebGL, register `afterRender(draw)` to invoke the callback after the next render in the same task. Use an origin-clean canvas. Captures include the game canvas, excluding DOM panels and other canvas layers. Video requires MediaRecorder and canvas captureStream. Keep the viewer tab active during capture.
 
 ## Inspect a movement
@@ -85,3 +105,6 @@ Compare writes `trial.before.jpg` and `trial.jpg` with both reports on stdout. B
 - Lunerfall uses `phaserClip` with retimed attack frames, strike markers and reach overlays.
 - Battle Arena uses `threePose` after updating world matrices. Try `?viewer=1&char=knight&clip=Running_B` with Trails, Skeleton and Side. Running clips use the champion's base speed and estimated foot contacts. One stage unit is treated as one metre.
 - MOBA keeps real combat in live scenarios. Use the faction switch and cast spells against the dummy. Review recordings for effects that depend on simulation state.
+- Riftveil bakes procedural motion with `bakeClip`: springs, foot IK and captured casts. Its toes are the contact points and its joint limits come from the game.
+- Strikeforce shows each soldier twice over: the source clips from the model file, and what the game makes of them once they are blended, aimed and turned into a ragdoll. Compare `jog` with `jogging`.
+- Showdown bakes its champions' attacks, supers and dodges from the match code, on the game's own renderer.
