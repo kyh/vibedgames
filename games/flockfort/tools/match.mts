@@ -1,5 +1,6 @@
 import { seeded } from "../src/shared/random.ts";
 import { Bots } from "../src/sim/bot.ts";
+import { inPen } from "../src/sim/map.ts";
 import { seatRound } from "../src/sim/match.ts";
 import { World } from "../src/sim/world.ts";
 
@@ -8,7 +9,7 @@ export const playRound = (seed: number) => {
   const world = new World(seed, 0);
   seatRound(world, [], 1);
   const bots = new Bots(seeded(seed));
-  const tally = { catches: 0, rescues: 0, smashes: 0, stuck: 0 };
+  const tally = { catches: 0, rescues: 0, smashes: 0, strays: 0, stuck: 0 };
   let now = 0;
 
   while (!world.win && now < 400) {
@@ -23,6 +24,7 @@ export const playRound = (seed: number) => {
     }
 
     for (const u of world.units.values()) {
+      tally.strays += u.puff && !inPen(u.x, u.y) ? 1 : 0;
       tally.stuck += !u.puff && !world.fits(u, u.x, u.y) ? 1 : 0;
     }
   }

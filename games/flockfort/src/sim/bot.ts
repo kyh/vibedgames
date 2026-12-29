@@ -256,7 +256,9 @@ export class Bots {
   private static glide(world: World, unit: Unit, mind: Mind, now: number) {
     const { hop } = mind;
 
-    if (!hop) {
+    if (!hop || unit.puff) {
+      mind.hop = null;
+
       return;
     }
 

@@ -322,5 +322,6 @@ describe("a whole round", () => {
     assert.ok(round.win);
     assert.ok(round.catches > 0);
     assert.ok(round.stuck < 5);
+    assert.equal(round.strays, 0, "a caught sheep left the pen");
   });
 });

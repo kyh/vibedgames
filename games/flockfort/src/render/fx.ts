@@ -724,7 +724,7 @@ export class Fx {
       size: 4,
       turn: some(0, TAU),
       x,
-      y: 0.07,
+      y: 0.13,
       z,
     });
     this.roll(x, z, now, 12, 2, ["#e8cfa6", "#a98766"]);

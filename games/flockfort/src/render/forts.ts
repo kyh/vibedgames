@@ -145,7 +145,12 @@ export class Forts {
       new THREE.PlaneGeometry(1, 1),
       new THREE.ShaderMaterial({
         depthTest: false,
+        depthWrite: false,
         fragmentShader: BAR_FRAG,
+        stencilFunc: THREE.NotEqualStencilFunc,
+        stencilFuncMask: 1,
+        stencilRef: 1,
+        stencilWrite: true,
         transparent: true,
         vertexShader: BAR_VERT,
       }),

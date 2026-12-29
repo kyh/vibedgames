@@ -79,6 +79,7 @@ void main() {
   if (vKind == 7 || vKind == 8 || vKind >= 10) {
     vWorld += vec3(way.x, 0.0, -way.y);
     gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+    gl_Position.z -= (0.0002 + fract(vSeed * 7.0) * 0.0004) * gl_Position.w;
   } else {
     vec4 at = viewMatrix * vec4(aAt, 1.0);
     at.xy += way;
@@ -109,6 +110,8 @@ float cloud(vec2 p) {
 }
 void main() {
   vec2 p = vP;
+  vec2 pixel = fwidth(p);
+  float dot1 = max(pixel.x, pixel.y);
   float r = length(p);
   float a = atan(p.y, p.x);
   float d = 1.0;
@@ -187,8 +190,10 @@ void main() {
     float n = floor(a * 7.0 / 6.28318 + 0.5);
     float own1 = fract(sin(n * 12.9 + vSeed * 78.0) * 437.5);
     float off = a - n * 6.28318 / 7.0 + sin(r * 11.0 + n * 2.0) * 0.16 + (own1 - 0.5) * 0.5;
-    float reach1 = (0.62 + own1 * 0.36) * smoothstep(-0.05, 0.12, vAge);
-    d = max(abs(off) * r - 0.055 * (1.0 - r / reach1) * (1.0 - late), r - reach1);
+    float reach1 = (0.62 + own1 * 0.36) * smoothstep(-0.05, 0.12, vAge) * (1.0 - late * late);
+    float thin = 0.055 * (1.0 - r / max(0.01, reach1));
+    d = max(abs(off) * r - thin, r - reach1);
+    d = thin < dot1 * 0.8 ? 1.0 : d;
     lit = 0.0;
   } else {
     float chip = grainAt(p * 0.22) - 0.5;
@@ -201,7 +206,9 @@ void main() {
     wall = (1.0 - lit) * step(0.0, length(p - sun * 0.24) - edge * 0.6 + chip * 0.2);
     pit = step(length(p - sun * 0.1), edge * 0.3 + chip * 0.22);
   }
-  float cover = 1.0 - smoothstep(-0.5, 0.5, d / max(0.0001, fwidth(d)));
+  float edge0 = fwidth(d);
+  edge0 = vKind == 8 || vKind >= 10 ? dot1 : edge0;
+  float cover = 1.0 - smoothstep(-0.5, 0.5, d / max(0.0001, edge0));
   if (cover < 0.25) discard;
   vec3 tone = mix(mix(vShade, vTint, lit), vec3(0.78, 0.64, 0.42), rim);
   tone = mix(tone, vTint * 1.18, wall * (1.0 - pit));

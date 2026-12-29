@@ -262,7 +262,7 @@ export class View {
       this.fx.crater(f.x, f.y, now);
 
       for (const actor of this.actors.values()) {
-        if (Math.hypot(actor.root.position.x - f.x, actor.root.position.z - f.y) < 2.6) {
+        if (Math.hypot(actor.root.position.x - f.x, actor.root.position.z - f.y) < 3.6) {
           actor.flatten(now);
         }
       }
@@ -481,6 +481,7 @@ export class View {
     }
 
     actor.grown = this.sprout(unit, pose, now);
+    actor.root.visible = k > 0.3 && actor.grown > 0.12;
 
     const sheep = unit.team === "sheep";
     actor.room = this.roomFor(unit.id, pose) - (actor.missed ? 0.75 : 0);
@@ -946,7 +947,7 @@ export class View {
 
         if (there) {
           this.fx.shear(cue.x, cue.y, now);
-          this.fx.ring(cue.x, cue.y, now, 3.4, "#ff6b5e", 0.45);
+          this.fx.ring(by.x, by.y, now, 3.4, "#ff6b5e", 0.45);
           this.fx.word(
             "Caught!",
             cue.x,
