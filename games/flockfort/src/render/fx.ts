@@ -62,6 +62,33 @@ const wordCanvas = (text: string, color: string) => {
   return texture;
 };
 
+const DOME_VERT = `
+varying vec3 vNormalAt;
+varying vec3 vToEye;
+varying float vHigh;
+void main() {
+  vec4 at = modelViewMatrix * vec4(position, 1.0);
+  vNormalAt = normalize(normalMatrix * normal);
+  vToEye = normalize(-at.xyz);
+  vHigh = position.y;
+  gl_Position = projectionMatrix * at;
+}`;
+
+const DOME_FRAG = `
+varying vec3 vNormalAt;
+varying vec3 vToEye;
+varying float vHigh;
+uniform float uAge;
+void main() {
+  float rim = pow(1.0 - abs(dot(vNormalAt, vToEye)), 2.0);
+  float foot = 1.0 - smoothstep(0.0, 0.55, vHigh);
+  float band = smoothstep(0.93, 1.0, sin(vHigh * 5.0 - uAge * 6.0));
+  float left = 1.0 - smoothstep(${(BRACE_TIME - 1).toFixed(1)}, ${BRACE_TIME.toFixed(1)}, uAge);
+  float a = (0.13 + rim * 0.6 + foot * 0.75 + band * 0.22) * left;
+  gl_FragColor = vec4(mix(vec3(1.0, 0.8, 0.28), vec3(1.0, 0.97, 0.8), rim + foot * 0.5), a);
+  #include <colorspace_fragment>
+}`;
+
 /** Toy-box effects: painted motes, rings, floating words, honey, domes and falling boulders. */
 export class Fx {
   readonly group = new THREE.Group();
@@ -90,6 +117,8 @@ export class Fx {
     born: number;
   }[] = [];
   private falls: Fall[] = [];
+  private readonly scars: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; born: number }[] = [];
+  private nextScar = 0;
   private readonly m = new THREE.Matrix4();
   private readonly v = new THREE.Vector3();
   private readonly s = new THREE.Vector3();
@@ -99,6 +128,20 @@ export class Fx {
   private nextRing = 0;
 
   constructor() {
+    for (let i = 0; i < 6; i += 1) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: "#5b4636",
+        depthWrite: false,
+        transparent: true,
+      });
+
+      const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 9), mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.visible = false;
+      this.scars.push({ born: -99, mat, mesh });
+      this.group.add(mesh);
+    }
+
     this.mesh = new THREE.InstancedMesh(
       new THREE.IcosahedronGeometry(1, 1),
       new THREE.MeshStandardMaterial({ roughness: 0.9 }),
@@ -127,6 +170,11 @@ export class Fx {
       this.rings.push({ born: -9, life: 1, mat, mesh, to: 1 });
       this.group.add(mesh);
     }
+  }
+
+  /** Where braces stand now. */
+  get shields() {
+    return this.domes.map((d) => ({ x: d.mesh.position.x, z: d.mesh.position.z }));
   }
 
   reset() {
@@ -208,14 +256,29 @@ export class Fx {
     Object.assign(word, { born: now, x, y, z });
   }
 
+  /** The dent a boulder leaves. */
+  scar(x: number, z: number, now: number, size: number) {
+    const scar = this.scars[this.nextScar % this.scars.length];
+    this.nextScar += 1;
+
+    if (scar) {
+      scar.born = now;
+      scar.mesh.position.set(x, 0.045, z);
+      scar.mesh.rotation.z = now % 6;
+      scar.mesh.scale.setScalar(size);
+    }
+  }
+
   dome(x: number, z: number, now: number) {
     const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(BRACE_RADIUS, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2),
-      new THREE.MeshBasicMaterial({
-        color: "#ffe9a0",
+      new THREE.SphereGeometry(BRACE_RADIUS, 40, 18, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.ShaderMaterial({
         depthWrite: false,
-        opacity: 0.2,
+        fragmentShader: DOME_FRAG,
+        side: THREE.DoubleSide,
         transparent: true,
+        uniforms: { uAge: { value: 0 } },
+        vertexShader: DOME_VERT,
       }),
     );
 
@@ -283,6 +346,12 @@ export class Fx {
       r.mat.opacity = Math.max(0, 0.9 * (1 - age));
     }
 
+    for (const scar of this.scars) {
+      const age = (now - scar.born) / 7;
+      scar.mesh.visible = age >= 0 && age < 1;
+      scar.mat.opacity = 0.42 * Math.min(1, (1 - age) * 2.5);
+    }
+
     this.updateDomes(now);
     this.updateFalls(now, rocks, landed);
   }
@@ -334,6 +403,14 @@ export class Fx {
       } else {
         const swell = Math.min(1, age * 5);
         dome.mesh.scale.set(swell, swell * 0.6, swell);
+
+        if (dome.mesh.material instanceof THREE.ShaderMaterial) {
+          const { uAge } = dome.mesh.material.uniforms;
+
+          if (uAge) {
+            uAge.value = age;
+          }
+        }
       }
     }
   }
@@ -350,10 +427,13 @@ export class Fx {
       }
 
       if (left > -0.7 && n < 12) {
-        const y = left > 0 ? left * left * 34 : left * 2.6;
-        this.v.set(f.x, y, f.y);
-        this.q.setFromAxisAngle(this.s.set(1, 0, 0), left * 4);
-        this.m.compose(this.v, this.q, this.s.set(1, 1, 1));
+        const y = left > 0 ? 1.4 + left * left * 34 : 1.1;
+        const flat = left > 0 ? 0 : Math.max(0, 1 + left / 0.18);
+        const gone = left > -0.4 ? 1 : Math.max(0.01, 1 + (left + 0.4) / 0.3);
+        this.v.set(f.x, y * gone, f.y);
+        this.q.setFromAxisAngle(this.s.set(1, 0, 0), Math.max(0, left) * 5);
+        this.s.set(gone * (1 + flat * 0.2), gone * (1 - flat * 0.28), gone * (1 + flat * 0.2));
+        this.m.compose(this.v, this.q, this.s);
         rocks.setMatrixAt(n, this.m);
         n += 1;
       }

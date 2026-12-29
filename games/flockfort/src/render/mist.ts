@@ -14,11 +14,13 @@ texture.minFilter = THREE.LinearFilter;
 
 texture.needsUpdate = true;
 
+const GLOWS = 12;
+
 const uniforms = {
-  uEye: { value: new THREE.Vector3(0, 99, 0) },
-  uHero: { value: new THREE.Vector3(0, -99, 0) },
+  uGlow: { value: Array.from({ length: GLOWS }, () => new THREE.Vector3()) },
   uMist: { value: texture },
   uMistTint: { value: new THREE.Color("#5d79a8") },
+  uNight: { value: 0 },
 };
 
 export type Swap = "scarf" | "jumper" | "none";
@@ -29,39 +31,42 @@ const MASKS: Record<Swap, string> = {
   scarf: "smoothstep(0.03, 0.14, diffuseColor.r - max(diffuseColor.g, diffuseColor.b) * 2.1)",
 };
 
-const FUR = `
-  float plum = (1.0 - cloth) * (1.0 - smoothstep(0.02, 0.16, weave));
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 2.4 + vec3(0.075, 0.03, 0.1), plum);`;
+const FOOT = `
+  #ifdef USE_INSTANCING
+    vFoot = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz;
+  #endif`;
 
-/** Tell the tall things who to thin out for: the viewer's body, seen from the camera. */
-export const lookPast = (eye: THREE.Vector3, x: number, y: number) => {
-  uniforms.uEye.value.copy(eye);
-  uniforms.uHero.value.set(x, 1, y);
+const FUR = `
+  float plum = (1.0 - cloth) * (1.0 - smoothstep(0.05, 0.2, weave));
+  float ink = smoothstep(0.012, 0.03, diffuseColor.b);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.13, 0.45) * (0.8 + weave * 4.0), plum * ink);`;
+
+/** Night falls over every veiled material, warm round the lights given (x, y, reach). */
+export const setNightfall = (night: number, lights: { x: number; y: number; r: number }[]) => {
+  uniforms.uNight.value = night;
+
+  for (const [i, glow] of uniforms.uGlow.value.entries()) {
+    const light = lights[i];
+    glow.set(light?.x ?? 0, light?.y ?? 0, light?.r ?? 0);
+  }
 };
 
-const THIN = `
-  vec3 sightline = uEye - uHero;
-  float along = dot(vAt - uHero, sightline) / dot(sightline, sightline);
-  float off = distance(vAt, uHero + sightline * along);
-  float gap = fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25)) + 0.125);
-  if (along * length(sightline) > 1.6 && gap > smoothstep(0.9, 2.1, off) * 1.1) discard;`;
-
 /**
- * Dim a material where the viewer's team can't see, and paint its team-colour cloth. A `tall` one
- * also thins out where it would hide the viewer's own body.
+ * Dim a material where the viewer's team can't see, cool it at night, and paint its team-colour
+ * cloth. A `whole` one takes the fog of the tile it stands on, so a tree is all in or all out.
  */
 export const veil = <T extends THREE.Material>(
   material: T,
   swap: Swap = "none",
   color = "#ffffff",
-  tall = false,
+  whole = false,
 ) => {
   const coat = { value: new THREE.Color(color) };
 
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uCoat: coat });
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vAt;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vAt;\nvarying vec2 vFoot;")
       .replace(
         "#include <project_vertex>",
         `#include <project_vertex>
@@ -69,20 +74,22 @@ export const veil = <T extends THREE.Material>(
         #ifdef USE_INSTANCING
           mistAt = instanceMatrix * mistAt;
         #endif
-        vAt = (modelMatrix * mistAt).xyz;`,
+        vAt = (modelMatrix * mistAt).xyz;
+        vFoot = vAt.xz;
+        ${whole ? FOOT : ""}`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
         `#include <common>
         varying vec3 vAt;
+        varying vec2 vFoot;
         uniform sampler2D uMist;
         uniform vec3 uMistTint;
-        uniform vec3 uEye;
-        uniform vec3 uHero;
+        uniform float uNight;
+        uniform vec3 uGlow[${GLOWS}];
         uniform vec3 uCoat;`,
       )
-      .replace("#include <clipping_planes_fragment>", tall ? THIN : "")
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
@@ -93,17 +100,26 @@ export const veil = <T extends THREE.Material>(
       )
       .replace(
         "#include <opaque_fragment>",
-        `vec2 field = vAt.xz / ${GRID}.0;
+        `vec2 field = vFoot / ${GRID}.0;
         vec2 beyond = max(abs(field - 0.5) - 0.5, 0.0) * ${GRID}.0;
         float seen = smoothstep(0.1, 0.9, texture2D(uMist, field).r);
         seen = mix(seen, 0.62, smoothstep(0.0, 2.0, max(beyond.x, beyond.y)));
         float grey = dot(outgoingLight, vec3(0.3, 0.6, 0.1));
+        float warm = 0.0;
+        for (int i = 0; i < ${GLOWS}; i++) {
+          vec3 g = uGlow[i];
+          if (g.z > 0.0) warm += pow(max(0.0, 1.0 - distance(vAt.xz, g.xy) / g.z), 1.6);
+        }
+        warm = min(warm, 1.0) * uNight;
+        vec3 moon = mix(outgoingLight, vec3(grey), 0.35) * vec3(0.5, 0.68, 1.12);
+        outgoingLight = mix(outgoingLight, moon, uNight);
+        outgoingLight = mix(outgoingLight, outgoingLight * vec3(2.7, 1.85, 0.95), warm);
         outgoingLight = mix(mix(outgoingLight, vec3(grey), 0.45) * uMistTint, outgoingLight, seen);
         #include <opaque_fragment>`,
       );
   };
 
-  material.customProgramCacheKey = () => `veil-${swap}-${tall}`;
+  material.customProgramCacheKey = () => `veil-${swap}-${whole}`;
 
   return material;
 };
@@ -114,6 +130,7 @@ const RAYS = 220;
 export class Mist {
   readonly seen = new Uint8Array(GRID * GRID).fill(1);
   private readonly level = new Float32Array(GRID * GRID).fill(1);
+  private readonly soft = new Float32Array(GRID * GRID).fill(1);
   private nextAt = 0;
 
   reset() {
@@ -127,15 +144,34 @@ export class Mist {
     }
 
     const k = Math.min(1, dt * 7);
+    this.soften();
 
     for (let i = 0; i < data.length; i += 1) {
       const from = this.level[i] ?? 0;
-      const next = from + ((this.seen[i] ?? 0) - from) * k;
+      const next = from + ((this.soft[i] ?? 0) - from) * k;
       this.level[i] = next;
       data[i] = Math.round(next * 255);
     }
 
     texture.needsUpdate = true;
+  }
+
+  private soften() {
+    for (let y = 0; y < GRID; y += 1) {
+      for (let x = 0; x < GRID; x += 1) {
+        let sum = 0;
+
+        for (let j = -1; j <= 1; j += 1) {
+          for (let i = -1; i <= 1; i += 1) {
+            const cx = Math.min(GRID - 1, Math.max(0, x + i));
+            const cy = Math.min(GRID - 1, Math.max(0, y + j));
+            sum += this.seen[at(cx, cy)] ?? 0;
+          }
+        }
+
+        this.soft[at(x, y)] = Math.min(1, sum / 6);
+      }
+    }
   }
 
   sees(x: number, y: number) {
@@ -175,7 +211,7 @@ export class Mist {
       }
 
       this.seen[at(x, y)] = 1;
-      const tile = world.field.tiles[at(x, y)];
+      const tile = world.groundAt(x, y);
 
       if (i > 1 && (tile === TILE.tree || tile === TILE.rock)) {
         return;

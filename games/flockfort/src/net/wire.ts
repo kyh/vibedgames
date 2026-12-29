@@ -216,6 +216,7 @@ const CUE_TYPES: WorldEvent["type"][] = [
   "honey",
   "buy",
   "over",
+  "chop",
 ];
 
 export const cueOf = (e: WorldEvent, where: (id: string) => { x: number; y: number }) => {
@@ -251,6 +252,11 @@ export const cueOf = (e: WorldEvent, where: (id: string) => { x: number; y: numb
 
     case "honey": {
       Object.assign(cue, { id: e.to, n: e.from, x: e.x, y: e.y });
+      break;
+    }
+
+    case "chop": {
+      Object.assign(cue, { by: e.by, n: e.fell ? 1 : 0, x: e.x, y: e.y });
       break;
     }
 

@@ -8,6 +8,8 @@ export interface Person {
   name: string;
   skin: number;
   hunts: number;
+  /** The seat id held before a reload, if any. */
+  was?: string;
 }
 
 const BOT_NAMES = [

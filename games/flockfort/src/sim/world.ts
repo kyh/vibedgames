@@ -16,6 +16,7 @@ import {
   HOWL_CD,
   HOWL_TIME,
   IMPROVES,
+  MAX_CLOVERS,
   MAX_PIECES,
   NIGHT,
   PIECES,
@@ -23,12 +24,14 @@ import {
   PUP_HALF,
   RESCUE_PAY,
   RESCUE_REACH,
+  REGROW,
   ROUND_TIME,
   SHEEP_HALF,
   SHEEP_INCOME,
   SHEEP_LEAP,
   SHEEP_SPEED,
   SHEEP_START,
+  TREE_HP,
   WARE_SPECS,
   WOLF_HALF,
   WOLF_INCOME,
@@ -91,6 +94,7 @@ export interface Swing {
   at: number;
   sheep: string;
   piece: number;
+  tree: number;
   face: number;
 }
 
@@ -106,6 +110,7 @@ export type WorldEvent =
   | { type: "hit"; piece: Piece; by: string }
   | { type: "smash"; piece: Piece; by: string; pay: number }
   | { type: "drop"; piece: Piece }
+  | { type: "chop"; x: number; y: number; fell: boolean; by: string }
   | { type: "catch"; id: string; by: string; x: number; y: number }
   | { type: "rescue"; id: string; by: string; x: number; y: number }
   | { type: "swing"; id: string; face: number }
@@ -173,6 +178,9 @@ export class World {
   readonly units = new Map<string, Unit>();
   readonly pieces = new Map<number, Piece>();
   readonly stones = new Map<number, Stone>();
+  /** Trees bitten down, by tile, and when each grows back. */
+  readonly felled = new Map<number, number>();
+  private readonly barkLeft = new Map<number, number>();
   readonly tiles: Uint32Array;
   readonly den: { x: number; y: number };
   readonly seed: number;
@@ -217,7 +225,10 @@ export class World {
       unit.y = MID + Math.sin(a) * 8;
     }
 
-    unit.face = Math.atan2(MID - unit.y, MID - unit.x);
+    unit.face =
+      unit.team === "sheep"
+        ? Math.atan2(unit.y - MID, unit.x - MID)
+        : Math.atan2(MID - unit.y, MID - unit.x);
     World.moor(unit);
     this.units.set(unit.id, unit);
   }
@@ -249,12 +260,21 @@ export class World {
     this.units.set(id, unit);
   }
 
+  /** What stands on a tile, once felled trees are taken off the field. */
+  groundAt(x: number, y: number) {
+    if (!inside(x, y) || this.felled.has(at(x, y))) {
+      return TILE.grass;
+    }
+
+    return this.field.tiles[at(x, y)] ?? TILE.grass;
+  }
+
   private tileBlocks(x: number, y: number, unit: Unit) {
     if (!inside(x, y)) {
       return true;
     }
 
-    if (this.field.tiles[at(x, y)] !== TILE.grass) {
+    if (this.groundAt(x, y) !== TILE.grass) {
       return true;
     }
 
@@ -412,7 +432,7 @@ export class World {
         if (
           !inside(cx, cy) ||
           inPen(cx + 0.5, cy + 0.5, 1) ||
-          this.field.tiles[at(cx, cy)] !== TILE.grass ||
+          this.groundAt(cx, cy) !== TILE.grass ||
           (this.tiles[at(cx, cy)] ?? 0) !== 0
         ) {
           return false;
@@ -458,13 +478,10 @@ export class World {
       return "blocked";
     }
 
-    let own = 0;
+    const own = [...this.pieces.values()].filter((p) => p.owner === unit.id);
+    const crowded = kind === "clover" && own.filter((p) => p.kind === kind).length >= MAX_CLOVERS;
 
-    for (const p of this.pieces.values()) {
-      own += p.owner === unit.id ? 1 : 0;
-    }
-
-    return own >= MAX_PIECES ? "too many" : "";
+    return crowded || own.length >= MAX_PIECES ? "too many" : "";
   }
 
   setPiece(piece: Piece) {
@@ -632,7 +649,30 @@ export class World {
     this.events.push({ by: payee?.id ?? "", pay, piece, type: "smash" });
   }
 
-  /** What a bite would land on: a sheep first, else the closest piece ahead. */
+  /** The first piece, tree or rock on the line between two points. */
+  barrier(x0: number, y0: number, x1: number, y1: number) {
+    const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 6);
+
+    for (let i = 1; i < steps; i += 1) {
+      const x = Math.floor(x0 + ((x1 - x0) * i) / steps);
+      const y = Math.floor(y0 + ((y1 - y0) * i) / steps);
+
+      if (!inside(x, y)) {
+        continue;
+      }
+
+      const piece = this.pieces.get(this.tiles[at(x, y)] ?? 0) ?? null;
+      const ground = this.groundAt(x, y);
+
+      if (piece || ground === TILE.tree || ground === TILE.rock) {
+        return { piece, tree: ground === TILE.tree ? at(x, y) : -1 };
+      }
+    }
+
+    return null;
+  }
+
+  /** What a bite would land on: a sheep in the open first, else the closest wall or tree ahead. */
   biteTarget(unit: Unit, face: number) {
     const reach = halfOf(unit) + BITE_REACH;
     let sheep: Unit | null = null;
@@ -646,7 +686,7 @@ export class World {
       const d = Math.hypot(other.x - unit.x, other.y - unit.y);
       const turn = Math.cos(Math.atan2(other.y - unit.y, other.x - unit.x) - face);
 
-      if (d < least && (turn > 0.1 || d < 1.3)) {
+      if (d < least && (turn > 0.1 || d < 1.3) && !this.barrier(unit.x, unit.y, other.x, other.y)) {
         sheep = other;
         least = d;
       }
@@ -668,7 +708,23 @@ export class World {
       }
     }
 
-    return { piece, sheep };
+    let tree = -1;
+
+    for (let y = Math.floor(unit.y - reach); y <= unit.y + reach; y += 1) {
+      for (let x = Math.floor(unit.x - reach); x <= unit.x + reach; x += 1) {
+        const px = Math.min(x + 1, Math.max(x, unit.x));
+        const py = Math.min(y + 1, Math.max(y, unit.y));
+        const d = Math.hypot(px - unit.x, py - unit.y);
+        const turn = Math.cos(Math.atan2(py - unit.y, px - unit.x) - face);
+
+        if (this.groundAt(x, y) === TILE.tree && turn > 0.5 && d < reach && d - turn * 0.6 < near) {
+          tree = at(x, y);
+          near = d - turn * 0.6;
+        }
+      }
+    }
+
+    return { piece: tree < 0 ? piece : null, sheep, tree };
   }
 
   bite(unit: Unit, face: number, now: number) {
@@ -678,12 +734,13 @@ export class World {
 
     unit.biteAt = now + (BITE_GAP * 0.92) / (1 + unit.frenzy * 0.16);
     unit.cloakUntil = 0;
-    const { piece, sheep } = this.biteTarget(unit, face);
+    const { piece, sheep, tree } = this.biteTarget(unit, face);
     this.swings.set(unit.id, {
       at: now + BITE_WINDUP,
       face,
       piece: piece?.id ?? 0,
       sheep: sheep?.id ?? "",
+      tree,
     });
     this.events.push({ face, id: unit.id, type: "swing" });
 
@@ -708,9 +765,12 @@ export class World {
 
   private landSwing(unit: Unit, swing: Swing, now: number) {
     const sheep = this.units.get(swing.sheep);
+    const wall = sheep ? this.barrier(unit.x, unit.y, sheep.x, sheep.y) : null;
 
-    if (sheep) {
-      const near = Math.hypot(sheep.x - unit.x, sheep.y - unit.y) < halfOf(unit) + BITE_REACH + 0.7;
+    if (sheep && !wall?.piece) {
+      const near =
+        !wall && Math.hypot(sheep.x - unit.x, sheep.y - unit.y) < halfOf(unit) + BITE_REACH + 0.7;
+
       const seen = sees(this, eyesOf(this, "wolf", now), "wolf", sheep, now);
 
       if (near && seen && !sheep.puff && sheep.graceUntil < now) {
@@ -722,11 +782,50 @@ export class World {
       return;
     }
 
-    const piece = this.pieces.get(swing.piece);
+    const piece = wall?.piece ?? this.pieces.get(swing.piece);
+    const base = BITE_DAMAGE * (isPup(unit) ? 0.4 : 1) * (1 + unit.fangs * 0.35);
+    const amount = base * (this.isNight(now) ? 1.25 : 1);
 
     if (piece) {
-      const base = BITE_DAMAGE * (isPup(unit) ? 0.4 : 1) * (1 + unit.fangs * 0.35);
-      this.damage(piece, base * (this.isNight(now) ? 1.25 : 1), unit, now);
+      this.damage(piece, amount, unit, now);
+    } else if (swing.tree >= 0) {
+      this.chop(swing.tree, amount, unit.id, now);
+    }
+  }
+
+  private chop(tile: number, amount: number, by: string, now: number) {
+    const x = tile % GRID;
+    const y = Math.floor(tile / GRID);
+
+    if (this.groundAt(x, y) !== TILE.tree) {
+      return;
+    }
+
+    const left = (this.barkLeft.get(tile) ?? TREE_HP) - amount;
+    const fell = left <= 0;
+
+    if (fell) {
+      this.barkLeft.delete(tile);
+      this.felled.set(tile, now + REGROW);
+    } else {
+      this.barkLeft.set(tile, left);
+    }
+
+    this.events.push({ by, fell, type: "chop", x: x + 0.5, y: y + 0.5 });
+  }
+
+  private regrow(now: number) {
+    for (const [tile, due] of this.felled) {
+      const x = tile % GRID;
+      const y = Math.floor(tile / GRID);
+
+      const taken =
+        (this.tiles[tile] ?? 0) !== 0 ||
+        [...this.units.values()].some((u) => Math.hypot(u.x - x - 0.5, u.y - y - 0.5) < 2);
+
+      if (due < now && !taken) {
+        this.felled.delete(tile);
+      }
     }
   }
 
@@ -872,6 +971,14 @@ export class World {
           this.damage(p, BOULDER_DAMAGE, by, now);
         }
       }
+
+      for (let y = Math.floor(b.y - BOULDER_RADIUS); y <= b.y + BOULDER_RADIUS; y += 1) {
+        for (let x = Math.floor(b.x - BOULDER_RADIUS); x <= b.x + BOULDER_RADIUS; x += 1) {
+          if (inside(x, y) && Math.hypot(x + 0.5 - b.x, y + 0.5 - b.y) < BOULDER_RADIUS) {
+            this.chop(at(x, y), TREE_HP, b.by, now);
+          }
+        }
+      }
     }
 
     this.boulders = this.boulders.filter((rock) => rock.at > now);
@@ -950,6 +1057,7 @@ export class World {
 
     this.braces = this.braces.filter((b) => b.until > now);
     this.pieceWork(now, dt);
+    this.regrow(now);
     this.landSwings(now);
     this.landBoulders(now);
     this.rescues(now);

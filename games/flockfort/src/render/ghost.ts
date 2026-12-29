@@ -31,11 +31,7 @@ void main() {
 export class Ghost {
   readonly group = new THREE.Group();
   private readonly pieces = new Map<PieceKind, THREE.Mesh>();
-  private readonly skin = new THREE.MeshBasicMaterial({
-    depthWrite: false,
-    opacity: 0.55,
-    transparent: true,
-  });
+  private readonly skins: THREE.MeshStandardMaterial[] = [];
   private readonly mat = new THREE.MeshBasicMaterial({
     depthWrite: false,
     opacity: 0.5,
@@ -49,7 +45,20 @@ export class Ghost {
 
   constructor(stamps: Map<PieceKind, Stamp>) {
     for (const [kind, stamp] of stamps) {
-      const mesh = new THREE.Mesh(stamp.geometry, this.skin);
+      const skin = new THREE.MeshStandardMaterial({
+        opacity: 0.72,
+        roughness: 0.8,
+        transparent: true,
+        vertexColors: true,
+      });
+
+      if (stamp.material instanceof THREE.MeshStandardMaterial) {
+        skin.map = stamp.material.map;
+        skin.vertexColors = stamp.material.vertexColors;
+      }
+
+      this.skins.push(skin);
+      const mesh = new THREE.Mesh(stamp.geometry, skin);
       mesh.matrixAutoUpdate = false;
       mesh.matrix.copy(stamp.base);
       mesh.visible = false;
@@ -104,7 +113,11 @@ export class Ghost {
       mesh.parent?.position.set(x, 0.02, y);
     }
 
-    this.skin.color.set(good ? "#c9ffd2" : "#ff7a6b");
+    for (const skin of this.skins) {
+      skin.color.set(good ? "#ffffff" : "#ff8a7c");
+      skin.emissive.set(good ? "#1c3a1c" : "#5a0d06");
+    }
+
     this.mat.color.set(good ? "#58d67c" : "#f2503f");
     this.foot.position.set(x, 0.05, y);
     this.foot.scale.set(size, size, 1);

@@ -22,7 +22,7 @@ import { Game } from "./game.ts";
 import type { GameDiagnostics } from "./game.ts";
 import { IS_TOUCH, Input } from "./input.ts";
 import { joinRoom } from "./net/session.ts";
-import { pauseOverlay } from "./pause-overlay.ts";
+import { pauseOverlay, setSolo } from "./pause-overlay.ts";
 import { stampsFor } from "./render/forts.ts";
 import { loadModels } from "./render/models.ts";
 import { COAT_NAMES } from "./render/palette.ts";
@@ -30,10 +30,12 @@ import { Stage } from "./render/stage.ts";
 import { View } from "./render/view.ts";
 import { FALLBACK_MS, ROOM_ID, SEATS } from "./shared/constants.ts";
 import { Hud } from "./ui/hud.ts";
-import { portraits } from "./ui/portraits.ts";
+import { Studio } from "./ui/portraits.ts";
 
 const LOOK_KEY = "flockfort:look";
 const NAME_KEY = "flockfort:name";
+const SEAT_KEY = "flockfort:seat";
+const AWAY_MS = 1500;
 
 const stored = (key: string) => {
   try {
@@ -106,14 +108,36 @@ const params = new URLSearchParams(window.location.search);
 const roomParam = params.get("room");
 let game: Game | null = null;
 
-const client = joinRoom({
-  fallbackMs: FALLBACK_MS,
-  maxPlayers: SEATS,
-  offline: playtest,
-  onEvent: (event, payload, from) => {
-    game?.onRoomEvent(event, payload, from);
-  },
-  room: roomParam === null || roomParam === "" ? ROOM_ID : roomParam,
+const join = () =>
+  joinRoom({
+    fallbackMs: FALLBACK_MS,
+    maxPlayers: SEATS,
+    offline: playtest,
+    onEvent: (event, payload, from) => {
+      game?.onRoomEvent(event, payload, from);
+    },
+    room: roomParam === null || roomParam === "" ? ROOM_ID : roomParam,
+  });
+
+let client = join();
+
+const lastSeat = () => {
+  try {
+    const seat = window.sessionStorage.getItem(SEAT_KEY) ?? "";
+    window.sessionStorage.removeItem(SEAT_KEY);
+
+    return seat;
+  } catch {
+    return "";
+  }
+};
+
+window.addEventListener("pagehide", () => {
+  try {
+    window.sessionStorage.setItem(SEAT_KEY, client.playerId ?? "");
+  } catch {
+    paused = true;
+  }
 });
 
 const input = new Input(renderer.domElement);
@@ -132,7 +156,9 @@ const showLook = () => {
   hud.setLook(`${COAT_NAMES[now] ?? "Poppy"} scarf`, now);
 };
 
-const hud = new Hud(portraits(renderer, stamps), name, {
+const studio = new Studio(renderer, models);
+
+const hud = new Hud(studio, studio.pieces(stamps), name, {
   onCommand: (id) => {
     input.command(id);
   },
@@ -179,7 +205,7 @@ resize();
 
 window.addEventListener("resize", resize);
 
-game = new Game(view, client, input, hud, { look, name });
+game = new Game(view, client, input, hud, { look, name, was: lastSeat() });
 
 game.autopilot = params.has("auto");
 
@@ -225,6 +251,8 @@ let paused = false;
 
 setPauseHandlers({
   onPause: () => {
+    setSolo(game?.solo ?? false);
+    game?.hold(true);
     pauseOverlay.show();
     paused = true;
     input.enabled = false;
@@ -233,14 +261,25 @@ setPauseHandlers({
   },
   onResume: () => {
     pauseOverlay.hide();
+    game?.hold(false);
     paused = false;
     input.enabled = true;
     setAudioPaused(false);
   },
 });
 
+let hiddenAt = 0;
+let away = false;
+
 document.addEventListener("visibilitychange", () => {
   setAudioPaused(document.hidden || paused);
+  hiddenAt = performance.now();
+
+  if (!document.hidden && away) {
+    away = false;
+    client = join();
+    game?.rejoin(client);
+  }
 });
 
 if (playtest || params.has("play")) {
@@ -282,9 +321,18 @@ setInterval(() => {
   const gap = Math.min(1.5, (now - beatAt) / 1000);
   beatAt = now;
 
-  if (document.hidden && client.connectionStatus === "connected") {
-    game?.frame(gap);
+  if (!document.hidden || away || client.connectionStatus !== "connected") {
+    return;
   }
+
+  if (game?.hostsOthers && now - hiddenAt > AWAY_MS) {
+    away = true;
+    client.destroy();
+
+    return;
+  }
+
+  game?.frame(gap);
 }, 250);
 
 renderer.setAnimationLoop((time) => {
@@ -300,7 +348,10 @@ renderer.setAnimationLoop((time) => {
     begin();
   }
 
-  game.frame(timer.getDelta());
+  if (!away) {
+    game.frame(timer.getDelta());
+  }
+
   frame += 1;
   diag = snapshot(game);
 });

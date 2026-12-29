@@ -67,6 +67,7 @@ import { seeded } from "./shared/random.ts";
 import { Bots } from "./sim/bot.ts";
 import { seatRound } from "./sim/match.ts";
 import type { Person } from "./sim/match.ts";
+import { STAGE, Vignette } from "./sim/vignette.ts";
 import { World, isPup } from "./sim/world.ts";
 import type { Piece, Unit } from "./sim/world.ts";
 import type { Hud } from "./ui/hud.ts";
@@ -95,9 +96,13 @@ const lerpPose = (p: Pose, q: Pose, k: number) => ({
 const REFUSALS = new Map([
   ["acorns", "Need acorns"],
   ["blocked", "Blocked"],
-  ["not now", "Wait"],
+  ["caught", "Wait for a friend"],
+  ["no bale", "No bale near to improve"],
+  ["not now", "Not yet"],
+  ["nothing", "Nothing to undo"],
+  ["resting", "Not ready"],
   ["too far", "Too far"],
-  ["too many", "Too many"],
+  ["too many", "No more of those"],
 ]);
 
 const inPhase = (phase: GameDiagnostics["phase"]) => phase;
@@ -132,15 +137,13 @@ export interface GameDiagnostics {
 /** One player's match: walks its own body, hosts or mirrors the round, and tells the view what to show. */
 export class Game {
   private readonly view: View;
-  private readonly client: MultiplayerClient;
+  private client: MultiplayerClient;
   private readonly input: Input;
   private readonly hud: Hud;
   private world: World | null = null;
   private round: RoundInfo | null = null;
   private bots = new Bots(Math.random);
-  private readonly demo: World;
-  private readonly demoBots = new Bots(Math.random);
-  private demoAt = 0;
+  private readonly demo = new Vignette();
   private started = false;
   private wasHost = false;
   private simAt = 0;
@@ -163,8 +166,12 @@ export class Game {
   private announcedAt = 0;
   private paintedAt = { x: -1, y: -1 };
   private toldPhase = "";
+  private readonly learnt = new Set<string>();
   private refusedAt = 0;
   private refusal = "";
+  private lag = 0;
+  private heldAt = 0;
+  private was: string;
   /** Let the bot brain drive the local body (trailers, captures, `?auto=1`). */
   autopilot = false;
 
@@ -173,7 +180,7 @@ export class Game {
     client: MultiplayerClient,
     input: Input,
     hud: Hud,
-    options: { name: string; look: number },
+    options: { name: string; look: number; was: string },
   ) {
     this.view = view;
     this.client = client;
@@ -181,12 +188,7 @@ export class Game {
     this.hud = hud;
     this.name = options.name;
     this.look = options.look;
-    this.demo = new World(Math.floor(Math.random() * 1e6), 0);
-    seatRound(this.demo, [], 1);
-
-    while (this.demoAt < 34 && !this.demo.win) {
-      this.stepDemo(1 / 12);
-    }
+    this.was = options.was;
   }
 
   get playing() {
@@ -212,8 +214,40 @@ export class Game {
     this.announce();
   }
 
+  /** A match with nobody else in it can stop; a shared one can't. */
+  get solo() {
+    return this.client.connectionStatus === "offline";
+  }
+
+  hold(on: boolean) {
+    if (on && this.solo && this.heldAt === 0) {
+      this.heldAt = this.now();
+    } else if (!on && this.heldAt > 0) {
+      const held = this.heldAt;
+      this.heldAt = 0;
+      this.lag += this.now() - held;
+    }
+  }
+
+  /** Whether this tab runs a round that others are playing in. */
+  get hostsOthers() {
+    return this.client.isHost && this.people().some((p) => p.id !== this.id());
+  }
+
+  /** Come back on a new connection, to the seat the old one held. */
+  rejoin(client: MultiplayerClient) {
+    this.was = this.id() || this.was;
+    this.client = client;
+    this.world = null;
+    this.round = null;
+    this.wasHost = false;
+    this.toldPhase = "";
+    this.view.reset();
+  }
+
   private announce() {
     this.client.updateMyState({
+      b: this.was,
       h: this.hunts,
       n: this.name,
       s: this.look,
@@ -222,7 +256,11 @@ export class Game {
   }
 
   private now() {
-    return this.client.serverNow() / 1000;
+    if (this.heldAt > 0) {
+      return this.heldAt;
+    }
+
+    return this.client.serverNow() / 1000 - this.lag;
   }
 
   private id() {
@@ -233,16 +271,6 @@ export class Game {
     const unit = this.world?.units.get(this.id());
 
     return unit && !unit.bot ? unit : null;
-  }
-
-  private stepDemo(dt: number) {
-    this.demoAt += dt;
-    this.demoBots.step(this.demo, this.demoAt, dt, () => false);
-    this.demo.step(this.demoAt, dt);
-
-    if (this.demo.endAt - this.demoAt < 20) {
-      this.demo.win = "sheep";
-    }
   }
 
   frame(realDt: number) {
@@ -283,14 +311,20 @@ export class Game {
   }
 
   private showDemo(dt: number) {
-    this.stepDemo(dt);
+    const { demo } = this;
+    const biter = demo.step(dt);
 
-    for (const u of this.demo.units.values()) {
+    for (const u of demo.world.units.values()) {
       this.poses.set(u.id, poseOf(u));
     }
 
-    this.demo.drain();
-    this.view.title(this.demo, this.poses, this.demoAt, dt);
+    if (biter) {
+      const { x, y } = STAGE;
+      const cue: Cue = { by: "", id: biter.name, kind: "", n: 0, type: "swing", x, y };
+      this.view.cue(cue, demo.world, demo.now, "");
+    }
+
+    this.view.title(demo.world, this.poses, demo.now, dt);
   }
 
   private keepAnnounced(now: number) {
@@ -313,6 +347,7 @@ export class Game {
           id,
           name: mine ? this.name : str(s.n, "Sheep"),
           skin: mine ? this.look : num(s.s) % 8,
+          was: mine ? this.was : str(s.b),
         });
       }
     }
@@ -359,7 +394,10 @@ export class Game {
       this.enter(info);
 
       if (host) {
-        this.mirror(this.world ?? this.demo, state, now);
+        if (this.world) {
+          this.mirror(this.world, state, now);
+        }
+
         this.takeOver(now);
       }
     } else if (info) {
@@ -421,6 +459,7 @@ export class Game {
       bots: packPoses([...world.units.values()]),
       bt: Math.round(this.client.serverNow()),
       pieces: {},
+      felled: {},
       round: info,
       stones: {},
       units: Object.fromEntries([...world.units].map(([id, u]) => [id, packUnit(u)])),
@@ -482,9 +521,11 @@ export class Game {
     }
 
     for (const p of this.people()) {
-      const held = world.units.get(p.id);
+      const was = p.was ?? "";
+      const old = was === p.id ? undefined : world.units.get(was);
+      const held = world.units.get(p.id) ?? world.units.get(`gone-${was}`) ?? old;
 
-      if (held && !held.bot) {
+      if (held && !held.bot && held.id === p.id) {
         continue;
       }
 
@@ -497,7 +538,7 @@ export class Game {
         spare.find((u) => u.team === "sheep") ??
         spare[0];
 
-      if (seat && count < SEATS) {
+      if (seat && (count < SEATS || seat === old)) {
         world.reseat(seat, p.id, { bot: false, name: p.name, skin: p.skin });
       }
 
@@ -528,6 +569,9 @@ export class Game {
       );
       patch.stones = Object.fromEntries(
         [...world.stones.values()].map((s) => [String(s.id), packStone(s)]),
+      );
+      patch.felled = Object.fromEntries(
+        [...world.felled].map(([tile, back]) => [String(tile), Math.round(back)]),
       );
     }
 
@@ -570,6 +614,12 @@ export class Game {
     }
 
     this.mirrorPieces(world, state, now);
+    world.felled.clear();
+
+    for (const [key, due] of Object.entries(rec(state.felled))) {
+      world.felled.set(Number(key), num(due));
+    }
+
     const stones = rec(state.stones);
     world.stones.clear();
 
@@ -807,7 +857,6 @@ export class Game {
       if (now >= me.buildAt) {
         this.build(world, me, kind, spot, now);
         this.paintedAt = spot;
-        this.hud.hush();
       }
     } else if (read.fresh && (spot.x !== this.paintedAt.x || spot.y !== this.paintedAt.y)) {
       this.refuse(why, me, now);
@@ -877,6 +926,10 @@ export class Game {
       }
     }
 
+    if (read.act && read.fresh && now < world.huntAt) {
+      this.refuse("not now", me, now);
+    }
+
     if (!read.act || now < world.huntAt || now < this.biteAt || this.hop) {
       return;
     }
@@ -899,19 +952,30 @@ export class Game {
 
   private command(world: World, me: Unit, id: Command, now: number) {
     if (me.puff || now < world.go || (me.team === "wolf" && now < world.huntAt)) {
+      this.refuse(me.puff ? "caught" : "not now", me, now);
+
       return;
     }
 
     if (id === "leap") {
-      const spot = now >= this.leapAt && !this.hop ? world.leapSpot(me) : null;
+      const ready = now >= this.leapAt && !this.hop;
+      const spot = ready ? world.leapSpot(me) : null;
 
       if (spot) {
         this.leapAt = now + (me.team === "sheep" ? SHEEP_LEAP_CD : WOLF_LEAP_CD);
         this.hop = { at: now, x0: me.x, x1: spot.x, y0: me.y, y1: spot.y };
         playLeap(this.view.ear(me.x, me.y));
       } else {
-        playNo();
+        this.refuse(ready ? "blocked" : "resting", me, now);
       }
+
+      return;
+    }
+
+    const why = Game.whyNot(world, me, id, now);
+
+    if (why !== "") {
+      this.refuse(why, me, now);
 
       return;
     }
@@ -921,6 +985,33 @@ export class Game {
     } else {
       this.client.sendToHost("do", { c: id });
     }
+  }
+
+  private static whyNot(world: World, me: Unit, id: Command, now: number) {
+    if (id === "skill") {
+      return now < me.skillAt ? "resting" : "";
+    }
+
+    const own = [...world.pieces.values()].filter((p) => p.owner === me.id);
+
+    if (id === "remove") {
+      return own.length === 0 ? "nothing" : "";
+    }
+
+    const near = own.filter((p) => {
+      const half = PIECES[p.kind].size / 2;
+
+      return (
+        IMPROVES[p.kind] !== undefined &&
+        Math.hypot(p.x + half - me.x, p.y + half - me.y) < BUILD_REACH
+      );
+    });
+
+    if (near.length === 0) {
+      return "no bale";
+    }
+
+    return Game.canImprove(world, me) ? "" : "acorns";
   }
 
   private static act(world: World, unit: Unit, id: string, now: number) {
@@ -1001,6 +1092,7 @@ export class Game {
 
     this.client.updateMyState({
       a: Math.round(me.air * 20) / 20,
+      b: this.was,
       f: Math.round(me.face * 100) / 100,
       h: this.hunts,
       l: me.life,
@@ -1086,6 +1178,11 @@ export class Game {
         break;
       }
 
+      case "chop": {
+        (cue.n > 0 ? playSmash : playHit)(place);
+        break;
+      }
+
       case "smash": {
         playSmash(place);
         break;
@@ -1149,12 +1246,15 @@ export class Game {
     }
   }
 
-  private nameOf(world: World, id: string) {
-    return id === this.id() ? "You" : (world.units.get(id)?.name ?? "Someone");
+  private nameOf(world: World, id: string, you = "You") {
+    return id === this.id() ? you : (world.units.get(id)?.name ?? "Someone");
   }
 
   private tellCatch(cue: Cue, world: World, now: number, mine: boolean) {
-    this.hud.tell(`${this.nameOf(world, cue.by)} caught ${this.nameOf(world, cue.id)}`, mine);
+    this.hud.tell(
+      `${this.nameOf(world, cue.by)} caught ${this.nameOf(world, cue.id, "you")}`,
+      mine,
+    );
 
     if (cue.id === this.id()) {
       this.view.stage.kick(0.6);
@@ -1163,7 +1263,7 @@ export class Game {
   }
 
   private tellRescue(cue: Cue, world: World, now: number, mine: boolean) {
-    this.hud.tell(`${this.nameOf(world, cue.by)} freed ${this.nameOf(world, cue.id)}`, mine);
+    this.hud.tell(`${this.nameOf(world, cue.by)} freed ${this.nameOf(world, cue.id, "you")}`, mine);
 
     if (cue.id === this.id()) {
       this.hud.shout("Free! Run!", now, 1.8, "good");
@@ -1209,7 +1309,7 @@ export class Game {
     const me = this.me();
 
     if (!this.started) {
-      this.view.title(world, this.poses, now, dt);
+      this.showDemo(dt);
 
       return;
     }
@@ -1236,10 +1336,68 @@ export class Game {
           }
         : null,
     );
+    this.hud.waitFor(me ? Game.nearestFriend(world, me) : null, me);
+    this.hud.teach(me ? this.lesson(world, me, now) : "");
     const over = this.round !== null && this.round.win !== "" && now > this.round.end + 1.6;
     this.hud.showResults(over ? world : null, me, (this.round?.end ?? 0) + RESULTS_TIME - now);
     const threat = me ? Game.nearestFoe(world, me) : 99;
     tickMusic(now > world.huntAt && threat < 11 ? 1 - threat / 11 : 0);
+  }
+
+  private static nearestFriend(world: World, me: Unit) {
+    let best: Unit | null = null;
+    let least = Infinity;
+
+    for (const u of world.units.values()) {
+      const d = Math.hypot(u.x - me.x, u.y - me.y);
+
+      if (u.team === "sheep" && !u.puff && u.id !== me.id && d < least) {
+        best = u;
+        least = d;
+      }
+    }
+
+    return best;
+  }
+
+  private lesson(world: World, me: Unit, now: number) {
+    if (world.win || me.puff || now < world.go) {
+      return "";
+    }
+
+    if (me.team === "wolf") {
+      if (now < world.huntAt || this.learnt.has("smash")) {
+        return "";
+      }
+
+      if (me.smashed > 0 || me.catches > 0) {
+        this.learnt.add("smash");
+      }
+
+      return "You don't fit through one-tile gaps. Bite walls and trees to break them.";
+    }
+
+    const own = [...world.pieces.values()].filter((p) => p.owner === me.id).length;
+
+    if (!this.learnt.has("gap")) {
+      if (own >= 6) {
+        this.learnt.add("gap");
+      }
+
+      return own < 2
+        ? "Build walls around yourself"
+        : "Leave gaps one tile wide. You fit through, wolves don't.";
+    }
+
+    if (!this.learnt.has("free") && [...world.units.values()].some((u) => u.puff)) {
+      if (me.saves > 0) {
+        this.learnt.add("free");
+      }
+
+      return "A friend is in the pen, in the middle. Touch them to set them free.";
+    }
+
+    return "";
   }
 
   private static canImprove(world: World, me: Unit) {

@@ -27,6 +27,13 @@ const matte = (o: THREE.Object3D) => {
     node.frustumCulled = false;
 
     if (node.material instanceof THREE.MeshStandardMaterial) {
+      const { map } = node.material;
+
+      if (map) {
+        map.generateMipmaps = false;
+        map.minFilter = THREE.LinearFilter;
+      }
+
       node.material.metalness = 0;
       node.material.roughness = 0.82;
     }
@@ -72,8 +79,8 @@ const load = async (name: string) => {
 
 /** Load the cast and the built props. One that fails leaves its code-made stand-in. */
 export const loadModels = async () => {
-  const [sheep, wolf, barn, cobble, timber, honey, tree] = await Promise.all(
-    ["sheep", "wolf", "barn", "cobble", "timber", "honey", "tree"].map(load),
+  const [sheep, wolf, honey, tree] = await Promise.all(
+    ["sheep", "wolf", "honey", "tree"].map(load),
   );
 
   for (const actor of [sheep, wolf]) {
@@ -85,10 +92,7 @@ export const loadModels = async () => {
   return {
     actors: { sheep: sheep ?? null, wolf: wolf ?? null },
     stamps: {
-      barn: barn ? stampOf(barn, 3.9, 0.8) : null,
-      cobble: cobble ? stampOf(cobble, 1.96, 0.86) : null,
       honey: honey ? stampOf(honey, 1.85, 0.8) : null,
-      timber: timber ? stampOf(timber, 1.98, 0.86) : null,
       tree: tree ? stampOf(tree, 2.3) : null,
     },
   };

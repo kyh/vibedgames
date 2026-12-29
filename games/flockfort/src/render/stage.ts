@@ -46,6 +46,10 @@ export class Stage {
     this.scene.add(this.sun, this.sun.target, this.hemi);
   }
 
+  get nightfall() {
+    return this.night;
+  }
+
   resize(width: number, height: number, ratio: number) {
     this.width = width;
     this.height = height;
@@ -64,15 +68,16 @@ export class Stage {
     this.night += ((night ? 1 : 0) - this.night) * Math.min(1, dt * 0.8);
     const k = this.night;
     this.sun.color.set(DAYLIGHT.sun).lerp(this.dusk.set(NIGHTLIGHT.sun), k);
-    this.sun.intensity = 2.5 - k * 1.45;
+    this.sun.intensity = 2.5 - k * 0.5;
     this.hemi.color.set(DAYLIGHT.sky).lerp(this.dusk.set(NIGHTLIGHT.sky), k);
     this.hemi.groundColor.set(DAYLIGHT.ground).lerp(this.dusk.set(NIGHTLIGHT.ground), k);
-    this.hemi.intensity = 1.9 - k * 0.65;
+    this.hemi.intensity = 1.9 - k * 0.3;
   }
 
   /** Follow a spot on the ground. `snap` cuts there, for a new round or a teleport. */
   follow(x: number, y: number, distance: number, dt: number, snap: boolean) {
     this.hit.set(x, 0, y);
+    this.camera.clearViewOffset();
     this.look.lerp(this.hit, snap ? 1 : Math.min(1, dt * 8));
     this.shake = Math.max(0, this.shake - dt * 1.6);
     const wobble = this.shake * this.shake;
@@ -89,8 +94,19 @@ export class Stage {
   /** The title's slow turn round a spot. */
   orbit(x: number, y: number, angle: number) {
     this.look.set(x, 0, y);
-    this.camera.position.set(x + Math.sin(angle) * 24, 17, y + Math.cos(angle) * 24);
-    this.camera.lookAt(x, 1.5, y);
+    const { height, width } = this;
+    const tall = this.camera.aspect < 1;
+    const d = tall ? 52 : 27;
+    this.camera.position.set(x + Math.sin(angle) * d, d * 0.62, y + Math.cos(angle) * d);
+    this.camera.lookAt(x, 1.2, y);
+    this.camera.setViewOffset(
+      width,
+      height,
+      tall ? 0 : width * -0.19,
+      tall ? height * 0.23 : 0,
+      width,
+      height,
+    );
     this.light(x, y);
   }
 

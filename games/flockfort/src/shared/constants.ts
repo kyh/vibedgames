@@ -5,7 +5,7 @@ export const ROOM_ID = "flockfort-v1";
 export const LOBBY = "flockfort";
 export const FALLBACK_MS = 3500;
 
-export const HEAD_START = 12;
+export const HEAD_START = 18;
 export const ROUND_TIME = 240;
 export const RESULTS_TIME = 10;
 
@@ -13,7 +13,7 @@ export const SHEEP_HALF = 0.4;
 export const WOLF_HALF = 0.85;
 export const PUP_HALF = 0.7;
 export const SHEEP_SPEED = 5;
-export const WOLF_SPEED = 6;
+export const WOLF_SPEED = 5.8;
 export const PUFF_SPEED = 1.8;
 
 export const SHEEP_LEAP = 3.6;
@@ -32,9 +32,13 @@ export const BUILD_GAP = 0.16;
 export const MAX_PIECES = 70;
 
 export const BITE_REACH = 1.35;
-export const BITE_GAP = 0.55;
+export const BITE_GAP = 0.65;
 export const BITE_WINDUP = 0.18;
-export const BITE_DAMAGE = 30;
+export const BITE_DAMAGE = 26;
+
+export const TREE_HP = 90;
+export const REGROW = 40;
+export const MAX_CLOVERS = 5;
 
 export const RESCUE_REACH = 1.15;
 export const GRACE = 2.5;
@@ -46,7 +50,7 @@ export const SHEEP_START = 24;
 export const WOLF_START = 10;
 export const SHEEP_INCOME = 0.9;
 export const WOLF_INCOME = 0.7;
-export const CATCH_PAY = 22;
+export const CATCH_PAY = 16;
 export const RESCUE_PAY = 16;
 
 export const BODY_SEND_HZ = 20;

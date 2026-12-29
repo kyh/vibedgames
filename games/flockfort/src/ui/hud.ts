@@ -8,6 +8,7 @@ import type { PieceKind } from "../shared/constants.ts";
 import type { Team, Unit, World } from "../sim/world.ts";
 import { icon } from "./icons.ts";
 import type { IconName } from "./icons.ts";
+import type { Studio } from "./portraits.ts";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "") => {
   const e = document.createElement(tag);
@@ -79,6 +80,23 @@ const set = (node: HTMLElement, text: string) => {
   }
 };
 
+const scoreOf = (u: Unit) => (u.team === "sheep" ? u.saves * 2 : u.catches * 2 + u.smashed / 20);
+
+const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
+
+const deedsOf = (u: Unit) =>
+  u.team === "sheep"
+    ? `freed ${many(u.saves, "friend", "friends")}`
+    : `caught ${u.catches} sheep and broke ${many(u.smashed, "wall", "walls")}`;
+
+const headlineOf = (win: Team | null, me: Unit | null) => {
+  if (me) {
+    return me.team === win ? "You win!" : "You lose!";
+  }
+
+  return win === "sheep" ? "The flock wins!" : "The pack wins!";
+};
+
 /** Everything drawn over the field: title, clock, flock, cards, skills, map, results. */
 export class Hud {
   readonly root = el("div", "hud");
@@ -101,6 +119,11 @@ export class Hud {
   private readonly banner = el("div", "banner");
   private readonly feed = el("div", "feed");
   private readonly results = el("div", "results");
+  private readonly coach = el("div", "coach patch");
+  private readonly wait = el("div", "wait patch");
+  private readonly waitArrow = el("span", "wait-arrow", "➤");
+  private readonly waitText = el("span", "wait-text");
+  private readonly studio: Studio;
   private readonly map: HTMLCanvasElement = el("canvas", "map");
   private readonly shots: Map<PieceKind, string>;
   private readonly handlers: HudHandlers;
@@ -110,8 +133,10 @@ export class Hud {
   private bannerUntil = 0;
   private flockKey = "";
   private lastGold = 0;
+  private hushTimer = 0;
 
-  constructor(shots: Map<PieceKind, string>, name: string, handlers: HudHandlers) {
+  constructor(studio: Studio, shots: Map<PieceKind, string>, name: string, handlers: HudHandlers) {
+    this.studio = studio;
     this.shots = shots;
     this.handlers = handlers;
     this.clock.append(this.sky, this.clockTime, this.clockNote);
@@ -129,12 +154,19 @@ export class Hud {
       this.map,
       this.feed,
       this.banner,
+      this.coach,
+      this.wait,
       bottom,
       this.skills,
       this.results,
       this.title,
     );
     this.results.hidden = true;
+    this.coach.hidden = true;
+    this.wait.hidden = true;
+    const words = el("div", "wait-words");
+    words.append(el("strong", "", "You're in the pen"), this.waitText);
+    this.wait.append(this.waitArrow, words);
     sealPointerEvents(this.cards, { keepClick: () => true });
     sealPointerEvents(this.skills, { keepClick: () => true });
     sealPointerEvents(this.title, { keepClick: () => true });
@@ -273,10 +305,10 @@ export class Hud {
   /** Show what a picked card is for a moment, since touch has no hover. */
   explain(kind: PieceKind) {
     this.say(`${PIECES[kind].label}: ${PIECES[kind].hint}`);
-  }
-
-  hush() {
-    this.say("");
+    window.clearTimeout(this.hushTimer);
+    this.hushTimer = window.setTimeout(() => {
+      this.say("");
+    }, 2600);
   }
 
   update(world: World, now: number, frame: HudFrame | null) {
@@ -372,6 +404,32 @@ export class Hud {
     );
   }
 
+  /** One line of teaching that stays until it is done, or "" for none. */
+  teach(text: string) {
+    set(this.coach, text);
+    this.coach.hidden = text === "";
+  }
+
+  /** While caught: which way the nearest free friend is, and how far. */
+  waitFor(friend: { name: string; x: number; y: number } | null, me: Unit | null) {
+    this.wait.hidden = me?.puff !== true;
+
+    if (!me || !me.puff) {
+      return;
+    }
+
+    this.waitArrow.hidden = friend === null;
+
+    if (friend) {
+      const turn = Math.atan2(friend.y - me.y, friend.x - me.x);
+      const far = Math.round(Math.hypot(friend.x - me.x, friend.y - me.y));
+      this.waitArrow.style.transform = `rotate(${turn.toFixed(2)}rad)`;
+      set(this.waitText, `${friend.name} is ${far} tiles away. One touch frees you.`);
+    } else {
+      set(this.waitText, "Nobody is left to free you.");
+    }
+  }
+
   shout(text: string, now: number, seconds: number, tone = "") {
     set(this.banner, text);
     this.banner.dataset.tone = tone;
@@ -410,7 +468,7 @@ export class Hud {
     for (let y = 0; y < GRID * S; y += 1) {
       for (let x = 0; x < GRID * S; x += 1) {
         const i = Math.floor(y / S) * GRID + Math.floor(x / S);
-        const [r, gr, b] = SOIL[world.field.tiles[i] ?? 0] ?? SOIL[0];
+        const [r, gr, b] = SOIL[world.groundAt(i % GRID, Math.floor(i / GRID))] ?? SOIL[0];
         const k = (seen[i] ?? 0) > 0 ? 1 : 0.6;
         px.data.set([r * k, gr * k, b * k + (1 - k) * 60, 255], (y * GRID * S + x) * 4);
       }
@@ -444,6 +502,7 @@ export class Hud {
   showResults(world: World | null, me: Unit | null, next: number) {
     if (!world || world.win === null) {
       this.results.hidden = true;
+      this.root.classList.remove("over");
 
       return;
     }
@@ -458,41 +517,54 @@ export class Hud {
       return;
     }
 
-    const flockWon = world.win === "sheep";
-    const card = el("div", "patch results-card");
-    card.append(
-      el("h2", "results-title", flockWon ? "The flock made it!" : "The pack got everyone!"),
-    );
-
-    if (me) {
-      card.append(
-        el("p", "results-you", me.team === world.win ? "Your side won." : "Your side lost."),
-      );
-    }
-
-    const table = el("div", "results-table");
-    const units = [...world.units.values()].filter((u) => u.owner === "");
-
-    for (const team of ["sheep", "wolf"] as const) {
-      const col = el("div", `results-col ${team}`);
-      col.append(el("h3", "", team === "sheep" ? "Flock (freed)" : "Pack (caught)"));
-
-      for (const u of units
-        .filter((x) => x.team === team)
-        .toSorted((a, b) => b.saves + b.catches - a.saves - a.catches)) {
-        const row = el("div", u.id === me?.id ? "row mine" : "row");
-        row.append(
-          el("span", "", u.name),
-          el("span", "", String(team === "sheep" ? u.saves : u.catches)),
-        );
-        col.append(row);
-      }
-
-      table.append(col);
-    }
-
-    card.append(table, el("p", "results-next"));
-    this.results.replaceChildren(card);
+    this.root.classList.add("over");
+    this.results.replaceChildren(this.scene(world, me));
     this.results.hidden = false;
+  }
+
+  private scene(world: World, me: Unit | null) {
+    const won = me === null || me.team === world.win;
+    const card = el("div", won ? "ending won" : "ending lost");
+
+    const line = [...world.units.values()]
+      .filter((u) => u.owner === "" && u.team === world.win)
+      .toSorted((a, b) => scoreOf(b) - scoreOf(a));
+
+    const stand = el("div", line.length > 3 ? "stand" : "stand few");
+
+    for (const [i, u] of line.entries()) {
+      const spot = el("figure", i === 0 ? "member star" : "member");
+      spot.style.order = String(i % 2 === 0 ? 10 + i : 10 - i);
+      spot.style.setProperty("--i", String(i));
+      const img = el("img", "member-shot");
+      img.src = this.studio.member(u.team, u.skin, u.puff);
+      img.alt = "";
+      spot.append(img, el("figcaption", "", u.id === me?.id ? "You" : u.name));
+      stand.append(spot);
+    }
+
+    card.append(
+      el("h2", "ending-title", headlineOf(world.win, me)),
+      el(
+        "p",
+        "ending-why",
+        world.win === "sheep" ? "The bell rang with sheep still free" : "Every sheep is in the pen",
+      ),
+      stand,
+    );
+    const [star] = line;
+
+    if (star && scoreOf(star) > 0) {
+      const name = star.id === me?.id ? "You" : star.name;
+      card.append(el("p", "award", `${name} ${deedsOf(star)}: best of the round`));
+    }
+
+    if (me && me.id !== star?.id) {
+      card.append(el("p", "mine-did", `You ${deedsOf(me)}`));
+    }
+
+    card.append(el("p", "results-next"));
+
+    return card;
   }
 }

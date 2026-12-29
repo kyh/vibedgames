@@ -1,17 +1,17 @@
 /** Eight team-mate colours, told apart by hue and by lightness. */
 export const COATS = [
-  "#f0553f",
+  "#19b7b0",
   "#2f8fd8",
   "#ffc53a",
   "#38b27a",
   "#c868d0",
-  "#ff8f3a",
+  "#ff9d2e",
   "#5a63d8",
   "#f58fb2",
 ] as const;
 
 export const COAT_NAMES = [
-  "Poppy",
+  "Lagoon",
   "Brook",
   "Honey",
   "Fern",

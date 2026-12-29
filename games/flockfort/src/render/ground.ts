@@ -2,13 +2,13 @@ import * as THREE from "three";
 
 import { GRID } from "../shared/constants.ts";
 import { seeded } from "../shared/random.ts";
-import { DENS, MID, PEN, TILE } from "../sim/map.ts";
+import { DENS, MID, PEN, TILE, at } from "../sim/map.ts";
 import type { World } from "../sim/world.ts";
 import { veil } from "./mist.ts";
 import type { Models, Stamp } from "./models.ts";
 import { PAINT } from "./palette.ts";
 import { ball, block, cone, drum, painted, part, weld } from "./shapes.ts";
-import { daisy, fencePost, hedge, rock, tree, tuft } from "./toys.ts";
+import { daisy, fencePost, hedge, rock, stump, tree, tuft } from "./toys.ts";
 
 const PX = 32;
 const SKIRT = 14;
@@ -23,20 +23,20 @@ const blob = (
   g.beginPath();
   const lumps = 11;
 
-  const at = Array.from({ length: lumps }, (_, i) => {
+  const rim = Array.from({ length: lumps }, (_, i) => {
     const a = (i / lumps) * Math.PI * 2;
     const r = spot.r * (0.9 + rng() * 0.2);
 
     return { x: (spot.x + Math.cos(a) * r) * PX, y: (spot.y + Math.sin(a) * r) * PX };
   });
 
-  for (const [i, p] of at.entries()) {
-    const q = at[(i + 1) % lumps] ?? p;
+  for (const [i, p] of rim.entries()) {
+    const q = rim[(i + 1) % lumps] ?? p;
     const mx = (p.x + q.x) / 2;
     const my = (p.y + q.y) / 2;
 
     if (i === 0) {
-      const last = at[lumps - 1] ?? p;
+      const last = rim[lumps - 1] ?? p;
       g.moveTo((last.x + p.x) / 2, (last.y + p.y) / 2);
     }
 
@@ -174,6 +174,20 @@ const gateToy = () => {
 const stamped = (geometry: THREE.BufferGeometry, material: THREE.Material) =>
   ({ base: new THREE.Matrix4(), geometry, material }) satisfies Stamp;
 
+interface Leaner extends Spot {
+  tile: number;
+  duck: number;
+  wantDuck: number;
+  fall: number;
+}
+
+/** Something a tree must not hide. */
+export interface Behind {
+  x: number;
+  y: number;
+  wide: number;
+}
+
 interface Spot {
   x: number;
   z: number;
@@ -186,9 +200,13 @@ export class Ground {
   readonly group = new THREE.Group();
   private readonly canvas = document.createElement("canvas");
   private readonly map: THREE.CanvasTexture;
-  private readonly paint = veil(painted());
+  private readonly paint = veil(painted(), "none", "#ffffff", true);
   private readonly set = new THREE.Group();
   private readonly treeStamp: Stamp;
+  private grove: THREE.InstancedMesh | null = null;
+  private stumps: THREE.InstancedMesh | null = null;
+  private leaners: Leaner[] = [];
+  private lookAt = 0;
 
   constructor(models: Models) {
     this.canvas.width = GRID * PX;
@@ -240,6 +258,64 @@ export class Ground {
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     this.set.add(mesh);
+
+    return mesh;
+  }
+
+  /** Duck the trees that stand in front of something, and drop the ones bitten down. */
+  sway(world: World, eye: THREE.Vector3, behind: Behind[], now: number, dt: number) {
+    const { grove, stumps } = this;
+
+    if (!grove || !stumps) {
+      return;
+    }
+
+    if (now >= this.lookAt || this.lookAt > now + 1) {
+      this.lookAt = now + 0.08;
+
+      for (const t of this.leaners) {
+        t.wantDuck = Ground.hides(t, eye, behind) ? 1 : 0;
+      }
+    }
+
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    let cut = 0;
+
+    for (const [i, t] of this.leaners.entries()) {
+      const down = world.felled.has(t.tile);
+      t.duck += (t.wantDuck - t.duck) * Math.min(1, dt * 11);
+      t.fall += ((down ? 1 : 0) - t.fall) * Math.min(1, dt * (down ? 6 : 2.5));
+      const wide = t.size * (1 - t.duck * 0.12) * (1 - t.fall ** 6);
+      const high = t.size * (1 - t.duck * 0.64) * (1 - t.fall ** 6);
+      q.setFromEuler(e.set(t.fall * 1.5, t.turn, 0));
+      m.compose(new THREE.Vector3(t.x, 0, t.z), q, new THREE.Vector3(wide, high, wide));
+      grove.setMatrixAt(i, m.multiply(this.treeStamp.base));
+
+      if (down) {
+        stumps.setMatrixAt(cut, m.makeTranslation(t.x, 0, t.z));
+        cut += 1;
+      }
+    }
+
+    stumps.count = cut;
+    grove.instanceMatrix.needsUpdate = true;
+    stumps.instanceMatrix.needsUpdate = true;
+  }
+
+  private static hides(trunk: Leaner, eye: THREE.Vector3, behind: Behind[]) {
+    const away = Math.hypot(trunk.x - eye.x, trunk.z - eye.z);
+    const ux = (trunk.x - eye.x) / away;
+    const uz = (trunk.z - eye.z) / away;
+
+    return behind.some((b) => {
+      const dx = b.x - trunk.x;
+      const dz = b.y - trunk.z;
+      const past = dx * ux + dz * uz;
+
+      return past > -0.4 && past < 2.7 && Math.abs(dx * uz - dz * ux) < b.wide + 0.8;
+    });
   }
 
   build(world: World) {
@@ -256,9 +332,20 @@ export class Ground {
     const { field } = world;
     const spin = () => rng() * Math.PI * 2;
 
-    const trees: Spot[] = field.props
+    this.leaners = field.props
       .filter((p) => p.kind === "tree")
-      .map((p) => ({ size: 0.88 + rng() * 0.26, turn: p.turn, x: p.x, z: p.y }));
+      .map((p) => ({
+        duck: 0,
+        fall: 0,
+        size: 0.88 + rng() * 0.26,
+        tile: at(Math.floor(p.x), Math.floor(p.y)),
+        turn: p.turn,
+        wantDuck: 0,
+        x: p.x,
+        z: p.y,
+      }));
+    this.lookAt = 0;
+    const trees: Spot[] = [];
 
     for (let i = 0; i < 230; i += 1) {
       const along = rng() * (GRID + 16) - 8;
@@ -269,6 +356,9 @@ export class Ground {
     }
 
     this.scatter(this.treeStamp, trees);
+    this.grove = this.scatter(this.treeStamp, this.leaners);
+    this.stumps = this.scatter(stamped(stump(), this.paint), this.leaners);
+    this.stumps.count = 0;
     this.scatter(
       stamped(rock(), this.paint),
       field.props

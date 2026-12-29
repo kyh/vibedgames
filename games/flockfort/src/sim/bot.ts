@@ -48,8 +48,14 @@ export const findPath = (world: World, unit: Unit, tx: number, ty: number, throu
         const cx = x + ox;
         const cy = y + oy;
 
-        if (!inside(cx, cy) || world.field.tiles[at(cx, cy)] !== TILE.grass) {
+        const ground = world.groundAt(cx, cy);
+
+        if (!inside(cx, cy) || (ground !== TILE.grass && !(big && ground === TILE.tree))) {
           return Infinity;
+        }
+
+        if (ground === TILE.tree) {
+          price = Math.max(price, through + 9);
         }
 
         const piece = world.pieces.get(world.tiles[at(cx, cy)] ?? 0);
@@ -296,7 +302,7 @@ export class Bots {
       const puffs = [...world.units.values()].some((u) => u.puff);
       const hint = flock[Math.floor(this.rng() * flock.length)];
 
-      if (hint && this.rng() < 0.45) {
+      if (hint && this.rng() < 0.35) {
         const off = () => (this.rng() - 0.5) * 16;
         mind.goal = { x: hint.x + off(), y: hint.y + off() };
       } else if (puffs && this.rng() < 0.4) {
@@ -383,10 +389,15 @@ export class Bots {
 
   private planSheep(world: World, unit: Unit, mind: Mind, now: number, pack: Unit[]) {
     const puffs = [...world.units.values()].filter((u) => u.puff);
-    const guard = pack.some((w) => Math.hypot(w.x - MID, w.y - MID) < 13);
+    const guard = pack.some((w) => Math.hypot(w.x - MID, w.y - MID) < 6.5);
     const late = world.endAt - now < 50;
 
-    if (puffs.length > 0 && !guard && now > world.huntAt && (mind.brave || late)) {
+    if (
+      puffs.length > 0 &&
+      !guard &&
+      now > world.huntAt &&
+      (mind.brave || late || puffs.length > 2)
+    ) {
       const friend = nearest(unit, puffs);
 
       if (friend) {

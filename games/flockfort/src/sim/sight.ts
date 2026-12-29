@@ -1,16 +1,15 @@
-import { GRID } from "../shared/constants.ts";
-import { TILE, at, inPen } from "./map.ts";
-import type { Field } from "./map.ts";
+import { TILE, inPen } from "./map.ts";
 import type { Team, Unit, World } from "./world.ts";
 
 /** Whether trees and rocks leave a clear line between two points. */
-export const clearLine = (field: Field, x0: number, y0: number, x1: number, y1: number) => {
+export const clearLine = (world: World, x0: number, y0: number, x1: number, y1: number) => {
   const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 3);
 
   for (let i = 1; i < steps; i += 1) {
-    const x = Math.floor(x0 + ((x1 - x0) * i) / steps);
-    const y = Math.floor(y0 + ((y1 - y0) * i) / steps);
-    const tile = x < 0 || y < 0 || x >= GRID || y >= GRID ? TILE.grass : field.tiles[at(x, y)];
+    const tile = world.groundAt(
+      Math.floor(x0 + ((x1 - x0) * i) / steps),
+      Math.floor(y0 + ((y1 - y0) * i) / steps),
+    );
 
     if (tile === TILE.tree || tile === TILE.rock) {
       return false;
@@ -79,6 +78,6 @@ export const sees = (
     (e) =>
       (e.keen || !cloaked) &&
       Math.hypot(e.x - unit.x, e.y - unit.y) < e.r &&
-      clearLine(world.field, e.x, e.y, unit.x, unit.y),
+      clearLine(world, e.x, e.y, unit.x, unit.y),
   );
 };

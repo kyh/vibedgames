@@ -2,14 +2,57 @@ import type { PieceKind } from "../shared/constants.ts";
 import { PAINT as P } from "./palette.ts";
 import { ball, block, cone, drum, part, ring, weld } from "./shapes.ts";
 
-const bale = () =>
+type Parts = ReturnType<typeof part>[];
+
+/** How worn a piece is drawn: 0 whole, 1 bitten, 2 nearly gone. */
+export type Wear = 0 | 1 | 2;
+
+const QUARTERS = [
+  [0.44, -0.44],
+  [-0.44, 0.44],
+  [0.44, 0.44],
+  [-0.44, -0.44],
+] as const;
+
+const GONE = [0, 1, 3] as const;
+
+const course = (wear: Wear, chunk: (i: number) => Parts, crumb: string) => {
+  const parts: Parts = [];
+
+  for (const [i, [x, z]] of QUARTERS.entries()) {
+    if (i < GONE[wear]) {
+      parts.push(
+        part(block(0.3, 0.24, 0.26, 0.08), crumb, {
+          at: [x * 1.9, 0.13, z * 1.7],
+          turn: [0.2, i + 0.6, 0.1],
+        }),
+        part(block(0.2, 0.16, 0.2, 0.06), crumb, {
+          at: [x * 1.5, 0.09, z * 2.15],
+          turn: [0, i * 2, 0.3],
+        }),
+      );
+    } else {
+      for (const g of chunk(i)) {
+        parts.push(g.translate(x, 0, z));
+      }
+    }
+  }
+
+  return parts;
+};
+
+const bale = (wear: Wear = 0) =>
   weld([
-    part(block(1.72, 1.1, 1.72, 0.26), P.hay, { at: [0, 0.56, 0] }),
-    part(block(1.8, 0.16, 1.8, 0.08), P.hayDark, { at: [0, 0.36, 0] }),
-    part(block(1.8, 0.16, 1.8, 0.08), P.hayDark, { at: [0, 0.8, 0] }),
-    part(ball(0.17), P.cream, { at: [0.5, 1.12, 0.5], scale: [1, 0.5, 1] }),
-    part(cone(0.13, 0.34, 6), P.hayDark, { at: [-0.4, 1.2, 0.2], turn: [0.3, 0, 0.5] }),
-    part(cone(0.12, 0.3, 6), P.hayDark, { at: [0.2, 1.2, -0.45], turn: [-0.5, 0, -0.2] }),
+    part(block(1.78, 0.62, 1.78, 0.2), P.hayDark, { at: [0, 0.31, 0] }),
+    part(block(1.86, 0.13, 1.86, 0.06), P.cream, { at: [0, 0.36, 0] }),
+    ...course(
+      wear,
+      (i) => [
+        part(block(0.84, 0.56, 0.84, 0.17), i % 3 ? P.hay : "#f9d774", { at: [0, 0.86, 0] }),
+        part(cone(0.08, 0.26, 5), P.hayDark, { at: [0.16, 1.2, 0.1], turn: [0.4, 0, 0.5] }),
+      ],
+      P.hay,
+    ),
   ]);
 
 const post = () =>
@@ -102,87 +145,108 @@ const honey = () => {
   return weld(parts);
 };
 
-const timber = () => {
-  const parts = [
-    part(block(1.4, 1.1, 1.4, 0.1), "#8a5530", { at: [0, 0.58, 0] }),
-    part(cone(1.36, 0.8, 4), P.teal, { at: [0, 1.62, 0], turn: [0, Math.PI / 4, 0] }),
-    part(ball(0.16), P.cream, { at: [0, 2.04, 0] }),
-    part(block(0.5, 0.74, 0.1, 0.05), P.cream, { at: [0, 0.42, 0.88] }),
+const timber = (wear: Wear = 0) => {
+  const parts: Parts = [
+    part(block(1.62, 0.8, 1.62, 0.06), P.woodDark, { at: [0, 0.42, 0] }),
+    part(block(1.88, 0.15, 1.88, 0.06), P.teal, { at: [0, 0.46, 0] }),
   ];
 
-  for (let i = 0; i < 4; i += 1) {
-    for (const side of [-0.72, 0.72]) {
-      const color = i % 2 ? P.wood : "#d79c60";
-      const y = 0.18 + i * 0.29;
+  for (const x of [-0.8, 0.8]) {
+    for (const z of [-0.8, 0.8]) {
+      parts.push(part(block(0.32, 0.98, 0.32, 0.08), "#7a4a2a", { at: [x, 0.49, z] }));
+    }
+  }
+
+  for (const side of [-0.8, 0.8]) {
+    for (const [i, y] of [0.2, 0.74].entries()) {
+      const color = i ? P.wood : "#d79c60";
       parts.push(
-        part(drum(0.15, 0.15, 1.8, 10), color, { at: [0, y, side], turn: [0, 0, Math.PI / 2] }),
-        part(drum(0.15, 0.15, 1.8, 10), color, {
-          at: [side, y + 0.1, 0],
-          turn: [Math.PI / 2, 0, 0],
-        }),
+        part(block(1.4, 0.32, 0.16, 0.06), color, { at: [0, y, side] }),
+        part(block(0.16, 0.32, 1.4, 0.06), color, { at: [side, y, 0] }),
       );
     }
   }
 
+  parts.push(
+    ...course(
+      wear,
+      (i) => [
+        part(block(0.86, 0.42, 0.86, 0.1), i % 3 ? "#d79c60" : P.wood, { at: [0, 1.14, 0] }),
+        part(block(0.88, 0.09, 0.2, 0.03), P.woodDark, { at: [0, 1.34, 0] }),
+        part(ball(0.08), P.gold, { at: [0.26, 1.38, 0] }),
+      ],
+      P.wood,
+    ),
+  );
+
   return weld(parts);
 };
 
-const cobble = () => {
-  const parts = [
-    part(block(1.5, 1.2, 1.5, 0.12), P.stoneDark, { at: [0, 0.6, 0] }),
-    part(cone(1.36, 0.72, 4), P.deep, { at: [0, 1.6, 0], turn: [0, Math.PI / 4, 0] }),
-    part(block(0.5, 0.7, 0.12, 0.05), P.woodDark, { at: [0, 0.4, 0.84] }),
+const STONES = [P.stone, "#b9c7d0", "#8fa1b0", "#c7d2d8"] as const;
+
+const cobble = (wear: Wear = 0) => {
+  const parts: Parts = [part(block(1.6, 0.9, 1.6, 0.1), "#667786", { at: [0, 0.45, 0] })];
+
+  for (const [i, [x, z]] of QUARTERS.entries()) {
+    const color = STONES[(i + 1) % 4] ?? P.stone;
+    parts.push(part(block(0.9, 0.88, 0.9, 0.2), color, { at: [x, 0.46, z] }));
+  }
+
+  parts.push(
+    part(block(1.94, 0.17, 1.94, 0.06), P.gold, { at: [0, 0.94, 0] }),
+    ...course(
+      wear,
+      (i) => [
+        part(block(0.88, 0.66, 0.88, 0.2), STONES[i] ?? P.stone, { at: [0, 1.34, 0] }),
+        part(ball(0.2), P.leafLight, { at: [0.1, 1.64, -0.08], scale: [1.3, 0.35, 1.1] }),
+      ],
+      P.stone,
+    ),
+  );
+
+  return weld(parts);
+};
+
+const barn = (wear: Wear = 0) => {
+  const parts: Parts = [
+    part(block(3.6, 1.3, 3.5, 0.22), P.cream, { at: [0, 0.65, 0] }),
+    part(block(3.84, 0.34, 3.74, 0.14), P.wood, { at: [0, 0.18, 0] }),
+    part(block(3.9, 0.22, 3.8, 0.09), P.teal, { at: [0, 1.32, 0] }),
+    part(block(2.1, 0.95, 3.2, 0.3), P.cream, { at: [0, 1.6, 0] }),
+    part(block(1.3, 1.16, 0.24, 0.12), P.red, { at: [0, 0.68, 1.76] }),
+    part(block(0.16, 1.4, 0.12, 0.05), P.cream, { at: [0, 0.68, 1.88], turn: [0, 0, 0.8] }),
+    part(block(0.16, 1.4, 0.12, 0.05), P.cream, { at: [0, 0.68, 1.88], turn: [0, 0, -0.8] }),
   ];
 
-  for (let row = 0; row < 3; row += 1) {
-    for (let i = 0; i < 12; i += 1) {
-      const side = Math.floor(i / 3);
-      const along = ((i % 3) - 1 + (row % 2) * 0.2) * 0.54;
-      const face = side < 2 ? 0.74 : -0.74;
-      const [x, z] = side % 2 === 0 ? [along, face] : [face, along];
-      parts.push(
-        part(ball(0.26), (i + row) % 3 ? P.stone : "#b9c7d0", {
-          at: [x, 0.24 + row * 0.38, z],
-          scale: [1, 0.72, 1],
-        }),
-      );
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i += 1) {
+      const gone = (wear > 0 && side > 0 && i === 3) || (wear > 1 && (side > 0 ? i > 1 : i === 0));
+
+      if (!gone) {
+        parts.push(
+          part(block(2.12, 0.3, 0.94, 0.12), i % 2 ? P.red : "#f0704f", {
+            at: [side * 0.98, 1.98, (i - 1.5) * 0.97],
+            turn: [0, 0, side * -0.5],
+          }),
+        );
+      }
     }
   }
 
+  parts.push(part(block(0.5, 0.34, wear > 1 ? 2.4 : 3.96, 0.15), P.gold, { at: [0, 2.5, 0] }));
+
   return weld(parts);
 };
-
-const barn = () =>
-  weld([
-    part(block(3.5, 1.9, 3.3, 0.24), P.cream, { at: [0, 0.95, 0] }),
-    part(block(3.7, 0.3, 3.5, 0.12), P.wood, { at: [0, 0.16, 0] }),
-    part(block(2.6, 0.42, 3.8, 0.18), P.red, { at: [-1.02, 2.3, 0], turn: [0, 0, 0.62] }),
-    part(block(2.6, 0.42, 3.8, 0.18), P.red, { at: [1.02, 2.3, 0], turn: [0, 0, -0.62] }),
-    part(block(0.5, 0.36, 3.9, 0.16), "#ff8a5a", { at: [0, 3.02, 0] }),
-    part(cone(1.6, 1.3, 3), P.cream, {
-      at: [0, 2.24, 0],
-      scale: [1, 1, 0.92],
-      turn: [0, Math.PI, 0],
-    }),
-    part(block(1.2, 1.3, 0.2, 0.12), P.red, { at: [0, 0.72, 1.66] }),
-    part(block(0.16, 1.5, 0.12, 0.05), P.cream, { at: [0, 0.72, 1.78], turn: [0, 0, 0.72] }),
-    part(block(0.16, 1.5, 0.12, 0.05), P.cream, { at: [0, 0.72, 1.78], turn: [0, 0, -0.72] }),
-    part(ball(0.26), P.gold, { at: [0, 1.92, 1.66], scale: [1, 1, 0.4] }),
-  ]);
 
 const hollow = () => {
-  const parts = [
-    part(block(1.72, 1.2, 1.72, 0.26), P.hay, { at: [0, 0.6, 0] }),
-    part(block(1.8, 0.16, 1.8, 0.08), P.hayDark, { at: [0, 0.98, 0] }),
-    part(ball(0.2), P.leafLight, { at: [0, 1.26, 0], scale: [1.4, 0.5, 1.4] }),
-  ];
+  const parts = [bale(), part(ball(0.2), P.leafLight, { at: [0, 1.2, 0], scale: [1.5, 0.5, 1.5] })];
 
   for (let i = 0; i < 4; i += 1) {
     const a = (i / 4) * Math.PI * 2;
     const at = (d: number, y: number) => [Math.sin(a) * d, y, Math.cos(a) * d] as const;
     parts.push(
-      part(drum(0.5, 0.5, 0.12), P.leaf, { at: at(0.86, 0.42), turn: [Math.PI / 2, 0, -a] }),
-      part(drum(0.4, 0.4, 0.14), "#5b3620", { at: at(0.88, 0.4), turn: [Math.PI / 2, 0, -a] }),
+      part(drum(0.5, 0.5, 0.12), P.leaf, { at: at(0.9, 0.46), turn: [Math.PI / 2, 0, -a] }),
+      part(drum(0.4, 0.4, 0.14), "#5b3620", { at: at(0.94, 0.44), turn: [Math.PI / 2, 0, -a] }),
     );
   }
 
@@ -190,7 +254,7 @@ const hollow = () => {
 };
 
 /** Every fort piece as one painted geometry, its foot at the origin. */
-export const TOYS: Record<PieceKind, () => ReturnType<typeof weld>> = {
+export const TOYS: Record<PieceKind, (wear?: Wear) => ReturnType<typeof weld>> = {
   bale,
   barn,
   chime,
@@ -248,7 +312,29 @@ export const daisy = () =>
     part(ball(0.06), P.gold, { at: [0, 0.29, 0] }),
   ]);
 
-export const boulder = () => part(ball(1.7), P.stoneDark, { at: [0, 1.4, 0], scale: [1, 0.9, 1] });
+export const boulder = () => {
+  const parts = [part(ball(1.45), "#66788a", { at: [0, 0, 0] })];
+
+  for (let i = 0; i < 11; i += 1) {
+    const y = 1 - ((i + 0.5) / 11) * 2;
+    const r = Math.sqrt(1 - y * y);
+    const a = i * 2.4;
+    const at = [Math.cos(a) * r * 0.86, y * 0.86, Math.sin(a) * r * 0.86] as const;
+    parts.push(
+      part(block(1.2, 1.1, 1.2, 0.26), STONES[i % 4] ?? P.stone, { at, turn: [a, y * 2, a * 0.7] }),
+    );
+  }
+
+  return weld(parts);
+};
+
+/** A felled tree's stump. */
+export const stump = () =>
+  weld([
+    part(drum(0.32, 0.4, 0.36), P.bark, { at: [0, 0.18, 0] }),
+    part(drum(0.27, 0.27, 0.05), "#e8c08a", { at: [0, 0.37, 0] }),
+    part(drum(0.13, 0.13, 0.05), P.wood, { at: [0, 0.39, 0] }),
+  ]);
 
 export const stone = () =>
   weld([

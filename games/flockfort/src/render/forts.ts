@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { PIECES, PIECE_KINDS } from "../shared/constants.ts";
+import { BRACE_RADIUS, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
 import type { Piece, World } from "../sim/world.ts";
 import type { Mist } from "./mist.ts";
@@ -25,23 +25,27 @@ export const stampsFor = (models: Models) => {
   const made = new Map<PieceKind, Stamp>();
 
   for (const kind of PIECE_KINDS) {
-    const { barn, cobble, honey, timber } = models.stamps;
+    const { honey } = models.stamps;
 
-    const loaded = { barn, cobble, honey, timber }[
-      kind === "barn" || kind === "cobble" || kind === "honey" || kind === "timber" ? kind : "barn"
-    ];
-
-    const own = kind === "barn" || kind === "cobble" || kind === "honey" || kind === "timber";
-
-    if (own && loaded) {
-      veil(loaded.material, "none", "#ffffff", true);
-      made.set(kind, loaded);
+    if (kind === "honey" && honey) {
+      veil(honey.material, "none", "#ffffff", true);
+      made.set(kind, honey);
     } else {
       made.set(kind, { base: new THREE.Matrix4(), geometry: TOYS[kind](), material: paint });
     }
   }
 
   return made;
+};
+
+const WORN = new Set<PieceKind>(["bale", "timber", "cobble", "barn"]);
+
+const wearOf = (kind: PieceKind, part: number) => {
+  if (!WORN.has(kind) || part > 0.7) {
+    return 0;
+  }
+
+  return part > 0.36 ? 1 : 2;
 };
 
 const barColor = (part: number) => {
@@ -55,8 +59,8 @@ const barColor = (part: number) => {
 /** Every fort piece on the field: pops up when built, flinches when bitten, wears a bar when hurt. */
 export class Forts {
   readonly group = new THREE.Group();
-  private readonly meshes = new Map<PieceKind, THREE.InstancedMesh>();
-  private readonly stamps: Map<PieceKind, Stamp>;
+  private readonly meshes = new Map<string, THREE.InstancedMesh>();
+  private readonly stamps = new Map<string, Stamp>();
   private readonly looks = new Map<number, Look>();
   private readonly known = new Set<number>();
   private readonly bars: THREE.InstancedMesh;
@@ -70,16 +74,22 @@ export class Forts {
   private readonly tint = new THREE.Color();
 
   constructor(stamps: Map<PieceKind, Stamp>) {
-    this.stamps = stamps;
-
     for (const [kind, stamp] of stamps) {
+      this.stamps.set(`${kind}0`, stamp);
+
+      for (const wear of WORN.has(kind) ? ([1, 2] as const) : []) {
+        this.stamps.set(`${kind}${wear}`, { ...stamp, geometry: TOYS[kind](wear) });
+      }
+    }
+
+    for (const [key, stamp] of this.stamps) {
       const mesh = new THREE.InstancedMesh(stamp.geometry, stamp.material, ROOM);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       mesh.count = 0;
       mesh.setColorAt(0, this.tint.set("#ffffff"));
-      this.meshes.set(kind, mesh);
+      this.meshes.set(key, mesh);
       this.group.add(mesh);
     }
 
@@ -101,6 +111,9 @@ export class Forts {
     this.rocks.count = 0;
     this.group.add(this.bars, this.stones, this.rocks);
   }
+
+  /** Brace domes standing now, set by the effects. */
+  domes: { x: number; z: number }[] = [];
 
   reset() {
     this.looks.clear();
@@ -160,7 +173,7 @@ export class Forts {
 
   /** `fooled`: the viewer is a wolf, to whom a hollow looks like any bale. */
   update(world: World, mist: Mist, now: number, camera: THREE.Camera, fooled: boolean) {
-    const counts = new Map<PieceKind, number>();
+    const counts = new Map<string, number>();
     let bars = 0;
 
     for (const p of world.pieces.values()) {
@@ -168,7 +181,9 @@ export class Forts {
         continue;
       }
 
-      const looks = fooled && p.kind === "hollow" ? "bale" : p.kind;
+      const part = Math.min(1, p.hp / PIECES[p.kind].hp);
+      const guise = fooled && p.kind === "hollow" ? "bale" : p.kind;
+      const looks = `${guise}${wearOf(guise, part)}`;
       const mesh = this.meshes.get(looks);
       const stamp = this.stamps.get(looks);
       const n = counts.get(looks) ?? 0;
@@ -181,9 +196,7 @@ export class Forts {
       this.stamp(mesh, n, p, look, stamp.base, now);
       counts.set(looks, n + 1);
 
-      const part = Math.min(1, p.hp / PIECES[p.kind].hp);
-
-      if (part < 0.99 && bars < BARS && mist.sees(p.x, p.y)) {
+      if (part < 0.99 && p.owner !== "" && bars < BARS && mist.sees(p.x, p.y)) {
         this.bar(bars, p, part, camera);
         bars += 1;
       }
@@ -215,6 +228,12 @@ export class Forts {
     }
   }
 
+  private guarded(x: number, z: number, now: number) {
+    const inside = this.domes.some((d) => Math.hypot(d.x - x, d.z - z) < BRACE_RADIUS);
+
+    return inside ? 0.75 + Math.sin(now * 7) * 0.25 : 0;
+  }
+
   private stamp(
     mesh: THREE.InstancedMesh,
     n: number,
@@ -235,21 +254,22 @@ export class Forts {
     this.tilt.set(
       Math.sin(now * 55) * jolt * 0.09,
       ((p.id * 7) % 4) * (p.kind === "barn" || p.kind === "chime" ? 0 : Math.PI / 2),
-      Math.cos(now * 47) * jolt * 0.09 + (1 - part) * 0.1 * (p.id % 2 ? 1 : -1),
+      Math.cos(now * 47) * jolt * 0.09 + (1 - part) * 0.05 * (p.id % 2 ? 1 : -1),
     );
     this.turn.setFromEuler(this.tilt);
-    this.size.set(pop, pop * rise * (0.86 + part * 0.14), pop);
+    this.size.set(pop, pop * rise * (0.95 + part * 0.05), pop);
     this.m.compose(this.at, this.turn, this.size).multiply(base);
     mesh.setMatrixAt(n, this.m);
-    const flash = 1 + jolt * 1.4;
-    const wear = 0.62 + part * 0.38;
-    mesh.setColorAt(n, this.tint.setRGB(flash * wear, flash * wear, flash * wear));
+    const flash = (1 + jolt * 1.4) * (0.8 + part * 0.2);
+    const guard = this.guarded(this.at.x, this.at.z, now);
+    this.tint.setRGB(flash * (1 + guard * 0.9), flash * (1 + guard * 0.65), flash);
+    mesh.setColorAt(n, this.tint);
   }
 
   private bar(i: number, p: Piece, part: number, camera: THREE.Camera) {
     const { size } = PIECES[p.kind];
     const wide = size === 1 ? 0.9 : 1.5;
-    this.at.set(p.x + size / 2, size === 4 ? 4 : 2.4, p.y + size / 2);
+    this.at.set(p.x + size / 2, size === 4 ? 3.4 : 2.4, p.y + size / 2);
     this.size.set(wide + 0.14, 0.3, 1);
     this.m.compose(this.at, camera.quaternion, this.size);
     this.bars.setMatrixAt(i * 2, this.m);

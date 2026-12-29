@@ -3,6 +3,13 @@ import { createPauseOverlay } from "@repo/embed";
 import { isMuted, setMuted } from "./audio/sfx.ts";
 import { CONTROLS } from "./controls.ts";
 
+let solo = false;
+
+/** Tell the pause screen whether the match stops with it. */
+export const setSolo = (alone: boolean) => {
+  solo = alone;
+};
+
 export const pauseOverlay = createPauseOverlay({
   controls: CONTROLS,
   help: [
@@ -28,5 +35,5 @@ export const pauseOverlay = createPauseOverlay({
     },
   ],
   mute: { get: isMuted, set: setMuted },
-  note: () => "The match goes on without you",
+  note: () => (solo ? "The match waits for you" : "The match goes on without you"),
 });
