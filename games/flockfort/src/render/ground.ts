@@ -289,9 +289,11 @@ export class Ground {
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(MID, 0, MID);
     floor.receiveShadow = true;
+
     const leaf = painted({
       brush: 0.02,
       own: LEAVES,
+      peek: true,
       shade: LEAF_SHADE,
       whole: true,
       wind: 0.02,

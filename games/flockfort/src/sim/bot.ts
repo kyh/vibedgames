@@ -5,6 +5,7 @@ import {
   PIECES,
   SHEEP_LEAP_CD,
   WOLF_LEAP_CD,
+  HURL,
 } from "../shared/constants.ts";
 import type { PieceKind, Ware } from "../shared/constants.ts";
 import { MID, TILE, at, inPen, inside } from "./map.ts";
@@ -20,6 +21,8 @@ interface Mind {
   home: { x: number; y: number };
   prey: { x: number; y: number; at: number } | null;
   build: { kind: PieceKind; x: number; y: number }[];
+  caught: number;
+  restUntil: number;
   hop: { x0: number; y0: number; x1: number; y1: number; at: number } | null;
   brave: boolean;
   bought: number;
@@ -171,12 +174,14 @@ export class Bots {
         brave: this.rng() < 0.6,
         bought: 0,
         build: [],
+        caught: 0,
         goal: null,
         home: { x: MID + Math.cos(a) * r, y: MID + Math.sin(a) * r },
         hop: null,
         leapAt: 0,
         path: [],
         prey: null,
+        restUntil: 0,
         still: 0,
         thinkAt: 0,
       };
@@ -298,7 +303,12 @@ export class Bots {
   }
 
   private wolf(world: World, unit: Unit, mind: Mind, now: number, dt: number) {
-    if (now < world.huntAt) {
+    if (unit.catches !== mind.caught) {
+      mind.caught = unit.catches;
+      mind.restUntil = now + HURL;
+    }
+
+    if (now < world.huntAt || now < mind.restUntil) {
       return;
     }
 
@@ -492,14 +502,15 @@ export class Bots {
   }
 
   private planFort(world: World, unit: Unit, mind: Mind) {
-    const hx = Math.round(mind.home.x / 3) * 3;
-    const hy = Math.round(mind.home.y / 3) * 3;
+    const row = Math.round(mind.home.y / 3);
+    const col = Math.round(mind.home.x / 5) * 2;
     const spots: { x: number; y: number; d: number }[] = [];
 
     for (let j = -3; j <= 3; j += 1) {
       for (let i = -3; i <= 3; i += 1) {
-        const x = hx + i * 3;
-        const y = hy + j * 3 + (Math.abs(x / 3) % 2 === 1 ? 1 : 0);
+        const pair = Math.floor((col + i) / 2);
+        const y = (row + j) * 3;
+        const x = pair * 5 + ((col + i) % 2 === 0 ? 0 : 2) + ((row + j) % 3) * 3;
         const why = world.refusal(unit, "bale", x, y, world.huntAt);
 
         if (why === "" || why === "too far") {

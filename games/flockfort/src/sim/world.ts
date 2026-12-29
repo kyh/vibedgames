@@ -12,6 +12,7 @@ import {
   DAY,
   FLIGHT,
   GRACE,
+  HURL,
   GRID,
   HEAD_START,
   HOWL_CD,
@@ -115,7 +116,7 @@ export type WorldEvent =
   | { type: "catch"; id: string; by: string; x: number; y: number }
   | { type: "rescue"; id: string; by: string; x: number; y: number }
   | { type: "swing"; id: string; face: number }
-  | { type: "miss"; id: string; x: number; y: number }
+  | { type: "miss"; id: string; x: number; y: number; close: boolean }
   | { type: "brace"; id: string }
   | { type: "howl"; id: string }
   | { type: "boulder"; x: number; y: number; at: number }
@@ -219,8 +220,8 @@ export class World {
 
   spawn(unit: Unit, order: number) {
     if (unit.team === "wolf") {
-      unit.x = this.den.x + (order - 1) * 2.2;
-      unit.y = this.den.y;
+      unit.x = this.den.x + (order - 1) * 2.9;
+      unit.y = this.den.y + (order === 1 ? 0.8 : -0.4);
     } else {
       const a = (order / 6) * Math.PI * 2 + 0.4;
       unit.x = MID + Math.cos(a) * 8;
@@ -785,7 +786,7 @@ export class World {
       if (near && seen && !sheep.puff && sheep.graceUntil < now) {
         this.capture(sheep, unit, now);
       } else {
-        this.events.push({ id: unit.id, type: "miss", x: sheep.x, y: sheep.y });
+        this.events.push({ close: true, id: unit.id, type: "miss", x: sheep.x, y: sheep.y });
       }
 
       return;
@@ -799,6 +800,10 @@ export class World {
       this.damage(piece, amount, unit, now);
     } else if (swing.tree >= 0) {
       this.chop(swing.tree, amount, unit.id, now);
+    } else {
+      const x = unit.x + Math.cos(swing.face) * 2;
+      const y = unit.y + Math.sin(swing.face) * 2;
+      this.events.push({ close: false, id: unit.id, type: "miss", x, y });
     }
   }
 
@@ -843,6 +848,7 @@ export class World {
     hunter.gold += CATCH_PAY;
     hunter.catches += 1;
     this.events.push({ by: hunter.id, id: sheep.id, type: "catch", x: sheep.x, y: sheep.y });
+    wolf.biteAt = Math.max(wolf.biteAt, now + HURL);
     sheep.puff = true;
     sheep.graceUntil = now + FLIGHT;
     sheep.life += 1;

@@ -1,4 +1,4 @@
-import { BITE_WINDUP } from "../shared/constants.ts";
+import { BITE_WINDUP, FLIGHT } from "../shared/constants.ts";
 
 const SNAP = 0.08;
 const REAR = BITE_WINDUP - SNAP;
@@ -138,11 +138,28 @@ export const joy = (since: number) => {
 /** How much of being caught is spent in the wolf's grip, before the flight to the pen. */
 export const GRIP = 0.27;
 
+/** Hurling a catch: -1 it is swung up overhead, 1 let go, then down. */
+export const hurl = (since: number) => {
+  const go = GRIP * FLIGHT;
+
+  if (since < 0.1 || since > 1) {
+    return 0;
+  }
+
+  if (since < go - 0.05) {
+    return -Math.sin(((since - 0.1) / (go - 0.15)) * Math.PI * 0.5);
+  }
+
+  return since < go + 0.05
+    ? -1 + ((since - go + 0.05) / 0.1) * 2
+    : (1 - (since - go - 0.05) / (0.95 - go)) ** 2;
+};
+
 /** Where in its flight a caught sheep is: 0 still in the grip, 1 landed. */
 export const flownAt = (toss: number) => {
   const k = Math.max(0, (toss - GRIP) / (1 - GRIP));
 
-  return k * k * (3 - 2 * k) * 0.45 + k * 0.55;
+  return (1 - (1 - k) ** 2) * 0.55 + k * 0.45;
 };
 
 const TRY = 2.1;

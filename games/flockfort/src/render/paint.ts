@@ -5,6 +5,7 @@ import { seeded } from "../shared/random.ts";
 
 const GRAIN = 256;
 const GLOWS = 12;
+const PEEKS = 12;
 
 const lattice = (rng: () => number, n: number) => Array.from({ length: n * n }, () => rng());
 
@@ -81,6 +82,20 @@ export const world = {
   uGrain: { value: grain() },
   uMist: { value: new THREE.Texture() },
   uNight: { value: 0 },
+  uPeek: { value: Array.from({ length: PEEKS }, () => new THREE.Vector4()) },
+};
+
+/** Open the leaves over these bodies: where on screen, how far from the eye, how wide. */
+export const setPeeks = (spots: THREE.Vector4[]) => {
+  for (const [i, peek] of world.uPeek.value.entries()) {
+    const spot = spots[i];
+
+    if (spot) {
+      peek.copy(spot);
+    } else {
+      peek.set(0, 0, 0, 0);
+    }
+  }
 };
 
 /** Night falls over every painted surface, warm round the lights given (x, y, reach). */
@@ -104,36 +119,32 @@ export const ATMOSPHERE = `
   uniform float uKeep;
   vec3 atmosphere(vec3 tone, vec2 foot, float whole) {
     float brushed = texture2D(uGrain, foot * 0.1).g - 0.5 + (texture2D(uGrain, foot * vec2(0.085, 0.1)).b - 0.5) * 0.7;
-    float halo = 0.0;
-    float warm = 0.0;
-    float hot = 0.0;
-    float wide = 0.03 + whole * 0.17;
+    float cool = 0.0;
+    float dark = 1.0;
     for (int i = 0; i < ${GLOWS}; i++) {
       vec3 g = uGlow[i];
       if (g.z != 0.0) {
-        float near = 1.0 - distance(foot, g.xy) / abs(g.z) + brushed * 0.13 * (1.0 - whole);
-        halo = max(halo, smoothstep(0.05 - wide, 0.05 + wide, near));
-        if (g.z > 0.0) {
-          warm = max(warm, smoothstep(0.27 - wide, 0.27 + wide, near));
-          hot = max(hot, smoothstep(0.52 - wide * 2.0, 0.52 + wide * 2.0, near));
-        }
+        float near = clamp(1.0 - distance(foot, g.xy) / abs(g.z) + brushed * 0.16 * (1.0 - whole), 0.0, 1.0);
+        near *= near * (3.0 - 2.0 * near);
+        if (g.z > 0.0) { dark *= 1.0 - near; } else { cool = near; }
       }
     }
+    float warm = 1.0 - dark;
     float grey = dot(tone, vec3(0.3, 0.6, 0.1));
-    float value = smoothstep(0.05, 0.62, grey);
-    vec3 moon = mix(vec3(0.003, 0.003, 0.04), vec3(0.115, 0.075, 0.52), value * value);
-    float leafy = smoothstep(0.02, 0.16, max(tone.g, tone.b) - tone.r);
-    float ruddy = smoothstep(0.0, 0.16, tone.r - tone.g);
-    moon = mix(moon, mix(vec3(0.001, 0.005, 0.034), vec3(0.018, 0.105, 0.36), value * value), leafy * 0.9);
-    moon = mix(moon, moon * vec3(1.9, 0.9, 0.95), ruddy);
+    float leafy = smoothstep(0.02, 0.2, max(tone.g, tone.b) - tone.r);
+    float ruddy = smoothstep(0.04, 0.3, tone.r - tone.b);
+    float value = mix(0.5, 1.3, smoothstep(0.12, 0.72, grey));
+    vec3 stuff = mix(vec3(grey), tone, mix(0.34, 0.72, whole));
+    vec3 tint = mix(vec3(0.13, 0.15, 0.66), mix(vec3(0.15, 0.13, 0.62), vec3(0.36, 0.17, 0.58), whole), ruddy);
+    tint = mix(tint, vec3(0.025, 0.165, 0.66), leafy);
+    vec3 moon = stuff * tint * value + vec3(0.003, 0.009, 0.042);
     moon = mix(moon, tone * vec3(0.9, 0.86, 1.06), uKeep);
-    vec3 dim = moon * vec3(1.7, 2.1, 1.75) + vec3(0.004, 0.012, 0.05) * value;
-    dim = mix(dim, moon * vec3(1.12, 1.12, 1.06), uKeep);
-    vec3 plum = mix(vec3(0.62, 0.2, 0.62) * (0.25 + grey), tone, uKeep);
-    vec3 lamp = mix(tone, grey * vec3(1.3, 0.95, 0.5), 0.5 * (1.0 - uKeep)) * mix(vec3(1.02, 0.5, 0.4), vec3(1.3, 0.86, 0.46), hot);
-    lamp = mix(lamp, tone * vec3(1.06, 0.96, 0.82), uKeep);
-    vec3 lit1 = mix(mix(dim, plum, smoothstep(0.0, 0.55, warm)), lamp, smoothstep(0.4, 1.0, warm));
-    tone = mix(tone, mix(moon, lit1, max(halo, warm)), uNight);
+    float free = 1.0 - uKeep;
+    vec3 lit1 = moon + stuff * vec3(0.1, 0.2, 0.3) * cool * free;
+    lit1 = mix(lit1, tone * vec3(0.72, 0.2, 0.34), smoothstep(0.02, 0.4, warm) * 0.75 * free);
+    lit1 = mix(lit1, tone * vec3(1.22, 0.72, 0.3), smoothstep(0.2, 0.85, warm) * free);
+    lit1 = mix(lit1, tone * vec3(1.06, 0.96, 0.82), warm * uKeep);
+    tone = mix(tone, lit1, uNight);
     vec2 field = foot / ${GRID}.0;
     vec2 beyond = max(abs(field - 0.5) - 0.5, 0.0) * ${GRID}.0;
     float ragged = (texture2D(uGrain, foot * 0.1).g - 0.5) * 0.42 + (texture2D(uGrain, foot * vec2(0.085, 0.1)).b - 0.5) * 0.2;
@@ -160,8 +171,8 @@ export interface Finish {
   keep?: number;
   /** Draw it this many tiles nearer the eye than it stands, to show through what hides it. */
   near?: number;
-  /** Painted away as this nears 1, brush mark by brush mark. */
-  gone?: { value: number };
+  /** Open round whoever stands behind it. */
+  peek?: boolean;
   /** How far leaves stir in the wind. */
   wind?: number;
   /** Shader functions, and the lines that set `diffuseColor`, for a surface that paints itself. */
@@ -170,25 +181,31 @@ export interface Finish {
 
 const f = (n: number) => n.toFixed(4);
 
-const WIPE = `
-  uniform float uGone;
-  void wipe() {
-    if (uGone > 0.0) {
-      vec2 at = gl_FragCoord.xy * 0.0035;
-      float mark = texture2D(uGrain, at).g * 0.75 + texture2D(uGrain, at * 2.3).r * 0.25;
-      if (smoothstep(0.28, 0.72, mark) < uGone * 1.02) discard;
+const PEEK = `
+  uniform vec4 uPeek[${PEEKS}];
+  varying float vDeep;
+  float peek() {
+    float edge = 9.0;
+    float ragged = (texture2D(uGrain, gl_FragCoord.xy * 0.004).g - 0.5) * 0.75;
+    for (int i = 0; i < ${PEEKS}; i++) {
+      vec4 at = uPeek[i];
+      if (at.w > 1.0 && vDeep < at.z - 0.5) {
+        edge = min(edge, distance(gl_FragCoord.xy, at.xy) / at.w + ragged);
+      }
     }
+    if (edge < 1.0) discard;
+    return edge;
   }`;
 
 /** Paint a lit material flat: two tones, a brushed edge, no shine. */
 export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: Finish = {}) => {
   const {
     brush = 0.09,
-    gone,
     keep = 0,
     near = 0,
     own,
-    shade = "#a9b4dd",
+    peek = false,
+    shade = "#b6a9dc",
     soft = 0,
     whole = false,
     wind = 0,
@@ -198,7 +215,6 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
 
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, world, own?.uniforms, {
-      uGone: gone ?? { value: 0 },
       uKeep: { value: keep },
       uShade: tint,
     });
@@ -209,6 +225,7 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
         varying vec3 vAt;
         varying vec3 vOwn;
         varying vec2 vFoot;
+        ${peek ? "varying float vDeep;" : ""}
         uniform float uClock;`,
       )
       .replace(
@@ -235,6 +252,7 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
           stood = instanceMatrix * stood;
         #endif
         vAt = (modelMatrix * stood).xyz;
+        ${peek ? "vDeep = -mvPosition.z;" : ""}
         ${
           near > 0
             ? `vec4 drawn = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + ${f(near)}, 1.0);
@@ -259,12 +277,12 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
         varying vec2 vFoot;
         uniform vec3 uShade;
         ${ATMOSPHERE}
-        ${gone ? WIPE : ""}
+        ${peek ? PEEK : ""}
         ${own?.helpers ?? ""}`,
       )
       .replace(
         "#include <color_fragment>",
-        `#include <color_fragment>\n${gone ? "wipe();" : ""}\n${own?.paint ?? ""}`,
+        `#include <color_fragment>\n${own?.paint ?? ""}\n${peek ? "diffuseColor.rgb *= mix(0.62, 1.0, step(1.1, peek()));" : ""}`,
       )
       .replace(
         "#include <opaque_fragment>",
@@ -288,7 +306,7 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
   };
 
   material.customProgramCacheKey = () =>
-    `paint-${gone !== undefined}-${brush}-${soft}-${whole}-${wind}-${near}-${keep > 0.4}-${own?.name ?? ""}`;
+    `paint-${peek}-${brush}-${soft}-${whole}-${wind}-${near}-${keep > 0.4}-${own?.name ?? ""}`;
 
   return material;
 };
@@ -315,18 +333,14 @@ export const inkWidth = { value: 1 / 540 };
 const INK = 2.4;
 
 /** The ink line round the cast: the same body again, inside out and a little larger. */
-export const inked = (color: string, look: { gone?: { value: number }; near?: number } = {}) => {
-  const { gone = { value: 0 }, near = 0 } = look;
-
-  const material = new THREE.ShaderMaterial({
+export const inked = (color: string, near = 0) =>
+  new THREE.ShaderMaterial({
     fragmentShader: `
       varying vec3 vAt;
       uniform vec3 uInk;
       uniform float uFade;
       ${ATMOSPHERE}
-      ${WIPE}
       void main() {
-        wipe();
         gl_FragColor = vec4(atmosphere(uInk, vAt.xz, 0.0), uFade);
         #include <colorspace_fragment>
       }`,
@@ -335,7 +349,6 @@ export const inked = (color: string, look: { gone?: { value: number }; near?: nu
       ...world,
       uKeep: { value: 0.5 },
       uFade: { value: 1 },
-      uGone: gone,
       uInk: { value: new THREE.Color(color) },
       uWide: inkWidth,
     },
@@ -356,6 +369,3 @@ export const inked = (color: string, look: { gone?: { value: number }; near?: nu
         gl_Position = clip;
       }`,
   });
-
-  return material;
-};

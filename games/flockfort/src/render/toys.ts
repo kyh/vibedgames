@@ -181,33 +181,78 @@ const COURSES = [
 
 const STONES = [P.stone, P.stoneLight, "#b5a49a", "#d2bfa6"] as const;
 
+const great = (wear: Wear) => [
+  part(crag(1, 5, 1), P.stone, { at: [-0.12, 0.62, -0.08], scale: [0.95, 1.05, 0.9] }),
+  part(block(0.74, 0.56, 0.7, 0.2), P.stoneLight, {
+    at: [0.62, 0.3, 0.52],
+    turn: [0, 0.5, 0.06],
+    wobble: 0.07,
+  }),
+  part(block(0.6, 0.44, 0.56, 0.18), "#b5a49a", {
+    at: [-0.62, 0.22, 0.68],
+    turn: [0, -0.4, 0],
+    wobble: 0.07,
+  }),
+  ...(wear < 2
+    ? [
+        part(block(0.62, 0.42, 0.6, 0.18), "#d2bfa6", {
+          at: [0.62, 0.76, 0.42],
+          turn: [0.1, 0.9, -0.12],
+          wobble: 0.07,
+        }),
+      ]
+    : []),
+  ...(wear < 1
+    ? [
+        part(block(1.02, 0.3, 0.86, 0.13), P.stoneLight, {
+          at: [-0.08, 1.68, -0.08],
+          turn: [0.05, 0.4, -0.1],
+          wobble: 0.06,
+        }),
+      ]
+    : []),
+];
+
+const CAIRN = [
+  { r: 1, y: 0.3, tall: 0.62 },
+  { r: 0.8, y: 0.86, tall: 0.56 },
+  { r: 0.6, y: 1.36, tall: 0.5 },
+  { r: 0.4, y: 1.8, tall: 0.44 },
+];
+
+const cairn = (wear: Wear) =>
+  CAIRN.slice(0, 4 - wear).map(({ r, tall, y }, i) =>
+    part(block(r * 1.9, tall, r * 1.75, tall * 0.42), STONES[(i * 3 + 1) % 4] ?? P.stone, {
+      at: [Math.sin(i * 2.2) * 0.1, y, Math.cos(i * 1.7) * 0.08],
+      turn: [0, i * 0.7, (i % 2 ? 1 : -1) * 0.05],
+      wobble: 0.08,
+    }),
+  );
+
 const cobble = (wear: Wear = 0, kin: Kin = 0) => {
+  if (kin > 0) {
+    return weld([skirt(0.99, 52, 0.5), ...(kin === 1 ? great(wear) : cairn(wear))]);
+  }
+
   const parts: Parts = [skirt(0.99, 52, 0.7)];
 
   for (const [row, c] of COURSES.entries()) {
     const kept = [c.count, row === 2 ? 0 : c.count, [4, 2, 0][row] ?? 0][wear] ?? c.count;
 
     for (let i = 0; i < kept; i += 1) {
-      const a = (i / c.count) * Math.PI * 2 + Math.PI / 4 + (row === 2 ? kin * 1.1 : row * 0.1);
-      const s = c.size * (1 + (((i + kin + row) % 3) - 1) * 0.08);
+      const a = (i / c.count) * Math.PI * 2 + Math.PI / 4 + row * 0.1;
+      const s = c.size * (1 + (((i + row) % 3) - 1) * 0.08);
       parts.push(
-        part(block(s * 1.04, s * 0.72, s, 0.2), STONES[(i * 3 + row + kin) % 4] ?? P.stone, {
+        part(block(s * 1.04, s * 0.72, s, 0.2), STONES[(i * 3 + row) % 4] ?? P.stone, {
           at: [Math.cos(a) * c.spread, c.y, Math.sin(a) * c.spread],
-          turn: [0, (((i * 5 + kin + row) % 5) - 2) * 0.09, (((i + kin) % 3) - 1) * 0.04],
+          turn: [0, (((i * 5 + row) % 5) - 2) * 0.09, ((i % 3) - 1) * 0.04],
           wobble: 0.075,
         }),
       );
     }
   }
 
-  if (kin !== 1) {
-    const top = [1.84, 1.3, 0.72][wear] ?? 1;
-    parts.push(...moss(0.3, kin ? 0.16 : -0.14, top, 0.06));
-  }
-
-  if (kin !== 2) {
-    parts.push(...moss(0.24, 0.62, 1.24, 0.6));
-  }
+  parts.push(...moss(0.24, 0.62, 1.24, 0.6));
 
   for (let i = 0; i < wear * 4; i += 1) {
     parts.push(

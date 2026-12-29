@@ -42,8 +42,12 @@ export const MAX_CLOVERS = 5;
 
 export const RESCUE_REACH = 1.15;
 export const GRACE = 2.5;
+
 /** From the bite to landing in the pen, when nobody can be freed yet. */
 export const FLIGHT = 1.55;
+
+/** How long a wolf is busy hurling what it caught. */
+export const HURL = 0.9;
 
 export const DAY = 70;
 export const NIGHT = 35;

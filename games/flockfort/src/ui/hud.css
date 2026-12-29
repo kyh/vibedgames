@@ -95,16 +95,14 @@ input {
   gap: 14px;
   transition: opacity 0.2s;
 }
-.coach.thin {
+.coach.thin,
+.feed.thin {
   opacity: 0;
 }
 .top.thin,
-.feed.thin {
-  opacity: 0.18;
-}
 .map.thin,
 .purse.thin {
-  opacity: 0.25;
+  opacity: 0.1;
 }
 .skills.thin {
   opacity: 0.4;

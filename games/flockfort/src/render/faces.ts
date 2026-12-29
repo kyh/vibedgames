@@ -115,16 +115,16 @@ const sheepMouth = (g: Pen, mood: Mood) => {
   g.fill();
 
   if (mood === "glad" || mood === "scared") {
-    const tall = mood === "glad" ? 34 : 26;
-    const wide = mood === "glad" ? 27 : 17;
+    const tall = mood === "glad" ? 46 : 26;
+    const wide = mood === "glad" ? 38 : 17;
     g.fillStyle = "#7d2f4f";
     g.beginPath();
 
     if (mood === "glad") {
-      g.moveTo(x - wide, y + 14);
-      g.quadraticCurveTo(x, y + 20, x + wide, y + 14);
-      g.quadraticCurveTo(x + wide * 0.8, y + 14 + tall, x, y + 16 + tall);
-      g.quadraticCurveTo(x - wide * 0.8, y + 14 + tall, x - wide, y + 14);
+      g.moveTo(x - wide, y + 5);
+      g.quadraticCurveTo(x, y + 17, x + wide, y + 5);
+      g.quadraticCurveTo(x + wide * 0.85, y + 10 + tall, x, y + 12 + tall);
+      g.quadraticCurveTo(x - wide * 0.85, y + 10 + tall, x - wide, y + 5);
     } else {
       g.ellipse(x, y + 26, wide, tall * 0.62, 0, 0, Math.PI * 2);
     }

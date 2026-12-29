@@ -195,11 +195,28 @@ export const shornFigure = (color: string) => {
       wool(0.19, 0, 1.27, 0.12),
       wool(0.14, 0.17, 1.22, 0.16),
       wool(0.14, -0.17, 1.23, 0.15),
-      wool(0.1, 0.42, 0.42, -0.3),
-      wool(0.11, -0.36, 0.55, -0.36),
+      ...Array.from({ length: 11 }, (_, i) => {
+        const a = Math.PI * (0.62 + (i / 10) * 0.76);
+
+        return wool(
+          0.13 + (i % 2) * 0.03,
+          Math.sin(a) * 0.52,
+          0.52 + (i % 2) * 0.05,
+          Math.cos(a) * 0.5,
+        );
+      }),
+      wool(0.12, 0.3, 0.86, -0.42),
+      wool(0.1, -0.34, 0.92, -0.36),
       ...scarf(color, 0.36, 0.5),
     ]),
     ears: { ...woolly.ears, at: [0.45, 1.05, 0.05] },
+    feet: {
+      ...woolly.feet,
+      geometry: weld([
+        woolly.feet.geometry,
+        ...[-0.13, 0, 0.13].map((x, i) => wool(0.1, x, 0.24, i === 1 ? 0.15 : 0.08)),
+      ]),
+    },
     face: { at: [0, 0.8, 0.12], size: [0.53, 0.465, 0.485], tilt: -0.1 },
     flap: null,
     line: null,
@@ -389,8 +406,8 @@ const tooth = (x: number, y: number, r: number, h: number, down: boolean) =>
 /** The open mouth under the snout: a soft lower lip, a tongue, a few blunt teeth. */
 export const maw = () =>
   weld([
-    part(ball(0.44, 20), BELLY, { at: [0, -0.05, -0.04], scale: [1.02, 1, 0.56], wash: 0.35 }),
-    part(ball(0.37, 20), "#8d2f4c", { at: [0, 0.02, 0.05], scale: [1.02, 0.98, 0.56], wash: 0 }),
+    part(ball(0.43, 20), BELLY, { at: [0, -0.06, -0.06], scale: [0.98, 0.96, 0.6], wash: 0.35 }),
+    part(ball(0.38, 20), "#8d2f4c", { at: [0, 0.03, 0.03], scale: [1, 0.96, 0.62], wash: 0 }),
     part(ball(0.24, 14), "#ff8f9e", { at: [0, -0.16, 0.13], scale: [1.05, 0.62, 0.6], wash: 0 }),
     tooth(-0.2, 0.2, 0.075, 0.19, true),
     tooth(0.2, 0.2, 0.075, 0.19, true),

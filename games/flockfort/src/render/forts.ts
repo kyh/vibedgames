@@ -230,7 +230,7 @@ export class Forts {
 
       const part = Math.min(1, p.hp / PIECES[p.kind].hp);
       const guise = fooled && p.kind === "hollow" ? "bale" : p.kind;
-      const kin = KINS.has(guise) ? (p.id * 5 + p.x) % 3 : 0;
+      const kin = KINS.has(guise) ? Math.floor(Math.abs(Math.sin(p.id * 7.7 + p.x)) * 2.99) : 0;
       const looks = `${guise}${wearOf(guise, part)}${kin || ""}`;
       const mesh = this.meshes.get(looks);
       const n = counts.get(looks) ?? 0;
@@ -323,7 +323,8 @@ export class Forts {
       Math.sin(now * 55) * jolt * 0.09,
       p.kind === "barn" || p.kind === "chime"
         ? 0
-        : ((p.id * 7) % 4) * (Math.PI / 2) + Math.sin(p.id * 9.1) * 0.05,
+        : ((p.id * 7) % 4) * (Math.PI / 2) +
+            Math.sin(p.id * 9.1) * (p.kind === "cobble" ? 0.2 : 0.07),
       Math.cos(now * 47) * jolt * 0.09 + (1 - part) * 0.05 * (p.id % 2 ? 1 : -1),
     );
     this.turn.setFromEuler(this.tilt);

@@ -17,7 +17,7 @@ import { Fx } from "./fx.ts";
 import { Ghost } from "./ghost.ts";
 import { Ground } from "./ground.ts";
 import { Mist } from "./mist.ts";
-import { setNightfall, world as painted } from "./paint.ts";
+import { setNightfall, setPeeks, world as painted } from "./paint.ts";
 import type { Behind } from "./ground.ts";
 import { PAINT, coat } from "./palette.ts";
 import type { Stage } from "./stage.ts";
@@ -56,8 +56,15 @@ export class View {
   private readonly pace = new Map<string, number>();
   private readonly lunges = new Map<string, number>();
   private readonly presence = new Map<string, { seenAt: number; k: number }>();
-  private readonly tossed = new Map<string, { x: number; y: number; at: number }>();
+  private readonly tossed = new Map<
+    string,
+    { x: number; y: number; at: number; by: string; high: number }
+  >();
+  private readonly peeks = new Map<string, number>();
+  private howls: { id: string; at: number }[] = [];
   private readonly spot = new THREE.Vector3();
+  private readonly eyeSpot = new THREE.Vector3();
+  private readonly screen = new THREE.Vector2();
   private built: World | null = null;
   private mine = "";
   private snap = true;
@@ -116,6 +123,8 @@ export class View {
     this.last.clear();
     this.presence.clear();
     this.tossed.clear();
+    this.peeks.clear();
+    this.howls = [];
 
     for (const actor of this.actors.values()) {
       actor.dispose();
@@ -189,16 +198,13 @@ export class View {
       const pose = poses.get(unit.id);
 
       if (pose) {
-        const shown = shows(unit);
-        this.drawUnit(world, unit, pose, me, shown, now, dt);
-
-        if (shown) {
-          behind.push({ wide: unit.team === "wolf" ? 0.8 : 0.45, x: pose.x, y: pose.y });
-        }
+        this.drawUnit(world, unit, pose, me, shows(unit), now, dt);
       }
     }
 
     this.stackTags(dt);
+    this.peek(world, dt);
+    this.callOut(now);
 
     for (const p of world.pieces.values()) {
       const half = PIECES[p.kind].size / 2;
@@ -255,15 +261,77 @@ export class View {
     this.stage.render();
   }
 
+  private peek(world: World, dt: number) {
+    const { camera, renderer } = this.stage;
+    const { height, width } = renderer.getDrawingBufferSize(this.screen);
+    const zoom = (camera.projectionMatrix.elements[5] ?? 1) * height * 0.5;
+    const spots: THREE.Vector4[] = [];
+
+    for (const [id, actor] of this.actors) {
+      const { x, z } = actor.root.position;
+      const want = actor.root.visible && View.wooded(world, x, z) ? 1 : 0;
+
+      const k =
+        (this.peeks.get(id) ?? 0) + (want - (this.peeks.get(id) ?? 0)) * Math.min(1, dt * 9);
+
+      this.peeks.set(id, k);
+
+      if (k > 0.05) {
+        const wolf = actor.team === "wolf";
+        this.spot.set(x, actor.high + (wolf ? 1.35 : 0.9), z);
+        const deep = -this.eyeSpot.copy(this.spot).applyMatrix4(camera.matrixWorldInverse).z;
+        this.spot.project(camera);
+        spots.push(
+          new THREE.Vector4(
+            (this.spot.x * 0.5 + 0.5) * width,
+            (this.spot.y * 0.5 + 0.5) * height,
+            deep,
+            ((wolf ? 1.75 : 1.3) * k * zoom) / deep,
+          ),
+        );
+      }
+    }
+
+    setPeeks(spots);
+  }
+
+  private static wooded(world: World, x: number, y: number) {
+    for (let down = 0; down <= 5; down += 1) {
+      for (let side = -2; side <= 2; side += 1) {
+        const i = at(Math.floor(x) + side, Math.floor(y) + down);
+
+        if (world.field.tiles[i] === TILE.tree && !world.felled.has(i)) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  private callOut(now: number) {
+    for (const { at: due, id } of this.howls) {
+      const actor = this.actors.get(id);
+
+      if (due <= now && actor?.root.visible === true) {
+        this.fx.ring(actor.root.position.x, actor.root.position.z, now, 8, "#c9a0ff", 0.8);
+      }
+    }
+
+    this.howls = this.howls.filter((h) => h.at > now && h.at < now + 2);
+  }
+
   private faces() {
-    return [...this.actors.values()]
-      .filter((a) => a.root.visible)
-      .map(({ high, root, team }) => ({
-        r: team === "wolf" ? 1.15 : 0.85,
-        x: root.position.x,
-        y: high + (team === "wolf" ? 1.35 : 1),
-        z: root.position.z,
-      }));
+    return [...this.actors.values()].flatMap(({ high, root, team }) =>
+      root.visible
+        ? {
+            r: team === "wolf" ? 1.15 : 0.85,
+            x: root.position.x,
+            y: high + (team === "wolf" ? 1.35 : 1),
+            z: root.position.z,
+          }
+        : [],
+    );
   }
 
   private lamps(world: World, poses: Map<string, Pose>, me: Unit | null) {
@@ -424,7 +492,14 @@ export class View {
         }
 
         const want = (unit.team === "wolf" ? 1.12 : 0.7) + (actor.team === "wolf" ? 1.12 : 0.7);
-        const deep = (pose.y - other.y) * (unit.team === "wolf" ? 0.66 : 0.85);
+        const deep = (pose.y - other.y) * (unit.team === "wolf" ? 0.6 : 0.8);
+        const aside = Math.abs(pose.x - other.x);
+
+        if (aside < want * 0.62 && Math.abs(deep) < want) {
+          const way = Math.sign(pose.x - other.x || unit.skin - actor.skin || 1);
+          x += way * (want * 0.62 - aside) * (actor.own ? 1 : 0.5);
+        }
+
         const far = Math.hypot(pose.x - other.x, deep);
 
         if (far < want) {
@@ -436,7 +511,7 @@ export class View {
       }
     }
 
-    const long = Math.max(1, Math.hypot(x, y) / (friend ? 1.6 : 1.05));
+    const long = Math.max(1, Math.hypot(x, y) / (friend ? 1.7 : 1.1));
     const ease = 1 - Math.exp(-dt * 9);
     nudge.x += (x / long - nudge.x) * ease;
     nudge.y += (y / long - nudge.y) * ease;
@@ -453,7 +528,13 @@ export class View {
     }
 
     const aim = shown || Math.abs(now - old.seenAt) < LINGER ? 1 : 0;
-    old.k = Math.min(1, Math.max(0, old.k + Math.sign(aim - old.k) * dt * 4));
+    const was = this.last.get(id);
+
+    if (was && ((aim === 0 && old.k === 1) || (aim === 1 && old.k === 0))) {
+      this.fx.burrow(was.x, was.y, now);
+    }
+
+    old.k = Math.min(1, Math.max(0, old.k + Math.sign(aim - old.k) * dt * 5));
     this.presence.set(id, old);
 
     return old.k;
@@ -476,13 +557,31 @@ export class View {
       return null;
     }
 
+    const wolf = this.last.get(from.by);
+
+    if (k < GRIP && wolf) {
+      const way = Math.atan2(pose.y - wolf.y, pose.x - wolf.x);
+      const up = THREE.MathUtils.smoothstep(k / GRIP, 0.3, 0.92);
+      const seize = THREE.MathUtils.smoothstep(k / GRIP, 0, 0.3);
+      const held = 1.35 - up * 1.1;
+      const hx = wolf.x + Math.cos(way) * held;
+      const hy = wolf.y + Math.sin(way) * held * 0.6 + 0.25;
+      from.x += (hx - from.x) * seize;
+      from.y += (hy - from.y) * seize;
+      from.high = 0.5 * seize + up * 1.75;
+
+      return { a: 0, f: Math.PI / 2, high: from.high, k, x: from.x, y: from.y };
+    }
+
     const flown = flownAt(k);
     const far = Math.hypot(pose.x - from.x, pose.y - from.y);
     const x = from.x + (pose.x - from.x) * flown;
     const y = from.y + (pose.y - from.y) * flown;
-    const high = Math.sin(flown * Math.PI) * Math.min(8, 4.4 + far * 0.16);
 
-    if (flown > 0.02 && Math.random() < 0.5) {
+    const high =
+      from.high * (1 - flown) + Math.sin(flown * Math.PI) * Math.min(7, 3.4 + far * 0.16);
+
+    if (flown > 0.12 && Math.random() < 0.5) {
       this.fx.shed(x, high + 0.7, y, now);
     }
 
@@ -542,10 +641,12 @@ export class View {
       this.spot.y += a.tag.position.y;
       this.spot.project(camera);
       const { x: tx, y: ty } = this.spot;
-      const under = Math.abs(tx) < 0.26 && ty > 0.86;
+      const across = (camera.projectionMatrix.elements[0] ?? 1) / DISTANCE;
+      const under = this.hud.covers(tx, ty);
 
       const over = heads.some(
-        (h) => h.a !== a && Math.abs(h.x - tx) < 0.045 && Math.abs(h.y - ty) < 0.055,
+        (h) =>
+          h.a !== a && Math.abs(h.x - tx) < 0.045 + (w / 2) * across && Math.abs(h.y - ty) < 0.075,
       );
 
       a.quiet += ((under || over ? 1 : 0) - a.quiet) * ease;
@@ -600,10 +701,23 @@ export class View {
 
       case "hit": {
         if (there && kind) {
-          const from = this.last.get(cue.by) ?? { x: cue.x, y: cue.y + 1 };
-          const a = Math.atan2(from.y - cue.y, from.x - cue.x);
-          const off = PIECES[kind].size * 0.3;
-          this.fx.gnaw(cue.x + Math.cos(a) * off, 1, cue.y + Math.sin(a) * off, now, CHIPS[kind]);
+          const { size } = PIECES[kind];
+          const from = this.biter(cue, size);
+
+          if (from) {
+            const a = Math.atan2(from.y - cue.y, from.x - cue.x);
+            const off = size * 0.3;
+            const over = 1 + Math.max(0, from.y - cue.y) * 0.45;
+            this.fx.gnaw(
+              cue.x + Math.cos(a) * off,
+              over,
+              cue.y + Math.sin(a) * off * 0.5,
+              now,
+              CHIPS[kind],
+            );
+          } else {
+            this.fx.chip(cue.x, 1, cue.y, now, CHIPS[kind], 6, 0.6);
+          }
         }
 
         break;
@@ -611,7 +725,7 @@ export class View {
 
       case "chop": {
         if (there) {
-          this.fx.rustle(cue.x, cue.y, now, cue.n > 0);
+          this.fx.rustle(cue.x, cue.y, now, cue.n > 0, this.biter(cue, 1) !== null);
         }
 
         break;
@@ -637,19 +751,27 @@ export class View {
     }
   }
 
+  private biter(cue: Cue, size: number) {
+    const from = this.last.get(cue.by);
+
+    return from && Math.hypot(from.x - cue.x, from.y - cue.y) < size / 2 + 3 ? from : null;
+  }
+
   private bodyCue(cue: Cue, world: World, now: number, me: string) {
     const unit = world.units.get(cue.id);
     const there = this.mist.sees(cue.x, cue.y);
 
     switch (cue.type) {
       case "catch": {
-        this.tossed.set(cue.id, { at: now, x: cue.x, y: cue.y });
+        const by = this.last.get(cue.by) ?? cue;
+        this.tossed.set(cue.id, { at: now, by: cue.by, high: 0, x: cue.x, y: cue.y });
+        this.actors.get(cue.by)?.fling(now, Math.atan2(MID - by.y, MID - by.x));
 
         if (there) {
           this.fx.shear(cue.x, cue.y, now);
           this.fx.ring(cue.x, cue.y, now, 3.4, "#ff6b5e", 0.45);
           this.fx.word("Caught!", cue.x, 4.6, cue.y, now, "#ff8d7d", 1.2);
-          this.actors.get(cue.by)?.cheer(now + 1.6, now + 0.35);
+          this.actors.get(cue.by)?.cheer(now + 2.2, now + 1);
         }
 
         if (cue.by === me) {
@@ -692,9 +814,12 @@ export class View {
     const to = Math.atan2(cue.y - from.y, cue.x - from.x);
     const x = from.x + Math.cos(to) * 2.6;
     const y = from.y + Math.sin(to) * 2.6;
-    this.actors.get(cue.id)?.trip(now);
     this.fx.whiff(x, y, now);
-    this.fx.word("Miss!", x, 3.2, y, now, "#cfe9ff", 1.1);
+
+    if (cue.n > 0) {
+      this.actors.get(cue.id)?.trip(now);
+      this.fx.word("Miss!", x, 3.2, y, now, "#cfe9ff", 1.1);
+    }
   }
 
   private powerCue(cue: Cue, world: World, now: number) {
@@ -712,7 +837,7 @@ export class View {
         this.actors.get(cue.id)?.howl(now);
 
         for (const d of [0.32, 0.54, 0.76]) {
-          this.fx.ring(cue.x, cue.y, now, 9, "#c9a0ff", 0.9, d);
+          this.howls.push({ at: now + d, id: cue.id });
         }
 
         break;

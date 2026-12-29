@@ -108,6 +108,7 @@ void main() {
   float lit = 1.0;
   float rim = 0.0;
   float pit = 0.0;
+  float wall = 0.0;
   float late = smoothstep(0.4, 1.0, vAge);
   if (vKind == 0) {
     d = cloud(p);
@@ -169,13 +170,16 @@ void main() {
     vec2 q = p - vec2(0.0, -0.13);
     float deep = length(q) - edge * 0.56;
     lit = step(0.0, deep);
-    rim = step(edge * 0.82, r) * 0.55 * step(-0.2, p.y + 0.3 * sin(a * 5.0 + vSeed * 9.0)) + step(edge * 0.82, r) * 0.45;
-    pit = step(length(p - vec2(0.0, -0.24)), edge * 0.36);
+    float lip = step(edge * 0.8, r);
+    rim = lip * (0.5 + 0.5 * step(0.0, p.y * 0.8 - p.x * 0.4 + 0.1 * sin(a * 7.0 + vSeed * 9.0)));
+    pit = step(length(p - vec2(0.05, 0.04)), edge * 0.46);
+    wall = step(0.0, -p.y + 0.1 * sin(a * 6.0)) * (1.0 - lip);
   }
   float cover = 1.0 - smoothstep(-0.5, 0.5, d / max(0.0001, fwidth(d)));
   if (cover < 0.25) discard;
   vec3 tone = mix(mix(vShade, vTint, lit), vec3(0.86, 0.72, 0.47), rim);
-  tone = mix(tone, vShade * 0.55, pit);
+  tone = mix(tone, vTint * 1.18, wall * (1.0 - pit));
+  tone = mix(tone, vShade * 0.5, pit);
   gl_FragColor = vec4(atmosphere(tone, vWorld.xz, 0.0), cover);
   #include <colorspace_fragment>
 }`;

@@ -255,6 +255,11 @@ export const cueOf = (e: WorldEvent, where: (id: string) => { x: number; y: numb
       break;
     }
 
+    case "miss": {
+      Object.assign(cue, { id: e.id, n: e.close ? 1 : 0, x: e.x, y: e.y });
+      break;
+    }
+
     case "chop": {
       Object.assign(cue, { by: e.by, n: e.fell ? 1 : 0, x: e.x, y: e.y });
       break;

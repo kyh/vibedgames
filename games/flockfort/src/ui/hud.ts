@@ -173,6 +173,7 @@ export class Hud {
   private readonly coach = el("div", "coach patch");
   private readonly wait = el("div", "wait patch");
   private avoidAt = 0;
+  private boxes: DOMRect[] = [];
   private readonly waitArrow = el("span", "wait-arrow", "➤");
   private readonly waitText = el("span", "wait-text");
   private readonly land = pen();
@@ -530,10 +531,15 @@ export class Hud {
     this.avoidAt = now + 120;
     const wide = window.innerWidth;
     const tall = window.innerHeight;
-    const reach = tall * 0.045;
+    const reach = tall * 0.065;
+    this.boxes = [];
 
     for (const node of [this.top, this.coach, this.feed, this.map, this.skills, this.purse]) {
       const box = node.getBoundingClientRect();
+
+      if (box.width > 0) {
+        this.boxes.push(box);
+      }
 
       const under =
         box.width > 0 &&
@@ -551,6 +557,16 @@ export class Hud {
 
       node.classList.toggle("thin", under);
     }
+  }
+
+  /** Whether a spot in clip space lies under a panel, where a name would print through it. */
+  covers(x: number, y: number) {
+    const px = ((x + 1) / 2) * window.innerWidth;
+    const py = ((1 - y) / 2) * window.innerHeight;
+
+    return this.boxes.some(
+      (b) => px > b.left - 24 && px < b.right + 24 && py > b.top - 10 && py < b.bottom + 10,
+    );
   }
 
   drawMap(

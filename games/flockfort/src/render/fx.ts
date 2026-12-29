@@ -19,7 +19,7 @@ export type Wash = readonly [tint: string, shade: string];
 
 export const DUST: Wash = ["#fff6dc", "#e3cfa6"];
 export const WOOL: Wash = ["#ffffff", "#cdd0f0"];
-const GRASS: Wash = ["#b7dd52", "#5da84a"];
+const LEAF: Wash = ["#eaf59a", "#a5cf4a"];
 const FLASH: Wash = ["#fffdf0", "#ffcf4a"];
 const GOLD: Wash = ["#fff3b0", "#f7b733"];
 const HEART: Wash = ["#ff9db8", "#ec5f8a"];
@@ -117,7 +117,7 @@ void main() {
   float foot = 1.0 - smoothstep(0.16, 0.22, vHigh);
   float left = 1.0 - smoothstep(${(BRACE_TIME - 1).toFixed(1)}, ${BRACE_TIME.toFixed(1)}, uAge);
   float band = step(0.72, fract(vHigh * 0.8 - uAge * 0.45));
-  float a = max(max(rim * 0.85, foot), 0.2 + 0.14 * band) * left;
+  float a = max(max(rim * 0.85, foot), 0.1 + 0.1 * band) * left;
   gl_FragColor = vec4(mix(vec3(1.0, 0.92, 0.58), vec3(1.0, 0.66, 0.12), max(foot, rim * 0.7)), a);
   #include <colorspace_fragment>
 }`;
@@ -354,20 +354,20 @@ export class Fx {
       });
     }
 
-    this.toss("leaf", GRASS, now, { x, y: 0.2, z }, 7, 0.2, 3.2);
+    this.toss("leaf", LEAF, now, { x, y: 0.2, z }, 7, 0.2, 3.2);
   }
 
   /** Landing: a flat star of dust and a rolling collar of it. */
   thump(x: number, z: number, now: number, wide = 0.8) {
     this.crown(x, z, now, wide * 1.5, 0.36);
     this.roll(x, z, now, 9, wide * 1.1, DUST);
-    this.toss("leaf", GRASS, now, { x, y: 0.2, z }, 7, 0.18, 2.6);
+    this.toss("leaf", LEAF, now, { x, y: 0.2, z }, 7, 0.18, 2.6);
   }
 
   /** A piece pops up out of the ground. */
   raise(x: number, z: number, now: number, wide: number) {
     this.roll(x, z, now, 6 + wide * 3, wide * 0.7, DUST);
-    this.toss("leaf", GRASS, now, { x, y: 0.3, z }, 3 + wide * 2, 0.14, 3);
+    this.toss("leaf", LEAF, now, { x, y: 0.3, z }, 3 + wide * 2, 0.14, 3);
     this.toss("spark", GOLD, now, { x, y: 0.9, z }, 3, 0.26, 2.4);
   }
 
@@ -378,7 +378,6 @@ export class Fx {
     this.roll(x, z, now, 5, 0.5, DUST);
   }
 
-  /** A great flat star of light on the ground under something. */
   private burst(x: number, z: number, now: number, wide: number, wash: Wash) {
     this.stroke("crown", wash, now, {
       grow: 1.5,
@@ -424,7 +423,7 @@ export class Fx {
       }
 
       case "leaf": {
-        this.toss("leaf", GRASS, now, at, 22, 0.24, 3.6);
+        this.toss("leaf", LEAF, now, at, 22, 0.24, 3.6);
         this.chip(x, 0.5, z, now, colors, 8, 0.6);
         break;
       }
@@ -459,15 +458,25 @@ export class Fx {
   }
 
   /** Leaves off a bitten tree. */
-  rustle(x: number, z: number, now: number, felled: boolean) {
+  rustle(x: number, z: number, now: number, felled: boolean, bitten: boolean) {
     const at = { x, y: felled ? 1.2 : 1.8, z };
-    this.chomp(x, 1.5, z + 0.4, now, 1);
-    this.toss("leaf", ["#c9e85a", "#4fae4d"], now, at, felled ? 26 : 8, 0.24, felled ? 4.4 : 3);
+
+    if (bitten) {
+      this.chomp(x, 1.5, z + 0.4, now, 1);
+    }
+
+    this.toss("leaf", LEAF, now, at, felled ? 26 : 8, 0.24, felled ? 4.4 : 3);
 
     if (felled) {
       this.roll(x, z, now, 9, 0.8, DUST);
       this.chip(x, 0.8, z, now, [PAINT.bark, PAINT.woodLight], 9, 0.5);
     }
+  }
+
+  /** Someone dives into the grass, or springs out of it. */
+  burrow(x: number, z: number, now: number) {
+    this.roll(x, z, now, 8, 0.7, LEAF);
+    this.toss("leaf", LEAF, now, { x, y: 0.4, z: z + 0.3 }, 12, 0.24, 3.4);
   }
 
   /** The wool comes off. */
@@ -615,6 +624,7 @@ export class Fx {
   /** A boulder comes down. */
   crater(x: number, z: number, now: number) {
     this.stroke("dent", ["#a58358", "#6f5546"], now, { life: 7, size: 2.6, x, y: 0.05, z });
+    this.burst(x, z, now, 2.6, ["#f3e2bd", "#b98f62"]);
     this.roll(x, z, now, 18, 1.8, ["#d9b98a", "#94755a"]);
     this.chip(
       x,
@@ -636,6 +646,10 @@ export class Fx {
       new THREE.ShaderMaterial({
         depthWrite: false,
         fragmentShader: DOME_FRAG,
+        stencilFunc: THREE.NotEqualStencilFunc,
+        stencilFuncMask: 1,
+        stencilRef: 1,
+        stencilWrite: true,
         transparent: true,
         uniforms: { uAge: { value: 0 } },
         vertexShader: DOME_VERT,
@@ -660,7 +674,7 @@ export class Fx {
     this.updateChips(now, dt);
     this.updateBlobs(now);
     this.strokes.update(now, dt, (s) =>
-      FLAT.has(s.kind) ? 1 : this.clear(s.x, s.y, s.z, s.kind === "bite" ? 0.6 : 0),
+      FLAT.has(s.kind) ? 1 : this.clear(s.x, s.y, s.z, s.kind === "bite" ? 0.6 : s.size * 0.7),
     );
 
     for (const w of this.words) {

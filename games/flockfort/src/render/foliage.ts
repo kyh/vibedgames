@@ -53,7 +53,6 @@ const tufts = Array.from({ length: TUFTS }, (_, i) => {
   return new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
 });
 
-/** Collects triangles whose colour says how high in the light they lie, not what colour they are. */
 class Canopy {
   private readonly spot: number[] = [];
   private readonly normal: number[] = [];
@@ -70,7 +69,6 @@ class Canopy {
     this.color.push(LEAF_MARK + Math.min(0.98, Math.max(0.01, k)), whole, this.hue);
   }
 
-  /** A rounded leaf hanging from `at`, flat to `out`. */
   leaf(at: THREE.Vector3, out: THREE.Vector3, down: THREE.Vector3, long: number, k: number) {
     const side = new THREE.Vector3().crossVectors(out, down);
 
@@ -124,8 +122,8 @@ const crown = (lumps: Lump[], hue: number, leaves: number, size: number, seed: n
   const up = new THREE.Vector3(0, 1, 0);
 
   for (const l of lumps) {
-    const ball = smoothed(new THREE.IcosahedronGeometry(1, 3));
-    const at = ball.getAttribute("position");
+    const mass = smoothed(new THREE.IcosahedronGeometry(1, 3));
+    const at = mass.getAttribute("position");
 
     for (let i = 0; i < at.count; i += 1) {
       d.set(at.getX(i), at.getY(i), at.getZ(i)).normalize();
@@ -134,8 +132,8 @@ const crown = (lumps: Lump[], hue: number, leaves: number, size: number, seed: n
       at.setXYZ(i, l.x + d.x * r, l.y + d.y * r * 0.92, l.z + d.z * r);
     }
 
-    ball.computeVertexNormals();
-    const flat = ball.toNonIndexed();
+    mass.computeVertexNormals();
+    const flat = mass.toNonIndexed();
     const spots = flat.getAttribute("position");
     const normals = flat.getAttribute("normal");
     const corner = [0, 1, 2].map(() => new THREE.Vector3());
