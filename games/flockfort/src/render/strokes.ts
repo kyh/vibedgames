@@ -5,7 +5,8 @@ import { ATMOSPHERE, world } from "./paint.ts";
 const ROOM = 360;
 
 const KINDS = {
-  claw: 2,
+  bite: 9,
+  crown: 10,
   dent: 8,
   heart: 5,
   leaf: 3,
@@ -68,7 +69,7 @@ void main() {
   float s = sin(aLook.z);
   vec2 way = mat2(c, s, -s, c) * vP * aLook.y;
   vWorld = aAt;
-  if (vKind >= 7) {
+  if (vKind == 7 || vKind == 8 || vKind == 10) {
     vWorld += vec3(way.x, 0.0, -way.y);
     gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
   } else {
@@ -116,16 +117,6 @@ void main() {
     d = r - edge;
     lit = step(r, edge * 0.62);
     d = max(d, late * 1.05 * edge - r);
-  } else if (vKind == 2) {
-    for (int i = -1; i <= 1; i++) {
-      float x = p.x - float(i) * 0.4 + p.y * p.y * 0.3 - 0.12;
-      float reach = 0.92 - abs(float(i)) * 0.2;
-      float thick = 0.13 * max(0.0, 1.0 - p.y * p.y / (reach * reach));
-      float drawn = p.y + 1.0 - 2.3 * (1.0 - smoothstep(0.0, 0.3, vAge));
-      float shut = (1.0 - late) * thick;
-      float one = max(abs(x) - shut, 0.25 - drawn);
-      if (one < d) { d = one; lit = step(abs(x), shut * 0.5); }
-    }
   } else if (vKind == 3) {
     float wide = 0.44 * (1.0 - p.y * p.y) * (1.0 - 0.3 * p.y);
     d = abs(p.x) - wide * (1.0 - late * late);
@@ -149,6 +140,27 @@ void main() {
     d = abs(r - 0.8) - thick;
     d = max(d, late * 1.1 - 0.15 - rough);
     lit = step(r, 0.8 + thick * 0.2);
+  } else if (vKind == 9) {
+    float shut = smoothstep(0.0, 0.22, vAge);
+    float gap = mix(0.55, -0.02, shut);
+    float bow = p.x * p.x * 0.22;
+    float fade = late * 0.4;
+    for (int i = 0; i < 2; i++) {
+      float yy = i == 0 ? p.y : -p.y;
+      float along = p.x * 2.3 + (i == 0 ? 0.0 : 0.5);
+      float tooth = abs(fract(along) - 0.5) * 2.0;
+      float low = gap - bow * 0.6 + (1.0 - tooth) * 0.27;
+      float high = gap + 0.36 - bow;
+      float one = max(max(low - yy, yy - high), abs(p.x) - 0.86) + fade;
+      if (one < d) { d = one; lit = step(yy, high - 0.13); }
+    }
+  } else if (vKind == 10) {
+    float n = 9.0;
+    float wedge = abs(fract(a * n / 6.28318 + vSeed) - 0.5) * 2.0;
+    float out1 = 0.66 + 0.3 * pow(wedge, 1.6);
+    float in1 = mix(0.3, 0.72, vAge) + late * 0.3;
+    d = max(r - out1, in1 - r);
+    lit = step(r, mix(in1, out1, 0.55));
   } else {
     float edge = 0.72 + (texture2D(uGrain, vec2(cos(a), sin(a)) * 0.09 + vSeed).g - 0.5) * 0.6;
     d = r - edge * (1.0 - smoothstep(0.8, 1.0, vAge));
@@ -191,11 +203,13 @@ export class Strokes {
         alphaToCoverage: true,
         fragmentShader: FRAG,
         side: THREE.DoubleSide,
+        transparent: true,
         uniforms: { ...world, uKeep: { value: 0.4 } },
         vertexShader: VERT,
       }),
     );
     this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 8;
   }
 
   clear() {

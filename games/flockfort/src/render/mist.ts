@@ -1,13 +1,13 @@
 import * as THREE from "three";
 
-import { GRID } from "../shared/constants.ts";
+import { GRID, PIECES } from "../shared/constants.ts";
 import { PEN, TILE, at } from "../sim/map.ts";
 import { eyesOf } from "../sim/sight.ts";
 import type { Team, World } from "../sim/world.ts";
 import { world as painted } from "./paint.ts";
 
-const data = new Uint8Array(GRID * GRID).fill(255);
-const texture = new THREE.DataTexture(data, GRID, GRID, THREE.RedFormat);
+const data = new Uint8Array(GRID * GRID * 2).fill(255);
+const texture = new THREE.DataTexture(data, GRID, GRID, THREE.RGFormat);
 
 texture.magFilter = THREE.LinearFilter;
 
@@ -18,15 +18,20 @@ texture.needsUpdate = true;
 painted.uMist.value = texture;
 
 const RAYS = 220;
+const SCRAP = 16;
 
 /** The viewer team's sight, tile by tile, eased so the edge drifts and never flickers. */
 export class Mist {
   readonly seen = new Uint8Array(GRID * GRID).fill(1);
   private readonly level = new Float32Array(GRID * GRID).fill(1);
   private readonly soft = new Float32Array(GRID * GRID).fill(1);
+  private readonly shown = new Uint8Array(GRID * GRID).fill(1);
+  private readonly trod = new Float32Array(GRID * GRID);
+  private readonly found = new Set<number>();
   private nextAt = 0;
 
   reset() {
+    this.found.clear();
     this.nextAt = 0;
   }
 
@@ -40,16 +45,19 @@ export class Mist {
     if (now >= this.nextAt || this.nextAt > now + 1) {
       this.nextAt = now + 0.1;
       this.cast(world, team, now, extra);
+      this.tidy();
+      this.tread(world);
     }
 
     const k = Math.min(1, dt * 7);
     this.soften();
 
-    for (let i = 0; i < data.length; i += 1) {
+    for (let i = 0; i < this.level.length; i += 1) {
       const from = this.level[i] ?? 0;
       const next = from + ((this.soft[i] ?? 0) - from) * k;
       this.level[i] = next;
-      data[i] = Math.round(next * 255);
+      data[i * 2] = Math.round(next * 255);
+      data[i * 2 + 1] = Math.round((this.trod[i] ?? 0) * 255);
     }
 
     texture.needsUpdate = true;
@@ -64,11 +72,76 @@ export class Mist {
           for (let i = -1; i <= 1; i += 1) {
             const cx = Math.min(GRID - 1, Math.max(0, x + i));
             const cy = Math.min(GRID - 1, Math.max(0, y + j));
-            sum += this.seen[at(cx, cy)] ?? 0;
+            sum += this.shown[at(cx, cy)] ?? 0;
           }
         }
 
         this.soft[at(x, y)] = Math.min(1, sum / 6);
+      }
+    }
+  }
+
+  private tread(world: World) {
+    this.trod.fill(0);
+
+    for (const p of world.pieces.values()) {
+      const { size } = PIECES[p.kind];
+
+      if (size < 2 || !this.known(p.id, p.x, p.y, size)) {
+        continue;
+      }
+
+      for (let y = Math.max(0, p.y - 1); y <= Math.min(GRID - 1, p.y + size); y += 1) {
+        for (let x = Math.max(0, p.x - 1); x <= Math.min(GRID - 1, p.x + size); x += 1) {
+          const inner = x >= p.x && x < p.x + size && y >= p.y && y < p.y + size;
+          const i = at(x, y);
+          this.trod[i] = Math.min(1, (this.trod[i] ?? 0) + (inner ? 1 : 0.34));
+        }
+      }
+    }
+  }
+
+  private known(id: number, x: number, y: number, size: number) {
+    if (this.sees(x, y) || this.sees(x + size - 1, y + size - 1)) {
+      this.found.add(id);
+    }
+
+    return this.found.has(id);
+  }
+
+  private tidy() {
+    this.shown.set(this.seen);
+    const met = new Uint8Array(GRID * GRID);
+
+    for (let start = 0; start < met.length; start += 1) {
+      if (met[start] === 1) {
+        continue;
+      }
+
+      const lit = this.seen[start] ?? 0;
+      const patch = [start];
+      met[start] = 1;
+
+      for (const i of patch) {
+        const x = i % GRID;
+
+        for (const [step, ok] of [
+          [-1, x > 0],
+          [1, x < GRID - 1],
+          [-GRID, i >= GRID],
+          [GRID, i < GRID * (GRID - 1)],
+        ] as const) {
+          if (ok && met[i + step] === 0 && this.seen[i + step] === lit) {
+            met[i + step] = 1;
+            patch.push(i + step);
+          }
+        }
+      }
+
+      if (patch.length < SCRAP) {
+        for (const i of patch) {
+          this.shown[i] = 1 - lit;
+        }
       }
     }
   }

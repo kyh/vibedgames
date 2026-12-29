@@ -220,7 +220,7 @@ export class Bots {
   }
 
   private static spread(world: World, unit: Unit, dt: number) {
-    const want = unit.team === "wolf" ? 1.9 : 1.15;
+    const want = unit.team === "wolf" ? 2.2 : 1.2;
 
     for (const other of world.units.values()) {
       if (other === unit || other.team !== unit.team || other.puff || other.air > 0) {
@@ -497,7 +497,7 @@ export class Bots {
     for (let j = -3; j <= 3; j += 1) {
       for (let i = -3; i <= 3; i += 1) {
         const x = hx + i * 3;
-        const y = hy + j * 3;
+        const y = hy + j * 3 + (Math.abs(x / 3) % 2 === 1 ? 1 : 0);
         const why = world.refusal(unit, "bale", x, y, world.huntAt);
 
         if (why === "" || why === "too far") {

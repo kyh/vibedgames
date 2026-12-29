@@ -28,7 +28,7 @@ const straws = (n: number, seed: number, y: number, r: number) =>
   });
 
 const hayBlock = (x: number, z: number, y: number, tall: number, seed: number) => [
-  part(block(0.98, tall, 1.94, 0.17), seed % 2 ? P.hay : "#f2c24f", {
+  part(block(0.98, tall, 1.94, 0.17), seed % 2 ? P.hay : "#e6be58", {
     at: [x, y + tall / 2, z],
     turn: [0, (seed % 3) * 0.02 - 0.02, 0],
     wobble: 0.035,
@@ -50,7 +50,7 @@ const strands = (x: number, y: number, seed: number) =>
 const turned = (parts: Parts, by: number) => parts.map((g) => g.rotateY(by));
 
 const roll = (x: number, y: number, z: number, long: number, seed: number) => [
-  part(drum(0.5, 0.5, long, 16), seed % 2 ? P.hay : "#f2c24f", {
+  part(drum(0.5, 0.5, long, 16), seed % 2 ? P.hay : "#e6be58", {
     at: [x, y, z],
     turn: [HALF, 0, 0],
     wobble: 0.03,
@@ -444,6 +444,36 @@ export const fencePost = () =>
     part(ring(0.25, 0.045), P.rope, { at: [0, 0.98, 0], turn: [HALF, 0.12, 0], wash: 0.4 }),
     part(ring(0.25, 0.045), P.rope, { at: [0, 0.89, 0], turn: [HALF, -0.1, 0], wash: 0.4 }),
   ]);
+
+const FLAGS = [P.red, P.petal, P.teal, P.gold] as const;
+
+const drop = (t: number) => 1.24 - Math.sin(t * Math.PI) * 0.2;
+
+/** A line of little flags slung over a one-tile gap, along x: sheep run under it. */
+export const bunting = () => {
+  const line = Array.from({ length: 6 }, (_, i) => {
+    const k = (i + 0.5) / 6;
+
+    return part(drum(0.03, 0.03, 0.27, 5), P.rope, {
+      at: [(k - 0.5) * 1.5, drop(k), 0],
+      turn: [0, 0, HALF + Math.atan2(drop(k + 0.05) - drop(k - 0.05), 0.15)],
+      wash: 0,
+    });
+  });
+
+  const flags = Array.from({ length: 4 }, (_, i) => {
+    const k = (i + 0.7) / 4.4;
+
+    return part(cone(0.15, 0.34, 3), FLAGS[i] ?? P.red, {
+      at: [(k - 0.5) * 1.5, drop(k) - 0.18, 0],
+      scale: [1, 1, 0.2],
+      turn: [Math.PI, 0, 0],
+      wash: 0.2,
+    });
+  });
+
+  return weld([...line, ...flags]);
+};
 
 const sag = (t: number) => 0.94 - Math.sin(t * Math.PI) * 0.22;
 

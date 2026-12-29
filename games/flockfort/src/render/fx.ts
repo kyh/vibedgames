@@ -37,6 +37,7 @@ interface Chip {
   turn: number;
   color: string;
   round: boolean;
+  flat: number;
 }
 
 interface Fall {
@@ -46,7 +47,7 @@ interface Fall {
   down: boolean;
 }
 
-const CUTS = { bit: [1, 1.6], plank: [3, 5.5], rock: [0.9, 1.3] } as const;
+const CUTS = { bit: [1, 1.6], plank: [3, 5.5], rock: [0.9, 1.3], tile: [1.5, 2] } as const;
 
 export type Stuff = "hay" | "leaf" | "roof" | "stone" | "wood";
 
@@ -272,7 +273,7 @@ export class Fx {
     colors: string[],
     count: number,
     big: number,
-    cut: "bit" | "plank" | "rock" = "bit",
+    cut: keyof typeof CUTS = "bit",
   ) {
     const [short, long] = CUTS[cut];
 
@@ -284,6 +285,7 @@ export class Fx {
         color: colors[i % colors.length] ?? "#fff",
         life: some(0.55, 0.95),
         long: some(short, long),
+        flat: cut === "tile" ? 0.32 : 1,
         round: cut === "rock",
         size: some(0.1, 0.2) * (0.7 + big) * (cut === "rock" ? 1.7 : 1),
         turn: some(0, TAU),
@@ -306,7 +308,7 @@ export class Fx {
       size: some(0.13, 0.2),
       turn: some(0, TAU),
       vx: some(-0.5, 0.5),
-      vy: some(0.7, 1.3),
+      vy: some(0.3, 0.7),
       vz: some(-0.5, 0.5),
       x: x + some(-0.15, 0.15),
       y: 0.16,
@@ -314,10 +316,46 @@ export class Fx {
     });
   }
 
-  /** Taking off or landing. */
-  thump(x: number, z: number, now: number, wide = 0.6) {
-    this.roll(x, z, now, 5, wide * 0.8, DUST);
-    this.toss("leaf", GRASS, now, { x, y: 0.2, z }, 9, 0.17, 2.8);
+  private crown(x: number, z: number, now: number, size: number, life: number) {
+    this.stroke("crown", ["#fff3d2", "#e6cf9c"], now, {
+      grow: 1.7,
+      life,
+      size,
+      turn: some(0, TAU),
+      x,
+      y: 0.09,
+      z,
+    });
+  }
+
+  /** Taking off: a splash of dust and long blades flung up behind the feet. */
+  spring(x: number, z: number, now: number, wide = 0.9) {
+    this.crown(x, z, now, wide * 1.25, 0.32);
+
+    for (let i = 0; i < 9; i += 1) {
+      const a = (i / 9) * TAU + some(-0.2, 0.2);
+      this.stroke("streak", ["#fffdf0", "#f3d68f"], now, {
+        drag: 3,
+        life: some(0.26, 0.4),
+        size: some(0.5, 0.8) * wide,
+        turn: -Math.cos(a) * 0.5,
+        vx: Math.cos(a) * 1.6,
+        vy: some(3.4, 5.4),
+        vz: Math.sin(a) * 1.6,
+        x: x + Math.cos(a) * wide * 0.75,
+        y: 0.35,
+        z: z + Math.sin(a) * wide * 0.75,
+      });
+    }
+
+    this.toss("leaf", GRASS, now, { x, y: 0.2, z }, 7, 0.2, 3.2);
+  }
+
+  /** Landing: a flat star of dust and a rolling collar of it. */
+  thump(x: number, z: number, now: number, wide = 0.8) {
+    this.crown(x, z, now, wide * 1.5, 0.36);
+    this.roll(x, z, now, 9, wide * 1.1, DUST);
+    this.toss("leaf", GRASS, now, { x, y: 0.2, z }, 7, 0.18, 2.6);
   }
 
   /** A piece pops up out of the ground. */
@@ -329,13 +367,12 @@ export class Fx {
 
   /** Teeth on a wall. */
   gnaw(x: number, y: number, z: number, now: number, colors: string[]) {
-    this.flash(x, y, z, now, 0.75);
-    this.claw(x, y, z, now, 0.95);
-    this.chip(x, y, z, now, colors, 6, 0.4);
+    this.chomp(x, y, z, now, 1.25);
+    this.chip(x, y, z, now, colors, 7, 0.4);
   }
 
-  claw(x: number, y: number, z: number, now: number, size: number) {
-    this.stroke("claw", CLAW, now, { life: 0.28, size, turn: some(-0.7, 0.7), x, y, z });
+  private chomp(x: number, y: number, z: number, now: number, size: number) {
+    this.stroke("bite", CLAW, now, { life: 0.3, size, turn: some(-0.35, 0.35), x, y, z });
   }
 
   /** A piece bursts the way what it is made of bursts. */
@@ -344,7 +381,7 @@ export class Fx {
 
     switch (STUFF[kind]) {
       case "hay": {
-        this.toss("puff", STRAW, now, at, 9, 0.34, 3);
+        this.toss("puff", STRAW, now, at, 13, 0.46, 3.4);
         this.straw(x, z, now, 34);
         break;
       }
@@ -359,7 +396,7 @@ export class Fx {
       case "roof": {
         this.roll(x, z, now, 20, 2.4, DUST);
         this.toss("puff", DUST, now, { ...at, y: 1.6 }, 12, 0.6, 3.4);
-        this.chip(x, 1.9, z, now, [PAINT.red, PAINT.redLight], 22, 1.5);
+        this.chip(x, 1.9, z, now, [PAINT.red, PAINT.redLight], 20, 1.5, "tile");
         this.chip(x, 1.2, z, now, [PAINT.wood, PAINT.cream], 9, 1.4, "plank");
         this.ring(x, z, now, 4.4, "#fff3d2", 0.45);
         break;
@@ -404,7 +441,7 @@ export class Fx {
   rustle(x: number, z: number, now: number, felled: boolean) {
     const at = { x, y: felled ? 1.2 : 1.8, z };
     this.toss("leaf", ["#c9e85a", "#4fae4d"], now, at, felled ? 26 : 8, 0.24, felled ? 4.4 : 3);
-    this.claw(x, 1.2, z, now, 0.9);
+    this.chomp(x, 1.2, z, now, 1.15);
 
     if (felled) {
       this.roll(x, z, now, 9, 0.8, DUST);
@@ -418,21 +455,21 @@ export class Fx {
 
     for (let i = 0; i < 16; i += 1) {
       const a = (i / 16) * TAU + some(-0.2, 0.2);
-      const speed = some(2.4, 5.4);
+      const speed = some(3.4, 6);
       this.stroke("puff", WOOL, now, {
         drag: 2.6,
         grow: 0.8,
         life: some(0.6, 1),
-        pull: 5,
-        size: some(0.2, 0.42),
+        pull: 6,
+        size: some(0.22, 0.42),
         spin: some(-0.5, 0.5),
         turn: some(0, TAU),
         vx: Math.cos(a) * speed,
-        vy: some(2, 6),
+        vy: some(1, 3.4),
         vz: Math.sin(a) * speed,
-        x,
-        y: 0.9,
-        z,
+        x: x + Math.cos(a) * 0.9,
+        y: 0.4,
+        z: z + Math.sin(a) * 0.9,
       });
     }
   }
@@ -445,9 +482,25 @@ export class Fx {
   /** Out of the pen. */
   free(x: number, z: number, now: number, color: string) {
     this.flash(x, 1.6, z, now, 2, 1.4);
-    this.toss("heart", HEART, now, { x, y: 2, z }, 6, 0.3, 4.2);
-    this.toss("spark", GOLD, now, { x, y: 1.4, z }, 8, 0.32, 5);
-    this.toss("puff", WOOL, now, { x, y: 0.8, z: z - 0.8 }, 7, 0.24, 3.6);
+
+    for (let i = 0; i < 12; i += 1) {
+      const side = i % 2 ? 1 : -1;
+      this.stroke(i < 6 ? "heart" : "spark", i < 6 ? HEART : GOLD, now, {
+        drag: 1.4,
+        life: some(0.7, 1),
+        pull: 1.5,
+        size: i < 6 ? some(0.24, 0.36) : some(0.2, 0.34),
+        turn: some(-0.3, 0.3),
+        vx: side * some(0.9, 2.4),
+        vy: some(2, 4.4),
+        wait: some(0, 0.18),
+        x: x + side * some(1, 1.5),
+        y: some(0.3, 1.2),
+        z: z - 0.3,
+      });
+    }
+
+    this.toss("puff", WOOL, now, { x, y: 0.3, z: z - 0.9 }, 7, 0.24, 2.4);
     this.ring(x, z, now, 2.6, "#fffbe6", 0.5);
     this.ring(x, z, now, 3.4, color, 0.6, 0.08);
   }
@@ -550,7 +603,10 @@ export class Fx {
       const age = (now - w.born) / 0.95;
       w.sprite.visible = age >= 0 && age < 1;
       w.sprite.position.set(w.x, w.y + Math.min(1, age * 2.2) * 1.1, w.z);
-      const pop = w.size * (1 + 0.45 * Math.max(0, 1 - age * 6) - 0.5 * Math.max(0, 1 - age * 16));
+
+      const pop =
+        w.size * 0.86 * (1 + 0.45 * Math.max(0, 1 - age * 6) - 0.5 * Math.max(0, 1 - age * 16));
+
       w.sprite.scale.set(3.6 * pop, 1.2 * pop, 1);
       w.sprite.material.opacity = age > 0.7 ? (1 - age) / 0.3 : 1;
     }
@@ -588,7 +644,11 @@ export class Fx {
       const spin = p.turn + age * (3 + p.turn);
       this.v.set(p.x, p.y, p.z);
       this.q.setFromEuler(this.e.set(spin, p.turn, spin * 0.7));
-      this.m.compose(this.v, this.q, this.s.set(size * p.long, size, size * (p.round ? 1.1 : 0.8)));
+      this.m.compose(
+        this.v,
+        this.q,
+        this.s.set(size * p.long, size * p.flat, size * (p.round ? 1.1 : 0.8 + (1 - p.flat) * 0.6)),
+      );
       const mesh = p.round ? this.rubble : this.mesh;
       const n = p.round ? rocks : bits;
       mesh.setMatrixAt(n, this.m);

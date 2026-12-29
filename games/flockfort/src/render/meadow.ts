@@ -76,6 +76,11 @@ const PAINT = `
     c = mix(c, ${glsl("#6db046")}, cut(0.02, track));
     c = mix(c, dirt, cut(0.1, track));
 
+    float trod = texture2D(uMist, p / ${GRID}.0).g + blades * 0.5 + dabs * 0.4;
+    vec3 earth = mix(${glsl("#d9c67f")}, ${glsl("#e6d592")}, cut(0.06, worn + blades * 0.2));
+    c = mix(c, ${glsl("#9fc552")}, cut(0.3, trod));
+    c = mix(c, earth, cut(0.42, trod));
+
     float yard = m.a + dabs * 0.7 + blades * 0.4;
     vec3 slab = slabs(p * 0.72 + dabs * 0.13);
     float seam = slab.x + tooth * 0.03;
@@ -87,10 +92,12 @@ const PAINT = `
     c = mix(c, mix(bed, pave, lay), cut(0.0, yard));
 
     float lair = m.b + dabs * 1.1 + blades * 0.6;
-    vec3 heath = mix(${glsl("#8f6fa6")}, ${glsl("#a786b8")}, cut(0.02, dabs));
-    heath = mix(heath, ${glsl("#77598f")}, cut(0.15, -dabs));
-    c = mix(c, ${glsl("#5f8a55")}, cut(-0.35, lair));
+    vec3 heath = mix(${glsl("#9a7fb4")}, ${glsl("#ad94c4")}, cut(0.02, blades + dabs * 0.4));
+    vec3 mud = mix(${glsl("#b08d8a")}, ${glsl("#c4a398")}, cut(0.04, worn + blades * 0.25));
+    mud = mix(mud, ${glsl("#977480")}, cut(0.13, -worn - blades * 0.2));
+    c = mix(c, ${glsl("#6a9a5a")}, cut(-0.35, lair));
     c = mix(c, heath, cut(0.0, lair));
+    c = mix(c, mud, cut(0.95, m.b + dabs * 0.7 + blades * 0.6));
 
     float shore = m.g + dabs * 0.35;
     float lap = sin(uClock * 1.1 + p.x * 0.7 + p.y * 0.5) * 0.06;

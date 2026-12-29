@@ -98,11 +98,56 @@ export const heave = (since: number) => {
   return since < 0.2 ? -1 + ((since - 0.13) / 0.07) * 2 : ((0.5 - since) / 0.3) ** 1.5;
 };
 
-/** A howl over its time: up, held, down. */
+const BREATH = 0.24;
+const HOWL = 1.5;
+
+/** A howl over its time: -1 a deep breath in, 1 head thrown back, then down. */
 export const wail = (since: number) => {
-  if (since < 0 || since > 1.15) {
+  if (since < 0 || since > HOWL) {
     return 0;
   }
 
-  return Math.min(1, since / 0.16, (1.15 - since) / 0.25);
+  if (since < BREATH) {
+    return -Math.sin((since / BREATH) * Math.PI * 0.5);
+  }
+
+  return Math.min(1, -1 + ((since - BREATH) / 0.12) * 2, (HOWL - since) / 0.25);
+};
+
+const BOUNCE = 0.62;
+
+/** A jump for joy, over and over: how low it crouches and how high it flies. */
+export const joy = (since: number) => {
+  const k = (since % BOUNCE) / BOUNCE;
+
+  if (since < 0) {
+    return { crouch: 0, up: 0 };
+  }
+
+  if (k < 0.3) {
+    return { crouch: Math.sin((k / 0.3) * Math.PI), up: 0 };
+  }
+
+  return { crouch: 0, up: Math.sin(((k - 0.3) / 0.7) * Math.PI) };
+};
+
+const RECOIL = 0.14;
+
+const struggle = (now: number) => {
+  const beat = now % 3.1;
+
+  return beat < 0.7 ? Math.sin(beat * 27) * Math.sin((beat / 0.7) * Math.PI) : 0;
+};
+
+/** Being caught: recoil, a flight off its feet, a wobbling landing, then a struggle now and then. */
+export const caught = (toss: number, fell: number, now: number, shorn: boolean) => {
+  const flown = Math.max(0, (toss - RECOIL) / (1 - RECOIL));
+
+  return {
+    flop: fell < 0.9 ? Math.cos(fell * 15) * Math.exp(-fell * 5) : 0,
+    recoil: toss > 0 && toss < RECOIL ? Math.sin((toss / RECOIL) * Math.PI) : 0,
+    sulk: shorn && toss === 0 && fell > 1.4 ? struggle(now) : 0,
+    swing: Math.sin(flown * Math.PI * 3),
+    up: Math.sin(flown * Math.PI) * 2.3,
+  };
 };

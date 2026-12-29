@@ -101,29 +101,32 @@ export const ATMOSPHERE = `
   uniform vec3 uGlow[${GLOWS}];
   uniform float uKeep;
   vec3 atmosphere(vec3 tone, vec2 at, vec2 foot) {
-    float brushed = texture2D(uGrain, at * 0.13).g - 0.5;
+    float brushed = texture2D(uGrain, foot * 0.1).g - 0.5 + (texture2D(uGrain, foot * vec2(0.085, 0.1)).b - 0.5) * 0.7;
+    float halo = 0.0;
     float warm = 0.0;
     for (int i = 0; i < ${GLOWS}; i++) {
       vec3 g = uGlow[i];
       if (g.z > 0.0) {
-        float near = 1.0 - distance(at, g.xy) / g.z + brushed * 0.3;
-        warm = max(warm, smoothstep(0.0, 0.16, near) * 0.5 + smoothstep(0.34, 0.5, near) * 0.5);
+        float near = 1.0 - distance(foot, g.xy) / g.z + brushed * 0.24;
+        halo = max(halo, smoothstep(0.02, 0.07, near));
+        warm = max(warm, smoothstep(0.26, 0.31, near));
       }
     }
     float grey = dot(tone, vec3(0.3, 0.6, 0.1));
-    vec3 moon = mix(tone, vec3(grey), 0.5) * vec3(0.17, 0.16, 1.0) + tone * vec3(0.06, 0.03, 0.0) + vec3(0.01, 0.004, 0.06);
-    moon = mix(moon, tone * vec3(0.74, 0.7, 1.0), uKeep);
-    vec3 lamp = mix(tone, vec3(grey), 0.35 * (1.0 - uKeep)) * vec3(1.28, 0.8, 0.42);
-    lamp = mix(lamp, tone * vec3(1.05, 0.95, 0.8), uKeep);
-    vec3 dusk = mix(moon, lamp, warm) + vec3(0.42, 0.06, 0.1) * grey * warm * (1.0 - warm);
-    tone = mix(tone, dusk, uNight);
+    vec3 moon = mix(tone, vec3(grey), 0.45) * vec3(0.15, 0.13, 0.92) + tone * vec3(0.05, 0.03, 0.0) + vec3(0.006, 0.002, 0.045);
+    moon *= mix(0.55, 1.12, smoothstep(0.08, 0.5, grey));
+    moon = mix(moon, tone * vec3(0.86, 0.82, 1.04), uKeep);
+    vec3 dim = moon * vec3(1.7, 1.45, 1.4) + vec3(0.05, 0.012, 0.03) * grey * (1.0 - uKeep);
+    vec3 lamp = mix(tone, vec3(grey), 0.35 * (1.0 - uKeep)) * vec3(1.3, 0.82, 0.42);
+    lamp = mix(lamp, tone * vec3(1.06, 0.96, 0.82), uKeep);
+    tone = mix(tone, mix(mix(moon, dim, halo), lamp, warm), uNight);
     vec2 field = foot / ${GRID}.0;
     vec2 beyond = max(abs(field - 0.5) - 0.5, 0.0) * ${GRID}.0;
     float ragged = (texture2D(uGrain, foot * 0.1).g - 0.5) * 0.42 + (texture2D(uGrain, foot * vec2(0.085, 0.1)).b - 0.5) * 0.2;
     float seen = smoothstep(0.47, 0.51, texture2D(uMist, field).r + ragged);
     seen = mix(seen, 0.55, smoothstep(0.0, 2.0, max(beyond.x, beyond.y)));
     grey = dot(tone, vec3(0.3, 0.6, 0.1));
-    vec3 lost = mix(tone, vec3(grey), mix(0.55, 0.2, uNight)) * mix(vec3(0.24, 0.58, 0.8), vec3(0.42, 0.36, 0.72), uNight);
+    vec3 lost = mix(tone, vec3(grey), mix(0.42, 0.15, uNight)) * mix(vec3(0.4, 0.55, 0.62), vec3(0.4, 0.34, 0.62), uNight);
     return mix(lost, tone, seen);
   }`;
 
@@ -239,6 +242,19 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
 export const painted = (look: Finish = {}) =>
   finish(new THREE.MeshLambertMaterial({ vertexColors: true }), look);
 
+/** The stencil mark of things a body still shows behind. */
+export const WALL = 8;
+
+/** Paint for a wall: a body behind it shows through as a flat shape. */
+export const walled = () => {
+  const material = painted({ whole: true });
+  material.stencilWrite = true;
+  material.stencilRef = WALL;
+  material.stencilZPass = THREE.ReplaceStencilOp;
+
+  return material;
+};
+
 /** One ink pixel at 1080 lines, in half screen heights. */
 export const inkWidth = { value: 1 / 540 };
 
@@ -273,7 +289,7 @@ export const inked = (color: string, wide = 2.4) => {
         vec2 push = normalize(out3.xy + vec2(0.00001));
         float aspect = projectionMatrix[1][1] / projectionMatrix[0][0];
         clip.xy += push * vec2(1.0 / aspect, 1.0) * uWide * ${f(wide)} * clip.w * min(1.0, length(out3.xy) * 1.6);
-        clip.z += 0.0004 * clip.w;
+        clip.z += 0.0022 * clip.w;
         gl_Position = clip;
       }`,
   });

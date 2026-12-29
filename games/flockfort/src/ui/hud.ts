@@ -111,6 +111,7 @@ export class Hud {
   readonly root = el("div", "hud");
   private readonly title = el("div", "title");
   private readonly lookName = el("div", "look-name");
+  private readonly top = el("div", "top");
   private readonly clock = el("div", "clock");
   private readonly clockTime = el("span", "clock-time");
   private readonly clockNote = el("span", "clock-note");
@@ -153,7 +154,7 @@ export class Hud {
     this.map.width = GRID * 3;
     this.map.height = GRID * 3;
     this.buildTitle(name);
-    const top = el("div", "top");
+    const { top } = this;
     top.append(this.clock, this.flock);
     const bottom = el("div", "bottom");
     bottom.append(this.hint, this.cards);
@@ -476,6 +477,12 @@ export class Hud {
         line.remove();
       }, 400);
     }, 4200);
+  }
+
+  /** Let the clock fade while someone stands under it. */
+  thin(on: boolean, tip: boolean) {
+    this.top.classList.toggle("thin", on);
+    this.coach.classList.toggle("thin", tip);
   }
 
   drawMap(world: World, seen: Uint8Array, shows: (u: Unit) => boolean, me: Unit | null) {

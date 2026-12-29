@@ -54,7 +54,7 @@ export class View {
   private readonly nudges = new Map<string, { x: number; y: number }>();
   private readonly last = new Map<string, Pose>();
   private readonly pace = new Map<string, number>();
-  private readonly lunges = new Set<string>();
+  private readonly lunges = new Map<string, number>();
   private readonly presence = new Map<string, { seenAt: number; k: number }>();
   private readonly tossed = new Map<string, { x: number; y: number; at: number }>();
   private readonly spot = new THREE.Vector3();
@@ -193,7 +193,7 @@ export class View {
       }
     }
 
-    this.stackTags();
+    this.stackTags(dt);
 
     for (const p of world.pieces.values()) {
       const half = PIECES[p.kind].size / 2;
@@ -337,8 +337,11 @@ export class View {
     this.pace.set(unit.id, pace);
     this.last.set(unit.id, { ...pose });
 
-    if (this.lunges.delete(unit.id)) {
-      actor.lunge(now);
+    const lunge = this.lunges.get(unit.id);
+
+    if (lunge !== undefined) {
+      actor.lunge(now, lunge);
+      this.lunges.delete(unit.id);
     }
 
     if (toss === null) {
@@ -372,7 +375,7 @@ export class View {
           continue;
         }
 
-        const want = unit.team === "wolf" || actor.team === "wolf" ? 1.35 : 1.05;
+        const want = (unit.team === "wolf" ? 1.08 : 0.6) + (actor.team === "wolf" ? 1.08 : 0.6);
         const far = Math.hypot(pose.x - other.x, pose.y - other.y);
 
         if (far < want) {
@@ -384,7 +387,7 @@ export class View {
       }
     }
 
-    const long = Math.max(1, Math.hypot(x, y) / 0.55);
+    const long = Math.max(1, Math.hypot(x, y) / 1.05);
     const ease = 1 - Math.exp(-dt * 9);
     nudge.x += (x / long - nudge.x) * ease;
     nudge.y += (y / long - nudge.y) * ease;
@@ -427,20 +430,37 @@ export class View {
   }
 
   private kickUp(unit: Unit, pose: Pose, last: Pose, pace: number, now: number, dt: number) {
-    if (pose.a > 0 !== last.a > 0) {
-      this.fx.thump(pose.x, pose.y, now, unit.team === "wolf" ? 0.9 : 0.6);
+    if (pose.a > 0 && last.a === 0) {
+      this.fx.spring(pose.x, pose.y, now, unit.team === "wolf" ? 1.3 : 0.9);
+    } else if (pose.a === 0 && last.a > 0) {
+      this.fx.thump(pose.x, pose.y, now, unit.team === "wolf" ? 1.2 : 0.8);
     } else if (pace > 4 && pose.a === 0 && !unit.puff && Math.random() < dt * 5) {
       this.fx.scuff(pose.x, pose.y, now);
     }
   }
 
-  private stackTags() {
+  private stackTags(dt: number) {
     const { camera, small } = this.stage;
     const size = TAG * small;
+    const ease = 1 - Math.exp(-dt * 7);
     const placed: { x: number; y: number; w: number }[] = [];
 
-    const tags = [...this.actors.values()]
-      .filter((a) => a.root.visible && a.tag.visible)
+    const seen = [...this.actors.values()].filter((a) => a.root.visible);
+
+    const heads = seen.map((a) => {
+      const { x, z } = a.root.position;
+      this.spot.set(x, a.team === "wolf" ? 1.7 : 1.15, z).project(camera);
+
+      return { a, x: this.spot.x, y: this.spot.y };
+    });
+
+    const above = (wide: number, low: number, high: number) =>
+      heads.some((h) => Math.abs(h.x) < wide && h.y > low && h.y < high);
+
+    this.hud.thin(above(0.26, 0.83, 1.12), above(0.29, 0.6, 0.92));
+
+    const tags = seen
+      .filter((a) => a.tag.visible)
       .toSorted((one, two) => two.root.position.z - one.root.position.z);
 
     for (const a of tags) {
@@ -459,7 +479,20 @@ export class View {
         }
       }
 
-      a.tag.center.set(0.5, 0.5 - up / size);
+      a.tagLift += (up - a.tagLift) * ease;
+      a.tag.center.set(0.5, 0.5 - a.tagLift / size);
+      this.spot.copy(a.root.position);
+      this.spot.y += a.tag.position.y;
+      this.spot.project(camera);
+      const { x: tx, y: ty } = this.spot;
+      const under = Math.abs(tx) < 0.26 && ty > 0.86;
+
+      const over = heads.some(
+        (h) => h.a !== a && Math.abs(h.x - tx) < 0.045 && Math.abs(h.y - ty) < 0.055,
+      );
+
+      a.quiet += ((under || over ? 1 : 0) - a.quiet) * ease;
+      a.tag.material.opacity = (1 - a.quiet) * (a.faded ? 0.5 : 1);
       placed.push({ w, x: this.spot.x, y: this.spot.y + up });
     }
   }
@@ -510,7 +543,10 @@ export class View {
 
       case "hit": {
         if (there && kind) {
-          this.fx.gnaw(cue.x, 1, cue.y, now, CHIPS[kind]);
+          const from = this.last.get(cue.by) ?? { x: cue.x, y: cue.y + 1 };
+          const a = Math.atan2(from.y - cue.y, from.x - cue.x);
+          const off = PIECES[kind].size * 0.42;
+          this.fx.gnaw(cue.x + Math.cos(a) * off, 1, cue.y + Math.sin(a) * off, now, CHIPS[kind]);
         }
 
         break;
@@ -554,7 +590,7 @@ export class View {
           this.tossed.set(cue.id, { at: now, x: cue.x, y: cue.y });
           this.fx.shear(cue.x, cue.y, now);
           this.fx.ring(cue.x, cue.y, now, 3, "#ff6b5e", 0.45);
-          this.fx.word("Caught!", cue.x, 4.2, cue.y, now, "#ff8d7d", 1.2);
+          this.fx.word("Caught!", cue.x, 5.4, cue.y, now, "#ff8d7d", 1.2);
         }
 
         if (cue.by === me) {
@@ -566,20 +602,20 @@ export class View {
 
       case "rescue": {
         this.fx.free(cue.x, cue.y, now, coat(unit?.skin ?? 0));
-        this.fx.word("Free!", cue.x, 2.4, cue.y, now, "#a8f5b4", 1.2);
-        this.actors.get(cue.by)?.cheer(now + 1.2);
+        this.fx.word("Free!", cue.x, 3.1, cue.y, now, "#a8f5b4", 1.2);
+        this.actors.get(cue.by)?.cheer(now + 1.9, now);
         break;
       }
 
       case "swing": {
-        this.lunges.add(cue.id);
+        this.lunges.set(cue.id, cue.n);
         break;
       }
 
       case "miss": {
         if (there) {
           this.fx.whiff(cue.x, cue.y, now);
-          this.fx.word("Miss!", cue.x, 2.4, cue.y, now, "#cfe9ff", 1);
+          this.fx.word("Miss!", cue.x, 3, cue.y, now, "#cfe9ff", 1);
         }
 
         break;

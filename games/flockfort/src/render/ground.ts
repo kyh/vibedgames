@@ -11,34 +11,155 @@ import {
   MINT,
   bush,
   flowers,
+  moss,
   pebble,
   rock,
+  skirt,
   stump,
   toadstools,
   tree,
   tuft,
 } from "./foliage.ts";
 import { BLADES, MEADOW, bareness, survey } from "./meadow.ts";
-import { finish, painted } from "./paint.ts";
+import { finish, painted, walled } from "./paint.ts";
 import { PAINT as P } from "./palette.ts";
-import { ball, block, cone, crag, drum, part, ring, weld } from "./shapes.ts";
+import { ball, block, cone, drum, part, ring, weld } from "./shapes.ts";
 import { fencePost, ropeSpan } from "./toys.ts";
 
 const APRON = 60;
 const LEAF_SHADE = "#8fc4dc";
 
-const denToy = () =>
-  weld([
-    part(crag(2.5, 1), "#75608c", { at: [0, 0.5, -0.3], scale: [1.3, 1.05, 0.85] }),
-    part(crag(1.5, 2), "#8a74a0", { at: [-2.5, 0.4, 0.5] }),
-    part(crag(1.25, 3), "#8a74a0", { at: [2.6, 0.35, 0.6] }),
-    part(crag(0.9, 4), "#9d88b0", { at: [-1.5, 0.3, 1.9] }),
-    part(ball(1.3, 16), P.ink, { at: [0, 0.6, 1.25], scale: [1, 1.05, 0.7], wash: 0 }),
-    part(cone(0.62, 1.5, 5), "#75608c", { at: [-1.35, 3.1, -0.3], turn: [0, 0, 0.3] }),
-    part(cone(0.62, 1.5, 5), "#75608c", { at: [1.35, 3.1, -0.3], turn: [0, 0, -0.3] }),
-    part(crag(1.1, 6), P.moss, { at: [-0.3, 2.85, -0.4], scale: [1.4, 0.3, 1] }),
-    part(crag(0.7, 7), P.crown, { at: [2.6, 1.45, 0.5], scale: [1.2, 0.35, 1] }),
+const DEN = ["#7d6896", "#8f79a8", "#a28cb8"] as const;
+
+const bone = (x: number, z: number, turn: number, s: number) => {
+  const c = Math.cos(turn);
+  const d = Math.sin(turn);
+
+  return [
+    part(drum(0.07 * s, 0.07 * s, 0.7 * s, 7), P.petal, {
+      at: [x, 0.09, z],
+      turn: [Math.PI / 2, 0, turn],
+      wash: 0.3,
+    }),
+    ...[-1, 1].flatMap((end) =>
+      [-1, 1].map((side) =>
+        part(ball(0.11 * s, 9), P.petal, {
+          at: [
+            x + (-d * end * 0.36 + c * side * 0.08) * s,
+            0.1,
+            z + (c * end * 0.36 + d * side * 0.08) * s,
+          ],
+          wash: 0.3,
+        }),
+      ),
+    ),
+  ];
+};
+
+const totem = (x: number, z: number, lean: number) => [
+  part(drum(0.12, 0.17, 2.7, 8), P.woodDark, {
+    at: [x, 1.35, z],
+    turn: [0, 0, lean],
+    wobble: 0.06,
+  }),
+  part(block(0.95, 1.15, 0.07, 0.03), P.clay, {
+    at: [x - lean * 1.7, 1.75, z + 0.18],
+    turn: [0.08, 0, lean],
+    wobble: 0.05,
+  }),
+  part(ball(0.17, 10), P.petal, { at: [x - lean * 1.7, 1.66, z + 0.23], scale: [1.15, 0.9, 0.25] }),
+  ...[-0.22, -0.07, 0.09, 0.24].map((dx, i) =>
+    part(ball(0.075, 8), P.petal, {
+      at: [x - lean * 1.7 + dx, 1.93 + (i % 3 ? 0.07 : 0), z + 0.24],
+      scale: [1, 1.2, 0.3],
+    }),
+  ),
+  part(ring(0.19, 0.045), P.rope, { at: [x - lean * 2.3, 2.42, z], turn: [Math.PI / 2, 0.1, 0] }),
+];
+
+const denToy = () => {
+  const arch = Array.from({ length: 9 }, (_, i) => {
+    const a = Math.PI * (0.02 + (i / 8) * 0.96);
+    const s = 0.98 + ((i * 5) % 4) * 0.08;
+
+    return part(block(s, s * 0.92, 1.25, 0.24), DEN[(i * 2) % 3] ?? DEN[0], {
+      at: [Math.cos(a) * 1.95, 0.15 + Math.sin(a) * 2.15, 1.2 + ((i * 3) % 4) * 0.06],
+      turn: [0, 0, a - Math.PI / 2],
+      wobble: 0.09,
+    });
+  });
+
+  const depth = [
+    ["#5c4678", 1.62, 1.15],
+    ["#46335f", 1.42, 1.3],
+    ["#33234a", 1.16, 1.42],
+  ] as const;
+
+  const back = [
+    [0, 1.15, -0.7, 1.9],
+    [-1.75, 0.8, -0.5, 1.35],
+    [1.75, 0.75, -0.5, 1.4],
+    [-2.9, 0.4, 0.5, 0.95],
+    [2.95, 0.4, 0.6, 1],
+    [0.7, 2.3, -0.6, 1.05],
+    [-0.8, 2.35, -0.7, 0.95],
+  ] as const;
+
+  return weld([
+    ...back.map(([x, y, z, r], i) =>
+      part(block(r * 1.75, r * 1.4, r * 1.5, r * 0.36), DEN[i % 3] ?? DEN[0], {
+        at: [x, y, z],
+        turn: [0, i * 0.5, 0.05 * (i % 2 ? 1 : -1)],
+        wobble: 0.13,
+      }),
+    ),
+    ...arch,
+    ...depth.map(([color, r, z]) =>
+      part(ball(r, 20), color, { at: [0, 0.42, z], scale: [1, 1.15, 0.22], wash: 0 }),
+    ),
+    ...[-0.95, -0.35, 0.32, 0.92].map((x, i) =>
+      part(cone(0.2, 0.62 + (i % 2) * 0.18, 8), P.petal, {
+        at: [x, 1.95 - Math.abs(x) * 0.42, 1.72],
+        turn: [Math.PI, 0, x * 0.12],
+        wash: 0.5,
+      }),
+    ),
+    part(cone(0.62, 1.35, 8), DEN[0], {
+      at: [-1.4, 3.35, -0.2],
+      scale: [1, 1, 0.6],
+      turn: [0, 0, 0.3],
+      wobble: 0.05,
+    }),
+    part(cone(0.62, 1.35, 8), DEN[0], {
+      at: [1.4, 3.35, -0.2],
+      scale: [1, 1, 0.6],
+      turn: [0, 0, -0.3],
+      wobble: 0.05,
+    }),
+    part(cone(0.36, 0.85, 8), "#d9a3b8", {
+      at: [-1.36, 3.25, 0.12],
+      scale: [1, 1, 0.5],
+      turn: [0, 0, 0.3],
+      wash: 0.2,
+    }),
+    part(cone(0.36, 0.85, 8), "#d9a3b8", {
+      at: [1.36, 3.25, 0.12],
+      scale: [1, 1, 0.5],
+      turn: [0, 0, -0.3],
+      wash: 0.2,
+    }),
+    ...moss(0.7, -0.1, 3.02, -0.1),
+    ...moss(0.5, 2.9, 1.02, 0.6),
+    ...moss(0.42, -2.9, 1, 0.55),
+    ...totem(-2.75, 2.3, 0.09),
+    ...totem(2.8, 2.35, -0.08),
+    ...bone(-1.5, 3.3, 0.6, 1.25),
+    ...bone(1.7, 3.9, -0.9, 1.05),
+    ...bone(0.5, 5.3, 1.4, 1.1),
+    ...bone(-2.9, 5.2, 0.2, 0.9),
+    skirt(3.3, 90, 0.1, 0.3).translate(0, 0, 0.1),
   ]);
+};
 
 const gateToy = () => {
   const parts = [
@@ -125,7 +246,7 @@ const kindAt = (x: number, z: number, roll: number) => {
 /** The meadow: painted ground, pen, den, trees and rocks, all from the round's seed. */
 export class Ground {
   readonly group = new THREE.Group();
-  private readonly paint = painted({ whole: true });
+  private readonly paint = walled();
   private readonly petals = painted({ brush: 0, whole: true });
   private readonly set = new THREE.Group();
   private readonly stumps: THREE.InstancedMesh;
@@ -435,8 +556,37 @@ export class Ground {
       wind: 0.12,
     });
 
-    this.scatter(tuft(1), blades, [...green(620, 6), ...patch(60, 6, 2), ...verge(420)], false);
-    this.scatter(tuft(2), blades, [...green(420, 6), ...patch(50, 6, 2), ...verge(420)], false);
+    const ringed = field.props
+      .filter((p) => p.kind === "rock")
+      .flatMap((p) =>
+        Array.from({ length: 11 }, (_, i) => {
+          const a = (i / 11) * Math.PI * 2 + rng() * 0.4;
+
+          return {
+            size: 0.9 + rng() * 0.6,
+            turn: (rng() - 0.5) * 0.7,
+            x: p.x + Math.cos(a) * (1.06 + rng() * 0.22),
+            z: p.y + Math.sin(a) * (1.06 + rng() * 0.22),
+          };
+        }),
+      );
+
+    const heather = Array.from({ length: 60 }, (_, i) => {
+      const a = (i % 11) * 0.571 + (rng() - 0.5) * 0.3;
+      const r = 4 + rng() * 1.4;
+
+      return {
+        size: 0.9 + rng() * 0.6,
+        turn: (rng() - 0.5) * 0.7,
+        x: den.x + Math.cos(a) * r,
+        z: den.y + Math.sin(a) * r,
+      };
+    });
+
+    this.scatter(flowers("#c9a6ee", "#8a63b8", 7), this.petals, heather, false);
+    this.scatter(tuft(3), blades, ringed, false);
+    this.scatter(tuft(1), blades, [...green(980, 6), ...patch(110, 6, 2), ...verge(420)], false);
+    this.scatter(tuft(2), blades, [...green(760, 6), ...patch(100, 6, 2), ...verge(420)], false);
     this.scatter(flowers(P.petal, P.gold, 3), this.petals, patch(34, 3, 2.6), false);
     this.scatter(flowers("#ffd86a", P.clay, 4), this.petals, patch(18, 4, 2.4), false);
     this.scatter(flowers("#ff9fc0", P.petal, 5), this.petals, patch(14, 4, 2.4), false);

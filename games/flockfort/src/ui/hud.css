@@ -91,9 +91,13 @@ input {
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
+  transition: opacity 0.2s;
+}
+.coach.thin,
+.top.thin {
+  opacity: 0.3;
 }
 .clock {
   display: flex;
@@ -233,9 +237,9 @@ input {
 }
 .card {
   position: relative;
-  width: 62px;
-  height: 74px;
-  padding: 3px 5px 19px;
+  width: 72px;
+  height: 86px;
+  padding: 4px 6px 22px;
   border: 0;
   border-radius: 14px;
   background: var(--cream);
@@ -290,8 +294,8 @@ input {
   left: 0;
   right: 0;
   bottom: 3px;
-  font-size: 13px;
-  line-height: 15px;
+  font-size: 15px;
+  line-height: 17px;
   text-align: center;
 }
 .key {

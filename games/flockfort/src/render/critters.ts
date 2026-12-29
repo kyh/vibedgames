@@ -74,6 +74,37 @@ export interface Figure {
   tall: number;
 }
 
+const LILAC = "#c3c2ea";
+
+const swirls = (rx: number, ry: number, rz: number) =>
+  [
+    [2.5, 0.5, 0.2],
+    [3.3, 0.75, -0.4],
+    [4, 0.35, 0.5],
+    [2.9, 0.02, 2.4],
+    [3.75, -0.12, 0.9],
+    [1.75, 0.3, 0.1],
+    [4.65, 0.2, 0.7],
+    [1.9, -0.2, 2.2],
+    [4.5, -0.25, 1.4],
+    [3.15, 1.1, 0.4],
+  ].map(([a = 0, up = 0, roll = 0]) => {
+    const d = new THREE.Vector3(
+      Math.sin(a) * Math.cos(up),
+      Math.sin(up),
+      Math.cos(a) * Math.cos(up),
+    );
+
+    const face = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d);
+
+    const g = new THREE.TorusGeometry(0.13, 0.022, 5, 12, Math.PI * 1.25)
+      .rotateZ(roll)
+      .applyQuaternion(face)
+      .translate(d.x * rx, d.y * ry, d.z * rz);
+
+    return part(g, LILAC, { wash: 0 });
+  });
+
 const scarf = (color: string, y: number, r: number) => [
   part(ring(r, 0.115), color, { at: [0, y, 0.03], turn: [Math.PI / 2 - 0.12, 0, 0], wash: 0.8 }),
   part(ball(0.15, 10), color, { at: [0.34, y - 0.03, r * 0.84], scale: [1.1, 0.95, 0.8] }),
@@ -100,6 +131,7 @@ export const sheepFigure = (color: string) =>
     body: weld([
       fleece(0.72, 0.68, 0.68, 0.17, true).translate(0, 0.9, 0),
       part(ball(0.52, 20), SKIN, { at: [0, 1, 0.23], scale: [1.06, 0.92, 0.92], wash: 0.35 }),
+      ...swirls(0.765, 0.725, 0.725).map((g) => g.translate(0, 0.9, 0)),
       wool(0.2, 0, 1.56, 0.3),
       wool(0.16, 0.2, 1.5, 0.34),
       wool(0.16, -0.2, 1.51, 0.33),

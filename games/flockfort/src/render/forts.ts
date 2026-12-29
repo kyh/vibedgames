@@ -4,11 +4,12 @@ import { BRACE_RADIUS, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
 import type { Piece, World } from "../sim/world.ts";
 import type { Mist } from "./mist.ts";
-import { painted } from "./paint.ts";
-import { TOYS, boulder, stone } from "./toys.ts";
+import { walled } from "./paint.ts";
+import { TOYS, boulder, bunting, stone } from "./toys.ts";
 
 const ROOM = 440;
 const BARS = 3;
+const LINES = 160;
 
 interface Look {
   bornAt: number;
@@ -24,6 +25,9 @@ export const stampPieces = () => new Map(PIECE_KINDS.map((kind) => [kind, TOYS[k
 
 const WORN = new Set<PieceKind>(["bale", "timber", "cobble", "barn"]);
 const KINS = new Set<PieceKind>(["bale", "timber", "cobble"]);
+
+const STRUNG = new Set<PieceKind>(["bale", "timber", "cobble", "hollow"]);
+const HEIGHTS = [0.84, 0.7, 0.92, 0.77];
 
 const TOPS: Record<PieceKind, number> = {
   bale: 1.5,
@@ -85,6 +89,7 @@ export class Forts {
   private readonly bars: THREE.InstancedMesh;
   private readonly parts = new THREE.InstancedBufferAttribute(new Float32Array(BARS), 1);
   private readonly stones: THREE.InstancedMesh;
+  private readonly lines: THREE.InstancedMesh;
   readonly rocks: THREE.InstancedMesh;
   private readonly m = new THREE.Matrix4();
   private readonly at = new THREE.Vector3();
@@ -94,7 +99,7 @@ export class Forts {
   private readonly tint = new THREE.Color();
 
   constructor(stamps: Stamps) {
-    const paint = painted({ whole: true });
+    const paint = walled();
     const cuts = new Map<string, THREE.BufferGeometry>();
 
     for (const [kind, stamp] of stamps) {
@@ -140,7 +145,11 @@ export class Forts {
     this.rocks.castShadow = true;
     this.rocks.frustumCulled = false;
     this.rocks.count = 0;
-    this.group.add(this.bars, this.stones, this.rocks);
+    this.lines = new THREE.InstancedMesh(bunting(), paint, LINES);
+    this.lines.castShadow = true;
+    this.lines.frustumCulled = false;
+    this.lines.count = 0;
+    this.group.add(this.bars, this.stones, this.rocks, this.lines);
   }
 
   /** Brace domes standing now, set by the effects. */
@@ -242,6 +251,7 @@ export class Forts {
     }
 
     this.barsOver(hurt, camera);
+    this.stringUp(world, now);
     this.placeStones(world, mist);
 
     for (const id of this.looks.keys()) {
@@ -250,6 +260,40 @@ export class Forts {
         this.known.delete(id);
       }
     }
+  }
+
+  private stringUp(world: World, now: number) {
+    const corner = new Map<number, Piece>();
+
+    for (const p of world.pieces.values()) {
+      if (STRUNG.has(p.kind) && this.known.has(p.id)) {
+        corner.set(p.x * 1000 + p.y, p);
+      }
+    }
+
+    let n = 0;
+
+    for (const p of corner.values()) {
+      const next = [0, 1, -1]
+        .map((d) => corner.get((p.x + 3) * 1000 + p.y + d))
+        .find((q) => q !== undefined);
+
+      const ready = next ? Math.min(this.ageOf(p, now), this.ageOf(next, now)) - 0.4 : -1;
+
+      if (next && ready > 0 && n < LINES && (p.x + p.y * 3) % 5 < 4) {
+        this.at.set(p.x + 2.5, 0, p.y + 1 + (next.y - p.y) / 2);
+        this.size.set(1, Math.min(1, ready * 4), 1);
+        this.lines.setMatrixAt(n, this.m.compose(this.at, this.turn.identity(), this.size));
+        n += 1;
+      }
+    }
+
+    this.lines.count = n;
+    this.lines.instanceMatrix.needsUpdate = true;
+  }
+
+  private ageOf(p: Piece, now: number) {
+    return now - (this.looks.get(p.id)?.bornAt ?? now);
   }
 
   private guarded(x: number, z: number, now: number) {
@@ -276,7 +320,8 @@ export class Forts {
       Math.cos(now * 47) * jolt * 0.09 + (1 - part) * 0.05 * (p.id % 2 ? 1 : -1),
     );
     this.turn.setFromEuler(this.tilt);
-    this.size.set(pop, pop * rise * (0.95 + part * 0.05), pop);
+    const high = STRUNG.has(p.kind) ? (HEIGHTS[(p.id * 3 + p.y) % 4] ?? 0.8) : 0.92;
+    this.size.set(pop, pop * rise * high * (0.95 + part * 0.05), pop);
     this.m.compose(this.at, this.turn, this.size);
     mesh.setMatrixAt(n, this.m);
     const flash = (1 + jolt * 0.55) * (0.8 + part * 0.2);
