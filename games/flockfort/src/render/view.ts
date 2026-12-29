@@ -1,7 +1,7 @@
 import type { Cue, Pose } from "../net/wire.ts";
 import { GRID, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
-import { MID } from "../sim/map.ts";
+import { MID, at } from "../sim/map.ts";
 import { STAGE } from "../sim/vignette.ts";
 import { eyesOf, sees } from "../sim/sight.ts";
 import { isPup } from "../sim/world.ts";
@@ -9,43 +9,41 @@ import type { Unit, World } from "../sim/world.ts";
 import type { Hud } from "../ui/hud.ts";
 import { Actor } from "./actors.ts";
 import { Forts } from "./forts.ts";
+import type { Stamps } from "./forts.ts";
 import { Fx } from "./fx.ts";
 import { Ghost } from "./ghost.ts";
 import { Ground } from "./ground.ts";
-import { Mist, setNightfall } from "./mist.ts";
+import { Mist } from "./mist.ts";
+import { setNightfall, world as painted } from "./paint.ts";
 import type { Behind } from "./ground.ts";
-import type { Models, Stamp } from "./models.ts";
 import { PAINT, coat } from "./palette.ts";
 import type { Stage } from "./stage.ts";
 
 const DISTANCE = 31;
 
 const CHIPS: Record<PieceKind, string[]> = {
-  bale: ["#f3c653", "#d99e35", "#fff0cf"],
-  barn: ["#fff0cf", "#e5593f", "#f6b93b"],
-  chime: ["#e5593f", "#f6b93b", "#9fb0bd"],
-  clover: ["#46a866", "#6cc677", "#9c6238"],
-  cobble: ["#9fb0bd", "#b9c7d0", "#f6b93b"],
-  hollow: ["#f3c653", "#d99e35", "#fff0cf"],
-  honey: ["#f6b93b", "#ffd45e", "#9c6238"],
-  lantern: ["#ffe48a", "#3aa79b", "#9c6238"],
-  post: ["#c98a50", "#fff0cf", "#e5593f"],
-  timber: ["#d79c60", "#3aa79b", "#c98a50"],
+  bale: [PAINT.hay, PAINT.hayLight, PAINT.hayDark],
+  barn: [PAINT.cream, PAINT.red, PAINT.redLight, PAINT.wood],
+  chime: [PAINT.wood, PAINT.gold, PAINT.stone],
+  clover: [PAINT.leaf, PAINT.moss, PAINT.woodDark],
+  cobble: [PAINT.stone, PAINT.stoneLight, PAINT.stoneDark],
+  hollow: [PAINT.hay, PAINT.hayLight, PAINT.hayDark],
+  honey: [PAINT.gold, PAINT.hayLight, PAINT.wood],
+  lantern: [PAINT.red, PAINT.hayLight, PAINT.woodDark],
+  post: [PAINT.wood, PAINT.woodLight, PAINT.rope],
+  timber: [PAINT.wood, PAINT.woodLight, PAINT.woodDark],
 };
 
 const PIECES_BY_NAME = new Map<string, PieceKind>(PIECE_KINDS.map((kind) => [kind, kind]));
-
-const WOOL = ["#fffaf0", "#fff0dc", "#f2e2c8"];
 
 /** Everything on screen that isn't the interface: takes a world and poses, draws them. */
 export class View {
   readonly stage: Stage;
   readonly fx = new Fx();
-  private readonly ground: Ground;
+  private readonly ground = new Ground();
   private readonly forts: Forts;
   private readonly ghosts: Ghost;
   private readonly mist = new Mist();
-  private readonly models: Models;
   private readonly hud: Hud;
   private readonly actors = new Map<string, Actor>();
   private readonly last = new Map<string, Pose>();
@@ -60,18 +58,10 @@ export class View {
   private focus = { x: MID, y: MID };
   private readonly onLanded: (x: number, y: number) => void;
 
-  constructor(
-    stage: Stage,
-    models: Models,
-    stamps: Map<PieceKind, Stamp>,
-    hud: Hud,
-    onLanded: (x: number, y: number) => void,
-  ) {
+  constructor(stage: Stage, stamps: Stamps, hud: Hud, onLanded: (x: number, y: number) => void) {
     this.onLanded = onLanded;
     this.stage = stage;
-    this.models = models;
     this.hud = hud;
-    this.ground = new Ground(models);
     this.forts = new Forts(stamps);
     this.ghosts = new Ghost(stamps);
     stage.scene.add(this.ground.group, this.forts.group, this.ghosts.group, this.fx.group);
@@ -156,7 +146,7 @@ export class View {
       this.wake = null;
       this.snap = true;
       this.fx.ring(this.focus.x, this.focus.y, now, 2.6, "#fff8d8", 0.6);
-      this.fx.dust(this.focus.x, this.focus.y, now, 14);
+      this.fx.thump(this.focus.x, this.focus.y, now, 1.2);
     }
 
     const x = Math.min(GRID - 6, Math.max(6, this.focus.x));
@@ -184,7 +174,7 @@ export class View {
 
       if (pose) {
         const shown = shows(unit);
-        this.drawUnit(unit, pose, me, shown, now, dt);
+        this.drawUnit(world, unit, pose, me, shown, now, dt);
 
         if (shown) {
           behind.push({ wide: unit.team === "wolf" ? 0.8 : 0.45, x: pose.x, y: pose.y });
@@ -200,7 +190,14 @@ export class View {
       }
     }
 
-    this.ground.sway(world, this.stage.camera.position, behind, now, dt);
+    const view = {
+      eye: this.stage.camera.position,
+      look: this.stage.aim,
+      reach: world === this.dayOnly ? 46 : 27,
+    };
+
+    painted.uClock.value = now % 1000;
+    this.ground.sway(world, view, behind, now, dt);
     this.lamps(world, poses, me);
     this.forts.domes = this.fx.shields;
 
@@ -214,15 +211,7 @@ export class View {
 
     this.forts.update(world, this.mist, now, this.stage.camera, team === "wolf");
     this.fx.update(now, dt, this.forts.rocks, (f) => {
-      this.fx.burst(f.x, 0.6, f.y, now, {
-        colors: ["#7d8f9f", "#c9d5dd", "#e6cf8f"],
-        count: 36,
-        size: 0.42,
-        speed: 7,
-        up: 8,
-      });
-      this.fx.scar(f.x, f.y, now, 2.6);
-      this.fx.ring(f.x, f.y, now, 4.4, "#fff3d2", 0.5);
+      this.fx.crater(f.x, f.y, now);
       this.stage.kick(Math.max(0, 0.7 - Math.hypot(f.x - this.focus.x, f.y - this.focus.y) / 30));
       this.onLanded(f.x, f.y);
     });
@@ -272,14 +261,29 @@ export class View {
     }
 
     old?.dispose();
-    const actor = new Actor(unit, this.models, own, foe);
+    const actor = new Actor(unit, own, foe);
     this.actors.set(unit.id, actor);
     this.stage.scene.add(actor.root);
 
     return actor;
   }
 
+  private static hunted(world: World, pose: Pose) {
+    return [...world.units.values()].some(
+      (u) => u.team === "wolf" && Math.hypot(u.x - pose.x, u.y - pose.y) < 6.5,
+    );
+  }
+
+  private static pressed(world: World, pose: Pose) {
+    const x = Math.floor(pose.x);
+    const y = Math.floor(pose.y);
+    const shut = (cx: number, cy: number) => (world.tiles[at(cx, cy)] ?? 0) > 0;
+
+    return (shut(x - 1, y) && shut(x + 1, y)) || (shut(x, y - 1) && shut(x, y + 1));
+  }
+
   private drawUnit(
+    world: World,
     unit: Unit,
     pose: Pose,
     me: Unit | null,
@@ -304,15 +308,20 @@ export class View {
       actor.lunge(now);
     }
 
-    if (pose.a > 0 && last.a === 0) {
-      this.fx.dust(pose.x, pose.y, now, 8);
-    } else if (pose.a === 0 && last.a > 0) {
-      this.fx.dust(pose.x, pose.y, now, 8);
+    if (pose.a > 0 !== last.a > 0) {
+      this.fx.thump(pose.x, pose.y, now, unit.team === "wolf" ? 0.9 : 0.6);
     } else if (pace > 4 && pose.a === 0 && !unit.puff && Math.random() < dt * 5) {
-      this.fx.dust(pose.x, pose.y, now, 1);
+      this.fx.scuff(pose.x, pose.y, now);
     }
 
-    actor.pose(unit, pose, pace, now, dt, unit.cloakUntil > now);
+    actor.pose(unit, pose, {
+      alarm: unit.team === "sheep" && View.hunted(world, pose),
+      dt,
+      faint: unit.cloakUntil > now,
+      now,
+      pace,
+      tight: unit.team === "sheep" && View.pressed(world, pose),
+    });
   }
 
   land(me: Unit, now: number) {
@@ -352,7 +361,8 @@ export class View {
     switch (cue.type) {
       case "build": {
         if (there && kind) {
-          this.fx.dust(cue.x, cue.y, now, 3 + PIECES[kind].size * 2);
+          this.fx.raise(cue.x, cue.y, now, PIECES[kind].size);
+          this.actors.get(cue.by)?.strain(now);
         }
 
         break;
@@ -360,12 +370,7 @@ export class View {
 
       case "hit": {
         if (there && kind) {
-          this.fx.burst(cue.x, 1, cue.y, now, {
-            colors: CHIPS[kind],
-            count: 5,
-            size: 0.13,
-            speed: 3,
-          });
+          this.fx.gnaw(cue.x, 1, cue.y, now, CHIPS[kind]);
         }
 
         break;
@@ -373,12 +378,7 @@ export class View {
 
       case "chop": {
         if (there) {
-          this.fx.burst(cue.x, 1.4, cue.y, now, {
-            colors: ["#5fae3a", "#7cc64a", "#8b5a3c"],
-            count: cue.n > 0 ? 30 : 9,
-            size: cue.n > 0 ? 0.26 : 0.16,
-            speed: cue.n > 0 ? 4.5 : 3,
-          });
+          this.fx.rustle(cue.x, cue.y, now, cue.n > 0);
         }
 
         break;
@@ -387,14 +387,7 @@ export class View {
       case "drop":
       case "smash": {
         if (there && kind) {
-          const { size } = PIECES[kind];
-          this.fx.burst(cue.x, 0.8, cue.y, now, {
-            colors: CHIPS[kind],
-            count: 9 + size * 6,
-            size: 0.16 + size * 0.05,
-            speed: 3 + size,
-            up: 6,
-          });
+          this.fx.smash(cue.x, cue.y, now, CHIPS[kind], PIECES[kind].size);
         }
 
         if (cue.by === me && cue.n > 0) {
@@ -417,18 +410,9 @@ export class View {
 
     switch (cue.type) {
       case "catch": {
-        this.fx.burst(cue.x, 1, cue.y, now, {
-          colors: WOOL,
-          count: 34,
-          life: 1,
-          pull: 5,
-          size: 0.26,
-          speed: 5,
-          up: 5,
-        });
-        this.fx.ring(cue.x, cue.y, now, 3, "#ff6b5e", 0.45);
-
         if (there) {
+          this.fx.shear(cue.x, cue.y, now);
+          this.fx.ring(cue.x, cue.y, now, 3, "#ff6b5e", 0.45);
           this.fx.word("Caught!", cue.x, 2.4, cue.y, now, "#ff8d7d", 1.2);
         }
 
@@ -440,16 +424,7 @@ export class View {
       }
 
       case "rescue": {
-        const color = coat(unit?.skin ?? 0);
-        this.fx.burst(cue.x, 1, cue.y, now, {
-          colors: [color, "#fffaf0", PAINT.gold],
-          count: 30,
-          life: 0.9,
-          size: 0.2,
-          speed: 5,
-          up: 7,
-        });
-        this.fx.ring(cue.x, cue.y, now, 3.4, "#fff8d8", 0.55);
+        this.fx.free(cue.x, cue.y, now, coat(unit?.skin ?? 0));
         this.fx.word("Free!", cue.x, 2.4, cue.y, now, "#a8f5b4", 1.2);
         this.actors.get(cue.by)?.cheer(now + 1.2);
         break;
@@ -462,6 +437,7 @@ export class View {
 
       case "miss": {
         if (there) {
+          this.fx.whiff(cue.x, cue.y, now);
           this.fx.word("Miss!", cue.x, 2.4, cue.y, now, "#cfe9ff", 1);
         }
 
@@ -486,7 +462,7 @@ export class View {
 
       case "howl": {
         for (const d of [0, 0.15, 0.3]) {
-          this.fx.ring(cue.x, cue.y, now + d, 9, "#b78cd0", 0.9);
+          this.fx.ring(cue.x, cue.y, now, 9, "#c9a0ff", 0.9, d);
         }
 
         break;
@@ -509,13 +485,7 @@ export class View {
 
       case "buy": {
         if (unit && this.mist.sees(unit.x, unit.y) && !isPup(unit)) {
-          this.fx.burst(unit.x, 2, unit.y, now, {
-            colors: ["#ffd45e", "#b78cd0"],
-            count: 12,
-            size: 0.12,
-            speed: 2.4,
-            up: 4,
-          });
+          this.fx.twinkle(unit.x, unit.y, now);
         }
 
         break;

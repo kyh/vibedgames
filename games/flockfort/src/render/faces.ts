@@ -1,0 +1,340 @@
+import * as THREE from "three";
+
+import type { Team } from "../sim/world.ts";
+import { PAINT as P } from "./palette.ts";
+
+export const MOODS = ["calm", "blink", "glad", "scared", "sad", "push"] as const;
+
+export type Mood = (typeof MOODS)[number];
+
+const WIDE = 384;
+const TALL = 288;
+const COLS = 4;
+const ROWS = 3;
+
+type Pen = CanvasRenderingContext2D;
+
+interface Eye {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  iris: string;
+  glow: string;
+  look: number;
+  small: boolean;
+}
+
+const oval = (g: Pen, x: number, y: number, w: number, h: number, turn = 0) => {
+  g.beginPath();
+  g.ellipse(x, y, w, h, turn, 0, Math.PI * 2);
+};
+
+const stroke = (g: Pen, wide: number, draw: () => void) => {
+  g.lineWidth = wide;
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  g.strokeStyle = P.ink;
+  g.beginPath();
+  draw();
+  g.stroke();
+};
+
+const openEye = (g: Pen, e: Eye) => {
+  g.save();
+  oval(g, e.x, e.y, e.w, e.h);
+  g.fillStyle = "#fffdf6";
+  g.fill();
+  g.clip();
+  const r = e.small ? 0.5 : 0.86;
+  oval(g, e.x + e.look, e.y + e.h * (e.small ? 0 : 0.06), e.w * r, e.h * r);
+  g.fillStyle = P.ink;
+  g.fill();
+  g.clip();
+  oval(g, e.x + e.look, e.y + e.h * 0.62, e.w * 0.72, e.h * 0.5);
+  g.fillStyle = e.iris;
+  g.fill();
+  oval(g, e.x + e.look, e.y + e.h * 0.78, e.w * 0.46, e.h * 0.28);
+  g.fillStyle = e.glow;
+  g.fill();
+  g.restore();
+  g.fillStyle = "#ffffff";
+  oval(g, e.x + e.look - e.w * 0.24, e.y - e.h * 0.34, e.w * 0.3, e.h * 0.25, -0.3);
+  g.fill();
+  oval(g, e.x + e.look + e.w * 0.3, e.y + e.h * 0.24, e.w * 0.14, e.h * 0.11);
+  g.fill();
+  oval(g, e.x, e.y, e.w, e.h);
+  g.lineWidth = 6;
+  g.strokeStyle = P.ink;
+  g.stroke();
+};
+
+const lash = (g: Pen, e: Eye, side: number) => {
+  stroke(g, 13, () => {
+    g.ellipse(e.x, e.y, e.w, e.h, 0, Math.PI * 1.12, Math.PI * 1.88);
+  });
+  stroke(g, 9, () => {
+    g.moveTo(e.x + side * e.w * 0.86, e.y - e.h * 0.52);
+    g.lineTo(e.x + side * e.w * 1.32, e.y - e.h * 0.74);
+  });
+};
+
+const shutEye = (g: Pen, e: Eye, up: boolean) => {
+  stroke(g, 13, () => {
+    if (up) {
+      g.ellipse(e.x, e.y + e.h * 0.3, e.w * 1.02, e.h * 0.62, 0, Math.PI * 1.08, Math.PI * 1.92);
+    } else {
+      g.ellipse(e.x, e.y - e.h * 0.12, e.w * 1.02, e.h * 0.44, 0, Math.PI * 0.08, Math.PI * 0.92);
+    }
+  });
+};
+
+const squint = (g: Pen, e: Eye, side: number) => {
+  stroke(g, 13, () => {
+    g.moveTo(e.x + side * e.w * 0.9, e.y - e.h * 0.42);
+    g.lineTo(e.x - side * e.w * 0.6, e.y + e.h * 0.08);
+    g.lineTo(e.x + side * e.w * 0.9, e.y + e.h * 0.5);
+  });
+};
+
+const blush = (g: Pen, x: number, y: number, color: string) => {
+  g.fillStyle = color;
+  oval(g, x, y, 31, 19);
+  g.fill();
+};
+
+const sheepMouth = (g: Pen, mood: Mood) => {
+  const x = WIDE / 2;
+  const y = 214;
+  g.fillStyle = "#d9718a";
+  g.beginPath();
+  g.moveTo(x - 17, y - 17);
+  g.quadraticCurveTo(x, y - 26, x + 17, y - 17);
+  g.quadraticCurveTo(x + 9, y + 1, x, y + 3);
+  g.quadraticCurveTo(x - 9, y + 1, x - 17, y - 17);
+  g.fill();
+
+  if (mood === "glad" || mood === "scared") {
+    const tall = mood === "glad" ? 34 : 26;
+    const wide = mood === "glad" ? 27 : 17;
+    g.fillStyle = "#7d2f4f";
+    g.beginPath();
+
+    if (mood === "glad") {
+      g.moveTo(x - wide, y + 14);
+      g.quadraticCurveTo(x, y + 20, x + wide, y + 14);
+      g.quadraticCurveTo(x + wide * 0.8, y + 14 + tall, x, y + 16 + tall);
+      g.quadraticCurveTo(x - wide * 0.8, y + 14 + tall, x - wide, y + 14);
+    } else {
+      g.ellipse(x, y + 26, wide, tall * 0.62, 0, 0, Math.PI * 2);
+    }
+
+    g.closePath();
+    g.fill();
+    g.save();
+    g.clip();
+    g.fillStyle = "#ff9aa8";
+    oval(g, x, y + 22 + tall * 0.7, wide * 0.8, tall * 0.42);
+    g.fill();
+    g.restore();
+    g.lineWidth = 6;
+    g.strokeStyle = P.ink;
+    g.stroke();
+
+    return;
+  }
+
+  if (mood === "sad") {
+    stroke(g, 8, () => {
+      g.moveTo(x - 20, y + 25);
+      g.quadraticCurveTo(x - 10, y + 12, x, y + 19);
+      g.quadraticCurveTo(x + 10, y + 26, x + 20, y + 21);
+    });
+
+    return;
+  }
+
+  stroke(g, 7, () => {
+    g.moveTo(x, y + 2);
+    g.lineTo(x, y + 9);
+    g.moveTo(x - 22, y + 9);
+    g.quadraticCurveTo(x - 11, y + 23, x, y + 9);
+    g.quadraticCurveTo(x + 11, y + 23, x + 22, y + 9);
+  });
+};
+
+const sheepFace = (g: Pen, mood: Mood) => {
+  for (const side of [-1, 1]) {
+    const x = WIDE / 2 + side * 82;
+
+    const e: Eye = {
+      glow: "#d58a72",
+      h: mood === "scared" ? 72 : 64,
+      iris: "#8d4a63",
+      look: side * -5,
+      small: mood === "scared",
+      w: mood === "scared" ? 50 : 43,
+      x,
+      y: 128,
+    };
+
+    blush(g, x + side * 40, 208, mood === "sad" ? "#f7a5a0" : "#ffab9f");
+
+    if (mood === "blink") {
+      shutEye(g, e, false);
+    } else if (mood === "glad") {
+      shutEye(g, e, true);
+    } else if (mood === "push") {
+      squint(g, e, side);
+    } else {
+      openEye(g, e);
+      lash(g, e, side);
+    }
+
+    if (mood === "sad") {
+      g.fillStyle = "#8fdcf4";
+      oval(g, x + side * 22, 190, 13, 19);
+      g.fill();
+      g.fillStyle = "#ffffff";
+      oval(g, x + side * 18, 185, 4, 7);
+      g.fill();
+    }
+
+    if (mood === "scared" || mood === "sad") {
+      stroke(g, 11, () => {
+        g.moveTo(x - side * 24, 34);
+        g.quadraticCurveTo(x + side * 6, 38, x + side * 30, 54);
+      });
+    } else {
+      stroke(g, 10, () => {
+        g.moveTo(x - side * 14, 44);
+        g.quadraticCurveTo(x + side * 6, 32, x + side * 24, 42);
+      });
+    }
+  }
+
+  sheepMouth(g, mood);
+};
+
+const wolfFace = (g: Pen, mood: Mood) => {
+  for (const side of [-1, 1]) {
+    const x = WIDE / 2 + side * 88;
+
+    const e: Eye = {
+      glow: "#ffe27a",
+      h: 76,
+      iris: "#e88b2e",
+      look: side * -8,
+      small: mood === "scared",
+      w: 55,
+      x,
+      y: 152,
+    };
+
+    if (mood === "blink") {
+      shutEye(g, e, false);
+    } else if (mood === "glad") {
+      shutEye(g, e, true);
+    } else if (mood === "push") {
+      squint(g, e, side);
+    } else {
+      openEye(g, e);
+      g.save();
+      oval(g, e.x, e.y, e.w + 4, e.h + 4);
+      g.clip();
+      g.fillStyle = "#7d5bb0";
+      g.beginPath();
+      g.moveTo(x - 80, 60);
+      g.lineTo(x + 80, 60);
+      g.lineTo(x + side * 70, 84);
+      g.lineTo(x - side * 70, 112);
+      g.closePath();
+      g.fill();
+      g.lineWidth = 11;
+      g.strokeStyle = P.ink;
+      g.beginPath();
+      g.moveTo(x + side * 70, 84);
+      g.lineTo(x - side * 70, 112);
+      g.stroke();
+      g.restore();
+    }
+
+    stroke(g, 19, () => {
+      g.moveTo(x - side * 34, mood === "sad" ? 34 : 54);
+      g.quadraticCurveTo(x + side * 4, 26, x + side * 38, mood === "sad" ? 54 : 34);
+    });
+  }
+};
+
+const atlas = () => {
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDE * COLS;
+  canvas.height = TALL * ROWS;
+  const g = canvas.getContext("2d");
+
+  if (g) {
+    for (const [i, mood] of [...MOODS, ...MOODS].entries()) {
+      g.save();
+      g.translate((i % COLS) * WIDE, Math.floor(i / COLS) * TALL);
+
+      if (i < MOODS.length) {
+        sheepFace(g, mood);
+      } else {
+        wolfFace(g, mood);
+      }
+
+      g.restore();
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+
+  return texture;
+};
+
+export const faceMap = atlas();
+
+const mask = (team: Team, mood: Mood) => {
+  const wolf = team === "wolf";
+  const across = wolf ? 0.92 : 0.98;
+  const down = wolf ? 0.62 : 0.72;
+
+  const g = new THREE.SphereGeometry(
+    1,
+    20,
+    14,
+    Math.PI / 2 - across,
+    across * 2,
+    Math.PI / 2 - down,
+    down * 2,
+  );
+
+  const uv = g.getAttribute("uv");
+  const cell = MOODS.indexOf(mood) + (wolf ? MOODS.length : 0);
+  const col = cell % COLS;
+  const row = Math.floor(cell / COLS);
+
+  for (let i = 0; i < uv.count; i += 1) {
+    uv.setXY(i, (col + uv.getX(i)) / COLS, 1 - (row + 1 - uv.getY(i)) / ROWS);
+  }
+
+  return g;
+};
+
+const masks = new Map<string, THREE.BufferGeometry>();
+
+export const faceFor = (team: Team, mood: Mood) => {
+  const key = `${team}-${mood}`;
+  const known = masks.get(key);
+
+  if (known) {
+    return known;
+  }
+
+  const made = mask(team, mood);
+  masks.set(key, made);
+
+  return made;
+};

@@ -1,0 +1,253 @@
+import * as THREE from "three";
+
+import { ATMOSPHERE, world } from "./paint.ts";
+
+const ROOM = 360;
+
+const KINDS = {
+  claw: 2,
+  dent: 8,
+  heart: 5,
+  leaf: 3,
+  puff: 0,
+  ring: 7,
+  spark: 4,
+  star: 1,
+  streak: 6,
+} as const;
+
+export type StrokeKind = keyof typeof KINDS;
+
+export interface Stroke {
+  kind: StrokeKind;
+  x: number;
+  y: number;
+  z: number;
+  size: number;
+  life: number;
+  tint: string;
+  /** The colour of its shaded side. */
+  shade: string;
+  vx?: number;
+  vy?: number;
+  vz?: number;
+  /** Speed lost each second, as a share. */
+  drag?: number;
+  /** Gravity. */
+  pull?: number;
+  /** How many times its first size it reaches. */
+  grow?: number;
+  turn?: number;
+  /** Turns a second. */
+  spin?: number;
+  wait?: number;
+}
+
+const VERT = `
+attribute vec3 aAt;
+attribute vec4 aLook;
+attribute vec4 aTint;
+attribute vec3 aShade;
+varying vec2 vP;
+varying vec3 vWorld;
+varying vec3 vTint;
+varying vec3 vShade;
+varying float vAge;
+varying float vSeed;
+varying float vSize;
+flat varying int vKind;
+void main() {
+  vP = position.xy * 2.0;
+  vAge = aLook.w;
+  vTint = aTint.rgb;
+  vShade = aShade;
+  vSeed = aTint.a;
+  vSize = aLook.y;
+  vKind = int(aLook.x + 0.5);
+  float c = cos(aLook.z);
+  float s = sin(aLook.z);
+  vec2 way = mat2(c, s, -s, c) * vP * aLook.y;
+  vWorld = aAt;
+  if (vKind >= 7) {
+    vWorld += vec3(way.x, 0.0, -way.y);
+    gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+  } else {
+    vec4 at = viewMatrix * vec4(aAt, 1.0);
+    at.xy += way;
+    at.xyz *= 1.0 - min(0.12, aLook.y * 0.8 / max(1.0, -at.z));
+    gl_Position = projectionMatrix * at;
+  }
+}`;
+
+const FRAG = `
+varying vec2 vP;
+varying vec3 vWorld;
+varying vec3 vTint;
+varying vec3 vShade;
+varying float vAge;
+varying float vSeed;
+varying float vSize;
+flat varying int vKind;
+${ATMOSPHERE}
+float grainAt(vec2 p) { return texture2D(uGrain, p + vSeed).g; }
+float cloud(vec2 p) {
+  float d = length(p) - 0.46;
+  for (int i = 0; i < 6; i++) {
+    float a = float(i) * 1.047 + vSeed * 6.28;
+    float r = 0.27 + 0.1 * sin(vSeed * 40.0 + float(i) * 2.4);
+    d = min(d, length(p - vec2(cos(a), sin(a)) * 0.46) - r);
+  }
+  return d;
+}
+void main() {
+  vec2 p = vP;
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  float d = 1.0;
+  float lit = 1.0;
+  float late = smoothstep(0.4, 1.0, vAge);
+  if (vKind == 0) {
+    d = cloud(p);
+    lit = step(cloud(p - vec2(-0.15, 0.2)) + (grainAt(p * 0.09) - 0.5) * 0.2, 0.0);
+    d = max(d, late * 1.25 - 0.12 - grainAt(p * 0.12) - r * 0.25);
+  } else if (vKind == 1) {
+    float spike = pow(abs(cos(a * 3.5 + vSeed * 6.0)), 5.0);
+    float edge = (0.34 + spike * (0.42 + 0.2 * sin(a * 3.0 + vSeed * 9.0))) * smoothstep(-0.2, 0.25, vAge);
+    d = r - edge;
+    lit = step(r, edge * 0.62);
+    d = max(d, late * 1.05 * edge - r);
+  } else if (vKind == 2) {
+    for (int i = -1; i <= 1; i++) {
+      float x = p.x - float(i) * 0.4 + p.y * p.y * 0.3 - 0.12;
+      float reach = 0.92 - abs(float(i)) * 0.2;
+      float thick = 0.13 * max(0.0, 1.0 - p.y * p.y / (reach * reach));
+      float drawn = p.y + 1.0 - 2.3 * (1.0 - smoothstep(0.0, 0.3, vAge));
+      float shut = (1.0 - late) * thick;
+      float one = max(abs(x) - shut, 0.25 - drawn);
+      if (one < d) { d = one; lit = step(abs(x), shut * 0.5); }
+    }
+  } else if (vKind == 3) {
+    float wide = 0.44 * (1.0 - p.y * p.y) * (1.0 - 0.3 * p.y);
+    d = abs(p.x) - wide * (1.0 - late * late);
+    lit = step(p.x, 0.03);
+  } else if (vKind == 4) {
+    vec2 q = abs(p);
+    float big = sin(min(1.0, vAge * 1.15) * 3.14159);
+    d = pow(q.x, 0.55) + pow(q.y, 0.55) - 0.96 * big;
+    lit = step(r, 0.3 * big);
+  } else if (vKind == 5) {
+    vec2 q = p * vec2(1.25, 1.3) + vec2(0.0, 0.12);
+    float k = dot(q, q) - 0.62;
+    d = (k * k * k - q.x * q.x * q.y * q.y * q.y) * 2.0;
+    lit = step(length(p - vec2(-0.26, 0.3)), 0.62);
+    d = max(d, late * 1.1 - 0.1 - grainAt(p * 0.1) - 0.2);
+  } else if (vKind == 6) {
+    d = abs(p.x) - 0.13 * (1.0 - abs(p.y)) * (1.0 - late);
+  } else if (vKind == 7) {
+    float rough = grainAt(vec2(a * 0.16, vSeed));
+    float thick = min(0.17, 0.3 / vSize) * (1.0 - vAge) * (0.45 + rough);
+    d = abs(r - 0.8) - thick;
+    d = max(d, late * 1.1 - 0.15 - rough);
+    lit = step(r, 0.8 + thick * 0.2);
+  } else {
+    float edge = 0.72 + (texture2D(uGrain, vec2(cos(a), sin(a)) * 0.09 + vSeed).g - 0.5) * 0.6;
+    d = r - edge * (1.0 - smoothstep(0.8, 1.0, vAge));
+    lit = step(edge * 0.66, r + p.y * 0.16);
+  }
+  float cover = 1.0 - smoothstep(-0.5, 0.5, d / max(0.0001, fwidth(d)));
+  if (cover < 0.25) discard;
+  gl_FragColor = vec4(atmosphere(mix(vShade, vTint, lit), vWorld.xz, vWorld.xz), cover);
+  #include <colorspace_fragment>
+}`;
+
+interface Live extends Stroke {
+  born: number;
+  seed: number;
+}
+
+/** Painted marks that live for a moment: smoke puffs, stars, claw marks, leaves, hearts, rings. */
+export class Strokes {
+  readonly mesh: THREE.Mesh;
+  private live: Live[] = [];
+  private readonly sheet = new THREE.InstancedBufferGeometry();
+  private readonly at = new Float32Array(ROOM * 3);
+  private readonly look = new Float32Array(ROOM * 4);
+  private readonly tint = new Float32Array(ROOM * 4);
+  private readonly shade = new Float32Array(ROOM * 3);
+  private readonly c = new THREE.Color();
+
+  constructor() {
+    const quad = new THREE.PlaneGeometry(1, 1);
+    this.sheet.index = quad.index;
+    this.sheet.setAttribute("position", quad.getAttribute("position"));
+    this.sheet.setAttribute("aAt", new THREE.InstancedBufferAttribute(this.at, 3));
+    this.sheet.setAttribute("aLook", new THREE.InstancedBufferAttribute(this.look, 4));
+    this.sheet.setAttribute("aTint", new THREE.InstancedBufferAttribute(this.tint, 4));
+    this.sheet.setAttribute("aShade", new THREE.InstancedBufferAttribute(this.shade, 3));
+    this.sheet.instanceCount = 0;
+    this.mesh = new THREE.Mesh(
+      this.sheet,
+      new THREE.ShaderMaterial({
+        alphaToCoverage: true,
+        fragmentShader: FRAG,
+        side: THREE.DoubleSide,
+        uniforms: world,
+        vertexShader: VERT,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+  }
+
+  clear() {
+    this.live = [];
+  }
+
+  add(stroke: Stroke, now: number) {
+    if (this.live.length < ROOM) {
+      this.live.push({ ...stroke, born: now + (stroke.wait ?? 0), seed: Math.random() });
+    }
+  }
+
+  update(now: number, dt: number) {
+    this.live = this.live.filter((s) => now - s.born < s.life && s.born - now < 3);
+    let n = 0;
+
+    for (const s of this.live) {
+      const age = (now - s.born) / s.life;
+
+      if (age >= 0) {
+        Strokes.step(s, dt);
+        this.write(n, s, age);
+        n += 1;
+      }
+    }
+
+    this.sheet.instanceCount = n;
+    this.mesh.visible = n > 0;
+
+    for (const name of ["aAt", "aLook", "aTint", "aShade"]) {
+      this.sheet.getAttribute(name).needsUpdate = true;
+    }
+  }
+
+  private static step(s: Live, dt: number) {
+    const slow = Math.exp(-(s.drag ?? 0) * dt);
+    s.vx = (s.vx ?? 0) * slow;
+    s.vz = (s.vz ?? 0) * slow;
+    s.vy = (s.vy ?? 0) * slow - (s.pull ?? 0) * dt;
+    s.x += s.vx * dt;
+    s.z += s.vz * dt;
+    s.y = Math.max(0.06, s.y + s.vy * dt);
+    s.turn = (s.turn ?? 0) + (s.spin ?? 0) * Math.PI * 2 * dt;
+  }
+
+  private write(n: number, s: Live, age: number) {
+    const grown = 1 + ((s.grow ?? 1) - 1) * (1 - (1 - age) ** 3);
+    this.at.set([s.x, s.y, s.z], n * 3);
+    this.look.set([KINDS[s.kind], s.size * grown, s.turn ?? 0, age], n * 4);
+    this.c.set(s.tint);
+    this.tint.set([this.c.r, this.c.g, this.c.b, s.seed], n * 4);
+    this.c.set(s.shade);
+    this.shade.set([this.c.r, this.c.g, this.c.b], n * 3);
+  }
+}

@@ -1,22 +1,19 @@
 import * as THREE from "three";
 
-const PITCH = THREE.MathUtils.degToRad(55);
+import { inkWidth } from "./paint.ts";
 
-const DAYLIGHT = { ground: "#a8c97f", sky: "#fff6e2", sun: "#fff0cd" };
-const NIGHTLIGHT = { ground: "#4f5f96", sky: "#9db4f0", sun: "#b9c8ff" };
+const PITCH = THREE.MathUtils.degToRad(50);
 
 /** Renderer, camera and the light of day and night. */
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(32, 1, 4, 130);
-  private readonly sun = new THREE.DirectionalLight(DAYLIGHT.sun, 2.5);
-  private readonly hemi = new THREE.HemisphereLight(DAYLIGHT.sky, DAYLIGHT.ground, 1.9);
+  private readonly sun = new THREE.DirectionalLight("#ffffff", Math.PI);
   private readonly look = new THREE.Vector3(32, 0, 32);
   private readonly hit = new THREE.Vector3();
   private readonly ray = new THREE.Raycaster();
   private readonly floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  private readonly dusk = new THREE.Color();
   private night = 0;
   private shake = 0;
   private width = 1;
@@ -26,16 +23,15 @@ export class Stage {
   constructor(renderer: THREE.WebGLRenderer) {
     this.renderer = renderer;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.NeutralToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMapping = THREE.NoToneMapping;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.scene.background = new THREE.Color("#7fc383");
+    this.scene.background = new THREE.Color("#a9e2dc");
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.04;
-    this.sun.shadow.radius = 4;
+    this.sun.shadow.radius = 2;
     const cam = this.sun.shadow.camera;
     cam.left = -24;
     cam.right = 24;
@@ -43,7 +39,12 @@ export class Stage {
     cam.bottom = -24;
     cam.near = 1;
     cam.far = 80;
-    this.scene.add(this.sun, this.sun.target, this.hemi);
+    this.scene.add(this.sun, this.sun.target);
+  }
+
+  /** Where the camera looks on the ground. */
+  get aim() {
+    return this.look;
   }
 
   get nightfall() {
@@ -56,6 +57,7 @@ export class Stage {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / Math.max(1, height);
+    inkWidth.value = 1 / Math.max(320, Math.min(540, height / 2));
     this.zoom = this.camera.aspect < 1 ? 1.22 : 1;
     this.camera.updateProjectionMatrix();
   }
@@ -66,12 +68,6 @@ export class Stage {
 
   setNight(night: boolean, dt: number) {
     this.night += ((night ? 1 : 0) - this.night) * Math.min(1, dt * 0.8);
-    const k = this.night;
-    this.sun.color.set(DAYLIGHT.sun).lerp(this.dusk.set(NIGHTLIGHT.sun), k);
-    this.sun.intensity = 2.5 - k * 0.5;
-    this.hemi.color.set(DAYLIGHT.sky).lerp(this.dusk.set(NIGHTLIGHT.sky), k);
-    this.hemi.groundColor.set(DAYLIGHT.ground).lerp(this.dusk.set(NIGHTLIGHT.ground), k);
-    this.hemi.intensity = 1.9 - k * 0.3;
   }
 
   /** Follow a spot on the ground. `snap` cuts there, for a new round or a teleport. */
@@ -113,7 +109,7 @@ export class Stage {
   private light(x: number, z: number) {
     const sx = Math.round(x * 4) / 4;
     const sz = Math.round(z * 4) / 4;
-    this.sun.position.set(sx - 14, 30, sz + 10);
+    this.sun.position.set(sx - 14, 25, sz + 16);
     this.sun.target.position.set(sx, 0, sz);
   }
 

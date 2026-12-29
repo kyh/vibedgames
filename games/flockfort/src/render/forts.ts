@@ -4,9 +4,7 @@ import { BRACE_RADIUS, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
 import type { Piece, World } from "../sim/world.ts";
 import type { Mist } from "./mist.ts";
-import { veil } from "./mist.ts";
-import type { Models, Stamp } from "./models.ts";
-import { painted } from "./shapes.ts";
+import { painted } from "./paint.ts";
 import { TOYS, boulder, stone } from "./toys.ts";
 
 const ROOM = 440;
@@ -19,24 +17,10 @@ interface Look {
   kind: PieceKind;
 }
 
-/** How a piece is drawn, wherever it is drawn: in the field, as a ghost, on a card. */
-export const stampsFor = (models: Models) => {
-  const paint = veil(painted(), "none", "#ffffff", true);
-  const made = new Map<PieceKind, Stamp>();
+export type Stamps = Map<PieceKind, THREE.BufferGeometry>;
 
-  for (const kind of PIECE_KINDS) {
-    const { honey } = models.stamps;
-
-    if (kind === "honey" && honey) {
-      veil(honey.material, "none", "#ffffff", true);
-      made.set(kind, honey);
-    } else {
-      made.set(kind, { base: new THREE.Matrix4(), geometry: TOYS[kind](), material: paint });
-    }
-  }
-
-  return made;
-};
+/** Each whole piece's painted geometry: in the field, as a ghost, on a card. */
+export const stampPieces = () => new Map(PIECE_KINDS.map((kind) => [kind, TOYS[kind]()]));
 
 const WORN = new Set<PieceKind>(["bale", "timber", "cobble", "barn"]);
 
@@ -60,7 +44,6 @@ const barColor = (part: number) => {
 export class Forts {
   readonly group = new THREE.Group();
   private readonly meshes = new Map<string, THREE.InstancedMesh>();
-  private readonly stamps = new Map<string, Stamp>();
   private readonly looks = new Map<number, Look>();
   private readonly known = new Set<number>();
   private readonly bars: THREE.InstancedMesh;
@@ -73,17 +56,20 @@ export class Forts {
   private readonly tilt = new THREE.Euler();
   private readonly tint = new THREE.Color();
 
-  constructor(stamps: Map<PieceKind, Stamp>) {
+  constructor(stamps: Stamps) {
+    const paint = painted({ whole: true });
+    const cuts = new Map<string, THREE.BufferGeometry>();
+
     for (const [kind, stamp] of stamps) {
-      this.stamps.set(`${kind}0`, stamp);
+      cuts.set(`${kind}0`, stamp);
 
       for (const wear of WORN.has(kind) ? ([1, 2] as const) : []) {
-        this.stamps.set(`${kind}${wear}`, { ...stamp, geometry: TOYS[kind](wear) });
+        cuts.set(`${kind}${wear}`, TOYS[kind](wear));
       }
     }
 
-    for (const [key, stamp] of this.stamps) {
-      const mesh = new THREE.InstancedMesh(stamp.geometry, stamp.material, ROOM);
+    for (const [key, cut] of cuts) {
+      const mesh = new THREE.InstancedMesh(cut, paint, ROOM);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
@@ -95,13 +81,12 @@ export class Forts {
 
     this.bars = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ depthTest: false, toneMapped: false, transparent: true }),
+      new THREE.MeshBasicMaterial({ depthTest: false, transparent: true }),
       BARS * 2,
     );
     this.bars.renderOrder = 5;
     this.bars.frustumCulled = false;
     this.bars.setColorAt(0, this.tint);
-    const paint = veil(painted());
     this.stones = new THREE.InstancedMesh(stone(), paint, 40);
     this.stones.castShadow = true;
     this.stones.frustumCulled = false;
@@ -185,15 +170,14 @@ export class Forts {
       const guise = fooled && p.kind === "hollow" ? "bale" : p.kind;
       const looks = `${guise}${wearOf(guise, part)}`;
       const mesh = this.meshes.get(looks);
-      const stamp = this.stamps.get(looks);
       const n = counts.get(looks) ?? 0;
 
-      if (!mesh || !stamp || n >= ROOM) {
+      if (!mesh || n >= ROOM) {
         continue;
       }
 
       const look = this.lookOf(p, now);
-      this.stamp(mesh, n, p, look, stamp.base, now);
+      this.stamp(mesh, n, p, look, now);
       counts.set(looks, n + 1);
 
       if (part < 0.99 && p.owner !== "" && bars < BARS && mist.sees(p.x, p.y)) {
@@ -234,14 +218,7 @@ export class Forts {
     return inside ? 0.75 + Math.sin(now * 7) * 0.25 : 0;
   }
 
-  private stamp(
-    mesh: THREE.InstancedMesh,
-    n: number,
-    p: Piece,
-    look: Look,
-    base: THREE.Matrix4,
-    now: number,
-  ) {
+  private stamp(mesh: THREE.InstancedMesh, n: number, p: Piece, look: Look, now: number) {
     const age = Math.max(0, now - look.bornAt);
 
     const pop = age < 0.4 ? 1 + Math.sin((age / 0.4) * Math.PI * 1.5) * 0.24 * (1 - age / 0.4) : 1;
@@ -258,7 +235,7 @@ export class Forts {
     );
     this.turn.setFromEuler(this.tilt);
     this.size.set(pop, pop * rise * (0.95 + part * 0.05), pop);
-    this.m.compose(this.at, this.turn, this.size).multiply(base);
+    this.m.compose(this.at, this.turn, this.size);
     mesh.setMatrixAt(n, this.m);
     const flash = (1 + jolt * 1.4) * (0.8 + part * 0.2);
     const guard = this.guarded(this.at.x, this.at.z, now);

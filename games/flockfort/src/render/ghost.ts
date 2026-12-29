@@ -2,7 +2,8 @@ import * as THREE from "three";
 
 import { PIECES } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
-import type { Stamp } from "./models.ts";
+import type { Stamps } from "./forts.ts";
+import { painted } from "./paint.ts";
 
 const GRID_FRAG = `
 varying vec2 vAt;
@@ -31,7 +32,7 @@ void main() {
 export class Ghost {
   readonly group = new THREE.Group();
   private readonly pieces = new Map<PieceKind, THREE.Mesh>();
-  private readonly skins: THREE.MeshStandardMaterial[] = [];
+  private readonly skin = painted();
   private readonly mat = new THREE.MeshBasicMaterial({
     depthWrite: false,
     opacity: 0.5,
@@ -43,28 +44,14 @@ export class Ghost {
   private readonly hero = new THREE.Vector2();
   private readonly reach = { value: 6 };
 
-  constructor(stamps: Map<PieceKind, Stamp>) {
+  constructor(stamps: Stamps) {
+    this.skin.transparent = true;
+    this.skin.opacity = 0.74;
+
     for (const [kind, stamp] of stamps) {
-      const skin = new THREE.MeshStandardMaterial({
-        opacity: 0.72,
-        roughness: 0.8,
-        transparent: true,
-        vertexColors: true,
-      });
-
-      if (stamp.material instanceof THREE.MeshStandardMaterial) {
-        skin.map = stamp.material.map;
-        skin.vertexColors = stamp.material.vertexColors;
-      }
-
-      this.skins.push(skin);
-      const mesh = new THREE.Mesh(stamp.geometry, skin);
-      mesh.matrixAutoUpdate = false;
-      mesh.matrix.copy(stamp.base);
+      const mesh = new THREE.Mesh(stamp, this.skin);
       mesh.visible = false;
-      const holder = new THREE.Group();
-      holder.add(mesh);
-      this.group.add(holder);
+      this.group.add(mesh);
       this.pieces.set(kind, mesh);
     }
 
@@ -110,13 +97,11 @@ export class Ghost {
 
     for (const [k, mesh] of this.pieces) {
       mesh.visible = k === kind;
-      mesh.parent?.position.set(x, 0.02, y);
+      mesh.position.set(x, 0.02, y);
     }
 
-    for (const skin of this.skins) {
-      skin.color.set(good ? "#ffffff" : "#ff8a7c");
-      skin.emissive.set(good ? "#1c3a1c" : "#5a0d06");
-    }
+    this.skin.color.set(good ? "#ffffff" : "#ff8a7c");
+    this.skin.emissive.set(good ? "#123012" : "#4a0d06");
 
     this.mat.color.set(good ? "#58d67c" : "#f2503f");
     this.foot.position.set(x, 0.05, y);

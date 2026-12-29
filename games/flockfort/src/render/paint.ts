@@ -1,0 +1,256 @@
+import * as THREE from "three";
+
+import { GRID } from "../shared/constants.ts";
+import { seeded } from "../shared/random.ts";
+
+const GRAIN = 256;
+const GLOWS = 12;
+
+const lattice = (rng: () => number, n: number) => Array.from({ length: n * n }, () => rng());
+
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+const noise = (rng: () => number, nx: number, ny: number) => {
+  const n = Math.max(nx, ny);
+  const cells = lattice(rng, n);
+  const cell = (x: number, y: number) => cells[(y % ny) * n + (x % nx)] ?? 0;
+
+  return (u: number, v: number) => {
+    const x = u * nx;
+    const y = v * ny;
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const fx = smooth(x - ix);
+    const fy = smooth(y - iy);
+    const top = cell(ix, iy) * (1 - fx) + cell(ix + 1, iy) * fx;
+    const low = cell(ix, iy + 1) * (1 - fx) + cell(ix + 1, iy + 1) * fx;
+
+    return top * (1 - fy) + low * fy;
+  };
+};
+
+const mix = (layers: ((u: number, v: number) => number)[], u: number, v: number) => {
+  let sum = 0;
+  let weight = 1;
+  let total = 0;
+
+  for (const layer of layers) {
+    sum += layer(u, v) * weight;
+    total += weight;
+    weight *= 0.55;
+  }
+
+  return sum / total;
+};
+
+const grain = () => {
+  const rng = seeded(77);
+  const soft = [noise(rng, 4, 4), noise(rng, 9, 9), noise(rng, 19, 19)];
+  const dabs = [noise(rng, 14, 14), noise(rng, 34, 34)];
+  const blades = [noise(rng, 64, 10), noise(rng, 110, 16)];
+  const tooth = noise(rng, 96, 96);
+  const data = new Uint8Array(GRAIN * GRAIN * 4);
+
+  for (let y = 0; y < GRAIN; y += 1) {
+    for (let x = 0; x < GRAIN; x += 1) {
+      const u = x / GRAIN;
+      const v = y / GRAIN;
+      data.set(
+        [mix(soft, u, v) * 255, mix(dabs, u, v) * 255, mix(blades, u, v) * 255, tooth(u, v) * 255],
+        (y * GRAIN + x) * 4,
+      );
+    }
+  }
+
+  const texture = new THREE.DataTexture(data, GRAIN, GRAIN);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+
+  return texture;
+};
+
+/** What every painted surface shares: the clock, the brush, the fog of war and the night. */
+export const world = {
+  uClock: { value: 0 },
+  uGlow: { value: Array.from({ length: GLOWS }, () => new THREE.Vector3()) },
+  uGrain: { value: grain() },
+  uMist: { value: new THREE.Texture() },
+  uNight: { value: 0 },
+};
+
+/** Night falls over every painted surface, warm round the lights given (x, y, reach). */
+export const setNightfall = (night: number, lights: { x: number; y: number; r: number }[]) => {
+  world.uNight.value = night;
+
+  for (const [i, glow] of world.uGlow.value.entries()) {
+    const light = lights[i];
+    glow.set(light?.x ?? 0, light?.y ?? 0, light?.r ?? 0);
+  }
+};
+
+/** Shared by every painted shader: fog of war, then night. */
+export const ATMOSPHERE = `
+  uniform sampler2D uMist;
+  uniform sampler2D uGrain;
+  uniform float uClock;
+  uniform float uNight;
+  uniform vec3 uGlow[${GLOWS}];
+  vec3 atmosphere(vec3 tone, vec2 at, vec2 foot) {
+    float warm = 0.0;
+    for (int i = 0; i < ${GLOWS}; i++) {
+      vec3 g = uGlow[i];
+      if (g.z > 0.0) warm += smoothstep(g.z, g.z * 0.25, distance(at, g.xy));
+    }
+    warm = min(warm, 1.0);
+    float grey = dot(tone, vec3(0.3, 0.6, 0.1));
+    vec3 moon = mix(tone, vec3(grey), 0.25) * vec3(0.27, 0.34, 0.82) + vec3(0.012, 0.008, 0.05);
+    vec3 lamp = tone * vec3(1.02, 0.84, 0.62);
+    tone = mix(tone, mix(moon, lamp, warm), uNight);
+    vec2 field = foot / ${GRID}.0;
+    vec2 beyond = max(abs(field - 0.5) - 0.5, 0.0) * ${GRID}.0;
+    float ragged = (texture2D(uGrain, foot * 0.11).g - 0.5) * 0.34;
+    float seen = smoothstep(0.4, 0.56, texture2D(uMist, field).r + ragged);
+    seen = mix(seen, 0.55, smoothstep(0.0, 2.0, max(beyond.x, beyond.y)));
+    grey = dot(tone, vec3(0.3, 0.6, 0.1));
+    vec3 lost = mix(tone, vec3(grey), 0.4) * mix(vec3(0.36, 0.5, 0.66), vec3(0.4, 0.42, 0.62), uNight);
+    return mix(lost, tone, seen);
+  }`;
+
+export interface Finish {
+  /** What the colour is multiplied by out of the light. */
+  shade?: string;
+  /** 0 gives a crisp painted edge between light and shade, 1 a soft one. */
+  soft?: number;
+  /** How far brush marks show inside a surface. */
+  brush?: number;
+  /** Take the fog of the tile it stands on, so a tree is all in or all out. */
+  whole?: boolean;
+  /** How far leaves stir in the wind. */
+  wind?: number;
+  /** Shader functions, and the lines that set `diffuseColor`, for a surface that paints itself. */
+  own?: { name: string; helpers: string; paint: string; uniforms: Record<string, THREE.IUniform> };
+}
+
+const f = (n: number) => n.toFixed(4);
+
+/** Paint a lit material flat: two tones, a brushed edge, no shine. */
+export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: Finish = {}) => {
+  const { brush = 0.09, own, shade = "#a9b4dd", soft = 0, whole = false, wind = 0 } = look;
+  const tint = { value: new THREE.Color(shade) };
+
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, world, own?.uniforms, { uShade: tint });
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        varying vec3 vAt;
+        varying vec3 vOwn;
+        varying vec2 vFoot;
+        uniform float uClock;`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        vec3 root = vec3(0.0);
+        #ifdef USE_INSTANCING
+          root = instanceMatrix[3].xyz;
+        #endif
+        vOwn = position + root;
+        ${
+          wind > 0
+            ? `float stir = max(0.0, position.y) * ${f(wind)};
+        transformed.x += sin(uClock * 1.7 + root.x * 0.6 + position.y) * stir;
+        transformed.z += cos(uClock * 1.3 + root.z * 0.7 + position.x) * stir * 0.7;`
+            : ""
+        }`,
+      )
+      .replace(
+        "#include <project_vertex>",
+        `#include <project_vertex>
+        vec4 stood = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          stood = instanceMatrix * stood;
+        #endif
+        vAt = (modelMatrix * stood).xyz;
+        vFoot = ${whole ? "(modelMatrix * vec4(root, 1.0)).xz" : "vAt.xz"};`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        varying vec3 vAt;
+        varying vec3 vOwn;
+        varying vec2 vFoot;
+        uniform vec3 uShade;
+        ${ATMOSPHERE}
+        ${own?.helpers ?? ""}`,
+      )
+      .replace("#include <color_fragment>", `#include <color_fragment>\n${own?.paint ?? ""}`)
+      .replace(
+        "#include <opaque_fragment>",
+        `vec2 skin = vOwn.xz * 0.21 + vOwn.y * vec2(0.13, 0.19);
+        float dab = texture2D(uGrain, skin).g - 0.5;
+        float raw = dot(reflectedLight.directDiffuse, vec3(1.0)) / max(0.001, dot(diffuseColor.rgb, vec3(1.0)));
+        raw += dab * ${f(0.26 * (1 - soft))};
+        float lit = smoothstep(${f(0.2 - soft * 0.22)}, ${f(0.27 + soft * 0.4)}, raw);
+        vec3 tone = diffuseColor.rgb * (1.0 + dab * ${f(brush * 3)});
+        outgoingLight = mix(tone * uShade, tone * (1.0 + 0.05 * smoothstep(0.62, 0.7, raw)), lit) + emissive;
+        outgoingLight = atmosphere(outgoingLight, vAt.xz, vFoot);
+        #include <opaque_fragment>`,
+      );
+  };
+
+  material.customProgramCacheKey = () =>
+    `paint-${brush}-${soft}-${whole}-${wind}-${own?.name ?? ""}`;
+
+  return material;
+};
+
+export const painted = (look: Finish = {}) =>
+  finish(new THREE.MeshLambertMaterial({ vertexColors: true }), look);
+
+/** One ink pixel at 1080 lines, in half screen heights. */
+export const inkWidth = { value: 1 / 540 };
+
+/** The ink line round the cast: the same body again, inside out and a little larger. */
+export const inked = (color: string, wide = 2.4) => {
+  const material = new THREE.ShaderMaterial({
+    fragmentShader: `
+      varying vec3 vAt;
+      uniform vec3 uInk;
+      uniform float uFade;
+      ${ATMOSPHERE}
+      void main() {
+        gl_FragColor = vec4(atmosphere(uInk, vAt.xz, vAt.xz), uFade);
+        #include <colorspace_fragment>
+      }`,
+    side: THREE.BackSide,
+    uniforms: {
+      ...world,
+      uFade: { value: 1 },
+      uInk: { value: new THREE.Color(color) },
+      uWide: inkWidth,
+    },
+    vertexShader: `
+      varying vec3 vAt;
+      uniform float uWide;
+      void main() {
+        vec4 at = modelMatrix * vec4(position, 1.0);
+        vAt = at.xyz;
+        vec4 clip = projectionMatrix * viewMatrix * at;
+        vec3 out3 = normalize(normalMatrix * normal);
+        vec2 push = normalize(out3.xy + vec2(0.00001));
+        float aspect = projectionMatrix[1][1] / projectionMatrix[0][0];
+        clip.xy += push * vec2(1.0 / aspect, 1.0) * uWide * ${f(wide)} * clip.w * min(1.0, length(out3.xy) * 1.6);
+        clip.z += 0.0004 * clip.w;
+        gl_Position = clip;
+      }`,
+  });
+
+  return material;
+};

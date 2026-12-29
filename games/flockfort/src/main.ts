@@ -23,8 +23,7 @@ import type { GameDiagnostics } from "./game.ts";
 import { IS_TOUCH, Input } from "./input.ts";
 import { joinRoom } from "./net/session.ts";
 import { pauseOverlay, setSolo } from "./pause-overlay.ts";
-import { stampsFor } from "./render/forts.ts";
-import { loadModels } from "./render/models.ts";
+import { stampPieces } from "./render/forts.ts";
 import { COAT_NAMES } from "./render/palette.ts";
 import { Stage } from "./render/stage.ts";
 import { View } from "./render/view.ts";
@@ -100,8 +99,7 @@ renderer.domElement.addEventListener("webglcontextlost", () => {
   );
 });
 
-const [models] = await Promise.all([
-  loadModels(),
+await Promise.all([
   document.fonts.load("700 40px 'Baloo 2'").catch(() => null),
   document.fonts.load("800 40px 'Baloo 2'").catch(() => null),
 ]);
@@ -145,7 +143,7 @@ window.addEventListener("pagehide", () => {
 
 const input = new Input(renderer.domElement);
 const stage = new Stage(renderer);
-const stamps = stampsFor(models);
+const stamps = stampPieces();
 const name = savedName();
 const savedLook = Number(stored(LOOK_KEY) ?? Number.NaN);
 
@@ -159,7 +157,7 @@ const showLook = () => {
   hud.setLook(`${COAT_NAMES[now] ?? "Poppy"} scarf`, now);
 };
 
-const studio = new Studio(renderer, models);
+const studio = new Studio(renderer);
 
 const hud = new Hud(studio, studio.pieces(stamps), name, {
   onCommand: (id) => {
@@ -192,7 +190,7 @@ const hud = new Hud(studio, studio.pieces(stamps), name, {
   },
 });
 
-const view: View = new View(stage, models, stamps, hud, (x, y) => {
+const view: View = new View(stage, stamps, hud, (x, y) => {
   playBoulder(view.ear(x, y));
 });
 
