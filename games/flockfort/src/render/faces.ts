@@ -157,6 +157,17 @@ const sheepMouth = (g: Pen, mood: Mood) => {
     return;
   }
 
+  if (mood === "push") {
+    stroke(g, 8, () => {
+      g.moveTo(x - 24, y + 20);
+      g.quadraticCurveTo(x - 14, y + 10, x - 5, y + 18);
+      g.quadraticCurveTo(x + 5, y + 26, x + 13, y + 17);
+      g.quadraticCurveTo(x + 18, y + 12, x + 24, y + 18);
+    });
+
+    return;
+  }
+
   stroke(g, 7, () => {
     g.moveTo(x, y + 2);
     g.lineTo(x, y + 9);
@@ -266,7 +277,9 @@ const wolfFace = (g: Pen, mood: Mood, fur: string) => {
     } else {
       openEye(g, e);
 
-      if (fierce) {
+      if (mood === "sad") {
+        lid(g, e, side, 70, 26, fur);
+      } else if (fierce) {
         lid(g, e, side, 34, 66, fur);
       } else if (mood === "calm") {
         lid(g, e, side, sly ? 62 : 48, sly ? 70 : 64, fur);

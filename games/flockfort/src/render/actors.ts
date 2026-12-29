@@ -253,6 +253,7 @@ export class Actor {
   private wasAfraid = false;
   private frightAt = -9;
   private startledTo = -9;
+  private sulkTo = -9;
   private readonly dread = new Spring(150, 17);
   private born = true;
   private mood: Mood = "calm";
@@ -287,6 +288,7 @@ export class Actor {
 
     if (this.ring.material instanceof THREE.MeshBasicMaterial) {
       this.ring.material.color.set(own ? "#ffffff" : badge);
+      this.ring.material.depthTest = !own;
     }
 
     if (this.smudge.material instanceof THREE.MeshBasicMaterial) {
@@ -481,11 +483,12 @@ export class Actor {
     this.tripAt = now;
   }
 
-  /** Something heavy lands beside it: squashed, then a jump out of its skin. */
-  startle(until: number) {
-    this.startledTo = until;
+  /** Beaten: long faces until then. */
+  sulk(until: number) {
+    this.sulkTo = until;
   }
 
+  /** Something heavy lands beside it: squashed, then a jump out of its skin. */
   flatten(now: number) {
     this.squash.kick(-11);
     this.frightAt = now + 0.08;
@@ -524,6 +527,10 @@ export class Actor {
 
     if (k.wail !== 0) {
       return "blink";
+    }
+
+    if (s.now < this.sulkTo) {
+      return "sad";
     }
 
     if (unit.puff) {

@@ -204,7 +204,7 @@ export class View {
         if (u.team === world.win) {
           actor?.cheer(now + 0.6, now);
         } else {
-          actor?.startle(now + 0.6);
+          actor?.sulk(now + 0.6);
         }
       }
     }
@@ -686,7 +686,8 @@ export class View {
     }
 
     const speed = moved > 3 || shoved || dt <= 0 ? 0 : moved / dt;
-    const pace = (this.pace.get(unit.id) ?? 0) * 0.7 + speed * 0.3;
+    const old = this.pace.get(unit.id) ?? 0;
+    const pace = old + (speed - old) * (1 - Math.exp(-dt * 21));
     this.pace.set(unit.id, pace);
 
     return pace;
@@ -1158,7 +1159,7 @@ export class View {
 
         if (there) {
           this.fx.shear(cue.x, cue.y, now);
-          this.fx.ring(by.x, by.y, now, 3.4, "#ff6b5e", 0.45);
+          this.fx.ring(cue.x, cue.y, now, 3, "#ff6b5e", 0.45);
           this.fx.word(
             "Caught!",
             cue.x,
