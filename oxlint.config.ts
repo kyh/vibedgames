@@ -1,4 +1,5 @@
 import { defineConfig } from "oxlint";
+import outtrue from "outtrue/configs/strict.json" with { type: "json" };
 import antiSlop from "ultracite/oxlint/anti-slop";
 import core from "ultracite/oxlint/core";
 import landmines from "ultracite/oxlint/landmines";
@@ -60,7 +61,13 @@ const noNode = {
 
 export default defineConfig({
   extends: [core, react, antiSlop, landmines],
-  jsPlugins: [...landmines.jsPlugins, "./scripts/lint/vibedgames-plugin.ts"],
+  jsPlugins: [...landmines.jsPlugins, ...outtrue.jsPlugins, "./scripts/lint/vibedgames-plugin.ts"],
+  settings: {
+    outtrue: {
+      alias: { "#/": "src/", "@repo/ui/components/": "../../packages/ui/src/components/" },
+      primitives: ["@repo/ui/components/", "src/components"],
+    },
+  },
   options: { denyWarnings: true, reportUnusedDisableDirectives: "error", typeAware: true },
   ignorePatterns: [
     ...(core.ignorePatterns ?? []),
@@ -74,6 +81,26 @@ export default defineConfig({
     "games/strikeforce/src/core/strikeforce-core.js",
   ],
   overrides: [
+    {
+      files: ["apps/**", "packages/**"],
+      rules: {
+        ...outtrue.rules,
+        "outtrue/index-in-sync": "off",
+        "outtrue/layout-only-classname": [
+          "error",
+          {
+            allow: ["^capitalize$", "^cursor-"],
+            allowFor: {
+              Logo: ["^bg-", "^rounded-", "^text-"],
+              Skeleton: ["^rounded", "^text-"],
+              Spinner: ["^text-"],
+            },
+          },
+        ],
+        "outtrue/logical-properties": "off",
+        "outtrue/text-contrast": ["error", { level: "AA" }],
+      },
+    },
     {
       files: ["**/env.ts", "games/*/tools/**"],
       rules: { "node/no-process-env": "off" },
@@ -99,6 +126,14 @@ export default defineConfig({
       files: ["packages/contract/src/**"],
       excludeFiles: ["**/*.test.ts"],
       rules: { "no-restricted-imports": ["error", { patterns: [noDatabase, noService, noNode] }] },
+    },
+    {
+      files: ["packages/ui/**"],
+      rules: {
+        "outtrue/layout-only-classname": "off",
+        "outtrue/no-important": ["error", { allow: ["^top-1/2!$"] }],
+        "outtrue/no-reach-in-selectors": "off",
+      },
     },
   ],
   rules: {

@@ -66,7 +66,7 @@ const Table = ({ block, tabIndex }: Focus & { block: Extract<Block, { kind: "tab
 
   return (
     <section aria-labelledby={captionId} tabIndex={tabIndex ?? 0} className="overflow-x-auto">
-      <table className="text-muted-foreground w-full min-w-[32rem] border-collapse text-left text-xs leading-relaxed">
+      <table className="text-muted-foreground w-full min-w-128 border-collapse text-left text-xs leading-relaxed">
         <caption id={captionId} className="sr-only">
           {block.caption}
         </caption>

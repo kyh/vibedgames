@@ -3,6 +3,8 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Mesh } from "three";
 
+const CUBE_COLOR = "#5be3ff";
+
 const SpinningCube = () => {
   const ref = useRef<Mesh>(null);
   useFrame((_state, delta) => {
@@ -19,7 +21,7 @@ const SpinningCube = () => {
   return (
     <mesh ref={ref}>
       <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial color="#5be3ff" />
+      <meshStandardMaterial color={CUBE_COLOR} />
     </mesh>
   );
 };

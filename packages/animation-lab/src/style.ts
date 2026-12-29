@@ -135,20 +135,20 @@ footer{--names:max(var(--left,0px),180px);inset:auto 0 0;max-height:60dvh;border
 .lane i{position:absolute;top:0;height:100%;padding:0 7px;border-radius:4px;overflow:hidden;white-space:nowrap;font:550 11px/22px inherit;font-style:normal;font-size:11px;line-height:22px;background:var(--track);border-inline:1px solid var(--bg)}
 .lane svg{position:absolute;inset:0;width:100%;height:100%}
 .lane path{fill:var(--track);stroke:none}
-.clip{--track:color-mix(in srgb,var(--ink) 20%,var(--bg))}
-.frames{--track:color-mix(in srgb,#5b8cff 40%,var(--bg))}
-.contact{--track:color-mix(in srgb,#2fbf9b 45%,var(--bg))}
-.joint{--track:color-mix(in srgb,#a07bff 60%,var(--bg))}
-.event{--track:#d99a1c}.failed{--track:var(--error)}
+[data-kind=clip]{--track:color-mix(in srgb,var(--ink) 20%,var(--bg))}
+[data-kind=frames]{--track:color-mix(in srgb,#5b8cff 40%,var(--bg))}
+[data-kind=contact]{--track:color-mix(in srgb,#2fbf9b 45%,var(--bg))}
+[data-kind=joint]{--track:color-mix(in srgb,#a07bff 60%,var(--bg))}
+[data-kind=event]{--track:#d99a1c}[data-kind=failed]{--track:var(--error)}
 .ruler{position:sticky;top:0;z-index:4;height:24px;background:var(--bg);pointer-events:none}
 .ruler .lane:before{display:none}
 .ruler small{position:absolute;top:3px;translate:-50% 0;font-size:11px}
 .ruler small:after{content:"";position:absolute;left:50%;top:17px;height:4px;border-left:1px solid var(--muted)}
 .ruler b,.needle:after{position:absolute;background:var(--play);content:""}
 .ruler b{top:12px;width:9px;height:12px;translate:-50% 0;clip-path:polygon(0 0,100% 0,100% 55%,50% 100%,0 55%)}
-.clip>span{display:flex;align-items:center;justify-content:space-between;padding-right:8px}
-.clip>span button{display:grid;place-items:center;width:22px;height:22px;border-radius:5px}
-.clip>span svg{width:12px;height:12px}
+[data-kind=clip]>span{display:flex;align-items:center;justify-content:space-between;padding-right:8px}
+[data-kind=clip]>span button{display:grid;place-items:center;width:22px;height:22px;border-radius:5px}
+[data-kind=clip]>span svg{width:12px;height:12px}
 .range,.range .track{position:absolute;inset:0;pointer-events:none}
 .range{z-index:3}
 .range .track>div{height:100%;position:relative}
@@ -167,13 +167,13 @@ footer{--names:max(var(--left,0px),180px);inset:auto 0 0;max-height:60dvh;border
 .needle:has(:focus-visible){outline:2px solid var(--quiet);outline-offset:-2px}
 .mark{position:absolute;z-index:3;top:0;height:22px;display:flex;align-items:center;gap:5px;translate:-6px 0;border-radius:4px;font-size:11px;white-space:nowrap}
 .mark:before{content:"";width:9px;height:9px;margin:0 1px;rotate:45deg;border-radius:1px;background:var(--track)}
-.failed .mark{width:12px}.failed .mark span{display:none}
+[data-kind=failed] .mark{width:12px}[data-kind=failed] .mark span{display:none}
 .storage{position:absolute;bottom:100%;background:var(--bg);padding:6px;border-radius:8px}
 output:not(:empty){display:block;padding:6px}
 
 @media(max-width:760px),(max-height:500px){
   footer .summary small{display:none}
-  .contact i{font-size:0}
+  [data-kind=contact] i{font-size:0}
   .resize{display:none}
   aside{max-width:none}
   footer{--names:96px;height:min(var(--size,190px),46dvh)!important}

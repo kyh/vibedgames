@@ -46,7 +46,7 @@ const EnterCode = ({ notice }: { notice?: string }) => {
         aria-label="Device code"
         autoCapitalize="characters"
         autoComplete="off"
-        className="text-center font-mono tracking-[0.3em]"
+        variant="code"
         placeholder="ABCD2345"
         value={code}
         onChange={(event) => {

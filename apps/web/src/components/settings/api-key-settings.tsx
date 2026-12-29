@@ -3,7 +3,7 @@ import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { InputGroup, InputGroupInput } from "@repo/ui/components/input-group";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/lib/toast";
+import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, CopyIcon } from "lucide-react";
 
@@ -85,7 +85,7 @@ export const ApiKeySettings = () => {
               Copy your key now — it won&apos;t be shown again.
             </p>
             <div className="flex items-center gap-2">
-              <code className="flex-1 truncate rounded-full bg-black/40 px-3 py-2 font-mono text-[0.8125rem]">
+              <code className="flex-1 truncate rounded-full bg-black/40 px-3 py-2 font-mono text-(length:--text-ui)">
                 {newKey}
               </code>
               <Button
@@ -137,7 +137,8 @@ export const ApiKeySettings = () => {
               type="number"
               aria-label="Expires in days (blank = never)"
               placeholder="Expires (days)"
-              className="w-36 flex-none border-l border-input"
+              className="w-36 flex-none"
+              divided
               min={1}
               max={3650}
               value={expiresInDays}

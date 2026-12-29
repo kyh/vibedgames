@@ -1,3 +1,4 @@
+import { Button } from "@repo/ui/components/button";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Gamepad2Icon,
@@ -19,7 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
 import { useIsMobile } from "@repo/ui/hooks/use-mobile";
-import { toast } from "@repo/ui/lib/toast";
+import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation } from "@tanstack/react-query";
 
 import { authFailureOf } from "#/auth/auth-failure.ts";
@@ -85,7 +86,9 @@ const UserItems = ({ user }: { user: ShellUser }) => {
   return (
     <>
       <DropdownMenuGroup>
-        <DropdownMenuLabel className="font-mono">{user.email}</DropdownMenuLabel>
+        <DropdownMenuLabel>
+          <span className="font-mono">{user.email}</span>
+        </DropdownMenuLabel>
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuItem render={<Link to="/home" />}>
@@ -142,10 +145,11 @@ export const AccountMenu = ({ account }: { account: Account }) => {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Account menu"
-        className="group md:nav-surface flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30 md:size-9"
+        render={<Button variant="plain" size="icon" className="size-11 md:size-9" />}
       >
+        <span className="md:nav-surface absolute inset-0 rounded-full" />
         <Avatar className="md:size-9 md:after:hidden">
-          <AvatarFallback className="group-hover:text-foreground transition-colors md:bg-transparent md:text-xs">
+          <AvatarFallback variant="control">
             {user ? initials(user) : <UserIcon className="size-4" />}
           </AvatarFallback>
         </Avatar>

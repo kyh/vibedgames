@@ -5,9 +5,8 @@ import { Button } from "@repo/ui/components/button";
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
 import { OTPInput } from "@repo/ui/components/otp-input";
-import { toast } from "@repo/ui/lib/toast";
+import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation } from "@tanstack/react-query";
-import { cn } from "cn";
 import { useShake } from "@repo/ui/hooks/use-shake";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -30,10 +29,6 @@ const safeNextPath = (path?: string) =>
 
 const inOAuthFlow = () =>
   typeof window !== "undefined" && new URLSearchParams(window.location.search).has("sig");
-
-const CONTROL = "h-10 rounded-md";
-
-const CONTROL_BUTTON = `${CONTROL} text-sm`;
 
 const AuthHeader = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <header className="grid gap-2 text-center">
@@ -86,7 +81,13 @@ const useSendSignInCode = () =>
     },
   });
 
-const EmailStep = ({ primary, onSent }: { primary: boolean; onSent: (email: string) => void }) => {
+const EmailStep = ({
+  variant,
+  onSent,
+}: {
+  variant: "brand" | "secondary";
+  onSent: (email: string) => void;
+}) => {
   const send = useSendSignInCode();
   const [shakeScope, shake] = useShake();
 
@@ -135,10 +136,7 @@ const EmailStep = ({ primary, onSent }: { primary: boolean; onSent: (email: stri
                   autoCapitalize="none"
                   autoComplete="email"
                   autoCorrect="off"
-                  className={cn(
-                    CONTROL,
-                    "bg-secondary text-center not-focus-visible:not-aria-invalid:border-transparent",
-                  )}
+                  variant="filled"
                   {...field}
                   onChange={(e) => {
                     if (send.isError) {
@@ -149,23 +147,21 @@ const EmailStep = ({ primary, onSent }: { primary: boolean; onSent: (email: stri
                   }}
                 />
               </FieldContent>
-              <FieldError id="email-error" className="text-center">
-                {fieldState.error?.message}
-              </FieldError>
+              {fieldState.error && (
+                <FieldError id="email-error">
+                  <span className="block text-center">{fieldState.error.message}</span>
+                </FieldError>
+              )}
             </Field>
           )}
         />
       </FieldGroup>
       <Button
         type="submit"
-        variant={primary ? "brand" : "outline"}
+        variant={variant}
+        size="form"
         aria-label="Continue with email"
         loading={send.isPending}
-        className={cn(
-          CONTROL_BUTTON,
-          !primary &&
-            "bg-secondary hover:bg-secondary-hover not-disabled:not-group-has-[input:valid]/email:text-muted-foreground",
-        )}
       >
         Continue
       </Button>
@@ -232,14 +228,14 @@ const CodeStep = ({
         />
       </Field>
       <div className="flex justify-between">
-        <Button variant="link" size="sm" type="button" className="px-0" onClick={onBack}>
+        <Button variant="link" size="sm" type="button" onClick={onBack}>
           Use a different email
         </Button>
         <Button
           variant="link"
           size="sm"
           type="button"
-          className="px-0"
+
           loading={resend.isPending}
           onClick={() => {
             resend.mutate(email, {
@@ -311,7 +307,8 @@ const SocialSignIn = ({ callbackUrl }: { callbackUrl?: string }) => {
             key={provider}
             type="button"
             variant="brand"
-            className={cn(CONTROL_BUTTON, "gap-2.5")}
+            size="form"
+            className="gap-2.5"
             loading={pending === provider}
             disabled={pending !== null}
             onClick={() => {
@@ -353,7 +350,7 @@ const ClaudeOnly = ({
           }
         }}
       />
-      <Button variant="link" size="sm" type="button" className="px-0" onClick={onElsewhere}>
+      <Button variant="link" size="sm" type="button" onClick={onElsewhere}>
         Use a different login
       </Button>
       <LegalLinks />
@@ -429,7 +426,10 @@ export const AuthForm = () => {
             <hr className="mx-4" />
           </>
         )}
-        <EmailStep primary={socialProviders.length === 0} onSent={setEmail} />
+        <EmailStep
+          variant={socialProviders.length === 0 ? "brand" : "secondary"}
+          onSent={setEmail}
+        />
       </div>
       <LegalLinks />
     </div>
