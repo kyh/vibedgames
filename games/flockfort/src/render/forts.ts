@@ -5,20 +5,21 @@ import type { PieceKind } from "../shared/constants.ts";
 import type { Piece, World } from "../sim/world.ts";
 import type { Mist } from "./mist.ts";
 import { FIELD, painted } from "./paint.ts";
-import { TOYS, boulder, bunting, stone } from "./toys.ts";
-import { Veils, hides } from "./veil.ts";
-import type { Body } from "./veil.ts";
+import { TOYS, boulder, bunting, link, stone } from "./toys.ts";
+import { hides } from "./hides.ts";
+import type { Body } from "./hides.ts";
 
 const ROOM = 440;
 const BARS = 3;
 const LINES = 160;
+const LINKS = 220;
 
 interface Look {
   bornAt: number;
   hitAt: number;
   hp: number;
   kind: PieceKind;
-  veil: number;
+  duck: number;
   wear: number;
 }
 
@@ -95,7 +96,7 @@ export class Forts {
   private readonly parts = new THREE.InstancedBufferAttribute(new Float32Array(BARS), 1);
   private readonly stones: THREE.InstancedMesh;
   private readonly lines: THREE.InstancedMesh;
-  private readonly veils: Veils;
+  private readonly links: Map<string, THREE.InstancedMesh>;
   private seenAt = 0;
   readonly rocks: THREE.InstancedMesh;
   private readonly m = new THREE.Matrix4();
@@ -132,11 +133,6 @@ export class Forts {
       this.group.add(mesh);
     }
 
-    this.veils = new Veils(
-      new Map([...cuts].filter(([key]) => [...TALL].some((kind) => key.startsWith(kind)))),
-      FIELD,
-      8,
-    );
     this.bars = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(1, 1),
       new THREE.ShaderMaterial({
@@ -161,7 +157,18 @@ export class Forts {
     this.lines.castShadow = true;
     this.lines.frustumCulled = false;
     this.lines.count = 0;
-    this.group.add(this.bars, this.stones, this.rocks, this.lines, this.veils.group);
+    this.links = new Map(
+      (["bale", "timber", "cobble"] as const).map((kind) => {
+        const mesh = new THREE.InstancedMesh(link(kind), paint, LINKS);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        mesh.count = 0;
+
+        return [kind, mesh];
+      }),
+    );
+    this.group.add(this.bars, this.stones, this.rocks, this.lines, ...this.links.values());
   }
 
   /** Brace domes standing now, set by the effects. */
@@ -188,11 +195,11 @@ export class Forts {
     }
   }
 
-  private lookOf(p: Piece, now: number) {
+  private lookOf(p: Piece, wear: number, now: number) {
     let look = this.looks.get(p.id);
 
     if (!look) {
-      look = { bornAt: now, hitAt: 0, hp: p.hp, kind: p.kind, veil: 0, wear: 0 };
+      look = { bornAt: now, hitAt: 0, hp: p.hp, kind: p.kind, duck: 0, wear };
       this.looks.set(p.id, look);
     }
 
@@ -242,7 +249,6 @@ export class Forts {
     const dt = Math.max(0, Math.min(0.1, now - this.seenAt));
     this.seenAt = now;
     this.cracked = [];
-    this.veils.begin();
     const hurt: { p: Piece; part: number; at: number }[] = [];
 
     for (const p of world.pieces.values()) {
@@ -266,7 +272,7 @@ export class Forts {
         continue;
       }
 
-      const look = this.lookOf(p, now);
+      const look = this.lookOf(p, wear, now);
 
       if (wear > look.wear) {
         this.cracked.push(p);
@@ -274,11 +280,9 @@ export class Forts {
       }
 
       look.wear = wear;
+      this.crouch(p, look, camera, dt);
       this.stamp(mesh, n, p, look, now);
-
-      if (!this.veiled(looks, p, look, camera, dt)) {
-        counts.set(looks, n + 1);
-      }
+      counts.set(looks, n + 1);
 
       if (part < 0.99 && now - look.hitAt < SHOWN && mist.sees(p.x, p.y)) {
         hurt.push({ at: look.hitAt, p, part });
@@ -294,7 +298,6 @@ export class Forts {
       }
     }
 
-    this.veils.end();
     this.barsOver(hurt, camera, clear);
     this.stringUp(world, now);
     this.placeStones(world, mist);
@@ -307,24 +310,22 @@ export class Forts {
     }
   }
 
-  private veiled(looks: string, p: Piece, look: Look, camera: THREE.Camera, dt: number) {
+  private crouch(p: Piece, look: Look, camera: THREE.Camera, dt: number) {
     if (!TALL.has(p.kind)) {
-      return false;
+      return;
     }
 
     const half = PIECES[p.kind].size / 2;
     const spot = { tall: TOPS[p.kind] * 0.8, wide: half * 0.8, x: p.x + half, z: p.y + half };
     const want = hides(spot, camera.position, this.bodies) ? 1 : 0;
-    look.veil += Math.max(-dt * 5, Math.min(dt * 5, want - look.veil));
-
-    return look.veil > 0.02 && this.veils.add(looks, this.m, look.veil);
+    look.duck += Math.max(-dt * 2.6, Math.min(dt * 5, want - look.duck));
   }
 
   private stringUp(world: World, now: number) {
     const corner = new Map<number, Piece>();
 
     for (const p of world.pieces.values()) {
-      if (STRUNG.has(p.kind) && this.known.has(p.id)) {
+      if (STRUNG.has(p.kind) && this.known.has(p.id) && p.hp > PIECES[p.kind].hp * 0.36) {
         corner.set(p.x * 1000 + p.y, p);
       }
     }
@@ -348,6 +349,41 @@ export class Forts {
 
     this.lines.count = n;
     this.lines.instanceMatrix.needsUpdate = true;
+    this.join(corner, now);
+  }
+
+  private join(corner: Map<number, Piece>, now: number) {
+    const counts = new Map<string, number>();
+
+    for (const p of corner.values()) {
+      const stuff = p.kind === "hollow" ? "bale" : p.kind;
+      const mesh = this.links.get(stuff);
+
+      for (const [dx, dy] of [
+        [2, 0],
+        [0, 2],
+      ] as const) {
+        const next = corner.get((p.x + dx) * 1000 + p.y + dy);
+        const n = counts.get(stuff) ?? 0;
+        const kin = next && (next.kind === "hollow" ? "bale" : next.kind) === stuff;
+        const ready = next ? Math.min(this.ageOf(p, now), this.ageOf(next, now)) - 0.3 : -1;
+
+        if (mesh && kin === true && ready > 0 && n < LINKS) {
+          const own = Math.sin(p.id * 3.7 + dx);
+          const pop = Math.min(1, ready * 5);
+          this.at.set(p.x + 1 + dx / 2, 0, p.y + 1 + dy / 2);
+          this.turn.setFromEuler(this.tilt.set(0, (dx ? 0 : Math.PI / 2) + own * 0.12, 0));
+          this.size.set(1, (0.92 + own * 0.14) * pop, 1);
+          mesh.setMatrixAt(n, this.m.compose(this.at, this.turn, this.size));
+          counts.set(stuff, n + 1);
+        }
+      }
+    }
+
+    for (const [stuff, mesh] of this.links) {
+      mesh.count = counts.get(stuff) ?? 0;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   private ageOf(p: Piece, now: number) {
@@ -379,7 +415,11 @@ export class Forts {
       Math.cos(now * 47) * jolt * 0.09 + (1 - part) * 0.05 * (p.id % 2 ? 1 : -1),
     );
     this.turn.setFromEuler(this.tilt);
-    const high = STRUNG.has(p.kind) ? (HEIGHTS[(p.id * 3 + p.y) % 4] ?? 0.8) : 0.92;
+
+    const high = STRUNG.has(p.kind)
+      ? (HEIGHTS[(p.id * 3 + p.y) % 4] ?? 0.8)
+      : 0.92 - look.duck * look.duck * (3 - 2 * look.duck) * 0.42;
+
     const own = Math.sin(p.id * 5.3 + p.y);
     const wide = pop * (0.97 + own * 0.04);
     this.size.set(wide, pop * rise * high * (0.95 + part * 0.05), wide);

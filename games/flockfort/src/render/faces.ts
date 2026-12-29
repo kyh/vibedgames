@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import type { Team } from "../sim/world.ts";
+import { FURS } from "./critters.ts";
 import { PAINT as P } from "./palette.ts";
 
 export const MOODS = ["calm", "blink", "glad", "scared", "sad", "push"] as const;
@@ -10,7 +11,7 @@ export type Mood = (typeof MOODS)[number];
 const WIDE = 384;
 const TALL = 288;
 const COLS = 4;
-const ROWS = 3;
+const ROWS = 6;
 
 type Pen = CanvasRenderingContext2D;
 
@@ -80,29 +81,13 @@ const lash = (g: Pen, e: Eye, side: number) => {
 };
 
 const shutEye = (g: Pen, e: Eye, up: boolean) => {
-  stroke(g, 13, () => {
+  stroke(g, up ? 18 : 13, () => {
     if (up) {
       g.ellipse(e.x, e.y + e.h * 0.3, e.w * 1.02, e.h * 0.62, 0, Math.PI * 1.08, Math.PI * 1.92);
     } else {
       g.ellipse(e.x, e.y - e.h * 0.12, e.w * 1.02, e.h * 0.44, 0, Math.PI * 0.08, Math.PI * 0.92);
     }
   });
-};
-
-const beam = (g: Pen, e: Eye) => {
-  g.save();
-  oval(g, e.x, e.y, e.w + 5, e.h + 5);
-  g.clip();
-  g.fillStyle = "#ffdcb4";
-  oval(g, e.x, e.y + e.h * 1.42, e.w * 1.5, e.h * 0.86);
-  g.fill();
-  g.lineWidth = 9;
-  g.strokeStyle = P.ink;
-  g.stroke();
-  g.restore();
-  g.fillStyle = "#ffffff";
-  oval(g, e.x + e.look - e.w * 0.26, e.y - e.h * 0.34, e.w * 0.36, e.h * 0.3, -0.3);
-  g.fill();
 };
 
 const squint = (g: Pen, e: Eye, side: number) => {
@@ -121,7 +106,7 @@ const blush = (g: Pen, x: number, y: number, color: string) => {
 
 const sheepMouth = (g: Pen, mood: Mood) => {
   const x = WIDE / 2;
-  const y = 214;
+  const y = mood === "glad" ? 200 : 214;
   g.fillStyle = "#d9718a";
   g.beginPath();
   g.moveTo(x - 17, y - 17);
@@ -131,8 +116,8 @@ const sheepMouth = (g: Pen, mood: Mood) => {
   g.fill();
 
   if (mood === "glad" || mood === "scared") {
-    const tall = mood === "glad" ? 46 : 26;
-    const wide = mood === "glad" ? 38 : 17;
+    const tall = mood === "glad" ? 58 : 26;
+    const wide = mood === "glad" ? 50 : 17;
     g.fillStyle = "#7d2f4f";
     g.beginPath();
 
@@ -200,13 +185,11 @@ const sheepFace = (g: Pen, mood: Mood) => {
       shutEye(g, e, false);
     } else if (mood === "push") {
       squint(g, e, side);
+    } else if (mood === "glad") {
+      shutEye(g, { ...e, h: e.h * 1.1, w: e.w * 1.12 }, true);
     } else {
       openEye(g, e);
       lash(g, e, side);
-    }
-
-    if (mood === "glad") {
-      beam(g, e);
     }
 
     if (mood === "sad") {
@@ -235,11 +218,11 @@ const sheepFace = (g: Pen, mood: Mood) => {
   sheepMouth(g, mood);
 };
 
-const lid = (g: Pen, e: Eye, side: number, inner: number, outer: number) => {
+const lid = (g: Pen, e: Eye, side: number, inner: number, outer: number, fur: string) => {
   g.save();
   oval(g, e.x, e.y, e.w + 4, e.h + 4);
   g.clip();
-  g.fillStyle = "#7d5bb0";
+  g.fillStyle = fur;
   g.beginPath();
   g.moveTo(e.x - 80, e.y - 100);
   g.lineTo(e.x + 80, e.y - 100);
@@ -256,7 +239,7 @@ const lid = (g: Pen, e: Eye, side: number, inner: number, outer: number) => {
   g.restore();
 };
 
-const wolfFace = (g: Pen, mood: Mood) => {
+const wolfFace = (g: Pen, mood: Mood, fur: string) => {
   for (const side of [-1, 1]) {
     const x = WIDE / 2 + side * 86;
 
@@ -282,9 +265,9 @@ const wolfFace = (g: Pen, mood: Mood) => {
       openEye(g, e);
 
       if (fierce) {
-        lid(g, e, side, 34, 66);
+        lid(g, e, side, 34, 66, fur);
       } else if (mood === "calm") {
-        lid(g, e, side, sly ? 62 : 48, sly ? 70 : 64);
+        lid(g, e, side, sly ? 62 : 48, sly ? 70 : 64, fur);
       }
     }
 
@@ -310,14 +293,14 @@ const atlas = () => {
   const g = canvas.getContext("2d");
 
   if (g) {
-    for (const [i, mood] of [...MOODS, ...MOODS].entries()) {
+    for (const [i, mood] of [...MOODS, ...FURS.flatMap(() => MOODS)].entries()) {
       g.save();
       g.translate((i % COLS) * WIDE, Math.floor(i / COLS) * TALL);
 
       if (i < MOODS.length) {
         sheepFace(g, mood);
       } else {
-        wolfFace(g, mood);
+        wolfFace(g, mood, FURS[Math.floor(i / MOODS.length) - 1]?.[0] ?? FURS[0][0]);
       }
 
       g.restore();
@@ -333,7 +316,7 @@ const atlas = () => {
 
 export const faceMap = atlas();
 
-const mask = (team: Team, mood: Mood) => {
+const mask = (team: Team, mood: Mood, fur: number) => {
   const wolf = team === "wolf";
   const across = wolf ? 0.92 : 0.98;
   const down = wolf ? 0.62 : 0.72;
@@ -349,7 +332,7 @@ const mask = (team: Team, mood: Mood) => {
   );
 
   const uv = g.getAttribute("uv");
-  const cell = MOODS.indexOf(mood) + (wolf ? MOODS.length : 0);
+  const cell = MOODS.indexOf(mood) + (wolf ? MOODS.length * (1 + fur) : 0);
   const col = cell % COLS;
   const row = Math.floor(cell / COLS);
 
@@ -362,15 +345,15 @@ const mask = (team: Team, mood: Mood) => {
 
 const masks = new Map<string, THREE.BufferGeometry>();
 
-export const faceFor = (team: Team, mood: Mood) => {
-  const key = `${team}-${mood}`;
+export const faceFor = (team: Team, mood: Mood, fur = 0) => {
+  const key = `${team}-${mood}-${fur}`;
   const known = masks.get(key);
 
   if (known) {
     return known;
   }
 
-  const made = mask(team, mood);
+  const made = mask(team, mood, fur);
   masks.set(key, made);
 
   return made;

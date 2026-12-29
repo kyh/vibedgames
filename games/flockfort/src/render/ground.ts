@@ -23,8 +23,8 @@ import { FIELD, finish, painted } from "./paint.ts";
 import { PAINT as P } from "./palette.ts";
 import { ball, block, cone, drum, part, ring, weld } from "./shapes.ts";
 import { fencePost, ropeSpan } from "./toys.ts";
-import { Veils, hides } from "./veil.ts";
-import type { Body } from "./veil.ts";
+import { hides } from "./hides.ts";
+import type { Body } from "./hides.ts";
 
 const APRON = 60;
 const LEAF_SHADE = "#8fc4dc";
@@ -232,8 +232,6 @@ interface Leafy extends Spot {
   duck: number;
   wantDuck: number;
   fall: number;
-  veil: number;
-  wantVeil: number;
 }
 
 const KINDS = [
@@ -250,8 +248,6 @@ const KINDS = [
 const FIR = 5;
 
 const BUSH = 6;
-const CROWDED = 0.42;
-const GONE = 1.8;
 
 const LEAFY = {
   brush: 0.02,
@@ -283,7 +279,6 @@ export class Ground {
   private readonly set = new THREE.Group();
   private readonly stumps: THREE.InstancedMesh;
   private readonly leaves: THREE.InstancedMesh[];
-  private readonly veils: Veils;
   private scattered: THREE.InstancedMesh[] = [];
   private leafy: Leafy[] = [];
   private lookAt = 0;
@@ -310,12 +305,11 @@ export class Ground {
 
       return mesh;
     });
-    this.veils = new Veils(new Map(grown.slice(0, BUSH).map((cut, i) => [`${i}`, cut])), LEAFY, 40);
     this.stumps = new THREE.InstancedMesh(stump(), this.paint, 40);
     this.stumps.frustumCulled = false;
     this.stumps.receiveShadow = true;
     this.stumps.count = 0;
-    this.group.add(floor, this.set, this.stumps, this.veils.group);
+    this.group.add(floor, this.set, this.stumps);
   }
 
   private scatter(
@@ -343,14 +337,13 @@ export class Ground {
   }
 
   /**
-   * Draw the trees in reach of the camera: ducked before a fort piece, see-through before a body,
+   * Draw the trees in reach of the camera: they bow low before a body or a fort piece, and are
    * gone once bitten down.
    */
   sway(
     world: World,
     view: { eye: THREE.Vector3; look: THREE.Vector3; reach: number },
     behind: Body[],
-    bodies: Body[],
     now: number,
     dt: number,
   ) {
@@ -359,7 +352,6 @@ export class Ground {
 
       for (const t of this.leafy) {
         const spot = { tall: 2.5 * t.lofty * t.size, wide: 0.85 * t.size, x: t.x, z: t.z };
-        t.wantVeil = t.kind < BUSH && hides(spot, view.eye, bodies) ? 1 : 0;
         t.wantDuck = t.kind < BUSH && hides(spot, view.eye, behind) ? 1 : 0;
       }
     }
@@ -371,7 +363,6 @@ export class Ground {
     const size = new THREE.Vector3();
     const counts = this.leaves.map(() => 0);
     let cut = 0;
-    this.veils.begin();
 
     for (const t of this.leafy) {
       const down = t.tile >= 0 && world.felled.has(t.tile);
@@ -390,10 +381,7 @@ export class Ground {
       const n = counts[t.kind] ?? 0;
       const drawn = this.leaves[t.kind];
 
-      const veil = Math.max(t.veil, Ground.crowding(t, view) * GONE);
-      const sheer = veil > 0.02 && this.veils.add(`${t.kind}`, m, veil);
-
-      if (!sheer && drawn && n < drawn.instanceMatrix.count) {
+      if (drawn && n < drawn.instanceMatrix.count) {
         drawn.setMatrixAt(n, m);
         counts[t.kind] = n + 1;
       }
@@ -409,29 +397,17 @@ export class Ground {
       mesh.instanceMatrix.needsUpdate = true;
     }
 
-    this.veils.end();
     this.stumps.count = cut;
     this.stumps.instanceMatrix.needsUpdate = true;
   }
 
   private static ease(t: Leafy, down: boolean, dt: number) {
-    t.duck += Math.max(-dt * 3.4, Math.min(dt * 3.4, t.wantDuck - t.duck));
+    t.duck += Math.max(-dt * 2.6, Math.min(dt * 5, t.wantDuck - t.duck));
     t.fall += ((down ? 1 : 0) - t.fall) * Math.min(1, dt * (down ? 6 : 2.5));
-    t.veil += Math.max(-dt * 4, Math.min(dt * 4, t.wantVeil - t.veil));
   }
 
   private static near(t: Leafy, view: { eye: THREE.Vector3; look: THREE.Vector3; reach: number }) {
-    return (
-      Math.abs(t.x - view.look.x) < view.reach &&
-      Math.abs(t.z - view.look.z) < view.reach &&
-      Ground.crowding(t, view) < 1
-    );
-  }
-
-  private static crowding(t: Leafy, { eye, look }: { eye: THREE.Vector3; look: THREE.Vector3 }) {
-    const near = Math.hypot(t.x - eye.x, t.z - eye.z) / eye.distanceTo(look);
-
-    return t.kind < BUSH ? Math.min(1, Math.max(0, (CROWDED + 0.06 - near) / 0.06)) : 0;
+    return Math.abs(t.x - view.look.x) < view.reach && Math.abs(t.z - view.look.z) < view.reach;
   }
 
   private grow(world: World, rng: () => number) {
@@ -443,9 +419,7 @@ export class Ground {
       size,
       tile,
       turn: rng() * Math.PI * 2,
-      veil: 0,
       wantDuck: 0,
-      wantVeil: 0,
       x,
       z,
     });

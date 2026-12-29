@@ -47,6 +47,8 @@ export interface Stroke {
   wait?: number;
   /** Drawn whole even across a face. */
   bold?: boolean;
+  /** What it is stuck to, if it moves. */
+  on?: () => { x: number; y: number; z: number };
 }
 
 const VERT = `
@@ -281,6 +283,13 @@ export class Strokes {
   }
 
   private static step(s: Live, dt: number) {
+    if (s.on) {
+      const { x, y, z } = s.on();
+      Object.assign(s, { x, y, z });
+
+      return;
+    }
+
     const slow = Math.exp(-(s.drag ?? 0) * dt);
     s.vx = (s.vx ?? 0) * slow;
     s.vz = (s.vz ?? 0) * slow;

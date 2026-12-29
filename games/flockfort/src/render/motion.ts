@@ -138,16 +138,27 @@ export const joy = (since: number) => {
 /** How much of being caught is spent in the wolf's grip, before the flight to the pen. */
 export const GRIP = 0.34;
 
+const SWING = 0.2;
+
+/** How firmly a wolf hugs what it caught, 0 to 1, until it lets go. */
+export const hug = (since: number) => {
+  const go = GRIP * FLIGHT;
+
+  return since < 0 || since > go
+    ? 0
+    : Math.min(1, since / 0.07, Math.max(0, (go + 0.02 - since) / 0.06));
+};
+
 /** Hurling a catch: -1 it is swung up overhead, 1 let go, then down. */
 export const hurl = (since: number) => {
   const go = GRIP * FLIGHT;
 
-  if (since < 0.1 || since > 1.05) {
+  if (since < go - SWING || since > 1.05) {
     return 0;
   }
 
   if (since < go - 0.05) {
-    return -Math.sin(((since - 0.1) / (go - 0.15)) * Math.PI * 0.5);
+    return -Math.sin(((since - go + SWING) / (SWING - 0.05)) * Math.PI * 0.5);
   }
 
   return since < go + 0.05
@@ -194,7 +205,8 @@ export const caught = (toss: number, fell: number, shorn: boolean) => {
     flop: fell < 0.9 ? Math.cos(fell * 15) * Math.exp(-fell * 5) : 0,
     flown,
     recoil: held > 0 ? Math.sin(held * Math.PI) : 0,
-    swing: Math.sin(flown * Math.PI * 3) * (toss > 0 ? 1 : 0),
+    roll: Math.min(1, Math.max(0, (flown - 0.12) / 0.7)) ** 1.2 * (toss > 0 ? 1 : 0),
+    swing: toss > 0 && flown === 0 ? Math.sin(toss * 90) * 0.16 : 0,
     trying: shorn && toss === 0 && fell > 0.9 ? struggle(fell - 0.9) : null,
   };
 };

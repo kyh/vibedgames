@@ -123,14 +123,20 @@ export const ATMOSPHERE = `
     vec3 tint = mix(vec3(0.17, 0.14, 0.78), vec3(0.27, 0.13, 0.74), ruddy);
     tint = mix(tint, mix(vec3(0.2, 0.25, 0.6), vec3(0.42, 0.27, 0.5), ruddy), whole);
     tint = mix(tint, vec3(0.07, 0.115, 0.82), leafy);
+    float free = 1.0 - uKeep;
     vec3 moon = stuff * tint * value + vec3(0.011, 0.006, 0.046);
     moon = mix(moon, tone * vec3(0.9, 0.86, 1.06), uKeep);
-    float free = 1.0 - uKeep;
+    float moonlit = texture2D(uGrain, foot * 0.031 + 0.37).r * 0.7 + texture2D(uGrain, foot * 0.12).g * 0.2 + texture2D(uGrain, foot * vec2(0.085, 0.1)).b * 0.1;
+    float open = free * (1.0 - whole);
+    moon = mix(moon, moon * vec3(0.72, 0.62, 0.8), smoothstep(0.455, 0.45, moonlit) * open);
+    moon = mix(moon, moon * vec3(1.5, 1.7, 1.24) + vec3(0.02, 0.012, 0.05), smoothstep(0.51, 0.515, moonlit) * open);
+    moon = mix(moon, moon * vec3(1.35, 1.35, 1.12) + vec3(0.03, 0.01, 0.05), smoothstep(0.56, 0.565, moonlit) * open);
     vec3 lit1 = moon + stuff * vec3(0.1, 0.2, 0.3) * cool * free;
     vec3 cosy = mix(vec3(grey), tone, mix(0.32, 0.9 - leafy * 0.45, whole));
-    lit1 = mix(lit1, cosy * vec3(0.62, 0.28, 0.62), smoothstep(0.1, 0.125, warm) * 0.7 * free);
-    lit1 = mix(lit1, cosy * vec3(1.12, 0.52, 0.4), smoothstep(0.32, 0.345, warm) * free);
-    lit1 = mix(lit1, cosy * vec3(1.42, 0.92, 0.48), smoothstep(0.64, 0.665, warm) * free);
+    lit1 += (vec3(0.2, 0.035, 0.16) + stuff * vec3(0.3, 0.05, 0.12)) * smoothstep(0.0, 0.3, warm) * (1.0 - smoothstep(0.3, 0.7, warm)) * free;
+    lit1 = mix(lit1, cosy * vec3(0.86, 0.26, 0.72), smoothstep(0.1, 0.125, warm) * 0.75 * free);
+    lit1 = mix(lit1, cosy * vec3(1.34, 0.54, 0.4), smoothstep(0.32, 0.345, warm) * free);
+    lit1 = mix(lit1, cosy * vec3(1.62, 1.06, 0.5), smoothstep(0.64, 0.665, warm) * free);
     lit1 = mix(lit1, tone * vec3(1.06, 0.96, 0.82), warm * uKeep);
     tone = mix(tone, lit1, uNight);
     vec2 field = foot / ${GRID}.0;
@@ -157,8 +163,8 @@ export interface Finish {
   whole?: boolean;
   /** How much of its own colour it keeps at night, for the cast. */
   keep?: number;
-  /** Let each copy be see-through by its own `aSheer`. */
-  sheer?: boolean;
+  /** Draw it this many tiles nearer the eye than it is, so leaves it brushes never cut it. */
+  near?: number;
   /** How far leaves stir in the wind. */
   wind?: number;
   /** Shader functions, and the lines that set `diffuseColor`, for a surface that paints itself. */
@@ -172,9 +178,9 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
   const {
     brush = 0.09,
     keep = 0,
+    near = 0,
     own,
     shade = "#b6a9dc",
-    sheer = false,
     soft = 0,
     whole = false,
     wind = 0,
@@ -194,7 +200,6 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
         varying vec3 vAt;
         varying vec3 vOwn;
         varying vec2 vFoot;
-        ${sheer ? "attribute float aSheer; varying float vSheer;" : ""}
         uniform float uClock;`,
       )
       .replace(
@@ -221,7 +226,12 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
           stood = instanceMatrix * stood;
         #endif
         vAt = (modelMatrix * stood).xyz;
-        ${sheer ? "vSheer = aSheer;" : ""}
+        ${
+          near > 0
+            ? `vec4 drawn = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + ${f(near)}, 1.0);
+        gl_Position.z = drawn.z / drawn.w * gl_Position.w;`
+            : ""
+        }
         vFoot = ${whole ? "(modelMatrix * vec4(root, 1.0)).xz" : "vAt.xz"};`,
       );
     shader.fragmentShader = shader.fragmentShader
@@ -240,13 +250,9 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
         varying vec2 vFoot;
         uniform vec3 uShade;
         ${ATMOSPHERE}
-        ${sheer ? "varying float vSheer;" : ""}
         ${own?.helpers ?? ""}`,
       )
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>\n${own?.paint ?? ""}\n${sheer ? "diffuseColor.a *= vSheer;" : ""}`,
-      )
+      .replace("#include <color_fragment>", `#include <color_fragment>\n${own?.paint ?? ""}`)
       .replace(
         "#include <opaque_fragment>",
         `vec2 skin = vOwn.xz * 0.21 + vOwn.y * vec2(0.13, 0.19);
@@ -269,7 +275,7 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
   };
 
   material.customProgramCacheKey = () =>
-    `paint-${sheer}-${brush}-${soft}-${whole}-${wind}-${keep > 0.4}-${own?.name ?? ""}`;
+    `paint-${near}-${brush}-${soft}-${whole}-${wind}-${keep > 0.4}-${own?.name ?? ""}`;
 
   return material;
 };
@@ -286,7 +292,7 @@ export const inkWidth = { value: 1 / 540 };
 const INK = 2.4;
 
 /** The ink line round the cast: the same body again, inside out and a little larger. */
-export const inked = (color: string) =>
+export const inked = (color: string, near = 0) =>
   new THREE.ShaderMaterial({
     fragmentShader: `
       varying vec3 vAt;
@@ -317,7 +323,8 @@ export const inked = (color: string) =>
         vec2 push = normalize(out3.xy + vec2(0.00001));
         float aspect = projectionMatrix[1][1] / projectionMatrix[0][0];
         clip.xy += push * vec2(1.0 / aspect, 1.0) * uWide * ${f(INK)} * clip.w * min(1.0, length(out3.xy) * 1.6);
-        clip.z += 0.0022 * clip.w;
+        vec4 drawn = projectionMatrix * vec4(seen.xy, seen.z + ${f(near)}, 1.0);
+        clip.z = (drawn.z / drawn.w + 0.0022) * clip.w;
         gl_Position = clip;
       }`,
   });

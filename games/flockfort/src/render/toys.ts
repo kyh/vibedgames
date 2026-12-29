@@ -548,6 +548,30 @@ export const boulder = () => {
   return weld(parts);
 };
 
+/** What fills the seam between two pieces of a run, so the run reads as one wall. */
+export const link = (kind: "bale" | "timber" | "cobble") => {
+  if (kind === "bale") {
+    return weld([
+      ...turned(hayBlock(0, 0, 0, 0.78, 3), 0.05).map((g) => g.scale(0.8, 1, 0.82)),
+      ...straws(6, 2, 0.84, 0.4),
+    ]);
+  }
+
+  if (kind === "timber") {
+    return weld([
+      ...log(0.24, 1.7, [-0.05, 0.24, -0.28], true),
+      ...log(0.24, 1.6, [0.06, 0.24, 0.3], true),
+      ...log(0.22, 1.5, [0, 0.66, 0.02], true),
+    ]);
+  }
+
+  return weld([
+    part(hewn(0.8, 0.72, 0.9, 4), P.stone, { at: [0, 0.36, 0.36], wash: 0.8 }),
+    part(hewn(0.72, 0.84, 0.86, 9), P.stoneLight, { at: [0.03, 0.42, -0.42], wash: 0.8 }),
+    ...moss(0.24, 0.02, 0.86, -0.4),
+  ]);
+};
+
 /** The sheep's own marker stone. */
 export const stone = () =>
   weld([

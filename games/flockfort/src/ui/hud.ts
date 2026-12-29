@@ -580,7 +580,7 @@ export class Hud {
     this.avoidAt = now + 120;
     const wide = window.innerWidth;
     const tall = window.innerHeight;
-    const reach = tall * 0.065;
+    const reach = tall * 0.085;
     this.boxes = [];
     this.panels = [];
 

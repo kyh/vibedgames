@@ -21,6 +21,7 @@ export const DUST: Wash = ["#fff6dc", "#e3cfa6"];
 export const WOOL: Wash = ["#ffffff", "#cdd0f0"];
 const LEAF: Wash = ["#eaf59a", "#a5cf4a"];
 const BRUSH: Wash = ["#a9d85a", "#5f9f45"];
+const PINE: Wash = ["#4fae5f", "#2f7f63"];
 const FLASH: Wash = ["#fffdf0", "#ffcf4a"];
 const GOLD: Wash = ["#fff3b0", "#f7b733"];
 const HEART: Wash = ["#ff9db8", "#ec5f8a"];
@@ -308,8 +309,15 @@ export class Fx {
 
   /** A wall gives a step: bits jump off it and dust falls round its foot. */
   crumble(kind: PieceKind, x: number, z: number, now: number, colors: string[]) {
-    this.roll(x, z, now, 8, 0.9, STUFF[kind] === "hay" ? STRAW : SOOT);
-    this.chip(x, 1.1, z, now, colors, 9, 0.8, STUFF[kind] === "stone" ? "rock" : "plank");
+    if (STUFF[kind] === "hay") {
+      this.straw(x, z, now, 9);
+      this.toss("puff", STRAW, now, { x, y: 0.8, z }, 3, 0.26, 2);
+
+      return;
+    }
+
+    this.roll(x, z, now, 5, 0.7, SOOT);
+    this.chip(x, 1, z, now, colors, 5, 0.4, STUFF[kind] === "stone" ? "rock" : "plank");
   }
 
   /** A little dust at running feet. */
@@ -380,14 +388,23 @@ export class Fx {
 
   /** Teeth on a wall. */
   gnaw(x: number, y: number, z: number, now: number, colors: string[]) {
-    this.chomp(x, y + 0.35, z, now, 1);
     this.chip(x, y, z, now, colors, 9, 0.5);
     this.roll(x, z, now, 5, 0.5, DUST);
   }
 
-  /** Jaws snapping shut in front of a muzzle. */
-  chomp(x: number, y: number, z: number, now: number, size: number) {
-    this.stroke("bite", CLAW, now, { life: 0.3, size, turn: some(-0.2, 0.2), x, y, z });
+  /** Jaws snapping shut on the end of a muzzle. */
+  chomp(on: () => THREE.Vector3, now: number) {
+    const { x, y, z } = on();
+    this.stroke("bite", CLAW, now, {
+      bold: true,
+      life: 0.3,
+      on,
+      size: 0.78,
+      turn: some(-0.2, 0.2),
+      x,
+      y,
+      z,
+    });
   }
 
   /** A piece bursts the way what it is made of bursts. */
@@ -453,18 +470,8 @@ export class Fx {
   }
 
   /** Leaves off a bitten tree. */
-  rustle(
-    x: number,
-    z: number,
-    now: number,
-    felled: boolean,
-    mouth: { x: number; z: number } | null,
-  ) {
+  rustle(x: number, z: number, now: number, felled: boolean) {
     const at = { x, y: felled ? 1.2 : 1.8, z };
-
-    if (mouth) {
-      this.chomp(mouth.x, 1.1, mouth.z, now, 1);
-    }
 
     this.toss("leaf", LEAF, now, at, felled ? 26 : 8, 0.24, felled ? 4.4 : 3);
 
@@ -476,21 +483,26 @@ export class Fx {
 
   /** Someone slips out of sight, or into it, in a burst of leaves. */
   burrow(x: number, z: number, now: number) {
-    this.roll(x, z, now, 9, 0.7, BRUSH);
+    this.roll(x, z, now, 8, 0.7, BRUSH);
 
-    for (const [i, up] of [0.7, 1.5].entries()) {
-      this.stroke("puff", BRUSH, now, {
-        grow: 1.5,
-        life: 0.42,
-        size: 1.05 - i * 0.25,
-        turn: some(0, TAU),
-        x: x + (i - 0.5) * 0.3,
-        y: up,
-        z,
-      });
+    for (const wash of [LEAF, BRUSH, PINE]) {
+      this.toss("leaf", wash, now, { x, y: 0.5, z: z + 0.3 }, 9, 0.34, 3.6);
     }
 
-    this.toss("leaf", LEAF, now, { x, y: 0.4, z: z + 0.3 }, 12, 0.24, 3.4);
+    for (let i = 0; i < 9; i += 1) {
+      const a = (i / 9) * TAU + some(-0.2, 0.2);
+      this.stroke("leaf", i % 2 ? BRUSH : PINE, now, {
+        drag: 4,
+        life: some(0.4, 0.55),
+        size: some(0.7, 0.95),
+        turn: a - Math.PI / 2,
+        vx: Math.cos(a) * 3.2,
+        vy: Math.sin(a) * 2.6,
+        x: x + Math.cos(a) * 0.55,
+        y: 0.9 + Math.sin(a) * 0.5,
+        z: z + 0.2,
+      });
+    }
   }
 
   /** The wool comes off. */
@@ -611,10 +623,8 @@ export class Fx {
     }
   }
 
-  /** Jaws clap on empty air, and the air whistles past. */
+  /** Jaws clapped on empty air, which whistles past. */
   whiff(x: number, z: number, now: number) {
-    this.chomp(x, 1.1, z, now, 1);
-
     for (let i = 0; i < 6; i += 1) {
       const a = (i / 6) * TAU + some(-0.2, 0.2);
       this.stroke("streak", ["#d8f0ff", "#8fc6ee"], now, {
@@ -899,14 +909,13 @@ export class Fx {
         landed(f);
       }
 
-      if (left > -0.3 && n < 12) {
+      if (left > -0.05 && n < 12) {
         const high = left > 0 ? left * left * 40 : 0;
-        const y = (left > 0 ? 1.4 : 1.1) + high * EYE.z;
-        const flat = left > 0 ? 0 : Math.max(0, 1 + left / 0.18);
-        const gone = left > -0.1 ? 1 : Math.max(0.01, 1 + (left + 0.1) / 0.2);
-        this.v.set(f.x, y * gone, f.y - high * EYE.y);
+        const y = 1.2 + high * EYE.z;
+        const flat = left > 0 ? 0 : 0.8;
+        this.v.set(f.x, y, f.y - high * EYE.y);
         this.q.setFromAxisAngle(this.s.set(1, 0, 0), Math.max(0, left) * 5);
-        this.s.set(gone * (1 + flat * 0.2), gone * (1 - flat * 0.28), gone * (1 + flat * 0.2));
+        this.s.set(1 + flat * 0.2, 1 - flat * 0.28, 1 + flat * 0.2);
         this.m.compose(this.v, this.q, this.s);
         rocks.setMatrixAt(n, this.m);
         n += 1;

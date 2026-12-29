@@ -195,8 +195,13 @@ export const shornFigure = (color: string) => {
   return shorn;
 };
 
-const FUR = "#8460b8";
-const FUR_DARK = "#684a99";
+/** Coat and marking for each wolf of a pack: violet, slate blue, wine. */
+export const FURS = [
+  ["#8460b8", "#684a99"],
+  ["#5d74c4", "#44569f"],
+  ["#ab5590", "#873d74"],
+] as const;
+
 const BELLY = "#f7e3d2";
 
 const squat = (g: THREE.BufferGeometry, amount: number) => {
@@ -256,13 +261,13 @@ const spike = (x: number, y: number, z: number, lean: number, size: number, colo
     wash: 0.4,
   });
 
-const tuft = () =>
+const tuft = (dark: string) =>
   [
     [0, 2.16, 0.16, 0.2],
     [-0.16, 2.12, 0.1, -0.5],
     [0.15, 2.13, 0.06, 0.75],
   ].map(([x = 0, y = 0, z = 0, lean = 0]) =>
-    part(ball(0.17, 12), FUR_DARK, {
+    part(ball(0.17, 12), dark, {
       at: [x, y, z],
       scale: [0.72, 1.35, 0.8],
       turn: [0.35, 0, -lean],
@@ -270,7 +275,7 @@ const tuft = () =>
     }),
   );
 
-const mantle = () => {
+const mantle = (dark: string) => {
   const spot: number[] = [];
   const rows = 26;
   const across = 10;
@@ -301,7 +306,7 @@ const mantle = () => {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(spot, 3));
 
-  return part(smoothed(squat(g, 0.16)), FUR_DARK, {
+  return part(smoothed(squat(g, 0.16)), dark, {
     at: [0, 1.14, 0],
     scale: [0.98, 1, 0.92],
     wash: 0,
@@ -309,33 +314,33 @@ const mantle = () => {
 };
 
 /** A wolf: a great plum pear in a striped jumper, all snout, ears and tail. */
-export const wolfFigure = (color: string) =>
+export const wolfFigure = (color: string, [fur, dark]: readonly [string, string] = FURS[0]) =>
   ({
     arms: {
       at: [0.98, 0.92, 0.32],
       geometry: weld([
         part(ball(0.25, 12), color, { at: [0, 0, 0], scale: [1, 1.15, 1] }),
-        part(ball(0.23, 12), FUR, { at: [0.05, -0.24, 0.08], scale: [1.05, 0.9, 1.1] }),
+        part(ball(0.23, 12), fur, { at: [0.05, -0.24, 0.08], scale: [1.05, 0.9, 1.1] }),
       ]),
     },
     body: weld([
-      part(squat(new THREE.SphereGeometry(1, 28, 20), 0.16), FUR, {
+      part(squat(new THREE.SphereGeometry(1, 28, 20), 0.16), fur, {
         at: [0, 1.14, 0],
         scale: [0.98, 1, 0.92],
         wash: 0.32,
       }),
-      mantle(),
+      mantle(dark),
       ...jumper(color),
-      spike(0.88, 1.36, 0.16, -2, 1.1, FUR),
-      spike(0.94, 1.14, 0.14, -1.85, 0.9, FUR_DARK),
-      spike(-0.88, 1.36, 0.16, 2, 1.1, FUR),
-      spike(-0.94, 1.14, 0.14, 1.85, 0.9, FUR_DARK),
-      ...tuft(),
+      spike(0.88, 1.36, 0.16, -2, 1.1, fur),
+      spike(0.94, 1.14, 0.14, -1.85, 0.9, dark),
+      spike(-0.88, 1.36, 0.16, 2, 1.1, fur),
+      spike(-0.94, 1.14, 0.14, 1.85, 0.9, dark),
+      ...tuft(dark),
     ]),
     ears: {
       at: [0.56, 1.92, -0.02],
       geometry: weld([
-        part(cone(0.38, 0.8, 16), FUR, {
+        part(cone(0.38, 0.8, 16), fur, {
           at: [0.08, 0.28, 0],
           scale: [1, 1, 0.55],
           turn: [0, 0, -0.3],
@@ -352,7 +357,7 @@ export const wolfFigure = (color: string) =>
     feet: {
       at: [0.44, 0.17, 0.12],
       geometry: weld([
-        part(ball(0.32, 14), FUR_DARK, { at: [0, 0, 0.12], scale: [1, 0.66, 1.35] }),
+        part(ball(0.32, 14), dark, { at: [0, 0, 0.12], scale: [1, 0.66, 1.35] }),
         ...[-0.13, 0, 0.13].map((x) =>
           part(ball(0.06, 8), P.petal, { at: [x, -0.05, 0.51], scale: [0.9, 0.8, 1], wash: 0 }),
         ),
@@ -375,9 +380,9 @@ export const wolfFigure = (color: string) =>
     tail: {
       at: [0, 0.72, -0.84],
       geometry: weld([
-        part(ball(0.24, 12), FUR, { at: [0, 0.02, -0.12] }),
-        part(ball(0.36, 14), FUR, { at: [0, 0.18, -0.46], scale: [1, 1, 1.15] }),
-        part(ball(0.4, 14), FUR, { at: [0, 0.5, -0.78], scale: [1, 1.1, 1] }),
+        part(ball(0.24, 12), fur, { at: [0, 0.02, -0.12] }),
+        part(ball(0.36, 14), fur, { at: [0, 0.18, -0.46], scale: [1, 1, 1.15] }),
+        part(ball(0.4, 14), fur, { at: [0, 0.5, -0.78], scale: [1, 1.1, 1] }),
         part(ball(0.3, 14), BELLY, { at: [0, 0.86, -0.92], scale: [0.95, 1.1, 0.95] }),
         part(cone(0.2, 0.42, 10), BELLY, { at: [0, 1.16, -0.9], turn: [0.25, 0, 0], wash: 0.3 }),
       ]),

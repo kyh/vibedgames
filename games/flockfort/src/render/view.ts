@@ -10,6 +10,7 @@ import { isPup } from "../sim/world.ts";
 import type { Unit, World } from "../sim/world.ts";
 import type { Hud } from "../ui/hud.ts";
 import { Actor } from "./actors.ts";
+import { FURS } from "./critters.ts";
 import { GRIP, flownAt } from "./motion.ts";
 import { Forts } from "./forts.ts";
 import type { Stamps } from "./forts.ts";
@@ -20,7 +21,6 @@ import { Mist } from "./mist.ts";
 import { setNightfall, world as painted } from "./paint.ts";
 import { PAINT, coat } from "./palette.ts";
 import type { Stage } from "./stage.ts";
-import type { Body } from "./veil.ts";
 
 const DISTANCE = 31;
 const LINGER = 0.55;
@@ -190,8 +190,6 @@ export class View {
 
     const shows = (u: Unit) => team === null || sees(world, eyes, team, u, now);
 
-    const behind: Body[] = [];
-
     for (const unit of world.units.values()) {
       const pose = poses.get(unit.id);
 
@@ -202,6 +200,8 @@ export class View {
 
     this.stackTags(dt);
     this.callOut(now);
+    const bodies = this.bodies();
+    const behind = [...bodies];
 
     for (const p of world.pieces.values()) {
       const half = PIECES[p.kind].size / 2;
@@ -218,8 +218,7 @@ export class View {
     };
 
     painted.uClock.value = now % 1000;
-    const bodies = this.bodies();
-    this.ground.sway(world, view, behind, bodies, now, dt);
+    this.ground.sway(world, view, behind, now, dt);
     this.lamps(world, poses, me);
     this.forts.domes = this.fx.shields;
     this.forts.bodies = bodies;
@@ -329,7 +328,7 @@ export class View {
     setNightfall(this.stage.nightfall, lights);
   }
 
-  private actorFor(unit: Unit, own: boolean, foe: boolean) {
+  private actorFor(unit: Unit, own: boolean, foe: boolean, fur: number) {
     const old = this.actors.get(unit.id);
 
     if (
@@ -338,17 +337,28 @@ export class View {
       old.skin === unit.skin &&
       old.team === unit.team &&
       old.own === own &&
-      old.foe === foe
+      old.foe === foe &&
+      old.fur === fur
     ) {
       return old;
     }
 
     old?.dispose();
-    const actor = new Actor(unit, own, foe);
+    const actor = new Actor(unit, own, foe, fur);
     this.actors.set(unit.id, actor);
     this.stage.scene.add(actor.root);
 
     return actor;
+  }
+
+  private static furOf(world: World, unit: Unit) {
+    const lead = isPup(unit) ? unit.owner : unit.id;
+
+    const pack = [...world.units.values()].flatMap((u) =>
+      u.team === "wolf" && !isPup(u) ? u.id : [],
+    );
+
+    return unit.team === "wolf" ? Math.max(0, pack.toSorted().indexOf(lead)) % FURS.length : 0;
   }
 
   private static hunted(world: World, pose: Pose) {
@@ -383,7 +393,8 @@ export class View {
     now: number,
     dt: number,
   ) {
-    const actor = this.actorFor(unit, unit.id === me?.id, me !== null && me.team !== unit.team);
+    const foe = me !== null && me.team !== unit.team;
+    const actor = this.actorFor(unit, unit.id === me?.id, foe, View.furOf(world, unit));
     const toss = this.tossOf(unit, pose, now);
     const shownNow = shown || toss !== null;
     const k = this.enter(unit.id, shownNow, now, dt);
@@ -554,20 +565,17 @@ export class View {
       return null;
     }
 
-    const wolf = this.last.get(from.by);
+    const holder = this.actors.get(from.by);
 
-    if (k < GRIP && wolf) {
+    if (k < GRIP && holder) {
       const held = k / GRIP;
-      const seize = THREE.MathUtils.smoothstep(held, 0, 0.3);
-      const up = THREE.MathUtils.smoothstep(held, 0.22, 0.95) * 1.45;
-      const was = Math.atan2(from.from.y - wolf.y, from.from.x - wolf.x);
-      const way = Math.atan2(pose.y - wolf.y, pose.x - wolf.x);
-      const round = Math.atan2(Math.sin(way - was), Math.cos(way - was));
-      const a = was + round * THREE.MathUtils.smoothstep(held, 0.45, 1);
-      const out = 1.75 * Math.cos(up);
-      from.x += (wolf.x + Math.cos(a) * out - from.x) * seize;
-      from.y += (wolf.y + Math.sin(a) * out * 0.85 + 0.15 - from.y) * seize;
-      from.high = 0.45 * seize + Math.sin(up) * 2.5;
+      const seize = THREE.MathUtils.smoothstep(held, 0, 0.18);
+      const up = THREE.MathUtils.smoothstep(held, 0.72, 1);
+      const dip = Math.sin(THREE.MathUtils.smoothstep(held, 0.5, 0.82) * Math.PI) * 0.18;
+      const spot = holder.grasp(1.3 + up * 0.25, 1 + up * 0.7);
+      from.x += (spot.x - from.x) * seize;
+      from.y += (spot.z - from.y) * seize;
+      from.high = 0.24 * seize - dip + up * 1.5;
 
       return { a: 0, f: Math.PI / 2, high: from.high, k, x: from.x, y: from.y };
     }
@@ -704,7 +712,7 @@ export class View {
       case "hit": {
         if (there && kind) {
           const { size } = PIECES[kind];
-          const from = this.biter(cue, size);
+          const from = this.snapAt(cue, size, now);
 
           if (from) {
             const a = Math.atan2(from.y - cue.y, from.x - cue.x);
@@ -727,14 +735,8 @@ export class View {
 
       case "chop": {
         if (there) {
-          const from = this.biter(cue, 1);
-
-          const mouth = from && {
-            x: from.x + (cue.x - from.x) * 0.65,
-            z: from.y + (cue.y - from.y) * 0.65,
-          };
-
-          this.fx.rustle(cue.x, cue.y, now, cue.n > 0, mouth);
+          this.snapAt(cue, 1, now);
+          this.fx.rustle(cue.x, cue.y, now, cue.n > 0);
         }
 
         break;
@@ -760,14 +762,22 @@ export class View {
     }
   }
 
-  private biter(cue: Cue, size: number) {
+  private snapAt(cue: Cue, size: number, now: number) {
     const from = this.last.get(cue.by);
 
-    return from &&
-      this.actors.get(cue.by)?.root.visible === true &&
-      Math.hypot(from.x - cue.x, from.y - cue.y) < size / 2 + 3
-      ? from
-      : null;
+    const actor = this.actors.get(cue.by);
+
+    if (
+      !from ||
+      actor?.root.visible !== true ||
+      Math.hypot(from.x - cue.x, from.y - cue.y) > size / 2 + 3
+    ) {
+      return null;
+    }
+
+    this.fx.chomp(() => actor.muzzle(), now);
+
+    return from;
   }
 
   private bodyCue(cue: Cue, world: World, now: number, me: string) {
@@ -843,6 +853,11 @@ export class View {
     const x = from.x + Math.cos(to) * 2.6;
     const y = from.y + Math.sin(to) * 2.6;
     this.fx.whiff(x, y, now);
+    const jaws = this.actors.get(cue.id);
+
+    if (jaws?.root.visible === true) {
+      this.fx.chomp(() => jaws.muzzle(), now);
+    }
 
     let mine = cue.id === me;
 
