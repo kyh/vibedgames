@@ -134,6 +134,10 @@ const tagTexture = (name: string, color: string) => {
 };
 
 const mix = THREE.MathUtils.lerp;
+const TO_EYE = new THREE.Vector3(0, Math.sin(0.873), Math.cos(0.873));
+const CORE = new THREE.Vector3(0, 0.8, 0);
+const HEART = new THREE.Vector3();
+const SPIN = new THREE.Quaternion();
 
 const flatDisc = (geometry: THREE.BufferGeometry, opacity: number, y: number) => {
   const mesh = new THREE.Mesh(
@@ -744,19 +748,22 @@ export class Actor {
     const reach = this.reach(k.bite);
     const shake = Math.sin(now * 41) * 0.12 * fear;
     const spun = -k.roll * Math.PI * 2;
-    puppet.hip.position.set(
-      reach.x + shake + Math.sin(spun) * 0.8,
-      lift + (1 - Math.cos(spun)) * 0.8,
-      reach.z - fear * 0.1,
-    );
+    puppet.hip.position.set(reach.x + shake, lift, reach.z - fear * 0.1);
     const roll = this.lean.step(Math.max(-0.3, Math.min(0.3, -k.spin * 0.035)) * (0.3 + run), dt);
     const rock = Math.sin(this.stride) * 0.1 * run - Math.sin(this.show) * run * 0.08;
     puppet.hip.rotation.set(
       0,
       this.show,
-      roll + rock + k.flop * 0.22 + effort.sway * 0.12 + k.swing + spun + rest.shake * 0.16,
+      roll + rock + k.flop * 0.22 + effort.sway * 0.12 + k.swing + rest.shake * 0.16,
       "YXZ",
     );
+
+    if (spun !== 0) {
+      SPIN.setFromAxisAngle(TO_EYE, spun);
+      puppet.hip.quaternion.premultiply(SPIN);
+      puppet.hip.position.add(CORE).sub(HEART.copy(CORE).applyQuaternion(SPIN));
+    }
+
     puppet.torso.rotation.set(
       this.tip(k, pose.a),
       rest.look + effort.sway * 0.35 + k.trip.shake * 0.5 + rest.shake * 0.12,
