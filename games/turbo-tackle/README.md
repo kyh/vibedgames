@@ -2,7 +2,7 @@
 
 A 3D car soccer game with chunky pixels and full-color graphics for one or two people. Blue attacks the red goal, and red attacks the blue goal. Matches last 90 seconds of play, with sudden death if the scores are level.
 
-Run `pnpm dev:turbo-tackle` from the workspace root and open http://localhost:5199. Choose **1 Player** and a CPU level or **2 Players** for a local match on one device. The game runs locally in a browser with WebGL 2.
+Run `pnpm dev:turbo-tackle` from the workspace root and open http://localhost:5200. Choose **1 Player** and a CPU level or **2 Players** for a local match on one device. The game runs locally in a browser with WebGL 2.
 
 | Action                  | Blue                      | Red                       | Controller     | Touch              |
 | ----------------------- | ------------------------- | ------------------------- | -------------- | ------------------ |

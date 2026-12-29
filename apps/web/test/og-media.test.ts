@@ -3,6 +3,7 @@ import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 
+import { featuredGames } from "#/components/game/data.ts";
 import { aboutDoc } from "#/content/about.ts";
 import { buildDoc } from "#/content/build.ts";
 import { contactDoc } from "#/content/contact.ts";
@@ -28,6 +29,17 @@ const PUBLIC = path.resolve(import.meta.dirname, "../public");
 const publicFile = (sitePath: string) => path.join(PUBLIC, sitePath);
 
 const docs = [homeDoc, discoverDoc, buildDoc, docsDoc, aboutDoc, contactDoc, privacyDoc, termsDoc];
+
+test("each featured game's covers and gameplay clip exist on disk", () => {
+  for (const game of featuredGames) {
+    for (const file of [game.preview, game.previewPortrait, game.clip]) {
+      if (file !== undefined) {
+        const asset = statSync(publicFile(file));
+        assert.ok(asset.isFile() && asset.size > 0, `${game.name} has an invalid ${file}`);
+      }
+    }
+  }
+});
 
 describe("committed og media", () => {
   test("the trailer and its poster exist, and the trailer stays under 2.5 MB", () => {

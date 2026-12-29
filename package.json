@@ -32,6 +32,7 @@
     "dev:pacman": "turbo watch dev -F @repo/pacman...",
     "dev:tetris": "turbo watch dev -F @repo/tetris...",
     "dev:starfall": "turbo watch dev -F @repo/starfall...",
+    "dev:paper-rush": "turbo watch dev -F @repo/paper-rush...",
     "dev:pong": "turbo watch dev -F @repo/pong...",
     "dev:bonk-derby": "turbo watch dev -F @repo/bonk-derby...",
     "dev:kapow": "turbo watch dev -F @repo/kapow...",

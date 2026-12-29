@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" fill="none" preserveAspectRatio="none">
+ <defs>
+ <pattern id="mesh" width="19" height="19" patternUnits="userSpaceOnUse"><path d="m0 0 19 19M0 19 19 0" stroke="#4768ae" stroke-width=".6"/></pattern>
+ <pattern id="ruler" width="6" height="10" patternUnits="userSpaceOnUse"><path d="M0 0v9" stroke="#243567" stroke-width="1.4"/></pattern>
+ <pattern id="windows" width="17" height="28" patternUnits="userSpaceOnUse"><path d="M1 1h9v19H1z" stroke="#234490" stroke-width=".8"/></pattern>
+ <g id="buildings" stroke="#244d9b" stroke-linejoin="round" stroke-width="1.25">
+ <path d="M-20 440 66 500v312l-86 36z" fill="url(#mesh)"/>
+ <path d="M66 500 210 575v209L66 812M-12 451l78 55 145 75M12 473V311m-4 130 34 24v21M-9 547l75 25 144 47M62 489v331M210 562v232"/>
+ <path d="M86 830V667l76-24 70 18v145l-146 24zM162 643v175M86 679l76-24 70 16M80 672l5 2 76-25 74 18M180 650v-68l1-32M190 649v-42M178 590h21"/>
+ <path d="M86 679v151l76-12V655z" fill="url(#windows)"/>
+ <path d="M-4 633 118 703v200H-4z" fill="#faf7ec"/>
+ <path d="M-4 633 118 703l120-21 95 28v189H-4zM118 703v210M238 682v205M238 698l95 29M-4 646l122 71 120-19M-4 678l122 60 120-19M109 840h-9l-110-23M-7 696l125 58"/>
+ <path d="m-4 678 122 60v171H-4zM238 698l95 29v181h-95z" fill="url(#mesh)"/>
+ <path d="m-3 546 502 158M-4 884l485-133M-8 776l490-34M-5 515l538 175M-6 901l136-198M-3 817l124 42"/>
+ </g>
+ </defs>
+ <g stroke="#264992" stroke-width="1.7" stroke-dasharray="10 7" opacity=".55">
+ <path d="M-20 316C75 318 211 252 137 200 70 157 41 305 279 149"/>
+ <path d="M1460 599C1340 562 1302 366 1378 369 1463 369 1420 506 1343 392 1314 342 1340 205 1190 187"/>
+ </g>
+ <g stroke="#234597" stroke-width="2" stroke-linejoin="round" opacity=".68">
+ <path d="m241 133 111-30-54 78-19-24-23 9 13-23zM352 103l-83 40-13 23zM279 157l73-54-63 66" fill="#faf8eb"/>
+ <path d="m256 166 96-63-83 40z" fill="url(#mesh)"/>
+ <path d="M235 174l-38 15m31-25-21 3m47 9-22 15M266 114l14-24m-23 28-20-8m108 37 15-7m-12 14 19 6"/>
+ <path d="m1202 154-104 5 93 62-5-34 24-6-38-12zM1098 159l88 28-14-18M1210 181l-112-22 104-5-30 15" fill="#faf8eb"/>
+ <path d="m1098 159 112 22-38-12z" fill="url(#mesh)"/>
+ <path d="M1214 167l57 15m-64-5 32 10m-32-33 31 5M1136 130l3-15m5 19 15-17M1440 295l-72-65m64 75-19-12M9 362l50-15M25 365l25-6"/>
+ </g>
+ <g opacity=".32"><use href="#buildings"/><use href="#buildings" transform="translate(1440 0) scale(-1 1)"/></g>
+ <path fill="url(#ruler)" opacity=".55" d="M500 875h440v9H500z"/>
+</svg>
