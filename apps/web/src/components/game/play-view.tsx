@@ -55,7 +55,7 @@ export const PlayView = () => {
 
   return (
     <div className="relative">
-      <div className="nav-surface absolute inset-0 rounded-xl" />
+      <div className="nav-surface absolute inset-0 rounded-full" />
       <FadeInBlur>
         <InputGroup variant="bare" className="h-11 gap-0.5 md:h-9">
           <InputGroupAddon flush>
@@ -63,6 +63,7 @@ export const PlayView = () => {
               size="icon-xs"
               nativeButton={false}
               variant="quiet"
+              className="size-9 md:size-7"
               render={
                 <a
                   href={url}
@@ -93,6 +94,7 @@ export const PlayView = () => {
               size="icon-xs"
               aria-label="Refresh game"
               variant="quiet"
+              className="size-9 md:size-7"
             >
               <RefreshCwIcon className={cn(loading && "animate-spin")} />
             </InputGroupButton>
