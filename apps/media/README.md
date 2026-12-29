@@ -57,13 +57,9 @@ pnpm -F @repo/media build:cloudflare   # also build the three images with Docker
 pnpm -F @repo/media exec cf dev        # run the Worker and its containers on this machine
 ```
 
-`deploy` runs [`scripts/push-images.ts`](./scripts/push-images.ts), then `cf deploy`.
-The script tags each image with a hash of its Dockerfile and the files it copies,
-builds and pushes only the ones whose tag Cloudflare's registry does not hold
-yet, and pins the deploy to their digests (`.cache/images.json`). So a deploy that
-touches no image needs no Docker, a slow upload is retried without half a deploy
-behind it, and a revert finds its old image already pushed. Base images and
-apt packages refresh only when a Dockerfile changes.
+`cf deploy` builds the images with Docker, pushes the layers Cloudflare's registry
+does not hold yet, and only then uploads the Worker, so a failed push changes
+nothing live: retry the build.
 
 Deploys from Cloudflare Workers Builds on push to `main`, never by hand. Its
 watch paths are `apps/media/*`, `apps/cli/*`, `packages/asset-tools/*`,

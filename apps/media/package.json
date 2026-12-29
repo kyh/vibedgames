@@ -7,7 +7,7 @@
     "build": "node scripts/build-container.ts",
     "build:cloudflare": "cf build",
     "clean": "rm -rf .cache .cloudflare .turbo .wrangler dist container/dist node_modules",
-    "deploy": "node scripts/push-images.ts && cf deploy",
+    "deploy": "cf deploy",
     "test": "node --test scripts/*.test.ts",
     "typecheck": "cf workers types && tsrs --noEmit && tsrs --noEmit -p container && tsrs --noEmit -p scripts"
   },

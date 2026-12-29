@@ -1,26 +1,11 @@
 import { bindings, defineConfig, defineContainer, defineWorker, exports } from "cf/config";
-import { z } from "zod";
 
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
-const optionalJson = async (path: string) => {
-  const file: unknown = await import(path, { with: { type: "json" } }).catch(() => ({}));
-
-  return file;
-};
-
-// WARNING: only scripts/push-images.ts writes this file, right before a deploy; without it (local dev, typecheck) an image is its Dockerfile.
-const pushed = z
-  .object({ default: z.record(z.string(), z.string()).default({}) })
-  .parse(await optionalJson("./.cache/images.json"));
-
-const imageOf = (image: "blender" | "browser" | "tools") => {
-  const reference = pushed.default[image];
-
-  return reference === undefined
-    ? { buildContext: "./container", dockerfile: `./container/${image}.Dockerfile` }
-    : { reference };
-};
+const imageOf = (image: "blender" | "browser" | "tools") => ({
+  buildContext: "./container",
+  dockerfile: `./container/${image}.Dockerfile`,
+});
 
 const tools = defineContainer({
   images: { tools: imageOf("tools") },
