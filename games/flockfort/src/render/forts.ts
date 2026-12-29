@@ -158,7 +158,7 @@ export class Forts {
     this.lines.frustumCulled = false;
     this.lines.count = 0;
     this.links = new Map(
-      (["bale", "timber", "cobble"] as const).map((kind) => {
+      (["bale", "timber", "cobble", "ivy"] as const).map((kind) => {
         const mesh = new THREE.InstancedMesh(link(kind), paint, LINKS);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
@@ -357,25 +357,26 @@ export class Forts {
 
     for (const p of corner.values()) {
       const stuff = p.kind === "hollow" ? "bale" : p.kind;
-      const mesh = this.links.get(stuff);
 
       for (const [dx, dy] of [
         [2, 0],
         [0, 2],
       ] as const) {
         const next = corner.get((p.x + dx) * 1000 + p.y + dy);
-        const n = counts.get(stuff) ?? 0;
         const kin = next && (next.kind === "hollow" ? "bale" : next.kind) === stuff;
+        const fill = kin === true ? stuff : "ivy";
+        const mesh = this.links.get(fill);
+        const n = counts.get(fill) ?? 0;
         const ready = next ? Math.min(this.ageOf(p, now), this.ageOf(next, now)) - 0.3 : -1;
 
-        if (mesh && kin === true && ready > 0 && n < LINKS) {
+        if (mesh && next && ready > 0 && n < LINKS) {
           const own = Math.sin(p.id * 3.7 + dx);
           const pop = Math.min(1, ready * 5);
           this.at.set(p.x + 1 + dx / 2, 0, p.y + 1 + dy / 2);
           this.turn.setFromEuler(this.tilt.set(0, (dx ? 0 : Math.PI / 2) + own * 0.12, 0));
           this.size.set(1, (0.92 + own * 0.14) * pop, 1);
           mesh.setMatrixAt(n, this.m.compose(this.at, this.turn, this.size));
-          counts.set(stuff, n + 1);
+          counts.set(fill, n + 1);
         }
       }
     }

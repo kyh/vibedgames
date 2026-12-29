@@ -175,7 +175,7 @@ const timber = (wear: Wear = 0, kin: Kin = 0) => {
   return weld(parts);
 };
 
-const STONES = [P.stone, P.stoneLight, "#998e98", "#b0a49c"] as const;
+const STONES = ["#b0a494", "#bbaf9d", "#a89c8f", "#b5a896"] as const;
 
 type Hewn = readonly [x: number, y: number, z: number, w: number, h: number, d: number];
 
@@ -551,7 +551,15 @@ export const boulder = () => {
 };
 
 /** What fills the seam between two pieces of a run, so the run reads as one wall. */
-export const link = (kind: "bale" | "timber" | "cobble") => {
+export const link = (kind: "bale" | "timber" | "cobble" | "ivy") => {
+  if (kind === "ivy") {
+    return weld([
+      ...moss(0.42, 0, 0.24, 0.62),
+      ...moss(0.5, 0.04, 0.42, 0.05),
+      ...moss(0.38, -0.05, 0.3, -0.6),
+    ]);
+  }
+
   if (kind === "bale") {
     return weld([
       ...turned(hayBlock(0, 0, 0, 0.78, 3), 0.05).map((g) => g.scale(0.8, 1, 0.82)),
@@ -568,8 +576,8 @@ export const link = (kind: "bale" | "timber" | "cobble") => {
   }
 
   return weld([
-    part(hewn(0.8, 0.72, 0.9, 4), P.stone, { at: [0, 0.36, 0.36], wash: 0.8 }),
-    part(hewn(0.72, 0.84, 0.86, 9), P.stoneLight, { at: [0.03, 0.42, -0.42], wash: 0.8 }),
+    part(hewn(0.8, 0.72, 0.9, 4), STONES[0], { at: [0, 0.36, 0.36], wash: 0.8 }),
+    part(hewn(0.72, 0.84, 0.86, 9), STONES[1], { at: [0.03, 0.42, -0.42], wash: 0.8 }),
     ...moss(0.24, 0.02, 0.86, -0.4),
   ]);
 };

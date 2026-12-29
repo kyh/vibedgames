@@ -271,11 +271,18 @@ const kindAt = (x: number, z: number, roll: number) => {
   return roll > 0.72 ? FIR : Math.floor(roll * 4.1);
 };
 
+const PETALS = {
+  helpers: "",
+  name: "petals",
+  paint: `if (texture2D(uMist, vFoot / ${GRID}.0).g > 0.2) { discard; }`,
+  uniforms: {},
+};
+
 /** The meadow: painted ground, pen, den, trees and rocks, all from the round's seed. */
 export class Ground {
   readonly group = new THREE.Group();
   private readonly paint = painted(FIELD);
-  private readonly petals = painted({ brush: 0, whole: true });
+  private readonly petals = painted({ brush: 0, own: PETALS, whole: true });
   private readonly set = new THREE.Group();
   private readonly stumps: THREE.InstancedMesh;
   private readonly leaves: THREE.InstancedMesh[];

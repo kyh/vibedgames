@@ -140,7 +140,7 @@ export const GRIP = 0.34;
 
 const SWING = 0.2;
 
-/** How firmly a wolf hugs what it caught, 0 to 1, until it lets go. */
+/** How firmly a wolf holds what it caught, 0 to 1, until it lets go. */
 export const hug = (since: number) => {
   const go = GRIP * FLIGHT;
 
@@ -155,19 +155,11 @@ const ease = (from: number, to: number, x: number) => {
   return k * k * (3 - 2 * k);
 };
 
-/**
- * Where a wolf carries its catch, over its time in the grip: how much of it is seized, how far
- * out, round to which side of straight ahead and how high.
- */
+/** A catch swung up overhead: how much of the reach is left and how much of the height is won. */
 export const carry = (held: number) => {
-  const up = ease(0.7, 1, held);
+  const a = ease(0.02, 0.5, held) * Math.PI * 0.5;
 
-  return {
-    far: 1.28 + up * 0.12,
-    high: 0.24 * ease(0, 0.2, held) - Math.sin(ease(0.48, 0.8, held) * Math.PI) * 0.18 + up * 1.35,
-    round: 0.85 + up * 0.55,
-    seize: ease(0, 0.3, held),
-  };
+  return { high: Math.sin(a), out: Math.cos(a) };
 };
 
 /** Hurling a catch: -1 it is swung up overhead, 1 let go, then down. */

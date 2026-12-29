@@ -774,7 +774,8 @@ export class Fx {
         w.size * 0.86 * (1 + 0.45 * Math.max(0, 1 - age * 6) - 0.5 * Math.max(0, 1 - age * 16));
 
       w.sprite.scale.set(3.6 * pop, 1.2 * pop, 1);
-      w.sprite.material.opacity = age > 0.7 ? (1 - age) / 0.3 : 1;
+      w.sprite.material.opacity =
+        (age > 0.7 ? (1 - age) / 0.3 : 1) * this.clear(w.x, w.sprite.position.y, w.z, 0.5);
     }
 
     this.updateDomes(now);

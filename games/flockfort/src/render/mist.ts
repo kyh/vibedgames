@@ -7,6 +7,11 @@ import type { Team, World } from "../sim/world.ts";
 import { world as painted } from "./paint.ts";
 
 const data = new Uint8Array(GRID * GRID * 4).fill(255);
+
+for (let i = 1; i < data.length; i += 4) {
+  data[i] = 0;
+}
+
 const texture = new THREE.DataTexture(data, GRID, GRID);
 
 texture.magFilter = THREE.LinearFilter;
@@ -29,6 +34,8 @@ export class Mist {
   private readonly soft = new Float32Array(GRID * GRID).fill(1);
   private readonly shown = new Uint8Array(GRID * GRID).fill(1);
   private readonly trod = new Float32Array(GRID * GRID);
+  private readonly worn = new Float32Array(GRID * GRID);
+  private wornAt = 0;
   private readonly found = new Set<number>();
   private nextAt = 0;
   private stepAt = -9;
@@ -58,7 +65,31 @@ export class Mist {
       this.advance(world, now, fresh);
     }
 
+    this.wear(now);
     painted.uBlend.value = Math.min(1, (now - this.stepAt) / STEP);
+  }
+
+  private wear(now: number) {
+    const gone = now - this.wornAt;
+    const share = gone < 0 || gone > 1 ? 1 : gone * 5;
+    this.wornAt = now;
+    let changed = false;
+
+    for (let i = 0; i < this.worn.length; i += 1) {
+      const from = this.worn[i] ?? 0;
+      const to = this.trod[i] ?? 0;
+
+      if (from !== to) {
+        const step = Math.max(-share * 0.5, Math.min(share, to - from));
+        this.worn[i] = from + step;
+        data[i * 4 + 1] = Math.round((from + step) * 255);
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      texture.needsUpdate = true;
+    }
   }
 
   private advance(world: World, now: number, fresh: boolean) {
@@ -69,7 +100,6 @@ export class Mist {
     for (let i = 0; i < this.soft.length; i += 1) {
       const next = Math.round((this.soft[i] ?? 0) * 255);
       data[i * 4] = fresh ? next : (data[i * 4 + 2] ?? 0);
-      data[i * 4 + 1] = Math.round((this.trod[i] ?? 0) * 255);
       data[i * 4 + 2] = next;
     }
 

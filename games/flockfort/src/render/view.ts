@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { Cue, Pose } from "../net/wire.ts";
 import { FLIGHT, GRID, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
-import { MID, PEN, at, inPen } from "../sim/map.ts";
+import { MID, PEN, at } from "../sim/map.ts";
 import { STAGE } from "../sim/vignette.ts";
 import { eyesOf, sees } from "../sim/sight.ts";
 import { isPup } from "../sim/world.ts";
@@ -56,6 +56,7 @@ export class View {
   private readonly pace = new Map<string, number>();
   private readonly lunges = new Map<string, number>();
   private readonly presence = new Map<string, { seenAt: number; k: number }>();
+  private readonly landed = new Map<string, number>();
   private readonly tossed = new Map<
     string,
     { x: number; y: number; at: number; by: string; high: number; from: { x: number; y: number } }
@@ -361,22 +362,6 @@ export class View {
     return unit.team === "wolf" ? Math.max(0, pack.toSorted().indexOf(lead)) % FURS.length : 0;
   }
 
-  private static roomBeside(by: { x: number; y: number }, side: number) {
-    const x = by.x + side * 0.96;
-    const z = by.y + 0.84;
-    const near = inPen(by.x, by.y, 2.4);
-    const post = near ? [PEN.x0 + 0.5, PEN.x1 - 0.5].find((p) => Math.abs(p - x) < 1.3) : undefined;
-
-    const rail = near
-      ? [PEN.y0 + 0.5, PEN.y1 - 0.5].find((p) => p - z > -0.5 && p - z < 1.6)
-      : undefined;
-
-    return {
-      x: post === undefined ? 0 : side * Math.min(0, side * (post - x) - 1.6),
-      y: rail === undefined ? 0 : rail - z - 1.6,
-    };
-  }
-
   private roomFor(id: string, pose: Pose) {
     let room = 9;
 
@@ -457,7 +442,7 @@ export class View {
     const lunge = this.lunges.get(unit.id);
 
     if (lunge !== undefined) {
-      actor.lunge(now, lunge, View.walled(world, pose, lunge) ? 0.3 : 1);
+      actor.lunge(now, lunge, View.walled(world, pose, lunge) ? 0.42 : 1);
       this.lunges.delete(unit.id);
     }
 
@@ -466,7 +451,7 @@ export class View {
     }
 
     const sheep = unit.team === "sheep";
-    actor.room = sheep ? 9 : this.roomFor(unit.id, pose) - (actor.missed ? 0.75 : 0);
+    actor.room = this.roomFor(unit.id, pose) - (actor.missed ? 0.75 : 0);
 
     actor.pose(unit, toss ?? this.aside(unit, pose, actor, now, dt), {
       alarm: sheep && View.hunted(world, pose),
@@ -485,7 +470,10 @@ export class View {
     const nudge = this.elbow(unit, pose, held, !actor.foe, now, dt);
     const dodge = this.dodge(unit.id, now);
 
-    return { ...pose, x: pose.x + nudge.x + dodge.x, y: pose.y + nudge.y + dodge.y };
+    const dazed = unit.puff && now - (this.landed.get(unit.id) ?? -9) < 0.6;
+    const f = dazed ? Math.PI / 2 : pose.f;
+
+    return { ...pose, f, x: pose.x + nudge.x + dodge.x, y: pose.y + nudge.y + dodge.y };
   }
 
   private static hopeful(world: World, unit: Unit, freed: Map<string, number>, now: number) {
@@ -613,6 +601,7 @@ export class View {
 
     if (k < 0 || k >= 1 || !unit.puff) {
       this.tossed.delete(unit.id);
+      this.landed.set(unit.id, now);
       this.fx.thump(pose.x, pose.y, now, 1.3);
       this.stage.kick(unit.id === this.mine ? 0.35 : 0);
 
@@ -623,16 +612,11 @@ export class View {
 
     if (k < GRIP && holder) {
       const held = k / GRIP;
-      const { high, seize } = carry(held);
-      const { a, far } = holder.grasp(held);
-      const { x, z } = holder.root.position;
-      const was = Math.atan2(from.from.x - x, from.from.y - z);
-      const reach = Math.min(1.8, Math.hypot(from.from.x - x, from.from.y - z));
-      const way = was + Math.atan2(Math.sin(a - was), Math.cos(a - was)) * seize;
-      const out = reach + (far - reach) * seize;
-      from.x = x + Math.sin(way) * out;
-      from.y = z + Math.cos(way) * out;
-      from.high = high + Math.max(0, -Math.cos(was)) * Math.sin(seize * Math.PI) * 1.5;
+      const { high, out } = carry(held);
+      const top = holder.crown();
+      from.x = top.x + (from.from.x - top.x) * out;
+      from.y = top.z - 0.12 + (from.from.y - top.z) * out;
+      from.high = top.y * high;
 
       return { a: 0, f: Math.PI / 2, high: from.high, k, x: from.x, y: from.y };
     }
@@ -779,16 +763,7 @@ export class View {
           const from = this.snapAt(cue, size, now);
 
           if (from) {
-            const a = Math.atan2(from.y - cue.y, from.x - cue.x);
-            const off = size * 0.3;
-            const over = 1 + Math.max(0, from.y - cue.y) * 0.45;
-            this.fx.gnaw(
-              cue.x + Math.cos(a) * off,
-              over,
-              cue.y + Math.sin(a) * off * 0.5,
-              now,
-              CHIPS[kind],
-            );
+            this.fx.gnaw(from.x, from.y, from.z, now, CHIPS[kind]);
           } else {
             this.fx.chip(cue.x, 1, cue.y, now, CHIPS[kind], 6, 0.6);
           }
@@ -839,9 +814,12 @@ export class View {
       return null;
     }
 
-    this.fx.chomp(() => actor.muzzle(), now);
+    const a = Math.atan2(from.y - cue.y, from.x - cue.x);
+    const off = size * 0.34;
+    const to = new THREE.Vector3(cue.x + Math.cos(a) * off, 0.95, cue.y + Math.sin(a) * off);
+    this.fx.chomp(() => to, now);
 
-    return from;
+    return to;
   }
 
   private bodyCue(cue: Cue, world: World, now: number, me: string) {
@@ -859,10 +837,7 @@ export class View {
           x: cue.x,
           y: cue.y,
         });
-        this.actors
-          .get(cue.by)
-          ?.fling(now, Math.atan2(MID - by.y, MID - by.x), cue.x < by.x ? -1 : 1);
-        this.dodges.set(cue.by, { at: now, ...View.roomBeside(by, cue.x < by.x ? -1 : 1) });
+        this.actors.get(cue.by)?.fling(now, Math.atan2(MID - by.y, MID - by.x));
 
         if (there) {
           this.fx.shear(cue.x, cue.y, now);
@@ -889,7 +864,7 @@ export class View {
       case "rescue": {
         this.fx.free(cue.x, cue.y, now, coat(unit?.skin ?? 0));
         this.freed.set(cue.id, now);
-        this.actors.get(cue.id)?.cheer(now + 1.3, now + 0.12);
+        this.actors.get(cue.id)?.release(now);
         this.fx.word("Free!", cue.x, 3.3, cue.y, now, "#a8f5b4", 1);
         this.actors.get(cue.by)?.cheer(now + 1.9, now);
         break;

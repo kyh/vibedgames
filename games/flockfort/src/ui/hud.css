@@ -99,8 +99,20 @@ input {
 .feed.thin {
   opacity: 0;
 }
-.feed {
+.feed,
+.top,
+.cards,
+.skills,
+.map,
+.purse {
   transition: opacity 0.2s;
+}
+.top.thin,
+.cards.thin,
+.skills.thin,
+.map.thin,
+.purse.thin {
+  opacity: 0.38;
 }
 .spy {
   left: -19px;

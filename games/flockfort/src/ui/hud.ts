@@ -610,6 +610,8 @@ export class Hud {
         }
       }
 
+      const near = node === this.coach || node === this.feed ? reach : reach * 0.4;
+
       const under =
         box.width > 0 &&
         heads.some((h) => {
@@ -617,10 +619,10 @@ export class Hud {
           const y = ((1 - h.y) / 2) * tall;
 
           return (
-            x > box.left - reach &&
-            x < box.right + reach &&
-            y > box.top - reach &&
-            y < box.bottom + reach
+            x > box.left - near &&
+            x < box.right + near &&
+            y > box.top - near &&
+            y < box.bottom + near
           );
         });
 
