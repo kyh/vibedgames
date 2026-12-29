@@ -1,6 +1,5 @@
 import { polish } from "./polish.ts";
 import { motes } from "./motes.ts";
-import { reflectedLight } from "./portrait.ts";
 import { streamers } from "./streamers.ts";
 import { monuments } from "./monuments.ts";
 import { jumpHeight, obstruction } from "./arena.ts";
@@ -180,8 +179,8 @@ rim.position.set(-5, 3, 4);
 
 scene.add(rim);
 
-const ring = (c: number, y = 0.03) => {
-  const a = mesh(new T.RingGeometry(0.97, 1, 100), flat(c));
+const ring = (c: number, y = 0.03, inner = 0.97) => {
+  const a = mesh(new T.RingGeometry(inner, 1, 100), flat(c));
   a.rotation.x = -PI / 2;
   a.position.y = y;
 
@@ -359,7 +358,7 @@ const units = palette.map((c, i) => {
 
   bubble.visible = false;
 
-  const base = ring(c);
+  const base = ring(c, 0.025, 0.939);
 
   const shadow = mesh(
     new T.PlaneGeometry(2.6, 1.6),
@@ -778,7 +777,6 @@ let last = 0;
 export const reset = () => {
   last = 0;
   eclipse = 0;
-  reflectedLight.radiance.value.setScalar(0);
   flareLight.intensity = 0;
   shake = 0;
 
@@ -1140,8 +1138,6 @@ export const draw = (
 
   dust.rotation.y = t * 0.04;
   dust.position.y = 0.6 * sin(t * 0.83);
-  reflectedLight.origin.value.copy(flareLight.position);
-  reflectedLight.radiance.value.copy(flareLight.color).multiplyScalar(flareLight.intensity / 42);
   reflect();
   renderer.render(scene, cam);
 };
@@ -1179,7 +1175,6 @@ backlight.material.opacity = 0.38;
 export const openStudio = () => {
   backlight.visible = false;
   stage.material.color.setHex(0xe4_ec_ff);
-  reflectedLight.radiance.value.setScalar(0);
 
   return {
     glow,
@@ -1205,7 +1200,6 @@ export const inspect = (hero: number, model: Fighter, dialog: HTMLDialogElement)
   }
 
   const figure = actor;
-  figure.helmet(false);
   orbit.material.color.setHex(tint);
   backlight.material.color.setHex(tint);
   let angle = -0.3;
@@ -1274,16 +1268,6 @@ export const inspect = (hero: number, model: Fighter, dialog: HTMLDialogElement)
     },
     { signal },
   );
-  const helmet = dialog.querySelector("#helmModel");
-  helmet?.addEventListener(
-    "click",
-    () => {
-      const visible = helmet.getAttribute("aria-pressed") !== "true";
-      figure.helmet(visible);
-      helmet.setAttribute("aria-pressed", String(visible));
-    },
-    { signal },
-  );
   dialog.querySelector("#runModel")?.addEventListener(
     "click",
     () => {
@@ -1301,6 +1285,8 @@ export const inspect = (hero: number, model: Fighter, dialog: HTMLDialogElement)
   );
   let frameId = 0;
 
+  const focus = new T.Vector3();
+
   const renderModel = (now: number) => {
     const dt = Math.max(0, Math.min(0.1, (now - lastTime) / 1000));
     lastTime = now;
@@ -1308,7 +1294,7 @@ export const inspect = (hero: number, model: Fighter, dialog: HTMLDialogElement)
     const height = zoom ? Math.max(0.37, 0.235 / cam.aspect) * padding : 1.65 * padding;
     const width = height * cam.aspect;
     Object.assign(lens, { left: -width, right: width, top: height, bottom: -height });
-    lens.position.set(0, zoom ? 1.8 : 1.79, 5);
+    lens.position.set(0, 1.65, 5);
     lens.rotation.x = zoom ? 0 : -0.14;
     lens.updateProjectionMatrix();
     model.dz = running ? 5.6 : 0;
@@ -1317,7 +1303,12 @@ export const inspect = (hero: number, model: Fighter, dialog: HTMLDialogElement)
     model.dx = model.dz * model.fx;
     model.dz *= model.fz;
     figure.draw(model, dt, now / 1000);
-    reflectedLight.radiance.value.setScalar(0);
+
+    if (zoom) {
+      figure.head.getWorldPosition(focus);
+      lens.position.set(focus.x, focus.y - 0.045, 5);
+    }
+
     renderer.render(studio, lens);
     frameId = requestAnimationFrame(renderModel);
   };

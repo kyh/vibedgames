@@ -28,7 +28,7 @@ Pick your fighter and equip two of their three signature spells before practice 
 
 ## Animation viewer
 
-Open `/?viewer=1` for every fighter's movement, dodges and casts in the [Animation Lab](../../packages/animation-lab/README.md). Each clip is the real rig and motion code, recorded once at 120 steps a second, so it can be scrubbed, measured and compared. The sweep checks that planted toes stay put, that joints stay inside the limits in `src/posture.ts` and that loops close. The portable HTML leaves the viewer out.
+Open `/?viewer=1` for every fighter's movement, dodges and casts in the [Animation Lab](../../packages/animation-lab/README.md). The viewer records the game's 52-joint poses at 120 steps a second for scrubbing, measurements and comparisons. The sweep checks estimated toe contacts, knee and wrist limits, joint speeds and loop continuity. The portable HTML leaves the viewer out.
 
 ## Controls
 
@@ -66,16 +66,8 @@ With the development server running and Chromium installed at /usr/bin/chromium,
 
 ## Production notes
 
-The six fighters use the supplied Elemental Vanguard sculpt, separated and simplified in Blender, with custom skin weights and projected front, rear and portrait illustrations. Each skeleton uses 15 bones, including two wrist joints weighted at load time. The illustrations are original generated art. The ten Sound clips include a wind bed, impacts and hazard cues. No Spellscape model, game code, or audio is bundled.
+The six custom Meshy fighters share a 52-bone Mixamo skeleton layout and a single 13-clip OpenGame animation library. The selection portraits show the same models as the arena. See [fighter assets and motion](art/MOTION.md) for sources, usage terms and runtime details. The ten Sound clips include a wind bed, impacts and hazard cues. No Spellscape model, game code, or audio is bundled.
 
 Online play trusts the current host. It does not provide ranked matchmaking, durable match persistence or a dedicated authoritative server.
 
 Additional checks with the dev server running include `node tools/check.mts handoff` for host departure after victory, `node tools/results-check.mts` for a controlled final knockout with two rendered clients, and `node tools/render-check.mts` for sampled poses. See [QA notes](art/QA.md) for the results and limitations.
-
-The runtime loads the six meshes in roster order from `vanguard.bin`. Each starts with four little-endian unsigned 32-bit counts for vertices, front indices, rear indices and face indices. Each 20-byte vertex stores three signed 16-bit position coordinates in ten-thousandths of a world unit, two normalized unsigned 16-bit texture coordinates, four byte-sized joint indices, four normalized byte weights and a normalized 16-bit shade. A contiguous unsigned 16-bit index buffer follows.
-
-## Character motion
-
-The run and casting performances come from Meshy’s biped library. A Mixamo rig on Low Poly Knight supplied the source joint motion. Only retargeted rotations ship with the game. The fighter meshes still use the six Vanguard designs.
-
-`movement.bin` stores a run loop followed by excerpts from Meshy actions 125, 127, 129–133 and 136. Each track contains 37 samples of the chest, right upper arm, right forearm, left upper arm and left forearm in that order. Each local quaternion uses four signed little-endian 16-bit components in XYZW order scaled by 32767. The renderer blends these with the character’s stance and follows each shoulder swing with elbow and wrist movement. Foot contact uses world-space inverse kinematics. Leg recovery blends into hip-driven forward kinematics. See [movement profiles and biomechanics](art/MOTION.md) for the cadence, stride, pitch and joint limits. The 3D viewer slows down signature casts so the full gesture is visible.

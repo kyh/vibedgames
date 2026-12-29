@@ -99,7 +99,7 @@ export const selectKit = (
   }
 
   const art = document.createElement("style");
-  art.textContent = `#heroes i, #loadout .splash div { background-image:url("${asset("heroes.png")}") }
+  art.textContent = `#heroes i, #loadout .splash div { background-image:url("${asset("heroes.webp")}") }
     #choices i { background-image:url("${asset("arts.png")}") }`;
   root.append(art);
 

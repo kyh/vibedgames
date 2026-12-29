@@ -2,7 +2,13 @@
 
 ## Automated combat
 
-The suite includes 39 simulation tests and eight motion tests. They cover the 18 fighter kits and their different cooldowns and effects. The simulation tests cover manual aim, grazing hits, projectile impact order, misses, stationary dash, ground targeting and spectator handoff. They cover simultaneous dash priority, reflection, knockback and recovery, round and match progression, draw replay, eight independent seats, multi-target Nova, all possible winners, bot leading and upgrade persistence. A reviewer also ran a 17-round progression and verified bystander interception.
+The suite includes 39 simulation tests and 26 motion and roster tests. They cover the 18 fighter kits and their different cooldowns and effects. The simulation tests cover manual aim, grazing hits, projectile impact order, misses, stationary dash, ground targeting and spectator handoff. They cover simultaneous dash priority, reflection, knockback and recovery, round and match progression, draw replay, eight independent seats, multi-target Nova, all possible winners, bot leading and upgrade persistence. A reviewer also ran a 17-round progression and verified bystander interception.
+
+## Fighter motion
+
+The knee speed test samples forward, diagonal, lateral and backward movement plus jumps at 120 Hz. It keeps both knees below 1,440 degrees per second. Each fighter tests both wrists and all 30 finger joints during running, casting and recovery. In a sampled running stride, the tests measure edges near the knees against the bind mesh, check for stray triangles and flag excessive stretching. The roster must stay below 4 MiB with no more than 30,000 triangles per fighter.
+
+A separate check sampled 70 frames per fighter during running, lateral movement and jumping. It measured edges longer than one centimeter within 13 centimeters of knee height. The maximum sampled stretch on Varr fell from 2.40× to 1.61× the original edge length. Sola and Ren both finished below 1.81×. Their loose trousers can still stretch near the upper inseam during wide strides. The 483,084-byte shared animation GLB matched the earlier pack byte for byte.
 
 ## Cover and mobility
 

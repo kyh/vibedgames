@@ -105,6 +105,6 @@ Compare writes `trial.before.jpg` and `trial.jpg` with both reports on stdout. B
 - Lunerfall uses `phaserClip` with retimed attack frames, strike markers and reach overlays.
 - Battle Arena uses `threePose` after updating world matrices. Try `?viewer=1&char=knight&clip=Running_B` with Trails, Skeleton and Side. Running clips use the champion's base speed and estimated foot contacts. One stage unit is treated as one metre.
 - MOBA keeps real combat in live scenarios. Use the faction switch and cast spells against the dummy. Review recordings for effects that depend on simulation state.
-- Riftveil bakes procedural motion with `bakeClip`: springs, foot IK and captured casts. Its toes are the contact points and its joint limits come from the game.
+- Riftveil uses `bakeClip` to record the shared motion clips and hand poses on six Meshy rigs. It tracks toe contacts, knee flexion and wrist deviation.
 - Strikeforce shows each soldier twice over: the source clips from the model file, and what the game makes of them once they are blended, aimed and turned into a ragdoll. Compare `jog` with `jogging`.
 - Showdown bakes its champions' attacks, supers and dodges from the match code, on the game's own renderer.
