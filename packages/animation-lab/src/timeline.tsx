@@ -84,6 +84,16 @@ const Lane = ({
   );
 };
 
+const shortest = (duration: number) => Math.min(0.05, duration / 2);
+
+const setRange = (lab: Controller, [from = 0, to = 0]: readonly number[], duration: number) => {
+  const end = to > duration - 0.002 ? duration : to;
+
+  if (end - from >= shortest(duration) - 0.001) {
+    lab.setRange([from, end]);
+  }
+};
+
 const Playhead = ({
   clock,
   duration,
@@ -120,6 +130,50 @@ const Playhead = ({
   </Slider.Root>
 );
 
+const Range = ({ lab, duration }: { lab: Controller; duration: number }) => {
+  const range = lab.state().range ?? [0, duration];
+
+  const thumb = (index: 0 | 1, label: string) => (
+    <Slider.Thumb
+      index={index}
+      aria-label={label}
+      onKeyDownCapture={(event) => {
+        const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+
+        if (direction !== undefined) {
+          event.preventDefault();
+          event.stopPropagation();
+          const moved = range[index] + direction / 60;
+          const next = index === 0 ? [moved, range[1]] : [range[0], moved];
+          setRange(lab, next, duration);
+        }
+      }}
+    />
+  );
+
+  return (
+    <Slider.Root
+      className="range"
+      min={0}
+      max={duration}
+      step={0.001}
+      minStepsBetweenValues={Math.round(shortest(duration) * 1000)}
+      value={[...range]}
+      onValueChange={(next) => {
+        setRange(lab, next, duration);
+      }}
+    >
+      <Slider.Control className="track">
+        <Slider.Track>
+          <Slider.Indicator className="part" />
+          {thumb(0, "Loop from")}
+          {thumb(1, "Loop to")}
+        </Slider.Track>
+      </Slider.Control>
+    </Slider.Root>
+  );
+};
+
 const Head = ({ clock, duration }: { clock: Clock; duration: number }) => (
   <b style={{ left: percent(useTime(clock) / duration) }} />
 );
@@ -144,6 +198,7 @@ const Time = ({
 );
 
 const Tracks = ({
+  lab,
   tracks,
   failures,
   clock,
@@ -152,6 +207,7 @@ const Tracks = ({
   seek,
   step,
 }: {
+  lab: Controller;
   tracks: Track[];
   failures: Finding[];
   clock: Clock;
@@ -161,6 +217,7 @@ const Tracks = ({
   step: (direction: number) => void;
 }) => {
   const sections = useContext(Sections);
+  const { range } = lab.state();
   const joints = tracks.filter((track) => track.kind === "joint");
 
   const lane = (track: Track) => (
@@ -181,9 +238,19 @@ const Tracks = ({
             <Head clock={clock} duration={duration} />
           </div>
         </div>
-        <Row kind="clip" label="Clip">
-          <i style={{ left: 0, width: "100%" }}>{name}</i>
-        </Row>
+        <div className="line clip">
+          <span>
+            Clip
+            {range &&
+              action("Loop the whole clip", "M6 6l12 12M18 6 6 18", () => {
+                lab.setRange(null);
+              })}
+          </span>
+          <div className="lane">
+            <i style={{ left: 0, width: "100%" }}>{name}</i>
+            <Range lab={lab} duration={duration} />
+          </div>
+        </div>
         {failures.length > 0 && (
           <Row kind="failed" label="Failed checks">
             {failures.map(({ time = 0, check, joint, detail }) => (
@@ -207,6 +274,12 @@ const Tracks = ({
             <Collapsible.Panel>{joints.map(lane)}</Collapsible.Panel>
           </Collapsible.Root>
         )}
+        {range && (
+          <div className="outside" aria-hidden>
+            <b style={{ width: percent(range[0] / duration) }} />
+            <b style={{ left: percent(range[1] / duration), right: 0 }} />
+          </div>
+        )}
         <Playhead clock={clock} duration={duration} seek={seek} step={step} />
       </div>
     </div>
@@ -228,7 +301,7 @@ export const Timeline = ({
 }) => {
   const panel = usePanel(layout, "bottom");
   const { clip } = lab.current();
-  const { character, clip: id, duration, playing, loop } = lab.state();
+  const { character, clip: id, duration, playing, loop, range } = lab.state();
   const still = duration === null || duration === 0;
   const name = clip.label ?? clip.id;
 
@@ -263,7 +336,12 @@ export const Timeline = ({
           </div>
           <div className="bar">
             {action("Restart", "M3 4v6h6M3 10a9 9 0 1 1 1 7", () => {
-              lab.select(character, id);
+              if (range) {
+                lab.seek(range[0]);
+                lab.play();
+              } else {
+                lab.select(character, id);
+              }
             })}
             {action(
               "Previous frame",
@@ -313,6 +391,7 @@ export const Timeline = ({
         </div>
         {!still && (
           <Tracks
+            lab={lab}
             tracks={tracks}
             failures={failures}
             clock={clock}

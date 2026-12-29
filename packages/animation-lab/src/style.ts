@@ -145,6 +145,19 @@ footer{--names:max(var(--left,0px),180px);inset:auto 0 0;max-height:60dvh;border
 .ruler small:after{content:"";position:absolute;left:50%;top:17px;height:4px;border-left:1px solid var(--muted)}
 .ruler b,.needle:after{position:absolute;background:var(--play);content:""}
 .ruler b{top:12px;width:9px;height:12px;translate:-50% 0;clip-path:polygon(0 0,100% 0,100% 55%,50% 100%,0 55%)}
+.clip>span{display:flex;align-items:center;justify-content:space-between;padding-right:8px}
+.clip>span button{display:grid;place-items:center;width:22px;height:22px;border-radius:5px}
+.clip>span svg{width:12px;height:12px}
+.range,.range .track{position:absolute;inset:0;pointer-events:none}
+.range{z-index:3}
+.range .track>div{height:100%;position:relative}
+.part{height:100%}
+.range [data-index]{pointer-events:auto;width:20px;height:100%;cursor:ew-resize;touch-action:none}
+.range [data-index]:before{content:"";position:absolute;inset:0 7px;border-radius:3px;background:var(--quiet)}
+.range [data-index]:hover:before{background:var(--ink)}
+.range [data-index]:has(:focus-visible){outline:2px solid var(--quiet);border-radius:4px}
+.outside{position:absolute;inset:24px 16px 0 calc(var(--names) + 16px);z-index:1;pointer-events:none}
+.outside b{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--bg) 65%,transparent)}
 .playhead{position:absolute;inset:0 0 0 var(--names);z-index:2}
 .playhead .track{inset:0}
 .playhead .track>div{margin:0 16px}

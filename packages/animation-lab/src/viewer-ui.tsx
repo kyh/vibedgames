@@ -419,6 +419,7 @@ export const renderViewer = (root: ShadowRoot, adapter: Adapter, lab: Lab, reset
       s.character,
       s.clip,
       s.loop,
+      s.range,
       s.playing,
       s.speed,
       s.parameters,

@@ -412,3 +412,27 @@ test("a seam no sharper than the stride passes, a velocity flip at the seam fail
   assert.equal(seam(stride, { seamVelocity: 120 })?.status, "fail");
   assert.equal(seam(turning((t) => 60 * Math.sin(Math.PI * t)))?.status, "fail");
 });
+
+test("a range loops part of a clip until another action is picked", () => {
+  const clips = ["run", "idle"].map((id) => ({ id, duration: 1, seek: () => ({}) }));
+  const lab = createController({ characters: [{ id: "hero", clips: () => clips }] });
+  lab.setRange([0.25, 0.5]);
+  assert.equal(lab.state().time, 0.25);
+  lab.tick(0.375);
+  assert.equal(lab.state().time, 0.375);
+  lab.setLoop(false);
+  lab.tick(1);
+  assert.deepEqual([lab.state().time, lab.state().playing], [0.5, false]);
+  lab.play();
+  assert.equal(lab.state().time, 0.25);
+  lab.testAll();
+  assert.deepEqual(lab.state().range, [0.25, 0.5]);
+  assert.throws(() => {
+    lab.setRange([0.5, 0.5]);
+  }, RangeError);
+  lab.setRange([-1, 2]);
+  assert.equal(lab.state().range, null);
+  lab.setRange([0, 0.5]);
+  lab.select("hero", "idle");
+  assert.equal(lab.state().range, null);
+});

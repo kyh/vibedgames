@@ -75,6 +75,7 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
   let playing = true;
   let loop = true;
   let speed = 1;
+  let range: readonly [number, number] | null = null;
   let [view] = Object.keys(adapter.views ?? {});
   let pose: Pose = {};
   const parameters = adapter.parameters ?? {};
@@ -95,6 +96,7 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
     time,
     playing,
     loop,
+    range,
     speed,
     duration: "seek" in clip ? clip.duration : null,
     view,
@@ -126,6 +128,7 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
     character = next;
     clips = actions;
     clip = action;
+    range = null;
     time = 0;
     playing = true;
     pose = {};
@@ -161,14 +164,19 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
     const elapsed = dt * speed;
 
     if ("seek" in clip) {
-      const { duration } = clip;
+      const [from, to] = range ?? [0, clip.duration];
       const t = time + elapsed;
+      const past = to > from && t >= to;
 
-      if (!loop && t >= duration) {
+      if (!loop && t >= to) {
         playing = false;
       }
 
-      seek(loop && duration > 0 ? t % duration : t);
+      if (past) {
+        seek(loop ? from + ((t - from) % (to - from)) : to);
+      } else {
+        seek(t);
+      }
     }
 
     return elapsed;
@@ -255,7 +263,7 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
   };
 
   const testAll = () => {
-    const saved = { character, clips, clip, time, playing };
+    const saved = { character, clips, clip, time, playing, range };
 
     try {
       return adapter.characters.flatMap((c) => {
@@ -276,7 +284,7 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
         seek(saved.time);
       }
 
-      ({ playing } = saved);
+      ({ playing, range } = saved);
     }
   };
 
@@ -303,6 +311,39 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
     }
   };
 
+  const enterRange = () => {
+    if ("seek" in clip && clip.duration > 0) {
+      const [from, to] = range ?? [0, clip.duration];
+
+      if (time < from || time >= to) {
+        seek(from);
+      }
+    }
+  };
+
+  const setRange = (next: readonly [number, number] | null) => {
+    if (!("seek" in clip)) {
+      throw new Error("Live scenario. Select a clip to loop part of it.");
+    }
+
+    if (next === null) {
+      range = null;
+    } else {
+      const from = Math.max(0, next[0]);
+      const to = Math.min(clip.duration, next[1]);
+
+      if (!(from < to)) {
+        throw new RangeError("Expected a start before its end, in seconds, inside the clip");
+      }
+
+      range = from === 0 && to === clip.duration ? null : [from, to];
+    }
+
+    if (playing) {
+      enterRange();
+    }
+  };
+
   return {
     select,
     state,
@@ -316,8 +357,8 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
     guidance: () => guidance,
     current: () => ({ clip, clips, character }),
     play: (value = true) => {
-      if (value && "seek" in clip && clip.duration > 0 && time >= clip.duration) {
-        seek(0);
+      if (value) {
+        enterRange();
       }
 
       playing = value;
@@ -331,6 +372,7 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
     setLoop: (value: boolean) => {
       loop = value;
     },
+    setRange,
     setSpeed: (value: number) => {
       if (!(value >= 0.1 && value <= 2)) {
         throw new Error("Use 0.1–2×");
