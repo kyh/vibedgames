@@ -2,8 +2,8 @@
 # Recipes that need Blender. Built by cf deploy.
 FROM node:22-bookworm-slim
 
-ARG BLENDER_SERIES=4.2
-ARG BLENDER_VERSION=4.2.23
+ARG BLENDER_SERIES=5.2
+ARG BLENDER_VERSION=5.2.6
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates ffmpeg python3 python3-numpy \
@@ -11,7 +11,7 @@ RUN apt-get update \
      libxrender1 libxxf86vm1 \
   && rm -rf /var/lib/apt/lists/*
 
-ADD --checksum=sha256:bea0eb3146be13eae6225409a117b215184f41b7f79e799f97cb3abb8f6dc404 https://download.blender.org/release/Blender${BLENDER_SERIES}/blender-${BLENDER_VERSION}-linux-x64.tar.xz /tmp/blender.tar.xz
+ADD --checksum=sha256:cb46b4a3f2cb033e4a1813d024ca5b184bd8738194e5aca8e6d313cd8a4cde4e https://download.blender.org/release/Blender${BLENDER_SERIES}/blender-${BLENDER_VERSION}-linux-x64.tar.xz /tmp/blender.tar.xz
 RUN tar -xJf /tmp/blender.tar.xz -C /opt \
   && ln -s "/opt/blender-${BLENDER_VERSION}-linux-x64/blender" /usr/local/bin/blender \
   && rm /tmp/blender.tar.xz

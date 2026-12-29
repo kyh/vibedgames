@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { terrainHeight } from "../data/terrain.ts";
+import { surfaceHeight } from "../data/terrain.ts";
 import { uploadPrefix } from "./buffer-upload.ts";
 import { createRockGeometry } from "./fx-geometry.ts";
 
@@ -71,7 +71,7 @@ export class ChunkPool {
   }
 
   /** Burst `n` shards at (x,z) in `color` (a wood/stone matter tint). */
-  burst(x: number, z: number, n: number, color: number, speed = 5) {
+  burst(x: number, z: number, n: number, color: number, speed = 5, tall = 0) {
     this.color.setHex(color);
 
     for (let i = 0; i < n; i += 1) {
@@ -95,7 +95,7 @@ export class ChunkPool {
         maxLife: 0.9 + Math.random() * 0.5,
         rx: Math.random() * Math.PI,
         rz: Math.random() * Math.PI,
-        size: 0.16 + Math.random() * 0.2,
+        size: (0.16 + Math.random() * 0.2) * (1 + tall * 0.55),
         spinX: (Math.random() - 0.5) * 14,
         spinZ: (Math.random() - 0.5) * 14,
         squashY: 0.55 + Math.random() * 0.7,
@@ -104,7 +104,7 @@ export class ChunkPool {
         vy: 4 + Math.random() * 5,
         vz: Math.sin(a) * spd,
         x: x + (Math.random() - 0.5) * 0.4,
-        y: terrainHeight(x, z) + 0.5 + Math.random() * 0.5,
+        y: surfaceHeight(x, z) + 0.5 + Math.random() * (0.5 + tall),
         z: z + (Math.random() - 0.5) * 0.4,
       };
 
@@ -152,7 +152,7 @@ export class ChunkPool {
       c.x += c.vx * dt;
       c.y += c.vy * dt;
       c.z += c.vz * dt;
-      const floorY = terrainHeight(c.x, c.z) + FLOOR_Y;
+      const floorY = surfaceHeight(c.x, c.z) + FLOOR_Y;
 
       if (c.y < floorY && c.vy < 0) {
         c.y = floorY;

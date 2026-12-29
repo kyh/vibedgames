@@ -11,7 +11,7 @@ export const CLIP_TIMING = new Map<string, ClipTiming>(
     Melee_2H_Attack_Spinning: { contact: 0.4, dur: 0.667 },
     Melee_1H_Attack_Chop: { contact: 0.54, dur: 1.067 },
     Melee_1H_Attack_Slice_Diagonal: { contact: 0.41, dur: 1 },
-    Melee_1H_Attack_Slice_Horizontal: { contact: 0.3, dur: 1.367 },
+    Melee_1H_Attack_Slice_Horizontal: { contact: 0.175, dur: 1.367 },
     Melee_1H_Attack_Stab: { contact: 0.24, dur: 1.6 },
     Melee_1H_Attack_Jump_Chop: { contact: 0.54, dur: 1.333 },
     Melee_Dualwield_Attack_Chop: { contact: 0.43, dur: 1.267 },
@@ -30,7 +30,6 @@ export const CLIP_TIMING = new Map<string, ClipTiming>(
     Jump_Start: { contact: 0.5, dur: 0.6 },
     Jump_Land: { contact: 0.5, dur: 0.667 },
     Dodge_Forward: { contact: 0.5, dur: 0.4 },
-    PickUp: { contact: 0.5, dur: 1.3 },
     Melee_Blocking: { contact: 0.5, dur: 1.067 },
     Dodge_Backward: { contact: 0.5, dur: 0.4 },
     Spawn_Air: { contact: 0.5, dur: 1.3 },
@@ -42,6 +41,7 @@ export const CLIP_TIMING = new Map<string, ClipTiming>(
 
 const CLIP_SPEED = new Map<string, number>(
   Object.entries({
+    Throw: 3.2,
     Ranged_Magic_Summon: 3,
     Ranged_Magic_Raise: 1.75,
     Melee_1H_Attack_Jump_Chop: 2.9,
@@ -112,7 +112,7 @@ export const ABILITY_CLIPS = new Map<string, Partial<Record<string, string>>>(
     },
     ranger: {
       DASH: "Dodge_Forward",
-      E: "PickUp",
+      E: "Throw",
       JUMP: "Melee_1H_Attack_Jump_Chop",
       Q: "Ranged_Bow_Release_Up",
       R: "Ranged_Bow_Release_Up",
@@ -132,7 +132,7 @@ export const ABILITY_CLIPS = new Map<string, Partial<Record<string, string>>>(
       JUMP: "Melee_1H_Attack_Jump_Chop",
       Q: "Ranged_Magic_Shoot",
       R: "Ranged_Magic_Raise",
-      W: "Ranged_Magic_Summon",
+      W: "Throw",
     },
   } satisfies Record<string, Partial<Record<string, string>>>),
 );
@@ -189,4 +189,121 @@ export const castStrikeMs = (champId: string, key: string) => {
   }
 
   return (t.contact * t.dur * 1000) / clipSpeed(clip);
+};
+
+/** Spells set down on the ground strike on their own clock, this long after the cast. */
+export const ARM_MS = {
+  brew: 300,
+  cinderfall: 500,
+  hexring: 500,
+  nova: 400,
+  rain: 300,
+  smite: 450,
+  vines: 500,
+} as const;
+
+/** When the witch's brew leaves her hand, and the ranger's trap leaves his. */
+export const THROWN_MS = { brew: 130, trap: 110 } as const;
+
+const ARMED = new Map<string, number>([
+  ["blackknight:W", ARM_MS.smite],
+  ["mage:E", ARM_MS.cinderfall],
+  ["mage:W", ARM_MS.nova],
+  ["ranger:E", THROWN_MS.trap],
+  ["ranger:R", ARM_MS.rain],
+  ["witch:E", ARM_MS.vines],
+  ["witch:R", ARM_MS.hexring],
+  ["witch:W", THROWN_MS.brew],
+]);
+
+/** An airborne shot fires this far through its hover. */
+export const HOVER_FIRES = 0.45;
+
+const RUSHES = new Set(["rogue:Q", "rogue:R"]);
+
+interface Caster {
+  champId: string;
+  dashUntil: number;
+  jumpUntil: number;
+  lastCastAt: number;
+  lastCastKey: string;
+}
+
+/** When the arm, blade or staff of a unit's last cast must have done its work: on
+ *  the frame the blow counts, or as the thing it throws leaves the hand. A rush
+ *  strikes as it arrives and a leap as it lands. */
+export const castBlowAt = (u: Caster, hovers: boolean) => {
+  const id = `${u.champId}:${u.lastCastKey}`;
+  const at = u.lastCastAt;
+
+  if (RUSHES.has(id)) {
+    return Math.max(at + 40, u.dashUntil);
+  }
+
+  if (u.lastCastKey === "JUMP") {
+    return at + Math.max(40, (u.jumpUntil - at) * (hovers ? HOVER_FIRES : 1));
+  }
+
+  return at + (ARMED.get(id) ?? castStrikeMs(u.champId, u.lastCastKey));
+};
+
+const REACH = new Map<string, number>(
+  Object.entries({
+    Melee_1H_Attack_Chop: 0.575,
+    Melee_1H_Attack_Jump_Chop: 0.59,
+    Melee_1H_Attack_Slice_Diagonal: 0.4,
+    Melee_1H_Attack_Slice_Horizontal: 0.195,
+    Melee_1H_Attack_Stab: 0.28,
+    Melee_2H_Attack: 0.39,
+    Melee_2H_Attack_Chop: 0.53,
+    Melee_2H_Attack_Slice: 0.385,
+    Melee_2H_Attack_Spin: 0.515,
+    Melee_2H_Slam: 0.36,
+    Melee_Dualwield_Attack_Chop: 0.395,
+    Melee_Dualwield_Attack_Slice: 0.56,
+    Melee_Dualwield_Attack_Stab: 0.28,
+    Melee_Unarmed_Attack_Punch_A: 0.42,
+    Melee_Unarmed_Smash: 0.225,
+    Ranged_Bow_Release: 0.03,
+    Ranged_Bow_Release_Up: 0.03,
+    Ranged_Magic_Raise: 0.22,
+    Ranged_Magic_Shoot: 0.3,
+    Ranged_Magic_Summon: 0.71,
+    Throw: 0.52,
+  } satisfies Record<string, number>),
+);
+
+const HURRY = 1.6;
+
+const COMES_IN = new Map<string, number>([["Melee_2H_Attack_Spin", 0.33]]);
+
+export interface Swing {
+  after: number;
+  reach: number;
+  skip: number;
+  takes: number;
+}
+
+/** `rate` is the clip's own playback rate, `hitMs` how long after its start the
+ *  blow counts. A wind-up too long to hurry starts part of the way in. */
+export const swingFor = (clip: string, hitMs: number, rate: number) => {
+  const t = CLIP_TIMING.get(clip);
+  const takes = Math.max(1, hitMs) / 1000;
+  const reach = t ? (REACH.get(clip) ?? t.contact) * t.dur : takes * rate;
+
+  return {
+    after: rate,
+    reach,
+    skip: Math.max((COMES_IN.get(clip) ?? 0) * (t?.dur ?? 0), reach - takes * rate * HURRY),
+    takes,
+  } satisfies Swing;
+};
+
+/** Where in its clip a swing is, `ageMs` after it began. */
+export const swingTime = (s: Swing, ageMs: number) => {
+  const age = ageMs / 1000;
+
+  return age < s.takes
+    ? s.skip + (s.reach - s.skip) * Math.max(0, age / s.takes)
+    : s.reach + (age - s.takes) * s.after;
 };

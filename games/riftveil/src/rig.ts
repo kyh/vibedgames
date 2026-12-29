@@ -110,8 +110,11 @@ export const rig = (
       const twist = cast * (action === "flare" ? 0.72 : 0.29);
       const flight = lift / 1.68;
 
+      const landed = a.air === 0 ? 1.25 - jumpTime - a.jumpCd : 0;
+
       const settle =
-        a.air === 0 ? Math.max(0, 1 - Math.abs(a.jumpCd - (1.25 - jumpTime - 0.065)) / 0.085) : 0;
+        T.MathUtils.smoothstep(landed, 0, 0.065) *
+        (1 - T.MathUtils.smoothstep(landed, 0.065, 0.15));
 
       const load = cast * (1 - T.MathUtils.smoothstep(progress, 0.16, 0.39));
       const thrust = cast * T.MathUtils.smoothstep(progress, 0.17, 0.38);

@@ -11,8 +11,8 @@ export const STRIDES = {
   "crouch-walk": { lead: 0.45, length: 1.68 },
   jog: { lead: 0.4, length: 2.87 },
   sprint: { lead: 0.49, length: 2.63 },
-  "strafe-left": { lead: 0.48, length: 0.8 },
-  "strafe-right": { lead: 0.98, length: 0.8 },
+  "strafe-left": { lead: 0.98, length: 1.1 },
+  "strafe-right": { lead: 0.48, length: 1.1 },
   walk: { lead: 0.51, length: 1.48 },
 } as const;
 

@@ -1,10 +1,8 @@
 import { CHAMP_BY_ID } from "../data/champions.ts";
-import { OBSTACLES } from "../data/map.ts";
 import { isEnemy } from "../sim/combat.ts";
 import { MELEE_OVERREACH } from "../sim/combat-geometry.ts";
-import { nearestStair, onPlateau } from "../sim/elevation.ts";
 import { homeSpawn, inOwnBase } from "../sim/home-base.ts";
-import type { Vec2 } from "../sim/math.ts";
+import { heading } from "../sim/walk.ts";
 import { isDisabled, isUntargetable } from "../sim/stats.ts";
 import { ABILITY_KEYS } from "../sim/types.ts";
 import type { AbilityKey, Unit, World } from "../sim/types.ts";
@@ -13,7 +11,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** A place relative to the player. `dx`/`dy` point straight at it; `pathX`/
- *  `pathY` is the unit heading to WALK (round cover, via the throne stairs). */
+ *  `pathY` is the unit heading to WALK (round cover, trees and cliffs, by bridge and ramp). */
 export interface Bearing {
   dx: number;
   dy: number;
@@ -105,66 +103,15 @@ const conditionOf: (me: Unit, onFountain: boolean, enemiesNear: number) => Condi
   return hpPct < HURT_BELOW || enemiesNear >= OUTNUMBERED_AT ? "hurt" : "healthy";
 };
 
-const COVER_MARGIN = 0.6;
-
-const pathTo = (me: Unit, gx: number, gy: number) => {
-  let tx = gx;
-  let ty = gy;
-
-  if (onPlateau(me.x, me.y) !== onPlateau(gx, gy)) {
-    const stair = nearestStair(me.x, me.y);
-
-    if (Math.hypot(me.x - stair.x, me.y - stair.y) >= 1.8) {
-      tx = stair.x;
-      ty = stair.y;
-    }
-  }
-
-  const len = Math.hypot(tx - me.x, ty - me.y);
-
-  if (len < 0.001) {
-    return { x: 0, y: 0 };
-  }
-
-  const ux = (tx - me.x) / len;
-  const uy = (ty - me.y) / len;
-  let firstAlong = len;
-  let around: Vec2 | null = null;
-
-  for (const o of OBSTACLES) {
-    const ox = o.x - me.x;
-    const oy = o.y - me.y;
-    const along = ox * ux + oy * uy;
-    const across = ox * uy - oy * ux;
-    const clearance = o.radius + me.radius + COVER_MARGIN;
-
-    if (along <= 0 || along >= firstAlong || Math.abs(across) >= clearance) {
-      continue;
-    }
-
-    firstAlong = along;
-    const side = across >= 0 ? 1 : -1;
-    around = { x: o.x + uy * side * -clearance * 1.3, y: o.y + ux * side * clearance * 1.3 };
-  }
-
-  if (!around) {
-    return { x: r2(ux), y: r2(uy) };
-  }
-
-  const al = Math.hypot(around.x - me.x, around.y - me.y) || 1;
-
-  return { x: r2((around.x - me.x) / al), y: r2((around.y - me.y) / al) };
-};
-
 const bearing = (me: Unit, x: number, y: number, edge = 0) => {
-  const path = pathTo(me, x, y);
+  const path = heading(me.x, me.y, x, y, me.radius);
 
   return {
     dist: r1(Math.max(0, Math.hypot(x - me.x, y - me.y) - edge)),
     dx: r1(x - me.x),
     dy: r1(y - me.y),
-    pathX: path.x,
-    pathY: path.y,
+    pathX: r2(path.x),
+    pathY: r2(path.y),
   };
 };
 

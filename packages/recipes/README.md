@@ -15,7 +15,7 @@ Recipe inputs, time caps, images and required tools are declared once in
 | `src/index.ts`         | `runRecipe(name, { params, files, out, tools })`: validates params, runs the handler, lists outputs         |
 | `src/tools.ts`         | `findTools()` / `hasTools()`: which programs are installed here, for `--where auto`                         |
 | `src/ffmpeg/`          | `audio-master`, `frames-to-video`, `texture-compress`, `trailer-render`, `video-probe`, `video-to-sheet`    |
-| `src/blender/`         | `add-animations`, `bake`, `fbx-to-glb`, `render`: real `.py` modules sharing `prelude.py`                   |
+| `src/blender/`         | `add-animations`, `bake`, `fbx-to-glb`, `render`, and the scene host: real `.py` modules on `prelude.py`    |
 | `src/browser/`         | `render-model`: renders a three.js factory in headless Chromium                                             |
 | `src/tool/`            | `tool`: runs any `vg asset <tool>` from the built CLI, for callers with no shell                            |
 | `src/playtest/`        | `playtest-run` and `check`: serve a built game on loopback and run `vg playtest run` / `vg check`           |

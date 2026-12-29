@@ -22,6 +22,9 @@ const FX_FIELDS = {
   },
   coinGrab: { required: { ...POINT, gold: "number" } },
   coinThrow: { required: { ...POINT, tx: "number", ty: "number" } },
+  coverHit: {
+    required: { ...POINT, cover: "string", dx: "number", dy: "number", kind: "string" },
+  },
   death: { required: { ...POINT, by: "string", team: "string" } },
   delivery: { required: { ...POINT, playerName: "string", tier: "string" } },
   explosion: { required: { ...POINT, kind: "string", radius: "number" } },
@@ -51,8 +54,11 @@ const FX_FIELDS = {
   strike: {
     required: { ...POINT, dx: "number", dy: "number", r: "number", tag: "string" },
   },
+  tick: {
+    required: { amount: "number", by: "string", to: "string", x: "number", y: "number" },
+  },
   swing: {
-    required: { ...POINT, ang: "number", dtype: "damage", melee: "boolean", r: "number" },
+    required: { ...POINT, ang: "number", kind: "string" },
   },
 } satisfies Record<FxEvent["t"], FxFields>;
 

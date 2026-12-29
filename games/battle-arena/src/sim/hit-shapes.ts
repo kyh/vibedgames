@@ -6,6 +6,7 @@ import {
   RANGED_BASIC_HIT_RADIUS,
   ROGUE_EXECUTE_ARC,
   ROGUE_GASH_WIDTH,
+  ROGUE_LUNGE_REACH,
   ROGUE_LUNGE_WIDTH,
   WITCH_HEXBOLT_SPLASH,
 } from "./combat-geometry.ts";
@@ -59,7 +60,13 @@ const aimedRegions: (def: AbilityDef, v: (f: string) => number) => HitRegion[] |
     }
 
     case "rogue:Q": {
-      return [{ halfWidth: ROGUE_LUNGE_WIDTH, kind: "corridor", length: def.castRange }];
+      return [
+        {
+          halfWidth: ROGUE_LUNGE_WIDTH,
+          kind: "corridor",
+          length: def.castRange + ROGUE_LUNGE_REACH,
+        },
+      ];
     }
 
     case "rogue:W": {

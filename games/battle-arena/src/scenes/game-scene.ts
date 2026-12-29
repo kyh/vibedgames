@@ -1,3 +1,4 @@
+import { ITEM_BY_ID } from "../data/items.ts";
 import { abilityReadiness } from "../render/hud-readability.ts";
 import { readPreference } from "../data/preferences.ts";
 import { AbilityGuide } from "../render/ability-guide.ts";
@@ -44,11 +45,14 @@ import type { Controls } from "../input/controls.ts";
 import type { TouchControls } from "../input/touch.ts";
 import type { ModelLibrary } from "../render/models.ts";
 import type { View } from "../render/view.ts";
+import { AimStop } from "../render/aim-stop.ts";
+import { HeroHidden } from "../render/hero-hidden.ts";
 import { WorldView } from "../render/world-view.ts";
 import { Environment } from "../render/environment.ts";
 import { Fx } from "../render/fx.ts";
 import { Hud } from "../render/hud.ts";
 import { Hints } from "../render/hints.ts";
+import { groundPoint } from "../sim/ground-aim.ts";
 import { sensePlaytest } from "../playtest/sense.ts";
 import type { NetDiagnostics } from "@vibedgames/playtest";
 
@@ -70,7 +74,7 @@ export interface SceneOpts {
   skipIntro?: boolean;
 }
 
-const SOLO_SEED = 0x1_23_4a_bc;
+const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 
 type Online =
   | { kind: "offline" }
@@ -146,6 +150,8 @@ export class GameScene {
   /** The room; tools/two-client.mts drops and redials it. */
   net: MultiplayerClient | null = null;
   private readonly worldView: WorldView;
+  private readonly heroHidden = new HeroHidden();
+  private readonly aimStop: AimStop;
   private readonly environment: Environment;
   private readonly fx: Fx;
   private readonly hud: Hud;
@@ -234,7 +240,7 @@ export class GameScene {
       this.mirror = new NetMirror(this.net.hostClock);
     } else {
       this.mirror = new NetMirror();
-      this.world = this.createSoloWorld(opts.seed ?? SOLO_SEED);
+      this.world = this.createSoloWorld(opts.seed ?? randomSeed());
 
       if (opts.skipIntro === true) {
         this.introTime = INTRO_S;
@@ -242,6 +248,7 @@ export class GameScene {
     }
 
     this.worldView = new WorldView(view.scene, lib);
+    this.aimStop = new AimStop(view.scene);
     this.worldView.localId = this.localId;
     this.worldView.setupBoss();
     this.environment = new Environment(view.scene, lib);
@@ -273,7 +280,12 @@ export class GameScene {
               this.rematch();
             },
           }
-        : { kind: "offline" },
+        : {
+            kind: "offline",
+            rematch: () => {
+              this.restartSolo(randomSeed(), 0);
+            },
+          },
     );
     this.hud.setPlateAnchors((id) => this.worldView.plateAnchor(id));
     this.guide = new AbilityGuide((open) => {
@@ -289,6 +301,7 @@ export class GameScene {
     });
     this.hints = new Hints(
       () => this.touch?.active ?? false,
+      () => this.controls.needsClick,
       (t) => {
         this.hud.showHint(t);
       },
@@ -296,7 +309,7 @@ export class GameScene {
 
     this.statusEl = document.createElement("div");
     this.statusEl.style.cssText =
-      "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:800 22px ui-monospace,monospace;color:#9fd0ff;text-shadow:0 2px 6px #000;z-index:9;pointer-events:none";
+      "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:400 28px var(--ba-display);color:#fff;-webkit-text-stroke:8px var(--ba-bark-deep);paint-order:stroke fill;z-index:9;pointer-events:none";
     document.body.append(this.statusEl);
 
     view.startIntro();
@@ -322,9 +335,9 @@ export class GameScene {
     return world;
   }
 
-  /** Playtest hook: a fresh seeded solo match, live at once. Never online —
-   *  a staged world must not be written into a shared room. */
-  restartSolo(seed: number) {
+  /** A fresh seeded solo match, live at once unless `introTime` is 0. Never
+   *  online: a staged world must not be written into a shared room. */
+  restartSolo(seed: number, introTime = INTRO_S) {
     if (this.net) {
       return;
     }
@@ -333,7 +346,7 @@ export class GameScene {
     this.blend.forget();
     this.acc = 0;
     this.takedowns = 0;
-    this.introTime = INTRO_S;
+    this.introTime = introTime;
     this.resetMatchPresentation();
   }
 
@@ -387,26 +400,42 @@ export class GameScene {
     return this.world.phase === "ended" ? "" : "Joining the arena…";
   }
 
+  private victor() {
+    if (this.world.phase !== "ended") {
+      return null;
+    }
+
+    for (const u of this.world.units.values()) {
+      if (u.kind === "hero" && u.team === this.world.winner) {
+        return u;
+      }
+    }
+
+    return null;
+  }
+
   private localUnit() {
     return this.world.units.get(this.localId) ?? null;
   }
 
-  get isGuideOpen() {
-    return this.guide.open;
+  /** A panel is up that Escape closes, so Escape must not pause as well. */
+  get isMenuOpen() {
+    return this.guide.open || this.hud.isShopOpen;
   }
 
-  /** `elapsed` is the real time since the last frame (s, main.ts caps it at a
+  /** The final standings are up: there is no match left to pause. */
+  get isOver() {
+    return this.world.phase === "ended";
+  }
+
+  /** `since` is the real time since the last frame (s, main.ts caps it at a
    *  quarter second): the sim advances by it, visuals by at most a 30 fps step. */
-  update(elapsed: number) {
+  update(since: number) {
+    const elapsed = Math.max(0, since);
     const frameDt = Math.min(elapsed, MAX_VISUAL_DT);
     this.guide.update(this.localUnit());
     this.controls.update(this.controlsPaused || this.guide.open ? 0 : frameDt);
-    const inspect = this.controls.consumeGuide();
-
-    if (inspect && !this.controlsPaused && !this.guide.open && this.world.phase === "playing") {
-      this.guide.show(this.champId, this.localUnit());
-    }
-
+    this.readMenus();
     this.introTime += frameDt;
 
     if (this.net) {
@@ -428,17 +457,64 @@ export class GameScene {
       this.fx.lastDeath = null;
     }
 
-    if (this.amHost) {
-      this.blend.draw(this.world, this.net ? this.hostNet.alpha : this.acc / SIM_DT);
+    const ended = this.world.phase === "ended";
+    this.worldView.trailsMs = 0;
+
+    if (this.amHost && !ended) {
+      const alpha = this.net ? this.hostNet.alpha : this.acc / SIM_DT;
+      this.blend.draw(this.world, alpha);
+      this.worldView.trailsMs = (1 - Math.min(1, alpha)) * SIM_DT * 1000;
     }
 
     this.countTakedowns();
     this.fx.update(this.world, frameDt);
     const rdt = frameDt * this.fx.scaleNow();
+    const winner = ended ? (this.victor() ?? me) : null;
+    this.worldView.cheering.clear();
+
+    if (winner) {
+      this.worldView.cheering.add(winner.id);
+    }
+
+    if (ended) {
+      this.showHud(me, frameDt);
+    }
+
     this.worldView.sync(this.world, rdt);
+    this.frameWorld(me, rdt, frameDt);
+    this.view.camera.updateMatrixWorld();
+    this.aimStop.update(this.world, this.localUnit(), this.view.camera, rdt);
     this.statusEl.textContent = this.statusLine(me);
 
+    if (!ended) {
+      this.showHud(me, frameDt);
+    }
+
+    this.fx.drawNumbers();
+    this.hints.update(this.world, me);
+    this.driveIntro();
+    this.driveMusic(frameDt, me);
+    this.view.render();
+    this.blend.restore();
+  }
+
+  private readMenus() {
+    const inspect = this.controls.consumeGuide();
+    const menuOpen = this.hud.isShopOpen || this.world.phase === "ended";
+    this.controls.menuKeys = menuOpen && !this.controlsPaused && !this.guide.open;
+
+    for (const move of this.controls.consumeMenu()) {
+      this.hud.menuStep(move);
+    }
+
+    if (inspect && !this.controlsPaused && !this.guide.open && this.world.phase === "playing") {
+      this.guide.show(this.champId, this.localUnit());
+    }
+  }
+
+  private showHud(me: Unit | null, frameDt: number) {
     if (me) {
+      this.hud.aimBlocked = this.aimStop.blocked;
       this.hud.update(this.world, me, this.controls.scoreHeld(), frameDt);
       this.fx.audio.setListener(me.x, me.y, this.aimX, this.aimY);
 
@@ -451,31 +527,42 @@ export class GameScene {
     } else if (this.world.phase === "ended") {
       this.hud.updateUnassigned(this.world, frameDt);
     }
+  }
 
-    this.hints.update(this.world, me);
-    this.driveIntro();
-    this.driveMusic(frameDt, me);
-    const cx = me ? me.x : 0;
-    const cy = me ? me.y : 0;
-    this.view.follow(
-      cx,
-      cy,
-      this.aimX,
-      this.aimY,
-      this.controls.aimPitch(),
-      rdt,
-      terrainHeight(cx, cy),
-    );
-    this.view.tickAura(this.world.gameTime);
+  private frameWorld(me: Unit | null, rdt: number, frameDt: number) {
+    const star = this.victor() ?? me;
+    const cx = star?.x ?? 0;
+    const cy = star?.y ?? 0;
+
+    if (this.world.phase === "ended" && star) {
+      this.view.salute({ card: this.hud.endCard(), dt: frameDt, me, star });
+    } else {
+      this.view.follow(
+        cx,
+        cy,
+        this.aimX,
+        this.aimY,
+        this.controls.aimPitch(),
+        rdt,
+        terrainHeight(cx, cy),
+      );
+    }
+
+    this.view.tickAura(this.introTime);
     this.environment.setLocalPos(cx, cy);
 
     if (me) {
       this.environment.setHomeSlot(me.slot);
     }
 
-    this.environment.update(this.world.gameTime);
-    this.view.render();
-    this.blend.restore();
+    this.environment.update(this.introTime, this.view.camera);
+    this.heroHidden.update(me, this.world.units.values(), this.view.camera.position, {
+      bulk: me ? this.worldView.bulkNear(this.world, me.x, me.y) : [],
+      dt: frameDt,
+      engulfed: me !== null && this.fx.shaftHides(me.x, me.y, this.view.camera.position),
+      now: this.world.now,
+      squat: me?.statuses.some((q) => q.kind === "hex") ?? false,
+    });
   }
 
   private tickLocal(elapsed: number, frameDt: number) {
@@ -681,6 +768,7 @@ export class GameScene {
       return;
     }
 
+    touch.setShopNear(this.canShop());
     const def = CHAMP_BY_ID[me.champId];
 
     if (!def) {
@@ -1029,6 +1117,8 @@ export class GameScene {
     }
 
     if (!me.alive) {
+      this.drainActionInput();
+
       if (host) {
         setHeroInput(me, 0, 0, this.aimX, this.aimY, false);
       }
@@ -1066,7 +1156,7 @@ export class GameScene {
       }
     }
 
-    this.readAbilities(me, host, castPoint);
+    this.readAbilities(me, host);
     this.readHop(me, host);
     this.readDash(me, host, mv, castPoint);
     this.readItems(me, host, castPoint);
@@ -1094,12 +1184,10 @@ export class GameScene {
       this.aimInit = true;
     }
 
-    if (this.touch?.active === true) {
-      const look = this.touch.lookVec();
+    const look = this.touch?.lookVec();
 
-      if (look) {
-        this.controls.applyStickLook(look.x, look.y, dt);
-      }
+    if (look) {
+      this.controls.applyStickLook(look.x, look.y, dt);
     }
 
     const yaw = this.controls.aimYaw();
@@ -1108,10 +1196,11 @@ export class GameScene {
   }
 
   private readMove() {
-    if (this.touch?.active === true) {
-      const m = this.touch.moveVec();
+    const attack = this.controls.attackDown() || this.touch?.attackDown() === true;
+    const stick = this.touch?.moveVec();
 
-      return { attack: this.touch.attackDown(), mv: this.rotateToAim(-m.y, m.x) };
+    if (stick && Math.hypot(stick.x, stick.y) > 0) {
+      return { attack, mv: this.rotateToAim(-stick.y, stick.x) };
     }
 
     const { fwd, strafe } = this.controls.moveAxes();
@@ -1123,7 +1212,7 @@ export class GameScene {
       mv.y /= l;
     }
 
-    return { attack: this.controls.attackDown(), mv };
+    return { attack, mv };
   }
 
   private dispatchCast(host: boolean, me: Unit, key: AbilityKey, dir: Vec2, point: Vec2) {
@@ -1136,7 +1225,7 @@ export class GameScene {
     }
   }
 
-  private readAbilities(me: Unit, host: boolean, castPoint: Vec2) {
+  private readAbilities(me: Unit, host: boolean) {
     const keys = [...this.controls.consumeAbilities(), ...(this.touch?.consumeAbilities() ?? [])];
 
     for (const key of keys) {
@@ -1144,7 +1233,8 @@ export class GameScene {
         this.fx.audio.castDeny();
       }
 
-      this.dispatchCast(host, me, key, { x: this.aimX, y: this.aimY }, castPoint);
+      const aim = { x: this.aimX, y: this.aimY };
+      this.dispatchCast(host, me, key, aim, groundPoint(this.world, me, key, aim));
     }
   }
 
@@ -1171,7 +1261,11 @@ export class GameScene {
   }
 
   private readItems(me: Unit, host: boolean, castPoint: Vec2) {
-    for (const slot of [...this.controls.consumeItems(), ...this.hud.consumeItemTaps()]) {
+    const active = me.items.flatMap((id, slot) => (ITEM_BY_ID[id]?.active ? [slot] : []));
+
+    const byPad = this.controls.consumePadItems().flatMap((n) => active[n] ?? []);
+
+    for (const slot of [...this.controls.consumeItems(), ...byPad, ...this.hud.consumeItemTaps()]) {
       if (host) {
         activateItem(this.world, me, slot, castPoint);
       } else {
@@ -1189,6 +1283,8 @@ export class GameScene {
       if (this.hud.isShopOpen) {
         this.hints.notifyShopOpened();
       }
+    } else if (buy) {
+      this.hints.say("The shop is at your camp");
     }
   }
 
@@ -1340,10 +1436,12 @@ export class GameScene {
 
   private resetMatchPresentation() {
     this.worldView.resetCharacters();
+    this.aimStop.clear();
     this.fx.resetMatch();
     this.hud.resetMatch(this.world, this.localUnit());
     this.hints.resetMatch();
     this.resetMusicDriver();
+    this.view.endSalute();
     this.aimInit = false;
     this.boundChamp = "";
 
@@ -1365,17 +1463,18 @@ export class GameScene {
   }
 
   private drainActionInput() {
+    this.controls.consumeBuy();
+    this.touch?.consumeBuy();
     this.controls.consumeAbilities();
     this.controls.consumeAttackEdge();
     this.controls.consumeJump();
     this.controls.consumeDash();
     this.controls.consumeItems();
-    this.controls.consumeBuy();
+    this.controls.consumePadItems();
     this.touch?.consumeAbilities();
     this.touch?.consumeJumpAttack();
     this.touch?.consumeJump();
     this.touch?.consumeDash();
-    this.touch?.consumeBuy();
     this.hud.consumeItemTaps();
   }
 
@@ -1518,6 +1617,7 @@ export class GameScene {
    *  offline only, the sim itself is frozen by simply not calling update(). */
   pauseAudio() {
     this.controlsPaused = true;
+    this.controls.menuKeys = false;
     this.guide.close();
     this.resetHeldInput();
     this.controls.setMouseMode(true);

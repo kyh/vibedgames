@@ -31,6 +31,18 @@ const PROJECTILE_KEYS = [
   "hitIds",
 ];
 
+const PLAIN_SHOT: JsonObject = {
+  burstAtEnd: false,
+  hitIds: [],
+  isAttack: false,
+  launchH: 0,
+  onHit: { tag: "none" },
+  pierce: false,
+  radius: 0,
+  targetId: null,
+  traveled: 0,
+};
+
 const GROUND_KEYS = [
   "id",
   "ownerId",
@@ -202,12 +214,14 @@ interface Identified extends JsonObject {
 
 interface KeyedRows {
   keys: readonly string[];
+  assumed: JsonObject;
   sent: Map<string, JsonObject>;
   seen: Map<string, number>;
   pass: number;
 }
 
-const keyedRows = (keys: readonly string[]) => ({
+const keyedRows = (keys: readonly string[], assumed: JsonObject = {}) => ({
+  assumed,
   keys,
   pass: 0,
   seen: new Map(),
@@ -233,7 +247,7 @@ const diffKeyed = (
     let sent = state.sent.get(id);
 
     if (!sent) {
-      sent = {};
+      sent = { ...state.assumed };
       state.sent.set(id, sent);
     }
 
@@ -281,7 +295,7 @@ const wireFx = (e: FxEvent) => {
  *  same broadcast, so one record of what was sent covers them all. */
 export class FrameEncoder {
   private readonly units = keyedRows(UNIT_KEYS);
-  private readonly projectiles = keyedRows(PROJECTILE_KEYS);
+  private readonly projectiles = keyedRows(PROJECTILE_KEYS, PLAIN_SHOT);
   private readonly grounds = keyedRows(GROUND_KEYS);
   private readonly coins = keyedRows(COIN_KEYS);
   private readonly deliveries = keyedRows(DELIVERY_KEYS);

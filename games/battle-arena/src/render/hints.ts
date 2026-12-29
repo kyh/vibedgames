@@ -1,8 +1,10 @@
 import { CAMPS, isInThrone } from "../data/map.ts";
+import { inOwnBase } from "../sim/home-base.ts";
 import type { Unit, World } from "../sim/types.ts";
 import { liveBossCoins } from "./objective-state.ts";
 
-const INTRO_S = 2.4;
+const INTRO_S = 3.6;
+const SAY_S = 2;
 const SHOW_S = 4;
 const GAP_S = 5;
 
@@ -12,6 +14,7 @@ interface HintState {
   spawnSet: boolean;
   everInThrone: boolean;
   shopRearmed: boolean;
+  needsClick: boolean;
 }
 
 interface Rule {
@@ -63,11 +66,25 @@ const nearAnyCamp = (me: Unit, r: number) => {
 
 const RULES: Rule[] = [
   {
+    done: (_w, _me, st) => !st.needsClick,
+    id: "click",
+    text: "Click to aim",
+    touch: "",
+    when: (_w, _me, st) => st.needsClick,
+  },
+  {
+    done: (_w, me) => me.items.length > 0 || !inOwnBase(me),
+    id: "camp-shop",
+    text: "Press B — spend your gold",
+    touch: "Tap SHOP — spend your gold",
+    when: (_w, me) => me.gold >= 600,
+  },
+  {
     done: (_w, me, st) => st.spawnSet && (me.x - st.spawnX) ** 2 + (me.y - st.spawnY) ** 2 > 25,
     id: "move",
     text: "WASD move · mouse aim",
     touch: "Left stick move · right stick turn",
-    when: (w) => w.gameTime > INTRO_S + 0.5,
+    when: () => true,
   },
   {
     done: (_w, me) => me.lastAttackAt > 0,
@@ -80,7 +97,7 @@ const RULES: Rule[] = [
     done: (_w, me) => me.lastCastAt > 0,
     id: "ability",
     text: "Press 1 — ability",
-    touch: "Tap 1 — ability",
+    touch: "Tap a round button — ability",
     when: (w, me) => w.gameTime > 12 && me.abilities.Q.rank >= 1 && me.abilities.Q.readyAt <= w.now,
   },
   {
@@ -106,8 +123,8 @@ const RULES: Rule[] = [
   {
     done: (_w, me) => me.items.length > 0,
     id: "shop600",
-    text: "600 gold — press B at base",
-    touch: "600 gold — tap B at base",
+    text: "600 gold — press B at your camp",
+    touch: "600 gold — tap SHOP at your camp",
     when: (_w, me) => me.gold >= 600 && me.items.length === 0,
   },
   {
@@ -128,7 +145,7 @@ const RULES: Rule[] = [
     done: (_w, me) => me.lastCastKey === "JUMP",
     id: "jump",
     text: "Space then click — jump attack",
-    touch: "Tap JUMP↯ — leaping strike",
+    touch: "Tap LEAP — leaping strike",
     when: (w, me) => w.gameTime > 40 && me.alive,
   },
 ];
@@ -137,10 +154,11 @@ export class Hints {
   private readonly shown = new Set<string>();
   private visible: Rule | null = null;
   private visibleUntil = 0;
-  private nextAt = 0;
+  private nextAt = INTRO_S;
   private lastT = 0;
   private readonly st: HintState = {
     everInThrone: false,
+    needsClick: false,
     shopRearmed: false,
     spawnSet: false,
     spawnX: 0,
@@ -148,10 +166,12 @@ export class Hints {
   };
 
   private readonly isTouch: () => boolean;
+  private readonly needsClick: () => boolean;
   private readonly show: (text: string) => void;
 
-  constructor(isTouch: () => boolean, show: (text: string) => void) {
+  constructor(isTouch: () => boolean, needsClick: () => boolean, show: (text: string) => void) {
     this.isTouch = isTouch;
+    this.needsClick = needsClick;
     this.show = show;
   }
 
@@ -164,6 +184,14 @@ export class Hints {
     const t = w.gameTime;
     this.lastT = t;
     this.track(me);
+
+    if (!me.alive) {
+      if (this.visible) {
+        this.hide();
+      }
+
+      return;
+    }
 
     if (this.visible) {
       const r = this.visible;
@@ -202,9 +230,16 @@ export class Hints {
     }
   }
 
+  /** Answer a key press that did nothing. */
+  say(text: string) {
+    this.visible = { id: "say", text, touch: text, when: () => true };
+    this.visibleUntil = this.lastT + SAY_S;
+    this.show(text);
+  }
+
   /** Early-dismiss hook for the one trigger the sim can't see (Hud shop open). */
   notifyShopOpened() {
-    if (this.visible?.id === "shop600") {
+    if (this.visible?.id === "shop600" || this.visible?.id === "camp-shop") {
       this.hide();
     }
   }
@@ -213,13 +248,15 @@ export class Hints {
   resetMatch() {
     this.visible = null;
     this.lastT = 0;
-    this.nextAt = 0;
+    this.nextAt = INTRO_S;
     this.visibleUntil = 0;
     this.st.spawnSet = false;
     this.show("");
   }
 
   private track(me: Unit) {
+    this.st.needsClick = !this.isTouch() && this.needsClick();
+
     if (!this.st.spawnSet && me.alive) {
       this.st.spawnX = me.x;
       this.st.spawnY = me.y;

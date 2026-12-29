@@ -1,45 +1,50 @@
 import { parseJson } from "@vibedgames/multiplayer";
 import * as THREE from "three";
-import {
-  buildDefaultObstacles,
-  clampToArena,
-  FLOOR_OVERRIDES,
-  floorKey,
-  HEX_R,
-} from "../data/map.ts";
-import { buildProceduralDecor } from "../data/decor.ts";
-import { terrainHeight } from "../data/terrain.ts";
+import { buildDefaultObstacles, clampToArena, HEX_R } from "../data/map.ts";
+import { buildDefaultDecor } from "../data/decor.ts";
+import { buildLayout } from "../data/layout.ts";
+import { paintTile, resetTiles, settleTiles, terrainHeight, TILES } from "../data/terrain.ts";
+import { FLOOR_TYPES, GRID_N, TILE, tileAt, tileCenter, tileCoord } from "../data/tiles.ts";
+import type { FloorType } from "../data/tiles.ts";
 import { Environment, TALL_TARGET } from "../render/environment.ts";
 import type { ModelLibrary } from "../render/models.ts";
 import type { View } from "../render/view.ts";
 import {
-  FLOOR_TYPES,
   MAP_STORAGE_KEY,
   parseMapData,
   PLACEABLE_MODELS,
   serializeMapData,
 } from "../data/map-format.ts";
-import type { FloorType, MapCollider, MapData, MapFloorCell, MapProp } from "../data/map-format.ts";
+import type { MapCollider, MapData, MapFloorCell, MapProp } from "../data/map-format.ts";
 import { isMesh } from "../render/mesh.ts";
 
-const WALL_RUN = "wall_run";
+const STONES = ["stone", "post"];
+const isStone = (model: string | undefined) => model !== undefined && STONES.includes(model);
+
 const PITCH = (55 * Math.PI) / 180;
 const MIN_PITCH = (28 * Math.PI) / 180;
 const MAX_PITCH = (82 * Math.PI) / 180;
 const MIN_H = 15;
 const MAX_H = 110;
 const POS_MARGIN = -3;
-const FLOOR_TILE = 4;
 
 const FLOOR_COLORS = {
   auto: 0xff_ff_ff,
-  dirt: 0x8a_6a_4a,
-  flag: 0x9a_a3_b8,
-  grate: 0xb0_70_3a,
-  worn: 0x7d_88_94,
+  bridge: 0xc8_90_54,
+  grass: 0x7a_c8_40,
+  hedge: 0x3c_8a_38,
+  hill: 0xa4_d8_50,
+  hillpath: 0xd8_c4_a0,
+  path: 0xc4_8c_56,
+  rampE: 0x9a_64_38,
+  rampN: 0x9a_64_38,
+  rampS: 0x9a_64_38,
+  rampW: 0x9a_64_38,
+  river: 0x2a_b0_d0,
+  trees: 0x2c_6a_2e,
 } satisfies Record<FloorType | "auto", number>;
 
-/** One editable placement: a prop (model name), a wall stub (WALL_RUN), or a
+/** One editable placement: a prop (model name), a standing stone, or a
  *  pure collider (model ""). Collidable items carry the MapCollider fields. */
 export interface EdItem {
   model: string;
@@ -64,20 +69,8 @@ const snapHalf = (v: number) => Math.round(v * 2) / 2;
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-const pillarModel = (i: number) => {
-  if (i % 3 === 0) {
-    return "pillar_decorated";
-  }
-
-  if (i % 3 === 1) {
-    return "column";
-  }
-
-  return "pillar";
-};
-
-const proceduralMapData: () => MapData = () => {
-  const props: MapProp[] = buildProceduralDecor().map((d) => {
+const defaultMapData: () => MapData = () => {
+  const props: MapProp[] = buildDefaultDecor().map((d) => {
     const p: MapProp = { model: d.model, rot: d.rot, scale: d.scale, x: d.x, y: d.y };
 
     if (d.lie === true) {
@@ -91,27 +84,7 @@ const proceduralMapData: () => MapData = () => {
     return p;
   });
 
-  const colliders: MapCollider[] = [];
-
-  for (const [i, o] of buildDefaultObstacles().entries()) {
-    if (o.model === WALL_RUN) {
-      colliders.push({ height: o.height, model: WALL_RUN, radius: o.radius, x: o.x, y: o.y });
-      continue;
-    }
-
-    const model = o.model ?? pillarModel(i);
-    const tall = TALL_TARGET.get(model) ?? o.height;
-    props.push({
-      model,
-      rot: model === "paladin_statue" ? Math.atan2(-o.x, -o.y) : i * 0.7,
-      scale: o.height / tall,
-      x: o.x,
-      y: o.y,
-    });
-    colliders.push({ height: o.height, radius: o.radius, x: o.x, y: o.y });
-  }
-
-  return { colliders, props, version: 1 };
+  return { colliders: buildDefaultObstacles(), props, version: 1 };
 };
 
 const parseStoredMap = (raw: string) => {
@@ -142,18 +115,26 @@ const loadInitial: () => Promise<MapData> = async () => {
       }
     }
   } catch {
-    return proceduralMapData();
+    return defaultMapData();
   }
 
-  return proceduralMapData();
+  return defaultMapData();
 };
 
 const FLOOR_LABELS = {
-  auto: "auto (erase)",
-  dirt: "dirt",
-  flag: "flagstone",
-  grate: "grate",
-  worn: "worn rock",
+  auto: "auto (restore)",
+  bridge: "bridge",
+  grass: "grass",
+  hedge: "hedge (blocks)",
+  hill: "hill",
+  hillpath: "hill, paved",
+  path: "path",
+  rampE: "ramp up east",
+  rampN: "ramp up north",
+  rampS: "ramp up south",
+  rampW: "ramp up west",
+  river: "river",
+  trees: "trees (block)",
 } satisfies Record<FloorType | "auto", string>;
 
 const THUMBS_PER_FRAME = 6;
@@ -246,7 +227,8 @@ export class EditorScene {
   private stampY = 0;
 
   private mode: "props" | "floor" = "props";
-  private floorType: FloorType | "auto" = "dirt";
+  private floorType: FloorType | "auto" = "trees";
+  private readonly authored = buildLayout();
   private paintingFloor = false;
   private readonly floorCursor: THREE.Mesh;
   private readonly floorCursorMat: THREE.MeshBasicMaterial;
@@ -311,14 +293,14 @@ export class EditorScene {
       side: THREE.DoubleSide,
       transparent: true,
     });
-    const cursGeo = new THREE.PlaneGeometry(FLOOR_TILE, FLOOR_TILE);
+    const cursGeo = new THREE.PlaneGeometry(TILE, TILE);
     cursGeo.rotateX(-Math.PI / 2);
     this.floorCursor = new THREE.Mesh(cursGeo, this.floorCursorMat);
     this.floorCursor.visible = false;
     this.scene.add(this.floorCursor);
   }
 
-  /** Build the shell, resolve the working set (draft → bundled → procedural),
+  /** Build the shell, resolve the working set (draft → bundled → default),
    *  place the items, and mount the UI. */
   async init() {
     this.env = new Environment(this.scene, this.lib, { decor: false, obstacles: false });
@@ -361,34 +343,16 @@ export class EditorScene {
       }),
     );
 
-    const wallRuns = data.colliders.filter((c) => c.model === WALL_RUN);
-
     for (const c of data.colliders) {
-      if (c.model === WALL_RUN) {
-        let rot = 0;
-        let best = Infinity;
-
-        for (const o of wallRuns) {
-          if (o === c) {
-            continue;
-          }
-
-          const d = Math.hypot(o.x - c.x, o.y - c.y);
-
-          if (d < best) {
-            best = d;
-            rot = -Math.atan2(o.y - c.y, o.x - c.x);
-          }
-        }
-
+      if (c.model !== undefined && isStone(c.model)) {
         this.makeItem({
           collidable: true,
           h: 0,
           height: c.height,
           lie: false,
-          model: WALL_RUN,
+          model: c.model,
           radius: c.radius,
-          rot,
+          rot: 0,
           scale: 1,
           x: c.x,
           y: c.y,
@@ -435,11 +399,13 @@ export class EditorScene {
       }
     }
 
-    FLOOR_OVERRIDES.clear();
+    resetTiles();
 
     for (const f of data.floor ?? []) {
-      FLOOR_OVERRIDES.set(floorKey(f.x, f.y), f.t);
+      paintTile(tileAt(f.x, f.y), f.t);
     }
+
+    settleTiles();
 
     this.env?.rebuildFloor();
     this.refreshStatus();
@@ -447,13 +413,13 @@ export class EditorScene {
 
   /** Serialize the working set to the map format. Collidable props emit BOTH a
    *  prop (rendered via the decor override) and a bare collider (sim-only);
-   *  wall stubs keep the "wall_run" render hint; pure colliders stay bare. */
+   *  standing stones keep their render hint; pure colliders stay bare. */
   toMapData() {
     const props: MapProp[] = [];
     const colliders: MapCollider[] = [];
 
     for (const edItem of this.items) {
-      if (edItem.model !== WALL_RUN && edItem.model !== "") {
+      if (!isStone(edItem.model) && edItem.model !== "") {
         const p: MapProp = {
           model: edItem.model,
           rot: r3(edItem.rot),
@@ -481,8 +447,8 @@ export class EditorScene {
           y: r3(edItem.y),
         };
 
-        if (edItem.model === WALL_RUN) {
-          c.model = WALL_RUN;
+        if (isStone(edItem.model)) {
+          c.model = edItem.model;
         }
 
         colliders.push(c);
@@ -491,11 +457,9 @@ export class EditorScene {
 
     const floor: MapFloorCell[] = [];
 
-    for (const [key, t] of FLOOR_OVERRIDES) {
-      const [gx, gz] = key.split(",").map(Number);
-
-      if (gx !== undefined && gz !== undefined && Number.isFinite(gx) && Number.isFinite(gz)) {
-        floor.push({ t, x: gx, y: gz });
+    for (const [i, t] of TILES.entries()) {
+      if (t !== this.authored[i]) {
+        floor.push({ t, x: tileCenter(i % GRID_N), y: tileCenter(Math.floor(i / GRID_N)) });
       }
     }
 
@@ -511,7 +475,7 @@ export class EditorScene {
   private makeItem(spec: ItemSpec) {
     let obj: THREE.Object3D;
 
-    if (spec.model === WALL_RUN) {
+    if (isStone(spec.model)) {
       obj = new THREE.Mesh(this.boxGeo, this.stubMat);
     } else if (spec.model === "") {
       obj = new THREE.Mesh(this.cylGeo, this.pureMat);
@@ -559,8 +523,8 @@ export class EditorScene {
     obj.rotation.order = "YXZ";
     obj.rotation.set(0, spec.rot, spec.lie ? Math.PI / 2 : 0);
 
-    if (spec.model === WALL_RUN) {
-      obj.scale.set(Math.max(0.2, spec.radius * 2), Math.max(0.2, spec.height), 0.9);
+    if (isStone(spec.model)) {
+      obj.scale.set(spec.radius * 1.7, spec.height, spec.radius * 1.4);
     } else if (spec.model === "") {
       obj.scale.set(
         Math.max(0.1, spec.radius),
@@ -624,7 +588,7 @@ export class EditorScene {
   /** Spawn a palette model at (x,y) — default: the camera's look-at point. */
   addProp(model: string, x?: number, y?: number) {
     const pos = clampToArena(x ?? this.target.x, y ?? this.target.z, POS_MARGIN);
-    const isWall = model === WALL_RUN;
+    const isWall = isStone(model);
 
     const item = this.makeItem({
       collidable: isWall,
@@ -689,7 +653,7 @@ export class EditorScene {
   toggleSelectedLie() {
     const edItem = this.selected;
 
-    if (!edItem || edItem.model === WALL_RUN || edItem.model === "") {
+    if (!edItem || isStone(edItem.model) || edItem.model === "") {
       return;
     }
 
@@ -704,7 +668,7 @@ export class EditorScene {
   toggleSelectedCollidable() {
     const edItem = this.selected;
 
-    if (!edItem || edItem.model === WALL_RUN || edItem.model === "") {
+    if (!edItem || isStone(edItem.model) || edItem.model === "") {
       return;
     }
 
@@ -778,8 +742,9 @@ export class EditorScene {
     this.stopPlacing();
     this.select(null);
 
-    const ghost =
-      model === WALL_RUN ? new THREE.Mesh(this.boxGeo, this.stubMat) : this.lib.instance(model);
+    const ghost = isStone(model)
+      ? new THREE.Mesh(this.boxGeo, this.stubMat)
+      : this.lib.instance(model);
 
     this.scene.add(ghost);
 
@@ -849,11 +814,12 @@ export class EditorScene {
     scene.add(sun);
 
     const draw = (model: string) => {
-      const obj =
-        model === WALL_RUN ? new THREE.Mesh(this.boxGeo, this.stubMat) : this.lib.instance(model);
+      const obj = isStone(model)
+        ? new THREE.Mesh(this.boxGeo, this.stubMat)
+        : this.lib.instance(model);
 
-      if (model === WALL_RUN) {
-        obj.scale.set(2.2, 2.4, 0.9);
+      if (isStone(model)) {
+        obj.scale.set(1.6, 2.4, 1.3);
       }
 
       scene.add(obj);
@@ -899,7 +865,7 @@ export class EditorScene {
     }
 
     const pos = clampToArena(x, y, POS_MARGIN);
-    const isWall = p.model === WALL_RUN;
+    const isWall = isStone(p.model);
     this.makeItem({
       collidable: isWall,
       h: 0,
@@ -967,30 +933,21 @@ export class EditorScene {
   }
 
   private paintFloorAt(x: number, y: number) {
-    const gx = Math.round(x / FLOOR_TILE) * FLOOR_TILE;
-    const gz = Math.round(y / FLOOR_TILE) * FLOOR_TILE;
-    const key = floorKey(gx, gz);
+    const at = tileAt(x, y);
+    const t = this.floorType === "auto" ? this.authored[at] : this.floorType;
 
-    if (this.floorType === "auto") {
-      if (!FLOOR_OVERRIDES.has(key)) {
-        return;
-      }
-
-      FLOOR_OVERRIDES.delete(key);
-    } else {
-      if (FLOOR_OVERRIDES.get(key) === this.floorType) {
-        return;
-      }
-
-      FLOOR_OVERRIDES.set(key, this.floorType);
+    if (t === undefined || TILES[at] === t) {
+      return;
     }
 
+    paintTile(at, t);
+    settleTiles();
     this.markDirty();
 
     this.floorRebuildTimer ??= window.setTimeout(() => {
       this.floorRebuildTimer = undefined;
       this.env?.rebuildFloor();
-    }, 90);
+    }, 400);
   }
 
   /** Write the draft to localStorage NOW (edits debounce through markDirty). */
@@ -1187,8 +1144,8 @@ export class EditorScene {
         return;
       }
 
-      const gx = Math.round(this.groundHit.x / FLOOR_TILE) * FLOOR_TILE;
-      const gz = Math.round(this.groundHit.z / FLOOR_TILE) * FLOOR_TILE;
+      const gx = tileCenter(tileCoord(this.groundHit.x));
+      const gz = tileCenter(tileCoord(this.groundHit.z));
       this.floorCursor.visible = true;
       this.floorCursor.position.set(gx, terrainHeight(gx, gz) + 0.14, gz);
 
@@ -1426,7 +1383,7 @@ export class EditorScene {
     }
 
     const nProps = this.items.filter(
-      (edItem) => edItem.model !== WALL_RUN && edItem.model !== "",
+      (edItem) => !isStone(edItem.model) && edItem.model !== "",
     ).length;
 
     const nCols = this.items.filter((edItem) => edItem.collidable).length;
@@ -1483,7 +1440,7 @@ export class EditorScene {
     setVal("ed-ih", edItem.h.toFixed(2));
     this.input("ed-ilie").checked = edItem.lie;
     this.input("ed-icol").checked = edItem.collidable;
-    const isProp = edItem.model !== WALL_RUN && edItem.model !== "";
+    const isProp = !isStone(edItem.model) && edItem.model !== "";
     this.input("ed-ilie").disabled = !isProp;
     this.input("ed-icol").disabled = !isProp;
     this.input("ed-iscale").disabled = !isProp;
@@ -1526,7 +1483,7 @@ export class EditorScene {
     const ui = document.createElement("div");
     ui.id = "ba-editor";
 
-    const paletteButtons = [WALL_RUN, ...PLACEABLE_MODELS]
+    const paletteButtons = [...STONES, ...PLACEABLE_MODELS]
       .map(
         (m) =>
           `<button class="edp" data-model="${m}"><img data-thumb="${m}" alt=""><span>${m}</span></button>`,
@@ -1583,7 +1540,7 @@ export class EditorScene {
         <div class="ed-body" id="ed-floorpal" style="display:none">
           <div class="ed-roster-h">FLOOR PAINT</div>
           ${floorButtons}
-          <div class="ed-note">Click or drag on the ground to paint 4u tiles. AUTO restores the procedural floor.</div>
+          <div class="ed-note">Click or drag on the ground to paint 2u tiles. AUTO restores the default forest. A ramp climbs toward the side it is named for.</div>
         </div>
       </div>
       <div class="ed-help">LMB select/drag (Shift snap) · Q/E rotate · +/- scale · L lie · C collide · D duplicate · Del delete · F floor tab · RMB orbit · MMB or Shift+RMB pan · WASD pan · wheel zoom</div>`;
@@ -1628,7 +1585,7 @@ export class EditorScene {
     }
 
     this.setMode(this.mode);
-    void this.genThumbs([WALL_RUN, ...PLACEABLE_MODELS]);
+    void this.genThumbs([...STONES, ...PLACEABLE_MODELS]);
     const search = this.input("ed-search");
     search.addEventListener("input", () => {
       const q = search.value.trim().toLowerCase();
@@ -1669,14 +1626,14 @@ export class EditorScene {
       this.input("ed-file").value = "";
     });
     on("ed-reset", () => {
-      this.setWorkingSet(proceduralMapData());
+      this.setWorkingSet(defaultMapData());
       this.markDirty();
     });
     on("ed-clear", () => {
       const kept: EdItem[] = [];
 
       for (const edItem of this.items) {
-        if (edItem.model === WALL_RUN || edItem.model === "") {
+        if (isStone(edItem.model) || edItem.model === "") {
           kept.push(edItem);
           continue;
         }

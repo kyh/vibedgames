@@ -7,6 +7,7 @@ import { test } from "node:test";
 import * as T from "three";
 import { legSolver } from "./footwork.ts";
 import { movement, gaitProfile } from "./motion.ts";
+import { jumpTime } from "./arena.ts";
 import { at, fresh } from "./sim.ts";
 
 const makeLeg = (d: number) => {
@@ -444,5 +445,45 @@ test("forward recovery folds the knee before the thigh peaks on each rig", () =>
     assert.ok(thigh > 46 && thigh < 62, `fighter ${hero} thigh flexion ${thigh}`);
     assert.ok(fold > 0.38 && fold < 0.52, `fighter ${hero} knee timing ${fold}`);
     assert.ok(lift > 0.62 && lift < 0.78, `fighter ${hero} thigh timing ${lift}`);
+  }
+});
+
+test("knees never lock straight and snap back, running or landing a jump", () => {
+  const slant = 5.6 * Math.SQRT1_2;
+  const dt = 1 / 120;
+
+  for (const hero of heroes.keys()) {
+    for (const [name, dx, dz, air] of [
+      ["run", 0, 5.6, 0],
+      ["retreat", 0, -5.6, 0],
+      ["strafe left", 5.6, 0, 0],
+      ["strafe right", -5.6, 0, 0],
+      ["diagonal", slant, slant, 0],
+      ["jump", 0, 0, jumpTime],
+    ] as const) {
+      const model = makeRig(hero);
+      const a = { ...at(fresh().p, 0), dx, dz, fx: 0, fz: 1, x: 0, z: 0 };
+      const knees = [at(model.bones, 6), at(model.bones, 11)];
+      const last = knees.map(() => new T.Quaternion());
+
+      for (let frame = 0; frame < 360; frame += 1) {
+        if (frame === 120 && air > 0) {
+          a.air = air;
+          a.jumpCd = 1.25;
+        }
+
+        a.x += dx * dt;
+        a.z += dz * dt;
+        model.draw(a, dt, frame * dt);
+        a.air = Math.max(0, a.air - dt);
+        a.jumpCd = Math.max(0, a.jumpCd - dt);
+
+        for (const [i, knee] of knees.entries()) {
+          const rate = T.MathUtils.radToDeg(knee.quaternion.angleTo(at(last, i))) / dt;
+          assert.ok(frame < 120 || rate < 1440, `${hero} ${name} ${knee.name} ${rate}°/s`);
+          at(last, i).copy(knee.quaternion);
+        }
+      }
+    }
   }
 });

@@ -1,11 +1,9 @@
 import * as THREE from "three";
-import { fxTex } from "./fx-textures.ts";
-import { NOISE_GLSL } from "./fx-noise.ts";
+import { WAYS_GLSL } from "./blade-way.ts";
 
 const CLOCK = { value: 0 };
 
-/** The shared clock, for materials built outside this module (crystals, bolts,
- *  beams). Handing out the same box means they freeze with everything else. */
+/** The shared clock, for materials built outside this module (goo, rock). Handing out the same box means they freeze with everything else. */
 export const fxClock = CLOCK;
 
 /** Advance the global shader clock (call once per frame with the fx dt). */
@@ -13,145 +11,147 @@ export const tickFxShaders = (dt: number) => {
   CLOCK.value += dt;
 };
 
-const CHEAP_NOISE_GLSL = `
-float hash21(vec2 p){ p = fract(p*vec2(234.34,435.345)); p += dot(p,p+34.23); return fract(p.x*p.y); }
-float vnoise(vec2 p){
-  vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
-  float a = hash21(i), b = hash21(i+vec2(1,0)), c = hash21(i+vec2(0,1)), d = hash21(i+vec2(1,1));
-  return mix(mix(a,b,f.x), mix(c,d,f.x), f.y);
-}
-float fbm(vec2 p){ return 0.6*vnoise(p) + 0.4*vnoise(p*2.3 + 7.7); }`;
+const FLAT_VERT = `
+  varying vec2 vUv;
+  void main(){
+    vUv = uv;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mv;
+    vec4 lifted = projectionMatrix * (mv + vec4(0.0, 0.0, 0.7, 0.0));
+    gl_Position.z = lifted.z / lifted.w * gl_Position.w;
+  }`;
 
-const ballCache = new Map<number, THREE.ShaderMaterial>();
+const PRESSED_VERT = FLAT_VERT.replace("0.7", "0.12");
 
-/** Shared boiling-energy material for projectile cores, keyed by color. */
-export const energyBallMaterial = (color: number) => {
-  let mat = ballCache.get(color);
-
-  if (mat) {
-    return mat;
-  }
-
-  mat = new THREE.ShaderMaterial({
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    fragmentShader: `
-      uniform float uTime; uniform vec3 uColor;
-      varying vec3 vN; varying vec3 vV; varying vec2 vUv;
-      ${CHEAP_NOISE_GLSL}
-      void main(){
-        // boiling surface: two scroll directions so it churns, not slides
-        float boil = fbm(vUv*4.0 + vec2(uTime*1.4, -uTime*0.9));
-        float fres = pow(1.0 - abs(dot(vN, vV)), 1.6);
-        vec3 hot = mix(uColor, vec3(1.0), 0.5);        // white-hot center
-        vec3 c = mix(uColor*0.7, hot, boil) * 1.25;    // just past 1 — a gentle bloom bite
-        c += uColor * fres * 0.8;                      // rim glow
-        float a = 0.5 + 0.4*boil;
-        gl_FragColor = vec4(c, a);
-      }`,
-    transparent: true,
-    uniforms: {
-      uColor: { value: new THREE.Color(color) },
-      uTime: CLOCK,
-    },
-    vertexShader: `
-      varying vec3 vN; varying vec3 vV; varying vec2 vUv;
-      void main(){
-        vUv = uv;
-        vN = normalize(normalMatrix * normal);
-        vec4 mv = modelViewMatrix * vec4(position,1.0);
-        vV = normalize(-mv.xyz);
-        gl_Position = projectionMatrix * mv;
-      }`,
-  });
-  ballCache.set(color, mat);
-
-  return mat;
-};
-
-export const makeRingMaterial = () =>
+/** A thin white hoop with a tinted inner lip. It thins as it opens, and its
+ *  outer edge is always the true radius. */
+export const makeRingMaterial = (ways: number[]) =>
   new THREE.ShaderMaterial({
-    blending: THREE.AdditiveBlending,
     depthWrite: false,
     fragmentShader: `
-      uniform sampler2D uMap; uniform vec3 uColor; uniform float uT; uniform float uAlpha; uniform float uSeed;
+      uniform vec3 uColor; uniform float uT; uniform float uAlpha; uniform float uSeed;
+      uniform float uGrown;
       varying vec2 vUv;
+      ${WAYS_GLSL}
       void main(){
-        vec2 p = vUv - 0.5;
-        float cs = cos(uSeed), sn = sin(uSeed);
-        vec2 q = vec2(p.x*cs - p.y*sn, p.x*sn + p.y*cs) + 0.5;
-        vec4 t = texture2D(uMap, q);
-        float lum = max(t.r, max(t.g, t.b)) * t.a;
-        float fade = 1.0 - uT;
-        vec3 c = mix(uColor, vec3(1.0), lum * 0.45) * 1.2;
-        float a = lum * fade * uAlpha;
-        if (a < 0.004) discard;
-        gl_FragColor = vec4(c * lum, a);
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        if (r * uGrown > wayAlong(vec2(p.x, -p.y))) discard;
+        float a = atan(p.y, p.x);
+        float wob = 0.5 + 0.5 * sin(a * 3.0 + uSeed) * sin(a * 5.0 - uSeed * 1.7);
+        float wide = mix(0.2, 0.015, sqrt(uT)) * (0.55 + 0.75 * wob) * (0.5 + 0.5 * uAlpha);
+        float aa = fwidth(r) * 1.2;
+        float hoop = smoothstep(1.0 - wide - aa, 1.0 - wide, r) * (1.0 - smoothstep(1.0 - aa, 1.0, r));
+        if (hoop < 0.01) discard;
+        float lip = smoothstep(1.0 - wide * 0.45, 1.0 - wide * 0.45 - aa, r);
+        vec3 c = mix(vec3(1.0, 0.98, 0.9), uColor, lip * 0.75);
+        gl_FragColor = vec4(c, hoop * (1.0 - smoothstep(0.7, 1.0, uT)));
       }`,
     side: THREE.DoubleSide,
     transparent: true,
     uniforms: {
       uAlpha: { value: 1 },
       uColor: { value: new THREE.Color(0xff_ff_ff) },
-      uMap: { value: fxTex("shockwave") },
+      uGrown: { value: 0 },
       uSeed: { value: 0 },
       uT: { value: 0 },
+      uWays: { value: ways },
     },
-    vertexShader: `
-      varying vec2 vUv;
-      void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    vertexShader: FLAT_VERT,
   });
 
+/** A solid cream crescent. The head sweeps `uSpan` either side of forward and
+ *  the tail chases it, breaking into a few speed lines as it closes. */
 export const makeSlashMaterial = () =>
   new THREE.ShaderMaterial({
-    blending: THREE.AdditiveBlending,
     depthWrite: false,
     fragmentShader: `
-      uniform sampler2D uMap; uniform sampler2D uNoise;
-      uniform vec3 uColor; uniform float uT; uniform float uSpan; uniform float uSeed; uniform float uDir;
-      uniform vec2 uUVOff; uniform vec2 uUVScale; uniform float uRot;
+      uniform vec3 uColor; uniform float uT; uniform float uSpan; uniform float uSeed; uniform float uDir; uniform float uWide;
       varying vec2 vUv;
       void main(){
-        vec2 p = (vUv - 0.5) * 2.0;
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
         float th = atan(p.y * uDir, p.x);
-        // registration spin + mirror, then into the sprite's sheet window
-        float cs = cos(uRot), sn = sin(uRot);
-        vec2 q = vec2(p.x*cs - p.y*sn, p.x*sn + p.y*cs);
-        q.y *= uDir;
-        vec2 suv = uUVOff + (q * 0.5 + 0.5) * uUVScale;
-        vec4 t = texture2D(uMap, suv);
-        float shape = max(t.r, max(t.g, t.b)) * t.a;
-        if (shape < 0.01) discard;
-        // sweep open across the first 35% of life (leading tip races ahead)
-        float sw = clamp(uT / 0.35, 0.0, 1.0);
-        float lead = mix(-uSpan - 0.6, uSpan + 0.6, sw);
-        float reveal = smoothstep(0.25, -0.1, th - lead);
-        // authored-noise erosion: the dissolve threshold climbs as it dies
-        float n = texture2D(uNoise, suv * 1.7 + uSeed).r;
-        float diss = smoothstep(uT * 1.25 - 0.25, uT * 1.25 + 0.1, n + (1.0 - uT));
-        vec3 c = mix(uColor, vec3(1.0), shape * 0.55) * 1.35;
-        float a = shape * reveal * diss * (1.0 - smoothstep(0.7, 1.0, uT)) * 0.85;
-        if (a < 0.004) discard;
-        gl_FragColor = vec4(c * shape, a);
+        float head = mix(-uSpan, uSpan, smoothstep(0.0, 0.34, uT));
+        float chase = smoothstep(0.26, 1.0, uT + 0.035 * sin(r * 21.0 + uSeed));
+        float tail = mix(-uSpan, uSpan, chase);
+        if (th > head || th < tail) discard;
+        float along = clamp((th - tail) / max(0.001, head - tail), 0.0, 1.0);
+        float reach = (th + uSpan) / (2.0 * uSpan);
+        float belly = pow(max(0.0, sin(clamp(reach, 0.0, 1.0) * 3.14159)), 0.6);
+        float wide = uWide * belly * smoothstep(0.0, 0.5, along) * sqrt(smoothstep(1.0, 0.8, along)) * (1.0 - 0.4 * uT);
+        float aa = fwidth(r) * 1.3;
+        float outer = 0.97;
+        float body = smoothstep(outer - wide - aa, outer - wide, r) * (1.0 - smoothstep(outer - aa, outer, r));
+        if (body < 0.02) discard;
+        float depth = (outer - r) / max(0.001, wide);
+        vec3 cream = vec3(1.0, 0.97, 0.86);
+        float ink = fwidth(depth) + 0.02;
+        vec3 c = mix(cream, mix(uColor, cream, 0.12), smoothstep(0.52, 0.52 + ink, depth));
+        c = mix(c, uColor * 0.62, smoothstep(0.86, 0.86 + ink, depth));
+        gl_FragColor = vec4(c, body);
       }`,
     side: THREE.DoubleSide,
     transparent: true,
     uniforms: {
       uColor: { value: new THREE.Color(0xff_ff_ff) },
       uDir: { value: 1 },
-      uMap: { value: fxTex("slash-white") },
-      uNoise: { value: fxTex("noise-caustic", { wrap: true }) },
-      uRot: { value: 0 },
       uSeed: { value: 0 },
       uSpan: { value: 1.1 },
       uT: { value: 0 },
-      uUVOff: { value: new THREE.Vector2(0, 0) },
-      uUVScale: { value: new THREE.Vector2(1, 1) },
+      uWide: { value: 0.4 },
     },
-    vertexShader: `
-      varying vec2 vUv;
-      void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    vertexShader: FLAT_VERT,
   });
+
+/** A toy soap bubble for shields and buffs: clear middle, solid pale rim, one
+ *  painted highlight. */
+export const makeBubbleMaterial = (color: number) => {
+  const uniforms = {
+    uAlpha: { value: 1 },
+    uColor: { value: new THREE.Color(color) },
+    uTime: CLOCK,
+  };
+
+  const mat = new THREE.ShaderMaterial({
+    depthWrite: false,
+    fragmentShader: `
+      uniform vec3 uColor; uniform float uAlpha; uniform float uTime;
+      varying vec3 vN; varying vec3 vV; varying vec3 vW;
+      void main(){
+        vec3 n = normalize(vN);
+        float ndv = max(0.0, dot(n, normalize(vV)));
+        float rim = smoothstep(0.5, 0.18, ndv);
+        float band = smoothstep(0.02, 0.0, abs(fract(vW.y * 0.55 - uTime * 0.35) - 0.5) - 0.05) * 0.16;
+        float glint = 0.6 * smoothstep(0.984, 0.996, dot(n, normalize(vec3(-0.42, 0.62, 0.66))));
+        vec3 c = mix(uColor, vec3(1.0), max(rim * rim * 0.55, glint));
+        float a = max(max(0.1 + rim * 0.62, band), glint * 0.9) * uAlpha;
+        gl_FragColor = vec4(c, a);
+      }`,
+    transparent: true,
+    uniforms,
+    vertexShader: `
+      varying vec3 vN; varying vec3 vV; varying vec3 vW;
+      void main(){
+        vN = normalize(normalMatrix * normal);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vV = normalize(-mv.xyz);
+        vW = (modelMatrix * vec4(position, 1.0)).xyz;
+        gl_Position = projectionMatrix * mv;
+      }`,
+  });
+
+  return Object.assign(mat, {
+    fade: (alpha: number) => {
+      uniforms.uAlpha.value = alpha;
+    },
+    paint: (hex: number) => {
+      uniforms.uColor.value.setHex(hex);
+    },
+  });
+};
+
+export type BubbleMaterial = ReturnType<typeof makeBubbleMaterial>;
 
 export type CrackMaterial = THREE.ShaderMaterial & {
   /** Arm a fresh decal: colour, noise offset, and whether the seam re-heats. */
@@ -176,59 +176,38 @@ export const makeCrackMaterial = () => {
     fragmentShader: `
       uniform float uTime; uniform vec3 uColor; uniform float uT; uniform float uSeed; uniform float uPulse; uniform float uGrow;
       varying vec2 vUv;
-      ${NOISE_GLSL}
+      float h1(float n){ return fract(sin(n * 91.345) * 47453.5453); }
+      // Straight-edged spikes torn out from the middle, no two the same length.
+      float burst(vec2 p, float arms, float grow){
+        float r = length(p);
+        float kink = abs(fract(r * 3.1 + uSeed) - 0.5) + 0.5 * abs(fract(r * 7.3 - uSeed) - 0.5);
+        float at = (atan(p.y, p.x) / 6.28318 + 1.0) * arms + uSeed + kink * 0.75;
+        float id = mod(floor(at), arms);
+        float off = abs(fract(at) - 0.5) * 2.0;
+        float reach = mix(0.55, 1.0, h1(id + floor(uSeed))) * grow;
+        return mix(reach, 0.2 * grow, pow(off, 0.36)) - r;
+      }
       void main(){
         vec2 p = (vUv - 0.5) * 2.0;
         float r = length(p);
         if (r > 1.0) discard;
-        float ang = atan(p.y, p.x);
-
-        // Sampled on a RING, not on the raw angle: atan jumps by 2*pi across
-        // the -X ray, and feeding that straight to the noise put a hard seam
-        // down every decal. Riding cos/sin instead makes the field periodic, so
-        // it closes on itself. Radius goes in z, which keeps the property that
-        // matters — fast variation around the impact, slow along a ray, so the
-        // zero crossings are arms that RUN OUTWARD and fork on the way.
-        vec3 q = vec3(cos(ang) * 1.9, sin(ang) * 1.9, r * 2.2 + uSeed);
-        float arms  = seam(q, 0.16);
-        float twigs = seam(q * 2.7 + 11.0, 0.1) * 0.55; // the branches off them
-        float net = clamp(arms + twigs, 0.0, 1.0);
-
-        // Arms are widest at the impact and taper to nothing at the rim, so the
-        // network reads as spreading FROM somewhere — but the taper only bites
-        // over the outer third, or the arms are gone before they get anywhere.
-        net *= 1.0 - smoothstep(0.62, 1.0, r);
-        // Cracks race out over the opening beat rather than appearing whole.
-        // uGrow is driven off REAL seconds, not uT: a 3s scorch and a 1.8s gash
-        // both have to tear open in the same instant, and keying the front to
-        // life fraction made the long ones crawl.
-        net *= 1.0 - smoothstep(uGrow, uGrow + 0.22, r);
-
-        float lifeFade = 1.0 - smoothstep(0.55, 1.0, uT);
-        // Seam heat cools over life; optional re-heat pulse.
-        float heat = (1.0 - smoothstep(0.0, 0.6, uT)) + uPulse * (0.5 + 0.5 * sin(uTime * 12.6)) * 0.6;
-        heat = clamp(heat, 0.0, 1.0);
-
-        // Charred halo either side of every seam. Without it the glow reads as
-        // painted on top of the floor instead of coming out of a hole in it.
-        float soot = smoothstep(0.02, 0.5, net) * (1.0 - smoothstep(0.5, 1.0, r));
-        vec3 charcoal = vec3(0.05, 0.045, 0.05);
-        // A crack is a SHADOW first and a light second. Only the thin middle of
-        // the gap takes the effect colour; the rest stays charred. A pale tint
-        // (the knight's steel-blue) spread across the whole network vanished
-        // against the arena's light floor.
-        vec3 c = mix(charcoal, uColor * 1.6, heat * smoothstep(0.62, 0.95, net));
-
-        float a = max(net, soot * 0.7) * lifeFade;
-        if (a < 0.01) discard;
-        gl_FragColor = vec4(c, min(a, 1.0));
+        float shut = smoothstep(0.62, 1.0, uT);
+        float size = uGrow * (1.0 - shut * shut);
+        float hole = burst(p, 10.0, size);
+        float aa = fwidth(hole) + 0.004;
+        float a = smoothstep(0.0, aa, hole);
+        if (a < 0.02) discard;
+        float seam = burst(p * 1.5, 10.0, size) - 0.02;
+        float heat = clamp(1.0 - uT * 1.5 + uPulse * (0.35 + 0.25 * sin(uTime * 12.6)), 0.0, 1.0);
+        vec3 c = mix(vec3(0.60, 0.34, 0.16), vec3(0.24, 0.12, 0.07), smoothstep(0.035, 0.035 + aa, hole));
+        vec3 glow = mix(uColor, vec3(1.0, 0.95, 0.78), smoothstep(0.12, 0.12 + aa, seam));
+        c = mix(c, glow, smoothstep(0.0, aa * 1.75, seam) * step(0.02, heat) * smoothstep(0.0, 0.25, heat));
+        gl_FragColor = vec4(c, a);
       }`,
     side: THREE.DoubleSide,
     transparent: true,
     uniforms,
-    vertexShader: `
-      varying vec2 vUv;
-      void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    vertexShader: PRESSED_VERT,
   });
 
   return Object.assign(mat, {
@@ -246,27 +225,79 @@ export const makeCrackMaterial = () => {
   });
 };
 
-export const makeRuneMaterial = (color: number) =>
+/** Two solid blades of wind chasing each other round a disc. `show` thins them
+ *  from full (1) to nothing (0). */
+export const makeWhirlMaterial = (color: number, turn: number, ways: number[]) => {
+  const show = { value: 1 };
+  const at = { value: new THREE.Vector3() };
+
+  const mat = new THREE.ShaderMaterial({
+    depthWrite: false,
+    fragmentShader: `
+      uniform float uTime; uniform vec3 uColor; uniform float uTurn; uniform float uShow; uniform vec3 uAt;
+      varying vec2 vUv; varying vec3 vWorld;
+      ${WAYS_GLSL}
+      void main(){
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        vec2 out2 = (vWorld.xz - uAt.xy) / uAt.z;
+        float left = wayAlong(out2) - length(out2);
+        if (left < 0.0) discard;
+        float turn = fract((atan(p.y, p.x) / 6.28318 + uTime * 2.1 + uTurn) * 2.0);
+        float tail = mix(0.94, 0.34, uShow);
+        float lap = clamp((turn - tail) / (1.0 - tail), 0.0, 1.0);
+        float wide = 0.29 * sqrt(uShow) * pow(lap, 0.8) * sqrt(smoothstep(1.0, 0.74, lap)) * smoothstep(0.0, 0.16, left);
+        float outer = 0.98 - 0.1 * (1.0 - lap);
+        float aa = fwidth(r) * 1.3;
+        float body = smoothstep(outer - wide - aa, outer - wide, r) * (1.0 - smoothstep(outer - aa, outer, r));
+        if (wide < 0.02 || body < 0.02) discard;
+        float depth = (outer - r) / wide;
+        vec3 c = mix(vec3(1.0, 0.97, 0.86), uColor, smoothstep(0.45, 0.5, depth));
+        c = mix(c, uColor * 0.62, smoothstep(0.84, 0.89, depth));
+        gl_FragColor = vec4(c, body);
+      }`,
+    side: THREE.DoubleSide,
+    transparent: true,
+    uniforms: {
+      uColor: { value: new THREE.Color(color) },
+      uShow: show,
+      uAt: at,
+      uTime: CLOCK,
+      uTurn: { value: turn },
+      uWays: { value: ways },
+    },
+    vertexShader: FLAT_VERT.replace(
+      "varying vec2 vUv;",
+      "varying vec2 vUv; varying vec3 vWorld;",
+    ).replace("vUv = uv;", "vUv = uv; vWorld = (modelMatrix * vec4(position, 1.0)).xyz;"),
+  });
+
+  return Object.assign(mat, {
+    at: (x: number, y: number, reach: number) => {
+      at.value.set(x, y, reach);
+    },
+    show: (amount: number) => {
+      show.value = Math.max(0, amount);
+    },
+  });
+};
+
+/** Six chunky dashes turning under a hero who carries a buff. */
+export const makeBuffRingMaterial = (color: number) =>
   new THREE.ShaderMaterial({
-    blending: THREE.AdditiveBlending,
     depthWrite: false,
     fragmentShader: `
       uniform float uTime; uniform vec3 uColor; uniform float uAlpha;
       varying vec2 vUv;
       void main(){
-        vec2 p = (vUv - 0.5) * 2.0;
+        vec2 p = vUv * 2.0 - 1.0;
         float r = length(p);
-        if (r > 1.0) discard;
-        float th = atan(p.y, p.x);
-        // outer band (solid) + mid band (dashed, counter-rotating) + 4 ticks
-        float outer = 1.0 - smoothstep(0.02, 0.045, abs(r - 0.93));
-        float dash = step(0.5, fract((th + uTime * 0.9) * 2.5464)); // 16 dashes
-        float mid = (1.0 - smoothstep(0.02, 0.05, abs(r - 0.74))) * dash;
-        float tickA = cos((th - uTime * 0.45) * 4.0);
-        float ticks = smoothstep(0.965, 0.995, tickA) * (1.0 - smoothstep(0.5, 0.62, abs(r - 0.45) / 0.45));
-        float a = (outer * 0.85 + mid * 0.6 + ticks * 0.7) * uAlpha;
-        if (a < 0.01) discard;
-        gl_FragColor = vec4(uColor * 1.3, a);
+        float lap = abs(fract((atan(p.y, p.x) / 6.28318 + uTime * 0.12) * 6.0) - 0.5) * 2.0;
+        float d = max(abs(r - 0.86) - 0.09 * uAlpha, (lap - 0.62) * 0.5 * r);
+        float aa = fwidth(d) + 0.003;
+        float body = 1.0 - smoothstep(-aa, 0.0, d);
+        if (body < 0.02) discard;
+        gl_FragColor = vec4(mix(uColor * 0.6, mix(uColor, vec3(1.0), 0.45), smoothstep(-0.03, -0.03 - aa, d)), body);
       }`,
     side: THREE.DoubleSide,
     transparent: true,
@@ -275,39 +306,5 @@ export const makeRuneMaterial = (color: number) =>
       uColor: { value: new THREE.Color(color) },
       uTime: CLOCK,
     },
-    vertexShader: `
-      varying vec2 vUv;
-      void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  });
-
-export const makeVortexMaterial = (color: number, upward = false) =>
-  new THREE.ShaderMaterial({
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    fragmentShader: `
-      uniform float uTime; uniform vec3 uColor; uniform float uAlpha; uniform float uUp;
-      varying vec2 vUv;
-      ${CHEAP_NOISE_GLSL}
-      void main(){
-        // diagonal stripes racing around the drum
-        float stripes = 0.5 + 0.5*sin((vUv.x*6.0 + vUv.y*2.0) * 6.2831 - uTime*9.0);
-        float rough = 0.7 + 0.3*vnoise(vec2(vUv.x*8.0, vUv.y*3.0 - uTime*2.0));
-        float hfade = mix(1.0 - smoothstep(0.15, 1.0, vUv.y), smoothstep(0.0, 0.85, vUv.y), uUp);
-        float band = stripes * rough;
-        float a = band * hfade * uAlpha * 0.16;
-        vec3 c = mix(uColor, vec3(1.0), band*0.25);
-        if (a < 0.004) discard;
-        gl_FragColor = vec4(c, a);
-      }`,
-    side: THREE.DoubleSide,
-    transparent: true,
-    uniforms: {
-      uAlpha: { value: 1 },
-      uColor: { value: new THREE.Color(color) },
-      uTime: CLOCK,
-      uUp: { value: upward ? 1 : 0 },
-    },
-    vertexShader: `
-      varying vec2 vUv;
-      void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    vertexShader: FLAT_VERT,
   });
