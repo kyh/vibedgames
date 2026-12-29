@@ -1,3 +1,5 @@
+/* oxlint-disable outtrue/no-rebuilt-primitives -- one HTML file in the chat client's frame, styled by its own CSS from the client's theme: packages/ui and Tailwind are not in it */
+
 import type { App, McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import { useApp, useHostStyles } from "@modelcontextprotocol/ext-apps/react";
 import { useEffect, useReducer, useState } from "react";

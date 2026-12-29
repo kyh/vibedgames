@@ -17,7 +17,7 @@ import { ITEM_BY_ID, MAX_ITEMS } from "../data/items.ts";
 import { BOSS_POS, CAMPS, SPAWNS, clampToArena, resolveObstacles } from "../data/map.ts";
 import type { CampSpec } from "../data/map.ts";
 import { destructibleProps } from "../data/props.ts";
-import { resolveElevation } from "./elevation.ts";
+import { footing, walk } from "./walk.ts";
 import { nextId } from "./types.ts";
 import type { Unit, World } from "./types.ts";
 import {
@@ -29,8 +29,9 @@ import {
 } from "./stats.ts";
 import { applyKnockback, dealDamage, resolveAttacks, stepProjectiles } from "./combat.ts";
 import { castAbility, tickAbilities } from "./abilities.ts";
-import { tickEconomy, updateLeader } from "./economy.ts";
+import { standings, tickEconomy, updateLeader } from "./economy.ts";
 import { tickBots } from "./ai.ts";
+import { rand } from "./math.ts";
 
 const BOT_NAMES = ["Ru{}", "Vex", "Kato", "Mire", "Brak", "Nyx", "Orin", "Pyra"];
 
@@ -121,6 +122,7 @@ export const blankCombatant: (
   magicResist: 0,
   maxHp: 1,
   mercy: 0,
+  mind: { fetching: false, fleeing: false, foeId: "", nook: { until: 0, x: 0, y: 0 } },
   moveSpeed: 0,
   moveX: 0,
   moveY: 0,
@@ -168,6 +170,7 @@ export const createWorld = (seed: number, opts: { soloMercy?: boolean } = {}) =>
     boss,
     campRespawnAt: {},
     coins: [],
+    decided: null,
     deliveries: [],
     fx: [],
     gameTime: 0,
@@ -510,14 +513,20 @@ export const ensureBots = (w: World) => {
 
   let added = bots.length;
 
+  const taken = new Set(
+    [...w.units.values()].flatMap((u) => (u.kind === "hero" ? [u.champId] : [])),
+  );
+
   for (let s = 0; s < SPAWNS.length && added < want; s += 1) {
     if (usedSlots.has(s)) {
       continue;
     }
 
-    const idx = added;
+    const free = BOT_CHAMPS.filter((id) => !taken.has(id));
+    const champId = free[Math.floor(rand(w) * free.length)] ?? DEFAULT_CHAMP;
+    taken.add(champId);
     spawnHero(w, {
-      champId: BOT_CHAMPS[idx % BOT_CHAMPS.length] ?? DEFAULT_CHAMP,
+      champId,
       id: `bot:${s}`,
       isBot: true,
       name: botName(w, s + 1),
@@ -646,7 +655,42 @@ const MOVE_DECEL = 26;
 const isDashing = (w: World, u: Unit) =>
   w.now < u.dashUntil && Math.hypot(u.dashVx, u.dashVy) > 0.01;
 
-export const moveUnit = (w: World, u: Unit, dt: number) => {
+const moveBy = (u: Unit, dx: number, dy: number) => {
+  const wide = footing(u.radius);
+  const r = resolveObstacles(u.x + dx, u.y + dy, wide);
+  const c = clampToArena(r.x, r.y, wide);
+  const e = walk(u.x, u.y, c.x, c.y, wide);
+  u.x = e.x;
+  u.y = e.y;
+};
+
+const CAREFUL_STEP = 0.25;
+
+const shoveOffProps = (u: Unit, bodies: ReadonlyMap<string, Unit>) => {
+  for (const p of bodies.values()) {
+    if (p.kind !== "prop" || !p.alive) {
+      continue;
+    }
+
+    const dx = u.x - p.x;
+    const dy = u.y - p.y;
+    const min = u.radius + p.radius;
+    const d2 = dx * dx + dy * dy;
+
+    if (d2 < min * min && d2 > 1e-6) {
+      const d = Math.sqrt(d2);
+      u.x += (dx / d) * (min - d);
+      u.y += (dy / d) * (min - d);
+    }
+  }
+};
+
+export const moveUnit = (
+  w: World,
+  u: Unit,
+  dt: number,
+  bodies: ReadonlyMap<string, Unit> = w.units,
+) => {
   if (w.now < u.dashUntil) {
     u.steerVx = u.dashVx;
     u.steerVy = u.dashVy;
@@ -695,15 +739,16 @@ export const moveUnit = (w: World, u: Unit, dt: number) => {
   u.vx = vx;
   u.vy = vy;
 
-  let nx = u.x + vx * dt;
-  let ny = u.y + vy * dt;
-  const r = resolveObstacles(nx, ny, u.radius);
-  nx = r.x;
-  ny = r.y;
-  const c = clampToArena(nx, ny, u.radius);
-  const e = resolveElevation(u.x, u.y, c.x, c.y, u.radius);
-  u.x = e.x;
-  u.y = e.y;
+  const grounded = isDashing(w, u) && w.now >= u.jumpUntil;
+  const hops = grounded ? Math.ceil((Math.hypot(vx, vy) * dt) / CAREFUL_STEP) : 1;
+
+  for (let i = 0; i < Math.max(1, hops); i += 1) {
+    moveBy(u, (vx * dt) / Math.max(1, hops), (vy * dt) / Math.max(1, hops));
+
+    if (grounded) {
+      shoveOffProps(u, bodies);
+    }
+  }
 
   if (!isDashing(w, u) && (u.aimX !== 0 || u.aimY !== 0)) {
     u.facing = Math.atan2(u.aimY, u.aimX);
@@ -763,10 +808,29 @@ const separation = (w: World) => {
       continue;
     }
 
-    const e = resolveElevation(p.x, p.y, u.x, u.y, u.radius);
+    const e = walk(p.x, p.y, u.x, u.y, footing(u.radius));
     u.x = e.x;
     u.y = e.y;
   }
+};
+
+const CAMP_BURN_MS = 250;
+
+const burnTrespasser = (
+  w: World,
+  u: Unit,
+  sp: { slot: number; x: number; y: number },
+  dt: number,
+) => {
+  applyKnockback(u, sp.x, sp.y, 10, w);
+
+  if (Math.floor(w.now / CAMP_BURN_MS) === Math.floor((w.now - dt * 1000) / CAMP_BURN_MS)) {
+    return;
+  }
+
+  const owner = [...w.units.values()].find((o) => o.kind === "hero" && slotOf(o) === sp.slot);
+  const source = owner ? `${owner.name}'s camp` : "an enemy camp";
+  dealDamage(w, null, u, (SPAWN_GUARD_DPS * CAMP_BURN_MS) / 1000, "pure", { source });
 };
 
 const fountains = (w: World, dt: number) => {
@@ -785,8 +849,7 @@ const fountains = (w: World, dt: number) => {
           u.hp = Math.min(u.maxHp, u.hp + u.maxHp * FOUNTAIN_HEAL_PER_SEC * dt);
         }
       } else if (d2 <= SPAWN_GUARD_RADIUS * SPAWN_GUARD_RADIUS) {
-        dealDamage(w, null, u, SPAWN_GUARD_DPS * dt, "pure", { silentFx: true });
-        applyKnockback(u, sp.x, sp.y, 10, w);
+        burnTrespasser(w, u, sp, dt);
       }
     }
   }
@@ -794,10 +857,12 @@ const fountains = (w: World, dt: number) => {
 
 const clampAll = (w: World) => {
   for (const u of w.units.values()) {
-    const r = resolveObstacles(u.x, u.y, u.radius);
-    const c = clampToArena(r.x, r.y, u.radius);
-    u.x = c.x;
-    u.y = c.y;
+    const wide = footing(u.radius);
+    const r = resolveObstacles(u.x, u.y, wide);
+    const c = clampToArena(r.x, r.y, wide);
+    const e = u.kind === "prop" ? c : walk(u.x, u.y, c.x, c.y, wide);
+    u.x = e.x;
+    u.y = e.y;
   }
 };
 
@@ -807,37 +872,67 @@ const clampAll = (w: World) => {
  *  Shoves between moving bodies are left out — only the host knows where the
  *  others are now; reconciliation absorbs those. */
 export const stepBody = (w: World, u: Unit, dt: number, bodies: ReadonlyMap<string, Unit>) => {
-  moveUnit(w, u, dt);
+  moveUnit(w, u, dt, bodies);
   const fromX = u.x;
   const fromY = u.y;
 
-  for (const p of bodies.values()) {
-    if (p.kind !== "prop" || !p.alive) {
-      continue;
-    }
+  shoveOffProps(u, bodies);
 
-    const dx = u.x - p.x;
-    const dy = u.y - p.y;
-    const min = u.radius + p.radius;
-    const d2 = dx * dx + dy * dy;
-
-    if (d2 < min * min && d2 > 1e-6) {
-      const d = Math.sqrt(d2);
-      u.x += (dx / d) * (min - d);
-      u.y += (dy / d) * (min - d);
-    }
-  }
-
-  const e = resolveElevation(fromX, fromY, u.x, u.y, u.radius);
+  const e = walk(fromX, fromY, u.x, u.y, u.radius);
   const r = resolveObstacles(e.x, e.y, u.radius);
   const c = clampToArena(r.x, r.y, u.radius);
-  u.x = c.x;
-  u.y = c.y;
+  const s = walk(e.x, e.y, c.x, c.y, u.radius);
+  u.x = s.x;
+  u.y = s.y;
 };
+
+const PODIUM = [
+  { x: 0, y: 11.5 },
+  { x: -1.9, y: 10.4 },
+  { x: 1.9, y: 10.4 },
+  { x: 3.7, y: 10.2 },
+  { x: -3.7, y: 10.2 },
+  { x: 5.5, y: 10 },
+] as const;
+
+const LAST_BLOW_MS = 1100;
 
 const endMatch = (w: World, winner: string, name: string) => {
   w.phase = "ended";
   w.winner = winner;
+
+  for (const u of w.units.values()) {
+    u.vx = 0;
+    u.vy = 0;
+    u.lastHitAt = 0;
+    u.pendingAttack = null;
+  }
+
+  const places = standings(w).toSorted(
+    (a, b) => Number(b.team === winner) - Number(a.team === winner),
+  );
+
+  for (const [i, u] of places.entries()) {
+    const spot = PODIUM[i];
+
+    if (!spot) {
+      continue;
+    }
+
+    u.alive = true;
+    u.aimX = 0;
+    u.aimY = 1;
+    u.hp = u.maxHp;
+    u.statuses = [];
+    u.dashUntil = 0;
+    u.jumpUntil = 0;
+    u.x = spot.x;
+    u.y = spot.y;
+  }
+
+  w.projectiles.clear();
+  w.grounds = [];
+  w.strikes = [];
   w.fx.push({ kind: "matchend", t: "notify", text: `${name} WINS` });
 };
 
@@ -846,19 +941,25 @@ const checkWin = (w: World) => {
     return;
   }
 
-  const heroes = [...w.units.values()].filter((u) => u.kind === "hero");
-
-  for (const u of heroes) {
-    if (u.kills >= w.killGoal) {
-      endMatch(w, u.team, u.name);
-
-      return;
+  if (w.decided) {
+    if (w.now - w.decided.at >= LAST_BLOW_MS) {
+      endMatch(w, w.decided.team, w.decided.name);
     }
+
+    return;
+  }
+
+  const ranked = standings(w);
+  const [first] = ranked;
+
+  if (first && first.kills >= w.killGoal) {
+    w.decided = { at: w.now, name: first.name, team: first.team };
+
+    return;
   }
 
   if (w.gameTime >= w.matchTime) {
-    const sorted = [...heroes].toSorted((a, b) => b.kills - a.kills);
-    const [top, second] = sorted;
+    const [top, second] = ranked;
 
     if (!top) {
       return;

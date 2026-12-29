@@ -142,6 +142,15 @@ match.watchState((state, g) => {
 
 const boot = async () => {
   await loadSoldierRig();
+
+  if (params.has("viewer")) {
+    soundToggle.button.hidden = true;
+    const { startViewer } = await import("./viewer.ts");
+    startViewer();
+
+    return;
+  }
+
   await bootStrikeforce(match, { enemies: (g) => new Garrison(g) });
 
   if (window.__G) {

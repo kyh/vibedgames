@@ -32,6 +32,7 @@
     "dev:pacman": "turbo watch dev -F @repo/pacman...",
     "dev:tetris": "turbo watch dev -F @repo/tetris...",
     "dev:starfall": "turbo watch dev -F @repo/starfall...",
+    "dev:paper-rush": "turbo watch dev -F @repo/paper-rush...",
     "dev:pong": "turbo watch dev -F @repo/pong...",
     "dev:bonk-derby": "turbo watch dev -F @repo/bonk-derby...",
     "dev:kapow": "turbo watch dev -F @repo/kapow...",
@@ -40,6 +41,7 @@
     "dev:moba": "turbo watch dev -F @repo/moba...",
     "dev:crazy-waymo": "turbo watch dev -F @repo/crazy-waymo...",
     "dev:battle-arena": "turbo watch dev -F @repo/battle-arena...",
+    "dev:riftveil": "turbo watch dev -F @repo/riftveil...",
     "dev:lunerfall": "turbo watch dev -F @repo/lunerfall...",
     "dev:showdown": "turbo watch dev -F @repo/showdown...",
     "dev:strikeforce": "turbo watch dev -F @repo/strikeforce...",
@@ -59,18 +61,19 @@
     "@interfere/landmines": "^0.1.1",
     "@kyh/tsconfig": "catalog:",
     "@orpc/client": "catalog:",
-    "@oxlint/plugins": "^1.98.0",
+    "@oxlint/plugins": "^1.99.0",
     "@repo/contract": "workspace:*",
     "@types/node": "catalog:",
     "dotenv-cli": "^11.1.0",
-    "knip": "^6.56.2",
-    "oxfmt": "^0.83.0",
-    "oxlint": "^1.98.0",
+    "knip": "^6.58.0",
+    "outtrue": "^1.1.1",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
     "playwright-core": "^1.66.1",
     "tsrs": "catalog:",
     "turbo": "^2.11.17",
     "typescript": "catalog:",
-    "ultracite": "^8.3.2",
+    "ultracite": "~8.3.2",
     "zod": "catalog:"
   },
   "devEngines": {
@@ -83,5 +86,5 @@
   "engines": {
     "node": "26.x"
   },
-  "packageManager": "pnpm@12.30.1"
+  "packageManager": "pnpm@12.31.0"
 }

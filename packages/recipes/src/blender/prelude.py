@@ -86,3 +86,92 @@ def bounds(objects):
     lo = Vector((min(p.x for p in points), min(p.y for p in points), min(p.z for p in points)))
     hi = Vector((max(p.x for p in points), max(p.y for p in points), max(p.z for p in points)))
     return lo, hi
+
+
+def fcurves(action):
+    """An action's curves. Blender 5 keeps them in layers; before 4.4 they sit on the action."""
+    if not hasattr(action, "layers"):
+        return list(action.fcurves)
+    return [
+        curve
+        for layer in action.layers
+        for strip in layer.strips
+        for bag in strip.channelbags
+        for curve in bag.fcurves
+    ]
+
+
+def write_mp4(render):
+    """Makes an animation render write one H.264 MP4."""
+    if hasattr(render.image_settings, "media_type"):  # Blender 5 hides FFMPEG until this is set
+        render.image_settings.media_type = "VIDEO"
+    render.image_settings.file_format = "FFMPEG"
+    render.ffmpeg.format = "MPEG4"
+    render.ffmpeg.codec = "H264"
+
+
+# The maps that come from a Principled BSDF input, and whether each holds colour or plain numbers.
+SURFACE_MAPS = {
+    "base_color": ("Base Color", "sRGB"),
+    "roughness": ("Roughness", "Non-Color"),
+    "metallic": ("Metallic", "Non-Color"),
+}
+
+
+def new_map(name, kind, size):
+    image = bpy.data.images.new(name + "_" + kind, size, size, alpha=False, float_buffer=False)
+    color = kind == "emission" or SURFACE_MAPS.get(kind, ("", ""))[1] == "sRGB"
+    image.colorspace_settings.name = "sRGB" if color else "Non-Color"
+    return image
+
+
+def surface_of(material):
+    """The output socket that shades the material, or None."""
+    tree = material.node_tree if material else None
+    output = tree.get_output_node("CYCLES") if tree else None
+    link = next(iter(output.inputs["Surface"].links), None) if output else None
+    return link.from_socket if link else None
+
+
+def principled(material):
+    """The Principled BSDF behind the material's surface, through mixes, as the exporter does."""
+    surface = surface_of(material)
+    stack = [surface.node] if surface else []
+    seen = set()
+    while stack:
+        node = stack.pop()
+        if node.type == "BSDF_PRINCIPLED":
+            return node
+        if node.name not in seen:
+            seen.add(node.name)
+            stack += [link.from_node for socket in node.inputs for link in socket.links]
+    return None
+
+
+def bake_input(materials, socket, run):
+    """Calls run() while each material glows with one Principled input, so an EMIT bake reads that
+    input alone: a DIFFUSE bake would turn metal black."""
+    undo = []
+    for material in materials:
+        shader = principled(material)
+        if shader is None:
+            continue
+        tree = material.node_tree
+        source = shader.inputs[socket]
+        glow = tree.nodes.new("ShaderNodeEmission")
+        if source.links:
+            tree.links.new(source.links[0].from_socket, glow.inputs["Color"])
+        elif source.type == "RGBA":
+            glow.inputs["Color"].default_value = source.default_value
+        else:
+            glow.inputs["Color"].default_value = (*[source.default_value] * 3, 1)
+        before = surface_of(material)
+        surface = tree.get_output_node("CYCLES").inputs["Surface"]
+        tree.links.new(glow.outputs["Emission"], surface)
+        undo.append((tree, glow, before, surface))
+    try:
+        run()
+    finally:
+        for tree, glow, before, surface in undo:
+            tree.nodes.remove(glow)
+            tree.links.new(before, surface)

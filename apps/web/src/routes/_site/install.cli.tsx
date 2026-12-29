@@ -11,7 +11,7 @@ import {
   PILL_SECONDARY,
   Showcase,
   TitleChip,
-} from "#/components/site/landing.tsx";
+} from "#/components/site/sections.tsx";
 import { installCli, installCliDoc } from "#/content/install.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
 import { headingId } from "#/lib/doc.ts";
@@ -30,7 +30,7 @@ const CliPage = () => (
             A game{" "}
             <span className="whitespace-nowrap">
               studio
-              <TitleChip className="bg-foreground text-background">
+              <TitleChip>
                 <Logo />
               </TitleChip>
             </span>
@@ -38,7 +38,7 @@ const CliPage = () => (
             for your coding{" "}
             <span className="whitespace-nowrap">
               agent
-              <TitleChip className="bg-[#2f9e5b] text-white">
+              <TitleChip tone="terminal">
                 <TerminalIcon strokeWidth={2.5} />
               </TitleChip>
             </span>

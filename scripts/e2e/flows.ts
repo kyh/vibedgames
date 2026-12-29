@@ -157,6 +157,40 @@ export const FLOWS = {
     signsInItself: false,
     summary: "Approve the code `vg login` prints",
   },
+  discover: {
+    files: [
+      "apps/web/src/routes/_site/discover.tsx",
+      "apps/web/src/components/discover/game-grid.tsx",
+      "packages/contract/src/games/featured-games.ts",
+    ],
+    route: "/discover",
+    run: async ({ page }) => {
+      await page.getByLabel("Search games").fill("paper rush");
+      await page.waitForURL((url) => url.searchParams.get("q") === "paper rush");
+      const card = page.locator('a[href="/?game=paper-rush"]');
+      await card.getByRole("img", { name: "Paper Rush" }).evaluate(async (image) => {
+        if (!(image instanceof HTMLImageElement)) {
+          throw new TypeError("Missing Paper Rush cover");
+        }
+
+        await image.decode();
+      });
+      await card.hover();
+      await page.waitForFunction(
+        () => {
+          const clip = document.querySelector('video[src="/clips/paper-rush.mp4"]');
+
+          return clip instanceof HTMLVideoElement && !clip.paused && clip.currentTime > 0;
+        },
+        undefined,
+        { timeout: SEEN_WITHIN_MS },
+      );
+
+      return [await see(page, "Paper Rush"), "Cover loaded and trailer playing on hover"];
+    },
+    signsInItself: true,
+    summary: "Search Discover for Paper Rush and play the trailer on its game card",
+  },
   login: {
     files: [
       "apps/web/src/components/auth/auth-form.tsx",

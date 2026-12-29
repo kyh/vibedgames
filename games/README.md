@@ -15,7 +15,9 @@ and playable, and each has its own README with routes, options and controls.
 | [Lunerfall](./lunerfall)           | Phaser 4          | co-op + versus | `pnpm dev:lunerfall`      | `lunerfall.vibedgames.com`      |
 | [Ancients of Eldermoor](./moba)    | Phaser 4          | online match   | `pnpm dev:moba`           | `moba.vibedgames.com`           |
 | [Pacman](./pacman)                 | Three.js          | shared room    | `pnpm dev:pacman`         | `pacman.vibedgames.com`         |
+| [Paper Rush](./paper-rush)         | Three.js          | 3v3 with bots  | `pnpm dev:paper-rush`     | `paper-rush.vibedgames.com`     |
 | [Pong](./pong)                     | Three.js          | 1v1            | `pnpm dev:pong`           | `pong.vibedgames.com`           |
+| [Riftveil](./riftveil)             | Three.js          | 8p spell arena | `pnpm dev:riftveil`       | `riftveil.vibedgames.com`       |
 | [Starfall](./starfall)             | Phaser 4          | 32p arena      | `pnpm dev:starfall`       | `starfall.vibedgames.com`       |
 | [Strikeforce](./strikeforce)       | Three.js          | DM + PvE       | `pnpm dev:strikeforce`    | `strikeforce.vibedgames.com`    |
 | [Showdown](./showdown)             | Three.js          | 8p royale      | `pnpm dev:showdown`       | `showdown.vibedgames.com`       |
@@ -36,6 +38,8 @@ the same packages any user's game can install:
   error path.
 - **`@vibedgames/gamepad`** — touch overlay + physical controllers. Every game
   ships a `src/controls.ts` manifest so the web app can render its controls.
+- **`@vibedgames/animation-lab`** — the `?viewer=1` page in the games that use
+  it: plays, checks and captures the game's own clips, driven by `vg animation`.
 - **`@repo/embed`** — postMessage bridge used when the game runs inside the web
   app's player chrome (`game-started`, pause/resume).
 

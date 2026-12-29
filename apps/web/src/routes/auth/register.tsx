@@ -1,35 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
-import { AuthForm, creditCodeCallback } from "#/components/auth/auth-form.tsx";
-
-const RegisterPage = () => {
-  const { callbackUrl, invite } = Route.useSearch();
-
-  return (
-    <div className="mx-auto flex w-full flex-col sm:w-[350px]">
-      <div className="space-y-6">
-        <div className="grid text-center">
-          <h1 className="text-lg font-light">Create an account</h1>
-          {invite !== undefined && invite !== "" && (
-            <p className="text-muted-foreground text-sm">
-              Code <span className="text-foreground font-mono">{invite.toUpperCase()}</span> is
-              redeemed for credits once you sign up.
-            </p>
-          )}
-        </div>
-        <AuthForm callbackUrl={creditCodeCallback(invite) ?? callbackUrl} />
-      </div>
-      <p className="text-muted-foreground mt-6 px-8 text-center text-xs">
-        Already have an account?{" "}
-        <Link to="/auth/login" search={(previous) => previous} className="underline">
-          Login
-        </Link>
-      </p>
-    </div>
-  );
-};
+import { AuthForm } from "#/components/auth/auth-form.tsx";
 
 export const Route = createFileRoute("/auth/register")({
-  component: RegisterPage,
+  component: AuthForm,
   head: () => ({ meta: [{ title: "Register" }] }),
 });

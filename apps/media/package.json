@@ -12,7 +12,6 @@
     "typecheck": "cf workers types && tsrs --noEmit && tsrs --noEmit -p container && tsrs --noEmit -p scripts"
   },
   "dependencies": {
-    "@cloudflare/containers": "0.3.7",
     "@repo/contract": "workspace:^",
     "@repo/recipes": "workspace:^",
     "zod": "catalog:"
@@ -22,7 +21,7 @@
     "@types/node": "catalog:",
     "cf": "catalog:",
     "esbuild": "^0.28.2",
-    "miniflare": "5.20261216.0",
+    "miniflare": "5.20261217.1",
     "typescript": "catalog:",
     "vibedgames": "workspace:*",
     "wrangler": "catalog:"

@@ -5,11 +5,18 @@ description: "Create, edit, inspect, animate and export game assets in persisten
 
 # Use Blender for game assets
 
-Use this workflow when the user needs custom geometry, materials, rigs, lighting or an editable scene. Each scene gets its own offline Blender 4.2 in the cloud, kept open between calls and put to sleep 3 minutes after the last one; the next call after that wakes it in a few seconds. Calls on one scene run one at a time, in order. Scene data survives in private snapshots. Python variables, temporary files and UI state do not: write each script as if Blender had just opened the scene.
+Use this workflow when the user needs custom geometry, materials, rigs, lighting or an editable scene. Each scene gets its own offline Blender 5.2 in the cloud, kept open between calls and put to sleep 3 minutes after the last one; the next call after that wakes it in a few seconds. Calls on one scene run one at a time, in order. Scene data survives in private snapshots. Python variables, temporary files and UI state do not: write each script as if Blender had just opened the scene.
 
 ## CLI and MCP
 
-Use `vg blender <command>` in a shell. The MCP equivalent replaces spaces and hyphens with underscores, so `vg blender execute-code` becomes `blender_execute_code`. Both accept the same scene IDs. For an assembled Three.js roster, see [Build a character selector](references/character-selector.md).
+Use `vg blender <command>` in a shell. The MCP equivalent replaces spaces and hyphens with underscores, so `vg blender execute-code` becomes `blender_execute_code`. Both accept the same scene IDs.
+
+## References
+
+- [`references/building.md`](references/building.md): before modelling anything by hand. What to measure, real sizes, which technique suits which part, pivots and attachment points, pose checks, and what changed in Blender 5.
+- [`modules/silhouette.md`](modules/silhouette.md): the script that measures a model's outline against a reference picture.
+- [`references/character-selector.md`](references/character-selector.md): an assembled Three.js character roster.
+- [`references/credits.md`](references/credits.md): sources and licence.
 
 ```sh
 SCENE=$(vg blender session --action create --name Village --field session_id)
@@ -24,12 +31,12 @@ Session jobs always run in the cloud. File-only commands can run locally when th
 ## Author and verify
 
 1. Call `blender_session` with `{"action":"create","name":"Village"}`, or use `list` and `resume` with a known `session_id`. A new scene is empty. Pass its ID and current `revision` on every scene job.
-2. For a hero asset built from a concept (the player's ship, a boat, a mount), first get clean views of the approved concept from several angles (front, side, back, top, plain background) with `generate_image`, call out the parts the person cares about in the prompt, and let them pick a set. Model against those views, and in step 6 compare `blender_look` angles with the same views side by side. Set the export budget before modelling: a triangle count and a number of material batches (each is a draw call). The editable source can carry far more detail than the export.
+2. For a hero asset built from a concept (the player's ship, a boat, a mount), first get clean views of the approved concept from several angles (front, side, back, top, plain background) with `generate_image`, call out the parts the person cares about in the prompt, and let them pick a set. Model against those views: measure the front and side outlines with [`modules/silhouette.md`](modules/silhouette.md) before adding detail, and in step 6 compare `blender_look` angles with the same views side by side. Set the export budget before modelling: a triangle count and a number of material batches (each is a draw call). The editable source can carry far more detail than the export.
 3. Start from procedural geometry with `blender_execute_code`, or call `blender_import_asset` with a `model_url` returned by generation, export or upload. For CC0 assets use `blender_search_assets`, then pass the returned `source`, `id` and `asset_type` to import. Poly Haven supplies 1K models, environment HDRIs and diffuse images. Assign imported texture images in your material nodes.
 4. Wait for each job. If queued or running, call `job_status` with its `job_id` until done or failed. A call bills its seconds plus the time the scene's Blender stayed warm since the previous call; the first call after a sleep pays for the next 3 warm minutes (under $0.01), so work a scene in one sitting rather than in calls spread over hours. Use the completed job's `result.revision` for the next edit. On a conflict, resume and inspect before editing again.
 5. Use `blender_get_scene_info` to check names, dimensions, triangle counts and animation clips. Narrow with `query`, `root`, `fields` or `limit`. Counts describe base geometry. Inspect the final GLB for evaluated geometry.
 6. Call `blender_look` and examine its PNG output URLs before changing the model again. Use `mode: "angles"` and a `target` name list for silhouettes, `frames` for animation poses, or `camera` for composition. Viewport mode creates one headless preview. Correct visible errors and repeat.
-7. Use `blender_export` with `format: "glb"` for the game, then `asset_inspect` and `asset_optimize`. Load the optimized file in the engine and check scale, textures and clips. Use `blender_render` for camera stills or video. Set a scene camera and lighting first.
+7. Use `blender_export` with `format: "glb"` for the game. A GLB carries image textures and plain values only: noise, ramps, bump and other node materials are dropped, and the model arrives flat grey. When `result.lost_materials` is there, export again with `bake_size` (512 for a prop, 1024–2048 for a hero), which bakes them into textures. Each object that needs it gets its own set, so join the parts that share a look first. It cannot bake `alpha`, or a material listed as `shader` (built without a Principled BSDF): rebuild those. Then run `asset_inspect` and `asset_optimize`. Load the optimized file in the engine and check scale, textures and clips. Use `blender_render` for camera stills or video. Set a scene camera and lighting first.
 
 ## Example edit
 

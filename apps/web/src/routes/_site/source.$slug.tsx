@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { cn } from "cn";
 import {
   CheckIcon,
   CopyIcon,
@@ -21,7 +20,7 @@ import {
   EmptyTitle,
 } from "@repo/ui/components/empty";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/lib/toast";
+import { toast } from "@repo/ui/components/toast-queue";
 
 import { useORPC } from "#/lib/orpc.tsx";
 import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
@@ -101,17 +100,16 @@ const ForkBox = ({ slug }: { slug: string }) => {
         <GitForkIcon />
         Remix with your agent
       </Button>
-      <button
-        type="button"
+      <Button
+        variant="secondary"
         onClick={() => {
           copy(command);
         }}
         aria-label={`Copy ${command}`}
-        className="text-muted-foreground hover:text-foreground flex h-9 items-center gap-2 rounded-lg bg-white/5 px-3 font-mono text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30"
       >
-        {command}
-        {copied === null ? <CopyIcon className="size-3.5" /> : <CheckIcon className="size-3.5" />}
-      </button>
+        <span className="font-mono text-xs">{command}</span>
+        {copied === null ? <CopyIcon /> : <CheckIcon />}
+      </Button>
     </div>
   );
 };
@@ -238,20 +236,19 @@ const SourcePage = () => {
           {source.isPending &&
             Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="m-2 h-4 w-40" />)}
           {files.map((file) => (
-            <button
+            <Button
               key={file.path}
-              type="button"
+              size="xs"
+              variant={current?.path === file.path ? "secondary" : "quiet"}
+              aria-current={current?.path === file.path ? "true" : undefined}
               onClick={() => {
                 setSelected(file.path);
               }}
-              className={cn(
-                "text-muted-foreground hover:text-foreground flex w-full items-center gap-2 rounded-md px-2 py-1 text-left font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-white/30",
-                current?.path === file.path && "text-foreground bg-white/10",
-              )}
+              className="w-full justify-start"
             >
-              <FileIcon className="size-3 shrink-0" />
-              <span className="truncate">{file.path}</span>
-            </button>
+              <FileIcon />
+              <span className="truncate font-mono">{file.path}</span>
+            </Button>
           ))}
         </nav>
         {current && <FileView key={current.path} file={current} />}

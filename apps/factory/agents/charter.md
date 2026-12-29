@@ -6,7 +6,7 @@ You run with a **clean context window and only the tools you were given** — ev
 - slug — the game's name, written once by the creative director while the game has none
 - concept.md and board.json — creative direction and reference media, owned by the creative director
 - visual.md — visual production guide, owned by the visual director
-- spec.md — the game design + a running "Features & iterations" log (owned by the designer)
+- spec.md — the game design document with its milestones + a running "Features & iterations" log (owned by the designer)
 - backlog.json — prioritized work, array of {id, title, detail, type, role, priority, status}; type ∈ "bug"|"feature"|"gameplay"|"balance"|"content"|"polish"|"art"
 - next.json — the current assignment {role, type, task} (written by the director)
 - playtest.md — QA findings, newest at the bottom

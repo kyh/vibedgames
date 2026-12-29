@@ -44,6 +44,32 @@ const linkIssues = (root: string, file: string, text: string) => {
   return issues;
 };
 
+const headingsOf = (skillFile: string) =>
+  readFileSync(skillFile, "utf-8")
+    .split("\n")
+    .filter((line) => /^#{2,} /u.test(line))
+    .map((line) => line.replace(/^#+ /u, ""));
+
+const sectionIssues = (skillsRoot: string, skills: Set<string>, file: string, text: string) => {
+  const issues: SkillRefIssue[] = [];
+
+  for (const [, name = "", cited = ""] of text.matchAll(
+    /`(?<name>[a-z0-9-]+)`\s*→\s*(?<cited>"[^"]+"(?:,\s*"[^"]+")*)/gu,
+  )) {
+    const headings = skills.has(name) ? headingsOf(path.join(skillsRoot, name, "SKILL.md")) : [];
+
+    for (const [ref, section = ""] of cited.matchAll(/"(?<section>[^"]+)"/gu)) {
+      const wanted = section.replaceAll(/\s+/gu, " ");
+
+      if (!headings.some((heading) => heading.startsWith(wanted))) {
+        issues.push({ file, ref: `${name} → ${ref}`, why: "no section starts with that" });
+      }
+    }
+  }
+
+  return issues;
+};
+
 const skillPathIssues = (root: string, skills: Set<string>, file: string, text: string) => {
   const issues: SkillRefIssue[] = [];
 
@@ -127,7 +153,11 @@ export const checkSkillRefs = (root: string = DEFAULT_ROOT) => {
       }
     }
 
-    issues.push(...linkIssues(root, file, text), ...skillPathIssues(root, skills, file, text));
+    issues.push(
+      ...linkIssues(root, file, text),
+      ...sectionIssues(skillsRoot, skills, file, text),
+      ...skillPathIssues(root, skills, file, text),
+    );
   }
 
   for (const ref of skills) {

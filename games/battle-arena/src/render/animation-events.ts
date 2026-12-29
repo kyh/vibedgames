@@ -36,16 +36,3 @@ export class AnimationEvents {
     return null satisfies AnimationEvent | null;
   }
 }
-
-/** Late snapshots enter the authored motion at its elapsed point. Remaining
- * ownership uses the original event deadline; playback then follows render dt
- * so intentional hit-stop still slows the character exactly as before. */
-export const animationWindow = (duration: number, speed: number, event: AnimationEvent) => {
-  const window = Math.min(2500, Math.max(240, (duration / speed) * 1000));
-
-  return {
-    offset: Math.min(duration, (event.age * speed) / 1000),
-    remaining: Math.max(0, window - event.age),
-    until: event.at + window,
-  };
-};

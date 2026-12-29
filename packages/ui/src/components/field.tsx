@@ -193,7 +193,7 @@ const FieldError = ({
     <div
       role="alert"
       data-slot="field-error"
-      className={cn("text-sm font-normal text-destructive", className)}
+      className={cn("text-(length:--text-ui)/5 font-normal text-destructive", className)}
       {...props}
     >
       {content}

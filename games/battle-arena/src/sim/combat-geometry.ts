@@ -14,6 +14,10 @@ export const RANGED_BASIC_HIT_RADIUS = 1.15;
 /** rogue:Q Poison Lunge — corridor half-width along the lunge. */
 export const ROGUE_LUNGE_WIDTH = 1.4;
 
+/** rogue:Q Poison Lunge — blade reach past the end of the lunge, so a target
+ *  the lunge has shoved ahead of it is still cut. */
+export const ROGUE_LUNGE_REACH = 1.5;
+
 /** rogue:W Rupture — corridor half-width of the gash. */
 export const ROGUE_GASH_WIDTH = 1.2;
 

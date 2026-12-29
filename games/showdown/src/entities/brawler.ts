@@ -62,6 +62,8 @@ interface MeleeState {
   remaining: number;
 }
 
+const TUMBLE_PIVOT = 0.8;
+
 interface LeapState {
   a: LeapAttack;
   t: number;
@@ -908,11 +910,9 @@ export class Brawler {
 
   private tickLeap(dt: number, leap: LeapState) {
     const pos = this.root.position;
-    const { body } = this.model;
     const { world } = this.game;
     leap.t += dt;
     const progress = leapPoint(leap, leap.a.flight, world.heightAt, pos);
-    body.rotation.x = progress * Math.PI * 2;
     this.aimAngle = Math.atan2(leap.tx - leap.sx, leap.tz - leap.sz);
     this.aimHold = 0.3;
 
@@ -921,7 +921,6 @@ export class Brawler {
     }
 
     pos.y = world.heightAt(pos.x, pos.z);
-    body.rotation.x = 0;
     this.leap = null;
     this.squash = 1.4;
     world.resolveCircle(pos, BRAWLER_RADIUS);
@@ -937,7 +936,6 @@ export class Brawler {
   /** Abandon a leap the host never started: back on the ground, upright. */
   cancelLeap() {
     this.leap = null;
-    this.model.body.rotation.x = 0;
     this.root.position.y = this.game.world.heightAt(this.x, this.z);
   }
 
@@ -1059,7 +1057,7 @@ export class Brawler {
 
     this.animateBody(dt, moving, stride, pose);
     this.animateArms(moving, stride, pose);
-    this.animateEvasion();
+    this.animateRig();
     this.animateOverlays(dt);
   }
 
@@ -1083,10 +1081,7 @@ export class Brawler {
     model.body.position.z = Math.cos(committedYaw) * step;
     model.body.scale.set(1 + squash * 0.09, 1 - squash * 0.11, 1 + squash * 0.09);
 
-    if (!this.leap) {
-      model.body.rotation.x = (moving ? 0.13 : 0) + (melee ? pose.bodyPitch : -this.recoil * 0.2);
-    }
-
+    model.body.rotation.x = (moving ? 0.13 : 0) + (melee ? pose.bodyPitch : -this.recoil * 0.2);
     model.body.rotation.y = melee ? pose.bodyYaw : 0;
     model.body.rotation.z = melee ? -pose.bodyYaw * 0.13 : 0;
     model.head.rotation.z = moving ? Math.sin(this.walkPhase) * 0.05 : 0;
@@ -1097,11 +1092,19 @@ export class Brawler {
     }
   }
 
-  private animateEvasion() {
+  private animateRig() {
     const { rig } = this.model;
     rig.position.set(0, 0, 0);
     rig.quaternion.identity();
     rig.scale.setScalar(1);
+
+    if (this.leap) {
+      const turn = clamp(this.leap.t / this.leap.a.flight, 0, 1) * Math.PI * 2;
+      rig.rotation.x = turn;
+      rig.position.set(0, TUMBLE_PIVOT * (1 - Math.cos(turn)), -TUMBLE_PIVOT * Math.sin(turn));
+
+      return;
+    }
 
     if (!this.evasion) {
       return;
@@ -1117,8 +1120,8 @@ export class Brawler {
       case "roll": {
         const rotation = progress * Math.PI * 2;
         pitch = rotation;
-        rig.position.y = 0.8 * (1 - Math.cos(rotation)) + lift * 0.26;
-        const shift = -0.8 * Math.sin(rotation);
+        rig.position.y = TUMBLE_PIVOT * (1 - Math.cos(rotation)) + lift * 0.26;
+        const shift = -TUMBLE_PIVOT * Math.sin(rotation);
         rig.position.x = shift * Math.sin(yaw);
         rig.position.z = shift * Math.cos(yaw);
 

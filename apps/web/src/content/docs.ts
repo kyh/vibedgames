@@ -3,7 +3,7 @@ import { siteConfig } from "#/lib/site-config.ts";
 
 export const docsDoc: Doc = {
   description:
-    "Developer documentation for Vibedgames: the vg CLI, the oRPC API, authentication, the multiplayer and gamepad packages, and the machine-readable endpoints an agent can fetch.",
+    "Developer documentation for Vibedgames: the vg CLI, the oRPC API, authentication, the packages a game imports, and the machine-readable endpoints an agent can fetch.",
   lead: [
     {
       kind: "p",
@@ -56,6 +56,7 @@ export const docsDoc: Doc = {
             "vg check <tool>          # headless checks: canvas, net, scripted-playtest",
             "vg asset <tool>          # sprite, sheet, model and audio processing",
             "vg blender <command>     # private cloud Blender scenes: session, execute-code, look, render, export",
+            "vg animation <command>   # check and capture clips in a game's Animation Lab viewer",
             "vg job status <job_id>   # follow a hosted asset, Blender, playtest or check job",
             "vg report issue          # report a bug in Vibedgames as a public GitHub issue",
             "vg distribute <target>   # package for itch, Poki, iOS, Android, …",
@@ -173,6 +174,7 @@ export const docsDoc: Doc = {
           items: [
             `[@vibedgames/multiplayer](https://www.npmjs.com/package/@vibedgames/multiplayer) — host-authoritative shared state and React hooks over WebSockets, backed by Cloudflare Durable Objects. Source: [packages/multiplayer](${siteConfig.repository}/tree/main/packages/multiplayer).`,
             `[@vibedgames/gamepad](https://www.npmjs.com/package/@vibedgames/gamepad) — on-screen joystick and buttons, plus physical controller input, so a desktop-built game works on a phone. Source: [packages/gamepad](${siteConfig.repository}/tree/main/packages/gamepad).`,
+            `[@vibedgames/animation-lab](https://www.npmjs.com/package/@vibedgames/animation-lab) — a viewer page for a game's own characters that plays, checks and captures their animation clips, driven by \`vg animation\`. Source: [packages/animation-lab](${siteConfig.repository}/tree/main/packages/animation-lab).`,
             `[vibedgames](${siteConfig.npm}) — the \`vg\` CLI itself.`,
           ],
           kind: "ul",

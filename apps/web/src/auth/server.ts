@@ -158,7 +158,7 @@ export const socialSignInProviders = () => {
   const env = getCloudflareEnv();
   const claude = Boolean(env.CLAUDE_CLIENT_ID) && Boolean(env.CLAUDE_CLIENT_SECRET);
 
-  return (["claude", "google"] as const).filter((id) =>
+  return (["google", "claude"] as const).filter((id) =>
     id === "claude" ? claude : id in providers,
   );
 };

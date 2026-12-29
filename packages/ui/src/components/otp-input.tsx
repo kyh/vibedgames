@@ -16,6 +16,7 @@ const CHAR_IN_Y = 16;
 const BOUNCE_S = 0.65;
 
 const OTP_VARS: React.CSSProperties & Record<`--${string}`, string> = {
+  "--otp-caret-w": "1.5px",
   "--otp-cell-h": "3rem",
   "--otp-cell-w": "2.5rem",
   "--otp-gap": "0.5rem",
@@ -42,12 +43,12 @@ const idleTone = (selected: boolean, active: boolean) => {
 };
 
 const CELL_TONE = {
-  active: "border-ring bg-input/40 text-foreground ring-3 ring-ring/50",
-  error: "border-destructive/50 bg-input/40 text-destructive",
-  idle: "border-input bg-input/40 text-foreground",
+  active: "border-ring bg-field text-foreground",
+  error: "border-destructive/50 bg-field text-destructive",
+  idle: "border-input bg-field text-foreground",
   selected: "border-input bg-primary/25 text-foreground",
   success: "border-success/60 bg-success/10 text-success",
-  verifying: "border-input bg-input/40 text-foreground motion-safe:animate-pulse",
+  verifying: "border-input bg-field text-foreground motion-safe:animate-pulse",
 } satisfies Record<"idle" | "active" | "selected" | Exclude<OtpPhase, "editing">, string>;
 
 const glyphMotion = (state: OtpPhase, index: number) =>
@@ -209,8 +210,8 @@ const OTPInput = ({
               <div
                 key={index}
                 className={cn(
-                  "flex h-[var(--otp-cell-h)] w-[var(--otp-cell-w)] items-center justify-center overflow-hidden rounded-lg border font-mono text-lg font-medium tabular-nums backdrop-blur-sm",
-                  "transition-[border-color,background-color,color,box-shadow] duration-150",
+                  "flex h-[var(--otp-cell-h)] w-[var(--otp-cell-w)] items-center justify-center overflow-hidden rounded-xl border font-mono text-lg font-medium tabular-nums",
+                  "transition-[border-color,background-color,color] duration-150",
                   group && index === groupAt && "ml-3",
                   CELL_TONE[tone],
                 )}
@@ -227,7 +228,7 @@ const OTPInput = ({
                   </motion.span>
                 )}
                 {active && (char === undefined || char === "") && (
-                  <span className="h-5 w-[1.5px] animate-[otp-caret-blink_1.1s_linear_infinite] rounded-[1px] bg-foreground motion-reduce:animate-none" />
+                  <span className="h-5 w-[var(--otp-caret-w)] animate-[otp-caret-blink_1.1s_linear_infinite] rounded-full bg-foreground motion-reduce:animate-none" />
                 )}
               </div>
             );
@@ -237,7 +238,7 @@ const OTPInput = ({
             ref={inputRef}
             data-slot="otp-input-control"
             className={cn(
-              "absolute inset-0 h-full w-full cursor-text border-0 bg-transparent font-mono text-lg text-transparent outline-none",
+              "absolute inset-0 size-full cursor-text border-0 bg-transparent font-mono text-lg text-transparent outline-none",
               "pl-[calc(var(--otp-cell-w)/2-0.5ch)] [letter-spacing:calc(var(--otp-cell-w)+var(--otp-gap)-1ch)]",
               "selection:bg-transparent [caret-color:transparent]",
             )}

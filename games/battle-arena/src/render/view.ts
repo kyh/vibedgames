@@ -3,62 +3,68 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import {
-  APOTHEM,
-  ARENA,
-  BOSS_PLATFORM_RADIUS,
-  BOSS_HEIGHT,
-  CAMPS,
-  DELIVERY_PADS,
-  HEX_R,
-  OBSTACLES,
-  SPAWNS,
-} from "../data/map.ts";
+import { ARENA, BOSS_HEIGHT, BOSS_PLATFORM_RADIUS, HEX_R } from "../data/map.ts";
 import { terrainHeight } from "../data/terrain.ts";
-import { PLATEAU_R, STAIR_RUN } from "../sim/elevation.ts";
-import { teamColor } from "./palette.ts";
+import { HILL_H } from "../data/tiles.ts";
+import { SUN_FROM } from "./sun.ts";
 
 const INTRO_S = 2.4;
 
 const CAM = {
-  baseElev: 0.62,
-  distance: 10,
-  fov: 52,
-  lookAhead: 6,
-  lookHeight: 1.4,
+  baseElev: 0.76,
+  distance: 13.5,
+  fov: 45,
+  lookAhead: 3.8,
+  lookHeight: 1,
   posLerp: 10,
 };
 
+const BASE_VIGNETTE = 0.46;
+
 const GradeShader = {
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uContrast,uSaturation,uVignette,uVigStart,uFlash; uniform vec3 uLift,uGain;
+    uniform sampler2D tDiffuse; uniform float uContrast,uSaturation,uVignette,uVigStart,uFlash,uLens; uniform vec3 uLift,uGain; uniform vec2 uTexel;
     varying vec2 vUv;
     void main(){
       vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float soft = uLens * smoothstep(0.2, 0.52, abs(vUv.y - 0.47));
+      if (soft > 0.05) {
+        float w = 1.0;
+        for (int i = 0; i < 12; i++) {
+          float a = float(i) * 2.39996;
+          vec2 o = vec2(cos(a), sin(a)) * sqrt((float(i) + 1.0) / 12.0) * soft * uTexel;
+          c += texture2D(tDiffuse, vUv + o).rgb;
+          w += 1.0;
+        }
+        c /= w;
+      }
       c = c*uGain + uLift*(1.0-c);
       c = (c-0.5)*uContrast + 0.5;
       float l = dot(c, vec3(0.2126,0.7152,0.0722));
       c = mix(vec3(l), c, uSaturation);
       float r = length(vUv-0.5)*1.4142;
-      c *= 1.0 - uVignette*smoothstep(uVigStart,1.0,r);
+      float far = smoothstep(uVigStart, 1.0, r);
+      c = mix(c, vec3(l) * vec3(0.82, 0.94, 1.12), far * 0.18);
+      c *= 1.0 - uVignette * far * vec3(1.0, 0.94, 0.8);
       c += (vec3(1.0)-c) * uFlash;
       gl_FragColor = vec4(clamp(c,0.0,1.0),1.0);
     }`,
   uniforms: {
     tDiffuse: { value: null },
-    uContrast: { value: 1.08 },
+    uContrast: { value: 1.1 },
     uFlash: { value: 0 },
-    uGain: { value: new THREE.Vector3(1.03, 1.01, 0.97) },
-    uLift: { value: new THREE.Vector3(-0.006, -0.003, 0.012) },
-    uSaturation: { value: 1.1 },
-    uVigStart: { value: 0.7 },
-    uVignette: { value: 0.18 },
+    uGain: { value: new THREE.Vector3(1.04, 1, 0.95) },
+    uLens: { value: 0 },
+    uLift: { value: new THREE.Vector3(0.002, 0.004, 0.026) },
+    uSaturation: { value: 1.08 },
+    uTexel: { value: new THREE.Vector2(1 / 1920, 1 / 1080) },
+    uVigStart: { value: 0.3 },
+    uVignette: { value: BASE_VIGNETTE },
   },
   vertexShader:
     "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
@@ -77,152 +83,25 @@ export const fovForAspect = (base: number, aspect: number) => {
   return Math.min(110, (Math.atan(Math.tan((base * Math.PI) / 360) / aspect) * 360) / Math.PI);
 };
 
-const sstep = (e0: number, e1: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+const SUN_REACH = 30;
+const SHADOW_MAP = 2048;
+const HAZE = 0x9a_dc_d6;
 
-  return t * t * (3 - 2 * t);
-};
+const SALUTE_BACK = 8.2;
+const SALUTE_FAR = 15;
+const ROW_LEFT = -4.8;
+const ROW_RIGHT = 6.6;
+const ROW_LONG = ROW_RIGHT - ROW_LEFT;
+const ROW_MIDDLE = (ROW_LEFT + ROW_RIGHT) / 2;
+const GUTTER = 12;
 
-let shadowRefresher: (() => void) | null = null;
-
-/** Re-render the static shadow map once — safe no-op before the View exists. */
-export const refreshStaticShadows = () => {
-  shadowRefresher?.();
-};
-
-const GROUND_STONE = new THREE.Color(0x56_5b_68);
-const GROUND_DIRT = new THREE.Color(0x4a_42_38);
-
-const groundZoneColor = (x: number, z: number, out: THREE.Color) => {
-  out.copy(GROUND_STONE);
-  let campD2 = Infinity;
-
-  for (const c of CAMPS) {
-    const d2 = (x - c.x) ** 2 + (z - c.y) ** 2;
-
-    if (d2 < campD2) {
-      campD2 = d2;
-    }
-  }
-
-  const dirtK = 1 - sstep(3.5, 5.5, Math.sqrt(campD2));
-
-  if (dirtK > 0) {
-    out.lerp(GROUND_DIRT, dirtK * 0.85);
-  }
-
-  return out;
-};
-
-const buildGroundDisc = () => {
-  const R = HEX_R + 6;
-  const seg = 96;
-  const DROP = 0.02;
-  const uniform = 40;
-  const radii: number[] = [];
-
-  for (let ring = 1; ring <= uniform; ring += 1) {
-    radii.push((ring / uniform) * R);
-  }
-
-  radii.push(PLATEAU_R, PLATEAU_R + 0.05);
-
-  for (let i = 1; i <= 4; i += 1) {
-    radii.push(PLATEAU_R + (i / 4) * STAIR_RUN);
-  }
-
-  radii.sort((a, b) => a - b);
-  const rings = radii.length;
-  const zc = new THREE.Color();
-  groundZoneColor(0, 0, zc);
-  const pos: number[] = [0, terrainHeight(0, 0) - DROP, 0];
-  const col: number[] = [zc.r, zc.g, zc.b];
-
-  for (const rr of radii) {
-    for (let s = 0; s < seg; s += 1) {
-      const a = (s / seg) * Math.PI * 2;
-      const x = Math.cos(a) * rr;
-      const z = Math.sin(a) * rr;
-      pos.push(x, terrainHeight(x, z) - DROP, z);
-      groundZoneColor(x, z, zc);
-      col.push(zc.r, zc.g, zc.b);
-    }
-  }
-
-  const idx: number[] = [];
-
-  for (let s = 0; s < seg; s += 1) {
-    idx.push(0, 1 + s, 1 + ((s + 1) % seg));
-  }
-
-  for (let ring = 0; ring < rings - 1; ring += 1) {
-    const a0 = 1 + ring * seg;
-    const a1 = 1 + (ring + 1) * seg;
-
-    for (let s = 0; s < seg; s += 1) {
-      const sn = (s + 1) % seg;
-      idx.push(a0 + s, a1 + s, a0 + sn, a0 + sn, a1 + s, a1 + sn);
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-
-  const mesh = new THREE.Mesh(
-    geo,
-    new THREE.MeshStandardMaterial({
-      metalness: 0,
-      roughness: 1,
-      side: THREE.DoubleSide,
-      vertexColors: true,
-    }),
-  );
-
-  mesh.receiveShadow = true;
-
-  return mesh;
-};
-
-const clampCamDistance = (px: number, pz: number, dx: number, dz: number) => {
-  let dist = CAM.distance;
-
-  const consider = (ox: number, oz: number, orad: number) => {
-    const rr = orad + 0.7;
-    const rx = ox - px;
-    const rz = oz - pz;
-    const b = rx * dx + rz * dz;
-
-    if (b <= 0) {
-      return;
-    }
-
-    const c = rx * rx + rz * rz - rr * rr;
-    const disc = b * b - c;
-
-    if (disc < 0) {
-      return;
-    }
-
-    const entry = b - Math.sqrt(disc);
-
-    if (entry > 0.5 && entry - 0.5 < dist) {
-      dist = entry - 0.5;
-    }
-  };
-
-  for (const o of OBSTACLES) {
-    if (o.height < 3) {
-      continue;
-    }
-
-    consider(o.x, o.y, o.radius);
-  }
-
-  return Math.max(4, dist);
-};
+interface Salute {
+  star: { x: number; y: number };
+  me: { x: number } | null;
+  /** The final standings on the screen, once they are up. */
+  card: { left: number; top: number; width: number } | null;
+  dt: number;
+}
 
 export class View {
   private readonly reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? null;
@@ -230,12 +109,14 @@ export class View {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   readonly sun: THREE.DirectionalLight;
+  private readonly liveShadows: boolean;
   private readonly look = new THREE.Vector3();
   private readonly camPos = new THREE.Vector3();
   private camYaw = 0;
   private camPitch = 0;
   private readonly focus = new THREE.Vector3();
   private camGroundY = 0;
+  private saluteT = 0;
   private camPlaced = false;
   private readonly scratchA = new THREE.Vector3();
   private readonly scratchB = new THREE.Vector3();
@@ -253,10 +134,7 @@ export class View {
   private readonly introScratch = new THREE.Vector3();
   readonly throneAura: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private throneColumn: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial> | null = null;
-  /** TRAILER-ONLY bloom scale, read only by cinematic(). 1 = the game's bloom. */
-  bloomScale = 1;
   private composer: EffectComposer | null = null;
-  private bloom: UnrealBloomPass | null = null;
   private grade: ShaderPass | null = null;
   private fxaa: ShaderPass | null = null;
   private quality: "high" | "low" = "high";
@@ -275,21 +153,22 @@ export class View {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.debug.checkShaderErrors =
       import.meta.env.DEV && !new URLSearchParams(location.search).has("fastshaders");
-    this.renderer.shadowMap.enabled = !coarse;
+    this.renderer.shadowMap.enabled = true;
+    this.liveShadows = !coarse;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.autoUpdate = this.liveShadows;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1;
     container.append(this.renderer.domElement);
 
-    this.scene.background = new THREE.Color(0x0c_0f_18);
-    this.scene.fog = new THREE.FogExp2(0x0c_0f_18, 0.015);
+    this.scene.background = new THREE.Color(HAZE);
+    this.scene.fog = new THREE.Fog(HAZE, 30, 135);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.36;
+    this.scene.environmentIntensity = 0.18;
     pmrem.dispose();
 
     const aspect = window.innerWidth / window.innerHeight;
@@ -302,36 +181,40 @@ export class View {
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(0, 1, 0);
 
-    this.scene.add(new THREE.HemisphereLight(0x80_98_c4, 0x24_20_1a, 0.72));
-    this.scene.add(new THREE.AmbientLight(0xff_ff_ff, 0.24));
-    this.sun = new THREE.DirectionalLight(0xbc_cc_ff, 1.5);
-    this.sun.position.set(18, 34, 12);
+    this.scene.add(new THREE.HemisphereLight(0x9c_c4_ff, 0x5c_6c_44, 0.6));
+    this.sun = new THREE.DirectionalLight(0xff_e0_a8, 4.4);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
     this.sun.shadow.camera.near = 1;
-    this.sun.shadow.camera.far = 80;
-    this.sun.shadow.radius = 4;
+    this.sun.shadow.camera.far = 150;
+    this.sun.shadow.radius = 5;
     const sc = this.sun.shadow.camera;
-    const shadowR = HEX_R + 8;
-    sc.left = -shadowR;
-    sc.right = shadowR;
-    sc.top = shadowR;
-    sc.bottom = -shadowR;
+    const reach = this.liveShadows ? SUN_REACH : HEX_R + 2;
+    sc.left = -reach;
+    sc.right = reach;
+    sc.top = reach;
+    sc.bottom = -reach;
     sc.updateProjectionMatrix();
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.05;
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.06;
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
+    this.aimSun(0, 0);
 
-    const rim = new THREE.DirectionalLight(0x6f_8c_ff, 0.5);
-    rim.position.set(-16, 10, -14);
+    const rim = new THREE.DirectionalLight(0x9c_d8_ff, 0.7);
+    rim.position.set(14, 12, -16);
     this.scene.add(rim);
 
     this.throneAura = this.buildArena();
     this.buildComposer();
-    shadowRefresher = () => {
-      this.refreshShadows();
-    };
+  }
+
+  private aimSun(x: number, z: number) {
+    const texel = (SUN_REACH * 2) / SHADOW_MAP;
+    const snap = (v: number) => (this.liveShadows ? Math.round(v / (texel * 8)) * texel * 8 : 0);
+    const at = this.sun.target.position.set(snap(x), 0, snap(z));
+    this.sun.position.copy(SUN_FROM).multiplyScalar(2.6).add(at);
+    this.sun.target.updateMatrixWorld();
   }
 
   private buildArena() {
@@ -346,11 +229,11 @@ export class View {
           "varying vec3 vP; uniform vec3 uTop; uniform vec3 uBot;" +
           " void main(){ vec3 n = normalize(vP); float h = smoothstep(-0.1,0.5, n.y);" +
           " vec3 c = mix(uBot,uTop,h);" +
-          " gl_FragColor = vec4(c,1.0); }",
+          " gl_FragColor = vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}",
         side: THREE.BackSide,
         uniforms: {
-          uBot: { value: new THREE.Color(0x1a_16_26) },
-          uTop: { value: new THREE.Color(0x0a_0e_1c) },
+          uBot: { value: new THREE.Color(HAZE) },
+          uTop: { value: new THREE.Color(0x4a_a8_e8) },
         },
         vertexShader:
           "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
@@ -359,20 +242,6 @@ export class View {
 
     sky.renderOrder = -1;
     arenaGroup.add(sky);
-
-    arenaGroup.add(buildGroundDisc());
-
-    const plateauTop = terrainHeight(0, 0);
-
-    const dais = new THREE.Mesh(
-      new THREE.CylinderGeometry(BOSS_PLATFORM_RADIUS, BOSS_PLATFORM_RADIUS + 0.6, BOSS_HEIGHT, 32),
-      new THREE.MeshStandardMaterial({ color: 0x46_41_5a, roughness: 0.85 }),
-    );
-
-    dais.position.set(ARENA.throne.x, plateauTop + BOSS_HEIGHT / 2, ARENA.throne.y);
-    dais.castShadow = true;
-    dais.receiveShadow = true;
-    arenaGroup.add(dais);
 
     const aura = new THREE.Mesh(
       new THREE.RingGeometry(ARENA.throne.radius - 0.5, ARENA.throne.radius, 64),
@@ -386,79 +255,15 @@ export class View {
     );
 
     aura.rotation.x = -Math.PI / 2;
-    aura.position.y = terrainHeight(ARENA.throne.radius, 0) + 0.1;
+    aura.position.y = HILL_H + 0.14;
     arenaGroup.add(aura);
 
     this.throneColumn = new THREE.Mesh(
       new THREE.CylinderGeometry(1.2, 2, 11, 24, 1, true),
       softLightMaterial(0xff_cc_55, 0.03),
     );
-    this.throneColumn.position.set(ARENA.throne.x, plateauTop + 5.5, ARENA.throne.y);
+    this.throneColumn.position.set(ARENA.throne.x, HILL_H + 5.5, ARENA.throne.y);
     arenaGroup.add(this.throneColumn);
-
-    for (const sp of SPAWNS) {
-      const col = teamColor(`bot:${sp.slot}`);
-      const padY = terrainHeight(sp.x, sp.y);
-
-      const rim = new THREE.Mesh(
-        new THREE.RingGeometry(4.2, 5, 40),
-        new THREE.MeshBasicMaterial({
-          blending: THREE.AdditiveBlending,
-          color: col,
-          depthWrite: false,
-          opacity: 0.6,
-          side: THREE.DoubleSide,
-          transparent: true,
-        }),
-      );
-
-      rim.rotation.x = -Math.PI / 2;
-      rim.position.set(sp.x, padY + 0.18, sp.y);
-      arenaGroup.add(rim);
-    }
-
-    const beaconGeos: THREE.BufferGeometry[] = [];
-
-    for (const d of DELIVERY_PADS) {
-      const pad = new THREE.Mesh(
-        new THREE.RingGeometry(1.4, 1.7, 4),
-        new THREE.MeshBasicMaterial({
-          color: 0x66_ff_cc,
-          depthWrite: false,
-          opacity: 0.55,
-          transparent: true,
-        }),
-      );
-
-      pad.rotation.x = -Math.PI / 2;
-      pad.position.set(d.x, terrainHeight(d.x, d.y) + 0.1, d.y);
-      arenaGroup.add(pad);
-      const cone = new THREE.ConeGeometry(0.55, 3.5, 8, 1, true);
-      cone.translate(d.x, terrainHeight(d.x, d.y) + 1.75, d.y);
-      beaconGeos.push(cone);
-    }
-
-    const beaconGeo: THREE.BufferGeometry | null = mergeGeometries(beaconGeos);
-
-    if (beaconGeo !== null) {
-      const beacons = new THREE.Mesh(
-        beaconGeo,
-        new THREE.MeshBasicMaterial({
-          blending: THREE.AdditiveBlending,
-          color: 0x66_ff_cc,
-          depthWrite: false,
-          opacity: 0.05,
-          side: THREE.DoubleSide,
-          transparent: true,
-        }),
-      );
-
-      arenaGroup.add(beacons);
-    }
-
-    for (const g of beaconGeos) {
-      g.dispose();
-    }
 
     this.scene.add(arenaGroup);
 
@@ -501,25 +306,18 @@ export class View {
       this.camPlaced = true;
     }
 
-    const elev = Math.max(0.12, CAM.baseElev - this.camPitch * 0.55);
-    const dist = clampCamDistance(this.focus.x, this.focus.z, -fx, -fz);
+    const elev = Math.max(0.2, CAM.baseElev - this.camPitch * 0.55);
+    const dist = CAM.distance;
     const horiz = Math.cos(elev) * dist;
     const vert = Math.max(1.4, Math.sin(elev) * dist) + this.camGroundY;
     this.camPos.set(this.focus.x - fx * horiz, vert, this.focus.z - fz * horiz);
 
-    const camMax = APOTHEM + 0.4;
+    this.camPos.y = Math.max(this.camPos.y, terrainHeight(this.camPos.x, this.camPos.z) + 1.4);
     const camR = Math.hypot(this.camPos.x, this.camPos.z);
-
-    if (camR > camMax) {
-      const s = camMax / camR;
-      this.camPos.x *= s;
-      this.camPos.z *= s;
-    }
-
     const daisR = BOSS_PLATFORM_RADIUS + 1.2;
 
     if (camR < daisR) {
-      this.camPos.y = Math.max(this.camPos.y, BOSS_HEIGHT + 2.8);
+      this.camPos.y = Math.max(this.camPos.y, HILL_H + BOSS_HEIGHT + 2.8);
     }
 
     this.look.set(
@@ -528,6 +326,7 @@ export class View {
       this.focus.z + fz * CAM.lookAhead,
     );
 
+    this.aimSun(this.look.x, this.look.z);
     const s = this.stepImpulses(dt);
     this.camera.position.copy(this.camPos).add(this.shakeOff).add(this.kickVec);
     this.aimCamera(reduced, dt);
@@ -540,16 +339,12 @@ export class View {
     this.shake = Math.max(0, this.shake - dt * 1.6);
     this.shakeT += dt * 31;
 
-    if (this.bloom) {
-      this.bloom.strength = 0.6 + this.shake * 0.5;
-    }
-
     this.flashAmt *= Math.max(0, 1 - 9 * dt);
     this.vigPunch *= Math.max(0, 1 - 5 * dt);
     const vig = this.grade?.uniforms.uVignette;
 
     if (vig) {
-      vig.value = 0.18 + this.shake * 0.25 + this.vigPunch;
+      vig.value = BASE_VIGNETTE + this.shake * 0.25 + this.vigPunch;
     }
 
     const fl = this.grade?.uniforms.uFlash;
@@ -607,6 +402,52 @@ export class View {
     }
   }
 
+  /** The victory shot: the line-up from the front, low, drifting a little. It
+   *  stands as far back as the room beside the standings asks for; when the whole
+   *  row can't fit there, it holds the winner and the player. */
+  salute({ star, me, card, dt }: Salute) {
+    const ground = terrainHeight(star.x, star.y);
+    this.saluteT += dt;
+    const wide = window.innerWidth;
+    const high = window.innerHeight;
+    const half = Math.tan(THREE.MathUtils.degToRad(CAM.fov / 2));
+    const across = Math.min(wide, high) / 2 / half;
+    const beside = card !== null && card.left > wide * 0.25;
+    const free = beside ? card.left - GUTTER : wide;
+    const wanted = (across * ROW_LONG) / free;
+    const back = Math.min(SALUTE_FAR, Math.max(SALUTE_BACK, wanted));
+    const wider = Math.max(1, wanted / SALUTE_FAR);
+    const lens = across / wider;
+    const shown = (free / lens) * back;
+    const mine = me?.x ?? star.x;
+    const middle = shown < ROW_LONG ? (star.x + mine) / 2 : ROW_MIDDLE;
+    const slack = Math.max(0, (shown - ROW_LONG) / 2);
+
+    const centre = Math.min(
+      ROW_RIGHT - shown / 2 + slack,
+      Math.max(ROW_LEFT + shown / 2 - slack, middle),
+    );
+
+    const ease = 1 - Math.max(0, 1 - this.saluteT / 1.4) ** 3;
+    const drift = this.reducedMotion?.matches ? 0 : Math.sin(this.saluteT * 0.22) * 0.35;
+    const x = centre + ((wide / 2 - free / 2) / lens) * back;
+    const z = star.y + back + (1 - ease) * 4;
+    const eye = Math.max(ground, terrainHeight(x, z)) + 2.5 + Math.max(0, back - 9) * 0.4;
+    const seat = card !== null && !beside ? Math.max(0, high / 2 - card.top * 0.74) : 0;
+    this.cinematic(
+      this.scratchA.set(x + drift, eye, z),
+      this.look.set(x, ground + 1.3 - (seat / lens) * back, star.y),
+      dt,
+      THREE.MathUtils.radToDeg(Math.atan(half * wider)) * 2,
+    );
+    this.aimSun(star.x, star.y);
+  }
+
+  endSalute() {
+    this.saluteT = 0;
+    this.camPlaced = false;
+  }
+
   /** TRAILER-ONLY free camera: drive the camera to an explicit pose while
    *  keeping every juice channel alive — trauma shake, directional kick, FOV
    *  punch, screen flash/vignette — the same per-frame decay block follow()
@@ -616,19 +457,15 @@ export class View {
       this.resetImpulses();
     }
 
-    this.shake = Math.max(0, this.shake - dt * 1.6);
+    this.shake = Math.max(0, this.shake - dt * 3.4);
     this.shakeT += dt * 31;
-
-    if (this.bloom) {
-      this.bloom.strength = (0.6 + this.shake * 0.5) * this.bloomScale;
-    }
 
     this.flashAmt *= Math.max(0, 1 - 9 * dt);
     this.vigPunch *= Math.max(0, 1 - 5 * dt);
     const vig = this.grade?.uniforms.uVignette;
 
     if (vig) {
-      vig.value = 0.18 + this.shake * 0.25 + this.vigPunch;
+      vig.value = BASE_VIGNETTE + this.shake * 0.25 + this.vigPunch;
     }
 
     const fl = this.grade?.uniforms.uFlash;
@@ -657,6 +494,7 @@ export class View {
       this.camera.updateProjectionMatrix();
     }
 
+    this.aimSun(look.x, look.z);
     this.camera.position.copy(pos).add(this.shakeOff).add(this.kickVec);
     this.camera.lookAt(look);
     this.camera.rotateZ(
@@ -697,7 +535,7 @@ export class View {
     this.vigPunch = Math.max(this.vigPunch, vignette);
   }
 
-  /** Re-render the (static) shadow map once — call after scenery changes. */
+  /** Re-render the baked shadow map once — call after scenery changes. */
   refreshShadows() {
     this.renderer.shadowMap.needsUpdate = true;
   }
@@ -732,10 +570,6 @@ export class View {
     this.shakeOff.set(0, 0, 0);
     this.kickVec.set(0, 0, 0);
 
-    if (this.bloom) {
-      this.bloom.strength = 0.6;
-    }
-
     const flash = this.grade?.uniforms.uFlash;
     const vignette = this.grade?.uniforms.uVignette;
 
@@ -744,7 +578,7 @@ export class View {
     }
 
     if (vignette) {
-      vignette.value = 0.18;
+      vignette.value = BASE_VIGNETTE;
     }
   }
 
@@ -766,15 +600,22 @@ export class View {
     const coarse = "matchMedia" in window && window.matchMedia("(pointer:coarse)").matches;
     this.quality = !coarse && this.prNow >= 1.5 ? "high" : "low";
 
-    this.composer = new EffectComposer(this.renderer);
+    this.composer = new EffectComposer(
+      this.renderer,
+      new THREE.WebGLRenderTarget(w, h, { stencilBuffer: true, type: THREE.HalfFloatType }),
+    );
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.6, 0.5, 0.82);
-    this.composer.addPass(this.bloom);
+
+    if (!coarse) {
+      this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.22, 0.4, 1.5));
+    }
+
     this.composer.addPass(new OutputPass());
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
 
     if (this.quality === "high") {
+      this.setLens(3.2);
       this.composer.addPass(new SMAAPass());
     } else {
       this.fxaa = new ShaderPass(FXAAShader);
@@ -783,6 +624,18 @@ export class View {
     }
 
     this.composer.setPixelRatio(this.prNow);
+  }
+
+  /** Tilt-shift softness toward the frame's top and bottom, in screen pixels:
+   *  what makes the arena read as a model on a table. 0 turns it off. */
+  setLens(px: number) {
+    const lens = this.grade?.uniforms.uLens;
+    const texel: unknown = this.grade?.uniforms.uTexel?.value;
+
+    if (lens && texel instanceof THREE.Vector2) {
+      lens.value = px;
+      texel.set(1 / window.innerWidth, 1 / window.innerHeight);
+    }
   }
 
   private applyPixelRatio(pr: number) {

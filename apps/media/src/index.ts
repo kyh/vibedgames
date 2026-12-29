@@ -3,17 +3,13 @@ import { z } from "zod";
 
 export { BlenderScenes } from "./scenes.ts";
 
-export { ContainerProxy } from "@cloudflare/containers";
+export { DecideProxy } from "./decide-proxy.ts";
 
-export { BlenderJob } from "./blender-job.ts";
-
-export { BlenderSession } from "./blender-session.ts";
+export { SceneContainer } from "./scene-container.ts";
 
 export { SceneJob } from "./scene-job.ts";
 
-export { BrowserJob } from "./browser-job.ts";
-
-export { RecipeJob } from "./job.ts";
+export { BlenderContainer, BrowserContainer, ToolsContainer } from "./recipe-container.ts";
 
 const JOB = /^\/jobs\/(?<id>rcp_(?<kind>tools|blender|browser|scene)_[\w-]{8,64})(?:\/|$)/u;
 

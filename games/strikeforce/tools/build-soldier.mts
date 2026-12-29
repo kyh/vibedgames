@@ -31,16 +31,18 @@ const CLIPS = new Map(
     Rifle_Charge_inplace: "sprint",
     Walk_Backward_with_Gun_1_inplace: "back",
     Walk_Backward_with_Gun_inplace: "crouch-back",
-    Walk_Left_with_Gun_inplace: "strafe-left",
+    Walk_Left_with_Gun_inplace: "strafe-right",
   }),
 );
 
 const MIRRORED = new Map(
   Object.entries({
     "crouch-left": "crouch-right",
-    "strafe-left": "strafe-right",
+    "strafe-right": "strafe-left",
   }),
 );
+
+const HIPS_TURNED = new Map(Object.entries({ "strafe-right": -0.8 }));
 
 const ARMS = /^(?:Left|Right)(?:Shoulder|Arm|ForeArm|Hand)$/u;
 
@@ -91,6 +93,12 @@ const conjugate = ([x, y, z, w]: vec4) => {
 
 const mirror = ([x, y, z, w]: vec4) => {
   const q: vec4 = [x, -y, -z, w];
+
+  return q;
+};
+
+const yaw = (angle: number) => {
+  const q: vec4 = [0, Math.sin(angle / 2), 0, Math.cos(angle / 2)];
 
   return q;
 };
@@ -223,6 +231,28 @@ for (const animation of root.listAnimations()) {
     animation.setName(name);
   } else {
     animation.dispose();
+  }
+}
+
+const above = quat(hips.getParentNode()?.getWorldRotation() ?? []);
+
+for (const animation of root.listAnimations()) {
+  const angle = HIPS_TURNED.get(animation.getName());
+
+  if (angle === undefined) {
+    continue;
+  }
+
+  const turn = multiply(multiply(conjugate(above), yaw(angle)), above);
+
+  for (const channel of animation.listChannels()) {
+    const output = channel.getSampler()?.getOutput();
+
+    if (output && channel.getTargetNode() === hips && channel.getTargetPath() === "rotation") {
+      for (let i = 0; i < output.getCount(); i += 1) {
+        output.setElement(i, multiply(turn, quat(output.getElement(i, []))));
+      }
+    }
   }
 }
 
