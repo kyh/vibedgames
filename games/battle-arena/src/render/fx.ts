@@ -2561,7 +2561,8 @@ export class Fx {
 
       c.seenAt = now;
       const k = remain / 650;
-      c.obj.position.set(g.x + k * 5, surfaceHeight(g.x, g.y) + k * 17, g.y - k * 2.5);
+      const rests = surfaceHeight(g.x, g.y) + c.obj.scale.x * 0.8;
+      c.obj.position.set(g.x + k * 5, rests + k * 17, g.y - k * 2.5);
       c.obj.rotation.x += 0.055;
       c.obj.rotation.z += 0.031;
       this.rockMat.setCharge(1 - k);

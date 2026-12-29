@@ -96,8 +96,9 @@ const HEX_SWAP = 0.4;
 const CORPSE_MS = 950;
 const CORPSE_SHRINK_MS = 90;
 const DUST_LEADS_MS = 130;
-const GOLEM_STANDS_MS = 325;
-const GOLEM_CRACKS_MS = 200;
+const GOLEM_CRACKS_MS = 160;
+const GOLEM_CRUMBLES_MS = 520;
+const GOLEM_TALL = 6.2;
 const GOLEM_HEAVES_S = 0.26;
 
 const popIn = (t: number) => {
@@ -651,13 +652,17 @@ export class UnitView {
     const lain = now - this.deadAt;
 
     const left = this.isGolem()
-      ? Number(lain < GOLEM_STANDS_MS)
+      ? Number(lain < GOLEM_CRACKS_MS + GOLEM_CRUMBLES_MS)
       : 1 - Math.max(0, lain - CORPSE_MS) / CORPSE_SHRINK_MS;
 
     this.pose.scale.setScalar(Math.max(0.001, Math.min(1, left)));
 
     if (left <= 0) {
       this.pose.visible = false;
+    }
+
+    if (this.isGolem()) {
+      this.crumble((lain - GOLEM_CRACKS_MS) / GOLEM_CRUMBLES_MS);
     }
 
     const goes = this.isGolem() ? GOLEM_CRACKS_MS : CORPSE_MS - DUST_LEADS_MS;
@@ -677,8 +682,18 @@ export class UnitView {
     this.char.update(dt);
   }
 
+  private crumble(t: number) {
+    const k = Math.min(1, Math.max(0, t));
+
+    if (k > 0) {
+      const shake = Math.sin(k * 70) * 0.09 * (1 - k);
+      this.pose.position.set(shake, -GOLEM_TALL * k ** 1.7, shake * 0.6);
+    }
+  }
+
   private revive() {
     if (this.deadShown) {
+      this.pose.position.set(0, 0, 0);
       this.corpseGone = false;
       this.pose.visible = true;
       this.pose.scale.setScalar(1);

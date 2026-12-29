@@ -690,16 +690,16 @@ class Director {
         id: "over-the-hedge",
         marks: [
           [witch, 21.4, 17.8, 27, 17],
-          [knight, 27.4, 15.2, 22, 17],
-          [bk, 27, 17.4, 22, 17],
-          [ranger, 28.2, 19, 22, 17],
+          [knight, 27.7, 14.9, 27, 17, 900],
+          [bk, 27, 17.1, 27.7, 15, 900],
+          [ranger, 27.4, 20, 27, 17, 900],
         ],
         run: (t) => {
           aimAt(witch, bk, 0, 0, t < 560);
 
-          for (const u of [knight, bk, ranger]) {
-            aimAt(u, witch, 0, 0, false);
-          }
+          aimAt(ranger, bk, 0, 0, true);
+          aimAt(bk, knight, 0, 0, true);
+          aimAt(knight, bk, 0, 0, true);
         },
         star: witch,
       }),
@@ -776,8 +776,8 @@ class Director {
         },
         id: "players-eye",
         marks: [
-          [ranger, 6.9, 9.5, 0.4, 9.2],
-          [witch, 0.4, 9.2, 6, 9, 170],
+          [ranger, 6.9, 9.5, 0.9, 10.6],
+          [witch, 0.9, 10.6, 6.9, 9.5, 170],
         ],
         run: (t) => {
           aimAt(witch, ranger, 0, 0, true);
@@ -985,7 +985,7 @@ class Director {
           [
             560,
             () => {
-              this.cast(rogue, "R", witch.x, witch.y);
+              this.cast(rogue, "Q", witch.x, witch.y);
             },
           ],
           [
@@ -1003,8 +1003,8 @@ class Director {
         marks: [
           [knight, -1.2, 11.9, 1.4, 11.7, 3600],
           [bk, 1.4, 11.7, -1.2, 11.9, 3600],
-          [witch, -4.2, 9.6, 0, 11, 3600],
-          [rogue, -6.6, 9.6, -4.4, 10, 3600],
+          [witch, -5, 9.2, 0, 11, 3600],
+          [rogue, -7.4, 9.4, -5, 9.2, 3600],
           [ranger, 4.2, 9.9, 6.6, 9.2, 3600],
           [mage, 6.8, 9.4, 4.2, 10.4, 3600],
         ],
@@ -1049,10 +1049,26 @@ class Director {
         id: "meteor",
         marks: [
           [mage, -9.2, 8.2, -2, 9],
-          [bk, 0.2, 8.6, -8, 7, 260],
-          [witch, -1.8, 10.6, -8, 7, 200],
-          [ranger, -3.9, 11, -8, 7, 240],
+          [bk, -0.2, 8.6, -2, 10, 520],
+          [witch, -1.9, 10.3, 0, 8.6, 520],
+          [ranger, -4.2, 11, 0, 8.6, 520],
         ],
+        run: (t) => {
+          const flees = t > 800;
+
+          for (const [u, foe] of [
+            [bk, witch],
+            [witch, bk],
+            [ranger, bk],
+          ] as const) {
+            if (flees) {
+              const d = norm(u.x + 2.2, u.y - 9.4);
+              setHeroInput(u, d.x, d.y, d.x, d.y, false);
+            } else {
+              aimAt(u, foe, 0, 0, true);
+            }
+          }
+        },
         star: mage,
       }),
       this.shot({
@@ -1077,7 +1093,7 @@ class Director {
         id: "last-blow",
         marks: [
           [knight, 3.2, 11.3, 9, 7],
-          [bk, 8.8, 7.2, 3.2, 11.3, 90],
+          [bk, 9.1, 7, 3.2, 11.3, 90],
         ],
         rate: (t) => (t > 640 && t < 980 ? 0.4 : 1),
         run: () => {
