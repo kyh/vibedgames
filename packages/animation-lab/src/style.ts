@@ -114,6 +114,7 @@ img{width:50%;vertical-align:top;object-fit:contain;max-height:calc(90dvh - 74px
 .show.bottom{top:auto;bottom:12px;left:50%;translate:-50% 0}
 kbd{font:500 11px system-ui;color:var(--muted)}
 footer{--names:max(var(--left,0px),180px);inset:auto 0 0;max-height:60dvh;border-top-width:1px;display:flex;flex-direction:column}
+.tracks,.transport{user-select:none}
 .transport{flex:none;height:44px;padding:0 10px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
 .transport>div{display:flex;align-items:center;gap:6px;min-width:0}
 .transport strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

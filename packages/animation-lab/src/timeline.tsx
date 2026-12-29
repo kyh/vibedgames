@@ -84,16 +84,6 @@ const Lane = ({
   );
 };
 
-const shortest = (duration: number) => Math.min(0.05, duration / 2);
-
-const setRange = (lab: Controller, [from = 0, to = 0]: readonly number[], duration: number) => {
-  const end = to > duration - 0.002 ? duration : to;
-
-  if (end - from >= shortest(duration) - 0.001) {
-    lab.setRange([from, end]);
-  }
-};
-
 const Playhead = ({
   clock,
   duration,
@@ -131,21 +121,36 @@ const Playhead = ({
 );
 
 const Range = ({ lab, duration }: { lab: Controller; duration: number }) => {
-  const range = lab.state().range ?? [0, duration];
+  const [from, to] = lab.state().range ?? [0, duration];
+  const shortest = Math.min(0.05, duration / 2);
+
+  const move = (index: number, time: number) => {
+    const at =
+      index === 0
+        ? Math.max(0, Math.min(time, to - shortest))
+        : Math.max(time > duration - 0.002 ? duration : time, from + shortest);
+
+    lab.setRange(index === 0 ? [at, to] : [from, at]);
+
+    if (!lab.state().playing) {
+      lab.seek(at);
+    }
+  };
 
   const thumb = (index: 0 | 1, label: string) => (
     <Slider.Thumb
       index={index}
       aria-label={label}
       onKeyDownCapture={(event) => {
-        const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+        const steps = { ArrowLeft: -1, ArrowRight: 1, " ": 0 }[event.key];
 
-        if (direction !== undefined) {
+        if (steps !== undefined) {
           event.preventDefault();
           event.stopPropagation();
-          const moved = range[index] + direction / 60;
-          const next = index === 0 ? [moved, range[1]] : [range[0], moved];
-          setRange(lab, next, duration);
+        }
+
+        if (steps === -1 || steps === 1) {
+          move(index, (index === 0 ? from : to) + steps / 60);
         }
       }}
     />
@@ -157,10 +162,10 @@ const Range = ({ lab, duration }: { lab: Controller; duration: number }) => {
       min={0}
       max={duration}
       step={0.001}
-      minStepsBetweenValues={Math.round(shortest(duration) * 1000)}
-      value={[...range]}
-      onValueChange={(next) => {
-        setRange(lab, next, duration);
+      thumbCollisionBehavior="none"
+      value={[from, to]}
+      onValueChange={(next, { activeThumbIndex }) => {
+        move(activeThumbIndex, next[activeThumbIndex] ?? 0);
       }}
     >
       <Slider.Control className="track">
