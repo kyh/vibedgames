@@ -4,7 +4,7 @@ import { GRID } from "../shared/constants.ts";
 import { seeded } from "../shared/random.ts";
 
 const GRAIN = 256;
-const GLOWS = 12;
+const GLOWS = 14;
 
 const lattice = (rng: () => number, n: number) => Array.from({ length: n * n }, () => rng());
 
@@ -116,7 +116,7 @@ export const ATMOSPHERE = `
     }
     float warm = 1.0 - dark;
     float grey = dot(tone, vec3(0.3, 0.6, 0.1));
-    tone = uKeep < 0.4 ? mix(vec3(grey), tone, 0.95) * 0.975 : tone;
+    tone = uKeep < 0.4 ? mix(mix(vec3(grey), tone, 0.95 - 0.09 * whole) * 0.975, vec3(0.5, 0.55, 0.46), 0.08 * whole) : tone;
     float azure = smoothstep(0.1, 0.4, tone.b - tone.g) * smoothstep(0.1, 0.4, tone.b - tone.r) * whole;
     float leafy = smoothstep(0.02, 0.2, max(tone.g, tone.b) - tone.r) * (1.0 - azure);
     float ruddy = smoothstep(0.04, 0.3, tone.r - tone.b);
@@ -137,11 +137,15 @@ export const ATMOSPHERE = `
     moon = mix(moon, moon * vec3(0.72, 0.62, 0.8), smoothstep(0.455, 0.45, moonlit) * open);
     moon = mix(moon, moon * vec3(1.4, 1.55, 1.24) + vec3(0.012, 0.008, 0.034), smoothstep(0.51, 0.515, moonlit) * open);
     moon = mix(moon, moon * vec3(1.24, 1.26, 1.1) + vec3(0.014, 0.006, 0.03), smoothstep(0.56, 0.565, moonlit) * open);
+    float crowned = fract(sin(dot(floor(foot * 3.0), vec2(12.99, 78.23))) * 43758.5);
+    moon *= mix(1.0, 0.86 + 0.62 * crowned * crowned, whole * free);
     vec3 lit1 = moon + stuff * vec3(0.1, 0.2, 0.3) * cool * free;
-    vec3 cosy = mix(vec3(grey), tone, mix(0.32, 0.9 - leafy * 0.45, whole));
+    vec3 cosy = mix(vec3(grey), tone, mix(mix(0.4, 0.8, leafy), 0.9 - leafy * 0.45, whole));
     float step1 = floor(warm * 7.0) / 7.0 + smoothstep(0.6, 1.0, fract(warm * 7.0)) / 7.0;
     float glow = mix(mix(warm, step1, 0.7), warm, whole);
-    vec3 flame = mix(vec3(0.92, 0.4, 0.36), vec3(1.66, 1.08, 0.5), smoothstep(0.15, 0.85, glow));
+    float hot = smoothstep(0.12, 0.95, glow);
+    vec3 flame = mix(vec3(0.74, 0.34, 0.42), vec3(1.6, 1.04, 0.5), hot * hot * (0.6 + 0.4 * hot));
+    flame = mix(flame, mix(vec3(0.34, 0.42, 0.62), vec3(1.3, 1.12, 0.5), hot), leafy * (1.0 - whole));
     lit1 = mix(lit1, cosy * flame, smoothstep(0.04, 0.5, glow) * free);
     lit1 = mix(lit1, tone * vec3(1.06, 0.96, 0.82), warm * uKeep);
     tone = mix(tone, lit1, uNight);
@@ -297,8 +301,11 @@ export const inked = (color: string, near = 0) =>
       varying vec3 vAt;
       uniform vec3 uInk;
       uniform float uFade;
+      varying vec3 vOut;
+      varying vec3 vEye;
       ${ATMOSPHERE}
       void main() {
+        if (dot(normalize(vOut), normalize(vEye)) < -0.82) discard;
         gl_FragColor = vec4(atmosphere(uInk, vAt.xz, 0.0), uFade);
         #include <colorspace_fragment>
       }`,
@@ -312,6 +319,8 @@ export const inked = (color: string, near = 0) =>
     },
     vertexShader: `
       varying vec3 vAt;
+      varying vec3 vOut;
+      varying vec3 vEye;
       uniform float uWide;
       void main() {
         vec4 at = modelMatrix * vec4(position, 1.0);
@@ -319,6 +328,8 @@ export const inked = (color: string, near = 0) =>
         vec4 seen = viewMatrix * at;
         vec4 clip = projectionMatrix * seen;
         vec3 out3 = normalize(normalMatrix * normal);
+        vOut = out3;
+        vEye = -seen.xyz;
         vec2 push = normalize(out3.xy + vec2(0.00001));
         float aspect = projectionMatrix[1][1] / projectionMatrix[0][0];
         clip.xy += push * vec2(1.0 / aspect, 1.0) * uWide * ${f(INK)} * clip.w * min(1.0, length(out3.xy) * 1.6);

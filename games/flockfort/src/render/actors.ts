@@ -235,6 +235,7 @@ export class Actor {
   private airborne = false;
   private wasShorn = false;
   private woolAt = -9;
+  private shornAt = -9;
   private wasAfraid = false;
   private frightAt = -9;
   private startledTo = -9;
@@ -283,10 +284,6 @@ export class Actor {
       this.ring.material.stencilRef = 1;
       this.ring.material.stencilFuncMask = 1;
       this.ring.material.stencilFunc = THREE.NotEqualStencilFunc;
-    }
-
-    if (own && this.ring.material instanceof THREE.MeshBasicMaterial) {
-      this.ring.material.depthTest = false;
     }
 
     this.ring.renderOrder = own ? 4 : 3;
@@ -486,7 +483,7 @@ export class Actor {
       return flown > 0.3 && flown < 0.72 ? "push" : "scared";
     }
 
-    if (s.toss > 0 || since < 0.5) {
+    if (s.toss > 0 || since < 0.5 || s.now - this.shornAt < 0.4) {
       return "scared";
     }
 
@@ -607,6 +604,7 @@ export class Actor {
     if (this.wasShorn !== shorn) {
       this.wasShorn = shorn;
       this.woolAt = shorn ? -9 : now;
+      this.shornAt = shorn ? now : -9;
       this.squash.kick(shorn ? -7 : 5);
     }
 
@@ -640,7 +638,7 @@ export class Actor {
     const beat = -Math.cos(this.stride * 2) * 0.17 * k.run;
 
     const glee =
-      k.crouch * -0.36 +
+      k.crouch * -0.26 +
       Math.min(0, k.call) * 0.13 +
       Math.max(0, k.call) * (0.06 + throb(now - this.howlAt) * 0.24);
 
@@ -650,8 +648,8 @@ export class Actor {
     const work = k.heave < 0 ? k.heave * -0.16 : k.heave * -0.26;
     const pull = (k.air > 0 ? 0.2 : 0) + k.fly * 1.4 - k.gather * 0.5 - k.fear * 0.3;
     const aim = rest + beat + glee + chomp + work + pull;
-    const tall = 1 + this.squash.step(aim, dt) + shiver;
-    const wide = 1 / Math.sqrt(Math.max(0.4, tall));
+    const tall = Math.max(0.66, 1 + this.squash.step(aim, dt) + shiver);
+    const wide = tall ** -0.4;
     const slim = 1 - this.nip.step(k.tight ? 0.16 : 0, dt);
     const grown = Math.min(1, Math.max(0, now - this.woolAt) / 0.45);
     const fluff = 1 - (1 - grown) ** 2 * 0.2 + Math.sin(grown * Math.PI) * 0.07;
@@ -979,9 +977,9 @@ export class Actor {
       mix(arm.position.z, mix(1.08, 0.42, up), firm),
     );
     arm.rotation.set(
-      mix(arm.rotation.x, mix(-1.5, 0, up), firm),
+      mix(arm.rotation.x, mix(-1.5, -3, up), firm),
       0,
-      mix(arm.rotation.z, side * mix(-0.35, 3.35, up), firm),
+      mix(arm.rotation.z, side * -0.28, firm),
     );
     arm.scale.y = 1 + firm * mix(0.3, 1, up);
   }

@@ -102,8 +102,6 @@ const clock = (s: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 };
 
-const SPIES = 3;
-
 const LETTERS = ["F", "l", "o", "c", "k", "f", "o", "r", "t"];
 
 const SOIL = [
@@ -184,8 +182,6 @@ export class Hud {
   private readonly wait = el("div", "wait patch");
   private avoidAt = 0;
   private boxes: DOMRect[] = [];
-  private panels: DOMRect[] = [];
-  private readonly spies: HTMLElement[] = [];
   private readonly waitArrow = el("span", "wait-arrow", "➤");
   private readonly waitText = el("span", "wait-text");
   private readonly land = pen();
@@ -229,13 +225,6 @@ export class Hud {
       this.results,
       this.title,
     );
-
-    for (let i = 0; i < SPIES; i += 1) {
-      const spy = el("div", "spy");
-      spy.hidden = true;
-      this.spies.push(spy);
-      this.root.append(spy);
-    }
 
     this.results.hidden = true;
     this.coach.hidden = true;
@@ -540,43 +529,7 @@ export class Hud {
     }, 4200);
   }
 
-  private spy(heads: Head[], wide: number, tall: number) {
-    const hidden = heads.flatMap((h) => {
-      const x = ((h.x + 1) / 2) * wide;
-      const y = ((1 - h.y) / 2) * tall;
-
-      const box = this.panels.find(
-        (b) => x > b.left - 6 && x < b.right + 6 && y > b.top - 6 && y < b.bottom + 6,
-      );
-
-      const over = box ? box.top - 26 : 0;
-
-      const taken = heads.some(
-        (o) =>
-          Math.abs(((o.x + 1) / 2) * wide - x) < 58 &&
-          Math.abs(((1 - o.y) / 2) * tall + 14 - over) < 58 &&
-          o !== h,
-      );
-
-      return h.foe && box && y > tall / 2 && !taken ? [{ team: h.team, x, y: over }] : [];
-    });
-
-    for (const [i, spy] of this.spies.entries()) {
-      const at = hidden[i];
-      spy.hidden = !at;
-
-      if (at) {
-        if (spy.dataset.team !== at.team) {
-          spy.dataset.team = at.team;
-          spy.replaceChildren(icon(at.team === "wolf" ? "pup" : "sheep"));
-        }
-
-        spy.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
-      }
-    }
-  }
-
-  /** Clear messages off whoever stands under them, and show foes the panels hide. */
+  /** Clear messages and panels off whoever stands under them. */
   avoid(heads: Head[]) {
     const now = performance.now();
 
@@ -588,7 +541,6 @@ export class Hud {
     const wide = window.innerWidth;
     const tall = window.innerHeight;
     this.boxes = [];
-    this.panels = [];
 
     const whole = [this.coach, this.feed, this.clock, this.map];
     const parts = [this.flock, this.cards, this.skills].flatMap((row) => [...row.children]);
@@ -604,10 +556,6 @@ export class Hud {
 
       if (box.width > 0) {
         this.boxes.push(box);
-
-        if (node !== this.coach && node !== this.feed) {
-          this.panels.push(box);
-        }
       }
 
       const under =
@@ -621,8 +569,6 @@ export class Hud {
 
       node.classList.toggle("thin", under);
     }
-
-    this.spy(heads, wide, tall);
   }
 
   /** Whether a spot in clip space lies under a panel, where a name would print through it. */

@@ -436,7 +436,7 @@ export class Forts {
 
     const pop = age < 0.4 ? 1 + Math.sin((age / 0.4) * Math.PI * 1.5) * 0.24 * (1 - age / 0.4) : 1;
 
-    const rise = Math.min(1, 0.35 + age * 5);
+    const rise = Math.min(1, Math.max(0.02, (age - 0.07) * 7));
     const jolt = Math.max(0, 1 - (now - look.hitAt) / 0.22);
     const { hp, size } = PIECES[p.kind];
     const part = Math.min(1, p.hp / hp);

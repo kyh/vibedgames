@@ -144,9 +144,9 @@ const SWING = 0.2;
 export const hug = (since: number) => {
   const go = GRIP * FLIGHT;
 
-  return since < 0 || since > go
+  return since < 0 || since > go + 0.07
     ? 0
-    : Math.min(1, since / 0.07, Math.max(0, (go + 0.02 - since) / 0.06));
+    : Math.min(1, since / 0.07, Math.max(0, (go + 0.07 - since) / 0.07));
 };
 
 const ease = (from: number, to: number, x: number) => {
@@ -176,17 +176,21 @@ export const hurl = (since: number) => {
     return 0;
   }
 
-  if (since < go - 0.05) {
-    return -Math.sin(((since - go + SWING) / (SWING - 0.05)) * Math.PI * 0.5);
+  if (since < go - 0.02) {
+    return -Math.sin(((since - go + SWING) / (SWING - 0.02)) * Math.PI * 0.5);
   }
 
-  return since < go + 0.05
-    ? -1 + ((since - go + 0.05) / 0.1) * 2
-    : (1 - (since - go - 0.05) / (1 - go)) ** 2;
+  return since < go + 0.08
+    ? -1 + ((since - go + 0.02) / 0.1) * 2
+    : Math.max(0, 1 - (since - go - 0.08) / (0.97 - go)) ** 2;
 };
 
 /** Where in its flight a caught sheep is: 0 still in the grip, 1 landed. */
-export const flownAt = (toss: number) => Math.max(0, (toss - GRIP) / (1 - GRIP));
+export const flownAt = (toss: number) => {
+  const k = Math.max(0, (toss - GRIP) / (1 - GRIP));
+
+  return 1 - (1 - k) ** 1.2;
+};
 
 /** The beats of a howl: a ring leaves on each, and the body throbs with it. */
 export const CALLS = [0.32, 0.54, 0.76];

@@ -17,6 +17,8 @@ import type { Stamps } from "./forts.ts";
 import { Fx } from "./fx.ts";
 import { Ghost } from "./ghost.ts";
 import { Ground } from "./ground.ts";
+import { Halos } from "./halos.ts";
+import type { Flame } from "./halos.ts";
 import { Mist } from "./mist.ts";
 import { setNightfall, world as painted } from "./paint.ts";
 import { PAINT, coat } from "./palette.ts";
@@ -49,6 +51,8 @@ export class View {
   private readonly forts: Forts;
   private readonly ghosts: Ghost;
   private readonly mist = new Mist();
+  private readonly halos = new Halos();
+  private readonly hops = new Map<string, { x: number; y: number; at: number }>();
   private readonly hud: Hud;
   private readonly actors = new Map<string, Actor>();
   private readonly nudges = new Map<string, { x: number; y: number }>();
@@ -81,7 +85,13 @@ export class View {
     this.hud = hud;
     this.forts = new Forts(stamps);
     this.ghosts = new Ghost(stamps);
-    stage.scene.add(this.ground.group, this.forts.group, this.ghosts.group, this.fx.group);
+    stage.scene.add(
+      this.ground.group,
+      this.forts.group,
+      this.ghosts.group,
+      this.fx.group,
+      this.halos.mesh,
+    );
   }
 
   reset() {
@@ -307,21 +317,41 @@ export class View {
 
   private lamps(world: World, poses: Map<string, Pose>, me: Unit | null) {
     const pose = me ? poses.get(me.id) : null;
-    const lights = [PEN.y0 + 0.5, PEN.y1 - 0.5].map((y) => ({ r: 6, x: MID, y }));
+    const lights: { r: number; x: number; y: number }[] = [];
+    const flames: Flame[] = [];
+
+    for (const [z, high] of [
+      [PEN.y0 + 0.5, 1.72],
+      [PEN.y1 - 0.5, 0.87],
+    ] as const) {
+      for (const x of [MID - 2.05, MID + 2.05]) {
+        lights.push({ r: 4.6, x, y: z + 0.6 });
+        flames.push({ size: 2.4, x, y: high, z: z + 0.42 });
+      }
+    }
 
     if (pose) {
       lights.push({ r: -5, x: pose.x, y: pose.y });
     }
 
     for (const p of world.pieces.values()) {
+      if (!this.mist.sees(p.x, p.y)) {
+        continue;
+      }
+
       if (p.kind === "lantern") {
-        lights.push({ r: 8, x: p.x + 0.5, y: p.y + 0.5 });
+        lights.push({ r: 7, x: p.x + 0.5, y: p.y + 0.8 });
+        flames.push({ size: 3.6, x: p.x + 0.5, y: 2.04, z: p.y + 0.5 });
       } else if (p.kind === "honey") {
-        lights.push({ r: 4.5, x: p.x + 1, y: p.y + 1 });
+        lights.push({ r: 4, x: p.x + 1, y: p.y + 1.6 });
+        flames.push({ size: 3, x: p.x + 1, y: 1, z: p.y + 1.6 });
       } else if (p.kind === "barn") {
-        lights.push({ r: 5, x: p.x + 2, y: p.y + 4.4 });
+        lights.push({ r: 4.6, x: p.x + 2, y: p.y + 4.4 });
+        flames.push({ size: 2.6, x: p.x + 2, y: 2.06, z: p.y + 3.7 });
       }
     }
+
+    this.halos.light(flames, this.stage.nightfall, this.stage.pixels);
 
     lights.sort(
       (a, b) =>
@@ -435,10 +465,7 @@ export class View {
       return;
     }
 
-    const moved = Math.hypot(pose.x - last.x, pose.y - last.y);
-    const speed = moved > 3 || dt <= 0 ? 0 : moved / dt;
-    const pace = (this.pace.get(unit.id) ?? 0) * 0.7 + speed * 0.3;
-    this.pace.set(unit.id, pace);
+    const pace = this.paceOf(unit, pose, last, now, dt);
     this.last.set(unit.id, { ...pose });
 
     const lunge = this.lunges.get(unit.id);
@@ -471,11 +498,47 @@ export class View {
     const held = actor.own || actor.busyAt(now);
     const nudge = this.elbow(unit, pose, held, !actor.foe, now, dt);
     const dodge = this.dodge(unit.id, now);
+    const hop = this.hop(unit.id, now);
 
     const dazed = unit.puff && now - (this.landed.get(unit.id) ?? -9) < 0.6;
     const f = dazed ? Math.PI / 2 : pose.f;
 
-    return { ...pose, f, x: pose.x + nudge.x + dodge.x, y: pose.y + nudge.y + dodge.y };
+    return {
+      ...pose,
+      f,
+      x: pose.x + nudge.x + dodge.x + hop.x,
+      y: pose.y + nudge.y + dodge.y + hop.y,
+    };
+  }
+
+  private paceOf(unit: Unit, pose: Pose, last: Pose, now: number, dt: number) {
+    const moved = Math.hypot(pose.x - last.x, pose.y - last.y);
+    const shoved = moved > 0.4 + dt * 14 && moved < 3 && pose.a === 0 && !unit.puff;
+
+    if (shoved) {
+      this.hops.set(unit.id, { at: now, x: last.x - pose.x, y: last.y - pose.y });
+    }
+
+    const speed = moved > 3 || shoved || dt <= 0 ? 0 : moved / dt;
+    const pace = (this.pace.get(unit.id) ?? 0) * 0.7 + speed * 0.3;
+    this.pace.set(unit.id, pace);
+
+    return pace;
+  }
+
+  private hop(id: string, now: number) {
+    const from = this.hops.get(id);
+    const k = from ? (now - from.at) / 0.2 : 1;
+
+    if (!from || k < 0 || k >= 1) {
+      this.hops.delete(id);
+
+      return { x: 0, y: 0 };
+    }
+
+    const left = (1 - k) ** 2 * (1 + 2 * k);
+
+    return { x: from.x * left, y: from.y * left };
   }
 
   private static hopeful(world: World, unit: Unit, freed: Map<string, number>, now: number) {
@@ -643,7 +706,7 @@ export class View {
     const y = from.y + (pose.y - from.y) * flown;
 
     const high =
-      from.high * (1 - flown) + Math.sin(flown * Math.PI) * Math.min(7, 3.4 + far * 0.16);
+      from.high * (1 - flown) + Math.sin(flown * Math.PI) * Math.min(6, 1.5 + far * 0.24);
 
     if (flown > 0.12 && Math.random() < 0.5) {
       this.fx.shed(x, high + 0.7, y, now);
@@ -677,11 +740,14 @@ export class View {
       return { a, foe: a.foe, team: a.team, x: this.spot.x, y: this.spot.y };
     });
 
-    const bodies = seen.map((a) => {
+    const bodies = seen.flatMap((a) => {
       const { x, z } = a.root.position;
-      this.spot.set(x, 0.55, z).project(camera);
 
-      return { a, x: this.spot.x, y: this.spot.y };
+      return [0.1, 0.65].map((y) => {
+        this.spot.set(x, y, z).project(camera);
+
+        return { a, x: this.spot.x, y: this.spot.y };
+      });
     });
 
     this.hud.avoid(heads);
@@ -845,6 +911,7 @@ export class View {
     switch (cue.type) {
       case "catch": {
         const by = this.last.get(cue.by) ?? cue;
+        const to = unit?.puff === true ? unit : { x: MID, y: MID };
         this.tossed.set(cue.id, {
           at: now,
           by: cue.by,
@@ -853,7 +920,7 @@ export class View {
           x: cue.x,
           y: cue.y,
         });
-        this.actors.get(cue.by)?.fling(now, Math.atan2(MID - by.y, MID - by.x));
+        this.actors.get(cue.by)?.fling(now, Math.atan2(to.y - by.y, to.x - by.x));
 
         if (there) {
           this.fx.shear(cue.x, cue.y, now);
@@ -867,7 +934,7 @@ export class View {
             "#ff8d7d",
             [cue.id, cue.by].includes(me) ? 1.2 : 0.8,
           );
-          this.actors.get(cue.by)?.cheer(now + 2.2, now + 1);
+          this.actors.get(cue.by)?.cheer(now + 2.7, now + FLIGHT);
         }
 
         if (cue.by === me) {

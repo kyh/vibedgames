@@ -106,24 +106,12 @@ input {
 .skill {
   transition: opacity 0.09s;
 }
-/* Whoever stands behind a card or a button opens a gap in the row; the clock never fades. */
+/* Whoever stands behind a card or a button opens a gap in the row; the clock keeps only its time. */
 .map.thin,
 .card.thin,
 .pip.thin,
 .skill.thin {
-  opacity: 0.07;
-}
-.spy {
-  left: -19px;
-  top: -19px;
-  width: 38px;
-  height: 38px;
-  padding: 5px;
-  border-radius: 50%;
-  background: var(--red);
-  box-shadow:
-    0 0 0 3px var(--cream),
-    0 0 0 5px var(--ink);
+  opacity: 0;
 }
 .clock {
   display: flex;
@@ -140,6 +128,24 @@ input {
 .clock-note {
   font-size: 16px;
   font-weight: 600;
+}
+.clock.thin {
+  background: none;
+  box-shadow: none;
+  color: var(--cream);
+  text-shadow:
+    2px 0 var(--ink),
+    -2px 0 var(--ink),
+    0 2px var(--ink),
+    0 -2px var(--ink),
+    1.5px 1.5px var(--ink),
+    -1.5px 1.5px var(--ink),
+    1.5px -1.5px var(--ink),
+    -1.5px -1.5px var(--ink);
+}
+.clock.thin .sky,
+.clock.thin .clock-note {
+  visibility: hidden;
 }
 .clock.late {
   background: var(--red);

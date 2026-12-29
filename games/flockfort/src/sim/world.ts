@@ -859,7 +859,7 @@ export class World {
     sheep.puff = true;
     sheep.graceUntil = now + FLIGHT + WINDED;
     sheep.life += 1;
-    const spot = this.penSpot(sheep);
+    const spot = this.penSpot(sheep, wolf);
     sheep.x = spot.x;
     sheep.y = spot.y;
     sheep.air = 0;
@@ -872,7 +872,7 @@ export class World {
     }
   }
 
-  private penSpot(sheep: Unit) {
+  private penSpot(sheep: Unit, by: Unit) {
     const puffs = [...this.units.values()].filter((u) => u.puff && u.id !== sheep.id);
     let best = { room: -1, x: MID, y: MID };
 
@@ -881,7 +881,8 @@ export class World {
       const r = i === 6 ? 0 : 2.5;
       const x = MID + Math.cos(a) * r;
       const y = MID + Math.sin(a) * r;
-      const room = Math.min(9, ...puffs.map((p) => Math.hypot(p.x - x, p.y - y)));
+      const clear = Math.min(2.6, ...puffs.map((p) => Math.hypot(p.x - x, p.y - y)));
+      const room = clear * 2 + Math.min(5, Math.hypot(by.x - x, by.y - y));
 
       if (room > best.room + 0.01) {
         best = { room, x, y };

@@ -57,6 +57,11 @@ export class Stage {
     return this.night;
   }
 
+  /** How many pixels tall the picture is. */
+  get pixels() {
+    return this.height * this.renderer.getPixelRatio();
+  }
+
   resize(width: number, height: number, ratio: number) {
     this.width = width;
     this.height = height;

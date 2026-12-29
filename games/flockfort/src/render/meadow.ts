@@ -90,9 +90,9 @@ const PAINT = `
     vec3 slab = slabs(p * 0.72 + dabs * 0.13);
     float seam = slab.x + tooth * 0.03;
     float lay = cut(0.1, seam) * step(0.13, slab.y + step(1.6, m.a));
-    vec3 pave = mix(${glsl("#c9b790")}, ${glsl("#dccaa0")}, slab.z);
-    pave = mix(pave, ${glsl("#e8d9b2")}, cut(0.36, seam + worn * 0.5) * 0.55);
-    pave = mix(${glsl("#a58f74")}, pave, cut(0.15, seam));
+    vec3 pave = mix(${glsl("#b2a48e")}, ${glsl("#c3b59a")}, slab.z);
+    pave = mix(pave, ${glsl("#d0c3a8")}, cut(0.36, seam + worn * 0.5) * 0.55);
+    pave = mix(${glsl("#8d7c6e")}, pave, cut(0.15, seam));
     vec3 bed = mix(c, ${glsl("#c9b27c")}, cut(1.2, m.a + dabs));
     c = mix(c, mix(bed, pave, lay), cut(0.0, yard));
 

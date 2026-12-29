@@ -161,15 +161,15 @@ const denToy = () => {
   ]);
 };
 
-const beam = () => [
-  part(drum(0.19, 0.19, 5.1, 9), P.wood, {
-    at: [0, 3, 0],
+const bracket = () => [
+  part(drum(0.09, 0.11, 1.5, 8), P.wood, {
+    at: [-2.62, 3.1, 0],
     turn: [0, 0, Math.PI / 2],
-    wobble: 0.07,
+    wobble: 0.04,
   }),
-  part(drum(0.02, 0.02, 0.34, 4), P.rope, { at: [0, 2.68, 0] }),
-  part(drum(0.1, 0.3, 0.46, 12), P.gold, { at: [0, 2.32, 0] }),
-  part(ball(0.1, 8), P.clay, { at: [0, 2.06, 0] }),
+  part(drum(0.02, 0.02, 0.34, 4), P.rope, { at: [-3.1, 2.9, 0] }),
+  part(drum(0.1, 0.3, 0.46, 12), P.gold, { at: [-3.1, 2.54, 0] }),
+  part(ball(0.1, 8), P.clay, { at: [-3.1, 2.28, 0] }),
 ];
 
 const swag = () =>
@@ -195,8 +195,12 @@ const swag = () =>
   }).flat();
 
 const gateToy = (open: boolean) => {
-  const low = open ? 1.35 : 0;
-  const parts = open ? swag().map((g) => g.translate(0, -low, 0)) : beam();
+  const low = open ? 1.35 : 0.5;
+  const parts = open ? swag() : bracket();
+
+  for (const g of parts) {
+    g.translate(0, -low, 0);
+  }
 
   for (const x of [-2.05, 2.05]) {
     parts.push(

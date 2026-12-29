@@ -11,7 +11,8 @@ import type { Stroke, StrokeKind } from "./strokes.ts";
 const CHIPS = 260;
 const WORDS = 18;
 
-const SIT = 0.5;
+const SIT = 0.42;
+const CRUMBLE = 0.26;
 const TAU = Math.PI * 2;
 const FLAT = new Set<StrokeKind>(["bloom", "claw", "crack", "crown", "dent", "ring"]);
 const EYE = { y: Math.sin(0.873), z: Math.cos(0.873) };
@@ -122,7 +123,10 @@ void main() {
   float foot = 1.0 - smoothstep(0.16, 0.22, vHigh);
   float left = 1.0 - smoothstep(${(BRACE_TIME - 1).toFixed(1)}, ${BRACE_TIME.toFixed(1)}, uAge);
   float band = step(0.72, fract(vHigh * 0.8 - uAge * 0.45));
-  float a = max(max(rim * 0.85, foot), 0.05 + 0.07 * band) * left;
+  float haze = smoothstep(0.2, 0.62, 1.0 - abs(dot(vNormalAt, vToEye))) * 0.24;
+  vec3 shine = normalize(vec3(-0.5, 0.62, 0.6));
+  float glint = smoothstep(0.93, 0.945, dot(vNormalAt, shine)) - smoothstep(0.972, 0.982, dot(vNormalAt, shine));
+  float a = max(max(rim * 0.85, foot), max(glint * 0.75, 0.06 + haze + 0.07 * band)) * left;
   gl_FragColor = vec4(mix(vec3(1.0, 0.92, 0.58), vec3(1.0, 0.66, 0.12), max(foot, rim * 0.7)), a);
   #include <colorspace_fragment>
 }`;
@@ -161,6 +165,7 @@ export class Fx {
   private readonly e = new THREE.Euler();
   private readonly c = new THREE.Color();
   private nextWord = 0;
+  private bloom = { at: -9, x: 0, z: 0 };
 
   constructor() {
     const paint = finish(new THREE.MeshLambertMaterial(), { brush: 0 });
@@ -566,16 +571,19 @@ export class Fx {
 
   /** Out of the pen. */
   free(x: number, z: number, now: number, color: string) {
-    this.stroke("bloom", ["#fff7c9", "#ff9fc0"], now, {
-      grow: 1.7,
-      life: 0.7,
-      size: 1.75,
-      spin: 0.12,
-      turn: some(0, TAU),
-      x,
-      y: 0.1,
-      z,
-    });
+    if (now - this.bloom.at > 0.8 || Math.hypot(this.bloom.x - x, this.bloom.z - z) > 3.2) {
+      this.bloom = { at: now, x, z };
+      this.stroke("bloom", ["#fff7c9", "#ff9fc0"], now, {
+        grow: 1.7,
+        life: 0.7,
+        size: 1.75,
+        spin: 0.12,
+        turn: some(0, TAU),
+        x,
+        y: 0.1,
+        z,
+      });
+    }
 
     for (let i = 0; i < 12; i += 1) {
       const side = i % 2 ? 1 : -1;
@@ -923,7 +931,7 @@ export class Fx {
       } else {
         dome.mesh.visible = age >= dome.wait;
         const swell = Math.min(1, 0.25 + Math.max(0, age - dome.wait) * 7);
-        dome.mesh.scale.set(swell, swell * 0.6, swell);
+        dome.mesh.scale.set(swell, swell * 0.74, swell);
 
         if (dome.mesh.material instanceof THREE.ShaderMaterial) {
           const { uAge } = dome.mesh.material.uniforms;
@@ -952,13 +960,15 @@ export class Fx {
         this.split(f.x, f.y, now);
       }
 
-      if (left > -SIT && n < 12) {
+      if (left > -SIT - CRUMBLE && n < 12) {
         const high = left > 0 ? left * 30 : 0;
         const flat = left > 0 ? 0 : Math.exp(left * 14) * Math.cos(left * 30);
-        const y = (left > 0 ? 1.2 : 0.95) + high * EYE.z;
+        const gone = Math.max(0, (-left - SIT) / CRUMBLE) ** 1.6;
+        const y = (left > 0 ? 1.2 : 0.95) + high * EYE.z - gone * 0.8;
         this.v.set(f.x, y, f.y - high * EYE.y);
         this.q.setFromAxisAngle(this.s.set(1, 0, 0), Math.max(0, left) * 5);
-        this.s.set(1 + flat * 0.24, 1 - flat * 0.34, 1 + flat * 0.24);
+        const wide = (1 + flat * 0.24) * (1 - gone * 0.55);
+        this.s.set(wide, (1 - flat * 0.34) * (1 - gone), wide);
         this.m.compose(this.v, this.q, this.s);
         rocks.setMatrixAt(n, this.m);
         n += 1;
@@ -967,6 +977,6 @@ export class Fx {
 
     rocks.count = n;
     rocks.instanceMatrix.needsUpdate = true;
-    this.falls = this.falls.filter((f) => f.at - now > -SIT - 0.2);
+    this.falls = this.falls.filter((f) => f.at - now > -SIT - CRUMBLE - 0.1);
   }
 }

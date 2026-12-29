@@ -139,10 +139,6 @@ const cobble = (wear: Wear = 0) => {
     }
   }
 
-  if (wear === 0) {
-    parts.push(...moss(0.3, 0.5, 1.3, 0.4));
-  }
-
   parts.push(...moss(0.2, 0.86, 0.68, 0.86));
 
   for (let i = 0; i < wear * 4; i += 1) {
