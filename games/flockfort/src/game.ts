@@ -60,6 +60,7 @@ import {
   SEATS,
   SHEEP_LEAP_CD,
   WARES,
+  WARE_SPECS,
   WOLF_LEAP_CD,
 } from "./shared/constants.ts";
 import type { PieceKind } from "./shared/constants.ts";
@@ -77,6 +78,7 @@ const MAX_DT = 0.1;
 const GUESS_FROM = 1e8;
 const GET_READY = 3;
 const UNIT_SEND_HZ = 6;
+const CAUGHT_BEAT = 1.3;
 
 const leapAt = (from: number, to: number, k: number) => {
   if (from > 0 && to > from) {
@@ -97,6 +99,7 @@ const REFUSALS = new Map([
   ["acorns", "Need acorns"],
   ["blocked", "Blocked"],
   ["caught", "Wait for a friend"],
+  ["maxed", "Already at its best"],
   ["no bale", "No bale near to improve"],
   ["not now", "Not yet"],
   ["nothing", "Nothing to undo"],
@@ -156,6 +159,7 @@ export class Game {
   private leapAt = 0;
   private biteAt = 0;
   private stood = { life: 0, round: "" };
+  private stoodAt = { x: 0, y: 0 };
   private readonly guesses = new Map<number, { at: number; cost: number }>();
   private guessSeq = 0;
   private readonly tracks = new Map<string, Track>();
@@ -707,11 +711,19 @@ export class Game {
       me.air = 0;
 
       if (!rescued) {
+        const { x, y } = this.stoodAt;
         me.x = me.homeX;
         me.y = me.homeY;
-        this.view.cut();
+
+        if (!fresh && me.puff) {
+          this.view.linger(x, y, now + CAUGHT_BEAT);
+        } else {
+          this.view.cut();
+        }
       }
     }
+
+    this.stoodAt = { x: me.x, y: me.y };
 
     if (me.team === "wolf" && this.huntedRound !== this.round.id) {
       this.huntedRound = this.round.id;
@@ -832,7 +844,7 @@ export class Game {
       const next = (slot + BUILD_MENU.length) % BUILD_MENU.length;
       this.picked = next;
       playClick();
-      this.hud.explain(BUILD_MENU[next] ?? "bale");
+      this.hud.explain(PIECES[BUILD_MENU[next] ?? "bale"]);
     }
 
     if (me.puff) {
@@ -915,6 +927,10 @@ export class Game {
     for (const slot of read.picks) {
       const ware = WARES[slot];
 
+      if (ware) {
+        this.hud.explain(WARE_SPECS[ware]);
+      }
+
       if (ware && me.gold >= World.priceOf(me, ware)) {
         if (this.client.isHost) {
           world.buy(me, ware, aim.x, aim.y, now);
@@ -922,7 +938,7 @@ export class Game {
           this.client.sendToHost("buy", { w: slot, x: aim.x, y: aim.y });
         }
       } else if (ware) {
-        this.refuse("acorns", me, now);
+        this.refuse(World.priceOf(me, ware) === Infinity ? "maxed" : "acorns", me, now);
       }
     }
 
@@ -1011,7 +1027,7 @@ export class Game {
       return "no bale";
     }
 
-    return Game.canImprove(world, me) ? "" : "acorns";
+    return Game.improveCost(world, me) <= me.gold ? "" : "acorns";
   }
 
   private static act(world: World, unit: Unit, id: string, now: number) {
@@ -1282,7 +1298,7 @@ export class Game {
     if (phase === "hiding") {
       const sheep = me?.team !== "wolf";
       this.hud.shout(
-        sheep ? "You're a sheep. Run and build!" : "You're a wolf. Pick your prey",
+        sheep ? "You're a sheep. Run and build!" : "You're a wolf. Shop, then hunt!",
         now,
         3.4,
         sheep ? "good" : "",
@@ -1323,7 +1339,7 @@ export class Game {
       now,
       me
         ? {
-            canImprove: Game.canImprove(world, me),
+            improveCost: Game.improveCost(world, me),
             gold: me.gold - this.spent(),
             leapReady: Math.min(1, 1 - (this.leapAt - now) / cool),
             picked: this.picked,
@@ -1336,7 +1352,7 @@ export class Game {
           }
         : null,
     );
-    this.hud.waitFor(me ? Game.nearestFriend(world, me) : null, me);
+    this.hud.waitFor(me ? Game.nearestFriend(world, me) : null, this.view.lingering ? null : me);
     this.hud.teach(me ? this.lesson(world, me, now) : "");
     const over = this.round !== null && this.round.win !== "" && now > this.round.end + 1.6;
     this.hud.showResults(over ? world : null, me, (this.round?.end ?? 0) + RESULTS_TIME - now);
@@ -1366,7 +1382,11 @@ export class Game {
     }
 
     if (me.team === "wolf") {
-      if (now < world.huntAt || this.learnt.has("smash")) {
+      if (now < world.huntAt) {
+        return "The sheep are hiding. Spend your acorns while you wait.";
+      }
+
+      if (this.learnt.has("smash")) {
         return "";
       }
 
@@ -1400,22 +1420,22 @@ export class Game {
     return "";
   }
 
-  private static canImprove(world: World, me: Unit) {
+  private static improveCost(world: World, me: Unit) {
+    let least = Infinity;
+    let cost = Infinity;
+
     for (const p of world.pieces.values()) {
       const next = IMPROVES[p.kind];
       const half = PIECES[p.kind].size / 2;
+      const d = Math.hypot(p.x + half - me.x, p.y + half - me.y);
 
-      if (
-        next &&
-        p.owner === me.id &&
-        me.gold >= PIECES[next].cost &&
-        Math.hypot(p.x + half - me.x, p.y + half - me.y) < BUILD_REACH
-      ) {
-        return true;
+      if (next && p.owner === me.id && d < BUILD_REACH && d < least) {
+        least = d;
+        ({ cost } = PIECES[next]);
       }
     }
 
-    return false;
+    return cost;
   }
 
   private phase(now: number) {

@@ -53,7 +53,10 @@ export class View {
   private readonly lunges = new Set<string>();
   private built: World | null = null;
   private snap = true;
+  private dawn = true;
+  private dayOnly: World | null = null;
   private mapAt = 0;
+  private wake: { x: number; y: number; until: number } | null = null;
   private focus = { x: MID, y: MID };
   private readonly onLanded: (x: number, y: number) => void;
 
@@ -82,6 +85,15 @@ export class View {
     this.snap = true;
   }
 
+  get lingering() {
+    return this.wake !== null;
+  }
+
+  /** Stay a moment on the spot where the player was caught, then cut to the pen. */
+  linger(x: number, y: number, until: number) {
+    this.wake = { until, x, y };
+  }
+
   /** Keep a predicted piece's looks when the host's real one takes its place. */
   adopt(guess: number, real: number) {
     this.forts.rename(guess, real);
@@ -98,6 +110,8 @@ export class View {
     this.fx.reset();
     this.mist.reset();
     this.snap = true;
+    this.dawn = true;
+    this.wake = null;
     this.last.clear();
 
     for (const actor of this.actors.values()) {
@@ -108,6 +122,7 @@ export class View {
   }
 
   title(world: World, poses: Map<string, Pose>, now: number, dt: number) {
+    this.dayOnly = world;
     this.prepare(world);
     this.ghosts.hide();
     this.stage.orbit(STAGE.x, STAGE.y + 1, 0.12 + Math.sin(now * 0.13) * 0.16);
@@ -131,17 +146,35 @@ export class View {
       this.focus = { x: pose.x, y: pose.y };
     }
 
+    const { wake } = this;
+    let near = 0;
+
+    if (wake && now < wake.until) {
+      this.focus = { x: wake.x, y: wake.y };
+      near = 9;
+    } else if (wake) {
+      this.wake = null;
+      this.snap = true;
+      this.fx.ring(this.focus.x, this.focus.y, now, 2.6, "#fff8d8", 0.6);
+      this.fx.dust(this.focus.x, this.focus.y, now, 14);
+    }
+
     const x = Math.min(GRID - 6, Math.max(6, this.focus.x));
     const y = Math.min(GRID - 3, Math.max(5, this.focus.y));
-    this.stage.follow(x, y, DISTANCE + lift, dt, this.snap);
+    this.stage.follow(x, y, DISTANCE + lift - near, dt, this.snap);
     this.snap = false;
     this.draw(world, poses, me, now, dt);
   }
 
   private draw(world: World, poses: Map<string, Pose>, me: Unit | null, now: number, dt: number) {
     const team = me?.team ?? null;
-    this.mist.update(world, team, now, dt);
+    this.mist.update(world, team, now, dt, this.wake);
     const eyes = team ? eyesOf(world, team, now) : [];
+
+    if (this.wake) {
+      eyes.push({ keen: true, r: 8, x: this.wake.x, y: this.wake.y });
+    }
+
     const shows = (u: Unit) => team === null || sees(world, eyes, team, u, now);
 
     const behind: Behind[] = [];
@@ -193,7 +226,8 @@ export class View {
       this.stage.kick(Math.max(0, 0.7 - Math.hypot(f.x - this.focus.x, f.y - this.focus.y) / 30));
       this.onLanded(f.x, f.y);
     });
-    this.stage.setNight(world.isNight(now), dt);
+    this.stage.setNight(world !== this.dayOnly && world.isNight(now), this.dawn ? 10 : dt);
+    this.dawn = false;
 
     if (me && now >= this.mapAt) {
       this.mapAt = now + 0.2;

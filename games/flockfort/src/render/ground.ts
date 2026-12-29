@@ -8,7 +8,7 @@ import { veil } from "./mist.ts";
 import type { Models, Stamp } from "./models.ts";
 import { PAINT } from "./palette.ts";
 import { ball, block, cone, drum, painted, part, weld } from "./shapes.ts";
-import { daisy, fencePost, hedge, rock, stump, tree, tuft } from "./toys.ts";
+import { FLOWERS, daisy, fencePost, hedge, rock, stump, toadstools, tree, tuft } from "./toys.ts";
 
 const PX = 32;
 const SKIRT = 14;
@@ -159,7 +159,7 @@ const denToy = () =>
   ]);
 
 const gateToy = () => {
-  const parts = [part(block(4.7, 0.36, 0.4, 0.14), PAINT.red, { at: [0, 2.7, 0] })];
+  const parts = [part(block(4.7, 0.36, 0.4, 0.14), PAINT.wood, { at: [0, 2.7, 0] })];
 
   for (const x of [-2.05, 2.05]) {
     parts.push(
@@ -175,6 +175,7 @@ const stamped = (geometry: THREE.BufferGeometry, material: THREE.Material) =>
   ({ base: new THREE.Matrix4(), geometry, material }) satisfies Stamp;
 
 interface Leaner extends Spot {
+  lofty: number;
   tile: number;
   duck: number;
   wantDuck: number;
@@ -188,11 +189,20 @@ export interface Behind {
   wide: number;
 }
 
+const GROWTH = [
+  { lofty: 1, size: 1, tint: "#ffffff" },
+  { lofty: 1.22, size: 0.9, tint: "#d2f0e2" },
+  { lofty: 0.8, size: 1.14, tint: "#fff2b8" },
+  { lofty: 1.08, size: 0.96, tint: "#e4ffd0" },
+] as const;
+
 interface Spot {
   x: number;
   z: number;
   size: number;
   turn: number;
+  lofty?: number;
+  tint?: string;
 }
 
 /** The meadow: painted ground, pen, den, trees and rocks, all from the round's seed. */
@@ -206,6 +216,7 @@ export class Ground {
   private grove: THREE.InstancedMesh | null = null;
   private stumps: THREE.InstancedMesh | null = null;
   private leaners: Leaner[] = [];
+  private readonly tint = new THREE.Color();
   private lookAt = 0;
 
   constructor(models: Models) {
@@ -250,8 +261,16 @@ export class Ground {
 
     for (const [i, s] of spots.entries()) {
       turn.setFromAxisAngle(up, s.turn);
-      m.compose(new THREE.Vector3(s.x, 0, s.z), turn, new THREE.Vector3(s.size, s.size, s.size));
+      m.compose(
+        new THREE.Vector3(s.x, 0, s.z),
+        turn,
+        new THREE.Vector3(s.size, s.size * (s.lofty ?? 1), s.size),
+      );
       mesh.setMatrixAt(i, m.multiply(stamp.base));
+
+      if (s.tint !== undefined) {
+        mesh.setColorAt(i, this.tint.set(s.tint));
+      }
     }
 
     mesh.castShadow = shadow;
@@ -287,8 +306,8 @@ export class Ground {
       const down = world.felled.has(t.tile);
       t.duck += (t.wantDuck - t.duck) * Math.min(1, dt * 11);
       t.fall += ((down ? 1 : 0) - t.fall) * Math.min(1, dt * (down ? 6 : 2.5));
-      const wide = t.size * (1 - t.duck * 0.12) * (1 - t.fall ** 6);
-      const high = t.size * (1 - t.duck * 0.64) * (1 - t.fall ** 6);
+      const wide = t.size * (1 - t.duck * 0.34) * (1 - t.fall ** 6);
+      const high = t.lofty * t.size * (1 - t.duck * 0.78) * (1 - t.fall ** 6);
       q.setFromEuler(e.set(t.fall * 1.5, t.turn, 0));
       m.compose(new THREE.Vector3(t.x, 0, t.z), q, new THREE.Vector3(wide, high, wide));
       grove.setMatrixAt(i, m.multiply(this.treeStamp.base));
@@ -332,12 +351,18 @@ export class Ground {
     const { field } = world;
     const spin = () => rng() * Math.PI * 2;
 
+    const grown = () => {
+      const kind = Math.floor(rng() * GROWTH.length);
+
+      return GROWTH[kind] ?? GROWTH[0];
+    };
+
     this.leaners = field.props
       .filter((p) => p.kind === "tree")
       .map((p) => ({
         duck: 0,
         fall: 0,
-        size: 0.88 + rng() * 0.26,
+        ...grown(),
         tile: at(Math.floor(p.x), Math.floor(p.y)),
         turn: p.turn,
         wantDuck: 0,
@@ -352,7 +377,8 @@ export class Ground {
       const out = 2.6 + rng() * rng() * 14;
       const across = i % 4 < 2 ? -out : GRID + out;
       const [x, z] = i % 2 === 0 ? [along, across] : [across, along];
-      trees.push({ size: 1 + rng() * 0.6, turn: spin(), x, z });
+      const { lofty, size, tint } = grown();
+      trees.push({ lofty, size: size * (1.1 + rng() * 0.5), tint, turn: spin(), x, z });
     }
 
     this.scatter(this.treeStamp, trees);
@@ -429,6 +455,25 @@ export class Ground {
     };
 
     this.scatter(stamped(tuft(), this.paint), green(420), false);
-    this.scatter(stamped(daisy(), this.paint), green(260), false);
+    this.scatter(stamped(daisy(), this.paint), green(170), false);
+    this.scatter(
+      stamped(toadstools(), this.paint),
+      this.leaners
+        .filter((_, i) => i % 9 === 0)
+        .map((t) => ({ size: 0.62, turn: spin(), x: t.x + 0.45, z: t.z + 0.5 })),
+    );
+
+    for (const bloom of FLOWERS) {
+      const beds = green(9).flatMap((bed) =>
+        Array.from({ length: 5 }, () => ({
+          size: 0.8 + rng() * 0.5,
+          turn: spin(),
+          x: bed.x + (rng() - 0.5) * 2.6,
+          z: bed.z + (rng() - 0.5) * 2.2,
+        })),
+      );
+
+      this.scatter(stamped(bloom(), this.paint), beds, false);
+    }
   }
 }

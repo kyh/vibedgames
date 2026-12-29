@@ -43,7 +43,7 @@ const course = (wear: Wear, chunk: (i: number) => Parts, crumb: string) => {
 
 const bale = (wear: Wear = 0) =>
   weld([
-    part(block(1.78, 0.62, 1.78, 0.2), P.hayDark, { at: [0, 0.31, 0] }),
+    part(block(1.78, 0.62, 1.78, 0.2), "#e8b444", { at: [0, 0.31, 0] }),
     part(block(1.86, 0.13, 1.86, 0.06), P.cream, { at: [0, 0.36, 0] }),
     ...course(
       wear,
@@ -59,7 +59,7 @@ const post = () =>
   weld([
     part(drum(0.34, 0.4, 0.95), P.wood, { at: [0, 0.48, 0] }),
     part(ball(0.35), P.cream, { at: [0, 0.96, 0], scale: [1, 0.55, 1] }),
-    part(ring(0.38, 0.06), P.red, { at: [0, 0.6, 0], turn: [Math.PI / 2, 0, 0] }),
+    part(ring(0.38, 0.06), P.teal, { at: [0, 0.6, 0], turn: [Math.PI / 2, 0, 0] }),
   ]);
 
 const lantern = () =>
@@ -193,7 +193,7 @@ const cobble = (wear: Wear = 0) => {
   }
 
   parts.push(
-    part(block(1.94, 0.17, 1.94, 0.06), P.gold, { at: [0, 0.94, 0] }),
+    part(block(1.94, 0.15, 1.94, 0.06), P.gold, { at: [0, 0.5, 0] }),
     ...course(
       wear,
       (i) => [
@@ -287,7 +287,7 @@ export const rock = () =>
 export const fencePost = () =>
   weld([
     part(drum(0.34, 0.38, 1.3), P.cream, { at: [0, 0.65, 0] }),
-    part(ball(0.36), P.red, { at: [0, 1.36, 0], scale: [1, 0.7, 1] }),
+    part(ball(0.36), P.gold, { at: [0, 1.36, 0], scale: [1, 0.7, 1] }),
   ]);
 
 export const hedge = () =>
@@ -328,6 +328,44 @@ export const boulder = () => {
   return weld(parts);
 };
 
+/** Small things that break up the lawn. */
+export const toadstools = () => {
+  const parts: Parts = [];
+
+  for (const [x, z, s] of [
+    [0, 0, 1],
+    [0.42, 0.2, 0.68],
+    [-0.3, 0.34, 0.52],
+  ] as const) {
+    parts.push(
+      part(drum(0.09 * s, 0.13 * s, 0.42 * s), P.cream, { at: [x, 0.21 * s, z] }),
+      part(ball(0.32 * s), "#f58a4c", { at: [x, 0.42 * s, z], scale: [1, 0.62, 1] }),
+      part(ball(0.07 * s), P.cream, { at: [x + 0.12 * s, 0.6 * s, z + 0.08 * s] }),
+      part(ball(0.06 * s), P.cream, { at: [x - 0.14 * s, 0.57 * s, z + 0.12 * s] }),
+    );
+  }
+
+  return weld(parts);
+};
+
+const flower = (color: string) => () => {
+  const parts: Parts = [];
+
+  for (let i = 0; i < 7; i += 1) {
+    const a = i * 2.4;
+    const r = 0.16 + i * 0.09;
+    const at = (y: number) => [Math.cos(a) * r, y, Math.sin(a) * r] as const;
+    parts.push(
+      part(drum(0.03, 0.03, 0.3, 5), P.deep, { at: at(0.15) }),
+      part(ball(0.14), i % 3 ? color : P.cream, { at: at(0.34), scale: [1, 0.7, 1] }),
+    );
+  }
+
+  return weld(parts);
+};
+
+export const FLOWERS = [flower("#ffd45e"), flower("#f58fb2"), flower("#8f9bf0")];
+
 /** A felled tree's stump. */
 export const stump = () =>
   weld([
@@ -355,9 +393,17 @@ export const puff = () => {
     );
   }
 
+  for (const side of [-1, 1]) {
+    parts.push(
+      part(ball(0.05), P.ink, { at: [side * 0.11, 0.72, 0.62] }),
+      part(ball(0.13), "#f0cfa4", { at: [side * 0.33, 0.78, 0.36], scale: [1.3, 0.6, 0.6] }),
+    );
+  }
+
   parts.push(
-    part(ball(0.06), P.ink, { at: [-0.12, 0.68, 0.46] }),
-    part(ball(0.06), P.ink, { at: [0.12, 0.68, 0.46] }),
+    part(ball(0.26), "#f0cfa4", { at: [0, 0.65, 0.42], scale: [1, 0.95, 0.85] }),
+    part(ball(0.06), "#c98078", { at: [0, 0.62, 0.64], scale: [1.3, 0.8, 0.6] }),
+    part(ball(0.2), "#fffaf0", { at: [0, 0.94, 0.3], scale: [1.2, 0.8, 1] }),
   );
 
   return weld(parts);

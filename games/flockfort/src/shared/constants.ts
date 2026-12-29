@@ -13,7 +13,7 @@ export const SHEEP_HALF = 0.4;
 export const WOLF_HALF = 0.85;
 export const PUP_HALF = 0.7;
 export const SHEEP_SPEED = 5;
-export const WOLF_SPEED = 5.8;
+export const WOLF_SPEED = 6.3;
 export const PUFF_SPEED = 1.8;
 
 export const SHEEP_LEAP = 3.6;
@@ -33,7 +33,7 @@ export const MAX_PIECES = 70;
 
 export const BITE_REACH = 1.35;
 export const BITE_GAP = 0.65;
-export const BITE_WINDUP = 0.18;
+export const BITE_WINDUP = 0.24;
 export const BITE_DAMAGE = 26;
 
 export const TREE_HP = 90;
@@ -47,7 +47,7 @@ export const DAY = 70;
 export const NIGHT = 35;
 
 export const SHEEP_START = 24;
-export const WOLF_START = 10;
+export const WOLF_START = 14;
 export const SHEEP_INCOME = 0.9;
 export const WOLF_INCOME = 0.7;
 export const CATCH_PAY = 16;
@@ -82,15 +82,15 @@ export interface PieceSpec {
 
 export const PIECES: Record<PieceKind, PieceSpec> = {
   bale: { cost: 1, hint: "the everyday wall", hp: 60, label: "Bale", size: 2 },
-  barn: { cost: 12, hint: "blocks a whole lane", hp: 260, label: "Barn", size: 4 },
+  barn: { cost: 12, hint: "blocks a whole lane", hp: 480, label: "Barn", size: 4 },
   chime: { cost: 15, hint: "mends forts, quickens sheep", hp: 80, label: "Chime", size: 2 },
   clover: { cost: 12, hint: "grows acorns", hp: 40, label: "Clover", size: 2 },
-  cobble: { cost: 9, hint: "slow to bite through", hp: 260, label: "Cobble", size: 2 },
+  cobble: { cost: 8, hint: "slow to bite through", hp: 460, label: "Cobble", size: 2 },
   hollow: { cost: 4, hint: "a bale only sheep walk through", hp: 60, label: "Hollow", size: 2 },
   honey: { cost: 14, hint: "slings honey, slows wolves", hp: 90, label: "Honey", size: 2 },
   lantern: { cost: 7, hint: "sees far, spots cloaks", hp: 50, label: "Lantern", size: 1 },
   post: { cost: 1, hint: "plugs a one-tile gap", hp: 30, label: "Post", size: 1 },
-  timber: { cost: 4, hint: "a stronger bale", hp: 140, label: "Timber", size: 2 },
+  timber: { cost: 3, hint: "a stronger bale", hp: 210, label: "Timber", size: 2 },
 };
 
 export const BUILD_MENU: PieceKind[] = [
@@ -135,5 +135,5 @@ export const WARE_SPECS: Record<Ware, WareSpec> = {
   gallop: { cost: 12, hint: "a burst of speed", label: "Gallop", max: 0 },
   paws: { cost: 18, hint: "run faster", label: "Paws", max: 4 },
   pup: { cost: 34, hint: "a pup hunts beside you", label: "Pup", max: 0 },
-  stone: { cost: 8, hint: "watches this spot", label: "Watchstone", max: 0 },
+  stone: { cost: 8, hint: "watches this spot", label: "Watch", max: 0 },
 };

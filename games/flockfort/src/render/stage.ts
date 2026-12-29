@@ -96,13 +96,13 @@ export class Stage {
     this.look.set(x, 0, y);
     const { height, width } = this;
     const tall = this.camera.aspect < 1;
-    const d = tall ? 52 : 27;
+    const d = tall ? 52 : 28.5;
     this.camera.position.set(x + Math.sin(angle) * d, d * 0.62, y + Math.cos(angle) * d);
     this.camera.lookAt(x, 1.2, y);
     this.camera.setViewOffset(
       width,
       height,
-      tall ? 0 : width * -0.19,
+      tall ? 0 : width * -0.205,
       tall ? height * 0.23 : 0,
       width,
       height,

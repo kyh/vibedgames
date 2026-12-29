@@ -3,9 +3,10 @@ import type { PieceKind } from "../shared/constants.ts";
 import { TILE, at } from "./map.ts";
 import { World, newUnit } from "./world.ts";
 
-export const STAGE = { x: 47, y: 31 };
+export const STAGE = { x: 49, y: 45 };
 
 const CLEAR = 11;
+const LAWN = 30;
 
 const SET: [PieceKind, number, number][] = [
   ["bale", -5, 1],
@@ -44,7 +45,10 @@ export class Vignette {
   constructor() {
     this.world = new World(11, -1e6);
     const { field, units } = this.world;
-    const far = (x: number, y: number) => Math.hypot(x - STAGE.x, y - STAGE.y - 2) > CLEAR;
+
+    const far = (x: number, y: number) =>
+      Math.hypot(x - STAGE.x, y - STAGE.y - 2) > CLEAR &&
+      (x > STAGE.x || x < STAGE.x - LAWN || Math.abs(y - STAGE.y - 1) > CLEAR - 2);
 
     for (let i = 0; i < field.tiles.length; i += 1) {
       if (!far(i % GRID, Math.floor(i / GRID)) && field.tiles[i] !== TILE.fence) {

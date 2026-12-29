@@ -4,6 +4,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { isPup } from "../sim/world.ts";
 import type { Unit } from "../sim/world.ts";
 import type { Pose } from "../net/wire.ts";
+import { BITE_WINDUP } from "../shared/constants.ts";
 import { veil } from "./mist.ts";
 import { isMesh } from "./models.ts";
 import type { Models } from "./models.ts";
@@ -13,9 +14,9 @@ import { puff } from "./toys.ts";
 
 const HEIGHT = { pup: 1.9, sheep: 2.1, wolf: 3.15 };
 const RING = { sheep: 0.72, wolf: 1.15 };
-const REAR = 0.18;
-const SNAP = 0.1;
-const LUNGE = 0.52;
+const SNAP = 0.09;
+const REAR = BITE_WINDUP - SNAP;
+const LUNGE = 0.56;
 const FOE = "#ff3b30";
 
 const biteOf = (since: number) => {
@@ -63,28 +64,25 @@ const wolfTail = () =>
     part(ball(0.25), "#ffe9d2", { at: [0, 0.68, -0.94] }),
   ]);
 
-const jaw = (up: boolean) => {
+const MUZZLE = 0.2;
+const TEETH = [-0.3, -0.1, 0.1, 0.3];
+
+const maw = () => {
   const parts = [
-    part(new THREE.TorusGeometry(0.76, 0.15, 8, 22, 2.5), "#f0708c", {
-      scale: [1, 0.8, 1],
-      turn: [Math.PI / 2, 0, Math.PI / 2 - 1.25],
-    }),
+    part(ball(0.5), "#3a1430", { at: [0, 0, 0], scale: [1, 0.9, 0.62] }),
+    part(ball(0.3), "#f0708c", { at: [0, -0.2, 0.2], scale: [1, 0.5, 0.7] }),
+    part(ball(0.52), "#8a5cb8", { at: [0, -0.5, -0.02], scale: [1.02, 0.42, 0.72] }),
   ];
 
-  for (let i = -2; i <= 2; i += 1) {
-    const a = i * 0.44;
+  for (const x of TEETH) {
     parts.push(
-      part(cone(0.18, 0.46, 8), "#fffaf0", {
-        at: [Math.sin(a) * 0.76, up ? -0.24 : 0.24, Math.cos(a) * 0.76],
-        turn: [up ? Math.PI : 0, 0, 0],
-      }),
+      part(cone(0.1, 0.28, 8), "#fffaf0", { at: [x, 0.3, 0.26], turn: [Math.PI, 0, 0] }),
+      part(cone(0.09, 0.22, 8), "#fffaf0", { at: [x, -0.3, 0.28] }),
     );
   }
 
   return weld(parts);
 };
-
-const jawPaint = new THREE.MeshStandardMaterial({ roughness: 0.5, vertexColors: true });
 
 const extrasPaint = veil(painted(0.85));
 
@@ -155,7 +153,9 @@ export class Actor {
   private readonly ring = shadeRing();
   private readonly tag: THREE.Sprite;
   private readonly mixer: THREE.AnimationMixer | null = null;
-  private readonly jaws: [THREE.Mesh, THREE.Mesh] | null = null;
+  private readonly mouth = new THREE.Group();
+  private head: THREE.Object3D | null = null;
+  private gape = new THREE.Vector3(1, 1, 1);
   private faint = false;
   private readonly clips = new Map<string, THREE.AnimationAction>();
   private readonly skins: THREE.Material[] = [];
@@ -199,7 +199,7 @@ export class Actor {
       this.body.add(figure);
 
       if (wolf) {
-        Actor.dress(this.body, figure, this.tall);
+        this.dress(figure);
       }
 
       this.mixer = new THREE.AnimationMixer(figure);
@@ -212,19 +212,6 @@ export class Actor {
       mesh.scale.setScalar(this.tall / 2);
       mesh.castShadow = true;
       this.body.add(mesh);
-    }
-
-    if (wolf) {
-      const top = new THREE.Mesh(jaw(true), jawPaint);
-      const low = new THREE.Mesh(jaw(false), jawPaint);
-      this.jaws = [top, low];
-
-      for (const row of this.jaws) {
-        row.position.z = this.tall * 0.26;
-        row.scale.setScalar(this.tall / 3);
-        row.visible = false;
-        this.body.add(row);
-      }
     }
 
     this.ball = new THREE.Mesh(puffWool, puffPaint);
@@ -247,6 +234,7 @@ export class Actor {
       this.skins.push(flat);
     }
 
+    this.ring.renderOrder = own ? 4 : 3;
     this.ring.scale.setScalar(isPup(unit) ? 0.85 : RING[unit.team]);
     this.tag = new THREE.Sprite(
       new THREE.SpriteMaterial({
@@ -257,15 +245,25 @@ export class Actor {
       }),
     );
     this.tag.scale.set(3.2, 0.8, 1);
-    this.tag.renderOrder = 8;
+    this.tag.renderOrder = own ? 9 : 8;
     this.tag.visible = !isPup(unit);
     this.root.add(this.body, this.ball, this.ring, this.tag);
   }
 
-  private static dress(body: THREE.Group, figure: THREE.Object3D, tall: number) {
+  private dress(figure: THREE.Object3D) {
+    const { body, mouth, tall } = this;
     body.updateWorldMatrix(true, true);
     const head = figure.getObjectByName("Head");
     const hips = figure.getObjectByName("Hips");
+    this.head = head ?? null;
+    mouth.add(new THREE.Mesh(maw(), extrasPaint));
+    mouth.position.set(0, 0.6 * tall, MUZZLE * tall);
+    mouth.scale.setScalar(tall / 3.15);
+    body.add(mouth);
+    mouth.updateWorldMatrix(true, false);
+    head?.attach(mouth);
+    this.gape = mouth.scale.clone();
+    mouth.visible = false;
 
     for (const [piece, bone, y, z] of [
       [wolfEars(), head, 0.95, -0.02],
@@ -349,7 +347,6 @@ export class Actor {
     );
     this.body.rotation.set(bite * 0.42 + (hop > 0 ? 0.25 : 0), this.yaw, 0, "YXZ");
     this.body.scale.set(1 - bite * 0.07, 1 + hop * 0.08 - bite * 0.1, 1 + bite * 0.16);
-    this.chew(now - this.lungeAt);
     this.ring.visible = !faint;
 
     this.tag.position.y = this.tall + 0.6 + hop * 1.9;
@@ -366,23 +363,23 @@ export class Actor {
 
     this.fade(faint, now);
     this.mixer?.update(dt);
+    this.chew(now - this.lungeAt);
   }
 
   private chew(since: number) {
-    if (!this.jaws) {
+    if (this.team !== "wolf") {
       return;
     }
 
-    const on = since > 0.03 && since < 0.42;
-    const open = since < REAR ? Math.min(1, since / 0.12) : Math.max(0, 1 - (since - REAR) / 0.07);
-    const [top, low] = this.jaws;
-    const middle = this.tall * 0.5;
-    top.visible = on;
-    low.visible = on;
-    top.position.y = middle + (0.12 + open * 0.62) * (this.tall / 3);
-    low.position.y = middle - (0.12 + open * 0.5) * (this.tall / 3);
-    top.rotation.x = -open * 0.35;
-    low.rotation.x = open * 0.35;
+    const shut = Math.max(0, 1 - (since - REAR) / SNAP);
+    const open = since < REAR ? Math.min(1, since / (REAR * 0.6)) : shut;
+    const on = since > 0 && since < LUNGE && open > 0.02;
+    this.mouth.visible = on;
+
+    if (on) {
+      this.mouth.scale.set(this.gape.x, this.gape.y * (0.15 + open), this.gape.z);
+      this.head?.rotateX(-open * 0.45);
+    }
   }
 
   private fade(faint: boolean, now: number) {

@@ -156,6 +156,7 @@ export const newUnit = (id: string, name: string, team: Team, skin: number, bot:
   }) satisfies Unit;
 
 const STEP = 0.2;
+const DEN_ROOM = 4;
 const BOULDER_FALL = 0.9;
 const BOULDER_RADIUS = 3.2;
 const BOULDER_DAMAGE = 170;
@@ -376,7 +377,7 @@ export class World {
   walk(unit: Unit, dx: number, dy: number, dt: number, now: number) {
     const len = Math.hypot(dx, dy);
 
-    if (len < 0.01 || now < this.go || (unit.team === "wolf" && now < this.huntAt)) {
+    if (len < 0.01 || now < this.go) {
       return;
     }
 
@@ -390,7 +391,14 @@ export class World {
       return;
     }
 
+    const { x, y } = unit;
     this.move(unit, dx * step, dy * step);
+    const penned = unit.team === "wolf" && now < this.huntAt;
+
+    if (penned && Math.hypot(unit.x - this.den.x, unit.y - this.den.y) > DEN_ROOM) {
+      unit.x = x;
+      unit.y = y;
+    }
   }
 
   /** The furthest free spot a leap can land on, or null when boxed in. */
@@ -541,7 +549,7 @@ export class World {
     return piece;
   }
 
-  /** Step a body out of a wall it stands in, forwards first. */
+  /** Step a body out of a wall it stands in: the shortest way, and backwards when it is a toss-up. */
   unstick(unit: Unit) {
     if (unit.puff || this.fits(unit, unit.x, unit.y)) {
       return false;
@@ -554,7 +562,7 @@ export class World {
         const a = unit.face + (i / 16) * Math.PI * 2;
         const x = unit.x + Math.cos(a) * r;
         const y = unit.y + Math.sin(a) * r;
-        const score = r + (1 - Math.cos(a - unit.face)) * 2.4;
+        const score = r + (1 + Math.cos(a - unit.face)) * 0.6;
 
         if ((best === null || score < best.score) && this.fits(unit, x, y)) {
           best = { score, x, y };
@@ -836,8 +844,9 @@ export class World {
     this.events.push({ by: hunter.id, id: sheep.id, type: "catch", x: sheep.x, y: sheep.y });
     sheep.puff = true;
     sheep.life += 1;
-    sheep.x = MID + Math.cos(sheep.life * 2.4) * 2;
-    sheep.y = MID + Math.sin(sheep.life * 2.4) * 2;
+    const spot = this.penSpot(sheep);
+    sheep.x = spot.x;
+    sheep.y = spot.y;
     sheep.air = 0;
     World.moor(sheep);
 
@@ -846,6 +855,25 @@ export class World {
         p.hp = Math.min(p.hp, Math.ceil(PIECES[p.kind].hp / 3));
       }
     }
+  }
+
+  private penSpot(sheep: Unit) {
+    const puffs = [...this.units.values()].filter((u) => u.puff && u.id !== sheep.id);
+    let best = { room: -1, x: MID, y: MID };
+
+    for (let i = 0; i < 7; i += 1) {
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
+      const r = i === 6 ? 0 : 2.5;
+      const x = MID + Math.cos(a) * r;
+      const y = MID + Math.sin(a) * r;
+      const room = Math.min(9, ...puffs.map((p) => Math.hypot(p.x - x, p.y - y)));
+
+      if (room > best.room + 0.01) {
+        best = { room, x, y };
+      }
+    }
+
+    return best;
   }
 
   private rescues(now: number) {

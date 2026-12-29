@@ -22,6 +22,8 @@ interface Mind {
   build: { kind: PieceKind; x: number; y: number }[];
   hop: { x0: number; y0: number; x1: number; y1: number; at: number } | null;
   brave: boolean;
+  bought: number;
+  still: number;
 }
 
 const STEPS = [
@@ -31,7 +33,18 @@ const STEPS = [
   [0, -1],
 ] as const;
 
-const SAVINGS: Ware[] = ["fangs", "paws", "frenzy", "fangs", "pup", "boulder", "gallop"];
+const SAVINGS: Ware[] = [
+  "fangs",
+  "paws",
+  "frenzy",
+  "boulder",
+  "fangs",
+  "stone",
+  "pup",
+  "frenzy",
+  "cloak",
+  "gallop",
+];
 
 /** Cheapest walk between two points for a body; wolves may plan through fort pieces at a price. */
 export const findPath = (world: World, unit: Unit, tx: number, ty: number, through: number) => {
@@ -156,6 +169,7 @@ export class Bots {
       const r = 13 + this.rng() * 11;
       mind = {
         brave: this.rng() < 0.6,
+        bought: 0,
         build: [],
         goal: null,
         home: { x: MID + Math.cos(a) * r, y: MID + Math.sin(a) * r },
@@ -163,6 +177,7 @@ export class Bots {
         leapAt: 0,
         path: [],
         prey: null,
+        still: 0,
         thinkAt: 0,
       };
       this.minds.set(unit.id, mind);
@@ -183,7 +198,7 @@ export class Bots {
         Bots.glide(world, unit, mind, now);
       } else if (unit.puff) {
         const t = now * 0.5 + unit.skin;
-        world.walk(unit, Math.cos(t), Math.sin(t * 1.3), dt, now);
+        world.walk(unit, Math.cos(t) * 0.22, Math.sin(t * 1.3) * 0.22, dt, now);
       } else if (unit.team === "wolf") {
         this.wolf(world, unit, mind, now, dt);
       } else {
@@ -240,7 +255,15 @@ export class Bots {
     }
 
     if (next) {
+      const { x, y } = unit;
       world.walk(unit, next.x - unit.x, next.y - unit.y, dt, now);
+      mind.still = Math.hypot(unit.x - x, unit.y - y) < dt ? mind.still + dt : 0;
+
+      if (unit.team === "sheep" && mind.still > 0.5) {
+        mind.still = 0;
+        mind.path = [];
+        mind.build = [];
+      }
     }
 
     return next ?? null;
@@ -331,9 +354,12 @@ export class Bots {
       world.skill(unit, now);
     }
 
-    const ware = SAVINGS[(unit.fangs + unit.paws + unit.frenzy) % SAVINGS.length] ?? "fangs";
+    const ware = SAVINGS[mind.bought % SAVINGS.length] ?? "fangs";
 
-    if (unit.gold > World.priceOf(unit, ware) + 4) {
+    if (World.priceOf(unit, ware) === Infinity) {
+      mind.bought += 1;
+    } else if (unit.gold > World.priceOf(unit, ware) + 4) {
+      mind.bought += 1;
       const near = mind.prey ?? { x: unit.x, y: unit.y };
       world.buy(unit, ware, near.x, near.y, now);
     } else if (mind.prey && unit.gold > 60) {
@@ -422,7 +448,7 @@ export class Bots {
       this.planFort(world, unit, mind);
     }
 
-    if (unit.gold > 30 && this.rng() < 0.4) {
+    if (unit.gold > 14 && this.rng() < 0.6) {
       world.improve(unit);
     }
 

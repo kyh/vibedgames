@@ -62,6 +62,25 @@ const wordCanvas = (text: string, color: string) => {
   return texture;
 };
 
+const dentTexture = () => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const g = canvas.getContext("2d");
+
+  if (g) {
+    const soft = g.createRadialGradient(64, 64, 6, 64, 64, 63);
+    soft.addColorStop(0, "rgba(74, 52, 40, 0.95)");
+    soft.addColorStop(0.55, "rgba(98, 72, 52, 0.8)");
+    soft.addColorStop(0.8, "rgba(150, 118, 78, 0.45)");
+    soft.addColorStop(1, "rgba(150, 118, 78, 0)");
+    g.fillStyle = soft;
+    g.fillRect(0, 0, 128, 128);
+  }
+
+  return new THREE.CanvasTexture(canvas);
+};
+
 const DOME_VERT = `
 varying vec3 vNormalAt;
 varying vec3 vToEye;
@@ -128,14 +147,17 @@ export class Fx {
   private nextRing = 0;
 
   constructor() {
+    const dent = dentTexture();
+    dent.colorSpace = THREE.SRGBColorSpace;
+
     for (let i = 0; i < 6; i += 1) {
       const mat = new THREE.MeshBasicMaterial({
-        color: "#5b4636",
         depthWrite: false,
+        map: dent,
         transparent: true,
       });
 
-      const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 9), mat);
+      const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 40), mat);
       mesh.rotation.x = -Math.PI / 2;
       mesh.visible = false;
       this.scars.push({ born: -99, mat, mesh });
@@ -349,7 +371,7 @@ export class Fx {
     for (const scar of this.scars) {
       const age = (now - scar.born) / 7;
       scar.mesh.visible = age >= 0 && age < 1;
-      scar.mat.opacity = 0.42 * Math.min(1, (1 - age) * 2.5);
+      scar.mat.opacity = 0.8 * Math.min(1, (1 - age) * 2.5);
     }
 
     this.updateDomes(now);

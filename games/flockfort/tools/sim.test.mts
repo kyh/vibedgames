@@ -43,6 +43,24 @@ const yard = () => {
 
 const kinds = (world: World) => world.drain().map((e) => e.type);
 
+const runEast = (builds: boolean) => {
+  const { sheep, world } = yard();
+  Object.assign(sheep, { face: 0, gold: 500, x: 10.5, y: 45.5 });
+
+  for (let now = 5; now < 7; now += 1 / 60) {
+    world.walk(sheep, 1, 0, 1 / 60, now);
+    world.unstick(sheep);
+
+    if (builds) {
+      const spot = World.corner("bale", sheep.x, sheep.y);
+      world.build(sheep, "bale", spot.x, spot.y, now);
+      world.unstick(sheep);
+    }
+  }
+
+  return sheep.x - 10.5;
+};
+
 const hideInGrove = (seed: number) => {
   const world = new World(seed, 0);
   seatRound(world, [{ hunts: 9, id: "me", name: "Me", skin: 0 }], 1);
@@ -123,12 +141,12 @@ describe("building", () => {
     assert.equal(world.refusal(sheep, "post", 40, 12, 2), "too far");
   });
 
-  it("nudges the builder out of a piece on their own spot, the way they face", () => {
+  it("nudges the builder out of a piece on their own spot by the shortest way", () => {
     const { sheep, world } = yard();
     sheep.face = 0;
     world.build(sheep, "bale", 12, 12, 1);
     assert.ok(world.unstick(sheep));
-    assert.ok(sheep.x > 14);
+    assert.ok(Math.hypot(sheep.x - 12.5, sheep.y - 12.5) < 1.6);
     assert.ok(world.fits(sheep, sheep.x, sheep.y));
   });
 });
@@ -206,6 +224,10 @@ describe("sight", () => {
 });
 
 describe("walls and trees", () => {
+  it("never lets a sheep outrun its own legs by building under itself", () => {
+    assert.ok(runEast(true) <= runEast(false) + 0.01);
+  });
+
   it("makes a wall take the bite meant for the sheep behind it", () => {
     const { sheep, wolf, world } = yard();
     const post = world.build(sheep, "post", 13, 12, 1);

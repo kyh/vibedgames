@@ -234,8 +234,8 @@ input {
 .card {
   position: relative;
   width: 62px;
-  height: 70px;
-  padding: 2px 4px 18px;
+  height: 74px;
+  padding: 3px 5px 19px;
   border: 0;
   border-radius: 14px;
   background: var(--cream);
@@ -265,23 +265,31 @@ input {
 .card:active {
   transform: translateY(3px);
 }
-.cost {
+.cost,
+.price {
+  position: absolute;
+  right: -4px;
+  top: -9px;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  font-size: 14px;
+  line-height: 21px;
+  text-align: center;
+  color: var(--cream);
+  background: var(--ink);
+}
+.card.poor .cost {
+  background: var(--red-deep);
+}
+.card-name {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
-  font-size: 15px;
-  line-height: 20px;
+  bottom: 3px;
+  font-size: 13px;
+  line-height: 15px;
   text-align: center;
-}
-.card.poor .cost {
-  color: var(--red-deep);
-}
-.level {
-  position: absolute;
-  right: 5px;
-  top: 1px;
-  font-size: 14px;
 }
 .key {
   position: absolute;
@@ -348,6 +356,7 @@ input {
 .banner {
   top: 22%;
   left: 50%;
+  width: max-content;
   max-width: 92vw;
   padding: 4px 28px;
   border-radius: 20px;
@@ -383,10 +392,21 @@ input {
   visibility: hidden;
 }
 .results {
+  --sky: #a9e2dc;
+  --hill: #7cc571;
+  --hill-deep: #5fae74;
   inset: 0;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 50% 42%, rgba(67, 41, 79, 0.62), rgba(67, 41, 79, 0.94));
+  background:
+    radial-gradient(ellipse 85vw 44vh at 50% 100%, var(--hill) 99.5%, transparent),
+    radial-gradient(ellipse 70vw 46vh at 4% 100%, var(--hill-deep) 99.5%, transparent),
+    radial-gradient(ellipse 70vw 50vh at 98% 100%, var(--hill-deep) 99.5%, transparent), var(--sky);
+}
+.results:has(.lost) {
+  --sky: #51507f;
+  --hill: #55719a;
+  --hill-deep: #456089;
 }
 .ending {
   width: 100%;
@@ -410,9 +430,10 @@ input {
   animation: rise 0.45s cubic-bezier(0.2, 1.7, 0.4, 1);
 }
 .ending.lost .ending-title {
-  color: #c9b3dc;
+  color: #d9c8ea;
 }
 .ending-why {
+  color: var(--ink);
   margin: 10px 0 0;
   font-size: clamp(17px, 2.2vw, 24px);
 }
@@ -436,8 +457,42 @@ input {
   width: 100%;
   filter: drop-shadow(0 6px 0 rgba(67, 41, 79, 0.5));
 }
-.member figcaption {
+.member figcaption,
+.mine-shot figcaption {
+  display: inline-block;
+  padding: 0 10px;
+  border-radius: 10px;
   font-size: 16px;
+  color: var(--cream);
+  background: var(--ink);
+}
+.member.you figcaption {
+  font-size: 20px;
+  color: var(--ink);
+  background: var(--cream);
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.ending.lost :is(.ending-why, .results-next) {
+  color: var(--cream);
+}
+.mine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: 92vw;
+  margin: 14px auto 0;
+  padding: 6px 26px 6px 18px;
+  color: var(--ink);
+}
+.mine-shot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.mine-shot .member-shot {
+  width: 74px;
 }
 .award {
   display: inline-block;
@@ -448,10 +503,14 @@ input {
   color: var(--ink);
   background: var(--gold);
 }
-.mine-did,
+.mine-did {
+  margin: 0;
+  font-size: 18px;
+}
 .results-next {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   font-size: 17px;
+  color: var(--ink);
 }
 @keyframes rise {
   from {
@@ -460,10 +519,17 @@ input {
   }
 }
 
+/* One message slot: the lesson waits while a shout is up. */
+.banner.on ~ .coach.patch {
+  visibility: hidden;
+  transition: none;
+}
 .coach {
   top: calc(104px + var(--safe-t));
   left: 50%;
+  width: max-content;
   max-width: min(480px, 88vw);
+  transition: visibility 0s 0.25s;
   padding: 9px 24px;
   font-size: 18px;
   line-height: 1.25;
@@ -657,9 +723,11 @@ button:focus-visible {
   background: #fff8e4;
 }
 
-body.touch .key,
-body.touch .clock-note {
+body.touch .key {
   display: none;
+}
+body.touch .clock-note {
+  font-size: 13px;
 }
 body.touch .map {
   bottom: auto;
@@ -701,8 +769,11 @@ body.touch .purse {
 
 @media (max-width: 980px) {
   .card {
-    width: 50px;
-    height: 58px;
+    width: 54px;
+    height: 62px;
+  }
+  .card-name {
+    font-size: 12px;
   }
   .map {
     width: 128px;
@@ -719,12 +790,12 @@ body.touch .purse {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     width: 100%;
-    gap: 9px 7px;
+    gap: 18px 7px;
   }
   .card {
     width: auto;
-    height: 50px;
-    padding: 1px 2px 17px;
+    height: 56px;
+    padding: 2px 2px 18px;
     border-radius: 10px;
     box-shadow:
       0 0 0 2px var(--ink),
@@ -732,11 +803,16 @@ body.touch .purse {
   }
   .cost {
     font-size: 13px;
-    line-height: 18px;
+    line-height: 19px;
+  }
+  .banner {
+    top: calc(188px + var(--safe-t));
+    font-size: 22px;
+    padding: 4px 18px;
   }
   .skills,
   body.touch .skills {
-    bottom: calc(158px + var(--safe-b));
+    bottom: calc(182px + var(--safe-b));
     display: grid;
     grid-template-columns: auto auto;
     gap: 16px 12px;
@@ -774,6 +850,10 @@ body.touch .purse {
   .member.star {
     width: 29vw;
   }
+  .member:not(.you) figcaption {
+    padding: 0 5px;
+    font-size: 11px;
+  }
   .few .member {
     width: 27vw;
   }
@@ -798,9 +878,23 @@ body.touch .purse {
   .how {
     display: none;
   }
+  body.touch .bottom {
+    right: calc(150px + var(--safe-r));
+    left: auto;
+    transform: none;
+  }
   .card {
-    width: 44px;
+    width: 46px;
     height: 50px;
+    padding: 2px 3px 16px;
+    border-radius: 10px;
+    box-shadow:
+      0 0 0 2px var(--ink),
+      0 4px 0 2px var(--ink);
+  }
+  .card-name {
+    bottom: 1px;
+    font-size: 11px;
   }
   .member.star {
     width: 130px;
@@ -811,9 +905,66 @@ body.touch .purse {
   .ending-title {
     font-size: 44px;
   }
+  .top {
+    flex-direction: row;
+    gap: 14px;
+  }
+  .top .pip {
+    width: 28px;
+    height: 28px;
+  }
+  .clock-time {
+    font-size: 24px;
+  }
+  .banner {
+    top: calc(62px + var(--safe-t));
+    font-size: 22px;
+  }
   .coach {
-    top: calc(92px + var(--safe-t));
-    font-size: 15px;
+    top: calc(62px + var(--safe-t));
+    padding: 4px 18px;
+    font-size: 14px;
+  }
+  .coach.patch::after {
+    display: none;
+  }
+  .mine {
+    margin-top: 6px;
+  }
+  .ending {
+    padding-top: 4px;
+  }
+  .ending-why {
+    margin-top: 2px;
+  }
+  .award {
+    margin-top: 5px;
+  }
+  .results-next {
+    position: absolute;
+    top: 8px;
+    right: calc(16px + var(--safe-r));
+  }
+  .wait {
+    bottom: calc(12px + var(--safe-b));
+    padding: 5px 20px 5px 12px;
+  }
+  .wait.patch::after {
+    display: none;
+  }
+  .wait-arrow {
+    width: 34px;
+    height: 34px;
+    font-size: 18px;
+  }
+  .wait-words strong {
+    font-size: 17px;
+  }
+  .wait-text {
+    font-size: 14px;
+  }
+  .mine-shot .member-shot {
+    width: 44px;
   }
   body.touch .skills {
     display: grid;
@@ -836,13 +987,27 @@ body.touch .purse {
   }
 }
 
-@media (max-width: 760px) and (max-height: 480px) {
+@media (max-width: 700px) and (max-height: 480px) {
   .cards {
-    display: grid;
-    grid-template-columns: repeat(5, 44px);
-    gap: 8px 6px;
+    display: flex;
+    width: auto;
+    gap: 4px;
   }
   .card {
-    height: 44px;
+    width: 41px;
+  }
+  .card-name {
+    font-size: 10px;
+  }
+  body.touch .top {
+    top: calc(12px + var(--safe-t));
+    left: calc(118px + var(--safe-l));
+    transform: none;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .banner,
+  .coach {
+    top: calc(92px + var(--safe-t));
   }
 }

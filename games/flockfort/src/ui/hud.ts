@@ -37,13 +37,14 @@ export interface HudFrame {
   priceOf: (slot: number) => number;
   leapReady: number;
   skillReady: number;
-  canImprove: boolean;
+  improveCost: number;
 }
 
 interface Slot {
   root: HTMLButtonElement;
   cost: HTMLElement;
-  level: HTMLElement;
+  name: HTMLElement;
+  label: string;
 }
 
 const clock = (s: number) => {
@@ -84,10 +85,18 @@ const scoreOf = (u: Unit) => (u.team === "sheep" ? u.saves * 2 : u.catches * 2 +
 
 const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 
-const deedsOf = (u: Unit) =>
-  u.team === "sheep"
-    ? `freed ${many(u.saves, "friend", "friends")}`
-    : `caught ${u.catches} sheep and broke ${many(u.smashed, "wall", "walls")}`;
+const deedsOf = (u: Unit) => {
+  if (u.team === "sheep") {
+    return u.saves > 0 ? `freed ${many(u.saves, "friend", "friends")}` : "";
+  }
+
+  const deeds = [
+    u.catches > 0 ? `caught ${u.catches} sheep` : "",
+    u.smashed > 0 ? `broke ${many(u.smashed, "wall", "walls")}` : "",
+  ];
+
+  return deeds.filter((d) => d !== "").join(" and ");
+};
 
 const headlineOf = (win: Team | null, me: Unit | null) => {
   if (me) {
@@ -114,7 +123,7 @@ export class Hud {
   private readonly skills = el("div", "skills");
   private readonly skillButtons = new Map<
     Command,
-    { root: HTMLButtonElement; shade: HTMLElement }
+    { price: HTMLElement; root: HTMLButtonElement; shade: HTMLElement }
   >();
   private readonly banner = el("div", "banner");
   private readonly feed = el("div", "feed");
@@ -257,8 +266,8 @@ export class Hud {
       }
 
       const cost = el("span", "cost");
-      const level = el("span", "level");
-      root.append(el("span", "key", String(i + 1)), cost, level);
+      const name = el("span", "card-name", spec.label);
+      root.append(el("span", "key", String(i + 1)), name, cost);
       root.addEventListener("click", () => {
         this.handlers.onPick(i);
       });
@@ -269,7 +278,7 @@ export class Hud {
         this.say("");
       });
       this.cards.append(root);
-      this.slots.push({ cost, level, root });
+      this.slots.push({ cost, label: spec.label, name, root });
     }
 
     for (const s of SKILLS) {
@@ -283,9 +292,12 @@ export class Hud {
       root.type = "button";
       root.setAttribute("aria-label", face[1]);
       const shade = el("span", "shade");
+      const price = el("span", "price");
+      price.hidden = true;
       root.append(
         icon(face[0]),
         shade,
+        price,
         el("span", "skill-name", face[1]),
         el("span", "key", s.key),
       );
@@ -293,7 +305,7 @@ export class Hud {
         this.handlers.onCommand(s.id);
       });
       this.skills.append(root);
-      this.skillButtons.set(s.id, { root, shade });
+      this.skillButtons.set(s.id, { price, root, shade });
     }
   }
 
@@ -302,9 +314,9 @@ export class Hud {
     this.hint.classList.toggle("on", text !== "");
   }
 
-  /** Show what a picked card is for a moment, since touch has no hover. */
-  explain(kind: PieceKind) {
-    this.say(`${PIECES[kind].label}: ${PIECES[kind].hint}`);
+  /** Say what a picked card is for a moment, since touch has no hover. */
+  explain(spec: { label: string; hint: string }) {
+    this.say(`${spec.label}: ${spec.hint}`);
     window.clearTimeout(this.hushTimer);
     this.hushTimer = window.setTimeout(() => {
       this.say("");
@@ -349,13 +361,20 @@ export class Hud {
 
       if (unit.team === "wolf") {
         const levels = [unit.fangs, unit.frenzy, unit.paws];
-        set(slot.level, i < 3 && (levels[i] ?? 0) > 0 ? `×${levels[i]}` : "");
+        set(slot.name, (levels[i] ?? 0) > 0 ? `${slot.label} ${levels[i]}` : slot.label);
       }
     }
 
     this.shade("leap", frame.leapReady);
     this.shade("skill", frame.skillReady);
-    this.skillButtons.get("improve")?.root.classList.toggle("off", !frame.canImprove);
+    const improve = this.skillButtons.get("improve");
+
+    if (improve) {
+      const none = frame.improveCost === Infinity;
+      improve.root.classList.toggle("off", frame.improveCost > gold);
+      improve.price.hidden = none;
+      set(improve.price, none ? "" : String(frame.improveCost));
+    }
   }
 
   private shade(id: Command, ready: number) {
@@ -369,7 +388,7 @@ export class Hud {
     const left = hiding ? world.huntAt - now : world.endAt - now;
     set(this.clockTime, clock(left));
     const team = this.team ?? "sheep";
-    const wait = team === "sheep" ? "until the wolves wake" : "until you're let out";
+    const wait = team === "sheep" ? "until wolves wake" : "until you're out";
     set(this.clockNote, hiding ? wait : "to the bell");
     this.clock.classList.toggle("late", !hiding && left < 30);
     const night = world.isNight(now);
@@ -522,6 +541,16 @@ export class Hud {
     this.results.hidden = false;
   }
 
+  private member(u: Unit, cls: string, mine: boolean) {
+    const spot = el("figure", mine ? `${cls} you` : cls);
+    const img = el("img", "member-shot");
+    img.src = this.studio.member(u.team, u.skin, u.puff);
+    img.alt = "";
+    spot.append(img, el("figcaption", "", mine ? "You" : u.name));
+
+    return spot;
+  }
+
   private scene(world: World, me: Unit | null) {
     const won = me === null || me.team === world.win;
     const card = el("div", won ? "ending won" : "ending lost");
@@ -533,13 +562,9 @@ export class Hud {
     const stand = el("div", line.length > 3 ? "stand" : "stand few");
 
     for (const [i, u] of line.entries()) {
-      const spot = el("figure", i === 0 ? "member star" : "member");
+      const spot = this.member(u, i === 0 ? "member star" : "member", u.id === me?.id);
       spot.style.order = String(i % 2 === 0 ? 10 + i : 10 - i);
       spot.style.setProperty("--i", String(i));
-      const img = el("img", "member-shot");
-      img.src = this.studio.member(u.team, u.skin, u.puff);
-      img.alt = "";
-      spot.append(img, el("figcaption", "", u.id === me?.id ? "You" : u.name));
       stand.append(spot);
     }
 
@@ -559,8 +584,14 @@ export class Hud {
       card.append(el("p", "award", `${name} ${deedsOf(star)}: best of the round`));
     }
 
-    if (me && me.id !== star?.id) {
-      card.append(el("p", "mine-did", `You ${deedsOf(me)}`));
+    if (me && me.team !== world.win) {
+      const mine = el("div", "mine patch");
+      const did = deedsOf(me);
+      mine.append(
+        this.member(me, "mine-shot", true),
+        el("p", "mine-did", did === "" ? "You'll get them next round" : `You ${did}`),
+      );
+      card.append(mine);
     }
 
     card.append(el("p", "results-next"));

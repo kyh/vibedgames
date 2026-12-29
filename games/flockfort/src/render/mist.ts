@@ -137,10 +137,16 @@ export class Mist {
     this.nextAt = 0;
   }
 
-  update(world: World, team: Team | null, now: number, dt: number) {
+  update(
+    world: World,
+    team: Team | null,
+    now: number,
+    dt: number,
+    extra: { x: number; y: number } | null,
+  ) {
     if (now >= this.nextAt || this.nextAt > now + 1) {
       this.nextAt = now + 0.1;
-      this.cast(world, team, now);
+      this.cast(world, team, now, extra);
     }
 
     const k = Math.min(1, dt * 7);
@@ -178,7 +184,12 @@ export class Mist {
     return (this.seen[at(Math.floor(x), Math.floor(y))] ?? 0) > 0;
   }
 
-  private cast(world: World, team: Team | null, now: number) {
+  private cast(
+    world: World,
+    team: Team | null,
+    now: number,
+    extra: { x: number; y: number } | null,
+  ) {
     if (team === null) {
       this.seen.fill(1);
 
@@ -191,7 +202,13 @@ export class Mist {
       this.seen.fill(1, at(PEN.x0, row), at(PEN.x1, row));
     }
 
-    for (const eye of eyesOf(world, team, now)) {
+    const eyes = eyesOf(world, team, now);
+
+    if (extra) {
+      eyes.push({ keen: true, r: 8, x: extra.x, y: extra.y });
+    }
+
+    for (const eye of eyes) {
       for (let i = 0; i < RAYS; i += 1) {
         this.ray(world, eye, (i / RAYS) * Math.PI * 2);
       }

@@ -64,7 +64,10 @@ const savedName = () => {
     return name;
   }
 
-  return FIRST[Math.floor(Math.random() * FIRST.length)] ?? "Woolly";
+  const given = FIRST[Math.floor(Math.random() * FIRST.length)] ?? "Woolly";
+  store(NAME_KEY, given);
+
+  return given;
 };
 
 const container = document.querySelector("#game");
