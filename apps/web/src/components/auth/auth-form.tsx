@@ -18,7 +18,6 @@ import { codeErrorMessage, SIGN_IN_CODE_LENGTH } from "#/auth/sign-in-code.ts";
 
 import { GoogleIcon } from "#/components/ui/brand-icons.tsx";
 
-import { AuthMark } from "./auth-mark.tsx";
 import { ClaudeButton } from "./claude-button.tsx";
 import { opensOnClaude, signInFailureOf } from "./claude-sign-in.ts";
 
@@ -38,7 +37,7 @@ const CONTROL_BUTTON = `${CONTROL} text-sm`;
 
 const AuthHeader = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <header className="grid gap-2 text-center">
-    <AuthMark />
+    <img src="/app-icon.webp" alt="" width={76} height={76} className="mx-auto size-19" />
     <h1 className="mt-2 text-2xl font-semibold tracking-tight">{title}</h1>
     <p className="text-muted-foreground text-sm">{children}</p>
   </header>
