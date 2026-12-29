@@ -7,6 +7,7 @@ import { BUILD_MENU, GRID, PIECES, WARES, WARE_SPECS } from "../shared/constants
 import type { PieceKind, Ware } from "../shared/constants.ts";
 import { TILE } from "../sim/map.ts";
 import type { Stamps } from "../render/forts.ts";
+import { starOf } from "../sim/world.ts";
 import type { Team, Unit, World } from "../sim/world.ts";
 import { icon } from "./icons.ts";
 import type { IconName } from "./icons.ts";
@@ -129,8 +130,6 @@ const set = (node: HTMLElement, text: string) => {
     node.textContent = text;
   }
 };
-
-const scoreOf = (u: Unit) => (u.team === "sheep" ? u.saves * 2 : u.catches * 2 + u.smashed / 20);
 
 const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 
@@ -674,10 +673,6 @@ export class Hud {
     const won = me === null || me.team === world.win;
     const card = el("div", won ? "ending won" : "ending lost");
 
-    const line = [...world.units.values()]
-      .filter((u) => u.owner === "" && u.team === world.win)
-      .toSorted((a, b) => scoreOf(b) - scoreOf(a));
-
     const head = el("div", "ending-head");
     head.append(
       el("h2", "ending-title", headlineOf(world.win, me)),
@@ -688,9 +683,9 @@ export class Hud {
       ),
     );
     const foot = el("div", "ending-foot");
-    const [star] = line;
+    const star = starOf(world);
 
-    if (star && scoreOf(star) > 0) {
+    if (star) {
       const name = star.id === me?.id ? "You" : star.name;
       foot.append(el("p", "award", `${name} ${deedsOf(star)}: best of the round`));
     }

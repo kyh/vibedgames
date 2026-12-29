@@ -167,6 +167,17 @@ const BOULDER_DAMAGE = 170;
 const HONEY_REACH = 8;
 const CHIME_REACH = 7;
 
+const scoreOf = (u: Unit) => (u.team === "sheep" ? u.saves * 2 : u.catches * 2 + u.smashed / 20);
+
+/** Who did most for the side that won, if anyone did anything. */
+export const starOf = (world: World) => {
+  const [best] = [...world.units.values()]
+    .filter((u) => !isPup(u) && u.team === world.win && scoreOf(u) > 0)
+    .toSorted((a, b) => scoreOf(b) - scoreOf(a));
+
+  return best;
+};
+
 export const isPup = (unit: Unit) => unit.owner !== "";
 
 export const halfOf = (unit: Unit) => {

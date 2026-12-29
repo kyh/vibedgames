@@ -6,7 +6,7 @@ import type { PieceKind } from "../shared/constants.ts";
 import { TILE, MID, PEN, at } from "../sim/map.ts";
 import { STAGE } from "../sim/vignette.ts";
 import { eyesOf, sees } from "../sim/sight.ts";
-import { isPup } from "../sim/world.ts";
+import { isPup, starOf } from "../sim/world.ts";
 import type { Team, Unit, World } from "../sim/world.ts";
 import type { Hud } from "../ui/hud.ts";
 import { Actor } from "./actors.ts";
@@ -73,6 +73,7 @@ export class View {
   private built: World | null = null;
   private mine = "";
   private curtained = false;
+  private star: Actor | null = null;
   private snap = true;
   private dawn = true;
   private dayOnly: World | null = null;
@@ -160,7 +161,13 @@ export class View {
   curtain(world: World, me: Unit | null, now: number, dt: number) {
     this.prepare(world);
     this.ghosts.hide();
-    const cast = [...world.units.values()].filter((u) => !isPup(u));
+    const star = starOf(world);
+    this.star = star ? (this.actors.get(star.id) ?? null) : null;
+    const rank = (u: Unit) => (u.id === star?.id ? 1 : 0) - (u.id === me?.id ? 2 : 0);
+
+    const cast = [...world.units.values()]
+      .filter((u) => !isPup(u))
+      .toSorted((a, b) => rank(a) - rank(b));
 
     if (!this.curtained) {
       this.curtained = true;
@@ -276,6 +283,7 @@ export class View {
     };
 
     painted.uClock.value = now % 1000;
+    painted.uFocus.value.set(this.focus.x, this.focus.y, world === this.dayOnly ? 12 : 7);
     this.ground.sway(world, view, behind, now, dt);
     this.lamps(world, poses, me);
     this.forts.domes = this.fx.shields;
@@ -848,7 +856,7 @@ export class View {
     const flown = flownAt(k);
     const far = Math.hypot(pose.x - from.x, pose.y - from.y);
     const near = Math.max(0, pose.y - from.y) / Math.max(1, far);
-    const bow = Math.sin(Math.min(1, flown * 1.6) * Math.PI) * near * 1.5;
+    const bow = Math.sin(Math.min(1, flown * 1.6) * Math.PI) * near * 0.7;
     const x = from.x + (pose.x - from.x) * flown + Math.sign(pose.x - from.x || 1) * bow;
     const y = from.y + (pose.y - from.y) * flown;
 
@@ -897,7 +905,7 @@ export class View {
       });
     });
 
-    this.hud.avoid(heads.filter((h) => h.a.own || h.foe));
+    this.hud.avoid(heads.filter((h) => h.a.own || h.foe || h.y > 0.6));
 
     const tags = seen
       .filter((a) => a.tag.visible)
@@ -905,6 +913,7 @@ export class View {
 
     for (const a of tags) {
       a.tag.scale.set(size * 4, size, 1);
+      a.tag.position.y -= this.curtained ? 0.7 : 0;
       this.spot.copy(a.root.position);
       this.spot.y += a.tag.position.y;
       this.spot.applyMatrix4(camera.matrixWorldInverse);
@@ -935,6 +944,12 @@ export class View {
         (h) =>
           h.a !== a && Math.abs(h.x - tx) < 0.045 + (w / 2) * across && Math.abs(h.y - ty) < 0.075,
       );
+
+      if (this.curtained) {
+        a.quiet = a.own || a === this.star ? 0 : 1;
+        a.tag.material.opacity = 1 - a.quiet;
+        continue;
+      }
 
       a.quiet += ((under || (over && !a.own) ? 1 : 0) - a.quiet) * (1 - Math.exp(-dt * 26));
       a.tag.material.opacity = (1 - a.quiet) * (a.faded ? 0.5 : 1);

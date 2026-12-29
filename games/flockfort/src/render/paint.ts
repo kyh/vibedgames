@@ -77,6 +77,7 @@ const grain = () => {
 export const world = {
   uBlend: { value: 1 },
   uClock: { value: 0 },
+  uFocus: { value: new THREE.Vector3() },
   uGlow: { value: Array.from({ length: GLOWS }, () => new THREE.Vector3()) },
   uGrain: { value: grain() },
   uMist: { value: new THREE.Texture() },
@@ -101,6 +102,7 @@ export const ATMOSPHERE = `
   uniform float uNight;
   uniform float uBlend;
   uniform vec3 uGlow[${GLOWS}];
+  uniform vec3 uFocus;
   uniform float uKeep;
   vec3 atmosphere(vec3 tone, vec2 foot, float whole) {
     float brushed = (texture2D(uGrain, foot * 0.05).g - 0.5) * 1.5 + (texture2D(uGrain, foot * 0.13).g - 0.5) * 0.5;
@@ -121,6 +123,8 @@ export const ATMOSPHERE = `
     float under = smoothstep(0.535, 0.55, cloud) * (1.0 - smoothstep(0.1, 0.4, uKeep));
     tone *= mix(vec3(1.0), vec3(0.74, 0.86, 0.94), under * (1.0 - uNight));
     tone *= 1.0 + 0.04 * (1.0 - under) * (1.0 - uNight) * (1.0 - uKeep);
+    float afar = uFocus.z > 0.0 ? smoothstep(0.0, 9.0, distance(foot, uFocus.xy) - uFocus.z + brushed * 2.0 * (1.0 - whole)) : 0.0;
+    tone *= mix(vec3(1.0), vec3(0.78, 0.79, 0.85), afar * (1.0 - uNight) * (1.0 - smoothstep(0.2, 0.7, uKeep)));
     grey = dot(tone, vec3(0.3, 0.6, 0.1));
     float azure = smoothstep(0.1, 0.4, tone.b - tone.g) * smoothstep(0.1, 0.4, tone.b - tone.r) * whole;
     float leafy = smoothstep(0.02, 0.2, max(tone.g, tone.b) - tone.r) * (1.0 - azure);
@@ -150,7 +154,7 @@ export const ATMOSPHERE = `
     float glow = mix(mix(warm, step1, 0.7), warm, whole);
     float hot = smoothstep(0.12, 0.95, glow);
     vec3 flame = mix(vec3(0.74, 0.34, 0.42), vec3(1.6, 1.04, 0.5), hot * hot * (0.6 + 0.4 * hot));
-    flame = mix(flame, mix(vec3(0.34, 0.42, 0.62), vec3(1.36, 1.02, 0.52), hot), leafy * (1.0 - whole));
+    flame = mix(flame, mix(vec3(0.34, 0.42, 0.62), vec3(1.62, 0.92, 0.5), hot), leafy * (1.0 - whole));
     lit1 = mix(lit1, cosy * flame, smoothstep(0.04, 0.5, glow) * free);
     lit1 = mix(lit1, tone * vec3(1.06, 0.96, 0.82), warm * uKeep);
     tone = mix(tone, lit1, uNight);
@@ -194,9 +198,10 @@ const WHOLLY = { value: 1 };
 
 const VEIL = `
   uniform float uVeil;
-  void unveil(vec3 on) {
+  vec3 unveil(vec3 tone, vec3 on) {
     float dab = texture2D(uGrain, on.xy * 0.22 + on.z * 0.13).g;
-    if (uVeil < 1.0 && dab > mix(0.22, 0.8, uVeil)) discard;
+    float there = uVeil < 1.0 ? smoothstep(-0.05, 0.05, mix(0.05, 0.85, uVeil) - dab) : 1.0;
+    return mix(mix(vec3(0.05, 0.16, 0.12), vec3(0.035, 0.035, 0.17), uNight), tone, there);
   }`;
 
 /** Paint a lit material flat: two tones, a brushed edge, no shine. */
@@ -281,10 +286,7 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
         ${VEIL}
         ${own?.helpers ?? ""}`,
       )
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>\n${veil === WHOLLY ? "" : "unveil(vOwn);"}\n${own?.paint ?? ""}`,
-      )
+      .replace("#include <color_fragment>", `#include <color_fragment>\n${own?.paint ?? ""}`)
       .replace(
         "#include <opaque_fragment>",
         `vec2 skin = vOwn.xz * 0.21 + vOwn.y * vec2(0.13, 0.19);
@@ -295,6 +297,7 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
         vec3 tone = diffuseColor.rgb * (1.0 + dab * ${f(brush * 3)});
         outgoingLight = mix(tone * uShade, tone * (1.0 + 0.05 * smoothstep(0.62, 0.7, raw)), lit) + emissive;
         outgoingLight = atmosphere(outgoingLight, vFoot, ${whole ? "1.0" : "0.0"});
+        ${veil === WHOLLY ? "" : "outgoingLight = unveil(outgoingLight, vOwn);"}
         #include <opaque_fragment>`,
       );
   };
@@ -329,9 +332,8 @@ export const inked = (color: string, near = 0, veil: THREE.IUniform<number> = WH
       ${ATMOSPHERE}
       ${VEIL}
       void main() {
-        unveil(vOwn);
         if (dot(normalize(vOut), normalize(vEye)) < -0.82) discard;
-        gl_FragColor = vec4(atmosphere(uInk, vAt.xz, 0.0), uFade);
+        gl_FragColor = vec4(unveil(atmosphere(uInk, vAt.xz, 0.0), vOwn), uFade);
         #include <colorspace_fragment>
       }`,
     side: THREE.BackSide,

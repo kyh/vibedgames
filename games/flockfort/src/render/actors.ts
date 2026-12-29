@@ -568,7 +568,7 @@ export class Actor {
     const k = shown * shown * (3 - 2 * shown);
 
     if (!this.leafy) {
-      return 1;
+      return 0.8 + k * 0.2;
     }
 
     return Math.max(0.001, k * (1 + Math.sin(shown * Math.PI) * 0.3));
@@ -606,7 +606,8 @@ export class Actor {
     this.yaw += step;
     const rel = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
     const open = cheat(this.yaw, this.side, MOST[this.team]);
-    const bitten = biting ? Math.max(-1.2, Math.min(1.2, rel)) : open;
+    const back = Math.abs(rel) > 2.5 ? (this.side || 1) * 2.5 : rel;
+    const bitten = biting ? back : open;
     const met = now < this.cheerUntil && !biting ? bitten * 0.4 : bitten;
     const hugging = !biting && hug(now - this.flingAt) > 0.5;
     const held = hugging ? 0 : met;

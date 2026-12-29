@@ -468,6 +468,7 @@ input {
   margin-top: 6px;
 }
 .award {
+  text-wrap: balance;
   font-size: clamp(15px, 2vw, 28px);
   background: var(--gold);
 }

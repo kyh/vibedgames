@@ -66,7 +66,7 @@ const bale = (wear: Wear = 0) => {
 
   const top = [1.24, 1, 0.72][wear] ?? 1;
   parts.push(
-    ...straws(3 + wear * 13, wear + 2, top, 0.62),
+    ...straws(3 + wear * 3, wear * 5 + 2, top, 0.7),
     ...straws(9 + wear * 6, 6, 0.1, 1.22),
     skirt(0.97, 54, 0.9),
   );
