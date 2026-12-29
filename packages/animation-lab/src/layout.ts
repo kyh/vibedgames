@@ -1,42 +1,38 @@
-export type Edge = "right" | "bottom";
+export type Edge = "left" | "right" | "bottom";
 
-export interface Position {
-  x: number;
-  y: number;
-  width?: number;
-}
+/** Panel sizes in pixels: width for the side panels, height for the timeline. */
+export const sizes = {
+  left: { min: 200, initial: 260, max: 420 },
+  right: { min: 240, initial: 300, max: 480 },
+  bottom: { min: 110, initial: 250, max: 560 },
+};
 
-export const home: Position = { x: 0, y: 0 };
+export const clampSize = (edge: Edge, size: number) =>
+  Math.round(Math.min(sizes[edge].max, Math.max(sizes[edge].min, size)));
 
 export const layoutStore = (
   path: string,
   title: string,
   storage: () => Pick<Storage, "getItem" | "setItem" | "removeItem">,
 ) => {
-  const key = (edge: Edge | "visibility") => `animation-lab:layout:${path}:${title}:${edge}`;
+  const key = (name: Edge | "visibility") => `animation-lab:layout:${path}:${title}:${name}`;
 
   const read = (edge: Edge) => {
     try {
-      const values = storage().getItem(key(edge))?.split(",").map(Number);
+      const size = Number(storage().getItem(key(edge)) ?? Number.NaN);
 
-      if (values?.length === 3 && values.every(Number.isFinite)) {
-        const [x = 0, y = 0, width = 0] = values;
-
-        return width > 0 ? { x, y, width } : { x, y };
-      }
+      return Number.isFinite(size) ? clampSize(edge, size) : sizes[edge].initial;
     } catch {
-      return home;
+      return sizes[edge].initial;
     }
-
-    return home;
   };
 
-  const write = (edge: Edge, { x, y, width }: Position) => {
+  const write = (edge: Edge, size: number) => {
     try {
-      if (x === 0 && y === 0 && width === undefined) {
+      if (size === sizes[edge].initial) {
         storage().removeItem(key(edge));
       } else {
-        storage().setItem(key(edge), [x, y, width ?? 0].join(","));
+        storage().setItem(key(edge), String(size));
       }
 
       return true;
@@ -68,26 +64,20 @@ export const layoutStore = (
   };
 
   const reset = () =>
-    [write("right", home), write("bottom", home), saveVisibility(new URLSearchParams())].every(
-      Boolean,
-    );
+    [
+      write("left", sizes.left.initial),
+      write("right", sizes.right.initial),
+      write("bottom", sizes.bottom.initial),
+      saveVisibility(new URLSearchParams()),
+    ].every(Boolean);
 
   return { read, write, visibility, saveVisibility, reset };
 };
 
-const drawer = (compact: boolean, edge: Edge) => compact && edge === "right";
-
-const flag = (compact: boolean, edge: Edge) => {
-  if (compact) {
-    return edge === "right" ? "drawer" : "compact-bar";
-  }
-
-  return edge;
-};
-
 export const panelVisibility = (settings: URLSearchParams, compact: boolean) => ({
-  right: settings.has(flag(compact, "right")) === drawer(compact, "right"),
-  bottom: !settings.has(flag(compact, "bottom")),
+  left: compact ? settings.get("drawer") === "left" : !settings.has("left"),
+  right: compact ? settings.get("drawer") === "right" : !settings.has("right"),
+  bottom: !settings.has(compact ? "compact-bar" : "bottom"),
 });
 
 export const setPanel = (
@@ -97,12 +87,21 @@ export const setPanel = (
   open: boolean,
 ) => {
   const next = new URLSearchParams(settings);
-  const name = flag(compact, edge);
 
-  if (open === drawer(compact, edge)) {
-    next.set(name, open ? "open" : "hidden");
+  if (compact && edge !== "bottom") {
+    if (open) {
+      next.set("drawer", edge);
+    } else {
+      next.delete("drawer");
+    }
   } else {
-    next.delete(name);
+    const name = compact ? "compact-bar" : edge;
+
+    if (open) {
+      next.delete(name);
+    } else {
+      next.set(name, "hidden");
+    }
   }
 
   return next;

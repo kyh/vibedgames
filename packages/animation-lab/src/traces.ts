@@ -38,6 +38,7 @@ export const traces = (root: ShadowRoot, adapter: Adapter, lab: Controller) => {
 
   const render = () => {
     layer.style.translate = adapter.canvas.style.translate;
+    layer.style.scale = adapter.canvas.style.scale;
     ctx.clearRect(0, 0, layer.width, layer.height);
 
     for (const [joint, windows] of Object.entries(contacts)) {

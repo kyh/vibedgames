@@ -56,11 +56,17 @@ For WebGL, register `afterRender(draw)` to invoke the callback after the next re
 
 ## Inspect a movement
 
-Everything sits in one panel docked on the right, with the game centred in the space beside it. **Motion** picks the character and action and jumps to events. **Inspect** holds the stage controls, diagnostics and captures. Playback floats under the character. The buttons at the foot of the panel reset the stage and playback, reset the layout and save a screenshot.
+The viewer is laid out like an animation editor, with the game in the middle:
 
-Drag the panel by its header on desktop to float it over the game, or move the playback bar by its grip. Drop near the outlined home position to dock it again, double-click the handle, or focus it and press Home. Drag the panel's left edge or the playback bar's right edge to resize on desktop. Double-click that edge to restore the default width. **Reset layout** restores positions, widths, visibility and sections, and clears this game's saved layout. Your selected animation, playback settings and baselines stay intact.
+- **Actions**, on the left, picks the character and lists its actions. Each action group is its own section that folds.
+- **Inspector**, on the right, holds speed, stage controls, diagnostics and captures. Its foot resets the stage and playback, resets the layout and saves a screenshot.
+- **Timeline**, along the bottom, has playback and one row per kind of evidence: events, sprite frames, foot contacts, joint speed and, after **Run checks**, failed checks. Drag the playhead to scrub. Click an event or a failed check to jump to it. A live scenario has no timeline, only playback.
 
-The browser remembers the layout per game in local storage. Desktop and mobile keep separate visibility settings. On small screens, open the panel with its corner button. It docks across the top in portrait. When playback is hidden, reopen it from the bottom center. Drag a numeric field to scrub or click its value to type a precise number.
+The timeline shows a clip's timing. Change the motion itself in game source.
+
+Drag the edge between a panel and the game to resize it. Double-click that edge to restore its size. Hide a panel with the button in its header and reopen it from the same edge. **Reset layout** restores sizes, visibility and sections, and clears this game's saved layout. Your selected animation, playback settings and baselines stay intact.
+
+The browser remembers the layout per game in local storage. Desktop and mobile keep separate visibility settings. On small screens, open actions or the inspector with its corner button, one at a time. Drag a numeric field to scrub or click its value to type a precise number.
 
 Deep link with `?viewer=1&char=runner&clip=run`. Use left and right arrows to switch characters, up and down to change actions. Step by authored sprite holds or 1/60 second for continuous poses. Select a failure to jump to its worst sample. Save a baseline, edit the game, reopen the same character and clip on the same origin and compare. The baseline stores a JPEG sheet and report in local storage. Save the corresponding source separately.
 

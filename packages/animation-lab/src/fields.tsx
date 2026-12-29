@@ -14,6 +14,12 @@ export const Icon = ({ path }: { path: string }) => (
   </svg>
 );
 
+export const action = (label: string, path: string, click: () => void, disabled = false) => (
+  <Button title={label} aria-label={label} disabled={disabled} onClick={click}>
+    <Icon path={path} />
+  </Button>
+);
+
 export const Sections = createContext<
   (label: string) => { open: boolean; onOpenChange: (value: boolean) => void }
 >(() => {
@@ -22,15 +28,20 @@ export const Sections = createContext<
 
 export const Group = ({
   label,
-  className,
+  id = label,
+  count,
   children,
 }: {
   label: string;
-  className?: string;
+  id?: string;
+  count?: number;
   children: ReactNode;
 }) => (
-  <Collapsible.Root {...useContext(Sections)(label)} className={className}>
-    <Collapsible.Trigger className="summary">{label}</Collapsible.Trigger>
+  <Collapsible.Root {...useContext(Sections)(id)} className="group">
+    <Collapsible.Trigger className="summary">
+      {label}
+      {count !== undefined && <small>{count}</small>}
+    </Collapsible.Trigger>
     <Collapsible.Panel keepMounted>
       <div className="rows">{children}</div>
     </Collapsible.Panel>
@@ -76,20 +87,15 @@ interface Choice {
 }
 
 export const Choices = ({
-  label,
   items,
   value,
-  query,
-  setQuery,
   choose,
 }: {
-  label: string;
   items: Choice[];
   value: string;
-  query: string;
-  setQuery: (query: string) => void;
   choose: (id: string) => void;
 }) => {
+  const [query, setQuery] = useState("");
   const list = useRef<HTMLDivElement>(null);
 
   const visible = items.filter((item) =>
@@ -100,65 +106,54 @@ export const Choices = ({
   );
 
   useEffect(() => {
-    const container = list.current;
-
-    const active = container?.querySelector<HTMLButtonElement>(
-      `[data-choice="${CSS.escape(value)}"]`,
-    );
-
-    if (container && active) {
-      container.scrollTop = active.offsetTop - (container.clientHeight - active.offsetHeight) / 2;
-    }
+    list.current
+      ?.querySelector(`[data-choice="${CSS.escape(value)}"]`)
+      ?.scrollIntoView({ block: "nearest" });
   }, [value]);
 
-  const placeholder = `Filter ${label.toLowerCase()}`;
-
   return (
-    <Group label={label} className="grow">
-      <div className="filter">
-        <span className="count">{items.length}</span>
-        <Input
-          type="search"
-          placeholder={placeholder}
-          aria-label={placeholder}
-          value={query}
-          onValueChange={setQuery}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              setQuery("");
-            }
+    <>
+      <Input
+        className="filter"
+        type="search"
+        placeholder="Filter actions"
+        aria-label="Filter actions"
+        value={query}
+        onValueChange={setQuery}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setQuery("");
+          }
 
-            if (e.key === "Enter" && visible[0]) {
-              choose(visible[0].id);
-            }
-          }}
-        />
-        <div ref={list} className="choices">
-          {Object.entries(Object.groupBy(visible, (item) => item.group ?? "")).map(
-            ([group, entries]) => (
-              <div key={group}>
-                {group && <small>{group}</small>}
-                {entries?.map((item) => (
-                  <Button
-                    key={item.id}
-                    data-choice={item.id}
-                    aria-pressed={item.id === value}
-                    title={item.detail ?? item.id}
-                    onClick={() => {
-                      choose(item.id);
-                    }}
-                  >
-                    {item.label ?? item.id}
-                    {item.key !== undefined && <kbd>{item.key}</kbd>}
-                  </Button>
-                ))}
-              </div>
-            ),
-          )}
-        </div>
+          if (e.key === "Enter" && visible[0]) {
+            choose(visible[0].id);
+          }
+        }}
+      />
+      <div ref={list} className="choices">
+        {Object.entries(Object.groupBy(visible, (item) => item.group ?? "Actions")).map(
+          ([group, entries = []]) => (
+            <Group key={group} id={`actions:${group}`} label={group} count={entries.length}>
+              {entries.map((item) => (
+                <Button
+                  key={item.id}
+                  data-choice={item.id}
+                  aria-pressed={item.id === value}
+                  title={item.detail ?? item.id}
+                  onClick={() => {
+                    choose(item.id);
+                  }}
+                >
+                  {item.label ?? item.id}
+                  {item.key !== undefined && <kbd>{item.key}</kbd>}
+                </Button>
+              ))}
+            </Group>
+          ),
+        )}
         {!visible.length && <small>No matches</small>}
       </div>
-    </Group>
+    </>
   );
 };
 
@@ -215,22 +210,54 @@ export const Picker = ({
   );
 };
 
-export const Scrub = ({
-  label,
-  min,
-  max,
-  step,
-  value,
-  change,
-}: {
+interface Range {
   label: string;
   min: number;
   max: number;
   step: number;
   value: number;
   change: (n: number) => void;
-}) => {
+}
+
+export const NumberField = ({ label, min, max, step, value, change }: Range) => {
   const [draft, setDraft] = useState<string | null>(null);
+
+  return (
+    <Input
+      type="number"
+      aria-label={`${label} value`}
+      min={min}
+      max={max}
+      step={step}
+      value={draft ?? String(Number(value.toFixed(3)))}
+      onFocus={(e) => {
+        e.currentTarget.select();
+      }}
+      onValueChange={setDraft}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.currentTarget.value = String(value);
+        }
+
+        if (e.key === "Enter" || e.key === "Escape") {
+          e.currentTarget.blur();
+        }
+      }}
+      onBlur={(e) => {
+        const n = e.currentTarget.valueAsNumber;
+
+        if (draft !== null && Number.isFinite(n)) {
+          change(Math.max(min, Math.min(max, n)));
+        }
+
+        setDraft(null);
+      }}
+    />
+  );
+};
+
+export const Scrub = (range: Range) => {
+  const { label, min, max, step, value, change } = range;
 
   return (
     <div className="row scrub">
@@ -243,36 +270,7 @@ export const Scrub = ({
         </Slider.Control>
       </Slider.Root>
       <span title={label}>{label}</span>
-      <Input
-        type="number"
-        aria-label={`${label} value`}
-        min={min}
-        max={max}
-        step={step}
-        value={draft ?? String(Number(value.toFixed(3)))}
-        onFocus={(e) => {
-          e.currentTarget.select();
-        }}
-        onValueChange={setDraft}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.currentTarget.value = String(value);
-          }
-
-          if (e.key === "Enter" || e.key === "Escape") {
-            e.currentTarget.blur();
-          }
-        }}
-        onBlur={(e) => {
-          const n = e.currentTarget.valueAsNumber;
-
-          if (draft !== null && Number.isFinite(n)) {
-            change(Math.max(min, Math.min(max, n)));
-          }
-
-          setDraft(null);
-        }}
-      />
+      <NumberField {...range} />
     </div>
   );
 };
