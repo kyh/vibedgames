@@ -485,7 +485,7 @@ export const tools = {
         name: "blender_export",
         title: "Export a Blender scene or convert a file",
         description:
-          "Supply session_id to export GLB, FBX, OBJ, USD or the complete blend scene. Or supply model_url to convert an FBX or OBJ directly to GLB. Billed from $0.01. Follow job_id with job_status.",
+          "Supply session_id to export GLB, FBX, OBJ, USD or the complete blend scene. Set bake_size when the GLB's materials use noise, ramps or bump, which it otherwise drops. Or supply model_url to convert an FBX or OBJ directly to GLB. Billed from $0.01. Follow job_id with job_status.",
       }),
     )
     .input(blenderExportInput)

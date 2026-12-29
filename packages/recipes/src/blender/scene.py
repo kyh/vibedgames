@@ -6,7 +6,8 @@ import os
 import bpy
 from mathutils import Vector
 
-from prelude import bounds, fail, import_model, reset
+from materials import bake_materials, unsupported
+from prelude import bounds, fail, import_model, reset, write_mp4
 
 # The job being run: its parameters, staged input paths and output folder. run() sets them.
 P = {}
@@ -64,7 +65,7 @@ def export(scene):
     dest = os.path.join(OUT, "scene." + fmt)
     if fmt == "blend":
         bpy.ops.wm.save_as_mainfile(filepath=dest, copy=True)
-        return
+        return {"format": fmt}
     names = P.get("objects")
     selectable = set(bpy.context.selectable_objects)
     objects = resolve(scene, names)
@@ -73,13 +74,22 @@ def export(scene):
     selected = selectable.intersection(objects)
     if not selected:
         fail("No selectable objects to export.")
+    apply = P["apply_modifiers"]
+    result = {"format": fmt}
+    if P.get("bake_size"):
+        if fmt != "glb":
+            fail("bake_size needs format glb.")
+        selected, result["baked"] = bake_materials(scene, selected, P["bake_size"], apply)
+    if fmt == "glb":
+        lost = unsupported(selected)
+        if lost:
+            result["lost_materials"] = lost
     for obj in bpy.context.view_layer.objects:
         if obj in selected:
             obj.select_set(True)
         elif obj.select_get():
             obj.select_set(False)
     anim = P["include_animations"]
-    apply = P["apply_modifiers"]
     if fmt == "glb":
         bpy.ops.export_scene.gltf(
             filepath=dest, use_selection=True, export_apply=apply, export_animations=anim
@@ -104,6 +114,7 @@ def export(scene):
         bpy.ops.wm.usd_export(
             filepath=dest, selected_objects_only=True, export_animation=anim, export_textures=False
         )
+    return result
 
 
 VIEWS = {
@@ -135,9 +146,7 @@ def render(scene, preview):
         if not preview and P["frames"] > 1:
             scene.frame_start = P["frame"]
             scene.frame_end = P["frame"] + P["frames"] - 1
-            render.image_settings.file_format = "FFMPEG"
-            render.ffmpeg.format = "MPEG4"
-            render.ffmpeg.codec = "H264"
+            write_mp4(render)
             render.filepath = os.path.join(OUT, "animation.mp4")
             bpy.ops.render.render(animation=True)
         else:
@@ -220,8 +229,7 @@ def run(recipe, params, files, out):
     if recipe == "blender-get-scene-info":
         return inspect_scene(scene)
     if recipe == "blender-export":
-        export(scene)
-        return {"format": P["format"]}
+        return export(scene)
     if recipe in ("blender-render", "blender-look"):
         render(scene, recipe == "blender-look")
         return {}

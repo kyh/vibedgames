@@ -323,10 +323,12 @@ export const bakeInput = z.object({
   high_url: mediaUrl("The detailed source model GLB"),
   low_url: mediaUrl("The game-ready GLB the maps are baked onto; it needs UVs"),
   maps: z
-    .array(z.enum(["normal", "ao"]))
+    .array(z.enum(["normal", "ao", "base_color", "roughness", "metallic"]))
     .min(1)
     .default(["normal"])
-    .describe("Maps to bake: `normal` (the default) and `ao`"),
+    .describe(
+      "Maps to bake: `normal` (the default), `ao`, `base_color`, `roughness` and `metallic`",
+    ),
   size: z
     .number()
     .int()
@@ -831,13 +833,14 @@ export const RECIPES = {
   ),
   "blender-export": sceneJob(
     "Export Blender scene",
-    "Write a downloadable file. Exporting blend includes the whole scene.",
+    "Write a downloadable file. Exporting blend includes the whole scene. A GLB drops node materials such as noise, ramps and bump: `result.lost_materials` names them, and `bake_size` keeps them.",
     z.object({
       ...scene,
       format: z.enum(["glb", "fbx", "obj", "usd", "blend"]).default("glb"),
       objects: z.array(z.string()).min(1).max(128).optional(),
       apply_modifiers: z.boolean().default(true),
       include_animations: z.boolean().default(true),
+      bake_size: z.number().int().min(64).max(4096).optional(),
     }),
   ),
   "blender-render": sceneJob(
@@ -884,7 +887,7 @@ export const RECIPES = {
   },
   bake: {
     description:
-      "Bakes a normal map (and optionally ambient occlusion) from a high-poly GLB onto a low-poly GLB with UVs, in Blender, and returns the low-poly GLB with the maps applied. Keeps a detailed `generate 3d` mesh's surface on a simplified copy (`asset optimize --target_triangles`); follow with `asset texture-compress`.",
+      "Bakes maps (normal, ambient occlusion, base colour, roughness, metallic) from a high-poly GLB onto a low-poly GLB with UVs, in Blender, and returns the low-poly GLB with the maps applied. Keeps a detailed `generate 3d` mesh's surface on a simplified copy (`asset optimize --target_triangles`); follow with `asset texture-compress`.",
     title: "Bake maps from a detailed model onto a game-ready one",
     capSeconds: 300,
     image: "blender",

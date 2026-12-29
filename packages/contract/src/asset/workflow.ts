@@ -116,6 +116,9 @@ export const blenderExportInput = z
       .unwrap()
       .optional()
       .describe("Export animation clips when supported"),
+    bake_size: sceneExport.shape.bake_size.describe(
+      "Bake what a GLB cannot carry (noise, ramps, bump) into textures this many pixels wide, one set per object. Without it those maps are dropped and result.lost_materials names them",
+    ),
   })
   .pipe(
     z.union([
