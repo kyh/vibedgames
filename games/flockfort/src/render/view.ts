@@ -52,6 +52,7 @@ export class View {
   private readonly ghosts: Ghost;
   private readonly mist = new Mist();
   private readonly halos = new Halos();
+  private readonly pups = new Map<string, number>();
   private readonly hops = new Map<string, { x: number; y: number; at: number }>();
   private readonly hud: Hud;
   private readonly actors = new Map<string, Actor>();
@@ -479,6 +480,8 @@ export class View {
       this.kickUp(unit, pose, last, pace, now, dt);
     }
 
+    actor.grown = this.sprout(unit, pose, now);
+
     const sheep = unit.team === "sheep";
     actor.room = this.roomFor(unit.id, pose) - (actor.missed ? 0.75 : 0);
 
@@ -492,6 +495,25 @@ export class View {
       tight: sheep && View.pressed(world, pose),
       ...(toss === null ? { loft: 0, pace, toss: 0 } : { loft: toss.high, pace: 0, toss: toss.k }),
     });
+  }
+
+  private sprout(unit: Unit, pose: Pose, now: number) {
+    if (!isPup(unit)) {
+      return 1;
+    }
+
+    const since = this.pups.get(unit.id);
+
+    if (since === undefined || since > now) {
+      this.pups.set(unit.id, now);
+      this.fx.arrive(pose.x, pose.y, now);
+
+      return 0.001;
+    }
+
+    const k = Math.min(1, Math.max(0, (now - since - 0.1) / 0.32));
+
+    return Math.max(0.001, k + Math.sin(k * Math.PI) * 0.42 * k);
   }
 
   private aside(unit: Unit, pose: Pose, actor: Actor, now: number, dt: number) {
@@ -789,7 +811,7 @@ export class View {
           h.a !== a && Math.abs(h.x - tx) < 0.045 + (w / 2) * across && Math.abs(h.y - ty) < 0.075,
       );
 
-      a.quiet += ((under || over ? 1 : 0) - a.quiet) * (1 - Math.exp(-dt * 26));
+      a.quiet += ((under || (over && !a.own) ? 1 : 0) - a.quiet) * (1 - Math.exp(-dt * 26));
       a.tag.material.opacity = (1 - a.quiet) * (a.faded ? 0.5 : 1);
       placed.push({ w, x: this.spot.x, y: this.spot.y + up });
     }

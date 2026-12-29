@@ -12,7 +12,7 @@ const CHIPS = 260;
 const WORDS = 18;
 
 const SIT = 0.42;
-const CRUMBLE = 0.26;
+const CRUMBLE = 0.07;
 const TAU = Math.PI * 2;
 const FLAT = new Set<StrokeKind>(["bloom", "claw", "crack", "crown", "dent", "ring"]);
 const EYE = { y: Math.sin(0.873), z: Math.cos(0.873) };
@@ -119,15 +119,12 @@ varying vec3 vToEye;
 varying float vHigh;
 uniform float uAge;
 void main() {
-  float rim = smoothstep(0.62, 0.7, 1.0 - abs(dot(vNormalAt, vToEye)));
+  float rim = smoothstep(0.7, 0.77, 1.0 - abs(dot(vNormalAt, vToEye)));
   float foot = 1.0 - smoothstep(0.16, 0.22, vHigh);
   float left = 1.0 - smoothstep(${(BRACE_TIME - 1).toFixed(1)}, ${BRACE_TIME.toFixed(1)}, uAge);
   float band = step(0.72, fract(vHigh * 0.8 - uAge * 0.45));
-  float haze = smoothstep(0.2, 0.62, 1.0 - abs(dot(vNormalAt, vToEye))) * 0.24;
-  vec3 near = normalize(vNormalAt);
-  float glint = smoothstep(0.9, 0.904, dot(near, normalize(vec3(-0.55, 0.62, 0.56))));
-  glint *= 1.0 - smoothstep(0.9, 0.904, dot(near, normalize(vec3(-0.46, 0.55, 0.69))));
-  float a = max(max(rim * 0.85, foot), max(glint * 0.9, 0.06 + haze + 0.07 * band)) * left;
+  float haze = smoothstep(0.2, 0.62, 1.0 - abs(dot(vNormalAt, vToEye))) * 0.2;
+  float a = max(max(rim * 0.62, foot * 0.8), 0.05 + haze + 0.05 * band) * left;
   gl_FragColor = vec4(mix(vec3(1.0, 0.92, 0.58), vec3(1.0, 0.66, 0.12), max(foot, rim * 0.7)), a);
   #include <colorspace_fragment>
 }`;
@@ -737,7 +734,29 @@ export class Fx {
 
   private split(x: number, z: number, now: number) {
     const stuff = [PAINT.stone, PAINT.stoneLight, PAINT.stoneDark, PAINT.moss];
-    this.chip(x, 0.8, z, now, stuff, 26, 1, "rock");
+    this.chip(x, 0.8, z, now, stuff, 20, 1, "rock");
+
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * TAU + some(-0.2, 0.2);
+      const high = i % 2;
+      this.chips.push({
+        born: now,
+        color: stuff[i % 3] ?? PAINT.stone,
+        flat: 1,
+        life: some(0.75, 0.95),
+        long: some(0.95, 1.25),
+        round: true,
+        size: some(1.05, 1.45),
+        turn: some(0, TAU),
+        vx: Math.cos(a) * some(2.6, 4),
+        vy: 2.4 + high * 2.6,
+        vz: Math.sin(a) * some(2.6, 4),
+        x: x + Math.cos(a) * 0.55,
+        y: 0.5 + high * 0.8,
+        z: z + Math.sin(a) * 0.55,
+      });
+    }
+
     this.roll(x, z, now, 6, 0.8, ["#e8cfa6", "#a98766"]);
   }
 
@@ -764,6 +783,13 @@ export class Fx {
     this.group.add(mesh);
     this.domes.push({ born: now, mesh, wait });
     this.ring(x, z, now, 6, "#ffe9a0", 0.6, wait);
+  }
+
+  /** Dust rolls out where a pup is about to spring up. */
+  arrive(x: number, z: number, now: number) {
+    this.roll(x, z, now, 9, 0.5, DUST);
+    this.ring(x, z, now, 1.5, "#fff3c4", 0.35);
+    this.flash(x, 0.6, z, now, 1.6);
   }
 
   fall(x: number, y: number, at: number, now: number) {

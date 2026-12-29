@@ -207,6 +207,7 @@ void main() {
   tone = mix(tone, vTint * 1.18, wall * (1.0 - pit));
   tone = mix(tone, vShade * 0.68, pit);
   if (vKind == 8 || vKind == 13) { tone *= mix(vec3(1.0), vec3(0.3, 0.27, 0.62), uNight); }
+  if (vKind == 3) { tone *= mix(vec3(1.0), vec3(0.46, 0.5, 0.95), uNight); }
   gl_FragColor = vec4(atmosphere(tone, vWorld.xz, 0.0), cover);
   #include <colorspace_fragment>
 }`;

@@ -161,17 +161,6 @@ const denToy = () => {
   ]);
 };
 
-const bracket = () => [
-  part(drum(0.09, 0.11, 1.5, 8), P.wood, {
-    at: [-2.62, 3.1, 0],
-    turn: [0, 0, Math.PI / 2],
-    wobble: 0.04,
-  }),
-  part(drum(0.02, 0.02, 0.34, 4), P.rope, { at: [-3.1, 2.9, 0] }),
-  part(drum(0.1, 0.3, 0.46, 12), P.gold, { at: [-3.1, 2.54, 0] }),
-  part(ball(0.1, 8), P.clay, { at: [-3.1, 2.28, 0] }),
-];
-
 const swag = () =>
   Array.from({ length: 9 }, (_, i) => {
     const x = -1.8 + i * 0.45;
@@ -195,8 +184,8 @@ const swag = () =>
   }).flat();
 
 const gateToy = (open: boolean) => {
-  const low = open ? 1.35 : 0.5;
-  const parts = open ? swag() : bracket();
+  const low = open ? 1.35 : 1.12;
+  const parts = open ? swag() : [];
 
   for (const g of parts) {
     g.translate(0, -low, 0);
@@ -212,8 +201,8 @@ const gateToy = (open: boolean) => {
       part(block(0.07, 0.07, 0.5, 0.03), P.woodDark, { at: [x, 2.5 - low, 0.24] }),
       part(ring(0.3, 0.06), P.rope, { at: [x, 2.7 - low, 0], turn: [Math.PI / 2, 0.1, 0] }),
       part(ring(0.3, 0.06), P.rope, { at: [x, 2.58 - low, 0], turn: [Math.PI / 2, -0.1, 0] }),
-      part(block(0.5, open ? 0.4 : 0.7, 0.06, 0.03), x < 0 ? P.teal : P.clay, {
-        at: [x, open ? 0.44 : 1.5, 0.3],
+      part(block(0.5, 0.4, 0.06, 0.03), x < 0 ? P.teal : P.clay, {
+        at: [x, open ? 0.44 : 0.52, 0.3],
         turn: [0.06, 0, 0],
         wobble: 0.03,
       }),

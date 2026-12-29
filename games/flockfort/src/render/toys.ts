@@ -39,6 +39,17 @@ const hayBlock = (x: number, z: number, y: number, tall: number, seed: number) =
 
 const turned = (parts: Parts, by: number) => parts.map((g) => g.rotateY(by));
 
+const stacked = () =>
+  weld([
+    ...turned([...hayBlock(-0.49, 0, 0, 0.72, 4), ...hayBlock(0.49, 0, 0, 0.68, 5)], HALF),
+    ...turned(hayBlock(-0.42, 0.04, 0.68, 0.62, 1), 0.06),
+    ...straws(16, 4, 0.76, 0.5).map((g) => g.translate(0.46, 0, 0)),
+    part(ball(0.42, 9), P.hayLight, { at: [0.5, 0.72, 0.02], scale: [1, 0.62, 1.6], wobble: 0.08 }),
+    ...straws(8, 1, 1.28, 0.5),
+    ...straws(9, 3, 0.1, 1.22),
+    skirt(0.97, 54, 0.9),
+  ]);
+
 const bale = (wear: Wear = 0) => {
   const across = turned(
     [
@@ -107,6 +118,25 @@ const timber = (wear: Wear = 0) => {
   return weld(parts);
 };
 
+const lopped = () =>
+  weld([
+    ...log(0.36, 1.9, [0, 0.36, -0.5], true),
+    ...log(0.27, 1.82, [0.05, 0.27, 0.12], true),
+    ...log(0.3, 1.94, [-0.03, 0.3, 0.66], true),
+    ...log(0.34, 1.7, [-0.08, 0.92, -0.18], true),
+    ...log(0.24, 1.3, [0.24, 0.78, 0.44], true),
+    part(drum(0.09, 0.13, 0.5, 7), P.wood, { at: [-0.42, 1.36, -0.1], turn: [0.35, 0, 0.3] }),
+    part(drum(0.08, 0.08, 0.05, 7), P.woodLight, {
+      at: [-0.5, 1.6, -0.01],
+      turn: [0.35, 0, 0.3],
+    }),
+    ...[-0.9, 0.9].map((z) =>
+      part(drum(0.07, 0.1, 1.1, 6), P.woodDark, { at: [z * 0.4, 0.52, z], turn: [z * -0.1, 0, 0] }),
+    ),
+    ...moss(0.34, 0.3, 1.02, 0.42),
+    skirt(0.96, 50, 0.9),
+  ]);
+
 const STONES = ["#b0a494", "#bbaf9d", "#a89c8f", "#b5a896"] as const;
 
 type Hewn = readonly [x: number, y: number, z: number, w: number, h: number, d: number];
@@ -124,10 +154,23 @@ const LAID: Hewn[][] = [
   [[0.06, 1.58, 0.06, 1.2, 0.5, 0.94]],
 ];
 
-const cobble = (wear: Wear = 0) => {
+const TUMBLED: Hewn[][] = [
+  [
+    [-0.42, 0.4, 0.48, 1.14, 0.84, 0.96],
+    [0.56, 0.3, 0.5, 0.8, 0.62, 0.9],
+    [0.1, 0.36, -0.5, 1.86, 0.76, 0.96],
+  ],
+  [
+    [0.4, 0.98, 0.04, 1.14, 0.74, 1.36],
+    [-0.52, 1, 0.02, 0.76, 0.52, 1.2],
+  ],
+  [[-0.5, 1.4, 0.1, 0.74, 0.4, 0.8]],
+];
+
+const cobble = (wear: Wear = 0, laid = LAID) => {
   const parts: Parts = [skirt(0.99, 52, 0.7)];
 
-  for (const [row, course] of LAID.slice(0, 3 - wear).entries()) {
+  for (const [row, course] of laid.slice(0, 3 - wear).entries()) {
     for (const [i, [x, y, z, w, h, d]] of course.entries()) {
       parts.push(
         part(hewn(w, h, d, i * 3.1 + row * 7.3 + 26), STONES[(i * 3 + row + 2) % 4] ?? P.stone, {
@@ -366,6 +409,13 @@ export const TOYS: Record<PieceKind, (wear?: Wear) => ReturnType<typeof weld>> =
   post,
   timber,
 };
+
+/** Second cuts of the wall pieces, so a run of them never repeats one stamp. */
+export const OTHERS = new Map<PieceKind, () => ReturnType<typeof weld>>([
+  ["bale", stacked],
+  ["cobble", () => cobble(0, TUMBLED)],
+  ["timber", lopped],
+]);
 
 /** One post of the pen's fence, with the rail that runs on to the next. */
 export const fencePost = () =>

@@ -220,6 +220,8 @@ export class Actor {
   private cheerAt = -9;
   private flopAt = -9;
   private wasTossed = false;
+  /** How far it has sprung up since it was bought, 0 to 1 and a little over. */
+  grown = 1;
   tagLift = 0;
   /** How far its name has faded to keep off a face or the clock, 0 to 1. */
   quiet = 0;
@@ -494,6 +496,12 @@ export class Actor {
     return since > 0.9 && (since - 0.9) % 2.1 < 0.72 ? "push" : "sad";
   }
 
+  private cowed(s: Scene) {
+    const calm = this.team === "wolf" || this.airborne || !s.alarm;
+
+    return !calm && (s.tight || s.now >= this.cheerUntil);
+  }
+
   private feel(unit: Unit, s: Scene, k: { bite: number; heave: number; wail: number }) {
     const wolf = this.team === "wolf";
 
@@ -510,7 +518,7 @@ export class Actor {
     }
 
     if (s.now - this.tripAt < 0.9 && this.missed) {
-      return s.now - this.tripAt < 0.5 ? "scared" : "blink";
+      return s.now - this.tripAt < 0.5 ? "scared" : "push";
     }
 
     if (k.bite !== 0 || k.heave !== 0) {
@@ -525,12 +533,12 @@ export class Actor {
       return "push";
     }
 
-    if (s.now < this.cheerUntil || this.airborne) {
-      return "glad";
+    if (this.cowed(s)) {
+      return "scared";
     }
 
-    if (s.alarm && !wolf) {
-      return "scared";
+    if (s.now < this.cheerUntil || this.airborne) {
+      return "glad";
     }
 
     const beat = (s.now + unit.skin * 0.77) % 3.4;
@@ -552,7 +560,7 @@ export class Actor {
 
   private place(pose: Pose, hop: number, reach: number, shown: number) {
     this.root.position.set(pose.x, 0, pose.y);
-    this.root.scale.setScalar(Actor.swell(shown));
+    this.root.scale.setScalar(Actor.swell(shown) * this.grown);
     const shrink = 1 - Math.min(0.6, hop * 0.16);
     const wide = (this.team === "wolf" ? 1.02 : 0.74) * this.size * shrink;
     this.smudge.position.x = Math.sin(this.yaw) * reach * 0.8;
@@ -839,7 +847,7 @@ export class Actor {
       s.shown > 0.6 &&
       s.toss === 0 &&
       Math.abs(s.now - this.flingAt - 0.35) > 0.35;
-    this.tag.position.y = tall + (this.team === "wolf" ? 0.95 : 0.78);
+    this.tag.position.y = tall + (this.team === "wolf" ? 0.95 : 0.86);
     this.fade(s.faint);
   }
 

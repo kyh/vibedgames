@@ -542,8 +542,8 @@ export class Hud {
     const tall = window.innerHeight;
     this.boxes = [];
 
-    const whole = [this.coach, this.feed, this.clock, this.map];
-    const parts = [this.flock, this.cards, this.skills].flatMap((row) => [...row.children]);
+    const whole = [this.coach, this.feed, this.clock, this.map, this.flock];
+    const parts = [this.cards, this.skills].flatMap((row) => [...row.children]);
 
     const bodies = heads.map((h) => ({
       r: tall * (h.team === "wolf" ? 0.085 : 0.05),

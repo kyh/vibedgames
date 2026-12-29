@@ -33,10 +33,10 @@ const HELPERS = `
     float dabs = texture2D(uGrain, p * 0.21).g - 0.5;
     float tone = wide * 0.62 + mid * 0.38 + blades * 0.06 + dabs * 0.13;
     vec3 c = ${glsl("#93d047")};
-    c = mix(c, ${glsl("#86c944")}, cut(0.52, 1.0 - tone + dabs * 0.12));
-    c = mix(c, ${glsl("#7dc447")}, cut(0.6, 1.0 - tone));
-    c = mix(c, ${glsl("#a2d74b")}, cut(0.55, tone));
-    c = mix(c, ${glsl("#b5df58")}, cut(0.63, tone + dabs * 0.12));
+    c = mix(c, ${glsl("#8acb45")}, cut(0.52, 1.0 - tone + dabs * 0.12));
+    c = mix(c, ${glsl("#82c646")}, cut(0.6, 1.0 - tone));
+    c = mix(c, ${glsl("#9dd54a")}, cut(0.55, tone));
+    c = mix(c, ${glsl("#abdb52")}, cut(0.63, tone + dabs * 0.12));
     return c;
   }
   vec2 spin(vec2 c) {

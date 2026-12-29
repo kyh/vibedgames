@@ -6,7 +6,7 @@ import { at as tile } from "../sim/map.ts";
 import type { Piece, World } from "../sim/world.ts";
 import type { Mist } from "./mist.ts";
 import { FIELD, painted } from "./paint.ts";
-import { TOYS, boulder, bunting, link, stone } from "./toys.ts";
+import { OTHERS, TOYS, boulder, bunting, link, stone } from "./toys.ts";
 import { hides } from "./hides.ts";
 import type { Body } from "./hides.ts";
 
@@ -124,6 +124,10 @@ export class Forts {
       for (const wear of WORN.has(kind) ? ([1, 2] as const) : []) {
         cuts.set(`${kind}${wear}`, TOYS[kind](wear));
       }
+    }
+
+    for (const [kind, cut] of OTHERS) {
+      cuts.set(`${kind}0b`, cut());
     }
 
     for (const [key, cut] of cuts) {
@@ -270,7 +274,7 @@ export class Forts {
       return ((p.id * 7) % 4) * QUARTER + own * 0.13;
     }
 
-    return (along ? QUARTER : 0) + (p.kind === "cobble" && p.id % 2 ? Math.PI : 0) + own * 0.03;
+    return (along ? QUARTER : 0) + (p.id % 2 ? Math.PI : 0) + own * 0.03;
   }
 
   /** `fooled`: the viewer is a wolf, to whom a hollow looks like any bale. */
@@ -298,7 +302,8 @@ export class Forts {
       const guise = fooled && p.kind === "hollow" ? "bale" : p.kind;
 
       const wear = wearOf(guise, part);
-      const looks = `${guise}${wear}`;
+      const other = wear === 0 && OTHERS.has(guise) && (p.x * 3 + p.y * 5) % 7 < 3;
+      const looks = `${guise}${wear}${other ? "b" : ""}`;
       const mesh = this.meshes.get(looks);
       const n = counts.get(looks) ?? 0;
 
@@ -455,7 +460,7 @@ export class Forts {
     this.size.set(wide, pop * rise * high * (0.95 + part * 0.05), wide);
     this.m.compose(this.at, this.turn, this.size);
     mesh.setMatrixAt(n, this.m);
-    const flash = (1 + jolt * 0.55) * (0.8 + part * 0.2) * (0.97 + own * 0.06);
+    const flash = (1 + jolt * 0.55) * (0.8 + part * 0.2) * (0.96 + own * 0.08);
     const guard = this.guarded(this.at.x, this.at.z, now);
     this.tint.setRGB(flash * (1 + guard * 0.3), flash * (1 + guard * 0.22), flash);
     mesh.setColorAt(n, this.tint);
