@@ -2,32 +2,33 @@ import { bindings, defineConfig, defineContainer, defineWorker, exports } from "
 
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
+const imageOf = (image: "blender" | "browser" | "tools") => ({
+  buildContext: "./container",
+  dockerfile: `./container/${image}.Dockerfile`,
+});
+
 const tools = defineContainer({
-  image: { dockerfile: "./container/tools.Dockerfile", buildContext: "./container" },
-  instanceType: "standard-2",
-  maxInstances: 20,
-  name: "vibedgames-media-tools",
+  images: { tools: imageOf("tools") },
+  name: "vibedgames-tools",
+  schedulingPolicy: "durable-object",
 });
 
 const blender = defineContainer({
-  image: { dockerfile: "./container/blender.Dockerfile", buildContext: "./container" },
-  instanceType: "standard-3",
-  maxInstances: 10,
-  name: "vibedgames-media-blender",
+  images: { blender: imageOf("blender") },
+  name: "vibedgames-blender",
+  schedulingPolicy: "durable-object",
 });
 
-const blenderSession = defineContainer({
-  image: { dockerfile: "./container/blender.Dockerfile", buildContext: "./container" },
-  instanceType: "standard-3",
-  maxInstances: 20,
-  name: "vibedgames-media-blender-session",
+const scene = defineContainer({
+  images: { blender: imageOf("blender") },
+  name: "vibedgames-scene",
+  schedulingPolicy: "durable-object",
 });
 
 const browser = defineContainer({
-  image: { dockerfile: "./container/browser.Dockerfile", buildContext: "./container" },
-  instanceType: "standard-2",
-  maxInstances: 10,
-  name: "vibedgames-media-browser",
+  images: { browser: imageOf("browser") },
+  name: "vibedgames-browser",
+  schedulingPolicy: "durable-object",
 });
 
 const worker = defineWorker({
@@ -36,12 +37,16 @@ const worker = defineWorker({
   entrypoint,
   exports: {
     BlenderScenes: exports.durableObject({ storage: "sqlite" }),
-    BlenderJob: exports.durableObject({ container: blender, storage: "sqlite" }),
-    BlenderSession: exports.durableObject({ container: blenderSession, storage: "sqlite" }),
+    BlenderContainer: exports.durableObject({ container: blender, storage: "sqlite" }),
+    BrowserContainer: exports.durableObject({ container: browser, storage: "sqlite" }),
+    SceneContainer: exports.durableObject({ container: scene, storage: "sqlite" }),
+    ToolsContainer: exports.durableObject({ container: tools, storage: "sqlite" }),
     SceneJob: exports.durableObject({ storage: "sqlite" }),
-    BrowserJob: exports.durableObject({ container: browser, storage: "sqlite" }),
-    ContainerProxy: exports.worker(),
-    RecipeJob: exports.durableObject({ container: tools, storage: "sqlite" }),
+    DecideProxy: exports.worker(),
+    BlenderJob: exports.durableObject({ state: "deleted" }),
+    BlenderSession: exports.durableObject({ state: "deleted" }),
+    BrowserJob: exports.durableObject({ state: "deleted" }),
+    RecipeJob: exports.durableObject({ state: "deleted" }),
   },
   name: "vibedgames-media",
   observability: { enabled: true },
@@ -49,16 +54,16 @@ const worker = defineWorker({
 });
 
 export default defineConfig({
-  containers: [tools, blender, blenderSession, browser],
+  containers: [tools, blender, scene, browser],
   worker: {
     ...worker,
     env: {
       SCENES: bindings.durableObject({ exportName: "BlenderScenes" as const, worker }),
-      BLENDER: bindings.durableObject({ exportName: "BlenderJob" as const, worker }),
-      BLENDER_SESSIONS: bindings.durableObject({ exportName: "BlenderSession" as const, worker }),
+      BLENDER: bindings.durableObject({ exportName: "BlenderContainer" as const, worker }),
+      BLENDER_SESSIONS: bindings.durableObject({ exportName: "SceneContainer" as const, worker }),
       SCENE_JOBS: bindings.durableObject({ exportName: "SceneJob" as const, worker }),
-      BROWSER: bindings.durableObject({ exportName: "BrowserJob" as const, worker }),
-      TOOLS: bindings.durableObject({ exportName: "RecipeJob" as const, worker }),
+      BROWSER: bindings.durableObject({ exportName: "BrowserContainer" as const, worker }),
+      TOOLS: bindings.durableObject({ exportName: "ToolsContainer" as const, worker }),
     },
   },
 });
