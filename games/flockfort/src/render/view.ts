@@ -368,7 +368,7 @@ export class View {
       for (const [id, other] of this.last) {
         const actor = this.actors.get(id);
 
-        if (id === unit.id || !actor?.root.visible) {
+        if (!actor || id === unit.id || !actor.root.visible) {
           continue;
         }
 
