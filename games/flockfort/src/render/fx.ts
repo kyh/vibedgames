@@ -11,7 +11,7 @@ import type { Stroke, StrokeKind } from "./strokes.ts";
 const CHIPS = 260;
 const WORDS = 18;
 const TAU = Math.PI * 2;
-const FLAT = new Set<StrokeKind>(["crown", "dent", "ring"]);
+const FLAT = new Set<StrokeKind>(["bloom", "claw", "crack", "crown", "dent", "ring"]);
 const EYE = { y: Math.sin(0.873), z: Math.cos(0.873) };
 
 /** A light side and a shaded side. */
@@ -305,6 +305,12 @@ export class Fx {
     }
   }
 
+  /** A wall gives a step: bits jump off it and dust falls round its foot. */
+  crumble(kind: PieceKind, x: number, z: number, now: number, colors: string[]) {
+    this.roll(x, z, now, 8, 0.9, STUFF[kind] === "hay" ? STRAW : SOOT);
+    this.chip(x, 1.1, z, now, colors, 9, 0.8, STUFF[kind] === "stone" ? "rock" : "plank");
+  }
+
   /** A little dust at running feet. */
   scuff(x: number, z: number, now: number) {
     this.stroke("puff", DUST, now, {
@@ -376,18 +382,6 @@ export class Fx {
     this.chomp(x, y + 0.35, z, now, 1);
     this.chip(x, y, z, now, colors, 9, 0.5);
     this.roll(x, z, now, 5, 0.5, DUST);
-  }
-
-  private burst(x: number, z: number, now: number, wide: number, wash: Wash) {
-    this.stroke("crown", wash, now, {
-      grow: 1.5,
-      life: 0.5,
-      size: wide * 1.7,
-      turn: some(0, TAU),
-      x,
-      y: 0.1,
-      z,
-    });
   }
 
   /** Jaws snapping shut in front of a muzzle. */
@@ -481,7 +475,17 @@ export class Fx {
 
   /** The wool comes off. */
   shear(x: number, z: number, now: number) {
-    this.burst(x, z, now, 1.9, FLASH);
+    for (const [i, wait] of [0, 0.05, 0.1].entries()) {
+      this.stroke("claw", ["#fffdf0", "#ff6b4a"], now, {
+        life: 0.42,
+        size: 1.9 - Math.abs(i - 1) * 0.35,
+        turn: -0.7,
+        wait,
+        x: x + (i - 1) * 0.75,
+        y: 0.1,
+        z: z + (i - 1) * 0.5,
+      });
+    }
 
     for (let i = 0; i < 16; i += 1) {
       const a = (i / 16) * TAU + some(-0.2, 0.2);
@@ -522,7 +526,16 @@ export class Fx {
 
   /** Out of the pen. */
   free(x: number, z: number, now: number, color: string) {
-    this.burst(x, z, now, 2.1, GOLD);
+    this.stroke("bloom", ["#fff7c9", "#ff9fc0"], now, {
+      grow: 1.7,
+      life: 0.7,
+      size: 1.75,
+      spin: 0.12,
+      turn: some(0, TAU),
+      x,
+      y: 0.1,
+      z,
+    });
 
     for (let i = 0; i < 12; i += 1) {
       const side = i % 2 ? 1 : -1;
@@ -569,7 +582,6 @@ export class Fx {
   /** Jaws clap on empty air, and the air whistles past. */
   whiff(x: number, z: number, now: number) {
     this.chomp(x, 1.1, z, now, 1);
-    this.crown(x, z, now, 1.5, 0.4);
 
     for (let i = 0; i < 6; i += 1) {
       const a = (i / 6) * TAU + some(-0.2, 0.2);
@@ -616,15 +628,29 @@ export class Fx {
       this.prints.set(key, print);
     }
 
+    let high = y;
+
+    while (high < y + 4 && this.clear(x, high + 1, z, 1.1) < 1) {
+      high += 0.4;
+    }
+
     word.sprite.material.map = print;
     word.sprite.material.needsUpdate = true;
-    Object.assign(word, { born: now, size, x, y, z });
+    Object.assign(word, { born: now, size, x, y: high, z });
   }
 
   /** A boulder comes down. */
   crater(x: number, z: number, now: number) {
     this.stroke("dent", ["#a58358", "#6f5546"], now, { life: 7, size: 2.6, x, y: 0.05, z });
-    this.burst(x, z, now, 2.6, ["#f3e2bd", "#b98f62"]);
+    this.stroke("crack", ["#6f5546", "#4d3a3c"], now, {
+      grow: 1.25,
+      life: 1.6,
+      size: 3.4,
+      turn: some(0, TAU),
+      x,
+      y: 0.07,
+      z,
+    });
     this.roll(x, z, now, 18, 1.8, ["#d9b98a", "#94755a"]);
     this.chip(
       x,

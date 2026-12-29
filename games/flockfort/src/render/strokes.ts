@@ -6,6 +6,9 @@ const ROOM = 360;
 
 const KINDS = {
   bite: 9,
+  bloom: 11,
+  claw: 12,
+  crack: 13,
   crown: 10,
   dent: 8,
   heart: 5,
@@ -69,7 +72,7 @@ void main() {
   float s = sin(aLook.z);
   vec2 way = mat2(c, s, -s, c) * vP * aLook.y;
   vWorld = aAt;
-  if (vKind == 7 || vKind == 8 || vKind == 10) {
+  if (vKind == 7 || vKind == 8 || vKind >= 10) {
     vWorld += vec3(way.x, 0.0, -way.y);
     gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
   } else {
@@ -164,6 +167,25 @@ void main() {
     float in1 = mix(0.3, 0.72, vAge) + late * 0.3;
     d = max(r - out1, in1 - r);
     lit = step(r, mix(in1, out1, 0.55));
+  } else if (vKind == 11) {
+    float petal = pow(abs(cos(a * 4.0)), 0.55);
+    float out1 = (0.5 + 0.42 * petal) * smoothstep(-0.25, 0.3, vAge);
+    float in1 = mix(0.16, 0.86, late);
+    d = max(r - out1, in1 - r);
+    lit = step(r, out1 * 0.66);
+  } else if (vKind == 12) {
+    float draw = smoothstep(0.0, 0.3, vAge) * 2.0 - 1.0;
+    float bow = p.x + p.y * p.y * 0.16;
+    float wide = 0.13 * (1.0 - p.y * p.y) * (1.0 - late);
+    d = max(abs(bow) - wide, -p.y - draw);
+    lit = step(abs(bow), wide * 0.55);
+  } else if (vKind == 13) {
+    float n = floor(a * 7.0 / 6.28318 + 0.5);
+    float own1 = fract(sin(n * 12.9 + vSeed * 78.0) * 437.5);
+    float off = a - n * 6.28318 / 7.0 + sin(r * 11.0 + n * 2.0) * 0.16 + (own1 - 0.5) * 0.5;
+    float reach1 = (0.62 + own1 * 0.36) * smoothstep(-0.05, 0.12, vAge);
+    d = max(abs(off) * r - 0.055 * (1.0 - r / reach1) * (1.0 - late), r - reach1);
+    lit = 0.0;
   } else {
     float edge = 0.72 + (texture2D(uGrain, vec2(cos(a), sin(a)) * 0.09 + vSeed).g - 0.5) * 0.6;
     d = r - edge * (1.0 - smoothstep(0.8, 1.0, vAge));

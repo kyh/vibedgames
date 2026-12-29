@@ -13,6 +13,8 @@ import {
   FLIGHT,
   GRACE,
   HURL,
+  ROOTED,
+  WINDED,
   GRID,
   HEAD_START,
   HOWL_CD,
@@ -354,6 +356,10 @@ export class World {
   }
 
   speedOf(unit: Unit, now: number) {
+    if (unit.team === "wolf" && now < unit.skillAt - HOWL_CD + ROOTED) {
+      return 0;
+    }
+
     if (unit.puff) {
       return PUFF_SPEED;
     }
@@ -850,7 +856,7 @@ export class World {
     this.events.push({ by: hunter.id, id: sheep.id, type: "catch", x: sheep.x, y: sheep.y });
     wolf.biteAt = Math.max(wolf.biteAt, now + HURL);
     sheep.puff = true;
-    sheep.graceUntil = now + FLIGHT;
+    sheep.graceUntil = now + FLIGHT + WINDED;
     sheep.life += 1;
     const spot = this.penSpot(sheep);
     sheep.x = spot.x;

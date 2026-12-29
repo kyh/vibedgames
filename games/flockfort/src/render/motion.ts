@@ -136,13 +136,13 @@ export const joy = (since: number) => {
 };
 
 /** How much of being caught is spent in the wolf's grip, before the flight to the pen. */
-export const GRIP = 0.27;
+export const GRIP = 0.34;
 
 /** Hurling a catch: -1 it is swung up overhead, 1 let go, then down. */
 export const hurl = (since: number) => {
   const go = GRIP * FLIGHT;
 
-  if (since < 0.1 || since > 1) {
+  if (since < 0.1 || since > 1.05) {
     return 0;
   }
 
@@ -152,7 +152,7 @@ export const hurl = (since: number) => {
 
   return since < go + 0.05
     ? -1 + ((since - go + 0.05) / 0.1) * 2
-    : (1 - (since - go - 0.05) / (0.95 - go)) ** 2;
+    : (1 - (since - go - 0.05) / (1 - go)) ** 2;
 };
 
 /** Where in its flight a caught sheep is: 0 still in the grip, 1 landed. */

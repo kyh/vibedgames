@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 
 export interface Place {
@@ -122,4 +123,34 @@ export const crag = (r: number, seed: number, detail = 1) => {
   g.computeVertexNormals();
 
   return g;
+};
+
+/** A cut stone: a crooked block, each corner struck off to a flat facet of its own size. */
+export const hewn = (w: number, h: number, d: number, seed: number) => {
+  const roll = (n: number) => Math.abs(Math.sin(seed * 12.9 + n * 78.2) * 437.5) % 1;
+  const spots: THREE.Vector3[] = [];
+
+  for (let i = 0; i < 8; i += 1) {
+    const x = i % 2 ? 1 : -1;
+    const y = i % 4 > 1 ? 1 : -1;
+    const z = i > 3 ? 1 : -1;
+    const lean = y > 0 ? 0.88 + roll(i) * 0.1 : 1;
+    const off = 0.16 + roll(i + 9) * 0.3;
+
+    for (const [ax, ay, az] of [
+      [off, 0, 0.05],
+      [0.05, off * 1.2, 0],
+      [0, 0.05, off],
+    ] as const) {
+      spots.push(
+        new THREE.Vector3(
+          x * (w / 2) * lean * (1 - ax),
+          y * (h / 2) * (1 - ay) * (0.94 + roll(i + 21) * 0.1),
+          z * (d / 2) * lean * (1 - az),
+        ),
+      );
+    }
+  }
+
+  return new ConvexGeometry(spots);
 };

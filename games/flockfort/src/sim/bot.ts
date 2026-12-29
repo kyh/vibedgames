@@ -346,8 +346,12 @@ export class Bots {
 
     if (next && Math.hypot(unit.x - bx, unit.y - by) < dt * 1.5) {
       const face = Math.atan2(next.y - by, next.x - bx);
+      const { piece, tree } = world.biteTarget(unit, face);
       unit.face = face;
-      world.bite(unit, face, now);
+
+      if (piece || tree >= 0) {
+        world.bite(unit, face, now);
+      }
     }
   }
 

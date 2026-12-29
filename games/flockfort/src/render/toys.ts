@@ -3,7 +3,7 @@ import type * as THREE from "three";
 import type { PieceKind } from "../shared/constants.ts";
 import { PAINT as P } from "./palette.ts";
 import { moss, skirt } from "./foliage.ts";
-import { ball, block, cone, crag, drum, part, ring, weld } from "./shapes.ts";
+import { ball, block, cone, crag, drum, hewn, part, ring, weld } from "./shapes.ts";
 
 type Parts = THREE.BufferGeometry[];
 
@@ -173,86 +173,78 @@ const timber = (wear: Wear = 0, kin: Kin = 0) => {
   return weld(parts);
 };
 
-const COURSES = [
-  { count: 4, size: 0.98, spread: 0.68, y: 0.36 },
-  { count: 4, size: 0.86, spread: 0.6, y: 0.98 },
-  { count: 2, size: 0.84, spread: 0.42, y: 1.54 },
-];
-
 const STONES = [P.stone, P.stoneLight, "#b5a49a", "#d2bfa6"] as const;
 
-const great = (wear: Wear) => [
-  part(crag(1, 5, 1), P.stone, { at: [-0.12, 0.62, -0.08], scale: [0.95, 1.05, 0.9] }),
-  part(block(0.74, 0.56, 0.7, 0.2), P.stoneLight, {
-    at: [0.62, 0.3, 0.52],
-    turn: [0, 0.5, 0.06],
-    wobble: 0.07,
-  }),
-  part(block(0.6, 0.44, 0.56, 0.18), "#b5a49a", {
-    at: [-0.62, 0.22, 0.68],
-    turn: [0, -0.4, 0],
-    wobble: 0.07,
-  }),
-  ...(wear < 2
-    ? [
-        part(block(0.62, 0.42, 0.6, 0.18), "#d2bfa6", {
-          at: [0.62, 0.76, 0.42],
-          turn: [0.1, 0.9, -0.12],
-          wobble: 0.07,
-        }),
-      ]
-    : []),
-  ...(wear < 1
-    ? [
-        part(block(1.02, 0.3, 0.86, 0.13), P.stoneLight, {
-          at: [-0.08, 1.68, -0.08],
-          turn: [0.05, 0.4, -0.1],
-          wobble: 0.06,
-        }),
-      ]
-    : []),
-];
+type Hewn = readonly [x: number, y: number, z: number, w: number, h: number, d: number];
 
-const CAIRN = [
-  { r: 1, y: 0.3, tall: 0.62 },
-  { r: 0.8, y: 0.86, tall: 0.56 },
-  { r: 0.6, y: 1.36, tall: 0.5 },
-  { r: 0.4, y: 1.8, tall: 0.44 },
+const LAID: Hewn[][][] = [
+  [
+    [
+      [-0.5, 0.36, 0.5, 1.02, 0.76, 0.96],
+      [0.52, 0.32, 0.46, 0.94, 0.68, 1.02],
+      [-0.48, 0.34, -0.5, 0.98, 0.72, 0.98],
+      [0.5, 0.36, -0.52, 1, 0.76, 0.94],
+    ],
+    [
+      [-0.12, 1.02, 0.42, 1.16, 0.66, 0.94],
+      [0.72, 0.9, 0.1, 0.56, 0.54, 0.84],
+      [-0.1, 1.02, -0.52, 1.24, 0.66, 0.86],
+    ],
+    [[0.02, 1.58, 0, 0.98, 0.56, 0.92]],
+  ],
+  [
+    [
+      [-0.3, 0.52, 0.02, 1.36, 1.12, 1.7],
+      [0.68, 0.34, 0.5, 0.72, 0.72, 0.9],
+      [0.7, 0.4, -0.5, 0.7, 0.84, 0.92],
+    ],
+    [[0.46, 1.06, 0.12, 0.94, 0.62, 1.16]],
+    [[-0.42, 1.34, -0.06, 0.94, 0.54, 1.1]],
+  ],
+  [
+    [
+      [0, 0.36, 0.5, 1.9, 0.76, 0.94],
+      [-0.5, 0.36, -0.5, 0.96, 0.76, 0.94],
+      [0.5, 0.33, -0.5, 0.94, 0.7, 0.98],
+    ],
+    [
+      [-0.48, 1.04, 0.06, 0.94, 0.66, 1.42],
+      [0.46, 0.98, 0.1, 0.86, 0.62, 1.3],
+    ],
+    [[0.06, 1.58, 0.06, 1.2, 0.5, 0.94]],
+  ],
 ];
-
-const cairn = (wear: Wear) =>
-  CAIRN.slice(0, 4 - wear).map(({ r, tall, y }, i) =>
-    part(block(r * 1.9, tall, r * 1.75, tall * 0.42), STONES[(i * 3 + 1) % 4] ?? P.stone, {
-      at: [Math.sin(i * 2.2) * 0.1, y, Math.cos(i * 1.7) * 0.08],
-      turn: [0, i * 0.7, (i % 2 ? 1 : -1) * 0.05],
-      wobble: 0.08,
-    }),
-  );
 
 const cobble = (wear: Wear = 0, kin: Kin = 0) => {
-  if (kin > 0) {
-    return weld([skirt(0.99, 52, 0.5), ...(kin === 1 ? great(wear) : cairn(wear))]);
-  }
-
   const parts: Parts = [skirt(0.99, 52, 0.7)];
 
-  for (const [row, c] of COURSES.entries()) {
-    const kept = [c.count, row === 2 ? 0 : c.count, [4, 2, 0][row] ?? 0][wear] ?? c.count;
-
-    for (let i = 0; i < kept; i += 1) {
-      const a = (i / c.count) * Math.PI * 2 + Math.PI / 4 + row * 0.1;
-      const s = c.size * (1 + (((i + row) % 3) - 1) * 0.08);
+  for (const [row, course] of (LAID[kin] ?? []).slice(0, 3 - wear).entries()) {
+    for (const [i, [x, y, z, w, h, d]] of course.entries()) {
       parts.push(
-        part(block(s * 1.04, s * 0.72, s, 0.2), STONES[(i * 3 + row) % 4] ?? P.stone, {
-          at: [Math.cos(a) * c.spread, c.y, Math.sin(a) * c.spread],
-          turn: [0, (((i * 5 + row) % 5) - 2) * 0.09, ((i % 3) - 1) * 0.04],
-          wobble: 0.075,
-        }),
+        part(
+          hewn(w, h, d, i * 3.1 + row * 7.3 + kin * 13),
+          STONES[(i * 3 + row + kin) % 4] ?? P.stone,
+          {
+            at: [x, y, z],
+            turn: [0, (((i * 5 + row) % 5) - 2) * 0.05, ((i % 3) - 1) * 0.04],
+            wash: 0.8,
+          },
+        ),
       );
     }
   }
 
-  parts.push(...moss(0.24, 0.62, 1.24, 0.6));
+  const [mx, my, mz] = [
+    [-0.56, 1.36, 0.5],
+    [-0.5, 1.6, 0.1],
+    [0.5, 1.3, 0.4],
+  ][kin] ?? [0, 0, 0];
+
+  if (wear === 0) {
+    parts.push(...moss(0.3, mx ?? 0, my ?? 0, mz ?? 0));
+  }
+
+  parts.push(...moss(0.2, 0.86, 0.68, 0.86));
 
   for (let i = 0; i < wear * 4; i += 1) {
     parts.push(

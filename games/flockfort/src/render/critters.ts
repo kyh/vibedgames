@@ -76,37 +76,6 @@ export interface Figure {
   tall: number;
 }
 
-const LILAC = "#c3c2ea";
-
-const swirls = (rx: number, ry: number, rz: number) =>
-  [
-    [2.5, 0.5, 0.2],
-    [3.3, 0.75, -0.4],
-    [4, 0.35, 0.5],
-    [2.9, 0.02, 2.4],
-    [3.75, -0.12, 0.9],
-    [1.75, 0.3, 0.1],
-    [4.65, 0.2, 0.7],
-    [1.9, -0.2, 2.2],
-    [4.5, -0.25, 1.4],
-    [3.15, 1.1, 0.4],
-  ].map(([a = 0, up = 0, roll = 0]) => {
-    const d = new THREE.Vector3(
-      Math.sin(a) * Math.cos(up),
-      Math.sin(up),
-      Math.cos(a) * Math.cos(up),
-    );
-
-    const face = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d);
-
-    const g = new THREE.TorusGeometry(0.13, 0.022, 5, 12, Math.PI * 1.25)
-      .rotateZ(roll)
-      .applyQuaternion(face)
-      .translate(d.x * rx, d.y * ry, d.z * rz);
-
-    return part(g, LILAC, { wash: 0 });
-  });
-
 const scarf = (color: string, y: number, r: number) => [
   part(ring(r, 0.115), color, { at: [0, y, 0.03], turn: [Math.PI / 2 - 0.12, 0, 0], wash: 0.8 }),
   part(ball(0.15, 10), color, { at: [0.34, y - 0.03, r * 0.84], scale: [1.1, 0.95, 0.8] }),
@@ -143,7 +112,6 @@ export const sheepFigure = (color: string) =>
     body: weld([
       fleece(0.72, 0.68, 0.68, 0.17, true).translate(0, 0.9, 0),
       part(ball(0.52, 20), SKIN, { at: [0, 1, 0.23], scale: [1.06, 0.92, 0.92], wash: 0.35 }),
-      ...swirls(0.765, 0.725, 0.725).map((g) => g.translate(0, 0.9, 0)),
       ...curlsOnTop(),
       ...scarf(color, 0.47, 0.55),
     ]),
@@ -302,6 +270,44 @@ const tuft = () =>
     }),
   );
 
+const mantle = () => {
+  const spot: number[] = [];
+  const rows = 26;
+  const across = 10;
+
+  const at = (row: number, col: number) => {
+    const down = 0.16 + (row / rows) * 1.44;
+    const tooth = 1 - (((row / rows) * 4.5 + 0.35) % 1);
+    const half = (0.34 + tooth * 0.3) / Math.max(0.34, Math.sin(down));
+    const a = Math.PI + ((col / across) * 2 - 1) * half;
+    const flat = Math.sin(down) * 1.012;
+
+    return [Math.sin(a) * flat, Math.cos(down) * 1.012, Math.cos(a) * flat];
+  };
+
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < across; col += 1) {
+      spot.push(
+        ...at(row, col),
+        ...at(row + 1, col),
+        ...at(row, col + 1),
+        ...at(row, col + 1),
+        ...at(row + 1, col),
+        ...at(row + 1, col + 1),
+      );
+    }
+  }
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(spot, 3));
+
+  return part(smoothed(squat(g, 0.16)), FUR_DARK, {
+    at: [0, 1.14, 0],
+    scale: [0.98, 1, 0.92],
+    wash: 0,
+  });
+};
+
 /** A wolf: a great plum pear in a striped jumper, all snout, ears and tail. */
 export const wolfFigure = (color: string) =>
   ({
@@ -316,8 +322,9 @@ export const wolfFigure = (color: string) =>
       part(squat(new THREE.SphereGeometry(1, 28, 20), 0.16), FUR, {
         at: [0, 1.14, 0],
         scale: [0.98, 1, 0.92],
-        wash: 0.5,
+        wash: 0.32,
       }),
+      mantle(),
       ...jumper(color),
       spike(0.88, 1.36, 0.16, -2, 1.1, FUR),
       spike(0.94, 1.14, 0.14, -1.85, 0.9, FUR_DARK),

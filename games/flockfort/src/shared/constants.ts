@@ -46,6 +46,12 @@ export const GRACE = 2.5;
 /** From the bite to landing in the pen, when nobody can be freed yet. */
 export const FLIGHT = 1.55;
 
+/** A moment on the ground in the pen before a friend's touch counts. */
+export const WINDED = 0.4;
+
+/** How long a howl roots a wolf to the spot. */
+export const ROOTED = 0.9;
+
 /** How long a wolf is busy hurling what it caught. */
 export const HURL = 0.9;
 

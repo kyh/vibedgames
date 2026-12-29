@@ -19,10 +19,12 @@ import {
   tuft,
 } from "./foliage.ts";
 import { BLADES, MEADOW, bareness, survey } from "./meadow.ts";
-import { finish, painted, walled } from "./paint.ts";
+import { FIELD, finish, painted } from "./paint.ts";
 import { PAINT as P } from "./palette.ts";
 import { ball, block, cone, drum, part, ring, weld } from "./shapes.ts";
 import { fencePost, ropeSpan } from "./toys.ts";
+import { Veils, hides } from "./veil.ts";
+import type { Body } from "./veil.ts";
 
 const APRON = 60;
 const LEAF_SHADE = "#8fc4dc";
@@ -230,13 +232,8 @@ interface Leafy extends Spot {
   duck: number;
   wantDuck: number;
   fall: number;
-}
-
-/** Something a tree must not hide. */
-export interface Behind {
-  x: number;
-  y: number;
-  wide: number;
+  veil: number;
+  wantVeil: number;
 }
 
 const KINDS = [
@@ -253,6 +250,15 @@ const KINDS = [
 const FIR = 5;
 
 const BUSH = 6;
+const CROWDED = 13;
+
+const LEAFY = {
+  brush: 0.02,
+  own: LEAVES,
+  shade: LEAF_SHADE,
+  whole: true,
+  wind: 0.02,
+};
 
 const kindAt = (x: number, z: number, roll: number) => {
   const zone = Math.sin(x * 0.17 + 1.3) + Math.cos(z * 0.21 + x * 0.05);
@@ -271,11 +277,12 @@ const kindAt = (x: number, z: number, roll: number) => {
 /** The meadow: painted ground, pen, den, trees and rocks, all from the round's seed. */
 export class Ground {
   readonly group = new THREE.Group();
-  private readonly paint = walled();
+  private readonly paint = painted(FIELD);
   private readonly petals = painted({ brush: 0, whole: true });
   private readonly set = new THREE.Group();
   private readonly stumps: THREE.InstancedMesh;
   private readonly leaves: THREE.InstancedMesh[];
+  private readonly veils: Veils;
   private scattered: THREE.InstancedMesh[] = [];
   private leafy: Leafy[] = [];
   private lookAt = 0;
@@ -290,17 +297,11 @@ export class Ground {
     floor.position.set(MID, 0, MID);
     floor.receiveShadow = true;
 
-    const leaf = painted({
-      brush: 0.02,
-      own: LEAVES,
-      peek: true,
-      shade: LEAF_SHADE,
-      whole: true,
-      wind: 0.02,
-    });
+    const leaf = painted(LEAFY);
+    const grown = KINDS.map((grow) => grow());
 
-    this.leaves = KINDS.map((grow, i) => {
-      const mesh = new THREE.InstancedMesh(grow(), leaf, i < BUSH ? 260 : 200);
+    this.leaves = grown.map((cut, i) => {
+      const mesh = new THREE.InstancedMesh(cut, leaf, i < BUSH ? 260 : 200);
       mesh.castShadow = true;
       mesh.receiveShadow = false;
       mesh.frustumCulled = false;
@@ -308,11 +309,12 @@ export class Ground {
 
       return mesh;
     });
+    this.veils = new Veils(new Map(grown.slice(0, BUSH).map((cut, i) => [`${i}`, cut])), LEAFY, 24);
     this.stumps = new THREE.InstancedMesh(stump(), this.paint, 40);
     this.stumps.frustumCulled = false;
     this.stumps.receiveShadow = true;
     this.stumps.count = 0;
-    this.group.add(floor, this.set, this.stumps);
+    this.group.add(floor, this.set, this.stumps, this.veils.group);
   }
 
   private scatter(
@@ -340,13 +342,14 @@ export class Ground {
   }
 
   /**
-   * Draw the trees in reach of the camera, duck the ones that stand in front of something, and drop
-   * the ones bitten down.
+   * Draw the trees in reach of the camera: ducked before a fort piece, see-through before a body,
+   * gone once bitten down.
    */
   sway(
     world: World,
     view: { eye: THREE.Vector3; look: THREE.Vector3; reach: number },
-    behind: Behind[],
+    behind: Body[],
+    bodies: Body[],
     now: number,
     dt: number,
   ) {
@@ -354,7 +357,9 @@ export class Ground {
       this.lookAt = now + 0.08;
 
       for (const t of this.leafy) {
-        t.wantDuck = t.kind < BUSH && Ground.hides(t, view.eye, behind) ? 1 : 0;
+        const spot = { tall: 2.5 * t.lofty * t.size, wide: 0.85 * t.size, x: t.x, z: t.z };
+        t.wantVeil = t.kind < BUSH && hides(spot, view.eye, bodies) ? 1 : 0;
+        t.wantDuck = t.kind < BUSH && hides(spot, view.eye, behind) ? 1 : 0;
       }
     }
 
@@ -365,13 +370,13 @@ export class Ground {
     const size = new THREE.Vector3();
     const counts = this.leaves.map(() => 0);
     let cut = 0;
+    this.veils.begin();
 
     for (const t of this.leafy) {
       const down = t.tile >= 0 && world.felled.has(t.tile);
-      t.duck += Math.max(-dt * 3.4, Math.min(dt * 3.4, t.wantDuck - t.duck));
-      t.fall += ((down ? 1 : 0) - t.fall) * Math.min(1, dt * (down ? 6 : 2.5));
+      Ground.ease(t, down, dt);
 
-      if (Math.abs(t.x - view.look.x) > view.reach || Math.abs(t.z - view.look.z) > view.reach) {
+      if (!Ground.near(t, view)) {
         continue;
       }
 
@@ -384,7 +389,9 @@ export class Ground {
       const n = counts[t.kind] ?? 0;
       const drawn = this.leaves[t.kind];
 
-      if (drawn && n < drawn.instanceMatrix.count) {
+      const sheer = t.veil > 0.02 && this.veils.add(`${t.kind}`, m, t.veil);
+
+      if (!sheer && drawn && n < drawn.instanceMatrix.count) {
         drawn.setMatrixAt(n, m);
         counts[t.kind] = n + 1;
       }
@@ -400,22 +407,23 @@ export class Ground {
       mesh.instanceMatrix.needsUpdate = true;
     }
 
+    this.veils.end();
     this.stumps.count = cut;
     this.stumps.instanceMatrix.needsUpdate = true;
   }
 
-  private static hides(trunk: Leafy, eye: THREE.Vector3, behind: Behind[]) {
-    const away = Math.hypot(trunk.x - eye.x, trunk.z - eye.z);
-    const ux = (trunk.x - eye.x) / away;
-    const uz = (trunk.z - eye.z) / away;
+  private static ease(t: Leafy, down: boolean, dt: number) {
+    t.duck += Math.max(-dt * 3.4, Math.min(dt * 3.4, t.wantDuck - t.duck));
+    t.fall += ((down ? 1 : 0) - t.fall) * Math.min(1, dt * (down ? 6 : 2.5));
+    t.veil += Math.max(-dt * 5, Math.min(dt * 5, t.wantVeil - t.veil));
+  }
 
-    return behind.some((b) => {
-      const dx = b.x - trunk.x;
-      const dz = b.y - trunk.z;
-      const past = dx * ux + dz * uz;
-
-      return past > -0.4 && past < 3 && Math.abs(dx * uz - dz * ux) < b.wide + 1.05;
-    });
+  private static near(t: Leafy, view: { eye: THREE.Vector3; look: THREE.Vector3; reach: number }) {
+    return (
+      Math.abs(t.x - view.look.x) < view.reach &&
+      Math.abs(t.z - view.look.z) < view.reach &&
+      Math.hypot(t.x - view.eye.x, t.z - view.eye.z) > CROWDED
+    );
   }
 
   private grow(world: World, rng: () => number) {
@@ -427,7 +435,9 @@ export class Ground {
       size,
       tile,
       turn: rng() * Math.PI * 2,
+      veil: 0,
       wantDuck: 0,
+      wantVeil: 0,
       x,
       z,
     });

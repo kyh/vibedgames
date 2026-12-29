@@ -4,8 +4,10 @@ import { BRACE_RADIUS, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
 import type { Piece, World } from "../sim/world.ts";
 import type { Mist } from "./mist.ts";
-import { walled } from "./paint.ts";
+import { FIELD, painted } from "./paint.ts";
 import { TOYS, boulder, bunting, stone } from "./toys.ts";
+import { Veils, hides } from "./veil.ts";
+import type { Body } from "./veil.ts";
 
 const ROOM = 440;
 const BARS = 3;
@@ -16,6 +18,8 @@ interface Look {
   hitAt: number;
   hp: number;
   kind: PieceKind;
+  veil: number;
+  wear: number;
 }
 
 export type Stamps = Map<PieceKind, THREE.BufferGeometry>;
@@ -26,6 +30,7 @@ export const stampPieces = () => new Map(PIECE_KINDS.map((kind) => [kind, TOYS[k
 const WORN = new Set<PieceKind>(["bale", "timber", "cobble", "barn"]);
 const KINS = new Set<PieceKind>(["bale", "timber", "cobble"]);
 
+const TALL = new Set<PieceKind>(["barn", "chime", "honey", "lantern"]);
 const STRUNG = new Set<PieceKind>(["bale", "timber", "cobble", "hollow"]);
 const HEIGHTS = [0.84, 0.7, 0.92, 0.77];
 
@@ -90,6 +95,8 @@ export class Forts {
   private readonly parts = new THREE.InstancedBufferAttribute(new Float32Array(BARS), 1);
   private readonly stones: THREE.InstancedMesh;
   private readonly lines: THREE.InstancedMesh;
+  private readonly veils: Veils;
+  private seenAt = 0;
   readonly rocks: THREE.InstancedMesh;
   private readonly m = new THREE.Matrix4();
   private readonly at = new THREE.Vector3();
@@ -99,7 +106,7 @@ export class Forts {
   private readonly tint = new THREE.Color();
 
   constructor(stamps: Stamps) {
-    const paint = walled();
+    const paint = painted(FIELD);
     const cuts = new Map<string, THREE.BufferGeometry>();
 
     for (const [kind, stamp] of stamps) {
@@ -125,6 +132,11 @@ export class Forts {
       this.group.add(mesh);
     }
 
+    this.veils = new Veils(
+      new Map([...cuts].filter(([key]) => [...TALL].some((kind) => key.startsWith(kind)))),
+      FIELD,
+      8,
+    );
     this.bars = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(1, 1),
       new THREE.ShaderMaterial({
@@ -149,11 +161,17 @@ export class Forts {
     this.lines.castShadow = true;
     this.lines.frustumCulled = false;
     this.lines.count = 0;
-    this.group.add(this.bars, this.stones, this.rocks, this.lines);
+    this.group.add(this.bars, this.stones, this.rocks, this.lines, this.veils.group);
   }
 
   /** Brace domes standing now, set by the effects. */
   domes: { x: number; z: number }[] = [];
+
+  /** Whom no tall piece may hide. */
+  bodies: Body[] = [];
+
+  /** Pieces that broke a step further since the last look. */
+  cracked: Piece[] = [];
 
   reset() {
     this.looks.clear();
@@ -174,7 +192,7 @@ export class Forts {
     let look = this.looks.get(p.id);
 
     if (!look) {
-      look = { bornAt: now, hitAt: 0, hp: p.hp, kind: p.kind };
+      look = { bornAt: now, hitAt: 0, hp: p.hp, kind: p.kind, veil: 0, wear: 0 };
       this.looks.set(p.id, look);
     }
 
@@ -221,6 +239,10 @@ export class Forts {
     clear: (x: number, y: number, z: number) => number,
   ) {
     const counts = new Map<string, number>();
+    const dt = Math.max(0, Math.min(0.1, now - this.seenAt));
+    this.seenAt = now;
+    this.cracked = [];
+    this.veils.begin();
     const hurt: { p: Piece; part: number; at: number }[] = [];
 
     for (const p of world.pieces.values()) {
@@ -231,7 +253,8 @@ export class Forts {
       const part = Math.min(1, p.hp / PIECES[p.kind].hp);
       const guise = fooled && p.kind === "hollow" ? "bale" : p.kind;
       const kin = KINS.has(guise) ? Math.floor(Math.abs(Math.sin(p.id * 7.7 + p.x)) * 2.99) : 0;
-      const looks = `${guise}${wearOf(guise, part)}${kin || ""}`;
+      const wear = wearOf(guise, part);
+      const looks = `${guise}${wear}${kin || ""}`;
       const mesh = this.meshes.get(looks);
       const n = counts.get(looks) ?? 0;
 
@@ -240,8 +263,18 @@ export class Forts {
       }
 
       const look = this.lookOf(p, now);
+
+      if (wear > look.wear) {
+        this.cracked.push(p);
+        look.hitAt = now;
+      }
+
+      look.wear = wear;
       this.stamp(mesh, n, p, look, now);
-      counts.set(looks, n + 1);
+
+      if (!this.veiled(looks, p, look, camera, dt)) {
+        counts.set(looks, n + 1);
+      }
 
       if (part < 0.99 && now - look.hitAt < SHOWN && mist.sees(p.x, p.y)) {
         hurt.push({ at: look.hitAt, p, part });
@@ -257,6 +290,7 @@ export class Forts {
       }
     }
 
+    this.veils.end();
     this.barsOver(hurt, camera, clear);
     this.stringUp(world, now);
     this.placeStones(world, mist);
@@ -267,6 +301,19 @@ export class Forts {
         this.known.delete(id);
       }
     }
+  }
+
+  private veiled(looks: string, p: Piece, look: Look, camera: THREE.Camera, dt: number) {
+    if (!TALL.has(p.kind)) {
+      return false;
+    }
+
+    const half = PIECES[p.kind].size / 2;
+    const spot = { tall: TOPS[p.kind] * 0.8, wide: half * 0.8, x: p.x + half, z: p.y + half };
+    const want = hides(spot, camera.position, this.bodies) ? 1 : 0;
+    look.veil += Math.max(-dt * 5, Math.min(dt * 5, want - look.veil));
+
+    return look.veil > 0.02 && this.veils.add(looks, this.m, look.veil);
   }
 
   private stringUp(world: World, now: number) {

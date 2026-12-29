@@ -89,6 +89,22 @@ const shutEye = (g: Pen, e: Eye, up: boolean) => {
   });
 };
 
+const beam = (g: Pen, e: Eye) => {
+  g.save();
+  oval(g, e.x, e.y, e.w + 5, e.h + 5);
+  g.clip();
+  g.fillStyle = "#ffdcb4";
+  oval(g, e.x, e.y + e.h * 1.42, e.w * 1.5, e.h * 0.86);
+  g.fill();
+  g.lineWidth = 9;
+  g.strokeStyle = P.ink;
+  g.stroke();
+  g.restore();
+  g.fillStyle = "#ffffff";
+  oval(g, e.x + e.look - e.w * 0.26, e.y - e.h * 0.34, e.w * 0.36, e.h * 0.3, -0.3);
+  g.fill();
+};
+
 const squint = (g: Pen, e: Eye, side: number) => {
   stroke(g, 13, () => {
     g.moveTo(e.x + side * e.w * 0.9, e.y - e.h * 0.42);
@@ -182,13 +198,15 @@ const sheepFace = (g: Pen, mood: Mood) => {
 
     if (mood === "blink") {
       shutEye(g, e, false);
-    } else if (mood === "glad") {
-      shutEye(g, e, true);
     } else if (mood === "push") {
       squint(g, e, side);
     } else {
       openEye(g, e);
       lash(g, e, side);
+    }
+
+    if (mood === "glad") {
+      beam(g, e);
     }
 
     if (mood === "sad") {
@@ -207,8 +225,9 @@ const sheepFace = (g: Pen, mood: Mood) => {
       });
     } else {
       stroke(g, 10, () => {
-        g.moveTo(x - side * 14, 44);
-        g.quadraticCurveTo(x + side * 6, 32, x + side * 24, 42);
+        const up = mood === "glad" ? 12 : 0;
+        g.moveTo(x - side * 14, 44 - up);
+        g.quadraticCurveTo(x + side * 6, 32 - up, x + side * 24, 42 - up);
       });
     }
   }
