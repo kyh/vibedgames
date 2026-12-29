@@ -125,7 +125,7 @@ export const sheepFigure = (color: string) =>
     face: { at: [0, 1, 0.23], size: [0.565, 0.492, 0.492], tilt: -0.1 },
     feet: {
       at: [0.27, 0.14, 0.05],
-      geometry: part(ball(0.2, 12), HOOF, { at: [0, 0, 0.1], scale: [1, 0.8, 1.35] }),
+      geometry: part(ball(0.22, 12), HOOF, { at: [0, 0, 0.12], scale: [1, 0.8, 1.35] }),
     },
     flap: scarfFlap(color),
     snout: null,
@@ -229,13 +229,6 @@ export const wolfFigure = (color: string) =>
       geometry: weld([
         part(ball(0.25, 12), color, { at: [0, 0, 0], scale: [1, 1.15, 1] }),
         part(ball(0.23, 12), FUR, { at: [0.05, -0.24, 0.08], scale: [1.05, 0.9, 1.1] }),
-        ...[-0.13, 0, 0.13].map((x) =>
-          part(cone(0.045, 0.12, 6), P.petal, {
-            at: [0.05 + x, -0.38, 0.24],
-            turn: [2.4, 0, 0],
-            wash: 0,
-          }),
-        ),
       ]),
     },
     body: weld([
@@ -256,12 +249,12 @@ export const wolfFigure = (color: string) =>
     ears: {
       at: [0.56, 1.92, -0.02],
       geometry: weld([
-        part(cone(0.33, 0.82, 14), FUR, {
+        part(cone(0.38, 0.8, 16), FUR, {
           at: [0.08, 0.28, 0],
           scale: [1, 1, 0.55],
           turn: [0, 0, -0.3],
         }),
-        part(cone(0.2, 0.55, 14), "#ffb0a8", {
+        part(cone(0.24, 0.55, 16), "#ffb0a8", {
           at: [0.075, 0.23, 0.1],
           scale: [1, 1, 0.5],
           turn: [0, 0, -0.3],
@@ -273,17 +266,17 @@ export const wolfFigure = (color: string) =>
     feet: {
       at: [0.44, 0.17, 0.12],
       geometry: weld([
-        part(ball(0.29, 14), FUR_DARK, { at: [0, 0, 0.08], scale: [1, 0.62, 1.3] }),
+        part(ball(0.32, 14), FUR_DARK, { at: [0, 0, 0.12], scale: [1, 0.66, 1.35] }),
         ...[-0.13, 0, 0.13].map((x) =>
-          part(ball(0.06, 8), P.petal, { at: [x, -0.05, 0.43], scale: [0.9, 0.8, 1], wash: 0 }),
+          part(ball(0.06, 8), P.petal, { at: [x, -0.05, 0.51], scale: [0.9, 0.8, 1], wash: 0 }),
         ),
       ]),
     },
     flap: null,
     snout: {
-      at: [0, 1.1, 0.9],
+      at: [0, 1.03, 0.86],
       geometry: weld([
-        part(ball(0.37, 18), BELLY, { at: [0, 0, 0.02], scale: [1.25, 0.74, 0.8], wash: 0.3 }),
+        part(ball(0.34, 18), BELLY, { at: [0, 0, 0.02], scale: [1.25, 0.74, 0.8], wash: 0.3 }),
         part(ball(0.13, 12), P.ink, { at: [0, 0.2, 0.27], scale: [1.3, 0.85, 0.8], wash: 0 }),
         part(ball(0.04, 8), "#b9a4cc", {
           at: [-0.05, 0.26, 0.345],
@@ -327,26 +320,18 @@ export const grin = () => {
   return weld(parts);
 };
 
-/** The open mouth: a round cartoon maw with a tongue and blunt little teeth. */
+/** The open mouth under the snout: a soft lower lip, a tongue, a few blunt teeth. */
 export const maw = () => {
-  const parts = [
-    part(ball(0.5, 20), "#7d2f4f", { at: [0, 0, 0], scale: [1.18, 1, 0.42], wash: 0 }),
-    part(ball(0.3, 14), "#ff8f9e", { at: [0, -0.2, 0.14], scale: [1.1, 0.6, 0.42], wash: 0 }),
-    part(ring(0.52, 0.085), BELLY, { at: [0, 0, 0.06], scale: [1.18, 1, 1], wash: 0.3 }),
-  ];
+  const tooth = (x: number, y: number, r: number, h: number, down: boolean) =>
+    part(cone(r, h, 9), P.petal, { at: [x, y, 0.2], turn: [down ? Math.PI : 0, 0, 0], wash: 0 });
 
-  for (const x of [-0.3, -0.1, 0.1, 0.3]) {
-    const high = Math.sqrt(1 - (x / 0.6) ** 2) * 0.46;
-    const big = Math.abs(x) > 0.2 ? 1.35 : 0.8;
-    parts.push(
-      part(cone(0.085, 0.2 * big, 8), P.petal, {
-        at: [x, high - 0.05 * big, 0.16],
-        turn: [Math.PI, 0, 0],
-        wash: 0,
-      }),
-      part(cone(0.08, 0.15 * big, 8), P.petal, { at: [x, -high + 0.05 * big, 0.16], wash: 0 }),
-    );
-  }
-
-  return weld(parts);
+  return weld([
+    part(ball(0.44, 20), BELLY, { at: [0, -0.05, -0.04], scale: [1.02, 1, 0.56], wash: 0.35 }),
+    part(ball(0.37, 20), "#8d2f4c", { at: [0, 0.02, 0.05], scale: [1.02, 0.98, 0.56], wash: 0 }),
+    part(ball(0.24, 14), "#ff8f9e", { at: [0, -0.16, 0.13], scale: [1.05, 0.62, 0.6], wash: 0 }),
+    tooth(-0.2, 0.2, 0.075, 0.19, true),
+    tooth(0.2, 0.2, 0.075, 0.19, true),
+    tooth(-0.13, -0.27, 0.055, 0.11, false),
+    tooth(0.13, -0.27, 0.055, 0.11, false),
+  ]);
 };

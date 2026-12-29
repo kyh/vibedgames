@@ -216,53 +216,66 @@ const sheepFace = (g: Pen, mood: Mood) => {
   sheepMouth(g, mood);
 };
 
+const lid = (g: Pen, e: Eye, side: number, inner: number, outer: number) => {
+  g.save();
+  oval(g, e.x, e.y, e.w + 4, e.h + 4);
+  g.clip();
+  g.fillStyle = "#7d5bb0";
+  g.beginPath();
+  g.moveTo(e.x - 80, e.y - 100);
+  g.lineTo(e.x + 80, e.y - 100);
+  g.lineTo(e.x + side * 70, e.y - outer);
+  g.lineTo(e.x - side * 70, e.y - inner);
+  g.closePath();
+  g.fill();
+  g.lineWidth = 11;
+  g.strokeStyle = P.ink;
+  g.beginPath();
+  g.moveTo(e.x + side * 70, e.y - outer);
+  g.lineTo(e.x - side * 70, e.y - inner);
+  g.stroke();
+  g.restore();
+};
+
 const wolfFace = (g: Pen, mood: Mood) => {
   for (const side of [-1, 1]) {
-    const x = WIDE / 2 + side * 88;
+    const x = WIDE / 2 + side * 86;
 
     const e: Eye = {
       glow: "#ffe27a",
-      h: 76,
+      h: 80,
       iris: "#e88b2e",
-      look: side * -8,
+      look: side * -9,
       small: mood === "scared",
-      w: 55,
+      w: 58,
       x,
-      y: 152,
+      y: 148,
     };
+
+    const fierce = mood === "push";
+    const sly = mood === "calm" && side > 0;
 
     if (mood === "blink") {
       shutEye(g, e, false);
     } else if (mood === "glad") {
       shutEye(g, e, true);
-    } else if (mood === "push") {
-      squint(g, e, side);
     } else {
       openEye(g, e);
-      g.save();
-      oval(g, e.x, e.y, e.w + 4, e.h + 4);
-      g.clip();
-      g.fillStyle = "#7d5bb0";
-      g.beginPath();
-      g.moveTo(x - 80, 60);
-      g.lineTo(x + 80, 60);
-      g.lineTo(x + side * 70, 84);
-      g.lineTo(x - side * 70, 112);
-      g.closePath();
-      g.fill();
-      g.lineWidth = 11;
-      g.strokeStyle = P.ink;
-      g.beginPath();
-      g.moveTo(x + side * 70, 84);
-      g.lineTo(x - side * 70, 112);
-      g.stroke();
-      g.restore();
+
+      if (fierce) {
+        lid(g, e, side, 34, 66);
+      } else if (mood === "calm") {
+        lid(g, e, side, sly ? 62 : 48, sly ? 70 : 64);
+      }
     }
 
+    const drop = fierce ? 30 : 0;
+    const arch = sly || mood === "glad" ? 14 : 0;
     stroke(g, 19, () => {
-      g.moveTo(x - side * 34, mood === "sad" ? 34 : 54);
-      g.quadraticCurveTo(x + side * 4, 26, x + side * 38, mood === "sad" ? 54 : 34);
+      g.moveTo(x - side * 36, (mood === "sad" ? 32 : 52 + drop) - arch);
+      g.quadraticCurveTo(x + side * 2, 24 + drop * 0.6 - arch, x + side * 40, mood === "sad" ? 54 : 38);
     });
+    blush(g, x + side * 58, 236, "rgba(255, 140, 170, 0.55)");
   }
 };
 

@@ -1,3 +1,5 @@
+import * as THREE from "three";
+
 import type { Cue, Pose } from "../net/wire.ts";
 import { GRID, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
@@ -20,6 +22,9 @@ import { PAINT, coat } from "./palette.ts";
 import type { Stage } from "./stage.ts";
 
 const DISTANCE = 31;
+const LINGER = 0.3;
+const TOSS = 0.9;
+const TAG = 0.68;
 
 const CHIPS: Record<PieceKind, string[]> = {
   bale: [PAINT.hay, PAINT.hayLight, PAINT.hayDark],
@@ -49,6 +54,9 @@ export class View {
   private readonly last = new Map<string, Pose>();
   private readonly pace = new Map<string, number>();
   private readonly lunges = new Set<string>();
+  private readonly presence = new Map<string, { seenAt: number; k: number }>();
+  private readonly tossed = new Map<string, { x: number; y: number; at: number }>();
+  private readonly spot = new THREE.Vector3();
   private built: World | null = null;
   private snap = true;
   private dawn = true;
@@ -103,6 +111,8 @@ export class View {
     this.dawn = true;
     this.wake = null;
     this.last.clear();
+    this.presence.clear();
+    this.tossed.clear();
 
     for (const actor of this.actors.values()) {
       actor.dispose();
@@ -182,6 +192,8 @@ export class View {
       }
     }
 
+    this.stackTags();
+
     for (const p of world.pieces.values()) {
       const half = PIECES[p.kind].size / 2;
 
@@ -212,6 +224,13 @@ export class View {
     this.forts.update(world, this.mist, now, this.stage.camera, team === "wolf");
     this.fx.update(now, dt, this.forts.rocks, (f) => {
       this.fx.crater(f.x, f.y, now);
+
+      for (const actor of this.actors.values()) {
+        if (Math.hypot(actor.root.position.x - f.x, actor.root.position.z - f.y) < 2.6) {
+          actor.flatten();
+        }
+      }
+
       this.stage.kick(Math.max(0, 0.7 - Math.hypot(f.x - this.focus.x, f.y - this.focus.y) / 30));
       this.onLanded(f.x, f.y);
     });
@@ -292,36 +311,117 @@ export class View {
     dt: number,
   ) {
     const actor = this.actorFor(unit, unit.id === me?.id, me !== null && me.team !== unit.team);
-    actor.root.visible = shown;
+    const toss = this.tossOf(unit, now);
+    const shownNow = shown || toss !== null;
+    const k = this.enter(unit.id, shownNow, now, dt);
+    actor.root.visible = k > 0.02;
     const last = this.last.get(unit.id) ?? pose;
+
+    if (!shownNow) {
+      actor.root.scale.setScalar(Math.max(0.01, k));
+
+      return;
+    }
+
     const moved = Math.hypot(pose.x - last.x, pose.y - last.y);
     const speed = moved > 3 || dt <= 0 ? 0 : moved / dt;
     const pace = (this.pace.get(unit.id) ?? 0) * 0.7 + speed * 0.3;
     this.pace.set(unit.id, pace);
     this.last.set(unit.id, { ...pose });
 
-    if (!shown) {
-      return;
-    }
-
     if (this.lunges.delete(unit.id)) {
       actor.lunge(now);
     }
 
+    if (toss === null) {
+      this.kickUp(unit, pose, last, pace, now, dt);
+    }
+
+    actor.pose(unit, toss ?? pose, {
+      alarm: unit.team === "sheep" && View.hunted(world, pose),
+      dt,
+      faint: unit.cloakUntil > now,
+      now,
+      pace: toss === null ? pace : 0,
+      shown: k,
+      tight: unit.team === "sheep" && View.pressed(world, pose),
+      toss: toss?.k ?? 0,
+    });
+  }
+
+  /** Step in and out of sight: a short grace, then a quick pop, never a blink. */
+  private enter(id: string, shown: boolean, now: number, dt: number) {
+    const old = this.presence.get(id) ?? { k: shown ? 1 : 0, seenAt: shown ? now : -9 };
+
+    if (shown) {
+      old.seenAt = now;
+    }
+
+    const aim = shown || Math.abs(now - old.seenAt) < LINGER ? 1 : 0;
+    old.k = Math.min(1, Math.max(0, old.k + Math.sign(aim - old.k) * dt * 6));
+    this.presence.set(id, old);
+
+    return old.k;
+  }
+
+  /** A caught sheep flies up in front of its catcher before it turns up in the pen. */
+  private tossOf(unit: Unit, now: number) {
+    const from = this.tossed.get(unit.id);
+
+    if (!from) {
+      return null;
+    }
+
+    const k = (now - from.at) / TOSS;
+
+    if (k < 0 || k >= 1 || !unit.puff) {
+      this.tossed.delete(unit.id);
+      this.fx.poof(from.x, from.y + 1.9, now);
+
+      return null;
+    }
+
+    return { a: 0, f: Math.PI / 2, k, x: from.x, y: from.y + 0.5 + k * 1.4 };
+  }
+
+  private kickUp(unit: Unit, pose: Pose, last: Pose, pace: number, now: number, dt: number) {
     if (pose.a > 0 !== last.a > 0) {
       this.fx.thump(pose.x, pose.y, now, unit.team === "wolf" ? 0.9 : 0.6);
     } else if (pace > 4 && pose.a === 0 && !unit.puff && Math.random() < dt * 5) {
       this.fx.scuff(pose.x, pose.y, now);
     }
+  }
 
-    actor.pose(unit, pose, {
-      alarm: unit.team === "sheep" && View.hunted(world, pose),
-      dt,
-      faint: unit.cloakUntil > now,
-      now,
-      pace,
-      tight: unit.team === "sheep" && View.pressed(world, pose),
-    });
+  /** Lift name tags off each other, nearest the camera first. */
+  private stackTags() {
+    const { camera, small } = this.stage;
+    const size = TAG * small;
+    const placed: { x: number; y: number; w: number }[] = [];
+
+    const tags = [...this.actors.values()]
+      .filter((a) => a.root.visible && a.tag.visible)
+      .map((a) => ({ a, z: a.root.position.z }))
+      .toSorted((one, two) => two.z - one.z);
+
+    for (const { a } of tags) {
+      a.tag.scale.set(size * 4, size, 1);
+      this.spot.copy(a.root.position);
+      this.spot.y += a.tag.position.y;
+      this.spot.applyMatrix4(camera.matrixWorldInverse);
+      const w = a.tagWide * size * 4;
+      let up = 0;
+
+      for (const p of placed) {
+        const near = Math.abs(p.x - this.spot.x) < (p.w + w) / 2;
+
+        if (near && Math.abs(p.y - (this.spot.y + up)) < size * 0.8) {
+          up = p.y + size * 0.8 - this.spot.y;
+        }
+      }
+
+      a.tag.center.set(0.5, 0.5 - up / size);
+      placed.push({ w, x: this.spot.x, y: this.spot.y + up });
+    }
   }
 
   land(me: Unit, now: number) {
@@ -411,9 +511,10 @@ export class View {
     switch (cue.type) {
       case "catch": {
         if (there) {
+          this.tossed.set(cue.id, { at: now, x: cue.x, y: cue.y });
           this.fx.shear(cue.x, cue.y, now);
           this.fx.ring(cue.x, cue.y, now, 3, "#ff6b5e", 0.45);
-          this.fx.word("Caught!", cue.x, 2.4, cue.y, now, "#ff8d7d", 1.2);
+          this.fx.word("Caught!", cue.x, 4.2, cue.y, now, "#ff8d7d", 1.2);
         }
 
         if (cue.by === me) {
@@ -461,7 +562,9 @@ export class View {
       }
 
       case "howl": {
-        for (const d of [0, 0.15, 0.3]) {
+        this.actors.get(cue.id)?.howl(now);
+
+        for (const d of [0.12, 0.34, 0.56]) {
           this.fx.ring(cue.x, cue.y, now, 9, "#c9a0ff", 0.9, d);
         }
 

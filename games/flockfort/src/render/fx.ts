@@ -341,6 +341,11 @@ export class Fx {
     }
   }
 
+  /** Gone in a ball of wool. */
+  poof(x: number, z: number, now: number) {
+    this.toss("puff", WOOL, now, { x, y: 0.8, z }, 8, 0.36, 2.2);
+  }
+
   /** Out of the pen. */
   free(x: number, z: number, now: number, color: string) {
     this.flash(x, 1, z, now, 1.5);

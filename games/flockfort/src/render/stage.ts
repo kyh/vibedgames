@@ -47,6 +47,11 @@ export class Stage {
     return this.look;
   }
 
+  /** How much larger than on a desk small things must be drawn to be read here. */
+  get small() {
+    return Math.min(1.7, Math.max(1, 660 / this.height));
+  }
+
   get nightfall() {
     return this.night;
   }
