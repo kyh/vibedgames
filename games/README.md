@@ -23,6 +23,7 @@ and playable, and each has its own README with routes, options and controls.
 | [Showdown](./showdown)             | Three.js          | 8p royale      | `pnpm dev:showdown`       | `showdown.vibedgames.com`       |
 | [Skyreavers](./skyreavers)         | Three.js          | 4p co-op raid  | `pnpm dev:skyreavers`     | `skyreavers.vibedgames.com`     |
 | [Tetris](./tetris)                 | Three.js          | —              | `pnpm dev:tetris`         | `tetris.vibedgames.com`         |
+| [Turbo Tackle](./turbo-tackle)     | Three.js          | local 1v1      | `pnpm dev:turbo-tackle`   | `turbo-tackle.vibedgames.com`   |
 
 Each `pnpm dev:<game>` serves on its own fixed port (see the game's README).
 `pnpm dev` deliberately excludes games — run the one you're working on.

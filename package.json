@@ -45,6 +45,7 @@
     "dev:lunerfall": "turbo watch dev -F @repo/lunerfall...",
     "dev:showdown": "turbo watch dev -F @repo/showdown...",
     "dev:strikeforce": "turbo watch dev -F @repo/strikeforce...",
+    "dev:turbo-tackle": "turbo watch dev -F @repo/turbo-tackle...",
     "dev:cli": "turbo watch dev -F vibedgames...",
     "lint": "oxlint",
     "r2:lifecycle": "pnpm -F @repo/web r2:lifecycle",

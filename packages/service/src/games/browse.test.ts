@@ -33,7 +33,12 @@ test("browseGames filters by tag, alone or with a query", () => {
 });
 
 test("browseGames filters by category, alone or with a query", () => {
-  assert.deepStrictEqual(slugs({ category: "driving" }), ["bonk-derby", "crazy-waymo"]);
+  assert.deepStrictEqual(slugs({ category: "driving" }), [
+    "turbo-tackle",
+    "bonk-derby",
+    "crazy-waymo",
+  ]);
+  assert.deepStrictEqual(slugs({ query: "car soccer", tag: "multiplayer" }), ["turbo-tackle"]);
   assert.deepStrictEqual(slugs({ category: "driving", query: "san francisco" }), ["crazy-waymo"]);
   assert.deepStrictEqual(slugs({ category: "shooter", tag: "3d" }), [
     "paper-rush",
