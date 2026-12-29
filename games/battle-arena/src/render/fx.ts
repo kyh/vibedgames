@@ -239,7 +239,7 @@ const CRACK_OPENS = 0.1;
 const DOME_SWELLS = 0.16;
 const WHIRL_OPENS = 240;
 const WHIRL_LOOKS = 0.15;
-const LENS_ROOM = 9;
+const LENS_ROOM = 5;
 const SLASH_CUT = 0.34;
 
 interface Ring {

@@ -71,6 +71,7 @@ interface ShotSpec {
   run?: (t: number) => void;
   rate?: (t: number) => number;
   start?: () => void;
+  burn?: number;
   preRoll?: number;
   heat?: 0 | 1 | 2 | 3;
 }
@@ -534,6 +535,7 @@ class Director {
         this.settle();
         spec.start?.();
         this.preRoll(spec.preRoll ?? 6);
+        this.burnFx(spec.burn ?? 0);
         spec.film(0, 0);
       },
     });
@@ -566,7 +568,7 @@ class Director {
             },
           ],
         ],
-        duration: 1300,
+        duration: 1420,
         film: (k) => {
           this.frame(this.middle([knight, bk]), { az: lerp(2.05, 2.45, k), dist: 6.4, up: 2.2 });
         },
@@ -676,28 +678,25 @@ class Director {
           [
             620,
             () => {
-              this.cast(witch, "R", 27.6, 17);
+              this.cast(witch, "R", 28.4, 16.2);
             },
           ],
         ],
         duration: 2000,
         film: (k) => {
-          this.frame(
-            { x: 25.2, y: 17.2 },
-            { az: lerp(1.15, 0.75, k), dist: 9, look: 1.4, up: 4.8 },
-          );
+          this.frame({ x: 26, y: 16.8 }, { az: lerp(1.15, 0.75, k), dist: 9, look: 1.4, up: 4.8 });
         },
         id: "over-the-hedge",
         marks: [
           [witch, 21.4, 17.8, 27, 17],
-          [knight, 27.7, 14.9, 27, 17, 900],
+          [knight, 28.4, 15.6, 27, 17, 900],
           [bk, 27, 17.1, 27.7, 15, 900],
-          [ranger, 27.4, 20, 27, 17, 900],
+          [ranger, 30.6, 15.4, 28.4, 15.6, 900],
         ],
         run: (t) => {
           aimAt(witch, bk, 0, 0, t < 560);
 
-          aimAt(ranger, bk, 0, 0, true);
+          aimAt(ranger, knight, 0, 0, true);
           aimAt(bk, knight, 0, 0, true);
           aimAt(knight, bk, 0, 0, true);
         },
@@ -771,8 +770,11 @@ class Director {
       }),
       this.shot({
         duration: 1350,
-        film: () => {
-          this.camMode = "follow";
+        film: (k) => {
+          this.frame(
+            { x: 4.6, y: 10 },
+            { az: lerp(0.12, 0.3, k), dist: 7.2, fov: 44, look: 1.1, up: 3 },
+          );
         },
         id: "players-eye",
         marks: [
@@ -800,25 +802,25 @@ class Director {
       this.shot({
         cues: [
           [
-            420,
+            170,
             () => {
-              this.cast(knight, "JUMP", golem.x, golem.y);
+              this.cast(knight, "JUMP", 24, 38.9);
             },
           ],
         ],
-        duration: 1700,
+        duration: 1500,
         film: (k) => {
           this.frame(
-            { x: 25.4, y: 41.2 },
-            { az: lerp(-2.15, -1.85, k), dist: 9.8, fov: 50, look: 2.2, up: 2.3 },
+            { x: 23.6, y: 40.3 },
+            { az: lerp(-1.95, -1.65, k), dist: 9, fov: 50, look: 2, up: 2.2 },
           );
         },
         id: "golem",
         marks: [
           [golem, 27, 42, 20.2, 39.3, 60],
-          [knight, 20.2, 39.3, 27, 42],
+          [knight, 19, 37.9, 27, 42],
         ],
-        rate: (t) => (t > 640 && t < 860 ? 0.45 : 1),
+        rate: (t) => (t > 390 && t < 610 ? 0.45 : 1),
         run: () => {
           aimAt(knight, golem, 0, 0, false);
         },
@@ -868,11 +870,19 @@ class Director {
           [knight, 9, 13.4, 7.6, 9, 500],
           [rogue, 10.3, 11.5, 7.6, 9, 150],
         ],
-        run: () => {
+        run: (t) => {
           aimAt(mage, ranger, 0, 0, true);
           aimAt(ranger, rogue, 0, 0, true);
-          aimAt(knight, ranger, 0, 0, false);
-          aimAt(rogue, ranger, 0, 0, true);
+
+          for (const u of [knight, rogue]) {
+            if (t > 480) {
+              const way = Math.sin((t - 480) / 90) < 0 ? -1 : 1;
+              const dodge = u === knight ? -way : way;
+              setHeroInput(u, 0.48 * dodge, -0.88 * dodge, 0.8, 0.6, false);
+            } else {
+              aimAt(u, ranger, 0, 0, u === rogue);
+            }
+          }
         },
         star: ranger,
       }),
@@ -890,14 +900,8 @@ class Director {
               this.cast(rogue, "Q", bk.x, bk.y);
             },
           ],
-          [
-            980,
-            () => {
-              this.cast(bk, "Q", rogue.x, rogue.y);
-            },
-          ],
         ],
-        duration: 1450,
+        duration: 1250,
         film: (k) => {
           const e = easeInOut(k * 1.3);
           this.setCam(
@@ -912,7 +916,7 @@ class Director {
         },
         id: "coin",
         marks: [
-          [rogue, 6.4, 26.6, 1, 25],
+          [rogue, 6.4, 24.9, 1, 25],
           [bk, -2.5, 24.9, 1, 25],
         ],
         run: () => {
@@ -930,7 +934,7 @@ class Director {
             },
           ],
         ],
-        duration: 1050,
+        duration: 950,
         film: (k) => {
           this.frame({ x: 40, y: 1 }, { az: lerp(3.1, 2.6, k), dist: 9.2, look: 1.7, up: 4.2 });
         },
@@ -962,9 +966,9 @@ class Director {
         id: "oblivion",
         marks: [
           [bk, 8, 8, 11, 9],
-          [rogue, 7, 4.9, 8, 8, 500],
-          [witch, 5.6, 9.4, 8, 8],
-          [mage, 10.4, 5.8, 8, 8],
+          [rogue, 7, 4.9, 8, 8, 300],
+          [witch, 5.6, 9.4, 8, 8, 300],
+          [mage, 10.4, 5.8, 8, 8, 300],
         ],
         star: bk,
       }),
@@ -995,7 +999,7 @@ class Director {
             },
           ],
         ],
-        duration: 1600,
+        duration: 1300,
         film: (k) => {
           this.setCam(lerp(2.4, -1.8, k), lerp(4.8, 4.2, k), 18.2, lerp(0.5, -0.2, k), 3.5, 8, 50);
         },
@@ -1025,15 +1029,7 @@ class Director {
         },
       }),
       this.shot({
-        cues: [
-          [
-            0,
-            () => {
-              this.cast(mage, "R", -2.2, 9.4);
-            },
-          ],
-        ],
-        duration: 1770,
+        duration: 1290,
         film: (k) => {
           this.frame(
             { x: -3, y: 8.8 },
@@ -1054,7 +1050,7 @@ class Director {
           [ranger, -4.2, 11, 0, 8.6, 520],
         ],
         run: (t) => {
-          const flees = t > 800;
+          const flees = t > 320;
 
           for (const [u, foe] of [
             [bk, witch],
@@ -1069,7 +1065,12 @@ class Director {
             }
           }
         },
+        burn: 700,
+        preRoll: 16,
         star: mage,
+        start: () => {
+          this.cast(mage, "R", -2.2, 9.4);
+        },
       }),
       this.shot({
         cues: [
