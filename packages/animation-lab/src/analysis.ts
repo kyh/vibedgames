@@ -57,7 +57,7 @@ const groundPoint = (sample: Pose | undefined, joint: string) => {
   return [p[0] + offset[0], p[1] + offset[1], p[2] + offset[2]] satisfies Point;
 };
 
-const angle = (a: Rotation, b: Rotation) => {
+export const angle = (a: Rotation, b: Rotation) => {
   const dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
 
   return (
