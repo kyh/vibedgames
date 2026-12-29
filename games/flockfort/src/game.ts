@@ -1237,7 +1237,7 @@ export class Game {
       case "howl": {
         playHowl(this.view.ear(cue.x, cue.y));
         world.howlUntil = now + HOWL_TIME;
-        this.hud.tell("The pack howls: every sheep is in sight", false);
+        this.hud.tell("The pack howls: every sheep is in sight", "");
         break;
       }
 
@@ -1270,10 +1270,9 @@ export class Game {
   }
 
   private tellCatch(cue: Cue, world: World, now: number, mine: boolean) {
-    this.hud.tell(
-      `${this.nameOf(world, cue.by)} caught ${this.nameOf(world, cue.id, "you")}`,
-      mine,
-    );
+    const lost = cue.id === this.id() ? "lost" : "mine";
+    const won = mine ? lost : "";
+    this.hud.tell(`${this.nameOf(world, cue.by)} caught ${this.nameOf(world, cue.id, "you")}`, won);
 
     if (cue.id === this.id()) {
       this.view.stage.kick(0.6);
@@ -1282,7 +1281,10 @@ export class Game {
   }
 
   private tellRescue(cue: Cue, world: World, now: number, mine: boolean) {
-    this.hud.tell(`${this.nameOf(world, cue.by)} freed ${this.nameOf(world, cue.id, "you")}`, mine);
+    this.hud.tell(
+      `${this.nameOf(world, cue.by)} freed ${this.nameOf(world, cue.id, "you")}`,
+      mine ? "mine" : "",
+    );
 
     if (cue.id === this.id()) {
       this.hud.shout("Free! Run!", now, 1.8, "good");

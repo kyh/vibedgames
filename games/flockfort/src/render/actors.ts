@@ -30,6 +30,8 @@ import { finish, inked, painted } from "./paint.ts";
 import { COATS, PAINT, coat } from "./palette.ts";
 import { smoothed } from "./shapes.ts";
 
+const SNAP = 0.18;
+
 const SIZE = { pup: 0.74, sheep: 1.14, wolf: 1.12 };
 const MOST = { sheep: 0.74, wolf: 0.92 };
 const NEAR = 0.55;
@@ -217,6 +219,7 @@ export class Actor {
   private lungeBy = 1;
   private flingAt = -9;
   private flingTo = 0;
+  private flingFrom = 0;
   private cheerAt = -9;
   private flopAt = -9;
   private wasTossed = false;
@@ -425,8 +428,9 @@ export class Actor {
   }
 
   /** Swing what it caught up over its head and hurl it toward a heading. */
-  fling(now: number, to: number) {
+  fling(now: number, from: number, to: number) {
     this.flingAt = now;
+    this.flingFrom = from;
     this.flingTo = to;
   }
 
@@ -551,11 +555,13 @@ export class Actor {
     this.root.scale.setScalar(Actor.swell(shown));
     this.tag.visible = false;
     this.ring.visible = false;
-    this.smudge.visible = shown > 0.3;
+    this.smudge.visible = shown > 0.5;
   }
 
   private static swell(shown: number) {
-    return (0.5 + shown * 0.5) * (1 + Math.sin(shown * Math.PI) * 0.16);
+    const k = shown * shown * (3 - 2 * shown);
+
+    return Math.max(0.001, k * (1 + Math.sin(shown * Math.PI) * 0.3));
   }
 
   private place(pose: Pose, hop: number, reach: number, shown: number) {
@@ -573,7 +579,9 @@ export class Actor {
     const biting = !throwing && since >= 0 && since < 0.5 && this.lungeTo !== null;
 
     if (throwing) {
-      return { biting, throwing, to: this.flingTo };
+      const snap = now - this.flingAt < SNAP;
+
+      return { biting: snap, throwing, to: snap ? this.flingFrom : this.flingTo };
     }
 
     return { biting, throwing, to: biting ? (this.lungeTo ?? pose.f) : pose.f };
@@ -589,11 +597,11 @@ export class Actor {
     const open = cheat(this.yaw, this.side, MOST[this.team]);
     const bitten = biting ? Math.max(-1.2, Math.min(1.2, rel)) : open;
     const met = now < this.cheerUntil && !biting ? bitten * 0.4 : bitten;
-    const hugging = hug(now - this.flingAt) > 0.5;
+    const hugging = !biting && hug(now - this.flingAt) > 0.5;
     const held = hugging ? 0 : met;
     const face = call === 0 ? held : (this.side || 1) * 1.12;
     this.side = Math.sign(face);
-    const ease = (face - this.show) * (this.born ? 1 : Math.min(1, dt * (biting ? 26 : 15)));
+    const ease = (face - this.show) * (this.born ? 1 : Math.min(1, dt * (biting ? 26 : 10)));
     const fast = this.born ? 9 : dt * (biting ? 17 : 8.5);
     const shift = Math.max(-fast, Math.min(fast, ease));
     this.show += shift;
@@ -847,7 +855,7 @@ export class Actor {
       s.shown > 0.6 &&
       s.toss === 0 &&
       Math.abs(s.now - this.flingAt - 0.35) > 0.35;
-    this.tag.position.y = tall + (this.team === "wolf" ? 0.95 : 0.86);
+    this.tag.position.y = tall + (this.team === "wolf" ? 1 : 0.95);
     this.fade(s.faint);
   }
 

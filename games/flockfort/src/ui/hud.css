@@ -233,6 +233,10 @@ input {
   background: var(--gold);
   color: var(--ink);
 }
+.line.lost {
+  background: #e8604f;
+  color: #fffaf0;
+}
 .line.gone {
   opacity: 0;
   transform: translateX(16px);

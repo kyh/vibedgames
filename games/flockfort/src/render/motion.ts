@@ -157,7 +157,7 @@ const ease = (from: number, to: number, x: number) => {
 
 /** A catch swung from the jaws up overhead: how much of each is left and won. */
 export const carry = (held: number) => {
-  const a = ease(0.16, 0.62, held) * Math.PI * 0.5;
+  const a = ease(0.26, 0.7, held) * Math.PI * 0.5;
 
   return { high: Math.sin(a), out: Math.cos(a) };
 };

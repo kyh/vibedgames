@@ -988,8 +988,7 @@ export class World {
         this.nextId += 1;
         pup.owner = unit.id;
         pup.until = now + 25;
-        pup.x = unit.x;
-        pup.y = unit.y;
+        Object.assign(pup, this.beside(pup, unit));
         World.moor(pup);
         this.units.set(pup.id, pup);
         break;
@@ -1004,6 +1003,21 @@ export class World {
     this.events.push({ id: unit.id, type: "buy", ware });
 
     return true;
+  }
+
+  private beside(pup: Unit, owner: Unit) {
+    const spots = Array.from({ length: 8 }, (_, i) => {
+      const a = owner.face + Math.PI + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * (Math.PI / 4);
+
+      return { x: owner.x + Math.cos(a) * 2, y: owner.y + Math.sin(a) * 2 };
+    });
+
+    return (
+      spots.find(({ x, y }) => this.fits(pup, x, y) && !inPen(x, y, 1)) ?? {
+        x: owner.x,
+        y: owner.y,
+      }
+    );
   }
 
   private landBoulders(now: number) {

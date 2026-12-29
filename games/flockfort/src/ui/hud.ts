@@ -509,12 +509,12 @@ export class Hud {
     this.bannerUntil = now + seconds;
   }
 
-  tell(text: string, mine: boolean) {
+  tell(text: string, tone: "" | "lost" | "mine") {
     if (this.feed.lastElementChild?.textContent === text) {
       return;
     }
 
-    const line = el("div", mine ? "line mine" : "line", text);
+    const line = el("div", `line ${tone}`, text);
     this.feed.append(line);
 
     while (this.feed.childElementCount > (document.body.classList.contains("touch") ? 1 : 2)) {

@@ -259,7 +259,7 @@ export class View {
     }
 
     this.fx.update(now, dt, this.forts.rocks, (f) => {
-      this.fx.crater(f.x, f.y, now);
+      this.fx.crater(f.x, f.y, now - 0.05);
 
       for (const actor of this.actors.values()) {
         if (Math.hypot(actor.root.position.x - f.x, actor.root.position.z - f.y) < 3.6) {
@@ -457,7 +457,7 @@ export class View {
     const toss = this.tossOf(unit, this.spotFor(unit, pose, foe, now, dt), now);
     const shownNow = shown || toss !== null;
     const k = this.enter(unit.id, shownNow, now, dt);
-    actor.root.visible = k > 0.3;
+    actor.root.visible = k > 0.06;
     const last = this.last.get(unit.id) ?? pose;
 
     if (!shownNow) {
@@ -481,7 +481,7 @@ export class View {
     }
 
     actor.grown = this.sprout(unit, pose, now);
-    actor.root.visible = k > 0.3 && actor.grown > 0.12;
+    actor.root.visible = k > 0.06 && actor.grown > 0.12;
 
     const sheep = unit.team === "sheep";
     actor.room = this.roomFor(unit.id, pose) - (actor.missed ? 0.75 : 0);
@@ -507,7 +507,7 @@ export class View {
 
     if (since === undefined || since > now) {
       this.pups.set(unit.id, now);
-      this.fx.arrive(pose.x, pose.y, now);
+      this.fx.arrive(pose.x, pose.y + 0.2, now);
 
       return 0.001;
     }
@@ -672,7 +672,7 @@ export class View {
       this.fx.burrow(was.x, was.y, now);
     }
 
-    old.k = Math.min(1, Math.max(0, old.k + Math.sign(aim - old.k) * dt * 5));
+    old.k = Math.min(1, Math.max(0, old.k + Math.sign(aim - old.k) * dt * 3.4));
     this.presence.set(id, old);
 
     return old.k;
@@ -713,7 +713,8 @@ export class View {
       const { high, out } = carry(held);
       const mouth = holder.jaws();
       const top = holder.crown();
-      const bitten = Math.min(1, held / 0.13);
+      const pulled = Math.min(1, held / 0.28);
+      const bitten = pulled * pulled * (3 - 2 * pulled);
       const x = from.from.x + (mouth.x - from.from.x) * bitten;
       const y = from.from.y + (mouth.z - from.from.y) * bitten;
       from.x = top.x + (x - top.x) * out;
@@ -725,7 +726,9 @@ export class View {
 
     const flown = flownAt(k);
     const far = Math.hypot(pose.x - from.x, pose.y - from.y);
-    const x = from.x + (pose.x - from.x) * flown;
+    const near = Math.max(0, pose.y - from.y) / Math.max(1, far);
+    const bow = Math.sin(Math.min(1, flown * 1.6) * Math.PI) * near * 1.5;
+    const x = from.x + (pose.x - from.x) * flown + Math.sign(pose.x - from.x || 1) * bow;
     const y = from.y + (pose.y - from.y) * flown;
 
     const high =
@@ -773,7 +776,7 @@ export class View {
       });
     });
 
-    this.hud.avoid(heads);
+    this.hud.avoid(heads.filter((h) => h.a.own || h.foe));
 
     const tags = seen
       .filter((a) => a.tag.visible)
@@ -943,7 +946,13 @@ export class View {
           x: cue.x,
           y: cue.y,
         });
-        this.actors.get(cue.by)?.fling(now, Math.atan2(to.y - by.y, to.x - by.x));
+        this.actors
+          .get(cue.by)
+          ?.fling(
+            now,
+            Math.atan2(cue.y - by.y, cue.x - by.x),
+            Math.atan2(to.y - by.y, to.x - by.x),
+          );
 
         if (there) {
           this.fx.shear(cue.x, cue.y, now);

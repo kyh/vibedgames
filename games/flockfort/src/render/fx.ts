@@ -118,13 +118,14 @@ varying vec3 vNormalAt;
 varying vec3 vToEye;
 varying float vHigh;
 uniform float uAge;
+uniform float uFaint;
 void main() {
   float rim = smoothstep(0.7, 0.77, 1.0 - abs(dot(vNormalAt, vToEye)));
   float foot = 1.0 - smoothstep(0.16, 0.22, vHigh);
   float left = 1.0 - smoothstep(${(BRACE_TIME - 1).toFixed(1)}, ${BRACE_TIME.toFixed(1)}, uAge);
   float band = step(0.72, fract(vHigh * 0.8 - uAge * 0.45));
   float haze = smoothstep(0.2, 0.62, 1.0 - abs(dot(vNormalAt, vToEye))) * 0.2;
-  float a = max(max(rim * 0.62, foot * 0.8), 0.05 + haze + 0.05 * band) * left;
+  float a = max(max(rim * 0.62, foot * 0.8), 0.05 + haze + 0.05 * band) * left * uFaint;
   gl_FragColor = vec4(mix(vec3(1.0, 0.92, 0.58), vec3(1.0, 0.66, 0.12), max(foot, rim * 0.7)), a);
   #include <colorspace_fragment>
 }`;
@@ -494,7 +495,7 @@ export class Fx {
 
   /** Someone slips out of sight, or into it, in a burst of leaves. */
   burrow(x: number, z: number, now: number) {
-    this.roll(x, z, now, 8, 0.7, BRUSH);
+    this.roll(x, z, now, 11, 0.9, BRUSH);
 
     for (const wash of [LEAF, BRUSH, PINE]) {
       this.toss("leaf", wash, now, { x, y: 0.5, z: z + 0.3 }, 9, 0.34, 3.6);
@@ -504,8 +505,8 @@ export class Fx {
       const a = (i / 9) * TAU + some(-0.2, 0.2);
       this.stroke("leaf", i % 2 ? BRUSH : PINE, now, {
         drag: 4,
-        life: some(0.4, 0.55),
-        size: some(0.7, 0.95),
+        life: some(0.45, 0.6),
+        size: some(0.85, 1.15),
         turn: a - Math.PI / 2,
         vx: Math.cos(a) * 3.2,
         vy: Math.sin(a) * 2.6,
@@ -773,7 +774,7 @@ export class Fx {
         stencilRef: 1,
         stencilWrite: true,
         transparent: true,
-        uniforms: { uAge: { value: 0 } },
+        uniforms: { uAge: { value: 0 }, uFaint: { value: 1 } },
         vertexShader: DOME_VERT,
       }),
     );
@@ -961,10 +962,19 @@ export class Fx {
         dome.mesh.scale.set(swell, swell * 0.74, swell);
 
         if (dome.mesh.material instanceof THREE.ShaderMaterial) {
-          const { uAge } = dome.mesh.material.uniforms;
+          const { uAge, uFaint } = dome.mesh.material.uniforms;
+          const { x, z } = dome.mesh.position;
 
-          if (uAge) {
+          const under = this.domes.some(
+            ({ born, mesh }) =>
+              born > dome.born &&
+              mesh.visible &&
+              Math.hypot(mesh.position.x - x, mesh.position.z - z) < BRACE_RADIUS * 1.8,
+          );
+
+          if (uAge && uFaint) {
             uAge.value = age;
+            uFaint.value += ((under ? 0.25 : 1) - uFaint.value) * 0.2;
           }
         }
       }

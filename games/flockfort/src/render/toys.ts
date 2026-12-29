@@ -43,9 +43,8 @@ const stacked = () =>
   weld([
     ...turned([...hayBlock(-0.49, 0, 0, 0.72, 4), ...hayBlock(0.49, 0, 0, 0.68, 5)], HALF),
     ...turned(hayBlock(-0.42, 0.04, 0.68, 0.62, 1), 0.06),
-    ...straws(16, 4, 0.76, 0.5).map((g) => g.translate(0.46, 0, 0)),
+    ...straws(9, 4, 0.76, 0.5).map((g) => g.translate(0.46, 0, 0)),
     part(ball(0.42, 9), P.hayLight, { at: [0.5, 0.72, 0.02], scale: [1, 0.62, 1.6], wobble: 0.08 }),
-    ...straws(8, 1, 1.28, 0.5),
     ...straws(9, 3, 0.1, 1.22),
     skirt(0.97, 54, 0.9),
   ]);
@@ -67,7 +66,7 @@ const bale = (wear: Wear = 0) => {
 
   const top = [1.24, 1, 0.72][wear] ?? 1;
   parts.push(
-    ...straws(8 + wear * 8, wear + 2, top, 0.62),
+    ...straws(3 + wear * 13, wear + 2, top, 0.62),
     ...straws(9 + wear * 6, 6, 0.1, 1.22),
     skirt(0.97, 54, 0.9),
   );
