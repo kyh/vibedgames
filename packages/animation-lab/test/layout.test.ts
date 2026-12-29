@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cleanView } from "../src/viewer.ts";
-import { layoutStore, panelVisibility, setPanel } from "../src/layout.ts";
+import { layoutStore, panelVisibility, setPanel, sizes } from "../src/layout.ts";
 
-test("reset clears all three saved positions and widths for only the selected game", () => {
+test("reset clears saved panel sizes for only the selected game", () => {
   const entries = new Map<string, string>();
 
   const storage = () => ({
@@ -18,24 +18,24 @@ test("reset clears all three saved positions and widths for only the selected ga
 
   const game = () => layoutStore("/play", "One", storage);
   const other = layoutStore("/play", "Two", storage);
-  const moved = { x: 45, y: -23, width: 340 };
   const prefs = setPanel(new URLSearchParams(), false, "left", false);
   prefs.set("section:Stage", "collapsed");
   game().saveVisibility(prefs);
   other.saveVisibility(prefs);
   assert.deepEqual(game().visibility().toString(), prefs.toString());
-  game().write("left", moved);
-  game().write("right", moved);
-  game().write("bottom", { x: 23, y: -60, width: 910 });
-  other.write("left", moved);
+  game().write("left", 340);
+  game().write("right", 9000);
+  game().write("bottom", 180);
+  other.write("left", 340);
   entries.set("baseline", "keep");
-  assert.deepEqual(game().read("left"), moved);
-  assert.equal(game().read("bottom").width, 910);
+  assert.equal(game().read("left"), 340);
+  assert.equal(game().read("right"), sizes.right.max);
+  assert.equal(game().read("bottom"), 180);
   assert.equal(game().reset(), true);
-  assert.deepEqual(game().read("left"), { x: 0, y: 0 });
-  assert.deepEqual(game().read("right"), { x: 0, y: 0 });
-  assert.deepEqual(game().read("bottom"), { x: 0, y: 0 });
-  assert.deepEqual(other.read("left"), moved);
+  assert.equal(game().read("left"), sizes.left.initial);
+  assert.equal(game().read("right"), sizes.right.initial);
+  assert.equal(game().read("bottom"), sizes.bottom.initial);
+  assert.equal(other.read("left"), 340);
   assert.equal(entries.get("baseline"), "keep");
   assert.equal(game().visibility().size, 0);
   assert.equal(other.visibility().toString(), prefs.toString());
@@ -47,7 +47,7 @@ test("blocked browser storage leaves the default layout available", () => {
     throw new Error("Blocked");
   });
 
-  assert.deepEqual(game.read("bottom"), { x: 0, y: 0 });
+  assert.equal(game.read("bottom"), sizes.bottom.initial);
   assert.equal(game.reset(), false);
 });
 

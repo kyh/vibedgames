@@ -56,9 +56,17 @@ For WebGL, register `afterRender(draw)` to invoke the callback after the next re
 
 ## Inspect a movement
 
-Browse characters and captures on the left, inspect actions and diagnostics on the right, and control playback along the bottom. Drag a side panel by its header on desktop or move the playback bar by its grip. Drop near the outlined home position to pin it there, double-click the handle, or focus it and press Home. Drag the inner edge of either side panel or the right edge of the playback bar to resize on desktop. Double-click that edge to restore the default width. Use **Reset layout** at the right end of the playback bar to restore the positions and widths of all three panels and clear this game's saved layout. On desktop this also shows both side panels. Your selected animation, playback settings and baselines stay intact.
+The viewer is laid out like an animation editor, with the game in the middle:
 
-The browser remembers panel positions, widths, visibility and collapsed sections per game in local storage. Desktop and mobile keep separate visibility settings. Reset layout clears both and expands every section. When playback is hidden, reopen it from the bottom center. On small screens, open either panel with its corner button. Drag a numeric field to scrub or click its value to type a precise number. Collapse groups to keep the controls you use together.
+- **Actions**, on the left, picks the character and lists its actions. Each action group is its own section that folds.
+- **Inspector**, on the right, holds speed, stage controls, diagnostics and captures. Its foot resets the stage and playback, resets the layout and saves a screenshot.
+- **Timeline**, along the bottom, has playback and one row per kind of evidence: events, sprite frames, foot contacts, joint speed and, after **Run checks**, failed checks. Drag the playhead to scrub. Click an event or a failed check to jump to it. Drag either end of the clip bar to loop just that part, and use the button beside **Clip** to loop all of it again. A live scenario has no timeline, only playback.
+
+The timeline shows a clip's timing. Change the motion itself in game source.
+
+Drag the edge between a panel and the game to resize it. Double-click that edge to restore its size. Hide a panel with the button in its header and reopen it from the same edge. **Reset layout** restores sizes, visibility and sections, and clears this game's saved layout. Your selected animation, playback settings and baselines stay intact.
+
+The browser remembers the layout per game in local storage. Desktop and mobile keep separate visibility settings. On small screens, open actions or the inspector with its corner button, one at a time. Drag a numeric field to scrub or click its value to type a precise number.
 
 Deep link with `?viewer=1&char=runner&clip=run`. Use left and right arrows to switch characters, up and down to change actions. Step by authored sprite holds or 1/60 second for continuous poses. Select a failure to jump to its worst sample. Save a baseline, edit the game, reopen the same character and clip on the same origin and compare. The baseline stores a JPEG sheet and report in local storage. Save the corresponding source separately.
 
@@ -78,7 +86,7 @@ vg animation test
 
 Automated browsers reporting WebDriver and `vg animation` commands use a clean stage by default. Add `&ui=0` to start clean before recording in any browser, or `&ui=1` to test the controls. A clean stage leaves saved layouts untouched. Mark diagnostic toggles with `overlay: true` and supply `hideOverlays()` for game-specific HUD layers. Call `lab.prepareCapture()` to switch an existing viewer to a clean stage until reload.
 
-Commands use the current playtest session. Each has its own flags in `vg animation <command> --help`. `test` checks every clip, exits 1 for failed checks and lists skipped live scenarios. A clip that throws is reported as a failed `clip-error` and the sweep carries on. Review unavailable checks separately. The browser exposes `window.__ANIMATION_LAB__` with `describe`, `list`, `select`, `state`, `play(false)`, `seek(seconds)`, `step(1)`, `setLoop`, `setSpeed`, `view`, `sample`, `analyze(profile)`, `guidance`, `testAll`, `setParameters`, `screenshot`, `record(seconds, { character, clip })`, `onionSkin`, `captureContactSheet(views)`, `baseline(views)` and `compare(views)`. Await captures sequentially. While `busy()` is true, overlapping captures and scene edits reject. Recording with a selection restarts the action after the recorder starts. Without a selection it records current playback. Changing a parameter updates the game via its setter. Persist accepted values in game source.
+Commands use the current playtest session. Each has its own flags in `vg animation <command> --help`. `test` checks every clip, exits 1 for failed checks and lists skipped live scenarios. A clip that throws is reported as a failed `clip-error` and the sweep carries on. Review unavailable checks separately. The browser exposes `window.__ANIMATION_LAB__` with `describe`, `list`, `select`, `state`, `play(false)`, `seek(seconds)`, `step(1)`, `setLoop`, `setRange([from, to])`, `setSpeed`, `view`, `sample`, `analyze(profile)`, `guidance`, `testAll`, `setParameters`, `screenshot`, `record(seconds, { character, clip })`, `onionSkin`, `captureContactSheet(views)`, `baseline(views)` and `compare(views)`. Await captures sequentially. While `busy()` is true, overlapping captures and scene edits reject. Recording with a selection restarts the action after the recorder starts. Without a selection it records current playback. Changing a parameter updates the game via its setter. Persist accepted values in game source.
 
 ## Supply evidence for skeletal checks
 

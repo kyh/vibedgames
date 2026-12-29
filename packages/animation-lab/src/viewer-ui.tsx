@@ -2,10 +2,13 @@
 
 import { Button } from "@base-ui/react/button";
 import { Dialog } from "@base-ui/react/dialog";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Dock, useLayout, usePanel } from "./dock.tsx";
-import { Sections, Camera, Choices, Group, Icon, Scrub, Switch } from "./fields.tsx";
+import { Dock, frameStage, useLayout } from "./dock.tsx";
+import { action, Sections, Choices, Group, Picker, Scrub, Switch } from "./fields.tsx";
+import { Timeline } from "./timeline.tsx";
+import type { Clock } from "./timeline.tsx";
+import { buildTracks } from "./tracks.ts";
 import { traces } from "./traces.ts";
 import type { Adapter, Controller } from "./controller.ts";
 import type { captureTools } from "./capture.ts";
@@ -20,9 +23,8 @@ const save = (url: string, name: string) => {
   link.click();
 };
 
-const Capture = ({ root, lab, live }: { root: ShadowRoot; lab: Lab; live: boolean }) => {
+const useTasks = (lab: Lab) => {
   const [message, setMessage] = useState("");
-  const [images, setImages] = useState<string[]>([]);
 
   const task = (label: string, run: () => Promise<void>, disabled = false) => (
     <Button
@@ -50,14 +52,25 @@ const Capture = ({ root, lab, live }: { root: ShadowRoot; lab: Lab; live: boolea
     </Button>
   );
 
+  return { message, task };
+};
+
+const Capture = ({
+  root,
+  lab,
+  live,
+  task,
+}: {
+  root: ShadowRoot;
+  lab: Lab;
+  live: boolean;
+  task: ReturnType<typeof useTasks>["task"];
+}) => {
+  const [images, setImages] = useState<string[]>([]);
   const caption = images.length === 2 ? "Baseline / Current" : "Previous / current / next";
 
   return (
     <Group label="Capture & compare">
-      <output>{message}</output>
-      {task("Screenshot", async () => {
-        save(await lab.screenshot(), "pose.png");
-      })}
       {task("Record 3 seconds", async () => {
         const blob = await lab.record();
         const url = URL.createObjectURL(blob);
@@ -125,164 +138,80 @@ const Capture = ({ root, lab, live }: { root: ShadowRoot; lab: Lab; live: boolea
   );
 };
 
-const Diagnostics = ({ lab }: { lab: Lab }) => {
-  const [findings, setFindings] = useState<ReturnType<Lab["analyze"]>>([]);
+type Findings = ReturnType<Lab["analyze"]>;
 
-  return (
-    <Group label="Diagnostics">
-      <Button
-        onClick={() => {
-          setFindings(lab.analyze());
-        }}
-      >
-        Run checks
-      </Button>
-      <div className="results">
-        {findings.map((f, i) => (
-          <Button
-            key={i}
-            className={f.status}
-            title={f.detail}
-            onClick={() => {
-              if (f.time !== undefined) {
-                lab.seek(f.time);
-              }
-            }}
-          >
-            {[f.status, f.check, f.joint, f.measured?.toFixed(2)].join(" ")}
-            {f.status === "fail" && <small>{f.detail}</small>}
-          </Button>
-        ))}
-      </div>
-    </Group>
-  );
-};
-
-interface Clock {
-  subscribe: (fn: () => void) => () => void;
-  read: () => number;
-}
-
-const action = (label: string, path: string, click: () => void, disabled = false) => (
-  <Button title={label} aria-label={label} disabled={disabled} onClick={click}>
-    <Icon path={path} />
-  </Button>
-);
-
-const readout = (duration: number | null, time: number) => {
-  if (duration === null) {
-    return "Live";
-  }
-
-  return duration === 0 ? "Held pose" : `${time.toFixed(2)} / ${duration.toFixed(2)} s`;
-};
-
-const Playback = ({
+const Diagnostics = ({
   lab,
-  clock,
-  layout,
+  findings,
+  setFindings,
 }: {
   lab: Lab;
-  clock: Clock;
-  layout: ReturnType<typeof useLayout>;
-}) => {
-  const bar = usePanel(layout, "bottom", "Playback");
-  const time = useSyncExternalStore(clock.subscribe, clock.read);
-  const s = lab.state();
-  const live = s.duration === null;
-  const still = live || s.duration === 0;
+  findings: Findings;
+  setFindings: (findings: Findings) => void;
+}) => (
+  <Group label="Diagnostics">
+    <Button
+      onClick={() => {
+        setFindings(lab.analyze());
+      }}
+    >
+      Run checks
+    </Button>
+    <div className="results">
+      {findings.map((f, i) => (
+        <Button
+          key={i}
+          className={f.status}
+          title={f.detail}
+          onClick={() => {
+            if (f.time !== undefined) {
+              lab.seek(f.time);
+            }
+          }}
+        >
+          {[f.status, f.check, f.joint, f.measured?.toFixed(2)].join(" ")}
+          {f.status === "fail" && <small>{f.detail}</small>}
+        </Button>
+      ))}
+    </div>
+  </Group>
+);
 
-  return (
-    <>
-      {bar.outline}
-      <footer
-        hidden={!layout.visible.bottom}
-        aria-label="Playback"
-        ref={bar.ref}
-        className={(still ? "live" : "") + bar.snapping}
-        style={bar.style}
-      >
-        <div {...bar.handle} className="grip" aria-label="Move playback bar" />
-        {bar.size}
-        <div className="bar">
-          {action("Restart", "M3 4v6h6M3 10a9 9 0 1 1 1 7", () => {
-            lab.select(s.character, s.clip);
-          })}
-          {action(
-            "Previous frame",
-            "M5 5v14M19 5 9 12l10 7Z",
-            () => {
-              lab.step(-1);
-            },
-            still,
-          )}
-          {s.playing
-            ? action("Pause", "M6 4h4v16H6zM14 4h4v16h-4z", () => {
-                lab.play(false);
-              })
-            : action("Play", "M6 4v16l13-8Z", () => {
-                lab.play(true);
-              })}
-          {action(
-            "Next frame",
-            "M19 5v14M5 5l10 7-10 7Z",
-            () => {
-              lab.step(1);
-            },
-            still,
-          )}
-          <span>{readout(s.duration, time)}</span>
-        </div>
-        <Scrub
-          label="Time (s)"
-          min={0}
-          step={0.001}
-          max={s.duration ?? 1}
-          value={time}
-          change={(n) => {
-            lab.seek(n);
-          }}
-        />
-        <Scrub label="Speed" min={0.1} step={0.05} max={2} value={s.speed} change={lab.setSpeed} />
-        <Switch label="Loop" enabled={s.loop} set={lab.setLoop} disabled={still} />
-        <Button
-          className="layout-reset"
-          aria-label="Reset layout"
-          title="Reset layout"
-          onClick={() => {
-            layout.reset();
-          }}
-        >
-          <Icon path="M3 4h18v16H3zM3 15h18M8 4v11M16 4v11" />
-          <span>Reset layout</span>
-        </Button>
-        <Button
-          className="hide-bar"
-          ref={bar.hideButton}
-          title="Hide playback"
-          aria-label="Hide playback"
-          onClick={() => {
-            bar.handleToggle();
-          }}
-        >
-          <Icon path="M5 9l7 7 7-7" />
-        </Button>
-        {!layout.saved && (
-          <output className="storage">Layout cannot be saved in this browser</output>
-        )}
-      </footer>
-      <Button
-        className="show bottom"
-        title="Open playback"
-        aria-label="Open playback"
-        hidden={layout.visible.bottom}
-        ref={bar.showButton}
-        onClick={bar.handleToggle}
-      >
-        <Icon path="M5 15l7-7 7 7" />
-      </Button>
-    </>
-  );
+const useTracks = (lab: Lab, revision: string) => {
+  const { clip } = lab.current();
+  const busy = lab.busy();
+
+  const [baked, setBaked] = useState<{
+    revision: string;
+    tracks: ReturnType<typeof buildTracks>;
+  }>();
+
+  useEffect(() => {
+    const bake = () => {
+      if (!busy && "seek" in clip && clip.duration > 0) {
+        const count = Math.min(240, Math.max(30, Math.ceil(clip.duration * 60)));
+        setBaked({ revision, tracks: buildTracks(clip, lab.sample(count)) });
+      }
+    };
+
+    const timer = setTimeout(bake, 150);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [lab, clip, busy, revision]);
+
+  if (!("seek" in clip) || clip.duration === 0) {
+    return [];
+  }
+
+  if (baked?.revision === revision) {
+    return baked.tracks;
+  }
+
+  const pending = baked?.tracks.filter((track) => track.kind === "joint") ?? [];
+
+  return [...buildTracks(clip, []), ...pending.map((track) => ({ ...track, curve: [] }))];
 };
 
 interface Props {
@@ -298,32 +227,45 @@ interface Props {
 
 const Viewer = ({ root, adapter, lab, reset, clock, trail, setTrail, info }: Props) => {
   const layout = useLayout(adapter.title);
+  const container = useRef<HTMLDivElement>(null);
   const { character, clip, clips } = lab.current();
   const live = !("seek" in clip);
   const views = Object.keys(adapter.views ?? {});
+  const { message, task } = useTasks(lab);
+  const { parameters, speed } = lab.state();
+  const revision = JSON.stringify([character.id, clip.id, parameters]);
+  const tracks = useTracks(lab, revision);
+  const [checked, setChecked] = useState<{ revision: string; findings: Findings }>();
+  const findings = checked?.revision === revision ? checked.findings : [];
+
+  useLayoutEffect(
+    () => (container.current ? frameStage(adapter.canvas, container.current) : undefined),
+    [adapter],
+  );
 
   return (
-    <>
+    <div ref={container}>
       <style>{style}</style>
       <Sections value={layout.sections}>
-        <Dock side="left" layout={layout} subtitle={adapter.title}>
-          <Choices
-            label="Characters"
-            items={adapter.characters}
-            value={character.id}
-            choose={(id) => {
-              lab.select(id);
-            }}
-          />
-          <Capture root={root} lab={lab} live={live} />
-        </Dock>
         <Dock
-          side="right"
           layout={layout}
-          subtitle={`${character.label ?? character.id} · ${clip.label ?? clip.id}`}
+          side="left"
+          name="actions"
+          title={adapter.title}
+          subtitle="Animation Lab"
         >
+          <div className="rows">
+            <Picker
+              label="Character"
+              items={adapter.characters}
+              value={character.id}
+              root={root}
+              choose={(id) => {
+                lab.select(id);
+              }}
+            />
+          </div>
           <Choices
-            label="Actions"
             items={clips.map((a) => ({
               ...a,
               group: a.group ?? ("seek" in a ? "Animations" : "Scenarios"),
@@ -333,78 +275,103 @@ const Viewer = ({ root, adapter, lab, reset, clock, trail, setTrail, info }: Pro
               lab.select(character.id, id);
             }}
           />
-          <div className="events">
-            {!live &&
-              clip.events?.map((event) => (
+        </Dock>
+        <Dock
+          layout={layout}
+          side="right"
+          name="inspector"
+          title={clip.label ?? clip.id}
+          subtitle={character.label ?? character.id}
+        >
+          <div className="panel">
+            <p>{info}</p>
+            <Group label="Playback">
+              <Scrub
+                label="Speed"
+                min={0.1}
+                step={0.05}
+                max={2}
+                value={speed}
+                change={lab.setSpeed}
+              />
+            </Group>
+            <Group label="Stage">
+              {Object.entries(adapter.parameters ?? {}).map(([name, param]) => (
+                <Scrub
+                  key={name}
+                  label={name}
+                  min={param.min}
+                  max={param.max}
+                  step={param.step}
+                  value={param.value}
+                  change={(n) => {
+                    lab.setParameters({ [name]: n });
+                  }}
+                />
+              ))}
+              {views.length > 0 && (
+                <Picker
+                  label="Camera"
+                  items={views.map((id) => ({ id }))}
+                  root={root}
+                  choose={lab.view}
+                />
+              )}
+              {Object.entries(adapter.toggles ?? {}).map(([name, t]) => (
+                <Switch
+                  key={name}
+                  label={name}
+                  enabled={t.get()}
+                  set={t.set}
+                  disabled={t.disabled?.()}
+                />
+              ))}
+              {adapter.project && (
+                <Switch label="Trails" enabled={trail} set={setTrail} disabled={live} />
+              )}
+              {Object.entries(adapter.controls ?? {}).map(([key, fn]) => (
                 <Button
-                  key={event.label}
+                  key={key}
                   onClick={() => {
-                    lab.seek(event.time);
+                    fn();
                   }}
                 >
-                  {event.label}
+                  {key}
                 </Button>
               ))}
-          </div>
-          <p>{info}</p>
-          <Group label="Stage">
-            {Object.entries(adapter.parameters ?? {}).map(([name, param]) => (
-              <Scrub
-                key={name}
-                label={name}
-                min={param.min}
-                max={param.max}
-                step={param.step}
-                value={param.value}
-                change={(n) => {
-                  lab.setParameters({ [name]: n });
+            </Group>
+            {!live && (
+              <Diagnostics
+                lab={lab}
+                findings={findings}
+                setFindings={(next) => {
+                  setChecked({ revision, findings: next });
                 }}
               />
-            ))}
-            {views.length > 0 && <Camera items={views} root={root} choose={lab.view} />}
-            {Object.entries(adapter.toggles ?? {}).map(([name, t]) => (
-              <Switch
-                key={name}
-                label={name}
-                enabled={t.get()}
-                set={t.set}
-                disabled={t.disabled?.()}
-              />
-            ))}
-            {adapter.project && (
-              <Switch label="Trails" enabled={trail} set={setTrail} disabled={live} />
             )}
-            {Object.entries(adapter.controls ?? {}).map(([key, fn]) => (
-              <Button
-                key={key}
-                onClick={() => {
-                  fn();
-                }}
-              >
-                {key}
-              </Button>
-            ))}
-          </Group>
-          {!live && (
-            <Diagnostics
-              key={JSON.stringify([character.id, clip.id, lab.state().parameters])}
-              lab={lab}
-            />
-          )}
-          <Button
-            className="reset"
-            onClick={() => {
+            <Capture root={root} lab={lab} live={live} task={task} />
+          </div>
+          <div className="actions">
+            <output>{message}</output>
+            {action("Reset stage and playback", "M3 4v6h6M3 10a9 9 0 1 1 1 7", () => {
               setTrail(false);
               reset();
-            }}
-          >
-            Reset
-            <Icon path="M3 4v6h6M3 10a9 9 0 1 1 1 7" />
-          </Button>
+            })}
+            {action("Reset layout", "M3 4h18v16H3zM3 15h18M8 4v11M16 4v11", layout.reset)}
+            {task("Screenshot", async () => {
+              save(await lab.screenshot(), "pose.png");
+            })}
+          </div>
         </Dock>
+        <Timeline
+          lab={lab}
+          layout={layout}
+          clock={clock}
+          tracks={tracks}
+          failures={findings.filter((f) => f.status === "fail" && f.time !== undefined)}
+        />
       </Sections>
-      <Playback lab={lab} layout={layout} clock={clock} />
-    </>
+    </div>
   );
 };
 
@@ -454,6 +421,7 @@ export const renderViewer = (root: ShadowRoot, adapter: Adapter, lab: Lab, reset
       s.character,
       s.clip,
       s.loop,
+      s.range,
       s.playing,
       s.speed,
       s.parameters,

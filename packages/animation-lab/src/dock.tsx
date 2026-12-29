@@ -5,30 +5,30 @@ import { Button } from "@base-ui/react/button";
 import { useDrag } from "@use-gesture/react";
 import { useRef, useState, useEffect, useLayoutEffect } from "react";
 import type { ReactNode } from "react";
-import { home, layoutStore, panelVisibility, setPanel } from "./layout.ts";
-import type { Edge, Position } from "./layout.ts";
+import { clampSize, layoutStore, panelVisibility, setPanel, sizes } from "./layout.ts";
+import type { Edge } from "./layout.ts";
 import { Icon } from "./fields.tsx";
 
-const sliders =
-  "M3 6h4m4 0h10M3 12h10m4 0h4M3 18h6m4 0h8M7 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M13 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M9 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0";
+const CROP = 1.25;
+
+const COMPACT = "(max-width:760px),(max-height:500px)";
 
 export const useLayout = (title: string) => {
   const store = layoutStore(location.pathname, title, () => localStorage);
 
-  const [positions, setPositions] = useState(() => ({
+  const [size, setSize] = useState(() => ({
     left: store.read("left"),
     right: store.read("right"),
     bottom: store.read("bottom"),
   }));
 
-  const [compact, setCompact] = useState(() => matchMedia("(max-width: 760px)").matches);
+  const [compact, setCompact] = useState(() => matchMedia(COMPACT).matches);
   const [settings, setSettings] = useState(store.visibility);
   const visible = panelVisibility(settings, compact);
-
   const [saved, setSaved] = useState(true);
 
   useEffect(() => {
-    const media = matchMedia("(max-width: 760px)");
+    const media = matchMedia(COMPACT);
 
     const fit = () => {
       setCompact(media.matches);
@@ -42,16 +42,22 @@ export const useLayout = (title: string) => {
   }, []);
 
   const reset = () => {
-    setPositions({ left: home, right: home, bottom: home });
+    setSize({
+      left: sizes.left.initial,
+      right: sizes.right.initial,
+      bottom: sizes.bottom.initial,
+    });
+
     setSettings(new URLSearchParams());
     setSaved(store.reset());
   };
 
-  const update = (edge: Edge, pos: Position, commit = true) => {
-    setPositions((prev) => ({ ...prev, [edge]: pos }));
+  const resize = (edge: Edge, value: number, commit = true) => {
+    const next = clampSize(edge, value);
+    setSize((prev) => ({ ...prev, [edge]: next }));
 
     if (commit) {
-      setSaved(store.write(edge, pos));
+      setSaved(store.write(edge, next));
     }
   };
 
@@ -64,240 +70,234 @@ export const useLayout = (title: string) => {
     persist(setPanel(settings, compact, edge, open));
   };
 
-  const sections = (label: string) => ({
-    open: !settings.has(`section:${label}`),
+  const sections = (id: string) => ({
+    open: !settings.has(`section:${id}`),
     onOpenChange: (open: boolean) => {
       const next = new URLSearchParams(settings);
 
       if (open) {
-        next.delete(`section:${label}`);
+        next.delete(`section:${id}`);
       } else {
-        next.set(`section:${label}`, "collapsed");
+        next.set(`section:${id}`, "collapsed");
       }
 
       persist(next);
     },
   });
 
-  return { positions, visible, sections, update, show, reset, saved };
+  return { size, visible, sections, resize, show, reset, saved };
 };
 
-type Layout = ReturnType<typeof useLayout>;
+export type Layout = ReturnType<typeof useLayout>;
 
-export const usePanel = (layout: Layout, edge: Edge, name: string) => {
-  const ref = useRef<HTMLElement>(null);
+/** Hides and shows a panel, moving keyboard focus to the button that undoes it. */
+export const usePanel = (layout: Layout, edge: Edge) => {
   const hideButton = useRef<HTMLButtonElement>(null);
   const showButton = useRef<HTMLButtonElement>(null);
   const transferFocus = useRef(false);
-  const visible = layout.visible[edge];
+  const open = layout.visible[edge];
 
   useLayoutEffect(() => {
     if (transferFocus.current) {
       transferFocus.current = false;
-      const target = visible ? hideButton : showButton;
+      const target = open ? hideButton : showButton;
       target.current?.focus({ preventScroll: true });
     }
-  }, [visible]);
+  }, [open]);
 
   const handleToggle = () => {
     transferFocus.current = true;
-    layout.show(edge, !visible);
+    layout.show(edge, !open);
   };
 
-  const pos = layout.positions[edge];
-  const bottom = edge === "bottom";
-  const min = bottom ? 732 : 240;
-  const max = bottom ? 1440 : 480;
-  const limit = (width: number) => Math.round(Math.min(max, Math.max(min, width)));
-  const [target, setTarget] = useState<DOMRect | null>(null);
+  return { open, handleToggle, hideButton, showButton };
+};
 
-  const pin = () => {
-    layout.update(edge, { ...pos, ...home });
+const keys = {
+  left: { ArrowLeft: -10, ArrowRight: 10 },
+  right: { ArrowLeft: 10, ArrowRight: -10 },
+  bottom: { ArrowUp: 10, ArrowDown: -10 },
+};
+
+const largest = (edge: Edge) =>
+  Math.round(Math.min(sizes[edge].max, edge === "bottom" ? innerHeight * 0.6 : innerWidth * 0.34));
+
+export const Resize = ({ layout, edge, name }: { layout: Layout; edge: Edge; name: string }) => {
+  const max = largest(edge);
+  const size = Math.min(layout.size[edge], max);
+  const start = useRef(size);
+
+  const resize = (value: number, commit?: boolean) => {
+    layout.resize(edge, Math.min(value, max), commit);
   };
-
-  const startPosition = useRef(home);
-  const startWidth = useRef(0);
 
   const drag = useDrag(
-    ({ first, last, movement: [dx, dy], event, cancel }) => {
-      const panel = ref.current;
-
-      if (!panel) {
-        return;
-      }
-
-      if (
-        first &&
-        ((!bottom && matchMedia("(max-width:760px)").matches) ||
-          (event.target instanceof Element && event.target.closest("button")))
-      ) {
-        cancel();
-
-        return;
-      }
-
-      const rect = panel.getBoundingClientRect();
-
+    ({ first, last, movement: [dx, dy] }) => {
       if (first) {
-        startPosition.current = { x: rect.left - panel.offsetLeft, y: rect.top - panel.offsetTop };
-        setTarget(new DOMRect(panel.offsetLeft, panel.offsetTop, rect.width, rect.height));
+        start.current = size;
       }
 
-      const x = Math.round(
-        Math.max(
-          8 - panel.offsetLeft,
-          Math.min(innerWidth - rect.width - panel.offsetLeft - 8, startPosition.current.x + dx),
-        ),
-      );
-
-      const y = Math.round(
-        Math.max(
-          8 - panel.offsetTop,
-          Math.min(innerHeight - rect.height - panel.offsetTop - 8, startPosition.current.y + dy),
-        ),
-      );
-
-      const snap = Math.hypot(x, y) <= 28;
-      layout.update(edge, { ...pos, ...(snap ? home : { x, y }) }, last);
-
-      if (last) {
-        setTarget(null);
-      }
+      resize(start.current + { left: dx, right: -dx, bottom: -dy }[edge], last);
     },
-    { threshold: 0, pointer: { keys: false } },
+    { pointer: { keys: false }, threshold: 0 },
   );
 
-  const direction = { left: 1, right: -1, bottom: 2 }[edge];
-
-  const resize = useDrag(
-    ({ first, last, movement: [dx] }) => {
-      if (first) {
-        startWidth.current = ref.current?.offsetWidth ?? min;
-      }
-
-      layout.update(edge, { ...pos, width: limit(startWidth.current + dx * direction) }, last);
-    },
-    { axis: "x", pointer: { keys: false }, threshold: 0 },
-  );
-
-  const handle = {
-    ...drag(),
-    tabIndex: 0,
-    title: "Drag to move · Double-click or press Home to pin",
-    onDoubleClick: pin,
-    onKeyDown: (event: React.KeyboardEvent) => {
-      if (event.key === "Home" && event.target === event.currentTarget) {
-        event.preventDefault();
-        pin();
-      }
-    },
-  };
-
-  const size = (
+  return (
     <Separator
-      {...resize()}
+      {...drag()}
       className="resize"
-      orientation="vertical"
+      orientation={edge === "bottom" ? "horizontal" : "vertical"}
       tabIndex={0}
       aria-label={`Resize ${name}`}
-      aria-orientation="vertical"
-      aria-valuemin={min}
+      aria-valuemin={sizes[edge].min}
       aria-valuemax={max}
-      aria-valuenow={pos.width ?? (bottom ? 960 : 300)}
+      aria-valuenow={size}
       onDoubleClick={() => {
-        layout.update(edge, { x: pos.x, y: pos.y });
+        resize(sizes[edge].initial);
       }}
-      onKeyDown={(e) => {
-        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-          e.preventDefault();
-          e.stopPropagation();
+      onKeyDown={(event) => {
+        const step = Object.entries(keys[edge]).find(([key]) => key === event.key)?.[1];
 
-          const width =
-            (ref.current?.offsetWidth ?? min) +
-            (e.key === "ArrowRight" ? direction : -direction) * 10;
-
-          layout.update(edge, { ...pos, width: limit(width) });
+        if (step !== undefined) {
+          event.preventDefault();
+          event.stopPropagation();
+          resize(size + step);
         }
       }}
     />
   );
+};
 
-  const outline = target && (
-    <div
-      className="target"
-      aria-hidden
-      style={{ left: target.left, top: target.top, width: target.width, height: target.height }}
-    />
+/**
+ * Fits the game into the space the panels leave, centred, cropping a tenth off the top and bottom at most.
+ * Every canvas as wide as the stage moves with it, so label layers stay lined up. A game may
+ * place its canvas again after the scale changes, as Phaser does, so each style change refits.
+ */
+export const frameStage = (canvas: HTMLCanvasElement, container: HTMLElement) => {
+  const panels = [...container.querySelectorAll<HTMLElement>("aside,footer")];
+
+  const layers = [...document.querySelectorAll("canvas")].flatMap((layer) =>
+    layer.clientWidth === canvas.clientWidth ? [{ layer, x: 0, y: 0 }] : [],
   );
 
-  const style = {
-    position: "absolute",
-    "--x": `${pos.x}px`,
-    "--y": `${pos.y}px`,
-    "--width": pos.width === undefined ? undefined : `${limit(pos.width)}px`,
-  } satisfies React.CSSProperties & Record<`--${string}`, string | undefined>;
+  const fit = () => {
+    const inset = { left: 0, right: 0, top: 0, bottom: 0 };
 
-  const snapping = target && !pos.x && !pos.y ? " snapping" : "";
+    for (const panel of panels) {
+      const { offsetWidth: width, offsetHeight: height, className, localName } = panel;
 
-  return { ref, style, handle, size, outline, snapping, hideButton, showButton, handleToggle };
+      if (localName === "footer") {
+        inset.bottom = height;
+      } else if (width >= innerWidth) {
+        inset.top = height;
+      } else {
+        inset[className === "left" ? "left" : "right"] = width;
+      }
+    }
+
+    container.style.setProperty("--left", `${inset.left}px`);
+    container.style.setProperty("--bottom", `${inset.bottom}px`);
+
+    const width = innerWidth - inset.left - inset.right;
+    const height = innerHeight - inset.top - inset.bottom;
+    const whole = height / innerHeight;
+    const scale = String(Math.min(Math.max(width / innerWidth, whole), whole * CROP));
+
+    for (const placed of layers) {
+      const { layer } = placed;
+      const box = layer.getBoundingClientRect();
+      placed.x += Math.round(inset.left + width / 2 - box.x - box.width / 2);
+      placed.y += Math.round(inset.top + height / 2 - box.y - box.height / 2);
+      const translate = `${placed.x}px ${placed.y}px`;
+
+      if (layer.style.translate !== translate || layer.style.scale !== scale) {
+        layer.style.translate = translate;
+        layer.style.scale = scale;
+      }
+    }
+  };
+
+  const resized = new ResizeObserver(fit);
+  const moved = new MutationObserver(fit);
+
+  for (const target of [canvas, ...panels]) {
+    resized.observe(target);
+  }
+
+  for (const { layer } of layers) {
+    moved.observe(layer, { attributeFilter: ["style"] });
+  }
+
+  fit();
+
+  return () => {
+    resized.disconnect();
+    moved.disconnect();
+
+    for (const { layer } of layers) {
+      layer.style.translate = "";
+      layer.style.scale = "";
+    }
+  };
+};
+
+const glyphs = {
+  left: "M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11",
+  right:
+    "M3 6h4m4 0h10M3 12h10m4 0h4M3 18h6m4 0h8M7 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M13 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M9 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
 };
 
 export const Dock = ({
   layout,
   side,
+  name,
+  title,
   subtitle,
   children,
 }: {
   layout: Layout;
   side: "left" | "right";
+  name: string;
+  title: string;
   subtitle: string;
   children: ReactNode;
 }) => {
-  const left = side === "left";
-  const name = left ? "Animation Lab" : "Inspector";
-  const glyph = left ? "M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11" : sliders;
-  const panel = usePanel(layout, side, name);
-  const open = layout.visible[side];
+  const panel = usePanel(layout, side);
 
   return (
     <>
-      {panel.outline}
       <aside
-        ref={panel.ref}
-        style={panel.style}
-        hidden={!open}
+        hidden={!panel.open}
         aria-label={name}
-        className={side + panel.snapping}
+        className={side}
+        style={{ width: layout.size[side] }}
       >
-        <header {...panel.handle}>
-          <Icon path={glyph} />
+        <header>
           <div>
-            <strong>{name}</strong>
+            <strong>{title}</strong>
             <small>{subtitle}</small>
           </div>
           <Button
             aria-label={`Hide ${name}`}
             title={`Hide ${name}`}
-            onPointerDown={(e) => {
-              e.stopPropagation();
-            }}
             ref={panel.hideButton}
             onClick={panel.handleToggle}
           >
             <Icon path="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M15 4v16m-8-11 3 3-3 3" />
           </Button>
         </header>
-        {panel.size}
-        <section>{children}</section>
+        <Resize layout={layout} edge={side} name={name} />
+        {children}
       </aside>
       <Button
         className={side === "left" ? "show left" : "show right"}
-        hidden={open}
+        hidden={panel.open}
         aria-label={`Open ${name}`}
+        title={`Open ${name}`}
         ref={panel.showButton}
         onClick={panel.handleToggle}
       >
-        <Icon path={glyph} />
+        <Icon path={glyphs[side]} />
       </Button>
     </>
   );
