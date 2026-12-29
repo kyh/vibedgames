@@ -2,7 +2,22 @@ import os
 
 import bpy
 
-from prelude import IN, OUT, WORK, P, export_glb, fail, import_model, meshes, reset, write_result
+from prelude import (
+    IN,
+    OUT,
+    SURFACE_MAPS,
+    WORK,
+    P,
+    bake_input,
+    export_glb,
+    fail,
+    import_model,
+    meshes,
+    new_map,
+    principled,
+    reset,
+    write_result,
+)
 
 reset()
 high, _ = import_model(IN["high_url"])
@@ -28,11 +43,21 @@ size = P["size"]
 if not target.data.materials:
     target.data.materials.append(bpy.data.materials.new("baked"))
 
-images = {}
-for kind in P["maps"]:
-    img = bpy.data.images.new(target.name + "_" + kind, size, size, alpha=False, float_buffer=False)
-    img.colorspace_settings.name = "Non-Color"
-    images[kind] = img
+images = {kind: new_map(target.name, kind, size) for kind in P["maps"]}
+high_materials = {m for o in meshes(high) for m in o.data.materials if m}
+if any(kind in SURFACE_MAPS for kind in images) and not high_materials:
+    fail("high_url has no materials to bake colour, roughness or metallic from")
+
+
+def bake(kind):
+    bpy.ops.object.bake(
+        type={"normal": "NORMAL", "ao": "AO"}.get(kind, "EMIT"),
+        use_selected_to_active=True,
+        cage_extrusion=P["extrusion"],
+        margin=8,
+        normal_space="TANGENT",
+    )
+
 
 for kind, img in images.items():
     for mat in target.data.materials:
@@ -47,14 +72,11 @@ for kind, img in images.items():
         o.select_set(True)
     target.select_set(True)
     bpy.context.view_layer.objects.active = target
-    scene.cycles.samples = 1 if kind == "normal" else 64
-    bpy.ops.object.bake(
-        type="NORMAL" if kind == "normal" else "AO",
-        use_selected_to_active=True,
-        cage_extrusion=P["extrusion"],
-        margin=8,
-        normal_space="TANGENT",
-    )
+    scene.cycles.samples = {"normal": 1, "ao": 64}.get(kind, 4)
+    if kind in SURFACE_MAPS:
+        bake_input(high_materials, SURFACE_MAPS[kind][0], lambda: bake("surface"))
+    else:
+        bake(kind)
     path = os.path.join(WORK, img.name + ".png")
     img.filepath_raw = path
     img.file_format = "PNG"
@@ -63,7 +85,7 @@ for kind, img in images.items():
 for mat in target.data.materials:
     nodes = mat.node_tree.nodes
     links = mat.node_tree.links
-    bsdf = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
+    bsdf = principled(mat) or next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
     if bsdf is None:
         bsdf = nodes.new("ShaderNodeBsdfPrincipled")
         out = next((n for n in nodes if n.type == "OUTPUT_MATERIAL"), None) or nodes.new(
@@ -75,6 +97,9 @@ for mat in target.data.materials:
         nmap = nodes.new("ShaderNodeNormalMap")
         links.new(tex.outputs["Color"], nmap.inputs["Color"])
         links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    for kind in SURFACE_MAPS:
+        if kind in images:
+            links.new(nodes["bake_" + kind].outputs["Color"], bsdf.inputs[SURFACE_MAPS[kind][0]])
     if "ao" in images:
         group = bpy.data.node_groups.get("glTF Material Output")
         if group is None:

@@ -1,0 +1,271 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, before, describe, test } from "node:test";
+
+import type { Document } from "@gltf-transform/core";
+import { NodeIO } from "@gltf-transform/core";
+import { KHRONOS_EXTENSIONS } from "@gltf-transform/extensions";
+
+import { findTools, runRecipe } from "../index.ts";
+import type { JsonValue } from "../recipe.ts";
+
+const { blender } = findTools();
+
+const dir = mkdtempSync(path.join(tmpdir(), "blender-recipes-"));
+const at = (name: string) => path.join(dir, name);
+const py = (name: string) => JSON.stringify(at(name));
+
+const read = async (file: string) =>
+  await new NodeIO().registerExtensions(KHRONOS_EXTENSIONS).read(file);
+
+const execute = async (name: string, code: string) => {
+  const { outputs } = await runRecipe("blender-execute-code", {
+    params: { session_id: crypto.randomUUID(), code },
+    files: {},
+    out: at(name),
+  });
+
+  const [scene] = outputs;
+  assert.ok(scene);
+
+  return scene.path;
+};
+
+const exportScene = async (scene: string, name: string, params: Record<string, JsonValue>) => {
+  const { outputs, result } = await runRecipe("blender-export", {
+    params: { session_id: crypto.randomUUID(), ...params },
+    files: { scene },
+    out: at(name),
+  });
+
+  const [glb] = outputs;
+  assert.ok(glb);
+
+  return { document: await read(glb.path), result };
+};
+
+const materialOf = (document: Document) => {
+  const [material] = document.getRoot().listMaterials();
+  assert.ok(material);
+
+  return material;
+};
+
+const FIXTURES = `
+import bpy
+
+def rig(names, bend):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    spots = {
+        "hips": ((0, 0, 1), (0, 0, 1.2), None), "spine": ((0, 0, 1.2), (0, 0, 1.5), "hips"),
+        "head": ((0, 0, 1.5), (0, 0, 1.8), "spine"),
+        "arm": ((0.2, 0, 1.45), (0.5, 0, 1.45), "spine"), "fore": ((0.5, 0, 1.45), (0.8, 0, 1.45), "arm"),
+        "leg": ((0.1, 0, 1), (0.1, 0, 0.5), "hips"), "shin": ((0.1, 0, 0.5), (0.1, 0, 0.1), "leg"),
+    }
+    data = bpy.data.armatures.new("rig")
+    arm = bpy.data.objects.new("rig", data)
+    bpy.context.scene.collection.objects.link(arm)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for key, (head, tail, parent) in spots.items():
+        bone = data.edit_bones.new(names[key])
+        bone.head, bone.tail = head, tail
+        if parent:
+            bone.parent = data.edit_bones[names[parent]]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.mesh.primitive_cube_add(size=0.4, location=(0, 0, 0.9))
+    body = bpy.context.object
+    group = body.vertex_groups.new(name=names["hips"])
+    group.add(range(8), 1.0, "REPLACE")
+    body.parent = arm
+    body.modifiers.new("Armature", "ARMATURE").object = arm
+    if bend:
+        bone = arm.pose.bones[names["arm"]]
+        bone.rotation_mode = "XYZ"
+        for frame, angle in ((1, 0), (11, 1)):
+            bone.rotation_euler = (0, 0, angle)
+            bone.keyframe_insert("rotation_euler", frame=frame)
+
+rig({"hips": "mixamorig:Hips", "spine": "mixamorig:Spine", "head": "mixamorig:Head",
+     "arm": "mixamorig:LeftArm", "fore": "mixamorig:LeftForeArm",
+     "leg": "mixamorig:LeftUpLeg", "shin": "mixamorig:LeftLeg"}, False)
+bpy.ops.export_scene.gltf(filepath=${py("hero.glb")})
+rig({"hips": "pelvis", "spine": "spine_01", "head": "head", "arm": "upperarm_l",
+     "fore": "lowerarm_l", "leg": "thigh_l", "shin": "calf_l"}, True)
+bpy.context.scene.frame_end = 11
+bpy.ops.export_scene.fbx(filepath=${py("move.fbx")}, bake_anim=True)
+
+def sphere(segments, file, color, metallic, roughness):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=segments // 2)
+    material = bpy.data.materials.new("paint")
+    material.use_nodes = True
+    shader = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    shader.inputs["Base Color"].default_value = color
+    shader.inputs["Metallic"].default_value = metallic
+    shader.inputs["Roughness"].default_value = roughness
+    bpy.context.object.data.materials.append(material)
+    bpy.ops.export_scene.gltf(filepath=file)
+
+sphere(48, ${py("high.glb")}, (1, 0, 0, 1), 1.0, 0.25)
+sphere(16, ${py("low.glb")}, (0, 0, 1, 1), 0.0, 1.0)
+`;
+
+describe("Blender recipes", { skip: blender === undefined }, () => {
+  before(async () => {
+    await execute("fixtures", FIXTURES);
+  });
+
+  after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("a clip from another skeleton lands on the character's own bones", async () => {
+    const { outputs, result } = await runRecipe("add-animations", {
+      params: { names: ["wave"] },
+      files: { model_url: at("hero.glb"), animation_urls: [at("move.fbx")] },
+      out: at("add"),
+    });
+
+    assert.partialDeepStrictEqual(result, { animations: [{ animation: "wave", mapped_bones: 7 }] });
+    const [glb] = outputs;
+    assert.ok(glb);
+    const document = await read(glb.path);
+
+    const clip = document
+      .getRoot()
+      .listAnimations()
+      .find((animation) => animation.getName() === "wave");
+
+    const arm = clip
+      ?.listChannels()
+      .find(
+        (c) =>
+          c.getTargetNode()?.getName() === "mixamorig:LeftArm" && c.getTargetPath() === "rotation",
+      );
+
+    const turns = arm?.getSampler()?.getOutput();
+    assert.ok(turns);
+    const first = turns.getElement(0, []);
+    const last = turns.getElement(turns.getCount() - 1, []);
+    const dot = Math.abs(first.reduce((sum, v, i) => sum + v * (last[i] ?? 0), 0));
+    const radians = 2 * Math.acos(Math.min(1, dot));
+    assert.ok(Math.abs(radians - 1) < 0.05, `turned ${radians} radians, not 1`);
+  });
+
+  test("an FBX converts with its animation", async () => {
+    const { result } = await runRecipe("fbx-to-glb", {
+      params: {},
+      files: { model_url: at("move.fbx") },
+      out: at("convert"),
+    });
+
+    assert.partialDeepStrictEqual(result, { armatures: 1, meshes: 1 });
+  });
+
+  test("a turntable and a scene animation render as MP4", async () => {
+    const turntable = await runRecipe("render", {
+      params: { frames: 3, samples: 1, size: 64 },
+      files: { model_url: at("low.glb") },
+      out: at("turntable"),
+    });
+
+    assert.deepEqual(
+      turntable.outputs.map((o) => o.name),
+      ["turntable.mp4"],
+    );
+
+    const scene = await execute(
+      "camera",
+      "bpy.ops.mesh.primitive_cube_add()\nbpy.ops.object.camera_add(location=(0,-8,0), rotation=(1.57,0,0))\nbpy.context.scene.camera = bpy.context.object",
+    );
+
+    const animation = await runRecipe("blender-render", {
+      params: { session_id: crypto.randomUUID(), frames: 3, samples: 1, size: 64 },
+      files: { scene },
+      out: at("animation"),
+    });
+
+    assert.deepEqual(
+      animation.outputs.map((o) => o.name),
+      ["animation.mp4"],
+    );
+  });
+
+  test("procedural materials are reported, and bake into the GLB on request", async () => {
+    const scene = await execute(
+      "procedural",
+      `
+import bpy
+bpy.ops.mesh.primitive_cube_add()
+box = bpy.context.object
+box.name = "Rock"
+box.modifiers.new("Copies", "ARRAY").count = 2
+m = bpy.data.materials.new("stone")
+m.use_nodes = True
+t = m.node_tree
+shader = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED")
+shader.inputs["Metallic"].default_value = 1
+noise = t.nodes.new("ShaderNodeTexNoise")
+bump = t.nodes.new("ShaderNodeBump")
+t.links.new(noise.outputs["Color"], shader.inputs["Base Color"])
+t.links.new(noise.outputs[0], shader.inputs["Roughness"])
+t.links.new(noise.outputs[0], bump.inputs["Height"])
+t.links.new(bump.outputs["Normal"], shader.inputs["Normal"])
+mix = t.nodes.new("ShaderNodeMixShader")
+t.links.new(shader.outputs[0], mix.inputs[2])
+mix.inputs["Fac"].default_value = 1
+t.links.new(mix.outputs[0], t.get_output_node("ALL").inputs["Surface"])
+box.data.materials.append(m)
+bpy.ops.mesh.primitive_cube_add(location=(0, 3, 0))
+glow = bpy.data.materials.new("glow")
+glow.use_nodes = True
+t = glow.node_tree
+lamp = t.nodes.new("ShaderNodeEmission")
+t.links.new(lamp.outputs[0], t.get_output_node("ALL").inputs["Surface"])
+bpy.context.object.data.materials.append(glow)
+`,
+    );
+
+    const lost = await exportScene(scene, "lost", {});
+
+    assert.deepEqual(lost.result, {
+      format: "glb",
+      lost_materials: { stone: ["base_color", "roughness", "normal"] },
+    });
+    assert.equal(lost.document.getRoot().listTextures().length, 0);
+
+    const kept = await exportScene(scene, "kept", { bake_size: 128 });
+    assert.deepEqual(kept.result, { format: "glb", baked: ["Rock"] });
+
+    const rock = kept.document
+      .getRoot()
+      .listMaterials()
+      .find((material) => material.getBaseColorTexture());
+
+    assert.deepEqual(rock?.getBaseColorTexture()?.getSize(), [128, 128]);
+    assert.ok(rock.getMetallicRoughnessTexture());
+    assert.ok(rock.getNormalTexture());
+    const flatImageBytes = 1000;
+    const noise = rock.getBaseColorTexture()?.getImage()?.byteLength ?? 0;
+    assert.ok(noise > 5 * flatImageBytes, `${noise} bytes`);
+  });
+
+  test("a detailed model's maps bake onto a light one", async () => {
+    const { outputs } = await runRecipe("bake", {
+      params: { maps: ["normal", "ao", "base_color", "roughness", "metallic"], size: 128 },
+      files: { high_url: at("high.glb"), low_url: at("low.glb") },
+      out: at("bake"),
+    });
+
+    const [glb] = outputs;
+    assert.ok(glb);
+    const material = materialOf(await read(glb.path));
+    assert.ok(material.getNormalTexture());
+    assert.ok(material.getOcclusionTexture());
+    assert.ok(material.getBaseColorTexture());
+    assert.ok(material.getMetallicRoughnessTexture());
+  });
+});

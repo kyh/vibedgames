@@ -5,7 +5,19 @@ import _cycles
 import bpy
 from mathutils import Vector
 
-from prelude import IN, OUT, P, bounds, fail, import_model, meshes, reset, write_result
+from prelude import (
+    IN,
+    OUT,
+    P,
+    bounds,
+    fail,
+    fcurves,
+    import_model,
+    meshes,
+    reset,
+    write_mp4,
+    write_result,
+)
 
 reset()
 objects, _ = import_model(IN["model_url"])
@@ -90,13 +102,11 @@ else:
     pivot.keyframe_insert("rotation_euler", frame=1)
     pivot.rotation_euler = (0, 0, math.radians(360 * frames / (frames + 1)))
     pivot.keyframe_insert("rotation_euler", frame=frames)
-    for fc in pivot.animation_data.action.fcurves:
+    for fc in fcurves(pivot.animation_data.action):
         for kp in fc.keyframe_points:
             kp.interpolation = "LINEAR"
     scene.render.film_transparent = False
-    scene.render.image_settings.file_format = "FFMPEG"
-    scene.render.ffmpeg.format = "MPEG4"
-    scene.render.ffmpeg.codec = "H264"
+    write_mp4(scene.render)
     scene.render.ffmpeg.constant_rate_factor = "HIGH"
     scene.render.filepath = os.path.join(OUT, "turntable.mp4")
     bpy.ops.render.render(animation=True)
