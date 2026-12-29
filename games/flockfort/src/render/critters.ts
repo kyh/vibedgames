@@ -97,7 +97,11 @@ const curlsOnTop = () => [
 ];
 
 const leg = (long: number, wide: number) =>
-  part(drum(wide * 0.95, wide, long, 12), HOOF, { at: [0, long * 0.5, 0.04], wash: 0.3 });
+  part(ball(wide, 14), HOOF, {
+    at: [0, long * 0.42, 0.03],
+    scale: [1, (long * 0.62) / wide, 1],
+    wash: 0.3,
+  });
 
 /** A sheep in its fleece: one round woolly body with a face in it. */
 export const sheepFigure = (color: string) =>

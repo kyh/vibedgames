@@ -43,6 +43,11 @@ const CHIPS: Record<PieceKind, string[]> = {
 
 const PIECES_BY_NAME = new Map<string, PieceKind>(PIECE_KINDS.map((kind) => [kind, kind]));
 
+interface Point {
+  x: number;
+  y: number;
+}
+
 /** Everything on screen that isn't the interface: takes a world and poses, draws them. */
 export class View {
   readonly stage: Stage;
@@ -183,7 +188,7 @@ export class View {
 
     for (const front of [true, false]) {
       const row = cast.filter((u) => (u.team === "sheep") === front);
-      const gap = front ? Math.min(2, 8.4 / Math.max(1, row.length - 1)) : 3.4;
+      const gap = front ? Math.min(2, 7.2 / Math.max(1, row.length - 1)) : 3.4;
 
       for (const [i, u] of row.entries()) {
         const off = i - (row.length - 1) / 2;
@@ -279,12 +284,13 @@ export class View {
     const view = {
       eye: this.stage.camera.position,
       look: this.stage.aim,
-      reach: world === this.dayOnly ? 46 : 27,
+      reach: world === this.dayOnly || this.curtained ? 46 : 27,
     };
 
     painted.uClock.value = now % 1000;
     painted.uFocus.value.set(this.focus.x, this.focus.y, world === this.dayOnly ? 12 : 5.5);
     this.ground.sway(world, view, behind, now, dt);
+    this.ground.slacken(this.treading(), dt);
     this.lamps(world, poses, me);
     this.forts.domes = this.fx.shields;
     this.forts.bodies = bodies;
@@ -363,6 +369,12 @@ export class View {
         ? { wide: high > 0.4 ? wide + 0.7 : wide, x: root.position.x, z: root.position.z }
         : [];
     });
+  }
+
+  private treading() {
+    return [...this.actors.values()].flatMap(({ root, team }) =>
+      root.visible && team === "sheep" ? { x: root.position.x, z: root.position.z } : [],
+    );
   }
 
   private callOut(now: number) {
@@ -572,7 +584,9 @@ export class View {
       now,
       shown: k,
       tight: sheep && View.pressed(world, pose),
-      ...(toss === null ? { loft: 0, pace, toss: 0 } : { loft: toss.high, pace: 0, toss: toss.k }),
+      ...(toss === null
+        ? { loft: View.clears(unit, pose, pace), pace, toss: 0 }
+        : { loft: toss.high, pace: 0, toss: toss.k }),
     });
   }
 
@@ -611,29 +625,56 @@ export class View {
       return { ...pose, f, x, y };
     }
 
-    const wide = unit.team === "wolf" ? 0.95 : 0.7;
-    const beside = pose.y > PEN.y0 - 0.5 && pose.y < PEN.y1 + 0.5;
-    const facing = pose.x > PEN.x0 - 0.5 && pose.x < PEN.x1 + 0.5 && Math.abs(pose.x - MID) > 1.6;
-
-    return {
-      ...pose,
-      f,
-      x: beside ? View.keepOff(pose.x, x, [PEN.x0 + 0.5, PEN.x1 - 0.5], wide) : x,
-      y: facing ? View.keepOff(pose.y, y, [PEN.y0 + 0.5, PEN.y1 - 0.5], wide) : y,
-    };
+    return { ...pose, f, ...View.keepOff(pose, { x, y }, unit.team === "wolf" ? 1.05 : 0.7) };
   }
 
-  private static keepOff(from: number, to: number, rails: number[], wide: number) {
-    let spot = to;
+  private static keepOff(from: Point, to: Point, wide: number) {
+    const [x0, x1, y0, y1] = [PEN.x0 + 0.5, PEN.x1 - 0.5, PEN.y0 + 0.5, PEN.y1 - 0.5];
+    const within = from.x > x0 && from.x < x1 && from.y > y0 && from.y < y1;
+    const gate = Math.abs(from.x - MID) < 1.6;
 
-    for (const rail of rails) {
-      spot =
-        from < rail
-          ? Math.min(spot, Math.max(from, rail - wide))
-          : Math.max(spot, Math.min(from, rail + wide));
+    if (within) {
+      const px = Math.min(wide, from.x - x0, x1 - from.x);
+      const py = gate ? -9 : Math.min(wide, from.y - y0, y1 - from.y);
+
+      return {
+        x: Math.min(x1 - px, Math.max(x0 + px, to.x)),
+        y: Math.min(y1 - py, Math.max(y0 + py, to.y)),
+      };
     }
 
-    return spot;
+    const reach = (p: Point) => {
+      const x = p.x - Math.min(x1, Math.max(x0, p.x));
+      const y = p.y - Math.min(y1, Math.max(y0, p.y));
+
+      return { far: Math.hypot(x, y), x, y };
+    };
+
+    const out = reach(to);
+    const start = reach(from);
+    const want = Math.min(wide, start.far);
+
+    if (gate || out.far >= want) {
+      return to;
+    }
+
+    const way = out.far > 0.01 ? out : start;
+    const more = way.far > 0.01 ? (want - out.far) / way.far : 0;
+
+    return { x: to.x + way.x * more, y: to.y + way.y * more };
+  }
+
+  private static clears(unit: Unit, pose: Pose, pace: number) {
+    if (unit.team !== "sheep" || unit.puff || pose.a > 0) {
+      return 0;
+    }
+
+    const x = Math.max(Math.abs(pose.x - MID) - (PEN.x1 - 0.5 - MID), -9);
+    const y = Math.max(Math.abs(pose.y - MID) - (PEN.y1 - 0.5 - MID), -9);
+    const gate = Math.abs(pose.x - MID) < 1.6 && y > x;
+    const off = Math.abs(Math.max(x, y));
+
+    return gate || off > 1.1 ? 0 : Math.cos((off / 1.1) * (Math.PI / 2)) * Math.min(1, pace / 3);
   }
 
   private paceOf(unit: Unit, pose: Pose, last: Pose, now: number, dt: number) {
@@ -885,7 +926,8 @@ export class View {
     const y = from.y + (pose.y - from.y) * flown;
 
     const high =
-      from.high * (1 - flown) + Math.sin(flown * Math.PI) * Math.min(6, 1.5 + far * 0.24);
+      from.high * (1 - flown) +
+      Math.sin(flown * Math.PI) * Math.min(6, 1.5 + far * 0.24) * (1 - near * 0.55);
 
     if (flown > 0.12 && Math.random() < 0.5) {
       this.fx.shed(x, high + 0.7, y, now);

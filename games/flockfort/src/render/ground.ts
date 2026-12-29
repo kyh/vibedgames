@@ -283,6 +283,7 @@ export class Ground {
   private scattered: THREE.InstancedMesh[] = [];
   private leafy: Leafy[] = [];
   private lookAt = 0;
+  private ropes: { drawn: THREE.InstancedMesh; spans: (Spot & { slack: number })[] } | null = null;
 
   constructor() {
     const floor = new THREE.Mesh(
@@ -336,6 +337,45 @@ export class Ground {
     mesh.frustumCulled = false;
     this.set.add(mesh);
     this.scattered.push(mesh);
+
+    return mesh;
+  }
+
+  /** Let the pen's rope drop to the ground where a sheep slips through, then draw it taut again. */
+  slacken(sheep: { x: number; z: number }[], dt: number) {
+    if (!this.ropes) {
+      return;
+    }
+
+    const { drawn, spans } = this.ropes;
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+
+    for (const [i, s] of spans.entries()) {
+      const mx = s.x + Math.cos(s.turn);
+      const mz = s.z - Math.sin(s.turn);
+      const along = Math.abs(Math.cos(s.turn));
+
+      const under = sheep.some((b) => {
+        const [dx, dz] = [Math.abs(b.x - mx), Math.abs(b.z - mz)];
+        const [run, off] = along > 0.5 ? [dx, dz] : [dz, dx];
+
+        return run < 1.25 && off < 0.95;
+      });
+
+      s.slack += Math.max(-dt * 4, Math.min(dt * 9, (under ? 1 : 0) - s.slack));
+      const eased = s.slack * s.slack * (3 - 2 * s.slack);
+      q.setFromAxisAngle(up, s.turn);
+      m.compose(
+        new THREE.Vector3(s.x, 0.04 * eased, s.z),
+        q,
+        new THREE.Vector3(1, 1 - eased * 0.94, 1),
+      );
+      drawn.setMatrixAt(i, m);
+    }
+
+    drawn.instanceMatrix.needsUpdate = true;
   }
 
   /**
@@ -488,11 +528,8 @@ export class Ground {
     }
 
     this.scatter(fencePost(), this.paint, posts);
-    this.scatter(
-      ropeSpan(),
-      this.paint,
-      ropes.filter((r) => r.size === 1),
-    );
+    const spans = ropes.flatMap((r) => (r.size === 1 ? { ...r, slack: 0 } : []));
+    this.ropes = { drawn: this.scatter(ropeSpan(), this.paint, spans), spans };
     this.scatter(gateToy(false), this.paint, [{ size: 1, turn: 0, x: MID, z: PEN.y0 + 0.5 }]);
     this.scatter(gateToy(true), this.paint, [{ size: 1, turn: 0, x: MID, z: PEN.y1 - 0.5 }]);
   }

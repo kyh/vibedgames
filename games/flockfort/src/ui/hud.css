@@ -109,7 +109,6 @@ input {
 /* Whoever stands behind a card or a button opens a gap in the row; the clock keeps only its time. */
 .map.thin,
 .card.thin,
-.flock.thin,
 .purse.thin,
 .skill.thin {
   opacity: 0;
@@ -130,19 +129,13 @@ input {
   font-size: 16px;
   font-weight: 600;
 }
+.flock.thin {
+  opacity: 0.55;
+}
 .clock.thin {
-  background: none;
+  background: rgb(58 32 66 / 72%);
   box-shadow: none;
   color: var(--cream);
-  text-shadow:
-    2px 0 var(--ink),
-    -2px 0 var(--ink),
-    0 2px var(--ink),
-    0 -2px var(--ink),
-    1.5px 1.5px var(--ink),
-    -1.5px 1.5px var(--ink),
-    1.5px -1.5px var(--ink),
-    -1.5px -1.5px var(--ink);
 }
 .clock.thin .sky,
 .clock.thin .clock-note {

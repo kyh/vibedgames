@@ -118,19 +118,23 @@ const sheepMouth = (g: Pen, mood: Mood) => {
   if (mood === "glad" || mood === "scared") {
     const tall = mood === "glad" ? 58 : 26;
     const wide = mood === "glad" ? 50 : 17;
+
+    const lips = () => {
+      if (mood === "glad") {
+        g.moveTo(x - wide, y + 5);
+        g.quadraticCurveTo(x, y + 17, x + wide, y + 5);
+        g.quadraticCurveTo(x + wide * 0.85, y + 10 + tall, x, y + 12 + tall);
+        g.quadraticCurveTo(x - wide * 0.85, y + 10 + tall, x - wide, y + 5);
+      } else {
+        g.ellipse(x, y + 26, wide, tall * 0.62, 0, 0, Math.PI * 2);
+      }
+
+      g.closePath();
+    };
+
     g.fillStyle = "#7d2f4f";
     g.beginPath();
-
-    if (mood === "glad") {
-      g.moveTo(x - wide, y + 5);
-      g.quadraticCurveTo(x, y + 17, x + wide, y + 5);
-      g.quadraticCurveTo(x + wide * 0.85, y + 10 + tall, x, y + 12 + tall);
-      g.quadraticCurveTo(x - wide * 0.85, y + 10 + tall, x - wide, y + 5);
-    } else {
-      g.ellipse(x, y + 26, wide, tall * 0.62, 0, 0, Math.PI * 2);
-    }
-
-    g.closePath();
+    lips();
     g.fill();
     g.save();
     g.clip();
@@ -138,9 +142,7 @@ const sheepMouth = (g: Pen, mood: Mood) => {
     oval(g, x, y + 22 + tall * 0.7, wide * 0.8, tall * 0.42);
     g.fill();
     g.restore();
-    g.lineWidth = 6;
-    g.strokeStyle = P.ink;
-    g.stroke();
+    stroke(g, 6, lips);
 
     return;
   }

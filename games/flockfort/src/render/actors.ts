@@ -983,7 +983,7 @@ export class Actor {
         const kick = swing * (k.wolf ? 0.42 : 0.3) * k.run;
         foot.position.y = fy + up * 0.2 * k.run + (k.air + k.jump) * 0.05;
         foot.position.z = fz + kick - k.air * 0.22;
-        foot.rotation.x = -swing * 0.6 * k.run + (k.air + k.jump * 0.8) * 0.9;
+        foot.rotation.x = -swing * 0.6 * k.run + (k.air + k.jump * 0.35) * 0.9;
       }
     }
 

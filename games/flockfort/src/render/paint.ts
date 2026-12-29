@@ -125,6 +125,7 @@ export const ATMOSPHERE = `
     tone *= 1.0 + 0.04 * (1.0 - under) * (1.0 - uNight) * (1.0 - uKeep);
     float afar = uFocus.z > 0.0 ? smoothstep(0.0, 8.0, distance(foot, uFocus.xy) - uFocus.z + brushed * 2.0 * (1.0 - whole)) : 0.0;
     tone *= mix(vec3(1.0), mix(vec3(1.07, 1.04, 0.98), vec3(0.72, 0.74, 0.83), afar), sign(uFocus.z) * (1.0 - uNight) * (1.0 - smoothstep(0.2, 0.7, uKeep)));
+    tone = mix(tone, vec3(dot(tone, vec3(0.3, 0.6, 0.1))), 0.2 * afar * (1.0 - uNight) * (1.0 - smoothstep(0.2, 0.7, uKeep)));
     grey = dot(tone, vec3(0.3, 0.6, 0.1));
     float azure = smoothstep(0.1, 0.4, tone.b - tone.g) * smoothstep(0.1, 0.4, tone.b - tone.r) * whole;
     float leafy = smoothstep(0.02, 0.2, max(tone.g, tone.b) - tone.r) * (1.0 - azure);
@@ -200,8 +201,9 @@ const VEIL = `
   uniform float uVeil;
   vec3 unveil(vec3 tone, vec3 on) {
     float dab = texture2D(uGrain, on.xy * 0.22 + on.z * 0.13).g;
+    if (dab > mix(0.12, 1.0, uVeil * 4.0)) discard;
     float there = uVeil < 1.0 ? smoothstep(-0.05, 0.05, mix(0.05, 0.85, uVeil) - dab) : 1.0;
-    return mix(mix(vec3(0.05, 0.16, 0.12), vec3(0.035, 0.035, 0.17), uNight), tone, there);
+    return mix(mix(vec3(0.07, 0.23, 0.13), vec3(0.035, 0.035, 0.17), uNight), tone, there);
   }`;
 
 /** Paint a lit material flat: two tones, a brushed edge, no shine. */
@@ -364,7 +366,8 @@ export const inked = (color: string, near = 0, veil: THREE.IUniform<number> = WH
         float aspect = projectionMatrix[1][1] / projectionMatrix[0][0];
         clip.xy += push * vec2(1.0 / aspect, 1.0) * uWide * ${f(INK)} * clip.w * min(1.0, length(out3.xy) * 1.6);
         vec4 drawn = projectionMatrix * vec4(seen.xy, seen.z + ${f(near)}, 1.0);
-        clip.z = (drawn.z / drawn.w + 0.0022) * clip.w;
+        float close = clamp(31.0 / max(1.0, -seen.z), 1.0, 2.2);
+        clip.z = (drawn.z / drawn.w + 0.0022 * close * close) * clip.w;
         gl_Position = clip;
       }`,
   });
