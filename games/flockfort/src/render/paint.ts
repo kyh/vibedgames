@@ -132,7 +132,7 @@ export const ATMOSPHERE = `
     float seen = mix(smoothstep(0.47, 0.51, fog.r + ragged), smoothstep(0.47, 0.51, fog.b + ragged), uBlend);
     seen = mix(seen, 0.55, smoothstep(0.0, 2.0, max(beyond.x, beyond.y)));
     grey = dot(tone, vec3(0.3, 0.6, 0.1));
-    vec3 lost = max(mix(tone, vec3(grey), -0.16), 0.0) * mix(vec3(0.54, 0.6, 0.8), vec3(0.42, 0.36, 0.64), uNight);
+    vec3 lost = max(mix(tone, vec3(grey), -0.06), 0.0) * mix(vec3(0.46, 0.6, 0.84), vec3(0.42, 0.36, 0.64), uNight);
     return mix(lost, tone, seen);
   }`;
 
