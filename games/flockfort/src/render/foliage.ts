@@ -2,18 +2,39 @@ import * as THREE from "three";
 
 import { seeded } from "../shared/random.ts";
 import { PAINT as P } from "./palette.ts";
-import { ball, crag, drum, part, weld } from "./shapes.ts";
+import { ball, crag, drum, part, smoothed, weld } from "./shapes.ts";
 
-export interface Hue {
-  top: string;
-  mid: string;
-  low: string;
-}
+/** Three flat tones a crown is painted in, from its skirt up. */
+export const HUES = [
+  { low: P.skirt, mid: P.leaf, top: P.crown },
+  { low: "#1f7a7c", mid: "#3fae7c", top: "#93dc7e" },
+  { low: "#b04c92", mid: "#f08cae", top: "#ffd0d6" },
+  { low: "#bf5f3c", mid: "#f2a53e", top: "#ffdc68" },
+  { low: "#1d6474", mid: "#2f8f78", top: "#66bd76" },
+] as const;
 
-export const GREEN: Hue = { low: P.skirt, mid: P.leaf, top: P.crown };
-export const BLOSSOM: Hue = { low: "#a8468c", mid: "#f08cae", top: "#ffd3d6" };
-export const AMBER: Hue = { low: "#b0563a", mid: "#f0a03c", top: "#ffd963" };
-export const MINT: Hue = { low: "#1d6f74", mid: "#3fa677", top: "#9bdc78" };
+const LEAF_MARK = 2;
+
+/** Crowns paint themselves: flat masses with a brushed edge, each tree a touch its own. */
+export const LEAVES = {
+  helpers: `uniform vec3 uHues[${HUES.length * 3}];`,
+  name: "leaves",
+  paint: `
+    if (vColor.r > 1.5) {
+      float own1 = fract(sin(dot(floor(vFoot * 3.0), vec2(12.9, 78.2))) * 43758.5);
+      float k = vColor.r - ${LEAF_MARK}.0 + (own1 - 0.5) * 0.09;
+      vec2 brush = vOwn.xz * 0.12 + vOwn.y * vec2(0.09, 0.16);
+      k += (texture2D(uGrain, brush).g - 0.5) * 0.12 * step(vColor.g, 0.5);
+      int h = int(vColor.b + 0.5) * 3;
+      float w = max(0.004, fwidth(k));
+      diffuseColor.rgb = mix(uHues[h], uHues[h + 1], smoothstep(0.34 - w, 0.34 + w, k));
+      diffuseColor.rgb = mix(diffuseColor.rgb, uHues[h + 2], smoothstep(0.69 - w, 0.69 + w, k));
+      diffuseColor.rgb *= 0.95 + own1 * 0.1;
+    }`,
+  uniforms: {
+    uHues: { value: HUES.flatMap((h) => [h.low, h.mid, h.top].map((c) => new THREE.Color(c))) },
+  },
+};
 
 interface Lump {
   x: number;
@@ -22,119 +43,209 @@ interface Lump {
   r: number;
 }
 
-const clump = (lumps: Lump[], hue: Hue, dabs: number, size: number, seed: number) => {
+const TUFTS = 26;
+
+const tufts = Array.from({ length: TUFTS }, (_, i) => {
+  const y = 1 - ((i + 0.5) / TUFTS) * 2;
+  const r = Math.sqrt(1 - y * y);
+  const a = i * 2.39996;
+
+  return new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+});
+
+/** Collects triangles whose colour says how high in the light they lie, not what colour they are. */
+class Canopy {
+  private readonly spot: number[] = [];
+  private readonly normal: number[] = [];
+  private readonly color: number[] = [];
+  private readonly hue: number;
+
+  constructor(hue: number) {
+    this.hue = hue;
+  }
+
+  push(p: THREE.Vector3, n: THREE.Vector3, k: number, whole = 0) {
+    this.spot.push(p.x, p.y, p.z);
+    this.normal.push(n.x, n.y, n.z);
+    this.color.push(LEAF_MARK + Math.min(0.98, Math.max(0.01, k)), whole, this.hue);
+  }
+
+  /** A rounded leaf hanging from `at`, flat to `out`. */
+  leaf(at: THREE.Vector3, out: THREE.Vector3, down: THREE.Vector3, long: number, k: number) {
+    const side = new THREE.Vector3().crossVectors(out, down);
+
+    const point = (along: number, wide: number, lift: number) =>
+      at
+        .clone()
+        .addScaledVector(down, along * long)
+        .addScaledVector(side, wide * long)
+        .addScaledVector(out, lift * long);
+
+    const rim = [
+      point(-0.45, 0, 0.02),
+      point(-0.18, 0.4, 0.16),
+      point(0.3, 0.38, 0.36),
+      point(0.62, 0, 0.5),
+      point(0.3, -0.38, 0.36),
+      point(-0.18, -0.4, 0.16),
+    ];
+
+    for (let i = 1; i < 5; i += 1) {
+      for (const j of [0, i + 1, i]) {
+        this.push(rim[j] ?? at, out, k, 1);
+      }
+    }
+  }
+
+  done() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(this.spot, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.normal, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(this.color, 3));
+
+    return g;
+  }
+}
+
+const crown = (lumps: Lump[], hue: number, leaves: number, size: number, seed: number) => {
   const rng = seeded(seed);
-  const spot: number[] = [];
-  const normal: number[] = [];
-  const color: number[] = [];
+  const canopy = new Canopy(hue);
   const low = Math.min(...lumps.map((l) => l.y - l.r));
   const high = Math.max(...lumps.map((l) => l.y + l.r));
-  const tones = [hue.low, hue.mid, hue.top].map((c) => new THREE.Color(c));
-  const mix = new THREE.Color();
 
-  const toneAt = (y: number, up: number, stray: number) => {
-    const height = (y - low) / (high - low);
-    const k = Math.min(0.999, Math.max(0, height * 0.55 + (up * 0.5 + 0.5) * 0.45 + stray)) * 2;
-    const from = tones[Math.min(1, Math.floor(k))] ?? mix;
-    const to = tones[Math.min(2, Math.floor(k) + 1)] ?? mix;
+  const toneAt = (y: number, up: number, l: Lump) =>
+    ((y - low) / (high - low)) * 0.34 +
+    (up * 0.5 + 0.5) * 0.42 +
+    ((y - l.y) / l.r + 1) * 0.12;
 
-    return mix.copy(from).lerp(to, k - Math.floor(k));
-  };
+  const buried = (p: THREE.Vector3, l: Lump, deep: number) =>
+    lumps.some((o) => o !== l && Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) < o.r * deep);
 
-  const push = (p: THREE.Vector3, n: THREE.Vector3, c: THREE.Color) => {
-    spot.push(p.x, p.y, p.z);
-    normal.push(n.x, n.y, n.z);
-    color.push(c.r, c.g, c.b);
-  };
-
-  const p = new THREE.Vector3();
-  const n = new THREE.Vector3();
+  const d = new THREE.Vector3();
+  const mid = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
 
   for (const l of lumps) {
-    const core = ball(l.r * 0.97, 14).toNonIndexed();
-    const at = core.getAttribute("position");
-    const out = core.getAttribute("normal");
+    const ball = smoothed(new THREE.IcosahedronGeometry(1, 3));
+    const at = ball.getAttribute("position");
 
     for (let i = 0; i < at.count; i += 1) {
-      p.set(at.getX(i) + l.x, at.getY(i) * 0.9 + l.y, at.getZ(i) + l.z);
-      n.set(out.getX(i), out.getY(i), out.getZ(i));
-      push(p, n, toneAt(p.y, n.y, -0.04));
+      d.set(at.getX(i), at.getY(i), at.getZ(i)).normalize();
+      const near = Math.min(...tufts.map((t) => d.distanceTo(t)));
+      const r = l.r * (0.9 + 0.1 * Math.sqrt(Math.max(0, 1 - (near / 0.46) ** 2)));
+      at.setXYZ(i, l.x + d.x * r, l.y + d.y * r * 0.92, l.z + d.z * r);
+    }
+
+    ball.computeVertexNormals();
+    const flat = ball.toNonIndexed();
+    const spots = flat.getAttribute("position");
+    const normals = flat.getAttribute("normal");
+    const corner = [0, 1, 2].map(() => new THREE.Vector3());
+    const out = [0, 1, 2].map(() => new THREE.Vector3());
+
+    for (let i = 0; i < spots.count; i += 3) {
+      for (const [j, c] of corner.entries()) {
+        c.fromBufferAttribute(spots, i + j);
+        out[j]?.fromBufferAttribute(normals, i + j);
+      }
+
+      if (corner.every((c) => buried(c, l, 0.88)) || out.every((n) => n.y < -0.55)) {
+        continue;
+      }
+
+      for (const [j, c] of corner.entries()) {
+        const n = out[j] ?? up;
+        d.set(c.x - l.x, (c.y - l.y) / 0.92, c.z - l.z).normalize();
+        canopy.push(c, mid.copy(n).lerp(d, 0.55).normalize(), toneAt(c.y, d.y * 0.7 + n.y * 0.3, l));
+      }
     }
   }
 
   const total = lumps.reduce((sum, l) => sum + l.r * l.r, 0);
   const down = new THREE.Vector3();
   const side = new THREE.Vector3();
-  const mid = new THREE.Vector3();
-  const base = new THREE.Vector3();
-  const tip = new THREE.Vector3();
-  const left = new THREE.Vector3();
-  const right = new THREE.Vector3();
 
   for (const l of lumps) {
-    const count = Math.round((dabs * l.r * l.r) / total);
+    const count = Math.round((leaves * l.r * l.r) / total);
 
     for (let i = 0; i < count; i += 1) {
-      const y = 1 - ((i + 0.5) / count) * 1.72;
-      const a = i * 2.39996 + rng() * 0.9;
-      const flat = Math.sqrt(Math.max(0, 1 - y * y));
-      n.set(Math.cos(a) * flat, y, Math.sin(a) * flat);
-      mid.set(l.x + n.x * l.r, l.y + n.y * l.r * 0.9, l.z + n.z * l.r);
+      const y = 1 - ((i + 0.5) / count) * 1.6;
+      const a = i * 2.39996 + rng() * 0.6;
+      const flat = Math.sqrt(1 - y * y);
+      d.set(Math.cos(a) * flat, y, Math.sin(a) * flat);
+      mid.set(l.x + d.x * l.r * 0.97, l.y + d.y * l.r * 0.9, l.z + d.z * l.r * 0.97);
 
-      if (
-        lumps.some((o) => o !== l && Math.hypot(mid.x - o.x, mid.y - o.y, mid.z - o.z) < o.r * 0.86)
-      ) {
+      if (buried(mid, l, 0.94)) {
         continue;
       }
 
-      const long = size * (0.8 + rng() * 0.7);
-      const wide = long * 0.47;
-      down.set(Math.cos(a * 1.7) * 0.25, -1, Math.sin(a * 1.7) * 0.25);
-      down.addScaledVector(n, -down.dot(n)).normalize();
-      side.crossVectors(n, down);
-      down.addScaledVector(side, (rng() - 0.5) * 1.3).normalize();
-      side.crossVectors(n, down);
-      base
-        .copy(mid)
-        .addScaledVector(down, -long * 0.55)
-        .addScaledVector(n, 0.03);
-      tip
-        .copy(mid)
-        .addScaledVector(down, long * 0.75)
-        .addScaledVector(n, long * 0.44);
-      left.copy(mid).addScaledVector(side, wide).addScaledVector(n, 0.07);
-      right.copy(mid).addScaledVector(side, -wide).addScaledVector(n, 0.07);
-      const tone = toneAt(mid.y, n.y, (rng() - 0.42) * 0.3).clone();
+      down.set(0, -1, 0).addScaledVector(d, d.y).normalize();
+      side.crossVectors(d, down);
+      down.addScaledVector(side, (rng() - 0.5) * 0.9).normalize();
+      canopy.leaf(mid, d, down, size * (0.8 + rng() * 0.5), toneAt(mid.y, d.y, l) + (rng() - 0.5) * 0.05);
+    }
+  }
 
-      for (const corner of [base, left, tip, base, tip, right, base, tip, left, base, right, tip]) {
-        push(corner, n, tone);
+  return canopy.done();
+};
+
+const TIERS = [
+  { foot: 0.62, r: 0.98, top: 1.75 },
+  { foot: 1.3, r: 0.8, top: 2.4 },
+  { foot: 1.98, r: 0.58, top: 3.12 },
+];
+
+const POINTS = 9;
+
+const spire = (hue: number) => {
+  const canopy = new Canopy(hue);
+  const around = POINTS * 4;
+
+  for (const [t, { foot, r, top }] of TIERS.entries()) {
+    const at = (i: number, k: number) => {
+      const a = ((i % around) / around) * Math.PI * 2 + t * 0.4;
+      const point = Math.abs(Math.cos((i / 4) * Math.PI)) ** 0.7;
+      const wide = r * k ** 0.8 * (1 + (point - 0.5) * 0.24 * k * k);
+      const y = top - (top - foot) * k - point * 0.16 * k ** 4;
+
+      return {
+        n: new THREE.Vector3(Math.cos(a), 0.62, Math.sin(a)).normalize(),
+        p: new THREE.Vector3(Math.cos(a) * wide, y, Math.sin(a) * wide),
+        tone: 0.92 - k * 0.72 + t * 0.07,
+      };
+    };
+
+    const steps = [0.02, 0.35, 0.7, 1];
+
+    for (let i = 0; i < around; i += 1) {
+      for (const [j, from] of steps.slice(0, -1).entries()) {
+        const to = steps[j + 1] ?? 1;
+
+        for (const v of [at(i, from), at(i + 1, to), at(i, to), at(i, from), at(i + 1, from), at(i + 1, to)]) {
+          canopy.push(v.p, v.n, v.tone);
+        }
       }
     }
   }
 
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(spot, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
-
-  return g;
+  return canopy.done();
 };
 
 const CROWNS: Lump[][] = [
   [
-    { r: 0.86, x: 0, y: 1.72, z: 0 },
-    { r: 0.62, x: -0.62, y: 1.45, z: 0.22 },
-    { r: 0.64, x: 0.6, y: 1.5, z: 0.12 },
-    { r: 0.6, x: 0.12, y: 2.42, z: -0.05 },
-    { r: 0.55, x: 0.05, y: 1.42, z: 0.62 },
+    { r: 0.86, x: 0, y: 1.78, z: 0 },
+    { r: 0.6, x: -0.66, y: 1.4, z: 0.2 },
+    { r: 0.62, x: 0.64, y: 1.46, z: 0.14 },
+    { r: 0.56, x: 0.14, y: 2.44, z: -0.05 },
+    { r: 0.52, x: 0.02, y: 1.28, z: 0.66 },
   ],
   [
-    { r: 0.8, x: 0.05, y: 1.75, z: 0 },
-    { r: 0.62, x: -0.5, y: 2.12, z: 0.05 },
-    { r: 0.55, x: 0.55, y: 2.3, z: 0 },
-    { r: 0.66, x: 0.5, y: 1.42, z: 0.32 },
-    { r: 0.58, x: -0.55, y: 1.4, z: 0.4 },
-    { r: 0.46, x: 0.05, y: 2.72, z: 0 },
+    { r: 0.78, x: 0.05, y: 1.72, z: 0 },
+    { r: 0.6, x: -0.56, y: 2.12, z: 0.05 },
+    { r: 0.54, x: 0.58, y: 2.32, z: 0 },
+    { r: 0.62, x: 0.58, y: 1.36, z: 0.3 },
+    { r: 0.54, x: -0.6, y: 1.32, z: 0.4 },
+    { r: 0.44, x: 0.02, y: 2.78, z: 0 },
   ],
 ];
 
@@ -147,20 +258,23 @@ const trunk = () => [
 ];
 
 /** A tree in one of two builds. Its crown is wider than it is tall, like a cloud on a stick. */
-export const tree = (build: number, hue: Hue) =>
-  weld([...trunk(), clump(CROWNS[build] ?? CROWNS[0] ?? [], hue, 520, 0.25, 11 + build * 7)]);
+export const tree = (build: number, hue: number) =>
+  weld([...trunk(), crown(CROWNS[build] ?? CROWNS[0] ?? [], hue, 620, 0.2, 11 + build * 7)]);
 
-export const bush = (hue: Hue) =>
+/** A fir: three skirts of needles, each over the next. */
+export const fir = (hue: number) => weld([...trunk(), spire(hue)]);
+
+export const bush = (hue: number) =>
   weld([
-    clump(
+    crown(
       [
         { r: 0.56, x: 0, y: 0.42, z: 0 },
-        { r: 0.42, x: -0.52, y: 0.3, z: 0.12 },
-        { r: 0.44, x: 0.5, y: 0.32, z: 0.06 },
+        { r: 0.42, x: -0.56, y: 0.3, z: 0.12 },
+        { r: 0.44, x: 0.54, y: 0.32, z: 0.06 },
       ],
       hue,
-      230,
-      0.21,
+      260,
+      0.18,
       31,
     ),
   ]);

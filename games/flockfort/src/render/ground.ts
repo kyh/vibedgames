@@ -5,11 +5,9 @@ import { seeded } from "../shared/random.ts";
 import { MID, PEN, TILE, at } from "../sim/map.ts";
 import type { World } from "../sim/world.ts";
 import {
-  AMBER,
-  BLOSSOM,
-  GREEN,
-  MINT,
+  LEAVES,
   bush,
+  fir,
   flowers,
   moss,
   pebble,
@@ -242,16 +240,19 @@ export interface Behind {
 }
 
 const KINDS = [
-  () => tree(0, GREEN),
-  () => tree(1, GREEN),
-  () => tree(0, MINT),
-  () => tree(1, BLOSSOM),
-  () => tree(0, AMBER),
-  () => bush(GREEN),
-  () => bush(MINT),
+  () => tree(0, 0),
+  () => tree(1, 0),
+  () => tree(0, 1),
+  () => tree(1, 2),
+  () => tree(0, 3),
+  () => fir(4),
+  () => bush(0),
+  () => bush(1),
 ];
 
-const BUSH = 5;
+const FIR = 5;
+
+const BUSH = 6;
 
 const kindAt = (x: number, z: number, roll: number) => {
   const zone = Math.sin(x * 0.17 + 1.3) + Math.cos(z * 0.21 + x * 0.05);
@@ -264,7 +265,7 @@ const kindAt = (x: number, z: number, roll: number) => {
     return roll < 0.45 ? 4 : 0;
   }
 
-  return Math.floor(roll * 3);
+  return roll > 0.72 ? FIR : Math.floor(roll * 4.1);
 };
 
 /** The meadow: painted ground, pen, den, trees and rocks, all from the round's seed. */
@@ -288,12 +289,18 @@ export class Ground {
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(MID, 0, MID);
     floor.receiveShadow = true;
-    const leaf = painted({ brush: 0.05, shade: LEAF_SHADE, whole: true, wind: 0.02 });
+    const leaf = painted({
+      brush: 0.02,
+      own: LEAVES,
+      shade: LEAF_SHADE,
+      whole: true,
+      wind: 0.02,
+    });
 
     this.leaves = KINDS.map((grow, i) => {
       const mesh = new THREE.InstancedMesh(grow(), leaf, i < BUSH ? 260 : 200);
       mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.receiveShadow = false;
       mesh.frustumCulled = false;
       this.group.add(mesh);
 

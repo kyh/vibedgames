@@ -258,7 +258,7 @@ export class View {
     const lights = [PEN.y0 + 0.5, PEN.y1 - 0.5].map((y) => ({ r: 6, x: MID, y }));
 
     if (pose) {
-      lights.push({ r: 4.2, x: pose.x, y: pose.y });
+      lights.push({ r: -5, x: pose.x, y: pose.y });
     }
 
     for (const p of world.pieces.values()) {

@@ -110,21 +110,30 @@ export const ATMOSPHERE = `
     float wide = 0.03 + whole * 0.17;
     for (int i = 0; i < ${GLOWS}; i++) {
       vec3 g = uGlow[i];
-      if (g.z > 0.0) {
-        float near = 1.0 - distance(foot, g.xy) / g.z + brushed * 0.13 * (1.0 - whole);
+      if (g.z != 0.0) {
+        float near = 1.0 - distance(foot, g.xy) / abs(g.z) + brushed * 0.13 * (1.0 - whole);
         halo = max(halo, smoothstep(0.05 - wide, 0.05 + wide, near));
-        warm = max(warm, smoothstep(0.27 - wide, 0.27 + wide, near));
-        hot = max(hot, smoothstep(0.52 - wide * 2.0, 0.52 + wide * 2.0, near));
+        if (g.z > 0.0) {
+          warm = max(warm, smoothstep(0.27 - wide, 0.27 + wide, near));
+          hot = max(hot, smoothstep(0.52 - wide * 2.0, 0.52 + wide * 2.0, near));
+        }
       }
     }
     float grey = dot(tone, vec3(0.3, 0.6, 0.1));
-    vec3 moon = mix(tone, vec3(grey), 0.45) * vec3(0.15, 0.13, 0.92) + tone * vec3(0.05, 0.03, 0.0) + vec3(0.006, 0.002, 0.045);
-    moon *= mix(0.55, 1.12, smoothstep(0.08, 0.5, grey));
+    float value = smoothstep(0.05, 0.62, grey);
+    vec3 moon = mix(vec3(0.003, 0.003, 0.04), vec3(0.115, 0.075, 0.52), value * value);
+    float leafy = smoothstep(0.02, 0.16, max(tone.g, tone.b) - tone.r);
+    float ruddy = smoothstep(0.0, 0.16, tone.r - tone.g);
+    moon = mix(moon, mix(vec3(0.001, 0.005, 0.034), vec3(0.018, 0.105, 0.36), value * value), leafy * 0.9);
+    moon = mix(moon, moon * vec3(1.9, 0.9, 0.95), ruddy);
     moon = mix(moon, tone * vec3(0.9, 0.86, 1.06), uKeep);
-    vec3 dim = moon * vec3(1.7, 1.45, 1.4) + vec3(0.05, 0.012, 0.03) * grey * (1.0 - uKeep);
-    vec3 lamp = mix(tone, vec3(grey), 0.3 * (1.0 - uKeep)) * mix(vec3(0.98, 0.6, 0.44), vec3(1.26, 0.88, 0.5), hot);
+    vec3 dim = moon * vec3(1.7, 2.1, 1.75) + vec3(0.004, 0.012, 0.05) * value;
+    dim = mix(dim, moon * vec3(1.12, 1.12, 1.06), uKeep);
+    vec3 plum = mix(vec3(0.62, 0.2, 0.62) * (0.25 + grey), tone, uKeep);
+    vec3 lamp = mix(tone, grey * vec3(1.3, 0.95, 0.5), 0.5 * (1.0 - uKeep)) * mix(vec3(1.02, 0.5, 0.4), vec3(1.3, 0.86, 0.46), hot);
     lamp = mix(lamp, tone * vec3(1.06, 0.96, 0.82), uKeep);
-    tone = mix(tone, mix(mix(moon, dim, halo), lamp, warm), uNight);
+    vec3 lit1 = mix(mix(dim, plum, smoothstep(0.0, 0.55, warm)), lamp, smoothstep(0.4, 1.0, warm));
+    tone = mix(tone, mix(moon, lit1, max(halo, warm)), uNight);
     vec2 field = foot / ${GRID}.0;
     vec2 beyond = max(abs(field - 0.5) - 0.5, 0.0) * ${GRID}.0;
     float ragged = (texture2D(uGrain, foot * 0.1).g - 0.5) * 0.42 + (texture2D(uGrain, foot * vec2(0.085, 0.1)).b - 0.5) * 0.2;
@@ -132,7 +141,9 @@ export const ATMOSPHERE = `
     float seen = mix(smoothstep(0.47, 0.51, fog.r + ragged), smoothstep(0.47, 0.51, fog.b + ragged), uBlend);
     seen = mix(seen, 0.55, smoothstep(0.0, 2.0, max(beyond.x, beyond.y)));
     grey = dot(tone, vec3(0.3, 0.6, 0.1));
-    vec3 lost = max(mix(tone, vec3(grey), -0.06), 0.0) * mix(vec3(0.46, 0.6, 0.84), vec3(0.42, 0.36, 0.64), uNight);
+    float sandy = smoothstep(-0.04, 0.14, tone.r - tone.g);
+    vec3 gone = mix(vec3(0.44, 0.62, 0.82), vec3(0.66, 0.58, 0.78), sandy);
+    vec3 lost = max(mix(tone, vec3(grey), -0.06), 0.0) * mix(gone, vec3(0.5, 0.5, 0.62), uNight);
     return mix(lost, tone, seen);
   }`;
 
