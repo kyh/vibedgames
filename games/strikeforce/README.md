@@ -43,6 +43,7 @@ at a party server on another port with `--party 8797`.
 | `/?autostart=1`  | skip the title and deploy at once                               |
 | `/?q=low`        | force a quality preset (`low` `medium` `high` `ultra`)          |
 | `/?test=1`       | publish the playtest hooks and manifest                         |
+| `/?viewer=1`     | the soldiers' animations in the Animation Lab                   |
 | `/?bench=1`      | camera fly-through with a frame-time readout                    |
 | `/?norender=1`   | simulate without drawing (the two-client smoke on software GL)  |
 
@@ -234,6 +235,7 @@ Wire format: `src/net/protocol.ts`. A wire change bumps `ROOM_PREFIX`.
 | `src/net/players.ts`           | other players: interpolation, avatars, hitboxes                |
 | `src/soldier/`                 | the soldier rig, kits, gait, model, brain and tracer           |
 | `tools/build-soldier.mts`      | packs Meshy's rig and clips into `public/models/soldier.glb`   |
+| `src/viewer.ts`                | the animation viewer: source clips beside the in-game motion   |
 | `src/garrison/`                | the crew in Mission and Holdout: the core's enemies module     |
 | `src/net/map.ts`               | arena spawns in the city                                       |
 | `src/net/match-hud.ts`         | kills bar, match clock, Tab scoreboard                         |

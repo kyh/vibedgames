@@ -1,47 +1,24 @@
 import type { AbilityKey } from "../sim/types.ts";
+import { hasIcon, iconUrl } from "./icon-art.ts";
 
-/** Icon basename (no extension) → served path, e.g. iconUrl("item-boots"). */
-export const iconUrl = (name: string) => `./icons/${name}.webp`;
+const orMelee = (name: string) => iconUrl(hasIcon(name) ? name : "attack-melee");
 
-const ICON_PREFIX_ALIAS = new Map<string, string>([["blackknight", "paladin"]]);
-
-/** Ability tile icon. Q/W/E/R → per-champ `{prefix}-{q|w|e|r}.webp` (id →
- *  art-prefix aliased). DASH/JUMP are the flat util pair: they share one glyph
- *  each (`ability-dash`/`ability-jump`) across every champion. */
+/** Ability tile icon. Dash and jump share one picture each across every hero. */
 export const abilityIcon = (champId: string, key: AbilityKey) =>
-  key === "DASH" || key === "JUMP"
-    ? iconUrl(`ability-${key.toLowerCase()}`)
-    : iconUrl(`${ICON_PREFIX_ALIAS.get(champId) ?? champId}-${key.toLowerCase()}`);
+  orMelee(
+    key === "DASH" || key === "JUMP"
+      ? `ability-${key.toLowerCase()}`
+      : `${champId}-${key.toLowerCase()}`,
+  );
 
-const ATTACK_ICON_BY_KIND = new Map([
-  ["arrow", "attack-arrow"],
-  ["bolt", "attack-bolt"],
-]);
+export const attackIcon = (attackKind: string) => orMelee(`attack-${attackKind}`);
 
-export const attackIcon = (attackKind: string) =>
-  iconUrl(ATTACK_ICON_BY_KIND.get(attackKind) ?? "attack-melee");
+/** A hero's face: select cards, scoreboard, kill feed, results. */
+export const portrait = (champId: string) => `./portraits/${champId}.webp`;
 
-/** A champion's identity mark = their ult icon (kill feed, select cards). */
-export const champSigil = (champId: string) => abilityIcon(champId, "R");
-
-const STATUS_ICONS = new Map<string, string>([
-  ["stun", "status-stun"],
-  ["root", "status-root"],
-  ["slow", "status-slow"],
-  ["speed", "status-speed"],
-  ["stealth", "status-stealth"],
-  ["shield", "status-shield"],
-  ["dot", "status-dot"],
-  ["heal", "status-heal"],
-  ["damageAmp", "status-damage-amp"],
-  ["attackSpeed", "status-attack-speed"],
-  ["armor", "status-armor"],
-  ["empower", "status-empower"],
-]);
-
-/** Buff-row chip icon; null = status kinds that get no chip (silence etc.). */
+/** Buff-row chip icon; null for the statuses that get no chip (silence, taunt). */
 export const statusIcon = (kind: string) => {
-  const name = STATUS_ICONS.get(kind);
+  const name = `status-${kind.replaceAll(/[A-Z]/gu, (c) => `-${c.toLowerCase()}`)}`;
 
-  return name !== undefined && name !== "" ? iconUrl(name) : null;
+  return hasIcon(name) ? iconUrl(name) : null;
 };

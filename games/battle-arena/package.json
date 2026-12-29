@@ -7,14 +7,16 @@
     "build": "vite build",
     "clean": "rm -rf .turbo dist node_modules",
     "dev": "vite",
-    "fx:shots": "node tools/fx-shots.mts",
     "preview": "vite preview",
-    "test": "node tools/verify-timing.mts && node --test tools/verify-logic.mts tools/verify-netcode.mts tools/verify-handover.mts",
+    "test": "node tools/verify-timing.mts && node --test tools/verify-cover.mts tools/verify-logic.mts tools/verify-netcode.mts tools/verify-handover.mts",
     "test:online": "node tools/two-client.mts",
     "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
+    "@fontsource/nunito": "^6.0.0",
+    "@fontsource/titan-one": "^6.0.0",
     "@repo/embed": "workspace:*",
+    "@vibedgames/animation-lab": "workspace:^",
     "@vibedgames/gamepad": "workspace:^",
     "@vibedgames/multiplayer": "workspace:^",
     "@vibedgames/playtest": "workspace:^",

@@ -1,3 +1,5 @@
+import type { IconName } from "./icon-art.ts";
+
 export interface ItemStats {
   damage?: number;
   hp?: number;
@@ -33,7 +35,7 @@ export interface ItemDef {
   name: string;
   cost: number;
   desc: string;
-  icon: string;
+  icon: IconName;
   stats: ItemStats;
   active?: { kind: ActiveKind; cooldown: number; amount?: number; range?: number; desc: string };
 }

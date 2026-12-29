@@ -13,6 +13,7 @@ on:
       - "@vibedgames/factory@*"
       - "@vibedgames/gamepad@*"
       - "@vibedgames/multiplayer@*"
+      - "@vibedgames/animation-lab@*"
       - "@vibedgames/playtest@*"
 
 permissions:
@@ -53,6 +54,7 @@ jobs:
             @vibedgames/factory) dir=apps/factory ;;
             @vibedgames/gamepad) dir=packages/gamepad ;;
             @vibedgames/multiplayer) dir=packages/multiplayer ;;
+            @vibedgames/animation-lab) dir=packages/animation-lab ;;
             @vibedgames/playtest) dir=packages/playtest ;;
             *) echo "::error::$TAG names no package this repo publishes"; exit 1 ;;
           esac

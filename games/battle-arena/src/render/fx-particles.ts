@@ -1,159 +1,136 @@
 import * as THREE from "three";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { Pool } from "./fx-particle-pool.ts";
-import type { ParticlePriority, SpawnOptions } from "./fx-particle-pool.ts";
+import type { SpawnOptions } from "./fx-particle-pool.ts";
+import { createToonMaterial } from "./fx-toon.ts";
 
 export type { ParticlePriority, SpawnOptions } from "./fx-particle-pool.ts";
 
-export type ParticleKind = "add" | "normal";
+export type ParticleKind = "bit" | "puff";
 
-/** Standard HDR multiplier for bloom-worthy cores (bloom threshold is 0.82). */
-export const HDR_BRIGHT = 2.2;
+const BIT_CAP = 512;
+const PUFF_CAP = 340;
 
-export interface BurstOptions {
-  priority?: ParticlePriority;
-  x: number;
-  y: number;
-  z: number;
-  color: number;
-  /** Base radial speed — each particle rolls 0.5–1.5×. */
-  speed: number;
-  /** Base life — each particle rolls 0.7–1.3×. */
-  life: number;
-  /** Base size — each particle rolls 0.7–1.3× (default 0.6). */
-  size?: number;
-  /** Vertical fraction of the rolled speed (default 0.6, matches fx.burst). */
-  upBias?: number;
-  gravity?: number;
-  drag?: number;
-  stretch?: boolean;
-  bright?: number;
-  alpha?: number;
-}
+const LOBES = 17;
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
-const scratchBurst: SpawnOptions = { life: 0.3, size: 0.6, x: 0, y: 0, z: 0 };
+const lobes = Array.from({ length: LOBES }, (_, i) => {
+  const y = 1 - ((i + 0.5) / LOBES) * 2;
+  const flat = Math.sqrt(1 - y * y);
+  const a = i * GOLDEN + Math.sin(i * 7.3) * 0.3;
 
-const ADD_CAP = 512;
-const NORMAL_CAP = 160;
+  return {
+    at: new THREE.Vector3(Math.cos(a) * flat, y, Math.sin(a) * flat),
+    wide: 0.68 + 0.16 * Math.sin(i * 4.1 + 1),
+  };
+});
 
+const chipGeometry = () => {
+  const geo = new THREE.OctahedronGeometry(0.17, 0);
+  geo.scale(1, 0.62, 1);
+  geo.computeVertexNormals();
+
+  return geo;
+};
+
+const puffGeometry = () => {
+  const geo = mergeVertices(
+    new THREE.IcosahedronGeometry(1, 7).deleteAttribute("normal").deleteAttribute("uv"),
+  );
+
+  const at = geo.getAttribute("position");
+  const crease = new Float32Array(at.count);
+  const v = new THREE.Vector3();
+
+  for (let i = 0; i < at.count; i += 1) {
+    v.fromBufferAttribute(at, i).normalize();
+    let bulge = 0;
+    let beside = 0;
+
+    for (const { at: lobe, wide } of lobes) {
+      const off = v.distanceTo(lobe) / wide;
+      const reach = Math.sqrt(Math.max(0, 1 - off * off)) * (0.68 + wide * 0.42);
+      beside = Math.max(beside, Math.min(bulge, reach));
+      bulge = Math.max(bulge, reach);
+    }
+
+    crease[i] = Math.min(1, Math.max(0, (bulge - beside) / 0.42));
+    v.multiplyScalar(0.34 * (0.7 + 0.42 * bulge));
+    at.setXYZ(i, v.x, v.y, v.z);
+  }
+
+  geo.setAttribute("aCrease", new THREE.BufferAttribute(crease, 1));
+  geo.computeVertexNormals();
+
+  return geo;
+};
+
+/**
+ * Effect matter in two solid pools: `bit` is a small bright pellet for sparks
+ * and magic, `puff` a lit cloud ball for dust, smoke and fire. Both are opaque.
+ */
 export class ParticlePools {
-  private readonly add: Pool;
-  private readonly normal: Pool;
-  private readonly addMat: THREE.MeshBasicMaterial;
-
+  private readonly bit: Pool;
+  private readonly puff: Pool;
   private readonly scene: THREE.Scene;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
-    const addGeo = new THREE.SphereGeometry(0.16, 6, 5);
-
-    const addMat = new THREE.MeshBasicMaterial({
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      toneMapped: true,
-      transparent: true,
-    });
-
-    this.addMat = addMat;
-    this.add = new Pool(addGeo, addMat, ADD_CAP, 96, true, 11, null);
-
-    const normalGeo = new THREE.SphereGeometry(0.16, 6, 5);
-    const alphaAttr = new THREE.InstancedBufferAttribute(new Float32Array(NORMAL_CAP), 1);
-    alphaAttr.setUsage(THREE.DynamicDrawUsage);
-    normalGeo.setAttribute("aAlpha", alphaAttr);
-
-    const normalMat = new THREE.MeshBasicMaterial({
-      blending: THREE.NormalBlending,
-      depthWrite: false,
-      transparent: true,
-    });
-
-    normalMat.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          "#include <common>",
-          "#include <common>\nattribute float aAlpha;\nvarying float vPAlpha;",
-        )
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPAlpha = aAlpha;");
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying float vPAlpha;")
-        .replace(
-          "#include <color_fragment>",
-          "#include <color_fragment>\ndiffuseColor.a *= vPAlpha;",
-        );
-    };
-
-    normalMat.customProgramCacheKey = () => "fx-particles-alpha";
-    this.normal = new Pool(normalGeo, normalMat, NORMAL_CAP, 32, false, 10, alphaAttr);
-
-    scene.add(this.normal.mesh);
-    scene.add(this.add.mesh);
-  }
-
-  /**
-   * Scale every ADD particle at once (1 = untouched). The ADD material's own
-   * color is a constant white that instanceColor multiplies, so it is the one
-   * place a gain can ride without being clobbered by the next spawn — and under
-   * additive blending a color scale IS an energy scale.
-   *
-   * Written only by Fx.setFlashGain (trailer-only); see the note there.
-   */
-  setAddGain(gain: number) {
-    this.addMat.color.setScalar(gain);
+    this.bit = new Pool(
+      chipGeometry(),
+      createToonMaterial({ clear: "body", cool: 0xc0_b0_f0, rim: 0.1, shade: 0.5, step: 0.35 }),
+      BIT_CAP,
+      96,
+      false,
+    );
+    this.puff = new Pool(
+      puffGeometry(),
+      createToonMaterial({
+        clear: "body",
+        cool: 0xa4_b4_f0,
+        lobed: true,
+        rim: 0.14,
+        shade: 0.46,
+        soft: true,
+        step: 0,
+      }),
+      PUFF_CAP,
+      40,
+      true,
+    );
+    this.puff.mesh.castShadow = true;
+    scene.add(this.puff.mesh);
+    scene.add(this.bit.mesh);
   }
 
   /** Spawn one particle. Copies `o` immediately — callers may reuse a scratch. */
   spawn(kind: ParticleKind, o: SpawnOptions) {
-    (kind === "add" ? this.add : this.normal).spawn(o);
-  }
-
-  /** Convenience: omnidirectional burst with fx.ts-style jitter (fire/magic pops). */
-  burst(kind: ParticleKind, n: number, o: BurstOptions) {
-    const upBias = o.upBias ?? 0.6;
-
-    for (let i = 0; i < n; i += 1) {
-      const a = Math.random() * Math.PI * 2;
-      const up = Math.random() * 0.8 + 0.2;
-      const sp = o.speed * (0.5 + Math.random());
-      scratchBurst.x = o.x;
-      scratchBurst.y = o.y;
-      scratchBurst.z = o.z;
-      scratchBurst.vx = Math.cos(a) * sp;
-      scratchBurst.vz = Math.sin(a) * sp;
-      scratchBurst.vy = up * sp * upBias;
-      scratchBurst.color = o.color;
-      scratchBurst.cr = undefined;
-      scratchBurst.cg = undefined;
-      scratchBurst.cb = undefined;
-      scratchBurst.size = (o.size ?? 0.6) * (0.7 + Math.random() * 0.6);
-      scratchBurst.life = o.life * (0.7 + Math.random() * 0.6);
-      scratchBurst.gravity = o.gravity ?? -10;
-      scratchBurst.drag = o.drag ?? 0;
-      scratchBurst.stretch = o.stretch ?? true;
-      scratchBurst.bright = o.bright ?? 1;
-      scratchBurst.alpha = o.alpha ?? 1;
-      scratchBurst.priority = o.priority ?? "impact";
-      this.spawn(kind, scratchBurst);
-    }
+    this[kind].spawn(o);
   }
 
   /** Step both pools. Zero allocations. 2 draw calls total regardless of load. */
-  update(dt: number) {
-    this.add.update(dt);
-    this.normal.update(dt);
+  update(dt: number, real = dt) {
+    this.bit.update(dt, real);
+    this.puff.update(dt, real);
+  }
+
+  /** Cloud balls in the air. */
+  get clouds() {
+    return this.puff.liveCount();
   }
 
   /** On-demand primitive telemetry; never scans pools during the render loop. */
   counts() {
-    return { add: this.add.counts(), normal: this.normal.counts() };
+    return { bit: this.bit.counts(), puff: this.puff.counts() };
   }
 
   clear() {
-    this.add.clear();
-    this.normal.clear();
+    this.bit.clear();
+    this.puff.clear();
   }
 
   dispose() {
-    this.add.dispose(this.scene);
-    this.normal.dispose(this.scene);
+    this.bit.dispose(this.scene);
+    this.puff.dispose(this.scene);
   }
 }

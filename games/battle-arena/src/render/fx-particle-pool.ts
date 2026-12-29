@@ -20,12 +20,8 @@ export interface SpawnOptions {
   vx?: number;
   vy?: number;
   vz?: number;
-  /** Base color as hex (ignored when cr/cg/cb are given). */
+  /** Base color as hex. */
   color?: number;
-  /** Linear RGB 0..1 override — for callers that today use setRGB (smoke/dust). */
-  cr?: number;
-  cg?: number;
-  cb?: number;
   /** Start scale (fx.ts `s0`). */
   size: number;
   /** Lifetime in seconds (callers bake their own jitter, as fx.ts does). */
@@ -36,10 +32,14 @@ export interface SpawnOptions {
   drag?: number;
   /** Elongate along the velocity direction (energy/sparks). */
   stretch?: boolean;
-  /** Color multiplier — pass HDR_BRIGHT (2.2) for blooming cores. Default 1. */
+  /** Color multiplier for hot cores. Default 1. */
   bright?: number;
-  /** NORMAL pool start alpha (default 1; ignored by the ADD pool). */
-  alpha?: number;
+  /** Colour the particle turns into over its life. Omit to keep one colour. */
+  to?: number;
+  /** Colour passed through halfway to `to`, so yellow fire cools through red and not through olive. */
+  via?: number;
+  /** Fire: its folds glow while it is young. */
+  burns?: boolean;
 }
 
 const scratchPos = new THREE.Vector3();
@@ -48,6 +48,7 @@ const scratchScale = new THREE.Vector3();
 const scratchMat = new THREE.Matrix4();
 const scratchDir = new THREE.Vector3();
 const scratchCol = new THREE.Color();
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const ZERO_MAT = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -68,14 +69,20 @@ interface Slot {
   r: number;
   g: number;
   b: number;
-  alpha: number;
+  r1: number;
+  g1: number;
+  b1: number;
+  via: THREE.Color;
+  burns: boolean;
 }
 
 const makeSlot: () => Slot = () => ({
-  alpha: 1,
   b: 1,
+  b1: 1,
+  burns: false,
   drag: 0,
   g: 1,
+  g1: 1,
   gravity: 0,
   life: 0,
   maxLife: 1,
@@ -84,8 +91,10 @@ const makeSlot: () => Slot = () => ({
   py: 0,
   pz: 0,
   r: 1,
+  r1: 1,
   s0: 1,
   stretch: false,
+  via: new THREE.Color(),
   vx: 0,
   vy: 0,
   vz: 0,
@@ -104,19 +113,48 @@ const fillSlot = (s: Slot, o: SpawnOptions) => {
   s.gravity = o.gravity ?? 0;
   s.drag = o.drag ?? 0;
   s.stretch = o.stretch ?? false;
-  s.alpha = o.alpha ?? 1;
+  s.burns = o.burns ?? false;
   const bright = o.bright ?? 1;
 
-  if (o.cr !== undefined || o.cg !== undefined || o.cb !== undefined) {
-    scratchCol.setRGB(o.cr ?? 1, o.cg ?? 1, o.cb ?? 1);
-  } else {
-    scratchCol.setHex(o.color ?? 0xff_ff_ff);
-  }
+  scratchCol.setHex(o.color ?? 0xff_ff_ff);
 
   s.r = scratchCol.r * bright;
   s.g = scratchCol.g * bright;
   s.b = scratchCol.b * bright;
+
+  if (o.to !== undefined) {
+    scratchCol.setHex(o.to);
+  }
+
+  s.r1 = o.to === undefined ? s.r : scratchCol.r;
+  s.g1 = o.to === undefined ? s.g : scratchCol.g;
+  s.b1 = o.to === undefined ? s.b : scratchCol.b;
+
+  if (o.via === undefined) {
+    s.via.setRGB((s.r + s.r1) / 2, (s.g + s.g1) / 2, (s.b + s.b1) / 2);
+  } else {
+    s.via.setHex(o.via);
+  }
 };
+
+const NEWBORN = 0.05;
+
+const swell = (left: number, puff: boolean) => {
+  if (!puff) {
+    return Math.min(1, left * 1.6);
+  }
+
+  const age = 1 - left;
+  const open = Math.min(1, 0.45 + age * 5);
+
+  const shut = Math.min(1, left * 1.6);
+
+  return open * shut * (2 - shut);
+};
+
+const WHOLE = 0.3;
+
+const torn = (left: number) => Math.max(0, 1 - left / WHOLE);
 
 export class Pool {
   readonly mesh: THREE.InstancedMesh;
@@ -129,35 +167,34 @@ export class Pool {
   private readonly livePos: number[] = [];
   private readonly free: number[] = [];
   private readonly colorAttr: THREE.InstancedBufferAttribute;
-  private readonly alphaAttr: THREE.InstancedBufferAttribute | null;
+  private readonly heat: THREE.InstancedBufferAttribute;
   private highWater = 0;
   private dirty = false;
 
   private readonly cap: number;
   private readonly reserve: number;
-  private readonly fadeColor: boolean;
+  private readonly puff: boolean;
 
   constructor(
     geo: THREE.BufferGeometry,
     mat: THREE.Material,
     cap: number,
     reserve: number,
-    fadeColor: boolean,
-    renderOrder: number,
-    alphaAttr: THREE.InstancedBufferAttribute | null,
+    puff: boolean,
   ) {
     this.cap = cap;
     this.reserve = reserve;
-    this.fadeColor = fadeColor;
+    this.puff = puff;
     this.mesh = new THREE.InstancedMesh(geo, mat, cap);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = renderOrder;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.colorAttr = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
     this.colorAttr.setUsage(THREE.DynamicDrawUsage);
     this.mesh.instanceColor = this.colorAttr;
-    this.alphaAttr = alphaAttr;
+    this.heat = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2);
+    this.heat.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute("aHeat", this.heat);
 
     for (let i = cap - 1; i >= 0; i -= 1) {
       this.free.push(i);
@@ -255,7 +292,8 @@ export class Pool {
     }
   }
 
-  private liveCount() {
+  /** How many are in the air. */
+  liveCount() {
     return this.live.ambient.length + this.live.impact.length + this.live.major.length;
   }
 
@@ -269,7 +307,7 @@ export class Pool {
     };
   }
 
-  update(dt: number) {
+  update(dt: number, real = dt) {
     for (const rank of RANKED) {
       const list = this.live[rank];
 
@@ -281,7 +319,8 @@ export class Pool {
           continue;
         }
 
-        s.life -= dt;
+        const step = s.maxLife - s.life < NEWBORN ? real : dt;
+        s.life -= step;
 
         if (s.life <= 0) {
           this.mesh.setMatrixAt(idx, ZERO_MAT);
@@ -291,18 +330,18 @@ export class Pool {
           continue;
         }
 
-        s.vy += s.gravity * dt;
+        s.vy += s.gravity * step;
 
         if (s.drag > 0) {
-          const d = Math.max(0, 1 - s.drag * dt);
+          const d = Math.max(0, 1 - s.drag * step);
           s.vx *= d;
           s.vy *= d;
           s.vz *= d;
         }
 
-        s.px += s.vx * dt;
-        s.py += s.vy * dt;
-        s.pz += s.vz * dt;
+        s.px += s.vx * step;
+        s.py += s.vy * step;
+        s.pz += s.vz * step;
         this.writeInstance(idx, s, s.life / s.maxLife);
         this.dirty = true;
       }
@@ -313,10 +352,7 @@ export class Pool {
       this.mesh.count = n;
       uploadPrefix(this.mesh.instanceMatrix, n * 16);
       uploadPrefix(this.colorAttr, n * 3);
-
-      if (this.alphaAttr) {
-        uploadPrefix(this.alphaAttr, n);
-      }
+      uploadPrefix(this.heat, n * 2);
 
       this.dirty = this.liveCount() > 0;
     }
@@ -345,7 +381,7 @@ export class Pool {
   }
 
   private writeInstance(idx: number, s: Slot, t: number) {
-    const sc = Math.max(0.01, s.s0 * t);
+    const sc = Math.max(0.01, s.s0 * swell(t, this.puff));
     scratchPos.set(s.px, s.py, s.pz);
 
     if (s.stretch) {
@@ -358,21 +394,25 @@ export class Pool {
         scratchQuat.identity();
       }
 
-      scratchScale.set(sc, sc, sc * (1 + Math.min(3, speed * 0.16)));
+      scratchScale.set(sc, sc, sc * (1 + Math.min(1.3, speed * 0.12)));
     } else {
-      scratchQuat.identity();
+      scratchQuat.setFromAxisAngle(Y_AXIS, idx * 2.4);
       scratchScale.set(sc, sc, sc);
     }
 
     scratchMat.compose(scratchPos, scratchQuat, scratchScale);
     this.mesh.setMatrixAt(idx, scratchMat);
 
-    if (this.fadeColor) {
-      this.colorAttr.setXYZ(idx, s.r * t, s.g * t, s.b * t);
-    } else {
-      this.colorAttr.setXYZ(idx, s.r, s.g, s.b);
-      this.alphaAttr?.setX(idx, s.alpha * t);
-    }
+    this.heat.setXY(idx, s.burns ? Math.max(0, 1 - (1 - t) * 1.15) : 0, torn(t));
+    const k = Math.min(1, (1 - t) * 1.6);
+    const early = Math.min(1, k * 2);
+    const late = Math.max(0, k * 2 - 1);
+    this.colorAttr.setXYZ(
+      idx,
+      s.r + (s.via.r - s.r) * early + (s.r1 - s.via.r) * late,
+      s.g + (s.via.g - s.g) * early + (s.g1 - s.via.g) * late,
+      s.b + (s.via.b - s.b) * early + (s.b1 - s.via.b) * late,
+    );
   }
 
   clear() {

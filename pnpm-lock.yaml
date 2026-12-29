@@ -712,9 +712,18 @@ importers:
 
   games/battle-arena:
     dependencies:
+      '@fontsource/nunito':
+        specifier: ^6.0.0
+        version: 6.0.1
+      '@fontsource/titan-one':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@repo/embed':
         specifier: workspace:*
         version: link:../../packages/embed
+      '@vibedgames/animation-lab':
+        specifier: workspace:^
+        version: link:../../packages/animation-lab
       '@vibedgames/gamepad':
         specifier: workspace:^
         version: link:../../packages/gamepad
@@ -1006,6 +1015,9 @@ importers:
       '@repo/embed':
         specifier: workspace:*
         version: link:../../packages/embed
+      '@vibedgames/animation-lab':
+        specifier: workspace:^
+        version: link:../../packages/animation-lab
       '@vibedgames/gamepad':
         specifier: workspace:^
         version: link:../../packages/gamepad
@@ -1046,6 +1058,9 @@ importers:
       '@repo/embed':
         specifier: workspace:*
         version: link:../../packages/embed
+      '@vibedgames/animation-lab':
+        specifier: workspace:^
+        version: link:../../packages/animation-lab
       '@vibedgames/gamepad':
         specifier: workspace:^
         version: link:../../packages/gamepad
@@ -1179,11 +1194,60 @@ importers:
         specifier: 'catalog:'
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
+  games/riftveil:
+    dependencies:
+      '@repo/embed':
+        specifier: workspace:*
+        version: link:../../packages/embed
+      '@vibedgames/animation-lab':
+        specifier: workspace:^
+        version: link:../../packages/animation-lab
+      '@vibedgames/gamepad':
+        specifier: workspace:^
+        version: link:../../packages/gamepad
+      '@vibedgames/multiplayer':
+        specifier: workspace:^
+        version: link:../../packages/multiplayer
+      '@vibedgames/playtest':
+        specifier: workspace:^
+        version: link:../../packages/playtest
+      three:
+        specifier: ^0.187.0
+        version: 0.187.0
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@kyh/tsconfig':
+        specifier: 'catalog:'
+        version: 1.4.1(typescript@7.1.2)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@types/three':
+        specifier: ^0.187.0
+        version: 0.187.0
+      playwright-core:
+        specifier: ^1.66.1
+        version: 1.66.1
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
   games/showdown:
     dependencies:
       '@repo/embed':
         specifier: workspace:*
         version: link:../../packages/embed
+      '@vibedgames/animation-lab':
+        specifier: workspace:^
+        version: link:../../packages/animation-lab
       '@vibedgames/gamepad':
         specifier: workspace:^
         version: link:../../packages/gamepad
@@ -1310,6 +1374,9 @@ importers:
       '@repo/embed':
         specifier: workspace:*
         version: link:../../packages/embed
+      '@vibedgames/animation-lab':
+        specifier: workspace:^
+        version: link:../../packages/animation-lab
       '@vibedgames/multiplayer':
         specifier: workspace:^
         version: link:../../packages/multiplayer
@@ -1402,6 +1469,37 @@ importers:
       vite:
         specifier: 'catalog:'
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  packages/animation-lab:
+    dependencies:
+      '@base-ui/react':
+        specifier: ^1.9.0
+        version: 1.10.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@use-gesture/react':
+        specifier: ^10.3.1
+        version: 10.3.1(react@19.3.1)
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@kyh/tsconfig':
+        specifier: 'catalog:'
+        version: 1.4.1(typescript@7.1.2)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
 
   packages/asset-tools:
     dependencies:
@@ -2320,11 +2418,17 @@ packages:
   '@fontsource/bangers@6.0.0':
     resolution: {integrity: sha512-FT12pfxZU8C5iozm1qV185nTWjH67jqfChPcXu8YtE4+NgfgZOuUcis+AkAI8RNrLQYEe4R6cRSQ1JVSJ7GWyw==}
 
+  '@fontsource/nunito@6.0.1':
+    resolution: {integrity: sha512-5D4RC7q7+OjaExrKQX+QHCONxd/clJL95Cn24QywTG/QoR2AHO47dMFqRVSjPOt2O0qvCxM/kByemwqiKgyJpg==}
+
   '@fontsource/russo-one@6.0.0':
     resolution: {integrity: sha512-cowxzzrOnGoTZ0A8QFTmYcui8pUsuZwqAIBiTL6tjdNGyd3R8uIm9x64MlAWNStRao0HIC6mhqMgtoRkv9znlw==}
 
   '@fontsource/silkscreen@6.0.0':
     resolution: {integrity: sha512-fws7yriA99hSPJNU//biJsMDw0gWwgkQnJeVJYA1fXYydbANMpDV6sEPtTeOKkxIYHLmGGC9xxyYN2eBARZDoA==}
+
+  '@fontsource/titan-one@6.0.0':
+    resolution: {integrity: sha512-tzoF1DjHuu8H+Gt4SNEk7HlYPjfqxv63Ot+dj6lTebNhmKILOZipOw8mKjEasnC+3eMlG7DuN7aD7ghREOExaw==}
 
   '@gltf-transform/core@4.5.1':
     resolution: {integrity: sha512-OWgBYssKHKoXMIrMb2N20jXqWRnMP9HdtcTFQBEAJtz4P+OOxx5fozl5eAeK7nktIs5uDE/lu4NbkE5VCZaR9g==}
@@ -7373,9 +7477,13 @@ snapshots:
 
   '@fontsource/bangers@6.0.0': {}
 
+  '@fontsource/nunito@6.0.1': {}
+
   '@fontsource/russo-one@6.0.0': {}
 
   '@fontsource/silkscreen@6.0.0': {}
+
+  '@fontsource/titan-one@6.0.0': {}
 
   '@gltf-transform/core@4.5.1':
     dependencies:

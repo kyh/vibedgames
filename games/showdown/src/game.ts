@@ -82,6 +82,13 @@ export interface PerfState {
   t: number;
 }
 
+/** Takes the frame over from the match: the arena is drawn, never simulated. */
+export interface Stage {
+  update: (dt: number) => void;
+  /** The frame is on the canvas. */
+  drawn: () => void;
+}
+
 export interface PendingResult {
   rank: number;
   t: number;
@@ -202,6 +209,8 @@ export class Game {
   readonly hud: Hud;
   readonly guide: AimGuide;
   readonly onMatchStart: (() => void) | null;
+  /** Set by the Animation Lab viewer. */
+  stage: Stage | null = null;
   /** Pad navigation for the DOM screens. */
   readonly menuPad: MenuPad;
   /** Solo-only softening after a losing streak. */
@@ -1352,7 +1361,10 @@ export class Game {
     info.reset();
     this.pipeline.resize();
 
-    if (this.paused) {
+    if (this.stage) {
+      this.stage.update(dt);
+      this.lighting.update(dt, this.elapsed, this.camera, this.focus);
+    } else if (this.paused) {
       this.updatePaused(dt);
     } else {
       this.stepFrame(raw);
@@ -1368,6 +1380,7 @@ export class Game {
 
     this.recordDrawn();
     this.pipeline.render(dt);
+    this.stage?.drawn();
     this.restoreSimPoses();
 
     if (this.warmup > 0) {

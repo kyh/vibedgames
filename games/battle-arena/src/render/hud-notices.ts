@@ -1,4 +1,4 @@
-import { attackIcon, champSigil } from "../data/icons.ts";
+import { attackIcon, portrait } from "../data/icons.ts";
 import type { Unit, World } from "../sim/types.ts";
 import type { Fx } from "./fx.ts";
 
@@ -57,7 +57,7 @@ const toastKind: (kind: string) => ToastKind = (kind) => {
   }
 };
 
-const feedCap = () => (window.innerWidth < 720 ? 3 : 5);
+const feedCap = () => (window.innerWidth < 720 ? 3 : 4);
 
 const feedSigil = (u: Unit | undefined) => {
   if (!u || u.kind !== "hero" || !u.champId) {
@@ -66,7 +66,7 @@ const feedSigil = (u: Unit | undefined) => {
 
   const img = document.createElement("img");
   img.className = "ba-ks";
-  img.src = champSigil(u.champId);
+  img.src = portrait(u.champId);
   img.alt = "";
 
   return img;

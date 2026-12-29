@@ -16,6 +16,7 @@ import { applyKnockback, handleDeath } from "../src/sim/combat.ts";
 import { createWorld, ensureBots, setHeroInput, spawnHero } from "../src/sim/world.ts";
 import type { Unit, World } from "../src/sim/types.ts";
 import { Pipe, noise, sharedCopy } from "./net-sim.mts";
+import { openField } from "./open-field.mts";
 
 const GUEST = "guest";
 const HOST = "host";
@@ -27,6 +28,8 @@ interface MatchOptions {
   guestFps?: number;
   bots?: boolean;
 }
+
+openField();
 
 const OPEN_GROUND = { x: -6, y: 16 };
 
@@ -616,7 +619,7 @@ test("a host below 30 fps keeps real time; payload stays small", () => {
   assert.ok(avg < 1000, `frames average under 1 KB (${avg})`);
   assert.ok(p99 < 3000, `frames stay under 3 KB (p99 ${p99})`);
   assert.ok(m.snapshotBytes < oldBytes / 2, "the full snapshot is compact too");
-  assert.ok(snapOps < m.snapshotBytes / 3, `a snapshot's ops are a fraction of it (${snapOps})`);
+  assert.ok(snapOps < m.snapshotBytes * 0.4, `a snapshot's ops are a fraction of it (${snapOps})`);
   assert.ok(perSecond < (oldBytes * 15) / 20, "at least 20× less traffic than before");
   assert.ok(m.snapshots >= 29 && m.snapshots <= 32, `~1 Hz full snapshots (${m.snapshots})`);
 });

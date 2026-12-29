@@ -6,16 +6,26 @@ import { destructibleProps } from "../data/props.ts";
 import type { Coin, Projectile, Unit, World } from "../sim/types.ts";
 import type { ModelLibrary } from "./models.ts";
 import { AnimatedCharacter } from "./animated-character.ts";
-import { terrainHeight } from "../data/terrain.ts";
+import { surfaceHeight, terrainHeight } from "../data/terrain.ts";
+import { firstCover } from "../sim/cover.ts";
+import type { Lump } from "./body-bulk.ts";
+import { arrowGeometry } from "./fx-arrow.ts";
 import type { Fx } from "./fx.ts";
-import { energyBallMaterial } from "./fx-shaders.ts";
+import {
+  coinGeometry,
+  parcelGeometry,
+  pointerGeometry,
+  shotGeometry,
+  toyMaterial,
+} from "./fx-toys.ts";
+import type { TailLook } from "./fx-tail.ts";
 import { groundFxColor } from "./telegraph.ts";
-import { teamColor } from "./palette.ts";
-import { disposeMat } from "./instance-mats.ts";
+import { slotColor } from "./palette.ts";
+import { OTHERS_AT } from "./forest/clay.ts";
+import { isStealthed } from "../sim/stats.ts";
 import { PropView } from "./prop-view.ts";
 import { UnitView } from "./unit-view.ts";
 import type { ViewDef } from "./unit-view.ts";
-import { isMesh } from "./mesh.ts";
 
 const CREEP_VIEW = new Map<string, ViewDef>(
   Object.entries({
@@ -95,84 +105,85 @@ const makeLootPickup = (lib: ModelLibrary, id: string) => {
   return pivot;
 };
 
-const PROJECTILE_COLOR = new Map<string, number>([
-  ["arrow", 0xff_e6_a0],
-  ["bolt", 0xb0_70_ff],
-  ["fireball", 0xff_7a_2c],
-  ["hexbolt", 0x7f_e0_8a],
+const ARROW_TAIL: TailLook = { color: 0xff_c0_4a, life: 0.12, width: 0.1 };
+
+const SHOT_TAIL = new Map<string, TailLook>([
+  ["arrow", ARROW_TAIL],
+  ["bolt", { color: 0x9a_4c_ff, life: 0.13, width: 0.17 }],
+  ["ember", { color: 0xff_7a_1c, life: 0.16, width: 0.24 }],
+  ["fireball", { color: 0xff_5a_1c, life: 0.24, width: 0.46 }],
+  ["hexbolt", { color: 0x9a_4c_e0, life: 0.3, width: 0.3 }],
 ]);
 
-const projectileColor = (kind: string) => PROJECTILE_COLOR.get(kind) ?? 0xff_ff_ff;
+const SHOT_GEO = new Map(
+  Object.entries({
+    arrow: arrowGeometry().translate(0, 0, 0.7),
+    bolt: shotGeometry.bolt(),
+    ember: shotGeometry.ember(),
+    fireball: shotGeometry.fireball(),
+    hexbolt: shotGeometry.hexbolt(),
+  }),
+);
 
-const PROJ_GEO = {
-  shaft: new THREE.CylinderGeometry(0.05, 0.05, 1, 6),
-  shard: new THREE.ConeGeometry(0.16, 1.1, 6),
-  sphere: new THREE.SphereGeometry(1, 12, 12),
+const COIN_GEO = coinGeometry();
+const PARCEL_GEO = parcelGeometry();
+const POINTER_GEO = pointerGeometry();
+const COIN_TAIL: TailLook = { color: 0xff_c0_2c, life: 0.3, width: 0.36 };
+
+const makeToy = (geo: THREE.BufferGeometry | undefined) => {
+  const mesh = new THREE.Mesh(geo, toyMaterial);
+  mesh.castShadow = true;
+
+  return mesh;
 };
 
-const projMatCache = new Map<string, THREE.MeshBasicMaterial>();
+const MUZZLE = 0.9;
+const DIVE = 0.55;
+const CLIMB = 0.95;
+const LEAD_SPARE = 0.25;
+const LOOKS_AHEAD = 3.2;
+const OVER_AHEAD = [0.8, 1.6, 2.4, LOOKS_AHEAD] as const;
+const BIG_BODY = 0.9;
+const NEAR_BODY = 7;
 
-const projMat = (key: string, make: () => THREE.MeshBasicMaterial) => {
-  let m = projMatCache.get(key);
+const groundUnder = (p: Projectile, ux: number, uy: number) => {
+  const here = surfaceHeight(p.x, p.y);
+  const flown = p.traveled + MUZZLE;
+  const wall = firstCover(p.x, p.y, p.x + ux * LOOKS_AHEAD, p.y + uy * LOOKS_AHEAD, flown);
 
-  if (!m) {
-    m = make();
-    projMatCache.set(key, m);
+  if (wall && wall.cover === "earth") {
+    return here;
   }
 
-  return m;
-};
+  let top = here;
 
-const haloMat = (color: number, opacity: number) =>
-  projMat(
-    `halo:${color}:${opacity}`,
-    () =>
-      new THREE.MeshBasicMaterial({
-        blending: THREE.AdditiveBlending,
-        color,
-        depthWrite: false,
-        opacity,
-        transparent: true,
-      }),
-  );
-
-const makeProjectileMesh = (p: Projectile) => {
-  const color = projectileColor(p.kind);
-  const g = new THREE.Group();
-
-  if (p.kind === "arrow") {
-    const shaft = new THREE.Mesh(
-      PROJ_GEO.shaft,
-      projMat("shaft", () => new THREE.MeshBasicMaterial({ color: 0xcf_a1_5a })),
-    );
-
-    shaft.rotation.x = Math.PI / 2;
-    const tip = new THREE.Mesh(PROJ_GEO.sphere, haloMat(color, 1));
-    tip.scale.setScalar(0.13);
-    tip.position.z = 0.5;
-    g.add(shaft, tip);
-  } else if (p.kind === "bolt") {
-    const shard = new THREE.Mesh(PROJ_GEO.shard, haloMat(color, 0.95));
-    shard.rotation.x = Math.PI / 2;
-    const glow = new THREE.Mesh(PROJ_GEO.sphere, haloMat(color, 0.3));
-    glow.scale.setScalar(0.28);
-    g.add(shard, glow);
-  } else {
-    const coreR = p.kind === "fireball" ? 0.38 : 0.2;
-    const core = new THREE.Mesh(PROJ_GEO.sphere, energyBallMaterial(color));
-    core.scale.setScalar(coreR);
-    const halo = new THREE.Mesh(PROJ_GEO.sphere, haloMat(color, 0.35));
-    halo.scale.setScalar(coreR * 1.9);
-    g.add(core, halo);
+  for (const d of OVER_AHEAD) {
+    if (p.traveled + d < p.range) {
+      top = Math.max(top, surfaceHeight(p.x + ux * d, p.y + uy * d));
+    }
   }
 
-  return g;
+  return top;
 };
 
-const placeProjectile = (p: Projectile, mesh: THREE.Object3D, now: number) => {
+const placeProjectile = (p: Projectile, mesh: THREE.Object3D, now: number, isNew: boolean) => {
   const drop = p.launchH * Math.max(0, 1 - p.traveled / 5);
-  mesh.position.set(p.x, 1.1 + drop, p.y);
-  mesh.rotation.y = Math.atan2(p.vx, p.vy);
+  const speed = Math.hypot(p.vx, p.vy) || 1;
+  const back = isNew ? p.traveled + MUZZLE : 0;
+  const ux = p.vx / speed;
+  const uy = p.vy / speed;
+  const foot = isNew ? surfaceHeight(p.x - ux * back, p.y - uy * back) : groundUnder(p, ux, uy);
+  const height = Math.max(0, foot) + 1.1 + drop;
+  const lead = Math.min(p.traveled, Math.max(0, p.hitRadius - LEAD_SPARE));
+  const wall = lead > 0 ? firstCover(p.x, p.y, p.x + ux * lead, p.y + uy * lead) : null;
+  const ahead = wall?.far ?? lead;
+  const px = p.x + ux * ahead;
+  const py = p.y + uy * ahead;
+  const run = Math.hypot(px - mesh.position.x, py - mesh.position.z);
+  const from = mesh.position.y;
+  const y = isNew ? height : Math.max(from - run * DIVE, Math.min(from + run * CLIMB, height));
+  mesh.position.set(px, y, py);
+  mesh.rotation.set(0, Math.atan2(p.vx, p.vy), p.kind === "arrow" ? 0 : now * 0.012);
 
   if (p.kind === "hexbolt") {
     const spd = Math.hypot(p.vx, p.vy) || 1;
@@ -196,52 +207,35 @@ const viewDefFor = (u: Unit, isCreep: boolean) => {
 interface DeliveryView {
   group: THREE.Group;
   crate: THREE.Mesh;
-  beam: THREE.Mesh;
+  pointer: THREE.Mesh;
 }
 
 const makeDeliveryView = () => {
   const group = new THREE.Group();
+  const crate = makeToy(PARCEL_GEO);
+  const pointer = makeToy(POINTER_GEO);
+  group.add(crate, pointer);
 
-  const crate = new THREE.Mesh(
-    new THREE.BoxGeometry(1.1, 1.1, 1.1),
-    new THREE.MeshStandardMaterial({
-      color: 0x66_ff_cc,
-      emissive: 0x22_cc_88,
-      emissiveIntensity: 0.5,
-      roughness: 0.6,
-    }),
-  );
-
-  crate.position.y = 0.7;
-
-  const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.7, 1.3, 9, 16, 1, true),
-    new THREE.MeshBasicMaterial({
-      color: 0x66_ff_cc,
-      depthWrite: false,
-      opacity: 0.14,
-      side: THREE.DoubleSide,
-      transparent: true,
-    }),
-  );
-
-  beam.position.y = 4.5;
-  group.add(crate, beam);
-
-  return { beam, crate, group };
+  return { crate, group, pointer };
 };
 
-const makeCoinMesh = () =>
-  new THREE.Mesh(
-    new THREE.CylinderGeometry(0.45, 0.45, 0.14, 18),
-    new THREE.MeshStandardMaterial({
-      color: 0xff_d2_4a,
-      emissive: 0xff_aa_20,
-      emissiveIntensity: 1,
-      metalness: 0.4,
-      roughness: 0.4,
-    }),
+const CHEST = 1.1;
+
+const showOthers = (w: World, localId: string) => {
+  const others = [...w.units.values()].filter(
+    (u) => u.kind === "hero" && u.id !== localId && u.alive && !isStealthed(u),
   );
+
+  for (const [i, at] of OTHERS_AT.value.entries()) {
+    const u = others[i];
+
+    if (u) {
+      at.set(u.x, surfaceHeight(u.x, u.y) + CHEST, u.y, 1);
+    } else {
+      at.w = 0;
+    }
+  }
+};
 
 export class WorldView {
   private readonly units = new Map<string, UnitView>();
@@ -249,12 +243,10 @@ export class WorldView {
   private readonly propSpecs = destructibleProps();
   private readonly projectiles = new Map<string, THREE.Object3D>();
   private readonly coins = new Map<string, THREE.Object3D>();
-  private readonly ownedCoins = new Set<THREE.Mesh>();
   private readonly deliveries = new Map<string, DeliveryView>();
   private boss: AnimatedCharacter | null = null;
   private readonly seenCoins = new Set<string>();
   private readonly flyingCoins = new Set<string>();
-  private readonly coinTrailAt = new Map<string, number>();
   private readonly coinSparkleAt = new Map<string, number>();
   private readonly deliveryEmitAt = new Map<string, number>();
   private readonly emberNext = new Map<string, number>();
@@ -265,6 +257,10 @@ export class WorldView {
   private fireballFlip = false;
   fx: Fx | null = null;
   localId = "";
+  /** Who cheers: the match winner, or a whole line-up. */
+  readonly cheering = new Set<string>();
+  /** How far the drawn bodies trail the last step (ms), when a host blends steps. */
+  trailsMs = 0;
 
   private readonly scene: THREE.Scene;
   private readonly lib: ModelLibrary;
@@ -281,6 +277,13 @@ export class WorldView {
   /** Where a unit's body was placed on the ground this frame (world x, z), or null. */
   drawnAt(id: string) {
     return this.units.get(id)?.drawnAt() ?? null;
+  }
+
+  /** Every body drops what it was doing at once, for a cut to another scene. */
+  standDown() {
+    for (const unit of this.units.values()) {
+      unit.standDown();
+    }
   }
 
   setupBoss() {
@@ -317,19 +320,18 @@ export class WorldView {
     this.projectiles.clear();
 
     for (const coin of this.coins.values()) {
-      this.removeCoin(coin);
+      this.scene.remove(coin);
     }
 
     this.coins.clear();
 
     for (const delivery of this.deliveries.values()) {
-      this.removeDelivery(delivery.group);
+      this.scene.remove(delivery.group);
     }
 
     this.deliveries.clear();
     this.seenCoins.clear();
     this.flyingCoins.clear();
-    this.coinTrailAt.clear();
     this.coinSparkleAt.clear();
     this.deliveryEmitAt.clear();
     this.emberNext.clear();
@@ -353,12 +355,18 @@ export class WorldView {
     }
 
     this.syncUnits(w, now, dt);
+    showOthers(w, this.localId);
     this.syncProjectiles(w, now);
 
-    this.syncGrounds(w, now);
+    this.syncGrounds(w);
     this.syncCoins(w, now);
     this.syncDeliveries(w, now);
-    this.syncBoss(now, dt);
+    this.syncBoss(now, dt, w.phase === "ended");
+    this.fx?.tails.draw();
+  }
+
+  show(id: string, visible: boolean) {
+    this.units.get(id)?.show(visible);
   }
 
   private syncUnits(w: World, now: number, dt: number) {
@@ -378,7 +386,10 @@ export class WorldView {
 
       seen.add(u.id);
       this.unitView(u).update(u, now, dt, this.fx, {
+        cheers: this.cheering.has(u.id),
+        over: w.phase === "ended",
         spinning: this.spinners.has(u.id),
+        trailsMs: this.trailsMs,
       });
     }
 
@@ -396,6 +407,19 @@ export class WorldView {
         this.props.delete(id);
       }
     }
+  }
+
+  /** Where the bodies of the big creatures near (x, y) are in their present pose. */
+  bulkNear(w: World, x: number, y: number) {
+    const lumps: Lump[] = [];
+
+    for (const u of w.units.values()) {
+      if (u.kind === "creep" && u.radius > BIG_BODY && Math.hypot(u.x - x, u.y - y) < NEAR_BODY) {
+        lumps.push(...(this.units.get(u.id)?.bulk() ?? []));
+      }
+    }
+
+    return lumps;
   }
 
   private propView(u: Unit) {
@@ -426,7 +450,7 @@ export class WorldView {
     }
 
     const isCreep = u.kind === "creep";
-    const color = isCreep ? 0x9a_a3_b5 : teamColor(u.team);
+    const color = isCreep ? 0x9a_a3_b5 : slotColor(u.slot);
 
     const view = new UnitView(
       this.scene,
@@ -453,34 +477,28 @@ export class WorldView {
     for (const p of w.projectiles.values()) {
       seenP.add(p.id);
       let mesh = this.projectiles.get(p.id);
+      const isNew = mesh === undefined;
 
       if (!mesh) {
-        mesh = makeProjectileMesh(p);
+        mesh = makeToy(SHOT_GEO.get(p.kind));
         this.projectiles.set(p.id, mesh);
         this.scene.add(mesh);
       }
 
-      placeProjectile(p, mesh, now);
-      this.fx?.trail(mesh.position.x, mesh.position.z, projectileColor(p.kind));
-
-      if (p.kind === "hexbolt") {
-        const spd = Math.hypot(p.vx, p.vy) || 1;
-        this.fx?.ribbons.follow(
-          p.id,
-          mesh.position.x,
-          mesh.position.y,
-          mesh.position.z,
-          p.vx / spd,
-          p.vy / spd,
-          p.traveled,
-        );
-      }
+      placeProjectile(p, mesh, now, isNew);
+      this.fx?.tails.follow(
+        p.id,
+        mesh.position.x,
+        mesh.position.y,
+        mesh.position.z,
+        SHOT_TAIL.get(p.kind) ?? ARROW_TAIL,
+      );
 
       if (p.kind === "fireball") {
         this.fireballFlip = !this.fireballFlip;
 
         if (this.fireballFlip) {
-          this.fx?.smokePuff(p.x, 1.1, p.y);
+          this.fx?.flameAt(mesh.position.x, mesh.position.y, mesh.position.z, 1.7);
         }
       }
     }
@@ -489,21 +507,22 @@ export class WorldView {
       if (!seenP.has(id)) {
         this.scene.remove(mesh);
         this.projectiles.delete(id);
+        this.fx?.tails.land(id);
       }
     }
   }
 
-  private syncBoss(now: number, dt: number) {
+  private syncBoss(now: number, dt: number, over: boolean) {
     if (!this.boss) {
       return;
     }
 
     this.boss.update(dt);
 
-    if (this.bossReturnAt && now >= this.bossReturnAt) {
+    if (this.bossReturnAt && (over || now >= this.bossReturnAt)) {
       this.boss.play("Idle_B", { fade: 0.2 });
       this.bossReturnAt = 0;
-    } else if (!this.bossReturnAt && now >= this.bossNextTaunt) {
+    } else if (!over && !this.bossReturnAt && now >= this.bossNextTaunt) {
       this.boss.play("Skeletons_Taunt", { fade: 0.2, loop: false });
       this.bossReturnAt = now + this.boss.clipDuration("Skeletons_Taunt") * 1000;
       this.bossNextTaunt = now + 13_000;
@@ -541,7 +560,7 @@ export class WorldView {
         mesh.rotation.y = now * 0.0022 + (hashId(c.id) % 7);
       } else {
         mesh.rotation.y = now * 0.005;
-        mesh.rotation.x = Math.PI / 2;
+        mesh.scale.setScalar(1.25);
       }
     }
 
@@ -551,11 +570,10 @@ export class WorldView {
 
     for (const [id, mesh] of this.coins) {
       if (!seen.has(id)) {
-        this.removeCoin(mesh);
+        this.scene.remove(mesh);
         this.coins.delete(id);
         this.seenCoins.delete(id);
         this.flyingCoins.delete(id);
-        this.coinTrailAt.delete(id);
         this.coinSparkleAt.delete(id);
       }
     }
@@ -568,12 +586,8 @@ export class WorldView {
       return existing;
     }
 
-    const mesh = c.loot === true ? makeLootPickup(this.lib, c.id) : makeCoinMesh();
+    const mesh = c.loot === true ? makeLootPickup(this.lib, c.id) : makeToy(COIN_GEO);
     this.coins.set(c.id, mesh);
-
-    if (c.loot !== true && isMesh(mesh)) {
-      this.ownedCoins.add(mesh);
-    }
 
     this.scene.add(mesh);
 
@@ -584,8 +598,10 @@ export class WorldView {
     const t = 1 - (c.landAt - now) / 900;
     const x = c.fromX + (c.x - c.fromX) * t;
     const z = c.fromY + (c.y - c.fromY) * t;
-    const arc = Math.sin(t * Math.PI) * 6 + BOSS_HEIGHT * (1 - t);
-    mesh.position.set(x, 0.5 + arc, z);
+    const from = terrainHeight(c.fromX, c.fromY) + BOSS_HEIGHT;
+    const height = 0.5 + from + (surfaceHeight(c.x, c.y) - from) * t + Math.sin(t * Math.PI) * 6;
+    mesh.position.set(x, height, z);
+    mesh.visible = this.fx?.offLens(mesh.position) !== false;
     this.flyingCoins.add(c.id);
 
     if (!this.fx) {
@@ -593,15 +609,15 @@ export class WorldView {
     }
 
     this.fx.telegraphs.mark(`coin:${c.id}`, c.x, c.y, 1.2, 0xff_d2_4a, Math.min(1, Math.max(0, t)));
-    const lastTrail = this.coinTrailAt.get(c.id) ?? 0;
 
-    if (now - lastTrail > 40) {
-      this.coinTrailAt.set(c.id, now);
-      this.fx.trailAt(x, 0.5 + arc, z, 0xff_d2_4a, 0.35);
+    if (mesh.visible) {
+      this.fx.tails.follow(c.id, x, height, z, COIN_TAIL);
     }
   }
 
   private groundCoin(c: Coin, mesh: THREE.Object3D, now: number) {
+    mesh.visible = true;
+
     if (this.flyingCoins.has(c.id)) {
       this.flyingCoins.delete(c.id);
       this.fx?.impactRing(c.x, c.y, 0xff_d2_4a, 1.2);
@@ -609,12 +625,12 @@ export class WorldView {
       this.fx?.dust(c.x, c.y, 2);
     }
 
-    mesh.position.set(c.x, terrainHeight(c.x, c.y) + 0.6 + Math.sin(now * 0.004) * 0.15, c.y);
+    mesh.position.set(c.x, surfaceHeight(c.x, c.y) + 0.6 + Math.sin(now * 0.004) * 0.15, c.y);
     const lastSparkle = this.coinSparkleAt.get(c.id) ?? 0;
 
     if (this.fx && now - lastSparkle > 700) {
       this.coinSparkleAt.set(c.id, now);
-      this.fx.crossGlint(c.x, terrainHeight(c.x, c.y) + 0.9, c.y, 1, 0, 0xff_f2_b0, 0.5);
+      this.fx.crossGlint(c.x, 0.9, c.y, 1, 0, 0xff_e0_7a, 0.5);
     }
   }
 
@@ -654,10 +670,12 @@ export class WorldView {
         this.scene.add(view.group);
       }
 
-      view.group.position.set(d.x, terrainHeight(d.x, d.y), d.y);
+      view.group.position.set(d.x, surfaceHeight(d.x, d.y), d.y);
       view.group.rotation.y = now * 0.0015;
-      view.crate.position.y = 0.7 + Math.sin(now * 0.003) * 0.18;
-      view.beam.scale.setScalar(1 + 0.06 * (0.5 + 0.5 * Math.sin(now * 0.004)));
+      const hop = Math.abs(Math.sin(now * 0.0035));
+      view.crate.position.y = 0.55 + hop * 0.4;
+      view.crate.scale.set(1.08 - hop * 0.08, 0.9 + hop * 0.1, 1.08 - hop * 0.08);
+      view.pointer.position.y = 2.1 + hop * 0.5;
 
       if (this.fx) {
         const last = this.deliveryEmitAt.get(d.id) ?? 0;
@@ -671,10 +689,10 @@ export class WorldView {
               d.x + Math.cos(a + off) * 0.9,
               0.4,
               d.y + Math.sin(a + off) * 0.9,
-              0x66_ff_cc,
+              0xff_e0_7a,
               2.4,
               0.7,
-              0.22,
+              0.55,
             );
           }
         }
@@ -683,46 +701,26 @@ export class WorldView {
 
     for (const [id, view] of this.deliveries) {
       if (!seen.has(id)) {
-        this.removeDelivery(view.group);
+        this.scene.remove(view.group);
         this.deliveries.delete(id);
         this.deliveryEmitAt.delete(id);
       }
     }
   }
 
-  private removeCoin(object: THREE.Object3D) {
-    this.scene.remove(object);
-
-    if (isMesh(object) && this.ownedCoins.delete(object)) {
-      object.geometry.dispose();
-      disposeMat(object.material);
-    }
-  }
-
-  private removeDelivery(group: THREE.Group) {
-    this.scene.remove(group);
-
-    for (const child of group.children) {
-      if (!isMesh(child)) {
-        continue;
-      }
-
-      child.geometry.dispose();
-      disposeMat(child.material);
-    }
-  }
-
-  private syncGrounds(w: World, now: number) {
+  private syncGrounds(w: World) {
     const { fx } = this;
 
     if (!fx) {
       return;
     }
 
+    const now = fx.zoneClock(w);
+    const grounds = w.phase === "ended" ? [] : w.grounds;
     const localTeam = w.units.get(this.localId)?.team ?? "";
-    fx.telegraphs.sync(w.grounds, localTeam, now);
+    fx.telegraphs.sync(grounds, localTeam, now);
 
-    for (const g of w.grounds) {
+    for (const g of grounds) {
       fx.zoneAmbient(g, now);
 
       if (g.enemyDps === undefined || g.enemyDps === 0) {

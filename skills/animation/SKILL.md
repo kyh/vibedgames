@@ -5,6 +5,8 @@ description: "Make 2D sprite animation read well: frame budgets per clip, timing
 
 # Animate sprites
 
+Use the `animation-lab` skill to inspect character clips, test movement and compare revisions in the game.
+
 Timing and spacing ARE the animation: per-frame durations carry more weight
 than frame counts. With 4–8 frame budgets, every frame is a key pose — if it
 doesn't read from keys alone, more inbetweens won't save it. Fewer, stronger

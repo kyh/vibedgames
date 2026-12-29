@@ -14,6 +14,7 @@ import { Hints } from "../src/render/hints.ts";
 import { coinObjective, deliveryObjective } from "../src/render/objective-state.ts";
 import { ParticlePools } from "../src/render/fx-particles.ts";
 import type { ParticleKind, ParticlePriority } from "../src/render/fx-particles.ts";
+import { Telegraphs } from "../src/render/telegraph.ts";
 
 const human = (
   world: ReturnType<typeof createWorld>,
@@ -158,12 +159,12 @@ test("loot never becomes the boss objective; landing and expiry follow the sim c
   const { world, me } = soloFixture();
   world.coins.push({ ...coin("loot"), loot: true });
   assert.equal(coinObjective(world, me).target, null);
-  assert.equal(coinObjective(world, me).text, "◈ COIN 8s");
+  assert.equal(coinObjective(world, me).text, "◈ NEXT COIN 8s");
   world.coins.push(coin("boss", 5));
   assert.equal(coinObjective(world, me).text, "◈ COIN LANDING 1s");
   assert.equal(coinObjective(world, me).live, false);
   world.now = 900;
-  assert.equal(coinObjective(world, me).text, "◈ COIN 9s LEFT");
+  assert.equal(coinObjective(world, me).text, "◈ COIN GONE IN 9s");
   assert.equal(coinObjective(world, me).live, true);
   world.now = 9900;
   assert.equal(coinObjective(world, me).target, null);
@@ -187,9 +188,9 @@ test("nearest objective stays retained until removed; snapshot order cannot flip
 test("full belt explains delivery gold; expired and claimed drops lose their target", () => {
   const { world, me } = soloFixture();
   world.deliveries.push({ expireAt: 30_000, id: "drop", x: 0, y: 0 });
-  assert.equal(deliveryObjective(world, me).text, "▣ ITEM 30s LEFT");
+  assert.equal(deliveryObjective(world, me).text, "▣ ITEM GONE IN 30s");
   me.items = ["one", "two", "three", "four", "five", "six"];
-  assert.equal(deliveryObjective(world, me).text, "▣ GOLD 30s LEFT");
+  assert.equal(deliveryObjective(world, me).text, "▣ GOLD GONE IN 30s");
   world.now = 30_000;
   assert.equal(deliveryObjective(world, me).target, null);
   world.deliveries = [];
@@ -206,6 +207,7 @@ test("creep loot does not retire the first boss-coin lesson; rematch keeps it le
   const messages: string[] = [];
 
   const hints = new Hints(
+    () => false,
     () => false,
     (message) => {
       messages.push(message);
@@ -249,6 +251,7 @@ test("observing the economy never alters coin schedules or payouts", () => {
   const shown: string[] = [];
 
   const hints = new Hints(
+    () => false,
     () => false,
     (text) => {
       shown.push(text);
@@ -368,7 +371,9 @@ test("plate placement is iteration-independent, prioritizes local, never moves a
 const meshFor = (scene: THREE.Scene, kind: ParticleKind) => {
   const mesh = scene.children.find(
     (child): child is THREE.InstancedMesh =>
-      child instanceof THREE.InstancedMesh && child.renderOrder === (kind === "add" ? 11 : 10),
+      child instanceof THREE.InstancedMesh &&
+      child.count >= 0 &&
+      child.instanceMatrix.count === (kind === "bit" ? 512 : 340),
   );
 
   if (!mesh) {
@@ -394,8 +399,8 @@ const visiblePositions = (mesh: THREE.InstancedMesh) => {
 };
 
 for (const { kind, cap, reserve } of [
-  { cap: 512, kind: "add", reserve: 96 },
-  { cap: 160, kind: "normal", reserve: 32 },
+  { cap: 512, kind: "bit", reserve: 96 },
+  { cap: 340, kind: "puff", reserve: 40 },
 ] satisfies { kind: ParticleKind; cap: number; reserve: number }[]) {
   test(`${kind} pool: reserve, replace in place, expire and refill without duplicate slots`, () => {
     const scene = new THREE.Scene();
@@ -450,27 +455,54 @@ test("equal-priority saturation keeps the active major particles", () => {
   const pools = new ParticlePools(scene);
 
   for (let i = 0; i < 512; i += 1) {
-    pools.spawn("add", { life: 2, priority: "major", size: 1, x: i, y: 0, z: 0 });
+    pools.spawn("bit", { life: 2, priority: "major", size: 1, x: i, y: 0, z: 0 });
   }
 
-  pools.spawn("add", { life: 2, priority: "major", size: 1, x: 9999, y: 0, z: 0 });
-  assert.equal(pools.counts().add.major, 512);
-  assert.equal(visiblePositions(meshFor(scene, "add")).includes(9999), false);
+  pools.spawn("bit", { life: 2, priority: "major", size: 1, x: 9999, y: 0, z: 0 });
+  assert.equal(pools.counts().bit.major, 512);
+  assert.equal(visiblePositions(meshFor(scene, "bit")).includes(9999), false);
   pools.dispose();
 });
 
-test("burst scratch resets priority between calls", () => {
-  const pools = new ParticlePools(new THREE.Scene());
-  const burst = { color: 0xff_ff_ff, life: 1, speed: 1, x: 0, y: 0, z: 0 };
-  pools.burst("add", 3, { ...burst, priority: "major" });
-  pools.burst("add", 4, { ...burst, priority: "ambient" });
-  pools.burst("add", 5, burst);
-  assert.deepEqual(pools.counts().add, {
-    active: 12,
-    ambient: 4,
-    capacity: 512,
-    impact: 5,
-    major: 3,
-  });
-  pools.dispose();
+test("a warning ring marked before the zone sweep stays one ring", () => {
+  const scene = new THREE.Scene();
+  const rings = new Telegraphs(scene);
+
+  for (let frame = 0; frame < 20; frame += 1) {
+    rings.threat("golem", 0, 0, 3, frame / 20);
+    rings.sync([], "t0", frame * 16);
+    rings.update(frame * 16);
+  }
+
+  assert.equal(scene.children.filter((o) => o.visible).length, 1);
+
+  for (let frame = 20; frame < 80; frame += 1) {
+    rings.sync([], "t0", frame * 16);
+    rings.update(frame * 16);
+  }
+
+  assert.equal(scene.children.filter((o) => o.visible).length, 0);
+});
+
+test("the podium starts clean: nobody dashing, in the air or flashing, no spell still running", () => {
+  const world = createWorld(3);
+  const hero = human(world, "o0", 0);
+
+  world.phase = "playing";
+  hero.kills = world.killGoal;
+  hero.dashUntil = world.now + 900;
+  hero.jumpUntil = world.now + 900;
+  hero.lastHitAt = world.now;
+  hero.abilities.R.rank = 1;
+  assert.equal(castAbility(world, hero, "R", { dir: { x: 0, y: 1 }, point: hero }), true);
+  step(world);
+  assert.equal(world.phase, "playing", "the deciding blow is seen first");
+
+  for (let frame = 0; frame < 40; frame += 1) {
+    step(world);
+  }
+
+  assert.equal(world.phase, "ended");
+  assert.deepEqual([world.grounds.length, world.strikes.length, hero.lastHitAt], [0, 0, 0]);
+  assert.ok(hero.dashUntil <= world.now && hero.jumpUntil <= world.now);
 });

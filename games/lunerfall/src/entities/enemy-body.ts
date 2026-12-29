@@ -269,7 +269,12 @@ export class EnemyBody {
         ? this.kind.attackDmg
         : this.kind.contactDmg;
 
-    return base === 0 ? 0 : Math.round(base * this.dmgOutMult);
+    return this.blow(base);
+  }
+
+  /** What a blow of this one's costs, once its affix is counted. */
+  blow(base = 1) {
+    return Math.round(base * this.dmgOutMult);
   }
 
   attackBox() {
@@ -278,7 +283,7 @@ export class EnemyBody {
 
       return {
         bottom: top + 4,
-        dmg: Math.round((this.kind.attackDmg ?? 1) * this.dmgOutMult),
+        dmg: this.blow(this.kind.attackDmg),
         kb: this.kind.attackKb ?? 120,
         left: this.x - POINT_W,
         right: this.x + POINT_W,
@@ -303,7 +308,7 @@ export class EnemyBody {
 
     return {
       bottom: this.y,
-      dmg: Math.round((this.kind.attackDmg ?? 1) * this.dmgOutMult),
+      dmg: this.blow(this.kind.attackDmg),
       kb: this.kind.attackKb ?? 120,
       left: front,
       right: front + reach,
@@ -463,7 +468,7 @@ export class EnemyBody {
   }
 
   private blowUp() {
-    this.explode(this.kind.blastDmg ?? 1);
+    this.explode(this.blow(this.kind.blastDmg));
     this.die();
     this.stateT = LIT_FUSE;
   }
@@ -1240,7 +1245,7 @@ export class EnemyBody {
       this.x = aim.x;
       this.aim = null;
       this.pendingBlast = {
-        dmg: this.kind.blastDmg ?? 1,
+        dmg: this.blow(this.kind.blastDmg),
         r: this.kind.blastR ?? 46,
         x: this.x,
         y: this.y - 8,

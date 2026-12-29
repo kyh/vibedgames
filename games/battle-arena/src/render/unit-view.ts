@@ -1,38 +1,46 @@
 import * as THREE from "three";
 import { CHAMP_BY_ID } from "../data/champions.ts";
-import { ABILITY_CLIPS, TWO_H_SPEED, clipSpeed, swingClip } from "../data/clip-timing.ts";
-import { HOP_HEIGHT, JUMP_MS } from "../data/config.ts";
+import {
+  ABILITY_CLIPS,
+  TWO_H_SPEED,
+  castBlowAt,
+  castStrikeMs,
+  clipSpeed,
+  strikeMs,
+  swingClip,
+  swingFor,
+  swingTime,
+} from "../data/clip-timing.ts";
+import type { Swing } from "../data/clip-timing.ts";
+import { JUMP_MS } from "../data/config.ts";
+import { Hop } from "./hop.ts";
 import type { DamageType } from "../data/config.ts";
 import type { Unit } from "../sim/types.ts";
-import { effectiveAttackSpeed } from "../sim/stats.ts";
+import { effectiveAttackSpeed, isDisabled, isStealthed } from "../sim/stats.ts";
+import { LIVE_SHADOWS } from "./models.ts";
 import type { ModelLibrary } from "./models.ts";
 import { AnimatedCharacter } from "./animated-character.ts";
-import { WeaponTrail } from "./weapon-trail.ts";
-import type { TrailOverride } from "./weapon-trail.ts";
+import { ringOnTop, showThrough } from "./silhouette.ts";
+import { BodyBulk } from "./body-bulk.ts";
 import { terrainHeight } from "../data/terrain.ts";
 import { CHAMP_FX } from "./fx.ts";
 import type { Fx } from "./fx.ts";
-import { applyDissolve } from "./dissolve.ts";
-import type { DissolveHandle } from "./dissolve.ts";
+import { clothOf, paintBody } from "./body-paint.ts";
+import type { BodyPaint } from "./body-paint.ts";
 import { StatusFx } from "./status-fx.ts";
 import type { PlateAnchor } from "./hud-readability.ts";
 import { LOCAL_COLOR } from "./palette.ts";
-import { AnimationEvents, animationWindow } from "./animation-events.ts";
+import { AnimationEvents } from "./animation-events.ts";
 import type { AnimationEvent } from "./animation-events.ts";
 import { cloneMats, disposeMat } from "./instance-mats.ts";
 
-const TRAIL_OVERRIDE = new Map<string, TrailOverride>([
-  ["paladin_hammer", { axis: "y", base: 0.48, opacity: 0.62, tip: 1.15 }],
-  ["sword_2handed", { axis: "y", base: 0.34, tip: 1.05 }],
-]);
-
-const TRAIL_COLOR = new Map<string, number>([
+const SWIPE_COLOR = new Map<string, number>([
   ["blackknight", 0xff_c2_4a],
   ["knight", 0x6a_9a_ff],
   ["rogue", 0xff_70_90],
 ]);
 
-const CREEP_TRAIL_COLOR = 0x9f_b8_e0;
+const CREEP_SWIPE_COLOR = 0x9f_b8_e0;
 
 const MODEL_YAW = 0;
 
@@ -64,7 +72,40 @@ const JUMP_IDLE_CLIP = "Jump_Idle";
 const JUMP_LAND_CLIP = "Jump_Land";
 const JUMP_START_MS = 340;
 const JUMP_LAND_MS = 340;
-const GOLD = new THREE.Color(0xff_d2_4a);
+
+const FLASH_WHITE = new THREE.Color(0xff_ff_ff);
+const FLASH_RED = new THREE.Color(0xff_3a_34);
+const FLASH_WHITE_MS = 55;
+const FLASH_MS = 150;
+const FLASH_GAP_MS = 380;
+
+const GATHER_COLOR = new Map([
+  ["mage", 0xff_8a_2c],
+  ["witch", 0x9a_f0_4c],
+]);
+
+const OWN_FLASH = 0.7;
+const SHADE = 0.88;
+const SHADE_EASE = 14;
+const BIG_FLASH = 0.7;
+const BODY_FLASH = 1;
+const HEX_PUFF = 0xc9_9a_f0;
+const HEX_IN_MS = 170;
+const HEX_OUT_MS = 300;
+const HEX_SWAP = 0.4;
+const CORPSE_MS = 950;
+const CORPSE_SHRINK_MS = 90;
+const DUST_LEADS_MS = 130;
+const GOLEM_CRACKS_MS = 160;
+const GOLEM_CRUMBLES_MS = 520;
+const GOLEM_TALL = 6.2;
+const GOLEM_HEAVES_S = 0.26;
+
+const popIn = (t: number) => {
+  const left = 1 - Math.min(1, Math.max(0, t));
+
+  return Math.max(0.001, 1 - 2.4 * left ** 3 + 1.4 * left ** 2);
+};
 
 const jumpPhaseAt: (remain: number, elapsed: number) => "land" | "start" | "idle" = (
   remain,
@@ -76,6 +117,16 @@ const jumpPhaseAt: (remain: number, elapsed: number) => "land" | "start" | "idle
 
   return elapsed < JUMP_START_MS ? "start" : "idle";
 };
+
+export interface ViewMoment {
+  spinning: boolean;
+  /** Set for the match winner. */
+  cheers: boolean;
+  /** The match is over: everyone drops what they were doing and faces front. */
+  over: boolean;
+  /** How far the drawn bodies trail the match clock (ms). */
+  trailsMs: number;
+}
 
 export interface ViewDef {
   id: string;
@@ -152,8 +203,67 @@ const castClip = (def: ViewDef) => {
   return attackClip(def);
 };
 
+const DASH_LANES = [
+  ["body", 0, 0.95, 0.36],
+  ["left", 0.55, 1.45, 0.1],
+  ["right", -0.55, 0.5, 0.1],
+] as const;
+
+const SMOKE_DASH = [
+  ["left", 0.4, 1.3, 0.08],
+  ["right", -0.4, 0.7, 0.08],
+] as const;
+
+const VENOM = 0x5c_e0_4c;
+
+const SWIPE_LEAD_MS = 70;
+const SLOW_BLOW_MS = 340;
+const REAR_BACK = 0.3;
+const FOLLOW_THROUGH = 0.2;
+
+const leanFor = (now: number, from: number, hit: number) => {
+  if (now < hit) {
+    return -REAR_BACK * Math.min(1, (now - from) / 90) * Math.min(1, (hit - now) / 60);
+  }
+
+  return FOLLOW_THROUGH * Math.max(0, 1 - (now - hit) / 180);
+};
+
+const HOLD_LINE_MS = 120;
+const SIM_STEP_MS = 34;
+const SLAMS = new Set(["blackknight:R", "knight:W"]);
+
+const landsAt = (u: Unit) => {
+  if (!SLAMS.has(`${u.champId}:${u.lastCastKey}`)) {
+    return u.jumpUntil;
+  }
+
+  const blow = u.lastCastAt + castStrikeMs(u.champId, u.lastCastKey);
+
+  return u.jumpUntil - JUMP_MS < blow ? Math.min(u.jumpUntil, blow) : u.jumpUntil;
+};
+
+const warnOfSlam = (u: Unit, now: number, fx: Fx | null) => {
+  if (u.champId !== "frostgolem" || !u.alive || !fx) {
+    return;
+  }
+
+  const interval = 1000 / Math.max(0.1, effectiveAttackSpeed(u));
+  const windup = strikeMs(swingClip(u.champId, u.swingCount), interval);
+  const since = now - u.lastAttackAt;
+
+  if (since >= 0 && since < windup) {
+    fx.golemWarns(u, since / windup);
+  }
+};
+
 export class UnitView {
   readonly group = new THREE.Group();
+  private heading = 0;
+  private castLands = 0;
+  private readonly hovers: boolean;
+  private swing: { age: number; at: number; clip: string; landed: boolean; swing: Swing } | null =
+    null;
   private readonly platePoint: PlateAnchor = { x: 0, y: 0, z: 0 };
   private readonly plateHeight: number;
   private readonly pose = new THREE.Group();
@@ -171,9 +281,15 @@ export class UnitView {
   private readonly actionEvents = new AnimationEvents();
   private lastHitShown = -1;
   private lastFlinchAt = -1;
+  private shaded = 0;
+  private landing = 0;
+  private flashAt = -9999;
+  private corpseGone = false;
+  private cheerT = 0;
   private jumpPhase = "";
   private oneShotUntil = 0;
   private deadAt = -1;
+  private readonly hop = new Hop();
   private lastDustAt = 0;
   private hitIdx = 0;
   private recoilX = 0;
@@ -181,21 +297,27 @@ export class UnitView {
   private readonly weapons: THREE.Object3D[] = [];
   private readonly mats: THREE.MeshStandardMaterial[] = [];
   private readonly weaponMats: THREE.MeshStandardMaterial[] = [];
-  private readonly trails: WeaponTrail[] = [];
+  private swipe: { at: number; clip: string } | null = null;
+  private deadFor = 0;
   private readonly blob: THREE.Mesh;
-  private readonly dissolve: DissolveHandle;
+  private readonly paint: BodyPaint;
+  private readonly weaponPaint: BodyPaint;
   private statusFx: StatusFx | null = null;
   private prevHop = 0;
   private squash = 0;
+  private blow: { from: number; hit: number } | null = null;
   private wasDashing = false;
-  private lastDashTrailAt = 0;
   private lastDashDustAt = 0;
-  private lastGhostAt = 0;
   private lastUltMoteAt = 0;
   private spawnClipPending = false;
   private mushroom: THREE.Object3D | null = null;
   private mushScale = 1;
   private hexShown = false;
+  private morph = 0;
+  private posed = false;
+  private wasHidden = false;
+
+  private measured: BodyBulk | null = null;
 
   private readonly scene: THREE.Scene;
   private readonly lib: ModelLibrary;
@@ -203,6 +325,13 @@ export class UnitView {
   private readonly isLocal: boolean;
   private readonly isCreep: boolean;
   private readonly identity: { champId: string; team: string };
+
+  /** The body's bulk in its present pose, in the world. */
+  bulk() {
+    this.measured ??= new BodyBulk(this.char.root);
+
+    return this.measured.lumps();
+  }
 
   constructor(
     scene: THREE.Scene,
@@ -218,6 +347,7 @@ export class UnitView {
     this.color = color;
     this.isLocal = isLocal;
     this.isCreep = isCreep;
+    this.hovers = CHAMP_BY_ID[def.id]?.abilities.JUMP.values.air !== undefined;
     this.identity = identity;
     this.def = def;
     this.baseScale = def.scale ?? 1;
@@ -229,32 +359,22 @@ export class UnitView {
     const bodyBounds = new THREE.Box3().setFromObject(this.char.root);
     this.plateHeight = Math.max(0.8, Number.isFinite(bodyBounds.max.y) ? bodyBounds.max.y : 1.4);
 
-    const tint = new THREE.Color(isLocal ? LOCAL_COLOR : color);
-    this.mats = cloneMats(this.char.root, tint);
-
-    const melee = def.attackType === "melee";
+    this.mats = cloneMats(this.char.root);
 
     if (def.weaponR !== undefined && def.weaponR !== "") {
-      this.mountHand(
-        def.weaponR,
-        "handslot.r",
-        melee,
-        TRAIL_COLOR.get(def.id) ?? CREEP_TRAIL_COLOR,
-      );
+      this.mountHand(def.weaponR, "handslot.r");
     }
 
     if (def.weaponL !== undefined && def.weaponL !== "") {
-      this.mountHand(
-        def.weaponL,
-        "handslot.l",
-        melee && Boolean(def.weaponR),
-        def.id === "rogue" ? 0xff_70_90 : CREEP_TRAIL_COLOR,
-      );
+      this.mountHand(def.weaponL, "handslot.l");
     }
 
     const ringColor = isLocal ? LOCAL_COLOR : color;
-    this.dissolve = applyDissolve(this.mats);
-    this.dissolve.setEdge(isCreep ? 0xcf_d8_e0 : ringColor);
+    this.paint = paintBody(this.mats, {
+      cloth: clothOf(this.char.root),
+      color: ringColor,
+    });
+    this.weaponPaint = paintBody(this.weaponMats);
 
     const innerR = (isLocal ? 1.15 : 0.7) * this.baseScale;
     const outerR = (isLocal ? 1.35 : 0.95) * this.baseScale;
@@ -271,13 +391,18 @@ export class UnitView {
     this.ring.position.y = 0.1;
     this.group.add(this.ring);
 
+    if (isLocal) {
+      showThrough(this.char.root);
+      ringOnTop(this.ring, this.ringMat);
+    }
+
     this.blob = new THREE.Mesh(
       new THREE.CircleGeometry(0.85, 20),
       new THREE.MeshBasicMaterial({
         color: 0x00_00_00,
         depthWrite: false,
         map: blobTex(),
-        opacity: 0.42,
+        opacity: LIVE_SHADOWS ? 0.24 : 0.42,
         transparent: true,
       }),
     );
@@ -289,21 +414,13 @@ export class UnitView {
     this.spawnClipPending = true;
   }
 
-  private mountHand(name: string, bone: string, withTrail: boolean, trailColor: number) {
+  private mountHand(name: string, bone: string) {
     const w = this.lib.instance(name);
     mountWeapon(w, name);
-    const trail = withTrail ? new WeaponTrail(w, trailColor, TRAIL_OVERRIDE.get(name)) : null;
 
     if (this.char.attach(w, bone)) {
       this.weapons.push(w);
-      this.weaponMats.push(...cloneMats(w, null));
-
-      if (trail) {
-        this.trails.push(trail);
-        this.scene.add(trail.mesh);
-      }
-    } else {
-      trail?.dispose();
+      this.weaponMats.push(...cloneMats(w));
     }
   }
 
@@ -315,35 +432,58 @@ export class UnitView {
     );
   }
 
-  update(u: Unit, now: number, dt: number, fx: Fx | null, opts: { spinning: boolean }) {
-    const { spinning } = opts;
+  update(u: Unit, now: number, dt: number, fx: Fx | null, opts: ViewMoment) {
+    const { cheers, over, spinning, trailsMs } = opts;
     const respawned = u.alive && !this.wasAlive;
     const jumped = (u.x - this.group.position.x) ** 2 + (u.y - this.group.position.z) ** 2 > 36;
 
-    const hopY =
-      u.alive && u.jumpUntil > now
-        ? Math.sin((1 - (u.jumpUntil - now) / JUMP_MS) * Math.PI) * HOP_HEIGHT
-        : 0;
+    const hopY = u.alive ? this.hop.at(landsAt(u), now - trailsMs) : this.hop.fall(now - trailsMs);
 
     const groundY = terrainHeight(u.x, u.y);
-    this.place(u, dt, respawned || jumped, hopY, groundY);
+    this.heading = (over ? Math.atan2(u.aimX, u.aimY) : this.headingOf(u, now, fx)) + MODEL_YAW;
+    this.place(u, dt, respawned || jumped || (over && !this.posed), hopY, groundY);
+    this.pose.rotation.x = this.blow ? leanFor(now, this.blow.from, this.blow.hit) : 0;
     this.wasAlive = u.alive;
 
     if (!u.alive) {
-      this.updateDead(u, now, dt, fx, groundY);
+      this.updateDead(u, now, dt, fx);
 
       return;
     }
 
     this.revive();
-    this.playSpawnClips(u, now, fx, respawned);
-    this.updateHex(u, now);
+    this.playSpawnClips(u, now, fx, respawned && !over);
+
+    if (over && !this.posed) {
+      this.dropHex();
+      this.wasHidden = false;
+    }
+
+    this.updateHex(u, now, dt, fx);
 
     this.playEventOneShots(u, now, fx);
+    this.breakCast(u, now, fx);
+
+    if (over) {
+      this.standDown();
+
+      if (!this.posed) {
+        this.char.play(locomotion(u, this.def.twoHanded ?? false), { fade: 0 });
+      }
+    }
+
+    this.posed = over;
+
+    this.driveSwing(now, dt);
     this.playHitFlinch(u, now, spinning, respawned || jumped);
-    this.playBaseClip(u, now, spinning);
+
+    if (cheers) {
+      this.cheer(dt);
+    } else {
+      this.playBaseClip(u, now, spinning);
+    }
+
     this.char.update(dt);
-    this.updateTrails(dt);
 
     this.updateSquash(u, dt, fx, hopY);
     this.updateDashFx(u, now, fx);
@@ -357,7 +497,10 @@ export class UnitView {
     }
 
     this.updateHitGlow(u, now);
+    this.updateShade(u, dt);
     this.updateStatusFx(u, now, dt, fx);
+    warnOfSlam(u, now, fx);
+    this.drawSwipe(u, now, fx);
   }
 
   private updateFootDust(u: Unit, now: number, fx: Fx) {
@@ -370,17 +513,39 @@ export class UnitView {
   }
 
   private updateHitGlow(u: Unit, now: number) {
-    const flash = Math.max(0, 1 - (now - u.lastHitAt) / 110);
+    if (u.lastHitAt === 0) {
+      this.flashAt = -FLASH_MS;
+    } else if (u.lastHitAt - this.flashAt > FLASH_GAP_MS) {
+      this.flashAt = u.lastHitAt;
+    }
+
+    const since = now - this.flashAt;
+    const color = since < FLASH_WHITE_MS ? FLASH_WHITE : FLASH_RED;
+    const fade = since < FLASH_MS ? 1 - Math.max(0, since / FLASH_MS - 0.6) * 2.5 : 0;
+    const amount = fade * (this.def.rig === "large" && this.isCreep ? BIG_FLASH : BODY_FLASH);
+    const shown = this.isLocal ? amount * OWN_FLASH : amount;
+    this.paint.flash(color, shown);
+    this.weaponPaint.flash(color, shown);
 
     for (const m of this.mats) {
-      m.emissive.setRGB(flash, flash * 0.85, flash * 0.7);
+      m.emissive.setRGB(0, 0, 0);
     }
 
-    const glint = u.pendingAttack ? 0.35 : 0;
+    const drawn = this.isGolem() ? 0.1 : 0.35;
+    this.glint(u.pendingAttack ? drawn : 0);
+  }
 
+  private glint(amount: number) {
     for (const m of this.weaponMats) {
-      m.emissive.setRGB(glint, glint, glint);
+      m.emissive.setRGB(amount, amount, amount);
     }
+  }
+
+  private updateShade(u: Unit, dt: number) {
+    const wanted = this.isLocal && isStealthed(u) ? SHADE : 0;
+    this.shaded += (wanted - this.shaded) * Math.min(1, dt * SHADE_EASE);
+    this.paint.shade(this.shaded);
+    this.weaponPaint.shade(this.shaded);
   }
 
   private updateStatusFx(u: Unit, now: number, dt: number, fx: Fx | null) {
@@ -390,6 +555,7 @@ export class UnitView {
           accent: CHAMP_FX.get(this.def.id)?.accent ?? 0x9f_d0_ff,
           bodyMats: this.mats,
           group: this.group,
+          height: this.plateHeight,
           isLocal: this.isLocal,
           weaponMats: this.weaponMats,
         },
@@ -398,6 +564,13 @@ export class UnitView {
     }
 
     this.statusFx?.update(u, dt, now);
+    const hidden = isStealthed(u);
+
+    if (this.wasHidden && !hidden) {
+      fx?.poof(u.x, 0.7, u.y, 6, { color: HEX_PUFF, size: 1.05, speed: 2.6 });
+    }
+
+    this.wasHidden = hidden;
   }
 
   private place(u: Unit, dt: number, snap: boolean, hopY: number, groundY: number) {
@@ -407,7 +580,7 @@ export class UnitView {
       this.pose.position.set(0, 0, 0);
       this.groundY = groundY;
       this.group.position.set(u.x, groundY + hopY, u.y);
-      this.yaw = Math.atan2(u.aimX, u.aimY) + MODEL_YAW;
+      this.yaw = this.heading;
       this.placed = true;
     } else {
       this.group.position.x = u.x;
@@ -422,8 +595,8 @@ export class UnitView {
     this.blob.visible = u.alive;
     this.blob.scale.setScalar(this.baseScale * Math.max(0.45, 1 - hopY * 0.28));
 
-    const targetYaw = Math.atan2(u.aimX, u.aimY) + MODEL_YAW;
-    const d = Math.atan2(Math.sin(targetYaw - this.yaw), Math.cos(targetYaw - this.yaw));
+    const turn = this.heading - this.yaw;
+    const d = Math.atan2(Math.sin(turn), Math.cos(turn));
     this.yaw += d * Math.min(1, 16 * dt);
     this.group.rotation.y = this.yaw;
     const c = Math.cos(this.yaw);
@@ -435,56 +608,95 @@ export class UnitView {
     );
   }
 
-  private updateDead(u: Unit, now: number, dt: number, fx: Fx | null, groundY: number) {
+  private dropHex() {
+    if (this.hexShown || this.morph > 0) {
+      this.setHex(false);
+      this.morph = 0;
+      this.char.root.visible = true;
+
+      if (this.mushroom) {
+        this.mushroom.visible = false;
+      }
+    }
+  }
+
+  private updateDead(u: Unit, now: number, dt: number, fx: Fx | null) {
+    this.blow = null;
+    this.pose.rotation.x = 0;
     this.recoilZ = 0;
     this.recoilX = 0;
     this.pose.position.set(0, 0, 0);
 
-    if (this.hexShown) {
-      this.setHex(false);
-    }
+    this.dropHex();
 
     if (!this.deadShown) {
-      this.char.play("Death_A", { clamp: true, fade: 0.12, loop: false });
+      this.char.play("Death_A", { fade: 0.12, loop: false });
+      this.glint(0);
       this.deadShown = true;
+      this.deadFor = 0;
+      this.swipe = null;
       this.deadAt = now;
       this.oneShotUntil = 0;
       const soul = new THREE.Color(this.def.attackDamageType === "magic" ? 0x9a_7b_ff : 0x9f_d0_ff);
       fx?.fountain(u.x, u.y, 12, soul.getHex());
     }
 
+    this.deadFor += dt * 1000;
+
+    if (this.deadFor > FLASH_MS) {
+      this.paint.flash(FLASH_WHITE, 0);
+      this.weaponPaint.flash(FLASH_WHITE, 0);
+    }
+
     this.ring.visible = false;
-    const k = Math.min(1, (now - this.deadAt) / 600);
+    const lain = now - this.deadAt;
 
-    if (this.isCreep) {
-      this.dissolve.set(k);
-      this.group.position.y = groundY - 0.4 * k;
-    } else {
-      this.dissolve.set(0.55 * k);
-      const op = 1 - k * 0.82;
-      const glow = (1 - k) * 0.25;
+    const left = this.isGolem()
+      ? Number(lain < GOLEM_CRACKS_MS + GOLEM_CRUMBLES_MS)
+      : 1 - Math.max(0, lain - CORPSE_MS) / CORPSE_SHRINK_MS;
 
-      for (const m of this.mats) {
-        m.transparent = true;
-        m.opacity = op;
-        m.emissive.setRGB(glow * 0.5, glow * 0.6, glow);
+    this.pose.scale.setScalar(Math.max(0.001, Math.min(1, left)));
+
+    if (left <= 0) {
+      this.pose.visible = false;
+    }
+
+    if (this.isGolem()) {
+      this.crumble((lain - GOLEM_CRACKS_MS) / GOLEM_CRUMBLES_MS);
+    }
+
+    const goes = this.isGolem() ? GOLEM_CRACKS_MS : CORPSE_MS - DUST_LEADS_MS;
+
+    if (lain > goes && !this.corpseGone) {
+      this.corpseGone = true;
+
+      if (this.isGolem()) {
+        fx?.golemBreaks(u.x, u.y);
+      } else {
+        const lies = this.heading + Math.PI;
+        fx?.bodyDust(u.x + Math.sin(lies) * 0.8, u.y + Math.cos(lies) * 0.8);
       }
     }
 
     this.statusFx?.update(u, dt, now);
     this.char.update(dt);
-    this.updateTrails(dt);
+  }
+
+  private crumble(t: number) {
+    const k = Math.min(1, Math.max(0, t));
+
+    if (k > 0) {
+      const shake = Math.sin(k * 70) * 0.09 * (1 - k);
+      this.pose.position.set(shake, -GOLEM_TALL * k ** 1.7, shake * 0.6);
+    }
   }
 
   private revive() {
     if (this.deadShown) {
-      this.dissolve.set(0);
-
-      for (const m of this.mats) {
-        m.opacity = 1;
-        m.transparent = false;
-        m.emissive.setRGB(0, 0, 0);
-      }
+      this.pose.position.set(0, 0, 0);
+      this.corpseGone = false;
+      this.pose.visible = true;
+      this.pose.scale.setScalar(1);
     }
 
     this.deadShown = false;
@@ -494,8 +706,9 @@ export class UnitView {
   private playSpawnClips(u: Unit, now: number, fx: Fx | null, respawned: boolean) {
     if (respawned && !this.isCreep) {
       fx?.respawnBurst(u.x, u.y, this.isLocal ? LOCAL_COLOR : this.color, this.isLocal);
-      this.char.play("Spawn_Air", { fade: 0.05, loop: false });
+      this.char.play("Spawn_Air", { fade: 0, loop: false });
       this.oneShotUntil = now + clipWindowMs(this.char.clipDuration("Spawn_Air"));
+      this.landing = this.oneShotUntil;
     }
 
     if (this.spawnClipPending) {
@@ -503,23 +716,36 @@ export class UnitView {
       const spawnClip = this.isCreep ? "Skeletons_Awaken_Floor" : "Spawn_Air";
       this.char.play(spawnClip, { fade: 0, loop: false });
       this.oneShotUntil = now + clipWindowMs(this.char.clipDuration(spawnClip));
+      this.landing = this.isCreep ? 0 : this.oneShotUntil;
       fx?.dust(u.x, u.y, 4);
+    }
+
+    if (this.landing === this.oneShotUntil && now < this.landing && Math.hypot(u.vx, u.vy) > 1) {
+      this.landing = 0;
+      this.oneShotUntil = now;
     }
   }
 
-  private updateHex(u: Unit, now: number) {
+  private updateHex(u: Unit, now: number, dt: number, fx: Fx | null) {
     const hexed = u.statuses.some((st) => st.kind === "hex");
 
     if (hexed !== this.hexShown) {
       this.setHex(hexed);
+      fx?.poof(u.x, 0.7, u.y, 7, { color: HEX_PUFF, size: 1.15, speed: 2.6 });
     }
 
-    if (this.mushroom && this.hexShown) {
+    const step = (dt * 1000) / (hexed ? HEX_IN_MS : HEX_OUT_MS);
+    this.morph = Math.min(1, Math.max(0, this.morph + (hexed ? step : -step)));
+    this.char.root.visible = this.morph < HEX_SWAP;
+
+    if (this.mushroom) {
+      const grown = popIn((this.morph - HEX_SWAP) / (1 - HEX_SWAP));
       const b = Math.sin(now * 0.009);
+      this.mushroom.visible = this.morph >= HEX_SWAP;
       this.mushroom.scale.set(
-        this.mushScale * (1 - 0.07 * b),
-        this.mushScale * (1 + 0.12 * b),
-        this.mushScale * (1 - 0.07 * b),
+        grown * this.mushScale * (1 - 0.07 * b),
+        grown * this.mushScale * (1 + 0.12 * b),
+        grown * this.mushScale * (1 - 0.07 * b),
       );
       this.mushroom.position.y = Math.max(0, b) * 0.14;
     }
@@ -536,8 +762,6 @@ export class UnitView {
   }
 
   private playCast(u: Unit, action: AnimationEvent) {
-    const ch = this.char;
-
     const clip =
       (u.lastCastKey ? ABILITY_CLIPS.get(this.def.id)?.[u.lastCastKey] : undefined) ??
       castClip(this.def);
@@ -546,14 +770,81 @@ export class UnitView {
       return;
     }
 
-    const ts = clipSpeed(clip);
-    const window = animationWindow(ch.clipDuration(clip), ts, action);
+    this.castLands = castBlowAt(u, this.hovers);
+    this.playSwing(clip, action, this.castLands - action.at, clipSpeed(clip));
+  }
 
-    if (window.remaining > 0) {
-      ch.play(clip, { fade: 0.06, loop: false, offset: window.offset, timeScale: ts });
-      this.oneShotUntil = window.until;
-      this.emitTrails(window.remaining);
+  private playSwing(clip: string, action: AnimationEvent, hitMs: number, rate: number) {
+    const swing = swingFor(clip, hitMs, rate);
+    const duration = this.char.clipDuration(clip);
+    const from = swingTime(swing, action.age);
+
+    if (duration <= 0 || from >= duration) {
+      return;
     }
+
+    const ends = (swing.takes + (duration - swing.reach) / swing.after) * 1000;
+    const quick = swing.skip > 0 ? 0.03 : 0.05;
+    const fade = this.isGolem() ? GOLEM_HEAVES_S : quick;
+    this.char.play(clip, { fade, loop: false, offset: from, timeScale: 0 });
+    this.oneShotUntil = action.at + Math.min(2500, Math.max(240, ends));
+    this.swing = { age: action.age, at: action.at, clip, landed: false, swing };
+  }
+
+  /** Drops whatever the body was doing, its status effects included, with no fade. */
+  standDown() {
+    this.swing = null;
+    this.swipe = null;
+    this.blow = null;
+    this.castLands = 0;
+    this.oneShotUntil = 0;
+    this.statusFx?.dispose();
+    this.statusFx = null;
+    this.jumpPhase = "";
+  }
+
+  private driveSwing(now: number, dt: number) {
+    if (!this.swing || this.swing.landed) {
+      return;
+    }
+
+    const { at, clip, swing } = this.swing;
+    const told = now - at;
+    const takes = swing.takes * 1000;
+    const landed = told >= takes;
+    const smooth = Math.min(takes, told + SIM_STEP_MS, Math.max(told, this.swing.age + dt * 1000));
+    this.swing.age = landed ? told : smooth;
+    this.char.seek(clip, swingTime(swing, this.swing.age));
+
+    if (landed) {
+      this.swing.landed = true;
+      this.char.setTimeScale(swing.after);
+    }
+  }
+
+  private breakCast(u: Unit, now: number, fx: Fx | null) {
+    if (now >= this.castLands || !isDisabled(u)) {
+      return;
+    }
+
+    this.castLands = 0;
+    this.lastFlinchAt = now;
+    this.oneShotUntil = now + HIT_ANIM_MS;
+    this.swing = null;
+    this.char.play("Hit_A", { fade: 0.05, loop: false });
+    fx?.castBroken(u.x, u.y);
+  }
+
+  private headingOf(u: Unit, now: number, fx: Fx | null) {
+    const at = u.lastCastAt;
+    const key = u.lastCastKey;
+    const held = key === "DASH" || key === "JUMP" || key === "" ? undefined : fx?.castHeading(u.id);
+
+    if (!held || now < at || now > castBlowAt(u, this.hovers) + HOLD_LINE_MS) {
+      return Math.atan2(u.aimX, u.aimY);
+    }
+
+    return Math.atan2(held.dx, held.dy);
   }
 
   private playAttack(u: Unit, action: AnimationEvent, fx: Fx | null) {
@@ -568,14 +859,29 @@ export class UnitView {
     const ts =
       clipDur > 0 ? Math.max(clipSpeed(clip), (clipDur * 1000) / intervalMs) : clipSpeed(clip);
 
-    const window = animationWindow(clipDur, ts, action);
+    const hitMs = strikeMs(clip, intervalMs);
 
-    if (window.remaining > 0) {
-      ch.play(clip, { fade: 0.04, loop: false, offset: window.offset, timeScale: ts });
-      this.oneShotUntil = window.until;
-      this.emitTrails(window.remaining);
+    if (action.age < clipDur * 1000) {
+      this.playSwing(clip, action, hitMs, ts);
+      this.swipe = { at: action.at + hitMs - SWIPE_LEAD_MS, clip };
       fx?.attackSound(this.def.id, u.x, u.y, this.isLocal);
+      this.coil(u, action.at, hitMs, fx);
     }
+  }
+
+  private coil(u: Unit, from: number, takes: number, fx: Fx | null) {
+    if (this.isCreep || this.def.attackType !== "melee" || takes < SLOW_BLOW_MS) {
+      this.blow = null;
+
+      if (this.def.attackDamageType === "magic") {
+        fx?.gather(u, takes, GATHER_COLOR.get(this.def.id) ?? 0x9f_d0_ff);
+      }
+
+      return;
+    }
+
+    this.blow = { from, hit: from + takes };
+    fx?.windupGlint(u, SWIPE_COLOR.get(this.def.id) ?? CREEP_SWIPE_COLOR);
   }
 
   private playHitFlinch(u: Unit, now: number, spinning: boolean, snapped: boolean) {
@@ -609,7 +915,7 @@ export class UnitView {
 
   private playBaseClip(u: Unit, now: number, spinning: boolean) {
     const ch = this.char;
-    const airborne = u.jumpUntil > now;
+    const airborne = landsAt(u) > now;
 
     if (!airborne && this.jumpPhase) {
       this.jumpPhase = "";
@@ -623,12 +929,17 @@ export class UnitView {
       this.playJumpPhase(u, now);
     } else if (spinning) {
       ch.play(SPIN_LOOP_CLIP, { fade: 0.1, loop: true, timeScale: TWO_H_SPEED });
-      this.emitTrails(150);
     } else if (now < u.dashUntil) {
       ch.play("Running_B", { fade: 0.1 });
     } else {
       ch.play(locomotion(u, this.def.twoHanded ?? false), { fade: 0.16 });
     }
+  }
+
+  private cheer(dt: number) {
+    this.char.play("Skeletons_Taunt", { fade: 0.15 });
+    this.cheerT += dt;
+    this.pose.position.set(0, Math.max(0, Math.sin(this.cheerT * 6.5)) * 0.32, 0);
   }
 
   private playJumpPhase(u: Unit, now: number) {
@@ -668,7 +979,7 @@ export class UnitView {
 
     this.prevHop = hopY;
     this.squash *= Math.max(0, 1 - 9 * dt);
-    const bs = this.baseScale;
+    const bs = this.baseScale * popIn(1 - this.morph / HEX_SWAP);
     this.char.root.scale.set(
       bs * (1 + 0.12 * this.squash),
       bs * (1 - 0.18 * this.squash),
@@ -680,25 +991,26 @@ export class UnitView {
     const dashing = now < u.dashUntil;
 
     if (dashing && fx) {
-      const primary = CHAMP_FX.get(this.def.id)?.primary ?? 0x9f_d0_ff;
+      const venom = this.def.id === "rogue" && u.lastCastKey === "Q";
+      const primary = venom ? VENOM : (CHAMP_FX.get(this.def.id)?.primary ?? 0x9f_d0_ff);
 
-      if (now - this.lastDashTrailAt > 40) {
-        this.lastDashTrailAt = now;
-        fx.castStreak(u.x, u.y, -u.dashVx, -u.dashVy, primary, 6, 2, 0.35);
-      }
+      const speed = Math.hypot(u.dashVx, u.dashVy) || 1;
+      const { x, y, z } = this.group.position;
 
-      if (now - this.lastGhostAt > 70) {
-        this.lastGhostAt = now;
-        fx.ghost(this.group.position.x, this.group.position.z, primary);
-
-        if (this.def.id === "witch") {
-          fx.crossGlint(u.x, 1, u.y, -u.dashVy, u.dashVx, 0xb9_8a_e0, 0.6);
-        }
+      for (const [lane, side, lift, width] of this.def.id === "rogue" ? SMOKE_DASH : DASH_LANES) {
+        fx.tails.follow(
+          `${u.id}:${lane}`,
+          x - (u.dashVy / speed) * side,
+          y + lift,
+          z + (u.dashVx / speed) * side,
+          { color: primary, life: 0.26, width },
+        );
       }
 
       if (now - this.lastDashDustAt > 80) {
         this.lastDashDustAt = now;
         fx.footDust(u.x, u.y, -u.dashVx, -u.dashVy);
+        fx.dashWake(venom ? "venom" : this.def.id, u.x, u.y);
       }
     }
 
@@ -720,8 +1032,8 @@ export class UnitView {
     }
 
     const pulse = 0.5 + 0.5 * Math.sin(now * 0.0075);
-    this.ringMat.color.copy(this.ringBase).lerp(GOLD, 0.55 + 0.4 * pulse);
-    this.ringMat.opacity = 0.55 + 0.2 * pulse;
+    this.ringMat.color.copy(this.ringBase).multiplyScalar(1 + 0.25 * pulse);
+    this.ringMat.opacity = 0.6 + 0.4 * pulse;
 
     if (fx && now - this.lastUltMoteAt > 500) {
       this.lastUltMoteAt = now;
@@ -743,7 +1055,8 @@ export class UnitView {
 
   plateAnchor() {
     this.platePoint.x = this.group.position.x;
-    this.platePoint.y = this.group.position.y + (this.hexShown ? 1.2 : this.plateHeight) + 0.12;
+    this.platePoint.y =
+      this.group.position.y + THREE.MathUtils.lerp(this.plateHeight, 1.2, this.morph) + 0.12;
     this.platePoint.z = this.group.position.z;
 
     return this.platePoint;
@@ -763,29 +1076,40 @@ export class UnitView {
       pivot.scale.setScalar(this.mushScale);
       this.pose.add(pivot);
       this.mushroom = pivot;
-    }
 
-    if (this.mushroom) {
-      this.mushroom.visible = on;
+      if (this.isLocal) {
+        showThrough(inst);
+      }
     }
-
-    this.char.root.visible = !on;
   }
 
-  private emitTrails(dur: number) {
-    if (this.hexShown) {
+  private drawSwipe(u: Unit, now: number, fx: Fx | null) {
+    if (this.swipe && isDisabled(u)) {
+      this.swipe = null;
+      this.blow = null;
+      this.oneShotUntil = now;
+    }
+
+    if (!this.swipe || now < this.swipe.at) {
       return;
     }
 
-    for (const t of this.trails) {
-      t.emit(dur);
+    const { at, clip } = this.swipe;
+    this.swipe = null;
+
+    if (now - at < 160 && !this.hexShown && this.def.attackType === "melee" && !this.isGolem()) {
+      const up = this.group.position.y - this.groundY;
+      fx?.swipe(u, clip, SWIPE_COLOR.get(this.def.id) ?? CREEP_SWIPE_COLOR, up);
     }
   }
 
-  private updateTrails(dt: number) {
-    for (const t of this.trails) {
-      t.update(dt);
-    }
+  private isGolem() {
+    return this.def.id === "frostgolem";
+  }
+
+  show(visible: boolean) {
+    this.group.visible = visible;
+    this.blob.visible &&= visible;
   }
 
   dispose(scene: THREE.Scene) {
@@ -793,11 +1117,6 @@ export class UnitView {
     scene.remove(this.blob);
     this.blob.geometry.dispose();
     disposeMat(this.blob.material);
-
-    for (const t of this.trails) {
-      scene.remove(t.mesh);
-      t.dispose();
-    }
 
     this.statusFx?.dispose();
     this.char.dispose();

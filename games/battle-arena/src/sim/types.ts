@@ -127,6 +127,15 @@ export type Unit = {
 
   jumpUntil: number;
 
+  /** What a bot has made up its mind to do, so it follows through. */
+  mind: {
+    fetching: boolean;
+    fleeing: boolean;
+    foeId: string;
+    /** Where a fleeing hero is ducking to, kept for a moment. */
+    nook: { x: number; y: number; until: number };
+  };
+
   respawnAt: number;
 
   kills: number;
@@ -251,8 +260,34 @@ export type FxEvent =
       amount: number;
       crit?: boolean;
     }
-  | { t: "swing"; x: number; y: number; ang: number; r: number; melee: boolean; dtype: DamageType }
-  | { t: "strike"; tag: string; x: number; y: number; dx: number; dy: number; r: number }
+  | {
+      t: "tick";
+      x: number;
+      y: number;
+      by: string;
+      to: string;
+      amount: number;
+    }
+  | {
+      t: "swing";
+      x: number;
+      y: number;
+      ang: number;
+      /** What was thrown, for the flash at the hand. */
+      kind: string;
+    }
+  | {
+      t: "strike";
+      tag: string;
+      x: number;
+      y: number;
+      dx: number;
+      dy: number;
+      r: number;
+      /** Where a leaping blow took off: it hurts everyone from here to (x, y). */
+      ox?: number;
+      oy?: number;
+    }
   | {
       t: "cast";
       x: number;
@@ -281,6 +316,16 @@ export type FxEvent =
   | { t: "levelup"; x: number; y: number }
   | { t: "explosion"; x: number; y: number; radius: number; kind: string }
   | { t: "fizzle"; x: number; y: number; kind: string }
+  | {
+      t: "coverHit";
+      x: number;
+      y: number;
+      dx: number;
+      dy: number;
+      /** The shot's kind, and what it ran into: "leaf", "stone", "earth" or "cloth". */
+      kind: string;
+      cover: string;
+    }
   | { t: "blink"; x: number; y: number; tx: number; ty: number }
   | { t: "heal"; x: number; y: number; amount: number }
   | { t: "perfectDodge"; x: number; y: number; unit: string }
@@ -291,6 +336,8 @@ export interface World {
   gameTime: number;
   phase: GamePhase;
   winner: Team | null;
+  /** The kill that decided the match, while its blow still plays out. */
+  decided: { team: Team; name: string; at: number } | null;
   killGoal: number;
   matchTime: number;
   suddenDeath: boolean;

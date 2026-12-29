@@ -5,6 +5,8 @@ description: "Animate 2D gameplay in Phaser. Use for simultaneous characters, it
 
 # Animate gameplay
 
+Use the `animation-lab` skill to inspect character clips, test movement and compare revisions in the game.
+
 Choose the readable pose for each state first. For a jump, compress before
 takeoff, lengthen on ascent, settle on contact. Use game events for takeoff
 and landing. Let pose timing follow those events.

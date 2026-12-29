@@ -30,6 +30,7 @@ pnpm --filter @repo/showdown test:seed   # headless Chromium: the same seed repl
 | `/`                    | the game (brawler select, then PLAY vs BOTS or PLAY ONLINE)  |
 | `/?online[&room=CODE]` | skip the menu and join a room (the public room when no code) |
 | `/?auto=<brawler>`     | skip the menu and start a solo brawl                         |
+| `/?viewer=1`           | every champion's animations in the Animation Lab             |
 
 ## Options
 

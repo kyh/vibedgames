@@ -1,12 +1,21 @@
 import { CHAMP_BY_ID, valAt } from "../data/champions.ts";
 import type { AbilityDef } from "../data/champions.ts";
-import { castStrikeMs } from "../data/clip-timing.ts";
+import { ARM_MS, HOVER_FIRES, castStrikeMs } from "../data/clip-timing.ts";
 import { HOP_HEIGHT } from "../data/config.ts";
 import { ITEM_BY_ID } from "../data/items.ts";
 import { angleDelta, angleOf, dist, norm } from "./math.ts";
 import { clampToArena, resolveObstacles } from "../data/map.ts";
-import { addStatus, cleanseDisables, isDisabled, isSilenced, isUntargetable } from "./stats.ts";
+import { standAt } from "./walk.ts";
+import {
+  addStatus,
+  cleanseDisables,
+  isDisabled,
+  isRooted,
+  isSilenced,
+  isUntargetable,
+} from "./stats.ts";
 import { applyKnockback, dealDamage, isEnemy, spawnProjectile } from "./combat.ts";
+import { inTouch } from "./cover.ts";
 import { abilityRegions } from "./hit-shapes.ts";
 import type { HitRegion } from "./hit-shapes.ts";
 import type { AbilityKey, GroundEffect, PendingStrike, Unit, World } from "./types.ts";
@@ -23,11 +32,6 @@ const JUMP_DIVE_MS = 200;
 
 const CAST_BUFFER_LEAD = 350;
 const CAST_BUFFER_MS = 300;
-
-const SMITE_ARM_MS = 450;
-const NOVA_ARM_MS = 400;
-const VINES_ARM_MS = 500;
-const HEXRING_ARM_MS = 500;
 
 const clampCastRange = (c: Unit, p: { x: number; y: number }, range: number) => {
   const dx = p.x - c.x;
@@ -173,18 +177,22 @@ const targetsInRegion = (
           continue;
         }
 
-        out.push(t);
+        if (inTouch(c, t)) {
+          out.push(t);
+        }
       }
 
       return out;
     }
 
     case "corridor": {
-      return corridorHits(w, c, ox, oy, dir, region.length, region.halfWidth);
+      return corridorHits(w, c, ox, oy, dir, region.length, region.halfWidth).filter((t) =>
+        inTouch(c, t),
+      );
     }
 
     case "circleSelf": {
-      return aoeEnemies(w, c.team, ox, oy, region.radius);
+      return aoeEnemies(w, c.team, ox, oy, region.radius).filter((t) => inTouch(c, t));
     }
 
     case "circleAt": {
@@ -249,7 +257,6 @@ const dispatchKnight = (
         pct: v("speed"),
         until: w.now + v("duration") * 1000,
       });
-      w.fx.push({ amount: v("shield"), t: "heal", x: c.x, y: c.y });
 
       return true;
     }
@@ -315,7 +322,7 @@ const dispatchRanger = (
         dtype: "physical",
         effect: "trap",
         enemyDps: v("damage"),
-        nextTick: w.now,
+        nextTick: w.now + castStrikeMs(c.champId, "E"),
         ownerId: c.id,
         radius: v("radius"),
         rootMs: v("root") * 1000,
@@ -335,7 +342,7 @@ const dispatchRanger = (
         dtype: "physical",
         effect: "rain",
         enemyDps: v("dps"),
-        nextTick: w.now + 300,
+        nextTick: w.now + ARM_MS.rain,
         ownerId: c.id,
         radius: v("radius"),
         slowPct: v("slow"),
@@ -376,11 +383,11 @@ const dispatchMage = (
 
     case "mage:W": {
       pushGround(w, {
-        detonateAt: w.now + NOVA_ARM_MS,
+        detonateAt: w.now + ARM_MS.nova,
         detonateDmg: v("damage"),
         detonateDtype: "magic",
         effect: "nova",
-        nextTick: w.now + NOVA_ARM_MS,
+        nextTick: w.now + ARM_MS.nova,
         ownerId: c.id,
         radius: v("radius"),
         slowMs: v("slowDur") * 1000,
@@ -388,7 +395,7 @@ const dispatchMage = (
         team: c.team,
         telegraph: true,
         tickInterval: 9999,
-        until: w.now + NOVA_ARM_MS + 200,
+        until: w.now + ARM_MS.nova + 200,
         x: point.x,
         y: point.y,
       });
@@ -401,7 +408,7 @@ const dispatchMage = (
         dtype: "magic",
         effect: "cinderfall",
         enemyDps: v("dps"),
-        nextTick: w.now + 500,
+        nextTick: w.now + ARM_MS.cinderfall,
         ownerId: c.id,
         radius: v("radius"),
         slowPct: v("slow"),
@@ -528,27 +535,46 @@ const dispatchBlackKnight = (
   const v = (f: string) => valAt(def.values[f], r);
 
   switch (def.effect) {
-    case "blackknight:Q":
-    case "blackknight:R": {
+    case "blackknight:Q": {
       scheduleStrike(w, c, key, castStrikeMs(c.champId, key), dir, point);
+
+      return true;
+    }
+
+    case "blackknight:R": {
+      const windup = castStrikeMs(c.champId, key);
+      scheduleStrike(w, c, key, windup, dir, point);
+      pushGround(w, {
+        detonateAt: w.now + windup,
+        effect: "oblivion",
+        nextTick: w.now + windup,
+        ownerId: c.id,
+        radius: v("radius"),
+        team: c.team,
+        telegraph: true,
+        tickInterval: 0,
+        until: w.now + windup,
+        x: c.x,
+        y: c.y,
+      });
 
       return true;
     }
 
     case "blackknight:W": {
       pushGround(w, {
-        detonateAt: w.now + SMITE_ARM_MS,
+        detonateAt: w.now + ARM_MS.smite,
         detonateDmg: v("damage"),
         detonateDtype: "physical",
         effect: "smite",
-        nextTick: w.now + SMITE_ARM_MS,
+        nextTick: w.now + ARM_MS.smite,
         ownerId: c.id,
         radius: v("radius"),
         stunMs: v("stun") * 1000,
         team: c.team,
         telegraph: true,
         tickInterval: 9999,
-        until: w.now + SMITE_ARM_MS + 200,
+        until: w.now + ARM_MS.smite + 200,
         x: point.x,
         y: point.y,
       });
@@ -600,7 +626,7 @@ const dispatchWitch = (
         dtype: "magic",
         effect: "brew",
         enemyDps: v("dps"),
-        nextTick: w.now + 300,
+        nextTick: w.now + ARM_MS.brew,
         ownerId: c.id,
         radius: v("radius"),
         slowPct: v("slow"),
@@ -617,18 +643,18 @@ const dispatchWitch = (
 
     case "witch:E": {
       pushGround(w, {
-        detonateAt: w.now + VINES_ARM_MS,
+        detonateAt: w.now + ARM_MS.vines,
         detonateDmg: v("damage"),
         detonateDtype: "magic",
         effect: "vines",
-        nextTick: w.now + VINES_ARM_MS,
+        nextTick: w.now + ARM_MS.vines,
         ownerId: c.id,
         radius: v("radius"),
         rootMs: v("root") * 1000,
         team: c.team,
         telegraph: true,
         tickInterval: 9999,
-        until: w.now + VINES_ARM_MS + 200,
+        until: w.now + ARM_MS.vines + 200,
         x: point.x,
         y: point.y,
       });
@@ -638,18 +664,18 @@ const dispatchWitch = (
 
     case "witch:R": {
       pushGround(w, {
-        detonateAt: w.now + HEXRING_ARM_MS,
+        detonateAt: w.now + ARM_MS.hexring,
         detonateDmg: 0,
         effect: "hexring",
         hexMs: v("duration") * 1000,
-        nextTick: w.now + HEXRING_ARM_MS,
+        nextTick: w.now + ARM_MS.hexring,
         ownerId: c.id,
         radius: v("radius"),
         slowPct: v("slow"),
         team: c.team,
         telegraph: true,
         tickInterval: 9999,
-        until: w.now + HEXRING_ARM_MS + 200,
+        until: w.now + ARM_MS.hexring + 200,
         x: point.x,
         y: point.y,
       });
@@ -704,6 +730,13 @@ const dispatchEffect = (
   }
 };
 
+const blinkSpot = (u: Unit, dir: { x: number; y: number }, range: number) => {
+  const dest = clampToArena(u.x + dir.x * range, u.y + dir.y * range, u.radius);
+  const clear = resolveObstacles(dest.x, dest.y, u.radius);
+
+  return standAt(clear.x, clear.y, u.radius);
+};
+
 const castMotion = (
   w: World,
   c: Unit,
@@ -718,8 +751,7 @@ const castMotion = (
       startDash(c, dir, v("speed"), def.castRange, w);
     } else {
       const range = v("range");
-      const dest = clampToArena(c.x + dir.x * range, c.y + dir.y * range, c.radius);
-      const safe = resolveObstacles(dest.x, dest.y, c.radius);
+      const safe = blinkSpot(c, dir, range);
       w.fx.push({ t: "blink", tx: safe.x, ty: safe.y, x: c.x, y: c.y });
       c.x = safe.x;
       c.y = safe.y;
@@ -765,7 +797,7 @@ const dispatch = (
     if (def.values.air) {
       const airMs = castMotion(w, c, def, key, dir);
       addStatus(c, { id: "jump", kind: "untargetable", until: w.now + v("iframe") * 1000 });
-      scheduleStrike(w, c, key, airMs * 0.45, dir, { x: c.x, y: c.y });
+      scheduleStrike(w, c, key, airMs * HOVER_FIRES, dir, { x: c.x, y: c.y });
 
       return true;
     }
@@ -792,6 +824,10 @@ export const castableDef = (w: World, caster: Unit, key: AbilityKey) => {
   const slot = caster.abilities[key];
 
   if (!def || slot.rank < 1 || isSilenced(caster) || w.now < slot.readyAt) {
+    return null;
+  }
+
+  if ((key === "DASH" || key === "JUMP") && isRooted(caster)) {
     return null;
   }
 
@@ -945,7 +981,7 @@ const applyJumpStrike = (w: World, c: Unit, s: PendingStrike, def: AbilityDef, r
   const v = (f: string) => valAt(def.values[f], r);
   const ap = c.abilityPower;
   const dir = { x: s.dx, y: s.dy };
-  const point = { x: s.px, y: s.py };
+  const point = { x: c.x, y: c.y };
 
   const dtype =
     def.effect.startsWith("mage") || def.effect.startsWith("witch") ? "magic" : "physical";
@@ -995,6 +1031,8 @@ const applyJumpStrike = (w: World, c: Unit, s: PendingStrike, def: AbilityDef, r
   w.fx.push({
     dx: dir.x,
     dy: dir.y,
+    ox: s.ox,
+    oy: s.oy,
     r: v("radius"),
     t: "strike",
     tag: def.effect,
@@ -1184,7 +1222,7 @@ const applyEffectStrike = (w: World, c: Unit, s: PendingStrike, def: AbilityDef,
           dirY: Math.sin(a),
           dtype: "physical",
           kind: "arrow",
-          radius: 1,
+          radius: 0,
           range: def.castRange,
           speed: 28,
         });
@@ -1343,9 +1381,15 @@ const tickZone = (w: World, g: GroundEffect) => {
 
   if (g.enemyDps !== undefined && g.enemyDps !== 0) {
     for (const t of aoeEnemies(w, g.team, g.x, g.y, g.radius)) {
+      if (g.effect === "whirlwind" && (!owner || !inTouch(owner, t))) {
+        continue;
+      }
+
+      const before = t.hp;
       dealDamage(w, owner, t, g.enemyDps * (g.tickInterval / 1000), g.dtype ?? "physical", {
         silentFx: true,
       });
+      w.fx.push({ amount: before - t.hp, by: g.ownerId, t: "tick", to: t.id, x: t.x, y: t.y });
 
       if (g.slowPct !== undefined && g.slowPct !== 0 && t.alive) {
         addStatus(t, { id: g.effect, kind: "slow", pct: g.slowPct, until: w.now + 600 });
@@ -1368,17 +1412,27 @@ const tickZone = (w: World, g: GroundEffect) => {
   }
 };
 
+const WORN = new Set(["oblivion", "whirlwind"]);
+
+const wear = (w: World, g: GroundEffect) => {
+  const owner = w.units.get(g.ownerId);
+
+  if (!owner || !owner.alive) {
+    return false;
+  }
+
+  g.x = owner.x;
+  g.y = owner.y;
+
+  return g.effect !== "oblivion" || (w.now < g.until && !isDisabled(owner));
+};
+
 const tickGround = (w: World) => {
   const keep: GroundEffect[] = [];
 
   for (const g of w.grounds) {
-    if (g.effect === "whirlwind") {
-      const owner = w.units.get(g.ownerId);
-
-      if (owner && owner.alive) {
-        g.x = owner.x;
-        g.y = owner.y;
-      }
+    if (WORN.has(g.effect) && !wear(w, g)) {
+      continue;
     }
 
     if (g.detonateAt !== undefined && w.now >= g.detonateAt) {
@@ -1387,7 +1441,7 @@ const tickGround = (w: World) => {
     }
 
     if (g.effect === "trap") {
-      if (springTrap(w, g)) {
+      if (w.now >= g.nextTick && springTrap(w, g)) {
         continue;
       }
 
@@ -1499,8 +1553,7 @@ export const activateItem = (
     case "blink": {
       const dir = norm(u.aimX, u.aimY);
       const range = a.range ?? 9;
-      const dest = clampToArena(u.x + dir.x * range, u.y + dir.y * range, u.radius);
-      const safe = resolveObstacles(dest.x, dest.y, u.radius);
+      const safe = blinkSpot(u, dir, range);
       w.fx.push({ t: "blink", tx: safe.x, ty: safe.y, x: u.x, y: u.y });
       u.x = safe.x;
       u.y = safe.y;

@@ -1,10 +1,13 @@
+import { surfaceHeight } from "../data/terrain.ts";
+import { DISPLAY_FONT } from "./ui-theme.ts";
+import type { ScreenBox } from "./hud-readability.ts";
 import type { View } from "./view.ts";
 
 const COMBO_WINDOW = 1500;
 const COMBO_MAX = 14;
 const POOL = 64;
 
-export type NumberStyle = "crit" | "mine" | "incoming" | "bystander" | "heal" | "gold" | "banner";
+export type NumberStyle = "crit" | "mine" | "incoming" | "heal" | "gold" | "banner";
 
 interface Num {
   el: HTMLDivElement;
@@ -12,134 +15,158 @@ interface Num {
   x: number;
   y: number;
   z: number;
-  vx: number;
   vy: number;
-  vz: number;
-  grav: number;
   life: number;
   maxLife: number;
   size: number;
   spin: number;
   style: NumberStyle;
+  key: string;
+  total: number;
+  mergeUntil: number;
+  born: number;
+  column: number;
+  sat: number;
+  slide: number;
+  lift: number;
 }
 
-const COMBO_RAMP = ["#fff6e2", "#ffe89a", "#ffc247", "#ff8a2b", "#ff5236"];
-
-const comboColor = (step: number) => {
-  const i = Math.min(COMBO_RAMP.length - 1, Math.floor((step / COMBO_MAX) * COMBO_RAMP.length));
-
-  return COMBO_RAMP[i] ?? "#fff6e2";
-};
+interface Tile {
+  half: number;
+  high: number;
+  x: number;
+  y: number;
+}
 
 const scaleCurve = (t: number) => {
-  if (t < 0.12) {
-    const k = t / 0.12;
-    const e = 1 - (1 - k) ** 3;
-
-    return e * 1.34;
+  if (t < 0.1) {
+    return 0.7 + 0.8 * Math.sin((t / 0.1) * (Math.PI / 2));
   }
 
-  if (t < 0.26) {
-    const k = (t - 0.12) / 0.14;
+  if (t < 0.3) {
+    const k = (t - 0.1) / 0.2;
 
-    return 1.34 - 0.34 * (1 - (1 - k) ** 2);
+    return 1.5 - 0.5 * k * (2 - k);
   }
 
-  if (t > 0.82) {
-    return 1 - 0.35 * ((t - 0.82) / 0.18);
-  }
-
-  return 1;
+  return t > 0.75 ? 1 - ((t - 0.75) / 0.25) ** 2 : 1;
 };
 
-const lookFor = (style: NumberStyle, grow: number, beat: number) => {
-  let size: number;
-  let color: string;
-  let stroke: string;
-  let glow = "";
+const LOOKS = {
+  banner: { fill: "#14a883", rim: "#ffffff", size: 38 },
+  crit: { fill: "#ffd21f", rim: "#b0102c", size: 50 },
+  gold: { fill: "#ffc21f", rim: "#7a3f04", size: 30 },
+  heal: { fill: "#41b82a", rim: "#ffffff", size: 28 },
+  incoming: { fill: "#ffffff", rim: "#b0102c", size: 30 },
+  mine: { fill: "#e3183c", rim: "#ffffff", size: 32 },
+} satisfies Record<NumberStyle, { fill: string; rim: string; size: number }>;
 
-  switch (style) {
-    case "crit": {
-      size = 52 * grow;
-      color = "#ffd76a";
-      stroke = "#5c1400";
-      glow = "0 0 18px rgba(255,120,40,.85),";
-      break;
-    }
+const SIDE = {
+  banner: 0,
+  crit: 0.6,
+  gold: -1.4,
+  heal: -1.4,
+  incoming: -1.4,
+  mine: 0.6,
+} satisfies Record<NumberStyle, number>;
 
-    case "mine": {
-      size = 34 * grow;
-      color = comboColor(beat);
-      stroke = "#3a1f00";
-      break;
-    }
-
-    case "heal": {
-      size = 30;
-      color = "#7dffa4";
-      stroke = "#06351a";
-      break;
-    }
-
-    case "gold": {
-      size = 30;
-      color = "#ffd24a";
-      stroke = "#4a2f00";
-      glow = "0 0 14px rgba(255,200,60,.7),";
-      break;
-    }
-
-    case "banner": {
-      size = 40;
-      color = "#66ffe0";
-      stroke = "#00332c";
-      glow = "0 0 20px rgba(90,255,225,.8),";
-      break;
-    }
-
-    case "incoming": {
-      size = 30;
-      color = "#ff5f52";
-      stroke = "#3d0000";
-      glow = "0 0 14px rgba(255,60,40,.7),";
-      break;
-    }
-
-    case "bystander": {
-      size = 20;
-      color = "#e6ddc8";
-      stroke = "#1c1710";
-      break;
-    }
-
-    default: {
-      const unhandled: never = style;
-      throw new Error("unhandled number style", { cause: unhandled });
-    }
-  }
-
-  return { color, glow, size, stroke };
+const SIGN: Record<NumberStyle, string> = {
+  banner: "",
+  crit: "",
+  gold: "+",
+  heal: "+",
+  incoming: "−",
+  mine: "",
 };
 
-const burstFor = (style: NumberStyle) => {
-  if (style === "crit") {
-    return 1.35;
+const MERGE_MS = 420;
+const SIDE_PX = 62;
+const GLYPH_WIDE = 0.62;
+const LIFT_EASE = 8;
+const LIFT_AWAY = 40;
+const BREATHING = 8;
+const DOWN_COSTS = 1.6;
+const SIDE_COSTS = 1.15;
+const STAY = 70;
+const MOVE_AGAIN_S = 0.3;
+const FASTEST = 2200;
+const OFF_SCREEN = 5000;
+const FULL_HEIGHT = 1080;
+const SMALLEST = 0.62;
+const TALL_PHONE = 1.4;
+
+const clearOf = (taken: readonly Tile[], tile: Tile, way: 1 | -1) => {
+  let { y } = tile;
+
+  for (const o of taken.toSorted((p, q) => way * (q.y - p.y))) {
+    const wide = Math.abs(o.x - tile.x) < o.half + tile.half;
+    const high = (o.high + tile.high) / 2;
+
+    if (wide && Math.abs(o.y - y) < high) {
+      y = o.y - way * high;
+    }
   }
 
-  if (style === "bystander") {
-    return 0.55;
-  }
-
-  return 1;
+  return tile.y - y;
 };
+
+const COLUMNS = [0, 1, -1, 2, -2] as const;
+
+const outside = (tile: Tile, y: number) =>
+  y - tile.high / 2 < 0 ||
+  y + tile.high / 2 > window.innerHeight ||
+  tile.x - tile.half < 0 ||
+  tile.x + tile.half > window.innerWidth;
+
+const seat = (taken: readonly Tile[], tile: Tile, column: number) => {
+  const slide = column * (tile.half * 2 + BREATHING);
+  const moved = { ...tile, x: tile.x + slide };
+  const up = clearOf(taken, moved, 1);
+  const down = clearOf(taken, moved, -1);
+
+  const [least = { cost: Infinity, lift: 0 }] = [
+    { cost: up + (outside(moved, moved.y - up) ? OFF_SCREEN : 0), lift: up },
+    { cost: -down * DOWN_COSTS + (outside(moved, moved.y - down) ? OFF_SCREEN : 0), lift: down },
+  ].toSorted((a, b) => a.cost - b.cost);
+
+  return { column, cost: least.cost + Math.abs(slide) * SIDE_COSTS, lift: least.lift, slide };
+};
+
+const seatFor = (taken: readonly Tile[], tile: Tile, column: number | null, fixed: boolean) => {
+  const held = column === null ? null : seat(taken, tile, column);
+
+  if (held !== null && (fixed || held.cost < STAY)) {
+    return held;
+  }
+
+  const seats = COLUMNS.map((c) => seat(taken, tile, c)).toSorted((a, b) => a.cost - b.cost);
+  const [best = seat(taken, tile, 0)] = seats;
+
+  return held !== null && held.cost < best.cost + STAY ? held : best;
+};
+
+const toward = (from: number, to: number, ease: number, dt: number) => {
+  const most = FASTEST * dt;
+
+  return from + Math.min(most, Math.max(-most, (to - from) * Math.min(1, dt * ease)));
+};
+
+const sizeOnScreen = () =>
+  Math.min(
+    1,
+    Math.max(SMALLEST, Math.min(window.innerHeight, window.innerWidth * TALL_PHONE) / FULL_HEIGHT),
+  );
+
+const tileOf = (box: ScreenBox) => ({
+  half: (box.right - box.left) / 2,
+  high: box.bottom - box.top,
+  x: (box.left + box.right) / 2,
+  y: (box.top + box.bottom) / 2,
+});
 
 const lifeFor = (style: NumberStyle) => {
   if (style === "crit") {
     return 1.15;
-  }
-
-  if (style === "bystander") {
-    return 0.7;
   }
 
   if (style === "banner") {
@@ -162,8 +189,12 @@ export class DamageNumbers {
   private readonly pool: Num[] = [];
   private combo = 0;
   private comboLastAt = 0;
+  private births = 0;
 
   private readonly view: View;
+
+  /** What the interface already draws over the fight, in pixels. */
+  avoid: readonly ScreenBox[] = [];
 
   constructor(view: View) {
     this.view = view;
@@ -176,22 +207,26 @@ export class DamageNumbers {
       const el = document.createElement("div");
       el.style.cssText =
         "position:absolute;left:0;top:0;will-change:transform,opacity;" +
-        "font-family:Impact,'Arial Black',ui-monospace,monospace;font-weight:900;" +
-        "letter-spacing:-0.02em;font-variant-numeric:tabular-nums;" +
+        `font-family:${DISPLAY_FONT};line-height:1;white-space:nowrap;` +
         "transform-origin:50% 50%;visibility:hidden;";
       this.layer.append(el);
       this.pool.push({
+        born: 0,
         el,
-        grav: 11,
+        key: "",
+        column: 0,
+        sat: 0,
+        lift: Number.NaN,
         life: 0,
         live: false,
         maxLife: 1,
+        mergeUntil: 0,
         size: 20,
+        slide: 0,
         spin: 0,
         style: "mine",
-        vx: 0,
+        total: 0,
         vy: 0,
-        vz: 0,
         x: 0,
         y: 0,
         z: 0,
@@ -213,57 +248,84 @@ export class DamageNumbers {
     return now - this.comboLastAt > COMBO_WINDOW ? 0 : this.combo;
   }
 
-  /** Spawn a number at sim (x, y). `dx`/`dy` is the hit direction — the number
-   *  arcs AWAY along it, so a flurry fans out instead of stacking into a blob. */
-  spawn(text: string, x: number, y: number, style: NumberStyle, now: number, dx = 0, dy = 0) {
-    const n = this.pool.find((p) => !p.live);
+  /** Show an amount on `target`. A flurry adds up in one number that pops again
+   *  with each hit, so numbers never pile up on a hero's head. */
+  add(amount: number, x: number, y: number, style: NumberStyle, now: number, target: string) {
+    const sign = SIGN[style];
+    const key = `${SIDE[style]}:${sign}:${target}`;
+    const open = this.pool.find((n) => n.live && n.key === key && now < n.mergeUntil);
 
-    if (!n) {
+    if (open) {
+      open.total += amount;
+      open.life = Math.min(open.life, open.maxLife * 0.04);
+      open.mergeUntil = Math.max(open.mergeUntil, now + MERGE_MS / 2);
+
+      if (style === "crit") {
+        this.dress(open, style, now);
+      }
+
+      open.el.textContent = `${sign}${Math.round(open.total)}`;
+
       return;
     }
 
-    const beat = style === "mine" || style === "crit" ? this.beat(now) : 0;
-    const grow = 1 + Math.min(beat, COMBO_MAX) * 0.035;
+    const n = this.spawn(`${sign}${Math.round(amount)}`, x, y, style, now, key);
 
-    const { size, color, stroke, glow } = lookFor(style, grow, beat);
-
-    const burst = burstFor(style);
-    const banner = style === "banner";
-    const spreadAng = Math.random() * Math.PI * 2;
-    const spreadX = banner ? 0 : Math.cos(spreadAng) * 0.9;
-    const spreadZ = banner ? 0 : Math.sin(spreadAng) * 0.9;
-    n.x = x + (banner ? 0 : (Math.random() - 0.5) * 0.35);
-    n.z = y + (banner ? 0 : (Math.random() - 0.5) * 0.35);
-    n.y = 1.5 + (banner ? 0.4 : Math.random() * 0.35);
-    n.vx = (dx * 1.5 + spreadX) * burst;
-    n.vz = (dy * 1.5 + spreadZ) * burst;
-    n.vy = banner ? 1.1 : (4.6 + Math.random() * 0.9) * burst;
-    n.grav = banner ? 0.6 : 11;
-    n.life = 0;
-    n.maxLife = lifeFor(style);
-    n.size = size;
-    n.spin = spinFor(style);
-    n.style = style;
-    n.live = true;
-
-    n.el.textContent = text;
-    n.el.style.color = color;
-    n.el.style.fontSize = `${Math.round(size)}px`;
-    n.el.style.webkitTextStroke = `${style === "bystander" ? 2 : 3}px ${stroke}`;
-    n.el.style.paintOrder = "stroke fill";
-    n.el.style.textShadow = `${glow}0 3px 0 ${stroke},0 6px 10px rgba(0,0,0,.55)`;
-    n.el.style.opacity = "1";
-    n.el.style.visibility = "visible";
+    if (n) {
+      n.total = amount;
+      n.mergeUntil = now + MERGE_MS;
+    }
   }
 
-  /** Advance the arcs and reproject. `dt` is REAL seconds — numbers keep reading
-   *  during hit-stop (a frozen number mid-air is what you're meant to be reading). */
-  update(dt: number) {
-    for (const n of this.pool) {
-      if (!n.live) {
-        continue;
-      }
+  /** Raise a word or an amount beside whoever stands at sim (x, y): blows you
+   *  land on the right, wounds and gains on the left, words above. */
+  spawn(text: string, x: number, y: number, style: NumberStyle, now: number, key = "") {
+    const n = this.pool.find((p) => !p.live);
 
+    if (!n) {
+      return null;
+    }
+
+    const side = SIDE[style];
+    this.births += 1;
+    n.born = this.births;
+    n.lift = Number.NaN;
+    n.x = x;
+    n.z = y;
+    n.y = surfaceHeight(x, y) + (side === 0 ? 3.2 : 1.9);
+    n.vy = 1.5;
+    n.life = 0;
+    n.maxLife = lifeFor(style);
+    n.spin = spinFor(style);
+    n.key = key;
+    n.live = true;
+    n.el.textContent = text;
+    this.dress(n, style, now);
+    n.el.style.visibility = "visible";
+
+    return n;
+  }
+
+  private dress(n: Num, style: NumberStyle, now: number) {
+    const beat = style === "mine" || style === "crit" ? this.beat(now) : 0;
+    const { fill, rim, size: base } = LOOKS[style];
+    const size = base * (1 + Math.min(beat, COMBO_MAX) * 0.02) * sizeOnScreen();
+    n.style = style;
+    n.size = size;
+    n.el.style.color = fill;
+    n.el.style.fontSize = `${Math.round(size)}px`;
+    n.el.style.webkitTextStroke = `${(size * 0.2).toFixed(1)}px ${rim}`;
+    n.el.style.paintOrder = "stroke fill";
+    n.el.style.filter = "drop-shadow(0 2px 0 rgba(60,20,16,.55))";
+  }
+
+  /** Advance the arcs and reproject. `dt` holds still during hit-stop; `real` does
+   *  not, so a number still gets out from under a name while the blow is frozen. */
+  update(dt: number, real = dt) {
+    const taken = this.avoid.map(tileOf);
+    const live = this.pool.filter((n) => n.live).toSorted((a, b) => a.born - b.born);
+
+    for (const n of live) {
       n.life += dt;
 
       if (n.life >= n.maxLife) {
@@ -272,12 +334,8 @@ export class DamageNumbers {
         continue;
       }
 
-      n.x += n.vx * dt;
       n.y += n.vy * dt;
-      n.z += n.vz * dt;
-      n.vy -= n.grav * dt;
-      n.vx *= 1 - Math.min(1, 2.2 * dt);
-      n.vz *= 1 - Math.min(1, 2.2 * dt);
+      n.vy *= Math.max(0, 1 - 2.4 * dt);
 
       const s = this.view.worldToScreen(n.x, n.z, n.y);
 
@@ -289,11 +347,45 @@ export class DamageNumbers {
       const t = n.life / n.maxLife;
       const scale = scaleCurve(t);
       const rot = n.spin * t;
+
+      const tile = {
+        half: ((n.el.textContent.length + 0.4) * n.size * GLYPH_WIDE * Math.max(1, scale)) / 2,
+        high: n.size * 1.05 * Math.max(1, scale) + BREATHING,
+        x: s.x + SIDE[n.style] * SIDE_PX * sizeOnScreen(),
+        y: s.y,
+      };
+
+      const fresh = Number.isNaN(n.lift);
+
+      const { column, lift, slide } = seatFor(
+        taken,
+        tile,
+        fresh ? null : n.column,
+        n.sat < MOVE_AGAIN_S,
+      );
+
+      if (fresh) {
+        n.lift = lift;
+        n.slide = slide;
+      } else {
+        const settling = column === n.column && Math.abs(lift) < Math.abs(n.lift);
+        n.lift = toward(n.lift, lift, settling ? LIFT_EASE : LIFT_AWAY, real);
+        n.slide = toward(n.slide, slide, LIFT_AWAY, real);
+
+        if (settling) {
+          const at = { ...tile, x: tile.x + n.slide, y: s.y - n.lift };
+          const short = clearOf(taken, at, n.lift < 0 ? -1 : 1);
+          n.lift = toward(n.lift, n.lift + short, LIFT_AWAY, real);
+        }
+      }
+
+      n.sat = column === n.column && !fresh ? n.sat + real : 0;
+      n.column = column;
+      taken.push({ ...tile, x: tile.x + n.slide, y: s.y - n.lift });
       n.el.style.visibility = "visible";
       n.el.style.transform =
-        `translate3d(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px,0)` +
+        `translate3d(${(tile.x + n.slide).toFixed(1)}px,${(s.y - n.lift).toFixed(1)}px,0)` +
         ` translate(-50%,-50%) rotate(${rot.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
-      n.el.style.opacity = t > 0.72 ? ((1 - t) / 0.28).toFixed(2) : "1";
     }
   }
 

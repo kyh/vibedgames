@@ -47,6 +47,16 @@ export interface BillingConfig {
   stripeApiBaseUrl?: string;
 }
 
+/**
+ * Server-held config behind `report.issue`. `token` is a GitHub token that may
+ * write issues on the Vibedgames repository and nothing else; unset, reports
+ * answer 412. The base URL override points at a local stand-in.
+ */
+export interface IssueTrackerConfig {
+  token?: string;
+  apiBaseUrl?: string;
+}
+
 /** What the asset recipe procedures need of the media Worker: its fetch. */
 export interface MediaJobs {
   fetch: (request: Request) => Promise<Response>;
@@ -69,6 +79,7 @@ export interface CreateORPCContextOptions {
   media?: MediaProviderConfig;
   decision?: DecisionProviderConfig;
   billing?: BillingConfig;
+  issueTracker?: IssueTrackerConfig;
   /** The media Worker's service binding that runs hosted recipe jobs; unset where there is none (Previews). */
   mediaJobs?: MediaJobs;
   /** Whether this deployment delivers email, so an unconfirmed address can be asked to confirm with a code. */
@@ -90,6 +101,7 @@ export const createORPCContext = async (opts: CreateORPCContextOptions) => {
     db: opts.db,
     decision: opts.decision,
     headers: opts.headers,
+    issueTracker: opts.issueTracker,
     media: opts.media,
     mediaJobs: opts.mediaJobs,
     oauthScopes,

@@ -51,6 +51,7 @@ vg blender render --model_url model.glb --frames 60 --out spin.mp4
 vg asset <tool>       # sprite, sheet, model and audio tools (`vg asset --help`)
 vg job status <job_id>  # follow a hosted asset, playtest or check job
 vg check <tool>       # headless checks: canvas, net, scripted-playtest
+vg animation <command> # check and capture clips in a game's open Animation Lab viewer
 vg playtest <args…>   # drive a real browser; `vg playtest run` has a model play
 vg distribute <target>  # package for a portal, iOS or Android
 ```
@@ -88,11 +89,12 @@ vg distribute <target>  # package for a portal, iOS or Android
 | `vg playtest run`                                       | `playtest_run`                           | `playtest.run`                                               |
 | `vg check canvas\|scripted-playtest`                    | `check`                                  | `playtest.check`                                             |
 | `vg credits`                                            | `credits` (balance only)                 | `credits.me`                                                 |
+| `vg report issue`                                       | `report_issue`                           | `report.issue`                                               |
 | `vg skills [name] [--file <path>]`                      | `skills`                                 | (`/.well-known/agent-skills`)                                |
 | `vg whoami`                                             | `whoami`                                 | `auth.me`                                                    |
 
 Local-only commands (`new`, `init`, `update`, `config`, `login`, `logout`,
-`distribute`, `completions`, `vg asset tilemap-editor`, the interactive `vg playtest`
+`distribute`, `completions`, `vg animation`, `vg asset tilemap-editor`, the interactive `vg playtest`
 primitives and `vg check net`) have no tool. Neither do `vg credits buy` and `redeem` (app
 directories ban selling credit), nor `vg generate run` (any model by endpoint id), the
 model search behind it and `vg asset rebuild-object`'s pipeline steps: MCP directories refuse a

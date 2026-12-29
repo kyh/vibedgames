@@ -1,28 +1,32 @@
 import * as THREE from "three";
+import { openWays, showWays, WAYS_GLSL, waysFrom } from "./blade-way.ts";
+import { ARM_MS, castStrikeMs } from "../data/clip-timing.ts";
 import type { Team } from "../data/config.ts";
-import { terrainHeight } from "../data/terrain.ts";
 import type { GroundEffect } from "../sim/types.ts";
 import { NOISE_GLSL } from "./fx-noise.ts";
-import { fxClock } from "./fx-shaders.ts";
+import { coat, groundCoat } from "./ground-drape.ts";
 
 /** Detonate-telegraph durations by effect (ms). Anything else falls back to 1200. */
 export const TELEGRAPH_MS = new Map<string, number>([
   ["meteor", 1200],
-  ["smite", 450],
-  ["nova", 400],
-  ["vines", 500],
-  ["hexring", 500],
+  ["smite", ARM_MS.smite],
+  ["nova", ARM_MS.nova],
+  ["vines", ARM_MS.vines],
+  ["hexring", ARM_MS.hexring],
+  ["oblivion", castStrikeMs("blackknight", "R")],
 ]);
 
 const GROUND_COLORS = new Map<string, number>(
   Object.entries({
     brew: 0x7f_e0_8a,
+    cinderfall: 0xff_62_1c,
     hexring: 0xb9_8a_e0,
     meteor: 0xff_44_22,
     nova: 0x7f_d4_ff,
+    oblivion: 0xff_c8_3a,
     rain: 0xff_e0_8a,
     smite: 0xff_d7_6a,
-    trap: 0x9a_ff_c0,
+    trap: 0xff_b8_4a,
     vines: 0x6a_b0_4a,
     whirlwind: 0xff_ff_ff,
   } satisfies Record<string, number>),
@@ -31,14 +35,21 @@ const GROUND_COLORS = new Map<string, number>(
 /** Interior color for a ground-effect tag (shared with any zone-ambient fx). */
 export const groundFxColor = (effect: string) => GROUND_COLORS.get(effect) ?? 0xff_aa_44;
 
+const BURNING = new Set(["cinderfall"]);
 const HOSTILE_RIM = 0xff_40_30;
-const MAX_DECALS = 8;
+const MAX_DECALS = 28;
+const LEAVE_MS = 170;
 
 const VERT = `
 varying vec2 vUv;
+varying vec3 vAt;
 void main() {
   vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vAt = (modelMatrix * vec4(position, 1.0)).xyz;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  vec4 lifted = projectionMatrix * (mv + vec4(0.0, 0.0, 0.3, 0.0));
+  gl_Position.z = lifted.z / lifted.w * gl_Position.w;
 }`;
 
 const FRAG = `
@@ -47,34 +58,40 @@ uniform vec3 uRim;
 uniform float uFill;
 uniform float uPulse;
 uniform float uAlpha;
-uniform float uTime;
 uniform float uSeed;
 uniform float uStain;
+uniform float uShow;
 varying vec2 vUv;
+varying vec3 vAt;
 ${NOISE_GLSL}
+${WAYS_GLSL}
 void main() {
   vec2 p = vUv * 2.0 - 1.0;
   float d = length(p);
-  if (d > 1.0) discard;
+  if (d > 1.0 || d > wayAlong(p)) discard;
 
-  vec3 np = vec3(p * 2.6, uSeed);
-  float grain = fbm2(np);                       // -1..1, the boundary chew
-  float mottle = 0.72 + 0.28 * fbm2(np * 2.3 + vec3(0.0, 0.0, uTime * 0.08));
+  // Paint lies on the ground, never up the face of a cliff.
+  vec3 lie = normalize(cross(dFdx(vAt), dFdy(vAt)));
+  if (abs(lie.y) < 0.6) discard;
 
-  float rim = (smoothstep(0.90, 0.955, d) - smoothstep(0.97, 1.0, d)) * uPulse;
+  float aa = fwidth(d) * 1.2;
 
-  // The fill edge is a FRONT, not a step: it advances with a chewed, feathered
-  // leading edge, which is what makes a detonation fuse read as something
-  // spreading across the floor rather than a disc being scaled up.
-  float edge = d + grain * 0.07 * mix(0.35, 1.0, uStain);
-  float interior = (1.0 - smoothstep(uFill - 0.08, uFill + 0.015, edge)) * uAlpha;
-  interior *= mix(1.0, mottle, uStain);
+  // Zone marks: a hard painted band on the true radius, a white line inside it.
+  float rim = smoothstep(0.925 - aa, 0.925, d) * (1.0 - smoothstep(1.0 - aa, 1.0, d)) * uPulse;
+  float line = smoothstep(0.895 - aa, 0.895, d) * (1.0 - smoothstep(0.925 - aa, 0.925, d)) * uPulse * 0.9;
 
-  float base = (1.0 - d) * 0.10 * max(uPulse, uAlpha);
-  float a = rim + interior + base;
+  // Stains keep a chewed edge; a fuse is a clean disc filling up.
+  float edge = d + snoise(vec3(p * 1.5, uSeed)) * 0.14 * uStain;
+  float interior = (1.0 - smoothstep(uFill - aa, uFill, edge)) * uAlpha * (1.0 - rim) * (1.0 - line);
+  // The colour gathers towards the front of the fill and thins behind it.
+  float front = clamp(d / max(uFill, 0.05), 0.0, 1.0);
+  interior *= mix(mix(0.5, 1.7, front * front * front), 1.0, uStain);
+
+  float base = 0.09 * uPulse * (1.0 - uStain) * (1.0 - rim) * (1.0 - line);
+  float a = rim + line + interior + base;
   if (a <= 0.004) discard;
-  vec3 col = (uRim * rim + uColor * (interior + base)) / a;
-  gl_FragColor = vec4(col, min(a, 1.0));
+  vec3 col = (uRim * rim + vec3(1.0, 0.98, 0.9) * line + uColor * (interior + base)) / a;
+  gl_FragColor = vec4(col, min(a, 1.0) * uShow);
 }`;
 
 type DecalUniforms = {
@@ -83,13 +100,18 @@ type DecalUniforms = {
   uFill: THREE.IUniform<number>;
   uPulse: THREE.IUniform<number>;
   uAlpha: THREE.IUniform<number>;
-  uTime: THREE.IUniform<number>;
   uSeed: THREE.IUniform<number>;
+  uShow: THREE.IUniform<number>;
   uStain: THREE.IUniform<number>;
+  uWays: THREE.IUniform<number[]>;
 };
 
 interface Decal {
   mesh: THREE.Mesh;
+  x: number;
+  y: number;
+  radius: number;
+  leftAt: number;
   uni: DecalUniforms;
   zoneId: string | null;
   residueBorn: number;
@@ -97,10 +119,22 @@ interface Decal {
   seenFrame: number;
 }
 
-const placeDecal = (d: Decal, x: number, y: number, radius: number) => {
-  d.mesh.position.set(x, terrainHeight(x, y) + 0.12, y);
-  d.mesh.scale.setScalar(Math.max(0.01, radius));
+const STRUCK = new Set(["oblivion", "whirlwind"]);
+
+const placeDecal = (d: Decal, x: number, y: number, radius: number, struck = false) => {
   d.mesh.visible = true;
+  d.leftAt = 0;
+  d.uni.uShow.value = 1;
+
+  if (d.x === x && d.y === y && d.radius === radius) {
+    return;
+  }
+
+  d.x = x;
+  d.y = y;
+  d.radius = radius;
+  coat(d.mesh, x, y, radius);
+  showWays(d.uni.uWays.value, radius, struck ? waysFrom(x, y, radius) : null);
 };
 
 const styleZone = (d: Decal, g: GroundEffect, localTeam: Team, now: number) => {
@@ -112,10 +146,14 @@ const styleZone = (d: Decal, g: GroundEffect, localTeam: Team, now: number) => {
   if (hostile) {
     d.uni.uRim.value.setHex(HOSTILE_RIM);
   } else {
-    d.uni.uRim.value.setHex(color).multiplyScalar(0.45);
+    d.uni.uRim.value.setHex(color).multiplyScalar(0.8);
   }
 
-  if (g.detonateAt !== undefined) {
+  if (g.effect === "whirlwind") {
+    d.uni.uFill.value = 0;
+    d.uni.uAlpha.value = 0;
+    d.uni.uPulse.value = hostile ? 0.8 : 0;
+  } else if (g.detonateAt !== undefined) {
     const total = TELEGRAPH_MS.get(g.effect) ?? 1200;
     const remaining = g.detonateAt - now;
     d.uni.uFill.value = Math.min(1, Math.max(0, 1 - remaining / total));
@@ -126,7 +164,7 @@ const styleZone = (d: Decal, g: GroundEffect, localTeam: Team, now: number) => {
     (g.allyHps !== undefined && g.allyHps !== 0)
   ) {
     d.uni.uFill.value = 1;
-    d.uni.uAlpha.value = 0.26 + 0.04 * Math.sin(now * 0.004);
+    d.uni.uAlpha.value = (BURNING.has(g.effect) ? 0.58 : 0.26) + 0.04 * Math.sin(now * 0.004);
     d.uni.uPulse.value = 0.7;
   } else if (g.telegraph === true) {
     d.uni.uFill.value = 0;
@@ -136,7 +174,7 @@ const styleZone = (d: Decal, g: GroundEffect, localTeam: Team, now: number) => {
       : 0.4 * (0.65 + 0.35 * Math.sin(now * 0.00942));
   } else {
     d.uni.uFill.value = 1;
-    d.uni.uAlpha.value = 0.26 + 0.04 * Math.sin(now * 0.004);
+    d.uni.uAlpha.value = (BURNING.has(g.effect) ? 0.58 : 0.26) + 0.04 * Math.sin(now * 0.004);
     d.uni.uPulse.value = 0.7;
   }
 };
@@ -152,7 +190,6 @@ export class Telegraphs {
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
-    const geo = new THREE.PlaneGeometry(2, 2);
 
     for (let i = 0; i < MAX_DECALS; i += 1) {
       const uni: DecalUniforms = {
@@ -162,8 +199,9 @@ export class Telegraphs {
         uPulse: { value: 0 },
         uRim: { value: new THREE.Color(HOSTILE_RIM) },
         uSeed: { value: i * 13.77 },
+        uShow: { value: 1 },
         uStain: { value: 0 },
-        uTime: fxClock,
+        uWays: { value: openWays() },
       };
 
       const mat = new THREE.ShaderMaterial({
@@ -176,12 +214,23 @@ export class Telegraphs {
         vertexShader: VERT,
       });
 
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.rotation.x = -Math.PI / 2;
+      const mesh = new THREE.Mesh(groundCoat(), mat);
+      mesh.frustumCulled = false;
       mesh.renderOrder = 4;
       mesh.visible = false;
       scene.add(mesh);
-      this.decals.push({ mesh, residueBorn: 0, residueLife: 0, seenFrame: 0, uni, zoneId: null });
+      this.decals.push({
+        leftAt: 0,
+        mesh,
+        radius: 0,
+        residueBorn: 0,
+        residueLife: 0,
+        seenFrame: 0,
+        uni,
+        x: 0,
+        y: 0,
+        zoneId: null,
+      });
       this.free.push(MAX_DECALS - 1 - i);
     }
   }
@@ -189,7 +238,6 @@ export class Telegraphs {
   /** Drive one decal per live GroundEffect. Call every frame with `w.grounds`,
    *  the local player's team (FFA: their playerId), and `w.now` (ms). */
   sync(grounds: GroundEffect[], localTeam: Team, now: number) {
-    this.frame += 1;
     this.lastNow = now;
 
     for (const g of grounds) {
@@ -214,7 +262,7 @@ export class Telegraphs {
       d.zoneId = g.id;
       d.residueLife = 0;
       d.seenFrame = this.frame;
-      placeDecal(d, g.x, g.y, g.radius);
+      placeDecal(d, g.x, g.y, g.radius, STRUCK.has(g.effect));
       styleZone(d, g, localTeam, now);
     }
 
@@ -228,16 +276,27 @@ export class Telegraphs {
 
       if (d.seenFrame !== this.frame) {
         this.zoneById.delete(id);
-        this.release(idx);
+        d.zoneId = null;
+        d.leftAt = Math.max(1, now);
       }
     }
+
+    this.frame += 1;
   }
 
-  /** A caller-driven marker decal (coin landing sweep). Re-mark every frame to
-   *  keep it alive — anything not re-marked is released by the next sync sweep.
-   *  `fill` 0..1 drives the interior sweep; rim pulses hard when nearly full.
-   *  MUST be called after this frame's sync() (which advances the frame stamp). */
-  mark(id: string, x: number, y: number, radius: number, color: number, fill: number) {
+  /** A caller-driven marker decal (coin landing sweep, golem slam). Re-mark every
+   *  frame to keep it alive, before or after `sync`: anything not marked since the
+   *  last sync is let go by the next one.
+   *  `fill` 0..1 drives the interior sweep; rim pulses hard when nearly full. */
+  mark(
+    id: string,
+    x: number,
+    y: number,
+    radius: number,
+    color: number,
+    fill: number,
+    struck = false,
+  ) {
     let idx = this.zoneById.get(id);
 
     if (idx === undefined) {
@@ -259,7 +318,7 @@ export class Telegraphs {
     d.zoneId = id;
     d.residueLife = 0;
     d.seenFrame = this.frame;
-    placeDecal(d, x, y, radius);
+    placeDecal(d, x, y, radius, struck);
     d.uni.uColor.value.setHex(color);
     d.uni.uRim.value.setHex(color);
     d.uni.uStain.value = 0;
@@ -269,16 +328,16 @@ export class Telegraphs {
       fill > 0.8 ? 0.5 + 0.5 * (0.5 + 0.5 * Math.sin(this.lastNow * 0.0377)) : 0.8;
   }
 
+  /** A caller-driven red danger ring that fills up to the blow. */
+  threat(id: string, x: number, y: number, radius: number, fill: number) {
+    this.mark(id, x, y, radius, HOSTILE_RIM, fill, true);
+  }
+
   /** One-shot rimless stain (meteor scorch 0x1a0f0a 4s, frost floor 0x7fd4ff
    *  1.2s, rogue smoke pool 0x201830 2s). `life` in seconds. */
   spawnResidue(x: number, y: number, r: number, color: number, life: number) {
-    const idx = this.acquire();
-
-    if (idx === -1) {
-      return;
-    }
-
-    const d = this.decals[idx];
+    const idx = this.free.pop();
+    const d = this.decals[idx ?? -1];
 
     if (!d) {
       return;
@@ -303,7 +362,21 @@ export class Telegraphs {
     for (let i = 0; i < this.decals.length; i += 1) {
       const d = this.decals[i];
 
-      if (!d || d.residueLife <= 0) {
+      if (!d) {
+        continue;
+      }
+
+      if (d.leftAt > 0) {
+        d.uni.uShow.value = Math.max(0, 1 - (now - d.leftAt) / LEAVE_MS);
+
+        if (d.uni.uShow.value === 0) {
+          this.release(i);
+        }
+
+        continue;
+      }
+
+      if (d.residueLife <= 0) {
         continue;
       }
 
@@ -329,6 +402,7 @@ export class Telegraphs {
       decal.mesh.visible = false;
       decal.zoneId = null;
       decal.residueLife = 0;
+      decal.leftAt = 0;
       decal.seenFrame = 0;
       this.free.push(index);
     }
@@ -337,6 +411,7 @@ export class Telegraphs {
   dispose() {
     for (const d of this.decals) {
       this.scene.remove(d.mesh);
+      d.mesh.geometry.dispose();
       const m = d.mesh.material;
 
       if (Array.isArray(m)) {
@@ -348,21 +423,21 @@ export class Telegraphs {
       }
     }
 
-    const [first] = this.decals;
-
-    if (first) {
-      first.mesh.geometry.dispose();
-    }
-
     this.decals.length = 0;
     this.zoneById.clear();
     this.free.length = 0;
   }
 
   private acquire() {
-    const idx = this.free.pop();
+    if (this.free.length === 0) {
+      const spare = this.decals.findIndex((d) => d.residueLife > 0 || d.leftAt > 0);
 
-    return idx ?? -1;
+      if (spare !== -1) {
+        this.release(spare);
+      }
+    }
+
+    return this.free.pop() ?? -1;
   }
 
   private release(idx: number) {
@@ -375,6 +450,7 @@ export class Telegraphs {
     d.mesh.visible = false;
     d.zoneId = null;
     d.residueLife = 0;
+    d.leftAt = 0;
     this.free.push(idx);
   }
 }

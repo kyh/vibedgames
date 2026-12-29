@@ -11,8 +11,8 @@ export const STRIDES = {
   "crouch-walk": { lead: 0.45, length: 1.68 },
   jog: { lead: 0.4, length: 2.87 },
   sprint: { lead: 0.49, length: 2.63 },
-  "strafe-left": { lead: 0.48, length: 0.8 },
-  "strafe-right": { lead: 0.98, length: 0.8 },
+  "strafe-left": { lead: 0.98, length: 1.1 },
+  "strafe-right": { lead: 0.48, length: 1.1 },
   walk: { lead: 0.51, length: 1.48 },
 } as const;
 
@@ -31,7 +31,8 @@ export const STRIDE_NAMES: readonly Stride[] = [
   "crouch-right",
 ];
 
-const PACE = { jog: 4.3, sprint: 5.27, walk: 1.39 };
+/** Metres a second at which each forward stride plays unblended. */
+export const PACE = { jog: 4.3, sprint: 5.27, walk: 1.39 };
 const SHUFFLE: readonly [number, number] = [0.9, 1.6];
 
 const MAX_TWIST = 1.2;

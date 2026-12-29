@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 
 const TAU = Math.PI * 2;
 
@@ -219,6 +220,8 @@ export interface RockOpts {
   craters?: number;
   craterDepth?: number;
   craterSize?: number;
+  /** Weld the ball into one soft skin instead of cut facets. */
+  smooth?: boolean;
 }
 
 const sphereDirection = (a: number, b: number) => {
@@ -227,6 +230,19 @@ const sphereDirection = (a: number, b: number) => {
   const sinPhi = Math.sin(phi);
 
   return { x: sinPhi * Math.cos(theta), y: Math.cos(phi), z: sinPhi * Math.sin(theta) };
+};
+
+const rockBall = (detail: number, smooth: boolean) => {
+  const base = new THREE.IcosahedronGeometry(1, clamp(Math.round(detail), 0, 6));
+
+  if (!smooth) {
+    return base.index ? base.toNonIndexed() : base;
+  }
+
+  base.deleteAttribute("normal");
+  base.deleteAttribute("uv");
+
+  return mergeVertices(base, 1e-3);
 };
 
 /**
@@ -251,9 +267,9 @@ export const createRockGeometry = ({
   craters = 5,
   craterDepth = 0.18,
   craterSize = 0.5,
+  smooth = false,
 }: RockOpts = {}) => {
-  const base = new THREE.IcosahedronGeometry(1, clamp(Math.round(detail), 0, 3));
-  const geometry = base.index ? base.toNonIndexed() : base;
+  const geometry = rockBall(detail, smooth);
   const posAttr = geometry.getAttribute("position");
 
   const planes: { x: number; y: number; z: number; offset: number }[] = [];
