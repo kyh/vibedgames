@@ -324,8 +324,8 @@ const tooth = (x: number, y: number, r: number, h: number, down: boolean) =>
   part(cone(r, h, 9), P.petal, { at: [x, y, 0.2], turn: [down ? Math.PI : 0, 0, 0], wash: 0 });
 
 /** The open mouth under the snout: a soft lower lip, a tongue, a few blunt teeth. */
-export const maw = () => {
-  return weld([
+export const maw = () =>
+  weld([
     part(ball(0.44, 20), BELLY, { at: [0, -0.05, -0.04], scale: [1.02, 1, 0.56], wash: 0.35 }),
     part(ball(0.37, 20), "#8d2f4c", { at: [0, 0.02, 0.05], scale: [1.02, 0.98, 0.56], wash: 0 }),
     part(ball(0.24, 14), "#ff8f9e", { at: [0, -0.16, 0.13], scale: [1.05, 0.62, 0.6], wash: 0 }),
@@ -334,4 +334,3 @@ export const maw = () => {
     tooth(-0.13, -0.27, 0.055, 0.11, false),
     tooth(0.13, -0.27, 0.055, 0.11, false),
   ]);
-};

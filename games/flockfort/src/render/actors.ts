@@ -24,6 +24,56 @@ const facePaint = finish(
   { ...CAST, brush: 0 },
 );
 
+for (const material of [skinPaint, ink, facePaint]) {
+  material.stencilWrite = true;
+  material.stencilRef = 1;
+  material.stencilZPass = THREE.ReplaceStencilOp;
+}
+
+const veiled = <T extends THREE.Material>(material: T, opacity: number) => {
+  material.transparent = true;
+  material.opacity = opacity;
+  material.depthFunc = THREE.GreaterDepth;
+  material.depthWrite = false;
+  material.stencilWrite = true;
+
+  return material;
+};
+
+const veil = veiled(new THREE.MeshBasicMaterial({ color: "#fff1d6" }), 0.5);
+
+veil.stencilRef = 3;
+
+veil.stencilFuncMask = 1;
+
+veil.stencilFunc = THREE.NotEqualStencilFunc;
+
+veil.stencilZPass = THREE.ReplaceStencilOp;
+
+veil.onBeforeCompile = (shader) => {
+  shader.vertexShader = shader.vertexShader
+    .replace("void main() {", "varying float vHigh;\nvoid main() {")
+    .replace(
+      "#include <project_vertex>",
+      "#include <project_vertex>\nvHigh = (modelMatrix * vec4(transformed, 1.0)).y;",
+    );
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "void main() {",
+    "varying float vHigh;\nvoid main() {\nif (vHigh < 0.12) discard;",
+  );
+};
+
+const faceVeil = veiled(
+  finish(new THREE.MeshLambertMaterial({ map: faceMap }), { ...CAST, brush: 0 }),
+  0.8,
+);
+
+faceVeil.stencilRef = 2;
+
+faceVeil.stencilFuncMask = 2;
+
+faceVeil.stencilFunc = THREE.EqualStencilFunc;
+
 const ghostSkin = painted(CAST);
 
 ghostSkin.transparent = true;
@@ -137,6 +187,7 @@ export class Actor {
   private readonly whole: Puppet;
   private readonly shorn: Puppet | null;
   private readonly meshes: { mesh: THREE.Mesh; role: "skin" | "ink" | "face" }[] = [];
+  private readonly veils: THREE.Mesh[] = [];
   private readonly squash = new Spring(330, 17);
   private readonly earLag = new Spring(210, 13);
   private readonly tailLag = new Spring(120, 9);
@@ -226,16 +277,34 @@ export class Actor {
     const mesh = new THREE.Mesh(geometry, skinPaint);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    mesh.renderOrder = 1;
     into.add(mesh);
     this.meshes.push({ mesh, role: "skin" });
 
+    if (!this.foe) {
+      this.shade(geometry, veil, mesh, 6);
+    }
+
     if (line) {
       const edge = new THREE.Mesh(geometry, ink);
+      edge.renderOrder = 1;
       into.add(edge);
       this.meshes.push({ mesh: edge, role: "ink" });
     }
 
     return mesh;
+  }
+
+  private shade(
+    geometry: THREE.BufferGeometry,
+    material: THREE.Material,
+    under: THREE.Object3D,
+    order: number,
+  ) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.renderOrder = order;
+    under.add(mesh);
+    this.veils.push(mesh);
   }
 
   private assemble(figure: Figure) {
@@ -252,6 +321,11 @@ export class Actor {
     face.renderOrder = 1;
     torso.add(face);
     this.meshes.push({ mesh: face, role: "face" });
+
+    if (!this.foe) {
+      this.shade(face.geometry, faceVeil, face, 7);
+    }
+
     const snout = this.piece(figure.snout, torso);
     const mouth = new THREE.Group();
     mouth.visible = false;
@@ -310,6 +384,7 @@ export class Actor {
       }
     }
 
+    this.unveil(false);
     this.ring.visible = false;
     this.tag.visible = false;
     this.smudge.visible = false;
@@ -594,6 +669,17 @@ export class Actor {
   private wear(puppet: Puppet, mood: Mood) {
     this.mood = mood;
     puppet.face.geometry = faceFor(this.team, this.mood);
+    const [shadow] = puppet.face.children;
+
+    if (shadow instanceof THREE.Mesh) {
+      shadow.geometry = puppet.face.geometry;
+    }
+  }
+
+  private unveil(on: boolean) {
+    for (const mesh of this.veils) {
+      mesh.visible = on;
+    }
   }
 
   private fade(faint: boolean) {
@@ -604,6 +690,7 @@ export class Actor {
     this.faint = faint;
     this.tag.material.opacity = faint ? 0.5 : 1;
     this.smudge.visible = !faint;
+    this.unveil(!faint);
 
     for (const { mesh, role } of this.meshes) {
       mesh.castShadow = !faint && role === "skin";

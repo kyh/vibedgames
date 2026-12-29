@@ -751,6 +751,10 @@ body.touch .skill {
   width: 62px;
   height: 62px;
 }
+body.touch .price {
+  top: 10px;
+  right: -8px;
+}
 body.touch .skill-name {
   position: absolute;
   display: block;

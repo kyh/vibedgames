@@ -88,6 +88,7 @@ const renderer = new THREE.WebGLRenderer({
   alpha: false,
   antialias: true,
   powerPreference: "high-performance",
+  stencil: true,
 });
 
 container.append(renderer.domElement);

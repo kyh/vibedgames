@@ -51,6 +51,7 @@ export class View {
   private readonly mist = new Mist();
   private readonly hud: Hud;
   private readonly actors = new Map<string, Actor>();
+  private readonly nudges = new Map<string, { x: number; y: number }>();
   private readonly last = new Map<string, Pose>();
   private readonly pace = new Map<string, number>();
   private readonly lunges = new Set<string>();
@@ -218,6 +219,7 @@ export class View {
         actor.dispose();
         this.actors.delete(id);
         this.last.delete(id);
+        this.nudges.delete(id);
       }
     }
 
@@ -343,7 +345,9 @@ export class View {
       this.kickUp(unit, pose, last, pace, now, dt);
     }
 
-    actor.pose(unit, toss ?? pose, {
+    const nudge = this.elbow(unit, pose, actor.own, dt);
+
+    actor.pose(unit, toss ?? { ...pose, x: pose.x + nudge.x, y: pose.y + nudge.y }, {
       alarm: unit.team === "sheep" && View.hunted(world, pose),
       dt,
       faint: unit.cloakUntil > now,
@@ -353,6 +357,40 @@ export class View {
       tight: unit.team === "sheep" && View.pressed(world, pose),
       toss: toss?.k ?? 0,
     });
+  }
+
+  private elbow(unit: Unit, pose: Pose, own: boolean, dt: number) {
+    const nudge = this.nudges.get(unit.id) ?? { x: 0, y: 0 };
+    let x = 0;
+    let y = 0;
+
+    if (!own && pose.a === 0) {
+      for (const [id, other] of this.last) {
+        const actor = this.actors.get(id);
+
+        if (id === unit.id || !actor?.root.visible) {
+          continue;
+        }
+
+        const want = unit.team === "wolf" || actor.team === "wolf" ? 1.35 : 1.05;
+        const far = Math.hypot(pose.x - other.x, pose.y - other.y);
+
+        if (far < want) {
+          const a = far < 0.05 ? unit.skin * 2.4 : Math.atan2(pose.y - other.y, pose.x - other.x);
+          const share = actor.own ? 1 : 0.5;
+          x += Math.cos(a) * (want - far) * share;
+          y += Math.sin(a) * (want - far) * share;
+        }
+      }
+    }
+
+    const long = Math.max(1, Math.hypot(x, y) / 0.55);
+    const ease = 1 - Math.exp(-dt * 9);
+    nudge.x += (x / long - nudge.x) * ease;
+    nudge.y += (y / long - nudge.y) * ease;
+    this.nudges.set(unit.id, nudge);
+
+    return nudge;
   }
 
   private enter(id: string, shown: boolean, now: number, dt: number) {
