@@ -155,12 +155,18 @@ const ease = (from: number, to: number, x: number) => {
   return k * k * (3 - 2 * k);
 };
 
-/** A catch swung up overhead: how much of the reach is left and how much of the height is won. */
+/** A catch swung from the jaws up overhead: how much of each is left and won. */
 export const carry = (held: number) => {
-  const a = ease(0.02, 0.5, held) * Math.PI * 0.5;
+  const a = ease(0.16, 0.62, held) * Math.PI * 0.5;
 
   return { high: Math.sin(a), out: Math.cos(a) };
 };
+
+/** How far overhead a wolf has its catch, by the time since it caught it. */
+export const hoist = (since: number) => (since < 0 ? 0 : carry(since / (GRIP * FLIGHT)).high);
+
+/** When in a heave the ground is struck. */
+export const SLAM = 0.2;
 
 /** Hurling a catch: -1 it is swung up overhead, 1 let go, then down. */
 export const hurl = (since: number) => {
@@ -180,11 +186,14 @@ export const hurl = (since: number) => {
 };
 
 /** Where in its flight a caught sheep is: 0 still in the grip, 1 landed. */
-export const flownAt = (toss: number) => {
-  const k = Math.max(0, (toss - GRIP) / (1 - GRIP));
+export const flownAt = (toss: number) => Math.max(0, (toss - GRIP) / (1 - GRIP));
 
-  return (1 - (1 - k) ** 2) * 0.55 + k * 0.45;
-};
+/** The beats of a howl: a ring leaves on each, and the body throbs with it. */
+export const CALLS = [0.32, 0.54, 0.76];
+
+/** How hard a howling body throbs now, 0 to 1. */
+export const throb = (since: number) =>
+  Math.max(...CALLS.map((d) => (since < d ? 0 : Math.exp((d - since) * 11))));
 
 const TRY = 2.1;
 

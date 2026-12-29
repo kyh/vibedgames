@@ -10,6 +10,8 @@ import type { Stroke, StrokeKind } from "./strokes.ts";
 
 const CHIPS = 260;
 const WORDS = 18;
+
+const SIT = 0.5;
 const TAU = Math.PI * 2;
 const FLAT = new Set<StrokeKind>(["bloom", "claw", "crack", "crown", "dent", "ring"]);
 const EYE = { y: Math.sin(0.873), z: Math.cos(0.873) };
@@ -49,6 +51,7 @@ interface Fall {
   y: number;
   at: number;
   down: boolean;
+  split: boolean;
 }
 
 const CUTS = { bit: [1, 1.6], plank: [3, 5.5], rock: [0.9, 1.3], tile: [1.5, 2] } as const;
@@ -139,9 +142,11 @@ export class Fx {
     x: number;
     y: number;
     z: number;
+    lift: number;
+    seen: number;
   }[] = [];
   private readonly prints = new Map<string, THREE.CanvasTexture>();
-  private readonly domes: { mesh: THREE.Mesh; born: number }[] = [];
+  private readonly domes: { mesh: THREE.Mesh; born: number; wait: number }[] = [];
   private readonly blobs: {
     x0: number;
     z0: number;
@@ -177,7 +182,7 @@ export class Fx {
 
       sprite.visible = false;
       sprite.renderOrder = 9;
-      this.words.push({ born: -9, size: 1, sprite, text: "", x: 0, y: 0, z: 0 });
+      this.words.push({ born: -9, lift: 0, seen: 1, size: 1, sprite, text: "", x: 0, y: 0, z: 0 });
       this.group.add(sprite);
     }
   }
@@ -187,7 +192,9 @@ export class Fx {
 
   /** Where braces stand now. */
   get shields() {
-    return this.domes.map((d) => ({ x: d.mesh.position.x, z: d.mesh.position.z }));
+    return this.domes.flatMap(({ mesh }) =>
+      mesh.visible ? { x: mesh.position.x, z: mesh.position.z } : [],
+    );
   }
 
   reset() {
@@ -474,7 +481,7 @@ export class Fx {
   rustle(x: number, z: number, now: number, felled: boolean) {
     const at = { x, y: felled ? 1.2 : 1.8, z };
 
-    this.toss("leaf", LEAF, now, at, felled ? 26 : 8, 0.24, felled ? 4.4 : 3);
+    this.toss("leaf", LEAF, now, at, felled ? 14 : 8, 0.24, felled ? 4.4 : 3);
 
     if (felled) {
       this.roll(x, z, now, 9, 0.8, DUST);
@@ -680,7 +687,16 @@ export class Fx {
 
     word.sprite.material.map = print;
     word.sprite.material.needsUpdate = true;
-    Object.assign(word, { born: now, size, text, x, y: this.above(x, y, z), z });
+    Object.assign(word, {
+      born: now,
+      lift: 0,
+      seen: 1,
+      size,
+      text,
+      x,
+      y: this.above(x, y, z),
+      z,
+    });
   }
 
   private above(x: number, y: number, z: number) {
@@ -693,34 +709,31 @@ export class Fx {
     return high;
   }
 
-  /** A boulder comes down. */
+  /** A boulder comes down: the ground gives under it. */
   crater(x: number, z: number, now: number) {
-    this.stroke("dent", ["#a58358", "#6f5546"], now, { life: 3.2, size: 2.3, x, y: 0.05, z });
+    this.stroke("dent", ["#a58358", "#6f5546"], now, { life: 3.2, size: 2.6, x, y: 0.05, z });
     this.stroke("crack", ["#6f5546", "#4d3a3c"], now, {
       grow: 1.25,
-      life: 1.6,
-      size: 3.4,
+      life: 1.9,
+      size: 4,
       turn: some(0, TAU),
       x,
       y: 0.07,
       z,
     });
-    this.roll(x, z, now, 18, 1.8, ["#d9b98a", "#94755a"]);
-    this.chip(
-      x,
-      0.6,
-      z,
-      now,
-      [PAINT.stone, PAINT.stoneLight, PAINT.stoneDark, PAINT.moss],
-      30,
-      1.2,
-      "rock",
-    );
-    this.chip(x, 0.3, z, now, ["#8a6a4c", "#6f5546"], 12, 0.8);
-    this.ring(x, z, now, 4.4, "#fff3d2", 0.5);
+    this.roll(x, z, now, 12, 2, ["#e8cfa6", "#a98766"]);
+    this.chip(x, 0.3, z, now, ["#8a6a4c", "#6f5546"], 12, 1);
+    this.ring(x, z, now, 5, "#fff3d2", 0.45);
   }
 
-  dome(x: number, z: number, now: number) {
+  private split(x: number, z: number, now: number) {
+    const stuff = [PAINT.stone, PAINT.stoneLight, PAINT.stoneDark, PAINT.moss];
+    this.chip(x, 0.8, z, now, stuff, 26, 1, "rock");
+    this.roll(x, z, now, 6, 0.8, ["#e8cfa6", "#a98766"]);
+  }
+
+  /** A brace goes up, `wait` after it was called: when the feet that raise it strike. */
+  dome(x: number, z: number, now: number, wait: number) {
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(BRACE_RADIUS, 40, 18, 0, Math.PI * 2, 0, Math.PI / 2),
       new THREE.ShaderMaterial({
@@ -738,18 +751,20 @@ export class Fx {
     );
 
     mesh.position.set(x, 0, z);
+    mesh.visible = false;
     this.group.add(mesh);
-    this.domes.push({ born: now, mesh });
+    this.domes.push({ born: now, mesh, wait });
+    this.ring(x, z, now, 6, "#ffe9a0", 0.6, wait);
   }
 
   fall(x: number, y: number, at: number, now: number) {
-    this.falls.push({ at, down: false, x, y });
+    this.falls.push({ at, down: false, split: false, x, y });
     this.ring(x, y, now, 3.2, "#ff5d4a", 0.9);
   }
 
   /** Rocks about to land, or just landed. */
   overhead(now: number) {
-    return this.falls.filter((f) => f.at - now < 0.42 && f.at - now > -0.2);
+    return this.falls.filter((f) => f.at - now < 0.42 && f.at - now > -SIT);
   }
 
   sling(x: number, z: number, to: () => { x: number; y: number }, now: number) {
@@ -768,14 +783,21 @@ export class Fx {
     for (const w of this.words) {
       const age = (now - w.born) / 0.95;
       w.sprite.visible = age >= 0 && age < 1;
-      w.sprite.position.set(w.x, w.y + Math.min(1, age * 2.2) * 1.1, w.z);
+      const y = w.y + Math.min(1, age * 2.2) * 1.1;
+      const bare = this.clear(w.x, y + w.lift, w.z, 0.5);
+
+      if (w.sprite.visible && bare < 1) {
+        w.lift = Math.min(2.6, w.lift + dt * 9);
+        w.seen = w.lift < 2.6 ? w.seen : Math.min(w.seen, bare);
+      }
+
+      w.sprite.position.set(w.x, y + w.lift, w.z);
 
       const pop =
         w.size * 0.86 * (1 + 0.45 * Math.max(0, 1 - age * 6) - 0.5 * Math.max(0, 1 - age * 16));
 
       w.sprite.scale.set(3.6 * pop, 1.2 * pop, 1);
-      w.sprite.material.opacity =
-        (age > 0.7 ? (1 - age) / 0.3 : 1) * this.clear(w.x, w.sprite.position.y, w.z, 0.5);
+      w.sprite.material.opacity = (age > 0.7 ? (1 - age) / 0.3 : 1) * w.seen;
     }
 
     this.updateDomes(now);
@@ -899,7 +921,8 @@ export class Fx {
         dome.mesh.removeFromParent();
         this.domes.splice(i, 1);
       } else {
-        const swell = Math.min(1, age * 5);
+        dome.mesh.visible = age >= dome.wait;
+        const swell = Math.min(1, 0.25 + Math.max(0, age - dome.wait) * 7);
         dome.mesh.scale.set(swell, swell * 0.6, swell);
 
         if (dome.mesh.material instanceof THREE.ShaderMaterial) {
@@ -924,13 +947,18 @@ export class Fx {
         landed(f);
       }
 
-      if (left > -0.05 && n < 12) {
+      if (left < -SIT && !f.split) {
+        f.split = true;
+        this.split(f.x, f.y, now);
+      }
+
+      if (left > -SIT && n < 12) {
         const high = left > 0 ? left * 30 : 0;
-        const y = 1.2 + high * EYE.z;
-        const flat = left > 0 ? 0 : 0.8;
+        const flat = left > 0 ? 0 : Math.exp(left * 14) * Math.cos(left * 30);
+        const y = (left > 0 ? 1.2 : 0.95) + high * EYE.z;
         this.v.set(f.x, y, f.y - high * EYE.y);
         this.q.setFromAxisAngle(this.s.set(1, 0, 0), Math.max(0, left) * 5);
-        this.s.set(1 + flat * 0.2, 1 - flat * 0.28, 1 + flat * 0.2);
+        this.s.set(1 + flat * 0.24, 1 - flat * 0.34, 1 + flat * 0.24);
         this.m.compose(this.v, this.q, this.s);
         rocks.setMatrixAt(n, this.m);
         n += 1;
@@ -939,6 +967,6 @@ export class Fx {
 
     rocks.count = n;
     rocks.instanceMatrix.needsUpdate = true;
-    this.falls = this.falls.filter((f) => f.at - now > -0.7);
+    this.falls = this.falls.filter((f) => f.at - now > -SIT - 0.2);
   }
 }

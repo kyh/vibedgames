@@ -99,20 +99,19 @@ input {
 .feed.thin {
   opacity: 0;
 }
+.coach,
 .feed,
-.top,
-.cards,
-.skills,
 .map,
-.purse {
-  transition: opacity 0.2s;
+.pip,
+.skill {
+  transition: opacity 0.09s;
 }
-.top.thin,
-.cards.thin,
-.skills.thin,
+/* Whoever stands behind a card or a button opens a gap in the row; the clock never fades. */
 .map.thin,
-.purse.thin {
-  opacity: 0.38;
+.card.thin,
+.pip.thin,
+.skill.thin {
+  opacity: 0.07;
 }
 .spy {
   left: -19px;
@@ -274,7 +273,9 @@ input {
     0 0 0 3px var(--ink),
     0 5px 0 3px var(--ink);
   cursor: pointer;
-  transition: transform 0.1s;
+  transition:
+    transform 0.1s,
+    opacity 0.09s;
 }
 .card .shot {
   width: 100%;

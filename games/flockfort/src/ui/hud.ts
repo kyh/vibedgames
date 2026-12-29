@@ -587,19 +587,19 @@ export class Hud {
     this.avoidAt = now + 120;
     const wide = window.innerWidth;
     const tall = window.innerHeight;
-    const reach = tall * 0.085;
     this.boxes = [];
     this.panels = [];
 
-    for (const node of [
-      this.coach,
-      this.feed,
-      this.top,
-      this.map,
-      this.skills,
-      this.purse,
-      this.cards,
-    ]) {
+    const whole = [this.coach, this.feed, this.clock, this.map];
+    const parts = [this.flock, this.cards, this.skills].flatMap((row) => [...row.children]);
+
+    const bodies = heads.map((h) => ({
+      r: tall * (h.team === "wolf" ? 0.085 : 0.05),
+      x: ((h.x + 1) / 2) * wide,
+      y: ((1 - h.y) / 2) * tall,
+    }));
+
+    for (const node of [...whole, this.purse, ...parts]) {
       const box = node.getBoundingClientRect();
 
       if (box.width > 0) {
@@ -610,20 +610,13 @@ export class Hud {
         }
       }
 
-      const near = node === this.coach || node === this.feed ? reach : reach * 0.4;
-
       const under =
         box.width > 0 &&
-        heads.some((h) => {
-          const x = ((h.x + 1) / 2) * wide;
-          const y = ((1 - h.y) / 2) * tall;
+        bodies.some(({ r, x, y }) => {
+          const dx = Math.max(box.left - x, 0, x - box.right);
+          const dy = Math.max(box.top - y - r * 0.3, 0, y + r * 0.3 - box.bottom);
 
-          return (
-            x > box.left - near &&
-            x < box.right + near &&
-            y > box.top - near &&
-            y < box.bottom + near
-          );
+          return Math.hypot(dx, dy) < r;
         });
 
       node.classList.toggle("thin", under);

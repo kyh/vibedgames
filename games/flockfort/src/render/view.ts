@@ -11,7 +11,7 @@ import type { Unit, World } from "../sim/world.ts";
 import type { Hud } from "../ui/hud.ts";
 import { Actor } from "./actors.ts";
 import { FURS } from "./critters.ts";
-import { GRIP, carry, flownAt } from "./motion.ts";
+import { CALLS, GRIP, SLAM, carry, flownAt } from "./motion.ts";
 import { Forts } from "./forts.ts";
 import type { Stamps } from "./forts.ts";
 import { Fx } from "./fx.ts";
@@ -212,6 +212,8 @@ export class View {
       }
     }
 
+    behind.push(...this.fx.overhead(now).map((f) => ({ wide: 1.9, x: f.x, z: f.y })));
+
     const view = {
       eye: this.stage.camera.position,
       look: this.stage.aim,
@@ -250,7 +252,7 @@ export class View {
 
       for (const actor of this.actors.values()) {
         if (Math.hypot(actor.root.position.x - f.x, actor.root.position.z - f.y) < 2.6) {
-          actor.flatten();
+          actor.flatten(now);
         }
       }
 
@@ -421,7 +423,7 @@ export class View {
   ) {
     const foe = me !== null && me.team !== unit.team;
     const actor = this.actorFor(unit, unit.id === me?.id, foe, View.furOf(world, unit));
-    const toss = this.tossOf(unit, pose, now);
+    const toss = this.tossOf(unit, this.spotFor(unit, pose, foe, now, dt), now);
     const shownNow = shown || toss !== null;
     const k = this.enter(unit.id, shownNow, now, dt);
     actor.root.visible = k > 0.3;
@@ -590,6 +592,16 @@ export class View {
     return old.k;
   }
 
+  private spotFor(unit: Unit, pose: Pose, foe: boolean, now: number, dt: number) {
+    if (!this.tossed.has(unit.id)) {
+      return pose;
+    }
+
+    const { x, y } = this.elbow(unit, pose, false, !foe, now, dt);
+
+    return { ...pose, x: pose.x + x, y: pose.y + y };
+  }
+
   private tossOf(unit: Unit, pose: Pose, now: number) {
     const from = this.tossed.get(unit.id);
 
@@ -613,10 +625,14 @@ export class View {
     if (k < GRIP && holder) {
       const held = k / GRIP;
       const { high, out } = carry(held);
+      const mouth = holder.jaws();
       const top = holder.crown();
-      from.x = top.x + (from.from.x - top.x) * out;
-      from.y = top.z - 0.12 + (from.from.y - top.z) * out;
-      from.high = top.y * high;
+      const bitten = Math.min(1, held / 0.13);
+      const x = from.from.x + (mouth.x - from.from.x) * bitten;
+      const y = from.from.y + (mouth.z - from.from.y) * bitten;
+      from.x = top.x + (x - top.x) * out;
+      from.y = top.z + (y - top.z) * out;
+      from.high = top.y * high + Math.max(0, mouth.y - 0.5) * bitten * out;
 
       return { a: 0, f: Math.PI / 2, high: from.high, k, x: from.x, y: from.y };
     }
@@ -927,16 +943,15 @@ export class View {
 
     switch (cue.type) {
       case "brace": {
-        this.fx.dome(cue.x, cue.y, now);
+        this.fx.dome(cue.x, cue.y, now, SLAM);
         this.actors.get(cue.id)?.strain(now);
-        this.fx.ring(cue.x, cue.y, now, 6, "#ffe9a0", 0.6);
         break;
       }
 
       case "howl": {
         this.actors.get(cue.id)?.howl(now);
 
-        for (const d of [0.32, 0.54, 0.76]) {
+        for (const d of CALLS) {
           this.howls.push({ at: now + d, id: cue.id });
         }
 

@@ -607,8 +607,9 @@ export class World {
     return best;
   }
 
-  improve(unit: Unit) {
-    const piece = unit.puff ? null : this.ownNearest(unit);
+  /** Upgrade a piece in reach: the nearest, unless one is chosen. */
+  improve(unit: Unit, chosen = this.ownNearest(unit)) {
+    const piece = unit.puff ? null : chosen;
     const next = piece ? IMPROVES[piece.kind] : undefined;
 
     if (!piece || !next || unit.gold < PIECES[next].cost) {

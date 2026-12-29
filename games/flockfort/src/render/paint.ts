@@ -269,19 +269,12 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
         vec3 tone = diffuseColor.rgb * (1.0 + dab * ${f(brush * 3)});
         outgoingLight = mix(tone * uShade, tone * (1.0 + 0.05 * smoothstep(0.62, 0.7, raw)), lit) + emissive;
         outgoingLight = atmosphere(outgoingLight, vFoot, ${whole ? "1.0" : "0.0"});
-        ${
-          keep > 0.4
-            ? `float edge = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
-        float above = dot(normalize(normal), normalize(vec3(-0.35, 0.9, 0.0)));
-        outgoingLight = mix(outgoingLight, vec3(0.62, 0.68, 1.0), uNight * 0.4 * smoothstep(0.45, 0.85, edge) * smoothstep(0.1, 0.3, above));`
-            : ""
-        }
         #include <opaque_fragment>`,
       );
   };
 
   material.customProgramCacheKey = () =>
-    `paint-${near}-${brush}-${soft}-${whole}-${wind}-${keep > 0.4}-${own?.name ?? ""}`;
+    `paint-${near}-${brush}-${soft}-${whole}-${wind}-${own?.name ?? ""}`;
 
   return material;
 };

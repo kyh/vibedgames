@@ -6,12 +6,15 @@ import {
   SHEEP_LEAP_CD,
   WOLF_LEAP_CD,
   HURL,
+  IMPROVES,
 } from "../shared/constants.ts";
 import type { PieceKind, Ware } from "../shared/constants.ts";
 import { MID, TILE, at, inPen, inside } from "./map.ts";
 import { eyesOf, sees } from "./sight.ts";
+import { HEARTH, YARD, planYard } from "./yards.ts";
+import type { Yard } from "./yards.ts";
 import { World, isPup } from "./world.ts";
-import type { Unit } from "./world.ts";
+import type { Piece, Unit } from "./world.ts";
 
 interface Mind {
   thinkAt: number;
@@ -21,6 +24,7 @@ interface Mind {
   home: { x: number; y: number };
   prey: { x: number; y: number; at: number } | null;
   build: { kind: PieceKind; x: number; y: number }[];
+  yard: (Yard & { x: number; y: number }) | null;
   caught: number;
   restUntil: number;
   hop: { x0: number; y0: number; x1: number; y1: number; at: number } | null;
@@ -171,7 +175,7 @@ export class Bots {
       const a = this.rng() * Math.PI * 2;
       const r = 13 + this.rng() * 11;
       mind = {
-        brave: this.rng() < 0.6,
+        brave: this.rng() < 0.4,
         bought: 0,
         build: [],
         caught: 0,
@@ -184,6 +188,7 @@ export class Bots {
         restUntil: 0,
         still: 0,
         thinkAt: 0,
+        yard: null,
       };
       this.minds.set(unit.id, mind);
     }
@@ -418,7 +423,7 @@ export class Bots {
 
     const threat = now < world.huntAt - 1 ? null : nearest(unit, pack);
 
-    if (threat && threat.d < 7) {
+    if (threat && threat.d < 9) {
       this.flee(world, unit, mind, now, dt, threat);
 
       return;
@@ -464,7 +469,7 @@ export class Bots {
       puffs.length > 0 &&
       !guard &&
       now > world.huntAt &&
-      (mind.brave || late || puffs.length > 2)
+      (mind.brave || late || puffs.length > 3)
     ) {
       const friend = nearest(unit, puffs);
 
@@ -491,7 +496,7 @@ export class Bots {
     }
 
     if (unit.gold > 14 && this.rng() < 0.6) {
-      world.improve(unit);
+      world.improve(unit, Bots.nextUp(world, unit));
     }
 
     if (mind.path.length === 0 && this.rng() < 0.3) {
@@ -505,43 +510,103 @@ export class Bots {
     }
   }
 
-  private planFort(world: World, unit: Unit, mind: Mind) {
-    const row = Math.round(mind.home.y / 3);
-    const col = Math.round(mind.home.x / 5) * 2;
-    const spots: { x: number; y: number; d: number }[] = [];
+  private static nextUp(world: World, unit: Unit) {
+    let best: Piece | null = null;
+    let most = -Infinity;
 
-    for (let j = -3; j <= 3; j += 1) {
-      for (let i = -3; i <= 3; i += 1) {
-        const pair = Math.floor((col + i) / 2);
-        const y = (row + j) * 3;
-        const x = pair * 5 + ((col + i) % 2 === 0 ? 0 : 2) + ((row + j) % 3) * 3;
-        const why = world.refusal(unit, "bale", x, y, world.huntAt);
+    for (const p of world.pieces.values()) {
+      const next = IMPROVES[p.kind];
+      const far = Math.hypot(p.x + 1 - unit.x, p.y + 1 - unit.y);
 
-        if (why === "" || why === "too far") {
-          spots.push({ d: Math.hypot(i, j) + this.rng(), x, y });
+      if (p.owner === unit.id && next && far < BUILD_REACH) {
+        const kin = [
+          [2, 0],
+          [-1, 0],
+          [0, 2],
+          [0, -1],
+        ].filter(([i = 0, j = 0]) => {
+          const id = world.tiles[at(p.x + i, p.y + j)] ?? 0;
+
+          return world.pieces.get(id)?.kind === next;
+        }).length;
+
+        const score = kin * 3 + (p.kind === "bale" ? 2 : 0) - far;
+
+        if (score > most) {
+          best = p;
+          most = score;
         }
       }
     }
 
-    spots.sort((a, b) => a.d - b.d);
+    return best;
+  }
 
-    if (spots.length === 0) {
+  private layOut(world: World, unit: Unit, mind: Mind) {
+    const plan = planYard(this.rng);
+    let most = 5;
+
+    for (let j = -5; j <= 5; j += 1) {
+      for (let i = -5; i <= 5; i += 1) {
+        const x = Math.round(mind.home.x - YARD.wide / 2) + i;
+        const y = Math.round(mind.home.y - YARD.deep / 2) + j;
+
+        const open = plan.walls.filter(([sx, sy]) => Bots.open(world, unit, x + sx, y + sy)).length;
+
+        if (open - Math.hypot(i, j) * 0.1 > most) {
+          most = open - Math.hypot(i, j) * 0.1;
+          mind.yard = { ...plan, x, y };
+        }
+      }
+    }
+
+    if (mind.yard) {
+      mind.home = { x: mind.yard.x + HEARTH.x, y: mind.yard.y + HEARTH.y };
+    } else {
       const a = this.rng() * Math.PI * 2;
       mind.home = { x: MID + Math.cos(a) * 20, y: MID + Math.sin(a) * 20 };
+    }
+  }
 
+  private static within(yard: Mind["yard"], x: number, y: number) {
+    return (
+      yard !== null && x > yard.x && x < yard.x + YARD.wide && y > yard.y && y < yard.y + YARD.deep
+    );
+  }
+
+  private static open(world: World, unit: Unit, x: number, y: number) {
+    return ["", "too far"].includes(world.refusal(unit, "bale", x, y, world.huntAt));
+  }
+
+  private planFort(world: World, unit: Unit, mind: Mind) {
+    if (!mind.yard) {
+      this.layOut(world, unit, mind);
+    }
+
+    const { yard } = mind;
+
+    if (!yard) {
       return;
     }
 
-    for (const [i, s] of spots.slice(0, 5).entries()) {
-      let kind: PieceKind = "bale";
+    const [px, py] = [yard.x + yard.prize[0], yard.y + yard.prize[1]];
 
-      if (i === 0 && unit.gold > 20) {
-        kind = this.rng() < 0.4 ? "clover" : "honey";
-      } else if (this.rng() < 0.08) {
-        kind = "hollow";
-      }
+    if (unit.gold > 20 && Bots.open(world, unit, px, py)) {
+      mind.build.push({ kind: this.rng() < 0.4 ? "clover" : "honey", x: px, y: py });
+    }
 
-      mind.build.push({ kind, x: s.x, y: s.y });
+    const todo = yard.walls.flatMap(([sx, sy]) => {
+      const [x, y] = [yard.x + sx, yard.y + sy];
+
+      return Bots.open(world, unit, x, y)
+        ? { d: Math.hypot(x + 1 - unit.x, y + 1 - unit.y), x, y }
+        : [];
+    });
+
+    const from = todo.findIndex((s) => s.d === Math.min(...todo.map(({ d }) => d)));
+
+    for (const { x, y } of [...todo.slice(from), ...todo.slice(0, from)].slice(0, 5)) {
+      mind.build.push({ kind: this.rng() < 0.08 ? "hollow" : "bale", x, y });
     }
   }
 
@@ -600,7 +665,8 @@ export class Bots {
           cover += Math.hypot(p.x + 1 - x, p.y + 1 - y) < 4 ? 1 : 0;
         }
 
-        const score = Math.hypot(x - threat.unit.x, y - threat.unit.y) + Math.min(6, cover) * 0.8;
+        const far = Math.hypot(x - threat.unit.x, y - threat.unit.y);
+        const score = far + Math.min(6, cover) * 0.8 + (Bots.within(mind.yard, x, y) ? 4 : 0);
 
         if (score > best.score) {
           best = { score, x, y };

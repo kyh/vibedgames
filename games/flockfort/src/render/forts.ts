@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 import { BRACE_RADIUS, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
+import { at as tile } from "../sim/map.ts";
 import type { Piece, World } from "../sim/world.ts";
 import type { Mist } from "./mist.ts";
 import { FIELD, painted } from "./paint.ts";
@@ -9,6 +10,7 @@ import { TOYS, boulder, bunting, link, stone } from "./toys.ts";
 import { hides } from "./hides.ts";
 import type { Body } from "./hides.ts";
 
+const QUARTER = Math.PI / 2;
 const ROOM = 440;
 const BARS = 3;
 const LINES = 160;
@@ -29,11 +31,16 @@ export type Stamps = Map<PieceKind, THREE.BufferGeometry>;
 export const stampPieces = () => new Map(PIECE_KINDS.map((kind) => [kind, TOYS[kind]()]));
 
 const WORN = new Set<PieceKind>(["bale", "timber", "cobble", "barn"]);
-const KINS = new Set<PieceKind>(["bale", "timber", "cobble"]);
 
 const TALL = new Set<PieceKind>(["barn", "chime", "honey", "lantern"]);
 const STRUNG = new Set<PieceKind>(["bale", "timber", "cobble", "hollow"]);
-const HEIGHTS = [0.74, 0.62, 0.8, 0.68];
+
+const HEIGHTS = new Map<PieceKind, number>([
+  ["bale", 1.02],
+  ["hollow", 1.02],
+  ["timber", 0.9],
+  ["cobble", 0.86],
+]);
 
 const TOPS: Record<PieceKind, number> = {
   bale: 1.5,
@@ -91,6 +98,7 @@ export class Forts {
   readonly group = new THREE.Group();
   private readonly meshes = new Map<string, THREE.InstancedMesh>();
   private readonly looks = new Map<number, Look>();
+  private readonly upright = new Map<number, boolean>();
   private readonly known = new Set<number>();
   private readonly bars: THREE.InstancedMesh;
   private readonly parts = new THREE.InstancedBufferAttribute(new Float32Array(BARS), 1);
@@ -113,12 +121,8 @@ export class Forts {
     for (const [kind, stamp] of stamps) {
       cuts.set(`${kind}0`, stamp);
 
-      for (const wear of WORN.has(kind) ? ([0, 1, 2] as const) : []) {
-        for (const kin of KINS.has(kind) ? ([0, 1, 2] as const) : ([0] as const)) {
-          if (wear + kin > 0) {
-            cuts.set(`${kind}${wear}${kin || ""}`, TOYS[kind](wear, kin));
-          }
-        }
+      for (const wear of WORN.has(kind) ? ([1, 2] as const) : []) {
+        cuts.set(`${kind}${wear}`, TOYS[kind](wear));
       }
     }
 
@@ -236,6 +240,39 @@ export class Forts {
     return false;
   }
 
+  private survey(world: World) {
+    this.upright.clear();
+
+    const wall = (x: number, y: number) => {
+      const kind = world.pieces.get(world.tiles[tile(x, y)] ?? 0)?.kind;
+
+      return kind !== undefined && STRUNG.has(kind);
+    };
+
+    for (const { id, kind, x, y } of world.pieces.values()) {
+      if (STRUNG.has(kind)) {
+        const sides = [wall(x - 1, y) || wall(x - 1, y + 1), wall(x + 2, y) || wall(x + 2, y + 1)];
+        const ends = [wall(x, y - 1) || wall(x + 1, y - 1), wall(x, y + 2) || wall(x + 1, y + 2)];
+        this.upright.set(id, ends.filter(Boolean).length > sides.filter(Boolean).length);
+      }
+    }
+  }
+
+  private yawOf(p: Piece) {
+    if (p.kind === "barn" || p.kind === "chime") {
+      return 0;
+    }
+
+    const along = this.upright.get(p.id);
+    const own = Math.sin(p.id * 9.1);
+
+    if (along === undefined) {
+      return ((p.id * 7) % 4) * QUARTER + own * 0.13;
+    }
+
+    return (along ? QUARTER : 0) + (p.kind === "cobble" && p.id % 2 ? Math.PI : 0) + own * 0.03;
+  }
+
   /** `fooled`: the viewer is a wolf, to whom a hollow looks like any bale. */
   update(
     world: World,
@@ -245,6 +282,7 @@ export class Forts {
     fooled: boolean,
     clear: (x: number, y: number, z: number) => number,
   ) {
+    this.survey(world);
     const counts = new Map<string, number>();
     const dt = Math.max(0, Math.min(0.1, now - this.seenAt));
     this.seenAt = now;
@@ -259,12 +297,8 @@ export class Forts {
       const part = Math.min(1, p.hp / PIECES[p.kind].hp);
       const guise = fooled && p.kind === "hollow" ? "bale" : p.kind;
 
-      const kin = KINS.has(guise)
-        ? (Math.floor(p.x / 2) + Math.floor(p.y / 2) * 2 + (p.x % 2)) % 3
-        : 0;
-
       const wear = wearOf(guise, part);
-      const looks = `${guise}${wear}${kin || ""}`;
+      const looks = `${guise}${wear}`;
       const mesh = this.meshes.get(looks);
       const n = counts.get(looks) ?? 0;
 
@@ -374,7 +408,7 @@ export class Forts {
           const pop = Math.min(1, ready * 5);
           this.at.set(p.x + 1 + dx / 2, 0, p.y + 1 + dy / 2);
           this.turn.setFromEuler(this.tilt.set(0, (dx ? 0 : Math.PI / 2) + own * 0.12, 0));
-          this.size.set(1, (0.92 + own * 0.14) * pop, 1);
+          this.size.set(1, (1.33 + own * 0.05) * pop, 1);
           mesh.setMatrixAt(n, this.m.compose(this.at, this.turn, this.size));
           counts.set(fill, n + 1);
         }
@@ -409,20 +443,15 @@ export class Forts {
     this.at.set(p.x + size / 2, 0, p.y + size / 2);
     this.tilt.set(
       Math.sin(now * 55) * jolt * 0.09,
-      p.kind === "barn" || p.kind === "chime"
-        ? 0
-        : ((p.id * 7) % 4) * (Math.PI / 2) +
-            Math.sin(p.id * 9.1) * (p.kind === "cobble" ? 0.2 : 0.13),
+      this.yawOf(p),
       Math.cos(now * 47) * jolt * 0.09 + (1 - part) * 0.05 * (p.id % 2 ? 1 : -1),
     );
     this.turn.setFromEuler(this.tilt);
 
-    const high = STRUNG.has(p.kind)
-      ? (HEIGHTS[(p.id * 3 + p.y) % 4] ?? 0.8)
-      : 0.92 - look.duck * look.duck * (3 - 2 * look.duck) * 0.42;
+    const high = HEIGHTS.get(p.kind) ?? 0.92 - look.duck * look.duck * (3 - 2 * look.duck) * 0.42;
 
     const own = Math.sin(p.id * 5.3 + p.y);
-    const wide = pop * (0.97 + own * 0.04);
+    const wide = pop * (HEIGHTS.has(p.kind) ? 1 : 0.97 + own * 0.04);
     this.size.set(wide, pop * rise * high * (0.95 + part * 0.05), wide);
     this.m.compose(this.at, this.turn, this.size);
     mesh.setMatrixAt(n, this.m);

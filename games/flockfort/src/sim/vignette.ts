@@ -9,16 +9,21 @@ const CLEAR = 11;
 const LAWN = 30;
 
 const SET: [PieceKind, number, number][] = [
-  ["bale", -5, 1],
+  ["bale", -8, 2],
+  ["bale", -6, 2],
+  ["cobble", -4, 2],
   ["cobble", -2, 2],
   ["bale", 1, 2],
-  ["bale", 4, 1],
+  ["bale", 3, 2],
+  ["bale", 5, 2],
+  ["timber", -8, 0],
+  ["timber", -8, -2],
+  ["timber", 7, 2],
+  ["timber", 7, 0],
   ["barn", -3, -8],
-  ["timber", -7, -3],
   ["honey", 5, -4],
   ["lantern", 3, -1],
   ["clover", -6, -7],
-  ["timber", 8, -6],
 ];
 
 const FLOCK = [
@@ -29,8 +34,8 @@ const FLOCK = [
 ];
 
 const PACK = [
-  { face: -0.35, name: "Thistle", skin: 0, x: -6.9, y: 3.7 },
-  { face: Math.PI + 0.45, name: "Burdock", skin: 1, x: 6.9, y: 4.4 },
+  { face: -0.35, name: "Thistle", skin: 0, x: -6.6, y: 5.4 },
+  { face: Math.PI + 0.45, name: "Burdock", skin: 1, x: 6.6, y: 5.5 },
 ];
 
 const BEAT = 1.5;
@@ -63,8 +68,8 @@ export class Vignette {
       this.put(kind, STAGE.x + x, STAGE.y + y);
     }
 
-    this.walls = [this.world.tiles[at(STAGE.x - 5, STAGE.y + 1)] ?? 0];
-    this.walls.push(this.world.tiles[at(STAGE.x + 4, STAGE.y + 1)] ?? 0);
+    this.walls = [this.world.tiles[at(STAGE.x - 6, STAGE.y + 2)] ?? 0];
+    this.walls.push(this.world.tiles[at(STAGE.x + 5, STAGE.y + 2)] ?? 0);
 
     for (const s of FLOCK) {
       const unit = newUnit(s.name, "", "sheep", s.skin, true);

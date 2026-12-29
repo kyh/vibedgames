@@ -18,9 +18,11 @@ import {
   flownAt,
   gapeOf,
   heave,
+  hoist,
   hug,
   hurl,
   joy,
+  throb,
   tripped,
   wail,
 } from "./motion.ts";
@@ -235,6 +237,7 @@ export class Actor {
   private woolAt = -9;
   private wasAfraid = false;
   private frightAt = -9;
+  private startledTo = -9;
   private readonly dread = new Spring(150, 17);
   private born = true;
   private mood: Mood = "calm";
@@ -466,9 +469,12 @@ export class Actor {
     this.tripAt = now;
   }
 
-  /** Something heavy lands on it. */
-  flatten() {
+  /** Something heavy lands beside it: squashed, then a jump out of its skin. */
+  flatten(now: number) {
     this.squash.kick(-11);
+    this.frightAt = now + 0.08;
+    this.startledTo = now + 0.75;
+    this.cheerUntil = now;
   }
 
   private captive(s: Scene) {
@@ -500,6 +506,10 @@ export class Actor {
 
     if (unit.puff) {
       return this.captive(s);
+    }
+
+    if (s.now < this.startledTo) {
+      return "scared";
     }
 
     if (s.now - this.tripAt < 0.9 && this.missed) {
@@ -632,7 +642,7 @@ export class Actor {
     const glee =
       k.crouch * -0.36 +
       Math.min(0, k.call) * 0.13 +
-      Math.max(0, k.call) * (0.13 + Math.sin(now * 31) * 0.05);
+      Math.max(0, k.call) * (0.06 + throb(now - this.howlAt) * 0.24);
 
     const chomp = k.bite < 0 ? k.bite * 0.2 : k.bite * 0.1;
     const flinch = Math.max(0, Math.sin(now * 5.2 + this.skin)) ** 6 * 0.24;
@@ -682,6 +692,7 @@ export class Actor {
       fear: Math.max(0, this.dread.step(afraid ? 1 - run : 0, dt)),
       flop,
       gape: gapeOf(since),
+      hoist: hoist(now - this.flingAt),
       hug: hug(now - this.flingAt),
       hurled,
       joy: cheer ? joy(hoping ? now + unit.skin * 0.17 : now - this.cheerAt) : NONE,
@@ -803,6 +814,7 @@ export class Actor {
         climb,
         fear,
         flail: s.toss > 0 ? 1 : 0,
+        hoist: k.hoist,
         hug: k.hug,
         jump: Math.max(k.joy.up, effort.up * 0.8),
         now,
@@ -833,9 +845,9 @@ export class Actor {
     this.fade(s.faint);
   }
 
-  /** The top of its head in the world. */
+  /** Where a catch rides on its head, in the world. */
   crown() {
-    return this.whole.torso.localToWorld(new THREE.Vector3(0, this.whole.figure.tall * 0.93, 0));
+    return this.whole.torso.localToWorld(new THREE.Vector3(0, this.whole.figure.tall * 0.82, 0.12));
   }
 
   /** Where its muzzle ends in the world. */
@@ -843,6 +855,11 @@ export class Actor {
     const [x, y, z] = this.whole.figure.snout?.at ?? this.whole.figure.face.at;
 
     return this.whole.torso.localToWorld(new THREE.Vector3(x, y - 0.1, z + 0.55));
+  }
+
+  /** Where its jaws hold a catch, in the world. */
+  jaws() {
+    return this.whole.torso.localToWorld(new THREE.Vector3(0, 0.5, 1.62));
   }
 
   private reach(bite: number) {
@@ -872,6 +889,7 @@ export class Actor {
       climb: number;
       fear: number;
       flail: number;
+      hoist: number;
       hug: number;
       jump: number;
       now: number;
@@ -914,7 +932,6 @@ export class Actor {
         k.cheer ? 1.1 + k.jump * (k.wolf ? 1.75 : 1.1) : 0,
         -k.work * 2.6,
         wave,
-        k.hug * 2.75,
       );
 
       const loose = 0.2 + k.air * 1.5 - k.bite * 0.35 + k.fear * 0.9 + k.call * 0.5;
@@ -929,6 +946,11 @@ export class Actor {
         const [ax, ay, az] = puppet.figure.arms.at;
         const high = ay + up * (k.wolf ? 0.5 : 0.4);
         arm.position.set(side * (ax + up * 0.14), high, az - up * 0.6);
+        arm.scale.y = 1;
+
+        if (k.hug > 0) {
+          Actor.grasp(arm, side, k.hug, k.hoist);
+        }
       }
 
       if (foot) {
@@ -947,6 +969,21 @@ export class Actor {
       0,
     );
     puppet.flap.rotation.set(k.run * -0.9 + flop * 0.9 - k.air, 0, Math.sin(k.now * 3) * 0.06);
+  }
+
+  private static grasp(arm: THREE.Group, side: number, firm: number, up: number) {
+    const mix = THREE.MathUtils.lerp;
+    arm.position.set(
+      mix(arm.position.x, side * mix(0.6, 0.78, up), firm),
+      mix(arm.position.y, mix(0.98, 1.72, up), firm),
+      mix(arm.position.z, mix(1.08, 0.42, up), firm),
+    );
+    arm.rotation.set(
+      mix(arm.rotation.x, mix(-1.5, 0, up), firm),
+      0,
+      mix(arm.rotation.z, side * mix(-0.35, 3.35, up), firm),
+    );
+    arm.scale.y = 1 + firm * mix(0.3, 1, up);
   }
 
   private static chew(puppet: Puppet, gape: number, up: number) {
