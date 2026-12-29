@@ -126,7 +126,7 @@ export class Stage {
     const d = 18 * Math.max(1, 0.95 / aspect);
     const up = aspect < 1 ? 0.85 : 0.5;
     this.camera.position.set(x + Math.sin(angle) * d, d * up, y + Math.cos(angle) * d);
-    this.camera.lookAt(x, 1.7, y);
+    this.camera.lookAt(x, 2, y);
     this.light(x, y);
   }
 

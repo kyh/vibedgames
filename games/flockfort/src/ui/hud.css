@@ -448,7 +448,7 @@ input {
   justify-content: space-between;
   align-items: center;
   height: 100%;
-  padding: calc(5vh + var(--safe-t)) max(12px, var(--safe-l)) calc(5vh + var(--safe-b));
+  padding: calc(3vh + var(--safe-t)) max(12px, var(--safe-l)) calc(3vh + var(--safe-b));
   text-align: center;
   color: var(--cream);
 }
@@ -465,7 +465,7 @@ input {
   box-shadow: 0 0 0 2.5px var(--ink);
 }
 .ending-why {
-  margin-top: 18px;
+  margin-top: 6px;
 }
 .award {
   font-size: clamp(15px, 2vw, 28px);
