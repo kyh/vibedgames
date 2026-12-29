@@ -1,9 +1,14 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
+import { standAside } from "./forest/clay.ts";
 import { isMesh } from "./mesh.ts";
 
 const loader = new GLTFLoader();
+
+/** Phones bake the forest's shadow once, so a hero there keeps only its blob. */
+export const LIVE_SHADOWS =
+  !("matchMedia" in window) || !window.matchMedia("(pointer:coarse)").matches;
 
 const loadGltf = async (url: string) => {
   try {
@@ -13,15 +18,22 @@ const loadGltf = async (url: string) => {
   }
 };
 
+interface ModelGrade {
+  aside?: boolean;
+  matte?: boolean;
+  tint?: number;
+}
+
 export class ModelLibrary {
   private readonly templates = new Map<string, THREE.Object3D>();
   private readonly clips = new Map<string, THREE.AnimationClip>();
 
   /** Load a character/prop GLB or gltf (no clips). `matte` kills the glossy
    *  KayKit default (roughness ~0.45 + full IBL = plastic sheen); `tint`
-   *  multiplies the atlas (the dungeon pack's pale mortar swatch reads as
-   *  glowing seams without a warm-dark grade). */
-  async loadCharacter(name: string, url: string, opts?: { matte?: boolean; tint?: number }) {
+   *  multiplies the atlas (the prop kit's pale mortar swatch reads as
+   *  glowing seams without a warm-dark grade); `aside` lets scenery dither out
+   *  from between the camera and the hero. */
+  async loadCharacter(name: string, url: string, opts?: ModelGrade) {
     const gltf = await loadGltf(url);
     const { scene } = gltf;
     const graded = new Set<THREE.Material>();
@@ -41,6 +53,10 @@ export class ModelLibrary {
             m.envMapIntensity = 0.35;
           }
 
+          if (opts.aside === true) {
+            standAside(m);
+          }
+
           if (opts.tint !== undefined) {
             m.color.setHex(opts.tint);
           }
@@ -48,7 +64,7 @@ export class ModelLibrary {
       }
 
       if (isMesh(o)) {
-        o.castShadow = false;
+        o.castShadow = LIVE_SHADOWS;
         o.receiveShadow = true;
         const geo = o.geometry;
 

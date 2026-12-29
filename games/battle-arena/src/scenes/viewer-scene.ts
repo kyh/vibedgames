@@ -14,6 +14,7 @@ import { recomputeStats } from "../sim/stats.ts";
 import { ALL_ABILITY_KEYS } from "../sim/types.ts";
 import type { AbilityKey, Unit, World } from "../sim/types.ts";
 import { createWorld, spawnHero, step, syncAbilityRanks } from "../sim/world.ts";
+import { Environment } from "../render/environment.ts";
 import { Fx } from "../render/fx.ts";
 import { AnimatedCharacter } from "../render/animated-character.ts";
 import type { ModelLibrary } from "../render/models.ts";
@@ -25,8 +26,8 @@ type ViewerKeycaps = { [K in AbilityKey]?: string };
 
 const VIEWER_KEYCAP: ViewerKeycaps = { DASH: "⇧", JUMP: "␣" };
 
-const SUBJECT = { x: 0, y: 16 };
-const DUMMY = { x: 7, y: 16 };
+const SUBJECT = { x: 20.5, y: 24.7 };
+const DUMMY = { x: 27.5, y: 24.7 };
 const DUMMY_ID = "h-dummy";
 const OWNER = "viewer";
 
@@ -36,7 +37,7 @@ const SWING_TS = 1.2;
 
 const MIN_DIST = 3;
 const CLIP_DIST = 5.5;
-const STAGE_DIST = 11;
+const STAGE_DIST = 8;
 const MAX_DIST = 18;
 const MIN_PITCH = 0.06;
 const MAX_PITCH = 1.35;
@@ -231,6 +232,7 @@ const regionColor = (s: DrawRegion) => {
 export class ViewerScene {
   private readonly world: World;
   private readonly worldView: WorldView;
+  private readonly environment: Environment;
   private readonly fx: Fx;
   private readonly scene: THREE.Scene;
   private acc = 0;
@@ -260,7 +262,7 @@ export class ViewerScene {
   private draw?: () => void;
   private attackIdx = 0;
 
-  private yaw = 0;
+  private yaw = -2.3;
   private pitch = 0.3;
   private dist = STAGE_DIST;
   private readonly target = new THREE.Vector3(SUBJECT.x, 0, SUBJECT.y);
@@ -306,6 +308,8 @@ export class ViewerScene {
 
     this.spawnDummy();
 
+    this.environment = new Environment(this.scene, lib, { decor: false });
+    this.environment.setup();
     this.worldView = new WorldView(this.scene, lib);
     this.fx = new Fx(this.scene, view);
     this.fx.warm(view.renderer, view.camera);
@@ -839,6 +843,9 @@ export class ViewerScene {
     this.worldView.sync(this.world, rdt);
     this.worldView.show(DUMMY_ID, this.tab === "abilities");
     this.updateCamera(delta);
+    this.environment.update(this.t, this.view.camera);
+    this.view.camera.updateMatrixWorld();
+    this.fx.drawNumbers();
     this.view.render();
     this.draw?.();
     this.draw = undefined;

@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CHAMPIONS, DEFAULT_CHAMP } from "../data/champions.ts";
 import type { ModelLibrary } from "./models.ts";
+import { FOREST_TIME } from "./forest/clay.ts";
+import { buildGlade } from "./forest/glade.ts";
 import { AnimatedCharacter } from "./animated-character.ts";
 import { fovForAspect } from "./view.ts";
 import { isMesh } from "./mesh.ts";
@@ -10,14 +12,16 @@ const ARC_R = 15;
 const ARC_GAP = 2.35;
 const CAM_Z = 11.5;
 const STAGE_FOV = 45;
+const HAZE = 0xbf_ea_a8;
+
+/** From this size up the hero card stands beside the line-up, not above it. */
+export const WIDE_LOBBY = "(min-width: 1100px) and (min-height: 621px)";
 
 interface Slot {
   id: string;
-  tint: number;
   char: AnimatedCharacter;
   group: THREE.Group;
   ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
-  mats: THREE.MeshStandardMaterial[];
   baseYaw: number;
   baseZ: number;
 }
@@ -32,38 +36,44 @@ export class MenuStage {
   private selectedId = CHAMPIONS[0]?.id ?? DEFAULT_CHAMP;
   private hoverId: string | null = null;
   private t = 0;
+  private readonly wide = window.matchMedia(WIDE_LOBBY);
+  private readonly clearGlade: () => void;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly onSelect: (id: string) => void;
 
   constructor(renderer: THREE.WebGLRenderer, lib: ModelLibrary, onSelect: (id: string) => void) {
     this.renderer = renderer;
     this.onSelect = onSelect;
-    this.scene.background = new THREE.Color(0x0a_0e_1a);
-    this.scene.fog = new THREE.Fog(0x0a_0e_1a, 15, 34);
+    this.scene.background = new THREE.Color(HAZE);
+    this.scene.fog = new THREE.Fog(HAZE, 24, 60);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.5;
+    this.scene.environmentIntensity = 0.3;
     pmrem.dispose();
 
-    this.scene.add(new THREE.HemisphereLight(0x9f_c6_ff, 0x1a_1a_24, 1));
-    const key = new THREE.DirectionalLight(0xff_f1_d6, 2.4);
-    key.position.set(5, 9, 7);
+    this.scene.add(new THREE.HemisphereLight(0xcf_e8_ff, 0x86_90_50, 0.9));
+    const key = new THREE.DirectionalLight(0xff_e8_b4, 3.6);
+    key.position.set(-11, 13, 6);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.radius = 5;
+    key.shadow.bias = -0.0006;
+    key.shadow.normalBias = 0.05;
+    const box = key.shadow.camera;
+    box.left = -17;
+    box.right = 17;
+    box.top = 17;
+    box.bottom = -17;
+    box.far = 50;
     this.scene.add(key);
-    const rim = new THREE.DirectionalLight(0x6f_a0_ff, 0.8);
-    rim.position.set(-6, 4, -5);
+    const rim = new THREE.DirectionalLight(0x9c_d8_ff, 0.7);
+    rim.position.set(-6, 5, -8);
     this.scene.add(rim);
-
-    const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(13, 56),
-      new THREE.MeshStandardMaterial({ color: 0x16_1d_30, metalness: 0.1, roughness: 0.92 }),
-    );
-
-    floor.rotation.x = -Math.PI / 2;
-    this.scene.add(floor);
+    this.clearGlade = buildGlade(this.scene, window.matchMedia("(pointer:coarse)").matches);
 
     const n = CHAMPIONS.length;
-    const ringGeo = new THREE.RingGeometry(0.72, 0.98, 36);
+    const ringGeo = new THREE.RingGeometry(0.8, 1, 36);
 
     for (const [i, c] of CHAMPIONS.entries()) {
       const group = new THREE.Group();
@@ -75,7 +85,6 @@ export class MenuStage {
 
       const scale = c.scale ?? 1;
       const char = new AnimatedCharacter(lib, c.model, c.rig === "large" ? "Large/" : "");
-      const mats: THREE.MeshStandardMaterial[] = [];
       char.root.traverse((o) => {
         if (!isMesh(o)) {
           return;
@@ -84,11 +93,8 @@ export class MenuStage {
         o.material = Array.isArray(o.material)
           ? o.material.map((mm) => mm.clone())
           : o.material.clone();
-        const mat = Array.isArray(o.material) ? o.material[0] : o.material;
-
-        if (mat instanceof THREE.MeshStandardMaterial) {
-          mats.push(mat);
-        }
+        o.castShadow = true;
+        o.receiveShadow = true;
       });
       char.root.scale.setScalar(scale);
       group.add(char.root);
@@ -135,15 +141,11 @@ export class MenuStage {
         char,
         group,
         id: c.id,
-        mats,
         ring,
-        tint: c.tint,
       });
     }
 
     this.camera = new THREE.PerspectiveCamera(STAGE_FOV, 1, 0.1, 100);
-    this.camera.position.set(0, 2.8, CAM_Z);
-    this.camera.lookAt(0, 1.05, 0);
     this.resize();
   }
 
@@ -186,8 +188,17 @@ export class MenuStage {
     return false;
   }
 
+  private selectedX() {
+    return this.slots.find((s) => s.id === this.selectedId)?.group.position.x ?? 0;
+  }
+
   update(dt: number) {
+    if (this.camera.aspect < 0.8) {
+      this.camera.position.x += (this.selectedX() - this.camera.position.x) * Math.min(1, 7 * dt);
+    }
+
     this.t += dt;
+    FOREST_TIME.value += dt;
 
     for (const s of this.slots) {
       s.char.update(dt);
@@ -217,19 +228,6 @@ export class MenuStage {
 
       ringMat.opacity += (targetOp - ringMat.opacity) * Math.min(1, 10 * dt);
       s.ring.rotation.z += (selected ? 1.4 : 0.3) * dt;
-      let glow = 0;
-
-      if (selected) {
-        glow = 0.18;
-      } else if (hovered) {
-        glow = 0.07;
-      }
-
-      const c = new THREE.Color(s.tint);
-
-      for (const m of s.mats) {
-        m.emissive.setRGB(c.r * glow, c.g * glow, c.b * glow);
-      }
     }
   }
 
@@ -238,12 +236,26 @@ export class MenuStage {
   }
 
   resize() {
-    this.camera.aspect = window.innerWidth / window.innerHeight;
+    const { innerHeight: h, innerWidth: w } = window;
+    this.camera.aspect = w / h;
     this.camera.fov = fovForAspect(STAGE_FOV, this.camera.aspect);
+    const back = this.wide.matches ? 12.6 : CAM_Z;
+    const x = this.camera.aspect < 0.8 ? this.selectedX() : 0;
+    this.camera.position.set(x, 3.4, back);
+    this.camera.lookAt(x, this.wide.matches ? 0.7 : 1.05, 0);
+
+    if (this.wide.matches) {
+      this.camera.setViewOffset(w, h, -160, 0, w, h);
+    } else {
+      this.camera.clearViewOffset();
+    }
+
     this.camera.updateProjectionMatrix();
   }
 
   dispose() {
+    this.clearGlade();
+
     for (const s of this.slots) {
       s.char.dispose();
     }

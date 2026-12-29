@@ -190,3 +190,84 @@ test("the sound toggle answers a tap without resuming, and M is not a mute key",
   assert.equal(muted, false, "M leaves sound alone");
   assert.equal(soundResumes, 1, "M resumes like any other key");
 });
+
+test("a button held from before the pause cannot dismiss it", () => {
+  let tapResumes = 0;
+
+  const tapShell = createPauseShell({ className: "tap-shell", fadeMs: 0, render });
+
+  setPauseHandlers({
+    onPause: tapShell.show,
+    onResume: () => {
+      tapResumes += 1;
+      tapShell.hide();
+    },
+  });
+
+  pauseGame();
+
+  const overlay = document.querySelector(".tap-shell");
+  overlay?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1 }));
+  assert.equal(tapResumes, 0, "letting go of an attack held through the pause changes nothing");
+  overlay?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1 }));
+  overlay?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1 }));
+  assert.equal(tapResumes, 1, "a fresh click resumes");
+});
+
+const nextFrame = () => {
+  frames.mock.calls.at(-1)?.arguments[0]?.(0);
+};
+
+test("a controller walks the overlay's buttons, and any other press resumes", () => {
+  const down = new Set<number>();
+  let left = 0;
+  let padResumes = 0;
+
+  Object.defineProperty(navigator, "getGamepads", {
+    configurable: true,
+    value: () => [
+      {
+        buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.has(i) })),
+        connected: true,
+      },
+    ],
+  });
+
+  const padShell = createPauseShell({
+    fadeMs: 0,
+    render: (root) => {
+      for (const act of [resumeGame, () => (left += 1)]) {
+        const button = document.createElement("button");
+        button.addEventListener("click", act);
+        root.append(button);
+      }
+    },
+  });
+
+  setPauseHandlers({
+    onPause: padShell.show,
+    onResume: () => {
+      padResumes += 1;
+      padShell.hide();
+    },
+  });
+
+  const press = (button: number) => {
+    down.add(button);
+    nextFrame();
+    down.delete(button);
+    nextFrame();
+  };
+
+  pauseGame();
+  nextFrame();
+  press(15);
+  press(15);
+  assert.equal(padResumes, 0, "the D-pad moves between buttons");
+  press(0);
+  assert.equal(left, 1, "A presses the button in focus");
+  assert.equal(padResumes, 0);
+  press(9);
+  assert.equal(padResumes, 1, "Start resumes");
+  assert.equal(isPausable(), true);
+});

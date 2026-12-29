@@ -3,18 +3,17 @@ import { NOISE_GLSL } from "./fx-noise.ts";
 
 const ROCK = {
   cavity: 0.45,
-  crackBranches: 0.65,
+  crackBranches: 0.05,
   crackGlow: 2.6,
-  crackScale: 2.7,
-  crackWidth: 0.075,
-  facetTint: 0.42,
+  crackScale: 1.25,
+  crackWidth: 0.1,
   flow: 0.7,
   flowSpeed: 0.9,
   glow: 1,
   lead: 1.5,
   leadSharp: 2.6,
   rimHeat: 1,
-  rockScale: 3,
+  rockScale: 1.4,
   soot: 0.95,
 } as const;
 
@@ -31,21 +30,19 @@ export type RockMaterial = THREE.MeshStandardMaterial & {
 export const createBurningRockMaterial = (clock: { value: number }) => {
   const material = new THREE.MeshStandardMaterial({
     color: 0xff_ff_ff,
-    flatShading: true,
     metalness: 0,
     roughness: 0.94,
   });
 
   const uniforms = {
     uCavity: { value: ROCK.cavity },
-    uChar: { value: new THREE.Color(0x14_10_0f) },
+    uChar: { value: new THREE.Color(0x43_26_20) },
     uCharge: { value: 0 },
     uCrack: { value: new THREE.Color(0xff_5a_1e) },
     uCrackBranches: { value: ROCK.crackBranches },
     uCrackGlow: { value: ROCK.crackGlow },
     uCrackScale: { value: ROCK.crackScale },
     uCrackWidth: { value: ROCK.crackWidth },
-    uFacetTint: { value: ROCK.facetTint },
     uFlow: { value: ROCK.flow },
     uFlowSpeed: { value: ROCK.flowSpeed },
     uGlow: { value: ROCK.glow },
@@ -54,7 +51,7 @@ export const createBurningRockMaterial = (clock: { value: number }) => {
     uLead: { value: ROCK.lead },
     uLeadSharp: { value: ROCK.leadSharp },
     uRimHeat: { value: ROCK.rimHeat },
-    uRock: { value: new THREE.Color(0x4a_3a_34) },
+    uRock: { value: new THREE.Color(0x7a_52_46) },
     uRockScale: { value: ROCK.rockScale },
     uSoot: { value: ROCK.soot },
     uTime: clock,
@@ -97,7 +94,6 @@ export const createBurningRockMaterial = (clock: { value: number }) => {
         uniform float uFlow;
         uniform float uFlowSpeed;
         uniform float uRockScale;
-        uniform float uFacetTint;
         uniform float uCavity;
         uniform float uSoot;
         uniform float uRimHeat;
@@ -136,13 +132,6 @@ export const createBurningRockMaterial = (clock: { value: number }) => {
 
           float mottle = fbm2(vRockLocal * uRockScale) * 0.5 + 0.5;
           vec3  rock   = mix(uRock, uChar, smoothstep(0.3, 0.85, mottle));
-
-          // Per-facet value break-up. The geometric normal in OBJECT space is
-          // constant across a triangle, so hashing it gives every flat face its
-          // own shade — the thing that separates cut stone from a noise-painted
-          // ball, and it costs two derivatives.
-          vec3  faceN = normalize(cross(dFdx(vRockLocal), dFdy(vRockLocal)));
-          rock *= 1.0 + (nhash13(faceN * 37.0 + 0.5) - 0.5) * uFacetTint;
 
           // Cheap curvature occlusion: craters and cut faces sit closer to the
           // centre than the lumps do, so radius doubles as a cavity term.

@@ -23,7 +23,6 @@ const RIG_LARGE_FALLBACK = new Map<string, string>(
     Melee_2H_Attack_Stab: "Melee_2H_Attack",
     Melee_Unarmed_Attack_Kick: "Melee_Unarmed_Kick",
     Melee_Unarmed_Attack_Punch_A: "Melee_Unarmed_Punch",
-    PickUp: "Idle_A",
     Ranged_Magic_Shoot: "Melee_2H_Attack",
     Ranged_Magic_Spellcasting: "Melee_2H_Attack",
     Running_B: "Running_A",
@@ -42,8 +41,6 @@ const RIG_LARGE_FALLBACK = new Map<string, string>(
 export interface PlayOpts {
   fade?: number;
   loop?: boolean;
-  /** Hold the final frame when a one-shot finishes. */
-  clamp?: boolean;
   /** Playback rate multiplier. */
   timeScale?: number;
   /** Authored clip seconds already elapsed when an accepted snapshot arrives. */
@@ -51,6 +48,11 @@ export interface PlayOpts {
 }
 
 const FALLBACK_IDLE = "Idle_B";
+
+interface Leaving {
+  action: THREE.AnimationAction;
+  from: number;
+}
 
 /** Wraps one character instance + its mixer; crossfades named clips. */
 export class AnimatedCharacter {
@@ -62,7 +64,9 @@ export class AnimatedCharacter {
   >();
   private current: THREE.AnimationAction | null = null;
   private currentName = "";
-  private fading: { action: THREE.AnimationAction; left: number } | null = null;
+  private leaving: Leaving[] = [];
+  private fade = 0;
+  private faded = 0;
 
   private readonly lib: ModelLibrary;
   private readonly clipPrefix: string;
@@ -107,8 +111,10 @@ export class AnimatedCharacter {
       this.actions.set(clip, pair);
     }
 
-    if (pair.first !== this.current) {
-      return pair.first;
+    const { first } = pair;
+
+    if (first !== this.current && !this.leaving.some((l) => l.action === first)) {
+      return first;
     }
 
     if (!pair.second) {
@@ -122,12 +128,12 @@ export class AnimatedCharacter {
       pair.second = this.mixer.clipAction(alternate);
     }
 
-    return pair.second;
+    return pair.second === this.current ? first : pair.second;
   }
 
   /** Crossfade to a clip. No-op if already the current clip (unless one-shot). */
   play(clipName: string, opts: PlayOpts = {}) {
-    const { fade = 0.2, loop = true, clamp = false, timeScale = 1, offset = 0 } = opts;
+    const { fade = 0.2, loop = true, timeScale = 1, offset = 0 } = opts;
 
     if (this.currentName === clipName && loop) {
       return;
@@ -143,39 +149,70 @@ export class AnimatedCharacter {
       return;
     }
 
-    this.fading?.action.stop();
-    this.fading = null;
+    this.leaving = this.leaving.filter((l) => l.action !== next);
+
+    if (this.current && this.current !== next) {
+      this.leaving.push({ action: this.current, from: 0 });
+    }
+
+    for (const l of this.leaving) {
+      l.from = l.action.getEffectiveWeight();
+    }
+
     next.reset();
     next.enabled = true;
-    next.setEffectiveWeight(1);
     next.setEffectiveTimeScale(timeScale);
     next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
-    next.clampWhenFinished = clamp;
+    next.clampWhenFinished = true;
     next.time = Math.max(0, Math.min(next.getClip().duration, offset));
     next.play();
 
-    if (this.current && this.current !== next) {
-      if (fade > 0) {
-        this.current.crossFadeTo(next, fade, false);
-        this.fading = { action: this.current, left: fade };
-      } else {
-        this.current.stop();
-      }
-    }
-
     this.current = next;
     this.currentName = clipName;
+    this.fade = this.leaving.length > 0 ? fade : 0;
+    this.faded = 0;
+    this.mix();
+  }
+
+  private mix() {
+    const into = this.faded < this.fade ? this.faded / this.fade : 1;
+    let out = 0;
+
+    for (const l of this.leaving) {
+      out += l.from;
+    }
+
+    for (const l of this.leaving) {
+      l.action.setEffectiveWeight(into < 1 && out > 0 ? (l.from / out) * (1 - into) : 0);
+    }
+
+    this.current?.setEffectiveWeight(out > 0 ? into : 1);
+
+    if (into >= 1) {
+      for (const l of this.leaving) {
+        l.action.stop();
+      }
+
+      this.leaving.length = 0;
+    }
   }
 
   /** Fire a one-shot (attack/cast/hit) then resolve when it finishes. */
   playOnce(clipName: string, opts: PlayOpts = {}) {
-    this.play(clipName, { ...opts, clamp: opts.clamp ?? false, loop: false });
+    this.play(clipName, { ...opts, loop: false });
   }
 
   /** Live playback-rate control for the current action (viewer speed slider —
    *  play()'s timeScale only applies at clip start). */
   setTimeScale(s: number) {
     this.current?.setEffectiveTimeScale(s);
+  }
+
+  /** Put `clipName` at `time` seconds, if it is still the clip that plays. */
+  seek(clipName: string, time: number) {
+    if (this.current && this.currentName === clipName) {
+      this.current.time = Math.min(this.current.getClip().duration, time);
+    }
   }
 
   /** Attach an object to a named bone (e.g. "handslot.r") so it follows the
@@ -208,7 +245,7 @@ export class AnimatedCharacter {
 
   sampleClip(name: string, seconds: number) {
     if (this.currentName !== name || this.current?.loop !== THREE.LoopOnce) {
-      this.playOnce(name, { fade: 0, clamp: true });
+      this.playOnce(name, { fade: 0 });
     }
 
     if (this.current) {
@@ -218,23 +255,25 @@ export class AnimatedCharacter {
     }
   }
   update(dt: number) {
-    this.mixer.update(dt);
-
-    if (this.fading) {
-      this.fading.left -= dt;
-
-      if (this.fading.left <= 0) {
-        this.fading.action.stop();
-        this.fading = null;
-      }
+    if (this.leaving.length > 0) {
+      this.faded += dt;
+      this.mix();
     }
+
+    this.mixer.update(dt);
   }
 
   dispose() {
+    this.root.traverse((o) => {
+      if (o instanceof THREE.SkinnedMesh) {
+        o.skeleton.dispose();
+      }
+    });
+
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.root);
     this.actions.clear();
     this.current = null;
-    this.fading = null;
+    this.leaving.length = 0;
   }
 }

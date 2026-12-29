@@ -9,11 +9,11 @@ export type DamageType = "physical" | "magic" | "pure";
 export type Mode = "ffa" | "teams";
 
 export const MODE: Mode = "ffa";
-export const KILL_GOAL_FFA = 25;
+export const KILL_GOAL_FFA = 20;
 export const MATCH_TIME = 480;
 export const MAX_PLAYERS = 6;
 export const MIN_PLAYERS_TO_START = 1;
-export const ARENA_BOT_FILL = 4;
+export const ARENA_BOT_FILL = 6;
 
 export const SIM_HZ = 30;
 export const SIM_DT = 1 / SIM_HZ;
@@ -63,7 +63,7 @@ export const XP_CURVE: number[] = buildXpCurve();
 
 export const RESPAWN_BASE = 2.5;
 export const RESPAWN_PER_LVL = 0.55;
-export const RESPAWN_CAP = 9;
+export const RESPAWN_CAP = 7;
 
 export const HERO_MAGIC_RESIST = 0.3;
 export const ATTACK_VARIANCE = 0.12;

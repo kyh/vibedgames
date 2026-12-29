@@ -11,6 +11,8 @@ import {
 import { MELEE_HALF_ANGLE, MELEE_OVERREACH, RANGED_BASIC_HIT_RADIUS } from "./combat-geometry.ts";
 import { ATTACK_VARIANCE, attackIntervalMs, respawnTime } from "../data/config.ts";
 import type { DamageType } from "../data/config.ts";
+import { exposed, firstCover, inTouch } from "./cover.ts";
+import type { CoverHit } from "./cover.ts";
 import { angleDelta, angleOf, norm, rand } from "./math.ts";
 import {
   absorbShield,
@@ -34,6 +36,9 @@ export const isBreakable = (u: Unit) => u.kind === "prop" && u.alive;
 const MELEE_CLEAVE_CAP = 3;
 const MELEE_CLEAVE_FALLOFF = 0.5;
 
+/** Where a golem's fists land: this far ahead of it, this wide. */
+export const GOLEM_SLAM = { ahead: 2, radius: 2.6 } as const;
+
 const meleeReach = (u: Unit) => u.attackRange + MELEE_OVERREACH;
 
 const UNIFORM_SWING: RhythmStep = { dmgMult: 1, timeMult: 1 };
@@ -53,6 +58,8 @@ export interface DamageOpts {
   ap?: number;
   silentFx?: boolean;
   forceCrit?: boolean;
+  /** Who to name when nobody struck the blow. */
+  source?: string;
 }
 
 export const applyKnockback = (u: Unit, fromX: number, fromY: number, force: number, w: World) => {
@@ -66,7 +73,12 @@ export const applyKnockback = (u: Unit, fromX: number, fromY: number, force: num
   u.kbUntil = w.now + 260;
 };
 
-export const handleDeath = (w: World, victim: Unit, killerId: string | null) => {
+export const handleDeath = (
+  w: World,
+  victim: Unit,
+  killerId: string | null,
+  killerName = "the arena",
+) => {
   victim.alive = false;
   victim.vx = 0;
   victim.vy = 0;
@@ -102,7 +114,7 @@ export const handleDeath = (w: World, victim: Unit, killerId: string | null) => 
     }
 
     victim.respawnAt = w.now + respawnTime(victim.level) * 1000;
-    awardKill(w, killerId, victim);
+    awardKill(w, killerId, victim, killerName);
   } else if (victim.kind === "creep") {
     victim.respawnAt = w.now + 1200;
     awardCreepKill(w, killerId, victim);
@@ -173,7 +185,7 @@ export const dealDamage = (
   }
 
   if (victim.hp <= 0) {
-    handleDeath(w, victim, attacker?.ownerId ?? null);
+    handleDeath(w, victim, attacker?.ownerId ?? null, attacker?.name ?? opts.source);
   }
 
   return heavy;
@@ -204,7 +216,7 @@ const breakProp = (w: World, prop: Unit, killerId: string | null) => {
       const inRange =
         (t.x - prop.x) ** 2 + (t.y - prop.y) ** 2 <= (KEG_BLAST.radius + t.radius) ** 2;
 
-      if (!inRange) {
+      if (!inRange || !exposed(prop.x, prop.y, t)) {
         continue;
       }
 
@@ -234,6 +246,7 @@ const breakProp = (w: World, prop: Unit, killerId: string | null) => {
       gold: PROP_COIN_GOLD,
       id: nextId(w, "coin"),
       landAt: w.now,
+      loot: true,
       x: prop.x,
       y: prop.y,
     });
@@ -287,7 +300,10 @@ const applyOnHit = (w: World, p: Projectile, u: Unit) => {
   }
 };
 
-const burstProjectile = (w: World, p: Projectile) => {
+const isBehind = (p: Projectile, shield: Unit, u: Unit) =>
+  (u.x - shield.x) * p.vx + (u.y - shield.y) * p.vy > 0;
+
+const burstProjectile = (w: World, p: Projectile, on: Unit | null = null) => {
   const owner = w.units.get(p.ownerId) ?? null;
 
   for (const u of w.units.values()) {
@@ -295,9 +311,13 @@ const burstProjectile = (w: World, p: Projectile) => {
       continue;
     }
 
+    if (on?.kind === "prop" && u.kind !== "prop" && isBehind(p, on, u)) {
+      continue;
+    }
+
     const reach = p.radius + u.radius;
 
-    if ((u.x - p.x) ** 2 + (u.y - p.y) ** 2 <= reach * reach) {
+    if ((u.x - p.x) ** 2 + (u.y - p.y) ** 2 <= reach * reach && exposed(p.x, p.y, u)) {
       dealDamage(w, owner, u, p.damage, p.dtype, { ap: owner?.abilityPower, isAttack: p.isAttack });
       applyOnHit(w, p, u);
     }
@@ -310,7 +330,7 @@ const onProjectileHit = (w: World, p: Projectile, primary: Unit) => {
   const owner = w.units.get(p.ownerId) ?? null;
 
   if (p.radius > 0) {
-    burstProjectile(w, p);
+    burstProjectile(w, p, primary);
   } else {
     dealDamage(w, owner, primary, p.damage, p.dtype, {
       ap: owner?.abilityPower,
@@ -326,6 +346,11 @@ export const spawnProjectile = (w: World, owner: Unit, a: SpawnProjArgs) => {
   const d = a.target ? norm(a.target.x - owner.x, a.target.y - owner.y) : norm(dx, dy);
   dx = d.x;
   dy = d.y;
+
+  const muzzle = owner.radius + 0.3;
+  const x = owner.x + dx * muzzle;
+  const y = owner.y + dy * muzzle;
+  const pressed = firstCover(owner.x, owner.y, x, y) !== null;
 
   const p: Projectile = {
     burstAtEnd: a.burstAtEnd ?? false,
@@ -348,12 +373,14 @@ export const spawnProjectile = (w: World, owner: Unit, a: SpawnProjArgs) => {
     traveled: 0,
     vx: dx * a.speed,
     vy: dy * a.speed,
-    x: owner.x + dx * (owner.radius + 0.3),
-    y: owner.y + dy * (owner.radius + 0.3),
+    x: pressed ? owner.x : x,
+    y: pressed ? owner.y : y,
   };
 
   w.projectiles.set(p.id, p);
 };
+
+const PROP_GRAZE = 0.25;
 
 const scanProjectileHits = (w: World, p: Projectile) => {
   for (const u of w.units.values()) {
@@ -361,7 +388,7 @@ const scanProjectileHits = (w: World, p: Projectile) => {
       continue;
     }
 
-    if (u.team === p.team || u.id === p.ownerId) {
+    if (u.id === p.ownerId || (u.team === p.team && u.kind !== "prop")) {
       continue;
     }
 
@@ -373,13 +400,19 @@ const scanProjectileHits = (w: World, p: Projectile) => {
       continue;
     }
 
-    const reach = p.hitRadius + u.radius;
+    const reach = (u.kind === "prop" ? PROP_GRAZE : p.hitRadius) + u.radius;
     const overlap = (u.x - p.x) ** 2 + (u.y - p.y) ** 2 <= reach * reach;
 
-    if (overlap) {
+    if (overlap && exposed(p.x, p.y, u)) {
+      if (u.team === p.team) {
+        w.fx.push({ kind: p.kind, t: "fizzle", x: p.x, y: p.y });
+
+        return true;
+      }
+
       onProjectileHit(w, p, u);
 
-      if (!p.pierce) {
+      if (!p.pierce || u.kind === "prop") {
         return true;
       }
 
@@ -405,28 +438,57 @@ const expireProjectile = (w: World, p: Projectile) => {
   }
 };
 
+const strikeCover = (w: World, p: Projectile, wall: CoverHit) => {
+  if (p.radius > 0) {
+    burstProjectile(w, p);
+  }
+
+  const speed = p.speed || 1;
+  w.fx.push({
+    cover: wall.cover,
+    dx: p.vx / speed,
+    dy: p.vy / speed,
+    kind: p.kind,
+    t: "coverHit",
+    x: p.x,
+    y: p.y,
+  });
+};
+
+const ARM = 0.9;
+
+const steer = (w: World, p: Projectile) => {
+  if (p.targetId === null || p.targetId === "") {
+    return false;
+  }
+
+  const t = w.units.get(p.targetId);
+
+  if (t && t.alive && !isUntargetable(t)) {
+    const d = norm(t.x - p.x, t.y - p.y);
+    p.vx = d.x * p.speed;
+    p.vy = d.y * p.speed;
+  }
+
+  return true;
+};
+
 export const stepProjectiles = (w: World, dt: number) => {
   const flying = [...w.projectiles.values()];
 
   for (const p of flying) {
-    if (p.targetId !== null && p.targetId !== "") {
-      const t = w.units.get(p.targetId);
-
-      if (t && t.alive && !isUntargetable(t)) {
-        const d = norm(t.x - p.x, t.y - p.y);
-        p.vx = d.x * p.speed;
-        p.vy = d.y * p.speed;
-      }
-    }
-
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.traveled += p.speed * dt;
+    const flown = steer(w, p) ? 0 : p.traveled + ARM;
+    const wall = firstCover(p.x, p.y, p.x + p.vx * dt, p.y + p.vy * dt, flown);
+    p.x = wall?.x ?? p.x + p.vx * dt;
+    p.y = wall?.y ?? p.y + p.vy * dt;
+    p.traveled += wall?.far ?? p.speed * dt;
 
     const consumed = scanProjectileHits(w, p);
 
-    if (consumed || p.traveled >= p.range) {
-      if (!consumed) {
+    if (consumed || wall || p.traveled >= p.range) {
+      if (!consumed && wall) {
+        strikeCover(w, p, wall);
+      } else if (!consumed) {
         expireProjectile(w, p);
       }
 
@@ -457,7 +519,7 @@ const doSpinHit = (w: World, u: Unit, s: SwingHit, aoe: number) => {
       continue;
     }
 
-    if (Math.hypot(t.x - u.x, t.y - u.y) > aoe + t.radius) {
+    if (Math.hypot(t.x - u.x, t.y - u.y) > aoe + t.radius || !inTouch(u, t)) {
       continue;
     }
 
@@ -470,9 +532,7 @@ const doSpinHit = (w: World, u: Unit, s: SwingHit, aoe: number) => {
 const doRangedHit = (w: World, u: Unit, s: SwingHit) => {
   w.fx.push({
     ang: u.facing,
-    dtype: u.attackDamageType,
-    melee: false,
-    r: 0.8,
+    kind: u.attackKind,
     t: "swing",
     x: u.x + s.fx * 0.45,
     y: u.y + s.fy * 0.45,
@@ -516,7 +576,7 @@ const meleeConeHits = (w: World, u: Unit, raw: number) => {
     const ry = t.y - u.y;
     const d = Math.hypot(rx, ry);
 
-    if (d > reach + t.radius) {
+    if (d > reach + t.radius || !inTouch(u, t)) {
       continue;
     }
 
@@ -550,6 +610,18 @@ const doMeleeHit = (w: World, u: Unit, s: SwingHit) => {
     u.kind === "hero"
       ? (CHAMP_BY_ID[u.champId]?.cleaveTargets ?? MELEE_CLEAVE_CAP)
       : MELEE_CLEAVE_CAP;
+
+  if (u.champId === "frostgolem") {
+    w.fx.push({
+      dx: s.fx,
+      dy: s.fy,
+      r: GOLEM_SLAM.radius,
+      t: "strike",
+      tag: "golem",
+      x: u.x + s.fx * GOLEM_SLAM.ahead,
+      y: u.y + s.fy * GOLEM_SLAM.ahead,
+    });
+  }
 
   const hits = meleeConeHits(w, u, s.raw);
 

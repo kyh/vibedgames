@@ -1185,12 +1185,79 @@ export class Audio {
     this.noise({ at: t, dur: 0.1, filter: { from: 5000, type: "highpass" }, gain: 0.12, x, y });
     this.tone({ at: t, dur: 0.1, freq: 240, gain: 0.06, slideTo: 90, type: "sine", x, y });
   }
+  /** A shot stopped by cover: rustle for leaves, knock for stone, thump for earth. */
+  thud(cover: string, solid: boolean, x: number, y: number) {
+    if (!this.mix({ x, y }, 1) || !this.gate(`thud:${cover}`, 55)) {
+      return;
+    }
+
+    this.phrase("routine", () => {
+      const at = this.now();
+      const j = jit();
+
+      if (cover === "leaf") {
+        const filter = { from: 2600 * j, type: "bandpass" } as const;
+        this.noise({ at, dur: 0.13, filter, gain: 0.16, x, y });
+        this.noise({ at: at + 0.05, dur: 0.1, filter, gain: 0.07, x, y });
+      } else if (cover === "stone") {
+        this.tone({
+          at,
+          dur: 0.05,
+          freq: 940 * j,
+          gain: 0.1,
+          slideTo: 610,
+          type: "triangle",
+          x,
+          y,
+        });
+        this.noise({ at, dur: 0.03, filter: { from: 3600, type: "highpass" }, gain: 0.16, x, y });
+      } else {
+        this.tone({ at, dur: 0.09, freq: 150 * j, gain: 0.2, slideTo: 80, type: "sine", x, y });
+        this.noise({ at, dur: 0.08, filter: { from: 620, type: "lowpass" }, gain: 0.2, x, y });
+      }
+
+      if (solid) {
+        this.tone({
+          at,
+          dur: 0.1,
+          freq: 210 * j,
+          gain: 0.12,
+          slideTo: 150,
+          type: "triangle",
+          x,
+          y,
+        });
+      }
+    });
+  }
   land() {
     if (!this.gate("land", 150)) {
       return;
     }
 
     this.noise({ dur: 0.08, filter: { from: 700, type: "lowpass" }, gain: 0.1 });
+  }
+
+  /** A heavy weapon or a heavy body coming down on the ground, hit or miss. */
+  slam(x: number, y: number) {
+    if (!this.mix({ x, y }, 1) || !this.gate("slam", 90)) {
+      return;
+    }
+
+    this.phrase("routine", () => {
+      const at = this.now();
+      const j = jit();
+      this.tone({ at, dur: 0.2, freq: 120 * j, gain: 0.3, slideTo: 48, type: "sine", x, y });
+      this.noise({ at, dur: 0.16, filter: { from: 820, type: "lowpass" }, gain: 0.26, x, y });
+      this.noise({
+        at: at + 0.03,
+        dur: 0.1,
+        filter: { from: 2100 * j, type: "bandpass" },
+        gain: 0.08,
+        x,
+        y,
+      });
+    });
   }
 
   explosion(x?: number, y?: number) {

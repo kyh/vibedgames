@@ -5,14 +5,46 @@ import { speakerIcon } from "./sound-toggle.ts";
 /** z-index of every pause overlay — above any game HUD. */
 export const PAUSE_OVERLAY_Z = 2_147_483_000;
 
+const PAD_CONFIRM = 0;
+
+const PAD_STEP = new Map([
+  [12, -1],
+  [13, 1],
+  [14, -1],
+  [15, 1],
+]);
+
+const pressOnButtons = (root: HTMLElement, index: number) => {
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+  const focused = buttons.find((button) => button === document.activeElement);
+  const at = focused ? buttons.indexOf(focused) : -1;
+  const step = PAD_STEP.get(index);
+
+  if (step !== undefined && buttons.length > 0) {
+    const next = at === -1 ? 0 : (at + step + buttons.length) % buttons.length;
+    buttons[next]?.focus();
+
+    return true;
+  }
+
+  if (index === PAD_CONFIRM && focused) {
+    focused.click();
+
+    return true;
+  }
+
+  return false;
+};
+
 /**
  * While a pause UI is visible the game loop is often frozen, so nothing polls
- * the physical pad — this rAF poller fills the gap: any FRESH button press
- * resumes (buttons already held when the overlay appeared don't count, so the
- * press that triggered a pause can't instantly undo it). Call on show(), call
- * the returned stop on hide().
+ * the physical pad — this rAF poller fills the gap: the D-pad walks the
+ * overlay's buttons, A presses the one in focus, and any other FRESH button
+ * press resumes (buttons already held when the overlay appeared don't count, so
+ * the press that triggered a pause can't instantly undo it). Call on show(),
+ * call the returned stop on hide().
  */
-export const resumeOnPadPress = () => {
+export const resumeOnPadPress = (root: HTMLElement) => {
   let raf = 0;
   let prev: readonly boolean[] | null = null;
 
@@ -30,19 +62,14 @@ export const resumeOnPadPress = () => {
     }
 
     const cur = pad ? pad.buttons.map((b) => b.pressed) : null;
-
-    if (cur && prev) {
-      for (let i = 0; i < cur.length; i += 1) {
-        if (cur[i] === true && prev[i] !== true) {
-          resumeGame();
-
-          return;
-        }
-      }
-    }
-
+    const before = prev;
+    const fresh = cur && before ? cur.findIndex((on, i) => on && before[i] !== true) : -1;
     prev = cur;
     raf = requestAnimationFrame(poll);
+
+    if (fresh !== -1 && !pressOnButtons(root, fresh)) {
+      resumeGame();
+    }
   };
 
   raf = requestAnimationFrame(poll);
@@ -167,9 +194,14 @@ export const createPauseShell = (options: PauseShellOptions) => {
   };
 
   const onResumeKeydown = (event: KeyboardEvent) => {
+    if (event.repeat) {
+      event.preventDefault();
+
+      return;
+    }
+
     if (
       event.key === "Escape" ||
-      event.repeat ||
       (isInteractive(event.target) &&
         event.target instanceof Node &&
         root?.contains(event.target) === true) ||
@@ -236,20 +268,31 @@ export const createPauseShell = (options: PauseShellOptions) => {
         event.stopPropagation();
         toggleSound();
       });
+      soundToggle.addEventListener("click", (event) => {
+        if (event.detail === 0) {
+          toggleSound();
+        }
+      });
       drawSound();
       root.append(soundToggle);
     }
 
     document.body.append(root);
     sealPointerEvents(root, { keepClick: isInteractive });
-    stopPadResume = resumeOnPadPress();
+    stopPadResume = resumeOnPadPress(root);
 
     if (fade > 0) {
       requestAnimationFrame(() => root?.style.setProperty("opacity", "1"));
     }
 
+    const pressed = new Set<number>();
+    root.addEventListener("pointerdown", (event) => {
+      pressed.add(event.pointerId);
+    });
     root.addEventListener("pointerup", (event) => {
-      if ((options.modalOpen?.() ?? false) || isInteractive(event.target)) {
+      const fresh = pressed.delete(event.pointerId);
+
+      if (!fresh || (options.modalOpen?.() ?? false) || isInteractive(event.target)) {
         return;
       }
 

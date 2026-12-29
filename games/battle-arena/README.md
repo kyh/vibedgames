@@ -1,6 +1,6 @@
 # Battle Arena
 
-3D online PvP action-RPG (Three.js): pick a champion, fight bots or other players in a hexagonal dungeon hall. Deployed at `battle-arena.vibedgames.com`.
+3D online PvP action-RPG (Three.js): pick a champion, fight five bots or other players for the throne in a forest of rivers, bridges and hills. The rules follow Overthrow: six players, first to 20 kills, coins thrown from the middle, item drops on the sides. Skeleton camps and two golem glades pay gold in between. Trees, hedges, stones and cliffs stop shots; spells dropped on the ground reach over them. The look is written down in [`art/LOOK.md`](art/LOOK.md). Deployed at `battle-arena.vibedgames.com`.
 
 ## Develop
 
@@ -8,7 +8,7 @@
 pnpm dev:battle-arena                       # http://localhost:5194
 pnpm --filter @repo/battle-arena typecheck
 pnpm --filter @repo/battle-arena build
-pnpm --filter @repo/battle-arena test       # sim harness (tools/verify-timing.mts) + pure-logic tests (tools/verify-logic.mts) + headless host/guest netcode under latency and jitter (tools/verify-netcode.mts)
+pnpm --filter @repo/battle-arena test       # sim harness (tools/verify-timing.mts) + pure-logic tests (tools/verify-logic.mts) + headless host/guest netcode under latency and jitter (tools/verify-netcode.mts) + what stops a shot and what doesn't (tools/verify-cover.mts)
 ```
 
 ## Routes

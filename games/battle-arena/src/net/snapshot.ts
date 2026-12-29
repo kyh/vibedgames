@@ -148,6 +148,7 @@ export const emptyGuestWorld: () => World = () => ({
   boss: { alive: true, hp: 4000, maxHp: 4000, x: BOSS_POS.x, y: BOSS_POS.y },
   campRespawnAt: {},
   coins: [],
+  decided: null,
   deliveries: [],
   fx: [],
   gameTime: 0,

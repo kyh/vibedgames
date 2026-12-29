@@ -169,7 +169,7 @@ export const featuredGames: FeaturedGame[] = [
     clip: "/clips/battle-arena.mp4",
     colorScheme: "dark",
     description:
-      "A 3D online action RPG: pick a champion and fight bots or other players in a hexagonal dungeon hall.",
+      "A 3D online action RPG: pick a champion and fight five rivals for the throne in a forest of rivers, bridges and hills.",
     name: "Battle Arena",
     preview: "/covers/battle-arena.webp",
     previewPortrait: "/covers/battle-arena-portrait.webp",
