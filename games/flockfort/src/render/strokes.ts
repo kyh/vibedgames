@@ -189,7 +189,7 @@ void main() {
   } else if (vKind == 13) {
     float n = floor(a * 7.0 / 6.28318 + 0.5);
     float own1 = fract(sin(n * 12.9 + vSeed * 78.0) * 437.5);
-    float off = a - n * 6.28318 / 7.0 + sin(r * 11.0 + n * 2.0) * 0.16 + (own1 - 0.5) * 0.5;
+    float off = a - n * 6.28318 / 7.0 + (abs(fract(r * 2.7 + own1) - 0.5) * 4.0 - 1.0) * 0.1 + (own1 - 0.5) * 0.5;
     float reach1 = (0.62 + own1 * 0.36) * smoothstep(-0.05, 0.12, vAge) * (1.0 - late * late);
     float thin = 0.055 * (1.0 - r / max(0.01, reach1));
     d = max(abs(off) * r - thin, r - reach1);
@@ -213,7 +213,7 @@ void main() {
   vec3 tone = mix(mix(vShade, vTint, lit), vec3(0.78, 0.64, 0.42), rim);
   tone = mix(tone, vTint * 1.18, wall * (1.0 - pit));
   tone = mix(tone, vShade * 0.68, pit);
-  if (vKind == 8 || vKind == 13) { tone *= mix(vec3(1.0), vec3(0.3, 0.27, 0.62), uNight); }
+  if (vKind == 8 || vKind == 13) { tone *= mix(vec3(1.0), vKind == 8 ? vec3(0.3, 0.27, 0.62) : vec3(0.5, 0.44, 0.9), uNight); }
   if (vKind == 3) { tone *= mix(vec3(1.0), vec3(0.46, 0.5, 0.95), uNight); }
   gl_FragColor = vec4(atmosphere(tone, vWorld.xz, 0.0), cover);
   #include <colorspace_fragment>

@@ -68,7 +68,8 @@ export class Stage {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / Math.max(1, height);
-    inkWidth.value = 1 / Math.max(320, Math.min(540, height / 2));
+    const lines = Math.max(320, Math.min(540, height / 2));
+    inkWidth.value = (this.camera.aspect < 1 ? 0.72 : 1) / lines;
     this.zoom = this.camera.aspect < 1 ? 1.22 : 1;
     this.camera.updateProjectionMatrix();
   }

@@ -200,6 +200,8 @@ export class Actor {
   readonly root = new THREE.Group();
   private readonly ring: THREE.Mesh;
   private readonly smudge: THREE.Mesh;
+  private readonly hint = flatDisc(new THREE.RingGeometry(0.88, 1, 40), 0.32, 0);
+  private flying = false;
   readonly tag: THREE.Sprite;
   /** How much of the tag its letters fill. */
   readonly tagWide: number;
@@ -288,7 +290,6 @@ export class Actor {
 
     if (this.ring.material instanceof THREE.MeshBasicMaterial) {
       this.ring.material.color.set(own ? "#ffffff" : badge);
-      this.ring.material.depthTest = !own;
     }
 
     if (this.smudge.material instanceof THREE.MeshBasicMaterial) {
@@ -300,6 +301,20 @@ export class Actor {
       this.ring.material.stencilRef = 1;
       this.ring.material.stencilFuncMask = 1;
       this.ring.material.stencilFunc = THREE.NotEqualStencilFunc;
+    }
+
+    if (own) {
+      this.ring.add(this.hint);
+    }
+
+    this.hint.rotation.x = 0;
+
+    if (this.hint.material instanceof THREE.MeshBasicMaterial) {
+      this.hint.material.depthFunc = THREE.GreaterDepth;
+      this.hint.material.stencilWrite = true;
+      this.hint.material.stencilRef = 1;
+      this.hint.material.stencilFuncMask = 1;
+      this.hint.material.stencilFunc = THREE.NotEqualStencilFunc;
     }
 
     this.ring.renderOrder = own ? 4 : 3;
@@ -864,7 +879,20 @@ export class Actor {
     this.present(unit, s, puppet.figure.tall * this.size + lift * 0.9);
   }
 
+  private soar(flying: boolean) {
+    if (flying === this.flying) {
+      return;
+    }
+
+    this.flying = flying;
+
+    for (const { mesh, role } of this.meshes) {
+      mesh.castShadow = !flying && !this.faint && role === "skin";
+    }
+  }
+
   private present(unit: Unit, s: Scene, tall: number) {
+    this.soar(s.toss > GRIP);
     this.ring.visible = !s.faint && s.toss === 0 && s.shown > 0.5;
     this.smudge.visible = !s.faint && s.shown > 0.3;
     this.tag.visible =
@@ -1051,7 +1079,7 @@ export class Actor {
     this.faint = faint;
 
     for (const { mesh, role } of this.meshes) {
-      mesh.castShadow = !faint && role === "skin";
+      mesh.castShadow = !faint && !this.flying && role === "skin";
 
       if (role === "skin") {
         mesh.material = faint ? ghostSkin : this.paints.skin;
@@ -1070,7 +1098,7 @@ export class Actor {
       paint.dispose();
     }
 
-    for (const disc of [this.ring, this.smudge]) {
+    for (const disc of [this.ring, this.hint, this.smudge]) {
       disc.geometry.dispose();
 
       if (disc.material instanceof THREE.Material) {

@@ -201,9 +201,10 @@ const VEIL = `
   uniform float uVeil;
   vec3 unveil(vec3 tone, vec3 on) {
     float dab = texture2D(uGrain, on.xy * 0.22 + on.z * 0.13).g;
-    if (dab > mix(0.12, 1.0, uVeil * 4.0)) discard;
+    if (dab > mix(0.1, 1.0, uVeil * 2.4)) discard;
     float there = uVeil < 1.0 ? smoothstep(-0.05, 0.05, mix(0.05, 0.85, uVeil) - dab) : 1.0;
-    return mix(mix(vec3(0.07, 0.23, 0.13), vec3(0.035, 0.035, 0.17), uNight), tone, there);
+    vec3 dim = mix(vec3(0.07, 0.23, 0.13), vec3(0.035, 0.035, 0.17), uNight);
+    return mix(mix(dim, tone, 0.3), tone, there);
   }`;
 
 /** Paint a lit material flat: two tones, a brushed edge, no shine. */
