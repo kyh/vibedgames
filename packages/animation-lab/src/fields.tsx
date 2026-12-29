@@ -30,23 +30,31 @@ export const Group = ({
   label,
   id = label,
   count,
+  current = false,
+  open,
   children,
 }: {
   label: string;
   id?: string;
   count?: number;
+  current?: boolean;
+  open?: boolean | undefined;
   children: ReactNode;
-}) => (
-  <Collapsible.Root {...useContext(Sections)(id)} className="group">
-    <Collapsible.Trigger className="summary">
-      {label}
-      {count !== undefined && <small>{count}</small>}
-    </Collapsible.Trigger>
-    <Collapsible.Panel keepMounted>
-      <div className="rows">{children}</div>
-    </Collapsible.Panel>
-  </Collapsible.Root>
-);
+}) => {
+  const section = useContext(Sections)(id);
+
+  return (
+    <Collapsible.Root {...section} open={open ?? section.open} className="group">
+      <Collapsible.Trigger className={current ? "summary current" : "summary"}>
+        {label}
+        {count !== undefined && <small>{count}</small>}
+      </Collapsible.Trigger>
+      <Collapsible.Panel keepMounted>
+        <div className="rows">{children}</div>
+      </Collapsible.Panel>
+    </Collapsible.Root>
+  );
+};
 
 export const Switch = ({
   label,
@@ -133,7 +141,14 @@ export const Choices = ({
       <div ref={list} className="choices">
         {Object.entries(Object.groupBy(visible, (item) => item.group ?? "Actions")).map(
           ([group, entries = []]) => (
-            <Group key={group} id={`actions:${group}`} label={group} count={entries.length}>
+            <Group
+              key={group}
+              id={`actions:${group}`}
+              label={group}
+              count={entries.length}
+              current={entries.some((item) => item.id === value)}
+              open={query.trim() ? true : undefined}
+            >
               {entries.map((item) => (
                 <Button
                   key={item.id}
@@ -221,6 +236,7 @@ interface Range {
 
 export const NumberField = ({ label, min, max, step, value, change }: Range) => {
   const [draft, setDraft] = useState<string | null>(null);
+  const shown = useRef("");
 
   return (
     <Input
@@ -231,12 +247,14 @@ export const NumberField = ({ label, min, max, step, value, change }: Range) => 
       step={step}
       value={draft ?? String(Number(value.toFixed(3)))}
       onFocus={(e) => {
+        shown.current = e.currentTarget.value;
+        setDraft(shown.current);
         e.currentTarget.select();
       }}
       onValueChange={setDraft}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
-          e.currentTarget.value = String(value);
+          e.currentTarget.value = shown.current;
         }
 
         if (e.key === "Enter" || e.key === "Escape") {
@@ -246,7 +264,7 @@ export const NumberField = ({ label, min, max, step, value, change }: Range) => 
       onBlur={(e) => {
         const n = e.currentTarget.valueAsNumber;
 
-        if (draft !== null && Number.isFinite(n)) {
+        if (e.currentTarget.value !== shown.current && Number.isFinite(n)) {
           change(Math.max(min, Math.min(max, n)));
         }
 

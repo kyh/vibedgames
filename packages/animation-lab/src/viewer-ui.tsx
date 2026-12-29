@@ -203,7 +203,13 @@ const useTracks = (lab: Lab, revision: string) => {
     return [];
   }
 
-  return baked?.revision === revision ? baked.tracks : buildTracks(clip, []);
+  if (baked?.revision === revision) {
+    return baked.tracks;
+  }
+
+  const pending = baked?.tracks.filter((track) => track.kind === "joint") ?? [];
+
+  return [...buildTracks(clip, []), ...pending.map((track) => ({ ...track, curve: [] }))];
 };
 
 interface Props {

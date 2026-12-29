@@ -13,7 +13,10 @@ const turn = (degrees: number) => {
 const clip = {
   id: "kick",
   duration: 2,
-  events: [{ time: 0.5, label: "Contact" }],
+  events: [
+    { time: 0.5, label: "Contact" },
+    { time: 1, label: "Contact" },
+  ],
   frames: [0, 1],
   profile: { contacts: { footl: [[0, 0.4]] } },
   seek: () => ({}),
@@ -21,7 +24,14 @@ const clip = {
 
 test("timeline rows place events, holds and contacts by share of the clip", () => {
   assert.deepEqual(buildTracks(clip, []), [
-    { kind: "event", label: "Contact", spans: [[0.25, 0.25]] },
+    {
+      kind: "event",
+      label: "Contact",
+      spans: [
+        [0.25, 0.25],
+        [0.5, 0.5],
+      ],
+    },
     {
       kind: "frames",
       label: "Frames",

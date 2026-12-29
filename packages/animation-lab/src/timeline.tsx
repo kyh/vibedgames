@@ -88,10 +88,12 @@ const Playhead = ({
   clock,
   duration,
   seek,
+  step,
 }: {
   clock: Clock;
   duration: number;
   seek: (time: number) => void;
+  step: (direction: number) => void;
 }) => (
   <Slider.Root
     className="playhead"
@@ -100,6 +102,15 @@ const Playhead = ({
     step={0.001}
     value={useTime(clock)}
     onValueChange={seek}
+    onKeyDownCapture={(event) => {
+      const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+
+      if (direction !== undefined) {
+        event.preventDefault();
+        event.stopPropagation();
+        step(direction);
+      }
+    }}
   >
     <Slider.Control className="track">
       <Slider.Track>
@@ -139,6 +150,7 @@ const Tracks = ({
   duration,
   name,
   seek,
+  step,
 }: {
   tracks: Track[];
   failures: Finding[];
@@ -146,6 +158,7 @@ const Tracks = ({
   duration: number;
   name: string;
   seek: (time: number) => void;
+  step: (direction: number) => void;
 }) => {
   const sections = useContext(Sections);
   const joints = tracks.filter((track) => track.kind === "joint");
@@ -194,7 +207,7 @@ const Tracks = ({
             <Collapsible.Panel>{joints.map(lane)}</Collapsible.Panel>
           </Collapsible.Root>
         )}
-        <Playhead clock={clock} duration={duration} seek={seek} />
+        <Playhead clock={clock} duration={duration} seek={seek} step={step} />
       </div>
     </div>
   );
@@ -221,6 +234,10 @@ export const Timeline = ({
 
   const seek = (time: number) => {
     lab.seek(time);
+  };
+
+  const step = (direction: number) => {
+    lab.step(direction);
   };
 
   return (
@@ -252,7 +269,7 @@ export const Timeline = ({
               "Previous frame",
               "M5 5v14M19 5 9 12l10 7Z",
               () => {
-                lab.step(-1);
+                step(-1);
               },
               still,
             )}
@@ -267,7 +284,7 @@ export const Timeline = ({
               "Next frame",
               "M19 5v14M5 5l10 7-10 7Z",
               () => {
-                lab.step(1);
+                step(1);
               },
               still,
             )}
@@ -302,6 +319,7 @@ export const Timeline = ({
             duration={duration}
             name={name}
             seek={seek}
+            step={step}
           />
         )}
         {!layout.saved && (

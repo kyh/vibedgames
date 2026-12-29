@@ -27,11 +27,13 @@ const turning = (samples: readonly Pose[], joint: string, dt: number) =>
 export const buildTracks = (clip: Clip, samples: readonly Pose[]) => {
   const { duration, frames = [], events = [], profile = {} } = clip;
 
-  const tracks: Track[] = events.map(({ label, time }) => ({
-    kind: "event",
-    label,
-    spans: [[time / duration, time / duration]],
-  }));
+  const cues = new Map<string, Track["spans"]>();
+
+  for (const { label, time } of events) {
+    cues.set(label, [...(cues.get(label) ?? []), [time / duration, time / duration]]);
+  }
+
+  const tracks: Track[] = [...cues].map(([label, spans]) => ({ kind: "event", label, spans }));
 
   const holds = frames.filter((time) => time < duration);
 

@@ -316,6 +316,10 @@ export const createController = (adapter: Pick<Adapter, "characters" | "views" |
     guidance: () => guidance,
     current: () => ({ clip, clips, character }),
     play: (value = true) => {
+      if (value && "seek" in clip && clip.duration > 0 && time >= clip.duration) {
+        seek(0);
+      }
+
       playing = value;
     },
     seek: (seconds: number) => {

@@ -90,6 +90,8 @@ test("analysis, test sweep and stepping restore the selected pose and clock", ()
   lab.tick(1);
   assert.equal(lab.state().time, 0.5);
   assert.equal(lab.state().playing, false);
+  lab.play();
+  assert.equal(lab.state().time, 0);
 });
 
 test("Three pose snapshots copy world positions and local rotations", () => {

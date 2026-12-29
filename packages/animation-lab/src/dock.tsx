@@ -7,6 +7,8 @@ import { clampSize, layoutStore, panelVisibility, setPanel, sizes } from "./layo
 import type { Edge } from "./layout.ts";
 import { Icon } from "./fields.tsx";
 
+const CROP = 1.25;
+
 const COMPACT = "(max-width:760px),(max-height:500px)";
 
 export const useLayout = (title: string) => {
@@ -115,9 +117,17 @@ const keys = {
   bottom: { ArrowUp: 10, ArrowDown: -10 },
 };
 
+const largest = (edge: Edge) =>
+  Math.round(Math.min(sizes[edge].max, edge === "bottom" ? innerHeight * 0.6 : innerWidth * 0.34));
+
 export const Resize = ({ layout, edge, name }: { layout: Layout; edge: Edge; name: string }) => {
-  const size = layout.size[edge];
+  const max = largest(edge);
+  const size = Math.min(layout.size[edge], max);
   const start = useRef(size);
+
+  const resize = (value: number, commit?: boolean) => {
+    layout.resize(edge, Math.min(value, max), commit);
+  };
 
   const drag = useDrag(
     ({ first, last, movement: [dx, dy] }) => {
@@ -125,7 +135,7 @@ export const Resize = ({ layout, edge, name }: { layout: Layout; edge: Edge; nam
         start.current = size;
       }
 
-      layout.resize(edge, start.current + { left: dx, right: -dx, bottom: -dy }[edge], last);
+      resize(start.current + { left: dx, right: -dx, bottom: -dy }[edge], last);
     },
     { pointer: { keys: false }, threshold: 0 },
   );
@@ -138,10 +148,10 @@ export const Resize = ({ layout, edge, name }: { layout: Layout; edge: Edge; nam
       tabIndex={0}
       aria-label={`Resize ${name}`}
       aria-valuemin={sizes[edge].min}
-      aria-valuemax={sizes[edge].max}
+      aria-valuemax={max}
       aria-valuenow={size}
       onDoubleClick={() => {
-        layout.resize(edge, sizes[edge].initial);
+        resize(sizes[edge].initial);
       }}
       onKeyDown={(event) => {
         const step = Object.entries(keys[edge]).find(([key]) => key === event.key)?.[1];
@@ -149,7 +159,7 @@ export const Resize = ({ layout, edge, name }: { layout: Layout; edge: Edge; nam
         if (step !== undefined) {
           event.preventDefault();
           event.stopPropagation();
-          layout.resize(edge, size + step);
+          resize(size + step);
         }
       }}
     />
@@ -157,7 +167,7 @@ export const Resize = ({ layout, edge, name }: { layout: Layout; edge: Edge; nam
 };
 
 /**
- * Fits the game into the space the panels leave: scaled to cover it, centred on its middle.
+ * Fits the game into the space the panels leave, centred, cropping a tenth off the top and bottom at most.
  * Every canvas as wide as the stage moves with it, so label layers stay lined up. A game may
  * place its canvas again after the scale changes, as Phaser does, so each style change refits.
  */
@@ -188,7 +198,8 @@ export const frameStage = (canvas: HTMLCanvasElement, container: HTMLElement) =>
 
     const width = innerWidth - inset.left - inset.right;
     const height = innerHeight - inset.top - inset.bottom;
-    const scale = String(Math.max(width / innerWidth, height / innerHeight));
+    const whole = height / innerHeight;
+    const scale = String(Math.min(Math.max(width / innerWidth, whole), whole * CROP));
 
     for (const placed of layers) {
       const { layer } = placed;
