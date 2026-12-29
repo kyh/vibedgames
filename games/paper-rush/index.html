@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#f6f3e8" />
+    <meta
+      name="description"
+      content="Choose from ten paper heroes, master two powers and steal the flag in a 3v3 first-person battle on the rooftops of Fold District."
+    />
+    <title>Paper Rush • Capture the Flag</title>
+    <link rel="icon" href="./src/plane.svg" type="image/svg+xml" />
+    <link rel="preload" href="./src/anton.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./src/heroes.webp" as="image" />
+  </head>
+  <body>
+    <canvas id="world" aria-label="Fold District"></canvas>
+    <main id="lobby">
+      <div class="paper"></div>
+      <header>
+        <div class="brand">
+          <img src="./src/plane.svg" alt="" />
+          <div>Paper <span>Rush</span></div>
+        </div>
+        <nav>
+          <button
+            id="sound"
+            type="button"
+            title="Toggle sound (M)"
+            aria-label="Toggle sound"
+          ></button>
+          <button id="help" type="button"><span data-icon="keyboard"></span>Controls</button>
+        </nav>
+      </header>
+      <section id="selection" aria-label="Hero selection">
+        <div class="mode"><span data-icon="flags"></span>Capture the flag<i></i>3v3</div>
+        <h1>Choose your <em>hero</em></h1>
+        <div id="roster" role="group" aria-label="Heroes"></div>
+        <div id="loadout">
+          <div id="skills" aria-live="polite"></div>
+          <button id="deploy" class="cta" type="button">Play<span data-icon="arrow"></span></button>
+        </div>
+      </section>
+      <footer>
+        <span><span data-icon="pin"></span>Fold District</span>
+        <span id="rules">First to 3 captures</span>
+      </footer>
+    </main>
+    <div id="game" hidden>
+      <canvas id="hud"></canvas>
+      <div id="touch" hidden>
+        <div id="stick"><div></div></div>
+        <button type="button" id="jump" aria-label="Jump" data-icon="jump"></button>
+        <button type="button" id="shoot" aria-label="Fire" data-icon="aim"></button>
+        <button type="button" id="reload" aria-label="Reload" data-icon="reload"></button>
+      </div>
+      <button type="button" id="pause" aria-label="Pause" data-icon="pause"></button>
+      <button type="button" id="shift"></button>
+      <button type="button" id="ability"></button>
+    </div>
+    <dialog id="overlay">
+      <div id="sheet">
+        <div class="mode"><span data-icon="flags"></span>Capture the flag</div>
+        <h2></h2>
+        <p id="how">
+          You and two bots defend blue. Bring the red flag to A while your flag is home. Touch a
+          dropped blue flag to return it. First to three captures wins.
+        </p>
+        <div id="instructions"></div>
+        <div id="squads" aria-label="Blue and red team lineups"></div>
+        <div id="summary"></div>
+        <div id="settings">
+          <button type="button" id="audio"></button>
+          <button type="button" id="motion" aria-label="Reduce motion"></button>
+          <label
+            >Look speed<input type="range" id="sensitivity" min="30" max="200" value="100"
+          /></label>
+        </div>
+        <div class="actions">
+          <button type="button" id="back">Hero select</button>
+          <button type="button" class="cta" id="proceed"></button>
+        </div>
+      </div>
+    </dialog>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
