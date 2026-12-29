@@ -171,21 +171,19 @@ export class MenuStage {
     return this.pickIds.get(hit.object) ?? null;
   }
 
+  /** Returns true while the pointer is over a champion. */
   onPointerMove(clientX: number, clientY: number) {
     this.hoverId = this.pick(clientX, clientY);
+
+    return this.hoverId !== null;
   }
 
-  /** Returns true if a champion was clicked (so the caller can ignore the click otherwise). */
   onClick(clientX: number, clientY: number) {
     const id = this.pick(clientX, clientY);
 
-    if (id !== null && id !== "") {
+    if (id !== null) {
       this.select(id);
-
-      return true;
     }
-
-    return false;
   }
 
   private selectedX() {
