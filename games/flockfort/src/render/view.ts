@@ -191,7 +191,7 @@ export class View {
           a: 0,
           f: Math.PI / 2,
           x: MID + off * gap,
-          y: MID + (front ? 1.3 : -2.2) + (i % 2) * (front ? 0.9 : 0.4),
+          y: MID + (front ? 0.7 : -2.7) + (i % 2) * (front ? 0.9 : 0.4),
         });
 
         const actor = this.actors.get(u.id);
@@ -283,7 +283,7 @@ export class View {
     };
 
     painted.uClock.value = now % 1000;
-    painted.uFocus.value.set(this.focus.x, this.focus.y, world === this.dayOnly ? 12 : 7);
+    painted.uFocus.value.set(this.focus.x, this.focus.y, world === this.dayOnly ? 12 : 5.5);
     this.ground.sway(world, view, behind, now, dt);
     this.lamps(world, poses, me);
     this.forts.domes = this.fx.shields;
@@ -604,12 +604,36 @@ export class View {
     const dazed = unit.puff && now - (this.landed.get(unit.id) ?? -9) < 0.6;
     const f = dazed ? Math.PI / 2 : pose.f;
 
+    const x = pose.x + nudge.x + dodge.x + hop.x;
+    const y = pose.y + nudge.y + dodge.y + hop.y;
+
+    if (pose.a > 0) {
+      return { ...pose, f, x, y };
+    }
+
+    const wide = unit.team === "wolf" ? 0.95 : 0.7;
+    const beside = pose.y > PEN.y0 - 0.5 && pose.y < PEN.y1 + 0.5;
+    const facing = pose.x > PEN.x0 - 0.5 && pose.x < PEN.x1 + 0.5 && Math.abs(pose.x - MID) > 1.6;
+
     return {
       ...pose,
       f,
-      x: pose.x + nudge.x + dodge.x + hop.x,
-      y: pose.y + nudge.y + dodge.y + hop.y,
+      x: beside ? View.keepOff(pose.x, x, [PEN.x0 + 0.5, PEN.x1 - 0.5], wide) : x,
+      y: facing ? View.keepOff(pose.y, y, [PEN.y0 + 0.5, PEN.y1 - 0.5], wide) : y,
     };
+  }
+
+  private static keepOff(from: number, to: number, rails: number[], wide: number) {
+    let spot = to;
+
+    for (const rail of rails) {
+      spot =
+        from < rail
+          ? Math.min(spot, Math.max(from, rail - wide))
+          : Math.max(spot, Math.min(from, rail + wide));
+    }
+
+    return spot;
   }
 
   private paceOf(unit: Unit, pose: Pose, last: Pose, now: number, dt: number) {

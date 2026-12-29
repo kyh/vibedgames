@@ -110,6 +110,7 @@ input {
 .map.thin,
 .card.thin,
 .flock.thin,
+.purse.thin,
 .skill.thin {
   opacity: 0;
 }

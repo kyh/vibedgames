@@ -53,7 +53,6 @@ const paintsFor = (veil: THREE.IUniform<number>) => {
     finish(new THREE.MeshLambertMaterial({ depthWrite: false, map: faceMap }), {
       ...CAST,
       brush: 0,
-      veil,
     }),
   );
 

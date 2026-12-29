@@ -539,7 +539,7 @@ export class Hud {
     const tall = window.innerHeight;
     this.boxes = [];
 
-    const whole = [this.coach, this.feed, this.clock, this.map, this.flock];
+    const whole = [this.coach, this.feed, this.clock, this.map, this.flock, this.purse];
     const parts = [this.cards, this.skills].flatMap((row) => [...row.children]);
 
     const bodies = heads.map((h) => ({
