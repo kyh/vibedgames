@@ -11,6 +11,7 @@ and playable, and each has its own README with routes, options and controls.
 | [Crazy Waymo](./crazy-waymo)       | Three.js + Rapier | shared room    | `pnpm dev:crazy-waymo`    | `crazy-waymo.vibedgames.com`    |
 | [Farm](./farm)                     | Phaser 4          | shared farm    | `pnpm dev:farm`           | `farm.vibedgames.com`           |
 | [Flappy Dragons](./flappy-dragons) | Phaser 4          | shared room    | `pnpm dev:flappy-dragons` | `flappy-dragons.vibedgames.com` |
+| [Flockfort](./flockfort)           | Three.js          | 9p sheep/wolf  | `pnpm dev:flockfort`      | `flockfort.vibedgames.com`      |
 | [Kapow!](./kapow)                  | Three.js          | 64p royale     | `pnpm dev:kapow`          | `kapow.vibedgames.com`          |
 | [Lunerfall](./lunerfall)           | Phaser 4          | co-op + versus | `pnpm dev:lunerfall`      | `lunerfall.vibedgames.com`      |
 | [Ancients of Eldermoor](./moba)    | Phaser 4          | online match   | `pnpm dev:moba`           | `moba.vibedgames.com`           |
