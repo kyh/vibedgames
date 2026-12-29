@@ -142,7 +142,7 @@ export const Blocks = ({ blocks, tabIndex }: Focus & { blocks: Block[] }) => (
       return (
         <pre
           key={key}
-          className="bg-input/40 overflow-x-auto rounded-md p-4 font-mono text-xs leading-relaxed"
+          className="bg-card shadow-surface overflow-x-auto rounded-2xl p-4 font-mono text-xs leading-relaxed"
         >
           <code>{block.code}</code>
         </pre>

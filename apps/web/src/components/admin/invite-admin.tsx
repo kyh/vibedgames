@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Badge } from "@repo/ui/components/badge";
+import type { BadgeVariant } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
@@ -54,11 +56,11 @@ const codeStatus = (row: {
   return "available";
 };
 
-const STATUS_BADGE: Record<ReturnType<typeof codeStatus>, string> = {
-  available: "rounded bg-green-900/40 px-2 py-0.5 text-xs text-green-200",
-  expired: "rounded bg-red-900/40 px-2 py-0.5 text-xs text-red-200",
-  revoked: "rounded bg-red-900/40 px-2 py-0.5 text-xs text-red-200",
-  used: "rounded bg-zinc-800 px-2 py-0.5 text-xs text-zinc-300",
+const STATUS_BADGE: Record<ReturnType<typeof codeStatus>, BadgeVariant> = {
+  available: "success",
+  expired: "destructive",
+  revoked: "destructive",
+  used: "default",
 };
 
 const updateToast = (revoked: boolean | undefined) => {
@@ -139,7 +141,7 @@ export const InviteAdmin = () => {
               note: note.trim() || null,
             });
           }}
-          className="bg-input/40 space-y-4 rounded-md p-4 backdrop-blur-sm"
+          className="bg-card shadow-surface space-y-4 rounded-2xl p-5"
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field className="gap-1">
@@ -246,7 +248,7 @@ export const InviteAdmin = () => {
                 return (
                   <li key={row.id} className="flex items-center gap-3 py-3 text-sm">
                     <code className="font-mono text-base">{row.code}</code>
-                    <span className={STATUS_BADGE[status]}>{status}</span>
+                    <Badge variant={STATUS_BADGE[status]}>{status}</Badge>
                     <span className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums">
                       {formatUsd(row.creditMicro)}
                     </span>

@@ -39,7 +39,9 @@ const EnterCode = ({ notice }: { notice?: string }) => {
         <h1 className="text-lg font-light">Connect a device</h1>
         <p className="text-muted-foreground text-sm">Enter the code your terminal shows.</p>
       </div>
-      {notice !== undefined && notice !== "" && <p className="text-sm text-red-400">{notice}</p>}
+      {notice !== undefined && notice !== "" && (
+        <p className="text-sm text-destructive">{notice}</p>
+      )}
       <Input
         aria-label="Device code"
         autoCapitalize="characters"
@@ -47,7 +49,6 @@ const EnterCode = ({ notice }: { notice?: string }) => {
         className="text-center font-mono tracking-[0.3em]"
         placeholder="ABCD2345"
         value={code}
-        variant="frosted"
         onChange={(event) => {
           setCode(event.target.value);
         }}

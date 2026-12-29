@@ -16,6 +16,8 @@ import { authFailureOf } from "#/auth/auth-failure.ts";
 import { authClient } from "#/auth/client.ts";
 import { codeErrorMessage, SIGN_IN_CODE_LENGTH } from "#/auth/sign-in-code.ts";
 
+import { GoogleIcon } from "#/components/ui/brand-icons.tsx";
+
 import { ClaudeButton } from "./claude-button.tsx";
 import { opensOnClaude, signInFailureOf } from "./claude-sign-in.ts";
 
@@ -29,7 +31,38 @@ const safeNextPath = (path?: string) =>
 const inOAuthFlow = () =>
   typeof window !== "undefined" && new URLSearchParams(window.location.search).has("sig");
 
-type AuthFormProps = { callbackUrl?: string } & React.HTMLAttributes<HTMLDivElement>;
+const CONTROL = "h-10 rounded-md";
+
+const CONTROL_BUTTON = `${CONTROL} text-sm`;
+
+const AuthHeader = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <header className="grid gap-2 text-center">
+    <Link
+      to="/discover"
+      aria-label="Vibedgames"
+      className="focus-visible:outline-ring mx-auto rounded-xl transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4"
+    >
+      <img src="/app-icon.webp" alt="" width={56} height={56} className="size-14" />
+    </Link>
+    <h1 className="mt-2 text-2xl font-semibold tracking-tight">{title}</h1>
+    <p className="text-muted-foreground text-sm">{children}</p>
+  </header>
+);
+
+const LegalLinks = () => (
+  <p className="text-muted-foreground text-center text-xs leading-relaxed">
+    By continuing you agree to our
+    <br />
+    <Link to="/terms" className="hover:text-foreground underline underline-offset-2">
+      Terms
+    </Link>{" "}
+    and{" "}
+    <Link to="/privacy" className="hover:text-foreground underline underline-offset-2">
+      Privacy Policy
+    </Link>
+    .
+  </p>
+);
 
 const HydratedForm = ({ children, ...props }: Omit<React.ComponentProps<"form">, "method">) => {
   const hydrated = useHydrated();
@@ -53,7 +86,7 @@ const useSendSignInCode = () =>
     },
   });
 
-const EmailStep = ({ onSent }: { onSent: (email: string) => void }) => {
+const EmailStep = ({ primary, onSent }: { primary: boolean; onSent: (email: string) => void }) => {
   const send = useSendSignInCode();
   const [shakeScope, shake] = useShake();
 
@@ -76,7 +109,7 @@ const EmailStep = ({ onSent }: { onSent: (email: string) => void }) => {
   return (
     <HydratedForm
       ref={shakeScope}
-      className="grid gap-2"
+      className="group/email grid gap-2"
       onSubmit={(event) => {
         void handleSendCode(event);
       }}
@@ -94,14 +127,18 @@ const EmailStep = ({ onSent }: { onSent: (email: string) => void }) => {
                 <Input
                   id="email"
                   data-test="email-input"
+                  aria-describedby={fieldState.error ? "email-error" : undefined}
                   aria-invalid={!!fieldState.error || send.isError}
                   required
                   type="email"
-                  placeholder="name@example.com"
+                  placeholder="Email"
                   autoCapitalize="none"
                   autoComplete="email"
                   autoCorrect="off"
-                  variant="frosted"
+                  className={cn(
+                    CONTROL,
+                    "bg-secondary text-center not-focus-visible:not-aria-invalid:border-transparent",
+                  )}
                   {...field}
                   onChange={(e) => {
                     if (send.isError) {
@@ -112,13 +149,25 @@ const EmailStep = ({ onSent }: { onSent: (email: string) => void }) => {
                   }}
                 />
               </FieldContent>
-              <FieldError>{fieldState.error?.message}</FieldError>
+              <FieldError id="email-error" className="text-center">
+                {fieldState.error?.message}
+              </FieldError>
             </Field>
           )}
         />
       </FieldGroup>
-      <Button type="submit" loading={send.isPending}>
-        Continue with email
+      <Button
+        type="submit"
+        variant={primary ? "brand" : "outline"}
+        aria-label="Continue with email"
+        loading={send.isPending}
+        className={cn(
+          CONTROL_BUTTON,
+          !primary &&
+            "bg-secondary hover:bg-secondary-hover not-disabled:not-group-has-[input:valid]/email:text-muted-foreground",
+        )}
+      >
+        Continue
       </Button>
     </HydratedForm>
   );
@@ -150,11 +199,11 @@ const CodeStep = ({
   });
 
   return (
-    <div className="grid gap-4">
-      <p className="text-muted-foreground text-center text-sm">
+    <div className="grid gap-8">
+      <AuthHeader title="Check your email">
         We sent a {SIGN_IN_CODE_LENGTH}-digit code to{" "}
-        <span className="text-foreground">{email}</span>.
-      </p>
+        <span className="text-foreground select-text">{email}</span>.
+      </AuthHeader>
       <Field className="items-center">
         <FieldLabel className="sr-only" htmlFor="code">
           Sign-in code
@@ -243,10 +292,6 @@ const SocialSignIn = ({ callbackUrl }: { callbackUrl?: string }) => {
   const { socialProviders } = authRoute.useLoaderData();
   const { pending, start } = useSocialSignIn(callbackUrl);
 
-  if (socialProviders.length === 0) {
-    return null;
-  }
-
   return (
     <div className="grid gap-2">
       {socialProviders.map((provider) =>
@@ -265,18 +310,19 @@ const SocialSignIn = ({ callbackUrl }: { callbackUrl?: string }) => {
           <Button
             key={provider}
             type="button"
-            variant="outline"
+            variant="brand"
+            className={cn(CONTROL_BUTTON, "gap-2.5")}
             loading={pending === provider}
             disabled={pending !== null}
             onClick={() => {
               start(provider);
             }}
           >
+            <GoogleIcon className="size-3.5" />
             Continue with {PROVIDER_LABELS[provider]}
           </Button>
         ),
       )}
-      <p className="text-muted-foreground text-center text-xs">or</p>
     </div>
   );
 };
@@ -294,11 +340,12 @@ const ClaudeOnly = ({
 
   return (
     <>
-      <p className="text-muted-foreground text-center text-sm">
-        Sign in to Vibedgames, or create your account, with your Claude account.
-      </p>
+      <AuthHeader title="Welcome to Vibedgames">
+        Log in or register with your Claude account.
+      </AuthHeader>
+      <SignInFailure message={failure} />
       <ClaudeButton
-        className="w-full"
+        className="mt-2 w-full"
         redirecting={pending !== null}
         onClick={() => {
           if (pending === null) {
@@ -306,40 +353,37 @@ const ClaudeOnly = ({
           }
         }}
       />
-      <SignInFailure message={failure} />
-      <p className="text-muted-foreground text-center text-xs">
-        By continuing you agree to our{" "}
-        <Link to="/terms" className="underline">
-          Terms
-        </Link>{" "}
-        and{" "}
-        <Link to="/privacy" className="underline">
-          Privacy Policy
-        </Link>
-        .
-      </p>
       <Button variant="link" size="sm" type="button" className="px-0" onClick={onElsewhere}>
         Use a different login
       </Button>
+      <LegalLinks />
     </>
   );
 };
 
-/**
- * Where a person lands after signing in or up with a credit code in the link
- * (`?invite=`, the name links minted before launch carry): the settings page,
- * whose redeem field picks the code up. A sign-in with no code keeps its own
- * destination.
- */
-export const creditCodeCallback = (code?: string) =>
+const creditCodeCallback = (code?: string) =>
   code !== undefined && code !== ""
     ? `/settings?code=${encodeURIComponent(code)}#credits`
     : undefined;
 
+const Welcome = ({ invite }: { invite?: string }) => (
+  <AuthHeader title="Welcome to Vibedgames">
+    {invite === undefined || invite === "" ? (
+      "Log in or register with your email."
+    ) : (
+      <>
+        Log in or register to redeem code{" "}
+        <span className="text-foreground font-mono">{invite.toUpperCase()}</span>.
+      </>
+    )}
+  </AuthHeader>
+);
+
 /** Signs in or up: a social provider, or an email address and the code sent to it. */
-export const AuthForm = ({ className, callbackUrl, ...props }: AuthFormProps) => {
+export const AuthForm = () => {
   const { socialProviders } = authRoute.useLoaderData();
   const search = authRoute.useSearch();
+  const callbackUrl = creditCodeCallback(search.invite) ?? search.callbackUrl;
   const [email, setEmail] = useState<string>();
 
   const [claudeOnly, setClaudeOnly] = useState(() =>
@@ -350,7 +394,7 @@ export const AuthForm = ({ className, callbackUrl, ...props }: AuthFormProps) =>
 
   if (claudeOnly) {
     return (
-      <div className={cn("grid gap-6", className)} {...props}>
+      <div className="grid gap-6">
         <ClaudeOnly
           callbackUrl={callbackUrl}
           failure={failure}
@@ -362,23 +406,32 @@ export const AuthForm = ({ className, callbackUrl, ...props }: AuthFormProps) =>
     );
   }
 
+  if (email !== undefined) {
+    return (
+      <CodeStep
+        email={email}
+        callbackUrl={callbackUrl}
+        onBack={() => {
+          setEmail(undefined);
+        }}
+      />
+    );
+  }
+
   return (
-    <div className={cn("grid gap-6", className)} {...props}>
-      {email === undefined ? (
-        <>
-          <SignInFailure message={failure} />
-          <SocialSignIn callbackUrl={callbackUrl} />
-          <EmailStep onSent={setEmail} />
-        </>
-      ) : (
-        <CodeStep
-          email={email}
-          callbackUrl={callbackUrl}
-          onBack={() => {
-            setEmail(undefined);
-          }}
-        />
-      )}
+    <div className="grid gap-6">
+      <Welcome invite={search.invite} />
+      <SignInFailure message={failure} />
+      <div className="mt-2 grid gap-6">
+        {socialProviders.length > 0 && (
+          <>
+            <SocialSignIn callbackUrl={callbackUrl} />
+            <hr className="mx-4" />
+          </>
+        )}
+        <EmailStep primary={socialProviders.length === 0} onSent={setEmail} />
+      </div>
+      <LegalLinks />
     </div>
   );
 };
