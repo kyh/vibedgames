@@ -1,5 +1,4 @@
-import { Container } from "@cloudflare/containers";
-import { env } from "cloudflare:workers";
+import { DurableObject } from "cloudflare:workers";
 import type { RecipeName } from "@repo/contract/asset/recipe-schema";
 import {
   MAX_RECIPE_OUTPUT_BYTES,
@@ -10,6 +9,7 @@ import { recipeJobOutput } from "@repo/contract/asset/recipe-job-wire";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { z } from "zod";
 
+import { askContainer, startContainer, stopContainer } from "./container.ts";
 import type { StartBody } from "./job-book.ts";
 import { JobFailureError } from "./job-failure.ts";
 import { fetchAsset } from "./polyhaven.ts";
@@ -58,6 +58,8 @@ const OUTPUT_NAME = /^[a-z0-9_-]+\.(?:png|mp4|glb|fbx|obj|mtl|usd|blend)$/u;
 
 const SETTLE_WAIT_MS = 60_000;
 
+const IDLE_MS = SCENE_IDLE_SECONDS * 1000;
+
 const checkOutputs = (
   outputs: z.infer<typeof runAnswer>["outputs"],
   head: number,
@@ -79,13 +81,21 @@ const checkOutputs = (
  * The snapshot store stays the truth: an edit commits a revision before it is answered, and a
  * container that slept, crashed or holds another revision reloads the current one first.
  */
-export class BlenderSession extends Container {
-  override defaultPort = 8080;
-  override enableInternet = false;
-  override sleepAfter = SCENE_IDLE_SECONDS;
+export class SceneContainer extends DurableObject<Env> {
   private queue: Promise<unknown> = Promise.resolve();
   private settled: Promise<unknown> = Promise.resolve();
   private gate: { at: number; open: () => void } | null = null;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    const { container } = ctx;
+
+    if (container?.running === true) {
+      void ctx.blockConcurrencyWhile(async () => {
+        await container.setInactivityTimeout(IDLE_MS);
+      });
+    }
+  }
 
   /** Runs one scene call after any before it; answers `sceneReply` as JSON text. */
   async run(call: SceneCall) {
@@ -107,15 +117,13 @@ export class BlenderSession extends Container {
 
   /** One output a call wrote, until `forget`. */
   async output(jobId: string, name: string) {
-    return await this.containerFetch(
-      `http://container/scene/jobs/${jobId}/out/${encodeURIComponent(name)}`,
-    );
+    return await askContainer(this.ctx, `/scene/jobs/${jobId}/out/${encodeURIComponent(name)}`);
   }
 
   /** Drops a call's files from the container. */
   async forget(jobId: string) {
     if (this.ctx.container?.running === true) {
-      await this.containerFetch(`http://container/scene/jobs/${jobId}`, { method: "DELETE" });
+      await askContainer(this.ctx, `/scene/jobs/${jobId}`, { method: "DELETE" });
     }
   }
 
@@ -144,14 +152,14 @@ export class BlenderSession extends Container {
 
   /** Stops the container and forgets the session, for a deleted scene. */
   async end() {
-    await this.destroy();
+    await stopContainer(this.ctx);
     await this.ctx.storage.deleteAll();
   }
 
   private async runNow(call: SceneCall) {
     await this.settled;
     const expected = z.number().optional().parse(call.params.revision);
-    const head = await env.SCENES.getByName(call.userId).revision(call.sessionId, expected);
+    const head = await this.env.SCENES.getByName(call.userId).revision(call.sessionId, expected);
     const owner = await this.ctx.storage.get("owner");
 
     if (owner !== undefined && owner !== call.userId) {
@@ -196,13 +204,13 @@ export class BlenderSession extends Container {
   }
 
   private async call(call: SceneCall, head: number) {
-    await this.startAndWaitForPorts();
+    await startContainer(this.ctx, { idleMs: IDLE_MS, image: "blender" });
     await this.loadRevision(call.sessionId, head);
     const files = await this.stage(call);
 
     try {
       return await withinCap(sceneCallSeconds(call.recipe), async (beginCommit) => {
-        const res = await this.containerFetch(`http://container/scene/jobs/${call.jobId}/run`, {
+        const res = await askContainer(this.ctx, `/scene/jobs/${call.jobId}/run`, {
           body: JSON.stringify({ files, params: call.params, recipe: call.recipe }),
           headers: { "content-type": "application/json" },
           method: "POST",
@@ -229,7 +237,7 @@ export class BlenderSession extends Container {
       });
     } catch (error) {
       if (error instanceof CapError) {
-        await this.destroy();
+        await stopContainer(this.ctx);
       }
 
       throw error;
@@ -241,23 +249,30 @@ export class BlenderSession extends Container {
 
     // oxlint-disable-next-line promise/avoid-new -- settle() or unbill() opens it from another RPC, and a timer bounds it
     this.settled = new Promise<void>((resolve) => {
-      this.gate = { at, open: resolve };
-      setTimeout(resolve, SETTLE_WAIT_MS);
+      const timer = setTimeout(resolve, SETTLE_WAIT_MS);
+
+      this.gate = {
+        at,
+        open: () => {
+          clearTimeout(timer);
+          resolve();
+        },
+      };
     });
   }
 
   private async loadRevision(sessionId: string, head: number) {
-    const answer = await this.containerFetch("http://container/scene");
+    const answer = await askContainer(this.ctx, "/scene");
     const now = loaded.parse(await answer.json());
 
     if (now.revision === head) {
       return;
     }
 
-    const store = env.SCENES.getByName(z.string().parse(await this.ctx.storage.get("owner")));
+    const store = this.env.SCENES.getByName(z.string().parse(await this.ctx.storage.get("owner")));
     const snapshot = await store.read(sessionId, head);
 
-    const res = await this.containerFetch(`http://container/scene?revision=${head}`, {
+    const res = await askContainer(this.ctx, `/scene?revision=${head}`, {
       body: snapshot.body ?? new Uint8Array(),
       method: "PUT",
     });
@@ -269,10 +284,10 @@ export class BlenderSession extends Container {
 
   private async stage(call: SceneCall) {
     const put = async (name: string, body: ReadableStream<Uint8Array>) =>
-      await this.containerFetch(
-        `http://container/scene/jobs/${call.jobId}/in/${encodeURIComponent(name)}`,
-        { body, method: "PUT" },
-      );
+      await askContainer(this.ctx, `/scene/jobs/${call.jobId}/in/${encodeURIComponent(name)}`, {
+        body,
+        method: "PUT",
+      });
 
     const staged = await runInOrder(call.files, async (file, index) => ({
       field: file.field,
@@ -322,10 +337,10 @@ export class BlenderSession extends Container {
     }
 
     const { stream } = await peek(data.body);
-    const store = env.SCENES.getByName(call.userId);
+    const store = this.env.SCENES.getByName(call.userId);
     const checkpoint = await store.commit(call.sessionId, head, stream, beginCommit());
 
-    await this.containerFetch(`http://container/scene/jobs/${call.jobId}/commit`, {
+    await askContainer(this.ctx, `/scene/jobs/${call.jobId}/commit`, {
       body: JSON.stringify({ revision: checkpoint.revision }),
       headers: { "content-type": "application/json" },
       method: "POST",

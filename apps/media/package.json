@@ -12,7 +12,6 @@
     "typecheck": "cf workers types && tsrs --noEmit && tsrs --noEmit -p container && tsrs --noEmit -p scripts"
   },
   "dependencies": {
-    "@cloudflare/containers": "0.3.7",
     "@repo/contract": "workspace:^",
     "@repo/recipes": "workspace:^",
     "zod": "catalog:"
