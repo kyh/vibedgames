@@ -77,7 +77,7 @@ const attackerOf = (w: World, u: Unit) => {
   let last = w.now - GRUDGE_MS;
 
   for (const t of w.units.values()) {
-    const at = u.recentDamageFrom[t.ownerId] ?? 0;
+    const at = u.recentDamageFrom[t.ownerId] ?? -Infinity;
 
     if (t.kind === "hero" && t.alive && at > last && !isUntargetable(t)) {
       best = t;
@@ -95,7 +95,7 @@ const guardTarget = (w: World, u: Unit, hx: number, hy: number) => {
     return null;
   }
 
-  const provoked = (u.recentDamageFrom[target.ownerId] ?? 0) > w.now - GRUDGE_MS;
+  const provoked = (u.recentDamageFrom[target.ownerId] ?? -Infinity) > w.now - GRUDGE_MS;
 
   return provoked || dist(u, target) <= GUARD_REACH ? target : null;
 };

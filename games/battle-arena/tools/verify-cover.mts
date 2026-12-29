@@ -45,7 +45,6 @@ const duel = (a: Spot, b: Spot, champId = "ranger") => {
 
 const shoot = (a: Spot, b: Spot, radius = 0) => {
   const { shooter, target, world } = duel(a, b);
-  const before = target.hp;
   const seen: FxEvent[] = [];
 
   spawnProjectile(world, shooter, {
@@ -69,7 +68,9 @@ const shoot = (a: Spot, b: Spot, radius = 0) => {
     shooter.y = a.y;
   }
 
-  return { hurt: target.hp < before, wall: seen.find((e) => e.t === "coverHit") };
+  const hurt = target.recentDamageFrom[shooter.ownerId] !== undefined;
+
+  return { hurt, wall: seen.find((e) => e.t === "coverHit") };
 };
 
 const HEDGE = { x: 10, y: 23 };
