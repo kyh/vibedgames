@@ -203,9 +203,10 @@ void main() {
   }
   float cover = 1.0 - smoothstep(-0.5, 0.5, d / max(0.0001, fwidth(d)));
   if (cover < 0.25) discard;
-  vec3 tone = mix(mix(vShade, vTint, lit), vec3(0.86, 0.72, 0.47), rim);
+  vec3 tone = mix(mix(vShade, vTint, lit), vec3(0.78, 0.64, 0.42), rim);
   tone = mix(tone, vTint * 1.18, wall * (1.0 - pit));
   tone = mix(tone, vShade * 0.68, pit);
+  if (vKind == 8 || vKind == 13) { tone *= mix(vec3(1.0), vec3(0.3, 0.27, 0.62), uNight); }
   gl_FragColor = vec4(atmosphere(tone, vWorld.xz, 0.0), cover);
   #include <colorspace_fragment>
 }`;
@@ -242,7 +243,7 @@ export class Strokes {
         fragmentShader: FRAG,
         side: THREE.DoubleSide,
         transparent: true,
-        uniforms: { ...world, uKeep: { value: 0.62 } },
+        uniforms: { ...world, uKeep: { value: 0.52 } },
         vertexShader: VERT,
       }),
     );

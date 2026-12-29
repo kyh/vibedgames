@@ -27,6 +27,8 @@ const straws = (n: number, seed: number, y: number, r: number) =>
     });
   });
 
+const STRAP = "#c98456";
+
 const hayBlock = (x: number, z: number, y: number, tall: number, seed: number) => [
   part(block(0.98, tall, 1.94, 0.17), seed % 2 ? P.hay : "#cba055", {
     at: [x, y + tall / 2, z],
@@ -34,7 +36,7 @@ const hayBlock = (x: number, z: number, y: number, tall: number, seed: number) =
     wobble: 0.035,
   }),
   ...[-0.46, 0.46].map((d) =>
-    part(block(1.03, tall + 0.05, 0.1, 0.05), P.clay, { at: [x, y + tall / 2, z + d], wash: 0.5 }),
+    part(block(1.03, tall + 0.05, 0.1, 0.05), STRAP, { at: [x, y + tall / 2, z + d], wash: 0.5 }),
   ),
 ];
 
@@ -56,7 +58,7 @@ const roll = (x: number, y: number, z: number, long: number, seed: number) => [
     wobble: 0.03,
   }),
   ...[-0.24, 0.24].map((d) =>
-    part(drum(0.525, 0.525, 0.09, 16), P.clay, {
+    part(drum(0.525, 0.525, 0.09, 16), STRAP, {
       at: [x, y, z + d * long],
       turn: [HALF, 0, 0],
       wash: 0.5,

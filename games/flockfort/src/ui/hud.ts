@@ -549,9 +549,16 @@ export class Hud {
         (b) => x > b.left - 6 && x < b.right + 6 && y > b.top - 6 && y < b.bottom + 6,
       );
 
-      return h.foe && box
-        ? [{ team: h.team, x, y: y > tall / 2 ? box.top - 26 : box.bottom + 26 }]
-        : [];
+      const over = box ? box.top - 26 : 0;
+
+      const taken = heads.some(
+        (o) =>
+          Math.abs(((o.x + 1) / 2) * wide - x) < 58 &&
+          Math.abs(((1 - o.y) / 2) * tall + 14 - over) < 58 &&
+          o !== h,
+      );
+
+      return h.foe && box && y > tall / 2 && !taken ? [{ team: h.team, x, y: over }] : [];
     });
 
     for (const [i, spy] of this.spies.entries()) {

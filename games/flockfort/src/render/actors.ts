@@ -225,6 +225,8 @@ export class Actor {
   tagLift = 0;
   /** How far its name has faded to keep off a face or the clock, 0 to 1. */
   quiet = 0;
+  /** How far a bite may carry it now. */
+  room = 9;
   private cheerUntil = 0;
   private strainAt = -9;
   private howlAt = -9;
@@ -443,6 +445,11 @@ export class Actor {
     this.strainAt = now;
   }
 
+  /** Whether its latest bite met only air. */
+  get missed() {
+    return this.tripAt > this.lungeAt;
+  }
+
   /** Rooted to the spot by what it does. */
   busyAt(now: number) {
     return now - this.howlAt < 1.15 || now - this.flingAt < 1;
@@ -493,7 +500,7 @@ export class Actor {
       return this.captive(s);
     }
 
-    if (s.now - this.tripAt < 0.9) {
+    if (s.now - this.tripAt < 0.9 && this.missed) {
       return s.now - this.tripAt < 0.5 ? "scared" : "blink";
     }
 
@@ -835,7 +842,8 @@ export class Actor {
   }
 
   private reach(bite: number) {
-    const far = bite * (bite < 0 ? 0.55 : 1.15 * this.lungeBy);
+    const far =
+      bite < 0 ? bite * 0.55 : Math.min(bite * 1.15 * this.lungeBy, Math.max(0, this.room));
 
     return { far, x: Math.sin(this.yaw) * far, z: Math.cos(this.yaw) * far };
   }

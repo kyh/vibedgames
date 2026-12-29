@@ -397,7 +397,7 @@ export class Fx {
     const { x, y, z } = on();
     this.stroke("bite", CLAW, now, {
       bold: true,
-      life: 0.3,
+      life: 0.21,
       on,
       size: 0.78,
       turn: some(-0.2, 0.2),
@@ -587,16 +587,15 @@ export class Fx {
     }
 
     this.stroke("heart", HEART, now, {
-      bold: true,
-      drag: 2.4,
-      grow: 1.35,
-      life: 1,
-      size: 0.85,
-      vy: 2.6,
+      drag: 2.6,
+      grow: 1.3,
+      life: 0.9,
+      size: 0.5,
+      vy: 1.9,
       wait: 0.08,
-      x,
-      y: this.above(x, 2.6, z),
-      z,
+      x: x + 0.95,
+      y: 1.9,
+      z: z - 0.4,
     });
     this.toss("puff", WOOL, now, { x, y: 0.3, z: z - 0.9 }, 7, 0.24, 2.4);
     this.ring(x, z, now, 2.6, "#fffbe6", 0.5);
@@ -678,7 +677,7 @@ export class Fx {
   private above(x: number, y: number, z: number) {
     let high = y;
 
-    while (high < y + 4 && this.clear(x, high + 1, z, 1.1) < 1) {
+    while (high < y + 1.6 && this.clear(x, high + 1, z, 1.1) < 1) {
       high += 0.4;
     }
 
@@ -687,7 +686,7 @@ export class Fx {
 
   /** A boulder comes down. */
   crater(x: number, z: number, now: number) {
-    this.stroke("dent", ["#a58358", "#6f5546"], now, { life: 7, size: 2.6, x, y: 0.05, z });
+    this.stroke("dent", ["#a58358", "#6f5546"], now, { life: 3.2, size: 2.3, x, y: 0.05, z });
     this.stroke("crack", ["#6f5546", "#4d3a3c"], now, {
       grow: 1.25,
       life: 1.6,

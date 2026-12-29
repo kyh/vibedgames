@@ -294,6 +294,7 @@ export class Ground {
     floor.receiveShadow = true;
 
     const leaf = painted(LEAFY);
+    leaf.shadowSide = THREE.DoubleSide;
     const grown = KINDS.map((grow) => grow());
 
     this.leaves = grown.map((cut, i) => {

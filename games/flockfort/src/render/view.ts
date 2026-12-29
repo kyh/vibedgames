@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { Cue, Pose } from "../net/wire.ts";
 import { FLIGHT, GRID, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
-import { MID, PEN, at } from "../sim/map.ts";
+import { MID, PEN, at, inPen } from "../sim/map.ts";
 import { STAGE } from "../sim/vignette.ts";
 import { eyesOf, sees } from "../sim/sight.ts";
 import { isPup } from "../sim/world.ts";
@@ -361,6 +361,47 @@ export class View {
     return unit.team === "wolf" ? Math.max(0, pack.toSorted().indexOf(lead)) % FURS.length : 0;
   }
 
+  private static roomBeside(by: { x: number; y: number }, side: number) {
+    const x = by.x + side * 0.96;
+    const z = by.y + 0.84;
+    const near = inPen(by.x, by.y, 2.4);
+    const post = near ? [PEN.x0 + 0.5, PEN.x1 - 0.5].find((p) => Math.abs(p - x) < 1.3) : undefined;
+
+    const rail = near
+      ? [PEN.y0 + 0.5, PEN.y1 - 0.5].find((p) => p - z > -0.5 && p - z < 1.6)
+      : undefined;
+
+    return {
+      x: post === undefined ? 0 : side * Math.min(0, side * (post - x) - 1.6),
+      y: rail === undefined ? 0 : rail - z - 1.6,
+    };
+  }
+
+  private roomFor(id: string, pose: Pose) {
+    let room = 9;
+
+    for (const [other, spot] of this.last) {
+      const actor = this.actors.get(other);
+
+      if (
+        other !== id &&
+        actor?.team === "sheep" &&
+        actor.root.visible &&
+        !this.tossed.has(other)
+      ) {
+        const { x, z } = actor.root.position;
+        const far = Math.hypot(x - pose.x, z - pose.y);
+        const off = Math.atan2(spot.y - pose.y, spot.x - pose.x) - pose.f;
+
+        if (far < 4 && Math.cos(off) > 0.5) {
+          room = Math.min(room, far - 2.05);
+        }
+      }
+    }
+
+    return Math.max(0.1, room);
+  }
+
   private static hunted(world: World, pose: Pose) {
     return [...world.units.values()].some(
       (u) => u.team === "wolf" && Math.hypot(u.x - pose.x, u.y - pose.y) < 6.5,
@@ -425,6 +466,7 @@ export class View {
     }
 
     const sheep = unit.team === "sheep";
+    actor.room = sheep ? 9 : this.roomFor(unit.id, pose) - (actor.missed ? 0.75 : 0);
 
     actor.pose(unit, toss ?? this.aside(unit, pose, actor, now, dt), {
       alarm: sheep && View.hunted(world, pose),
@@ -590,7 +632,7 @@ export class View {
       const out = reach + (far - reach) * seize;
       from.x = x + Math.sin(way) * out;
       from.y = z + Math.cos(way) * out;
-      from.high = high;
+      from.high = high + Math.max(0, -Math.cos(was)) * Math.sin(seize * Math.PI) * 1.5;
 
       return { a: 0, f: Math.PI / 2, high: from.high, k, x: from.x, y: from.y };
     }
@@ -820,6 +862,7 @@ export class View {
         this.actors
           .get(cue.by)
           ?.fling(now, Math.atan2(MID - by.y, MID - by.x), cue.x < by.x ? -1 : 1);
+        this.dodges.set(cue.by, { at: now, ...View.roomBeside(by, cue.x < by.x ? -1 : 1) });
 
         if (there) {
           this.fx.shear(cue.x, cue.y, now);
@@ -847,7 +890,7 @@ export class View {
         this.fx.free(cue.x, cue.y, now, coat(unit?.skin ?? 0));
         this.freed.set(cue.id, now);
         this.actors.get(cue.id)?.cheer(now + 1.3, now + 0.12);
-        this.fx.word("Free!", cue.x, 4.2, cue.y, now, "#a8f5b4", 1.2);
+        this.fx.word("Free!", cue.x, 2.9, cue.y, now, "#a8f5b4", 1);
         this.actors.get(cue.by)?.cheer(now + 1.9, now);
         break;
       }
@@ -892,7 +935,7 @@ export class View {
           Math.hypot(pose.x - cue.x, pose.y - cue.y) < 0.8
         ) {
           mine ||= id === me;
-          this.dodges.set(id, { at: now, x: Math.cos(to) * 0.75, y: Math.sin(to) * 0.75 });
+          this.dodges.set(id, { at: now, x: Math.cos(to) * 1.15, y: Math.sin(to) * 1.15 });
         }
       }
 
