@@ -760,13 +760,17 @@ input {
   }
 }
 
-/* Keep the first selection above the host's navigation. */
+/* The Vibedgames wrapper puts navigation on the left on desktop and across
+   the top on mobile. Its address bar stays at the bottom until Play. */
 .embedded:not(.vg-started) #lobby {
   --reserved: 110px;
+  --rail: 0px;
+  --available: calc(100dvh - var(--reserved) - var(--rail));
+  padding-top: var(--rail);
   padding-bottom: var(--reserved);
 }
 .embedded:not(.vg-started) #selection {
-  font-size: min(var(--unit), (100dvh - var(--reserved)) / 61);
+  font-size: min(var(--unit), var(--available) / 61);
 }
 .embedded:not(.vg-started) #lobby:before {
   content: "";
@@ -788,9 +792,46 @@ input {
   bottom: 105px;
   max-height: calc(100dvh - 130px);
 }
-@media (max-width: 650px) {
+@media (min-width: 768px) {
+  .embedded:not(.vg-started) .brand {
+    visibility: hidden;
+  }
+  .embedded:not(.vg-started) header:before {
+    content: "";
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 210px;
+    height: 55px;
+    background: var(--ink);
+    clip-path: polygon(0 0, 100% 0, 87% 100%, 0 100%);
+  }
+}
+@media (min-width: 768px) and (max-width: 1050px) {
+  .embedded:not(.vg-started) #lobby {
+    padding-left: 44px;
+  }
+}
+@media (max-width: 767px) {
+  .embedded:not(.vg-started) #lobby {
+    --reserved: 124px;
+    --rail: 60px;
+  }
+  .embedded:not(.vg-started) header {
+    top: auto;
+    bottom: 64px;
+  }
+  .embedded:not(.vg-started) .brand {
+    color: var(--sheet);
+  }
   .embedded:not(.vg-started) #lobby:before {
-    clip-path: polygon(0 10%, 100% 0, 100% 100%, 0 100%);
+    width: 100%;
+    height: var(--reserved);
+    clip-path: polygon(0 6%, 100% 0, 100% 100%, 0 100%);
+  }
+  .embedded:not(.vg-started) dialog:has(#summary[hidden]) {
+    top: 60px;
+    bottom: 65px;
+    max-height: calc(100dvh - 140px);
   }
   .embedded:not(.vg-started) footer {
     display: none;
@@ -818,7 +859,7 @@ input {
     font-size: 5.8em;
   }
   .embedded:not(.vg-started) #selection {
-    font-size: min(var(--unit), (100dvh - var(--reserved)) / 75);
+    font-size: min(var(--unit), var(--available) / 75);
   }
   #loadout {
     flex-direction: column;
@@ -844,7 +885,7 @@ input {
     padding-top: 44px;
   }
   .embedded:not(.vg-started) #selection {
-    font-size: min(var(--unit), (100dvh - var(--reserved) - 58px) / 154);
+    font-size: min(var(--unit), var(--available) / 154);
   }
   footer {
     display: none;
@@ -958,7 +999,7 @@ input {
     display: none;
   }
   .embedded:not(.vg-started) #selection {
-    font-size: min(var(--unit), (100dvh - var(--reserved) - 58px) / 138);
+    font-size: min(var(--unit), var(--available) / 138);
   }
   .embedded:not(.vg-started) .hero {
     height: 14.5em;
@@ -1045,7 +1086,7 @@ input {
     font-size: min(0.81vw, 1.76dvh);
   }
   .embedded:not(.vg-started) #selection {
-    font-size: min(0.81vw, (100dvh - var(--reserved)) / 51);
+    font-size: min(0.81vw, var(--available) / 51);
   }
   h1,
   #selection .mode {
