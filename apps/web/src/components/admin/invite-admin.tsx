@@ -5,7 +5,7 @@ import { Button } from "@repo/ui/components/button";
 import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/lib/toast";
+import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, CopyIcon, PencilIcon } from "lucide-react";
 
@@ -198,7 +198,7 @@ export const InviteAdmin = () => {
                   type="text"
                   maxLength={6}
                   placeholder="e.g. LAUNCH — 6 chars, replaces count"
-                  className="font-mono uppercase"
+                  variant="mono"
                   value={customCode}
                   onChange={(e) => {
                     setCustomCode(e.target.value.toUpperCase());

@@ -57,12 +57,12 @@ export const PlayView = () => {
     <div className="relative">
       <div className="nav-surface absolute inset-0 rounded-xl" />
       <FadeInBlur>
-        <InputGroup className="text-foreground h-11 gap-0.5 rounded-xl border-none bg-transparent pr-1.5 pl-1 md:h-9">
-          <InputGroupAddon className="p-0">
+        <InputGroup variant="bare" className="h-11 gap-0.5 md:h-9">
+          <InputGroupAddon flush>
             <InputGroupButton
               size="icon-xs"
               nativeButton={false}
-              className="opacity-60 hover:opacity-100"
+              variant="quiet"
               render={
                 <a
                   href={url}
@@ -79,7 +79,7 @@ export const PlayView = () => {
             <InputGroupInput
               type="text"
               aria-label="Game URL"
-              className="truncate px-1 py-2.5 text-sm font-medium md:text-sm"
+              variant="title"
               onClick={(event) => {
                 event.currentTarget.select();
               }}
@@ -87,12 +87,12 @@ export const PlayView = () => {
               readOnly
             />
           )}
-          <InputGroupAddon align="inline-end" className="p-0">
+          <InputGroupAddon align="inline-end" flush>
             <InputGroupButton
               onClick={refresh}
               size="icon-xs"
               aria-label="Refresh game"
-              className="text-muted-foreground hover:text-foreground"
+              variant="quiet"
             >
               <RefreshCwIcon className={cn(loading && "animate-spin")} />
             </InputGroupButton>

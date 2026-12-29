@@ -65,6 +65,7 @@
     "@types/node": "catalog:",
     "dotenv-cli": "^11.1.0",
     "knip": "^6.58.0",
+    "outtrue": "^1.1.1",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
     "playwright-core": "^1.66.1",

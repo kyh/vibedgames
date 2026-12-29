@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { motion, useInView } from "motion/react";
-import { CheckIcon, ChevronRightIcon, CopyIcon } from "lucide-react";
+import { CheckIcon, CopyIcon } from "lucide-react";
 
 import { Button } from "@repo/ui/components/button";
 
-import type { Offering } from "#/content/build.ts";
 import { buildDoc, OFFERINGS } from "#/content/build.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
+import { OfferingCard } from "#/components/site/offering-card.tsx";
 import { ClaudeIcon, CodexIcon, CursorIcon } from "#/components/ui/brand-icons.tsx";
 import { FadeInBlur } from "#/components/ui/fade-in-blur.tsx";
 import { chromatic, RollingLabel, RollingText } from "#/components/ui/rolling-text.tsx";
@@ -66,49 +66,6 @@ const randomOffset = () => ({
 });
 
 const ZERO_OFFSET = { rotate: 0, x: 0, y: 0 };
-
-const CardContent = ({ card, onActivate }: { card: Offering; onActivate?: () => void }) => {
-  const { copied, copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
-
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        copy(card.tag);
-        onActivate?.();
-      }}
-      aria-label={`Copy prompt: ${card.tag}`}
-      className="group flex h-full w-full cursor-pointer flex-col justify-between rounded-[inherit] text-left outline-none focus-visible:ring-2 focus-visible:ring-white"
-    >
-      <div className="font-mono text-[10px] uppercase tracking-[0.2em]">
-        <span>{card.index}</span>
-      </div>
-      <p className="text-xl font-medium leading-[0.9] -tracking-[0.03em] lg:text-2xl">
-        {card.title}. <span className="opacity-60">{card.desc}</span>
-      </p>
-      <div className="-mx-5 -mb-5 flex w-[calc(100%+2.5rem)] items-start gap-1.5 border-t border-dashed border-black/40 px-5 pt-4 pb-5 font-mono text-[11px] leading-snug">
-        <span className="flex h-[1lh] shrink-0 items-center">
-          <ChevronRightIcon className="size-3 opacity-60 transition-opacity group-hover:opacity-100" />
-        </span>
-        <RollingLabel
-          words={[card.tag, "Paste in your agent"]}
-          index={copied === null ? 0 : 1}
-          fluid={false}
-          className="flex-1 opacity-60 transition-opacity group-hover:opacity-100"
-        />
-        <motion.span
-          key={copied === null ? "copy" : "check"}
-          initial={{ opacity: 0, scale: 0.6 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ damping: 20, stiffness: 400, type: "spring" }}
-          className="flex h-[1lh] shrink-0 items-center justify-center opacity-60 transition-opacity group-hover:opacity-100"
-        >
-          {copied === null ? <CopyIcon className="size-3" /> : <CheckIcon className="size-3" />}
-        </motion.span>
-      </div>
-    </button>
-  );
-};
 
 const SPRING = {
   damping: 14,
@@ -206,9 +163,9 @@ const OfferingsDeckDesktop = () => {
               animate={{ x: innerX }}
               transition={SPRING}
               style={{ backgroundColor: card.color }}
-              className="h-full w-full rounded-[0.6em] p-5 text-black shadow-[0_20px_40px_-20px_rgba(0,0,0,0.8)]"
+              className="size-full rounded-[0.6em] p-5 text-black shadow-paper"
             >
-              <CardContent
+              <OfferingCard
                 card={card}
                 onActivate={() => {
                   setActiveIdx(i);
@@ -291,9 +248,9 @@ const OfferingsDeckMobile = () => {
               animate={{ x: innerX, y: innerY }}
               transition={SPRING}
               style={{ backgroundColor: card.color }}
-              className="h-full w-full rounded-xl p-4 text-black shadow-[0_20px_40px_-20px_rgba(0,0,0,0.8)]"
+              className="size-full rounded-xl p-4 text-black shadow-paper"
             >
-              <CardContent
+              <OfferingCard
                 card={card}
                 onActivate={() => {
                   setActiveIdx(i);

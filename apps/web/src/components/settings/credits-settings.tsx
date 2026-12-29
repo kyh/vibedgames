@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { useEffect, useRef, useState } from "react";
 import { INVITE_CODE_LENGTH } from "@repo/contract/auth/auth-limits";
 import { PURCHASE_PRESETS_USD } from "@repo/contract/credits/credits-limits";
@@ -13,7 +14,7 @@ import {
 import { Field, FieldLabel } from "@repo/ui/components/field";
 import { OTPInput } from "@repo/ui/components/otp-input";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/lib/toast";
+import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
@@ -36,11 +37,11 @@ const landedSince = (entries: { kind: string; createdAt: Date }[] | undefined, s
 const RedeemCode = ({
   defaultValue,
   onRedeemed,
-  primary = false,
+  trigger = "link",
 }: {
   defaultValue: string;
   onRedeemed: () => void;
-  primary?: boolean;
+  trigger?: "button" | "link";
 }) => {
   const orpc = useORPC();
   const qc = useQueryClient();
@@ -64,19 +65,14 @@ const RedeemCode = ({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          primary ? (
+          trigger === "button" ? (
             <Button type="button" variant="outline" size="sm" />
           ) : (
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className="text-muted-foreground hover:text-foreground h-auto px-0 text-xs"
-            />
+            <Button type="button" variant="link-muted" size="xs" />
           )
         }
       >
-        {primary ? "Redeem a code" : "Have a code? Redeem it"}
+        {trigger === "button" ? "Redeem a code" : "Have a code? Redeem it"}
       </DialogTrigger>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
@@ -167,8 +163,7 @@ const VerifyEmailToRedeem = ({ email }: { email: string }) => {
       <Button
         type="button"
         variant="link"
-        size="sm"
-        className="h-auto px-0 text-xs"
+        size="xs"
         loading={send.isPending}
         onClick={() => {
           send.mutate();
@@ -361,7 +356,11 @@ export const CreditsSettings = ({
                     {credits.data.mustVerifyEmail ? (
                       <VerifyEmailToRedeem email={email} />
                     ) : (
-                      <RedeemCode defaultValue={code ?? ""} onRedeemed={onCodeRedeemed} primary />
+                      <RedeemCode
+                        defaultValue={code ?? ""}
+                        onRedeemed={onCodeRedeemed}
+                        trigger="button"
+                      />
                     )}
                   </AddCredit>
                 )}
@@ -388,9 +387,10 @@ export const CreditsSettings = ({
                             </div>
                           </div>
                           <span
-                            className={`ml-auto font-mono text-xs tabular-nums ${
-                              e.deltaMicro < 0 ? "text-destructive" : "text-success"
-                            }`}
+                            className={cn(
+                              "ml-auto font-mono text-xs tabular-nums",
+                              e.deltaMicro < 0 ? "text-destructive" : "text-success",
+                            )}
                           >
                             {e.deltaMicro > 0 ? "+" : ""}
                             {formatUsd(e.deltaMicro)}

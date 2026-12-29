@@ -1,3 +1,5 @@
+/* oxlint-disable outtrue/wrapped-libraries -- published to npm, so it cannot import the private packages/ui */
+
 import { Button } from "@base-ui/react/button";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { Combobox } from "@base-ui/react/combobox";

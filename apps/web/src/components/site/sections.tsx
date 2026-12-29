@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { useReducedMotion } from "motion/react";
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, PlusIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CopyIcon,
+  PauseIcon,
+  PlayIcon,
+  PlusIcon,
+} from "lucide-react";
 
 import { buttonVariants } from "@repo/ui/components/button";
 import { cn } from "cn";
@@ -51,19 +59,25 @@ export const CopyPill = ({
   );
 };
 
+const CHIP_TONES = {
+  default: "bg-foreground text-background",
+  quiet: "bg-secondary px-[0.18em] text-foreground",
+  terminal: "bg-terminal text-white",
+};
+
 /** A small rounded tile set into a headline, the way a logo sits in a sentence. */
 export const TitleChip = ({
   children,
-  className,
+  tone = "default",
 }: {
   children: React.ReactNode;
-  className?: string;
+  tone?: keyof typeof CHIP_TONES;
 }) => (
   <span
     aria-hidden
     className={cn(
-      "mr-[0.06em] ml-[0.2em] inline-flex h-[0.86em] min-w-[0.86em] -translate-y-[0.06em] items-center justify-center gap-[0.12em] rounded-[0.22em] px-[0.14em] align-middle shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)] [&_svg]:size-[0.5em]",
-      className,
+      "mr-[0.06em] ml-[0.2em] inline-flex h-[0.86em] min-w-[0.86em] -translate-y-[0.06em] items-center justify-center gap-[0.12em] rounded-[0.22em] px-[0.14em] align-middle shadow-chip [&_svg]:size-[0.5em]",
+      CHIP_TONES[tone],
     )}
   >
     {children}
@@ -80,10 +94,10 @@ export const Hero = ({
   actions: React.ReactNode;
 }) => (
   <header className="flex flex-col items-center text-center">
-    <h1 className="text-[2.125rem] leading-[1.05] font-medium -tracking-[0.035em] text-balance sm:text-[3.5rem]">
+    <h1 className="text-hero leading-[1.05] font-medium -tracking-[0.035em] text-balance sm:text-hero-lg">
       {title}
     </h1>
-    <p className="text-muted-foreground mt-6 max-w-xl text-[0.95rem] leading-relaxed text-pretty">
+    <p className="text-muted-foreground mt-6 max-w-xl text-lead leading-relaxed text-pretty">
       <Text text={lead} />
     </p>
     <div className="mt-10 flex flex-wrap items-center justify-center gap-2">{actions}</div>
@@ -103,7 +117,15 @@ const SHOWCASE_GAMES = featuredGames.filter((game) => SHOWCASE_SLUGS.has(game.sl
 
 const CYCLE_MS = 6000;
 
-const GalleryTile = ({ game, active }: { game: FeaturedGame; active: boolean }) => (
+const GalleryTile = ({
+  game,
+  active,
+  playing,
+}: {
+  game: FeaturedGame;
+  active: boolean;
+  playing: boolean;
+}) => (
   <a
     href={gameUrl(game.slug)}
     rel="noopener noreferrer"
@@ -116,17 +138,17 @@ const GalleryTile = ({ game, active }: { game: FeaturedGame; active: boolean }) 
     <img src={game.preview} alt="" loading="lazy" className="aspect-video w-full object-cover" />
     {active && game.clip !== undefined && (
       <video
-        key={game.slug}
+        key={`${game.slug}-${playing}`}
         src={game.clip}
         poster={game.preview}
-        autoPlay
+        autoPlay={playing}
         muted
         loop
         playsInline
         className="absolute inset-0 size-full object-cover"
       />
     )}
-    <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent px-2.5 pt-6 pb-2 text-left text-[11px] font-medium text-white">
+    <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent px-2.5 pt-6 pb-2 text-left text-2xs font-medium text-white">
       {game.name}
     </span>
   </a>
@@ -140,13 +162,15 @@ const GalleryTile = ({ game, active }: { game: FeaturedGame; active: boolean }) 
 export const Showcase = ({ ask, used }: { ask: string; used: string }) => {
   const reduceMotion = useReducedMotion() ?? false;
   const [index, setIndex] = useState(0);
+  const [advancing, setAdvancing] = useState(true);
   const [paused, setPaused] = useState(false);
+  const playing = !paused && !reduceMotion;
   const count = SHOWCASE_GAMES.length;
   const game = SHOWCASE_GAMES[index];
 
   useEffect(() => {
     const timer =
-      reduceMotion || paused
+      !playing || !advancing
         ? undefined
         : setInterval(() => {
             setIndex((i) => (i + 1) % count);
@@ -155,10 +179,10 @@ export const Showcase = ({ ask, used }: { ask: string; used: string }) => {
     return () => {
       clearInterval(timer);
     };
-  }, [reduceMotion, paused, count]);
+  }, [playing, advancing, count]);
 
   const step = (by: number) => {
-    setPaused(true);
+    setAdvancing(false);
     setIndex((i) => (i + by + count) % count);
   };
 
@@ -167,31 +191,44 @@ export const Showcase = ({ ask, used }: { ask: string; used: string }) => {
       <img
         src="/og.jpg"
         alt=""
-        className="absolute inset-0 size-full scale-110 object-cover blur-[2px] brightness-90"
+        className="absolute inset-0 size-full scale-110 object-cover blur-2xs brightness-90"
       />
       <div className="relative px-3 py-8 sm:px-12 sm:py-16">
         <div className="mx-auto max-w-4xl overflow-hidden rounded-2xl bg-card/95 shadow-surface backdrop-blur">
           <div className="flex items-center gap-1.5 border-b border-white/5 px-4 py-3">
-            <span className="size-2.5 rounded-full bg-[#ff5f57]" />
-            <span className="size-2.5 rounded-full bg-[#febc2e]" />
-            <span className="size-2.5 rounded-full bg-[#28c840]" />
+            <span className="size-2.5 rounded-full bg-window-close" />
+            <span className="size-2.5 rounded-full bg-window-minimize" />
+            <span className="size-2.5 rounded-full bg-window-zoom" />
           </div>
           <div className="space-y-4 px-4 pt-5 pb-4 sm:px-8 sm:pt-8">
             <p className="ml-auto w-fit max-w-[80%] rounded-2xl rounded-br-md bg-white/10 px-3.5 py-2 text-xs sm:text-sm">
               {ask}
             </p>
-            <p className="text-muted-foreground font-mono text-[11px]">{used}</p>
+            <p className="text-muted-foreground font-mono text-2xs">{used}</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
               {SHOWCASE_GAMES.map((g, i) => (
-                <GalleryTile key={g.slug} game={g} active={i === index} />
+                <GalleryTile key={g.slug} game={g} active={i === index} playing={playing} />
               ))}
             </div>
           </div>
-          <figcaption className="text-muted-foreground flex items-center justify-between gap-3 border-t border-white/5 px-4 py-2.5 text-[11px]">
+          <figcaption className="text-muted-foreground flex items-center justify-between gap-3 border-t border-white/5 px-4 py-2.5 text-2xs">
             <span className="min-w-0 truncate">
               Made with Vibedgames: <span className="text-foreground">{game?.name ?? ""}</span>
             </span>
             <span className="flex shrink-0 items-center gap-1">
+              {!reduceMotion && (
+                <button
+                  type="button"
+                  aria-label={paused ? "Play clips" : "Pause clips"}
+                  onClick={() => {
+                    setPaused(!paused);
+                    setAdvancing(paused);
+                  }}
+                  className="hover:text-foreground rounded p-1 transition-colors"
+                >
+                  {paused ? <PlayIcon className="size-3.5" /> : <PauseIcon className="size-3.5" />}
+                </button>
+              )}
               <button
                 type="button"
                 aria-label="Previous game"
@@ -235,7 +272,7 @@ export const Showcase = ({ ask, used }: { ask: string; used: string }) => {
 const SectionTitle = ({ heading, id }: { heading: string; id: string }) => (
   <h2
     id={id}
-    className="scroll-mt-24 text-[2rem] leading-[1.08] font-medium -tracking-[0.03em] whitespace-pre-line sm:text-[2.5rem]"
+    className="scroll-mt-24 text-section leading-[1.08] font-medium -tracking-[0.03em] whitespace-pre-line sm:text-section-lg"
   >
     {heading}
   </h2>
@@ -261,7 +298,7 @@ const ToolChips = ({ tools }: { tools: readonly string[] }) => (
     {tools.map((tool) => (
       <li
         key={tool}
-        className="text-foreground/80 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] leading-5"
+        className="text-foreground/80 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-2xs leading-5"
       >
         {tool}
       </li>
@@ -311,7 +348,7 @@ const PromptTile = ({ card }: { card: PromptCard }) => {
       }}
       className={cn(
         CARD,
-        "group flex h-full w-full cursor-pointer flex-col gap-4 p-6 text-left transition-colors outline-none hover:bg-foreground/2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        "group flex size-full cursor-pointer flex-col gap-4 p-6 text-left transition-colors outline-none hover:bg-foreground/2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
       )}
     >
       <span className="text-muted-foreground flex w-full items-center justify-between text-sm">
@@ -373,7 +410,7 @@ const CodePanel = ({ option }: { option: SetupOption }) => {
           {copied === null ? "Copy" : "Copied"}
         </button>
       </div>
-      <pre className="flex-1 p-5 font-mono text-[13px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+      <pre className="flex-1 p-5 font-mono text-(length:--text-ui) leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
         <code>{code.text}</code>
       </pre>
       {option.action && (
@@ -413,7 +450,7 @@ const Setup = ({ setup, actions }: { setup: Landing["setup"]; actions?: React.Re
                 setSelected(o.id);
               }}
               className={cn(
-                "h-8 rounded-full px-3.5 text-[0.8125rem] font-medium shadow-rim transition-[background-color,color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                "h-8 rounded-full px-3.5 text-(length:--text-ui) font-medium shadow-rim transition-[background-color,color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                 o.id === option.id
                   ? "bg-secondary-active text-foreground"
                   : "text-foreground/80 bg-card hover:bg-popover",
@@ -464,7 +501,7 @@ const Faq = ({ faq }: { faq: Landing["faq"] }) => (
     <div className="border-t border-border">
       {faq.items.map((item, i) => (
         <details key={item.question} open={i === 0} className="group border-b border-border">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-[0.95rem] outline-none focus-visible:underline [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-lead outline-none focus-visible:underline [&::-webkit-details-marker]:hidden">
             {item.question}
             <PlusIcon className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-45" />
           </summary>
@@ -497,7 +534,7 @@ export const LandingPage = ({
   showcase: React.ReactNode;
   setupActions?: React.ReactNode;
 }) => (
-  <main className="mx-auto flex min-h-dvh w-full max-w-[68rem] select-text flex-col px-5 pt-28 pb-16 md:px-rail-text">
+  <main className="mx-auto flex min-h-dvh w-full max-w-272 select-text flex-col px-5 pt-28 pb-16 md:px-rail-text">
     {hero}
     {showcase}
     <Features features={landing.features} />

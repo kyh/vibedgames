@@ -14,7 +14,7 @@ import {
   EmptyTitle,
 } from "@repo/ui/components/empty";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/lib/toast";
+import { toast } from "@repo/ui/components/toast-queue";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/components/tooltip";
 
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
@@ -68,15 +68,16 @@ const NoGamesYet = () => {
         <EmptyDescription>
           <p>
             Ask your coding agent to{" "}
-            <button
+            <Button
               type="button"
+              variant="link-muted"
+              size="inline"
               onClick={() => {
                 copy(INSTALL_PROMPT);
               }}
-              className="hover:text-foreground cursor-pointer rounded-sm underline underline-offset-2 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30"
             >
-              build one
-            </button>
+              <span className="underline underline-offset-2">build one</span>
+            </Button>
             ,
           </p>
           <p>then ask it to &quot;ship it&quot;</p>
@@ -173,13 +174,13 @@ const GamesPage = () => {
                       onMouseEnter={() => {
                         setHoveredRow(g.id);
                       }}
-                      className="group relative -mx-3 flex items-center gap-3 rounded-lg px-3 py-2 focus-within:bg-white/10 focus-within:shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] focus-within:backdrop-blur-sm"
+                      className="group relative -mx-3 flex items-center gap-3 rounded-lg px-3 py-2 focus-within:bg-white/10 focus-within:shadow-row focus-within:backdrop-blur-sm"
                     >
                       {hoveredRow === g.id && (
                         <motion.span
                           layoutId="row-highlight"
                           transition={{ bounce: 0.15, duration: 0.3, type: "spring" }}
-                          className="absolute inset-0 -z-10 rounded-lg bg-white/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] backdrop-blur-sm"
+                          className="absolute inset-0 -z-10 rounded-lg bg-white/10 shadow-row backdrop-blur-sm"
                         />
                       )}
                       <GameTile slug={g.slug} name={name} live={deployed} />
@@ -201,20 +202,21 @@ const GamesPage = () => {
                         </span>
                       </div>
                       <div className="relative ml-auto flex shrink-0 items-center justify-end">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Delete ${name}`}
-                          className="peer absolute top-1/2 right-0 z-10 -translate-y-1/2 opacity-0 transition-opacity duration-100 group-hover:opacity-100 focus-visible:opacity-100"
-                          onClick={() => {
-                            confirmDelete(g);
-                          }}
-                          loading={remove.isPending && remove.variables?.slug === g.slug}
-                        >
-                          <Trash2Icon className="size-3.5" />
-                        </Button>
-                        <span className="text-muted-foreground text-xs tabular-nums transition-opacity duration-100 group-hover:opacity-0 peer-focus-visible:opacity-0">
+                        <div className="peer absolute top-1/2 right-0 z-10 -translate-y-1/2 opacity-0 transition-opacity duration-100 group-hover:opacity-100 has-focus-visible:opacity-100">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Delete ${name}`}
+                            onClick={() => {
+                              confirmDelete(g);
+                            }}
+                            loading={remove.isPending && remove.variables?.slug === g.slug}
+                          >
+                            <Trash2Icon className="size-3.5" />
+                          </Button>
+                        </div>
+                        <span className="text-muted-foreground text-xs tabular-nums transition-opacity duration-100 group-hover:opacity-0 peer-has-focus-visible:opacity-0">
                           {formatDateCompact(g.updatedAt)}
                         </span>
                       </div>
