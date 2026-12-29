@@ -11,8 +11,6 @@ export { SceneJob } from "./scene-job.ts";
 
 export { BlenderContainer, BrowserContainer, ToolsContainer } from "./recipe-container.ts";
 
-export { BlenderJob, BlenderSession, BrowserJob, RecipeJob } from "./retired.ts";
-
 const JOB = /^\/jobs\/(?<id>rcp_(?<kind>tools|blender|browser|scene)_[\w-]{8,64})(?:\/|$)/u;
 
 const namespaceOf = (env: Env, kind: string | undefined) => {

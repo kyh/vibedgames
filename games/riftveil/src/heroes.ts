@@ -38,7 +38,7 @@ const founders = [
     color: "#acc8ff",
     spells: [
       spell("shard", "Shard", 0.89, 0.9, 0x90_e7_ff, "Fast, high-impact ice bolt"),
-      spell("glide", "Glide", 0, 2.6, 0x9d_bd_ff, "Short, frequent dodges"),
+      spell("blink", "Blink", 0, 4, 0x9d_bd_ff, "Teleport up to 5 m through cover"),
       spell("vortex", "Vortex", 4, 6, 0xa3_9b_ff, "Pull foes into a frozen circle"),
       spell("frost", "Frost", 6, 5.5, 0x70_f2_ff, "Repel foes and erase bolts"),
       spell("ward", "Ward", 0, 7, 0xb3_ec_ff, "Block damage for 0.8 seconds"),
@@ -56,7 +56,7 @@ export const heroes = [
     color: "#ffcb54",
     spells: [
       spell("spark", "Sunburst", 0.89, 0.45, 0xff_c8_34, "Rapid, light solar shots"),
-      iria.spells[1],
+      spell("glide", "Glide", 0, 2.6, 0x9d_bd_ff, "Short, frequent dodges"),
       varr.spells[2],
       cael.spells[4],
       varr.spells[3],
@@ -80,7 +80,7 @@ export const heroes = [
     color: "#e994ff",
     spells: [
       spell("lance", "Eclipse", 0.89, 1.18, 0xdf_72_ff, "Fast high-damage lance"),
-      cael.spells[1],
+      iria.spells[1],
       cael.spells[3],
       iria.spells[4],
       iria.spells[3],
@@ -88,15 +88,27 @@ export const heroes = [
   },
 ] as const;
 
-export const kitCount = heroes.length * 3;
+const pairs = heroes.length * 3;
+export const kitCount = pairs * 2;
 
-export const heroFor = (kit: number) => heroes[Math.floor(kit / 3)] ?? heroes[0];
+export const heroIndex = (kit: number) => Math.floor((kit % pairs) / 3);
+
+export const heroFor = (kit: number) => heroes[heroIndex(kit)] ?? heroes[0];
+
+export const kitForSpells = (hero: number, q: number, e: number) => {
+  const omitted = 3 - q - e;
+
+  return hero * 3 + omitted + (q > e ? pairs : 0);
+};
 
 const kits = Array.from({ length: kitCount }, (_, kit) => {
   const [a, b, c, d, e] = heroFor(kit).spells;
   const omitted = kit % 3;
 
-  return [a, b, omitted === 0 ? d : c, omitted === 2 ? d : e] as const;
+  const first = omitted === 0 ? d : c;
+  const second = omitted === 2 ? d : e;
+
+  return kit < pairs ? ([a, b, first, second] as const) : ([a, b, second, first] as const);
 });
 
 export const spellsFor = (kit: number) =>

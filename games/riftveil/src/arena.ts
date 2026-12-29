@@ -1,6 +1,11 @@
 export const arenaRadius = 14;
 export const jumpTime = 0.64;
-export const jumpHeight = (remaining: number) => 1.68 * Math.sin((Math.PI * remaining) / jumpTime);
+
+export const jumpHeight = (remaining: number, start = 0) => {
+  const t = remaining / jumpTime;
+
+  return 1.68 * Math.sin(Math.PI * t) + start * t * t * (3 - 2 * t);
+};
 
 export const cover = Array.from({ length: 8 }, (_, i) => {
   const angle = ((i + 0.5) * Math.PI) / 4;

@@ -1,5 +1,6 @@
 import { latchInput } from "./wire.ts";
 import { obstruction, resolveCover } from "./arena.ts";
+import { spellsFor } from "./heroes.ts";
 import { Reconciler } from "@vibedgames/multiplayer";
 import type { Fighter, Game, Input } from "./sim.ts";
 import { at, predictMotion } from "./sim.ts";
@@ -16,6 +17,7 @@ export class GuestMotion {
   });
   private body: Fighter | undefined;
   private elapsed = 0;
+  private lastEvent = 0;
   private pending: Input | undefined;
   private readonly history: { t: number; input: Input }[] = [];
 
@@ -24,6 +26,7 @@ export class GuestMotion {
     this.body = undefined;
     this.pending = undefined;
     this.elapsed = 0;
+    this.lastEvent = 0;
     this.history.length = 0;
   }
 
@@ -41,6 +44,7 @@ export class GuestMotion {
     if (!current || current.kit !== player.kit) {
       this.clear();
       this.body = { ...player, cd: [...player.cd] };
+      this.lastEvent = world.id;
 
       return;
     }
@@ -49,7 +53,6 @@ export class GuestMotion {
       return;
     }
 
-    this.correction.reconcile(player.x, player.z, ack);
     const replay = { ...player, cd: [...player.cd] };
 
     for (const sample of this.history) {
@@ -58,7 +61,15 @@ export class GuestMotion {
       }
     }
 
-    if (obstruction(current, replay, world.coverHp, 0.449) > -1) {
+    const blink =
+      spellsFor(player.kit)[1].kind === "blink" &&
+      (at(replay.cd, 1) > at(player.cd, 1) ||
+        replay.escapeCd > player.escapeCd ||
+        world.events.some((e) => e.id > this.lastEvent && e.i === seat && e.k === "blinkIn"));
+
+    this.lastEvent = world.id;
+
+    if (blink || obstruction(current, replay, world.coverHp, 0.449) > -1) {
       this.correction.clear();
       resolveCover(replay, world.coverHp);
       this.body = replay;
@@ -66,6 +77,7 @@ export class GuestMotion {
       return;
     }
 
+    this.correction.reconcile(player.x, player.z, ack);
     this.body = { ...replay, x: current.x, z: current.z };
   }
 
@@ -92,7 +104,10 @@ export class GuestMotion {
 
       predictMotion(body, sample, dt, world.coverHp);
 
-      sample = input.dashTap === true ? { ...input, dashTap: false } : input;
+      sample =
+        input.dashTap === true || input.jump === true
+          ? { ...input, dashTap: false, jump: false }
+          : input;
 
       const offset = this.correction.step(body.x, body.z, tickMs, t);
       body.x += offset.x;
@@ -116,6 +131,9 @@ export class GuestMotion {
       fz,
       dash,
       air,
+      airStart: body.airStart,
+      doubleJumped: body.doubleJumped,
+      jumpHeld: body.jumpHeld,
       jumpCd,
       escapeCd,
       recovery,

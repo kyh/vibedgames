@@ -57,6 +57,9 @@ const aliases = new Map([
   ["block", "hit"],
   ["shatter", "ko"],
   ["jump", "dash"],
+  ["doubleJump", "dash"],
+  ["blink", "dash"],
+  ["blinkIn", "return"],
   ["escape", "return"],
 ]);
 
@@ -64,10 +67,13 @@ const levels = new Map([
   ["flare", 0.34],
   ["block", 0.4],
   ["jump", 0.28],
+  ["doubleJump", 0.36],
+  ["blink", 0.36],
+  ["blinkIn", 0.46],
   ["return", 1],
 ]);
 
-export const sound = (name: string, volume: number) => {
+export const sound = (name: string, volume: number, force = 0) => {
   const clip = clips.get(aliases.get(name) ?? name);
 
   if (!mixer || !clip || !mixer.output.gain.value) {
@@ -78,7 +84,8 @@ export const sound = (name: string, volume: number) => {
   const src = ctx.createBufferSource();
   const gain = ctx.createGain();
   src.buffer = clip;
-  src.playbackRate.value = 0.95 + Math.random() * 0.1;
+  const pitch = name === "doubleJump" ? 1.32 : 0.95;
+  src.playbackRate.value = pitch + Math.random() * 0.1 - Math.min(0.22, force * 0.006);
   gain.gain.value = volume * (levels.get(name) ?? 0.64);
   src.connect(gain).connect(master);
   src.start();

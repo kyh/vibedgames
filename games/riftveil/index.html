@@ -4,51 +4,85 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
     <link rel="icon" href="data:," />
-    <title>Riftveil • Free for All</title>
+    <title>Riftveil • Sky Citadel</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <canvas id="world"></canvas>
     <div id="hud" hidden>
+      <div id="wound" aria-hidden="true" hidden></div>
+      <svg id="incoming" aria-hidden="true" viewBox="-100 -100 200 200" hidden>
+        <path
+          fill="#ff4921"
+          stroke="#401617"
+          stroke-width="1.7"
+          d="M-40 -52 Q-22 -69 -10 -68 L0 -78 L9 -69 Q25 -66 40 -52 Q22 -61 0 -61 Q-18 -63 -40 -52Z"
+        />
+        <path fill="#ffe7ac" d="M-22 -61 L0 -70 21 -61 0 -65Z M-5 -57 L0 -52 5 -57Z" />
+      </svg>
       <header>
-        <section>
-          <span id="name">YOU</span> <span id="mine"></span>
-          <div><i></i></div>
-          <em></em><small id="reserve"></small>
-        </section>
-        <b id="timer"></b>
+        <button
+          id="intel"
+          aria-expanded="false"
+          aria-controls="roster radar"
+          title="Standings and map (Tab)"
+        >
+          <svg viewBox="0 0 28 28" fill="#ffbe49" stroke="#39222a" stroke-width="1.6">
+            <path d="M5 26 6 3Q11 1 15 4T26 3L24 16Q18 18 13 15T6 15" />
+          </svg>
+          <span id="round"></span><span id="alive"></span><span id="wins"></span>
+        </button>
+        <div id="roster" hidden></div>
+        <div id="radar" hidden><div id="safe"></div></div>
       </header>
-      <div id="roster"></div>
-      <div id="alive"></div>
-      <div id="radar"><div id="safe"></div></div>
+      <div id="clock">
+        <svg viewBox="-10 -10 280 44">
+          <path d="M0 28 Q130 -28 260 28" stroke="#3a2a27" stroke-width="2" fill="none" />
+          <path d="M0 27 Q130 -29 260 27" stroke="#fff6db" fill="none" />
+          <g id="sun" fill="#ffb13b" stroke="#38232a" stroke-width="1.4">
+            <circle r="7" />
+            <path d="M0 -9v-3M0 9v3M-9 0h-3M9 0h3M7 7l2 2M7 -7l2 -2M-7 -7l-2 -2M-7 7l-2 2" />
+          </g>
+        </svg>
+        <div id="compass"></div>
+        <b id="timer"></b>
+      </div>
       <div id="sight" hidden>
-        <svg width="44" height="44" viewBox="-22 -22 44 44">
-          <circle r="1.9" fill="white" />
-          <path d="M-16 0H-7M16 0H7M0 -16V-7M0 16V7" stroke="white" stroke-width="2" />
-          <path
-            d="M-12 -6L-6 -12M6 -12L12 -6M12 6L6 12M-6 12L-12 6"
-            stroke="#94feff"
-            fill="none"
-          /></svg
+        <svg width="36" height="36" viewBox="-22 -22 44 44">
+          <circle r="2" fill="white" />
+          <path d="M-16 0H-7M16 0H7M0 -16V-7M0 16V7" stroke="white" stroke-width="2" /></svg
         ><span id="range"></span>
       </div>
-      <div id="escape" hidden>Dash to escape</div>
+      <div id="location" hidden>
+        <div>Sky Citadel</div>
+        <span></span>
+      </div>
+      <div id="escape" hidden></div>
       <div id="notice"></div>
       <div id="danger"></div>
-      <div id="spells"></div>
-      <button id="pause" aria-label="Pause">II</button>
+      <section id="vitals">
+        <div id="orb" title="Emergency escape"><div></div></div>
+        <div id="identity"><span id="name"></span><small id="reserve"></small></div>
+        <div id="bar">
+          <div id="lost"></div>
+          <i></i><span id="mine"></span>
+        </div>
+        <div id="spells"></div>
+      </section>
+      <div id="style" hidden>
+        <div><strong></strong><small></small></div>
+        <b></b>
+      </div>
+      <button id="pause" aria-label="Pause">
+        <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="4">
+          <path d="M8 4v16M16 4v16" />
+        </svg>
+      </button>
     </div>
     <main>
       <div class="menu">
-        <div class="crest">
-          <svg viewBox="0 0 100 80" width="80" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="50" cy="40" r="24" />
-            <path d="M3 40H97M50 1L65 40 50 79 35 40ZM20 21L50 68 80 21" />
-            <path fill="currentColor" d="M50 19L56 40 50 60 44 40Z" />
-          </svg>
-        </div>
         <h1>Riftveil</h1>
-        <div class="sub">8 PLAYER ARENA</div>
+        <div class="sub">Eight-player arena</div>
         <div id="options"></div>
       </div>
     </main>
