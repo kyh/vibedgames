@@ -1,5 +1,6 @@
 import { Separator } from "@base-ui/react/separator";
 import { Button } from "@base-ui/react/button";
+import { Tabs } from "@base-ui/react/tabs";
 import { useDrag } from "@use-gesture/react";
 import { useRef, useState, useEffect, useLayoutEffect } from "react";
 import type { ReactNode } from "react";
@@ -14,7 +15,6 @@ export const useLayout = (title: string) => {
   const store = layoutStore(location.pathname, title, () => localStorage);
 
   const [positions, setPositions] = useState(() => ({
-    left: store.read("left"),
     right: store.read("right"),
     bottom: store.read("bottom"),
   }));
@@ -40,7 +40,7 @@ export const useLayout = (title: string) => {
   }, []);
 
   const reset = () => {
-    setPositions({ left: home, right: home, bottom: home });
+    setPositions({ right: home, bottom: home });
     setSettings(new URLSearchParams());
     setSaved(store.reset());
   };
@@ -77,7 +77,15 @@ export const useLayout = (title: string) => {
     },
   });
 
-  return { positions, visible, sections, update, show, reset, saved };
+  const tab = settings.get("tab") ?? "motion";
+
+  const setTab = (value: string) => {
+    const next = new URLSearchParams(settings);
+    next.set("tab", value);
+    persist(next);
+  };
+
+  return { positions, visible, sections, tab, setTab, update, show, reset, saved };
 };
 
 type Layout = ReturnType<typeof useLayout>;
@@ -104,7 +112,7 @@ export const usePanel = (layout: Layout, edge: Edge, name: string) => {
 
   const pos = layout.positions[edge];
   const bottom = edge === "bottom";
-  const min = bottom ? 732 : 240;
+  const min = bottom ? 560 : 260;
   const max = bottom ? 1440 : 480;
   const limit = (width: number) => Math.round(Math.min(max, Math.max(min, width)));
   const [target, setTarget] = useState<DOMRect | null>(null);
@@ -165,7 +173,7 @@ export const usePanel = (layout: Layout, edge: Edge, name: string) => {
     { threshold: 0, pointer: { keys: false } },
   );
 
-  const direction = { left: 1, right: -1, bottom: 2 }[edge];
+  const direction = { right: -1, bottom: 2 }[edge];
 
   const resize = useDrag(
     ({ first, last, movement: [dx] }) => {
@@ -201,7 +209,7 @@ export const usePanel = (layout: Layout, edge: Edge, name: string) => {
       aria-orientation="vertical"
       aria-valuemin={min}
       aria-valuemax={max}
-      aria-valuenow={pos.width ?? (bottom ? 960 : 300)}
+      aria-valuenow={pos.width ?? (bottom ? 760 : 320)}
       onDoubleClick={() => {
         layout.update(edge, { x: pos.x, y: pos.y });
       }}
@@ -235,27 +243,65 @@ export const usePanel = (layout: Layout, edge: Edge, name: string) => {
     "--width": pos.width === undefined ? undefined : `${limit(pos.width)}px`,
   } satisfies React.CSSProperties & Record<`--${string}`, string | undefined>;
 
-  const snapping = target && !pos.x && !pos.y ? " snapping" : "";
+  const docked = !pos.x && !pos.y;
+  const snapping = target && docked ? " snapping" : "";
 
-  return { ref, style, handle, size, outline, snapping, hideButton, showButton, handleToggle };
+  return {
+    ref,
+    style,
+    handle,
+    size,
+    outline,
+    docked,
+    snapping,
+    hideButton,
+    showButton,
+    handleToggle,
+  };
+};
+
+const centreStage = (canvas: HTMLCanvasElement, dock: HTMLElement, docked: boolean) => {
+  const fit = () => {
+    const { offsetWidth: width, offsetHeight: height } = dock;
+    const across = width >= innerWidth;
+    const side = docked && !across ? width : 0;
+    const top = docked && across ? height : 0;
+    canvas.style.translate = `${-side / 2}px ${top / 3}px`;
+    dock.parentElement?.style.setProperty("--dock", `${side}px`);
+  };
+
+  const observer = new ResizeObserver(fit);
+  observer.observe(dock);
+  fit();
+
+  return () => {
+    observer.disconnect();
+    canvas.style.translate = "";
+  };
 };
 
 export const Dock = ({
   layout,
-  side,
-  subtitle,
+  title,
+  canvas,
+  actions,
   children,
 }: {
   layout: Layout;
-  side: "left" | "right";
-  subtitle: string;
+  title: string;
+  canvas: HTMLCanvasElement;
+  actions: ReactNode;
   children: ReactNode;
 }) => {
-  const left = side === "left";
-  const name = left ? "Animation Lab" : "Inspector";
-  const glyph = left ? "M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11" : sliders;
-  const panel = usePanel(layout, side, name);
-  const open = layout.visible[side];
+  const name = "Animation Lab";
+  const panel = usePanel(layout, "right", name);
+  const open = layout.visible.right;
+  const { ref, docked } = panel;
+
+  useLayoutEffect(
+    () => (ref.current ? centreStage(canvas, ref.current, docked) : undefined),
+    [canvas, ref, docked],
+  );
 
   return (
     <>
@@ -265,37 +311,49 @@ export const Dock = ({
         style={panel.style}
         hidden={!open}
         aria-label={name}
-        className={side + panel.snapping}
+        className={(panel.docked ? "docked" : "") + panel.snapping}
       >
-        <header {...panel.handle}>
-          <Icon path={glyph} />
-          <div>
-            <strong>{name}</strong>
-            <small>{subtitle}</small>
-          </div>
-          <Button
-            aria-label={`Hide ${name}`}
-            title={`Hide ${name}`}
-            onPointerDown={(e) => {
-              e.stopPropagation();
-            }}
-            ref={panel.hideButton}
-            onClick={panel.handleToggle}
-          >
-            <Icon path="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M15 4v16m-8-11 3 3-3 3" />
-          </Button>
-        </header>
-        {panel.size}
-        <section>{children}</section>
+        <Tabs.Root
+          className="frame"
+          value={layout.tab}
+          onValueChange={(value) => {
+            layout.setTab(String(value));
+          }}
+        >
+          <header {...panel.handle}>
+            <div>
+              <strong>{title}</strong>
+              <small>{name}</small>
+            </div>
+            <Button
+              aria-label={`Hide ${name}`}
+              title={`Hide ${name}`}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+              }}
+              ref={panel.hideButton}
+              onClick={panel.handleToggle}
+            >
+              <Icon path="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M15 4v16m-8-11 3 3-3 3" />
+            </Button>
+            <Tabs.List className={layout.tab === "inspect" ? "segments tabs on" : "segments tabs"}>
+              <Tabs.Tab value="motion">Motion</Tabs.Tab>
+              <Tabs.Tab value="inspect">Inspect</Tabs.Tab>
+            </Tabs.List>
+          </header>
+          {panel.size}
+          {children}
+          <div className="actions">{actions}</div>
+        </Tabs.Root>
       </aside>
       <Button
-        className={`show ${side}`}
+        className="show"
         hidden={open}
         aria-label={`Open ${name}`}
         ref={panel.showButton}
         onClick={panel.handleToggle}
       >
-        <Icon path={glyph} />
+        <Icon path={sliders} />
       </Button>
     </>
   );

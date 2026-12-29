@@ -1,4 +1,4 @@
-export type Edge = "left" | "right" | "bottom";
+export type Edge = "right" | "bottom";
 
 export interface Position {
   x: number;
@@ -68,20 +68,26 @@ export const layoutStore = (
   };
 
   const reset = () =>
-    [
-      write("left", home),
-      write("right", home),
-      write("bottom", home),
-      saveVisibility(new URLSearchParams()),
-    ].every(Boolean);
+    [write("right", home), write("bottom", home), saveVisibility(new URLSearchParams())].every(
+      Boolean,
+    );
 
   return { read, write, visibility, saveVisibility, reset };
 };
 
+const drawer = (compact: boolean, edge: Edge) => compact && edge === "right";
+
+const flag = (compact: boolean, edge: Edge) => {
+  if (compact) {
+    return edge === "right" ? "drawer" : "compact-bar";
+  }
+
+  return edge;
+};
+
 export const panelVisibility = (settings: URLSearchParams, compact: boolean) => ({
-  left: compact ? settings.get("drawer") === "left" : !settings.has("left"),
-  right: compact ? settings.get("drawer") === "right" : !settings.has("right"),
-  bottom: !settings.has(compact ? "compact-bar" : "bottom"),
+  right: settings.has(flag(compact, "right")) === drawer(compact, "right"),
+  bottom: !settings.has(flag(compact, "bottom")),
 });
 
 export const setPanel = (
@@ -91,21 +97,12 @@ export const setPanel = (
   open: boolean,
 ) => {
   const next = new URLSearchParams(settings);
+  const name = flag(compact, edge);
 
-  if (compact && edge !== "bottom") {
-    if (open) {
-      next.set("drawer", edge);
-    } else {
-      next.delete("drawer");
-    }
+  if (open === drawer(compact, edge)) {
+    next.set(name, open ? "open" : "hidden");
   } else {
-    const name = compact ? "compact-bar" : edge;
-
-    if (open) {
-      next.delete(name);
-    } else {
-      next.set(name, "hidden");
-    }
+    next.delete(name);
   }
 
   return next;

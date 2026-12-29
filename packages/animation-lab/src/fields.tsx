@@ -20,8 +20,16 @@ export const Sections = createContext<
   throw new Error("Missing layout");
 });
 
-export const Group = ({ label, children }: { label: string; children: ReactNode }) => (
-  <Collapsible.Root {...useContext(Sections)(label)}>
+export const Group = ({
+  label,
+  className,
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) => (
+  <Collapsible.Root {...useContext(Sections)(label)} className={className}>
     <Collapsible.Trigger className="summary">{label}</Collapsible.Trigger>
     <Collapsible.Panel keepMounted>
       <div className="rows">{children}</div>
@@ -103,7 +111,7 @@ export const Choices = ({
   const placeholder = `Filter ${label.toLowerCase()}`;
 
   return (
-    <Group label={label}>
+    <Group label={label} className="grow">
       <div className="filter">
         <span className="count">{items.length}</span>
         <Input
@@ -151,47 +159,58 @@ export const Choices = ({
   );
 };
 
-export const Camera = ({
+export const Picker = ({
+  label,
   items,
+  value,
   choose,
   root,
 }: {
-  items: string[];
+  label: string;
+  items: Choice[];
+  value?: string;
   choose: (id: string) => void;
   root: ShadowRoot;
-}) => (
-  <Combobox.Root<string>
-    items={items}
-    autoHighlight
-    onValueChange={(value) => {
-      if (value !== null) {
-        choose(value);
-      }
-    }}
-  >
-    <Combobox.Trigger className="row picker" aria-label="Camera">
-      <span>Camera</span>
-      <span>
-        <Combobox.Value placeholder="Choose view" />
-      </span>
-    </Combobox.Trigger>
-    <Combobox.Portal container={root}>
-      <Combobox.Positioner sideOffset={4} className="popup">
-        <Combobox.Popup className="menu">
-          <Combobox.Input aria-label="Filter camera" placeholder="Filter camera" />
-          <Combobox.Empty>No matches</Combobox.Empty>
-          <Combobox.List>
-            {(id: string) => (
-              <Combobox.Item key={id} value={id}>
-                {id}
-              </Combobox.Item>
-            )}
-          </Combobox.List>
-        </Combobox.Popup>
-      </Combobox.Positioner>
-    </Combobox.Portal>
-  </Combobox.Root>
-);
+}) => {
+  const names = new Map(items.map((item) => [item.id, item.label ?? item.id]));
+  const placeholder = `Filter ${label.toLowerCase()}`;
+
+  return (
+    <Combobox.Root<string>
+      items={items.map((item) => item.id)}
+      itemToStringLabel={(id) => names.get(id) ?? id}
+      autoHighlight
+      value={value}
+      onValueChange={(id) => {
+        if (id !== null) {
+          choose(id);
+        }
+      }}
+    >
+      <Combobox.Trigger className="row picker" aria-label={label}>
+        <span>{label}</span>
+        <span>
+          <Combobox.Value placeholder="Choose view" />
+        </span>
+      </Combobox.Trigger>
+      <Combobox.Portal container={root}>
+        <Combobox.Positioner sideOffset={4} className="popup">
+          <Combobox.Popup className="menu">
+            <Combobox.Input aria-label={placeholder} placeholder={placeholder} />
+            <Combobox.Empty>No matches</Combobox.Empty>
+            <Combobox.List>
+              {(id: string) => (
+                <Combobox.Item key={id} value={id} title={items.find((i) => i.id === id)?.detail}>
+                  {names.get(id)}
+                </Combobox.Item>
+              )}
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Positioner>
+      </Combobox.Portal>
+    </Combobox.Root>
+  );
+};
 
 export const Scrub = ({
   label,
