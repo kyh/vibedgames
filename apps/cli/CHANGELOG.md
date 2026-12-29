@@ -2,7 +2,15 @@
 
 ## Unreleased
 
-- **Breaking:** 38 skills renamed so every name starts with a verb (`game-playbook` is `make-game`, `phaser` is `use-phaser`). `vg skills` lists them, and `vg update` swaps the installed ones
+- **Breaking:** 39 skills renamed so every name starts with a verb (`game-playbook` is `make-game`, `phaser` is `use-phaser`). `vg skills` lists them, and `vg update` swaps the installed ones
+
+## 0.14.0 — 2026-12-29
+
+- `vg animation` checks and films a game's motion through its open Animation Lab viewer (`@vibedgames/animation-lab`): `list`, `describe`, `analyze`, `test`, `inspect`, `frame`, `capture`, `record`, `baseline`, `compare`, `guidance`
+- `vg report issue` files a public bug report about Vibedgames itself; works signed out
+- `vg blender export` lists the materials a GLB can't hold in `result.lost_materials`, and `--bake_size` bakes them into textures
+- `vg blender bake --maps` also takes `base_color`, `roughness` and `metallic`
+- fix: local `vg blender` turntables and MP4 renders work on Blender 5
 
 ## 0.13.1 — 2026-12-24
 
