@@ -443,7 +443,12 @@ export class Ground {
       }
 
       if (down && cut < 40) {
-        this.stumps.setMatrixAt(cut, m.makeTranslation(t.x, 0, t.z));
+        const own = Math.sin(t.x * 12.9 + t.z * 78.2) * 43.7;
+        const off = own - Math.floor(own);
+        q.setFromEuler(e.set((off - 0.5) * 0.24, off * 40, 0));
+        where.set(t.x + Math.cos(off * 40) * 0.34, 0, t.z + Math.sin(off * 40) * 0.34);
+        size.set(0.78 + off * 0.5, 0.6 + ((off * 7) % 1) * 0.8, 0.78 + off * 0.5);
+        this.stumps.setMatrixAt(cut, m.compose(where, q, size));
         cut += 1;
       }
     }

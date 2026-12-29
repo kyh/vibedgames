@@ -805,7 +805,7 @@ export class Fx {
 
   /** Rocks about to land, or just landed. */
   overhead(now: number) {
-    return this.falls.filter((f) => f.at - now < 0.42 && f.at - now > -SIT);
+    return this.falls.filter((f) => f.at - now < 0.42 && f.at - now > -SIT - CRUMBLE);
   }
 
   sling(x: number, z: number, to: () => { x: number; y: number }, now: number) {

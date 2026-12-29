@@ -770,20 +770,41 @@ export class View {
     return out;
   }
 
+  private duckRocks(unit: Unit, pose: Pose, now: number) {
+    const wide = unit.team === "wolf" ? 2.7 : 2.2;
+    const hero = this.standing();
+    const out = { x: 0, y: 0 };
+
+    for (const rock of this.fx.overhead(now)) {
+      const off = pose.x - rock.x;
+      const deep = (pose.y - rock.y) * 0.7;
+
+      if (Math.hypot(off, deep) < wide) {
+        const way = Math.sign(off || unit.skin - 2.5);
+        const near = hero !== null && Math.hypot(hero.x - pose.x, hero.z - pose.y) < 5;
+
+        if (near && Math.sign(hero.x - pose.x) === way) {
+          const back = Math.sign(pose.y - hero.z || deep || 1);
+          out.y += back * Math.sqrt(wide ** 2 - off ** 2) * 1.43 - (pose.y - rock.y);
+        } else {
+          out.x += way * (Math.sqrt(wide ** 2 - deep ** 2) - Math.abs(off));
+        }
+      }
+    }
+
+    return out;
+  }
+
   private elbow(unit: Unit, pose: Pose, held: boolean, friend: boolean, now: number, dt: number) {
     const nudge = this.nudges.get(unit.id) ?? { x: 0, y: 0 };
     let x = 0;
     let y = 0;
 
-    if (held && this.actors.get(unit.id)?.own !== true) {
-      return nudge;
-    }
-
-    if (!held && pose.a === 0) {
+    if (this.actors.get(unit.id)?.own !== true && pose.a === 0) {
       for (const [id, other] of this.last) {
         const actor = this.actors.get(id);
 
-        if (actor && id !== unit.id && actor.root.visible) {
+        if (actor && id !== unit.id && actor.root.visible && (!held || actor.own)) {
           const push = View.shove(
             unit,
             pose,
@@ -797,16 +818,13 @@ export class View {
         }
       }
 
-      for (const rock of this.fx.overhead(now)) {
-        const off = pose.x - rock.x;
-        const deep = (pose.y - rock.y) * 0.7;
-        const wide = unit.team === "wolf" ? 2.7 : 2.2;
+      const out = this.duckRocks(unit, pose, now);
+      x += out.x;
+      y += out.y;
+    }
 
-        if (Math.hypot(off, deep) < wide) {
-          x +=
-            Math.sign(off || unit.skin - 2.5) * (Math.sqrt(wide ** 2 - deep ** 2) - Math.abs(off));
-        }
-      }
+    if (held && x === 0 && y === 0) {
+      return nudge;
     }
 
     const long = Math.max(1, Math.hypot(x, y) / (friend ? 2.5 : 1.5));
