@@ -17,9 +17,11 @@ const fetchSocialProviders = createServerFn({ method: "GET" }).handler(() =>
 );
 
 const AuthLayout = () => (
-  <div className="relative flex min-h-dvh items-center justify-center px-4">
-    <Outlet />
-  </div>
+  <main className="bg-card flex min-h-dvh items-center justify-center px-5 py-10">
+    <div className="w-full max-w-75">
+      <Outlet />
+    </div>
+  </main>
 );
 
 export const Route = createFileRoute("/auth")({
