@@ -13,7 +13,7 @@
     "test:online": "node tools/two-client.mts"
   },
   "dependencies": {
-    "@mediapipe/tasks-vision": "1.4.0",
+    "@mediapipe/tasks-vision": "1.5.0",
     "@repo/embed": "workspace:*",
     "@vibedgames/gamepad": "workspace:^",
     "@vibedgames/multiplayer": "workspace:^",
