@@ -32,7 +32,7 @@ const KINS = new Set<PieceKind>(["bale", "timber", "cobble"]);
 
 const TALL = new Set<PieceKind>(["barn", "chime", "honey", "lantern"]);
 const STRUNG = new Set<PieceKind>(["bale", "timber", "cobble", "hollow"]);
-const HEIGHTS = [0.84, 0.7, 0.92, 0.77];
+const HEIGHTS = [0.74, 0.62, 0.8, 0.68];
 
 const TOPS: Record<PieceKind, number> = {
   bale: 1.5,
@@ -252,7 +252,11 @@ export class Forts {
 
       const part = Math.min(1, p.hp / PIECES[p.kind].hp);
       const guise = fooled && p.kind === "hollow" ? "bale" : p.kind;
-      const kin = KINS.has(guise) ? Math.floor(Math.abs(Math.sin(p.id * 7.7 + p.x)) * 2.99) : 0;
+
+      const kin = KINS.has(guise)
+        ? (Math.floor(p.x / 2) + Math.floor(p.y / 2) * 2 + (p.x % 2)) % 3
+        : 0;
+
       const wear = wearOf(guise, part);
       const looks = `${guise}${wear}${kin || ""}`;
       const mesh = this.meshes.get(looks);
@@ -371,15 +375,17 @@ export class Forts {
       p.kind === "barn" || p.kind === "chime"
         ? 0
         : ((p.id * 7) % 4) * (Math.PI / 2) +
-            Math.sin(p.id * 9.1) * (p.kind === "cobble" ? 0.2 : 0.07),
+            Math.sin(p.id * 9.1) * (p.kind === "cobble" ? 0.2 : 0.13),
       Math.cos(now * 47) * jolt * 0.09 + (1 - part) * 0.05 * (p.id % 2 ? 1 : -1),
     );
     this.turn.setFromEuler(this.tilt);
     const high = STRUNG.has(p.kind) ? (HEIGHTS[(p.id * 3 + p.y) % 4] ?? 0.8) : 0.92;
-    this.size.set(pop, pop * rise * high * (0.95 + part * 0.05), pop);
+    const own = Math.sin(p.id * 5.3 + p.y);
+    const wide = pop * (0.97 + own * 0.04);
+    this.size.set(wide, pop * rise * high * (0.95 + part * 0.05), wide);
     this.m.compose(this.at, this.turn, this.size);
     mesh.setMatrixAt(n, this.m);
-    const flash = (1 + jolt * 0.55) * (0.8 + part * 0.2);
+    const flash = (1 + jolt * 0.55) * (0.8 + part * 0.2) * (0.97 + own * 0.06);
     const guard = this.guarded(this.at.x, this.at.z, now);
     this.tint.setRGB(flash * (1 + guard * 0.3), flash * (1 + guard * 0.22), flash);
     mesh.setColorAt(n, this.tint);

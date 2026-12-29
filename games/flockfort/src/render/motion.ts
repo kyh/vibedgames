@@ -97,7 +97,7 @@ export const heave = (since: number) => {
 };
 
 const BREATH = 0.24;
-const HOWL = 1.35;
+const HOWL = 1.15;
 
 /** A howl over its time: -1 a deep breath in, 1 head thrown back, then down. */
 export const wail = (since: number) => {

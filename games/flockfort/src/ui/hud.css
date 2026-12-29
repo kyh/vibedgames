@@ -99,32 +99,20 @@ input {
 .feed.thin {
   opacity: 0;
 }
-.map.thin {
-  opacity: 0.62;
-}
-.clock,
-.purse {
-  transition:
-    background 0.2s,
-    box-shadow 0.2s;
-}
-.top.thin .clock,
-.purse.thin {
-  background: rgba(255, 246, 224, 0.5);
-  box-shadow: 0 0 0 3px rgba(67, 41, 79, 0.5);
-  text-shadow:
-    0 0 3px var(--cream),
-    0 0 3px var(--cream),
-    0 0 6px var(--cream);
-}
-.skills.thin {
-  opacity: 0.4;
-}
-.feed,
-.map,
-.purse,
-.skills {
+.feed {
   transition: opacity 0.2s;
+}
+.spy {
+  left: -19px;
+  top: -19px;
+  width: 38px;
+  height: 38px;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--red);
+  box-shadow:
+    0 0 0 3px var(--cream),
+    0 0 0 5px var(--ink);
 }
 .clock {
   display: flex;
@@ -773,6 +761,10 @@ body.touch .map {
 }
 body.touch .feed {
   top: calc(134px + var(--safe-t));
+}
+body.touch .line {
+  padding: 1px 10px;
+  font-size: 14px;
 }
 body.touch .bottom {
   bottom: calc(12px + var(--safe-b));

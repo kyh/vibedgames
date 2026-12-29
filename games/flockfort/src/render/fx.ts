@@ -20,6 +20,7 @@ export type Wash = readonly [tint: string, shade: string];
 export const DUST: Wash = ["#fff6dc", "#e3cfa6"];
 export const WOOL: Wash = ["#ffffff", "#cdd0f0"];
 const LEAF: Wash = ["#eaf59a", "#a5cf4a"];
+const BRUSH: Wash = ["#a9d85a", "#5f9f45"];
 const FLASH: Wash = ["#fffdf0", "#ffcf4a"];
 const GOLD: Wash = ["#fff3b0", "#f7b733"];
 const HEART: Wash = ["#ff9db8", "#ec5f8a"];
@@ -329,7 +330,7 @@ export class Fx {
   }
 
   private crown(x: number, z: number, now: number, size: number, life: number) {
-    this.stroke("crown", ["#fff3d2", "#e6cf9c"], now, {
+    this.stroke("crown", ["#fff6dc", "#c98f5c"], now, {
       grow: 1.7,
       life,
       size,
@@ -452,11 +453,17 @@ export class Fx {
   }
 
   /** Leaves off a bitten tree. */
-  rustle(x: number, z: number, now: number, felled: boolean, bitten: boolean) {
+  rustle(
+    x: number,
+    z: number,
+    now: number,
+    felled: boolean,
+    mouth: { x: number; z: number } | null,
+  ) {
     const at = { x, y: felled ? 1.2 : 1.8, z };
 
-    if (bitten) {
-      this.chomp(x, 1.5, z + 0.4, now, 1);
+    if (mouth) {
+      this.chomp(mouth.x, 1.1, mouth.z, now, 1);
     }
 
     this.toss("leaf", LEAF, now, at, felled ? 26 : 8, 0.24, felled ? 4.4 : 3);
@@ -467,9 +474,22 @@ export class Fx {
     }
   }
 
-  /** Someone dives into the grass, or springs out of it. */
+  /** Someone slips out of sight, or into it, in a burst of leaves. */
   burrow(x: number, z: number, now: number) {
-    this.roll(x, z, now, 8, 0.7, LEAF);
+    this.roll(x, z, now, 9, 0.7, BRUSH);
+
+    for (const [i, up] of [0.7, 1.5].entries()) {
+      this.stroke("puff", BRUSH, now, {
+        grow: 1.5,
+        life: 0.42,
+        size: 1.05 - i * 0.25,
+        turn: some(0, TAU),
+        x: x + (i - 0.5) * 0.3,
+        y: up,
+        z,
+      });
+    }
+
     this.toss("leaf", LEAF, now, { x, y: 0.4, z: z + 0.3 }, 12, 0.24, 3.4);
   }
 
@@ -554,6 +574,18 @@ export class Fx {
       });
     }
 
+    this.stroke("heart", HEART, now, {
+      bold: true,
+      drag: 2.4,
+      grow: 1.35,
+      life: 1,
+      size: 0.85,
+      vy: 2.6,
+      wait: 0.08,
+      x,
+      y: this.above(x, 2.6, z),
+      z,
+    });
     this.toss("puff", WOOL, now, { x, y: 0.3, z: z - 0.9 }, 7, 0.24, 2.4);
     this.ring(x, z, now, 2.6, "#fffbe6", 0.5);
     this.ring(x, z, now, 3.4, color, 0.6, 0.08);
@@ -628,15 +660,19 @@ export class Fx {
       this.prints.set(key, print);
     }
 
+    word.sprite.material.map = print;
+    word.sprite.material.needsUpdate = true;
+    Object.assign(word, { born: now, size, x, y: this.above(x, y, z), z });
+  }
+
+  private above(x: number, y: number, z: number) {
     let high = y;
 
     while (high < y + 4 && this.clear(x, high + 1, z, 1.1) < 1) {
       high += 0.4;
     }
 
-    word.sprite.material.map = print;
-    word.sprite.material.needsUpdate = true;
-    Object.assign(word, { born: now, size, x, y: high, z });
+    return high;
   }
 
   /** A boulder comes down. */
@@ -700,7 +736,9 @@ export class Fx {
     this.updateChips(now, dt);
     this.updateBlobs(now);
     this.strokes.update(now, dt, (s) =>
-      FLAT.has(s.kind) ? 1 : this.clear(s.x, s.y, s.z, s.kind === "bite" ? 0.6 : s.size * 0.7),
+      s.bold === true || FLAT.has(s.kind)
+        ? 1
+        : this.clear(s.x, s.y, s.z, s.kind === "bite" ? 0.6 : s.size * 0.7),
     );
 
     for (const w of this.words) {

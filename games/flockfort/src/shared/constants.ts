@@ -50,7 +50,7 @@ export const FLIGHT = 1.55;
 export const WINDED = 0.4;
 
 /** How long a howl roots a wolf to the spot. */
-export const ROOTED = 0.9;
+export const ROOTED = 1.1;
 
 /** How long a wolf is busy hurling what it caught. */
 export const HURL = 0.9;

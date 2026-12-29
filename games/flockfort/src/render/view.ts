@@ -23,7 +23,7 @@ import type { Stage } from "./stage.ts";
 import type { Body } from "./veil.ts";
 
 const DISTANCE = 31;
-const LINGER = 0.3;
+const LINGER = 0.55;
 const TAG = 0.68;
 
 const CHIPS: Record<PieceKind, string[]> = {
@@ -269,11 +269,13 @@ export class View {
   }
 
   private bodies() {
-    return [...this.actors.values()].flatMap(({ root, team }) =>
-      root.visible
-        ? { wide: team === "wolf" ? 0.75 : 0.45, x: root.position.x, z: root.position.z }
-        : [],
-    );
+    return [...this.actors.values()].flatMap(({ high, root, team }) => {
+      const wide = team === "wolf" ? 0.75 : 0.45;
+
+      return root.visible
+        ? { wide: high > 0.4 ? wide + 0.7 : wide, x: root.position.x, z: root.position.z }
+        : [];
+    });
   }
 
   private callOut(now: number) {
@@ -458,7 +460,7 @@ export class View {
   }
 
   private static shove(unit: Unit, pose: Pose, other: Pose, actor: Actor, share: number) {
-    const want = (unit.team === "wolf" ? 1.3 : 0.7) + (actor.team === "wolf" ? 1.3 : 0.7);
+    const want = (unit.team === "wolf" ? 1.3 : 0.84) + (actor.team === "wolf" ? 1.3 : 0.84);
     const deep = (pose.y - other.y) * (unit.team === "wolf" ? 0.6 : 0.8);
     const aside = Math.abs(pose.x - other.x);
     const far = Math.hypot(pose.x - other.x, deep);
@@ -607,7 +609,7 @@ export class View {
       const { x, z } = a.root.position;
       this.spot.set(x, a.team === "wolf" ? 1.7 : 1.15, z).project(camera);
 
-      return { a, x: this.spot.x, y: this.spot.y };
+      return { a, foe: a.foe, team: a.team, x: this.spot.x, y: this.spot.y };
     });
 
     this.hud.avoid(heads);
@@ -639,14 +641,17 @@ export class View {
       this.spot.project(camera);
       const { x: tx, y: ty } = this.spot;
       const across = (camera.projectionMatrix.elements[0] ?? 1) / DISTANCE;
-      const under = this.hud.covers(tx, ty);
+      const half = (w / 2) * across;
+
+      const under =
+        Math.abs(ty) > 0.94 || [-half, 0, half].some((dx) => this.hud.covers(tx + dx, ty));
 
       const over = heads.some(
         (h) =>
           h.a !== a && Math.abs(h.x - tx) < 0.045 + (w / 2) * across && Math.abs(h.y - ty) < 0.075,
       );
 
-      a.quiet += ((under || over ? 1 : 0) - a.quiet) * ease;
+      a.quiet += ((under || over ? 1 : 0) - a.quiet) * (1 - Math.exp(-dt * 26));
       a.tag.material.opacity = (1 - a.quiet) * (a.faded ? 0.5 : 1);
       placed.push({ w, x: this.spot.x, y: this.spot.y + up });
     }
@@ -722,7 +727,14 @@ export class View {
 
       case "chop": {
         if (there) {
-          this.fx.rustle(cue.x, cue.y, now, cue.n > 0, this.biter(cue, 1) !== null);
+          const from = this.biter(cue, 1);
+
+          const mouth = from && {
+            x: from.x + (cue.x - from.x) * 0.65,
+            z: from.y + (cue.y - from.y) * 0.65,
+          };
+
+          this.fx.rustle(cue.x, cue.y, now, cue.n > 0, mouth);
         }
 
         break;
@@ -751,7 +763,11 @@ export class View {
   private biter(cue: Cue, size: number) {
     const from = this.last.get(cue.by);
 
-    return from && Math.hypot(from.x - cue.x, from.y - cue.y) < size / 2 + 3 ? from : null;
+    return from &&
+      this.actors.get(cue.by)?.root.visible === true &&
+      Math.hypot(from.x - cue.x, from.y - cue.y) < size / 2 + 3
+      ? from
+      : null;
   }
 
   private bodyCue(cue: Cue, world: World, now: number, me: string) {
@@ -774,7 +790,15 @@ export class View {
         if (there) {
           this.fx.shear(cue.x, cue.y, now);
           this.fx.ring(cue.x, cue.y, now, 3.4, "#ff6b5e", 0.45);
-          this.fx.word("Caught!", cue.x, 4.6, cue.y, now, "#ff8d7d", 1.2);
+          this.fx.word(
+            "Caught!",
+            cue.x,
+            4.6,
+            cue.y,
+            now,
+            "#ff8d7d",
+            [cue.id, cue.by].includes(me) ? 1.2 : 0.8,
+          );
           this.actors.get(cue.by)?.cheer(now + 2.2, now + 1);
         }
 
@@ -801,7 +825,7 @@ export class View {
 
       case "miss": {
         if (there) {
-          this.snapAir(cue, now);
+          this.snapAir(cue, now, me);
         }
 
         break;
@@ -813,12 +837,14 @@ export class View {
     }
   }
 
-  private snapAir(cue: Cue, now: number) {
+  private snapAir(cue: Cue, now: number, me: string) {
     const from = this.last.get(cue.id) ?? cue;
     const to = Math.atan2(cue.y - from.y, cue.x - from.x);
     const x = from.x + Math.cos(to) * 2.6;
     const y = from.y + Math.sin(to) * 2.6;
     this.fx.whiff(x, y, now);
+
+    let mine = cue.id === me;
 
     if (cue.n > 0) {
       for (const [id, pose] of this.last) {
@@ -826,12 +852,16 @@ export class View {
           this.actors.get(id)?.team === "sheep" &&
           Math.hypot(pose.x - cue.x, pose.y - cue.y) < 0.8
         ) {
+          mine ||= id === me;
           this.dodges.set(id, { at: now, x: Math.cos(to) * 0.75, y: Math.sin(to) * 0.75 });
         }
       }
 
       this.actors.get(cue.id)?.trip(now);
-      this.fx.word("Miss!", x, 3.2, y, now, "#cfe9ff", 1.1);
+
+      if (mine) {
+        this.fx.word("Miss!", x, 3.2, y, now, "#cfe9ff", 1.1);
+      }
     }
   }
 

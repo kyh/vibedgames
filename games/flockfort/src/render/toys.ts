@@ -28,7 +28,7 @@ const straws = (n: number, seed: number, y: number, r: number) =>
   });
 
 const hayBlock = (x: number, z: number, y: number, tall: number, seed: number) => [
-  part(block(0.98, tall, 1.94, 0.17), seed % 2 ? P.hay : "#e6be58", {
+  part(block(0.98, tall, 1.94, 0.17), seed % 2 ? P.hay : "#cba055", {
     at: [x, y + tall / 2, z],
     turn: [0, (seed % 3) * 0.02 - 0.02, 0],
     wobble: 0.035,
@@ -50,7 +50,7 @@ const strands = (x: number, y: number, seed: number) =>
 const turned = (parts: Parts, by: number) => parts.map((g) => g.rotateY(by));
 
 const roll = (x: number, y: number, z: number, long: number, seed: number) => [
-  part(drum(0.5, 0.5, long, 16), seed % 2 ? P.hay : "#e6be58", {
+  part(drum(0.5, 0.5, long, 16), seed % 2 ? P.hay : "#cba055", {
     at: [x, y, z],
     turn: [HALF, 0, 0],
     wobble: 0.03,
@@ -173,7 +173,7 @@ const timber = (wear: Wear = 0, kin: Kin = 0) => {
   return weld(parts);
 };
 
-const STONES = [P.stone, P.stoneLight, "#b5a49a", "#d2bfa6"] as const;
+const STONES = [P.stone, P.stoneLight, "#998e98", "#b0a49c"] as const;
 
 type Hewn = readonly [x: number, y: number, z: number, w: number, h: number, d: number];
 

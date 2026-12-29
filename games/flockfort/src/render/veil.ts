@@ -10,7 +10,7 @@ export interface Body {
   wide: number;
 }
 
-const SHEER = 0.2;
+const SHEER = 0.42;
 
 /** Whether something `wide` and `tall` at a spot stands between the eye and a body. */
 export const hides = (
@@ -28,7 +28,7 @@ export const hides = (
     const past = dx * ux + dz * uz;
 
     return (
-      past > -0.35 &&
+      past > -at.wide &&
       past < at.wide + at.tall * 0.8 &&
       Math.abs(dx * uz - dz * ux) < b.wide + at.wide
     );
@@ -51,6 +51,13 @@ export class Veils {
     solid.transparent = true;
     solid.colorWrite = false;
     sheer.transparent = true;
+
+    for (const paint of [solid, sheer]) {
+      paint.stencilWrite = true;
+      paint.stencilRef = 1;
+      paint.stencilFuncMask = 1;
+      paint.stencilFunc = THREE.NotEqualStencilFunc;
+    }
 
     for (const [key, cut] of cuts) {
       const fade = new THREE.InstancedBufferAttribute(new Float32Array(room), 1);
@@ -86,7 +93,10 @@ export class Veils {
     }
   }
 
-  /** Draw one here instead of solid. False when there is no room, so draw it solid after all. */
+  /**
+   * Draw one here instead of solid, sheer at `fade` 1 and gone past it, never over the cast.
+   * False when there is no room, so draw it solid after all.
+   */
   add(key: string, at: THREE.Matrix4, fade: number) {
     const sheet = this.sheets.get(key);
 
@@ -96,7 +106,7 @@ export class Veils {
 
     const n = sheet.under.count;
     sheet.under.setMatrixAt(n, at);
-    sheet.fade.setX(n, 1 - fade * (1 - SHEER));
+    sheet.fade.setX(n, Math.max(0, 1 - fade * (1 - SHEER)));
     sheet.under.count = n + 1;
     sheet.over.count = n + 1;
 

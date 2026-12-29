@@ -81,6 +81,14 @@ export interface HudFrame {
   improveCost: number;
 }
 
+/** Where someone's head is on screen, in clip space: -1 to 1. */
+interface Head {
+  foe: boolean;
+  team: Team;
+  x: number;
+  y: number;
+}
+
 interface Slot {
   root: HTMLButtonElement;
   cost: HTMLElement;
@@ -93,6 +101,8 @@ const clock = (s: number) => {
 
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 };
+
+const SPIES = 3;
 
 const LETTERS = ["F", "l", "o", "c", "k", "f", "o", "r", "t"];
 
@@ -174,6 +184,8 @@ export class Hud {
   private readonly wait = el("div", "wait patch");
   private avoidAt = 0;
   private boxes: DOMRect[] = [];
+  private panels: DOMRect[] = [];
+  private readonly spies: HTMLElement[] = [];
   private readonly waitArrow = el("span", "wait-arrow", "➤");
   private readonly waitText = el("span", "wait-text");
   private readonly land = pen();
@@ -217,6 +229,14 @@ export class Hud {
       this.results,
       this.title,
     );
+
+    for (let i = 0; i < SPIES; i += 1) {
+      const spy = el("div", "spy");
+      spy.hidden = true;
+      this.spies.push(spy);
+      this.root.append(spy);
+    }
+
     this.results.hidden = true;
     this.coach.hidden = true;
     this.wait.hidden = true;
@@ -508,7 +528,7 @@ export class Hud {
     const line = el("div", mine ? "line mine" : "line", text);
     this.feed.append(line);
 
-    while (this.feed.childElementCount > 2) {
+    while (this.feed.childElementCount > (document.body.classList.contains("touch") ? 1 : 2)) {
       this.feed.firstElementChild?.remove();
     }
 
@@ -520,8 +540,37 @@ export class Hud {
     }, 4200);
   }
 
-  /** Fade whatever has someone standing under it. Heads are in clip space, -1 to 1. */
-  avoid(heads: { x: number; y: number }[]) {
+  private spy(heads: Head[], wide: number, tall: number) {
+    const hidden = heads.flatMap((h) => {
+      const x = ((h.x + 1) / 2) * wide;
+      const y = ((1 - h.y) / 2) * tall;
+
+      const box = this.panels.find(
+        (b) => x > b.left - 6 && x < b.right + 6 && y > b.top - 6 && y < b.bottom + 6,
+      );
+
+      return h.foe && box
+        ? [{ team: h.team, x, y: y > tall / 2 ? box.top - 26 : box.bottom + 26 }]
+        : [];
+    });
+
+    for (const [i, spy] of this.spies.entries()) {
+      const at = hidden[i];
+      spy.hidden = !at;
+
+      if (at) {
+        if (spy.dataset.team !== at.team) {
+          spy.dataset.team = at.team;
+          spy.replaceChildren(icon(at.team === "wolf" ? "pup" : "sheep"));
+        }
+
+        spy.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
+      }
+    }
+  }
+
+  /** Clear messages off whoever stands under them, and show foes the panels hide. */
+  avoid(heads: Head[]) {
     const now = performance.now();
 
     if (now < this.avoidAt) {
@@ -533,12 +582,25 @@ export class Hud {
     const tall = window.innerHeight;
     const reach = tall * 0.065;
     this.boxes = [];
+    this.panels = [];
 
-    for (const node of [this.top, this.coach, this.feed, this.map, this.skills, this.purse]) {
+    for (const node of [
+      this.coach,
+      this.feed,
+      this.top,
+      this.map,
+      this.skills,
+      this.purse,
+      this.cards,
+    ]) {
       const box = node.getBoundingClientRect();
 
       if (box.width > 0) {
         this.boxes.push(box);
+
+        if (node !== this.coach && node !== this.feed) {
+          this.panels.push(box);
+        }
       }
 
       const under =
@@ -557,6 +619,8 @@ export class Hud {
 
       node.classList.toggle("thin", under);
     }
+
+    this.spy(heads, wide, tall);
   }
 
   /** Whether a spot in clip space lies under a panel, where a name would print through it. */

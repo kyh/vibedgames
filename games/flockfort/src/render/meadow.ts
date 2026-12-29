@@ -34,7 +34,7 @@ const HELPERS = `
     float tone = wide * 0.62 + mid * 0.38 + blades * 0.06 + dabs * 0.13;
     vec3 c = ${glsl("#93d047")};
     c = mix(c, ${glsl("#86c944")}, cut(0.52, 1.0 - tone + dabs * 0.12));
-    c = mix(c, ${glsl("#74bd47")}, cut(0.6, 1.0 - tone));
+    c = mix(c, ${glsl("#7dc447")}, cut(0.6, 1.0 - tone));
     c = mix(c, ${glsl("#a2d74b")}, cut(0.55, tone));
     c = mix(c, ${glsl("#b5df58")}, cut(0.63, tone + dabs * 0.12));
     return c;
@@ -90,9 +90,9 @@ const PAINT = `
     vec3 slab = slabs(p * 0.72 + dabs * 0.13);
     float seam = slab.x + tooth * 0.03;
     float lay = cut(0.1, seam) * step(0.13, slab.y + step(1.6, m.a));
-    vec3 pave = mix(${glsl("#d9c79c")}, ${glsl("#efe0b6")}, slab.z);
-    pave = mix(pave, ${glsl("#f8edca")}, cut(0.36, seam + worn * 0.5) * 0.55);
-    pave = mix(${glsl("#b79f7c")}, pave, cut(0.15, seam));
+    vec3 pave = mix(${glsl("#c9b790")}, ${glsl("#dccaa0")}, slab.z);
+    pave = mix(pave, ${glsl("#e8d9b2")}, cut(0.36, seam + worn * 0.5) * 0.55);
+    pave = mix(${glsl("#a58f74")}, pave, cut(0.15, seam));
     vec3 bed = mix(c, ${glsl("#c9b27c")}, cut(1.2, m.a + dabs));
     c = mix(c, mix(bed, pave, lay), cut(0.0, yard));
 

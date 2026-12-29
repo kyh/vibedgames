@@ -38,7 +38,7 @@ const bend = (g: THREE.BufferGeometry, amount: number) => {
 const tinted = (g: THREE.BufferGeometry, color: string, wash: number) => {
   const c = new THREE.Color(color);
   const deep = c.clone().multiply(DEEP).lerp(c, 0.35);
-  const light = c.clone().lerp(LIGHT, 0.4);
+  const light = c.clone().lerp(LIGHT, 0.3);
   const mix = new THREE.Color();
   const spot = g.getAttribute("position");
   const normal = g.getAttribute("normal");

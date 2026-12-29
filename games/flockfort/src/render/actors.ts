@@ -29,6 +29,7 @@ const SIZE = { pup: 0.74, sheep: 1.14, wolf: 1.12 };
 const MOST = { sheep: 0.74, wolf: 1.02 };
 const RING = { sheep: 0.78, wolf: 1.2 };
 const FOE = "#ff3b30";
+const FRIEND = "#7fe8dc";
 const CAST = { brush: 0.02, keep: 0.78, shade: "#c6b3e4", soft: 0.16 };
 
 const marked = <T extends THREE.Material>(material: T) => {
@@ -219,6 +220,9 @@ export class Actor {
   private side = 0;
   private airborne = false;
   private wasShorn = false;
+  private woolAt = -9;
+  private wasAfraid = false;
+  private readonly dread = new Spring(150, 17);
   private born = true;
   private mood: Mood = "calm";
   readonly team: Unit["team"];
@@ -237,7 +241,7 @@ export class Actor {
     const pup = isPup(unit);
     this.size = pup ? SIZE.pup : SIZE[unit.team];
     const color = wolf ? (COATS[(unit.skin + 2) % 8] ?? COATS[2]) : coat(unit.skin);
-    const badge = foe ? FOE : color;
+    const badge = foe ? FOE : FRIEND;
     const make = wolf ? wolfFigure : sheepFigure;
     this.whole = this.assemble(figureFor(`${unit.team}${color}`, () => make(color)));
     this.shorn = wolf ? null : this.assemble(figureFor(`shorn${color}`, () => shornFigure(color)));
@@ -257,6 +261,10 @@ export class Actor {
       this.ring.material.stencilRef = 1;
       this.ring.material.stencilFuncMask = 1;
       this.ring.material.stencilFunc = THREE.NotEqualStencilFunc;
+    }
+
+    if (own && this.ring.material instanceof THREE.MeshBasicMaterial) {
+      this.ring.material.depthTest = false;
     }
 
     this.ring.renderOrder = own ? 4 : 3;
@@ -416,7 +424,7 @@ export class Actor {
 
   /** Rooted to the spot by what it does. */
   busyAt(now: number) {
-    return now - this.howlAt < 1.3 || now - this.flingAt < 1;
+    return now - this.howlAt < 1.15 || now - this.flingAt < 1;
   }
 
   howl(now: number) {
@@ -479,20 +487,21 @@ export class Actor {
     return beat < 0.13 ? "blink" : "calm";
   }
 
-  /** Duck down into the grass, out of sight. */
+  /** Slip away behind a burst of leaves. */
   vanish(shown: number) {
-    this.root.position.y = this.sunk(shown);
+    this.root.scale.setScalar(Actor.swell(shown));
     this.tag.visible = false;
     this.ring.visible = false;
     this.smudge.visible = shown > 0.3;
   }
 
-  private sunk(shown: number) {
-    return (1 - shown) ** 2 * -3.1 * this.size;
+  private static swell(shown: number) {
+    return Math.max(0.01, shown * (1 + Math.sin(shown * Math.PI) * 0.4));
   }
 
   private place(pose: Pose, hop: number, reach: number, shown: number) {
-    this.root.position.set(pose.x, this.sunk(shown), pose.y);
+    this.root.position.set(pose.x, 0, pose.y);
+    this.root.scale.setScalar(Actor.swell(shown));
     const shrink = 1 - Math.min(0.6, hop * 0.16);
     const wide = (this.team === "wolf" ? 1.02 : 0.74) * this.size * shrink;
     this.smudge.position.x = Math.sin(this.yaw) * reach * 0.8;
@@ -519,7 +528,7 @@ export class Actor {
     this.yaw += step;
     const rel = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
     const open = cheat(this.yaw, this.side, MOST[this.team]);
-    const bitten = biting ? Math.max(-2.3, Math.min(2.3, rel)) : open;
+    const bitten = biting ? Math.max(-1.5, Math.min(1.5, rel)) : open;
     const face = call === 0 ? bitten : (this.side || 1) * 1.12;
     this.side = Math.sign(face);
     const ease = (face - this.show) * (this.born ? 1 : Math.min(1, dt * (biting ? 26 : 15)));
@@ -532,7 +541,7 @@ export class Actor {
     return dt > 0 ? step / dt : 0;
   }
 
-  private change(up: boolean, shorn: boolean) {
+  private change(up: boolean, shorn: boolean, now: number) {
     if (this.airborne !== up) {
       this.airborne = up;
       this.squash.kick(up ? 7 : -9.5);
@@ -540,6 +549,7 @@ export class Actor {
 
     if (this.wasShorn !== shorn) {
       this.wasShorn = shorn;
+      this.woolAt = shorn ? -9 : now;
       this.squash.kick(shorn ? -7 : 8);
     }
 
@@ -575,12 +585,15 @@ export class Actor {
     const flinch = Math.max(0, Math.sin(now * 5.2 + this.skin)) ** 6 * 0.24;
     const shiver = (Math.sin(now * 23) * 0.04 - flinch) * k.fear - k.flop * 0.3;
     const work = k.heave < 0 ? k.heave * -0.16 : k.heave * -0.26;
-    const pull = (k.air > 0 ? 0.2 : 0) - k.gather * 0.5 - k.fear * 0.2;
+    const pull = (k.air > 0 ? 0.2 : 0) - k.gather * 0.5 - k.fear * 0.3;
     const aim = rest + beat + glee + chomp + work + pull;
     const tall = 1 + this.squash.step(aim, dt) + shiver;
     const wide = 1 / Math.sqrt(Math.max(0.4, tall));
     const slim = 1 - this.nip.step(k.tight ? 0.27 : 0, dt);
-    puppet.hip.scale.set(this.size * wide * slim, this.size * tall, this.size * wide * (2 - slim));
+    const grown = Math.min(1, Math.max(0, now - this.woolAt) / 0.45);
+    const fluff = 1 - (1 - grown) ** 2 * 0.42 + Math.sin(grown * Math.PI) * 0.16;
+    const size = this.size * fluff;
+    puppet.hip.scale.set(size * wide * slim, size * tall, size * wide * (2 - slim));
   }
 
   private act(unit: Unit, pose: Pose, s: Scene, shorn: boolean) {
@@ -592,7 +605,15 @@ export class Actor {
     const spin = this.turn(pose, dt, since, call, now);
     const run = Math.min(1, Math.max(0, this.run.step(Math.min(1, s.pace / 3.2), dt)));
     const hoping = s.hope && unit.puff && s.toss === 0 && now - this.flopAt > 0.9;
-    const cheer = s.pace < 1 && (now < this.cheerUntil || hoping);
+    const leaping = this.team === "sheep" && now - this.cheerAt < 1.3;
+    const cheer = (s.pace < 1 || leaping) && (now < this.cheerUntil || hoping);
+    const afraid = s.alarm && this.team === "sheep" && !shorn;
+
+    if (afraid && !this.wasAfraid) {
+      this.squash.kick(8);
+    }
+
+    this.wasAfraid = afraid;
 
     this.land(s.toss > 0, now);
     const { flop, recoil, swing, trying } = caught(s.toss, now - this.flopAt, shorn);
@@ -603,7 +624,7 @@ export class Actor {
       call,
       cheer,
       effort: trying && !hoping && s.pace < 1 ? trying : STILL,
-      fear: s.alarm && this.team === "sheep" && !shorn ? 1 - run : 0,
+      fear: Math.max(0, this.dread.step(afraid ? 1 - run : 0, dt)),
       flop,
       gape: gapeOf(since),
       hurled,
@@ -659,7 +680,7 @@ export class Actor {
     const k = this.act(unit, pose, s, shorn);
     const { effort, fear, run } = k;
 
-    this.change(k.up > 0, shorn);
+    this.change(k.up > 0, shorn, now);
     this.stride += dt * s.pace * (wolf ? 1.5 : 2.1) * (shorn ? 1.4 : 1);
 
     const busy = [run, fear, s.toss, k.bite, k.call, k.hurled].some((n) => Math.abs(n) > 0.1);
@@ -687,7 +708,7 @@ export class Actor {
       dt,
     );
     const reach = this.reach(k.bite);
-    const shake = Math.sin(now * 29) * 0.06 * fear;
+    const shake = Math.sin(now * 41) * 0.09 * fear;
     puppet.hip.position.set(reach.x + shake, lift, reach.z - fear * 0.1);
     const roll = this.lean.step(Math.max(-0.3, Math.min(0.3, -k.spin * 0.035)) * (0.3 + run), dt);
     const rock = Math.sin(this.stride) * 0.1 * run - Math.sin(this.show) * run * 0.08;
@@ -740,7 +761,7 @@ export class Actor {
   }
 
   private reach(bite: number) {
-    const far = bite * (bite < 0 ? 0.42 : 0.95 * this.lungeBy);
+    const far = bite * (bite < 0 ? 0.55 : 1.15 * this.lungeBy);
 
     return { far, x: Math.sin(this.yaw) * far, z: Math.cos(this.yaw) * far };
   }

@@ -238,8 +238,8 @@ interface Leafy extends Spot {
 
 const KINDS = [
   () => tree(0, 0),
-  () => tree(1, 0),
-  () => tree(0, 1),
+  () => tree(2, 0),
+  () => tree(3, 1),
   () => tree(1, 2),
   () => tree(0, 3),
   () => fir(4),
@@ -250,7 +250,8 @@ const KINDS = [
 const FIR = 5;
 
 const BUSH = 6;
-const CROWDED = 13;
+const CROWDED = 0.42;
+const GONE = 1.8;
 
 const LEAFY = {
   brush: 0.02,
@@ -309,7 +310,7 @@ export class Ground {
 
       return mesh;
     });
-    this.veils = new Veils(new Map(grown.slice(0, BUSH).map((cut, i) => [`${i}`, cut])), LEAFY, 24);
+    this.veils = new Veils(new Map(grown.slice(0, BUSH).map((cut, i) => [`${i}`, cut])), LEAFY, 40);
     this.stumps = new THREE.InstancedMesh(stump(), this.paint, 40);
     this.stumps.frustumCulled = false;
     this.stumps.receiveShadow = true;
@@ -389,7 +390,8 @@ export class Ground {
       const n = counts[t.kind] ?? 0;
       const drawn = this.leaves[t.kind];
 
-      const sheer = t.veil > 0.02 && this.veils.add(`${t.kind}`, m, t.veil);
+      const veil = Math.max(t.veil, Ground.crowding(t, view) * GONE);
+      const sheer = veil > 0.02 && this.veils.add(`${t.kind}`, m, veil);
 
       if (!sheer && drawn && n < drawn.instanceMatrix.count) {
         drawn.setMatrixAt(n, m);
@@ -415,15 +417,21 @@ export class Ground {
   private static ease(t: Leafy, down: boolean, dt: number) {
     t.duck += Math.max(-dt * 3.4, Math.min(dt * 3.4, t.wantDuck - t.duck));
     t.fall += ((down ? 1 : 0) - t.fall) * Math.min(1, dt * (down ? 6 : 2.5));
-    t.veil += Math.max(-dt * 5, Math.min(dt * 5, t.wantVeil - t.veil));
+    t.veil += Math.max(-dt * 4, Math.min(dt * 4, t.wantVeil - t.veil));
   }
 
   private static near(t: Leafy, view: { eye: THREE.Vector3; look: THREE.Vector3; reach: number }) {
     return (
       Math.abs(t.x - view.look.x) < view.reach &&
       Math.abs(t.z - view.look.z) < view.reach &&
-      Math.hypot(t.x - view.eye.x, t.z - view.eye.z) > CROWDED
+      Ground.crowding(t, view) < 1
     );
+  }
+
+  private static crowding(t: Leafy, { eye, look }: { eye: THREE.Vector3; look: THREE.Vector3 }) {
+    const near = Math.hypot(t.x - eye.x, t.z - eye.z) / eye.distanceTo(look);
+
+    return t.kind < BUSH ? Math.min(1, Math.max(0, (CROWDED + 0.06 - near) / 0.06)) : 0;
   }
 
   private grow(world: World, rng: () => number) {
@@ -431,7 +439,7 @@ export class Ground {
       duck: 0,
       fall: 0,
       kind,
-      lofty: 0.92 + rng() * 0.2,
+      lofty: 0.84 + rng() * 0.36,
       size,
       tile,
       turn: rng() * Math.PI * 2,
@@ -448,7 +456,7 @@ export class Ground {
         plant(
           p.x,
           p.y,
-          0.96 + rng() * 0.2,
+          0.84 + rng() * 0.4,
           at(Math.floor(p.x), Math.floor(p.y)),
           kindAt(p.x, p.y, rng()),
         ),
@@ -629,10 +637,10 @@ export class Ground {
     this.scatter(tuft(3), blades, ringed, false);
     this.scatter(tuft(1), blades, [...green(560, 6), ...patch(80, 6, 2), ...verge(300)], false);
     this.scatter(tuft(2), blades, [...green(420, 6), ...patch(70, 6, 2), ...verge(300)], false);
-    this.scatter(flowers(P.petal, P.gold, 3), this.petals, patch(34, 3, 2.6), false);
-    this.scatter(flowers("#ffd86a", P.clay, 4), this.petals, patch(18, 4, 2.4), false);
-    this.scatter(flowers("#ff9fc0", P.petal, 5), this.petals, patch(14, 4, 2.4), false);
-    this.scatter(flowers("#9db4ff", P.petal, 6), this.petals, patch(12, 4, 2.4), false);
+    this.scatter(flowers(P.petal, P.gold, 3), this.petals, patch(52, 4, 2.6), false);
+    this.scatter(flowers("#ffd86a", P.clay, 4), this.petals, patch(26, 5, 2.2), false);
+    this.scatter(flowers("#ff9fc0", P.petal, 5), this.petals, patch(20, 5, 2.2), false);
+    this.scatter(flowers("#9db4ff", P.petal, 6), this.petals, patch(20, 5, 2.2), false);
     this.scatter(
       pebble(),
       this.paint,

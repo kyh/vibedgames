@@ -8,7 +8,7 @@ import { ball, crag, drum, part, smoothed, weld } from "./shapes.ts";
 export const HUES = [
   { low: P.skirt, mid: P.leaf, top: P.crown },
   { low: "#1f7a7c", mid: "#3fae7c", top: "#93dc7e" },
-  { low: "#b04c92", mid: "#f08cae", top: "#ffd0d6" },
+  { low: "#b04c92", mid: "#e581a8", top: "#f9bccb" },
   { low: "#bf5f3c", mid: "#f2a53e", top: "#ffdc68" },
   { low: "#1d6474", mid: "#2f8f78", top: "#66bd76" },
 ] as const;
@@ -203,9 +203,12 @@ const TIERS = [
 
 const POINTS = 9;
 
+const SPRAYS = [0.3, 0.5, 0.7, 0.9, 1.04];
+
 const spire = (hue: number) => {
   const canopy = new Canopy(hue);
   const around = POINTS * 4;
+  const rng = seeded(53);
 
   for (const [t, { foot, r, top }] of TIERS.entries()) {
     const at = (i: number, k: number) => {
@@ -239,6 +242,16 @@ const spire = (hue: number) => {
         }
       }
     }
+
+    for (const [row, k] of SPRAYS.entries()) {
+      const count = Math.round(5 + r * k * 15);
+
+      for (let i = 0; i < count; i += 1) {
+        const v = at(((i + (row % 2) * 0.5 + rng() * 0.4) / count) * around, k * 0.94);
+        const down = new THREE.Vector3(v.n.x * 0.62, -0.8, v.n.z * 0.62).normalize();
+        canopy.leaf(v.p, v.n, down, 0.25 + rng() * 0.12, v.tone + 0.1 + (rng() - 0.5) * 0.16);
+      }
+    }
   }
 
   return canopy.done();
@@ -260,6 +273,22 @@ const CROWNS: Lump[][] = [
     { r: 0.54, x: -0.6, y: 1.32, z: 0.4 },
     { r: 0.44, x: 0.02, y: 2.78, z: 0 },
   ],
+  [
+    { r: 0.72, x: -0.5, y: 1.42, z: 0 },
+    { r: 0.76, x: 0.46, y: 1.6, z: -0.06 },
+    { r: 0.52, x: -0.1, y: 2.12, z: 0 },
+    { r: 0.5, x: -0.02, y: 1.16, z: 0.62 },
+    { r: 0.42, x: -1.04, y: 1.08, z: 0.14 },
+    { r: 0.42, x: 1.06, y: 1.2, z: 0.16 },
+  ],
+  [
+    { r: 0.66, x: 0, y: 1.34, z: 0 },
+    { r: 0.62, x: 0.14, y: 2, z: -0.04 },
+    { r: 0.44, x: -0.44, y: 1.72, z: 0.24 },
+    { r: 0.42, x: 0.42, y: 1.36, z: 0.44 },
+    { r: 0.48, x: -0.06, y: 2.66, z: 0 },
+    { r: 0.28, x: 0.06, y: 3.2, z: 0 },
+  ],
 ];
 
 const trunk = () => [
@@ -270,7 +299,7 @@ const trunk = () => [
   skirt(0.36, 14),
 ];
 
-/** A tree in one of two builds. Its crown is wider than it is tall, like a cloud on a stick. */
+/** A tree in one of four builds: a cloud on a stick, a stack, a wide shade tree, a tall one. */
 export const tree = (build: number, hue: number) =>
   weld([...trunk(), crown(CROWNS[build] ?? CROWNS[0] ?? [], hue, 620, 0.2, 11 + build * 7)]);
 
