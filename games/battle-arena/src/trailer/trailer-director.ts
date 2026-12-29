@@ -620,12 +620,12 @@ class Director {
         ],
         duration: 1940,
         film: (k) => {
-          this.frame({ x: 17.2, y: 19.6 }, { az: lerp(-2.45, -2.95, k), dist: 7.4, up: 2.6 });
+          this.frame({ x: 17.2, y: 20 }, { az: lerp(-2.6, -3.2, k), dist: 7.4, up: 2.6 });
         },
         id: "pinned",
         marks: [
           [knight, 16.6, 16.7, 17.2, 24],
-          [ranger, 17.3, 24.2, 16.8, 17, 420],
+          [ranger, 17.3, 24.8, 16.8, 17, 420],
         ],
         run: (t) => {
           aimAt(ranger, { x: 16.9, y: 17 }, 0, 0, t < 940);
@@ -754,7 +754,7 @@ class Director {
         ],
         duration: 1500,
         film: (k) => {
-          this.frame(knight, { az: lerp(-1.2, -0.85, k), dist: 6.6, look: 0.9, up: 5 });
+          this.frame(knight, { az: lerp(-1.2, -0.85, k), dist: 6.6, look: 0.35, up: 5 });
         },
         id: "whirlwind",
         marks: [
@@ -776,7 +776,7 @@ class Director {
         },
         id: "players-eye",
         marks: [
-          [ranger, 6.9, 9.5, 4.9, 8.4],
+          [ranger, 6.9, 9.5, 0.4, 9.2],
           [witch, 0.4, 9.2, 6, 9, 170],
         ],
         run: (t) => {
@@ -835,7 +835,7 @@ class Director {
         ],
         duration: 1000,
         film: (k) => {
-          this.frame({ x: 17, y: -7 }, { az: lerp(1.35, 1.05, k), dist: 7.4, look: 2.4, up: 1.7 });
+          this.frame({ x: 17, y: -7 }, { az: lerp(1.6, 1.32, k), dist: 7.4, look: 2.4, up: 1.7 });
         },
         id: "tempest",
         marks: [

@@ -98,6 +98,7 @@ const CORPSE_SHRINK_MS = 90;
 const DUST_LEADS_MS = 130;
 const GOLEM_STANDS_MS = 325;
 const GOLEM_CRACKS_MS = 200;
+const GOLEM_HEAVES_S = 0.26;
 
 const popIn = (t: number) => {
   const left = 1 - Math.min(1, Math.max(0, t));
@@ -768,7 +769,8 @@ export class UnitView {
     }
 
     const ends = (swing.takes + (duration - swing.reach) / swing.after) * 1000;
-    const fade = swing.skip > 0 ? 0.03 : 0.05;
+    const quick = swing.skip > 0 ? 0.03 : 0.05;
+    const fade = this.isGolem() ? GOLEM_HEAVES_S : quick;
     this.char.play(clip, { fade, loop: false, offset: from, timeScale: 0 });
     this.oneShotUntil = action.at + Math.min(2500, Math.max(240, ends));
     this.swing = { age: action.age, at: action.at, clip, landed: false, swing };
