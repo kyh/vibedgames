@@ -114,9 +114,7 @@ const crown = (lumps: Lump[], hue: number, leaves: number, size: number, seed: n
   const high = Math.max(...lumps.map((l) => l.y + l.r));
 
   const toneAt = (y: number, up: number, l: Lump) =>
-    ((y - low) / (high - low)) * 0.34 +
-    (up * 0.5 + 0.5) * 0.42 +
-    ((y - l.y) / l.r + 1) * 0.12;
+    ((y - low) / (high - low)) * 0.34 + (up * 0.5 + 0.5) * 0.42 + ((y - l.y) / l.r + 1) * 0.12;
 
   const buried = (p: THREE.Vector3, l: Lump, deep: number) =>
     lumps.some((o) => o !== l && Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) < o.r * deep);
@@ -156,7 +154,11 @@ const crown = (lumps: Lump[], hue: number, leaves: number, size: number, seed: n
       for (const [j, c] of corner.entries()) {
         const n = out[j] ?? up;
         d.set(c.x - l.x, (c.y - l.y) / 0.92, c.z - l.z).normalize();
-        canopy.push(c, mid.copy(n).lerp(d, 0.55).normalize(), toneAt(c.y, d.y * 0.7 + n.y * 0.3, l));
+        canopy.push(
+          c,
+          mid.copy(n).lerp(d, 0.55).normalize(),
+          toneAt(c.y, d.y * 0.7 + n.y * 0.3, l),
+        );
       }
     }
   }
@@ -182,7 +184,13 @@ const crown = (lumps: Lump[], hue: number, leaves: number, size: number, seed: n
       down.set(0, -1, 0).addScaledVector(d, d.y).normalize();
       side.crossVectors(d, down);
       down.addScaledVector(side, (rng() - 0.5) * 0.9).normalize();
-      canopy.leaf(mid, d, down, size * (0.8 + rng() * 0.5), toneAt(mid.y, d.y, l) + (rng() - 0.5) * 0.05);
+      canopy.leaf(
+        mid,
+        d,
+        down,
+        size * (0.8 + rng() * 0.5),
+        toneAt(mid.y, d.y, l) + (rng() - 0.5) * 0.05,
+      );
     }
   }
 
@@ -221,7 +229,14 @@ const spire = (hue: number) => {
       for (const [j, from] of steps.slice(0, -1).entries()) {
         const to = steps[j + 1] ?? 1;
 
-        for (const v of [at(i, from), at(i + 1, to), at(i, to), at(i, from), at(i + 1, from), at(i + 1, to)]) {
+        for (const v of [
+          at(i, from),
+          at(i + 1, to),
+          at(i, to),
+          at(i, from),
+          at(i + 1, from),
+          at(i + 1, to),
+        ]) {
           canopy.push(v.p, v.n, v.tone);
         }
       }

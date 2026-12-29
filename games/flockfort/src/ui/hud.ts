@@ -172,6 +172,7 @@ export class Hud {
   private readonly results = el("div", "results");
   private readonly coach = el("div", "coach patch");
   private readonly wait = el("div", "wait patch");
+  private avoidAt = 0;
   private readonly waitArrow = el("span", "wait-arrow", "➤");
   private readonly waitText = el("span", "wait-text");
   private readonly land = pen();
@@ -518,10 +519,38 @@ export class Hud {
     }, 4200);
   }
 
-  /** Let the clock fade while someone stands under it. */
-  thin(on: boolean, tip: boolean) {
-    this.top.classList.toggle("thin", on);
-    this.coach.classList.toggle("thin", tip);
+  /** Fade whatever has someone standing under it. Heads are in clip space, -1 to 1. */
+  avoid(heads: { x: number; y: number }[]) {
+    const now = performance.now();
+
+    if (now < this.avoidAt) {
+      return;
+    }
+
+    this.avoidAt = now + 120;
+    const wide = window.innerWidth;
+    const tall = window.innerHeight;
+    const reach = tall * 0.045;
+
+    for (const node of [this.top, this.coach, this.feed, this.map, this.skills, this.purse]) {
+      const box = node.getBoundingClientRect();
+
+      const under =
+        box.width > 0 &&
+        heads.some((h) => {
+          const x = ((h.x + 1) / 2) * wide;
+          const y = ((1 - h.y) / 2) * tall;
+
+          return (
+            x > box.left - reach &&
+            x < box.right + reach &&
+            y > box.top - reach &&
+            y < box.bottom + reach
+          );
+        });
+
+      node.classList.toggle("thin", under);
+    }
   }
 
   drawMap(

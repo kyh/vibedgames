@@ -160,6 +160,8 @@ export interface Finish {
   keep?: number;
   /** Draw it this many tiles nearer the eye than it stands, to show through what hides it. */
   near?: number;
+  /** Painted away as this nears 1, brush mark by brush mark. */
+  gone?: { value: number };
   /** How far leaves stir in the wind. */
   wind?: number;
   /** Shader functions, and the lines that set `diffuseColor`, for a surface that paints itself. */
@@ -168,10 +170,21 @@ export interface Finish {
 
 const f = (n: number) => n.toFixed(4);
 
+const WIPE = `
+  uniform float uGone;
+  void wipe() {
+    if (uGone > 0.0) {
+      vec2 at = gl_FragCoord.xy * 0.0035;
+      float mark = texture2D(uGrain, at).g * 0.75 + texture2D(uGrain, at * 2.3).r * 0.25;
+      if (smoothstep(0.28, 0.72, mark) < uGone * 1.02) discard;
+    }
+  }`;
+
 /** Paint a lit material flat: two tones, a brushed edge, no shine. */
 export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: Finish = {}) => {
   const {
     brush = 0.09,
+    gone,
     keep = 0,
     near = 0,
     own,
@@ -184,7 +197,11 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
   const tint = { value: new THREE.Color(shade) };
 
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, world, own?.uniforms, { uKeep: { value: keep }, uShade: tint });
+    Object.assign(shader.uniforms, world, own?.uniforms, {
+      uGone: gone ?? { value: 0 },
+      uKeep: { value: keep },
+      uShade: tint,
+    });
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -242,9 +259,13 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
         varying vec2 vFoot;
         uniform vec3 uShade;
         ${ATMOSPHERE}
+        ${gone ? WIPE : ""}
         ${own?.helpers ?? ""}`,
       )
-      .replace("#include <color_fragment>", `#include <color_fragment>\n${own?.paint ?? ""}`)
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>\n${gone ? "wipe();" : ""}\n${own?.paint ?? ""}`,
+      )
       .replace(
         "#include <opaque_fragment>",
         `vec2 skin = vOwn.xz * 0.21 + vOwn.y * vec2(0.13, 0.19);
@@ -267,7 +288,7 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
   };
 
   material.customProgramCacheKey = () =>
-    `paint-${brush}-${soft}-${whole}-${wind}-${near}-${keep > 0.4}-${own?.name ?? ""}`;
+    `paint-${gone !== undefined}-${brush}-${soft}-${whole}-${wind}-${near}-${keep > 0.4}-${own?.name ?? ""}`;
 
   return material;
 };
@@ -291,15 +312,21 @@ export const walled = () => {
 /** One ink pixel at 1080 lines, in half screen heights. */
 export const inkWidth = { value: 1 / 540 };
 
+const INK = 2.4;
+
 /** The ink line round the cast: the same body again, inside out and a little larger. */
-export const inked = (color: string, wide = 2.4) => {
+export const inked = (color: string, look: { gone?: { value: number }; near?: number } = {}) => {
+  const { gone = { value: 0 }, near = 0 } = look;
+
   const material = new THREE.ShaderMaterial({
     fragmentShader: `
       varying vec3 vAt;
       uniform vec3 uInk;
       uniform float uFade;
       ${ATMOSPHERE}
+      ${WIPE}
       void main() {
+        wipe();
         gl_FragColor = vec4(atmosphere(uInk, vAt.xz, 0.0), uFade);
         #include <colorspace_fragment>
       }`,
@@ -308,6 +335,7 @@ export const inked = (color: string, wide = 2.4) => {
       ...world,
       uKeep: { value: 0.5 },
       uFade: { value: 1 },
+      uGone: gone,
       uInk: { value: new THREE.Color(color) },
       uWide: inkWidth,
     },
@@ -317,12 +345,14 @@ export const inked = (color: string, wide = 2.4) => {
       void main() {
         vec4 at = modelMatrix * vec4(position, 1.0);
         vAt = at.xyz;
-        vec4 clip = projectionMatrix * viewMatrix * at;
+        vec4 seen = viewMatrix * at;
+        vec4 clip = projectionMatrix * seen;
         vec3 out3 = normalize(normalMatrix * normal);
         vec2 push = normalize(out3.xy + vec2(0.00001));
         float aspect = projectionMatrix[1][1] / projectionMatrix[0][0];
-        clip.xy += push * vec2(1.0 / aspect, 1.0) * uWide * ${f(wide)} * clip.w * min(1.0, length(out3.xy) * 1.6);
-        clip.z += 0.0022 * clip.w;
+        clip.xy += push * vec2(1.0 / aspect, 1.0) * uWide * ${f(INK)} * clip.w * min(1.0, length(out3.xy) * 1.6);
+        vec4 drawn = projectionMatrix * vec4(seen.xy, seen.z + ${f(near)}, 1.0);
+        clip.z = (drawn.z / drawn.w + 0.0022) * clip.w;
         gl_Position = clip;
       }`,
   });

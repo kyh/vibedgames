@@ -54,7 +54,7 @@ const store = (key: string, value: string) => {
   }
 };
 
-const FIRST = ["Woolly", "Clover", "Button", "Pom", "Fluff", "Bramble", "Tansy", "Mop"];
+const FIRST = ["Woolly", "Clover", "Button", "Pom", "Fluff", "Barley", "Tansy", "Mop"];
 
 const savedName = () => {
   const name = stored(NAME_KEY);

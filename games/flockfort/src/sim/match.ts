@@ -45,7 +45,8 @@ export const seatRound = (world: World, people: Person[], round: number) => {
     .toSorted((a, b) => a.hunts - b.hunts || a.id.localeCompare(b.id));
 
   const hunters = huntersAmong(line.length, round);
-  const names = BOT_NAMES.toSorted(() => rng() - 0.5);
+  const spoken = new Set(line.map((p) => p.name));
+  const names = BOT_NAMES.filter((n) => !spoken.has(n)).toSorted(() => rng() - 0.5);
   let wolves = 0;
   let sheep = 0;
 

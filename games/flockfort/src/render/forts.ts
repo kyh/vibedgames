@@ -212,7 +212,14 @@ export class Forts {
   }
 
   /** `fooled`: the viewer is a wolf, to whom a hollow looks like any bale. */
-  update(world: World, mist: Mist, now: number, camera: THREE.Camera, fooled: boolean) {
+  update(
+    world: World,
+    mist: Mist,
+    now: number,
+    camera: THREE.Camera,
+    fooled: boolean,
+    clear: (x: number, y: number, z: number) => number,
+  ) {
     const counts = new Map<string, number>();
     const hurt: { p: Piece; part: number; at: number }[] = [];
 
@@ -250,7 +257,7 @@ export class Forts {
       }
     }
 
-    this.barsOver(hurt, camera);
+    this.barsOver(hurt, camera, clear);
     this.stringUp(world, now);
     this.placeStones(world, mist);
 
@@ -280,7 +287,7 @@ export class Forts {
 
       const ready = next ? Math.min(this.ageOf(p, now), this.ageOf(next, now)) - 0.4 : -1;
 
-      if (next && ready > 0 && n < LINES && (p.x + p.y * 3) % 5 < 4) {
+      if (next && ready > 0 && n < LINES && (p.x + p.y * 3) % 5 < 2) {
         this.at.set(p.x + 2.5, 0, p.y + 1 + (next.y - p.y) / 2);
         this.size.set(1, Math.min(1, ready * 4), 1);
         this.lines.setMatrixAt(n, this.m.compose(this.at, this.turn.identity(), this.size));
@@ -330,13 +337,17 @@ export class Forts {
     mesh.setColorAt(n, this.tint);
   }
 
-  private barsOver(hurt: { p: Piece; part: number; at: number }[], camera: THREE.Camera) {
+  private barsOver(
+    hurt: { p: Piece; part: number; at: number }[],
+    camera: THREE.Camera,
+    clear: (x: number, y: number, z: number) => number,
+  ) {
     const last = hurt.toSorted((a, b) => b.at - a.at).slice(0, BARS);
 
     for (const [i, { p, part }] of last.entries()) {
       const { size } = PIECES[p.kind];
-      const wide = size === 1 ? 1 : 1.5;
       this.at.set(p.x + size / 2, TOPS[p.kind], p.y + size / 2);
+      const wide = (size === 1 ? 1 : 1.5) * Math.max(0.001, clear(this.at.x, this.at.y, this.at.z));
       this.size.set(wide, wide / 5.4, 1);
       this.m.compose(this.at, camera.quaternion, this.size);
       this.bars.setMatrixAt(i, this.m);

@@ -10,6 +10,7 @@ import {
   BUILD_REACH,
   CATCH_PAY,
   DAY,
+  FLIGHT,
   GRACE,
   GRID,
   HEAD_START,
@@ -377,7 +378,7 @@ export class World {
   walk(unit: Unit, dx: number, dy: number, dt: number, now: number) {
     const len = Math.hypot(dx, dy);
 
-    if (len < 0.01 || now < this.go) {
+    if (len < 0.01 || now < this.go || (unit.puff && unit.graceUntil > now)) {
       return;
     }
 
@@ -782,7 +783,7 @@ export class World {
       const seen = sees(this, eyesOf(this, "wolf", now), "wolf", sheep, now);
 
       if (near && seen && !sheep.puff && sheep.graceUntil < now) {
-        this.capture(sheep, unit);
+        this.capture(sheep, unit, now);
       } else {
         this.events.push({ id: unit.id, type: "miss", x: sheep.x, y: sheep.y });
       }
@@ -837,12 +838,13 @@ export class World {
     }
   }
 
-  private capture(sheep: Unit, wolf: Unit) {
+  private capture(sheep: Unit, wolf: Unit, now: number) {
     const hunter = isPup(wolf) ? (this.units.get(wolf.owner) ?? wolf) : wolf;
     hunter.gold += CATCH_PAY;
     hunter.catches += 1;
     this.events.push({ by: hunter.id, id: sheep.id, type: "catch", x: sheep.x, y: sheep.y });
     sheep.puff = true;
+    sheep.graceUntil = now + FLIGHT;
     sheep.life += 1;
     const spot = this.penSpot(sheep);
     sheep.x = spot.x;
@@ -878,7 +880,7 @@ export class World {
 
   private rescues(now: number) {
     for (const puff of this.units.values()) {
-      if (!puff.puff) {
+      if (!puff.puff || puff.graceUntil > now) {
         continue;
       }
 
@@ -902,7 +904,9 @@ export class World {
   }
 
   skill(unit: Unit, now: number) {
-    if (now < unit.skillAt || unit.puff || now < this.go) {
+    const from = unit.team === "wolf" ? this.huntAt : this.go;
+
+    if (now < unit.skillAt || unit.puff || now < from) {
       return false;
     }
 

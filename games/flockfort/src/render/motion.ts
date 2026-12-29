@@ -97,7 +97,7 @@ export const heave = (since: number) => {
 };
 
 const BREATH = 0.24;
-const HOWL = 1.5;
+const HOWL = 1.35;
 
 /** A howl over its time: -1 a deep breath in, 1 head thrown back, then down. */
 export const wail = (since: number) => {
@@ -109,7 +109,13 @@ export const wail = (since: number) => {
     return -Math.sin((since / BREATH) * Math.PI * 0.5);
   }
 
-  return Math.min(1, -1 + ((since - BREATH) / 0.12) * 2, (HOWL - since) / 0.25);
+  const long = (since - BREATH) / (HOWL - BREATH);
+
+  return Math.min(
+    -1 + ((since - BREATH) / 0.12) * 2,
+    0.72 + Math.sin(long * Math.PI) * 0.4,
+    (HOWL - since) / 0.3,
+  );
 };
 
 const BOUNCE = 0.62;
@@ -129,23 +135,75 @@ export const joy = (since: number) => {
   return { crouch: 0, up: Math.sin(((k - 0.3) / 0.7) * Math.PI) };
 };
 
-const RECOIL = 0.14;
+/** How much of being caught is spent in the wolf's grip, before the flight to the pen. */
+export const GRIP = 0.27;
 
-const struggle = (now: number) => {
-  const beat = now % 3.1;
+/** Where in its flight a caught sheep is: 0 still in the grip, 1 landed. */
+export const flownAt = (toss: number) => {
+  const k = Math.max(0, (toss - GRIP) / (1 - GRIP));
 
-  return beat < 1.2 ? Math.sin(beat * 15.7) * Math.sin((beat / 1.2) * Math.PI) : 0;
+  return k * k * (3 - 2 * k) * 0.45 + k * 0.55;
 };
 
-/** Being caught: recoil, a flight off its feet, a wobbling landing, then a struggle now and then. */
-export const caught = (toss: number, fell: number, now: number, shorn: boolean) => {
-  const flown = Math.max(0, (toss - RECOIL) / (1 - RECOIL));
+const TRY = 2.1;
+
+const struggle = (since: number) => {
+  const t = since % TRY;
+
+  if (t < 0.28) {
+    return { crouch: Math.sin((t / 0.28) * Math.PI * 0.5), slump: 0, sway: 0, up: 0 };
+  }
+
+  if (t < 0.72) {
+    return { crouch: 0, slump: 0, sway: 0, up: Math.sin(((t - 0.28) / 0.44) * Math.PI) };
+  }
+
+  const rest = (t - 0.72) / (TRY - 0.72);
+
+  return {
+    crouch: 0,
+    slump: Math.sin(rest * Math.PI) ** 0.6,
+    sway: Math.sin(rest * Math.PI * 4) * (1 - rest),
+    up: 0,
+  };
+};
+
+/** Being caught: squeezed, a tumble through the air, a wobbling landing, then hop after hop. */
+export const caught = (toss: number, fell: number, shorn: boolean) => {
+  const flown = flownAt(toss);
+  const held = toss > 0 && toss < GRIP ? toss / GRIP : 0;
 
   return {
     flop: fell < 0.9 ? Math.cos(fell * 15) * Math.exp(-fell * 5) : 0,
-    recoil: toss > 0 && toss < RECOIL ? Math.sin((toss / RECOIL) * Math.PI) : 0,
-    sulk: shorn && toss === 0 && fell > 1.4 ? struggle(now) : 0,
-    swing: Math.sin(flown * Math.PI * 3),
-    up: Math.sin(flown * Math.PI) * 2.3,
+    flown,
+    recoil: held > 0 ? Math.sin(held * Math.PI) : 0,
+    swing: Math.sin(flown * Math.PI * 3) * (toss > 0 ? 1 : 0),
+    trying: shorn && toss === 0 && fell > 0.9 ? struggle(fell - 0.9) : null,
+  };
+};
+
+/** What a body does while nothing happens: a look about, a shake, a stretch. */
+export const fidget = (now: number) => {
+  const beat = Math.floor(now / 2.6);
+  const t = now - beat * 2.6;
+  const k = t < 1.1 ? Math.sin((t / 1.1) * Math.PI) : 0;
+  const turn = ((beat % 4) + 4) % 4;
+
+  return {
+    look: turn === 0 || turn === 2 ? k ** 0.5 * (turn === 0 ? 0.6 : -0.6) : 0,
+    shake: turn === 1 ? Math.sin(t * 34) * k : 0,
+    stretch: turn === 3 ? Math.sin((Math.min(t, 1.1) / 1.1) * Math.PI * 2) : 0,
+  };
+};
+
+/** A bite that met only air: stumble on, then shake it off. */
+export const tripped = (since: number) => {
+  if (since < 0 || since > 1) {
+    return { pitch: 0, shake: 0 };
+  }
+
+  return {
+    pitch: since < 0.45 ? Math.sin((since / 0.45) * Math.PI) : 0,
+    shake: since > 0.45 ? Math.sin((since - 0.45) * 30) * (1 - since) * 1.8 : 0,
   };
 };

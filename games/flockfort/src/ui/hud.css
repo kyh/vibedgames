@@ -98,8 +98,22 @@ input {
 .coach.thin {
   opacity: 0;
 }
-.top.thin {
+.top.thin,
+.feed.thin {
+  opacity: 0.18;
+}
+.map.thin,
+.purse.thin {
+  opacity: 0.25;
+}
+.skills.thin {
   opacity: 0.4;
+}
+.feed,
+.map,
+.purse,
+.skills {
+  transition: opacity 0.2s;
 }
 .clock {
   display: flex;

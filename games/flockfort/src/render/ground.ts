@@ -366,7 +366,7 @@ export class Ground {
 
     for (const t of this.leafy) {
       const down = t.tile >= 0 && world.felled.has(t.tile);
-      t.duck += (t.wantDuck - t.duck) * Math.min(1, dt * 11);
+      t.duck += Math.max(-dt * 3.4, Math.min(dt * 3.4, t.wantDuck - t.duck));
       t.fall += ((down ? 1 : 0) - t.fall) * Math.min(1, dt * (down ? 6 : 2.5));
 
       if (Math.abs(t.x - view.look.x) > view.reach || Math.abs(t.z - view.look.z) > view.reach) {
@@ -374,8 +374,9 @@ export class Ground {
       }
 
       const gone = 1 - t.fall ** 6;
-      const wide = t.size * (1 - t.duck * 0.3) * gone;
-      const high = t.lofty * t.size * (1 - t.duck * 0.72) * gone;
+      const duck = t.duck * t.duck * (3 - 2 * t.duck);
+      const wide = t.size * (1 - duck * 0.26) * gone;
+      const high = t.lofty * t.size * (1 - duck * 0.66) * gone;
       q.setFromEuler(e.set(t.fall * 1.5, t.turn, 0));
       m.compose(where.set(t.x, 0, t.z), q, size.set(wide, high, wide));
       const n = counts[t.kind] ?? 0;
@@ -614,8 +615,8 @@ export class Ground {
 
     this.scatter(flowers("#c9a6ee", "#8a63b8", 7), this.petals, heather, false);
     this.scatter(tuft(3), blades, ringed, false);
-    this.scatter(tuft(1), blades, [...green(980, 6), ...patch(110, 6, 2), ...verge(420)], false);
-    this.scatter(tuft(2), blades, [...green(760, 6), ...patch(100, 6, 2), ...verge(420)], false);
+    this.scatter(tuft(1), blades, [...green(560, 6), ...patch(80, 6, 2), ...verge(300)], false);
+    this.scatter(tuft(2), blades, [...green(420, 6), ...patch(70, 6, 2), ...verge(300)], false);
     this.scatter(flowers(P.petal, P.gold, 3), this.petals, patch(34, 3, 2.6), false);
     this.scatter(flowers("#ffd86a", P.clay, 4), this.petals, patch(18, 4, 2.4), false);
     this.scatter(flowers("#ff9fc0", P.petal, 5), this.petals, patch(14, 4, 2.4), false);

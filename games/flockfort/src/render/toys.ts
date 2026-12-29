@@ -506,6 +506,8 @@ export const boulder = () => {
     );
   }
 
+  parts.push(...moss(0.62, -0.2, 1.36, 0.1), ...moss(0.4, 1.05, 0.8, 0.5));
+
   return weld(parts);
 };
 

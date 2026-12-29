@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 import type { Cue, Pose } from "../net/wire.ts";
-import { BITE_WINDUP, GRID, PIECES, PIECE_KINDS } from "../shared/constants.ts";
+import { FLIGHT, GRID, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
 import { MID, PEN, TILE, at } from "../sim/map.ts";
 import { STAGE } from "../sim/vignette.ts";
@@ -10,6 +10,7 @@ import { isPup } from "../sim/world.ts";
 import type { Unit, World } from "../sim/world.ts";
 import type { Hud } from "../ui/hud.ts";
 import { Actor } from "./actors.ts";
+import { GRIP, flownAt } from "./motion.ts";
 import { Forts } from "./forts.ts";
 import type { Stamps } from "./forts.ts";
 import { Fx } from "./fx.ts";
@@ -23,7 +24,6 @@ import type { Stage } from "./stage.ts";
 
 const DISTANCE = 31;
 const LINGER = 0.3;
-const TOSS = 0.9;
 const TAG = 0.68;
 
 const CHIPS: Record<PieceKind, string[]> = {
@@ -59,11 +59,13 @@ export class View {
   private readonly tossed = new Map<string, { x: number; y: number; at: number }>();
   private readonly spot = new THREE.Vector3();
   private built: World | null = null;
+  private mine = "";
   private snap = true;
   private dawn = true;
   private dayOnly: World | null = null;
   private mapAt = 0;
   private wake: { x: number; y: number; until: number } | null = null;
+  private readonly freed = new Map<string, number>();
   private focus = { x: MID, y: MID };
   private readonly onLanded: (x: number, y: number) => void;
 
@@ -88,7 +90,7 @@ export class View {
     return this.wake !== null;
   }
 
-  /** Stay a moment on the spot where the player was caught, then cut to the pen. */
+  /** Stay with the player from where they were caught, through the air, to the pen. */
   linger(x: number, y: number, until: number) {
     this.wake = { until, x, y };
   }
@@ -151,13 +153,15 @@ export class View {
     let near = 0;
 
     if (wake && now < wake.until) {
-      this.focus = { x: wake.x, y: wake.y };
-      near = 9;
-    } else if (wake) {
+      const toss = 1 - (wake.until - now) / FLIGHT;
+      const k = flownAt(toss);
+      this.focus = {
+        x: wake.x + (this.focus.x - wake.x) * k,
+        y: wake.y + (this.focus.y - wake.y) * k,
+      };
+      near = toss < GRIP ? 6 : 0;
+    } else {
       this.wake = null;
-      this.snap = true;
-      this.fx.ring(this.focus.x, this.focus.y, now, 2.6, "#fff8d8", 0.6);
-      this.fx.thump(this.focus.x, this.focus.y, now, 1.2);
     }
 
     const x = Math.min(GRID - 6, Math.max(6, this.focus.x));
@@ -169,6 +173,7 @@ export class View {
 
   private draw(world: World, poses: Map<string, Pose>, me: Unit | null, now: number, dt: number) {
     const team = me?.team ?? null;
+    this.mine = me?.id ?? "";
     this.mist.update(world, team, now, this.wake);
     const eyes = team ? eyesOf(world, team, now) : [];
 
@@ -213,7 +218,7 @@ export class View {
     this.ground.sway(world, view, behind, now, dt);
     this.lamps(world, poses, me);
     this.forts.domes = this.fx.shields;
-    this.shield(poses, me);
+    this.fx.faces = this.faces();
 
     for (const [id, actor] of this.actors) {
       if (!world.units.has(id)) {
@@ -224,7 +229,9 @@ export class View {
       }
     }
 
-    this.forts.update(world, this.mist, now, this.stage.camera, team === "wolf");
+    this.forts.update(world, this.mist, now, this.stage.camera, team === "wolf", (x, y, z) =>
+      this.fx.clear(x, y, z),
+    );
     this.fx.update(now, dt, this.forts.rocks, (f) => {
       this.fx.crater(f.x, f.y, now);
 
@@ -248,9 +255,15 @@ export class View {
     this.stage.render();
   }
 
-  private shield(poses: Map<string, Pose>, me: Unit | null) {
-    const mine = me && !me.puff ? poses.get(me.id) : null;
-    this.fx.hero = mine ? { x: mine.x, z: mine.y } : null;
+  private faces() {
+    return [...this.actors.values()]
+      .filter((a) => a.root.visible)
+      .map(({ high, root, team }) => ({
+        r: team === "wolf" ? 1.15 : 0.85,
+        x: root.position.x,
+        y: high + (team === "wolf" ? 1.35 : 1),
+        z: root.position.z,
+      }));
   }
 
   private lamps(world: World, poses: Map<string, Pose>, me: Unit | null) {
@@ -342,14 +355,14 @@ export class View {
     dt: number,
   ) {
     const actor = this.actorFor(unit, unit.id === me?.id, me !== null && me.team !== unit.team);
-    const toss = this.tossOf(unit, now);
+    const toss = this.tossOf(unit, pose, now);
     const shownNow = shown || toss !== null;
     const k = this.enter(unit.id, shownNow, now, dt);
     actor.root.visible = k > 0.02;
     const last = this.last.get(unit.id) ?? pose;
 
     if (!shownNow) {
-      actor.root.scale.setScalar(Math.max(0.01, k));
+      actor.vanish(k);
 
       return;
     }
@@ -378,12 +391,23 @@ export class View {
       behind: View.covered(world, pose),
       dt,
       faint: unit.cloakUntil > now,
+      hope: unit.puff && View.hopeful(world, unit, this.freed, now),
+      loft: toss?.high ?? 0,
       now,
       pace: toss === null ? pace : 0,
       shown: k,
       tight: unit.team === "sheep" && View.pressed(world, pose),
       toss: toss?.k ?? 0,
     });
+  }
+
+  private static hopeful(world: World, unit: Unit, freed: Map<string, number>, now: number) {
+    return [...world.units.values()].some(
+      (u) =>
+        u.team === "sheep" &&
+        !u.puff &&
+        (Math.hypot(u.x - unit.x, u.y - unit.y) < 5.5 || now - (freed.get(u.id) ?? -9) < 1.6),
+    );
   }
 
   private elbow(unit: Unit, pose: Pose, own: boolean, friend: boolean, dt: number) {
@@ -399,7 +423,7 @@ export class View {
           continue;
         }
 
-        const want = (unit.team === "wolf" ? 1.08 : 0.6) + (actor.team === "wolf" ? 1.08 : 0.6);
+        const want = (unit.team === "wolf" ? 1.12 : 0.7) + (actor.team === "wolf" ? 1.12 : 0.7);
         const deep = (pose.y - other.y) * (unit.team === "wolf" ? 0.66 : 0.85);
         const far = Math.hypot(pose.x - other.x, deep);
 
@@ -429,29 +453,40 @@ export class View {
     }
 
     const aim = shown || Math.abs(now - old.seenAt) < LINGER ? 1 : 0;
-    old.k = Math.min(1, Math.max(0, old.k + Math.sign(aim - old.k) * dt * 6));
+    old.k = Math.min(1, Math.max(0, old.k + Math.sign(aim - old.k) * dt * 4));
     this.presence.set(id, old);
 
     return old.k;
   }
 
-  private tossOf(unit: Unit, now: number) {
+  private tossOf(unit: Unit, pose: Pose, now: number) {
     const from = this.tossed.get(unit.id);
 
     if (!from) {
       return null;
     }
 
-    const k = (now - from.at) / TOSS;
+    const k = (now - from.at) / FLIGHT;
 
     if (k < 0 || k >= 1 || !unit.puff) {
       this.tossed.delete(unit.id);
-      this.fx.poof(from.x, from.y + 1.9, now);
+      this.fx.thump(pose.x, pose.y, now, 1.3);
+      this.stage.kick(unit.id === this.mine ? 0.35 : 0);
 
       return null;
     }
 
-    return { a: 0, f: Math.PI / 2, k, x: from.x, y: from.y + 0.5 + k * 1.4 };
+    const flown = flownAt(k);
+    const far = Math.hypot(pose.x - from.x, pose.y - from.y);
+    const x = from.x + (pose.x - from.x) * flown;
+    const y = from.y + (pose.y - from.y) * flown;
+    const high = Math.sin(flown * Math.PI) * Math.min(8, 4.4 + far * 0.16);
+
+    if (flown > 0.02 && Math.random() < 0.5) {
+      this.fx.shed(x, high + 0.7, y, now);
+    }
+
+    return { a: 0, f: Math.PI / 2, high, k, x, y };
   }
 
   private kickUp(unit: Unit, pose: Pose, last: Pose, pace: number, now: number, dt: number) {
@@ -479,10 +514,7 @@ export class View {
       return { a, x: this.spot.x, y: this.spot.y };
     });
 
-    const above = (wide: number, low: number, high: number) =>
-      heads.some((h) => Math.abs(h.x) < wide && h.y > low && h.y < high);
-
-    this.hud.thin(above(0.34, 0.8, 1.12), above(0.36, 0.58, 0.94));
+    this.hud.avoid(heads);
 
     const tags = seen
       .filter((a) => a.tag.visible)
@@ -570,7 +602,7 @@ export class View {
         if (there && kind) {
           const from = this.last.get(cue.by) ?? { x: cue.x, y: cue.y + 1 };
           const a = Math.atan2(from.y - cue.y, from.x - cue.x);
-          const off = PIECES[kind].size * 0.42;
+          const off = PIECES[kind].size * 0.3;
           this.fx.gnaw(cue.x + Math.cos(a) * off, 1, cue.y + Math.sin(a) * off, now, CHIPS[kind]);
         }
 
@@ -611,11 +643,13 @@ export class View {
 
     switch (cue.type) {
       case "catch": {
+        this.tossed.set(cue.id, { at: now, x: cue.x, y: cue.y });
+
         if (there) {
-          this.tossed.set(cue.id, { at: now, x: cue.x, y: cue.y });
           this.fx.shear(cue.x, cue.y, now);
-          this.fx.ring(cue.x, cue.y, now, 3, "#ff6b5e", 0.45);
-          this.fx.word("Caught!", cue.x, 5.4, cue.y, now, "#ff8d7d", 1.2);
+          this.fx.ring(cue.x, cue.y, now, 3.4, "#ff6b5e", 0.45);
+          this.fx.word("Caught!", cue.x, 4.6, cue.y, now, "#ff8d7d", 1.2);
+          this.actors.get(cue.by)?.cheer(now + 1.6, now + 0.35);
         }
 
         if (cue.by === me) {
@@ -627,21 +661,21 @@ export class View {
 
       case "rescue": {
         this.fx.free(cue.x, cue.y, now, coat(unit?.skin ?? 0));
-        this.fx.word("Free!", cue.x, 3.1, cue.y, now, "#a8f5b4", 1.2);
+        this.freed.set(cue.id, now);
+        this.actors.get(cue.id)?.cheer(now + 1.3, now + 0.12);
+        this.fx.word("Free!", cue.x, 4.2, cue.y, now, "#a8f5b4", 1.2);
         this.actors.get(cue.by)?.cheer(now + 1.9, now);
         break;
       }
 
       case "swing": {
         this.lunges.set(cue.id, cue.n);
-        this.snapJaws(cue.id, cue.n, now);
         break;
       }
 
       case "miss": {
         if (there) {
-          this.fx.whiff(cue.x, cue.y, now);
-          this.fx.word("Miss!", cue.x, 3, cue.y, now, "#cfe9ff", 1);
+          this.snapAir(cue, now);
         }
 
         break;
@@ -653,20 +687,14 @@ export class View {
     }
   }
 
-  private snapJaws(id: string, to: number, now: number) {
-    const from = this.last.get(id);
-
-    if (from && this.mist.sees(from.x, from.y)) {
-      const small = this.actors.get(id)?.team === "sheep" ? 0.8 : 1.2;
-      this.fx.chomp(
-        from.x + Math.cos(to) * 1.75,
-        0.95,
-        from.y + Math.sin(to) * 1.75,
-        now,
-        small,
-        BITE_WINDUP - 0.05,
-      );
-    }
+  private snapAir(cue: Cue, now: number) {
+    const from = this.last.get(cue.id) ?? cue;
+    const to = Math.atan2(cue.y - from.y, cue.x - from.x);
+    const x = from.x + Math.cos(to) * 2.6;
+    const y = from.y + Math.sin(to) * 2.6;
+    this.actors.get(cue.id)?.trip(now);
+    this.fx.whiff(x, y, now);
+    this.fx.word("Miss!", x, 3.2, y, now, "#cfe9ff", 1.1);
   }
 
   private powerCue(cue: Cue, world: World, now: number) {
@@ -675,6 +703,7 @@ export class View {
     switch (cue.type) {
       case "brace": {
         this.fx.dome(cue.x, cue.y, now);
+        this.actors.get(cue.id)?.strain(now);
         this.fx.ring(cue.x, cue.y, now, 6, "#ffe9a0", 0.6);
         break;
       }

@@ -19,6 +19,7 @@ export class Stage {
   private width = 1;
   private height = 1;
   private zoom = 1;
+  private far = 0;
 
   constructor(renderer: THREE.WebGLRenderer) {
     this.renderer = renderer;
@@ -79,10 +80,11 @@ export class Stage {
   follow(x: number, y: number, distance: number, dt: number, snap: boolean) {
     this.hit.set(x, 0, y);
     this.camera.clearViewOffset();
-    this.look.lerp(this.hit, snap ? 1 : Math.min(1, dt * 8));
+    this.look.lerp(this.hit, snap ? 1 : 1 - Math.exp(-dt * 9));
+    this.far += (distance - this.far) * (snap ? 1 : 1 - Math.exp(-dt * 5));
     this.shake = Math.max(0, this.shake - dt * 1.6);
     const wobble = this.shake * this.shake;
-    const d = distance * this.zoom;
+    const d = this.far * this.zoom;
     this.camera.position.set(
       this.look.x + (Math.random() - 0.5) * wobble,
       Math.sin(PITCH) * d + (Math.random() - 0.5) * wobble,

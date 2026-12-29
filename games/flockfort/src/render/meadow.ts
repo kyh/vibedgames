@@ -76,10 +76,15 @@ const PAINT = `
     c = mix(c, ${glsl("#6db046")}, cut(0.02, track));
     c = mix(c, dirt, cut(0.1, track));
 
-    float trod = texture2D(uMist, p / ${GRID}.0).g + blades * 0.5 + dabs * 0.4;
-    vec3 earth = mix(${glsl("#d9c67f")}, ${glsl("#e6d592")}, cut(0.06, worn + blades * 0.2));
-    c = mix(c, ${glsl("#9fc552")}, cut(0.3, trod));
-    c = mix(c, earth, cut(0.42, trod));
+    float trod = 0.0;
+    for (int i = 0; i < 4; i++) {
+      vec2 off = vec2(i < 2 ? -0.55 : 0.55, i % 2 == 0 ? -0.55 : 0.55);
+      trod += texture2D(uMist, (p + off) / ${GRID}.0).g * 0.25;
+    }
+    trod += blades * 0.22 + dabs * 0.5;
+    vec3 earth = mix(${glsl("#b3c25e")}, ${glsl("#c0cc6c")}, cut(0.06, worn + blades * 0.2));
+    c = mix(c, ${glsl("#98c74c")}, cut(0.32, trod));
+    c = mix(c, earth, cut(0.46, trod));
 
     float yard = m.a + dabs * 0.7 + blades * 0.4;
     vec3 slab = slabs(p * 0.72 + dabs * 0.13);

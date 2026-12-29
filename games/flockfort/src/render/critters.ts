@@ -271,6 +271,20 @@ const spike = (x: number, y: number, z: number, lean: number, size: number, colo
     wash: 0.4,
   });
 
+const tuft = () =>
+  [
+    [0, 2.16, 0.16, 0.2],
+    [-0.16, 2.12, 0.1, -0.5],
+    [0.15, 2.13, 0.06, 0.75],
+  ].map(([x = 0, y = 0, z = 0, lean = 0]) =>
+    part(ball(0.17, 12), FUR_DARK, {
+      at: [x, y, z],
+      scale: [0.72, 1.35, 0.8],
+      turn: [0.35, 0, -lean],
+      wash: 0.4,
+    }),
+  );
+
 /** A wolf: a great plum pear in a striped jumper, all snout, ears and tail. */
 export const wolfFigure = (color: string) =>
   ({
@@ -292,9 +306,7 @@ export const wolfFigure = (color: string) =>
       spike(0.94, 1.14, 0.14, -1.85, 0.9, FUR_DARK),
       spike(-0.88, 1.36, 0.16, 2, 1.1, FUR),
       spike(-0.94, 1.14, 0.14, 1.85, 0.9, FUR_DARK),
-      spike(0, 2.24, 0.05, 0.1, 0.95, FUR_DARK),
-      spike(0.17, 2.16, 0.05, -0.5, 0.75, FUR_DARK),
-      spike(-0.17, 2.17, 0.05, 0.62, 0.8, FUR_DARK),
+      ...tuft(),
     ]),
     ears: {
       at: [0.56, 1.92, -0.02],

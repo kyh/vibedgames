@@ -49,6 +49,7 @@ import {
   BRACE_CD,
   BUILD_MENU,
   BUILD_REACH,
+  FLIGHT,
   HOWL_CD,
   HOWL_TIME,
   IMPROVES,
@@ -77,8 +78,9 @@ const CLOCK_SANE = 1e9;
 const MAX_DT = 0.1;
 const GUESS_FROM = 1e8;
 const GET_READY = 3;
+const LESSON_SHOWN = 7;
+const LESSON_AGAIN = 40;
 const UNIT_SEND_HZ = 6;
-const CAUGHT_BEAT = 1.3;
 
 const leapAt = (from: number, to: number, k: number) => {
   if (from > 0 && to > from) {
@@ -171,6 +173,7 @@ export class Game {
   private paintedAt = { x: -1, y: -1 };
   private toldPhase = "";
   private readonly learnt = new Set<string>();
+  private readonly lessonAt = new Map<string, number>();
   private refusedAt = 0;
   private refusal = "";
   private lag = 0;
@@ -716,7 +719,7 @@ export class Game {
         me.y = me.homeY;
 
         if (!fresh && me.puff) {
-          this.view.linger(x, y, now + CAUGHT_BEAT);
+          this.view.linger(x, y, now + FLIGHT);
         } else {
           this.view.cut();
         }
@@ -1353,7 +1356,7 @@ export class Game {
         : null,
     );
     this.hud.waitFor(me ? Game.nearestFriend(world, me) : null, this.view.lingering ? null : me);
-    this.hud.teach(me ? this.lesson(world, me, now) : "");
+    this.hud.teach(me ? this.briefly(this.lesson(world, me, now), now) : "");
     const over = this.round !== null && this.round.win !== "" && now > this.round.end + 1.6;
     this.hud.showResults(over ? world : null, me, (this.round?.end ?? 0) + RESULTS_TIME - now);
     const threat = me ? Game.nearestFoe(world, me) : 99;
@@ -1374,6 +1377,13 @@ export class Game {
     }
 
     return best;
+  }
+
+  private briefly(text: string, now: number) {
+    const since = this.lessonAt.get(text) ?? now;
+    this.lessonAt.set(text, since);
+
+    return (now - since) % LESSON_AGAIN < LESSON_SHOWN ? text : "";
   }
 
   private lesson(world: World, me: Unit, now: number) {
