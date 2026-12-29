@@ -37,7 +37,13 @@ const CONTROL_BUTTON = `${CONTROL} text-sm`;
 
 const AuthHeader = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <header className="grid gap-2 text-center">
-    <img src="/app-icon.webp" alt="" width={76} height={76} className="mx-auto size-19" />
+    <Link
+      to="/discover"
+      aria-label="Vibedgames"
+      className="focus-visible:outline-ring mx-auto rounded-xl transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4"
+    >
+      <img src="/app-icon.webp" alt="" width={56} height={56} className="size-14" />
+    </Link>
     <h1 className="mt-2 text-2xl font-semibold tracking-tight">{title}</h1>
     <p className="text-muted-foreground text-sm">{children}</p>
   </header>
