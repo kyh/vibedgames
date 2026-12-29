@@ -23,8 +23,12 @@ for (const file of readdirSync("public")) {
     continue;
   }
 
-  if (file.endsWith(".png")) {
+  if (file.endsWith("-OFL.txt")) {
+    resources[file] = read(file);
+  } else if (file.endsWith(".png")) {
     resources[file] = data(file, "image/png");
+  } else if (file.endsWith(".webp")) {
+    resources[file] = data(file, "image/webp");
   } else if (file.endsWith(".bin")) {
     resources[file] = data(file, "application/octet-stream");
   } else if (file.endsWith(".mp3")) {
@@ -58,10 +62,14 @@ const js = embedChunks(read(`assets/${entry}`)).replaceAll(
   "[]",
 );
 
-const css = read(`assets/${find("index", ".css")}`).replaceAll(
+let css = read(`assets/${find("index", ".css")}`).replaceAll(
   "/cover.png",
   data("cover.png", "image/png"),
 );
+
+for (const font of files.filter((file) => file.endsWith(".woff2"))) {
+  css = css.replaceAll(`/assets/${font}`, data(`assets/${font}`, "font/woff2"));
+}
 
 const html = read("index.html")
   .replaceAll(/<link rel="modulepreload".*?>/gu, "")
