@@ -190,6 +190,9 @@ export class Forts {
   /** Whom no tall piece may hide. */
   bodies: Body[] = [];
 
+  /** The player's own spot: the walls between it and the camera sit low. */
+  hero: { x: number; z: number } | null = null;
+
   /** Pieces that broke a step further since the last look. */
   cracked: Piece[] = [];
 
@@ -355,14 +358,30 @@ export class Forts {
   }
 
   private crouch(p: Piece, look: Look, camera: THREE.Camera, dt: number) {
+    const half = PIECES[p.kind].size / 2;
+
     if (!TALL.has(p.kind)) {
+      const want = this.before(p, half) ? 1 : 0;
+      look.duck += Math.max(-dt * 2.6, Math.min(dt * 5, want - look.duck));
+
       return;
     }
 
-    const half = PIECES[p.kind].size / 2;
     const spot = { tall: TOPS[p.kind] * 0.8, wide: half * 0.8, x: p.x + half, z: p.y + half };
     const want = hides(spot, camera.position, this.bodies) ? 1 : 0;
     look.duck += Math.max(-dt * 2.6, Math.min(dt * 5, want - look.duck));
+  }
+
+  private before(p: Piece, half: number) {
+    if (!this.hero) {
+      return false;
+    }
+
+    const deep = p.y + half - this.hero.z;
+
+    return (
+      Math.abs(p.x + half - this.hero.x) < half + 0.7 && deep > half * 0.4 && deep < half + 1.3
+    );
   }
 
   private stringUp(world: World, now: number) {
@@ -458,7 +477,8 @@ export class Forts {
     );
     this.turn.setFromEuler(this.tilt);
 
-    const high = HEIGHTS.get(p.kind) ?? 0.92 - look.duck * look.duck * (3 - 2 * look.duck) * 0.42;
+    const low = look.duck * look.duck * (3 - 2 * look.duck);
+    const high = (HEIGHTS.get(p.kind) ?? 0.92) * (1 - low * 0.46);
 
     const own = Math.sin(p.id * 5.3 + p.y);
     const wide = pop * (HEIGHTS.has(p.kind) ? 1 : 0.97 + own * 0.04);

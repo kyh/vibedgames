@@ -294,6 +294,7 @@ export class View {
     this.lamps(world, poses, me);
     this.forts.domes = this.fx.shields;
     this.forts.bodies = bodies;
+    this.forts.hero = this.standing();
     this.fx.faces = this.faces();
 
     for (const [id, actor] of this.actors) {
@@ -369,6 +370,12 @@ export class View {
         ? { wide: high > 0.4 ? wide + 0.7 : wide, x: root.position.x, z: root.position.z }
         : [];
     });
+  }
+
+  private standing() {
+    const own = this.actors.get(this.mine);
+
+    return own?.root.visible === true ? { x: own.root.position.x, z: own.root.position.z } : null;
   }
 
   private treading() {
