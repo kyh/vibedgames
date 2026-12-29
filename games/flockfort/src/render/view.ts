@@ -11,7 +11,7 @@ import type { Unit, World } from "../sim/world.ts";
 import type { Hud } from "../ui/hud.ts";
 import { Actor } from "./actors.ts";
 import { FURS } from "./critters.ts";
-import { GRIP, flownAt } from "./motion.ts";
+import { GRIP, carry, flownAt } from "./motion.ts";
 import { Forts } from "./forts.ts";
 import type { Stamps } from "./forts.ts";
 import { Fx } from "./fx.ts";
@@ -398,7 +398,7 @@ export class View {
     const toss = this.tossOf(unit, pose, now);
     const shownNow = shown || toss !== null;
     const k = this.enter(unit.id, shownNow, now, dt);
-    actor.root.visible = k > 0.02;
+    actor.root.visible = k > 0.3;
     const last = this.last.get(unit.id) ?? pose;
 
     if (!shownNow) {
@@ -471,7 +471,8 @@ export class View {
   }
 
   private static shove(unit: Unit, pose: Pose, other: Pose, actor: Actor, share: number) {
-    const want = (unit.team === "wolf" ? 1.3 : 0.84) + (actor.team === "wolf" ? 1.3 : 0.84);
+    const wide = (unit.team === "wolf" ? 1.3 : 0.94) + (actor.team === "wolf" ? 1.3 : 0.94);
+    const want = other.a > 0 ? wide * 1.25 : wide;
     const deep = (pose.y - other.y) * (unit.team === "wolf" ? 0.6 : 0.8);
     const aside = Math.abs(pose.x - other.x);
     const far = Math.hypot(pose.x - other.x, deep);
@@ -517,10 +518,21 @@ export class View {
           y += push.y;
         }
       }
+
+      for (const rock of this.fx.overhead(now)) {
+        const off = pose.x - rock.x;
+        const deep = (pose.y - rock.y) * 0.7;
+        const wide = unit.team === "wolf" ? 2.7 : 2.2;
+
+        if (Math.hypot(off, deep) < wide) {
+          x +=
+            Math.sign(off || unit.skin - 2.5) * (Math.sqrt(wide ** 2 - deep ** 2) - Math.abs(off));
+        }
+      }
     }
 
-    const long = Math.max(1, Math.hypot(x, y) / (friend ? 2.1 : 1.3));
-    const ease = 1 - Math.exp(-dt * 9);
+    const long = Math.max(1, Math.hypot(x, y) / (friend ? 2.5 : 1.5));
+    const ease = 1 - Math.exp(-dt * 13);
     nudge.x += (x / long - nudge.x) * ease;
     nudge.y += (y / long - nudge.y) * ease;
     this.nudges.set(unit.id, nudge);
@@ -569,13 +581,16 @@ export class View {
 
     if (k < GRIP && holder) {
       const held = k / GRIP;
-      const seize = THREE.MathUtils.smoothstep(held, 0, 0.18);
-      const up = THREE.MathUtils.smoothstep(held, 0.72, 1);
-      const dip = Math.sin(THREE.MathUtils.smoothstep(held, 0.5, 0.82) * Math.PI) * 0.18;
-      const spot = holder.grasp(1.3 + up * 0.25, 1 + up * 0.7);
-      from.x += (spot.x - from.x) * seize;
-      from.y += (spot.z - from.y) * seize;
-      from.high = 0.24 * seize - dip + up * 1.5;
+      const { high, seize } = carry(held);
+      const { a, far } = holder.grasp(held);
+      const { x, z } = holder.root.position;
+      const was = Math.atan2(from.from.x - x, from.from.y - z);
+      const reach = Math.min(1.8, Math.hypot(from.from.x - x, from.from.y - z));
+      const way = was + Math.atan2(Math.sin(a - was), Math.cos(a - was)) * seize;
+      const out = reach + (far - reach) * seize;
+      from.x = x + Math.sin(way) * out;
+      from.y = z + Math.cos(way) * out;
+      from.high = high;
 
       return { a: 0, f: Math.PI / 2, high: from.high, k, x: from.x, y: from.y };
     }
@@ -620,6 +635,13 @@ export class View {
       return { a, foe: a.foe, team: a.team, x: this.spot.x, y: this.spot.y };
     });
 
+    const bodies = seen.map((a) => {
+      const { x, z } = a.root.position;
+      this.spot.set(x, 0.55, z).project(camera);
+
+      return { a, x: this.spot.x, y: this.spot.y };
+    });
+
     this.hud.avoid(heads);
 
     const tags = seen
@@ -654,7 +676,7 @@ export class View {
       const under =
         Math.abs(ty) > 0.94 || [-half, 0, half].some((dx) => this.hud.covers(tx + dx, ty));
 
-      const over = heads.some(
+      const over = [...heads, ...bodies].some(
         (h) =>
           h.a !== a && Math.abs(h.x - tx) < 0.045 + (w / 2) * across && Math.abs(h.y - ty) < 0.075,
       );
@@ -795,7 +817,9 @@ export class View {
           x: cue.x,
           y: cue.y,
         });
-        this.actors.get(cue.by)?.fling(now, Math.atan2(MID - by.y, MID - by.x));
+        this.actors
+          .get(cue.by)
+          ?.fling(now, Math.atan2(MID - by.y, MID - by.x), cue.x < by.x ? -1 : 1);
 
         if (there) {
           this.fx.shear(cue.x, cue.y, now);

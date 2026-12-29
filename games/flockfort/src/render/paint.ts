@@ -116,27 +116,29 @@ export const ATMOSPHERE = `
     }
     float warm = 1.0 - dark;
     float grey = dot(tone, vec3(0.3, 0.6, 0.1));
-    float leafy = smoothstep(0.02, 0.2, max(tone.g, tone.b) - tone.r);
+    tone = uKeep < 0.4 ? mix(vec3(grey), tone, 0.95) * 0.975 : tone;
+    float azure = smoothstep(0.1, 0.4, tone.b - tone.g) * smoothstep(0.1, 0.4, tone.b - tone.r) * whole;
+    float leafy = smoothstep(0.02, 0.2, max(tone.g, tone.b) - tone.r) * (1.0 - azure);
     float ruddy = smoothstep(0.04, 0.3, tone.r - tone.b);
     float value = mix(0.5, 1.3, smoothstep(0.12, 0.72, grey));
-    vec3 stuff = mix(vec3(grey), tone, mix(0.34, 0.92, whole));
+    vec3 stuff = mix(vec3(grey), tone, mix(0.34, 0.92, whole) * (1.0 - azure * 0.6));
     vec3 tint = mix(vec3(0.17, 0.14, 0.78), vec3(0.27, 0.13, 0.74), ruddy);
     tint = mix(tint, mix(vec3(0.2, 0.25, 0.6), vec3(0.42, 0.27, 0.5), ruddy), whole);
     tint = mix(tint, vec3(0.07, 0.115, 0.82), leafy);
     float free = 1.0 - uKeep;
-    vec3 moon = stuff * tint * value + vec3(0.011, 0.006, 0.046);
-    moon = mix(moon, tone * vec3(0.9, 0.86, 1.06), uKeep);
+    vec3 moon = stuff * tint * value * mix(vec3(0.6, 0.55, 0.74), vec3(0.74, 0.7, 0.8), whole) + vec3(0.008, 0.003, 0.034);
+    moon = mix(moon, tone * vec3(0.86, 0.8, 1.02), uKeep);
     float moonlit = texture2D(uGrain, foot * 0.031 + 0.37).r * 0.7 + texture2D(uGrain, foot * 0.12).g * 0.2 + texture2D(uGrain, foot * vec2(0.085, 0.1)).b * 0.1;
     float open = free * (1.0 - whole);
     moon = mix(moon, moon * vec3(0.72, 0.62, 0.8), smoothstep(0.455, 0.45, moonlit) * open);
-    moon = mix(moon, moon * vec3(1.5, 1.7, 1.24) + vec3(0.02, 0.012, 0.05), smoothstep(0.51, 0.515, moonlit) * open);
-    moon = mix(moon, moon * vec3(1.35, 1.35, 1.12) + vec3(0.03, 0.01, 0.05), smoothstep(0.56, 0.565, moonlit) * open);
+    moon = mix(moon, moon * vec3(1.4, 1.55, 1.24) + vec3(0.012, 0.008, 0.034), smoothstep(0.51, 0.515, moonlit) * open);
+    moon = mix(moon, moon * vec3(1.24, 1.26, 1.1) + vec3(0.014, 0.006, 0.03), smoothstep(0.56, 0.565, moonlit) * open);
     vec3 lit1 = moon + stuff * vec3(0.1, 0.2, 0.3) * cool * free;
     vec3 cosy = mix(vec3(grey), tone, mix(0.32, 0.9 - leafy * 0.45, whole));
-    lit1 += (vec3(0.2, 0.035, 0.16) + stuff * vec3(0.3, 0.05, 0.12)) * smoothstep(0.0, 0.3, warm) * (1.0 - smoothstep(0.3, 0.7, warm)) * free;
-    lit1 = mix(lit1, cosy * vec3(0.86, 0.26, 0.72), smoothstep(0.1, 0.125, warm) * 0.75 * free);
-    lit1 = mix(lit1, cosy * vec3(1.34, 0.54, 0.4), smoothstep(0.32, 0.345, warm) * free);
-    lit1 = mix(lit1, cosy * vec3(1.62, 1.06, 0.5), smoothstep(0.64, 0.665, warm) * free);
+    float step1 = floor(warm * 7.0) / 7.0 + smoothstep(0.6, 1.0, fract(warm * 7.0)) / 7.0;
+    float glow = mix(mix(warm, step1, 0.7), warm, whole);
+    vec3 flame = mix(vec3(0.92, 0.4, 0.36), vec3(1.66, 1.08, 0.5), smoothstep(0.15, 0.85, glow));
+    lit1 = mix(lit1, cosy * flame, smoothstep(0.04, 0.5, glow) * free);
     lit1 = mix(lit1, tone * vec3(1.06, 0.96, 0.82), warm * uKeep);
     tone = mix(tone, lit1, uNight);
     vec2 field = foot / ${GRID}.0;
@@ -267,7 +269,7 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
           keep > 0.4
             ? `float edge = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
         float above = dot(normalize(normal), normalize(vec3(-0.35, 0.9, 0.0)));
-        outgoingLight = mix(outgoingLight, vec3(0.62, 0.68, 1.0), uNight * 0.75 * smoothstep(0.52, 0.6, edge) * smoothstep(0.1, 0.3, above));`
+        outgoingLight = mix(outgoingLight, vec3(0.62, 0.68, 1.0), uNight * 0.4 * smoothstep(0.45, 0.85, edge) * smoothstep(0.1, 0.3, above));`
             : ""
         }
         #include <opaque_fragment>`,

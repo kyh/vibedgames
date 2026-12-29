@@ -119,7 +119,7 @@ void main() {
   float foot = 1.0 - smoothstep(0.16, 0.22, vHigh);
   float left = 1.0 - smoothstep(${(BRACE_TIME - 1).toFixed(1)}, ${BRACE_TIME.toFixed(1)}, uAge);
   float band = step(0.72, fract(vHigh * 0.8 - uAge * 0.45));
-  float a = max(max(rim * 0.85, foot), 0.1 + 0.1 * band) * left;
+  float a = max(max(rim * 0.85, foot), 0.05 + 0.07 * band) * left;
   gl_FragColor = vec4(mix(vec3(1.0, 0.92, 0.58), vec3(1.0, 0.66, 0.12), max(foot, rim * 0.7)), a);
   #include <colorspace_fragment>
 }`;
@@ -716,6 +716,7 @@ export class Fx {
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(BRACE_RADIUS, 40, 18, 0, Math.PI * 2, 0, Math.PI / 2),
       new THREE.ShaderMaterial({
+        depthTest: false,
         depthWrite: false,
         fragmentShader: DOME_FRAG,
         stencilFunc: THREE.NotEqualStencilFunc,
@@ -736,6 +737,11 @@ export class Fx {
   fall(x: number, y: number, at: number, now: number) {
     this.falls.push({ at, down: false, x, y });
     this.ring(x, y, now, 3.2, "#ff5d4a", 0.9);
+  }
+
+  /** Rocks about to land, or just landed. */
+  overhead(now: number) {
+    return this.falls.filter((f) => f.at - now < 0.42 && f.at - now > -0.2);
   }
 
   sling(x: number, z: number, to: () => { x: number; y: number }, now: number) {
@@ -910,7 +916,7 @@ export class Fx {
       }
 
       if (left > -0.05 && n < 12) {
-        const high = left > 0 ? left * left * 40 : 0;
+        const high = left > 0 ? left * 30 : 0;
         const y = 1.2 + high * EYE.z;
         const flat = left > 0 ? 0 : 0.8;
         this.v.set(f.x, y, f.y - high * EYE.y);

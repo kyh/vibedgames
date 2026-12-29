@@ -61,7 +61,7 @@ export const gapeOf = (since: number) => {
     return Math.min(1, since / (REAR * 0.7));
   }
 
-  return Math.max(0.16, 1 - ((since - REAR) / SNAP) ** 3);
+  return Math.max(0.16, 1 - ((since - REAR) / (SNAP + 0.06)) ** 3);
 };
 
 /** Turn a heading so the face stays in view: true near the camera, three-quarter at most. */
@@ -149,6 +149,27 @@ export const hug = (since: number) => {
     : Math.min(1, since / 0.07, Math.max(0, (go + 0.02 - since) / 0.06));
 };
 
+const ease = (from: number, to: number, x: number) => {
+  const k = Math.min(1, Math.max(0, (x - from) / (to - from)));
+
+  return k * k * (3 - 2 * k);
+};
+
+/**
+ * Where a wolf carries its catch, over its time in the grip: how much of it is seized, how far
+ * out, round to which side of straight ahead and how high.
+ */
+export const carry = (held: number) => {
+  const up = ease(0.7, 1, held);
+
+  return {
+    far: 1.28 + up * 0.12,
+    high: 0.24 * ease(0, 0.2, held) - Math.sin(ease(0.48, 0.8, held) * Math.PI) * 0.18 + up * 1.35,
+    round: 0.85 + up * 0.55,
+    seize: ease(0, 0.3, held),
+  };
+};
+
 /** Hurling a catch: -1 it is swung up overhead, 1 let go, then down. */
 export const hurl = (since: number) => {
   const go = GRIP * FLIGHT;
@@ -205,7 +226,7 @@ export const caught = (toss: number, fell: number, shorn: boolean) => {
     flop: fell < 0.9 ? Math.cos(fell * 15) * Math.exp(-fell * 5) : 0,
     flown,
     recoil: held > 0 ? Math.sin(held * Math.PI) : 0,
-    roll: Math.min(1, Math.max(0, (flown - 0.12) / 0.7)) ** 1.2 * (toss > 0 ? 1 : 0),
+    roll: Math.min(1, Math.max(0, (flown - 0.08) / 0.88)) * (toss > 0 ? 1 : 0),
     swing: toss > 0 && flown === 0 ? Math.sin(toss * 90) * 0.16 : 0,
     trying: shorn && toss === 0 && fell > 0.9 ? struggle(fell - 0.9) : null,
   };

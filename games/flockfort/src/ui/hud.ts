@@ -629,7 +629,7 @@ export class Hud {
     const py = ((1 - y) / 2) * window.innerHeight;
 
     return this.boxes.some(
-      (b) => px > b.left - 24 && px < b.right + 24 && py > b.top - 10 && py < b.bottom + 10,
+      (b) => px > b.left - 24 && px < b.right + 24 && py > b.top - 18 && py < b.bottom + 18,
     );
   }
 

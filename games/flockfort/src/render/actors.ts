@@ -11,6 +11,7 @@ import {
   Spring,
   GRIP,
   biteOf,
+  carry,
   caught,
   cheat,
   fidget,
@@ -24,6 +25,7 @@ import {
   tripped,
   wail,
 } from "./motion.ts";
+import { FLIGHT } from "../shared/constants.ts";
 import { finish, inked, painted } from "./paint.ts";
 import { COATS, PAINT, coat } from "./palette.ts";
 import { smoothed } from "./shapes.ts";
@@ -216,7 +218,7 @@ export class Actor {
   private lungeBy = 1;
   private flingAt = -9;
   private flingTo = 0;
-  private hugTo = 0;
+  private hugTo = 1;
   private cheerAt = -9;
   private flopAt = -9;
   private wasTossed = false;
@@ -422,10 +424,10 @@ export class Actor {
   }
 
   /** Swing what it caught up over its head and hurl it toward a heading. */
-  fling(now: number, to: number) {
+  fling(now: number, to: number, side: number) {
     this.flingAt = now;
     this.flingTo = to;
-    this.hugTo = Math.cos(to) > 0 ? -0.85 : 0.85;
+    this.hugTo = side;
   }
 
   cheer(until: number, now = until - 1.2) {
@@ -503,6 +505,10 @@ export class Actor {
       return "push";
     }
 
+    if (this.airborne && s.alarm) {
+      return "push";
+    }
+
     if (s.now < this.cheerUntil || this.airborne) {
       return "glad";
     }
@@ -525,7 +531,7 @@ export class Actor {
   }
 
   private static swell(shown: number) {
-    return Math.max(0.01, shown * (1 + Math.sin(shown * Math.PI) * 0.4));
+    return (0.5 + shown * 0.5) * (1 + Math.sin(shown * Math.PI) * 0.16);
   }
 
   private place(pose: Pose, hop: number, reach: number, shown: number) {
@@ -559,7 +565,9 @@ export class Actor {
     const open = cheat(this.yaw, this.side, MOST[this.team]);
     const bitten = biting ? Math.max(-1.2, Math.min(1.2, rel)) : open;
     const met = now < this.cheerUntil && !biting ? bitten * 0.4 : bitten;
-    const face = call === 0 ? met : (this.side || 1) * 1.12;
+    const hugging = hug(now - this.flingAt) > 0.5;
+    const held = hugging ? this.hugTo * -0.12 : met;
+    const face = call === 0 ? held : (this.side || 1) * 1.12;
     this.side = Math.sign(face);
     const ease = (face - this.show) * (this.born ? 1 : Math.min(1, dt * (biting ? 26 : 15)));
     const fast = this.born ? 9 : dt * (biting ? 17 : 8.5);
@@ -611,7 +619,12 @@ export class Actor {
   ) {
     const rest = Math.sin(now * 2.6 + this.skin * 2) * 0.022 * (1 - k.run);
     const beat = -Math.cos(this.stride * 2) * 0.17 * k.run;
-    const glee = k.crouch * -0.36 + Math.min(0, k.call) * 0.13 + Math.max(0, k.call) * 0.13;
+
+    const glee =
+      k.crouch * -0.36 +
+      Math.min(0, k.call) * 0.13 +
+      Math.max(0, k.call) * (0.13 + Math.sin(now * 31) * 0.05);
+
     const chomp = k.bite < 0 ? k.bite * 0.2 : k.bite * 0.1;
     const flinch = Math.max(0, Math.sin(now * 5.2 + this.skin)) ** 6 * 0.24;
     const shiver = (Math.sin(now * 23) * 0.04 - flinch) * k.fear - k.flop * 0.3;
@@ -807,14 +820,11 @@ export class Actor {
     this.fade(s.faint);
   }
 
-  /** Where in the world a wolf holds what it caught, `far` out from its middle. */
-  grasp(far: number, wide: number) {
-    const a = this.show + this.hugTo * wide;
+  /** Which way it holds what it caught, from straight at the eye, and how far out. */
+  grasp(held: number) {
+    const { far, round } = carry(held);
 
-    return {
-      x: this.root.position.x + Math.sin(a) * far,
-      z: this.root.position.z + Math.cos(a) * far,
-    };
+    return { a: round * this.hugTo, far };
   }
 
   /** Where its muzzle ends in the world. */
@@ -904,12 +914,14 @@ export class Actor {
         const up = Math.min(1, raised / 2.6);
         const [ax, ay, az] = puppet.figure.arms.at;
         const high = ay + up * (k.wolf ? 0.5 : 0.4);
-        const rel = this.hugTo;
-        const low = 0.62;
+        const hold = carry((k.now - this.flingAt) / (GRIP * FLIGHT));
+        const rel = hold.round * this.hugTo - this.show;
+        const out = (hold.far - 0.16) / this.size;
+        const low = (0.5 + hold.high) / this.size;
         arm.position.set(
-          mix(side * (ax + up * 0.14), Math.sin(rel) * 1.02 + side * Math.cos(rel) * 0.7, k.hug),
-          mix(high, low + Math.max(0, -k.work) * 0.3, k.hug),
-          mix(az - up * 0.6, Math.cos(rel) * 1.02 - side * Math.sin(rel) * 0.7 - 0.04, k.hug),
+          mix(side * (ax + up * 0.14), Math.sin(rel) * out + side * Math.cos(rel) * 0.56, k.hug),
+          mix(high, low, k.hug),
+          mix(az - up * 0.6, Math.cos(rel) * out - side * Math.sin(rel) * 0.56 + 0.1, k.hug),
         );
       }
 

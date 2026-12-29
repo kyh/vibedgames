@@ -47,7 +47,7 @@ const openEye = (g: Pen, e: Eye) => {
   g.fillStyle = "#fffdf6";
   g.fill();
   g.clip();
-  const r = e.small ? 0.5 : 0.86;
+  const r = e.small ? 0.68 : 0.86;
   oval(g, e.x + e.look, e.y + e.h * (e.small ? 0 : 0.06), e.w * r, e.h * r);
   g.fillStyle = P.ink;
   g.fill();

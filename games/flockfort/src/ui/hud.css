@@ -278,8 +278,8 @@ input {
   transform: translateY(-9px);
 }
 .card.poor > :first-child {
-  filter: saturate(0.55);
-  opacity: 0.72;
+  filter: saturate(0.75);
+  opacity: 0.9;
 }
 .card:active {
   transform: translateY(3px);
@@ -923,7 +923,8 @@ body.touch .purse {
   }
   .card-name {
     bottom: 1px;
-    font-size: 11px;
+    font-size: 12.5px;
+    letter-spacing: -0.4px;
   }
   .member.star {
     width: 130px;
