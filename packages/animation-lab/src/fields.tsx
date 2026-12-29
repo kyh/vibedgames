@@ -79,14 +79,17 @@ export const Choices = ({
   label,
   items,
   value,
+  query,
+  setQuery,
   choose,
 }: {
   label: string;
   items: Choice[];
   value: string;
+  query: string;
+  setQuery: (query: string) => void;
   choose: (id: string) => void;
 }) => {
-  const [query, setQuery] = useState("");
   const list = useRef<HTMLDivElement>(null);
 
   const visible = items.filter((item) =>
@@ -246,7 +249,7 @@ export const Scrub = ({
         min={min}
         max={max}
         step={step}
-        value={draft ?? String(Number(value.toFixed(4)))}
+        value={draft ?? String(Number(value.toFixed(3)))}
         onFocus={(e) => {
           e.currentTarget.select();
         }}

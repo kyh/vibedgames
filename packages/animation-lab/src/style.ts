@@ -127,9 +127,9 @@ kbd{font:500 11px system-ui;color:var(--muted)}
 .events{border-radius:8px;background:var(--surface)}
 footer{--travel:calc((100vw - var(--dock,0px) - 100%) / 2 - var(--gap));display:flex;align-items:center;gap:8px;padding:8px;position:absolute;bottom:var(--gap);margin:auto;inset-inline:var(--gap) calc(var(--gap) + var(--dock,0px));max-width:var(--width,760px);height:var(--transport);translate:clamp(calc(-1 * var(--travel)),var(--x,0px),calc(var(--travel) + var(--dock,0px))) clamp(calc(2 * var(--gap) + 100% - 100dvh),var(--y,0px),0px)}
 footer>:is(.bar,.row){background:var(--surface);border-radius:8px;overflow:hidden;width:120px;gap:5px}
-footer .scrub input[type=number]{width:6ch}
+footer .scrub input[type=number]{width:7ch}
 footer>.row:not(.scrub){width:152px}
-footer .bar{width:236px;flex:none}
+footer .bar{width:250px;flex:none}
 .bar button{flex:none}
 footer .bar+.scrub{flex:1}
 footer.live{justify-content:center;max-width:var(--width,680px)}
@@ -149,8 +149,8 @@ footer .bar+.scrub .thumb{opacity:.65}
 .storage{position:absolute;bottom:100%;background:var(--bg);padding:6px;border-radius:8px}
 output:not(:empty){display:block;padding:6px}
 @container playback (max-width:640px){footer .bar{width:140px}footer .bar div{display:none}footer>.row:not(.scrub){width:128px}footer .segments button{width:34px}}
-@container playback (max-width:580px){footer>.grip{display:none}footer .bar{width:128px}footer .bar button{width:28px}}
-@container playback (max-width:500px){footer>.row:not(.scrub){display:none}}
+@container playback (max-width:580px){footer>.grip{display:none}footer .bar{width:128px}footer .bar button{width:28px}footer>.row{width:104px}footer>.row:not(.scrub){width:118px;padding:0 8px}}
+@container playback (max-width:460px){footer>.row:not(.scrub){display:none}}
 footer{container:playback / inline-size}
 
 @media(max-width:760px){
@@ -178,8 +178,8 @@ footer{container:playback / inline-size}
 }
 
 @media(max-width:760px) and (orientation:portrait){
-  aside.docked{width:100%;max-width:none;height:46dvh;border-width:0 0 1px}
-  .panel>.grow{min-height:120px}
+  aside.docked{width:100%;max-width:none;height:38dvh;border-width:0 0 1px}
+  .panel>.grow{min-height:230px}
   footer .row{padding:0 6px}
   .segments:not(.tabs) button{width:36px}
 }

@@ -90,6 +90,9 @@ export const useLayout = (title: string) => {
 
 type Layout = ReturnType<typeof useLayout>;
 
+const onButton = (event: React.SyntheticEvent) =>
+  event.target instanceof Element && event.target.closest("button") !== null;
+
 export const usePanel = (layout: Layout, edge: Edge, name: string) => {
   const ref = useRef<HTMLElement>(null);
   const hideButton = useRef<HTMLButtonElement>(null);
@@ -125,20 +128,10 @@ export const usePanel = (layout: Layout, edge: Edge, name: string) => {
   const startWidth = useRef(0);
 
   const drag = useDrag(
-    ({ first, last, movement: [dx, dy], event, cancel }) => {
+    ({ first, last, movement: [dx, dy] }) => {
       const panel = ref.current;
 
       if (!panel) {
-        return;
-      }
-
-      if (
-        first &&
-        ((!bottom && matchMedia("(max-width:760px)").matches) ||
-          (event.target instanceof Element && event.target.closest("button")))
-      ) {
-        cancel();
-
         return;
       }
 
@@ -146,7 +139,14 @@ export const usePanel = (layout: Layout, edge: Edge, name: string) => {
 
       if (first) {
         startPosition.current = { x: rect.left - panel.offsetLeft, y: rect.top - panel.offsetTop };
-        setTarget(new DOMRect(panel.offsetLeft, panel.offsetTop, rect.width, rect.height));
+        setTarget(
+          new DOMRect(
+            panel.offsetLeft,
+            panel.offsetTop,
+            rect.width,
+            bottom ? rect.height : innerHeight,
+          ),
+        );
       }
 
       const x = Math.round(
@@ -186,11 +186,22 @@ export const usePanel = (layout: Layout, edge: Edge, name: string) => {
     { axis: "x", pointer: { keys: false }, threshold: 0 },
   );
 
+  const bind = drag();
+
   const handle = {
-    ...drag(),
+    ...bind,
+    onPointerDown: (event: React.PointerEvent) => {
+      if (!onButton(event) && (bottom || !matchMedia("(max-width:760px)").matches)) {
+        bind.onPointerDown?.(event);
+      }
+    },
     tabIndex: 0,
     title: "Drag to move · Double-click or press Home to pin",
-    onDoubleClick: pin,
+    onDoubleClick: (event: React.MouseEvent) => {
+      if (!onButton(event)) {
+        pin();
+      }
+    },
     onKeyDown: (event: React.KeyboardEvent) => {
       if (event.key === "Home" && event.target === event.currentTarget) {
         event.preventDefault();
@@ -266,7 +277,13 @@ const centreStage = (canvas: HTMLCanvasElement, dock: HTMLElement, docked: boole
     const across = width >= innerWidth;
     const side = docked && !across ? width : 0;
     const top = docked && across ? height : 0;
-    canvas.style.translate = `${-side / 2}px ${top / 3}px`;
+
+    for (const layer of document.querySelectorAll("canvas")) {
+      if (layer.clientWidth === canvas.clientWidth) {
+        layer.style.translate = `${-side / 2}px ${top / 3}px`;
+      }
+    }
+
     dock.parentElement?.style.setProperty("--dock", `${side}px`);
   };
 
@@ -276,7 +293,10 @@ const centreStage = (canvas: HTMLCanvasElement, dock: HTMLElement, docked: boole
 
   return () => {
     observer.disconnect();
-    canvas.style.translate = "";
+
+    for (const layer of document.querySelectorAll("canvas")) {
+      layer.style.translate = "";
+    }
   };
 };
 
@@ -328,9 +348,6 @@ export const Dock = ({
             <Button
               aria-label={`Hide ${name}`}
               title={`Hide ${name}`}
-              onPointerDown={(e) => {
-                e.stopPropagation();
-              }}
               ref={panel.hideButton}
               onClick={panel.handleToggle}
             >

@@ -304,6 +304,7 @@ const Viewer = ({ root, adapter, lab, reset, clock, trail, setTrail, info }: Pro
   const live = !("seek" in clip);
   const views = Object.keys(adapter.views ?? {});
   const { message, task } = useTasks(lab);
+  const [query, setQuery] = useState("");
 
   return (
     <>
@@ -320,7 +321,7 @@ const Viewer = ({ root, adapter, lab, reset, clock, trail, setTrail, info }: Pro
                 setTrail(false);
                 reset();
               })}
-              {action("Reset layout", "M3 4h18v16H3zM15 4v16", layout.reset)}
+              {action("Reset layout", "M3 4h18v16H3zM3 15h18M8 4v11M16 4v11", layout.reset)}
               {task("Screenshot", async () => {
                 save(await lab.screenshot(), "pose.png");
               })}
@@ -341,6 +342,8 @@ const Viewer = ({ root, adapter, lab, reset, clock, trail, setTrail, info }: Pro
             </div>
             <Choices
               label="Actions"
+              query={query}
+              setQuery={setQuery}
               items={clips.map((a) => ({
                 ...a,
                 group: a.group ?? ("seek" in a ? "Animations" : "Scenarios"),
