@@ -702,7 +702,7 @@ export class Fx {
   private above(x: number, y: number, z: number) {
     let high = y;
 
-    while (high < y + 1.6 && this.clear(x, high + 1, z, 1.3) < 1) {
+    while (high < y + 3.2 && this.clear(x, high + 0.6, z, 1) < 1) {
       high += 0.4;
     }
 

@@ -195,20 +195,21 @@ const swag = () =>
   }).flat();
 
 const gateToy = (open: boolean) => {
-  const parts = open ? swag() : beam();
+  const low = open ? 1.35 : 0;
+  const parts = open ? swag().map((g) => g.translate(0, -low, 0)) : beam();
 
   for (const x of [-2.05, 2.05]) {
     parts.push(
-      part(drum(0.24, 0.32, 3.2, 9), P.wood, { at: [x, 1.6, 0], wobble: 0.06 }),
-      part(drum(0.22, 0.22, 0.05, 9), P.woodLight, { at: [x, 3.22, 0], turn: [0.1, 0, 0] }),
-      part(block(0.34, 0.08, 0.34, 0.03), P.clay, { at: [x, 2.42, 0.42] }),
-      part(ball(0.17, 12), "#fff0a0", { at: [x, 2.22, 0.42], scale: [1, 1.15, 1], wash: 0 }),
-      part(block(0.28, 0.06, 0.28, 0.03), P.clay, { at: [x, 2.02, 0.42] }),
-      part(block(0.07, 0.07, 0.5, 0.03), P.woodDark, { at: [x, 2.5, 0.24] }),
-      part(ring(0.3, 0.06), P.rope, { at: [x, 2.7, 0], turn: [Math.PI / 2, 0.1, 0] }),
-      part(ring(0.3, 0.06), P.rope, { at: [x, 2.58, 0], turn: [Math.PI / 2, -0.1, 0] }),
-      part(block(0.5, 0.7, 0.06, 0.03), x < 0 ? P.teal : P.clay, {
-        at: [x, 1.5, 0.3],
+      part(drum(0.24, 0.32, 3.2 - low, 9), P.wood, { at: [x, 1.6 - low / 2, 0], wobble: 0.06 }),
+      part(drum(0.22, 0.22, 0.05, 9), P.woodLight, { at: [x, 3.22 - low, 0], turn: [0.1, 0, 0] }),
+      part(block(0.34, 0.08, 0.34, 0.03), P.clay, { at: [x, 2.42 - low, 0.42] }),
+      part(ball(0.17, 12), "#fff0a0", { at: [x, 2.22 - low, 0.42], scale: [1, 1.15, 1], wash: 0 }),
+      part(block(0.28, 0.06, 0.28, 0.03), P.clay, { at: [x, 2.02 - low, 0.42] }),
+      part(block(0.07, 0.07, 0.5, 0.03), P.woodDark, { at: [x, 2.5 - low, 0.24] }),
+      part(ring(0.3, 0.06), P.rope, { at: [x, 2.7 - low, 0], turn: [Math.PI / 2, 0.1, 0] }),
+      part(ring(0.3, 0.06), P.rope, { at: [x, 2.58 - low, 0], turn: [Math.PI / 2, -0.1, 0] }),
+      part(block(0.5, open ? 0.4 : 0.7, 0.06, 0.03), x < 0 ? P.teal : P.clay, {
+        at: [x, open ? 0.44 : 1.5, 0.3],
         turn: [0.06, 0, 0],
         wobble: 0.03,
       }),
