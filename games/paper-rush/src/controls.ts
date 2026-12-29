@@ -1,0 +1,357 @@
+import { isCoarsePointer } from "@repo/embed";
+import type { ControlsManifest } from "@repo/embed";
+import { el } from "./kit.ts";
+import { chest, eye, visible } from "./motion.ts";
+import type { Input, Match } from "./sim.ts";
+
+export const CONTROLS: ControlsManifest = [
+  { action: "move", input: "WASD", method: "keys" },
+  { action: "jump", input: "Space", method: "keys" },
+  { action: "skill 1", input: "Shift", method: "keys" },
+  { action: "skill 2", input: "E", method: "keys" },
+  { action: "reload", input: "R", method: "keys" },
+  { action: "pause", input: "Esc", method: "keys" },
+  { action: "aim", input: "Arrows", method: "keys" },
+  { action: "aim", input: "Mouse", method: "mouse" },
+  { action: "fire", input: "LMB", method: "mouse" },
+  { action: "skill 2", input: "RMB", method: "mouse" },
+  { action: "move", input: "Left stick", method: "touch" },
+  { action: "aim", input: "Drag right", method: "touch" },
+  { action: "fire", input: "Hold target", method: "touch" },
+  { action: "jump", input: "Up arrow", method: "touch" },
+  { action: "skill 1", input: "Left skill", method: "touch" },
+  { action: "skill 2", input: "Right skill", method: "touch" },
+  { action: "reload", input: "Circle arrow", method: "touch" },
+  { action: "pause", input: "Pause", method: "touch" },
+];
+
+const keyAction = new Map([
+  ["Space", "jump"],
+  ["ShiftLeft", "shift"],
+  ["ShiftRight", "shift"],
+  ["KeyE", "ability"],
+  ["KeyR", "reload"],
+]);
+
+const directions = new Set([
+  "KeyW",
+  "KeyA",
+  "KeyS",
+  "KeyD",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+]);
+
+const boundPitch = (value: number) => Math.min(1.48, Math.max(-1.48, value));
+
+interface Finger {
+  id: number;
+  x: number;
+  y: number;
+}
+
+export class Controller {
+  readonly touch = isCoarsePointer();
+  sensitivity = 1;
+  private readonly game = el("game");
+  private readonly stick = el("stick");
+  private readonly knob = this.stick.querySelector("div");
+  private readonly pressed = new Set<string>();
+  private readonly taps = new Set<string>();
+  private active = false;
+  private locked = false;
+  private yaw = 0;
+  private pitch = 0;
+  private mouseHeld = false;
+  private shooting: number | null = null;
+  private aiming: Finger | null = null;
+  private moving: Finger | null = null;
+  private forward = 0;
+  private right = 0;
+
+  constructor(onLockLost: () => void) {
+    document.addEventListener("pointerlockchange", () => {
+      const wasLocked = this.locked;
+      this.locked = document.pointerLockElement === this.game;
+
+      if (this.locked && !this.active) {
+        document.exitPointerLock();
+      }
+
+      if (wasLocked && !this.locked && this.active) {
+        onLockLost();
+      }
+    });
+    window.addEventListener("keydown", (e) => {
+      if (!this.active || e.altKey || e.metaKey || e.ctrlKey) {
+        return;
+      }
+
+      const action = keyAction.get(e.code);
+
+      if (action === undefined && !directions.has(e.code)) {
+        return;
+      }
+
+      e.preventDefault();
+
+      if (action !== undefined && !e.repeat) {
+        this.taps.add(action);
+      }
+
+      this.pressed.add(e.code);
+    });
+    window.addEventListener("keyup", (e) => {
+      this.pressed.delete(e.code);
+    });
+    this.game.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+    });
+    this.game.addEventListener("mousedown", (e) => {
+      if (!this.active || Controller.button(e) !== undefined) {
+        return;
+      }
+
+      e.preventDefault();
+
+      if (e.button === 2) {
+        this.taps.add("ability");
+      }
+
+      if (e.button === 0) {
+        this.mouseHeld = true;
+        this.taps.add("fire");
+      }
+    });
+    window.addEventListener("mouseup", (e) => {
+      if (e.button === 0) {
+        this.mouseHeld = false;
+      }
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!this.active || !(this.locked || this.mouseHeld)) {
+        return;
+      }
+
+      this.look(e.movementX, e.movementY, 0.00265);
+    });
+    this.game.addEventListener("pointerdown", (e) => {
+      this.pointerDown(e);
+    });
+    window.addEventListener("pointermove", (e) => {
+      this.pointerMove(e);
+    });
+    window.addEventListener("pointerup", (e) => {
+      this.release(e.pointerId);
+    });
+    window.addEventListener("pointercancel", (e) => {
+      this.release(e.pointerId);
+    });
+  }
+
+  private static button(e: MouseEvent) {
+    return e.target instanceof Element ? e.target.closest("button")?.id : undefined;
+  }
+
+  private look(x: number, y: number, rate: number) {
+    this.yaw -= x * rate * this.sensitivity;
+    this.pitch = boundPitch(this.pitch - y * rate * this.sensitivity);
+  }
+
+  private pointerDown(e: PointerEvent) {
+    if (!this.active) {
+      return;
+    }
+
+    const button = Controller.button(e);
+
+    if (button === "pause") {
+      return;
+    }
+
+    if (button !== undefined && button !== "shoot") {
+      e.preventDefault();
+      this.taps.add(button);
+
+      return;
+    }
+
+    if (e.pointerType === "mouse" && button === undefined) {
+      return;
+    }
+
+    e.preventDefault();
+    const finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
+
+    if (button === "shoot") {
+      this.shooting = e.pointerId;
+      this.taps.add("fire");
+    }
+
+    if (button === undefined && finger.x < this.game.clientWidth * 0.46 && !this.moving) {
+      this.beginMove(finger);
+    } else {
+      this.aiming = finger;
+    }
+  }
+
+  private beginMove(finger: Finger) {
+    const rect = this.stick.getBoundingClientRect();
+    const x = rect.x + rect.width / 2;
+    const y = rect.y + rect.height / 2;
+
+    if (Math.hypot(finger.x - x, finger.y - y) < rect.width * 0.55) {
+      this.moving = { id: finger.id, x, y };
+      this.pushStick(finger.x - x, finger.y - y);
+    } else {
+      this.moving = finger;
+      this.stick.style.transform = `translate(${finger.x - x}px,${finger.y - y}px)`;
+    }
+  }
+
+  private pushStick(dx: number, dy: number) {
+    const radius = Math.max(1, this.stick.clientWidth * 0.36);
+    const norm = Math.max(radius, Math.hypot(dx, dy));
+    this.right = dx / norm;
+    this.forward = -dy / norm;
+
+    if (this.knob) {
+      this.knob.style.transform = `translate(${this.right * radius}px,${-this.forward * radius}px)`;
+    }
+  }
+
+  private pointerMove(e: PointerEvent) {
+    if (this.moving?.id === e.pointerId) {
+      this.pushStick(e.clientX - this.moving.x, e.clientY - this.moving.y);
+    }
+
+    if (this.aiming?.id === e.pointerId) {
+      const rate = 3.6 / Math.max(320, Math.min(this.game.clientWidth, this.game.clientHeight));
+      this.look(e.clientX - this.aiming.x, e.clientY - this.aiming.y, rate);
+      this.aiming.x = e.clientX;
+      this.aiming.y = e.clientY;
+    }
+  }
+
+  private release(id: number) {
+    if (this.shooting === id) {
+      this.shooting = null;
+    }
+
+    if (this.aiming?.id === id) {
+      this.aiming = null;
+    }
+
+    if (this.moving?.id === id) {
+      this.moving = null;
+      this.pushStick(0, 0);
+      this.stick.style.transform = "";
+    }
+  }
+
+  private clear() {
+    this.pressed.clear();
+    this.taps.clear();
+    this.mouseHeld = false;
+    this.shooting = null;
+    this.aiming = null;
+
+    if (this.moving) {
+      this.release(this.moving.id);
+    }
+  }
+
+  reset() {
+    this.clear();
+    this.yaw = 0;
+    this.pitch = 0;
+  }
+
+  activate() {
+    this.active = true;
+
+    if (!this.touch && document.pointerLockElement !== this.game) {
+      void this.lockPointer();
+    }
+  }
+
+  private async lockPointer() {
+    try {
+      await this.game.requestPointerLock?.();
+    } catch {
+      // WARNING: Embedded browsers may block pointer lock. Drag or use the arrow keys.
+    }
+  }
+
+  deactivate() {
+    this.active = false;
+    this.clear();
+    this.locked = false;
+
+    if (document.pointerLockElement === this.game) {
+      document.exitPointerLock();
+    }
+  }
+
+  private assist(match: Match, dt: number) {
+    const from = eye(match.player);
+    let error = 0.17;
+    let yaw = 0;
+    let pitch = 0;
+
+    for (const a of match.actors) {
+      if (a.team === match.player.team || a.hp <= 0) {
+        continue;
+      }
+
+      const point = chest(a);
+      const x = from.x - point.x;
+      const z = from.z - point.z;
+      const delta = Math.atan2(x, z) - this.yaw;
+      const horizontal = Math.atan2(Math.sin(delta), Math.cos(delta));
+      const vertical = Math.atan2(point.y - from.y, Math.hypot(x, z)) - this.pitch;
+      const angle = Math.hypot(horizontal, vertical);
+
+      if (angle < error && visible(from, point)) {
+        error = angle;
+        yaw = horizontal;
+        pitch = vertical;
+      }
+    }
+
+    const pull = 1 - Math.exp(-5 * dt);
+    this.yaw += yaw * pull;
+    this.pitch = boundPitch(this.pitch + pitch * pull);
+  }
+
+  private axis(positive: string, negative: string) {
+    return Number(this.pressed.has(positive)) - Number(this.pressed.has(negative));
+  }
+
+  read(match: Match, dt: number) {
+    this.look(this.axis("ArrowRight", "ArrowLeft"), this.axis("ArrowDown", "ArrowUp"), dt * 2.35);
+    const fire = this.mouseHeld || this.shooting !== null || this.taps.has("fire");
+
+    if (fire && this.touch && match.player.hp > 0) {
+      this.assist(match, dt);
+    }
+
+    const input: Input = {
+      ability: this.taps.has("ability"),
+      fire,
+      forward: this.forward + this.axis("KeyW", "KeyS"),
+      jump: this.taps.has("jump"),
+      pitch: this.pitch,
+      reload: this.taps.has("reload"),
+      right: this.right + this.axis("KeyD", "KeyA"),
+      shift: this.taps.has("shift"),
+      yaw: this.yaw,
+    };
+
+    this.taps.clear();
+
+    return input;
+  }
+}
