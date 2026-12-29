@@ -4,6 +4,7 @@ import { test } from "node:test";
 import * as T from "three";
 import { jumpHeight, jumpTime } from "./arena.ts";
 import { heroes } from "./heroes.ts";
+import { hitTime } from "./reaction.ts";
 import { loadRoster } from "./roster.ts";
 import { at, fresh } from "./sim.ts";
 
@@ -241,6 +242,67 @@ for (const [i, hero] of heroes.entries()) {
 
       assert.ok(change > 0.02, kind);
       assert.ok(hand(reference).distanceTo(hand(model)) < 0.0001);
+    }
+  });
+  test(`${hero.name} recoils along the push, braces and recovers while strafing`, () => {
+    const a = { ...state(), fx: 0.8, fz: -0.6, dx: 3, dz: 4 };
+    const reference = actor(i);
+    const light = actor(i);
+    const heavy = actor(i);
+    const opposite = actor(i);
+    const offset = (m: typeof light) => point(m.head).x - point(reference.head).x;
+
+    for (let frame = -120; frame < 60; frame += 1) {
+      if (frame === 0) {
+        light.play("hit", hitTime, undefined, { pushX: 7 });
+        heavy.play("hit", hitTime, undefined, { pushX: 32 });
+        opposite.play("hit", hitTime, undefined, { pushX: -32 });
+      }
+
+      for (const m of [reference, light, heavy, opposite]) {
+        m.draw(a, 1 / 120, frame / 120);
+      }
+
+      if (frame === 11) {
+        assert.ok(offset(light) > 0.08);
+        assert.ok(offset(heavy) > 1.25 * offset(light));
+        assert.ok(offset(opposite) < -0.14);
+      } else if (frame === 29) {
+        assert.ok(offset(heavy) < -0.015);
+        assert.ok(offset(opposite) > 0.015);
+      }
+    }
+
+    for (const m of [light, heavy, opposite]) {
+      assert.ok(point(m.head).distanceTo(point(reference.head)) < 0.0001);
+    }
+  });
+  test(`${hero.name} can release a bolt through an airborne hit`, () => {
+    const a = { ...state(), fx: 0.8, fz: -0.6, dx: 3, dz: 4 };
+    const reference = actor(i);
+    const model = actor(i);
+
+    for (let frame = -60; frame < 60; frame += 1) {
+      if (frame === -18) {
+        a.air = jumpTime;
+      } else if (frame === 0) {
+        reference.play("flare", 0.44);
+        model.play("flare", 0.44);
+        model.play("hit", hitTime, undefined, { pushZ: -32 });
+      }
+
+      a.air = Math.max(0, a.air - 1 / 120);
+      reference.draw(a, 1 / 120, frame / 120);
+      model.draw(a, 1 / 120, frame / 120);
+      assert.ok(
+        bonePosition(model, "LeftFoot").distanceTo(bonePosition(reference, "LeftFoot")) < 0.0001,
+      );
+
+      if (frame === 11) {
+        const hand = bonePosition(model, "RightHand");
+        assert.ok(hand.x * a.fx + hand.z * a.fz > 0.5);
+        assert.ok(point(reference.head).z - point(model.head).z > 0.08);
+      }
     }
   });
 }

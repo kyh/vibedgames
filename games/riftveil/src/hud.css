@@ -7,6 +7,32 @@
   font-size: clamp(13px, 1.2vw, 22px);
   --margin: max(2.25vw, 16px);
 }
+#wound {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse closest-side,
+      transparent 72%,
+      #ed351708 91%,
+      #fb3e191e 112%,
+      #ee22125e 153%
+    ),
+    linear-gradient(to bottom, #d52a1b55, transparent 10%, transparent 88%, #eb271c66);
+}
+#incoming {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: clamp(128px, 29vh, 228px);
+  filter: drop-shadow(0 1px 2px #381221bb);
+}
+@media (prefers-reduced-motion: reduce) {
+  #wound {
+    display: none;
+  }
+}
 #hud button {
   pointer-events: auto;
 }
@@ -123,13 +149,6 @@
   display: block;
   margin: auto;
   overflow: visible;
-}
-#sun.moon {
-  fill: #ffffdf;
-  stroke: #423c48;
-}
-#sun.moon path {
-  display: none;
 }
 #compass {
   position: relative;
@@ -314,7 +333,14 @@
   height: 1.03em;
   padding: 2px;
 }
+#lost {
+  position: absolute;
+  inset: 2px;
+  background: #ffe8a0;
+  transform-origin: left;
+}
 #bar i {
+  position: relative;
   display: block;
   height: 100%;
   background: linear-gradient(#ffad33, #f56512 26%, #f77e11);

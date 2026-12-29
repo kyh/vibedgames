@@ -6,6 +6,7 @@ import { jumpHeight, jumpTime } from "./arena.ts";
 import { releasePhase } from "./casting.ts";
 import { heroes } from "./heroes.ts";
 import { fighter } from "./regalia.ts";
+import { hitTime } from "./reaction.ts";
 import { at, fresh } from "./sim.ts";
 import type { Fighter } from "./sim.ts";
 import { openStudio } from "./view.ts";
@@ -18,7 +19,6 @@ const DASH_SPEED = 27;
 const DASH_TIME = 0.17;
 const BOLT_TIME = 0.44;
 const SPELL_TIME = 0.82;
-const HIT_TIME = 0.24;
 
 type Model = ReturnType<typeof fighter>;
 
@@ -49,7 +49,7 @@ const track = ({ root }: Model) => {
 };
 
 interface Actor {
-  play: (action: string, time: number) => void;
+  play: Model["play"];
   body: Fighter;
 }
 
@@ -98,13 +98,10 @@ const cast = (id: string, label: string, seconds: number, velocity?: readonly [n
     begin: ({ play }) => {
       play(id, seconds);
     },
-    events:
-      id === "hit"
-        ? []
-        : [
-            { time: seconds * releasePhase, label: "Release pose" },
-            { time: seconds, label: "Cast ends" },
-          ],
+    events: [
+      { time: seconds * releasePhase, label: "Release pose" },
+      { time: seconds, label: "Cast ends" },
+    ],
   };
 
   if (velocity) {
@@ -186,7 +183,20 @@ const movesOf = (hero: number, cycle: Model["cycle"]) => {
     cast("flare", spell, BOLT_TIME, [0, FULL_SPEED]),
     cast("nova", "Signature cast", SPELL_TIME),
     cast("storm", "Ground cast", SPELL_TIME),
-    cast("hit", "Hit", HIT_TIME),
+    {
+      id: "hit",
+      label: "Hit",
+      group: "Reactions",
+      duration: hitTime + 0.35,
+      begin: ({ play }) => {
+        play("hit", hitTime, undefined, { pushX: 21, pushZ: -18 });
+      },
+      events: [
+        { time: hitTime * 0.26, label: "Recoil" },
+        { time: hitTime * 0.64, label: "Brace" },
+        { time: hitTime, label: "Recovered" },
+      ],
+    },
   ];
 
   if (heroes[hero]?.spells[1].kind === "blink") {
@@ -274,12 +284,7 @@ const recorder = (hero: number, move: Move, timestep: number) => {
   }
 
   secondLift = time + (move.secondLift ?? Infinity);
-  move.begin?.({
-    body,
-    play: (action, seconds) => {
-      model.play(action, seconds);
-    },
-  });
+  move.begin?.({ body, play: model.play.bind(model) });
 
   return {
     nodes: track(model).nodes,

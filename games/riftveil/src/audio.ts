@@ -73,7 +73,7 @@ const levels = new Map([
   ["return", 1],
 ]);
 
-export const sound = (name: string, volume: number) => {
+export const sound = (name: string, volume: number, force = 0) => {
   const clip = clips.get(aliases.get(name) ?? name);
 
   if (!mixer || !clip || !mixer.output.gain.value) {
@@ -84,7 +84,8 @@ export const sound = (name: string, volume: number) => {
   const src = ctx.createBufferSource();
   const gain = ctx.createGain();
   src.buffer = clip;
-  src.playbackRate.value = (name === "doubleJump" ? 1.32 : 0.95) + Math.random() * 0.1;
+  const pitch = name === "doubleJump" ? 1.32 : 0.95;
+  src.playbackRate.value = pitch + Math.random() * 0.1 - Math.min(0.22, force * 0.006);
   gain.gain.value = volume * (levels.get(name) ?? 0.64);
   src.connect(gain).connect(master);
   src.start();

@@ -4,12 +4,22 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
     <link rel="icon" href="data:," />
-    <title>Riftveil • Windfall Vale</title>
+    <title>Riftveil • Sky Citadel</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <canvas id="world"></canvas>
     <div id="hud" hidden>
+      <div id="wound" aria-hidden="true" hidden></div>
+      <svg id="incoming" aria-hidden="true" viewBox="-100 -100 200 200" hidden>
+        <path
+          fill="#ff4921"
+          stroke="#401617"
+          stroke-width="1.7"
+          d="M-40 -52 Q-22 -69 -10 -68 L0 -78 L9 -69 Q25 -66 40 -52 Q22 -61 0 -61 Q-18 -63 -40 -52Z"
+        />
+        <path fill="#ffe7ac" d="M-22 -61 L0 -70 21 -61 0 -65Z M-5 -57 L0 -52 5 -57Z" />
+      </svg>
       <header>
         <button
           id="intel"
@@ -44,7 +54,7 @@
         ><span id="range"></span>
       </div>
       <div id="location" hidden>
-        <div>Windfall Vale</div>
+        <div>Sky Citadel</div>
         <span></span>
       </div>
       <div id="escape" hidden></div>
@@ -53,7 +63,10 @@
       <section id="vitals">
         <div id="orb" title="Emergency escape"><div></div></div>
         <div id="identity"><span id="name"></span><small id="reserve"></small></div>
-        <div id="bar"><i></i><span id="mine"></span></div>
+        <div id="bar">
+          <div id="lost"></div>
+          <i></i><span id="mine"></span>
+        </div>
         <div id="spells"></div>
       </section>
       <div id="style" hidden>

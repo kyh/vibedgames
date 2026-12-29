@@ -30,7 +30,6 @@ export const drawClock = (game: Game, yaw: number) => {
   timer.textContent = left === 60 ? "1:00" : `0:${String(left).padStart(2, "0")}`;
   const fraction = 1 - seconds / 60;
   sun.setAttribute("transform", `translate(${fraction * 260} ${28 * (1 - 2 * fraction) ** 2})`);
-  sun.classList.toggle("moon", game.round % 2 === 0);
 
   for (const [i, mark] of marks.entries()) {
     const angle = (i * Math.PI) / 4 - yaw;
@@ -57,6 +56,39 @@ export const toggleStandings = () => {
   showStandings(roster.hidden === true);
 };
 
+const wound = element("#wound");
+const incoming = element("#incoming");
+const lost = element("#lost");
+let impact: Game["events"][number] | undefined;
+let trailHealth = 100;
+
+const damageFeedback = (s: Game, health: number, yaw: number) => {
+  const event = impact;
+  const age = event && s.phase === "fight" ? Math.max(0, s.t - event.t) : 1;
+
+  if (event && age < 0.65 && health > 0) {
+    const { pushX = 0, pushZ = 0 } = event;
+    const force = Math.hypot(pushX, pushZ);
+    incoming.toggleAttribute("hidden", force < 0.01);
+    const bearing = Math.atan2(-pushX, pushZ) + (event.pull === true ? Math.PI : 0);
+    incoming.style.rotate = `${bearing - yaw}rad`;
+    incoming.style.opacity = String(Math.min(1, (0.65 - age) * 3));
+    wound.hidden = age >= 0.35;
+    wound.style.opacity = String(Math.max(0, 1 - age / 0.35) ** 2 * Math.min(1, 0.55 + force / 45));
+  } else {
+    incoming.toggleAttribute("hidden", true);
+    wound.hidden = true;
+  }
+
+  const lag = Math.max(0, Math.min(1, (0.56 - age) / 0.32));
+
+  if (lag === 0 || health >= trailHealth) {
+    trailHealth = health;
+  }
+
+  lost.style.transform = `scaleX(${(health + (trailHealth - health) * lag) / 100})`;
+};
+
 const grade = element("#style b");
 const badge = element("#style");
 const label = element("#style strong");
@@ -65,7 +97,9 @@ let chain = 0;
 let last = -4;
 let seen = 0;
 
-export const resetStreak = () => {
+export const resetCombat = () => {
+  impact = undefined;
+  trailHealth = 100;
   chain = 0;
   last = -4;
   seen = 0;
@@ -74,7 +108,7 @@ export const resetStreak = () => {
 const grades = ["D", "C", "B", "A", "S"];
 const titles = ["", "Sharp", "On fire", "Brilliant", "Unstoppable"];
 
-export const drawStreak = (s: Game, seat: number) => {
+export const drawCombat = (s: Game, seat: number, yaw: number) => {
   badge.hidden = at(s.p, seat).h <= 0;
 
   if (s.phase !== "fight") {
@@ -82,7 +116,13 @@ export const drawStreak = (s: Game, seat: number) => {
   }
 
   for (const event of s.events) {
-    if (event.id > seen && event.owner === seat && event.i !== seat && event.k === "hit") {
+    if (event.id <= seen || event.k !== "hit") {
+      continue;
+    }
+
+    if (event.i === seat) {
+      impact = event;
+    } else if (event.owner === seat) {
       chain = event.t - last < 4 ? chain + 1 : 1;
       last = event.t;
     }
@@ -94,6 +134,7 @@ export const drawStreak = (s: Game, seat: number) => {
     chain = 0;
   }
 
+  damageFeedback(s, at(s.p, seat).h, yaw);
   const tier = [0, 1, 3, 6, 10].findLastIndex((threshold) => chain >= threshold);
   const letter = at(grades, tier);
 

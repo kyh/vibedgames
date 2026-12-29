@@ -134,6 +134,33 @@ test("Nova hits all nearby foes, no friendly immunity, escape protects only its 
   );
 });
 
+test("guests receive the direction and power of each unblocked impact", () => {
+  const s = fresh();
+  s.phase = "fight";
+  s.time = 60;
+
+  for (const [i, x] of [0, 3, -3, 0].entries()) {
+    const p = at(s.p, i);
+    p.x = x;
+    p.z = i === 3 ? 2 : 0;
+  }
+
+  at(s.p, 2).h = 50;
+  step(s, [nova, {}, {}, dash]);
+  const payload = { ack: [], serial: 1, seats: [], t: 0, s: snapshot(s) };
+  const packet = worldPacket.parse(payload);
+  const hits = packet.s.events.filter((e) => e.k === "hit");
+  assert.deepEqual(
+    hits.map((e) => [e.i, e.owner, e.damage, e.pushZ]),
+    [
+      [1, 0, 14, 0],
+      [2, 0, 14, 0],
+    ],
+  );
+  assert.equal(at(hits, 0).pushX, 24);
+  assert.ok(Math.abs((at(hits, 1).pushX ?? 0) + 38.4) < 1e-6);
+});
+
 test("all eight contenders can win a complete match", () => {
   for (let i = 0; i < 8; i += 1) {
     const s = fresh();
@@ -384,6 +411,10 @@ test("Ward blocks a simultaneous attack from either seat and wears off", () => {
     step(s, i === 0 ? [ultimate, nova] : [nova, ultimate]);
     assert.equal(a.h, 100);
     assert.equal(a.vz, 0);
+    assert.equal(
+      s.events.some((e) => e.k === "hit" && e.i === i),
+      false,
+    );
 
     for (let j = 0; j < 49; j += 1) {
       step(s, []);
@@ -426,6 +457,9 @@ test("Meteor warns before heavy impact and Vortex pulls to the marked point", ()
   }
 
   assert.ok(at(ice.p, 1).vx > 0);
+  const caught = ice.events.find((e) => e.k === "hit" && e.i === 1);
+  assert.equal(caught?.pull, true);
+  assert.ok((caught.pushX ?? 0) > 0);
 });
 
 test("all six fighters can fire with every loadout and share it over the relay", () => {

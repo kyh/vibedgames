@@ -26,15 +26,17 @@ Pick your fighter and equip two of their three signature spells before practice 
 | Ren     | Gale     | Rush     | Vortex, Nova, Recoil                                             |
 | Nyx     | Eclipse  | Blink    | Storm, Ward, Frost                                               |
 
-## Windfall Vale
+## Sky Citadel
 
-The arena alternates between sunlight and moonlight each round. Chain hits within four seconds to raise the letter grade shown at the lower right. Win the round by surviving. Grades are for style and do not affect damage or scoring.
+The arena floats above lava. Its reflective stone floor shrinks during the fight. Chain hits within four seconds to raise the letter grade shown at the lower right. Win the round by surviving. Grades are for style and do not affect damage or scoring.
+
+A hit knocks the fighter back and scatters sparks. Harder hits add shock arcs and a deeper impact sound. Red numbers beside your fighter show health lost. Gold numbers show damage you dealt. A red marker around the crosshair indicates the direction you were struck from. The system reduced motion preference turns off the camera kick and red screen edges.
 
 Choose an upgrade for your primary spell, Q or E with a click, tap or the 1, 2 and 3 keys. The cards show the next rank and its benefit. Attack spells gain damage, Mend heals more, Ward lasts longer and Recoil recharges faster. You can upgrade the same spell multiple times. A +1 on an icon indicates one upgrade. Everyone has up to 12 seconds to choose before the primary spell upgrades automatically. A rematch resets all ranks.
 
 ## Animation viewer
 
-Open `/?viewer=1` for every fighter's movement, dodges and casts in the [Animation Lab](../../packages/animation-lab/README.md). The viewer records the game's 52-joint poses at 120 steps a second for scrubbing, measurements and comparisons. The sweep checks estimated toe contacts, knee and wrist limits, joint speeds and loop continuity. The portable HTML leaves the viewer out.
+Open `/?viewer=1` for every fighter's movement, dodges, casts and hit reactions in the [Animation Lab](../../packages/animation-lab/README.md). The viewer records the game's 52-joint poses at 120 steps a second for scrubbing, measurements and comparisons. The sweep checks estimated toe contacts, knee and wrist limits, joint speeds and loop continuity. The portable HTML leaves the viewer out.
 
 ## Controls
 

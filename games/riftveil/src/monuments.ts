@@ -6,7 +6,7 @@ import type { Fighter } from "./sim.ts";
 const { sin, cos, PI } = Math;
 const gold = 0xd9_98_50;
 const light = 0xff_e2_a2;
-const iron = 0x4a_44_42;
+const iron = 0x22_21_38;
 const ice = 0x7c_ea_ff;
 
 const monument = (crystal: boolean) => {
@@ -25,6 +25,13 @@ const monument = (crystal: boolean) => {
     geo.rotateZ(tilt);
     geo.rotateY(turn);
     geo.translate(x, y, z);
+    const uv = geo.getAttribute("uv");
+
+    for (let i = 0; i < uv.count; i += 1) {
+      const p = geo.getAttribute("position");
+      uv.setXY(i, 0.5 + 0.22 * (p.getX(i) + p.getZ(i)), 0.12 + 0.19 * p.getY(i));
+    }
+
     geo.computeVertexNormals();
     const normal = geo.getAttribute("normal");
     const pos = geo.getAttribute("position");
@@ -58,7 +65,7 @@ const monument = (crystal: boolean) => {
   band(1.12, 1.04, 0.071, 0.032, iron);
   band(1.06, 1.03, 0, 0.12, iron);
   band(1.03, 1, 0.12, 0.045, gold);
-  band(1, 0.92, 0.165, 0.18, 0x79_60_58);
+  band(1, 0.92, 0.165, 0.18, 0x40_37_4c);
   band(0.94, 0.94, 0.345, 0.05, light);
 
   if (crystal) {
@@ -90,16 +97,16 @@ const monument = (crystal: boolean) => {
       part(new T.OctahedronGeometry(0.13).scale(0.8, 4, 1), light, x * 1.5, 1.1, z * 1.5, tilt, a);
     }
   } else {
-    band(0.96, 0.81, 0.395, 0.37, 0x8a_7f_77);
+    band(0.96, 0.81, 0.395, 0.37, 0x35_34_4d);
     band(0.82, 0.82, 0.765, 0.085, gold);
-    band(0.82, 0.78, 0.85, 1.92, 0x41_6d_85);
+    band(0.82, 0.78, 0.85, 1.92, 0x22_28_42);
     band(0.827, 0.836, 0.87, 0.024, light);
     band(0.82, 0.84, 2.67, 0.046, gold);
     band(0.84, 0.84, 2.77, 0.06, ice);
-    band(0.85, 1, 2.83, 0.22, 0x79_74_6a);
+    band(0.85, 1, 2.83, 0.22, 0x42_48_68);
     band(1, 1, 3.05, 0.085, gold);
     band(0.98, 0.76, 3.135, 0.15, iron);
-    band(0.76, 0.35, 3.285, 0.19, 0x7f_74_65);
+    band(0.76, 0.35, 3.285, 0.19, 0x4d_45_61);
 
     for (let j = 0; j < 8; j += 1) {
       const a = (j * PI) / 4;
@@ -140,11 +147,13 @@ const monument = (crystal: boolean) => {
   return mergeGeometries(parts);
 };
 
-export const monuments = (scene: T.Scene, gradient: T.Texture) => {
+export const monuments = (scene: T.Scene, pattern: T.Texture, gradient: T.Texture) => {
+  const map = pattern;
+
   const shadow = new T.MeshBasicMaterial({
     color: 0,
     transparent: true,
-    opacity: 0.64,
+    opacity: 0.95,
     map: gradient,
     depthWrite: false,
   });
@@ -161,22 +170,30 @@ export const monuments = (scene: T.Scene, gradient: T.Texture) => {
 
     const mat = new T.MeshStandardMaterial({
       vertexColors: true,
-      metalness: 0.02,
-      roughness: 0.85,
-      emissive: c.crystal ? 0x49_19_03 : 0x0c_0c_12,
+      map,
+      bumpMap: pattern,
+      bumpScale: 0.052,
+      metalness: c.crystal ? 0.08 : 0.3,
+      roughness: c.crystal ? 0.19 : 0.42,
+      emissive: c.crystal ? 0x41_12_04 : 0x05_09_1b,
     });
 
     mat.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <opaque_fragment>",
+        "#include <emissivemap_fragment>",
         `
-        float facing=abs(dot(normal,normalize(vViewPosition)));
-        float etched=1.-smoothstep(.035,.13,facing);
-        float gem=smoothstep(.36,.62,vColor.b);
-        float amber=smoothstep(.46,.9,vColor.r)*smoothstep(.09,.34,vColor.g);
-        outgoingLight += vColor.rgb * (.24 + .63*gem + .29*amber);
-        outgoingLight = mix(outgoingLight,vec3(.028,.014,.023),etched*.65);
-        #include <opaque_fragment>`,
+        #include <emissivemap_fragment>
+        vec3 ore = texture2D(map,vMapUv).rgb;
+        float grain = clamp(pow(max(0.001,ore.g)*18.0,0.76),0.28,2.15);
+        vec3 inlay = vColor.rgb * diffuse;
+        float etch = smoothstep(0.015,0.14,ore.r-ore.g);
+        vec3 patina = mix(inlay * grain,vec3(0.94,0.55,0.18),etch*0.52);
+        diffuseColor.rgb=patina;
+        inlay=mix(patina,inlay,0.2);
+        float crystal = smoothstep(0.35,0.9,inlay.b);
+        float bevel = pow(1.0-max(0.0,dot(normal,normalize(vViewPosition))),3.0);
+        totalEmissiveRadiance += inlay * (0.23 + 0.38 * crystal + 0.3 * bevel);
+      `,
       );
     };
 

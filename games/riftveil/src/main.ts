@@ -22,11 +22,11 @@ import { fresh, step, ai, upgradesFor, at } from "./sim.ts";
 
 import {
   drawClock,
-  drawStreak,
+  drawCombat,
   showStandings,
   toggleStandings,
   refreshTips,
-  resetStreak,
+  resetCombat,
   touch as touchLayout,
 } from "./hud.ts";
 
@@ -258,7 +258,7 @@ const home = () => {
 const help = () => {
   panelText(
     "How to play",
-    `<p>Be the last one standing in Windfall Vale. Win three rounds to take the match. Low health makes you easier to launch into the fire. Pillars stop bolts and crystals break in three hits.</p><p><strong>WASD</strong> to move. Aim with your mouse or arrows. Look up to aim farther. Right click for precision, click to capture the mouse, Esc to release.</p><p><strong>Click / F</strong> · Hold to fire<br><strong>Space</strong> · Jump over attacks. Press again in the air for a second jump.<br><strong>Shift</strong> · Dodge, or Blink through cover as Iria or Nyx. Tap within half a second of a hit to escape even while recharging, once every 7s.<br><strong>Q / E</strong> · Cast your chosen spells<br><strong>Tab</strong> · Toggle standings and map</p><p>On touch, drag left to move, right to aim and tap icons to cast. Chain hits within four seconds to raise your grade. Pick a spell to improve after each round.</p>${button(
+    `<p>Be the last one standing in Sky Citadel. Win three rounds to take the match. Low health makes you easier to launch into the fire. Pillars stop bolts and crystals break in three hits.</p><p><strong>WASD</strong> to move. Aim with your mouse or arrows. Look up to aim farther. Right click for precision, click to capture the mouse, Esc to release.</p><p><strong>Click / F</strong> · Hold to fire<br><strong>Space</strong> · Jump over attacks. Press again in the air for a second jump.<br><strong>Shift</strong> · Dodge, or Blink through cover as Iria or Nyx. Tap within half a second of a hit to escape even while recharging, once every 7s.<br><strong>Q / E</strong> · Cast your chosen spells<br><strong>Tab</strong> · Toggle standings and map</p><p>On touch, drag left to move, right to aim and tap icons to cast. Chain hits within four seconds to raise your grade. Pick a spell to improve after each round.</p>${button(
       "close",
       "Back",
     )}`,
@@ -280,7 +280,7 @@ const begin = () => {
   burnTime = -1;
   equip(at(state.p, me).kit);
   showStandings(false);
-  resetStreak();
+  resetCombat();
   view.reset();
   windVolume(0.1, 0.5);
   notifyGameStarted();
@@ -946,7 +946,7 @@ const changed = () =>
 const updatePanel = (s: Game) => {
   if (s.phase === "ready") {
     resetSight(at(s.p, me));
-    resetStreak();
+    resetCombat();
     showStandings(false);
   }
 
@@ -1075,7 +1075,7 @@ const ui = () => {
   $("#wins").textContent = `${"◆".repeat(n)}${"◇".repeat(3 - n)}`;
   $("#round").textContent = `Round ${s.round}`;
   drawClock(s, sight.yaw);
-  drawStreak(s, me);
+  drawCombat(s, me, sight.yaw);
   refreshTips(s, a);
   $("#danger").textContent = danger(a.h, a.target, out);
 

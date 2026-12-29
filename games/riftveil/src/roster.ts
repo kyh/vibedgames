@@ -9,6 +9,8 @@ import { heroes } from "./heroes.ts";
 import { brushStrokes } from "./brush.ts";
 import { castLayer, castMotion } from "./casting.ts";
 import { createHandPose } from "./hands.ts";
+import { hitReaction } from "./reaction.ts";
+import type { Impulse } from "./reaction.ts";
 
 const paceOf = (speed: number) => Math.min(1, speed / 5.6);
 
@@ -199,50 +201,8 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
         pair.map((animation) => mixer.clipAction(animation).setEffectiveWeight(0).play()),
       );
 
-      const layer = () => {
-        let action: T.AnimationAction | undefined;
-        let elapsed = 0;
-        let duration = 0;
-
-        return {
-          start(animation: T.AnimationClip, seconds: number) {
-            action?.stop();
-            elapsed = 0;
-            duration = seconds;
-            action = mixer.clipAction(animation).reset().play();
-            action.paused = true;
-          },
-          update(dt: number, weight: number) {
-            if (!action) {
-              return 0;
-            }
-
-            elapsed += dt;
-
-            if (elapsed >= duration) {
-              action.stop();
-              action = undefined;
-
-              return 0;
-            }
-
-            const t = elapsed / duration;
-
-            const amount =
-              weight *
-              T.MathUtils.smoothstep(t, 0, 0.16) *
-              (1 - T.MathUtils.smoothstep(t, 0.72, 1));
-
-            action.time = t * action.getClip().duration;
-            action.setEffectiveWeight(amount);
-
-            return amount;
-          },
-        };
-      };
-
       const spell = castLayer(mixer, spine, hips, rightArm);
-      const hit = layer();
+      const hit = hitReaction(model, impact);
       let speed = 0;
       let back = 0;
 
@@ -255,12 +215,11 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
           speed = T.MathUtils.damp(speed, pace, 16, dt);
           back = T.MathUtils.damp(back, Number(a.dx * a.fx + a.dz * a.fz < -0.1), 15, dt);
           const air = T.MathUtils.smoothstep(root.position.y, 0, 0.8);
-          const recoil = hit.update(dt, 0.65);
           const moving = T.MathUtils.smoothstep(speed, 0, 0.26);
           const walking = moving * (1 - back) * (1 - T.MathUtils.smoothstep(speed, 0.28, 0.65));
 
           const planted = (1 - Math.max(moving, T.MathUtils.smoothstep(pace, 0, 0.22))) * (1 - air);
-          const cast = spell.update(dt, 1 - recoil, planted);
+          const cast = spell.update(dt, 1, planted);
 
           const weights = [
             (1 - moving) * (1 - air),
@@ -273,7 +232,7 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
           for (const [i, pair] of base.entries()) {
             for (const [part, action] of pair.entries()) {
               action.setEffectiveWeight(
-                (weights[i] ?? 0) * (part === 0 ? 1 - cast * planted : 1 - cast - recoil),
+                (weights[i] ?? 0) * (part === 0 ? 1 - cast * planted : 1 - cast),
               );
 
               if (i === 3) {
@@ -306,6 +265,7 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
 
           spell.align(cast, turn, moving);
 
+          const recoil = hit.pose(dt, a.fx, a.fz, cast);
           poseHands({ air, cast, recoil, speed, phase: spell.phase, dt });
           const blend = 1 - (1 - moving) * (1 - air) * Math.exp(-55 * dt);
 
@@ -323,7 +283,7 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
           started = true;
         },
         head,
-        play(k: string, seconds: number, tint = color) {
+        play(k: string, seconds: number, tint = color, impulse?: Impulse) {
           const animation = casts.get(k);
 
           if (animation) {
@@ -332,7 +292,7 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
           }
 
           if (k === "hit") {
-            hit.start(impact, seconds);
+            hit.start(seconds, impulse);
           }
         },
         root,

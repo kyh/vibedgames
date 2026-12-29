@@ -38,6 +38,9 @@ interface Shot extends Projectile {
 }
 
 interface CombatEvent extends Point {
+  pull?: boolean;
+  pushX?: number;
+  pushZ?: number;
   damage?: number;
   owner?: number;
   radius?: number;
@@ -231,7 +234,7 @@ const event = (
   p: Point,
   i: number,
   radius?: number,
-  hitInfo?: { damage: number; owner: number },
+  hitInfo?: { damage: number; owner: number; pushX: number; pushZ: number; pull?: boolean },
 ) => {
   s.id += 1;
   s.events.push({ id: s.id, k, radius, x: p.x, z: p.z, i, t: s.t, ...hitInfo });
@@ -241,7 +244,16 @@ const event = (
   }
 };
 
-const hit = (s: Game, i: number, x: number, z: number, d: number, force: number, owner: number) => {
+const hit = (
+  s: Game,
+  i: number,
+  x: number,
+  z: number,
+  d: number,
+  force: number,
+  owner: number,
+  pull?: boolean,
+) => {
   const a = at(s.p, i);
 
   if (a.h <= 0 || a.dash > 0 || a.ward > 0) {
@@ -254,10 +266,12 @@ const hit = (s: Game, i: number, x: number, z: number, d: number, force: number,
   const damage = Math.min(a.h, d);
 
   a.recovery = 0.5;
-  a.vx += (x / l) * power;
-  a.vz += (z / l) * power;
+  const pushX = (x / l) * power;
+  const pushZ = (z / l) * power;
+  a.vx += pushX;
+  a.vz += pushZ;
   a.h -= damage;
-  event(s, "hit", a, i, undefined, { damage, owner });
+  event(s, "hit", a, i, undefined, { damage, owner, pushX, pushZ, pull });
 };
 
 const closest = (s: Game, i: number) => {
@@ -884,7 +898,7 @@ const detonate = (s: Game, q: Mark, alive: boolean[]) => {
     }
 
     if (q.pull) {
-      hit(s, j, q.x - a.x, q.z - a.z, 12 + (q.bonus ?? 0), 23, q.i);
+      hit(s, j, q.x - a.x, q.z - a.z, 12 + (q.bonus ?? 0), 23, q.i, true);
     } else {
       hit(
         s,

@@ -2,7 +2,7 @@
 
 ## Automated combat
 
-The suite includes 49 simulation tests and 29 motion and roster tests. They cover the 36 ordered fighter kits and their different cooldowns and effects. The simulation tests cover manual aim, grazing hits, projectile impact order, misses, stationary dash, ground targeting and spectator handoff. They cover simultaneous dash priority, reflection, knockback and recovery, round and match progression, draw replay, eight independent seats, multi-target Nova, all possible winners, bot leading and upgrade persistence. A reviewer also ran a 17-round progression and verified bystander interception.
+The suite includes 50 simulation tests and 41 motion and roster tests. They cover the 36 ordered fighter kits and their different cooldowns and effects. The simulation tests cover manual aim, grazing hits, projectile impact order, misses, stationary dash, ground targeting and spectator handoff. They cover simultaneous dash priority, reflection, knockback and recovery, round and match progression, draw replay, eight independent seats, multi-target Nova, all possible winners, bot leading and upgrade persistence. A reviewer also ran a 17-round progression and verified bystander interception.
 
 ## Fighter motion
 
@@ -11,6 +11,14 @@ Animation Lab covers 100 actions across the roster, including double jumps and t
 The knee speed test samples forward, diagonal, lateral and backward movement plus jumps at 120 Hz. It keeps both knees below 1,440 degrees per second. Each fighter tests both wrists and all 30 finger joints during running, casting and recovery. In a sampled running stride, the tests measure edges near the knees against the bind mesh, check for stray triangles and flag excessive stretching. The roster must stay below 4 MiB with no more than 30,000 triangles per fighter.
 
 A separate check sampled 70 frames per fighter during running, lateral movement and jumping. It measured edges longer than one centimeter within 13 centimeters of knee height. The maximum sampled stretch on Varr fell from 2.40× to 1.61× the original edge length. Sola and Ren both finished below 1.81×. Their loose trousers can still stretch near the upper inseam during wide strides. The 483,084-byte shared animation GLB matched the earlier pack byte for byte.
+
+## Impact feedback
+
+Tests verify that Nova produces separate knockback directions for each target, that guest snapshots preserve the force and that protected fighters take no hit. The six rigs are checked for opposite flinches, force scaling, recovery and the ability to release a bolt while airborne and under attack.
+
+A controlled Chromium fight showed Varr taking a light hit from the right and a heavier hit from the left. The directional marker changed sides, red damage values matched the health bar, and the marker cleared after recovery. A hit dealt to an opponent showed a gold number without triggering the incoming damage marker.
+
+With reduced motion on in phone emulation, two simultaneous 9-point hits displayed a single −18 beside Varr at 390 × 844. At 844 × 390, Vortex pulled him toward the marked point. Both tests showed the direction marker without a red screen flash.
 
 ## Cover and mobility
 
