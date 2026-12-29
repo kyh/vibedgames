@@ -1,0 +1,535 @@
+import {
+  BUILD_REACH,
+  GRID,
+  LEAP_TIME,
+  PIECES,
+  SHEEP_LEAP_CD,
+  WOLF_LEAP_CD,
+} from "../shared/constants.ts";
+import type { PieceKind, Ware } from "../shared/constants.ts";
+import { MID, TILE, at, inPen, inside } from "./map.ts";
+import { eyesOf, sees } from "./sight.ts";
+import { World, isPup } from "./world.ts";
+import type { Unit } from "./world.ts";
+
+interface Mind {
+  thinkAt: number;
+  leapAt: number;
+  path: { x: number; y: number }[];
+  goal: { x: number; y: number } | null;
+  home: { x: number; y: number };
+  prey: { x: number; y: number; at: number } | null;
+  build: { kind: PieceKind; x: number; y: number }[];
+  hop: { x0: number; y0: number; x1: number; y1: number; at: number } | null;
+  brave: boolean;
+}
+
+const STEPS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
+
+const SAVINGS: Ware[] = ["fangs", "paws", "frenzy", "fangs", "pup", "boulder", "gallop"];
+
+/** Cheapest walk between two points for a body; wolves may plan through fort pieces at a price. */
+export const findPath = (world: World, unit: Unit, tx: number, ty: number, through: number) => {
+  const big = unit.team === "wolf" && !unit.puff;
+  const cost = new Float32Array(GRID * GRID).fill(Infinity);
+  const from = new Int32Array(GRID * GRID).fill(-1);
+  const buckets: number[][] = [];
+
+  const priceAt = (x: number, y: number) => {
+    let price = 1;
+
+    for (let oy = big ? -1 : 0; oy <= 0; oy += 1) {
+      for (let ox = big ? -1 : 0; ox <= 0; ox += 1) {
+        const cx = x + ox;
+        const cy = y + oy;
+
+        if (!inside(cx, cy) || world.field.tiles[at(cx, cy)] !== TILE.grass) {
+          return Infinity;
+        }
+
+        const piece = world.pieces.get(world.tiles[at(cx, cy)] ?? 0);
+
+        if (piece && !(piece.kind === "hollow" && !big)) {
+          price = Math.max(price, through + piece.hp / 12);
+        }
+      }
+    }
+
+    return price;
+  };
+
+  const snap = (v: number) => Math.min(GRID - 1, Math.max(0, big ? Math.round(v) : Math.floor(v)));
+  const start = at(snap(unit.x), snap(unit.y));
+  const goal = at(snap(tx), snap(ty));
+  cost[start] = 0;
+  buckets[0] = [start];
+  let best = start;
+  let near = Infinity;
+
+  for (let c = 0; c < buckets.length && c < 900; c += 1) {
+    for (const cell of buckets[c] ?? []) {
+      if (Math.floor(cost[cell] ?? 0) !== c) {
+        continue;
+      }
+
+      const x = cell % GRID;
+      const y = Math.floor(cell / GRID);
+      const d = Math.hypot(x - (goal % GRID), y - Math.floor(goal / GRID));
+
+      if (d < near) {
+        near = d;
+        best = cell;
+      }
+
+      for (const [dx, dy] of STEPS) {
+        if (!inside(x + dx, y + dy)) {
+          continue;
+        }
+
+        const next = at(x + dx, y + dy);
+        const total = Math.floor(c + priceAt(x + dx, y + dy));
+
+        if (total < (cost[next] ?? 0)) {
+          cost[next] = total;
+          from[next] = cell;
+          (buckets[total] ??= []).push(next);
+        }
+      }
+    }
+
+    if (best === goal) {
+      break;
+    }
+  }
+
+  const path: { x: number; y: number }[] = [];
+  const half = big ? 0 : 0.5;
+
+  for (let cell = best; cell !== start && cell >= 0; cell = from[cell] ?? -1) {
+    path.push({ x: (cell % GRID) + half, y: Math.floor(cell / GRID) + half });
+  }
+
+  return path.toReversed();
+};
+
+const nearest = (unit: Unit, list: Unit[]) => {
+  let best: Unit | null = null;
+  let least = Infinity;
+
+  for (const other of list) {
+    const d = Math.hypot(other.x - unit.x, other.y - unit.y);
+
+    if (d < least) {
+      best = other;
+      least = d;
+    }
+  }
+
+  return best ? { d: least, unit: best } : null;
+};
+
+/** Drives every seat nobody holds. */
+export class Bots {
+  private readonly minds = new Map<string, Mind>();
+  private readonly rng: () => number;
+
+  constructor(rng: () => number) {
+    this.rng = rng;
+  }
+
+  mindOf(unit: Unit) {
+    let mind = this.minds.get(unit.id);
+
+    if (!mind) {
+      const a = this.rng() * Math.PI * 2;
+      const r = 13 + this.rng() * 11;
+      mind = {
+        brave: this.rng() < 0.6,
+        build: [],
+        goal: null,
+        home: { x: MID + Math.cos(a) * r, y: MID + Math.sin(a) * r },
+        hop: null,
+        leapAt: 0,
+        path: [],
+        prey: null,
+        thinkAt: 0,
+      };
+      this.minds.set(unit.id, mind);
+    }
+
+    return mind;
+  }
+
+  step(world: World, now: number, dt: number, human: (id: string) => boolean) {
+    for (const unit of world.units.values()) {
+      if (human(unit.id)) {
+        continue;
+      }
+
+      const mind = this.mindOf(unit);
+
+      if (mind.hop) {
+        Bots.glide(world, unit, mind, now);
+      } else if (unit.puff) {
+        const t = now * 0.5 + unit.skin;
+        world.walk(unit, Math.cos(t), Math.sin(t * 1.3), dt, now);
+      } else if (unit.team === "wolf") {
+        this.wolf(world, unit, mind, now, dt);
+      } else {
+        this.sheep(world, unit, mind, now, dt);
+      }
+
+      world.unstick(unit);
+    }
+
+    for (const id of this.minds.keys()) {
+      if (!world.units.has(id)) {
+        this.minds.delete(id);
+      }
+    }
+  }
+
+  private static glide(world: World, unit: Unit, mind: Mind, now: number) {
+    const { hop } = mind;
+
+    if (!hop) {
+      return;
+    }
+
+    const k = Math.min(1, (now - hop.at) / LEAP_TIME);
+    unit.x = hop.x0 + (hop.x1 - hop.x0) * k;
+    unit.y = hop.y0 + (hop.y1 - hop.y0) * k;
+    unit.air = k;
+
+    if (k >= 1) {
+      unit.air = 0;
+      mind.hop = null;
+      mind.path = [];
+      world.unstick(unit);
+    }
+  }
+
+  private static leap(world: World, unit: Unit, mind: Mind, now: number) {
+    const spot = now >= mind.leapAt ? world.leapSpot(unit) : null;
+
+    if (!spot || Math.hypot(spot.x - unit.x, spot.y - unit.y) < 2) {
+      return;
+    }
+
+    mind.leapAt = now + (unit.team === "wolf" ? WOLF_LEAP_CD : SHEEP_LEAP_CD) * 1.2;
+    mind.hop = { at: now, x0: unit.x, x1: spot.x, y0: unit.y, y1: spot.y };
+  }
+
+  private static follow(world: World, unit: Unit, mind: Mind, now: number, dt: number) {
+    let [next] = mind.path;
+
+    while (next && Math.hypot(next.x - unit.x, next.y - unit.y) < 0.3) {
+      mind.path.shift();
+      [next] = mind.path;
+    }
+
+    if (next) {
+      world.walk(unit, next.x - unit.x, next.y - unit.y, dt, now);
+    }
+
+    return next ?? null;
+  }
+
+  private wolf(world: World, unit: Unit, mind: Mind, now: number, dt: number) {
+    if (now < world.huntAt) {
+      return;
+    }
+
+    const eyes = eyesOf(world, "wolf", now);
+    const flock = [...world.units.values()].filter((u) => u.team === "sheep" && !u.puff);
+    const seen = flock.filter((u) => sees(world, eyes, "wolf", u, now));
+    const target = nearest(unit, seen);
+
+    if (target) {
+      mind.prey = { at: now, x: target.unit.x, y: target.unit.y };
+      const face = Math.atan2(target.unit.y - unit.y, target.unit.x - unit.x);
+
+      if (world.biteTarget(unit, face).sheep) {
+        unit.face = face;
+        world.bite(unit, face, now);
+
+        return;
+      }
+
+      if (target.d < 5 && target.d > 2.6 && this.rng() < dt * 0.6 && !isPup(unit)) {
+        unit.face = face;
+        Bots.leap(world, unit, mind, now);
+
+        return;
+      }
+    }
+
+    if (now >= mind.thinkAt) {
+      this.planHunt(world, unit, mind, now, flock);
+    }
+
+    const bx = unit.x;
+    const by = unit.y;
+    const next = Bots.follow(world, unit, mind, now, dt);
+
+    if (next && Math.hypot(unit.x - bx, unit.y - by) < dt * 1.5) {
+      const face = Math.atan2(next.y - by, next.x - bx);
+      unit.face = face;
+      world.bite(unit, face, now);
+    }
+  }
+
+  private planHunt(world: World, unit: Unit, mind: Mind, now: number, flock: Unit[]) {
+    mind.thinkAt = now + 0.6 + this.rng() * 0.3;
+
+    if (mind.prey && now - mind.prey.at > 7) {
+      mind.prey = null;
+      mind.goal = null;
+    }
+
+    if (!mind.prey && (!mind.goal || Math.hypot(mind.goal.x - unit.x, mind.goal.y - unit.y) < 3)) {
+      const puffs = [...world.units.values()].some((u) => u.puff);
+      const hint = flock[Math.floor(this.rng() * flock.length)];
+
+      if (hint && this.rng() < 0.45) {
+        const off = () => (this.rng() - 0.5) * 16;
+        mind.goal = { x: hint.x + off(), y: hint.y + off() };
+      } else if (puffs && this.rng() < 0.4) {
+        const a = this.rng() * Math.PI * 2;
+        mind.goal = { x: MID + Math.cos(a) * 9, y: MID + Math.sin(a) * 9 };
+      } else {
+        mind.goal = { x: 5 + this.rng() * (GRID - 10), y: 5 + this.rng() * (GRID - 10) };
+      }
+    }
+
+    const to = mind.prey ?? mind.goal;
+
+    if (to) {
+      mind.path = findPath(world, unit, to.x, to.y, 7);
+    }
+
+    this.shop(world, unit, mind, now);
+  }
+
+  private shop(world: World, unit: Unit, mind: Mind, now: number) {
+    if (isPup(unit)) {
+      return;
+    }
+
+    if (!mind.prey && now >= unit.skillAt && this.rng() < 0.3) {
+      world.skill(unit, now);
+    }
+
+    const ware = SAVINGS[(unit.fangs + unit.paws + unit.frenzy) % SAVINGS.length] ?? "fangs";
+
+    if (unit.gold > World.priceOf(unit, ware) + 4) {
+      const near = mind.prey ?? { x: unit.x, y: unit.y };
+      world.buy(unit, ware, near.x, near.y, now);
+    } else if (mind.prey && unit.gold > 60) {
+      world.buy(unit, "boulder", mind.prey.x, mind.prey.y, now);
+    }
+  }
+
+  private sheep(world: World, unit: Unit, mind: Mind, now: number, dt: number) {
+    const eyes = eyesOf(world, "sheep", now);
+
+    const pack = [...world.units.values()].filter(
+      (u) => u.team === "wolf" && sees(world, eyes, "sheep", u, now),
+    );
+
+    const threat = now < world.huntAt - 1 ? null : nearest(unit, pack);
+
+    if (threat && threat.d < 7) {
+      this.flee(world, unit, mind, now, dt, threat);
+
+      return;
+    }
+
+    if (now >= mind.thinkAt) {
+      mind.thinkAt = now + 0.5 + this.rng() * 0.4;
+      this.planSheep(world, unit, mind, now, pack);
+    }
+
+    const [job] = mind.build;
+
+    if (job) {
+      const { cost, size } = PIECES[job.kind];
+      const why = world.refusal(unit, job.kind, job.x, job.y, now);
+
+      if (why === "" && now >= unit.buildAt) {
+        world.build(unit, job.kind, job.x, job.y, now);
+        unit.buildAt = now + 0.3 + this.rng() * 0.25;
+        mind.build.shift();
+      } else if (why === "blocked" || why === "too many") {
+        mind.build.shift();
+      } else if (why === "too far" && mind.path.length === 0) {
+        mind.path = findPath(world, unit, job.x + size + 0.5, job.y + size / 2, 60);
+
+        if (mind.path.length === 0) {
+          mind.build.shift();
+        }
+      } else if (why === "acorns" && unit.gold < cost - 3) {
+        mind.build = [];
+      }
+    }
+
+    Bots.follow(world, unit, mind, now, dt);
+  }
+
+  private planSheep(world: World, unit: Unit, mind: Mind, now: number, pack: Unit[]) {
+    const puffs = [...world.units.values()].filter((u) => u.puff);
+    const guard = pack.some((w) => Math.hypot(w.x - MID, w.y - MID) < 13);
+    const late = world.endAt - now < 50;
+
+    if (puffs.length > 0 && !guard && now > world.huntAt && (mind.brave || late)) {
+      const friend = nearest(unit, puffs);
+
+      if (friend) {
+        mind.build = [];
+        mind.path = findPath(world, unit, friend.unit.x, friend.unit.y, 60);
+
+        return;
+      }
+    }
+
+    if (this.rng() < 0.02) {
+      mind.brave = !mind.brave;
+    }
+
+    if (inPen(unit.x, unit.y, 3) || Math.hypot(mind.home.x - unit.x, mind.home.y - unit.y) > 8) {
+      mind.path = findPath(world, unit, mind.home.x, mind.home.y, 60);
+
+      return;
+    }
+
+    if (mind.build.length === 0 && unit.gold > 4) {
+      this.planFort(world, unit, mind);
+    }
+
+    if (unit.gold > 30 && this.rng() < 0.4) {
+      world.improve(unit);
+    }
+
+    if (mind.path.length === 0 && this.rng() < 0.3) {
+      mind.path = findPath(
+        world,
+        unit,
+        mind.home.x + (this.rng() - 0.5) * 7,
+        mind.home.y + (this.rng() - 0.5) * 7,
+        60,
+      );
+    }
+  }
+
+  private planFort(world: World, unit: Unit, mind: Mind) {
+    const hx = Math.round(mind.home.x / 3) * 3;
+    const hy = Math.round(mind.home.y / 3) * 3;
+    const spots: { x: number; y: number; d: number }[] = [];
+
+    for (let j = -3; j <= 3; j += 1) {
+      for (let i = -3; i <= 3; i += 1) {
+        const x = hx + i * 3;
+        const y = hy + j * 3;
+        const why = world.refusal(unit, "bale", x, y, world.huntAt);
+
+        if (why === "" || why === "too far") {
+          spots.push({ d: Math.hypot(i, j) + this.rng(), x, y });
+        }
+      }
+    }
+
+    spots.sort((a, b) => a.d - b.d);
+
+    if (spots.length === 0) {
+      const a = this.rng() * Math.PI * 2;
+      mind.home = { x: MID + Math.cos(a) * 20, y: MID + Math.sin(a) * 20 };
+
+      return;
+    }
+
+    for (const [i, s] of spots.slice(0, 5).entries()) {
+      let kind: PieceKind = "bale";
+
+      if (i === 0 && unit.gold > 20) {
+        kind = this.rng() < 0.4 ? "clover" : "honey";
+      } else if (this.rng() < 0.08) {
+        kind = "hollow";
+      }
+
+      mind.build.push({ kind, x: s.x, y: s.y });
+    }
+  }
+
+  private flee(
+    world: World,
+    unit: Unit,
+    mind: Mind,
+    now: number,
+    dt: number,
+    threat: { d: number; unit: Unit },
+  ) {
+    const away = Math.atan2(unit.y - threat.unit.y, unit.x - threat.unit.x);
+    mind.build = [];
+
+    if (threat.d < 3.4) {
+      unit.face = away;
+      Bots.leap(world, unit, mind, now);
+
+      if (mind.hop) {
+        return;
+      }
+    }
+
+    if (threat.d < 6 && unit.gold >= 1 && now >= unit.buildAt) {
+      const spot = World.corner(
+        "bale",
+        unit.x - Math.cos(away) * 1.9,
+        unit.y - Math.sin(away) * 1.9,
+      );
+
+      world.build(unit, "bale", spot.x, spot.y, now);
+      unit.buildAt = now + 0.45 + this.rng() * 0.4;
+    }
+
+    if (threat.d < 5 && now >= unit.skillAt) {
+      world.skill(unit, now);
+    }
+
+    if (now >= mind.thinkAt || mind.path.length === 0) {
+      mind.thinkAt = now + 0.35;
+      let best = { score: -Infinity, x: unit.x, y: unit.y };
+
+      for (let i = 0; i < 14; i += 1) {
+        const a = away + (this.rng() - 0.5) * 3.4;
+        const r = BUILD_REACH + this.rng() * 7;
+        const x = unit.x + Math.cos(a) * r;
+        const y = unit.y + Math.sin(a) * r;
+
+        if (!inside(Math.floor(x), Math.floor(y)) || !world.fits(unit, x, y)) {
+          continue;
+        }
+
+        let cover = 0;
+
+        for (const p of world.pieces.values()) {
+          cover += Math.hypot(p.x + 1 - x, p.y + 1 - y) < 4 ? 1 : 0;
+        }
+
+        const score = Math.hypot(x - threat.unit.x, y - threat.unit.y) + Math.min(6, cover) * 0.8;
+
+        if (score > best.score) {
+          best = { score, x, y };
+        }
+      }
+
+      mind.path = findPath(world, unit, best.x, best.y, 60);
+    }
+
+    Bots.follow(world, unit, mind, now, dt);
+  }
+}
