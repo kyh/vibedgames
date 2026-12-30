@@ -1,91 +1,38 @@
-import type { ManagedClip, ReferenceDetail } from "@repo/contract/references/references-schema";
-import type { referenceClip } from "@repo/db/drizzle-schema";
+import type { referencesAddClipInput } from "@repo/contract/references/references-schema";
 import {
   MAX_RECIPE_OUTPUT_BYTES,
   REFERENCE_CLIP_FILES,
   referenceClipResult,
 } from "@repo/contract/asset/recipe-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
-import { referenceClip as clips } from "@repo/db/drizzle-schema";
+import { reference } from "@repo/db/drizzle-schema";
 import { ORPCError } from "@orpc/server";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
+import type { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
 import { recipeStatus, submitRecipe } from "../asset/recipe-jobs.ts";
 import { fetchProviderResponse, readBytesBounded } from "../generate/provider-io.ts";
 import { deletePrefix } from "../storage/signed-urls.ts";
 import { draftText } from "./draft-text.ts";
-import { bucketOf, siteUrl } from "./library-storage.ts";
-import { REFERENCE_MEDIA_PATH, referencePrefix } from "./reference-media.ts";
+import { bucketOf } from "./library-storage.ts";
+import { referencePrefix } from "./reference-media.ts";
+import { findReference } from "./reference-store.ts";
+import type { ReferenceRow } from "./reference-view.ts";
 
-export type ClipRow = typeof referenceClip.$inferSelect;
+const findClip = async (context: ORPCContext, id: string) => {
+  const row = await findReference(context, id);
+  const { sourceUrl } = row;
 
-type ClipDetail = Extract<ReferenceDetail, { type: "clip" }>;
-
-const mediaUrl = (context: ORPCContext, row: { cutId: string; id: string }, file: string) =>
-  siteUrl(context, `${REFERENCE_MEDIA_PATH}/${row.id}/${row.cutId}/${file}`);
-
-/** A clip as references get returns it, or null before its first cut is done. */
-export const clipDetail: (
-  context: ORPCContext,
-  row: ClipRow,
-) => Omit<ClipDetail, "guidance"> | null = (context, row) => {
-  const { cut, cutId } = row;
-
-  if (cut === null || cutId === null) {
-    return null;
-  }
-
-  const at = (file: string) => mediaUrl(context, { cutId, id: row.id }, file);
-
-  return {
-    duration_ms: cut.duration_ms,
-    effects: row.effects,
-    fps: cut.fps,
-    game: row.game === "" ? null : row.game,
-    id: row.id,
-    image_url: at(REFERENCE_CLIP_FILES.poster),
-    moment: { ...cut.moment, url: at(REFERENCE_CLIP_FILES.moment) },
-    overview: { ...cut.overview, url: at(REFERENCE_CLIP_FILES.overview) },
-    summary: row.summary,
-    tags: row.tags,
-    take: row.take,
-    timings: row.timings,
-    title: row.title,
-    type: "clip",
-    video_url: at(REFERENCE_CLIP_FILES.video),
-  };
-};
-
-export const managed: (context: ORPCContext, row: ClipRow) => ManagedClip = (context, row) => ({
-  clip: clipDetail(context, row),
-  created_at: row.createdAt,
-  error: row.error,
-  id: row.id,
-  published: row.publishedAt !== null,
-  state: row.state,
-  title: row.title,
-});
-
-export const findClip = async (context: ORPCContext, id: string) => {
-  const row = await context.db.query.referenceClip.findFirst({ where: { id } });
-
-  if (!row) {
+  if (sourceUrl === null) {
     throw new ORPCError("NOT_FOUND", { message: `No clip "${id}".` });
   }
 
-  return row;
+  return { ...row, sourceUrl };
 };
 
-export const updateClip = async (
-  context: ORPCContext,
-  id: string,
-  values: Partial<typeof referenceClip.$inferInsert>,
-) => {
-  await context.db.update(clips).set(values).where(eq(clips.id, id));
-
-  return await findClip(context, id);
-};
+type ClipRow = Awaited<ReturnType<typeof findClip>>;
 
 const startCut = async (context: ORPCContext, row: ClipRow) => {
   try {
@@ -98,9 +45,11 @@ const startCut = async (context: ORPCContext, row: ClipRow) => {
     );
 
     await context.db
-      .update(clips)
+      .update(reference)
       .set({ jobId: job.job_id })
-      .where(and(eq(clips.id, row.id), isNull(clips.jobId)));
+      .where(
+        and(eq(reference.id, row.id), eq(reference.status, "processing"), isNull(reference.jobId)),
+      );
   } catch (error) {
     const busy = error instanceof ORPCError && error.code === "TOO_MANY_REQUESTS";
 
@@ -112,16 +61,13 @@ const startCut = async (context: ORPCContext, row: ClipRow) => {
   return await findClip(context, row.id);
 };
 
-const storeCut = async (
-  context: ORPCContext,
-  row: ClipRow,
-  jobId: string,
-  outputs: readonly { content_type: string; name: string; url: string }[],
-) => {
-  const r2 = bucketOf(context);
+type JobStatus = Awaited<ReturnType<typeof recipeStatus>>;
+
+const storeCut = async (context: ORPCContext, id: string, job: JobStatus) => {
+  const { bucket } = bucketOf(context);
 
   await runInOrder(Object.values(REFERENCE_CLIP_FILES), async (name) => {
-    const output = outputs.find((file) => file.name === name);
+    const output = job.outputs.find((file) => file.name === name);
 
     if (!output) {
       throw new ORPCError("BAD_GATEWAY", { message: `The cut came back without ${name}.` });
@@ -134,78 +80,96 @@ const storeCut = async (
       url: output.url,
     });
 
-    await r2.bucket.put(
-      `${referencePrefix(row.id, jobId)}${name}`,
+    await bucket.put(
+      `${referencePrefix(id, job.job_id)}${name}`,
       await readBytesBounded(response, MAX_RECIPE_OUTPUT_BYTES, name),
       { httpMetadata: { contentType: output.content_type } },
     );
   });
-
-  if (row.cutId !== null && row.cutId !== jobId) {
-    await deletePrefix({ prefix: referencePrefix(row.id, row.cutId), r2 });
-  }
 };
 
-const urlOf = (outputs: readonly { name: string; url: string }[], name: string) =>
+const urlOf = ({ outputs }: JobStatus, name: string) =>
   outputs.find((file) => file.name === name)?.url ?? "";
 
-const unwritten = (row: ClipRow, draft: Awaited<ReturnType<typeof draftText>>) =>
-  draft === null
-    ? {}
-    : {
-        summary: row.summary === "" ? draft.summary : row.summary,
-        tags: row.tags.length === 0 ? draft.tags : row.tags,
-        take: row.take.length === 0 ? draft.take : row.take,
-        timings: row.timings.length === 0 ? draft.timings : row.timings,
-        title: row.title === "" ? draft.title : row.title,
-      };
-
-const isBlank = (row: ClipRow) =>
-  row.summary === "" ||
-  row.title === "" ||
+const isBlank = (row: ReferenceRow) =>
+  row.description === "" ||
+  row.name === "" ||
   row.tags.length === 0 ||
   row.take.length === 0 ||
   row.timings.length === 0;
 
-const finishCut = async (
+const orDraft = (column: SQLiteColumn, blank: string, draft: string) =>
+  sql`case when ${column} = ${blank} then ${draft} else ${column} end`;
+
+const listOrDraft = (column: SQLiteColumn, draft: readonly unknown[]) =>
+  orDraft(column, "[]", JSON.stringify(draft));
+
+const fillBlanks = (draft: Awaited<ReturnType<typeof draftText>>) =>
+  draft === null
+    ? {}
+    : {
+        description: orDraft(reference.description, "", draft.description),
+        name: orDraft(reference.name, "", draft.name),
+        tags: listOrDraft(reference.tags, draft.tags),
+        take: listOrDraft(reference.take, draft.take),
+        timings: listOrDraft(reference.timings, draft.timings),
+      };
+
+const settleCut = async (
   context: ORPCContext,
-  row: ClipRow,
-  job: Awaited<ReturnType<typeof recipeStatus>>,
+  { id, jobId }: { id: string; jobId: string },
+  values: Parameters<ReturnType<typeof context.db.update<typeof reference>>["set"]>[0],
 ) => {
-  if (job.status === "failed") {
-    return await updateClip(context, row.id, {
-      error: job.error ?? "The frames could not be cut.",
-      state: "failed",
-    });
-  }
+  await context.db
+    .update(reference)
+    .set(values)
+    .where(
+      and(eq(reference.id, id), eq(reference.jobId, jobId), eq(reference.status, "processing")),
+    );
+};
 
+const finishCut = async (context: ORPCContext, row: ReferenceRow, job: JobStatus) => {
   const cut = referenceClipResult.safeParse(job.result);
+  const target = { id: row.id, jobId: job.job_id };
 
-  if (!cut.success) {
-    return await updateClip(context, row.id, {
-      error: "The cut came back without its measurements.",
-      state: "failed",
+  if (job.status === "failed" || !cut.success) {
+    await settleCut(context, target, {
+      error:
+        job.status === "failed"
+          ? (job.error ?? "The frames could not be cut.")
+          : "The cut came back without its measurements.",
+      status: "failed",
     });
+
+    return;
   }
 
-  await storeCut(context, row, job.job_id, job.outputs);
+  await storeCut(context, row.id, job);
 
   const draft = isBlank(row)
     ? await draftText(context, {
-        moment: urlOf(job.outputs, REFERENCE_CLIP_FILES.moment),
-        overview: urlOf(job.outputs, REFERENCE_CLIP_FILES.overview),
+        moment: urlOf(job, REFERENCE_CLIP_FILES.moment),
+        overview: urlOf(job, REFERENCE_CLIP_FILES.overview),
       })
     : null;
 
-  const latest = await findClip(context, row.id);
-
-  return await updateClip(context, row.id, {
-    ...unwritten(latest, draft),
+  await settleCut(context, target, {
+    ...fillBlanks(draft),
     cut: cut.data,
     cutId: job.job_id,
     error: null,
-    state: "ready",
+    status: "ready",
   });
+
+  const latest = await context.db.query.reference.findFirst({ where: { id: row.id } });
+
+  await Promise.all(
+    [row.cutId, job.job_id].map(async (cutId) => {
+      if (cutId !== null && cutId !== latest?.cutId) {
+        await deletePrefix({ prefix: referencePrefix(row.id, cutId), r2: bucketOf(context) });
+      }
+    }),
+  );
 };
 
 const followCut = async (context: ORPCContext, jobId: string, waitSeconds: number) => {
@@ -228,7 +192,7 @@ const followCut = async (context: ORPCContext, jobId: string, waitSeconds: numbe
 export const advanceClip = async (context: ORPCContext, id: string, waitSeconds: number) => {
   const found = await findClip(context, id);
 
-  if (found.state !== "processing" || found.createdBy !== context.session?.user.id) {
+  if (found.status !== "processing" || found.createdBy !== context.session?.user.id) {
     return found;
   }
 
@@ -241,20 +205,72 @@ export const advanceClip = async (context: ORPCContext, id: string, waitSeconds:
   const job = await followCut(context, row.jobId, waitSeconds);
 
   if (job === null) {
-    return await updateClip(context, row.id, {
-      error: "The job that cut its frames is gone; cut them again.",
-      state: "failed",
+    await settleCut(
+      context,
+      { id, jobId: row.jobId },
+      { error: "The job that cut its frames is gone; cut them again.", status: "failed" },
+    );
+  } else if (job.status === "done" || job.status === "failed") {
+    await finishCut(context, row, job);
+  }
+
+  return await findClip(context, id);
+};
+
+const newClipId = () => `clip-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+
+/** Adds a recording as a private clip and starts cutting it; a recording that cannot be cut adds nothing. */
+export const addClip = async (
+  context: ORPCContext,
+  input: z.infer<typeof referencesAddClipInput>,
+  createdBy: string,
+) => {
+  if (!context.mediaJobs) {
+    throw new ORPCError("PRECONDITION_FAILED", {
+      message: "This deployment cannot cut clips. Add them on www.vibedgames.com.",
     });
   }
 
-  return job.status === "done" || job.status === "failed"
-    ? await finishCut(context, row, job)
-    : row;
+  const { moment_seconds: momentSeconds, video_url: sourceUrl, ...text } = input;
+  const id = newClipId();
+
+  await context.db.insert(reference).values({
+    ...text,
+    createdBy,
+    id,
+    kind: "clip",
+    momentSeconds,
+    sourceUrl,
+    status: "processing",
+  });
+
+  try {
+    return await advanceClip(context, id, 0);
+  } catch (error) {
+    await context.db.delete(reference).where(eq(reference.id, id));
+    throw error;
+  }
 };
 
-export const removeClip = async (context: ORPCContext, id: string) => {
-  const row = await findClip(context, id);
+/** Cuts a clip again with its key moment somewhere else; the old frames stay up until then. */
+export const recutClip = async (
+  context: ORPCContext,
+  { id, momentSeconds }: { id: string; momentSeconds: number },
+  createdBy: string,
+) => {
+  await findClip(context, id);
 
-  await deletePrefix({ prefix: referencePrefix(row.id), r2: bucketOf(context) });
-  await context.db.delete(clips).where(eq(clips.id, row.id));
+  await context.db
+    .update(reference)
+    .set({
+      createdBy,
+      error: null,
+      jobId: null,
+      momentSeconds,
+      status: "processing",
+      timings: [],
+    })
+    .where(eq(reference.id, id));
+
+  return await advanceClip(context, id, 0);
 };

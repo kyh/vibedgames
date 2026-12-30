@@ -1,6 +1,5 @@
 import { useRef } from "react";
-import type { ManagedClip } from "@repo/contract/references/references-schema";
-import { Badge } from "@repo/ui/components/badge";
+import type { ManagedReference } from "@repo/contract/references/references-schema";
 import { Button } from "@repo/ui/components/button";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
@@ -9,27 +8,14 @@ import { toast } from "@repo/ui/components/toast-queue";
 import { alertDialog } from "@repo/ui/lib/alert-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { ReferenceBadge } from "#/components/admin/reference-badge.tsx";
 import { clipToText, textToClip } from "#/lib/clip-text.ts";
 import { formatDateCompact } from "#/lib/format.ts";
 import { useORPC } from "#/lib/orpc.tsx";
 
 const POLL_MS = 1500;
 
-type Clip = NonNullable<ManagedClip["clip"]>;
-
-const statusOf = ({ published, state }: ManagedClip) => {
-  if (state === "failed") {
-    return { label: "Failed", variant: "destructive" } as const;
-  }
-
-  if (state === "processing") {
-    return { label: "Cutting frames", variant: "info" } as const;
-  }
-
-  return published
-    ? ({ label: "Live", variant: "success" } as const)
-    : ({ label: "Draft", variant: "default" } as const);
-};
+type Clip = Extract<NonNullable<ManagedReference["reference"]>, { kind: "clip" }>;
 
 const TextField = ({
   defaultValue,
@@ -67,9 +53,9 @@ const readForm = (form: HTMLFormElement, id: string) => {
   };
 
   return {
+    description: text("description"),
     game: text("game"),
-    summary: text("summary"),
-    title: text("title"),
+    name: text("name"),
     ...textToClip({
       effects: text("effects"),
       tags: text("tags"),
@@ -86,10 +72,15 @@ const ClipFields = ({ clip }: { clip: Clip }) => {
   return (
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <TextField name={named("title")} label="Title" defaultValue={clip.title} />
+        <TextField name={named("name")} label="Name" defaultValue={clip.name} />
         <TextField name={named("game")} label="Game" defaultValue={clip.game ?? ""} />
       </div>
-      <TextField name={named("summary")} label="Summary" defaultValue={clip.summary} rows={3} />
+      <TextField
+        name={named("description")}
+        label="Description"
+        defaultValue={clip.description}
+        rows={3}
+      />
       <TextField
         name={named("timings")}
         label="Timings"
@@ -116,7 +107,7 @@ const ClipFields = ({ clip }: { clip: Clip }) => {
   );
 };
 
-const ClipForm = ({ clip, row }: { clip: Clip; row: ManagedClip }) => {
+const ClipForm = ({ clip, row }: { clip: Clip; row: ManagedReference }) => {
   const orpc = useORPC();
   const qc = useQueryClient();
   const video = useRef<HTMLVideoElement>(null);
@@ -147,7 +138,7 @@ const ClipForm = ({ clip, row }: { clip: Clip; row: ManagedClip }) => {
     }),
   );
 
-  const save = (published: boolean) => {
+  const save = (visibility: ManagedReference["visibility"]) => {
     if (!form.current) {
       return;
     }
@@ -155,10 +146,10 @@ const ClipForm = ({ clip, row }: { clip: Clip; row: ManagedClip }) => {
     try {
       const text = readForm(form.current, row.id);
       update.mutate(
-        { ...text, id: row.id, published },
+        { ...text, id: row.id, visibility },
         {
           onSuccess: () => {
-            toast.success(published ? "Live for every agent" : "Saved as a draft");
+            toast.success(visibility === "public" ? "Live for every agent" : "Saved as a draft");
           },
         },
       );
@@ -173,7 +164,7 @@ const ClipForm = ({ clip, row }: { clip: Clip; row: ManagedClip }) => {
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
-        save(row.published);
+        save(row.visibility);
       }}
     >
       <video
@@ -214,19 +205,19 @@ const ClipForm = ({ clip, row }: { clip: Clip; row: ManagedClip }) => {
       </a>
       <ClipFields clip={clip} />
       <div className="flex flex-wrap justify-end gap-2">
-        {row.published && (
+        {row.visibility === "public" && (
           <Button
             type="button"
             variant="secondary"
             disabled={update.isPending}
             onClick={() => {
-              save(false);
+              save("private");
             }}
           >
             Unpublish
           </Button>
         )}
-        {!row.published && (
+        {row.visibility === "private" && (
           <Button type="submit" variant="secondary" disabled={update.isPending}>
             Save draft
           </Button>
@@ -235,10 +226,10 @@ const ClipForm = ({ clip, row }: { clip: Clip; row: ManagedClip }) => {
           type="button"
           loading={update.isPending}
           onClick={() => {
-            save(true);
+            save("public");
           }}
         >
-          {row.published ? "Save" : "Publish"}
+          {row.visibility === "public" ? "Save" : "Publish"}
         </Button>
       </div>
     </form>
@@ -246,15 +237,15 @@ const ClipForm = ({ clip, row }: { clip: Clip; row: ManagedClip }) => {
 };
 
 /** One clip in the admin list: follows it while its frames are cut, then edits and publishes it. */
-export const ClipEditor = ({ listed }: { listed: ManagedClip }) => {
+export const ClipEditor = ({ listed }: { listed: ManagedReference }) => {
   const orpc = useORPC();
   const qc = useQueryClient();
 
   const progress = useQuery(
     orpc.references.process.queryOptions({
-      enabled: listed.state === "processing",
+      enabled: listed.status === "processing",
       input: { id: listed.id },
-      refetchInterval: ({ state }) => (state.data?.state === "processing" ? POLL_MS : false),
+      refetchInterval: ({ state }) => (state.data?.status === "processing" ? POLL_MS : false),
     }),
   );
 
@@ -267,36 +258,36 @@ export const ClipEditor = ({ listed }: { listed: ManagedClip }) => {
     }),
   );
 
-  const row = listed.state === "processing" ? (progress.data ?? listed) : listed;
-  const status = statusOf(row);
-  const title = row.title === "" ? "Untitled clip" : row.title;
+  const row = listed.status === "processing" ? (progress.data ?? listed) : listed;
+  const clip = row.reference?.kind === "clip" ? row.reference : null;
+  const name = row.name === "" ? "Untitled clip" : row.name;
 
   return (
     <li className="py-3">
       <details>
         <summary className="flex h-11 cursor-pointer items-center gap-3 text-sm">
-          <Badge variant={status.variant}>{status.label}</Badge>
-          <span className="min-w-0 truncate">{title}</span>
+          <ReferenceBadge reference={row} />
+          <span className="min-w-0 truncate">{name}</span>
           <span className="text-muted-foreground ml-auto shrink-0 text-xs">
             {formatDateCompact(row.created_at)}
           </span>
         </summary>
         <div className="space-y-4 pt-3 pb-6">
           {row.error !== null && <p className="text-destructive text-sm">{row.error}</p>}
-          {row.clip === null && row.state === "processing" && (
+          {clip === null && row.status === "processing" && (
             <p className="text-muted-foreground text-sm">
               Cutting frames and drafting the text. Keep this page open; it takes about a minute.
             </p>
           )}
-          {row.clip !== null && (
-            <ClipForm key={`${row.clip.moment.url}-${row.state}`} clip={row.clip} row={row} />
+          {clip !== null && (
+            <ClipForm key={`${clip.moment.url}-${row.status}`} clip={clip} row={row} />
           )}
           <Button
             type="button"
             variant="destructive"
             size="sm"
             onClick={() => {
-              alertDialog.open(`Delete ${title}?`, {
+              alertDialog.open(`Delete ${name}?`, {
                 action: {
                   label: "Delete",
                   onClick: async () => {

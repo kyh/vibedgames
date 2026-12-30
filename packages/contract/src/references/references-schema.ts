@@ -3,7 +3,7 @@ import { z } from "zod";
 import { frameSheet, MAX_REFERENCE_SECONDS } from "../asset/recipe-schema.ts";
 
 /** The two kinds of reference: code an agent copies into a game, and a recording it studies. */
-export const REFERENCE_TYPES = ["effect", "clip"] as const;
+export const REFERENCE_KINDS = ["effect", "clip"] as const;
 
 /** What an effect is written for. */
 export const EFFECT_ENGINES = ["three", "phaser"] as const;
@@ -16,9 +16,9 @@ const tags = z
 
 const take = z.array(z.string().trim().min(1).max(400)).max(12);
 
-/** One thing that happens in a clip, and when. */
+/** One thing that happens in a reference, and when. */
 export const timing = z.object({
-  at_ms: z.number().int().min(0).describe("Milliseconds from the clip's start"),
+  at_ms: z.number().int().min(0).describe("Milliseconds from its start"),
   what: z.string().trim().min(1).max(200),
 });
 
@@ -37,14 +37,14 @@ export const effectMeta = z.strictObject({
     particles: z.number().int().min(0),
   }),
   credit: z.strictObject({ license: z.string(), name: z.string(), url: z.url() }).nullable(),
+  description: z.string().min(1).max(300),
   duration_ms: z.number().int().positive().nullable(),
   engine: z.enum(EFFECT_ENGINES),
   id: effectId,
+  name: z.string().min(1).max(60),
   notes: z.array(z.string().min(1)),
-  summary: z.string().min(1).max(300),
   tags: tags.min(1),
   timings: z.array(timing),
-  title: z.string().min(1).max(60),
   usage: z.string().min(1),
 });
 
@@ -66,6 +66,10 @@ export const referencesSearchInput = z.object({
     .enum(EFFECT_ENGINES)
     .optional()
     .describe("Keep only effects written for `three` (three.js) or `phaser` (Phaser 4)"),
+  kind: z
+    .enum(REFERENCE_KINDS)
+    .optional()
+    .describe("`effect` for code to copy into the game, `clip` for a recording to study"),
   limit: z
     .number()
     .int()
@@ -88,21 +92,17 @@ export const referencesSearchInput = z.object({
     .max(32)
     .optional()
     .describe("Keep only references with this tag, e.g. `impact`"),
-  type: z
-    .enum(REFERENCE_TYPES)
-    .optional()
-    .describe("`effect` for code to copy into the game, `clip` for a recording to study"),
 });
 
 const listed = z.object({
+  description: z.string(),
   engine: z.enum(EFFECT_ENGINES).nullable().describe("What an effect is written for"),
   game: z.string().nullable().describe("The game a clip was recorded in"),
   id: z.string().describe("Pass it to references get"),
   image_url: z.url(),
-  summary: z.string(),
+  kind: z.enum(REFERENCE_KINDS),
+  name: z.string(),
   tags: z.array(z.string()),
-  title: z.string(),
-  type: z.enum(REFERENCE_TYPES),
   video_url: z.url(),
 });
 
@@ -120,23 +120,23 @@ export const referencesGetInput = z.object({
 });
 
 const shared = {
+  description: z.string(),
   guidance: z.string().describe("Free text for the agent: how to use this reference."),
   id: z.string(),
   image_url: z.url(),
-  summary: z.string(),
+  name: z.string(),
   tags: z.array(z.string()),
   timings: z.array(timing),
-  title: z.string(),
   video_url: z.url(),
 };
 
 const sheetAt = frameSheet.extend({ url: z.url() });
 
 export const effectReference = z.object({
-  ...effectMeta.omit({ id: true, summary: true, tags: true, timings: true, title: true }).shape,
+  ...effectMeta.omit({ description: true, id: true, name: true, tags: true, timings: true }).shape,
   ...shared,
   files: z.array(sourceFile),
-  type: z.literal("effect"),
+  kind: z.literal("effect"),
 });
 
 export const clipReference = z.object({
@@ -145,27 +145,27 @@ export const clipReference = z.object({
   effects: z.array(z.string()).describe("Ids of effects in the library that do what it shows"),
   fps: z.number(),
   game: z.string().nullable(),
+  kind: z.literal("clip"),
   moment: sheetAt.describe("The dense sheet of its key moment: read timing and poses off it"),
   overview: sheetAt.describe("Frames spread across the whole clip"),
   take: z.array(z.string()).describe("What to take from it into a game"),
-  type: z.literal("clip"),
 });
 
-export const referencesGetOutput = z.discriminatedUnion("type", [effectReference, clipReference]);
+export const referencesGetOutput = z.discriminatedUnion("kind", [effectReference, clipReference]);
 
 export type ReferenceDetail = z.infer<typeof referencesGetOutput>;
 
 const clipText = {
-  effects: z.array(effectId).max(12).describe("Ids of effects that do what the clip shows"),
-  game: z.string().trim().max(80).describe("The game it was recorded in, credited beside it"),
-  summary: z
+  description: z
     .string()
     .trim()
     .max(600)
     .describe("What moves, how, and why it works, so a search can find it"),
+  effects: z.array(effectId).max(12).describe("Ids of effects that do what the clip shows"),
+  game: z.string().trim().max(80).describe("The game it was recorded in, credited beside it"),
+  name: z.string().trim().max(80).describe("What it shows, in a few words"),
   tags: tags.describe("Lowercase words it is found by, e.g. `impact`, `melee`, `menu`"),
   take: take.describe("What a game should take from it, one point each"),
-  title: z.string().trim().max(80).describe("What it shows, in a few words"),
 };
 
 const momentSeconds = z
@@ -174,7 +174,8 @@ const momentSeconds = z
   .max(MAX_REFERENCE_SECONDS)
   .describe("Where the dense frame sheet starts, in seconds");
 
-export const referencesAddInput = z.object({
+export const referencesAddClipInput = z.object({
+  description: clipText.description.optional(),
   effects: clipText.effects.optional(),
   game: clipText.game.optional(),
   moment_seconds: momentSeconds
@@ -182,10 +183,9 @@ export const referencesAddInput = z.object({
     .describe(
       "Where the dense frame sheet starts, in seconds; found from the biggest change if omitted",
     ),
-  summary: clipText.summary.optional(),
+  name: clipText.name.optional(),
   tags: clipText.tags.optional(),
   take: clipText.take.optional(),
-  title: clipText.title.optional(),
   video_url: z
     .url({ protocol: /^https$/u })
     .describe(
@@ -204,22 +204,30 @@ export const referencesProcessInput = z.object({
     .describe("How long to wait for its frames before answering"),
 });
 
-export const clipIdInput = z.object({ id: z.string().min(1).max(64).describe("The clip's id") });
+/** One row of the library: a clip, or one uploaded version of an effect. */
+export const referenceIdInput = z.object({
+  id: z.string().min(1).max(64).describe("The clip's id, or one uploaded version of an effect"),
+});
 
-export const referencesRecutInput = clipIdInput.extend({ moment_seconds: momentSeconds });
+export const referencesRecutInput = referenceIdInput.extend({ moment_seconds: momentSeconds });
 
-export const referencesUpdateInput = clipIdInput.extend({
-  effects: clipText.effects.optional(),
-  game: clipText.game.optional(),
-  published: z
-    .boolean()
-    .optional()
-    .describe("true shows it to every agent and on the site; false hides it again"),
-  summary: clipText.summary.optional(),
+/** `private` is for admins; `public` is in every agent's search and on the site. */
+export const REFERENCE_VISIBILITIES = ["private", "public"] as const;
+
+export const referencesUpdateInput = referenceIdInput.extend({
+  description: clipText.description.optional(),
+  effects: clipText.effects.optional().describe("Clips only: effects that do what it shows"),
+  game: clipText.game.optional().describe("Clips only: the game it was recorded in"),
+  name: clipText.name.optional(),
   tags: clipText.tags.optional(),
-  take: clipText.take.optional(),
-  timings: z.array(timing).max(24).optional().describe("What happens when, in the clip"),
-  title: clipText.title.optional(),
+  take: clipText.take.optional().describe("Clips only: what a game should take from it"),
+  timings: z.array(timing).max(24).optional().describe("What happens when"),
+  visibility: z
+    .enum(REFERENCE_VISIBILITIES)
+    .optional()
+    .describe(
+      "`public` shows it to every agent and on the site, in place of the effect's public version if it has one; `private` hides it",
+    ),
 });
 
 export const MAX_EFFECT_PICTURE_CHARACTERS = 1_500_000;
@@ -237,40 +245,25 @@ export const referencesAddEffectInput = z.object({
   sheet: picture.describe("Its `sheet.jpg`: frames labelled in milliseconds, as base64"),
 });
 
-/** `live` is the one agents get; publishing another version makes it `old`. */
-export const EFFECT_STATES = ["draft", "live", "old"] as const;
+export const REFERENCE_STATUSES = ["processing", "ready", "failed"] as const;
 
-const versionId = z.string().min(1).max(64).describe("One uploaded version of an effect");
-
-/** One version of an effect as an admin sees it. */
-export const managedEffect = z.object({
+/** A reference as an admin sees it, unfinished and unpublished ones included. */
+export const managedReference = z.object({
   created_at: z.date(),
-  effect: effectReference.omit({ files: true, guidance: true }),
-  id: versionId,
-  state: z.enum(EFFECT_STATES),
+  error: z.string().nullable().describe("Why a clip's frames could not be cut"),
+  id: z.string().describe("The clip's id, or this uploaded version of an effect"),
+  kind: z.enum(REFERENCE_KINDS),
+  name: z.string(),
+  published_at: z.date().nullable().describe("When it last became public; null if it never was"),
+  reference: z
+    .discriminatedUnion("kind", [
+      effectReference.omit({ files: true, guidance: true }),
+      clipReference.omit({ guidance: true }),
+    ])
+    .nullable()
+    .describe("Null until a clip's frames are cut"),
+  status: z.enum(REFERENCE_STATUSES),
+  visibility: z.enum(REFERENCE_VISIBILITIES),
 });
 
-export type ManagedEffect = z.infer<typeof managedEffect>;
-
-export const effectVersionInput = z.object({ id: versionId });
-
-export const referencesPublishEffectInput = effectVersionInput.extend({
-  published: z
-    .boolean()
-    .describe("true shows this version to every agent and on the site; false hides it again"),
-});
-
-export const CLIP_STATES = ["processing", "ready", "failed"] as const;
-
-/** A clip as the person adding it sees it: unfinished, unpublished or live. */
-export const managedClip = z.object({
-  clip: clipReference.omit({ guidance: true }).nullable().describe("Null until its frames are cut"),
-  created_at: z.date(),
-  error: z.string().nullable(),
-  id: z.string(),
-  published: z.boolean(),
-  state: z.enum(CLIP_STATES),
-  title: z.string(),
-});
-
-export type ManagedClip = z.infer<typeof managedClip>;
+export type ManagedReference = z.infer<typeof managedReference>;

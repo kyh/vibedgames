@@ -2,9 +2,9 @@ import type { ListedReference } from "@repo/contract/references/references-schem
 
 interface Filters {
   engine?: string | undefined;
+  kind?: string | undefined;
   query: string;
   tag?: string | undefined;
-  type?: string | undefined;
 }
 
 const STOP_WORDS = new Set(["a", "an", "and", "for", "in", "of", "on", "the", "to", "with"]);
@@ -20,10 +20,10 @@ const matches = (word: string, wanted: string) =>
 
 const scoreOf = (reference: ListedReference, wanted: readonly string[]) => {
   const fields = [
-    { weight: 5, words: wordsOf(reference.title) },
+    { weight: 5, words: wordsOf(reference.name) },
     { weight: 4, words: reference.tags.flatMap(wordsOf) },
     { weight: 2, words: wordsOf(reference.game ?? "") },
-    { weight: 1, words: wordsOf(reference.summary) },
+    { weight: 1, words: wordsOf(reference.description) },
   ];
 
   return wanted.reduce(
@@ -45,7 +45,7 @@ export const searchReferences = (references: readonly ListedReference[], filters
 
   const kept = references.filter(
     (reference) =>
-      (filters.type === undefined || reference.type === filters.type) &&
+      (filters.kind === undefined || reference.kind === filters.kind) &&
       (filters.engine === undefined || reference.engine === filters.engine) &&
       (filters.tag === undefined || reference.tags.includes(filters.tag)),
   );

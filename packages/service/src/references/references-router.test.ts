@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { after, beforeEach, describe, test } from "node:test";
 import type { JsonValue } from "@repo/contract/json";
 import { REFERENCE_CLIP_FILES } from "@repo/contract/asset/recipe-schema";
-import { generation, referenceClip, referenceEffect } from "@repo/db/drizzle-schema";
+import { generation, reference } from "@repo/db/drizzle-schema";
 import { user } from "@repo/db/drizzle-schema-auth";
 import { call } from "@orpc/server";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
@@ -37,11 +38,11 @@ const CUT = {
 };
 
 const DRAFT = {
-  summary: "A heavy sword arcs down and the target flashes white.",
+  description: "A heavy sword arcs down and the target flashes white.",
+  name: "Heavy sword hit",
   tags: ["Impact", "melee", "Not A Tag!"],
   take: ["Hold the contact frame for 80 ms."],
   timings: [{ at_ms: 1000, what: "contact" }],
-  title: "Heavy sword hit",
 };
 
 interface Job {
@@ -53,6 +54,7 @@ interface Job {
 
 const jobs = new Map<string, Job>();
 let draftAnswer = "";
+let whileFollowing: (() => Promise<void>) | null = null;
 
 const reply = (json: JsonValue, status = 200) => ({ json, status }) satisfies UpstreamReply;
 
@@ -133,19 +135,19 @@ const PREVIEW = base64(0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70);
 
 const RING = 'import { spread } from "../layers.ts";\nexport const ring = spread;';
 
-const ringUpload = (title = "Shockwave ring") => ({
+const ringUpload = (name = "Shockwave ring") => ({
   effect: {
     controls: [],
     cost: { draw_calls: 2, particles: 40 },
     credit: null,
+    description: "A ring of dust races out from a heavy landing.",
     duration_ms: 600,
     engine: "three" as const,
     id: "shockwave-ring",
+    name,
     notes: [],
-    summary: "A ring of dust races out from a heavy landing.",
     tags: ["impact", "ground"],
     timings: [],
-    title,
     usage: "ring.play({ at })",
   },
   files: [
@@ -173,6 +175,9 @@ const contextAs = (role: string, token = "session-token") => {
     },
     mediaJobs: {
       fetch: async (request) => {
+        const change = whileFollowing;
+        whileFollowing = null;
+        await change?.();
         const url = new URL(request.url);
 
         return await fetch(new Request(`${media.origin}${url.pathname}${url.search}`, request));
@@ -212,11 +217,11 @@ const contextAs = (role: string, token = "session-token") => {
 
 const admin = contextAs("admin");
 
-const add = async (input: { effects?: string[]; summary?: string; title?: string } = {}) =>
-  await call(referencesRouter.add, { video_url: VIDEO, ...input }, { context: admin });
+const add = async (input: { effects?: string[]; name?: string } = {}) =>
+  await call(referencesRouter.addClip, { video_url: VIDEO, ...input }, { context: admin });
 
 const finishJob = async (id: string) => {
-  const row = await db.query.referenceClip.findFirst({ where: { id } });
+  const row = await db.query.reference.findFirst({ where: { id } });
   const jobId = row?.jobId ?? "";
   const job = jobs.get(jobId);
   assert.ok(job);
@@ -239,38 +244,41 @@ const finishJob = async (id: string) => {
 const process = async (id: string) =>
   await call(referencesRouter.process, { id, wait_seconds: 0 }, { context: admin });
 
-const search = async (input: { query?: string; type?: "clip" | "effect" } = {}) =>
+const search = async (input: { query?: string; kind?: "clip" | "effect" } = {}) =>
   await call(referencesRouter.search, input, { context: admin });
 
 beforeEach(async () => {
   jobs.clear();
+  whileFollowing = null;
   draftAnswer = `Here it is:\n${JSON.stringify(DRAFT)}`;
-  await db.delete(referenceClip);
-  await db.delete(referenceEffect);
+  await db.delete(reference);
   await db.delete(generation);
   await db.delete(user);
   await db.insert(user).values({ email: "admin@vibedgames.com", id: "admin-1", name: "Admin" });
 });
 
-const addRing = async (title?: string) =>
-  await call(referencesRouter.addEffect, ringUpload(title), { context: admin });
+const addRing = async (name?: string) =>
+  await call(referencesRouter.addEffect, ringUpload(name), { context: admin });
 
-const publishRing = async (title?: string) => {
-  const { id } = await addRing(title);
+const show = async (id: string, visibility: "private" | "public") =>
+  await call(referencesRouter.update, { id, visibility }, { context: admin });
 
-  return await call(referencesRouter.publishEffect, { id, published: true }, { context: admin });
+const publishRing = async (name?: string) => {
+  const { id } = await addRing(name);
+
+  return await show(id, "public");
 };
 
-const statesOf = async () => {
-  const { effects } = await call(referencesRouter.list, undefined, { context: admin });
+const visibilities = async () => {
+  const { references } = await call(referencesRouter.list, undefined, { context: admin });
 
-  return Object.fromEntries(effects.map(({ effect, state }) => [effect.title, state]));
+  return Object.fromEntries(references.map(({ name, visibility }) => [name, visibility]));
 };
 
 describe("references", () => {
   test("an effect is found by its words and comes back with its source once published", async () => {
     const draft = await addRing();
-    assert.equal(draft.state, "draft");
+    assert.equal(draft.visibility, "private");
     const hidden = await search({ query: "heavy impact" });
     assert.deepEqual(hidden.references, []);
 
@@ -278,11 +286,7 @@ describe("references", () => {
       code: "NOT_FOUND",
     });
 
-    await call(
-      referencesRouter.publishEffect,
-      { id: draft.id, published: true },
-      { context: admin },
-    );
+    await show(draft.id, "public");
 
     const found = await search({ query: "heavy impact" });
     const [first] = found.references;
@@ -297,39 +301,67 @@ describe("references", () => {
       { context: contextAs("user") },
     );
 
-    assert.ok(opened.type === "effect");
+    assert.ok(opened.kind === "effect");
     assert.deepEqual(opened.files, ringUpload().files);
 
     const stored = await bucket.get(referenceMediaKey(`${draft.id}/sheet.jpg`) ?? "");
     assert.equal(stored?.size, 4);
   });
 
-  test("a new version waits as a draft, then replaces the live one, which can come back", async () => {
+  test("a new version waits in private, then replaces the public one, which can come back", async () => {
     const first = await publishRing("First");
     const dropped = await addRing("Dropped");
     const second = await addRing("Second");
 
-    assert.deepEqual(await statesOf(), { First: "live", Second: "draft" });
+    assert.deepEqual(await visibilities(), { First: "public", Second: "private" });
     assert.equal(await bucket.head(`references/${dropped.id}/files.json`), null);
     const before = await search();
-    assert.equal(before.references[0]?.title, "First");
+    assert.equal(before.references[0]?.name, "First");
 
-    const publish = async (id: string, published: boolean) =>
-      await call(referencesRouter.publishEffect, { id, published }, { context: admin });
+    await show(second.id, "public");
+    assert.deepEqual(await visibilities(), { First: "private", Second: "public" });
 
-    await publish(second.id, true);
-    assert.deepEqual(await statesOf(), { First: "old", Second: "live" });
+    await addRing("Third");
+    await show(first.id, "public");
+    assert.deepEqual(
+      await visibilities(),
+      { First: "public", Second: "private", Third: "private" },
+      "a version that was public once is kept",
+    );
 
-    await publish(first.id, true);
-    assert.deepEqual(await statesOf(), { First: "live", Second: "old" });
-
-    await publish(first.id, false);
+    await show(first.id, "private");
     const hidden = await search();
     assert.equal(hidden.total, 0);
 
-    await call(referencesRouter.deleteEffect, { id: first.id }, { context: admin });
-    assert.deepEqual(await statesOf(), { Second: "old" });
+    await call(referencesRouter.delete, { id: first.id }, { context: admin });
+    assert.deepEqual(await visibilities(), { Second: "private", Third: "private" });
     assert.equal(await bucket.head(`references/${first.id}/files.json`), null);
+  });
+
+  test("the database refuses a second public version of an effect", async () => {
+    await publishRing("First");
+    const second = await addRing("Second");
+
+    await assert.rejects(
+      db.update(reference).set({ visibility: "public" }).where(eq(reference.id, second.id)),
+    );
+  });
+
+  test("an effect's text can be edited, but not given what only a clip has", async () => {
+    const { id } = await publishRing();
+
+    const edited = await call(
+      referencesRouter.update,
+      { id, name: "Dust ring", tags: ["dust"] },
+      { context: admin },
+    );
+
+    assert.equal(edited.name, "Dust ring");
+    assert.equal(edited.visibility, "public");
+    await assert.rejects(
+      call(referencesRouter.update, { game: "Lunerfall", id }, { context: admin }),
+      { code: "BAD_REQUEST" },
+    );
   });
 
   test("an effect with missing code or a wrong picture is refused and leaves nothing behind", async () => {
@@ -351,7 +383,7 @@ describe("references", () => {
       }),
     );
 
-    assert.deepEqual(await statesOf(), {});
+    assert.deepEqual(await visibilities(), {});
   });
 
   test("only an admin adds effects, and an API key adds but never publishes", async () => {
@@ -364,7 +396,7 @@ describe("references", () => {
     const { id } = await call(referencesRouter.addEffect, ringUpload(), { context: keyed });
 
     await assert.rejects(
-      call(referencesRouter.publishEffect, { id, published: true }, { context: keyed }),
+      call(referencesRouter.update, { id, visibility: "public" }, { context: keyed }),
       { code: "FORBIDDEN" },
     );
   });
@@ -379,16 +411,16 @@ describe("references", () => {
   });
 
   test("a new clip stays processing while its job runs, and nobody finds it", async () => {
-    const added = await add({ title: "Swing" });
+    const added = await add({ name: "Swing" });
 
-    assert.equal(added.state, "processing");
-    assert.equal(added.clip, null);
+    assert.equal(added.status, "processing");
+    assert.equal(added.reference, null);
     assert.equal(jobs.size, 1);
 
     const followed = await process(added.id);
-    assert.equal(followed.state, "processing");
+    assert.equal(followed.status, "processing");
     assert.equal(jobs.size, 1, "following a job does not start another");
-    const found = await search({ type: "clip" });
+    const found = await search({ kind: "clip" });
     assert.deepEqual(found.references, []);
   });
 
@@ -396,15 +428,15 @@ describe("references", () => {
     const [first, , third] = [await add(), await add(), await add()];
 
     assert.equal(jobs.size, 2);
-    assert.equal(third.state, "processing");
+    assert.equal(third.status, "processing");
 
-    const row = await db.query.referenceClip.findFirst({ where: { id: first.id } });
+    const row = await db.query.reference.findFirst({ where: { id: first.id } });
     const job = jobs.get(row?.jobId ?? "");
     assert.ok(job);
     Object.assign(job, { error: "no video", status: "failed" });
 
     const failed = await process(first.id);
-    assert.equal(failed.state, "failed");
+    assert.equal(failed.status, "failed");
     assert.equal(failed.error, "no video");
 
     await process(third.id);
@@ -417,52 +449,56 @@ describe("references", () => {
 
     const lost = await process(added.id);
 
-    assert.equal(lost.state, "failed");
+    assert.equal(lost.status, "failed");
     assert.match(lost.error ?? "", /cut them again/u);
   });
 
   test("only an admin adds clips, and an API key adds but never publishes", async () => {
     await assert.rejects(
-      call(referencesRouter.add, { video_url: VIDEO }, { context: contextAs("user") }),
+      call(referencesRouter.addClip, { video_url: VIDEO }, { context: contextAs("user") }),
       { code: "FORBIDDEN" },
     );
 
     const keyed = contextAs("admin", `${API_KEY_SESSION_PREFIX}key-1`);
-    const added = await call(referencesRouter.add, { video_url: VIDEO }, { context: keyed });
+    const added = await call(referencesRouter.addClip, { video_url: VIDEO }, { context: keyed });
 
     await assert.rejects(
-      call(referencesRouter.update, { id: added.id, published: true }, { context: keyed }),
+      call(referencesRouter.update, { id: added.id, visibility: "public" }, { context: keyed }),
       { code: "FORBIDDEN" },
     );
   });
 
   test("a recording from another host is refused and leaves no clip behind", async () => {
     await assert.rejects(
-      call(referencesRouter.add, { video_url: "https://example.com/clip.mp4" }, { context: admin }),
+      call(
+        referencesRouter.addClip,
+        { video_url: "https://example.com/clip.mp4" },
+        { context: admin },
+      ),
       { code: "BAD_REQUEST" },
     );
 
-    const { clips } = await call(referencesRouter.list, undefined, { context: admin });
-    assert.deepEqual(clips, []);
+    assert.deepEqual(await visibilities(), {});
   });
 
   test("a cut clip is drafted, published, found, and opened with its sheets", async () => {
-    const added = await add({ effects: ["hit-burst"], title: "My own title" });
+    const added = await add({ effects: ["hit-burst"], name: "My own name" });
     const jobId = await finishJob(added.id);
     const cut = await process(added.id);
 
-    assert.equal(cut.state, "ready");
-    assert.equal(cut.published, false);
-    assert.equal(cut.clip?.title, "My own title", "a drafted title never replaces a written one");
-    assert.equal(cut.clip.summary, DRAFT.summary);
-    assert.deepEqual(cut.clip.effects, ["hit-burst"]);
-    assert.deepEqual(cut.clip.tags, ["impact", "melee"]);
-    const drafts = await search({ type: "clip" });
+    assert.equal(cut.status, "ready");
+    assert.equal(cut.visibility, "private");
+    assert.equal(cut.reference?.name, "My own name", "a drafted name never replaces a written one");
+    assert.equal(cut.reference.description, DRAFT.description);
+    assert.ok(cut.reference.kind === "clip");
+    assert.deepEqual(cut.reference.effects, ["hit-burst"]);
+    assert.deepEqual(cut.reference.tags, ["impact", "melee"]);
+    const drafts = await search({ kind: "clip" });
     assert.deepEqual(drafts.references, []);
 
     await call(
       referencesRouter.update,
-      { game: "Lunerfall", id: added.id, published: true },
+      { game: "Lunerfall", id: added.id, visibility: "public" },
       { context: admin },
     );
 
@@ -471,7 +507,7 @@ describe("references", () => {
     assert.equal(found.references[0].game, "Lunerfall");
 
     const opened = await call(referencesRouter.get, { id: added.id }, { context: admin });
-    assert.ok(opened.type === "clip");
+    assert.ok(opened.kind === "clip");
     assert.equal(opened.moment.start_ms, 800);
     assert.equal(
       opened.moment.url,
@@ -492,15 +528,15 @@ describe("references", () => {
     await finishJob(added.id);
     const cut = await process(added.id);
 
-    assert.equal(cut.state, "ready");
-    assert.equal(cut.clip?.summary, "");
+    assert.equal(cut.status, "ready");
+    assert.equal(cut.reference?.description, "");
   });
 
   test("moving the moment keeps the old frames up until the new ones are ready", async () => {
-    const added = await add({ title: "Swing" });
+    const added = await add({ name: "Swing" });
     const firstCut = await finishJob(added.id);
     await process(added.id);
-    await call(referencesRouter.update, { id: added.id, published: true }, { context: admin });
+    await call(referencesRouter.update, { id: added.id, visibility: "public" }, { context: admin });
 
     const moving = await call(
       referencesRouter.recut,
@@ -508,8 +544,8 @@ describe("references", () => {
       { context: admin },
     );
 
-    assert.equal(moving.state, "processing");
-    const stillFound = await search({ type: "clip" });
+    assert.equal(moving.status, "processing");
+    const stillFound = await search({ kind: "clip" });
     assert.equal(stillFound.total, 1);
     const old = `references/${added.id}/${firstCut}/clip.mp4`;
     assert.ok(await bucket.head(old));
@@ -518,21 +554,52 @@ describe("references", () => {
     const moved = await process(added.id);
 
     assert.notEqual(secondCut, firstCut);
-    assert.equal(moved.state, "ready");
-    assert.equal(moved.published, true);
+    assert.equal(moved.status, "ready");
+    assert.equal(moved.visibility, "public");
     assert.equal(await bucket.head(old), null);
 
     await call(referencesRouter.delete, { id: added.id }, { context: admin });
     assert.equal(await bucket.head(`references/${added.id}/${secondCut}/clip.mp4`), null);
-    const left = await search({ type: "clip" });
+    const left = await search({ kind: "clip" });
     assert.equal(left.total, 0);
   });
 
+  test("a cut that ends after the moment was moved again changes nothing", async () => {
+    const added = await add({ name: "Swing" });
+    const staleCut = await finishJob(added.id);
+    const row = await db.query.reference.findFirst({ where: { id: added.id } });
+
+    whileFollowing = async () => {
+      await call(referencesRouter.recut, { id: added.id, moment_seconds: 0.5 }, { context: admin });
+    };
+
+    const followed = await process(added.id);
+
+    assert.equal(row?.jobId, staleCut);
+    assert.equal(followed.status, "processing");
+    assert.equal(followed.reference, null);
+    assert.equal(await bucket.head(`references/${added.id}/${staleCut}/clip.mp4`), null);
+  });
+
+  test("text typed while a clip is being cut is kept", async () => {
+    const added = await add();
+    await finishJob(added.id);
+
+    whileFollowing = async () => {
+      await call(referencesRouter.update, { id: added.id, name: "Typed" }, { context: admin });
+    };
+
+    const cut = await process(added.id);
+
+    assert.equal(cut.name, "Typed");
+    assert.equal(cut.reference?.description, DRAFT.description);
+  });
+
   test("a clip is not published before it has frames", async () => {
-    const added = await add({ title: "Swing" });
+    const added = await add({ name: "Swing" });
 
     await assert.rejects(
-      call(referencesRouter.update, { id: added.id, published: true }, { context: admin }),
+      call(referencesRouter.update, { id: added.id, visibility: "public" }, { context: admin }),
       { code: "PRECONDITION_FAILED" },
     );
   });

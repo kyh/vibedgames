@@ -2,7 +2,7 @@ import path from "node:path";
 
 import type { RouterOutputs } from "@repo/contract";
 import {
-  referencesAddInput,
+  referencesAddClipInput,
   referencesGetInput,
   referencesSearchInput,
 } from "@repo/contract/references/references-schema";
@@ -22,9 +22,9 @@ import { assertKnownFlags } from "../lib/strict-args.ts";
 
 type Reference = RouterOutputs["references"]["get"];
 
-type Effect = Extract<Reference, { type: "effect" }>;
+type Effect = Extract<Reference, { kind: "effect" }>;
 
-type Clip = Extract<Reference, { type: "clip" }>;
+type Clip = Extract<Reference, { kind: "clip" }>;
 
 const EFFECTS_FOLDER = "src/effects";
 const PICTURES_FOLDER = "art/references";
@@ -79,9 +79,9 @@ const searchCommand = defineCommand({
         return;
       }
 
-      for (const { engine, game, id, summary, title, type } of found.references) {
-        const about = [type, engine, game].filter((part) => part !== null && part !== "");
-        consola.log(`${id}  ${title} (${about.join(", ")})\n  ${summary}`);
+      for (const { description, engine, game, id, kind, name } of found.references) {
+        const about = [kind, engine, game].filter((part) => part !== null && part !== "");
+        consola.log(`${id}  ${name} (${about.join(", ")})\n  ${description}`);
       }
 
       consola.info(found.guidance);
@@ -126,7 +126,7 @@ const printTimings = (timings: Reference["timings"]) => {
 };
 
 const printEffect = (effect: Awaited<ReturnType<typeof saveEffect>>) => {
-  consola.log(`${effect.title}: ${effect.summary}\n`);
+  consola.log(`${effect.name}: ${effect.description}\n`);
   consola.log(`${effect.usage}\n`);
 
   for (const { default: value, name, what } of effect.controls) {
@@ -148,7 +148,7 @@ const printEffect = (effect: Awaited<ReturnType<typeof saveEffect>>) => {
 
 const printClip = (clip: Awaited<ReturnType<typeof saveClip>>) => {
   const from = clip.game === null || clip.game === "" ? "" : ` (${clip.game})`;
-  consola.log(`${clip.title}${from}: ${clip.summary}\n`);
+  consola.log(`${clip.name}${from}: ${clip.description}\n`);
   printTimings(clip.timings);
   consola.log(["", ...clip.take.map((point) => `- ${point}`), ""].join("\n"));
 
@@ -191,7 +191,7 @@ const getCommand = defineCommand({
     try {
       const reference = await createPublicClient().references.get(input.data);
 
-      if (reference.type === "effect") {
+      if (reference.kind === "effect") {
         const saved = await saveEffect(reference, args.out);
 
         if (!writeStructured(saved, args)) {
@@ -216,7 +216,7 @@ const getCommand = defineCommand({
   },
 });
 
-const { video_url: _videoUrl, ...addFields } = referencesAddInput.shape;
+const { video_url: _videoUrl, ...addFields } = referencesAddClipInput.shape;
 
 const addArgs = {
   files: {
@@ -239,11 +239,16 @@ const addClip = async (client: Client, file: string, text: Awaited<ReturnType<ty
   }
 
   consola.start(`Uploading ${file}`);
-  let clip = await client.references.add({ ...text, video_url: await uploadFile(client, local) });
+
+  let clip = await client.references.addClip({
+    ...text,
+    video_url: await uploadFile(client, local),
+  });
+
   consola.start(`Cutting frames for ${clip.id}`);
 
   await repeatWhile(async () => {
-    if (clip.state !== "processing") {
+    if (clip.status !== "processing") {
       return false;
     }
 
@@ -252,23 +257,23 @@ const addClip = async (client: Client, file: string, text: Awaited<ReturnType<ty
     return true;
   });
 
-  if (clip.state === "failed") {
+  if (clip.status === "failed") {
     throw new Error(`${file} (${clip.id}): ${clip.error ?? "its frames could not be cut"}`);
   }
 
-  return { file, id: clip.id, title: clip.title };
+  return { file, id: clip.id, name: clip.name };
 };
 
 const addEffect = async (client: Client, folder: string) => {
   const input = readEffectFolder(folder);
   consola.start(`Uploading ${folder}`);
-  const { effect, id } = await client.references.addEffect(input);
+  const { id, name } = await client.references.addEffect(input);
 
-  return { effect: effect.id, file: folder, id, title: effect.title };
+  return { effect: input.effect.id, file: folder, id, name };
 };
 
 const textOf = async (rawArgs: string[]) => {
-  const input = referencesAddInput
+  const input = referencesAddClipInput
     .omit({ video_url: true })
     .safeParse(await readMediaInput(addFields, rawArgs, refuseUpload));
 
@@ -284,7 +289,7 @@ const addCommand = defineCommand({
   args: addArgs,
   meta: {
     description:
-      "Add recordings and effects to the references library as drafts (admins only). A recording's frames are cut and its text drafted on the server; an effect is uploaded as its folder describes it. Check and publish them under Manage at /references.",
+      "Add recordings and effects to the references library in private (admins only). A recording's frames are cut and its text drafted on the server; an effect is uploaded as its folder describes it. Check and publish them under Manage at /references.",
     name: "add",
   },
   run: async ({ args, rawArgs }) => {
@@ -310,8 +315,8 @@ const addCommand = defineCommand({
       const drafts = added.flat();
 
       if (!writeStructured({ added: drafts, failed }, args)) {
-        for (const { id, title } of drafts) {
-          consola.success(`${id}  ${title}`);
+        for (const { id, name } of drafts) {
+          consola.success(`${id}  ${name}`);
         }
 
         if (drafts.length > 0) {

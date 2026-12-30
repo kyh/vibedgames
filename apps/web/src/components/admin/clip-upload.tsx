@@ -21,7 +21,7 @@ const checkSize = (file: File) => {
   }
 };
 
-/** Picks recordings, uploads them and adds each as an unpublished clip. */
+/** Picks recordings, uploads them and adds each as a private clip. */
 export const ClipUpload = () => {
   const orpc = useORPC();
   const qc = useQueryClient();
@@ -49,7 +49,7 @@ export const ClipUpload = () => {
           throw new Error(`${file.name} did not upload (${sent.status}). Try it again.`);
         }
 
-        await orpc.references.add.call({ game: game.trim(), video_url: slot.fileUrl });
+        await orpc.references.addClip.call({ game: game.trim(), video_url: slot.fileUrl });
       });
     },
     onError: (error) => {

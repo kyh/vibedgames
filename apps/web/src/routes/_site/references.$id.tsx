@@ -18,19 +18,19 @@ import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clip
 
 const MAX_LISTED = 50;
 
-type Clip = Extract<ReferenceDetail, { type: "clip" }>;
+type Clip = Extract<ReferenceDetail, { kind: "clip" }>;
 
-type Effect = Extract<ReferenceDetail, { type: "effect" }>;
+type Effect = Extract<ReferenceDetail, { kind: "effect" }>;
 
 interface Timing {
   at_ms: number;
   what: string;
 }
 
-const promptFor = (reference: { id: string; title: string }, type: ReferenceDetail["type"]) =>
-  type === "effect"
-    ? `Add the Vibedgames effect "${reference.title}" to my game. Get it with \`vg references get ${reference.id}\` (or the references_get tool), then fit its colour, size and timing to the game.`
-    : `Study the Vibedgames clip "${reference.title}" and give my game the same feel. Open it with \`vg references get ${reference.id}\` (or the references_get tool) and read the timing off its frames.`;
+const promptFor = ({ id, kind, name }: ReferenceDetail) =>
+  kind === "effect"
+    ? `Add the Vibedgames effect "${name}" to my game. Get it with \`vg references get ${id}\` (or the references_get tool), then fit its colour, size and timing to the game.`
+    : `Study the Vibedgames clip "${name}" and give my game the same feel. Open it with \`vg references get ${id}\` (or the references_get tool) and read the timing off its frames.`;
 
 const CopyPrompt = ({ prompt }: { prompt: string }) => {
   const { copied, copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
@@ -63,21 +63,21 @@ const List = ({ heading, items }: { heading: string; items: readonly string[] })
 
 const Layout = ({
   children,
+  description,
+  name,
   prompt,
   sheet,
   source,
-  summary,
   timings,
-  title,
   video,
 }: {
   children: React.ReactNode;
+  description: string;
+  name: string;
   prompt: string;
   sheet: string;
   source: string;
-  summary: string;
   timings: readonly Timing[];
-  title: string;
   video: string;
 }) => {
   const player = useRef<HTMLVideoElement>(null);
@@ -86,9 +86,9 @@ const Layout = ({
     <>
       <header className="space-y-4">
         <h1 className="text-3xl font-medium leading-[0.9] -tracking-[0.03em] sm:text-5xl">
-          {title}
+          {name}
         </h1>
-        <p className="text-muted-foreground leading-relaxed">{summary}</p>
+        <p className="text-muted-foreground leading-relaxed">{description}</p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <CopyPrompt prompt={prompt} />
           <span className="text-muted-foreground text-xs">{source}</span>
@@ -97,7 +97,7 @@ const Layout = ({
       <video
         ref={player}
         src={video}
-        aria-label={title}
+        aria-label={name}
         controls
         loop
         muted
@@ -132,7 +132,7 @@ const Layout = ({
           </ol>
         </section>
       )}
-      <img src={sheet} alt={`Frames of ${title}, labelled in milliseconds`} className="w-full" />
+      <img src={sheet} alt={`Frames of ${name}, labelled in milliseconds`} className="w-full" />
       {children}
     </>
   );
@@ -140,10 +140,10 @@ const Layout = ({
 
 const EffectPage = ({ effect }: { effect: Effect }) => (
   <Layout
-    title={effect.title}
-    summary={effect.summary}
+    name={effect.name}
+    description={effect.description}
     source={ENGINE_NAMES[effect.engine]}
-    prompt={promptFor(effect, "effect")}
+    prompt={promptFor(effect)}
     video={effect.video_url}
     sheet={effect.image_url}
     timings={effect.timings}
@@ -190,16 +190,16 @@ const ClipPage = ({ clip }: { clip: Clip }) => {
   const effects = useQuery(
     orpc.references.search.queryOptions({
       enabled: clip.effects.length > 0,
-      input: { limit: MAX_LISTED, type: "effect" },
+      input: { kind: "effect", limit: MAX_LISTED },
     }),
   );
 
   return (
     <Layout
-      title={clip.title}
-      summary={clip.summary}
+      name={clip.name}
+      description={clip.description}
       source={clip.game === null ? "Clip" : `Recorded in ${clip.game}`}
-      prompt={promptFor(clip, "clip")}
+      prompt={promptFor(clip)}
       video={clip.video_url}
       sheet={clip.moment.url}
       timings={clip.timings}
@@ -209,7 +209,7 @@ const ClipPage = ({ clip }: { clip: Clip }) => {
         heading="Effects that do this"
         items={(effects.data?.references ?? [])
           .filter(({ id }) => clip.effects.includes(id))
-          .map(({ id, title }) => `[${title}](/references/${id})`)}
+          .map(({ id, name }) => `[${name}](/references/${id})`)}
       />
     </Layout>
   );
@@ -255,7 +255,7 @@ const ReferencePage = () => {
       >
         All references
       </Link>
-      {reference.type === "effect" ? (
+      {reference.kind === "effect" ? (
         <EffectPage effect={reference} />
       ) : (
         <ClipPage clip={reference} />
@@ -270,8 +270,8 @@ export const Route = createFileRoute("/_site/references/$id")({
   head: ({ loaderData }) => ({
     meta: loaderData
       ? [
-          { title: `${loaderData.title} — Vibedgames` },
-          { content: loaderData.summary, name: "description" },
+          { title: `${loaderData.name} — Vibedgames` },
+          { content: loaderData.description, name: "description" },
         ]
       : [],
   }),

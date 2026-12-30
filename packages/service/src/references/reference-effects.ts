@@ -1,61 +1,27 @@
-import type {
-  ManagedEffect,
-  referencesAddEffectInput,
-} from "@repo/contract/references/references-schema";
-import type { referenceEffect } from "@repo/db/drizzle-schema";
+import type { referencesAddEffectInput } from "@repo/contract/references/references-schema";
 import { effectFiles } from "@repo/contract/references/effect-files";
-import {
-  EFFECT_PICTURES,
-  effectMeta,
-  effectReference,
-} from "@repo/contract/references/references-schema";
-import { referenceEffect as effects } from "@repo/db/drizzle-schema";
+import { EFFECT_PICTURES, effectReference } from "@repo/contract/references/references-schema";
+import { reference } from "@repo/db/drizzle-schema";
 import { ORPCError } from "@orpc/server";
-import { and, eq, ne } from "drizzle-orm";
 import type { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
 import { deletePrefix } from "../storage/signed-urls.ts";
-import { bucketOf, siteUrl } from "./library-storage.ts";
-import { REFERENCE_MEDIA_PATH, referencePrefix } from "./reference-media.ts";
-
-type EffectRow = typeof referenceEffect.$inferSelect;
+import { bucketOf } from "./library-storage.ts";
+import { referencePrefix } from "./reference-media.ts";
+import { findReference, removeReference } from "./reference-store.ts";
+import type { ReferenceRow } from "./reference-view.ts";
 
 const CODE = "files.json";
 
 const effectCode = effectReference.shape.files;
 
-/** An effect as search and the admin page list it: everything but its code. */
-export const effectDetail: (context: ORPCContext, row: EffectRow) => ManagedEffect["effect"] = (
-  context,
-  row,
-) => {
-  const at = (file: string) => siteUrl(context, `${REFERENCE_MEDIA_PATH}/${row.id}/${file}`);
-
-  return {
-    ...effectMeta.parse(row.meta),
-    image_url: at(EFFECT_PICTURES.sheet),
-    type: "effect",
-    video_url: at(EFFECT_PICTURES.preview),
-  };
-};
-
-export const managedEffectOf: (context: ORPCContext, row: EffectRow) => ManagedEffect = (
-  context,
-  row,
-) => ({
-  created_at: row.createdAt,
-  effect: effectDetail(context, row),
-  id: row.id,
-  state: row.state,
-});
-
 /** The effect's code, as its upload stored it. */
-export const readCode = async (context: ORPCContext, row: EffectRow) => {
+export const readCode = async (context: ORPCContext, row: ReferenceRow) => {
   const object = await bucketOf(context).bucket.get(`${referencePrefix(row.id)}${CODE}`);
 
   if (!object) {
-    throw new ORPCError("NOT_FOUND", { message: `The code of "${row.slug}" is missing.` });
+    throw new ORPCError("NOT_FOUND", { message: `The code of "${row.name}" is missing.` });
   }
 
   return effectCode.parse(JSON.parse(new TextDecoder().decode(await object.arrayBuffer())));
@@ -95,78 +61,59 @@ const checked = ({ effect, files, preview, sheet }: z.infer<typeof referencesAdd
 
 const newVersionId = () => `effect-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
 
-const findVersion = async (context: ORPCContext, id: string) => {
-  const row = await context.db.query.referenceEffect.findFirst({ where: { id } });
-
-  if (!row) {
-    throw new ORPCError("NOT_FOUND", { message: `No effect version "${id}".` });
-  }
-
-  return row;
-};
-
-export const removeEffect = async (context: ORPCContext, id: string) => {
-  const row = await findVersion(context, id);
-
-  await deletePrefix({ prefix: referencePrefix(row.id), r2: bucketOf(context) });
-  await context.db.delete(effects).where(eq(effects.id, row.id));
-};
-
-/** Stores an upload as the effect's draft, in place of any earlier draft. */
+/**
+ * Stores an upload as a private version of its effect, in place of any earlier
+ * one nobody has published. Its files go up first, so a row never points at
+ * files that are not there.
+ */
 export const addEffect = async (
   context: ORPCContext,
   input: z.infer<typeof referencesAddEffectInput>,
   createdBy: string,
 ) => {
   const { code, preview, sheet } = checked(input);
-  const { bucket } = bucketOf(context);
+  const { description, engine, id: slug, name, tags, timings, ...details } = input.effect;
+  const r2 = bucketOf(context);
   const id = newVersionId();
-  const at = (file: string) => `${referencePrefix(id)}${file}`;
+  const prefix = referencePrefix(id);
 
-  await Promise.all([
-    bucket.put(at(CODE), JSON.stringify(code), {
-      httpMetadata: { contentType: "application/json" },
-    }),
-    bucket.put(at(EFFECT_PICTURES.preview), preview, {
-      httpMetadata: { contentType: "video/mp4" },
-    }),
-    bucket.put(at(EFFECT_PICTURES.sheet), sheet, { httpMetadata: { contentType: "image/jpeg" } }),
-  ]);
+  const put = async (file: string, body: string | Uint8Array, contentType: string) =>
+    await r2.bucket.put(`${prefix}${file}`, body, { httpMetadata: { contentType } });
 
-  const slug = input.effect.id;
-
-  const earlier = await context.db.query.referenceEffect.findMany({
-    where: { slug, state: "draft" },
+  const unpublished = await context.db.query.reference.findMany({
+    where: { publishedAt: { isNull: true }, slug },
   });
 
-  await context.db
-    .insert(effects)
-    .values({ createdBy, id, meta: input.effect, slug, state: "draft" });
+  try {
+    await Promise.all([
+      put(CODE, JSON.stringify(code), "application/json"),
+      put(EFFECT_PICTURES.preview, preview, "video/mp4"),
+      put(EFFECT_PICTURES.sheet, sheet, "image/jpeg"),
+    ]);
+
+    await context.db.insert(reference).values({
+      createdBy,
+      description,
+      details,
+      engine,
+      id,
+      kind: "effect",
+      name,
+      slug,
+      status: "ready",
+      tags,
+      timings,
+    });
+  } catch (error) {
+    await deletePrefix({ prefix, r2 });
+    throw error;
+  }
 
   await Promise.all(
-    earlier.map(async (draft) => {
-      await removeEffect(context, draft.id);
+    unpublished.map(async (earlier) => {
+      await removeReference(context, earlier.id);
     }),
   );
 
-  return await findVersion(context, id);
-};
-
-/** Makes one version the live one and keeps the version it replaces as `old`, or hides it. */
-export const publishEffect = async (context: ORPCContext, id: string, published: boolean) => {
-  const row = await findVersion(context, id);
-
-  if (published) {
-    await context.db.batch([
-      context.db
-        .update(effects)
-        .set({ state: "old" })
-        .where(and(eq(effects.slug, row.slug), eq(effects.state, "live"), ne(effects.id, id))),
-      context.db.update(effects).set({ state: "live" }).where(eq(effects.id, id)),
-    ]);
-  } else if (row.state === "live") {
-    await context.db.update(effects).set({ state: "old" }).where(eq(effects.id, id));
-  }
-
-  return await findVersion(context, id);
+  return await findReference(context, id);
 };

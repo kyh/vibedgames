@@ -22,10 +22,10 @@ richer.
 
 - **Fix the bodies first.** An effect dresses a hit, it does not make one: the
   wind-up, the freeze and what the target's body does come before particles.
-  Open a clip of the same moment (`vg references search "…" --type clip`),
+  Open a clip of the same moment (`vg references search "…" --kind clip`),
   match those, then add effects around the contact point without hiding it.
 - **Look in the references library before writing one.**
-  `vg references search "heavy sword hit" --type effect --engine three` (or `phaser`) finds finished
+  `vg references search "heavy sword hit" --kind effect --engine three` (or `phaser`) finds finished
   effects for three.js and Phaser, and `vg references get <id>` copies the
   source into `src/effects/` (over MCP: `references_search`,
   `references_get`). Look at its frames first. Then fit its colour, size and

@@ -16,7 +16,7 @@ import {
   jobStatusInput,
 } from "./asset/workflow.ts";
 import { contract } from "./index.ts";
-import { referencesAddInput } from "./references/references-schema.ts";
+import { referencesAddClipInput } from "./references/references-schema.ts";
 import { skillsInput } from "./skills/skills-schema.ts";
 
 const proceduresIn: (
@@ -234,7 +234,7 @@ export const CAPABILITIES: Capabilities = {
     procedures: [contract.playtest.run],
   },
   "references add": {
-    input: referencesAddInput,
+    input: referencesAddClipInput,
     noFlag: { names: ["video_url"], why: "the command uploads the recordings it is given" },
     noTool: "adds to the site's own library, which only its admins may do",
     ownFlags: {
@@ -242,7 +242,7 @@ export const CAPABILITIES: Capabilities = {
       why: "the recordings on this machine, one clip each, and the folders of effects",
     },
     procedures: [
-      contract.references.add,
+      contract.references.addClip,
       contract.references.addEffect,
       contract.references.process,
     ],
@@ -292,9 +292,7 @@ export const PROCEDURES_WITHOUT_COMMAND: readonly {
       contract.connectedApps.list,
       contract.connectedApps.revoke,
       contract.references.delete,
-      contract.references.deleteEffect,
       contract.references.list,
-      contract.references.publishEffect,
       contract.references.recut,
       contract.references.update,
     ],

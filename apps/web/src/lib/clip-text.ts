@@ -1,6 +1,9 @@
-import type { ManagedClip } from "@repo/contract/references/references-schema";
+import type { ReferenceDetail } from "@repo/contract/references/references-schema";
 
-type Clip = NonNullable<ManagedClip["clip"]>;
+type Clip = Pick<
+  Extract<ReferenceDetail, { kind: "clip" }>,
+  "effects" | "tags" | "take" | "timings"
+>;
 
 const TIMING = /^(?<at>\d+)\s*(?:ms)?[\s:]+(?<what>\S.*)$/u;
 

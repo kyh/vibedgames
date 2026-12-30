@@ -3,16 +3,13 @@ import { z } from "zod";
 import { adminBase, anyAdminBase, publicBase, requiresScope } from "../base.ts";
 import { documented } from "../openapi.ts";
 import {
-  clipIdInput,
-  effectVersionInput,
-  managedClip,
-  managedEffect,
+  managedReference,
+  referenceIdInput,
+  referencesAddClipInput,
   referencesAddEffectInput,
-  referencesAddInput,
   referencesGetInput,
   referencesGetOutput,
   referencesProcessInput,
-  referencesPublishEffectInput,
   referencesRecutInput,
   referencesSearchInput,
   referencesSearchOutput,
@@ -21,52 +18,42 @@ import {
 
 /** The references library: effects to copy into a game and clips of games to study, plus how both get in. */
 export const referencesContract = {
-  add: anyAdminBase
+  addClip: anyAdminBase
     .meta(requiresScope("generate"))
     .meta(
       documented({
         description:
-          "Adds a recording to the library as an unpublished clip and starts cutting its frames. Follow with `references.process` until its state is `ready`; an admin then checks and publishes it under Manage at /references. Admins only. Backs `vg references add`.",
+          "Adds a recording to the library as a private clip and starts cutting its frames. Follow with `references.process` until its status is `ready`; an admin then checks and publishes it under Manage at /references. Admins only. Backs `vg references add`.",
         errors: [403, 412],
         summary: "Add a reference clip",
       }),
     )
-    .input(referencesAddInput)
-    .output(managedClip),
+    .input(referencesAddClipInput)
+    .output(managedReference),
 
   addEffect: anyAdminBase
     .meta(requiresScope("generate"))
     .meta(
       documented({
         description:
-          "Adds an effect to the library as a draft, replacing an earlier draft of it; a live version stays up until an admin publishes this one under Manage at /references. Admins only. Backs `vg references add` when it is given a folder.",
+          "Adds an effect to the library as a private version, replacing one nobody has published yet; its public version stays up until an admin publishes this one under Manage at /references. Admins only. Backs `vg references add` when it is given a folder.",
         errors: [403, 412],
         summary: "Add a reference effect",
       }),
     )
     .input(referencesAddEffectInput)
-    .output(managedEffect),
+    .output(managedReference),
 
   delete: adminBase
     .meta(
       documented({
-        description: "Deletes a clip and its files. Admin only.",
+        description:
+          "Deletes a clip, or one uploaded version of an effect, and its files. Admin only.",
         errors: [404],
-        summary: "Delete a reference clip",
+        summary: "Delete a reference",
       }),
     )
-    .input(clipIdInput)
-    .output(z.object({ success: z.literal(true) })),
-
-  deleteEffect: adminBase
-    .meta(
-      documented({
-        description: "Deletes one version of an effect and its files. Admin only.",
-        errors: [404],
-        summary: "Delete a version of a reference effect",
-      }),
-    )
-    .input(effectVersionInput)
+    .input(referenceIdInput)
     .output(z.object({ success: z.literal(true) })),
 
   get: publicBase
@@ -85,36 +72,24 @@ export const referencesContract = {
     .meta(
       documented({
         description:
-          "Lists every clip and every version of each effect, newest first, with its state. Admin only.",
+          "Lists every clip and every uploaded version of each effect, newest first, private ones included. Admin only.",
         summary: "List references",
       }),
     )
-    .output(z.object({ clips: z.array(managedClip), effects: z.array(managedEffect) })),
+    .output(z.object({ references: z.array(managedReference) })),
 
   process: anyAdminBase
     .meta(requiresScope("generate"))
     .meta(
       documented({
         description:
-          "Moves a new clip along: starts the job that cuts its frames once there is room for it, waits up to `wait_seconds`, then stores the frames and drafts its text. Call it until the state is not `processing`. Admins only.",
+          "Moves a new clip along: starts the job that cuts its frames once there is room for it, waits up to `wait_seconds`, then stores the frames and drafts its text. Call it until the status is not `processing`. Admins only.",
         errors: [403, 404],
         summary: "Process a reference clip",
       }),
     )
     .input(referencesProcessInput)
-    .output(managedClip),
-
-  publishEffect: adminBase
-    .meta(
-      documented({
-        description:
-          "Publishes one version of an effect in place of the live one, which is kept as an old version, or hides it. Admin only.",
-        errors: [404],
-        summary: "Publish a reference effect",
-      }),
-    )
-    .input(referencesPublishEffectInput)
-    .output(managedEffect),
+    .output(managedReference),
 
   recut: adminBase
     .meta(
@@ -126,7 +101,7 @@ export const referencesContract = {
       }),
     )
     .input(referencesRecutInput)
-    .output(managedClip),
+    .output(managedReference),
 
   search: publicBase
     .meta(
@@ -142,11 +117,12 @@ export const referencesContract = {
   update: adminBase
     .meta(
       documented({
-        description: "Edits a clip's text, and publishes or hides it. Admin only.",
-        errors: [404, 412],
-        summary: "Edit or publish a reference clip",
+        description:
+          "Edits a reference's text, and publishes or hides it. Publishing a version of an effect hides the one it replaces, which stays in the library. Admin only.",
+        errors: [400, 404, 412],
+        summary: "Edit or publish a reference",
       }),
     )
     .input(referencesUpdateInput)
-    .output(managedClip),
+    .output(managedReference),
 };

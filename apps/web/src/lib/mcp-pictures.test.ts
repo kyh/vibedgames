@@ -13,7 +13,7 @@ const SHEET = "effect-0123456789ab/sheet.jpg";
 
 const answer = (image_url: string) => ({
   content: [{ text: "Spark", type: "text" as const }],
-  structuredContent: { image_url, type: "effect" },
+  structuredContent: { image_url, kind: "effect" },
 });
 
 test("an opened effect carries its frames as a picture", async () => {

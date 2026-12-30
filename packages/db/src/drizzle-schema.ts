@@ -242,70 +242,86 @@ export interface ReferenceCut {
   width: number;
 }
 
-/** One thing that happens in a clip, and when. */
+/** One thing that happens in a reference, and when. */
 export interface ReferenceTiming {
   at_ms: number;
   what: string;
 }
 
+/** What an agent needs to use an effect, beside the columns every reference has. */
+export interface ReferenceEffectDetails {
+  controls: { default: string; name: string; what: string }[];
+  cost: { draw_calls: number; particles: number };
+  credit: { license: string; name: string; url: string } | null;
+  duration_ms: number | null;
+  notes: string[];
+  usage: string;
+}
+
 /**
- * A recorded gameplay clip in the references library. Its media is in R2 under `references/{id}/{cutId}/`:
- * the last finished cut's, so a clip being cut again keeps showing the old one.
+ * The references library, one row each, of either `kind`. Every row has a name,
+ * a description, tags, timings and a `visibility`: a `private` one is for
+ * admins, a `public` one is in every agent's search and on the site. Files are
+ * in R2 under `references/{id}/`.
+ *
+ * An `effect` is one upload of code an agent copies into a game, always
+ * `ready`: its `slug` is the id agents ask for, and `engine` and `details` are
+ * set. Its files never change, so uploading the slug again adds a row, and at
+ * most one row of a slug is public.
+ *
+ * A `clip` is a recorded moment of a game to study. `status` is where its cut
+ * is: `processing`, then `ready` or `failed`, and `processing` again when it is
+ * cut anew. `cut` and `cutId` are the last finished cut's, so a clip being cut
+ * again keeps showing the old one.
+ *
+ * `publishedAt` is when it last became public, and stays when it is hidden:
+ * null means nobody has published it yet.
  */
-export const referenceClip = sqliteTable(
-  "reference_clip",
+export const reference = sqliteTable(
+  "reference",
   {
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
       .notNull(),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
-    /** What the finished cut measured, as the `reference-clip` recipe reports it; null before the first. */
+    /** What the finished cut measured, as the `reference-clip` recipe reports it. */
     cut: text("cut", { mode: "json" }).$type<ReferenceCut>(),
-    /** The finished cut's folder in R2. */
+    /** The finished cut's folder in R2: the id of the job that made it. */
     cutId: text("cut_id"),
+    description: text("description").default("").notNull(),
+    details: text("details", { mode: "json" }).$type<ReferenceEffectDetails>(),
+    /** Slugs of effects that do what a clip shows. */
     effects: text("effects", { mode: "json" }).$type<string[]>().default([]).notNull(),
+    engine: text("engine", { enum: ["three", "phaser"] }),
     error: text("error"),
+    /** The game a clip was recorded in, credited beside it. */
     game: text("game").default("").notNull(),
     id: text("id").primaryKey().notNull(),
-    /** The media job cutting its frames; null while it waits for a slot. */
+    /** The media job cutting a clip's frames; null while it waits for a slot. */
     jobId: text("job_id"),
+    kind: text("kind", { enum: ["effect", "clip"] }).notNull(),
     momentSeconds: real("moment_seconds"),
-    /** Set while every agent and the site can see it. */
+    name: text("name").default("").notNull(),
     publishedAt: integer("published_at", { mode: "timestamp_ms" }),
-    sourceUrl: text("source_url").notNull(),
-    state: text("state", { enum: ["processing", "ready", "failed"] }).notNull(),
-    summary: text("summary").default("").notNull(),
+    slug: text("slug"),
+    /** The recording a clip is cut from. */
+    sourceUrl: text("source_url"),
+    status: text("status", { enum: ["processing", "ready", "failed"] }).notNull(),
     tags: text("tags", { mode: "json" }).$type<string[]>().default([]).notNull(),
     take: text("take", { mode: "json" }).$type<string[]>().default([]).notNull(),
     timings: text("timings", { mode: "json" }).$type<ReferenceTiming[]>().default([]).notNull(),
-    title: text("title").default("").notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
       .$onUpdate(() => new Date())
       .notNull(),
-  },
-  (table) => [index("reference_clip_published_idx").on(table.publishedAt)],
-);
-
-/**
- * One uploaded version of an effect in the references library: code an agent
- * copies into a game. Its code and pictures are in R2 under `references/{id}/`
- * and never change; a new upload is a new row. At most one version of a
- * `slug` is live and one is a draft.
- */
-export const referenceEffect = sqliteTable(
-  "reference_effect",
-  {
-    createdAt: integer("created_at", { mode: "timestamp_ms" })
-      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+    visibility: text("visibility", { enum: ["private", "public"] })
+      .default("private")
       .notNull(),
-    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
-    id: text("id").primaryKey().notNull(),
-    /** Its `effect.json`, which the contract's `effectMeta` describes. */
-    meta: text("meta", { mode: "json" }).$type<unknown>().notNull(),
-    /** The id agents ask for, `hit-burst`; every version of an effect shares it. */
-    slug: text("slug").notNull(),
-    state: text("state", { enum: ["draft", "live", "old"] }).notNull(),
   },
-  (table) => [index("reference_effect_slug_state_idx").on(table.slug, table.state)],
+  (table) => [
+    index("reference_visibility_idx").on(table.visibility, table.publishedAt),
+    uniqueIndex("reference_public_slug_unique")
+      .on(table.slug)
+      .where(sql`visibility = 'public'`),
+  ],
 );

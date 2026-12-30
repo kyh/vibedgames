@@ -23,6 +23,8 @@ const ClipsSkeleton = () => (
 export const ManageReferences = () => {
   const orpc = useORPC();
   const list = useQuery(orpc.references.list.queryOptions());
+  const clips = list.data?.references.filter(({ kind }) => kind === "clip") ?? [];
+  const effects = list.data?.references.filter(({ kind }) => kind === "effect") ?? [];
 
   return (
     <section aria-label="Manage references" className="w-full max-w-3xl space-y-6">
@@ -33,15 +35,13 @@ export const ManageReferences = () => {
             Couldn&apos;t load the references. Try reloading.
           </p>
         )}
-        {list.data && list.data.effects.length > 0 && (
-          <EffectVersions effects={list.data.effects} />
-        )}
-        {list.data?.clips.length === 0 && (
+        {effects.length > 0 && <EffectVersions versions={effects} />}
+        {list.data && clips.length === 0 && (
           <p className="text-muted-foreground text-sm">No clips yet.</p>
         )}
-        {list.data && list.data.clips.length > 0 && (
+        {clips.length > 0 && (
           <ul className="divide-y divide-white/10 border-t border-white/10">
-            {list.data.clips.map((clip) => (
+            {clips.map((clip) => (
               <ClipEditor key={clip.id} listed={clip} />
             ))}
           </ul>

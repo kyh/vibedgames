@@ -16,14 +16,14 @@ const about = (id: string) => ({
   controls: [],
   cost: { draw_calls: 1, particles: 0 },
   credit: null,
+  description: "A spark.",
   duration_ms: 200,
   engine: "three",
   id,
+  name: "Spark",
   notes: [],
-  summary: "A spark.",
   tags: ["impact"],
   timings: [],
-  title: "Spark",
   usage: "spark",
 });
 

@@ -127,7 +127,7 @@ const ADMIN_EMAIL = "admin@vibedgames.com";
 const fixture = (name: string) =>
   readFileSync(path.join(import.meta.dirname, "fixtures", name)).toString("base64");
 
-const addSpark = async (page: Page, baseUrl: string, title: string) => {
+const addSpark = async (page: Page, baseUrl: string, name: string) => {
   const headers = { origin: baseUrl };
 
   const signedIn = await page.request.post(`${baseUrl}/api/auth/sign-in/email-otp`, {
@@ -145,14 +145,14 @@ const addSpark = async (page: Page, baseUrl: string, title: string) => {
         controls: [],
         cost: { draw_calls: 1, particles: 0 },
         credit: null,
+        description: "A spark for the end-to-end flow.",
         duration_ms: 2000,
         engine: "phaser",
         id: "e2e-spark",
+        name,
         notes: [],
-        summary: "A spark for the end-to-end flow.",
         tags: ["impact"],
         timings: [{ at_ms: 1000, what: "It lands" }],
-        title,
         usage: "spark()",
       },
       files: [{ content: "export const spark = 1;", path: "e2e-spark/e2e-spark.ts" }],
@@ -348,19 +348,20 @@ export const FLOWS = {
       "apps/web/src/routes/_site/references.index.tsx",
       "apps/web/src/routes/_site/references.$id.tsx",
       "packages/service/src/references/reference-effects.ts",
+      "packages/service/src/references/reference-store.ts",
     ],
     route: "/references",
     run: async ({ baseUrl, page, stamp }) => {
-      const title = `E2E spark ${stamp}`;
-      await addSpark(page, baseUrl, title);
+      const name = `E2E spark ${stamp}`;
+      await addSpark(page, baseUrl, name);
       await page.goto(`${baseUrl}/references?manage=true`, { waitUntil: "networkidle" });
-      const row = page.getByRole("listitem").filter({ hasText: title });
+      const row = page.getByRole("listitem").filter({ hasText: name });
       await row.locator("summary").click({ timeout: SEEN_WITHIN_MS });
       await row.getByRole("button", { name: "Publish" }).click();
       await row.getByRole("button", { name: "Unpublish" }).waitFor({ timeout: SEEN_WITHIN_MS });
 
       await page.goto(`${baseUrl}/references/e2e-spark`, { waitUntil: "networkidle" });
-      const shown = await see(page, title);
+      const shown = await see(page, name);
       await page.waitForFunction(
         () => (document.querySelector("video")?.readyState ?? 0) >= HTMLMediaElement.HAVE_METADATA,
         undefined,
@@ -375,7 +376,7 @@ export const FLOWS = {
       await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
       await row.waitFor({ state: "detached", timeout: SEEN_WITHIN_MS });
 
-      return [shown, `${title} gone after Delete`];
+      return [shown, `${name} gone after Delete`];
     },
     signsInItself: true,
     summary: "Upload an effect as an admin, publish it, jump its video to the impact, delete it",
