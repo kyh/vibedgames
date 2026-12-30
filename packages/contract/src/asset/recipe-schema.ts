@@ -339,6 +339,42 @@ export const bakeInput = z.object({
   wait_seconds: waitSeconds,
 });
 
+export const lowPolyInput = z.object({
+  model_url: mediaUrl("The detailed GLB, rigged or not"),
+  size: z
+    .number()
+    .int()
+    .min(128)
+    .max(4096)
+    .default(1024)
+    .describe("Size of the new textures in px; 1024 by default"),
+  triangles: z.number().int().min(50).max(200_000).describe("Triangles to keep, at most"),
+  wait_seconds: waitSeconds,
+});
+
+export const repaintInput = z.object({
+  back_url: mediaUrl("The same subject seen straight from behind").optional(),
+  front_url: mediaUrl(
+    "The whole subject seen straight on, in the model's pose, on a plain or transparent background",
+  ),
+  left_url: mediaUrl(
+    "The subject's own left side, used only where front and back leave gaps",
+  ).optional(),
+  min_overlap: z
+    .number()
+    .min(0)
+    .max(1)
+    .default(0.7)
+    .describe(
+      "Refuse the front picture when its outline shares less than this with the model's; 0.7 by default",
+    ),
+  model_url: mediaUrl("The GLB to repaint; it needs UVs and a base colour texture"),
+  right_url: mediaUrl(
+    "The subject's own right side, used only where front and back leave gaps",
+  ).optional(),
+  wait_seconds: waitSeconds,
+});
+
 export const renderInput = z.object({
   engine: z
     .enum(["cycles", "workbench"])
@@ -892,6 +928,24 @@ export const RECIPES = {
     capSeconds: 300,
     image: "blender",
     input: bakeInput,
+    tools: ["blender"],
+  },
+  "low-poly": {
+    description:
+      "Makes a light copy of a detailed model in Blender in one step: fewer triangles, new UVs, and the original's colour and surface detail baked into one set of textures. Keeps the rig and clips. `asset optimize --target_triangles` is free and enough down to about a fifth of the triangles; use this below that, where it tears.",
+    title: "Make a low-poly copy that keeps the look",
+    capSeconds: 300,
+    image: "blender",
+    input: lowPolyInput,
+    tools: ["blender"],
+  },
+  repaint: {
+    description:
+      "Paints straight-on pictures of a subject back onto its model in Blender, and returns the GLB with the same mesh, UVs, rig and clips. Sharpens the face and details `generate 3d` blurs: give it the pictures the model was made from. For another outfit or colour scheme, edit those pictures without moving the outline, then repaint. The front and back pictures do most of the work. Returns how well each outline matched and the share painted; look at the result before using it.",
+    title: "Paint pictures back onto a model",
+    capSeconds: 300,
+    image: "blender",
+    input: repaintInput,
     tools: ["blender"],
   },
   "fbx-to-glb": {
