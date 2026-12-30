@@ -6,10 +6,9 @@ export const MAX_FILE_SIZE = 10 * 1024 * 1024;
 export const MAX_TOTAL_SIZE = 200 * 1024 * 1024;
 export const MAX_FILE_COUNT = 500;
 export const MAX_SOURCE_SIZE = 100 * 1024 * 1024;
-export const MAX_UPLOAD_BODY = 100 * 1024 * 1024;
 
-/** The largest file `/api/upload` forwards on to generate storage, in bytes. */
-export const MAX_FORWARD_UPLOAD_BYTES = 50 * 1024 * 1024;
+/** The largest body `/api/upload` takes, in bytes. */
+export const MAX_UPLOAD_BODY = 100 * 1024 * 1024;
 
 const slugSchema = z
   .string()
@@ -164,12 +163,16 @@ export const browseInput = z.object({
     .trim()
     .max(100)
     .optional()
-    .describe("Words to match against a game's name, description, category and tags"),
+    .describe(
+      "Words to match against a game's name, description, categories, tags and other words people search for it by",
+    ),
   tag: z.enum(GAME_TAGS).optional().describe("Only games with this tag"),
 });
 
 const galleryGame = z.object({
-  category: z.enum(GAME_CATEGORIES),
+  categories: z
+    .array(z.enum(GAME_CATEGORIES))
+    .describe("Every category it is in, the main one first"),
   coverUrl: z.url().describe("Landscape cover image"),
   description: z.string(),
   name: z.string(),

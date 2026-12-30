@@ -31,7 +31,7 @@ const context: ORPCContext = {
   mediaJobs: undefined,
   oauthScopes: null,
   productionURL: undefined,
-  r2: { bucket },
+  r2: { bucket, siteUrl: "http://localhost:3000" },
   sendsEmail: false,
   session: {
     session: {

@@ -53,7 +53,7 @@ export const MAX_RECIPE_OUTPUT_BYTES = 64 * 1024 * 1024;
 
 const mediaUrl = (what: string) =>
   z
-    .url({ protocol: /^https$/u })
+    .url({ protocol: /^https?$/u })
     .describe(
       `${what}: a URL generate or another asset step returned, or a local file put through generate upload`,
     );

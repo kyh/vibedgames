@@ -13,7 +13,6 @@ import {
   hostedToolProcedure,
   recipeProcedure,
 } from "@repo/contract/asset/recipe-schema";
-import { isMediaUrl } from "@repo/contract/generate/media-hosts";
 import { ORPCError } from "@orpc/server";
 
 import {
@@ -25,9 +24,9 @@ import {
 } from "@repo/recipes/gltf";
 
 import type { ORPCContext } from "../orpc.ts";
-import { storeFile } from "../generate/generate-router.ts";
 import { readBytesBounded } from "../generate/provider-io.ts";
 import { os, requireSession } from "../orpc.ts";
+import { isReadableUrl, openFile, storeFile } from "../storage/stored-files.ts";
 import { manageScene, searchAssets } from "./blender.ts";
 import { recipeStatus, submitRecipe } from "./recipe-jobs.ts";
 
@@ -35,8 +34,8 @@ const GLB = "model/gltf-binary";
 
 type AddAnimations = z.infer<typeof addAnimationsInput>;
 
-const fetchModel = async (url: string, label: string) => {
-  if (!isMediaUrl(url)) {
+const fetchModel = async (context: ORPCContext, url: string, label: string) => {
+  if (!isReadableUrl(context, url)) {
     throw new ORPCError("BAD_REQUEST", {
       message: `${label}: only a URL generate or an asset procedure returned can be read; put a local file through generate upload first.`,
     });
@@ -45,7 +44,7 @@ const fetchModel = async (url: string, label: string) => {
   let response: Response;
 
   try {
-    response = await fetch(url);
+    response = await openFile(context, url);
   } catch (error) {
     throw new ORPCError("BAD_GATEWAY", {
       cause: error,
@@ -53,7 +52,7 @@ const fetchModel = async (url: string, label: string) => {
     });
   }
 
-  if (!isMediaUrl(response.url || url)) {
+  if (!isReadableUrl(context, response.url || url)) {
     throw new ORPCError("BAD_REQUEST", {
       message: `${label}: ${url} redirected off the media hosts.`,
     });
@@ -100,9 +99,9 @@ const store = async (
 ) =>
   await storeFile(context, { bytes, contentType: GLB, fileName: `${stemOf(from)}-${suffix}.glb` });
 
-const fetchEach = async function* fetchEach(urls: readonly string[]) {
+const fetchEach = async function* fetchEach(context: ORPCContext, urls: readonly string[]) {
   for (const [index, url] of urls.entries()) {
-    yield fetchModel(url, `animation_urls[${index}]`);
+    yield fetchModel(context, url, `animation_urls[${index}]`);
   }
 };
 
@@ -130,11 +129,11 @@ const asBadRequest = async <T>(work: () => Promise<T>) => {
   }
 };
 
-const mergeSameRig = async (input: AddAnimations) => {
+const mergeSameRig = async (context: ORPCContext, input: AddAnimations) => {
   try {
-    const base = await fetchModel(input.model_url, "model_url");
+    const base = await fetchModel(context, input.model_url, "model_url");
 
-    return await mergeClipsGlb(base, fetchEach(input.animation_urls), input);
+    return await mergeClipsGlb(base, fetchEach(context, input.animation_urls), input);
   } catch (error) {
     if (error instanceof Error && blenderCanTake(error)) {
       return null;
@@ -153,7 +152,7 @@ const sameRigMerge = async (context: ORPCContext, input: AddAnimations) => {
     return null;
   }
 
-  const merged = await mergeSameRig(input);
+  const merged = await mergeSameRig(context, input);
 
   if (!merged) {
     return null;
@@ -248,15 +247,15 @@ export const assetRouter = {
       (await sameRigMerge(context, input)) ??
       (await submitRecipe(context, "add-animations", input)),
   ),
-  inspect: authed.inspect.handler(async ({ input }) => {
-    const bytes = await fetchModel(input.model_url, "model_url");
+  inspect: authed.inspect.handler(async ({ context, input }) => {
+    const bytes = await fetchModel(context, input.model_url, "model_url");
 
     return await asBadRequest(async () => await inspectGlb(bytes));
   }),
 
   optimize: authed.optimize.handler(async ({ context, input }) => {
     const { model_url: url, ...options } = input;
-    const bytes = await fetchModel(url, "model_url");
+    const bytes = await fetchModel(context, url, "model_url");
     const optimized = await asBadRequest(async () => await optimizeGlb(bytes, options));
 
     return {

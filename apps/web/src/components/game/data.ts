@@ -7,11 +7,9 @@ export {
   featuredGames,
   filterGames,
   GAME_CATEGORIES,
-  GAME_TAGS,
   gameUrl,
   type FeaturedGame,
   type GameCategory,
-  type GameTag,
 } from "@repo/contract/games/featured-games";
 
 export const DEFAULT_GAME = "starfall";
@@ -23,11 +21,12 @@ export const FRAMED_POSTERS = new Set(["paper-rush"]);
 export const labelImage = ({ slug }: FeaturedGame) => `/covers/labels/${slug}.webp`;
 
 export const CATEGORY_LABELS: Record<GameCategory, string> = {
-  action: "Action",
-  arcade: "Arcade",
+  battle: "Battle",
+  "co-op": "Co-op",
   driving: "Driving",
-  rpg: "RPG",
   shooter: "Shooter",
+  sports: "Sports",
+  webcam: "Webcam",
 };
 
 export const gameSearchSchema = z.object({

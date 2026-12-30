@@ -4,16 +4,10 @@ import type { App, McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import { useApp, useHostStyles } from "@modelcontextprotocol/ext-apps/react";
 import { useEffect, useReducer, useState } from "react";
 
-import type { GameTag } from "#/components/game/data.ts";
-import { GAME_TAGS } from "#/components/game/data.ts";
+import type { GameCategory } from "#/components/game/data.ts";
+import { CATEGORY_LABELS, GAME_CATEGORIES } from "#/components/game/data.ts";
 import type { BrowseInput, BrowseOutput, GalleryGame } from "#/lib/mcp-gallery-schema.ts";
 import { browseInput, browseOutput } from "#/lib/mcp-gallery-schema.ts";
-
-const TAG_LABELS: Record<GameTag, string> = {
-  "3d": "3D",
-  camera: "Webcam",
-  multiplayer: "Multiplayer",
-};
 
 const SEARCH_DELAY_MS = 250;
 
@@ -41,14 +35,13 @@ const fromResult: (result: ToolResult) => Gallery = (result) => {
     : failed("The gallery sent data this view cannot read.");
 };
 
-const TagList = ({ tags }: { tags: readonly GameTag[] }) =>
-  tags.length === 0 ? null : (
-    <ul className="tags">
-      {tags.map((tag) => (
-        <li key={tag}>{TAG_LABELS[tag]}</li>
-      ))}
-    </ul>
-  );
+const CategoryList = ({ categories }: { categories: readonly GameCategory[] }) => (
+  <ul className="tags">
+    {categories.map((category) => (
+      <li key={category}>{CATEGORY_LABELS[category]}</li>
+    ))}
+  </ul>
+);
 
 const GameCard = ({ game, onOpen }: { game: GalleryGame; onOpen: (game: GalleryGame) => void }) => (
   <li>
@@ -62,7 +55,7 @@ const GameCard = ({ game, onOpen }: { game: GalleryGame; onOpen: (game: GalleryG
       <img src={game.coverUrl} alt="" loading="lazy" className="cover" />
       <span className="card-body">
         <span className="card-name">{game.name}</span>
-        <TagList tags={game.tags} />
+        <CategoryList categories={game.categories} />
       </span>
     </button>
   </li>
@@ -83,7 +76,7 @@ const GameDetail = ({ app, canMessage, game, onBack }: DetailProps) => (
     <img src={game.coverUrl} alt={`${game.name} cover`} className="detail-cover" />
     <div className="detail-body">
       <h2>{game.name}</h2>
-      <TagList tags={game.tags} />
+      <CategoryList categories={game.categories} />
       <p>{game.description}</p>
       <p className="host">{new URL(game.playUrl).host}</p>
       <div className="actions">
@@ -273,24 +266,24 @@ export const GalleryApp = () => {
           }}
         />
       </header>
-      <nav className="filters" aria-label="Filter by tag">
-        {[undefined, ...GAME_TAGS].map((tag) => (
+      <nav className="filters" aria-label="Filter by category">
+        {[undefined, ...GAME_CATEGORIES].map((category) => (
           <button
             type="button"
-            key={tag ?? "all"}
-            aria-pressed={input.tag === tag}
+            key={category ?? "all"}
+            aria-pressed={input.category === category}
             onClick={() => {
-              filter({ ...input, tag });
+              filter({ ...input, category });
             }}
           >
-            {tag === undefined ? "All" : TAG_LABELS[tag]}
+            {category === undefined ? "All" : CATEGORY_LABELS[category]}
           </button>
         ))}
       </nav>
       {gallery.status === "loading" ? <p className="notice">Loading games…</p> : null}
       {gallery.status === "failed" ? <p className="notice">{gallery.message}</p> : null}
       {gallery.status === "ready" && gallery.result.games.length === 0 ? (
-        <p className="notice">No games match. Try another word or tag.</p>
+        <p className="notice">No games match. Try another word or category.</p>
       ) : null}
       {gallery.status === "ready" ? (
         <ul className="grid">
