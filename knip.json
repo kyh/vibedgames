@@ -11,7 +11,7 @@
       "entry": ["templates/*/src/main.{ts,tsx}", "templates/*/vite.config.ts"],
       "ignoreBinaries": ["uv"]
     },
-    "apps/factory": {
+    "apps/zero": {
       "ignoreBinaries": ["vg"]
     },
     "apps/web": {
