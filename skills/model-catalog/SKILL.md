@@ -44,7 +44,7 @@ The endpoint each task uses when the user names none. The Vibedgames MCP server'
 | Rig + animate a character    | `meshy/rigging/multi-animation`            |
 | Background removal           | `bria/guided-remove-background`            |
 
-GPT Image 2.6 is listed but not the default: switch after a side-by-side on game prompts (sprites with transparent background, UI text, edits).
+GPT Image 2.6 is listed but not the default. On sprite pose boards (an edit from a reference; one character, four boards) it was faster at about the same price and the arms swung more, but it drew the body about 12% shorter than the reference, with shorter strides, and let guide paint run onto the boots. Stay on 2.5 for those. Transparent sprites and UI text are not compared yet.
 
 Sprites and props: GPT Image 2.5 and Nano Banana 3 take `background: transparent`, which saves a background-removal pass. Normal, depth and PBR maps come from a map endpoint, not an edit prompt (image-to-image.md, "Normal, depth and PBR maps").
 

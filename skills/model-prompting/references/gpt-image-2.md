@@ -6,7 +6,7 @@ Endpoints:
 
 - `openai/gpt-image-2.5/flare/text-to-image` and `/flare/edit`: the default (`vg generate image`), faster than GPT Image 2 at comparable or better quality
 - `openai/gpt-image-2.5/sunburst/text-to-image` and `/sunburst/edit`: finest detail and the tightest scoped edits, slower
-- `openai/gpt-image-2.6/flare/text-to-image`, `/flare/edit`, `/sunburst/text-to-image` and `/sunburst/edit`: the newest, not the default yet. Same quality levels, size limits and per-token rates as 2.5; OpenAI says it generates 50% faster. Switch after a side-by-side on game prompts (sprites with transparent background, UI text, edits)
+- `openai/gpt-image-2.6/flare/text-to-image`, `/flare/edit`, `/sunburst/text-to-image` and `/sunburst/edit`: the newest, not the default yet. Same quality levels, size limits and per-token rates as 2.5; OpenAI says it generates 50% faster. How it compared on sprites is in `model-catalog`
 - `openai/gpt-image-2` and `openai/gpt-image-2/edit`: the previous generation
 
 Edit endpoints take one image to edit or up to 16 to composite.
