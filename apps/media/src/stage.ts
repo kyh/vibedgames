@@ -105,15 +105,25 @@ export const errorText = async (res: Response) => {
   }
 };
 
-/**
- * Fetches one media-host input and hands it to `put` under a name with the extension its URL,
- * content type or first bytes give it; returns that name.
- */
-export const stageFile = async (
-  file: z.infer<typeof recipeJobFile>,
-  index: number,
-  put: (name: string, body: ReadableStream<Uint8Array>) => Promise<Response>,
-) => {
+type StageInput = z.infer<typeof recipeJobFile>;
+
+const readStored = async (bucket: R2Bucket, key: string, file: StageInput) => {
+  const object = await bucket.get(key);
+
+  if (!object) {
+    throw new JobFailureError(
+      `${file.field}: ${file.url} is not stored: never uploaded, or expired.`,
+    );
+  }
+
+  return {
+    body: object.body,
+    contentType: object.httpMetadata?.contentType ?? null,
+    url: file.url,
+  };
+};
+
+const fetchMedia = async (file: StageInput) => {
   if (!isMediaUrl(file.url)) {
     throw new JobFailureError(`${file.field}: only media-host URLs can be read.`);
   }
@@ -128,8 +138,30 @@ export const stageFile = async (
     throw new JobFailureError(`${file.field}: fetching ${file.url} failed (${res.status}).`);
   }
 
-  const known = extensionOf(res.url || file.url, res.headers.get("content-type"));
-  const { head, stream } = await peek(res.body);
+  return {
+    body: res.body,
+    contentType: res.headers.get("content-type"),
+    url: res.url || file.url,
+  };
+};
+
+/**
+ * Opens one input, from R2 when it is stored there and else from its media host, and hands it to
+ * `put` under a name with the extension its URL, content type or first bytes give it; returns that
+ * name.
+ */
+export const stageFile = async (
+  bucket: R2Bucket,
+  file: StageInput,
+  index: number,
+  put: (name: string, body: ReadableStream<Uint8Array>) => Promise<Response>,
+) => {
+  const input = await (file.key === undefined
+    ? fetchMedia(file)
+    : readStored(bucket, file.key, file));
+
+  const known = extensionOf(input.url, input.contentType);
+  const { head, stream } = await peek(input.body);
   const name = `${file.field}-${index}.${known ?? sniffExtension(head)}`;
   const answer = await put(name, stream);
 
