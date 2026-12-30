@@ -999,6 +999,7 @@ export class View {
     }));
 
     const placed: { x: number; y: number; half: number }[] = [];
+    this.fx.names = [];
 
     const rank = (a: Actor) => {
       const { x, z } = a.root.position;
@@ -1036,6 +1037,13 @@ export class View {
 
       if (!hush) {
         placed.push({ half, x, y });
+
+        this.fx.names.push({
+          half: a.tagWide * size * 2,
+          x: a.root.position.x,
+          y: a.root.position.y + a.tag.position.y,
+          z: a.root.position.z,
+        });
       }
     }
   }

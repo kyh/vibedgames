@@ -15,6 +15,7 @@ const SIT = 0.42;
 const CRUMBLE = 0.07;
 const TAU = Math.PI * 2;
 const FLAT = new Set<StrokeKind>(["bloom", "claw", "crack", "crown", "dent", "ring"]);
+const RISE = 0.7;
 const EYE = { y: Math.sin(0.873), z: Math.cos(0.873) };
 
 /** A light side and a shaded side. */
@@ -132,6 +133,12 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+interface Spot {
+  x: number;
+  y: number;
+  z: number;
+}
+
 /** Everything that happens for a moment: painted strokes, chips, words, domes, falling boulders. */
 export class Fx {
   readonly group = new THREE.Group();
@@ -147,8 +154,9 @@ export class Fx {
     x: number;
     y: number;
     z: number;
-    lift: number;
-    seen: number;
+    half: number;
+    right: number;
+    up: number;
   }[] = [];
   private readonly prints = new Map<string, THREE.CanvasTexture>();
   private readonly domes: { mesh: THREE.Mesh; born: number; wait: number }[] = [];
@@ -188,11 +196,24 @@ export class Fx {
 
       sprite.visible = false;
       sprite.renderOrder = 9;
-      this.words.push({ born: -9, lift: 0, seen: 1, size: 1, sprite, text: "", x: 0, y: 0, z: 0 });
+      this.words.push({
+        born: -9,
+        half: 1,
+        right: 0,
+        size: 1,
+        sprite,
+        text: "",
+        up: 0,
+        x: 0,
+        y: 0,
+        z: 0,
+      });
       this.group.add(sprite);
     }
   }
 
+  /** Names over heads, which words keep off. */
+  names: { x: number; y: number; z: number; half: number }[] = [];
   /** Whose faces nothing may fly across. */
   faces: { x: number; y: number; z: number; r: number }[] = [];
 
@@ -701,26 +722,38 @@ export class Fx {
 
     word.sprite.material.map = print;
     word.sprite.material.needsUpdate = true;
-    Object.assign(word, {
-      born: now,
-      lift: 0,
-      seen: 1,
-      size,
-      text,
-      x,
-      y: this.above(x, y, z),
-      z,
-    });
+    const half = (0.12 + text.length * 0.17) * size;
+    Object.assign(word, { born: now, half, right: 0, size, text, up: 0, x, y, z });
+    Object.assign(word, this.room(word));
   }
 
-  private above(x: number, y: number, z: number) {
-    let high = y;
+  private room(word: Spot & { half: number; right: number; size: number; up: number }) {
+    const tall = 0.42 * word.size;
+    let best = { right: word.right, up: word.up };
+    let least = Infinity;
 
-    while (high < y + 3.2 && this.clear(x, high + 0.6, z, 1) < 1) {
-      high += 0.4;
+    for (const up of [0, 0.7, 1.4, 2.1, 2.8, -0.8, -1.6]) {
+      for (const right of [0, -0.8, 0.8, -1.6, 1.6, -2.4, 2.4, -3.2, 3.2]) {
+        let cost = Math.hypot(right, up) + Math.hypot(right - word.right, up - word.up) * 0.5;
+
+        for (const b of [...this.faces, ...this.names]) {
+          const wide = "half" in b ? b.half : b.r;
+          const high = "half" in b ? 0.25 : b.r;
+          const dx = Math.abs(word.x + right - b.x);
+          const dy = (word.y - b.y) * EYE.z - (word.z - b.z) * EYE.y + up;
+          const x = Math.max(0, wide + word.half - dx);
+          const y = Math.max(0, high + tall - Math.max(0, -dy - RISE, dy));
+          cost += x > 0 && y > 0 ? 3 + x * y * 4 : 0;
+        }
+
+        if (cost < least) {
+          least = cost;
+          best = { right, up };
+        }
+      }
     }
 
-    return high;
+    return best;
   }
 
   /** A boulder comes down: the ground gives under it. */
@@ -857,21 +890,23 @@ export class Fx {
     for (const w of this.words) {
       const age = (now - w.born) / 0.95;
       w.sprite.visible = age >= 0 && age < 1;
-      const y = w.y + Math.min(1, age * 2.2) * 1.1;
-      const bare = this.clear(w.x, y + w.lift, w.z, 0.5);
 
-      if (w.sprite.visible && bare < 1) {
-        w.lift = Math.min(1.3, w.lift + dt * 9);
-        w.seen = w.lift < 1.3 ? w.seen : Math.min(w.seen, bare);
+      if (!w.sprite.visible) {
+        continue;
       }
 
-      w.sprite.position.set(w.x, y + w.lift, w.z);
+      const spot = this.room(w);
+      const pull = 1 - Math.exp(-dt * 7);
+      w.right += (spot.right - w.right) * pull;
+      w.up += (spot.up - w.up) * pull;
+      const up = w.up + Math.min(1, age * 2.2) * RISE;
+      w.sprite.position.set(w.x + w.right, w.y + up * EYE.z, w.z - up * EYE.y);
 
       const pop =
         w.size * 0.86 * (1 + 0.45 * Math.max(0, 1 - age * 6) - 0.5 * Math.max(0, 1 - age * 16));
 
       w.sprite.scale.set(3.6 * pop, 1.2 * pop, 1);
-      w.sprite.material.opacity = (age > 0.7 ? (1 - age) / 0.3 : 1) * w.seen;
+      w.sprite.material.opacity = age > 0.7 ? (1 - age) / 0.3 : 1;
     }
 
     this.updateDomes(now);
