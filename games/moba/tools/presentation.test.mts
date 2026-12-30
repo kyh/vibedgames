@@ -15,6 +15,8 @@ import { parseFxBatch } from "../src/net/snapshot.ts";
 import { actionAvailability } from "../src/render/action-availability.ts";
 import type { UnavailableReason } from "../src/render/action-availability.ts";
 import { attackClipFrame, attackPose } from "../src/render/attack-pose.ts";
+import { createBodyFeel } from "../src/render/body-feel.ts";
+import { impactNotes, vary } from "../src/render/combat-sound.ts";
 import { layoutHeroPlates } from "../src/render/combat-plates.ts";
 import type { HeroPlate } from "../src/render/combat-plates.ts";
 import { abilityExplanation, killFeedText } from "../src/render/hud-presentation.ts";
@@ -774,4 +776,85 @@ test("Cinder Trail sends the target animation to peers at the actual burn zone",
   const [event] = hits;
   assert.ok(event?.t === "ability");
   assert.deepEqual([event.x2, event.y2, event.radius], [zone.x, zone.y, zone.radius]);
+});
+
+const still = { x: 0, y: 0 };
+
+const settleBody = (body: ReturnType<typeof createBodyFeel>, seconds: number, rate = 60) => {
+  let last = body.update(1 / rate, still.x, still.y);
+
+  for (let frame = 1; frame < seconds * rate; frame += 1) {
+    last = body.update(1 / rate, still.x, still.y);
+  }
+
+  return last;
+};
+
+const pushed = (give: number) => {
+  const body = createBodyFeel();
+  body.hit({ give, x: 1, y: 0 }, 1, 0);
+
+  return settleBody(body, 0.05).x;
+};
+
+const thrown = (melee: boolean) => {
+  const body = createBodyFeel();
+  body.strike({ give: 1, x: 1, y: 0 }, melee);
+
+  return settleBody(body, 0.05).x;
+};
+
+test("a struck body holds for the hit stop, flies along the blow, then comes home", () => {
+  const body = createBodyFeel();
+  body.hit({ give: 1, x: 1, y: 0 }, 1, 50);
+  const held = body.update(0.04, 0, 0);
+  assert.equal(held.live, 0);
+  assert.equal(held.x, 0);
+  assert.ok(held.flash > 0);
+  assert.ok(settleBody(body, 0.05).x > 8);
+  const home = settleBody(body, 1);
+  assert.ok(Math.abs(home.x) < 0.1);
+  assert.ok(Math.abs(home.tilt) < 0.1);
+  assert.equal(home.flash, 0);
+});
+
+test("a heavier body gives less ground to the same blow", () => {
+  assert.ok(pushed(0.2) < pushed(1) / 3);
+});
+
+test("melee bodies step into a swing and shooters rock back", () => {
+  assert.ok(thrown(true) > 5);
+  assert.ok(thrown(false) < -2);
+});
+
+test("a body reacts alike at 30, 60 and 144 frames a second", () => {
+  const reach = [30, 60, 144].map((rate) => {
+    const body = createBodyFeel();
+    body.hit({ give: 1, x: 1, y: 0 }, 1, 0);
+
+    return settleBody(body, 0.1, rate).x;
+  });
+
+  assert.ok(Math.max(...reach) - Math.min(...reach) < 2.5);
+});
+
+test("a dash starts once, ends once, and steps only while walking", () => {
+  const body = createBodyFeel();
+  const paces = [0, 290, 290, 1150, 1150, 1150, 290, 0];
+  const seen = paces.map((pace) => body.update(1 / 10, pace, 0));
+  assert.deepEqual(
+    seen.map((frame) => frame.started),
+    [false, false, false, true, false, false, false, false],
+  );
+  assert.equal(seen.filter((frame) => frame.landed).length, 1);
+  assert.ok(seen.some((frame) => frame.step));
+  assert.ok(seen.every((frame) => !(frame.step && frame.dashing)));
+});
+
+test("varied combat sounds stay near their written pitch", () => {
+  const low = vary(impactNotes("ironvow"), 0);
+  const high = vary(impactNotes("ironvow"), 1);
+  assert.notDeepEqual(low, high);
+  assert.equal(low.length, impactNotes("ironvow").length);
+  assert.deepEqual(impactNotes("no-such-hero"), impactNotes(undefined));
 });

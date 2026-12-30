@@ -3,6 +3,26 @@ import * as T from "three";
 import { attackClipFrame, attackPose } from "../render/attack-pose.ts";
 import type { AttackCue } from "../render/attack-pose.ts";
 
+const shareMap = (map: T.Texture | null) => {
+  if (!map) {
+    return null;
+  }
+
+  const { version } = map.source;
+  const copy = map.clone();
+  copy.source.version = version;
+
+  return copy;
+};
+
+/** How a body is pushed out of its drawn pose this frame. */
+export interface Bearing {
+  tilt: number;
+  flash: number;
+  /** The player is the one being hurt: the flash turns red. */
+  hurt: boolean;
+}
+
 const metrics = new Map<string, [number, number]>([
   ["warrior", [130, 86]],
   ["archer", [132, 73]],
@@ -45,6 +65,8 @@ export const setCell = (
   map.offset.set((cutX + (facing < 0 ? cutWidth : 0)) / width, 1 - (cutY + cutHeight) / height);
 };
 
+const STILL: Bearing = { flash: 0, hurt: false, tilt: 0 };
+
 export const createActor = (host: Phaser.Scene, key: string, height: number) => {
   const idle = host.anims.get(`${key}-idle`);
   const walk = host.anims.get(`${key}-walk`);
@@ -80,6 +102,25 @@ export const createActor = (host: Phaser.Scene, key: string, height: number) => 
 
   const pivot = key === "e-minotaur" ? (28 * height) / size : 0;
 
+  const cellAt = (
+    time: number,
+    motion: number,
+    progress: number,
+    cue: AttackCue | undefined,
+    now: number,
+  ) => {
+    const clip = motion > 0.025 ? walk : idle;
+    const strike = cue && attack ? attackClipFrame(cue, now, key, attack.frames.length) : null;
+
+    if (attack && (strike !== null || progress > 0)) {
+      const last = attack.frames.length;
+
+      return attack.frames[strike ?? Math.min(last - 1, Math.floor(progress * last))]?.frame;
+    }
+
+    return clip.frames[Math.floor(time * clip.frameRate) % clip.frames.length]?.frame;
+  };
+
   const pose = (
     time: number,
     motion: number,
@@ -89,29 +130,44 @@ export const createActor = (host: Phaser.Scene, key: string, height: number) => 
     fall = 0,
     cue?: AttackCue,
     now = 0,
+    bearing: Bearing = STILL,
   ) => {
-    let clip = motion > 0.025 ? walk : idle;
-    let index = Math.floor(time * clip.frameRate) % clip.frames.length;
-    const strike = cue && attack ? attackClipFrame(cue, now, key, attack.frames.length) : null;
-    const progress = Math.max(cast, action);
-
-    if (attack && (strike !== null || progress > 0)) {
-      clip = attack;
-      index = strike ?? Math.min(clip.frames.length - 1, Math.floor(progress * clip.frames.length));
-    }
-
-    const frame = clip.frames[index]?.frame ?? first;
-    display(frame, facing);
+    display(cellAt(time, motion, Math.max(cast, action), cue, now) ?? first, facing);
     const lean = cue && !attack ? attackPose(cue, now) : null;
-    material.rotation = -facing * fall * 1.4 - ((lean?.angle ?? 0) * Math.PI) / 180;
+    const angle = (lean?.angle ?? 0) + bearing.tilt;
+    material.rotation = -facing * fall * 1.4 - (angle * Math.PI) / 180;
+    const bright = 1 + 2.4 * bearing.flash;
+    const cool = bearing.hurt ? 1 : bright;
+    material.color.setRGB(bright, cool, cool);
     sprite.position.set((lean?.x ?? 0) + facing * pivot, 2, 0);
   };
 
   pose(0, 0, 0, 0);
 
+  const echo = (color: number) => {
+    const ghost = new T.Sprite(
+      new T.SpriteMaterial({
+        blending: T.AdditiveBlending,
+        color,
+        depthWrite: false,
+        map: shareMap(material.map),
+        rotation: material.rotation,
+        toneMapped: false,
+        transparent: true,
+      }),
+    );
+
+    ghost.center.copy(sprite.center);
+    sprite.getWorldPosition(ghost.position);
+    sprite.getWorldScale(ghost.scale);
+
+    return ghost;
+  };
+
   return {
     root,
     pose,
+    echo,
     dispose() {
       for (const map of maps.values()) {
         map.dispose();

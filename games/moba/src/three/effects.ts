@@ -113,7 +113,8 @@ export const createEffects = (
   const loader = new TextureLoader();
   const sheets = new Map<string, Texture>();
   const clips: { sprite: Sprite; start: number; frames: number; fps: number }[] = [];
-  const events: { fx: Cue; start: number; duration: number }[] = [];
+  const events: { fx: Cue; start: number; duration: number; aside: boolean }[] = [];
+  let puffs: { at: Vec2; away: Vec2; size: number; born: number }[] = [];
 
   let centerX = 0;
   let centerY = 0;
@@ -224,7 +225,7 @@ export const createEffects = (
     }
   };
 
-  const event = (fx: FxEvent, start: number) => {
+  const event = (fx: FxEvent, start: number, aside = false) => {
     if (fx.t === "kill" || fx.t === "notify" || fx.t === "gold" || fx.t === "structureDown") {
       return;
     }
@@ -257,7 +258,7 @@ export const createEffects = (
       events.shift();
     }
 
-    events.push({ fx, start, duration });
+    events.push({ aside, duration, fx, start });
   };
 
   const beam = (
@@ -418,15 +419,28 @@ export const createEffects = (
     }
   };
 
-  const hitCue = (fx: Extract<Cue, { t: "hit" }>, p: number, h: number) => {
+  const hitCue = (fx: Extract<Cue, { t: "hit" }>, p: number, h: number, aside: boolean) => {
     const { x, y } = fx;
     const fade = 1 - p;
     const col = hitColor(fx.attackerHero, fx.dtype === "magic");
     const baseRange = fx.attackerHero === undefined ? 37 : 66;
-    const range = fx.crit === true ? 100 : baseRange;
+    const range = (fx.crit === true ? 100 : baseRange) * (aside ? 0.62 : 1);
     const dir = Math.atan2(fx.ny, fx.nx);
-    shine("glow", x, h + 36, y + 20, range * 1.6, range * 1.6, col, 0.75 * fade);
-    shine("glint", x, h + 36, y + 24, range * 2 * fade, range * 1.2 * fade, WHITE, fade, dir + 0.5);
+    const cx = x - fx.nx * 12;
+    const cy = y - fx.ny * 12;
+    const quick = fade ** 2.2;
+    shine("glow", cx, h + 36, cy + 20, range * 1.3, range * 1.3, col, 0.55 * quick);
+    shine(
+      "glint",
+      cx,
+      h + 36,
+      cy + 24,
+      range * 1.4 * quick,
+      range * 0.62 * quick,
+      WHITE,
+      quick,
+      dir + 0.5,
+    );
     burst(x, y, h + 37, p, col, range, 8, dir);
   };
 
@@ -447,7 +461,7 @@ export const createEffects = (
     burst(x, y, h + 45, p, col, r * 1.3, 24);
   };
 
-  const transient = (fx: Cue, p: number) => {
+  const transient = (fx: Cue, p: number, aside: boolean) => {
     const x = "x2" in fx ? fx.x2 : fx.x;
     const y = "y2" in fx ? fx.y2 : fx.y;
 
@@ -496,7 +510,7 @@ export const createEffects = (
       }
 
       case "hit": {
-        hitCue(fx, p, h);
+        hitCue(fx, p, h, aside);
         break;
       }
 
@@ -778,6 +792,30 @@ export const createEffects = (
     }
   };
 
+  const dust = (at: Vec2, away: Vec2, size: number) => {
+    if (!quiet && puffs.length < 40 && near(at.x, at.y)) {
+      puffs.push({ at: { x: at.x, y: at.y }, away, born: time, size });
+    }
+  };
+
+  const drawDust = () => {
+    puffs = puffs.filter((puff) => time - puff.born < 0.42);
+
+    for (const { at, away, born, size } of puffs) {
+      const p = (time - born) / 0.42;
+      const spread = 1 - (1 - p) ** 3;
+
+      for (const side of [-1, 0, 1]) {
+        const reach = size * 26 * spread * (side === 0 ? 1.2 : 0.8);
+        const x = at.x + away.x * (12 + reach) - away.y * side * 15 * size * spread;
+        const y = at.y + away.y * (12 + reach) + away.x * side * 15 * size * spread;
+        const wide = size * (13 + 20 * spread);
+        const up = groundHeight(at.x, at.y) + 7 + 15 * size * p;
+        paint("smoke", x, up, y + 4, wide, wide * 0.8, 0xe4_cf_a8, 0.8 * (1 - p) ** 1.3, side + p);
+      }
+    }
+  };
+
   const warnings = (world: World, playerTeam: Team) => {
     for (const g of world.telegraphs) {
       if (!near(g.x, g.y)) {
@@ -838,6 +876,7 @@ export const createEffects = (
     mines(world);
     projectiles(world, poseOf);
     statuses(world, poseOf);
+    drawDust();
 
     for (let i = events.length - 1; i >= 0; i -= 1) {
       const cue = events[i];
@@ -851,7 +890,7 @@ export const createEffects = (
       if (p >= 1 || p < 0) {
         events.splice(i, 1);
       } else {
-        transient(cue.fx, p);
+        transient(cue.fx, p, cue.aside);
       }
     }
 
@@ -901,5 +940,5 @@ export const createEffects = (
     atlas.dispose();
   };
 
-  return { event, update, clear, dispose };
+  return { event, dust, update, clear, dispose };
 };

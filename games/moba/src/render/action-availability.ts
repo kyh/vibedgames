@@ -12,7 +12,7 @@ export type UnavailableReason =
   | "passive"
   | "cooldown";
 
-type Action = { kind: "dash" } | { kind: "ability"; key: AbilityKey };
+export type Action = { kind: "dash" } | { kind: "ability"; key: AbilityKey };
 
 type Availability = { kind: "available" } | { kind: "blocked"; reason: UnavailableReason };
 
