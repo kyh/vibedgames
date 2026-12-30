@@ -11,10 +11,10 @@ workflows:
     '.github/workflows/deploy-games.yml':
         - 'actions/checkout@v7.0.1'
         - 'pnpm/setup@v3.2.0'
-    '.github/workflows/factory-native.yml':
+    '.github/workflows/publish.yml':
         - 'actions/checkout@v7.0.1'
         - 'pnpm/setup@v3.2.0'
-    '.github/workflows/publish.yml':
+    '.github/workflows/zero-native.yml':
         - 'actions/checkout@v7.0.1'
         - 'pnpm/setup@v3.2.0'
 dependencies:
