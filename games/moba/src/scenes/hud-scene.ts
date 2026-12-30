@@ -39,6 +39,7 @@ const KEYS: AbilityKey[] = ["Q", "W", "E", "R"];
 const MINIMAP_SIZE = 232;
 const MINIMAP_H = Math.round(MINIMAP_SIZE * (WORLD.height / WORLD.width));
 const ARC_R = 28;
+const SLOT_TEXT_STROKE = 4;
 const ARC_START_DEG = 2;
 const ARC_SPAN_DEG = 88;
 const DEG = Math.PI / 180;
@@ -498,11 +499,13 @@ export class HudScene extends Scene {
 
       const cdText = this.add
         .text(0, 0, "", {
+          align: "center",
           color: "#fff",
           fontFamily: FONT,
           fontSize: "20px",
+          lineSpacing: -4,
           stroke: "#1c1410",
-          strokeThickness: 4,
+          strokeThickness: SLOT_TEXT_STROKE,
         })
         .setOrigin(0.5);
 
@@ -1913,6 +1916,9 @@ export class HudScene extends Scene {
     this.paintAbilityState(s, rank, cue);
     this.paintAbilityBlock(s, me, h, world, cue);
     s.cdText.setFontSize(cue.fontSize).setText(cue.label);
+
+    const underKey = s.keyLabel.y + s.keyLabel.height + s.cdText.height / 2 - SLOT_TEXT_STROKE;
+    s.cdText.setY(cue.label.includes("\n") ? Math.max(s.icon.y, underKey) : s.icon.y);
   }
 
   private paintAbilityState(s: Slot, rank: number, cue: SlotCue) {
