@@ -44,7 +44,8 @@ import {
   WOLF_START,
 } from "../shared/constants.ts";
 import type { PieceKind, Ware } from "../shared/constants.ts";
-import { MID, PEN, TILE, at, denOf, inPen, inside, makeField } from "./map.ts";
+import { makeField } from "./lands.ts";
+import { MID, PEN, TILE, at, denOf, inPen, inside } from "./map.ts";
 import type { Field } from "./map.ts";
 import { eyesOf, sees } from "./sight.ts";
 

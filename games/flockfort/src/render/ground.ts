@@ -26,6 +26,7 @@ import { PAINT as P } from "./palette.ts";
 import { ball, block, cone, drum, part, ring, weld } from "./shapes.ts";
 import { fencePost, ropeSpan } from "./toys.ts";
 import { hides } from "./hides.ts";
+import { setSeason } from "./seasons.ts";
 import type { Body, Sees } from "./hides.ts";
 
 const APRON = 60;
@@ -221,6 +222,12 @@ interface Spot {
   turn: number;
 }
 
+interface Strewn {
+  all: ArrayLike<number>;
+  mesh: THREE.InstancedMesh;
+  spots: Spot[];
+}
+
 interface Leafy extends Spot {
   kind: number;
   lofty: number;
@@ -282,7 +289,8 @@ export class Ground {
   private readonly set = new THREE.Group();
   private readonly stumps: THREE.InstancedMesh;
   private readonly leaves: THREE.InstancedMesh[];
-  private scattered: THREE.InstancedMesh[] = [];
+  private scattered: Strewn[] = [];
+  private readonly culledAt = new THREE.Vector3(Infinity, 0, 0);
   private leafy: Leafy[] = [];
   private lookAt = 0;
   private ropes: { drawn: THREE.InstancedMesh; spans: (Spot & { slack: number })[] } | null = null;
@@ -350,7 +358,7 @@ export class Ground {
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     this.set.add(mesh);
-    this.scattered.push(mesh);
+    this.scattered.push({ all: [...mesh.instanceMatrix.array], mesh, spots });
 
     return mesh;
   }
@@ -392,6 +400,36 @@ export class Ground {
     drawn.instanceMatrix.needsUpdate = true;
   }
 
+  private cull({ eye, sees }: { eye: THREE.Vector3; sees: Sees }) {
+    if (this.culledAt.distanceTo(eye) < 0.7) {
+      return;
+    }
+
+    this.culledAt.copy(eye);
+
+    for (const { all, mesh, spots } of this.scattered) {
+      if (mesh === this.ropes?.drawn) {
+        continue;
+      }
+
+      const { array } = mesh.instanceMatrix;
+      let n = 0;
+
+      for (const [i, s] of spots.entries()) {
+        if (sees(s.x, s.z, 5)) {
+          for (let k = 0; k < 16; k += 1) {
+            array[n * 16 + k] = all[i * 16 + k] ?? 0;
+          }
+
+          n += 1;
+        }
+      }
+
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   /**
    * Draw the trees in reach of the camera: they bow low before a body or a fort piece, and are
    * gone once bitten down.
@@ -412,6 +450,7 @@ export class Ground {
       }
     }
 
+    this.cull(view);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();
@@ -550,15 +589,16 @@ export class Ground {
   }
 
   build(world: World) {
-    for (const mesh of this.scattered) {
+    for (const { mesh } of this.scattered) {
       mesh.geometry.dispose();
       mesh.dispose();
     }
 
     this.scattered = [];
-
+    this.culledAt.set(Infinity, 0, 0);
     this.set.clear();
     survey(world);
+    setSeason(world.field.season);
     const rng = seeded(world.seed + 31);
     const { den, field } = world;
     const spin = () => rng() * Math.PI * 2;

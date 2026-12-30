@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { GRID } from "../shared/constants.ts";
 import { DENS, MID } from "../sim/map.ts";
 import type { World } from "../sim/world.ts";
+import { season } from "./seasons.ts";
 
 const SIDE = 384;
 const REACH = 3;
@@ -22,6 +23,7 @@ masks.minFilter = THREE.LinearFilter;
 
 const HELPERS = `
   uniform sampler2D uMasks;
+  uniform vec3 uLawn;
   float cut(float at, float x) {
     float w = fwidth(x) * 0.8 + 0.002;
     return smoothstep(at - w, at + w, x);
@@ -37,7 +39,7 @@ const HELPERS = `
     c = mix(c, ${glsl("#82c646")}, cut(0.6, 1.0 - tone));
     c = mix(c, ${glsl("#9dd54a")}, cut(0.55, tone));
     c = mix(c, ${glsl("#abdb52")}, cut(0.63, tone + dabs * 0.12));
-    return c;
+    return c * uLawn;
   }
   vec2 spin(vec2 c) {
     return fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453);
@@ -73,7 +75,7 @@ const PAINT = `
     float worn = texture2D(uGrain, p * 0.075 + 0.3).g - 0.5;
     vec3 dirt = mix(${glsl("#ecd79a")}, ${glsl("#f4e3ad")}, cut(0.07, worn));
     dirt = mix(dirt, ${glsl("#e2c98c")}, cut(0.11, -worn));
-    c = mix(c, ${glsl("#6db046")}, cut(0.02, track));
+    c = mix(c, ${glsl("#6db046")} * uLawn, cut(0.02, track));
     c = mix(c, dirt, cut(0.1, track));
 
     float trod = 0.0;
@@ -83,8 +85,8 @@ const PAINT = `
     }
     trod += blades * 0.22 + dabs * 0.5;
     vec3 earth = mix(${glsl("#b4d45c")}, ${glsl("#c3df6b")}, cut(0.06, worn + blades * 0.2));
-    c = mix(c, ${glsl("#98c74c")}, cut(0.32, trod));
-    c = mix(c, earth, cut(0.46, trod));
+    c = mix(c, ${glsl("#98c74c")} * uLawn, cut(0.32, trod));
+    c = mix(c, earth * uLawn, cut(0.46, trod));
 
     float yard = m.a + dabs * 0.7 + blades * 0.4;
     vec3 slab = slabs(p * 0.72 + dabs * 0.13);
@@ -100,14 +102,14 @@ const PAINT = `
     vec3 heath = mix(${glsl("#9a7fb4")}, ${glsl("#ad94c4")}, cut(0.02, blades + dabs * 0.4));
     vec3 mud = mix(${glsl("#b08d8a")}, ${glsl("#c4a398")}, cut(0.04, worn + blades * 0.25));
     mud = mix(mud, ${glsl("#a5827f")}, cut(0.13, -worn - blades * 0.2));
-    c = mix(c, ${glsl("#6a9a5a")}, cut(-0.35, lair));
+    c = mix(c, ${glsl("#6a9a5a")} * uLawn, cut(-0.35, lair));
     c = mix(c, heath, cut(0.0, lair));
     c = mix(c, mud, cut(0.95, m.b + dabs * 0.7 + blades * 0.6));
 
     float shore = m.g + dabs * 0.35;
     float lap = sin(uClock * 1.1 + p.x * 0.7 + p.y * 0.5) * 0.06;
     vec3 sand = mix(${glsl("#e9d9a4")}, ${glsl("#f7ecc4")}, cut(0.05, dabs));
-    c = mix(c, ${glsl("#6cae4c")}, cut(-0.8, shore + blades * 0.8));
+    c = mix(c, ${glsl("#6cae4c")} * uLawn, cut(-0.8, shore + blades * 0.8));
     c = mix(c, sand, cut(-0.66, shore + blades * 0.8));
     vec2 flow = p * vec2(0.1, 0.24) + vec2(uClock * 0.012, sin(uClock * 0.25) * 0.02);
     float ripple = texture2D(uGrain, flow).g;
@@ -126,7 +128,7 @@ export const MEADOW = {
   helpers: HELPERS,
   name: "meadow",
   paint: PAINT,
-  uniforms: { uMasks: { value: masks } },
+  uniforms: { uLawn: season.uLawn, uMasks: { value: masks } },
 };
 
 /** Grass blades take the colour of the lawn at their root and lighten to the tip. */
@@ -136,7 +138,7 @@ export const BLADES = {
   paint: `
     float tip = clamp((vOwn.y - 0.02) * 2.4, 0.0, 1.0);
     diffuseColor.rgb = mix(lawn(vFoot), lawn(vFoot) * vec3(1.32, 1.17, 0.9), tip);`,
-  uniforms: { uMasks: { value: masks } },
+  uniforms: { uLawn: season.uLawn, uMasks: { value: masks } },
 };
 
 /** How far inside bare ground (path, paving, water or heath) a spot lies, in tiles. */
@@ -154,32 +156,12 @@ export const bareness = (x: number, z: number) => {
   return (deep / 255 - 0.5) * REACH * 2;
 };
 
-interface Track {
-  x: number;
-  y: number;
-}
-
-const trail = (den: Track, i: number) => {
-  const bend = i % 2 ? 7 : -7;
-  const mid = { x: (den.x + MID) / 2 + bend, y: (den.y + MID) / 2 - bend };
-
-  return Array.from({ length: 41 }, (_, n) => {
-    const t = n / 40;
-    const u = 1 - t;
-
-    return {
-      x: u * u * den.x + 2 * u * t * mid.x + t * t * MID,
-      y: u * u * den.y + 2 * u * t * mid.y + t * t * MID,
-    };
-  });
-};
-
 const level = (inside: number) =>
   Math.round(255 * Math.min(1, Math.max(0, 0.5 + inside / (REACH * 2))));
 
 /** Work out how far each spot lies inside each kind of ground, in tiles. */
 export const survey = (world: World) => {
-  const tracks = DENS.flatMap((den, i) => trail(den, i));
+  const tracks = world.field.trails.flat();
 
   for (let j = 0; j < SIDE; j += 1) {
     for (let i = 0; i < SIDE; i += 1) {

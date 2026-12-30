@@ -21,7 +21,8 @@ import {
 } from "../src/shared/constants.ts";
 import { seeded } from "../src/shared/random.ts";
 import { Bots, findPath } from "../src/sim/bot.ts";
-import { MID, TILE, at, makeField } from "../src/sim/map.ts";
+import { makeField, refuges } from "../src/sim/lands.ts";
+import { LANDS, MID, TILE, at, landOf, nextSeed, seasonOf } from "../src/sim/map.ts";
 import { huntersAmong, seatRound } from "../src/sim/match.ts";
 import { clearLine, eyesOf, sees } from "../src/sim/sight.ts";
 import { World, newUnit } from "../src/sim/world.ts";
@@ -294,6 +295,30 @@ describe("the meadow and the seats", () => {
       for (const u of world.units.values()) {
         assert.ok(world.fits(u, u.x, u.y), `seed ${seed} ${u.id}`);
       }
+    }
+  });
+
+  it("lays out every land without a spot no wolf can reach", () => {
+    const met = new Set<string>();
+
+    for (let seed = 0; seed < 240; seed += 1) {
+      const field = makeField(seed);
+      met.add(field.land);
+      assert.equal(refuges(field.tiles).length, 0, `seed ${seed} ${field.land}`);
+    }
+
+    assert.equal(met.size, LANDS.length);
+  });
+
+  it("never plays the same land or season twice running", () => {
+    const rng = seeded(5);
+    let last = nextSeed(null, rng);
+
+    for (let i = 0; i < 200; i += 1) {
+      const next = nextSeed(last, rng);
+      assert.notEqual(landOf(next), landOf(last));
+      assert.notEqual(seasonOf(next), seasonOf(last));
+      last = next;
     }
   });
 

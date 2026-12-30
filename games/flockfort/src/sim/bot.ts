@@ -18,6 +18,8 @@ import type { Piece, Unit } from "./world.ts";
 
 interface Mind {
   thinkAt: number;
+  vx: number;
+  vy: number;
   leapAt: number;
   path: { x: number; y: number }[];
   goal: { x: number; y: number } | null;
@@ -39,6 +41,8 @@ const STEPS = [
   [0, 1],
   [0, -1],
 ] as const;
+
+const NIMBLE = 14;
 
 const SAVINGS: Ware[] = [
   "fangs",
@@ -188,6 +192,8 @@ export class Bots {
         restUntil: 0,
         still: 0,
         thinkAt: 0,
+        vx: 0,
+        vy: 0,
         yard: null,
       };
       this.minds.set(unit.id, mind);
@@ -203,6 +209,7 @@ export class Bots {
       }
 
       const mind = this.mindOf(unit);
+      const { x, y } = unit;
 
       if (mind.hop) {
         Bots.glide(world, unit, mind, now);
@@ -215,8 +222,12 @@ export class Bots {
         this.sheep(world, unit, mind, now, dt);
       }
 
-      if (!mind.hop && !unit.puff) {
+      if (mind.hop || unit.puff) {
+        mind.vx = 0;
+        mind.vy = 0;
+      } else {
         Bots.spread(world, unit, dt);
+        Bots.steady(world, unit, mind, { x, y }, dt);
       }
 
       world.unstick(unit);
@@ -227,6 +238,27 @@ export class Bots {
         this.minds.delete(id);
       }
     }
+  }
+
+  private static steady(
+    world: World,
+    unit: Unit,
+    mind: Mind,
+    from: { x: number; y: number },
+    dt: number,
+  ) {
+    const k = 1 - Math.exp(-dt * NIMBLE);
+    mind.vx += ((unit.x - from.x) / dt - mind.vx) * k;
+    mind.vy += ((unit.y - from.y) / dt - mind.vy) * k;
+
+    if (Math.hypot(mind.vx, mind.vy) < 0.05) {
+      mind.vx = 0;
+      mind.vy = 0;
+    }
+
+    unit.x = from.x;
+    unit.y = from.y;
+    world.move(unit, mind.vx * dt, mind.vy * dt);
   }
 
   private static spread(world: World, unit: Unit, dt: number) {
@@ -286,6 +318,24 @@ export class Bots {
     mind.hop = { at: now, x0: unit.x, x1: spot.x, y0: unit.y, y1: spot.y };
   }
 
+  private static straight(world: World, unit: Unit, to: { x: number; y: number }) {
+    const far = Math.hypot(to.x - unit.x, to.y - unit.y);
+
+    if (far > 9) {
+      return false;
+    }
+
+    for (let d = 0.3; d < far; d += 0.3) {
+      const k = d / far;
+
+      if (!world.fits(unit, unit.x + (to.x - unit.x) * k, unit.y + (to.y - unit.y) * k)) {
+        return false;
+      }
+    }
+
+    return world.fits(unit, to.x, to.y);
+  }
+
   private static follow(world: World, unit: Unit, mind: Mind, now: number, dt: number) {
     let [next] = mind.path;
 
@@ -294,9 +344,15 @@ export class Bots {
       [next] = mind.path;
     }
 
+    while (mind.path[1] && Bots.straight(world, unit, mind.path[1])) {
+      mind.path.shift();
+      [next] = mind.path;
+    }
+
     if (next) {
       const { x, y } = unit;
-      world.walk(unit, next.x - unit.x, next.y - unit.y, dt, now);
+      const far = Math.hypot(next.x - x, next.y - y);
+      world.walk(unit, (next.x - x) / far, (next.y - y) / far, dt, now);
       mind.still = Math.hypot(unit.x - x, unit.y - y) < dt ? mind.still + dt : 0;
 
       if (unit.team === "sheep" && mind.still > 0.5) {

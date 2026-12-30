@@ -240,11 +240,11 @@ export const caught = (toss: number, fell: number, shorn: boolean) => {
   const held = toss > 0 && toss < GRIP ? toss / GRIP : 0;
 
   return {
-    flop: fell < 0.9 ? Math.cos(fell * 15) * Math.exp(-fell * 5) : 0,
+    flop: fell < 0.9 ? Math.cos(fell * 11) * Math.exp(-fell * 5) : 0,
     flown,
     recoil: held > 0 ? Math.sin(held * Math.PI) : 0,
     roll: Math.min(1, Math.max(0, (flown - 0.08) / 0.88)) * (toss > 0 ? 1 : 0),
-    swing: toss > 0 && flown === 0 ? Math.sin(toss * 90) * 0.16 : 0,
+    swing: toss > 0 && flown === 0 ? Math.sin(toss * 24) * 0.12 : 0,
     trying: shorn && toss === 0 && fell > 0.9 ? struggle(fell - 0.9) : null,
   };
 };
@@ -258,7 +258,7 @@ export const fidget = (now: number) => {
 
   return {
     look: turn === 0 || turn === 2 ? k ** 0.5 * (turn === 0 ? 0.6 : -0.6) : 0,
-    shake: turn === 1 ? Math.sin(t * 34) * k : 0,
+    shake: turn === 1 ? Math.sin(t * 12) * k : 0,
     stretch: turn === 3 ? Math.sin((Math.min(t, 1.1) / 1.1) * Math.PI * 2) : 0,
   };
 };

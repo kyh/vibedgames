@@ -3,6 +3,7 @@ import type { MuteAccessor } from "@repo/embed";
 
 import type { Command } from "../input.ts";
 import { coat } from "../render/palette.ts";
+import { paletteOf } from "../render/seasons.ts";
 import { BUILD_MENU, GRID, PIECES, WARES, WARE_SPECS } from "../shared/constants.ts";
 import type { PieceKind, Ware } from "../shared/constants.ts";
 import { TILE } from "../sim/map.ts";
@@ -621,11 +622,12 @@ export class Hud {
     const dimRed = night ? 0.62 : 1;
     const dimGreen = night ? 0.5 : 1;
     const lit = (i: number) => (seen[i] ?? 0) > 0;
+    const { lawn, wood } = paletteOf(world.field.season).map;
     const grove: number[] = [];
 
     for (let i = 0; i < GRID * GRID; i += 1) {
       const tile = world.groundAt(i % GRID, Math.floor(i / GRID));
-      const [r, gr, b] = SOIL[tile === TILE.tree ? 0 : tile] ?? SOIL[0];
+      const [r, gr, b] = tile === TILE.tree || tile === TILE.grass ? lawn : (SOIL[tile] ?? lawn);
       const k = lit(i) ? 1 : 0.62;
       px.data.set([r * k * dimRed, gr * k * dimGreen, b * k + (1 - k) * 90, 255], i * 4);
 
@@ -638,10 +640,10 @@ export class Hud {
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = "high";
     g.drawImage(this.land.canvas, 0, 0, size, size);
-    const [bright, dull] = night ? ["#4a5aa8", "#37387a"] : ["#3f9a55", "#2f7360"];
+    const [bright, dull] = night ? ["#4a5aa8", "#37387a"] : [wood, "#2f7360"];
 
     for (const i of grove) {
-      const color = (lit(i) ? bright : dull) ?? "#3f9a55";
+      const color = (lit(i) ? bright : dull) ?? wood;
       dot(g, ((i % GRID) + 0.5) * s, (Math.floor(i / GRID) + 0.5) * s, 0.85 * s, color);
     }
   }
