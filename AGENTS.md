@@ -1,10 +1,27 @@
 # AGENTS.md
 
-**Vibedgames** is an infrastructure platform for deploying, hosting and adding multiplayer to browser games: build a game locally, `vg deploy` it, and it is served at `{slug}.vibedgames.com`. The web app is the central hub for discovering and playing games. The stack is a pnpm/Turborepo monorepo — TanStack Start (React 19 + Vite SSR) on Cloudflare Workers, oRPC + Drizzle on D1, better-auth, PartyServer on Durable Objects, R2 for game bundles.
+**Vibedgames** is a platform that helps AI agents build AAA-quality games. An agent gets the skills and tools of a game studio, `vg deploy` serves a web build at `{slug}.vibedgames.com`, and the web app is where people find and play it. The stack is a pnpm/Turborepo monorepo — TanStack Start (React 19 + Vite SSR) on Cloudflare Workers, oRPC + Drizzle on D1, better-auth, PartyServer on Durable Objects, R2 for game bundles.
 
 This is the one instruction file for every coding agent, meant to be **run**, not just read. Claude Code, Codex and the rest all load `AGENTS.md`, here and in the workspace directories that carry their own: `apps/web`, `apps/cli`, `apps/media`, `packages/contract`, `packages/service`, `packages/db`, `packages/recipes`, `packages/evals` and `games/crazy-waymo` hold the reference for their own subsystem, and each entry below that hands off names its file. Codex loads only the files on the path from the root to its working directory, so open the named file before changing that subsystem. Don't add a `CLAUDE.md`: Claude Code then reads that file instead of this one.
 
 **The primary user of the `vg` CLI is a coding agent, not a human.** A human prompts their agent ("build me a bomberman game"), and the agent uses `vg` + the bundled skills to scaffold, generate assets, add multiplayer, and deploy. Optimise CLI UX accordingly: machine-readable output (`--json`), self-describing errors, deterministic exit codes, skills that document the exact commands the agent should run. Friction that a human would tolerate ("now open this URL...") blocks an agent.
+
+## Philosophy
+
+The bet: a coding agent with the abilities of a full game studio can take a one-line idea to a AAA-quality game, with no engine, art pipeline or server for a person to assemble. Hosting and multiplayer are part of that, not the product on their own. To reach AAA quality an agent needs three things. When choosing what to build next, ask which one it strengthens:
+
+| An agent needs  | Why                                                                                                                               | Where it lives                                                                                                               |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Terminology** | The studio's word for a thing points the agent at the right work; "make it feel better" does not.                                 | `skills/`                                                                                                                    |
+| **Tools**       | A AAA game is more than code: art, models, rigs, audio, and a way to see the result.                                              | `/mcp` and `vg`: generation, Blender, asset processing, playtests                                                            |
+| **References**  | A finished example beats a description: an effect to start from, or a gameplay clip that shows how a moment should look and feel. | **The gap.** No references library yet, only a few copy-in effects (`skills/threejs/modules/`, `skills/make-style/modules/`) |
+
+- **A term goes in the skill where the agent does that work**, with the action to take and the number to aim for. A skill that is only a glossary doesn't help.
+- **Effects and clips are both references**, two types of one thing. Use that name for all of it: in docs, skills, commands and tools. The files in a skill's own `references/` folder are **skill references**, its further reading: always say both words for those.
+- **This is for any kind of game.** The craft skills, generation and Blender work whatever the game runs on. Say "web" or "browser" only for a part that needs it: hosting, playtests, the Phaser and Three.js skills, the `@vibedgames/*` packages.
+- **When a game falls short, ask which of the three was missing**, and fix it there as well as in the game, so the next agent starts ahead.
+
+**The games library (`games/`, `/discover`) is the output of the platform and its consumer go-to-market**: it shows what an agent can build here, and it is how players find us. Hold every game in it to AAA quality; `skills/game-review` is the gate.
 
 ## How we work
 
@@ -214,10 +231,6 @@ A cloud session (see Cloud sessions) starts without `vg` on PATH. For end-to-end
 
 - **Auth:** `VG_TOKEN` set as an environment secret (an API key from Settings: `vg login` needs a person at a browser, and its access token lasts an hour). `VG_API_URL` defaults to prod; override for local/staging. `vg playtest run` needs only these — the decision model's key lives on the server.
 - **Network:** egress allowed to `registry.npmjs.org` and the target API host.
-
-## Product & Business Context
-
-- **The bet (why us):** _Seed your coding agent with the abilities of a full game studio._ The wedge isn't "another hosting platform" — it's that an agent, armed with `vg` + the bundled skills, can do everything a studio does (scaffold, generate art/audio, add multiplayer, ship) without the human assembling an engine, art pipeline, or server stack. The differentiator is being _agent-native and end-to-end_.
 
 ## Tech Stack
 
