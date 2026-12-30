@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#06062e" />
     <meta
       name="description"
-      content="Boost, jump and powerslide to score in Turbo Tackle, a 3D arcade car soccer game. Take on the CPU or challenge a friend in local split-screen matches."
+      content="Boost, jump and powerslide to score in Turbo Tackle, an arcade game of car soccer, basketball and volleyball. Take on the CPU or challenge a friend in local split-screen matches."
     />
-    <title>Turbo Tackle · Arcade Car Soccer</title>
+    <title>Turbo Tackle · Arcade Car Sports</title>
     <link rel="icon" href="./bolt.svg" />
     <link rel="preload" href="./turbo.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="./src/style.css" />
@@ -16,10 +16,14 @@
   <body>
     <main>
       <div id="field" hidden>
-        <canvas id="world" aria-label="Turbo Tackle 3D car soccer arena"></canvas>
+        <canvas id="world" aria-label="Turbo Tackle 3D arena"></canvas>
         <canvas id="hud" aria-hidden="true"></canvas>
       </div>
       <div id="touch"></div>
+      <button id="skip" type="button" hidden>
+        Skip replay
+        <svg viewBox="0 0 14 12" aria-hidden="true"><path d="M1 1v10l8-5zM10 1h3v10h-3z" /></svg>
+      </button>
       <section id="home" aria-label="Main menu">
         <picture>
           <source media="(max-aspect-ratio: 1/1)" srcset="./kickoff-portrait.webp" />
@@ -68,7 +72,7 @@
       </section>
       <dialog id="trailer" aria-label="Turbo Tackle gameplay trailer">
         <video
-          aria-label="A 12-second preview of car soccer in Turbo Tackle, without sound"
+          aria-label="A silent 12-second preview of car soccer, basketball and volleyball"
           controls
           playsinline
           muted
@@ -83,6 +87,24 @@
         </button>
       </dialog>
       <section id="overlay" hidden aria-label="Options">
+        <div class="card" id="courts" hidden>
+          <h2>Choose arena</h2>
+          <div class="courts">
+            <button type="button" class="primary" id="play-soccer">
+              <img alt="" src="./courts/soccer.webp" />
+              <span>Soccer<small>Fire it into the net</small></span>
+            </button>
+            <button type="button" id="play-basketball">
+              <img alt="" src="./courts/basketball.webp" />
+              <span>Basketball<small>Loft it through the hoop</small></span>
+            </button>
+            <button type="button" id="play-volleyball">
+              <img alt="" src="./courts/volleyball.webp" />
+              <span>Volleyball<small>Land it over the net</small></span>
+            </button>
+          </div>
+          <button type="button" class="back minor">Back</button>
+        </div>
         <div class="card" id="level" hidden>
           <h2>CPU level</h2>
           <div class="row">
@@ -91,7 +113,7 @@
             <button type="button" data-level="hard">Hard</button>
           </div>
           <p class="tip">
-            Score in the <strong>red goal!</strong><br /><span class="keys-hint"
+            <strong id="objective">Score in the red goal!</strong><br /><span class="keys-hint"
               >W to drive. S to reverse.<br />A and D to steer.</span
             ><span class="touch-hint">Push up to drive forward.<br />Steer left and right.</span>
           </p>
@@ -185,7 +207,8 @@
         <button
           id="camera"
           type="button"
-          aria-label="Switch to chase camera"
+          class="active"
+          aria-label="Switch to ball camera"
           title="Cycle views · C ball cam · V wide"
           hidden
         >

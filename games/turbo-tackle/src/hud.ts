@@ -1,4 +1,7 @@
 import { Vector3 } from "three";
+import { HEIGHT, MID_Y, NET_X, WIDTH, GOAL_HALF } from "./sport.ts";
+import { GOAL_TIME } from "./sim.ts";
+import { REPLAY_START, REPLAY_IMPACT } from "./replay.ts";
 import type { PerspectiveCamera } from "three";
 import type { Car, Match, Team } from "./sim.ts";
 
@@ -66,10 +69,14 @@ const map = (ctx: Pen, m: Match, x: number, y: number) => {
   ctx.stroke();
   rect(ctx, "#dadcff8a", 0, -19, 1, 38);
 
+  const sx = 66 / WIDTH;
+  const sy = 38 / HEIGHT;
+  const post = Math.round(GOAL_HALF * sy);
+
   for (const c of m.cars) {
-    rect(ctx, bright(c.team), c.team === 0 ? -35 : 32, -7, 4, 14);
+    rect(ctx, bright(c.team), c.team === 0 ? -35 : 32, -post, 4, 2 * post);
     ctx.save();
-    ctx.translate((c.x - 200) * 0.165, (c.y - 120) * 0.157);
+    ctx.translate((c.x - NET_X) * sx, (c.y - MID_Y) * sy);
     ctx.rotate(c.angle);
     ctx.fillStyle = paint(c.team);
     ctx.strokeStyle = bright(c.team);
@@ -84,8 +91,8 @@ const map = (ctx: Pen, m: Match, x: number, y: number) => {
     ctx.restore();
   }
 
-  const bx = (m.ball.x - 200) * 0.165;
-  const by = (m.ball.y - 120) * 0.157;
+  const bx = (m.ball.x - NET_X) * sx;
+  const by = (m.ball.y - MID_Y) * sy;
   rect(ctx, ink, bx - 3, by - 3, 6, 6);
   rect(ctx, white, bx - 2, by - 2, 4, 4);
   ctx.restore();
@@ -136,6 +143,7 @@ interface DriverDisplay {
   reduced: boolean;
   wide: boolean;
   tracking: boolean;
+  touch: boolean;
 }
 
 const rush = (ctx: Pen, w: number, h: number, team: Team, travel: number, amount: number) => {
@@ -163,6 +171,39 @@ const rush = (ctx: Pen, w: number, h: number, team: Team, travel: number, amount
 const visible = (p: Vector3) => p.z > 0 && p.z < 1;
 const target = new Vector3();
 const other = new Vector3();
+const driver = new Vector3();
+
+const pointer = (ctx: Pen, x: number, y: number, team: Team) => {
+  for (let i = 0; i < 6; i += 1) {
+    rect(ctx, ink, x - 6 + i, y - 7 + i, 13 - 2 * i, 2);
+    rect(ctx, bright(team), x - 5 + i, y - 7 + i, 11 - 2 * i, 1);
+  }
+};
+
+const driverTag = (ctx: Pen, options: DriverDisplay, bx: number, by: number) => {
+  const { team, w, h, invert } = options;
+  const flip = invert ? -1 : 1;
+  const x = Math.round((w * (1 + driver.x * flip)) / 2);
+  const y = Math.round((h * (1 - driver.y * flip)) / 2);
+
+  if (visible(driver) && y > 34 && Math.hypot(bx - x, by - y + 4) > 23) {
+    pointer(ctx, x, y, team);
+  }
+};
+
+const rivalTag = (ctx: Pen, x: number, y: number, options: DriverDisplay) => {
+  if (x > 37 && x < options.w - 37 && y > 54 && !options.duo) {
+    rect(ctx, "#05112fe0", x - 24, y - 20, 48, 11);
+    rect(ctx, bright(1), x - 24, y - 20, 2, 11);
+    label(ctx, "RIVAL", x, y - 15, 8);
+  }
+};
+
+const occluded = (bx: number, by: number, ox: number, oy: number) =>
+  visible(target) && Math.abs(bx - ox) < 43 && by >= oy - 40 && by <= oy + 22;
+
+const pipOnScreen = (x: number, y: number, w: number, h: number) =>
+  visible(target) && y > h * 0.55 && y < h && x > 10 && x < w - 10;
 
 const locate = (ctx: Pen, m: Match, camera: PerspectiveCamera, options: DriverDisplay) => {
   const { team, w, h, invert } = options;
@@ -171,28 +212,33 @@ const locate = (ctx: Pen, m: Match, camera: PerspectiveCamera, options: DriverDi
   const b = m.ball;
   const flip = invert ? -1 : 1;
   target.set(b.x, b.z + 10, b.y).project(camera);
-  other.set(rival.x, rival.z + 15, rival.y).project(camera);
+  other.set(rival.x, rival.z + (options.wide ? 23 : 15), rival.y).project(camera);
   const ox = Math.round((w * (1 + other.x * flip)) / 2);
   const oy = Math.round((h * (1 - other.y * flip)) / 2);
   const bx = Math.round((w * (1 + target.x * flip)) / 2);
   const by = Math.round((h * (1 - target.y * flip)) / 2);
+
+  if (options.wide) {
+    driver.set(car.x, car.z + 22, car.y).project(camera);
+    driverTag(ctx, options, bx, by);
+  }
+
   const pipY = by - Math.round(h * 0.15);
   const close = Math.hypot(car.x - b.x, car.y - b.y) <= 48;
-  const pip = close && visible(target) && by > h * 0.55 && by < h && bx > 10 && bx < w - 10;
+  const pip = !options.wide && close && pipOnScreen(bx, by, w, h);
 
   if (
     visible(other) &&
+    !occluded(bx, by, ox, oy) &&
     ox > 6 &&
     ox < w - 6 &&
     oy > 39 &&
     oy < h - 20 &&
-    Math.hypot(bx - ox, by - oy) > 20 &&
     (!pip || Math.hypot(bx - ox, pipY - oy) > 16)
   ) {
-    for (let i = 0; i < 5; i += 1) {
-      rect(ctx, ink, ox - 5 + i, oy - 6 + i, 11 - 2 * i, 2);
-      rect(ctx, bright(rival.team), ox - 4 + i, oy - 6 + i, 9 - 2 * i, 1);
-    }
+    rivalTag(ctx, ox, oy, options);
+
+    pointer(ctx, ox, oy, rival.team);
   }
 
   if (pip) {
@@ -226,7 +272,9 @@ export const driverHud = (
   locate(ctx, m, camera, options);
   const pulse = reduced ? 0 : Math.max(0, pickup - 0.25) * 0.34;
   ctx.save();
-  ctx.translate(w - 31, h - 30);
+  const raised = options.touch && wide;
+  const meterY = options.touch ? Math.round(h * 0.37) : h - 30;
+  ctx.translate(raised ? 31 : w - 31, raised ? Math.min(72, Math.round(h * 0.23)) : meterY);
   ctx.scale(1 + pulse, 1 + pulse);
   meter(ctx, car, 0, 0);
 
@@ -236,18 +284,10 @@ export const driverHud = (
 
   ctx.restore();
 
-  if (duo) {
-    ctx.translate(32, h - 22);
+  if (duo && !options.touch) {
+    ctx.translate(32, h - 26);
     ctx.scale(0.72, 0.72);
     map(ctx, m, 0, 0);
-  } else {
-    map(ctx, m, 45, h - 30);
-  }
-
-  const mode = options.tracking ? "BALL CAM" : "CAR CAM";
-
-  if (!duo && !wide) {
-    label(ctx, mode, 45, h - 60, 9, options.tracking ? gold : white);
   }
 
   ctx.restore();
@@ -255,7 +295,7 @@ export const driverHud = (
 
 const scoreRibbon = (ctx: Pen, m: Match, w: number, h: number, reduced: boolean) => {
   const team = m.lastGoal ?? 0;
-  const age = 1.75 - m.phaseTime;
+  const age = GOAL_TIME - m.phaseTime;
   const scale = Math.min(w / 340, h / 270, 1.18);
   const pop = reduced ? 1 : 1 + Math.sin(age * 19) * Math.exp(-age * 8) * 0.18;
   const fly = reduced ? 0 : Math.max(0, 1 - age / 0.15) ** 3;
@@ -300,7 +340,8 @@ const scoreRibbon = (ctx: Pen, m: Match, w: number, h: number, reduced: boolean)
     }
   }
 
-  label(ctx, team === 0 ? "BLUE SCORES!" : "RED SCORES!", 0, 0, 22);
+  const name = team === 0 ? "BLUE" : "RED";
+  label(ctx, m.sport === "volleyball" ? `${name} POINT!` : `${name} SCORES!`, 0, 0, 22);
   ctx.restore();
 };
 
@@ -315,7 +356,11 @@ export const matchHud = (
 ) => {
   const x = w / 2;
   ctx.save();
-  ctx.translate(x, 6);
+  ctx.translate(x, 5);
+
+  if (w >= 450 && !duo) {
+    ctx.scale(0.79, 0.79);
+  }
 
   if (h < 220) {
     ctx.scale(0.66, 0.66);
@@ -345,14 +390,45 @@ export const matchHud = (
   const clock = m.overtime ? "OT" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   label(ctx, clock, 0, 12, 14, s <= 10 ? "#ff9064" : white);
   ctx.restore();
-  const y = Math.round(h * 0.217);
+  matchCall(ctx, m, w, h, start, reduced);
+};
+
+const matchCall = (ctx: Pen, m: Match, w: number, h: number, start: number, reduced: boolean) => {
+  const x = w / 2;
+  const y = Math.max(m.sport === "soccer" ? 46 : 59, Math.round(h * 0.155));
 
   if (m.phase === "kickoff") {
+    if (m.sport !== "soccer") {
+      const server = m.server === 0 ? "BLUE" : "RED";
+
+      const call =
+        m.sport === "basketball" ? "SHOOT THROUGH THE RIM" : `${server} SERVES · FIRST TO 7`;
+
+      const width = Math.min(w - 10, 196);
+      const tip = h < 220 ? 29 : 35;
+      rect(ctx, "#07132ae8", x - width / 2, tip - 8, width, 16);
+      label(ctx, call, x, tip, Math.min(10, width / 18));
+    }
+
     const countdown = String(Math.max(1, Math.ceil(m.phaseTime * 1.5)));
     label(ctx, m.overtime ? "SUDDEN DEATH" : countdown, x, y, m.overtime ? 18 : 27, gold);
   } else if (start > 0) {
     label(ctx, "GO!", x, y, 22, gold);
+  } else if (m.sport === "volleyball" && m.phase === "play" && m.lastTouch === null) {
+    label(ctx, `AUTO SERVE IN ${Math.ceil(m.serveTime)}`, x, y, 11, gold);
   } else if (m.phase === "goal") {
-    scoreRibbon(ctx, m, w, h, reduced);
+    const age = GOAL_TIME - m.phaseTime;
+
+    if (age < REPLAY_START || reduced) {
+      scoreRibbon(ctx, m, w, h, reduced);
+    } else {
+      const progress = Math.min(1, (age - REPLAY_START) / (REPLAY_IMPACT - REPLAY_START));
+      rect(ctx, "#060e26", 0, 0, w, 5);
+      rect(ctx, "#060e26", 0, h - 5, w, 5);
+      rect(ctx, paint(m.lastGoal ?? 0), 0, h - 4, Math.round(w * progress), 3);
+      rect(ctx, "#061029ec", x - 37, 32, 74, 16);
+      rect(ctx, "#ff4356", x - 30, 37, 5, 5);
+      label(ctx, "REPLAY", x + 5, 39, 10);
+    }
   }
 };

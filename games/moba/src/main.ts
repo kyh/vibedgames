@@ -1,6 +1,6 @@
 import type { Types } from "phaser";
 import { Game, Scale, Scenes, WEBGL } from "phaser";
-import { probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import { isEmbedded, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
 import {
   isPlaytestRequested,
   publishDiagnostics,
@@ -109,6 +109,8 @@ const publishPlaytestContract = (game: Game, activeGame: () => GameScene | null)
 };
 
 const boot = async () => {
+  document.body.classList.toggle("embedded", isEmbedded());
+
   await fontReady;
   const webgl = probeWebGL();
 

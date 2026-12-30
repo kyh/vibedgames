@@ -41,7 +41,8 @@ The endpoint each task uses when the user names none. The Vibedgames MCP server'
 | Sound effect                 | `elevenlabs/sound-effects/v3`              |
 | 3D from a prompt             | `meshy/v7.1/text-to-3d`                    |
 | 3D from an image             | `meshy/v7.1/image-to-3d`                   |
-| 3D from several views        | `meshy/v7.1/multi-image-to-3d`             |
+| 3D from front, left and back | `tripo3d/h3.5/multiview-to-3d`             |
+| 3D from front and back only  | `meshy/v7.1/multi-image-to-3d`             |
 | Rig + animate a character    | `meshy/rigging/multi-animation`            |
 | Background removal           | `bria/guided-remove-background`            |
 

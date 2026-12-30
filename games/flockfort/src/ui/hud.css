@@ -982,3 +982,12 @@ body.touch .purse {
     zoom: 1.34;
   }
 }
+/* Clear of the site's address bar, which sits at the bottom centre. */
+.embedded .title {
+  padding-bottom: calc(92px + var(--safe-b));
+}
+@media (max-height: 480px) {
+  .embedded .tagline {
+    display: none;
+  }
+}

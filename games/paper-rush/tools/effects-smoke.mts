@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { BufferAttribute, BufferGeometry, Mesh, Scene, Vector3 } from "three";
 import { ability, fire, shift } from "../src/combat.ts";
 import { Effects } from "../src/effects.ts";
-import { createHero, createWeapon } from "../src/models.ts";
+import { createHero, createWeapon, preloadHeroes } from "../src/models.ts";
 import { Match, heroIds } from "../src/sim.ts";
 
 const step = 1 / 60;
@@ -81,7 +82,8 @@ test("early fire cancels the draw and low motion uses a small stationary flash",
   }
 });
 
-test("an airborne bot cannot carry its pose into the next life", () => {
+test("an airborne bot cannot carry its pose into the next life", async () => {
+  await preloadHeroes(async (url) => new Uint8Array(await readFile(url)).buffer);
   const actor = createHero(1, 1);
 
   const pose = () => {

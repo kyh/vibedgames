@@ -3,7 +3,7 @@ import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 
-import { featuredGames } from "#/components/game/data.ts";
+import { featuredGames, labelImage } from "#/components/game/data.ts";
 import { aboutDoc } from "#/content/about.ts";
 import { buildDoc } from "#/content/build.ts";
 import { contactDoc } from "#/content/contact.ts";
@@ -38,6 +38,17 @@ test("each featured game's covers and gameplay clip exist on disk", () => {
         assert.ok(asset.isFile() && asset.size > 0, `${game.name} has an invalid ${file}`);
       }
     }
+  }
+});
+
+test("each featured game has its cover at label size, for its cartridge", () => {
+  for (const game of featuredGames) {
+    const label = publicFile(labelImage(game));
+
+    assert.ok(
+      existsSync(label) && statSync(label).size < 120 * 1024,
+      `ffmpeg -i ${publicFile(game.preview)} -vf scale=832:468 -quality 80 ${label}`,
+    );
   }
 });
 

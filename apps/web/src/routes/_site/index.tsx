@@ -1,11 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { motion } from "motion/react";
-
-import { GameCanvas } from "#/components/canvas/game-canvas.tsx";
 import { gameSearchSchema } from "#/components/game/data.ts";
-import { gameChromeMotion, useGameChromeHidden } from "#/components/game/game-chrome.tsx";
-import { PlayView } from "#/components/game/play-view.tsx";
 import { TextFallback } from "#/components/site/text-fallback.tsx";
 import { homeDoc } from "#/content/home.ts";
 import {
@@ -31,26 +26,12 @@ const HOME_HEADERS = {
   Vary: HOME_VARY,
 };
 
-const PlayPage = () => {
-  const { game } = Route.useSearch();
-  const gameChromeHidden = useGameChromeHidden();
-
-  return (
-    <>
-      <TextFallback
-        doc={homeDoc}
-        note="This page normally embeds a playable game, which needs JavaScript. Everything below works without it."
-      />
-      <GameCanvas key={game} slug={game} />
-      <motion.header
-        {...gameChromeMotion(gameChromeHidden)}
-        className="fixed inset-x-4 bottom-4 z-10 md:right-auto md:left-rail md:w-100"
-      >
-        <PlayView />
-      </motion.header>
-    </>
-  );
-};
+const PlayPage = () => (
+  <TextFallback
+    doc={homeDoc}
+    note="This page normally embeds a playable game, which needs JavaScript. Everything below works without it."
+  />
+);
 
 export const Route = createFileRoute("/_site/")({
   component: PlayPage,

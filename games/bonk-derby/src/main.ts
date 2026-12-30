@@ -1,4 +1,4 @@
-import { probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import { isEmbedded, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
 import {
   isPlaytestRequested,
   publishDiagnostics,
@@ -24,6 +24,8 @@ import type { CarKind } from "./sim/kinds.ts";
 
 const CAR_KEY = "bonk-derby:car";
 const COLOURS = 8;
+
+document.body.classList.toggle("embedded", isEmbedded());
 
 const isKind = (value: unknown): value is CarKind => CAR_KINDS.some((kind) => kind === value);
 

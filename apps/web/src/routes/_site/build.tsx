@@ -291,7 +291,7 @@ const OfferingsDeck = () => (
 );
 
 const BuildPage = () => (
-  <main className="flex min-h-dvh flex-col pt-rail pb-rail sm:block sm:py-0">
+  <main className="flex min-h-svh flex-col pt-rail pb-rail sm:block sm:py-0">
     <OfferingsDeck />
   </main>
 );

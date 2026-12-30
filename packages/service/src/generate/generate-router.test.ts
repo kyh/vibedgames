@@ -806,7 +806,7 @@ describe("generate assets", () => {
     });
   });
 
-  test("models a subject from several views, front first and the rest in order", async () => {
+  test("models a subject from front, left and back views in the order the model reads", async () => {
     await stubFal();
     routes = { ...routes, other: json(200, { request_id: "request-1", status: "IN_QUEUE" }) };
 
@@ -816,6 +816,37 @@ describe("generate assets", () => {
         back_url: "https://media.example/back.png",
         image_url: "https://media.example/front.png",
         left_url: "https://media.example/left.png",
+        pose_mode: "a-pose",
+        target_polycount: 500,
+        wait_seconds: 0,
+      },
+      { context: contextAs("user") },
+    );
+
+    const submitted = upstream.requests.find(
+      (request) => targetOf(request.url).hostname === "queue.upstream",
+    );
+
+    assert.equal(submitted && targetOf(submitted.url).pathname, "/tripo3d/h3.5/multiview-to-3d");
+    assert.deepStrictEqual(JSON.parse(submitted?.body ?? "null"), {
+      face_limit: 1000,
+      image_urls: [
+        "https://media.example/front.png",
+        "https://media.example/left.png",
+        "https://media.example/back.png",
+      ],
+    });
+  });
+
+  test("models a front and a back without a side on the model that takes any views", async () => {
+    await stubFal();
+    routes = { ...routes, other: json(200, { request_id: "request-1", status: "IN_QUEUE" }) };
+
+    await call(
+      generateRouter.model3d,
+      {
+        back_url: "https://media.example/back.png",
+        image_url: "https://media.example/front.png",
         pose_mode: "a-pose",
         wait_seconds: 0,
       },
@@ -828,11 +859,7 @@ describe("generate assets", () => {
 
     assert.equal(submitted && targetOf(submitted.url).pathname, "/meshy/v7.1/multi-image-to-3d");
     assert.deepStrictEqual(JSON.parse(submitted?.body ?? "null"), {
-      image_urls: [
-        "https://media.example/front.png",
-        "https://media.example/left.png",
-        "https://media.example/back.png",
-      ],
+      image_urls: ["https://media.example/front.png", "https://media.example/back.png"],
       pose_mode: "a-pose",
     });
   });
