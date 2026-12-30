@@ -12,7 +12,6 @@ import { useRestingCartridge } from "#/components/discover/use-resting-cartridge
 import { prefersReducedMotion, useTrip } from "#/components/dock/cartridge-trip.tsx";
 import type { FeaturedGame } from "#/components/game/data.ts";
 import { CATEGORY_LABELS, gameUrl } from "#/components/game/data.ts";
-import { pageScroller } from "#/lib/page-scroller.ts";
 
 const EAGER_CARTRIDGES = 9;
 
@@ -232,7 +231,7 @@ export const CartridgeShelf = ({ games }: { games: readonly FeaturedGame[] }) =>
       gatherAround(homeRef.current, listRef.current);
     }
 
-    if (document.activeElement === pageScroller()) {
+    if (document.activeElement === document.body) {
       homeRef.current.focus({ preventScroll: true });
     }
   }, [flyingHome, gathers, homeRef]);

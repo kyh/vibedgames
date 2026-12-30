@@ -3,7 +3,6 @@ import { createRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 
 import { makeORPCClient, ORPCProvider } from "#/lib/orpc.tsx";
-import { PAGE_SCROLLER } from "#/lib/page-scroller.ts";
 import { createQueryClient } from "#/lib/query-client.ts";
 import { routeTree } from "./routeTree.gen.ts";
 
@@ -16,8 +15,6 @@ export const getRouter = () => {
     context: { queryClient },
     defaultPreload: "intent",
     routeTree,
-    scrollRestoration: true,
-    scrollToTopSelectors: [PAGE_SCROLLER],
   });
 
   setupRouterSsrQueryIntegration({ queryClient, router });

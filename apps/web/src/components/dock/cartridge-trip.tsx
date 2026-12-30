@@ -11,7 +11,6 @@ import {
 } from "react";
 
 import { featuredGames, gameSearchSchema } from "#/components/game/data.ts";
-import { pageScroller } from "#/lib/page-scroller.ts";
 
 /** The clip as its label was showing it, which is part way in if the pointer had only just arrived. */
 export interface ClipOnLabel {
@@ -142,7 +141,7 @@ export const TripProvider = ({ children }: { children: React.ReactNode }) => {
       const home = homeRef.current;
 
       if (home !== null) {
-        pageScroller()?.scrollTo({ behavior: "instant", top: shelfScroll.current });
+        window.scrollTo({ behavior: "instant", top: shelfScroll.current });
         home.scrollIntoView({ behavior: "instant", block: "nearest" });
       }
 
@@ -162,7 +161,7 @@ export const TripProvider = ({ children }: { children: React.ReactNode }) => {
   }, [router]);
 
   const insert = useCallback((next: Omit<Insertion, "kind">) => {
-    shelfScroll.current = pageScroller()?.scrollTop ?? 0;
+    shelfScroll.current = window.scrollY;
     setTrip((current) =>
       current?.kind === "insertion" ? current : { ...next, kind: "insertion" },
     );

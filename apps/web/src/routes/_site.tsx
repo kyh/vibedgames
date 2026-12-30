@@ -4,22 +4,16 @@ import { GameStage } from "#/components/canvas/game-stage.tsx";
 import { TripProvider } from "#/components/dock/cartridge-trip.tsx";
 import { SiteDock } from "#/components/dock/site-dock.tsx";
 import { GameChrome } from "#/components/game/game-chrome.tsx";
-import { PublicShell } from "#/components/site/public-shell.tsx";
+import { SiteNav } from "#/components/site/site-nav.tsx";
 
 const SiteLayout = () => (
   <GameChrome>
     <TripProvider>
-      <PublicShell
-        overlay={
-          <>
-            <GameStage />
-            <SiteDock />
-          </>
-        }
-      >
-        <Outlet />
-      </PublicShell>
+      <Outlet />
+      <GameStage />
+      <SiteDock />
     </TripProvider>
+    <SiteNav />
   </GameChrome>
 );
 

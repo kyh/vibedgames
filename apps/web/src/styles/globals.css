@@ -1,8 +1,8 @@
 @import "@repo/ui/globals.css";
 @import "./claude-button.css";
 
-/* The page runs under the site rail, so nothing reserves room for it. Anything that
-   has to clear it sizes off this token: the rail's width on desktop, and the height
+/* The site rail is `fixed`, so nothing reserves room for it. Anything that has
+   to clear it sizes off this token: the rail's width on desktop, and the height
    of the bar it becomes on mobile. Surfaces (cards, pills) start at the rail;
    bare text starts at `rail-text`, where a surface's own text would. */
 @theme {

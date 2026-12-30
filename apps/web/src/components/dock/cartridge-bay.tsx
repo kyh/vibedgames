@@ -6,7 +6,6 @@ import { useEffectEvent, useLayoutEffect, useRef } from "react";
 import { Cartridge, CARTRIDGE } from "#/components/cartridge/cartridge.tsx";
 import type { ClipOnLabel, Trip } from "#/components/dock/cartridge-trip.tsx";
 import type { FeaturedGame } from "#/components/game/data.ts";
-import { pageScroller } from "#/lib/page-scroller.ts";
 
 const SLOT_SCALE = 0.44;
 const SLOT_HEIGHT = CARTRIDGE.height * SLOT_SCALE;
@@ -48,7 +47,7 @@ const LabelStill = ({ clip: { frame, shown } }: { clip: ClipOnLabel }) => (
 
 const slotAt = (lip: HTMLElement) => {
   let x = lip.offsetWidth / 2;
-  let y = -(pageScroller()?.scrollTop ?? 0);
+  let y = 0;
 
   for (let box: Element | null = lip; box instanceof HTMLElement; box = box.offsetParent) {
     x += box.offsetLeft;
@@ -236,17 +235,25 @@ export const CartridgeBay = ({
 
       if (homeRef.current !== null) {
         const { scale, x, y } = fromSlot(slot, homeRef.current.getBoundingClientRect());
-        const page = pageScroller();
-        const scrolled = page?.scrollTop ?? 0;
+        const { innerWidth, scrollY } = window;
+        const { y: lipY } = slotAt(slot);
 
-        page?.addEventListener(
-          "scroll",
+        const follow = () => {
+          slot.style.transform = `translateY(${scrollY - window.scrollY + lipY - slotAt(slot).y}px)`;
+        };
+
+        window.addEventListener("scroll", follow, { passive: true, signal });
+        window.addEventListener(
+          "resize",
           () => {
-            slot.style.transform = `translateY(${scrolled - page.scrollTop}px)`;
+            if (window.innerWidth === innerWidth) {
+              follow();
+            } else {
+              home();
+            }
           },
-          { passive: true, signal },
+          { signal },
         );
-        window.addEventListener("resize", home, { signal });
 
         await Promise.all([
           animateSlide(slideRef.current, { transform: slide(x) }, FLY_HOME),

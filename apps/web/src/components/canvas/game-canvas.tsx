@@ -14,7 +14,7 @@ export const GameCanvas = ({ slug }: { slug: string }) => {
   const framed = FRAMED_POSTERS.has(slug);
 
   return (
-    <div className="absolute inset-0 transition-opacity duration-300 ease-out starting:opacity-0">
+    <div className="fixed inset-0 z-0 transition-opacity duration-300 ease-out starting:opacity-0">
       {cover && (
         <picture
           className={cn(

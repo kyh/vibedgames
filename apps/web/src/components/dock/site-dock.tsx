@@ -12,7 +12,7 @@ import { gameFrame, UrlFace } from "#/components/dock/url-face.tsx";
 import { featuredGames } from "#/components/game/data.ts";
 import { gameChromeMotion, useGameChromeHidden } from "#/components/game/game-chrome.tsx";
 
-const AT_BOTTOM = "absolute inset-x-0 mx-auto bottom-[calc(1rem+env(safe-area-inset-bottom))]";
+const AT_BOTTOM = "absolute inset-x-0 bottom-4 mx-auto";
 
 const SIZE = {
   search: "h-23 w-[min(32rem,calc(100cqw-2rem))]",
@@ -87,6 +87,10 @@ const Recess = ({ open, transition }: RecessProps) => (
  * /discover, and the game's address bar on the play page. It outlives the route
  * change between them, so it morphs in place from one to the other. It closes to
  * a slot on the way whenever a cartridge goes in or comes out.
+ *
+ * Its frame is pinned to the window's bottom edge alone, and holds the safe area
+ * itself: that is what lets a phone's browser carry it along while its own bars slide
+ * away. Pinned to the top as well, it would wait for the scroll to end and then jump.
  */
 export const SiteDock = () => {
   const navigate = useNavigate();
@@ -122,7 +126,8 @@ export const SiteDock = () => {
       <motion.div
         {...gameChromeMotion(hidden)}
         layoutRoot
-        className="@container pointer-events-none relative z-10 col-start-1 row-start-3"
+        layoutScroll
+        className="@container pointer-events-none fixed inset-x-0 bottom-[env(safe-area-inset-bottom)] z-10"
       >
         <div ref={surfaceRef} className="absolute inset-0">
           <motion.div

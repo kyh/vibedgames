@@ -1,5 +1,5 @@
 import type { ShellUser } from "#/components/site/account-menu.tsx";
-import { SiteShell } from "#/components/site/site-shell.tsx";
+import { SiteRail } from "#/components/site/site-rail.tsx";
 import { usePathname } from "#/lib/use-game-param.ts";
 
 const TITLES = new Map([
@@ -21,9 +21,10 @@ export const AccountShell = ({
   user: ShellUser;
   children: React.ReactNode;
 }) => (
-  <SiteShell title={TITLES.get(usePathname()) ?? ""} account={{ status: "signed-in", user }}>
+  <>
+    <SiteRail title={TITLES.get(usePathname()) ?? ""} account={{ status: "signed-in", user }} />
     <main className="px-6 pt-28 pb-16 md:px-rail-text">
       <div className="mx-auto max-w-3xl space-y-16">{children}</div>
     </main>
-  </SiteShell>
+  </>
 );
