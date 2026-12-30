@@ -12,7 +12,7 @@ import { createPong, PADDLE_H, pongPlayable } from "./pong.ts";
 import type { Solid } from "./pong.ts";
 import { createTextField } from "./text-field.ts";
 import { color } from "./theme.ts";
-import { VIBEDGAMES_WORDMARK, ZERO_WORDMARK } from "./wordmark.ts";
+import { VG_WORDMARK, ZERO_WORDMARK } from "./wordmark.ts";
 
 const IDEA_EXAMPLES = [
   "a cozy roguelike about beekeeping",
@@ -43,7 +43,7 @@ const SEED_FIELD = 2;
 const FIELD_COUNT = 3;
 const IDEA_ROWS = 3;
 const SOURCE_FOCUSED_BG = "#232333";
-const SUBTITLE = "autonomous game studio";
+const SUBTITLE = "VIBEDGAMES // autonomous game studio";
 
 const randomIdeaExample = () =>
   IDEA_EXAMPLES[Math.floor(Math.random() * IDEA_EXAMPLES.length)] ?? IDEA_EXAMPLES[0];
@@ -132,8 +132,11 @@ const drawPong = (frame: Frame, pong: ReturnType<typeof createPong>, solids: Sol
 };
 
 const drawTitle = (frame: Frame, title: Solid, lines: Part[]) => {
+  const left =
+    title.left + centered(title.width, Math.max(...lines.map(([line]) => widthOf(line))));
+
   for (const [i, [line, lineStyle]] of lines.entries()) {
-    text(frame, title.left + centered(title.width, widthOf(line)), title.top + i, line, lineStyle);
+    text(frame, left, title.top + i, line, lineStyle);
   }
 
   text(
@@ -246,7 +249,7 @@ export const createSetupScreen = (controller: AppController, prefill: SetupForm)
 
     const titleLines: Part[] = showWordmark
       ? [
-          ...VIBEDGAMES_WORDMARK.map((line) => [line, style(color.accentDim)] satisfies Part),
+          ...VG_WORDMARK.map((line) => [line, style(color.accentDim)] satisfies Part),
           ...ZERO_WORDMARK.map((line) => [line, style(color.accent)] satisfies Part),
         ]
       : [["VIBEDGAMES ZERO", style(color.accent, { bold: true })]];
