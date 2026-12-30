@@ -1,7 +1,7 @@
 import { anchorImpact } from "../src/render/fx-map.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { swingOf } from "../src/three/actors.ts";
+import { drawnYaw, swingOf } from "../src/three/actors.ts";
 import { project, unproject } from "../src/three/projection.ts";
 
 import { enemyOf } from "../src/data/config.ts";
@@ -730,6 +730,18 @@ test("orthographic picking inverts a projected raised target across sizes and zo
       assert.ok(Math.abs(point.y - 1369) < 1e-6);
     }
   }
+});
+
+const degrees = (yaw: number) => (drawnYaw((yaw * Math.PI) / 180, 0) * 180) / Math.PI;
+
+test("a body keeps its face in view unless it walks straight away", () => {
+  for (const yaw of [0, 45, 90, 116, 135]) {
+    assert.ok(degrees(yaw) >= 0 && degrees(yaw) <= 55, `facing ${yaw}`);
+    assert.ok(Math.abs(degrees(yaw) + degrees(-yaw)) < 1e-9, "left mirrors right");
+  }
+
+  assert.ok(degrees(90) > 30, "sideways still turns the body");
+  assert.ok(Math.abs(Math.abs(degrees(180)) - 180) < 1e-6, "walking away shows the back");
 });
 
 test("Cinder Trail sends the target animation to peers at the actual burn zone", () => {

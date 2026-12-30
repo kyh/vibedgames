@@ -85,7 +85,7 @@ export class WorldView {
   constructor(host: Phaser.Scene) {
     this.host = host;
     const { renderer, scene } = this;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 1.35), 2));
     const gl = renderer.getContext();
     const debug = gl.getExtension("WEBGL_debug_renderer_info");
 

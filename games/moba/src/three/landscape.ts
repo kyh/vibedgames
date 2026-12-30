@@ -50,9 +50,14 @@ const buildStairs = (s: Sculpt) => {
         const from = ramp?.dir === "W" ? k : steps - 1 - k;
         const tall = (ELEV_LIFT * (steps - k - 0.35)) / steps;
         const wide = CELL / steps;
-        s.with(0, 1 + (k % 2) + (j % 2) * 2, GRAIN.brick)
-          .set((i + (from + 0.5) / steps) * CELL, 0, (j + 0.5) * CELL)
-          .box(wide, tall, CELL, "rock");
+        const x = (i + (from + 0.5) / steps) * CELL;
+        const z = (j + 0.5) * CELL;
+        s.with(0, 5, GRAIN.brick)
+          .set(x, 0, z)
+          .box(wide, tall - 3, CELL, "rock");
+        s.with(0, 1 + (k % 2), k % 2 ? GRAIN.bright : GRAIN.flat)
+          .set(x, tall - 3, z)
+          .box(wide, 3, CELL, "rock");
       }
     }
   }

@@ -4,6 +4,7 @@ import type { Vec2 } from "../sim/math.ts";
 import type { Unit, World } from "../sim/types.ts";
 import { createActor } from "../three/actors.ts";
 import { createCrystal } from "../three/crystal.ts";
+import { groundHeight } from "../three/landscape.ts";
 import { createShade } from "../three/pixels.ts";
 import type { AttackCue } from "../three/actors.ts";
 import { BODY_FEEL, createBodyFeel, tumble } from "./body-feel.ts";
@@ -306,7 +307,9 @@ export const createUnitBody = (u: Unit, local: boolean) => {
       calm ? 0 : sprung.y,
     );
 
-    shade.position.set(model.root.position.x, 2, model.root.position.z);
+    const slope = (groundHeight(at.x + 12, at.y) - groundHeight(at.x - 12, at.y)) / 24;
+    shade.position.set(model.root.position.x, slope === 0 ? 2 : 9, model.root.position.z);
+    shade.rotation.y = -Math.atan(slope);
 
     model.root.scale.set(
       wide * bend.scaleX * (sprung.dashing && !calm ? 1.16 : 1),

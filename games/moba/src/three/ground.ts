@@ -246,17 +246,18 @@ void main(){
  float rim=raised?edges.g:edges.r;
  vec3 used=texture2D(use,st).rgb;
  float rough=(value(p/5.)-.5)*.34+(hash(floor(p/2.))-.5)*.16;
- float broad=value(p/vec2(74.,46.))*.62+value(p/vec2(27.,19.)+9.)*.38;
+ float broad=value(p/vec2(170.,104.))*.76+value(p/vec2(48.,31.)+9.)*.24;
  vec3 color=texel(tiles,vec2(64.),p);
- float light=broad+rough*.32-.6;
+ float light=broad+rough*.12-.6;
  if(light>0.)color=texel(meadow,vec2(64.),p);
  else if(light>-.018)color=vec3(.365,.627,.404);
- float road=raised?-1.:used.r+rough*.55-.5;
+ float road=raised?-1.:used.r+rough*.5+(value(p/vec2(34.,17.)+3.)-.5)*.5-.5;
  float stone=raised?-1.:used.g+rough*.2-.5;
  if(road>0.){
   vec3 sand=texel(meadow,vec2(384.,64.),p);
   float tone=dot(sand,vec3(.33));
   color=tone>.82?vec3(.835,.698,.463):tone>.7?vec3(.753,.596,.384):vec3(.647,.494,.325);
+  if(value(p/vec2(11.,6.))>.76)color=vec3(.647,.494,.325);
   if(road<.06)color=vec3(.475,.427,.263);
  }else if(road>-.05)color=vec3(.306,.494,.376);
  if(stone>0.){

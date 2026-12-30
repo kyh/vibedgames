@@ -44,11 +44,21 @@ const FOLLOW_MS = 230;
 
 const LEAN_BACK = -0.22;
 
-const seen = (yaw: number, reach: number) => yaw - (0.84 - 0.56 * reach) * Math.sin(yaw);
 const FLIP_AT = 0.12;
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const ease = (v: number) => v * v * (3 - 2 * v);
+
+/** Side and uphill views keep the face in sight, as the pack draws them; only a body
+ * walking straight away shows its back. A blow turns further toward its target. */
+export const drawnYaw = (yaw: number, blow: number) => {
+  const turn = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+  const away = Math.abs(turn);
+  const face = (0.85 + 0.35 * blow) * Math.sin(Math.min(away, 2.2) / 1.4);
+  const back = ease(clamp((away - 2.55) / 0.42));
+
+  return Math.sign(turn) * (face + (Math.PI - face) * back);
+};
 
 /** Wind-up runs 0 to 1, then the blow runs 0 to 1 and `rest` lets the pose go. */
 export const swingOf = ({ cue, now = 0, action = 0 }: Pick<Stance, "action" | "cue" | "now">) => {
@@ -129,14 +139,14 @@ const STRIKES: Record<Figure["style"], Strike> = {
   shoot(pose, back, hit) {
     const draw = back * (1 - hit);
     move(pose.body, [0, 0, -1.5 * hit], [-0.05 * back, 0, 0]);
-    move(pose.left, [-14 * back, 11 * back, 15 * back - 3 * hit], [0, 0, 0.12 * back]);
-    move(pose.right, [15 * back - 6 * hit, 12 * back, 9 * back - 13 * draw - 9 * hit]);
+    move(pose.left, [-9 * back, 24 * back, 19 * back - 3 * hit], [0.2 * back, 0, 0.3 * back]);
+    move(pose.right, [15 * back - 6 * hit, 24 * back, 12 * back - 16 * draw - 9 * hit]);
     move(pose.head, [0, 0, 0], [0.04 * back, 0, 0]);
   },
   slam(pose, back, hit, size) {
     slash(pose, back, hit, size * 1.5);
-    move(pose.right, [10 * back, 12 * back, 0], [-0.4 * back + 0.3 * hit, 0, 0]);
-    move(pose.left, [-14 * back, 14 * back - 10 * hit, 14 * hit]);
+    move(pose.right, [-8 * back, -14 * back, 14 * back], [0.75 * back + 0.3 * hit, 0, 0.75 * back]);
+    move(pose.left, [-6 * back, 6 * back - 10 * hit, 14 * hit]);
   },
   slash,
   throw(pose, back, hit) {
@@ -190,7 +200,7 @@ export const createActor = (key: string, height: number) => {
     move(
       pose.head,
       [0, breath * 0.8, 0],
-      [0, -0.38 * Math.sin(stance.yaw) - 0.1 * step * motion, 0.05 * step * motion],
+      [0, -0.2 * Math.sin(stance.yaw) - 0.1 * step * motion, 0.05 * step * motion],
     );
     move(
       pose.crest,
@@ -275,7 +285,7 @@ export const createActor = (key: string, height: number) => {
     setJoints(drawn, stance);
     mesh.rotation.set(
       LEAN_BACK,
-      seen(yaw, swing.rest) * hand,
+      drawnYaw(yaw, swing.blow * swing.rest) * hand,
       (-bearing.tilt * Math.PI) / 180 - Math.sin(stance.yaw) * fall * 1.4,
       "ZXY",
     );
