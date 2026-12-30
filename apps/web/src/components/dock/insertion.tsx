@@ -23,8 +23,6 @@ export interface Insertion {
   slug: string;
   /** Where it was picked up, in the viewport. */
   from: DOMRect;
-  /** How far round it was, as a `transform`. */
-  turned: string;
   clip: ClipOnLabel | null;
   /** The player set off for another page first: it is dropped, but the shelf stays cleared until that page is up. */
   dropped?: boolean;

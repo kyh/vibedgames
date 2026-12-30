@@ -9,7 +9,7 @@ import { Cartridge } from "#/components/cartridge/cartridge.tsx";
 import { useRestingCartridge } from "#/components/discover/use-resting-cartridge.ts";
 import { useInsertion } from "#/components/dock/insertion.tsx";
 import type { FeaturedGame } from "#/components/game/data.ts";
-import { gameUrl } from "#/components/game/data.ts";
+import { CATEGORY_LABELS, gameUrl } from "#/components/game/data.ts";
 
 const EAGER_CARTRIDGES = 9;
 
@@ -21,10 +21,6 @@ const warmUp = ({ preview, previewPortrait, slug }: FeaturedGame) => {
 };
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-const TURNED = "[transform:translateX(--spacing(6))_rotateX(-9deg)_rotateY(15deg)]";
-
-const FACING = "[transform:translateX(--spacing(1))_rotateX(-3deg)_rotateY(3deg)]";
 
 const CARTRIDGE_HIDDEN = { opacity: 0, scale: 0.94 };
 
@@ -97,7 +93,6 @@ interface ShelfCartridgeProps {
 
 const ShelfCartridge = ({ game, eager, resting }: ShelfCartridgeProps) => {
   const placeRef = useRef<HTMLSpanElement>(null);
-  const bodyRef = useRef<HTMLSpanElement>(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const { insert, insertion } = useInsertion();
@@ -106,13 +101,13 @@ const ShelfCartridge = ({ game, eager, resting }: ShelfCartridgeProps) => {
 
   return (
     <Link
-      aria-label={game.name}
+      aria-label={`${game.name}, ${CATEGORY_LABELS[game.category]}`}
       to="/"
       search={{ game: game.slug }}
       onClick={(event) => {
         const opensElsewhere = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
-        if (opensElsewhere || placeRef.current === null || bodyRef.current === null) {
+        if (opensElsewhere || placeRef.current === null) {
           return;
         }
 
@@ -121,10 +116,9 @@ const ShelfCartridge = ({ game, eager, resting }: ShelfCartridgeProps) => {
         if (!prefersReducedMotion()) {
           event.preventDefault();
           insert({
-            clip: takeClip(bodyRef.current),
+            clip: takeClip(placeRef.current),
             from: placeRef.current.getBoundingClientRect(),
             slug: game.slug,
-            turned: getComputedStyle(bodyRef.current).transform,
           });
         }
       }}
@@ -152,16 +146,7 @@ const ShelfCartridge = ({ game, eager, resting }: ShelfCartridgeProps) => {
         ref={placeRef}
         className="ease-smooth-out pointer-events-none block transition-transform duration-300 group-active/cartridge:scale-98 motion-safe:group-hover/cartridge:-translate-y-1.5"
       >
-        <Cartridge
-          game={game}
-          eager={eager}
-          lit={resting}
-          bodyRef={bodyRef}
-          bodyClassName={cn(
-            "ease-smooth-out transition-transform duration-500",
-            held ? FACING : TURNED,
-          )}
-        >
+        <Cartridge game={game} eager={eager} lit={resting}>
           <AnimatePresence>
             {held && game.clip !== undefined && <LabelClip key={game.clip} src={game.clip} />}
           </AnimatePresence>
@@ -177,9 +162,8 @@ const ShelfCartridge = ({ game, eager, resting }: ShelfCartridgeProps) => {
  * are, so keep it mounted when nothing matches. While one flies to the dock the
  * others clear out of its way.
  *
- * They stand turned a little to one side. One turns to face the player, its
- * clip playing on the label, under the pointer or keyboard focus. Touch has neither,
- * so there it is the one the page has come to rest on.
+ * The clip plays on the label of the one under the pointer or keyboard focus.
+ * Touch has neither, so there it is the one the page has come to rest on.
  */
 export const CartridgeShelf = ({ games }: { games: readonly FeaturedGame[] }) => {
   const listRef = useRef<HTMLUListElement>(null);

@@ -25,8 +25,6 @@ const drop = (y: number, scale: number) => `translateY(${y}px) scale(${scale})`;
 const SEATED = drop(SEATED_HEIGHT / 2 - SHOWING, SEATED_SCALE);
 const POISED = drop(-SEATED_HEIGHT / 2 - CLEARANCE, SEATED_SCALE);
 
-const FACE_ON = "translateX(0px) rotateX(0deg) rotateY(0deg)";
-
 const FLY = { duration: 0.4, ease: [0.45, 0.05, 0.15, 1] } as const;
 const PUSH = { duration: 0.14, ease: [0.5, 0, 0.9, 0.6] } as const;
 
@@ -63,8 +61,8 @@ interface CartridgeBayProps {
  * is the slot's front lip: clipping below it is what makes the cartridge go in
  * rather than behind. A cartridge that starts lower than the lip flies unclipped.
  *
- * Sideways, downwards and the turn to face the slot run on separate elements so
- * each keeps its own easing, which bends the path, and all animate `transform` alone, off the main thread.
+ * Sideways and downwards run on separate elements so each keeps its own easing,
+ * which bends the path, and both animate `transform` alone, off the main thread.
  *
  * With nothing to insert, the cartridge comes up out of the slot once the dock
  * has settled under it, and sinks back before the dock leaves. Dropped on the way, it fades where it is.
@@ -73,7 +71,6 @@ export const CartridgeBay = ({ game, insertion, onSeated }: CartridgeBayProps) =
   const present = useIsPresent();
   const lipRef = useRef<HTMLDivElement>(null);
   const [slideRef, animateSlide] = useAnimate<HTMLDivElement>();
-  const [bodyRef, animateBody] = useAnimate<HTMLSpanElement>();
   const [dropRef, animateDrop] = useAnimate<HTMLDivElement>();
   const seated = useEffectEvent(onSeated);
   const flying = insertion !== null && "will-change-transform";
@@ -81,19 +78,16 @@ export const CartridgeBay = ({ game, insertion, onSeated }: CartridgeBayProps) =
   useLayoutEffect(() => {
     let cancelled = false;
 
-    const fly = async (lip: HTMLDivElement, { from, turned }: Insertion) => {
+    const fly = async (lip: HTMLDivElement, { from }: Insertion) => {
       const slot = lip.getBoundingClientRect();
       const x = from.left + from.width / 2 - (slot.left + slot.width / 2);
       const y = from.top + from.height / 2 - slot.top;
       const scale = from.width / CARTRIDGE.width;
       const picked = `translateX(${x}px)`;
-      const pose = new DOMMatrix(turned);
-      pose.m41 /= scale;
 
       lip.style.clipPath = "none";
       slideRef.current.style.transform = picked;
       dropRef.current.style.transform = drop(y, scale);
-      bodyRef.current.style.transform = String(pose);
 
       await Promise.all([
         animateSlide(slideRef.current, { transform: [picked, "translateX(0px)"] }, FLY),
@@ -102,7 +96,6 @@ export const CartridgeBay = ({ game, insertion, onSeated }: CartridgeBayProps) =
           { transform: [drop(y, scale), drop(y - LIFT, scale * 1.03), POISED] },
           { duration: FLY.duration, ease: ["easeOut", FLY.ease], times: [0, 0.22, 1] },
         ),
-        animateBody(bodyRef.current, { transform: [String(pose), FACE_ON] }, FLY),
       ]);
 
       if (!cancelled) {
@@ -122,7 +115,7 @@ export const CartridgeBay = ({ game, insertion, onSeated }: CartridgeBayProps) =
     return () => {
       cancelled = true;
     };
-  }, [animateBody, animateDrop, animateSlide, bodyRef, dropRef, insertion, present, slideRef]);
+  }, [animateDrop, animateSlide, dropRef, insertion, present, slideRef]);
 
   return (
     <div
@@ -142,7 +135,7 @@ export const CartridgeBay = ({ game, insertion, onSeated }: CartridgeBayProps) =
             style={{ ...CENTRED, transform: SEATED }}
             className={cn("absolute top-0 left-0", flying)}
           >
-            <Cartridge game={game} bodyRef={bodyRef} eager lit={insertion !== null}>
+            <Cartridge game={game} eager lit={insertion !== null}>
               {insertion?.clip && <LabelStill clip={insertion.clip} />}
             </Cartridge>
           </div>
