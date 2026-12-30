@@ -1,15 +1,17 @@
 import type { Group } from "three";
 import { DoubleSide, Mesh, PlaneGeometry, ShaderMaterial } from "three";
 import { Scenery } from "./scenery.ts";
-import { NET_HEIGHT, NET_X } from "./sport.ts";
+import { HEIGHT, MID_Y, NET_HEIGHT, NET_X, WIDTH } from "./sport.ts";
 
 type Point = [number, number, number];
 
 type Random = () => number;
 
+const span = HEIGHT - 12;
+
 const netting = () => {
   const mesh = new Mesh(
-    new PlaneGeometry(228, NET_HEIGHT - 4),
+    new PlaneGeometry(span, NET_HEIGHT - 4),
     new ShaderMaterial({
       transparent: true,
       forceSinglePass: true,
@@ -18,7 +20,7 @@ const netting = () => {
       vertexShader: `
       varying vec2 coord;
       void main(){
-        coord=uv*vec2(30.,4.);
+        coord=uv*vec2(${Math.round(span / 7.6)}.,4.);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
       fragmentShader: `
@@ -34,7 +36,7 @@ const netting = () => {
     }),
   );
 
-  mesh.position.set(NET_X, NET_HEIGHT / 2 + 2, 120);
+  mesh.position.set(NET_X, NET_HEIGHT / 2 + 2, MID_Y);
   mesh.rotation.y = Math.PI / 2;
 
   return mesh;
@@ -61,11 +63,11 @@ const posts = () => {
   const court = new Scenery();
   const ink = "#183064";
   const white = "#fff9e1";
-  court.bar([NET_X, NET_HEIGHT - 1.1, 120], [1.6, 2.2, 228], white, ink, white);
-  court.bar([NET_X, NET_HEIGHT - 2.5, 120], [1.2, 0.7, 228], ink, ink);
-  court.bar([NET_X, 4, 120], [1, 1.2, 228], white, ink);
+  court.bar([NET_X, NET_HEIGHT - 1.1, MID_Y], [1.6, 2.2, span], white, ink, white);
+  court.bar([NET_X, NET_HEIGHT - 2.5, MID_Y], [1.2, 0.7, span], ink, ink);
+  court.bar([NET_X, 4, MID_Y], [1, 1.2, span], white, ink);
 
-  for (const z of [6, 234]) {
+  for (const z of [6, HEIGHT - 6]) {
     court.bar([NET_X, 21, z], [2, 42, 2], white, "#c3daed");
     court.bar([NET_X, 12, z], [6, 24, 6], "#1179b8", ink, "#64eddf");
     court.bar([NET_X, 21, z], [6.2, 3, 6.2], "#ffb522", "#ec7123");
@@ -150,8 +152,8 @@ const horizon = (random: Random) => {
     }
 
     const a = (i * Math.PI) / 13;
-    const x = 200 + 512 * Math.cos(a);
-    const z = 120 + 512 * Math.sin(a);
+    const x = NET_X + (NET_X + 340) * Math.cos(a);
+    const z = MID_Y + (MID_Y + 340) * Math.sin(a);
     const high = 10 + random() * 59;
     const top: Point = [x, high, z];
 
@@ -175,10 +177,10 @@ const horizon = (random: Random) => {
   }
 
   for (const [x, z] of [
-    [-130, 172],
-    [480, 32],
-    [114, -147],
-    [217, 414],
+    [-130, MID_Y + 52],
+    [WIDTH + 80, MID_Y - 88],
+    [NET_X - 86, -147],
+    [NET_X + 17, HEIGHT + 174],
   ] as const) {
     hills.beam([x, -2, z], [x, 42, z], 1.5, "#4f6c86");
     hills.face("#fff9df", [x, 39, z], [x, 6, z], [x + 16, 6, z + 16]);
@@ -193,15 +195,17 @@ const shoreline = (random: Random) => {
   const trees = new Scenery();
 
   for (const sign of [-1, 1]) {
-    const x = 200 + 223 * sign;
+    const x = NET_X + (NET_X + 23) * sign;
 
     for (const side of [-1, 1]) {
-      const z = 120 + 113 * side;
+      const z = MID_Y + (MID_Y - 7) * side;
       palm(trees, x, z, 62 + random() * 16, random);
       palm(trees, x + 22 * sign, z - 21 * side, 40 + random() * 16, random);
       umbrella(trees, x, z - 41 * side, sign > 0 ? "#ef5028" : "#1aaff1");
       umbrella(trees, x + side * 9, z - 77 * side, side > 0 ? "#ffae18" : "#ec3a52");
-      palm(trees, x - 65 * sign, z + 49 * side, 64 + random() * 16, random);
+      palm(trees, x - 85 * sign, z + 47 * side, 64 + random() * 16, random);
+      palm(trees, x, MID_Y + 58 * side, 54 + random() * 18, random);
+      umbrella(trees, x, MID_Y + 97 * side, side > 0 ? "#1aaff1" : "#ffae18");
     }
   }
 
@@ -210,7 +214,7 @@ const shoreline = (random: Random) => {
 
 const water = (time: { value: number }) => {
   const surface = new Mesh(
-    new PlaneGeometry(1600, 1600),
+    new PlaneGeometry(2400, 2400),
     new ShaderMaterial({
       uniforms: { time },
       vertexShader: `
@@ -223,7 +227,7 @@ const water = (time: { value: number }) => {
       uniform float time;
       varying vec2 world;
       void main(){
-        vec2 p=abs(world)-vec2(205.,125.);
+        vec2 p=abs(world)-vec2(${NET_X + 5}.,${MID_Y + 5}.);
         float d=length(max(p,vec2(0.)));
         float edge=d-32.+sin(world.x*.19 + time*2.)*1.6+sin(world.y*.28+time);
         float foam=1.-smoothstep(2.,6.,abs(edge));
@@ -237,7 +241,7 @@ const water = (time: { value: number }) => {
   );
 
   surface.rotation.x = -Math.PI / 2;
-  surface.position.set(200, -1, 120);
+  surface.position.set(NET_X, -1, MID_Y);
 
   return surface;
 };

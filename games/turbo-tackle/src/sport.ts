@@ -13,8 +13,12 @@ export const HOOP = {
   tube: 2,
 } as const;
 
+export const WIDTH = 800;
+export const HEIGHT = 480;
+export const CORNER = 60;
+export const NET_X = WIDTH / 2;
+export const MID_Y = HEIGHT / 2;
 export const GOAL_HALF = 64;
-export const NET_X = 200;
 export const NET_HEIGHT = 30;
 export const VOLLEY_TARGET = 7;
 export const BALL_RADIUS = 10;
@@ -39,18 +43,19 @@ export const flyBall = (b: Ball, sport: Sport, dt: number) => {
 
 export const jumpShot = (car: Car, ball: Ball) => {
   const dx = hoopX(side(car)) - ball.x;
-  const dy = 120 - ball.y;
+  const dy = MID_Y - ball.y;
   const range = Math.max(1, Math.hypot(dx, dy));
   const speed = Math.max(1, Math.hypot(ball.vx, ball.vy));
   const alignment = (ball.vx * dx + ball.vy * dy) / (range * speed);
   const onTarget = clamp((alignment - 0.76) * 5, 0, 1);
-  const power = clamp((speed - 44) / 85, 0, 1);
+  const power = clamp((speed - 44) / 68, 0, 1);
   const assist = onTarget * power;
-  const loft = clamp(0.95 + range / 460 - speed / 2050, 0.92, 1.39);
-  const launch = Math.min(speed, range / carry(loft));
-  const pace = Math.min(232, speed * (1 - assist) + launch * assist);
-  ball.vx = pace * (((1 - 0.82 * assist) * ball.vx) / speed + (0.82 * assist * dx) / range);
-  ball.vy = pace * (((1 - 0.82 * assist) * ball.vy) / speed + (0.82 * assist * dy) / range);
+  const loft = clamp(1 + range / 520 - speed / 1500, 0.92, 1.72);
+  const launch = Math.min(speed * 2, range / carry(loft));
+  const pace = Math.min(290, speed * (1 - assist) + launch * assist);
+  const aim = 0.91 * assist;
+  ball.vx = pace * (((1 - aim) * ball.vx) / speed + (aim * dx) / range);
+  ball.vy = pace * (((1 - aim) * ball.vy) / speed + (aim * dy) / range);
   const arc = (hoopPlane - ball.z) / loft + (BALL_GRAVITY.basketball * loft) / 2;
   const pop = Math.min(170, speed * 0.9 + Math.max(0, car.vz) * 0.5);
   ball.vz = Math.max(ball.vz, pop * (1 - assist) + arc * assist);
@@ -68,7 +73,7 @@ export const basket = (ball: Ball, fromZ: number) => {
   const dx = x - hoopX(team === 0 ? 1 : -1);
   const clearance = HOOP.radius - HOOP.tube - BALL_RADIUS;
 
-  if (Math.hypot(dx, y - 120) > clearance) {
+  if (Math.hypot(dx, y - MID_Y) > clearance) {
     return null;
   }
 
@@ -115,7 +120,7 @@ export const hoopContact = (b: Ball) => {
   }
 
   const height = b.z + BALL_RADIUS;
-  const dy = b.y - 120;
+  const dy = b.y - MID_Y;
   const boardY = dy - clamp(dy, -HOOP.boardWidth / 2, HOOP.boardWidth / 2);
   const boardZ = height - clamp(height, HOOP.boardBottom, HOOP.boardTop);
 
@@ -129,14 +134,15 @@ export const hoopContact = (b: Ball) => {
   );
 
   const dx = b.x - hoopX(dir);
-  const radial = Math.hypot(dx, b.y - 120);
+  const rimY = b.y - MID_Y;
+  const radial = Math.hypot(dx, rimY);
 
   if (!radial) {
     return board;
   }
 
   const gap = (radial - HOOP.radius) / radial;
-  const rim = repel(b, dx * gap, (b.y - 120) * gap, b.z - hoopPlane, BALL_RADIUS + HOOP.tube, 0.58);
+  const rim = repel(b, dx * gap, rimY * gap, b.z - hoopPlane, BALL_RADIUS + HOOP.tube, 0.58);
 
   return Math.max(board, rim);
 };
@@ -170,7 +176,7 @@ const sendVolley = (ball: Ball, dir: number, span: number, aim: number, time: nu
 
 export const autoServe = (ball: Ball) => {
   const dir = Math.sign(NET_X - ball.x);
-  sendVolley(ball, dir, Math.abs(NET_X - ball.x) + 60, 120, 1.6);
+  sendVolley(ball, dir, Math.abs(NET_X - ball.x) + 120, MID_Y, 2);
 };
 
 export const volley = (car: Car, ball: Ball) => {
@@ -195,11 +201,11 @@ export const volley = (car: Car, ball: Ball) => {
   }
 
   const speed = Math.hypot(car.vx, car.vy);
-  const depth = clamp(62 + 0.5 * speed - 0.24 * ahead, 54, 135);
+  const depth = clamp(124 + speed - 0.24 * ahead, 108, 270);
   const span = depth + ahead;
-  const turns = clamp(dy * 2.1 + car.vy * 0.6, -78, 78);
-  const aim = clamp(120 + 0.6 * (ball.y - 120) + turns, 24, 216);
-  const time = clamp(1.3 + span * 0.001 - speed * 0.001, 1.19, 1.63);
+  const turns = clamp(dy * 3 + car.vy, -128, 128);
+  const aim = clamp(MID_Y + 0.6 * (ball.y - MID_Y) + turns, 48, HEIGHT - 48);
+  const time = clamp(1.75 + span * 0.001 - speed * 0.0015, 1.7, 2.18);
   sendVolley(ball, dir, span, aim, time);
   car.contact = 0.18;
 
@@ -217,7 +223,7 @@ export const volleyTarget = (car: Car, ball: Ball) => {
   const distance = carry(time);
 
   return {
-    x: receive ? ball.x + ball.vx * distance - dir * 8 : NET_X - dir * 92,
-    y: receive ? ball.y + ball.vy * distance : 120,
+    x: receive ? ball.x + ball.vx * distance - dir * 8 : NET_X - dir * 184,
+    y: receive ? ball.y + ball.vy * distance : MID_Y,
   };
 };

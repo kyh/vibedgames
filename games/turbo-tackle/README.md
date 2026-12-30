@@ -1,6 +1,6 @@
 # Turbo Tackle
 
-Drive, boost and jump in three 3D pixel-art arenas. Matches last 90 seconds of play with sudden death on a tie.
+Drive, boost and jump in three 800 × 480 pixel-art arenas in 3D. Matches last 90 seconds of play with sudden death on a tie.
 
 Run `pnpm dev:turbo-tackle` from the workspace root and open http://localhost:5200 in a WebGL 2 browser. Choose **1 Player** or **2 Players**, pick an arena and select a CPU level for solo play. The match fills the window and enters fullscreen when the browser allows it.
 

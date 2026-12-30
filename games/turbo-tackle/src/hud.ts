@@ -1,4 +1,5 @@
 import { Vector3 } from "three";
+import { HEIGHT, MID_Y, NET_X, WIDTH, GOAL_HALF } from "./sport.ts";
 import { GOAL_TIME } from "./sim.ts";
 import { REPLAY_START, REPLAY_IMPACT } from "./replay.ts";
 import type { PerspectiveCamera } from "three";
@@ -68,10 +69,14 @@ const map = (ctx: Pen, m: Match, x: number, y: number) => {
   ctx.stroke();
   rect(ctx, "#dadcff8a", 0, -19, 1, 38);
 
+  const sx = 66 / WIDTH;
+  const sy = 38 / HEIGHT;
+  const post = Math.round(GOAL_HALF * sy);
+
   for (const c of m.cars) {
-    rect(ctx, bright(c.team), c.team === 0 ? -35 : 32, -7, 4, 14);
+    rect(ctx, bright(c.team), c.team === 0 ? -35 : 32, -post, 4, 2 * post);
     ctx.save();
-    ctx.translate((c.x - 200) * 0.165, (c.y - 120) * 0.157);
+    ctx.translate((c.x - NET_X) * sx, (c.y - MID_Y) * sy);
     ctx.rotate(c.angle);
     ctx.fillStyle = paint(c.team);
     ctx.strokeStyle = bright(c.team);
@@ -86,8 +91,8 @@ const map = (ctx: Pen, m: Match, x: number, y: number) => {
     ctx.restore();
   }
 
-  const bx = (m.ball.x - 200) * 0.165;
-  const by = (m.ball.y - 120) * 0.157;
+  const bx = (m.ball.x - NET_X) * sx;
+  const by = (m.ball.y - MID_Y) * sy;
   rect(ctx, ink, bx - 3, by - 3, 6, 6);
   rect(ctx, white, bx - 2, by - 2, 4, 4);
   ctx.restore();

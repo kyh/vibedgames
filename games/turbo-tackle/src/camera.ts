@@ -1,7 +1,7 @@
 import { MathUtils, PerspectiveCamera } from "three";
 import { GOAL_TIME } from "./sim.ts";
 import type { Match, Team } from "./sim.ts";
-import { HOOP } from "./sport.ts";
+import { HOOP, MID_Y, NET_X } from "./sport.ts";
 
 const { clamp, damp, degToRad } = MathUtils;
 
@@ -40,18 +40,31 @@ export class ChaseCamera {
     const sin = Math.sin(pitch);
     const slope = Math.tan(degToRad(camera.fov / 2));
     const weight = snap ? 1 : 1 - Math.exp(-dt * 7);
-    const advance = (c.x + dx * 0.46 - 200) * (0.76 + 0.18 * narrow);
-    const centerZ = 120 + (c.y + dz * 0.46 - 120) * (0.62 + 0.28 * narrow);
-    const offset = advance * 0.19 * (1 - narrow);
+    const midpointX = c.x + dx * 0.46;
+    const midpointZ = c.y + dz * 0.46;
+    const advance = clamp(midpointX - NET_X, -115, 115);
+    const centerX = midpointX - advance * (0.24 - 0.18 * narrow);
+    const centerZ = midpointZ - clamp(midpointZ - MID_Y, -75, 75) * (0.38 - 0.28 * narrow);
+    const offset = advance * 0.15 * (1 - narrow);
 
-    const intro =
+    const opening =
       m.phase === "kickoff" && !reduced ? MathUtils.smoothstep(m.phaseTime, 0.1, 1.8) : 0;
 
-    const reveal = intro * (1 - narrow);
-    const lead = (team === 0 ? 1 : -1) * reveal;
-    this.focusX += (200 + advance + 24 * lead - this.focusX) * weight;
-    this.focusY += (9 + b.z * 0.38 + 17 * reveal - this.focusY) * weight;
-    this.focusZ += (centerZ - offset - 23 * lead - this.focusZ) * weight;
+    const gap = Math.hypot(dx, dz);
+    const slim = MathUtils.smoothstep(1.55 - camera.aspect, 0, 0.52);
+
+    const lineup =
+      m.sport === "volleyball" ? 0.62 + 0.38 * slim : MathUtils.smoothstep(gap, 95, 215) * slim;
+
+    const intro = m.lastTouch === null ? Math.max(opening, lineup) : opening;
+    const reveal = intro * (1 - narrow) * (1 - slim);
+    const lead = m.sport === "basketball" ? 0 : (team === 0 ? 1 : -1) * reveal;
+
+    const openingX = MathUtils.lerp(centerX, NET_X, 0.68 * intro * slim);
+
+    this.focusX += (openingX + 48 * lead - this.focusX) * weight;
+    this.focusY += (9 + b.z * 0.38 + 35 * reveal - this.focusY) * weight;
+    this.focusZ += (centerZ - offset - 46 * lead - this.focusZ) * weight;
 
     const fit = (px: number, py: number, pz: number, r: number) => {
       const side = -(px - this.focusX) * z + (pz - this.focusZ) * x;
@@ -66,12 +79,12 @@ export class ChaseCamera {
 
     const minimum = Math.max(fit(c.x, 5 + c.z, c.y, 17), fit(b.x, 10 + b.z, b.y, 12));
 
-    const desired = Math.max(
-      541 + 187 * narrow + Math.hypot(dx, dz) * 0.23 + 50 * reveal,
-      minimum * 1.07,
-    );
+    const pullback = (m.sport === "basketball" ? 560 : 450) + 300 * narrow;
+    const desired = Math.max(541 + 187 * narrow + gap * 0.82 + pullback * intro, minimum * 1.07);
 
     this.range = Math.max(minimum, this.range + (desired - this.range) * weight);
+    camera.near = this.range / 10;
+    camera.far = this.range + 2400;
     camera.position.set(
       this.focusX - x * this.range * cos,
       this.focusY + this.range * sin,
@@ -85,11 +98,11 @@ export class ChaseCamera {
     const sign = m.lastGoal === 0 ? 1 : -1;
     const inside = m.sport === "basketball";
     const volley = m.sport === "volleyball";
-    const net = volley ? m.ball.x : 200 + sign * (200 - (inside ? HOOP.inset : 0));
-    const center = volley ? m.ball.y : 120;
+    const net = volley ? m.ball.x : NET_X + sign * (NET_X - (inside ? HOOP.inset : 0));
+    const center = volley ? m.ball.y : MID_Y;
     const progress = reduced ? 0.5 : MathUtils.smoothstep(GOAL_TIME - m.phaseTime, 0, 1.1);
     const back = Math.max(119, 175 / cam.aspect) + progress * 10;
-    const side = (m.ball.y > 120 ? -1 : 1) * (39 - 29 * progress);
+    const side = (m.ball.y > MID_Y ? -1 : 1) * (39 - 29 * progress);
     cam.fov = 51;
     cam.position.set(net - sign * back, (inside ? 77 : 43) + 12 * progress, center + side);
     cam.lookAt(net, inside ? 52 : 35, center + (m.ball.y - center) * 0.17);
@@ -99,7 +112,7 @@ export class ChaseCamera {
     const cam = this.lens;
     const b = m.ball;
     const dir = m.lastGoal === 0 ? 1 : -1;
-    const side = impactY <= 120 ? 1 : -1;
+    const side = impactY <= MID_Y ? 1 : -1;
     const t = MathUtils.smoothstep(progress, 0, 1);
     const angle = (0.91 - 0.55 * t) * side;
     const car = m.cars[m.lastTouch ?? m.lastGoal ?? 0];
@@ -175,6 +188,8 @@ export class ChaseCamera {
     const snap = this.reset || m.phase === "kickoff" || !dt;
     const camera = this.lens;
     camera.aspect = aspect;
+    camera.near = 1;
+    camera.far = 4200;
     this.time += dt;
 
     if (replay) {

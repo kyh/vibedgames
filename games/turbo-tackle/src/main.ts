@@ -19,6 +19,7 @@ import { Scene } from "./render.ts";
 import { REPLAY_START } from "./replay.ts";
 import { GOAL_TIME, drivingInput, Match } from "./sim.ts";
 import type { Difficulty, Sport } from "./sim.ts";
+import { HEIGHT, MID_Y, WIDTH } from "./sport.ts";
 import { setupTrailer } from "./trailer.ts";
 
 const element = (id: string) => {
@@ -579,6 +580,7 @@ const loop = (now: number) => {
 };
 
 publishDiagnostics(() => ({
+  arena: { height: HEIGHT, width: WIDTH },
   ball: { ...game.ball },
   camera: scene?.view,
   complete: game.phase === "over",
@@ -608,23 +610,23 @@ if (import.meta.env.DEV || isPlaytestRequested()) {
       vx: 121,
       vy: aerial ? -40 : 16,
       vz: aerial ? 86 : 0,
-      x: 298,
-      y: aerial ? 150 : 99,
+      x: WIDTH - 102,
+      y: MID_Y + (aerial ? 30 : -21),
       z: aerial ? 10 : 0,
     });
     Object.assign(game.cars[1], {
       angle: -2.1,
       vx: -50,
       vy: -65,
-      x: 382,
-      y: aerial ? 205 : 75,
+      x: WIDTH - 18,
+      y: MID_Y + (aerial ? 85 : -45),
     });
     Object.assign(game.ball, {
       vx: aerial ? 76 : 37,
       vy: aerial ? -25 : 4,
       vz: aerial ? 83 : 0,
-      x: 340,
-      y: aerial ? 137 : 104,
+      x: WIDTH - 60,
+      y: MID_Y + (aerial ? 17 : -16),
       z: aerial ? 21 : 0,
     });
   };
@@ -656,9 +658,9 @@ if (import.meta.env.DEV || isPlaytestRequested()) {
     }
 
     if (name === "shot") {
-      Object.assign(game.cars[1], { x: 99, y: 25 });
-      Object.assign(game.cars[0], { vx: 136, x: 172 });
-      game.ball.x = 218;
+      Object.assign(game.cars[1], { x: WIDTH - 301, y: MID_Y - 95 });
+      Object.assign(game.cars[0], { vx: 136, x: WIDTH - 228 });
+      game.ball.x = WIDTH - 182;
     }
 
     if (name === "last-second") {

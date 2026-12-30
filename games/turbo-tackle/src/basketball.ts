@@ -1,6 +1,6 @@
 import { DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from "three";
 import { Scenery } from "./scenery.ts";
-import { HOOP } from "./sport.ts";
+import { HEIGHT, HOOP, MID_Y, NET_X, WIDTH } from "./sport.ts";
 
 const dark = "#111534";
 const snow = "#fff7dd";
@@ -105,16 +105,16 @@ const basket = (left: boolean, color: string) => {
   const lace = net.mesh();
   lace.position.y = HOOP.height;
   const stand = new Group();
-  stand.position.set(left ? 0 : 400, 0, 120);
+  stand.position.set(left ? 0 : WIDTH, 0, MID_Y);
   stand.rotation.y = left ? 0 : Math.PI;
 
   const center = new Vector3();
-  const hoopX = left ? HOOP.inset : 400 - HOOP.inset;
+  const hoopX = left ? HOOP.inset : WIDTH - HOOP.inset;
 
   for (const mesh of [frame.mesh(), board, lace]) {
     mesh.onBeforeRender = (_renderer, _scene, camera) => {
-      center.set(hoopX, HOOP.height, 120).applyMatrix4(camera.matrixWorldInverse);
-      const inside = left ? camera.position.x : 400 - camera.position.x;
+      center.set(hoopX, HOOP.height, MID_Y).applyMatrix4(camera.matrixWorldInverse);
+      const inside = left ? camera.position.x : WIDTH - camera.position.x;
       const behind = inside < HOOP.boardInset + 5 && camera.position.y < 95;
       mesh.geometry.setDrawRange(0, behind || -center.z < 95 ? 0 : Infinity);
     };
@@ -127,24 +127,36 @@ const basket = (left: boolean, color: string) => {
 
 const rafters = () => {
   const steel = new Scenery();
-  steel.face(dark, [-180, 140, -170], [580, 140, -170], [580, 140, 410], [-180, 140, 410]);
+  steel.face(
+    dark,
+    [-180, 140, -170],
+    [WIDTH + 180, 140, -170],
+    [WIDTH + 180, 140, HEIGHT + 170],
+    [-180, 140, HEIGHT + 170],
+  );
 
-  for (const z of [-116, 356]) {
-    steel.face("#181835", [-180, 0, z], [580, 0, z], [580, 141, z], [-180, 141, z]);
+  for (const z of [-116, HEIGHT + 116]) {
+    steel.face("#181835", [-180, 0, z], [WIDTH + 180, 0, z], [WIDTH + 180, 141, z], [-180, 141, z]);
   }
 
-  for (const x of [-155, 555]) {
-    steel.face("#181835", [x, 0, -170], [x, 0, 410], [x, 141, 410], [x, 141, -170]);
+  for (const x of [-155, WIDTH + 155]) {
+    steel.face(
+      "#181835",
+      [x, 0, -170],
+      [x, 0, HEIGHT + 170],
+      [x, 141, HEIGHT + 170],
+      [x, 141, -170],
+    );
   }
 
-  for (let x = -60; x <= 460; x += 52) {
-    steel.bar([x, 128, 120], [3, 10, 440], "#222a53", "#454679", "#363067");
+  for (let x = -60; x <= WIDTH + 60; x += 52) {
+    steel.bar([x, 128, MID_Y], [3, 10, HEIGHT + 200], "#222a53", "#454679", "#363067");
 
     for (const side of [-1, 1]) {
-      const z = 120 + side * 85;
+      const z = MID_Y + side * (MID_Y - 45);
       steel.bar([x + 16, 130, z], [26, 4, 12], "#485181", "#536791");
       steel.bar([x + 16, 127, z], [25, 2, 10], snow, "#fffadf");
-      const tint = x < 200 ? "#217bdd" : "#d94528";
+      const tint = x < NET_X ? "#217bdd" : "#d94528";
       steel.face(tint, [x + 7, 134, z], [x + 23, 134, z], [x + 23, 107, z], [x + 7, 107, z]);
       steel.face(tint, [x + 7, 107, z], [x + 23, 107, z], [x + 15, 103, z]);
       steel.face(
@@ -173,6 +185,6 @@ export const addBaskets = (group: Group) => {
   return (netX: number, age: number) => {
     const bounce = age >= 0 ? Math.exp(-age * 6) * Math.sin(age * 19) * 0.57 : 0;
     blue.lace.scale.y = netX === 0 ? 1 + bounce : 1;
-    coral.lace.scale.y = netX === 400 ? 1 + bounce : 1;
+    coral.lace.scale.y = netX === WIDTH ? 1 + bounce : 1;
   };
 };

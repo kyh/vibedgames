@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { NET_X } from "./sport.ts";
 import type { Car, MatchEvent, Team } from "./sim.ts";
 
 const tau = 2 * Math.PI;
@@ -158,7 +159,7 @@ export class Bursts {
   }
 
   private goal(e: MatchEvent) {
-    const side = e.x > 200 ? -1 : 1;
+    const side = e.x > NET_X ? -1 : 1;
     const color = teamColor(e.team);
     this.wave(e, 47, 0.4, 0, true, 1);
     this.wave(e, 66, 0.53, 0.09, true, color + 1);

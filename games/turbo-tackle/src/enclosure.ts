@@ -1,6 +1,6 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial } from "three";
 
-import { GOAL_HALF } from "./sport.ts";
+import { CORNER, GOAL_HALF, HEIGHT, MID_Y, NET_X, WIDTH } from "./sport.ts";
 
 type Point = [number, number, number];
 
@@ -45,10 +45,10 @@ export const enclosure = () => {
   };
 
   for (const sign of [-1, 1]) {
-    const x = 200 + sign * 200;
+    const x = NET_X + sign * NET_X;
     const back = x + sign * 18;
-    const near = 120 - GOAL_HALF;
-    const far = 120 + GOAL_HALF;
+    const near = MID_Y - GOAL_HALF;
+    const far = MID_Y + GOAL_HALF;
     panel(
       [back, 0, near],
       [back, 0, far],
@@ -76,20 +76,22 @@ export const enclosure = () => {
       panel([x, 0, z], [back, 0, z], [back, 44, z], [x, 44, z], 0, 18, 0, 44, sign);
     }
 
-    fence(x, 30, x, near, 24, 30);
+    fence(x, CORNER, x, near, 24, CORNER);
     fence(x, near, x, far, 47, near);
-    fence(x, far, x, 210, 24, far);
-    fence(30, 120 + 120 * sign, 370, 120 + 120 * sign, 24, 30);
+    fence(x, far, x, HEIGHT - CORNER, 24, far);
+    const edge = MID_Y + MID_Y * sign;
+    fence(CORNER, edge, WIDTH - CORNER, edge, 24, CORNER);
 
     for (const side of [-1, 1]) {
       let previousX = x;
-      let previousZ = 120 + side * 90;
+      const centerZ = MID_Y + side * (MID_Y - CORNER);
+      let previousZ = centerZ;
       let offset = previousZ;
 
-      for (let k = 1; k <= 8; k += 1) {
-        const angle = (k * Math.PI) / 16;
-        const xx = x - sign * 30 * (1 - Math.cos(angle));
-        const zz = 120 + side * (90 + 30 * Math.sin(angle));
+      for (let k = 1; k <= 16; k += 1) {
+        const angle = (k * Math.PI) / 32;
+        const xx = x - sign * CORNER * (1 - Math.cos(angle));
+        const zz = centerZ + side * CORNER * Math.sin(angle);
         offset = fence(previousX, previousZ, xx, zz, 24, offset);
         previousX = xx;
         previousZ = zz;
@@ -140,12 +142,12 @@ export const enclosure = () => {
         bool goal = abs(net) > .5;
         side = net;
         cell = uv / (goal ? 8.9 : 17.);
-        vec2 center = clamp(position.xz,vec2(30.),vec2(370.,210.));
+        vec2 center = clamp(position.xz,vec2(${CORNER}.),vec2(${WIDTH - CORNER}.,${HEIGHT - CORNER}.));
         vec2 normal = normalize(center-position.xz);
-        float inside = 30.+dot(cameraPosition.xz-center,normal);
+        float inside = ${CORNER}.+dot(cameraPosition.xz-center,normal);
         if(goal){
           // Keep the mouth open from behind at car height.
-          float facing=(200.-cameraPosition.x)*net+200.;
+          float facing=(${NET_X}.-cameraPosition.x)*net+${NET_X}.;
           opacity= max(smoothstep(1.,19.,facing), .35*smoothstep(90.,125.,cameraPosition.y));
         }else{
           opacity = smoothstep(24.,80.,inside)*(1.-smoothstep(125.,350.,inside));

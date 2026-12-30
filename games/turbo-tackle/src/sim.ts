@@ -3,7 +3,11 @@ import {
   BALL_GRAVITY,
   GOAL_HALF,
   BALL_RADIUS,
+  CORNER,
+  HEIGHT,
+  MID_Y,
   NET_X,
+  WIDTH,
   VOLLEY_TARGET,
   autoServe,
   basket,
@@ -73,9 +77,6 @@ export interface MatchEvent extends Point {
   power: number;
 }
 
-const WIDTH = 400;
-const HEIGHT = 240;
-const CORNER = 30;
 const CAR_RADIUS = 12;
 const GRAVITY = BALL_GRAVITY.soccer;
 const COAST_DECEL = 46;
@@ -93,7 +94,7 @@ const BOT = {
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(n, hi));
 const attack = (team: Team) => (team === 0 ? 1 : -1);
-const kickoffBall = () => ({ vx: 0, vy: 0, vz: 0, x: WIDTH / 2, y: HEIGHT / 2, z: 0 });
+const kickoffBall = () => ({ vx: 0, vy: 0, vz: 0, x: NET_X, y: MID_Y, z: 0 });
 
 const kickoffCar = (team: Team) => ({
   ...kickoffBall(),
@@ -108,8 +109,15 @@ const kickoffCar = (team: Team) => ({
   recharge: 0,
   steering: 0,
   team,
-  x: WIDTH / 2 - attack(team) * 112,
+  x: NET_X - attack(team) * 224,
 });
+
+const boostPads = (columns: number[], inset: number) =>
+  columns.flatMap((column) =>
+    [column, WIDTH - column].flatMap((x) =>
+      [inset, HEIGHT - inset].map((y) => ({ cooldown: 0, x, y })),
+    ),
+  );
 
 const wall = (body: Ball, radius: number, rebound: number) => {
   const dx = body.x - clamp(body.x, CORNER, WIDTH - CORNER);
@@ -340,11 +348,11 @@ const strike = (car: Car, ball: Ball, sport: Sport) => {
   }
 
   const toX = car.team === 0 ? WIDTH - ball.x : -ball.x;
-  const toY = HEIGHT / 2 - ball.y;
+  const toY = MID_Y - ball.y;
   const range = Math.max(1, Math.hypot(toX, toY));
   const speed = Math.max(1, Math.hypot(ball.vx, ball.vy));
   const alignment = (ball.vx * toX + ball.vy * toY) / (range * speed);
-  const assist = clamp((alignment - 0.78) * 2, 0, 0.42);
+  const assist = clamp((alignment - 0.78) * 3, 0, 0.65);
   const capped = Math.min(232, speed);
   ball.vx = capped * (((1 - assist) * ball.vx) / speed + (assist * toX) / range);
   ball.vy = capped * (((1 - assist) * ball.vy) / speed + (assist * toY) / range);
@@ -355,9 +363,7 @@ const strike = (car: Car, ball: Ball, sport: Sport) => {
 export class Match {
   readonly cars: [Car, Car] = [kickoffCar(0), kickoffCar(1)];
   readonly ball = kickoffBall();
-  readonly pads: Pad[] = [80, 200, 320].flatMap((x) =>
-    [40, 200].map((y) => ({ cooldown: 0, x, y })),
-  );
+  readonly pads: Pad[] = [...boostPads([96, 248, NET_X - 48], 72), ...boostPads([176], 160)];
   readonly score: [number, number] = [0, 0];
   readonly events: MatchEvent[] = [];
   readonly difficulty: Difficulty;
@@ -423,9 +429,10 @@ export class Match {
       const dy = target.y - car.y + pilot.bias;
       const dist = Math.hypot(dx, dy);
       const reach = ai.speed / Math.max(dist, 44);
+      const descending = dir * ball.vx < 0 && ball.vz < 0 && ball.z > 32 && ball.z < 70;
       pilot.input = {
         boost: dist > 96 && this.random() < ai.sprint,
-        jump: dist < 22 && ball.vz < 0 && ball.z > 32 && this.random() < ai.sprint,
+        jump: descending && car.z === 0 && dist < 22 && this.random() < ai.sprint,
         x: dx * reach,
         y: dy * reach,
       };
@@ -438,7 +445,7 @@ export class Match {
     const bx = clamp(ball.x + ball.vx * lead, 12, WIDTH - 12);
     const by = clamp(ball.y + ball.vy * lead, 12, HEIGHT - 12);
     const behind = (bx - car.x) * dir;
-    const offset = clamp((by - HEIGHT / 2) * 0.28, -28, 28);
+    const offset = clamp((by - MID_Y) * 0.28, -28, 28);
     let tx = bx;
     let ty = by;
 
@@ -476,11 +483,11 @@ export class Match {
     if (this.sport === "volleyball") {
       this.serveTime = 6;
       this.server = (this.score[0] + this.score[1]) % 2 === 0 ? 0 : 1;
-      this.ball.x = NET_X - attack(this.server) * 62;
-      this.cars[0].x = 66;
-      this.cars[1].x = WIDTH - 66;
+      this.ball.x = NET_X - attack(this.server) * 124;
+      this.cars[0].x = 132;
+      this.cars[1].x = WIDTH - 132;
     } else if (this.sport === "basketball" && this.lastGoal !== null) {
-      this.ball.y += attack(this.lastGoal) * (38 + this.random() * 30);
+      this.ball.y += attack(this.lastGoal) * (76 + this.random() * 60);
 
       for (const car of this.cars) {
         car.angle = Math.atan2(this.ball.y - car.y, this.ball.x - car.x);
@@ -594,7 +601,7 @@ export class Match {
         const ai = BOT[this.difficulty];
 
         if (receiver) {
-          receiver.bias = (this.random() * 2 - 1) * (5 + ai.error * 3);
+          receiver.bias = (this.random() * 2 - 1) * (14 + ai.error * 2.5);
           receiver.delay = ai.reaction;
         }
       }
@@ -657,7 +664,7 @@ export class Match {
       contact = netContact(b);
     } else if (this.sport === "basketball") {
       contact = hoopContact(b);
-    } else if (Math.abs(b.y - HEIGHT / 2) <= GOAL_HALF - BALL_RADIUS && b.z <= 24) {
+    } else if (Math.abs(b.y - MID_Y) <= GOAL_HALF - BALL_RADIUS && b.z <= 24) {
       if (b.x <= -6 || b.x >= WIDTH + 6) {
         this.goal(b.x < 0 ? 1 : 0);
       }
