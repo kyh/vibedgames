@@ -1,12 +1,14 @@
 import { MathUtils, PerspectiveCamera } from "three";
+import { GOAL_TIME } from "./sim.ts";
 import type { Match, Team } from "./sim.ts";
+import { HOOP } from "./sport.ts";
 
 const { clamp, damp, degToRad } = MathUtils;
 
 const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export class ChaseCamera {
-  readonly lens = new PerspectiveCamera(56, 16 / 9, 1, 1500);
+  readonly lens = new PerspectiveCamera(56, 16 / 9, 1, 4200);
   private heading = 0;
   private height = 0;
   private speed = 0;
@@ -26,18 +28,18 @@ export class ChaseCamera {
     const b = m.ball;
     const dx = b.x - c.x;
     const dz = b.y - c.y;
-    const yaw = team * Math.PI - 0.94;
+    const yaw = team * Math.PI - 0.87;
     const x = Math.cos(yaw);
     const z = Math.sin(yaw);
     const camera = this.lens;
-    camera.fov = 47;
-    const pitch = 0.72;
+    camera.fov = 19.5;
+    const pitch = 0.66;
     const cos = Math.cos(pitch);
     const sin = Math.sin(pitch);
     const slope = Math.tan(degToRad(camera.fov / 2));
     const weight = snap ? 1 : 1 - Math.exp(-dt * 11);
-    this.focusX += (c.x + dx * 0.48 - this.focusX) * weight;
-    this.focusZ += (c.y + dz * 0.48 - this.focusZ) * weight;
+    this.focusX += ((c.x + dx * 0.48) * 0.72 + 56 - this.focusX) * weight;
+    this.focusZ += ((c.y + dz * 0.48) * 0.8 + 24 - this.focusZ) * weight;
 
     const fit = (px: number, py: number, pz: number, r: number) => {
       const side = -(px - this.focusX) * z + (pz - this.focusZ) * x;
@@ -51,7 +53,7 @@ export class ChaseCamera {
     };
 
     const minimum = Math.max(fit(c.x, 5 + c.z, c.y, 17), fit(b.x, 10 + b.z, b.y, 12));
-    const desired = Math.max(201 + Math.hypot(dx, dz) * 0.42, minimum * 1.07);
+    const desired = Math.max(632 + Math.hypot(dx, dz) * 0.55, minimum * 1.07);
     this.range = Math.max(minimum, this.range + (desired - this.range) * weight);
     camera.position.set(
       this.focusX - x * this.range * cos,
@@ -64,13 +66,36 @@ export class ChaseCamera {
   private goal(m: Match, reduced: boolean) {
     const cam = this.lens;
     const sign = m.lastGoal === 0 ? 1 : -1;
-    const net = sign === 1 ? 400 : 0;
-    const progress = reduced ? 0.5 : MathUtils.smoothstep(1.75 - m.phaseTime, 0, 1.75);
-    const back = Math.max(111, 118 / cam.aspect) + progress * 10;
+    const inside = m.sport === "basketball";
+    const volley = m.sport === "volleyball";
+    const net = volley ? m.ball.x : 200 + sign * (200 - (inside ? HOOP.inset : 0));
+    const center = volley ? m.ball.y : 120;
+    const progress = reduced ? 0.5 : MathUtils.smoothstep(GOAL_TIME - m.phaseTime, 0, 1.1);
+    const back = Math.max(119, 175 / cam.aspect) + progress * 10;
     const side = (m.ball.y > 120 ? -1 : 1) * (39 - 29 * progress);
     cam.fov = 51;
-    cam.position.set(net - sign * back, 43 + 12 * progress, 120 + side);
-    cam.lookAt(net, 39, 120 + (m.ball.y - 120) * 0.17);
+    cam.position.set(net - sign * back, (inside ? 77 : 43) + 12 * progress, center + side);
+    cam.lookAt(net, inside ? 52 : 35, center + (m.ball.y - center) * 0.17);
+  }
+
+  private replay(m: Match, impactY: number, progress: number) {
+    const cam = this.lens;
+    const b = m.ball;
+    const dir = m.lastGoal === 0 ? 1 : -1;
+    const side = impactY <= 120 ? 1 : -1;
+    const t = MathUtils.smoothstep(progress, 0, 1);
+    const angle = (0.91 - 0.55 * t) * side;
+    const car = m.cars[m.lastTouch ?? m.lastGoal ?? 0];
+    const gap = Math.hypot(car.x - b.x, car.y - b.y);
+    const near = 1 - MathUtils.smoothstep(gap, 65, 205);
+    const follow = (1 - t) * near;
+    const dist = (177 - 47 * t + gap * follow * 0.45) * Math.max(1, 0.91 / cam.aspect);
+    const x = b.x - dir * 12 + follow * 0.4 * (car.x - b.x);
+    const y = b.y + follow * 0.4 * (car.y - b.y);
+    const z = 20 + b.z * 0.74;
+    cam.fov = 54;
+    cam.position.set(x - dir * dist * Math.cos(angle), z + dist * 0.47, y + dist * Math.sin(angle));
+    cam.lookAt(x, z, y);
   }
 
   private drive(m: Match, team: Team, dt: number, snap: boolean, track: boolean, reduced: boolean) {
@@ -96,16 +121,21 @@ export class ChaseCamera {
     const fz = Math.sin(this.heading);
     const speed = Math.hypot(c.vx, c.vy);
     this.speed = reduced ? 0 : follow(this.speed, clamp((speed - 91) / 49, 0, 1), 5);
-    const close = 1 - MathUtils.smoothstep(distance, 23, 78);
+    const close = 1 - MathUtils.smoothstep(distance, 22, 82);
+    const above = track ? clamp((c.z - b.z) / 20, 0, 1) : 0;
     const intro = m.phase === "kickoff" && !reduced ? MathUtils.smoothstep(m.phaseTime, 0.3, 2) : 0;
-    this.height = follow(this.height, 30 + 17 * close + narrow * 4 + intro * 4, 8);
+    this.height = follow(
+      this.height,
+      42 + (m.sport === "basketball" ? 11 : 0) + 18 * close + narrow * 5 + intro * 4 + 10 * above,
+      9,
+    );
     this.z = follow(this.z, c.z, 18);
 
-    const back = 88 + narrow * 5 + this.speed * 3 + intro * 9;
-    const height = this.height + this.z * 1.24;
-    camera.fov = 63 + 2 * this.speed + narrow * 5;
+    const back = 82 + narrow * 11 + this.speed * 4 + intro * 7;
+    const height = this.height + this.z * 1.12;
+    camera.fov = 60 + 3 * this.speed + narrow * 6;
     const slope = Math.tan(degToRad(camera.fov / 2));
-    const down = Math.atan2(height - this.z - 5, back) - Math.atan(slope * 0.42);
+    const down = Math.atan2(height - this.z - 5, back) - Math.atan(slope * 0.425);
     const forward = Math.max(1, back + dx * fx + dy * fz);
     const lift = Math.atan2(height - b.z - 10, forward) + Math.atan(0.57 * slope);
     const pitch = track && forward > 50 ? clamp(lift, down - 0.1, down) : down;
@@ -123,13 +153,16 @@ export class ChaseCamera {
     shake: number,
     reduced = false,
     track = false,
+    replay?: { impactY: number; progress: number },
   ) {
     const snap = this.reset || m.phase === "kickoff" || !dt;
     const camera = this.lens;
     camera.aspect = aspect;
     this.time += dt;
 
-    if (m.phase === "goal") {
+    if (replay) {
+      this.replay(m, replay.impactY, replay.progress);
+    } else if (m.phase === "goal") {
       this.goal(m, reduced);
     } else if (wide) {
       this.overlook(m, team, dt, snap);

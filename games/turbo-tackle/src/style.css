@@ -307,6 +307,33 @@ nav button {
 nav button::before {
   clip-path: none;
 }
+body.playing #expand,
+body.playing #sound {
+  display: none;
+}
+@media (pointer: fine) {
+  body.playing #camera {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  body.playing nav {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(5px, env(safe-area-inset-left));
+    right: max(5px, env(safe-area-inset-right));
+    pointer-events: none;
+  }
+  body.playing nav button {
+    pointer-events: auto;
+  }
+  body.playing #camera {
+    margin-left: auto;
+  }
+  body.playing:has(#touch[data-mode="duo"]) nav {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+}
 nav svg {
   width: 53%;
   height: auto;
@@ -316,9 +343,9 @@ nav svg {
   display: none;
 }
 #field {
-  position: relative;
-  width: min(100vw, 221dvh);
-  height: min(100dvh, 75vw);
+  position: fixed;
+  inset: 0;
+  touch-action: none;
 }
 #field canvas {
   position: absolute;
@@ -506,19 +533,9 @@ thead {
   clip-path: inset(100%);
 }
 @media (any-pointer: coarse) and (orientation: landscape) {
-  #field {
-    width: min(
-      100vw - 160px - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)),
-      177.77778dvh
-    );
-    height: min(100dvh, (100vw - 160px) * 0.75);
-  }
   nav {
     top: max(4px, env(safe-area-inset-top));
     right: max(4px, env(safe-area-inset-right));
-  }
-  body.playing #expand {
-    display: none;
   }
 }
 @media (max-aspect-ratio: 1/1) {
@@ -561,23 +578,6 @@ thead {
   td {
     padding: 0.4em 0.28em;
   }
-  main {
-    --field-height: min(100vw, max(56.25vw, 100dvh - 334px));
-  }
-  #field {
-    height: var(--field-height);
-  }
-  main:has(#touch[data-mode="solo"])::before {
-    content: "";
-    position: absolute;
-    top: calc((100dvh - var(--field-height)) / 4 + 15px);
-    transform: translateY(-50%);
-    background: url("/title.png") center/contain no-repeat;
-    width: 80vw;
-    height: min(14dvh, 25vw, (100dvh - var(--field-height)) / 2 - 56px);
-    image-rendering: pixelated;
-  }
-
   .card p,
   table {
     font-size: 0.8em;
@@ -721,7 +721,7 @@ thead {
 }
 @media (any-pointer: coarse) {
   nav button {
-    min-width: 44px;
+    min-width: 48px;
   }
   @media (min-height: 490px) {
     .card button {
@@ -761,5 +761,85 @@ thead {
   }
   body.playing nav button::before {
     display: none;
+  }
+}
+
+#courts {
+  padding: 1.3em 1em 0.9em;
+  gap: 1.05em;
+  background: linear-gradient(#1c2f6d, #090f30);
+  font-size: min(2.4vw, 3.9dvh);
+}
+.courts {
+  display: flex;
+  gap: 0.5em;
+}
+.courts button {
+  flex-direction: column;
+  padding: calc(3 * var(--px)) calc(3 * var(--px)) 0.65em;
+  width: 11.8em;
+  gap: 0.6em;
+}
+.courts img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  image-rendering: pixelated;
+  border-bottom: var(--px) solid var(--ink);
+}
+.courts button::before {
+  background: var(--mid2);
+  clip-path: none;
+}
+.courts small {
+  display: block;
+  font:
+    600 0.55em/1.3 system-ui,
+    sans-serif;
+  margin-top: 0.52em;
+  text-transform: none;
+  text-shadow: none;
+}
+#skip {
+  position: fixed;
+  z-index: 2;
+  bottom: max(3dvh, env(safe-area-inset-bottom));
+  right: max(2vw, env(safe-area-inset-right));
+  font-size: 0.68em;
+  min-height: 38px;
+  --mid: #132453;
+  --mid2: #0e1d46;
+  --edge: #4e79b7;
+}
+@media (orientation: portrait) {
+  #courts {
+    font-size: min(4.5vw, 2.85dvh);
+  }
+  .courts {
+    flex-direction: column;
+  }
+  .courts button {
+    width: 17.8em;
+    text-align: left;
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: calc(3 * var(--px));
+  }
+  .courts img {
+    width: 7.5em;
+    aspect-ratio: 1.3;
+    object-fit: cover;
+    border-bottom: none;
+  }
+  #skip {
+    font-size: 0.8em;
+  }
+}
+@media (orientation: landscape) and (max-width: 960px) {
+  .embedded #overlay:has(#courts:not([hidden])) {
+    padding-left: 0;
+    padding-bottom: 10dvh;
+  }
+  .embedded #courts {
+    font-size: min(2.1vw, 3.45dvh);
   }
 }

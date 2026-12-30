@@ -27,7 +27,7 @@ const flat = (inner: number, outer: number, color: string, opacity = 1) => {
   return mesh;
 };
 
-const texture = () => {
+export const texture = () => {
   const c = document.createElement("canvas");
   c.width = 64;
   c.height = 64;

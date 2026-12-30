@@ -153,7 +153,7 @@ export class Bursts {
 
     if (upright) {
       mesh.rotation.set(0, Math.PI / 2, 0);
-      mesh.position.set(e.x > 200 ? 396 : 4, 21, e.y);
+      mesh.position.set(e.x, e.z + 10, e.y);
     }
   }
 
@@ -171,7 +171,7 @@ export class Bursts {
         "blast",
         i % 3 ? color + 1 : 1,
         e.x,
-        19,
+        e.z + 10,
         e.y,
         side * (25 + this.random() * 50),
         Math.sin(angle) * speed,
@@ -191,7 +191,7 @@ export class Bursts {
         tint,
         e.x + side * 10,
         2,
-        120 + post * 40,
+        e.y + post * 26,
         side * (12 + this.random() * 58),
         81 + this.random() * 79,
         post * (this.random() - 0.36) * 85,

@@ -1,5 +1,10 @@
 import * as THREE from "three";
 import type { Team } from "./sim.ts";
+import { addBaskets } from "./basketball.ts";
+import { addBeach } from "./beach.ts";
+import { paintCourt } from "./court.ts";
+import type { Sport } from "./sport.ts";
+import { GOAL_HALF } from "./sport.ts";
 import { enclosure } from "./enclosure.ts";
 
 const blue = { dark: "#163a98", glow: "#75deff", main: "#187bfa", shirt: "#277bee" };
@@ -76,13 +81,13 @@ const sunOnGrass = (ctx: CanvasRenderingContext2D) => {
   ctx.fillStyle = edge;
   ctx.fillRect(379, 0, 22, 240);
   ctx.fillStyle = "#102a4640";
-  ctx.fillRect(354, 62, 2, 82);
-  ctx.fillRect(356, 62, 45, 1);
+  ctx.fillRect(354, 102 - GOAL_HALF, 2, 2 * GOAL_HALF + 2);
+  ctx.fillRect(356, 102 - GOAL_HALF, 45, 1);
   ctx.beginPath();
-  ctx.moveTo(355, 144);
-  ctx.lineTo(400, 158);
-  ctx.lineTo(400, 161);
-  ctx.lineTo(355, 146);
+  ctx.moveTo(355, 104 + GOAL_HALF);
+  ctx.lineTo(400, 118 + GOAL_HALF);
+  ctx.lineTo(400, 121 + GOAL_HALF);
+  ctx.lineTo(355, 106 + GOAL_HALF);
   ctx.fill();
 };
 
@@ -121,9 +126,9 @@ const pitch = () => {
     ctx.fillRect(-2, 32, 3, 176);
     ctx.fillRect(28, -2, 172, 3);
     ctx.fillRect(28, 239, 172, 3);
-    ctx.fillRect(-19, 78, 19, 84);
+    ctx.fillRect(-19, 118 - GOAL_HALF, 19, 2 * GOAL_HALF + 4);
     ctx.fillStyle = "#38663e";
-    ctx.fillRect(-19, 80, 19, 80);
+    ctx.fillRect(-19, 120 - GOAL_HALF, 19, 2 * GOAL_HALF);
     ctx.translate(400, 0);
     ctx.scale(-1, 1);
   }
@@ -189,27 +194,27 @@ const pitch = () => {
     }
 
     ctx.fillStyle = `${kit.dark}12`;
-    ctx.fillRect(0, 61, 61, 118);
+    ctx.fillRect(0, 101 - GOAL_HALF, 61, 2 * GOAL_HALF + 38);
     ctx.strokeStyle = "#f7ffec";
-    ctx.strokeRect(6, 61, 55, 118);
-    ctx.strokeRect(6, 73, 22, 94);
+    ctx.strokeRect(6, 101 - GOAL_HALF, 55, 2 * GOAL_HALF + 38);
+    ctx.strokeRect(6, 113 - GOAL_HALF, 22, 2 * GOAL_HALF + 14);
     ctx.beginPath();
     ctx.arc(46, 120, 24, -0.9, 0.9);
     ctx.stroke();
     ctx.fillStyle = "#f7ffec";
     ctx.fillRect(44.5, 118.5, 3, 3);
     ctx.fillStyle = kit.main;
-    ctx.fillRect(0, 79, 3, 82);
+    ctx.fillRect(0, 119 - GOAL_HALF, 3, 2 * GOAL_HALF + 2);
     ctx.strokeStyle = `${kit.main}c4`;
     ctx.lineWidth = 3.3;
     ctx.beginPath();
-    ctx.arc(0, 120, 78, -Math.PI / 2, Math.PI / 2);
+    ctx.arc(0, 120, 92, -Math.PI / 2, Math.PI / 2);
     ctx.stroke();
     ctx.lineWidth = 1.75;
     ctx.setLineDash([5, 5]);
     ctx.strokeStyle = "#ffffe5cc";
     ctx.beginPath();
-    ctx.arc(0, 120, 101, -1.18, 1.18);
+    ctx.arc(0, 120, 116, -1.18, 1.18);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.translate(400, 0);
@@ -385,8 +390,15 @@ const atlas = (kit: Kit, open = false) => {
   return result;
 };
 
-const stadium = () => {
+const stadium = (sport: Sport) => {
   const clock = { value: 0 };
+  const group = new THREE.Group();
+  const score = sport === "basketball" ? addBaskets(group) : undefined;
+
+  if (sport === "volleyball") {
+    addBeach(group, randomStream(), clock);
+  }
+
   const cheer = { value: new THREE.Vector2(-1, -1) };
   const tint = { value: new THREE.Color() };
   const motion = { value: 1 };
@@ -395,6 +407,7 @@ const stadium = () => {
     clock.value = reduced ? 0 : t;
     motion.value = reduced ? 0 : 1;
     cheer.value.set(scoringTeam === 0 ? 400 : 0, scoringTeam === null ? -1 : goalAge);
+    score?.(cheer.value.x, reduced ? -1 : cheer.value.y);
     tint.value.set(scoringTeam === 0 ? "#30d8ff" : "#ff5d24");
   };
 
@@ -479,7 +492,7 @@ ${shader.vertexShader.replace(
     return map;
   };
 
-  return Object.assign(new THREE.Group(), { palette, update });
+  return Object.assign(group, { palette, update });
 };
 
 type Point = [number, number, number];
@@ -537,17 +550,46 @@ class Section {
     const limit = this.curved ? 7.5 * Math.PI : straight;
     const count = this.curved ? 8 : 4;
     const span = this.curved ? 32 : 256;
+    const recessed = end && this.frameEnd > 0;
+
+    const edges = recessed
+      ? [-90, -GOAL_HALF, 0, GOAL_HALF, 90]
+      : Array.from({ length: count + 1 }, (_, i) => limit * ((2 * i) / count - 1));
 
     for (let i = 0; i < count; i += 1) {
-      const a = limit * ((2 * i) / count - 1);
-      const b = limit * ((2 * (i + 1)) / count - 1);
-      const front = end && Math.abs(a + b) < 90 ? 20 : 1;
+      const a = edges[i] ?? -limit;
+      const b = edges[i + 1] ?? limit;
+      const front = recessed && Math.abs(a + b) < 2 * GOAL_HALF ? 20 : 1;
       this.strip(a, b, 0, 1, front, front + 5, 192, 32, 0, span);
       this.strip(a, b, 1, 6, front + 5, 43, 128, 64, 0, span / 2);
       this.strip(a, b, 6, 0, 43, 43, 480, 16, 0, span);
     }
   }
 
+  beachBoards(crowd: boolean) {
+    const straight = crowd ? 85 : 90;
+    const span = this.curved ? 7.5 * Math.PI : straight;
+    const panels = this.curved ? 8 : 4;
+    const slice = (2 * span) / panels;
+
+    for (let i = 0; i < panels; i += 1) {
+      const a = slice * i - span;
+      const b = a + slice;
+      const width = this.curved ? 32 : 256;
+      this.strip(a, b, 0, 2, 0, 1, 352, 42, 0, width);
+      this.strip(a, b, 2, 10, 1, 1, this.curved || i % 2 ? 64 : 0, 64, 0, width);
+      this.strip(a, b, 10, 10.5, 1, 3, 451, 15, 0, width);
+
+      if (crowd) {
+        this.strip(a, b, 10, 24, 3, 24, 128, 64, 0, 128);
+        this.strip(a, b, 24, 26, 24, 24, 192, 24);
+
+        if (i % 2) {
+          this.strip(a, a + 18, 24, 39, 24, 24, 224, 32, 0, 105);
+        }
+      }
+    }
+  }
   mesh(map: THREE.MeshBasicMaterial, x: number, z: number, angle: number) {
     const full = this.indices.length;
     const goalIndices = (this.frameEnd / 4) * 6;
@@ -589,20 +631,20 @@ class Section {
 }
 
 const goal = (s: Section) => {
-  for (const x of [-40, 40]) {
+  for (const x of [-GOAL_HALF, GOAL_HALF]) {
     s.quad([x, 0, -1], [x, 44, -1], [x, 44, 2], [x, 0, 2], 480, 16);
     s.quad([x - 1.7, 0, -1], [x - 1.7, 44, -1], [x + 1.7, 44, -1], [x + 1.7, 0, -1], 448, 32);
   }
 
-  s.strip(-42, 42, 44, 47, -1, 0, 448, 32);
-  s.strip(-42, 42, 44, 44, -1, 3, 480, 16);
-  s.strip(-42, 42, 47, 47, 0, 3, 448, 32);
+  s.strip(-GOAL_HALF - 2, GOAL_HALF + 2, 44, 47, -1, 0, 448, 32);
+  s.strip(-GOAL_HALF - 2, GOAL_HALF + 2, 44, 44, -1, 3, 480, 16);
+  s.strip(-GOAL_HALF - 2, GOAL_HALF + 2, 47, 47, 0, 3, 448, 32);
 
-  for (const x of [-40, 40]) {
+  for (const x of [-GOAL_HALF, GOAL_HALF]) {
     s.strip(x - 1, x + 1, 47, 47, 3, 18, 448, 32);
   }
 
-  s.strip(-40, 40, 44, 45, 18, 18, 448, 32);
+  s.strip(-GOAL_HALF, GOAL_HALF, 44, 45, 18, 18, 448, 32);
   s.endGoal();
 };
 
@@ -694,7 +736,7 @@ const stands = (s: Section, start: number, end: number, panels: number, goalmout
   }
 };
 
-const floodlights = () => {
+const floodlights = (soccer: boolean) => {
   const shader = new THREE.ShaderMaterial({
     blending: THREE.AdditiveBlending,
     depthWrite: false,
@@ -725,7 +767,9 @@ const floodlights = () => {
   let i = 0;
 
   for (const side of [-1, 1]) {
-    for (const z of [55, 185]) {
+    const offset = soccer ? (90 + GOAL_HALF) / 2 : 67.5;
+
+    for (const z of [120 - offset, 120 + offset]) {
       mesh.setMatrixAt(i, matrix.makeTranslation(200 + 205 * side, 98, z));
       i += 1;
     }
@@ -739,39 +783,107 @@ const floodlights = () => {
   return mesh;
 };
 
-export const createArena = () => {
-  const group = stadium();
+const court = (basketball: boolean) => {
+  const ctx = canvas(920, 600);
+  ctx.scale(2, 2);
+  ctx.translate(30, 30);
+  paintCourt(ctx, basketball, randomStream());
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(460, 300), material(ctx));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(200, 0, 120);
 
-  const track = new THREE.Mesh(
-    new THREE.PlaneGeometry(2400, 2400),
-    new THREE.MeshBasicMaterial({ color: "#131432" }),
-  );
+  if (basketball) {
+    ground.material.onBeforeCompile = (shader) => {
+      shader.vertexShader = `varying vec3 floorPosition;
+        ${shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          floorPosition=(modelMatrix*vec4(position,1.)).xyz;`,
+        )}`;
+      shader.fragmentShader = `varying vec3 floorPosition;
+        ${shader.fragmentShader.replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+          vec2 reflection=floorPosition.xz+(floorPosition.xz-cameraPosition.xz)*127./max(1.,cameraPosition.y);
+          vec2 footprint=abs(reflection-vec2(200.,120.));
+          float falloff=1.-smoothstep(178.,282.,footprint.x);
+          float along=abs(mod(reflection.x+70.,52.)-26.);
+          float across=abs(footprint.y-85.);
+          float haze=1.-smoothstep(7.,60.,across);
+          float lamp=(1.-smoothstep(3.,22.,across))*(1.-smoothstep(7.,21.,along));
+          diffuseColor.rgb+=vec3(1.,.85,.66)*(.064*haze+.14*lamp)*falloff;`,
+        )}`;
+    };
+  }
 
-  track.rotation.x = -Math.PI / 2;
-  track.position.set(200, -1, 120);
-  group.add(track, pitch(), floodlights(), enclosure());
+  return ground;
+};
+
+export const createArena = (sport: Sport = "soccer") => {
+  const group = stadium(sport);
+  const beach = sport === "volleyball";
+  const soccer = sport === "soccer";
+
+  if (!beach) {
+    const track = new THREE.Mesh(
+      new THREE.PlaneGeometry(2400, 2400),
+      new THREE.MeshBasicMaterial({ color: "#131432" }),
+    );
+
+    track.rotation.x = -Math.PI / 2;
+    track.position.set(200, -1, 120);
+
+    group.add(track, floodlights(soccer));
+  }
+
+  if (soccer) {
+    group.add(pitch(), enclosure());
+  } else {
+    group.add(court(!beach));
+  }
 
   for (const kit of [blue, red]) {
     const map = group.palette(kit);
     const sign = kit === blue ? 1 : -1;
     const end = new Section(false);
-    goal(end);
-    stands(end, -90, -40, 1);
-    stands(end, 40, 90, 1);
-    stands(end, -40, 40, 2, true);
-    const open = new Section(false);
-    goal(open);
     const x = 200 - sign * 200;
     const angle = (sign * Math.PI) / 2;
-    group.add(end.mesh(map, x, 120, angle), open.mesh(atlas(kit, true), x, 120, angle));
+
+    if (soccer) {
+      goal(end);
+      stands(end, -90, -GOAL_HALF, 1);
+      stands(end, GOAL_HALF, 90, 1);
+      stands(end, -GOAL_HALF, GOAL_HALF, 3, true);
+      const open = new Section(false);
+      goal(open);
+      group.add(open.mesh(atlas(kit, true), x, 120, angle));
+    } else if (beach) {
+      end.beachBoards(false);
+    } else {
+      stands(end, -90, 90, 4);
+    }
+
+    group.add(end.mesh(map, x, 120, angle));
 
     for (const side of [1, -1]) {
       const wall = new Section(false);
-      stands(wall, -85, 85, 4);
+
+      if (beach) {
+        wall.beachBoards(true);
+      } else {
+        stands(wall, -85, 85, 4);
+      }
+
       group.add(wall.mesh(map, 200 - sign * 85, 120 - side * 120, side === 1 ? 0 : Math.PI));
       const corner = new Section(true);
       const offset = 30 - 30 / Math.sqrt(2);
-      stands(corner, -7.5 * Math.PI, 7.5 * Math.PI, 8);
+
+      if (beach) {
+        corner.beachBoards(false);
+      } else {
+        stands(corner, -7.5 * Math.PI, 7.5 * Math.PI, 8);
+      }
+
       group.add(
         corner.mesh(
           map,

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Difficulty, Input } from "./sim.ts";
-import { Match, drivingInput } from "./sim.ts";
+import { GOAL_TIME, Match, drivingInput } from "./sim.ts";
+import { BALL_RADIUS, HOOP, NET_HEIGHT, NET_X, VOLLEY_TARGET, volleyLanding } from "./sport.ts";
 
 const DT = 1 / 120;
 const idle: Input = { boost: false, jump: false, x: 0, y: 0 };
@@ -34,7 +35,7 @@ test("kickoff, goal celebration and restart freeze the match clock", () => {
   assert.equal(match.phase, "goal");
   assert.deepEqual(match.score, [1, 0]);
   const clock = match.time;
-  run(match, 210);
+  run(match, GOAL_TIME / DT);
   assert.equal(match.phase, "kickoff");
   assert.equal(match.time, clock);
   assert.equal(match.ball.x, 200);
@@ -274,7 +275,7 @@ test("rounded corners, side boards and the crossbar deflect shots", () => {
   Object.assign(ball, { vx: -120, vy: -120, x: 16, y: 16 });
   run(match, 1);
   assert.ok(ball.vx > 0 && ball.vy > 0);
-  Object.assign(ball, { vx: 240, vy: 0, x: 389, y: 80 });
+  Object.assign(ball, { vx: 240, vy: 0, x: 389, y: 55 });
   run(match, 1);
   assert.ok(ball.vx < 0);
   Object.assign(ball, { vx: 240, x: 389, y: 120, z: 25 });
@@ -291,13 +292,13 @@ test("a tying goal on the final tick goes to sudden death, then a single golden 
   run(match, 1);
   assert.deepEqual(match.score, [1, 1]);
   assert.equal(match.events[0]?.type, "goal");
-  run(match, 210);
+  run(match, GOAL_TIME / DT);
   assert.ok(match.overtime);
   assert.equal(match.events[0]?.type, "overtime");
   run(match, 360);
   assert.equal(match.time, 0);
   Object.assign(match.ball, { vx: -240, x: -5 });
-  run(match, 211);
+  run(match, GOAL_TIME / DT + 1);
   assert.equal(match.phase, "over");
   assert.equal(match.events[0]?.type, "over");
   assert.equal(match.events[0]?.team, 1);
@@ -334,3 +335,200 @@ for (const level of levels) {
     assert.deepEqual(first, replay);
   });
 }
+
+const drive = drivingInput({ ...idle, y: -1 });
+
+test("a straight basketball drive arcs through the hoop and holds the finish for replay", () => {
+  for (const boost of [false, true]) {
+    const match = new Match("normal", 1, "basketball");
+    let peak = 0;
+
+    for (let i = 0; i < 720 && match.phase !== "goal"; i += 1) {
+      match.step(DT, { ...drive, boost }, idle);
+      peak = Math.max(peak, match.ball.z);
+    }
+
+    assert.ok(peak > HOOP.height + BALL_RADIUS);
+    assert.deepEqual(match.score, [1, 0]);
+    assert.equal(match.ball.z, HOOP.height - BALL_RADIUS);
+    assert.ok(match.ball.vz < 0);
+    assert.ok(Math.abs(match.ball.x - (400 - HOOP.inset)) < HOOP.radius - BALL_RADIUS);
+    const finish = { ...match.ball };
+    run(match, GOAL_TIME / DT - 1, drive, drive);
+    assert.deepEqual(match.ball, finish);
+    assert.equal(match.phase, "goal");
+    run(match, 1);
+    assert.equal(match.phase, "kickoff");
+    assert.notEqual(match.ball.y, 120);
+  }
+});
+
+test("baskets count only downward crossings, with solid backboards, rims and end walls", () => {
+  const m = new Match("normal", 1, "basketball");
+  run(m, 240);
+  const b = m.ball;
+  const plane = HOOP.height - BALL_RADIUS;
+  Object.assign(b, { vz: 100, x: HOOP.inset, z: plane - 0.25 });
+  run(m, 1);
+  assert.ok(b.z > plane);
+  assert.equal(m.lastGoal, null);
+  Object.assign(b, { vx: -130, vz: 0, x: HOOP.boardInset + BALL_RADIUS, z: 50 });
+  run(m, 1);
+  assert.ok(b.vx > 0);
+  assert.equal(m.events[0]?.type, "bounce");
+  Object.assign(b, { vx: 0, vz: -130, x: HOOP.inset + HOOP.radius, z: HOOP.height + HOOP.tube });
+  run(m, 1);
+  assert.ok(b.vz > 0);
+  assert.equal(m.events[0]?.type, "bounce");
+  Object.assign(b, { vx: -180, vz: 0, x: 10, z: 0 });
+  run(m, 1);
+  assert.ok(b.vx > 0);
+  assert.equal(m.lastGoal, null);
+  Object.assign(b, { vx: 0, vz: -120, x: HOOP.inset, z: plane + 0.25 });
+  run(m, 1);
+  assert.equal(m.lastGoal, 1);
+  assert.equal(m.events[0]?.type, "goal");
+});
+
+test("a serve waits for the driver, clears the net, and rotates to the opposite side", () => {
+  const m = new Match();
+  m.sport = "volleyball";
+  run(m, 600);
+  assert.equal(m.server, 0);
+  assert.equal(m.lastTouch, null);
+  assert.deepEqual(m.score, [0, 0]);
+  assert.ok(m.ball.x < NET_X);
+  run(m, 115, drive);
+  assert.equal(m.lastTouch, 0);
+  const before = { ...m.ball };
+  const landing = volleyLanding(m.ball);
+  assert.deepEqual(m.ball, before);
+  assert.ok(landing.x > NET_X);
+
+  for (let i = 0; i < 120 && m.ball.x <= NET_X; i += 1) {
+    m.step(DT, drive, idle);
+  }
+
+  assert.ok(m.ball.x > NET_X && m.ball.z > NET_HEIGHT);
+  run(m, 150, drive);
+  assert.equal(m.phase, "goal");
+  assert.deepEqual(m.score, [1, 0]);
+  assert.equal(m.ball.z, 0);
+  assert.equal(m.ball.x, landing.x);
+  assert.equal(m.ball.y, landing.y);
+  assert.ok(m.cars[0].x <= NET_X - 12);
+  m.phaseTime = 0;
+  run(m, 1);
+  assert.equal(m.server, 1);
+  assert.ok(m.ball.x > NET_X);
+  run(m, 540, idle, drive);
+  assert.deepEqual(m.score, [1, 1]);
+  assert.ok(m.cars[1].x >= NET_X + 12);
+});
+
+test("low volleys rebound into the serving court and the seventh point ends play", () => {
+  const m = new Match("normal", 1, "volleyball");
+  run(m, 240);
+  m.score[1] = VOLLEY_TARGET - 1;
+  m.lastTouch = 0;
+  Object.assign(m.ball, { vx: 100, x: NET_X - BALL_RADIUS, z: 5 });
+  const landing = volleyLanding(m.ball);
+  assert.ok(landing.x < NET_X);
+  run(m, 1);
+  assert.ok(m.ball.vx < 0);
+  assert.equal(m.events[0]?.type, "bounce");
+  run(m, 48);
+  assert.equal(m.phase, "goal");
+  assert.equal(m.ball.x, landing.x);
+  assert.equal(m.score[1], VOLLEY_TARGET);
+  run(m, GOAL_TIME / DT);
+  assert.equal(m.phase, "over");
+  assert.ok(m.time > 0);
+});
+
+test("parking under the descending volley returns it without granting a point", () => {
+  const m = new Match("normal", 1, "volleyball");
+  run(m, 240);
+  m.lastTouch = 1;
+  Object.assign(m.ball, { vx: -95, vz: -90, x: m.cars[0].x + 10, z: 15 });
+  run(m, 1);
+  assert.equal(m.lastTouch, 0);
+  assert.ok(m.ball.vz > 0 && m.ball.vx > 0);
+  assert.equal(m.events[0]?.type, "hit");
+  run(m, 120);
+  assert.ok(m.ball.x > NET_X && m.ball.z > 0);
+  assert.deepEqual(m.score, [0, 0]);
+});
+
+for (const sport of ["basketball", "volleyball"] as const) {
+  test(`seeded ${sport} bots contest the ball and finish without leaving the court`, () => {
+    for (const level of levels) {
+      const m = new Match(level, 77, sport);
+      const contacts = new Set();
+
+      for (let i = 0; i < 30_000 && m.phase !== "over"; i += 1) {
+        m.step(DT, null, null);
+        assert.ok(m.ball.z >= 0 && m.ball.x >= 9.99 && m.ball.x <= 390.01);
+        assert.ok(m.ball.y >= 9.99 && m.ball.y <= 230.01);
+
+        if (m.lastTouch !== null) {
+          contacts.add(m.lastTouch);
+        }
+
+        if (sport === "volleyball") {
+          assert.ok(m.cars[0].x <= NET_X - 12 && m.cars[1].x >= NET_X + 12);
+        }
+      }
+
+      assert.equal(contacts.size, 2);
+      assert.equal(m.phase, "over");
+      assert.notEqual(m.score[0], m.score[1]);
+    }
+  });
+}
+
+test("the widened goal admits shots just inside both posts and rebounds those clipping the frame", () => {
+  for (const side of [1, -1]) {
+    for (const end of [1, -1]) {
+      for (const offset of [53, 55]) {
+        const match = playing();
+        Object.assign(match.ball, { vx: end * 180, x: 200 + end * 188, y: 120 + side * offset });
+        run(match, 20);
+        assert.equal(match.phase, offset === 53 ? "goal" : "play");
+
+        if (offset === 55) {
+          assert.ok(match.ball.vx * end < 0);
+        }
+      }
+    }
+  }
+});
+
+test("waiting to serve cannot run down the clock or stall sudden death", () => {
+  const m = new Match("normal", 1, "volleyball");
+  run(m, 240 + 5 * 120);
+  assert.equal(m.time, 90);
+  assert.equal(m.lastTouch, null);
+  run(m, 121);
+  assert.equal(m.lastTouch, 0);
+  assert.ok(m.ball.vx > 0 && m.ball.vz > 0 && m.time < 90);
+  run(m, 200);
+  assert.deepEqual(m.score, [1, 0]);
+  m.phaseTime = 0;
+  run(m, 1);
+  assert.equal(m.server, 1);
+  const remaining = m.time;
+  run(m, 240 + 5 * 120);
+  assert.equal(m.time, remaining);
+  run(m, 121);
+  assert.equal(m.lastTouch, 1);
+  assert.ok(m.ball.vx < 0 && m.ball.vz > 0);
+  run(m, 200);
+  assert.deepEqual(m.score, [1, 1]);
+  m.time = 0;
+  m.phaseTime = 0;
+  run(m, 1);
+  assert.ok(m.overtime);
+  run(m, 15 * 120);
+  assert.equal(m.phase, "over");
+});

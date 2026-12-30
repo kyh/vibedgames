@@ -34,7 +34,13 @@ const render = (ctx: AudioContext, cue: Cue) => {
     const wave = 4 * Math.abs(phase - 0.5) - 1;
     rumble = rumble * 0.6 + (Math.random() - 0.5);
     const env = cue === "jet" ? 1 : Math.min(i / 30, 1) * (1 - t) ** 2;
-    samples[i] = (Math.round((wave * pulse + rumble * noise) * 256) / 256) * env;
+
+    const blast =
+      cue === "goal"
+        ? 0.43 * Math.sin(2 * Math.PI * (41 * t + 10 * (1 - Math.exp(-14 * t)))) * Math.exp(-4 * t)
+        : 0;
+
+    samples[i] = (Math.round((wave * pulse + rumble * noise + blast) * 256) / 256) * env;
   }
 
   return buffer;

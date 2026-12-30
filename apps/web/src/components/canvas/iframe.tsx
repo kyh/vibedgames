@@ -1,3 +1,4 @@
+import { gameUrl } from "@repo/contract/games/featured-games";
 import { WRAPPER_FRAME_NAME } from "@repo/embed/host";
 
 interface Props {
@@ -13,5 +14,6 @@ export const Iframe = ({ url }: Props) => (
     className="size-full"
     title="Game"
     allow="camera; microphone"
+    allowFullScreen={url === gameUrl("turbo-tackle")}
   />
 );

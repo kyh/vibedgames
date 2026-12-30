@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Vector3 } from "three";
 
 import { ChaseCamera } from "./camera.ts";
-import { Match } from "./sim.ts";
+import { GOAL_TIME, Match } from "./sim.ts";
 
 test("each starting camera puts its car below the ball, looking at the opponent's goal", () => {
   const m = new Match();
@@ -89,12 +89,12 @@ test("goal cut shows either net and keeps it below the banner through the celebr
     const x = team === 0 ? 400 : 0;
 
     for (const age of [0.06, 0.22, 0.45, 0.9, 1.5]) {
-      m.phaseTime = 1.75 - age;
+      m.phaseTime = GOAL_TIME - age;
 
       for (const aspect of [0.66, 1, 16 / 9, 3.4]) {
         rig.update(m, 0, aspect, 1 / 60, false, false, 0);
 
-        for (const z of [80, 160]) {
+        for (const z of [56, 184]) {
           const bar = new Vector3(x, 47, z).project(rig.lens);
           assert.ok(Math.abs(bar.x) < 0.95 && bar.y < 0.36);
           const post = new Vector3(x, 0, z).project(rig.lens);
@@ -128,7 +128,7 @@ test("an airborne dash keeps the ball above the driver's silhouette on approach"
   }
 });
 
-test("low perspective keeps the car in the lower third with the horizon near mid-screen", () => {
+test("low perspective keeps the car in the lower third with a clear view over the roof", () => {
   const m = new Match();
   m.phase = "play";
 
@@ -141,9 +141,13 @@ test("low perspective keeps the car in the lower third with the horizon near mid
     const width = Math.abs(right.x - left.x) / 2;
     const car = new Vector3(c.x, 5, c.y).project(rig.lens);
     const gaze = rig.lens.getWorldDirection(new Vector3());
-    assert.ok(width > 0.095 && width < 0.12);
+    assert.ok(width > 0.098 && width < 0.129);
     assert.ok(car.y > -0.47 && car.y < -0.37);
-    assert.ok(Math.abs(gaze.y) < 0.09);
+    assert.ok(gaze.y < -0.12 && gaze.y > -0.26);
+    const ball = new Vector3(m.ball.x, 10, m.ball.y).project(rig.lens);
+    assert.ok(ball.y > -0.06 && ball.y < 0.18);
+    const roof = new Vector3(c.x, 15, c.y).project(rig.lens);
+    assert.ok(roof.y < ball.y - 0.16);
   }
 });
 
@@ -174,6 +178,28 @@ test("a pass over the roof turns ball cam smoothly and leaves free chase facing 
       previous = current;
     }
 
-    assert.ok(track ? previous.x < -0.99 : previous.x > 0.99);
+    assert.ok(track ? previous.x < -0.97 : previous.x > 0.97);
+  }
+});
+
+test("the goal fills a third of the aerial approach and stays in frame from either end", () => {
+  const m = new Match();
+  m.phase = "play";
+
+  for (const c of m.cars) {
+    const goal = c.team === 0 ? 400 : 0;
+    const dir = c.team === 0 ? 1 : -1;
+    Object.assign(c, { x: goal - dir * 102, y: 150, z: 21, vx: dir * 121 });
+    Object.assign(m.ball, { x: goal - dir * 60, y: 137, z: 31 });
+    const rig = new ChaseCamera();
+    rig.update(m, c.team, 16 / 9, 0, false, false, 0, false, true);
+    const left = new Vector3(goal, 47, 56).project(rig.lens);
+    const right = new Vector3(goal, 47, 184).project(rig.lens);
+    const width = Math.abs(right.x - left.x) / 2;
+    assert.ok(width > 0.28 && width < 0.38);
+
+    for (const post of [left, right]) {
+      assert.ok(Math.abs(post.x) < 0.87 && Math.abs(post.y) < 0.7 && post.z < 1);
+    }
   }
 });

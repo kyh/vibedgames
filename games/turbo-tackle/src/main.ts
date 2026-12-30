@@ -14,10 +14,11 @@ import {
 } from "@vibedgames/playtest";
 
 import { AudioEngine } from "./audio.ts";
-import { Controls } from "./controls.ts";
+import { Controls, keyCode } from "./controls.ts";
 import { Scene } from "./render.ts";
-import { drivingInput, Match } from "./sim.ts";
-import type { Difficulty } from "./sim.ts";
+import { REPLAY_START } from "./replay.ts";
+import { GOAL_TIME, drivingInput, Match } from "./sim.ts";
+import type { Difficulty, Sport } from "./sim.ts";
 import { setupTrailer } from "./trailer.ts";
 
 const element = (id: string) => {
@@ -57,8 +58,11 @@ const camera = element("camera");
 const status = element("status");
 const step = 1 / 120;
 
-type Screen = "home" | "level" | "guide" | "playing" | "paused" | "final";
+type Screen = "courts" | "home" | "level" | "guide" | "playing" | "paused" | "final";
 
+let sport: Sport = "soccer";
+let twoPlayers = false;
+const skip = element("skip");
 let screen: Screen = "home";
 let backTo: Screen = "home";
 let game = new Match();
@@ -98,22 +102,30 @@ let selected = 0;
 
 const options = () => (screen === "paused" || screen === "final" ? "break" : screen);
 
+const replayAvailable = () =>
+  !reduced && game.phase === "goal" && game.phaseTime <= GOAL_TIME - REPLAY_START;
+
 const show = (next: Screen) => {
   screen = next;
   const playing = next === "playing";
-  const title = next === "home" || next === "level" || (next === "guide" && backTo === "home");
+
+  const title =
+    ["home", "courts", "level"].includes(next) || (next === "guide" && backTo === "home");
+
   element("home").hidden = !title;
   element("home").inert = next !== "home";
   element("overlay").hidden = playing || next === "home";
   field.hidden = title;
   camera.hidden = !playing;
+  document.body.classList.toggle("celebrating", playing && game.phase === "goal");
+  skip.hidden = !playing || !replayAvailable();
   document.body.classList.toggle("playing", playing);
-  pause.hidden = !playing || isEmbedded();
+  pause.hidden = !playing || (isEmbedded() && !document.fullscreenElement);
   const mode = duo ? "duo" : "solo";
   controls.setMode(playing ? mode : null);
   audio.setPlaying(playing);
 
-  for (const id of ["guide", "level", "break"]) {
+  for (const id of ["guide", "level", "courts", "break"]) {
     element(id).hidden = options() !== id;
   }
 
@@ -145,8 +157,19 @@ const show = (next: Screen) => {
   previous = performance.now();
 };
 
+const fullScreen = async () => {
+  try {
+    await (document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen({ navigationUI: "hide" }));
+  } catch {
+    // WARNING: Some browsers advertise fullscreen but deny it in embedded games.
+    expand.hidden = true;
+  }
+};
+
 const start = (two: boolean, difficulty: Difficulty, seed = Math.floor(Math.random() * 1e9)) => {
-  game = new Match(difficulty, seed);
+  game = new Match(difficulty, seed, sport);
 
   if (!scene) {
     const canvas = document.querySelector<HTMLCanvasElement>("#world");
@@ -168,10 +191,19 @@ const start = (two: boolean, difficulty: Difficulty, seed = Math.floor(Math.rand
     scene.motion(reduced);
   }
 
-  scene.reset();
+  scene.reset(game);
   frame = 0;
   elapsed = 0;
   duo = two;
+
+  if (
+    expand.hidden === false &&
+    !document.fullscreenElement &&
+    navigator.userActivation?.isActive
+  ) {
+    void fullScreen();
+  }
+
   show("playing");
   resumeGame();
   notifyGameStarted();
@@ -186,7 +218,9 @@ const guide = () => {
 };
 
 const back = () => {
-  if (screen === "guide") {
+  if (screen === "level") {
+    show("courts");
+  } else if (screen === "guide") {
     show(backTo);
   } else if (screen === "paused") {
     resumeGame();
@@ -208,16 +242,6 @@ const toggleSound = () => {
   audio.click();
 };
 
-const fullScreen = async () => {
-  try {
-    await (document.fullscreenElement
-      ? document.exitFullscreen()
-      : document.documentElement.requestFullscreen());
-  } catch {
-    expand.hidden = true;
-  }
-};
-
 setPauseHandlers({
   canResume: () => screen === "playing" || screen === "paused",
   escapePauses: () => screen === "playing",
@@ -234,12 +258,42 @@ setPauseHandlers({
 });
 
 element("solo").addEventListener("click", () => {
-  show("level");
+  twoPlayers = false;
+  show("courts");
 });
 
 element("duo").addEventListener("click", () => {
-  start(true, "normal");
+  twoPlayers = true;
+  show("courts");
 });
+
+const selectCourt = (choice: Sport) => () => {
+  sport = choice;
+
+  if (twoPlayers) {
+    start(true, "normal");
+  } else {
+    element("objective").textContent = {
+      basketball: "Shoot through the red hoop!",
+      soccer: "Score in the red goal!",
+      volleyball: "Land it on the red side!",
+    }[choice];
+    show("level");
+  }
+};
+
+for (const choice of ["soccer", "basketball", "volleyball"] as const) {
+  element(`play-${choice}`).addEventListener("click", selectCourt(choice));
+}
+
+const skipReplay = () => {
+  if (game.phase === "goal" && skip.hidden === false) {
+    game.phaseTime = 0;
+    skip.hidden = true;
+  }
+};
+
+skip.addEventListener("click", skipReplay);
 
 element("help").addEventListener("click", guide);
 
@@ -253,6 +307,10 @@ element("rematch").addEventListener("click", () => {
 
 element("quit").addEventListener("click", () => {
   show("home");
+
+  if (document.fullscreenElement) {
+    void fullScreen();
+  }
 });
 
 for (const button of document.querySelectorAll<HTMLButtonElement>(".back")) {
@@ -277,14 +335,21 @@ camera.addEventListener("click", () => {
 
 sound.addEventListener("click", toggleSound);
 
-expand.hidden = isEmbedded() || !document.fullscreenEnabled;
+expand.hidden = !document.fullscreenEnabled;
 
 expand.addEventListener("click", () => {
   void fullScreen();
 });
 
 document.addEventListener("fullscreenchange", () => {
-  expand.setAttribute("aria-label", document.fullscreenElement ? "Exit fullscreen" : "Fullscreen");
+  const full = Boolean(document.fullscreenElement);
+  document.body.classList.toggle("embedded", isEmbedded() && !full);
+  expand.setAttribute("aria-label", full ? "Exit fullscreen" : "Fullscreen");
+  pause.hidden = screen !== "playing" || (isEmbedded() && !full);
+
+  if (!full && screen === "playing") {
+    pauseGame();
+  }
 });
 
 document.addEventListener(
@@ -320,16 +385,23 @@ const navigate = (delta: number) => {
 };
 
 const keys = (event: KeyboardEvent) => {
-  const { code } = event;
+  const code = keyCode(event);
 
   if (event.repeat || event.ctrlKey || event.metaKey) {
     return;
   }
 
   if (code === "Escape") {
-    if (screen === "guide" || screen === "level" || screen === "final") {
+    if (["guide", "courts", "level", "final"].includes(screen)) {
       back();
     }
+
+    return;
+  }
+
+  if (skip.hidden === false && ["Space", "Enter"].includes(code)) {
+    event.preventDefault();
+    skipReplay();
 
     return;
   }
@@ -362,7 +434,7 @@ const keys = (event: KeyboardEvent) => {
     navigate(-1);
   }
 
-  if (code === "Enter" || code === "Space") {
+  if (["Enter", "Space"].includes(code)) {
     event.preventDefault();
     event.stopPropagation();
     const active = document.activeElement;
@@ -406,6 +478,12 @@ const pollPad = () => {
   const matchButton = (button: string) =>
     controls.matchPressed(button, duo && (screen === "playing" || screen === "paused"));
 
+  if (skip.hidden === false && matchButton("a")) {
+    skipReplay();
+
+    return;
+  }
+
   if (matchButton("y")) {
     toggleCamera("track");
   }
@@ -428,10 +506,10 @@ const pollPad = () => {
     return;
   }
 
-  if (pad.justPressed("down") || pad.justPressed("right")) {
-    navigate(1);
-  } else if (pad.justPressed("left") || pad.justPressed("up")) {
-    navigate(-1);
+  const move = controls.menuStep();
+
+  if (move !== 0) {
+    navigate(move);
   }
 
   if (pad.justPressed("a")) {
@@ -453,6 +531,12 @@ const simulate = (dt: number) => {
   while (elapsed >= step) {
     const before = game.phase === "kickoff" ? Math.ceil(game.phaseTime * 1.5) : 0;
     game.step(step, drivingInput(controls.read(0)), duo ? drivingInput(controls.read(1)) : null);
+
+    if (reduced && game.phase === "goal" && game.phaseTime <= GOAL_TIME - REPLAY_START) {
+      game.phaseTime = 0;
+    }
+
+    scene.tape.record(game);
     elapsed -= step;
     frame += 1;
 
@@ -476,6 +560,8 @@ const simulate = (dt: number) => {
     }
   }
 
+  document.body.classList.toggle("celebrating", game.phase === "goal");
+  skip.hidden = !replayAvailable();
   audio.update(game.phase === "play" && (game.cars[0].boosting || (duo && game.cars[1].boosting)));
   scene.draw(ctx, game, dt, duo);
 };
@@ -505,6 +591,8 @@ publishDiagnostics(() => ({
   overtime: game.overtime,
   phase: game.phase,
   player: field.hidden === false ? { ...game.cars[0] } : null,
+  sport: game.sport,
+  phaseTime: game.phaseTime,
   score: game.score[0],
   scores: [...game.score],
   screen: trailer.dialog.open ? "trailer" : screen,
@@ -548,6 +636,13 @@ if (import.meta.env.DEV || isPlaytestRequested()) {
       return true;
     }
 
+    if (name === "soccer" || name === "volleyball" || name === "basketball") {
+      sport = name;
+      start(false, "normal", 31);
+
+      return true;
+    }
+
     if (!["active-play", "shot", "aerial", "breakaway", "overtime", "last-second"].includes(name)) {
       return false;
     }
@@ -561,7 +656,9 @@ if (import.meta.env.DEV || isPlaytestRequested()) {
     }
 
     if (name === "shot") {
-      Object.assign(game.ball, { vx: 220, x: 380 });
+      Object.assign(game.cars[1], { x: 99, y: 25 });
+      Object.assign(game.cars[0], { vx: 136, x: 172 });
+      game.ball.x = 218;
     }
 
     if (name === "last-second") {
@@ -595,7 +692,7 @@ if (import.meta.env.DEV || isPlaytestRequested()) {
       slide: { description: "Hold while turning to powerslide", keys: ["KeyE"] },
       wide: { description: "Toggle elevated view", keys: ["KeyV"] },
     },
-    goal: "Steer the blue car into the ball. Score in the red net. Defend the blue net. Most goals in 90 seconds wins.",
+    goal: "Steer blue to score in the red net, through the red hoop or on the other side of the volleyball net. Defend your half.",
     move: {
       down: { description: "Brake and reverse", keys: ["KeyS"] },
       left: { description: "Steer left", keys: ["KeyA"] },

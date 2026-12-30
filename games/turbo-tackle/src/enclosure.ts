@@ -1,5 +1,7 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, ShaderMaterial } from "three";
 
+import { GOAL_HALF } from "./sport.ts";
+
 type Point = [number, number, number];
 
 export const enclosure = () => {
@@ -45,16 +47,38 @@ export const enclosure = () => {
   for (const sign of [-1, 1]) {
     const x = 200 + sign * 200;
     const back = x + sign * 18;
-    panel([back, 0, 80], [back, 0, 160], [back, 44, 160], [back, 44, 80], 0, 80, 0, 44, sign);
-    panel([x, 44, 80], [x, 44, 160], [back, 44, 160], [back, 44, 80], 0, 80, 44, 18, sign);
+    const near = 120 - GOAL_HALF;
+    const far = 120 + GOAL_HALF;
+    panel(
+      [back, 0, near],
+      [back, 0, far],
+      [back, 44, far],
+      [back, 44, near],
+      0,
+      2 * GOAL_HALF,
+      0,
+      44,
+      sign,
+    );
+    panel(
+      [x, 44, near],
+      [x, 44, far],
+      [back, 44, far],
+      [back, 44, near],
+      0,
+      2 * GOAL_HALF,
+      44,
+      18,
+      sign,
+    );
 
-    for (const z of [80, 160]) {
+    for (const z of [near, far]) {
       panel([x, 0, z], [back, 0, z], [back, 44, z], [x, 44, z], 0, 18, 0, 44, sign);
     }
 
-    fence(x, 30, x, 80, 24, 30);
-    fence(x, 80, x, 160, 47, 80);
-    fence(x, 160, x, 210, 24, 160);
+    fence(x, 30, x, near, 24, 30);
+    fence(x, near, x, far, 47, near);
+    fence(x, far, x, 210, 24, far);
     fence(30, 120 + 120 * sign, 370, 120 + 120 * sign, 24, 30);
 
     for (const side of [-1, 1]) {
