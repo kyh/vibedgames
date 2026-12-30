@@ -7,7 +7,7 @@ export const MAX_ASSET_BYTES = 24 * 1024 * 1024;
 export const MAX_CLIPS = 16;
 
 const modelUrl = z
-  .url({ protocol: /^https$/u })
+  .url({ protocol: /^https?$/u })
   .describe(
     "A GLB's URL: one generate returned (e.g. generate 3d's `model_glb`), one an asset procedure returned, or a local file put through generate upload",
   );

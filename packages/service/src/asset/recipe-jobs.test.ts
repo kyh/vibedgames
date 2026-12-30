@@ -12,6 +12,7 @@ import { MICRO_PER_USD } from "../credits/credit-ledger.ts";
 import { holdRecipe } from "../credits/recipe-metering.ts";
 import { startD1 } from "../d1.test-utils.ts";
 import { createAuth } from "../identity/auth.ts";
+import { openFile } from "../storage/stored-files.ts";
 import { startUpstream } from "../upstream.test-utils.ts";
 import { assetRouter } from "./asset-router.ts";
 
@@ -78,6 +79,10 @@ const routeMedia: (request: UpstreamRequest) => UpstreamReply = (request) => {
 
   if (!job) {
     return answer({ error: "no such job" }, 404);
+  }
+
+  if (action === "out" && request.url.pathname.endsWith("/kept.png")) {
+    return { text: "bytes" };
   }
 
   if (action === "out") {
@@ -163,6 +168,8 @@ const contextAs = (userId: string, withMedia = true) => {
   return context;
 };
 
+const r2 = { bucket: d1.bucket, siteUrl: "https://www.vibedgames.com" };
+
 const VIDEO = "https://v3.fal.media/files/clip.mp4";
 
 const submit = async (userId = "user-1", withMedia = true) => {
@@ -237,6 +244,40 @@ describe("hosted recipe jobs", () => {
       recipe: "video-to-sheet",
       userId: "user-1",
     });
+  });
+
+  test("names a stored file's R2 key, which the job reads in place of the URL", async () => {
+    const path = `files/${crypto.randomUUID()}/clip.mp4`;
+    const url = `https://www.vibedgames.com/${path}`;
+
+    await call(
+      assetRouter.videoToSheet,
+      { video_url: url, wait_seconds: 0 },
+      { context: { ...contextAs("user-1"), r2 } },
+    );
+
+    const sent = z.looseObject({ files: z.json() }).parse(started[0]);
+    assert.deepEqual(sent.files, [{ field: "video_url", key: path, url }]);
+  });
+
+  test("keeps a finished job's outputs in the bucket and returns their URLs", async () => {
+    const { job_id: jobId } = await submit();
+    const job = jobs.get(jobId);
+    assert.ok(job);
+    job.status = "done";
+    job.outputs = [{ bytes: 5, contentType: "image/png", name: "kept.png" }];
+
+    const context = {
+      ...contextAs("user-1"),
+      r2,
+    };
+
+    const done = await call(assetRouter.status, { job_id: jobId, wait_seconds: 0 }, { context });
+
+    const url = done.outputs[0]?.url ?? "";
+    assert.match(url, /^https:\/\/www\.vibedgames\.com\/files\/.+\/kept\.png$/u);
+    const stored = await openFile(context, url);
+    assert.equal(await stored.text(), "bytes");
   });
 
   test("on done, settles at the floor and closes the job", async () => {

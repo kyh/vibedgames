@@ -17,27 +17,18 @@ describe("signed upload URLs", () => {
     const url = await signUploadUrl({
       contentType: "image/png",
       signing,
-      target: { key: "games/a.png" },
+      key: "games/a.png",
     });
 
     assert.ok(url.startsWith("https://vibedgames.com/api/upload?"));
     assert.deepStrictEqual(await verifyUploadUrl(paramsOf(url), signing.secret), {
       contentType: "image/png",
-      target: { key: "games/a.png" },
+      key: "games/a.png",
     });
   });
 
-  test("allow the external URL they were minted for", async () => {
-    const to = "https://storage.example/slot?token=1";
-    const url = await signUploadUrl({ contentType: "audio/wav", signing, target: { url: to } });
-    assert.deepStrictEqual(await verifyUploadUrl(paramsOf(url), signing.secret), {
-      contentType: "audio/wav",
-      target: { url: to },
-    });
-  });
-
-  test("refuse a changed target, type or secret", async () => {
-    const url = await signUploadUrl({ contentType: "image/png", signing, target: { key: "a" } });
+  test("refuse a changed key, type or secret", async () => {
+    const url = await signUploadUrl({ contentType: "image/png", signing, key: "a" });
     const moved = paramsOf(url);
     moved.set("key", "b");
     assert.deepStrictEqual(await verifyUploadUrl(moved, signing.secret), {
@@ -53,25 +44,12 @@ describe("signed upload URLs", () => {
     });
   });
 
-  test("never lets a key signature stand for a URL, or allow both", async () => {
-    const url = await signUploadUrl({ contentType: "image/png", signing, target: { key: "a" } });
-    const swapped = paramsOf(url);
-    swapped.delete("key");
-    swapped.set("to", "a");
-    assert.deepStrictEqual(await verifyUploadUrl(swapped, signing.secret), {
-      error: "bad signature",
-    });
-    const both = paramsOf(url);
-    both.set("to", "https://elsewhere.example");
-    assert.ok("error" in (await verifyUploadUrl(both, signing.secret)));
-  });
-
   test("expire", async () => {
     const url = await signUploadUrl({
       contentType: "image/png",
       expiresInSeconds: -1,
       signing,
-      target: { key: "a" },
+      key: "a",
     });
 
     assert.deepStrictEqual(await verifyUploadUrl(paramsOf(url), signing.secret), {

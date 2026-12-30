@@ -9,7 +9,6 @@ import {
   MAX_RECIPE_OUTPUT_BYTES,
   newRecipeJobId,
 } from "@repo/contract/asset/recipe-schema";
-import { isMediaUrl } from "@repo/contract/generate/media-hosts";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
@@ -22,8 +21,9 @@ import {
   settleRecipe,
   staleRecipeJobs,
 } from "../credits/recipe-metering.ts";
-import { requirePositiveBalance, storeFile } from "../generate/generate-router.ts";
+import { requirePositiveBalance } from "../generate/generate-router.ts";
 import { readBytesBounded } from "../generate/provider-io.ts";
+import { isReadableUrl, keyOfStoredUrl, storeFile } from "../storage/stored-files.ts";
 
 type RecipeFields = Readonly<Record<string, JsonValue | undefined>>;
 
@@ -77,7 +77,7 @@ const readState = async (jobs: MediaJobs, jobId: string, waitSeconds = 0) => {
   return recipeJobState.parse(await res.json());
 };
 
-const filesOf = (name: RecipeName, input: RecipeFields) => {
+const filesOf = (context: ORPCContext, name: RecipeName, input: RecipeFields) => {
   const files: { field: string; url: string }[] = [];
 
   for (const field of fileFields(name)) {
@@ -98,14 +98,18 @@ const filesOf = (name: RecipeName, input: RecipeFields) => {
   }
 
   for (const file of files) {
-    if (!isMediaUrl(file.url)) {
+    if (!isReadableUrl(context, file.url)) {
       throw new ORPCError("BAD_REQUEST", {
         message: `${file.field}: only a URL generate or an asset step returned can be read; put a local file through generate upload first.`,
       });
     }
   }
 
-  return files;
+  return files.map((file) => {
+    const key = keyOfStoredUrl(context, file.url);
+
+    return key === null ? file : { ...file, key };
+  });
 };
 
 const paramsOf = (name: RecipeName, input: RecipeFields) => {
@@ -289,7 +293,7 @@ export const submitRecipe = async (
 ) => {
   const jobs = jobsOf(context, name);
   const user = userOf(context);
-  const files = filesOf(name, input);
+  const files = filesOf(context, name, input);
   const params = paramsOf(name, input);
 
   await runInOrder(await staleRecipeJobs(context.db, user.id), async (stale) => {

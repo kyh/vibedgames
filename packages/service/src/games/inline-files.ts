@@ -2,10 +2,11 @@ import { runInOrder } from "@repo/contract/run-in-order";
 import type { InlineFile } from "@repo/contract/games/games-schema";
 import { contentTypeForPath } from "@repo/contract/games/content-types";
 import { MAX_FILE_SIZE } from "@repo/contract/games/games-schema";
-import { isMediaUrl } from "@repo/contract/generate/media-hosts";
 import { ORPCError } from "@orpc/server";
 
+import type { ORPCContext } from "../orpc.ts";
 import { readBytesBounded } from "../generate/provider-io.ts";
+import { isReadableUrl, openFile } from "../storage/stored-files.ts";
 
 /** A `games.deploy` file decoded to the bytes R2 stores. */
 export interface DecodedFile {
@@ -14,19 +15,24 @@ export interface DecodedFile {
   path: string;
 }
 
+type FileContext = Pick<ORPCContext, "r2">;
+
 export const MAX_FETCHED_BYTES = 32 * 1024 * 1024;
 
-const fetchMediaFile = async (path: string, url: string, budget: number) => {
-  if (!isMediaUrl(url)) {
+const fetchMediaFile = async (
+  context: FileContext,
+  { budget, path, url }: { budget: number; path: string; url: string },
+) => {
+  if (!isReadableUrl(context, url)) {
     throw new ORPCError("BAD_REQUEST", {
-      message: `"${path}": only a URL generate returned can be fetched; send other files as content.`,
+      message: `"${path}": only a URL generate or an asset step returned can be fetched; send other files as content.`,
     });
   }
 
   let response: Response;
 
   try {
-    response = await fetch(url);
+    response = await openFile(context, url);
   } catch (error) {
     throw new ORPCError("BAD_GATEWAY", {
       cause: error,
@@ -34,7 +40,7 @@ const fetchMediaFile = async (path: string, url: string, budget: number) => {
     });
   }
 
-  if (!isMediaUrl(response.url || url)) {
+  if (!isReadableUrl(context, response.url || url)) {
     throw new ORPCError("BAD_REQUEST", {
       message: `"${path}": ${url} redirected off the media hosts.`,
     });
@@ -63,7 +69,7 @@ const fetchMediaFile = async (path: string, url: string, budget: number) => {
  * is no telling which copy was meant. Across calls a path is replaced. URL
  * files are fetched one after another, within MAX_FETCHED_BYTES for the call.
  */
-export const decodeInlineFiles = async (files: InlineFile[]) => {
+export const decodeInlineFiles = async (context: FileContext, files: InlineFile[]) => {
   const seen = new Set<string>();
   let budget = MAX_FETCHED_BYTES;
 
@@ -76,7 +82,7 @@ export const decodeInlineFiles = async (files: InlineFile[]) => {
     let bytes: Uint8Array<ArrayBuffer>;
 
     if (file.encoding === "url") {
-      bytes = await fetchMediaFile(file.path, file.content, budget);
+      bytes = await fetchMediaFile(context, { budget, path: file.path, url: file.content });
       budget -= bytes.byteLength;
     } else {
       bytes = new Uint8Array(new TextEncoder().encode(file.content));

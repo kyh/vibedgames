@@ -32,9 +32,11 @@ export interface R2BucketLike {
   ) => Promise<{ key: string } | null>;
 }
 
-/** The bucket that games and source archives live in, as the Worker binds it. */
+/** The bucket that games, source archives and stored files live in, as the Worker binds it. */
 export interface R2Config {
   bucket: R2BucketLike;
+  /** The one origin that serves the bucket's stored files, at `/files/`. */
+  siteUrl: string;
 }
 
 /**
@@ -85,45 +87,34 @@ const verify = async (secret: string, message: string, exp: number, sig: string)
   return matches ? null : "bad signature";
 };
 
-/** Where an upload lands: an R2 key, or one external URL the server minted. */
-export type UploadTarget = { key: string } | { url: string };
-
-const targetOf = (target: UploadTarget) =>
-  "key" in target ? `r2:${target.key}` : `url:${target.url}`;
-
-const uploadMessage = (target: UploadTarget, contentType: string, exp: number) =>
-  `PUT\n${targetOf(target)}\n${contentType}\n${exp}`;
+const uploadMessage = (key: string, contentType: string, exp: number) =>
+  `PUT\n${key}\n${contentType}\n${exp}`;
 
 const downloadMessage = (key: string, exp: number) => `GET\n${key}\n${exp}`;
 
 const expiry = (seconds: number) => Math.floor(Date.now() / 1000) + seconds;
 
-/** A signed `/api/upload` URL for one PUT of `contentType` to `target`. */
+/** A signed `/api/upload` URL for one PUT of `contentType` to one R2 key. */
 export const signUploadUrl = async ({
   contentType,
   expiresInSeconds = 900,
+  key,
   signing,
-  target,
 }: {
   contentType: string;
   expiresInSeconds?: number;
+  key: string;
   signing: UrlSigning;
-  target: UploadTarget;
 }) => {
   const exp = expiry(expiresInSeconds);
   const url = new URL("/api/upload", signing.baseUrl);
 
-  if ("key" in target) {
-    url.searchParams.set("key", target.key);
-  } else {
-    url.searchParams.set("to", target.url);
-  }
-
+  url.searchParams.set("key", key);
   url.searchParams.set("ct", contentType);
   url.searchParams.set("exp", String(exp));
   url.searchParams.set(
     "sig",
-    await hmacSha256Hex(signing.secret, uploadMessage(target, contentType, exp)),
+    await hmacSha256Hex(signing.secret, uploadMessage(key, contentType, exp)),
   );
 
   return url.toString();
@@ -133,18 +124,15 @@ export const signUploadUrl = async ({
 export const verifyUploadUrl: (
   params: URLSearchParams,
   secret: string,
-) => Promise<{ contentType: string; target: UploadTarget } | { error: string }> = async (
-  params,
-  secret,
-) => {
+) => Promise<{ contentType: string; key: string } | { error: string }> = async (params, secret) => {
   const key = params.get("key");
-  const to = params.get("to");
   const contentType = params.get("ct");
   const exp = params.get("exp");
   const sig = params.get("sig");
 
   if (
-    (key === null) === (to === null) ||
+    key === null ||
+    key === "" ||
     contentType === null ||
     contentType === "" ||
     exp === null ||
@@ -152,19 +140,17 @@ export const verifyUploadUrl: (
     sig === null ||
     sig === ""
   ) {
-    return { error: "missing query params (key or to, ct, exp, sig)" };
+    return { error: "missing query params (key, ct, exp, sig)" };
   }
-
-  const target: UploadTarget = key === null ? { url: to ?? "" } : { key };
 
   const error = await verify(
     secret,
-    uploadMessage(target, contentType, Number(exp)),
+    uploadMessage(key, contentType, Number(exp)),
     Number(exp),
     sig,
   );
 
-  return error === null ? { contentType, target } : { error };
+  return error === null ? { contentType, key } : { error };
 };
 
 /** A signed `/api/download` URL for one R2 object. */
