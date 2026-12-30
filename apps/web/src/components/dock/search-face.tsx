@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
 import { SearchIcon, XIcon } from "lucide-react";
-import { motion } from "motion/react";
+import { motion, useIsPresent } from "motion/react";
 import { useEffect } from "react";
 
 import { Button } from "@repo/ui/components/button";
@@ -24,6 +24,7 @@ interface SearchFaceProps {
 export const SearchFace = ({ query, category }: SearchFaceProps) => {
   const navigate = useNavigate();
   const { searchRef } = useInsertion();
+  const present = useIsPresent();
   const resultCount = filterGames({ category, query }).length;
 
   const filter = (change: { category?: GameCategory; q?: string }) => {
@@ -51,7 +52,12 @@ export const SearchFace = ({ query, category }: SearchFaceProps) => {
 
   return (
     <search className="block">
-      <div className="flex h-12 items-center gap-3 rounded-t-2xl bg-white/10 pr-2 pl-4 ring-1 ring-transparent transition-shadow ring-inset focus-within:ring-white/30">
+      <div
+        className={cn(
+          "flex h-12 items-center gap-3 rounded-t-2xl pr-2 pl-4 ring-1 ring-transparent transition-[background-color,box-shadow] duration-100 ring-inset focus-within:ring-white/30",
+          present && "bg-white/10",
+        )}
+      >
         <SearchIcon className="text-muted-foreground size-4 shrink-0" />
         <input
           ref={searchRef}

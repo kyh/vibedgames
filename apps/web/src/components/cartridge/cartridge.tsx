@@ -3,21 +3,19 @@ import "@repo/ui/lib/css-variables";
 import { cn } from "cn";
 
 import type { FeaturedGame } from "#/components/game/data.ts";
-import { CATEGORY_LABELS, labelImage } from "#/components/game/data.ts";
+import { labelImage } from "#/components/game/data.ts";
 
-/** The units `shell.svg` is drawn in; the label it leaves room for is 16:9, the shape of every clip. */
-export const CARTRIDGE = { height: 238, width: 344 };
+/** The units `shell.webp` is drawn in; the label it leaves room for is 16:9, the shape of every clip. */
+export const CARTRIDGE = { height: 273, width: 344 };
 
-const ARROW = "M3.2 1.5h17.6q2 0 .8 1.6L13.4 13q-1.4 1.6-2.8 0L2.4 3.1q-1.2-1.6.8-1.6Z";
-
-const Side = ({ className }: { className: string }) => (
-  <span
-    className={cn(
-      "absolute h-32 bg-[url(/cartridge/grain.webp)] bg-size-[--spacing(64)] shadow-row",
-      className,
-    )}
-  />
-);
+const EDGE_LAYERS = [
+  "[transform:translateZ(--spacing(-18))]",
+  "[transform:translateZ(--spacing(-15))]",
+  "[transform:translateZ(--spacing(-12))]",
+  "[transform:translateZ(--spacing(-9))]",
+  "[transform:translateZ(--spacing(-6))]",
+  "[transform:translateZ(--spacing(-3))]",
+];
 
 interface CartridgeProps {
   game: FeaturedGame;
@@ -32,10 +30,10 @@ interface CartridgeProps {
 }
 
 /**
- * A game as a cartridge, at any width: `--spacing` is one unit of `shell.svg`
- * in here, so `top-44` is 44 units down whatever size it is drawn. It is a solid
- * with the two sides that ever turn into view, the top and the left, and the
- * corner between them. Its lights answer to a `group/cartridge` around it.
+ * A game as a cartridge, at any width: `--spacing` is one unit of `shell.webp`
+ * in here, so `top-66` is 66 units down whatever size it is drawn. Its thickness
+ * is its outline stacked behind the front, which keeps every notch in it a notch
+ * from the side. Its lights answer to a `group/cartridge` around it.
  */
 export const Cartridge = ({
   game,
@@ -47,26 +45,29 @@ export const Cartridge = ({
 }: CartridgeProps) => (
   <span
     style={{ "--accent": game.accent }}
-    className="@container relative block aspect-[344/238] [--spacing:calc(100cqw/344)]"
+    className="@container relative block aspect-[344/273] [--spacing:calc(100cqw/344)]"
   >
     <span className="absolute inset-0 [perspective:--spacing(1300)]">
       <span ref={bodyRef} className={cn("absolute inset-0 transform-3d", bodyClassName)}>
-        <Side className="top-0 right-4 left-10 origin-top bg-plastic-top [transform:rotateX(-90deg)]" />
-        <Side className="top-10 left-0 w-218 origin-top-left bg-plastic-side [transform:rotateZ(90deg)_rotateX(-90deg)]" />
-        <Side className="top-10 left-0 w-[calc(var(--spacing)*14.2)] origin-top-left bg-plastic-corner [transform:rotateZ(-45deg)_rotateX(-90deg)]" />
-        <span className="absolute inset-0 overflow-clip rounded-[calc(var(--spacing)*10)] bg-plastic-hollow">
-          <span className="absolute top-0 right-0 h-60 w-110 bg-linear-to-b from-[color-mix(in_oklab,var(--accent)_58%,black)] to-[color-mix(in_oklab,var(--accent)_26%,black)]" />
-          <span className="absolute bottom-0 left-0 h-90 w-40 bg-linear-to-t from-[color-mix(in_oklab,var(--accent)_58%,black)] to-[color-mix(in_oklab,var(--accent)_20%,black)]" />
+        {EDGE_LAYERS.map((depth) => (
+          <span
+            key={depth}
+            className={cn(
+              "absolute inset-0 bg-[url(/cartridge/edge.webp)] bg-size-[100%_100%]",
+              depth,
+            )}
+          />
+        ))}
+        <span className="absolute inset-0">
           <img
-            src="/cartridge/shell.svg"
+            src="/cartridge/shell.webp"
             alt=""
             draggable={false}
             className="absolute inset-0 size-full"
           />
-          <span className="absolute top-0 right-10 flex h-36 items-center font-mono text-[calc(var(--spacing)*9)] font-medium tracking-widest text-white uppercase transition-opacity in-data-seated:opacity-0">
-            {CATEGORY_LABELS[game.category]}
-          </span>
-          <span className="absolute top-44 right-16 left-36 aspect-video overflow-clip rounded-[calc(var(--spacing)*6)] bg-[color-mix(in_oklab,var(--accent)_24%,black)] after:absolute after:inset-0 after:rounded-[inherit] after:shadow-label">
+          <span className="absolute top-27 right-0 h-15 w-78 bg-radial-[50%_100%_at_50%_100%] from-(--accent)/24 via-(--accent)/8 to-transparent" />
+          <span className="absolute bottom-1 left-13 h-68 w-15 bg-linear-to-l from-(--accent)/15 to-transparent mask-t-from-40% mask-b-from-92%" />
+          <span className="absolute top-66 left-52 h-145 w-258 overflow-clip rounded-[calc(var(--spacing)*6)] bg-black">
             <img
               src={labelImage(game)}
               alt=""
@@ -76,23 +77,17 @@ export const Cartridge = ({
             />
             {children}
           </span>
-          <span className="absolute right-16 bottom-7.5 left-36 mx-auto h-15 w-24">
-            <svg viewBox="0 0 24 15" className="absolute inset-0 size-full">
-              <path d={ARROW} className="fill-black/45 stroke-white/20 stroke-1" />
-            </svg>
-            <svg
-              viewBox="0 0 24 15"
-              className={cn(
-                "absolute inset-0 size-full overflow-visible transition-opacity duration-200",
-                lit
-                  ? "opacity-100"
-                  : "opacity-0 group-hover/cartridge:opacity-100 group-focus-visible/cartridge:opacity-100 group-active/cartridge:opacity-100",
-              )}
-            >
-              <path d={ARROW} className="fill-(--accent) blur-xs" />
-              <path d={ARROW} className="fill-(--accent) stroke-white/70 stroke-1" />
-            </svg>
-          </span>
+          <img
+            src="/cartridge/led.webp"
+            alt=""
+            draggable={false}
+            className={cn(
+              "absolute top-206 left-134 w-94 max-w-none transition-opacity duration-300 ease-in-out",
+              lit
+                ? "opacity-100"
+                : "opacity-0 group-hover/cartridge:opacity-100 group-focus-visible/cartridge:opacity-100 group-active/cartridge:opacity-100",
+            )}
+          />
         </span>
       </span>
     </span>

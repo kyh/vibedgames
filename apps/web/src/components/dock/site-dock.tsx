@@ -1,10 +1,8 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { cn } from "cn";
-import { AnimatePresence, motion, MotionConfig, useAnimate } from "motion/react";
-import type { Transition } from "motion/react";
+import { AnimatePresence, motion, MotionConfig, useAnimate, useReducedMotion } from "motion/react";
+import type { Transition, Variants } from "motion/react";
 import { useWebHaptics } from "web-haptics/react";
-
-import { BLUR_FADE } from "@repo/ui/lib/motion";
 
 import { CartridgeBay } from "#/components/dock/cartridge-bay.tsx";
 import { useInsertion } from "#/components/dock/insertion.tsx";
@@ -13,16 +11,49 @@ import { gameFrame, UrlFace } from "#/components/dock/url-face.tsx";
 import { featuredGames } from "#/components/game/data.ts";
 import { gameChromeMotion, useGameChromeHidden } from "#/components/game/game-chrome.tsx";
 
-const AT_BOTTOM = "absolute bottom-[calc(1rem+env(safe-area-inset-bottom))]";
+const AT_BOTTOM = "absolute inset-x-0 mx-auto bottom-[calc(1rem+env(safe-area-inset-bottom))]";
 
-const ENTER_GAME = { duration: 0.4, ease: [0.32, 0.72, 0, 1] } as const;
+const SIZE = {
+  search: "h-23 w-[min(32rem,calc(100cqw-2rem))]",
+  slot: "h-11 w-56 md:h-9",
+  url: "h-11 w-[calc(100cqw-2rem)] md:h-9 md:w-100",
+};
 
-const LEAVE_GAME = { ...ENTER_GAME, delay: 0.1 };
+type Face = keyof typeof SIZE;
 
-const PLACE = {
-  search: "inset-x-4 mx-auto max-w-lg",
-  slot: "inset-x-0 mx-auto w-56",
-  url: "inset-x-4 md:mx-auto md:w-100",
+const SPRING = { bounce: 0.4, duration: 0.8, type: "spring" } as const;
+
+const MORPH = {
+  search: { layout: SPRING },
+  slot: { layout: { ...SPRING, bounce: 0.35 } },
+  url: { layout: SPRING },
+};
+
+const TOP_CENTRE = { x: 0.5, y: 0 };
+
+const BOTTOM_CENTRE = { x: 0.5, y: 1 };
+
+const FOCUS: Variants = {
+  blurred: { filter: "blur(5px)", opacity: 0, scale: 0.9 },
+  left: (next: Face) => ({
+    filter: "blur(5px)",
+    opacity: 0,
+    ...(next === "search" ? { scale: 1.4, y: -7.5 } : { scale: 0.7, y: 7.5 }),
+  }),
+  sharp: {
+    filter: "blur(0px)",
+    opacity: 1,
+    scale: 1,
+    transition: { delay: 0.05 },
+    transitionEnd: { filter: "none" },
+    y: 0,
+  },
+};
+
+const FADE: Variants = {
+  blurred: { opacity: 0 },
+  left: { opacity: 0 },
+  sharp: { opacity: 1 },
 };
 
 const restingFace = (slug: string | undefined) => (slug === undefined ? "search" : "url");
@@ -41,6 +72,7 @@ interface RecessProps {
 const Recess = ({ mouth, transition }: RecessProps) => (
   <motion.div
     layout
+    layoutAnchor={TOP_CENTRE}
     transition={transition}
     className={cn(
       "absolute inset-x-0 top-0 mx-auto h-1.25 w-39.5 rounded-b-xs border-b border-white/25 bg-black/80 transition-[clip-path] duration-200 ease-out",
@@ -61,6 +93,7 @@ export const SiteDock = () => {
   const hidden = useGameChromeHidden();
   const { insertion } = useInsertion();
   const { trigger } = useWebHaptics();
+  const still = useReducedMotion() === true;
   const [surfaceRef, animateSurface] = useAnimate<HTMLDivElement>();
   const shelf = useSearch({ from: "/_site/discover", shouldThrow: false });
   const play = useSearch({ from: "/_site/", shouldThrow: false });
@@ -72,8 +105,6 @@ export const SiteDock = () => {
 
   const game = featuredGames.find((item) => item.slug === slug);
   const face = insertion === null ? restingFace(slug) : "slot";
-
-  const morph = { layout: slug === undefined ? LEAVE_GAME : ENTER_GAME };
 
   const open = () => {
     void trigger("success");
@@ -91,27 +122,43 @@ export const SiteDock = () => {
         {...gameChromeMotion(hidden)}
         layoutRoot
         layoutScroll
-        className="pointer-events-none fixed inset-0 z-10"
+        className="@container pointer-events-none fixed inset-0 z-10"
       >
         <div ref={surfaceRef} className="absolute inset-0">
           <motion.div
             layout
-            transition={morph}
+            transition={MORPH[face]}
             style={{ borderRadius: face === "search" ? 18 : 22 }}
-            className={cn("nav-surface pointer-events-auto overflow-clip", AT_BOTTOM, PLACE[face])}
+            className={cn(
+              "nav-surface pointer-events-auto flex items-end justify-center overflow-clip",
+              AT_BOTTOM,
+              SIZE[face],
+            )}
           >
-            <Recess mouth={game === undefined ? "search" : face} transition={morph} />
-            <AnimatePresence initial={false} mode="popLayout">
-              <motion.div key={face} layout="position" {...BLUR_FADE}>
-                {face === "search" && (
-                  <SearchFace query={shelf?.q ?? ""} category={shelf?.category} />
-                )}
-                {face === "slot" && <div className="h-11 md:h-9" />}
-                {face === "url" && slug !== undefined && <UrlFace slug={slug} />}
-              </motion.div>
+            <Recess mouth={game === undefined ? "search" : face} transition={MORPH[face]} />
+            <AnimatePresence initial={false} custom={face}>
+              {face !== "slot" && (
+                <motion.div
+                  key={face}
+                  layout="position"
+                  layoutAnchor={BOTTOM_CENTRE}
+                  initial="blurred"
+                  animate="sharp"
+                  exit="left"
+                  className={cn("absolute", SIZE[face])}
+                >
+                  <motion.div variants={still ? FADE : FOCUS} style={{ originY: 1 }}>
+                    {face === "search" ? (
+                      <SearchFace query={shelf?.q ?? ""} category={shelf?.category} />
+                    ) : (
+                      slug !== undefined && <UrlFace slug={slug} />
+                    )}
+                  </motion.div>
+                </motion.div>
+              )}
             </AnimatePresence>
           </motion.div>
-          <div className={cn("h-11 md:h-9", AT_BOTTOM, PLACE.slot)}>
+          <div className={cn(AT_BOTTOM, SIZE.slot)}>
             <AnimatePresence initial={false}>
               {game && insertion?.dropped !== true && (
                 <CartridgeBay key={game.slug} game={game} insertion={insertion} onSeated={open} />

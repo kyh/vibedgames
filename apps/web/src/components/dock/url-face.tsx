@@ -9,7 +9,6 @@ import {
   InputGroupInput,
 } from "@repo/ui/components/input-group";
 
-import { FadeInBlur } from "#/components/ui/fade-in-blur.tsx";
 import { gameUrl } from "#/components/game/data.ts";
 
 export const gameFrame = () => document.querySelector<HTMLIFrameElement>("iframe[title='Game']");
@@ -49,19 +48,17 @@ export const UrlFace = ({ slug }: { slug: string }) => {
           <CompassIcon />
         </InputGroupButton>
       </InputGroupAddon>
-      <div className="min-w-0 flex-1">
-        <FadeInBlur key={slug} className="flex">
-          <InputGroupInput
-            type="text"
-            aria-label="Game URL"
-            variant="title"
-            onClick={(event) => {
-              event.currentTarget.select();
-            }}
-            value={url}
-            readOnly
-          />
-        </FadeInBlur>
+      <div className="flex min-w-0 flex-1">
+        <InputGroupInput
+          type="text"
+          aria-label="Game URL"
+          variant="title"
+          onClick={(event) => {
+            event.currentTarget.select();
+          }}
+          value={url}
+          readOnly
+        />
       </div>
       <InputGroupAddon align="inline-end" flush>
         <InputGroupButton

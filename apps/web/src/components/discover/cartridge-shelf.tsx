@@ -22,9 +22,9 @@ const warmUp = ({ preview, previewPortrait, slug }: FeaturedGame) => {
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const TURNED = "[transform:translateX(--spacing(12))_rotateX(-13deg)_rotateY(22deg)]";
+const TURNED = "[transform:translateX(--spacing(6))_rotateX(-9deg)_rotateY(15deg)]";
 
-const FACING = "[transform:translateX(--spacing(3))_rotateX(-6deg)_rotateY(6deg)]";
+const FACING = "[transform:translateX(--spacing(1))_rotateX(-3deg)_rotateY(3deg)]";
 
 const CARTRIDGE_HIDDEN = { opacity: 0, scale: 0.94 };
 

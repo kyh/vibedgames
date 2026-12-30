@@ -14,6 +14,12 @@ const SHOWING = 13;
 const CLEARANCE = 10;
 const LIFT = 14;
 
+const CENTRED = {
+  ...CARTRIDGE,
+  marginLeft: -CARTRIDGE.width / 2,
+  marginTop: -CARTRIDGE.height / 2,
+};
+
 const drop = (y: number, scale: number) => `translateY(${y}px) scale(${scale})`;
 
 const SEATED = drop(SEATED_HEIGHT / 2 - SHOWING, SEATED_SCALE);
@@ -133,8 +139,8 @@ export const CartridgeBay = ({ game, insertion, onSeated }: CartridgeBayProps) =
         <div ref={slideRef} className={cn("absolute left-1/2", flying)}>
           <div
             ref={dropRef}
-            style={{ height: CARTRIDGE.height, transform: SEATED, width: CARTRIDGE.width }}
-            className={cn("absolute top-0 left-0 -mt-29.75 -ml-43", flying)}
+            style={{ ...CENTRED, transform: SEATED }}
+            className={cn("absolute top-0 left-0", flying)}
           >
             <Cartridge game={game} bodyRef={bodyRef} eager lit={insertion !== null}>
               {insertion?.clip && <LabelStill clip={insertion.clip} />}

@@ -21,13 +21,6 @@
   --shadow-chip: inset 0 0 0 1px rgb(255 255 255 / 0.12);
   --shadow-row: inset 0 1px 0 rgb(255 255 255 / 0.06);
   --shadow-paper: 0 20px 40px -20px rgb(0 0 0 / 0.8);
-  /* A cartridge's plastic, by how far each side is turned from the light above. */
-  --color-plastic-top: #56565e;
-  --color-plastic-corner: #3e3e45;
-  --color-plastic-side: #26262a;
-  --color-plastic-hollow: #0c0c0e;
-  /* A cartridge's label, set into the plastic. */
-  --shadow-label: inset 0 2px 5px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.08);
   /* A lifted card with no border: a faint lit top edge, a hairline of shadow
      where a border would be, then soft layers that fall away below. */
   --shadow-card:
