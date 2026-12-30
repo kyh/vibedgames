@@ -130,6 +130,7 @@ const injectStyle = () => {
 .ba-help .ba-p-strip .ba-p-a{color:#fff}
 @media ${WIDE_LOBBY}{
   .ba-info{position:absolute;left:28px;top:53%;transform:translateY(-50%);width:324px;padding:16px 20px 18px}
+  .embedded .ba-info{top:48%}
   .ba-i-name{font-size:33px}
   .ba-i-abrow{gap:9px 12px;margin-top:14px}
   .ba-i-a{width:78px}
@@ -195,6 +196,11 @@ const injectStyle = () => {
   .ba-help{margin-top:12px}
   .ba-help .ba-p-strip{gap:3px 9px;padding:3px 10px}
   .ba-help .ba-p-strip .ba-p-k,.ba-help .ba-p-strip .ba-p-a,.ba-help .ba-p-strip .ba-p-gt{font-size:10px}
+}
+/* the Vibedgames address bar sits over the bottom middle until the match starts */
+.embedded #ba-menu .ba-bottom{padding-bottom:calc(74px + env(safe-area-inset-bottom,0px))}
+@media (max-height: 520px){
+  .embedded .ba-help{display:none}
 }
 @media (max-height: 520px) and (max-width: 640px){
   .ba-chips{gap:5px}

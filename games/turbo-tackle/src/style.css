@@ -603,18 +603,14 @@ thead {
 /* Keep the wrapper's URL bar and navigation clear until the match starts. */
 @media (orientation: landscape) {
   .embedded #modes {
-    left: max(50%, min(77%, 382px + 10.6em));
+    bottom: 78px;
   }
   .embedded #overlay {
-    padding-left: clamp(0px, 1030px - 100vw, 43vw);
+    padding-bottom: 70px;
   }
   .embedded #trailer {
     --top: max(48px, env(safe-area-inset-top));
-    --bottom: max(56px, env(safe-area-inset-bottom));
-  }
-  .embedded #trailer button {
-    position: relative;
-    left: clamp(0px, 430px - 50vw, 34vw);
+    --bottom: calc(76px + env(safe-area-inset-bottom));
   }
 }
 @media (max-width: 660px) and (orientation: landscape) {

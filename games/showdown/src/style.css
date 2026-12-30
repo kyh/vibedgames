@@ -1198,6 +1198,39 @@ body.touch #super .core {
     font-size: 15px;
   }
 }
+/* The Vibedgames address bar sits over the bottom middle until the match starts. */
+.embedded #menu {
+  padding-bottom: calc(80px + var(--sa-b));
+}
+@media (max-height: 860px) {
+  .embedded #menu-hint {
+    display: none;
+  }
+  .embedded #menu #title {
+    font-size: 44px;
+  }
+  .embedded #menu .swatch {
+    height: 54px;
+  }
+  .embedded .champion-portrait {
+    min-height: 90px;
+  }
+}
+@media (max-height: 700px) {
+  .embedded #menu #tagline {
+    display: none;
+  }
+  .embedded #menu #title {
+    margin-bottom: 8px;
+    font-size: 36px;
+  }
+  .embedded #menu .swatch {
+    height: 46px;
+  }
+  .embedded .champion-portrait {
+    min-height: 56px;
+  }
+}
 @media (max-height: 520px) {
   .title-crest {
     display: none;
