@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { controlGroups } from "@repo/embed";
+import { controlGroups, isCoarsePointer } from "@repo/embed";
 import type { ControlEntry, ControlMethod } from "@repo/embed";
 
 import { CONTROLS } from "../controls.ts";
@@ -150,7 +150,7 @@ const bestSplit = (
  * Null when nothing is visible for the current device/pad context.
  */
 export const buildControlsCard = (scene: Phaser.Scene, options: ControlsCardOptions = {}) => {
-  const coarse = window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+  const coarse = isCoarsePointer();
   const groups = controlGroups(CONTROLS, { coarse });
 
   if (groups.length === 0) {

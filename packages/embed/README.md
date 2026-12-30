@@ -1,7 +1,9 @@
 # @repo/embed
 
-Tiny postMessage bridge between an embedded browser game (iframe) and the page
-that wraps it. Zero dependencies, internal (not published).
+What every example game needs and none should write twice: the postMessage
+bridge to the page that wraps it, the pause menu, the mute button, saved
+settings, the WebGL notices, joining an online room and the trailer screen.
+Internal (not published).
 
 The wrapper is the web app's player chrome
 (`apps/web/src/components/game/game-chrome.tsx`); the game side is wired into
@@ -45,7 +47,25 @@ screen, and its pause menu shows one too when `createPauseShell` gets `mute`:
 ```ts
 import { createSoundToggle } from "@repo/embed";
 
-createSoundToggle(titleEl, { className: "my-sound", mute: { get: isMuted, set: setMuted } });
+createSoundToggle(titleEl, { className: "my-sound", mute });
+```
+
+`createMuteSetting` remembers the choice, muted until the player says
+otherwise. The game wraps it to apply the choice to its own audio:
+
+```ts
+import { createMuteSetting } from "@repo/embed";
+import type { MuteAccessor } from "@repo/embed";
+
+const saved = createMuteSetting("my-game"); // stored under `my-game:sound`
+
+const mute: MuteAccessor = {
+  get: saved.get,
+  set: (muted) => {
+    saved.set(muted);
+    applyLevel(muted); // and resume the AudioContext when unmuting
+  },
+};
 ```
 
 It sits in the top-right corner of `titleEl` (which must be positioned) until
@@ -68,6 +88,43 @@ sealPointerEvents(startEl); // before wiring its own dismissal handler
 `createPauseShell` and `createSoundToggle` already do this for themselves.
 The two leaks it closes, and why `preventDefault()` on the dismissal handler is
 not one of the answers, are in [`src/pointer-seal.ts`](./src/pointer-seal.ts).
+
+## Saved settings and best scores
+
+`readStored`, `writeStored` and `clearStored` wrap `localStorage`, which can
+throw in private windows and sandboxed frames; a refusal reads as nothing
+saved. `readStoredScore(key)` reads a best score, 0 when there is none.
+
+## WebGL that is missing or taken away
+
+```ts
+import { requireWebGL, watchContextLoss } from "@repo/embed";
+
+requireWebGL(); // before building the renderer: shows a notice and stops the boot
+watchContextLoss(renderer.domElement); // the same notice, mid-game
+```
+
+In a Phaser game the canvas is `game.canvas`. Tetris and Crazy Waymo handle a
+lost context themselves.
+
+## Online rooms
+
+```ts
+import { joinRoom } from "@repo/embed/room";
+
+const client = joinRoom({ room: "arena", maxPlayers: 8, fallbackMs: 4000, onEvent });
+```
+
+`joinRoom` is `new MultiplayerClient` with the server filled in: the live party
+server in builds, `pnpm dev:party` in development, or the port or URL in
+`?partyhost=` there. A page opened with `?offline=1` or `?test=1` never dials.
+Pass `offline: true` for the game's own reasons, such as a trailer.
+
+## Trailer screen
+
+`@repo/embed/trailer` runs a `?trailer=1` page: letterbox, captions, fades,
+the sound prompt, looping and Escape. The game passes its scenes to
+`runTrailer`.
 
 ## Wrapper side
 

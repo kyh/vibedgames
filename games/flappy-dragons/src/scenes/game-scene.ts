@@ -2,6 +2,7 @@ import { Animations, Scale, Scene, Scenes, Sound, TintModes } from "phaser";
 import type { GameObjects, Time, Types } from "phaser";
 import {
   createMuteSetting,
+  isCoarsePointer,
   notifyGameStarted,
   readStoredScore,
   watchControlContext,
@@ -19,7 +20,7 @@ import type { NetDiagnostics } from "@vibedgames/playtest";
 
 import { CONTROLS } from "../controls.ts";
 import { buildControls, ensureStyle as ensureControlsStyle } from "../pause-overlay.ts";
-import { isCoarsePointer, recalibratePose, setPoseLocked } from "../input/camera.ts";
+import { recalibratePose, setPoseLocked } from "../input/camera.ts";
 import { courseStart, courseX, followCourse } from "../net/course.ts";
 import { RivalMotion } from "../net/rival-motion.ts";
 import { NetSession } from "../net/session.ts";

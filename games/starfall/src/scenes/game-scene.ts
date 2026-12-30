@@ -1,5 +1,6 @@
 import {
   createSoundToggle,
+  isCoarsePointer,
   notifyGameStarted,
   sealPointerEvents,
   setPauseHandlers,
@@ -103,8 +104,7 @@ const STARFALL_MAX_PLAYERS = 32;
 
 const MASK_PAD = WORLD_BLEED_PX + 4000;
 
-const IS_COARSE_POINTER =
-  window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+const IS_COARSE_POINTER = isCoarsePointer();
 
 const PAD_STICK_DEAD_ZONE = 0.15;
 const CAMERA_REF_WIDTH = 1100;

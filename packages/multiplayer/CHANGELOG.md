@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `isJsonObject`, `isJsonString`, `isJsonNumber`, `isJsonBoolean` and
+  `isJsonValue`: checks for reading untrusted events and state without writing
+  the guards again. `isJsonNumber` refuses `NaN` and infinities.
+
 ## 0.3.3 — 2026-12-24
 
 - fix: a player who reconnects after someone else became host takes the room's world instead of

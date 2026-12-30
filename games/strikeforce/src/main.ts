@@ -8,6 +8,7 @@ import {
   requireWebGL,
   resumeGame,
   setPauseHandlers,
+  watchContextLoss,
 } from "@repo/embed";
 import { isPlaytestRequested } from "@vibedgames/playtest";
 
@@ -32,6 +33,14 @@ declare global {
 }
 
 requireWebGL();
+
+const view = document.querySelector<HTMLCanvasElement>("canvas#view");
+
+if (view !== null) {
+  watchContextLoss(view, () => {
+    document.exitPointerLock();
+  });
+}
 
 const params = new URLSearchParams(location.search);
 const solo = isPlaytestRequested() || params.has("bench") || params.has("show");

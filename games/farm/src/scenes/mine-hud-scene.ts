@@ -1,3 +1,4 @@
+import { isCoarsePointer } from "@repo/embed";
 import type Phaser from "phaser";
 import { BlendModes, Scene, Scenes } from "phaser";
 import { attachVirtualGamepad, safeAreaInset } from "@vibedgames/gamepad/phaser";
@@ -8,7 +9,7 @@ import { itemIcon, itemName } from "../data/items.ts";
 import { MAX_ENERGY } from "../config.ts";
 import { drawSlot, drawVitals, woodFrame } from "../render/farm-hud-art.ts";
 import { hotbarGrid, hotbarKey, slotIconScale } from "../render/hotbar-layout.ts";
-import { isPick, isTouchDevice } from "../systems/touch.ts";
+import { isPick } from "../systems/touch.ts";
 import { MineScene } from "./mine-scene.ts";
 
 const FONT = "ui-monospace, monospace";
@@ -16,7 +17,7 @@ const FONT = "ui-monospace, monospace";
 const SZ = 48;
 const PAD = 4;
 
-const climbHint = () => (isTouchDevice() ? "Tap the ladder to climb" : "Space/E to climb");
+const climbHint = () => (isCoarsePointer() ? "Tap the ladder to climb" : "Space/E to climb");
 
 export class MineHudScene extends Scene {
   /** Trailer mode: keep the cave vignette, hide every UI element. Set once by

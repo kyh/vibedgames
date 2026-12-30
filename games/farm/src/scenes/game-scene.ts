@@ -9,7 +9,7 @@ import { PhysicalGamepad } from "@vibedgames/gamepad";
 import type { PhaserGamepad } from "@vibedgames/gamepad/phaser";
 import type { JsonRecord, JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
 import type { NetDiagnostics } from "@vibedgames/playtest";
-import { notifyGameStarted } from "@repo/embed";
+import { isCoarsePointer, notifyGameStarted } from "@repo/embed";
 import {
   TILE,
   zoomForWidth,
@@ -80,7 +80,7 @@ import { Fishing } from "../systems/fishing.ts";
 import { allGameKeys, makeGameKeys, NUM_KEY_NAMES } from "../systems/keys.ts";
 import type { GameKeys } from "../systems/keys.ts";
 import { stickMove } from "../systems/stick.ts";
-import { isTap, isTouchDevice } from "../systems/touch.ts";
+import { isTap } from "../systems/touch.ts";
 import { AnimalManager } from "../entities/animals.ts";
 import { NpcManager } from "../entities/npcs.ts";
 
@@ -266,7 +266,7 @@ export class GameScene extends Scene {
 
   private readonly claims = new ClaimBook();
   private hintKey?: HintKey;
-  private readonly touchHints = isTouchDevice();
+  private readonly touchHints = isCoarsePointer();
   private hint: string | null = null;
 
   constructor() {

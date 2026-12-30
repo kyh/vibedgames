@@ -3,7 +3,7 @@ import { BlendModes, Scene, Scenes } from "phaser";
 import { attachVirtualGamepad } from "@vibedgames/gamepad/phaser";
 import type { ButtonOptions, PhaserGamepad, Viewport } from "@vibedgames/gamepad/phaser";
 
-import { pauseGame, resumeGame } from "@repo/embed";
+import { isCoarsePointer, pauseGame, resumeGame } from "@repo/embed";
 import { isJsonString, isJsonValue } from "@vibedgames/multiplayer";
 import { sfx } from "../audio/sfx.ts";
 import {
@@ -45,7 +45,7 @@ import { Director } from "../sys/director.ts";
 import { Grid } from "../sys/grid.ts";
 import { rand, reseed, unseed } from "../sys/rng.ts";
 import { Input, NEUTRAL_INPUT } from "../sys/input.ts";
-import { gameInset, isCoarse, touchHudBand } from "../sys/screen.ts";
+import { gameInset, touchHudBand } from "../sys/screen.ts";
 import { AwayTag } from "./away-tag.ts";
 import { BannerHud } from "./banner-hud.ts";
 import { CameraRig } from "./camera-rig.ts";
@@ -467,7 +467,7 @@ export class GameScene extends Scene implements SceneHooks {
   }
 
   private attachTouchControls(hudBand: number, mode: SeatState["mode"]) {
-    this.touch = isCoarse();
+    this.touch = isCoarsePointer();
 
     const cluster: FixedButton[] = [
       {

@@ -1,6 +1,7 @@
 import { KILL_GOAL_FFA } from "../data/config.ts";
 import {
   createSoundToggle,
+  isCoarsePointer,
   isOfflineRequested,
   readStored,
   watchControlContext,
@@ -12,7 +13,6 @@ import { AbilityGuide } from "../render/ability-guide.ts";
 import { CHAMPIONS } from "../data/champions.ts";
 import { buildControlsStrip, ensureControlCardStyle } from "../render/pause-overlay.ts";
 import { abilityIcon, portrait } from "../data/icons.ts";
-import { isTouchInput } from "../input/touch.ts";
 import { ALL_ABILITY_KEYS } from "../sim/types.ts";
 import type { AbilityKey } from "../sim/types.ts";
 import { HERO_CARD_EDGE, WIDE_LOBBY } from "../render/menu-stage.ts";
@@ -50,7 +50,7 @@ export interface MenuOpts {
 }
 
 const chooseHint = () => {
-  if (isTouchInput()) {
+  if (isCoarsePointer()) {
     return "tap a champion";
   }
 

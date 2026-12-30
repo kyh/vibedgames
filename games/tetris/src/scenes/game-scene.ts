@@ -1,4 +1,5 @@
 import {
+  isCoarsePointer,
   notifyGameStarted,
   pauseGame,
   readStoredScore,
@@ -24,7 +25,7 @@ import { WellFx } from "../fx/well-fx.ts";
 import { Keyboard } from "../input/keyboard.ts";
 import type { KeyboardHandlers } from "../input/keyboard.ts";
 import type { PoseActions, PoseControls } from "../input/pose-control.ts";
-import { isCoarsePointer, TouchControls } from "../input/touch.ts";
+import { TouchControls } from "../input/touch.ts";
 import type { TouchHandlers } from "../input/touch.ts";
 import { Collapse } from "../physics/collapse.ts";
 import { CameraRig } from "../render/camera-rig.ts";

@@ -1721,10 +1721,8 @@ vec3 ocGerstner(vec2 p, float t) {
     return this.sfx.muted;
   }
 
-  /** M, and the pause overlay's sound toggle. Session-only in trailer mode:
-   *  the trailer now solicits a keypress to unlock audio, and that key landing
-   *  on M must not rewrite the player's saved sound preference for the real
-   *  game. */
+  /** The title's and the pause overlay's speaker. Session-only in trailer mode, so a trailer
+   *  tap never rewrites the player's saved choice. */
   toggleMute() {
     this.sfx.setMuted(!this.sfx.muted);
 

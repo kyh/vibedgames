@@ -167,7 +167,7 @@ pnpm verify   # typecheck · lint · format · knip · test
 
 **knip is a gate.** `pnpm knip` (in `verify` and CI) fails on an unused file, dependency, export or exported type, an unlisted dependency, or a binary no workspace provides, across the platform workspaces (`apps/*`, `packages/*`, root `scripts/`). `knip.json` names what knip cannot find on its own: the CLI's project templates, the MCP app's entry, the evals' `vg` shim (spawned by path), and `wrangler` in party, games and media, the build backend `cf build` needs there (web builds through `@cloudflare/vite-plugin`), `vite` for `scripts/trailer-capture.ts` (it runs a game's own) and `vg` for the factory (the operator's global install). `games/*` is outside it on purpose: example games are product content with their own one-off tools. `skills/**` holds no code to check.
 
-`pnpm test` runs each workspace's own suite: the `vg` CLI's units, the sims and smoke checks in all seventeen example games, `apps/web`'s content-negotiation / structured-data / page-content / OpenAPI / oRPC-handler units, the games and party workers under workerd, and the packages' units. Eleven suites run against a real local D1: `startD1` (`packages/service/src/d1.test-utils.ts`) starts Miniflare's D1 and applies the schema `drizzle-kit export` prints from the same TypeScript the push reads, so `packages/service`'s auth, auth-cookies, auth-tables, root-router, games-router, generate-router, recipe-jobs and stripe suites and `apps/web`'s mcp, mcp-tasks and orpc-handler suites run procedures and better-auth against real tables. Nothing in `verify` renders a web route or drives a browser, and upstreams (fal, TypeSafe, Stripe) are local stand-ins — so a green `verify` is a floor, not proof. Drive the change: `vg playtest` for games (see the `playtest` skill), `pnpm e2e` for the web app.
+`pnpm test` runs each workspace's own suite: the `vg` CLI's units, the sims and smoke checks in all nineteen example games, `apps/web`'s content-negotiation / structured-data / page-content / OpenAPI / oRPC-handler units, the games and party workers under workerd, and the packages' units. Eleven suites run against a real local D1: `startD1` (`packages/service/src/d1.test-utils.ts`) starts Miniflare's D1 and applies the schema `drizzle-kit export` prints from the same TypeScript the push reads, so `packages/service`'s auth, auth-cookies, auth-tables, root-router, games-router, generate-router, recipe-jobs and stripe suites and `apps/web`'s mcp, mcp-tasks and orpc-handler suites run procedures and better-auth against real tables. Nothing in `verify` renders a web route or drives a browser, and upstreams (fal, TypeSafe, Stripe) are local stand-ins — so a green `verify` is a floor, not proof. Drive the change: `vg playtest` for games (see the `playtest` skill), `pnpm e2e` for the web app.
 
 Runtime smoke — with `pnpm dev:web` running on a bootstrapped D1:
 
@@ -255,7 +255,8 @@ apps/
   openai-plugin/ # ChatGPT/Codex plugin manifest (plugin.json, mcp.json, assets/); its `zip` script packs it with skills/
 games/         # Bundled example games, one @repo/<name> package each (not platform code):
                # battle-arena, bonk-derby, crazy-waymo, farm, flappy-dragons, flockfort, kapow,
-               # lunerfall, moba, pacman, pong, showdown, skyreavers, starfall, strikeforce, tetris
+               # lunerfall, moba, pacman, paper-rush, pong, riftveil, showdown, skyreavers, starfall,
+               # strikeforce, tetris, turbo-tackle
 packages/
   contract/    # oRPC contract: zod inputs, outputs, OpenAPI meta (@repo/contract)
   service/     # oRPC implementation of the contract, better-auth, credits ledger (@repo/service)
@@ -264,7 +265,7 @@ packages/
   gamepad/     # Touch + physical controller input (@vibedgames/gamepad) — published to npm
   playtest/    # The playtest contract as types + publishers (@vibedgames/playtest) — published to npm
   animation-lab/ # The `?viewer=1` clip viewer and motion checks (@vibedgames/animation-lab) — published to npm
-  embed/       # postMessage bridge between an embedded game and its wrapper (@repo/embed)
+  embed/       # What the example games share: wrapper bridge, pause menu, mute, saved settings, rooms, trailer (@repo/embed)
   asset-tools/ # Image + sprite-sheet logic behind `vg asset` (@repo/asset-tools)
   recipes/     # ffmpeg / Blender recipes, run by the CLI and the media container (@repo/recipes)
   evals/       # Agent evals: real Claude Code and Codex against a mock /mcp and vg (@repo/evals)

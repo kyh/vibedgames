@@ -603,3 +603,14 @@ Two rules: schemas describe the **full merged state**, never a partial patch
 when a patch carries only `{x}`), and **empty states bypass** (rooms and
 players start `{}` by protocol — model required fields accordingly or seed
 via the host). Schemas must be synchronous; async ones warn once and pass.
+
+Event payloads have no schema: check them in `onEvent`. The package exports
+small guards for it (newer than 0.3.3), so the game needs no schema library:
+
+```ts
+import { isJsonNumber, isJsonObject } from "@vibedgames/multiplayer";
+
+if (type === "move" && isJsonObject(payload) && isJsonNumber(payload.x)) {
+  moveTo(from, payload.x); // isJsonNumber refuses NaN and infinities
+}
+```

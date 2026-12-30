@@ -1,3 +1,5 @@
+import { isCoarsePointer } from "@repo/embed";
+
 import { MILL_SIZE, millMenu } from "../render/mill.ts";
 import type { Bake } from "../systems/mill.ts";
 import type Phaser from "phaser";
@@ -27,7 +29,7 @@ import { bagIcon, drawSlot, drawVitals, weatherWindow, woodFrame } from "../rend
 import { Sound } from "../render/audio.ts";
 import { hotbarGrid, hotbarKey, slotIconScale } from "../render/hotbar-layout.ts";
 import { skillPerk } from "../render/skill-readout.ts";
-import { isPick, isTouchDevice } from "../systems/touch.ts";
+import { isPick } from "../systems/touch.ts";
 import { modalIntent, nextFocus } from "../ui/modal-focus.ts";
 import { GameScene } from "./game-scene.ts";
 import type { DayRecap } from "./game-scene.ts";
@@ -403,7 +405,7 @@ export class HudScene extends Scene {
   }
 
   private buildTouchButtons() {
-    if (!isTouchDevice()) {
+    if (!isCoarsePointer()) {
       return;
     }
 
@@ -1172,7 +1174,7 @@ ${recap.shipments} ${recap.shipments === 1 ? "delivery" : "deliveries"} · +${re
     const { left, right, top, bottom } = this.inset;
     const W = this.scale.width - left - right;
     const H = this.scale.height - top - bottom;
-    const pauseGap = isTouchDevice() ? 46 : 0;
+    const pauseGap = isCoarsePointer() ? 46 : 0;
     const available = W - 24 - pauseGap;
     const cols = H < 510 && available >= 472 ? 2 : 1;
     const perCol = Math.ceil(CROP_ORDER.length / cols);
@@ -1308,7 +1310,7 @@ ${recap.shipments} ${recap.shipments === 1 ? "delivery" : "deliveries"} · +${re
     const { left, right, top, bottom } = this.inset;
 
     const height = this.scale.height - top - bottom - 24;
-    const narrow = isTouchDevice() && this.scale.width - left - right < 564;
+    const narrow = isCoarsePointer() && this.scale.width - left - right < 564;
     const topGap = narrow && height >= 420 ? 124 : 0;
     const sideGap = narrow && !topGap ? 46 : 0;
     const width = this.scale.width - left - right - sideGap - 24;

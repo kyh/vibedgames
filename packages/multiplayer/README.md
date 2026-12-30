@@ -516,6 +516,16 @@ new MultiplayerClient({
 });
 ```
 
+Without a schema library, check an event's payload with the small guards:
+`isJsonObject`, `isJsonString`, `isJsonNumber` (finite), `isJsonBoolean` and
+`isJsonValue`.
+
+```ts
+import { isJsonNumber, isJsonObject } from "@vibedgames/multiplayer";
+
+if (isJsonObject(payload) && isJsonNumber(payload.x)) moveTo(payload.x);
+```
+
 The server enforces game-agnostic structural limits regardless
 (`MAX_MESSAGE_BYTES`, `MAX_STATE_DEPTH`, no cycles or functions).
 
