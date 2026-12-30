@@ -3,7 +3,7 @@ import { siteConfig } from "#/lib/site-config.ts";
 
 export const aboutDoc: Doc = {
   description:
-    "Vibedgames is an agent-native platform for building, hosting and shipping browser games — the CLI, skills and infrastructure a coding agent needs to work like a game studio.",
+    "Vibedgames is an agent-native platform for building, hosting and shipping games — the CLI, skills and infrastructure a coding agent needs to work like a game studio.",
   lead: [
     {
       kind: "p",

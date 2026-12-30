@@ -203,7 +203,7 @@ const softwareApplicationSchema: () => SoftwareApplicationNode = () => ({
   description: siteConfig.summary,
   downloadUrl: siteConfig.npm,
   featureList: [
-    "Deploy browser games to a {slug}.vibedgames.com subdomain from the CLI",
+    "Deploy games to a {slug}.vibedgames.com subdomain from the CLI",
     "Host static game bundles on Cloudflare's edge",
     "Add host-authoritative real-time multiplayer with @vibedgames/multiplayer",
     "Generate sprites, textures, video, music and sound effects with vg generate",

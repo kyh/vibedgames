@@ -44,7 +44,7 @@ const CliPage = () => (
             </span>
           </>
         }
-        lead="Skills and the `vg` CLI that let Claude Code, Codex and Cursor scaffold, art-direct, add multiplayer to and deploy a browser game."
+        lead="Skills and the `vg` CLI that let Claude Code, Codex and Cursor scaffold, art-direct, add multiplayer to and deploy a game."
         actions={
           <>
             <CopyPill

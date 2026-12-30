@@ -1,6 +1,6 @@
 ---
 name: ship-ready
-description: "Make a browser game release-grade: smooth frame-time tails, fast cold and warm loads, real-phone memory and touch, zero crashes, and accessibility (remapping, subtitles, colour-safe signals, reduced motion, flashes). Use when it stutters, loads slowly, crashes or goes blank on phones, before a launch, or when the person asks about accessibility."
+description: "Make a game release-grade: smooth frame-time tails, fast cold and warm loads, real-phone memory and touch, zero crashes, and accessibility (remapping, subtitles, colour-safe signals, reduced motion, flashes). Use when it stutters, loads slowly, crashes or goes blank on phones, before a launch, or when the person asks about accessibility."
 ---
 
 # Make a game ship-ready

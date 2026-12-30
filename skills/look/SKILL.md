@@ -1,6 +1,6 @@
 ---
 name: look
-description: "Art-direct a 3D browser game's image: turn a reference into pass/fail statements, one tone curve, sky/fog/horizon, lens, a grade per level, honest materials, lighting that keeps characters readable, exposure from a meter, shimmer-free detail. Use when it looks flat, washed out, plastic, too dark, like a prototype, or the person wants a cinematic or AAA look."
+description: "Art-direct a 3D game's image: turn a reference into pass/fail statements, one tone curve, sky/fog/horizon, lens, a grade per level, honest materials, lighting that keeps characters readable, exposure from a meter, shimmer-free detail. Use when it looks flat, washed out, plastic, too dark, like a prototype, or the person wants a cinematic or AAA look."
 ---
 
 # Direct the look
