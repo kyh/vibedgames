@@ -1,0 +1,80 @@
+{
+  "controls": [
+    {
+      "default": "1.2",
+      "name": "depth",
+      "what": "Depth of the throat behind the ring."
+    },
+    {
+      "default": "#8264ff",
+      "name": "inside",
+      "what": "The violet inside."
+    },
+    {
+      "default": "1.15",
+      "name": "radius",
+      "what": "In metres."
+    },
+    {
+      "default": "#61e8ff",
+      "name": "ring",
+      "what": "The bright ring."
+    },
+    {
+      "default": "900",
+      "name": "sparks",
+      "what": "Motes of light, up to 1800. Use 300 on phones."
+    },
+    {
+      "default": "0.8",
+      "name": "speed",
+      "what": "How fast it turns."
+    },
+    {
+      "default": "4",
+      "name": "twirl",
+      "what": "How tightly the arms wind."
+    }
+  ],
+  "cost": {
+    "draw_calls": 4,
+    "particles": 900
+  },
+  "credit": {
+    "license": "MIT",
+    "name": "csdjk/GameDev-AI",
+    "url": "https://github.com/csdjk/GameDev-AI"
+  },
+  "duration_ms": null,
+  "engine": "three",
+  "id": "portal",
+  "notes": [
+    "It faces along its own z axis: turn `object` to face the path.",
+    "Pass `sparks: 300` on phones.",
+    "The throat is drawn behind the ring only, so a wall right behind it does not cut it.",
+    "It ignores `scene.fog`, so fade it yourself if it can play far away in thick fog.",
+    "Call `warm(effect.object, { renderer, scene, camera, target })` from `../warm.ts` during loading, or the first play stutters while its shaders compile. Pass `target` when the game has post-processing."
+  ],
+  "summary": "A doorway of turning light with a real throat behind it: walk round it and it has depth from both sides. Tears open, stays as long as you like, tears shut.",
+  "tags": ["portal", "door", "teleport", "gate", "magic", "vortex", "level"],
+  "timings": [
+    {
+      "at_ms": 0,
+      "what": "`open`: ragged shreds of light"
+    },
+    {
+      "at_ms": 770,
+      "what": "`opened` turns true: something can walk through"
+    },
+    {
+      "at_ms": 900,
+      "what": "Fully open and turning"
+    },
+    {
+      "at_ms": 900,
+      "what": "`close`: tears shut in 0.7 s"
+    }
+  ],
+  "title": "Portal",
+  "usage": "import { createPortal } from \"./effects/portal/portal.ts\";\n\nconst portal = createPortal({ radius: 1.15 });\nportal.object.position.set(x, 1.3, z);\nscene.add(portal.object);\n\nportal.open();\nif (portal.opened && playerIsInside) travel();\n\n// every frame, with delta in seconds\nportal.update(delta);"
+}

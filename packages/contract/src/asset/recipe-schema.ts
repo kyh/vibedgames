@@ -192,6 +192,47 @@ export const videoToSheetInput = z.object({
   wait_seconds: waitSeconds,
 });
 
+/** The longest video a reference clip takes: one moment per clip. */
+export const MAX_REFERENCE_SECONDS = 60;
+
+export const referenceClipInput = z.object({
+  moment_seconds: z
+    .number()
+    .min(0)
+    .max(MAX_REFERENCE_SECONDS)
+    .optional()
+    .describe("Where the dense frame sheet starts; found from the biggest change if omitted"),
+  video_url: mediaUrl("The recording to cut"),
+  wait_seconds: waitSeconds,
+});
+
+/** How a frame sheet is laid out: `frames` cells, left to right then down, `step_ms` apart from `start_ms`. */
+export const frameSheet = z.object({
+  columns: z.number().int().positive(),
+  frames: z.number().int().positive(),
+  rows: z.number().int().positive(),
+  start_ms: z.number().int().min(0),
+  step_ms: z.number().positive(),
+});
+
+/** What the `reference-clip` recipe reports about the files it writes. */
+export const referenceClipResult = z.object({
+  duration_ms: z.number().int().positive(),
+  fps: z.number().positive(),
+  height: z.number().int().positive(),
+  moment: frameSheet,
+  overview: frameSheet,
+  width: z.number().int().positive(),
+});
+
+/** The files the `reference-clip` recipe writes. */
+export const REFERENCE_CLIP_FILES = {
+  moment: "moment.jpg",
+  overview: "overview.jpg",
+  poster: "poster.jpg",
+  video: "clip.mp4",
+} as const;
+
 export const trailerClip = z.object({
   in_seconds: z.number().min(0).describe("Where the clip starts in its video"),
   out_seconds: z.number().min(0).describe("Where the clip ends in its video"),
@@ -689,10 +730,10 @@ interface RecipeDefinition {
   hosting?: string;
   /**
    * Served elsewhere instead of as `asset.<camelCase name>`, `vg asset <name>` and the
-   * `asset_<name>` tool: `playtest` by its own contract, `tools` as one procedure per
-   * HOSTED_ASSET_TOOLS entry.
+   * `asset_<name>` tool: `playtest` and `references` by their own contracts, `tools` as one
+   * procedure per HOSTED_ASSET_TOOLS entry.
    */
-  router?: "blender" | "playtest" | "tools";
+  router?: "blender" | "playtest" | "references" | "tools";
 }
 
 export const blenderSessionInput = z
@@ -922,6 +963,16 @@ export const RECIPES = {
     router: "playtest",
     tools: ["vg", "agent-browser"],
   },
+  "reference-clip": {
+    description:
+      "Cuts a gameplay recording into what an agent can study: a small H.264 copy, a poster, an overview sheet across the whole clip and a dense sheet of its key moment, every frame labelled in milliseconds. Internal: `references.add` runs it.",
+    title: "Cut a reference clip",
+    capSeconds: 120,
+    image: "tools",
+    input: referenceClipInput,
+    router: "references",
+    tools: ["ffmpeg"],
+  },
   render: {
     description:
       "Renders a GLB in Blender from a preset camera, as a PNG still or a turntable MP4, framed by its bounds: look at a generated or optimized model before placing it, or make a store or thumbnail shot.",
@@ -997,7 +1048,7 @@ export const isRecipeName = (name: string): name is RecipeName => Object.hasOwn(
 
 export const RECIPE_NAMES = Object.keys(RECIPES).filter(isRecipeName);
 
-/** The recipes `vg asset`, the `asset` procedures and the `asset_*` tools run; the playtest ones run through `playtest` and `check`, the `tool` one through each hosted tool. */
+/** The recipes `vg asset`, the `asset` procedures and the `asset_*` tools run; the playtest ones run through `playtest` and `check`, the `tool` one through each hosted tool, `reference-clip` through `references`. */
 export type AssetRecipe = {
   [N in RecipeName]: (typeof RECIPES)[N] extends { router: string } ? never : N;
 }[RecipeName];

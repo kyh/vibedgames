@@ -1,0 +1,42 @@
+{
+  "controls": [
+    {
+      "default": "#2f9bff",
+      "name": "color",
+      "what": "The main colour."
+    },
+    {
+      "default": "0.16",
+      "name": "life",
+      "what": "Seconds a point of the trail lasts. Past 0.25 it reads as a ribbon, not a cut."
+    }
+  ],
+  "cost": {
+    "draw_calls": 1,
+    "particles": 0
+  },
+  "credit": null,
+  "duration_ms": null,
+  "engine": "three",
+  "id": "weapon-trail",
+  "notes": [
+    "Feed it only during the active frames. A trail on the wind-up tells the player the wrong moment.",
+    "Add `object` to the scene, never to the character.",
+    "Put empty objects at the hilt and the tip of the weapon model and read their world positions.",
+    "Call `warm(effect.object, { renderer, scene, camera, target })` from `../warm.ts` during loading, or the first play stutters while its shaders compile. Pass `target` when the game has post-processing."
+  ],
+  "summary": "The sheet of light a blade leaves, built from where the blade really went, bright at the edge and torn towards the hand. Stays smooth at low frame rates.",
+  "tags": ["melee", "sword", "slash", "swing", "trail", "blade", "combat"],
+  "timings": [
+    {
+      "at_ms": 0,
+      "what": "Trail starts with the active frames, not the wind-up"
+    },
+    {
+      "at_ms": 160,
+      "what": "A point of the trail has faded"
+    }
+  ],
+  "title": "Weapon trail",
+  "usage": "import { createWeaponTrail } from \"./effects/weapon-trail/weapon-trail.ts\";\n\nconst effect = createWeaponTrail();\nscene.add(effect.object);\n\n// when a swing's active frames start\neffect.stop();\n\n// every active frame: the blade's two ends, in world space\neffect.feed(hilt.getWorldPosition(from), tip.getWorldPosition(to));\n\n// every frame, with delta in seconds\neffect.update(delta);"
+}

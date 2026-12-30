@@ -2,6 +2,7 @@ packages:
   - apps/*
   - games/*
   - packages/*
+  - references
 
 catalog:
   # 1.65+ drops experimental.newConfig (cfBuildOutput), which the cf beta builds read; moves with cf 1.0 and vite-plugin 2

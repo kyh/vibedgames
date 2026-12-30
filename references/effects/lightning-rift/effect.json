@@ -1,0 +1,82 @@
+{
+  "controls": [
+    {
+      "default": "24",
+      "name": "angleDeg",
+      "what": "Tilt of the cut, in degrees."
+    },
+    {
+      "default": "#a15aff",
+      "name": "color",
+      "what": "The main light colour."
+    },
+    {
+      "default": "1",
+      "name": "flash",
+      "what": "0 to 1: how strong the flashes are. Pass 0 for players who ask for reduced motion or flashes."
+    },
+    {
+      "default": "1",
+      "name": "fork",
+      "what": "How far the bolts branch."
+    },
+    {
+      "default": "0.23",
+      "name": "opening",
+      "what": "How wide the rift opens."
+    },
+    {
+      "default": "0.7",
+      "name": "stars",
+      "what": "0 to 1: how many stars show through."
+    }
+  ],
+  "cost": {
+    "draw_calls": 11,
+    "particles": 470
+  },
+  "credit": {
+    "license": "MIT",
+    "name": "csdjk/GameDev-AI",
+    "url": "https://github.com/csdjk/GameDev-AI"
+  },
+  "duration_ms": 2800,
+  "engine": "three",
+  "id": "lightning-rift",
+  "notes": [
+    "It is upright and does not turn to the camera: pass `direction` so its flat side faces the player.",
+    "11 draw calls: use it for a few big moments.",
+    "It ignores `scene.fog`, so fade it yourself if it can play far away in thick fog.",
+    "Call `warm(effect.object, { renderer, scene, camera, target })` from `../warm.ts` during loading, or the first play stutters while its shaders compile. Pass `target` when the game has post-processing."
+  ],
+  "summary": "A bright line cuts the air, opens into a rift full of stars, and lightning crawls along its edges before it seals. For dimension tears, dark magic and boss entrances.",
+  "tags": ["lightning", "rift", "spell", "dimension", "tear", "magic", "ultimate", "purple"],
+  "timings": [
+    {
+      "at_ms": 0,
+      "what": "A point of light starts the cut"
+    },
+    {
+      "at_ms": 260,
+      "what": "The cut is at full length"
+    },
+    {
+      "at_ms": 450,
+      "what": "Rift opens; bolts branch from it"
+    },
+    {
+      "at_ms": 1300,
+      "what": "Loose sparks stop"
+    },
+    {
+      "at_ms": 2180,
+      "what": "Sealed"
+    },
+    {
+      "at_ms": 2800,
+      "what": "Last glow gone"
+    }
+  ],
+  "title": "Lightning rift",
+  "usage": "import { createLightningRift } from \"./effects/lightning-rift/lightning-rift.ts\";\n\nconst effect = createLightningRift();\nscene.add(effect.object);\n\n// at chest height, not on the ground\neffect.play({ at: new THREE.Vector3(x, 1.35, z) });\n\n// every frame, with delta in seconds\neffect.update(delta);"
+}

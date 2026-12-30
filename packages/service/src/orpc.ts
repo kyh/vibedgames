@@ -4,6 +4,7 @@ import { contract } from "@repo/contract";
 import { implement, ORPCError, os as builder } from "@orpc/server";
 import { getRequiredScope } from "@repo/contract/base";
 
+import type { EffectSource } from "./references/effect-source.ts";
 import type { R2Config, UrlSigning } from "./storage/signed-urls.ts";
 import { isDelegated, resolveCaller } from "./identity/caller.ts";
 
@@ -82,6 +83,8 @@ export interface CreateORPCContextOptions {
   issueTracker?: IssueTrackerConfig;
   /** The media Worker's service binding that runs hosted recipe jobs; unset where there is none (Previews). */
   mediaJobs?: MediaJobs;
+  /** The effects in `references/effects`, which the web app bundles as text; none in a caller that serves none. */
+  effects?: readonly EffectSource[];
   /** Whether this deployment delivers email, so an unconfirmed address can be asked to confirm with a code. */
   sendsEmail?: boolean;
   /**
@@ -100,6 +103,7 @@ export const createORPCContext = async (opts: CreateORPCContextOptions) => {
     billing: opts.billing,
     db: opts.db,
     decision: opts.decision,
+    effects: opts.effects ?? [],
     headers: opts.headers,
     issueTracker: opts.issueTracker,
     media: opts.media,

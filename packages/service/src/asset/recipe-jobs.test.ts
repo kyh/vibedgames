@@ -118,6 +118,7 @@ const contextAs = (userId: string, withMedia = true) => {
     billing: undefined,
     db,
     decision: undefined,
+    effects: [],
     issueTracker: undefined,
     headers: new Headers(),
     media: undefined,

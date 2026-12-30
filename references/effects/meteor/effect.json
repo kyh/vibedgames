@@ -1,0 +1,84 @@
+{
+  "controls": [
+    {
+      "default": "#ff590e",
+      "name": "color",
+      "what": "The main light colour."
+    },
+    {
+      "default": "1",
+      "name": "ejecta",
+      "what": "How high rocks and dirt are thrown."
+    },
+    {
+      "default": "1",
+      "name": "flash",
+      "what": "0 to 1: how strong the flashes are. Pass 0 for players who ask for reduced motion or flashes."
+    },
+    {
+      "default": "0.46",
+      "name": "mass",
+      "what": "Radius of the rock, in metres."
+    },
+    {
+      "default": "0.46",
+      "name": "pitDepth",
+      "what": "Depth of the crater."
+    },
+    {
+      "default": "1.5",
+      "name": "shock",
+      "what": "How far the pressure front runs."
+    },
+    {
+      "default": "1.55",
+      "name": "tail",
+      "what": "Length of the fire behind it."
+    }
+  ],
+  "cost": {
+    "draw_calls": 18,
+    "particles": 750
+  },
+  "credit": {
+    "license": "MIT",
+    "name": "csdjk/GameDev-AI",
+    "url": "https://github.com/csdjk/GameDev-AI"
+  },
+  "duration_ms": 3200,
+  "engine": "three",
+  "id": "meteor",
+  "notes": [
+    "Deal damage 1.0 s after `play`, when it lands.",
+    "18 draw calls: play one at a time, and not as a common attack.",
+    "On slopes pass `normal`.",
+    "It ignores `scene.fog`, so fade it yourself if it can play far away in thick fog.",
+    "Call `warm(effect.object, { renderer, scene, camera, target })` from `../warm.ts` during loading, or the first play stutters while its shaders compile. Pass `target` when the game has post-processing."
+  ],
+  "summary": "A burning rock falls onto a marked circle, bursts into a fireball and a skirt of smoke, throws dirt, and leaves a crater that glows and cools. A showpiece for ultimates and bosses.",
+  "tags": ["meteor", "explosion", "fire", "ultimate", "boss", "area", "crater", "spell"],
+  "timings": [
+    {
+      "at_ms": 0,
+      "what": "Warning ring appears on the ground"
+    },
+    {
+      "at_ms": 1000,
+      "what": "Impact: flash, crust breaks"
+    },
+    {
+      "at_ms": 1430,
+      "what": "Fireball at its largest"
+    },
+    {
+      "at_ms": 1900,
+      "what": "Smoke lifts; the crater shows"
+    },
+    {
+      "at_ms": 3200,
+      "what": "Crater faded"
+    }
+  ],
+  "title": "Meteor strike",
+  "usage": "import { createMeteor } from \"./effects/meteor/meteor.ts\";\n\nconst effect = createMeteor();\nscene.add(effect.object);\n\n// it lands one second after play: deal the damage then\neffect.play({ at: target });\n\n// every frame, with delta in seconds\neffect.update(delta);"
+}

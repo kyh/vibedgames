@@ -102,8 +102,17 @@ export default defineConfig({
       },
     },
     {
-      files: ["**/env.ts", "games/*/tools/**"],
+      files: ["**/env.ts", "games/*/tools/**", "references/lab/capture.ts"],
       rules: { "node/no-process-env": "off" },
+    },
+    {
+      files: ["references/effects/**"],
+      rules: {
+        "anti-slop/no-shape-in-symbol-names": "off",
+        "landmines-style/no-comments": "off",
+        "no-empty-function": "off",
+        "no-inline-comments": "off",
+      },
     },
     ...tanstack.overrides.map((override) => ({
       ...override,

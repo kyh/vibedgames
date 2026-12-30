@@ -17,6 +17,8 @@ import { refuseUnknownArguments } from "#/lib/mcp-arguments.ts";
 import type { McpApps } from "#/lib/mcp-gallery.ts";
 import { registerApps } from "#/lib/mcp-gallery.ts";
 import { guideErrors } from "#/lib/mcp-guidance.ts";
+import type { EffectSheet } from "#/lib/mcp-pictures.ts";
+import { withPicture } from "#/lib/mcp-pictures.ts";
 import { registerSkills } from "#/lib/mcp-skills.ts";
 import { asTaskResult, registerTasks, TASK_METHODS, TASKS_EXTENSION } from "#/lib/mcp-tasks.ts";
 import type { McpContext, Skill } from "#/lib/mcp-tools.ts";
@@ -189,6 +191,7 @@ const serverInfo = {
 const instructions = [
   "Vibedgames builds, tests and hosts browser games at {slug}.vibedgames.com. Every tool is for a game the user is building; do not call one for an image, video or audio request that has nothing to do with a game.",
   "Call `skills` with name `game-playbook` for the build order and `game-review` before publishing. Use the connected tools for hosted work. Check each tool’s input schema for the arguments it accepts.",
+  "Before building an effect or tuning how something feels, call references_search: it holds finished effects to copy into a three.js or Phaser game and clips of games to study. references_get opens one, with its frames as a picture.",
   "For iOS and Android packaging and signing, read the distribute skill for local steps.",
   "Assets chain, each step's output URL the next one's input. 2D sprites: generate_image, then generate_remove_background; animated by generate_video then asset_video_to_sheet, or as a pose board by asset_sprite_prompt, generate_image, asset_process_sheet, then asset_pack_spritesheet. 3D characters: generate_3d, generate_animate_3d, blender_add_animations, then asset_optimize. Props: generate_3d, then asset_optimize. Audio: generate_sound, generate_music or generate_speech, then asset_audio_master.",
   "For custom 3D work read the blender skill. Use blender_session, blender_execute_code or blender_import_asset, blender_get_scene_info and blender_look, then blender_export. Use job_status with job_id for Blender, asset and test jobs, or endpoint_id and request_id for generations.",
@@ -204,6 +207,15 @@ const createVibedgamesMcpHandler = (context: McpContext, apps: McpApps) =>
 
     for (const [name, tool] of Object.entries(registered)) {
       tool.update({ _meta: { ...tool._meta, securitySchemes: securitySchemes(name) } });
+    }
+
+    const open = registered.references_get;
+
+    if (open) {
+      const { executor } = open;
+      open.update({
+        callback: async (input, call) => await withPicture(await executor(input, call), context),
+      });
     }
 
     registerSkills(server, context.skills);
@@ -251,6 +263,13 @@ const readCapped = async (stream: ReadableStream<unknown>, limit: number) => {
 
 const tooLarge = () => jsonError(413, "PAYLOAD_TOO_LARGE", "Request body is too large.");
 
+/** What the server serves from the build rather than from the API. */
+export interface McpBundle {
+  apps: McpApps;
+  effectSheet: EffectSheet;
+  skills: readonly Skill[];
+}
+
 /**
  * Credentials are bearer-only: the cookie is dropped before the context is
  * built, so a page on a same-site game subdomain cannot ride a signed-in
@@ -260,8 +279,7 @@ const tooLarge = () => jsonError(413, "PAYLOAD_TOO_LARGE", "Request body is too 
 export const handleMcpRequest = async (
   request: Request,
   createContext: (headers: Headers) => Promise<ORPCContext>,
-  skills: readonly Skill[],
-  apps: McpApps,
+  { apps, effectSheet, skills }: McpBundle,
 ) => {
   if (request.method !== "POST") {
     return new Response(null, { headers: { allow: "POST" }, status: 405 });
@@ -305,7 +323,7 @@ export const handleMcpRequest = async (
   const secret = context.signing?.secret;
   const userId = context.session?.user.id;
   const taskMode = secret !== undefined && userId !== undefined && isTaskCall(messages);
-  const handler = createVibedgamesMcpHandler({ ...context, skills, taskMode }, apps);
+  const handler = createVibedgamesMcpHandler({ ...context, effectSheet, skills, taskMode }, apps);
 
   const response = await handler.fetch(
     new Request(request.url, { body, headers, method: request.method }),

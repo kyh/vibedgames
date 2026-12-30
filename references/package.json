@@ -1,0 +1,25 @@
+{
+  "name": "@repo/references",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "clean": "rm -rf .cache .turbo dist node_modules",
+    "lab": "vite lab --port 4720",
+    "capture": "node lab/capture.ts",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsrs --noEmit"
+  },
+  "devDependencies": {
+    "@kyh/tsconfig": "catalog:",
+    "@repo/contract": "workspace:^",
+    "@repo/service": "workspace:^",
+    "@types/node": "catalog:",
+    "@types/three": "^0.187.0",
+    "phaser": "^4.3.0",
+    "playwright-core": "^1.66.1",
+    "three": "^0.187.0",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}

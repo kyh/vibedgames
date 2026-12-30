@@ -6,6 +6,7 @@ import type { JsonValue } from "@repo/contract/json";
 import { getRequiredScope } from "@repo/contract/base";
 import { CAPABILITIES, inputFields, toolName } from "@repo/contract/surface-parity";
 import type { ORPCContext } from "@repo/service/orpc";
+import type { EffectSource } from "@repo/service/references/effect-source";
 import { createAuth } from "@repo/service/identity/auth";
 import { MAX_RPC_BODY_BYTES } from "@repo/service/generate/limits";
 import { z } from "zod";
@@ -13,7 +14,7 @@ import { z } from "zod";
 import { installMcp } from "#/content/install.ts";
 
 import { handleMcpRequest } from "./mcp.ts";
-import type { McpApps } from "./mcp-gallery.ts";
+import type { McpBundle } from "./mcp.ts";
 import { GALLERY_URI } from "./mcp-gallery-schema.ts";
 import type { Skill } from "./mcp-tools.ts";
 import { deployGuidance, MEDIA_MODELS, tools as mcpTools } from "./mcp-tools.ts";
@@ -61,6 +62,7 @@ const contextWith =
       billing: undefined,
       db,
       decision: undefined,
+      effects: [spark],
       issueTracker: undefined,
       mediaJobs: undefined,
       headers,
@@ -73,6 +75,24 @@ const contextWith =
       signing: undefined,
     });
   };
+
+const spark: EffectSource = {
+  controls: [],
+  cost: { draw_calls: 1, particles: 0 },
+  credit: null,
+  duration_ms: 200,
+  engine: "phaser",
+  files: [{ content: "export const spark = 1;", path: "spark/spark.ts" }],
+  id: "spark",
+  imagePath: "/assets/sheet.jpg",
+  notes: [],
+  summary: "A spark.",
+  tags: ["impact"],
+  timings: [],
+  title: "Spark",
+  usage: "spark",
+  videoPath: "/assets/preview.mp4",
+};
 
 const skills: Skill[] = [
   {
@@ -91,7 +111,11 @@ const skills: Skill[] = [
   },
 ];
 
-const apps: McpApps = { gallery: "<!doctype html><title>gallery</title>" };
+const bundle: McpBundle = {
+  apps: { gallery: "<!doctype html><title>gallery</title>" },
+  effectSheet: async (id) => await Promise.resolve(id === "spark" ? "c2hlZXQ=" : null),
+  skills,
+};
 
 const oauthSession: Session = {
   ...signedIn,
@@ -123,12 +147,7 @@ const rpc = async (
     method: "POST",
   });
 
-  const response = await handleMcpRequest(
-    request,
-    contextWith(session, seen, oauthScopes),
-    skills,
-    apps,
-  );
+  const response = await handleMcpRequest(request, contextWith(session, seen, oauthScopes), bundle);
 
   const text = await response.text();
 
@@ -277,6 +296,8 @@ describe("mcp endpoint", () => {
       "games_list",
       "fork",
       "games_browse",
+      "references_get",
+      "references_search",
       "skills",
       "generate_pricing",
       "asset_inspect",
@@ -351,7 +372,7 @@ describe("mcp endpoint", () => {
         },
       },
       mimeType: "text/html;profile=mcp-app",
-      text: apps.gallery,
+      text: bundle.apps.gallery,
       uri: GALLERY_URI,
     });
   });
@@ -710,7 +731,7 @@ describe("mcp endpoint", () => {
       method: "POST",
     });
 
-    const response = await handleMcpRequest(request, contextWith(null), skills, apps);
+    const response = await handleMcpRequest(request, contextWith(null), bundle);
     assert.strictEqual(response.status, 401);
   });
 
@@ -737,12 +758,36 @@ describe("mcp endpoint", () => {
     assert.match(challenge, /scope="profile games:read games:write"/u);
   });
 
+  test("opens an effect with its frames as a picture", async () => {
+    const { body } = await rpc(
+      "tools/call",
+      { arguments: { id: "spark" }, name: "references_get" },
+      { session: null },
+    );
+
+    const { content } = z
+      .object({ result: z.object({ content: z.array(z.looseObject({ type: z.string() })) }) })
+      .parse(body).result;
+
+    assert.deepStrictEqual(
+      content.map(({ type }) => type),
+      ["text", "image"],
+    );
+    assert.strictEqual(content[1]?.data, "c2hlZXQ=");
+  });
+
   test("names a scope for every tool that reaches the API", () => {
     const unscoped = Object.entries(mcpTools)
       .filter(([, tool]) => getRequiredScope(tool) === undefined)
       .map(([name]) => name);
 
-    assert.deepStrictEqual(unscoped, ["games_browse", "report_issue", "skills"]);
+    assert.deepStrictEqual(unscoped, [
+      "games_browse",
+      "references_get",
+      "references_search",
+      "report_issue",
+      "skills",
+    ]);
   });
 
   test("runs a tool inside the token's scopes", async () => {
@@ -789,8 +834,7 @@ describe("mcp endpoint", () => {
           await handleMcpRequest(
             new Request("https://vibedgames.com/mcp", { method }),
             contextWith(signedIn),
-            skills,
-            apps,
+            bundle,
           ),
       ),
     );
@@ -832,7 +876,7 @@ describe("mcp endpoint", () => {
       method: "POST",
     });
 
-    const response = await handleMcpRequest(request, contextWith(null), skills, apps);
+    const response = await handleMcpRequest(request, contextWith(null), bundle);
     assert.strictEqual(response.status, 413);
     assert.ok(pulled <= MAX_RPC_BODY_BYTES / chunk.byteLength + 2, `pulled ${pulled} MiB`);
   });
@@ -844,7 +888,7 @@ describe("mcp endpoint", () => {
       method: "POST",
     });
 
-    const response = await handleMcpRequest(request, contextWith(null), skills, apps);
+    const response = await handleMcpRequest(request, contextWith(null), bundle);
     assert.strictEqual(response.status, 413);
   });
 });

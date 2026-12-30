@@ -6,7 +6,10 @@
  * nothing that reads `ORPCContext` needs the Workers globals.
  */
 export interface R2BucketLike {
-  get: (key: string) => Promise<{
+  get: (
+    key: string,
+    options?: { range?: { offset: number; length: number } },
+  ) => Promise<{
     size: number;
     httpMetadata?: { contentType?: string };
     arrayBuffer: () => Promise<ArrayBuffer>;

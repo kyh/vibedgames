@@ -31,6 +31,13 @@ Building a jump, dash, wall move, grid mover, falling-block, fighting or melee
 control? Read [references/movement-recipes.md](references/movement-recipes.md)
 first: jump physics derived from height and time, and each genre's input rules.
 
+**Compare with a real moment, not a memory of one.**
+`vg references search "boss slam" --type clip` finds recordings of games, and
+`vg references get <id>` opens one with its key moment cut into frames
+labelled in milliseconds (over MCP: `references_search`, `references_get`).
+Read off how long the freeze holds, when the flash ends and when dust starts,
+set yours to match, then record your game and put its frames beside the clip's.
+
 ## Input forgiveness (the invisible half of "tight controls")
 
 Fudge everything slightly in the player's favor — players read forgiveness as

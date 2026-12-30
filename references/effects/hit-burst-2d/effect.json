@@ -1,0 +1,68 @@
+{
+  "controls": [
+    {
+      "default": "0xff9d2e",
+      "name": "color",
+      "what": "The main colour."
+    },
+    {
+      "default": "50",
+      "name": "depth",
+      "what": "The Phaser depth it draws at."
+    },
+    {
+      "default": "1",
+      "name": "flash",
+      "what": "0 to 1: how strong the white star is. Pass 0 for players who ask for reduced motion or flashes."
+    },
+    {
+      "default": "10",
+      "name": "most",
+      "what": "How many can show at once before the oldest is cut short."
+    },
+    {
+      "default": "90",
+      "name": "reach",
+      "what": "Length of the longest spark's flight, in pixels. Use about twice the character's width."
+    }
+  ],
+  "cost": {
+    "draw_calls": 1,
+    "particles": 40
+  },
+  "credit": null,
+  "duration_ms": 550,
+  "engine": "phaser",
+  "id": "hit-burst-2d",
+  "notes": [
+    "Hold both sprites still for 2 to 5 frames on the same frame, longer on a kill.",
+    "Set `reach` to about twice the character's width.",
+    "Add `effect.objects` to `hudCamera.ignore(...)` when the game has a second camera."
+  ],
+  "summary": "A blow landing in a side view or top-down game: a white star, sparks along the blow and two bits that fall. The heavy version is half as big again for finishers.",
+  "tags": ["impact", "hit", "melee", "sparks", "combat", "star"],
+  "timings": [
+    {
+      "at_ms": 0,
+      "what": "Star at full size, sparks leave"
+    },
+    {
+      "at_ms": 110,
+      "what": "White star gone"
+    },
+    {
+      "at_ms": 150,
+      "what": "Coloured star gone"
+    },
+    {
+      "at_ms": 420,
+      "what": "Sparks gone; bits still falling"
+    },
+    {
+      "at_ms": 550,
+      "what": "Gone"
+    }
+  ],
+  "title": "Hit burst 2D",
+  "usage": "import { createHitBurst2d } from \"./effects/hit-burst-2d/hit-burst-2d.ts\";\n\n// in create()\nconst effect = createHitBurst2d(this);\n\n// on the frame the blow connects\neffect.play(contact.x, contact.y, Math.atan2(blow.y, blow.x), isFinisher);\n\n// in update(time, delta)\neffect.update(delta / 1000);"
+}

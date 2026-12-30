@@ -1,0 +1,60 @@
+{
+  "controls": [
+    {
+      "default": "#1c9cff",
+      "name": "color",
+      "what": "The main colour."
+    },
+    {
+      "default": "1",
+      "name": "flash",
+      "what": "0 to 1: how white it breaks. Pass 0 for players who ask for reduced motion or flashes."
+    },
+    {
+      "default": "#ff5a14",
+      "name": "hurt",
+      "what": "What a hit burns, and the colour it breaks in."
+    },
+    {
+      "default": "1.2",
+      "name": "radius",
+      "what": "In metres."
+    }
+  ],
+  "cost": {
+    "draw_calls": 1,
+    "particles": 0
+  },
+  "credit": null,
+  "duration_ms": null,
+  "engine": "three",
+  "id": "shield",
+  "notes": [
+    "Ask `active` whether it blocks damage: it is true from the first frame of `raise`.",
+    "`hit` before `break` decides which side bursts first.",
+    "It ignores `scene.fog`, so fade it yourself if it can play far away in thick fog.",
+    "Call `warm(effect.object, { renderer, scene, camera, target })` from `../warm.ts` during loading, or the first play stutters while its shaders compile. Pass `target` when the game has post-processing."
+  ],
+  "summary": "A honeycomb dome that builds from the ground up, ripples and burns at the exact point of each hit, and flies apart cell by cell when it breaks.",
+  "tags": ["shield", "defence", "barrier", "sci-fi", "hexagon", "buff", "block"],
+  "timings": [
+    {
+      "at_ms": 0,
+      "what": "`raise`: builds from the feet up"
+    },
+    {
+      "at_ms": 380,
+      "what": "Fully up"
+    },
+    {
+      "at_ms": 380,
+      "what": "`hit`: a ripple crosses the dome in about 0.7 s"
+    },
+    {
+      "at_ms": 1100,
+      "what": "`break`: white on the struck side, then the cells scatter for 0.75 s"
+    }
+  ],
+  "title": "Energy shield",
+  "usage": "import { createShield } from \"./effects/shield/shield.ts\";\n\nconst shield = createShield({ radius: 1.2 });\nshield.object.position.y = 0.95;\ncharacter.add(shield.object);\n\nshield.raise();\nif (shield.active) shield.hit(shotPosition);\nif (strength <= 0) shield.break();\n\n// every frame, with delta in seconds\nshield.update(delta);"
+}

@@ -1,20 +1,25 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeaders } from "@tanstack/react-start/server";
+import { Button } from "@repo/ui/components/button";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
-import { getServerContext } from "#/auth/server.ts";
 import { InviteAdmin } from "#/components/admin/invite-admin.tsx";
 import { UserAdmin } from "#/components/admin/user-admin.tsx";
+import { requireAdmin } from "#/lib/require-admin.ts";
 
-const requireAdmin = createServerFn({ method: "GET" }).handler(async () => {
-  const { auth } = getServerContext();
-  const headers = new Headers(getRequestHeaders());
-  const session = await auth.api.getSession({ headers });
-
-  if (session?.user.role !== "admin") {
-    redirect({ throw: true, to: "/home" });
-  }
-});
+const ReferencesLink = () => (
+  <section className="grid grid-cols-1 gap-x-8 gap-y-6 py-12 last:pb-0 md:grid-cols-3">
+    <header>
+      <h2 className="text-base font-semibold">Reference clips</h2>
+      <p className="text-muted-foreground mt-1 text-sm">
+        Recordings of games that agents study before they build.
+      </p>
+    </header>
+    <div className="md:col-span-2">
+      <Button variant="secondary" render={<Link to="/admin/references" />} nativeButton={false}>
+        Add and publish clips
+      </Button>
+    </div>
+  </section>
+);
 
 const AdminPage = () => (
   <div>
@@ -22,6 +27,7 @@ const AdminPage = () => (
     <div className="divide-y divide-white/10">
       <UserAdmin />
       <InviteAdmin />
+      <ReferencesLink />
     </div>
   </div>
 );

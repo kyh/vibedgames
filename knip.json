@@ -33,6 +33,10 @@
     "packages/recipes": {
       "ignoreBinaries": ["ruff"]
     },
+    "references": {
+      "entry": ["effects/**/*.ts", "lab/main.ts"],
+      "ignoreBinaries": ["ffmpeg"]
+    },
     "packages/db": {
       "entry": ["d1-execute.ts", "drizzle.config*.ts"],
       "ignoreBinaries": ["cf"]

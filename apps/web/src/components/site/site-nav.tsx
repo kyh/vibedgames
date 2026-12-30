@@ -33,6 +33,7 @@ const PAGE_TITLES = new Map([
   ["/install", "Install"],
   ["/install/cli", "Install"],
   ["/install/mcp", "Install"],
+  ["/references", "References"],
   ["/privacy", "Privacy"],
   ["/terms", "Terms"],
 ]);
@@ -45,7 +46,9 @@ const usePageTitle = () => {
     return featuredGames.find((game) => game.slug === slug)?.name ?? slug;
   }
 
-  return PAGE_TITLES.get(pathname.replace(/\/$/u, "")) ?? "Not found";
+  return pathname.startsWith("/references/")
+    ? "References"
+    : (PAGE_TITLES.get(pathname.replace(/\/$/u, "")) ?? "Not found");
 };
 
 /** The rail on the public pages, where the session is only known in the browser. */

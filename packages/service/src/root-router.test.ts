@@ -57,6 +57,7 @@ const contextAs: (
   billing: undefined,
   db,
   decision: undefined,
+  effects: [],
   issueTracker: undefined,
   mediaJobs: undefined,
   headers: new Headers(),
@@ -95,6 +96,7 @@ const refused: Record<Credential, Partial<Record<Caller, string>>> = {
     oauthUnscoped: "FORBIDDEN (API key)",
   },
   any: { anonymous: "UNAUTHORIZED", oauthUnscoped: "FORBIDDEN (scope)" },
+  anyAdmin: { anonymous: "UNAUTHORIZED", member: "FORBIDDEN", oauthUnscoped: "FORBIDDEN (scope)" },
   none: {},
   session: {
     anonymous: "UNAUTHORIZED",
@@ -160,7 +162,7 @@ describe("procedure authorization", () => {
 
   test("declares a scope on every procedure an access token can reach", () => {
     for (const { name, credential, scope } of entries) {
-      if (credential === "any") {
+      if (credential === "any" || credential === "anyAdmin") {
         assert.ok(
           scope !== undefined && scope !== "",
           `${name} declares no scope; add requiresScope(...)`,

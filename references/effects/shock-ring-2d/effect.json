@@ -1,0 +1,54 @@
+{
+  "controls": [
+    {
+      "default": "0x2fb8ff",
+      "name": "color",
+      "what": "The main colour."
+    },
+    {
+      "default": "45",
+      "name": "depth",
+      "what": "The Phaser depth it draws at."
+    },
+    {
+      "default": "1",
+      "name": "flatten",
+      "what": "1 faces the camera, 0.35 lies on the ground of a side view or a tilted map."
+    }
+  ],
+  "cost": {
+    "draw_calls": 2,
+    "particles": 12
+  },
+  "credit": null,
+  "duration_ms": 440,
+  "engine": "phaser",
+  "id": "shock-ring-2d",
+  "notes": [
+    "Pass `flatten: 0.35` to lay it on the ground of a side view.",
+    "It pairs with `explosion-2d` and with a hero's slam.",
+    "Add `effect.objects` to `hudCamera.ignore(...)` when the game has a second camera."
+  ],
+  "summary": "A ring that opens fast, thins, and stops at an exact radius. Upright for blasts, flattened onto the ground for slams and top-down games.",
+  "tags": ["impact", "ring", "area", "shockwave", "pulse", "slam"],
+  "timings": [
+    {
+      "at_ms": 0,
+      "what": "Small, thick and white"
+    },
+    {
+      "at_ms": 130,
+      "what": "Past two thirds of the radius"
+    },
+    {
+      "at_ms": 420,
+      "what": "Stops at the radius, a hairline"
+    },
+    {
+      "at_ms": 440,
+      "what": "Gone"
+    }
+  ],
+  "title": "Shock ring 2D",
+  "usage": "import { createShockRing2d } from \"./effects/shock-ring-2d/shock-ring-2d.ts\";\n\n// in create()\nconst effect = createShockRing2d(this);\n\n// radius in pixels is where the harm stops\neffect.play(x, y, 120);\n\n// in update(time, delta)\neffect.update(delta / 1000);"
+}

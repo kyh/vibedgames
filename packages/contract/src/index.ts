@@ -13,6 +13,7 @@ import { creditsContract } from "./credits/credits-contract.ts";
 import { gamesContract } from "./games/games-contract.ts";
 import { generateContract } from "./generate/generate-contract.ts";
 import { playtestContract } from "./playtest/playtest-contract.ts";
+import { referencesContract } from "./references/references-contract.ts";
 import { reportContract } from "./report/report-contract.ts";
 import { waitlistContract } from "./waitlist/waitlist-contract.ts";
 
@@ -27,6 +28,7 @@ export const contract = {
   games: gamesContract,
   generate: generateContract,
   playtest: playtestContract,
+  references: referencesContract,
   report: reportContract,
   waitlist: waitlistContract,
 };

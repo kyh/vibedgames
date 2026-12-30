@@ -222,3 +222,68 @@ export const generation = sqliteTable(
   },
   (table) => [index("generation_user_idx").on(table.userId)],
 );
+
+/** A frame sheet's layout, as the `reference-clip` recipe reports it. */
+export interface ReferenceSheet {
+  columns: number;
+  frames: number;
+  rows: number;
+  start_ms: number;
+  step_ms: number;
+}
+
+/** What a finished cut of a clip measured. */
+export interface ReferenceCut {
+  duration_ms: number;
+  fps: number;
+  height: number;
+  moment: ReferenceSheet;
+  overview: ReferenceSheet;
+  width: number;
+}
+
+/** One thing that happens in a clip, and when. */
+export interface ReferenceTiming {
+  at_ms: number;
+  what: string;
+}
+
+/**
+ * A recorded gameplay clip in the references library; effects are code in
+ * `references/effects`. Its media is in R2 under `references/{id}/{cutId}/`:
+ * the last finished cut's, so a clip being cut again keeps showing the old one.
+ */
+export const referenceClip = sqliteTable(
+  "reference_clip",
+  {
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .notNull(),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    /** What the finished cut measured, as the `reference-clip` recipe reports it; null before the first. */
+    cut: text("cut", { mode: "json" }).$type<ReferenceCut>(),
+    /** The finished cut's folder in R2. */
+    cutId: text("cut_id"),
+    effects: text("effects", { mode: "json" }).$type<string[]>().default([]).notNull(),
+    error: text("error"),
+    game: text("game").default("").notNull(),
+    id: text("id").primaryKey().notNull(),
+    /** The media job cutting its frames; null while it waits for a slot. */
+    jobId: text("job_id"),
+    momentSeconds: real("moment_seconds"),
+    /** Set while every agent and the site can see it. */
+    publishedAt: integer("published_at", { mode: "timestamp_ms" }),
+    sourceUrl: text("source_url").notNull(),
+    state: text("state", { enum: ["processing", "ready", "failed"] }).notNull(),
+    summary: text("summary").default("").notNull(),
+    tags: text("tags", { mode: "json" }).$type<string[]>().default([]).notNull(),
+    take: text("take", { mode: "json" }).$type<string[]>().default([]).notNull(),
+    timings: text("timings", { mode: "json" }).$type<ReferenceTiming[]>().default([]).notNull(),
+    title: text("title").default("").notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [index("reference_clip_published_idx").on(table.publishedAt)],
+);

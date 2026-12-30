@@ -294,6 +294,30 @@ export const FLOWS = {
     signsInItself: false,
     summary: "Change your display name from settings",
   },
+  references: {
+    files: [
+      "apps/web/src/routes/_site/references.index.tsx",
+      "apps/web/src/routes/_site/references.$id.tsx",
+      "apps/web/src/lib/effect-list.ts",
+      "references/effects/meteor/effect.json",
+    ],
+    route: "/references",
+    run: async ({ page }) => {
+      await page.getByRole("link", { name: "Meteor strike" }).click();
+      await page.waitForURL("**/references/meteor");
+      await page.waitForFunction(
+        () => (document.querySelector("video")?.readyState ?? 0) >= HTMLMediaElement.HAVE_METADATA,
+        undefined,
+        { timeout: SEEN_WITHIN_MS },
+      );
+      await page.getByRole("button", { name: "Impact: flash, crust breaks" }).click();
+      await page.waitForFunction(() => document.querySelector("video")?.currentTime === 1);
+
+      return [await see(page, "Copy prompt"), await see(page, "Good to know")];
+    },
+    signsInItself: true,
+    summary: "Open an effect in the references library and jump its video to the impact",
+  },
 } satisfies Record<string, Flow>;
 
 export type FlowName = keyof typeof FLOWS;

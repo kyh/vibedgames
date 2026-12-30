@@ -1,0 +1,74 @@
+{
+  "controls": [
+    {
+      "default": "#ff7a26",
+      "name": "color",
+      "what": "The light inside the cracks."
+    },
+    {
+      "default": "1",
+      "name": "flash",
+      "what": "0 to 1: how strong the flash is. Pass 0 for players who ask for reduced motion or flashes."
+    },
+    {
+      "default": "false",
+      "name": "keep",
+      "what": "Leaves the dark cracks in the ground until `stop` or the next `play`, for one draw call. Make one effect for each scar that has to stay."
+    },
+    {
+      "default": "2.2",
+      "name": "radius",
+      "what": "How far the cracks run, in metres."
+    },
+    {
+      "default": "#6d6459",
+      "name": "rock",
+      "what": "The rock thrown up: match it to the ground."
+    }
+  ],
+  "cost": {
+    "draw_calls": 5,
+    "particles": 46
+  },
+  "credit": null,
+  "duration_ms": 3000,
+  "engine": "three",
+  "id": "ground-crack",
+  "notes": [
+    "Set `rock` to the ground's colour.",
+    "Play it with `shockwave` for a boss slam.",
+    "It lies flat: keep it off stairs and edges, and pass `normal` on slopes.",
+    "It ignores `scene.fog`, so fade it yourself if it can play far away in thick fog.",
+    "Call `warm(effect.object, { renderer, scene, camera, target })` from `../warm.ts` during loading, or the first play stutters while its shaders compile. Pass `target` when the game has post-processing."
+  ],
+  "summary": "Forked cracks tear out from a point and glow, rocks jump and land, then the light cools to dark and the marks fade, or stay as a scar with `keep`. For hammer blows, stomps and landings.",
+  "tags": ["ground", "slam", "impact", "rock", "lava", "crack", "decal"],
+  "timings": [
+    {
+      "at_ms": 0,
+      "what": "Flash; cracks start"
+    },
+    {
+      "at_ms": 140,
+      "what": "Flash gone; cracks nearly at full length"
+    },
+    {
+      "at_ms": 400,
+      "what": "Rocks at their highest"
+    },
+    {
+      "at_ms": 1100,
+      "what": "Light cooling from orange to red"
+    },
+    {
+      "at_ms": 2200,
+      "what": "Dark cracks only"
+    },
+    {
+      "at_ms": 3000,
+      "what": "Gone"
+    }
+  ],
+  "title": "Ground crack",
+  "usage": "import { createGroundCrack } from \"./effects/ground-crack/ground-crack.ts\";\n\nconst effect = createGroundCrack();\nscene.add(effect.object);\n\neffect.play({ at: hammerPoint });\n\n// every frame, with delta in seconds\neffect.update(delta);"
+}

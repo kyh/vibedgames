@@ -14,6 +14,7 @@ import { renderModel } from "./browser/recipe.ts";
 import { exec } from "./exec.ts";
 import { audioMaster } from "./ffmpeg/audio-master.ts";
 import { framesToVideo } from "./ffmpeg/frames-to-video.ts";
+import { referenceClip } from "./ffmpeg/reference-clip.ts";
 import { textureCompress } from "./ffmpeg/texture-compress.ts";
 import { trailerRender } from "./ffmpeg/trailer-render.ts";
 import { videoProbe } from "./ffmpeg/video-probe.ts";
@@ -51,6 +52,7 @@ const HANDLERS: Record<RecipeName, Handler> = {
   "fbx-to-glb": async (ctx) => await runBlender(ctx, "fbx-to-glb"),
   "frames-to-video": framesToVideo,
   "playtest-run": playtestRun,
+  "reference-clip": referenceClip,
   render: async (ctx) => await runBlender(ctx, "render"),
   "render-model": renderModel,
   "add-animations": async (ctx) => await runBlender(ctx, "add-animations"),

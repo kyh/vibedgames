@@ -29,6 +29,9 @@ vg deploy [dir]       # deploy a game directory (reads vibedgames.json or --slug
 vg games list         # your games and their live deployments
 vg games delete <slug> --yes   # delete one of your games, permanently
 vg games browse [query] [--category action|arcade|driving|rpg|shooter] [--tag 3d|camera|multiplayer]  # the games on Vibedgames (no login)
+vg references search [query] [--type effect|clip] [--engine three|phaser] [--tag impact]  # effects to copy into a game and clips of games to study (no login)
+vg references get <id> [--out <dir>]  # copy an effect's source to src/effects and its frames to art/references
+vg references add <video...>  # add recordings to the library as drafts (admins)
 vg fork <slug> [target]  # fork a project's shipped source under a new slug
 vg skills [name] [--file <path>]  # list skills or read a skill or reference online
 vg credits            # credit balance + recent usage
@@ -74,6 +77,8 @@ vg distribute <target>  # package for a portal, iOS or Android
 | `vg games list`                                         | `games_list`                             | `games.list`                                                 |
 | `vg games delete`                                       | `games_delete`                           | `games.delete`                                               |
 | `vg games browse`                                       | `games_browse`                           | `games.browse`                                               |
+| `vg references search\|get`                             | `references_<same>`                      | `references.search`, `references.get`                        |
+| `vg references add`                                     | (none: a local file, admins only)        | `references.add`, `references.process`                       |
 | `vg fork`                                               | `fork`                                   | `games.source`                                               |
 | `vg generate run`, `vg generate models\|schema\|docs`   | (none, see below)                        | `generate.<same>`                                            |
 | `vg generate <pricing\|upload>`                         | `generate_<same>`                        | `generate.<same>`                                            |

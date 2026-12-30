@@ -1,0 +1,71 @@
+{
+  "controls": [
+    {
+      "default": "#1f9dff",
+      "name": "color",
+      "what": "The main colour."
+    },
+    {
+      "default": "#a3988a",
+      "name": "dust",
+      "what": "Match it to the ground."
+    },
+    {
+      "default": "1",
+      "name": "flash",
+      "what": "0 to 1: how strong the flash is. Pass 0 for players who ask for reduced motion or flashes."
+    },
+    {
+      "default": "0.55",
+      "name": "height",
+      "what": "How high the curtain of light stands, in metres."
+    },
+    {
+      "default": "3",
+      "name": "radius",
+      "what": "Where the ring stops, in metres: draw it at the distance that really hurts."
+    }
+  ],
+  "cost": {
+    "draw_calls": 4,
+    "particles": 40
+  },
+  "credit": null,
+  "duration_ms": 950,
+  "engine": "three",
+  "id": "shockwave",
+  "notes": [
+    "Set `radius` to the attack's real reach, so players can learn it.",
+    "On a slope pass `normal`, the ground's up direction there.",
+    "Shake the camera on the first frame, not when the ring arrives.",
+    "For several at once use `createPool(() => createShockwave(), 6)` from `../layers.ts`: it has the same `play` and `update`.",
+    "It ignores `scene.fog`, so fade it yourself if it can play far away in thick fog.",
+    "Call `warm(effect.object, { renderer, scene, camera, target })` from `../warm.ts` during loading, or the first play stutters while its shaders compile. Pass `target` when the game has post-processing."
+  ],
+  "summary": "A ring of light that races along the ground to an exact radius with a low curtain above it, and rolls dust behind it. For slams, heavy landings and area attacks.",
+  "tags": ["impact", "slam", "ground", "area", "ring", "dust", "landing"],
+  "timings": [
+    {
+      "at_ms": 0,
+      "what": "White flash at the centre"
+    },
+    {
+      "at_ms": 200,
+      "what": "Ring is past two thirds of the radius"
+    },
+    {
+      "at_ms": 400,
+      "what": "Ring stops at the radius and thins out"
+    },
+    {
+      "at_ms": 560,
+      "what": "Light gone; dust still spreading"
+    },
+    {
+      "at_ms": 950,
+      "what": "Dust gone"
+    }
+  ],
+  "title": "Shockwave",
+  "usage": "import { createShockwave } from \"./effects/shockwave/shockwave.ts\";\n\nconst effect = createShockwave();\nscene.add(effect.object);\n\n// radius is where the harm stops\neffect.play({ at: landingPoint });\n\n// every frame, with delta in seconds\neffect.update(delta);"
+}

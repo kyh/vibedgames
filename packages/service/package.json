@@ -14,6 +14,8 @@
     "./generate/limits": "./src/generate/limits.ts",
     "./games/source-archive": "./src/games/source-archive.ts",
     "./orpc": "./src/orpc.ts",
+    "./references/clip-media": "./src/references/clip-media.ts",
+    "./references/effect-source": "./src/references/effect-source.ts",
     "./playtest/decide-handler": "./src/playtest/decide-handler.ts",
     "./d1.test-utils": "./src/d1.test-utils.ts"
   },

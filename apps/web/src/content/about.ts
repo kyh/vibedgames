@@ -24,6 +24,7 @@ export const aboutDoc: Doc = {
             "**Multiplayer** — `@vibedgames/multiplayer` gives a game shared, host-authoritative state over WebSockets, backed by Cloudflare Durable Objects. Adding it is a hook and a room name.",
             "**Asset generation** — `vg generate` reaches a catalog of more than a thousand image, video, audio and 3D model endpoints, so sprites, tilesets, music and sound effects come out of the same terminal the game is built in.",
             "**Skills** — the game-design, engine, art-pipeline and shipping playbooks an agent loads to do the work well, installed with `npx vibedgames init --skills` and published at [/.well-known/agent-skills/index.json](/.well-known/agent-skills/index.json).",
+            "**References** — finished effects an agent copies into a game, and clips of games it studies for timing and weight, at [/references](/references) and through `vg references`.",
             "**Touch controls** — `@vibedgames/gamepad` adds an on-screen joystick and buttons so a desktop-built game is playable on a phone.",
             "**Animation checks** — `@vibedgames/animation-lab` adds a viewer page to a game, where `vg animation` catches sliding feet, snapping joints and broken loops.",
           ],

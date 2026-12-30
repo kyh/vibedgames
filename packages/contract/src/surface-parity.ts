@@ -16,6 +16,7 @@ import {
   jobStatusInput,
 } from "./asset/workflow.ts";
 import { contract } from "./index.ts";
+import { referencesAddInput } from "./references/references-schema.ts";
 import { skillsInput } from "./skills/skills-schema.ts";
 
 const proceduresIn: (
@@ -230,6 +231,17 @@ export const CAPABILITIES: Capabilities = {
     },
     procedures: [contract.playtest.run],
   },
+  "references add": {
+    input: referencesAddInput,
+    noFlag: { names: ["video_url"], why: "the command uploads the recordings it is given" },
+    noTool: "adds to the site's own library, which only its admins may do",
+    ownFlags: { names: ["files"], why: "the recordings on this machine, one clip each" },
+    procedures: [contract.references.add, contract.references.process],
+  },
+  "references get": {
+    procedures: [contract.references.get],
+  },
+  "references search": { procedures: [contract.references.search] },
   "report issue": { procedures: [contract.report.issue] },
   skills: { input: skillsInput, procedures: [] },
   whoami: { procedures: [contract.auth.me] },
@@ -270,6 +282,10 @@ export const PROCEDURES_WITHOUT_COMMAND: readonly {
       contract.auth.updateInvite,
       contract.connectedApps.list,
       contract.connectedApps.revoke,
+      contract.references.delete,
+      contract.references.list,
+      contract.references.recut,
+      contract.references.update,
     ],
     why: BROWSER_SESSION,
   },

@@ -105,6 +105,7 @@ const contextFor = (userId: string | null) => async (headers: Headers) =>
     billing: undefined,
     db,
     decision: undefined,
+    effects: [],
     issueTracker: undefined,
     mediaJobs: undefined,
     headers,
@@ -170,7 +171,12 @@ const rpc = async (
     method: "POST",
   });
 
-  const response = await handleMcpRequest(request, contextFor(userId), [], { gallery: "" });
+  const response = await handleMcpRequest(request, contextFor(userId), {
+    apps: { gallery: "" },
+    effectSheet: async () => await Promise.resolve(null),
+    skills: [],
+  });
+
   const text = await response.text();
 
   if (response.status === 401) {

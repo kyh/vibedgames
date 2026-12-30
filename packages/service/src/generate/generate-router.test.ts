@@ -67,6 +67,7 @@ const contextAs: (role: string) => ORPCContext = (role) => ({
   billing: undefined,
   db,
   decision: undefined,
+  effects: [],
   issueTracker: undefined,
   mediaJobs: undefined,
   headers: new Headers(),
