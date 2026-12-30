@@ -112,6 +112,8 @@ export const SectionHeading = ({ heading }: { heading: string }) => (
   </h2>
 );
 
+const lineUpComments = (code: string) => code.replaceAll(/ {2,}#/gu, "\t#");
+
 export const Blocks = ({ blocks, tabIndex }: Focus & { blocks: Block[] }) => (
   <>
     {blocks.map((block, key) => {
@@ -142,9 +144,9 @@ export const Blocks = ({ blocks, tabIndex }: Focus & { blocks: Block[] }) => (
       return (
         <pre
           key={key}
-          className="bg-card shadow-surface overflow-x-auto rounded-2xl p-4 font-mono text-xs leading-relaxed"
+          className="bg-card shadow-surface overflow-x-auto rounded-2xl p-4 font-mono text-xs leading-relaxed [tab-size:11.5rem]"
         >
-          <code>{block.code}</code>
+          <code>{lineUpComments(block.code)}</code>
         </pre>
       );
     })}
