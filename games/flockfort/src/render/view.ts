@@ -927,9 +927,11 @@ export class View {
       const pulled = Math.min(1, held / 0.28);
       const bitten = pulled * pulled * (3 - 2 * pulled);
       const chest = holder.root.position.z;
-      const front = mouth.z > chest - 0.2 ? Math.max(mouth.z + 0.35, chest + 1.5) : mouth.z;
+      const ahead = mouth.z > chest - 0.2 && from.from.y > chest;
+      const front = ahead ? Math.max(mouth.z + 0.35, chest + 1.5) : mouth.z;
       const x = from.from.x + (mouth.x - from.from.x) * bitten;
-      const y = from.from.y + (front - from.from.y) * bitten;
+      const drawn = from.from.y + (front - from.from.y) * bitten;
+      const y = ahead ? Math.max(drawn, mouth.z + 0.35) : drawn;
       from.x = top.x + (x - top.x) * out;
       from.y = top.z + (y - top.z) * out;
       from.high = top.y * high + Math.max(0, mouth.y - 0.5) * bitten * out;
@@ -1147,6 +1149,15 @@ export class View {
     return to;
   }
 
+  private seizedAt(cue: Cue) {
+    const drawn = this.actors.get(cue.id)?.root;
+    const step = drawn ? Math.hypot(drawn.position.x - cue.x, drawn.position.z - cue.y) : 9;
+
+    return drawn?.visible === true && step < 3
+      ? { x: drawn.position.x, y: drawn.position.z }
+      : { x: cue.x, y: cue.y };
+  }
+
   private bodyCue(cue: Cue, world: World, now: number, me: string) {
     const unit = world.units.get(cue.id);
     const there = this.mist.sees(cue.x, cue.y);
@@ -1155,13 +1166,14 @@ export class View {
       case "catch": {
         const by = this.last.get(cue.by) ?? cue;
         const to = unit?.puff === true ? unit : { x: MID, y: MID };
+        const from = this.seizedAt(cue);
+
         this.tossed.set(cue.id, {
           at: now,
           by: cue.by,
-          from: { x: cue.x, y: cue.y },
+          from,
           high: 0,
-          x: cue.x,
-          y: cue.y,
+          ...from,
         });
         this.actors
           .get(cue.by)
@@ -1249,7 +1261,7 @@ export class View {
       this.actors.get(cue.id)?.trip(now);
 
       if (mine) {
-        this.fx.word("Miss!", x, 3.2, y, now, "#cfe9ff", 1.1);
+        this.fx.word("Miss!", x, 4.2, y, now, "#cfe9ff", 1.1);
       }
     }
   }

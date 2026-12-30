@@ -7,6 +7,7 @@ import type { Piece, World } from "../sim/world.ts";
 import type { Mist } from "./mist.ts";
 import { FIELD, painted } from "./paint.ts";
 import { OTHERS, TOYS, boulder, bunting, link, stone } from "./toys.ts";
+import type { Wear } from "./toys.ts";
 import { hides } from "./hides.ts";
 import type { Body, Sees } from "./hides.ts";
 
@@ -17,12 +18,14 @@ const LINES = 160;
 const LINKS = 220;
 
 interface Look {
+  sankAt: number;
   bornAt: number;
   hitAt: number;
   hp: number;
   kind: PieceKind;
   duck: number;
-  wear: number;
+  wear: Wear;
+  hurtAt: number;
 }
 
 export type Stamps = Map<PieceKind, THREE.BufferGeometry>;
@@ -211,11 +214,20 @@ export class Forts {
     }
   }
 
-  private lookOf(p: Piece, wear: number, now: number) {
+  private lookOf(p: Piece, wear: Wear, now: number) {
     let look = this.looks.get(p.id);
 
     if (!look) {
-      look = { bornAt: now, hitAt: 0, hp: p.hp, kind: p.kind, duck: 0, wear };
+      look = {
+        bornAt: now,
+        hitAt: 0,
+        sankAt: -9,
+        hurtAt: -9,
+        hp: p.hp,
+        kind: p.kind,
+        duck: 0,
+        wear,
+      };
       this.looks.set(p.id, look);
     }
 
@@ -225,6 +237,7 @@ export class Forts {
 
     if (p.hp < look.hp - 1) {
       look.hitAt = now;
+      look.hurtAt = now;
     }
 
     look.hp = p.hp;
@@ -270,12 +283,25 @@ export class Forts {
     }
   }
 
-  private static dress(p: Piece, part: number, fooled: boolean) {
-    const guise = fooled && p.kind === "hollow" ? "bale" : p.kind;
-    const wear = wearOf(guise, part);
+  private static dress(p: Piece, guise: PieceKind, wear: Wear) {
     const other = wear === 0 && OTHERS.has(guise) && [0, 2, 5].includes((p.x * 3 + p.y * 5) % 7);
 
-    return { looks: `${guise}${wear}${other ? "b" : ""}`, wear };
+    return `${guise}${wear}${other ? "b" : ""}`;
+  }
+
+  private static crumbling(p: Piece, look: Look, want: Wear, now: number) {
+    const own = 0.03 + ((p.id * 0.37) % 1) * 0.24;
+    const waits = now - look.hurtAt < own || now - look.sankAt < 0.14;
+
+    if (want <= look.wear) {
+      return want;
+    }
+
+    if (waits) {
+      return look.wear;
+    }
+
+    return look.wear === 0 ? 1 : 2;
   }
 
   private yawOf(p: Piece) {
@@ -315,7 +341,10 @@ export class Forts {
       }
 
       const part = Math.min(1, p.hp / PIECES[p.kind].hp);
-      const { looks, wear } = Forts.dress(p, part, fooled);
+      const guise = fooled && p.kind === "hollow" ? "bale" : p.kind;
+      const look = this.lookOf(p, wearOf(guise, part), now);
+      const wear = Forts.crumbling(p, look, wearOf(guise, part), now);
+      const looks = Forts.dress(p, guise, wear);
       const mesh = this.meshes.get(looks);
       const n = counts.get(looks) ?? 0;
 
@@ -323,11 +352,10 @@ export class Forts {
         continue;
       }
 
-      const look = this.lookOf(p, wear, now);
-
       if (wear > look.wear) {
         this.cracked.push(p);
         look.hitAt = now;
+        look.sankAt = now;
       }
 
       look.wear = wear;
@@ -475,6 +503,7 @@ export class Forts {
     const pop = age < 0.4 ? 1 + Math.sin((age / 0.4) * Math.PI * 1.5) * 0.24 * (1 - age / 0.4) : 1;
 
     const rise = Math.min(1, Math.max(0.02, (age - 0.07) * 7));
+    const sink = 1 + 0.42 * Math.max(0, 1 - (now - look.sankAt) / 0.28);
     const jolt = Math.max(0, 1 - (now - look.hitAt) / 0.22);
     const { hp, size } = PIECES[p.kind];
     const part = Math.min(1, p.hp / hp);
@@ -491,7 +520,7 @@ export class Forts {
 
     const own = Math.sin(p.id * 5.3 + p.y);
     const wide = pop * (HEIGHTS.has(p.kind) ? 1 : 0.97 + own * 0.04);
-    this.size.set(wide, pop * rise * high * (0.95 + part * 0.05), wide);
+    this.size.set(wide, pop * rise * high * sink * (0.95 + part * 0.05), wide);
     this.m.compose(this.at, this.turn, this.size);
     mesh.setMatrixAt(n, this.m);
     const flash = (1 + jolt * 0.55) * (0.8 + part * 0.2) * (0.96 + own * 0.08);
