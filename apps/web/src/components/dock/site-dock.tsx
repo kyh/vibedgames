@@ -122,8 +122,7 @@ export const SiteDock = () => {
       <motion.div
         {...gameChromeMotion(hidden)}
         layoutRoot
-        layoutScroll
-        className="@container pointer-events-none fixed inset-0 z-10"
+        className="@container pointer-events-none relative z-10 col-start-1 row-start-3"
       >
         <div ref={surfaceRef} className="absolute inset-0">
           <motion.div

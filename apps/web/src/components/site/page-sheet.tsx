@@ -13,6 +13,7 @@ import {
 } from "@repo/ui/components/drawer";
 
 import type { SiteTab } from "#/components/site/site-tabs.ts";
+import { scrollPageToTop } from "#/lib/page-scroller.ts";
 import { usePathname } from "#/lib/use-game-param.ts";
 
 interface PageSheetProps {
@@ -48,6 +49,10 @@ export const PageSheet = ({ title, tabs }: PageSheetProps) => {
               {...link}
               onClick={() => {
                 setOpen(false);
+
+                if (pathname === link.to) {
+                  scrollPageToTop();
+                }
               }}
               className={cn(
                 "text-muted-foreground flex h-12 items-center gap-3 rounded-lg px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-white/30 active:bg-white/10",

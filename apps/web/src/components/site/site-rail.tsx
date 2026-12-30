@@ -11,6 +11,7 @@ import { gameChromeMotion } from "#/components/game/game-chrome.tsx";
 import { PageSheet } from "#/components/site/page-sheet.tsx";
 import type { SiteTab } from "#/components/site/site-tabs.ts";
 import { useSiteTabs } from "#/components/site/site-tabs.ts";
+import { scrollPageToTop } from "#/lib/page-scroller.ts";
 import { usePathname } from "#/lib/use-game-param.ts";
 
 const RailTab = ({ icon: Icon, label, ...link }: SiteTab) => {
@@ -23,6 +24,7 @@ const RailTab = ({ icon: Icon, label, ...link }: SiteTab) => {
           <Link
             {...link}
             aria-label={label}
+            onClick={active ? scrollPageToTop : undefined}
             className={cn(
               "text-muted-foreground hover:text-foreground relative flex size-9 items-center justify-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30",
               active && "text-foreground",
@@ -57,8 +59,7 @@ interface SiteRailProps {
 
 /**
  * The site's one navigation: a left rail with the logo on top, the three tabs
- * centred on their own glass and the account at the bottom. The page title
- * sits beside the logo and scrolls away with the content. Below `md`
+ * centred on their own glass and the account at the bottom. Below `md`
  * (the boundary `useIsMobile` shares) the rail lies down into a top bar, whose
  * title opens the tabs as a {@link PageSheet}.
  */
@@ -66,44 +67,35 @@ export const SiteRail = ({ title, account, hidden = false }: SiteRailProps) => {
   const tabs = useSiteTabs();
   const pathname = usePathname();
   const activeIndex = tabs.findIndex((tab) => tab.to === pathname);
-  const chromeMotion = gameChromeMotion(hidden, { x: -24 });
 
-  // WARNING: animate these, never the header: its transform would re-anchor the fixed rail.
   return (
-    <header className="absolute top-0 left-0 z-20">
-      <motion.p
-        {...chromeMotion}
-        className="text-muted-foreground absolute left-rail top-0 hidden h-rail items-center text-sm whitespace-nowrap md:flex"
+    <motion.header
+      {...gameChromeMotion(hidden, { x: -24 })}
+      className="max-md:nav-surface md:w-rail pointer-events-auto z-20 col-start-1 row-start-1 flex h-rail items-center px-2 md:row-span-full md:h-auto md:flex-col md:justify-between md:px-0 md:pt-2 md:pb-4"
+    >
+      <Link
+        to="/discover"
+        aria-label="Vibedgames"
+        onClick={pathname === "/discover" ? scrollPageToTop : undefined}
+        className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30"
       >
-        <span className="px-4">{title}</span>
-      </motion.p>
-      <motion.div
-        {...chromeMotion}
-        className="max-md:nav-surface md:w-rail fixed inset-x-0 top-0 flex h-rail items-center px-2 md:inset-y-0 md:right-auto md:h-auto md:flex-col md:justify-between md:px-0 md:pt-2 md:pb-4"
+        <Logo className="h-4.5 w-auto md:h-4" />
+      </Link>
+      <div className="flex min-w-0 flex-1 md:hidden">
+        <PageSheet title={title} tabs={tabs} />
+      </div>
+      <nav
+        aria-label="Main"
+        className="nav-surface relative hidden flex-col gap-1.5 rounded-full p-1 md:flex"
       >
-        <Link
-          to="/discover"
-          aria-label="Vibedgames"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30"
-        >
-          <Logo className="h-4.5 w-auto md:h-4" />
-        </Link>
-        <div className="flex min-w-0 flex-1 md:hidden">
-          <PageSheet title={title} tabs={tabs} />
-        </div>
-        <nav
-          aria-label="Main"
-          className="nav-surface relative hidden flex-col gap-1.5 rounded-full p-1 md:flex"
-        >
-          <TabHighlight index={activeIndex} />
-          {tabs.map((tab) => (
-            <RailTab key={tab.to} {...tab} />
-          ))}
-        </nav>
-        <div className="shrink-0">
-          <AccountMenu account={account} />
-        </div>
-      </motion.div>
-    </header>
+        <TabHighlight index={activeIndex} />
+        {tabs.map((tab) => (
+          <RailTab key={tab.to} {...tab} />
+        ))}
+      </nav>
+      <div className="shrink-0">
+        <AccountMenu account={account} />
+      </div>
+    </motion.header>
   );
 };

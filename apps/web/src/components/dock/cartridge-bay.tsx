@@ -6,6 +6,7 @@ import { useEffectEvent, useLayoutEffect, useRef } from "react";
 import { Cartridge, CARTRIDGE } from "#/components/cartridge/cartridge.tsx";
 import type { ClipOnLabel, Trip } from "#/components/dock/cartridge-trip.tsx";
 import type { FeaturedGame } from "#/components/game/data.ts";
+import { pageScroller } from "#/lib/page-scroller.ts";
 
 const SLOT_SCALE = 0.44;
 const SLOT_HEIGHT = CARTRIDGE.height * SLOT_SCALE;
@@ -47,7 +48,7 @@ const LabelStill = ({ clip: { frame, shown } }: { clip: ClipOnLabel }) => (
 
 const slotAt = (lip: HTMLElement) => {
   let x = lip.offsetWidth / 2;
-  let y = 0;
+  let y = -(pageScroller()?.scrollTop ?? 0);
 
   for (let box: Element | null = lip; box instanceof HTMLElement; box = box.offsetParent) {
     x += box.offsetLeft;
@@ -235,12 +236,13 @@ export const CartridgeBay = ({
 
       if (homeRef.current !== null) {
         const { scale, x, y } = fromSlot(slot, homeRef.current.getBoundingClientRect());
-        const scrolled = window.scrollY;
+        const page = pageScroller();
+        const scrolled = page?.scrollTop ?? 0;
 
-        window.addEventListener(
+        page?.addEventListener(
           "scroll",
           () => {
-            slot.style.transform = `translateY(${scrolled - window.scrollY}px)`;
+            slot.style.transform = `translateY(${scrolled - page.scrollTop}px)`;
           },
           { passive: true, signal },
         );

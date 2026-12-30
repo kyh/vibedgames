@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 
+import { pageScroller } from "#/lib/page-scroller.ts";
+
 const SETTLE_MS = 250;
 
 const plays = () =>
   window.matchMedia("(hover: none) and (prefers-reduced-motion: no-preference)").matches;
 
-const sightLine = () => {
-  const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+const sightLine = ({ clientHeight, scrollHeight, scrollTop }: HTMLElement) => {
+  const scrollable = scrollHeight - clientHeight;
 
-  return scrollable > 0 ? (window.scrollY / scrollable) * window.innerHeight : 0;
+  return scrollable > 0 ? (scrollTop / scrollable) * clientHeight : 0;
 };
 
 const nearestTo = (y: number, list: HTMLElement) => {
@@ -37,24 +39,27 @@ export const useRestingCartridge = (listRef: React.RefObject<HTMLElement | null>
   const [slug, setSlug] = useState<string>();
 
   useEffect(() => {
+    const page = pageScroller();
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const settle = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
         setSlug(
-          plays() && listRef.current !== null ? nearestTo(sightLine(), listRef.current) : undefined,
+          plays() && page !== null && listRef.current !== null
+            ? nearestTo(sightLine(page), listRef.current)
+            : undefined,
         );
       }, SETTLE_MS);
     };
 
     settle();
-    window.addEventListener("scroll", settle, { passive: true });
+    page?.addEventListener("scroll", settle, { passive: true });
     window.addEventListener("resize", settle);
 
     return () => {
       clearTimeout(timer);
-      window.removeEventListener("scroll", settle);
+      page?.removeEventListener("scroll", settle);
       window.removeEventListener("resize", settle);
     };
   }, [listRef]);

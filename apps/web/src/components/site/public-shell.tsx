@@ -4,7 +4,7 @@ import { authClient } from "#/auth/client.ts";
 import { DEFAULT_GAME, featuredGames } from "#/components/game/data.ts";
 import { useGameChromeHidden } from "#/components/game/game-chrome.tsx";
 import type { Account } from "#/components/site/account-menu.tsx";
-import { SiteRail } from "#/components/site/site-rail.tsx";
+import { SiteShell } from "#/components/site/site-shell.tsx";
 import { useGameParam, usePathname } from "#/lib/use-game-param.ts";
 
 const adminUser = z.looseObject({ role: z.literal("admin") });
@@ -48,7 +48,19 @@ const usePageTitle = () => {
   return PAGE_TITLES.get(pathname.replace(/\/$/u, "")) ?? "Not found";
 };
 
-/** The rail on the public pages, where the session is only known in the browser. */
-export const SiteNav = () => (
-  <SiteRail title={usePageTitle()} account={useAccount()} hidden={useGameChromeHidden()} />
+interface PublicShellProps {
+  overlay?: React.ReactNode;
+  children: React.ReactNode;
+}
+
+/** The shell of the public pages, where the session is only known in the browser. */
+export const PublicShell = ({ overlay, children }: PublicShellProps) => (
+  <SiteShell
+    title={usePageTitle()}
+    account={useAccount()}
+    hidden={useGameChromeHidden()}
+    overlay={overlay}
+  >
+    {children}
+  </SiteShell>
 );
