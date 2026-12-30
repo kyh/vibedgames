@@ -405,6 +405,7 @@ bpy.context.object.data.materials.append(glow)
       files: { high_url: at("resized.glb"), low_url: light.path },
       out: at("bake-resized"),
     });
+
     const [glb] = baked.outputs;
     assert.ok(glb);
     await expectOwnColours(glb.path);
