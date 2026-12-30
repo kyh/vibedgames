@@ -103,7 +103,7 @@ const ShelfCartridge = ({ game, eager, resting }: ShelfCartridgeProps) => {
   return (
     <Link
       ref={away ? homeRef : undefined}
-      aria-label={`${game.name}, ${CATEGORY_LABELS[game.category]}`}
+      aria-label={`${game.name}, ${CATEGORY_LABELS[game.categories[0]]}`}
       to="/"
       search={{ game: game.slug }}
       onClick={(event) => {
