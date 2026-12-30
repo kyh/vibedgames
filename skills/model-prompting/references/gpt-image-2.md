@@ -4,9 +4,9 @@ OpenAI's image models. Excel at detailed images with fine typography. Three mode
 
 Endpoints:
 
-- `openai/gpt-image-2.5/flare/text-to-image` and `/flare/edit`: the default (`vg generate image`), faster than GPT Image 2 at comparable or better quality
-- `openai/gpt-image-2.5/sunburst/text-to-image` and `/sunburst/edit`: finest detail and the tightest scoped edits, slower
-- `openai/gpt-image-2.6/flare/text-to-image`, `/flare/edit`, `/sunburst/text-to-image` and `/sunburst/edit`: the newest, not the default yet. Same quality levels, size limits and per-token rates as 2.5; OpenAI says it generates 50% faster. How it compared on sprites is in `model-catalog`
+- `openai/gpt-image-2.6/flare/text-to-image` and `/flare/edit`: the default (`vg generate image`)
+- `openai/gpt-image-2.6/sunburst/text-to-image` and `/sunburst/edit`: finest detail and the tightest scoped edits, slower
+- `openai/gpt-image-2.5/flare/text-to-image` and `/flare/edit` (and `/sunburst/…`): the previous version, at the same quality levels, size limits and per-token rates; slower. How the two compared on sprites is in `model-catalog`
 - `openai/gpt-image-2` and `openai/gpt-image-2/edit`: the previous generation
 
 Edit endpoints take one image to edit or up to 16 to composite.
@@ -51,7 +51,7 @@ The fifth slot is where most mediocre prompts fail silently. Describe the idea w
 
 ### Mode 1: Generate from scratch
 
-Endpoint: `openai/gpt-image-2.5/flare/text-to-image` (`vg generate image`)
+Endpoint: `openai/gpt-image-2.6/flare/text-to-image` (`vg generate image`)
 
 Use cases: key art, splash screens, item icons, HUD/UI plates, illustrations.
 
@@ -59,7 +59,7 @@ Apply the five-section template above.
 
 ### Mode 2: Edit one image
 
-Endpoint: `openai/gpt-image-2.5/flare/edit` (`vg generate image --image_urls …`)
+Endpoint: `openai/gpt-image-2.6/flare/edit` (`vg generate image --image_urls …`)
 
 Use cases: object replacement, outfit swaps, background removal, relighting, weather swaps.
 
@@ -134,7 +134,7 @@ Constraints: no text, no watermark, single subject in focus.
 
 ## Common parameters
 
-Run `vg generate schema openai/gpt-image-2.5/flare/text-to-image --json` for the authoritative list. Typical:
+Run `vg generate schema openai/gpt-image-2.6/flare/text-to-image --json` for the authoritative list. Typical:
 
 - `prompt`: the structured prompt above
 - `image_size`: `landscape_4_3` (the default), `square`, `portrait_3_4`, or custom width and height (multiples of 16, long edge up to 3840 px)
@@ -150,7 +150,7 @@ Run `vg generate schema openai/gpt-image-2.5/flare/text-to-image --json` for the
 
 ## GPT Image 2.6 additions
 
-Use `vg generate run openai/gpt-image-2.6/flare/text-to-image` or `vg generate run openai/gpt-image-2.6/flare/edit` for these fields. The `--options` flag on `vg generate image` keeps the default 2.5 endpoint.
+These are extra inputs: pass them through `--options` on `vg generate image` (`options` on `generate_image`), such as `--options '{"reasoning_effort":"low"}'`.
 
 - `reasoning_effort`: `low`, `medium` or `high` (the default). It sets how much the model plans before rendering, separately from `quality`. OpenAI: lower suits focused edits (swap a background, change a sign); higher helps dense text and complex layouts but adds latency and can introduce unwanted changes. It costs nothing extra.
 - `markup_image_url` (edit): a transparent PNG holding only annotations (a circle, an arrow) drawn over the first input image, the same size as it. Circle what should change and say the change in the prompt. It can't be combined with `mask_url`; other input images stay references.

@@ -533,7 +533,7 @@ interface Phase {
 const WALK_HALF: Phase[] = [
   {
     front: "NEAR",
-    pose: "contact: NEAR leg reaches forward, heel touching down; FAR leg trails behind on its toe; FAR arm forward, NEAR arm back",
+    pose: "contact: a long, wide stride; NEAR leg reaches forward, heel touching down; FAR leg trails behind on its toe; FAR arm forward, NEAR arm back",
   },
   {
     front: "NEAR",
@@ -688,7 +688,7 @@ const limbBlock = (
   if (paintLegs) {
     return `
 Leg paint (temporary guide colors, restored to the costume later):
-- The near leg, on the viewer's side, is flat solid RED #FF2A2A from hip to ankle. The far leg is flat solid BLUE #2A5BFF from hip to ankle. Footwear and everything else keep their own colors.
+- The near leg, on the viewer's side, is flat solid RED #FF2A2A from hip to ankle, the far leg flat solid BLUE #2A5BFF. Paint stops at the ankle: both shoes keep image 1's color, no red or blue.
 - The paint belongs to the leg, not to its position: the RED leg stays red in every cell, forward or back, and is always drawn in front of the BLUE leg where they cross.
 - Exactly one RED leg and one BLUE leg in every cell, and two arms that swing opposite to the legs. The NEAR arm is on the viewer's side, the FAR arm partly behind the body.${swap}${air}
 `;
@@ -1061,7 +1061,7 @@ Composition and background:
 - Separate character sprites on one uninterrupted flat background. Not a contact sheet, storyboard or framed panel layout.
 - Exact canvas ${board.width}x${board.height}; implied grid ${board.columns} columns x ${board.rows} rows; each implied cell ${cellWidth(board)}x${cellHeight(board)} pixels.
 - Exactly one full-body figure per used cell, centered, entirely inside its own cell, with clear empty margin on every side. Figures never touch, overlap, or crop against the canvas edge.${unusedCells(board, frameCount, chroma)}
-- Scale lock: the character must be the EXACT same size in every cell — same head size, same body proportions, same leg length, one fixed imaginary camera with no zoom.
+- Scale lock: the EXACT same character size in every cell, one fixed camera, no zoom. Standing height, counted in heads, matches image 1: full-length torso and legs, never squashed to fit.
 - Same ground line across every cell of a row: standing feet rest on it, so the character does not float, sink, or drift between frames.
 - Every non-character pixel is exact opaque flat ${phrase}, gutters and outer edges included: no gradient, texture, haze, checkerboard or faux transparency.
 - No cast, ground or contact shadow, no glow, particles, dust or speed lines, no matte-color spill on the character.
