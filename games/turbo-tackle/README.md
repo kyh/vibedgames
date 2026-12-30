@@ -29,7 +29,7 @@ The game follows the device’s reduced-motion preference. Enabling it removes c
 
 In solo play the arrows and right Shift also control blue. In local play a single controller drives red, leaving the keyboard to blue. With two pads, the first drives blue. Either player can pause or switch the shared view. On a phone in portrait, the red player sits opposite the blue player.
 
-Use Escape or Start to pause, M to toggle sound and F for fullscreen when available. Navigate menus with the arrow keys and Enter or with the D-pad and A. The VibedGames player can also pause an embedded match.
+Use Escape or Start to pause and F for fullscreen when available. The game starts silent; the speaker on the title and pause screens turns sound on. Navigate menus with the arrow keys and Enter or with the D-pad and A. The VibedGames player can also pause an embedded match.
 
 ## Trailer
 

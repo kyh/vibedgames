@@ -1,9 +1,11 @@
 import {
   isEmbedded,
   notifyGameStarted,
-  probeWebGL,
+  readStored,
+  requireWebGL,
   setPauseHandlers,
-  showWebGLVeil,
+  watchContextLoss,
+  writeStored,
 } from "@repo/embed";
 import {
   isPlaytestRequested,
@@ -14,6 +16,7 @@ import {
 import "@fontsource/baloo-2/600.css";
 import "@fontsource/baloo-2/700.css";
 import "@fontsource/baloo-2/800.css";
+import { joinRoom } from "@repo/embed/room";
 import * as THREE from "three";
 
 import {
@@ -27,7 +30,6 @@ import {
 import { Game } from "./game.ts";
 import type { GameDiagnostics } from "./game.ts";
 import { IS_TOUCH, Input } from "./input.ts";
-import { joinRoom } from "./net/session.ts";
 import { pauseOverlay, setSolo } from "./pause-overlay.ts";
 import { stampPieces } from "./render/forts.ts";
 import { COAT_NAMES } from "./render/palette.ts";
@@ -42,35 +44,17 @@ const NAME_KEY = "flockfort:name";
 const SEAT_KEY = "flockfort:seat";
 const AWAY_MS = 1500;
 
-const stored = (key: string) => {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
-const store = (key: string, value: string) => {
-  try {
-    window.localStorage.setItem(key, value);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 const FIRST = ["Woolly", "Clover", "Button", "Pom", "Fluff", "Barley", "Tansy", "Mop"];
 
 const savedName = () => {
-  const name = stored(NAME_KEY);
+  const name = readStored(NAME_KEY);
 
   if (name !== null && name !== "") {
     return name;
   }
 
   const given = FIRST[Math.floor(Math.random() * FIRST.length)] ?? "Woolly";
-  store(NAME_KEY, given);
+  writeStored(NAME_KEY, given);
 
   return given;
 };
@@ -81,12 +65,7 @@ if (!container) {
   throw new Error("missing #game container");
 }
 
-const webgl = probeWebGL();
-
-if (!webgl.ok) {
-  showWebGLVeil(webgl);
-  throw new Error(`WebGL unavailable: ${webgl.reason}`);
-}
+requireWebGL();
 
 document.body.classList.toggle("touch", IS_TOUCH);
 
@@ -101,12 +80,7 @@ const renderer = new THREE.WebGLRenderer({
 
 container.append(renderer.domElement);
 
-renderer.domElement.addEventListener("webglcontextlost", () => {
-  showWebGLVeil(
-    { blocked: false, ok: false, reason: "context lost" },
-    "The browser stopped the graphics (usually low memory).",
-  );
-});
+watchContextLoss(renderer.domElement);
 
 await Promise.all([
   document.fonts.load("700 40px 'Baloo 2'").catch(() => null),
@@ -122,7 +96,6 @@ const join = () =>
   joinRoom({
     fallbackMs: FALLBACK_MS,
     maxPlayers: SEATS,
-    offline: playtest,
     onEvent: (event, payload, from) => {
       game?.onRoomEvent(event, payload, from);
     },
@@ -154,7 +127,7 @@ const input = new Input(renderer.domElement);
 const stage = new Stage(renderer);
 const stamps = stampPieces();
 const name = savedName();
-const savedLook = Number(stored(LOOK_KEY) ?? Number.NaN);
+const savedLook = Number(readStored(LOOK_KEY) ?? Number.NaN);
 
 const look =
   Number.isInteger(savedLook) && savedLook >= 0 && savedLook < 8
@@ -174,12 +147,12 @@ const hud = new Hud(studio, stamps, name, {
   },
   onLook: (step) => {
     game?.cycleLook(step);
-    store(LOOK_KEY, String(game?.currentLook ?? 0));
+    writeStored(LOOK_KEY, String(game?.currentLook ?? 0));
     showLook();
   },
   onName: (text) => {
     game?.setName(text);
-    store(NAME_KEY, text.trim());
+    writeStored(NAME_KEY, text.trim());
   },
   onPick: (slot) => {
     input.pick(slot);
