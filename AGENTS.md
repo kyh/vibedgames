@@ -17,7 +17,7 @@ The bet: a coding agent with the abilities of a full game studio can take a one-
 | **References**  | A finished example beats a description: an effect to start from, or a gameplay clip that shows how a moment should look and feel. | **The gap.** No references library yet, only a few copy-in effects (`skills/threejs/modules/`, `skills/make-style/modules/`) |
 
 - **A term goes in the skill where the agent does that work**, with the action to take and the number to aim for. A skill that is only a glossary doesn't help.
-- **Effects and clips are both references**, two types of one thing. Use that name for all of it: in docs, skills, commands and tools. A skill's own `references/` folder is something else: its further reading.
+- **Effects and clips are both references**, two types of one thing. Use that name for all of it: in docs, skills, commands and tools. The files in a skill's own `references/` folder are **skill references**, its further reading: always say both words for those.
 - **When a game falls short, ask which of the three was missing**, and fix it there as well as in the game, so the next agent starts ahead.
 
 **The games library (`games/`, `/discover`) is the output of the platform and its consumer go-to-market**: it shows what an agent can build here, and it is how players find us. Hold every game in it to AAA quality; `skills/game-review` is the gate.
