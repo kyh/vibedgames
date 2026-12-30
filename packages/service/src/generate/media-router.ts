@@ -64,23 +64,39 @@ export const mediaRouter = (runModel: RunModel) => ({
   }),
 
   model3d: authed.model3d.handler(async ({ context, input }) => {
-    const [fromText, fromImage] = MEDIA_MODELS.model3d;
+    const [fromText, fromImage, fromViews] = MEDIA_MODELS.model3d;
+    const front = input.image_url;
 
-    if (input.image_url === undefined && input.prompt === undefined) {
+    const others = [input.left_url, input.back_url, input.right_url].filter(
+      (url) => url !== undefined,
+    );
+
+    if (front === undefined && others.length > 0) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: "Side and back views need the front view in image_url.",
+      });
+    }
+
+    if (front === undefined && input.prompt === undefined) {
       throw new ORPCError("BAD_REQUEST", { message: "Give a prompt or an image_url." });
     }
 
+    const views = front === undefined ? [] : [front, ...others];
+    const several = views.length > 1;
+    const fromPicture = several ? fromViews : fromImage;
+
     const fields = {
-      image_url: input.image_url,
+      image_url: several ? undefined : front,
+      image_urls: several ? views : undefined,
       pose_mode: input.pose_mode,
-      prompt: input.image_url === undefined ? input.prompt : undefined,
+      prompt: front === undefined ? input.prompt : undefined,
       target_polycount: input.target_polycount,
       topology: input.topology,
     };
 
     return await runModel(
       context,
-      input.image_url === undefined ? fromText : fromImage,
+      front === undefined ? fromText : fromPicture,
       bodyOf(input.options, fields),
       input.wait_seconds,
     );

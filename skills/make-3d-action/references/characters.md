@@ -15,6 +15,10 @@ Loading and skinning: `use-threejs` → `references/gltf-loading-guide.md`.
   every round compares the build against it.
 - **Prove the pipeline on two different bodies** (say a slight human and a
   bulky creature) before running it for the rest.
+- **Bend every new rig before using it.** The `use-blender` skill's
+  `modules/rig-check.md` poses it and names the bones where the mesh
+  stretches; `modules/clothes.md` frees a coat or skirt from the legs, and
+  `modules/creature-rig.md` rigs and walks animals.
 - **Inspect each stage before paying for the next**: reference → mesh →
   remesh → rig → skin check → clips → sockets → in-game.
 

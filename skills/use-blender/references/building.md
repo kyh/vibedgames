@@ -10,7 +10,7 @@ Write down, from the reference:
 
 - **Real size** of the whole thing and what it was judged from (a door, a wheel, a hand grip).
 - **5–10 proportions** to hold to: wheel diameter to length, roof height to wall height, handle to blade.
-- **Parts**, and for each: does it move, about which point, and what is it made of.
+- **Parts**, and for each: which part it attaches to, does it move, about which point, and what is it made of. Every part but one attaches to another; the list becomes the gap check below.
 - **The 3–5 features** that make it recognisable at the size it has on screen in the game.
 - **What the picture doesn't show.** Mark those sizes as guesses and tell the person.
 
@@ -27,24 +27,42 @@ Take dimensions from straight-on views only. Perspective concept art gives shape
 
 ## Pick the technique for each part
 
-| Part                                     | Build it with                                                                                         |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Car body, hull, fuselage, chest plate    | Cross-sections read off the side and top views at 6–12 stations, joined with `bmesh.ops.bridge_loops` |
-| Wheel, barrel, column, bottle, bolt      | A half profile spun with `bmesh.ops.spin`                                                             |
-| Beam, arch, moulding, blade              | A 2D outline extruded along its length                                                                |
-| Horn, tail, cable, pipe, railing, branch | A curve with `bevel_depth`, and a radius per point for the taper                                      |
-| Simple creature or limb                  | A chain of points with radii: Skin modifier, then Subdivision                                         |
-| Roof, cloth, cladding, panel             | A flat grid with Solidify, so its edge has thickness                                                  |
-| Window, wheel arch, vent                 | Boolean with a hidden cutter, then Bevel                                                              |
-| Tank tracks, stairs, rivets, fence       | Array, along a curve when it bends                                                                    |
-| Rock, rubble                             | A displaced sphere, voxel Remesh, then Decimate                                                       |
-| Both halves of anything symmetrical      | Mirror about an empty at the world origin, not about the part's own origin                            |
+| Part                                     | Build it with                                                                                                                             |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Car body, hull, fuselage, chest plate    | Cross-sections read off the side and top views at 6–12 stations, joined with `bmesh.ops.bridge_loops`                                     |
+| Wheel, barrel, column, bottle, bolt      | A half profile spun with `bmesh.ops.spin`                                                                                                 |
+| Beam, arch, moulding, blade              | A 2D outline extruded along its length                                                                                                    |
+| Horn, tail, cable, pipe, railing, branch | A curve with `bevel_depth`, and a radius per point for the taper                                                                          |
+| Simple creature or limb                  | A chain of points with radii: Skin modifier, then Subdivision                                                                             |
+| Roof, cloth, cladding, panel             | A flat grid with Solidify, so its edge has thickness                                                                                      |
+| Window, wheel arch, vent                 | Boolean with a hidden cutter, then Bevel                                                                                                  |
+| Tank tracks, stairs, rivets, fence       | Array, along a curve when it bends                                                                                                        |
+| Sign, fin, blade seen flat               | Its outline traced off the side view: read the subject's edge per row with numpy, as the silhouette script does, thin the points, extrude |
+| Rock, rubble                             | A displaced sphere, voxel Remesh, then Decimate                                                                                           |
+| Both halves of anything symmetrical      | Mirror about an empty at the world origin, not about the part's own origin                                                                |
 
 Bevel every hard edge the camera gets near: a perfectly sharp edge catches no light and reads as a placeholder. Wheels need 32–48 segments up close.
 
 **Buildings are kits.** Make floor, wall, window wall, door wall, corner and roof pieces on one grid, with one wall thickness, and each piece's origin at its grid corner on the floor. Assemble a 2 × 2 room from them and look at every seam before making more pieces.
 
 Check the big shapes with [`modules/silhouette.md`](../modules/silhouette.md) before adding any detail, and again before materials.
+
+## Buildings and street props come from code
+
+A generated building has melted windows and walls that meet no grid, and thin things (wires, railings, lamp posts, lettering) come back as lumps. Write these as one function per kind with its choices as arguments, and get a street from one script:
+
+```python
+import random
+
+def shop(at, width=6.0, storeys=2, seed=0):
+    pick = random.Random(seed)   # its own dice, so building 3 stays the same when building 2 changes
+    awning = pick.choice(["#a63d2f", "#2f5d62", "#c58b2a"])
+    # floor, walls, window openings, door, awning, roof edge, sign: each its own helper
+```
+
+- Vary what a passer-by notices: width, storeys, roof line, awning colour, what stands outside. Keep door height, storey height and wall thickness the same everywhere.
+- Put lettering and logos on a flat plane as a texture. No generator spells reliably in geometry.
+- Look at three neighbours together. If they read as copies, vary the roof line first.
 
 ## Origins, moving parts and attachment points
 
@@ -54,6 +72,36 @@ Check the big shapes with [`modules/silhouette.md`](../modules/silhouette.md) be
 - Attachment points are empties with plain names (`socket_hand_r`, `socket_muzzle`, `socket_seat`) parented to the bone or part they follow. The game finds them by name in the loaded GLB.
 - No negative scale anywhere: it flips faces. Apply scale and rotation on meshes before binding them to a rig.
 - Collision shapes stay simple and separate from the visible mesh. Name them (`collider_body`), and have the game hide them.
+
+## Check that nothing floats
+
+Fill in what holds each part and run this. Every line has to say touching:
+
+```python
+import bpy
+from mathutils.bvhtree import BVHTree
+
+ATTACHES = {"Spout": "Body", "Lid": "Body", "Knob": "Lid"}  # part: the part that holds it
+
+graph = bpy.context.evaluated_depsgraph_get()
+def shell(name):
+    o = bpy.data.objects[name].evaluated_get(graph)
+    mesh = o.to_mesh()
+    points = [o.matrix_world @ v.co for v in mesh.vertices]
+    faces = [tuple(p.vertices) for p in mesh.polygons]
+    o.to_mesh_clear()
+    return points, BVHTree.FromPolygons(points, faces)
+
+for part, holder in ATTACHES.items():
+    (a, tree_a), (b, tree_b) = shell(part), shell(holder)
+    gap = 0 if tree_a.overlap(tree_b) else min(
+        min(tree_b.find_nearest(p)[3] for p in a), min(tree_a.find_nearest(p)[3] for p in b))
+    print(f"{part} on {holder}: " + ("touching" if gap < 1e-4 else f"GAP {gap * 100:.1f} cm"))
+loose = [o.name for o in bpy.context.scene.objects if o.type == "MESH" and o.name not in {*ATTACHES, *ATTACHES.values()}]
+print("not in the list:", loose or "none")
+```
+
+Fix a gap by moving the part or changing the constant that placed it, never by filling it with another piece. A part buried whole inside its holder also reads as a gap: it can't be seen, so bring it to the surface or delete it. A wheel that clears its axle on purpose belongs to the axle, not the body.
 
 ## Try it at its limits
 
