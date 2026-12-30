@@ -18,7 +18,7 @@ const COST =
 
 export const installCli: Landing = {
   description:
-    "Install the Vibedgames skills and the `vg` CLI into a project, so a coding agent can scaffold, art-direct, add multiplayer to and deploy a browser game.",
+    "Install the Vibedgames skills and the `vg` CLI into a project, so a coding agent can scaffold, art-direct, add multiplayer to and deploy a game.",
   faq: {
     docHeading: "Questions",
     heading: "Questions,\nanswered.",

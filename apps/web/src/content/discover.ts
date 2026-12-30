@@ -3,7 +3,7 @@ import { featuredGames, gameUrl } from "#/components/game/data.ts";
 import { siteConfig } from "#/lib/site-config.ts";
 
 export const discoverDoc: Doc = {
-  description: `Browser games built and shipped on ${siteConfig.name}, each playable in one click at its own subdomain.`,
+  description: `Games built and shipped on ${siteConfig.name}, each playable in one click at its own subdomain.`,
   lead: [
     {
       kind: "p",

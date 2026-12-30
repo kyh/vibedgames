@@ -60,7 +60,7 @@ anything already answered; drill deeper wherever an answer is vague.
 4. **The 30-second loop.** Walk through exactly what the player does in a
    typical 30 seconds. If the answer has no tension or decision in it, that's
    a finding — challenge it: "where's the fun in this 30 seconds?"
-5. **Input.** Keyboard-first? Mouse? Touch? Browser games live or die on
+5. **Input.** Keyboard-first? Mouse? Touch? Games live or die on
    instant, obvious controls.
 6. **Win, lose, and session.** What ends a run? How long is one session?
    What pulls the player into "one more run"?
@@ -88,7 +88,7 @@ anything already answered; drill deeper wherever an answer is vague.
 
 13. **The riskiest assumption.** Which single belief, if false, kills this
     game? Usually "the core verb is fun with zero goals attached." Agree on
-    the cheapest test that answers it — for a browser game, a grayblock
+    the cheapest test that answers it — usually a grayblock
     scene: core verb only, no art, no menus, no progression. Define the
     fun-confirmed signal behaviorally, in advance (unprompted "one more
     run", the player narrating what happened, "wait, what if I…") and a

@@ -111,7 +111,7 @@ figuring out what numbers to use. What the player can't perceive doesn't exist
   Cookie Clicker `∛(lifetime/10¹²)`, AdVenture Capitalist
   `150·√(lifetime/10¹⁵)`, Egg Inc `(run/10⁶)^0.14`. Lifetime-based pushes
   longer runs each cycle; run-based encourages frequent resets — for
-  minutes-long browser games, run-based usually fits. First prestige should
+  minutes-long games, run-based usually fits. First prestige should
   arrive in the first session or two; place milestone bumps just past the
   natural wall so reset always has a visible goal.
 

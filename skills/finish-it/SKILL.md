@@ -32,7 +32,7 @@ states, audio plumbing, deploy are the game too.
 - Keep a `NEXT_GAME.md`. Every mid-build idea ("what if it had shops /
   multiplayer / procgen") goes there, not in the build. Save it for the next
   one — finish this one first (Yu).
-- **Default cut order** for browser games: extra levels → extra enemy/item
+- **Default cut order**: extra levels → extra enemy/item
   types → meta-progression → settings menus → narrative → leaderboards.
 - **Never cut**: restart flow, lose/win states, audio toggle.
 - When behind: cut features. One mechanic deep beats three shallow.
