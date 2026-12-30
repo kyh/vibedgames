@@ -99,6 +99,19 @@ const durationFor = (fx: Cue) => {
   return durations[fx.t];
 };
 
+const LIE_ON_GROUND = `#include <fog_vertex>
+float sunk = -rotatedPosition.y * viewMatrix[1].y - clearance;
+vec4 laid = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + max(0.0, sunk / viewMatrix[1].z), 1.0);
+gl_Position.z = laid.z / laid.w * gl_Position.w;`;
+
+const lieOnGround = (material: SpriteMaterial, clearance: number) => {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.clearance = { value: clearance };
+
+    shader.vertexShader = `uniform float clearance;\n${shader.vertexShader.replace("#include <fog_vertex>", LIE_ON_GROUND)}`;
+  };
+};
+
 export const createEffects = (
   scene: Scene,
   imageFor?: (sheet: string) => HTMLImageElement | undefined,
@@ -145,22 +158,24 @@ export const createEffects = (
     const map = source.clone();
     map.repeat.x = 1 / sheet.frames;
 
-    const sprite = new Sprite(
-      new SpriteMaterial({
-        map,
-        transparent: true,
-        depthWrite: false,
-        toneMapped: false,
-        rotation: -angle,
-        blending: spec.additive === true ? AdditiveBlending : NormalBlending,
-      }),
-    );
+    const material = new SpriteMaterial({
+      map,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+      rotation: -angle,
+      blending: spec.additive === true ? AdditiveBlending : NormalBlending,
+    });
 
+    const height = 43 - (spec.offsetY ?? 0) * spec.scale;
+    lieOnGround(material, height - 6);
+
+    const sprite = new Sprite(material);
     sprite.renderOrder = 11;
     const size = sheet.frame * spec.scale;
     sprite.scale.set(size, size, 1);
     sprite.center.x = 0.5 - (spec.offsetX ?? 0) / sheet.frame;
-    sprite.position.set(x, groundHeight(x, y) + 43 - (spec.offsetY ?? 0) * spec.scale, y + 12);
+    sprite.position.set(x, groundHeight(x, y) + height, y + 12);
     scene.add(sprite);
     clips.push({ sprite, start, frames: sheet.frames, fps: sheet.fps });
   };

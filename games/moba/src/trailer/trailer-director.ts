@@ -1092,7 +1092,7 @@ const buildConfig = (stage: TrailerStage) => {
       };
     }),
 
-    scene(stage, "victory", 2500, (s) => {
+    scene(stage, "victory", 3300, (s) => {
       const w = s.installWorld(36);
       retireStructure(w, "d-bot-t2");
       retireStructure(w, "d-base-1");
@@ -1143,7 +1143,7 @@ const buildConfig = (stage: TrailerStage) => {
       s.worldView.playerHeroId = iron.id;
       s.pump(0.6);
       s.cut(3330, 1700, s.zb(1.7));
-      s.glide(3410, 1648, s.zb(1.9), 2500, easeInOut);
+      s.glide(3490, 1570, s.zb(1.9), 1900, easeInOut);
 
       return {
         cues: [
@@ -1162,13 +1162,13 @@ const buildConfig = (stage: TrailerStage) => {
             },
           },
           {
-            at: 1900,
+            at: 1000,
             fn: () => {
               finish(w, dusk, w.units.get("d-ancient"));
             },
           },
           {
-            at: 1960,
+            at: 1060,
             fn: () => {
               sfx.victory(true);
             },
