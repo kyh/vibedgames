@@ -104,7 +104,7 @@ const GameDetail = ({ app, canMessage, game, onBack }: DetailProps) => (
               void app.sendMessage({
                 content: [
                   {
-                    text: `Help me build a browser game like ${game.name} (${game.playUrl}) with Vibedgames.`,
+                    text: `Help me build a game like ${game.name} (${game.playUrl}) with Vibedgames.`,
                     type: "text",
                   },
                 ],

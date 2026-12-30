@@ -1,8 +1,8 @@
 # Install Vibedgames
 
 You are an AI coding agent. The user wants to install **Vibedgames** — a
-platform for deploying browser games to `{slug}.vibedgames.com` with
-built-in multiplayer. Execute the step below.
+game studio for coding agents: skills, asset generation, multiplayer, and
+deploys to `{slug}.vibedgames.com`. Execute the step below.
 
 ## Install skills and the CLI
 

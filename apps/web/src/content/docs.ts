@@ -131,7 +131,7 @@ export const docsDoc: Doc = {
       blocks: [
         {
           kind: "table",
-          caption: "Tools for building a browser game",
+          caption: "Tools for building a game",
           head: ["Task", "Tools"],
           rows: [
             ["Find games and read skills", "`games_browse`, `skills`"],

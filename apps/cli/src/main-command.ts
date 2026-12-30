@@ -14,7 +14,7 @@ const lazy =
 export const mainCommand = defineCommand({
   meta: {
     description:
-      "Vibedgames CLI: build, make assets for, playtest and deploy browser games. Made for coding agents: data commands take --json or --field <path>, messages go to stderr, exit 0 ok, 1 failed, 2 bad usage. Each MCP tool is named for its command (`vg generate image` = generate_image).",
+      "Vibedgames CLI: build, make assets for, playtest and deploy games. Made for coding agents: data commands take --json or --field <path>, messages go to stderr, exit 0 ok, 1 failed, 2 bad usage. Each MCP tool is named for its command (`vg generate image` = generate_image).",
     name: "vg",
     version: PACKAGE_VERSION,
   },

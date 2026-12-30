@@ -12,7 +12,9 @@ serves. These are the product, not tooling for this repo:
   [`apps/openai-plugin/`](../apps/openai-plugin) into the zip the ChatGPT and Codex directory takes.
 
 An agent that has them can do what a studio does — design, scaffold, generate art,
-add multiplayer, tune feel, ship.
+add multiplayer, tune feel, ship. They are the terminology part of the platform's
+[philosophy](../AGENTS.md#philosophy): the studio's word for a thing, in the skill
+where that work is done, with the action and the number behind it.
 
 | Area           | Skills                                                                                                                                                                                                                                                                                                                                                                                        |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

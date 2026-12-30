@@ -3,6 +3,8 @@
 Example games, built with the same `vg` CLI + skills a user's agent gets. They
 are the platform's dogfood: every one is deployed at `{slug}.vibedgames.com`
 and playable, and each has its own README with routes, options and controls.
+They are also the platform's showcase and how players find it, so each is held to
+AAA quality ([philosophy](../AGENTS.md#philosophy)).
 
 | Game                               | Engine            | Multiplayer    | Dev                       | Live                            |
 | ---------------------------------- | ----------------- | -------------- | ------------------------- | ------------------------------- |

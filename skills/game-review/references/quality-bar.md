@@ -1,6 +1,6 @@
 # The quality bar: judging a game without fooling yourself
 
-A stranger decides in about ninety seconds. What makes a browser game feel
+A stranger decides in about ninety seconds. What makes a game feel
 premium is less the amount of content than the absence of cheap tells on the
 route a new player walks: loading, title, menu, first minute. `visual-bar.md`
 locks the references; `critic-loop.md` runs the review. This file is what the

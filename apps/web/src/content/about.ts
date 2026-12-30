@@ -3,11 +3,15 @@ import { siteConfig } from "#/lib/site-config.ts";
 
 export const aboutDoc: Doc = {
   description:
-    "Vibedgames is an agent-native platform for building, hosting and shipping browser games — the CLI, skills and infrastructure a coding agent needs to work like a game studio.",
+    "Vibedgames helps AI agents build AAA-quality games, with the skills and tools a coding agent needs to work like a game studio.",
   lead: [
     {
       kind: "p",
       text: "Vibedgames seeds a coding agent with the abilities of a full game studio. A person describes the game they want; their agent installs the `vg` CLI and the bundled skills, scaffolds the project, generates the art and audio, wires up real-time multiplayer, and ships the result to a public URL. There is no engine to learn, no server to rent, and no art pipeline to assemble.",
+    },
+    {
+      kind: "p",
+      text: "The goal is AAA quality, and code alone does not get an agent there. It needs the terms a studio uses, so that it knows what to aim for: that is what the skills teach. It needs [references](/references), finished effects and gameplay clips, because an example beats a description. And it needs tools for everything that is not code: art, audio, 3D models, and a way to play the result and see what is wrong. The [games on Discover](/discover) show what comes out.",
     },
     {
       kind: "p",
@@ -20,13 +24,14 @@ export const aboutDoc: Doc = {
       blocks: [
         {
           items: [
-            "**Hosting** — `vg deploy` uploads a built game directory and serves it at `{slug}.vibedgames.com` on Cloudflare's edge, backed by R2 object storage. Deploys and hosting are free.",
-            "**Multiplayer** — `@vibedgames/multiplayer` gives a game shared, host-authoritative state over WebSockets, backed by Cloudflare Durable Objects. Adding it is a hook and a room name.",
-            "**Asset generation** — `vg generate` reaches a catalog of more than a thousand image, video, audio and 3D model endpoints, so sprites, tilesets, music and sound effects come out of the same terminal the game is built in.",
             "**Skills** — the game-design, engine, art-pipeline and shipping playbooks an agent loads to do the work well, installed with `npx vibedgames init --skills` and published at [/.well-known/agent-skills/index.json](/.well-known/agent-skills/index.json).",
             "**References** — finished effects an agent copies into a game, and clips of games it studies for timing and weight, at [/references](/references) and through `vg references`.",
-            "**Touch controls** — `@vibedgames/gamepad` adds an on-screen joystick and buttons so a desktop-built game is playable on a phone.",
+            "**Asset generation** — `vg generate` reaches a catalog of more than a thousand image, video, audio and 3D model endpoints, so sprites, tilesets, music and sound effects come out of the same terminal the game is built in.",
+            "**Playtesting** — `vg playtest` drives a real browser against a game, or has a model play it and report what went wrong.",
             "**Animation checks** — `@vibedgames/animation-lab` adds a viewer page to a game, where `vg animation` catches sliding feet, snapping joints and broken loops.",
+            "**Multiplayer** — `@vibedgames/multiplayer` gives a game shared, host-authoritative state over WebSockets, backed by Cloudflare Durable Objects. Adding it is a hook and a room name.",
+            "**Touch controls** — `@vibedgames/gamepad` adds an on-screen joystick and buttons so a desktop-built game is playable on a phone.",
+            "**Hosting** — `vg deploy` uploads a built game directory and serves it at `{slug}.vibedgames.com` on Cloudflare's edge, backed by R2 object storage. Deploys and hosting are free.",
           ],
           kind: "ul",
         },

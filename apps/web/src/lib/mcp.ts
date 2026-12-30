@@ -188,7 +188,7 @@ const serverInfo = {
 };
 
 const instructions = [
-  "Vibedgames builds, tests and hosts browser games at {slug}.vibedgames.com. Every tool is for a game the user is building; do not call one for an image, video or audio request that has nothing to do with a game.",
+  "Vibedgames is a game studio for agents: skills, asset generation and Blender for any game, plus playtests and hosting at {slug}.vibedgames.com for web builds. Every tool is for a game the user is building; do not call one for an image, video or audio request that has nothing to do with a game.",
   "Call `skills` with name `game-playbook` for the build order and `game-review` before publishing. Use the connected tools for hosted work. Check each tool’s input schema for the arguments it accepts.",
   "Before building an effect or tuning how something feels, call references_search: it holds finished effects to copy into a three.js or Phaser game and clips of games to study. references_get opens one, with its frames as a picture.",
   "For iOS and Android packaging and signing, read the distribute skill for local steps.",
