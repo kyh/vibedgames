@@ -5,7 +5,8 @@ import type { Transition, Variants } from "motion/react";
 import { useWebHaptics } from "web-haptics/react";
 
 import { CartridgeBay } from "#/components/dock/cartridge-bay.tsx";
-import { useInsertion } from "#/components/dock/insertion.tsx";
+import type { Trip } from "#/components/dock/cartridge-trip.tsx";
+import { useTrip } from "#/components/dock/cartridge-trip.tsx";
 import { SearchFace } from "#/components/dock/search-face.tsx";
 import { gameFrame, UrlFace } from "#/components/dock/url-face.tsx";
 import { featuredGames } from "#/components/game/data.ts";
@@ -56,27 +57,27 @@ const FADE: Variants = {
   sharp: { opacity: 1 },
 };
 
-const restingFace = (slug: string | undefined) => (slug === undefined ? "search" : "url");
+const faceFor = (trip: Trip | null, game: string | undefined) => {
+  if (trip !== null) {
+    return trip.kind === "ejection" && trip.stage === "flying" ? "search" : "slot";
+  }
 
-const MOUTH = {
-  search: "[clip-path:inset(0_50%)]",
-  slot: "[clip-path:inset(0)]",
-  url: "[clip-path:inset(0_5px)]",
+  return game === undefined ? "search" : "url";
 };
 
 interface RecessProps {
-  mouth: keyof typeof MOUTH;
+  open: boolean;
   transition: Transition;
 }
 
-const Recess = ({ mouth, transition }: RecessProps) => (
+const Recess = ({ open, transition }: RecessProps) => (
   <motion.div
     layout
     layoutAnchor={TOP_CENTRE}
     transition={transition}
     className={cn(
       "absolute inset-x-0 top-0 mx-auto h-1.25 w-39.5 rounded-b-xs border-b border-white/25 bg-black/80 transition-[clip-path] duration-200 ease-out",
-      MOUTH[mouth],
+      open ? "[clip-path:inset(0)]" : "[clip-path:inset(0_50%)]",
     )}
   />
 );
@@ -84,27 +85,27 @@ const Recess = ({ mouth, transition }: RecessProps) => (
 /**
  * The one floating control at the bottom of the site: the gallery's search on
  * /discover, and the game's address bar on the play page. It outlives the route
- * change between them, so it morphs in place from one to the other. When a
- * cartridge is picked it closes to a slot on the way, and opens out into the
- * address once the cartridge is in.
+ * change between them, so it morphs in place from one to the other. It closes to
+ * a slot on the way whenever a cartridge goes in or comes out.
  */
 export const SiteDock = () => {
   const navigate = useNavigate();
   const hidden = useGameChromeHidden();
-  const { insertion } = useInsertion();
+  const { homeRef, land, takeOff, trip } = useTrip();
   const { trigger } = useWebHaptics();
   const still = useReducedMotion() === true;
   const [surfaceRef, animateSurface] = useAnimate<HTMLDivElement>();
   const shelf = useSearch({ from: "/_site/discover", shouldThrow: false });
   const play = useSearch({ from: "/_site/", shouldThrow: false });
-  const slug = insertion?.slug ?? play?.game;
+  const slug = trip?.slug ?? play?.game;
 
   if (slug === undefined && shelf === undefined) {
     return null;
   }
 
   const game = featuredGames.find((item) => item.slug === slug);
-  const face = insertion === null ? restingFace(slug) : "slot";
+  const face = faceFor(trip, play?.game);
+  const dropped = trip?.kind === "insertion" && trip.dropped === true;
 
   const open = () => {
     void trigger("success");
@@ -135,7 +136,7 @@ export const SiteDock = () => {
               SIZE[face],
             )}
           >
-            <Recess mouth={game === undefined ? "search" : face} transition={MORPH[face]} />
+            <Recess open={face === "slot"} transition={MORPH[face]} />
             <AnimatePresence initial={false} custom={face}>
               {face !== "slot" && (
                 <motion.div
@@ -160,8 +161,16 @@ export const SiteDock = () => {
           </motion.div>
           <div className={cn(AT_BOTTOM, SIZE.slot)}>
             <AnimatePresence initial={false}>
-              {game && insertion?.dropped !== true && (
-                <CartridgeBay key={game.slug} game={game} insertion={insertion} onSeated={open} />
+              {game && !dropped && (
+                <CartridgeBay
+                  key={game.slug}
+                  game={game}
+                  trip={trip}
+                  homeRef={homeRef}
+                  onSeated={open}
+                  onOut={takeOff}
+                  onHome={land}
+                />
               )}
             </AnimatePresence>
           </div>

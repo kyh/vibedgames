@@ -11,7 +11,7 @@ import {
 } from "@repo/ui/components/empty";
 
 import { CartridgeShelf } from "#/components/discover/cartridge-shelf.tsx";
-import { useInsertion } from "#/components/dock/insertion.tsx";
+import { useTrip } from "#/components/dock/cartridge-trip.tsx";
 import { discoverSearchSchema, filterGames } from "#/components/game/data.ts";
 import { TextFallback } from "#/components/site/text-fallback.tsx";
 import { discoverDoc } from "#/content/discover.ts";
@@ -36,7 +36,7 @@ const NoMatches = ({ onClear }: { onClear: () => void }) => (
 const DiscoverPage = () => {
   const { category, q } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { searchRef } = useInsertion();
+  const { searchRef } = useTrip();
   const games = filterGames({ category, query: q });
 
   const showAll = () => {

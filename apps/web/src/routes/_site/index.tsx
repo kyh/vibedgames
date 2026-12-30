@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { GameCanvas } from "#/components/canvas/game-canvas.tsx";
 import { gameSearchSchema } from "#/components/game/data.ts";
 import { TextFallback } from "#/components/site/text-fallback.tsx";
 import { homeDoc } from "#/content/home.ts";
@@ -27,19 +26,12 @@ const HOME_HEADERS = {
   Vary: HOME_VARY,
 };
 
-const PlayPage = () => {
-  const { game } = Route.useSearch();
-
-  return (
-    <>
-      <TextFallback
-        doc={homeDoc}
-        note="This page normally embeds a playable game, which needs JavaScript. Everything below works without it."
-      />
-      <GameCanvas key={game} slug={game} />
-    </>
-  );
-};
+const PlayPage = () => (
+  <TextFallback
+    doc={homeDoc}
+    note="This page normally embeds a playable game, which needs JavaScript. Everything below works without it."
+  />
+);
 
 export const Route = createFileRoute("/_site/")({
   component: PlayPage,

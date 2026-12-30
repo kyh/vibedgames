@@ -6,7 +6,7 @@ import { useEffect } from "react";
 
 import { Button } from "@repo/ui/components/button";
 
-import { useInsertion } from "#/components/dock/insertion.tsx";
+import { useTrip } from "#/components/dock/cartridge-trip.tsx";
 import type { GameCategory } from "#/components/game/data.ts";
 import { CATEGORY_LABELS, filterGames, GAME_CATEGORIES } from "#/components/game/data.ts";
 
@@ -23,7 +23,7 @@ interface SearchFaceProps {
  */
 export const SearchFace = ({ query, category }: SearchFaceProps) => {
   const navigate = useNavigate();
-  const { searchRef } = useInsertion();
+  const { searchRef } = useTrip();
   const present = useIsPresent();
   const resultCount = filterGames({ category, query }).length;
 

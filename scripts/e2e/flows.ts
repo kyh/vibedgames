@@ -258,9 +258,10 @@ export const FLOWS = {
   },
   "insert-cartridge": {
     files: [
+      "apps/web/src/components/canvas/game-stage.tsx",
       "apps/web/src/components/dock/site-dock.tsx",
       "apps/web/src/components/dock/cartridge-bay.tsx",
-      "apps/web/src/components/dock/insertion.tsx",
+      "apps/web/src/components/dock/cartridge-trip.tsx",
       "apps/web/src/components/dock/url-face.tsx",
       "apps/web/src/components/discover/cartridge-shelf.tsx",
     ],
@@ -279,12 +280,14 @@ export const FLOWS = {
 
       await page.getByRole("link", { name: "Discover" }).click();
       await page.getByLabel("Search games").waitFor({ timeout: SEEN_WITHIN_MS });
-      await page.getByRole("link", { name: "Kapow!" }).waitFor({ timeout: SEEN_WITHIN_MS });
+      await page
+        .getByRole("link", { name: "Kapow!" })
+        .click({ timeout: SEEN_WITHIN_MS, trial: true });
 
       return [address, "Search games, back on Discover"];
     },
     signsInItself: true,
-    summary: "Put a cartridge in the dock, see its game open, then go back to the shelf",
+    summary: "Put a cartridge in the dock, see its game open, then get it back on the shelf",
   },
   login: {
     files: [
