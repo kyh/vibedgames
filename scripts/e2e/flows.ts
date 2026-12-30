@@ -241,6 +241,35 @@ export const FLOWS = {
     signsInItself: false,
     summary: "Approve the code `vg login` prints",
   },
+  "discover-categories": {
+    files: [
+      "apps/web/src/routes/_site/discover.tsx",
+      "apps/web/src/components/dock/search-face.tsx",
+      "packages/contract/src/games/featured-games.ts",
+    ],
+    route: "/discover",
+    run: async ({ page }) => {
+      const turboTackle = page.getByRole("link", { name: "Turbo Tackle, Sports" });
+
+      await page.getByRole("button", { exact: true, name: "Driving" }).click();
+      await page.waitForURL((url) => url.searchParams.get("category") === "driving");
+      await page
+        .getByRole("link", { name: /^Pong/u })
+        .waitFor({ state: "detached", timeout: SEEN_WITHIN_MS });
+      await turboTackle.waitFor({ timeout: SEEN_WITHIN_MS });
+
+      await page.getByRole("button", { exact: true, name: "Sports" }).click();
+      await page.waitForURL((url) => url.searchParams.get("category") === "sports");
+      await page
+        .getByRole("link", { name: /^Pong/u })
+        .waitFor({ state: "visible", timeout: SEEN_WITHIN_MS });
+      await turboTackle.waitFor({ timeout: SEEN_WITHIN_MS });
+
+      return ["Turbo Tackle under Driving and Sports", "Sports on its cartridge"];
+    },
+    signsInItself: true,
+    summary: "Filter Discover by two categories that share a game",
+  },
   discover: {
     files: [
       "apps/web/src/routes/_site/discover.tsx",

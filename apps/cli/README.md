@@ -28,7 +28,7 @@ vg whoami             # show current user
 vg deploy [dir]       # deploy a game directory (reads vibedgames.json or --slug)
 vg games list         # your games and their live deployments
 vg games delete <slug> --yes   # delete one of your games, permanently
-vg games browse [query] [--category action|arcade|driving|rpg|shooter] [--tag 3d|camera|multiplayer]  # the games on Vibedgames (no login)
+vg games browse [query] [--category shooter|battle|driving|sports|co-op|webcam] [--tag 3d|multiplayer]  # the games on Vibedgames (no login)
 vg references search [query] [--kind effect|clip] [--engine three|phaser] [--tag impact]  # effects to copy into a game and clips of games to study (no login)
 vg references get <id> [--out <dir>]  # copy an effect's source to src/effects and its frames to art/references
 vg references add <path...>  # add recordings, or folders of effects, to the library in private (admins)

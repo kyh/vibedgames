@@ -589,6 +589,6 @@ test("waiting to serve cannot run down the clock or stall sudden death", () => {
   m.phaseTime = 0;
   run(m, 1);
   assert.ok(m.overtime);
-  run(m, 15 * 120);
+  run(m, (11 + GOAL_TIME) * 120);
   assert.equal(m.phase, "over");
 });

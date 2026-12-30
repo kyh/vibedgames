@@ -1,7 +1,7 @@
-import { MathUtils, PerspectiveCamera } from "three";
+import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { GOAL_TIME } from "./sim.ts";
-import type { Match, Team } from "./sim.ts";
-import { HOOP, MID_Y, NET_X } from "./sport.ts";
+import type { Car, Match, Team } from "./sim.ts";
+import { HEIGHT, HOOP, MID_Y, NET_X, WIDTH } from "./sport.ts";
 
 const { clamp, damp, degToRad } = MathUtils;
 
@@ -19,6 +19,8 @@ export class ChaseCamera {
   private focusY = 0;
   private range = 0;
   private time = 0;
+  private pull = 0;
+  private readonly view = new Vector3();
 
   snap() {
     this.reset = true;
@@ -108,6 +110,46 @@ export class ChaseCamera {
     cam.lookAt(net, inside ? 52 : 35, center + (m.ball.y - center) * 0.17);
   }
 
+  private chaseBlast(m: Match, age: number, cut: boolean) {
+    const hardest = Math.max(...m.cars.map((car) => car.blown));
+    const thrown = m.cars.filter((car) => car.blown > Math.max(0.12, hardest / 2));
+
+    if (!thrown.length) {
+      return;
+    }
+
+    const cam = this.lens;
+    const ease = MathUtils.lerp(cut ? 0.5 : 0, 1, MathUtils.smoothstep(age, 0, 0.5));
+    const view = cam.getWorldDirection(this.view);
+    const length = Math.hypot(view.x, view.z);
+    const fx = view.x / length;
+    const fz = view.z / length;
+    const tilt = MathUtils.lerp(Math.atan2(view.y, length), -0.3, ease);
+    const { x, z } = cam.position;
+    const y = MathUtils.lerp(cam.position.y, 84, ease);
+    cam.fov += 18 * ease * clamp((1 - cam.aspect) * 2, 0, 1);
+    const slope = Math.tan(degToRad(cam.fov / 2)) * cam.aspect * 0.82;
+    const side = (car: Car) => (car.y - z) * fx - (car.x - x) * fz;
+    const sides = thrown.map(side);
+    const middle = (Math.min(...sides) + Math.max(...sides)) / 2;
+
+    for (const car of thrown) {
+      const across = (Math.abs(side(car) - middle) + 18) / slope;
+      const below = Math.max(0, 92 - car.z) / 0.72;
+      const ahead = (car.x - x) * fx + (car.y - z) * fz;
+      this.pull = Math.max(this.pull, Math.max(across, below, 145) - ahead);
+    }
+
+    const back = this.pull * ease;
+    const shift = middle * ease * 0.8;
+    cam.position.set(
+      clamp(x - fx * back - fz * shift, -20, WIDTH + 20),
+      y,
+      clamp(z - fz * back + fx * shift, -20, HEIGHT + 20),
+    );
+    cam.lookAt(cam.position.x + fx, y + Math.tan(tilt), cam.position.z + fz);
+  }
+
   private replay(m: Match, impactY: number, progress: number) {
     const cam = this.lens;
     const b = m.ball;
@@ -192,6 +234,10 @@ export class ChaseCamera {
     camera.far = 4200;
     this.time += dt;
 
+    if (m.phase !== "goal") {
+      this.pull = 0;
+    }
+
     if (replay) {
       this.replay(m, replay.impactY, replay.progress);
     } else if (m.phase === "goal") {
@@ -200,6 +246,10 @@ export class ChaseCamera {
       this.overlook(m, team, dt, snap, reduced);
     } else {
       this.drive(m, team, dt, snap, track, reduced);
+    }
+
+    if (m.phase === "goal" && !reduced) {
+      this.chaseBlast(m, GOAL_TIME - m.phaseTime, !replay);
     }
 
     this.reset = false;

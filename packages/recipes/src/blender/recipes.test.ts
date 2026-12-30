@@ -53,17 +53,43 @@ const materialOf = (document: Document) => {
   return material;
 };
 
-const lighten = async (triangles: number) =>
+const lighten = async (triangles: number, model = "detailed") =>
   await runRecipe("low-poly", {
     params: { triangles, size: 128 },
-    files: { model_url: at("detailed.glb") },
-    out: at(`low-${triangles}`),
+    files: { model_url: at(`${model}.glb`) },
+    out: at(`low-${model}-${triangles}`),
   });
 
-const repaint = async (picture: string) =>
+const expectOwnColours = async (glb: string, width = 20.4) => {
+  await execute(
+    "relit",
+    `
+import bpy
+bpy.ops.import_scene.gltf(filepath=${JSON.stringify(glb)})
+balls = next(o for o in bpy.context.scene.objects if o.type == "MESH")
+shader = next(n for n in balls.active_material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+image = shader.inputs["Base Color"].links[0].from_node.image
+w, h = image.size
+pixels = image.pixels[:]
+assert abs(balls.dimensions.x - ${width}) < 0.5, balls.dimensions
+wrong = 0
+for face in balls.data.polygons:
+    u, v = sum((balls.data.uv_layers.active.data[i].uv for i in face.loop_indices), balls.data.uv_layers.active.data[0].uv * 0) / 3
+    red, green = pixels[(int(v * h) * w + int(u * w)) * 4:][:2]
+    wrong += (red > green) != ((balls.matrix_world @ face.center).x < 0)
+assert wrong < len(balls.data.polygons) / 50, wrong
+`,
+  );
+};
+
+const repaint = async (picture: string, back = picture) =>
   await runRecipe("repaint", {
     params: {},
-    files: { model_url: at("box.glb"), front_url: at(`${picture}.png`) },
+    files: {
+      model_url: at("box.glb"),
+      front_url: at(`${picture}.png`),
+      back_url: at(`${back}.png`),
+    },
     out: at(`repaint-${picture}`),
   });
 
@@ -152,6 +178,36 @@ bones.pose.bones[0].keyframe_insert("location", frame=1)
 bones.pose.bones[0].location.x = 1
 bones.pose.bones[0].keyframe_insert("location", frame=10)
 bpy.ops.export_scene.gltf(filepath=${py("detailed.glb")})
+
+# A red ball and a green one nearly touching, ten times their own size.
+bpy.ops.wm.read_factory_settings(use_empty=True)
+for x, name, colour in ((-0.52, "red", (1, 0, 0, 1)), (0.52, "green", (0, 1, 0, 1))):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=0.5, location=(x, 0, 0))
+    bpy.ops.object.transform_apply(location=True)
+    paint = bpy.data.materials.new(name)
+    paint.use_nodes = True
+    next(n for n in paint.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = colour
+    bpy.context.object.data.materials.append(paint)
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.join()
+bpy.context.object.scale = (10, 10, 10)
+bpy.ops.export_scene.gltf(filepath=${py("resized.glb")})
+
+# A red block and a green one a hair apart.
+bpy.ops.wm.read_factory_settings(use_empty=True)
+for x, colour in ((-0.505, (1, 0, 0, 1)), (0.505, (0, 1, 0, 1))):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, 0, 0))
+    bpy.ops.object.transform_apply(location=True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.subdivide(number_cuts=9)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    paint = bpy.data.materials.new("paint")
+    paint.use_nodes = True
+    next(n for n in paint.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = colour
+    bpy.context.object.data.materials.append(paint)
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.join()
+bpy.ops.export_scene.gltf(filepath=${py("close.glb")})
 
 # A blue box, wider than deep and turned to face +X, with two-colour pictures of its front.
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -354,10 +410,50 @@ bpy.context.object.data.materials.append(glow)
     await assert.rejects(lighten(100_000), /already has/u);
   });
 
-  test("a picture is painted onto the side of the model it shows, the right way round", async () => {
-    const { outputs, result } = await repaint("front");
+  test("parts almost touching don't take each other's colour on a light copy", async () => {
+    const { outputs } = await lighten(400, "close");
+    const [light] = outputs;
+    assert.ok(light);
+    await expectOwnColours(light.path, 2.01);
+  });
 
-    assert.partialDeepStrictEqual(result, { faces_degrees: 90 });
+  test("a matte light copy drops the shine and keeps the paint", async () => {
+    const { outputs, result } = await runRecipe("low-poly", {
+      params: { matte: true, size: 128, triangles: 300 },
+      files: { model_url: at("detailed.glb") },
+      out: at("low-matte"),
+    });
+
+    assert.partialDeepStrictEqual(result, { maps: ["normal", "base_color"] });
+    const [glb] = outputs;
+    assert.ok(glb);
+    const material = materialOf(await read(glb.path));
+    assert.ok(material.getBaseColorTexture());
+    assert.equal(material.getMetallicFactor(), 0);
+    assert.ok(Math.abs(material.getRoughnessFactor() - 0.8) < 0.01);
+  });
+
+  test("a resized model keeps each part's own colour, on a light copy and in a bake", async () => {
+    const { outputs } = await lighten(400, "resized");
+    const [light] = outputs;
+    assert.ok(light);
+    await expectOwnColours(light.path);
+
+    const baked = await runRecipe("bake", {
+      params: { extrusion: 0.3, maps: ["base_color"], size: 128 },
+      files: { high_url: at("resized.glb"), low_url: light.path },
+      out: at("bake-resized"),
+    });
+
+    const [glb] = baked.outputs;
+    assert.ok(glb);
+    await expectOwnColours(glb.path);
+  });
+
+  test("a picture is painted onto the side of the model it shows, the right way round", async () => {
+    const { outputs, result } = await repaint("front", "tall");
+
+    assert.partialDeepStrictEqual(result, { faces_degrees: 90, skipped: ["back"] });
     const [glb] = outputs;
     assert.ok(glb);
 
@@ -382,5 +478,59 @@ for place, uv in corners:
     );
 
     await assert.rejects(repaint("tall"), /outline matches only/u);
+  });
+
+  test("a fault edited out of the model's own picture is painted over, and nothing else", async () => {
+    const { outputs } = await runRecipe("render", {
+      params: { engine: "paint", size: 256, transparent: false, view: "front" },
+      files: { model_url: at("box.glb") },
+      out: at("paint"),
+    });
+
+    const [picture] = outputs;
+    assert.ok(picture);
+
+    await execute(
+      "edited",
+      `
+import bpy
+import numpy as np
+image = bpy.data.images.load(${JSON.stringify(picture.path)})
+w, h = image.size
+px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+blue = (px[..., 2] > 0.9) & (px[..., 0] < 0.1)
+assert 0.3 < blue.mean() < 0.5, blue.mean()
+px[blue] = (0.04, 0.04, 0.96, 1)
+px[h // 2 - 20:h // 2 + 20, w // 2 - 20:w // 2 + 20] = (1, 0, 0, 1)
+image.pixels.foreach_set(px.ravel())
+image.filepath_raw = ${py("edited.png")}
+image.file_format = "PNG"
+image.save()
+`,
+    );
+
+    const fixed = await runRecipe("repaint", {
+      params: { only_changes: true },
+      files: { front_url: at("edited.png"), model_url: at("box.glb") },
+      out: at("fixed"),
+    });
+
+    const [glb] = fixed.outputs;
+    assert.ok(glb);
+
+    await execute(
+      "fixed",
+      `
+import bpy
+import numpy as np
+bpy.ops.import_scene.gltf(filepath=${JSON.stringify(glb.path)})
+box = next(o for o in bpy.context.scene.objects if o.type == "MESH")
+image = next(n.image for n in box.active_material.node_tree.nodes if n.type == "TEX_IMAGE")
+px = np.array(image.pixels[:], np.float32).reshape(-1, 4)
+red, blue = px[:, 0] > 0.7, (px[:, 2] > 0.99) & (px[:, :2].max(1) < 0.01)
+assert red.sum() > 50, red.sum()
+assert blue.mean() > 0.9, blue.mean()
+`,
+    );
   });
 });

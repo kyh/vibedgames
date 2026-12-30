@@ -23,13 +23,15 @@ from prelude import (
 )
 
 # Degrees the camera walks around the model for each picture. A glTF model faces -Y in Blender.
-VIEWS = {"front": 0, "left": 90, "back": 180, "right": 270}
+VIEWS = {"front": 0, "left": 90, "back": 180, "right": 270, "top": 0}
 SQUARE = 6  # how squarely a surface must face a picture to take its colour (a power)
 RIM = 5  # picture pixels to stay inside the outline and away from anything in front
 REACH = 8  # furthest a patch of picture slides to line up, in picture pixels at 1000 high
 NEAR = 3  # picture pixels to look around for the same colour on the model
 AROUND = 16  # and to look for the neighbouring part it may belong to
 ALIKE = 0.22  # how far that colour may be off, as a distance in RGB
+CHANGED = 0.12  # how far a colour must be off to count as a change to the picture
+SLACK = 2  # picture pixels a detail may sit off without counting as one
 
 
 def base_image(material):
@@ -137,15 +139,17 @@ def lay_out(objects):
 class View:
     """The model seen straight on from one side, at the size and place it has in a picture."""
 
-    def __init__(self, sheets, place, degrees, shape, rows, cols):
-        turn = math.radians(degrees)
+    def __init__(self, sheets, place, name, turned, shape, rows, cols):
+        turn = math.radians(VIEWS[name] + turned)
         self.right = np.array([math.cos(turn), math.sin(turn), 0], np.float32)
-        self.toward = np.array([math.sin(turn), -math.cos(turn), 0], np.float32)
+        ahead, above = np.array([[math.sin(turn), -math.cos(turn), 0], [0, 0, 1]], np.float32)
+        self.toward, up = (above, -ahead) if name == "top" else (ahead, above)
         self.shape = h, w = shape
         points = np.concatenate(
             [places.reshape(-1, 3) for s in sheets for _, places in s["triangles"]]
         )
-        low, high = points[:, 2].min(), points[:, 2].max()
+        tops = points @ up
+        low, high = tops.min(), tops.max()
         self.tall = high - low
         scale = (rows[-1] - rows[0] + 1) / self.tall
         side = points @ self.right
@@ -153,7 +157,7 @@ class View:
 
         def onto(at):
             across = (at @ self.right - middle) * scale + (cols[0] + cols[-1]) / 2
-            return across, (at[..., 2] - low) * scale + rows[0]
+            return across, (at @ up - low) * scale + rows[0]
 
         depth = np.full(shape, -1e9, np.float32)
         self.paint = np.zeros((h, w, 3), np.float32)
@@ -271,12 +275,37 @@ def agreement(view, slid, mask, shift):
     return blur(1 - foreign, 1)
 
 
-def facing(sheets, place, picture):
-    """Which way the model faces: the quarter turn whose paint is closest to the front picture."""
+def in_own_colours(view, pic, both):
+    """The picture with the model's own overall tone, which editing a picture tends to shift."""
+    drift = np.median(view.paint[both] - pic[both], axis=0)
+    return np.clip(pic + drift, 0, 1).astype(np.float32)
+
+
+def changes(view, pic, both):
+    """1 where the picture shows something the model's paint doesn't, 0 where it only redraws it."""
+    share = blur(both.astype(np.float32), 1)
+    mine = blur(view.paint * both[..., None], 1) / np.maximum(share, 1e-3)[..., None]
+    theirs = blur(pic * both[..., None], 1) / np.maximum(share, 1e-3)[..., None]
+    gap = np.full(both.shape, 9.0, np.float32)
+    for j in range(-SLACK, SLACK + 1):
+        for i in range(-SLACK, SLACK + 1):
+            off = np.linalg.norm(theirs - slide(mine, j, i), axis=-1)
+            gap = np.where(slide(both, j, i), np.minimum(gap, off), gap)
+    solid = blur(((gap > CHANGED) & both).astype(np.float32), 2) > 0.5
+    # A smear fades out: follow it to where the picture and the paint are the same again.
+    tinged = (np.linalg.norm(theirs - mine, axis=-1) > CHANGED / 3) & both
+    tinged = blur(tinged.astype(np.float32), 2) > 0.5
+    for _ in range(both.shape[0] // 12):
+        solid = spread(solid, 1, np.maximum) & (tinged | solid)
+    return blur(spread(solid.astype(np.float32), 5, np.maximum), 2)
+
+
+def facing(sheets, place, name, picture):
+    """Which way the model faces: the quarter turn whose paint is closest to a picture."""
     pic, mask, rows, cols = picture
     errors = {}
     for degrees in (0, 90, 180, 270):
-        view = View(sheets, place, degrees, mask.shape, rows, cols)
+        view = View(sheets, place, name, degrees, mask.shape, rows, cols)
         both = view.have & mask
         gap = np.linalg.norm(blur(view.paint, 4) - blur(pic * mask[..., None], 4), axis=-1)
         errors[degrees] = float(gap[both].mean()) + 2 * (1 - both.sum() / (view.have | mask).sum())
@@ -294,48 +323,76 @@ normal /= np.linalg.norm(normal, axis=1, keepdims=True) + 1e-9
 own = np.concatenate([s["old"][s["used"]][:, :3] for s in sheets])
 
 pictures = {name: read_picture(IN[name + "_url"]) for name in VIEWS if IN.get(name + "_url")}
-turned = facing(sheets, place, pictures["front"])
-overlap, shots = {}, []
+if not pictures:
+    fail("give at least one picture")
+first = next(iter(pictures))
+turned = facing(sheets, place, first, pictures[first])
+overlap, shots, skipped = {}, [], []
 for name, (pic, mask, rows, cols) in pictures.items():
-    view = View(sheets, place, VIEWS[name] + turned, mask.shape, rows, cols)
+    view = View(sheets, place, name, turned, mask.shape, rows, cols)
     overlap[name] = round(float((view.have & mask).sum() / (view.have | mask).sum()), 3)
-    if name == "front" and overlap[name] < P["min_overlap"]:
+    if name == first and overlap[name] < P["min_overlap"]:
         fail(
-            f"the front picture's outline matches only {overlap[name]:.0%} of the model's; "
+            f"the {name} picture's outline matches only {overlap[name]:.0%} of the model's; "
             "use the straight-on picture the model was made from, in the same pose"
         )
+    if overlap[name] < P["min_overlap"] or (name == "top" and not P["only_changes"]):
+        skipped.append(name)
+        continue
     dx, dy = line_up(view, pic, mask)
     gy, gx = np.mgrid[: mask.shape[0], : mask.shape[1]].astype(np.float32)
     slid = sample(pic, (gx + dx).ravel(), (gy + dy).ravel()).reshape(pic.shape)
     x, y = view.x + sample(dx, view.x, view.y)[:, 0], view.y + sample(dy, view.x, view.y)[:, 0]
     inside = blur(spread(mask.astype(np.float32), RIM, np.minimum), 2)
-    k = np.clip(normal @ view.toward, 0, 1) ** SQUARE * view.visible() * sample(inside, x, y)[:, 0]
-    shots.append((name, view, mask, slid, sample(pic, x, y), k))
+    k = view.visible() * sample(inside, x, y)[:, 0]
+    square = np.clip(normal @ view.toward, 0, 1)
+    if P["only_changes"]:
+        both = view.have & (spread(mask.astype(np.float32), RIM, np.minimum) > 0.5)
+        toned = in_own_colours(view, slid, both)
+        k = k * square * (square > 0.2) * sample(changes(view, toned, both), view.x, view.y)[:, 0]
+        shots.append((name, view, mask, toned, sample(toned, view.x, view.y), k))
+    else:
+        shots.append((name, view, mask, slid, sample(pic, x, y), k * square**SQUARE))
 
 height = (place[:, 2] - place[:, 2].min()) / np.ptp(place[:, 2])
-shift = Shift(
-    np.concatenate([height] * len(shots)),
-    np.concatenate([own] * len(shots)),
-    np.concatenate([shot[4] for shot in shots]),
-    np.concatenate([shot[5] for shot in shots]),
-)
 total, weight = np.zeros_like(own), np.zeros(len(own), np.float32)
-# A side picture only fills what front and back leave: pictures never agree exactly at the join.
-for name, view, mask, slid, colour, k in sorted(
-    shots, key=lambda shot: shot[0] in {"left", "right"}
-):
-    k = k * sample(agreement(view, slid, mask, shift), view.x, view.y)[:, 0]
-    if name in {"left", "right"}:
-        k *= 1 - np.clip(weight / 0.05, 0, 1)
-    total += colour * k[:, None]
-    weight += k
 
-picture = total / np.maximum(weight, 1e-6)[:, None]
-# Paint no picture reached takes the same change of colour, so the join doesn't show.
-rest = Shift(height, own, picture, np.where(weight > 0.4, weight, 0))(height, own)
-mix = np.clip(weight / 0.15, 0, 1)
-mix = (mix * mix * (3 - 2 * mix))[:, None]
-done = picture * mix + rest * (1 - mix)
+
+def recoloured():
+    """The pictures over the whole model, and their colours carried on to what they don't show."""
+    shift = Shift(
+        np.concatenate([height] * len(shots)),
+        np.concatenate([own] * len(shots)),
+        np.concatenate([shot[4] for shot in shots]),
+        np.concatenate([shot[5] for shot in shots]),
+    )
+    # A side picture only fills what front and back leave: pictures never agree exactly at the join.
+    for name, view, mask, slid, colour, k in sorted(
+        shots, key=lambda shot: shot[0] in {"left", "right"}
+    ):
+        k = k * sample(agreement(view, slid, mask, shift), view.x, view.y)[:, 0]
+        if name in {"left", "right"}:
+            k *= 1 - np.clip(weight / 0.05, 0, 1)
+        total[:] += colour * k[:, None]
+        weight[:] += k
+    picture = total / np.maximum(weight, 1e-6)[:, None]
+    # Paint no picture reached takes the same change of colour, so the join doesn't show.
+    rest = Shift(height, own, picture, np.where(weight > 0.4, weight, 0))(height, own)
+    mix = np.clip(weight / 0.15, 0, 1)
+    mix = (mix * mix * (3 - 2 * mix))[:, None]
+    return picture * mix + rest * (1 - mix), mix
+
+
+def touched_up():
+    """The model's own paint, with the pictures only where they differ from it."""
+    for *_, colour, k in shots:
+        total[:] += colour * (k * k)[:, None]
+        weight[:] += k * k
+    mix = np.clip(np.max([shot[5] for shot in shots], 0) / 0.3, 0, 1)[:, None]
+    return total / np.maximum(weight, 1e-6)[:, None] * mix + own * (1 - mix), mix
+
+
+done, mix = touched_up() if P["only_changes"] else recoloured()
 
 start = 0
 for sheet in sheets:
@@ -354,5 +411,10 @@ for sheet in sheets:
 
 export_glb(os.path.join(OUT, "model.glb"))
 write_result(
-    {"faces_degrees": turned, "outline_overlap": overlap, "painted": round(float(mix.mean()), 3)}
+    {
+        "faces_degrees": turned,
+        "outline_overlap": overlap,
+        "painted": round(float(mix.mean()), 3),
+        "skipped": skipped,
+    }
 )
