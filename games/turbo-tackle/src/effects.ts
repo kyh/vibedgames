@@ -166,6 +166,7 @@ export const makeDriver = (team: Team) => {
   flame.scale.set(14, 11, 1);
   const jets = [thruster(team, -1), thruster(team, 1)];
   const body = new THREE.Group();
+  const axis = new THREE.Vector3();
   root.add(chassis, ...jets.map((jet) => jet.wake.mesh));
   chassis.add(body, shade, flame, landingRing);
   vehicle.add(...jets.map((jet) => jet.socket));
@@ -198,6 +199,11 @@ export const makeDriver = (team: Team) => {
 
     const speed = Math.hypot(car.vx, car.vy);
 
+    if (car.roll > 0 && t >= driftAt) {
+      particles.shed(car);
+      driftAt = t + 0.03;
+    }
+
     if (!lifted && speed > 37 && (Math.abs(slip) > 23 || landing) && t >= driftAt) {
       particles.turf(car, false);
       marks.add(car, Math.min(7, 3 + speed * 0.019));
@@ -219,7 +225,7 @@ export const makeDriver = (team: Team) => {
     vehicle.update(car, active ? dt : 0, reduced);
     const slip = car.vy * Math.cos(car.angle) - car.vx * Math.sin(car.angle);
 
-    if (active && !reduced) {
+    if ((active || car.blown > 0) && !reduced) {
       contact(car, t, slip, particles, marks);
     }
 
@@ -230,7 +236,7 @@ export const makeDriver = (team: Team) => {
     landingRing.visible = active && car.z > 3;
     shade.position.set(-car.z * 0.18, 0.19, -car.z * 0.09);
     shade.scale.set(22 + 0.08 * car.z, 13 + 0.08 * car.z, 1);
-    shade.material.opacity = 0.89 - car.z * 0.018;
+    shade.material.opacity = Math.max(0.3, 0.89 - car.z * 0.018);
     const tilt = reduced || !active ? 0 : 1;
     const lift = car.boosting ? 0.26 : 0;
     const target = THREE.MathUtils.clamp(lift + car.vz / 360, -0.24, 0.43);
@@ -243,6 +249,16 @@ export const makeDriver = (team: Team) => {
       const roll = dir * (1 - car.dash / 0.16) * 2 * Math.PI;
       body.rotation.set(roll, 0, 0);
       body.position.y = Math.max(body.position.y, 5 + Math.abs(Math.sin(roll)) * 5.2);
+    }
+
+    if (car.roll > 0) {
+      const away = car.heading - car.angle;
+      const sin = Math.sin(car.roll);
+      axis.set(Math.sin(away), 0, -Math.cos(away));
+      body.quaternion.setFromAxisAngle(axis, car.roll);
+      const nose = Math.abs(axis.z * sin) * 15;
+      const door = Math.abs(axis.x * sin) * 8;
+      body.position.y = car.z + nose + door + Math.abs(Math.cos(car.roll)) * 5;
     }
 
     const firing = active && (car.boosting || car.dash > 0);
