@@ -1,0 +1,19 @@
+# Flockfort: the visual bar
+
+Judged PASS or FAIL on captures of the running game beside `ref-01`…`ref-06`. No partial credit.
+
+| id  | name                   | PASS when                                                                                                                                                                  | FAIL signs                                                                             |
+| --- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| C1  | Light and surfaces     | one key light, two clear tones, coloured shade, contact shadow under everything, painted variation inside every large surface                                              | plastic shine, grey shade, flat untextured planes, floating objects                    |
+| C2  | Density and silhouette | crops at the same distance show as much grass, flower, stone and leaf breakup as the refs; every prop has a hand-shaped outline                                            | bare primitives, evenly stamped props, empty lawn                                      |
+| C3  | Blur test              | blurred beside a ref, ours reads as the same tier                                                                                                                          | flatter, emptier, muddier or harsher                                                   |
+| C4  | Live capture           | every still comes from the running build at the named commit                                                                                                               | mock-ups, retouching                                                                   |
+| C5  | In motion              | sampled frames hold up; no pop, flicker, crawl or clipping                                                                                                                 | z-fighting, popping, sliding feet                                                      |
+| C6  | Cast appeal            | sheep and wolf are cute at play size and in close-up; big readable eyes, clear mood, one appealing shape, a silhouette you can name in black; team and colour read at once | dead eyes, toy-mannequin limbs, cluttered face, horror mouth, uncanny                  |
+| C7  | Cast animation         | idle, run, leap, bite, caught, cheer and build each have anticipation, a strong pose and settle; squash and stretch keeps volume; secondary parts lag; faces change        | stiff parts, constant speed, a pose that slides, a bite with no wind-up or no recovery |
+| C8  | Effects                | build, bite, smash, catch, rescue and leap each have their own drawn effect in the world's style, clear in one glance, gone within a second                                | generic balls, additive glare, effect hides the action                                 |
+| C9  | Interface              | belongs to the same storybook; readable at a glance; nothing overlaps on desktop or phone                                                                                  | web-page panels, small text, clutter                                                   |
+| C10 | Our own                | nobody would take a character, prop, place or panel for one from the reference                                                                                             | a copied creature, body part, emblem or frame                                          |
+
+The gate: every criterion passes with fresh critics, no blocker or major is open, and a fresh judge
+shown our stills mixed with the refs, unlabelled, does not pick ours as the weakest.
