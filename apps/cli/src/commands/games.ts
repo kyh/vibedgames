@@ -189,7 +189,8 @@ const browseArgs = {
     type: "string",
   },
   query: {
-    description: "Words to match against a game's name, description, category and tags.",
+    description:
+      "Words to match against a game's name, description, categories, tags and other words people search for it by.",
     required: false,
     type: "positional",
   },
@@ -224,7 +225,7 @@ const browseCommand = defineCommand({
     }
 
     for (const game of result.games) {
-      const labels = [game.category, ...game.tags].join(", ");
+      const labels = [...game.categories, ...game.tags].join(", ");
       consola.log(`${game.slug} [${labels}]  ${game.playUrl}\n  ${game.description}`);
     }
   },
