@@ -44,7 +44,7 @@ The endpoint each task uses when the user names none. The Vibedgames MCP server'
 | Rig + animate a character    | `meshy/rigging/multi-animation`            |
 | Background removal           | `bria/guided-remove-background`            |
 
-GPT Image 2.6 took over from 2.5 as the default. On sprite pose boards (an edit from a reference; one character, four boards on each prompt version) it is faster at about the same price and the arms swing more, but it tends to draw the body shorter than the reference. Compare the standing height with the anchor, and use `openai/gpt-image-2.5/flare/edit` for a board where it won't hold. Transparent sprites and UI text are not compared.
+GPT Image 2.6 took over from 2.5 as the default. On sprite pose boards (an edit from a reference; one character, ten boards) it is faster at about the same price, but it draws the body about 15% shorter than the reference, and asking for the height in the prompt did not fix it. Its own boards agree with each other. When a sheet must match an older one or a tall reference, run every board of that character on `openai/gpt-image-2.5/flare/edit`. Transparent sprites and UI text are not compared.
 
 Sprites and props: GPT Image 2.6 and Nano Banana 3 take `background: transparent`, which saves a background-removal pass. Normal, depth and PBR maps come from a map endpoint, not an edit prompt (image-to-image.md, "Normal, depth and PBR maps").
 
