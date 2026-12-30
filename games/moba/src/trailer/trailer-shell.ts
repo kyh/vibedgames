@@ -1,16 +1,35 @@
 export interface TrailerScene {
   /** Stable id, exposed on window.__trailer for tooling. */
   id: string;
-  /** Milliseconds of film the scene lasts. */
+  /** Milliseconds the scene plays (excludes cut time). */
   duration: number;
-  /** Stage the scene: entities, camera, world state. */
-  setup: () => void;
-  /** Per-frame choreography. t = film ms since the scene began. */
-  run: (t: number) => void;
+  /**
+   * Extra ms of black held after setup() before the reveal. Default 0 — only
+   * reach for it when staging genuinely needs the world to settle (physics
+   * drop-in, an approach the scene should open mid-flight), never as a beat.
+   */
+  hold?: number;
+  /** Stage the scene: entities, camera, world state. Runs while screen is black. */
+  setup: () => void | Promise<void>;
+  /** Per-frame choreography. t = ms since scene start, dt = ms since last frame. */
+  run?: (t: number, dt: number) => void;
+  /** Cleanup before the next scene stages. */
+  teardown?: () => void;
 }
 
 export interface TrailerConfig {
-  /** Fires once on the first trusted click or key press. Unlock audio here. */
+  /** Dip-to-black duration between scenes. Default 120ms. */
+  cutMs?: number;
+  /** Black held before the first scene reveals, covering boot. Default 600ms. */
+  leadInMs?: number;
+  /** Subtle cinematic vignette inside the 16:9 stage. Default true. */
+  vignette?: boolean;
+  /**
+   * Fires once on the first trusted user gesture (click or keypress), at
+   * whatever point in the trailer it lands. Unlock/unmute audio here — the
+   * trailer starts with no gesture, so an AudioContext created before this
+   * stays suspended.
+   */
   onGesture?: () => void;
   scenes: TrailerScene[];
 }
@@ -29,35 +48,62 @@ declare global {
   }
 }
 
+export const isTrailerMode = () => new URLSearchParams(window.location.search).has("trailer");
+
+const wait = async (ms: number) => {
+  const { promise, resolve } = Promise.withResolvers<number>();
+  setTimeout(() => {
+    resolve(ms);
+  }, ms);
+
+  await promise;
+};
+
+const el = (tag: string, cls: string, parent: Element) => {
+  const node = document.createElement(tag);
+  node.className = cls;
+  parent.append(node);
+
+  return node;
+};
+
 const CSS = `
 .vgt-root { position: fixed; inset: 0; z-index: 2147480000; pointer-events: none;
   display: flex; align-items: center; justify-content: center; }
 .vgt-stage { position: relative; aspect-ratio: 16 / 9;
   width: min(100vw, calc(100vh * 16 / 9)); overflow: hidden;
   box-shadow: 0 0 0 200vmax #000; }
+.vgt-vignette { position: absolute; inset: 0;
+  background: radial-gradient(ellipse at center, transparent 58%, rgba(0,0,0,0.30) 100%); }
 .vgt-cut { position: absolute; inset: 0; background: #000; opacity: 1; }
 `;
 
-const FADE_OUT_MS = 260;
-const LOOP_GAP_MS = 900;
-
-const buildDom = () => {
+const buildDom = (config: TrailerConfig) => {
   const style = document.createElement("style");
   style.textContent = CSS;
   document.head.append(style);
-  let parent: HTMLElement = document.body;
 
-  for (const name of ["vgt-root", "vgt-stage", "vgt-cut"]) {
-    const node = document.createElement("div");
-    node.className = name;
-    parent.append(node);
-    parent = node;
+  const root = el("div", "vgt-root", document.body);
+  const stage = el("div", "vgt-stage", root);
+
+  if (config.vignette !== false) {
+    el("div", "vgt-vignette", stage);
   }
 
-  return parent;
+  return el("div", "vgt-cut", stage);
 };
 
-const leaveOnEscape = () => {
+const LOOP_GAP_MS = 900;
+
+export const runTrailer = (config: TrailerConfig) => {
+  const params = new URLSearchParams(window.location.search);
+  const autoloop = params.has("loop");
+  const cutMs = config.cutMs ?? 120;
+  const cutPlate = buildDom(config);
+
+  const state: TrailerState = { done: false, sceneId: "", sceneIndex: -1, t: 0 };
+  window.__trailer = state;
+
   window.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") {
       return;
@@ -71,86 +117,158 @@ const leaveOnEscape = () => {
 
     window.location.href = url.toString();
   });
-};
 
-const onFirstGesture = (run: () => void) => {
-  const fire = (e: Event) => {
-    if (!e.isTrusted) {
-      return;
-    }
+  if (config.onGesture) {
+    const { onGesture } = config;
 
-    window.removeEventListener("pointerdown", fire);
-    window.removeEventListener("keydown", fire);
-    run();
-  };
+    const fire = (e: Event) => {
+      if (!e.isTrusted) {
+        return;
+      }
 
-  window.addEventListener("pointerdown", fire);
-  window.addEventListener("keydown", fire);
-};
+      window.removeEventListener("pointerdown", fire);
+      window.removeEventListener("keydown", fire);
+      onGesture();
+    };
 
-/** Plays the scenes back to back with hard cuts. The caller owns the clock: pass each frame's film ms to the returned function. */
-export const createTrailer = ({ onGesture, scenes }: TrailerConfig) => {
-  const loops = new URLSearchParams(window.location.search).has("loop");
-  const plate = buildDom();
-  const total = scenes.reduce((sum, scene) => sum + scene.duration, 0);
-  const state: TrailerState = { done: false, sceneId: "", sceneIndex: -1, t: 0 };
-  window.__trailer = state;
-  leaveOnEscape();
-
-  if (onGesture) {
-    onFirstGesture(onGesture);
+    window.addEventListener("pointerdown", fire);
+    window.addEventListener("keydown", fire);
   }
 
-  let played = 0;
-  let rest = 0;
+  let generation = 0;
+  let activeScene: TrailerScene | null = null;
 
-  const open = (index: number, t: number) => {
-    const scene = scenes[index];
+  const setCut = (opacity: number, ms: number) => {
+    cutPlate.style.transition = ms > 0 ? `opacity ${ms}ms linear` : "none";
+    cutPlate.style.opacity = String(opacity);
+  };
 
-    if (!scene) {
+  const playScene = async (scene: TrailerScene, index: number, myGen: number) => {
+    setCut(1, cutMs * 0.4);
+    await wait(cutMs * 0.4);
+
+    if (myGen !== generation) {
       return;
     }
 
-    played = scenes.slice(0, index).reduce((sum, item) => sum + item.duration, 0);
-    Object.assign(state, { done: false, sceneId: scene.id, sceneIndex: index, t });
-    scene.setup();
-  };
+    activeScene?.teardown?.();
+    activeScene = scene;
 
-  window.__trailerJump = (index) => {
-    open(Math.max(0, Math.min(scenes.length - 1, Math.floor(index))), 0);
-  };
-
-  return (dt: number) => {
-    if (state.sceneIndex < 0) {
-      open(0, 0);
-    } else if (state.done) {
-      rest += dt;
-
-      if (loops && rest >= LOOP_GAP_MS) {
-        open(0, 0);
-      }
-    } else {
-      state.t += dt;
+    try {
+      await scene.setup();
+    } catch (error) {
+      console.error(`[trailer] setup failed for scene "${scene.id}"`, error);
     }
 
-    const scene = scenes[state.sceneIndex];
+    if (myGen !== generation) {
+      return;
+    }
 
-    if (scene && state.t >= scene.duration) {
-      if (state.sceneIndex === scenes.length - 1) {
-        rest = state.done ? rest : 0;
-        state.done = true;
-        state.t = scene.duration;
-      } else {
-        open(state.sceneIndex + 1, state.t - scene.duration);
+    if (scene.hold !== undefined && scene.hold > 0) {
+      await wait(scene.hold);
+
+      if (myGen !== generation) {
+        return;
       }
     }
 
-    if (!state.done) {
-      scenes[state.sceneIndex]?.run(state.t);
+    await wait(cutMs * 0.2);
+    setCut(0, cutMs * 0.4);
+
+    state.sceneId = scene.id;
+    state.sceneIndex = index;
+    state.t = 0;
+
+    const { promise, resolve } = Promise.withResolvers<"cut" | "done">();
+    const start = performance.now();
+    let last = start;
+
+    const frame = (now: number) => {
+      if (myGen !== generation) {
+        resolve("cut");
+
+        return;
+      }
+
+      const t = now - start;
+      state.t = t;
+
+      try {
+        scene.run?.(t, now - last);
+      } catch (error) {
+        console.error(`[trailer] run failed for scene "${scene.id}"`, error);
+      }
+
+      last = now;
+
+      if (t >= scene.duration) {
+        resolve("done");
+
+        return;
+      }
+
+      requestAnimationFrame(frame);
+    };
+
+    requestAnimationFrame(frame);
+
+    await promise;
+  };
+
+  const playScenes: (index: number, myGen: number) => Promise<void> = async (index, myGen) => {
+    const scene = config.scenes[index];
+
+    if (scene === undefined) {
+      return;
     }
 
-    const at = played + state.t;
-    const dark = Math.max(0, 1 - (total - at) / FADE_OUT_MS);
-    plate.style.opacity = String(Math.min(1, dark));
+    await playScene(scene, index, myGen);
+
+    if (myGen === generation) {
+      await playScenes(index + 1, myGen);
+    }
   };
+
+  const playFrom = async (startIndex: number) => {
+    generation += 1;
+    const myGen = generation;
+    state.done = false;
+    await playScenes(startIndex, myGen);
+
+    if (myGen !== generation) {
+      return;
+    }
+
+    activeScene?.teardown?.();
+    activeScene = null;
+    setCut(1, 400);
+    await wait(420);
+
+    if (myGen !== generation) {
+      return;
+    }
+
+    state.done = true;
+
+    if (!autoloop) {
+      return;
+    }
+
+    await wait(LOOP_GAP_MS);
+
+    if (myGen === generation) {
+      void playFrom(0);
+    }
+  };
+
+  window.__trailerJump = (sceneIndex: number) => {
+    const clamped = Math.max(0, Math.min(config.scenes.length - 1, Math.floor(sceneIndex)));
+    void playFrom(clamped);
+  };
+
+  window.setTimeout(() => {
+    if (generation === 0) {
+      void playFrom(0);
+    }
+  }, config.leadInMs ?? 600);
 };

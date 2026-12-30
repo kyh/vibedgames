@@ -58,7 +58,7 @@ class Batch {
   }
 }
 
-export const createLandscape = (scene: THREE.Scene, filmed = false) => {
+export const createLandscape = (scene: THREE.Scene) => {
   let seed = 24_107;
 
   const rng = () => {
@@ -290,7 +290,7 @@ export const createLandscape = (scene: THREE.Scene, filmed = false) => {
           put(post, "#37334a", x + k, 24, zz, 9, 6, 9);
           put(post, "#dfad5c", x + k, 30, zz, 9, 6, 9);
 
-          if (end && !(filmed && side === 1)) {
+          if (end) {
             put(post, "#31304a", x + k, 40, zz, 5, 24, 5);
             put(rock, "#ffe284", x + k, 57, zz, 10, 14, 10);
             put(spire, "#334259", x + k, 74, zz, 14, 18, 14);
@@ -523,10 +523,6 @@ export const createLandscape = (scene: THREE.Scene, filmed = false) => {
   }
 
   return {
-    haze(color: THREE.Color, near: number, far: number) {
-      water.haze.value.copy(color);
-      water.far.value.set(near, far);
-    },
     dim(light: number) {
       water.light.value = light;
     },

@@ -10,7 +10,6 @@ import type { FxEvent, Unit, World } from "../sim/types.ts";
 import { createActor } from "../three/actors.ts";
 import { createCrystal } from "../three/crystal.ts";
 import { createEffects } from "../three/effects.ts";
-import type { createFilm, Lens } from "../three/film.ts";
 import { createLandscape, groundHeight } from "../three/landscape.ts";
 import { createPlates } from "../three/plates.ts";
 import { DEPTH, LIFT, project, unproject } from "../three/projection.ts";
@@ -237,7 +236,6 @@ export class WorldView {
   private guide: AimGuide | null = null;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 9000);
-  private film: { lens: Lens; render: ReturnType<typeof createFilm>["render"] } | null = null;
   private readonly renderer = new THREE.WebGLRenderer({
     antialias: true,
     alpha: false,
@@ -270,12 +268,11 @@ export class WorldView {
       debug !== null &&
       /swiftshader|llvmpipe/iu.test(String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)));
 
-    if (software && !new URLSearchParams(window.location.search).has("full")) {
+    if (software) {
       renderer.setPixelRatio(0.75);
     }
 
-    renderer.shadowMap.enabled =
-      !software || new URLSearchParams(window.location.search).has("full");
+    renderer.shadowMap.enabled = !software;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     scene.background = new THREE.Color(0x22_68_80);
     scene.add(this.fill, sun, sun.target);
@@ -315,8 +312,8 @@ export class WorldView {
       this.labels.remove();
     });
   }
-  buildTerrain(filmed = false) {
-    this.landscape = createLandscape(this.scene, filmed);
+  buildTerrain() {
+    this.landscape = createLandscape(this.scene);
   }
   setTarget(id: string) {
     this.target = id;
@@ -326,32 +323,6 @@ export class WorldView {
   }
   setAimGuide(guide: AimGuide | null) {
     this.guide = guide;
-  }
-  /** Swaps the match camera for a film camera. The match view cannot come back. */
-  shoot(create: typeof createFilm, lens: Lens) {
-    const { landscape, renderer, scene } = this;
-
-    const film = create({
-      haze: (color, near, far) => landscape?.haze(color, near, far),
-      renderer,
-      scene,
-    });
-
-    this.labels.hidden = true;
-
-    this.film = {
-      lens,
-      render: (...frame) => {
-        film.render(...frame);
-      },
-    };
-  }
-  setLens(lens: Lens) {
-    if (this.film) {
-      this.film.lens = lens;
-    }
-
-    this.effects.face(lens.pitch, lens.yaw);
   }
   hideLabels() {
     this.labels.hidden = true;
@@ -774,14 +745,6 @@ export class WorldView {
     this.landscape?.dim(light);
     this.shakeX = Math.sin(this.clock * 64) * this.trauma * 6;
     this.shakeY = Math.sin(this.clock * 73) * this.trauma * 4;
-
-    if (this.film) {
-      const { lens, render } = this.film;
-      const shake = { x: this.shakeX, y: this.shakeY, z: 0 };
-      render(lens, this.height(lens.x, lens.y), shake, width, height);
-
-      return;
-    }
 
     this.renderer.render(this.scene, camera);
     const ctx = this.labels.getContext("2d");

@@ -107,24 +107,8 @@ export const createEffects = (
   const lights = createBatch(scene, atlas, true, 1536);
   const solids = createBatch(scene, atlas, false, 2048);
 
-  const over = {
-    lights: createBatch(scene, atlas, true, 1024, false),
-    solids: createBatch(scene, atlas, false, 1024, false),
-  };
-
-  const batches = [lights, solids, over.lights, over.solids];
-  let filmed = false;
-
-  const shine: typeof lights.draw = (stamp, x, y, z, w, h, color, alpha, angle, flat) => {
-    const batch = filmed && flat !== true ? over.lights : lights;
-    batch.draw(stamp, x, y, z, w, h, color, alpha, angle, flat);
-  };
-
-  const paint: typeof solids.draw = (stamp, x, y, z, w, h, color, alpha, angle, flat) => {
-    const batch = filmed && flat !== true ? over.solids : solids;
-    batch.draw(stamp, x, y, z, w, h, color, alpha, angle, flat);
-  };
-
+  const shine = lights.draw;
+  const paint = solids.draw;
   const impacts = createImpacts(paint, shine);
   const loader = new TextureLoader();
   const sheets = new Map<string, Texture>();
@@ -136,8 +120,6 @@ export const createEffects = (
   let time = 0;
 
   let quiet = false;
-  let squash = 0.634;
-  let lift = 0.773;
 
   const near = (x: number, y: number) =>
     Math.abs(x - centerX) < 1800 && Math.abs(y - centerY) < 1900;
@@ -166,7 +148,6 @@ export const createEffects = (
       new SpriteMaterial({
         map,
         transparent: true,
-        depthTest: !filmed,
         depthWrite: false,
         toneMapped: false,
         rotation: -angle,
@@ -264,7 +245,7 @@ export const createEffects = (
       }
 
       if (at === "aimed") {
-        spell(fx.effect, fx.x, fx.y, start, Math.atan2((fx.y2 - fx.y) * squash, fx.x2 - fx.x));
+        spell(fx.effect, fx.x, fx.y, start, Math.atan2((fx.y2 - fx.y) * 0.634, fx.x2 - fx.x));
       }
     }
 
@@ -294,7 +275,7 @@ export const createEffects = (
     const h = groundHeight(x, y) + 39;
     const dh = groundHeight(x2, y2) + 39 - h;
 
-    const projectedY = dy * squash - dh * lift;
+    const projectedY = dy * 0.634 - dh * 0.773;
     const len = Math.hypot(dx, projectedY);
     const a = Math.atan2(projectedY, dx);
 
@@ -657,7 +638,7 @@ export const createEffects = (
         ? Math.atan2(shot.aimed.dirY, shot.aimed.dirX)
         : Math.atan2(ty - y, tx - x);
 
-      const tilt = Math.atan2(Math.sin(angle) * squash, Math.cos(angle));
+      const tilt = Math.atan2(Math.sin(angle) * 0.634, Math.cos(angle));
 
       const h =
         groundHeight(x, y) +
@@ -815,8 +796,8 @@ export const createEffects = (
       const b = g.ang + arc;
       const h = groundHeight(g.x, g.y) + 7;
 
-      solids.sector(g.x, h, g.y, a, b, 0, g.r, color, filmed ? 0.12 : 0.21);
-      solids.sector(g.x, h, g.y, a, b, 0, g.r * k, color, filmed ? 0.22 : 0.39);
+      solids.sector(g.x, h, g.y, a, b, 0, g.r, color, 0.21);
+      solids.sector(g.x, h, g.y, a, b, 0, g.r * k, color, 0.39);
       solids.sector(g.x, h, g.y, a, b, g.r - 5, g.r, color, 1);
       lights.sector(g.x, h, g.y, a, b, Math.max(0, g.r * k - 3), g.r * k, WHITE, 0.78);
 
@@ -895,9 +876,8 @@ export const createEffects = (
       }
     }
 
-    for (const batch of batches) {
-      batch.flush();
-    }
+    lights.flush();
+    solids.flush();
   };
 
   const clear = () => {
@@ -916,22 +896,10 @@ export const createEffects = (
       source.dispose();
     }
 
-    for (const batch of batches) {
-      batch.dispose();
-    }
-
+    lights.dispose();
+    solids.dispose();
     atlas.dispose();
   };
 
-  const face = (pitch: number, yaw: number) => {
-    filmed = true;
-    squash = Math.sin(pitch);
-    lift = Math.cos(pitch);
-
-    for (const batch of batches) {
-      batch.face(pitch, yaw);
-    }
-  };
-
-  return { event, update, clear, dispose, face };
+  return { event, update, clear, dispose };
 };

@@ -184,7 +184,6 @@ export const createBatch = (
   map: CanvasTexture,
   additive: boolean,
   capacity: number,
-  depthTest = true,
 ) => {
   const geometry = new BufferGeometry();
 
@@ -210,7 +209,6 @@ export const createBatch = (
     map,
     vertexColors: true,
     transparent: true,
-    depthTest,
     depthWrite: false,
     toneMapped: false,
     side: DoubleSide,
@@ -223,10 +221,8 @@ export const createBatch = (
   mesh.renderOrder = additive ? 12 : 10;
   scene.add(mesh);
   const ink = new Color();
-  let cos = 1 / Math.hypot(0.82, 1);
-  let sin = cos * 0.82;
-  let turnX = 1;
-  let turnZ = 0;
+  const cos = 1 / Math.hypot(0.82, 1);
+  const sin = cos * 0.82;
   let count = 0;
 
   const draw = (
@@ -260,20 +256,13 @@ export const createBatch = (
       const a = (u * 2 - 1) * w;
       const b = (v * 2 - 1) * h;
 
-      const dx = ca * a - sa * b;
       const dy = sa * a + ca * b;
-
-      if (flat) {
-        positions.setXYZ(k, x + dx, y, z + dy);
-      } else {
-        positions.setXYZ(
-          k,
-          x + turnX * dx + turnZ * sin * dy,
-          y - cos * dy,
-          z - turnZ * dx + turnX * sin * dy,
-        );
-      }
-
+      positions.setXYZ(
+        k,
+        x + ca * a - sa * b,
+        y - (flat ? 0 : cos * dy),
+        z + (flat ? 1 : sin) * dy,
+      );
       colors.setXYZW(k, ink.r, ink.g, ink.b, alpha);
       uvs.setXY(k, ((cell % 3) + u) / 3, 1 - (Math.floor(cell / 3) + v) / 4);
     }
@@ -325,12 +314,6 @@ export const createBatch = (
 
   return {
     draw,
-    face(pitch: number, yaw: number) {
-      cos = Math.cos(pitch);
-      sin = Math.sin(pitch);
-      turnX = Math.cos(yaw);
-      turnZ = Math.sin(yaw);
-    },
     sector,
     flush,
     dispose() {
