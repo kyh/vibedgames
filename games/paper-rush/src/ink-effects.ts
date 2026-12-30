@@ -9,7 +9,8 @@ import {
   Vector3,
 } from "three";
 import type { Point } from "./sim.ts";
-import { boxes, HALF_X, HALF_Z } from "./map.ts";
+import type { Box } from "./map.ts";
+import { HALF_X, HALF_Z } from "./map.ts";
 
 export const ink = 0x13_19_41;
 export const white = 0xff_fb_e6;
@@ -149,6 +150,22 @@ export class InkBatch {
     this.triangle(color, opacity, -rx, -ry, rx, ry, -rx, ry);
   }
 
+  fold(base: Vector3, edge: Vector3, tip: Vector3, tint: number, alpha: number) {
+    this.origin.copy(base);
+    this.u.subVectors(edge, base);
+    this.v.subVectors(tip, base);
+    this.triangle(ink, alpha, -0.045, -0.034, 1.075, -0.034, -0.018, 1.06);
+    this.triangle(tint, alpha, 0, 0, 1, 0, 0, 1);
+    this.triangle(white, alpha * 0.89, 0, 0, 0.38, 0.04, 0, 1);
+    this.triangle(ink, alpha * 0.73, 0.36, 0.04, 0.42, 0.04, 0, 1);
+  }
+
+  filament(from: Vector3, to: Vector3, width: number, end: number, tint: number, alpha: number) {
+    this.stroke(from, to, width * 1.42, end * 1.42, ink, alpha * 0.89);
+    this.stroke(from, to, width, end, tint, alpha);
+    this.stroke(from, to, width * 0.33, end * 0.33, white, alpha);
+  }
+
   stroke(from: Vector3, to: Vector3, width: number, end: number, color: number, alpha: number) {
     this.origin.copy(from);
     this.u.subVectors(to, from);
@@ -203,7 +220,7 @@ export class InkBatch {
   }
 }
 
-export const surfaceNormal = (p: Point, n: Vector3) => {
+export const surfaceNormal = (p: Point, n: Vector3, boxes: Box[]) => {
   const { x, y, z } = p;
   const ax = Math.abs(x);
   const az = Math.abs(z);

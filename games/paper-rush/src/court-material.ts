@@ -1,5 +1,6 @@
 import { DoubleSide, Mesh, PlaneGeometry, ShaderMaterial } from "three";
 import type { Texture } from "three";
+import type { Court } from "./map.ts";
 import { court, stencils } from "./court-art.ts";
 
 const stock = `
@@ -10,18 +11,19 @@ float tooth(vec2 p) {
 }
 `;
 
-export const sky = (fibers: Texture) => {
+export const sky = (fibers: Texture, { id }: Court) => {
   const mesh = new Mesh(
     new PlaneGeometry(2, 2),
     new ShaderMaterial({
       depthWrite: false,
       fragmentShader: `
     varying vec3 ray;
+    uniform vec3 horizon;
+    uniform vec3 zenith;
     ${stock}
     void main(){
       vec3 d=normalize(ray);
-      vec3 cream=vec3(1.,0.93,0.755);
-      vec3 air=mix(cream,vec3(0.34,0.61,0.91),smoothstep(0.05,0.82,d.y));
+      vec3 air=mix(horizon,zenith,smoothstep(0.05,0.82,d.y));
       float sun=distance(d,normalize(vec3(-0.63,0.57,1.)));
       air=mix(air,vec3(1.0,0.96,0.77),0.57*(1.-smoothstep(0.,0.65,sun)));
       float disc=1.-smoothstep(0.086,0.088,sun);
@@ -30,7 +32,17 @@ export const sky = (fibers: Texture) => {
       gl_FragColor=vec4(air*(1.+0.55*tooth((d.xy+d.z*0.4)*6.)),1.);
       #include <colorspace_fragment>
     }`,
-      uniforms: { fibers: { value: fibers } },
+      uniforms: {
+        fibers: { value: fibers },
+        horizon: { value: id === "lotus" ? [1, 0.56, 0.34] : [1, 0.93, 0.755] },
+        zenith: {
+          value: {
+            district: [0.34, 0.61, 0.91],
+            lotus: [0.36, 0.16, 0.42],
+            skyport: [0.07, 0.58, 0.76],
+          }[id],
+        },
+      },
       vertexShader: `
     varying vec3 ray;
     void main(){
@@ -175,15 +187,26 @@ void main() {
 }
 `;
 
-export const surface = (fibers: Texture, seconds: { value: number }) =>
-  new ShaderMaterial({
+export const surface = (fibers: Texture, seconds: { value: number }, layout: Court) => {
+  const floor = court(layout);
+  const stencil = stencils(layout);
+
+  const material = new ShaderMaterial({
     fragmentShader,
     side: DoubleSide,
     uniforms: {
-      court: { value: court() },
+      court: { value: floor },
       fibers: { value: fibers },
       seconds,
-      stencil: { value: stencils() },
+      stencil: { value: stencil },
     },
     vertexShader,
   });
+
+  material.addEventListener("dispose", () => {
+    floor.dispose();
+    stencil.dispose();
+  });
+
+  return material;
+};

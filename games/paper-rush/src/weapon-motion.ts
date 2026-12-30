@@ -238,5 +238,5 @@ export const createWeapon = (hero: number) => {
 
   update(0, 0, false, 0, 0, 0);
 
-  return { draw, root, update };
+  return { draw, root, seal: parts.seal, update };
 };

@@ -15,6 +15,10 @@ interface SearchFaceProps {
   category: GameCategory | undefined;
 }
 
+const bringIntoView = (chosen: HTMLButtonElement | null) => {
+  chosen?.scrollIntoView({ block: "nearest", inline: "nearest" });
+};
+
 /**
  * The dock over the shelf. The input is uncontrolled: the query lives in the
  * URL, which the router updates in a transition, and a controlled input would
@@ -89,12 +93,13 @@ export const SearchFace = ({ query, category }: SearchFaceProps) => {
           <button
             type="button"
             key={option ?? "all"}
+            ref={category === option ? bringIntoView : undefined}
             aria-pressed={category === option}
             onClick={() => {
               filter({ category: option });
             }}
             className={cn(
-              "text-muted-foreground hover:text-foreground relative h-8 shrink-0 rounded-full px-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:ring-inset sm:px-3",
+              "text-muted-foreground hover:text-foreground relative h-8 shrink-0 scroll-mx-8 rounded-full px-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:ring-inset sm:px-3",
               category === option && "text-foreground",
             )}
           >

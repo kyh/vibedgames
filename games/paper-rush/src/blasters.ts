@@ -372,6 +372,12 @@ const slide = (hero: number, team: number, cellX?: number) => {
     }
   }
 
+  if (cellX === undefined) {
+    m.upright(ink, [0, -194, 61, 61, 77, 13], [0, -37, 24, 65, 86, 13]);
+    m.block(team, 0, -176, 55, 67, 25, 81, 9);
+    m.block(night, 0, -63, -135, 92, 70, 86, 12);
+  }
+
   const count = [9, 12, 7, 6, 8, 9, 5, 4, 10, 11][hero] ?? 8;
   const flash = muzzle(heavyArmor(hero) ? 112 : 74, accent(hero), count);
   flash.name = "muzzle";
@@ -382,7 +388,18 @@ const slide = (hero: number, team: number, cellX?: number) => {
   return { flash, weapon };
 };
 
-export const blaster = (hero: number, team: number) => slide(hero, team);
+export const blaster = (hero: number, team: number) => {
+  const parts = slide(hero, team);
+  const pack = new PaperMesh();
+  pack.block(ink, 0, 0, 0, 66, 130, 84, 13);
+  pack.block(team, 0, 0, 0, 68, 87, 87, 10);
+  pack.block(accent(hero), 0, -25, 0, 70, 17, 90, 4);
+  pack.block(paper, 0, -67, 0, 75, 21, 91, 8);
+  const cell = pack.build(team);
+  parts.weapon.add(cell);
+
+  return { ...parts, cell };
+};
 
 export const handRig = (hero: number) => {
   const cellX = [-77, -127, -82, -69, -116, -73, -99, -88, -109, -76][hero] ?? -79;

@@ -13,6 +13,7 @@ import { chest, eye } from "./motion.ts";
 import { InkBatch, gold, ink, jade, surfaceNormal, turn, white } from "./ink-effects.ts";
 import { Confetti, pool } from "./paper-effects.ts";
 import { Trail } from "./trail-effects.ts";
+import { CastArt } from "./cast-effects.ts";
 import { drawRipple, ripple, ribbon, speedLines, spells } from "./spell-effects.ts";
 
 const pigments = [0x19_49_ed, 0xf3_2c_1c];
@@ -66,7 +67,14 @@ const muzzle = () => ({ point: new Vector3(), valid: false });
 export class Effects {
   private readonly small = globalThis.matchMedia?.("(pointer:coarse)").matches ?? false;
   private readonly batch = new InkBatch(this.small ? 15_000 : 30_000);
-  private readonly scraps = new Confetti(this.small);
+  readonly powers = new CastArt(this.batch, this.small);
+  private seed = 1;
+  private readonly random = () => {
+    this.seed = (this.seed * 16_807) % 2_147_483_647;
+
+    return this.seed / 2_147_483_647;
+  };
+  private readonly scraps = new Confetti(this.small, this.random);
   private readonly tracers = pool(this.small ? 32 : 48, ray);
   private readonly marks = pool(this.small ? 34 : 68, mark);
   private readonly stars = pool(34, mark);
@@ -88,7 +96,9 @@ export class Effects {
     this.reset();
   }
   reset() {
+    this.seed = 1;
     this.flash.reset();
+    this.powers.reset();
     this.batch.mesh.visible = false;
     this.link = 0;
 
@@ -128,7 +138,7 @@ export class Effects {
     s.p.copy(p);
     s.size = size;
     s.tint = color;
-    s.spin = Math.random() * turn;
+    s.spin = this.random() * turn;
   }
 
   private wave(p: Point, color: number, radius: number, rays = 16, twist = 0) {
@@ -141,8 +151,8 @@ export class Effects {
     w.twist = twist;
   }
 
-  private impact(p: Point, tint: number, pellet: boolean) {
-    const normal = surfaceNormal(p, this.direction);
+  private impact(match: Match, p: Point, tint: number, pellet: boolean) {
+    const normal = surfaceNormal(p, this.direction, match.court.boxes);
 
     if (!normal) {
       return;
@@ -151,8 +161,8 @@ export class Effects {
     const m = this.marks.emit(3.2);
     m.p.copy(p);
     m.normal.copy(normal);
-    m.size = (pellet ? 0.088 : 0.153) * (0.75 + Math.random() * 0.4);
-    m.spin = Math.random() * turn;
+    m.size = (pellet ? 0.088 : 0.153) * (0.75 + this.random() * 0.4);
+    m.spin = this.random() * turn;
     m.tint = tint;
     const spot = this.point.copy(p).addScaledVector(normal, 0.083);
     this.star(spot, gold, pellet ? 0.115 : 0.27);
@@ -163,7 +173,7 @@ export class Effects {
     }
   }
 
-  private shot(a: Actor, from: Point, points: Point[], tint: number) {
+  private shot(match: Match, a: Actor, from: Point, points: Point[], tint: number) {
     const pellet = points.length > 1;
     const heavy = a.hero === 4 || a.hero === 6;
     const scale = heavy ? 1.65 : 1;
@@ -187,31 +197,26 @@ export class Effects {
       line.to.copy(p);
       line.width = (pellet ? 0.009 : 0.016) * scale;
       line.tint = color;
-      this.impact(p, color, pellet);
+      this.impact(match, p, color, pellet);
     }
   }
 
   private cast(a: Actor, slot: "shift" | "ability") {
     const spell = spells[a.hero];
-    const { tint, rays, skew } = spell;
-    const radius = spell[slot];
+    this.powers.emit(a, slot);
 
-    if (a.id === 0 && !this.reduced) {
-      this.flash.cast(a, spell, slot);
+    const moving = a.dash > 0 || a.haste > 0 || a.hero === 3 || a.hero === 2;
+
+    if (a.id === 0 && !this.reduced && slot === "shift" && moving) {
+      this.flash.cast(a, spell);
     }
 
-    this.wave(a, tint, radius, rays, skew);
-
-    if (a.hero === 5 || a.hero === 8) {
-      this.wave(a, tint, radius * 0.64, rays, -skew);
-    }
-
-    this.scraps.burst(a, tint, slot === "shift" ? 12 : 20, 0.14);
+    this.scraps.burst(a, spell.tint, slot === "shift" ? 8 : 12, 0.12);
   }
 
   private connect(a: Actor, from: Point, to: Point) {
     const color = spells[a.hero].tint;
-    this.links[this.link % this.links.length]?.emit(a.hero, from, to, color);
+    this.links[this.link % this.links.length]?.emit(a, from, to, color, this.powers.socket(a.id));
     this.link += 1;
     this.scraps.burst(a.hero === 8 || a.hero === 3 ? from : to, color, 8, 0.115);
   }
@@ -244,7 +249,7 @@ export class Effects {
 
     switch (event.type) {
       case "shot": {
-        this.shot(a, event.from, event.to, tint);
+        this.shot(match, a, event.from, event.to, tint);
         break;
       }
 
@@ -367,7 +372,9 @@ export class Effects {
         a.dash > 0 ? 0.17 : 0.056,
       );
     }
+  }
 
+  private blades(match: Match, dt: number) {
     for (const [team, model] of this.razors.entries()) {
       const blade = match.blades.find((b) => match.actors[b.owner]?.team === team);
       model.visible = Boolean(blade);
@@ -385,6 +392,11 @@ export class Effects {
       }
 
       const tint = blade?.returning === true ? gold : (pigments[team] ?? ink);
+
+      if (blade && !this.reduced) {
+        this.powers.blade(model, tint);
+      }
+
       this.wings[team]?.draw(
         this.batch,
         dt,
@@ -401,6 +413,7 @@ export class Effects {
     const { player } = match;
     batch.begin(eye(player), player.yaw, player.pitch);
     this.flash.update(dt, reducedMotion);
+    this.powers.draw(dt, reducedMotion);
 
     for (const arc of this.links) {
       arc.update(batch, dt, reducedMotion);
@@ -408,6 +421,7 @@ export class Effects {
 
     this.beams(dt);
     this.trailsFor(match, dt);
+    this.blades(match, dt);
     this.stars.draw(dt, (m, t) => {
       const distance = m.p.distanceTo(batch.eye);
 

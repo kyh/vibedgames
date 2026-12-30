@@ -196,12 +196,16 @@ export const browseInput = z.object({
     .trim()
     .max(100)
     .optional()
-    .describe("Words to match against a game's name, description, category and tags"),
+    .describe(
+      "Words to match against a game's name, description, categories, tags and other words people search for it by",
+    ),
   tag: z.enum(GAME_TAGS).optional().describe("Only games with this tag"),
 });
 
 const galleryGame = z.object({
-  category: z.enum(GAME_CATEGORIES),
+  categories: z
+    .array(z.enum(GAME_CATEGORIES))
+    .describe("Every category it is in, the main one first"),
   coverUrl: z.url().describe("Landscape cover image"),
   description: z.string(),
   name: z.string(),

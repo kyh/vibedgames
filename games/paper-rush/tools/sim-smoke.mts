@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ability, fire, moveBlades, shift } from "../src/combat.ts";
-import { BASE_Z, HALF_X, HALF_Z, boxes } from "../src/map.ts";
-import { RADIUS, eye } from "../src/motion.ts";
+import { BASE_Z, HALF_X, HALF_Z, courts } from "../src/map.ts";
+import { RADIUS, eye, clearPath, floor } from "../src/motion.ts";
 import { Match, heroes, heroIds, visible } from "../src/sim.ts";
 import type { Hero, Input } from "../src/sim.ts";
 
@@ -111,7 +111,7 @@ test("shots and dashes obey the same solid cover; magazine empties then auto-rel
   a.z = 12;
   b.x = 8;
   b.z = 3;
-  assert.ok(!visible(eye(a), eye(b)));
+  assert.ok(!visible(eye(a), eye(b), match.court.boxes));
   fire(match, a);
   assert.equal(b.hp, heroes[b.hero].hp);
   b.hp = 0;
@@ -207,7 +207,7 @@ test("bot teams navigate, contest objectives and finish a seeded match in bounds
         assert.ok(Math.abs(a.x) <= HALF_X - RADIUS && Math.abs(a.z) <= HALF_Z - RADIUS);
         assert.ok(a.y >= 0 && a.y < 7);
         assert.ok(
-          !boxes.some(
+          !match.court.boxes.some(
             (b) =>
               a.y < b.height &&
               a.x > b.minX - RADIUS &&
@@ -401,4 +401,59 @@ test("seeded squads are reproducible, balanced, varied and include every bot her
   }
 
   assert.deepEqual(seen, new Set(heroIds));
+});
+
+test("every arena starts with clear players, stands and health pickups", () => {
+  for (const court of courts) {
+    const match = new Match(0, 97, court);
+
+    for (const location of [...match.actors, ...match.packs, ...match.flags]) {
+      assert.ok(clearPath(location, location, court.boxes), court.name);
+    }
+
+    assert.ok(clearPath(match.player, { x: 0, z: 16 }, court.boxes), court.name);
+  }
+});
+
+test("new maps break opposing spawn sightlines and bots complete flag runs", () => {
+  for (const court of courts.slice(1)) {
+    const match = new Match(0, 1, court);
+
+    for (const blue of match.actors.slice(0, 3)) {
+      for (const red of match.actors.slice(3)) {
+        assert.ok(!visible(eye(blue), eye(red), court.boxes), court.name);
+      }
+    }
+
+    for (let i = 0; i < 60 * 240 && match.winner === null; i += 1) {
+      match.step(tick, idle);
+    }
+
+    assert.notEqual(match.winner, null, court.name);
+    assert.ok(
+      match.events.some((e) => e.type === "flag" && e.action === "capture"),
+      court.name,
+    );
+  }
+});
+
+test("arena collision is isolated per match and Skyport's second cargo tier is reachable", () => {
+  const skyport = courts.find((court) => court.id === "skyport");
+  const lotus = courts.find((court) => court.id === "lotus");
+  assert.ok(skyport && lotus);
+  const first = new Match(0, 1, skyport);
+  const second = new Match(0, 1, lotus);
+  const perch = { x: -8, z: 8.5 };
+
+  assert.equal(floor(perch, first.court.boxes), 2.4);
+  assert.equal(floor(perch, second.court.boxes), 0);
+  first.player.x = -8;
+  first.player.z = 15.5;
+  advance(first, 1, { forward: 1, jump: true });
+  advance(first, 32, { forward: 1 });
+  assert.equal(first.player.y, 1.2);
+  advance(first, 1, { forward: 1, jump: true });
+  advance(first, 18, { forward: 1 });
+  advance(first, 14);
+  assert.equal(first.player.y, 2.4);
 });

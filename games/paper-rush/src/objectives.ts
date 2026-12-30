@@ -14,7 +14,7 @@ import {
   SRGBColorSpace,
 } from "three";
 import type { Scene } from "three";
-import { packs } from "./map.ts";
+import { courts } from "./map.ts";
 import { PaperMesh, stock } from "./paper-mesh.ts";
 import type { Match, Team } from "./sim.ts";
 
@@ -290,12 +290,12 @@ export const createObjectives = (scene: Scene) => {
   const plus = firstAid();
   const mint = new MeshBasicMaterial({ color: MINT });
 
-  const pickups = packs.map(({ x, z }) => {
+  const length = Math.max(...courts.map((court) => court.packs.length));
+
+  const pickups = Array.from({ length }, () => {
     const cross = plus.clone();
     const ring = new Mesh(new RingGeometry(0.42, 0.51, 36), mint);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(x, 0.009, z);
-    cross.position.set(x, 0.8, z);
     scene.add(cross, ring);
 
     return { cross, ring };
@@ -306,7 +306,19 @@ export const createObjectives = (scene: Scene) => {
     redFlag(match, reducedMotion);
 
     for (const [i, { cross, ring }] of pickups.entries()) {
-      const cooldown = match.packs[i]?.cooldown ?? 0;
+      const pack = match.packs[i];
+
+      ring.visible = Boolean(pack);
+
+      if (!pack) {
+        cross.visible = false;
+
+        continue;
+      }
+
+      const { x, z, cooldown } = pack;
+      ring.position.set(x, 0.009, z);
+      cross.position.set(x, 0.8, z);
       cross.visible = cooldown === 0;
       ring.geometry.setDrawRange(0, 6 * Math.floor(36 * Math.max(0, 1 - cooldown / 10)));
 

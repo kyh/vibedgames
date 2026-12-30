@@ -89,11 +89,11 @@ export const blenderRenderInput = z
     view: renderInput.shape.view
       .unwrap()
       .optional()
-      .describe("GLB view (front, side, back, top or three-quarter)"),
+      .describe("GLB view (front, left, back, right, top or three-quarter)"),
     engine: renderInput.shape.engine
       .unwrap()
       .optional()
-      .describe("GLB rendering engine (cycles or workbench)"),
+      .describe("GLB rendering engine (cycles, workbench or paint)"),
     transparent: renderInput.shape.transparent
       .unwrap()
       .optional()

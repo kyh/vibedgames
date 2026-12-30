@@ -314,7 +314,7 @@ export class Controller {
       const vertical = Math.atan2(point.y - from.y, Math.hypot(x, z)) - this.pitch;
       const angle = Math.hypot(horizontal, vertical);
 
-      if (angle < error && visible(from, point)) {
+      if (angle < error && visible(from, point, match.court.boxes)) {
         error = angle;
         yaw = horizontal;
         pitch = vertical;

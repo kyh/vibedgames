@@ -1,3 +1,4 @@
+import type { Court } from "./map.ts";
 import { BASE_Z } from "./map.ts";
 
 export type Hero = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
@@ -283,6 +284,7 @@ export class Actor {
 }
 
 export interface World {
+  readonly court: Court;
   actors: Actor[];
   flags: [Flag, Flag];
   events: SimEvent[];

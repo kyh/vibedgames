@@ -81,7 +81,9 @@ export class Confetti {
   private readonly tail = new Vector3();
   private readonly direction = new Vector3();
   private readonly scale: number;
-  constructor(small: boolean) {
+  private readonly random: () => number;
+  constructor(small: boolean, random: () => number) {
+    this.random = random;
     this.scale = small ? 0.62 : 1;
     this.particles = pool(small ? 170 : 320, createScrap);
   }
@@ -100,21 +102,21 @@ export class Confetti {
     const heal = kind === "cross";
     const spark = kind === "spark";
     const count = Math.ceil(n * this.scale);
-    const start = Math.random() * turn;
+    const start = this.random() * turn;
 
     for (let i = 0; i < count; i += 1) {
       const angle = start + (i * turn) / count;
-      const height = Math.random();
+      const height = this.random();
       const slow = celebrate || heal;
       const life = slow ? 0.7 + height * 0.58 : 0.25 + height * 0.38;
       const p = this.particles.emit(spark ? 0.12 + height * 0.12 : life);
-      const radial = heal ? 0.4 : 1 + Math.random() * 4;
+      const radial = heal ? 0.4 : 1 + this.random() * 4;
       p.v.set(Math.cos(angle) * radial, height * 5, Math.sin(angle) * radial);
       p.p.copy(point);
 
       if (heal) {
         p.p.addScaledVector(p.v, 1.8);
-        p.p.y = point.y - 0.9 + Math.random() * 0.5;
+        p.p.y = point.y - 0.9 + this.random() * 0.5;
         p.v.y = 1.3 + height;
       }
 
@@ -136,7 +138,7 @@ export class Confetti {
         p.tint = celebrate ? gold : ink;
       }
 
-      p.size = size * (0.5 + Math.random() * 0.62);
+      p.size = size * (0.5 + this.random() * 0.62);
       p.spin = angle;
       p.kind = kind;
     }
@@ -147,8 +149,8 @@ export class Confetti {
       const { p, v, tint, size, spin, kind } = bit;
       const heal = kind === "cross";
       const spark = kind === "spark";
-      const scale = size * Math.min(1, (1 - t) * 3);
       const d = p.distanceTo(batch.eye);
+      const scale = Math.min(size, d * 0.069) * Math.min(1, (1 - t) * 3);
       const clip = Math.min(1, Math.max(0, (d - 0.44) * 1.8));
       const opacity = clip * (reduce ? 0.47 : 1);
 

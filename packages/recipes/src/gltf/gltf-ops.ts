@@ -1,4 +1,4 @@
-import type { Accessor, Document, Node, Scene } from "@gltf-transform/core";
+import type { Accessor, Document, Node, Primitive, Scene, Skin } from "@gltf-transform/core";
 import type { RouterOutputs } from "@repo/contract";
 import type { optimizeInput } from "@repo/contract/asset/asset-schema";
 import type { addAnimationsInput } from "@repo/contract/asset/recipe-schema";
@@ -7,7 +7,6 @@ import { ImageUtils, Logger, WebIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import {
   dedup,
-  getBounds,
   meshopt,
   prune,
   quantize,
@@ -34,6 +33,8 @@ export class SkeletonMismatchError extends Error {
 type Vec3 = [number, number, number];
 
 type Quat = [number, number, number, number];
+
+const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const;
 
 const loadMeshopt = async () => {
   const [{ MeshoptDecoder }, { MeshoptEncoder }, { MeshoptSimplifier }] = await Promise.all([
@@ -86,6 +87,71 @@ const sceneOf = (doc: Document) => {
   }
 
   return scene;
+};
+
+type Matrix = ReturnType<Node["getWorldMatrix"]>;
+
+const apply: (m: Matrix, p: readonly number[]) => Vec3 = (m, [x = 0, y = 0, z = 0]) => [
+  m[0] * x + m[4] * y + m[8] * z + m[12],
+  m[1] * x + m[5] * y + m[9] * z + m[13],
+  m[2] * x + m[6] * y + m[10] * z + m[14],
+];
+
+type Place = (i: number, point: readonly number[]) => Vec3;
+
+const skinnedPlace: (prim: Primitive, skin: Skin) => Place = (prim, skin) => {
+  const joints = skin.listJoints().map((joint) => joint.getWorldMatrix());
+  const inverse = skin.getInverseBindMatrices();
+  const [indices, weights] = [prim.getAttribute("JOINTS_0"), prim.getAttribute("WEIGHTS_0")];
+
+  return (i, point) => {
+    const weight = weights?.getElement(i, []) ?? [1];
+    const total = weight.reduce((sum, w) => sum + w, 0) || 1;
+    const place: Vec3 = [0, 0, 0];
+
+    for (const [k, joint] of (indices?.getElement(i, []) ?? [0]).entries()) {
+      const matrix = joints[joint];
+      const share = (weight[k] ?? 0) / total;
+
+      if (matrix && share > 0) {
+        const bind = inverse?.getElement<Matrix>(joint, [...IDENTITY]);
+        const at = apply(matrix, bind ? apply(bind, point) : point);
+        place[0] += at[0] * share;
+        place[1] += at[1] * share;
+        place[2] += at[2] * share;
+      }
+    }
+
+    return place;
+  };
+};
+
+// WARNING: gltf-transform's own getBounds ignores skins, which hold a quantized character's scale.
+const getBounds = (scene: Scene) => {
+  const min: Vec3 = [Infinity, Infinity, Infinity];
+  const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+
+  scene.traverse((node) => {
+    const skin = node.getSkin();
+    const world = node.getWorldMatrix();
+
+    for (const prim of node.getMesh()?.listPrimitives() ?? []) {
+      const position = prim.getAttribute("POSITION");
+      const place = skin ? skinnedPlace(prim, skin) : null;
+      const point: number[] = [];
+
+      for (let i = 0; i < (position?.getCount() ?? 0); i += 1) {
+        position?.getElement(i, point);
+
+        for (const [axis, value] of (place?.(i, point) ?? apply(world, point)).entries()) {
+          min[axis] = Math.min(min[axis] ?? value, value);
+          max[axis] = Math.max(max[axis] ?? value, value);
+        }
+      }
+    }
+  });
+
+  return { max, min };
 };
 
 const round = (n: number) => Math.round(n * 1e4) / 1e4;

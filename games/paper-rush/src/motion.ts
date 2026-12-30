@@ -1,4 +1,4 @@
-import { boxes, HALF_X, HALF_Z } from "./map.ts";
+import { HALF_X, HALF_Z } from "./map.ts";
 import type { Box } from "./map.ts";
 import { heroes } from "./roster.ts";
 import type { Actor, Input, Point } from "./roster.ts";
@@ -52,13 +52,13 @@ const entry = (a: Spot, d: Spot, b: Box, margin: number, start: number, end: num
   return near <= far ? near : Infinity;
 };
 
-export const clearPath = (a: Spot, b: Spot, margin = RADIUS) => {
+export const clearPath = (a: Spot, b: Spot, boxes: Box[], margin = RADIUS) => {
   const delta = { x: b.x - a.x, z: b.z - a.z };
 
   return !boxes.some((box) => entry(a, delta, box, margin, 0, 1) <= 1);
 };
 
-export const blink = (a: Actor, range: number) => {
+export const blink = (a: Actor, range: number, boxes: Box[]) => {
   const ray = direction(a.yaw, 0);
   let travel = range;
 
@@ -73,7 +73,7 @@ export const blink = (a: Actor, range: number) => {
   a.z = Math.max(-HALF_Z + RADIUS, Math.min(HALF_Z - RADIUS, a.z + ray.z * travel));
 };
 
-export const wallDistance = (origin: Point, ray: Point, limit: number) => {
+export const wallDistance = (origin: Point, ray: Point, limit: number, boxes: Box[]) => {
   let hit = limit;
 
   if (ray.y < 0) {
@@ -108,16 +108,16 @@ export const wallDistance = (origin: Point, ray: Point, limit: number) => {
   return hit;
 };
 
-export const visible = (a: Point, b: Point) => {
+export const visible = (a: Point, b: Point, boxes: Box[]) => {
   const ray = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
 
-  return wallDistance(a, ray, 1) >= 1 - 1e-6;
+  return wallDistance(a, ray, 1, boxes) >= 1 - 1e-6;
 };
 
 const overlaps = (a: Spot, b: Box) =>
   a.x > b.minX - RADIUS && a.x < b.maxX + RADIUS && a.z > b.minZ - RADIUS && a.z < b.maxZ + RADIUS;
 
-export const floor = (a: Spot) => {
+export const floor = (a: Spot, boxes: Box[]) => {
   let y = 0;
 
   for (const b of boxes) {
@@ -129,7 +129,7 @@ export const floor = (a: Spot) => {
   return y;
 };
 
-const slide = (a: Actor, dx: number, dz: number) => {
+const slide = (a: Actor, dx: number, dz: number, boxes: Box[]) => {
   a.x = Math.max(-HALF_X + RADIUS, Math.min(HALF_X - RADIUS, a.x + dx));
 
   for (const b of boxes) {
@@ -147,7 +147,7 @@ const slide = (a: Actor, dx: number, dz: number) => {
   }
 };
 
-const giveSpace = (a: Actor, actors: Actor[]) => {
+const giveSpace = (a: Actor, actors: Actor[], boxes: Box[]) => {
   for (let i = actors.length - 1; i >= 0; i -= 1) {
     const b = actors[i];
 
@@ -163,14 +163,14 @@ const giveSpace = (a: Actor, actors: Actor[]) => {
     }
 
     if (d < 1e-6) {
-      slide(a, gap, 0);
+      slide(a, gap, 0, boxes);
     } else {
-      slide(a, ((a.x - b.x) * gap) / d, ((a.z - b.z) * gap) / d);
+      slide(a, ((a.x - b.x) * gap) / d, ((a.z - b.z) * gap) / d, boxes);
     }
   }
 };
 
-export const move = (a: Actor, input: Input, dt: number, actors: Actor[]) => {
+export const move = (a: Actor, input: Input, dt: number, actors: Actor[], boxes: Box[]) => {
   const c = Math.cos(a.yaw);
   const s = Math.sin(a.yaw);
   const norm = Math.max(1, Math.hypot(input.right, input.forward));
@@ -183,10 +183,10 @@ export const move = (a: Actor, input: Input, dt: number, actors: Actor[]) => {
     a.vz += ((-input.right * s - input.forward * c) * run - a.vz) * blend;
   }
 
-  slide(a, (a.vx + a.pushX) * dt, (a.vz + a.pushZ) * dt);
+  slide(a, (a.vx + a.pushX) * dt, (a.vz + a.pushZ) * dt, boxes);
 
   if (a.id !== 0) {
-    giveSpace(a, actors);
+    giveSpace(a, actors, boxes);
   }
 
   a.pushX *= Math.exp(-5 * dt);
@@ -203,7 +203,7 @@ export const move = (a: Actor, input: Input, dt: number, actors: Actor[]) => {
   }
 
   a.vy -= 22 * dt;
-  const ground = floor(a);
+  const ground = floor(a, boxes);
   a.y = Math.max(ground, a.y + a.vy * dt);
   a.grounded = a.y <= ground;
 

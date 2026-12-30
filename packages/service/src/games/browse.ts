@@ -4,7 +4,7 @@ import { filterGames, gameUrl, SITE_URL } from "@repo/contract/games/featured-ga
 /** The site's featured games, filtered by `query` words (all must match), `category` and `tag`. */
 export const browseGames = (input: BrowseInput) => {
   const games = filterGames(input).map((game) => ({
-    category: game.category,
+    categories: [...game.categories],
     coverUrl: `${SITE_URL}${game.preview}`,
     description: game.description,
     name: game.name,

@@ -1,5 +1,10 @@
 import { Scene as World, Vector3, WebGLRenderer } from "three";
 
+import { GOAL_TIME } from "./sim.ts";
+import { FINALE_SPEED, GoalReplay, REPLAY_START, REPLAY_IMPACT } from "./replay.ts";
+import { Blast } from "./blast.ts";
+import { volleyLanding } from "./sport.ts";
+import { courtBall } from "./sport-ball.ts";
 import { createArena } from "./arena.ts";
 import { ChaseCamera } from "./camera.ts";
 import { ballIndicator, lightPool, makeDriver, makePad, shadow } from "./effects.ts";
@@ -15,13 +20,25 @@ export class Scene {
   private readonly renderer: WebGLRenderer;
   private readonly world = new World();
   private readonly sky = makeSky();
-  private readonly ball = createBall();
+  private readonly balls = {
+    soccer: createBall(),
+    basketball: courtBall(true),
+    volleyball: courtBall(false),
+  };
+  private ball = this.balls.soccer;
+  readonly tape = new GoalReplay();
+  readonly echoes: MatchEvent[] = [];
+  private replaying = false;
+  private finish?: MatchEvent;
+  private readonly burst = new Blast();
   private readonly shade = shadow();
   private readonly ring = ballIndicator();
+  private readonly landing = ballIndicator();
   private readonly drivers = [makeDriver(0), makeDriver(1)];
   private readonly views = [new ChaseCamera(), new ChaseCamera()];
   private readonly pads: ReturnType<typeof makePad>[];
-  private readonly arena = createArena();
+  private arena: ReturnType<typeof createArena>;
+  private readonly arenas = new Map<Match["sport"], ReturnType<typeof createArena>>();
   private readonly sparks = new Bursts();
   private readonly marks = new TireMarks();
   private readonly wake = new Wake(6, 0.22);
@@ -34,13 +51,15 @@ export class Scene {
   private elapsed = 0;
   private shake = 0;
   private start = 0;
-  private wide = false;
+  private wide = true;
   private tracking = true;
   reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   constructor(canvas: HTMLCanvasElement, m: Match) {
     this.renderer = new WebGLRenderer({ alpha: false, antialias: false, canvas });
     this.renderer.setScissorTest(true);
+    this.arena = createArena(m.sport);
+    this.arenas.set(m.sport, this.arena);
     this.pads = m.pads.map((p) => makePad(p.x, p.y));
     this.world.add(
       this.sky,
@@ -48,9 +67,11 @@ export class Scene {
       this.marks.mesh,
       this.wake.mesh,
       this.flash,
+      this.burst.root,
       this.ball,
       this.shade,
       this.ring,
+      this.landing,
       this.sparks.root,
       ...this.drivers.map((c) => c.root),
       ...this.pads.map((p) => p.base),
@@ -59,6 +80,7 @@ export class Scene {
 
   private clearFx() {
     this.sparks.clear();
+    this.burst.clear();
     this.marks.clear();
     this.wake.clear();
     this.impact = 0;
@@ -83,6 +105,9 @@ export class Scene {
   get effects() {
     return {
       particles: this.sparks.count,
+      replay: this.replaying,
+      ballVisible: this.ball.visible,
+      explosion: this.burst.root.visible,
       reduced: this.reduced,
       shake: this.shake,
       streak: this.wake.mesh.visible,
@@ -90,7 +115,18 @@ export class Scene {
     };
   }
 
-  reset() {
+  reset(m: Match) {
+    if (this.ball !== this.balls[m.sport]) {
+      this.world.remove(this.arena, this.ball);
+      this.arena = this.arenas.get(m.sport) ?? createArena(m.sport);
+      this.arenas.set(m.sport, this.arena);
+      this.ball = this.balls[m.sport];
+      this.world.add(this.arena, this.ball);
+    }
+
+    this.finish = undefined;
+    this.replaying = false;
+    this.tape.reset();
     this.clearFx();
     this.elapsed = 0;
     this.lastPhase = "kickoff";
@@ -145,6 +181,14 @@ export class Scene {
       this.dashes[e.team] = 0.23;
     }
 
+    if (e.type === "goal") {
+      this.finish = e;
+
+      if (!this.reduced) {
+        this.burst.start(e);
+      }
+    }
+
     if (this.reduced || ["go", "over", "overtime"].includes(e.type)) {
       return;
     }
@@ -163,7 +207,7 @@ export class Scene {
     this.sparks.emit(e);
   }
 
-  private update(m: Match, dt: number) {
+  private update(m: Match, dt: number, age: number) {
     if (m.phase === "kickoff" && this.lastPhase !== "kickoff") {
       this.clearFx();
       this.ball.rotation.set(0, 0, 0);
@@ -175,11 +219,11 @@ export class Scene {
     this.start = Math.max(0, this.start - dt);
     const t = this.reduced ? 0 : this.elapsed;
     const goal = m.phase === "goal";
-    this.arena.update(t, goal ? m.lastGoal : null, goal ? 1.75 - m.phaseTime : -1, this.reduced);
+    this.arena.update(t, goal ? m.lastGoal : null, goal ? age : -1, this.reduced);
     this.impact = Math.max(0, this.impact - dt);
     this.flash.visible = this.impact > 0;
     this.flash.material.opacity = Math.min(0.78, this.impact * 4);
-    this.flash.scale.setScalar(goal ? 84 : 28);
+    this.flash.scale.setScalar(goal ? 58 : 28);
     this.marks.update(dt);
 
     for (const c of m.cars) {
@@ -201,6 +245,7 @@ export class Scene {
 
       if (obj) {
         const ready = !pad.cooldown;
+        obj.base.scale.setScalar(this.wide ? 0.8 : 1);
         obj.center.visible = ready;
         obj.light.visible = ready;
         obj.symbol.visible = ready;
@@ -211,9 +256,14 @@ export class Scene {
 
     this.updateBall(m, dt, t);
     this.sparks.update(dt);
+    this.burst.update(dt);
   }
   private updateBall(m: Match, dt: number, t: number) {
     const b = m.ball;
+    const visible = m.phase === "play" || m.phase === "kickoff";
+    this.ball.visible = visible;
+    this.shade.visible = visible;
+    this.ring.visible = visible;
     this.ball.position.set(b.x, b.z + 10, b.y);
     const speed = Math.hypot(b.vx, b.vy);
 
@@ -233,6 +283,47 @@ export class Scene {
       m.lastTouch ?? 0,
     );
     this.ring.position.set(b.x, 0.32, b.y);
+    this.landing.visible = m.sport === "volleyball" && m.lastTouch !== null && b.z > 4 && visible;
+
+    if (this.landing.visible) {
+      const spot = volleyLanding(b);
+      this.landing.position.set(spot.x, 0.4, spot.y);
+      this.landing.scale.setScalar(1.54 + (this.reduced ? 0 : Math.cos(7 * t) * 0.18));
+      this.landing.material.color.set("#ff5914");
+    }
+  }
+
+  private advance(m: Match, dt: number) {
+    const age = m.phase === "goal" ? GOAL_TIME - m.phaseTime : -1;
+    const replay = age >= REPLAY_START && !this.reduced;
+    const progress = (age - REPLAY_START) / (REPLAY_IMPACT - REPLAY_START);
+    const finale = replay && progress >= 1;
+    const pace = finale ? dt * FINALE_SPEED : dt;
+    this.echoes.length = 0;
+    let viewing = m;
+
+    if (finale) {
+      if (this.lastPhase === "play" && this.finish) {
+        this.echoes.push(this.finish);
+      }
+
+      viewing = this.tape.finale(m, pace, this.echoes);
+    } else if (replay) {
+      viewing = this.tape.sample(m, progress);
+    }
+
+    if (replay && !this.replaying) {
+      this.clearFx();
+    }
+
+    for (const e of this.echoes) {
+      this.event(e);
+    }
+
+    this.replaying = replay;
+    this.update(viewing, pace, replay ? (age - REPLAY_IMPACT) * FINALE_SPEED : age);
+
+    return { replay, progress, viewing };
   }
 
   draw(ctx: CanvasRenderingContext2D, m: Match, dt: number, duo: boolean) {
@@ -240,9 +331,14 @@ export class Scene {
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     const portrait = window.matchMedia("(orientation: portrait)").matches;
     const touch = window.matchMedia("(any-pointer: coarse)").matches;
-    const h = portrait || duo || aspect < 1.5 ? 432 : 360;
-    const w = Math.max(4, 4 * Math.round((h * aspect) / 4));
-    const scale = 0.5;
+    let h = duo || aspect < 1.5 ? 432 : 360;
+
+    if (portrait && !duo) {
+      h = Math.min(828, Math.max(468, Math.round(250 / aspect / 4) * 4));
+    }
+
+    const w = Math.max(8, 8 * Math.round((h * aspect) / 8));
+    const scale = 0.75;
 
     if (canvas.width !== w || canvas.height !== h || this.renderer.domElement.width !== w * scale) {
       canvas.width = w;
@@ -250,7 +346,7 @@ export class Scene {
       this.renderer.setSize(w * scale, h * scale, false);
     }
 
-    this.update(m, dt);
+    const { replay, progress, viewing } = this.advance(m, dt);
     ctx.clearRect(0, 0, w, h);
     const split = duo && (portrait || m.phase !== "goal");
     const width = split && !portrait ? w / 2 : w;
@@ -267,7 +363,7 @@ export class Scene {
       const y = portrait ? height * team : 0;
       const inverted = portrait && touch && team === 1;
       rig.update(
-        m,
+        viewing,
         team,
         width / height,
         dt,
@@ -276,6 +372,7 @@ export class Scene {
         this.shake * 0.055,
         this.reduced,
         this.tracking,
+        replay ? { impactY: m.ball.y, progress } : undefined,
       );
       const camera = rig.lens;
       this.sky.position.copy(camera.position);
@@ -300,6 +397,7 @@ export class Scene {
           reduced: this.reduced,
           team,
           time: this.elapsed,
+          touch,
           tracking: this.tracking,
           w: width,
           wide: this.wide,

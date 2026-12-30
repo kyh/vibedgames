@@ -360,7 +360,7 @@ describe("mcp endpoint", () => {
   test("browses games anonymously, as text for the model and structured content for the view", async () => {
     const { body } = await rpc(
       "tools/call",
-      { arguments: { tag: "camera" }, name: "games_browse" },
+      { arguments: { category: "webcam" }, name: "games_browse" },
       { session: null },
     );
 

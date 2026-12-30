@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { NET_X } from "./sport.ts";
 import type { Car, MatchEvent, Team } from "./sim.ts";
 
 const tau = 2 * Math.PI;
@@ -153,16 +154,16 @@ export class Bursts {
 
     if (upright) {
       mesh.rotation.set(0, Math.PI / 2, 0);
-      mesh.position.set(e.x > 200 ? 396 : 4, 21, e.y);
+      mesh.position.set(e.x, e.z + 10, e.y);
     }
   }
 
   private goal(e: MatchEvent) {
-    const side = e.x > 200 ? -1 : 1;
+    const side = e.x > NET_X ? -1 : 1;
     const color = teamColor(e.team);
     this.wave(e, 47, 0.4, 0, true, 1);
     this.wave(e, 66, 0.53, 0.09, true, color + 1);
-    this.wave(e, 115, 0.73, 0, false, color + 1);
+    this.wave(e, 260, 0.8, 0, false, color + 1);
 
     for (let i = 0; i < 40; i += 1) {
       const angle = (i * tau) / 40;
@@ -171,7 +172,7 @@ export class Bursts {
         "blast",
         i % 3 ? color + 1 : 1,
         e.x,
-        19,
+        e.z + 10,
         e.y,
         side * (25 + this.random() * 50),
         Math.sin(angle) * speed,
@@ -191,7 +192,7 @@ export class Bursts {
         tint,
         e.x + side * 10,
         2,
-        120 + post * 40,
+        e.y + post * 26,
         side * (12 + this.random() * 58),
         81 + this.random() * 79,
         post * (this.random() - 0.36) * 85,
@@ -272,6 +273,22 @@ export class Bursts {
           0.14 + this.random() * 0.16,
         );
       }
+    }
+  }
+
+  shed(c: Car) {
+    for (let i = 0; i < 2; i += 1) {
+      this.spawn(
+        "glitter",
+        i ? teamColor(c.team) + 1 : 0,
+        c.x + (this.random() - 0.5) * 12,
+        c.z + 4 + this.random() * 8,
+        c.y + (this.random() - 0.5) * 12,
+        c.vx * 0.25,
+        10 + this.random() * 20,
+        c.vy * 0.25,
+        0.25 + this.random() * 0.3,
+      );
     }
   }
 
