@@ -113,6 +113,19 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["multiplayer"],
   },
   {
+    accent: "#6fd64f",
+    category: "action",
+    clip: "/clips/flockfort.mp4",
+    colorScheme: "light",
+    description:
+      "Six sheep, three wolves, one meadow: build a fort with gaps only sheep fit through, dodge the pack and free your caught friends.",
+    name: "Flockfort",
+    preview: "/covers/flockfort.webp",
+    previewPortrait: "/covers/flockfort-portrait.webp",
+    slug: "flockfort",
+    tags: ["3d", "multiplayer"],
+  },
+  {
     accent: "#ff8a5c",
     category: "shooter",
     clip: "/clips/skyreavers.mp4",

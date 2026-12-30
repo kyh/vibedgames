@@ -967,6 +967,46 @@ importers:
         specifier: 'catalog:'
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
+  games/flockfort:
+    dependencies:
+      '@fontsource/baloo-2':
+        specifier: ^6.0.0
+        version: 6.0.1
+      '@repo/embed':
+        specifier: workspace:*
+        version: link:../../packages/embed
+      '@vibedgames/gamepad':
+        specifier: workspace:^
+        version: link:../../packages/gamepad
+      '@vibedgames/multiplayer':
+        specifier: workspace:^
+        version: link:../../packages/multiplayer
+      '@vibedgames/playtest':
+        specifier: workspace:^
+        version: link:../../packages/playtest
+      three:
+        specifier: ^0.187.0
+        version: 0.187.0
+    devDependencies:
+      '@kyh/tsconfig':
+        specifier: 'catalog:'
+        version: 1.4.1(typescript@7.1.2)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@types/three':
+        specifier: ^0.187.0
+        version: 0.187.0
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
   games/kapow:
     dependencies:
       '@fontsource/bangers':
@@ -2476,6 +2516,9 @@ packages:
 
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
+
+  '@fontsource/baloo-2@6.0.1':
+    resolution: {integrity: sha512-7bKpx/KmVePvf/BvLABfnaHpwQRz1EdBSsBf6Pln2wtrmMd80jlVoRvZ9sa85Dk+6WHewZ7/8Xmbprv4m8om1A==}
 
   '@fontsource/bangers@6.0.0':
     resolution: {integrity: sha512-FT12pfxZU8C5iozm1qV185nTWjH67jqfChPcXu8YtE4+NgfgZOuUcis+AkAI8RNrLQYEe4R6cRSQ1JVSJ7GWyw==}
@@ -7550,6 +7593,8 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.13': {}
+
+  '@fontsource/baloo-2@6.0.1': {}
 
   '@fontsource/bangers@6.0.0': {}
 
