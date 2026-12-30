@@ -10,7 +10,7 @@ import type { FeaturedGame } from "#/components/game/data.ts";
 
 const SEATED_SCALE = 0.44;
 const SEATED_HEIGHT = CARTRIDGE.height * SEATED_SCALE;
-const SHOWING = 13;
+const SHOWING = 14;
 const CLEARANCE = 10;
 const LIFT = 14;
 

@@ -61,7 +61,7 @@ const restingFace = (slug: string | undefined) => (slug === undefined ? "search"
 const MOUTH = {
   search: "[clip-path:inset(0_50%)]",
   slot: "[clip-path:inset(0)]",
-  url: "[clip-path:inset(0_13px_0_16px)]",
+  url: "[clip-path:inset(0_5px)]",
 };
 
 interface RecessProps {
