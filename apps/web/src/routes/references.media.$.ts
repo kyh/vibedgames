@@ -1,4 +1,4 @@
-import { clipMediaKey } from "@repo/service/references/clip-media";
+import { referenceMediaKey } from "@repo/service/references/reference-media";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { getServerContext } from "#/auth/server.ts";
@@ -6,7 +6,7 @@ import { byteRange } from "#/lib/byte-range.ts";
 import { jsonError } from "#/lib/json-error.ts";
 
 const handler = async (request: Request, path: string) => {
-  const key = clipMediaKey(path);
+  const key = referenceMediaKey(path);
   const { bucket } = getServerContext().r2;
   const found = key === null ? null : await bucket.head(key);
 

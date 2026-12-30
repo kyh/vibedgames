@@ -4,7 +4,7 @@ import { usePathname } from "#/lib/use-game-param.ts";
 
 const TITLES = new Map([
   ["/admin", "Admin"],
-  ["/admin/references", "Reference clips"],
+  ["/admin/references", "References"],
   ["/home", "My games"],
   ["/settings", "Settings"],
 ]);

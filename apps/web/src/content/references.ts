@@ -1,6 +1,4 @@
 import type { Doc } from "#/lib/doc.ts";
-import { effectList } from "#/lib/effect-list.ts";
-import { ENGINE_NAMES } from "#/lib/engine-names.ts";
 
 export const referencesDoc: Doc = {
   description:
@@ -24,19 +22,6 @@ export const referencesDoc: Doc = {
     },
   ],
   path: "/references",
-  sections: [
-    {
-      blocks: [
-        {
-          items: effectList.map(
-            ({ engine, id, summary, title }) =>
-              `[${title}](/references/${id}) (${ENGINE_NAMES[engine]}, \`${id}\`): ${summary}`,
-          ),
-          kind: "ul",
-        },
-      ],
-      heading: "Effects",
-    },
-  ],
+  sections: [],
   title: "References",
 };

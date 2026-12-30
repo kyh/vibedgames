@@ -1,6 +1,6 @@
 import { REFERENCE_TYPES } from "@repo/contract/references/references-schema";
 import { Button } from "@repo/ui/components/button";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -8,11 +8,10 @@ import { ReferenceCard } from "#/components/references/reference-card.tsx";
 import { SiteLinks, Text } from "#/components/site/prose.tsx";
 import { referencesDoc } from "#/content/references.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
-import { effectList } from "#/lib/effect-list.ts";
 import { ENGINE_NAMES } from "#/lib/engine-names.ts";
 import { useORPC } from "#/lib/orpc.tsx";
 
-const MAX_CLIPS = 50;
+const MAX_LISTED = 50;
 
 const FILTERS = [
   { label: "All", type: undefined },
@@ -20,33 +19,20 @@ const FILTERS = [
   { label: "Clips", type: "clip" },
 ] as const;
 
-const EFFECT_CARDS = effectList.map(({ engine, id, title, videoPath }) => ({
-  id,
-  source: ENGINE_NAMES[engine],
-  title,
-  type: "effect",
-  videoUrl: videoPath,
-}));
-
 const ReferencesPage = () => {
   const { type } = Route.useSearch();
   const orpc = useORPC();
 
-  const clips = useQuery(
-    orpc.references.search.queryOptions({ input: { limit: MAX_CLIPS, type: "clip" } }),
-  );
-
-  const clipCards = (clips.data?.references ?? []).map((clip) => ({
-    id: clip.id,
-    source: clip.game ?? "",
-    title: clip.title,
-    type: "clip",
-    videoUrl: clip.video_url,
-  }));
-
-  const cards = [...EFFECT_CARDS, ...clipCards].filter(
-    (card) => type === undefined || card.type === type,
-  );
+  const found = useQueries({
+    combine: (results) => ({
+      isError: results.some(({ isError }) => isError),
+      isPending: results.some(({ isPending }) => isPending),
+      references: results.flatMap(({ data }) => data?.references ?? []),
+    }),
+    queries: (type === undefined ? REFERENCE_TYPES : [type]).map((wanted) =>
+      orpc.references.search.queryOptions({ input: { limit: MAX_LISTED, type: wanted } }),
+    ),
+  });
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-8 px-6 pt-28 pb-16 md:px-rail-text">
@@ -72,16 +58,22 @@ const ReferencesPage = () => {
           </Button>
         ))}
       </nav>
-      {cards.length > 0 && (
+      {found.references.length > 0 && (
         <ul className="grid grid-cols-1 gap-x-4 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-          {cards.map(({ id, source, title, videoUrl }) => (
-            <ReferenceCard key={id} id={id} source={source} title={title} videoUrl={videoUrl} />
+          {found.references.map(({ engine, game, id, title, video_url: videoUrl }) => (
+            <ReferenceCard
+              key={id}
+              id={id}
+              source={engine === null ? (game ?? "") : ENGINE_NAMES[engine]}
+              title={title}
+              videoUrl={videoUrl}
+            />
           ))}
         </ul>
       )}
-      {type === "clip" && !clips.isPending && clipCards.length === 0 && (
+      {!found.isPending && found.references.length === 0 && (
         <p className="text-muted-foreground text-sm">
-          {clips.isError ? "Couldn’t load clips. Try reloading." : "No clips yet."}
+          {found.isError ? "Couldn’t load the references. Try reloading." : "Nothing here yet."}
         </p>
       )}
       <footer className="text-muted-foreground mt-auto flex flex-wrap gap-x-4 gap-y-2 border-t border-dashed pt-6 font-mono text-xs">

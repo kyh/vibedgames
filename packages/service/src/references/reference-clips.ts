@@ -14,22 +14,16 @@ import type { ORPCContext } from "../orpc.ts";
 import { recipeStatus, submitRecipe } from "../asset/recipe-jobs.ts";
 import { fetchProviderResponse, readBytesBounded } from "../generate/provider-io.ts";
 import { deletePrefix } from "../storage/signed-urls.ts";
-import { CLIP_MEDIA_PATH, clipPrefix } from "./clip-media.ts";
 import { draftText } from "./draft-text.ts";
+import { bucketOf, siteUrl } from "./library-storage.ts";
+import { REFERENCE_MEDIA_PATH, referencePrefix } from "./reference-media.ts";
 
 export type ClipRow = typeof referenceClip.$inferSelect;
 
 type ClipDetail = Extract<ReferenceDetail, { type: "clip" }>;
 
-/** The absolute URL of a path on this site. */
-export const siteUrl = (context: ORPCContext, path: string) =>
-  new URL(
-    path,
-    context.signing?.baseUrl ?? context.productionURL ?? "https://www.vibedgames.com",
-  ).toString();
-
 const mediaUrl = (context: ORPCContext, row: { cutId: string; id: string }, file: string) =>
-  siteUrl(context, `${CLIP_MEDIA_PATH}/${row.id}/${row.cutId}/${file}`);
+  siteUrl(context, `${REFERENCE_MEDIA_PATH}/${row.id}/${row.cutId}/${file}`);
 
 /** A clip as references get returns it, or null before its first cut is done. */
 export const clipDetail: (
@@ -93,16 +87,6 @@ export const updateClip = async (
   return await findClip(context, id);
 };
 
-const bucketOf = (context: ORPCContext) => {
-  if (!context.r2) {
-    throw new ORPCError("PRECONDITION_FAILED", {
-      message: "The library's storage is not configured on this server.",
-    });
-  }
-
-  return context.r2;
-};
-
 const startCut = async (context: ORPCContext, row: ClipRow) => {
   try {
     const input = { video_url: row.sourceUrl, wait_seconds: 0 };
@@ -151,14 +135,14 @@ const storeCut = async (
     });
 
     await r2.bucket.put(
-      `${clipPrefix(row.id, jobId)}${name}`,
+      `${referencePrefix(row.id, jobId)}${name}`,
       await readBytesBounded(response, MAX_RECIPE_OUTPUT_BYTES, name),
       { httpMetadata: { contentType: output.content_type } },
     );
   });
 
   if (row.cutId !== null && row.cutId !== jobId) {
-    await deletePrefix({ prefix: clipPrefix(row.id, row.cutId), r2 });
+    await deletePrefix({ prefix: referencePrefix(row.id, row.cutId), r2 });
   }
 };
 
@@ -271,6 +255,6 @@ export const advanceClip = async (context: ORPCContext, id: string, waitSeconds:
 export const removeClip = async (context: ORPCContext, id: string) => {
   const row = await findClip(context, id);
 
-  await deletePrefix({ prefix: clipPrefix(row.id), r2: bucketOf(context) });
+  await deletePrefix({ prefix: referencePrefix(row.id), r2: bucketOf(context) });
   await context.db.delete(clips).where(eq(clips.id, row.id));
 };

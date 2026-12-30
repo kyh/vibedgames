@@ -12,6 +12,7 @@ import { consola } from "consola";
 
 import { createClient, createPublicClient } from "../lib/api.ts";
 import { copyFiles } from "../lib/copy-files.ts";
+import { isFolder, readEffectFolder } from "../lib/effect-folder.ts";
 import { readExplicitLocalFile } from "../lib/media-args.ts";
 import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.ts";
 import { uploadFile } from "../lib/media-upload.ts";
@@ -220,7 +221,7 @@ const { video_url: _videoUrl, ...addFields } = referencesAddInput.shape;
 const addArgs = {
   files: {
     description:
-      "One or more recordings, one moment each: 60 fps, at most 60 seconds, under 50 MB, with the HUD on.",
+      "Recordings, one moment each (60 fps, at most 60 seconds, under 50 MB, with the HUD on), or folders of effects, each with `<id>.ts`, effect.json, sheet.jpg and preview.mp4. The flags below describe recordings.",
     required: true,
     type: "positional",
   },
@@ -258,6 +259,14 @@ const addClip = async (client: Client, file: string, text: Awaited<ReturnType<ty
   return { file, id: clip.id, title: clip.title };
 };
 
+const addEffect = async (client: Client, folder: string) => {
+  const input = readEffectFolder(folder);
+  consola.start(`Uploading ${folder}`);
+  const { effect, id } = await client.references.addEffect(input);
+
+  return { effect: effect.id, file: folder, id, title: effect.title };
+};
+
 const textOf = async (rawArgs: string[]) => {
   const input = referencesAddInput
     .omit({ video_url: true })
@@ -275,7 +284,7 @@ const addCommand = defineCommand({
   args: addArgs,
   meta: {
     description:
-      "Add recordings to the references library as unpublished clips (admins only). Its frames are cut and its text drafted on the server; check and publish it at /admin/references.",
+      "Add recordings and effects to the references library as drafts (admins only). A recording's frames are cut and its text drafted on the server; an effect is uploaded as its folder describes it. Check and publish them at /admin/references.",
     name: "add",
   },
   run: async ({ args, rawArgs }) => {
@@ -288,7 +297,9 @@ const addCommand = defineCommand({
 
       const added = await runInOrder(args._, async (file) => {
         try {
-          return [await addClip(client, file, text)];
+          return [
+            isFolder(file) ? await addEffect(client, file) : await addClip(client, file, text),
+          ];
         } catch (error) {
           failed.push(error instanceof Error ? error.message : String(error));
 
@@ -296,20 +307,20 @@ const addCommand = defineCommand({
         }
       });
 
-      const clips = added.flat();
+      const drafts = added.flat();
 
-      if (!writeStructured({ clips, failed }, args)) {
-        for (const { id, title } of clips) {
+      if (!writeStructured({ added: drafts, failed }, args)) {
+        for (const { id, title } of drafts) {
           consola.success(`${id}  ${title}`);
         }
 
-        if (clips.length > 0) {
+        if (drafts.length > 0) {
           consola.info("Check and publish them at https://www.vibedgames.com/admin/references");
         }
       }
     } catch (error) {
       consola.error(
-        `Could not add the clips: ${error instanceof Error ? error.message : String(error)}`,
+        `Could not add them: ${error instanceof Error ? error.message : String(error)}`,
       );
 
       process.exit(1);

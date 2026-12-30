@@ -1,21 +1,26 @@
 import { useRef } from "react";
 import type { ReferenceDetail } from "@repo/contract/references/references-schema";
+import { referencesGetInput } from "@repo/contract/references/references-schema";
+import { appRouter } from "@repo/service";
 import { Button } from "@repo/ui/components/button";
-import { Skeleton } from "@repo/ui/components/skeleton";
+import { call, ORPCError } from "@orpc/server";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeaders } from "@tanstack/react-start/server";
 import { CheckIcon, CopyIcon } from "lucide-react";
 
+import { createRpcContext } from "#/auth/server.ts";
 import { Text } from "#/components/site/prose.tsx";
-import { effectList } from "#/lib/effect-list.ts";
 import { ENGINE_NAMES } from "#/lib/engine-names.ts";
 import { useORPC } from "#/lib/orpc.tsx";
-import { siteConfig } from "#/lib/site-config.ts";
 import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
+
+const MAX_LISTED = 50;
 
 type Clip = Extract<ReferenceDetail, { type: "clip" }>;
 
-type Effect = (typeof effectList)[number];
+type Effect = Extract<ReferenceDetail, { type: "effect" }>;
 
 interface Timing {
   at_ms: number;
@@ -139,8 +144,8 @@ const EffectPage = ({ effect }: { effect: Effect }) => (
     summary={effect.summary}
     source={ENGINE_NAMES[effect.engine]}
     prompt={promptFor(effect, "effect")}
-    video={effect.videoPath}
-    sheet={effect.imagePath}
+    video={effect.video_url}
+    sheet={effect.image_url}
     timings={effect.timings}
   >
     <List
@@ -150,17 +155,21 @@ const EffectPage = ({ effect }: { effect: Effect }) => (
       )}
     />
     <List heading="Good to know" items={effect.notes} />
-    <p className="text-muted-foreground">
-      <a
-        href={`${siteConfig.repository}/blob/main/references/effects/${effect.id}/${effect.id}.ts`}
-        rel="noopener noreferrer"
-        className="text-foreground underline underline-offset-4"
-      >
-        Read the source
-      </a>
+    <section className="space-y-3">
+      <h2 className="text-lg font-medium -tracking-[0.02em]">Source</h2>
+      {effect.files.map(({ content, path }) => (
+        <details key={path}>
+          <summary className="text-muted-foreground hover:text-foreground cursor-pointer font-mono text-xs transition-colors">
+            {path}
+          </summary>
+          <pre className="mt-3 max-h-128 overflow-auto rounded-xl bg-black/40 p-4 font-mono text-xs leading-relaxed">
+            {content}
+          </pre>
+        </details>
+      ))}
       {effect.credit !== null && (
-        <>
-          {". Adapted from "}
+        <p className="text-muted-foreground">
+          {"Adapted from "}
           <a
             href={effect.credit.url}
             rel="noopener noreferrer"
@@ -169,53 +178,74 @@ const EffectPage = ({ effect }: { effect: Effect }) => (
             {effect.credit.name}
           </a>
           {` (${effect.credit.license}).`}
-        </>
+        </p>
       )}
-    </p>
+    </section>
   </Layout>
 );
 
-const ClipPage = ({ clip }: { clip: Clip }) => (
-  <Layout
-    title={clip.title}
-    summary={clip.summary}
-    source={clip.game === null ? "Clip" : `Recorded in ${clip.game}`}
-    prompt={promptFor(clip, "clip")}
-    video={clip.video_url}
-    sheet={clip.moment.url}
-    timings={clip.timings}
-  >
-    <List heading="What to take from it" items={clip.take} />
-    <List
-      heading="Effects that do this"
-      items={effectList
-        .filter(({ id }) => clip.effects.includes(id))
-        .map(({ id, title }) => `[${title}](/references/${id})`)}
-    />
-  </Layout>
-);
-
-const ClipLoader = ({ id }: { id: string }) => {
+const ClipPage = ({ clip }: { clip: Clip }) => {
   const orpc = useORPC();
-  const { data, isError } = useQuery(orpc.references.get.queryOptions({ input: { id } }));
 
-  if (isError) {
-    return <p className="text-muted-foreground">There is no reference here any more.</p>;
-  }
+  const effects = useQuery(
+    orpc.references.search.queryOptions({
+      enabled: clip.effects.length > 0,
+      input: { limit: MAX_LISTED, type: "effect" },
+    }),
+  );
 
-  return data?.type === "clip" ? (
-    <ClipPage clip={data} />
-  ) : (
-    <>
-      <Skeleton className="h-10 w-2/3" />
-      <Skeleton className="aspect-video w-full rounded-2xl" />
-    </>
+  return (
+    <Layout
+      title={clip.title}
+      summary={clip.summary}
+      source={clip.game === null ? "Clip" : `Recorded in ${clip.game}`}
+      prompt={promptFor(clip, "clip")}
+      video={clip.video_url}
+      sheet={clip.moment.url}
+      timings={clip.timings}
+    >
+      <List heading="What to take from it" items={clip.take} />
+      <List
+        heading="Effects that do this"
+        items={(effects.data?.references ?? [])
+          .filter(({ id }) => clip.effects.includes(id))
+          .map(({ id, title }) => `[${title}](/references/${id})`)}
+      />
+    </Layout>
   );
 };
 
+const fetchReference = createServerFn({ method: "GET" })
+  .validator(referencesGetInput)
+  .handler(async ({ data }) => {
+    try {
+      const reference: ReferenceDetail = await call(appRouter.references.get, data, {
+        context: await createRpcContext(new Headers(getRequestHeaders())),
+      });
+
+      return reference;
+    } catch (error) {
+      if (error instanceof ORPCError && error.code === "NOT_FOUND") {
+        return null;
+      }
+
+      throw error;
+    }
+  });
+
+const loadReference = async (id: string) => {
+  const reference = await fetchReference({ data: { id } });
+
+  if (reference === null) {
+    // oxlint-disable-next-line typescript/only-throw-error -- the router's own way to answer 404
+    throw notFound();
+  }
+
+  return reference;
+};
+
 const ReferencePage = () => {
-  const { id } = Route.useParams();
-  const effect = effectList.find((candidate) => candidate.id === id);
+  const reference = Route.useLoaderData();
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-10 px-6 pt-28 pb-16 text-sm select-text md:px-rail-text">
@@ -225,21 +255,24 @@ const ReferencePage = () => {
       >
         All references
       </Link>
-      {effect ? <EffectPage effect={effect} /> : <ClipLoader id={id} />}
+      {reference.type === "effect" ? (
+        <EffectPage effect={reference} />
+      ) : (
+        <ClipPage clip={reference} />
+      )}
     </main>
   );
 };
 
 export const Route = createFileRoute("/_site/references/$id")({
   component: ReferencePage,
-  head: ({ params }) => {
-    const effect = effectList.find(({ id }) => id === params.id);
-
-    return {
-      meta: [
-        { title: `${effect?.title ?? "Reference clip"} — Vibedgames` },
-        ...(effect ? [{ content: effect.summary, name: "description" }] : []),
-      ],
-    };
-  },
+  loader: async ({ params }) => await loadReference(params.id),
+  head: ({ loaderData }) => ({
+    meta: loaderData
+      ? [
+          { title: `${loaderData.title} — Vibedgames` },
+          { content: loaderData.summary, name: "description" },
+        ]
+      : [],
+  }),
 });

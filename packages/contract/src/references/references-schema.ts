@@ -22,7 +22,10 @@ export const timing = z.object({
   what: z.string().trim().min(1).max(200),
 });
 
-const effectId = z.string().regex(/^[a-z][a-z0-9-]{1,63}$/u);
+const effectId = z
+  .string()
+  .regex(/^[a-z][a-z0-9-]{1,63}$/u)
+  .refine((id) => !id.startsWith("clip-"), "clip- is for recordings");
 
 /** An effect's `effect.json`: everything about it but its code and its pictures. */
 export const effectMeta = z.strictObject({
@@ -46,6 +49,17 @@ export const effectMeta = z.strictObject({
 });
 
 export type EffectMeta = z.infer<typeof effectMeta>;
+
+/** What an effect's folder holds beside its code. */
+export const EFFECT_PICTURES = { preview: "preview.mp4", sheet: "sheet.jpg" } as const;
+
+const sourceFile = z.strictObject({
+  content: z.string().min(1).max(200_000),
+  path: z
+    .string()
+    .regex(/^(?:[a-z0-9][\w-]*\/)?[a-z0-9][\w-]*\.ts$/u)
+    .describe("Its path beside the effect's folder, e.g. `hit-burst/hit-burst.ts` or `warm.ts`"),
+});
 
 export const referencesSearchInput = z.object({
   engine: z
@@ -121,7 +135,7 @@ const sheetAt = frameSheet.extend({ url: z.url() });
 export const effectReference = z.object({
   ...effectMeta.omit({ id: true, summary: true, tags: true, timings: true, title: true }).shape,
   ...shared,
-  files: z.array(z.object({ content: z.string(), path: z.string() })),
+  files: z.array(sourceFile),
   type: z.literal("effect"),
 });
 
@@ -206,6 +220,44 @@ export const referencesUpdateInput = clipIdInput.extend({
   take: clipText.take.optional(),
   timings: z.array(timing).max(24).optional().describe("What happens when, in the clip"),
   title: clipText.title.optional(),
+});
+
+export const MAX_EFFECT_PICTURE_CHARACTERS = 1_500_000;
+
+const picture = z.base64().min(1).max(MAX_EFFECT_PICTURE_CHARACTERS);
+
+export const referencesAddEffectInput = z.object({
+  effect: effectMeta.describe("The effect's `effect.json`"),
+  files: z
+    .array(sourceFile)
+    .min(1)
+    .max(12)
+    .describe("Its code, with every shared file that code imports"),
+  preview: picture.describe("Its `preview.mp4`, as base64"),
+  sheet: picture.describe("Its `sheet.jpg`: frames labelled in milliseconds, as base64"),
+});
+
+/** `live` is the one agents get; publishing another version makes it `old`. */
+export const EFFECT_STATES = ["draft", "live", "old"] as const;
+
+const versionId = z.string().min(1).max(64).describe("One uploaded version of an effect");
+
+/** One version of an effect as an admin sees it. */
+export const managedEffect = z.object({
+  created_at: z.date(),
+  effect: effectReference.omit({ files: true, guidance: true }),
+  id: versionId,
+  state: z.enum(EFFECT_STATES),
+});
+
+export type ManagedEffect = z.infer<typeof managedEffect>;
+
+export const effectVersionInput = z.object({ id: versionId });
+
+export const referencesPublishEffectInput = effectVersionInput.extend({
+  published: z
+    .boolean()
+    .describe("true shows this version to every agent and on the site; false hides it again"),
 });
 
 export const CLIP_STATES = ["processing", "ready", "failed"] as const;

@@ -249,8 +249,7 @@ export interface ReferenceTiming {
 }
 
 /**
- * A recorded gameplay clip in the references library; effects are code in
- * `references/effects`. Its media is in R2 under `references/{id}/{cutId}/`:
+ * A recorded gameplay clip in the references library. Its media is in R2 under `references/{id}/{cutId}/`:
  * the last finished cut's, so a clip being cut again keeps showing the old one.
  */
 export const referenceClip = sqliteTable(
@@ -286,4 +285,27 @@ export const referenceClip = sqliteTable(
       .notNull(),
   },
   (table) => [index("reference_clip_published_idx").on(table.publishedAt)],
+);
+
+/**
+ * One uploaded version of an effect in the references library: code an agent
+ * copies into a game. Its code and pictures are in R2 under `references/{id}/`
+ * and never change; a new upload is a new row. At most one version of a
+ * `slug` is live and one is a draft.
+ */
+export const referenceEffect = sqliteTable(
+  "reference_effect",
+  {
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .notNull(),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    id: text("id").primaryKey().notNull(),
+    /** Its `effect.json`, which the contract's `effectMeta` describes. */
+    meta: text("meta", { mode: "json" }).$type<unknown>().notNull(),
+    /** The id agents ask for, `hit-burst`; every version of an effect shares it. */
+    slug: text("slug").notNull(),
+    state: text("state", { enum: ["draft", "live", "old"] }).notNull(),
+  },
+  (table) => [index("reference_effect_slug_state_idx").on(table.slug, table.state)],
 );

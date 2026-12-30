@@ -2,19 +2,18 @@ import assert from "node:assert/strict";
 import { after, beforeEach, describe, test } from "node:test";
 import type { JsonValue } from "@repo/contract/json";
 import { REFERENCE_CLIP_FILES } from "@repo/contract/asset/recipe-schema";
-import { generation, referenceClip } from "@repo/db/drizzle-schema";
+import { generation, referenceClip, referenceEffect } from "@repo/db/drizzle-schema";
 import { user } from "@repo/db/drizzle-schema-auth";
 import { call } from "@orpc/server";
 import { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
 import type { UpstreamReply, UpstreamRequest } from "../upstream.test-utils.ts";
-import type { EffectSource } from "./effect-source.ts";
 import { startD1 } from "../d1.test-utils.ts";
 import { createAuth } from "../identity/auth.ts";
 import { API_KEY_SESSION_PREFIX } from "../identity/api-key.ts";
 import { startUpstream } from "../upstream.test-utils.ts";
-import { clipMediaKey } from "./clip-media.ts";
+import { referenceMediaKey } from "./reference-media.ts";
 import { referencesRouter } from "./references-router.ts";
 
 const d1 = await startD1();
@@ -127,23 +126,36 @@ after(fal.close);
 const auth = createAuth({ baseURL: "http://localhost:3000", db, secret: "test-secret" });
 const now = new Date();
 
-const effect: EffectSource = {
-  controls: [],
-  cost: { draw_calls: 2, particles: 40 },
-  credit: null,
-  duration_ms: 600,
-  engine: "three",
-  files: [{ content: "export const effect = 1;", path: "shockwave.ts" }],
-  id: "shockwave-ring",
-  imagePath: "/assets/ring.jpg",
-  notes: [],
-  summary: "A ring of dust races out from a heavy landing.",
-  tags: ["impact", "ground"],
-  timings: [],
-  title: "Shockwave ring",
-  usage: "ring.play({ at })",
-  videoPath: "/assets/ring.mp4",
-};
+const base64 = (...bytes: number[]) => btoa(String.fromCodePoint(...bytes));
+
+const SHEET = base64(0xff, 0xd8, 0xff, 0xe0);
+const PREVIEW = base64(0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70);
+
+const RING = 'import { spread } from "../layers.ts";\nexport const ring = spread;';
+
+const ringUpload = (title = "Shockwave ring") => ({
+  effect: {
+    controls: [],
+    cost: { draw_calls: 2, particles: 40 },
+    credit: null,
+    duration_ms: 600,
+    engine: "three" as const,
+    id: "shockwave-ring",
+    notes: [],
+    summary: "A ring of dust races out from a heavy landing.",
+    tags: ["impact", "ground"],
+    timings: [],
+    title,
+    usage: "ring.play({ at })",
+  },
+  files: [
+    { content: RING, path: "shockwave-ring/shockwave-ring.ts" },
+    { content: "export const warm = 1;", path: "warm.ts" },
+    { content: "export const spread = 1;", path: "layers.ts" },
+  ],
+  preview: PREVIEW,
+  sheet: SHEET,
+});
 
 const contextAs = (role: string, token = "session-token") => {
   const context: ORPCContext = {
@@ -151,7 +163,6 @@ const contextAs = (role: string, token = "session-token") => {
     billing: undefined,
     db,
     decision: undefined,
-    effects: [effect],
     headers: new Headers(),
     issueTracker: undefined,
     media: {
@@ -235,18 +246,50 @@ beforeEach(async () => {
   jobs.clear();
   draftAnswer = `Here it is:\n${JSON.stringify(DRAFT)}`;
   await db.delete(referenceClip);
+  await db.delete(referenceEffect);
   await db.delete(generation);
   await db.delete(user);
   await db.insert(user).values({ email: "admin@vibedgames.com", id: "admin-1", name: "Admin" });
 });
 
+const addRing = async (title?: string) =>
+  await call(referencesRouter.addEffect, ringUpload(title), { context: admin });
+
+const publishRing = async (title?: string) => {
+  const { id } = await addRing(title);
+
+  return await call(referencesRouter.publishEffect, { id, published: true }, { context: admin });
+};
+
+const statesOf = async () => {
+  const { effects } = await call(referencesRouter.list, undefined, { context: admin });
+
+  return Object.fromEntries(effects.map(({ effect, state }) => [effect.title, state]));
+};
+
 describe("references", () => {
-  test("an effect is found by its words and comes back with its source", async () => {
+  test("an effect is found by its words and comes back with its source once published", async () => {
+    const draft = await addRing();
+    assert.equal(draft.state, "draft");
+    const hidden = await search({ query: "heavy impact" });
+    assert.deepEqual(hidden.references, []);
+
+    await assert.rejects(call(referencesRouter.get, { id: "shockwave-ring" }, { context: admin }), {
+      code: "NOT_FOUND",
+    });
+
+    await call(
+      referencesRouter.publishEffect,
+      { id: draft.id, published: true },
+      { context: admin },
+    );
+
     const found = await search({ query: "heavy impact" });
     const [first] = found.references;
+    const sheetPath = `/references/media/${draft.id}/sheet.jpg`;
 
     assert.equal(first?.id, "shockwave-ring");
-    assert.equal(first.image_url, "https://www.vibedgames.com/assets/ring.jpg");
+    assert.equal(first.image_url, `https://www.vibedgames.com${sheetPath}`);
 
     const opened = await call(
       referencesRouter.get,
@@ -255,10 +298,79 @@ describe("references", () => {
     );
 
     assert.ok(opened.type === "effect");
-    assert.deepEqual(opened.files, effect.files);
+    assert.deepEqual(opened.files, ringUpload().files);
+
+    const stored = await bucket.get(referenceMediaKey(`${draft.id}/sheet.jpg`) ?? "");
+    assert.equal(stored?.size, 4);
+  });
+
+  test("a new version waits as a draft, then replaces the live one, which can come back", async () => {
+    const first = await publishRing("First");
+    const dropped = await addRing("Dropped");
+    const second = await addRing("Second");
+
+    assert.deepEqual(await statesOf(), { First: "live", Second: "draft" });
+    assert.equal(await bucket.head(`references/${dropped.id}/files.json`), null);
+    const before = await search();
+    assert.equal(before.references[0]?.title, "First");
+
+    const publish = async (id: string, published: boolean) =>
+      await call(referencesRouter.publishEffect, { id, published }, { context: admin });
+
+    await publish(second.id, true);
+    assert.deepEqual(await statesOf(), { First: "old", Second: "live" });
+
+    await publish(first.id, true);
+    assert.deepEqual(await statesOf(), { First: "live", Second: "old" });
+
+    await publish(first.id, false);
+    const hidden = await search();
+    assert.equal(hidden.total, 0);
+
+    await call(referencesRouter.deleteEffect, { id: first.id }, { context: admin });
+    assert.deepEqual(await statesOf(), { Second: "old" });
+    assert.equal(await bucket.head(`references/${first.id}/files.json`), null);
+  });
+
+  test("an effect with missing code or a wrong picture is refused and leaves nothing behind", async () => {
+    const upload = ringUpload();
+
+    const refused = [
+      { ...upload, files: upload.files.filter(({ path }) => path !== "layers.ts") },
+      { ...upload, files: upload.files.filter(({ path }) => path !== "warm.ts") },
+      { ...upload, sheet: PREVIEW },
+      { ...upload, preview: SHEET },
+      { ...upload, files: [...upload.files, { content: "1", path: "../../escape.ts" }] },
+    ];
+
+    await Promise.all(
+      refused.map(async (input) => {
+        await assert.rejects(call(referencesRouter.addEffect, input, { context: admin }), {
+          code: "BAD_REQUEST",
+        });
+      }),
+    );
+
+    assert.deepEqual(await statesOf(), {});
+  });
+
+  test("only an admin adds effects, and an API key adds but never publishes", async () => {
+    await assert.rejects(
+      call(referencesRouter.addEffect, ringUpload(), { context: contextAs("user") }),
+      { code: "FORBIDDEN" },
+    );
+
+    const keyed = contextAs("admin", `${API_KEY_SESSION_PREFIX}key-1`);
+    const { id } = await call(referencesRouter.addEffect, ringUpload(), { context: keyed });
+
+    await assert.rejects(
+      call(referencesRouter.publishEffect, { id, published: true }, { context: keyed }),
+      { code: "FORBIDDEN" },
+    );
   });
 
   test("a search that finds nothing says what to do and still lists the tags", async () => {
+    await publishRing();
     const found = await search({ query: "underwater" });
 
     assert.deepEqual(found.references, []);
@@ -367,7 +479,7 @@ describe("references", () => {
     );
 
     const stored = await bucket.get(
-      clipMediaKey(`${added.id}/${jobId}/${REFERENCE_CLIP_FILES.moment}`) ?? "",
+      referenceMediaKey(`${added.id}/${jobId}/${REFERENCE_CLIP_FILES.moment}`) ?? "",
     );
 
     assert.ok(stored);
@@ -426,16 +538,21 @@ describe("references", () => {
   });
 });
 
-describe("clip media paths", () => {
-  test("only a clip's own four files have a key", () => {
+describe("media paths", () => {
+  test("only a clip's four files and an effect's two pictures have a key", () => {
     const cut = "rcp_tools_0f8fad5b-d9cb-469f-a165-70867728950e";
 
     assert.equal(
-      clipMediaKey(`clip-0123456789ab/${cut}/clip.mp4`),
+      referenceMediaKey(`clip-0123456789ab/${cut}/clip.mp4`),
       `references/clip-0123456789ab/${cut}/clip.mp4`,
     );
-    assert.equal(clipMediaKey(`clip-0123456789ab/${cut}/other.mp4`), null);
-    assert.equal(clipMediaKey(`../games/x/${cut}/clip.mp4`), null);
-    assert.equal(clipMediaKey(`clip-0123456789ab/../../games/clip.mp4`), null);
+    assert.equal(referenceMediaKey(`clip-0123456789ab/${cut}/other.mp4`), null);
+    assert.equal(referenceMediaKey(`../games/x/${cut}/clip.mp4`), null);
+    assert.equal(referenceMediaKey(`clip-0123456789ab/../../games/clip.mp4`), null);
+    assert.equal(
+      referenceMediaKey("effect-0123456789ab/preview.mp4"),
+      "references/effect-0123456789ab/preview.mp4",
+    );
+    assert.equal(referenceMediaKey("effect-0123456789ab/files.json"), null);
   });
 });

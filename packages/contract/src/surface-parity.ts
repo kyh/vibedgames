@@ -235,8 +235,15 @@ export const CAPABILITIES: Capabilities = {
     input: referencesAddInput,
     noFlag: { names: ["video_url"], why: "the command uploads the recordings it is given" },
     noTool: "adds to the site's own library, which only its admins may do",
-    ownFlags: { names: ["files"], why: "the recordings on this machine, one clip each" },
-    procedures: [contract.references.add, contract.references.process],
+    ownFlags: {
+      names: ["files"],
+      why: "the recordings on this machine, one clip each, and the folders of effects",
+    },
+    procedures: [
+      contract.references.add,
+      contract.references.addEffect,
+      contract.references.process,
+    ],
   },
   "references get": {
     procedures: [contract.references.get],
@@ -283,7 +290,9 @@ export const PROCEDURES_WITHOUT_COMMAND: readonly {
       contract.connectedApps.list,
       contract.connectedApps.revoke,
       contract.references.delete,
+      contract.references.deleteEffect,
       contract.references.list,
+      contract.references.publishEffect,
       contract.references.recut,
       contract.references.update,
     ],

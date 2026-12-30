@@ -1,6 +1,6 @@
 # References library trial
 
-Does the [references library](../../../references/README.md) make a fresh agent's game better? Six fresh agents of the same model each built one game on 30 December 2026: a 3D warrior against a stone golem (three.js 0.187.0) and a 2D swordfighter against an armoured beast (Phaser 4.3.0). Each had about 15 minutes and two rounds of looking at its own frames. For each brief, one had the skills alone, one had the 16 effects as well, and one had the effects and 11 clips.
+Does the [references library](https://www.vibedgames.com/references) make a fresh agent's game better? Six fresh agents of the same model each built one game on 30 December 2026: a 3D warrior against a stone golem (three.js 0.187.0) and a 2D swordfighter against an armoured beast (Phaser 4.3.0). Each had about 15 minutes and two rounds of looking at its own frames. For each brief, one had the skills alone, one had the 16 effects as well, and one had the effects and 11 clips.
 
 Three fresh reviewers saw shuffled labels, 16 frames per tap from a stepped clock, and no history. They ranked the attacks and the whole game.
 

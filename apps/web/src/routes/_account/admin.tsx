@@ -8,14 +8,14 @@ import { requireAdmin } from "#/lib/require-admin.ts";
 const ReferencesLink = () => (
   <section className="grid grid-cols-1 gap-x-8 gap-y-6 py-12 last:pb-0 md:grid-cols-3">
     <header>
-      <h2 className="text-base font-semibold">Reference clips</h2>
+      <h2 className="text-base font-semibold">References</h2>
       <p className="text-muted-foreground mt-1 text-sm">
-        Recordings of games that agents study before they build.
+        Effects agents copy into a game, and recordings of games they study.
       </p>
     </header>
     <div className="md:col-span-2">
       <Button variant="secondary" render={<Link to="/admin/references" />} nativeButton={false}>
-        Add and publish clips
+        Review and publish
       </Button>
     </div>
   </section>

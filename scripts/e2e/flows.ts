@@ -1,4 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 import { CLI_OAUTH_CLIENT_ID, CLI_OAUTH_SCOPES } from "@repo/contract/cli";
 import type { Page } from "playwright-core";
@@ -118,6 +120,51 @@ const checkPoster = async (page: Page, width: number, height: number) => {
   );
 
   return `${width}×${height} — ${file} fits between the controls`;
+};
+
+const ADMIN_EMAIL = "admin@vibedgames.com";
+
+const fixture = (name: string) =>
+  readFileSync(path.join(import.meta.dirname, "fixtures", name)).toString("base64");
+
+const addSpark = async (page: Page, baseUrl: string, title: string) => {
+  const headers = { origin: baseUrl };
+
+  const signedIn = await page.request.post(`${baseUrl}/api/auth/sign-in/email-otp`, {
+    data: { email: ADMIN_EMAIL, otp: mintSignInCode(ADMIN_EMAIL) },
+    headers,
+  });
+
+  if (!signedIn.ok()) {
+    throw new Error(`no admin session: HTTP ${signedIn.status()}`);
+  }
+
+  const added = await page.request.post(`${baseUrl}/api/v1/references/addEffect`, {
+    data: {
+      effect: {
+        controls: [],
+        cost: { draw_calls: 1, particles: 0 },
+        credit: null,
+        duration_ms: 2000,
+        engine: "phaser",
+        id: "e2e-spark",
+        notes: [],
+        summary: "A spark for the end-to-end flow.",
+        tags: ["impact"],
+        timings: [{ at_ms: 1000, what: "It lands" }],
+        title,
+        usage: "spark()",
+      },
+      files: [{ content: "export const spark = 1;", path: "e2e-spark/e2e-spark.ts" }],
+      preview: fixture("spark.mp4"),
+      sheet: fixture("spark.jpg"),
+    },
+    headers,
+  });
+
+  if (!added.ok()) {
+    throw new Error(`the effect was not added: HTTP ${added.status()} ${await added.text()}`);
+  }
 };
 
 /** Every flow `pnpm e2e` can drive, by name. `pnpm e2e --list` prints this map. */
@@ -296,27 +343,41 @@ export const FLOWS = {
   },
   references: {
     files: [
-      "apps/web/src/routes/_site/references.index.tsx",
+      "apps/web/src/routes/_account/admin_.references.tsx",
+      "apps/web/src/components/admin/effect-versions.tsx",
       "apps/web/src/routes/_site/references.$id.tsx",
-      "apps/web/src/lib/effect-list.ts",
-      "references/effects/meteor/effect.json",
+      "packages/service/src/references/reference-effects.ts",
     ],
     route: "/references",
-    run: async ({ page }) => {
-      await page.getByRole("link", { name: "Meteor strike" }).click();
-      await page.waitForURL("**/references/meteor");
+    run: async ({ baseUrl, page, stamp }) => {
+      const title = `E2E spark ${stamp}`;
+      await addSpark(page, baseUrl, title);
+      await page.goto(`${baseUrl}/admin/references`, { waitUntil: "networkidle" });
+      const row = page.getByRole("listitem").filter({ hasText: title });
+      await row.locator("summary").click({ timeout: SEEN_WITHIN_MS });
+      await row.getByRole("button", { name: "Publish" }).click();
+      await row.getByRole("button", { name: "Unpublish" }).waitFor({ timeout: SEEN_WITHIN_MS });
+
+      await page.goto(`${baseUrl}/references/e2e-spark`, { waitUntil: "networkidle" });
+      const shown = await see(page, title);
       await page.waitForFunction(
         () => (document.querySelector("video")?.readyState ?? 0) >= HTMLMediaElement.HAVE_METADATA,
         undefined,
         { timeout: SEEN_WITHIN_MS },
       );
-      await page.getByRole("button", { name: "Impact: flash, crust breaks" }).click();
+      await page.getByRole("button", { name: "It lands" }).click();
       await page.waitForFunction(() => document.querySelector("video")?.currentTime === 1);
 
-      return [await see(page, "Copy prompt"), await see(page, "Good to know")];
+      await page.goto(`${baseUrl}/admin/references`, { waitUntil: "networkidle" });
+      await row.locator("summary").click({ timeout: SEEN_WITHIN_MS });
+      await row.getByRole("button", { name: "Delete" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+      await row.waitFor({ state: "detached", timeout: SEEN_WITHIN_MS });
+
+      return [shown, `${title} gone after Delete`];
     },
     signsInItself: true,
-    summary: "Open an effect in the references library and jump its video to the impact",
+    summary: "Upload an effect as an admin, publish it, jump its video to the impact, delete it",
   },
 } satisfies Record<string, Flow>;
 

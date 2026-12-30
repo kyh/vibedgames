@@ -4,6 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { ClipEditor } from "#/components/admin/clip-editor.tsx";
 import { ClipUpload } from "#/components/admin/clip-upload.tsx";
+import { EffectVersions } from "#/components/admin/effect-versions.tsx";
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
 import { useORPC } from "#/lib/orpc.tsx";
 import { requireAdmin } from "#/lib/require-admin.ts";
@@ -26,11 +27,16 @@ const ReferencesAdminPage = () => {
 
   return (
     <section className="space-y-6">
-      <h1 className="sr-only">Reference clips</h1>
+      <h1 className="sr-only">References</h1>
       <ClipUpload />
       <SkeletonReveal ready={list.data !== undefined || list.isError} skeleton={<ClipsSkeleton />}>
         {list.isError && (
-          <p className="text-muted-foreground text-sm">Couldn&apos;t load clips. Try reloading.</p>
+          <p className="text-muted-foreground text-sm">
+            Couldn&apos;t load the references. Try reloading.
+          </p>
+        )}
+        {list.data && list.data.effects.length > 0 && (
+          <EffectVersions effects={list.data.effects} />
         )}
         {list.data?.clips.length === 0 && (
           <p className="text-muted-foreground text-sm">No clips yet.</p>
@@ -52,5 +58,5 @@ export const Route = createFileRoute("/_account/admin_/references")({
     await requireAdmin();
   },
   component: ReferencesAdminPage,
-  head: () => ({ meta: [{ title: "Reference clips — Vibedgames" }] }),
+  head: () => ({ meta: [{ title: "References — Vibedgames" }] }),
 });

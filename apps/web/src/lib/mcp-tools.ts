@@ -36,7 +36,6 @@ import { z } from "zod";
 
 import { GALLERY_URI } from "#/lib/mcp-gallery-schema.ts";
 import { guidance, toolError } from "#/lib/mcp-guidance.ts";
-import type { EffectSheet } from "#/lib/mcp-pictures.ts";
 
 export { MEDIA_MODELS } from "@repo/contract/generate/media-schema";
 
@@ -50,16 +49,11 @@ export interface Skill {
 }
 
 /**
- * What a tool call runs with: the API's context plus the bundled skills and
- * effect pictures.
+ * What a tool call runs with: the API's context plus the bundled skills.
  * `taskMode` is set when the call will be answered as an MCP task, so a
  * generation returns as soon as it is queued.
  */
-export type McpContext = ORPCContext & {
-  effectSheet: EffectSheet;
-  skills: readonly Skill[];
-  taskMode?: boolean;
-};
+export type McpContext = ORPCContext & { skills: readonly Skill[]; taskMode?: boolean };
 
 const titledTool = (meta: McpToolMeta & { title: string }) =>
   mcp.tool({ ...meta, annotations: { ...meta.annotations, title: meta.title } });

@@ -61,7 +61,6 @@ const context: ORPCContext = {
   billing: undefined,
   db,
   decision: undefined,
-  effects: [],
   headers: new Headers(),
   issueTracker: tracker,
   media: undefined,

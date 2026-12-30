@@ -18,7 +18,6 @@ import { resolveDynamicBaseURL } from "better-auth";
 import { waitUntil } from "cloudflare:workers";
 
 import { getCloudflareEnv } from "#/lib/cloudflare.ts";
-import { effects } from "#/lib/effects.ts";
 
 type Env = ReturnType<typeof getCloudflareEnv>;
 
@@ -183,7 +182,6 @@ export const createRpcContext = async (headers: Headers, surface: OAuthSurface =
     billing,
     db,
     decision,
-    effects,
     headers,
     issueTracker,
     media,

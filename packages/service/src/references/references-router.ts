@@ -5,16 +5,22 @@ import { eq } from "drizzle-orm";
 
 import type { ORPCContext } from "../orpc.ts";
 import { os, rejectApiKey, requireAdmin, requireSession } from "../orpc.ts";
-import type { EffectSource } from "./effect-source.ts";
 import {
   advanceClip,
   clipDetail,
   findClip,
   managed,
   removeClip,
-  siteUrl,
   updateClip,
 } from "./reference-clips.ts";
+import {
+  addEffect,
+  effectDetail,
+  managedEffectOf,
+  publishEffect,
+  readCode,
+  removeEffect,
+} from "./reference-effects.ts";
 import { searchReferences } from "./reference-search.ts";
 
 const authed = os.references.use(requireSession);
@@ -27,20 +33,28 @@ const COPY_EFFECT =
 const STUDY_CLIP =
   "Look at the moment sheet and read the timing off its labels. Take the timing, spacing and weight; do not copy the game's art, characters or names. Then compare your own frames with it at the same millisecond steps.";
 
-const listEffect: (context: ORPCContext, effect: EffectSource) => ListedReference = (
-  context,
-  effect,
-) => ({
-  engine: effect.engine,
-  game: null,
-  id: effect.id,
-  image_url: siteUrl(context, effect.imagePath),
-  summary: effect.summary,
-  tags: effect.tags,
-  title: effect.title,
-  type: "effect",
-  video_url: siteUrl(context, effect.videoPath),
-});
+const liveEffects = async (context: ORPCContext) => {
+  const rows = await context.db.query.referenceEffect.findMany({
+    orderBy: { slug: "asc" },
+    where: { state: "live" },
+  });
+
+  return rows.map((row) => {
+    const { engine, id, image_url, summary, tags, title, video_url } = effectDetail(context, row);
+
+    return {
+      engine,
+      game: null,
+      id,
+      image_url,
+      summary,
+      tags,
+      title,
+      type: "effect",
+      video_url,
+    } satisfies ListedReference;
+  });
+};
 
 const publishedClips = async (context: ORPCContext) => {
   const rows = await context.db.query.referenceClip.findMany({
@@ -108,25 +122,32 @@ export const referencesRouter = {
     }
   }),
 
+  addEffect: contributor.addEffect.handler(async ({ context, input }) =>
+    managedEffectOf(context, await addEffect(context, input, context.session.user.id)),
+  ),
+
   delete: admin.delete.handler(async ({ context, input }) => {
     await removeClip(context, input.id);
 
     return { success: true as const };
   }),
 
+  deleteEffect: admin.deleteEffect.handler(async ({ context, input }) => {
+    await removeEffect(context, input.id);
+
+    return { success: true as const };
+  }),
+
   get: os.references.get.handler(async ({ context, input }) => {
-    const effect = context.effects.find(({ id }) => id === input.id);
+    const effect = await context.db.query.referenceEffect.findFirst({
+      where: { slug: input.id, state: "live" },
+    });
 
     if (effect) {
-      const { imagePath, videoPath, ...rest } = effect;
-
       return {
-        ...rest,
-        files: [...rest.files],
+        ...effectDetail(context, effect),
+        files: await readCode(context, effect),
         guidance: COPY_EFFECT,
-        image_url: siteUrl(context, imagePath),
-        type: "effect" as const,
-        video_url: siteUrl(context, videoPath),
       };
     }
 
@@ -146,13 +167,23 @@ export const referencesRouter = {
   }),
 
   list: admin.list.handler(async ({ context }) => {
-    const rows = await context.db.query.referenceClip.findMany({ orderBy: { createdAt: "desc" } });
+    const [clips, effects] = await Promise.all([
+      context.db.query.referenceClip.findMany({ orderBy: { createdAt: "desc" } }),
+      context.db.query.referenceEffect.findMany({ orderBy: { createdAt: "desc" } }),
+    ]);
 
-    return { clips: rows.map((row) => managed(context, row)) };
+    return {
+      clips: clips.map((row) => managed(context, row)),
+      effects: effects.map((row) => managedEffectOf(context, row)),
+    };
   }),
 
   process: contributor.process.handler(async ({ context, input }) =>
     managed(context, await advanceClip(context, input.id, input.wait_seconds)),
+  ),
+
+  publishEffect: admin.publishEffect.handler(async ({ context, input }) =>
+    managedEffectOf(context, await publishEffect(context, input.id, input.published)),
   ),
 
   recut: admin.recut.handler(async ({ context, input }) => {
@@ -171,10 +202,8 @@ export const referencesRouter = {
   }),
 
   search: os.references.search.handler(async ({ context, input }) => {
-    const all = [
-      ...(await publishedClips(context)),
-      ...context.effects.map((effect) => listEffect(context, effect)),
-    ];
+    const [clips, effects] = await Promise.all([publishedClips(context), liveEffects(context)]);
+    const all = [...clips, ...effects];
 
     const found = searchReferences(all, input);
 

@@ -17,7 +17,6 @@ import { refuseUnknownArguments } from "#/lib/mcp-arguments.ts";
 import type { McpApps } from "#/lib/mcp-gallery.ts";
 import { registerApps } from "#/lib/mcp-gallery.ts";
 import { guideErrors } from "#/lib/mcp-guidance.ts";
-import type { EffectSheet } from "#/lib/mcp-pictures.ts";
 import { withPicture } from "#/lib/mcp-pictures.ts";
 import { registerSkills } from "#/lib/mcp-skills.ts";
 import { asTaskResult, registerTasks, TASK_METHODS, TASKS_EXTENSION } from "#/lib/mcp-tasks.ts";
@@ -214,7 +213,7 @@ const createVibedgamesMcpHandler = (context: McpContext, apps: McpApps) =>
     if (open) {
       const { executor } = open;
       open.update({
-        callback: async (input, call) => await withPicture(await executor(input, call), context),
+        callback: async (input, call) => await withPicture(await executor(input, call), context.r2),
       });
     }
 
@@ -263,13 +262,6 @@ const readCapped = async (stream: ReadableStream<unknown>, limit: number) => {
 
 const tooLarge = () => jsonError(413, "PAYLOAD_TOO_LARGE", "Request body is too large.");
 
-/** What the server serves from the build rather than from the API. */
-export interface McpBundle {
-  apps: McpApps;
-  effectSheet: EffectSheet;
-  skills: readonly Skill[];
-}
-
 /**
  * Credentials are bearer-only: the cookie is dropped before the context is
  * built, so a page on a same-site game subdomain cannot ride a signed-in
@@ -279,7 +271,8 @@ export interface McpBundle {
 export const handleMcpRequest = async (
   request: Request,
   createContext: (headers: Headers) => Promise<ORPCContext>,
-  { apps, effectSheet, skills }: McpBundle,
+  skills: readonly Skill[],
+  apps: McpApps,
 ) => {
   if (request.method !== "POST") {
     return new Response(null, { headers: { allow: "POST" }, status: 405 });
@@ -323,7 +316,7 @@ export const handleMcpRequest = async (
   const secret = context.signing?.secret;
   const userId = context.session?.user.id;
   const taskMode = secret !== undefined && userId !== undefined && isTaskCall(messages);
-  const handler = createVibedgamesMcpHandler({ ...context, effectSheet, skills, taskMode }, apps);
+  const handler = createVibedgamesMcpHandler({ ...context, skills, taskMode }, apps);
 
   const response = await handler.fetch(
     new Request(request.url, { body, headers, method: request.method }),
