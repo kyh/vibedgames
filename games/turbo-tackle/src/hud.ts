@@ -296,11 +296,12 @@ export const driverHud = (
 const scoreRibbon = (ctx: Pen, m: Match, w: number, h: number, reduced: boolean) => {
   const team = m.lastGoal ?? 0;
   const age = GOAL_TIME - m.phaseTime;
-  const scale = Math.min(w / 340, h / 270, 1.18);
+  const clear = reduced ? 0 : Math.min(1, Math.max(0, (age - 0.2) / 0.16)) ** 2;
+  const scale = Math.min(w / 340, h / 270, 1.18) * (1 - clear * 0.42);
   const pop = reduced ? 1 : 1 + Math.sin(age * 19) * Math.exp(-age * 8) * 0.18;
   const fly = reduced ? 0 : Math.max(0, 1 - age / 0.15) ** 3;
   ctx.save();
-  ctx.translate(w / 2, h * 0.24 - 10 * fly);
+  ctx.translate(w / 2, h * 0.24 - 10 * fly - clear * (h * 0.24 - 46));
   ctx.scale(scale * pop, scale * pop);
 
   for (let i = -16; i <= 16; i += 1) {

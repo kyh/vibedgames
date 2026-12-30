@@ -340,6 +340,12 @@ export const bakeInput = z.object({
 });
 
 export const lowPolyInput = z.object({
+  matte: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Drop the shine maps for an even matte finish; fixes mirror-like patches on models made from painted pictures, where the shine is already in the paint",
+    ),
   model_url: mediaUrl("The detailed GLB, rigged or not"),
   size: z
     .number()
@@ -355,8 +361,8 @@ export const lowPolyInput = z.object({
 export const repaintInput = z.object({
   back_url: mediaUrl("The same subject seen straight from behind").optional(),
   front_url: mediaUrl(
-    "The whole subject seen straight on, in the model's pose, on a plain or transparent background",
-  ),
+    "The whole subject seen straight on, in the model's pose, on a plain or transparent background; needed unless `only_changes` is set",
+  ).optional(),
   left_url: mediaUrl(
     "The subject's own left side, used only where front and back leave gaps",
   ).optional(),
@@ -369,17 +375,28 @@ export const repaintInput = z.object({
       "How much of its outline a picture must share with the model's: a front below this is refused, another view is left out; 0.85 by default",
     ),
   model_url: mediaUrl("The GLB to repaint; it needs UVs and a base colour texture"),
+  only_changes: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Paint only where a picture differs from the model's own paint, and leave the rest untouched. For pictures `blender render --engine paint` took of this model, with a smear, hole or stray patch edited out",
+    ),
   right_url: mediaUrl(
     "The subject's own right side, used only where front and back leave gaps",
+  ).optional(),
+  top_url: mediaUrl(
+    "The subject from straight above, front at the bottom; `only_changes` only",
   ).optional(),
   wait_seconds: waitSeconds,
 });
 
 export const renderInput = z.object({
   engine: z
-    .enum(["cycles", "workbench"])
+    .enum(["cycles", "workbench", "paint"])
     .default("cycles")
-    .describe("`cycles` (lit, the default) or `workbench` (flat, fast, for silhouettes)"),
+    .describe(
+      "`cycles` (lit, the default), `workbench` (flat, fast, for silhouettes) or `paint` (the model's own colours, no light, seen straight on: edit it, then `blender repaint --only_changes`)",
+    ),
   frames: z
     .number()
     .int()
@@ -392,7 +409,7 @@ export const renderInput = z.object({
   size: z.number().int().min(64).max(2048).default(768).describe("Square image size in px"),
   transparent: z.boolean().default(true).describe("Transparent background for stills"),
   view: z
-    .enum(["front", "side", "back", "three-quarter", "top"])
+    .enum(["front", "left", "side", "back", "right", "three-quarter", "top"])
     .default("three-quarter")
     .describe("Camera angle for a still, or the turntable's start"),
   wait_seconds: waitSeconds,
@@ -932,7 +949,7 @@ export const RECIPES = {
   },
   "low-poly": {
     description:
-      "Makes a light copy of a detailed model in Blender in one step: fewer triangles, new UVs, and the original's colour and surface detail baked into one set of textures. Keeps the rig and clips. `asset optimize --target_triangles` is free and enough down to about a fifth of the triangles; use this below that, where it tears.",
+      "Makes a light copy of a detailed model in Blender in one step: fewer triangles, new UVs, and the original's colour and surface detail baked into one set of textures. Keeps the rig and clips. For a hero, generate at 300,000 triangles and bring it down to 30,000 here: sharper than generating at 30,000. `asset optimize --target_triangles` is free and enough down to about a fifth of the triangles; use this below that, where it tears.",
     title: "Make a low-poly copy that keeps the look",
     capSeconds: 300,
     image: "blender",
@@ -941,7 +958,7 @@ export const RECIPES = {
   },
   repaint: {
     description:
-      "Paints straight-on pictures of a subject back onto its model in Blender, and returns the GLB with the same mesh, UVs, rig and clips. Sharpens the face and details `generate 3d` blurs: give it the pictures the model was made from. For another outfit or colour scheme, edit those pictures without moving the outline, then repaint. The front and back pictures do most of the work. Returns how well each outline matched and the share painted; look at the result before using it.",
+      "Paints straight-on pictures of a subject back onto its model in Blender, and returns the GLB with the same mesh, UVs, rig and clips. Sharpens the face and details `generate 3d` blurs: give it the pictures the model was made from. For another outfit or colour scheme, edit those pictures without moving the outline, then repaint. The front and back pictures do most of the work. To repair one smear or stray patch, edit it out of a `blender render --engine paint` picture of the model and pass that with `only_changes`. Returns how well each outline matched and the share painted; look at the result before using it.",
     title: "Paint pictures back onto a model",
     capSeconds: 300,
     image: "blender",

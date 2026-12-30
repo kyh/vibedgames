@@ -163,7 +163,7 @@ export class Bursts {
     const color = teamColor(e.team);
     this.wave(e, 47, 0.4, 0, true, 1);
     this.wave(e, 66, 0.53, 0.09, true, color + 1);
-    this.wave(e, 115, 0.73, 0, false, color + 1);
+    this.wave(e, 260, 0.8, 0, false, color + 1);
 
     for (let i = 0; i < 40; i += 1) {
       const angle = (i * tau) / 40;
@@ -273,6 +273,22 @@ export class Bursts {
           0.14 + this.random() * 0.16,
         );
       }
+    }
+  }
+
+  shed(c: Car) {
+    for (let i = 0; i < 2; i += 1) {
+      this.spawn(
+        "glitter",
+        i ? teamColor(c.team) + 1 : 0,
+        c.x + (this.random() - 0.5) * 12,
+        c.z + 4 + this.random() * 8,
+        c.y + (this.random() - 0.5) * 12,
+        c.vx * 0.25,
+        10 + this.random() * 20,
+        c.vy * 0.25,
+        0.25 + this.random() * 0.3,
+      );
     }
   }
 

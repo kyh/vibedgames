@@ -1,9 +1,11 @@
 import { MathUtils } from "three";
-import { Match } from "./sim.ts";
-import type { Ball, Car } from "./sim.ts";
+import { GOAL_TIME, Match } from "./sim.ts";
+import type { Ball, Car, MatchEvent } from "./sim.ts";
 
-export const REPLAY_START = 1.1;
-export const REPLAY_IMPACT = 3.52;
+export const REPLAY_START = 1.8;
+export const REPLAY_IMPACT = 4.22;
+export const FINALE_SPEED = 0.75;
+const step = 1 / 120;
 const frameCount = 217;
 
 const copy = (m: Match) => ({
@@ -35,11 +37,13 @@ export class GoalReplay {
   private index = 0;
   private count = 0;
   private locked = false;
+  private carry = 0;
 
   reset() {
     this.count = 0;
     this.index = 0;
     this.locked = false;
+    this.display.phase = "play";
   }
 
   record(m: Match) {
@@ -106,6 +110,32 @@ export class GoalReplay {
 
     for (const [j, pad] of out.pads.entries()) {
       pad.cooldown = a.pads[j] ?? 0;
+    }
+
+    return out;
+  }
+
+  finale(m: Match, dt: number, events: MatchEvent[]) {
+    let out = this.display;
+
+    if (out.phase !== "goal") {
+      out = this.sample(m, 1);
+
+      if (out === m) {
+        return m;
+      }
+
+      out.phase = "goal";
+      out.phaseTime = GOAL_TIME;
+      this.carry = 0;
+    }
+
+    this.carry += dt;
+
+    while (this.carry >= step) {
+      this.carry -= step;
+      out.step(step, null, null);
+      events.push(...out.events);
     }
 
     return out;
