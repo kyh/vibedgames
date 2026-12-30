@@ -15,6 +15,9 @@ Use `vg blender <command>` in a shell. The MCP equivalent replaces spaces and hy
 
 - [`references/building.md`](references/building.md): before modelling anything by hand. What to measure, real sizes, which technique suits which part, pivots and attachment points, pose checks, and what changed in Blender 5.
 - [`modules/silhouette.md`](modules/silhouette.md): the script that measures a model's outline against a reference picture.
+- [`modules/rig-check.md`](modules/rig-check.md): bends a rigged character into test poses, or steps through its clips, and says where the mesh stretches. Run it on every generated rig.
+- [`modules/clothes.md`](modules/clothes.md): gives a long coat or skirt its own bones and keeps it clear of the legs in every clip.
+- [`modules/creature-rig.md`](modules/creature-rig.md): bones, weights and a walk, trot or idle for an animal or creature.
 - [`references/character-selector.md`](references/character-selector.md): an assembled Three.js character roster.
 - [`references/credits.md`](references/credits.md): sources and licence.
 
@@ -56,4 +59,4 @@ Batch related changes. Use stable names and look up objects by name on subsequen
 
 - Use `blender_session` with `action: "fork"` and an optional revision before experimenting. `restore` copies a chosen revision to a new head. Delete a scene only when requested. Each snapshot must fit 64 MiB.
 - Exporting creates downloadable files. A `blend` export includes the entire scene. GLB is the default. FBX, geometry-only OBJ and USD are also available.
-- For one-off jobs without a session, use `blender_export` with `model_url`, `blender_add_animations`, `blender_bake` or `blender_render` with `model_url`. Keep the same-rig animation merge free by passing the original rig and its clips directly. Use `generate_3d` and `generate_animate_3d` for AI generation. Follow generation jobs with `job_status` using `endpoint_id` and `request_id`.
+- For one-off jobs without a session, use `blender_export` with `model_url`, `blender_add_animations`, `blender_bake`, `blender_low_poly`, `blender_repaint` or `blender_render` with `model_url`. Keep the same-rig animation merge free by passing the original rig and its clips directly. Use `generate_3d` and `generate_animate_3d` for AI generation. Follow generation jobs with `job_status` using `endpoint_id` and `request_id`.

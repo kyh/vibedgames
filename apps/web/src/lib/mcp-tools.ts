@@ -227,7 +227,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates a textured 3D game model (GLB) from a prompt, or from an image when \`image_url\` is given (Meshy 7.1: \`${MEDIA_MODELS.model3d.join("`, `")}\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its \`model_glb\` to generate_animate_3d. Next: asset_optimize scales it, sets its pivot and triangle budget and compresses it for loading; asset_inspect checks the result. ${forGames} ${billed}`,
+        description: `Generates a textured 3D game model (GLB) from a prompt, from an image in \`image_url\`, or from up to four views of one subject when \`back_url\`, \`left_url\` or \`right_url\` join it, so the sides you can't see in one picture aren't guessed (Meshy 7.1: \`${MEDIA_MODELS.model3d.join("`, `")}\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its \`model_glb\` to generate_animate_3d. Next: asset_optimize scales it, sets its pivot and triangle budget and compresses it for loading; asset_inspect checks the result. ${forGames} ${billed}`,
         name: "generate_3d",
         title: "Generate a 3D game model",
       }),
@@ -472,6 +472,16 @@ export const tools = {
     annotations: external,
     name: "blender_bake",
     title: "Bake mesh maps",
+  }),
+  blender_low_poly: asTool(appRouter.asset.lowPoly, {
+    annotations: external,
+    name: "blender_low_poly",
+    title: "Make a low-poly copy",
+  }),
+  blender_repaint: asTool(appRouter.asset.repaint, {
+    annotations: external,
+    name: "blender_repaint",
+    title: "Repaint a model from pictures",
   }),
   blender_add_animations: asTool(appRouter.asset.addAnimations, {
     annotations: external,

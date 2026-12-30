@@ -4,7 +4,7 @@ import math
 import os
 
 import bpy
-from mathutils import Vector
+from mathutils import Euler, Vector
 
 from materials import bake_materials, unsupported
 from prelude import bounds, fail, import_model, reset, write_mp4
@@ -154,16 +154,21 @@ def render(scene, preview):
             bpy.ops.render.render(write_still=True)
         return
     objects = resolve(scene, P.get("target"))
+    if not P.get("target"):
+        # The glTF importer adds a sphere to draw bones with, bigger than most characters.
+        rigs = [o for o in objects if o.type == "ARMATURE" and o.pose]
+        shapes = {bone.custom_shape for rig in rigs for bone in rig.pose.bones}
+        objects = [o for o in objects if o not in shapes] or objects
     camera = bpy.data.objects.new("preview", bpy.data.cameras.new("preview"))
     scene.collection.objects.link(camera)
     scene.camera = camera
     if P["shading"] == "solid":
         bpy.context.view_layer.material_override = bpy.data.materials.new("clay")
+    sun = None
     if not any(o.type == "LIGHT" for o in scene.objects):
         light = bpy.data.lights.new("key", "SUN")
         light.energy = 3
         sun = bpy.data.objects.new("key", light)
-        sun.rotation_euler = (math.radians(45), 0, math.radians(25))
         scene.collection.objects.link(sun)
         if not scene.world:
             scene.world = bpy.data.worlds.new("fill")
@@ -187,7 +192,11 @@ def render(scene, preview):
         camera.data.clip_end = distance * 10
         for view in views:
             camera.location = center + Vector(VIEWS[view]).normalized() * distance
-            camera.rotation_euler = (center - camera.location).to_track_quat("-Z", "Y").to_euler()
+            facing = (center - camera.location).to_track_quat("-Z", "Y")
+            camera.rotation_euler = facing.to_euler()
+            if sun:  # over the camera's shoulder, or every back is black
+                over = Euler((math.radians(-35), math.radians(-25), 0)).to_quaternion()
+                sun.rotation_euler = (facing @ over).to_euler()
             render.filepath = os.path.join(OUT, f"{index}_{frame}_{view}.png")
             bpy.ops.render.render(write_still=True)
 

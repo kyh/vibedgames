@@ -10,14 +10,18 @@ import { need, RecipeError } from "../recipe.ts";
 import ADD_ANIMATIONS from "./add_animations.py";
 import BAKE from "./bake.py";
 import FBX_TO_GLB from "./fbx_to_glb.py";
+import LOW_POLY from "./low_poly.py";
 import PRELUDE from "./prelude.py";
 import RENDER from "./render.py";
+import REPAINT from "./repaint.py";
 
 const BLENDER_SCRIPTS = {
   "add-animations": ADD_ANIMATIONS,
   bake: BAKE,
   "fbx-to-glb": FBX_TO_GLB,
+  "low-poly": LOW_POLY,
   render: RENDER,
+  repaint: REPAINT,
 } as const;
 
 export type BlenderRecipe = keyof typeof BLENDER_SCRIPTS;
@@ -65,7 +69,7 @@ export const runBlender = async (ctx: RecipeContext<unknown>, recipe: BlenderRec
 
   if (run.code !== 0) {
     const message = RECIPE_ERROR.exec(`${run.stderr}\n${run.stdout}`)?.groups?.message;
-    const tail = `${run.stderr}\n${run.stdout}`.trim().split("\n").slice(-10).join("\n");
+    const tail = `${run.stdout}\n${run.stderr}`.trim().split("\n").slice(-10).join("\n");
 
     throw new RecipeError(message ?? `Blender failed:\n${tail}`);
   }

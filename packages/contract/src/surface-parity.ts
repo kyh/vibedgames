@@ -117,6 +117,8 @@ export const CAPABILITIES: Capabilities = {
 
   "blender add-animations": { procedures: [contract.asset.addAnimations] },
   "blender bake": { procedures: [contract.asset.bake] },
+  "blender low-poly": { procedures: [contract.asset.lowPoly] },
+  "blender repaint": { procedures: [contract.asset.repaint] },
   "blender execute-code": { procedures: [contract.asset.blenderExecuteCode] },
   "blender export": {
     input: blenderExportInput,

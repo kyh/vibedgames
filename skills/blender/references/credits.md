@@ -8,6 +8,12 @@ adapted from **Blender Game Skills** by Majid Manzarpour
 <https://github.com/majidmanzarpour/blender-game-skills> (MIT), at commit `f5a1a73`. The
 script is our own.
 
+The order of work in the 3D modules (several views before the mesh, posing a rig to find
+its stretched edges, choosing weights by the colour of the clothes, a list of parts with
+what each attaches to) follows **Create 3D Game Models for Free** by Kensei
+([@0xKense1](https://x.com/0xKense1)),
+<https://x.com/0xKense1/status/2118717647357395170>. The scripts are our own.
+
 ## License (reproduced from upstream, retained as MIT requires)
 
 ```
