@@ -1,184 +1,30 @@
-import {
-  BufferGeometry,
-  Color,
-  DirectionalLight,
-  Float32BufferAttribute,
-  HemisphereLight,
-  Mesh,
-} from "three";
+import { Color, DirectionalLight, HemisphereLight } from "three";
 import type { Scene } from "three";
-import { boxes, HALF_X, HALF_Z } from "./map.ts";
-import type { Box } from "./map.ts";
+import { HALF_X, HALF_Z } from "./map.ts";
+import type { Box, Court } from "./map.ts";
 import type { Match } from "./sim.ts";
 import { fibers } from "./court-art.ts";
 import { surface, sky } from "./court-material.ts";
-
-const PAPER = 0xf6_f3_e7;
-const SHADE = 0xe9_e7_dc;
-const WHITE = 0xff_fd_f2;
-const NAVY = 0x22_3b_a7;
-const RED = 0xe8_44_35;
-const GRAPHITE = 0x48_49_62;
-const DISTANT = 0x81_89_aa;
-
-type Point = [number, number, number];
-
-const PLAIN = 0;
-const DIAMONDS = 1;
-const BANNER = 2;
-const TAPE = 3;
-const ARROWS = 4;
-const WINDOWS = 5;
-const FOLD = -1;
-const FLOOR = 6;
-const LOGO = 7;
-const NAMEPLATE = 8;
-
-class Sheets {
-  private readonly positions: number[] = [];
-  private readonly surfaces: number[] = [];
-  private readonly papers: number[] = [];
-  private readonly inks: number[] = [];
-  private readonly uvs: number[] = [];
-  private readonly indices: number[] = [];
-
-  motion = 0;
-  private readonly movements: number[] = [];
-
-  floor() {
-    this.face(
-      [
-        [-HALF_X, 0, HALF_Z],
-        [HALF_X, 0, HALF_Z],
-        [-HALF_X, 0, -HALF_Z],
-        [HALF_X, 0, -HALF_Z],
-      ],
-      HALF_X * 2,
-      HALF_Z * 2,
-      GRAPHITE,
-      PAPER,
-      FLOOR,
-    );
-  }
-
-  private face(
-    points: Point[],
-    width: number,
-    height: number,
-    ink: number,
-    paper: number,
-    kind: number,
-  ) {
-    const base = this.positions.length / 3;
-    const line = new Color(ink);
-    const fill = new Color(paper);
-
-    for (const point of points) {
-      this.positions.push(...point);
-      this.movements.push(this.motion);
-      this.inks.push(line.r, line.g, line.b);
-      this.papers.push(fill.r, fill.g, fill.b);
-      this.surfaces.push(width, height, kind);
-    }
-
-    this.uvs.push(0, 0, 1, 0, 0, 1);
-    this.indices.push(base, base + 1, base + 2);
-
-    if (points.length === 4) {
-      this.uvs.push(1, 1);
-      this.indices.push(base + 1, base + 3, base + 2);
-    }
-  }
-
-  fold(a: Point, b: Point, c: Point, ink: number, paper: number) {
-    this.face([a, b, c], 1, 1, ink, paper, FOLD);
-  }
-
-  wall(
-    x: number,
-    z: number,
-    dx: number,
-    dz: number,
-    h: number,
-    ink: number,
-    paper: number,
-    kind = PLAIN,
-    y = 0,
-  ) {
-    this.face(
-      [
-        [x, y, z],
-        [x + dx, y, z + dz],
-        [x, y + h, z],
-        [x + dx, y + h, z + dz],
-      ],
-      Math.hypot(dx, dz),
-      h,
-      ink,
-      paper,
-      kind,
-    );
-  }
-
-  awning(x: number, z: number, w: number, d: number, y: number, ink: number) {
-    this.face(
-      [
-        [x, y, z],
-        [x + w, y, z],
-        [x, y, z + d],
-        [x + w, y, z + d],
-      ],
-      w,
-      Math.abs(d),
-      ink,
-      SHADE,
-      DIAMONDS,
-    );
-
-    for (const offset of [0, 1]) {
-      this.wall(x, z + d * offset, w, 0, 0.18, ink, WHITE, PLAIN, y);
-      this.wall(x + w * offset, z, 0, d, 0.18, ink, WHITE, PLAIN, y);
-    }
-  }
-
-  block(box: Box, ink: number, front: number, side: number, hatch: number, trim: number) {
-    const { minX: x, maxX: r, minZ: z, maxZ: b, height: h } = box;
-    const w = r - x;
-    const d = b - z;
-    const faceText = trim === TAPE || trim === LOGO;
-    const start = x < 0 ? x : r;
-    const dx = x < 0 ? w : -w;
-    this.wall(faceText ? x : start, b, faceText ? w : dx, 0, h, ink, front, trim);
-    this.wall(faceText ? r : start, z, faceText ? -w : dx, 0, h, ink, front, trim);
-    this.wall(x, z, 0, d, h, ink, side, hatch);
-    this.wall(r, b, 0, -d, h, ink, side, hatch);
-    this.face(
-      [
-        [x, h, b],
-        [r, h, b],
-        [x, h, z],
-        [r, h, z],
-      ],
-      w,
-      d,
-      ink,
-      WHITE,
-      PLAIN,
-    );
-  }
-
-  addTo(scene: Scene, material: ReturnType<typeof surface>) {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute("position", new Float32BufferAttribute(this.positions, 3));
-    geometry.setAttribute("uv", new Float32BufferAttribute(this.uvs, 2));
-    geometry.setAttribute("paper", new Float32BufferAttribute(this.papers, 3));
-    geometry.setAttribute("ink", new Float32BufferAttribute(this.inks, 3));
-    geometry.setAttribute("sheet", new Float32BufferAttribute(this.surfaces, 3));
-    geometry.setIndex(this.indices);
-    geometry.setAttribute("motion", new Float32BufferAttribute(this.movements, 1));
-    scene.add(new Mesh(geometry, material));
-  }
-}
+import { lotusGate, skyport } from "./landmarks.ts";
+import {
+  Sheets,
+  PAPER,
+  SHADE,
+  WHITE,
+  NAVY,
+  RED,
+  GRAPHITE,
+  DISTANT,
+  PLAIN,
+  DIAMONDS,
+  BANNER,
+  TAPE,
+  ARROWS,
+  WINDOWS,
+  LOGO,
+  NAMEPLATE,
+} from "./sheets.ts";
+import type { Point } from "./sheets.ts";
 
 const rooftops = (pages: Sheets, box: Box, ink: number) => {
   const { minX, maxX, minZ, maxZ, height } = box;
@@ -242,7 +88,7 @@ const rooftops = (pages: Sheets, box: Box, ink: number) => {
   }
 };
 
-const courts = (pages: Sheets) => {
+const district = (pages: Sheets, boxes: Box[]) => {
   for (const box of boxes) {
     const { minX, maxX, minZ, maxZ, height } = box;
     const z = (minZ + maxZ) / 2;
@@ -549,24 +395,70 @@ const skyline = (pages: Sheets) => {
   }
 };
 
+const stage = (scene: Scene, layout: Court, grain: ReturnType<typeof fibers>) => {
+  const pages = new Sheets();
+  pages.floor();
+  bases(pages);
+
+  switch (layout.id) {
+    case "lotus": {
+      lotusGate(pages, layout.boxes);
+      break;
+    }
+
+    case "skyport": {
+      skyport(pages, layout.boxes);
+      clouds(pages, 1);
+      clouds(pages, -1);
+      break;
+    }
+
+    case "district": {
+      district(pages, layout.boxes);
+      skyline(pages);
+      break;
+    }
+
+    default: {
+      break;
+    }
+  }
+
+  petals(pages);
+  const seconds = { value: 0 };
+  const material = surface(grain, seconds, layout);
+  const ground = pages.build(material);
+  const air = sky(grain, layout);
+  scene.add(ground, air);
+
+  const dispose = () => {
+    scene.remove(ground, air);
+
+    for (const layer of [ground, air]) {
+      layer.geometry.dispose();
+      layer.material.dispose();
+    }
+  };
+
+  return { dispose, layout, seconds };
+};
+
 export const buildArena = (scene: Scene) => {
   scene.background = new Color(WHITE);
   const sun = new DirectionalLight(0xff_fc_f2, 1.6);
   sun.position.set(-7.6, 10, 5.6);
   const grain = fibers();
-  scene.add(new HemisphereLight(0xff_fc_f5, 0xe2_dc_ca, 2), sun, sky(grain));
-  const pages = new Sheets();
-  pages.floor();
-  courts(pages);
-  bases(pages);
-  skyline(pages);
-  petals(pages);
-  const seconds = { value: 0 };
-  pages.addTo(scene, surface(grain, seconds));
+  scene.add(new HemisphereLight(0xff_fc_f5, 0xe2_dc_ca, 2), sun);
+  let active: ReturnType<typeof stage> | undefined;
 
-  return (_match: Match, dt: number, reducedMotion: boolean) => {
+  return (match: Match, dt: number, reducedMotion: boolean) => {
+    if (active?.layout !== match.court) {
+      active?.dispose();
+      active = stage(scene, match.court, grain);
+    }
+
     if (!reducedMotion) {
-      seconds.value += dt;
+      active.seconds.value += dt;
     }
   };
 };

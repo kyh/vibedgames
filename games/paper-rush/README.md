@@ -1,10 +1,14 @@
 # Paper Rush
 
-A single-player, first-person 3v3 capture-the-flag game set on the rooftops of Fold District. Choose one of ten heroes and play alongside two bots against three opponents. Each team gets one offensive hero, one tank and one support. The five bots draw different heroes from the rest of the roster each match. The game runs locally in WebGL 2 and requires no account or game server.
+A single-player, first-person 3v3 capture-the-flag game set in three origami arenas. Choose one of ten heroes and play alongside two bots against three opponents. Each team gets one offensive hero, one tank and one support. The five bots draw different heroes from the rest of the roster each match. The game runs locally in WebGL 2 and requires no account or game server.
 
 ## Play
 
-Run `pnpm dev:paper-rush` from the workspace root and open [the game](http://localhost:5199). Select a portrait with a click, tap, arrow keys or number keys 1 through 9 and 0. Press Play or Enter to start.
+Run `pnpm dev:paper-rush` from the workspace root and open [the game](http://localhost:5199). Select a portrait with a click, tap, arrow keys or number keys 1 through 9 and 0. Select **3D** to rotate your hero by dragging, try Run or Cast and switch heroes with the arrows. Select the grid to return to portraits. Use **Map** beside Play to choose an arena. Press Play or Enter to start.
+
+- **Fold District** has a low center wall for a direct rooftop flag run.
+- **Lotus Gate** has a central temple, winding lanes and flanking routes through the gardens.
+- **Skyport 09** has staggered cargo stacks that give marksmen a view of the runway.
 
 Steal the red flag at B and touch the blue stand at A while your flag is home. The first team to three captures wins. After four minutes, the leading team wins and a tie goes to sudden death. Eliminations drop the flag. Touch your own dropped flag to return it, or wait 12 seconds. Taking the flag from its stand grants two seconds of armor.
 
@@ -30,12 +34,14 @@ On touch screens, move with your left thumb and drag the right side to aim. Hold
 ## Build and test
 
 - `pnpm --filter @repo/paper-rush build` builds the static site into `dist/`.
-- `pnpm --filter @repo/paper-rush test` tests the simulation, effect geometry, weapon animations, and respawn poses.
+- `pnpm --filter @repo/paper-rush test` tests all three maps, spells, weapons, skin deformation, and ten animation clips for each hero.
 - `pnpm --filter @repo/paper-rush typecheck` checks the TypeScript app.
 - `window.__GAME_DIAGNOSTICS__` exposes match progress and player state. In development or with `?test=1`, the Vibedgames playtest hooks support seeded restarts, menu and active play, and freezing for screenshots.
+
+For animation QA, open [Animation Lab](http://localhost:5199/?viewer=1) on the development server. The viewer supports `char`, `clip`, and `team` parameters, for example [Vex strafing on red](http://localhost:5199/?viewer=1&char=vex&clip=strafe&team=red). The production build only includes the player-facing 3D view.
 
 ## Assets
 
 The [Discover listing](../../packages/contract/src/games/featured-games.ts) uses the [gameplay trailer](../../apps/web/public/clips/paper-rush.mp4) and [landscape](../../apps/web/public/covers/paper-rush.webp) and [portrait](../../apps/web/public/covers/paper-rush-portrait.webp) covers. The game ships its own [share card](./public/og.webp). The [merge workflow](../../.github/workflows/deploy-games.yml) reads the slug from [vibedgames.json](./vibedgames.json) through the CLI.
 
-The game loads its Three.js meshes, illustrated roster and typefaces locally. The arena and fighters use procedural geometry. Combat effects use Web Audio. Fontsource supplied the Latin builds of Anton, Barlow and Barlow Condensed. Their licenses are included in `public/`.
+The game loads its Three.js meshes, illustrated roster and typefaces locally. Meshy T2.5 generated the ten original hero meshes. The [game GLBs](./src/rigs) retain the skin weights on a shared 52-joint Mixamo hierarchy, with custom adjustments for armor and appendages. Each character has a separate skeleton instance. [Materials](./src/hero-skin.ts) add team-specific paper panels, screen tones and an ink outline. [Motion](./src/models.ts) and [limb IK](./src/limbs.ts) animate each skeleton at runtime, matching the stride to horizontal speed and hand targets to the weapon. The arenas, scarves and weapons use procedural geometry. Combat effects use Web Audio. Fontsource supplied the Latin builds of Anton, Barlow and Barlow Condensed. Their licenses are included in `public/`.

@@ -15,8 +15,11 @@ import { Match, heroes, heroIds } from "./sim.ts";
 import type { Hero } from "./sim.ts";
 import { CONTROLS, Controller } from "./controls.ts";
 import { GameAudio } from "./sound.ts";
+import { inspectHero } from "./inspect.ts";
+import { preloadHeroes } from "./models.ts";
 import { View } from "./view.ts";
 import { Hud } from "./hud.ts";
+import { mapPicker } from "./map-picker.ts";
 
 type Screen = "lobby" | "help" | "play" | "pause" | "end";
 
@@ -31,6 +34,11 @@ let frame = 0;
 let wrapperPaused = false;
 const step = 1 / 60;
 const audio = new GameAudio();
+
+const maps = mapPicker(() => {
+  audio.menu(false);
+});
+
 const input = new Controller(pauseGame);
 const hud = new Hud();
 const overlay = el("overlay");
@@ -80,6 +88,7 @@ const cards = [...document.querySelectorAll<HTMLButtonElement>(".hero")];
 
 const select = (id: Hero) => {
   choice = id;
+  inspector.select(id);
 
   for (const [index, node] of cards.entries()) {
     node.setAttribute("aria-pressed", String(index === choice));
@@ -88,6 +97,8 @@ const select = (id: Hero) => {
   el("skills").innerHTML = skills(choice);
   audio.menu(false);
 };
+
+const inspector = inspectHero(roster, select, () => reducedMotion);
 
 for (const id of heroIds) {
   cards[id]?.addEventListener("click", () => {
@@ -181,6 +192,8 @@ const show = (next: "pause" | "help" | "end") => {
 
 const lobby = () => {
   screen = "lobby";
+  inspector.close();
+  maps.dialog.close();
   dialog.close();
   input.deactivate();
   el("game").hidden = true;
@@ -199,7 +212,39 @@ const activate = () => {
   notifyGameStarted();
 };
 
+const launch = el("deploy");
+const caption = launch.innerHTML;
+let ready = false;
+
+const prepare = async () => {
+  launch.setAttribute("disabled", "");
+  launch.setAttribute("aria-busy", "true");
+  launch.textContent = "Loading";
+
+  try {
+    await preloadHeroes();
+    launch.innerHTML = caption;
+    ready = true;
+    el("inspect").removeAttribute("disabled");
+  } catch {
+    launch.textContent = "Retry";
+  } finally {
+    launch.removeAttribute("aria-busy");
+    launch.removeAttribute("disabled");
+  }
+};
+
+void prepare();
+
 const start = (seed?: number) => {
+  if (!ready) {
+    if (!launch.hasAttribute("disabled")) {
+      void prepare();
+    }
+
+    return;
+  }
+
   if (!view) {
     const graphics = probeWebGL();
 
@@ -210,10 +255,13 @@ const start = (seed?: number) => {
     }
   }
 
+  maps.dialog.close();
   dialog.close();
   audio.unlock();
   audio.menu(true);
-  game = new Match(choice, seed);
+  inspector.close();
+  game = new Match(choice, seed, maps.selection);
+  canvas.setAttribute("aria-label", game.court.name);
   frame = 0;
   accumulated = 0;
   frozen = false;
@@ -279,6 +327,22 @@ el("pause").addEventListener("click", pauseGame);
 
 el("back").addEventListener("click", lobby);
 
+const heroKey = (e: KeyboardEvent) => {
+  let selected = heroIds[e.key === "0" ? 9 : Number(e.key) - 1];
+
+  if (e.code.startsWith("Arrow")) {
+    const columns = getComputedStyle(roster).gridTemplateColumns.split(" ").length;
+
+    const stride =
+      inspector.active() || e.code === "ArrowLeft" || e.code === "ArrowRight" ? 1 : columns;
+
+    const direction = e.code === "ArrowLeft" || e.code === "ArrowUp" ? -1 : 1;
+    selected = heroIds[(choice + direction * stride + heroIds.length) % heroIds.length];
+  }
+
+  return selected;
+};
+
 window.addEventListener("keydown", (e) => {
   if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) {
     return;
@@ -288,24 +352,24 @@ window.addEventListener("keydown", (e) => {
     toggle();
   }
 
-  if (screen !== "lobby") {
+  if (screen !== "lobby" || maps.dialog.open) {
     return;
   }
 
-  let selected = heroIds[e.key === "0" ? 9 : Number(e.key) - 1];
+  if (e.code === "Escape" && inspector.active()) {
+    inspector.close();
+    el("inspect").focus();
 
-  if (e.code.startsWith("Arrow")) {
-    const columns = getComputedStyle(roster).gridTemplateColumns.split(" ").length;
-    const stride = e.code === "ArrowLeft" || e.code === "ArrowRight" ? 1 : columns;
-    const direction = e.code === "ArrowLeft" || e.code === "ArrowUp" ? -1 : 1;
-    selected = heroIds[(choice + direction * stride + heroIds.length) % heroIds.length];
+    return;
   }
+
+  const selected = heroKey(e);
 
   if (selected !== undefined) {
     e.preventDefault();
     select(selected);
 
-    if (e.target instanceof HTMLButtonElement) {
+    if (!inspector.active() && e.target instanceof HTMLButtonElement) {
       cards[selected]?.focus({ preventScroll: true });
     }
   }
@@ -404,6 +468,7 @@ publishDiagnostics(() => ({
   frame,
   hero: heroes[choice].name,
   lineup: screen === "lobby" ? [] : game.actors.map((a) => heroes[a.hero].name),
+  map: maps.selection.name,
   muted: audio.muted,
   player: screen === "lobby" ? null : playerSnapshot(),
   reducedMotion,

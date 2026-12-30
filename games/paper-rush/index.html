@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#f6f3e8" />
     <meta
       name="description"
-      content="Choose from ten paper heroes, master two powers and steal the flag in a 3v3 first-person battle on the rooftops of Fold District."
+      content="Choose from ten paper heroes, master two powers and steal the flag in a 3v3 first-person battle across three origami maps."
     />
     <title>Paper Rush • Capture the Flag</title>
     <link rel="icon" href="./src/plane.svg" type="image/svg+xml" />
@@ -17,7 +17,7 @@
     <link rel="preload" href="./src/heroes.webp" as="image" />
   </head>
   <body>
-    <canvas id="world" aria-label="Fold District"></canvas>
+    <canvas id="world" aria-label="Paper Rush"></canvas>
     <main id="lobby">
       <div class="paper"></div>
       <header>
@@ -26,6 +26,16 @@
           <div>Paper <span>Rush</span></div>
         </div>
         <nav>
+          <button
+            type="button"
+            id="inspect"
+            title="Inspect hero in 3D"
+            aria-label="3D view"
+            aria-pressed="false"
+            disabled
+          >
+            3D
+          </button>
           <button
             id="sound"
             type="button"
@@ -41,14 +51,27 @@
         <div id="roster" role="group" aria-label="Heroes"></div>
         <div id="loadout">
           <div id="skills" aria-live="polite"></div>
-          <button id="deploy" class="cta" type="button">Play<span data-icon="arrow"></span></button>
+          <div id="launch">
+            <button id="map" type="button" aria-haspopup="dialog" aria-controls="maps">
+              <span data-icon="pin"></span>
+              <span><small>Map</small><strong id="map-name"></strong></span>
+            </button>
+            <button id="deploy" class="cta" type="button">
+              Play<span data-icon="arrow"></span>
+            </button>
+          </div>
         </div>
       </section>
       <footer>
-        <span><span data-icon="pin"></span>Fold District</span>
+        <span><span data-icon="flags"></span>Blue team</span>
         <span id="rules">First to 3 captures</span>
       </footer>
     </main>
+    <dialog id="maps" aria-labelledby="map-title">
+      <h2 id="map-title">Choose a <em>map</em></h2>
+      <div id="venues"></div>
+      <button type="button" id="cancel-map">Back</button>
+    </dialog>
     <div id="game" hidden>
       <canvas id="hud"></canvas>
       <div id="touch" hidden>
