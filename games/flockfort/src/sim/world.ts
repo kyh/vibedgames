@@ -161,7 +161,7 @@ export const newUnit = (id: string, name: string, team: Team, skin: number, bot:
 
 const STEP = 0.2;
 const DEN_ROOM = 4;
-const BOULDER_FALL = 0.9;
+const BOULDER_FALL = 0.75;
 const BOULDER_RADIUS = 3.2;
 const BOULDER_DAMAGE = 170;
 const HONEY_REACH = 8;
@@ -1063,12 +1063,12 @@ export class World {
         const owner = this.units.get(p.owner);
 
         if (owner && !owner.puff) {
-          owner.gold += 0.4 * dt;
+          owner.gold += 0.53 * dt;
         }
       } else if (p.kind === "chime") {
         for (const q of this.pieces.values()) {
           if (Math.hypot(q.x - p.x, q.y - p.y) < CHIME_REACH) {
-            q.hp = Math.min(PIECES[q.kind].hp, q.hp + 3 * dt);
+            q.hp = Math.min(PIECES[q.kind].hp, q.hp + 4 * dt);
           }
         }
       } else if (p.kind === "honey" && now >= p.slingAt) {
@@ -1084,8 +1084,8 @@ export class World {
         wolf.cloakUntil < now &&
         Math.hypot(wolf.x - p.x - 1, wolf.y - p.y - 1) < HONEY_REACH
       ) {
-        p.slingAt = now + 3.2;
-        wolf.slowUntil = now + 2;
+        p.slingAt = now + 2.5;
+        wolf.slowUntil = now + 1.6;
         this.events.push({ from: p.id, to: wolf.id, type: "honey", x: wolf.x, y: wolf.y });
 
         return;

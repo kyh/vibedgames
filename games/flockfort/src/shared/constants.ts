@@ -5,63 +5,63 @@ export const ROOM_ID = "flockfort-v1";
 export const LOBBY = "flockfort";
 export const FALLBACK_MS = 3500;
 
-export const HEAD_START = 18;
-export const ROUND_TIME = 240;
+export const HEAD_START = 15;
+export const ROUND_TIME = 180;
 export const RESULTS_TIME = 10;
 
 export const SHEEP_HALF = 0.4;
 export const WOLF_HALF = 0.85;
 export const PUP_HALF = 0.7;
-export const SHEEP_SPEED = 5;
-export const WOLF_SPEED = 5.85;
-export const PUFF_SPEED = 1.8;
+export const SHEEP_SPEED = 6.6;
+export const WOLF_SPEED = 7.55;
+export const PUFF_SPEED = 2.4;
 
 export const SHEEP_LEAP = 3.6;
 export const WOLF_LEAP = 4.4;
-export const SHEEP_LEAP_CD = 14;
-export const WOLF_LEAP_CD = 13;
-export const LEAP_TIME = 0.34;
-export const BRACE_CD = 28;
-export const BRACE_TIME = 6;
+export const SHEEP_LEAP_CD = 10.5;
+export const WOLF_LEAP_CD = 10;
+export const LEAP_TIME = 0.28;
+export const BRACE_CD = 21;
+export const BRACE_TIME = 4.5;
 export const BRACE_RADIUS = 6;
-export const HOWL_CD = 26;
-export const HOWL_TIME = 5;
+export const HOWL_CD = 20;
+export const HOWL_TIME = 4;
 
 export const BUILD_REACH = 5;
-export const BUILD_GAP = 0.16;
+export const BUILD_GAP = 0.12;
 export const MAX_PIECES = 70;
 
 export const BITE_REACH = 1.35;
-export const BITE_GAP = 0.65;
-export const BITE_WINDUP = 0.24;
+export const BITE_GAP = 0.5;
+export const BITE_WINDUP = 0.2;
 export const BITE_DAMAGE = 26;
 
 export const TREE_HP = 90;
-export const REGROW = 40;
+export const REGROW = 30;
 export const MAX_CLOVERS = 5;
 
 export const RESCUE_REACH = 1.15;
-export const GRACE = 2.5;
+export const GRACE = 2;
 
 /** From the bite to landing in the pen, when nobody can be freed yet. */
-export const FLIGHT = 1.55;
+export const FLIGHT = 1.15;
 
 /** A moment on the ground in the pen before a friend's touch counts. */
-export const WINDED = 0.4;
+export const WINDED = 0.3;
 
 /** How long a howl roots a wolf to the spot. */
-export const ROOTED = 1.1;
+export const ROOTED = 0.8;
 
 /** How long a wolf is busy hurling what it caught. */
-export const HURL = 0.9;
+export const HURL = 0.65;
 
-export const DAY = 70;
-export const NIGHT = 35;
+export const DAY = 54;
+export const NIGHT = 27;
 
 export const SHEEP_START = 24;
 export const WOLF_START = 14;
-export const SHEEP_INCOME = 0.9;
-export const WOLF_INCOME = 0.7;
+export const SHEEP_INCOME = 1.2;
+export const WOLF_INCOME = 0.95;
 export const CATCH_PAY = 16;
 export const RESCUE_PAY = 16;
 

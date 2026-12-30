@@ -13,6 +13,7 @@ import {
   biteOf,
   caught,
   cheat,
+  facing,
   fidget,
   flight,
   flownAt,
@@ -254,6 +255,7 @@ export class Actor {
   private tripAt = -9;
   private show = 0;
   private side = 0;
+  private wentAt = -9;
   private airborne = false;
   private wasShorn = false;
   private woolAt = -9;
@@ -501,7 +503,7 @@ export class Actor {
 
   /** Rooted to the spot by what it does. */
   busyAt(now: number) {
-    return now - this.howlAt < 1.15 || now - this.flingAt < 1;
+    return now - this.howlAt < 0.88 || now - this.flingAt < 0.75;
   }
 
   howl(now: number) {
@@ -647,7 +649,7 @@ export class Actor {
   }
 
   private busy(pose: Pose, since: number, now: number) {
-    const throwing = now >= this.flingAt && now - this.flingAt < 1;
+    const throwing = now >= this.flingAt && now - this.flingAt < 0.65;
     const biting = !throwing && since >= 0 && since < 0.5 && this.lungeTo !== null;
 
     if (throwing) {
@@ -659,29 +661,45 @@ export class Actor {
     return { biting, throwing, to: biting ? (this.lungeTo ?? pose.f) : pose.f };
   }
 
-  private turn(pose: Pose, dt: number, since: number, call: number, now: number) {
+  private turn(pose: Pose, s: Scene, since: number, call: number) {
+    const { dt, now } = s;
     const { biting, throwing, to } = this.busy(pose, since, now);
     const want = Math.PI / 2 - to;
     const gap = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw));
     const step = this.born ? gap : gap * Math.min(1, dt * (biting || throwing ? 30 : 15));
     this.yaw += step;
-    const rel = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
-    const open = cheat(this.yaw, this.side, MOST[this.team]);
-    const back = Math.abs(rel) > 2.5 ? (this.side || 1) * 2.5 : rel;
-    const bitten = biting ? back : open;
-    const met = now < this.cheerUntil && !biting ? bitten * 0.4 : bitten;
-    const hugging = !biting && hug(now - this.flingAt) > 0.5;
-    const held = hugging ? 0 : met;
-    const face = call === 0 ? held : (this.side || 1) * 1.12;
+    this.wentAt = s.pace > 1.6 || pose.a > 0 ? now : this.wentAt;
+    const going = now - this.wentAt < 0.45;
+    const face = call === 0 ? this.towards(biting, going, now) : (this.side || 1) * 1.12;
     this.side = Math.sign(face);
-    const ease = (face - this.show) * (this.born ? 1 : Math.min(1, dt * (biting ? 26 : 10)));
-    const fast = this.born ? 9 : dt * (biting ? 17 : 8.5);
+    const far = Math.atan2(Math.sin(face - this.show), Math.cos(face - this.show));
+    const quick = biting || going;
+    const ease = far * (this.born ? 1 : Math.min(1, dt * (quick ? 24 : 10)));
+    const fast = this.born ? 9 : dt * (quick ? 17 : 8.5);
     const shift = Math.max(-fast, Math.min(fast, ease));
-    this.show += shift;
+    this.show = Math.atan2(Math.sin(this.show + shift), Math.cos(this.show + shift));
     this.swirl.step(dt > 0 ? Math.max(-1, Math.min(1, (shift / dt) * 0.13)) : 0, dt);
     this.born = false;
 
     return dt > 0 ? step / dt : 0;
+  }
+
+  private towards(biting: boolean, going: boolean, now: number) {
+    if (biting) {
+      const rel = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
+
+      return Math.abs(rel) > 2.5 ? (this.side || 1) * 2.5 : rel;
+    }
+
+    if (hug(now - this.flingAt) > 0.5) {
+      return 0;
+    }
+
+    if (going) {
+      return facing(this.yaw, this.side);
+    }
+
+    return cheat(this.yaw, this.side, MOST[this.team]) * (now < this.cheerUntil ? 0.4 : 1);
   }
 
   private change(up: boolean, shorn: boolean, now: number) {
@@ -752,7 +770,7 @@ export class Actor {
     const hurled = hurl(now - this.flingAt);
     const heaved = heave(now - this.strainAt);
     const call = wail(now - this.howlAt);
-    const spin = this.turn(pose, dt, since, call, now);
+    const spin = this.turn(pose, s, since, call);
     const run = Math.min(1, Math.max(0, this.run.step(Math.min(1, s.pace / 3.2), dt)));
     const hoping = s.hope && unit.puff && s.toss === 0 && now - this.flopAt > 0.9;
     const leaping = this.team === "sheep" && now - this.cheerAt < 1.3;

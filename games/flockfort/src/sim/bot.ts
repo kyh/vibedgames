@@ -363,9 +363,9 @@ export class Bots {
   }
 
   private planHunt(world: World, unit: Unit, mind: Mind, now: number, flock: Unit[]) {
-    mind.thinkAt = now + 0.6 + this.rng() * 0.3;
+    mind.thinkAt = now + 0.45 + this.rng() * 0.25;
 
-    if (mind.prey && now - mind.prey.at > 7) {
+    if (mind.prey && now - mind.prey.at > 5.5) {
       mind.prey = null;
       mind.goal = null;
     }
@@ -432,7 +432,7 @@ export class Bots {
     }
 
     if (now >= mind.thinkAt) {
-      mind.thinkAt = now + 0.5 + this.rng() * 0.4;
+      mind.thinkAt = now + 0.38 + this.rng() * 0.3;
       this.planSheep(world, unit, mind, now, pack);
     }
 
@@ -444,7 +444,7 @@ export class Bots {
 
       if (why === "" && now >= unit.buildAt) {
         world.build(unit, job.kind, job.x, job.y, now);
-        unit.buildAt = now + 0.3 + this.rng() * 0.25;
+        unit.buildAt = now + 0.23 + this.rng() * 0.2;
         mind.build.shift();
       } else if (why === "blocked" || why === "too many") {
         mind.build.shift();
@@ -640,7 +640,7 @@ export class Bots {
       );
 
       world.build(unit, "bale", spot.x, spot.y, now);
-      unit.buildAt = now + 0.45 + this.rng() * 0.4;
+      unit.buildAt = now + 0.34 + this.rng() * 0.3;
     }
 
     if (threat.d < 5 && now >= unit.skillAt) {
@@ -648,7 +648,7 @@ export class Bots {
     }
 
     if (now >= mind.thinkAt || mind.path.length === 0) {
-      mind.thinkAt = now + 0.35;
+      mind.thinkAt = now + 0.27;
       let best = { score: -Infinity, x: unit.x, y: unit.y };
 
       for (let i = 0; i < 14; i += 1) {

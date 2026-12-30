@@ -89,6 +89,25 @@ const scarfFlap = (color: string) => ({
   ]),
 });
 
+const bow = (color: string) =>
+  weld([
+    part(ball(0.12, 10), color, { at: [0, 0, 0.02], scale: [1, 0.95, 0.8] }),
+    ...[-1, 1].flatMap((side) => [
+      part(ball(0.2, 12), color, {
+        at: [side * 0.24, 0.07, 0],
+        scale: [1.15, 0.72, 0.5],
+        turn: [0, 0, side * 0.35],
+      }),
+      part(drum(0.05, 0.12, 0.34, 8), color, {
+        at: [side * 0.12, -0.2, 0],
+        scale: [1, 1, 0.45],
+        turn: [0, 0, side * 0.35],
+      }),
+    ]),
+  ])
+    .rotateX(0.35)
+    .translate(0, 1.12, -0.84);
+
 const curlsOnTop = () => [
   wool(0.2, 0, 1.56, 0.3),
   wool(0.16, 0.2, 1.5, 0.34),
@@ -117,11 +136,13 @@ export const sheepFigure = (color: string) =>
       part(ball(0.52, 20), SKIN, { at: [0, 1, 0.23], scale: [1.06, 0.92, 0.92], wash: 0.35 }),
       ...curlsOnTop(),
       ...scarf(color, 0.47, 0.55),
+      bow(color),
     ]),
     line: weld([
       fleece(0.72, 0.68, 0.68, 0.17, false).translate(0, 0.9, 0),
       ...curlsOnTop(),
       ...scarf(color, 0.47, 0.55),
+      bow(color),
     ]),
     ears: {
       at: [0.56, 1.3, 0.12],

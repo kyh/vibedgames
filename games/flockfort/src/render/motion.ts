@@ -2,7 +2,7 @@ import { BITE_WINDUP, FLIGHT } from "../shared/constants.ts";
 
 const SNAP = 0.08;
 const REAR = BITE_WINDUP - SNAP;
-const LUNGE = 0.62;
+const LUNGE = 0.5;
 
 /** A value that chases its aim like something on a spring. */
 export class Spring {
@@ -64,12 +64,22 @@ export const gapeOf = (since: number) => {
   return Math.max(0.16, 1 - ((since - REAR) / (SNAP + 0.06)) ** 3);
 };
 
+const CHEEK = 2.8;
+
 /** Turn a heading so the face stays in view: true near the camera, three-quarter at most. */
 export const cheat = (heading: number, side: number, most: number) => {
   const rel = Math.atan2(Math.sin(heading), Math.cos(heading));
   const away = Math.abs(rel) > 2.6;
 
   return Math.tanh(Math.abs(rel) / most) * most * (away && side !== 0 ? side : Math.sign(rel));
+};
+
+/** Where a runner faces: the way it goes, with a cheek kept in view when that is straight away. */
+export const facing = (heading: number, side: number) => {
+  const rel = Math.atan2(Math.sin(heading), Math.cos(heading));
+  const off = Math.abs(rel);
+
+  return off > CHEEK ? CHEEK * (side || 1) : (off - Math.sin(off) * 0.28) * Math.sign(rel);
 };
 
 /** A jump over its time, 0 to 1: gather on the ground, then fly. */
@@ -96,8 +106,8 @@ export const heave = (since: number) => {
   return since < 0.2 ? -1 + ((since - 0.13) / 0.07) * 2 : ((0.5 - since) / 0.3) ** 1.5;
 };
 
-const BREATH = 0.28;
-const HOWL = 1.15;
+const BREATH = 0.22;
+const HOWL = 0.88;
 
 /** A howl over its time: -1 a deep breath in, 1 head thrown back, then down. */
 export const wail = (since: number) => {
@@ -114,7 +124,7 @@ export const wail = (since: number) => {
   return Math.min(
     -1 + ((since - BREATH) / 0.12) * 2,
     0.72 + Math.sin(long * Math.PI) * 0.4,
-    (HOWL - since) / 0.3,
+    (HOWL - since) / 0.24,
   );
 };
 
@@ -168,11 +178,13 @@ export const hoist = (since: number) => (since < 0 ? 0 : carry(since / (GRIP * F
 /** When in a heave the ground is struck. */
 export const SLAM = 0.2;
 
+const SPENT = 0.8;
+
 /** Hurling a catch: -1 it is swung up overhead, 1 let go, then down. */
 export const hurl = (since: number) => {
   const go = GRIP * FLIGHT;
 
-  if (since < go - SWING || since > 1.05) {
+  if (since < go - SWING || since > SPENT) {
     return 0;
   }
 
@@ -182,7 +194,7 @@ export const hurl = (since: number) => {
 
   return since < go + 0.08
     ? -1 + ((since - go + 0.02) / 0.1) * 2
-    : Math.max(0, 1 - (since - go - 0.08) / (0.97 - go)) ** 2;
+    : Math.max(0, 1 - (since - go - 0.08) / (SPENT - 0.08 - go)) ** 2;
 };
 
 /** Where in its flight a caught sheep is: 0 still in the grip, 1 landed. */
@@ -193,7 +205,7 @@ export const flownAt = (toss: number) => {
 };
 
 /** The beats of a howl: a ring leaves on each, and the body throbs with it. */
-export const CALLS = [0.32, 0.54, 0.76];
+export const CALLS = [0.25, 0.42, 0.59];
 
 /** How hard a howling body throbs now, 0 to 1. */
 export const throb = (since: number) =>
