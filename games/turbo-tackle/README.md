@@ -23,7 +23,7 @@ Steer relative to the nose of your car. Release the gas to coast or hold the bra
 
 Boost recharges after you release it. Drive over a gold pad for 40 more units. Jump and hold boost to fly toward high shots, then jump again to dash.
 
-The low perspective camera tracks the ball as you drive. Press **C** to follow the car instead or **V** for an elevated diagonal view. The camera button cycles through all three views. In local matches each player has a separate perspective and shares the camera setting. After each point the ball explodes and a slow-motion replay follows the scoring play. Press **Space**, **Enter**, controller **A** or **Skip replay** to move on. Landscape players share the replay.
+The default view looks diagonally down across the court. It follows your car and the ball, keeping the same heading while you turn. On narrow displays it looks farther along the court. Press **V** to switch between this view and a low perspective. **C** enters ball cam and toggles between ball tracking and free chase. The camera button cycles through all three views. In local matches each player has a separate perspective and shares the camera setting. After each point the ball explodes and a slow-motion replay follows the scoring play. Press **Space**, **Enter**, controller **A** or **Skip replay** to move on. Landscape players share the replay.
 
 The game follows the device’s reduced-motion preference. Enabling it removes camera shake, speed zoom, trails, confetti, explosions, replays and menu animations while keeping the scoring banner and boost indicators.
 

@@ -16,6 +16,7 @@ export class ChaseCamera {
   private reset = true;
   private focusX = 0;
   private focusZ = 0;
+  private focusY = 0;
   private range = 0;
   private time = 0;
 
@@ -23,29 +24,40 @@ export class ChaseCamera {
     this.reset = true;
   }
 
-  private overlook(m: Match, team: Team, dt: number, snap: boolean) {
+  private overlook(m: Match, team: Team, dt: number, snap: boolean, reduced: boolean) {
     const c = m.cars[team];
     const b = m.ball;
     const dx = b.x - c.x;
     const dz = b.y - c.y;
-    const yaw = team * Math.PI - 0.87;
+    const narrow = clamp((1.25 - this.lens.aspect) / 0.85, 0, 1);
+    const yaw = team * Math.PI - (Math.PI / 4 - 0.53 * narrow);
     const x = Math.cos(yaw);
     const z = Math.sin(yaw);
     const camera = this.lens;
-    camera.fov = 19.5;
-    const pitch = 0.66;
+    camera.fov = 21;
+    const pitch = 0.66 + 0.18 * narrow;
     const cos = Math.cos(pitch);
     const sin = Math.sin(pitch);
     const slope = Math.tan(degToRad(camera.fov / 2));
-    const weight = snap ? 1 : 1 - Math.exp(-dt * 11);
-    this.focusX += ((c.x + dx * 0.48) * 0.72 + 56 - this.focusX) * weight;
-    this.focusZ += ((c.y + dz * 0.48) * 0.8 + 24 - this.focusZ) * weight;
+    const weight = snap ? 1 : 1 - Math.exp(-dt * 7);
+    const advance = (c.x + dx * 0.46 - 200) * (0.76 + 0.18 * narrow);
+    const centerZ = 120 + (c.y + dz * 0.46 - 120) * (0.62 + 0.28 * narrow);
+    const offset = advance * 0.19 * (1 - narrow);
+
+    const intro =
+      m.phase === "kickoff" && !reduced ? MathUtils.smoothstep(m.phaseTime, 0.1, 1.8) : 0;
+
+    const reveal = intro * (1 - narrow);
+    const lead = (team === 0 ? 1 : -1) * reveal;
+    this.focusX += (200 + advance + 24 * lead - this.focusX) * weight;
+    this.focusY += (9 + b.z * 0.38 + 17 * reveal - this.focusY) * weight;
+    this.focusZ += (centerZ - offset - 23 * lead - this.focusZ) * weight;
 
     const fit = (px: number, py: number, pz: number, r: number) => {
       const side = -(px - this.focusX) * z + (pz - this.focusZ) * x;
       const along = (px - this.focusX) * x + (pz - this.focusZ) * z;
-      const vertical = along * sin + (py - 6) * cos;
-      const forward = along * cos - (py - 6) * sin;
+      const vertical = along * sin + (py - this.focusY) * cos;
+      const forward = along * cos - (py - this.focusY) * sin;
       const width = (Math.abs(side) + r) / (camera.aspect * 0.85);
       const height = (Math.abs(vertical) + r) / 0.73;
 
@@ -53,14 +65,19 @@ export class ChaseCamera {
     };
 
     const minimum = Math.max(fit(c.x, 5 + c.z, c.y, 17), fit(b.x, 10 + b.z, b.y, 12));
-    const desired = Math.max(632 + Math.hypot(dx, dz) * 0.55, minimum * 1.07);
+
+    const desired = Math.max(
+      541 + 187 * narrow + Math.hypot(dx, dz) * 0.23 + 50 * reveal,
+      minimum * 1.07,
+    );
+
     this.range = Math.max(minimum, this.range + (desired - this.range) * weight);
     camera.position.set(
       this.focusX - x * this.range * cos,
-      6 + this.range * sin,
+      this.focusY + this.range * sin,
       this.focusZ - z * this.range * cos,
     );
-    camera.lookAt(this.focusX, 6, this.focusZ);
+    camera.lookAt(this.focusX, this.focusY, this.focusZ);
   }
 
   private goal(m: Match, reduced: boolean) {
@@ -165,7 +182,7 @@ export class ChaseCamera {
     } else if (m.phase === "goal") {
       this.goal(m, reduced);
     } else if (wide) {
-      this.overlook(m, team, dt, snap);
+      this.overlook(m, team, dt, snap, reduced);
     } else {
       this.drive(m, team, dt, snap, track, reduced);
     }
@@ -177,8 +194,9 @@ export class ChaseCamera {
     }
 
     if (shake && !reduced) {
-      camera.rotateX(shake * Math.sin(this.time * 127));
-      camera.rotateY(shake * Math.cos(this.time * 91));
+      const kick = wide && m.phase === "play" && !replay ? shake * 0.35 : shake;
+      camera.rotateX(kick * Math.sin(this.time * 127));
+      camera.rotateY(kick * Math.cos(this.time * 91));
     }
 
     camera.updateProjectionMatrix();

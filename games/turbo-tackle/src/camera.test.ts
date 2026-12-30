@@ -203,3 +203,67 @@ test("the goal fills a third of the aerial approach and stays in frame from eith
     }
   }
 });
+
+test("the high diagonal opening shows both drivers and the full attacking goal from either side", () => {
+  const m = new Match();
+
+  for (const car of m.cars) {
+    const rig = new ChaseCamera();
+    rig.update(m, car.team, 16 / 9, 0, true, false, 0);
+    const cam = rig.lens;
+    const goal = car.team === 0 ? 400 : 0;
+    const direction = cam.getWorldDirection(new Vector3());
+    assert.ok(direction.y < -0.56 && direction.y > -0.7);
+    assert.ok(Math.abs(Math.abs(direction.x) - Math.abs(direction.z)) < 0.05);
+
+    for (const z of [56, 184]) {
+      for (const height of [0, 47]) {
+        const corner = new Vector3(goal, height, z).project(cam);
+        assert.ok(corner.x > 0.25 && corner.x < 0.95 && corner.y > 0 && corner.y < 0.94);
+      }
+    }
+
+    const local = new Vector3(car.x, 5, car.y).project(cam);
+    const ball = new Vector3(m.ball.x, 10, m.ball.y).project(cam);
+    const away = m.cars[car.team === 0 ? 1 : 0];
+    const rival = new Vector3(away.x, 5, away.y).project(cam);
+    assert.ok(local.x < ball.x && ball.x < rival.x && rival.x < 0.8);
+    assert.ok(local.y < ball.y && ball.y < rival.y && local.y > -0.7);
+    assert.ok(local.z < rival.z && rival.z < 1);
+  }
+});
+
+test("high view follows an airborne shot without rotating when the driver reverses", () => {
+  const rig = new ChaseCamera();
+  const m = new Match();
+  m.phase = "play";
+  Object.assign(m.cars[0], { x: 298, y: 150, z: 21 });
+  Object.assign(m.ball, { x: 340, y: 137, z: 31 });
+  rig.update(m, 0, 16 / 9, 0, true, false, 0);
+  const cam = rig.lens;
+  const heading = cam.getWorldDirection(new Vector3());
+  const roof = new Vector3(298, 31, 150).project(cam);
+  const ball = new Vector3(340, 41, 137).project(cam);
+  const ring = new Vector3(340, 0, 137).project(cam);
+  assert.ok(roof.x < ball.x && roof.y < ball.y && ball.y - ring.y > 0.24);
+  const left = new Vector3(400, 47, 56).project(cam);
+  const right = new Vector3(400, 47, 184).project(cam);
+  const width = Math.abs(right.x - left.x) / 2;
+  assert.ok(width > 0.24 && width < 0.33);
+
+  m.cars[0].angle += Math.PI;
+  m.ball.z += 28;
+  rig.update(m, 0, 16 / 9, 1 / 60, true, false, 0);
+  assert.ok(heading.distanceTo(cam.getWorldDirection(new Vector3())) < 1e-6);
+});
+
+test("portrait view keeps the kickoff opponent visible on a phone", () => {
+  const m = new Match();
+  const rig = new ChaseCamera();
+  rig.update(m, 0, 390 / 844, 0, true, false, 0);
+
+  for (const car of m.cars) {
+    const point = new Vector3(car.x, 5, car.y).project(rig.lens);
+    assert.ok(Math.abs(point.x) < 0.8 && Math.abs(point.y) < 0.8);
+  }
+});

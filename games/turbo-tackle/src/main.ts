@@ -687,10 +687,10 @@ if (import.meta.env.DEV || isPlaytestRequested()) {
   publishPlaytest({
     actions: {
       boost: { description: "Hold to accelerate or fly after jumping", keys: ["ShiftLeft"] },
-      camera: { description: "Switch between ball tracking and free chase", keys: ["KeyC"] },
+      camera: { description: "Switch to ball cam or toggle free chase", keys: ["KeyC"] },
       jump: { description: "Jump, then jump again to dash", keys: ["Space"] },
       slide: { description: "Hold while turning to powerslide", keys: ["KeyE"] },
-      wide: { description: "Toggle elevated view", keys: ["KeyV"] },
+      wide: { description: "Toggle the default high diagonal view", keys: ["KeyV"] },
     },
     goal: "Steer blue to score in the red net, through the red hoop or on the other side of the volleyball net. Defend your half.",
     move: {

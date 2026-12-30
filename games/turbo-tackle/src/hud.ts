@@ -166,6 +166,25 @@ const rush = (ctx: Pen, w: number, h: number, team: Team, travel: number, amount
 const visible = (p: Vector3) => p.z > 0 && p.z < 1;
 const target = new Vector3();
 const other = new Vector3();
+const driver = new Vector3();
+
+const pointer = (ctx: Pen, x: number, y: number, team: Team) => {
+  for (let i = 0; i < 6; i += 1) {
+    rect(ctx, ink, x - 6 + i, y - 7 + i, 13 - 2 * i, 2);
+    rect(ctx, bright(team), x - 5 + i, y - 7 + i, 11 - 2 * i, 1);
+  }
+};
+
+const driverTag = (ctx: Pen, options: DriverDisplay, bx: number, by: number) => {
+  const { team, w, h, invert } = options;
+  const flip = invert ? -1 : 1;
+  const x = Math.round((w * (1 + driver.x * flip)) / 2);
+  const y = Math.round((h * (1 - driver.y * flip)) / 2);
+
+  if (visible(driver) && y > 34 && Math.hypot(bx - x, by - y + 4) > 23) {
+    pointer(ctx, x, y, team);
+  }
+};
 
 const rivalTag = (ctx: Pen, x: number, y: number, options: DriverDisplay) => {
   if (x > 37 && x < options.w - 37 && y > 54 && !options.duo) {
@@ -178,6 +197,9 @@ const rivalTag = (ctx: Pen, x: number, y: number, options: DriverDisplay) => {
 const occluded = (bx: number, by: number, ox: number, oy: number) =>
   visible(target) && Math.abs(bx - ox) < 43 && by >= oy - 40 && by <= oy + 22;
 
+const pipOnScreen = (x: number, y: number, w: number, h: number) =>
+  visible(target) && y > h * 0.55 && y < h && x > 10 && x < w - 10;
+
 const locate = (ctx: Pen, m: Match, camera: PerspectiveCamera, options: DriverDisplay) => {
   const { team, w, h, invert } = options;
   const car = m.cars[team];
@@ -185,14 +207,20 @@ const locate = (ctx: Pen, m: Match, camera: PerspectiveCamera, options: DriverDi
   const b = m.ball;
   const flip = invert ? -1 : 1;
   target.set(b.x, b.z + 10, b.y).project(camera);
-  other.set(rival.x, rival.z + 15, rival.y).project(camera);
+  other.set(rival.x, rival.z + (options.wide ? 23 : 15), rival.y).project(camera);
   const ox = Math.round((w * (1 + other.x * flip)) / 2);
   const oy = Math.round((h * (1 - other.y * flip)) / 2);
   const bx = Math.round((w * (1 + target.x * flip)) / 2);
   const by = Math.round((h * (1 - target.y * flip)) / 2);
+
+  if (options.wide) {
+    driver.set(car.x, car.z + 22, car.y).project(camera);
+    driverTag(ctx, options, bx, by);
+  }
+
   const pipY = by - Math.round(h * 0.15);
   const close = Math.hypot(car.x - b.x, car.y - b.y) <= 48;
-  const pip = close && visible(target) && by > h * 0.55 && by < h && bx > 10 && bx < w - 10;
+  const pip = !options.wide && close && pipOnScreen(bx, by, w, h);
 
   if (
     visible(other) &&
@@ -205,10 +233,7 @@ const locate = (ctx: Pen, m: Match, camera: PerspectiveCamera, options: DriverDi
   ) {
     rivalTag(ctx, ox, oy, options);
 
-    for (let i = 0; i < 5; i += 1) {
-      rect(ctx, ink, ox - 5 + i, oy - 6 + i, 11 - 2 * i, 2);
-      rect(ctx, bright(rival.team), ox - 4 + i, oy - 6 + i, 9 - 2 * i, 1);
-    }
+    pointer(ctx, ox, oy, rival.team);
   }
 
   if (pip) {
@@ -242,8 +267,9 @@ export const driverHud = (
   locate(ctx, m, camera, options);
   const pulse = reduced ? 0 : Math.max(0, pickup - 0.25) * 0.34;
   ctx.save();
+  const raised = options.touch && wide;
   const meterY = options.touch ? Math.round(h * 0.37) : h - 30;
-  ctx.translate(w - 31, meterY);
+  ctx.translate(raised ? 31 : w - 31, raised ? Math.min(72, Math.round(h * 0.23)) : meterY);
   ctx.scale(1 + pulse, 1 + pulse);
   meter(ctx, car, 0, 0);
 

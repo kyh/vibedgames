@@ -50,7 +50,7 @@ export class Scene {
   private elapsed = 0;
   private shake = 0;
   private start = 0;
-  private wide = false;
+  private wide = true;
   private tracking = true;
   reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -244,6 +244,7 @@ export class Scene {
 
       if (obj) {
         const ready = !pad.cooldown;
+        obj.base.scale.setScalar(this.wide ? 0.8 : 1);
         obj.center.visible = ready;
         obj.light.visible = ready;
         obj.symbol.visible = ready;

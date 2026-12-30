@@ -91,16 +91,16 @@ const sunOnGrass = (ctx: CanvasRenderingContext2D) => {
   ctx.fill();
 };
 
-const pitch = () => {
-  const ctx = canvas(1640, 1320);
-  const random = randomStream();
-  ctx.scale(2, 2);
-  ctx.translate(210, 210);
+const outerTrack = () => {
+  const ctx = canvas(1200, 1200);
   ctx.fillStyle = "#131432";
-  ctx.fillRect(-210, -210, 820, 660);
+  ctx.fillRect(0, 0, 1200, 1200);
+  ctx.scale(0.5, 0.5);
+  ctx.translate(1000, 1080);
 
-  for (let i = 0; i < 12; i += 1) {
+  for (let i = 0; i < 26; i += 1) {
     const margin = 5 + 14 * i;
+    ctx.globalAlpha = Math.min(1, (26 - i) / 15);
     ctx.strokeStyle = i === 0 ? "#7365bd" : "#222456";
     ctx.lineWidth = i === 0 ? 2 : 9;
     ctx.beginPath();
@@ -120,6 +120,19 @@ const pitch = () => {
       ctx.restore();
     }
   }
+
+  const track = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), material(ctx));
+  track.rotation.x = -Math.PI / 2;
+  track.position.set(200, -1, 120);
+
+  return track;
+};
+
+const pitch = () => {
+  const ctx = canvas(920, 600);
+  const random = randomStream();
+  ctx.scale(2, 2);
+  ctx.translate(30, 30);
 
   for (const kit of [blue, red]) {
     ctx.fillStyle = kit.main;
@@ -224,7 +237,7 @@ const pitch = () => {
 
   sunOnGrass(ctx);
   ctx.restore();
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(820, 660), material(ctx));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(460, 300), material(ctx));
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(200, 0, 120);
 
@@ -476,6 +489,8 @@ ${shader.vertexShader.replace(
           float phase=fract(.38*stadiumTime+dot(floor(terrace.xz/25.),vec2(.71,.413)));
           float flash=(1.-smoothstep(0.,.065,phase))*max(0.,1.-dot(delta,delta));
           diffuseColor.rgb+=vec3(.70,.83,1.)*flash*stadiumMotion;
+          float highView=smoothstep(145.,230.,cameraPosition.y);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.058,.073,.138),highView*.44);
         }
         if(stadiumGoal.y>=0.0 && (crowd || fascia)){
           float d=distance(terrace.xz,vec2(stadiumGoal.x,120.0));
@@ -825,15 +840,7 @@ export const createArena = (sport: Sport = "soccer") => {
   const soccer = sport === "soccer";
 
   if (!beach) {
-    const track = new THREE.Mesh(
-      new THREE.PlaneGeometry(2400, 2400),
-      new THREE.MeshBasicMaterial({ color: "#131432" }),
-    );
-
-    track.rotation.x = -Math.PI / 2;
-    track.position.set(200, -1, 120);
-
-    group.add(track, floodlights(soccer));
+    group.add(outerTrack(), floodlights(soccer));
   }
 
   if (soccer) {
