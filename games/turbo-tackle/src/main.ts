@@ -76,6 +76,7 @@ let reduced = motion.matches;
 
 const motionChange = (enabled: boolean) => {
   reduced = enabled;
+  game.knockback = !enabled;
   scene?.motion(enabled);
   document.documentElement.classList.toggle("reduced-motion", enabled);
 };
@@ -173,6 +174,7 @@ const fullScreen = async () => {
 
 const start = (two: boolean, difficulty: Difficulty, seed = Math.floor(Math.random() * 1e9)) => {
   game = new Match(difficulty, seed, sport);
+  game.knockback = !reduced;
 
   if (!scene) {
     const canvas = document.querySelector<HTMLCanvasElement>("#world");
@@ -524,7 +526,9 @@ const simulate = (dt: number) => {
       audio.tick();
     }
 
-    for (const event of game.events) {
+    const live = !replayAvailable();
+
+    for (const event of live ? game.events : []) {
       scene.event(event);
       audio.event(event);
 
@@ -544,6 +548,10 @@ const simulate = (dt: number) => {
   skip.hidden = !replayAvailable();
   audio.update(game.phase === "play" && (game.cars[0].boosting || (duo && game.cars[1].boosting)));
   scene.draw(ctx, game, dt, duo);
+
+  for (const event of scene.echoes) {
+    audio.event(event);
+  }
 };
 
 const loop = (now: number) => {
