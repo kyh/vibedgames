@@ -473,6 +473,16 @@ export const tools = {
     name: "blender_bake",
     title: "Bake mesh maps",
   }),
+  blender_low_poly: asTool(appRouter.asset.lowPoly, {
+    annotations: external,
+    name: "blender_low_poly",
+    title: "Make a low-poly copy",
+  }),
+  blender_repaint: asTool(appRouter.asset.repaint, {
+    annotations: external,
+    name: "blender_repaint",
+    title: "Repaint a model from pictures",
+  }),
   blender_add_animations: asTool(appRouter.asset.addAnimations, {
     annotations: external,
     name: "blender_add_animations",

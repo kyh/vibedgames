@@ -278,6 +278,8 @@ export const installMcp: Landing = {
           "blender_get_scene_info",
           "blender_look",
           "blender_bake",
+          "blender_low_poly",
+          "blender_repaint",
           "blender_add_animations",
           "blender_render",
           "blender_export",
