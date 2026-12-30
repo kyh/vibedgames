@@ -1,6 +1,6 @@
 # Make a coat or skirt move like cloth
 
-An auto-rigger ties each point of the mesh to the nearest bones. A long coat is nearest to the legs, so it wraps round them like trousers: the hem stretches between the knees and a heel comes through the back. This script finds the cloth by its colour, gives it four panels of its own (front and back, left and right) that hang from the hips and bend once half way down, and leans each one only as far as its own cloth would touch the leg, in every clip. The result is ordinary bones and keyframes: nothing to simulate in the game.
+An auto-rigger ties each point of the mesh to the nearest bones. A long coat is nearest to the legs, so it wraps round them like trousers: the hem stretches between the knees and a heel comes through the back. This script finds the cloth by its colour, gives it four panels of its own (front and back, left and right) that hang from the hips and bend once half way down, and leans each one only as far as its own cloth would touch the leg, in every clip. Last, it takes away the back of the legs that the cloth always hides. The result is ordinary bones and keyframes: nothing to simulate in the game.
 
 Use it when [`rig-check.md`](rig-check.md) and your own eyes both say a coat, skirt, robe or tabard is wrong. Leave clothes that already move well alone, and look at the idle and the walk afterwards as well as the run: the new bones move the cloth in all of them.
 
@@ -8,14 +8,16 @@ Use it when [`rig-check.md`](rig-check.md) and your own eyes both say a coat, sk
 2. Set `PARTS`. Read the cloth's colour off the texture, not off a lit render. The `z` box runs 0 to 1 from the feet to the top of the head: start it above the boots and end it at the waist.
 3. Run it. It prints how many vertices it found and how far each panel leans.
 4. Look at four frames of the run from the back and from three-quarters. Patches of coat still stuck to a leg: raise `NEAR` or add a second colour. Boots or trousers swinging with the coat: narrow the box or lower `NEAR`.
-5. A foot still comes through on the highest kick: raise the last number of `THICK`, then `LEAN`. The cloth folds in a hard ridge between the legs: raise `SHARE`.
+5. A foot still comes through on the highest kick: raise the last number of `THICK`, then `LEAN`. The cloth folds in a hard ridge between the legs: raise `SHARE`. The character must face -Y, as an imported GLB does.
 6. To try again, restore the revision from before the script. Running it twice on one mesh weights the cloth twice.
 
 ```python
 import math
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 # Each part: colours to match on the texture (hex), a box (0-1 from the model's low corner), and what moves it.
 # "only": the bones it may follow. "skirt": True gives long cloth below the hips bones of its own.
@@ -23,9 +25,9 @@ PARTS = {
     "coat": {"colours": ["#1d3a3d"], "z": (0.24, 0.55), "skirt": True},
 }
 NEAR = 0.16       # how far a texture colour may be from the listed one (0-1)
-THICK = (0.05, 0.045, 0.055)  # how thick the thigh, shin and foot are, as a share of the height
+THICK = (0.035, 0.04, 0.06)  # how thick the thigh, shin and foot are, as a share of the height
 LEAN = 75         # the furthest it may lean
-SHARE = 0.5       # how much of one side's lean the other side follows, so the cloth lifts as one sheet
+SHARE = {"front": 0.5, "back": 0.9}  # how much of one side's lean the other side follows; the back lifts as one sheet
 LEGS = {"l": ("LeftUpLeg", "LeftLeg", "LeftFoot"), "r": ("RightUpLeg", "RightLeg", "RightFoot")}
 HIPS = "Hips"
 
@@ -241,7 +243,7 @@ if skirts:
                 leg = np.array(leg[3:])  # the cloth hangs from the hip itself, so skip the joint
                 for f, sign in (("front", -1), ("back", 1)):
                     q = panel[f, s]
-                    high_part = q[(q[:, 2] >= pivot[2]) & (q[:, 2] < 0.25 * pivot[2])]
+                    high_part = q[(q[:, 2] >= pivot[2]) & (q[:, 2] < 0.6 * pivot[2])]
                     low_part = q[q[:, 2] < pivot[2]] - pivot
                     one = least(high_part, leg, sign) if len(high_part) else 0
                     at = swung(pivot[None], math.radians(one) * sign)[0]
@@ -250,7 +252,7 @@ if skirts:
                     lean[f, s, "lower"].append(two)
         eased = {}
         for (f, s, part), n in names.items():
-            raw = np.maximum(lean[f, s, part], SHARE * np.array(lean[f, "r" if s == "l" else "l", part]))
+            raw = np.maximum(lean[f, s, part], SHARE[f] * np.array(lean[f, "r" if s == "l" else "l", part]))
             wrap = "wrap" if len(raw) > 6 and abs(raw[0] - raw[-1]) < 6 else "edge"
             padded = np.pad(raw[:-1] if wrap == "wrap" else raw, 3, mode=wrap)
             held = np.max([padded[k:len(padded) - 2 + k] for k in range(3)], axis=0)
@@ -268,6 +270,32 @@ if skirts:
             print(f"{action.name} {n}: leans up to {eased[f, s, part].max():.0f} degrees")
     if data and actions:
         data.action = actions[0]
+
+    # The coat always hides the back of the thighs, so that skin can only ever poke through: take it away.
+    weight = np.zeros(len(co))
+    panels = {skin.vertex_groups[n].index for n in names.values()}
+    for v in mesh.vertices:
+        weight[v.index] = sum(g.weight for g in v.groups if g.group in panels)
+    spots = [Vector(p) for p in co]
+    sheet = [tuple(p.vertices) for p in mesh.polygons if weight[list(p.vertices)].mean() > 0.3]
+    tree = BVHTree.FromPolygons(spots, sheet)
+    turned = skin.matrix_world.to_3x3()
+    hidden = []
+    for p in mesh.polygons:
+        corners = list(p.vertices)
+        at = Vector(co[corners].mean(0))
+        if weight[corners].max() > 0.02 or at.z < hem + 0.02 * tall or (turned @ p.normal).normalized().y < 0.1:
+            continue
+        ways = [Vector(w).normalized() for w in ((0, 1, 0), (0.3, 1, 0), (-0.3, 1, 0), (0, 1, -0.2))]
+        if all(tree.ray_cast(at + Vector((0, 1e-4, 0)), w, 0.2 * tall)[0] for w in ways):
+            hidden.append(p.index)
+    cut = bmesh.new()
+    cut.from_mesh(mesh)
+    cut.faces.ensure_lookup_table()
+    bmesh.ops.delete(cut, geom=[cut.faces[i] for i in hidden], context="FACES")
+    cut.to_mesh(mesh)
+    cut.free()
+    print(f"took away {len(hidden)} leg faces the cloth always hides")
 ```
 
 ## Other parts that move wrong

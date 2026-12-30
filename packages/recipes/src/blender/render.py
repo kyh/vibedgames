@@ -14,6 +14,7 @@ from prelude import (
     fcurves,
     import_model,
     meshes,
+    principled,
     reset,
     write_mp4,
     write_result,
@@ -32,16 +33,27 @@ VIEWS = {
     "front": (0, 12),
     "three-quarter": (45, 20),
     "side": (90, 8),
+    "left": (90, 8),
+    "right": (270, 8),
     "back": (180, 12),
     "top": (0, 80),
 }
 azimuth, elevation = VIEWS[P["view"]]
+paint = P["engine"] == "paint"
+if paint:
+    azimuth, elevation = (
+        45 if P["view"] == "three-quarter" else azimuth,
+        90 if P["view"] == "top" else 0,
+    )
 
 pivot = bpy.data.objects.new("pivot", None)
 scene.collection.objects.link(pivot)
 pivot.location = center
 cam_data = bpy.data.cameras.new("camera")
 cam_data.lens = 50
+if paint:
+    cam_data.type = "ORTHO"
+    cam_data.ortho_scale = max(hi - lo) * 1.12
 cam = bpy.data.objects.new("camera", cam_data)
 scene.collection.objects.link(cam)
 scene.camera = cam
@@ -55,8 +67,7 @@ cam.location = center + Vector(
         distance * math.sin(e),
     )
 )
-direction = center - cam.location
-cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+cam.rotation_euler = (math.pi / 2 - e, 0, a)
 bpy.context.view_layer.update()
 cam.parent = pivot
 cam.matrix_parent_inverse = pivot.matrix_world.inverted()
@@ -83,8 +94,26 @@ if P["engine"] == "workbench":
 else:
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
-    scene.cycles.samples = P["samples"]
+    scene.cycles.samples = 16 if paint else P["samples"]
     scene.cycles.use_denoising = getattr(_cycles, "with_openimagedenoise", False)
+
+if paint:
+    scene.view_settings.view_transform = "Standard"
+    scene.cycles.use_denoising = False
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.7, 0.7, 0.7, 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 1
+    for material in {m for o in meshes(objects) for m in o.data.materials if m}:
+        shader = principled(material)
+        if shader is None:
+            continue
+        colour = shader.inputs["Base Color"]
+        nodes, links = material.node_tree.nodes, material.node_tree.links
+        flat = nodes.new("ShaderNodeEmission")
+        flat.inputs["Color"].default_value = colour.default_value
+        for link in list(colour.links):
+            links.new(link.from_socket, flat.inputs["Color"])
+        output = next(n for n in nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output)
+        links.new(flat.outputs["Emission"], output.inputs["Surface"])
 
 frames = P["frames"]
 if frames == 1:

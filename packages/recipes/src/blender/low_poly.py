@@ -5,6 +5,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix
+from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 from prelude import (
@@ -55,11 +56,22 @@ def bake(type_):
     bpy.ops.object.bake(
         type=type_,
         use_selected_to_active=True,
-        cage_extrusion=0.015 * span,
-        max_ray_distance=0.04 * span,
+        cage_extrusion=reach,
+        max_ray_distance=2.7 * reach,
         margin=4,
         normal_space="TANGENT",
     )
+
+
+def strays(detailed, light):
+    """How far nearly all of the detailed mesh lies from the light one."""
+    surface = BVHTree.FromPolygons(
+        [v.co for v in light.vertices], [p.vertices for p in light.polygons]
+    )
+    points = grab(detailed.vertices, "co", 3)
+    points = points[:: max(1, len(points) // 40_000)]
+    gaps = [surface.find_nearest(p)[3] for p in points]
+    return float(np.percentile([g for g in gaps if g is not None], 99.5))
 
 
 def patches(o, size, white):
@@ -151,6 +163,8 @@ for _ in range(3):  # a ratio is a request, not a promise
 
 for polygon in low.data.polygons:
     polygon.use_smooth = True
+# A ray that starts further out than the copy strays can begin inside the part next door.
+reach = min(max(1.5 * strays(high.data, low.data), 0.0015 * span), 0.015 * span)
 low.data.uv_layers.new(name="UVMap")
 bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.mesh.select_all(action="SELECT")
@@ -165,10 +179,15 @@ low.data.materials.append(material)
 nodes, links = material.node_tree.nodes, material.node_tree.links
 shader = principled(material)
 sources = [m for m in high.data.materials if m]
-kinds = [k for k, (socket, _) in SURFACE_MAPS.items() if input_varies(sources, socket)]
+matte = {"roughness": 0.8, "metallic": 0} if P["matte"] else {}
+kinds = [
+    k for k, (socket, _) in SURFACE_MAPS.items() if k not in matte and input_varies(sources, socket)
+]
 for kind, (socket, _) in SURFACE_MAPS.items():
     given = next((s for s in map(principled, sources) if s), None)
-    if kind not in kinds and given:
+    if kind in matte:
+        shader.inputs[socket].default_value = matte[kind]
+    elif kind not in kinds and given:
         shader.inputs[socket].default_value = given.inputs[socket].default_value
 
 scene = bpy.context.scene
