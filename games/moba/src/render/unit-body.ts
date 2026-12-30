@@ -1,11 +1,11 @@
-import type Phaser from "phaser";
 import * as THREE from "three";
 
 import type { Vec2 } from "../sim/math.ts";
 import type { Unit, World } from "../sim/types.ts";
 import { createActor } from "../three/actors.ts";
 import { createCrystal } from "../three/crystal.ts";
-import type { AttackCue } from "./attack-pose.ts";
+import { createShade } from "../three/pixels.ts";
+import type { AttackCue } from "../three/actors.ts";
 import { BODY_FEEL, createBodyFeel, tumble } from "./body-feel.ts";
 import { reducedMotion } from "./presentation-settings.ts";
 import { spellPose } from "./spell-pose.ts";
@@ -39,50 +39,6 @@ const giveOf = (u: Unit, local: boolean) => {
   return u.creep?.crystal ? 0.4 : 1;
 };
 
-export const disposeTree = (tree: THREE.Object3D) => {
-  tree.traverse((o) => {
-    if (o instanceof THREE.InstancedMesh) {
-      o.dispose();
-    }
-
-    if (
-      o instanceof THREE.Sprite ||
-      o instanceof THREE.Mesh ||
-      o instanceof THREE.Points ||
-      o instanceof THREE.Line
-    ) {
-      if (o.geometry instanceof THREE.BufferGeometry) {
-        o.geometry.dispose();
-      }
-
-      const source: unknown = o.material;
-      const materials: unknown[] = Array.isArray(source) ? source : [source];
-
-      for (const material of materials) {
-        if (!(material instanceof THREE.Material)) {
-          continue;
-        }
-
-        if (material instanceof THREE.ShaderMaterial) {
-          for (const uniform of Object.values(material.uniforms)) {
-            if (uniform.value instanceof THREE.Texture) {
-              uniform.value.dispose();
-            }
-          }
-        }
-
-        for (const value of Object.values(material)) {
-          if (value instanceof THREE.Texture) {
-            value.dispose();
-          }
-        }
-
-        material.dispose();
-      }
-    }
-  });
-};
-
 const heave = (blow: AttackCue | undefined, now: number) => {
   if (!blow || now >= blow.resolveAt + 320) {
     return { lift: 0, stretch: 1 };
@@ -106,13 +62,8 @@ const heave = (blow: AttackCue | undefined, now: number) => {
 
 const shadeOf = (u: Unit) => {
   const shade = new THREE.Mesh(
-    new THREE.CircleGeometry(Math.max(18, u.radius * 1.2), 24),
-    new THREE.MeshBasicMaterial({
-      color: 0x10_14_28,
-      transparent: true,
-      opacity: 0.28,
-      depthWrite: false,
-    }),
+    new THREE.CircleGeometry(Math.max(17, u.radius), 24),
+    createShade(0.34),
   );
 
   shade.rotation.x = -Math.PI / 2;
@@ -146,19 +97,27 @@ const blowOf = (u: Unit, world: World) => {
 
 const FOLLOW_THROUGH_MS = 170;
 
+const TURN_RATE = 26;
+
+const turned = (from: number, to: number, dt: number) => {
+  const gap = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+  return from + gap * (1 - Math.exp(-TURN_RATE * dt));
+};
+
 interface Swing {
   cue?: AttackCue;
   blow?: AttackCue;
 }
 
-/** One unit's picture: its sprite, shadow and every way it answers a fight. */
-export const createUnitBody = (u: Unit, host: Phaser.Scene, local: boolean) => {
+/** One unit's picture: its body, shadow and every way it answers a fight. */
+export const createUnitBody = (u: Unit, local: boolean) => {
   const key = actorKey(u);
   const { team } = u;
 
   const model = u.creep?.crystal
     ? createCrystal(u.creep.crystal)
-    : createActor(host, key, actorHeight(u));
+    : createActor(key, actorHeight(u));
 
   const root = new THREE.Group();
   const shade = shadeOf(u);
@@ -168,6 +127,9 @@ export const createUnitBody = (u: Unit, host: Phaser.Scene, local: boolean) => {
   const topples = !u.creep?.crystal;
   const swing: Swing = {};
   let { facing } = u;
+  let heading = (u.facing * Math.PI) / 2;
+  let yaw = heading;
+  let stride = 0;
   let clock = 0;
   let lag = 0;
   let shownAt = 0;
@@ -198,7 +160,7 @@ export const createUnitBody = (u: Unit, host: Phaser.Scene, local: boolean) => {
     }
 
     if (swing.cue && world.now < swing.cue.resolveAt + FOLLOW_THROUGH_MS) {
-      return { x: swing.cue.facing, y: 0 };
+      return { x: Math.sin(heading), y: Math.cos(heading) };
     }
 
     return Math.hypot(unit.vx, unit.vy) > 2 ? { x: unit.vx, y: unit.vy } : null;
@@ -206,6 +168,10 @@ export const createUnitBody = (u: Unit, host: Phaser.Scene, local: boolean) => {
 
   const face = (unit: Unit, world: World, at: Vec2) => {
     const dir = headingOf(unit, world, at);
+
+    if (dir && Math.hypot(dir.x, dir.y) > 0.01) {
+      heading = Math.atan2(dir.x, dir.y);
+    }
 
     if (dir && Math.abs(dir.x) > 0.05) {
       facing = dir.x < 0 ? -1 : 1;
@@ -217,14 +183,13 @@ export const createUnitBody = (u: Unit, host: Phaser.Scene, local: boolean) => {
       swing.cue = {
         startedAt: unit.lastAttackAt,
         resolveAt: unit.pendingAttack.resolveAt,
-        facing,
       };
     }
 
     const blow = unit.boss && world.telegraphs.findLast((t) => t.ownerId === unit.id);
 
     if (blow) {
-      swing.blow = { startedAt: blow.startAt, resolveAt: blow.hitAt, heavy: true, facing };
+      swing.blow = { startedAt: blow.startAt, resolveAt: blow.hitAt, heavy: true };
     }
 
     if (swing.blow && world.now < swing.blow.resolveAt + 520) {
@@ -278,7 +243,14 @@ export const createUnitBody = (u: Unit, host: Phaser.Scene, local: boolean) => {
     root.scale.setScalar(1 - fall ** 4);
     root.visible = fall < 1;
     const flash = still ? 0 : Math.max(0, 1 - fall * 9);
-    model.pose(clock, 0, 0, 0, facing, fall, undefined, 0, { flash, hurt: local, tilt: 0 });
+    model.pose({
+      bearing: { flash, hurt: local, tilt: 0 },
+      fall,
+      motion: 0,
+      stride,
+      time: clock,
+      yaw,
+    });
 
     return fall < 1;
   };
@@ -342,21 +314,25 @@ export const createUnitBody = (u: Unit, host: Phaser.Scene, local: boolean) => {
       1,
     );
 
-    model.pose(
-      clock,
-      Math.min(1, Math.hypot(unit.vx, unit.vy) / 140),
-      action(attackAt, 0.38),
-      action(castAt, 0.57),
-      facing,
-      0,
-      swing.cue,
-      now,
-      {
+    const pace = Math.hypot(unit.vx, unit.vy);
+    stride += (pace * sprung.live) / BODY_FEEL.strideUnits;
+    yaw = turned(yaw, heading, dt);
+
+    model.pose({
+      action: action(attackAt, 0.38),
+      bearing: {
         flash: sprung.flash * (calm ? 0.17 : 1),
         hurt: local,
         tilt: calm ? 0 : sprung.tilt + bend.angle * 1.4,
       },
-    );
+      cast: action(castAt, 0.57),
+      cue: swing.cue,
+      motion: Math.min(1, pace / 140),
+      now,
+      stride,
+      time: clock,
+      yaw,
+    });
 
     return { ...sprung, struck };
   };
@@ -381,17 +357,12 @@ export const createUnitBody = (u: Unit, host: Phaser.Scene, local: boolean) => {
     fell() {
       stunned = BODY_FEEL.killHoldMs / 1000;
     },
-    echo: (color: number) => ("echo" in model ? model.echo(color) : null),
+    echo: (color: number) => model.echo(color),
     release() {
       shade.geometry.dispose();
       shade.material.dispose();
 
-      if ("dispose" in model) {
-        model.dispose();
-      } else {
-        disposeTree(model.root);
-      }
-
+      model.dispose();
       root.removeFromParent();
     },
   };

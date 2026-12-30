@@ -7,13 +7,14 @@ import type { Vec2 } from "../sim/math.ts";
 import type { FxEvent, Unit, World } from "../sim/types.ts";
 import { createEffects } from "../three/effects.ts";
 import { createLandscape, groundHeight } from "../three/landscape.ts";
+import { ART, createPixelStage } from "../three/pixels.ts";
 import { createPlates } from "../three/plates.ts";
 import { DEPTH, LIFT, project, unproject } from "../three/projection.ts";
 import { createStronghold, KEEP_WAIT } from "../three/strongholds.ts";
 import { sfx } from "./audio.ts";
 import { BODY_FEEL } from "./body-feel.ts";
 import { reducedMotion } from "./presentation-settings.ts";
-import { createUnitBody, disposeTree } from "./unit-body.ts";
+import { createUnitBody } from "./unit-body.ts";
 
 export interface AimGuide {
   kind: "line" | "area" | "self";
@@ -22,14 +23,14 @@ export interface AimGuide {
   area: number;
 }
 
-const SUN = 2.15;
-const FILL = 1.68;
 const GHOST_SECONDS = 0.26;
 const GHOST_CLEAR = 34;
 const KICK_MOST = 6;
 const KICK_SPREAD = 0.45;
 
 type Body = ReturnType<typeof createUnitBody>;
+
+type Ghost = NonNullable<ReturnType<Body["echo"]>>;
 
 const keepFalls = (fx: FxEvent, world: World) =>
   (fx.t === "structureDown" && fx.tier === "ancient") ||
@@ -50,7 +51,7 @@ export class WorldView {
   private clock = 0;
   private trauma = 0;
   private pending: { at: number; fx: FxEvent }[] = [];
-  private ghosts: { born: number; owner: string; sprite: THREE.Sprite }[] = [];
+  private ghosts: { born: number; owner: string; ghost: Ghost }[] = [];
   private readonly ghostAt = new Map<string, number>();
   private readonly struck = new Map<string, number>();
   private readonly lastBlow = new Map<string, string>();
@@ -58,6 +59,7 @@ export class WorldView {
   private target = "";
   private aim: Vec2 | null = null;
   private guide: AimGuide | null = null;
+  private readonly solid = new THREE.Scene();
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 9000);
   private readonly renderer = new THREE.WebGLRenderer({
@@ -67,8 +69,7 @@ export class WorldView {
   });
   private readonly labels = document.createElement("canvas");
   private readonly plates = createPlates();
-  private readonly sun = new THREE.DirectionalLight(0xff_e3_af, SUN);
-  private readonly fill = new THREE.HemisphereLight(0xff_f8_f1, 0xac_b0_dc, FILL);
+  private readonly stage = createPixelStage(this.renderer, 0x22_68_80);
   private hush = 0;
   private readonly bodies = new Map<string, Body>();
   private readonly buildings = new Map<string, ReturnType<typeof createStronghold>>();
@@ -83,8 +84,8 @@ export class WorldView {
   }
   constructor(host: Phaser.Scene) {
     this.host = host;
-    const { renderer, scene, sun } = this;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    const { renderer, scene } = this;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     const gl = renderer.getContext();
     const debug = gl.getExtension("WEBGL_debug_renderer_info");
 
@@ -95,25 +96,6 @@ export class WorldView {
     if (software) {
       renderer.setPixelRatio(0.75);
     }
-
-    renderer.shadowMap.enabled = !software;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
-    scene.background = new THREE.Color(0x22_68_80);
-    scene.add(this.fill, sun, sun.target);
-    sun.castShadow = true;
-    const size = matchMedia("(pointer:coarse)").matches ? 1024 : 2048;
-    sun.shadow.mapSize.set(size, size);
-    Object.assign(sun.shadow.camera, {
-      left: -1200,
-      right: 1200,
-      bottom: -1200,
-      top: 1200,
-      near: 100,
-      far: 4800,
-    });
-    sun.shadow.camera.updateProjectionMatrix();
-    sun.shadow.normalBias = 1.6;
-    sun.shadow.bias = -0.00032;
 
     for (const layer of [renderer.domElement, this.labels]) {
       layer.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none";
@@ -127,9 +109,10 @@ export class WorldView {
     });
     host.events.once("shutdown", () => {
       this.clearUnitViews();
+      this.resetStructures();
       this.effects.dispose();
-      disposeTree(scene);
-      sun.shadow.dispose();
+      this.landscape?.dispose();
+      this.stage.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();
@@ -137,7 +120,11 @@ export class WorldView {
     });
   }
   buildTerrain() {
-    this.landscape = createLandscape(this.scene);
+    this.landscape = createLandscape(this.solid, (file) => {
+      const source = this.host.textures.get(`land:${file}`).getSourceImage();
+
+      return source instanceof HTMLImageElement ? source : undefined;
+    });
   }
   setTarget(id: string) {
     this.target = id;
@@ -169,8 +156,7 @@ export class WorldView {
     this.effects.clear();
 
     for (const b of this.buildings.values()) {
-      this.scene.remove(b.root);
-      disposeTree(b.root);
+      b.dispose();
     }
 
     this.buildings.clear();
@@ -378,7 +364,8 @@ export class WorldView {
       if (!fort) {
         fort = createStronghold(u);
         this.buildings.set(u.id, fort);
-        this.scene.add(fort.root);
+        this.solid.add(fort.root);
+        this.scene.add(fort.glow);
       }
 
       const p = u.boss ? BASES[u.team].ancient : u;
@@ -408,9 +395,9 @@ export class WorldView {
         return;
       }
 
-      body = createUnitBody(u, this.host, u.id === this.playerHeroId);
+      body = createUnitBody(u, u.id === this.playerHeroId);
       this.bodies.set(u.id, body);
-      this.scene.add(body.root);
+      this.solid.add(body.root);
     }
 
     const at = this.poseOf?.(u.id) ?? u;
@@ -455,32 +442,24 @@ export class WorldView {
       const ghost = this.bodies.get(u.id)?.echo(u.team === "radiant" ? 0x2f_7f_c8 : 0xc8_3f_3f);
 
       if (ghost) {
-        this.scene.add(ghost);
-        ghost.position.y -= 14;
-        ghost.position.z -= 17;
-        this.ghosts.push({ born: this.clock, owner: u.id, sprite: ghost });
+        this.solid.add(ghost.mesh);
+        this.ghosts.push({ born: this.clock, ghost, owner: u.id });
       }
     }
   }
   private fadeGhosts() {
-    this.ghosts = this.ghosts.filter(({ born, owner, sprite }) => {
+    this.ghosts = this.ghosts.filter(({ born, owner, ghost }) => {
       const body = this.bodies.get(owner)?.root.position;
       const left = 1 - (this.clock - born) / GHOST_SECONDS;
-      sprite.material.opacity = 0.62 * Math.max(0, left);
+      ghost.fade(0.62 * Math.max(0, left));
+      const { x, z } = ghost.mesh.position;
+      ghost.mesh.visible = !body || Math.hypot(x - body.x, z - body.z) > GHOST_CLEAR;
 
-      sprite.visible =
-        !body ||
-        Math.hypot(sprite.position.x - body.x, sprite.position.z + 17 - body.z) > GHOST_CLEAR;
-
-      if (left > 0) {
-        return true;
+      if (left <= 0) {
+        ghost.dispose();
       }
 
-      sprite.removeFromParent();
-      sprite.material.map?.dispose();
-      sprite.material.dispose();
-
-      return false;
+      return left > 0;
     });
   }
   private towerRanges(ctx: CanvasRenderingContext2D, w: World) {
@@ -643,9 +622,12 @@ export class WorldView {
     camera.position.set(x, 4000 * DEPTH, y + 4000 * LIFT);
     camera.lookAt(x, 0, y);
     camera.updateProjectionMatrix();
-    this.sun.target.position.set(x, 0, y);
-    this.sun.position.set(x - 900, 1900, y + 640);
     this.landscape?.update(this.clock);
+    const me = this.poseOf?.(this.playerHeroId) ?? world.units.get(this.playerHeroId);
+
+    if (me) {
+      this.landscape?.reveal(me.x, me.y);
+    }
 
     this.happen(world);
     this.bury(world, dt);
@@ -659,15 +641,12 @@ export class WorldView {
     this.trauma = reducedMotion() ? 0 : Math.max(0, Math.min(1, this.trauma) - dt * 2);
     this.hush = reducedMotion() ? 0 : Math.max(0, this.hush - dt * 3.2);
     const light = 1 - 0.46 * this.hush ** 0.7;
-    this.sun.intensity = SUN * light;
-    this.fill.intensity = FILL * light;
-    this.landscape?.dim(light);
     this.shakeX = Math.sin(this.clock * 64) * this.trauma * 6 + this.kick.x * KICK_SPREAD;
     this.shakeY = Math.sin(this.clock * 73) * this.trauma * 4 + this.kick.y * KICK_SPREAD;
     this.kick.x *= 1 - KICK_SPREAD;
     this.kick.y *= 1 - KICK_SPREAD;
 
-    this.renderer.render(this.scene, camera);
+    this.stage.render({ art: ART, camera, effects: this.scene, light, world: this.solid });
     const ctx = this.labels.getContext("2d");
 
     if (ctx) {

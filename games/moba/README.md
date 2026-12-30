@@ -10,7 +10,7 @@ Controls: WASD moves, the mouse aims, hold left click to fire aimed shots (melee
 
 The game has one entry point. Three.js draws the battlefield beneath the transparent Phaser canvas. The match, trailer and character viewer use the same WorldView. The simulation and network protocol use planar coordinates. The renderer maps them to X and Z and computes terrain height separately. Keep pointer picking, overlays and the minimap aligned through `src/three/projection.ts`.
 
-The six champions, creeps and bosses use the original animated sprite sheets on camera-facing Three.js sprites. The menu and battlefield share Phaser animation definitions and team colors. Portraits use the original icons or an idle frame. The champion backdrop is an original generated illustration. Combat and champion previews reuse the spell sheets and icons.
+The battlefield is drawn as pixel art with real depth. `src/three/sculpt.ts` builds the champions, creeps, bosses and castles as jointed 3D bodies in the sprite pack's colors, and trees, grass and cliffs use the pack's own pixels. `src/three/pixels.ts` draws all of it on one coarse grid, adds the ink outlines and then puts effects on top at full size. Portraits use the original icons or an idle frame. The champion backdrop is an original generated illustration. Combat and champion previews reuse the spell sheets and icons.
 
 ## Develop
 

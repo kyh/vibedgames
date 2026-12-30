@@ -1,3 +1,4 @@
+import { LAND_ART } from "../three/landscape.ts";
 import { registerAnims } from "../render/anims.ts";
 import { Scene } from "phaser";
 
@@ -142,6 +143,11 @@ export class BootScene extends Scene {
   }
   preload() {
     this.unitAssets();
+
+    for (const file of LAND_ART) {
+      this.load.image(`land:${file}`, `assets/${file}.webp`);
+    }
+
     this.load.spritesheet("fx-splash", "assets/fx/splash.webp", {
       frameHeight: UNIT,
       frameWidth: UNIT,

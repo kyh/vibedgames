@@ -2,96 +2,14 @@ import * as THREE from "three";
 
 import type { Vec2 } from "../sim/math.ts";
 import type { Unit } from "../sim/types.ts";
+import { createInk, GRAIN } from "./pixels.ts";
+import type { Ramp, TeamRamp } from "./pixels.ts";
+import { Sculpt } from "./sculpt.ts";
 
-const turn = Math.PI * 2;
-const gold = 0xf8_bd_58;
-const glint = 0xff_ec_ac;
-const bronze = 0xae_63_2f;
-const iron = 0x27_35_53;
-const recess = 0x1c_21_37;
-const ashlar = 0x97_af_c1;
-const limestone = 0xd7_db_cd;
-const joint = 0x54_65_84;
-const timber = 0x68_37_44;
-const oak = 0xab_5d_3f;
-const candle = 0xff_de_6f;
-const stone = [0x91_a6_b8, 0x9f_b4_c5, 0xb7_c6_cc, 0xa8_b9_c3, 0xc2_cb_d0];
-
-type Point = [x: number, y: number, z: number];
-
-class Masonry {
-  private readonly positions: number[] = [];
-  private readonly colors: number[] = [];
-
-  quad(a: Point, b: Point, c: Point, d: Point, tint: number, low = 0.68) {
-    const { r, g, b: blue } = new THREE.Color(tint);
-    this.positions.push(...a, ...b, ...c, ...a, ...c, ...d);
-
-    for (const f of [low, low, 1, low, 1, 1]) {
-      this.colors.push(r * f, g * f, blue * f);
-    }
-  }
-
-  drum(x: number, y: number, z: number, r: number, top: number, h: number, tint: number, n = 12) {
-    for (let i = 0; i < n; i += 1) {
-      const a = ((i - 0.5) * turn) / n;
-      const b = a + turn / n;
-      const lo = (t: number) => [x + r * Math.sin(t), y, z + r * Math.cos(t)] satisfies Point;
-
-      const hi = (t: number) =>
-        [x + top * Math.sin(t), y + h, z + top * Math.cos(t)] satisfies Point;
-
-      this.quad(lo(a), lo(b), hi(b), hi(a), tint);
-
-      if (top) {
-        this.quad(hi(a), hi(b), [x, y + h, z], [x, y + h, z], tint, 1);
-      }
-    }
-  }
-
-  box(x: number, y: number, z: number, w: number, h: number, depth: number, tint: number, yaw = 0) {
-    const point = (u: number, v: number, t: number) =>
-      [
-        x + u * w * Math.cos(yaw) + t * depth * Math.sin(yaw),
-        y + h * v,
-        z - u * w * Math.sin(yaw) + t * depth * Math.cos(yaw),
-      ] satisfies Point;
-
-    const a = point(-0.5, 0, 0.5);
-    const b = point(0.5, 0, 0.5);
-    const c = point(0.5, 0, -0.5);
-    const d = point(-0.5, 0, -0.5);
-    const A = point(-0.5, 1, 0.5);
-    const B = point(0.5, 1, 0.5);
-    const C = point(0.5, 1, -0.5);
-    const D = point(-0.5, 1, -0.5);
-    this.quad(a, b, B, A, tint);
-    this.quad(b, c, C, B, tint);
-    this.quad(c, d, D, C, tint);
-    this.quad(d, a, A, D, tint);
-    this.quad(A, B, C, D, tint, 1);
-  }
-
-  mesh(unlit = false) {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(this.positions, 3));
-    geometry.setAttribute("color", new THREE.Float32BufferAttribute(this.colors, 3));
-
-    if (!unlit) {
-      geometry.computeVertexNormals();
-    }
-
-    const material = unlit
-      ? new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true })
-      : new THREE.MeshLambertMaterial({ vertexColors: true });
-
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.castShadow = !unlit;
-    mesh.receiveShadow = !unlit;
-
-    return mesh;
-  }
-}
+const TAU = Math.PI * 2;
+const WALLS = 0;
+const CRYSTAL = 1;
+const FLAGS = [2, 3, 4, 5] as const;
 
 const radiance = (color: number, size: number) => {
   const pixels = new Uint8Array(64 * 64 * 4);
@@ -143,229 +61,366 @@ export const KEEP_WAIT = 0.65;
 
 const KEEP_RUIN: Ruin = { drop: 250, spell: 1.3, tilt: -0.2, wait: KEEP_WAIT };
 
+interface Masonry {
+  s: Sculpt;
+  wall: Ramp;
+  crown: Ramp;
+  cloth: Ramp;
+  magic: Ramp;
+}
+
+interface Drum {
+  x: number;
+  z: number;
+  r: number;
+  deck: number;
+  merlons: number;
+}
+
+const drum = ({ s, wall, crown }: Masonry, { x, z, r, deck, merlons }: Drum) => {
+  const wide = r * 1.34;
+  s.with(WALLS, 1, GRAIN.plank).lathe(
+    x,
+    z,
+    [
+      [r * 1.16, -4],
+      [r * 1.16, 30],
+      [r * 1.02, 31],
+    ],
+    "timber",
+    26,
+  );
+  s.with(WALLS, 2, GRAIN.brick).lathe(
+    x,
+    z,
+    [
+      [r, 28],
+      [r * 0.97, deck - 24],
+    ],
+    wall,
+    28,
+  );
+  s.with(WALLS, 3, GRAIN.brick).lathe(
+    x,
+    z,
+    [
+      [r * 0.97, deck - 26],
+      [wide, deck - 8],
+      [wide, deck + 14],
+    ],
+    crown,
+    28,
+  );
+  s.with(WALLS, 4, GRAIN.brick).lathe(
+    x,
+    z,
+    [
+      [wide, deck + 14],
+      [wide * 0.84, deck + 14],
+      [wide * 0.84, deck],
+    ],
+    crown,
+    28,
+  );
+  s.with(WALLS, 5, GRAIN.plank)
+    .set(x, deck - 1, z)
+    .sheet(
+      (u, v) => {
+        const a = v * Math.PI;
+        const half = wide * 0.84 * Math.sin(a);
+
+        return [(u - 0.5) * 2 * half, 0, wide * 0.84 * Math.cos(a)];
+      },
+      1,
+      14,
+      "plank",
+      [wide * 1.7, wide * 1.7],
+    );
+
+  for (let i = 0; i < merlons; i += 1) {
+    const a = ((i + 0.5) * TAU) / merlons;
+    s.with(WALLS, 6)
+      .set(x + Math.sin(a) * wide * 0.93, deck + 13, z + Math.cos(a) * wide * 0.93, 0, a)
+      .box((TAU * wide * 0.56) / merlons, 13, wide * 0.2, crown);
+  }
+};
+
+const slot = ({ s }: Masonry, x: number, y: number, z: number) => {
+  s.with(WALLS, 7).set(x, y, z).box(8, 21, 3, "ink");
+  s.with(WALLS, 0, GRAIN.bright)
+    .set(x, y + 4, z + 1)
+    .box(3, 12, 3, "gold");
+};
+
+const gate = ({ s, cloth }: Masonry, z: number, wide: number, tall: number) => {
+  for (let i = -4; i <= 4; i += 1) {
+    const x = (i * wide) / 9;
+    const h = tall - wide * 0.5 + Math.sqrt(Math.max(0, (wide * 0.5) ** 2 - x ** 2));
+    s.with(WALLS, 8 + (Math.abs(i) % 2), GRAIN.none)
+      .set(x, 0, z)
+      .box(wide / 9 + 0.4, h, 6, cloth);
+  }
+
+  s.with(WALLS, 10, GRAIN.plank).rod(
+    [
+      [-wide * 0.58, 0, z + 2],
+      [-wide * 0.58, tall - wide * 0.45, z + 2],
+      [0, tall + 5, z + 2],
+      [wide * 0.58, tall - wide * 0.45, z + 2],
+      [wide * 0.58, 0, z + 2],
+    ],
+    [4.4, 4.4, 4.4, 4.4, 4.4],
+    "timber",
+    6,
+    4,
+  );
+
+  for (const side of [-1, 1]) {
+    s.with(WALLS, 11)
+      .set(side * 5, tall * 0.42, z + 4)
+      .ball(0, 0, 0, [2.6, 2.6, 2], "gold", 8);
+  }
+};
+
+const banner = ({ s, cloth }: Masonry, x: number, y: number, z: number, long: number) => {
+  s.with(WALLS, 12).set(x, y, z).box(17, long, 2, cloth);
+  s.with(WALLS, 12)
+    .set(x, y + long, z)
+    .box(21, 4, 4, "timber");
+  s.with(WALLS, 13)
+    .set(x, y + long * 0.4, z + 1.2)
+    .ball(0, 0, 0, [4.4, 6, 1.4], "gold", 6);
+};
+
+const pole = (
+  { s, cloth }: Masonry,
+  joint: number,
+  [x, y, z]: readonly [number, number, number],
+  tall: number,
+) => {
+  s.with(WALLS, 12)
+    .set(x, y, z)
+    .lathe(
+      0,
+      0,
+      [
+        [1.8, 0],
+        [1.8, tall],
+      ],
+      "timber",
+      6,
+    );
+  s.with(WALLS, 13)
+    .set(x, y + tall, z)
+    .ball(0, 2, 0, [3.4, 3.4, 3.4], "gold", 7);
+
+  s.with(joint, 14, GRAIN.brush).sheet(
+    (u, v) => {
+      const taper = 1 - u * 0.62;
+
+      return [u * 30, (v - 0.5) * 21 * taper, 2.6 * Math.sin(u * 6)];
+    },
+    8,
+    4,
+    (_u, v) => (v > 0.4 && v < 0.6 ? "pale" : cloth),
+    [30, 20],
+  );
+};
+
+const gem = ({ s, magic }: Masonry, size: number) => {
+  s.with(CRYSTAL, 9).lathe(
+    0,
+    0,
+    [
+      [0, -29 * size],
+      [16 * size, 0],
+      [0, 34 * size],
+    ],
+    magic,
+    6,
+  );
+};
+
+const dais = ({ s, magic }: Masonry, y: number, size: number) => {
+  s.with(WALLS, 8).lathe(
+    0,
+    0,
+    [
+      [24 * size, y],
+      [24 * size, y + 6],
+      [19 * size, y + 7],
+      [0, y + 7],
+    ],
+    "timber",
+    18,
+  );
+  s.with(WALLS, 0, GRAIN.bright).lathe(
+    0,
+    0,
+    [
+      [17 * size, y + 7.6],
+      [12 * size, y + 7.6],
+    ],
+    magic,
+    18,
+  );
+
+  for (let i = 0; i < 4; i += 1) {
+    const a = ((i + 0.5) * TAU) / 4;
+    const [x, z] = [Math.sin(a) * 23 * size, Math.cos(a) * 23 * size];
+    s.with(WALLS, 9).rod(
+      [
+        [x, y, z],
+        [x * 1.24, y + 13 * size, z * 1.24],
+        [x * 0.92, y + 28 * size, z * 0.92],
+      ],
+      [4.6, 4, 0.8],
+      "gold",
+      6,
+    );
+  }
+};
+
+const poles = {
+  keep: [
+    [-104, 168, -62],
+    [104, 168, -62],
+    [-104, 132, 66],
+    [104, 132, 66],
+  ],
+  tower: [[-40, 122, -22]],
+} as const;
+
+const buildTower = (m: Masonry) => {
+  drum(m, { deck: 112, merlons: 8, r: 34, x: 0, z: 0 });
+  gate(m, 38, 26, 40);
+  slot(m, -21, 62, 25);
+  slot(m, 21, 62, 25);
+  banner(m, 0, 52, 34, 30);
+  dais(m, 111, 0.95);
+  pole(m, FLAGS[0], [-40, 122, -22], 44);
+  gem(m, 1);
+};
+
+const buildKeep = (m: Masonry) => {
+  const { s, wall, crown } = m;
+  s.with(WALLS, 1, GRAIN.plank).set(0, -6, 0).box(212, 34, 150, "timber");
+  s.with(WALLS, 2, GRAIN.brick).set(0, 26, 0).box(204, 56, 142, wall);
+  s.with(WALLS, 3, GRAIN.brick).set(0, 80, 0).box(218, 24, 156, crown);
+  s.with(WALLS, 5, GRAIN.plank).set(0, 98.5, 0).box(202, 6, 140, "plank");
+
+  for (let i = -3; i <= 3; i += 1) {
+    for (const side of [-1, 1]) {
+      s.with(WALLS, 6)
+        .set(i * 24, 103, side * 72)
+        .box(14, 13, 11, crown);
+    }
+  }
+
+  for (const side of [-1, 1]) {
+    drum(m, { deck: 150, merlons: 8, r: 31, x: side * 104, z: -62 });
+    drum(m, { deck: 114, merlons: 8, r: 34, x: side * 104, z: 66 });
+    slot(m, side * 104, 58, 98);
+    banner(m, side * 58, 34, 72, 42);
+    slot(m, side * 104, 84, -30);
+  }
+
+  drum(m, { deck: 184, merlons: 10, r: 50, x: 0, z: -14 });
+  slot(m, -24, 118, 33);
+  slot(m, 24, 118, 33);
+  banner(m, 0, 112, 37, 38);
+  gate(m, 76, 58, 66);
+
+  for (let i = 0; i < 4; i += 1) {
+    s.with(WALLS, 4 + (i % 2), GRAIN.brick)
+      .set(0, 0, 112 - i * 9)
+      .box(78, (i + 1) * 4, 10, "rock");
+  }
+
+  for (const [i, at] of poles.keep.entries()) {
+    pole(m, FLAGS[i] ?? FLAGS[0], at, 46);
+  }
+
+  s.set(0, 0, -14);
+  dais(m, 183, 1.5);
+  gem(m, 1.6);
+};
+
+const buildRubble = (s: Sculpt, wall: Ramp, crown: Ramp, size: number) => {
+  s.with(0, 1, GRAIN.brick).lathe(
+    0,
+    0,
+    [
+      [size, -4],
+      [size * 0.94, 7],
+      [0, 9],
+    ],
+    "rock",
+    22,
+  );
+
+  for (let i = 0; i < 32; i += 1) {
+    const a = i * 2.4;
+    const r = size * Math.sqrt(i / 33);
+    s.with(0, 2 + (i % 12), i % 5 === 1 ? GRAIN.plank : GRAIN.brick)
+      .set(r * Math.cos(a), 2, r * Math.sin(a), 0.2 * Math.sin(i), a, 0.25 * Math.cos(i * 3))
+      .box(
+        size * 0.35,
+        (0.6 - (r / size) * 0.4) * size,
+        size * 0.3,
+        ([wall, "timber", "rock", crown, wall] as const)[i % 5] ?? wall,
+      );
+  }
+};
+
+const cache = new Map<string, { standing: THREE.BufferGeometry; rubble: THREE.BufferGeometry }>();
+
+const modelOf = (castle: boolean, side: "blue" | "red") => {
+  const key = `${side}${String(castle)}`;
+  const known = cache.get(key);
+
+  if (known) {
+    return known;
+  }
+
+  const ramp = (part: TeamRamp) => `${side}${part}` satisfies Ramp;
+  const s = new Sculpt();
+
+  const parts = {
+    cloth: ramp("Cloth"),
+    crown: ramp("Crown"),
+    magic: ramp("Magic"),
+    wall: ramp("Wall"),
+  };
+
+  (castle ? buildKeep : buildTower)({ ...parts, s });
+  const heap = new Sculpt();
+  buildRubble(heap, parts.wall, parts.crown, castle ? 138 : 54);
+  const model = { rubble: heap.finish(), standing: s.finish() };
+  cache.set(key, model);
+
+  return model;
+};
+
+let seeds = 0;
+
 export const createStronghold = (unit: Unit) => {
   const castle = unit.structure?.tier === "ancient";
   const blue = unit.team === "radiant";
-  const slate = blue ? 0x18_43_82 : 0x82_1f_46;
-  const tile = blue ? 0x16_83_ae : 0xd6_36_47;
-  const edge = blue ? 0x53_d8_df : 0xff_80_5b;
-  const magic = blue ? 0x25_e9_ff : 0xff_52_25;
-  const root = new THREE.Group();
-  const standing = new THREE.Group();
-  const walls = new Masonry();
-  const ruins = new Masonry();
-  const flags = new Masonry();
-  const jewel = new Masonry();
+  const model = modelOf(castle, blue ? "blue" : "red");
   const scale = castle ? 1.6 : 1;
   const crystalY = castle ? 278 : 178;
-  const pulse = radiance(magic, scale * 126);
-
-  const pennant = (x: number, y: number, z: number, size: number) => {
-    walls.drum(x, y, z, 2, 1.6, size, gold, 6);
-    walls.drum(x, y + size, z, 4, 0, 9, glint, 6);
-
-    const point = (i: number, v: number) =>
-      [x + i * size * 0.14, y + size * (0.97 - v * (0.57 - i * 0.043)), z] satisfies Point;
-
-    for (let i = 0; i < 9; i += 1) {
-      flags.quad(
-        point(i, 0),
-        point(i + 1, 0),
-        point(i + 1, 0.85),
-        point(i, 0.85),
-        i === 1 ? glint : tile,
-      );
-      flags.quad(point(i, 0.85), point(i + 1, 0.85), point(i + 1, 1), point(i, 1), gold);
-    }
-  };
-
-  const bastion = (x: number, z: number, radius: number, height: number, roof: boolean) => {
-    const ring = (y: number, r: number, top: number, h: number, tint: number) => {
-      walls.drum(x, y, z, radius * r, radius * top, h, tint);
-    };
-
-    ring(-6, 1.28, 1.28, 12, iron);
-    ring(6, 1.28, 1.09, 12, joint);
-    ring(18, 1.09, 1.09, 3, limestone);
-    ring(21, 1, 1, height - 21, joint);
-    const courses = Math.round((height - 21) / 14);
-    const blockHeight = (height - 21) / courses;
-
-    for (let j = 0; j < courses; j += 1) {
-      for (let i = 0; i < 12; i += 1) {
-        const a = ((i + (j % 2) * 0.5) * turn) / 12;
-        const r = radius * 0.96;
-        walls.box(
-          x + Math.sin(a) * r,
-          21 + j * blockHeight,
-          z + Math.cos(a) * r,
-          radius * 0.52,
-          blockHeight - 0.9,
-          radius * 0.12,
-          stone[(i * 7 + j * 3) % 5] ?? ashlar,
-          a,
-        );
-      }
-    }
-
-    for (let i = 0; i < 8; i += 1) {
-      const a = (i * turn) / 8;
-
-      const detail = (r: number, y: number, w: number, h: number, d: number, tint: number) => {
-        walls.box(x + Math.sin(a) * r, y, z + Math.cos(a) * r, w, h, d, tint, a);
-      };
-
-      if (i % 2) {
-        detail(radius, height - 34, 11, 24, 6, recess);
-        detail(radius + 3, height - 32, 5, 19, 2, candle);
-        detail(radius, height - 38, 16, 5, 11, limestone);
-      } else {
-        detail(radius, 16, 13, height - 21, 12, joint);
-        detail(radius + 5, 17, 9, height - 24, 5, ashlar);
-        detail(radius + 3, 22, 15, 5, 13, gold);
-      }
-
-      detail(radius, height - 7, 12, 15, 16, timber);
-
-      if (!roof) {
-        detail(radius * 1.1, height + 17, 18, 17, 13, ashlar);
-        detail(radius * 1.1, height + 34, 20, 4, 15, limestone);
-      }
-    }
-
-    ring(height, 1.15, 1.32, 9, slate);
-    ring(height + 9, 1.32, 1.32, 4, gold);
-    ring(height + 13, 1.32, 1.28, 5, edge);
-    ring(height + 18, 1.17, 1.17, 1, iron);
-    const y = height - 31;
-    const front = z + radius + 10;
-
-    const lozenge = (w: number, h: number, d: number, tint: number) => {
-      walls.quad(
-        [x, y - h, front + d],
-        [x + w, y, front + d],
-        [x, y + h, front + d],
-        [x - w, y, front + d],
-        tint,
-      );
-    };
-
-    walls.box(x, y - 16, front - 1, 22, 37, 4, slate);
-    walls.box(x, y - 14, front + 1, 16, 34, 2, tile);
-    walls.box(x, y + 18, front, 27, 4, 6, gold);
-    lozenge(11, 15, 3, gold);
-    lozenge(8, 12, 4, iron);
-    lozenge(5, 9, 5, magic);
-
-    if (roof) {
-      for (let i = 0; i < 5; i += 1) {
-        const eave = height + 18 + i * 12;
-        const r = 1.35 - i * 0.25;
-        ring(eave, r, r, 3, slate);
-        ring(eave + 3, r, r - 0.32, 13, tile);
-        ring(eave + 3, r + 0.01, r - 0.05, 2, edge);
-      }
-
-      ring(height + 80, 0.15, 0, 14, gold);
-      pennant(x, height + 87, z, 37);
-    }
-  };
-
-  const buildKeep = () => {
-    walls.box(0, -8, 0, 241, 24, 194, joint);
-    walls.box(0, 16, 0, 220, 69, 168, ashlar);
-    walls.box(0, 80, 0, 227, 11, 175, slate);
-    walls.box(0, 91, 0, 229, 4, 177, gold);
-    walls.box(0, 95, 0, 223, 5, 171, joint);
-
-    for (let i = -5; i <= 5; i += 1) {
-      for (let j = -4; j <= 4; j += 1) {
-        if (i * i + j * j > 8) {
-          walls.box(i * 20, 100, j * 18, 19, 2, 17, (i + j) % 2 ? 0x70_84_97 : 0x7d_92_a3);
-        }
-      }
-    }
-
-    for (const sign of [-1, 1]) {
-      for (let i = -2; i <= 2; i += 1) {
-        walls.box(i * 27, 99, 80 * sign, 16, 15, 14, limestone);
-        walls.box(105 * sign, 99, i * 23, 14, 15, 15, limestone);
-      }
-
-      bastion(sign * 106, -79, 33, 151, true);
-      bastion(sign * 106, 78, 33, 98, true);
-      walls.box(sign * 45, 14, 91, 22, 83, 24, joint);
-      walls.box(sign * 45, 14, 104, 16, 76, 6, slate);
-      walls.box(sign * 45, 30, 107, 9, 54, 3, tile);
-      walls.box(sign * 45, 86, 91, 26, 10, 27, gold);
-    }
-
-    walls.box(0, 16, 88, 70, 42, 15, recess);
-
-    for (let i = -4; i <= 4; i += 1) {
-      const h = 39 + Math.sqrt(34 ** 2 - (i * 7.5) ** 2);
-      walls.box(i * 7.5, 15, 96, 7, h, 7, i % 2 ? timber : oak);
-      walls.box(i * 7.5, 15 + h, 96, 8, 8, 9, limestone);
-    }
-
-    for (const y of [24, 54]) {
-      walls.box(0, y, 100, 66, 6, 4, iron);
-    }
-
-    for (let i = 0; i < 4; i += 1) {
-      walls.box(0, i * 4, 135 - i * 10, 80, 4, 13, ashlar);
-    }
-
-    bastion(0, 0, 56, 166, false);
-  };
-
-  if (castle) {
-    buildKeep();
-  } else {
-    bastion(0, 0, 42, 92, false);
-    pennant(-39, 116, -22, 57);
-  }
-
-  const dais = castle ? 185 : 111;
-
-  for (const [offset, radius, top, height, tint] of [
-    [0, 32, 28, 8, bronze],
-    [8, 28, 30, 4, gold],
-    [12, 26, 25, 4, slate],
-    [16, 22, 22, 1, magic],
-    [17, 20, 20, 1, iron],
-    [18, 14, 14, 1, gold],
-    [19, 12, 12, 1, slate],
-  ] as const) {
-    walls.drum(0, dais + offset * scale, 0, radius * scale, top * scale, height * scale, tint);
-  }
-
-  for (let i = 0; i < 4; i += 1) {
-    const a = ((i + 0.5) * turn) / 4;
-    const x = 29 * scale * Math.sin(a);
-    const z = 29 * scale * Math.cos(a);
-    walls.drum(x, dais + 6, z, 7 * scale, 5 * scale, 19 * scale, bronze, 5);
-    walls.drum(x, dais + 6 + 19 * scale, z, 6 * scale, 0, 18 * scale, glint, 5);
-  }
-
-  for (let i = 0; i < 6; i += 1) {
-    const gemPoint = (j: number) =>
-      [17 * Math.sin((turn * j) / 6), 0, 17 * Math.cos((turn * j) / 6)] satisfies Point;
-
-    const tip: Point = [0, 34, 0];
-    const point: Point = [0, -29, 0];
-    jewel.quad(point, point, gemPoint(i + 1), gemPoint(i), i % 2 ? tile : slate, 0.24);
-    jewel.quad(gemPoint(i), gemPoint(i + 1), tip, tip, i % 3 === 0 ? 0xff_ff_ff : magic, 0.45);
-  }
-
-  const crystal = jewel.mesh(true);
-  crystal.scale.setScalar(scale);
-  const cloth = flags.mesh(true);
-  const position = cloth.geometry.getAttribute("position");
-  const rest = position.clone();
-  const body = walls.mesh();
-  standing.add(body, cloth, crystal, pulse);
-  const surfaces = [body.material, cloth.material, crystal.material];
+  const crystalZ = castle ? -14 : 0;
+  const root = new THREE.Group();
+  const ink = createInk((seeds += 1));
+  const rubbleInk = createInk(seeds);
+  const standing = new THREE.Mesh(model.standing, ink.material);
+  const rubble = new THREE.Mesh(model.rubble, rubbleInk.material);
+  standing.frustumCulled = false;
+  root.add(standing, rubble);
+  const glow = radiance(blue ? 0x25_e9_ff : 0xff_52_25, scale * 126);
+  const joints = ink.uniforms.joints.value;
+  const flags = castle ? poles.keep : poles.tower;
 
   const fade = (player?: Vec2) => {
     if (!player) {
@@ -376,29 +431,8 @@ export const createStronghold = (unit: Unit) => {
     const dz = root.position.z - player.y;
     const gap = Math.max(dx - (castle ? 160 : 62), dz - (castle ? 480 : 235), -dz);
 
-    return THREE.MathUtils.lerp(0.18, 1, THREE.MathUtils.smoothstep(gap, -10, 23));
+    return THREE.MathUtils.lerp(0.32, 1, THREE.MathUtils.smoothstep(gap, -10, 23));
   };
-
-  const size = castle ? 138 : 54;
-  ruins.drum(0, -5, 0, size, size, 12, joint);
-
-  for (let i = 0; i < 32; i += 1) {
-    const angle = i * 2.4;
-    const r = size * Math.sqrt(i / 33);
-    ruins.box(
-      r * Math.cos(angle),
-      2,
-      r * Math.sin(angle),
-      size * 0.37,
-      (0.6 - (r / size) * 0.4) * size,
-      size * 0.31,
-      [iron, joint, timber, slate, ashlar][i % 5] ?? ashlar,
-      angle,
-    );
-  }
-
-  const rubble = ruins.mesh();
-  root.add(standing, rubble);
 
   let seen = 0;
   const ruin = castle ? KEEP_RUIN : TOWER_RUIN;
@@ -410,39 +444,42 @@ export const createStronghold = (unit: Unit) => {
 
     const age = seen === 0 ? 99 : timeSeconds - seen;
     collapse(standing, rubble, ruin, current.alive ? 0 : age);
+    glow.visible = current.alive;
 
     if (!current.alive) {
       return;
     }
 
     const t = timeSeconds + unit.x * 0.01;
-    crystal.rotation.y = t;
-    crystal.position.y = crystalY + Math.sin(t * 2.2) * 4;
-    pulse.position.set(0, crystal.position.y + 8, 18 * scale);
+    const y = crystalY + Math.sin(t * 2.2) * 4;
+    joints[CRYSTAL]?.makeRotationY(t).setPosition(0, y, crystalZ);
+    glow.position.copy(root.position).add(new THREE.Vector3(0, y + 8, crystalZ + 18 * scale));
     const opacity = fade(player);
+    ink.uniforms.fade.value = opacity;
 
-    for (const surface of surfaces) {
-      if (surface.transparent !== opacity < 1) {
-        surface.transparent = opacity < 1;
-        surface.needsUpdate = true;
-      }
+    glow.material.opacity =
+      opacity * ((current.structure?.attackable === true ? 0.6 : 0.36) + Math.sin(3 * t) * 0.1);
 
-      surface.opacity = opacity;
+    for (const [i, [x, py, z]] of flags.entries()) {
+      joints[FLAGS[i] ?? FLAGS[0]]
+        ?.makeRotationY(0.34 * Math.sin(t * 2.6 + i * 1.7) + 0.2)
+        .setPosition(x + 2, py + (castle ? 34 : 32), z);
     }
-
-    pulse.material.opacity =
-      opacity * ((current.structure?.attackable === true ? 0.85 : 0.55) + Math.sin(3 * t) * 0.14);
-
-    for (let i = 0; i < position.count; i += 1) {
-      const anchor = castle ? Math.sign(rest.getX(i)) * 106 : -39;
-      const distance = rest.getX(i) - anchor;
-      position.setZ(i, rest.getZ(i) + distance * 0.14 * Math.sin(4 * t - distance * 0.13));
-    }
-
-    position.needsUpdate = true;
   };
 
   update(0, unit);
 
-  return { root, update };
+  return {
+    glow,
+    root,
+    update,
+    dispose() {
+      root.removeFromParent();
+      glow.removeFromParent();
+      glow.material.map?.dispose();
+      glow.material.dispose();
+      ink.material.dispose();
+      rubbleInk.material.dispose();
+    },
+  };
 };

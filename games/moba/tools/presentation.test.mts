@@ -1,8 +1,7 @@
 import { anchorImpact } from "../src/render/fx-map.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Texture } from "three";
-import { setCell } from "../src/three/actors.ts";
+import { swingOf } from "../src/three/actors.ts";
 import { project, unproject } from "../src/three/projection.ts";
 
 import { enemyOf } from "../src/data/config.ts";
@@ -14,7 +13,6 @@ import { BASES } from "../src/data/map.ts";
 import { parseFxBatch } from "../src/net/snapshot.ts";
 import { actionAvailability } from "../src/render/action-availability.ts";
 import type { UnavailableReason } from "../src/render/action-availability.ts";
-import { attackClipFrame, attackPose } from "../src/render/attack-pose.ts";
 import { createBodyFeel } from "../src/render/body-feel.ts";
 import { createEarlyPress } from "../src/render/early-press.ts";
 import { impactNotes, vary } from "../src/render/combat-sound.ts";
@@ -580,15 +578,18 @@ test("attack pose follows the real wind-up, strike, recovery and repeated snapsh
   assert.ok(attacker.pendingAttack);
 
   const cue = {
-    facing: attacker.facing,
     resolveAt: attacker.pendingAttack.resolveAt,
     startedAt: attacker.lastAttackAt,
   };
 
   const { hp } = victim;
   const before = structuredClone(attacker);
-  const anticipation = attackPose(cue, cue.resolveAt - 1);
-  assert.ok(anticipation && anticipation.x < 0 && anticipation.angle < 0);
+  const anticipation = swingOf({ cue, now: cue.startedAt + (cue.resolveAt - cue.startedAt) * 0.7 });
+  assert.deepEqual(
+    anticipation,
+    { blow: 0, rest: 1, wind: 1 },
+    "the wind-up is full before it drops",
+  );
   assert.deepEqual(attacker, before, "presentation must not mutate combat state");
   world.now = cue.resolveAt - 1;
   resolvePendingAttacks(world);
@@ -596,32 +597,14 @@ test("attack pose follows the real wind-up, strike, recovery and repeated snapsh
   world.now = cue.resolveAt;
   resolvePendingAttacks(world);
   assert.ok(victim.hp < hp, "real strike resolves at its original deadline");
-  const strike = attackPose(cue, world.now);
-  assert.ok(strike && strike.x > 0 && strike.angle > 0);
-  assert.deepEqual(attackPose(cue, world.now), strike, "repeated snapshots keep the same pose");
-  const left = attackPose({ ...cue, facing: -1 }, world.now);
-  assert.ok(left && left.x === -strike.x && left.angle === -strike.angle);
-  assert.equal(
-    attackPose(cue, cue.resolveAt + 170),
-    null,
-    "recovery ends at the authored boundary",
+  const strike = swingOf({ cue, now: world.now });
+  assert.ok(strike.blow >= 0.7 && strike.rest === 1, "the blow lands on the damage deadline");
+  assert.deepEqual(swingOf({ cue, now: world.now }), strike, "repeated snapshots keep the pose");
+  assert.deepEqual(
+    swingOf({ cue, now: cue.resolveAt + 230 }),
+    { blow: 0, rest: 0, wind: 0 },
+    "the body is back at rest after the follow-through",
   );
-
-  for (const [key, count, contact] of [
-    ["u-warrior-blue-attack", 6, 3],
-    ["u-pawn-red-attack", 6, 3],
-    ["u-archer-blue-attack", 7, 6],
-    ["u-torch-red-attack", 6, 3],
-    ["u-tnt-red-attack", 6, 2],
-    ["u-barrel-blue-attack", 3, 2],
-  ] satisfies [string, number, number][]) {
-    const beforeContact = attackClipFrame(cue, cue.resolveAt - 1, key, count);
-    assert.ok(beforeContact !== null && beforeContact < contact);
-    assert.equal(attackClipFrame(cue, cue.resolveAt, key, count), contact, key);
-    assert.equal(attackClipFrame(cue, cue.resolveAt + 169, key, count), count - 1);
-    assert.equal(attackClipFrame(cue, cue.resolveAt + 170, key, count), null);
-    assert.equal(attackClipFrame(cue, cue.startedAt - 1, key, count), null);
-  }
 });
 
 test("spell pose starts at the accepted cast, holds a brace only during a live channel", () => {
@@ -746,19 +729,6 @@ test("orthographic picking inverts a projected raised target across sizes and zo
       assert.ok(Math.abs(point.x - 1231) < 1e-6);
       assert.ok(Math.abs(point.y - 1369) < 1e-6);
     }
-  }
-});
-
-test("sprite facing mirrors a single cell without changing animation rows", () => {
-  const map = new Texture();
-  const frame = { cutX: 192, cutY: 384, cutWidth: 192, cutHeight: 192 };
-
-  for (const facing of [1, -1]) {
-    setCell(map, frame, 1152, 768, facing);
-    assert.equal(map.repeat.x, facing / 6);
-    assert.equal(map.offset.x, facing === 1 ? 1 / 6 : 2 / 6);
-    assert.equal(map.repeat.y, 0.25);
-    assert.equal(map.offset.y, 0.25);
   }
 });
 
