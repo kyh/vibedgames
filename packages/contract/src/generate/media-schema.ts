@@ -9,7 +9,7 @@ import { runInput } from "./generate-schema.ts";
 export const MEDIA_MODELS = {
   animate3d: ["meshy/rigging/multi-animation"],
   image: ["openai/gpt-image-2.6/flare/text-to-image", "openai/gpt-image-2.6/flare/edit"],
-  model3d: ["meshy/v7.1/text-to-3d", "meshy/v7.1/image-to-3d"],
+  model3d: ["meshy/v7.1/text-to-3d", "meshy/v7.1/image-to-3d", "meshy/v7.1/multi-image-to-3d"],
   music: ["elevenlabs/music/v2.5"],
   removeBackground: ["bria/guided-remove-background"],
   sound: ["elevenlabs/sound-effects/v3"],
@@ -87,14 +87,24 @@ export const imageInput = z.object({
   wait_seconds: waitSeconds,
 });
 
+const viewUrl = (side: string) =>
+  imageUrl
+    .optional()
+    .describe(`The same subject seen from ${side}, at the same height and pose as \`image_url\``);
+
 export const model3dInput = z.object({
-  image_url: imageUrl.optional(),
+  back_url: viewUrl("behind"),
+  image_url: imageUrl
+    .optional()
+    .describe("The subject's image. With a back or side view beside it, this is the front view"),
+  left_url: viewUrl("its own left side"),
   options,
   pose_mode: z
     .enum(["a-pose", "t-pose"])
     .optional()
     .describe("Model a character in this pose, which rigs cleanly in animate-3d"),
   prompt: prompt.max(600).optional().describe("What to model; needed without image_url"),
+  right_url: viewUrl("its own right side"),
   target_polycount: z
     .number()
     .int()

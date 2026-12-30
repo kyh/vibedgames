@@ -726,7 +726,7 @@ const mediaCommand = <S extends z.ZodObject>(
 const mediaCommands = {
   "3d": mediaCommand(
     "3d",
-    "Generate a textured 3D model (GLB) from a prompt or an image.",
+    "Generate a textured 3D model (GLB) from a prompt, an image, or several views of one subject.",
     model3dInput,
     async (client, body) => await client.generate.model3d(body),
   ),
