@@ -64,7 +64,7 @@ export const mediaRouter = (runModel: RunModel) => ({
   }),
 
   model3d: authed.model3d.handler(async ({ context, input }) => {
-    const [fromText, fromImage, fromViews] = MEDIA_MODELS.model3d;
+    const [fromText, fromImage, fromViews, fromOrderedViews] = MEDIA_MODELS.model3d;
     const front = input.image_url;
 
     const others = [input.left_url, input.back_url, input.right_url].filter(
@@ -82,6 +82,25 @@ export const mediaRouter = (runModel: RunModel) => ({
     }
 
     const views = front === undefined ? [] : [front, ...others];
+
+    // WARNING: this model reads views by position (front, left, back, right): none may be missing between two.
+    const ordered =
+      input.left_url !== undefined &&
+      (input.right_url === undefined || input.back_url !== undefined) &&
+      input.topology !== "quad";
+
+    if (front !== undefined && ordered) {
+      return await runModel(
+        context,
+        fromOrderedViews,
+        bodyOf(input.options, {
+          face_limit: Math.max(1000, input.target_polycount ?? 30_000),
+          image_urls: views,
+        }),
+        input.wait_seconds,
+      );
+    }
+
     const several = views.length > 1;
     const fromPicture = several ? fromViews : fromImage;
 

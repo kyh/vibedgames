@@ -87,10 +87,18 @@ const animate = (
   return animation;
 };
 
+const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
 const JOINTS = ["Hips", "Spine", "Head"] as const;
 
 const model = async (
-  options: { cells?: number; joints?: readonly string[]; clip?: string; up?: "y" | "z" } = {},
+  options: {
+    cells?: number;
+    joints?: readonly string[];
+    clip?: string;
+    skinned?: boolean;
+    up?: "y" | "z";
+  } = {},
 ) => {
   const doc = new Document();
   const { buffer, nodes } = rig(doc, options.joints ?? JOINTS);
@@ -105,6 +113,32 @@ const model = async (
     .setIndices(doc.createAccessor().setType("SCALAR").setArray(indices).setBuffer(buffer));
 
   const meshNode = doc.createNode("body").setMesh(doc.createMesh("body").addPrimitive(prim));
+
+  if (options.skinned === true) {
+    nodes[0]?.setScale([3, 3, 3]);
+    const vertices = positions.length / 3;
+    const wholly = Float32Array.from({ length: vertices * 4 }, (_, i) => (i % 4 === 0 ? 1 : 0));
+    const all = { joints: new Uint8Array(vertices * 4), weights: wholly };
+    prim
+      .setAttribute(
+        "JOINTS_0",
+        doc.createAccessor().setType("VEC4").setArray(all.joints).setBuffer(buffer),
+      )
+      .setAttribute(
+        "WEIGHTS_0",
+        doc.createAccessor().setType("VEC4").setArray(all.weights).setBuffer(buffer),
+      );
+    const rest = Float32Array.from(nodes.flatMap(() => IDENTITY));
+    const bind = doc.createAccessor().setType("MAT4").setArray(rest).setBuffer(buffer);
+    const skin = doc.createSkin("rig").setInverseBindMatrices(bind);
+
+    for (const node of nodes) {
+      skin.addJoint(node);
+    }
+
+    meshNode.setSkin(skin);
+  }
+
   doc
     .createScene("scene")
     .addChild(meshNode)
@@ -160,6 +194,29 @@ describe("optimizeGlb", () => {
     assert.deepEqual(
       stats.bounds.min.map((v, i) => v + (stats.bounds.max[i] ?? 0)),
       [0, 0, 0],
+    );
+  });
+
+  test("measures a compressed skinned model as its skeleton draws it", async () => {
+    const source = await model({ skinned: true });
+    const { bounds } = await inspectGlb(source);
+    assert.equal(bounds.size[1], 6);
+
+    const once = await optimizeGlb(source, {
+      ...OPTIMIZE_DEFAULTS,
+      compress: "meshopt",
+      height: 1.8,
+    });
+
+    const twice = await optimizeGlb(once.bytes, { ...OPTIMIZE_DEFAULTS, height: 0.9 });
+
+    assert.ok(
+      Math.abs((once.stats.bounds.size[1] ?? 0) - 1.8) < 0.001,
+      `${once.stats.bounds.size[1]}`,
+    );
+    assert.ok(
+      Math.abs((twice.stats.bounds.size[1] ?? 0) - 0.9) < 0.001,
+      `${twice.stats.bounds.size[1]}`,
     );
   });
 

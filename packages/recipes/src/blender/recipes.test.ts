@@ -60,10 +60,14 @@ const lighten = async (triangles: number) =>
     out: at(`low-${triangles}`),
   });
 
-const repaint = async (picture: string) =>
+const repaint = async (picture: string, back = picture) =>
   await runRecipe("repaint", {
     params: {},
-    files: { model_url: at("box.glb"), front_url: at(`${picture}.png`) },
+    files: {
+      model_url: at("box.glb"),
+      front_url: at(`${picture}.png`),
+      back_url: at(`${back}.png`),
+    },
     out: at(`repaint-${picture}`),
   });
 
@@ -355,9 +359,9 @@ bpy.context.object.data.materials.append(glow)
   });
 
   test("a picture is painted onto the side of the model it shows, the right way round", async () => {
-    const { outputs, result } = await repaint("front");
+    const { outputs, result } = await repaint("front", "tall");
 
-    assert.partialDeepStrictEqual(result, { faces_degrees: 90 });
+    assert.partialDeepStrictEqual(result, { faces_degrees: 90, skipped: ["back"] });
     const [glb] = outputs;
     assert.ok(glb);
 

@@ -364,9 +364,9 @@ export const repaintInput = z.object({
     .number()
     .min(0)
     .max(1)
-    .default(0.7)
+    .default(0.85)
     .describe(
-      "Refuse the front picture when its outline shares less than this with the model's; 0.7 by default",
+      "How much of its outline a picture must share with the model's: a front below this is refused, another view is left out; 0.85 by default",
     ),
   model_url: mediaUrl("The GLB to repaint; it needs UVs and a base colour texture"),
   right_url: mediaUrl(
