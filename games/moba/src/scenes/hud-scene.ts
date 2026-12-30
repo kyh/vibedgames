@@ -29,6 +29,8 @@ import { ResultCard } from "../render/results-card.ts";
 import type { GameScene, MatchResult } from "./game-scene.ts";
 import type { HeroState, Unit, World } from "../sim/types.ts";
 
+const KEEP_FALL_MS = 2700;
+
 const touchDevice = () =>
   window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
 
@@ -130,6 +132,8 @@ interface Slot {
   keyLabel: Phaser.GameObjects.Text;
 }
 
+const HURT_EDGE_MS = 380;
+
 export class HudScene extends Scene {
   private gs!: GameScene;
   private slots: Slot[] = [];
@@ -141,7 +145,7 @@ export class HudScene extends Scene {
   private guide: AbilityGuide | null = null;
   banner!: AnnouncementBanner;
   result: ResultCard | null = null;
-  private resultDelay = 500;
+  private resultDelay = KEEP_FALL_MS;
   private objectiveText: Phaser.GameObjects.Text | null = null;
   private respawnTipText: Phaser.GameObjects.Text | null = null;
   private guidanceNextAt = 0;
@@ -208,6 +212,7 @@ export class HudScene extends Scene {
 
   private danger!: Phaser.GameObjects.Rectangle;
   private vignette?: Phaser.GameObjects.Image;
+  private hurtEdge!: Phaser.GameObjects.Image;
 
   private dashBox!: Phaser.GameObjects.Rectangle;
   private shopGold?: Phaser.GameObjects.Text;
@@ -238,7 +243,7 @@ export class HudScene extends Scene {
     this.shopRows = [];
     this.feedLines = [];
     this.result = null;
-    this.resultDelay = 500;
+    this.resultDelay = KEEP_FALL_MS;
     this.uiButtons = [];
     this.shopOpen = false;
     this.boardOpen = false;
@@ -264,6 +269,13 @@ export class HudScene extends Scene {
         .setScrollFactor(0)
         .setDepth(-10);
     }
+
+    this.hurtEdge = this.add
+      .image(0, 0, "hurt-edge")
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(-9)
+      .setAlpha(0);
 
     this.danger = this.add
       .rectangle(0, 0, this.scale.width, this.scale.height, 0xff_2a_2a, 0)
@@ -1639,6 +1651,8 @@ export class HudScene extends Scene {
 
     this.danger.setSize(W, H).setPosition(0, 0);
 
+    this.hurtEdge.setDisplaySize(W, H);
+
     if (this.vignette) {
       this.vignette.setDisplaySize(W, H).setPosition(0, 0);
     }
@@ -1736,6 +1750,7 @@ export class HudScene extends Scene {
     this.updateTeamScore(wRef);
 
     this.updateDangerPulse();
+    this.updateHurtEdge();
   }
 
   private updateTeamScore(wRef: World) {
@@ -1756,6 +1771,13 @@ export class HudScene extends Scene {
 
     this.teamScore.setText(this.compact ? `${rk}  –  ${dk}` : String(rk));
     this.enemyScore?.setText(String(dk));
+  }
+
+  private updateHurtEdge() {
+    const age = this.time.now - this.gs.hurt.at;
+    const left = Math.max(0, 1 - age / HURT_EDGE_MS);
+    const peak = reducedMotion() ? 0.4 : 0.85;
+    this.hurtEdge.setAlpha(this.gs.hurt.weight * peak * left * left);
   }
 
   private updateDangerPulse() {

@@ -7,11 +7,11 @@ import type { NetDiagnostics } from "@vibedgames/playtest";
 import type Phaser from "phaser";
 import { Input, Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
 
-import { KEYFRAME_MS, SIM_DT, TEAMS } from "../data/config.ts";
+import { enemyOf, KEYFRAME_MS, SIM_DT, TEAMS } from "../data/config.ts";
 import type { Team } from "../data/config.ts";
 import { HEROES, HERO_BY_ID, valAt } from "../data/heroes.ts";
 import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
-import { TOWERS, WORLD } from "../data/map.ts";
+import { BASES, TOWERS, WORLD } from "../data/map.ts";
 import { castAbility } from "../sim/abilities.ts";
 import { DEPTH } from "../three/projection.ts";
 import { dealDamage, isEnemy } from "../sim/combat.ts";
@@ -22,12 +22,15 @@ import { buyUpgrade } from "../sim/siege.ts";
 import { BOSS_NAME, SIEGE, TEAM_SIZE, UPGRADES } from "../data/siege.ts";
 import type { UpgradeId } from "../data/siege.ts";
 import type { FxEvent, Order, Unit, World } from "../sim/types.ts";
+import type { Action } from "../render/action-availability.ts";
+import { createEarlyPress, EARLY_PRESS_MS } from "../render/early-press.ts";
 import { resetSound, resumeAudio, sfx, updateSoundscape } from "../render/audio.ts";
 import { readSoundscape } from "../render/score.ts";
 import { structureAnnouncement } from "../render/objective-guidance.ts";
 import {
   presentationSettings,
   watchPresentationSettings,
+  reducedMotion,
 } from "../render/presentation-settings.ts";
 import { WorldView } from "../render/view.ts";
 import type { AimGuide } from "../render/view.ts";
@@ -187,6 +190,10 @@ export class GameScene extends Scene {
   private ended = false;
   private result: MatchResult | null = null;
   private hitStopUntil = 0;
+  hurt = { at: -Infinity, weight: 0 };
+  private readonly presses = createEarlyPress();
+  private repeatedPress = false;
+  private tap: { lastAttackAt: number; until: number } | null = null;
   private inputPaused = false;
   private needsPauseHold = false;
   private moveKeys: Record<"up" | "down" | "left" | "right", Phaser.Input.Keyboard.Key[]> | null =
@@ -275,6 +282,9 @@ export class GameScene extends Scene {
     this.followGo = false;
     this.ended = false;
     this.hitStopUntil = 0;
+    this.hurt = { at: -Infinity, weight: 0 };
+    this.presses.clear();
+    this.tap = null;
     this.inputPaused = false;
     this.needsPauseHold = false;
     this.lastDir = { dx: 0, dy: 0 };
@@ -1122,6 +1132,10 @@ export class GameScene extends Scene {
 
       if (p.leftButtonDown()) {
         this.mouseFire = true;
+        this.tap = {
+          lastAttackAt: this.player?.lastAttackAt ?? 0,
+          until: this.time.now + EARLY_PRESS_MS,
+        };
       } else if (p.rightButtonDown()) {
         this.dashToward(this.cursorDir());
       }
@@ -1147,14 +1161,18 @@ export class GameScene extends Scene {
     }
 
     for (const [code, key] of ABILITY_BIND) {
-      kb.on(`keydown-${code}`, () => {
+      kb.on(`keydown-${code}`, (e: KeyboardEvent) => {
+        this.repeatedPress = e.repeat;
         this.castSlot(key);
+        this.repeatedPress = false;
       });
     }
 
     kb.on("keydown-SPACE", (e: KeyboardEvent) => {
       e.preventDefault?.();
+      this.repeatedPress = e.repeat;
       this.dash();
+      this.repeatedPress = false;
     });
 
     for (const code of ["B", "H"]) {
@@ -1502,7 +1520,13 @@ export class GameScene extends Scene {
     const padAim = this.padAim();
     let pull = this.touchTrigger() ?? this.padTrigger(padAim);
 
-    if (!pull && this.mouseFire) {
+    const tapped = this.tap !== null && this.time.now < this.tap.until;
+
+    if (tapped && me.lastAttackAt !== this.tap?.lastAttackAt) {
+      this.tap = null;
+    }
+
+    if (!pull && (this.mouseFire || (tapped && this.tap !== null))) {
       pull = { auto: false, dir: this.cursorDir() };
     }
 
@@ -1546,6 +1570,14 @@ export class GameScene extends Scene {
       return;
     }
 
+    if (
+      this.early(me, { kind: "dash" }, () => {
+        this.dashToward(dir);
+      })
+    ) {
+      return;
+    }
+
     this.cmd({ dx: dir.x, dy: dir.y, kind: "dash" });
   }
 
@@ -1579,11 +1611,7 @@ export class GameScene extends Scene {
           at: now,
         });
       } else if (fx.t === "hit") {
-        const target = this.world.units.get(fx.targetId);
-
-        if (me?.hero && fx.attackerHero === me.hero.defId && target && isEnemy(me, target)) {
-          this.damageDealt += fx.amount;
-        }
+        this.noteHit(fx, now);
       } else if (
         fx.t === "death" &&
         fx.kind === "hero" &&
@@ -1597,6 +1625,27 @@ export class GameScene extends Scene {
 
     if (this.feed.length > 40) {
       this.feed.splice(0, this.feed.length - 40);
+    }
+  }
+
+  private noteHit(fx: Extract<FxEvent, { t: "hit" }>, now: number) {
+    const me = this.player;
+    const target = this.world.units.get(fx.targetId);
+
+    if (!me || !target) {
+      return;
+    }
+
+    if (me.hero && fx.attackerHero === me.hero.defId && isEnemy(me, target)) {
+      this.damageDealt += fx.amount;
+    }
+
+    const weight = target === me ? Math.min(1, (fx.amount / me.maxHp) * 7) : 0;
+
+    const left = this.hurt.weight * Math.max(0, 1 - (now - this.hurt.at) / 380) ** 2;
+
+    if (weight > Math.max(0.1, left)) {
+      this.hurt = { at: now, weight: Math.max(weight, 0.25) };
     }
   }
 
@@ -1646,6 +1695,16 @@ export class GameScene extends Scene {
     this.cmd({ kind: "order", order: { to: { x, y }, type: "attackMove" } });
   }
 
+  private early(me: Unit, action: Action, again: () => void) {
+    const answer = this.presses.press(me, this.world.now, action, again);
+
+    if (answer === "refused" && !this.repeatedPress) {
+      sfx.refuse();
+    }
+
+    return answer === "held" || (this.amHost && answer !== "go");
+  }
+
   /** Cast an ability, aimed at the mouse cursor (any direction, incl. diagonals).
    *  Keyboard players who steer with the arrow keys free-aim along their facing.
    *  `fromHud` marks casts tapped on a HUD slot — there the pointer sits on the
@@ -1654,6 +1713,14 @@ export class GameScene extends Scene {
     const me = this.player;
 
     if (!me || !me.alive || !me.hero || this.uiBlocking) {
+      return;
+    }
+
+    if (
+      this.early(me, { key, kind: "ability" }, () => {
+        this.castSlot(key, fromHud);
+      })
+    ) {
       return;
     }
 
@@ -1684,6 +1751,14 @@ export class GameScene extends Scene {
     const me = this.player;
 
     if (!me || !me.alive || !me.hero || this.uiBlocking) {
+      return;
+    }
+
+    if (
+      this.early(me, { key, kind: "ability" }, () => {
+        this.castSlotAimed(key, dir, mag);
+      })
+    ) {
       return;
     }
 
@@ -2062,6 +2137,7 @@ export class GameScene extends Scene {
       this.pollTouchAbilities();
     }
 
+    this.presses.run(this.world.now, this.player?.alive === true && !this.inputPaused);
     this.pollMovement();
     this.pollAim();
 
@@ -2374,7 +2450,9 @@ export class GameScene extends Scene {
       this.world.units.get(`${me?.team === "dire" ? "d" : "r"}-ancient`) ??
       this.world.units.get("r-ancient");
 
-    const target = me && me.alive ? (this.poseOf(me.id) ?? me) : fallback;
+    const { winner } = this.world;
+    const fallen = winner && !reducedMotion() ? BASES[enemyOf(winner)].ancient : null;
+    const target = fallen ?? (me && me.alive ? (this.poseOf(me.id) ?? me) : fallback);
 
     if (!target) {
       return;
@@ -2389,7 +2467,7 @@ export class GameScene extends Scene {
     const sy = cy - cam.height / 2;
 
     if (this.followGo) {
-      const k = 1 - 0.0001 ** dt;
+      const k = 1 - (fallen ? 0.004 : 0.0001) ** dt;
       cam.setScroll(PhaserMath.Linear(cam.scrollX, sx, k), PhaserMath.Linear(cam.scrollY, sy, k));
     } else {
       cam.setScroll(sx, sy);
