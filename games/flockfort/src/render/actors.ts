@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 import { isPup } from "../sim/world.ts";
+import { BITE_WINDUP } from "../shared/constants.ts";
 import type { Unit } from "../sim/world.ts";
 import type { Pose } from "../net/wire.ts";
 import { FURS, grin, maw, sheepFigure, shornFigure, wolfFigure } from "./critters.ts";
@@ -648,9 +649,10 @@ export class Actor {
     this.smudge.scale.set(wide, wide, 1);
   }
 
-  private busy(pose: Pose, since: number, now: number) {
+  private busy(pose: Pose, since: number, { now, pace }: Scene) {
     const throwing = now >= this.flingAt && now - this.flingAt < 0.65;
-    const biting = !throwing && since >= 0 && since < 0.5 && this.lungeTo !== null;
+    const hold = pace > 1.6 ? BITE_WINDUP + 0.08 : 0.45;
+    const biting = !throwing && since >= 0 && since < hold && this.lungeTo !== null;
 
     if (throwing) {
       const snap = now - this.flingAt < SNAP;
@@ -663,7 +665,7 @@ export class Actor {
 
   private turn(pose: Pose, s: Scene, since: number, call: number) {
     const { dt, now } = s;
-    const { biting, throwing, to } = this.busy(pose, since, now);
+    const { biting, throwing, to } = this.busy(pose, since, s);
     const want = Math.PI / 2 - to;
     const gap = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw));
     const step = this.born ? gap : gap * Math.min(1, dt * (biting || throwing ? 30 : 15));
