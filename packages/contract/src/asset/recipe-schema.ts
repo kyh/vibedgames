@@ -339,6 +339,19 @@ export const bakeInput = z.object({
   wait_seconds: waitSeconds,
 });
 
+export const lowPolyInput = z.object({
+  model_url: mediaUrl("The detailed GLB, rigged or not"),
+  size: z
+    .number()
+    .int()
+    .min(128)
+    .max(4096)
+    .default(1024)
+    .describe("Size of the new textures in px; 1024 by default"),
+  triangles: z.number().int().min(50).max(200_000).describe("Triangles to keep, at most"),
+  wait_seconds: waitSeconds,
+});
+
 export const repaintInput = z.object({
   back_url: mediaUrl("The same subject seen straight from behind").optional(),
   front_url: mediaUrl(
@@ -915,6 +928,15 @@ export const RECIPES = {
     capSeconds: 300,
     image: "blender",
     input: bakeInput,
+    tools: ["blender"],
+  },
+  "low-poly": {
+    description:
+      "Makes a light copy of a detailed model in Blender in one step: fewer triangles, new UVs, and the original's colour and surface detail baked into one set of textures. Keeps the rig and clips. `asset optimize --target_triangles` is free and enough down to about a fifth of the triangles; use this below that, where it tears.",
+    title: "Make a low-poly copy that keeps the look",
+    capSeconds: 300,
+    image: "blender",
+    input: lowPolyInput,
     tools: ["blender"],
   },
   repaint: {

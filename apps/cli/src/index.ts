@@ -26,7 +26,7 @@ if ((group === "generate" || group === "asset") && operation === "status") {
 } else if (
   group === "asset" &&
   operation !== undefined &&
-  ["add-animations", "bake", "fbx-to-glb", "render", "repaint"].includes(operation)
+  ["add-animations", "bake", "fbx-to-glb", "low-poly", "render", "repaint"].includes(operation)
 ) {
   process.argv[2] = "blender";
 

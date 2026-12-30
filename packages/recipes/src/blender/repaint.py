@@ -8,12 +8,17 @@ from prelude import (
     IN,
     OUT,
     P,
+    blend,
+    cover,
     export_glb,
     fail,
+    grab,
     import_model,
     meshes,
+    pixels,
     principled,
     reset,
+    slide,
     write_result,
 )
 
@@ -25,19 +30,6 @@ REACH = 8  # furthest a patch of picture slides to line up, in picture pixels at
 NEAR = 3  # picture pixels to look around for the same colour on the model
 AROUND = 16  # and to look for the neighbouring part it may belong to
 ALIKE = 0.22  # how far that colour may be off, as a distance in RGB
-
-
-def pixels(image):
-    w, h = image.size
-    out = np.empty(w * h * 4, np.float32)
-    image.pixels.foreach_get(out)
-    return out.reshape(h, w, 4)  # row 0 is the bottom
-
-
-def grab(owner, name, n, kind=np.float32):
-    out = np.empty(len(owner) * n, kind)
-    owner.foreach_get(name, out)
-    return out.reshape(-1, n)
 
 
 def base_image(material):
@@ -62,10 +54,6 @@ def blur(a, n):
         low = np.take(c, np.arange(0, size - 2 * n - 1), axis=axis)
         a = ((high - low) / (2 * n + 1)).astype(np.float32)
     return a
-
-
-def slide(a, j, i):
-    return np.roll(a, (j, i), (0, 1))
 
 
 def spread(a, n, pick):
@@ -144,35 +132,6 @@ def lay_out(objects):
                 sheet["normal"][yy, xx] = blend(no[tri[mine]], t, share)
                 sheet["used"][yy, xx] = True
     return list(sheets.values())
-
-
-def cover(corners, shape):
-    """The pixels each triangle covers, in batches: triangle, row, column, share of each corner."""
-    h, w = shape
-    low = np.maximum(np.floor(corners.min(1)).astype(int), 0)
-    high = np.minimum(np.ceil(corners.max(1)).astype(int), (w - 1, h - 1))
-    a, b, c = corners[:, 0], corners[:, 1], corners[:, 2]
-    area = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
-    seen = (np.abs(area) > 1e-9) & (high >= low).all(1)
-    reach = np.where(seen, (high - low).max(1) + 1, 0)
-    size = 0
-    while size < reach.max(initial=0):
-        smaller, size = size, max(4, size * 2)
-        group = np.nonzero((reach > smaller) & (reach <= size))[0]
-        rows, cols = (grid.ravel() for grid in np.mgrid[:size, :size])
-        for t in np.array_split(group, max(1, math.ceil(len(group) * size * size / 4e6))):
-            xx, yy = low[t, :1] + cols, low[t, 1:] + rows
-            dx, dy = xx - c[t, :1], yy - c[t, 1:]
-            u = ((b[t, 1:] - c[t, 1:]) * dx + (c[t, :1] - b[t, :1]) * dy) / area[t, None]
-            v = ((c[t, 1:] - a[t, 1:]) * dx + (a[t, :1] - c[t, :1]) * dy) / area[t, None]
-            inside = (u > -0.02) & (v > -0.02) & (u + v < 1.02) & (xx < w) & (yy < h)
-            u, v = u[inside], v[inside]
-            share = np.stack([u, v, 1 - u - v], 1).astype(np.float32)
-            yield t[np.nonzero(inside)[0]], yy[inside], xx[inside], share
-
-
-def blend(values, triangle, share):
-    return np.einsum("nk,nkd->nd", share, values[triangle])
 
 
 class View:

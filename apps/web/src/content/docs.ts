@@ -149,7 +149,7 @@ export const docsDoc: Doc = {
             ],
             [
               "Find, process and export models",
-              "`blender_search_assets`, `blender_add_animations`, `blender_bake`, `blender_repaint`, `blender_render`, `blender_export`",
+              "`blender_search_assets`, `blender_add_animations`, `blender_bake`, `blender_low_poly`, `blender_repaint`, `blender_render`, `blender_export`",
             ],
             ["Test a build", "`playtest_run`, `check`"],
             ["Publish and manage games", "`deploy`, `games_list`, `games_delete`, `fork`"],

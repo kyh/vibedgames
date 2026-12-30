@@ -50,6 +50,7 @@ const HANDLERS: Record<RecipeName, Handler> = {
   bake: async (ctx) => await runBlender(ctx, "bake"),
   "fbx-to-glb": async (ctx) => await runBlender(ctx, "fbx-to-glb"),
   "frames-to-video": framesToVideo,
+  "low-poly": async (ctx) => await runBlender(ctx, "low-poly"),
   "playtest-run": playtestRun,
   render: async (ctx) => await runBlender(ctx, "render"),
   "render-model": renderModel,

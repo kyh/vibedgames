@@ -189,6 +189,7 @@ export const blenderCommand = defineCommand({
       "fbx-to-glb",
     ),
     bake: recipeCommand("bake"),
+    "low-poly": recipeCommand("low-poly"),
     repaint: recipeCommand("repaint"),
     "add-animations": recipeCommand("add-animations"),
   },
