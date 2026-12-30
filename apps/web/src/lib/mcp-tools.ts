@@ -248,7 +248,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates game images from a prompt, or edits and combines reference images when \`image_urls\` is given (GPT Image 2.5: \`${MEDIA_MODELS.image.join("`, `")}\`). \`background: transparent\` makes sprites and props with no background to remove. Next: generate_remove_background cuts out an opaque image, generate_video with \`image_url\` animates it, generate_3d with \`image_url\` makes it a model. ${forGames} ${billed}`,
+        description: `Generates game images from a prompt, or edits and combines reference images when \`image_urls\` is given (GPT Image 2.6: \`${MEDIA_MODELS.image.join("`, `")}\`). \`background: transparent\` makes sprites and props with no background to remove. Next: generate_remove_background cuts out an opaque image, generate_video with \`image_url\` animates it, generate_3d with \`image_url\` makes it a model. ${forGames} ${billed}`,
         name: "generate_image",
         title: "Generate a game image",
       }),

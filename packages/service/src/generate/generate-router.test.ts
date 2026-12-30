@@ -798,7 +798,7 @@ describe("generate assets", () => {
       (request) => targetOf(request.url).hostname === "queue.upstream",
     );
 
-    assert.equal(submitted && targetOf(submitted.url).pathname, "/openai/gpt-image-2.5/flare/edit");
+    assert.equal(submitted && targetOf(submitted.url).pathname, "/openai/gpt-image-2.6/flare/edit");
     assert.deepStrictEqual(JSON.parse(submitted?.body ?? "null"), {
       image_urls: ["https://media.example/a.png"],
       prompt: "make it night",

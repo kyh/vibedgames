@@ -1,6 +1,6 @@
 # Image-to-Image Endpoints
 
-Curated picks across 12 use cases (9 editing, 1 derived maps, 2 quality). The dominant pattern: **instruction-based edit endpoints** (`openai/gpt-image-2.5/flare/edit`, `google/nano-banana-2.1/edit`, `blackforestlabs/flux-3/edit-image`, `fal-ai/nano-banana-pro/edit`) handle most needs. Specialist endpoints come in for outpainting, background removal and high-quality upscaling.
+Curated picks across 12 use cases (9 editing, 1 derived maps, 2 quality). The dominant pattern: **instruction-based edit endpoints** (`openai/gpt-image-2.6/flare/edit`, `google/nano-banana-2.1/edit`, `blackforestlabs/flux-3/edit-image`, `fal-ai/nano-banana-pro/edit`) handle most needs. Specialist endpoints come in for outpainting, background removal and high-quality upscaling.
 
 Verify with `vg generate models --endpoint_id <id> --json` before running.
 
@@ -8,10 +8,9 @@ Verify with `vg generate models --endpoint_id <id> --json` before running.
 
 Instruction-based edits that preserve character / face / item identity.
 
-- `openai/gpt-image-2.5/flare/edit`: OpenAI · GPT Image 2.5 Flare Edit (the default; up to 16 references)
-- `openai/gpt-image-2.5/sunburst/edit`: OpenAI · GPT Image 2.5 Sunburst Edit (tightest scoped edits)
-- `openai/gpt-image-2.6/flare/edit`: OpenAI · GPT Image 2.6 Flare Edit (not the default; adds `markup_image_url`, `reasoning_effort`, GIF output)
-- `openai/gpt-image-2.6/sunburst/edit`: OpenAI · GPT Image 2.6 Sunburst Edit (not the default)
+- `openai/gpt-image-2.6/flare/edit`: OpenAI · GPT Image 2.6 Flare Edit (the default; up to 16 references, `markup_image_url`, `reasoning_effort`, GIF output)
+- `openai/gpt-image-2.6/sunburst/edit`: OpenAI · GPT Image 2.6 Sunburst Edit (tightest scoped edits)
+- `openai/gpt-image-2.5/flare/edit`: OpenAI · GPT Image 2.5 Flare Edit (the previous default)
 - `google/nano-banana-3/edit`: Google · Nano Banana 3 Edit (`mask_url` limits the edit to the white area; `background: transparent`)
 - `google/nano-banana-2.1/edit`: Google · Nano Banana 2.1 Edit
 - `blackforestlabs/flux-3/edit-image`: Black Forest Labs · FLUX.3 Edit
@@ -25,7 +24,7 @@ Instruction-based edits that preserve character / face / item identity.
 
 Combine multiple references, character + scene, character + costume piece.
 
-- `openai/gpt-image-2.5/flare/edit`: OpenAI (up to 16 input images)
+- `openai/gpt-image-2.6/flare/edit`: OpenAI (up to 16 input images)
 - `google/nano-banana-3/edit`: Google
 - `bytedance/seedream/v5.5/edit`: ByteDance (up to 10 input images)
 - `openai/gpt-image-2/edit`: OpenAI (up to 16 input images)
@@ -45,8 +44,7 @@ Low-cost edits, quick fixes, draft revisions.
 
 Instruction-based edits usually do this without a mask; use a mask when the edit must stay inside an exact region.
 
-- `openai/gpt-image-2.5/flare/edit`: OpenAI · GPT Image 2.5 Flare Edit (the default; instruction-scoped edits)
-- `openai/gpt-image-2.6/flare/edit`: OpenAI · GPT Image 2.6 Flare Edit (`markup_image_url`: a transparent PNG of circles and arrows drawn over the first image marks where to edit; not with `mask_url`)
+- `openai/gpt-image-2.6/flare/edit`: OpenAI · GPT Image 2.6 Flare Edit (the default; instruction-scoped edits; `markup_image_url`: a transparent PNG of circles and arrows drawn over the first image marks where to edit; not with `mask_url`)
 - `google/nano-banana-3/edit`: Google · Nano Banana 3 Edit (`mask_url` limits the edit to the white area)
 - `openai/gpt-image-2/edit`: OpenAI · GPT Image 2 Edit (mask-based and instruction-based)
 
