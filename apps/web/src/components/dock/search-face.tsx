@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
 import { SearchIcon, XIcon } from "lucide-react";
 import { motion } from "motion/react";
@@ -5,17 +6,13 @@ import { useEffect } from "react";
 
 import { Button } from "@repo/ui/components/button";
 
+import { useInsertion } from "#/components/dock/insertion.tsx";
 import type { GameCategory } from "#/components/game/data.ts";
-import { CATEGORY_LABELS, GAME_CATEGORIES } from "#/components/game/data.ts";
+import { CATEGORY_LABELS, filterGames, GAME_CATEGORIES } from "#/components/game/data.ts";
 
 interface SearchFaceProps {
-  inputRef: React.RefObject<HTMLInputElement | null>;
   query: string;
   category: GameCategory | undefined;
-  resultCount: number;
-  onQueryChange: (query: string) => void;
-  onCategoryChange: (category: GameCategory | undefined) => void;
-  onClearQuery: () => void;
 }
 
 /**
@@ -24,27 +21,40 @@ interface SearchFaceProps {
  * drop keystrokes typed faster than that lands. A query set from elsewhere is
  * copied in, except while someone is typing.
  */
-export const SearchFace = ({
-  inputRef,
-  query,
-  category,
-  resultCount,
-  onQueryChange,
-  onCategoryChange,
-  onClearQuery,
-}: SearchFaceProps) => {
-  useEffect(() => {
-    if (inputRef.current && inputRef.current !== document.activeElement) {
-      inputRef.current.value = query;
+export const SearchFace = ({ query, category }: SearchFaceProps) => {
+  const navigate = useNavigate();
+  const { searchRef } = useInsertion();
+  const resultCount = filterGames({ category, query }).length;
+
+  const filter = (change: { category?: GameCategory; q?: string }) => {
+    void navigate({
+      replace: true,
+      search: (prev) => ({ ...prev, ...change }),
+      to: "/discover",
+    });
+  };
+
+  const clearQuery = () => {
+    filter({ q: undefined });
+
+    if (searchRef.current) {
+      searchRef.current.value = "";
+      searchRef.current.focus();
     }
-  }, [inputRef, query]);
+  };
+
+  useEffect(() => {
+    if (searchRef.current && searchRef.current !== document.activeElement) {
+      searchRef.current.value = query;
+    }
+  }, [searchRef, query]);
 
   return (
     <search className="block">
       <div className="flex h-12 items-center gap-3 rounded-t-2xl bg-white/10 pr-2 pl-4 ring-1 ring-transparent transition-shadow ring-inset focus-within:ring-white/30">
         <SearchIcon className="text-muted-foreground size-4 shrink-0" />
         <input
-          ref={inputRef}
+          ref={searchRef}
           type="search"
           aria-label="Search games"
           placeholder="Search games"
@@ -53,12 +63,13 @@ export const SearchFace = ({
           autoComplete="off"
           enterKeyHint="search"
           onChange={(event) => {
-            onQueryChange(event.target.value);
+            const { value } = event.target;
+            filter({ q: value === "" ? undefined : value });
           }}
           className="placeholder:text-muted-foreground h-full min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm [&::-webkit-search-cancel-button]:hidden"
         />
         {query !== "" && (
-          <Button variant="ghost" size="icon-sm" aria-label="Clear search" onClick={onClearQuery}>
+          <Button variant="ghost" size="icon-sm" aria-label="Clear search" onClick={clearQuery}>
             <XIcon />
           </Button>
         )}
@@ -74,7 +85,7 @@ export const SearchFace = ({
             key={option ?? "all"}
             aria-pressed={category === option}
             onClick={() => {
-              onCategoryChange(option);
+              filter({ category: option });
             }}
             className={cn(
               "text-muted-foreground hover:text-foreground relative h-8 shrink-0 rounded-full px-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30 focus-visible:ring-inset sm:px-3",

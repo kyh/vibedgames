@@ -1,6 +1,7 @@
 import { parseJson } from "@vibedgames/multiplayer";
 import { readPreference } from "./data/preferences.ts";
 import {
+  isEmbedded,
   isOfflineRequested,
   notifyGameStarted,
   probeWebGL,
@@ -208,6 +209,8 @@ const showFailure = (cause: unknown) => {
 };
 
 const main = async () => {
+  document.body.classList.toggle("embedded", isEmbedded());
+
   const webgl = probeWebGL();
 
   if (!webgl.ok) {

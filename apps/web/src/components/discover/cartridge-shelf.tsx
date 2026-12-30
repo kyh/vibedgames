@@ -11,7 +11,7 @@ import { useInsertion } from "#/components/dock/insertion.tsx";
 import type { FeaturedGame } from "#/components/game/data.ts";
 import { gameUrl } from "#/components/game/data.ts";
 
-const EAGER_CARTRIDGES = 8;
+const EAGER_CARTRIDGES = 9;
 
 const warmUp = ({ preview, previewPortrait, slug }: FeaturedGame) => {
   const portrait = window.matchMedia("(orientation: portrait)").matches;
@@ -21,6 +21,10 @@ const warmUp = ({ preview, previewPortrait, slug }: FeaturedGame) => {
 };
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const TURNED = "[transform:translateX(--spacing(12))_rotateX(-13deg)_rotateY(22deg)]";
+
+const FACING = "[transform:translateX(--spacing(3))_rotateX(-6deg)_rotateY(6deg)]";
 
 const CARTRIDGE_HIDDEN = { opacity: 0, scale: 0.94 };
 
@@ -92,20 +96,23 @@ interface ShelfCartridgeProps {
 }
 
 const ShelfCartridge = ({ game, eager, resting }: ShelfCartridgeProps) => {
+  const placeRef = useRef<HTMLSpanElement>(null);
   const bodyRef = useRef<HTMLSpanElement>(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const { insert, insertion } = useInsertion();
   const { trigger } = useWebHaptics();
+  const held = hovered || focused || resting;
 
   return (
     <Link
+      aria-label={game.name}
       to="/"
       search={{ game: game.slug }}
       onClick={(event) => {
         const opensElsewhere = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
-        if (opensElsewhere || bodyRef.current === null) {
+        if (opensElsewhere || placeRef.current === null || bodyRef.current === null) {
           return;
         }
 
@@ -115,8 +122,9 @@ const ShelfCartridge = ({ game, eager, resting }: ShelfCartridgeProps) => {
           event.preventDefault();
           insert({
             clip: takeClip(bodyRef.current),
-            from: bodyRef.current.getBoundingClientRect(),
+            from: placeRef.current.getBoundingClientRect(),
             slug: game.slug,
+            turned: getComputedStyle(bodyRef.current).transform,
           });
         }
       }}
@@ -141,14 +149,21 @@ const ShelfCartridge = ({ game, eager, resting }: ShelfCartridgeProps) => {
       )}
     >
       <span
-        ref={bodyRef}
-        className="ease-smooth-out block transition-transform duration-300 group-active/cartridge:scale-98 motion-safe:group-hover/cartridge:-translate-y-1.5 motion-safe:group-focus-visible/cartridge:-translate-y-1.5"
+        ref={placeRef}
+        className="ease-smooth-out pointer-events-none block transition-transform duration-300 group-active/cartridge:scale-98 motion-safe:group-hover/cartridge:-translate-y-1.5"
       >
-        <Cartridge game={game} eager={eager}>
+        <Cartridge
+          game={game}
+          eager={eager}
+          lit={resting}
+          bodyRef={bodyRef}
+          bodyClassName={cn(
+            "ease-smooth-out transition-transform duration-500",
+            held ? FACING : TURNED,
+          )}
+        >
           <AnimatePresence>
-            {(hovered || focused || resting) && game.clip !== undefined && (
-              <LabelClip key={game.clip} src={game.clip} />
-            )}
+            {held && game.clip !== undefined && <LabelClip key={game.clip} src={game.clip} />}
           </AnimatePresence>
         </Cartridge>
       </span>
@@ -157,12 +172,13 @@ const ShelfCartridge = ({ game, eager, resting }: ShelfCartridgeProps) => {
 };
 
 /**
- * One cartridge per game, as many to a row as fit. When the list changes,
+ * One cartridge per game, three to a row at most. When the list changes,
  * cartridges that stay slide to their new place while the rest fade where they
  * are, so keep it mounted when nothing matches. While one flies to the dock the
  * others clear out of its way.
  *
- * A label plays its clip under the pointer or keyboard focus. Touch has neither,
+ * They stand turned a little to one side. One turns to face the player, its
+ * clip playing on the label, under the pointer or keyboard focus. Touch has neither,
  * so there it is the one the page has come to rest on.
  */
 export const CartridgeShelf = ({ games }: { games: readonly FeaturedGame[] }) => {
@@ -175,7 +191,7 @@ export const CartridgeShelf = ({ games }: { games: readonly FeaturedGame[] }) =>
       ref={listRef}
       inert={inserting}
       className={cn(
-        "relative grid grid-cols-[repeat(auto-fill,minmax(min(100%,18.5rem),1fr))] gap-5 transition-opacity duration-500 ease-out md:gap-6 starting:opacity-0",
+        "relative grid mx-auto max-w-7xl gap-5 transition-opacity duration-500 ease-out sm:grid-cols-2 md:gap-x-6 md:gap-y-9 lg:grid-cols-3 starting:opacity-0",
         inserting && "opacity-0",
       )}
     >

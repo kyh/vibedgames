@@ -24,28 +24,13 @@ const reloadGame = () => {
   }
 };
 
-interface UrlFaceProps {
-  slug: string;
-  on: boolean;
-  slotted: boolean;
-}
-
 /** The dock over a game: its address, once the cartridge is in. */
-export const UrlFace = ({ slug, on, slotted }: UrlFaceProps) => {
+export const UrlFace = ({ slug }: { slug: string }) => {
   const [reloads, setReloads] = useState(0);
   const url = gameUrl(slug);
 
   return (
     <InputGroup variant="bare" className="h-11 gap-0.5 md:h-9">
-      {slotted && (
-        <span
-          aria-hidden
-          className={cn(
-            "absolute top-0 left-1/2 h-1.25 w-39.5 -translate-x-1/2 rounded-b-xs bg-black/80 shadow-row transition-[clip-path] duration-200 ease-out",
-            on ? "[clip-path:inset(0_0_0_13px)]" : "[clip-path:inset(0)]",
-          )}
-        />
-      )}
       <InputGroupAddon flush>
         <InputGroupButton
           size="icon-xs"
@@ -65,20 +50,18 @@ export const UrlFace = ({ slug, on, slotted }: UrlFaceProps) => {
         </InputGroupButton>
       </InputGroupAddon>
       <div className="min-w-0 flex-1">
-        {on && (
-          <FadeInBlur key={slug} className="flex">
-            <InputGroupInput
-              type="text"
-              aria-label="Game URL"
-              variant="title"
-              onClick={(event) => {
-                event.currentTarget.select();
-              }}
-              value={url}
-              readOnly
-            />
-          </FadeInBlur>
-        )}
+        <FadeInBlur key={slug} className="flex">
+          <InputGroupInput
+            type="text"
+            aria-label="Game URL"
+            variant="title"
+            onClick={(event) => {
+              event.currentTarget.select();
+            }}
+            value={url}
+            readOnly
+          />
+        </FadeInBlur>
       </div>
       <InputGroupAddon align="inline-end" flush>
         <InputGroupButton
@@ -87,7 +70,6 @@ export const UrlFace = ({ slug, on, slotted }: UrlFaceProps) => {
             setReloads((count) => count + 1);
           }}
           size="icon-xs"
-          disabled={!on}
           aria-label="Refresh game"
           variant="quiet"
           className="size-9 md:size-7"

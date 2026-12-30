@@ -54,7 +54,7 @@ const DiscoverPage = () => {
         doc={discoverDoc}
         note="Playing on this page needs JavaScript. Every game is also a standalone page you can open directly."
       />
-      <main className="px-4 pt-rail-text pb-36 md:pr-6 md:pl-rail-text">
+      <main className="px-4 pt-rail-text pb-36 md:px-rail-text">
         <CartridgeShelf games={games} />
         {games.length === 0 && <NoMatches onClear={showAll} />}
       </main>

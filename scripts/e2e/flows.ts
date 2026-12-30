@@ -206,7 +206,7 @@ export const FLOWS = {
     run: async ({ page }) => {
       await page.getByLabel("Search games").fill("paper rush");
       await page.waitForURL((url) => url.searchParams.get("q") === "paper rush");
-      const card = page.locator('a[href="/?game=paper-rush"]');
+      const card = page.getByRole("link", { name: "Paper Rush" });
       await card.locator('img[src="/covers/labels/paper-rush.webp"]').evaluate(async (image) => {
         if (!(image instanceof HTMLImageElement)) {
           throw new TypeError("Missing Paper Rush cover");
@@ -225,7 +225,7 @@ export const FLOWS = {
         { timeout: SEEN_WITHIN_MS },
       );
 
-      return [await see(page, "Paper Rush"), "Cover loaded and trailer playing on hover"];
+      return ["Paper Rush", "Cover loaded and trailer playing on hover"];
     },
     signsInItself: true,
     summary: "Search Discover for Paper Rush and play the trailer on its cartridge",

@@ -1,6 +1,7 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { cn } from "cn";
 import { AnimatePresence, motion, MotionConfig, useAnimate } from "motion/react";
+import type { Transition } from "motion/react";
 import { useWebHaptics } from "web-haptics/react";
 
 import { BLUR_FADE } from "@repo/ui/lib/motion";
@@ -9,8 +10,7 @@ import { CartridgeBay } from "#/components/dock/cartridge-bay.tsx";
 import { useInsertion } from "#/components/dock/insertion.tsx";
 import { SearchFace } from "#/components/dock/search-face.tsx";
 import { gameFrame, UrlFace } from "#/components/dock/url-face.tsx";
-import { featuredGames, filterGames } from "#/components/game/data.ts";
-import type { GameCategory } from "#/components/game/data.ts";
+import { featuredGames } from "#/components/game/data.ts";
 import { gameChromeMotion, useGameChromeHidden } from "#/components/game/game-chrome.tsx";
 
 const AT_BOTTOM = "absolute bottom-[calc(1rem+env(safe-area-inset-bottom))]";
@@ -19,18 +19,47 @@ const ENTER_GAME = { duration: 0.4, ease: [0.32, 0.72, 0, 1] } as const;
 
 const LEAVE_GAME = { ...ENTER_GAME, delay: 0.1 };
 
-const OVER_GAME = "inset-x-4 md:right-auto md:left-rail md:w-100";
+const PLACE = {
+  search: "inset-x-4 mx-auto max-w-lg",
+  slot: "inset-x-0 mx-auto w-56",
+  url: "inset-x-4 md:mx-auto md:w-100",
+};
+
+const restingFace = (slug: string | undefined) => (slug === undefined ? "search" : "url");
+
+const MOUTH = {
+  search: "[clip-path:inset(0_50%)]",
+  slot: "[clip-path:inset(0)]",
+  url: "[clip-path:inset(0_13px)]",
+};
+
+interface RecessProps {
+  mouth: keyof typeof MOUTH;
+  transition: Transition;
+}
+
+const Recess = ({ mouth, transition }: RecessProps) => (
+  <motion.div
+    layout
+    transition={transition}
+    className={cn(
+      "absolute inset-x-0 top-0 mx-auto h-1.25 w-39.5 rounded-b-xs border-b border-white/25 bg-black/80 transition-[clip-path] duration-200 ease-out",
+      MOUTH[mouth],
+    )}
+  />
+);
 
 /**
  * The one floating control at the bottom of the site: the gallery's search on
  * /discover, and the game's address bar on the play page. It outlives the route
- * change between them, so it morphs from one to the other, and a cartridge
- * picked off the shelf goes into its slot before the game opens.
+ * change between them, so it morphs in place from one to the other. When a
+ * cartridge is picked it closes to a slot on the way, and opens out into the
+ * address once the cartridge is in.
  */
 export const SiteDock = () => {
   const navigate = useNavigate();
   const hidden = useGameChromeHidden();
-  const { insertion, searchRef } = useInsertion();
+  const { insertion } = useInsertion();
   const { trigger } = useWebHaptics();
   const [surfaceRef, animateSurface] = useAnimate<HTMLDivElement>();
   const shelf = useSearch({ from: "/_site/discover", shouldThrow: false });
@@ -42,15 +71,9 @@ export const SiteDock = () => {
   }
 
   const game = featuredGames.find((item) => item.slug === slug);
-  const query = shelf?.q ?? "";
+  const face = insertion === null ? restingFace(slug) : "slot";
 
-  const filter = (change: { category?: GameCategory; q?: string }) => {
-    void navigate({
-      replace: true,
-      search: (prev) => ({ ...prev, ...change }),
-      to: "/discover",
-    });
-  };
+  const morph = { layout: slug === undefined ? LEAVE_GAME : ENTER_GAME };
 
   const open = () => {
     void trigger("success");
@@ -73,48 +96,22 @@ export const SiteDock = () => {
         <div ref={surfaceRef} className="absolute inset-0">
           <motion.div
             layout
-            transition={{ layout: slug === undefined ? LEAVE_GAME : ENTER_GAME }}
-            style={{ borderRadius: slug === undefined ? 18 : 22 }}
-            className={cn(
-              "nav-surface pointer-events-auto overflow-clip",
-              AT_BOTTOM,
-              slug === undefined ? "inset-x-4 mx-auto max-w-lg" : OVER_GAME,
-            )}
+            transition={morph}
+            style={{ borderRadius: face === "search" ? 18 : 22 }}
+            className={cn("nav-surface pointer-events-auto overflow-clip", AT_BOTTOM, PLACE[face])}
           >
+            <Recess mouth={game === undefined ? "search" : face} transition={morph} />
             <AnimatePresence initial={false} mode="popLayout">
-              <motion.div
-                key={slug === undefined ? "search" : "url"}
-                layout="position"
-                {...BLUR_FADE}
-              >
-                {slug === undefined ? (
-                  <SearchFace
-                    inputRef={searchRef}
-                    query={query}
-                    category={shelf?.category}
-                    resultCount={filterGames({ category: shelf?.category, query }).length}
-                    onQueryChange={(value) => {
-                      filter({ q: value === "" ? undefined : value });
-                    }}
-                    onCategoryChange={(value) => {
-                      filter({ category: value });
-                    }}
-                    onClearQuery={() => {
-                      filter({ q: undefined });
-
-                      if (searchRef.current) {
-                        searchRef.current.value = "";
-                        searchRef.current.focus();
-                      }
-                    }}
-                  />
-                ) : (
-                  <UrlFace slug={slug} on={insertion === null} slotted={game !== undefined} />
+              <motion.div key={face} layout="position" {...BLUR_FADE}>
+                {face === "search" && (
+                  <SearchFace query={shelf?.q ?? ""} category={shelf?.category} />
                 )}
+                {face === "slot" && <div className="h-11 md:h-9" />}
+                {face === "url" && slug !== undefined && <UrlFace slug={slug} />}
               </motion.div>
             </AnimatePresence>
           </motion.div>
-          <div className={cn("h-11 md:h-9", AT_BOTTOM, OVER_GAME)}>
+          <div className={cn("h-11 md:h-9", AT_BOTTOM, PLACE.slot)}>
             <AnimatePresence initial={false}>
               {game && insertion?.dropped !== true && (
                 <CartridgeBay key={game.slug} game={game} insertion={insertion} onSeated={open} />
