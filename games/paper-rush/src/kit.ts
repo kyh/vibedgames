@@ -18,6 +18,7 @@ const glyphs = {
   flags:
     '<path d="M5 2 18 23M19 2 6 23" stroke-width="2.1"/><path d="m5 2-8 7 4 1 1 5 8-5Z" stroke="none" fill="#1e47d7"/><path d="m19 2 8 7-4 1-1 5-8-5Z" stroke="none" fill="#e63b2c"/>',
   focus: '<circle cx="12" cy="12" r="10"/><path d="m13 5-6 9h4v5l6-9h-4z" fill="currentColor"/>',
+  grid: '<path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z" fill="currentColor"/>',
   guard:
     '<path d="m12 2 9 3v6q0 6-9 11-9-5-9-11V5z" fill="currentColor"/><path d="M12 5 6 7v4q0 3 6 7Z" fill="white" stroke="none"/>',
   heal: '<path d="M10 5h4v5h5v4h-5v5h-4v-5H5v-4h5z" fill="currentColor"/><path d="M2 8q2-5 7-6m6 20q5-1 7-6"/>',

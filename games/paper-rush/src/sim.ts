@@ -1,6 +1,7 @@
 import { Brain } from "./bots.ts";
 import { ability, fire, heal, moveBlades, ram, reload, shift } from "./combat.ts";
-import { packs } from "./map.ts";
+import type { Court } from "./map.ts";
+import { district } from "./map.ts";
 import { distance, floor, move } from "./motion.ts";
 import { Actor, base, heroes, newFlag } from "./roster.ts";
 import type { Blade, Flag, Hero, Input, SimEvent, Team, World } from "./roster.ts";
@@ -67,7 +68,8 @@ export class Match implements World {
   readonly actors: Actor[];
   readonly score: [number, number] = [0, 0];
   readonly flags: [Flag, Flag] = [newFlag(0), newFlag(1)];
-  readonly packs = packs.map((p) => ({ ...p, cooldown: 0 }));
+  readonly court: Court;
+  readonly packs;
   readonly blades: Blade[] = [];
   readonly events: SimEvent[] = [];
   elapsed = 0;
@@ -76,7 +78,9 @@ export class Match implements World {
   private seed: number;
   private readonly brains = new Map<Actor, Brain>();
 
-  constructor(hero: Hero, seed = Date.now()) {
+  constructor(hero: Hero, seed = Date.now(), court: Court = district) {
+    this.court = court;
+    this.packs = court.packs.map((p) => ({ ...p, cooldown: 0 }));
     this.seed = Math.abs(seed) % 4_294_967_296;
     this.player = new Actor(0, hero);
     this.actors = squads(this.player, () => this.random());
@@ -124,7 +128,7 @@ export class Match implements World {
     }
 
     const charging = a.hero === 4 && a.dash > 0;
-    move(a, input, dt, this.actors);
+    move(a, input, dt, this.actors, this.court.boxes);
 
     if (charging) {
       ram(this, a);
@@ -173,7 +177,7 @@ export class Match implements World {
 
       if (a.hp <= 0) {
         flag.carrier = null;
-        flag.y = floor(flag);
+        flag.y = floor(flag, this.court.boxes);
         flag.returnIn = 12;
         this.events.push({ action: "drop", actor: a.id, team: flag.team, type: "flag" });
       }

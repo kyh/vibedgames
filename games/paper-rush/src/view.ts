@@ -10,6 +10,7 @@ import {
   MeshBasicMaterial,
   PerspectiveCamera,
   Scene,
+  SkinnedMesh,
   WebGLRenderer,
   Vector3,
 } from "three";
@@ -24,7 +25,9 @@ import { Effects } from "./effects.ts";
 
 const releaseRig = (root: Group) => {
   root.traverse((part) => {
-    if (
+    if (part instanceof SkinnedMesh) {
+      part.skeleton.dispose();
+    } else if (
       (part instanceof Mesh || part instanceof LineSegments) &&
       part.geometry instanceof BufferGeometry
     ) {
@@ -81,7 +84,9 @@ const character = (id: Hero, team: number) => {
   );
   group.add(actor.root, shadow, armor);
 
-  return { actor, armor, group, muzzle: actor.root.getObjectByName("muzzle"), shadow };
+  const hand = actor.root.getObjectByName("LeftHandMiddle1");
+
+  return { actor, armor, group, hand, muzzle: actor.root.getObjectByName("muzzle"), shadow };
 };
 
 export class View {
@@ -178,7 +183,7 @@ export class View {
     const weapon = this.weapon ?? createWeapon(hero);
 
     if (!this.weapon) {
-      this.hands.add(weapon.root);
+      this.hands.add(weapon.root, this.effects.powers.foreground.mesh);
       this.muzzle = weapon.root.getObjectByName("muzzle");
     }
 
@@ -227,6 +232,20 @@ export class View {
 
     if (e.type === "hit" && e.target === 0) {
       this.hurt = Math.min(1, this.hurt + 0.13 + e.amount * 0.007);
+    }
+  }
+  private intoScene(point: Vector3) {
+    const scale = this.pov.projectionMatrix.elements[5] / this.camera.projectionMatrix.elements[5];
+    point.x *= scale;
+    point.y *= scale;
+
+    return this.camera.localToWorld(point);
+  }
+  private castSocket(match: Match, dt: number, reduced: boolean) {
+    const seal = this.effects.powers.hand(match.player, this.weapon?.seal, dt, reduced);
+
+    if (seal) {
+      this.intoScene(seal);
     }
   }
   private cameraPose(match: Match, dt: number, reducedMotion: boolean) {
@@ -294,11 +313,13 @@ export class View {
         reducedMotion,
       );
 
+      this.effects.powers.bind(a.id, m.hand);
+
       if (m.muzzle && (this.fire[a.id] ?? 0) > 0) {
         this.effects.muzzle(a, m.muzzle.getWorldPosition(this.muzzlePoint));
       }
 
-      const altitude = a.y - floor(a);
+      const altitude = a.y - floor(a, match.court.boxes);
       m.shadow.position.y = 0.014 - altitude;
       m.shadow.material.opacity = 0.21 / (1 + altitude * 0.8);
       const spread = 1 + altitude * 0.13;
@@ -321,16 +342,11 @@ export class View {
 
       if (this.muzzle && (this.fire[0] ?? 0) > 0) {
         const tip = this.muzzle.getWorldPosition(this.muzzlePoint);
-
-        const scale =
-          this.pov.projectionMatrix.elements[5] / this.camera.projectionMatrix.elements[5];
-
-        tip.x *= scale;
-        tip.y *= scale;
-        this.effects.muzzle(p, this.camera.localToWorld(tip));
+        this.effects.muzzle(p, this.intoScene(tip));
       }
     }
 
+    this.castSocket(match, dt, reducedMotion);
     this.effects.update(match, dt, reducedMotion);
     this.renderer.info.reset();
     this.renderer.clear();

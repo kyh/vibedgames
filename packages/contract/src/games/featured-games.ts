@@ -54,7 +54,7 @@ export const featuredGames: FeaturedGame[] = [
     clip: "/clips/turbo-tackle.mp4",
     colorScheme: "dark",
     description:
-      "Play 3D car soccer in a pixel stadium. Boost, powerslide and score aerial goals against the CPU or a friend in local split screen.",
+      "Play 3D car soccer, basketball or beach volleyball. Boost, jump and powerslide against the CPU or a friend in local split screen.",
     name: "Turbo Tackle",
     preview: "/covers/turbo-tackle.webp",
     previewPortrait: "/covers/turbo-tackle-portrait.webp",

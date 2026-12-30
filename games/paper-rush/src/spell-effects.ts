@@ -8,6 +8,7 @@ import {
   Vector3,
 } from "three";
 import type { Actor, Hero, Point } from "./sim.ts";
+import { chest } from "./motion.ts";
 
 import { gold, ink, jade, turn, white } from "./ink-effects.ts";
 import type { InkBatch } from "./ink-effects.ts";
@@ -64,15 +65,12 @@ export const speedLines = () => {
   mesh.renderOrder = 100;
   let life = 0;
   let inward = false;
-  let focus = false;
 
-  const cast = (actor: Actor, spell: Spell, slot: "shift" | "ability") => {
-    const shift = slot === "shift";
-    inward = spell[slot] < 0 || (actor.hero === 6 && shift);
-    focus = actor.hero === 6 && !shift;
+  const cast = (actor: Actor, spell: Spell) => {
+    inward = actor.hero === 6;
     life = 1;
     shade.value.setHex(spell.tint);
-    const n = shift ? spell.rays : spell.rays / 2;
+    const n = spell.rays;
     geo.setDrawRange(0, n * 3);
 
     for (let i = 0; i < n; i += 1) {
@@ -80,7 +78,7 @@ export const speedLines = () => {
       const x = Math.cos(angle);
       const y = Math.sin(angle);
       const edge = Math.max(Math.abs(x), Math.abs(y));
-      const w = (shift ? 0.48 : 0.56) / n;
+      const w = 0.48 / n;
       const len = i % 2 === 0 ? 0.38 : 0.21;
       const skew = actor.hero === 7 && i % 2 ? -spell.skew : spell.skew;
       vertices.setXYZ(i * 3, (x - skew * y) / edge, (y + skew * x) / edge, 0);
@@ -100,7 +98,7 @@ export const speedLines = () => {
 
     if (mesh.visible) {
       life = Math.max(0, life - dt / 0.38);
-      extent.value = (focus ? 0.48 : 0.62) + 0.46 * (inward ? life : 1 - life);
+      extent.value = 0.62 + 0.46 * (inward ? life : 1 - life);
       opacity.value = life * 0.6;
     }
   };
@@ -116,56 +114,125 @@ export const speedLines = () => {
 export const ribbon = () => {
   const segments = 20;
   const start = new Vector3();
+  const end = new Vector3();
   const path = new Vector3();
   const prev = new Vector3();
   const side = new Vector3();
   const p = new Vector3();
-  let lightning = false;
+  const fork = new Vector3();
+  const tip = new Vector3();
+  let hero: Hero = 0;
   let life = 0;
   let tint = ink;
+  let socket: Vector3 | undefined;
+  let anchor: Vector3 | undefined;
 
-  const emit = (hero: Hero, from: Point, to: Point, color: number) => {
-    lightning = hero === 7;
+  const emit = (actor: Actor, from: Point, to: Point, color: number, hand?: Vector3) => {
+    ({ hero } = actor);
     tint = color;
     start.copy(from);
-    path.copy(to).sub(start);
+    end.copy(to);
     life = 1;
+    anchor = hand;
+    socket = undefined;
+
+    if (anchor) {
+      p.copy(chest(actor));
+
+      if (start.distanceToSquared(p) < 0.01) {
+        socket = start;
+      } else if (end.distanceToSquared(p) < 0.01) {
+        socket = end;
+      }
+    }
   };
 
-  const update = (batch: InkBatch, dt: number, reduced = false) => {
+  const detail = (
+    batch: InkBatch,
+    i: number,
+    w: number,
+    near: number,
+    pulse: number,
+    spin: number,
+    alpha: number,
+    reduced: boolean,
+  ) => {
+    if (hero === 7 && i % 5 === 3 && !reduced) {
+      const spread = (i % 2 ? -1 : 1) * near * (0.24 + 0.16 * pulse) * (socket ? 0.54 : 1);
+      fork.copy(p).addScaledVector(side, spread).addScaledVector(path, 0.025);
+      fork.y -= spread * Math.sin(spin * 0.5);
+      tip
+        .copy(fork)
+        .addScaledVector(side, spread * 0.8)
+        .addScaledVector(path, 0.061);
+      tip.y += spread;
+      batch.filament(p, fork, 0.027 * near, 0.016 * near, tint, alpha);
+      batch.filament(fork, tip, 0.016 * near, 0, tint, alpha);
+    }
+
+    if (hero === 5 && i % 4 === 0) {
+      batch.face(p, w * 2.4, 0.18);
+      batch.bar(ink, alpha, 0.71, 1);
+      batch.bar(tint, alpha, 0.53, 0.87);
+      batch.bar(white, alpha, 0.53, 0.13);
+    } else if (pulse > 0.86) {
+      batch.star(p, w * 2.7, tint, alpha, spin);
+    }
+  };
+
+  const update = (batch: InkBatch, dt: number, reduced: boolean) => {
     if (life <= 0) {
       return;
+    }
+
+    if (socket && anchor && life > 0.44 && socket.distanceToSquared(anchor) < 3) {
+      socket.copy(anchor);
     }
 
     life = Math.max(0, life - dt / 0.42);
     const alpha = Math.min(reduced ? 0.54 : 0.94, life * 1.6);
     const { eye } = batch;
+    const lightning = hero === 7;
+    const ebb = hero === 8 || hero === 3;
+    const phase = reduced ? 0 : life * 7;
+    const sway = socket ? 0.54 : 1;
     let width = 0;
     prev.copy(start);
+    path.subVectors(end, start);
     side.subVectors(eye, start).cross(path).normalize();
+
+    if (hero === 9 && end.distanceToSquared(eye) >= 1) {
+      tip.copy(end);
+      tip.y += 1.37 + life * 0.37;
+      batch.filament(end, tip, 0.038, 0.125, tint, alpha * 0.6);
+      batch.star(tip, 0.35, tint, alpha, phase * 0.13);
+      fork.copy(tip);
+      fork.y += 4.5;
+      batch.filament(tip, fork, 0.054, 0, tint, alpha);
+    }
 
     for (let i = 1; i <= segments; i += 1) {
       const t = i / segments;
-      const envelope = Math.sin(t * Math.PI);
+      const envelope = Math.sin(t * Math.PI) * sway;
       const pulse = Math.max(0, 1 - 5 * Math.abs(1 - life - t));
-      const phaseTime = reduced ? 0 : life * 6;
-      const phase = lightning ? i * 67 + Math.floor(phaseTime) : t * 8 + phaseTime;
+      const spin = lightning ? i * 67 + Math.floor(phase * 1.4) : t * 12 + phase;
       p.copy(start).addScaledVector(path, t);
 
       if (lightning) {
-        p.addScaledVector(side, envelope * 0.17 * Math.sin(phase * 2.4));
+        p.addScaledVector(side, envelope * 0.2 * Math.sin(spin * 2.4));
+        p.y += envelope * 0.28 * Math.sin(spin);
+      } else if (ebb) {
+        p.addScaledVector(side, envelope * 0.34 * Math.cos(spin));
+        p.y += envelope * 0.29 * Math.sin(spin);
+      } else {
+        p.y += envelope * (hero === 9 ? 0.76 : 0.5);
       }
 
-      p.y += envelope * (lightning ? 0.33 : 0.19) * Math.sin(phase);
-      const w = (0.023 + pulse * 0.055) * Math.min(1, p.distanceTo(eye) * 0.45);
-      batch.stroke(prev, p, width * 1.45, w * 1.45, ink, alpha * 0.83);
-      batch.stroke(prev, p, width, w, tint, alpha);
-      batch.stroke(prev, p, width * 0.35, w * 0.35, white, alpha * (0.4 + pulse * 0.6));
+      const near = Math.min(1, p.distanceTo(eye) * 0.35);
+      const w = (0.028 + pulse * 0.035) * near * (0.5 + sway * 0.5);
+      batch.filament(prev, p, width, w, tint, alpha);
 
-      if (pulse > 0.94) {
-        batch.star(p, w * 2.85, tint, alpha, phase);
-      }
-
+      detail(batch, i, w, near, pulse, spin, alpha, reduced);
       width = w;
       prev.copy(p);
     }
