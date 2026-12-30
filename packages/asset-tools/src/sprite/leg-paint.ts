@@ -13,12 +13,11 @@ export interface RestoredLegs {
   lead: number | null;
 }
 
-const NEAR_PAINT = { channel: 0, purity: 0.22 };
-const FAR_PAINT = { channel: 2, purity: 0.4 };
+const NEAR_PAINT = { channel: 0, flat: 200, purity: 0.22 };
+const FAR_PAINT = { channel: 2, flat: 150, purity: 0.6 };
 
 const FAR_SHADE: RGB = [0.7, 0.7, 0.78];
 
-const FLAT_PAINT = 200;
 const SHADED_PAINT = 80;
 const SMALLEST_LEG = 0.001;
 const BLEND_ERROR = 30;
@@ -90,11 +89,15 @@ const paintShare = (pixel: readonly number[], paint: readonly number[], chroma: 
   return isBlend && share > 0.05 && share < 0.95 ? share : null;
 };
 
-const findLeg = (image: Bitmap, { channel, purity }: typeof NEAR_PAINT, chroma: RGB) => {
+const findLeg = (
+  image: Bitmap,
+  { channel, flat: flatPaint, purity }: typeof NEAR_PAINT,
+  chroma: RGB,
+) => {
   const total = image.width * image.height;
 
   const flat = Array.from({ length: total }, (_, index) => index).filter(
-    (index) => strength(image, index, channel, purity) >= FLAT_PAINT,
+    (index) => strength(image, index, channel, purity) >= flatPaint,
   );
 
   if (flat.length < total * SMALLEST_LEG) {
@@ -122,7 +125,7 @@ const findLeg = (image: Bitmap, { channel, purity }: typeof NEAR_PAINT, chroma: 
       pixels,
       edge,
       (index) =>
-        strength(image, index, channel, 0.5) > 0 ||
+        strength(image, index, channel, Math.max(purity, 0.5)) > 0 ||
         paintShare(pixelAt(image, index), paint, chroma) !== null,
     );
   }

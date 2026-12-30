@@ -283,8 +283,10 @@ test("a walk's board rows share one ground line", () => {
 });
 
 const TROUSERS: RGB = [90, 40, 70];
+const TEAL: RGB = [30, 118, 116];
+const BLUE_PAINT: RGB = [15, 71, 245];
 
-const writePaintedLegs = (name: string, redLeads: boolean[]) => {
+const writePaintedLegs = (name: string, redLeads: boolean[], blue: RGB) => {
   const cell = 128;
   const board = Bitmap.create(cell * redLeads.length, cell, [0, 255, 0, 255]);
 
@@ -295,7 +297,8 @@ const writePaintedLegs = (name: string, redLeads: boolean[]) => {
 
     block(40, 20, 48, 50, HAIR);
     block(leads ? 70 : 40, 70, 18, 40, [252, 32, 30]);
-    block(leads ? 40 : 70, 70, 18, 40, [15, 71, 245]);
+    block(leads ? 40 : 70, 70, 18, 40, blue);
+    block(40, 20, 10, 10, TEAL);
     block(leads ? 70 : 40, 100, 18, 10, [126, 16, 15]);
   }
 
@@ -305,13 +308,17 @@ const writePaintedLegs = (name: string, redLeads: boolean[]) => {
   return file;
 };
 
-const processLegs = (name: string, redLeads: boolean[], patch?: FramePatch) => {
+const processLegs = (
+  name: string,
+  redLeads: boolean[],
+  { blue = BLUE_PAINT, patch }: { blue?: RGB; patch?: FramePatch } = {},
+) => {
   const warnings: string[] = [];
   const outDir = path.join(dir, name);
 
   processSheet({
     action: "walk",
-    board: writePaintedLegs(name, redLeads),
+    board: writePaintedLegs(name, redLeads, blue),
     cols: redLeads.length,
     frames: redLeads.length,
     legColor: TROUSERS,
@@ -338,12 +345,29 @@ test("painted legs get the costume's colour, the far one in shadow, and keep the
   assert.deepEqual(cell.getPixel(60, 40), [...HAIR, 255]);
 });
 
+test("a paler or darker blue than the prompt asks for still comes off, and teal cloth stays", () => {
+  const paints: RGB[] = [
+    [26, 86, 196],
+    [24, 60, 168],
+    [28, 112, 246],
+  ];
+
+  for (const [i, blue] of paints.entries()) {
+    const { cell, warnings } = processLegs(`legs-blue-${i}`, [true, false], { blue });
+
+    assert.deepEqual(warnings, []);
+    assert.deepEqual(cell.getPixel(49, 80), [63, 28, 55, 255]);
+    assert.deepEqual(cell.getPixel(44, 24), [...TEAL, 255]);
+  }
+});
+
 test("a walk that leads with the same leg twice is reported, and a patch cures it", () => {
   assert.match(
     processLegs("legs-bad", [true, true]).warnings.join("\n"),
     /frames 1 and 2 have the same/u,
   );
 
-  const board = writePaintedLegs("legs-repaired", [true, false]);
-  assert.deepEqual(processLegs("legs-cured", [true, true], { board, frames: [2] }).warnings, []);
+  const board = writePaintedLegs("legs-repaired", [true, false], BLUE_PAINT);
+  const patch = { board, frames: [2] };
+  assert.deepEqual(processLegs("legs-cured", [true, true], { patch }).warnings, []);
 });

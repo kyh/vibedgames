@@ -97,7 +97,7 @@ then gives both legs their own color back, the far one darker, and keeps their s
   color leads. Repair that frame.
 - It cannot see depth. Look for a cell where the blue leg covers the red one, and repair it.
 - Do not ask the model to put the colors back: it sometimes invents new ones.
-- Skip it for a costume with pure red or blue in it, a robe that hides the legs, legs of
+- Skip it for a costume with bright red or strong blue in it, a robe that hides the legs, legs of
   two different colors, or a view from the front or back.
 - Arms are not painted, because the model then recolors them without moving them. They tend
   to hold one pose through a run: check the gif, and repair a frame if it matters.
