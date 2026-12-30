@@ -257,6 +257,7 @@ export class Actor {
   private show = 0;
   private side = 0;
   private wentAt = -9;
+  private readonly way = new THREE.Vector2();
   private airborne = false;
   private wasShorn = false;
   private woolAt = -9;
@@ -649,6 +650,23 @@ export class Actor {
     this.smudge.scale.set(wide, wide, 1);
   }
 
+  private truly(pose: Pose, s: Scene) {
+    const { x, z } = this.root.position;
+    const steady = !this.born && s.dt > 0 && s.toss === 0 && pose.a === 0;
+    const k = 1 - Math.exp(-s.dt * 16);
+    this.way.x = steady ? this.way.x + ((pose.x - x) / s.dt - this.way.x) * k : 0;
+    this.way.y = steady ? this.way.y + ((pose.y - z) / s.dt - this.way.y) * k : 0;
+    const speed = this.way.length();
+
+    if (speed < 2 || speed > 11) {
+      return { pose, s };
+    }
+
+    const f = Math.atan2(this.way.y, this.way.x);
+
+    return { pose: { ...pose, f }, s: { ...s, pace: Math.max(s.pace, speed) } };
+  }
+
   private busy(pose: Pose, since: number, { now, pace }: Scene) {
     const throwing = now >= this.flingAt && now - this.flingAt < 0.65;
     const hold = pace > 1.6 ? BITE_WINDUP + 0.08 : 0.45;
@@ -849,7 +867,8 @@ export class Actor {
     );
   }
 
-  pose(unit: Unit, pose: Pose, s: Scene) {
+  pose(unit: Unit, spot: Pose, scene: Scene) {
+    const { pose, s } = this.truly(spot, scene);
     const { dt, now } = s;
     const wolf = this.team === "wolf";
     const puppet = unit.puff ? (this.shorn ?? this.whole) : this.whole;

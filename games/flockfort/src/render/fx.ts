@@ -705,6 +705,12 @@ export class Fx {
       return;
     }
 
+    for (const w of this.words) {
+      if (text === "Caught!" && w.text === "Miss!" && Math.hypot(w.x - x, w.z - z) < 7) {
+        w.born = Math.min(w.born, now - 0.7);
+      }
+    }
+
     const word = this.words[this.nextWord % WORDS];
     this.nextWord += 1;
 
