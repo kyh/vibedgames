@@ -1,5 +1,5 @@
-import { joinRoom } from "@repo/embed/room";
-import type { MultiplayerClient } from "@vibedgames/multiplayer";
+import { MultiplayerClient } from "@vibedgames/multiplayer";
+import { isPlaytestRequested } from "@vibedgames/playtest";
 
 import { MP_INTEREST, MP_MAX_PLAYERS, OFFLINE_FALLBACK_MS } from "../shared/constants.ts";
 import { unreachable } from "../shared/unreachable.ts";
@@ -18,11 +18,11 @@ export interface RoomOptions {
  * solo before the socket got its chance.
  */
 export const connectRoom = ({ offline, room }: RoomOptions) =>
-  joinRoom({
+  new MultiplayerClient({
     fallbackMs: OFFLINE_FALLBACK_MS,
     interest: MP_INTEREST,
     maxPlayers: MP_MAX_PLAYERS,
-    offline,
+    offline: offline || isPlaytestRequested(),
     room,
   });
 

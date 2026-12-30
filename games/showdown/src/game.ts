@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-import { isOfflineRequested, pauseGame } from "@repo/embed";
-import { FixedRate } from "@vibedgames/multiplayer";
+import { pauseGame } from "@repo/embed";
+import { FixedRate, isOfflineRequested } from "@vibedgames/multiplayer";
 import type { NetDiagnostics } from "@vibedgames/playtest";
 
 import { Bot } from "./ai/bot.ts";

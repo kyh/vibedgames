@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `host` and `party` are optional everywhere: a game that leaves them out joins rooms on
+  `party.vibedgames.com`. `VITE_PARTY_HOST` changes the default in a Vite game.
+- A page opened with `?offline=1`, or inside YouTube Playables, never dials.
+  `isOfflineRequested()` tells a menu so.
 - `isJsonObject`, `isJsonString`, `isJsonNumber`, `isJsonBoolean` and
   `isJsonValue`: checks for reading untrusted events and state without writing
   the guards again. `isJsonNumber` refuses `NaN` and infinities.

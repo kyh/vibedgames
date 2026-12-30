@@ -16,7 +16,7 @@ import {
 import "@fontsource/baloo-2/600.css";
 import "@fontsource/baloo-2/700.css";
 import "@fontsource/baloo-2/800.css";
-import { joinRoom } from "@repo/embed/room";
+import { MultiplayerClient } from "@vibedgames/multiplayer";
 import * as THREE from "three";
 
 import {
@@ -93,9 +93,10 @@ const roomParam = params.get("room");
 let game: Game | null = null;
 
 const join = () =>
-  joinRoom({
+  new MultiplayerClient({
     fallbackMs: FALLBACK_MS,
     maxPlayers: SEATS,
+    offline: isPlaytestRequested(),
     onEvent: (event, payload, from) => {
       game?.onRoomEvent(event, payload, from);
     },

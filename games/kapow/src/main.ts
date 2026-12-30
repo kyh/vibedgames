@@ -13,7 +13,7 @@ import {
   publishTestHooks,
 } from "@vibedgames/playtest";
 import "@fontsource/bangers/400.css";
-import { joinRoom } from "@repo/embed/room";
+import { MultiplayerClient } from "@vibedgames/multiplayer";
 import * as THREE from "three";
 
 import { isMuted, playClick, setAudioPaused, setMuted, unlockAudio } from "./audio/sfx.ts";
@@ -78,9 +78,10 @@ const roomParam = params.get("room");
 
 let game: Game | null = null;
 
-const client = joinRoom({
+const client = new MultiplayerClient({
   fallbackMs: FALLBACK_MS,
   maxPlayers: MAX_PEOPLE,
+  offline: isPlaytestRequested(),
   onEvent: (event, payload, from) => {
     game?.onRoomEvent(event, payload, from);
   },

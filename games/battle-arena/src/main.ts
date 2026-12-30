@@ -1,8 +1,7 @@
 import { savedSound } from "./render/audio.ts";
-import { parseJson } from "@vibedgames/multiplayer";
+import { isOfflineRequested, parseJson } from "@vibedgames/multiplayer";
 import {
   isEmbedded,
-  isOfflineRequested,
   notifyGameStarted,
   readStored,
   requireWebGL,

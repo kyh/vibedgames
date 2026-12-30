@@ -30,6 +30,8 @@ export { isLobbyName, listRooms, quickMatch } from "./lobby.ts";
 
 export type { LobbyOptions } from "./lobby.ts";
 
+export { isOfflineRequested } from "./server.ts";
+
 export type {
   ClaimInfo,
   ClaimMap,

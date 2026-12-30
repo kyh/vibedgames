@@ -1,8 +1,9 @@
+import { isOfflineRequested } from "@vibedgames/multiplayer";
+
 import { KILL_GOAL_FFA } from "../data/config.ts";
 import {
   createSoundToggle,
   isCoarsePointer,
-  isOfflineRequested,
   readStored,
   watchControlContext,
   writeStored,

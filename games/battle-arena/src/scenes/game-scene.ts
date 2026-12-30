@@ -1,11 +1,16 @@
 import { readStored } from "@repo/embed";
-import { joinRoom } from "@repo/embed/room";
+import { isPlaytestRequested } from "@vibedgames/playtest";
 
 import { ITEM_BY_ID } from "../data/items.ts";
 import { abilityReadiness } from "../render/hud-readability.ts";
 import { AbilityGuide } from "../render/ability-guide.ts";
-import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
-import type { JsonRecord, JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
+import {
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  MultiplayerClient,
+} from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 import {
   ARENA_BOT_FILL,
   KILL_GOAL_FFA,
@@ -228,9 +233,10 @@ export class GameScene {
 
     if (opts.online) {
       this.world = emptyGuestWorld();
-      this.net = joinRoom({
+      this.net = new MultiplayerClient({
         fallbackMs: ONLINE_FALLBACK_MS,
         maxPlayers: ARENA_BOT_FILL,
+        offline: isPlaytestRequested(),
         onEvent: (e, p, from) => {
           this.onNetEvent(e, p, from);
         },

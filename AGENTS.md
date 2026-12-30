@@ -265,7 +265,7 @@ packages/
   gamepad/     # Touch + physical controller input (@vibedgames/gamepad) — published to npm
   playtest/    # The playtest contract as types + publishers (@vibedgames/playtest) — published to npm
   animation-lab/ # The `?viewer=1` clip viewer and motion checks (@vibedgames/animation-lab) — published to npm
-  embed/       # What the example games share: wrapper bridge, pause menu, mute, saved settings, rooms, trailer (@repo/embed)
+  embed/       # What the example games share: wrapper bridge, pause menu, mute, saved settings, trailer (@repo/embed)
   asset-tools/ # Image + sprite-sheet logic behind `vg asset` (@repo/asset-tools)
   recipes/     # ffmpeg / Blender recipes, run by the CLI and the media container (@repo/recipes)
   evals/       # Agent evals: real Claude Code and Codex against a mock /mcp and vg (@repo/evals)

@@ -1,4 +1,5 @@
-import { isOfflineRequested, readStored, writeStored } from "@repo/embed";
+import { readStored, writeStored } from "@repo/embed";
+import { isOfflineRequested } from "@vibedgames/multiplayer";
 
 import { mustGet, mustGetInput } from "./dom.ts";
 import type { Game } from "./game.ts";

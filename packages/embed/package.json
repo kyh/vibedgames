@@ -7,7 +7,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./host": "./src/host.ts",
-    "./room": "./src/room.ts",
     "./trailer": "./src/trailer.ts"
   },
   "scripts": {
@@ -15,15 +14,10 @@
     "test": "node --test \"src/**/*.test.ts\"",
     "typecheck": "tsrs --noEmit"
   },
-  "dependencies": {
-    "@vibedgames/multiplayer": "workspace:^",
-    "@vibedgames/playtest": "workspace:^"
-  },
   "devDependencies": {
     "@happy-dom/global-registrator": "21.0.4",
     "@kyh/tsconfig": "catalog:",
     "@types/node": "catalog:",
-    "typescript": "catalog:",
-    "vite": "catalog:"
+    "typescript": "catalog:"
   }
 }

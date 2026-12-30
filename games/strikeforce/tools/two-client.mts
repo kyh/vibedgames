@@ -51,7 +51,13 @@ const startDev = async () => {
   }
 
   const base = `http://localhost:${DEV_PORT}`;
-  const vite = await startVite({ gameDir, port: DEV_PORT, timeoutMs: 30_000 });
+
+  const vite = await startVite({
+    gameDir,
+    partyHost: PARTY,
+    port: DEV_PORT,
+    timeoutMs: 30_000,
+  });
 
   return { base, stop: () => vite.kill() };
 };
@@ -136,7 +142,7 @@ const main = async () => {
 
   const dev = await startDev();
   const room = `t${process.pid}${Date.now().toString(36)}`;
-  const base = `${dev.base}/?q=low&autostart=1&noaudio=1&norender=1&bots=0&partyhost=${encodeURIComponent(PARTY)}`;
+  const base = `${dev.base}/?q=low&autostart=1&noaudio=1&norender=1&bots=0`;
   const url = `${base}&room=${room}&mode=deathmatch`;
   const browsers: Browser[] = [];
   const results: string[] = [];

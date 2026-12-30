@@ -22,14 +22,13 @@ pnpm --filter @repo/battle-arena test       # sim harness (tools/verify-timing.m
 
 ## Options
 
-| Param                  | Effect                                                                    |
-| ---------------------- | ------------------------------------------------------------------------- |
-| `?auto`                | skip the lobby — instant solo match vs bots                               |
-| `?online`              | skip the lobby — instant online match                                     |
-| `?room=CODE`           | lobby code for online matches (defaults to the public room)               |
-| `?champ=ID`            | champion for quick-start boots (falls back to localStorage, then default) |
-| `?name=NAME`           | player name (max 14 chars; falls back to localStorage, then "Player")     |
-| `?partyhost=PORT\|URL` | dev-only party-server override (ignored in production builds)             |
+| Param        | Effect                                                                    |
+| ------------ | ------------------------------------------------------------------------- |
+| `?auto`      | skip the lobby — instant solo match vs bots                               |
+| `?online`    | skip the lobby — instant online match                                     |
+| `?room=CODE` | lobby code for online matches (defaults to the public room)               |
+| `?champ=ID`  | champion for quick-start boots (falls back to localStorage, then default) |
+| `?name=NAME` | player name (max 14 chars; falls back to localStorage, then "Player")     |
 
 Multiplayer is host-authoritative via `@vibedgames/multiplayer` (`src/net/`):
 

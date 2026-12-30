@@ -1,12 +1,12 @@
 import {
   createSoundToggle,
   isEmbedded,
-  isOfflineRequested,
   notifyGameStarted,
   requireWebGL,
   setPauseHandlers,
   watchContextLoss,
 } from "@repo/embed";
+import { isOfflineRequested } from "@vibedgames/multiplayer";
 
 import { isPlaytestRequested } from "@vibedgames/playtest";
 

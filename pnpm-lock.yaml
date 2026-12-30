@@ -1679,13 +1679,6 @@ importers:
         version: 4.6.7
 
   packages/embed:
-    dependencies:
-      '@vibedgames/multiplayer':
-        specifier: workspace:^
-        version: link:../multiplayer
-      '@vibedgames/playtest':
-        specifier: workspace:^
-        version: link:../playtest
     devDependencies:
       '@happy-dom/global-registrator':
         specifier: 21.0.4
@@ -1699,9 +1692,6 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
-      vite:
-        specifier: 'catalog:'
-        version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
   packages/evals:
     dependencies:

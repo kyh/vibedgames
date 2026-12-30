@@ -1,6 +1,6 @@
-import { joinRoom } from "@repo/embed/room";
-import { isJsonNumber } from "@vibedgames/multiplayer";
-import type { JsonRecord, JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
+import { isJsonNumber, MultiplayerClient } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
+import { isPlaytestRequested } from "@vibedgames/playtest";
 import { parseIntent } from "./intents.ts";
 import { Meter } from "./meter.ts";
 import type { FxRecord } from "./presentation.ts";
@@ -114,9 +114,10 @@ export class Session {
   constructor(options: SessionOptions) {
     this.room = options.room;
     this.name = options.name;
-    this.client = joinRoom({
+    this.client = new MultiplayerClient({
       fallbackMs: OFFLINE_FALLBACK_MS,
       maxPlayers: MAX_PLAYERS,
+      offline: isPlaytestRequested(),
       onEvent: (event, payload, from) => {
         this.onEvent(event, payload, from);
       },

@@ -28,8 +28,6 @@ export type { PauseHandlers } from "./game.ts";
 
 export { createMuteSetting } from "./mute-setting.ts";
 
-export { isOfflineRequested } from "./offline.ts";
-
 export { createPauseOverlay } from "./overlay.ts";
 
 export {

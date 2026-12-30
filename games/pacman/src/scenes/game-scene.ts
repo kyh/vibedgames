@@ -6,11 +6,11 @@ import {
   watchControlContext,
   writeStored,
 } from "@repo/embed";
-import { joinRoom } from "@repo/embed/room";
 import { PhysicalGamepad, stickDirection4 } from "@vibedgames/gamepad";
 import type { Dir4 } from "@vibedgames/gamepad";
-import { FixedRate, isJsonNumber, isJsonObject } from "@vibedgames/multiplayer";
+import { FixedRate, isJsonNumber, isJsonObject, MultiplayerClient } from "@vibedgames/multiplayer";
 import type { ClaimMap, JsonValue } from "@vibedgames/multiplayer";
+import { isPlaytestRequested } from "@vibedgames/playtest";
 import type { NetDiagnostics } from "@vibedgames/playtest";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
@@ -535,10 +535,11 @@ export class GameScene {
   private best = 0;
   private ghostsChomped = 0;
 
-  readonly net = joinRoom({
+  readonly net = new MultiplayerClient({
     fallbackMs: OFFLINE_FALLBACK_MS,
     limits: PAC_LIMITS,
     maxPlayers: MP_MAX_PLAYERS,
+    offline: isPlaytestRequested(),
     onEvent: (event, payload, from) => {
       this.handleNetEvent(event, payload, from);
     },

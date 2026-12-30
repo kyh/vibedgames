@@ -1,5 +1,6 @@
-import { joinRoom } from "@repo/embed/room";
-import type { MultiplayerClient } from "@vibedgames/multiplayer";
+import { MultiplayerClient } from "@vibedgames/multiplayer";
+import { isPlaytestRequested } from "@vibedgames/playtest";
+
 import type { WireRecord, WireValue } from "../net/wire-read.ts";
 import { now as simNow } from "../shared/clock.ts";
 import { INTEREST_RADIUS, OFFLINE_FALLBACK_MS } from "../shared/constants.ts";
@@ -81,11 +82,11 @@ export class Link {
    *  Until then a refused handshake (cold server, wifi blip) is only
    *  retried; once admitted, a drop reconnects and never falls back. */
   connect(options: ConnectOptions) {
-    const client = joinRoom({
+    const client = new MultiplayerClient({
       fallbackMs: OFFLINE_FALLBACK_MS,
       interest: { radius: INTEREST_RADIUS },
       maxPlayers: options.maxPlayers,
-      offline: options.offline,
+      offline: options.offline || isPlaytestRequested(),
       onClaim: (key, owner) => this.claimSink?.(key, owner),
       onEvent: (event, payload, from) => {
         this.inbox(event, payload, from);

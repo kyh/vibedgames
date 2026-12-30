@@ -1,5 +1,6 @@
-import { joinRoom } from "@repo/embed/room";
-import type { JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
+import { MultiplayerClient } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
+import { isPlaytestRequested } from "@vibedgames/playtest";
 
 export interface NetSessionOptions {
   room: string;
@@ -25,9 +26,10 @@ export class NetSession {
   constructor(opts: NetSessionOptions) {
     this.onShared = opts.onShared;
 
-    const client = joinRoom({
+    const client = new MultiplayerClient({
       fallbackMs: opts.fallbackMs,
       maxPlayers: opts.maxPlayers,
+      offline: isPlaytestRequested(),
       onEvent: opts.onEvent,
       room: opts.room,
     });

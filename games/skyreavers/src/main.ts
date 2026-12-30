@@ -14,7 +14,7 @@ import {
   publishTestHooks,
 } from "@vibedgames/playtest";
 import "@fontsource/russo-one/400.css";
-import { joinRoom } from "@repo/embed/room";
+import { MultiplayerClient } from "@vibedgames/multiplayer";
 import * as THREE from "three";
 
 import { isMuted, play, setAudioPaused, setDrone, setMuted, unlockAudio } from "./audio/sfx.ts";
@@ -121,9 +121,10 @@ const begin = () => {
   play("click");
   const level = LEVELS[options.level]?.name.toLowerCase() ?? "raider";
 
-  const client = joinRoom({
+  const client = new MultiplayerClient({
     fallbackMs: 4000,
     maxPlayers: CREW_MAX,
+    offline: isPlaytestRequested(),
     onEvent: (event, payload, from) => {
       game.onEvent(event, payload, from);
     },

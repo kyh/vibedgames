@@ -36,7 +36,9 @@ Each `pnpm dev:<game>` serves on its own fixed port (see the game's README).
 Every game is a standalone Vite app (`@repo/<name>`) — no platform code, only
 the same packages any user's game can install:
 
-- **`@vibedgames/multiplayer`** — host-authoritative rooms. Games degrade to
+- **`@vibedgames/multiplayer`** — host-authoritative rooms. A game's `dev`
+  script sets `VITE_PARTY_HOST` to the local `pnpm dev:party`; running `vite`
+  directly dials the live server. Games degrade to
   solo/bot play when the party server is unreachable (the client's
   `fallbackMs`, a local room of one); that fallback is part of the game, not an
   error path.
@@ -47,7 +49,7 @@ the same packages any user's game can install:
 - **`@repo/embed`** — everything around the game that is the same in all of
   them: the bridge to the web app's player chrome (`game-started`,
   pause/resume), the pause menu, the title's mute button, saved settings, the
-  WebGL notices, `joinRoom` and the trailer screen. Look there before writing
+  WebGL notices and the trailer screen. Look there before writing
   any of it again ([README](../packages/embed/README.md)).
 
 Every game starts muted, has a speaker on its title screen and in its pause
@@ -64,7 +66,6 @@ Shared query-param conventions, where a game implements them:
 | `?editor=1`  | map editor                                                             |
 | `?offline=1` | never dial the party server                                            |
 | `?test=1`    | publish the playtest hooks, and never dial the party server            |
-| `?partyhost` | development only: another party server, as a port or a URL             |
 
 Games with a deterministic sim core also ship a headless harness under
 `tools/` or `scripts/`, wired to `pnpm --filter @repo/<name> test` and picked

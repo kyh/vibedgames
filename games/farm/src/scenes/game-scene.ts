@@ -1,4 +1,5 @@
-import { joinRoom } from "@repo/embed/room";
+import { MultiplayerClient } from "@vibedgames/multiplayer";
+import { isPlaytestRequested } from "@vibedgames/playtest";
 
 import { millCounter } from "../systems/mill.ts";
 import { millStand } from "../render/mill.ts";
@@ -7,7 +8,7 @@ import type Phaser from "phaser";
 import { Animations, Cameras, Scene, Scenes } from "phaser";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
 import type { PhaserGamepad } from "@vibedgames/gamepad/phaser";
-import type { JsonRecord, JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 import type { NetDiagnostics } from "@vibedgames/playtest";
 import { isCoarsePointer, notifyGameStarted } from "@repo/embed";
 import {
@@ -327,11 +328,12 @@ export class GameScene extends Scene {
     this.weather = weatherForDay(this.seed, this.day);
 
     if (!trailerStaging && !this.solo && !this.net && this.seed === FARM_SEED) {
-      this.net = joinRoom({
+      this.net = new MultiplayerClient({
         fallbackMs: OFFLINE_FALLBACK_MS,
         interest: { radius: MP_INTEREST_RADIUS },
         limits: MP_LIMITS,
         maxPlayers: MP_MAX_PLAYERS,
+        offline: isPlaytestRequested(),
         onClaim: (key, owner) => {
           this.handleClaim(key, owner);
         },

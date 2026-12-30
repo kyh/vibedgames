@@ -1,5 +1,3 @@
-import { joinRoom } from "@repo/embed/room";
-
 import { arenaRadius, cover } from "./arena.ts";
 import { selectKit, icon } from "./select.ts";
 import { spellsFor, heroFor, kitCount } from "./heroes.ts";
@@ -9,8 +7,8 @@ import { createMute, enableAudio, sound, windVolume } from "./audio.ts";
 import { GuestMotion } from "./prediction.ts";
 import { worldPacket, inputPacket, snapshot, latchInput } from "./wire.ts";
 import type { Game, Input } from "./sim.ts";
-import { FixedRate, Interpolator, lerp } from "@vibedgames/multiplayer";
-import type { JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
+import { FixedRate, Interpolator, lerp, MultiplayerClient } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
 import { PhysicalGamepad, attachDomGamepad } from "@vibedgames/gamepad/dom";
 import {
   createSoundToggle,
@@ -437,7 +435,8 @@ const connect = async (id: string) => {
 
   waiting("Connecting…");
   guest.clear();
-  net = joinRoom({
+  net = new MultiplayerClient({
+    offline: isPlaytestRequested(),
     room: `riftveil-heroes-v4-${id}`,
     maxPlayers: 8,
     fallbackMs: 7500,

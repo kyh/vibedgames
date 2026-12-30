@@ -151,17 +151,6 @@ const open = async (browser: Browser, name: string, room: string, errors: string
     viewport: { height: 600, width: 960 },
   });
 
-  if (PARTY_PORT !== "8787") {
-    await context.addInitScript((port) => {
-      const Native = window.WebSocket;
-      window.WebSocket = class extends Native {
-        constructor(url: string | URL, protocols?: string | string[]) {
-          super(String(url).replace("localhost:8787", `localhost:${port}`), protocols);
-        }
-      };
-    }, PARTY_PORT);
-  }
-
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
   page.on("console", (m) => {
@@ -379,7 +368,7 @@ const main = async (vite: ViteHandle) => {
   }
 
   if (urlArg === null) {
-    vite.current = await startVite({ gameDir, port: PORT, url: baseUrl });
+    vite.current = await startVite({ gameDir, partyHost: PARTY, port: PORT, url: baseUrl });
   }
 
   const room = `t${process.pid}-${Date.now()}`;

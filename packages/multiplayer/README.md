@@ -1,8 +1,11 @@
 # @vibedgames/multiplayer
 
 Multiplayer for browser games: a framework-agnostic client plus React hooks.
-Connect to a [PartyServer](https://github.com/cloudflare/partykit/tree/main/packages/partyserver)-compatible backend and sync
-state across players in a few lines.
+Name a room and state syncs across its players in a few lines.
+
+Rooms live on the Vibedgames party server, `party.vibedgames.com`, unless you
+pass `host`, so there is no server to set up. A page opened with `?offline=1`
+never dials: its client is a local room of one.
 
 ## Install
 
@@ -28,8 +31,6 @@ import {
 } from "@vibedgames/multiplayer/react";
 
 const room = useMultiplayerRoom({
-  host: "https://your-party-server.workers.dev",
-  party: "vg-server",
   room: "demo",
 });
 
@@ -52,8 +53,6 @@ re-renders.
 import { MultiplayerClient } from "@vibedgames/multiplayer";
 
 const client = new MultiplayerClient({
-  host: "https://your-party-server.workers.dev",
-  party: "vg-server",
   room: "demo",
   onEvent: (event, payload, from) => queue.push({ event, payload, from }),
 });
@@ -203,7 +202,7 @@ keeps the rest; the function form returns the whole next state, so a key it
 leaves out is deleted for everyone. A key set to `undefined` is deleted too.
 
 ```tsx
-const room = useMultiplayerRoom({ host, party, room, initialState: { started: false } });
+const room = useMultiplayerRoom({ room, initialState: { started: false } });
 const [game, setGame] = useMultiplayerState(room);
 
 if (isHost) setGame({ started: true });
@@ -302,7 +301,7 @@ as "reconnecting…", not as a leave.
 ## Capacity and overflow
 
 ```ts
-useMultiplayerRoom({ host, party, room, maxPlayers: 8 });
+useMultiplayerRoom({ room, maxPlayers: 8 });
 ```
 
 At capacity the client is transparently reconnected into a sibling room
@@ -319,10 +318,10 @@ A room created with `lobby` lists itself there; `listRooms` reads the list and
 import { listRooms, quickMatch } from "@vibedgames/multiplayer";
 
 const lobby = "my-game"; // one lobby per game, or per mode
-const room = await quickMatch({ host, lobby, maxPlayers: 4 });
-const client = new MultiplayerClient({ host, party, room, lobby, maxPlayers: 4 });
+const room = await quickMatch({ lobby, maxPlayers: 4 });
+const client = new MultiplayerClient({ room, lobby, maxPlayers: 4 });
 
-const rooms = await listRooms({ host, lobby }); // fullest first, for a lobby screen
+const rooms = await listRooms({ lobby }); // fullest first, for a lobby screen
 // [{ room, players: 3, capacity: 4, locked: false, meta: { mode: "ffa" } }, …]
 ```
 
@@ -350,8 +349,8 @@ reaches it — make that id unguessable (`crypto.randomUUID()`) and share a link
 ## Offline mode
 
 ```ts
-new MultiplayerClient({ host, party, room, fallbackMs: 6000 }); // no room in 6 s → offline
-new MultiplayerClient({ host, party, room, offline: true }); // never dial (?offline=1, trailers)
+new MultiplayerClient({ room, fallbackMs: 6000 }); // no room in 6 s → offline
+new MultiplayerClient({ room, offline: true }); // never dial (?offline=1, trailers)
 client.goOffline(); // leave the room and play on alone ("play solo")
 ```
 
@@ -420,8 +419,6 @@ pickup, a harvest, a seat.
 
 ```ts
 const client = new MultiplayerClient({
-  host,
-  party,
   room,
   onClaim: (key, owner) => {
     if (owner !== client.playerId && eatenLocally.has(key)) undoEat(key); // lost the race
@@ -449,8 +446,6 @@ simulation runs on the clients; the server only keeps time and orders inputs.
 
 ```ts
 const client = new MultiplayerClient({
-  host,
-  party,
   room,
   tickRate: 30,
   onTick: ({ n, inputs, changed }) => sim.step(n, inputs), // every tick, in order, no gaps
@@ -475,7 +470,7 @@ shared state, and replay forward with `tickInputs(t)` (the room keeps
 ## Interest management
 
 ```ts
-new MultiplayerClient({ host, party, room, interest: { radius: 800 } });
+new MultiplayerClient({ room, interest: { radius: 800 } });
 ```
 
 Players farther apart than `radius` (measured on the player-state keys `x`/`y`,
@@ -487,7 +482,7 @@ may simulate players far from its own avatar.
 ## Player-state limits
 
 ```ts
-new MultiplayerClient({ host, party, room, limits: { hp: { min: 0, max: 100 } } });
+new MultiplayerClient({ room, limits: { hp: { min: 0, max: 100 } } });
 ```
 
 The server drops any player-state patch that sets a listed key outside its range
@@ -506,8 +501,6 @@ wire:
 
 ```ts
 new MultiplayerClient({
-  host,
-  party,
   room,
   schemas: {
     sharedState: z.object({ tick: z.number() }),
@@ -530,6 +523,10 @@ The server enforces game-agnostic structural limits regardless
 (`MAX_MESSAGE_BYTES`, `MAX_STATE_DEPTH`, no cycles or functions).
 
 ## Server
+
+To run your own, pass `host` (and `party`, if its room worker isn't called
+`vg-server`) to the client, the hook, `quickMatch` and `listRooms`. In a Vite
+game, setting `VITE_PARTY_HOST` changes the default for all of them.
 
 Speaks the Vibedgames party server's protocol
 ([`apps/party`](https://github.com/kyh/vibedgames/tree/main/apps/party)), which

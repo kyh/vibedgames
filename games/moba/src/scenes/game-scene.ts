@@ -1,12 +1,8 @@
 import { PhysicalGamepad, attachVirtualGamepad } from "@vibedgames/gamepad/phaser";
 import type { AimState, PadButton, StickState } from "@vibedgames/gamepad/phaser";
-import { isOfflineRequested } from "@repo/embed";
-import { joinRoom } from "@repo/embed/room";
-import type {
-  MultiplayerClient,
-  JsonValue,
-  MultiplayerConnectionStatus,
-} from "@vibedgames/multiplayer";
+import { isOfflineRequested, MultiplayerClient } from "@vibedgames/multiplayer";
+import type { JsonValue, MultiplayerConnectionStatus } from "@vibedgames/multiplayer";
+import { isPlaytestRequested } from "@vibedgames/playtest";
 import type { NetDiagnostics } from "@vibedgames/playtest";
 import type Phaser from "phaser";
 import { Input, Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
@@ -456,9 +452,10 @@ export class GameScene extends Scene {
   private startOnline() {
     this.world = emptyGuestWorld();
 
-    const net = joinRoom({
+    const net = new MultiplayerClient({
       fallbackMs: ONLINE_FALLBACK_MS,
       maxPlayers: TEAM_SIZE * TEAMS.length,
+      offline: isPlaytestRequested(),
       onEvent: (event, payload, from) => {
         this.onNetEvent(event, payload, from);
       },

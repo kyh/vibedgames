@@ -1,5 +1,6 @@
-import { joinRoom } from "@repo/embed/room";
-import type { JsonRecord, MultiplayerClient } from "@vibedgames/multiplayer";
+import { MultiplayerClient } from "@vibedgames/multiplayer";
+import type { JsonRecord } from "@vibedgames/multiplayer";
+import { isPlaytestRequested } from "@vibedgames/playtest";
 
 export interface NetSessionOptions {
   room: string;
@@ -12,7 +13,7 @@ export class NetSession {
   readonly client: MultiplayerClient;
 
   constructor(opts: NetSessionOptions) {
-    this.client = joinRoom(opts);
+    this.client = new MultiplayerClient({ ...opts, offline: isPlaytestRequested() });
   }
 
   /**

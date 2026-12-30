@@ -15,7 +15,7 @@ import {
 import type { Reflex } from "@vibedgames/playtest";
 import "@fontsource/silkscreen/400.css";
 import "@fontsource/silkscreen/700.css";
-import { joinRoom } from "@repo/embed/room";
+import { MultiplayerClient } from "@vibedgames/multiplayer";
 import * as THREE from "three";
 
 import { setAudioPaused, setWorldLevel, unlockAudio } from "./audio/sfx.ts";
@@ -73,9 +73,10 @@ const playtest = isPlaytestRequested();
 const params = new URLSearchParams(window.location.search);
 const roomParam = import.meta.env.DEV ? params.get("room") : null;
 
-const client = joinRoom({
+const client = new MultiplayerClient({
   fallbackMs: FALLBACK_MS,
   maxPlayers: MAX_PLAYERS,
+  offline: isPlaytestRequested(),
   onEvent: (event, payload, from) => {
     game.onRoomEvent(event, payload, from);
   },
