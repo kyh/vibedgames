@@ -114,7 +114,6 @@ const contextFor = (userId: string | null) => async (headers: Headers) =>
       falDocsBaseUrl: `${origin}/docs`,
       falPlatformBaseUrl: `${origin}/platform`,
       falQueueBaseUrl: `${origin}/queue`,
-      falStorageBaseUrl: `${origin}/storage`,
     },
     oauthScopes: null,
     productionURL: undefined,

@@ -230,7 +230,7 @@ const presignUploads = async (
       url: await signUploadUrl({
         contentType: row.contentType,
         signing,
-        target: { key: row.r2Key },
+        key: row.r2Key,
       }),
     })),
   );
@@ -249,7 +249,7 @@ const presignSourceArchive = async (
     url: await signUploadUrl({
       contentType: "application/gzip",
       signing,
-      target: { key: sourceKey },
+      key: sourceKey,
     }),
   };
 };
@@ -741,7 +741,7 @@ export const gamesRouter = {
       });
     }
 
-    const files = await decodeInlineFiles(input.files);
+    const files = await decodeInlineFiles(context, input.files);
     assertDistinctPaths(files, input.presign);
 
     const { id: gameId, remixable } = await claimGame(context.db, context.session.user.id, {
@@ -775,7 +775,7 @@ export const gamesRouter = {
           url: await signUploadUrl({
             contentType: "application/gzip",
             signing,
-            target: { key: bundleKeyFor(gameId, deploymentId) },
+            key: bundleKeyFor(gameId, deploymentId),
           }),
         }
       : null;

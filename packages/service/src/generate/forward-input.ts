@@ -19,7 +19,7 @@ export const forwardInput = z
       )
       .refine((path) => !DOT_SEGMENT.test(path), "path may not contain `.` or `..` segments"),
     query: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional(),
-    target: z.enum(["queue", "platform", "storage", "docs"]),
+    target: z.enum(["queue", "platform", "docs"]),
   })
   .refine((input) => input.target !== "queue" || CANONICAL_QUEUE_PATH.test(input.path), {
     error:

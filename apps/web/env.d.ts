@@ -5,7 +5,6 @@ declare namespace Cloudflare {
     FAL_QUEUE_BASE_URL?: string;
     FAL_PLATFORM_BASE_URL?: string;
     FAL_DOCS_BASE_URL?: string;
-    FAL_STORAGE_BASE_URL?: string;
     TYPESAFE_BASE_URL?: string;
     GITHUB_API_BASE_URL?: string;
     STRIPE_API_BASE_URL?: string;

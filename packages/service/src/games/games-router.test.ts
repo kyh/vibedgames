@@ -31,7 +31,7 @@ const context: ORPCContext = {
   mediaJobs: undefined,
   oauthScopes: null,
   productionURL: undefined,
-  r2: { bucket },
+  r2: { bucket, siteUrl: "http://localhost:3000" },
   sendsEmail: false,
   session: {
     session: {
@@ -106,7 +106,7 @@ const publish = async (deploymentId: string, r2Bucket: R2BucketLike = bucket) =>
   await call(
     gamesRouter.deploy,
     { deploymentId, publish: true, slug: "race" },
-    { context: { ...context, r2: { bucket: r2Bucket } } },
+    { context: { ...context, r2: { bucket: r2Bucket, siteUrl: "http://localhost:3000" } } },
   );
 
 const deployTo = async (slug: string, remixable?: boolean) => {

@@ -11,6 +11,13 @@ describe("securityHeaders", () => {
     assert.equal(headers.get("x-frame-options"), "DENY");
   });
 
+  it("sandboxes stored files, whose bytes and type a caller chose", () => {
+    const headers = securityHeaders(new URL("https://www.vibedgames.com/files/a/x.svg"));
+
+    assert.equal(headers.get("content-security-policy"), "sandbox; frame-ancestors 'none'");
+    assert.equal(headers.get("x-content-type-options"), "nosniff");
+  });
+
   it("sends the baseline on every scheme", () => {
     const headers = securityHeaders(new URL("http://localhost:5173/auth/login"));
 

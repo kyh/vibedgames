@@ -25,6 +25,7 @@ import { getEndpointPricing } from "../credits/endpoint-pricing.ts";
 import { classifyQueueCall, parseBillableUnits } from "../credits/queue-calls.ts";
 import { os, requireSession } from "../orpc.ts";
 import { signUploadUrl } from "../storage/signed-urls.ts";
+import { newStoredFile } from "../storage/stored-files.ts";
 import { forwardInput } from "./forward-input.ts";
 import { MAX_PARAMS_BYTES } from "./limits.ts";
 import { mediaRouter } from "./media-router.ts";
@@ -39,7 +40,6 @@ const TARGET_DEFAULTS = {
   docs: "https://fal.ai",
   platform: "https://api.fal.ai",
   queue: "https://queue.fal.run",
-  storage: "https://rest.alpha.fal.ai",
 } as const;
 
 type Target = keyof typeof TARGET_DEFAULTS;
@@ -48,7 +48,6 @@ const TARGET_OVERRIDE_KEY = {
   docs: "falDocsBaseUrl",
   platform: "falPlatformBaseUrl",
   queue: "falQueueBaseUrl",
-  storage: "falStorageBaseUrl",
 } as const satisfies Record<Target, keyof MediaProviderConfig>;
 
 const trimSlash = (url: string) => (url.endsWith("/") ? url.slice(0, -1) : url);
@@ -541,57 +540,6 @@ const modelsQuery = (input: z.infer<typeof modelsInput>) => {
   return query;
 };
 
-const storageSlot = z.object({
-  file_url: z.url({ protocol: /^https$/u }),
-  upload_url: z.url({ protocol: /^https$/u }),
-});
-
-const openStorageSlot = async (context: ORPCContext, contentType: string, fileName: string) => {
-  const { apiKey, config } = pickFalKey(context.media);
-  const serialized = JSON.stringify({ content_type: contentType, file_name: fileName });
-  const label = "media storage upload slot";
-
-  const res = await fetchProviderResponse({
-    credentialed: true,
-    init: {
-      body: serialized,
-      headers: buildHeaders(apiKey, "storage", serialized),
-      method: "POST",
-    },
-    label,
-    url: buildUrl(targetBase("storage", config), "/storage/upload/initiate"),
-  });
-
-  const slot = storageSlot.safeParse(await readJsonBounded(res, label));
-
-  if (!slot.success) {
-    throw new ORPCError("BAD_GATEWAY", { message: "Storage returned no upload slot." });
-  }
-
-  return slot.data;
-};
-
-/**
- * Puts bytes the server made (a processed asset) in generate's storage and
- * returns their stable URL, the same kind of URL a generation returns.
- */
-export const storeFile = async (
-  context: ORPCContext,
-  file: { bytes: Uint8Array<ArrayBuffer>; contentType: string; fileName: string },
-) => {
-  const slot = await openStorageSlot(context, file.contentType, file.fileName);
-  const label = "media storage upload";
-
-  await fetchProviderResponse({
-    credentialed: false,
-    init: { body: file.bytes, headers: { "content-type": file.contentType }, method: "PUT" },
-    label,
-    url: slot.upload_url,
-  });
-
-  return slot.file_url;
-};
-
 export const generateRouter = {
   ...mediaRouter(
     async (context, endpoint, body, wait) =>
@@ -670,11 +618,7 @@ export const generateRouter = {
     });
   }),
 
-  /**
-   * Opens a storage slot for a model input and hands back a signed
-   * `/api/upload` URL that forwards to it, so the caller only ever PUTs to
-   * this host. Uploads aren't billed.
-   */
+  /** Names a new stored file and signs the one `/api/upload` PUT that fills it. Uploads aren't billed. */
   upload: authed.upload.handler(async ({ context, input }) => {
     if (!context.signing) {
       throw new ORPCError("PRECONDITION_FAILED", {
@@ -682,15 +626,15 @@ export const generateRouter = {
       });
     }
 
-    const slot = await openStorageSlot(context, input.contentType, input.fileName);
+    const { key, url } = newStoredFile(context, input.fileName);
 
     return {
-      fileUrl: slot.file_url,
+      fileUrl: url,
       headers: { "content-type": input.contentType },
       uploadUrl: await signUploadUrl({
         contentType: input.contentType,
+        key,
         signing: context.signing,
-        target: { url: slot.upload_url },
       }),
     };
   }),

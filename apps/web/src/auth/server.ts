@@ -84,7 +84,10 @@ export const getServerContext = () => {
   const mailer = mailerOf({ apiKey: env.RESEND_API_KEY, local: isLocalhost });
   const auth = authFor(env, db, allowedHosts, baseUrl, productionUrl, mailer);
 
-  const r2: R2Config = { bucket: env.GAMES_BUCKET };
+  const r2: R2Config = {
+    bucket: env.GAMES_BUCKET,
+    siteUrl: isLocalhost ? baseUrl : productionUrl,
+  };
 
   const artifacts: ArtifactsConfig | undefined =
     env.ARTIFACTS_ACCOUNT_ID !== undefined &&
@@ -108,7 +111,6 @@ export const getServerContext = () => {
     falDocsBaseUrl: env.FAL_DOCS_BASE_URL,
     falPlatformBaseUrl: env.FAL_PLATFORM_BASE_URL,
     falQueueBaseUrl: env.FAL_QUEUE_BASE_URL,
-    falStorageBaseUrl: env.FAL_STORAGE_BASE_URL,
   };
 
   const decision: DecisionProviderConfig = {

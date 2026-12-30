@@ -23,7 +23,6 @@ export interface MediaProviderConfig {
   falQueueBaseUrl?: string;
   falPlatformBaseUrl?: string;
   falDocsBaseUrl?: string;
-  falStorageBaseUrl?: string;
 }
 
 /**

@@ -35,15 +35,16 @@ policy. Drop each entry once a deploy lists it as safe to remove.
 
 1. The web Worker starts a job through its `MEDIA_JOBS` service binding. This
    Worker has no public route; it answers `/jobs/rcp_<image>_<id>`.
-2. The job's Durable Object fetches the inputs (media-host URLs only), streams
-   them into a fresh container and calls `runRecipe` there.
+2. The job's Durable Object opens the inputs (files we store come from the
+   `GAMES_BUCKET` binding by key, the rest from media hosts), streams them into a
+   fresh container and calls `runRecipe` there.
 3. The container has no internet and is killed at the recipe's time cap.
    `BrowserContainer` is the one exception: it intercepts the playtest's decision
    calls (`CLOUD_DECIDE_URL`), and `DecideProxy` forwards them to the web Worker,
    so no token enters the container.
 4. On done, outputs are copied into the Durable Object's storage (kept 7 days)
    and the container stops. The web Worker follows with one long-poll
-   (`GET /jobs/{id}?wait=N`) and streams each output into generate's storage, so
+   (`GET /jobs/{id}?wait=N`) and puts each output in R2 (kept 30 days), so
    it chains into the next step like any generation.
 
 Billing (hold at the cap, settle to seconds used, $0.01 floor) lives in the
