@@ -17,11 +17,12 @@ import {
   volley,
   volleyTarget,
 } from "./sport.ts";
+import { launch, tumble } from "./launch.ts";
 import type { Sport } from "./sport.ts";
 
 export type { Sport } from "./sport.ts";
 
-export const GOAL_TIME = 4.25;
+export const GOAL_TIME = 5.9;
 
 export type Team = 0 | 1;
 
@@ -63,6 +64,11 @@ export interface Car extends Ball {
   jumping: boolean;
   recharge: number;
   contact: number;
+  blown: number;
+  heading: number;
+  roll: number;
+  spin: number;
+  twist: number;
 }
 
 export interface Pad {
@@ -99,16 +105,21 @@ const kickoffBall = () => ({ vx: 0, vy: 0, vz: 0, x: NET_X, y: MID_Y, z: 0 });
 const kickoffCar = (team: Team) => ({
   ...kickoffBall(),
   angle: team === 0 ? 0 : Math.PI,
+  blown: 0,
   boost: 70,
   boosting: false,
   canDash: false,
   contact: 0,
   dash: 0,
   dashAngle: 0,
+  heading: 0,
   jumping: false,
   recharge: 0,
+  roll: 0,
+  spin: 0,
   steering: 0,
   team,
+  twist: 0,
   x: NET_X - attack(team) * 224,
 });
 
@@ -304,6 +315,16 @@ const bump = (a: Car, b: Car) => {
   return closing;
 };
 
+const holdAtNet = (car: Car) => {
+  const dir = attack(car.team);
+  const limit = NET_X - CAR_RADIUS * dir;
+
+  if ((car.x - limit) * dir > 0) {
+    car.x = limit;
+    car.vx = Math.min(0, car.vx * dir) * dir;
+  }
+};
+
 const strike = (car: Car, ball: Ball, sport: Sport) => {
   if (sport === "volleyball") {
     return volley(car, ball);
@@ -375,6 +396,7 @@ export class Match {
   lastTouch: Team | null = null;
   server: Team = 0;
   serveTime = 0;
+  knockback = true;
   private mode: Sport = "soccer";
   private seed: number;
   private readonly pilots = this.cars.map(() => ({ bias: 0, delay: 0, input: IDLE }));
@@ -517,8 +539,41 @@ export class Match {
     }
   }
 
+  private collide() {
+    const [a, b] = this.cars;
+
+    if (this.sport === "volleyball") {
+      holdAtNet(a);
+      holdAtNet(b);
+
+      return;
+    }
+
+    const collision = bump(a, b);
+
+    if (collision > 44) {
+      this.emit("bump", null, a, collision / 236);
+    }
+  }
+
+  private scatter(dt: number) {
+    for (const car of this.cars) {
+      const impact = Math.max(tumble(car, dt), wall(car, CAR_RADIUS, 0.5));
+
+      if (impact > 70) {
+        this.emit("bump", car.team, car, impact / 260);
+      }
+    }
+
+    this.collide();
+  }
+
   private wait(dt: number) {
     this.phaseTime = Math.max(0, this.phaseTime - dt);
+
+    if (this.phase === "goal" && this.knockback) {
+      this.scatter(dt);
+    }
 
     if (this.phaseTime > 1e-9) {
       return;
@@ -634,6 +689,12 @@ export class Match {
     this.phase = "goal";
     this.phaseTime = GOAL_TIME;
     this.emit("goal", team, this.ball);
+
+    if (this.knockback) {
+      for (const car of this.cars) {
+        launch(car, this.ball, this.random());
+      }
+    }
   }
 
   private playBall(dt: number) {
@@ -700,24 +761,7 @@ export class Match {
     this.drive(a, dt, p1);
     this.drive(b, dt, p2);
 
-    if (this.sport === "volleyball") {
-      for (const car of this.cars) {
-        const dir = attack(car.team);
-        const limit = NET_X - CAR_RADIUS * dir;
-
-        if ((car.x - limit) * dir > 0) {
-          car.x = limit;
-          car.vx = Math.min(0, car.vx * dir) * dir;
-        }
-      }
-    } else {
-      const collision = bump(a, b);
-
-      if (collision > 44) {
-        this.emit("bump", null, a, collision / 236);
-      }
-    }
-
+    this.collide();
     wall(a, CAR_RADIUS, 0.16);
     wall(b, CAR_RADIUS, 0.16);
     this.playBall(dt);

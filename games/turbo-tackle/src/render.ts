@@ -1,7 +1,7 @@
 import { Scene as World, Vector3, WebGLRenderer } from "three";
 
 import { GOAL_TIME } from "./sim.ts";
-import { GoalReplay, REPLAY_START, REPLAY_IMPACT } from "./replay.ts";
+import { FINALE_SPEED, GoalReplay, REPLAY_START, REPLAY_IMPACT } from "./replay.ts";
 import { Blast } from "./blast.ts";
 import { volleyLanding } from "./sport.ts";
 import { courtBall } from "./sport-ball.ts";
@@ -27,6 +27,7 @@ export class Scene {
   };
   private ball = this.balls.soccer;
   readonly tape = new GoalReplay();
+  readonly echoes: MatchEvent[] = [];
   private replaying = false;
   private finish?: MatchEvent;
   private readonly burst = new Blast();
@@ -296,18 +297,31 @@ export class Scene {
     const age = m.phase === "goal" ? GOAL_TIME - m.phaseTime : -1;
     const replay = age >= REPLAY_START && !this.reduced;
     const progress = (age - REPLAY_START) / (REPLAY_IMPACT - REPLAY_START);
-    const viewing = replay && progress < 1 ? this.tape.sample(m, progress) : m;
+    const finale = replay && progress >= 1;
+    const pace = finale ? dt * FINALE_SPEED : dt;
+    this.echoes.length = 0;
+    let viewing = m;
+
+    if (finale) {
+      if (this.lastPhase === "play" && this.finish) {
+        this.echoes.push(this.finish);
+      }
+
+      viewing = this.tape.finale(m, pace, this.echoes);
+    } else if (replay) {
+      viewing = this.tape.sample(m, progress);
+    }
 
     if (replay && !this.replaying) {
       this.clearFx();
     }
 
-    if (replay && progress >= 1 && this.lastPhase === "play" && this.finish) {
-      this.event(this.finish);
+    for (const e of this.echoes) {
+      this.event(e);
     }
 
     this.replaying = replay;
-    this.update(viewing, dt, replay ? age - REPLAY_IMPACT : age);
+    this.update(viewing, pace, replay ? (age - REPLAY_IMPACT) * FINALE_SPEED : age);
 
     return { replay, progress, viewing };
   }
