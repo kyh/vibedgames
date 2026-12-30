@@ -1,172 +1,119 @@
-/* The embedded player's pause button occupies the lower left corner. */
-.embedded #touch {
-  --pause-space: 76px;
-}
-#touch .driver {
-  --dark: #131a4a;
-  --paint: #225cf1;
-  --light: #8bdaff;
-  --shade: #2535a6;
-  --diameter: clamp(48px, 17dvh, 64px);
-  --base: clamp(64px, 23dvh, 76px);
-  --gap: clamp(8px, 3dvh, 18px);
-  display: none;
+#touch .bindings {
   position: absolute;
-  bottom: max(var(--pause-space, 16px), 8dvh, env(safe-area-inset-bottom));
-  align-items: center;
-  gap: var(--gap);
-  user-select: none;
-  touch-action: none;
-}
-
-#touch .away {
-  --paint: #eb3234;
-  --light: #ffc184;
-  --shade: #b81945;
-}
-
-@media (any-pointer: coarse) {
-  #touch[data-mode="solo"] .home,
-  #touch[data-mode="duo"] .driver {
-    display: flex;
-  }
-}
-
-/* Keep the controls in the two side gutters on a wide phone. */
-@media (orientation: landscape) {
-  #touch .driver {
-    flex-direction: column-reverse;
-    width: 80px;
-    left: env(safe-area-inset-left);
-  }
-  #touch .away {
-    right: env(safe-area-inset-right);
-    left: auto;
-  }
-  #touch[data-mode="solo"] .home {
-    right: env(safe-area-inset-right);
-    width: auto;
-  }
-  #touch[data-mode="solo"] .stick {
-    position: absolute;
-    left: calc(40px - var(--base) / 2);
-    bottom: 0;
-  }
-  #touch[data-mode="solo"] button {
-    align-self: end;
-    margin-right: calc(40px - var(--diameter) / 2);
-  }
-}
-
-/* Face the two players toward each other across a phone or tablet. */
-@media (orientation: portrait) {
-  #touch .driver {
-    --clearance: calc((100dvh - var(--field-height)) / 2);
-    --base: clamp(68px, min(29vw, var(--clearance) - 66px), 136px);
-    --diameter: clamp(52px, 16vw, min(88px, var(--base)));
-    --gap: clamp(12px, 4vw, 36px);
-    --margin: calc((var(--clearance) - var(--base)) / 2);
-    right: 7vw;
-    left: 7vw;
-    bottom: max(var(--pause-space, 0px), var(--margin), env(safe-area-inset-bottom));
-  }
-  #touch .home .stick {
-    margin-right: auto;
-  }
-  #touch .away {
-    flex-direction: row-reverse;
-    top: max(54px, var(--margin), env(safe-area-inset-top));
-    bottom: auto;
-  }
-  #touch .away .stick {
-    margin-left: auto;
-  }
-  #touch .away button {
-    rotate: 180deg;
-  }
-}
-
-#touch .stick,
-#touch button {
-  box-sizing: border-box;
-  position: relative;
-  flex: none;
-  touch-action: none;
-  pointer-events: auto;
-  -webkit-tap-highlight-color: transparent;
-  border-radius: 50%;
-}
-
-#touch .stick {
-  width: var(--base);
-  height: var(--base);
-  display: grid;
-  place-items: center;
-  background:
-    radial-gradient(closest-side, var(--dark) 73%, transparent 74%),
-    repeating-conic-gradient(from -5deg, var(--light) 0deg 10deg, #313265 10deg 90deg);
-  border: 3px solid #444b83;
-  box-shadow:
-    0 4px #0a0d26,
-    inset 0 0 0 3px #242756;
-}
-
-#touch .stick div {
-  width: 48%;
-  height: 48%;
-  border-radius: 50%;
-  background: var(--paint);
-  box-shadow:
-    0 4px 0 2px #090e28,
-    inset -3px -5px var(--shade),
-    inset 3px 4px var(--light);
-}
-#touch .stick.held div {
-  outline: 2px solid white;
-}
-
-#touch button {
-  clip-path: none;
-  width: var(--diameter);
-  height: var(--diameter);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border: 0;
-  margin: 0;
-  padding: 0 0 3px;
-  color: #fff;
+  display: none;
+  left: max(1.25vw, 12px, env(safe-area-inset-left));
+  bottom: max(1.9dvh, 10px, env(safe-area-inset-bottom));
+  grid-template-columns: repeat(4, 6.2em);
+  gap: 2px;
   font:
-    normal 10px / 1 Turbo,
+    700 clamp(9px, min(1.05vw, 1.65dvh), 22px) / 1.08 system-ui,
+    sans-serif;
+  letter-spacing: 0.03em;
+  text-align: center;
+}
+.embedded #touch .bindings {
+  bottom: max(54px, env(safe-area-inset-bottom));
+}
+.bindings span {
+  display: grid;
+  gap: 0.22em;
+  color: #c8dbf1;
+  padding: 0.34em 0 0.38em;
+  background: #071733c9;
+  border: 1px solid #dbecff35;
+  text-shadow: 0 1px #0007;
+  white-space: nowrap;
+}
+.bindings b {
+  font:
+    1em/1.12 Turbo,
     monospace;
-  text-shadow: 0 1px var(--shade);
-  background: var(--paint);
-  box-shadow:
-    0 4px 0 3px var(--dark),
-    inset 0 -5px var(--shade),
-    inset 0 4px var(--light);
+  color: white;
 }
-#touch button.held {
-  transform: translateY(3px);
-  box-shadow:
-    0 0 0 3px #fff,
-    inset 0 4px var(--shade);
+.bindings .held {
+  background: #1046a9ed;
+  border-color: #77ddff;
+  color: white;
 }
-#touch button::before {
+.bindings .held b {
+  color: #ffdf47;
+}
+@media (pointer: fine) and (orientation: landscape) and (min-width: 520px) {
+  #touch[data-mode="solo"] .bindings {
+    display: grid;
+  }
+}
+
+.celebrating #touch {
+  visibility: hidden;
+}
+
+#touch .driver {
+  --paint: #267cde;
+  --rim: #a0e9ff;
+}
+#touch .away {
+  --paint: #d94731;
+  --rim: #ffcb9e;
+}
+#touch .vg-btn,
+#touch .vg-stick-base,
+#touch .vg-stick-knob {
+  box-shadow:
+    inset 0 0 0 2px #09122e73,
+    0 2px 1px #02173b80;
+}
+#touch .vg-btn {
+  font-family: Turbo, monospace;
+  gap: 5px;
+  flex-direction: column;
+  text-shadow: 0 2px #031945;
+  background-image: linear-gradient(#1b3066c7, #020c30ee) !important;
+}
+#touch .vg-btn::before {
   content: "";
-  position: static;
-  border: 0;
-  box-shadow: none;
-  z-index: auto;
-  display: block;
-  width: 35%;
-  height: 35%;
-  background: #fff;
+  width: 20px;
+  height: 20px;
+  background: white;
   clip-path: polygon(0 50%, 50% 0, 100% 50%, 70% 50%, 70% 100%, 30% 100%, 30% 50%);
 }
-#touch .boost::before {
+#touch .vg-btn[data-id="boost"]::before {
   clip-path: polygon(42% 0, 89% 0, 59% 38%, 90% 38%, 24% 100%, 41% 57%, 10% 57%);
   background: #ffe63d;
+}
+#touch .vg-btn::after {
+  content: attr(data-id);
+  font-size: 10px;
+}
+@media (pointer: coarse) {
+  #touch .driver:not(.moving)::before {
+    content: "";
+    position: absolute;
+    left: calc(max(15px, env(safe-area-inset-left)) + 6px);
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 8px);
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: 2px solid #deefff77;
+    background: radial-gradient(circle, var(--paint) 0 31%, var(--rim) 32% 35%, #04143188 36%);
+    opacity: 0.65;
+  }
+  .embedded #touch .home:not(.moving)::before {
+    bottom: max(58px, env(safe-area-inset-bottom));
+  }
+  #touch .away:not(.moving)::before {
+    left: calc(50% + 18px);
+  }
+}
+@media (orientation: portrait) {
+  #touch .away .vg-btn {
+    flex-direction: column-reverse;
+  }
+  #touch .away .vg-btn::after,
+  #touch .away .vg-btn::before {
+    rotate: 180deg;
+  }
+  #touch .away:not(.moving)::before {
+    inset: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) auto auto;
+  }
 }
