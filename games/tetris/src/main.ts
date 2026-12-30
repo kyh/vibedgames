@@ -2,9 +2,8 @@ import {
   createSoundToggle,
   isPausable,
   pauseGame,
-  probeWebGL,
+  requireWebGL,
   setPauseHandlers,
-  showWebGLVeil,
 } from "@repo/embed";
 import {
   isPlaytestRequested,
@@ -40,12 +39,7 @@ container.addEventListener("contextmenu", (e) => {
   e.preventDefault();
 });
 
-const webgl = probeWebGL();
-
-if (!webgl.ok) {
-  showWebGLVeil(webgl);
-  throw new Error(`WebGL unavailable: ${webgl.reason}`);
-}
+requireWebGL();
 
 const dense = isCoarsePointer() && window.devicePixelRatio >= 2;
 

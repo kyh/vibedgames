@@ -1,9 +1,11 @@
 import {
   notifyGameStarted,
   pauseGame,
-  probeWebGL,
+  readStored,
+  requireWebGL,
   setPauseHandlers,
-  showWebGLVeil,
+  watchContextLoss,
+  writeStored,
 } from "@repo/embed";
 import {
   isPlaytestRequested,
@@ -12,38 +14,24 @@ import {
   publishTestHooks,
 } from "@vibedgames/playtest";
 import "@fontsource/russo-one/400.css";
+import { joinRoom } from "@repo/embed/room";
 import * as THREE from "three";
 
 import { isMuted, play, setAudioPaused, setDrone, setMuted, unlockAudio } from "./audio/sfx.ts";
 import { Game } from "./game.ts";
 import type { Diagnostics } from "./game.ts";
 import { IS_TOUCH, Input } from "./input.ts";
-import { CREW_MAX, joinRoom } from "./net/session.ts";
 import { pauseOverlay, setPauseOnline } from "./pause-overlay.ts";
 import { Stage } from "./render/scene.ts";
 import { HANGAR, LEVELS, SPECIALS } from "./sim/planes.ts";
 import { CINEMATIC, Hud } from "./ui/hud.ts";
 import { Menu } from "./ui/menu.ts";
 
-const stored = (key: string) => {
-  try {
-    return window.localStorage.getItem(`skyreavers:${key}`);
-  } catch {
-    return null;
-  }
-};
-
-const store = (key: string, value: string) => {
-  try {
-    window.localStorage.setItem(`skyreavers:${key}`, value);
-  } catch {
-    // WARNING: storage can be refused (private mode); choices then last for this visit only.
-  }
-};
-
 const pick = (key: string, max: number, fallback: number) => {
   const n = Number(
-    new URLSearchParams(window.location.search).get(key) ?? stored(key) ?? Number.NaN,
+    new URLSearchParams(window.location.search).get(key) ??
+      readStored(`skyreavers:${key}`) ??
+      Number.NaN,
   );
 
   return Number.isInteger(n) && n >= 0 && n < max ? n : fallback;
@@ -65,14 +53,14 @@ const HANDLES = [
 ];
 
 const savedName = () => {
-  const name = stored("name");
+  const name = readStored("skyreavers:name");
 
   if (name !== null && name !== "") {
     return name;
   }
 
   const made = `${HANDLES[Math.floor(Math.random() * HANDLES.length)] ?? "Ace"}${Math.floor(Math.random() * 90 + 10)}`;
-  store("name", made);
+  writeStored("skyreavers:name", made);
 
   return made;
 };
@@ -84,12 +72,7 @@ if (!container || !ui) {
   throw new Error("missing #game or #ui");
 }
 
-const webgl = probeWebGL();
-
-if (!webgl.ok) {
-  showWebGLVeil(webgl);
-  throw new Error(`WebGL unavailable: ${webgl.reason}`);
-}
+requireWebGL();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 
@@ -97,14 +80,11 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 container.append(renderer.domElement);
 
-renderer.domElement.addEventListener("webglcontextlost", () => {
-  showWebGLVeil(
-    { blocked: false, ok: false, reason: "context lost" },
-    "The browser stopped the graphics (usually low memory).",
-  );
-});
+watchContextLoss(renderer.domElement);
 
 await document.fonts.load("400 40px 'Russo One'").catch(() => null);
+
+const CREW_MAX = 4;
 
 const playtest = isPlaytestRequested();
 const params = new URLSearchParams(window.location.search);
@@ -144,7 +124,6 @@ const begin = () => {
   const client = joinRoom({
     fallbackMs: 4000,
     maxPlayers: CREW_MAX,
-    offline: playtest,
     onEvent: (event, payload, from) => {
       game.onEvent(event, payload, from);
     },
@@ -175,27 +154,27 @@ const menu = new Menu(ui, {
   },
   onLevel: (i) => {
     options.level = i;
-    store("level", String(i));
+    writeStored("skyreavers:level", String(i));
   },
   onName: (name) => {
     options.name = name;
-    store("name", name);
+    writeStored("skyreavers:name", name);
   },
   onPause: () => {
     pauseGame();
   },
   onPlane: (i) => {
     options.plane = i;
-    store("plane", String(i));
+    writeStored("skyreavers:plane", String(i));
   },
   onPlay: begin,
   onSky: (i) => {
     options.sky = i;
-    store("sky", String(i));
+    writeStored("skyreavers:sky", String(i));
   },
   onSpecial: (i) => {
     options.special = i;
-    store("special", String(i));
+    writeStored("skyreavers:special", String(i));
   },
   plane: options.plane,
   sky: options.sky,

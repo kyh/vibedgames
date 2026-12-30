@@ -1,11 +1,10 @@
 import type Phaser from "phaser";
 
 import { RemoteClock } from "@vibedgames/multiplayer";
-import type { Interpolator, PlayerMap } from "@vibedgames/multiplayer";
+import type { Interpolator, JsonValue, PlayerMap } from "@vibedgames/multiplayer";
 
 import { CHAR_ORIGIN_Y, DEPTH, REMOTE_SNAP_PX } from "../config.ts";
 import type { CharAction } from "../data/character.ts";
-import type { JsonValue } from "../json.ts";
 import { farmerTrack, readFarmer } from "./farmer-wire.ts";
 import type { FarmerSample } from "./farmer-wire.ts";
 

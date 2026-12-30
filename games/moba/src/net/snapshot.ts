@@ -1,4 +1,5 @@
-import type { MultiplayerClient } from "@vibedgames/multiplayer";
+import { isJsonNumber, isJsonString } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
 
 import type {
   FxEvent,
@@ -10,8 +11,6 @@ import type {
   World,
 } from "../sim/types.ts";
 import { isSnapshot } from "./rows.ts";
-import { isJsonNumber, isJsonString } from "./json.ts";
-import type { JsonObject, JsonValue } from "./json.ts";
 
 export type Snapshot = {
   now: number;
@@ -64,15 +63,15 @@ export type Tick = {
   /** World.gameTime after the step. */
   g: number;
   /** World-level fields that changed: wave/RNG/id bookkeeping, camps, mines, grounds. */
-  w?: JsonObject;
+  w?: JsonRecord;
   /** Units new this step, every field. */
-  un?: JsonObject[];
+  un?: JsonRecord[];
   /** Units that changed: [id, changed fields] (hero/creep/structure nest one level). */
-  u?: [string, JsonObject][];
+  u?: [string, JsonRecord][];
   /** Units removed this step. */
   ux?: string[];
-  pn?: JsonObject[];
-  p?: [string, JsonObject][];
+  pn?: JsonRecord[];
+  p?: [string, JsonRecord][];
   px?: string[];
   /** One-shot effects since the previous step, in order. */
   f?: FxEvent[];

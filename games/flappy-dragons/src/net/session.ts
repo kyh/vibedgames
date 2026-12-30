@@ -1,46 +1,18 @@
-import { isOfflineRequested } from "@repo/embed";
-import { MultiplayerClient } from "@vibedgames/multiplayer";
-import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
-
-const MULTIPLAYER_HOST = import.meta.env.DEV
-  ? "http://localhost:8787"
-  : "https://party.vibedgames.com";
-
-/** One field of a wire JSON dictionary — unvalidated until narrowed. */
-type WireField = JsonValue | undefined;
-
-export const isJsonObject = (v: WireField): v is JsonRecord =>
-  Object.prototype.toString.call(v) === "[object Object]";
-
-export const isJsonNumber = (v: WireField): v is number => Number.isFinite(v);
-
-export const isJsonString = (v: WireField): v is string =>
-  Object.prototype.toString.call(v) === "[object String]";
+import { joinRoom } from "@repo/embed/room";
+import type { JsonRecord, MultiplayerClient } from "@vibedgames/multiplayer";
 
 export interface NetSessionOptions {
   room: string;
   maxPlayers?: number;
   /** Go solo when no room has admitted the client within this long (ms of rendered frames). */
   fallbackMs: number;
-  /**
-   * Solo from the first frame: the client never dials. A playtest runs so,
-   * and must never join (or stage state into) the shared public room.
-   */
-  offline: boolean;
 }
 
 export class NetSession {
   readonly client: MultiplayerClient;
 
   constructor(opts: NetSessionOptions) {
-    this.client = new MultiplayerClient({
-      fallbackMs: opts.fallbackMs,
-      host: MULTIPLAYER_HOST,
-      maxPlayers: opts.maxPlayers,
-      offline: opts.offline || isOfflineRequested(),
-      party: "vg-server",
-      room: opts.room,
-    });
+    this.client = joinRoom(opts);
   }
 
   /**

@@ -1,23 +1,27 @@
+import { joinRoom } from "@repo/embed/room";
+
 import { arenaRadius, cover } from "./arena.ts";
 import { selectKit, icon } from "./select.ts";
 import { spellsFor, heroFor, kitCount } from "./heroes.ts";
 import { z as schema } from "zod";
-import { aimAt, bindAim, freePointer, lookKeys, resetSight, sight } from "./aim.ts";
-import { enableAudio, sound, windVolume } from "./audio.ts";
-import type { JsonValue } from "@vibedgames/multiplayer";
+import { aimAt, bindAim, freePointer, lookKeys, lookStick, resetSight, sight } from "./aim.ts";
+import { createMute, enableAudio, sound, windVolume } from "./audio.ts";
 import { GuestMotion } from "./prediction.ts";
 import { worldPacket, inputPacket, snapshot, latchInput } from "./wire.ts";
 import type { Game, Input } from "./sim.ts";
-import { MultiplayerClient, FixedRate, Interpolator, lerp } from "@vibedgames/multiplayer";
-import { attachDomGamepad } from "@vibedgames/gamepad/dom";
+import { FixedRate, Interpolator, lerp } from "@vibedgames/multiplayer";
+import type { JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
+import { PhysicalGamepad, attachDomGamepad } from "@vibedgames/gamepad/dom";
 import {
-  isEmbedded,
+  createSoundToggle,
   notifyGameStarted,
   pauseGame,
+  requireWebGL,
   resumeGame,
+  resumeOnPadPress,
   setPauseHandlers,
 } from "@repo/embed";
-import { publishDiagnostics } from "@vibedgames/playtest";
+import { isPlaytestRequested, publishDiagnostics, publishTestHooks } from "@vibedgames/playtest";
 import { fresh, step, ai, upgradesFor, at } from "./sim.ts";
 
 import {
@@ -29,6 +33,8 @@ import {
   resetCombat,
   touch as touchLayout,
 } from "./hud.ts";
+
+requireWebGL();
 
 const portable = Boolean(window.riftFiles);
 
@@ -64,7 +70,12 @@ const loadAssets = async () => {
 
 const assets = loadAssets();
 const pad = attachDomGamepad({ buttons: [], stick: { region: ({ x }) => x < innerWidth / 2 } });
-let mute = false;
+
+const controller = new PhysicalGamepad({
+  bindings: { dodge: ["b", "lb"], fire: ["rt"], first: ["x"], second: ["y", "rb"] },
+});
+
+const PAD_SPELLS = ["fire", "dodge", "first", "second"];
 
 const audio = () => {
   enableAudio(playing);
@@ -74,21 +85,9 @@ addEventListener("pointerdown", audio, { once: true });
 
 addEventListener("keydown", audio, { once: true });
 
-const volume = () => {
-  $("#mute").innerHTML =
-    `<svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M2 9H6L12 4V20L6 15H2Z ${
-      mute ? "M16 9L22 15M22 9L16 15" : "M16 8Q20 12 16 16M19 5Q26 12 19 19"
-    }"/></svg>`;
-};
+const mute = createMute(() => playing);
 
-volume();
-
-click("#mute", () => {
-  const { output, ctx } = enableAudio(playing);
-  mute = !mute;
-  output.gain.setTargetAtTime(mute ? 0 : 1, ctx.currentTime, 0.02);
-  volume();
-});
+createSoundToggle(menu, { className: "rift-sound", mute });
 
 let state = fresh();
 let kit = 2;
@@ -438,9 +437,7 @@ const connect = async (id: string) => {
 
   waiting("Connecting…");
   guest.clear();
-  net = new MultiplayerClient({
-    host: "https://party.vibedgames.com",
-    party: "vg-server",
+  net = joinRoom({
     room: `riftveil-heroes-v4-${id}`,
     maxPlayers: 8,
     fallbackMs: 7500,
@@ -644,6 +641,10 @@ const syncMatch = (
 
 const pausable = () => playing && (state.phase === "fight" || state.phase === "ready");
 
+let stopPadMenu = () => {
+  paused = false;
+};
+
 const showPause = () => {
   if (!pausable()) {
     resumeGame();
@@ -665,6 +666,9 @@ const showPause = () => {
   );
   click("#resume", resumeGame);
   click("#quit", home);
+  createSoundToggle($("aside article"), { className: "rift-sound", mute });
+  stopPadMenu();
+  stopPadMenu = resumeOnPadPress(panel);
 };
 
 setPauseHandlers({
@@ -673,15 +677,12 @@ setPauseHandlers({
   onResume: () => {
     if (paused) {
       panel.hidden = true;
+      stopPadMenu();
     }
 
     paused = false;
   },
 });
-
-$("#pause").hidden = isEmbedded();
-
-click("#pause", pauseGame);
 
 click("#intel", toggleStandings);
 
@@ -779,10 +780,6 @@ window.addEventListener("keydown", (e) => {
     }
   }
 
-  if (e.code === "KeyM") {
-    $("#mute").click();
-  }
-
   if ((e.code === "Space" || e.code.startsWith("Arrow")) && canAim()) {
     e.preventDefault();
   }
@@ -813,8 +810,49 @@ window.addEventListener("blur", () => {
   }
 });
 
+const readController = (dt: number) => {
+  controller.update();
+
+  if (!playing || paused) {
+    return;
+  }
+
+  if (controller.justPressed("start")) {
+    pauseGame();
+
+    return;
+  }
+
+  if (phase === "pick") {
+    const move = Number(controller.justPressed("right")) - Number(controller.justPressed("left"));
+
+    if (move !== 0) {
+      $(`#pick${(Math.max(0, pick) + move + 3) % 3}`).click();
+    }
+
+    return;
+  }
+
+  if (controller.justPressed("select") && pausable()) {
+    toggleStandings();
+  }
+
+  for (const [i, action] of [...PAD_SPELLS, "a"].entries()) {
+    if (controller.justPressed(action)) {
+      taps[i] = true;
+    }
+  }
+
+  const look = controller.getStick("right");
+
+  if (canAim() && !look.inDeadZone) {
+    lookStick(look.dx, look.dy, dt);
+  }
+};
+
 const controls: (dt: number) => Input = (dt) => {
   pad.update();
+  readController(dt);
   const stick = pad.getStick();
   let x = Number(Boolean(keys.KeyD)) - Number(Boolean(keys.KeyA));
   let z = Number(Boolean(keys.KeyS)) - Number(Boolean(keys.KeyW));
@@ -822,6 +860,13 @@ const controls: (dt: number) => Input = (dt) => {
   if (stick.active && !stick.inDeadZone) {
     x = stick.dx / 55;
     z = stick.dy / 55;
+  }
+
+  const left = controller.getStick();
+
+  if (!left.inDeadZone) {
+    x = left.dx;
+    z = left.dy;
   }
 
   if (paused || !playing) {
@@ -847,6 +892,7 @@ const controls: (dt: number) => Input = (dt) => {
         keys[k] === true ||
         touch[i] === true ||
         taps[i] === true ||
+        controller.isButtonDown(at(PAD_SPELLS, i)) ||
         (i === 0 && keys.mouse === true),
     ),
   };
@@ -1219,7 +1265,6 @@ const code = params.get("room");
 
 if (params.has("viewer") && !portable) {
   menu.hidden = true;
-  $("#mute").hidden = true;
   const { startViewer } = await import("./viewer.ts");
   startViewer();
 } else if (code !== null && /^[a-z0-9-]{1,50}$/iu.test(code)) {
@@ -1260,5 +1305,20 @@ export interface RiftDiagnostics {
 }
 
 publishDiagnostics(diagnostics);
+
+if (import.meta.env.DEV || isPlaytestRequested()) {
+  publishTestHooks({
+    setState: async (next) => {
+      const enter = new Map<string, () => void | Promise<void>>([
+        ["active-play", solo],
+        ["menu", home],
+      ]).get(next);
+
+      await enter?.();
+
+      return enter ? { state: next } : undefined;
+    },
+  });
+}
 
 requestAnimationFrame(frame);

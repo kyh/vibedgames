@@ -1,3 +1,4 @@
+import { readStored, writeStored } from "@repo/embed";
 import type Phaser from "phaser";
 import type { Scene } from "phaser";
 
@@ -59,22 +60,6 @@ interface Card {
   done: number | null;
 }
 
-const known = () => {
-  try {
-    return localStorage.getItem(KEY) === "1";
-  } catch {
-    return false;
-  }
-};
-
-const remember = () => {
-  try {
-    localStorage.setItem(KEY, "1");
-  } catch {
-    console.info("Lunerfall cannot store that the controls are learnt");
-  }
-};
-
 /** The first night's row of moves: each goes once it has been made, and never comes back. */
 export class Coach {
   private cards: Card[] = [];
@@ -83,7 +68,7 @@ export class Coach {
   constructor(scene: Scene, touch: boolean) {
     this.touch = touch;
 
-    if (known()) {
+    if (readStored(KEY) === "1") {
       return;
     }
 
@@ -174,7 +159,7 @@ export class Coach {
     });
 
     if (this.cards.length === 0) {
-      remember();
+      writeStored(KEY, "1");
     }
   }
 

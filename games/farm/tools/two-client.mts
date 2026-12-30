@@ -1,5 +1,4 @@
-import { parseJson } from "@vibedgames/multiplayer";
-import { isJsonObject } from "../src/json.ts";
+import { isJsonObject, parseJson } from "@vibedgames/multiplayer";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 

@@ -1,8 +1,14 @@
-import { Interpolator, RemoteClock, lerp, lerpAngle } from "@vibedgames/multiplayer";
-import type { SenderClock } from "@vibedgames/multiplayer";
+import {
+  Interpolator,
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  lerp,
+  lerpAngle,
+  RemoteClock,
+} from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue, SenderClock } from "@vibedgames/multiplayer";
 import { INTERP_DELAY_MS } from "../data/config.ts";
-import { isJsonNumber, isJsonObject, isJsonString } from "../data/json.ts";
-import type { JsonObject, JsonValue } from "../data/json.ts";
 import { firstCover } from "../sim/cover.ts";
 import { ALL_ABILITY_KEYS } from "../sim/types.ts";
 import type { PendingStrike, Projectile, Unit, World } from "../sim/types.ts";
@@ -113,7 +119,7 @@ const OWN_SKIP = new Set([
 
 const NO_SKIP = new Set<string>();
 
-const UNIT_TEMPLATE: JsonObject = { ...blankUnit(), campId: "", homeX: 0, homeY: 0 };
+const UNIT_TEMPLATE: JsonRecord = { ...blankUnit(), campId: "", homeX: 0, homeY: 0 };
 const PHASES: World["phase"][] = ["lobby", "playing", "ended"];
 
 const fits = (proto: JsonValue | undefined, value: JsonValue) => {
@@ -137,9 +143,9 @@ const fits = (proto: JsonValue | undefined, value: JsonValue) => {
 };
 
 const assignRow = (
-  target: JsonObject,
-  row: JsonObject,
-  template: JsonObject,
+  target: JsonRecord,
+  row: JsonRecord,
+  template: JsonRecord,
   skip: ReadonlySet<string>,
 ) => {
   for (const [key, value] of Object.entries(row)) {
@@ -149,7 +155,7 @@ const assignRow = (
   }
 };
 
-const isRowMap = (v: JsonValue | undefined): v is Record<string, JsonObject> =>
+const isRowMap = (v: JsonValue | undefined): v is Record<string, JsonRecord> =>
   isJsonObject(v) && Object.values(v).every((row) => isJsonObject(row));
 
 const idList = (v: JsonValue | undefined) =>
@@ -236,7 +242,7 @@ const blankProjectile: () => Projectile = () => ({
   y: 0,
 });
 
-const PROJECTILE_TEMPLATE: JsonObject = blankProjectile();
+const PROJECTILE_TEMPLATE: JsonRecord = blankProjectile();
 
 const blankGround = () => ({
   effect: "",
@@ -251,7 +257,7 @@ const blankGround = () => ({
   y: 0,
 });
 
-const GROUND_TEMPLATE: JsonObject = {
+const GROUND_TEMPLATE: JsonRecord = {
   ...blankGround(),
   allyHps: 0,
   detonateAt: 0,
@@ -278,17 +284,17 @@ const blankCoin = () => ({
   y: 0,
 });
 
-const COIN_TEMPLATE: JsonObject = { ...blankCoin(), loot: false };
+const COIN_TEMPLATE: JsonRecord = { ...blankCoin(), loot: false };
 
 const blankDelivery = () => ({ expireAt: 0, id: "", x: 0, y: 0 });
-const DELIVERY_TEMPLATE: JsonObject = blankDelivery();
+const DELIVERY_TEMPLATE: JsonRecord = blankDelivery();
 
-const applyListRows = <T extends JsonObject & { id: string }>(
+const applyListRows = <T extends JsonRecord & { id: string }>(
   list: T[],
-  rows: Record<string, JsonObject> | undefined,
+  rows: Record<string, JsonRecord> | undefined,
   gone: string[] | undefined,
   make: () => T,
-  template: JsonObject,
+  template: JsonRecord,
   required: string,
 ) => {
   let out = list;
@@ -348,7 +354,7 @@ const parseStrike = (v: JsonValue) => {
   return strike;
 };
 
-const applyBookkeeping = (world: World, row: JsonObject) => {
+const applyBookkeeping = (world: World, row: JsonRecord) => {
   const { seq, rngState, campRespawnAt, strikes } = row;
 
   if (isJsonNumber(seq)) {
@@ -419,12 +425,12 @@ const applyScalars = (world: World, frame: Frame) => {
   }
 
   if (boss) {
-    const target: JsonObject = world.boss;
+    const target: JsonRecord = world.boss;
     assignRow(target, boss, { ...world.boss }, NO_SKIP);
   }
 };
 
-const updatePose = (body: RemoteBody, row: JsonObject) => {
+const updatePose = (body: RemoteBody, row: JsonRecord) => {
   const { x, y, aimX, aimY, alive } = row;
   const pose = { ...body.pose };
 
@@ -782,7 +788,7 @@ export class NetMirror {
     }
   }
 
-  private takeRow(world: World, id: string, row: JsonObject) {
+  private takeRow(world: World, id: string, row: JsonRecord) {
     if (id === this.ownId) {
       this.updateOwn(row);
 
@@ -829,7 +835,7 @@ export class NetMirror {
         world.units.set(id, u);
       }
 
-      const fields: JsonObject = u;
+      const fields: JsonRecord = u;
 
       if (id === this.ownId) {
         assignRow(fields, row, UNIT_TEMPLATE, created ? NO_SKIP : OWN_SKIP);
@@ -863,7 +869,7 @@ export class NetMirror {
       const base = this.shots.get(id) ?? { n: frame.n, x: p.x, y: p.y };
       p.x = base.x;
       p.y = base.y;
-      const fields: JsonObject = p;
+      const fields: JsonRecord = p;
       assignRow(fields, row, PROJECTILE_TEMPLATE, NO_SKIP);
 
       if (row.x !== undefined || row.y !== undefined) {
@@ -897,7 +903,7 @@ export class NetMirror {
     }
   }
 
-  private updateOwn(row: JsonObject) {
+  private updateOwn(row: JsonRecord) {
     const { x, y, alive, ack, ackAt, dashUntil, dashVx, dashVy, jumpUntil } = row;
 
     if (!this.own && !(isJsonNumber(x) && isJsonNumber(y))) {

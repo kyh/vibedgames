@@ -1,3 +1,5 @@
+import { runTrailer } from "@repo/embed/trailer";
+import type { TrailerScene } from "@repo/embed/trailer";
 import type { Game } from "phaser";
 import { Math as PhaserMath, Scene, Scenes } from "phaser";
 
@@ -13,8 +15,6 @@ import { createWorld, dashHero, issueOrder, spawnCreepAt, spawnHero, step } from
 import type { Unit, World } from "../sim/types.ts";
 import { resetSound, resumeAudio, setMutedTransient, sfx } from "../render/audio.ts";
 import { WorldView } from "../render/view.ts";
-import { runTrailer } from "./trailer-shell.ts";
-import type { TrailerScene } from "./trailer-shell.ts";
 
 const ABILITY_KEYS: AbilityKey[] = ["Q", "W", "E", "R"];
 

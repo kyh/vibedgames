@@ -1,10 +1,17 @@
-import { FixedRate, Interpolator, RemoteClock, lerp } from "@vibedgames/multiplayer";
+import {
+  FixedRate,
+  Interpolator,
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  lerp,
+  RemoteClock,
+} from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
 import { NET_TICK_HZ } from "../config.ts";
 import { CHAR_FRAMES } from "../data/character.ts";
 import type { CharAction } from "../data/character.ts";
-import { isJsonNumber, isJsonObject, isJsonString } from "../json.ts";
-import type { JsonObject, JsonValue } from "../json.ts";
 
 /** One remote farmer at one moment, as its sender reported it. */
 export interface FarmerSample {
@@ -132,7 +139,7 @@ export class FarmerSender {
   private snapshot(body: FarmerBody, moving: boolean, revision: number, now: number) {
     const { anims } = body;
 
-    const update: JsonObject = {
+    const update: JsonRecord = {
       f: body.flipX,
       h: false,
       m: moving,

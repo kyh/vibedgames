@@ -4,8 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --port 5198",
     "build": "vite build",
+    "clean": "rm -rf .turbo dist node_modules",
+    "dev": "vite",
+    "preview": "vite preview",
     "test": "node --test src/sim.test.ts src/motion.test.ts",
     "typecheck": "tsrs --noEmit"
   },

@@ -1,3 +1,6 @@
+import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
+
 import { HERO_NAMES, ENEMY_NAMES } from "../data/animations.ts";
 import type { HeroName, EnemyName } from "../data/animations.ts";
 import { OMENS } from "../data/omens.ts";
@@ -9,8 +12,6 @@ import type { BossBodyCheckpoint } from "../entities/boss-body.ts";
 import type { DirectorCheckpoint, FallKind, Spawn } from "../sys/director.ts";
 import type { VersusCheckpoint } from "../sys/versus.ts";
 import type { ShotLook } from "../state/room-state.ts";
-import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
-import type { JsonObject, JsonValue } from "./json.ts";
 import { BOSS_STATES, ENEMY_STATES } from "./snapshot.ts";
 import type { NetRoom } from "./snapshot.ts";
 
@@ -166,9 +167,9 @@ const integer = (v: JsonValue | undefined): v is number =>
 
 const face = (v: JsonValue | undefined): v is 1 | -1 => v === 1 || v === -1;
 
-const nums = (v: JsonObject, keys: readonly string[]) => keys.every((k) => isJsonNumber(v[k]));
+const nums = (v: JsonRecord, keys: readonly string[]) => keys.every((k) => isJsonNumber(v[k]));
 
-const bools = (v: JsonObject, keys: readonly string[]) => keys.every((k) => bool(v[k]));
+const bools = (v: JsonRecord, keys: readonly string[]) => keys.every((k) => bool(v[k]));
 const numbers = (v: JsonValue | undefined): v is number[] => Array.isArray(v) && v.every(integer);
 const ids = (v: JsonValue | undefined): v is string[] => Array.isArray(v) && v.every(id);
 const relic = (v: JsonValue | undefined): v is string => RELICS.some((r) => r.id === v);
@@ -408,7 +409,7 @@ const room = (v: JsonValue | undefined): v is NetRoom =>
   integer(v.seed) &&
   v.seed <= 0xff_ff_ff_ff;
 
-const header = (v: JsonObject) =>
+const header = (v: JsonRecord) =>
   v.version === 1 &&
   id(v.runId) &&
   id(v.writer) &&
@@ -424,7 +425,7 @@ const seats = (v: JsonValue | undefined): v is CheckpointSeats =>
   nullableId(v.guest) &&
   (v.host === null || v.host !== v.guest);
 
-const actors = (v: JsonObject) =>
+const actors = (v: JsonRecord) =>
   Array.isArray(v.players) &&
   v.players.length <= 2 &&
   v.players.every(player) &&
@@ -432,7 +433,7 @@ const actors = (v: JsonObject) =>
   v.enemies.every(enemy) &&
   (v.boss === null || isBossCheckpoint(v.boss));
 
-const projectiles = (v: JsonObject) =>
+const projectiles = (v: JsonRecord) =>
   Array.isArray(v.arrows) &&
   v.arrows.every(arrow) &&
   Array.isArray(v.shots) &&
@@ -440,7 +441,7 @@ const projectiles = (v: JsonObject) =>
   Array.isArray(v.hazards) &&
   v.hazards.every(hazard);
 
-const drops = (v: JsonObject) =>
+const drops = (v: JsonRecord) =>
   Array.isArray(v.rifts) &&
   v.rifts.every(rift) &&
   Array.isArray(v.pickups) &&
@@ -491,14 +492,14 @@ const mods = (v: JsonValue | undefined): v is RunMods =>
     "ember",
   ]);
 
-const loot = (v: JsonObject) =>
+const loot = (v: JsonRecord) =>
   Array.isArray(v.relics) &&
   v.relics.every(relic) &&
   Array.isArray(v.merchant) &&
   v.merchant.every(merchant) &&
   (v.fountain === null || (isJsonObject(v.fountain) && bool(v.fountain.used)));
 
-const counters = (v: JsonObject) =>
+const counters = (v: JsonRecord) =>
   nums(v, [
     "bossDeathAge",
     "hearts",
@@ -523,7 +524,7 @@ const counters = (v: JsonObject) =>
 const lastStand = (v: JsonValue | undefined) =>
   v === null || (isJsonObject(v) && id(v.id) && nums(v, ["bleed", "revive"]));
 
-const mode = (v: JsonObject) => {
+const mode = (v: JsonRecord) => {
   if (v.mode === "versus") {
     return versus(v.versus) && v.lastStand === null;
   }

@@ -1,8 +1,13 @@
 import { KILL_GOAL_FFA } from "../data/config.ts";
-import { createSoundToggle, isOfflineRequested, watchControlContext } from "@repo/embed";
+import {
+  createSoundToggle,
+  isOfflineRequested,
+  readStored,
+  watchControlContext,
+  writeStored,
+} from "@repo/embed";
 import type { MuteAccessor } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
-import { readPreference, savePreference } from "../data/preferences.ts";
 import { AbilityGuide } from "../render/ability-guide.ts";
 import { CHAMPIONS } from "../data/champions.ts";
 import { buildControlsStrip, ensureControlCardStyle } from "../render/pause-overlay.ts";
@@ -272,7 +277,7 @@ export class Menu {
 
   private build() {
     const params = new URLSearchParams(location.search);
-    const name = params.get("name") ?? readPreference("ba-name") ?? "";
+    const name = params.get("name") ?? readStored("ba-name") ?? "";
     const offline = isOfflineRequested();
 
     const chips = CHAMPIONS.map(
@@ -573,8 +578,8 @@ export class Menu {
       return;
     }
 
-    savePreference("ba-champ", opts.champId);
-    savePreference("ba-name", opts.name);
+    writeStored("ba-champ", opts.champId);
+    writeStored("ba-name", opts.name);
     this.remove();
     this.opts.onStart(opts);
   }

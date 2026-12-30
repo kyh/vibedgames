@@ -1,22 +1,11 @@
-import { isOfflineRequested } from "@repo/embed";
-import { MultiplayerClient } from "@vibedgames/multiplayer";
-import { isPlaytestRequested } from "@vibedgames/playtest";
-import type { JsonRecord, JsonValue, Player, PlayerMap, TickInfo } from "@vibedgames/multiplayer";
-
-const MULTIPLAYER_HOST = import.meta.env.DEV
-  ? "http://localhost:8787"
-  : "https://party.vibedgames.com";
-
-/** One field of a wire JSON dictionary — unvalidated until narrowed. */
-type WireField = JsonValue | undefined;
-
-export const isJsonObject = (v: WireField): v is JsonRecord =>
-  Object.prototype.toString.call(v) === "[object Object]";
-
-export const isJsonNumber = (v: WireField): v is number => Number.isFinite(v);
-
-export const isJsonString = (v: WireField): v is string =>
-  Object.prototype.toString.call(v) === "[object String]";
+import { joinRoom } from "@repo/embed/room";
+import type {
+  JsonValue,
+  MultiplayerClient,
+  Player,
+  PlayerMap,
+  TickInfo,
+} from "@vibedgames/multiplayer";
 
 export interface NetSessionOptions {
   room: string;
@@ -38,17 +27,7 @@ export class NetSession {
   private other: Player | null = null;
 
   constructor(opts: NetSessionOptions) {
-    this.client = new MultiplayerClient({
-      fallbackMs: opts.fallbackMs,
-      host: MULTIPLAYER_HOST,
-      maxPlayers: opts.maxPlayers,
-      offline: isOfflineRequested() || isPlaytestRequested(),
-      onEvent: opts.onEvent,
-      onTick: opts.onTick,
-      party: "vg-server",
-      room: opts.room,
-      tickRate: opts.tickRate,
-    });
+    this.client = joinRoom(opts);
   }
 
   /** "connecting" until a room admits this client (an overflow redirect

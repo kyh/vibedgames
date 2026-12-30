@@ -4,7 +4,7 @@ Third-person spell combat for eight fighters. Every seat competes individually. 
 
 ## Play
 
-Run `pnpm dev:riftveil` at the repository root or `pnpm --filter @repo/riftveil dev` and visit http://localhost:5198 with WebGL 2 enabled.
+Run `pnpm dev:riftveil` at the repository root or `pnpm --filter @repo/riftveil dev` and visit http://localhost:5201 with WebGL 2 enabled.
 
 - **Practice vs AI** pits you against seven bots.
 - **Create online match** opens the lobby. Copy the invite link, share it, and choose **Start match** when ready. Both players need access to the same game URL. A localhost link only works on that computer.
@@ -53,7 +53,10 @@ Open `/?viewer=1` for every fighter's movement, dodges, casts and hit reactions 
 | E                                | Cast your second equipped spell                         |
 | Tab or tap the flag              | Toggle standings and radar                              |
 | Escape                           | Pause practice or open the live match menu              |
-| M                                | Toggle the sound mix                                    |
+
+A controller plays too: sticks move and aim, RT fires, A jumps, B dodges, X and Y cast your two spells, Start pauses and Back toggles standings.
+
+The game starts silent. Turn sound on with the speaker on the title screen or the pause menu; your choice is remembered.
 
 On the 28-metre platform, blue obelisks block incoming bolts and shockwaves permanently. Amber crystals lose one glowing band per bolt and shatter on the third hit. Ground spells can strike behind cover. Gain enough height to clear a bolt, a shockwave or a marked ground strike. Jumping does not shield you from the lava.
 
@@ -65,7 +68,7 @@ Use the spell icons on touchscreens. Landscape offers the most room. The numbers
 
 Run `pnpm build` here, then `node tools/portable.mts` to create `dist/Riftveil.html`. The web build can also be served directly from dist at the root of an HTTP site. Run `pnpm test` for deterministic combat tests.
 
-With the development server running and Chromium installed at /usr/bin/chromium, run `node tools/check.mts` to capture practice. The following tests use private rooms on the live relay.
+With the development server running and Chromium installed at /usr/bin/chromium, run `node tools/check.mts` to capture practice. The following tests use private rooms on the local relay, so run `pnpm dev:party` too.
 
 | Command                          | Coverage                                                                                       |
 | -------------------------------- | ---------------------------------------------------------------------------------------------- |

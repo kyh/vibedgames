@@ -283,7 +283,6 @@ export class Game {
     this.lighting = new Lighting(this.scene, this.pipeline);
     this.lighting.applyQuality(this.pipeline.quality);
     this.audio = new GameAudio();
-    this.audio.muted = saved.muted !== false;
     this.input = new Input(this.pipeline.renderer.domElement, mustGet("super"), mustGet("evade"));
     this.input.onTouchMode = (on) => {
       this.hud.setTouchMode(on);
@@ -414,7 +413,6 @@ export class Game {
       autoTime: this.autoTime,
       bloom: this.pipeline.toggles.bloom,
       difficulty: this.difficultyName,
-      muted: this.audio.muted,
       quality: this.userPickedQuality ? this.pipeline.qualityName : undefined,
       time: this.lighting.time,
     });
@@ -452,7 +450,6 @@ export class Game {
   setMuted(muted: boolean) {
     this.audio.setMuted(muted);
     this.hud.syncSettings();
-    this.save();
   }
 
   cycleTime() {

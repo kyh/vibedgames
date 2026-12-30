@@ -1,12 +1,14 @@
 import {
   controlHints,
+  createSoundToggle,
   isEmbedded,
   notifyGameStarted,
   pauseGame,
+  requireWebGL,
   resumeGame,
+  resumeOnPadPress,
   setPauseHandlers,
-  showWebGLVeil,
-  probeWebGL,
+  watchContextLoss,
 } from "@repo/embed";
 import { publishDiagnostics, publishTestHooks, isPlaytestRequested } from "@vibedgames/playtest";
 import "./style.css";
@@ -109,24 +111,9 @@ for (const id of heroIds) {
 
 select(0);
 
-const paintSound = () => {
-  const symbol = icon(audio.muted ? "mute" : "speaker");
-  el("sound").innerHTML = symbol;
-  el("sound").setAttribute("aria-pressed", String(!audio.muted));
-  el("audio").innerHTML = symbol + (audio.muted ? "Muted" : "Sound");
-};
-
-const toggle = () => {
-  audio.toggle();
-  paintSound();
-  audio.menu(false);
-};
-
-paintSound();
-
-el("sound").addEventListener("click", toggle);
-
-el("audio").addEventListener("click", toggle);
+for (const home of ["sound", "audio"]) {
+  createSoundToggle(el(home), { className: "paper-sound", mute: audio.mute });
+}
 
 const slider = el("sensitivity");
 
@@ -246,13 +233,7 @@ const start = (seed?: number) => {
   }
 
   if (!view) {
-    const graphics = probeWebGL();
-
-    if (!graphics.ok) {
-      showWebGLVeil(graphics);
-
-      return;
-    }
+    requireWebGL();
   }
 
   maps.dialog.close();
@@ -286,6 +267,10 @@ const handleProceed = () => {
   }
 };
 
+let stopPadMenu = () => {
+  wrapperPaused = false;
+};
+
 setPauseHandlers({
   escapePauses: () => screen === "play",
   onPause: () => {
@@ -293,10 +278,13 @@ setPauseHandlers({
 
     if (screen === "play") {
       show("pause");
+      stopPadMenu();
+      stopPadMenu = resumeOnPadPress(dialog);
     }
   },
   onResume: () => {
     wrapperPaused = false;
+    stopPadMenu();
 
     if (screen === "pause") {
       dialog.close();
@@ -323,8 +311,6 @@ el("deploy").addEventListener("click", () => {
   start();
 });
 
-el("pause").addEventListener("click", pauseGame);
-
 el("back").addEventListener("click", lobby);
 
 const heroKey = (e: KeyboardEvent) => {
@@ -346,10 +332,6 @@ const heroKey = (e: KeyboardEvent) => {
 window.addEventListener("keydown", (e) => {
   if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) {
     return;
-  }
-
-  if (e.code === "KeyM") {
-    toggle();
   }
 
   if (screen !== "lobby" || maps.dialog.open) {
@@ -405,13 +387,12 @@ window.addEventListener("resize", () => {
   }
 });
 
-canvas.addEventListener("webglcontextlost", () => {
+watchContextLoss(canvas, () => {
   if (screen === "play") {
     pauseGame();
   }
 
   dialog.close();
-  showWebGLVeil({ blocked: false, ok: false, reason: "context lost" });
 });
 
 const loop = (time: number) => {
@@ -469,7 +450,7 @@ publishDiagnostics(() => ({
   hero: heroes[choice].name,
   lineup: screen === "lobby" ? [] : game.actors.map((a) => heroes[a.hero].name),
   map: maps.selection.name,
-  muted: audio.muted,
+  muted: audio.mute.get(),
   player: screen === "lobby" ? null : playerSnapshot(),
   reducedMotion,
   remaining: game.remaining,

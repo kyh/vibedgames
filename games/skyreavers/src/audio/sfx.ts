@@ -1,4 +1,6 @@
-const MUTE_KEY = "skyreavers:muted";
+import { createMuteSetting } from "@repo/embed";
+
+const savedSound = createMuteSetting("skyreavers");
 
 interface Voice {
   at: number;
@@ -19,14 +21,7 @@ let drone: {
   filter: BiquadFilterNode;
 } | null = null;
 
-let muted = (() => {
-  try {
-    return window.localStorage.getItem(MUTE_KEY) === "1";
-  } catch {
-    return false;
-  }
-})();
-
+let muted = savedSound.get();
 let paused = false;
 const recent: Voice[] = [];
 
@@ -36,12 +31,7 @@ export const isMuted = () => muted;
 
 export const setMuted = (on: boolean) => {
   muted = on;
-
-  try {
-    window.localStorage.setItem(MUTE_KEY, on ? "1" : "0");
-  } catch {
-    // WARNING: private mode can refuse storage; the toggle still works for this visit.
-  }
+  savedSound.set(on);
 
   if (master && ctx) {
     master.gain.setTargetAtTime(level(), ctx.currentTime, 0.03);

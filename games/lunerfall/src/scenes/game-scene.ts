@@ -4,6 +4,7 @@ import { attachVirtualGamepad } from "@vibedgames/gamepad/phaser";
 import type { ButtonOptions, PhaserGamepad, Viewport } from "@vibedgames/gamepad/phaser";
 
 import { pauseGame, resumeGame } from "@repo/embed";
+import { isJsonString, isJsonValue } from "@vibedgames/multiplayer";
 import { sfx } from "../audio/sfx.ts";
 import {
   BASE_H,
@@ -26,7 +27,6 @@ import type { HeroDef } from "../data/heroes.ts";
 import { RELICS } from "../data/relics.ts";
 import type { Enemy } from "../entities/enemy.ts";
 import { Player } from "../entities/player.ts";
-import { isJsonString, isJsonValue } from "../net/json.ts";
 import { FALL_COLOR, fallOf } from "../render/drops.ts";
 import { Orbit } from "../render/orbit.ts";
 import { newRoomState } from "../state/room-state.ts";

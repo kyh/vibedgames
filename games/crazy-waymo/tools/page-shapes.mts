@@ -1,6 +1,5 @@
+import type { JsonValue } from "@vibedgames/multiplayer";
 import { z } from "zod";
-
-import type { JsonValue } from "../src/shared/json.ts";
 
 const uv = z.object({ u: z.number(), v: z.number() });
 

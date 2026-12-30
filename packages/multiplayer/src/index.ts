@@ -86,6 +86,11 @@ export type {
 
 export {
   findStructuralIssue,
+  isJsonBoolean,
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  isJsonValue,
   MAX_MESSAGE_BYTES,
   MAX_STATE_DEPTH,
   parseJson,

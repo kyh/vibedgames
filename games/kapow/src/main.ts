@@ -1,4 +1,11 @@
-import { notifyGameStarted, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import {
+  notifyGameStarted,
+  readStored,
+  requireWebGL,
+  setPauseHandlers,
+  watchContextLoss,
+  writeStored,
+} from "@repo/embed";
 import {
   isPlaytestRequested,
   publishDiagnostics,
@@ -6,13 +13,13 @@ import {
   publishTestHooks,
 } from "@vibedgames/playtest";
 import "@fontsource/bangers/400.css";
+import { joinRoom } from "@repo/embed/room";
 import * as THREE from "three";
 
 import { isMuted, playClick, setAudioPaused, setMuted, unlockAudio } from "./audio/sfx.ts";
 import { Game } from "./game.ts";
 import type { GameDiagnostics } from "./game.ts";
 import { IS_TOUCH, Input } from "./input.ts";
-import { joinRoom } from "./net/session.ts";
 import { pauseOverlay } from "./pause-overlay.ts";
 import { SKINS } from "./render/characters.ts";
 import { Stage } from "./render/stage.ts";
@@ -21,24 +28,6 @@ import { Hud } from "./ui/hud.ts";
 
 const SKIN_KEY = "kapow:skin";
 const NAME_KEY = "kapow:name";
-
-const stored = (key: string) => {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
-const store = (key: string, value: string) => {
-  try {
-    window.localStorage.setItem(key, value);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 const HANDLES = [
   "Boom",
@@ -54,14 +43,14 @@ const HANDLES = [
 ];
 
 const savedName = () => {
-  const name = stored(NAME_KEY);
+  const name = readStored(NAME_KEY);
 
   if (name !== null && name !== "") {
     return name;
   }
 
   const made = `${HANDLES[Math.floor(Math.random() * HANDLES.length)] ?? "Kid"}${Math.floor(Math.random() * 90 + 10)}`;
-  store(NAME_KEY, made);
+  writeStored(NAME_KEY, made);
 
   return made;
 };
@@ -72,23 +61,13 @@ if (!container) {
   throw new Error("missing #game container");
 }
 
-const webgl = probeWebGL();
-
-if (!webgl.ok) {
-  showWebGLVeil(webgl);
-  throw new Error(`WebGL unavailable: ${webgl.reason}`);
-}
+requireWebGL();
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
 
 container.append(renderer.domElement);
 
-renderer.domElement.addEventListener("webglcontextlost", () => {
-  showWebGLVeil(
-    { blocked: false, ok: false, reason: "context lost" },
-    "The browser stopped the graphics (usually low memory).",
-  );
-});
+watchContextLoss(renderer.domElement);
 
 await document.fonts.load("400 40px 'Bangers'").catch(() => null);
 
@@ -102,7 +81,6 @@ let game: Game | null = null;
 const client = joinRoom({
   fallbackMs: FALLBACK_MS,
   maxPlayers: MAX_PEOPLE,
-  offline: playtest,
   onEvent: (event, payload, from) => {
     game?.onRoomEvent(event, payload, from);
   },
@@ -110,7 +88,7 @@ const client = joinRoom({
 });
 
 const input = new Input();
-const startSkin = Number(stored(SKIN_KEY) ?? Number.NaN);
+const startSkin = Number(readStored(SKIN_KEY) ?? Number.NaN);
 
 const hud = new Hud({
   onAgain: () => {
@@ -121,7 +99,7 @@ const hud = new Hud({
   onCycle: (step) => {
     game?.cycleSkin(step);
     hud.setPickName(game?.skinName ?? "");
-    store(SKIN_KEY, String(game?.currentSkin ?? 0));
+    writeStored(SKIN_KEY, String(game?.currentSkin ?? 0));
   },
   sound: {
     get: isMuted,

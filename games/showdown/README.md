@@ -34,19 +34,19 @@ pnpm --filter @repo/showdown test:seed   # headless Chromium: the same seed repl
 
 ## Options
 
-| Param              | Effect                                                                                                     |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `?q=<quality>`     | `low` / `medium` / `high` / `ultra`; disables the automatic GPU benchmark                                  |
-| `?bots=<level>`    | bot difficulty: `easy` / `normal` / `hard`                                                                 |
-| `?time=<hour>`     | pin the time of day (0–24, e.g. `19.4` for dusk) instead of following the match                            |
-| `?seed=<int>`      | deterministic first match: arena, spawns, bot kits and every bot decision                                  |
-| `?auto=<brawler>`  | skip the menu and start as `dusty` / `ace` / `fuse` / `titan` / `rowan` / `nyx` / `moss` / `flint` / `pip` |
-| `?zoom=<factor>`   | camera distance multiplier (default `1`)                                                                   |
-| `?speed=<n>`       | solo fast-forward: the sim runs 1–16× wall-clock time (for tests)                                          |
-| `?ss=<factor>`     | supersample factor 0–3, overriding the quality tier's pixel ratio                                          |
-| `?online`          | instant online match; `&room=CODE` picks a lobby, `&name=NAME` your name                                   |
-| `?offline=1`       | never dial the party server — PLAY ONLINE is hidden, `?online` plays solo                                  |
-| `?party=PORT\|URL` | dev-only party-server override (ignored in production builds)                                              |
+| Param                  | Effect                                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `?q=<quality>`         | `low` / `medium` / `high` / `ultra`; disables the automatic GPU benchmark                                  |
+| `?bots=<level>`        | bot difficulty: `easy` / `normal` / `hard`                                                                 |
+| `?time=<hour>`         | pin the time of day (0–24, e.g. `19.4` for dusk) instead of following the match                            |
+| `?seed=<int>`          | deterministic first match: arena, spawns, bot kits and every bot decision                                  |
+| `?auto=<brawler>`      | skip the menu and start as `dusty` / `ace` / `fuse` / `titan` / `rowan` / `nyx` / `moss` / `flint` / `pip` |
+| `?zoom=<factor>`       | camera distance multiplier (default `1`)                                                                   |
+| `?speed=<n>`           | solo fast-forward: the sim runs 1–16× wall-clock time (for tests)                                          |
+| `?ss=<factor>`         | supersample factor 0–3, overriding the quality tier's pixel ratio                                          |
+| `?online`              | instant online match; `&room=CODE` picks a lobby, `&name=NAME` your name                                   |
+| `?offline=1`           | never dial the party server — PLAY ONLINE is hidden, `?online` plays solo                                  |
+| `?partyhost=PORT\|URL` | dev-only party-server override (ignored in production builds)                                              |
 
 ## Controls
 

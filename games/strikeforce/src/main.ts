@@ -1,12 +1,13 @@
 import "./style.css";
 
 import {
+  createMuteSetting,
   createSoundToggle,
   notifyGameStarted,
-  probeWebGL,
+  readStored,
+  requireWebGL,
   resumeGame,
   setPauseHandlers,
-  showWebGLVeil,
 } from "@repo/embed";
 import { isPlaytestRequested } from "@vibedgames/playtest";
 
@@ -30,12 +31,7 @@ declare global {
   }
 }
 
-const webgl = probeWebGL();
-
-if (!webgl.ok) {
-  showWebGLVeil(webgl);
-  throw new Error(`WebGL unavailable: ${webgl.reason}`);
-}
+requireWebGL();
 
 const params = new URLSearchParams(location.search);
 const solo = isPlaytestRequested() || params.has("bench") || params.has("show");
@@ -54,26 +50,8 @@ let game: StrikeforceGame | null = null;
 let prevState: GameState = "title";
 
 const SETTINGS_KEY = "strikeforce.settings.v1";
-const MUTED_KEY = "strikeforce:muted";
+const savedSound = createMuteSetting("strikeforce");
 const DEFAULT_VOLUME = 0.8;
-
-const readStored = (key: string) => {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
-const writeStored = (key: string, value: string) => {
-  try {
-    localStorage.setItem(key, value);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 const storedVolume = () => {
   try {
@@ -86,7 +64,7 @@ const storedVolume = () => {
   }
 };
 
-let muted = readStored(MUTED_KEY) !== "0";
+let muted = savedSound.get();
 let volume = storedVolume();
 let hookedAudio: Partial<GameAudio> | null = null;
 
@@ -112,7 +90,7 @@ const soundToggle = createSoundToggle(document.body, {
     get: () => muted,
     set: (next) => {
       muted = next;
-      writeStored(MUTED_KEY, next ? "1" : "0");
+      savedSound.set(next);
       hookedAudio?.setVolume?.(volume);
     },
   },

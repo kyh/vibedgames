@@ -3,9 +3,9 @@ import {
   isEmbedded,
   isOfflineRequested,
   notifyGameStarted,
-  probeWebGL,
+  requireWebGL,
   setPauseHandlers,
-  showWebGLVeil,
+  watchContextLoss,
 } from "@repo/embed";
 
 import { isPlaytestRequested } from "@vibedgames/playtest";
@@ -28,12 +28,7 @@ declare global {
   }
 }
 
-const webgl = probeWebGL();
-
-if (!webgl.ok) {
-  showWebGLVeil(webgl);
-  throw new Error(`WebGL unavailable: ${webgl.reason}`);
-}
+requireWebGL();
 
 document.body.classList.toggle("embedded", isEmbedded());
 
@@ -56,13 +51,7 @@ const game = new Game({
   selected: autoKit,
 });
 
-game.pipeline.renderer.domElement.addEventListener("webglcontextlost", () => {
-  console.error("WebGL context lost");
-  showWebGLVeil(
-    { blocked: false, ok: false, reason: "context lost" },
-    "The browser stopped the graphics (usually low memory).",
-  );
-});
+watchContextLoss(game.pipeline.renderer.domElement);
 
 installDiagnostics(game, () => sensePlaytest(game));
 

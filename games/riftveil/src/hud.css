@@ -482,15 +482,6 @@
   #hud {
     font-size: 12px;
   }
-  #hud #pause,
-  body #mute {
-    width: 31px;
-    height: 31px;
-    padding: 6px;
-  }
-  #hud #pause {
-    margin-right: 38px;
-  }
   #vitals {
     bottom: 7%;
     grid-template-columns: 3.25em 1fr;

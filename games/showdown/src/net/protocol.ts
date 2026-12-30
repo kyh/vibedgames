@@ -1,7 +1,5 @@
 import type { BrawlerId } from "../config.ts";
 
-export const PARTY = "vg-server";
-
 /** Frames stamped with server time make these rooms incompatible with earlier clients. */
 export const ROOM_PREFIX = "showdown-v6-";
 export const INTENT_EVENT = "intent";

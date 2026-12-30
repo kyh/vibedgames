@@ -9,15 +9,13 @@ await run(async (browser) => {
     const { fresh, step, ai } = await import("../src/sim.ts");
     const { draw } = await import("../src/view.ts");
     const main = document.querySelector("main");
-    const mute = document.querySelector<HTMLElement>("#mute");
     const canvas = document.querySelector("canvas");
 
-    if (!main || !mute || !canvas) {
+    if (!main || !canvas) {
       throw new Error("Arena UI did not load");
     }
 
     main.hidden = true;
-    mute.hidden = true;
     const s = fresh(8, [2, 5, 8, 11, 14, 17, 2, 8]);
 
     const pose = (ticks: number) => {

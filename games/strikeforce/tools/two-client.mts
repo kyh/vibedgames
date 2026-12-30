@@ -136,7 +136,7 @@ const main = async () => {
 
   const dev = await startDev();
   const room = `t${process.pid}${Date.now().toString(36)}`;
-  const base = `${dev.base}/?q=low&autostart=1&noaudio=1&norender=1&bots=0&party=${encodeURIComponent(PARTY)}`;
+  const base = `${dev.base}/?q=low&autostart=1&noaudio=1&norender=1&bots=0&partyhost=${encodeURIComponent(PARTY)}`;
   const url = `${base}&room=${room}&mode=deathmatch`;
   const browsers: Browser[] = [];
   const results: string[] = [];

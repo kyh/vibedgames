@@ -1,3 +1,5 @@
+import { runTrailer } from "@repo/embed/trailer";
+import type { TrailerScene } from "@repo/embed/trailer";
 import type Phaser from "phaser";
 
 import { sfx } from "../audio/sfx.ts";
@@ -8,8 +10,6 @@ import type { HungMoon } from "../render/night-sky.ts";
 import { GameScene } from "../scenes/game-scene.ts";
 import type { TrailerStageOpts } from "../scenes/trailer-staging.ts";
 import type { InputState } from "../sys/input.ts";
-import { runTrailer } from "./trailer-shell.ts";
-import type { TrailerScene } from "./trailer-shell.ts";
 
 const NIGHT_BEAT = 540;
 const BOSS_BEAT = 460;

@@ -1,4 +1,10 @@
-import { notifyGameStarted, pauseGame, watchControlContext } from "@repo/embed";
+import {
+  notifyGameStarted,
+  pauseGame,
+  readStoredScore,
+  watchControlContext,
+  writeStored,
+} from "@repo/embed";
 import { PhysicalGamepad, stickDirection4 } from "@vibedgames/gamepad";
 import { Color, Scene } from "three";
 
@@ -51,26 +57,6 @@ interface Repeat {
 }
 
 const BEST_SCORE_KEY = "tetris-best-score";
-
-const readBestScore = () => {
-  try {
-    const value = Number(localStorage.getItem(BEST_SCORE_KEY));
-
-    return Number.isSafeInteger(value) && value >= 0 ? value : 0;
-  } catch {
-    return 0;
-  }
-};
-
-const saveBestScore = (score: number) => {
-  try {
-    localStorage.setItem(BEST_SCORE_KEY, String(score));
-
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 interface Steer {
   horiz: -1 | 0 | 1;
@@ -189,7 +175,7 @@ export class GameScene {
   private rescues = 0;
   private largestClear = 0;
   private orbitTaught = false;
-  private bestScore = readBestScore();
+  private bestScore = readStoredScore(BEST_SCORE_KEY);
 
   constructor(aspect: number) {
     this.scene.background = new Color(BG);
@@ -673,7 +659,7 @@ export class GameScene {
     this.bestScore = runBest;
 
     if (newBest) {
-      saveBestScore(runBest);
+      writeStored(BEST_SCORE_KEY, String(runBest));
     }
 
     showResults({

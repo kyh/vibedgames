@@ -1,5 +1,6 @@
 import { isCoarsePointer } from "@repo/embed";
 import type { ControlsManifest } from "@repo/embed";
+import { PhysicalGamepad } from "@vibedgames/gamepad";
 import { el } from "./kit.ts";
 import { chest, eye, visible } from "./motion.ts";
 import type { Input, Match } from "./sim.ts";
@@ -22,7 +23,14 @@ export const CONTROLS: ControlsManifest = [
   { action: "skill 1", input: "Left skill", method: "touch" },
   { action: "skill 2", input: "Right skill", method: "touch" },
   { action: "reload", input: "Circle arrow", method: "touch" },
-  { action: "pause", input: "Pause", method: "touch" },
+  { action: "move", input: "Left stick", method: "controller" },
+  { action: "aim", input: "Right stick", method: "controller" },
+  { action: "fire", input: "RT", method: "controller" },
+  { action: "jump", input: "A", method: "controller" },
+  { action: "skill 1", input: "B", method: "controller" },
+  { action: "skill 2", input: "Y", method: "controller" },
+  { action: "reload", input: "X", method: "controller" },
+  { action: "pause", input: "Start", method: "controller" },
 ];
 
 const keyAction = new Map([
@@ -71,7 +79,19 @@ export class Controller {
   private forward = 0;
   private right = 0;
 
-  constructor(onLockLost: () => void) {
+  private readonly pad = new PhysicalGamepad({
+    bindings: {
+      ability: ["y", "rb"],
+      fire: ["rt"],
+      jump: ["a"],
+      reload: ["x"],
+      shift: ["b", "lb"],
+    },
+  });
+  private readonly pause: () => void;
+
+  constructor(pause: () => void) {
+    this.pause = pause;
     document.addEventListener("pointerlockchange", () => {
       const wasLocked = this.locked;
       this.locked = document.pointerLockElement === this.game;
@@ -81,7 +101,7 @@ export class Controller {
       }
 
       if (wasLocked && !this.locked && this.active) {
-        onLockLost();
+        this.pause();
       }
     });
     window.addEventListener("keydown", (e) => {
@@ -166,10 +186,6 @@ export class Controller {
     }
 
     const button = Controller.button(e);
-
-    if (button === "pause") {
-      return;
-    }
 
     if (button !== undefined && button !== "shoot") {
       e.preventDefault();
@@ -330,22 +346,48 @@ export class Controller {
     return Number(this.pressed.has(positive)) - Number(this.pressed.has(negative));
   }
 
+  private readPad(dt: number) {
+    this.pad.update();
+
+    if (this.pad.justPressed("start")) {
+      this.pause();
+    }
+
+    for (const action of ["ability", "fire", "jump", "reload", "shift"]) {
+      if (this.pad.justPressed(action)) {
+        this.taps.add(action);
+      }
+    }
+
+    const aim = this.pad.getStick("right");
+
+    if (!aim.inDeadZone) {
+      this.look(aim.dx, aim.dy, dt * 2.35);
+    }
+
+    const stick = this.pad.getStick();
+
+    return stick.inDeadZone ? { forward: 0, right: 0 } : { forward: -stick.dy, right: stick.dx };
+  }
+
   read(match: Match, dt: number) {
     this.look(this.axis("ArrowRight", "ArrowLeft"), this.axis("ArrowDown", "ArrowUp"), dt * 2.35);
-    const fire = this.mouseHeld || this.shooting !== null || this.taps.has("fire");
+    const move = this.readPad(dt);
+    const thumb = this.shooting !== null || this.pad.isButtonDown("fire");
+    const fire = this.mouseHeld || thumb || this.taps.has("fire");
 
-    if (fire && this.touch && match.player.hp > 0) {
+    if (fire && (this.touch || thumb) && match.player.hp > 0) {
       this.assist(match, dt);
     }
 
     const input: Input = {
       ability: this.taps.has("ability"),
       fire,
-      forward: this.forward + this.axis("KeyW", "KeyS"),
+      forward: this.forward + move.forward + this.axis("KeyW", "KeyS"),
       jump: this.taps.has("jump"),
       pitch: this.pitch,
       reload: this.taps.has("reload"),
-      right: this.right + this.axis("KeyD", "KeyA"),
+      right: this.right + move.right + this.axis("KeyD", "KeyA"),
       shift: this.taps.has("shift"),
       yaw: this.yaw,
     };

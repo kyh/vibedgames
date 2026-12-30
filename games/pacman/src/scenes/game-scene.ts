@@ -1,16 +1,21 @@
 import * as THREE from "three";
-import { createSoundToggle, notifyGameStarted, watchControlContext } from "@repo/embed";
+import {
+  createSoundToggle,
+  notifyGameStarted,
+  readStoredScore,
+  watchControlContext,
+  writeStored,
+} from "@repo/embed";
+import { joinRoom } from "@repo/embed/room";
 import { PhysicalGamepad, stickDirection4 } from "@vibedgames/gamepad";
 import type { Dir4 } from "@vibedgames/gamepad";
-import { FixedRate } from "@vibedgames/multiplayer";
+import { FixedRate, isJsonNumber, isJsonObject } from "@vibedgames/multiplayer";
 import type { ClaimMap, JsonValue } from "@vibedgames/multiplayer";
-import { isPlaytestRequested } from "@vibedgames/playtest";
 import type { NetDiagnostics } from "@vibedgames/playtest";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 import { music } from "../audio/music.ts";
-import { sfx, toggleSound, unlockAudio } from "../audio/sfx.ts";
-import { isSoundOn } from "../audio/sound-pref.ts";
+import { mute, sfx } from "../audio/sfx.ts";
 import { restartHint } from "../controls.ts";
 import { IS_TOUCH } from "../input/input-mode.ts";
 import { buildControls, ensureStyle as ensureControlsStyle } from "../pause-overlay.ts";
@@ -24,7 +29,6 @@ import { readPacSample } from "../net/pac-track.ts";
 import { PELLET_CLAIM_PREFIX, PelletClaims, pelletClaimKey } from "../net/pellet-claims.ts";
 import type { LostEat } from "../net/pellet-claims.ts";
 import { RemotePacs } from "../net/remote-pacs.ts";
-import { isJsonNumber, isJsonObject, joinRoom } from "../net/session.ts";
 import type { Dir } from "../shared/constants.ts";
 import { fleeStep, flood, navTo, nearestCell, openDirs } from "../shared/maze-nav.ts";
 import type { Cell, NavTarget } from "../shared/maze-nav.ts";
@@ -501,27 +505,6 @@ const chooseGhostDir = (
   return pick(options, random) ?? null;
 };
 
-const loadBest = () => {
-  try {
-    const raw = localStorage.getItem(BEST_KEY);
-    const n = raw === null ? 0 : Math.trunc(Number(raw));
-
-    return Number.isFinite(n) && n > 0 ? n : 0;
-  } catch {
-    return 0;
-  }
-};
-
-const saveBest = (best: number) => {
-  try {
-    localStorage.setItem(BEST_KEY, String(best));
-
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 const scaredTint = (scared: boolean, blinkOut: boolean, own: number) => {
   if (!scared) {
     return own;
@@ -556,7 +539,6 @@ export class GameScene {
     fallbackMs: OFFLINE_FALLBACK_MS,
     limits: PAC_LIMITS,
     maxPlayers: MP_MAX_PLAYERS,
-    offline: isPlaytestRequested(),
     onEvent: (event, payload, from) => {
       this.handleNetEvent(event, payload, from);
     },
@@ -660,14 +642,7 @@ export class GameScene {
   constructor() {
     createSoundToggle(this.bannerEl, {
       className: "pm-sound",
-      mute: {
-        get: () => !isSoundOn(),
-        set: (muted) => {
-          if (muted === isSoundOn() && toggleSound()) {
-            unlockAudio();
-          }
-        },
-      },
+      mute,
     });
     this.scene.background = new THREE.Color(COLORS.bg);
     this.scene.fog = new THREE.Fog(COLORS.bg, FOG_NEAR, FOG_FAR);
@@ -719,7 +694,7 @@ export class GameScene {
     this.fx = new FxPool(this.scene);
     this.powerHalo = new PowerHalo(this.scene);
     this.remotePacs = new RemotePacs(this.scene);
-    this.best = loadBest();
+    this.best = readStoredScore(BEST_KEY);
     this.bindInput();
     this.setPhase("title");
     this.updateHud();
@@ -2267,7 +2242,7 @@ export class GameScene {
 
     if (this.score > this.best) {
       this.best = this.score;
-      saveBest(this.best);
+      writeStored(BEST_KEY, String(this.best));
     }
 
     this.updateHud();

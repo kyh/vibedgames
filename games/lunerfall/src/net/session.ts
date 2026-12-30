@@ -1,13 +1,5 @@
-import { isOfflineRequested } from "@repo/embed";
-import { MultiplayerClient } from "@vibedgames/multiplayer";
-
-import type { JsonValue } from "./json.ts";
-
-const MULTIPLAYER_HOST = import.meta.env.DEV
-  ? "http://localhost:8787"
-  : "https://party.vibedgames.com";
-
-const OFFLINE_BY_INTENT = isOfflineRequested();
+import { joinRoom } from "@repo/embed/room";
+import type { JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
 
 export interface NetSessionOptions {
   room: string;
@@ -33,13 +25,10 @@ export class NetSession {
   constructor(opts: NetSessionOptions) {
     this.onShared = opts.onShared;
 
-    const client = new MultiplayerClient({
+    const client = joinRoom({
       fallbackMs: opts.fallbackMs,
-      host: MULTIPLAYER_HOST,
       maxPlayers: opts.maxPlayers,
-      offline: OFFLINE_BY_INTENT,
       onEvent: opts.onEvent,
-      party: "vg-server",
       room: opts.room,
     });
 

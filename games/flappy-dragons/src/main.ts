@@ -1,6 +1,6 @@
 import { Game, Scale, WEBGL } from "phaser";
 import type { Types } from "phaser";
-import { createSoundToggle, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import { createSoundToggle, requireWebGL, setPauseHandlers, watchContextLoss } from "@repo/embed";
 
 import { CONTROLS } from "./controls.ts";
 import { initPoseCamera } from "./input/camera.ts";
@@ -32,22 +32,11 @@ const config: Types.Core.GameConfig = {
   type: WEBGL,
 };
 
-const webgl = probeWebGL();
-
-if (!webgl.ok) {
-  showWebGLVeil(webgl);
-  throw new Error(`WebGL unavailable: ${webgl.reason}`);
-}
+requireWebGL();
 
 const game = new Game(config);
 
-game.canvas.addEventListener("webglcontextlost", () => {
-  console.error("WebGL context lost");
-  showWebGLVeil(
-    { blocked: false, ok: false, reason: "context lost" },
-    "The browser stopped the graphics (usually low memory).",
-  );
-});
+watchContextLoss(game.canvas);
 
 let settle: ReturnType<typeof setTimeout> | undefined;
 

@@ -1,20 +1,4 @@
-/**
- * JSON domain types and guards. The game is dependency-free, so these replace
- * a schema library: type the payload once at the parse boundary, then branch
- * on `JsonValue` with the guards instead of sniffing representations inline.
- */
-
-export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | { [key: string]: JsonValue };
-
-export interface JsonObject {
-  [key: string]: JsonValue;
-}
+import type { JsonValue } from "@vibedgames/multiplayer";
 
 declare global {
   interface JSON {
@@ -24,24 +8,8 @@ declare global {
   }
 }
 
-/** `JSON.parse`, typed at the boundary: its output is `JsonValue` by construction. */
+/**
+ * `JSON.parse`, typed at the boundary. The world files run to megabytes, so
+ * unlike the SDK's `parseJson` this does not walk the result to check it.
+ */
 export const parseJsonText: (text: string) => JsonValue = (text) => JSON.parse(text);
-
-export const isJsonObject = (value: JsonValue | undefined): value is JsonObject =>
-  Object(value) === value && !Array.isArray(value);
-
-export const isJsonString = (value: JsonValue | undefined): value is string =>
-  value !== undefined &&
-  value !== null &&
-  value !== true &&
-  value !== false &&
-  !Number.isFinite(value) &&
-  !Array.isArray(value) &&
-  !isJsonObject(value);
-
-/** Finite numbers only — `NaN`/`Infinity` cannot come from JSON anyway. */
-export const isFiniteJsonNumber = (value: JsonValue | undefined): value is number =>
-  Number.isFinite(value);
-
-export const isJsonBoolean = (value: JsonValue | undefined): value is boolean =>
-  value === true || value === false;

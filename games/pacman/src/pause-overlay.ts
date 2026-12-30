@@ -1,8 +1,7 @@
+import { mute } from "./audio/sfx.ts";
 import { controlGroups, createPauseShell } from "@repo/embed";
 import type { ControlMethod } from "@repo/embed";
 
-import { toggleSound, unlockAudio } from "./audio/sfx.ts";
-import { isSoundOn } from "./audio/sound-pref.ts";
 import { CONTROLS } from "./controls.ts";
 
 const METHOD_LABELS = {
@@ -305,18 +304,7 @@ let root: HTMLElement | null = null;
 
 const shell = createPauseShell({
   fadeMs: 220,
-  mute: {
-    get: () => !isSoundOn(),
-    set: (muted) => {
-      if (muted === !isSoundOn()) {
-        return;
-      }
-
-      if (toggleSound()) {
-        unlockAudio();
-      }
-    },
-  },
+  mute,
   onHide: () => {
     root?.classList.remove("shown");
     root = null;

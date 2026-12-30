@@ -1,6 +1,5 @@
 import {
   createSoundToggle,
-  isOfflineRequested,
   notifyGameStarted,
   sealPointerEvents,
   setPauseHandlers,
@@ -8,7 +7,6 @@ import {
 } from "@repo/embed";
 import { PhysicalGamepad, attachVirtualGamepad, safeAreaInset } from "@vibedgames/gamepad/phaser";
 import type { PhaserGamepad } from "@vibedgames/gamepad/phaser";
-import { isPlaytestRequested } from "@vibedgames/playtest";
 import { Input, Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
 import type Phaser from "phaser";
 import { FarGuns } from "../audio/far-guns.ts";
@@ -92,10 +90,6 @@ import { ShooterHits } from "../sys/shooter-hits.ts";
 import { Shops } from "../sys/shops.ts";
 import { Weapons } from "../sys/weapons.ts";
 import { installTrailerStage } from "../trailer/trailer-stage.ts";
-
-const MULTIPLAYER_HOST = import.meta.env.DEV
-  ? "http://localhost:8787"
-  : "https://party.vibedgames.com";
 
 const ROOM_DEFAULT = "starfall-arena-v15";
 
@@ -272,9 +266,8 @@ export class GameScene extends Scene {
     this.hud.bind();
     this.link.bareStage = TRAILER;
     this.link.connect({
-      host: MULTIPLAYER_HOST,
       maxPlayers: STARFALL_MAX_PLAYERS,
-      offline: isOfflineRequested() || isPlaytestRequested() || TRAILER,
+      offline: TRAILER,
       onUpdate: () => {
         const perfNow = performance.now();
         this.roster.ingest(perfNow);

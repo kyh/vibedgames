@@ -1,9 +1,9 @@
+import type { JsonValue } from "@vibedgames/multiplayer";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { z } from "zod";
-import type { JsonValue } from "../src/shared/json.ts";
 import { inOrder } from "../src/shared/paced.ts";
 import { createMobileSession } from "./mobile-browser-session.mts";
 import { jsonObjectSchema, jsonSchema, probeSchema } from "./page-shapes.mts";

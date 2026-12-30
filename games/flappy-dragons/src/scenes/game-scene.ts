@@ -1,8 +1,19 @@
 import { Animations, Scale, Scene, Scenes, Sound, TintModes } from "phaser";
 import type { GameObjects, Time, Types } from "phaser";
-import { notifyGameStarted, watchControlContext } from "@repo/embed";
+import {
+  createMuteSetting,
+  notifyGameStarted,
+  readStoredScore,
+  watchControlContext,
+  writeStored,
+} from "@repo/embed";
 import { PhysicalGamepad, safeAreaInset } from "@vibedgames/gamepad";
-import { FixedRate, HOST_LIVENESS_TIMEOUT_MS } from "@vibedgames/multiplayer";
+import {
+  FixedRate,
+  HOST_LIVENESS_TIMEOUT_MS,
+  isJsonNumber,
+  isJsonObject,
+} from "@vibedgames/multiplayer";
 import { isPlaytestRequested } from "@vibedgames/playtest";
 import type { NetDiagnostics } from "@vibedgames/playtest";
 
@@ -11,7 +22,7 @@ import { buildControls, ensureStyle as ensureControlsStyle } from "../pause-over
 import { isCoarsePointer, recalibratePose, setPoseLocked } from "../input/camera.ts";
 import { courseStart, courseX, followCourse } from "../net/course.ts";
 import { RivalMotion } from "../net/rival-motion.ts";
-import { NetSession, isJsonNumber, isJsonObject } from "../net/session.ts";
+import { NetSession } from "../net/session.ts";
 import { createAutopilot, publishPlaytestSurface } from "../playtest.ts";
 import type { JsonValue, Player, PlayerMap } from "@vibedgames/multiplayer";
 import { FlightFx, prefersReducedMotion } from "./flight-fx.ts";
@@ -49,7 +60,6 @@ import {
   rollSkin,
   RUNWAY,
   SCORE_Y,
-  SOUND_KEY,
   tiltFor,
   topHeightFor,
   TUBE_CAP_H,
@@ -84,6 +94,7 @@ interface Ghost {
   seen: number;
 }
 
+const savedSound = createMuteSetting("flappy-dragons");
 const COIN_PICKUP_X = 54;
 const COIN_PICKUP_Y = 44;
 const RESTART_LOCKOUT_MS = 280;
@@ -217,45 +228,6 @@ const readCourse = (course: JsonValue | undefined) => {
   return { seed, start: isJsonNumber(start) ? start : null };
 };
 
-const storageGet = (key: string) => {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
-const storageSet = (key: string, value: string) => {
-  try {
-    window.localStorage.setItem(key, value);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-const readBest = () => {
-  try {
-    const raw = localStorage.getItem(BEST_KEY);
-    const parsed = raw === null ? 0 : Math.trunc(Number(raw));
-
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-  } catch {
-    return 0;
-  }
-};
-
-const writeBest = (score: number) => {
-  try {
-    localStorage.setItem(BEST_KEY, String(score));
-
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 interface BoardRow {
   id: string;
   score: number;
@@ -364,15 +336,14 @@ export class GameScene extends Scene {
     this.boardEl = document.querySelector("#board");
     this.netInfoEl = document.querySelector("#netinfo");
     this.startEl = document.querySelector("#start");
-    this.best = readBest();
+    this.best = readStoredScore(BEST_KEY);
     this.skin = rollSkin();
 
-    this.setMuted(storageGet(SOUND_KEY) !== "1");
+    this.setMuted(savedSound.get());
 
     this.net = new NetSession({
       fallbackMs: OFFLINE_FALLBACK_MS,
       maxPlayers: MP_MAX_PLAYERS,
-      offline: isPlaytestRequested(),
       room: ROOM,
     });
 
@@ -1167,7 +1138,7 @@ export class GameScene extends Scene {
 
     if (isNewBest) {
       this.best = this.score;
-      writeBest(this.best);
+      writeStored(BEST_KEY, String(this.best));
       this.flightFx.celebrate("NEW BEST!", this.viewW() / 2, this.noticeY());
       this.playPhrase([1.15, 1.45, 1.8], 140);
     }
@@ -1766,7 +1737,7 @@ export class GameScene extends Scene {
       this.sound.stopAll();
     }
 
-    storageSet(SOUND_KEY, muted ? "0" : "1");
+    savedSound.set(muted);
 
     if (
       !muted &&

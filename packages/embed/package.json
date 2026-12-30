@@ -6,17 +6,24 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./host": "./src/host.ts"
+    "./host": "./src/host.ts",
+    "./room": "./src/room.ts",
+    "./trailer": "./src/trailer.ts"
   },
   "scripts": {
     "clean": "rm -rf .cache .turbo dist node_modules",
     "test": "node --test \"src/**/*.test.ts\"",
     "typecheck": "tsrs --noEmit"
   },
+  "dependencies": {
+    "@vibedgames/multiplayer": "workspace:^",
+    "@vibedgames/playtest": "workspace:^"
+  },
   "devDependencies": {
     "@happy-dom/global-registrator": "21.0.4",
     "@kyh/tsconfig": "catalog:",
     "@types/node": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vite": "catalog:"
   }
 }
