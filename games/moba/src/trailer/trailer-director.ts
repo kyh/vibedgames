@@ -13,7 +13,6 @@ import { createWorld, dashHero, issueOrder, spawnCreepAt, spawnHero, step } from
 import type { Unit, World } from "../sim/types.ts";
 import { resetSound, resumeAudio, setMutedTransient, sfx } from "../render/audio.ts";
 import { WorldView } from "../render/view.ts";
-import { createBrawl } from "./brawl.ts";
 import { runTrailer } from "./trailer-shell.ts";
 import type { TrailerScene } from "./trailer-shell.ts";
 
@@ -44,7 +43,6 @@ const clampAxis = (v: number, half: number, max: number) =>
 type CamFollow =
   | { kind: "none" }
   | { kind: "unit"; id: string; k: number }
-  | { kind: "fight"; units: Unit[]; k: number }
   | { kind: "fireball"; k: number; lastX: number; lastY: number };
 
 interface Cue {
@@ -97,15 +95,6 @@ const heroAt: (
   u.order = { type: "hold" };
 
   return u;
-};
-
-const toughen = (u: Unit, hp: number) => {
-  u.maxHp = hp;
-  u.hp = hp;
-};
-
-const lastLegs = (u: Unit) => {
-  u.hp = Math.min(u.hp, 12);
 };
 
 const creepPack: (
@@ -869,164 +858,129 @@ const buildConfig = (stage: TrailerStage) => {
       };
     }),
 
-    scene(stage, "duel", 6100, (s) => {
-      const w = s.installWorld(41);
-      const iron = heroAt(w, "ironvow", "radiant", "du-iron", 1965, 1520);
-      const dusk = heroAt(w, "duskblade", "dire", "du-dusk", 2135, 1520);
-      toughen(iron, 1700);
-      toughen(dusk, 345);
-      const brawl = createBrawl(w, { rx: 170, ry: 110, x: 2048, y: 1530 });
-      brawl.enter(iron, dusk);
-      brawl.enter(dusk, iron);
-      s.worldView.playerHeroId = iron.id;
-      s.cut(2048, 1490, s.zb(2.8));
-      s.glide(2048, 1490, s.zb(3.5), 5400, easeInOut);
-      s.followFight([iron, dusk]);
-
-      return {
-        cues: [
-          {
-            at: 600,
-            fn: () => {
-              forceCast(w, dusk, "W", { point: iron });
-            },
-          },
-          {
-            at: 1500,
-            fn: () => {
-              forceCast(w, dusk, "R", { targetId: iron.id });
-            },
-          },
-          {
-            at: 2150,
-            fn: () => {
-              dusk.statuses = dusk.statuses.filter((x) => x.kind !== "untargetable");
-            },
-          },
-          {
-            at: 3300,
-            fn: () => {
-              forceCast(w, dusk, "Q", { point: { x: iron.x * 2 - dusk.x, y: iron.y } });
-            },
-          },
-          {
-            at: 3900,
-            fn: () => {
-              forceCast(w, iron, "Q", { targetId: dusk.id });
-            },
-          },
-          {
-            at: 5200,
-            fn: () => {
-              forceCast(w, iron, "R");
-              lastLegs(dusk);
-            },
-          },
-        ],
-        frame: brawl.tick,
-      };
-    }),
-
-    scene(stage, "full-teamfight", 8000, (s) => {
+    scene(stage, "full-teamfight", 5000, (s) => {
       const w = s.installWorld(34);
-      const iron = heroAt(w, "ironvow", "radiant", "tf-iron", 1950, 1520);
-      const storm = heroAt(w, "stormcaller", "radiant", "tf-storm", 1870, 1450);
-      const brew = heroAt(w, "brewkeeper", "radiant", "tf-brew", 1910, 1600);
-      const dusk = heroAt(w, "duskblade", "dire", "tf-dusk", 2110, 1500);
-      const ember = heroAt(w, "emberhex", "dire", "tf-ember", 2220, 1450);
-      const boom = heroAt(w, "boomtinker", "dire", "tf-boom", 2160, 1600);
-      const all = [iron, storm, brew, dusk, ember, boom];
+      const iron = heroAt(w, "ironvow", "radiant", "tf-iron", 1955, 1490, { bot: true, slot: 0 });
+      heroAt(w, "duskblade", "radiant", "tf-dusk", 1935, 1410, { bot: true, slot: 1 });
 
-      toughen(iron, 1700);
-      toughen(storm, 1200);
-      toughen(brew, 900);
-      toughen(dusk, 180);
-      toughen(ember, 420);
-      toughen(boom, 700);
+      const brew = heroAt(w, "brewkeeper", "radiant", "tf-brew", 1990, 1606, {
+        bot: true,
+        hpFrac: 0.45,
+        slot: 2,
+      });
 
-      if (boom.hero) {
-        boom.hero.abilities.R.rank = 1;
-      }
-
-      const brawl = createBrawl(w, { rx: 200, ry: 130, x: 2048, y: 1530 });
-      brawl.enter(iron, dusk);
-      brawl.enter(dusk, iron);
-      brawl.enter(storm, ember);
-      brawl.enter(ember, storm);
-      brawl.enter(brew, boom);
-      brawl.enter(boom, brew);
+      heroAt(w, "emberhex", "dire", "tf-ember", 2100, 1490, { bot: true, slot: 0 });
+      heroAt(w, "stormcaller", "dire", "tf-storm", 2118, 1408, { bot: true, slot: 1 });
+      heroAt(w, "boomtinker", "dire", "tf-boom", 2106, 1596, { bot: true, slot: 2 });
+      creepPack(w, "radiant", "top", ["melee", "melee", "melee", "melee"], 2008, 1500, 46);
+      creepPack(w, "dire", "top", ["melee", "melee", "melee", "melee"], 2064, 1500, 46);
       s.worldView.playerHeroId = iron.id;
-      s.cut(2048, 1500, s.zb(2.1));
-      s.glide(2048, 1500, s.zb(2.6), 7000, easeInOut);
-      s.followFight(all);
+      s.pump(0.55);
+      s.cut(2030, 1495, s.zb(1.55));
+      s.glide(2030, 1495, s.zb(1.9), 3400, easeInOut);
+      let sweepAt = 0;
 
       return {
         cues: [
           {
-            at: 300,
+            at: 2400,
             fn: () => {
-              forceCast(w, ember, "Q", { point: storm });
+              const b = w.units.get(brew.id);
+
+              if (!b || !b.alive) {
+                return;
+              }
+
+              let killer: Unit | undefined;
+              let bd = Infinity;
+
+              for (const e of w.units.values()) {
+                if (e.kind !== "hero" || e.team !== "dire" || !e.alive) {
+                  continue;
+                }
+
+                const d = (e.x - b.x) ** 2 + (e.y - b.y) ** 2;
+
+                if (d < bd) {
+                  bd = d;
+                  killer = e;
+                }
+              }
+
+              if (killer) {
+                finish(w, killer, b);
+              }
             },
           },
           {
-            at: 1000,
+            at: 3500,
             fn: () => {
-              forceCast(w, storm, "Q", { point: ember });
+              const i = w.units.get(iron.id);
+              let killer: Unit | undefined;
+              let bd = Infinity;
+
+              for (const e of w.units.values()) {
+                if (e.kind !== "hero" || e.team !== "dire" || !e.alive || !i) {
+                  continue;
+                }
+
+                const d = (e.x - i.x) ** 2 + (e.y - i.y) ** 2;
+
+                if (d < bd) {
+                  bd = d;
+                  killer = e;
+                }
+              }
+
+              if (killer) {
+                finish(w, killer, i);
+              }
             },
           },
           {
-            at: 1700,
+            at: 3600,
             fn: () => {
-              forceCast(w, boom, "Q", { point: brew });
-            },
-          },
-          {
-            at: 2300,
-            fn: () => {
-              forceCast(w, iron, "Q", { targetId: dusk.id });
-              lastLegs(dusk);
-            },
-          },
-          {
-            at: 3000,
-            fn: () => {
-              brawl.face(iron, boom);
-              forceCast(w, ember, "R", { point: brew });
-            },
-          },
-          {
-            at: 4300,
-            fn: () => {
-              forceCast(w, boom, "R", { point: brew });
-            },
-          },
-          {
-            at: 4900,
-            fn: () => {
-              forceCast(w, ember, "Q", { point: storm });
-            },
-          },
-          {
-            at: 5150,
-            fn: () => {
-              lastLegs(brew);
-            },
-          },
-          {
-            at: 5700,
-            fn: () => {
-              forceCast(w, iron, "R");
-              lastLegs(ember);
-            },
-          },
-          {
-            at: 6500,
-            fn: () => {
-              lastLegs(boom);
+              s.glide(2040, 1500, s.zb(2.15), 900, easeOut);
             },
           },
         ],
-        frame: brawl.tick,
+        frame: (t) => {
+          if (t < sweepAt) {
+            return;
+          }
+
+          sweepAt = t + 400;
+
+          for (const u of w.units.values()) {
+            if (u.kind !== "hero" || u.hero?.isBot !== true || !u.alive) {
+              continue;
+            }
+
+            u.hero.botRetreating = false;
+
+            if (u.order.type === "fountain") {
+              let foe: Unit | undefined;
+              let bd = Infinity;
+
+              for (const e of w.units.values()) {
+                if (e.kind !== "hero" || e.team === u.team || !e.alive) {
+                  continue;
+                }
+
+                const d = (e.x - u.x) ** 2 + (e.y - u.y) ** 2;
+
+                if (d < bd) {
+                  bd = d;
+                  foe = e;
+                }
+              }
+
+              if (foe) {
+                issueOrder(w, u, { targetId: foe.id, type: "attackUnit" });
+              }
+            }
+          }
+        },
       };
     }),
 
@@ -1138,123 +1092,88 @@ const buildConfig = (stage: TrailerStage) => {
       };
     }),
 
-    scene(stage, "victory", 7100, (s) => {
+    scene(stage, "victory", 3300, (s) => {
       const w = s.installWorld(36);
+      retireStructure(w, "d-bot-t2");
+      retireStructure(w, "d-base-1");
+      const gate = w.units.get("d-base-2");
 
-      for (const id of ["d-bot-t2", "d-base-1", "d-base-2"]) {
-        retireStructure(w, id);
+      if (gate) {
+        gate.hp = gate.maxHp * 0.15;
       }
 
-      const guardian = w.units.get("d-ancient");
+      const ancient = w.units.get("d-ancient");
 
-      if (!guardian?.boss) {
-        throw new Error("The keep has no guardian");
+      if (ancient) {
+        ancient.hp = ancient.maxHp * 0.1;
       }
 
-      const { boss } = guardian;
-      const iron = heroAt(w, "ironvow", "radiant", "v-iron", 3300, 1690);
-      const dusk = heroAt(w, "duskblade", "radiant", "v-dusk", 3270, 1610);
-      const storm = heroAt(w, "stormcaller", "radiant", "v-storm", 3210, 1720);
-      const ember = heroAt(w, "emberhex", "dire", "v-ember", 3440, 1610);
-      const boom = heroAt(w, "boomtinker", "dire", "v-boom", 3420, 1710);
+      const iron = heroAt(w, "ironvow", "radiant", "v-iron", 3210, 1730);
+      const dusk = heroAt(w, "duskblade", "radiant", "v-dusk", 3238, 1668);
+      const storm = heroAt(w, "stormcaller", "radiant", "v-storm", 3196, 1800);
 
-      toughen(iron, 1900);
-      toughen(dusk, 1500);
-      toughen(storm, 1300);
-      toughen(ember, 290);
-      toughen(boom, 235);
-      toughen(guardian, 485);
+      const dEmber = heroAt(w, "emberhex", "dire", "v-ember", 3400, 1580, {
+        facing: -1,
+        hpFrac: 0.4,
+      });
 
-      const brawl = createBrawl(w, { rx: 140, ry: 75, x: 3360, y: 1630 });
-      brawl.enter(iron, boom);
-      brawl.enter(dusk, ember);
-      brawl.enter(storm, boom);
-      brawl.enter(ember, dusk);
-      brawl.enter(boom, iron);
+      const dBoom = heroAt(w, "boomtinker", "dire", "v-boom", 3440, 1630, {
+        facing: -1,
+        hpFrac: 0.4,
+      });
+
+      creepPack(
+        w,
+        "dire",
+        "bottom",
+        ["melee", "melee", "melee", "ranged", "ranged"],
+        3410,
+        1852,
+        44,
+      );
+
+      for (const u of [iron, dusk, storm]) {
+        issueOrder(w, u, { targetId: "d-base-2", type: "attackUnit" });
+      }
+
+      for (const d of [dEmber, dBoom]) {
+        issueOrder(w, d, { targetId: iron.id, type: "attackUnit" });
+      }
+
       s.worldView.playerHeroId = iron.id;
-      s.cut(3370, 1612, s.zb(2.2));
+      s.pump(0.6);
+      s.cut(3330, 1700, s.zb(1.7));
+      s.glide(3490, 1570, s.zb(1.9), 1900, easeInOut);
 
       return {
         cues: [
           {
-            at: 500,
+            at: 400,
             fn: () => {
-              forceCast(w, boom, "Q", { point: iron });
+              finish(w, iron, w.units.get("d-base-2"));
             },
           },
           {
-            at: 1100,
+            at: 520,
             fn: () => {
-              forceCast(w, storm, "Q", { point: ember });
-            },
-          },
-          {
-            at: 1500,
-            fn: () => {
-              lastLegs(ember);
-              forceCast(w, dusk, "R", { targetId: ember.id });
-            },
-          },
-          {
-            at: 2300,
-            fn: () => {
-              lastLegs(boom);
-              forceCast(w, iron, "Q", { targetId: boom.id });
-            },
-          },
-          {
-            at: 2700,
-            fn: () => {
-              brawl.face(iron, guardian, { x: 3310, y: 1682 });
-              brawl.face(dusk, guardian, { x: 3225, y: 1630 });
-              brawl.face(storm, guardian, { x: 3405, y: 1565 });
-
-              boss.nextAt = w.now + 60;
-            },
-          },
-          {
-            at: 2900,
-            fn: () => {
-              forceCast(w, dusk, "Q", { point: { x: guardian.x - 90, y: guardian.y + 40 } });
-            },
-          },
-          {
-            at: 3300,
-            fn: () => {
-              forceCast(w, storm, "Q", { point: guardian });
-            },
-          },
-          {
-            at: 3700,
-            fn: () => {
-              forceCast(w, iron, "R");
-            },
-          },
-          {
-            at: 3500,
-            fn: () => {
-              if (storm.hero) {
-                storm.hero.dashReadyAt = 0;
+              for (const u of [iron, dusk, storm]) {
+                issueOrder(w, u, { targetId: "d-ancient", type: "attackUnit" });
               }
             },
           },
           {
-            at: 4400,
+            at: 1000,
             fn: () => {
-              s.glide(3490, 1570, s.zb(1.9), 900, easeInOut);
+              finish(w, dusk, w.units.get("d-ancient"));
             },
           },
           {
-            at: 4800,
+            at: 1060,
             fn: () => {
               sfx.victory(true);
             },
           },
         ],
-        frame: () => {
-          w.phase = "playing";
-          brawl.tick();
-        },
       };
     }),
   ];
@@ -1353,9 +1272,6 @@ class TrailerStage extends Scene {
   followUnit(id: string, stiffness = 4) {
     this.camFollow = { id, k: stiffness, kind: "unit" };
   }
-  followFight(units: Unit[], stiffness = 2.2) {
-    this.camFollow = { k: stiffness, kind: "fight", units };
-  }
   followFireball(stiffness = 9) {
     this.camFollow = { k: stiffness, kind: "fireball", lastX: this.pose.x, lastY: this.pose.y };
   }
@@ -1369,12 +1285,11 @@ class TrailerStage extends Scene {
     if (m) {
       m.t += dt * 1000;
       const k = m.ease(Math.min(1, m.t / m.dur));
-      this.pose.z = PhaserMath.Linear(m.from.z, m.to.z, k);
-
-      if (this.camFollow.kind !== "fight") {
-        this.pose.x = PhaserMath.Linear(m.from.x, m.to.x, k);
-        this.pose.y = PhaserMath.Linear(m.from.y, m.to.y, k);
-      }
+      this.pose = {
+        x: PhaserMath.Linear(m.from.x, m.to.x, k),
+        y: PhaserMath.Linear(m.from.y, m.to.y, k),
+        z: PhaserMath.Linear(m.from.z, m.to.z, k),
+      };
 
       if (m.t >= m.dur) {
         this.camMove = null;
@@ -1383,15 +1298,7 @@ class TrailerStage extends Scene {
 
     const f = this.camFollow;
 
-    if (f.kind === "fight") {
-      const standing = f.units.filter((u) => u.alive);
-      const k = (1 - Math.exp(-f.k * dt)) / Math.max(1, standing.length);
-
-      for (const u of standing) {
-        this.pose.x += (u.x - this.pose.x) * k;
-        this.pose.y += (u.y - 30 - this.pose.y) * k;
-      }
-    } else if (f.kind === "unit") {
+    if (f.kind === "unit") {
       const u = this.world.units.get(f.id);
 
       if (u) {
