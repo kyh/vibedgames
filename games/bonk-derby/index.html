@@ -1080,6 +1080,18 @@
         gap: 0.25rem;
         pointer-events: auto;
       }
+      .embedded #car-plate {
+        bottom: 60px;
+      }
+      @media (max-height: 420px) {
+        .embedded #car-plate {
+          position: fixed;
+          left: auto;
+          right: calc(1rem + var(--right));
+          bottom: 72px;
+          transform: none;
+        }
+      }
       #car-plate button {
         cursor: pointer;
         width: 2.75rem;

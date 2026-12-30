@@ -1,4 +1,10 @@
-import { notifyGameStarted, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import {
+  isEmbedded,
+  notifyGameStarted,
+  probeWebGL,
+  setPauseHandlers,
+  showWebGLVeil,
+} from "@repo/embed";
 import {
   isPlaytestRequested,
   publishDiagnostics,
@@ -83,6 +89,8 @@ if (!webgl.ok) {
 }
 
 document.body.classList.toggle("touch", IS_TOUCH);
+
+document.body.classList.toggle("embedded", isEmbedded());
 
 const renderer = new THREE.WebGLRenderer({
   alpha: false,

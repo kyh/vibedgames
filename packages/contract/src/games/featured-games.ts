@@ -14,8 +14,10 @@ export const GAME_CATEGORIES = ["action", "arcade", "driving", "rpg", "shooter"]
 export type GameCategory = (typeof GAME_CATEGORIES)[number];
 
 export interface FeaturedGame {
+  /** Colour of its cartridge's translucent shell and lights, picked from the cover. */
+  accent: string;
   category: GameCategory;
-  /** Site-relative silent gameplay loop, cut to the shape of the game's card. */
+  /** Site-relative silent gameplay loop, 16:9 like the label it plays on. */
   clip?: string;
   name: string;
   slug: string;
@@ -34,6 +36,7 @@ export const gameUrl = (slug: string) => `https://${slug}.vibedgames.com`;
 
 export const featuredGames: FeaturedGame[] = [
   {
+    accent: "#3ba7ff",
     category: "shooter",
     clip: "/clips/starfall.mp4",
     colorScheme: "dark",
@@ -46,6 +49,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["multiplayer"],
   },
   {
+    accent: "#ff3d6e",
     category: "driving",
     clip: "/clips/turbo-tackle.mp4",
     colorScheme: "dark",
@@ -58,6 +62,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d", "multiplayer"],
   },
   {
+    accent: "#4a68ff",
     category: "shooter",
     clip: "/clips/paper-rush.mp4",
     colorScheme: "light",
@@ -70,6 +75,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d"],
   },
   {
+    accent: "#f2c14a",
     category: "action",
     clip: "/clips/showdown.mp4",
     colorScheme: "light",
@@ -82,6 +88,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d", "multiplayer"],
   },
   {
+    accent: "#ff5a4d",
     category: "driving",
     clip: "/clips/bonk-derby.mp4",
     colorScheme: "light",
@@ -94,6 +101,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["multiplayer"],
   },
   {
+    accent: "#ffd02e",
     category: "action",
     clip: "/clips/kapow.mp4",
     colorScheme: "light",
@@ -105,6 +113,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["multiplayer"],
   },
   {
+    accent: "#6fd64f",
     category: "action",
     clip: "/clips/flockfort.mp4",
     colorScheme: "light",
@@ -117,6 +126,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d", "multiplayer"],
   },
   {
+    accent: "#ff8a5c",
     category: "shooter",
     clip: "/clips/skyreavers.mp4",
     colorScheme: "dark",
@@ -129,6 +139,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d", "multiplayer"],
   },
   {
+    accent: "#e0903c",
     category: "shooter",
     clip: "/clips/strikeforce.mp4",
     colorScheme: "dark",
@@ -141,6 +152,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d", "multiplayer"],
   },
   {
+    accent: "#a68bff",
     category: "arcade",
     clip: "/clips/flappy-dragons.mp4",
     colorScheme: "light",
@@ -153,6 +165,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["camera", "multiplayer"],
   },
   {
+    accent: "#ff9fb0",
     category: "arcade",
     clip: "/clips/pacman.mp4",
     colorScheme: "dark",
@@ -165,6 +178,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d", "camera", "multiplayer"],
   },
   {
+    accent: "#a9c7a6",
     category: "arcade",
     clip: "/clips/pong.mp4",
     colorScheme: "light",
@@ -177,6 +191,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d", "camera", "multiplayer"],
   },
   {
+    accent: "#5cc8ff",
     category: "driving",
     clip: "/clips/crazy-waymo.mp4",
     colorScheme: "light",
@@ -189,6 +204,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d"],
   },
   {
+    accent: "#4fd6cf",
     category: "action",
     clip: "/clips/moba.mp4",
     colorScheme: "light",
@@ -201,6 +217,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: [],
   },
   {
+    accent: "#7ccf4b",
     category: "rpg",
     clip: "/clips/battle-arena.mp4",
     colorScheme: "dark",
@@ -213,6 +230,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d", "multiplayer"],
   },
   {
+    accent: "#3fe0b5",
     category: "rpg",
     clip: "/clips/lunerfall.mp4",
     colorScheme: "dark",
@@ -225,6 +243,7 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["multiplayer"],
   },
   {
+    accent: "#a6d84f",
     category: "rpg",
     clip: "/clips/farm.mp4",
     colorScheme: "light",
