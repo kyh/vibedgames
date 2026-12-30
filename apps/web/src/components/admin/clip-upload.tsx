@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { MAX_REFERENCE_SECONDS } from "@repo/contract/asset/recipe-schema";
-import { MAX_FORWARD_UPLOAD_BYTES } from "@repo/contract/games/games-schema";
+import { MAX_UPLOAD_BODY } from "@repo/contract/games/games-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { Button } from "@repo/ui/components/button";
 import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
@@ -11,10 +11,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useORPC } from "#/lib/orpc.tsx";
 
 const MEGABYTE = 1024 * 1024;
-const MAX_MEGABYTES = MAX_FORWARD_UPLOAD_BYTES / MEGABYTE;
+const MAX_MEGABYTES = MAX_UPLOAD_BODY / MEGABYTE;
 
 const checkSize = (file: File) => {
-  if (file.size > MAX_FORWARD_UPLOAD_BYTES) {
+  if (file.size > MAX_UPLOAD_BODY) {
     throw new Error(
       `${file.name} is ${Math.ceil(file.size / MEGABYTE)} MB; the most is ${MAX_MEGABYTES} MB. Trim it to the one moment.`,
     );

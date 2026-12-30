@@ -13,8 +13,9 @@ import type { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
 import { recipeStatus, submitRecipe } from "../asset/recipe-jobs.ts";
-import { fetchProviderResponse, readBytesBounded } from "../generate/provider-io.ts";
+import { readBytesBounded } from "../generate/provider-io.ts";
 import { deletePrefix } from "../storage/signed-urls.ts";
+import { keyOfStoredUrl, openFile } from "../storage/stored-files.ts";
 import { draftText } from "./draft-text.ts";
 import { bucketOf } from "./library-storage.ts";
 import { referencePrefix } from "./reference-media.ts";
@@ -74,12 +75,13 @@ const storeCut = async (context: ORPCContext, id: string, job: JobStatus) => {
       throw new ORPCError("BAD_GATEWAY", { message: `The cut came back without ${name}.` });
     }
 
-    const response = await fetchProviderResponse({
-      credentialed: false,
-      init: { method: "GET" },
-      label: name,
-      url: output.url,
-    });
+    const response = await openFile(context, output.url);
+
+    if (!response.ok) {
+      throw new ORPCError("BAD_GATEWAY", {
+        message: `The cut's ${name} could not be read (${response.status}).`,
+      });
+    }
 
     await bucket.put(
       `${referencePrefix(id, job.job_id)}${name}`,
@@ -260,7 +262,14 @@ export const recutClip = async (
   { id, momentSeconds }: { id: string; momentSeconds: number },
   createdBy: string,
 ) => {
-  await findClip(context, id);
+  const { sourceUrl } = await findClip(context, id);
+  const recording = keyOfStoredUrl(context, sourceUrl);
+
+  if (recording !== null && (await bucketOf(context).bucket.head(recording)) === null) {
+    throw new ORPCError("PRECONDITION_FAILED", {
+      message: "Its recording is gone: uploads are kept for 30 days. Add the recording again.",
+    });
+  }
 
   await context.db
     .update(reference)

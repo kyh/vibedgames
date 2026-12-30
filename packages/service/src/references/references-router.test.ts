@@ -23,7 +23,9 @@ after(d1.close);
 const { bucket, db } = d1;
 
 const FILES = Object.values(REFERENCE_CLIP_FILES);
-const VIDEO = "https://v3.fal.media/files/swing.mp4";
+const SITE = "https://www.vibedgames.com";
+const RECORDING = `files/${crypto.randomUUID()}/swing.mp4`;
+const VIDEO = `${SITE}/${RECORDING}`;
 
 const sheet = (start_ms: number) => ({ columns: 5, frames: 20, rows: 4, start_ms, step_ms: 33.33 });
 
@@ -115,7 +117,7 @@ const routeJobs: (request: UpstreamRequest) => UpstreamReply = ({ body, url }) =
     return reply({ error: "no such job" }, 404);
   }
 
-  if (action === "file") {
+  if (action === "out") {
     return { text: `bytes of ${name ?? ""}` };
   }
 
@@ -194,7 +196,6 @@ const contextAs = (role: string, token = "session-token") => {
       fal: "id:secret",
       falPlatformBaseUrl: fal.origin,
       falQueueBaseUrl: fal.origin,
-      falStorageBaseUrl: fal.origin,
     },
     mediaJobs: {
       fetch: async (request) => {
@@ -208,7 +209,7 @@ const contextAs = (role: string, token = "session-token") => {
     },
     oauthScopes: null,
     productionURL: "https://www.vibedgames.com",
-    r2: { bucket },
+    r2: { bucket, siteUrl: SITE },
     sendsEmail: false,
     session: {
       session: {
@@ -248,18 +249,7 @@ const finishJob = async (id: string) => {
   const jobId = row?.jobId ?? "";
   const job = jobs.get(jobId);
   assert.ok(job);
-  Object.assign(job, {
-    final: {
-      cost_usd: 0.01,
-      outputs: FILES.map((name) => ({
-        bytes: 4,
-        content_type: "image/jpeg",
-        name,
-        url: `${media.origin}/jobs/${jobId}/file/${name}`,
-      })),
-    },
-    status: "done",
-  });
+  job.status = "done";
 
   return jobId;
 };
@@ -276,6 +266,7 @@ beforeEach(async () => {
   embedded = [];
   isModelDown = false;
   draftAnswer = `Here it is:\n${JSON.stringify(DRAFT)}`;
+  await bucket.put(RECORDING, "a recording");
   await db.delete(reference);
   await db.delete(generation);
   await db.delete(user);
@@ -643,6 +634,20 @@ describe("references", () => {
     assert.equal(await bucket.head(`references/${added.id}/${secondCut}/clip.mp4`), null);
     const left = await search({ kind: "clip" });
     assert.equal(left.total, 0);
+  });
+
+  test("moving the moment changes nothing once the recording has expired", async () => {
+    const added = await add();
+    await finishJob(added.id);
+    const cut = await process(added.id);
+    await bucket.delete(RECORDING);
+
+    await assert.rejects(
+      call(referencesRouter.recut, { id: added.id, moment_seconds: 0.5 }, { context: admin }),
+      { code: "PRECONDITION_FAILED" },
+    );
+    const { references } = await call(referencesRouter.list, undefined, { context: admin });
+    assert.deepEqual(references, [cut]);
   });
 
   test("a cut that ends after the moment was moved again changes nothing", async () => {

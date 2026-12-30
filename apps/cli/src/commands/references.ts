@@ -221,7 +221,7 @@ const { video_url: _videoUrl, ...addFields } = referencesAddClipInput.shape;
 const addArgs = {
   files: {
     description:
-      "Recordings, one moment each (60 fps, at most 60 seconds, under 50 MB, with the HUD on), or folders of effects, each with `<id>.ts`, effect.json, sheet.jpg and preview.mp4. The flags below describe recordings.",
+      "Recordings, one moment each (60 fps, at most 60 seconds, under 100 MB, with the HUD on), or folders of effects, each with `<id>.ts`, effect.json, sheet.jpg and preview.mp4. The flags below describe recordings.",
     required: true,
     type: "positional",
   },

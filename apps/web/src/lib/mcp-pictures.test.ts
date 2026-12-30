@@ -9,6 +9,7 @@ const { bucket, close } = await startD1();
 
 after(close);
 
+const r2 = { bucket, siteUrl: "https://www.vibedgames.com" };
 const SHEET = "spark/0123456789ab/sheet.jpg";
 
 const answer = (image_url: string) => ({
@@ -19,7 +20,7 @@ const answer = (image_url: string) => ({
 test("an opened effect carries its frames as a picture", async () => {
   await bucket.put(`references/${SHEET}`, "sheet");
   const url = `https://www.vibedgames.com/references/media/${SHEET}`;
-  const { content } = await withPicture(answer(url), { bucket });
+  const { content } = await withPicture(answer(url), r2);
 
   assert.deepEqual(content, [
     { text: "Spark", type: "text" },
@@ -30,6 +31,6 @@ test("an opened effect carries its frames as a picture", async () => {
 test("an answer stands as it is when its picture is missing", async () => {
   const plain = answer("https://www.vibedgames.com/references/media/spark/ba9876543210/sheet.jpg");
 
-  assert.deepEqual(await withPicture(plain, { bucket }), plain);
+  assert.deepEqual(await withPicture(plain, r2), plain);
   assert.deepEqual(await withPicture(plain, undefined), plain);
 });
