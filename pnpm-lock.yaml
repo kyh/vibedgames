@@ -1153,6 +1153,9 @@ importers:
       '@repo/embed':
         specifier: workspace:*
         version: link:../../packages/embed
+      '@vibedgames/animation-lab':
+        specifier: workspace:^
+        version: link:../../packages/animation-lab
       '@vibedgames/playtest':
         specifier: workspace:^
         version: link:../../packages/playtest

@@ -1,4 +1,5 @@
-import { BASE_Z, boxes } from "./map.ts";
+import type { Box, Court } from "./map.ts";
+import { BASE_Z } from "./map.ts";
 import { RADIUS, chest, clearPath, distance, eye, visible } from "./motion.ts";
 import type { Spot } from "./motion.ts";
 import { base, heroes } from "./roster.ts";
@@ -8,7 +9,7 @@ interface Corner extends Spot {
   costs: Map<Corner, number>;
 }
 
-const buildRoutes = () => {
+const buildRoutes = (boxes: Box[]) => {
   const nodes: Corner[] = [];
   const margin = RADIUS + 0.35;
 
@@ -17,7 +18,7 @@ const buildRoutes = () => {
       for (const z of [box.minZ - margin, box.maxZ + margin]) {
         const p = { x, z };
 
-        if (clearPath(p, p)) {
+        if (clearPath(p, p, boxes)) {
           nodes.push({ ...p, costs: new Map() });
         }
       }
@@ -26,7 +27,7 @@ const buildRoutes = () => {
 
   for (const a of nodes) {
     for (const b of nodes) {
-      if (clearPath(a, b)) {
+      if (clearPath(a, b, boxes)) {
         a.costs.set(b, distance(a, b));
       }
     }
@@ -53,9 +54,9 @@ const buildRoutes = () => {
   return nodes;
 };
 
-const corners = buildRoutes();
+const routes = new WeakMap<Court, Corner[]>();
 
-const nearest = (a: Spot) => {
+const nearest = (a: Spot, corners: Corner[]) => {
   let best: Spot = a;
   let min = Infinity;
 
@@ -71,20 +72,28 @@ const nearest = (a: Spot) => {
   return best;
 };
 
-const waypoint = (start: Spot, goal: Spot) => {
+const waypoint = (court: Court, start: Spot, goal: Spot) => {
+  const { boxes } = court;
   const margin = RADIUS - 1e-5;
 
-  if (clearPath(start, goal, margin)) {
+  if (clearPath(start, goal, boxes, margin)) {
     return { x: goal.x, z: goal.z };
   }
 
-  const end = clearPath(goal, goal, margin) ? goal : nearest(goal);
-  const exits = corners.filter((n) => clearPath(end, n, margin));
+  let corners = routes.get(court);
+
+  if (!corners) {
+    corners = buildRoutes(boxes);
+    routes.set(court, corners);
+  }
+
+  const end = clearPath(goal, goal, boxes, margin) ? goal : nearest(goal, corners);
+  const exits = corners.filter((n) => clearPath(end, n, boxes, margin));
   let best: Spot | undefined;
   let cost = Infinity;
 
   for (const entry of corners) {
-    if (!clearPath(start, entry, margin)) {
+    if (!clearPath(start, entry, boxes, margin)) {
       continue;
     }
 
@@ -103,7 +112,7 @@ const waypoint = (start: Spot, goal: Spot) => {
     }
   }
 
-  return best ?? nearest(start);
+  return best ?? nearest(start, corners);
 };
 
 const enemy = (world: World, a: Actor) => {
@@ -123,7 +132,7 @@ const enemy = (world: World, a: Actor) => {
 
     const value = d + (b.invulnerable > 0 ? 8 : 0) - (world.flags[a.team].carrier === b.id ? 9 : 0);
 
-    if (value < cost && visible(eye(a), chest(b))) {
+    if (value < cost && visible(eye(a), chest(b), world.court.boxes)) {
       best = b;
       cost = value;
     }
@@ -180,7 +189,7 @@ const goalFor = (world: World, a: Actor, side: number) => {
     );
 
     if (threat) {
-      if (distance(threat, a) < 3.5 && visible(eye(a), chest(threat))) {
+      if (distance(threat, a) < 3.5 && visible(eye(a), chest(threat), world.court.boxes)) {
         return { x: a.x, z: a.z };
       }
 
@@ -199,7 +208,7 @@ const goalFor = (world: World, a: Actor, side: number) => {
   }
 
   if (a.z * sign > 4 && side !== 0) {
-    return { x: side * 9, z: 0 };
+    return { x: side * world.court.flank, z: 0 };
   }
 
   return hostile;
@@ -215,7 +224,7 @@ const hurtAlly = (world: World, a: Actor, radius: number) =>
       b.hp > 0 &&
       heroes[b.hero].hp - b.hp >= 75 &&
       distance(a, b) < radius &&
-      visible(chest(a), chest(b)),
+      visible(chest(a), chest(b), world.court.boxes),
   );
 
 const needsRefill = (world: World, a: Actor) =>
@@ -355,7 +364,7 @@ export class Brain {
     }
 
     this.goal = goalFor(world, a, this.side);
-    this.next = waypoint(a, this.goal);
+    this.next = waypoint(world.court, a, this.goal);
     this.stalled =
       distance(a, this.last) < 0.18 && distance(a, this.goal) > 1 ? this.stalled + 1 : 0;
     this.last = { x: a.x, z: a.z };

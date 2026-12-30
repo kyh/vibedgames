@@ -58,7 +58,7 @@ const along = (origin: Point, ray: Point, t: number) => ({
 });
 
 const trace = (world: World, a: Actor, origin: Point, ray: Point) => {
-  let t = wallDistance(origin, ray, 70);
+  let t = wallDistance(origin, ray, 70, world.court.boxes);
   let victim: Actor | undefined;
   const horizontal = ray.x * ray.x + ray.z * ray.z;
 
@@ -83,7 +83,7 @@ const trace = (world: World, a: Actor, origin: Point, ray: Point) => {
       continue;
     }
 
-    if (!visible(origin, { x: b.x, y: h, z: b.z })) {
+    if (!visible(origin, { x: b.x, y: h, z: b.z }, world.court.boxes)) {
       continue;
     }
 
@@ -173,7 +173,7 @@ const throwBlade = (world: World, a: Actor) => {
 
     const affinity = (dx * ray.x + dy * ray.y + dz * ray.z) / d - d * 0.005;
 
-    if (affinity > best && visible(from, p)) {
+    if (affinity > best && visible(from, p, world.court.boxes)) {
       target = b.id;
       best = affinity;
     }
@@ -214,7 +214,7 @@ const strike = (world: World, blade: Blade, owner: Actor) => {
 
     const p = chest(b);
 
-    if (!visible(blade, p) || !visible(eye(owner), p)) {
+    if (!visible(blade, p, world.court.boxes) || !visible(eye(owner), p, world.court.boxes)) {
       continue;
     }
 
@@ -256,7 +256,7 @@ const updateBlade = (world: World, blade: Blade, dt: number) => {
     z: blade.z + blade.vz * dt,
   };
 
-  if (!blade.returning && (blade.age >= 0.95 || !visible(blade, next))) {
+  if (!blade.returning && (blade.age >= 0.95 || !visible(blade, next, world.court.boxes))) {
     blade.returning = true;
     blade.hit.clear();
 
@@ -283,16 +283,17 @@ const link = (world: World, a: Actor, from: Point, to: Point) => {
   world.events.push({ actor: a.id, from: chest(from), to: chest(to), type: "link" });
 };
 
-const inRange = (a: Actor, b: Actor, range: number) =>
-  Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= range && visible(chest(a), chest(b));
+const inRange = (world: World, a: Actor, b: Actor, range: number) =>
+  Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= range &&
+  visible(chest(a), chest(b), world.court.boxes);
 
 const foes = (world: World, a: Actor, range: number, from = a) =>
   world.actors.filter(
-    (b) => a.team !== b.team && b.hp > 0 && b.invulnerable === 0 && inRange(from, b, range),
+    (b) => a.team !== b.team && b.hp > 0 && b.invulnerable === 0 && inRange(world, from, b, range),
   );
 
 const allies = (world: World, a: Actor, range: number) =>
-  world.actors.filter((b) => a.team === b.team && b.hp > 0 && inRange(a, b, range));
+  world.actors.filter((b) => a.team === b.team && b.hp > 0 && inRange(world, a, b, range));
 
 const dash = (a: Actor, speed: number, duration: number) => {
   a.dash = duration;
@@ -347,7 +348,7 @@ export const shift = (world: World, a: Actor) => {
 
     case 3: {
       const from = { x: a.x, y: a.y, z: a.z };
-      blink(a, 7);
+      blink(a, 7, world.court.boxes);
       link(world, a, from, a);
       break;
     }

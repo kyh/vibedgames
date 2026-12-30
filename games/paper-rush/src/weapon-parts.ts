@@ -1,5 +1,6 @@
 import { PaperMesh, accent, stock } from "./paper-mesh.ts";
 import type { Point } from "./paper-mesh.ts";
+import { jade } from "./ink-effects.ts";
 
 const { paper, shade, blue, ink, night, orange } = stock;
 
@@ -146,7 +147,7 @@ export const cuff = (m: PaperMesh, x: number, y: number, z: number, hero: number
 
 export const castSigil = (hero: number) => {
   const m = new PaperMesh();
-  const color = accent(hero);
+  const color = [blue, orange, jade][hero] ?? accent(hero);
   const n = [3, 6, 4, 3, 6, 8, 5, 4, 7, 8][hero] ?? 4;
 
   for (let i = 0; i < n; i += 1) {

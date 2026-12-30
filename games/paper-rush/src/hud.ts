@@ -256,7 +256,7 @@ const nameplates = (
   const labels: HudPoint[] = [];
 
   for (const a of game.actors) {
-    if (a.id === 0 || a.hp <= 0 || !visible(from, chest(a))) {
+    if (a.id === 0 || a.hp <= 0 || !visible(from, chest(a), game.court.boxes)) {
       continue;
     }
 
@@ -690,7 +690,7 @@ export class Hud {
 
     if (w > 750) {
       plate(c, 111, 36, 170, 27, ink);
-      text(c, "FOLD DISTRICT    /    3V3", 111, 36, 18, paper);
+      text(c, `${m.court.name.toUpperCase()}    /    3V3`, 111, 36, 18, paper);
       hatch(c, 29, 57, blue);
       text(c, "FIRST TO 3 CAPTURES", 58, 62, 15, ink, "left", "Label", 4);
     }
