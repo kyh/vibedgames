@@ -516,7 +516,7 @@ export const HOSTED_ASSET_TOOLS = {
   },
   "process-sheet": {
     description:
-      "Turns a generated pose board (generate_image with a sprite-prompt pose-board prompt) into clean, aligned, keyed animation frames, pixel-snapped and quality-checked. `board.png --action walk --rows 2 --cols 4 --out-dir frames [--frames 8] [--chroma '#00FF00'] [--no-pixel-snap] [--recover] [--json]`. Then pack-spritesheet.",
+      "Turns a generated pose board (generate_image with a sprite-prompt pose-board prompt) into clean, aligned, keyed animation frames, pixel-snapped and quality-checked. `board.png --action walk --rows 2 --cols 4 --out-dir frames [--frames 8] [--character hero.json] [--leg-color '#5D1B3E'] [--patch repaired.png --patch-frames 4,6] [--chroma '#00FF00'] [--no-pixel-snap] [--recover] [--json]`. Give every action of a character the same `--character` file: the first action writes it, later ones take its size and palette. `--leg-color` gives legs painted by sprite-prompt `--paint-legs` their own color, and warns when they don't swap. `--patch-frames` takes those frames from a repaired copy of the board. Then pack-spritesheet.",
     title: "Cut a pose board into frames",
   },
   "rebuild-object": {
@@ -562,7 +562,7 @@ export const HOSTED_ASSET_TOOLS = {
   },
   "sprite-prompt": {
     description:
-      "Writes the image-generation prompt for a sprite: `anchor --role hero --style '…' --direction s` for the reference sprite, `pose-board --action walk --direction s [--frames 8] [--chroma '#00FF00']` for a pose board that process-sheet cuts. Pass the prompt to generate_image.",
+      "Writes the image-generation prompt for a sprite: `anchor --role character --direction e [--style high-fidelity-v1]` for the reference sprite; `pose-board --action walk --direction e --frames 8 [--pose-board six|eight|standard|hires] [--paint-legs] [--chroma '#00FF00']` for a pose board that process-sheet cuts. `--paint-legs` asks for one red and one blue leg in a side-on walk or run, so they take turns; process-sheet `--leg-color` takes the paint off. `repair --frame 4 --wrong 'the legs are swapped'` with the same arguments writes the edit that redraws one bad frame. Pass the prompt to generate_image with `background: opaque`.",
     title: "Write a sprite generation prompt",
   },
 } as const satisfies Record<string, HostedAssetTool>;

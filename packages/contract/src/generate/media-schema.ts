@@ -8,7 +8,7 @@ import { runInput } from "./generate-schema.ts";
  */
 export const MEDIA_MODELS = {
   animate3d: ["meshy/rigging/multi-animation"],
-  image: ["openai/gpt-image-2.5/flare/text-to-image", "openai/gpt-image-2.5/flare/edit"],
+  image: ["openai/gpt-image-2.6/flare/text-to-image", "openai/gpt-image-2.6/flare/edit"],
   model3d: ["meshy/v7.1/text-to-3d", "meshy/v7.1/image-to-3d"],
   music: ["elevenlabs/music/v2.5"],
   removeBackground: ["bria/guided-remove-background"],

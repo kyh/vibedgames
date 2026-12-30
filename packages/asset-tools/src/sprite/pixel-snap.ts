@@ -35,6 +35,10 @@ import { Bitmap } from "../image/raster.ts";
 
 export interface SnapConfig {
   kColors: number;
+  /** Map to these colours instead of finding `kColors` of them. */
+  palette?: readonly Rgb[];
+  /** The pixel size to cut to, instead of the one the image suggests. */
+  step?: number;
   kSeed: number;
   maxKmeansIterations: number;
   peakThresholdMultiplier: number;
@@ -173,11 +177,15 @@ const quantize = (image: Bitmap, config: SnapConfig) => {
     return image.copy();
   }
 
+  const fixed = config.palette ?? [];
   const k = Math.min(config.kColors, opaque.length);
 
-  const centers = sampleWithoutReplacement(opaque.length, k, config.kSeed).map((index) =>
-    rgbAt(image.data, opaque[index] ?? 0),
-  );
+  const centers =
+    fixed.length > 0
+      ? [...fixed]
+      : sampleWithoutReplacement(opaque.length, k, config.kSeed).map((index) =>
+          rgbAt(image.data, opaque[index] ?? 0),
+        );
 
   const labels = new Int32Array(opaque.length);
 
@@ -186,7 +194,7 @@ const quantize = (image: Bitmap, config: SnapConfig) => {
       labels[n] = nearestCenter(rgbAt(image.data, opaque[n] ?? 0), centers);
     }
 
-    if (!updateCenters(image, opaque, labels, centers)) {
+    if (fixed.length > 0 || !updateCenters(image, opaque, labels, centers)) {
       break;
     }
   }
@@ -402,6 +410,24 @@ const walk = (profile: Float64Array, stepSize: number, limit: number, config: Sn
   return cuts;
 };
 
+const evenCuts = (profile: Float64Array, step: number, limit: number) => {
+  const count = Math.max(1, Math.round(limit / step));
+
+  return Array.from({ length: count + 1 }, (_, i) => {
+    const target = Math.round(i * step);
+
+    if (i === 0 || i === count) {
+      return Math.min(target, limit);
+    }
+
+    const [sharpest = target] = [target, target - 1, target + 1].toSorted(
+      (a, b) => (profile[b] ?? 0) - (profile[a] ?? 0),
+    );
+
+    return sharpest;
+  });
+};
+
 const sanitizeCuts = (cuts: number[], limit: number) => {
   const seen = [...new Set(cuts.filter((c) => c >= 0 && c <= limit))].toSorted((a, b) => a - b);
 
@@ -502,10 +528,15 @@ export const snapImage = (inputPath: string, config: SnapConfig) => {
     config,
   );
 
-  const colCuts = sanitizeCuts(walk(columns, stepX, image.width, config), image.width);
-  const rowCuts = sanitizeCuts(walk(rows, stepY, image.height, config), image.height);
+  const cut = (profile: Float64Array, found: number, limit: number) =>
+    sanitizeCuts(
+      config.step === undefined
+        ? walk(profile, found, limit, config)
+        : evenCuts(profile, config.step, limit),
+      limit,
+    );
 
-  return resample(quantized, colCuts, rowCuts);
+  return resample(quantized, cut(columns, stepX, image.width), cut(rows, stepY, image.height));
 };
 
 const DEGENERATE_SIDE = 8;

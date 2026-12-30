@@ -477,7 +477,9 @@ export interface PoseBoardPreset {
 }
 
 const POSE_BOARD_PRESETS = {
+  eight: { columns: 4, height: 1024, id: "eight", rows: 2, width: 2048 },
   hires: { columns: 4, height: 1536, id: "hires", rows: 3, width: 2048 },
+  six: { columns: 3, height: 1024, id: "six", rows: 2, width: 1536 },
   standard: { columns: 4, height: 1152, id: "standard", rows: 3, width: 1536 },
 };
 
@@ -521,6 +523,188 @@ const labelForIndex = (labels: string[], index: number, frameCount: number) => {
   return label;
 };
 
+type Leg = "NEAR" | "FAR";
+
+interface Phase {
+  front: Leg;
+  pose: string;
+}
+
+const WALK_HALF: Phase[] = [
+  {
+    front: "NEAR",
+    pose: "contact: a long, wide stride; NEAR leg reaches forward, heel touching down; FAR leg trails behind on its toe; FAR arm forward, NEAR arm back",
+  },
+  {
+    front: "NEAR",
+    pose: "down: weight sinks onto the bent NEAR leg, body at its lowest; FAR foot peels off the ground behind; FAR arm forward",
+  },
+  {
+    front: "FAR",
+    pose: "passing: NEAR leg straight under the body carrying the weight; FAR leg swings past it, knee bent, foot off the ground; arms close to the body",
+  },
+  {
+    front: "FAR",
+    pose: "up: body at its highest, rising on the toe of the NEAR leg, which is now behind; FAR leg reaches forward to step, foot off the ground; NEAR arm forward",
+  },
+];
+
+const RUN_HALF: Phase[] = [
+  {
+    front: "NEAR",
+    pose: "contact: NEAR foot lands under the leaning body; FAR leg folded behind, heel up; FAR arm forward, NEAR arm back",
+  },
+  {
+    front: "NEAR",
+    pose: "down: NEAR knee bends deep under the weight, body at its lowest; FAR knee swings through; FAR arm forward",
+  },
+  {
+    front: "FAR",
+    pose: "push-off: NEAR leg drives straight back against the ground; FAR knee lifted high in front; NEAR arm forward, FAR arm back",
+  },
+  {
+    front: "FAR",
+    pose: "airborne: both feet off the ground, legs split wide, FAR leg reaching forward, NEAR leg trailing; NEAR arm forward, FAR arm back",
+  },
+];
+
+const swapLimbs = (text: string) =>
+  text.replaceAll(/NEAR|FAR/gu, (limb) => (limb === "NEAR" ? "FAR" : "NEAR"));
+
+const bothHalves = (half: Phase[]) => [
+  ...half,
+  ...half.map(
+    ({ front, pose }) =>
+      ({
+        front: front === "NEAR" ? "FAR" : "NEAR",
+        pose: swapLimbs(pose),
+      }) satisfies Phase,
+  ),
+];
+
+const WALK_CYCLE = bothHalves(WALK_HALF);
+const RUN_CYCLE = bothHalves(RUN_HALF);
+
+const CYCLES = {
+  run: RUN_CYCLE,
+  walk: WALK_CYCLE,
+  walk_backward: WALK_CYCLE.toReversed(),
+  walk_forward: WALK_CYCLE,
+} satisfies Record<string, Phase[]>;
+
+/** Whether the action is a walk or run, which has a foot on the ground in every row of a board. */
+export const isLegCycle = (actionId: string) => lookup<Phase[]>(CYCLES, actionId) !== undefined;
+
+const HALF_CYCLE_PICKS = {
+  run: [[3], [0, 3], [0, 2, 3]],
+  walk: [[0], [0, 2], [0, 1, 2]],
+};
+
+const cyclePhases = (actionId: string, frameCount: number) => {
+  const cycle = lookup<Phase[]>(CYCLES, actionId);
+
+  if (!cycle) {
+    return null;
+  }
+
+  const half = frameCount / 2;
+  const picks = HALF_CYCLE_PICKS[actionId === "run" ? "run" : "walk"][half - 1];
+
+  return Array.from({ length: frameCount }, (_, i) => {
+    const pick = picks?.[i % half];
+
+    const position =
+      pick === undefined
+        ? (i * cycle.length) / frameCount
+        : pick + (i >= half ? cycle.length / 2 : 0);
+
+    const at = Math.floor(position);
+    const between = frameCount > cycle.length && position !== at;
+
+    return { next: between ? cycle[(at + 1) % cycle.length] : undefined, phase: cycle[at] };
+  });
+};
+
+const phaseName = ({ front, pose }: Phase) =>
+  `${pose.slice(0, pose.indexOf(":"))} (${front} leg in front)`;
+
+const cycleLabel = (actionId: string, index: number, frameCount: number) => {
+  const frame = cyclePhases(actionId, frameCount)?.[index - 1];
+
+  if (!frame?.phase) {
+    return null;
+  }
+
+  return frame.next
+    ? `halfway from ${phaseName(frame.phase)} to ${phaseName(frame.next)}`
+    : frame.phase.pose;
+};
+
+const isSideOn = (direction: Direction) => direction.id !== "n" && direction.id !== "s";
+
+/**
+ * Whether `--paint-legs` applies. Without paint a model draws the same leg in
+ * front in both halves of a side-on cycle, however the legs are named.
+ */
+export const canPaintLegs = (actionId: string, direction: Direction) =>
+  isLegCycle(actionId) && isSideOn(direction);
+
+const LEG_PAINT = { FAR: "BLUE", NEAR: "RED" };
+
+const nameLimbs = (text: string, direction: Direction, paintLegs: boolean) => {
+  if (!isSideOn(direction)) {
+    return text.replaceAll("NEAR", "LEFT").replaceAll("FAR", "RIGHT");
+  }
+
+  return paintLegs
+    ? text
+        .replaceAll(/NEAR (?!arm)/gu, `${LEG_PAINT.NEAR} `)
+        .replaceAll(/FAR (?!arm)/gu, `${LEG_PAINT.FAR} `)
+    : text;
+};
+
+const limbBlock = (
+  actionId: string,
+  direction: Direction,
+  frameCount: number,
+  paintLegs: boolean,
+) => {
+  const phases = cyclePhases(actionId, frameCount);
+
+  if (!phases) {
+    return "";
+  }
+
+  const half = frameCount / 2;
+
+  const swap = Number.isInteger(half)
+    ? `\n- Frames ${half + 1}-${frameCount} mirror the leg roles of frames 1-${half}: the other leg leads. They must not repeat frames 1-${half}.`
+    : "";
+
+  const air = phases.some(({ phase }) => phase?.pose.startsWith("airborne") === true)
+    ? "\n- In the airborne frames both feet clear the shared ground line; do not pull the body down to it."
+    : "";
+
+  if (paintLegs) {
+    return `
+Leg paint (temporary guide colors, restored to the costume later):
+- The near leg, on the viewer's side, is flat solid RED #FF2A2A from hip to ankle, the far leg flat solid BLUE #2A5BFF. Paint stops at the ankle: both shoes keep image 1's color, no red or blue.
+- The paint belongs to the leg, not to its position: the RED leg stays red in every cell, forward or back, and is always drawn in front of the BLUE leg where they cross.
+- Exactly one RED leg and one BLUE leg in every cell, and two arms that swing opposite to the legs. The NEAR arm is on the viewer's side, the FAR arm partly behind the body.${swap}${air}
+`;
+  }
+
+  const naming = isSideOn(direction)
+    ? "NEAR limbs are on the viewer's side: drawn in front of the body, at normal brightness. FAR limbs are on the other side: partly hidden behind the body, one clear shade darker."
+    : "LEFT and RIGHT are the character's own left and right.";
+
+  return `
+Limbs:
+- ${naming}
+- Exactly two legs and two arms in every cell, clearly separated and readable. Arms swing opposite to the legs.${swap}${air}
+`;
+};
+
 const LABELS = {
   attack: [
     "ready stance, weapon held back",
@@ -534,6 +718,22 @@ const LABELS = {
     "settle toward ready",
     "return to ready stance",
   ],
+  block_high: [
+    "ready stance",
+    "arms or shield start rising",
+    "guard raised in front of the head, knees softening",
+    "braced high guard, weight back",
+    "braced high guard, absorbing a hit",
+    "held high guard",
+  ],
+  block_low: [
+    "ready stance",
+    "knees bend, arms or shield start dropping",
+    "low crouch, guard in front of the shins",
+    "braced low guard, weight back",
+    "braced low guard, absorbing a hit",
+    "held low guard",
+  ],
   crouch: [
     "upright ready stance",
     "crouch anticipation",
@@ -541,6 +741,14 @@ const LABELS = {
     "lowest crouched hold",
     "rising from crouch",
     "return to ready stance",
+  ],
+  dash: [
+    "ready stance",
+    "coiled low, weight on the back leg",
+    "launch, back leg driving, body stretched forward",
+    "full dash, body low and level, legs split",
+    "braking, front foot planted ahead, body leaning back",
+    "settle into ready stance",
   ],
   death: [
     "idle start",
@@ -565,6 +773,16 @@ const LABELS = {
     "head returns",
     "settle",
     "return to idle",
+  ],
+  get_up: [
+    "lying flat on the ground",
+    "head and shoulders lift",
+    "propped on one arm",
+    "one knee drawn under the body",
+    "kneeling on one knee, torso upright",
+    "pushing up off the front foot",
+    "nearly standing, knees bent",
+    "ready stance",
   ],
   give: [
     "idle start",
@@ -632,6 +850,16 @@ const LABELS = {
     "idle hold",
     "loop-safe idle",
   ],
+  roll: [
+    "ready stance",
+    "dive forward, hands reaching for the ground",
+    "tucked, shoulder on the ground, feet leaving it",
+    "tight ball upside down, back on the ground",
+    "tight ball, feet coming over",
+    "feet on the ground, deep crouch",
+    "rising out of the crouch",
+    "ready stance",
+  ],
   shrug: [
     "idle start",
     "confused anticipation",
@@ -679,6 +907,12 @@ const frameLabel = (action: string, index: number, frameCount: number) => {
     return labelForIndex(LABELS.attack, index, frameCount);
   }
 
+  const phase = cycleLabel(action, index, frameCount);
+
+  if (phase !== null) {
+    return phase;
+  }
+
   const labels = lookup(LABELS, action);
 
   if (labels) {
@@ -698,7 +932,13 @@ const ADVENTURE_ACTIONS = new Set([
   "shrug",
 ]);
 
-const renderFrameGuidance = (action: string, frameCount: number, framePromptStyle: string) => {
+const renderFrameGuidance = (
+  action: string,
+  direction: Direction,
+  frameCount: number,
+  framePromptStyle: string,
+  paintLegs: boolean,
+) => {
   if (framePromptStyle !== "specific" && framePromptStyle !== "loose") {
     throw new Error("frame_prompt_style must be specific or loose");
   }
@@ -706,7 +946,8 @@ const renderFrameGuidance = (action: string, frameCount: number, framePromptStyl
   if (framePromptStyle === "specific") {
     return Array.from(
       { length: frameCount },
-      (_, i) => `- Frame ${i + 1}: ${frameLabel(action, i + 1, frameCount)}`,
+      (_, i) =>
+        `- Frame ${i + 1}: ${nameLimbs(frameLabel(action, i + 1, frameCount), direction, paintLegs)}`,
     ).join("\n");
   }
 
@@ -742,34 +983,30 @@ const motionContinuityBlock = (actionId: string, frameCount: number) => {
     : `Frame 1 is the start of the motion and frame ${frameCount} is its end.`;
 
   return (
-    `\nCritical — read the used cells in order (left to right, top to bottom) as ONE continuous ` +
-    `${actionId} motion sampled as ${frameCount} consecutive film frames, not ${frameCount} ` +
-    `separate poses. Each cell is the very next instant in time, a small even step after the one ` +
-    `before it. Between adjacent frames the pose changes only a little: the same limbs, body, held ` +
-    `items, and cloth travel a bit further along the SAME single path, weight shifts gradually, and ` +
-    `feet plant or lift in sequence. Flipping through the cells in order must look like smooth, ` +
-    `continuous movement with no sudden jumps or unrelated poses. Do not draw ${frameCount} ` +
-    `different dramatic poses; draw the SAME motion decomposed into ${frameCount} evenly spaced ` +
-    `in-between frames. ${ending}\n`
+    `\nCritical — read in order, the used cells are ONE continuous ${actionId} motion sampled as ` +
+    `${frameCount} consecutive film frames, not ${frameCount} separate poses. Each cell is the next ` +
+    `instant: the same limbs, body, held items, and cloth travel further along the SAME single path. ` +
+    `${ending}\n`
   );
 };
 
 const poseBoardFacingLock = (direction: Direction) => {
-  let base =
+  const profile =
+    direction.id === "e" || direction.id === "w"
+      ? " Never a front view or a back view in any cell."
+      : "";
+
+  return (
     `Facing lock: every single cell must keep the SAME facing — ${direction.screenFacing}. ` +
-    `Never mirror, flip, rotate, or reverse the body to face the other way in any frame, including ` +
-    `the first and last. A wind-up, recoil, reach, or step that moves backward keeps this same ` +
-    `facing; do not turn the character around.`;
-
-  if (direction.id === "e" || direction.id === "w") {
-    const side = direction.id === "e" ? "screen-right" : "screen-left";
-    base +=
-      ` Hold a consistent side profile facing ${side} in every frame: do not present a mirrored ` +
-      `profile, a front view, or a back view in any cell.`;
-  }
-
-  return base;
+    `Never mirror, flip, rotate, or reverse the body in any frame, including the first and last. ` +
+    `A wind-up, recoil, reach, or step that moves backward keeps this same facing.${profile}`
+  );
 };
+
+const unusedCells = (board: PoseBoardPreset, frameCount: number, chroma: string) =>
+  frameCount < totalCells(board)
+    ? `\n- Cells after frame ${frameCount} stay entirely flat ${chroma}: no character, marks or texture.`
+    : "";
 
 export const renderPoseBoardPrompt = (
   actionId: string,
@@ -780,9 +1017,12 @@ export const renderPoseBoardPrompt = (
     framePromptStyle?: string;
     chroma?: string;
     guideImage?: boolean;
+    /** Paint each leg its own flat colour, so they swap; undo it with `processSheet`'s `legColor`. */
+    paintLegs?: boolean;
   } = {},
 ) => {
   const {
+    paintLegs = false,
     poseBoard = null,
     framePromptStyle = "specific",
     chroma = "#00FF00",
@@ -791,66 +1031,82 @@ export const renderPoseBoardPrompt = (
 
   const board = poseBoard ?? resolvePoseBoardPreset("standard");
   const phrase = chromaPhrase(chroma);
-  const frameLines = renderFrameGuidance(actionId, frameCount, framePromptStyle);
+
+  const frameLines = renderFrameGuidance(
+    actionId,
+    direction,
+    frameCount,
+    framePromptStyle,
+    paintLegs,
+  );
 
   return `Intended use: a reusable ${actionId} animation spritesheet for a 2D game.
 
-Image 1 role: identity anchor. Preserve the exact approved anchor sprite identity.${
+Image 1 role: identity anchor. Keep this exact approved character: same face, hair, costume, colors, proportions, outline weight and pixel size. Not a redesign.${
     guideImage
-      ? `\nImage 2 role: black-and-white alternating-pixel pose-board geometry guide at the exact target size. Use it only to preserve the output aspect ratio, full-board composition, pixel texture, and implied ${board.columns} column x ${board.rows} row pose-board layout. It is not a background, style, contact-sheet, border, or grid-line reference. Do not copy its black pixels, white pixels, checker pattern, grid lines, borders, labels, or presentation-sheet look into the final output.`
+      ? `\nImage 2 role: black-and-white alternating-pixel pose-board geometry guide at the exact target size. Use it only for the output aspect ratio, pixel texture and implied ${board.columns} column x ${board.rows} row layout. Do not copy its pixels, checker pattern, grid lines, borders or labels into the output.`
       : ""
   }
 
-Subject:
-- Same already-approved sprite character.
-- Direction: ${direction.screenFacing}.
-- ${poseBoardFacingLock(direction)}
-- Keep this as the same character, not a redesign.
+${poseBoardFacingLock(direction)}
 
-Primary request: create a ${frameCount}-frame ${actionId} sequence on a ${board.width}x${board.height} pose board. Place the animation frames in the first ${frameCount} cells of an implied ${board.columns} column x ${board.rows} row grid, reading left to right, top to bottom.
+Primary request: create a ${frameCount}-frame ${actionId} sequence on a ${board.width}x${board.height} pose board. Place the frames in the first ${frameCount} cells of an implied ${board.columns} column x ${board.rows} row grid, reading left to right, top to bottom.
 ${frameLines}
-${motionContinuityBlock(actionId, frameCount)}
+${limbBlock(actionId, direction, frameCount, paintLegs)}${motionContinuityBlock(actionId, frameCount)}
 Look and rendering:
-- High-resolution pixelated sprite art.
-- Crisp chunky sprite edges.
-- Preserve visible pixel structure.
-- No painterly rendering, no airbrushing, no soft gradients.
-- Keep the sprite large and centered in each frame area.
+- High-resolution pixelated sprite art with crisp chunky edges and visible pixel structure, all on one consistent pixel grid.
+- No painterly rendering, no airbrushing, no soft gradients, no motion blur.
 
-Composition and background constraints:
-- Use the full canvas as a model-friendly pose board, not a packed runtime spritesheet.
-- The visible output must be only separate character sprites on one uninterrupted solid chroma background.
-- Do not render a contact sheet, proof sheet, storyboard page, panel layout, framed sheet, margin, border, white page, gray page, checkerboard, or visible guide.
-- Exact canvas size: ${board.width}x${board.height}.
-- Exact implied grid: ${board.columns} columns x ${board.rows} rows, ${totalCells(board)} cells total.
-- Each implied generation cell is ${cellWidth(board)}x${cellHeight(board)} pixels.
-- Each used cell contains one centered 256x256 runtime safe area.
-- Put frames 1 through ${frameCount} in cells 1 through ${frameCount}, reading left to right, top to bottom.
-- Cells after frame ${frameCount} must remain entirely flat ${chroma} with no character, marks, shadows, labels, or texture.
-- Exactly one character figure per used frame cell.
-- Keep every full-body figure entirely inside the canvas and entirely inside its own implied frame area.
-- Leave clear empty ${phrase} margin around the left edge, right edge, top, bottom, and between neighboring figures.
-- The first and last figures must not touch or crop against the canvas edge.
-- Scale lock: the character must be the EXACT same size in every cell — same height, same body proportions, same distance from one fixed imaginary camera, as if filmed without zooming in or out. Changing pose is fine; changing the character's scale is not. Do not draw any frame noticeably larger or smaller than the others.
-- Anchor every figure to the same foot baseline: feet rest on the same horizontal line across all cells, so the character does not float, sink, or drift up and down between frames.
-- Center each character inside the 256x256 safe area of its implied ${cellWidth(board)}x${cellHeight(board)} cell.
-- Keep the figures separated and fully readable.
-- No overlapping between frame areas.
-- Use an opaque exact flat ${phrase} background.
-- Every non-character pixel must be exact solid ${chroma}, including the outer edges, gutters between sprites, and unused cells.
-- No white, gray, black, neutral, paper, studio, transparent, or checkerboard background.
-- No gradients, texture, anti-aliased haze, lighting effects, checkerboards, or faux transparency on the background.
-- No cast shadow, ground shadow, contact shadow, glow, particles, or effects touching the background.
-- No matte-color spill on the character.
-- Keep effects compact and away from frame edges.
-- Do not add scenery, props, text, UI, labels, frame numbers, guide marks, grid lines, cell outlines, borders, decorative effects, or extra characters.
+Composition and background:
+- Separate character sprites on one uninterrupted flat background. Not a contact sheet, storyboard or framed panel layout.
+- Exact canvas ${board.width}x${board.height}; implied grid ${board.columns} columns x ${board.rows} rows; each implied cell ${cellWidth(board)}x${cellHeight(board)} pixels.
+- Exactly one full-body figure per used cell, centered, entirely inside its own cell, with clear empty margin on every side. Figures never touch, overlap, or crop against the canvas edge.${unusedCells(board, frameCount, chroma)}
+- Scale lock: the EXACT same character size in every cell, one fixed camera, no zoom. Standing height, counted in heads, matches image 1: full-length torso and legs, never squashed to fit.
+- Same ground line across every cell of a row: standing feet rest on it, so the character does not float, sink, or drift between frames.
+- Every non-character pixel is exact opaque flat ${phrase}, gutters and outer edges included: no gradient, texture, haze, checkerboard or faux transparency.
+- No cast, ground or contact shadow, no glow, particles, dust or speed lines, no matte-color spill on the character.
+- No scenery, props, text, labels, frame numbers, guide marks, grid lines, cell outlines, borders or extra characters.
+`;
+};
 
-Avoid:
-- redesigning the character
-- changing costume colors
-- making the sprite tiny
-- faux transparency patterns
-- floor shadows or environment backdrops
-- non-chroma backgrounds
+const flatBackground = (chroma: string) =>
+  `Background stays exact opaque flat ${chromaPhrase(chroma)} everywhere: no shadow, glow, text, grid lines or extra figures.`;
+
+const finishedBoard = (actionId: string, frameCount: number, board: PoseBoardPreset) =>
+  `Image 1 is a finished ${board.width}x${board.height} pose board: ${frameCount} sprites of one character, ${actionId} action, in an implied ${board.columns} column x ${board.rows} row grid of ${cellWidth(board)}x${cellHeight(board)} cells, frames numbered left to right, top to bottom.`;
+
+/** The edit that redraws one bad frame and leaves the rest of the board alone. */
+export const renderRepairPrompt = (
+  actionId: string,
+  direction: Direction,
+  frameCount: number,
+  repair: { frame: number; wrong: string },
+  options: { poseBoard?: PoseBoardPreset | null; chroma?: string; paintLegs?: boolean } = {},
+) => {
+  const { chroma = "#00FF00", paintLegs = false, poseBoard = null } = options;
+  const board = poseBoard ?? resolvePoseBoardPreset("standard");
+  const { frame, wrong } = repair;
+  const loops = LOOPING_ACTIONS.has(actionId);
+  const before = frame > 1 ? frame - 1 : frameCount;
+  const after = frame < frameCount ? frame + 1 : 1;
+
+  const neighbours = [
+    ...(frame > 1 || loops ? [`continues the motion out of frame ${before}`] : []),
+    ...(frame < frameCount || loops ? [`leads into frame ${after}`] : []),
+  ].join(" and ");
+
+  const row = Math.ceil(frame / board.columns);
+  const column = frame - (row - 1) * board.columns;
+  const label = nameLimbs(frameLabel(actionId, frame, frameCount), direction, paintLegs);
+
+  return `${finishedBoard(actionId, frameCount, board)} Image 2 is the same character's approved sprite, for identity only.
+
+Reproduce image 1 exactly: same canvas, same grid, same character size, same position, same pose, same colors and same pixel grid in every cell. THE ONLY CHANGE is frame ${frame} (row ${row}, column ${column}), which is drawn wrong.
+
+What is wrong in frame ${frame}: ${wrong}
+Redraw frame ${frame} as: ${label}${neighbours === "" ? "" : `\nIt ${neighbours}.`}
+
+Frame ${frame} keeps the same head size, body proportions, facing (${direction.screenFacing}), outline weight${paintLegs ? ", leg paint" : ""} and ground line as its neighbours.
+${flatBackground(chroma)}
 `;
 };

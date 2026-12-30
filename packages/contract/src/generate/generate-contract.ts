@@ -54,7 +54,7 @@ export const generateContract = {
 
   image: asset(
     "Generate an image",
-    `Generates images from a prompt, or edits and combines reference images when \`image_urls\` is given (GPT Image 2.5: \`${MEDIA_MODELS.image.join("`, `")}\`). \`background: transparent\` makes sprites and props with no background to remove. ${billed} Backs \`vg generate image\`.`,
+    `Generates images from a prompt, or edits and combines reference images when \`image_urls\` is given (GPT Image 2.6: \`${MEDIA_MODELS.image.join("`, `")}\`). \`background: transparent\` makes sprites and props with no background to remove. ${billed} Backs \`vg generate image\`.`,
   )
     .input(imageInput)
     .output(runOutput),

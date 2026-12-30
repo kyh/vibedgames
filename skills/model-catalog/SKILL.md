@@ -32,8 +32,8 @@ The endpoint each task uses when the user names none. The Vibedgames MCP server'
 
 | Task                         | Default endpoint                           |
 | ---------------------------- | ------------------------------------------ |
-| Image from a prompt          | `openai/gpt-image-2.5/flare/text-to-image` |
-| Image edit / from references | `openai/gpt-image-2.5/flare/edit`          |
+| Image from a prompt          | `openai/gpt-image-2.6/flare/text-to-image` |
+| Image edit / from references | `openai/gpt-image-2.6/flare/edit`          |
 | Video from a prompt          | `bytedance/seedance-2.5/us/text-to-video`  |
 | Video from an image          | `bytedance/seedance-2.5/us/image-to-video` |
 | Speech                       | `elevenlabs/tts/eleven-v4`                 |
@@ -44,9 +44,9 @@ The endpoint each task uses when the user names none. The Vibedgames MCP server'
 | Rig + animate a character    | `meshy/rigging/multi-animation`            |
 | Background removal           | `bria/guided-remove-background`            |
 
-GPT Image 2.6 is listed but not the default: switch after a side-by-side on game prompts (sprites with transparent background, UI text, edits).
+GPT Image 2.6 took over from 2.5 as the default. On sprite pose boards (an edit from a reference; one character, ten boards) it is faster at about the same price, but it draws the body about 15% shorter than the reference, and asking for the height in the prompt did not fix it. Its own boards agree with each other. When a sheet must match an older one or a tall reference, run every board of that character on `openai/gpt-image-2.5/flare/edit`. Transparent sprites and UI text are not compared.
 
-Sprites and props: GPT Image 2.5 and Nano Banana 3 take `background: transparent`, which saves a background-removal pass. Normal, depth and PBR maps come from a map endpoint, not an edit prompt (image-to-image.md, "Normal, depth and PBR maps").
+Sprites and props: GPT Image 2.6 and Nano Banana 3 take `background: transparent`, which saves a background-removal pass. Normal, depth and PBR maps come from a map endpoint, not an edit prompt (image-to-image.md, "Normal, depth and PBR maps").
 
 ## Modality references
 
