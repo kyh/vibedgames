@@ -14,7 +14,7 @@ import {
 import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
 import { Input, inputClassName } from "@repo/ui/components/input";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/lib/toast";
+import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDownIcon } from "lucide-react";
 

@@ -313,6 +313,9 @@ importers:
       node:
         specifier: runtime:26.x
         version: runtime:26.15.1
+      outtrue:
+        specifier: ^1.1.1
+        version: 1.1.1(oxlint@1.99.0)
       oxfmt:
         specifier: ^0.84.0
         version: 0.84.0
@@ -1185,6 +1188,37 @@ importers:
         specifier: 'catalog:'
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
+  games/paper-rush:
+    dependencies:
+      '@repo/embed':
+        specifier: workspace:*
+        version: link:../../packages/embed
+      '@vibedgames/playtest':
+        specifier: workspace:^
+        version: link:../../packages/playtest
+      three:
+        specifier: ^0.187.0
+        version: 0.187.0
+    devDependencies:
+      '@kyh/tsconfig':
+        specifier: 'catalog:'
+        version: 1.4.1(typescript@7.1.2)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@types/three':
+        specifier: ^0.187.0
+        version: 0.187.0
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
   games/pong:
     dependencies:
       '@mediapipe/tasks-vision':
@@ -1484,6 +1518,40 @@ importers:
       cannon-es:
         specifier: ^0.20.0
         version: 0.20.0
+      three:
+        specifier: ^0.187.0
+        version: 0.187.0
+    devDependencies:
+      '@kyh/tsconfig':
+        specifier: 'catalog:'
+        version: 1.4.1(typescript@7.1.2)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@types/three':
+        specifier: ^0.187.0
+        version: 0.187.0
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  games/turbo-tackle:
+    dependencies:
+      '@repo/embed':
+        specifier: workspace:*
+        version: link:../../packages/embed
+      '@vibedgames/gamepad':
+        specifier: workspace:^
+        version: link:../../packages/gamepad
+      '@vibedgames/playtest':
+        specifier: workspace:^
+        version: link:../../packages/playtest
       three:
         specifier: ^0.187.0
         version: 0.187.0
@@ -6026,6 +6094,22 @@ packages:
     resolution: {integrity: sha512-weP+BZ8MVNnlCm8c0Qdc1WSWq4Qn7I+9CJGm7Qali6g44e/PUzbjNqJX5NJ9ljlNMosfJvg1fKEGILklK9cwnw==}
     engines: {node: '>=18'}
 
+  outtrue@1.1.1:
+    resolution: {integrity: sha512-0pqQGviKkiPdgUXwXPckDGhrmndYUFQVJhJo3+ISaeIi3Om0z0gPC6byvmo1bvFCJggaKOaZVvtiI1MB9rsw3A==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    hasBin: true
+    peerDependencies:
+      '@typescript-eslint/parser': '>=8.40.0'
+      eslint: '>=9.30.0'
+      oxlint: '>=1.92.0 <2'
+    peerDependenciesMeta:
+      '@typescript-eslint/parser':
+        optional: true
+      eslint:
+        optional: true
+      oxlint:
+        optional: true
+
   outvariant@1.4.3:
     resolution: {integrity: sha512-+Sl2UErvtsoajRDKCE5/dBz4DIvHXQQnAxtQTF04OJxY0+DyZXSo5P5Bb7XYWOh81syohlYL24hbDwxedPUJCA==}
 
@@ -10194,6 +10278,10 @@ snapshots:
       stdin-discarder: 0.2.2
       string-width: 7.2.0
       strip-ansi: 7.2.0
+
+  outtrue@1.1.1(oxlint@1.99.0):
+    optionalDependencies:
+      oxlint: 1.99.0
 
   outvariant@1.4.3: {}
 

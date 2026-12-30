@@ -9,26 +9,34 @@ Run `pnpm dev:riftveil` at the repository root or `pnpm --filter @repo/riftveil 
 - **Practice vs AI** pits you against seven bots.
 - **Create online match** opens the lobby. Copy the invite link, share it, and choose **Start match** when ready. Both players need access to the same game URL. A localhost link only works on that computer.
 - **Portable HTML** runs from a single file with all art and sound embedded. Every participant needs the file. The host selects **Create online match**, copies the code and shares it. Guests select **Join with code** and paste it. The multiplayer relay requires internet. If local HTML is disabled in a managed browser, use the served build.
-- After elimination you can watch a survivor. Select a perk after each scored round. A draw replays the same round. After a match the current host can start a rematch.
+- After elimination you can watch a survivor. Choose one spell upgrade between scored rounds. A draw replays the same round. After a match the current host can start a rematch.
 
 ## Choose a fighter
 
 Use **3D view** on the fighter screen to inspect the in-game model. Drag or press the left and right arrows to rotate it. Try **Close-up**, **Run** and **Cast**, then press Escape or **Back** to return to the roster.
 
-Pick your fighter and equip two of their three signature spells before practice or joining a room. Click an equipped spell to remove it, then choose its replacement. The selection screen shows the final Q and E bindings. Your kit stays with you through rounds and rematches.
+Pick your fighter and equip two of their three signature spells before practice or joining a room. Click an equipped spell to remove it, then choose its replacement. Use **Swap Q & E** to reverse their order. Your kit stays with you through rounds and rematches.
 
 | Fighter | Primary  | Mobility | Signature choices                                                |
 | ------- | -------- | -------- | ---------------------------------------------------------------- |
 | Cael    | Flare    | Dash     | Nova reflects shots, Storm calls lightning, Mend restores health |
 | Varr    | Salvo    | Rush     | Blast repels, Meteor hits a wide area, Recoil leaps backward     |
-| Iria    | Shard    | Glide    | Vortex pulls inward, Frost clears bolts, Ward shields you        |
+| Iria    | Shard    | Blink    | Vortex pulls inward, Frost clears bolts, Ward shields you        |
 | Sola    | Sunburst | Glide    | Blast, Mend, Meteor                                              |
 | Ren     | Gale     | Rush     | Vortex, Nova, Recoil                                             |
-| Nyx     | Eclipse  | Dash     | Storm, Ward, Frost                                               |
+| Nyx     | Eclipse  | Blink    | Storm, Ward, Frost                                               |
+
+## Sky Citadel
+
+The arena floats above lava. Its reflective stone floor shrinks during the fight. Chain hits within four seconds to raise the letter grade shown at the lower right. Win the round by surviving. Grades are for style and do not affect damage or scoring.
+
+A hit knocks the fighter back and scatters sparks. Harder hits add shock arcs and a deeper impact sound. Red numbers beside your fighter show health lost. Gold numbers show damage you dealt. A red marker around the crosshair indicates the direction you were struck from. The system reduced motion preference turns off the camera kick and red screen edges.
+
+Choose an upgrade for your primary spell, Q or E with a click, tap or the 1, 2 and 3 keys. The cards show the next rank and its benefit. Attack spells gain damage, Mend heals more, Ward lasts longer and Recoil recharges faster. You can upgrade the same spell multiple times. A +1 on an icon indicates one upgrade. Everyone has up to 12 seconds to choose before the primary spell upgrades automatically. A rematch resets all ranks.
 
 ## Animation viewer
 
-Open `/?viewer=1` for every fighter's movement, dodges and casts in the [Animation Lab](../../packages/animation-lab/README.md). Each clip is the real rig and motion code, recorded once at 120 steps a second, so it can be scrubbed, measured and compared. The sweep checks that planted toes stay put, that joints stay inside the limits in `src/posture.ts` and that loops close. The portable HTML leaves the viewer out.
+Open `/?viewer=1` for every fighter's movement, dodges, casts and hit reactions in the [Animation Lab](../../packages/animation-lab/README.md). The viewer records the game's 52-joint poses at 120 steps a second for scrubbing, measurements and comparisons. The sweep checks estimated toe contacts, knee and wrist limits, joint speeds and loop continuity. The portable HTML leaves the viewer out.
 
 ## Controls
 
@@ -39,16 +47,17 @@ Open `/?viewer=1` for every fighter's movement, dodges and casts in the [Animati
 | Right mouse button               | Hold for precision aiming                               |
 | Mouse wheel                      | Adjust ground spell distance                            |
 | Hold F or left click             | Fire bolts that strike the first opponent in their path |
-| Space                            | Jump over bolts and low shockwaves                      |
-| Shift                            | Dash in your movement direction and cancel knockback    |
+| Space                            | Jump, then tap again in midair for a second lift        |
+| Shift                            | Use your movement skill or break knockback              |
 | Q                                | Cast your first equipped spell                          |
 | E                                | Cast your second equipped spell                         |
+| Tab or tap the flag              | Toggle standings and radar                              |
 | Escape                           | Pause practice or open the live match menu              |
 | M                                | Toggle the sound mix                                    |
 
-On the 28-metre platform, blue obelisks block incoming bolts and shockwaves permanently. Amber crystals lose one glowing band per bolt and shatter on the third hit. Ground spells still strike behind cover and during a jump. Use the radar diamonds to locate the nearest shelter.
+On the 28-metre platform, blue obelisks block incoming bolts and shockwaves permanently. Amber crystals lose one glowing band per bolt and shatter on the third hit. Ground spells can strike behind cover. Gain enough height to clear a bolt, a shockwave or a marked ground strike. Jumping does not shield you from the lava.
 
-Press Space or tap Jump to leap. Time the apex to clear a projectile. You can dash in the air. Press Shift or tap your mobility skill within half a second of a hit to break knockback. If your dash is recharging, this consumes a separate escape charge that returns after seven seconds. Look for the gold Break prompt.
+Press Space or tap Jump once for each lift. The second jump starts from your current height. Iria and Nyx can Blink up to 5 metres in the movement direction or along their aim when stationary. This crosses cover and works in the air. Press Shift or tap your mobility skill within half a second of a hit to break knockback. If your dash is recharging, this consumes a separate escape charge that returns after seven seconds. The orb beside your health shows escape charge.
 
 Use the spell icons on touchscreens. Landscape offers the most room. The numbers and colored accents identify fighters. You aim every shot yourself. The crosshair shows your line of fire. Aim up to reach farther or down to cast closer. The violet circle shows Storm’s landing area and the cyan ring shows Nova’s reach while each is ready. The white arrow on the radar marks your position. Click the arena to capture the mouse and press Escape to release it. As health falls, incoming hits launch you farther. Lava drains health, so dash back to safety. The platform starts shrinking after 15 seconds.
 
@@ -66,16 +75,8 @@ With the development server running and Chromium installed at /usr/bin/chromium,
 
 ## Production notes
 
-The six fighters use the supplied Elemental Vanguard sculpt, separated and simplified in Blender, with custom skin weights and projected front, rear and portrait illustrations. Each skeleton uses 15 bones, including two wrist joints weighted at load time. The illustrations are original generated art. The ten Sound clips include a wind bed, impacts and hazard cues. No Spellscape model, game code, or audio is bundled.
+The six custom Meshy fighters share a 52-bone Mixamo skeleton layout and a single 13-clip OpenGame animation library. The title and selection artwork are painted interpretations of the arena models. Lora and Kaushan Script are bundled with their SIL Open Font Licenses in `public/`. See [fighter assets and motion](art/MOTION.md) for sources, usage terms and runtime details. The ten Sound clips include a wind bed, impacts and hazard cues. No Spellscape model, game code, or audio is bundled.
 
 Online play trusts the current host. It does not provide ranked matchmaking, durable match persistence or a dedicated authoritative server.
 
 Additional checks with the dev server running include `node tools/check.mts handoff` for host departure after victory, `node tools/results-check.mts` for a controlled final knockout with two rendered clients, and `node tools/render-check.mts` for sampled poses. See [QA notes](art/QA.md) for the results and limitations.
-
-The runtime loads the six meshes in roster order from `vanguard.bin`. Each starts with four little-endian unsigned 32-bit counts for vertices, front indices, rear indices and face indices. Each 20-byte vertex stores three signed 16-bit position coordinates in ten-thousandths of a world unit, two normalized unsigned 16-bit texture coordinates, four byte-sized joint indices, four normalized byte weights and a normalized 16-bit shade. A contiguous unsigned 16-bit index buffer follows.
-
-## Character motion
-
-The run and casting performances come from Meshy’s biped library. A Mixamo rig on Low Poly Knight supplied the source joint motion. Only retargeted rotations ship with the game. The fighter meshes still use the six Vanguard designs.
-
-`movement.bin` stores a run loop followed by excerpts from Meshy actions 125, 127, 129–133 and 136. Each track contains 37 samples of the chest, right upper arm, right forearm, left upper arm and left forearm in that order. Each local quaternion uses four signed little-endian 16-bit components in XYZW order scaled by 32767. The renderer blends these with the character’s stance and follows each shoulder swing with elbow and wrist movement. Foot contact uses world-space inverse kinematics. Leg recovery blends into hip-driven forward kinematics. See [movement profiles and biomechanics](art/MOTION.md) for the cadence, stride, pitch and joint limits. The 3D viewer slows down signature casts so the full gesture is visible.

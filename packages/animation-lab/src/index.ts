@@ -36,6 +36,7 @@ export const createAnimationLab = (adapter: Adapter) => {
     play: whenIdle(controller.play),
     tick: whenIdle(controller.tick),
     setLoop: whenIdle(controller.setLoop),
+    setRange: whenIdle(controller.setRange),
     setSpeed: whenIdle(controller.setSpeed),
     setParameters: whenIdle(controller.setParameters),
     sample: whenIdle(controller.sample),

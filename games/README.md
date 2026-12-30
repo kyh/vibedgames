@@ -16,6 +16,7 @@ and playable, and each has its own README with routes, options and controls.
 | [Lunerfall](./lunerfall)           | Phaser 4          | co-op + versus | `pnpm dev:lunerfall`      | `lunerfall.vibedgames.com`      |
 | [Ancients of Eldermoor](./moba)    | Phaser 4          | online match   | `pnpm dev:moba`           | `moba.vibedgames.com`           |
 | [Pacman](./pacman)                 | Three.js          | shared room    | `pnpm dev:pacman`         | `pacman.vibedgames.com`         |
+| [Paper Rush](./paper-rush)         | Three.js          | 3v3 with bots  | `pnpm dev:paper-rush`     | `paper-rush.vibedgames.com`     |
 | [Pong](./pong)                     | Three.js          | 1v1            | `pnpm dev:pong`           | `pong.vibedgames.com`           |
 | [Riftveil](./riftveil)             | Three.js          | 8p spell arena | `pnpm dev:riftveil`       | `riftveil.vibedgames.com`       |
 | [Starfall](./starfall)             | Phaser 4          | 32p arena      | `pnpm dev:starfall`       | `starfall.vibedgames.com`       |
@@ -23,6 +24,7 @@ and playable, and each has its own README with routes, options and controls.
 | [Showdown](./showdown)             | Three.js          | 8p royale      | `pnpm dev:showdown`       | `showdown.vibedgames.com`       |
 | [Skyreavers](./skyreavers)         | Three.js          | 4p co-op raid  | `pnpm dev:skyreavers`     | `skyreavers.vibedgames.com`     |
 | [Tetris](./tetris)                 | Three.js          | —              | `pnpm dev:tetris`         | `tetris.vibedgames.com`         |
+| [Turbo Tackle](./turbo-tackle)     | Three.js          | local 1v1      | `pnpm dev:turbo-tackle`   | `turbo-tackle.vibedgames.com`   |
 
 Each `pnpm dev:<game>` serves on its own fixed port (see the game's README).
 `pnpm dev` deliberately excludes games — run the one you're working on.

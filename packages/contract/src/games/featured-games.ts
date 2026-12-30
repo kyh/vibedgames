@@ -46,6 +46,30 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["multiplayer"],
   },
   {
+    category: "driving",
+    clip: "/clips/turbo-tackle.mp4",
+    colorScheme: "dark",
+    description:
+      "Play 3D car soccer in a pixel stadium. Boost, powerslide and score aerial goals against the CPU or a friend in local split screen.",
+    name: "Turbo Tackle",
+    preview: "/covers/turbo-tackle.webp",
+    previewPortrait: "/covers/turbo-tackle-portrait.webp",
+    slug: "turbo-tackle",
+    tags: ["3d", "multiplayer"],
+  },
+  {
+    category: "shooter",
+    clip: "/clips/paper-rush.mp4",
+    colorScheme: "light",
+    description:
+      "Choose one of ten origami heroes and race across the rooftops in a 3v3 first-person capture the flag match with bots.",
+    name: "Paper Rush",
+    preview: "/covers/paper-rush.webp",
+    previewPortrait: "/covers/paper-rush-portrait.webp",
+    slug: "paper-rush",
+    tags: ["3d"],
+  },
+  {
     category: "action",
     clip: "/clips/showdown.mp4",
     colorScheme: "light",

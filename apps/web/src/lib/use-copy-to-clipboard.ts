@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "@repo/ui/lib/toast";
+import { toast } from "@repo/ui/components/toast-queue";
 
 /** The toast for a prompt copied to paste into a coding agent. */
 export const PASTE_IN_AGENT_TOAST = "Copied. Paste it into Claude, Cursor, or Codex.";
