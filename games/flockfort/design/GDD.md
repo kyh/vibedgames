@@ -6,7 +6,7 @@ An original game in the sheep-versus-wolves tag genre, with its own cast, map, p
 ## Loop
 
 1. **Head start (15 s).** The wolves pace their den and shop. The flock spreads out and builds.
-2. **Hunt (3 min).** One bite catches a sheep, but a bite takes 0.2 s to land: get out of reach, behind a tree or behind a wall first and it misses. The wolf hoists its catch, hurls it (0.65 s with full paws) and the sheep flies 1.15 s to the pen in the middle of the map, where it waits shorn.
+2. **Hunt (4 min 45 s).** With the head start, a round is 5 minutes. One bite catches a sheep, but a bite takes 0.2 s to land: get out of reach, behind a tree or behind a wall first and it misses. The wolf hoists its catch, hurls it (0.65 s with full paws) and the sheep flies 1.15 s to the pen in the middle of the map, where it waits shorn.
 3. **Rescue.** Any free sheep that touches a caught one frees it and earns acorns. A sheep must have been in the pen 0.3 s first.
 4. **End.** The wolves win when no sheep is free. The flock wins when the clock runs out with one still free.
 5. **Swap.** The next round moves the wolf seats on, so everyone hunts in turn.
@@ -67,4 +67,4 @@ Phone: one thumb moves, a second finger tap builds or bites at that spot. A quic
 
 ## Balance
 
-Bots against bots should split close to even: 33 flock wins in 64 rounds at the last tuning. A still sheep must be caught early, and a fort of upgraded walls must beat running. The levers are `WOLF_SPEED`, `BITE_DAMAGE`, `HEAD_START` and the wall `hp` in `src/shared/constants.ts`; `node tools/match.mts 12` plays rounds without drawing.
+Bots against bots should split close to even: 104 flock wins in 192 rounds at the last tuning. Judge on 128 or more, since runs of 32 swing from 8 to 21. A still sheep must be caught early, and a fort of upgraded walls must beat running. The levers are `WOLF_SPEED`, `BITE_DAMAGE`, `HEAD_START` and the wall `hp` in `src/shared/constants.ts`; `node tools/match.mts 12` plays rounds without drawing.

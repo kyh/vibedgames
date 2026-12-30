@@ -464,7 +464,7 @@ export class Bots {
 
   private planSheep(world: World, unit: Unit, mind: Mind, now: number, pack: Unit[]) {
     const puffs = [...world.units.values()].filter((u) => u.puff);
-    const guard = pack.some((w) => Math.hypot(w.x - MID, w.y - MID) < 6.5);
+    const guard = pack.some((w) => Math.hypot(w.x - MID, w.y - MID) < 10);
     const late = world.endAt - now < 50;
 
     if (
