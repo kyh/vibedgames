@@ -11,6 +11,7 @@ import {
   NormalBlending,
 } from "three";
 import type { Scene } from "three";
+import { groundHeight } from "./landscape.ts";
 
 const TAU = Math.PI * 2;
 const SIZE = 256;
@@ -246,6 +247,7 @@ export const createBatch = (
 
     const ca = Math.cos(angle) * 0.5;
     const sa = Math.sin(angle) * 0.5;
+    const floor = stamp === "glow" && !flat ? groundHeight(x, z) + 2 : -Infinity;
 
     for (let i = 0; i < 4; i += 1) {
       const k = count * 4 + i;
@@ -257,11 +259,14 @@ export const createBatch = (
       const b = (v * 2 - 1) * h;
 
       const dy = sa * a + ca * b;
+      const top = y - (flat ? 0 : cos * dy);
+      const sunk = Math.max(0, floor - top);
+
       positions.setXYZ(
         k,
         x + ca * a - sa * b,
-        y - (flat ? 0 : cos * dy),
-        z + (flat ? 1 : sin) * dy,
+        top + sunk,
+        z + (flat ? 1 : sin) * dy + (sunk * cos) / sin,
       );
       colors.setXYZW(k, ink.r, ink.g, ink.b, alpha);
       uvs.setXY(k, ((cell % 3) + u) / 3, 1 - (Math.floor(cell / 3) + v) / 4);
