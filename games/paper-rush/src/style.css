@@ -204,9 +204,15 @@ nav .paper-sound,
   width: auto;
   padding: 0;
   border-radius: 0;
-  color: inherit;
+  color: var(--ink);
+  background: var(--sheet);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+nav .paper-sound:hover,
+#settings .paper-sound:hover {
+  color: var(--sheet);
+  background: var(--ink);
 }
 #help,
 #back,
