@@ -9,10 +9,9 @@ export interface SiteTab {
   icon: LucideIcon;
   /** `true` keeps the current page's own search. */
   search: { game?: string } | true;
-  viewTransition: boolean;
 }
 
-/** The site's three tabs. Discover and Play hand the open game to each other, so its cover can morph. */
+/** The site's three tabs. Discover and Play hand the open game to each other, so Play goes back to it. */
 export const useSiteTabs = () => {
   const pathname = usePathname();
   const game = useGameParam();
@@ -24,15 +23,13 @@ export const useSiteTabs = () => {
       label: "Discover",
       search: pathname === "/discover" || gameSearch,
       to: "/discover",
-      viewTransition: true,
     },
     {
       icon: PlayIcon,
       label: "Play",
       search: pathname === "/" || gameSearch,
       to: "/",
-      viewTransition: true,
     },
-    { icon: HammerIcon, label: "Build", search: {}, to: "/build", viewTransition: false },
+    { icon: HammerIcon, label: "Build", search: {}, to: "/build" },
   ] satisfies SiteTab[];
 };

@@ -73,13 +73,13 @@ export const SiteRail = ({ title, account, hidden = false }: SiteRailProps) => {
     <header className="absolute top-0 left-0 z-20">
       <motion.p
         {...chromeMotion}
-        className="text-muted-foreground [view-transition-name:site-title] absolute left-rail top-0 hidden h-rail items-center text-sm whitespace-nowrap md:flex"
+        className="text-muted-foreground absolute left-rail top-0 hidden h-rail items-center text-sm whitespace-nowrap md:flex"
       >
         <span className="px-4">{title}</span>
       </motion.p>
       <motion.div
         {...chromeMotion}
-        className="max-md:nav-surface md:w-rail [view-transition-name:site-rail] fixed inset-x-0 top-0 flex h-rail items-center px-2 md:inset-y-0 md:right-auto md:h-auto md:flex-col md:justify-between md:px-0 md:pt-2 md:pb-4"
+        className="max-md:nav-surface md:w-rail fixed inset-x-0 top-0 flex h-rail items-center px-2 md:inset-y-0 md:right-auto md:h-auto md:flex-col md:justify-between md:px-0 md:pt-2 md:pb-4"
       >
         <Link
           to="/discover"

@@ -1,13 +1,14 @@
 import { cn } from "cn";
 import { SearchIcon, XIcon } from "lucide-react";
 import { motion } from "motion/react";
+import { useEffect } from "react";
 
 import { Button } from "@repo/ui/components/button";
 
 import type { GameCategory } from "#/components/game/data.ts";
 import { CATEGORY_LABELS, GAME_CATEGORIES } from "#/components/game/data.ts";
 
-interface SearchDockProps {
+interface SearchFaceProps {
   inputRef: React.RefObject<HTMLInputElement | null>;
   query: string;
   category: GameCategory | undefined;
@@ -18,11 +19,12 @@ interface SearchDockProps {
 }
 
 /**
- * The gallery's search, docked bottom-centre. The input is uncontrolled: the
- * query lives in the URL, which the router updates in a transition, and a
- * controlled input would drop keystrokes typed faster than that lands.
+ * The dock over the shelf. The input is uncontrolled: the query lives in the
+ * URL, which the router updates in a transition, and a controlled input would
+ * drop keystrokes typed faster than that lands. A query set from elsewhere is
+ * copied in, except while someone is typing.
  */
-export const SearchDock = ({
+export const SearchFace = ({
   inputRef,
   query,
   category,
@@ -30,14 +32,16 @@ export const SearchDock = ({
   onQueryChange,
   onCategoryChange,
   onClearQuery,
-}: SearchDockProps) => (
-  <motion.div
-    layoutRoot
-    layoutScroll
-    className="nav-surface fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 mx-auto max-w-lg rounded-2xl"
-  >
-    <search>
-      <div className="flex h-12 items-center gap-3 rounded-t-2xl bg-white/10 pr-2 pl-4 ring-1 ring-transparent transition-shadow focus-within:ring-white/30">
+}: SearchFaceProps) => {
+  useEffect(() => {
+    if (inputRef.current && inputRef.current !== document.activeElement) {
+      inputRef.current.value = query;
+    }
+  }, [inputRef, query]);
+
+  return (
+    <search className="block">
+      <div className="flex h-12 items-center gap-3 rounded-t-2xl bg-white/10 pr-2 pl-4 ring-1 ring-transparent transition-shadow ring-inset focus-within:ring-white/30">
         <SearchIcon className="text-muted-foreground size-4 shrink-0" />
         <input
           ref={inputRef}
@@ -95,5 +99,5 @@ export const SearchDock = ({
         {resultCount} {resultCount === 1 ? "game" : "games"}
       </output>
     </search>
-  </motion.div>
-);
+  );
+};

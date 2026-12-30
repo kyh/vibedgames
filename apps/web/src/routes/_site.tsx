@@ -1,11 +1,16 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 
+import { InsertionProvider } from "#/components/dock/insertion.tsx";
+import { SiteDock } from "#/components/dock/site-dock.tsx";
 import { GameChrome } from "#/components/game/game-chrome.tsx";
 import { SiteNav } from "#/components/site/site-nav.tsx";
 
 const SiteLayout = () => (
   <GameChrome>
-    <Outlet />
+    <InsertionProvider>
+      <Outlet />
+      <SiteDock />
+    </InsertionProvider>
     <SiteNav />
   </GameChrome>
 );
