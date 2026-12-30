@@ -13,14 +13,14 @@ export const SHEEP_HALF = 0.4;
 export const WOLF_HALF = 0.85;
 export const PUP_HALF = 0.7;
 export const SHEEP_SPEED = 6.6;
-export const WOLF_SPEED = 7.55;
+export const WOLF_SPEED = 7.5;
 export const PUFF_SPEED = 2.4;
 
 export const SHEEP_LEAP = 3.6;
 export const WOLF_LEAP = 4.4;
 export const SHEEP_LEAP_CD = 10.5;
 export const WOLF_LEAP_CD = 10;
-export const LEAP_TIME = 0.28;
+export const LEAP_TIME = 0.34;
 export const BRACE_CD = 21;
 export const BRACE_TIME = 4.5;
 export const BRACE_RADIUS = 6;

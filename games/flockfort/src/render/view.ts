@@ -818,9 +818,12 @@ export class View {
     }
 
     const long = Math.max(1, Math.hypot(x, y) / (friend ? 2.5 : 1.5));
-    const ease = 1 - Math.exp(-dt * 13);
-    nudge.x += (x / long - nudge.x) * ease;
-    nudge.y += (y / long - nudge.y) * ease;
+    const dx = x / long - nudge.x;
+    const dy = y / long - nudge.y;
+    const most = (pose.a > 0 ? 3.5 : 7) * dt;
+    const ease = Math.min(1 - Math.exp(-dt * 13), most / Math.max(0.001, Math.hypot(dx, dy)));
+    nudge.x += dx * ease;
+    nudge.y += dy * ease;
     this.nudges.set(unit.id, nudge);
 
     return nudge;
@@ -1240,7 +1243,7 @@ export class View {
             "#ff8d7d",
             [cue.id, cue.by].includes(me) ? 1.2 : 0.8,
           );
-          this.actors.get(cue.by)?.cheer(now + 2.7, now + FLIGHT);
+          this.actors.get(cue.by)?.cheer(now + FLIGHT + 0.7, now + FLIGHT);
         }
 
         if (cue.by === me) {

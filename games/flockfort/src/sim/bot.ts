@@ -612,6 +612,43 @@ export class Bots {
     }
   }
 
+  private static haven(world: World, mind: Mind, x: number, y: number, wolf: Unit) {
+    let cover = 0;
+
+    for (const p of world.pieces.values()) {
+      cover += Math.hypot(p.x + 1 - x, p.y + 1 - y) < 4 ? 1 : 0;
+    }
+
+    const far = Math.hypot(x - wolf.x, y - wolf.y);
+
+    return far + Math.min(6, cover) * 0.8 + (Bots.within(mind.yard, x, y) ? 4 : 0);
+  }
+
+  private bolt(world: World, unit: Unit, mind: Mind, away: number, wolf: Unit) {
+    let best = { score: -Infinity, x: unit.x, y: unit.y };
+    const bound = mind.path.at(-1);
+
+    for (let i = bound ? -1 : 0; i < 14; i += 1) {
+      const a = away + (this.rng() - 0.5) * 3.4;
+      const r = BUILD_REACH + this.rng() * 7;
+      const kept = i < 0 ? bound : null;
+      const x = kept?.x ?? unit.x + Math.cos(a) * r;
+      const y = kept?.y ?? unit.y + Math.sin(a) * r;
+
+      if (!inside(Math.floor(x), Math.floor(y)) || !world.fits(unit, x, y)) {
+        continue;
+      }
+
+      const score = Bots.haven(world, mind, x, y, wolf) + (kept ? 3 : 0);
+
+      if (score > best.score) {
+        best = { score, x, y };
+      }
+    }
+
+    mind.path = findPath(world, unit, best.x, best.y, 60);
+  }
+
   private flee(
     world: World,
     unit: Unit,
@@ -649,33 +686,7 @@ export class Bots {
 
     if (now >= mind.thinkAt || mind.path.length === 0) {
       mind.thinkAt = now + 0.27;
-      let best = { score: -Infinity, x: unit.x, y: unit.y };
-
-      for (let i = 0; i < 14; i += 1) {
-        const a = away + (this.rng() - 0.5) * 3.4;
-        const r = BUILD_REACH + this.rng() * 7;
-        const x = unit.x + Math.cos(a) * r;
-        const y = unit.y + Math.sin(a) * r;
-
-        if (!inside(Math.floor(x), Math.floor(y)) || !world.fits(unit, x, y)) {
-          continue;
-        }
-
-        let cover = 0;
-
-        for (const p of world.pieces.values()) {
-          cover += Math.hypot(p.x + 1 - x, p.y + 1 - y) < 4 ? 1 : 0;
-        }
-
-        const far = Math.hypot(x - threat.unit.x, y - threat.unit.y);
-        const score = far + Math.min(6, cover) * 0.8 + (Bots.within(mind.yard, x, y) ? 4 : 0);
-
-        if (score > best.score) {
-          best = { score, x, y };
-        }
-      }
-
-      mind.path = findPath(world, unit, best.x, best.y, 60);
+      this.bolt(world, unit, mind, away, threat.unit);
     }
 
     Bots.follow(world, unit, mind, now, dt);
