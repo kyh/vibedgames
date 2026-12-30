@@ -69,6 +69,8 @@ type Note = SynthTone | SynthNoise | ScoreNote | Sample;
 
 interface Reaction {
   important?: boolean;
+  /** Quietens the music for a moment. Defaults to `important`. */
+  duck?: boolean;
   gain?: number;
 }
 
@@ -467,7 +469,7 @@ const duckBeds = (t: number) => {
 
 const play = (
   notes: readonly Note[],
-  { important = false, gain = 1 }: Reaction = {},
+  { important = false, gain = 1, duck = important }: Reaction = {},
   throttle?: Throttle,
 ) => {
   const level = Math.max(0, Math.min(1, gain));
@@ -506,7 +508,7 @@ const play = (
   phrases.push(phrase);
   const t = target.context.currentTime;
 
-  if (important) {
+  if (duck) {
     duckBeds(t);
   }
 
@@ -598,7 +600,11 @@ export const sfx = {
     play(notes, { gain, important: local }, { key: `ability:${effect}`, minMs: 90 });
   },
   death(reaction: Reaction = {}) {
-    play([tone(330, 0.2, "square", 0.06, 110)], reaction, { key: "death", minMs: 90 });
+    play(
+      [tone(330, 0.24, "square", 0.1, 90), tone(92, 0.36, "sine", 0.22, 36), noise(0.2, 0.12, 900)],
+      reaction,
+      { key: "death", minMs: 90 },
+    );
   },
   explosion(reaction: Reaction = {}) {
     play([noise(0.28, 0.16, 700), tone(120, 0.3, "sine", 0.1, 50)], reaction, {
@@ -613,15 +619,22 @@ export const sfx = {
   hit(hero: string | undefined, gain = 1, mine = false) {
     play(
       vary(impactNotes(hero), Math.random()),
-      { gain },
-      { key: mine ? "hit:mine" : "hit", minMs: mine ? 45 : 75 },
+      { duck: false, gain, important: mine },
+      { key: "hit", minMs: mine ? 45 : 75 },
     );
   },
   /** The player taking a blow: a low thud under everything else. */
   hurt(gain = 1) {
     play(
-      vary([noise(0.1, 0.16, 420), tone(118, 0.17, "sine", 0.24, 42)], Math.random()),
-      { gain, important: true },
+      vary(
+        [
+          noise(0.1, 0.2, 700),
+          tone(250, 0.12, "triangle", 0.15, 85),
+          tone(118, 0.17, "sine", 0.24, 42),
+        ],
+        Math.random(),
+      ),
+      { duck: false, gain, important: true },
       { key: "hurt", minMs: 130 },
     );
   },
@@ -629,18 +642,18 @@ export const sfx = {
   fell(gain = 1, mine = false) {
     play(
       vary(fellNotes(), Math.random()),
-      { gain },
-      { key: mine ? "fell:mine" : "fell", minMs: mine ? 50 : 120 },
+      { duck: false, gain, important: mine },
+      { key: "fell", minMs: mine ? 50 : 120 },
     );
   },
   dash(gain = 1, mine = false) {
     play(
       vary(
-        [noise(0.2, 0.13, 1500, 0, "bandpass"), tone(240, 0.16, "sine", 0.06, 90)],
+        [noise(0.2, 0.08, 1500, 0, "bandpass"), tone(240, 0.16, "sine", 0.06, 90)],
         Math.random(),
       ),
-      { gain },
-      { key: mine ? "dash:mine" : "dash", minMs: 120 },
+      { duck: false, gain, important: mine },
+      { key: "dash", minMs: 120 },
     );
   },
   step() {
@@ -666,8 +679,8 @@ export const sfx = {
   swing(hero: string, gain = 1, mine = false) {
     play(
       vary(swingNotes(hero), Math.random()),
-      { gain },
-      { key: mine ? "swing:mine" : "swing", minMs: 70 },
+      { duck: false, gain, important: mine },
+      { key: "swing", minMs: 70 },
     );
   },
   fizzle(gain = 1) {

@@ -173,6 +173,14 @@ export const createPlates = () => {
   const labels: Label[] = [];
   const chips = new Map<string, { share: number; wait: number }>();
 
+  const dropChips = (world: World) => {
+    for (const id of chips.keys()) {
+      if (world.units.get(id)?.alive !== true) {
+        chips.delete(id);
+      }
+    }
+  };
+
   const chipOf = (u: Unit, dt: number) => {
     const share = Math.min(1, Math.max(0, u.hp / u.maxHp));
     const chip = chips.get(u.id);
@@ -312,6 +320,8 @@ export const createPlates = () => {
       (u.structure !== undefined && u.team !== team);
 
     const collect = () => {
+      dropChips(world);
+
       for (const u of world.units.values()) {
         if (!u.alive) {
           continue;

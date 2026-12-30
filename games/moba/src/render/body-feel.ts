@@ -1,10 +1,13 @@
 /** Every number a body's reactions use. Lengths are world units, angles degrees. */
 export const BODY_FEEL = {
-  flashMs: 110,
+  flashMs: 90,
   hitHoldMs: 45,
   killHoldMs: 85,
   shoveSpeed: 1450,
   lungeSpeed: 1350,
+  windSpeed: 420,
+  thrustLeadMs: 55,
+  reach: 28,
   recoilSpeed: 560,
   leanDegrees: 9,
   dashLeanDegrees: 17,
@@ -16,6 +19,9 @@ export const BODY_FEEL = {
 
 const DASH_PACE = 800;
 const STEP = 1 / 120;
+const TOP_SPEED = 1900;
+
+const within = (value: number, most: number) => Math.max(-most, Math.min(most, value));
 
 interface Spring {
   at: number;
@@ -49,8 +55,8 @@ export const createBodyFeel = () => {
   let moving = false;
 
   const shove = (push: Push, speed: number) => {
-    x.speed += push.x * push.give * speed;
-    y.speed += push.y * push.give * speed;
+    x.speed = within(x.speed + push.x * push.give * speed, TOP_SPEED);
+    y.speed = within(y.speed + push.y * push.give * speed, TOP_SPEED);
     tilt.speed += push.x * push.give * speed * 0.55;
   };
 
@@ -88,15 +94,31 @@ export const createBodyFeel = () => {
       shove(push, melee ? BODY_FEEL.lungeSpeed : -BODY_FEEL.recoilSpeed);
       stretch.speed += melee ? 4 : -3.4;
     },
+    wind(push: Push) {
+      shove(push, -BODY_FEEL.windSpeed);
+      stretch.speed -= 2;
+    },
+    rest() {
+      for (const part of [x, y, tilt, stretch]) {
+        part.at = 0;
+        part.speed = 0;
+      }
+
+      flash = 0;
+      hold = 0;
+      stride = 0;
+      dashing = false;
+      moving = false;
+    },
     stop(milliseconds: number) {
       hold = Math.max(hold, milliseconds / 1000);
     },
     update(dt: number, vx: number, vy: number) {
-      flash = Math.max(0, flash - (dt * 1000) / BODY_FEEL.flashMs);
       const events = travel(vx, vy, dt);
       const held = Math.min(hold, dt);
       hold -= held;
       const live = dt - held;
+      flash = Math.max(0, flash - (live * 1000) / BODY_FEEL.flashMs);
       const lean = dashing ? BODY_FEEL.dashLeanDegrees : BODY_FEEL.leanDegrees;
       const goal = moving ? lean * Math.max(-1, Math.min(1, vx / (dashing ? DASH_PACE : 290))) : 0;
 
@@ -118,8 +140,8 @@ export const createBodyFeel = () => {
         lift: moving && !dashing ? BODY_FEEL.hopUnits * beat : 0,
         stretch: Math.max(0.72, Math.min(1.24, 1 + stretch.at)),
         tilt: Math.max(-26, Math.min(26, tilt.at)),
-        x: x.at,
-        y: y.at,
+        x: within(x.at, BODY_FEEL.reach),
+        y: within(y.at, BODY_FEEL.reach),
       };
     },
   };

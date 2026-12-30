@@ -16,6 +16,7 @@ import { actionAvailability } from "../src/render/action-availability.ts";
 import type { UnavailableReason } from "../src/render/action-availability.ts";
 import { attackClipFrame, attackPose } from "../src/render/attack-pose.ts";
 import { createBodyFeel } from "../src/render/body-feel.ts";
+import { createEarlyPress } from "../src/render/early-press.ts";
 import { impactNotes, vary } from "../src/render/combat-sound.ts";
 import { layoutHeroPlates } from "../src/render/combat-plates.ts";
 import type { HeroPlate } from "../src/render/combat-plates.ts";
@@ -857,4 +858,42 @@ test("varied combat sounds stay near their written pitch", () => {
   assert.notDeepEqual(low, high);
   assert.equal(low.length, impactNotes("ironvow").length);
   assert.deepEqual(impactNotes("no-such-hero"), impactNotes(undefined));
+});
+
+test("a press a moment early waits for its action, and only its own", () => {
+  const world = createWorld(7);
+  const hero = spawnHero(world, "emberhex", "radiant", "local", false, 0);
+  const presses = createEarlyPress();
+  const fired: string[] = [];
+  assert.ok(hero.hero);
+  hero.hero.abilities.Q.rank = 1;
+  hero.hero.abilities.Q.readyAt = 1150;
+  hero.hero.dashReadyAt = 0;
+
+  const cast = () =>
+    presses.press(hero, 1000, { key: "Q", kind: "ability" }, () => {
+      fired.push("Q");
+    });
+
+  assert.equal(cast(), "held");
+  assert.equal(
+    presses.press(hero, 1010, { kind: "dash" }, () => {
+      fired.push("dash");
+    }),
+    "go",
+  );
+  presses.run(1100, true);
+  assert.deepEqual(fired, []);
+  presses.run(1150, true);
+  presses.run(1200, true);
+  assert.deepEqual(fired, ["Q"]);
+  hero.hero.abilities.Q.readyAt = 1400;
+  assert.equal(cast(), "refused");
+  assert.equal(cast(), "refused");
+  hero.hero.abilities.Q.readyAt = 0;
+  hero.statuses.push({ kind: "stun", sourceId: "x", until: 1100 });
+  assert.equal(cast(), "held");
+  presses.run(1100, false);
+  presses.run(1200, true);
+  assert.deepEqual(fired, ["Q"]);
 });

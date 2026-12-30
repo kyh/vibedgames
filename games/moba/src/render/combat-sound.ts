@@ -21,8 +21,16 @@ const SWINGS = {
 } satisfies Record<Weapon, readonly AbilityNote[]>;
 
 const IMPACTS = {
-  blade: [air(0.045, 0.11, 2900, 0, "highpass"), tone(190, 0.1, "sine", 0.15, 68)],
-  blunt: [air(0.07, 0.13, 760, 0, "lowpass"), tone(140, 0.14, "sine", 0.18, 48)],
+  blade: [
+    air(0.045, 0.06, 2900, 0, "highpass"),
+    tone(620, 0.05, "triangle", 0.05, 260),
+    tone(190, 0.1, "sine", 0.15, 68),
+  ],
+  blunt: [
+    air(0.07, 0.15, 900, 0, "lowpass"),
+    tone(310, 0.06, "triangle", 0.09, 130),
+    tone(140, 0.14, "sine", 0.18, 48),
+  ],
   bow: [air(0.035, 0.1, 1900), tone(260, 0.07, "triangle", 0.09, 105)],
   claw: [air(0.05, 0.07, 1300, 0, "lowpass"), tone(150, 0.06, "sine", 0.06, 80)],
   fire: [air(0.13, 0.1, 1000, 0, "lowpass"), tone(165, 0.12, "sine", 0.11, 62)],

@@ -25,6 +25,9 @@ export interface AimGuide {
 const SUN = 2.15;
 const FILL = 1.68;
 const GHOST_SECONDS = 0.26;
+const GHOST_CLEAR = 34;
+const KICK_MOST = 6;
+const KICK_SPREAD = 0.45;
 
 type Body = ReturnType<typeof createUnitBody>;
 
@@ -47,7 +50,7 @@ export class WorldView {
   private clock = 0;
   private trauma = 0;
   private pending: { at: number; fx: FxEvent }[] = [];
-  private ghosts: { born: number; sprite: THREE.Sprite }[] = [];
+  private ghosts: { born: number; owner: string; sprite: THREE.Sprite }[] = [];
   private readonly ghostAt = new Map<string, number>();
   private readonly struck = new Map<string, number>();
   private readonly lastBlow = new Map<string, string>();
@@ -207,8 +210,11 @@ export class WorldView {
   }
   private jolt(x: number, y: number, amount: number) {
     if (!reducedMotion()) {
-      this.kick.x += x * amount;
-      this.kick.y += y * amount * DEPTH;
+      const kx = this.kick.x + x * amount;
+      const ky = this.kick.y + y * amount * DEPTH;
+      const trim = Math.min(1, KICK_MOST / Math.max(1, Math.hypot(kx, ky)));
+      this.kick.x = kx * trim;
+      this.kick.y = ky * trim;
     }
   }
   private hit(fx: Extract<FxEvent, { t: "hit" }>, world: World, gain: number) {
@@ -240,12 +246,8 @@ export class WorldView {
     }
   }
   private recoil(fx: Extract<FxEvent, { t: "hit" }>, share: number, mine: boolean, melee: boolean) {
-    if (reducedMotion()) {
-      return;
-    }
-
     const power = Math.max(fx.isAttack === true ? 0.6 : 0.2, Math.min(1, share * 9));
-    const stop = mine && power > 0.5 ? BODY_FEEL.hitHoldMs : 0;
+    const stop = mine && power > 0.5 && !reducedMotion() ? BODY_FEEL.hitHoldMs : 0;
     this.bodies.get(fx.targetId)?.hit({ x: fx.nx, y: fx.ny }, power, stop);
 
     if (melee) {
@@ -381,7 +383,7 @@ export class WorldView {
 
       const p = u.boss ? BASES[u.team].ancient : u;
       const age = this.clock - (this.struck.get(u.id) ?? -1);
-      const rattle = age < 0.18 && !reducedMotion() ? 2.6 * (1 - age / 0.18) : 0;
+      const rattle = age < 0.22 && !reducedMotion() ? 4 * (1 - age / 0.22) : 0;
       fort.root.position.set(p.x + rattle * Math.sin(age * 95), this.height(p.x, p.y), p.y);
       fort.update(
         this.clock,
@@ -454,14 +456,21 @@ export class WorldView {
 
       if (ghost) {
         this.scene.add(ghost);
-        this.ghosts.push({ born: this.clock, sprite: ghost });
+        ghost.position.y -= 14;
+        ghost.position.z -= 17;
+        this.ghosts.push({ born: this.clock, owner: u.id, sprite: ghost });
       }
     }
   }
   private fadeGhosts() {
-    this.ghosts = this.ghosts.filter(({ born, sprite }) => {
+    this.ghosts = this.ghosts.filter(({ born, owner, sprite }) => {
+      const body = this.bodies.get(owner)?.root.position;
       const left = 1 - (this.clock - born) / GHOST_SECONDS;
-      sprite.material.opacity = 0.7 * Math.max(0, left);
+      sprite.material.opacity = 0.62 * Math.max(0, left);
+
+      sprite.visible =
+        !body ||
+        Math.hypot(sprite.position.x - body.x, sprite.position.z + 17 - body.z) > GHOST_CLEAR;
 
       if (left > 0) {
         return true;
@@ -653,10 +662,10 @@ export class WorldView {
     this.sun.intensity = SUN * light;
     this.fill.intensity = FILL * light;
     this.landscape?.dim(light);
-    this.shakeX = Math.sin(this.clock * 64) * this.trauma * 6 + this.kick.x;
-    this.shakeY = Math.sin(this.clock * 73) * this.trauma * 4 + this.kick.y;
-    this.kick.x = 0;
-    this.kick.y = 0;
+    this.shakeX = Math.sin(this.clock * 64) * this.trauma * 6 + this.kick.x * KICK_SPREAD;
+    this.shakeY = Math.sin(this.clock * 73) * this.trauma * 4 + this.kick.y * KICK_SPREAD;
+    this.kick.x *= 1 - KICK_SPREAD;
+    this.kick.y *= 1 - KICK_SPREAD;
 
     this.renderer.render(this.scene, camera);
     const ctx = this.labels.getContext("2d");

@@ -144,6 +144,8 @@ const blowOf = (u: Unit, world: World) => {
   return { x: (target.x - u.x) / far, y: (target.y - u.y) / far };
 };
 
+const FOLLOW_THROUGH_MS = 170;
+
 interface Swing {
   cue?: AttackCue;
   blow?: AttackCue;
@@ -168,22 +170,42 @@ export const createUnitBody = (u: Unit, host: Phaser.Scene, local: boolean) => {
   let { facing } = u;
   let clock = 0;
   let lag = 0;
+  let shownAt = 0;
   let castAt = -1;
   let attackAt = -1;
   let lastAttack = u.lastAttackAt;
   let spell: SpellCue | null = null;
-  let winding: { dir: Vec2; until: number } | null = null;
+  let winding: { dir: Vec2; thrown: boolean; until: number } | null = null;
   let away: Vec2 = { x: 0, y: 0 };
   let fall = 0;
   let stunned = 0;
 
-  const face = (unit: Unit, world: World, at: Vec2) => {
-    const target = unit.pendingAttack ? world.units.get(unit.pendingAttack.targetId) : undefined;
-    let dir: Vec2 | null = Math.hypot(unit.vx, unit.vy) > 2 ? { x: unit.vx, y: unit.vy } : null;
+  const headingOf = (unit: Unit, world: World, at: Vec2) => {
+    const aimed = unit.pendingAttack;
+
+    if (aimed?.aimX !== undefined && aimed.aimY !== undefined) {
+      return { x: aimed.aimX, y: aimed.aimY };
+    }
+
+    const target = aimed ? world.units.get(aimed.targetId) : undefined;
 
     if (target) {
-      dir = { x: target.x - at.x, y: target.y - at.y };
+      return { x: target.x - at.x, y: target.y - at.y };
     }
+
+    if (unit.hero?.firing === true) {
+      return { x: unit.hero.aimX, y: unit.hero.aimY };
+    }
+
+    if (swing.cue && world.now < swing.cue.resolveAt + FOLLOW_THROUGH_MS) {
+      return { x: swing.cue.facing, y: 0 };
+    }
+
+    return Math.hypot(unit.vx, unit.vy) > 2 ? { x: unit.vx, y: unit.vy } : null;
+  };
+
+  const face = (unit: Unit, world: World, at: Vec2) => {
+    const dir = headingOf(unit, world, at);
 
     if (dir && Math.abs(dir.x) > 0.05) {
       facing = dir.x < 0 ? -1 : 1;
@@ -211,19 +233,32 @@ export const createUnitBody = (u: Unit, host: Phaser.Scene, local: boolean) => {
   };
 
   const strikeIfDue = (unit: Unit, world: World) => {
+    const melee = unit.projectileSpeed === 0;
     const dir = blowOf(unit, world);
+    const heft = unit.boss ? 0.3 : 1;
 
     if (dir && unit.pendingAttack) {
-      winding = { dir, until: unit.pendingAttack.resolveAt };
+      if (!winding && melee) {
+        feel.wind({ ...dir, give: heft });
+      }
 
+      winding = { dir, thrown: winding?.thrown ?? false, until: unit.pendingAttack.resolveAt };
+    }
+
+    if (!winding) {
       return;
     }
 
-    if (winding && world.now >= winding.until && unit.alive && !reducedMotion()) {
-      feel.strike({ ...winding.dir, give: unit.boss ? 0.3 : 1 }, unit.projectileSpeed === 0);
+    const due = winding.until - (melee ? BODY_FEEL.thrustLeadMs : 0);
+
+    if (!winding.thrown && world.now >= due) {
+      winding.thrown = true;
+      feel.strike({ ...winding.dir, give: heft }, melee);
     }
 
-    winding = null;
+    if (!unit.pendingAttack) {
+      winding = null;
+    }
   };
 
   const action = (start: number, duration: number) =>
@@ -251,6 +286,11 @@ export const createUnitBody = (u: Unit, host: Phaser.Scene, local: boolean) => {
   const stand = () => {
     if (fall > 0) {
       fall = 0;
+      lag = 0;
+      winding = null;
+      swing.cue = undefined;
+      swing.blow = undefined;
+      feel.rest();
       root.scale.setScalar(1);
       root.visible = true;
       shade.position.set(0, 2, 0);
@@ -281,7 +321,8 @@ export const createUnitBody = (u: Unit, host: Phaser.Scene, local: boolean) => {
       attackAt = unit.pendingAttack ? -1 : clock;
     }
 
-    const now = world.now - lag;
+    shownAt = Math.min(world.now, Math.max(shownAt, world.now - lag));
+    const now = shownAt;
     const weight = heave(swing.blow, world.now);
     const bend = spellBend(unit, now);
     const stretch = weight.stretch * (calm ? 1 : sprung.stretch);
@@ -310,7 +351,11 @@ export const createUnitBody = (u: Unit, host: Phaser.Scene, local: boolean) => {
       0,
       swing.cue,
       now,
-      { flash: sprung.flash, hurt: local, tilt: calm ? 0 : sprung.tilt + bend.angle * 1.4 },
+      {
+        flash: sprung.flash * (calm ? 0.17 : 1),
+        hurt: local,
+        tilt: calm ? 0 : sprung.tilt + bend.angle * 1.4,
+      },
     );
 
     return { ...sprung, struck };

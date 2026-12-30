@@ -22,8 +22,8 @@ import { buyUpgrade } from "../sim/siege.ts";
 import { BOSS_NAME, SIEGE, TEAM_SIZE, UPGRADES } from "../data/siege.ts";
 import type { UpgradeId } from "../data/siege.ts";
 import type { FxEvent, Order, Unit, World } from "../sim/types.ts";
-import { actionAvailability } from "../render/action-availability.ts";
 import type { Action } from "../render/action-availability.ts";
+import { createEarlyPress, EARLY_PRESS_MS } from "../render/early-press.ts";
 import { resetSound, resumeAudio, sfx, updateSoundscape } from "../render/audio.ts";
 import { readSoundscape } from "../render/score.ts";
 import { structureAnnouncement } from "../render/objective-guidance.ts";
@@ -79,7 +79,6 @@ const ABILITY_BIND: readonly (readonly [string, AbilityKey])[] = [
 ];
 
 const MOUSE_AIM_HOLD_MS = 600_000;
-const EARLY_PRESS_MS = 180;
 
 const AIM_RESEND_MS = 45;
 const AIM_RESEND_RAD = 0.035;
@@ -192,7 +191,8 @@ export class GameScene extends Scene {
   private result: MatchResult | null = null;
   private hitStopUntil = 0;
   hurt = { at: -Infinity, weight: 0 };
-  private heldPress: { again: () => void; at: number } | null = null;
+  private readonly presses = createEarlyPress();
+  private repeatedPress = false;
   private tap: { lastAttackAt: number; until: number } | null = null;
   private inputPaused = false;
   private needsPauseHold = false;
@@ -283,7 +283,7 @@ export class GameScene extends Scene {
     this.ended = false;
     this.hitStopUntil = 0;
     this.hurt = { at: -Infinity, weight: 0 };
-    this.heldPress = null;
+    this.presses.clear();
     this.tap = null;
     this.inputPaused = false;
     this.needsPauseHold = false;
@@ -1161,14 +1161,18 @@ export class GameScene extends Scene {
     }
 
     for (const [code, key] of ABILITY_BIND) {
-      kb.on(`keydown-${code}`, () => {
+      kb.on(`keydown-${code}`, (e: KeyboardEvent) => {
+        this.repeatedPress = e.repeat;
         this.castSlot(key);
+        this.repeatedPress = false;
       });
     }
 
     kb.on("keydown-SPACE", (e: KeyboardEvent) => {
       e.preventDefault?.();
+      this.repeatedPress = e.repeat;
       this.dash();
+      this.repeatedPress = false;
     });
 
     for (const code of ["B", "H"]) {
@@ -1638,7 +1642,9 @@ export class GameScene extends Scene {
 
     const weight = target === me ? Math.min(1, (fx.amount / me.maxHp) * 7) : 0;
 
-    if (weight > 0.1) {
+    const left = this.hurt.weight * Math.max(0, 1 - (now - this.hurt.at) / 380) ** 2;
+
+    if (weight > Math.max(0.1, left)) {
       this.hurt = { at: now, weight: Math.max(weight, 0.25) };
     }
   }
@@ -1690,38 +1696,13 @@ export class GameScene extends Scene {
   }
 
   private early(me: Unit, action: Action, again: () => void) {
-    this.heldPress = null;
-    const { now } = this.world;
-    const { hero } = me;
+    const answer = this.presses.press(me, this.world.now, action, again);
 
-    if (!hero || !this.amHost || actionAvailability(me, now, action).kind === "available") {
-      return false;
-    }
-
-    const readyAt = action.kind === "dash" ? hero.dashReadyAt : hero.abilities[action.key].readyAt;
-    const wait = readyAt - now;
-
-    if (wait > 0 && wait <= EARLY_PRESS_MS) {
-      this.heldPress = { again, at: readyAt };
-    } else {
+    if (answer === "refused" && !this.repeatedPress) {
       sfx.refuse();
     }
 
-    return true;
-  }
-
-  private runHeldPress() {
-    const held = this.heldPress;
-
-    if (!held || this.world.now < held.at) {
-      return;
-    }
-
-    this.heldPress = null;
-
-    if (this.player?.alive === true && !this.inputPaused) {
-      held.again();
-    }
+    return answer === "held" || (this.amHost && answer !== "go");
   }
 
   /** Cast an ability, aimed at the mouse cursor (any direction, incl. diagonals).
@@ -2156,7 +2137,7 @@ export class GameScene extends Scene {
       this.pollTouchAbilities();
     }
 
-    this.runHeldPress();
+    this.presses.run(this.world.now, this.player?.alive === true && !this.inputPaused);
     this.pollMovement();
     this.pollAim();
 
