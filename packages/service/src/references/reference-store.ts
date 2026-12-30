@@ -1,7 +1,7 @@
 import type { referencesUpdateInput } from "@repo/contract/references/references-schema";
 import { reference } from "@repo/db/drizzle-schema";
 import { ORPCError } from "@orpc/server";
-import { and, eq, ne } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
@@ -9,6 +9,7 @@ import { deletePrefix } from "../storage/signed-urls.ts";
 import { bucketOf } from "./library-storage.ts";
 import { referencePrefix } from "./reference-media.ts";
 import type { ReferenceRow } from "./reference-view.ts";
+import { syncSearch } from "./search-entries.ts";
 
 const notFound = (id: string) => new ORPCError("NOT_FOUND", { message: `No reference "${id}".` });
 
@@ -22,13 +23,14 @@ export const findReference = async (context: ORPCContext, id: string) => {
   return row;
 };
 
-/** The public reference agents know by this id: an effect's slug or a clip's own id. */
+/** A reference as anyone may open it, or nothing while it is private. */
 export const findPublicReference = async (context: ORPCContext, id: string) =>
-  await context.db.query.reference.findFirst({
-    where: { OR: [{ slug: id }, { id }], visibility: "public" },
-  });
+  await context.db.query.reference.findFirst({ where: { id, visibility: "public" } });
 
-const checkUpdate = (row: ReferenceRow, input: z.infer<typeof referencesUpdateInput>) => {
+const checkUpdate = (
+  row: ReferenceRow,
+  input: Omit<z.infer<typeof referencesUpdateInput>, "id">,
+) => {
   const { effects, game, take } = input;
 
   if (row.kind === "effect" && [effects, game, take].some((value) => value !== undefined)) {
@@ -44,33 +46,14 @@ const checkUpdate = (row: ReferenceRow, input: z.infer<typeof referencesUpdateIn
   }
 };
 
-/** Edits a reference. Making an effect's version public hides the one it replaces, in one step. */
+/** Edits a reference, or changes who sees it. */
 export const updateReference = async (
   context: ORPCContext,
-  input: z.infer<typeof referencesUpdateInput>,
+  { id, ...values }: z.infer<typeof referencesUpdateInput>,
 ) => {
-  const { id, ...values } = input;
-  const row = await findReference(context, id);
-  checkUpdate(row, input);
-  const isPublishing = values.visibility === "public" && row.visibility === "private";
-
-  const change = context.db
-    .update(reference)
-    .set(isPublishing ? { ...values, publishedAt: new Date() } : values)
-    .where(eq(reference.id, id));
-
-  const hideReplaced = context.db
-    .update(reference)
-    .set({ visibility: "private" })
-    .where(
-      and(
-        eq(reference.slug, row.slug ?? ""),
-        eq(reference.visibility, "public"),
-        ne(reference.id, id),
-      ),
-    );
-
-  await (isPublishing ? context.db.batch([hideReplaced, change]) : change);
+  checkUpdate(await findReference(context, id), values);
+  await context.db.update(reference).set(values).where(eq(reference.id, id));
+  await syncSearch(context);
 
   return await findReference(context, id);
 };

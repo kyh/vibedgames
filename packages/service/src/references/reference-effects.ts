@@ -3,14 +3,16 @@ import { effectFiles } from "@repo/contract/references/effect-files";
 import { EFFECT_PICTURES, effectReference } from "@repo/contract/references/references-schema";
 import { reference } from "@repo/db/drizzle-schema";
 import { ORPCError } from "@orpc/server";
+import { eq } from "drizzle-orm";
 import type { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
 import { deletePrefix } from "../storage/signed-urls.ts";
 import { bucketOf } from "./library-storage.ts";
 import { referencePrefix } from "./reference-media.ts";
-import { findReference, removeReference } from "./reference-store.ts";
+import { findReference } from "./reference-store.ts";
 import type { ReferenceRow } from "./reference-view.ts";
+import { syncSearch } from "./search-entries.ts";
 
 const CODE = "files.json";
 
@@ -18,7 +20,8 @@ const effectCode = effectReference.shape.files;
 
 /** The effect's code, as its upload stored it. */
 export const readCode = async (context: ORPCContext, row: ReferenceRow) => {
-  const object = await bucketOf(context).bucket.get(`${referencePrefix(row.id)}${CODE}`);
+  const { bucket } = bucketOf(context);
+  const object = await bucket.get(`${referencePrefix(row.id, row.bundle ?? "")}${CODE}`);
 
   if (!object) {
     throw new ORPCError("NOT_FOUND", { message: `The code of "${row.name}" is missing.` });
@@ -59,12 +62,13 @@ const checked = ({ effect, files, preview, sheet }: z.infer<typeof referencesAdd
   }
 };
 
-const newVersionId = () => `effect-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+const newBundleId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 12);
 
 /**
- * Stores an upload as a private version of its effect, in place of any earlier
- * one nobody has published. Its files go up first, so a row never points at
- * files that are not there.
+ * Stores an upload as its effect: a new one is private, and one the library
+ * has serves the new files and text at once, public or not. The files go up
+ * first and the replaced ones go last, so the row never points at files that
+ * are not there.
  */
 export const addEffect = async (
   context: ORPCContext,
@@ -72,48 +76,45 @@ export const addEffect = async (
   createdBy: string,
 ) => {
   const { code, preview, sheet } = checked(input);
-  const { description, engine, id: slug, name, tags, timings, ...details } = input.effect;
+  const { description, engine, id, name, tags, timings, ...details } = input.effect;
   const r2 = bucketOf(context);
-  const id = newVersionId();
-  const prefix = referencePrefix(id);
+  const bundle = newBundleId();
+  const prefix = referencePrefix(id, bundle);
+  const values = { bundle, createdBy, description, details, engine, name, tags, timings };
 
   const put = async (file: string, body: string | Uint8Array, contentType: string) =>
     await r2.bucket.put(`${prefix}${file}`, body, { httpMetadata: { contentType } });
 
-  const unpublished = await context.db.query.reference.findMany({
-    where: { publishedAt: { isNull: true }, slug },
-  });
+  const store = async () => {
+    try {
+      await Promise.all([
+        put(CODE, JSON.stringify(code), "application/json"),
+        put(EFFECT_PICTURES.preview, preview, "video/mp4"),
+        put(EFFECT_PICTURES.sheet, sheet, "image/jpeg"),
+      ]);
 
-  try {
-    await Promise.all([
-      put(CODE, JSON.stringify(code), "application/json"),
-      put(EFFECT_PICTURES.preview, preview, "video/mp4"),
-      put(EFFECT_PICTURES.sheet, sheet, "image/jpeg"),
-    ]);
+      const [[replaced]] = await context.db.batch([
+        context.db.select({ bundle: reference.bundle }).from(reference).where(eq(reference.id, id)),
+        context.db
+          .insert(reference)
+          .values({ ...values, id, kind: "effect", status: "ready" })
+          .onConflictDoUpdate({ set: values, target: reference.id }),
+      ]);
 
-    await context.db.insert(reference).values({
-      createdBy,
-      description,
-      details,
-      engine,
-      id,
-      kind: "effect",
-      name,
-      slug,
-      status: "ready",
-      tags,
-      timings,
-    });
-  } catch (error) {
-    await deletePrefix({ prefix, r2 });
-    throw error;
+      return replaced?.bundle ?? null;
+    } catch (error) {
+      await deletePrefix({ prefix, r2 });
+      throw error;
+    }
+  };
+
+  const replaced = await store();
+
+  if (replaced !== null) {
+    await deletePrefix({ prefix: referencePrefix(id, replaced), r2 });
   }
 
-  await Promise.all(
-    unpublished.map(async (earlier) => {
-      await removeReference(context, earlier.id);
-    }),
-  );
+  await syncSearch(context);
 
   return await findReference(context, id);
 };

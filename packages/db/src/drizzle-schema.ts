@@ -262,35 +262,31 @@ export interface ReferenceEffectDetails {
  * The references library, one row each, of either `kind`. Every row has a name,
  * a description, tags, timings and a `visibility`: a `private` one is for
  * admins, a `public` one is in every agent's search and on the site. Files are
- * in R2 under `references/{id}/`.
+ * in R2 under `references/{id}/{bundle}/`, and a folder there never changes.
  *
- * An `effect` is one upload of code an agent copies into a game, always
- * `ready`: its `slug` is the id agents ask for, and `engine` and `details` are
- * set. Its files never change, so uploading the slug again adds a row, and at
- * most one row of a slug is public.
+ * An `effect` is code an agent copies into a game, always `ready`, with
+ * `engine` and `details` set. Its author picks its `id`, and uploading that id
+ * again points the row at the new files.
  *
  * A `clip` is a recorded moment of a game to study. `status` is where its cut
  * is: `processing`, then `ready` or `failed`, and `processing` again when it is
- * cut anew. `cut` and `cutId` are the last finished cut's, so a clip being cut
+ * cut anew. `cut` and `bundle` are the last finished cut's, so a clip being cut
  * again keeps showing the old one.
- *
- * `publishedAt` is when it last became public, and stays when it is hidden:
- * null means nobody has published it yet.
  */
 export const reference = sqliteTable(
   "reference",
   {
+    /** The folder of files it serves: an effect's last upload, or the job that made a clip's last cut. */
+    bundle: text("bundle"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
       .notNull(),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     /** What the finished cut measured, as the `reference-clip` recipe reports it. */
     cut: text("cut", { mode: "json" }).$type<ReferenceCut>(),
-    /** The finished cut's folder in R2: the id of the job that made it. */
-    cutId: text("cut_id"),
     description: text("description").default("").notNull(),
     details: text("details", { mode: "json" }).$type<ReferenceEffectDetails>(),
-    /** Slugs of effects that do what a clip shows. */
+    /** Ids of effects that do what a clip shows. */
     effects: text("effects", { mode: "json" }).$type<string[]>().default([]).notNull(),
     engine: text("engine", { enum: ["three", "phaser"] }),
     error: text("error"),
@@ -302,8 +298,6 @@ export const reference = sqliteTable(
     kind: text("kind", { enum: ["effect", "clip"] }).notNull(),
     momentSeconds: real("moment_seconds"),
     name: text("name").default("").notNull(),
-    publishedAt: integer("published_at", { mode: "timestamp_ms" }),
-    slug: text("slug"),
     /** The recording a clip is cut from. */
     sourceUrl: text("source_url"),
     status: text("status", { enum: ["processing", "ready", "failed"] }).notNull(),
@@ -318,10 +312,20 @@ export const reference = sqliteTable(
       .default("private")
       .notNull(),
   },
-  (table) => [
-    index("reference_visibility_idx").on(table.visibility, table.publishedAt),
-    uniqueIndex("reference_public_slug_unique")
-      .on(table.slug)
-      .where(sql`visibility = 'public'`),
-  ],
+  (table) => [index("reference_visibility_idx").on(table.visibility, table.createdAt)],
 );
+
+/**
+ * What a reference means, as numbers a search compares with its query's.
+ * Derived data, rebuilt from its reference at any time: `digest` says which
+ * text and model it was made from. It never says who may see the reference; a
+ * search reads that from the reference's own row.
+ */
+export const searchEntry = sqliteTable("search_entry", {
+  digest: text("digest").notNull(),
+  embedding: text("embedding", { mode: "json" }).$type<number[]>().notNull(),
+  referenceId: text("reference_id")
+    .primaryKey()
+    .notNull()
+    .references(() => reference.id, { onDelete: "cascade" }),
+});

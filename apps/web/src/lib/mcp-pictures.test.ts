@@ -9,7 +9,7 @@ const { bucket, close } = await startD1();
 
 after(close);
 
-const SHEET = "effect-0123456789ab/sheet.jpg";
+const SHEET = "spark/0123456789ab/sheet.jpg";
 
 const answer = (image_url: string) => ({
   content: [{ text: "Spark", type: "text" as const }],
@@ -28,7 +28,7 @@ test("an opened effect carries its frames as a picture", async () => {
 });
 
 test("an answer stands as it is when its picture is missing", async () => {
-  const plain = answer("https://www.vibedgames.com/references/media/effect-ba9876543210/sheet.jpg");
+  const plain = answer("https://www.vibedgames.com/references/media/spark/ba9876543210/sheet.jpg");
 
   assert.deepEqual(await withPicture(plain, { bucket }), plain);
   assert.deepEqual(await withPicture(plain, undefined), plain);

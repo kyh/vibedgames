@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import { after, beforeEach, describe, test } from "node:test";
 import type { JsonValue } from "@repo/contract/json";
 import { REFERENCE_CLIP_FILES } from "@repo/contract/asset/recipe-schema";
-import { generation, reference } from "@repo/db/drizzle-schema";
+import { generation, reference, searchEntry } from "@repo/db/drizzle-schema";
 import { user } from "@repo/db/drizzle-schema-auth";
 import { call } from "@orpc/server";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
@@ -55,6 +54,29 @@ interface Job {
 const jobs = new Map<string, Job>();
 let draftAnswer = "";
 let whileFollowing: (() => Promise<void>) | null = null;
+
+const MEANINGS = [/heavy|weight/u, /ice|cold/u];
+let embedded: string[] = [];
+let isModelDown = false;
+
+const vectorOf = (text: string) => {
+  const found = MEANINGS.findIndex((meaning) => meaning.test(text));
+
+  return Array.from({ length: 256 }, (_, i) => (i === (found === -1 ? 255 : found) ? 2 : 0));
+};
+
+const ai: ORPCContext["ai"] = {
+  run: async (_model, { input }) => {
+    if (isModelDown) {
+      throw new Error("the model is down");
+    }
+
+    const texts = z.array(z.string()).parse(input);
+    embedded.push(...texts);
+
+    return await Promise.resolve({ data: texts.map((text) => ({ embedding: vectorOf(text) })) });
+  },
+};
 
 const reply = (json: JsonValue, status = 200) => ({ json, status }) satisfies UpstreamReply;
 
@@ -161,6 +183,7 @@ const ringUpload = (name = "Shockwave ring") => ({
 
 const contextAs = (role: string, token = "session-token") => {
   const context: ORPCContext = {
+    ai,
     auth,
     billing: undefined,
     db,
@@ -250,6 +273,8 @@ const search = async (input: { query?: string; kind?: "clip" | "effect" } = {}) 
 beforeEach(async () => {
   jobs.clear();
   whileFollowing = null;
+  embedded = [];
+  isModelDown = false;
   draftAnswer = `Here it is:\n${JSON.stringify(DRAFT)}`;
   await db.delete(reference);
   await db.delete(generation);
@@ -267,6 +292,12 @@ const publishRing = async (name?: string) => {
   const { id } = await addRing(name);
 
   return await show(id, "public");
+};
+
+const bundleOf = async (id: string) => {
+  const row = await db.query.reference.findFirst({ where: { id } });
+
+  return row?.bundle ?? assert.fail(`${id} has no files`);
 };
 
 const visibilities = async () => {
@@ -290,7 +321,7 @@ describe("references", () => {
 
     const found = await search({ query: "heavy impact" });
     const [first] = found.references;
-    const sheetPath = `/references/media/${draft.id}/sheet.jpg`;
+    const sheetPath = `/references/media/shockwave-ring/${await bundleOf("shockwave-ring")}/sheet.jpg`;
 
     assert.equal(first?.id, "shockwave-ring");
     assert.equal(first.image_url, `https://www.vibedgames.com${sheetPath}`);
@@ -304,47 +335,97 @@ describe("references", () => {
     assert.ok(opened.kind === "effect");
     assert.deepEqual(opened.files, ringUpload().files);
 
-    const stored = await bucket.get(referenceMediaKey(`${draft.id}/sheet.jpg`) ?? "");
+    const stored = await bucket.get(
+      referenceMediaKey(sheetPath.replace("/references/media/", "")) ?? "",
+    );
+
     assert.equal(stored?.size, 4);
   });
 
-  test("a new version waits in private, then replaces the public one, which can come back", async () => {
-    const first = await publishRing("First");
-    const dropped = await addRing("Dropped");
+  test("uploading an effect again replaces it at once and keeps who can see it", async () => {
+    const first = await addRing("First");
+    const firstBundle = await bundleOf(first.id);
     const second = await addRing("Second");
 
-    assert.deepEqual(await visibilities(), { First: "public", Second: "private" });
-    assert.equal(await bucket.head(`references/${dropped.id}/files.json`), null);
-    const before = await search();
-    assert.equal(before.references[0]?.name, "First");
+    assert.equal(second.id, first.id);
+    assert.deepEqual(await visibilities(), { Second: "private" });
 
     await show(second.id, "public");
-    assert.deepEqual(await visibilities(), { First: "private", Second: "public" });
+    const secondBundle = await bundleOf(first.id);
+    const third = await addRing("Third");
 
-    await addRing("Third");
-    await show(first.id, "public");
-    assert.deepEqual(
-      await visibilities(),
-      { First: "public", Second: "private", Third: "private" },
-      "a version that was public once is kept",
-    );
+    assert.equal(third.visibility, "public");
+    assert.deepEqual(await visibilities(), { Third: "public" });
+    const found = await search();
+    assert.equal(found.references[0]?.name, "Third");
 
-    await show(first.id, "private");
-    const hidden = await search();
-    assert.equal(hidden.total, 0);
+    const prefix = `references/${first.id}`;
+    assert.equal(await bucket.head(`${prefix}/${firstBundle}/files.json`), null);
+    assert.equal(await bucket.head(`${prefix}/${secondBundle}/files.json`), null);
+    const thirdFile = `${prefix}/${await bundleOf(first.id)}/files.json`;
+    assert.ok(await bucket.head(thirdFile));
 
     await call(referencesRouter.delete, { id: first.id }, { context: admin });
-    assert.deepEqual(await visibilities(), { Second: "private", Third: "private" });
-    assert.equal(await bucket.head(`references/${first.id}/files.json`), null);
+    assert.deepEqual(await visibilities(), {});
+    assert.equal(await bucket.head(thirdFile), null);
   });
 
-  test("the database refuses a second public version of an effect", async () => {
-    await publishRing("First");
-    const second = await addRing("Second");
+  test("a refused upload leaves the effect it would replace alone", async () => {
+    const { id } = await publishRing("First");
+    const bundle = await bundleOf(id);
 
     await assert.rejects(
-      db.update(reference).set({ visibility: "public" }).where(eq(reference.id, second.id)),
+      call(referencesRouter.addEffect, { ...ringUpload(), sheet: PREVIEW }, { context: admin }),
+      { code: "BAD_REQUEST" },
     );
+
+    assert.equal(await bundleOf(id), bundle);
+    assert.ok(await bucket.head(`references/${id}/${bundle}/files.json`));
+  });
+
+  test("a search finds what a reference means when it shares no word with it", async () => {
+    await publishRing();
+
+    const found = await search({ query: "sense of weight" });
+    assert.equal(found.references[0]?.id, "shockwave-ring");
+    const other = await search({ query: "cold air" });
+    assert.deepEqual(other.references, []);
+
+    isModelDown = true;
+    const byWords = await search({ query: "dust ring" });
+    assert.equal(byWords.total, 1, "words still find it while the model is down");
+  });
+
+  test("meaning never shows what is private", async () => {
+    const { id } = await publishRing();
+    await show(id, "private");
+    const hidden = await search({ query: "sense of weight" });
+
+    assert.deepEqual(hidden.references, []);
+  });
+
+  test("the index follows the text, catches up after a failure, and goes with its row", async () => {
+    isModelDown = true;
+    const { id } = await publishRing();
+    assert.deepEqual(await db.select().from(searchEntry), []);
+
+    isModelDown = false;
+    await show(id, "public");
+    assert.equal(embedded.length, 1);
+
+    await show(id, "private");
+    assert.equal(embedded.length, 1, "a change that leaves the text alone embeds nothing");
+
+    await call(
+      referencesRouter.update,
+      { description: "Ice spreads from the feet.", id },
+      { context: admin },
+    );
+
+    assert.equal(embedded.length, 2);
+
+    await call(referencesRouter.delete, { id }, { context: admin });
+    assert.deepEqual(await db.select().from(searchEntry), []);
   });
 
   test("an effect's text can be edited, but not given what only a clip has", async () => {
@@ -386,7 +467,7 @@ describe("references", () => {
     assert.deepEqual(await visibilities(), {});
   });
 
-  test("only an admin adds effects, and an API key adds but never publishes", async () => {
+  test("only an admin adds effects, and an API key cannot change who sees one", async () => {
     await assert.rejects(
       call(referencesRouter.addEffect, ringUpload(), { context: contextAs("user") }),
       { code: "FORBIDDEN" },
@@ -617,9 +698,9 @@ describe("media paths", () => {
     assert.equal(referenceMediaKey(`../games/x/${cut}/clip.mp4`), null);
     assert.equal(referenceMediaKey(`clip-0123456789ab/../../games/clip.mp4`), null);
     assert.equal(
-      referenceMediaKey("effect-0123456789ab/preview.mp4"),
-      "references/effect-0123456789ab/preview.mp4",
+      referenceMediaKey("hit-burst/0123456789ab/preview.mp4"),
+      "references/hit-burst/0123456789ab/preview.mp4",
     );
-    assert.equal(referenceMediaKey("effect-0123456789ab/files.json"), null);
+    assert.equal(referenceMediaKey("hit-burst/0123456789ab/files.json"), null);
   });
 });

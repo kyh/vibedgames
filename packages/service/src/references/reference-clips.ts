@@ -19,6 +19,7 @@ import { draftText } from "./draft-text.ts";
 import { bucketOf } from "./library-storage.ts";
 import { referencePrefix } from "./reference-media.ts";
 import { findReference } from "./reference-store.ts";
+import { syncSearch } from "./search-entries.ts";
 import type { ReferenceRow } from "./reference-view.ts";
 
 const findClip = async (context: ORPCContext, id: string) => {
@@ -155,8 +156,8 @@ const finishCut = async (context: ORPCContext, row: ReferenceRow, job: JobStatus
 
   await settleCut(context, target, {
     ...fillBlanks(draft),
+    bundle: job.job_id,
     cut: cut.data,
-    cutId: job.job_id,
     error: null,
     status: "ready",
   });
@@ -164,12 +165,13 @@ const finishCut = async (context: ORPCContext, row: ReferenceRow, job: JobStatus
   const latest = await context.db.query.reference.findFirst({ where: { id: row.id } });
 
   await Promise.all(
-    [row.cutId, job.job_id].map(async (cutId) => {
-      if (cutId !== null && cutId !== latest?.cutId) {
-        await deletePrefix({ prefix: referencePrefix(row.id, cutId), r2: bucketOf(context) });
+    [row.bundle, job.job_id].map(async (bundle) => {
+      if (bundle !== null && bundle !== latest?.bundle) {
+        await deletePrefix({ prefix: referencePrefix(row.id, bundle), r2: bucketOf(context) });
       }
     }),
   );
+  await syncSearch(context);
 };
 
 const followCut = async (context: ORPCContext, jobId: string, waitSeconds: number) => {

@@ -83,7 +83,7 @@ export const referencesSearchInput = z.object({
     .max(200)
     .default("")
     .describe(
-      "What it should look or feel like, in a few words, e.g. `heavy sword hit`; everything when empty",
+      "What it should look or feel like, in your own words, e.g. `heavy sword hit`; everything when empty",
     ),
   tag: z
     .string()
@@ -204,9 +204,8 @@ export const referencesProcessInput = z.object({
     .describe("How long to wait for its frames before answering"),
 });
 
-/** One row of the library: a clip, or one uploaded version of an effect. */
 export const referenceIdInput = z.object({
-  id: z.string().min(1).max(64).describe("The clip's id, or one uploaded version of an effect"),
+  id: z.string().min(1).max(64).describe("The reference's id"),
 });
 
 export const referencesRecutInput = referenceIdInput.extend({ moment_seconds: momentSeconds });
@@ -225,9 +224,7 @@ export const referencesUpdateInput = referenceIdInput.extend({
   visibility: z
     .enum(REFERENCE_VISIBILITIES)
     .optional()
-    .describe(
-      "`public` shows it to every agent and on the site, in place of the effect's public version if it has one; `private` hides it",
-    ),
+    .describe("`public` shows it to every agent and on the site; `private` hides it"),
 });
 
 export const MAX_EFFECT_PICTURE_CHARACTERS = 1_500_000;
@@ -251,10 +248,9 @@ export const REFERENCE_STATUSES = ["processing", "ready", "failed"] as const;
 export const managedReference = z.object({
   created_at: z.date(),
   error: z.string().nullable().describe("Why a clip's frames could not be cut"),
-  id: z.string().describe("The clip's id, or this uploaded version of an effect"),
+  id: z.string(),
   kind: z.enum(REFERENCE_KINDS),
   name: z.string(),
-  published_at: z.date().nullable().describe("When it last became public; null if it never was"),
   reference: z
     .discriminatedUnion("kind", [
       effectReference.omit({ files: true, guidance: true }),

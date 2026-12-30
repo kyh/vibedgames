@@ -57,6 +57,7 @@ const contextWith =
     seen.push(headers);
 
     return await Promise.resolve<ORPCContext>({
+      ai: undefined,
       auth,
       billing: undefined,
       db,

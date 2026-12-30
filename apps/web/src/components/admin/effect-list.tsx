@@ -12,10 +12,10 @@ import { useORPC } from "#/lib/orpc.tsx";
 
 type Effect = Extract<NonNullable<ManagedReference["reference"]>, { kind: "effect" }>;
 
-const Version = ({ effect, version }: { effect: Effect; version: ManagedReference }) => {
+const EffectRow = ({ effect, listed }: { effect: Effect; listed: ManagedReference }) => {
   const orpc = useORPC();
   const qc = useQueryClient();
-  const { id, visibility } = version;
+  const { id, visibility } = listed;
 
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: orpc.references.key() });
@@ -33,7 +33,7 @@ const Version = ({ effect, version }: { effect: Effect; version: ManagedReferenc
   const remove = useMutation(
     orpc.references.delete.mutationOptions({
       onSuccess: async () => {
-        toast.success("Version deleted");
+        toast.success("Effect deleted");
         await refresh();
       },
     }),
@@ -43,10 +43,10 @@ const Version = ({ effect, version }: { effect: Effect; version: ManagedReferenc
     <li className="py-3">
       <details>
         <summary className="flex h-11 cursor-pointer items-center gap-3 text-sm">
-          <ReferenceBadge reference={version} />
+          <ReferenceBadge reference={listed} />
           <span className="min-w-0 truncate">{effect.name}</span>
           <span className="text-muted-foreground ml-auto shrink-0 text-xs">
-            {ENGINE_NAMES[effect.engine]}, {formatDateCompact(version.created_at)}
+            {ENGINE_NAMES[effect.engine]}, {formatDateCompact(listed.created_at)}
           </span>
         </summary>
         <div className="space-y-4 pt-3 pb-6">
@@ -71,7 +71,7 @@ const Version = ({ effect, version }: { effect: Effect; version: ManagedReferenc
             <Button
               variant="destructive"
               onClick={() => {
-                alertDialog.open(`Delete this version of ${effect.name}?`, {
+                alertDialog.open(`Delete ${effect.name}?`, {
                   action: {
                     label: "Delete",
                     onClick: async () => {
@@ -100,11 +100,11 @@ const Version = ({ effect, version }: { effect: Effect; version: ManagedReferenc
   );
 };
 
-/** Every version of every effect, to look at, publish or delete; new ones come from `vg references add`. */
-export const EffectVersions = ({ versions }: { versions: readonly ManagedReference[] }) => {
+/** Every effect, to look at, publish or delete; they come from `vg references add`. */
+export const EffectList = ({ effects }: { effects: readonly ManagedReference[] }) => {
   const orpc = useORPC();
   const qc = useQueryClient();
-  const drafts = versions.filter(({ published_at: publishedAt }) => publishedAt === null);
+  const drafts = effects.filter(({ visibility }) => visibility === "private");
 
   const publishAll = useMutation({
     mutationFn: async () => {
@@ -137,10 +137,10 @@ export const EffectVersions = ({ versions }: { versions: readonly ManagedReferen
         )}
       </header>
       <ul className="divide-y divide-white/10 border-t border-white/10">
-        {versions.map(
-          (version) =>
-            version.reference?.kind === "effect" && (
-              <Version key={version.id} effect={version.reference} version={version} />
+        {effects.map(
+          (listed) =>
+            listed.reference?.kind === "effect" && (
+              <EffectRow key={listed.id} effect={listed.reference} listed={listed} />
             ),
         )}
       </ul>

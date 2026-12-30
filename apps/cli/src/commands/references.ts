@@ -44,7 +44,7 @@ const searchArgs = {
   ...mediaFlagArgs(referencesSearchInput.shape),
   query: {
     description:
-      "What it should look or feel like, in a few words, e.g. `heavy sword hit`; everything when omitted.",
+      "What it should look or feel like, in your own words, e.g. `heavy sword hit`; everything when omitted.",
     required: false,
     type: "positional",
   },
@@ -261,15 +261,15 @@ const addClip = async (client: Client, file: string, text: Awaited<ReturnType<ty
     throw new Error(`${file} (${clip.id}): ${clip.error ?? "its frames could not be cut"}`);
   }
 
-  return { file, id: clip.id, name: clip.name };
+  return { file, id: clip.id, name: clip.name, visibility: clip.visibility };
 };
 
 const addEffect = async (client: Client, folder: string) => {
   const input = readEffectFolder(folder);
   consola.start(`Uploading ${folder}`);
-  const { id, name } = await client.references.addEffect(input);
+  const { id, name, visibility } = await client.references.addEffect(input);
 
-  return { effect: input.effect.id, file: folder, id, name };
+  return { file: folder, id, name, visibility };
 };
 
 const textOf = async (rawArgs: string[]) => {
@@ -289,7 +289,7 @@ const addCommand = defineCommand({
   args: addArgs,
   meta: {
     description:
-      "Add recordings and effects to the references library in private (admins only). A recording's frames are cut and its text drafted on the server; an effect is uploaded as its folder describes it. Check and publish them under Manage at /references.",
+      "Add recordings and effects to the references library (admins only). A recording's frames are cut and its text drafted on the server; an effect is uploaded as its folder describes it. A new one is private: check and publish it under Manage at /references. An effect the library already has is replaced at once, and stays public if it was.",
     name: "add",
   },
   run: async ({ args, rawArgs }) => {
@@ -312,16 +312,16 @@ const addCommand = defineCommand({
         }
       });
 
-      const drafts = added.flat();
+      const stored = added.flat();
 
-      if (!writeStructured({ added: drafts, failed }, args)) {
-        for (const { id, name } of drafts) {
-          consola.success(`${id}  ${name}`);
+      if (!writeStructured({ added: stored, failed }, args)) {
+        for (const { id, name, visibility } of stored) {
+          consola.success(`${id}  ${name}${visibility === "public" ? " (live now)" : ""}`);
         }
 
-        if (drafts.length > 0) {
+        if (stored.some(({ visibility }) => visibility === "private")) {
           consola.info(
-            "Check and publish them at https://www.vibedgames.com/references?manage=true",
+            "Check and publish the new ones at https://www.vibedgames.com/references?manage=true",
           );
         }
       }

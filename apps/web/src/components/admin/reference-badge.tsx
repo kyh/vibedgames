@@ -1,7 +1,7 @@
 import type { ManagedReference } from "@repo/contract/references/references-schema";
 import { Badge } from "@repo/ui/components/badge";
 
-const statusOf = ({ published_at: publishedAt, status, visibility }: ManagedReference) => {
+const statusOf = ({ status, visibility }: ManagedReference) => {
   if (status === "failed") {
     return { label: "Failed", variant: "destructive" } as const;
   }
@@ -10,14 +10,12 @@ const statusOf = ({ published_at: publishedAt, status, visibility }: ManagedRefe
     return { label: "Cutting frames", variant: "info" } as const;
   }
 
-  if (visibility === "public") {
-    return { label: "Live", variant: "success" } as const;
-  }
-
-  return { label: publishedAt === null ? "Draft" : "Hidden", variant: "default" } as const;
+  return visibility === "public"
+    ? ({ label: "Live", variant: "success" } as const)
+    : ({ label: "Draft", variant: "default" } as const);
 };
 
-/** Where a reference stands: a draft nobody has published, live, or hidden after it was. */
+/** Where a reference stands: a private draft, or live for every agent. */
 export const ReferenceBadge = ({ reference }: { reference: ManagedReference }) => {
   const { label, variant } = statusOf(reference);
 

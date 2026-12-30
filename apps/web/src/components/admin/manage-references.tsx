@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { ClipEditor } from "#/components/admin/clip-editor.tsx";
 import { ClipUpload } from "#/components/admin/clip-upload.tsx";
-import { EffectVersions } from "#/components/admin/effect-versions.tsx";
+import { EffectList } from "#/components/admin/effect-list.tsx";
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
 import { useORPC } from "#/lib/orpc.tsx";
 
@@ -35,7 +35,7 @@ export const ManageReferences = () => {
             Couldn&apos;t load the references. Try reloading.
           </p>
         )}
-        {effects.length > 0 && <EffectVersions versions={effects} />}
+        {effects.length > 0 && <EffectList effects={effects} />}
         {list.data && clips.length === 0 && (
           <p className="text-muted-foreground text-sm">No clips yet.</p>
         )}

@@ -19,19 +19,19 @@ type EffectDetail = Omit<Extract<ReferenceDetail, { kind: "effect" }>, "files" |
 
 const effectDetail: (context: ORPCContext, row: ReferenceRow) => EffectDetail | null = (
   context,
-  { description, details, engine, id, name, slug, tags, timings },
+  { bundle, description, details, engine, id, name, tags, timings },
 ) => {
-  if (details === null || engine === null || slug === null) {
+  if (bundle === null || details === null || engine === null) {
     return null;
   }
 
-  const at = (file: string) => siteUrl(context, `${REFERENCE_MEDIA_PATH}/${id}/${file}`);
+  const at = (file: string) => siteUrl(context, `${REFERENCE_MEDIA_PATH}/${id}/${bundle}/${file}`);
 
   return {
     ...details,
     description,
     engine,
-    id: slug,
+    id,
     image_url: at(EFFECT_PICTURES.sheet),
     kind: "effect",
     name,
@@ -43,13 +43,13 @@ const effectDetail: (context: ORPCContext, row: ReferenceRow) => EffectDetail | 
 
 const clipDetail: (context: ORPCContext, row: ReferenceRow) => ClipDetail | null = (
   context,
-  { cut, cutId, description, effects, game, id, name, tags, take, timings },
+  { bundle, cut, description, effects, game, id, name, tags, take, timings },
 ) => {
-  if (cut === null || cutId === null) {
+  if (bundle === null || cut === null) {
     return null;
   }
 
-  const at = (file: string) => siteUrl(context, `${REFERENCE_MEDIA_PATH}/${id}/${cutId}/${file}`);
+  const at = (file: string) => siteUrl(context, `${REFERENCE_MEDIA_PATH}/${id}/${bundle}/${file}`);
 
   return {
     description,
@@ -99,7 +99,6 @@ export const managedReferenceView: (context: ORPCContext, row: ReferenceRow) => 
   id: row.id,
   kind: row.kind,
   name: row.name,
-  published_at: row.publishedAt,
   reference: referenceDetail(context, row),
   status: row.status,
   visibility: row.visibility,

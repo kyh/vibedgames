@@ -3,7 +3,7 @@ import { ORPCError } from "@orpc/server";
 import { os, rejectApiKey, requireAdmin, requireSession } from "../orpc.ts";
 import { addClip, advanceClip, recutClip } from "./reference-clips.ts";
 import { addEffect, readCode } from "./reference-effects.ts";
-import { searchReferences } from "./reference-search.ts";
+import { queryMeaning, searchReferences } from "./reference-search.ts";
 import { findPublicReference, removeReference, updateReference } from "./reference-store.ts";
 import { listedReference, managedReferenceView, referenceDetail } from "./reference-view.ts";
 
@@ -19,7 +19,7 @@ const STUDY_CLIP =
 
 const searchGuidance = (found: number, input: { query: string }) =>
   found === 0
-    ? `Nothing matches${input.query === "" ? "" : ` "${input.query}"`}. Try one plainer word or a tag from \`tags\`; if the library has none, build it yourself from the vfx or game-feel skill.`
+    ? `Nothing matches${input.query === "" ? "" : ` "${input.query}"`}. Try other words or a tag from \`tags\`; if the library has none, build it yourself from the vfx or game-feel skill.`
     : "Open the closest ones with references get before building. A clip shows what good looks like; an effect is code to start from. Set `engine` to `three` or `phaser` to leave out effects your game cannot use.";
 
 export const referencesRouter = {
@@ -69,23 +69,29 @@ export const referencesRouter = {
   }),
 
   search: os.references.search.handler(async ({ context, input }) => {
-    const rows = await context.db.query.reference.findMany({
-      orderBy: { publishedAt: "desc" },
-      where: { visibility: "public" },
-    });
+    const [rows, meaning] = await Promise.all([
+      context.db.query.reference.findMany({
+        orderBy: { createdAt: "desc" },
+        where: { visibility: "public" },
+        with: { entry: { columns: { embedding: true } } },
+      }),
+      queryMeaning(context, input.query),
+    ]);
 
     const all = rows.flatMap((row) => {
       const detail = referenceDetail(context, row);
 
-      return detail === null ? [] : [listedReference(detail)];
+      return detail === null
+        ? []
+        : [{ embedding: row.entry?.embedding ?? null, reference: listedReference(detail) }];
     });
 
-    const found = searchReferences(all, input);
+    const found = searchReferences(all, input, meaning);
 
     return {
       guidance: searchGuidance(found.length, input),
       references: found.slice(0, input.limit),
-      tags: [...new Set(all.flatMap(({ tags }) => tags))].toSorted(),
+      tags: [...new Set(all.flatMap(({ reference }) => reference.tags))].toSorted(),
       total: found.length,
     };
   }),

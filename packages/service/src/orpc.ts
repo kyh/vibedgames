@@ -57,6 +57,15 @@ export interface IssueTrackerConfig {
   apiBaseUrl?: string;
 }
 
+/** What references search needs of Workers AI: its call for text embeddings, whose answer the caller parses. */
+export interface ModelRunner {
+  run: (
+    model: string,
+    inputs: { dimensions: number; input: string[] },
+    options: { signal: AbortSignal },
+  ) => Promise<object>;
+}
+
 /** What the asset recipe procedures need of the media Worker: its fetch. */
 export interface MediaJobs {
   fetch: (request: Request) => Promise<Response>;
@@ -82,6 +91,8 @@ export interface CreateORPCContextOptions {
   issueTracker?: IssueTrackerConfig;
   /** The media Worker's service binding that runs hosted recipe jobs; unset where there is none (Previews). */
   mediaJobs?: MediaJobs;
+  /** Workers AI, which lets references search match meaning; unset in local dev, where words alone do. */
+  ai?: ModelRunner;
   /** Whether this deployment delivers email, so an unconfirmed address can be asked to confirm with a code. */
   sendsEmail?: boolean;
   /**
@@ -96,6 +107,7 @@ export const createORPCContext = async (opts: CreateORPCContextOptions) => {
   const { oauthScopes, session } = await resolveCaller(opts);
 
   return {
+    ai: opts.ai,
     auth: opts.auth,
     billing: opts.billing,
     db: opts.db,

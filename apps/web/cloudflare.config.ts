@@ -41,6 +41,9 @@ const recipeService = {
   MEDIA_JOBS: bindings.worker({ worker: "vibedgames-media" }),
 };
 
+// WARNING: Workers AI has no local stand-in, so local dev goes without it instead of needing a Cloudflare sign-in.
+const deployedOnly = { AI: bindings.ai() };
+
 const optionalSecrets = {
   ...stripeSecrets,
   ...socialSecrets,
@@ -84,9 +87,12 @@ export default defineConfig(({ isPreview, mode }) => {
 
   const hosts = isPreview ? PREVIEW_HOSTS : PRODUCTION_HOSTS;
 
-  const deployed = isPreview ? base : { ...base, ...recipeService };
+  const deployed = isPreview
+    ? { ...base, ...deployedOnly }
+    : { ...base, ...deployedOnly, ...recipeService };
 
-  const env: typeof base & Partial<typeof optionalSecrets & typeof recipeService> =
+  const env: typeof base &
+    Partial<typeof optionalSecrets & typeof recipeService & typeof deployedOnly> =
     mode === "production"
       ? deployed
       : {
