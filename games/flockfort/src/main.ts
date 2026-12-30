@@ -89,6 +89,7 @@ if (!webgl.ok) {
 }
 
 document.body.classList.toggle("touch", IS_TOUCH);
+
 document.body.classList.toggle("embedded", isEmbedded());
 
 const renderer = new THREE.WebGLRenderer({
