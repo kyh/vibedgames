@@ -194,7 +194,7 @@ const serverInfo = {
 };
 
 const instructions = [
-  "Vibedgames builds, tests and hosts browser games at {slug}.vibedgames.com. Every tool is for a game the user is building; do not call one for an image, video or audio request that has nothing to do with a game.",
+  "Vibedgames is a game studio for agents: skills, asset generation and Blender for any game, plus playtests and hosting at {slug}.vibedgames.com for web builds. Every tool is for a game the user is building; do not call one for an image, video or audio request that has nothing to do with a game.",
   "Call `skills` with name `game-playbook` for the build order and `game-review` before publishing. Use the connected tools for hosted work. Check each tool’s input schema for the arguments it accepts.",
   "For iOS and Android packaging and signing, read the distribute skill for local steps.",
   "Assets chain, each step's output URL the next one's input. 2D sprites: generate_image, then generate_remove_background; animated by generate_video then asset_video_to_sheet, or as a pose board by asset_sprite_prompt, generate_image, asset_process_sheet, then asset_pack_spritesheet. 3D characters: generate_3d, generate_animate_3d, blender_add_animations, then asset_optimize. Props: generate_3d, then asset_optimize. Audio: generate_sound, generate_music or generate_speech, then asset_audio_master.",

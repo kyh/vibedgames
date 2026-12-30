@@ -1,5 +1,6 @@
 import {
   createSoundToggle,
+  isEmbedded,
   isOfflineRequested,
   notifyGameStarted,
   probeWebGL,
@@ -33,6 +34,8 @@ if (!webgl.ok) {
   showWebGLVeil(webgl);
   throw new Error(`WebGL unavailable: ${webgl.reason}`);
 }
+
+document.body.classList.toggle("embedded", isEmbedded());
 
 const params = new URLSearchParams(location.search);
 const auto = params.get("auto");

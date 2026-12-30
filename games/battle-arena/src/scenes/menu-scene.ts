@@ -10,7 +10,7 @@ import { abilityIcon, portrait } from "../data/icons.ts";
 import { isTouchInput } from "../input/touch.ts";
 import { ALL_ABILITY_KEYS } from "../sim/types.ts";
 import type { AbilityKey } from "../sim/types.ts";
-import { WIDE_LOBBY } from "../render/menu-stage.ts";
+import { HERO_CARD_EDGE, WIDE_LOBBY } from "../render/menu-stage.ts";
 import { ensureTheme } from "../render/ui-theme.ts";
 import { roomId } from "../net/protocol.ts";
 import type { SceneOpts } from "./game-scene.ts";
@@ -92,7 +92,11 @@ const injectStyle = () => {
 #ba-menu .ba-top{display:flex;flex-direction:column;align-items:center;padding:calc(18px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) 0 calc(16px + env(safe-area-inset-left,0px))}
 .ba-logo{font:400 clamp(38px,7.4vw,92px)/1 var(--ba-display);color:#ffd23e;-webkit-text-stroke:clamp(9px,1.3vw,16px) var(--ba-bark-deep);paint-order:stroke fill;filter:drop-shadow(0 7px 0 rgba(53,32,15,.8));white-space:nowrap}
 .ba-tag{margin:12px 0 12px;font:900 16px var(--ba-body);-webkit-text-stroke:4px var(--ba-bark-deep);paint-order:stroke fill;text-align:center}
-.ba-info{display:flex;flex-direction:column;align-items:center;gap:1px;padding:10px 24px 12px;max-width:min(94vw,640px)}
+.ba-info{pointer-events:auto;display:grid;padding:10px 24px 12px;max-width:min(94vw,640px)}
+/* every hero's sheet shares one cell, so the panel keeps the tallest one's size
+   and stays put when the selection changes */
+.ba-i-hero{grid-area:1/1;display:flex;flex-direction:column;align-items:center;gap:1px;visibility:hidden}
+.ba-i-hero.on{visibility:visible}
 .ba-i-name{font:400 27px/1.1 var(--ba-display);color:var(--ba-berry-deep)}
 .ba-i-title{font-weight:900;font-size:14px}
 .ba-i-role{font-size:13px;margin-top:2px}
@@ -126,6 +130,7 @@ const injectStyle = () => {
 .ba-help .ba-p-strip .ba-p-a{color:#fff}
 @media ${WIDE_LOBBY}{
   .ba-info{position:absolute;left:28px;top:53%;transform:translateY(-50%);width:324px;padding:16px 20px 18px}
+  .embedded .ba-info{top:48%}
   .ba-i-name{font-size:33px}
   .ba-i-abrow{gap:9px 12px;margin-top:14px}
   .ba-i-a{width:78px}
@@ -133,9 +138,11 @@ const injectStyle = () => {
   .ba-chip{width:84px;padding:5px 3px 5px;border-width:3px;border-radius:17px}
   .ba-chip .ba-cr,.ba-chip .ba-cd2{display:none}
   .ba-cs{width:42px;height:42px;border-radius:12px}
-  .ba-chips,.ba-start{margin-left:320px}
+  .ba-chips,.ba-start{margin-left:${HERO_CARD_EDGE}px}
   .ba-start{display:flex;justify-content:center;align-items:center;gap:16px}
   .ba-row2{margin:0}
+  .ba-row2 input{box-sizing:border-box;width:min(210px,50vw - 407px)}
+  .ba-actions .ba-btn{white-space:nowrap}
 }
 @media (prefers-reduced-motion: reduce){
   .ba-chip{transition:none}
@@ -189,6 +196,11 @@ const injectStyle = () => {
   .ba-help{margin-top:12px}
   .ba-help .ba-p-strip{gap:3px 9px;padding:3px 10px}
   .ba-help .ba-p-strip .ba-p-k,.ba-help .ba-p-strip .ba-p-a,.ba-help .ba-p-strip .ba-p-gt{font-size:10px}
+}
+/* the Vibedgames address bar sits over the bottom middle until the match starts */
+.embedded #ba-menu .ba-bottom{padding-bottom:calc(74px + env(safe-area-inset-bottom,0px))}
+@media (max-height: 520px){
+  .embedded .ba-help{display:none}
 }
 @media (max-height: 520px) and (max-width: 640px){
   .ba-chips{gap:5px}
@@ -273,11 +285,25 @@ export class Menu {
         </button>`,
     ).join("");
 
+    const sheets = CHAMPIONS.map((c) => {
+      const abilities = ALL_ABILITY_KEYS.map(
+        (k) =>
+          `<span class="ba-i-a"><img src="${abilityIcon(c.id, k)}" alt="" decoding="sync"><i>${KEYCAP[k]}</i><em>${c.abilities[k].name}</em></span>`,
+      ).join("");
+
+      return `<div class="ba-i-hero" data-id="${c.id}">
+          <span class="ba-i-name">${c.name}</span><span class="ba-i-title">${c.title}</span>
+          <span class="ba-i-role">${c.role} · ${c.primary} · <span class="ba-i-diff">${dots(c.difficulty)}</span></span>
+          <span class="ba-i-blurb">${c.blurb}</span>
+          <span class="ba-i-abrow">${abilities}<button type="button" class="ba-btn ba-kit-menu">KIT GUIDE</button></span>
+        </div>`;
+    }).join("");
+
     this.el.innerHTML = `
       <div class="ba-top">
         <div class="ba-logo">BATTLE ARENA</div>
         <div class="ba-tag">First to ${KILL_GOAL_FFA} kills wins. Hedges, cliffs and stones stop shots.</div>
-        <div class="ba-info ba-sign" id="ba-info"></div>
+        <div class="ba-info ba-sign" id="ba-info">${sheets}</div>
       </div>
       <div class="ba-bottom">
         <div class="ba-chips">${chips}</div>
@@ -311,6 +337,12 @@ export class Menu {
       });
     }
 
+    for (const btn of this.el.querySelectorAll<HTMLButtonElement>(".ba-kit-menu")) {
+      btn.addEventListener("click", () => {
+        this.guide.show(this.selected);
+      });
+    }
+
     document.querySelector("#ba-bots")?.addEventListener("click", () => {
       this.start({ champId: this.selected, name: nameOf(), online: false, room: "" });
     });
@@ -332,19 +364,11 @@ export class Menu {
       return;
     }
 
-    const c = CHAMPIONS.find((x) => x.id === id);
-    const info = this.el.querySelector<HTMLDivElement>(".ba-info");
-
-    if (!c || !info) {
+    if (!CHAMPIONS.some((c) => c.id === id)) {
       return;
     }
 
     const changed = this.selected !== id;
-
-    if (!changed && info.childElementCount > 0) {
-      return;
-    }
-
     this.cancelSelectionAnimations();
     this.selected = id;
     const chips = [...this.el.querySelectorAll<HTMLButtonElement>(".ba-chip")];
@@ -357,35 +381,11 @@ export class Menu {
 
     const chip = chips.find((b) => b.dataset.id === id);
 
-    const ab = ALL_ABILITY_KEYS.map(
-      (k) =>
-        `<span class="ba-i-a"><img src="${abilityIcon(c.id, k)}" alt=""><i>${KEYCAP[k]}</i><em>${c.abilities[k].name}</em></span>`,
-    ).join("");
-
-    info.style.setProperty("--accent", hex(c.tint));
-    info.innerHTML = `<span class="ba-i-name">${c.name}</span><span class="ba-i-title">${c.title}</span>
-        <span class="ba-i-role">${c.role} · ${c.primary} · <span class="ba-i-diff">${dots(c.difficulty)}</span></span>
-        <span class="ba-i-blurb">${c.blurb}</span>
-        <span class="ba-i-abrow">${ab}<button type="button" class="ba-btn ba-kit-menu">KIT GUIDE</button></span>`;
-    info.querySelector(".ba-kit-menu")?.addEventListener("click", () => {
-      this.guide.show(this.selected);
-    });
-
-    if (!changed || this.motion.matches) {
-      return;
+    for (const sheet of this.el.querySelectorAll<HTMLElement>(".ba-i-hero")) {
+      sheet.classList.toggle("on", sheet.dataset.id === id);
     }
 
-    this.selectionAnimations.push(
-      info.animate(
-        [
-          { opacity: 0.45, transform: "translateY(6px)" },
-          { opacity: 1, transform: "translateY(0)" },
-        ],
-        { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" },
-      ),
-    );
-
-    if (chip) {
+    if (changed && chip && !this.motion.matches) {
       this.selectionAnimations.push(
         chip.animate([{ scale: 0.9 }, { scale: 1.07 }, { scale: 1 }], {
           duration: 260,
@@ -416,7 +416,7 @@ export class Menu {
 
     const delta = direction === "left" ? -1 : 1;
 
-    if (focused instanceof HTMLButtonElement && focused.classList.contains("ba-btn")) {
+    if (focused instanceof HTMLButtonElement && focused.closest(".ba-actions")) {
       const actions = [...this.el.querySelectorAll<HTMLButtonElement>(".ba-actions .ba-btn")];
       const index = actions.indexOf(focused);
       actions[(index + delta + actions.length) % actions.length]?.focus();

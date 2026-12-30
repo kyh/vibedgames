@@ -13,6 +13,29 @@ import {
   processSheet,
   toPythonJson,
 } from "@repo/asset-tools";
+import type { RGB } from "@repo/asset-tools";
+
+const parsePatch = (board: string | undefined, frames: string | undefined) => {
+  if (board === undefined || frames === undefined) {
+    if (board !== frames) {
+      failUsage("--patch board.png and --patch-frames 4,6 go together");
+    }
+
+    return null;
+  }
+
+  if (!existsSync(board)) {
+    fail(`patch board not found: ${board}`);
+  }
+
+  const numbers = frames.split(",").map(Number);
+
+  if (!numbers.every((frame) => Number.isInteger(frame) && frame > 0)) {
+    fail(`--patch-frames takes frame numbers, comma-separated (got '${frames}')`);
+  }
+
+  return { board, frames: numbers };
+};
 
 export const run = (argv: readonly string[]) => {
   main(() => {
@@ -21,10 +44,14 @@ export const run = (argv: readonly string[]) => {
       values: [
         "action",
         "char-fill",
+        "character",
         "chroma",
         "cols",
         "frames",
+        "leg-color",
         "out-dir",
+        "patch",
+        "patch-frames",
         "rows",
         "snap-k-colors",
       ],
@@ -85,9 +112,24 @@ export const run = (argv: readonly string[]) => {
 
     const [chromaR, chromaG, chromaB] = parseColor(getString(args, "chroma") ?? "#00FF00");
 
+    const readLegColor = () => {
+      const color = getString(args, "leg-color");
+
+      if (color === undefined) {
+        return null;
+      }
+
+      const [r, g, b] = parseColor(color);
+
+      return [r, g, b] satisfies RGB;
+    };
+
     const result = processSheet({
       ...readOptions(),
+      character: getString(args, "character"),
       chroma: [chromaR, chromaG, chromaB],
+      legColor: readLegColor() ?? undefined,
+      patch: parsePatch(getString(args, "patch"), getString(args, "patch-frames")) ?? undefined,
       pixelSnap: !getFlag(args, "no-pixel-snap"),
       qc: !getFlag(args, "no-qc"),
       recover: getFlag(args, "recover"),
@@ -96,11 +138,12 @@ export const run = (argv: readonly string[]) => {
       },
     });
 
-    const { action, fps, frames, gif, qc, spritesheet } = result;
+    const { action, character, fps, frames, gif, qc, spritesheet } = result;
 
     if (getFlag(args, "json")) {
       const summary = {
         action,
+        character,
         fps,
         frames,
         gif,
@@ -122,6 +165,16 @@ export const run = (argv: readonly string[]) => {
       `  sheet: ${spritesheet}`,
       `  gif: ${gif}`,
     ];
+
+    if (character) {
+      const drawn = Math.round((character.drawnSize ?? 1) * 100);
+
+      const note = character.created
+        ? "created: later actions take its size and palette"
+        : `matched: this board drew the character at ${drawn}% of its size`;
+
+      lines.push(`  character: ${character.file} (${note})`);
+    }
 
     if (qc) {
       lines.push(`  qc: [${qc.verdict.toUpperCase()}]`);

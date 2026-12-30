@@ -1,8 +1,10 @@
 import json
+import math
 import os
 import sys
 
 import bpy
+import numpy as np
 from mathutils import Vector
 
 
@@ -175,3 +177,49 @@ def bake_input(materials, socket, run):
         for tree, glow, before, surface in undo:
             tree.nodes.remove(glow)
             tree.links.new(before, surface)
+
+
+def pixels(image):
+    w, h = image.size
+    out = np.empty(w * h * 4, np.float32)
+    image.pixels.foreach_get(out)
+    return out.reshape(h, w, 4)  # row 0 is the bottom
+
+
+def grab(owner, name, n, kind=np.float32):
+    out = np.empty(len(owner) * n, kind)
+    owner.foreach_get(name, out)
+    return out.reshape(-1, n)
+
+
+def slide(a, j, i):
+    return np.roll(a, (j, i), (0, 1))
+
+
+def cover(corners, shape):
+    """The pixels each triangle covers, in batches: triangle, row, column, share of each corner."""
+    h, w = shape
+    low = np.maximum(np.floor(corners.min(1)).astype(int), 0)
+    high = np.minimum(np.ceil(corners.max(1)).astype(int), (w - 1, h - 1))
+    a, b, c = corners[:, 0], corners[:, 1], corners[:, 2]
+    area = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
+    seen = (np.abs(area) > 1e-9) & (high >= low).all(1)
+    reach = np.where(seen, (high - low).max(1) + 1, 0)
+    size = 0
+    while size < reach.max(initial=0):
+        smaller, size = size, max(4, size * 2)
+        group = np.nonzero((reach > smaller) & (reach <= size))[0]
+        rows, cols = (grid.ravel() for grid in np.mgrid[:size, :size])
+        for t in np.array_split(group, max(1, math.ceil(len(group) * size * size / 4e6))):
+            xx, yy = low[t, :1] + cols, low[t, 1:] + rows
+            dx, dy = xx - c[t, :1], yy - c[t, 1:]
+            u = ((b[t, 1:] - c[t, 1:]) * dx + (c[t, :1] - b[t, :1]) * dy) / area[t, None]
+            v = ((c[t, 1:] - a[t, 1:]) * dx + (a[t, :1] - c[t, :1]) * dy) / area[t, None]
+            inside = (u > -0.02) & (v > -0.02) & (u + v < 1.02) & (xx < w) & (yy < h)
+            u, v = u[inside], v[inside]
+            share = np.stack([u, v, 1 - u - v], 1).astype(np.float32)
+            yield t[np.nonzero(inside)[0]], yy[inside], xx[inside], share
+
+
+def blend(values, triangle, share):
+    return np.einsum("nk,nkd->nd", share, values[triangle])

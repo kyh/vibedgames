@@ -1,6 +1,7 @@
 import { parseJson } from "@vibedgames/multiplayer";
 import { readPreference } from "./data/preferences.ts";
 import {
+  isEmbedded,
   isOfflineRequested,
   notifyGameStarted,
   probeWebGL,
@@ -208,6 +209,8 @@ const showFailure = (cause: unknown) => {
 };
 
 const main = async () => {
+  document.body.classList.toggle("embedded", isEmbedded());
+
   const webgl = probeWebGL();
 
   if (!webgl.ok) {
@@ -502,7 +505,12 @@ const main = async () => {
     const stage = new MenuStage(view.renderer, lib, (id) => menu?.setSelected(id));
 
     const onMove = (e: PointerEvent) => {
-      stage.onPointerMove(e.clientX, e.clientY);
+      const overHero = stage.onPointerMove(e.clientX, e.clientY);
+      canvas.style.cursor = overHero ? "pointer" : "";
+    };
+
+    const onPick = (e: MouseEvent) => {
+      stage.onClick(e.clientX, e.clientY);
     };
 
     const onResize = () => {
@@ -512,6 +520,8 @@ const main = async () => {
     const disposeLobby = () => {
       view.renderer.setAnimationLoop(null);
       canvas.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("click", onPick);
+      canvas.style.cursor = "";
       window.removeEventListener("resize", onResize);
       stage.dispose();
     };
@@ -545,6 +555,7 @@ const main = async () => {
     };
 
     canvas.addEventListener("pointermove", onMove);
+    canvas.addEventListener("click", onPick);
     window.addEventListener("resize", onResize);
 
     const warmArena = async () => {

@@ -66,13 +66,21 @@ export const SiteRail = ({ title, account, hidden = false }: SiteRailProps) => {
   const tabs = useSiteTabs();
   const pathname = usePathname();
   const activeIndex = tabs.findIndex((tab) => tab.to === pathname);
+  const chromeMotion = gameChromeMotion(hidden, { x: -24 });
 
+  // WARNING: animate these, never the header: its transform would re-anchor the fixed rail.
   return (
-    <motion.header {...gameChromeMotion(hidden, { x: -24 })} className="absolute top-0 left-0 z-20">
-      <p className="text-muted-foreground [view-transition-name:site-title] absolute left-rail top-0 hidden h-rail items-center text-sm whitespace-nowrap md:flex">
+    <header className="absolute top-0 left-0 z-20">
+      <motion.p
+        {...chromeMotion}
+        className="text-muted-foreground absolute left-rail top-0 hidden h-rail items-center text-sm whitespace-nowrap md:flex"
+      >
         <span className="px-4">{title}</span>
-      </p>
-      <div className="max-md:nav-surface md:w-rail [view-transition-name:site-rail] fixed inset-x-0 top-0 flex h-rail items-center px-2 md:inset-y-0 md:right-auto md:h-auto md:flex-col md:justify-between md:px-0 md:pt-2 md:pb-4">
+      </motion.p>
+      <motion.div
+        {...chromeMotion}
+        className="max-md:nav-surface md:w-rail fixed inset-x-0 top-0 flex h-rail items-center px-2 md:right-auto md:h-svh md:flex-col md:justify-between md:px-0 md:pt-2 md:pb-4"
+      >
         <Link
           to="/discover"
           aria-label="Vibedgames"
@@ -95,7 +103,7 @@ export const SiteRail = ({ title, account, hidden = false }: SiteRailProps) => {
         <div className="shrink-0">
           <AccountMenu account={account} />
         </div>
-      </div>
-    </motion.header>
+      </motion.div>
+    </header>
   );
 };

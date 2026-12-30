@@ -1,6 +1,6 @@
 ---
 name: game-playbook
-description: "Build a browser game end to end from a one-line idea, plus the craft checklist that separates a tech demo from something fun. Use when starting a game, or when a build runs but still feels like a demo."
+description: "Build a game end to end from a one-line idea, plus the craft checklist that separates a tech demo from something fun. Use when starting a game, or when a build runs but still feels like a demo."
 ---
 
 # Make a great game

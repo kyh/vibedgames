@@ -49,7 +49,7 @@ export const siteConfig = {
    * more than the tagline: JSON-LD, llms.txt, the SSR summary on `/`.
    */
   summary:
-    "Vibedgames is an agent-native platform for building, hosting and shipping browser games: a coding agent installs the vg CLI and the bundled game-studio skills, generates art and audio, adds real-time multiplayer, and deploys the game to its own {slug}.vibedgames.com subdomain.",
+    "Vibedgames helps AI agents build AAA-quality games: game-studio skills that teach a coding agent the craft, tools to make art, audio and 3D and to playtest the result, real-time multiplayer, and one-command deploys to a {slug}.vibedgames.com subdomain.",
   twitter: "@kaiyuhsu",
   url: "https://www.vibedgames.com",
 };

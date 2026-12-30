@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#06062e" />
+    <meta
+      name="description"
+      content="Boost, jump and powerslide to score in Turbo Tackle, a 3D arcade car soccer game. Take on the CPU or challenge a friend in local split-screen matches."
+    />
+    <title>Turbo Tackle · Arcade Car Soccer</title>
+    <link rel="icon" href="./bolt.svg" />
+    <link rel="preload" href="./turbo.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <main>
+      <div id="field" hidden>
+        <canvas id="world" aria-label="Turbo Tackle 3D car soccer arena"></canvas>
+        <canvas id="hud" aria-hidden="true"></canvas>
+      </div>
+      <div id="touch"></div>
+      <section id="home" aria-label="Main menu">
+        <picture>
+          <source media="(max-aspect-ratio: 1/1)" srcset="./kickoff-portrait.webp" />
+          <img id="art" alt="" src="./kickoff.webp" fetchpriority="high" />
+        </picture>
+        <h1><img src="./title.png" alt="Turbo Tackle" /></h1>
+        <div class="glints" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div id="modes">
+          <button class="primary" id="solo" type="button">
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M6 1h4v1h1v5h-1v1H6V7H5V2h1zM5 9h6v1h2v1h1v4H2v-4h1v-1h2z" />
+            </svg>
+            1 Player
+          </button>
+          <button id="duo" type="button">
+            <svg viewBox="0 0 23 16" aria-hidden="true">
+              <path
+                d="M5 1h4v1h1v5H9v1H5V7H4V2h1zM4 9h6v1h2v1h1v4H1v-4h1v-1h2zM15 2h3v1h1v4h-1v1h-3V7h-1V3h1zM13 9h6v1h2v1h1v4h-7v-5h-2z"
+              />
+            </svg>
+            2 Players
+          </button>
+          <button class="minor" id="help" type="button">
+            <svg viewBox="0 0 18 12" aria-hidden="true">
+              <path
+                fill-rule="evenodd"
+                d="M2 1h14v1h1v3h1v6h-4v-1h-1V9H5v1H4v1H0V5h1V2h1zM4 3v2H2v1h2v2h1V6h2V5H5V3zm7 3v2h2V6zm2-3v2h2V3z"
+              />
+            </svg>
+            Controls
+          </button>
+          <button
+            class="minor"
+            id="watch"
+            type="button"
+            aria-haspopup="dialog"
+            aria-controls="trailer"
+            title="Watch the 12-second gameplay trailer"
+          >
+            <svg viewBox="0 0 14 12" aria-hidden="true">
+              <path d="M2 0h2v1h2v1h2v1h2v1h2v1h2v2h-2v1h-2v1H8v1H6v1H4v1H2z" />
+            </svg>
+            Trailer
+          </button>
+        </div>
+      </section>
+      <dialog id="trailer" aria-label="Turbo Tackle gameplay trailer">
+        <video
+          aria-label="A 12-second preview of car soccer in Turbo Tackle, without sound"
+          controls
+          playsinline
+          muted
+          preload="none"
+        ></video>
+        <p role="alert" hidden>Trailer unavailable</p>
+        <button type="button" class="minor">
+          <svg viewBox="0 0 14 12" aria-hidden="true">
+            <path d="M5 0h2v2H5v2h9v4H5v2h2v2H5v-2H3V8H1V4h2V2h2z" />
+          </svg>
+          Back
+        </button>
+      </dialog>
+      <section id="overlay" hidden aria-label="Options">
+        <div class="card" id="level" hidden>
+          <h2>CPU level</h2>
+          <div class="row">
+            <button type="button" data-level="easy">Easy</button>
+            <button type="button" data-level="normal" class="primary">Normal</button>
+            <button type="button" data-level="hard">Hard</button>
+          </div>
+          <p class="tip">
+            Score in the <strong>red goal!</strong><br /><span class="keys-hint"
+              >W to drive. S to reverse.<br />A and D to steer.</span
+            ><span class="touch-hint">Push up to drive forward.<br />Steer left and right.</span>
+          </p>
+          <button type="button" class="minor back">Back</button>
+        </div>
+        <div class="card" id="guide" hidden>
+          <h2>Controls</h2>
+          <table>
+            <thead>
+              <tr>
+                <th></th>
+                <th>Drive</th>
+                <th>Boost</th>
+                <th>Jump</th>
+                <th>Slide</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th class="blue">P1</th>
+                <td>WASD</td>
+                <td>L Shift</td>
+                <td>Space</td>
+                <td>E</td>
+              </tr>
+              <tr>
+                <th class="red">P2</th>
+                <td>Arrows</td>
+                <td>R Shift</td>
+                <td>Enter</td>
+                <td>/</td>
+              </tr>
+              <tr>
+                <th>Pad</th>
+                <td>RT / LT</td>
+                <td>B</td>
+                <td>A</td>
+                <td>X</td>
+              </tr>
+              <tr>
+                <th>Touch</th>
+                <td>Drag</td>
+                <td>Boost</td>
+                <td>Jump</td>
+                <td>Hard turn</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="tip">
+            Steer with A / D or the stick.<br />Jump twice to dash. Boost to fly.<br /><span
+              class="keys-hint"
+              >Mouse left boosts, right jumps.</span
+            ><span class="touch-hint">Drag sideways to slide.</span>
+          </p>
+          <p>
+            <span class="keys-hint">Ball cam C / Y · Wide V / LB</span
+            ><span class="touch-hint">Tap the camera to cycle views.</span>
+          </p>
+          <button type="button" class="minor back">Back</button>
+        </div>
+        <div class="card" id="break" hidden>
+          <svg class="cup" viewBox="0 0 60 22" aria-hidden="true" shape-rendering="crispEdges">
+            <path fill="#107bf9" d="M0 6h17v3H3zM4 10h13v2H6zM8 13h11v2h-9z" />
+            <path fill="#69efff" d="M0 6h17v1H1zM4 10h13v1H5zM8 13h11v1H9z" />
+            <path fill="#fa4033" d="M60 6H43v3h14zM56 10H43v2h11zM52 13H41v2h9z" />
+            <path fill="#ffb650" d="M60 6H43v1h16zM56 10H43v1h12zM52 13H41v1h10z" />
+            <path
+              fill="#ffd629"
+              fill-rule="evenodd"
+              d="M22 1h16v2h4v6h-2v2h-5v2h-2v1h-1v3h2v1h2v3H24v-3h2v-1h2v-3h-1v-1h-2v-2h-5V9h-2V3h4zM20 5v3h2v1h1V5zM40 5h-3v4h1V8h2z"
+            />
+            <path fill="#ff8410" d="M33 4h4v5h-2v2h-2v2h-2v4h-2v-4h-2v-2h4V9h2zM24 19h12v2H24z" />
+            <path fill="#fffad1" d="M22 1h16v1H22zM25 4h2v4h-2zM27 8h2v2h-2zM26 17h6v1h-6z" />
+            <path
+              fill="#fff"
+              d="M14 0h1v2h2v1h-2v2h-1V3h-2V2h2zM42 13h1v2h2v1h-2v2h-1v-2h-2v-1h2z"
+            />
+          </svg>
+          <h2 id="headline">Paused</h2>
+          <p id="score"></p>
+          <button type="button" id="resume" class="primary">Resume</button>
+          <button type="button" id="rematch">Restart</button>
+          <button type="button" id="pause-help" class="minor">Controls</button>
+          <button type="button" id="quit" class="minor">Main menu</button>
+        </div>
+      </section>
+      <nav aria-label="Game settings">
+        <button id="pause" type="button" aria-label="Pause" title="Pause (Esc)" hidden>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h4v12H3zm6 0h4v12H9z" /></svg>
+        </button>
+        <button
+          id="camera"
+          type="button"
+          aria-label="Switch to chase camera"
+          title="Cycle views · C ball cam · V wide"
+          hidden
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              d="M1 4h3V2h7v2h4v10H1zM5 6h5v1h1v4h-1v1H5v-1H4V7h1zM6 7h3v1h1v2H9v1H6v-1H5V8h1z"
+            />
+          </svg>
+        </button>
+        <button id="sound" type="button" aria-label="Mute" title="Sound (M)">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M1 6h3V5h1V4h1V3h1V2h1v12H7v-1H6v-1H5v-1H4v-1H1z" />
+            <path
+              class="loud"
+              d="M10 5h1v1h1v4h-1v1h-1zM12 3h1v1h1v1h1v6h-1v1h-1v1h-1v-2h1V5h-1z"
+            />
+            <path
+              class="silent"
+              d="M10 6h1v1h1v1h1V7h1V6h1v2h-1v1h1v2h-1v-1h-1V9h-1v1h-1v1h-1V9h1V8h-1z"
+            />
+          </svg>
+        </button>
+        <button id="expand" type="button" aria-label="Fullscreen" title="Fullscreen (F)">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M1 1h5v2H3v3H1zm9 0h5v5h-2V3h-3zM1 10h2v3h3v2H1zm12 0h2v5h-5v-2h3z" />
+          </svg>
+        </button>
+      </nav>
+      <div id="status" role="status"></div>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,227 @@
+import math
+import os
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils.kdtree import KDTree
+
+from prelude import (
+    IN,
+    OUT,
+    SURFACE_MAPS,
+    P,
+    armatures,
+    bake_input,
+    blend,
+    bounds,
+    cover,
+    export_glb,
+    fail,
+    grab,
+    import_model,
+    meshes,
+    new_map,
+    pixels,
+    principled,
+    reset,
+    slide,
+    write_result,
+)
+
+
+def only(o):
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+
+
+def triangles(o):
+    o.data.calc_loop_triangles()
+    return len(o.data.loop_triangles)
+
+
+def input_varies(materials, socket):
+    """Whether a Principled input needs a map: it has a texture, or the materials disagree."""
+    inputs = [shader.inputs[socket] for shader in map(principled, materials) if shader]
+    values = {
+        tuple(i.default_value) if i.type == "RGBA" else round(i.default_value, 4) for i in inputs
+    }
+    return len(values) > 1 or any(i.is_linked for i in inputs)
+
+
+def bake(type_):
+    bpy.ops.object.bake(
+        type=type_,
+        use_selected_to_active=True,
+        cage_extrusion=0.015 * span,
+        max_ray_distance=0.04 * span,
+        margin=8,
+        normal_space="TANGENT",
+    )
+
+
+def patches(o, size, white):
+    """Pixels whose ray found no surface, and for each the nearest pixel on the model that did."""
+    mesh = o.data
+    mesh.calc_loop_triangles()
+    corners = grab(mesh.uv_layers.active.data, "uv", 2)[
+        grab(mesh.loop_triangles, "loops", 3, np.int32)
+    ]
+    places = grab(mesh.vertices, "co", 3)[grab(mesh.loop_triangles, "vertices", 3, np.int32)]
+    place = np.zeros((size, size, 3), np.float32)
+    used = np.zeros((size, size), bool)
+    for t, yy, xx, share in cover(corners * size - 0.5, (size, size)):
+        place[yy, xx] = blend(places, t, share)
+        used[yy, xx] = True
+    found = white[..., 0] > 0.99
+    found &= slide(found, 1, 0) & slide(found, -1, 0) & slide(found, 0, 1) & slide(found, 0, -1)
+    good, missed = np.argwhere(used & found), np.argwhere(~found)
+    missed = missed[used[tuple(missed.T)]]
+    good = good[:: max(1, len(good) // 60_000)]
+    if not len(good) or not len(missed):
+        return None
+    tree = KDTree(len(good))
+    for i, at in enumerate(place[tuple(good.T)]):
+        tree.insert(at, i)
+    tree.balance()
+    nearest = [tree.find(at)[1] for at in place[tuple(missed.T)]]
+    return tuple(missed.T), tuple(good[nearest].T)
+
+
+reset()
+objects, _ = import_model(IN["model_url"])
+drawn = [o for o in meshes(objects) if o.visible_get()]
+rigs = armatures(objects)
+if not drawn:
+    fail("the model has no mesh")
+for rig in rigs:
+    rig.data.pose_position = "REST"
+# The importer adds a sphere to draw bones with; it is no part of the model.
+shapes = {bone.custom_shape for rig in rigs for bone in rig.pose.bones if bone.custom_shape}
+drawn = [o for o in drawn if o not in shapes]
+only(drawn[0])
+for o in drawn:
+    o.select_set(True)
+if len(drawn) > 1:
+    bpy.ops.object.join()
+high = bpy.context.view_layer.objects.active
+if high.data.shape_keys:
+    fail("the model has morph targets, which a new mesh would lose; use asset optimize")
+before = triangles(high)
+if before <= P["triangles"]:
+    fail(f"the model already has {before} triangles")
+low_corner, high_corner = bounds([high])
+span = max(high_corner - low_corner)
+
+low = high.copy()
+low.data = high.data.copy()
+low.name = low.data.name = high.name + "_low"
+bpy.context.scene.collection.objects.link(low)
+low.data.materials.clear()
+while low.data.uv_layers:
+    low.data.uv_layers.remove(low.data.uv_layers[0])
+
+# Seams split a glTF mesh into loose pieces; joined up, it can lose triangles without tearing.
+mesh = bmesh.new()
+mesh.from_mesh(low.data)
+bmesh.ops.remove_doubles(mesh, verts=mesh.verts, dist=max(low.data.vertices[0].co.length, 1) * 1e-6)
+bmesh.ops.triangulate(mesh, faces=mesh.faces)
+mesh.to_mesh(low.data)
+mesh.free()
+if low.data.has_custom_normals:
+    only(low)
+    bpy.ops.mesh.customdata_custom_splitnormals_clear()
+
+only(low)
+for _ in range(3):  # a ratio is a request, not a promise
+    count = triangles(low)
+    if count <= P["triangles"]:
+        break
+    fewer = low.modifiers.new("fewer", "DECIMATE")
+    fewer.ratio = P["triangles"] / count
+    fewer.use_collapse_triangulate = True
+    bpy.ops.object.modifier_move_to_index(modifier=fewer.name, index=0)
+    bpy.ops.object.modifier_apply(modifier=fewer.name)
+
+for polygon in low.data.polygons:
+    polygon.use_smooth = True
+low.data.uv_layers.new(name="UVMap")
+bpy.ops.object.mode_set(mode="EDIT")
+bpy.ops.mesh.select_all(action="SELECT")
+bpy.ops.uv.smart_project(
+    angle_limit=math.radians(66), island_margin=4 / P["size"], margin_method="FRACTION"
+)
+bpy.ops.object.mode_set(mode="OBJECT")
+
+material = bpy.data.materials.new("low")
+material.use_nodes = True
+low.data.materials.append(material)
+nodes, links = material.node_tree.nodes, material.node_tree.links
+shader = principled(material)
+sources = [m for m in high.data.materials if m]
+kinds = [k for k, (socket, _) in SURFACE_MAPS.items() if input_varies(sources, socket)]
+for kind, (socket, _) in SURFACE_MAPS.items():
+    given = next((s for s in map(principled, sources) if s), None)
+    if kind not in kinds and given:
+        shader.inputs[socket].default_value = given.inputs[socket].default_value
+
+scene = bpy.context.scene
+scene.render.engine = "CYCLES"
+scene.cycles.device = "CPU"
+only(high)
+low.select_set(True)
+bpy.context.view_layer.objects.active = low
+scene.cycles.samples = 4
+
+# A bake in plain white is black wherever a later one will find nothing.
+probe = nodes.new("ShaderNodeTexImage")
+probe.image = new_map(low.name, "probe", P["size"])
+nodes.active = probe
+white = bpy.data.materials.new("white")
+white.use_nodes = True
+glow = white.node_tree.nodes.new("ShaderNodeEmission")
+glow.inputs["Color"].default_value = (1, 1, 1, 1)
+white.node_tree.links.new(
+    glow.outputs["Emission"], white.node_tree.get_output_node("CYCLES").inputs["Surface"]
+)
+painted = [slot.material for slot in high.material_slots]
+for slot in high.material_slots:
+    slot.material = white
+bake("EMIT")
+for slot, own in zip(high.material_slots, painted, strict=True):
+    slot.material = own
+holes = patches(low, P["size"], pixels(probe.image))
+nodes.remove(probe)
+
+for kind in ["normal", *kinds]:
+    node = nodes.new("ShaderNodeTexImage")
+    node.image = new_map(low.name, kind, P["size"])
+    nodes.active = node
+    if kind == "normal":
+        bake("NORMAL")
+        bump = nodes.new("ShaderNodeNormalMap")
+        links.new(node.outputs["Color"], bump.inputs["Color"])
+        links.new(bump.outputs["Normal"], shader.inputs["Normal"])
+    else:
+        bake_input(sources, SURFACE_MAPS[kind][0], lambda: bake("EMIT"))
+        links.new(node.outputs["Color"], shader.inputs[SURFACE_MAPS[kind][0]])
+    paint = pixels(node.image)
+    if kind == "normal":
+        # A ray that met a hidden layer records a normal pointing inwards, which shades black.
+        paint[paint[..., 2] < 0.65] = (0.5, 0.5, 1, 1)
+    if holes:
+        missed, nearest = holes
+        paint[missed] = (0.5, 0.5, 1, 1) if kind == "normal" else paint[nearest]
+    node.image.pixels.foreach_set(paint.ravel())
+    node.image.update()
+    node.image.pack()
+
+name = high.name
+after = triangles(low)
+bpy.data.objects.remove(high, do_unlink=True)
+low.name = name
+for rig in rigs:
+    rig.data.pose_position = "POSE"
+export_glb(os.path.join(OUT, "model.glb"))
+write_result({"triangles_before": before, "triangles": after, "maps": ["normal", *kinds]})

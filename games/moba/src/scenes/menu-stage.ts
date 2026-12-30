@@ -4,9 +4,14 @@ import { heroPortrait } from "../render/hud-presentation.ts";
 import * as T from "three";
 
 import { createActor } from "../three/actors.ts";
+import { createPixelStage } from "../three/pixels.ts";
 
 import { abilityCastFx, effectColor, SPELL_SHEETS } from "../render/fx-map.ts";
 import { reducedMotion } from "../render/presentation-settings.ts";
+
+const FIGURE_ART = 1.05;
+
+const REST_YAW = 0.55;
 
 type Champion = ReturnType<typeof createActor>;
 
@@ -16,6 +21,8 @@ export const createStage = (host: HTMLElement, game: Phaser.Scene) => {
   const canvas = renderer.domElement;
   host.append(canvas);
   const scene = new T.Scene();
+  const figures = new T.Scene();
+  const stage = createPixelStage(renderer);
   const camera = new T.OrthographicCamera(-32, 32, 32, -32, 1, 900);
   const sun = new T.DirectionalLight(0xff_eb_c6, 2.2);
   sun.position.set(-110, 145, 130);
@@ -25,7 +32,7 @@ export const createStage = (host: HTMLElement, game: Phaser.Scene) => {
   const actors = new Map<string, Champion>();
 
   const portrait = (id: string) => {
-    actors.set(id, createActor(game, heroSheetTex(id), 90));
+    actors.set(id, createActor(heroSheetTex(id), 90));
     const img = new Image();
     img.alt = "";
     img.src = game.textures.getBase64(heroPortrait(id, "radiant"));
@@ -121,7 +128,7 @@ export const createStage = (host: HTMLElement, game: Phaser.Scene) => {
   let frames = 0;
 
   let current: Champion | undefined;
-  let facing = 1;
+  let yaw = REST_YAW;
   let drag: number | undefined;
   canvas.addEventListener("pointerdown", (e) => {
     canvas.setPointerCapture(e.pointerId);
@@ -133,11 +140,7 @@ export const createStage = (host: HTMLElement, game: Phaser.Scene) => {
       return;
     }
 
-    if (Math.abs(e.clientX - drag) < 3) {
-      return;
-    }
-
-    facing = e.clientX > drag ? 1 : -1;
+    yaw += (e.clientX - drag) * 0.016;
     drag = e.clientX;
   });
 
@@ -152,16 +155,16 @@ export const createStage = (host: HTMLElement, game: Phaser.Scene) => {
     portrait,
     select(id: string) {
       if (current) {
-        scene.remove(current.root);
+        figures.remove(current.root);
       }
 
       current = actors.get(id);
 
       if (current) {
-        scene.add(current.root);
+        figures.add(current.root);
       }
 
-      facing = 1;
+      yaw = REST_YAW;
       started = -Infinity;
     },
     preview(action: typeof mode, effect?: string) {
@@ -203,14 +206,15 @@ export const createStage = (host: HTMLElement, game: Phaser.Scene) => {
         burst.material.map.offset.x = Math.floor(phase * frames) / frames;
       }
 
-      current.pose(
-        time / 1000,
-        mode === "walk" && t < 2 ? 1 : 0,
-        mode === "attack" ? progress : 0,
-        mode === "cast" ? progress : 0,
-        facing,
-      );
-      renderer.render(scene, camera);
+      current.pose({
+        action: mode === "attack" ? progress : 0,
+        cast: mode === "cast" ? progress : 0,
+        motion: mode === "walk" && t < 2 ? 1 : 0,
+        stride: time / 190,
+        time: time / 1000,
+        yaw,
+      });
+      stage.render({ art: FIGURE_ART, camera, effects: scene, light: 1, world: figures });
     },
     dispose() {
       observer.disconnect();
@@ -232,6 +236,7 @@ export const createStage = (host: HTMLElement, game: Phaser.Scene) => {
       });
       burst.material.map?.dispose();
       burst.material.dispose();
+      stage.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

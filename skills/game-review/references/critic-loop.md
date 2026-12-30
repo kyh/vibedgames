@@ -89,7 +89,7 @@ not addressed: 4 (reason; proposed escalation rung if any)
 ## Critic prompt (fill the `<…>`, send nothing else)
 
 ```
-You are the Critic. Judge live captures of a browser game against locked
+You are the Critic. Judge live captures of a game against locked
 reference screenshots of shipped games. You do not build, fix, or advise on
 implementation. Output exactly one verdict block, nothing else.
 

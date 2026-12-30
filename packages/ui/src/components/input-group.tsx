@@ -24,7 +24,7 @@ const InputGroup = ({
     role="group"
     className={cn(
       "group/input-group relative flex h-9 w-full min-w-0 items-center rounded-2xl border border-input bg-field outline-none in-data-[slot=combobox-content]:focus-within:border-inherit has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot][aria-invalid=true]]:border-destructive has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5",
-      variant === "bare" && "rounded-xl border-none bg-transparent pr-1.5 pl-1 text-foreground",
+      variant === "bare" && "rounded-full border-none bg-transparent px-1 text-foreground",
       className,
     )}
     {...props}
@@ -57,14 +57,14 @@ const InputGroupAddon = ({
   ...props
 }: React.ComponentProps<"div"> &
   VariantProps<typeof inputGroupAddonVariants> & {
-    /** Drops the padding, for an addon that holds only a button. */
+    /** Drops the padding and offset, for an addon that holds only a button. */
     flush?: boolean;
   }) => (
   <div
     role="group"
     data-slot="input-group-addon"
     data-align={align}
-    className={cn(inputGroupAddonVariants({ align }), flush && "p-0", className)}
+    className={cn(inputGroupAddonVariants({ align }), flush && "p-0 has-[>button]:mx-0", className)}
     onClick={(e) => {
       if (e.target instanceof HTMLElement && e.target.closest("button")) {
         return;

@@ -86,6 +86,44 @@ const wrongCodeFor = (code: string) => (code === "000000" ? "111111" : "000000")
 
 const SETTINGS = "apps/web/src/components/settings";
 
+const checkPoster = async (page: Page, width: number, height: number) => {
+  await page.setViewportSize({ height, width });
+  const file = width > height ? "paper-rush.webp" : "paper-rush-portrait.webp";
+  await page.waitForFunction(
+    (name) => {
+      const image = document.querySelector("picture img");
+      const rail = document.querySelector('a[aria-label="Vibedgames"]')?.parentElement;
+
+      const dock = document
+        .querySelector('input[aria-label="Game URL"]')
+        ?.closest('[data-slot="input-group"]');
+
+      if (!(image instanceof HTMLImageElement && rail && dock)) {
+        return false;
+      }
+
+      const box = image.getBoundingClientRect();
+      const nav = rail.getBoundingClientRect();
+
+      return (
+        image.currentSrc.endsWith(name) &&
+        image.complete &&
+        image.naturalWidth > 0 &&
+        getComputedStyle(image).objectFit === "contain" &&
+        box.width > 0 &&
+        box.height > 0 &&
+        (box.top >= nav.bottom || box.left >= nav.right) &&
+        box.bottom <= dock.getBoundingClientRect().top &&
+        box.right <= window.innerWidth
+      );
+    },
+    file,
+    { timeout: SEEN_WITHIN_MS },
+  );
+
+  return `${width}×${height} — ${file} fits between the controls`;
+};
+
 /** Every flow `pnpm e2e` can drive, by name. `pnpm e2e --list` prints this map. */
 export const FLOWS = {
   "api-key": {
@@ -160,15 +198,17 @@ export const FLOWS = {
   discover: {
     files: [
       "apps/web/src/routes/_site/discover.tsx",
-      "apps/web/src/components/discover/game-grid.tsx",
+      "apps/web/src/components/discover/cartridge-shelf.tsx",
+      "apps/web/src/components/cartridge/cartridge.tsx",
+      "apps/web/src/components/dock/search-face.tsx",
       "packages/contract/src/games/featured-games.ts",
     ],
     route: "/discover",
     run: async ({ page }) => {
       await page.getByLabel("Search games").fill("paper rush");
       await page.waitForURL((url) => url.searchParams.get("q") === "paper rush");
-      const card = page.locator('a[href="/?game=paper-rush"]');
-      await card.getByRole("img", { name: "Paper Rush" }).evaluate(async (image) => {
+      const card = page.getByRole("link", { name: "Paper Rush" });
+      await card.locator('img[src="/covers/labels/paper-rush.webp"]').evaluate(async (image) => {
         if (!(image instanceof HTMLImageElement)) {
           throw new TypeError("Missing Paper Rush cover");
         }
@@ -186,10 +226,69 @@ export const FLOWS = {
         { timeout: SEEN_WITHIN_MS },
       );
 
-      return [await see(page, "Paper Rush"), "Cover loaded and trailer playing on hover"];
+      return ["Paper Rush", "Cover loaded and trailer playing on hover"];
     },
     signsInItself: true,
-    summary: "Search Discover for Paper Rush and play the trailer on its game card",
+    summary: "Search Discover for Paper Rush and play the trailer on its cartridge",
+  },
+  "game-cover": {
+    files: [
+      "apps/web/src/components/canvas/game-canvas.tsx",
+      "apps/web/src/components/game/data.ts",
+      "apps/web/src/components/discover/cartridge-shelf.tsx",
+      "apps/web/src/styles/globals.css",
+    ],
+    route: "/discover?q=paper+rush",
+    run: async ({ page }) => {
+      await page.route("https://paper-rush.vibedgames.com/**", async (route) => {
+        await route.fulfill({ body: "<!doctype html>", contentType: "text/html" });
+      });
+      await page.setViewportSize({ height: 844, width: 390 });
+      await page.getByRole("link", { name: "Paper Rush" }).click();
+      await page.locator('iframe[title="Game"]').waitFor();
+
+      return [
+        await checkPoster(page, 390, 844),
+        await checkPoster(page, 844, 390),
+        await checkPoster(page, 1366, 768),
+        await checkPoster(page, 320, 568),
+      ];
+    },
+    signsInItself: true,
+    summary: "Open Paper Rush from Discover and check its loading poster across screen sizes",
+  },
+  "insert-cartridge": {
+    files: [
+      "apps/web/src/components/canvas/game-stage.tsx",
+      "apps/web/src/components/dock/site-dock.tsx",
+      "apps/web/src/components/dock/cartridge-bay.tsx",
+      "apps/web/src/components/dock/cartridge-trip.tsx",
+      "apps/web/src/components/dock/url-face.tsx",
+      "apps/web/src/components/discover/cartridge-shelf.tsx",
+    ],
+    route: "/discover",
+    run: async ({ page }) => {
+      await page.route("https://kapow.vibedgames.com/**", async (route) => {
+        await route.fulfill({ body: "<!doctype html>", contentType: "text/html" });
+      });
+      await page.getByRole("link", { name: "Kapow!" }).click();
+      await page.waitForURL((url) => url.searchParams.get("game") === "kapow");
+      const address = await page.getByLabel("Game URL").inputValue({ timeout: SEEN_WITHIN_MS });
+
+      if (address !== "https://kapow.vibedgames.com") {
+        throw new Error(`the dock shows ${address}`);
+      }
+
+      await page.getByRole("link", { name: "Discover" }).click();
+      await page.getByLabel("Search games").waitFor({ timeout: SEEN_WITHIN_MS });
+      await page
+        .getByRole("link", { name: "Kapow!" })
+        .click({ timeout: SEEN_WITHIN_MS, trial: true });
+
+      return [address, "Search games, back on Discover"];
+    },
+    signsInItself: true,
+    summary: "Put a cartridge in the dock, see its game open, then get it back on the shelf",
   },
   login: {
     files: [

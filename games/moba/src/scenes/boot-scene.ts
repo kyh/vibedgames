@@ -1,3 +1,4 @@
+import { LAND_ART } from "../three/landscape.ts";
 import { registerAnims } from "../render/anims.ts";
 import { Scene } from "phaser";
 
@@ -142,6 +143,11 @@ export class BootScene extends Scene {
   }
   preload() {
     this.unitAssets();
+
+    for (const file of LAND_ART) {
+      this.load.image(`land:${file}`, `assets/${file}.webp`);
+    }
+
     this.load.spritesheet("fx-splash", "assets/fx/splash.webp", {
       frameHeight: UNIT,
       frameWidth: UNIT,
@@ -340,6 +346,19 @@ export class BootScene extends Scene {
 
     g.generateTexture("fx-scorch", 96, 64);
     g.destroy();
+
+    const edge = this.textures.createCanvas("hurt-edge", 256, 256);
+
+    if (edge) {
+      const ctx = edge.getContext();
+      const glow = ctx.createRadialGradient(128, 128, 84, 128, 128, 182);
+      glow.addColorStop(0, "rgba(226,38,38,0)");
+      glow.addColorStop(0.55, "rgba(226,38,38,0.34)");
+      glow.addColorStop(1, "rgba(196,20,30,0.95)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 256, 256);
+      edge.refresh();
+    }
 
     const vig = this.textures.createCanvas("vignette", 256, 256);
     const vctx = vig?.getContext();

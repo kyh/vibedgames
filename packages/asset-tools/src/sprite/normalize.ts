@@ -33,6 +33,8 @@ export const normalizeCanvas = (
     targetHeight?: number | null;
     charFill?: number;
     pixelArt?: boolean;
+    /** Use this scale instead of aiming the character at `charFill`; it still shrinks to fit. */
+    scale?: number | null;
   } = {},
 ) => {
   const {
@@ -43,6 +45,7 @@ export const normalizeCanvas = (
     targetHeight = null,
     charFill = 0.5,
     pixelArt = false,
+    scale: fixedScale = null,
   } = options;
 
   const frames = loadFrames(inputDir, glob);
@@ -66,13 +69,13 @@ export const normalizeCanvas = (
   const charTarget = targetHeight ?? canvas.height * charFill;
   const scaleChar = charTarget / charHeight;
   const scaleFit = Math.min(availableWidth / unionWidth, availableHeight / unionHeight);
-  let scale = Math.min(scaleChar, scaleFit);
+  let scale = Math.min(fixedScale ?? scaleChar, scaleFit);
 
   if (!allowUpscale) {
     scale = Math.min(scale, 1);
   }
 
-  if (pixelArt) {
+  if (pixelArt && scale !== fixedScale) {
     scale = scale >= 1 ? Math.floor(scale) : 1 / Math.ceil(1 / scale);
   }
 
@@ -95,5 +98,5 @@ export const normalizeCanvas = (
     written.push(dst);
   }
 
-  return written;
+  return { scale, written };
 };

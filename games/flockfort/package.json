@@ -1,0 +1,30 @@
+{
+  "name": "@repo/flockfort",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "clean": "rm -rf .turbo dist node_modules",
+    "dev": "vite",
+    "preview": "vite preview",
+    "test": "node --test \"tools/*.test.mts\"",
+    "typecheck": "tsrs --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/baloo-2": "^6.0.0",
+    "@repo/embed": "workspace:*",
+    "@vibedgames/gamepad": "workspace:^",
+    "@vibedgames/multiplayer": "workspace:^",
+    "@vibedgames/playtest": "workspace:^",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@kyh/tsconfig": "catalog:",
+    "@types/node": "catalog:",
+    "@types/three": "^0.187.0",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}

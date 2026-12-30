@@ -54,14 +54,14 @@ export const generateContract = {
 
   image: asset(
     "Generate an image",
-    `Generates images from a prompt, or edits and combines reference images when \`image_urls\` is given (GPT Image 2.5: \`${MEDIA_MODELS.image.join("`, `")}\`). \`background: transparent\` makes sprites and props with no background to remove. ${billed} Backs \`vg generate image\`.`,
+    `Generates images from a prompt, or edits and combines reference images when \`image_urls\` is given (GPT Image 2.6: \`${MEDIA_MODELS.image.join("`, `")}\`). \`background: transparent\` makes sprites and props with no background to remove. ${billed} Backs \`vg generate image\`.`,
   )
     .input(imageInput)
     .output(runOutput),
 
   model3d: asset(
     "Generate a 3D model",
-    `Generates a textured 3D model (GLB) from a prompt, or from an image when \`image_url\` is given (Meshy 7.1: \`${MEDIA_MODELS.model3d.join("`, `")}\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its \`model_glb\` to animate-3d. ${billed} Backs \`vg generate 3d\`.`,
+    `Generates a textured 3D model (GLB) from a prompt, from an image in \`image_url\`, or from up to four views of one subject when \`back_url\`, \`left_url\` or \`right_url\` join it, so the sides you can't see in one picture aren't guessed (Meshy 7.1: \`${MEDIA_MODELS.model3d.join("`, `")}\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its \`model_glb\` to animate-3d. ${billed} Backs \`vg generate 3d\`.`,
   )
     .input(model3dInput)
     .output(runOutput),

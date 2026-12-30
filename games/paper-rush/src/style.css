@@ -793,6 +793,13 @@ input {
   max-height: calc(100dvh - 130px);
 }
 @media (min-width: 768px) {
+  .embedded:not(.vg-started) #lobby:before {
+    inset: auto 0 0;
+    margin: auto;
+    height: 92px;
+    width: 560px;
+    clip-path: polygon(7% 12%, 46% 5%, 41% 11%, 95% 0, 91% 48%, 100% 100%, 0 100%, 5% 52%);
+  }
   .embedded:not(.vg-started) .brand {
     visibility: hidden;
   }

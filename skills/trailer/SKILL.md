@@ -26,7 +26,7 @@ Infer everything you can from the repo first (name, genre, engine, palette,
 existing music, logo). Then ask **once**, at most four questions, each with a
 default so silence means go:
 
-- **Archetype and length.** Default for a browser game: a 45–75 s launch
+- **Archetype and length.** Default: a 45–75 s launch
   trailer, plus 15 s and 30 s vertical cuts.
 - **Format.** Default 1920×1080, 60 fps, 16:9; vertical 1080×1920 for
   shorts. 30 fps for App Store previews.

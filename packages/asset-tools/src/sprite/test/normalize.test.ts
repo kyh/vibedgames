@@ -47,7 +47,10 @@ test("pixelArt scales by a whole multiple with nearest sampling", () => {
   mkdirSync(outDir, { recursive: true });
   writeCheckerFrame(inputDir);
 
-  const [written] = normalizeCanvas(inputDir, outDir, { pixelArt: true });
+  const {
+    written: [written],
+  } = normalizeCanvas(inputDir, outDir, { pixelArt: true });
+
   assert.ok(written !== undefined);
 
   const out = Bitmap.fromFile(written);

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { GameCategory } from "@repo/contract/games/featured-games";
+import type { FeaturedGame, GameCategory } from "@repo/contract/games/featured-games";
 import { GAME_CATEGORIES } from "@repo/contract/games/featured-games";
 
 export {
@@ -15,6 +15,12 @@ export {
 } from "@repo/contract/games/featured-games";
 
 export const DEFAULT_GAME = "starfall";
+
+/** Posters whose artwork runs to its edges, shown whole between the controls instead of cropped. */
+export const FRAMED_POSTERS = new Set(["paper-rush"]);
+
+/** The cover cut down to the size of a cartridge's label; `test/og-media.test.ts` says how to make one. */
+export const labelImage = ({ slug }: FeaturedGame) => `/covers/labels/${slug}.webp`;
 
 export const CATEGORY_LABELS: Record<GameCategory, string> = {
   action: "Action",

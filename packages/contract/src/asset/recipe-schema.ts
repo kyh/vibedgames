@@ -339,6 +339,42 @@ export const bakeInput = z.object({
   wait_seconds: waitSeconds,
 });
 
+export const lowPolyInput = z.object({
+  model_url: mediaUrl("The detailed GLB, rigged or not"),
+  size: z
+    .number()
+    .int()
+    .min(128)
+    .max(4096)
+    .default(1024)
+    .describe("Size of the new textures in px; 1024 by default"),
+  triangles: z.number().int().min(50).max(200_000).describe("Triangles to keep, at most"),
+  wait_seconds: waitSeconds,
+});
+
+export const repaintInput = z.object({
+  back_url: mediaUrl("The same subject seen straight from behind").optional(),
+  front_url: mediaUrl(
+    "The whole subject seen straight on, in the model's pose, on a plain or transparent background",
+  ),
+  left_url: mediaUrl(
+    "The subject's own left side, used only where front and back leave gaps",
+  ).optional(),
+  min_overlap: z
+    .number()
+    .min(0)
+    .max(1)
+    .default(0.7)
+    .describe(
+      "Refuse the front picture when its outline shares less than this with the model's; 0.7 by default",
+    ),
+  model_url: mediaUrl("The GLB to repaint; it needs UVs and a base colour texture"),
+  right_url: mediaUrl(
+    "The subject's own right side, used only where front and back leave gaps",
+  ).optional(),
+  wait_seconds: waitSeconds,
+});
+
 export const renderInput = z.object({
   engine: z
     .enum(["cycles", "workbench"])
@@ -516,7 +552,7 @@ export const HOSTED_ASSET_TOOLS = {
   },
   "process-sheet": {
     description:
-      "Turns a generated pose board (generate_image with a sprite-prompt pose-board prompt) into clean, aligned, keyed animation frames, pixel-snapped and quality-checked. `board.png --action walk --rows 2 --cols 4 --out-dir frames [--frames 8] [--chroma '#00FF00'] [--no-pixel-snap] [--recover] [--json]`. Then pack-spritesheet.",
+      "Turns a generated pose board (generate_image with a sprite-prompt pose-board prompt) into clean, aligned, keyed animation frames, pixel-snapped and quality-checked. `board.png --action walk --rows 2 --cols 4 --out-dir frames [--frames 8] [--character hero.json] [--leg-color '#5D1B3E'] [--patch repaired.png --patch-frames 4,6] [--chroma '#00FF00'] [--no-pixel-snap] [--recover] [--json]`. Give every action of a character the same `--character` file: the first action writes it, later ones take its size and palette. `--leg-color` gives legs painted by sprite-prompt `--paint-legs` their own color, and warns when they don't swap. `--patch-frames` takes those frames from a repaired copy of the board. Then pack-spritesheet.",
     title: "Cut a pose board into frames",
   },
   "rebuild-object": {
@@ -562,7 +598,7 @@ export const HOSTED_ASSET_TOOLS = {
   },
   "sprite-prompt": {
     description:
-      "Writes the image-generation prompt for a sprite: `anchor --role hero --style '…' --direction s` for the reference sprite, `pose-board --action walk --direction s [--frames 8] [--chroma '#00FF00']` for a pose board that process-sheet cuts. Pass the prompt to generate_image.",
+      "Writes the image-generation prompt for a sprite: `anchor --role character --direction e [--style high-fidelity-v1]` for the reference sprite; `pose-board --action walk --direction e --frames 8 [--pose-board six|eight|standard|hires] [--paint-legs] [--chroma '#00FF00']` for a pose board that process-sheet cuts. `--paint-legs` asks for one red and one blue leg in a side-on walk or run, so they take turns; process-sheet `--leg-color` takes the paint off. `repair --frame 4 --wrong 'the legs are swapped'` with the same arguments writes the edit that redraws one bad frame. Pass the prompt to generate_image with `background: opaque`.",
     title: "Write a sprite generation prompt",
   },
 } as const satisfies Record<string, HostedAssetTool>;
@@ -892,6 +928,24 @@ export const RECIPES = {
     capSeconds: 300,
     image: "blender",
     input: bakeInput,
+    tools: ["blender"],
+  },
+  "low-poly": {
+    description:
+      "Makes a light copy of a detailed model in Blender in one step: fewer triangles, new UVs, and the original's colour and surface detail baked into one set of textures. Keeps the rig and clips. `asset optimize --target_triangles` is free and enough down to about a fifth of the triangles; use this below that, where it tears.",
+    title: "Make a low-poly copy that keeps the look",
+    capSeconds: 300,
+    image: "blender",
+    input: lowPolyInput,
+    tools: ["blender"],
+  },
+  repaint: {
+    description:
+      "Paints straight-on pictures of a subject back onto its model in Blender, and returns the GLB with the same mesh, UVs, rig and clips. Sharpens the face and details `generate 3d` blurs: give it the pictures the model was made from. For another outfit or colour scheme, edit those pictures without moving the outline, then repaint. The front and back pictures do most of the work. Returns how well each outline matched and the share painted; look at the result before using it.",
+    title: "Paint pictures back onto a model",
+    capSeconds: 300,
+    image: "blender",
+    input: repaintInput,
     tools: ["blender"],
   },
   "fbx-to-glb": {

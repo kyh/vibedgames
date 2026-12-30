@@ -319,8 +319,8 @@ describe("mcp tasks", () => {
       z.object({ result: z.looseObject({}) }).parse(body).result.resultType,
       "complete",
     );
-    assert.ok(seen.includes("PUT /queue/openai/gpt-image-2.5/requests/request-1/cancel"));
-    assert.ok(seen.includes("GET /queue/openai/gpt-image-2.5/requests/request-1/status"));
+    assert.ok(seen.includes("PUT /queue/openai/gpt-image-2.6/requests/request-1/cancel"));
+    assert.ok(seen.includes("GET /queue/openai/gpt-image-2.6/requests/request-1/status"));
   });
 
   test("refuses another account's task, and a forged one", async () => {
