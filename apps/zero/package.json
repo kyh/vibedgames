@@ -1,0 +1,31 @@
+{
+  "name": "@vibedgames/zero",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/index.ts src/launcher.ts --bundle --format=esm --packages=external --platform=node --target=node20 --outdir=dist --log-level=warning",
+    "build:native": "node scripts/build-native.ts",
+    "start": "node src/index.ts start",
+    "stop": "node src/index.ts stop",
+    "status": "node src/index.ts status",
+    "approve-game": "node src/index.ts approve",
+    "clean": "rm -rf .turbo .cache node_modules .workspaces dist",
+    "typecheck": "tsrs --noEmit",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "build:npm": "pnpm build && node scripts/build.ts"
+  },
+  "dependencies": {
+    "tui": "^0.5.3",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@kyh/tsconfig": "catalog:",
+    "@types/node": "catalog:",
+    "esbuild": "^0.28.2",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

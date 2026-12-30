@@ -17,7 +17,7 @@ What the game is lives in `design/GDD.md` (`write-design-doc`): its milestones a
 the plan and its tables are what streams divide up. How good it has to be lives here.
 
 Write the criteria in the project brief (`art/BAR.md` by default).
-In factory runs use the existing `.vgfactory/spec.md` and visual guide.
+In Zero runs use the existing `.vgzero/spec.md` and visual guide.
 Use the same criteria in `review-game`.
 
 - The reference frames per screen (named shipped games or the person's
@@ -55,7 +55,7 @@ Every quality number lives in that file and nowhere else.
   capture the result before reporting.
 - **Review with evidence.** Run `review-game` on that build and report
   findings. Keep publishing separate. A review slug is public and requires
-  authorization. In factory runs only the assigned shipper may deploy.
+  authorization. In Zero runs only the assigned shipper may deploy.
 
 - **Each round fixes the highest-impact open gap game-wide**, re-judged from
   fresh captures. A fault that comes back twice gets a found cause before a

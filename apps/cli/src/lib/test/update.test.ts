@@ -10,7 +10,7 @@ const { cleanups, drain } = makeCleanups();
 afterEach(drain);
 
 const LATEST = new Map([
-  ["/@vibedgames/factory/latest", "0.1.1"],
+  ["/@vibedgames/zero/latest", "0.1.1"],
   ["/vibedgames/latest", "0.8.0"],
 ]);
 
@@ -29,7 +29,7 @@ const useRegistry = async () => {
 test("fetchLatestVersion asks the registry for the named package, scoped or not", async () => {
   await useRegistry();
   assert.equal(await fetchLatestVersion("vibedgames"), "0.8.0");
-  assert.equal(await fetchLatestVersion("@vibedgames/factory"), "0.1.1");
+  assert.equal(await fetchLatestVersion("@vibedgames/zero"), "0.1.1");
 });
 
 test("fetchLatestVersion is null for a package the registry doesn't have", async () => {

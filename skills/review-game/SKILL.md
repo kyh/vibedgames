@@ -29,9 +29,9 @@ the critic live here:
   stranger sees first, blunt PASS/FAIL judging, observed versus assumed.
 
 Use existing project documents for the criteria and look. The paths
-`art/BAR.md` and `art/LOOK.md` below are defaults. In a factory run use
-`.vgfactory/spec.md` and `.vgfactory/visual.md` and record QA in
-`.vgfactory/playtest.md`. Follow your assigned role and hand off open checks.
+`art/BAR.md` and `art/LOOK.md` below are defaults. In a Zero run use
+`.vgzero/spec.md` and `.vgzero/visual.md` and record QA in
+`.vgzero/playtest.md`. Follow your assigned role and hand off open checks.
 
 ## Rules for every reviewer
 

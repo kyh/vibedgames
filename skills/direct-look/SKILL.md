@@ -43,7 +43,7 @@ on one small test scene against the references before building content.
   them with the person first: "too realistic", "too simple" costs one
   image here and a rebuild later. Include a frame in motion (speed lines,
   dust, blur), since a still-only target never covers how speed looks.
-- **One look page per game, `.vgfactory/visual.md` in factory runs or `art/LOOK.md` by default, with one table of values per
+- **One look page per game, `.vgzero/visual.md` in Zero runs or `art/LOOK.md` by default, with one table of values per
   level** (exposure, fog colour and density, grade, key light). The bar that
   judges it lives in the brief or `art/BAR.md` (`review-game` → `references/visual-bar.md`).
   Every later change edits the look page, not a scattered constant.
