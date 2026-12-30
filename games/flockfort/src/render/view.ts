@@ -1128,6 +1128,36 @@ export class View {
     }
   }
 
+  private aimOf(world: World, cue: Cue) {
+    const unit = world.units.get(cue.id);
+    const from = this.actors.get(cue.id)?.root.position;
+
+    if (!unit || !from) {
+      return cue.n;
+    }
+
+    const { piece, sheep, tree } = world.biteTarget(unit, cue.n);
+    const prey = sheep ? this.actors.get(sheep.id)?.root : null;
+
+    if (prey?.visible === true) {
+      return Math.atan2(prey.position.z - from.z, prey.position.x - from.x);
+    }
+
+    if (!piece && tree < 0) {
+      return cue.n;
+    }
+
+    const size = piece ? PIECES[piece.kind].size : 1;
+    const half = Math.max(0.2, size / 2 - 0.35);
+    const x = (piece?.x ?? tree % GRID) + size / 2;
+    const y = (piece?.y ?? Math.floor(tree / GRID)) + size / 2;
+
+    return Math.atan2(
+      Math.min(y + half, Math.max(y - half, from.z)) - from.z,
+      Math.min(x + half, Math.max(x - half, from.x)) - from.x,
+    );
+  }
+
   private snapAt(cue: Cue, size: number, now: number) {
     const from = this.last.get(cue.by);
 
@@ -1141,9 +1171,16 @@ export class View {
       return null;
     }
 
-    const a = Math.atan2(from.y - cue.y, from.x - cue.x);
-    const off = size * 0.34;
-    const to = new THREE.Vector3(cue.x + Math.cos(a) * off, 0.95, cue.y + Math.sin(a) * off);
+    const { x: ax, z: az } = actor.root.position;
+    const half = Math.max(0.2, size / 2 - 0.35);
+
+    const to = new THREE.Vector3(
+      Math.min(cue.x + half, Math.max(cue.x - half, ax)),
+      0.95,
+      Math.min(cue.y + half, Math.max(cue.y - half, az)),
+    );
+
+    actor.steer(Math.atan2(to.z - az, to.x - ax));
     this.fx.chomp(() => to, now);
 
     return to;
@@ -1215,7 +1252,7 @@ export class View {
       }
 
       case "swing": {
-        this.lunges.set(cue.id, cue.n);
+        this.lunges.set(cue.id, this.aimOf(world, cue));
         break;
       }
 

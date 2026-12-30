@@ -458,6 +458,10 @@ export class Actor {
   }
 
   /** Bite toward a heading, which the body keeps until the bite is over, `by` as far as it can. */
+  steer(to: number) {
+    this.lungeTo = to;
+  }
+
   lunge(now: number, to: number | null = null, by = 1) {
     this.lungeAt = now;
     this.lungeBy = by;
