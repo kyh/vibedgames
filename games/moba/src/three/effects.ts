@@ -12,6 +12,7 @@ import {
 import type { Scene } from "three";
 
 import type { Team } from "../data/config.ts";
+import { BASES } from "../data/map.ts";
 import { SWING_HALF_ARC } from "../data/siege.ts";
 import {
   abilityCastFx,
@@ -56,6 +57,20 @@ const shotRadius = { fireball: 44, arrow: 16, dynamite: 27, bolt: 27, tower: 27 
 const shotColor = { fireball: 0xff_73_20, bolt: 0xd0_89_ff, dynamite: GOLD, arrow: GOLD };
 const towerColor = { radiant: ICE, dire: 0xff_65_75 };
 
+const towerBlasts = [
+  [-73, 42, 90],
+  [73, 42, 170],
+] as const;
+
+const keepBlasts = [
+  [-150, 60, 0],
+  [140, 50, 190],
+  [-90, 90, 850],
+] as const;
+
+const isKeep = (x: number, y: number) =>
+  Object.values(BASES).some(({ ancient }) => ancient.x === x && ancient.y === y);
+
 const durations = {
   swing: 205,
   fizzle: 160,
@@ -64,7 +79,7 @@ const durations = {
   explosion: 600,
   heal: 450,
   teamGold: 450,
-  slam: 450,
+  slam: 950,
   cast: 450,
 };
 
@@ -91,8 +106,25 @@ export const createEffects = (
   const atlas = createMasks();
   const lights = createBatch(scene, atlas, true, 1536);
   const solids = createBatch(scene, atlas, false, 2048);
-  const shine = lights.draw;
-  const paint = solids.draw;
+
+  const over = {
+    lights: createBatch(scene, atlas, true, 1024, false),
+    solids: createBatch(scene, atlas, false, 1024, false),
+  };
+
+  const batches = [lights, solids, over.lights, over.solids];
+  let filmed = false;
+
+  const shine: typeof lights.draw = (stamp, x, y, z, w, h, color, alpha, angle, flat) => {
+    const batch = filmed && flat !== true ? over.lights : lights;
+    batch.draw(stamp, x, y, z, w, h, color, alpha, angle, flat);
+  };
+
+  const paint: typeof solids.draw = (stamp, x, y, z, w, h, color, alpha, angle, flat) => {
+    const batch = filmed && flat !== true ? over.solids : solids;
+    batch.draw(stamp, x, y, z, w, h, color, alpha, angle, flat);
+  };
+
   const impacts = createImpacts(paint, shine);
   const loader = new TextureLoader();
   const sheets = new Map<string, Texture>();
@@ -104,6 +136,8 @@ export const createEffects = (
   let time = 0;
 
   let quiet = false;
+  let squash = 0.634;
+  let lift = 0.773;
 
   const near = (x: number, y: number) =>
     Math.abs(x - centerX) < 1800 && Math.abs(y - centerY) < 1900;
@@ -132,6 +166,7 @@ export const createEffects = (
       new SpriteMaterial({
         map,
         transparent: true,
+        depthTest: !filmed,
         depthWrite: false,
         toneMapped: false,
         rotation: -angle,
@@ -158,20 +193,28 @@ export const createEffects = (
 
   const detonate = (fx: Cue, start: number) => {
     if (fx.t === "death" && fx.kind === "structure") {
+      const keep = isKeep(fx.x, fx.y);
+      const grow = keep ? 1.7 : 1;
+
       playStrip(
-        { at: "target", sheet: "fx-explosion", scale: 2.25, offsetY: -25 },
+        { at: "target", sheet: "fx-explosion", scale: 2.25 * grow, offsetY: -25 },
         fx.x,
         fx.y,
-        start,
+        keep ? start + 950 : start,
       );
 
       if (!quiet) {
-        for (const side of [-1, 1]) {
+        for (const [i, [dx, dy, late]] of (keep ? keepBlasts : towerBlasts).entries()) {
           playStrip(
-            { at: "target", sheet: "fx-explode2", scale: 1.55, offsetY: -14 },
-            fx.x + side * 73,
-            fx.y + 42,
-            start + (side === 1 ? 170 : 90),
+            {
+              at: "target",
+              sheet: i % 2 === 0 ? "fx-explode2" : "fx-explosion",
+              scale: 1.55 * grow,
+              offsetY: -14,
+            },
+            fx.x + dx,
+            fx.y + dy,
+            start + late,
           );
         }
       }
@@ -221,7 +264,7 @@ export const createEffects = (
       }
 
       if (at === "aimed") {
-        spell(fx.effect, fx.x, fx.y, start, Math.atan2((fx.y2 - fx.y) * 0.634, fx.x2 - fx.x));
+        spell(fx.effect, fx.x, fx.y, start, Math.atan2((fx.y2 - fx.y) * squash, fx.x2 - fx.x));
       }
     }
 
@@ -251,7 +294,7 @@ export const createEffects = (
     const h = groundHeight(x, y) + 39;
     const dh = groundHeight(x2, y2) + 39 - h;
 
-    const projectedY = dy * 0.634 - dh * 0.773;
+    const projectedY = dy * squash - dh * lift;
     const len = Math.hypot(dx, projectedY);
     const a = Math.atan2(projectedY, dx);
 
@@ -374,10 +417,16 @@ export const createEffects = (
   };
 
   const slamCue = (fx: Extract<Cue, { t: "slam" }>, p: number, h: number) => {
-    const fade = 1 - p;
+    const fade = Math.max(0, 1 - p * 2.1);
     const { x, y } = fx;
     const expand = 1 - fade ** 3;
     const arc = fx.zone === "circle" ? Math.PI : fx.arc;
+    impacts.quake(x, h, y, fx.r, fx.ang, arc, p, quiet);
+
+    if (fade === 0) {
+      return;
+    }
+
     const r = fx.r * expand;
     lights.sector(x, h, y, fx.ang - arc, fx.ang + arc, r * 0.82, r, 0xff_9b_39, fade);
     lights.sector(x, h, y, fx.ang - arc, fx.ang + arc, r * 0.97, r, WHITE, fade);
@@ -408,7 +457,7 @@ export const createEffects = (
     const col = fx.t === "explosion" ? fx.color : deathColor[fx.kind];
 
     if (fx.t === "explosion" || fx.kind === "structure") {
-      impacts.blast(x, h, y, r, p, fx.t === "death", quiet);
+      impacts.blast(x, h, y, isKeep(x, y) ? r * 1.7 : r, p, fx.t === "death", quiet);
     }
 
     const d = r * 2.12 * expand;
@@ -608,7 +657,7 @@ export const createEffects = (
         ? Math.atan2(shot.aimed.dirY, shot.aimed.dirX)
         : Math.atan2(ty - y, tx - x);
 
-      const tilt = Math.atan2(Math.sin(angle) * 0.634, Math.cos(angle));
+      const tilt = Math.atan2(Math.sin(angle) * squash, Math.cos(angle));
 
       const h =
         groundHeight(x, y) +
@@ -748,19 +797,7 @@ export const createEffects = (
     }
   };
 
-  const update = (
-    world: World,
-    timeSeconds: number,
-    x: number,
-    y: number,
-    poseOf?: PoseOf,
-    playerTeam: Team = "radiant",
-  ) => {
-    centerX = x;
-    centerY = y;
-    time = timeSeconds;
-    quiet = presentationSettings().effects === "focused" || reducedMotion();
-
+  const warnings = (world: World, playerTeam: Team) => {
     for (const g of world.telegraphs) {
       if (!near(g.x, g.y)) {
         continue;
@@ -778,8 +815,8 @@ export const createEffects = (
       const b = g.ang + arc;
       const h = groundHeight(g.x, g.y) + 7;
 
-      solids.sector(g.x, h, g.y, a, b, 0, g.r, color, 0.21);
-      solids.sector(g.x, h, g.y, a, b, 0, g.r * k, color, 0.39);
+      solids.sector(g.x, h, g.y, a, b, 0, g.r, color, filmed ? 0.12 : 0.21);
+      solids.sector(g.x, h, g.y, a, b, 0, g.r * k, color, filmed ? 0.22 : 0.39);
       solids.sector(g.x, h, g.y, a, b, g.r - 5, g.r, color, 1);
       lights.sector(g.x, h, g.y, a, b, Math.max(0, g.r * k - 3), g.r * k, WHITE, 0.78);
 
@@ -800,7 +837,22 @@ export const createEffects = (
         }
       }
     }
+  };
 
+  const update = (
+    world: World,
+    timeSeconds: number,
+    x: number,
+    y: number,
+    poseOf?: PoseOf,
+    playerTeam: Team = "radiant",
+  ) => {
+    centerX = x;
+    centerY = y;
+    time = timeSeconds;
+    quiet = presentationSettings().effects === "focused" || reducedMotion();
+
+    warnings(world, playerTeam);
     ground(world, poseOf);
     mines(world);
     projectiles(world, poseOf);
@@ -843,8 +895,9 @@ export const createEffects = (
       }
     }
 
-    lights.flush();
-    solids.flush();
+    for (const batch of batches) {
+      batch.flush();
+    }
   };
 
   const clear = () => {
@@ -863,10 +916,22 @@ export const createEffects = (
       source.dispose();
     }
 
-    lights.dispose();
-    solids.dispose();
+    for (const batch of batches) {
+      batch.dispose();
+    }
+
     atlas.dispose();
   };
 
-  return { event, update, clear, dispose };
+  const face = (pitch: number, yaw: number) => {
+    filmed = true;
+    squash = Math.sin(pitch);
+    lift = Math.cos(pitch);
+
+    for (const batch of batches) {
+      batch.face(pitch, yaw);
+    }
+  };
+
+  return { event, update, clear, dispose, face };
 };

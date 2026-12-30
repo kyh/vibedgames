@@ -10,10 +10,11 @@ import type { FxEvent, Unit, World } from "../sim/types.ts";
 import { createActor } from "../three/actors.ts";
 import { createCrystal } from "../three/crystal.ts";
 import { createEffects } from "../three/effects.ts";
+import type { createFilm, Lens } from "../three/film.ts";
 import { createLandscape, groundHeight } from "../three/landscape.ts";
 import { createPlates } from "../three/plates.ts";
 import { DEPTH, LIFT, project, unproject } from "../three/projection.ts";
-import { createStronghold } from "../three/strongholds.ts";
+import { createStronghold, KEEP_WAIT } from "../three/strongholds.ts";
 import { sfx } from "./audio.ts";
 import { reducedMotion } from "./presentation-settings.ts";
 
@@ -23,6 +24,9 @@ export interface AimGuide {
   len: number;
   area: number;
 }
+
+const SUN = 2.15;
+const FILL = 1.68;
 
 const actorKey = (u: Unit) =>
   u.structure && u.boss ? heroSheetTex("ironvow", u.team) : unitSprite(u).animBase;
@@ -86,16 +90,17 @@ const makeBody = (u: Unit, host: Phaser.Scene) => {
     model,
     facing: u.facing,
     swing,
-    step: u.boss?.step,
     cast: -1,
     attack: -1,
     fall: 0,
+    falls: !u.creep?.crystal,
     lastAttack: u.lastAttackAt,
   };
 };
 
 interface Swing {
   cue?: AttackCue;
+  blow?: AttackCue;
 }
 
 const updateSwing = (
@@ -105,7 +110,6 @@ const updateSwing = (
   x: number,
   y: number,
   speed: number,
-  clock: number,
 ) => {
   const target = u.pendingAttack ? world.units.get(u.pendingAttack.targetId) : undefined;
   let dir: Vec2 | null = speed > 2 ? { x: u.vx, y: u.vy } : null;
@@ -128,10 +132,45 @@ const updateSwing = (
     };
   }
 
-  if (body.step !== u.boss?.step) {
-    body.step = u.boss?.step;
-    body.attack = clock;
+  const blow = u.boss && world.telegraphs.findLast((t) => t.ownerId === u.id);
+
+  if (blow) {
+    body.swing.blow = {
+      startedAt: blow.startAt,
+      resolveAt: blow.hitAt,
+      heavy: true,
+      facing: body.facing,
+    };
   }
+
+  if (body.swing.blow && world.now < body.swing.blow.resolveAt + 520) {
+    body.swing.cue = body.swing.blow;
+  }
+};
+
+const keepFalls = (fx: FxEvent, world: World) =>
+  (fx.t === "structureDown" && fx.tier === "ancient") ||
+  (fx.t === "death" && fx.kind === "structure" && Boolean(world.units.get(fx.unitId)?.boss));
+
+const heave = (blow: AttackCue | undefined, now: number) => {
+  if (!blow || now >= blow.resolveAt + 320) {
+    return { lift: 0, stretch: 1 };
+  }
+
+  if (now >= blow.resolveAt) {
+    const k = 1 - (now - blow.resolveAt) / 320;
+
+    return { lift: 0, stretch: 1 - 0.24 * k * k };
+  }
+
+  const left = blow.resolveAt - now;
+  const span = Math.max(1, blow.resolveAt - blow.startedAt);
+  const t = Math.max(0, Math.min(1, 1 - left / span));
+  const crouch = Math.sin(Math.min(1, t / 0.45) * Math.PI);
+  const leap = Math.max(0, (t - 0.45) / 0.55);
+  const up = Math.sin(Math.min(1, leap * 1.12) * Math.PI * 0.5) * Math.min(1, left / 110);
+
+  return { lift: 62 * up, stretch: 1 - 0.1 * crouch + 0.1 * up };
 };
 
 const disposeTree = (tree: THREE.Object3D) => {
@@ -192,11 +231,13 @@ export class WorldView {
   shakeRot = 0;
   private clock = 0;
   private trauma = 0;
+  private pending: { at: number; fx: FxEvent }[] = [];
   private target = "";
   private aim: Vec2 | null = null;
   private guide: AimGuide | null = null;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 9000);
+  private film: { lens: Lens; render: ReturnType<typeof createFilm>["render"] } | null = null;
   private readonly renderer = new THREE.WebGLRenderer({
     antialias: true,
     alpha: false,
@@ -204,7 +245,9 @@ export class WorldView {
   });
   private readonly labels = document.createElement("canvas");
   private readonly plates = createPlates();
-  private readonly sun = new THREE.DirectionalLight(0xff_e3_af, 2.15);
+  private readonly sun = new THREE.DirectionalLight(0xff_e3_af, SUN);
+  private readonly fill = new THREE.HemisphereLight(0xff_f8_f1, 0xac_b0_dc, FILL);
+  private hush = 0;
   private readonly bodies = new Map<string, ReturnType<typeof makeBody>>();
   private readonly buildings = new Map<string, ReturnType<typeof createStronghold>>();
   private readonly effects: ReturnType<typeof createEffects>;
@@ -227,14 +270,15 @@ export class WorldView {
       debug !== null &&
       /swiftshader|llvmpipe/iu.test(String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)));
 
-    if (software) {
+    if (software && !new URLSearchParams(window.location.search).has("full")) {
       renderer.setPixelRatio(0.75);
     }
 
-    renderer.shadowMap.enabled = !software;
+    renderer.shadowMap.enabled =
+      !software || new URLSearchParams(window.location.search).has("full");
     renderer.shadowMap.type = THREE.PCFShadowMap;
     scene.background = new THREE.Color(0x22_68_80);
-    scene.add(new THREE.HemisphereLight(0xff_f8_f1, 0xac_b0_dc, 1.68), sun, sun.target);
+    scene.add(this.fill, sun, sun.target);
     sun.castShadow = true;
     const size = matchMedia("(pointer:coarse)").matches ? 1024 : 2048;
     sun.shadow.mapSize.set(size, size);
@@ -271,8 +315,8 @@ export class WorldView {
       this.labels.remove();
     });
   }
-  buildTerrain() {
-    this.landscape = createLandscape(this.scene);
+  buildTerrain(filmed = false) {
+    this.landscape = createLandscape(this.scene, filmed);
   }
   setTarget(id: string) {
     this.target = id;
@@ -282,6 +326,32 @@ export class WorldView {
   }
   setAimGuide(guide: AimGuide | null) {
     this.guide = guide;
+  }
+  /** Swaps the match camera for a film camera. The match view cannot come back. */
+  shoot(create: typeof createFilm, lens: Lens) {
+    const { landscape, renderer, scene } = this;
+
+    const film = create({
+      haze: (color, near, far) => landscape?.haze(color, near, far),
+      renderer,
+      scene,
+    });
+
+    this.labels.hidden = true;
+
+    this.film = {
+      lens,
+      render: (...frame) => {
+        film.render(...frame);
+      },
+    };
+  }
+  setLens(lens: Lens) {
+    if (this.film) {
+      this.film.lens = lens;
+    }
+
+    this.effects.face(lens.pitch, lens.yaw);
   }
   hideLabels() {
     this.labels.hidden = true;
@@ -295,6 +365,7 @@ export class WorldView {
     this.bodies.clear();
   }
   resetStructures() {
+    this.pending = [];
     this.effects.clear();
 
     for (const b of this.buildings.values()) {
@@ -335,6 +406,9 @@ export class WorldView {
 
     sfx.ability(fx.effect, gain, id === this.playerHeroId);
   }
+  private quell(weight: number, gain: number) {
+    this.hush = Math.max(this.hush, Math.min(1, weight) * gain);
+  }
   private play(fx: FxEvent, world: World) {
     this.effects.event(anchorImpact(fx, world), this.clock * 1000);
     this.plates.event(fx, this.playerHeroId, this.playerTeam);
@@ -368,12 +442,14 @@ export class WorldView {
       case "explosion": {
         sfx.explosion({ gain });
         this.trauma += 0.4 * gain;
+        this.quell(fx.radius / 260, gain);
         break;
       }
 
       case "slam": {
         sfx.slam({ gain });
-        this.trauma += 0.65 * gain;
+        this.trauma += 0.95 * gain;
+        this.quell(0.8, gain);
         break;
       }
 
@@ -388,12 +464,14 @@ export class WorldView {
       case "structureDown": {
         sfx.structureDown();
         this.trauma += 0.65 * gain;
+        this.quell(1, gain);
         break;
       }
 
       case "death": {
         if (fx.kind === "hero") {
           sfx.death({ gain, important: fx.unitId === this.playerHeroId });
+          this.quell(0.75, gain);
         }
 
         break;
@@ -478,7 +556,10 @@ export class WorldView {
     model.root.rotation.x = -body.fall * 1.45;
     root.scale.setScalar(1 - body.fall ** 4);
     const speed = Math.hypot(u.vx, u.vy);
-    updateSwing(body, u, world, x, y, speed, this.clock);
+    updateSwing(body, u, world, x, y, speed);
+    const weight = heave(u.alive ? body.swing.blow : undefined, world.now);
+    model.root.position.y = weight.lift;
+    model.root.scale.set(1 / Math.sqrt(weight.stretch), weight.stretch, 1);
 
     if (body.lastAttack !== u.lastAttackAt) {
       body.lastAttack = u.lastAttackAt;
@@ -599,6 +680,53 @@ export class WorldView {
       ctx.restore();
     }
   }
+  private topple(body: ReturnType<typeof makeBody>, dt: number) {
+    const { model, root } = body;
+    body.fall = Math.min(1, body.fall + dt * 1.7);
+    model.root.position.y = 0;
+    model.root.rotation.x = -body.fall * 1.45;
+    root.scale.setScalar(1 - body.fall ** 4);
+    model.pose(this.clock, 0, 0, 0, body.facing, body.fall);
+
+    return body.fall < 1;
+  }
+  private bury(world: World, dt: number) {
+    for (const [id, body] of this.bodies) {
+      const unit = world.units.get(id);
+
+      if (unit && body.team === unit.team && body.id === actorKey(unit)) {
+        continue;
+      }
+
+      if (unit || !body.falls || !this.topple(body, dt)) {
+        body.release();
+        this.bodies.delete(id);
+      }
+    }
+  }
+  private happen(world: World) {
+    for (const zone of world.telegraphs) {
+      if (!this.warnings.has(zone.id)) {
+        sfx.warn({ gain: this.gain(zone.x, zone.y) });
+      }
+    }
+
+    this.warnings = new Set(world.telegraphs.map((t) => t.id));
+
+    for (const fx of world.fx) {
+      const wait = keepFalls(fx, world) ? KEEP_WAIT : 0;
+      this.pending.push({ at: this.clock + wait, fx });
+    }
+
+    const due = this.pending.filter((item) => item.at <= this.clock);
+    this.pending = this.pending.filter((item) => item.at > this.clock);
+
+    for (const { fx } of due) {
+      this.play(fx, world);
+    }
+
+    world.fx.length = 0;
+  }
   sync(world: World, dt: number) {
     this.clock += dt;
     const cam = this.host.cameras.main;
@@ -628,38 +756,33 @@ export class WorldView {
     camera.updateProjectionMatrix();
     this.sun.target.position.set(x, 0, y);
     this.sun.position.set(x - 900, 1900, y + 640);
-    this.landscape?.(this.clock, x, y);
+    this.landscape?.update(this.clock);
 
-    for (const [id, body] of this.bodies) {
-      const unit = world.units.get(id);
-
-      if (!unit || body.team !== unit.team || body.id !== actorKey(unit)) {
-        body.release();
-        this.bodies.delete(id);
-      }
-    }
+    this.bury(world, dt);
 
     for (const u of world.units.values()) {
       this.unit(u, world, dt);
     }
 
-    for (const zone of world.telegraphs) {
-      if (!this.warnings.has(zone.id)) {
-        sfx.warn({ gain: this.gain(zone.x, zone.y) });
-      }
-    }
-
-    this.warnings = new Set(world.telegraphs.map((t) => t.id));
-
-    for (const fx of world.fx) {
-      this.play(fx, world);
-    }
-
-    world.fx.length = 0;
+    this.happen(world);
     this.effects.update(world, this.clock, x, y, this.poseOf ?? undefined, this.playerTeam);
     this.trauma = reducedMotion() ? 0 : Math.max(0, Math.min(1, this.trauma) - dt * 2);
+    this.hush = reducedMotion() ? 0 : Math.max(0, this.hush - dt * 3.2);
+    const light = 1 - 0.46 * this.hush ** 0.7;
+    this.sun.intensity = SUN * light;
+    this.fill.intensity = FILL * light;
+    this.landscape?.dim(light);
     this.shakeX = Math.sin(this.clock * 64) * this.trauma * 6;
     this.shakeY = Math.sin(this.clock * 73) * this.trauma * 4;
+
+    if (this.film) {
+      const { lens, render } = this.film;
+      const shake = { x: this.shakeX, y: this.shakeY, z: 0 };
+      render(lens, this.height(lens.x, lens.y), shake, width, height);
+
+      return;
+    }
+
     this.renderer.render(this.scene, camera);
     const ctx = this.labels.getContext("2d");
 

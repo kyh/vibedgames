@@ -2,6 +2,8 @@ export interface AttackCue {
   startedAt: number;
   resolveAt: number;
   facing: 1 | -1;
+  /** A boss blow: a deep wind-up, a fast drop and a held landing. */
+  heavy?: boolean;
 }
 
 const sheetContactFrame = (key: string) => {
@@ -45,9 +47,38 @@ export const attackClipFrame = (cue: AttackCue, now: number, key: string, count:
   return attackRecoveryFrame((now - cue.resolveAt) / 170, key, count);
 };
 
+const SMASH_MS = 80;
+const STRIKE = -44;
+
+const smashPose = (cue: AttackCue, now: number) => {
+  const left = cue.resolveAt - now;
+
+  if (left <= -520) {
+    return null;
+  }
+
+  const wind = Math.min(1, Math.max(0, (now - cue.startedAt) / (cue.resolveAt - cue.startedAt)));
+  const back = 16 * wind * wind;
+  let angle = back;
+
+  if (left <= -200) {
+    angle = STRIKE * (1 - (-left - 200) / 320) ** 2;
+  } else if (left <= 0) {
+    angle = STRIKE;
+  } else if (left < SMASH_MS) {
+    angle = back + (STRIKE - back) * (1 - left / SMASH_MS) ** 2;
+  }
+
+  return { angle: cue.facing * angle, x: cue.facing * angle * 0.3 };
+};
+
 /** A fallback for sheets without an attack clip. The host's wind-up deadline
  * controls the lean and strike; rendering never schedules or delays damage. */
 export const attackPose = (cue: AttackCue, now: number) => {
+  if (cue.heavy === true) {
+    return smashPose(cue, now);
+  }
+
   if (now >= cue.resolveAt + 170) {
     return null;
   }

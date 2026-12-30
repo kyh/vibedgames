@@ -7,11 +7,11 @@ import type { NetDiagnostics } from "@vibedgames/playtest";
 import type Phaser from "phaser";
 import { Input, Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
 
-import { KEYFRAME_MS, SIM_DT, TEAMS } from "../data/config.ts";
+import { enemyOf, KEYFRAME_MS, SIM_DT, TEAMS } from "../data/config.ts";
 import type { Team } from "../data/config.ts";
 import { HEROES, HERO_BY_ID, valAt } from "../data/heroes.ts";
 import type { AbilityDef, AbilityKey } from "../data/heroes.ts";
-import { TOWERS, WORLD } from "../data/map.ts";
+import { BASES, TOWERS, WORLD } from "../data/map.ts";
 import { castAbility } from "../sim/abilities.ts";
 import { DEPTH } from "../three/projection.ts";
 import { dealDamage, isEnemy } from "../sim/combat.ts";
@@ -28,6 +28,7 @@ import { structureAnnouncement } from "../render/objective-guidance.ts";
 import {
   presentationSettings,
   watchPresentationSettings,
+  reducedMotion,
 } from "../render/presentation-settings.ts";
 import { WorldView } from "../render/view.ts";
 import type { AimGuide } from "../render/view.ts";
@@ -2374,7 +2375,9 @@ export class GameScene extends Scene {
       this.world.units.get(`${me?.team === "dire" ? "d" : "r"}-ancient`) ??
       this.world.units.get("r-ancient");
 
-    const target = me && me.alive ? (this.poseOf(me.id) ?? me) : fallback;
+    const { winner } = this.world;
+    const fallen = winner && !reducedMotion() ? BASES[enemyOf(winner)].ancient : null;
+    const target = fallen ?? (me && me.alive ? (this.poseOf(me.id) ?? me) : fallback);
 
     if (!target) {
       return;
@@ -2389,7 +2392,7 @@ export class GameScene extends Scene {
     const sy = cy - cam.height / 2;
 
     if (this.followGo) {
-      const k = 1 - 0.0001 ** dt;
+      const k = 1 - (fallen ? 0.004 : 0.0001) ** dt;
       cam.setScroll(PhaserMath.Linear(cam.scrollX, sx, k), PhaserMath.Linear(cam.scrollY, sy, k));
     } else {
       cam.setScroll(sx, sy);

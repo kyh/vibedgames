@@ -8,7 +8,7 @@ Controls: WASD moves, the mouse aims, hold left click to fire aimed shots (melee
 
 ## Rendering
 
-The game has one entry point. Three.js draws the battlefield beneath the transparent Phaser canvas. The match, trailer and character viewer use the same WorldView. The simulation and network protocol use planar coordinates. The renderer maps them to X and Z and computes terrain height separately. Keep pointer picking, overlays and the minimap aligned through `src/three/projection.ts`.
+The game has one entry point. Three.js draws the battlefield beneath the transparent Phaser canvas. The match, trailer and character viewer use the same WorldView. The trailer swaps its flat match camera for a low film camera with a sky, haze, depth of field and grade (`src/three/film.ts`), and its cuts land on the score's beat (`src/trailer/trailer-director.ts`). The simulation and network protocol use planar coordinates. The renderer maps them to X and Z and computes terrain height separately. Keep pointer picking, overlays and the minimap aligned through `src/three/projection.ts`.
 
 The six champions, creeps and bosses use the original animated sprite sheets on camera-facing Three.js sprites. The menu and battlefield share Phaser animation definitions and team colors. Portraits use the original icons or an idle frame. The champion backdrop is an original generated illustration. Combat and champion previews reuse the spell sheets and icons.
 
@@ -33,10 +33,11 @@ node tools/siege-smoke.mts 8         # more siege bot matches, with a match-leng
 
 ## Options
 
-| Param        | Effect                                         |
-| ------------ | ---------------------------------------------- |
-| `?hero=<id>` | pre-select a hero on the menu                  |
-| `?auto=1`    | skip the menu, start a match immediately       |
-| `?online=1`  | with `?auto=1`, start the match in online mode |
+| Param        | Effect                                                               |
+| ------------ | -------------------------------------------------------------------- |
+| `?hero=<id>` | pre-select a hero on the menu                                        |
+| `?auto=1`    | skip the menu, start a match immediately                             |
+| `?online=1`  | with `?auto=1`, start the match in online mode                       |
+| `?full=1`    | keep shadows and full resolution on a software renderer, for filming |
 
 Multiplayer: online matches auto-match into a shared room via `@vibedgames/multiplayer` (host-authoritative), eight players to a room: the next player starts a match of their own in the next one (`…~2`). The notice ribbon reads CONNECTING… until a room admits the client and RECONNECTING… while a dropped connection redials (the room holds the seat); if no room admits it within 8 s, the match is played against bots instead, as PLAY vs BOTS plays it. Guests send numbered inputs to the host alone and move their own hero the frame they press, running the sim's own movement code and easing in the host's corrections (`src/net/predict.ts`); the host streams what each 30 Hz sim step changed (`src/net/stream.ts`, ~1 KB a tick), stamped with the room's server clock, and every other body is drawn 100 ms behind the newest step the stream can deliver — further when the route's jitter needs it, with hits and deaths replayed on the same moment — interpolated (`src/net/mirror.ts`). A full keyframe in shared state serves late joiners; a promoted guest resumes from its own replica of the stream, and since every host stamps with the same clock the other guests play straight on into the new host's ticks. Rooms are namespaced by wire version (`moba-v5-…` in `src/net/protocol.ts`), so tabs on an older bundle never share a match with newer ones.

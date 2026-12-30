@@ -119,6 +119,30 @@ const radiance = (color: number, size: number) => {
   return light;
 };
 
+interface Ruin {
+  drop: number;
+  spell: number;
+  tilt: number;
+  wait: number;
+}
+
+const TOWER_RUIN: Ruin = { drop: 165, spell: 0.85, tilt: -0.42, wait: 0.06 };
+
+const collapse = (standing: THREE.Object3D, rubble: THREE.Object3D, ruin: Ruin, age: number) => {
+  const sunk = Math.min(1, Math.max(0, age - ruin.wait) / ruin.spell);
+  const heap = Math.min(1, Math.max(0, (sunk - 0.3) / 0.6));
+  standing.visible = sunk < 1;
+  standing.position.set(sunk > 0 ? 3 * Math.sin(age * 71) : 0, -ruin.drop * sunk ** 2, 0);
+  standing.rotation.z = ruin.tilt * sunk ** 2;
+  rubble.visible = heap > 0;
+  rubble.scale.y = Math.max(0.05, heap);
+};
+
+/** Seconds the keep stands after its Guardian falls, so both deaths are seen. */
+export const KEEP_WAIT = 0.65;
+
+const KEEP_RUIN: Ruin = { drop: 250, spell: 1.3, tilt: -0.2, wait: KEEP_WAIT };
+
 export const createStronghold = (unit: Unit) => {
   const castle = unit.structure?.tier === "ancient";
   const blue = unit.team === "radiant";
@@ -376,9 +400,16 @@ export const createStronghold = (unit: Unit) => {
   const rubble = ruins.mesh();
   root.add(standing, rubble);
 
+  let seen = 0;
+  const ruin = castle ? KEEP_RUIN : TOWER_RUIN;
+
   const update = (timeSeconds: number, current: Unit, player?: Vec2) => {
-    standing.visible = current.alive;
-    rubble.visible = !current.alive;
+    if (current.alive) {
+      seen = timeSeconds;
+    }
+
+    const age = seen === 0 ? 99 : timeSeconds - seen;
+    collapse(standing, rubble, ruin, current.alive ? 0 : age);
 
     if (!current.alive) {
       return;

@@ -369,12 +369,25 @@ const shoreline = () => {
 export const paintWater = (scene: THREE.Scene) => {
   const clock = { value: 0 };
 
+  const water = {
+    clock,
+    coast: { value: shoreline() },
+    size: { value: new THREE.Vector2(W, H) },
+    haze: { value: new THREE.Color() },
+    far: { value: new THREE.Vector2() },
+    light: { value: 1 },
+  };
+
   const material = new THREE.ShaderMaterial({
     fragmentShader: `
  uniform sampler2D coast;
  uniform float clock;
  uniform vec2 size;
+ uniform vec3 haze;
+ uniform vec2 far;
+ uniform float light;
  varying vec2 pos;
+ varying float dist;
  float wave(vec2 p,float t){
   return sin(p.x+t+sin(p.y+t*.67))*.5+sin(p.y*1.75-t+sin(p.x-t))*.5;
  }
@@ -390,25 +403,30 @@ export const paintWater = (scene: THREE.Scene) => {
   foam+=.7*(1.-smoothstep(1.,4.,abs(d-38.-sin(t*2.)*6.)))*smoothstep(-.8,.3,ripples);
   float shine=smoothstep(.81,.94,wave(p*vec2(1.,2.7)+.85*wave(p*.56,t),t*1.3))*smoothstep(-.4,.7,ripples);
   color=mix(color,vec3(.69,1.,.89),clamp(foam+.48*shine,0.,1.));
+  color*=light;
+  color=mix(color,haze,far.y>0.?smoothstep(far.x,far.y,dist):0.);
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
  }
  `,
-    uniforms: { clock, coast: { value: shoreline() }, size: { value: new THREE.Vector2(W, H) } },
+    uniforms: water,
     vertexShader: `
  varying vec2 pos;
+ varying float dist;
  void main(){
   vec4 world=modelMatrix*vec4(position,1.);
   pos=world.xz;
-  gl_Position=projectionMatrix*viewMatrix*world;
+  vec4 seen=viewMatrix*world;
+  dist=-seen.z;
+  gl_Position=projectionMatrix*seen;
  }
  `,
   });
 
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(W * 4, H * 4), material);
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(W * 8, H * 8), material);
   plane.rotation.x = -Math.PI / 2;
   plane.position.set(W / 2, -39, H / 2);
   scene.add(plane);
 
-  return clock;
+  return water;
 };
