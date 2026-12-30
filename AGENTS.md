@@ -1,6 +1,6 @@
 # AGENTS.md
 
-**Vibedgames** is a platform that helps AI agents build AAA-quality browser games. An agent gets the skills and tools of a game studio, `vg deploy` serves the game at `{slug}.vibedgames.com`, and the web app is where people find and play it. The stack is a pnpm/Turborepo monorepo — TanStack Start (React 19 + Vite SSR) on Cloudflare Workers, oRPC + Drizzle on D1, better-auth, PartyServer on Durable Objects, R2 for game bundles.
+**Vibedgames** is a platform that helps AI agents build AAA-quality games. An agent gets the skills and tools of a game studio, `vg deploy` serves a web build at `{slug}.vibedgames.com`, and the web app is where people find and play it. The stack is a pnpm/Turborepo monorepo — TanStack Start (React 19 + Vite SSR) on Cloudflare Workers, oRPC + Drizzle on D1, better-auth, PartyServer on Durable Objects, R2 for game bundles.
 
 This is the one instruction file for every coding agent, meant to be **run**, not just read. Claude Code, Codex and the rest all load `AGENTS.md`, here and in the workspace directories that carry their own: `apps/web`, `apps/cli`, `apps/media`, `packages/contract`, `packages/service`, `packages/db`, `packages/recipes`, `packages/evals` and `games/crazy-waymo` hold the reference for their own subsystem, and each entry below that hands off names its file. Codex loads only the files on the path from the root to its working directory, so open the named file before changing that subsystem. Don't add a `CLAUDE.md`: Claude Code then reads that file instead of this one.
 
@@ -18,6 +18,7 @@ The bet: a coding agent with the abilities of a full game studio can take a one-
 
 - **A term goes in the skill where the agent does that work**, with the action to take and the number to aim for. A skill that is only a glossary doesn't help.
 - **Effects and clips are both references**, two types of one thing. Use that name for all of it: in docs, skills, commands and tools. The files in a skill's own `references/` folder are **skill references**, its further reading: always say both words for those.
+- **This is for any kind of game.** The craft skills, generation and Blender work whatever the game runs on. Say "web" or "browser" only for a part that needs it: hosting, playtests, the Phaser and Three.js skills, the `@vibedgames/*` packages.
 - **When a game falls short, ask which of the three was missing**, and fix it there as well as in the game, so the next agent starts ahead.
 
 **The games library (`games/`, `/discover`) is the output of the platform and its consumer go-to-market**: it shows what an agent can build here, and it is how players find us. Hold every game in it to AAA quality; `skills/game-review` is the gate.
