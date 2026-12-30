@@ -12,6 +12,7 @@ The server half of the oRPC API: implements [`@repo/contract`](../contract) — 
 - [better-auth](https://better-auth.com) — config lives in `src/identity/auth.ts`
 - `@repo/db` for data access (Drizzle + D1)
 - HMAC-signed `/api/upload` / `/api/download` URLs for R2 bytes (`src/storage/signed-urls.ts`)
+- `/files/` URLs for uploads and job outputs in R2 (`src/storage/stored-files.ts`)
 
 ## Credits
 
