@@ -4,6 +4,7 @@ import os
 import bmesh
 import bpy
 import numpy as np
+from mathutils import Matrix
 from mathutils.kdtree import KDTree
 
 from prelude import (
@@ -56,7 +57,7 @@ def bake(type_):
         use_selected_to_active=True,
         cage_extrusion=0.015 * span,
         max_ray_distance=0.04 * span,
-        margin=8,
+        margin=4,
         normal_space="TANGENT",
     )
 
@@ -111,6 +112,10 @@ if high.data.shape_keys:
 before = triangles(high)
 if before <= P["triangles"]:
     fail(f"the model already has {before} triangles")
+# Bake distances count in the mesh's own units, so both sit unscaled at the origin until it is done.
+stands = high.matrix_world.copy()
+high.matrix_world = Matrix()
+bpy.context.view_layer.update()
 low_corner, high_corner = bounds([high])
 span = max(high_corner - low_corner)
 
@@ -150,7 +155,7 @@ low.data.uv_layers.new(name="UVMap")
 bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.mesh.select_all(action="SELECT")
 bpy.ops.uv.smart_project(
-    angle_limit=math.radians(66), island_margin=4 / P["size"], margin_method="FRACTION"
+    angle_limit=math.radians(66), island_margin=1 / P["size"], margin_method="ADD"
 )
 bpy.ops.object.mode_set(mode="OBJECT")
 
@@ -221,6 +226,7 @@ name = high.name
 after = triangles(low)
 bpy.data.objects.remove(high, do_unlink=True)
 low.name = name
+low.matrix_world = stands
 for rig in rigs:
     rig.data.pose_position = "POSE"
 export_glb(os.path.join(OUT, "model.glb"))
