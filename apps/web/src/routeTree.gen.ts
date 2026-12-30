@@ -42,7 +42,6 @@ import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as DotwellKnownAgentSkillsIndexDotjsonRouteImport } from './routes/[.]well-known.agent-skills.index[.]json'
 import { Route as DotwellKnownOauthAuthorizationServerSplatRouteImport } from './routes/[.]well-known.oauth-authorization-server.$'
 import { Route as DotwellKnownOauthProtectedResourceMcpRouteImport } from './routes/[.]well-known.oauth-protected-resource.mcp'
-import { Route as AccountAdminReferencesRouteImport } from './routes/_account/admin_.references'
 import { Route as SiteInstallIndexRouteImport } from './routes/_site/install.index'
 import { Route as SiteInstallCliRouteImport } from './routes/_site/install.cli'
 import { Route as SiteInstallMcpRouteImport } from './routes/_site/install.mcp'
@@ -226,11 +225,6 @@ const DotwellKnownOauthProtectedResourceMcpRoute =
     path: '/mcp',
     getParentRoute: () => DotwellKnownOauthProtectedResourceRoute,
   } as any)
-const AccountAdminReferencesRoute = AccountAdminReferencesRouteImport.update({
-  id: '/admin_/references',
-  path: '/admin/references',
-  getParentRoute: () => AccountRoute,
-} as any)
 const SiteInstallIndexRoute = SiteInstallIndexRouteImport.update({
   id: '/install/',
   path: '/install/',
@@ -336,7 +330,6 @@ export interface FileRoutesByFullPath {
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
-  '/admin/references': typeof AccountAdminReferencesRoute
   '/install/cli': typeof SiteInstallCliRoute
   '/install/mcp': typeof SiteInstallMcpRoute
   '/references/$id': typeof SiteReferencesIdRoute
@@ -384,7 +377,6 @@ export interface FileRoutesByTo {
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
-  '/admin/references': typeof AccountAdminReferencesRoute
   '/install/cli': typeof SiteInstallCliRoute
   '/install/mcp': typeof SiteInstallMcpRoute
   '/references/$id': typeof SiteReferencesIdRoute
@@ -435,7 +427,6 @@ export interface FileRoutesById {
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
-  '/_account/admin_/references': typeof AccountAdminReferencesRoute
   '/_site/install/cli': typeof SiteInstallCliRoute
   '/_site/install/mcp': typeof SiteInstallMcpRoute
   '/_site/references/$id': typeof SiteReferencesIdRoute
@@ -485,7 +476,6 @@ export interface FileRouteTypes {
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/mcp'
-    | '/admin/references'
     | '/install/cli'
     | '/install/mcp'
     | '/references/$id'
@@ -533,7 +523,6 @@ export interface FileRouteTypes {
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/mcp'
-    | '/admin/references'
     | '/install/cli'
     | '/install/mcp'
     | '/references/$id'
@@ -583,7 +572,6 @@ export interface FileRouteTypes {
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/mcp'
-    | '/_account/admin_/references'
     | '/_site/install/cli'
     | '/_site/install/mcp'
     | '/_site/references/$id'
@@ -864,13 +852,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownOauthProtectedResourceMcpRouteImport
       parentRoute: typeof DotwellKnownOauthProtectedResourceRoute
     }
-    '/_account/admin_/references': {
-      id: '/_account/admin_/references'
-      path: '/admin/references'
-      fullPath: '/admin/references'
-      preLoaderRoute: typeof AccountAdminReferencesRouteImport
-      parentRoute: typeof AccountRoute
-    }
     '/_site/install/': {
       id: '/_site/install/'
       path: '/install'
@@ -990,14 +971,12 @@ interface AccountRouteChildren {
   AccountAdminRoute: typeof AccountAdminRoute
   AccountHomeRoute: typeof AccountHomeRoute
   AccountSettingsRoute: typeof AccountSettingsRoute
-  AccountAdminReferencesRoute: typeof AccountAdminReferencesRoute
 }
 
 const AccountRouteChildren: AccountRouteChildren = {
   AccountAdminRoute: AccountAdminRoute,
   AccountHomeRoute: AccountHomeRoute,
   AccountSettingsRoute: AccountSettingsRoute,
-  AccountAdminReferencesRoute: AccountAdminReferencesRoute,
 }
 
 const AccountRouteWithChildren =

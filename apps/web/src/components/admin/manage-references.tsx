@@ -1,13 +1,11 @@
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
 
 import { ClipEditor } from "#/components/admin/clip-editor.tsx";
 import { ClipUpload } from "#/components/admin/clip-upload.tsx";
 import { EffectVersions } from "#/components/admin/effect-versions.tsx";
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
 import { useORPC } from "#/lib/orpc.tsx";
-import { requireAdmin } from "#/lib/require-admin.ts";
 
 const ClipsSkeleton = () => (
   <ul className="divide-y divide-white/10 border-t border-white/10">
@@ -21,13 +19,13 @@ const ClipsSkeleton = () => (
   </ul>
 );
 
-const ReferencesAdminPage = () => {
+/** Where an admin adds references and publishes, edits or deletes them. */
+export const ManageReferences = () => {
   const orpc = useORPC();
   const list = useQuery(orpc.references.list.queryOptions());
 
   return (
-    <section className="space-y-6">
-      <h1 className="sr-only">References</h1>
+    <section aria-label="Manage references" className="w-full max-w-3xl space-y-6">
       <ClipUpload />
       <SkeletonReveal ready={list.data !== undefined || list.isError} skeleton={<ClipsSkeleton />}>
         {list.isError && (
@@ -52,11 +50,3 @@ const ReferencesAdminPage = () => {
     </section>
   );
 };
-
-export const Route = createFileRoute("/_account/admin_/references")({
-  beforeLoad: async () => {
-    await requireAdmin();
-  },
-  component: ReferencesAdminPage,
-  head: () => ({ meta: [{ title: "References — Vibedgames" }] }),
-});

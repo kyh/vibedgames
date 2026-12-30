@@ -343,8 +343,9 @@ export const FLOWS = {
   },
   references: {
     files: [
-      "apps/web/src/routes/_account/admin_.references.tsx",
+      "apps/web/src/components/admin/manage-references.tsx",
       "apps/web/src/components/admin/effect-versions.tsx",
+      "apps/web/src/routes/_site/references.index.tsx",
       "apps/web/src/routes/_site/references.$id.tsx",
       "packages/service/src/references/reference-effects.ts",
     ],
@@ -352,7 +353,7 @@ export const FLOWS = {
     run: async ({ baseUrl, page, stamp }) => {
       const title = `E2E spark ${stamp}`;
       await addSpark(page, baseUrl, title);
-      await page.goto(`${baseUrl}/admin/references`, { waitUntil: "networkidle" });
+      await page.goto(`${baseUrl}/references?manage=true`, { waitUntil: "networkidle" });
       const row = page.getByRole("listitem").filter({ hasText: title });
       await row.locator("summary").click({ timeout: SEEN_WITHIN_MS });
       await row.getByRole("button", { name: "Publish" }).click();
@@ -368,7 +369,7 @@ export const FLOWS = {
       await page.getByRole("button", { name: "It lands" }).click();
       await page.waitForFunction(() => document.querySelector("video")?.currentTime === 1);
 
-      await page.goto(`${baseUrl}/admin/references`, { waitUntil: "networkidle" });
+      await page.goto(`${baseUrl}/references?manage=true`, { waitUntil: "networkidle" });
       await row.locator("summary").click({ timeout: SEEN_WITHIN_MS });
       await row.getByRole("button", { name: "Delete" }).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();

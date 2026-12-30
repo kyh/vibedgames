@@ -26,7 +26,7 @@ export const referencesContract = {
     .meta(
       documented({
         description:
-          "Adds a recording to the library as an unpublished clip and starts cutting its frames. Follow with `references.process` until its state is `ready`; an admin then checks and publishes it at /admin/references. Admins only. Backs `vg references add`.",
+          "Adds a recording to the library as an unpublished clip and starts cutting its frames. Follow with `references.process` until its state is `ready`; an admin then checks and publishes it under Manage at /references. Admins only. Backs `vg references add`.",
         errors: [403, 412],
         summary: "Add a reference clip",
       }),
@@ -39,7 +39,7 @@ export const referencesContract = {
     .meta(
       documented({
         description:
-          "Adds an effect to the library as a draft, replacing an earlier draft of it; a live version stays up until an admin publishes this one at /admin/references. Admins only. Backs `vg references add` when it is given a folder.",
+          "Adds an effect to the library as a draft, replacing an earlier draft of it; a live version stays up until an admin publishes this one under Manage at /references. Admins only. Backs `vg references add` when it is given a folder.",
         errors: [403, 412],
         summary: "Add a reference effect",
       }),

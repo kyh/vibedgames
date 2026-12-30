@@ -284,7 +284,7 @@ const addCommand = defineCommand({
   args: addArgs,
   meta: {
     description:
-      "Add recordings and effects to the references library as drafts (admins only). A recording's frames are cut and its text drafted on the server; an effect is uploaded as its folder describes it. Check and publish them at /admin/references.",
+      "Add recordings and effects to the references library as drafts (admins only). A recording's frames are cut and its text drafted on the server; an effect is uploaded as its folder describes it. Check and publish them under Manage at /references.",
     name: "add",
   },
   run: async ({ args, rawArgs }) => {
@@ -315,7 +315,9 @@ const addCommand = defineCommand({
         }
 
         if (drafts.length > 0) {
-          consola.info("Check and publish them at https://www.vibedgames.com/admin/references");
+          consola.info(
+            "Check and publish them at https://www.vibedgames.com/references?manage=true",
+          );
         }
       }
     } catch (error) {

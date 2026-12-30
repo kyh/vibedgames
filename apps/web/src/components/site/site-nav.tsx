@@ -1,28 +1,8 @@
-import { z } from "zod";
-
-import { authClient } from "#/auth/client.ts";
 import { DEFAULT_GAME, featuredGames } from "#/components/game/data.ts";
 import { useGameChromeHidden } from "#/components/game/game-chrome.tsx";
-import type { Account } from "#/components/site/account-menu.tsx";
 import { SiteRail } from "#/components/site/site-rail.tsx";
+import { useAccount } from "#/lib/use-account.ts";
 import { useGameParam, usePathname } from "#/lib/use-game-param.ts";
-
-const adminUser = z.looseObject({ role: z.literal("admin") });
-
-const useAccount: () => Account = () => {
-  const { data, isPending } = authClient.useSession();
-
-  if (data) {
-    const { email, name } = data.user;
-
-    return {
-      status: "signed-in",
-      user: { email, isAdmin: adminUser.safeParse(data.user).success, name },
-    };
-  }
-
-  return { status: isPending ? "pending" : "signed-out" };
-};
 
 const PAGE_TITLES = new Map([
   ["/about", "About"],
