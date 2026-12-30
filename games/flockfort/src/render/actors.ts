@@ -48,7 +48,7 @@ const marked = <T extends THREE.Material>(material: T) => {
   return material;
 };
 
-const paintsFor = (veil: THREE.IUniform<number>) => {
+const paintsFor = () => {
   const face = marked(
     finish(new THREE.MeshLambertMaterial({ depthWrite: false, map: faceMap }), {
       ...CAST,
@@ -60,8 +60,8 @@ const paintsFor = (veil: THREE.IUniform<number>) => {
 
   return {
     face,
-    ink: marked(inked(PAINT.ink, NEAR, veil)),
-    skin: marked(painted({ ...CAST, veil })),
+    ink: marked(inked(PAINT.ink, NEAR)),
+    skin: marked(painted(CAST)),
   };
 };
 
@@ -89,6 +89,8 @@ ghostSkin.opacity = 0.34;
 const ghostMask = painted(CAST);
 
 ghostMask.colorWrite = false;
+
+ghostMask.transparent = true;
 
 const ghostInk = inked(PAINT.ink, NEAR);
 
@@ -235,8 +237,8 @@ export class Actor {
   private cheerAt = -9;
   private flopAt = -9;
   private wasTossed = false;
-  private readonly veil = { value: 1 };
-  private readonly paints = paintsFor(this.veil);
+  private thin = false;
+  private readonly paints = paintsFor();
   /** Whether it comes and goes through leaves, or out in the open. */
   leafy = false;
   /** How far it has sprung up since it was bought, 0 to 1 and a little over. */
@@ -362,6 +364,7 @@ export class Actor {
     into.add(mesh);
     this.meshes.push({ mesh, role: "skin" });
     const mask = new THREE.Mesh(geometry, ghostMask);
+    mask.renderOrder = 0.5;
     mask.visible = false;
     into.add(mask);
     this.masks.push(mask);
@@ -603,8 +606,33 @@ export class Actor {
     return Math.max(0.001, k * (1 + Math.sin(shown * Math.PI) * 0.3));
   }
 
+  private thinOut(there: number) {
+    const thin = there < 1;
+    const { face, ink, skin } = this.paints;
+    face.opacity = there;
+    skin.opacity = there;
+
+    if (ink.uniforms.uFade) {
+      ink.uniforms.uFade.value = there;
+    }
+
+    if (thin !== this.thin) {
+      this.thin = thin;
+      skin.transparent = thin;
+      skin.needsUpdate = true;
+      ink.transparent = thin;
+      this.maskOff();
+    }
+  }
+
+  private maskOff() {
+    for (const mask of this.masks) {
+      mask.visible = this.faint || this.thin;
+    }
+  }
+
   private place(pose: Pose, hop: number, reach: number, shown: number) {
-    this.veil.value = this.leafy ? 1 : shown;
+    this.thinOut(this.leafy ? 1 : shown);
     this.root.position.set(pose.x, 0, pose.y);
     this.root.scale.setScalar(this.swell(shown) * this.grown);
     const shrink = 1 - Math.min(0.6, hop * 0.16);
@@ -1086,9 +1114,7 @@ export class Actor {
 
     this.faint = faint;
 
-    for (const mask of this.masks) {
-      mask.visible = faint;
-    }
+    this.maskOff();
 
     for (const { mesh, role } of this.meshes) {
       mesh.castShadow = !faint && !this.flying && role === "skin";

@@ -51,6 +51,8 @@ interface Fall {
   x: number;
   y: number;
   at: number;
+  /** Whether it has picked a spot beside whoever stands below. */
+  clear: boolean;
   down: boolean;
   split: boolean;
 }
@@ -799,8 +801,39 @@ export class Fx {
   }
 
   fall(x: number, y: number, at: number, now: number) {
-    this.falls.push({ at, down: false, split: false, x, y });
+    this.falls.push({ at, clear: false, down: false, split: false, x, y });
     this.ring(x, y, now, 3.2, "#ff5d4a", 0.9);
+  }
+
+  /** Bring boulders down beside a body, never through it. */
+  sidestep(bodies: { x: number; z: number; wide: number }[], now: number) {
+    for (const f of this.falls) {
+      if (f.clear || f.at - now > 0.6) {
+        continue;
+      }
+
+      f.clear = true;
+      const from = f.x;
+      let left = 0;
+      let right = 0;
+
+      for (const b of bodies) {
+        const room = 1.9 + b.wide;
+        const deep = (b.z - f.y) * 0.6;
+
+        if (Math.abs(deep) < room) {
+          const half = Math.sqrt(room ** 2 - deep ** 2);
+
+          if (Math.abs(b.x - from) < half) {
+            left = Math.min(left, b.x - half - from);
+            right = Math.max(right, b.x + half - from);
+          }
+        }
+      }
+
+      const way = -left < right ? left : right;
+      f.x = from + Math.max(-2.2, Math.min(2.2, way));
+    }
   }
 
   /** Rocks about to land, or just landed. */
@@ -828,8 +861,8 @@ export class Fx {
       const bare = this.clear(w.x, y + w.lift, w.z, 0.5);
 
       if (w.sprite.visible && bare < 1) {
-        w.lift = Math.min(2.6, w.lift + dt * 9);
-        w.seen = w.lift < 2.6 ? w.seen : Math.min(w.seen, bare);
+        w.lift = Math.min(1.3, w.lift + dt * 9);
+        w.seen = w.lift < 1.3 ? w.seen : Math.min(w.seen, bare);
       }
 
       w.sprite.position.set(w.x, y + w.lift, w.z);

@@ -185,8 +185,6 @@ export interface Finish {
   keep?: number;
   /** Draw it this many tiles nearer the eye than it is, so leaves it brushes never cut it. */
   near?: number;
-  /** How much of it is there, 0 to 1: it is brushed in and out in dabs. */
-  veil?: THREE.IUniform<number>;
   /** How far leaves stir in the wind. */
   wind?: number;
   /** Shader functions, and the lines that set `diffuseColor`, for a surface that paints itself. */
@@ -194,18 +192,6 @@ export interface Finish {
 }
 
 const f = (n: number) => n.toFixed(4);
-
-const WHOLLY = { value: 1 };
-
-const VEIL = `
-  uniform float uVeil;
-  vec3 unveil(vec3 tone, vec3 on) {
-    float dab = texture2D(uGrain, on.xy * 0.22 + on.z * 0.13).g;
-    if (dab > mix(0.1, 1.0, uVeil * 2.4)) discard;
-    float there = uVeil < 1.0 ? smoothstep(-0.05, 0.05, mix(0.05, 0.85, uVeil) - dab) : 1.0;
-    vec3 dim = mix(vec3(0.07, 0.23, 0.13), vec3(0.035, 0.035, 0.17), uNight);
-    return mix(mix(dim, tone, 0.3), tone, there);
-  }`;
 
 /** Paint a lit material flat: two tones, a brushed edge, no shine. */
 export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: Finish = {}) => {
@@ -216,7 +202,6 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
     own,
     shade = "#b6a9dc",
     soft = 0,
-    veil = WHOLLY,
     whole = false,
     wind = 0,
   } = look;
@@ -227,7 +212,6 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
     Object.assign(shader.uniforms, world, own?.uniforms, {
       uKeep: { value: keep },
       uShade: tint,
-      uVeil: veil,
     });
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -286,7 +270,6 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
         varying vec2 vFoot;
         uniform vec3 uShade;
         ${ATMOSPHERE}
-        ${VEIL}
         ${own?.helpers ?? ""}`,
       )
       .replace("#include <color_fragment>", `#include <color_fragment>\n${own?.paint ?? ""}`)
@@ -300,13 +283,12 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
         vec3 tone = diffuseColor.rgb * (1.0 + dab * ${f(brush * 3)});
         outgoingLight = mix(tone * uShade, tone * (1.0 + 0.05 * smoothstep(0.62, 0.7, raw)), lit) + emissive;
         outgoingLight = atmosphere(outgoingLight, vFoot, ${whole ? "1.0" : "0.0"});
-        ${veil === WHOLLY ? "" : "outgoingLight = unveil(outgoingLight, vOwn);"}
         #include <opaque_fragment>`,
       );
   };
 
   material.customProgramCacheKey = () =>
-    `paint-${near}-${brush}-${soft}-${whole}-${wind}-${veil === WHOLLY ? "" : "veil"}-${own?.name ?? ""}`;
+    `paint-${near}-${brush}-${soft}-${whole}-${wind}-${own?.name ?? ""}`;
 
   return material;
 };
@@ -323,7 +305,7 @@ export const inkWidth = { value: 1 / 540 };
 const INK = 2.4;
 
 /** The ink line round the cast: the same body again, inside out and a little larger. */
-export const inked = (color: string, near = 0, veil: THREE.IUniform<number> = WHOLLY) =>
+export const inked = (color: string, near = 0) =>
   new THREE.ShaderMaterial({
     fragmentShader: `
       varying vec3 vAt;
@@ -331,12 +313,10 @@ export const inked = (color: string, near = 0, veil: THREE.IUniform<number> = WH
       uniform float uFade;
       varying vec3 vOut;
       varying vec3 vEye;
-      varying vec3 vOwn;
       ${ATMOSPHERE}
-      ${VEIL}
       void main() {
         if (dot(normalize(vOut), normalize(vEye)) < -0.82) discard;
-        gl_FragColor = vec4(unveil(atmosphere(uInk, vAt.xz, 0.0), vOwn), uFade);
+        gl_FragColor = vec4(atmosphere(uInk, vAt.xz, 0.0), uFade);
         #include <colorspace_fragment>
       }`,
     side: THREE.BackSide,
@@ -345,17 +325,14 @@ export const inked = (color: string, near = 0, veil: THREE.IUniform<number> = WH
       uKeep: { value: 0.5 },
       uFade: { value: 1 },
       uInk: { value: new THREE.Color(color) },
-      uVeil: veil,
       uWide: inkWidth,
     },
     vertexShader: `
       varying vec3 vAt;
       varying vec3 vOut;
       varying vec3 vEye;
-      varying vec3 vOwn;
       uniform float uWide;
       void main() {
-        vOwn = position;
         vec4 at = modelMatrix * vec4(position, 1.0);
         vAt = at.xyz;
         vec4 seen = viewMatrix * at;

@@ -269,6 +269,7 @@ export class View {
     this.stackTags(dt);
     this.callOut(now);
     const bodies = this.bodies();
+    this.fx.sidestep(bodies, now);
     const behind = [...bodies];
 
     for (const p of world.pieces.values()) {
@@ -772,27 +773,18 @@ export class View {
 
   private duckRocks(unit: Unit, pose: Pose, now: number) {
     const wide = unit.team === "wolf" ? 2.7 : 2.2;
-    const hero = this.standing();
-    const out = { x: 0, y: 0 };
+    let x = 0;
 
     for (const rock of this.fx.overhead(now)) {
       const off = pose.x - rock.x;
       const deep = (pose.y - rock.y) * 0.7;
 
       if (Math.hypot(off, deep) < wide) {
-        const way = Math.sign(off || unit.skin - 2.5);
-        const near = hero !== null && Math.hypot(hero.x - pose.x, hero.z - pose.y) < 5;
-
-        if (near && Math.sign(hero.x - pose.x) === way) {
-          const back = Math.sign(pose.y - hero.z || deep || 1);
-          out.y += back * Math.sqrt(wide ** 2 - off ** 2) * 1.43 - (pose.y - rock.y);
-        } else {
-          out.x += way * (Math.sqrt(wide ** 2 - deep ** 2) - Math.abs(off));
-        }
+        x += Math.sign(off || unit.skin - 2.5) * (Math.sqrt(wide ** 2 - deep ** 2) - Math.abs(off));
       }
     }
 
-    return out;
+    return x;
   }
 
   private elbow(unit: Unit, pose: Pose, held: boolean, friend: boolean, now: number, dt: number) {
@@ -818,9 +810,7 @@ export class View {
         }
       }
 
-      const out = this.duckRocks(unit, pose, now);
-      x += out.x;
-      y += out.y;
+      x += this.duckRocks(unit, pose, now);
     }
 
     if (held && x === 0 && y === 0) {
@@ -936,8 +926,10 @@ export class View {
       const top = holder.crown();
       const pulled = Math.min(1, held / 0.28);
       const bitten = pulled * pulled * (3 - 2 * pulled);
+      const chest = holder.root.position.z;
+      const front = mouth.z > chest - 0.2 ? Math.max(mouth.z + 0.35, chest + 1.5) : mouth.z;
       const x = from.from.x + (mouth.x - from.from.x) * bitten;
-      const y = from.from.y + (mouth.z - from.from.y) * bitten;
+      const y = from.from.y + (front - from.from.y) * bitten;
       from.x = top.x + (x - top.x) * out;
       from.y = top.z + (y - top.z) * out;
       from.high = top.y * high + Math.max(0, mouth.y - 0.5) * bitten * out;
