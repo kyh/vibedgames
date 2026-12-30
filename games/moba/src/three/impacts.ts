@@ -15,7 +15,7 @@ export const createImpacts = (paint: Draw, shine: Draw) => {
     structure: boolean,
     quiet: boolean,
   ) => {
-    const r = Math.min(200, Math.max(58, radius));
+    const r = Math.min(structure ? 340 : 200, Math.max(58, radius));
     const flash = Math.max(0, 1 - p * 4);
     const spread = 1 - (1 - p) ** 3;
     paint("glow", x, h, y, 2 * r, 2 * r, 0x33_1a_2c, 0.85 * (1 - p), 0, true);
@@ -59,6 +59,64 @@ export const createImpacts = (paint: Draw, shine: Draw) => {
           d,
           0x55_44_50,
           0.55 * Math.sin(Math.PI * p),
+          a + p,
+        );
+      }
+    }
+  };
+
+  const quake = (
+    x: number,
+    h: number,
+    y: number,
+    radius: number,
+    ang: number,
+    arc: number,
+    p: number,
+    quiet: boolean,
+  ) => {
+    const flash = Math.max(0, 1 - p * 5);
+    const spread = 1 - (1 - p) ** 4;
+    const stain = 1 - p ** 3;
+    paint("glow", x, h - 1, y, 1.5 * radius, 1.5 * radius, 0x2a_16_24, 0.6 * stain, 0, true);
+    shine("glow", x, h + 24, y, 1.9 * radius, radius, 0xff_9a_3c, 0.8 * flash);
+
+    for (let i = 0; i < 9; i += 1) {
+      const a = ang - arc + (2 * arc * (i + 0.5 + 0.3 * Math.sin(i * 5))) / 9;
+      const reach = radius * (0.62 + 0.3 * Math.cos(i * 7)) * Math.min(1, p * 9);
+      const cx = x + reach * 0.5 * Math.cos(a);
+      const cy = y + reach * 0.5 * Math.sin(a);
+      paint("spark", cx, h, cy, reach, 13, 0x2b_17_20, 0.9 * stain, a, true);
+      shine("spark", cx, h, cy, reach, 7, 0xff_8a_30, Math.max(0, 1 - p * 2.6), a, true);
+    }
+
+    if (quiet) {
+      return;
+    }
+
+    for (let i = 0; i < 18; i += 1) {
+      const a = ang - arc + (2 * arc * (i + 0.5)) / 18 + 0.2 * Math.sin(i * 9);
+      const t = Math.min(1, p * (1.25 + 0.3 * Math.sin(i * 8)));
+      const reach = radius * (0.3 + 0.62 * (0.5 + 0.5 * Math.cos(i * 13)) * spread);
+      const cx = x + reach * Math.cos(a);
+      const cy = y + reach * Math.sin(a);
+      const height = h + radius * 1.5 * t * (1 - t) * (0.8 + 0.35 * Math.sin(i * 3.7));
+      const size = (15 + 9 * Math.cos(i * 4)) * Math.min(1, 6 * (1 - t));
+      paint("shard", cx, height, cy, size, size, 0x74_52_44, 1, a + t * 6);
+
+      if (i % 2 === 0) {
+        const d = radius * (0.22 + 0.42 * spread);
+        const far = radius * (0.4 + 0.55 * spread);
+
+        paint(
+          "smoke",
+          x + far * Math.cos(a),
+          h + 12 + 34 * p,
+          y + far * Math.sin(a),
+          d,
+          d * 0.7,
+          0xb8_96_78,
+          0.42 * (1 - p) ** 1.5 * Math.min(1, p * 12),
           a + p,
         );
       }
@@ -110,5 +168,5 @@ export const createImpacts = (paint: Draw, shine: Draw) => {
     }
   };
 
-  return { blast, bolt, slash };
+  return { blast, bolt, quake, slash };
 };

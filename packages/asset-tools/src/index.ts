@@ -171,9 +171,11 @@ export {
 } from "./sprite/size-contract.ts";
 
 export {
+  canPaintLegs,
   getDirection,
   renderAnchorPrompt,
   renderPoseBoardPrompt,
+  renderRepairPrompt,
   resolvePoseBoardPreset,
   totalCells,
   withStyle,

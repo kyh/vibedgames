@@ -61,7 +61,7 @@ export const run = (argv: readonly string[]) => {
       fail("--target-height must be a positive integer");
     }
 
-    const written = normalizeCanvas(inputDir, outDir, {
+    const { written } = normalizeCanvas(inputDir, outDir, {
       allowUpscale: !getFlag(args, "no-upscale"),
       canvas: parseSize(getString(args, "canvas")),
       charFill,

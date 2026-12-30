@@ -798,12 +798,56 @@ describe("generate assets", () => {
       (request) => targetOf(request.url).hostname === "queue.upstream",
     );
 
-    assert.equal(submitted && targetOf(submitted.url).pathname, "/openai/gpt-image-2.5/flare/edit");
+    assert.equal(submitted && targetOf(submitted.url).pathname, "/openai/gpt-image-2.6/flare/edit");
     assert.deepStrictEqual(JSON.parse(submitted?.body ?? "null"), {
       image_urls: ["https://media.example/a.png"],
       prompt: "make it night",
       seed: 7,
     });
+  });
+
+  test("models a subject from several views, front first and the rest in order", async () => {
+    await stubFal();
+    routes = { ...routes, other: json(200, { request_id: "request-1", status: "IN_QUEUE" }) };
+
+    await call(
+      generateRouter.model3d,
+      {
+        back_url: "https://media.example/back.png",
+        image_url: "https://media.example/front.png",
+        left_url: "https://media.example/left.png",
+        pose_mode: "a-pose",
+        wait_seconds: 0,
+      },
+      { context: contextAs("user") },
+    );
+
+    const submitted = upstream.requests.find(
+      (request) => targetOf(request.url).hostname === "queue.upstream",
+    );
+
+    assert.equal(submitted && targetOf(submitted.url).pathname, "/meshy/v7.1/multi-image-to-3d");
+    assert.deepStrictEqual(JSON.parse(submitted?.body ?? "null"), {
+      image_urls: [
+        "https://media.example/front.png",
+        "https://media.example/left.png",
+        "https://media.example/back.png",
+      ],
+      pose_mode: "a-pose",
+    });
+  });
+
+  test("refuses a back view without the front, before anything is fetched", async () => {
+    await stubFal();
+    await assert.rejects(
+      call(
+        generateRouter.model3d,
+        { back_url: "https://media.example/back.png", prompt: "a knight", wait_seconds: 0 },
+        { context: contextAs("user") },
+      ),
+      { code: "BAD_REQUEST" },
+    );
+    assert.deepEqual(fetchedUrls(), []);
   });
 
   test("refuses a video's last frame without its first, before anything is fetched", async () => {

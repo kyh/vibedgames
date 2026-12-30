@@ -103,7 +103,7 @@ export const ASSET_TOOLS = {
     load: rawTool(async () => await import("./asset/sprite-presets.ts")),
   },
   "sprite-prompt": {
-    description: "Write the generation prompt for a sprite anchor or pose board.",
+    description: "Write the prompt for a sprite anchor or pose board, or to repair a board.",
     load: rawTool(async () => await import("./asset/sprite-prompt.ts")),
   },
   "tilemap-editor": {

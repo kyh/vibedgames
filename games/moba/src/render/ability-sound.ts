@@ -24,7 +24,7 @@ export interface SynthNoise {
 
 export type AbilityNote = SynthTone | SynthNoise;
 
-const tone: (
+export const tone: (
   freq: number,
   dur: number,
   type: OscillatorType,
@@ -41,7 +41,7 @@ const tone: (
   type,
 });
 
-const air: (
+export const air: (
   dur: number,
   gain: number,
   frequency: number,

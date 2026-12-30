@@ -4,16 +4,33 @@ import path from "node:path";
 import { writeJsonFile } from "../asset/paths.ts";
 import { Bitmap } from "../image/raster.ts";
 import type { RGB } from "../image/raster.ts";
+import {
+  describeCharacter,
+  measureDrawnSize,
+  paletteColors,
+  readCharacter,
+  writeCharacter,
+} from "./character.ts";
+import type { SpriteCharacter } from "./character.ts";
 import { cleanChroma } from "./chroma.ts";
 import { globFrames } from "./frames.ts";
+import { restoreLegs, unswappedLegs } from "./leg-paint.ts";
 import { normalizeCanvas } from "./normalize.ts";
 import { packSpritesheet } from "./pack.ts";
 import { DEFAULT_SNAP_CONFIG, snapImage } from "./pixel-snap.ts";
+import type { SnapConfig } from "./pixel-snap.ts";
 import { actionFacts } from "./presets.ts";
+import { isLegCycle } from "./prompt.ts";
 import { runQc } from "./qc.ts";
 import type { QcReport } from "./qc.ts";
 import { recoverFrames } from "./recover.ts";
 import { buildSequenceGif } from "./sequence-gif.ts";
+
+/** A repaired copy of a board, and which of its frames to use, counted from 1. */
+export interface FramePatch {
+  board: string;
+  frames: readonly number[];
+}
 
 /** What `processSheet` turns a pose board into, and how. */
 export interface ProcessSheetOptions {
@@ -31,6 +48,15 @@ export interface ProcessSheetOptions {
   qc?: boolean;
   /** Cut frames at their components instead of the uniform grid. */
   recover?: boolean;
+  /**
+   * The character's JSON file, shared by all its actions. The first action
+   * writes its size and palette there; later ones are matched to it.
+   */
+  character?: string;
+  /** Frames to take from a repaired copy of the board, in place of this board's own. */
+  patch?: FramePatch;
+  /** The legs' own colour, for a board drawn with painted legs. */
+  legColor?: RGB;
   /** Receives each non-fatal problem; defaults to stderr. */
   warn?: (message: string) => void;
 }
@@ -47,6 +73,8 @@ export interface ProcessSheetResult {
   gif: string;
   runtimeFrames: string;
   qc: QcReport | null;
+  /** Null without `character`. `drawnSize` is 1.1 when this board drew the character 10% larger. */
+  character: { file: string; created: boolean; drawnSize: number | null } | null;
 }
 
 const RUNTIME_CANVAS = { height: 256, width: 256 };
@@ -110,11 +138,63 @@ const recoverGrid = (
   }
 };
 
-const pixelSnapFrames = (framesDir: string, kColors: number) => {
+const patchFrames = (
+  cellsDir: string,
+  { board, frames }: FramePatch,
+  count: number,
+  cut: (board: string, outDir: string) => number,
+) => {
+  const missing = frames.find((frame) => frame < 1 || frame > count);
+
+  if (missing !== undefined) {
+    throw new Error(`cannot patch frame ${missing}: this sheet has frames 1 to ${count}`);
+  }
+
+  const patchDir = path.join(cellsDir, "_patch");
+  cut(board, patchDir);
+
+  for (const frame of frames) {
+    const target = path.join(cellsDir, frameName(frame));
+    const { height, width } = Bitmap.fromFile(target);
+    Bitmap.fromFile(path.join(patchDir, frameName(frame)))
+      .resize(width, height, "lanczos")
+      .toFile(target);
+  }
+
+  rmSync(patchDir, { recursive: true });
+};
+
+const checkLegs = (
+  leads: readonly (number | null)[],
+  action: string,
+  warn: (message: string) => void,
+) => {
+  const unpainted = leads.flatMap((lead, i) => (lead === null ? [i + 1] : []));
+
+  if (unpainted.length > 0) {
+    warn(`no red and blue leg found in frame ${unpainted.join(", ")}; look at those cells`);
+  }
+
+  if (isLegCycle(action)) {
+    for (const [first, second] of unswappedLegs(leads)) {
+      warn(
+        `frames ${first} and ${second} have the same leg in front, so the ${action} limps; ` +
+          `repair the one that differs from its prompt`,
+      );
+    }
+  }
+};
+
+const readFrames = (dir: string) => globFrames(dir).map((file) => Bitmap.fromFile(file));
+
+const pixelSnapFrames = (
+  framesDir: string,
+  config: Pick<SnapConfig, "kColors" | "palette" | "step">,
+) => {
   const paths = globFrames(framesDir, "frame-*.png");
 
   if (paths.length === 0) {
-    return;
+    return 1;
   }
 
   const images = paths.map((p) => Bitmap.fromFile(p));
@@ -131,7 +211,7 @@ const pixelSnapFrames = (framesDir: string, kColors: number) => {
 
   const stripPath = path.join(framesDir, "_snap_strip.png");
   strip.toFile(stripPath);
-  const snapped = snapImage(stripPath, { ...DEFAULT_SNAP_CONFIG, kColors });
+  const snapped = snapImage(stripPath, { ...DEFAULT_SNAP_CONFIG, ...config });
   unlinkSync(stripPath);
 
   const fw = Math.floor(snapped.width / n);
@@ -140,6 +220,179 @@ const pixelSnapFrames = (framesDir: string, kColors: number) => {
     const right = i === n - 1 ? snapped.width : (i + 1) * fw;
     snapped.crop({ bottom: snapped.height, left: i * fw, right, top: 0 }).toFile(framePath);
   }
+
+  return strip.width / snapped.width;
+};
+
+const levelRows = (framesDir: string, cols: number) => {
+  const frames = globFrames(framesDir).map((file) => ({ file, image: Bitmap.fromFile(file) }));
+  const bottoms = frames.map(({ image }) => image.getBBox()?.bottom ?? 0);
+
+  const grounds = Array.from({ length: Math.ceil(frames.length / cols) }, (_, row) =>
+    Math.max(...bottoms.slice(row * cols, (row + 1) * cols)),
+  );
+
+  const ground = Math.min(...grounds.filter((y) => y > 0));
+
+  for (const [i, { file, image }] of frames.entries()) {
+    const lift = (grounds[Math.floor(i / cols)] ?? ground) - ground;
+    const top = image.getBBox()?.top ?? 0;
+
+    if (lift > 0 && lift <= top) {
+      const level = Bitmap.create(image.width, image.height);
+      level.paste(image, 0, -lift);
+      level.toFile(file);
+    }
+  }
+};
+
+const readKnownCharacter = (file: string | undefined, pixelSnap: boolean) => {
+  const known = file === undefined ? null : readCharacter(file);
+
+  if (known && known.pixelArt !== pixelSnap) {
+    throw new Error(
+      `${file} was made ${known.pixelArt ? "with" : "without"} pixel snapping; ` +
+        `process every action of a character the same way`,
+    );
+  }
+
+  return known;
+};
+
+const findCharacter = (
+  keyedDir: string,
+  known: SpriteCharacter | null,
+  warn: (message: string) => void,
+) => {
+  const drawn = readFrames(keyedDir);
+  const drawnSize = known ? measureDrawnSize(drawn, known) : null;
+
+  if (known && drawnSize === null) {
+    warn(
+      `could not find the head from ${known.action} in these frames, so their size is a guess; ` +
+        `compare the two review gifs`,
+    );
+  }
+
+  return { drawn, drawnSize };
+};
+
+const keyCells = (
+  cellsDir: string,
+  keyedDir: string,
+  options: {
+    action: string;
+    chroma: RGB;
+    legColor: RGB | undefined;
+    warn: (message: string) => void;
+  },
+) => {
+  const { action, chroma, legColor, warn } = options;
+
+  const leads = globFrames(cellsDir, "frame-*.png").map((framePath) => {
+    const cell = Bitmap.fromFile(framePath);
+    const legs = legColor ? restoreLegs(cell, legColor, chroma) : { image: cell, lead: null };
+    const { image } = cleanChroma(legs.image, { chroma });
+    image.toFile(path.join(keyedDir, path.basename(framePath)));
+
+    return legs.lead;
+  });
+
+  if (legColor) {
+    checkLegs(leads, action, warn);
+  }
+};
+
+const placeFrames = (
+  keyedDir: string,
+  runtimeDir: string,
+  options: {
+    action: string;
+    charFill: number;
+    characterFile: string | undefined;
+    cols: number;
+    known: SpriteCharacter | null;
+    pixelSnap: boolean;
+    snapKColors: number;
+    warn: (message: string) => void;
+  },
+) => {
+  const { action, charFill, characterFile, cols, known, pixelSnap, snapKColors, warn } = options;
+  const { drawn, drawnSize } = findCharacter(keyedDir, known, warn);
+
+  const pixelSize = pixelSnap
+    ? pixelSnapFrames(keyedDir, {
+        kColors: snapKColors,
+        palette: known ? paletteColors(known) : undefined,
+        step: known ? known.pixelSize * (drawnSize ?? 1) : undefined,
+      })
+    : 1;
+
+  if (isLegCycle(action)) {
+    levelRows(keyedDir, cols);
+  }
+
+  const wantedScale = known && (pixelSnap ? known.scale : known.scale / (drawnSize ?? 1));
+
+  const { scale } = normalizeCanvas(keyedDir, runtimeDir, {
+    canvas: RUNTIME_CANVAS,
+    charFill,
+    glob: "frame-*.png",
+    pixelArt: pixelSnap,
+    scale: wantedScale,
+  });
+
+  if (wantedScale !== null && scale < wantedScale) {
+    warn(
+      `${action} does not fit a ${RUNTIME_CANVAS.width}px frame at the character's size and was ` +
+        `shrunk; start the character over with a lower char fill`,
+    );
+  }
+
+  if (characterFile !== undefined && !known) {
+    writeCharacter(
+      characterFile,
+      describeCharacter({
+        action,
+        drawn,
+        pixelArt: pixelSnap,
+        pixelSize,
+        processed: readFrames(keyedDir),
+        scale,
+      }),
+    );
+  }
+
+  return drawnSize;
+};
+
+const writeSheet = (
+  outDir: string,
+  runtimeDir: string,
+  { action, fps, frames }: { action: string; fps: number; frames: number },
+) => {
+  const spritesheet = path.join(outDir, "spritesheet.png");
+  const manifest = path.join(outDir, "spritesheet.json");
+  const packed = packSpritesheet(runtimeDir, spritesheet, { action, fps, glob: "frame-*.png" });
+  packed.sheet.toFile(spritesheet);
+  writeJsonFile(manifest, packed.manifest);
+
+  const reviewDir = path.join(outDir, "review");
+  const gif = path.join(reviewDir, `${action}.gif`);
+  const delayMs = Math.round(1000 / fps);
+
+  const gifBytes = buildSequenceGif(
+    Array.from({ length: frames }, (_, i) => ({
+      delayMs,
+      path: path.join(runtimeDir, frameName(i + 1)),
+    })),
+    null,
+  );
+
+  mkdirSync(reviewDir, { recursive: true });
+  writeFileSync(gif, gifBytes);
+
+  return { gif, manifest, spritesheet };
 };
 
 /**
@@ -155,9 +408,12 @@ export const processSheet: (options: ProcessSheetOptions) => ProcessSheetResult 
     action,
     board,
     charFill = 0.5,
+    character: characterFile,
     chroma = [0, 255, 0],
     cols,
+    legColor,
     outDir,
+    patch,
     pixelSnap = true,
     qc: runSheetQc = true,
     recover = false,
@@ -166,57 +422,46 @@ export const processSheet: (options: ProcessSheetOptions) => ProcessSheetResult 
     warn = (message) => process.stderr.write(`warning: ${message}\n`),
   } = options;
 
+  const known = readKnownCharacter(characterFile, pixelSnap);
   const { defaultFrames, fps } = actionFacts(action);
   const frames = options.frames ?? Math.min(defaultFrames, rows * cols);
 
   const dCells = path.join(outDir, "cells");
   const dKeyed = path.join(outDir, "_keyed");
   const dRuntime = path.join(outDir, "runtime");
-  const dReview = path.join(outDir, "review");
 
   for (const dir of [dCells, dKeyed, dRuntime]) {
     rmSync(dir, { force: true, recursive: true });
   }
 
-  const n = recover
-    ? recoverGrid(board, rows, cols, frames, dCells, warn)
-    : sliceGrid(board, rows, cols, frames, dCells, warn);
+  const cut = (from: string, to: string) =>
+    (recover ? recoverGrid : sliceGrid)(from, rows, cols, frames, to, warn);
 
-  for (const framePath of globFrames(dCells, "frame-*.png")) {
-    const result = cleanChroma(Bitmap.fromFile(framePath), { chroma });
-    result.image.toFile(path.join(dKeyed, framePath.slice(dCells.length + 1)));
+  const n = cut(board, dCells);
+
+  if (patch) {
+    patchFrames(dCells, patch, n, cut);
   }
 
-  if (pixelSnap) {
-    pixelSnapFrames(dKeyed, snapKColors);
-  }
+  keyCells(dCells, dKeyed, { action, chroma, legColor, warn });
 
-  normalizeCanvas(dKeyed, dRuntime, {
-    canvas: RUNTIME_CANVAS,
+  const drawnSize = placeFrames(dKeyed, dRuntime, {
+    action,
     charFill,
-    glob: "frame-*.png",
-    pixelArt: pixelSnap,
+    characterFile,
+    cols,
+    known,
+    pixelSnap,
+    snapKColors,
+    warn,
   });
 
-  const spritesheet = path.join(outDir, "spritesheet.png");
-  const manifest = path.join(outDir, "spritesheet.json");
-  const packed = packSpritesheet(dRuntime, spritesheet, { action, fps, glob: "frame-*.png" });
-  packed.sheet.toFile(spritesheet);
-  writeJsonFile(manifest, packed.manifest);
-
-  const gif = path.join(dReview, `${action}.gif`);
-  const delayMs = Math.round(1000 / fps);
-
-  const gifBytes = buildSequenceGif(
-    Array.from({ length: n }, (_, i) => ({ delayMs, path: path.join(dRuntime, frameName(i + 1)) })),
-    null,
-  );
-
-  mkdirSync(dReview, { recursive: true });
-  writeFileSync(gif, gifBytes);
+  const { gif, manifest, spritesheet } = writeSheet(outDir, dRuntime, { action, fps, frames: n });
 
   return {
     action,
+    character:
+      characterFile === undefined ? null : { created: !known, drawnSize, file: characterFile },
     fps,
     frames: n,
     gif,
