@@ -12,12 +12,14 @@ import BAKE from "./bake.py";
 import FBX_TO_GLB from "./fbx_to_glb.py";
 import PRELUDE from "./prelude.py";
 import RENDER from "./render.py";
+import REPAINT from "./repaint.py";
 
 const BLENDER_SCRIPTS = {
   "add-animations": ADD_ANIMATIONS,
   bake: BAKE,
   "fbx-to-glb": FBX_TO_GLB,
   render: RENDER,
+  repaint: REPAINT,
 } as const;
 
 export type BlenderRecipe = keyof typeof BLENDER_SCRIPTS;

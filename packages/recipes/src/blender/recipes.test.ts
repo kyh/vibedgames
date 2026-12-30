@@ -53,6 +53,13 @@ const materialOf = (document: Document) => {
   return material;
 };
 
+const repaint = async (picture: string) =>
+  await runRecipe("repaint", {
+    params: {},
+    files: { model_url: at("box.glb"), front_url: at(`${picture}.png`) },
+    out: at(`repaint-${picture}`),
+  });
+
 const FIXTURES = `
 import bpy
 
@@ -108,6 +115,33 @@ def sphere(segments, file, color, metallic, roughness):
     shader.inputs["Roughness"].default_value = roughness
     bpy.context.object.data.materials.append(material)
     bpy.ops.export_scene.gltf(filepath=file)
+
+def picture(name, w, h, box, left, right):
+    image = bpy.data.images.new(name, w, h)
+    x0, x1, y0, y1 = box
+    image.pixels.foreach_set([v for y in range(h) for x in range(w) for v in (
+        (1, 1, 1, 1) if not (x0 <= x < x1 and y0 <= y < y1) else left if x < w / 2 else right)])
+    return image
+
+# A blue box, wider than deep and turned to face +X, with two-colour pictures of its front.
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.mesh.primitive_cube_add(size=1, scale=(1, 2, 2))
+bpy.ops.object.transform_apply(scale=True)
+paint = bpy.data.materials.new("paint")
+paint.use_nodes = True
+texture = paint.node_tree.nodes.new("ShaderNodeTexImage")
+texture.image = picture("blue", 256, 256, (0, 256, 0, 256), (0, 0, 1, 1), (0, 0, 1, 1))
+texture.image.pack()
+shader = next(n for n in paint.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+paint.node_tree.links.new(texture.outputs["Color"], shader.inputs["Base Color"])
+bpy.context.object.data.materials.append(paint)
+bpy.ops.export_scene.gltf(filepath=${py("box.glb")})
+bpy.data.scenes[0].view_settings.view_transform = "Standard"
+for name, box in (("front", (40, 200, 40, 200)), ("tall", (100, 140, 20, 220))):
+    image = picture(name, 240, 240, box, (1, 0, 0, 1), (0, 1, 0, 1))
+    image.filepath_raw = ${py("")} + "/" + name + ".png"
+    image.file_format = "PNG"
+    image.save()
 
 sphere(48, ${py("high.glb")}, (1, 0, 0, 1), 1.0, 0.25)
 sphere(16, ${py("low.glb")}, (0, 0, 1, 1), 0.0, 1.0)
@@ -267,5 +301,35 @@ bpy.context.object.data.materials.append(glow)
     assert.ok(material.getOcclusionTexture());
     assert.ok(material.getBaseColorTexture());
     assert.ok(material.getMetallicRoughnessTexture());
+  });
+
+  test("a picture is painted onto the side of the model it shows, the right way round", async () => {
+    const { outputs, result } = await repaint("front");
+
+    assert.partialDeepStrictEqual(result, { faces_degrees: 90 });
+    const [glb] = outputs;
+    assert.ok(glb);
+
+    await execute(
+      "repainted",
+      `
+import bpy
+bpy.ops.import_scene.gltf(filepath=${JSON.stringify(glb.path)})
+box = next(o for o in bpy.context.scene.objects if o.type == "MESH")
+image = next(n.image for n in box.active_material.node_tree.nodes if n.type == "TEX_IMAGE")
+w, h = image.size
+front = next(p for p in box.data.polygons if (box.matrix_world.to_3x3() @ p.normal).x > 0.9)
+corners = [(box.matrix_world @ box.data.vertices[box.data.loops[i].vertex_index].co,
+            box.data.uv_layers.active.data[i].uv) for i in front.loop_indices]
+middle = sum((uv for _, uv in corners[1:]), corners[0][1].copy()) / len(corners)
+for place, uv in corners:
+    u, v = middle.lerp(uv, 0.5)
+    red, green = image.pixels[(int(v * h) * w + int(u * w)) * 4:][:2]
+    # Facing the camera from +X, the picture's left half is the box's -Y side.
+    assert (red > 0.8 and green < 0.2) == (place.y < 0), (tuple(place), red, green)
+`,
+    );
+
+    await assert.rejects(repaint("tall"), /outline matches only/u);
   });
 });

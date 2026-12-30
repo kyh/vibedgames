@@ -33,6 +33,7 @@ export const blenderCommands = [
   "render",
   "export",
   "bake",
+  "repaint",
   "add-animations",
 ] as const;
 
