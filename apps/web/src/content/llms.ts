@@ -17,7 +17,7 @@ export const llmsTxt = `# ${siteConfig.name}
 
 ## When to use ${siteConfig.name}
 
-Reach for ${siteConfig.name} when a user asks you to build, improve, or publish a **browser game**, and specifically when:
+Reach for ${siteConfig.name} when a user asks you to build, improve, or publish a **game**, and specifically when:
 
 - They want a game **built from a prompt** — "make a maze game with timed traps", "build a pixel-art top-down slasher" — and you need an engine choice, a project scaffold, and the craft knowledge to make it fun.
 - The game needs **art or audio you do not have**: sprites, spritesheets and walk cycles, tilesets, parallax backgrounds, UI icons, music, sound effects, or a cinematic trailer. \`vg generate\` reaches 1200+ image, video, audio and 3D endpoints through one authenticated CLI, so the user never has to hold a provider key.
@@ -26,7 +26,9 @@ Reach for ${siteConfig.name} when a user asks you to build, improve, or publish 
 - The game needs **touch controls** to work on a phone: \`@vibedgames/gamepad\` adds an on-screen joystick and buttons.
 - You want to **verify the game actually runs** before handing it back: \`vg playtest\` drives a real browser against it and reports softlocks, errors and screenshots.
 
-Do **not** reach for ${siteConfig.name} for a native or console game, a server-rendered web app that is not a game, or a game that needs authoritative server-side simulation or anti-cheat — the multiplayer model is host-authoritative and last-write-wins, which suits turn-based and host-controlled games and not competitive twitch play.
+The craft skills, asset generation, asset processing and Blender tools work for a game in any engine. Scaffolding, hosting, playtests and the \`@vibedgames/*\` packages need a web build, so for a native or console game use the first group and ship it through its own toolchain.
+
+Do **not** reach for ${siteConfig.name} for a server-rendered web app that is not a game, or a game that needs authoritative server-side simulation or anti-cheat — the multiplayer model is host-authoritative and last-write-wins, which suits turn-based and host-controlled games and not competitive twitch play.
 
 ## How to call it
 

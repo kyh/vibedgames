@@ -1,6 +1,6 @@
 ---
 name: teach-me
-description: "Teach the user to build browser games themselves across sessions, by building real games together. Use when they say they want to learn or make it themselves. Not for building a game for them."
+description: "Teach the user to build games themselves across sessions, by building real games together. Use when they say they want to learn or make it themselves. Not for building a game for them."
 ---
 
 # Teach game development

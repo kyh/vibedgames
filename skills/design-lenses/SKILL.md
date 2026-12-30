@@ -53,7 +53,7 @@ fun. Any "true" = automatic blocker; fix or iterate before polishing:
 ## The lens battery
 
 (All lenses Schell unless noted; questions paraphrased. "Smell" = the
-browser-game failure mode.)
+failure mode it catches.)
 
 **Experience**
 
