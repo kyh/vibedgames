@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** A model input to upload: what its storage slot is opened for. */
+/** A model input to upload: what its upload URL is signed for. */
 export const uploadInput = z.object({
   contentType: z
     .string()
