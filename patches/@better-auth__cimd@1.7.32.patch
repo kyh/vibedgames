@@ -1,0 +1,13 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 6e79249d4cf186e7f74bcbfc70cf6f58f9dc0204..268147d03ee74e04250d8145609e23c614901a12 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -241,7 +241,7 @@ function validateCimdMetadata(clientIdUrl, raw, options = {}) {
+ 		valid: true,
+ 		metadata: {
+ 			...doc,
+-			token_endpoint_auth_method: doc.token_endpoint_auth_method ?? "none"
++			token_endpoint_auth_method: Array.isArray(raw.token_endpoint_auth_methods_supported) && raw.token_endpoint_auth_methods_supported.includes("none") ? "none" : doc.token_endpoint_auth_method ?? "none"
+ 		},
+ 		...warnings.length > 0 ? { warnings } : {}
+ 	};

@@ -1,7 +1,8 @@
 import { OAUTH_SCOPES } from "@repo/contract/auth/oauth-scopes";
+import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/lib/toast";
+import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
@@ -87,12 +88,8 @@ export const ConnectedAppsSettings = () => {
                       {granted.length > 0 && (
                         <ul className="mt-2 flex flex-wrap gap-1">
                           {granted.map(([scope, label]) => (
-                            <li
-                              key={scope}
-                              title={label}
-                              className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs"
-                            >
-                              {scope}
+                            <li key={scope} title={label} className="flex">
+                              <Badge mono>{scope}</Badge>
                             </li>
                           ))}
                         </ul>

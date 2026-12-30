@@ -242,7 +242,10 @@ export class Bitmap {
   }
 
   static fromFile(file: string) {
-    const buffer = readFileSync(file);
+    return Bitmap.fromBuffer(readFileSync(file));
+  }
+
+  static fromBuffer(buffer: Buffer) {
     const { width, height, data } = decodePng(buffer);
 
     return new Bitmap(width, height, data);

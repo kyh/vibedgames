@@ -589,6 +589,7 @@ const pushHitFx = (
   w.fx.push({
     amount: Math.round(leftover),
     attackerHero: attacker?.hero?.defId,
+    by: attacker?.id,
     crit: opts.crit,
     dtype,
     isAttack: opts.isAttack,

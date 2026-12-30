@@ -1,4 +1,4 @@
-import { toast } from "@repo/ui/lib/toast";
+import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation } from "@tanstack/react-query";
 
 import { authFailureOf } from "#/auth/auth-failure.ts";

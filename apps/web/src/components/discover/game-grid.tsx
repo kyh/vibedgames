@@ -6,7 +6,7 @@ import { preload } from "react-dom";
 import { useWebHaptics } from "web-haptics/react";
 
 import type { FeaturedGame } from "#/components/game/data.ts";
-import { CATEGORY_LABELS, DEFAULT_GAME } from "#/components/game/data.ts";
+import { CATEGORY_LABELS, coverLayout, DEFAULT_GAME } from "#/components/game/data.ts";
 
 const TALL_CARDS = new Set(["bonk-derby", "flappy-dragons", "pacman", "starfall"]);
 
@@ -81,7 +81,7 @@ const GameCard = ({ game, eager, morphs, onOpen }: GameCardProps) => {
       onFocus={() => {
         preloadFullPageCover(game);
       }}
-      style={{ viewTransitionName: morphs ? "game-cover" : undefined }}
+      style={morphs ? coverLayout(game.slug).transition : undefined}
       className="group bg-muted relative block size-full overflow-clip rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-white md:rounded-xl"
     >
       <img
@@ -134,7 +134,7 @@ export const GameGrid = ({
               animate={CARD_SHOWN}
               exit={{ ...CARD_HIDDEN, transition: { duration: 0.2, ease: "easeOut" } }}
               transition={{ duration: 0.4, ease: [0.32, 0.72, 0, 1] }}
-              className={cn("p-1 md:p-[5px]", isTall(game) ? "row-span-26" : "row-span-9")}
+              className={cn("p-1 md:p-1.25", isTall(game) ? "row-span-26" : "row-span-9")}
             >
               <GameCard
                 game={game}

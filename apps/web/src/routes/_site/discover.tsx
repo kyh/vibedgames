@@ -57,7 +57,7 @@ const DiscoverPage = () => {
         doc={discoverDoc}
         note="Playing on this page needs JavaScript. Every game is also a standalone page you can open directly."
       />
-      <main className="px-1 pt-rail pb-36 md:pt-[calc(var(--spacing-rail)-5px)] md:pr-[5px] md:pl-[calc(var(--spacing-rail)-5px)]">
+      <main className="px-1 pt-rail pb-36 md:pt-[calc(var(--spacing-rail)-5px)] md:pr-1.25 md:pl-[calc(var(--spacing-rail)-5px)]">
         <GameGrid games={games} activeSlug={game} />
         {games.length === 0 && (
           <NoMatches

@@ -11,7 +11,7 @@ import {
   PILL_SECONDARY,
   Showcase,
   TitleChip,
-} from "#/components/site/landing.tsx";
+} from "#/components/site/sections.tsx";
 import { installMcp, installMcpDoc, MCP_URL } from "#/content/install.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
 import { headingId } from "#/lib/doc.ts";
@@ -30,7 +30,7 @@ const McpPage = () => (
             A game{" "}
             <span className="whitespace-nowrap">
               studio
-              <TitleChip className="bg-foreground text-background">
+              <TitleChip>
                 <Logo />
               </TitleChip>
             </span>
@@ -38,8 +38,8 @@ const McpPage = () => (
             inside your{" "}
             <span className="whitespace-nowrap">
               agent
-              <TitleChip className="bg-secondary text-foreground px-[0.18em]">
-                <ClaudeIcon className="text-[#d97757]" />
+              <TitleChip tone="quiet">
+                <ClaudeIcon className="text-claude" />
                 <CodexIcon />
                 <CursorIcon />
               </TitleChip>

@@ -24,34 +24,36 @@ Every step is a `vg asset` command — no Python, no `uv`, nothing else to insta
 #    reference). Make it with `vg asset sprite-prompt anchor` (make-pixel-art's Recipe 1
 #    prompts a white background, which process-sheet's chroma key can't cut cleanly).
 #    The prompt treats image 1 as the identity: run it as an edit of the character
-#    image (e.g. make-pixel-art Recipe 1's CHARACTER_URL) with nano-banana-pro/edit:
+#    image (e.g. make-pixel-art Recipe 1's CHARACTER_URL), as in step 2:
 vg asset sprite-prompt anchor --direction e --chroma '#00FF00'
 
-# 1. FRAME COUNT comes from `animate-sprites` → Frame budgets (that table owns it; attack
-#    here: 6). Pass it as --frames to steps 2 and 4. sprite-presets gives the fps
-#    and loop policy; its defaultFrames run higher than the budgets, so don't use them:
-vg asset sprite-presets --action attack --json
+# 1. PROMPT — the pose board: what each frame shows, on an implied grid.
+#    FRAME COUNT comes from `animate-sprites` → Frame budgets (that table owns it; here 8).
+#    Pick the board that count fills, so no cell is wasted:
+#      six = 3x2, 1536x1024 · eight = 4x2, 2048x1024 · standard = 4x3, up to 12 frames
+#    --paint-legs is for a walk or run seen from the side (see "Legs that take turns"):
+vg asset sprite-prompt pose-board --action walk --direction e --frames 8 \
+  --pose-board eight --paint-legs --chroma '#00FF00'
 
-# 2. PROMPT — get the labeled pose-board prompt (per-frame semantic poses on an
-#    implied 4x3 grid, identical-character + no-shadow litany, the craft):
-vg asset sprite-prompt pose-board --action attack --direction e --frames 6 \
-  --frame-prompt-style specific --pose-board standard --style lobit-v1 --chroma '#00FF00'
+# 2. GENERATE the board with the anchor as the identity reference, at the board's
+#    exact size. Without `background: opaque` the model may drop the matte:
+vg generate run openai/gpt-image-2.6/flare/edit --prompt "<from step 1>" \
+  --image_urls '["<anchor_url>"]' --image_size '{"width":2048,"height":1024}' \
+  --background opaque --quality high --download <run>/board.png --json
 
-# 3. GENERATE the pose board with the anchor as the identity reference. The board
-#    is a 4-col x 3-row grid; the first N cells are the frames (4:3 aspect). Use 2K
-#    so each cell clears ~512px — pixel snapping (step 4) needs that resolution to
-#    recover a clean grid:
-vg generate run fal-ai/nano-banana-pro/edit --prompt "<from step 2>" \
-  --image_urls '["<anchor_url>"]' --aspect_ratio "4:3" --resolution "2K" \
-  --download game-assets/hero/runs/<timestamp>-attack/board.png --json
+# 3. LOOK at every cell before going on, and repair the ones that are wrong
+#    (see "Fix one frame, not the board").
 
-# 4. PROCESS into runtime frames with ONE command, with the same --frames (without
-#    it process-sheet falls back to the preset's own count). Default = naive uniform
-#    slice (the robust path). Add --recover to re-center a pose that drifted off its
-#    cell (it falls back to the uniform slice if it can't, so passing it is always safe):
-vg asset process-sheet game-assets/hero/runs/<timestamp>-attack/board.png --action attack \
-  --rows 3 --cols 4 --frames 6 --out-dir game-assets/hero/runs/<timestamp>-attack
+# 4. PROCESS into runtime frames, with the same --frames and the board's grid. Give
+#    every action of one character the same --character file. --leg-color goes with
+#    --paint-legs: the legs' real color, read off the anchor:
+vg asset process-sheet <run>/board.png --action walk --rows 2 --cols 4 --frames 8 \
+  --character game-assets/hero/character.json --leg-color '#5D1B3E' --out-dir <run>
 ```
+
+`<run>` is `game-assets/<slug>/runs/<timestamp>-<action>`. `vg asset sprite-presets
+--action walk --json` gives the fps and loop policy; its `defaultFrames` run higher
+than the budgets, so don't use them.
 
 > **`--download x.png` does not make the file a PNG.** The model chooses the
 > output format, so an endpoint that answers JPEG writes JPEG bytes into the
@@ -59,7 +61,7 @@ vg asset process-sheet game-assets/hero/runs/<timestamp>-attack/board.png --acti
 > rejects it with `Not a PNG file (bad signature)`. `vg generate` warns when
 > the bytes contradict the extension; when it does, pick an endpoint that
 > returns PNG rather than trying to convert (there is no converter in this
-> toolkit, and no ImageMagick/ffmpeg to fall back on). `nano-banana-pro/edit`
+> toolkit, and no ImageMagick/ffmpeg to fall back on). `gpt-image-2.6/flare/edit`
 > returns PNG; `flux/dev` returns JPEG.
 
 The deliverable is `<out-dir>/spritesheet.png` + `spritesheet.json`, with
@@ -83,6 +85,54 @@ this.anims.create({
 
 Ship it as PNG or **lossless** WebP, never lossy (`prepare-assets` → PNG dimension listing). process-sheet packs one 256-px row (fine up to 16 frames); for more, repack `runtime/` with `vg asset pack-spritesheet --columns` so no side exceeds 4096 px — mobile GPUs load a wider strip as an empty texture.
 
+## Legs that take turns
+
+An image model draws the same leg in front in both halves of a walk or run, whatever
+the words say, and the cycle limps. Paint fixes it: `--paint-legs` asks for one red leg
+and one blue leg and names the leading color in every frame. `process-sheet --leg-color`
+then gives both legs their own color back, the far one darker, and keeps their shading.
+
+- It also compares the two halves. `frames 1 and 4 have the same leg in front` means that
+  one of them is wrong: the painted cells are in `<run>/cells/`, and the prompt says which
+  color leads. Repair that frame.
+- It cannot see depth. Look for a cell where the blue leg covers the red one, and repair it.
+- Do not ask the model to put the colors back: it sometimes invents new ones.
+- Skip it for a costume with bright red or strong blue in it, a robe that hides the legs, legs of
+  two different colors, or a view from the front or back.
+- Arms are not painted, because the model then recolors them without moving them. They tend
+  to hold one pose through a run: check the gif, and repair a frame if it matters.
+
+## Fix one frame, not the board
+
+A new board is a new roll for every frame, the good ones too. Repair the bad one:
+
+```bash
+# Same arguments as the board, --paint-legs included. Run the prompt as an edit:
+# image 1 = the board, image 2 = the anchor, same size.
+vg asset sprite-prompt repair --action walk --direction e --frames 8 --pose-board eight \
+  --paint-legs --frame 4 --wrong 'the red leg is in front, it must be the blue one'
+
+# The edit redraws its neighbours a little. Take only the repaired frame from it:
+vg asset process-sheet <run>/board.png --patch <run>/repaired.png --patch-frames 4 …
+```
+
+Make a new board when more than about a third of the frames are wrong, or the grid itself is.
+
+## One size and palette per character
+
+Boards come back at different scales: the same head measured 20 to 28% bigger on one
+than on another. `--character <file.json>` fixes the size and palette for all of them.
+
+- The first action writes the file. Start with the **idle or walk**, upright with the
+  head clear, and check it before the rest: every later action copies it.
+- Later actions find that head, match its size, and use its palette. The line
+  `matched: this board drew the character at 81% of its size` says what was corrected.
+- A warning that the head wasn't found means that the size was not matched: compare
+  the gif with the first action's.
+- Raise `--snap-k-colors` to 32 on the first action if the costume loses a color. The
+  palette is fixed from then on.
+- All actions of a character are pixel-snapped, or none is.
+
 ## What `vg asset process-sheet` does (under the hood)
 
 1. **slice / recover** — default is a naive uniform `--rows × --cols` slice (the
@@ -97,8 +147,8 @@ Ship it as PNG or **lossless** WebP, never lossy (`prepare-assets` → PNG dimen
    together so the snapper finds a _single_ grid pitch for the action — every frame
    ends up the same scale, so the character doesn't "breathe" size between frames.
    `--no-pixel-snap` keeps the smooth high-res look (for painterly/non-pixel
-   sprites); `--snap-k-colors` sets palette size. Needs ≥~512px cells to work well
-   — hence the 2K board (see `snap-pixels`). The snapper is a port of an
+   sprites); `--snap-k-colors` sets palette size. Needs ≥~512px cells to work well,
+   which `six` and `eight` give (see `snap-pixels`). The snapper is a port of an
    MIT-licensed upstream; attribution in `references/credits.md`.
 4. `vg asset normalize-canvas` — place each frame on a shared 256×256 anchor with
    **headroom** (`--char-fill`, default ~0.5 of the cell) so attack arcs and big
@@ -111,8 +161,9 @@ Ship it as PNG or **lossless** WebP, never lossy (`prepare-assets` → PNG dimen
    **`review`** (soft hints to eyeball — size outliers, possible facing flips) /
    **`warn`** (hard defects — empty cells, edge-clipping, foot-baseline wander,
    an inked cell grid). Runs automatically; `--no-qc` skips it. **Read the
-   verdict:** regenerate the board on `warn`; eyeball `review/<action>.gif` on
-   `review`. Run it standalone too: `vg asset check-spritesheet sheet.png [--json] [--strict]`.
+   verdict:** on `warn`, repair the frame it names, or make a new board if it names
+   most of them; eyeball `review/<action>.gif` on `review`. **`clean` says nothing about
+   the poses**: a walk that limps passes, so watch the gif every time. Run it standalone too: `vg asset check-spritesheet sheet.png [--json] [--strict]`.
    The `grid` check deserves special attention: models routinely ink the cell
    outlines despite the prompt forbidding them, and the uniform slice bakes a
    black rule into every frame. That rule then joins each frame's bounding box,
@@ -127,7 +178,7 @@ Ship it as PNG or **lossless** WebP, never lossy (`prepare-assets` → PNG dimen
 - **Headroom.** Draw the character small with margin (~20–50% of the frame) so
   effects/arcs have room.
 - **Grid the model can do.** A 4×3 board holds up to 12 frames, more than any
-  budget in `animate-sprites` needs. Past ~12 cells the model loses layout consistency.
+  budget in `animate-sprites` needs; fewer, larger cells give more pixels to each pose. Past ~12 cells the model loses layout consistency.
 - **Make it ONE motion, not N poses.** The model's default failure is each cell as
   a separate dramatic pose, so frames jump around instead of tracing one swing.
   Two prompt moves beat this, both built into `vg asset sprite-prompt pose-board`:
@@ -135,7 +186,8 @@ Ship it as PNG or **lossless** WebP, never lossy (`prepare-assets` → PNG dimen
   motion sampled at evenly-spaced instants_; (2) with `--frame-prompt-style specific`
   (the default) it writes per-frame labels as **monotonic spatial progression along a single path**
   (weapon back → wind-up peak → mid-strike across centerline → contact →
-  follow-through → recover), not abstract beats.
+  follow-through → recover), not abstract beats. A walk or run is written as two
+  halves, the second with the legs swapped.
 - **Lock the facing.** The model loves to mirror a cell (often frame 1). The
   pose-board prompt pins facing in _every_ cell;
   `--direction e`/`w` adds a side-profile lock. `vg asset check-spritesheet` catches gross flips;
@@ -143,8 +195,8 @@ Ship it as PNG or **lossless** WebP, never lossy (`prepare-assets` → PNG dimen
 - **Top-down 4-way walkers**: anchor with `--game-view top-down`, then boards
   facing `s`, `n` and `e`; mirror `e` for west (`setFlipX`).
 - **Lock the scale.** Same _size_ in every cell on a shared foot baseline — pose
-  change fine, scale change not. The prompt says so. `vg asset normalize-canvas` can't
-  un-drift mixed scales, so `vg asset check-spritesheet` flags size outliers (sparing monotonic
+  change fine, scale change not. The prompt says so, and `--character` matches whole
+  boards to each other. Neither can un-drift mixed scales inside one board, so `vg asset check-spritesheet` flags size outliers (sparing monotonic
   pose arcs like a death collapse).
 - **Matte.** Flat `#00FF00` (`#FF00FF` if the subject is green). Generate-time
   prompts must forbid baked shadows — the engine adds those.

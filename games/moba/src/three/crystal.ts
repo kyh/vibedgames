@@ -1,53 +1,66 @@
-import * as THREE from "three";
+import * as T from "three";
 import type { CrystalKind } from "../data/siege.ts";
+import type { Stance } from "./actors.ts";
+import { createInk, GRAIN } from "./pixels.ts";
+import type { Ramp } from "./pixels.ts";
+import { Sculpt } from "./sculpt.ts";
+
+const SHARDS = [
+  [0, 26, 14, 40, 0],
+  [-20, 20, 9, 24, 0.42],
+  [20, 20, 9, 24, -0.42],
+  [-9, 20, 7, 20, 0.2],
+  [10, 18, 7, 18, -0.22],
+] as const;
+
+const model = (ramp: Ramp) => {
+  const s = new Sculpt();
+  s.with(0, 1, GRAIN.brush).ball(0, 7, 0, [34, 12, 26], "rock", 18);
+
+  for (const [i, [x, y, wide, tall, roll]] of SHARDS.entries()) {
+    s.with(1, 2 + i)
+      .set(x, y, i > 2 ? 11 : 0, 0, 0, roll)
+      .lathe(
+        0,
+        0,
+        [
+          [wide * 0.7, -10],
+          [wide, tall * 0.55],
+          [0, tall + 12],
+        ],
+        ramp,
+        6,
+      );
+  }
+
+  return s.finish();
+};
+
+const cache = new Map<CrystalKind, T.BufferGeometry>();
+let seeds = 0;
 
 export const createCrystal = (kind: CrystalKind) => {
-  const root = new THREE.Group();
-  const storm = kind === "storm";
-  const color = storm ? 0x94_a0_ff : 0xff_be_32;
+  const geometry = cache.get(kind) ?? model(kind === "storm" ? "storm" : "amber");
+  cache.set(kind, geometry);
+  const { material, uniforms } = createInk((seeds += 1));
+  const mesh = new T.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  const root = new T.Group();
+  root.add(mesh);
 
-  const core = new THREE.MeshStandardMaterial({
-    color,
-    emissive: storm ? 0x35_22_b8 : 0xdf_41_05,
-    roughness: 0.21,
-    flatShading: true,
-  });
-
-  const rim = new THREE.MeshStandardMaterial({ color: 0xf3_bd_64, metalness: 0.3 });
-  const socket = new THREE.MeshStandardMaterial({ color: 0x37_40_5b, flatShading: true });
-  const crystal = new THREE.Group();
-  root.add(crystal);
-  const stone = new THREE.Mesh(new THREE.CylinderGeometry(24, 36, 14, 8), socket);
-  stone.position.y = 7;
-  stone.receiveShadow = true;
-  root.add(stone);
-
-  for (const s of [-1, 0, 1]) {
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(1), core);
-    const size = s === 0 ? 1 : 0.53;
-    gem.scale.set(22 * size, 39 * size, 22 * size);
-    gem.position.set(s * 22, 52 * size, 0);
-    gem.rotation.z = -s * 0.35;
-    gem.castShadow = true;
-    crystal.add(gem);
-  }
-
-  for (const h of [6, 14, 51]) {
-    const hoop = new THREE.Mesh(new THREE.TorusGeometry(h === 51 ? 24 : 37 - h, 1.9, 5, 8), rim);
-    hoop.position.y = h;
-    hoop.rotation.x = Math.PI / 2;
-    (h === 51 ? crystal : root).add(hoop);
-  }
-
-  if (storm) {
+  if (kind === "storm") {
     root.scale.setScalar(1.3);
   }
 
   return {
     root,
-    pose(t: number) {
-      crystal.rotation.y = t * 0.64;
-      crystal.position.y = 4 + Math.sin(t * 2.5) * 4;
+    pose({ time, bearing }: Stance) {
+      uniforms.joints.value[1]?.makeTranslation(0, 2 + Math.sin(time * 2.5) * 2.5, 0);
+      uniforms.flash.value.w = Math.min(1, bearing?.flash ?? 0) * 0.85;
+    },
+    echo: () => null,
+    dispose() {
+      material.dispose();
     },
   };
 };

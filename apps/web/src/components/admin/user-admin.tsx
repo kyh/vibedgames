@@ -1,4 +1,6 @@
 import { useReducer, useState } from "react";
+import { cn } from "cn";
+import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
   Dialog,
@@ -10,10 +12,11 @@ import {
   DialogTitle,
 } from "@repo/ui/components/dialog";
 import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
-import { Input } from "@repo/ui/components/input";
+import { Input, inputClassName } from "@repo/ui/components/input";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/lib/toast";
+import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronDownIcon } from "lucide-react";
 
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
 import { formatUsd } from "#/lib/credits-format.ts";
@@ -155,7 +158,7 @@ export const UserAdmin = () => {
             e.preventDefault();
             create.mutate(form);
           }}
-          className="bg-input/40 space-y-4 rounded-md p-4 backdrop-blur-sm"
+          className="bg-card shadow-surface space-y-4 rounded-2xl p-5"
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field className="gap-1">
@@ -190,17 +193,20 @@ export const UserAdmin = () => {
             <Field className="gap-1">
               <FieldLabel htmlFor="user-role">Role</FieldLabel>
               <FieldContent>
-                <select
-                  id="user-role"
-                  className="bg-input text-foreground h-9 rounded-md border border-white/10 px-2 text-sm"
-                  value={form.role}
-                  onChange={(e) => {
-                    setForm((f) => ({ ...f, role: parseRole(e.target.value) }));
-                  }}
-                >
-                  <option value="user">user</option>
-                  <option value="admin">admin</option>
-                </select>
+                <div className="relative w-fit">
+                  <select
+                    id="user-role"
+                    className={cn(inputClassName, "appearance-none pr-8")}
+                    value={form.role}
+                    onChange={(e) => {
+                      setForm((f) => ({ ...f, role: parseRole(e.target.value) }));
+                    }}
+                  >
+                    <option value="user">user</option>
+                    <option value="admin">admin</option>
+                  </select>
+                  <ChevronDownIcon className="text-muted-foreground pointer-events-none absolute inset-y-0 right-3 my-auto size-3.5" />
+                </div>
               </FieldContent>
             </Field>
           </div>
@@ -229,16 +235,8 @@ export const UserAdmin = () => {
                 <li key={u.id} className="flex items-center gap-3 py-3 text-sm">
                   <span className="min-w-0 truncate font-mono select-text">{u.email}</span>
                   <span className="text-muted-foreground min-w-16 flex-1 truncate">{u.name}</span>
-                  {u.role === "admin" && (
-                    <span className="shrink-0 rounded bg-amber-900/40 px-2 py-0.5 text-xs text-amber-200">
-                      admin
-                    </span>
-                  )}
-                  {u.banned === true && (
-                    <span className="shrink-0 rounded bg-red-900/40 px-2 py-0.5 text-xs text-red-200">
-                      banned
-                    </span>
-                  )}
+                  {u.role === "admin" && <Badge variant="info">admin</Badge>}
+                  {u.banned === true && <Badge variant="destructive">banned</Badge>}
                   <span className="ml-auto shrink-0 tabular-nums">{balanceLabel(u.id)}</span>
                   <span className="text-muted-foreground shrink-0 text-xs">
                     {formatDate(u.createdAt)}

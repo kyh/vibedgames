@@ -1,42 +1,38 @@
 export type Edge = "left" | "right" | "bottom";
 
-export interface Position {
-  x: number;
-  y: number;
-  width?: number;
-}
+/** Panel sizes in pixels: width for the side panels, height for the timeline. */
+export const sizes = {
+  left: { min: 200, initial: 260, max: 420 },
+  right: { min: 240, initial: 300, max: 480 },
+  bottom: { min: 110, initial: 250, max: 560 },
+};
 
-export const home: Position = { x: 0, y: 0 };
+export const clampSize = (edge: Edge, size: number) =>
+  Math.round(Math.min(sizes[edge].max, Math.max(sizes[edge].min, size)));
 
 export const layoutStore = (
   path: string,
   title: string,
   storage: () => Pick<Storage, "getItem" | "setItem" | "removeItem">,
 ) => {
-  const key = (edge: Edge | "visibility") => `animation-lab:layout:${path}:${title}:${edge}`;
+  const key = (name: Edge | "visibility") => `animation-lab:layout:${path}:${title}:${name}`;
 
   const read = (edge: Edge) => {
     try {
-      const values = storage().getItem(key(edge))?.split(",").map(Number);
+      const size = Number(storage().getItem(key(edge)) ?? Number.NaN);
 
-      if (values?.length === 3 && values.every(Number.isFinite)) {
-        const [x = 0, y = 0, width = 0] = values;
-
-        return width > 0 ? { x, y, width } : { x, y };
-      }
+      return Number.isFinite(size) ? clampSize(edge, size) : sizes[edge].initial;
     } catch {
-      return home;
+      return sizes[edge].initial;
     }
-
-    return home;
   };
 
-  const write = (edge: Edge, { x, y, width }: Position) => {
+  const write = (edge: Edge, size: number) => {
     try {
-      if (x === 0 && y === 0 && width === undefined) {
+      if (size === sizes[edge].initial) {
         storage().removeItem(key(edge));
       } else {
-        storage().setItem(key(edge), [x, y, width ?? 0].join(","));
+        storage().setItem(key(edge), String(size));
       }
 
       return true;
@@ -69,9 +65,9 @@ export const layoutStore = (
 
   const reset = () =>
     [
-      write("left", home),
-      write("right", home),
-      write("bottom", home),
+      write("left", sizes.left.initial),
+      write("right", sizes.right.initial),
+      write("bottom", sizes.bottom.initial),
       saveVisibility(new URLSearchParams()),
     ].every(Boolean);
 

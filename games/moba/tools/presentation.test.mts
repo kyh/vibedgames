@@ -1,8 +1,7 @@
 import { anchorImpact } from "../src/render/fx-map.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Texture } from "three";
-import { setCell } from "../src/three/actors.ts";
+import { drawnYaw, swingOf } from "../src/three/actors.ts";
 import { project, unproject } from "../src/three/projection.ts";
 
 import { enemyOf } from "../src/data/config.ts";
@@ -14,7 +13,9 @@ import { BASES } from "../src/data/map.ts";
 import { parseFxBatch } from "../src/net/snapshot.ts";
 import { actionAvailability } from "../src/render/action-availability.ts";
 import type { UnavailableReason } from "../src/render/action-availability.ts";
-import { attackClipFrame, attackPose } from "../src/render/attack-pose.ts";
+import { createBodyFeel } from "../src/render/body-feel.ts";
+import { createEarlyPress } from "../src/render/early-press.ts";
+import { impactNotes, vary } from "../src/render/combat-sound.ts";
 import { layoutHeroPlates } from "../src/render/combat-plates.ts";
 import type { HeroPlate } from "../src/render/combat-plates.ts";
 import { abilityExplanation, killFeedText } from "../src/render/hud-presentation.ts";
@@ -577,15 +578,18 @@ test("attack pose follows the real wind-up, strike, recovery and repeated snapsh
   assert.ok(attacker.pendingAttack);
 
   const cue = {
-    facing: attacker.facing,
     resolveAt: attacker.pendingAttack.resolveAt,
     startedAt: attacker.lastAttackAt,
   };
 
   const { hp } = victim;
   const before = structuredClone(attacker);
-  const anticipation = attackPose(cue, cue.resolveAt - 1);
-  assert.ok(anticipation && anticipation.x < 0 && anticipation.angle < 0);
+  const anticipation = swingOf({ cue, now: cue.startedAt + (cue.resolveAt - cue.startedAt) * 0.7 });
+  assert.deepEqual(
+    anticipation,
+    { blow: 0, rest: 1, wind: 1 },
+    "the wind-up is full before it drops",
+  );
   assert.deepEqual(attacker, before, "presentation must not mutate combat state");
   world.now = cue.resolveAt - 1;
   resolvePendingAttacks(world);
@@ -593,32 +597,14 @@ test("attack pose follows the real wind-up, strike, recovery and repeated snapsh
   world.now = cue.resolveAt;
   resolvePendingAttacks(world);
   assert.ok(victim.hp < hp, "real strike resolves at its original deadline");
-  const strike = attackPose(cue, world.now);
-  assert.ok(strike && strike.x > 0 && strike.angle > 0);
-  assert.deepEqual(attackPose(cue, world.now), strike, "repeated snapshots keep the same pose");
-  const left = attackPose({ ...cue, facing: -1 }, world.now);
-  assert.ok(left && left.x === -strike.x && left.angle === -strike.angle);
-  assert.equal(
-    attackPose(cue, cue.resolveAt + 170),
-    null,
-    "recovery ends at the authored boundary",
+  const strike = swingOf({ cue, now: world.now });
+  assert.ok(strike.blow >= 0.7 && strike.rest === 1, "the blow lands on the damage deadline");
+  assert.deepEqual(swingOf({ cue, now: world.now }), strike, "repeated snapshots keep the pose");
+  assert.deepEqual(
+    swingOf({ cue, now: cue.resolveAt + 230 }),
+    { blow: 0, rest: 0, wind: 0 },
+    "the body is back at rest after the follow-through",
   );
-
-  for (const [key, count, contact] of [
-    ["u-warrior-blue-attack", 6, 3],
-    ["u-pawn-red-attack", 6, 3],
-    ["u-archer-blue-attack", 7, 6],
-    ["u-torch-red-attack", 6, 3],
-    ["u-tnt-red-attack", 6, 2],
-    ["u-barrel-blue-attack", 3, 2],
-  ] satisfies [string, number, number][]) {
-    const beforeContact = attackClipFrame(cue, cue.resolveAt - 1, key, count);
-    assert.ok(beforeContact !== null && beforeContact < contact);
-    assert.equal(attackClipFrame(cue, cue.resolveAt, key, count), contact, key);
-    assert.equal(attackClipFrame(cue, cue.resolveAt + 169, key, count), count - 1);
-    assert.equal(attackClipFrame(cue, cue.resolveAt + 170, key, count), null);
-    assert.equal(attackClipFrame(cue, cue.startedAt - 1, key, count), null);
-  }
 });
 
 test("spell pose starts at the accepted cast, holds a brace only during a live channel", () => {
@@ -746,17 +732,16 @@ test("orthographic picking inverts a projected raised target across sizes and zo
   }
 });
 
-test("sprite facing mirrors a single cell without changing animation rows", () => {
-  const map = new Texture();
-  const frame = { cutX: 192, cutY: 384, cutWidth: 192, cutHeight: 192 };
+const degrees = (yaw: number) => (drawnYaw((yaw * Math.PI) / 180, 0) * 180) / Math.PI;
 
-  for (const facing of [1, -1]) {
-    setCell(map, frame, 1152, 768, facing);
-    assert.equal(map.repeat.x, facing / 6);
-    assert.equal(map.offset.x, facing === 1 ? 1 / 6 : 2 / 6);
-    assert.equal(map.repeat.y, 0.25);
-    assert.equal(map.offset.y, 0.25);
+test("a body keeps its face in view unless it walks straight away", () => {
+  for (const yaw of [0, 45, 90, 116, 135]) {
+    assert.ok(degrees(yaw) >= 0 && degrees(yaw) <= 55, `facing ${yaw}`);
+    assert.ok(Math.abs(degrees(yaw) + degrees(-yaw)) < 1e-9, "left mirrors right");
   }
+
+  assert.ok(degrees(90) > 30, "sideways still turns the body");
+  assert.ok(Math.abs(Math.abs(degrees(180)) - 180) < 1e-6, "walking away shows the back");
 });
 
 test("Cinder Trail sends the target animation to peers at the actual burn zone", () => {
@@ -774,4 +759,123 @@ test("Cinder Trail sends the target animation to peers at the actual burn zone",
   const [event] = hits;
   assert.ok(event?.t === "ability");
   assert.deepEqual([event.x2, event.y2, event.radius], [zone.x, zone.y, zone.radius]);
+});
+
+const still = { x: 0, y: 0 };
+
+const settleBody = (body: ReturnType<typeof createBodyFeel>, seconds: number, rate = 60) => {
+  let last = body.update(1 / rate, still.x, still.y);
+
+  for (let frame = 1; frame < seconds * rate; frame += 1) {
+    last = body.update(1 / rate, still.x, still.y);
+  }
+
+  return last;
+};
+
+const pushed = (give: number) => {
+  const body = createBodyFeel();
+  body.hit({ give, x: 1, y: 0 }, 1, 0);
+
+  return settleBody(body, 0.05).x;
+};
+
+const thrown = (melee: boolean) => {
+  const body = createBodyFeel();
+  body.strike({ give: 1, x: 1, y: 0 }, melee);
+
+  return settleBody(body, 0.05).x;
+};
+
+test("a struck body holds for the hit stop, flies along the blow, then comes home", () => {
+  const body = createBodyFeel();
+  body.hit({ give: 1, x: 1, y: 0 }, 1, 50);
+  const held = body.update(0.04, 0, 0);
+  assert.equal(held.live, 0);
+  assert.equal(held.x, 0);
+  assert.ok(held.flash > 0);
+  assert.ok(settleBody(body, 0.05).x > 8);
+  const home = settleBody(body, 1);
+  assert.ok(Math.abs(home.x) < 0.1);
+  assert.ok(Math.abs(home.tilt) < 0.1);
+  assert.equal(home.flash, 0);
+});
+
+test("a heavier body gives less ground to the same blow", () => {
+  assert.ok(pushed(0.2) < pushed(1) / 3);
+});
+
+test("melee bodies step into a swing and shooters rock back", () => {
+  assert.ok(thrown(true) > 5);
+  assert.ok(thrown(false) < -2);
+});
+
+test("a body reacts alike at 30, 60 and 144 frames a second", () => {
+  const reach = [30, 60, 144].map((rate) => {
+    const body = createBodyFeel();
+    body.hit({ give: 1, x: 1, y: 0 }, 1, 0);
+
+    return settleBody(body, 0.1, rate).x;
+  });
+
+  assert.ok(Math.max(...reach) - Math.min(...reach) < 2.5);
+});
+
+test("a dash starts once, ends once, and steps only while walking", () => {
+  const body = createBodyFeel();
+  const paces = [0, 290, 290, 1150, 1150, 1150, 290, 0];
+  const seen = paces.map((pace) => body.update(1 / 10, pace, 0));
+  assert.deepEqual(
+    seen.map((frame) => frame.started),
+    [false, false, false, true, false, false, false, false],
+  );
+  assert.equal(seen.filter((frame) => frame.landed).length, 1);
+  assert.ok(seen.some((frame) => frame.step));
+  assert.ok(seen.every((frame) => !(frame.step && frame.dashing)));
+});
+
+test("varied combat sounds stay near their written pitch", () => {
+  const low = vary(impactNotes("ironvow"), 0);
+  const high = vary(impactNotes("ironvow"), 1);
+  assert.notDeepEqual(low, high);
+  assert.equal(low.length, impactNotes("ironvow").length);
+  assert.deepEqual(impactNotes("no-such-hero"), impactNotes(undefined));
+});
+
+test("a press a moment early waits for its action, and only its own", () => {
+  const world = createWorld(7);
+  const hero = spawnHero(world, "emberhex", "radiant", "local", false, 0);
+  const presses = createEarlyPress();
+  const fired: string[] = [];
+  assert.ok(hero.hero);
+  hero.hero.abilities.Q.rank = 1;
+  hero.hero.abilities.Q.readyAt = 1150;
+  hero.hero.dashReadyAt = 0;
+
+  const cast = () =>
+    presses.press(hero, 1000, { key: "Q", kind: "ability" }, () => {
+      fired.push("Q");
+    });
+
+  assert.equal(cast(), "held");
+  assert.equal(
+    presses.press(hero, 1010, { kind: "dash" }, () => {
+      fired.push("dash");
+    }),
+    "go",
+  );
+  presses.run(1100, true);
+  assert.deepEqual(fired, []);
+  presses.run(1150, true);
+  presses.run(1200, true);
+  assert.deepEqual(fired, ["Q"]);
+  hero.hero.abilities.Q.readyAt = 1400;
+  assert.equal(cast(), "refused");
+  assert.equal(cast(), "refused");
+  hero.hero.abilities.Q.readyAt = 0;
+  hero.statuses.push({ kind: "stun", sourceId: "x", until: 1100 });
+  assert.equal(cast(), "held");
+  presses.run(1100, false);
+  presses.run(1200, true);
+  assert.deepEqual(fired, ["Q"]);
 });

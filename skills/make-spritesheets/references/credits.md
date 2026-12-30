@@ -32,3 +32,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## agent-sprite-forge
+
+Four working methods come from **0x0funky**'s
+<https://github.com/0x0funky/agent-sprite-forge> (MIT, Copyright (c) 2026 0x0funky): cycles
+written as two halves with the legs swapped, legs painted while generating and recolored
+after, one size and palette saved per character, and repairing one frame between its
+neighbours. The prompts and code here are our own.

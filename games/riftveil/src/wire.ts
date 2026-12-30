@@ -6,7 +6,7 @@ import type { Game, Input } from "./sim.ts";
 const seat = z.int().min(0).max(7);
 const point = { x: z.number(), z: z.number() };
 const velocity = { vx: z.number(), vz: z.number() };
-const mark = { ...point, id: z.int(), i: seat, life: z.number() };
+const mark = { ...point, id: z.int(), i: seat, life: z.number(), bonus: z.number().optional() };
 
 const fighter = z.object({
   ...point,
@@ -25,6 +25,9 @@ const fighter = z.object({
   dash: z.number(),
   ward: z.number(),
   air: z.number(),
+  airStart: z.number(),
+  doubleJumped: z.boolean(),
+  jumpHeld: z.boolean(),
   jumpCd: z.number(),
   escapeCd: z.number(),
   recovery: z.number(),
@@ -62,6 +65,11 @@ export const worldPacket = z.object({
         ...point,
         id: z.int(),
         k: z.string(),
+        damage: z.number().optional(),
+        pull: z.boolean().optional(),
+        pushX: z.number().optional(),
+        pushZ: z.number().optional(),
+        owner: seat.optional(),
         radius: z.number().positive().optional(),
         i: seat,
         t: z.number(),
@@ -106,6 +114,7 @@ export const snapshot = (s: Game) => ({
     h: round(a.h),
     cd: a.cd.map(round),
     air: round(a.air),
+    airStart: round(a.airStart),
     jumpCd: round(a.jumpCd),
     recovery: round(a.recovery),
     escapeCd: round(a.escapeCd),

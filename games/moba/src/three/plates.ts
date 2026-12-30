@@ -16,6 +16,7 @@ type Label = Vec2 & {
   height: number;
   group?: string;
   amount?: number;
+  faint?: boolean;
 };
 
 const gold = "#ffe194";
@@ -40,6 +41,16 @@ const caption = (
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);
 };
+
+const hitSize = (crit: boolean, faint: boolean) => {
+  if (crit) {
+    return faint ? 17 : 24;
+  }
+
+  return faint ? 11 : 17;
+};
+
+const CHIP_WAIT = 0.22;
 
 const conditions = [
   ["stun", "Stunned"],
@@ -91,6 +102,7 @@ const bar = (
   team: Team,
   local: boolean,
   target: boolean,
+  chip: number,
 ) => {
   const prominent = unit.hero !== undefined || unit.boss !== undefined || target;
   const h = prominent ? 7 : 4;
@@ -123,6 +135,8 @@ const bar = (
     tint = "#96a9bf";
   }
 
+  ctx.fillStyle = "#fff3cf";
+  ctx.fillRect(left, top, Math.min(w, Math.ceil(w * chip)), h);
   ctx.fillStyle = tint;
   ctx.fillRect(left, top, fill, h);
   ctx.fillStyle = "#ffffff75";
@@ -157,6 +171,34 @@ const bar = (
 
 export const createPlates = () => {
   const labels: Label[] = [];
+  const chips = new Map<string, { share: number; wait: number }>();
+
+  const dropChips = (world: World) => {
+    for (const id of chips.keys()) {
+      if (world.units.get(id)?.alive !== true) {
+        chips.delete(id);
+      }
+    }
+  };
+
+  const chipOf = (u: Unit, dt: number) => {
+    const share = Math.min(1, Math.max(0, u.hp / u.maxHp));
+    const chip = chips.get(u.id);
+
+    if (!chip || chip.share <= share) {
+      chips.set(u.id, { share, wait: CHIP_WAIT });
+
+      return share;
+    }
+
+    chip.wait -= dt;
+
+    if (chip.wait <= 0) {
+      chip.share = Math.max(share, chip.share - dt * 1.1);
+    }
+
+    return chip.share;
+  };
 
   const event = (fx: FxEvent, playerId: string, team: Team) => {
     if (!("x" in fx)) {
@@ -183,8 +225,10 @@ export const createPlates = () => {
           color = "#ffbb48";
         }
 
+        const faint = fx.by !== undefined && fx.by !== playerId && fx.targetId !== playerId;
+
         const previous = labels.find(
-          (l) => l.group === fx.targetId && l.color === color && l.age < 0.14,
+          (l) => l.group === fx.targetId && l.color === color && l.faint === faint && l.age < 0.14,
         );
 
         if (previous) {
@@ -199,7 +243,8 @@ export const createPlates = () => {
           amount,
           color,
           group: fx.targetId,
-          size: fx.crit === true ? 23 : 15,
+          faint,
+          size: hitSize(fx.crit === true, faint),
           text: String(amount),
         });
         break;
@@ -275,6 +320,8 @@ export const createPlates = () => {
       (u.structure !== undefined && u.team !== team);
 
     const collect = () => {
+      dropChips(world);
+
       for (const u of world.units.values()) {
         if (!u.alive) {
           continue;
@@ -348,7 +395,17 @@ export const createPlates = () => {
         }
 
         if (!u.hero && !u.boss) {
-          bar(ctx, u, p.x, p.y + p.height, p.width, team, false, p.id === targetId);
+          bar(
+            ctx,
+            u,
+            p.x,
+            p.y + p.height,
+            p.width,
+            team,
+            false,
+            p.id === targetId,
+            chipOf(u, dtSeconds),
+          );
           continue;
         }
 
@@ -368,7 +425,17 @@ export const createPlates = () => {
           status ? "#ffe96a" : color,
           Math.round(12 * scale),
         );
-        bar(ctx, u, p.x, p.y + p.height, p.width, team, local, p.id === targetId);
+        bar(
+          ctx,
+          u,
+          p.x,
+          p.y + p.height,
+          p.width,
+          team,
+          local,
+          p.id === targetId,
+          chipOf(u, dtSeconds),
+        );
       }
     };
 
@@ -424,7 +491,7 @@ export const createPlates = () => {
       }
 
       used.push({ height: size, width, x, y });
-      ctx.globalAlpha = Math.min(1, (1 - t) * 3);
+      ctx.globalAlpha = Math.min(l.faint === true ? 0.6 : 1, (1 - t) * 3);
       caption(ctx, l.text, x, y, l.color, size);
     }
 

@@ -1,0 +1,358 @@
+import { Vector3 } from "three";
+import type { PerspectiveCamera } from "three";
+import type { Car, Match, Team } from "./sim.ts";
+
+type Pen = CanvasRenderingContext2D;
+
+const ink = "#061029";
+const gold = "#ffe82f";
+const white = "#fff";
+const bright = (team: Team) => (team === 0 ? "#63eaff" : "#ffad51");
+const paint = (team: Team) => (team === 0 ? "#1063d7" : "#f45317");
+
+const rect = (ctx: Pen, color: string, x: number, y: number, w: number, h: number) => {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), w, h);
+};
+
+const label = (ctx: Pen, value: string, x: number, y: number, size: number, color = white) => {
+  ctx.font = `${size}px Turbo, monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = size >= 20 ? 4 : 2;
+  ctx.strokeStyle = ink;
+  ctx.strokeText(value, x, y + 1);
+  ctx.strokeText(value, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(value, x, y);
+};
+
+const meter = (ctx: Pen, c: Car, x: number, y: number) => {
+  ctx.fillStyle = "#071629e6";
+  ctx.beginPath();
+  ctx.arc(x, y, 23, 0, 2 * Math.PI);
+  ctx.fill();
+  const active = c.boosting ? white : "#ffce40";
+  ctx.lineWidth = 3;
+
+  for (let i = 0; i < 12; i += 1) {
+    const start = Math.PI * (0.725 + i * 0.13);
+    ctx.strokeStyle = c.boost <= (i * 100) / 12 ? "#3e526e" : active;
+    ctx.beginPath();
+    ctx.arc(x, y, 19, start, start + 0.37);
+    ctx.stroke();
+  }
+
+  label(ctx, String(Math.round(c.boost)), x, y - 2, 13);
+  label(ctx, "BOOST", x, y + 10, 7, c.boosting ? gold : white);
+};
+
+const map = (ctx: Pen, m: Match, x: number, y: number) => {
+  ctx.save();
+  ctx.translate(x, y);
+
+  const box = (w: number, h: number) => {
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h / 2, w, h, 6);
+  };
+
+  box(72, 44);
+  ctx.fillStyle = "#070834bd";
+  ctx.fill();
+  ctx.strokeStyle = "#dadcff7a";
+  ctx.lineWidth = 1;
+  box(67, 39);
+  ctx.stroke();
+  rect(ctx, "#dadcff8a", 0, -19, 1, 38);
+
+  for (const c of m.cars) {
+    rect(ctx, bright(c.team), c.team === 0 ? -35 : 32, -7, 4, 14);
+    ctx.save();
+    ctx.translate((c.x - 200) * 0.165, (c.y - 120) * 0.157);
+    ctx.rotate(c.angle);
+    ctx.fillStyle = paint(c.team);
+    ctx.strokeStyle = bright(c.team);
+    ctx.beginPath();
+    ctx.moveTo(5, 0);
+    ctx.lineTo(-3, 3);
+    ctx.lineTo(-2, 0);
+    ctx.lineTo(-3, -3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const bx = (m.ball.x - 200) * 0.165;
+  const by = (m.ball.y - 120) * 0.157;
+  rect(ctx, ink, bx - 3, by - 3, 6, 6);
+  rect(ctx, white, bx - 2, by - 2, 4, 4);
+  ctx.restore();
+};
+
+const marker = (
+  ctx: Pen,
+  m: Match,
+  cam: PerspectiveCamera,
+  team: Team,
+  w: number,
+  h: number,
+  invert: boolean,
+) => {
+  const { ball: b } = m;
+  const point = new Vector3(b.x, b.z + 10, b.y).project(cam);
+
+  if (point.z < 1 && point.z > -1 && Math.abs(point.x) < 0.98 && Math.abs(point.y) < 0.98) {
+    return;
+  }
+
+  const car = m.cars[team];
+  const side = (b.y - car.y) * Math.cos(car.angle) - (b.x - car.x) * Math.sin(car.angle);
+
+  const right =
+    point.z < 1 && Math.abs(point.x) > 0.98 ? point.x * (invert ? -1 : 1) > 0 : side >= 0;
+
+  const x = right ? w - 20 : 20;
+  const y = Math.round(h * (point.y * (invert ? -1 : 1) > 0 ? 0.46 : 0.59));
+  label(ctx, "BALL", x, y, 9, gold);
+
+  for (let i = 0; i < 5; i += 1) {
+    rect(ctx, ink, x + (right ? 1 : -1) * (i + 1) - 1, y + 8 + i, 3, 1);
+    rect(ctx, gold, x + (right ? 1 : -1) * i, y + 7 + i, 2, 1);
+    rect(ctx, gold, x + (right ? 1 : -1) * i, y + 15 - i, 2, 1);
+  }
+};
+
+interface DriverDisplay {
+  team: Team;
+  w: number;
+  h: number;
+  duo: boolean;
+  invert: boolean;
+  time: number;
+  pickup: number;
+  dash: number;
+  reduced: boolean;
+  wide: boolean;
+  tracking: boolean;
+}
+
+const rush = (ctx: Pen, w: number, h: number, team: Team, travel: number, amount: number) => {
+  ctx.save();
+  ctx.translate(w / 2, h * 0.49);
+  ctx.globalAlpha = amount * 0.57;
+
+  for (let i = 0; i < 12; i += 1) {
+    const f = (travel * 2.8 + i * 0.371) % 1;
+    const y = h * (((i % 6) - 2.5) * 0.162);
+    const x = (i < 6 ? 1 : -1) * w;
+    const start = 0.38 + f * 0.12;
+    const end = start + 0.032 + (i % 3) * 0.014;
+    ctx.fillStyle = i % 2 ? white : bright(team);
+    ctx.beginPath();
+    ctx.moveTo(x * start, y * start * 2);
+    ctx.lineTo(x * end, y * end * 2 - 1);
+    ctx.lineTo(x * end, y * end * 2 + 1);
+    ctx.fill();
+  }
+
+  ctx.restore();
+};
+
+const visible = (p: Vector3) => p.z > 0 && p.z < 1;
+const target = new Vector3();
+const other = new Vector3();
+
+const locate = (ctx: Pen, m: Match, camera: PerspectiveCamera, options: DriverDisplay) => {
+  const { team, w, h, invert } = options;
+  const car = m.cars[team];
+  const rival = m.cars[team === 0 ? 1 : 0];
+  const b = m.ball;
+  const flip = invert ? -1 : 1;
+  target.set(b.x, b.z + 10, b.y).project(camera);
+  other.set(rival.x, rival.z + 15, rival.y).project(camera);
+  const ox = Math.round((w * (1 + other.x * flip)) / 2);
+  const oy = Math.round((h * (1 - other.y * flip)) / 2);
+  const bx = Math.round((w * (1 + target.x * flip)) / 2);
+  const by = Math.round((h * (1 - target.y * flip)) / 2);
+  const pipY = by - Math.round(h * 0.15);
+  const close = Math.hypot(car.x - b.x, car.y - b.y) <= 48;
+  const pip = close && visible(target) && by > h * 0.55 && by < h && bx > 10 && bx < w - 10;
+
+  if (
+    visible(other) &&
+    ox > 6 &&
+    ox < w - 6 &&
+    oy > 39 &&
+    oy < h - 20 &&
+    Math.hypot(bx - ox, by - oy) > 20 &&
+    (!pip || Math.hypot(bx - ox, pipY - oy) > 16)
+  ) {
+    for (let i = 0; i < 5; i += 1) {
+      rect(ctx, ink, ox - 5 + i, oy - 6 + i, 11 - 2 * i, 2);
+      rect(ctx, bright(rival.team), ox - 4 + i, oy - 6 + i, 9 - 2 * i, 1);
+    }
+  }
+
+  if (pip) {
+    for (let i = -3; i <= 3; i += 1) {
+      const d = 3 - Math.abs(i);
+      rect(ctx, ink, bx - d - 1, pipY + i, 2 * d + 3, 2);
+      rect(ctx, white, bx - d, pipY + i, 2 * d + 1, 1);
+    }
+  }
+};
+
+export const driverHud = (
+  ctx: Pen,
+  m: Match,
+  camera: PerspectiveCamera,
+  options: DriverDisplay,
+) => {
+  const { team, w, h, duo, invert, pickup, dash, reduced, wide } = options;
+  const car = m.cars[team];
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, w, h);
+  ctx.clip();
+
+  if (!wide && !reduced && (dash || car.boosting)) {
+    const power = dash ? 1 : Math.max(0, (Math.hypot(car.vx, car.vy) - 108) / 50);
+    rush(ctx, w, h, team, options.time, power);
+  }
+
+  marker(ctx, m, camera, team, w, h, invert);
+  locate(ctx, m, camera, options);
+  const pulse = reduced ? 0 : Math.max(0, pickup - 0.25) * 0.34;
+  ctx.save();
+  ctx.translate(w - 31, h - 30);
+  ctx.scale(1 + pulse, 1 + pulse);
+  meter(ctx, car, 0, 0);
+
+  if (pickup > 0) {
+    label(ctx, "REFILL", 0, -31, 8, gold);
+  }
+
+  ctx.restore();
+
+  if (duo) {
+    ctx.translate(32, h - 22);
+    ctx.scale(0.72, 0.72);
+    map(ctx, m, 0, 0);
+  } else {
+    map(ctx, m, 45, h - 30);
+  }
+
+  const mode = options.tracking ? "BALL CAM" : "CAR CAM";
+
+  if (!duo && !wide) {
+    label(ctx, mode, 45, h - 60, 9, options.tracking ? gold : white);
+  }
+
+  ctx.restore();
+};
+
+const scoreRibbon = (ctx: Pen, m: Match, w: number, h: number, reduced: boolean) => {
+  const team = m.lastGoal ?? 0;
+  const age = 1.75 - m.phaseTime;
+  const scale = Math.min(w / 340, h / 270, 1.18);
+  const pop = reduced ? 1 : 1 + Math.sin(age * 19) * Math.exp(-age * 8) * 0.18;
+  const fly = reduced ? 0 : Math.max(0, 1 - age / 0.15) ** 3;
+  ctx.save();
+  ctx.translate(w / 2, h * 0.24 - 10 * fly);
+  ctx.scale(scale * pop, scale * pop);
+
+  for (let i = -16; i <= 16; i += 1) {
+    const y = i + 16;
+    const side = 103 - Math.floor(y / 4);
+    rect(ctx, ink, -side, i, 2 * side, 2);
+
+    if (Math.abs(i) < 14) {
+      rect(ctx, paint(team), -side + 3, i, side * 2 - 6, 1);
+      rect(ctx, i < 0 ? "#ffffff20" : "#0b062950", -side + 3, i, side * 2 - 6, 1);
+
+      if (Math.abs(i) > 11) {
+        rect(ctx, bright(team), -side + 3, i, side * 2 - 6, 1);
+      }
+    }
+  }
+
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 4; i += 1) {
+      for (let k = 0; k < 4; k += 1) {
+        rect(
+          ctx,
+          (i + k) % 2 ? ink : white,
+          sign * (105 + k * 5 + Math.floor((3 - i) / 2)) - 2,
+          -11 + i * 5,
+          5,
+          5,
+        );
+      }
+    }
+
+    for (let k = 0; k < 3; k += 1) {
+      const size = 25 - k * 7;
+      const x = sign === 1 ? 126 : -126 - size;
+      rect(ctx, ink, x - 1, k * 6 - 10, size + 2, 6);
+      rect(ctx, k ? paint(team) : bright(team), x, k * 6 - 9, size, 4);
+    }
+  }
+
+  label(ctx, team === 0 ? "BLUE SCORES!" : "RED SCORES!", 0, 0, 22);
+  ctx.restore();
+};
+
+export const matchHud = (
+  ctx: Pen,
+  m: Match,
+  duo: boolean,
+  w: number,
+  h: number,
+  start: number,
+  reduced: boolean,
+) => {
+  const x = w / 2;
+  ctx.save();
+  ctx.translate(x, 6);
+
+  if (h < 220) {
+    ctx.scale(0.66, 0.66);
+  } else if (w < 420) {
+    ctx.scale(0.85, 0.85);
+  }
+
+  rect(ctx, ink, -75, 1, 150, 21);
+  rect(ctx, "#09132cb0", -74, 22, 148, 2);
+  const rival = duo ? "P2" : "CPU";
+
+  for (const c of m.cars) {
+    const blue = c.team === 0;
+    const l = blue ? -74 : 26;
+    rect(ctx, paint(c.team), l, 2, 48, 19);
+    rect(ctx, bright(c.team), l, 2, 48, 1);
+    rect(ctx, "#120a3336", l, 13, 48, 8);
+    label(ctx, blue ? "P1" : rival, blue ? -61 : 61, 11, 8);
+    const score = m.score[c.team];
+    label(ctx, String(score), blue ? -37 : 37, 11, score >= 10 ? 11 : 15);
+  }
+
+  rect(ctx, ink, -26, -1, 52, 26);
+  rect(ctx, "#435278", -25, 0, 50, 24);
+  rect(ctx, "#0c1a32", -24, 1, 48, 22);
+  const s = Math.ceil(m.time);
+  const clock = m.overtime ? "OT" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  label(ctx, clock, 0, 12, 14, s <= 10 ? "#ff9064" : white);
+  ctx.restore();
+  const y = Math.round(h * 0.217);
+
+  if (m.phase === "kickoff") {
+    const countdown = String(Math.max(1, Math.ceil(m.phaseTime * 1.5)));
+    label(ctx, m.overtime ? "SUDDEN DEATH" : countdown, x, y, m.overtime ? 18 : 27, gold);
+  } else if (start > 0) {
+    label(ctx, "GO!", x, y, 22, gold);
+  } else if (m.phase === "goal") {
+    scoreRibbon(ctx, m, w, h, reduced);
+  }
+};

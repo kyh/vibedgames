@@ -237,6 +237,8 @@ export type FxEvent =
       isAttack?: boolean;
       /** Source hero identity for cosmetic impact colour; absent for environment/creeps. */
       attackerHero?: string;
+      /** The unit that struck, for the renderer. Older peers omit it. */
+      by?: string;
     }
   | { t: "death"; x: number; y: number; unitId: string; kind: UnitKind }
   | { t: "explosion"; x: number; y: number; radius: number; color: number }

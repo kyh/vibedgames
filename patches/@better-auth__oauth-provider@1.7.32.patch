@@ -1,0 +1,26 @@
+diff --git a/dist/authorize-CLD6hoUb.mjs b/dist/authorize-CLD6hoUb.mjs
+index 45bb9e138fb346bcff37ed47eb09393ec4227421..476fa83d7039147bd65d6ec24d9f0fe469ff77b9 100644
+--- a/dist/authorize-CLD6hoUb.mjs
++++ b/dist/authorize-CLD6hoUb.mjs
+@@ -5082,7 +5082,7 @@ async function verifyClientAssertion(ctx, opts, clientAssertion, clientAssertion
+ 		error_description: "client is disabled",
+ 		error: "invalid_client"
+ 	});
+-	if (client.tokenEndpointAuthMethod !== "private_key_jwt") throw new APIError$1("BAD_REQUEST", {
++	if (client.tokenEndpointAuthMethod !== "private_key_jwt" && !(client.tokenEndpointAuthMethod === "none" && (client.jwks || client.jwksUri))) throw new APIError$1("BAD_REQUEST", {
+ 		error_description: "client is not registered for private_key_jwt authentication",
+ 		error: "invalid_client"
+ 	});
+diff --git a/dist/resource-challenge-CXmUEi9e.mjs b/dist/resource-challenge-CXmUEi9e.mjs
+index eac821529979164d922688867dd4eec12d85719c..bbe8ac3ca6566373242fe5c2036b036769a59a48 100644
+--- a/dist/resource-challenge-CXmUEi9e.mjs
++++ b/dist/resource-challenge-CXmUEi9e.mjs
+@@ -806,7 +806,7 @@ async function validateClientCredentials(ctx, options, clientId, clientSecret, s
+ 	if (!client) throwInvalidClient("client not found", { method: authMethod });
+ 	if (client.disabled) throwInvalidClient("client is disabled", { method: authMethod });
+ 	const registeredAuthMethod = client.tokenEndpointAuthMethod ?? "client_secret_basic";
+-	if (authMethod && registeredAuthMethod !== authMethod) throwInvalidClient(`client registered for ${registeredAuthMethod} cannot use ${authMethod}`, { method: authMethod });
++	if (authMethod && registeredAuthMethod !== authMethod && !(registeredAuthMethod === "none" && authMethod === "private_key_jwt" && preVerified)) throwInvalidClient(`client registered for ${registeredAuthMethod} cannot use ${authMethod}`, { method: authMethod });
+ 	if ((client.tokenEndpointAuthMethod === "private_key_jwt" || isExtensionTokenEndpointAuthMethod(options, client.tokenEndpointAuthMethod)) && !preVerified) throw new APIError$1("BAD_REQUEST", {
+ 		error_description: `client registered for ${client.tokenEndpointAuthMethod} must use client_assertion`,
+ 		error: "invalid_client"

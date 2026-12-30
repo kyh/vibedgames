@@ -6,7 +6,7 @@ Shared UI components, hooks, and global styles for the web app.
 
 - [Base UI](https://base-ui.com) primitives, shadcn-style component wrappers
 - [Tailwind CSS 4](https://tailwindcss.com) + `class-variance-authority` + `cn`
-- [motion](https://motion.dev) for animation; toasts on Base UI Toast (`toast` from `lib/toast.ts`, `<Toaster />` from `components/toast.tsx`)
+- [motion](https://motion.dev) for animation; toasts on Base UI Toast (`toast` from `components/toast-queue.ts`, `<Toaster />` from `components/toast.tsx`)
 
 ## Usage
 
@@ -26,6 +26,6 @@ Global styles + Tailwind theme:
 
 ## Contents
 
-- `src/components/` — button, dialog, sheet, sidebar, field, input, OTP input, tooltip, avatar, skeleton, spinner, logo, …
+- `src/components/` — badge, button, dialog, sheet, sidebar, field, input, OTP input, tooltip, avatar, skeleton, spinner, logo, …
 - `src/hooks/` — `use-mobile` (breakpoint detection), `use-shake` (error shake animation, reduced-motion aware), `use-delayed-flag` (show a pending indicator only once a request is slow)
 - `src/styles/globals.css` — Tailwind theme tokens

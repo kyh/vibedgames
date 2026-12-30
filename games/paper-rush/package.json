@@ -1,0 +1,27 @@
+{
+  "name": "@repo/paper-rush",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "clean": "rm -rf .turbo dist node_modules",
+    "dev": "vite",
+    "preview": "vite preview",
+    "test": "node --test \"tools/*-smoke.mts\"",
+    "typecheck": "tsrs --noEmit"
+  },
+  "dependencies": {
+    "@repo/embed": "workspace:*",
+    "@vibedgames/playtest": "workspace:^",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@kyh/tsconfig": "catalog:",
+    "@types/node": "catalog:",
+    "@types/three": "^0.187.0",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}

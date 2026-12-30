@@ -1,3 +1,4 @@
+import { Button } from "@repo/ui/components/button";
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ChevronDownIcon } from "lucide-react";
@@ -28,7 +29,7 @@ export const PageSheet = ({ title, tabs }: PageSheetProps) => {
     <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
       <DrawerTrigger
         aria-label={`${title}, change page`}
-        className="text-muted-foreground hover:text-foreground aria-expanded:text-foreground flex h-11 min-w-0 items-center gap-1 rounded-full px-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30"
+        render={<Button variant="quiet" size="title" className="min-w-0 shrink" />}
       >
         <span className="truncate">{title}</span>
         <ChevronDownIcon className="size-4 shrink-0" />

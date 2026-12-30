@@ -18,7 +18,7 @@ await run(async (browser) => {
 
     main.hidden = true;
     mute.hidden = true;
-    const s = fresh();
+    const s = fresh(8, [2, 5, 8, 11, 14, 17, 2, 8]);
 
     const pose = (ticks: number) => {
       for (let j = 0; j < ticks; j += 1) {

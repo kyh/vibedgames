@@ -15,7 +15,7 @@ Model families have meaningful prompting nuances. A prompt that works on GPT Ima
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [seedance.md](references/seedance.md)       | Working with Seedance 2.5 (the default video model) or 2.0: text-, image- or reference-to-video, timestamped beats, `@Image1` references, native audio |
 | [kling.md](references/kling.md)             | Working with Kling video models (4.0, O3, v3), multi-prompt, element controls, Standard vs Pro tier                                                    |
-| [gpt-image-2.md](references/gpt-image-2.md) | Working with GPT Image 2.5 (the default image model), 2.6 or 2, generate or edit, structured prompts, exact text, multi-image compositing              |
+| [gpt-image-2.md](references/gpt-image-2.md) | Working with GPT Image 2.6 (the default image model), 2.5 or 2, generate or edit, structured prompts, exact text, multi-image compositing              |
 | [happy-horse.md](references/happy-horse.md) | Working with `alibaba/happy-horse/text-to-video` or `image-to-video`, brevity-first, camera language                                                   |
 
 Shot language that holds across families (framing, moves, lenses, light) lives in `direct-shots`; these guides cover what each family does differently.

@@ -94,7 +94,7 @@ const RootDocument = ({ children }: { children: React.ReactNode }) => {
       </head>
       <body
         className={cn(
-          "text-foreground bg-background bg-[url('/bg.webp')] bg-size-[10px] font-sans antialiased",
+          "text-foreground bg-background bg-[url('/bg.webp')] bg-size-(--tile) font-sans antialiased",
         )}
       >
         <TooltipProvider>
