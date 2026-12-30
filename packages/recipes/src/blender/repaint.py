@@ -295,7 +295,7 @@ own = np.concatenate([s["old"][s["used"]][:, :3] for s in sheets])
 
 pictures = {name: read_picture(IN[name + "_url"]) for name in VIEWS if IN.get(name + "_url")}
 turned = facing(sheets, place, pictures["front"])
-overlap, shots = {}, []
+overlap, shots, skipped = {}, [], []
 for name, (pic, mask, rows, cols) in pictures.items():
     view = View(sheets, place, VIEWS[name] + turned, mask.shape, rows, cols)
     overlap[name] = round(float((view.have & mask).sum() / (view.have | mask).sum()), 3)
@@ -304,6 +304,9 @@ for name, (pic, mask, rows, cols) in pictures.items():
             f"the front picture's outline matches only {overlap[name]:.0%} of the model's; "
             "use the straight-on picture the model was made from, in the same pose"
         )
+    if overlap[name] < P["min_overlap"]:
+        skipped.append(name)
+        continue
     dx, dy = line_up(view, pic, mask)
     gy, gx = np.mgrid[: mask.shape[0], : mask.shape[1]].astype(np.float32)
     slid = sample(pic, (gx + dx).ravel(), (gy + dy).ravel()).reshape(pic.shape)
@@ -354,5 +357,10 @@ for sheet in sheets:
 
 export_glb(os.path.join(OUT, "model.glb"))
 write_result(
-    {"faces_degrees": turned, "outline_overlap": overlap, "painted": round(float(mix.mean()), 3)}
+    {
+        "faces_degrees": turned,
+        "outline_overlap": overlap,
+        "painted": round(float(mix.mean()), 3),
+        "skipped": skipped,
+    }
 )

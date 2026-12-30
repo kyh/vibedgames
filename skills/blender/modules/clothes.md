@@ -1,14 +1,14 @@
 # Make a coat or skirt move like cloth
 
-An auto-rigger ties each point of the mesh to the nearest bones. A long coat is nearest to the legs, so it wraps round them like trousers: the hem stretches between the knees and a heel comes through the back. This script finds the cloth by its colour, gives it four bones of its own (front and back, left and right) that hang from the hips, and leans them clear of the legs in every clip. The result is ordinary bones and keyframes: nothing to simulate in the game.
+An auto-rigger ties each point of the mesh to the nearest bones. A long coat is nearest to the legs, so it wraps round them like trousers: the hem stretches between the knees and a heel comes through the back. This script finds the cloth by its colour, gives it four panels of its own (front and back, left and right) that hang from the hips and bend once half way down, and leans each one only as far as its own cloth would touch the leg, in every clip. The result is ordinary bones and keyframes: nothing to simulate in the game.
 
-Use it when [`rig-check.md`](rig-check.md) and your own eyes both say a coat, skirt, robe or tabard is wrong. Leave clothes that already move well alone.
+Use it when [`rig-check.md`](rig-check.md) and your own eyes both say a coat, skirt, robe or tabard is wrong. Leave clothes that already move well alone, and look at the idle and the walk afterwards as well as the run: the new bones move the cloth in all of them.
 
 1. Import the rigged character with all its clips (`blender_add_animations` first), so every clip gets the new motion.
 2. Set `PARTS`. Read the cloth's colour off the texture, not off a lit render. The `z` box runs 0 to 1 from the feet to the top of the head: start it above the boots and end it at the waist.
 3. Run it. It prints how many vertices it found and how far each panel leans.
 4. Look at four frames of the run from the back and from three-quarters. Patches of coat still stuck to a leg: raise `NEAR` or add a second colour. Boots or trousers swinging with the coat: narrow the box or lower `NEAR`.
-5. A foot still comes through on the highest kick: raise `LEAN`. The cloth folds in a hard ridge between the legs: raise `SHARE`.
+5. A foot still comes through on the highest kick: raise the last number of `THICK`, then `LEAN`. The cloth folds in a hard ridge between the legs: raise `SHARE`.
 6. To try again, restore the revision from before the script. Running it twice on one mesh weights the cloth twice.
 
 ```python
@@ -23,7 +23,7 @@ PARTS = {
     "coat": {"colours": ["#1d3a3d"], "z": (0.24, 0.55), "skirt": True},
 }
 NEAR = 0.16       # how far a texture colour may be from the listed one (0-1)
-CLEAR = 6         # degrees the cloth stays ahead of the leg
+THICK = (0.05, 0.045, 0.055)  # how thick the thigh, shin and foot are, as a share of the height
 LEAN = 75         # the furthest it may lean
 SHARE = 0.5       # how much of one side's lean the other side follows, so the cloth lifts as one sheet
 LEGS = {"l": ("LeftUpLeg", "LeftLeg", "LeftFoot"), "r": ("RightUpLeg", "RightLeg", "RightFoot")}
@@ -159,43 +159,69 @@ if skirts:
     hips = {s: rig.matrix_world @ rig.data.bones[LEGS[s][0]].head_local for s in LEGS}
     middle = (hips["l"] + hips["r"]) / 2
     side = 1 if hips["l"].x > hips["r"].x else -1
-    front, back = co[cloth][:, 1].min(), co[cloth][:, 1].max()
+    middle_y, bend = middle.y, (top + hem) / 2  # each panel bends once, half way down
     names = {}
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="EDIT")
     into = rig.matrix_world.inverted()
     for s in LEGS:
-        for f, y in (("front", front), ("back", back)):
-            e = rig.data.edit_bones.get(f"skirt_{f}_{s}") or rig.data.edit_bones.new(f"skirt_{f}_{s}")
-            e.head = into @ Vector((hips[s].x, middle.y, top))
-            e.tail = into @ Vector((hips[s].x, middle.y, hem))
-            e.parent = rig.data.edit_bones[HIPS]
-            e.use_deform = True
-            names[f, s] = e.name
+        for f in ("front", "back"):
+            above = rig.data.edit_bones[HIPS]
+            for part, z, end in (("upper", top, bend), ("lower", bend, hem)):
+                e = rig.data.edit_bones.new(f"skirt_{f}_{s}_{part}")
+                e.head = into @ Vector((hips[s].x, middle_y, z))
+                e.tail = into @ Vector((hips[s].x, middle_y, end))
+                e.parent = above
+                e.use_deform = True
+                names[f, s, part] = e.name
+                above = e
     bpy.ops.object.mode_set(mode="OBJECT")
     smooth = lambda t: t * t * (3 - 2 * t)
     wide = abs(hips["l"].x - hips["r"].x) / 2 + 1e-6
-    deep = max(back - middle.y, middle.y - front)
+    deep = np.abs(co[cloth][:, 1] - middle_y).max()
     for i in np.nonzero(cloth)[0].tolist():
         x, y, z = co[i]
         drop = smooth(min(1, (top - z) / (0.25 * (top - hem))))
         left = smooth(min(1, max(0, ((x - middle.x) * side / wide + 1) / 2)))
-        rear = smooth(min(1, max(0, ((y - middle.y) / (0.5 * deep) + 1) / 2)))
+        rear = smooth(min(1, max(0, ((y - middle_y) / (0.5 * deep) + 1) / 2)))
+        under = smooth(min(1, max(0, (bend - z) / (0.3 * (top - hem)) + 0.5)))
         w = {b: v * (1 - drop) for b, v in read(i).items()}
-        for (f, s), n in names.items():
-            w[n] = w.get(n, 0) + drop * (left if s == "l" else 1 - left) * (rear if f == "back" else 1 - rear)
+        for (f, s, part), n in names.items():
+            share = (left if s == "l" else 1 - left) * (rear if f == "back" else 1 - rear)
+            w[n] = w.get(n, 0) + drop * share * (under if part == "lower" else 1 - under)
         write(i, {b: v for b, v in w.items() if v > 0.002})
 
-    # Lean each panel far enough to stay outside the leg, in every clip.
+    # Lean each panel only as far as its own cloth would touch the leg, in every clip.
+    tall = high[2] - low[2]
+    panel = {}
+    for f in ("front", "back"):
+        for s in LEGS:
+            q = co[cloth & ((co[:, 1] > middle_y) == (f == "back")) & (((co[:, 0] - middle.x) * side > 0) == (s == "l"))]
+            panel[f, s] = q[:: max(1, len(q) // 400)] - np.array([0, middle_y, top])
+
+    def swung(points, angle):
+        """Turn points about the panel's top edge: a positive angle moves the hem away from the body."""
+        c, s = math.cos(angle), math.sin(angle)
+        return np.stack([points[:, 0], points[:, 1] * c - points[:, 2] * s, points[:, 1] * s + points[:, 2] * c], 1)
+
+    def touches(points, leg, sign):
+        """Is any of the cloth inside the leg, or on the wrong side of it?"""
+        dx = points[:, None, 0] - leg[None, :, 0]
+        dz = points[:, None, 2] - leg[None, :, 2]
+        room = (leg[None, :, 3] ** 2) - dx ** 2 - dz ** 2
+        return bool(((room > 0) & (points[:, None, 1] * sign < leg[None, :, 1] * sign + np.sqrt(np.maximum(room, 0)))).any())
+
+    def least(points, leg, sign, start=np.zeros(3)):
+        for degrees in range(0, LEAN + 1, 3):
+            if not touches(swung(points, math.radians(degrees) * sign) + start, leg, sign):
+                return degrees
+        return LEAN
+
     data = rig.animation_data
-    reach = {}
-    for (f, s), n in names.items():
-        q = co[cloth & ((co[:, 1] > middle.y) == (f == "back")) & (((co[:, 0] - middle.x) * side > 0) == (s == "l"))]
-        lowest = q[q[:, 2] < hem + 0.15 * (top - hem)]
-        reach[f, s] = math.degrees(math.atan2(abs(np.median(lowest[:, 1]) - middle.y), top - hem)) if len(lowest) else 0
     actions = list(bpy.data.actions) if data else []
     for strip_track in (data.nla_tracks if data else []):
         strip_track.mute = True
+    pivot = np.array([0, 0, bend - top])
     for action in actions:
         data.action = action
         if hasattr(data, "action_slot") and not data.action_slot and action.slots:
@@ -205,34 +231,41 @@ if skirts:
         for frame in range(first, last + 1):
             bpy.context.scene.frame_set(frame)
             hipbone = rig.pose.bones[HIPS]
-            still = (rig.matrix_world @ hipbone.matrix @ hipbone.bone.matrix_local.inverted() @ rig.matrix_world.inverted()).to_3x3().normalized()
-            for (f, s), n in names.items():
+            still = (rig.matrix_world @ hipbone.matrix @ hipbone.bone.matrix_local.inverted() @ rig.matrix_world.inverted()).inverted()
+            for s in LEGS:
                 upper, lower, foot = (rig.pose.bones[b] for b in LEGS[s])
-                at = rig.matrix_world @ upper.head
-                need = 0
-                for point, thick in ((rig.matrix_world @ lower.head, 0.05), (rig.matrix_world @ foot.head, 0.06), (rig.matrix_world @ foot.tail, 0.05)):
-                    d = still.inverted() @ (point - at)
-                    fall = -d.z
-                    if math.hypot(d.y, fall) > (top - hem) * 1.25 and fall > (top - hem):
-                        continue  # below the hem, so it cannot touch the cloth
-                    out = (d.y if f == "back" else -d.y) + thick * (high[2] - low[2])
-                    need = max(need, math.degrees(math.atan2(out, max(fall, 0.05))) + CLEAR)
-                lean[f, s].append(min(LEAN, max(0, need - reach[f, s])))
-        for (f, s), n in names.items():
-            raw = np.maximum(lean[f, s], SHARE * np.array(lean[f, "r" if s == "l" else "l"]))
-            wrap = "wrap" if len(raw) > 6 and abs(raw[0] - raw[-1]) < 3 else "edge"
-            wide_raw = np.pad(raw[:-1] if wrap == "wrap" else raw, 3, mode=wrap)
-            held = np.max([wide_raw[k:len(wide_raw) - 2 + k] for k in range(3)], axis=0)
-            eased = np.convolve(held, np.array([1, 3, 4, 3, 1]) / 12, mode="valid")
-            eased = np.append(eased, eased[0]) if wrap == "wrap" else eased
+                joints = [still @ rig.matrix_world @ p for p in (upper.head, lower.head, foot.head, foot.tail)]
+                leg = []
+                for a, b, thick in zip(joints, joints[1:], THICK):
+                    leg += [[*(a.lerp(b, k / 8) - Vector((0, middle_y, top))), thick * tall] for k in range(9)]
+                leg = np.array(leg[3:])  # the cloth hangs from the hip itself, so skip the joint
+                for f, sign in (("front", -1), ("back", 1)):
+                    q = panel[f, s]
+                    high_part = q[(q[:, 2] >= pivot[2]) & (q[:, 2] < 0.25 * pivot[2])]
+                    low_part = q[q[:, 2] < pivot[2]] - pivot
+                    one = least(high_part, leg, sign) if len(high_part) else 0
+                    at = swung(pivot[None], math.radians(one) * sign)[0]
+                    two = least(low_part, leg, sign, at) if len(low_part) else 0
+                    lean[f, s, "upper"].append(one)
+                    lean[f, s, "lower"].append(two)
+        eased = {}
+        for (f, s, part), n in names.items():
+            raw = np.maximum(lean[f, s, part], SHARE * np.array(lean[f, "r" if s == "l" else "l", part]))
+            wrap = "wrap" if len(raw) > 6 and abs(raw[0] - raw[-1]) < 6 else "edge"
+            padded = np.pad(raw[:-1] if wrap == "wrap" else raw, 3, mode=wrap)
+            held = np.max([padded[k:len(padded) - 2 + k] for k in range(3)], axis=0)
+            line = np.convolve(held, np.array([1, 3, 4, 3, 1]) / 12, mode="valid")
+            eased[f, s, part] = np.append(line, line[0]) if wrap == "wrap" else line
+        for (f, s, part), n in names.items():
             pb = rig.pose.bones[n]
             pb.rotation_mode = "QUATERNION"
-            frame_axes = (rig.matrix_world @ pb.bone.matrix_local).to_3x3().normalized()
-            for k, angle in enumerate(eased):
+            axes = (rig.matrix_world @ pb.bone.matrix_local).to_3x3().normalized()
+            line = eased[f, s, part] - (eased[f, s, "upper"] if part == "lower" else 0)
+            for k, angle in enumerate(line):
                 turn = Matrix.Rotation(math.radians(angle if f == "back" else -angle), 3, "X")
-                pb.rotation_quaternion = (frame_axes.inverted() @ turn @ frame_axes).to_quaternion()
+                pb.rotation_quaternion = (axes.inverted() @ turn @ axes).to_quaternion()
                 pb.keyframe_insert("rotation_quaternion", frame=first + k)
-            print(f"{action.name} {n}: leans up to {eased.max():.0f} degrees")
+            print(f"{action.name} {n}: leans up to {eased[f, s, part].max():.0f} degrees")
     if data and actions:
         data.action = actions[0]
 ```
@@ -253,6 +286,6 @@ PARTS = {
 - **Loose trousers**: one entry per leg, so neither leg pulls the other's cloth.
 - **Scarves, tails of hair and capes** need a chain of bones and a spring in the game rather than this script.
 
-Each panel is one stiff bone, so a full run lifts the coat in an arch rather than a ripple. That reads well from a game camera; for a close-up, simulate the cloth and bake it.
+Each panel is two stiff bones, so a full run lifts the coat in an arch rather than a ripple. That reads well from a game camera; for a close-up, simulate the cloth and bake it.
 
 Expect the hem's own stretch to go up after the fix: the cloth now opens between the legs. Judge that by looking.

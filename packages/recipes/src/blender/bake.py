@@ -53,7 +53,7 @@ def bake(kind):
     bpy.ops.object.bake(
         type={"normal": "NORMAL", "ao": "AO"}.get(kind, "EMIT"),
         use_selected_to_active=True,
-        cage_extrusion=P["extrusion"],
+        cage_extrusion=P["extrusion"] / target.matrix_world.median_scale,  # counts in its own units
         margin=8,
         normal_space="TANGENT",
     )
