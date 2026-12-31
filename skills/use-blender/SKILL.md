@@ -1,11 +1,11 @@
 ---
 name: use-blender
-description: "Create, edit, inspect, animate and export game assets in persistent cloud Blender scenes using Vibedgames MCP. Use when a game needs custom geometry, materials, rigs or an editable 3D scene."
+description: "Create, edit, inspect, animate and export game assets in Blender: the one on this computer, free, or persistent cloud scenes through Vibedgames MCP. Use when a game needs custom geometry, organic shapes, worn materials, lighter meshes, rigs or an editable 3D scene."
 ---
 
 # Use Blender for game assets
 
-Use this workflow when the user needs custom geometry, materials, rigs, lighting or an editable scene. Each scene gets its own offline Blender 5.2 in the cloud, kept open between calls and put to sleep 3 minutes after the last one; the next call after that wakes it in a few seconds. Calls on one scene run one at a time, in order. Scene data survives in private snapshots. Python variables, temporary files and UI state do not: write each script as if Blender had just opened the scene.
+Use this workflow when the user needs custom geometry, materials, rigs, lighting or an editable scene. If Blender is installed on this computer, use that: [`references/local.md`](references/local.md). Otherwise use a cloud scene, which the rest of this page describes. Each scene gets its own offline Blender 5.2 in the cloud, kept open between calls and put to sleep 3 minutes after the last one; the next call after that wakes it in a few seconds. Calls on one scene run one at a time, in order. Scene data survives in private snapshots. Python variables, temporary files and UI state do not: write each script as if Blender had just opened the scene.
 
 ## CLI and MCP
 
@@ -14,6 +14,10 @@ Use `vg blender <command>` in a shell. The MCP equivalent replaces spaces and hy
 ## References
 
 - [`references/building.md`](references/building.md): before modelling anything by hand. What to measure, real sizes, which technique suits which part, pivots and attachment points, pose checks, and what changed in Blender 5.
+- [`references/local.md`](references/local.md): working with the Blender on this computer, without a sign-in or credits.
+- [`modules/melt.md`](modules/melt.md): organic shapes from balls and sticks, and what Geometry Nodes are good for.
+- [`modules/clean-mesh.md`](modules/clean-mesh.md): a light copy of a heavy mesh with its detail baked in, and how many faces each kind of model gets.
+- [`modules/worn.md`](modules/worn.md): materials with worn edges, dirt and uneven roughness, baked for the game.
 - [`modules/silhouette.md`](modules/silhouette.md): the script that measures a model's outline against a reference picture.
 - [`modules/rig-check.md`](modules/rig-check.md): bends a rigged character into test poses, or steps through its clips, says where the mesh stretches, and repairs the weights there. Run it on every generated rig.
 - [`modules/clothes.md`](modules/clothes.md): gives a long coat or skirt its own bones and keeps it clear of the legs in every clip.

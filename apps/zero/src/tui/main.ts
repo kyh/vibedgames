@@ -193,11 +193,11 @@ export const runTui = (launch: TuiLaunch) => {
       if (requestApproval(bb, last)) {
         store.push("info", "Approved. The current build goes live as it is.");
       } else if (store.getSnapshot().project?.ready === true) {
-        store.push("info", "Approved. The build that passed its playtest goes live now.");
+        store.push("info", "Approved. The build that passed its review goes live now.");
       } else {
         store.push(
           "info",
-          "Approved. The next build that passes its playtest goes live. A again publishes the current one as it is.",
+          "Approved. The next build that passes its review goes live. A again publishes the current one as it is.",
         );
       }
 

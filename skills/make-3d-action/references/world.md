@@ -46,6 +46,14 @@
 - **Ray and shape queries fit a per-frame budget** however many enemies there
   are; spread line-of-sight checks across frames.
 
+## Things that break
+
+- **A break has a cause and a result.** What holds the building up goes, so it
+  falls, and the way through is new. Pieces, support, falling groups and
+  navigation: [destruction.md](../modules/destruction.md).
+- **Say what breaks by how it looks**: one material or crack pattern for
+  everything the player can bring down, and nothing else wears it.
+
 ## Bodies at rest
 
 - Ragdolls fall with weight, come to rest on real geometry within a couple

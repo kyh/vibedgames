@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { CATALOG, ORCHESTRATOR, ROLES } from "../agents.ts";
+import { CATALOG, isCritic, ORCHESTRATOR, ROLES } from "../agents.ts";
 import type { RoleName } from "../agents.ts";
 import { boardProblem } from "../board.ts";
 import { runClaude } from "../claude.ts";
@@ -15,10 +15,12 @@ import { nameGame, nameProblem } from "../game-name.ts";
 import { runGate } from "../gate.ts";
 import { headCommit, identityEnv } from "../git.ts";
 import { inspirationDir } from "../inspiration.ts";
+import { toolsBrief } from "../local-tools.ts";
 import { path } from "../node-path.ts";
 import { notifyOperator } from "../notify.ts";
 import { vgAuthenticated } from "../preflight.ts";
 import { rateLimitDelayMs } from "../rate-limit.ts";
+import { referencesProblem } from "../references.ts";
 import type { Reporter } from "../reporter.ts";
 import {
   addSpend,
@@ -47,10 +49,10 @@ import {
   releaseCandidate,
   releaseNote,
 } from "./release.ts";
+import { openReview, underReview } from "./review.ts";
 import { writeShim } from "./shim.ts";
 import { openStore } from "./store.ts";
 import type { Message, Thread } from "./store.ts";
-import { hasScored } from "./verdict.ts";
 import { projectView } from "./view.ts";
 import {
   installPackages,
@@ -64,7 +66,7 @@ import {
 } from "./worktrees.ts";
 
 /** How many threads work at once unless the user says otherwise. */
-export const DEFAULT_THREADS = 3;
+export const DEFAULT_THREADS = 4;
 
 const TICK_MS = 250;
 const MAX_FAILURES = 4;
@@ -349,17 +351,17 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
   };
 
   const handoffProblem = async (thread: Thread) => {
-    if (thread.role === "qa") {
-      return hasScored(store.latestVerdict(), thread)
+    if (isCritic(thread.role)) {
+      return store.verdicts().some((verdict) => verdict.thread === thread.id)
         ? null
-        : "You ended without scoring the build. Finish the playtest if it isn't, and record the score with `.vgzero/bin/vgz verdict`.";
+        : "You ended without scoring the build. Finish judging it if you haven't, and record the score with `.vgzero/bin/vgz verdict`.";
     }
 
     if (thread.role !== "creative" || state.phase !== "concept") {
       return null;
     }
 
-    const board = boardProblem(bb);
+    const board = boardProblem(bb) ?? referencesProblem(bb);
 
     if (board !== null || state.named) {
       return board;
@@ -393,7 +395,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
         : { problem: `The game doesn't verify after your turn. Fix it.\n\n${gate.detail}` };
     }
 
-    if (thread.role === "qa") {
+    if (isCritic(thread.role)) {
       resetWorktree(thread.folder, thread.build);
 
       return { note: "" };
@@ -558,7 +560,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       throw new Error(problem);
     }
 
-    if (thread.role === "qa") {
+    if (isCritic(thread.role)) {
       resetWorktree(folder, base);
     }
 
@@ -566,7 +568,8 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
   };
 
   const runThread = async (queued: Thread, controller: AbortController) => {
-    const base = queued.role === "shipper" ? queued.build : currentBuild();
+    const pinned = queued.role === "shipper" || (isolated && isCritic(queued.role));
+    const base = pinned ? queued.build : currentBuild();
     const { folder, problem } = await openFolder(queued, base);
 
     store.updateThread(queued.id, {
@@ -594,7 +597,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
         signal: controller.signal,
       },
       threadPrompt({ bb, messages, state, thread }),
-      `${ROLES[thread.role].system}\n\n${skillsBrief(thread.role, skillsDir)}`,
+      `${ROLES[thread.role].system}\n\n${skillsBrief(thread.role, skillsDir)}\n\n${toolsBrief(vgAuthenticated())}`,
     );
 
     const resumable = result.sessionId ?? thread.session;
@@ -654,10 +657,10 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       return false;
     }
 
-    const founded = store.meta("founded") !== "" || store.latestVerdict() !== null;
+    const founded = store.meta("founded") !== "" || store.verdicts().length > 0;
 
     const mustBeAlone = (role: RoleName) =>
-      isolated ? role === "engineer" && !founded : isWriter(role) || role === "qa";
+      isolated ? role === "engineer" && !founded : isWriter(role) || isCritic(role);
 
     return (
       !mustBeAlone(thread.role) ||
@@ -673,7 +676,8 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
     const ordered = [
       ...queued.filter(({ role }) => role === "shipper"),
-      ...queued.filter(({ role }) => role !== "shipper"),
+      ...queued.filter(({ role }) => isCritic(role)),
+      ...queued.filter(({ role }) => role !== "shipper" && !isCritic(role)),
     ];
 
     for (const thread of ordered) {
@@ -720,8 +724,21 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     }
   };
 
-  const wake = async () => {
+  const news = () => {
     const events = store.unreadForZero();
+    const threads = store.threads();
+
+    if (saidLastWord || !underReview(threads)) {
+      return events;
+    }
+
+    const critics = new Set(threads.flatMap(({ id, role }) => (isCritic(role) ? [id] : [])));
+
+    return events.filter(({ thread }) => !critics.has(thread));
+  };
+
+  const wake = async () => {
+    const events = news();
     const quiet = events.length === 0;
     const before = store.threads().length;
 
@@ -805,7 +822,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
   };
 
   const maybeWake = () => {
-    const events = store.unreadForZero();
+    const events = news();
 
     const written = events.some(
       ({ author, id }) => author === "user" && (wakeFailures === 0 || id > lastTried),
@@ -862,7 +879,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
         store.setMeta("announced", candidate);
         notice(
-          `A build passed its playtest and is ready to publish. Approve it with A in the dashboard or \`${approve}\`. Work goes on either way.`,
+          `A build passed its review and is ready to publish. Approve it with A in the dashboard or \`${approve}\`. Work goes on either way.`,
         );
         notifyOperator(
           "Vibedgames Zero: approval needed",
@@ -893,6 +910,14 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       role: "shipper",
       title: "Publish",
     });
+  };
+
+  const review = () => {
+    const nothing = openReview(store, currentBuild());
+
+    if (nothing !== null) {
+      notice(nothing);
+    }
   };
 
   const giveName = () => {
@@ -927,6 +952,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
     if (!held && !stopping) {
       publish();
+      review();
       startThreads();
       maybeWake();
     }

@@ -1,6 +1,6 @@
 ---
 name: make-3d-action
-description: "Make a 3D action game hold up: enemies and bots that reach, recover and read, bosses that telegraph, first-person weapons and view models, collision that equals the picture, stairs and doors that work, ragdolls that rest, and rigged characters that don't tear or slide. Use when enemies get stuck or feel harmless, guns look like toys or clip, players walk through walls or snag, or characters T-pose, slide or bend wrong."
+description: "Make a 3D action game hold up: enemies and bots that reach, recover and read, bosses that telegraph, first-person weapons and view models, collision that equals the picture, stairs and doors that work, ragdolls that rest, and rigged characters that don't tear or slide, plus foot IK, swinging capes and buildings that collapse. Use when enemies get stuck or feel harmless, guns look like toys or clip, players walk through walls or snag, or characters T-pose, slide or bend wrong."
 ---
 
 # Make a 3D action game hold up
@@ -19,6 +19,10 @@ game feel built rather than assembled. Each area has its rules in a reference:
 | First-person weapons     | [references/weapons.md](references/weapons.md)       |
 | Collision and the world  | [references/world.md](references/world.md)           |
 | Characters, rigs, motion | [references/characters.md](references/characters.md) |
+
+Code to copy: [modules/limb-ik.md](modules/limb-ik.md) (planted feet, hands on
+grips, capes, tails and hair) and [modules/destruction.md](modules/destruction.md)
+(buildings that fall when their support goes).
 
 Feel (hits, hitstop, recoil, shake, killcams): `tune-feel`. Map layout,
 spawns and sightlines: `design-levels`. Wave counts, time to kill and economy:

@@ -136,7 +136,8 @@ Not in the browser: **virtual shadow maps**, **ray-traced shadows**, **RTAO**,
 - **Decals**: projected details (scorch marks, bullet holes, grime).
   `DecalGeometry` with `polygonOffset`; pool and recycle them.
 - **Weathering / wear masks**: dirt and wear where they would collect, driven
-  by a mask (curvature, vertex colour, AO) into albedo and roughness.
+  by a mask (curvature, vertex colour, AO) into albedo and roughness. A script
+  that builds and bakes it: `use-blender` → `modules/worn.md`.
 - **Wetness / puddles**: wet surfaces are darker (albedo × 0.5–0.7) and
   glossier (roughness → 0.1–0.2); puddles are flat masked areas that reflect.
 - **Snow / dust accumulation**: blend in a layer where the world normal faces

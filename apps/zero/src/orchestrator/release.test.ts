@@ -6,64 +6,134 @@ import { test } from "node:test";
 
 import { approvalToken, blackboard, publishNowSince, requestApproval } from "../state.ts";
 import { approvedBuild, markPublished, refuseBuild, releaseCandidate } from "./release.ts";
+import { openReview, REVIEW_ASKED } from "./review.ts";
 import { openStore } from "./store.ts";
-import { hasScored, passes } from "./verdict.ts";
+import type { Store } from "./store.ts";
+import { describeReviews, PANEL, passes } from "./verdict.ts";
 
 const EARLIER = "2000-01-01T00:00:00.000Z";
 const LATER = "2100-01-01T00:00:00.000Z";
 
-const scores = { core: 4, feel: 4, look: 5, sound: 4, stability: 5, start: 4 };
+const review = (store: Store, build: string, passed: number) =>
+  PANEL.map((role) => {
+    const thread = store.addThread({ build, goal: "", role, title: "Judge" });
 
-test("a build passes with 4 or more in every part and no blockers", () => {
-  assert.ok(passes(scores, 0));
-  assert.ok(!passes({ ...scores, sound: 3 }, 0));
-  assert.ok(!passes(scores, 1));
+    store.updateThread(thread, { state: "working" });
+    store.addVerdict({ blockers: 0, build, passed, reason: "", scores: '{"part":7}', thread });
+
+    return thread;
+  });
+
+const settle = (store: Store, threads: readonly number[]) => {
+  for (const thread of threads) {
+    store.updateThread(thread, { state: "idle" });
+  }
+};
+
+test("a critic lets a build through with 8 or more in every part and no blockers", () => {
+  assert.ok(passes({ feel: 8, sound: 10 }, 0));
+  assert.ok(!passes({ feel: 9, sound: 7 }, 0));
+  assert.ok(!passes({ feel: 9, sound: 9 }, 1));
 });
 
-test("a tester asked again about a build it scored owes no new score, but does for another build", () => {
+test("a review starts one critic of each kind on one build, and never judges a build twice", () => {
   const store = openStore(mkdtempSync(path.join(tmpdir(), "zero-release-")));
-  const id = store.addThread({ goal: "", role: "qa", title: "Play" });
 
-  store.addVerdict({ blockers: 0, build: "one", passed: 1, reason: "", scores: "{}", thread: id });
+  const ask = (build: string) => {
+    store.setMeta(REVIEW_ASKED, "1");
 
-  const verdict = store.latestVerdict();
+    return openReview(store, build);
+  };
 
+  assert.equal(openReview(store, "one"), null);
+  assert.equal(store.threads().length, 0);
+
+  assert.equal(ask("one"), null);
+  assert.deepEqual(
+    store.threads().map(({ build, role }) => `${role} ${build}`),
+    ["player one", "look one", "feel one", "qa one"],
+  );
+
+  assert.equal(ask("two"), null);
+  assert.equal(store.threads().length, 4);
+
+  for (const { id } of store.threads()) {
+    store.updateThread(id, { state: id === 4 ? "failed" : "idle" });
+
+    if (id !== 4) {
+      store.addVerdict({
+        blockers: 0,
+        build: "one",
+        passed: 1,
+        reason: "",
+        scores: "{}",
+        thread: id,
+      });
+    }
+  }
+
+  assert.equal(openReview(store, "one"), null);
+  assert.deepEqual(
+    store
+      .threads()
+      .slice(4)
+      .map(({ role }) => role),
+    ["qa"],
+  );
+
+  store.updateThread(5, { state: "idle" });
+  store.addVerdict({ blockers: 0, build: "one", passed: 0, reason: "", scores: "{}", thread: 5 });
+  assert.match(ask("one") ?? "", /this very build/u);
+  assert.equal(store.threads().length, 5);
   store.close();
-  assert.ok(hasScored(verdict, { build: "one", id, started: LATER }));
-  assert.ok(hasScored(verdict, { build: "two", id, started: EARLIER }));
-  assert.ok(!hasScored(verdict, { build: "two", id, started: LATER }));
-  assert.ok(!hasScored(verdict, { build: "one", id: id + 1, started: EARLIER }));
-  assert.ok(!hasScored(null, { build: "one", id, started: EARLIER }));
 });
 
-test("only a finished playtest's pass is a candidate, once, and the user's later word overrides a fail", () => {
+test("the orchestrator sees what each critic said, and the scores before", () => {
+  const store = openStore(mkdtempSync(path.join(tmpdir(), "zero-release-")));
+
+  assert.equal(describeReviews(store), "None yet.");
+  settle(store, review(store, "older00", 0));
+  settle(store, review(store, "newer00", 0).slice(1));
+
+  const said = describeReviews(store);
+
+  assert.match(said, /^Build newer00 DID NOT PASS\. 4 of 4 critics/u);
+  assert.match(said, /- look \(t6\) turned it down: part 7, 0 blockers/u);
+  assert.match(said, /- older00: part 7/u);
+  store.close();
+});
+
+test("only a finished review's pass is a candidate, once, and the user's later word overrides a fail", () => {
   const root = mkdtempSync(path.join(tmpdir(), "zero-release-"));
   const store = openStore(root);
   const build = { current: "new", isolated: true, root };
 
-  const playtest = (commit: string, passed: number) => {
-    const thread = store.addThread({ goal: "", role: "qa", title: "Play" });
-
-    store.updateThread(thread, { state: "working" });
-    store.addVerdict({ blockers: 0, build: commit, passed, reason: "", scores: "{}", thread });
-
-    return thread;
-  };
-
   writeFileSync(path.join(root, "package.json"), "{}");
   assert.equal(approvedBuild(store, build, LATER), null);
 
-  const first = playtest("old", 1);
+  const first = review(store, "old", 1);
 
   assert.equal(releaseCandidate(store, build), null);
-  store.updateThread(first, { state: "idle" });
+  settle(store, first.slice(1));
+  assert.equal(releaseCandidate(store, build), null);
+  settle(store, first);
   assert.equal(releaseCandidate(store, build), "old");
   assert.equal(releaseCandidate(store, { ...build, isolated: false }), null);
 
   markPublished(store, "old");
   assert.equal(releaseCandidate(store, build), null);
 
-  store.updateThread(playtest("new", 0), { state: "idle" });
+  settle(store, review(store, "new", 1).slice(0, 3));
+  assert.equal(releaseCandidate(store, build), null);
+  store.addVerdict({
+    blockers: 1,
+    build: "new",
+    passed: 0,
+    reason: "",
+    scores: "{}",
+    thread: store.threads().length,
+  });
+  settle(store, [store.threads().length]);
   assert.equal(releaseCandidate(store, build), null);
   assert.equal(approvedBuild(store, build, null), null);
   assert.equal(approvedBuild(store, build, EARLIER), null);
@@ -75,10 +145,8 @@ test("a build that failed to publish is offered again only on the user's word", 
   const root = mkdtempSync(path.join(tmpdir(), "zero-release-"));
   const store = openStore(root);
   const build = { current: "new", isolated: true, root };
-  const thread = store.addThread({ goal: "", role: "qa", title: "Play" });
 
-  store.addVerdict({ blockers: 0, build: "old", passed: 1, reason: "", scores: "{}", thread });
-  store.updateThread(thread, { state: "idle" });
+  settle(store, review(store, "old", 1));
   refuseBuild(store, "old");
 
   assert.equal(releaseCandidate(store, build), null);
