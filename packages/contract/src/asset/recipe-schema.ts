@@ -41,6 +41,9 @@ export const SCENE_STEP_SECONDS = 120;
 export const sceneCallSeconds = (name: RecipeName) =>
   RECIPES[name].capSeconds + 3 * SCENE_STEP_SECONDS + 30;
 
+/** Pictures one blender-look may return: 8 frames from 3 views, or 4 from all 6. */
+export const MAX_LOOK_PICTURES = 24;
+
 /**
  * What a warm Blender session's container costs per second while it waits for the next call, in
  * micro-USD: 2x Cloudflare's memory and disk for standard-3 (8 GiB, 16 GB); idle CPU is not billed.
@@ -864,14 +867,16 @@ export const RECIPES = {
           .max(6)
           .optional()
           .describe(
-            "Where to look from; by default front, right, top and three_quarter for angles, and front for frames",
+            "Where to look from, along the scene's axes: `right` stands at +x, which is the left side of a model facing -y. By default front, right, top and three_quarter for angles, and front for frames",
           ),
         frames: z
           .array(z.number().int())
           .min(1)
           .max(8)
           .optional()
-          .describe("Frame numbers for frames mode; by default six spread over the scene's range"),
+          .describe(
+            "Frame numbers for frames mode; by default six spread over the scene's range. At most 24 pictures a call, so 8 frames from 3 views",
+          ),
         max_size: z
           .number()
           .int()
@@ -883,8 +888,8 @@ export const RECIPES = {
       })
       .refine(
         ({ frames, mode, views }) =>
-          mode !== "frames" || (frames?.length ?? 6) * (views?.length ?? 1) <= 24,
-        { error: "Ask for at most 24 pictures: fewer frames or fewer views." },
+          mode !== "frames" || (frames?.length ?? 6) * (views?.length ?? 1) <= MAX_LOOK_PICTURES,
+        { error: `Ask for at most ${MAX_LOOK_PICTURES} pictures: fewer frames or fewer views.` },
       ),
   ),
   "blender-import-asset": sceneJob(

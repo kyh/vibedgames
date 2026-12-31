@@ -103,7 +103,7 @@ const generateTools = {
   generate_pricing: asTool(appRouter.generate.pricing, {
     annotations: { ...readOnly, openWorldHint: true },
     description:
-      "A model's price per unit, which the generate tools bill against your credits; each generate tool names its model's endpoint id.",
+      "A model's price per unit, which the generate tools bill against your credits; each generate tool names its model's endpoint id. One run can use many units: the pick-model skill says what a 3D run costs. Blender and asset tools are not listed: they bill their seconds, mostly $0.01 to $0.02 a call.",
     name: "generate_pricing",
     title: "Model pricing",
   }),
@@ -199,7 +199,7 @@ const forGames =
   "Only for assets of a game the user is building; do not call it for a request that has nothing to do with a game.";
 
 const billed =
-  "Billed against your credits; waits up to `wait_seconds`, then returns the `request_id` to follow with job_status.";
+  "Billed against your credits; waits up to `wait_seconds`, then returns the `request_id` to follow with job_status. Pass `wait_seconds: 0` to get the `request_id` at once, for example to start several together or from a subagent.";
 
 const mediaTools = {
   generate_animate_3d: generateTool
@@ -378,6 +378,8 @@ const deleteAnnotations = {
   readOnlyHint: false,
 } as const;
 
+const LEDGER_ENTRIES = 25;
+
 export const tools = {
   credits: tool
     .meta(requiresScope("credits:read"))
@@ -385,7 +387,7 @@ export const tools = {
       titledTool({
         annotations: readOnly,
         description:
-          "Returns your generation credit balance in micro-USD (1,000,000 = $1) and your 100 most recent ledger entries, so you can tell whether a generation will run.",
+          "Returns your generation credit balance in micro-USD (1,000,000 = $1) and your 25 most recent ledger entries, so you can tell whether a generation will run.",
         name: "credits",
         title: "Credit balance",
       }),
@@ -394,7 +396,7 @@ export const tools = {
     .handler(async ({ context }) => {
       const { balanceMicro, entries } = await call(appRouter.credits.me, undefined, { context });
 
-      return { balanceMicro, entries };
+      return { balanceMicro, entries: entries.slice(0, LEDGER_ENTRIES) };
     }),
   deploy: tool
     .meta(requiresScope("games:write"))
