@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { approvalToken, blackboard, publishNowSince, requestApproval } from "../state.ts";
 import { approvedBuild, markPublished, refuseBuild, releaseCandidate } from "./release.ts";
 import { openStore } from "./store.ts";
-import { passes } from "./verdict.ts";
+import { hasScored, passes } from "./verdict.ts";
 
 const EARLIER = "2000-01-01T00:00:00.000Z";
 const LATER = "2100-01-01T00:00:00.000Z";
@@ -18,6 +18,22 @@ test("a build passes with 4 or more in every part and no blockers", () => {
   assert.ok(passes(scores, 0));
   assert.ok(!passes({ ...scores, sound: 3 }, 0));
   assert.ok(!passes(scores, 1));
+});
+
+test("a tester asked again about a build it scored owes no new score, but does for another build", () => {
+  const store = openStore(mkdtempSync(path.join(tmpdir(), "zero-release-")));
+  const id = store.addThread({ goal: "", role: "qa", title: "Play" });
+
+  store.addVerdict({ blockers: 0, build: "one", passed: 1, reason: "", scores: "{}", thread: id });
+
+  const verdict = store.latestVerdict();
+
+  store.close();
+  assert.ok(hasScored(verdict, { build: "one", id, started: LATER }));
+  assert.ok(hasScored(verdict, { build: "two", id, started: EARLIER }));
+  assert.ok(!hasScored(verdict, { build: "two", id, started: LATER }));
+  assert.ok(!hasScored(verdict, { build: "one", id: id + 1, started: EARLIER }));
+  assert.ok(!hasScored(null, { build: "one", id, started: EARLIER }));
 });
 
 test("only a finished playtest's pass is a candidate, once, and the user's later word overrides a fail", () => {

@@ -10,7 +10,7 @@
 - fix: agents no longer get what you connected to your own Codex or Claude Code, such as Gmail. They run without approval prompts, so nothing would have asked first
 
 - fix: a Codex session that is resumed no longer has its earlier tokens counted again
-- feat: at `--max-cycles`, Zero ends by saying where the game stands and what comes next
+- feat: when you stop it, or at `--max-cycles`, Zero ends by saying where the game stands and what comes next
 
 ## 0.4.0 — 2026-12-30
 

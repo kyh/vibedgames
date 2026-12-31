@@ -69,6 +69,10 @@ const orchestrate = () => {
 const work = () => {
   appendFileSync(log, `\nt${thread} ${resumed}\n${prompt}\n`);
 
+  if (prompt.includes("a game to stop")) {
+    writeFileSync(path.join(studio, "STOP"), "");
+  }
+
   if (prompt.includes("> explode")) {
     process.exit(1);
   }

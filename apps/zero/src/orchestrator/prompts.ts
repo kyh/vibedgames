@@ -139,7 +139,7 @@ const conversation = (messages: readonly Message[]) =>
     .join("\n");
 
 const LAST_TURN =
-  "This run ends after this turn, because it reached the user's limit on agent turns. Use `say` to tell them where the game stands: what works, what the last playtest said, and what is still wrong. Then line up what comes next with `thread start` or `thread send`. It waits, and starts when they run the game again.";
+  "This run ends after this turn: the user stopped it, or it reached their limit on agent turns. Use `say` to tell them where the game stands: what works, what the last playtest said, and what is still wrong. Then line up what comes next with `thread start` or `thread send`. It waits, and starts when they run the game again.";
 
 /**
  * The orchestrator's task for one wake. It starts fresh each time, so this is all it knows. `last`

@@ -133,6 +133,14 @@ describe("the orchestrator", { concurrency: true }, () => {
     assert.throws(() => vgz("say", "hello"), /Command failed/u);
   });
 
+  it("says where the game stands before it stops", async () => {
+    const { start } = makeStudio();
+    const run = start("--idea", "a game to stop");
+
+    await run.until("Zero: This is where it stands.");
+    await run.closed;
+  });
+
   it("goes on with a game that ran in the phases of earlier versions", async () => {
     const { game, start } = makeStudio();
     const bb = blackboard(game);

@@ -383,7 +383,7 @@ Re-running `pnpm start <slug>` **resumes** where the game stopped.
 ```bash
 pnpm approve-game <slug>   # grant one deployment; twice publishes the current build as it is
 pnpm status  <slug>   # show threads / shipped / live URL / pending approval (--json for machine output)
-pnpm stop    <slug>   # graceful stop once the agents finish their turns
+pnpm stop    <slug>   # graceful stop: agents finish their turns, then Zero says where the game stands
 ```
 
 ## ⚠️ Safety & cost

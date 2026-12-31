@@ -48,6 +48,7 @@ import {
 import { writeShim } from "./shim.ts";
 import { openStore } from "./store.ts";
 import type { Message, Thread } from "./store.ts";
+import { hasScored } from "./verdict.ts";
 import { projectView } from "./view.ts";
 import {
   installPackages,
@@ -327,9 +328,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
   const handoffProblem = async (thread: Thread) => {
     if (thread.role === "qa") {
-      const verdict = store.latestVerdict();
-
-      return verdict?.thread === thread.id && verdict.at >= thread.started
+      return hasScored(store.latestVerdict(), thread)
         ? null
         : "You ended without scoring the build. Finish the playtest if it isn't, and record the score with `.vgzero/bin/vgz verdict`.";
     }
@@ -640,8 +639,6 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
   const outOfCycles = () => opts.maxCycles > 0 && state.cycle + running.size >= opts.maxCycles;
 
-  const reachedEnd = () => outOfCycles() && running.size === 0;
-
   const startThreads = () => {
     const queued = store.threads().filter((thread) => thread.state === "queued");
     const { current } = build();
@@ -699,9 +696,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     const events = store.unreadForZero();
     const quiet = events.length === 0;
     const before = store.threads().length;
-    const last = reachedEnd();
 
-    saidLastWord ||= last;
     lastTried = events.at(-1)?.id ?? lastTried;
 
     const { result } = await session(
@@ -709,7 +704,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       wakePrompt({
         bb,
         events,
-        last,
+        last: saidLastWord,
         limit: opts.maxThreads,
         release: releaseNote(state, releaseCandidate(store, build()), opts.noShip),
         state,
@@ -761,6 +756,25 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       : Date.now() + Math.min(QUIET_WAIT_MS * 4 ** Math.max(0, quietWakes - 1), MAX_QUIET_WAIT_MS);
   };
 
+  const startWake = () => {
+    waking = true;
+
+    const run = async () => {
+      try {
+        await wake();
+      } catch (error) {
+        reporter.error(error instanceof Error ? error.message : String(error));
+        blocked = true;
+        stopping = true;
+        saidLastWord = true;
+      } finally {
+        waking = false;
+      }
+    };
+
+    void run();
+  };
+
   const maybeWake = () => {
     const events = store.unreadForZero();
 
@@ -775,29 +789,9 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       (Date.now() >= restUntil && (events.length > 0 || !active)) ||
       (events.length > 0 && wakeFailures === 0);
 
-    if (
-      waking ||
-      !due ||
-      (outOfCycles() && (!reachedEnd() || events.length === 0 || saidLastWord))
-    ) {
-      return;
+    if (!waking && due && !outOfCycles()) {
+      startWake();
     }
-
-    waking = true;
-
-    const run = async () => {
-      try {
-        await wake();
-      } catch (error) {
-        reporter.error(error instanceof Error ? error.message : String(error));
-        blocked = true;
-        stopping = true;
-      } finally {
-        waking = false;
-      }
-    };
-
-    void run();
   };
 
   const publish = () => {
@@ -900,9 +894,9 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     settleThreads();
     giveName();
 
-    const held = stopping || paused || naming || Date.now() < limitedUntil;
+    const held = paused || naming || Date.now() < limitedUntil;
 
-    if (!held) {
+    if (!held && !stopping) {
       publish();
       startThreads();
       maybeWake();
@@ -910,15 +904,18 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
     show();
 
-    const nothingToSay = held || saidLastWord || store.unreadForZero().length === 0;
-
-    if (!stopping && reachedEnd() && !waking && nothingToSay) {
-      reporter.info(`Reached --max-cycles=${opts.maxCycles}. Stopping.`);
-      stopping = true;
+    if (running.size > 0 || waking || !(stopping || outOfCycles())) {
+      return;
     }
 
-    if (stopping && running.size === 0 && !waking) {
+    if (!held && !saidLastWord && wakeFailures === 0 && store.unreadForZero().length > 0) {
+      saidLastWord = true;
+      startWake();
+    } else if (stopping) {
       finished.resolve(null);
+    } else {
+      reporter.info(`Reached --max-cycles=${opts.maxCycles}. Stopping.`);
+      stopping = true;
     }
   };
 

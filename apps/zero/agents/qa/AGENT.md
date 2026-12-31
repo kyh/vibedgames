@@ -24,7 +24,7 @@ Serve the build locally. For the bundled Vite templates, run `npm run preview` i
 End every playtest by scoring the build. Play it first: a score you did not earn by playing is worth nothing. Score each part from 1 to 5, where 1 is broken, 2 is poor, 3 is ordinary, 4 holds up next to a polished indie game and 5 beats most of them.
 
 - `start`: a new player understands the goal and is having fun within 30 seconds, with nobody to explain it
-- `core`: the main mechanic is fair, has depth, and makes you want another go
+- `core`: the main mechanic is fair, has depth, and makes you want another go. Before you score it, find the simplest routine that could win, one that ignores most of what is on screen, and play it for two minutes or script it. If it doesn't lose, or minute two asks nothing that minute one didn't, `core` is 3 at most
 - `feel`: input answers at once, and hits, jumps, pickups and deaths land with weight
 - `look`: it matches visual.md in a quiet moment and at peak action, with no placeholder art
 - `sound`: every action you take is heard, and nothing grates
