@@ -8,7 +8,7 @@
     "clean": "rm -rf .turbo dist node_modules",
     "dev": "VITE_PARTY_HOST=http://localhost:8787 vite",
     "preview": "vite preview",
-    "test": "node --test \"tools/*.test.mts\"",
+    "test": "node --test \"tools/*.test.mts\" \"src/**/*.test.mts\"",
     "typecheck": "tsrs --noEmit"
   },
   "dependencies": {

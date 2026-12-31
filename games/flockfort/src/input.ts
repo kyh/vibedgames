@@ -17,6 +17,8 @@ const GAME_KEYS = new Set([
   "Space",
   "KeyQ",
   "KeyE",
+  "KeyC",
+  "KeyR",
   "KeyX",
   "KeyF",
 ]);
@@ -24,13 +26,23 @@ const GAME_KEYS = new Set([
 const TAP_MS = 230;
 const TAP_SLOP = 12;
 
-export type Command = "leap" | "skill" | "improve" | "remove";
+/** `power0` to `power3`: a sheep's brace, or a wolf's three abilities and its ultimate. */
+export type Command = "leap" | "remove" | `power${0 | 1 | 2 | 3}` | `learn${0 | 1 | 2 | 3}`;
 
 const COMMANDS = new Map<string, Command>([
   ["Space", "leap"],
-  ["KeyQ", "skill"],
-  ["KeyE", "improve"],
+  ["KeyQ", "power0"],
+  ["KeyE", "power1"],
+  ["KeyC", "power2"],
+  ["KeyR", "power3"],
   ["KeyX", "remove"],
+]);
+
+const LESSONS = new Map<string, Command>([
+  ["KeyQ", "learn0"],
+  ["KeyE", "learn1"],
+  ["KeyC", "learn2"],
+  ["KeyR", "learn3"],
 ]);
 
 /** Keys and mouse, a pad, or two thumbs, read as one: a walk, an aim, a press and commands. */
@@ -40,12 +52,14 @@ export class Input {
   private readonly pad = new PhysicalGamepad({
     bindings: {
       act: ["a", "rt"],
-      improve: ["y"],
       leap: ["b", "rb"],
       next: ["right"],
+      power0: ["x"],
+      power1: ["y"],
+      power2: ["lb"],
+      power3: ["lt"],
       prev: ["left"],
       remove: ["down"],
-      skill: ["x"],
     },
   });
   private readonly fingers = new Map<number, { x: number; y: number }>();
@@ -70,7 +84,7 @@ export class Input {
 
       if (!event.repeat) {
         const digit = /^(?:Digit|Numpad)(?<n>[1-9])$/u.exec(event.code)?.groups?.n;
-        const command = COMMANDS.get(event.code);
+        const command = (event.shiftKey ? LESSONS : COMMANDS).get(event.code);
 
         if (digit !== undefined) {
           this.picks.push(Number(digit) - 1);
@@ -166,7 +180,7 @@ export class Input {
     this.touch.update();
     this.pad.update();
 
-    for (const id of ["leap", "skill", "improve", "remove"] as const) {
+    for (const id of ["leap", "remove", "power0", "power1", "power2", "power3"] as const) {
       if (this.pad.justPressed(id)) {
         this.commands.push(id);
       }

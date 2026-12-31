@@ -1,4 +1,6 @@
 import {
+  AGAIN,
+  AGAIN_GRACE,
   BITE_DAMAGE,
   BITE_GAP,
   BITE_REACH,
@@ -10,30 +12,50 @@ import {
   BUILD_REACH,
   CATCH_PAY,
   DAY,
+  FEW,
   FLIGHT,
   GRACE,
   HURL,
-  ROOTED,
   WINDED,
   GRID,
   HEAD_START,
-  HOWL_CD,
-  HOWL_TIME,
-  IMPROVES,
+  CRACK_HURT,
+  CRACK_TIME,
+  DAZE_REST,
+  LEAP_TIME,
+  HAUNT_TIME,
+  DIG_BEAT,
+  DIG_BOT,
+  DIG_GAP,
+  DIG_HARDER,
+  DIG_HAUNTED,
+  DIG_SLACK,
+  DIG_TAP,
+  DIG_TIME,
+  LOITER_FAR,
+  LOITER_REACH,
+  MARK_POUNCE,
+  RAISE_COST,
+  TIERS,
   MAX_CLOVERS,
   MAX_PIECES,
   NIGHT,
   PIECES,
+  CRUMBLE,
+  SHOVE_REST,
+  TUNNEL_REST,
   PUFF_SPEED,
   PUP_HALF,
   RESCUE_PAY,
   RESCUE_REACH,
   REGROW,
+  REFUND,
   ROUND_TIME,
   SHEEP_HALF,
   SHEEP_INCOME,
   SHEEP_LEAP,
   SHEEP_SPEED,
+  SQUEEZE,
   SHEEP_START,
   TREE_HP,
   WARE_SPECS,
@@ -43,19 +65,37 @@ import {
   WOLF_SPEED,
   WOLF_START,
 } from "../shared/constants.ts";
+import { levelOf, opensAt, topRank, wolfBreed, WOLF } from "../shared/breeds.ts";
+import type { Ability, Breed } from "../shared/breeds.ts";
 import type { PieceKind, Ware } from "../shared/constants.ts";
 import { makeField } from "./lands.ts";
 import { COVER, MID, PEN, TILE, at, denOf, inPen, inside } from "./map.ts";
 import type { Field } from "./map.ts";
 import { eyesOf, sees } from "./sight.ts";
+import { fullHp, isWall, shelters, workOf, worthOf } from "./piece.ts";
+import type { Piece } from "./piece.ts";
+import { popDecoy, repay, retort, shadeOf, toil } from "./works.ts";
 
 export type Team = "sheep" | "wolf";
+
+/** A body carried from one spot to another by a leap, a shove or a charge. */
+export interface Hop {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  at: number;
+  time: number;
+  /** Whether it leaves the ground. */
+  high: boolean;
+}
 
 export interface Unit {
   id: string;
   name: string;
   bot: boolean;
   team: Team;
+  breed: Breed;
   skin: number;
   x: number;
   y: number;
@@ -75,6 +115,11 @@ export interface Unit {
   hasteUntil: number;
   cloakUntil: number;
   graceUntil: number;
+  /** Seconds of digging done in the pen, and when the next tap counts. */
+  dug: number;
+  /** How many times it has dug itself out. */
+  digs: number;
+  digAt: number;
   biteAt: number;
   buildAt: number;
   skillAt: number;
@@ -83,16 +128,21 @@ export interface Unit {
   smashed: number;
   owner: string;
   until: number;
-}
-
-export interface Piece {
-  id: number;
-  kind: PieceKind;
-  x: number;
-  y: number;
-  hp: number;
-  owner: string;
-  slingAt: number;
+  xp: number;
+  /** How far each of the three abilities and the ultimate is learnt. */
+  ranks: number[];
+  /** When each can be used again. */
+  ready: number[];
+  pointAt: number;
+  dazedUntil: number;
+  markedUntil: number;
+  rallyUntil: number;
+  hop: Hop | null;
+  /** Came out of a burrow and hasn't left it yet. */
+  tunnelled: boolean;
+  /** When a burrow or a throw works on it again. */
+  tunnelAt: number;
+  shoveAt: number;
 }
 
 export interface Swing {
@@ -101,6 +151,7 @@ export interface Swing {
   piece: number;
   tree: number;
   face: number;
+  stretch: number;
 }
 
 export interface Stone {
@@ -114,6 +165,7 @@ export type WorldEvent =
   | { type: "build"; piece: Piece }
   | { type: "hit"; piece: Piece; by: string }
   | { type: "smash"; piece: Piece; by: string; pay: number }
+  | { type: "refund"; id: string; pay: number; x: number; y: number }
   | { type: "drop"; piece: Piece }
   | { type: "chop"; x: number; y: number; fell: boolean; by: string }
   | { type: "catch"; id: string; by: string; x: number; y: number }
@@ -121,20 +173,35 @@ export type WorldEvent =
   | { type: "swing"; id: string; face: number }
   | { type: "miss"; id: string; x: number; y: number; close: boolean }
   | { type: "brace"; id: string }
-  | { type: "howl"; id: string }
+  | { type: "cast"; id: string; ability: Ability; rank: number; x: number; y: number }
+  | { type: "level"; id: string }
+  | { type: "shove"; id: string; hop: Hop }
+  | { type: "daze"; id: string; until: number }
   | { type: "boulder"; x: number; y: number; at: number }
-  | { type: "honey"; from: number; to: string; x: number; y: number }
+  | { type: "work"; piece: Piece; kind: PieceKind; to: string; x: number; y: number }
   | { type: "buy"; id: string; ware: Ware }
   | { type: "over"; win: Team };
 
-export const newUnit = (id: string, name: string, team: Team, skin: number, bot: boolean) =>
+export const newUnit = (
+  id: string,
+  name: string,
+  team: Team,
+  skin: number,
+  bot: boolean,
+  breed: Breed = team === "wolf" ? "brute" : "mason",
+) =>
   ({
     air: 0,
     biteAt: 0,
     bot,
+    breed,
     buildAt: 0,
     catches: 0,
     cloakUntil: 0,
+    dazedUntil: 0,
+    digAt: 0,
+    digs: 0,
+    dug: 0,
     face: 0,
     fangs: 0,
     frenzy: 0,
@@ -143,20 +210,30 @@ export const newUnit = (id: string, name: string, team: Team, skin: number, bot:
     hasteUntil: 0,
     homeX: MID,
     homeY: MID,
+    hop: null,
     id,
     life: 1,
+    markedUntil: 0,
     name,
     owner: "",
     paws: 0,
+    pointAt: 0,
     puff: false,
+    rallyUntil: 0,
+    ranks: [0, 0, 0, 0],
+    ready: [0, 0, 0, 0],
     saves: 0,
+    shoveAt: 0,
     skillAt: 0,
     skin,
     slowUntil: 0,
     smashed: 0,
     team,
+    tunnelAt: 0,
+    tunnelled: false,
     until: 0,
     x: MID,
+    xp: 0,
     y: MID,
   }) satisfies Unit;
 
@@ -171,11 +248,15 @@ const ACROSS = [
 
 const DEN_ROOM = 4;
 const CLIMB = 0.3;
-const BOULDER_FALL = 0.75;
-const BOULDER_RADIUS = 3.2;
-const BOULDER_DAMAGE = 170;
-const HONEY_REACH = 8;
-const CHIME_REACH = 7;
+const AMBUSH = 1.1;
+const TEAR = 4;
+const FRENZIED = 3;
+const PREY_NEAR = 8;
+const RALLIED = 1.45;
+const SMASH_XP = 2;
+const CATCH_XP = 26;
+const SHARED_XP = 9;
+const AUTO_LEARN = 12;
 
 const scoreOf = (u: Unit) => (u.team === "sheep" ? u.saves * 2 : u.catches * 2 + u.smashed / 20);
 
@@ -186,6 +267,18 @@ export const starOf = (world: World) => {
     .toSorted((a, b) => scoreOf(b) - scoreOf(a));
 
   return best;
+};
+
+export const pointsOf = (u: Unit) =>
+  u.team === "wolf" && u.owner === ""
+    ? levelOf(u.xp) - u.ranks.reduce((sum, rank) => sum + rank, 0)
+    : 0;
+
+/** Whether a wolf may put a point into one of its abilities now. */
+export const canLearn = (u: Unit, slot: number) => {
+  const rank = u.ranks[slot] ?? 9;
+
+  return pointsOf(u) > 0 && rank < topRank(slot) && levelOf(u.xp) >= opensAt(slot, rank);
 };
 
 export const isPup = (unit: Unit) => unit.owner !== "";
@@ -203,6 +296,7 @@ export class World {
   readonly field: Field;
   readonly units = new Map<string, Unit>();
   readonly pieces = new Map<number, Piece>();
+  private stamps = 0;
   readonly stones = new Map<number, Stone>();
   /** Trees bitten down, by tile, and when each grows back. */
   readonly felled = new Map<number, number>();
@@ -214,8 +308,16 @@ export class World {
   readonly go: number;
   nextId = 1;
   braces: { x: number; y: number; until: number }[] = [];
-  boulders: { x: number; y: number; at: number; by: string }[] = [];
+  boulders: { x: number; y: number; at: number; by: string; wide: number; hurt: number }[] = [];
   howlUntil = 0;
+  nightUntil = 0;
+  /** How much the wolves hang round the pen, from 0 to 1. */
+  haunted = 0;
+  few = false;
+  private readonly haunts = new Map<string, number>();
+  private readonly freedAt = new Map<string, number>();
+  private readonly shade = new Uint8Array(GRID * GRID);
+  private later: { at: number; run: (now: number) => void }[] = [];
   readonly swings = new Map<string, Swing>();
   win: Team | null = null;
   events: WorldEvent[] = [];
@@ -237,6 +339,10 @@ export class World {
   }
 
   isNight(now: number) {
+    if (this.nightUntil > now) {
+      return true;
+    }
+
     const t = Math.max(0, now - this.go) % (DAY + NIGHT);
 
     return t >= DAY;
@@ -267,7 +373,7 @@ export class World {
   }
 
   /** Hand a seat to someone else: a bot's to a late joiner, a leaver's to a bot. */
-  reseat(unit: Unit, id: string, to: { bot: boolean; name: string; skin: number }) {
+  reseat(unit: Unit, id: string, to: { bot: boolean; name: string; skin: number; breed: Breed }) {
     this.units.delete(unit.id);
 
     for (const p of this.pieces.values()) {
@@ -282,7 +388,7 @@ export class World {
       }
     }
 
-    Object.assign(unit, to, { air: 0, id, life: unit.life + 1 });
+    Object.assign(unit, to, { air: 0, hop: null, id, life: unit.life + 1 });
     World.moor(unit);
     this.units.set(id, unit);
   }
@@ -341,7 +447,7 @@ export class World {
 
     const piece = this.pieces.get(this.tiles[at(x, y)] ?? 0);
 
-    return piece !== undefined && !(piece.kind === "hollow" && unit.team === "sheep");
+    return piece !== undefined && !(unit.team === "sheep" && shelters(piece.kind));
   }
 
   fits(unit: Unit, x: number, y: number) {
@@ -423,7 +529,7 @@ export class World {
   }
 
   speedOf(unit: Unit, now: number) {
-    if (unit.team === "wolf" && now < unit.skillAt - HOWL_CD + ROOTED) {
+    if (unit.dazedUntil > now) {
       return 0;
     }
 
@@ -441,8 +547,16 @@ export class World {
       speed *= 0.6;
     }
 
-    if (unit.team === "sheep" && this.nearChime(unit.x, unit.y)) {
-      speed *= 1.12;
+    if (unit.team === "wolf" && this.nightUntil > now) {
+      speed *= 1.1;
+    }
+
+    if (unit.team === "sheep" && this.pieceAt(unit.x, unit.y)?.kind === "hollow") {
+      speed *= SQUEEZE;
+    }
+
+    if (isPup(unit)) {
+      speed *= unit.rallyUntil > now ? 1.08 : 0.9;
     }
 
     return speed;
@@ -468,6 +582,7 @@ export class World {
 
     const { x, y } = unit;
     this.move(unit, dx * step, dy * step);
+    this.tunnel(unit, now);
     const penned = unit.team === "wolf" && now < this.huntAt;
 
     if (penned && Math.hypot(unit.x - this.den.x, unit.y - this.den.y) > DEN_ROOM) {
@@ -476,9 +591,63 @@ export class World {
     }
   }
 
+  private tunnel(unit: Unit, now: number) {
+    const here = this.pieceAt(unit.x, unit.y);
+
+    if (unit.team !== "sheep" || here?.kind !== "burrow") {
+      unit.tunnelled = false;
+
+      return;
+    }
+
+    const twin = [...this.pieces.values()].find(
+      (p) => p.kind === "burrow" && p.owner === here.owner && p.id !== here.id,
+    );
+
+    const deep = Math.hypot(here.x + 1 - unit.x, here.y + 1 - unit.y) < 0.6;
+
+    if (twin && deep && !unit.tunnelled && now >= unit.tunnelAt) {
+      unit.tunnelled = true;
+      unit.tunnelAt = now + TUNNEL_REST;
+      unit.x = twin.x + 1;
+      unit.y = twin.y + 1;
+    }
+  }
+
+  pieceAt(x: number, y: number) {
+    const [cx, cy] = [Math.floor(x), Math.floor(y)];
+
+    return inside(cx, cy) ? (this.pieces.get(this.tiles[at(cx, cy)] ?? 0) ?? null) : null;
+  }
+
+  private pounce(unit: Unit, now: number) {
+    const far = WOLF_LEAP * MARK_POUNCE;
+
+    const marked = [...this.units.values()].find((u) => {
+      const [dx, dy] = [u.x - unit.x, u.y - unit.y];
+      const d = Math.hypot(dx, dy);
+
+      return (
+        u.markedUntil > now &&
+        !u.puff &&
+        d > WOLF_LEAP * 0.7 &&
+        d < far + 2 &&
+        Math.cos(Math.atan2(dy, dx) - unit.face) > 0.8
+      );
+    });
+
+    if (!marked) {
+      return WOLF_LEAP;
+    }
+
+    const short = Math.hypot(marked.x - unit.x, marked.y - unit.y) - 1.2;
+
+    return Math.min(far, Math.max(WOLF_LEAP * 0.6, short));
+  }
+
   /** The furthest free spot a leap can land on, or null when boxed in. Off a cliff, never up one. */
-  leapSpot(unit: Unit) {
-    const reach = unit.team === "sheep" ? SHEEP_LEAP : WOLF_LEAP;
+  leapSpot(unit: Unit, now: number) {
+    const reach = unit.team === "sheep" ? SHEEP_LEAP : this.pounce(unit, now);
     const stood = this.heightAt(unit.x, unit.y);
 
     for (let d = reach; d >= 1; d -= 0.2) {
@@ -493,16 +662,6 @@ export class World {
     }
 
     return null;
-  }
-
-  private nearChime(x: number, y: number) {
-    for (const p of this.pieces.values()) {
-      if (p.kind === "chime" && Math.hypot(p.x + 1 - x, p.y + 1 - y) < CHIME_REACH) {
-        return true;
-      }
-    }
-
-    return false;
   }
 
   /** Where a piece of this size sits when aimed at a point. */
@@ -551,30 +710,76 @@ export class World {
     });
   }
 
-  /** Why a piece can't go here, or "" when it can. */
-  refusal(unit: Unit, kind: PieceKind, x: number, y: number, now: number) {
+  /** What a click on a standing piece would do with this kind: another layer, something on top, or nothing. */
+  static stacks(kind: PieceKind, onto: Piece) {
+    const { cost, role } = PIECES[kind];
+
+    if (role === "wall" && isWall(onto.kind) && onto.tier < TIERS) {
+      return { cost: RAISE_COST[onto.tier] ?? 0, raise: true };
+    }
+
+    return role === "topper" && isWall(onto.kind) && onto.top === ""
+      ? { cost, raise: false }
+      : null;
+  }
+
+  private static stackRefusal(unit: Unit, kind: PieceKind, onto: Piece) {
+    const stack = World.stacks(kind, onto);
+    const half = PIECES[onto.kind].size / 2;
+
+    if (!stack) {
+      return onto.tier >= TIERS && isWall(kind) && isWall(onto.kind) ? "tallest" : "blocked";
+    }
+
+    if (Math.hypot(onto.x + half - unit.x, onto.y + half - unit.y) > BUILD_REACH + half) {
+      return "too far";
+    }
+
+    return unit.gold < stack.cost ? "acorns" : "";
+  }
+
+  /** Why a piece can't go here, or "" when it can. `onto`: the piece it is stacked on, if any. */
+  refusal(
+    unit: Unit,
+    kind: PieceKind,
+    { x, y }: { x: number; y: number },
+    now: number,
+    onto: Piece | null = null,
+  ) {
     const { cost, size } = PIECES[kind];
 
     if (unit.team !== "sheep" || unit.puff || now < this.go) {
       return "not now";
     }
 
+    const own = [...this.pieces.values()].filter((p) => p.owner === unit.id);
+    const crop = kind === "clover" && own.filter((p) => workOf(p) === kind).length >= MAX_CLOVERS;
+
+    if (onto) {
+      return crop ? "too many" : World.stackRefusal(unit, kind, onto);
+    }
+
     if (unit.gold < cost) {
       return "acorns";
+    }
+
+    if (!this.groundFree(x, y, size)) {
+      return "blocked";
     }
 
     if (Math.hypot(x + size / 2 - unit.x, y + size / 2 - unit.y) > BUILD_REACH + size / 2) {
       return "too far";
     }
 
-    if (!this.groundFree(x, y, size) || this.bodyIn(unit, x, y, size)) {
+    if (this.bodyIn(unit, x, y, size)) {
       return "blocked";
     }
 
-    const own = [...this.pieces.values()].filter((p) => p.owner === unit.id);
-    const crowded = kind === "clover" && own.filter((p) => p.kind === kind).length >= MAX_CLOVERS;
+    if (PIECES[kind].role === "ultimate" && own.some((p) => p.kind === kind)) {
+      return "one only";
+    }
 
-    return crowded || own.length >= MAX_PIECES ? "too many" : "";
+    return crop || own.length >= MAX_PIECES ? "too many" : "";
   }
 
   setPiece(piece: Piece) {
@@ -586,6 +791,8 @@ export class World {
         this.tiles[at(cx, cy)] = piece.id;
       }
     }
+
+    this.overcast(piece, 1);
 
     this.nextId = Math.max(this.nextId, piece.id + 1);
   }
@@ -608,30 +815,97 @@ export class World {
     }
 
     this.pieces.delete(id);
+    this.overcast(piece, -1);
   }
 
-  build(unit: Unit, kind: PieceKind, x: number, y: number, now: number) {
-    if (kind === "timber" || now < unit.buildAt || this.refusal(unit, kind, x, y, now) !== "") {
+  private overcast({ kind, x, y }: Piece, by: 1 | -1) {
+    const wide = shadeOf(kind);
+
+    if (wide === 0) {
+      return;
+    }
+
+    for (let cy = Math.floor(y + 1 - wide); cy <= y + 1 + wide; cy += 1) {
+      for (let cx = Math.floor(x + 1 - wide); cx <= x + 1 + wide; cx += 1) {
+        if (inside(cx, cy) && Math.hypot(cx - x - 0.5, cy - y - 0.5) < wide) {
+          this.shade[at(cx, cy)] = (this.shade[at(cx, cy)] ?? 0) + by;
+        }
+      }
+    }
+  }
+
+  /** Whether a tile lies under a sheep's oak or in its mist, where wolves can't see from afar. */
+  shaded(x: number, y: number) {
+    return inside(x, y) && (this.shade[at(x, y)] ?? 0) > 0;
+  }
+
+  build(
+    unit: Unit,
+    kind: PieceKind,
+    spot: { x: number; y: number },
+    now: number,
+    onto: Piece | null = null,
+  ) {
+    if (now < unit.buildAt || this.refusal(unit, kind, spot, now, onto) !== "") {
       return null;
     }
 
-    unit.gold -= PIECES[kind].cost;
     unit.buildAt = now + BUILD_GAP;
 
+    if (onto) {
+      const stack = World.stacks(kind, onto);
+      const before = fullHp(onto);
+      unit.gold -= stack?.cost ?? 0;
+      onto.tier += stack?.raise === true ? 1 : 0;
+      onto.top = stack?.raise === true ? onto.top : kind;
+      onto.slingAt = now + 1;
+      this.stamp(onto);
+      onto.hp += fullHp(onto) - before;
+      this.events.push({ piece: onto, type: "build" });
+
+      return onto;
+    }
+
+    unit.gold -= PIECES[kind].cost;
+
+    if (kind === "burrow") {
+      this.fillOldest(unit);
+    }
+
     const piece: Piece = {
+      crackedUntil: 0,
       hp: PIECES[kind].hp,
+      hurtAt: 0,
       id: this.nextId,
       kind,
       owner: unit.id,
       slingAt: now + 1,
-      x,
-      y,
+      stamps: [],
+      tier: 1,
+      top: "",
+      x: spot.x,
+      y: spot.y,
     };
 
+    this.stamp(piece);
     this.setPiece(piece);
     this.events.push({ piece, type: "build" });
 
     return piece;
+  }
+
+  private stamp(piece: Piece) {
+    this.stamps += 1;
+    piece.stamps.push(this.stamps);
+  }
+
+  private fillOldest(unit: Unit) {
+    const dug = [...this.pieces.values()].filter((p) => p.kind === "burrow" && p.owner === unit.id);
+
+    if (dug.length > 1 && dug[0]) {
+      this.unsetPiece(dug[0].id);
+      this.events.push({ piece: dug[0], type: "drop" });
+    }
   }
 
   /** Step a body out of a wall it stands in: the shortest way, and backwards when it is a toss-up. */
@@ -669,63 +943,63 @@ export class World {
     return best !== null;
   }
 
-  private ownNearest(unit: Unit) {
-    let best: Piece | null = null;
-    let least = BUILD_REACH;
+  private static later(p: Piece, than: Piece | null) {
+    const [a, b] = [p.stamps.at(-1) ?? 0, than?.stamps.at(-1) ?? 0];
 
-    for (const p of this.pieces.values()) {
-      const half = PIECES[p.kind].size / 2;
-      const d = Math.hypot(p.x + half - unit.x, p.y + half - unit.y);
-
-      if (p.owner === unit.id && IMPROVES[p.kind] && d < least) {
-        best = p;
-        least = d;
-      }
-    }
-
-    return best;
+    return !than || a > b || (a === b && p.id > than.id);
   }
 
-  /** Upgrade a piece in reach: the nearest, unless one is chosen. */
-  improve(unit: Unit, chosen = this.ownNearest(unit)) {
-    const piece = unit.puff ? null : chosen;
-    const next = piece ? IMPROVES[piece.kind] : undefined;
-
-    if (!piece || !next || unit.gold < PIECES[next].cost) {
-      return false;
-    }
-
-    unit.gold -= PIECES[next].cost;
-    piece.kind = next;
-    piece.hp = PIECES[next].hp;
-    this.events.push({ piece, type: "build" });
-
-    return true;
-  }
-
+  /** Take back the last thing a sheep did: a topper, a layer or a whole piece, for part of its price. */
   removeLast(unit: Unit) {
+    if (unit.puff) {
+      return;
+    }
+
     let last: Piece | null = null;
 
     for (const p of this.pieces.values()) {
-      if (p.owner === unit.id && (!last || p.id > last.id)) {
+      if (p.owner === unit.id && World.later(p, last)) {
         last = p;
       }
     }
 
-    if (last) {
-      this.unsetPiece(last.id);
-      this.events.push({ piece: last, type: "drop" });
+    if (!last) {
+      return;
     }
+
+    const worth = worthOf(last);
+    last.stamps.pop();
+    const share = last.hp / fullHp(last);
+
+    if (last.top) {
+      last.top = "";
+    } else if (last.tier > 1) {
+      last.tier -= 1;
+    } else {
+      this.unsetPiece(last.id);
+    }
+
+    const left = this.pieces.has(last.id) ? worthOf(last) : 0;
+    unit.gold += Math.floor((worth - left) * share * REFUND);
+    last.hp = fullHp(last) * share;
+    this.events.push({ piece: last, type: "drop" });
   }
 
-  private damage(piece: Piece, amount: number, by: Unit | undefined, now: number) {
+  /** What a blow takes off a piece, cracks and braces counted. */
+  forceOn(piece: Piece, amount: number, now: number) {
     const half = PIECES[piece.kind].size / 2;
 
     const braced = this.braces.some(
       (b) => b.until > now && Math.hypot(b.x - piece.x - half, b.y - piece.y - half) < BRACE_RADIUS,
     );
 
-    piece.hp -= braced ? amount / 2 : amount;
+    return amount * (piece.crackedUntil > now ? CRACK_HURT : 1) * (braced ? 0.5 : 1);
+  }
+
+  /** Hurt a piece; `by` is paid if it breaks. */
+  damage(piece: Piece, amount: number, by: Unit | undefined, now: number) {
+    piece.hp -= this.forceOn(piece, amount, now);
+    piece.hurtAt = now;
 
     if (piece.hp > 0) {
       this.events.push({ by: by?.id ?? "", piece, type: "hit" });
@@ -734,23 +1008,28 @@ export class World {
     }
 
     this.unsetPiece(piece.id);
-    const pay = Math.ceil(PIECES[piece.kind].cost * 0.5) + 1;
+    const pay = Math.ceil(worthOf(piece) * 0.4) + 1;
     const payee = by && isPup(by) ? this.units.get(by.owner) : by;
 
     if (payee) {
       payee.gold += pay;
       payee.smashed += 1;
+      payee.xp += SMASH_XP + worthOf(piece) / 5;
     }
+
+    repay(this, piece);
 
     this.events.push({ by: payee?.id ?? "", pay, piece, type: "smash" });
   }
 
-  /** The first piece, tree, rock or cliff on the line between two points. */
+  /** The first piece, tree, rock or cliff on the line between two points. A hollow never shields whoever is inside it. */
   barrier(x0: number, y0: number, x1: number, y1: number) {
     if (this.parted({ x: x0, y: y0 }, x1, y1)) {
       return { piece: null, tree: -1 };
     }
 
+    const ends = [this.pieceAt(x0, y0), this.pieceAt(x1, y1)];
+    const inHay = new Set(ends.filter((p) => p?.kind === "hollow"));
     const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 6);
 
     for (let i = 1; i < steps; i += 1) {
@@ -761,7 +1040,8 @@ export class World {
         continue;
       }
 
-      const piece = this.pieces.get(this.tiles[at(x, y)] ?? 0) ?? null;
+      const found = this.pieces.get(this.tiles[at(x, y)] ?? 0) ?? null;
+      const piece = found && inHay.has(found) ? null : found;
       const ground = this.groundAt(x, y);
 
       if (piece || ground === TILE.tree || ground === TILE.rock) {
@@ -772,13 +1052,13 @@ export class World {
     return null;
   }
 
-  private parted(from: { x: number; y: number }, x: number, y: number) {
+  parted(from: { x: number; y: number }, x: number, y: number) {
     return this.field.relief.divides(from, { x, y });
   }
 
   /** What a bite would land on: a sheep in the open first, else the closest wall or tree ahead. */
-  biteTarget(unit: Unit, face: number) {
-    const reach = halfOf(unit) + BITE_REACH;
+  biteTarget(unit: Unit, face: number, stretch = 0) {
+    const reach = halfOf(unit) + BITE_REACH + stretch;
     let sheep: Unit | null = null;
     let least = reach + SHEEP_HALF;
 
@@ -853,10 +1133,16 @@ export class World {
       return false;
     }
 
-    unit.biteAt = now + (BITE_GAP * 0.92) / (1 + unit.frenzy * 0.16);
+    if (unit.dazedUntil > now) {
+      return false;
+    }
+
+    unit.biteAt = now + World.biteGap(unit, now) * 0.92;
+    const stretch = unit.cloakUntil > now ? AMBUSH : 0;
     unit.cloakUntil = 0;
-    const { piece, sheep, tree } = this.biteTarget(unit, face);
+    const { piece, sheep, tree } = this.biteTarget(unit, face, stretch);
     this.swings.set(unit.id, {
+      stretch,
       at: now + BITE_WINDUP,
       face,
       piece: piece?.id ?? 0,
@@ -866,6 +1152,19 @@ export class World {
     this.events.push({ face, id: unit.id, type: "swing" });
 
     return true;
+  }
+
+  private keen(unit: Unit, now: number) {
+    const near = [...this.units.values()].some(
+      (u) => u.markedUntil > now && !u.puff && Math.hypot(u.x - unit.x, u.y - unit.y) < PREY_NEAR,
+    );
+
+    return near && unit.breed === "stalker" && !isPup(unit) ? FRENZIED : 1;
+  }
+
+  /** Seconds between two bites. */
+  static biteGap(unit: Unit, now: number) {
+    return BITE_GAP / (1 + unit.frenzy * 0.16) / (unit.rallyUntil > now ? RALLIED : 1);
   }
 
   private landSwings(now: number) {
@@ -890,7 +1189,9 @@ export class World {
 
     if (sheep && !wall?.piece) {
       const near =
-        !wall && Math.hypot(sheep.x - unit.x, sheep.y - unit.y) < halfOf(unit) + BITE_REACH + 0.7;
+        !wall &&
+        Math.hypot(sheep.x - unit.x, sheep.y - unit.y) <
+          halfOf(unit) + BITE_REACH + 0.7 + swing.stretch;
 
       const seen = sees(this, eyesOf(this, "wolf", now), "wolf", sheep, now);
 
@@ -904,11 +1205,17 @@ export class World {
     }
 
     const piece = wall?.piece ?? this.pieces.get(swing.piece);
-    const base = BITE_DAMAGE * (isPup(unit) ? 0.4 : 1) * (1 + unit.fangs * 0.35);
-    const amount = base * (this.isNight(now) ? 1.25 : 1);
+    const base = BITE_DAMAGE * (isPup(unit) ? 0.95 : 1) * (1 + unit.fangs * 0.35);
+
+    const amount =
+      base * (this.isNight(now) ? 1.25 : 1) * (swing.stretch > 0 ? TEAR : this.keen(unit, now));
 
     if (piece) {
-      this.damage(piece, amount, unit, now);
+      retort(this, piece, unit, now);
+
+      if (!popDecoy(this, piece, unit, now)) {
+        this.damage(piece, amount, unit, now);
+      }
     } else if (swing.tree >= 0) {
       this.chop(swing.tree, amount, unit.id, now);
     } else {
@@ -918,7 +1225,7 @@ export class World {
     }
   }
 
-  private chop(tile: number, amount: number, by: string, now: number) {
+  chop(tile: number, amount: number, by: string, now: number) {
     const x = tile % GRID;
     const y = Math.floor(tile / GRID);
 
@@ -958,20 +1265,30 @@ export class World {
     const hunter = isPup(wolf) ? (this.units.get(wolf.owner) ?? wolf) : wolf;
     hunter.gold += CATCH_PAY;
     hunter.catches += 1;
+
+    for (const u of this.units.values()) {
+      u.xp += u.team === "wolf" && !isPup(u) ? SHARED_XP : 0;
+    }
+
+    hunter.xp += CATCH_XP - SHARED_XP;
     this.events.push({ by: hunter.id, id: sheep.id, type: "catch", x: sheep.x, y: sheep.y });
     wolf.biteAt = Math.max(wolf.biteAt, now + HURL);
     sheep.puff = true;
     sheep.graceUntil = now + FLIGHT + WINDED;
+    sheep.dug = 0;
     sheep.life += 1;
     const spot = this.penSpot(sheep, wolf);
     sheep.x = spot.x;
     sheep.y = spot.y;
     sheep.air = 0;
+    sheep.hop = null;
+    sheep.slowUntil = 0;
+    sheep.markedUntil = 0;
     World.moor(sheep);
 
     for (const p of this.pieces.values()) {
       if (p.owner === sheep.id) {
-        p.hp = Math.min(p.hp, Math.ceil(PIECES[p.kind].hp / 3));
+        p.hp = Math.min(p.hp, Math.ceil(fullHp(p) * CRUMBLE));
       }
     }
   }
@@ -1011,9 +1328,11 @@ export class World {
           puff.puff = false;
           puff.life += 1;
           World.moor(puff);
-          puff.graceUntil = now + GRACE;
+          const again = now - (this.freedAt.get(puff.id) ?? -AGAIN) < AGAIN;
+          this.freedAt.set(puff.id, now);
+          puff.graceUntil = now + (again ? AGAIN_GRACE : GRACE);
           friend.saves += 1;
-          friend.gold += RESCUE_PAY;
+          friend.gold += again ? 0 : RESCUE_PAY;
           this.events.push({ by: friend.id, id: puff.id, type: "rescue", x: puff.x, y: puff.y });
           break;
         }
@@ -1021,22 +1340,115 @@ export class World {
     }
   }
 
-  skill(unit: Unit, now: number) {
-    const from = unit.team === "wolf" ? this.huntAt : this.go;
+  /** Whether the wolves know where every sheep is. */
+  bared(now: number) {
+    return this.howlUntil > now || (this.few && now > this.huntAt);
+  }
 
-    if (now < unit.skillAt || unit.puff || now < from) {
+  /** Work out who is left, and how much the wolves hang round the pen. */
+  linger(dt: number) {
+    const units = [...this.units.values()];
+    this.few = units.filter((u) => u.team === "sheep" && !u.puff).length <= FEW;
+
+    let most = 0;
+
+    for (const u of units) {
+      if (u.team === "wolf" && !u.puff) {
+        const d = Math.hypot(u.x - MID, u.y - MID);
+        const close = Math.max(0, Math.min(1, (LOITER_FAR - d) / (LOITER_FAR - LOITER_REACH)));
+        const was = this.haunts.get(u.id) ?? 0;
+        const haunt = was + (close - was) * Math.min(1, dt / HAUNT_TIME);
+        this.haunts.set(u.id, haunt);
+        most = Math.max(most, haunt);
+      }
+    }
+
+    this.haunted = most ** 3;
+  }
+
+  /** How far a caught sheep has dug, from 0 to 1. */
+  static digShare(sheep: Unit) {
+    return Math.min(1, sheep.dug / (DIG_TIME + sheep.digs * DIG_HARDER));
+  }
+
+  /** How far off the digging beat a moment is, in seconds: 0 is right on it. */
+  static offBeat(sheep: Unit, now: number) {
+    const past = (now - sheep.graceUntil) % DIG_BEAT;
+
+    return Math.min(past, DIG_BEAT - past);
+  }
+
+  /** A caught sheep's player scrapes the ground. On the beat it digs, off it the next one is lost. */
+  static dig(sheep: Unit, now: number, slack = DIG_SLACK) {
+    if (!sheep.puff || sheep.graceUntil > now) {
       return false;
     }
 
-    if (unit.team === "sheep") {
-      unit.skillAt = now + BRACE_CD;
-      this.braces.push({ until: now + BRACE_TIME, x: unit.x, y: unit.y });
-      this.events.push({ id: unit.id, type: "brace" });
-    } else {
-      unit.skillAt = now + HOWL_CD;
-      this.howlUntil = now + HOWL_TIME;
-      this.events.push({ id: unit.id, type: "howl" });
+    const rushed = sheep.digAt > now;
+    sheep.digAt = now + DIG_GAP;
+
+    if (rushed || World.offBeat(sheep, now) > slack) {
+      return false;
     }
+
+    sheep.dug += DIG_TAP;
+
+    return true;
+  }
+
+  /** Everyone in the pen digs. Only the host lets them `out`. */
+  digOut(now: number, dt: number, out: boolean) {
+    for (const sheep of this.units.values()) {
+      if (!sheep.puff || sheep.graceUntil > now) {
+        continue;
+      }
+
+      sheep.dug += dt * (sheep.bot ? DIG_BOT : 1) * (1 + this.haunted * DIG_HAUNTED);
+
+      if (out && World.digShare(sheep) === 1) {
+        sheep.digs += 1;
+        sheep.puff = false;
+        sheep.life += 1;
+        Object.assign(sheep, this.hideaway(sheep, now));
+        World.moor(sheep);
+        sheep.graceUntil = now + GRACE;
+        this.events.push({ by: "", id: sheep.id, type: "rescue", x: sheep.x, y: sheep.y });
+      }
+    }
+  }
+
+  private hideaway(sheep: Unit, now: number) {
+    const wolves = [...this.units.values()].filter((u) => u.team === "wolf");
+
+    const spots = Array.from({ length: 90 }, (_, i) => {
+      const a = i * 2.4 + now;
+      const far = 14 + (i % 15);
+      const [x, y] = [MID + Math.cos(a) * far, MID + Math.sin(a) * far];
+      const near = Math.min(20, ...wolves.map((w) => Math.hypot(w.x - x, w.y - y)));
+      const clear = near + Math.cos(a - sheep.face) * 5;
+
+      return { clear, x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 };
+    }).filter(
+      ({ x, y }) =>
+        this.fits(sheep, x, y) &&
+        this.piecesNear(x, y, 2).length === 0 &&
+        Math.hypot(x - this.den.x, y - this.den.y) > 11,
+    );
+
+    const [best] = spots.toSorted((a, b) => b.clear - a.clear);
+
+    return best ? { x: best.x, y: best.y } : { x: sheep.x, y: sheep.y };
+  }
+
+  /** A sheep's call: every piece near it takes half for a while. */
+  brace(unit: Unit, now: number) {
+    if (unit.team !== "sheep" || now < unit.skillAt || unit.puff || now < this.go) {
+      return false;
+    }
+
+    unit.skillAt = now + BRACE_CD;
+    this.braces.push({ until: now + BRACE_TIME, x: unit.x, y: unit.y });
+    this.events.push({ id: unit.id, type: "brace" });
 
     return true;
   }
@@ -1044,14 +1456,14 @@ export class World {
   static priceOf(unit: Unit, ware: Ware) {
     const spec = WARE_SPECS[ware];
 
-    if (ware === "fangs" || ware === "frenzy" || ware === "paws") {
-      return unit[ware] >= spec.max ? Infinity : spec.cost * (unit[ware] + 1);
+    if (ware === "watch") {
+      return spec.cost;
     }
 
-    return spec.cost;
+    return unit[ware] >= spec.max ? Infinity : spec.cost * (unit[ware] + 1);
   }
 
-  buy(unit: Unit, ware: Ware, x: number, y: number, now: number) {
+  buy(unit: Unit, ware: Ware, now: number) {
     const price = World.priceOf(unit, ware);
 
     if (unit.team !== "wolf" || isPup(unit) || unit.gold < price || now < this.go) {
@@ -1060,53 +1472,148 @@ export class World {
 
     unit.gold -= price;
 
-    switch (ware) {
-      case "fangs":
-      case "frenzy":
-      case "paws": {
-        unit[ware] += 1;
-        break;
-      }
-
-      case "boulder": {
-        const d = Math.max(1, Math.hypot(x - unit.x, y - unit.y) / 12);
-        const bx = unit.x + (x - unit.x) / d;
-        const by = unit.y + (y - unit.y) / d;
-        this.boulders.push({ at: now + BOULDER_FALL, by: unit.id, x: bx, y: by });
-        this.events.push({ at: now + BOULDER_FALL, type: "boulder", x: bx, y: by });
-        break;
-      }
-
-      case "cloak": {
-        unit.cloakUntil = now + 9;
-        break;
-      }
-
-      case "gallop": {
-        unit.hasteUntil = now + 6;
-        break;
-      }
-
-      case "pup": {
-        const pup = newUnit(`pup${this.nextId}`, "Pup", "wolf", unit.skin, true);
-        this.nextId += 1;
-        pup.owner = unit.id;
-        pup.until = now + 25;
-        Object.assign(pup, this.beside(pup, unit));
-        World.moor(pup);
-        this.units.set(pup.id, pup);
-        break;
-      }
-
-      default: {
-        this.stones.set(this.nextId, { id: this.nextId, until: now + 60, x: unit.x, y: unit.y });
-        this.nextId += 1;
-      }
+    if (ware === "watch") {
+      this.stones.set(this.nextId, { id: this.nextId, until: now + 60, x: unit.x, y: unit.y });
+      this.nextId += 1;
+    } else {
+      unit[ware] += 1;
     }
 
     this.events.push({ id: unit.id, type: "buy", ware });
 
     return true;
+  }
+
+  /** Put a point into an ability. */
+  learn(unit: Unit, slot: number) {
+    if (!canLearn(unit, slot)) {
+      return false;
+    }
+
+    unit.ranks[slot] = (unit.ranks[slot] ?? 0) + 1;
+    unit.pointAt = 0;
+    this.events.push({ id: unit.id, type: "level" });
+
+    return true;
+  }
+
+  private grow(unit: Unit, now: number, dt: number) {
+    unit.xp += now > this.huntAt ? dt : 0;
+
+    if (pointsOf(unit) === 0) {
+      unit.pointAt = 0;
+
+      return;
+    }
+
+    unit.pointAt ||= now;
+
+    if (now - unit.pointAt > (unit.bot ? 0.6 : AUTO_LEARN)) {
+      const spent = unit.ranks.reduce((sum, rank) => sum + rank, 0);
+      const { order } = WOLF[wolfBreed(unit.breed)];
+      const slot = [order[spent] ?? 0, 0, 1, 2, 3].find((s) => canLearn(unit, s));
+
+      if (slot !== undefined) {
+        this.learn(unit, slot);
+      }
+    }
+  }
+
+  /** Do something on the host a moment from now. */
+  after(due: number, run: (now: number) => void) {
+    this.later.push({ at: due, run });
+  }
+
+  private comeDue(now: number) {
+    const due = this.later.filter((job) => job.at <= now);
+    this.later = this.later.filter((job) => job.at > now);
+
+    for (const job of due) {
+      job.run(now);
+    }
+  }
+
+  /** Stop a wolf in its tracks, unless it only just shook off the last daze. */
+  daze(unit: Unit, long: number, now: number) {
+    if (unit.team !== "wolf" || now < unit.dazedUntil + DAZE_REST) {
+      return false;
+    }
+
+    unit.dazedUntil = now + long;
+    unit.cloakUntil = 0;
+    this.swings.delete(unit.id);
+    this.events.push({ id: unit.id, type: "daze", until: unit.dazedUntil });
+
+    return true;
+  }
+
+  /** Carry a body to a spot: whoever drives it glides it there. */
+  carry(unit: Unit, x: number, y: number, now: number, time = LEAP_TIME, high = true) {
+    const hop = { at: now, high, time, x0: unit.x, x1: x, y0: unit.y, y1: y };
+    unit.hop = hop;
+    this.events.push({ hop, id: unit.id, type: "shove" });
+  }
+
+  /** Throw a body away from a point, as far as there is room. */
+  shove(unit: Unit, from: { x: number; y: number }, far: number, now: number) {
+    if (now < unit.shoveAt) {
+      return false;
+    }
+
+    const a = Math.atan2(unit.y - from.y, unit.x - from.x);
+    let spot: { x: number; y: number } | null = null;
+
+    for (let d = 0.4; d <= far; d += 0.4) {
+      const x = unit.x + Math.cos(a) * d;
+      const y = unit.y + Math.sin(a) * d;
+
+      if (!this.fits(unit, x, y) || this.heightAt(x, y) > this.heightAt(unit.x, unit.y) + CLIMB) {
+        break;
+      }
+
+      spot = { x, y };
+    }
+
+    if (spot) {
+      this.swings.delete(unit.id);
+      unit.shoveAt = now + SHOVE_REST;
+      this.carry(unit, spot.x, spot.y, now, 0.3);
+    }
+
+    return spot !== null;
+  }
+
+  /** One frame of a body in the air or mid-charge; true while it is carried. */
+  static glide(unit: Unit, now: number) {
+    const { hop } = unit;
+
+    if (!hop) {
+      return false;
+    }
+
+    const k = Math.min(1, Math.max(0, (now - hop.at) / hop.time));
+    unit.x = hop.x0 + (hop.x1 - hop.x0) * k;
+    unit.y = hop.y0 + (hop.y1 - hop.y0) * k;
+    unit.air = hop.high && k < 1 ? k : 0;
+
+    if (k >= 1) {
+      unit.hop = null;
+    }
+
+    return true;
+  }
+
+  /** Bring a pup to its owner's side. */
+  whelp(owner: Unit, until: number) {
+    const pup = newUnit(`pup${this.nextId}`, "Pup", "wolf", owner.skin, true, owner.breed);
+    this.nextId += 1;
+    pup.owner = owner.id;
+    pup.until = until;
+    Object.assign(pup, this.beside(pup, owner));
+    World.moor(pup);
+    this.units.set(pup.id, pup);
+
+    return pup;
   }
 
   private beside(pup: Unit, owner: Unit) {
@@ -1129,21 +1636,39 @@ export class World {
     );
   }
 
+  /** Drop a boulder: it hurts and cracks pieces, and fells trees. */
+  drop(
+    by: Unit,
+    x: number,
+    y: number,
+    due: number,
+    { hurt, wide }: { hurt: number; wide: number },
+  ) {
+    this.boulders.push({ at: due, by: by.id, hurt, wide, x, y });
+    this.events.push({ at: due, type: "boulder", x, y });
+  }
+
+  /** Pieces whose middle lies within a circle, counting how wide they are. */
+  piecesNear(x: number, y: number, wide: number) {
+    return [...this.pieces.values()].filter((p) => {
+      const half = PIECES[p.kind].size / 2;
+
+      return Math.hypot(p.x + half - x, p.y + half - y) < wide + half - 0.6;
+    });
+  }
+
   private landBoulders(now: number) {
     for (const b of this.boulders.filter((rock) => rock.at <= now)) {
       const by = this.units.get(b.by);
 
-      for (const p of this.pieces.values()) {
-        const half = PIECES[p.kind].size / 2;
-
-        if (Math.hypot(p.x + half - b.x, p.y + half - b.y) < BOULDER_RADIUS + half - 0.6) {
-          this.damage(p, BOULDER_DAMAGE, by, now);
-        }
+      for (const p of this.piecesNear(b.x, b.y, b.wide)) {
+        this.damage(p, b.hurt, by, now);
+        p.crackedUntil = now + CRACK_TIME;
       }
 
-      for (let y = Math.floor(b.y - BOULDER_RADIUS); y <= b.y + BOULDER_RADIUS; y += 1) {
-        for (let x = Math.floor(b.x - BOULDER_RADIUS); x <= b.x + BOULDER_RADIUS; x += 1) {
-          if (inside(x, y) && Math.hypot(x + 0.5 - b.x, y + 0.5 - b.y) < BOULDER_RADIUS) {
+      for (let y = Math.floor(b.y - b.wide); y <= b.y + b.wide; y += 1) {
+        for (let x = Math.floor(b.x - b.wide); x <= b.x + b.wide; x += 1) {
+          if (inside(x, y) && Math.hypot(x + 0.5 - b.x, y + 0.5 - b.y) < b.wide) {
             this.chop(at(x, y), TREE_HP, b.by, now);
           }
         }
@@ -1151,44 +1676,6 @@ export class World {
     }
 
     this.boulders = this.boulders.filter((rock) => rock.at > now);
-  }
-
-  private pieceWork(now: number, dt: number) {
-    for (const p of this.pieces.values()) {
-      if (p.kind === "clover") {
-        const owner = this.units.get(p.owner);
-
-        if (owner && !owner.puff) {
-          owner.gold += 0.53 * dt;
-        }
-      } else if (p.kind === "chime") {
-        for (const q of this.pieces.values()) {
-          if (Math.hypot(q.x - p.x, q.y - p.y) < CHIME_REACH) {
-            q.hp = Math.min(PIECES[q.kind].hp, q.hp + 4 * dt);
-          }
-        }
-      } else if (p.kind === "honey" && now >= p.slingAt) {
-        this.sling(p, now);
-      }
-    }
-  }
-
-  private sling(p: Piece, now: number) {
-    for (const wolf of this.units.values()) {
-      if (
-        wolf.team === "wolf" &&
-        wolf.cloakUntil < now &&
-        Math.hypot(wolf.x - p.x - 1, wolf.y - p.y - 1) < HONEY_REACH
-      ) {
-        p.slingAt = now + 2.5;
-        wolf.slowUntil = now + 1.6;
-        this.events.push({ from: p.id, to: wolf.id, type: "honey", x: wolf.x, y: wolf.y });
-
-        return;
-      }
-    }
-
-    p.slingAt = now + 0.3;
   }
 
   private settle(now: number) {
@@ -1216,6 +1703,14 @@ export class World {
       } else if (!isPup(unit) && !unit.puff && (unit.team === "sheep" || now > this.huntAt)) {
         unit.gold += (unit.team === "sheep" ? SHEEP_INCOME : WOLF_INCOME) * dt;
       }
+
+      if (unit.team === "wolf" && !isPup(unit)) {
+        this.grow(unit, now, dt);
+      }
+
+      if (unit.hop && unit.hop.at + unit.hop.time < now - 0.25) {
+        unit.hop = null;
+      }
     }
 
     for (const stone of this.stones.values()) {
@@ -1225,11 +1720,14 @@ export class World {
     }
 
     this.braces = this.braces.filter((b) => b.until > now);
-    this.pieceWork(now, dt);
+    this.comeDue(now);
+    toil(this, now, dt);
     this.regrow(now);
     this.landSwings(now);
     this.landBoulders(now);
     this.rescues(now);
+    this.linger(dt);
+    this.digOut(now, dt, true);
     this.settle(now);
   }
 

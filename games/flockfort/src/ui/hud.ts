@@ -2,17 +2,30 @@ import { createSoundToggle, sealPointerEvents } from "@repo/embed";
 import type { MuteAccessor } from "@repo/embed";
 
 import type { Command } from "../input.ts";
-import { coat } from "../render/palette.ts";
+import { FURS, coat } from "../render/palette.ts";
 import { paletteOf } from "../render/seasons.ts";
-import { BUILD_MENU, GRID, PIECES, WARES, WARE_SPECS } from "../shared/constants.ts";
+import {
+  ABILITY_SPECS,
+  LEVEL_XP,
+  TOP_LEVEL,
+  buildsOf,
+  kitOf,
+  levelOf,
+  topRank,
+} from "../shared/breeds.ts";
+import type { Ability, Breed, Picks } from "../shared/breeds.ts";
+import { DIG_BEAT, DIG_SLACK, GRID, PIECES, WARES, WARE_SPECS } from "../shared/constants.ts";
 import type { PieceKind, Ware } from "../shared/constants.ts";
 import { TILE } from "../sim/map.ts";
 import type { Stamps } from "../render/forts.ts";
 import type { Relief } from "../sim/relief.ts";
-import { starOf } from "../sim/world.ts";
-import type { Team, Unit, World } from "../sim/world.ts";
+import { World, canLearn, starOf } from "../sim/world.ts";
+import type { Team, Unit } from "../sim/world.ts";
+import { button, el, picture, set } from "./dom.ts";
 import { icon } from "./icons.ts";
 import type { IconName } from "./icons.ts";
+import { Picker } from "./picker.ts";
+import type { PickerHandlers } from "./picker.ts";
 import type { Studio } from "./portraits.ts";
 
 const pen = () => {
@@ -53,37 +66,60 @@ const drawHead = (g: CanvasRenderingContext2D, u: Unit, s: number, mine: boolean
   }
 
   dot(g, x, y, r + 0.5 * s, mine ? "#ffffff" : "#3a2440");
-  dot(g, x, y, r, wolf ? "#8460b8" : coat(u.skin));
+  dot(g, x, y, r, wolf ? (FURS[u.skin]?.fur ?? "#8460b8") : coat(u.skin));
 };
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "") => {
-  const e = document.createElement(tag);
-  e.className = cls;
+const drawDen = (g: CanvasRenderingContext2D, den: { x: number; y: number }, s: number) => {
+  const [x, y, r] = [den.x * s, den.y * s, 4.6 * s];
 
-  if (text) {
-    e.textContent = text;
+  for (const [grow, color] of [
+    [1.1 * s, "#fff0cf"],
+    [0, "#e5402f"],
+  ] as const) {
+    g.fillStyle = color;
+    g.strokeStyle = color;
+    g.lineWidth = grow * 2;
+    g.lineJoin = "round";
+    g.beginPath();
+    g.moveTo(x - r, y - r);
+    g.lineTo(x - r * 0.35, y - r * 0.45);
+    g.lineTo(x + r * 0.35, y - r * 0.45);
+    g.lineTo(x + r, y - r);
+    g.lineTo(x + r * 0.95, y + r * 0.2);
+    g.lineTo(x, y + r);
+    g.lineTo(x - r * 0.95, y + r * 0.2);
+    g.closePath();
+
+    if (grow > 0) {
+      g.stroke();
+    }
+
+    g.fill();
   }
 
-  return e;
+  for (const side of [-1, 1]) {
+    dot(g, x + side * r * 0.4, y + r * 0.02, r * 0.17, "#fff0cf");
+  }
 };
 
-export interface HudHandlers {
+export interface HudHandlers extends PickerHandlers {
   onPlay: () => void;
-  onLook: (step: number) => void;
+  /** Asked for the pick screen between rounds. */
+  onRepick: () => void;
   onName: (name: string) => void;
-  onPick: (slot: number) => void;
+  onSlot: (slot: number) => void;
   onCommand: (id: Command) => void;
   sound: MuteAccessor;
 }
 
 export interface HudFrame {
   unit: Unit;
+  now: number;
   gold: number;
   picked: number;
   priceOf: (slot: number) => number;
   leapReady: number;
   skillReady: number;
-  improveCost: number;
 }
 
 /** Where someone's head is on screen, in clip space: -1 to 1. */
@@ -92,6 +128,14 @@ interface Head {
   team: Team;
   x: number;
   y: number;
+}
+
+interface Skill {
+  root: HTMLButtonElement;
+  shade: HTMLElement;
+  wait: HTMLElement;
+  pips: HTMLElement[];
+  add: HTMLElement;
 }
 
 interface Slot {
@@ -109,6 +153,7 @@ const clock = (s: number) => {
 
 const LETTERS = ["F", "l", "o", "c", "k", "f", "o", "r", "t"];
 
+const LEARNT = 40;
 const CRAG = [160, 156, 184] as const;
 const SCAR = [214, 200, 178] as const;
 const FORD = [150, 222, 214] as const;
@@ -121,23 +166,42 @@ const SOIL = [
   [85, 195, 214],
 ] as const;
 
-const SKILLS: {
+const FIXED: {
   id: Command;
   key: string;
+  hint: string;
   sheep: [IconName, string];
   wolf: [IconName, string] | null;
 }[] = [
-  { id: "leap", key: "Space", sheep: ["leap", "Leap"], wolf: ["leap", "Pounce"] },
-  { id: "skill", key: "Q", sheep: ["brace", "Brace"], wolf: ["howl", "Howl"] },
-  { id: "improve", key: "E", sheep: ["improve", "Improve"], wolf: null },
-  { id: "remove", key: "X", sheep: ["remove", "Undo"], wolf: null },
+  {
+    hint: "over a wall, even your own",
+    id: "leap",
+    key: "Space",
+    sheep: ["leap", "Leap"],
+    wolf: ["leap", "Pounce"],
+  },
+  {
+    hint: "halves every bite on the walls round you",
+    id: "power0",
+    key: "Q",
+    sheep: ["brace", "Brace"],
+    wolf: null,
+  },
+  {
+    hint: "takes back the last thing you built",
+    id: "remove",
+    key: "X",
+    sheep: ["remove", "Undo"],
+    wolf: null,
+  },
 ];
 
-const set = (node: HTMLElement, text: string) => {
-  if (node.textContent !== text) {
-    node.textContent = text;
-  }
-};
+const POWERS: { id: Command; learn: Command; key: string }[] = [
+  { id: "power0", key: "Q", learn: "learn0" },
+  { id: "power1", key: "E", learn: "learn1" },
+  { id: "power2", key: "C", learn: "learn2" },
+  { id: "power3", key: "R", learn: "learn3" },
+];
 
 const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 
@@ -193,7 +257,6 @@ const soil = (tile: number, bare: readonly [number, number, number]) =>
 export class Hud {
   readonly root = el("div", "hud");
   private readonly title = el("div", "title");
-  private readonly lookName = el("div", "look-name");
   private readonly top = el("div", "top");
   private readonly clock = el("div", "clock");
   private readonly clockTime = el("span", "clock-time");
@@ -205,10 +268,13 @@ export class Hud {
   private readonly cards = el("div", "cards");
   private readonly hint = el("div", "hint");
   private readonly skills = el("div", "skills");
-  private readonly skillButtons = new Map<
-    Command,
-    { price: HTMLElement; root: HTMLButtonElement; shade: HTMLElement }
-  >();
+  private readonly skillButtons = new Map<Command, Skill>();
+  private readonly level = el("div", "level");
+  private readonly levelNum = el("span", "level-num", "1");
+  private readonly levelBar = el("span", "level-bar");
+  private offered = "";
+  private lastLevel = 0;
+  readonly picker: Picker;
   private readonly banner = el("div", "banner");
   private readonly feed = el("div", "feed");
   private readonly results = el("div", "results");
@@ -218,11 +284,15 @@ export class Hud {
   private boxes: DOMRect[] = [];
   private readonly waitArrow = el("span", "wait-arrow", "➤");
   private readonly waitText = el("span", "wait-text");
+  private readonly digBar = el("span", "dig-bar");
+  private readonly dig = el("button", "dig", "Dig!");
+  private readonly stick = el("div", "stick-cue");
   private readonly land = pen();
   private readonly map: HTMLCanvasElement = el("canvas", "map");
-  private readonly shots: Map<PieceKind | Ware, string>;
+  private readonly shots: Map<PieceKind | Ware | Ability, string>;
   private readonly handlers: HudHandlers;
   private slots: Slot[] = [];
+  private breed: Breed | null = null;
   private team: Team | null = null;
   private skyNight: boolean | null = null;
   private bannerUntil = 0;
@@ -230,9 +300,16 @@ export class Hud {
   private lastGold = 0;
   private hushTimer = 0;
 
-  constructor(studio: Studio, stamps: Stamps, name: string, handlers: HudHandlers) {
-    this.shots = new Map<PieceKind | Ware, string>([...studio.pieces(stamps), ...studio.wares()]);
+  constructor(studio: Studio, stamps: Stamps, name: string, picks: Picks, handlers: HudHandlers) {
+    const kits = new Map<PieceKind | Ability, string>([
+      ...studio.pieces(stamps),
+      ...studio.powers(),
+    ]);
+
+    this.shots = new Map<PieceKind | Ware | Ability, string>([...kits, ...studio.wares()]);
     this.handlers = handlers;
+    this.picker = new Picker(kits, picks, handlers);
+    this.level.append(el("span", "level-word", "Level"), this.levelNum, this.levelBar);
     this.clock.append(this.sky, this.clockTime, this.clockNote);
     this.purse.append(icon("acorn"), this.purseNum);
     this.map.width = GRID * 7;
@@ -247,23 +324,36 @@ export class Hud {
     this.root.append(
       top,
       this.purse,
+      this.level,
       this.map,
       this.feed,
       this.banner,
       this.coach,
       this.wait,
+      this.stick,
       bottom,
       this.skills,
       this.results,
       this.title,
+      this.picker.root,
     );
 
     this.results.hidden = true;
     this.coach.hidden = true;
     this.wait.hidden = true;
+    this.stick.hidden = true;
+    this.stick.append(el("i", ""));
     const words = el("div", "wait-words");
-    words.append(el("strong", "", "You're in the pen"), this.waitText);
-    this.wait.append(this.waitArrow, words);
+    words.append(el("strong", "", "You're in the pen"), this.waitText, this.digBar);
+    const { dig } = this;
+    dig.type = "button";
+    dig.append(el("span", "key", "Space"), el("i", "dig-ring"));
+    dig.addEventListener("pointerdown", (event) => {
+      event.stopPropagation();
+      this.handlers.onCommand("leap");
+    });
+    this.wait.append(this.waitArrow, words, dig);
+    sealPointerEvents(this.wait, { keepClick: () => true });
     sealPointerEvents(this.cards, { keepClick: () => true });
     sealPointerEvents(this.skills, { keepClick: () => true });
     sealPointerEvents(this.title, { keepClick: () => true });
@@ -288,37 +378,22 @@ export class Hud {
     field.addEventListener("input", () => {
       this.handlers.onName(field.value);
     });
-    const look = el("div", "look");
 
-    const arrow = (step: number, label: string, glyph: string) => {
-      const b = el("button", "arrow", glyph);
-      b.type = "button";
-      b.setAttribute("aria-label", label);
-      b.addEventListener("click", () => {
-        this.handlers.onLook(step);
-      });
-
-      return b;
-    };
-
-    look.append(arrow(-1, "previous scarf", "‹"), this.lookName, arrow(1, "next scarf", "›"));
-    const play = el("button", "play", "Play");
-    play.type = "button";
-    play.addEventListener("click", () => {
+    const play = button("play", "Play", () => {
       this.handlers.onPlay();
     });
-    card.append(field, look, play);
+
+    card.append(field, play);
     const how = el("p", "how");
     how.textContent = document.body.classList.contains("touch")
       ? "Drag to run. Tap with your other hand to build or bite."
-      : "WASD to run. Click to build or bite. 1–9 to pick.";
+      : "WASD to run. Click to build or bite. 1–4 to pick.";
     this.title.append(logo, line, card, how);
     createSoundToggle(this.title, { className: "sound", mute: this.handlers.sound });
   }
 
-  setLook(name: string, skin: number) {
-    set(this.lookName, name);
-    this.lookName.style.setProperty("--coat", coat(skin));
+  showPicking(on: boolean) {
+    this.root.classList.toggle("picking", on);
   }
 
   showTitle(on: boolean) {
@@ -326,69 +401,135 @@ export class Hud {
     this.root.classList.toggle("playing", !on);
   }
 
-  private buildBar(team: Team) {
+  private buildBar({ breed, team }: Unit) {
     this.team = team;
+    this.breed = breed;
     this.root.dataset.team = team;
     this.slots = [];
     this.cards.replaceChildren();
     this.skills.replaceChildren();
     this.skillButtons.clear();
-    const count = team === "sheep" ? BUILD_MENU.length : WARES.length;
+    this.level.hidden = team !== "wolf";
 
-    for (let i = 0; i < count; i += 1) {
-      const kind = BUILD_MENU[i] ?? "bale";
-      const ware = WARES[i] ?? "fangs";
-      const spec = team === "sheep" ? PIECES[kind] : WARE_SPECS[ware];
-      const root = el("button", "card");
-      root.type = "button";
-      root.setAttribute("aria-label", `${spec.label}: ${spec.hint}`);
+    const stock =
+      team === "sheep"
+        ? buildsOf(breed).map((kind) => ({
+            short: PIECES[kind].label,
+            ...PIECES[kind],
+            shot: kind,
+          }))
+        : WARES.map((ware) => ({ ...WARE_SPECS[ware], short: WARE_SPECS[ware].label, shot: ware }));
 
-      const img = el("img", "shot");
-      img.src = this.shots.get(team === "sheep" ? kind : ware) ?? "";
-      img.alt = "";
-      img.draggable = false;
-      root.append(img);
+    for (const [i, { hint, label, short, shot }] of stock.entries()) {
+      const root = button("card", "", () => {
+        this.handlers.onSlot(i);
+      });
+
+      root.setAttribute("aria-label", `${label}: ${hint}`);
       const cost = el("span", "cost");
-      const name = el("span", "card-name", spec.label);
-      root.append(el("span", "key", String(i + 1)), name, cost);
-      root.addEventListener("click", () => {
-        this.handlers.onPick(i);
-      });
-      root.addEventListener("pointerenter", () => {
-        this.say(`${spec.label}: ${spec.hint}`);
-      });
-      root.addEventListener("pointerleave", () => {
-        this.say("");
-      });
+      const name = el("span", "card-name", short);
+      root.append(
+        picture(this.shots.get(shot) ?? ""),
+        el("span", "key", String(i + 1)),
+        name,
+        cost,
+      );
+      this.describe(root, `${label}: ${hint}`);
       this.cards.append(root);
-      this.slots.push({ cost, label: spec.label, name, root });
+      this.slots.push({ cost, label, name, root });
     }
 
-    for (const s of SKILLS) {
+    for (const s of FIXED) {
       const face = s[team];
 
-      if (!face) {
-        continue;
-      }
+      if (face) {
+        const { root } = this.addSkill(s.id, s.key, face[1], icon(face[0]));
 
-      const root = el("button", `skill skill-${s.id}`);
-      root.type = "button";
-      root.setAttribute("aria-label", face[1]);
-      const shade = el("span", "shade");
-      const price = el("span", "price");
-      price.hidden = true;
-      root.append(
-        icon(face[0]),
-        shade,
-        price,
-        el("span", "skill-name", face[1]),
-        el("span", "key", s.key),
-      );
-      root.addEventListener("pointerdown", () => {
-        this.handlers.onCommand(s.id);
-      });
-      this.skills.append(root);
-      this.skillButtons.set(s.id, { price, root, shade });
+        if (s.hint !== "") {
+          this.describe(root, `${face[1]}: ${s.hint}`);
+        }
+      }
+    }
+
+    if (team === "wolf") {
+      for (const [slot, power] of kitOf(breed).entries()) {
+        this.addPower(slot, power);
+      }
+    }
+  }
+
+  private describe(root: HTMLElement, text: string) {
+    root.addEventListener("pointerenter", () => {
+      this.say(text);
+    });
+    root.addEventListener("pointerleave", () => {
+      this.say("");
+    });
+  }
+
+  private addSkill(id: Command, key: string, label: string, face: Element) {
+    const root = el("button", `skill skill-${id}`);
+    root.type = "button";
+    root.setAttribute("aria-label", label);
+
+    const skill: Skill = {
+      add: el("span", "skill-add", "+"),
+      pips: [],
+      root,
+      shade: el("span", "shade"),
+      wait: el("span", "skill-wait"),
+    };
+
+    skill.add.hidden = true;
+    root.append(
+      face,
+      skill.shade,
+      skill.wait,
+      el("span", "skill-name", label),
+      el("span", "key", key),
+    );
+    root.addEventListener("pointerdown", () => {
+      this.handlers.onCommand(id);
+    });
+    this.skills.append(root);
+    this.skillButtons.set(id, skill);
+
+    return skill;
+  }
+
+  private addPower(slot: number, power: Ability) {
+    const row = POWERS[slot];
+
+    if (!row) {
+      return;
+    }
+
+    const { hint, label } = ABILITY_SPECS[power];
+    const skill = this.addSkill(row.id, row.key, label, picture(this.shots.get(power) ?? ""));
+    skill.root.classList.add("power");
+    skill.root.classList.toggle("ultimate", slot === 3);
+    const pips = el("span", "pips");
+
+    for (let i = 0; i < topRank(slot); i += 1) {
+      const pip = el("i", "");
+      pips.append(pip);
+      skill.pips.push(pip);
+    }
+
+    skill.root.append(pips, skill.add);
+    skill.add.addEventListener("pointerdown", (event) => {
+      event.stopPropagation();
+      this.handlers.onCommand(row.learn);
+    });
+    this.describe(skill.root, `${label}: ${hint}`);
+  }
+
+  /** What a click would do to the wall under the pointer, or "" for nothing. */
+  offer(text: string) {
+    if (text !== this.offered) {
+      this.offered = text;
+      window.clearTimeout(this.hushTimer);
+      this.say(text);
     }
   }
 
@@ -420,8 +561,8 @@ export class Hud {
 
     const { gold, unit } = frame;
 
-    if (unit.team !== this.team) {
-      this.buildBar(unit.team);
+    if (unit.team !== this.team || unit.breed !== this.breed) {
+      this.buildBar(unit);
     }
 
     const whole = Math.max(0, Math.floor(gold));
@@ -449,14 +590,48 @@ export class Hud {
     }
 
     this.shade("leap", frame.leapReady);
-    this.shade("skill", frame.skillReady);
-    const improve = this.skillButtons.get("improve");
 
-    if (improve) {
-      const none = frame.improveCost === Infinity;
-      improve.root.classList.toggle("off", frame.improveCost > gold);
-      improve.price.hidden = none;
-      set(improve.price, none ? "" : String(frame.improveCost));
+    if (unit.team === "sheep") {
+      this.shade("power0", frame.skillReady);
+    } else {
+      this.updatePowers(unit, frame.now);
+    }
+  }
+
+  private updatePowers(unit: Unit, now: number) {
+    const level = levelOf(unit.xp);
+    set(this.levelNum, String(level));
+    const k = level >= TOP_LEVEL ? 1 : (unit.xp % LEVEL_XP) / LEVEL_XP;
+    this.levelBar.style.setProperty("--k", k.toFixed(2));
+
+    if (level > this.lastLevel && this.lastLevel > 0) {
+      this.level.classList.remove("bump");
+      this.level.getBoundingClientRect();
+      this.level.classList.add("bump");
+    }
+
+    this.lastLevel = level;
+
+    for (const [slot, power] of kitOf(unit.breed).entries()) {
+      const id = POWERS[slot]?.id;
+      const skill = id ? this.skillButtons.get(id) : undefined;
+      const rank = unit.ranks[slot] ?? 0;
+
+      if (!id || !skill) {
+        continue;
+      }
+
+      const left = Math.max(0, (unit.ready[slot] ?? 0) - now);
+      const rest = ABILITY_SPECS[power].rest[rank - 1] ?? 1;
+      this.shade(id, rank === 0 ? 0 : 1 - left / rest);
+      skill.root.classList.toggle("unlearnt", rank === 0);
+      set(skill.wait, left > 0 ? String(Math.ceil(left)) : "");
+      const open = canLearn(unit, slot);
+      skill.add.hidden = !open;
+
+      for (const [i, pip] of skill.pips.entries()) {
+        pip.classList.toggle("on", i < rank);
+      }
     }
   }
 
@@ -506,14 +681,36 @@ export class Hud {
     );
   }
 
-  /** One line of teaching that stays until it is done, or "" for none. */
+  /** Whether a banner is up, over the coach's line. */
+  get shouting() {
+    return this.banner.classList.contains("on");
+  }
+
+  /** Whether the coach's line has faded to show a body behind it. */
+  get faded() {
+    return this.coach.classList.contains("thin");
+  }
+
+  /** On a phone, a thumb that shows where to drag, until the player has. */
+  cue(on: boolean) {
+    this.stick.hidden = !on;
+  }
+
+  /** The dig button jumps for a scrape on the beat and shakes its head at one that isn't. */
+  scraped(good: boolean) {
+    this.dig.classList.remove("good", "bad");
+    this.dig.getBoundingClientRect();
+    this.dig.classList.add(good ? "good" : "bad");
+  }
+
+  /** One line of teaching, or "" for none. */
   teach(text: string) {
     set(this.coach, text);
     this.coach.hidden = text === "";
   }
 
   /** While caught: which way the nearest free friend is, and how far. */
-  waitFor(friend: { name: string; x: number; y: number } | null, me: Unit | null) {
+  waitFor(friend: { name: string; x: number; y: number } | null, me: Unit | null, now: number) {
     this.wait.hidden = me?.puff !== true;
 
     if (!me || !me.puff) {
@@ -521,14 +718,23 @@ export class Hud {
     }
 
     this.waitArrow.hidden = friend === null;
+    this.digBar.style.setProperty("--k", World.digShare(me).toFixed(3));
+    const beat = Math.max(0, now - me.graceUntil) % DIG_BEAT;
+    this.dig.style.setProperty("--beat", (beat / DIG_BEAT).toFixed(3));
+    this.dig.classList.toggle("ripe", World.offBeat(me, now) <= DIG_SLACK);
+
+    if (me.digs === 0 && me.dug < LEARNT) {
+      const press = document.body.classList.contains("touch") ? "Tap Dig" : "Press Space";
+      set(this.waitText, `${press} each time the ring closes. You come up on the side you face.`);
+    } else if (friend) {
+      set(this.waitText, `${friend.name} can free you with one touch.`);
+    } else {
+      set(this.waitText, "Nobody is left to free you.");
+    }
 
     if (friend) {
       const turn = Math.atan2(friend.y - me.y, friend.x - me.x);
-      const far = Math.round(Math.hypot(friend.x - me.x, friend.y - me.y));
       this.waitArrow.style.transform = `rotate(${turn.toFixed(2)}rad)`;
-      set(this.waitText, `${friend.name} is ${far} tiles away. One touch frees you.`);
-    } else {
-      set(this.waitText, "Nobody is left to free you.");
     }
   }
 
@@ -574,7 +780,7 @@ export class Hud {
     const tall = window.innerHeight;
     this.boxes = [];
 
-    const whole = [this.coach, this.feed, this.clock, this.map, this.flock, this.purse];
+    const whole = [this.coach, this.feed, this.clock, this.map, this.flock, this.purse, this.level];
     const parts = [this.cards, this.skills].flatMap((row) => [...row.children]);
 
     const bodies = heads.map((h) => ({
@@ -629,10 +835,12 @@ export class Hud {
     this.drawLand(g, world, seen, night);
     const s = this.map.width / GRID;
 
+    drawDen(g, world.den, s);
+
     for (const p of world.pieces.values()) {
       if ((seen[p.y * GRID + p.x] ?? 0) > 0) {
         const wide = (PIECES[p.kind].size - 0.24) * s;
-        g.fillStyle = "#f4c65c";
+        g.fillStyle = PIECES[p.kind].role === "ultimate" ? "#ff8f5a" : "#f4c65c";
         g.strokeStyle = "#8f5644";
         g.lineWidth = 0.28 * s;
         g.beginPath();
@@ -736,11 +944,11 @@ export class Hud {
     }
 
     this.root.classList.add("over");
-    this.results.replaceChildren(Hud.scene(world, me));
+    this.results.replaceChildren(this.scene(world, me));
     this.results.hidden = false;
   }
 
-  private static scene(world: World, me: Unit | null) {
+  private scene(world: World, me: Unit | null) {
     const won = me === null || me.team === world.win;
     const card = el("div", won ? "ending won" : "ending lost");
 
@@ -766,7 +974,12 @@ export class Hud {
       foot.append(el("p", "mine", did === "" ? "You'll get them next round" : `You ${did}`));
     }
 
-    foot.append(el("p", "results-next"));
+    foot.append(
+      el("p", "results-next"),
+      button("repick", "Change your animals", () => {
+        this.handlers.onRepick();
+      }),
+    );
     card.append(head, foot);
 
     return card;

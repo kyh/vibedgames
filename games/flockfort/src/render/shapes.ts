@@ -98,6 +98,10 @@ export const smoothed = (g: THREE.BufferGeometry) => {
 export const block = (w: number, h: number, d: number, r = 0.1) =>
   new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1));
 
+/** A block for small boards: one cut to each edge. */
+export const slab = (w: number, h: number, d: number, r = 0.04) =>
+  new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w / 2.1, h / 2.1, d / 2.1));
+
 export const ball = (r: number, sides = 14) =>
   new THREE.SphereGeometry(r, sides, Math.round(sides * 0.7));
 

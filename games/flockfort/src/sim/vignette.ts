@@ -1,6 +1,8 @@
-import { GRID, PIECES } from "../shared/constants.ts";
+import { GRID } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
 import { TILE, at } from "./map.ts";
+import { fullHp } from "./piece.ts";
+import type { Piece } from "./piece.ts";
 import { World, newUnit } from "./world.ts";
 
 export const STAGE = { x: 49, y: 45 };
@@ -8,35 +10,35 @@ export const STAGE = { x: 49, y: 45 };
 const CLEAR = 11;
 const LAWN = 30;
 
-const SET: [PieceKind, number, number][] = [
-  ["bale", -8, 2],
-  ["bale", -6, 2],
-  ["cobble", -4, 2],
-  ["cobble", -2, 2],
-  ["bale", 1, 2],
-  ["bale", 3, 2],
-  ["bale", 5, 2],
-  ["timber", -8, 0],
-  ["timber", -8, -2],
-  ["timber", 7, 2],
-  ["timber", 7, 0],
-  ["barn", -3, -8],
-  ["honey", 5, -4],
+const SET: [kind: PieceKind, x: number, y: number, tier?: number, top?: PieceKind][] = [
+  ["hedge", -8, 2, 2],
+  ["hedge", -6, 2],
+  ["stone", -4, 2, 2],
+  ["stone", -2, 2, 2],
+  ["crate", 1, 2],
+  ["crate", 3, 2, 2],
+  ["crate", 5, 2],
+  ["hedge", -8, 0, 2],
+  ["hedge", -8, -2],
+  ["crate", 7, 2, 2],
+  ["hollow", 7, 0],
+  ["keep", -3, -8],
+  ["hive", 5, -4],
   ["lantern", 3, -1],
   ["clover", -6, -7],
 ];
 
 const FLOCK = [
-  { name: "Tuft", skin: 6, x: -2.6, y: 0.4 },
-  { name: "Pebble", skin: 3, x: 0.3, y: 0.9 },
-  { name: "Wick", skin: 0, x: 2.5, y: -2.4 },
-  { name: "Dumpling", skin: 4, x: -0.8, y: -2.8 },
-];
+  { breed: "gardener", name: "Tuft", skin: 6, x: -2.6, y: 0.4 },
+  { breed: "mason", name: "Pebble", skin: 3, x: 0.3, y: 0.9 },
+  { breed: "trickster", name: "Wick", skin: 0, x: 2.5, y: -2.4 },
+  { breed: "tinker", name: "Dumpling", skin: 4, x: -0.8, y: -2.8 },
+] as const;
 
 const PACK = [
-  { face: -0.35, name: "Thistle", skin: 0, x: -6.6, y: 5.4 },
-  { face: Math.PI + 0.45, name: "Burdock", skin: 1, x: 6.6, y: 5.5 },
-];
+  { breed: "brute", face: -0.35, name: "Thistle", skin: 0, x: -6.6, y: 5.4 },
+  { breed: "stalker", face: Math.PI + 0.45, name: "Burdock", skin: 1, x: 6.6, y: 5.5 },
+] as const;
 
 const BEAT = 1.5;
 
@@ -64,29 +66,39 @@ export class Vignette {
     field.props = field.props.filter((p) => far(p.x, p.y));
     field.ponds = field.ponds.filter((p) => far(p.x, p.y));
 
-    for (const [kind, x, y] of SET) {
-      this.put(kind, STAGE.x + x, STAGE.y + y);
+    for (const [kind, x, y, tier = 1, top = ""] of SET) {
+      this.put({ kind, tier, top }, STAGE.x + x, STAGE.y + y);
     }
 
     this.walls = [this.world.tiles[at(STAGE.x - 6, STAGE.y + 2)] ?? 0];
     this.walls.push(this.world.tiles[at(STAGE.x + 5, STAGE.y + 2)] ?? 0);
 
     for (const s of FLOCK) {
-      const unit = newUnit(s.name, "", "sheep", s.skin, true);
+      const unit = newUnit(s.name, "", "sheep", s.skin, true, s.breed);
       Object.assign(unit, { face: Math.PI / 2, x: STAGE.x + s.x, y: STAGE.y + s.y });
       units.set(unit.id, unit);
     }
 
     for (const w of PACK) {
-      const unit = newUnit(w.name, "", "wolf", w.skin, true);
+      const unit = newUnit(w.name, "", "wolf", w.skin, true, w.breed);
       Object.assign(unit, { face: w.face, x: STAGE.x + w.x, y: STAGE.y + w.y });
       units.set(unit.id, unit);
     }
   }
 
-  private put(kind: PieceKind, x: number, y: number) {
-    const { hp } = PIECES[kind];
-    this.world.setPiece({ hp, id: this.world.nextId, kind, owner: "", slingAt: 1e12, x, y });
+  private put(what: Pick<Piece, "kind" | "tier" | "top">, x: number, y: number) {
+    this.world.setPiece({
+      ...what,
+      crackedUntil: 0,
+      hp: fullHp(what),
+      hurtAt: 0,
+      id: this.world.nextId,
+      owner: "",
+      slingAt: 1e12,
+      stamps: [],
+      x,
+      y,
+    });
   }
 
   /** Move the scene on. Returns the wolf that bites on this step, if one does. */
@@ -103,7 +115,7 @@ export class Vignette {
     const wall = this.world.pieces.get(this.walls[side] ?? 0);
 
     if (wall) {
-      const { hp } = PIECES[wall.kind];
+      const hp = fullHp(wall);
       wall.hp = wall.hp < hp * 0.3 ? hp : wall.hp - hp * 0.24;
     }
 

@@ -1,9 +1,13 @@
 import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
+import { SHEEP_BREEDS, WOLF_BREEDS } from "../shared/breeds.ts";
+import type { Breed, Picks } from "../shared/breeds.ts";
 import { PIECES, PIECE_KINDS } from "../shared/constants.ts";
+import { isRaised, workOf } from "../sim/piece.ts";
+import type { Piece } from "../sim/piece.ts";
 import { newUnit } from "../sim/world.ts";
-import type { Piece, Stone, Team, Unit, WorldEvent } from "../sim/world.ts";
+import type { Stone, Team, Unit, WorldEvent } from "../sim/world.ts";
 
 type WireField = JsonValue | undefined;
 
@@ -60,6 +64,27 @@ export const readRound = (state: JsonRecord) => {
 
 const two = (v: number) => Math.round(v * 100) / 100;
 
+const BREEDS: readonly Breed[] = [...SHEEP_BREEDS, ...WOLF_BREEDS];
+
+const breedAt = (n: number, team: Team) => BREEDS[n] ?? (team === "wolf" ? "brute" : "mason");
+
+export const packPicks = ({ coat, fur, sheep, wolf }: Picks) => {
+  const row: JsonValue[] = [SHEEP_BREEDS.indexOf(sheep), coat, WOLF_BREEDS.indexOf(wolf), fur];
+
+  return row;
+};
+
+export const readPicks = (v: WireField) => {
+  const a = arr(v);
+
+  return {
+    coat: num(a[1]),
+    fur: num(a[3]),
+    sheep: SHEEP_BREEDS[num(a[0])] ?? "mason",
+    wolf: WOLF_BREEDS[num(a[2])] ?? "brute",
+  } satisfies Picks;
+};
+
 /** A seat's slow facts: everything but where the body is, except at a teleport (`life`). */
 export const packUnit = (u: Unit) => {
   const row: JsonValue[] = [
@@ -85,6 +110,15 @@ export const packUnit = (u: Unit) => {
     two(u.until),
     two(u.homeX),
     two(u.homeY),
+    BREEDS.indexOf(u.breed),
+    Math.floor(u.xp),
+    [...u.ranks],
+    u.ready.map(two),
+    two(u.dazedUntil),
+    two(u.markedUntil),
+    two(u.rallyUntil),
+    Math.floor(u.dug),
+    u.digs,
   ];
 
   return row;
@@ -94,11 +128,19 @@ export const readUnit = (id: string, v: JsonValue, known: Unit | undefined) => {
   const a = arr(v);
   const team: Team = num(a[0]) === 1 ? "wolf" : "sheep";
   const unit = known ?? newUnit(id, str(a[1], "?"), team, num(a[2]), num(a[3]) === 1);
+  const four = (list: WireField) => [0, 1, 2, 3].map((i) => num(arr(list)[i]));
+
+  const life = num(a[6]);
+  const dug = num(a[29]);
 
   Object.assign(unit, {
     bot: num(a[3]) === 1,
+    breed: breedAt(num(a[22], -1), team),
     catches: num(a[16]),
     cloakUntil: num(a[12]),
+    dazedUntil: num(a[26]),
+    digs: num(a[30]),
+    dug: unit.life === life && unit.puff ? Math.max(unit.dug, dug) : dug,
     fangs: num(a[7]),
     frenzy: num(a[8]),
     gold: num(a[5]),
@@ -106,24 +148,39 @@ export const readUnit = (id: string, v: JsonValue, known: Unit | undefined) => {
     hasteUntil: num(a[11]),
     homeX: num(a[20]),
     homeY: num(a[21]),
-    life: num(a[6]),
+    life,
+    markedUntil: num(a[27]),
     name: str(a[1], "?"),
     owner: str(a[18]),
     paws: num(a[9]),
     puff: num(a[4]) === 1,
+    rallyUntil: num(a[28]),
+    ranks: four(a[24]),
+    ready: four(a[25]),
     saves: num(a[15]),
     skillAt: num(a[14]),
+    skin: num(a[2]),
     slowUntil: num(a[10]),
     smashed: num(a[17]),
     team,
     until: num(a[19]),
+    xp: num(a[23]),
   });
 
   return unit;
 };
 
 export const packPiece = (p: Piece) => {
-  const row: JsonValue[] = [PIECE_KINDS.indexOf(p.kind), p.x, p.y, Math.ceil(p.hp), p.owner];
+  const row: JsonValue[] = [
+    PIECE_KINDS.indexOf(p.kind),
+    p.x,
+    p.y,
+    Math.ceil(p.hp),
+    p.owner,
+    p.tier,
+    p.top === "" ? -1 : PIECE_KINDS.indexOf(p.top),
+    two(p.crackedUntil),
+  ];
 
   return row;
 };
@@ -132,11 +189,16 @@ export const readPiece = (key: string, v: JsonValue) => {
   const a = arr(v);
 
   return {
+    crackedUntil: num(a[7]),
     hp: num(a[3]),
+    hurtAt: 0,
     id: Number(key),
-    kind: PIECE_KINDS[num(a[0])] ?? "bale",
+    kind: PIECE_KINDS[num(a[0])] ?? "stone",
     owner: str(a[4]),
     slingAt: 0,
+    stamps: [],
+    tier: num(a[5], 1),
+    top: PIECE_KINDS[num(a[6], -1)] ?? "",
     x: num(a[1]),
     y: num(a[2]),
   } satisfies Piece;
@@ -204,13 +266,47 @@ const CUE_TYPES: WorldEvent["type"][] = [
   "swing",
   "miss",
   "brace",
-  "howl",
+  "cast",
+  "level",
+  "shove",
+  "daze",
   "boulder",
-  "honey",
+  "work",
   "buy",
   "over",
   "chop",
+  "refund",
 ];
+
+type PieceEvent = Extract<WorldEvent, { type: "build" | "hit" | "smash" | "drop" }>;
+
+const cueCount = (e: PieceEvent) => {
+  if (e.type === "smash") {
+    return e.pay;
+  }
+
+  return e.type === "build" && (e.piece.tier > 1 || isRaised(e.piece)) ? 1 : 0;
+};
+
+const pieceCue = (e: PieceEvent) => {
+  const half = PIECES[e.piece.kind].size / 2;
+
+  return {
+    by: e.type === "hit" || e.type === "smash" ? e.by : e.piece.owner,
+    id: String(e.piece.id),
+    kind: e.type === "build" ? workOf(e.piece) : e.piece.kind,
+    n: cueCount(e),
+    x: e.piece.x + half,
+    y: e.piece.y + half,
+  };
+};
+
+type SelfEvent = Extract<WorldEvent, { type: "brace" | "buy" | "level" | "swing" }>;
+
+const selfCue = (e: SelfEvent) => ({
+  kind: e.type === "buy" ? e.ware : "",
+  n: e.type === "swing" ? e.face : 0,
+});
 
 export const cueOf = (e: WorldEvent, where: (id: string) => { x: number; y: number }) => {
   const cue: Cue = { by: "", id: "", kind: "", n: 0, type: e.type, x: 0, y: 0 };
@@ -220,15 +316,7 @@ export const cueOf = (e: WorldEvent, where: (id: string) => { x: number; y: numb
     case "drop":
     case "hit":
     case "smash": {
-      const half = PIECES[e.piece.kind].size / 2;
-      Object.assign(cue, {
-        by: e.type === "hit" || e.type === "smash" ? e.by : e.piece.owner,
-        id: String(e.piece.id),
-        kind: e.piece.kind,
-        n: e.type === "smash" ? e.pay : 0,
-        x: e.piece.x + half,
-        y: e.piece.y + half,
-      });
+      Object.assign(cue, pieceCue(e));
       break;
     }
 
@@ -238,13 +326,34 @@ export const cueOf = (e: WorldEvent, where: (id: string) => { x: number; y: numb
       break;
     }
 
+    case "refund": {
+      Object.assign(cue, { id: e.id, n: e.pay, x: e.x, y: e.y });
+      break;
+    }
+
     case "boulder": {
       Object.assign(cue, { n: e.at, x: e.x, y: e.y });
       break;
     }
 
-    case "honey": {
-      Object.assign(cue, { id: e.to, n: e.from, x: e.x, y: e.y });
+    case "work": {
+      Object.assign(cue, { id: e.to, kind: e.kind, n: e.piece.id, x: e.x, y: e.y });
+      break;
+    }
+
+    case "cast": {
+      Object.assign(cue, { id: e.id, kind: e.ability, n: e.rank, x: e.x, y: e.y });
+      break;
+    }
+
+    case "shove": {
+      const { high, time, x1, y1 } = e.hop;
+      Object.assign(cue, { id: e.id, kind: high ? "high" : "", n: time, x: x1, y: y1 });
+      break;
+    }
+
+    case "daze": {
+      Object.assign(cue, where(e.id), { id: e.id, n: e.until });
       break;
     }
 
@@ -264,8 +373,7 @@ export const cueOf = (e: WorldEvent, where: (id: string) => { x: number; y: numb
     }
 
     default: {
-      const kind = e.type === "buy" ? e.ware : "";
-      Object.assign(cue, where(e.id), { id: e.id, kind, n: e.type === "swing" ? e.face : 0 });
+      Object.assign(cue, where(e.id), { id: e.id, ...selfCue(e) });
     }
   }
 

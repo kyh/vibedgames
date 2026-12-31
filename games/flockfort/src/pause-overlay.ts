@@ -18,6 +18,10 @@ export const pauseOverlay = createPauseOverlay({
       title: "The gap",
     },
     {
+      body: "Build on a wall again to add a layer, up to three. Some buildings go on top of a wall and get stronger there: spikes throw wolves back, a decoy dazes the whole pack.",
+      title: "Stacking",
+    },
+    {
       body: "One bite turns a sheep into a puff, stuck in the pen in the middle. Any free sheep that touches a puff frees it. The flock wins if one sheep is still free at the bell.",
       title: "Caught and rescued",
     },
@@ -26,8 +30,8 @@ export const pauseOverlay = createPauseOverlay({
       title: "Trees and fog",
     },
     {
-      body: "Wolves earn acorns by biting through forts and catching sheep, and spend them in the shop along the bottom.",
-      title: "The pack's shop",
+      body: "Wolves level up as they hunt. Each level is a point for one of three abilities or the ultimate, and some set each other up: slam cracks a wall, charge goes through it. Acorns buy fangs, speed and more along the bottom.",
+      title: "The pack's abilities",
     },
     {
       body: "At night sheep see less far and wolves bite harder.",

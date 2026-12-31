@@ -1,23 +1,31 @@
 import * as THREE from "three";
 
 import type { Cue, Pose } from "../net/wire.ts";
-import { FLIGHT, GRID, PIECES, PIECE_KINDS } from "../shared/constants.ts";
+import { CHARGE_WIND, FLIGHT, GRID, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
-import { TILE, MID, PEN, at } from "../sim/map.ts";
+import { COVER, TILE, MID, PEN, at } from "../sim/map.ts";
+import { ROW } from "../sim/lineup.ts";
 import { STAGE } from "../sim/vignette.ts";
+import { fullHp, isRaised, workOf } from "../sim/piece.ts";
+import type { Piece } from "../sim/piece.ts";
 import { eyesOf, sees } from "../sim/sight.ts";
-import { isPup, starOf } from "../sim/world.ts";
-import type { Team, Unit, World } from "../sim/world.ts";
+import { MEND_REACH, OAK_REACH, cropOf, shadeOf } from "../sim/works.ts";
+import { World, isPup, starOf } from "../sim/world.ts";
+import type { Team, Unit } from "../sim/world.ts";
 import type { Hud } from "../ui/hud.ts";
 import { Actor } from "./actors.ts";
-import { FURS } from "./critters.ts";
+import { Bees } from "./bees.ts";
+import { BEATS, Badges } from "./badges.ts";
+import type { Badge } from "./badges.ts";
 import { CALLS, GRIP, SLAM, carry, flownAt } from "./motion.ts";
-import { Forts } from "./forts.ts";
+import { Forts, TOPPER, tableOf } from "./forts.ts";
 import type { Stamps } from "./forts.ts";
 import { Fx } from "./fx.ts";
 import { Ghost } from "./ghost.ts";
+import type { Plan } from "./ghost.ts";
 import { Ground } from "./ground.ts";
 import { Halos } from "./halos.ts";
+import { Holes } from "./holes.ts";
 import { lie } from "./lie.ts";
 import type { Flame } from "./halos.ts";
 import { Mist } from "./mist.ts";
@@ -26,25 +34,62 @@ import { PAINT, coat } from "./palette.ts";
 import type { Stage } from "./stage.ts";
 
 const DISTANCE = 31;
-const LINGER = 0.55;
+const LINGER = 0.4;
 const TAG = 0.68;
 
+const ROOF = 2.3;
+
+const POP = 0.26;
+
+const DIVE = 0.42;
+const BURROWED = 0.85;
+
 const CHIPS: Record<PieceKind, string[]> = {
-  bale: [PAINT.hay, PAINT.hayLight, PAINT.hayDark],
-  barn: [PAINT.cream, PAINT.red, PAINT.redLight, PAINT.wood],
-  chime: [PAINT.wood, PAINT.gold, PAINT.stone],
+  bell: [PAINT.gold, PAINT.stone, PAINT.wood],
+  bellows: [PAINT.clay, PAINT.gold, PAINT.wood],
+  burrow: [PAINT.moss, PAINT.wood, PAINT.stone],
   clover: [PAINT.leaf, PAINT.moss, PAINT.woodDark],
-  cobble: [PAINT.stone, PAINT.stoneLight, PAINT.stoneDark],
+  coil: ["#d8794f", "#4fb6a2", PAINT.gold],
+  crate: ["#c98a5a", "#e2b27c", PAINT.wood],
+  decoy: [PAINT.hay, PAINT.hayLight, PAINT.cream],
+  hedge: ["#58b64a", "#a5d84e", PAINT.woodLight],
+  hive: [PAINT.gold, PAINT.hayLight, PAINT.wood],
   hollow: [PAINT.hay, PAINT.hayLight, PAINT.hayDark],
-  honey: [PAINT.gold, PAINT.hayLight, PAINT.wood],
+  keep: [PAINT.stone, PAINT.red, PAINT.redLight, PAINT.wood],
   lantern: [PAINT.red, PAINT.hayLight, PAINT.woodDark],
-  post: [PAINT.wood, PAINT.woodLight, PAINT.rope],
-  timber: [PAINT.wood, PAINT.woodLight, PAINT.woodDark],
+  mistpot: ["#544a74", "#6f6494", PAINT.stone],
+  oak: [PAINT.bark, "#4fb350", PAINT.woodLight],
+  spikes: [PAINT.wood, PAINT.woodLight, PAINT.rope],
+  stone: [PAINT.stone, PAINT.stoneLight, PAINT.stoneDark],
 };
+
+const LAMPS = new Map<PieceKind, { r: number; size: number; high: number; out: number }>([
+  ["coil", { high: 3, out: 0.2, r: 6, size: 4 }],
+  ["hive", { high: 1, out: 0.6, r: 4, size: 3 }],
+  ["keep", { high: 2.06, out: 1.9, r: 4.6, size: 2.6 }],
+  ["lantern", { high: 2.04, out: 0.2, r: 7, size: 3.6 }],
+  ["mistpot", { high: 0.5, out: 0.5, r: 4, size: 2.6 }],
+  ["oak", { high: 1.1, out: 0.7, r: 5, size: 2.6 }],
+]);
+
+const TOLL = 7.5;
 
 const PIECES_BY_NAME = new Map<string, PieceKind>(PIECE_KINDS.map((kind) => [kind, kind]));
 
+const NIGH = { blind: false, keen: true, lift: 0, r: 8 };
+
 interface Point {
+  x: number;
+  y: number;
+}
+
+interface Trail {
+  last: THREE.Vector3 | null;
+}
+
+interface Spring {
+  at: number;
+  from: { x: number; y: number };
   x: number;
   y: number;
 }
@@ -57,12 +102,19 @@ export class View {
   private readonly forts: Forts;
   private readonly ghosts: Ghost;
   private readonly mist = new Mist();
+  private readonly tied = new Map<string, number>();
   private readonly halos = new Halos();
+  private readonly badges = new Badges();
+  private readonly bees = new Bees();
   private readonly pups = new Map<string, number>();
+  private readonly litters = new Map<string, number>();
+  private readonly popped = new Map<string, number>();
   private readonly hops = new Map<string, { x: number; y: number; at: number }>();
   private readonly hud: Hud;
   private readonly actors = new Map<string, Actor>();
   private readonly nudges = new Map<string, { x: number; y: number }>();
+  private readonly holes = new Holes();
+  private readonly escapes = new Map<string, { at: number; x: number; y: number }>();
   private readonly last = new Map<string, Pose>();
   private readonly pace = new Map<string, number>();
   private readonly lunges = new Map<string, number>();
@@ -73,8 +125,12 @@ export class View {
     string,
     { x: number; y: number; at: number; by: string; high: number; from: { x: number; y: number } }
   >();
-  private readonly dodges = new Map<string, { x: number; y: number; at: number }>();
+  private readonly dodges = new Map<string, Spring>();
+  private readonly crops = new Map<number, number>();
+  private choosing = false;
+  private chosen = "";
   private howls: { id: string; at: number }[] = [];
+  private later: { at: number; run: (now: number) => void }[] = [];
   private readonly spot = new THREE.Vector3();
   private built: World | null = null;
   private mine = "";
@@ -100,7 +156,10 @@ export class View {
       this.forts.group,
       this.ghosts.group,
       this.fx.group,
+      this.holes.group,
       this.halos.mesh,
+      this.badges.group,
+      this.bees.mesh,
     );
   }
 
@@ -135,7 +194,11 @@ export class View {
     this.ground.build(world);
     this.forts.reset();
     this.fx.reset();
+    this.holes.clear();
+    this.badges.reset();
+    this.bees.reset();
     this.mist.reset();
+    this.tied.clear();
     this.snap = true;
     this.dawn = true;
     this.wake = null;
@@ -145,7 +208,9 @@ export class View {
     this.going.clear();
     this.tossed.clear();
     this.dodges.clear();
+    this.crops.clear();
     this.howls = [];
+    this.later = [];
 
     for (const actor of this.actors.values()) {
       actor.dispose();
@@ -161,6 +226,26 @@ export class View {
     this.stage.orbit(STAGE.x, STAGE.y + 1, 0.12 + Math.sin(now * 0.13) * 0.16);
     this.focus = { ...STAGE };
     this.draw(world, poses, null, now, dt);
+  }
+
+  /** One side's types in a row, the picked one ahead of the rest. */
+  choose(world: World, poses: Map<string, Pose>, chosen: Unit | null, now: number, dt: number) {
+    this.dayOnly = world;
+    this.prepare(world);
+    this.ghosts.hide();
+    const wolf = chosen?.team === "wolf";
+    this.stage.parade(ROW.x, ROW.y, wolf ? 1.75 : 1.2, dt, this.snap);
+    this.snap = false;
+    this.focus = { x: ROW.x, y: ROW.y };
+    this.choosing = true;
+    this.draw(world, poses, chosen, now, dt);
+    this.choosing = false;
+
+    if (chosen && chosen.id !== this.chosen) {
+      this.actors.get(chosen.id)?.cheer(now + 1.1, now);
+    }
+
+    this.chosen = chosen?.id ?? "";
   }
 
   /** The end of a round: the winners take a bow in the pen, with the losers behind them. */
@@ -179,6 +264,7 @@ export class View {
       this.curtained = true;
       this.tossed.clear();
       this.fx.reset();
+      this.holes.clear();
       this.presence.clear();
       this.last.clear();
       this.dawn = true;
@@ -231,6 +317,18 @@ export class View {
       this.focus = { x: pose.x, y: pose.y };
     }
 
+    this.watchEscapes(world, poses, now);
+    const flight = watch ? this.escapes.get(watch.id) : undefined;
+
+    if (flight) {
+      const k = Math.min(1, Math.max(0, (now - flight.at - DIVE * 0.8) / (BURROWED - DIVE)));
+      const ease = k * k * (3 - 2 * k);
+      this.focus = {
+        x: flight.x + (this.focus.x - flight.x) * ease,
+        y: flight.y + (this.focus.y - flight.y) * ease,
+      };
+    }
+
     const { wake } = this;
     let near = 0;
 
@@ -254,7 +352,7 @@ export class View {
   }
 
   private draw(world: World, poses: Map<string, Pose>, me: Unit | null, now: number, dt: number) {
-    const team = this.curtained ? null : (me?.team ?? null);
+    const team = this.curtained || this.choosing ? null : (me?.team ?? null);
     this.mine = me?.id ?? "";
     this.mist.update(world, team, now, this.wake);
     const shows = this.sight(world, team, now);
@@ -269,6 +367,7 @@ export class View {
 
     this.stackTags(dt);
     this.callOut(now);
+    this.comeDue(now);
     const bodies = this.bodies();
     this.fx.sidestep(bodies, now);
     const behind = [...bodies];
@@ -309,8 +408,22 @@ export class View {
     }
 
     const lens = { camera: this.stage.camera, sees: view.sees };
-    this.forts.update(world, this.mist, now, lens, team === "wolf", (x, y, z) =>
-      this.fx.clear(x, y, z),
+    this.forts.update(world, this.mist, now, lens, (x, y, z) => this.fx.clear(x, y, z));
+    this.dig(world, now, dt);
+    this.holes.update(world.units.values(), now, dt);
+    this.badges.update(this.marks(world, now), now);
+    this.steam(world, now, dt);
+    this.bees.update(
+      now,
+      [...world.pieces.values()].flatMap((p) =>
+        workOf(p) === "hive" && this.mist.sees(p.x, p.y)
+          ? {
+              high: (isRaised(p) ? tableOf(p.kind, p.tier) : 0) + lie(p.x + 1, p.y + 1),
+              x: p.x + 1,
+              z: p.y + 1,
+            }
+          : [],
+      ),
     );
 
     for (const p of this.forts.cracked) {
@@ -335,7 +448,7 @@ export class View {
     this.stage.setNight(this.dark(world, now), this.dawn ? 10 : dt);
     this.dawn = false;
 
-    if (me && now >= this.mapAt) {
+    if (me && !this.choosing && now >= this.mapAt) {
       this.mapAt = now + 0.2;
       this.hud.drawMap(world, this.mist.seen, shows, me, world.isNight(now));
     }
@@ -351,7 +464,7 @@ export class View {
     const eyes = eyesOf(world, team, now);
 
     if (this.wake) {
-      eyes.push({ keen: true, r: 8, x: this.wake.x, y: this.wake.y });
+      eyes.push({ ...NIGH, x: this.wake.x, y: this.wake.y });
     }
 
     return (u: Unit) => sees(world, eyes, team, u, now);
@@ -387,12 +500,128 @@ export class View {
     );
   }
 
+  private comeDue(now: number) {
+    const due = this.later.filter((l) => l.at <= now);
+    this.later = this.later.filter((l) => l.at > now);
+
+    for (const { run } of due) {
+      run(now);
+    }
+  }
+
+  private static hidden(world: World, unit: Unit, now: number) {
+    const [x, y] = [Math.floor(unit.x), Math.floor(unit.y)];
+    const under = world.shaded(x, y) || world.coverAt(x, y) === COVER.leaf;
+
+    return unit.team === "sheep" && under && !world.bared(now) && now > world.huntAt;
+  }
+
+  private dig(world: World, now: number, dt: number) {
+    for (const u of world.units.values()) {
+      const share = u.puff && u.graceUntil < now ? World.digShare(u) : 0;
+
+      if (share > 0.1 && Math.random() < dt * (0.5 + share * 3)) {
+        this.fx.dig(u.x, u.y, now, share * 0.6);
+        this.actors.get(u.id)?.strain(now);
+      }
+    }
+  }
+
+  /** The player's own tap on the ground: one hard scrape. */
+  dug(me: Unit, now: number) {
+    this.fx.dig(me.x, me.y, now, 0.3 + World.digShare(me) * 0.7);
+    this.actors.get(me.id)?.strain(now);
+    this.stage.kick(0.06);
+  }
+
+  private marks(world: World, now: number) {
+    if (this.curtained) {
+      return [];
+    }
+
+    const badges: Badge[] = [];
+
+    for (const u of world.units.values()) {
+      const actor = this.actors.get(u.id);
+
+      if (actor?.root.visible === true && !u.puff) {
+        const { x, y, z } = actor.root.position;
+        const over = { x, y: y + actor.high + actor.tall, z };
+
+        if (u.rallyUntil > now && u.cloakUntil <= now) {
+          badges.push({ kind: "roused", wide: isPup(u) ? 0.75 : 1.45, x, y, z });
+        }
+
+        if ((this.tied.get(u.id) ?? 0) > now) {
+          badges.push({ kind: "tied", wide: actor.tall * 0.46, x, y: y + actor.high + 0.8, z });
+        }
+
+        if (View.reels(u, actor, now)) {
+          badges.push({ ...over, kind: "dazed", wide: isPup(u) ? 0.6 : 0.95 });
+        } else if (u.markedUntil > now) {
+          badges.push({ ...over, kind: "marked", wide: 1 });
+        } else if (this.lurks(world, u, now)) {
+          badges.push({ ...over, kind: "hidden", wide: 0.9 });
+        }
+      }
+    }
+
+    return badges;
+  }
+
+  private lurks(world: World, unit: Unit, now: number) {
+    return unit.id === this.mine && !this.escapes.has(unit.id) && View.hidden(world, unit, now);
+  }
+
+  private glimpses(x: number, z: number, reach: number) {
+    return [0, 1, 2, 3, 4, 5, 6, 7].some((n) => {
+      const a = (n * Math.PI) / 4;
+
+      return this.mist.sees(x + Math.cos(a) * reach, z + Math.sin(a) * reach);
+    });
+  }
+
+  private harvest(p: Piece, world: World, now: number) {
+    const ripe = Math.floor((now + p.id * 0.73) * cropOf(p));
+    const last = this.crops.get(p.id) ?? ripe;
+    this.crops.set(p.id, ripe);
+
+    if (ripe > last && world.units.get(p.owner)?.puff === false && this.mist.sees(p.x, p.y)) {
+      const foot = isRaised(p) ? tableOf(p.kind, p.tier) : 0;
+      this.fx.word("+1", p.x + 0.5, foot + 1.5, p.y + 0.5, now, "#ffd45e", 0.75);
+      this.forts.worked(p.id, now);
+    }
+  }
+
+  private steam(world: World, now: number, dt: number) {
+    for (const p of world.pieces.values()) {
+      if (workOf(p) === "clover" && p.owner === this.mine) {
+        this.harvest(p, world, now);
+      }
+
+      const wide = shadeOf(p.kind) + 1;
+
+      if (
+        p.kind === "mistpot" &&
+        this.glimpses(p.x + 1, p.y + 1, wide) &&
+        Math.random() < dt * 22
+      ) {
+        this.fx.brew(p.x + 1, p.y + 1, now, shadeOf(p.kind) * 0.85);
+        this.fx.rim(p.x + 1, p.y + 1, now, shadeOf(p.kind));
+      }
+
+      if (p.kind === "oak" && this.mist.sees(p.x, p.y) && Math.random() < dt * 1.2) {
+        this.mend(world, { reach: OAK_REACH, x: p.x + 1, y: 2.6, z: p.y + 1 }, now, true);
+      }
+    }
+  }
+
   private callOut(now: number) {
     for (const { at: due, id } of this.howls) {
       const actor = this.actors.get(id);
 
       if (due <= now && actor?.root.visible === true) {
-        this.fx.ring(actor.root.position.x, actor.root.position.z, now, 8, "#c9a0ff", 0.8);
+        this.fx.bay(actor.root.position.x, actor.root.position.z, now);
       }
     }
 
@@ -436,16 +665,7 @@ export class View {
         continue;
       }
 
-      if (p.kind === "lantern") {
-        lights.push({ r: 7, x: p.x + 0.5, y: p.y + 0.8 });
-        flames.push({ size: 3.6, x: p.x + 0.5, y: 2.04, z: p.y + 0.5 });
-      } else if (p.kind === "honey") {
-        lights.push({ r: 4, x: p.x + 1, y: p.y + 1.6 });
-        flames.push({ size: 3, x: p.x + 1, y: 1, z: p.y + 1.6 });
-      } else if (p.kind === "barn") {
-        lights.push({ r: 4.6, x: p.x + 2, y: p.y + 4.4 });
-        flames.push({ size: 2.6, x: p.x + 2, y: 2.06, z: p.y + 3.7 });
-      }
+      View.lamp(p, lights, flames);
     }
 
     this.halos.light(flames, this.stage.nightfall, this.stage.pixels);
@@ -458,7 +678,22 @@ export class View {
     setNightfall(this.stage.nightfall, lights);
   }
 
-  private actorFor(unit: Unit, own: boolean, foe: boolean, fur: number) {
+  private static lamp(p: Piece, lights: { r: number; x: number; y: number }[], flames: Flame[]) {
+    const work = workOf(p);
+    const half = PIECES[p.kind].size / 2;
+    const [x, z] = [p.x + half, p.y + half];
+    const foot = isRaised(p) ? tableOf(p.kind, p.tier) : 0;
+    const k = isRaised(p) ? TOPPER : 1;
+
+    const lamp = LAMPS.get(work);
+
+    if (lamp) {
+      lights.push({ r: lamp.r * (isRaised(p) ? 1.25 : 1), x, y: z + lamp.out });
+      flames.push({ size: lamp.size, x, y: foot + lamp.high * k, z: z + lamp.out * k * 0.8 });
+    }
+  }
+
+  private actorFor(unit: Unit, own: boolean, foe: boolean) {
     const old = this.actors.get(unit.id);
 
     if (
@@ -468,27 +703,17 @@ export class View {
       old.team === unit.team &&
       old.own === own &&
       old.foe === foe &&
-      old.fur === fur
+      old.breed === unit.breed
     ) {
       return old;
     }
 
     old?.dispose();
-    const actor = new Actor(unit, own, foe, fur);
+    const actor = new Actor(unit, own, foe);
     this.actors.set(unit.id, actor);
     this.stage.scene.add(actor.root);
 
     return actor;
-  }
-
-  private static furOf(world: World, unit: Unit) {
-    const lead = isPup(unit) ? unit.owner : unit.id;
-
-    const pack = [...world.units.values()].flatMap((u) =>
-      u.team === "wolf" && !isPup(u) ? u.id : [],
-    );
-
-    return unit.team === "wolf" ? Math.max(0, pack.toSorted().indexOf(lead)) % FURS.length : 0;
   }
 
   private roomFor(id: string, pose: Pose) {
@@ -542,18 +767,21 @@ export class View {
   private drawUnit(
     world: World,
     unit: Unit,
-    spot: Pose,
+    there: Pose,
     me: Unit | null,
     shown: boolean,
     now: number,
     dt: number,
   ) {
     const foe = me !== null && me.team !== unit.team;
-    const actor = this.actorFor(unit, unit.id === me?.id, foe, View.furOf(world, unit));
+    const dive = this.diving(unit.id, now);
+    const spot = dive ? { ...there, ...dive.at } : there;
+    const actor = this.actorFor(unit, unit.id === me?.id, foe);
     const toss = this.tossOf(unit, this.spotFor(unit, spot, foe, now, dt), now);
-    const shownNow = shown || toss !== null || this.holds(unit.id, now);
-    this.shroud(world, unit.id, actor, spot, shownNow);
-    const k = this.enter(unit.id, shownNow, actor.leafy, now, dt);
+    const met = shown || toss !== null || this.holds(unit.id, now) || dive !== null;
+    const shownNow = met || this.lingers(unit, now);
+    this.shroud(world, unit.id, actor, spot, shownNow, now);
+    const k = this.enter(unit.id, met, shownNow, actor.leafy, now, dt);
     const last = this.last.get(unit.id) ?? spot;
     const pose = shownNow ? spot : this.drift(unit.id, last, dt);
     actor.root.visible = k > 0.06;
@@ -569,47 +797,152 @@ export class View {
       this.going.set(unit.id, { x: (pose.x - last.x) / dt, y: (pose.y - last.y) / dt });
     }
 
-    const lunge = this.lunges.get(unit.id);
-
-    if (lunge !== undefined) {
-      actor.lunge(now, lunge, View.walled(world, pose, lunge) ? 0.42 : 1);
-      this.lunges.delete(unit.id);
-    }
+    this.strike(world, unit.id, actor, pose, now);
+    this.surface(world, unit, pose, last, now);
 
     if (toss === null) {
       this.kickUp(unit, pose, last, pace, now, dt);
     }
 
-    actor.grown = this.sprout(unit, pose, now);
+    actor.grown = this.sprout(unit, pose, now, dive !== null);
     actor.root.visible = k > 0.06 && actor.grown > 0.12;
 
-    const sheep = unit.team === "sheep";
     actor.room = this.roomFor(unit.id, pose) - (actor.missed ? 0.75 : 0);
 
     actor.pose(unit, toss ?? this.aside(unit, pose, actor, now, dt), {
-      alarm: sheep && !this.curtained && View.hunted(world, pose),
+      ...this.mood(world, unit, actor, pose, now),
       dt,
-      faint: unit.cloakUntil > now,
-      hope: this.hopes(world, unit, now),
       now,
       shown: k,
-      tight: sheep && View.pressed(world, pose),
       ...(toss === null
-        ? { loft: View.clears(unit, pose, pace), pace, toss: 0 }
+        ? {
+            loft: dive === null ? this.footing(unit, pose, pace) : dive.loft,
+            pace,
+            toss: 0,
+          }
         : { loft: toss.high, pace: 0, toss: toss.k }),
     });
   }
 
-  private sprout(unit: Unit, pose: Pose, now: number) {
+  private watchEscapes(world: World, poses: Map<string, Pose>, now: number) {
+    for (const [id, flight] of this.escapes) {
+      if (now - flight.at > BURROWED || now < flight.at) {
+        this.escapes.delete(id);
+      }
+    }
+
+    for (const unit of world.units.values()) {
+      const hole = this.holes.where(unit.id);
+      const pose = poses.get(unit.id);
+
+      if (hole && pose && !unit.puff && Math.hypot(hole.x - pose.x, hole.z - pose.y) > 4) {
+        this.holes.leave(unit.id, now);
+        this.escapes.set(unit.id, { at: now, x: hole.x, y: hole.z });
+        this.popped.set(unit.id, now + BURROWED - POP);
+        this.fx.dig(hole.x, hole.z + 0.5, now, 1);
+      }
+    }
+  }
+
+  private diving(id: string, now: number) {
+    const flight = this.escapes.get(id);
+    const k = flight ? (now - flight.at) / DIVE : 1;
+
+    if (!flight || k >= 1 || !this.mist.sees(flight.x, flight.y)) {
+      return null;
+    }
+
+    const sunk = Math.max(0, (k - 0.35) / 0.65) ** 1.7 * 3.4;
+
+    return {
+      at: { a: 0, f: Math.PI / 2, x: flight.x, y: flight.y },
+      loft: Math.sin(Math.min(1, k * 1.8) * Math.PI) * 0.8 - sunk,
+    };
+  }
+
+  private lingers(unit: Unit, now: number) {
+    const seenAt = this.presence.get(unit.id)?.seenAt ?? -9;
+
+    return now - seenAt < LINGER && unit.cloakUntil <= now && !unit.puff;
+  }
+
+  private mood(world: World, unit: Unit, actor: Actor, pose: Pose, now: number) {
+    const sheep = unit.team === "sheep";
+
+    return {
+      alarm: sheep && !this.curtained && View.hunted(world, pose),
+      dazed: View.reels(unit, actor, now) && !this.curtained,
+      faint: unit.cloakUntil > now,
+      hope: this.hopes(world, unit, now),
+      nested: sheep && View.nested(world, pose),
+      perch: View.perch(world, unit, pose),
+      tight: sheep && View.pressed(world, pose),
+    };
+  }
+
+  private surface(world: World, unit: Unit, pose: Pose, last: Pose, now: number) {
+    const far = Math.hypot(pose.x - last.x, pose.y - last.y);
+
+    if (unit.team !== "sheep" || unit.puff || far < 2.2) {
+      return;
+    }
+
+    if (world.pieceAt(pose.x, pose.y)?.kind === "burrow") {
+      this.popped.set(unit.id, now);
+      this.fx.tunnel({ x: last.x, z: last.y }, { x: pose.x, z: pose.y }, now);
+      this.later.push({
+        at: now + POP,
+        run: (t) => {
+          this.fx.dig(pose.x, pose.y + 0.5, t, 1);
+          this.fx.burrow(pose.x, pose.y, t);
+        },
+      });
+    }
+  }
+
+  private surfaceLater(cue: Cue, now: number, color: string) {
+    this.freed.set(cue.id, now);
+    this.actors.get(cue.id)?.release(now);
+    this.later.push({
+      at: now + BURROWED,
+      run: (t) => {
+        const { x, y } = this.last.get(cue.id) ?? cue;
+        this.fx.dig(x, y + 0.5, t, 1);
+        this.fx.burrow(x, y, t);
+        this.fx.free(x, y, t, color);
+        this.fx.word("Dug out!", x, 3.3, y, t, "#a8f5b4", 1);
+      },
+    });
+  }
+
+  private sprout(unit: Unit, pose: Pose, now: number, diving: boolean) {
+    if (diving) {
+      return 1;
+    }
+
+    const out = now - (this.popped.get(unit.id) ?? -9) - POP;
+
+    if (out < 0.4) {
+      const k = Math.max(0, out / 0.4);
+
+      return Math.max(0.001, Math.min(1, k * 3) + Math.sin(k * Math.PI * 2) * 0.24 * (1 - k));
+    }
+
     if (!isPup(unit)) {
       return 1;
     }
 
     const since = this.pups.get(unit.id);
 
-    if (since === undefined || since > now) {
-      this.pups.set(unit.id, now);
-      this.fx.arrive(pose.x, pose.y + 0.2, now);
+    if (since === undefined || since > now + 1) {
+      const born = Math.max(now, this.litters.get(unit.owner) ?? 0);
+      this.pups.set(unit.id, born);
+      this.later.push({
+        at: born,
+        run: (t) => {
+          this.fx.arrive(pose.x, pose.y + 0.2, t);
+        },
+      });
 
       return 0.001;
     }
@@ -617,6 +950,15 @@ export class View {
     const k = Math.min(1, Math.max(0, (now - since - 0.1) / 0.32));
 
     return Math.max(0.001, k + Math.sin(k * Math.PI) * 0.42 * k);
+  }
+
+  private strike(world: World, id: string, actor: Actor, pose: Pose, now: number) {
+    const lunge = this.lunges.get(id);
+
+    if (lunge !== undefined) {
+      actor.lunge(now, lunge, View.walled(world, pose, lunge) ? 0.42 : 1);
+      this.lunges.delete(id);
+    }
   }
 
   private aside(unit: Unit, pose: Pose, actor: Actor, now: number, dt: number) {
@@ -635,7 +977,11 @@ export class View {
       return { ...pose, f, x, y };
     }
 
-    return { ...pose, f, ...View.keepOff(pose, { x, y }, unit.team === "wolf" ? 1.05 : 0.7) };
+    const kept = View.keepOff(pose, { x, y }, unit.team === "wolf" ? 1.05 : 0.7);
+    nudge.x += kept.x - x;
+    nudge.y += kept.y - y;
+
+    return { ...pose, f, ...kept };
   }
 
   private static keepOff(from: Point, to: Point, wide: number) {
@@ -672,6 +1018,26 @@ export class View {
     const more = way.far > 0.01 ? (want - out.far) / way.far : 0;
 
     return { x: to.x + way.x * more, y: to.y + way.y * more };
+  }
+
+  private static reels(unit: Unit, actor: Actor, now: number) {
+    return (
+      unit.team === "wolf" && unit.dazedUntil > now && !actor.calling(now) && !actor.winding(now)
+    );
+  }
+
+  private static nested(world: World, { x, y }: Pose) {
+    return world.pieceAt(Math.floor(x), Math.floor(y))?.kind === "hollow";
+  }
+
+  private static perch(world: World, unit: Unit, { a, x, y }: Pose) {
+    const under = world.pieceAt(Math.floor(x), Math.floor(y));
+
+    return unit.team === "sheep" && a === 0 && under?.kind === "keep" ? ROOF : 0;
+  }
+
+  private footing(unit: Unit, pose: Pose, pace: number) {
+    return View.clears(unit, pose, pace) - this.holes.depth(unit.id);
   }
 
   private static clears(unit: Unit, pose: Pose, pace: number) {
@@ -736,18 +1102,20 @@ export class View {
   }
 
   private dodge(id: string, now: number) {
-    const from = this.dodges.get(id);
-    const k = from ? (now - from.at) / 0.6 : 1;
+    const leap = this.dodges.get(id);
+    const k = leap ? (now - leap.at) / 0.6 : 1;
 
-    if (!from || k < 0 || k >= 1) {
+    if (!leap || k < 0 || k >= 1) {
       this.dodges.delete(id);
 
       return { x: 0, y: 0 };
     }
 
-    const far = Math.min(1, k * 7) * (1 - k ** 3);
+    const out = Math.min(1, k * 5);
+    const far = out * (1 - k ** 3);
+    const { from } = leap;
 
-    return { x: from.x * far, y: from.y * far };
+    return { x: leap.x * far + from.x * (1 - out), y: leap.y * far + from.y * (1 - out) };
   }
 
   private static shove(unit: Unit, pose: Pose, other: Pose, actor: Actor, share: number) {
@@ -857,8 +1225,18 @@ export class View {
     return { ...last, a: 0, x: last.x + way.x * dt, y: last.y + way.y * dt };
   }
 
-  private shroud(world: World, id: string, actor: Actor, pose: Pose, shown: boolean) {
-    const seen = this.presence.get(id)?.k ?? 0;
+  private shroud(world: World, id: string, actor: Actor, pose: Pose, shown: boolean, now: number) {
+    const old = this.presence.get(id);
+    const was = this.last.get(id);
+
+    const lost = shown && old !== undefined && old.k > 0 && now - old.seenAt > LINGER;
+
+    if (lost && was && Math.hypot(was.x - pose.x, was.y - pose.y) > 0.3) {
+      this.fx.whisk(was.x, was.y, now);
+      old.k = 0;
+    }
+
+    const seen = old?.k ?? 0;
 
     if (seen === 0 && shown) {
       this.last.set(id, { ...pose });
@@ -869,14 +1247,14 @@ export class View {
     }
   }
 
-  private enter(id: string, shown: boolean, leafy: boolean, now: number, dt: number) {
+  private enter(id: string, met: boolean, shown: boolean, leafy: boolean, now: number, dt: number) {
     const old = this.presence.get(id) ?? { k: shown ? 1 : 0, seenAt: shown ? now : -9 };
 
-    if (shown) {
+    if (met) {
       old.seenAt = now;
     }
 
-    const aim = shown || Math.abs(now - old.seenAt) < LINGER ? 1 : 0;
+    const aim = shown ? 1 : 0;
     const was = this.last.get(id);
 
     if (was && ((aim === 0 && old.k === 1) || (aim === 1 && old.k === 0))) {
@@ -1057,20 +1435,17 @@ export class View {
     this.fx.ring(me.x, me.y, now, 1.4, "#fff8e0", 0.3);
   }
 
-  ghost(
-    show: {
-      kind: PieceKind;
-      spot: { x: number; y: number };
-      me: Unit;
-      good: boolean;
-      reach: number;
-    } | null,
-  ) {
-    if (show) {
-      this.ghosts.show(show.kind, show.spot, show.me, show.good, show.reach + 0.6);
+  ghost(plan: Plan | null) {
+    if (plan) {
+      this.ghosts.show(plan);
     } else {
       this.ghosts.hide();
     }
+  }
+
+  /** Whether a body is on show now. */
+  shows(id: string) {
+    return this.actors.get(id)?.root.visible === true;
   }
 
   /** How loud and how far to a side something at a spot sounds. */
@@ -1209,57 +1584,58 @@ export class View {
       : { x: cue.x, y: cue.y };
   }
 
+  private seize(cue: Cue, unit: Unit | undefined, now: number, me: string) {
+    const by = this.last.get(cue.by) ?? cue;
+    const to = unit?.puff === true ? unit : { x: MID, y: MID };
+    const from = this.seizedAt(cue);
+
+    this.tossed.set(cue.id, {
+      at: now,
+      by: cue.by,
+      from,
+      high: 0,
+      ...from,
+    });
+    this.actors
+      .get(cue.by)
+      ?.fling(now, Math.atan2(cue.y - by.y, cue.x - by.x), Math.atan2(to.y - by.y, to.x - by.x));
+
+    if (this.mist.sees(cue.x, cue.y)) {
+      this.fx.shear(cue.x, cue.y, now);
+      this.fx.ring(cue.x, cue.y, now, 3, "#ff6b5e", 0.45);
+
+      if (cue.id !== me) {
+        this.fx.word("Caught!", cue.x, 4.6, cue.y, now, "#ff8d7d", cue.by === me ? 1.2 : 0.8);
+      }
+
+      this.actors.get(cue.by)?.cheer(now + FLIGHT + 0.7, now + FLIGHT);
+    }
+
+    if (cue.by === me) {
+      this.stage.kick(0.5);
+    }
+  }
+
   private bodyCue(cue: Cue, world: World, now: number, me: string) {
     const unit = world.units.get(cue.id);
     const there = this.mist.sees(cue.x, cue.y);
 
     switch (cue.type) {
       case "catch": {
-        const by = this.last.get(cue.by) ?? cue;
-        const to = unit?.puff === true ? unit : { x: MID, y: MID };
-        const from = this.seizedAt(cue);
-
-        this.tossed.set(cue.id, {
-          at: now,
-          by: cue.by,
-          from,
-          high: 0,
-          ...from,
-        });
-        this.actors
-          .get(cue.by)
-          ?.fling(
-            now,
-            Math.atan2(cue.y - by.y, cue.x - by.x),
-            Math.atan2(to.y - by.y, to.x - by.x),
-          );
-
-        if (there) {
-          this.fx.shear(cue.x, cue.y, now);
-          this.fx.ring(cue.x, cue.y, now, 3, "#ff6b5e", 0.45);
-          this.fx.word(
-            "Caught!",
-            cue.x,
-            4.6,
-            cue.y,
-            now,
-            "#ff8d7d",
-            [cue.id, cue.by].includes(me) ? 1.2 : 0.8,
-          );
-          this.actors.get(cue.by)?.cheer(now + FLIGHT + 0.7, now + FLIGHT);
-        }
-
-        if (cue.by === me) {
-          this.stage.kick(0.5);
-        }
-
+        this.seize(cue, unit, now, me);
         break;
       }
 
       case "rescue": {
+        if (cue.by === "") {
+          this.surfaceLater(cue, now, coat(unit?.skin ?? 0));
+          break;
+        }
+
         this.fx.free(cue.x, cue.y, now, coat(unit?.skin ?? 0));
         this.freed.set(cue.id, now);
         this.actors.get(cue.id)?.release(now);
+
         this.fx.word("Free!", cue.x, 3.3, cue.y, now, "#a8f5b4", 1);
         this.actors.get(cue.by)?.cheer(now + 1.9, now);
         break;
@@ -1305,7 +1681,12 @@ export class View {
           Math.hypot(pose.x - cue.x, pose.y - cue.y) < 0.8
         ) {
           mine ||= id === me;
-          this.dodges.set(id, { at: now, x: Math.cos(to) * 1.15, y: Math.sin(to) * 1.15 });
+          this.dodges.set(id, {
+            at: now,
+            from: this.dodge(id, now),
+            x: Math.cos(to) * 1.15,
+            y: Math.sin(to) * 1.15,
+          });
         }
       }
 
@@ -1327,11 +1708,14 @@ export class View {
         break;
       }
 
-      case "howl": {
-        this.actors.get(cue.id)?.howl(now);
+      case "cast": {
+        this.castCue(cue, world, now);
+        break;
+      }
 
-        for (const d of CALLS) {
-          this.howls.push({ at: now + d, id: cue.id });
+      case "refund": {
+        if (cue.id === this.mine) {
+          this.fx.word(`+${cue.n}`, cue.x, 1.8, cue.y, now, "#ffd45e", 0.9);
         }
 
         break;
@@ -1342,11 +1726,14 @@ export class View {
         break;
       }
 
-      case "honey": {
-        const from = world.pieces.get(cue.n);
+      case "work": {
+        this.workCue(cue, world, now);
+        break;
+      }
 
-        if (from) {
-          this.fx.sling(from.x + 1, from.y + 1, () => unit ?? cue, now);
+      case "level": {
+        if (unit && this.mist.sees(unit.x, unit.y) && !isPup(unit)) {
+          this.fx.levelUp(unit.x, unit.y, now);
         }
 
         break;
@@ -1364,5 +1751,361 @@ export class View {
         break;
       }
     }
+  }
+
+  private workCue(cue: Cue, world: World, now: number) {
+    const kind = PIECES_BY_NAME.get(cue.kind);
+    const piece = world.pieces.get(cue.n);
+    const x = piece ? piece.x + PIECES[piece.kind].size / 2 : cue.x;
+    const z = piece ? piece.y + PIECES[piece.kind].size / 2 : cue.y;
+    const foot = piece && isRaised(piece) ? tableOf(piece.kind, piece.tier) : 0;
+
+    if (!this.mist.sees(x, z)) {
+      return;
+    }
+
+    this.forts.worked(cue.n, now);
+    const struck = () => this.actors.get(cue.id)?.root.position;
+
+    switch (kind) {
+      case "bell": {
+        this.fx.toll(x, z, now, TOLL);
+        this.mend(world, { reach: MEND_REACH, x, y: 2.8, z }, now, false);
+        break;
+      }
+
+      case "bellows": {
+        this.blow(cue, x, z, now, foot > 0 ? 6.5 : 4.4);
+        break;
+      }
+
+      case "coil": {
+        this.zap(cue, x, z, now);
+        break;
+      }
+
+      case "decoy": {
+        this.fx.burst(x, foot + 1, z, now, foot > 0 ? 5 : 2.4);
+        break;
+      }
+
+      case "hive": {
+        this.bees.send({ high: foot + lie(x, z), x, z }, struck, now);
+        break;
+      }
+
+      case "spikes": {
+        this.fx.jab(x, foot + 0.8, z + 0.6, now);
+        break;
+      }
+
+      default: {
+        break;
+      }
+    }
+  }
+
+  private zap(cue: Cue, x: number, z: number, now: number) {
+    const hit = this.actors.get(cue.id)?.root.position ?? { x: cue.x, y: 0, z: cue.y };
+    this.fx.bolt({ x, y: 3 + lie(x, z), z }, { x: hit.x, y: hit.y + 1.6, z: hit.z }, now);
+  }
+
+  private blow(cue: Cue, x: number, z: number, now: number, reach: number) {
+    const hit = this.actors.get(cue.id)?.root.position ?? { x: cue.x, z: cue.y };
+    this.fx.gust(x, z, now, reach, Math.atan2(hit.z - z, hit.x - x));
+  }
+
+  private castCue(cue: Cue, world: World, now: number) {
+    const actor = this.actors.get(cue.id);
+    const unit = world.units.get(cue.id);
+    const { x, z } = actor?.root.position ?? { x: cue.x, z: cue.y };
+
+    if (cue.kind === "howl") {
+      actor?.howl(now);
+      this.howls.push({ at: now + CALLS[0], id: cue.id });
+      this.later.push({
+        at: now + CALLS[0] + 0.18,
+        run: (t) => {
+          for (const a of this.actors.values()) {
+            if (a.team === "sheep" && a.root.visible) {
+              this.fx.startle(a.root.position.x, a.root.position.z, t);
+            }
+          }
+        },
+      });
+
+      return;
+    }
+
+    if (cue.kind === "nightfall") {
+      actor?.howl(now);
+      this.later.push({
+        at: now + CALLS[0],
+        run: (t) => {
+          this.fx.dusk(x, z, t);
+        },
+      });
+
+      return;
+    }
+
+    if (actor && unit && this.mist.sees(x, z)) {
+      View.gesture(cue, actor, now);
+      this.flourish(cue, world, { x, y: z }, now);
+    }
+  }
+
+  private static gesture({ kind, n, x, y }: Cue, actor: Actor, now: number) {
+    if (kind === "slam" || kind === "quake") {
+      actor.pound(now);
+    } else if (kind === "charge") {
+      actor.ram(now + CHARGE_WIND, 0.12 + (4.5 + n * 1.5) / 19);
+    } else if (kind === "rally") {
+      actor.pound(now);
+    } else if (kind === "hunt") {
+      actor.howl(now);
+    } else if (kind === "fetch") {
+      actor.point(now, Math.atan2(y - actor.root.position.z, x - actor.root.position.x));
+    } else if (kind !== "bola" && kind !== "cloak") {
+      actor.strain(now);
+    }
+  }
+
+  private flourish(cue: Cue, world: World, from: Point, now: number) {
+    const { x, y: z } = from;
+
+    switch (cue.kind) {
+      case "slam": {
+        this.later.push({
+          at: now + 0.26,
+          run: (t) => {
+            this.landSlam(x, z, t);
+          },
+        });
+        break;
+      }
+
+      case "charge": {
+        this.later.push({
+          at: now + CHARGE_WIND,
+          run: (t) => {
+            this.fx.spring(x, z, t, 1.6);
+            this.follow(cue, t);
+          },
+        });
+        break;
+      }
+
+      case "rally": {
+        this.drum(cue, world, now);
+        break;
+      }
+
+      case "quake": {
+        break;
+      }
+
+      case "bola": {
+        this.throwBola(cue, world, from, now);
+        break;
+      }
+
+      case "cloak": {
+        this.fx.vanish(x, z, now);
+        break;
+      }
+
+      case "scent": {
+        this.fx.sniff(x, z, now);
+        this.smell(world, { x, y: z }, 9 + cue.n * 4, now);
+        break;
+      }
+
+      case "fetch": {
+        const prey = View.nearest(world, cue);
+        this.fx.ring(prey.x, prey.y, now, 2.6, "#ffd06a", 0.7);
+        break;
+      }
+
+      case "hunt": {
+        this.later.push({
+          at: now + CALLS[0],
+          run: (t) => {
+            this.fx.rouse(x, z, t, 8);
+          },
+        });
+        this.litters.set(cue.id, now + CALLS[0]);
+        break;
+      }
+
+      default: {
+        break;
+      }
+    }
+  }
+
+  private drum(cue: Cue, world: World, now: number) {
+    const where = () => {
+      const { x, z } = this.actors.get(cue.id)?.root.position ?? { x: cue.x, z: cue.y };
+      const face = world.units.get(cue.id)?.face ?? 0;
+
+      return { x: x + Math.cos(face) * 1.5, y: z + 0.75 + Math.sin(face) * 0.9 };
+    };
+
+    this.badges.drum(where, now);
+
+    for (const [i, d] of BEATS.entries()) {
+      this.later.push({
+        at: now + d,
+        run: (t) => {
+          const { x, y } = where();
+          this.fx.beat(x, y, t, 10);
+        },
+      });
+
+      if (i > 0) {
+        this.later.push({
+          at: now + d - BEATS[0],
+          run: (t) => {
+            this.actors.get(cue.id)?.pound(t);
+          },
+        });
+      }
+    }
+  }
+
+  private smell(world: World, nose: Point, reach: number, now: number) {
+    const to = { x: nose.x, y: 1.4, z: nose.y };
+
+    for (const u of world.units.values()) {
+      const spot = this.actors.get(u.id)?.root.position;
+
+      if (u.team === "sheep" && !u.puff && spot) {
+        const far = Math.hypot(spot.x - nose.x, spot.z - nose.y);
+
+        if (far > 1.5 && far < reach) {
+          this.fx.trace({ x: spot.x, y: 0.6, z: spot.z }, to, now);
+        }
+      }
+    }
+  }
+
+  private mend(
+    world: World,
+    from: { x: number; y: number; z: number; reach: number },
+    now: number,
+    leafy: boolean,
+  ) {
+    const hurt = [...world.pieces.values()].filter((q) => {
+      const half = PIECES[q.kind].size / 2;
+      const far = Math.hypot(q.x + half - from.x, q.y + half - from.z);
+
+      return far > 0.1 && far < from.reach && q.hp < fullHp(q) - 0.5 && this.mist.sees(q.x, q.y);
+    });
+
+    for (const q of hurt.toSorted(() => Math.random() - 0.5).slice(0, leafy ? 2 : 5)) {
+      const half = PIECES[q.kind].size / 2;
+      this.fx.mend(from, { x: q.x + half, y: 1.3, z: q.y + half }, now, leafy);
+    }
+  }
+
+  private static nearest(world: World, spot: Point) {
+    const [near] = [...world.units.values()]
+      .filter((u) => u.team === "sheep" && !u.puff && Math.hypot(u.x - spot.x, u.y - spot.y) < 3)
+      .toSorted(
+        (a, b) => Math.hypot(a.x - spot.x, a.y - spot.y) - Math.hypot(b.x - spot.x, b.y - spot.y),
+      );
+
+    return near ?? spot;
+  }
+
+  private follow(cue: Cue, now: number) {
+    const start = this.actors.get(cue.id)?.root.position.clone();
+
+    if (!start) {
+      return;
+    }
+
+    const a = Math.atan2(cue.y - start.z, cue.x - start.x);
+    const trail: Trail = { last: start };
+
+    for (let i = 1; i <= 12; i += 1) {
+      this.later.push({
+        at: now + i * 0.045,
+        run: (t) => {
+          const spot = this.actors.get(cue.id)?.root.position;
+
+          if (!spot || !trail.last) {
+            return;
+          }
+
+          if (Math.hypot(spot.x - trail.last.x, spot.z - trail.last.z) > 0.25) {
+            this.fx.wake(spot.x, spot.z, t, a);
+            trail.last = spot.clone();
+          } else if (i > 2) {
+            this.fx.ramInto(spot.x, spot.z, t, a);
+            this.scatter(spot.x, spot.z, t);
+            trail.last = null;
+          }
+        },
+      });
+    }
+  }
+
+  private scatter(x: number, z: number, now: number) {
+    for (const a of this.actors.values()) {
+      const { x: ax, z: az } = a.root.position;
+
+      if (a.team === "sheep" && Math.hypot(ax - x, az - z) < 2.9) {
+        a.flatten(now);
+      }
+    }
+  }
+
+  private landSlam(x: number, z: number, now: number) {
+    this.fx.slam(x, z, now, 3.4);
+    this.stage.kick(Math.max(0, 0.6 - Math.hypot(x - this.focus.x, z - this.focus.y) / 30));
+
+    for (const a of this.actors.values()) {
+      const { x: ax, z: az } = a.root.position;
+
+      if (a.team === "sheep" && Math.hypot(ax - x, az - z) < 4.2) {
+        a.flatten(now);
+      }
+    }
+  }
+
+  private throwBola(cue: Cue, world: World, from: Point, now: number) {
+    const [near] = [...world.units.values()]
+      .filter((u) => u.team === "sheep" && !u.puff)
+      .toSorted(
+        (a, b) => Math.hypot(a.x - cue.x, a.y - cue.y) - Math.hypot(b.x - cue.x, b.y - cue.y),
+      );
+
+    const prey = near ? this.actors.get(near.id) : undefined;
+
+    const to = () => ({
+      x: prey?.root.position.x ?? cue.x,
+      y: prey?.root.position.z ?? cue.y,
+    });
+
+    const time = 0.2 + Math.hypot(cue.x - from.x, cue.y - from.y) / 22;
+    this.actors.get(cue.id)?.point(now, Math.atan2(cue.y - from.y, cue.x - from.x));
+    this.badges.hurl(from, to, now, time);
+    this.later.push({
+      at: now + time + 0.05,
+      run: (t) => {
+        const { x, y } = to();
+        const caught = prey && near ? world.units.get(near.id) : undefined;
+
+        if (caught && caught.slowUntil > t && caught.markedUntil > t) {
+          this.fx.snare(x, y, t);
+          this.tied.set(caught.id, caught.slowUntil);
+        } else {
+          this.fx.whiff(x, y, t);
+          this.fx.word("Miss!", x, 3.6, y, t, "#cfe9ff", 0.9);
+        }
+      },
+    });
   }
 }
