@@ -1,7 +1,10 @@
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import type { RouterOutputs } from "@repo/contract";
+import { REFERENCE_CLIP_FILES } from "@repo/contract/asset/recipe-schema";
 import {
+  EFFECT_PICTURES,
   referencesAddClipInput,
   referencesGetInput,
   referencesSearchInput,
@@ -28,6 +31,7 @@ type Clip = Extract<Reference, { kind: "clip" }>;
 
 const EFFECTS_FOLDER = "src/effects";
 const PICTURES_FOLDER = "art/references";
+const POLL_MS = 3000;
 const USAGE_EXIT = 2;
 
 const printIssues = (issues: readonly { message: string; path: readonly PropertyKey[] }[]) => {
@@ -80,7 +84,7 @@ const searchCommand = defineCommand({
       }
 
       for (const { description, engine, game, id, kind, name } of found.references) {
-        const about = [kind, engine, game].filter((part) => part !== null && part !== "");
+        const about = [kind, engine, game].filter((part) => part !== null);
         consola.log(`${id}  ${name} (${about.join(", ")})\n  ${description}`);
       }
 
@@ -99,7 +103,7 @@ const saveEffect = async (effect: Effect, out = EFFECTS_FOLDER) => {
   const { files, ...about } = effect;
   const copied = copyFiles(files, out);
   const pictures = path.join(PICTURES_FOLDER, effect.id);
-  const sheet = await download(effect.image_url, path.join(pictures, "sheet.jpg"));
+  const sheet = await download(effect.image_url, path.join(pictures, EFFECT_PICTURES.sheet));
 
   return { ...about, files: files.map((file) => file.path), ...copied, pictures: [sheet] };
 };
@@ -107,14 +111,11 @@ const saveEffect = async (effect: Effect, out = EFFECTS_FOLDER) => {
 const saveClip = async (clip: Clip, out = PICTURES_FOLDER) => {
   const folder = path.join(out, clip.id);
 
-  const pictures = await runInOrder(
-    [
-      { name: "moment.jpg", url: clip.moment.url },
-      { name: "overview.jpg", url: clip.overview.url },
-      { name: "clip.mp4", url: clip.video_url },
-    ],
-    async ({ name, url }) => await download(url, path.join(folder, name)),
-  );
+  const pictures = await Promise.all([
+    download(clip.moment.url, path.join(folder, REFERENCE_CLIP_FILES.moment)),
+    download(clip.overview.url, path.join(folder, REFERENCE_CLIP_FILES.overview)),
+    download(clip.video_url, path.join(folder, REFERENCE_CLIP_FILES.video)),
+  ]);
 
   return { ...clip, pictures };
 };
@@ -147,16 +148,18 @@ const printEffect = (effect: Awaited<ReturnType<typeof saveEffect>>) => {
 };
 
 const printClip = (clip: Awaited<ReturnType<typeof saveClip>>) => {
-  const from = clip.game === null || clip.game === "" ? "" : ` (${clip.game})`;
+  const from = clip.game === null ? "" : ` (${clip.game})`;
   consola.log(`${clip.name}${from}: ${clip.description}\n`);
   printTimings(clip.timings);
   consola.log(["", ...clip.take.map((point) => `- ${point}`), ""].join("\n"));
 
   if (clip.effects.length > 0) {
-    consola.info(`Effects that do this: ${clip.effects.join(", ")}`);
+    consola.info(`Effects that do this: ${clip.effects.map(({ id }) => id).join(", ")}`);
   }
 
-  consola.success(`Saved ${clip.pictures.join(", ")}. Read the timing off moment.jpg.`);
+  consola.success(
+    `Saved ${clip.pictures.join(", ")}. Read the timing off ${REFERENCE_CLIP_FILES.moment}.`,
+  );
 };
 
 const getArgs = {
@@ -253,6 +256,10 @@ const addClip = async (client: Client, file: string, text: Awaited<ReturnType<ty
     }
 
     clip = await client.references.process({ id: clip.id, wait_seconds: 20 });
+
+    if (clip.status === "processing") {
+      await sleep(POLL_MS);
+    }
 
     return true;
   });

@@ -206,10 +206,8 @@ export const referenceClip = async (ctx: Context) => {
     result: {
       duration_ms: Math.round(duration * 1000),
       fps,
-      height: info.height,
       moment,
       overview,
-      width: info.width,
     },
   };
 };

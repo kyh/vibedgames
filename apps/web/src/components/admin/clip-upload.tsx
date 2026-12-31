@@ -5,7 +5,6 @@ import { runInOrder } from "@repo/contract/run-in-order";
 import { Button } from "@repo/ui/components/button";
 import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
-import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { useORPC } from "#/lib/orpc.tsx";
@@ -51,9 +50,6 @@ export const ClipUpload = () => {
 
         await orpc.references.addClip.call({ game: game.trim(), video_url: slot.fileUrl });
       });
-    },
-    onError: (error) => {
-      toast.error(error.message);
     },
     onSettled: async () => {
       await qc.invalidateQueries({ queryKey: orpc.references.list.key() });

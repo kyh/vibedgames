@@ -1,109 +1,60 @@
 import type { ManagedReference } from "@repo/contract/references/references-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { Button } from "@repo/ui/components/button";
-import { toast } from "@repo/ui/components/toast-queue";
-import { alertDialog } from "@repo/ui/lib/alert-dialog";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 
-import { ReferenceBadge } from "#/components/admin/reference-badge.tsx";
+import { ReferenceRow } from "#/components/admin/reference-row.tsx";
 import { ENGINE_NAMES } from "#/lib/engine-names.ts";
-import { formatDateCompact } from "#/lib/format.ts";
 import { useORPC } from "#/lib/orpc.tsx";
+import { useRefreshReferences } from "#/lib/use-refresh-references.ts";
 
 type Effect = Extract<NonNullable<ManagedReference["reference"]>, { kind: "effect" }>;
 
 const EffectRow = ({ effect, listed }: { effect: Effect; listed: ManagedReference }) => {
   const orpc = useORPC();
-  const qc = useQueryClient();
-  const { id, visibility } = listed;
+  const isPublic = listed.visibility === "public";
 
-  const refresh = async () => {
-    await qc.invalidateQueries({ queryKey: orpc.references.key() });
-  };
-
-  const publish = useMutation(
-    orpc.references.update.mutationOptions({
-      onError: (error) => {
-        toast.error(error.message);
-      },
-      onSuccess: refresh,
-    }),
-  );
-
-  const remove = useMutation(
-    orpc.references.delete.mutationOptions({
-      onSuccess: async () => {
-        toast.success("Effect deleted");
-        await refresh();
-      },
-    }),
+  const update = useMutation(
+    orpc.references.update.mutationOptions({ onSuccess: useRefreshReferences() }),
   );
 
   return (
-    <li className="py-3">
-      <details>
-        <summary className="flex h-11 cursor-pointer items-center gap-3 text-sm">
-          <ReferenceBadge reference={listed} />
-          <span className="min-w-0 truncate">{effect.name}</span>
-          <span className="text-muted-foreground ml-auto shrink-0 text-xs">
-            {ENGINE_NAMES[effect.engine]}, {formatDateCompact(listed.created_at)}
-          </span>
-        </summary>
-        <div className="space-y-4 pt-3 pb-6">
-          <video
-            src={effect.video_url}
-            aria-label={effect.name}
-            controls
-            muted
-            playsInline
-            loop
-            preload="metadata"
-            className="aspect-video w-full rounded-lg bg-black"
-          />
-          <img
-            src={effect.image_url}
-            alt={`Frames of ${effect.name}, labelled in milliseconds`}
-            className="w-full rounded-lg"
-            loading="lazy"
-          />
-          <p className="text-muted-foreground text-sm">{effect.description}</p>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              variant="destructive"
-              onClick={() => {
-                alertDialog.open(`Delete ${effect.name}?`, {
-                  action: {
-                    label: "Delete",
-                    onClick: async () => {
-                      await remove.mutateAsync({ id });
-                    },
-                  },
-                  description: "This deletes its code and pictures. There is no undo.",
-                });
-              }}
-            >
-              Delete
-            </Button>
-            <Button
-              variant={visibility === "public" ? "secondary" : "default"}
-              loading={publish.isPending}
-              onClick={() => {
-                publish.mutate({ id, visibility: visibility === "public" ? "private" : "public" });
-              }}
-            >
-              {visibility === "public" ? "Unpublish" : "Publish"}
-            </Button>
-          </div>
-        </div>
-      </details>
-    </li>
+    <ReferenceRow reference={listed} made={ENGINE_NAMES[effect.engine]}>
+      <video
+        src={effect.video_url}
+        aria-label={effect.name}
+        controls
+        muted
+        playsInline
+        loop
+        preload="metadata"
+        className="aspect-video w-full rounded-lg bg-black"
+      />
+      <img
+        src={effect.image_url}
+        alt={`Frames of ${effect.name}, labelled in milliseconds`}
+        className="w-full rounded-lg"
+        loading="lazy"
+      />
+      <p className="text-muted-foreground text-sm">{effect.description}</p>
+      <div className="flex justify-end">
+        <Button
+          variant={isPublic ? "secondary" : "default"}
+          loading={update.isPending}
+          onClick={() => {
+            update.mutate({ id: listed.id, visibility: isPublic ? "private" : "public" });
+          }}
+        >
+          {isPublic ? "Unpublish" : "Publish"}
+        </Button>
+      </div>
+    </ReferenceRow>
   );
 };
 
 /** Every effect, to look at, publish or delete; they come from `vg references add`. */
 export const EffectList = ({ effects }: { effects: readonly ManagedReference[] }) => {
   const orpc = useORPC();
-  const qc = useQueryClient();
   const drafts = effects.filter(({ visibility }) => visibility === "private");
 
   const publishAll = useMutation({
@@ -112,12 +63,7 @@ export const EffectList = ({ effects }: { effects: readonly ManagedReference[] }
         await orpc.references.update.call({ id, visibility: "public" });
       });
     },
-    onError: (error) => {
-      toast.error(error.message);
-    },
-    onSettled: async () => {
-      await qc.invalidateQueries({ queryKey: orpc.references.key() });
-    },
+    onSettled: useRefreshReferences(),
   });
 
   return (

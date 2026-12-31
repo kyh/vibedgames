@@ -1,7 +1,7 @@
-import type { ReferenceDetail } from "@repo/contract/references/references-schema";
+import type { ManagedReference } from "@repo/contract/references/references-schema";
 
 type Clip = Pick<
-  Extract<ReferenceDetail, { kind: "clip" }>,
+  Extract<ManagedReference["reference"], { kind: "clip" }>,
   "effects" | "tags" | "take" | "timings"
 >;
 

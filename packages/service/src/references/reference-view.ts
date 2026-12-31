@@ -1,21 +1,21 @@
 import type {
   ListedReference,
   ManagedReference,
-  ReferenceDetail,
 } from "@repo/contract/references/references-schema";
 import type { reference } from "@repo/db/drizzle-schema";
 import { REFERENCE_CLIP_FILES } from "@repo/contract/asset/recipe-schema";
 import { EFFECT_PICTURES } from "@repo/contract/references/references-schema";
 
 import type { ORPCContext } from "../orpc.ts";
-import { siteUrl } from "./library-storage.ts";
-import { REFERENCE_MEDIA_PATH } from "./reference-media.ts";
+import { referenceMediaUrl } from "./reference-media.ts";
 
 export type ReferenceRow = typeof reference.$inferSelect;
 
-type ClipDetail = Omit<Extract<ReferenceDetail, { kind: "clip" }>, "guidance">;
+type Detail = NonNullable<ManagedReference["reference"]>;
 
-type EffectDetail = Omit<Extract<ReferenceDetail, { kind: "effect" }>, "files" | "guidance">;
+type ClipDetail = Extract<Detail, { kind: "clip" }>;
+
+type EffectDetail = Extract<Detail, { kind: "effect" }>;
 
 const effectDetail: (context: ORPCContext, row: ReferenceRow) => EffectDetail | null = (
   context,
@@ -25,7 +25,7 @@ const effectDetail: (context: ORPCContext, row: ReferenceRow) => EffectDetail | 
     return null;
   }
 
-  const at = (file: string) => siteUrl(context, `${REFERENCE_MEDIA_PATH}/${id}/${bundle}/${file}`);
+  const at = (file: string) => referenceMediaUrl(context, { bundle, id }, file);
 
   return {
     ...details,
@@ -49,7 +49,7 @@ const clipDetail: (context: ORPCContext, row: ReferenceRow) => ClipDetail | null
     return null;
   }
 
-  const at = (file: string) => siteUrl(context, `${REFERENCE_MEDIA_PATH}/${id}/${bundle}/${file}`);
+  const at = (file: string) => referenceMediaUrl(context, { bundle, id }, file);
 
   return {
     description,
@@ -75,9 +75,7 @@ export const referenceDetail = (context: ORPCContext, row: ReferenceRow) =>
   row.kind === "effect" ? effectDetail(context, row) : clipDetail(context, row);
 
 /** A reference as search and the gallery list it. */
-export const listedReference: (
-  detail: NonNullable<ReturnType<typeof referenceDetail>>,
-) => ListedReference = (detail) => ({
+export const listedReference: (detail: Detail) => ListedReference = (detail) => ({
   description: detail.description,
   engine: detail.kind === "effect" ? detail.engine : null,
   game: detail.kind === "clip" ? detail.game : null,

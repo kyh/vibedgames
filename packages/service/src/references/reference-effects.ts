@@ -8,7 +8,7 @@ import type { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
 import { deletePrefix } from "../storage/signed-urls.ts";
-import { bucketOf } from "./library-storage.ts";
+import { storageOf } from "../storage/stored-files.ts";
 import { referencePrefix } from "./reference-media.ts";
 import { findReference } from "./reference-store.ts";
 import type { ReferenceRow } from "./reference-view.ts";
@@ -20,7 +20,7 @@ const effectCode = effectReference.shape.files;
 
 /** The effect's code, as its upload stored it. */
 export const readCode = async (context: ORPCContext, row: ReferenceRow) => {
-  const { bucket } = bucketOf(context);
+  const { bucket } = storageOf(context);
   const object = await bucket.get(`${referencePrefix(row.id, row.bundle ?? "")}${CODE}`);
 
   if (!object) {
@@ -29,9 +29,6 @@ export const readCode = async (context: ORPCContext, row: ReferenceRow) => {
 
   return effectCode.parse(JSON.parse(new TextDecoder().decode(await object.arrayBuffer())));
 };
-
-const bytesOf = (base64: string) =>
-  Uint8Array.from(atob(base64), (character) => character.codePointAt(0) ?? 0);
 
 const JPEG_START = [0xff, 0xd8, 0xff];
 const MP4_BRAND = [0x66, 0x74, 0x79, 0x70];
@@ -43,7 +40,10 @@ const holds = (bytes: Uint8Array, wanted: readonly number[], at = 0) =>
 const invalid = (message: string) => new ORPCError("BAD_REQUEST", { message });
 
 const checked = ({ effect, files, preview, sheet }: z.infer<typeof referencesAddEffectInput>) => {
-  const pictures = { preview: bytesOf(preview), sheet: bytesOf(sheet) };
+  const pictures = {
+    preview: Buffer.from(preview, "base64"),
+    sheet: Buffer.from(sheet, "base64"),
+  };
 
   if (!holds(pictures.sheet, JPEG_START)) {
     throw invalid(`${EFFECT_PICTURES.sheet} is not a JPEG.`);
@@ -62,8 +62,6 @@ const checked = ({ effect, files, preview, sheet }: z.infer<typeof referencesAdd
   }
 };
 
-const newBundleId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 12);
-
 /**
  * Stores an upload as its effect: a new one is private, and one the library
  * has serves the new files and text at once, public or not. The files go up
@@ -77,8 +75,8 @@ export const addEffect = async (
 ) => {
   const { code, preview, sheet } = checked(input);
   const { description, engine, id, name, tags, timings, ...details } = input.effect;
-  const r2 = bucketOf(context);
-  const bundle = newBundleId();
+  const r2 = storageOf(context);
+  const bundle = crypto.randomUUID();
   const prefix = referencePrefix(id, bundle);
   const values = { bundle, createdBy, description, details, engine, name, tags, timings };
 

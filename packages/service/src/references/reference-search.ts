@@ -1,20 +1,14 @@
-import type { ListedReference } from "@repo/contract/references/references-schema";
+import type {
+  ListedReference,
+  referencesSearchInput,
+} from "@repo/contract/references/references-schema";
+import type { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
-import { embed } from "./embed.ts";
+import { CLOSE_ENOUGH, embedQuery } from "./embed.ts";
+import { listedReference, referenceDetail } from "./reference-view.ts";
 
-interface Candidate {
-  /** What it means, when the index has it. */
-  embedding: readonly number[] | null;
-  reference: ListedReference;
-}
-
-interface Filters {
-  engine?: string | undefined;
-  kind?: string | undefined;
-  query: string;
-  tag?: string | undefined;
-}
+type SearchInput = z.infer<typeof referencesSearchInput>;
 
 const STOP_WORDS = new Set(
   "a an and as at by feel feels for from in into is it its like make makes of off on or out some something that the this to up when with".split(
@@ -22,8 +16,6 @@ const STOP_WORDS = new Set(
   ),
 );
 
-const QUERY_TIMEOUT_MS = 2200;
-const CLOSE_ENOUGH = 0.72;
 const RANK_OFFSET = 60;
 
 const wordsOf = (text: string) =>
@@ -56,75 +48,54 @@ const wordScore = (reference: ListedReference, wanted: readonly string[]) => {
   );
 };
 
-const meaningScore = (embedding: Candidate["embedding"], wanted: readonly number[] | null) => {
-  if (embedding === null || wanted === null) {
-    return 0;
-  }
-
-  const similarity = embedding.reduce((sum, value, i) => sum + value * (wanted[i] ?? 0), 0);
-
-  return similarity >= CLOSE_ENOUGH ? similarity : 0;
-};
-
 const byRank = (scores: readonly number[]) =>
   scores.map((score) =>
     score > 0 ? 1 / (RANK_OFFSET + 1 + scores.filter((other) => other > score).length) : 0,
   );
 
-/** What a query means, or null without a model or when it does not answer: words alone then find it. */
-export const queryMeaning = async (context: ORPCContext, query: string) => {
+const dot = (a: readonly number[], b: readonly number[]) =>
+  a.reduce((sum, value, i) => sum + value * (b[i] ?? 0), 0);
+
+const closeInMeaning = async (context: ORPCContext, query: string) => {
   if (!context.ai || query === "") {
-    return null;
+    return new Map<string, number>();
   }
 
   try {
-    const [meaning] = await embed(
-      context.ai,
-      [`task: search result | query: ${query}`],
-      QUERY_TIMEOUT_MS,
-    );
+    const [entries, wanted] = await Promise.all([
+      context.db.query.searchEntry.findMany({ columns: { embedding: true, referenceId: true } }),
+      embedQuery(context.ai, query),
+    ]);
 
-    return meaning ?? null;
+    return new Map(
+      entries
+        .map(({ embedding, referenceId }) => [referenceId, dot(embedding, wanted)] as const)
+        .filter(([, similarity]) => similarity >= CLOSE_ENOUGH),
+    );
   } catch (error) {
     console.warn("[references] searched by words alone", error);
 
-    return null;
+    return new Map<string, number>();
   }
 };
 
-/**
- * The references that pass the filters and match the query, best first. Words
- * and meaning rank them separately and each adds `1 / (60 + rank)`, so neither
- * scale drowns the other, and the closer meaning breaks a tie; one whose id or
- * name is the query goes first. A meaning counts from a similarity of 0.72: on the first 27 references, the
- * best match was 0.73 or more for queries they answer, and 0.71 or less for
- * queries they do not. Measure it again when the model changes.
- */
-export const searchReferences = (
-  candidates: readonly Candidate[],
-  filters: Filters,
-  meaning: readonly number[] | null,
+const passes = (reference: ListedReference, { engine, kind, tag }: SearchInput) =>
+  (kind === undefined || reference.kind === kind) &&
+  (engine === undefined || reference.engine === engine) &&
+  (tag === undefined || reference.tags.includes(tag));
+
+const bestFirst = (
+  references: readonly ListedReference[],
+  query: string,
+  similarities: ReadonlyMap<string, number>,
 ) => {
-  const query = filters.query.toLowerCase();
-
-  const kept = candidates.filter(
-    ({ reference }) =>
-      (filters.kind === undefined || reference.kind === filters.kind) &&
-      (filters.engine === undefined || reference.engine === filters.engine) &&
-      (filters.tag === undefined || reference.tags.includes(filters.tag)),
-  );
-
-  if (query === "") {
-    return kept.map(({ reference }) => reference);
-  }
-
   const wanted = wordsOf(query);
-  const words = byRank(kept.map(({ reference }) => wordScore(reference, wanted)));
-  const similarity = kept.map(({ embedding }) => meaningScore(embedding, meaning));
+  const similarity = references.map(({ id }) => similarities.get(id) ?? 0);
+  const words = byRank(references.map((reference) => wordScore(reference, wanted)));
   const meanings = byRank(similarity);
 
-  return kept
-    .flatMap(({ reference }, i) => {
+  return references
+    .flatMap((reference, i) => {
       const isExact = reference.id === query || reference.name.toLowerCase() === query;
       const score = (words[i] ?? 0) + (meanings[i] ?? 0) + (isExact ? 1 : 0);
 
@@ -132,4 +103,34 @@ export const searchReferences = (
     })
     .toSorted((a, b) => b.score - a.score || b.similarity - a.similarity)
     .map(({ reference }) => reference);
+};
+
+/**
+ * The public references that pass the filters and match the query, best first,
+ * or newest first without one. Words and meaning rank them separately and each
+ * adds `1 / (60 + rank)`, so neither scale drowns the other, and the closer
+ * meaning breaks a tie; one whose id or name is the query goes first. Words
+ * alone find things without a model, or when it does not answer.
+ */
+export const searchLibrary = async (context: ORPCContext, input: SearchInput) => {
+  const [rows, similarities] = await Promise.all([
+    context.db.query.reference.findMany({
+      orderBy: { createdAt: "desc" },
+      where: { visibility: "public" },
+    }),
+    closeInMeaning(context, input.query),
+  ]);
+
+  const library = rows.flatMap((row) => {
+    const detail = referenceDetail(context, row);
+
+    return detail === null ? [] : [listedReference(detail)];
+  });
+
+  const kept = library.filter((reference) => passes(reference, input));
+
+  return {
+    found: input.query === "" ? kept : bestFirst(kept, input.query.toLowerCase(), similarities),
+    tags: [...new Set(library.flatMap(({ tags }) => tags))].toSorted(),
+  };
 };

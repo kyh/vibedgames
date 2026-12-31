@@ -1,19 +1,18 @@
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import type { ManagedReference } from "@repo/contract/references/references-schema";
 import { Button } from "@repo/ui/components/button";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@repo/ui/components/field";
 import { Input } from "@repo/ui/components/input";
 import { Textarea } from "@repo/ui/components/textarea";
 import { toast } from "@repo/ui/components/toast-queue";
-import { alertDialog } from "@repo/ui/lib/alert-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ReferenceBadge } from "#/components/admin/reference-badge.tsx";
+import { ReferenceRow } from "#/components/admin/reference-row.tsx";
 import { clipToText, textToClip } from "#/lib/clip-text.ts";
-import { formatDateCompact } from "#/lib/format.ts";
 import { useORPC } from "#/lib/orpc.tsx";
+import { useRefreshReferences } from "#/lib/use-refresh-references.ts";
 
-const POLL_MS = 1500;
+const POLL_MS = 5000;
 
 type Clip = Extract<NonNullable<ManagedReference["reference"]>, { kind: "clip" }>;
 
@@ -29,25 +28,29 @@ const TextField = ({
   label: string;
   name: string;
   rows?: number;
-}) => (
-  <Field className="gap-1">
-    <FieldLabel htmlFor={name}>{label}</FieldLabel>
-    <FieldContent>
-      {rows === undefined ? (
-        <Input id={name} name={name} defaultValue={defaultValue} />
-      ) : (
-        <Textarea id={name} name={name} defaultValue={defaultValue} rows={rows} />
-      )}
-      {hint !== undefined && <FieldDescription>{hint}</FieldDescription>}
-    </FieldContent>
-  </Field>
-);
+}) => {
+  const id = useId();
 
-const readForm = (form: HTMLFormElement, id: string) => {
+  return (
+    <Field className="gap-1">
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldContent>
+        {rows === undefined ? (
+          <Input id={id} name={name} defaultValue={defaultValue} />
+        ) : (
+          <Textarea id={id} name={name} defaultValue={defaultValue} rows={rows} />
+        )}
+        {hint !== undefined && <FieldDescription>{hint}</FieldDescription>}
+      </FieldContent>
+    </Field>
+  );
+};
+
+const readForm = (form: HTMLFormElement) => {
   const data = new FormData(form);
 
   const text = (field: string) => {
-    const value = data.get(`${id}-${field}`);
+    const value = data.get(field);
 
     return value === null || value instanceof File ? "" : value;
   };
@@ -67,41 +70,31 @@ const readForm = (form: HTMLFormElement, id: string) => {
 
 const ClipFields = ({ clip }: { clip: Clip }) => {
   const text = clipToText(clip);
-  const named = (field: string) => `${clip.id}-${field}`;
 
   return (
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <TextField name={named("name")} label="Name" defaultValue={clip.name} />
-        <TextField name={named("game")} label="Game" defaultValue={clip.game ?? ""} />
+        <TextField name="name" label="Name" defaultValue={clip.name} />
+        <TextField name="game" label="Game" defaultValue={clip.game ?? ""} />
       </div>
+      <TextField name="description" label="Description" defaultValue={clip.description} rows={3} />
       <TextField
-        name={named("description")}
-        label="Description"
-        defaultValue={clip.description}
-        rows={3}
-      />
-      <TextField
-        name={named("timings")}
+        name="timings"
         label="Timings"
         hint="One a line, milliseconds first: 120 Hit lands"
         defaultValue={text.timings}
         rows={5}
       />
       <TextField
-        name={named("take")}
+        name="take"
         label="What to take from it"
         hint="One a line"
         defaultValue={text.take}
         rows={4}
       />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <TextField name={named("tags")} label="Tags" defaultValue={text.tags} />
-        <TextField
-          name={named("effects")}
-          label="Effects that do this"
-          defaultValue={text.effects}
-        />
+        <TextField name="tags" label="Tags" defaultValue={text.tags} />
+        <TextField name="effects" label="Effects that do this" defaultValue={text.effects} />
       </div>
     </>
   );
@@ -113,24 +106,11 @@ const ClipForm = ({ clip, row }: { clip: Clip; row: ManagedReference }) => {
   const video = useRef<HTMLVideoElement>(null);
   const form = useRef<HTMLFormElement>(null);
 
-  const refresh = async () => {
-    await qc.invalidateQueries({ queryKey: orpc.references.key() });
-  };
-
-  const update = useMutation(
-    orpc.references.update.mutationOptions({
-      onError: (error) => {
-        toast.error(error.message);
-      },
-      onSuccess: refresh,
-    }),
-  );
+  const refresh = useRefreshReferences();
+  const update = useMutation(orpc.references.update.mutationOptions({ onSuccess: refresh }));
 
   const recut = useMutation(
     orpc.references.recut.mutationOptions({
-      onError: (error) => {
-        toast.error(error.message);
-      },
       onSuccess: async (_, { id }) => {
         qc.removeQueries({ queryKey: orpc.references.process.key({ input: { id } }) });
         await refresh();
@@ -144,7 +124,7 @@ const ClipForm = ({ clip, row }: { clip: Clip; row: ManagedReference }) => {
     }
 
     try {
-      const text = readForm(form.current, row.id);
+      const text = readForm(form.current);
       update.mutate(
         { ...text, id: row.id, visibility },
         {
@@ -239,7 +219,6 @@ const ClipForm = ({ clip, row }: { clip: Clip; row: ManagedReference }) => {
 /** One clip in the admin list: follows it while its frames are cut, then edits and publishes it. */
 export const ClipEditor = ({ listed }: { listed: ManagedReference }) => {
   const orpc = useORPC();
-  const qc = useQueryClient();
 
   const progress = useQuery(
     orpc.references.process.queryOptions({
@@ -249,59 +228,18 @@ export const ClipEditor = ({ listed }: { listed: ManagedReference }) => {
     }),
   );
 
-  const remove = useMutation(
-    orpc.references.delete.mutationOptions({
-      onSuccess: async () => {
-        toast.success("Clip deleted");
-        await qc.invalidateQueries({ queryKey: orpc.references.list.key() });
-      },
-    }),
-  );
-
   const row = listed.status === "processing" ? (progress.data ?? listed) : listed;
   const clip = row.reference?.kind === "clip" ? row.reference : null;
-  const name = row.name === "" ? "Untitled clip" : row.name;
 
   return (
-    <li className="py-3">
-      <details>
-        <summary className="flex h-11 cursor-pointer items-center gap-3 text-sm">
-          <ReferenceBadge reference={row} />
-          <span className="min-w-0 truncate">{name}</span>
-          <span className="text-muted-foreground ml-auto shrink-0 text-xs">
-            {formatDateCompact(row.created_at)}
-          </span>
-        </summary>
-        <div className="space-y-4 pt-3 pb-6">
-          {row.error !== null && <p className="text-destructive text-sm">{row.error}</p>}
-          {clip === null && row.status === "processing" && (
-            <p className="text-muted-foreground text-sm">
-              Cutting frames and drafting the text. Keep this page open; it takes about a minute.
-            </p>
-          )}
-          {clip !== null && (
-            <ClipForm key={`${clip.moment.url}-${row.status}`} clip={clip} row={row} />
-          )}
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={() => {
-              alertDialog.open(`Delete ${name}?`, {
-                action: {
-                  label: "Delete",
-                  onClick: async () => {
-                    await remove.mutateAsync({ id: row.id });
-                  },
-                },
-                description: "This deletes its video, frames and text. There is no undo.",
-              });
-            }}
-          >
-            Delete clip
-          </Button>
-        </div>
-      </details>
-    </li>
+    <ReferenceRow reference={row}>
+      {row.error !== null && <p className="text-destructive text-sm">{row.error}</p>}
+      {clip === null && row.status === "processing" && (
+        <p className="text-muted-foreground text-sm">
+          Cutting frames and drafting the text. Keep this page open; it takes about a minute.
+        </p>
+      )}
+      {clip !== null && <ClipForm key={`${clip.moment.url}-${row.status}`} clip={clip} row={row} />}
+    </ReferenceRow>
   );
 };

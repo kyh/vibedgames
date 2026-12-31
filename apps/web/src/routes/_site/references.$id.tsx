@@ -4,28 +4,19 @@ import { referencesGetInput } from "@repo/contract/references/references-schema"
 import { appRouter } from "@repo/service";
 import { Button } from "@repo/ui/components/button";
 import { call, ORPCError } from "@orpc/server";
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { CheckIcon, CopyIcon } from "lucide-react";
 
 import { createRpcContext } from "#/auth/server.ts";
-import { Text } from "#/components/site/prose.tsx";
+import { Blocks, SectionHeading } from "#/components/site/prose.tsx";
 import { ENGINE_NAMES } from "#/lib/engine-names.ts";
-import { useORPC } from "#/lib/orpc.tsx";
 import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
-
-const MAX_LISTED = 50;
 
 type Clip = Extract<ReferenceDetail, { kind: "clip" }>;
 
 type Effect = Extract<ReferenceDetail, { kind: "effect" }>;
-
-interface Timing {
-  at_ms: number;
-  what: string;
-}
 
 const promptFor = ({ id, kind, name }: ReferenceDetail) =>
   kind === "effect"
@@ -47,39 +38,26 @@ const CopyPrompt = ({ prompt }: { prompt: string }) => {
   );
 };
 
-const List = ({ heading, items }: { heading: string; items: readonly string[] }) =>
+const List = ({ heading, items }: { heading: string; items: string[] }) =>
   items.length > 0 && (
     <section className="space-y-3">
-      <h2 className="text-lg font-medium -tracking-[0.02em]">{heading}</h2>
-      <ul className="text-muted-foreground list-disc space-y-2 pl-5 leading-relaxed">
-        {items.map((item) => (
-          <li key={item}>
-            <Text text={item} />
-          </li>
-        ))}
-      </ul>
+      <SectionHeading heading={heading} />
+      <Blocks blocks={[{ items, kind: "ul" }]} />
     </section>
   );
 
 const Layout = ({
   children,
-  description,
-  name,
-  prompt,
+  reference,
   sheet,
   source,
-  timings,
-  video,
 }: {
   children: React.ReactNode;
-  description: string;
-  name: string;
-  prompt: string;
+  reference: ReferenceDetail;
   sheet: string;
   source: string;
-  timings: readonly Timing[];
-  video: string;
 }) => {
+  const { description, name, timings, video_url: video } = reference;
   const player = useRef<HTMLVideoElement>(null);
 
   return (
@@ -90,7 +68,7 @@ const Layout = ({
         </h1>
         <p className="text-muted-foreground leading-relaxed">{description}</p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <CopyPrompt prompt={prompt} />
+          <CopyPrompt prompt={promptFor(reference)} />
           <span className="text-muted-foreground text-xs">{source}</span>
         </div>
       </header>
@@ -107,7 +85,7 @@ const Layout = ({
       />
       {timings.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-lg font-medium -tracking-[0.02em]">When it happens</h2>
+          <SectionHeading heading="When it happens" />
           <ol>
             {timings.map(({ at_ms: at, what }) => (
               <li key={`${at}-${what}`}>
@@ -139,15 +117,7 @@ const Layout = ({
 };
 
 const EffectPage = ({ effect }: { effect: Effect }) => (
-  <Layout
-    name={effect.name}
-    description={effect.description}
-    source={ENGINE_NAMES[effect.engine]}
-    prompt={promptFor(effect)}
-    video={effect.video_url}
-    sheet={effect.image_url}
-    timings={effect.timings}
-  >
+  <Layout reference={effect} sheet={effect.image_url} source={ENGINE_NAMES[effect.engine]}>
     <List
       heading="Controls"
       items={effect.controls.map(
@@ -156,7 +126,7 @@ const EffectPage = ({ effect }: { effect: Effect }) => (
     />
     <List heading="Good to know" items={effect.notes} />
     <section className="space-y-3">
-      <h2 className="text-lg font-medium -tracking-[0.02em]">Source</h2>
+      <SectionHeading heading="Source" />
       {effect.files.map(({ content, path }) => (
         <details key={path}>
           <summary className="text-muted-foreground hover:text-foreground cursor-pointer font-mono text-xs transition-colors">
@@ -184,36 +154,19 @@ const EffectPage = ({ effect }: { effect: Effect }) => (
   </Layout>
 );
 
-const ClipPage = ({ clip }: { clip: Clip }) => {
-  const orpc = useORPC();
-
-  const effects = useQuery(
-    orpc.references.search.queryOptions({
-      enabled: clip.effects.length > 0,
-      input: { kind: "effect", limit: MAX_LISTED },
-    }),
-  );
-
-  return (
-    <Layout
-      name={clip.name}
-      description={clip.description}
-      source={clip.game === null ? "Clip" : `Recorded in ${clip.game}`}
-      prompt={promptFor(clip)}
-      video={clip.video_url}
-      sheet={clip.moment.url}
-      timings={clip.timings}
-    >
-      <List heading="What to take from it" items={clip.take} />
-      <List
-        heading="Effects that do this"
-        items={(effects.data?.references ?? [])
-          .filter(({ id }) => clip.effects.includes(id))
-          .map(({ id, name }) => `[${name}](/references/${id})`)}
-      />
-    </Layout>
-  );
-};
+const ClipPage = ({ clip }: { clip: Clip }) => (
+  <Layout
+    reference={clip}
+    sheet={clip.moment.url}
+    source={clip.game === null ? "Clip" : `Recorded in ${clip.game}`}
+  >
+    <List heading="What to take from it" items={clip.take} />
+    <List
+      heading="Effects that do this"
+      items={clip.effects.map(({ id, name }) => `[${name}](/references/${id})`)}
+    />
+  </Layout>
+);
 
 const fetchReference = createServerFn({ method: "GET" })
   .validator(referencesGetInput)
@@ -226,23 +179,13 @@ const fetchReference = createServerFn({ method: "GET" })
       return reference;
     } catch (error) {
       if (error instanceof ORPCError && error.code === "NOT_FOUND") {
-        return null;
+        // oxlint-disable-next-line typescript/only-throw-error -- the router's own way to answer 404
+        throw notFound();
       }
 
       throw error;
     }
   });
-
-const loadReference = async (id: string) => {
-  const reference = await fetchReference({ data: { id } });
-
-  if (reference === null) {
-    // oxlint-disable-next-line typescript/only-throw-error -- the router's own way to answer 404
-    throw notFound();
-  }
-
-  return reference;
-};
 
 const ReferencePage = () => {
   const reference = Route.useLoaderData();
@@ -266,7 +209,7 @@ const ReferencePage = () => {
 
 export const Route = createFileRoute("/_site/references/$id")({
   component: ReferencePage,
-  loader: async ({ params }) => await loadReference(params.id),
+  loader: async ({ params }) => await fetchReference({ data: { id: params.id } }),
   head: ({ loaderData }) => ({
     meta: loaderData
       ? [

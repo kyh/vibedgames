@@ -6,7 +6,7 @@ import type { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
 import { deletePrefix } from "../storage/signed-urls.ts";
-import { bucketOf } from "./library-storage.ts";
+import { storageOf } from "../storage/stored-files.ts";
 import { referencePrefix } from "./reference-media.ts";
 import type { ReferenceRow } from "./reference-view.ts";
 import { syncSearch } from "./search-entries.ts";
@@ -26,6 +26,13 @@ export const findReference = async (context: ORPCContext, id: string) => {
 /** A reference as anyone may open it, or nothing while it is private. */
 export const findPublicReference = async (context: ORPCContext, id: string) =>
   await context.db.query.reference.findFirst({ where: { id, visibility: "public" } });
+
+/** The public ones of these references, by name. */
+export const publicNames = async (context: ORPCContext, ids: string[]) =>
+  await context.db.query.reference.findMany({
+    columns: { id: true, name: true },
+    where: { id: { in: ids }, visibility: "public" },
+  });
 
 const checkUpdate = (
   row: ReferenceRow,
@@ -60,7 +67,7 @@ export const updateReference = async (
 
 /** Deletes a reference's row, then its files, so a public one never points at files that are gone. */
 export const removeReference = async (context: ORPCContext, id: string) => {
-  const r2 = bucketOf(context);
+  const r2 = storageOf(context);
 
   const [removed] = await context.db
     .delete(reference)

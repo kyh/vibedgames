@@ -2,21 +2,26 @@ import { createHash } from "node:crypto";
 import { searchEntry } from "@repo/db/drizzle-schema";
 
 import type { ORPCContext } from "../orpc.ts";
-import { embed, EMBEDDING_MODEL } from "./embed.ts";
+import { asDocument, embedDocuments, EMBEDDING_MODEL } from "./embed.ts";
 import type { ReferenceRow } from "./reference-view.ts";
 
 const MOST_AT_ONCE = 50;
-const INDEX_TIMEOUT_MS = 10_000;
 const DECIMALS = 5;
 
-const textOf = ({ description, game, name, tags }: ReferenceRow) =>
-  `title: ${name} | text: ${[description, ...tags, game].filter(Boolean).join(" ")}`;
+const textOf = ({
+  description,
+  game,
+  name,
+  tags,
+}: Pick<ReferenceRow, "description" | "game" | "name" | "tags">) =>
+  asDocument({ text: [description, ...tags, game].filter(Boolean).join(" "), title: name });
 
 const digestOf = (text: string) =>
   createHash("sha256").update(`${EMBEDDING_MODEL}\n${text}`).digest("hex");
 
 const embedOutdated = async (context: ORPCContext, ai: NonNullable<ORPCContext["ai"]>) => {
   const rows = await context.db.query.reference.findMany({
+    columns: { description: true, game: true, id: true, name: true, tags: true },
     where: { name: { ne: "" }, status: "ready" },
     with: { entry: { columns: { digest: true } } },
   });
@@ -31,10 +36,9 @@ const embedOutdated = async (context: ORPCContext, ai: NonNullable<ORPCContext["
     return;
   }
 
-  const embeddings = await embed(
+  const embeddings = await embedDocuments(
     ai,
     outdated.map(({ text }) => text),
-    INDEX_TIMEOUT_MS,
   );
 
   await Promise.all(

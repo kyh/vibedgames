@@ -204,7 +204,9 @@ export const referenceClipInput = z.object({
     .min(0)
     .max(MAX_REFERENCE_SECONDS)
     .optional()
-    .describe("Where the dense frame sheet starts; found from the biggest change if omitted"),
+    .describe(
+      "Where the dense frame sheet starts, in seconds; found from the biggest change if omitted",
+    ),
   video_url: mediaUrl("The recording to cut"),
   wait_seconds: waitSeconds,
 });
@@ -222,10 +224,8 @@ export const frameSheet = z.object({
 export const referenceClipResult = z.object({
   duration_ms: z.number().int().positive(),
   fps: z.number().positive(),
-  height: z.number().int().positive(),
   moment: frameSheet,
   overview: frameSheet,
-  width: z.number().int().positive(),
 });
 
 /** The files the `reference-clip` recipe writes. */
@@ -1069,7 +1069,7 @@ export const RECIPES = {
   },
   "reference-clip": {
     description:
-      "Cuts a gameplay recording into what an agent can study: a small H.264 copy, a poster, an overview sheet across the whole clip and a dense sheet of its key moment, every frame labelled in milliseconds. Internal: `references.add` runs it.",
+      "Cuts a gameplay recording into what an agent can study: a small H.264 copy, a poster, an overview sheet across the whole clip and a dense sheet of its key moment, every frame labelled in milliseconds. Internal: `references.addClip` runs it.",
     title: "Cut a reference clip",
     capSeconds: 120,
     image: "tools",

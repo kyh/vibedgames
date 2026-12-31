@@ -32,10 +32,8 @@ const sheet = (start_ms: number) => ({ columns: 5, frames: 20, rows: 4, start_ms
 const CUT = {
   duration_ms: 2000,
   fps: 60,
-  height: 720,
   moment: sheet(800),
   overview: sheet(0),
-  width: 1280,
 };
 
 const DRAFT = {

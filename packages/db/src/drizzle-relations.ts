@@ -25,7 +25,6 @@ export const relations = defineRelations({ ...schema, ...schemaAuth }, (r) => ({
     creator: r.one.user({ from: r.inviteCode.createdBy, to: r.user.id }),
   },
   reference: {
-    creator: r.one.user({ from: r.reference.createdBy, to: r.user.id }),
     entry: r.one.searchEntry({ from: r.reference.id, to: r.searchEntry.referenceId }),
   },
   waitlist: {

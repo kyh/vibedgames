@@ -36,7 +36,7 @@ export const referencesContract = {
     .meta(
       documented({
         description:
-          "Adds an effect to the library as a private version, replacing one nobody has published yet; its public version stays up until an admin publishes this one under Manage at /references. Admins only. Backs `vg references add` when it is given a folder.",
+          "Uploads an effect to the library. A new one is private until an admin publishes it under Manage at /references. One the library already has is replaced at once, live or not, and its old files are deleted. Admins only. Backs `vg references add` when it is given a folder.",
         errors: [403, 412],
         summary: "Add a reference effect",
       }),
@@ -47,8 +47,7 @@ export const referencesContract = {
   delete: adminBase
     .meta(
       documented({
-        description:
-          "Deletes a clip, or one uploaded version of an effect, and its files. Admin only.",
+        description: "Deletes a reference and its files. Admin only.",
         errors: [404],
         summary: "Delete a reference",
       }),
@@ -71,8 +70,7 @@ export const referencesContract = {
   list: adminBase
     .meta(
       documented({
-        description:
-          "Lists every clip and every uploaded version of each effect, newest first, private ones included. Admin only.",
+        description: "Lists every reference, newest first, private ones included. Admin only.",
         summary: "List references",
       }),
     )
@@ -117,8 +115,7 @@ export const referencesContract = {
   update: adminBase
     .meta(
       documented({
-        description:
-          "Edits a reference's text, and publishes or hides it. Publishing a version of an effect hides the one it replaces, which stays in the library. Admin only.",
+        description: "Edits a reference's text, and publishes or hides it. Admin only.",
         errors: [400, 404, 412],
         summary: "Edit or publish a reference",
       }),

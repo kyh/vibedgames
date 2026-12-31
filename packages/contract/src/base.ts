@@ -44,8 +44,7 @@ export const protectedBase = publicBase.meta(protectedProcedureSpec, requires("a
 
 /**
  * An admin's credential of any kind, so their API key and CLI login work too:
- * for what an admin does from a shell and nobody sees until an `adminBase`
- * procedure approves it. Implementers add `.use(requireAdmin)` after `requireSession`.
+ * for what an admin does from a shell. Implementers add `.use(requireAdmin)` after `requireSession`.
  */
 export const anyAdminBase = protectedBase.meta(requires("anyAdmin"));
 

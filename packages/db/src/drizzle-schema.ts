@@ -236,10 +236,8 @@ export interface ReferenceSheet {
 export interface ReferenceCut {
   duration_ms: number;
   fps: number;
-  height: number;
   moment: ReferenceSheet;
   overview: ReferenceSheet;
-  width: number;
 }
 
 /** One thing that happens in a reference, and when. */

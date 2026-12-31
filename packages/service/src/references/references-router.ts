@@ -3,9 +3,14 @@ import { ORPCError } from "@orpc/server";
 import { os, rejectApiKey, requireAdmin, requireSession } from "../orpc.ts";
 import { addClip, advanceClip, recutClip } from "./reference-clips.ts";
 import { addEffect, readCode } from "./reference-effects.ts";
-import { queryMeaning, searchReferences } from "./reference-search.ts";
-import { findPublicReference, removeReference, updateReference } from "./reference-store.ts";
-import { listedReference, managedReferenceView, referenceDetail } from "./reference-view.ts";
+import { searchLibrary } from "./reference-search.ts";
+import {
+  findPublicReference,
+  publicNames,
+  removeReference,
+  updateReference,
+} from "./reference-store.ts";
+import { managedReferenceView, referenceDetail } from "./reference-view.ts";
 
 const authed = os.references.use(requireSession);
 const contributor = authed.use(requireAdmin);
@@ -49,7 +54,11 @@ export const referencesRouter = {
 
     return detail.kind === "effect"
       ? { ...detail, files: await readCode(context, row), guidance: COPY_EFFECT }
-      : { ...detail, guidance: STUDY_CLIP };
+      : {
+          ...detail,
+          effects: await publicNames(context, detail.effects),
+          guidance: STUDY_CLIP,
+        };
   }),
 
   list: admin.list.handler(async ({ context }) => {
@@ -69,29 +78,12 @@ export const referencesRouter = {
   }),
 
   search: os.references.search.handler(async ({ context, input }) => {
-    const [rows, meaning] = await Promise.all([
-      context.db.query.reference.findMany({
-        orderBy: { createdAt: "desc" },
-        where: { visibility: "public" },
-        with: { entry: { columns: { embedding: true } } },
-      }),
-      queryMeaning(context, input.query),
-    ]);
-
-    const all = rows.flatMap((row) => {
-      const detail = referenceDetail(context, row);
-
-      return detail === null
-        ? []
-        : [{ embedding: row.entry?.embedding ?? null, reference: listedReference(detail) }];
-    });
-
-    const found = searchReferences(all, input, meaning);
+    const { found, tags } = await searchLibrary(context, input);
 
     return {
       guidance: searchGuidance(found.length, input),
       references: found.slice(0, input.limit),
-      tags: [...new Set(all.flatMap(({ reference }) => reference.tags))].toSorted(),
+      tags,
       total: found.length,
     };
   }),

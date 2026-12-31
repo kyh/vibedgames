@@ -15,9 +15,8 @@ import type { ORPCContext } from "../orpc.ts";
 import { recipeStatus, submitRecipe } from "../asset/recipe-jobs.ts";
 import { readBytesBounded } from "../generate/provider-io.ts";
 import { deletePrefix } from "../storage/signed-urls.ts";
-import { keyOfStoredUrl, openFile } from "../storage/stored-files.ts";
+import { keyOfStoredUrl, openFile, storageOf } from "../storage/stored-files.ts";
 import { draftText } from "./draft-text.ts";
-import { bucketOf } from "./library-storage.ts";
 import { referencePrefix } from "./reference-media.ts";
 import { findReference } from "./reference-store.ts";
 import { syncSearch } from "./search-entries.ts";
@@ -66,7 +65,7 @@ const startCut = async (context: ORPCContext, row: ClipRow) => {
 type JobStatus = Awaited<ReturnType<typeof recipeStatus>>;
 
 const storeCut = async (context: ORPCContext, id: string, job: JobStatus) => {
-  const { bucket } = bucketOf(context);
+  const { bucket } = storageOf(context);
 
   await runInOrder(Object.values(REFERENCE_CLIP_FILES), async (name) => {
     const output = job.outputs.find((file) => file.name === name);
@@ -169,7 +168,7 @@ const finishCut = async (context: ORPCContext, row: ReferenceRow, job: JobStatus
   await Promise.all(
     [row.bundle, job.job_id].map(async (bundle) => {
       if (bundle !== null && bundle !== latest?.bundle) {
-        await deletePrefix({ prefix: referencePrefix(row.id, bundle), r2: bucketOf(context) });
+        await deletePrefix({ prefix: referencePrefix(row.id, bundle), r2: storageOf(context) });
       }
     }),
   );
@@ -265,7 +264,7 @@ export const recutClip = async (
   const { sourceUrl } = await findClip(context, id);
   const recording = keyOfStoredUrl(context, sourceUrl);
 
-  if (recording !== null && (await bucketOf(context).bucket.head(recording)) === null) {
+  if (recording !== null && (await storageOf(context).bucket.head(recording)) === null) {
     throw new ORPCError("PRECONDITION_FAILED", {
       message: "Its recording is gone: uploads are kept for 30 days. Add the recording again.",
     });

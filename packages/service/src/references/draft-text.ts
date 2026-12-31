@@ -1,3 +1,4 @@
+import { clipText, tag, timing } from "@repo/contract/references/references-schema";
 import { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
@@ -9,21 +10,20 @@ const WAIT_SECONDS = 45;
 
 const answer = z.object({ output: z.string() });
 
-const words = (max: number) => z.string().trim().min(1).max(max);
-
 const draft = z.object({
-  description: words(600),
-  name: words(80),
-  tags: z.array(z.string()).transform((tags) => [
-    ...new Set(
-      tags
-        .map((tag) => tag.trim().toLowerCase().replaceAll(/\s+/gu, "-"))
-        .filter((tag) => /^[a-z0-9][a-z0-9-]{0,31}$/u.test(tag))
-        .slice(0, 8),
+  description: clipText.description.min(1),
+  name: clipText.name.min(1),
+  tags: z
+    .array(z.string())
+    .transform((drafted) =>
+      [
+        ...new Set(
+          drafted.flatMap((text) => tag.safeParse(text.trim().replaceAll(/\s+/gu, "-")).data ?? []),
+        ),
+      ].slice(0, 8),
     ),
-  ]),
-  take: z.array(words(400)).max(6),
-  timings: z.array(z.object({ at_ms: z.number().int().min(0), what: words(200) })).max(12),
+  take: clipText.take.max(6),
+  timings: z.array(timing).max(12),
 });
 
 const PROMPT = `These two images are frame sheets cut from one short gameplay recording. The first is dense: consecutive frames of the key moment. The second is spread across the whole clip. Each frame is labelled with its time in milliseconds; read left to right, then down.

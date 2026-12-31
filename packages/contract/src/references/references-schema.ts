@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { frameSheet, MAX_REFERENCE_SECONDS } from "../asset/recipe-schema.ts";
+import { frameSheet, MAX_REFERENCE_SECONDS, referenceClipInput } from "../asset/recipe-schema.ts";
 
 /** The two kinds of reference: code an agent copies into a game, and a recording it studies. */
 export const REFERENCE_KINDS = ["effect", "clip"] as const;
@@ -8,11 +8,14 @@ export const REFERENCE_KINDS = ["effect", "clip"] as const;
 /** What an effect is written for. */
 export const EFFECT_ENGINES = ["three", "phaser"] as const;
 
-const TAG = /^[a-z0-9][a-z0-9-]{0,31}$/u;
+/** One word a reference is found by. */
+export const tag = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9][a-z0-9-]{0,31}$/u, "a tag is one lowercase word, e.g. `impact`");
 
-const tags = z
-  .array(z.string().trim().toLowerCase().regex(TAG, "a tag is one lowercase word, e.g. `impact`"))
-  .max(16);
+const tags = z.array(tag).max(16);
 
 const take = z.array(z.string().trim().min(1).max(400)).max(12);
 
@@ -142,7 +145,9 @@ export const effectReference = z.object({
 export const clipReference = z.object({
   ...shared,
   duration_ms: z.number().int(),
-  effects: z.array(z.string()).describe("Ids of effects in the library that do what it shows"),
+  effects: z
+    .array(z.object({ id: z.string(), name: z.string() }))
+    .describe("Effects in the library that do what it shows"),
   fps: z.number(),
   game: z.string().nullable(),
   kind: z.literal("clip"),
@@ -155,7 +160,8 @@ export const referencesGetOutput = z.discriminatedUnion("kind", [effectReference
 
 export type ReferenceDetail = z.infer<typeof referencesGetOutput>;
 
-const clipText = {
+/** The text of a clip, which a model drafts and an admin edits. */
+export const clipText = {
   description: z
     .string()
     .trim()
@@ -168,30 +174,19 @@ const clipText = {
   take: take.describe("What a game should take from it, one point each"),
 };
 
-const momentSeconds = z
-  .number()
-  .min(0)
-  .max(MAX_REFERENCE_SECONDS)
-  .describe("Where the dense frame sheet starts, in seconds");
+const { moment_seconds: momentSeconds } = referenceClipInput.shape;
 
-export const referencesAddClipInput = z.object({
-  description: clipText.description.optional(),
-  effects: clipText.effects.optional(),
-  game: clipText.game.optional(),
-  moment_seconds: momentSeconds
-    .optional()
-    .describe(
-      "Where the dense frame sheet starts, in seconds; found from the biggest change if omitted",
-    ),
-  name: clipText.name.optional(),
-  tags: clipText.tags.optional(),
-  take: clipText.take.optional(),
-  video_url: z
-    .url({ protocol: /^https$/u })
-    .describe(
-      `A recording of one moment, at most ${MAX_REFERENCE_SECONDS} seconds: the \`fileUrl\` generate upload returned`,
-    ),
-});
+export const referencesAddClipInput = z
+  .object(clipText)
+  .partial()
+  .extend({
+    moment_seconds: momentSeconds,
+    video_url: z
+      .url({ protocol: /^https$/u })
+      .describe(
+        `A recording of one moment, at most ${MAX_REFERENCE_SECONDS} seconds: the \`fileUrl\` generate upload returned`,
+      ),
+  });
 
 export const referencesProcessInput = z.object({
   id: z.string().min(1).max(64).describe("The clip's id"),
@@ -208,7 +203,9 @@ export const referenceIdInput = z.object({
   id: z.string().min(1).max(64).describe("The reference's id"),
 });
 
-export const referencesRecutInput = referenceIdInput.extend({ moment_seconds: momentSeconds });
+export const referencesRecutInput = referenceIdInput.extend({
+  moment_seconds: momentSeconds.unwrap().describe("Where the dense frame sheet starts, in seconds"),
+});
 
 /** `private` is for admins; `public` is in every agent's search and on the site. */
 export const REFERENCE_VISIBILITIES = ["private", "public"] as const;
@@ -254,7 +251,7 @@ export const managedReference = z.object({
   reference: z
     .discriminatedUnion("kind", [
       effectReference.omit({ files: true, guidance: true }),
-      clipReference.omit({ guidance: true }),
+      clipReference.omit({ guidance: true }).extend({ effects: z.array(z.string()) }),
     ])
     .nullable()
     .describe("Null until a clip's frames are cut"),
