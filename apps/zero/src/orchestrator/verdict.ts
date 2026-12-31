@@ -1,10 +1,13 @@
+import { isCritic } from "../agents.ts";
 import type { CriticRole } from "../agents.ts";
 import { asJsonObject, asNumber, parseJson } from "../json.ts";
-import type { Store, Verdict } from "./store.ts";
+import type { Store, Thread, Verdict } from "./store.ts";
 
 const PASSING_SCORE = 8;
 
 const EARLIER_REVIEWS = 4;
+
+const LATE_AFTER = 5;
 
 /** The critics in the order they start. */
 export const PANEL = ["player", "look", "feel", "qa"] as const satisfies readonly CriticRole[];
@@ -40,13 +43,23 @@ const scoresOf = (verdict: Verdict) => {
     .join(", ");
 };
 
+const beforeFirst = (threads: readonly Thread[]) => {
+  const built = threads
+    .filter(({ role }) => role === "engineer")
+    .reduce((sum, { turns }) => sum + turns, 0);
+
+  return built < LATE_AFTER || threads.some(({ role }) => isCritic(role))
+    ? "None yet."
+    : `None yet, after ${built} turns of engineering. If a full run plays with its real art and sound and has something new after it, review now. What is still open can land while the critics work.`;
+};
+
 /** The last review with what each critic said, and the scores of the ones before it. */
 export const describeReviews = (store: Store) => {
   const builds = [...new Set(store.verdicts().map(({ build }) => build))];
   const latest = builds.at(-1);
 
   if (latest === undefined) {
-    return "None yet.";
+    return beforeFirst(store.threads());
   }
 
   const review = reviewOf(store, latest);
