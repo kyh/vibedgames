@@ -25,7 +25,7 @@ Dockerfiles and the in-container HTTP server are in [`container/`](./container).
 Each container app uses Cloudflare's `durable-object` scheduling policy: the
 Durable Object starts its own container through `ctx.container`
 ([`src/container.ts`](./src/container.ts)) and names the image and instance size
-as it does. There is no instance cap per app; the two running jobs an account
+as it does. There is no instance cap per app; the four running jobs an account
 may hold and its credit balance are the limit.
 
 The four classes marked `deleted` in `cloudflare.config.ts` held jobs before this
@@ -99,6 +99,10 @@ A preview or render may change the open scene (a camera, a light), and a failed
 edit may leave half its work; either marks it, and the next call reopens the
 committed revision from local disk first. Blender is killed at the recipe's
 cap and restarted on the next call.
+
+A call is a `SceneJob` with a 30-second heartbeat alarm. If that object stops
+while Blender works, the alarm or the next status call asks the session for the
+same job again and gets its outcome; a script never runs twice.
 
 Billing: a call pays its wall seconds at the Blender rate, plus warm seconds at
 `SCENE_IDLE_MICRO_PER_SECOND` (2x Cloudflare's memory and disk, since idle CPU

@@ -391,7 +391,7 @@ describe("hosted recipe jobs", () => {
     assert.deepEqual(await ledgerKinds(), []);
   });
 
-  test("refuses at a zero balance, and past two running jobs", async () => {
+  test("refuses at a zero balance, and past four running jobs", async () => {
     await seedUser(0);
     await assert.rejects(submit(), /insufficient_credits/u);
     assert.deepEqual(await ledgerKinds(), []);
@@ -399,17 +399,19 @@ describe("hosted recipe jobs", () => {
     await seedUser(MICRO_PER_USD);
     assert.ok(await holdJob("rcp_tools_a"));
     assert.ok(await holdJob("rcp_tools_b"));
+    assert.ok(await holdJob("rcp_tools_c"));
+    assert.ok(await holdJob("rcp_tools_d"));
     await assert.rejects(submit(), /already running/u);
   });
 
-  test("runs two jobs when ten are submitted at once", async () => {
+  test("runs four jobs when ten are submitted at once", async () => {
     const outcomes = await Promise.allSettled(
       Array.from({ length: 10 }, async () => await submit()),
     );
 
     const refused = outcomes.filter((outcome) => outcome.status === "rejected");
-    assert.equal(started.length, 2);
-    assert.equal(refused.length, 8);
+    assert.equal(started.length, 4);
+    assert.equal(refused.length, 6);
 
     for (const { reason } of refused) {
       assert.match(String(reason), /already running/u);

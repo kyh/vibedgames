@@ -56,6 +56,12 @@ const EDITS: ReadonlySet<RecipeName> = new Set(["blender-execute-code", "blender
 
 const OUTPUT_NAME = /^[a-z0-9_-]+\.(?:png|mp4|glb|fbx|obj|mtl|usd|blend)$/u;
 
+/** Why a call has no outcome: its session restarted while it ran. */
+export const INTERRUPTED =
+  "The session restarted before this call finished. Resume the scene to see whether it saved a new revision, then run it again if it did not. It was not charged.";
+
+const callKey = (jobId: string) => `call:${jobId}`;
+
 const SETTLE_WAIT_MS = 60_000;
 
 const IDLE_MS = SCENE_IDLE_SECONDS * 1000;
@@ -83,6 +89,7 @@ const checkOutputs = (
  */
 export class SceneContainer extends DurableObject<Env> {
   private queue: Promise<unknown> = Promise.resolve();
+  private readonly calls = new Map<string, Promise<string>>();
   private settled: Promise<unknown> = Promise.resolve();
   private gate: { at: number; open: () => void } | null = null;
 
@@ -97,10 +104,26 @@ export class SceneContainer extends DurableObject<Env> {
     }
   }
 
-  /** Runs one scene call after any before it; answers `sceneReply` as JSON text. */
+  /**
+   * Runs one scene call after any before it; answers `sceneReply` as JSON text. Asked again for the
+   * same job, until `forget`, it answers the first run's outcome.
+   */
   async run(call: SceneCall) {
+    const next = this.calls.get(call.jobId) ?? this.enqueue(call);
+    this.calls.set(call.jobId, next);
+
+    return await next;
+  }
+
+  private async enqueue(call: SceneCall) {
     const next = this.queue.then(async () => {
       try {
+        if ((await this.ctx.storage.get(callKey(call.jobId))) !== undefined) {
+          throw new JobFailureError(INTERRUPTED);
+        }
+
+        await this.ctx.storage.put(callKey(call.jobId), true);
+
         return JSON.stringify({ answer: await this.runNow(call), ok: true });
       } catch (error) {
         return JSON.stringify({
@@ -120,8 +143,11 @@ export class SceneContainer extends DurableObject<Env> {
     return await askContainer(this.ctx, `/scene/jobs/${jobId}/out/${encodeURIComponent(name)}`);
   }
 
-  /** Drops a call's files from the container. */
+  /** Drops a call's outcome, and its files from the container. */
   async forget(jobId: string) {
+    this.calls.delete(jobId);
+    await this.ctx.storage.delete(callKey(jobId));
+
     if (this.ctx.container?.running === true) {
       await askContainer(this.ctx, `/scene/jobs/${jobId}`, { method: "DELETE" });
     }

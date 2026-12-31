@@ -27,7 +27,7 @@ import { isReadableUrl, keyOfStoredUrl, storeFile } from "../storage/stored-file
 
 type RecipeFields = Readonly<Record<string, JsonValue | undefined>>;
 
-const MAX_RUNNING = 2;
+const MAX_RUNNING = 4;
 const JOB_ID = /^rcp_(?:tools|blender|browser|scene)_[\w-]{8,64}$/u;
 
 type JobState = RecipeJobState;
