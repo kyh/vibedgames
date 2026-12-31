@@ -203,7 +203,7 @@ export const openWorktree = ({
   return null;
 };
 
-/** Throws away what a thread changed in its copy, as a playtester's is not part of the game. */
+/** Throws away what a thread changed in its copy, as a critic's is not part of the game. */
 export const resetWorktree = (folder: string, build: string) => {
   git(folder, ["reset", "-q", "--hard", build]);
   git(folder, ["clean", "-q", "-fd"]);

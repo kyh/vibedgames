@@ -91,7 +91,7 @@ describe("the orchestrator", { concurrency: true }, () => {
 
     steer(blackboard(game), "make it blue");
     await run.until("Zero: Blue it is.");
-    await run.until("t2 · Finished t2.");
+    await run.until("Finished t11.");
     await run.until("ready to publish");
 
     vgz("approve", "tiny");
@@ -111,13 +111,26 @@ describe("the orchestrator", { concurrency: true }, () => {
     store.close();
     assert.deepEqual(
       threads.map(({ id, role, state }) => `${id} ${role} ${state}`),
-      ["1 engineer idle", "2 qa idle", "3 engineer idle", "4 artist idle", "5 shipper resolved"],
+      [
+        "1 engineer idle",
+        "2 player idle",
+        "3 look idle",
+        "4 feel idle",
+        "5 qa idle",
+        "6 engineer idle",
+        "7 artist idle",
+        "8 player idle",
+        "9 look idle",
+        "10 feel idle",
+        "11 qa idle",
+        "12 shipper resolved",
+      ],
     );
-    assert.ok(threads.slice(2, 4).some(({ turns }) => turns === 2));
+    assert.ok(threads.slice(5, 7).some(({ turns }) => turns === 2));
     assert.ok(threads.every(({ tokens, turns }) => tokens === 10 * turns));
     assert.ok(existsSync(threads[0]?.folder ?? ""));
 
-    assert.match(vgz("status", "tiny"), /t3 idle · engineer · Enemies/u);
+    assert.match(vgz("status", "tiny"), /t6 idle · engineer · Enemies/u);
   });
 
   it("lets engineers work at the same time once the first playable has landed", async () => {
@@ -147,7 +160,7 @@ describe("the orchestrator", { concurrency: true }, () => {
 
     const second = start("--max-cycles", "2");
 
-    await second.until("t2 qa");
+    await second.until("t2 player");
     await second.closed;
 
     assert.throws(() => vgz("say", "hello"), /Command failed/u);

@@ -57,6 +57,10 @@ how they fit together and how to make the result _fun_.
    without the person replaying it for you. Contract: `playtest` →
    `references/scripted-playtest.md`.
 
+   **For a 3D game, plan the big picture first.** Read
+   [`references/aaa-techniques.md`](references/aaa-techniques.md): what the
+   strongest shots share, eleven techniques and the skill that has each.
+
 2. **Choose the art workflow per layer.** Respect the requested style and
    supplied assets. Use the visual bar for build order.
 

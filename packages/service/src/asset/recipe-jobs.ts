@@ -9,6 +9,7 @@ import {
   MAX_RECIPE_OUTPUT_BYTES,
   newRecipeJobId,
 } from "@repo/contract/asset/recipe-schema";
+import { MAX_WAIT_SECONDS } from "@repo/contract/generate/generate-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
@@ -28,7 +29,7 @@ import { isReadableUrl, keyOfStoredUrl, storeFile } from "../storage/stored-file
 
 type RecipeFields = Readonly<Record<string, JsonValue | undefined>>;
 
-const MAX_RUNNING = 4;
+const MAX_RUNNING = 8;
 const JOB_ID = /^rcp_(?:tools|blender|browser|scene)_[\w-]{8,64}$/u;
 
 type JobState = RecipeJobState;
@@ -293,6 +294,51 @@ const closeStale = async (context: ORPCContext, jobId: string) => {
   }
 };
 
+const firstToEnd = async (jobs: MediaJobs, running: readonly string[], seconds: number) => {
+  try {
+    await Promise.any(
+      running.map(async (jobId) => {
+        if (!recipeJobEnded(await readState(jobs, jobId, seconds))) {
+          throw new Error("still running");
+        }
+      }),
+    );
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+type HoldNextSlot = (
+  context: ORPCContext,
+  jobs: MediaJobs,
+  hold: () => Promise<boolean>,
+  until: number,
+) => Promise<boolean>;
+
+const holdNextSlot: HoldNextSlot = async (context, jobs, hold, until) => {
+  const userId = userOf(context).id;
+
+  await runInOrder(await runningRecipeJobIds(context.db, userId), async (jobId) => {
+    await closeEnded(context, jobId);
+  });
+
+  if (await hold()) {
+    return true;
+  }
+
+  const running = await runningRecipeJobIds(context.db, userId);
+  const seconds = Math.floor((until - Date.now()) / 1000);
+
+  return (
+    running.length >= MAX_RUNNING &&
+    seconds > 0 &&
+    (await firstToEnd(jobs, running, seconds)) &&
+    (await holdNextSlot(context, jobs, hold, until))
+  );
+};
+
 /** Holds credit for a hosted recipe job, starts it in its container, and waits up to wait_seconds. */
 export const submitRecipe = async (
   context: ORPCContext,
@@ -324,16 +370,12 @@ export const submitRecipe = async (
       { allowed: gated ? hasPositiveBalance(user.id) : undefined, maxRunning: MAX_RUNNING },
     );
 
-  let held = await hold();
+  const asked = Date.now();
 
-  if (!held) {
-    await runInOrder(await runningRecipeJobIds(context.db, user.id), async (running) => {
-      await closeEnded(context, running);
-    });
-    held = await hold();
-  }
-
-  if (!held) {
+  if (
+    !(await hold()) &&
+    !(await holdNextSlot(context, jobs, hold, asked + MAX_WAIT_SECONDS * 1000))
+  ) {
     if (gated) {
       await requirePositiveBalance(context.db, user.id);
     }
@@ -342,7 +384,8 @@ export const submitRecipe = async (
 
     throw new ORPCError("TOO_MANY_REQUESTS", {
       data: {
-        guidance: "Call job_status with one of those job ids and wait_seconds, then call again.",
+        guidance:
+          "This call already waited for one to end. Do something else, or call job_status with one of your own job ids and wait_seconds, then call again.",
       },
       message: `${MAX_RUNNING} recipe jobs are already running on this account: ${running.join(", ")}.`,
     });
@@ -360,7 +403,9 @@ export const submitRecipe = async (
   }
 
   try {
-    return await follow(context, jobId, input.wait_seconds);
+    const waited = Math.floor((Date.now() - asked) / 1000);
+
+    return await follow(context, jobId, Math.max(input.wait_seconds - waited, 0));
   } catch {
     return {
       cost_usd: null,

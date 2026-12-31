@@ -12,13 +12,18 @@ const INSTALLED = `${INSTALL_FOLDER}/.agents/skills`;
 
 /** The Vibedgames skills each role reads before it works. */
 export const ROLE_SKILLS = {
-  artist: ["asset-pipeline", "generate", "blender"],
+  artist: ["asset-pipeline", "generate", "blender", "look"],
   creative: ["game-playbook", "design-lenses", "playtest"],
   designer: ["write-design-doc", "game-balance", "onboarding", "level-design"],
   engineer: ["game-feel", "animation", "vfx", "playtest"],
-  qa: ["playtest", "onboarding", "game-feel", "game-review"],
+  feel: ["playtest", "game-feel", "audio"],
+  look: ["playtest", "game-review", "look"],
+  player: ["playtest", "onboarding", "design-lenses"],
+  qa: ["playtest", "game-review", "game-balance"],
   shipper: ["ship-ready", "deploy"],
-  visual: ["cinematography", "game-ui", "asset-pipeline"],
+  skeptic: ["design-lenses", "game-playbook"],
+  sound: ["audio", "generate"],
+  visual: ["look", "cinematography", "game-ui", "asset-pipeline"],
 } satisfies Record<RoleName, string[]>;
 
 const complete = (dir: string) =>
@@ -116,7 +121,7 @@ export const prepareSkills = async ({
 export const skillsBrief = (role: RoleName, dir: string | null) => {
   const names = ROLE_SKILLS[role];
 
-  const record = `Also read the phaser or threejs skill for the chosen engine, and any other skill that fits the task. Work the way the skills say. End your report with a line \`Skills used:\` naming each skill you applied and what you did because of it, and give your verification evidence.`;
+  const record = `Also read the phaser or threejs skill for the chosen engine, for a 3D game action-3d and the game-playbook skill's references/aaa-techniques.md, and any other skill that fits the task. Work the way the skills say. End your report with a line \`Skills used:\` naming each skill you applied and what you did because of it, and give your verification evidence.`;
 
   if (dir === null) {
     return `Before working, read these Vibedgames skills in full: ${names.join(", ")}. Read each one through the Vibedgames plugin or MCP skills tool if connected, or with \`vg skills <name>\`. Read the files a skill links to with \`vg skills <name> --file <path>\`. If one cannot be read, say so in your report.

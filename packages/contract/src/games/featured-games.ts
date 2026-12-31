@@ -25,7 +25,7 @@ export interface FeaturedGame {
   accent: string;
   /** The first is the one printed on its cartridge. */
   categories: readonly [GameCategory, ...GameCategory[]];
-  /** Site-relative silent gameplay loop, 16:9 like the label it plays on. */
+  /** Address of its cover video, which `pnpm cover:add` uploads and prints: a silent loop, 16:9 like the label. */
   clip?: string;
   name: string;
   slug: string;
@@ -48,7 +48,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#3ba7ff",
     categories: ["shooter"],
-    clip: "/clips/starfall.mp4",
+    clip: "https://starfall.vibedgames.com/__vg/cover/d9672ea7a7ba6a10.mp4",
     colorScheme: "dark",
     description:
       "A top-down arena shooter for 32 players: drop in, level up and fight for the top of the board.",
@@ -62,7 +62,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#ff3d6e",
     categories: ["sports", "driving"],
-    clip: "/clips/turbo-tackle.mp4",
+    clip: "https://turbo-tackle.vibedgames.com/__vg/cover/005d319b29ddb04e.mp4",
     colorScheme: "dark",
     description:
       "Play 3D car soccer, basketball or beach volleyball. Boost, jump and powerslide against the CPU or a friend in local split screen.",
@@ -76,7 +76,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#4a68ff",
     categories: ["shooter"],
-    clip: "/clips/paper-rush.mp4",
+    clip: "https://paper-rush.vibedgames.com/__vg/cover/3ba38a9a5a821301.mp4",
     colorScheme: "light",
     description:
       "Choose one of ten origami heroes and race across the rooftops in a 3v3 first-person capture the flag match with bots.",
@@ -90,7 +90,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#f2c14a",
     categories: ["battle"],
-    clip: "/clips/showdown.mp4",
+    clip: "https://showdown.vibedgames.com/__vg/cover/9978fef24d110c02.mp4",
     colorScheme: "light",
     description:
       "A 3D battle royale brawler: pick one of nine medieval champions and be the last one standing as the poison gas closes in.",
@@ -104,7 +104,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#ff5a4d",
     categories: ["battle", "driving"],
-    clip: "/clips/bonk-derby.mp4",
+    clip: "https://bonk-derby.vibedgames.com/__vg/cover/508f81c060698495.mp4",
     colorScheme: "light",
     description:
       "A toy-car battle on a table with no walls: pick one of six cars, grab a power cube and knock the other seven off the edge.",
@@ -118,7 +118,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#ffd02e",
     categories: ["battle"],
-    clip: "/clips/kapow.mp4",
+    clip: "https://kapow.vibedgames.com/__vg/cover/e60a671d3023e007.mp4",
     colorScheme: "light",
     description: "A comic-book bomb battle royale: 64 kids, one board, and the pink closing in.",
     keywords: ["bomberman", "pvp", "last one standing"],
@@ -131,7 +131,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#6fd64f",
     categories: ["co-op"],
-    clip: "/clips/flockfort.mp4",
+    clip: "https://flockfort.vibedgames.com/__vg/cover/d581a4dd383b56c2.mp4",
     colorScheme: "light",
     description:
       "Six sheep, three wolves, one meadow: build a fort with gaps only sheep fit through, dodge the pack and free your caught friends.",
@@ -145,7 +145,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#ff8a5c",
     categories: ["shooter", "co-op"],
-    clip: "/clips/skyreavers.mp4",
+    clip: "https://skyreavers.vibedgames.com/__vg/cover/cc7c8b63cac7f222.mp4",
     colorScheme: "dark",
     description:
       "A co-op air raid for up to four pilots: break the escort, spike the flak guns and gut a sky dreadnought.",
@@ -159,7 +159,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#e0903c",
     categories: ["shooter"],
-    clip: "/clips/strikeforce.mp4",
+    clip: "https://strikeforce.vibedgames.com/__vg/cover/7000ee4e26514d4e.mp4",
     colorScheme: "dark",
     description:
       "Vault barricades and cross rooftops in a rain-soaked city at dusk. Play online deathmatch with bots or take on a solo mission.",
@@ -173,7 +173,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#a68bff",
     categories: ["webcam"],
-    clip: "/clips/flappy-dragons.mp4",
+    clip: "https://flappy-dragons.vibedgames.com/__vg/cover/cdaf0d9fe1049d82.mp4",
     colorScheme: "light",
     description:
       "Flap a dragon through the gaps by flapping your arms at the webcam, with other players as ghost dragons.",
@@ -187,7 +187,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#ff9fb0",
     categories: ["webcam"],
-    clip: "/clips/pacman.mp4",
+    clip: "https://pacman.vibedgames.com/__vg/cover/15e71df37e024bdf.mp4",
     colorScheme: "dark",
     description:
       "A 3D maze chase in a plush clinic: open your mouth to chomp and turn your head to steer.",
@@ -201,7 +201,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#a9c7a6",
     categories: ["sports", "webcam"],
-    clip: "/clips/pong.mp4",
+    clip: "https://pong.vibedgames.com/__vg/cover/04309eebeda7dfd5.mp4",
     colorScheme: "light",
     description:
       "Pong in dithered 3D, steered by your hand in front of the webcam, online one on one.",
@@ -215,7 +215,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#5cc8ff",
     categories: ["driving"],
-    clip: "/clips/crazy-waymo.mp4",
+    clip: "https://crazy-waymo.vibedgames.com/__vg/cover/ccdc6da6bc026c99.mp4",
     colorScheme: "light",
     description:
       "Drive a Waymo around a real San Francisco picking up fares, with day and night on the city's own clock.",
@@ -229,7 +229,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#4fd6cf",
     categories: ["battle"],
-    clip: "/clips/moba.mp4",
+    clip: "https://moba.vibedgames.com/__vg/cover/0f0f4d9ef9fff2ef.mp4",
     colorScheme: "light",
     description:
       "A keyboard-first action MOBA on a two-lane map: six heroes, creep waves, towers and jungle camps.",
@@ -243,7 +243,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#7ccf4b",
     categories: ["battle"],
-    clip: "/clips/battle-arena.mp4",
+    clip: "https://battle-arena.vibedgames.com/__vg/cover/e3bfcc1846a78a4a.mp4",
     colorScheme: "dark",
     description:
       "A 3D online action RPG: pick a champion and fight five rivals for the throne in a forest of rivers, bridges and hills.",
@@ -257,7 +257,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#3fe0b5",
     categories: ["co-op"],
-    clip: "/clips/lunerfall.mp4",
+    clip: "https://lunerfall.vibedgames.com/__vg/cover/144742537a8da1b3.mp4",
     colorScheme: "dark",
     description:
       "A pixel-art platform survival game: hold out each night until the moon sets, solo or in co-op, or duel first to three.",
@@ -271,7 +271,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#a6d84f",
     categories: ["co-op"],
-    clip: "/clips/farm.mp4",
+    clip: "https://farm.vibedgames.com/__vg/cover/87da654ce2761b91.mp4",
     colorScheme: "light",
     description:
       "A farming RPG: grow crops, fish, fight in the mines, raise animals and befriend the town through the seasons.",

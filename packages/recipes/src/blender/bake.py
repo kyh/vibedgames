@@ -111,5 +111,5 @@ for mat in target.data.materials:
 
 for o in high:
     bpy.data.objects.remove(o, do_unlink=True)
-export_glb(os.path.join(OUT, "model.glb"))
+export_glb(os.path.join(OUT, "model.glb"), baked=True)
 write_result({"maps": list(images), "size": size})

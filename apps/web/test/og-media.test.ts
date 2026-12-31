@@ -3,7 +3,7 @@ import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 
-import { featuredGames, labelImage } from "#/components/game/data.ts";
+import { featuredGames, gameUrl, labelImage } from "#/components/game/data.ts";
 import { aboutDoc } from "#/content/about.ts";
 import { buildDoc } from "#/content/build.ts";
 import { contactDoc } from "#/content/contact.ts";
@@ -30,13 +30,23 @@ const publicFile = (sitePath: string) => path.join(PUBLIC, sitePath);
 
 const docs = [homeDoc, discoverDoc, buildDoc, docsDoc, aboutDoc, contactDoc, privacyDoc, termsDoc];
 
-test("each featured game's covers and gameplay clip exist on disk", () => {
+test("each featured game's covers exist on disk", () => {
   for (const game of featuredGames) {
-    for (const file of [game.preview, game.previewPortrait, game.clip]) {
+    for (const file of [game.preview, game.previewPortrait]) {
       if (file !== undefined) {
         const asset = statSync(publicFile(file));
         assert.ok(asset.isFile() && asset.size > 0, `${game.name} has an invalid ${file}`);
       }
+    }
+  }
+});
+
+test("each featured game's clip is a cover video on its own address", () => {
+  for (const { clip, name, slug } of featuredGames) {
+    if (clip !== undefined) {
+      const { origin, pathname } = new URL(clip);
+      assert.equal(origin, gameUrl(slug), name);
+      assert.match(pathname, /^\/__vg\/cover\/[0-9a-f]{16}\.(?:mp4|webm)$/u, name);
     }
   }
 });

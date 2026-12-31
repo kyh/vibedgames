@@ -25,10 +25,10 @@ One agent, Zero, runs the studio, and the rest do the work:
   itself, and never waits for you.
 - **Agents work at the same time.** Each has a thread: one goal, a Claude Code or Codex session that
   it resumes, and its own Git worktree. It may start subagents. `--threads` sets how many run at once
-  (3 by default). Until the first playable build lands, only one engineer works at a time.
+  (4 by default). Until the first playable build lands, only one engineer works at a time.
 - **Code guards the game, not an agent.** Work lands one thread at a time, and only when `typecheck`
-  and `build` pass on it merged with the game. A build goes live only after a playtester gave it 4
-  out of 5 or more in every part, with no blockers.
+  and `build` pass on it merged with the game. A build goes live only after four critics who
+  see it for the first time each gave it 8 out of 10 or more in every part, with no blockers.
 - **You approve what is published.** Work goes on while a build waits for you.
 - **Everything is on disk.** A game survives crashes and restarts, and goes on where it stopped.
 
@@ -97,9 +97,11 @@ The studio can't run forever on the agents' word alone, so code enforces:
 - **Quality gate** — an agent's work lands only after `typecheck` + `build` pass
   on it merged with the game. On red, or on a conflict, the same agent gets it
   back with the output.
-- **Playtest score** — a playtester that sees the build for the first time scores
-  the first 30 seconds, the core mechanic, feel, look, sound and stability. Zero
-  can't overrule a score.
+- **Review** — four new critics judge each build side by side, against games people
+  pay for. One plays it cold, one puts its pictures unlabelled among screenshots of
+  shipped games, one measures feel and sound, and one tries to break it or win
+  without looking. All four have to let it through. Zero can't overrule them, and
+  they never judge the same build twice.
 - **Git history** — everything that landed is a commit in the game
   (`.vgzero/` stays out of history), so a change that made things worse is a
   `git revert`.
@@ -125,7 +127,7 @@ a slug to resume, or something to build from up front: `--idea`, `--wishlist`,
 
 ### Deploys need your approval
 
-By default **nothing goes live without you.** When a build passes its playtest,
+By default **nothing goes live without you.** When a build passes its review,
 Zero says it is ready and goes on improving the game. Approve it with `a` or
 `pnpm approve-game <slug>`, and **that** build is published, even if the game has
 changed since. Approve earlier, and the next build that passes is published.
@@ -133,7 +135,7 @@ Approval grants **one** deployment. Pass `--auto-deploy` on `start` to publish
 every build that passes, unattended.
 
 If you like a build that did not pass, approve twice: the second time publishes
-the current build as it is. That needs at least one finished playtest.
+the current build as it is. That needs at least one critic's verdict.
 
 Deploys also require an authenticated `vg` CLI: when `vg` isn't logged in the
 build waits and work goes on — run `vg login` (or set `VG_TOKEN`) any time and it
@@ -201,17 +203,22 @@ and decides what may be published.
 
 | Role       | Agent                     | Does                                                                     |
 | ---------- | ------------------------- | ------------------------------------------------------------------------ |
-| `creative` | 💡 Creative director      | Compares directions, names the game, captures references for the preview |
+| `creative` | 💡 Creative director      | Compares directions, names the game, collects the shipped games to match |
 | `designer` | 🧭 Gameplay designer      | Writes the design document, milestones and proofs in `spec.md`           |
 | `visual`   | 🎥 Visual director        | Specifies framing, motion, UI and asset requirements in `visual.md`      |
 | `artist`   | 🎨 Artist                 | `vg generate` the art (sprites, VFX, backgrounds)                        |
+| `skeptic`  | 🧐 Skeptic                | Reads the plan before it is built, and says what will keep it ordinary   |
+| `sound`    | 🎧 Sound designer         | Music, effects, ambience and the mix                                     |
 | `engineer` | 🛠️ Engineer               | Scaffolds the game, builds the core loop, features, feel and fixes       |
-| `qa`       | 🔎 Adversarial playtester | Plays the build, reports findings and scores it                          |
+| `player`   | 🕹️ Critic: the player     | Plays it cold: the first 30 seconds, the core, the fifth run             |
+| `look`     | 🖼️ Critic: the picture    | Puts its captures unlabelled among shipped games', still and moving      |
+| `feel`     | 🥊 Critic: feel and sound | Times every input frame by frame, records and measures the sound         |
+| `qa`       | 🔎 Critic: the breaker    | Tries to break it, and to win without looking                            |
 | `shipper`  | 🚀 Shipper                | Only with your approval: `vg deploy ./dist` → `{slug}.vibedgames.com`    |
 
-The playbook starts with concept, spec and look, then one engineer builds the whole
+The playbook starts with concept, spec and look, and a skeptic who picks them apart. Then one engineer builds the whole
 game with plain stand-ins. From there two or three threads work at a time, each on
-its own files. A playtest comes once a full run has its real art and sound, then
+its own files. A review comes once a full run has its real art and sound, then
 fixes until it passes, and more rounds after that. There is no last step.
 
 ### Agent definitions (filesystem-first)
@@ -228,7 +235,13 @@ agents/
   designer/AGENT.md
   engineer/AGENT.md
   artist/AGENT.md
+  critics.md                # shared by the four critics
+  player/AGENT.md
+  look/AGENT.md
+  feel/AGENT.md
   qa/AGENT.md
+  skeptic/AGENT.md
+  sound/AGENT.md
   shipper/AGENT.md
 ```
 
@@ -250,11 +263,12 @@ what each one does. To retune a role, edit its prompt; no code change needed.
 Agents don't talk to each other. They report to Zero, and share
 `<workspace>/.vgzero/`, which every worktree links to:
 
-- `zero.db` — SQLite: what was said, the threads, playtest scores and one row per
+- `zero.db` — SQLite: what was said, the threads, the critics' scores and one row per
   turn. Many agents write it at once
 - `state.json` — the game's settings, name, spend and live URL
 - `concept.md`, `board.json`, `spec.md`, `visual.md`, `playtest.md` — the design
   documents, each with one owner
+- `refs/`, `review/` — screenshots of the shipped games to match, and what the critics captured
 - `memory/` — what the studio learned, one Markdown file per topic or role
 - `context.md` — optional operator brief / reference (from `--context`)
 - `directive.md` — what you last steered, until you change it
@@ -370,7 +384,7 @@ script name (the slug and any flags) is passed straight through. `pnpm typecheck
 | `--effort`          | `ultra`                | How hard agents on Codex think: `low`, `medium`, `high`, `xhigh`, `max` or `ultra`. Without that level on your plan or model, the highest below it. Zero itself uses `max` in place of `ultra`, because it hands out work through threads. Lower is faster and uses less quota. |
 | `--codex-model`     | `openai/gpt-6.3-astra` | Model for `--codex-roles` turns.                                                                                                                                                                                                                                                |
 | `--max-cycles`      | `0` (forever)          | Stop after N agent turns (lifetime count, persisted).                                                                                                                                                                                                                           |
-| `--threads`         | `3`                    | How many agents work at once.                                                                                                                                                                                                                                                   |
+| `--threads`         | `4`                    | How many agents work at once.                                                                                                                                                                                                                                                   |
 | `--max-turns`       | `40`                   | Per-session agentic turn ceiling, on Claude Code only: Codex has none, so it is refused there. `--session-timeout` bounds both.                                                                                                                                                 |
 | `--idle-timeout`    | `45`                   | Kill an agent that emits no output for this many minutes (0 disables).                                                                                                                                                                                                          |
 | `--session-timeout` | `120`                  | Absolute cap on a single session, in minutes (0 disables).                                                                                                                                                                                                                      |

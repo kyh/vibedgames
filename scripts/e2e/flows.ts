@@ -335,7 +335,9 @@ export const FLOWS = {
       await card.hover();
       await page.waitForFunction(
         () => {
-          const clip = document.querySelector('video[src="/clips/paper-rush.mp4"]');
+          const clip = document.querySelector(
+            'video[src^="https://paper-rush.vibedgames.com/__vg/cover/"]',
+          );
 
           return clip instanceof HTMLVideoElement && !clip.paused && clip.currentTime > 0;
         },
@@ -427,10 +429,11 @@ export const FLOWS = {
       await field.fill(code);
       await page.waitForURL("**/home", { timeout: SEEN_WITHIN_MS });
 
-      await page.getByRole("button", { name: "Account menu" }).click();
+      const accountMenu = page.getByRole("button", { name: "Account menu" });
+      await accountMenu.click();
       await page.getByRole("menuitem", { name: "Sign out" }).click({ timeout: SEEN_WITHIN_MS });
       await page.waitForURL((url) => url.pathname !== "/home", { timeout: SEEN_WITHIN_MS });
-      await page.getByRole("button", { name: "Account menu" }).click();
+      await accountMenu.filter({ hasNotText: /\S/u }).click({ timeout: SEEN_WITHIN_MS });
       await page.getByRole("menuitem", { name: "Sign in" }).waitFor({ timeout: SEEN_WITHIN_MS });
 
       return [sent, refused, "Sign out, once signed in", "Sign in, once signed out"];

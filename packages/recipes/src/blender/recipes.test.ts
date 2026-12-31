@@ -6,7 +6,7 @@ import { after, before, describe, test } from "node:test";
 
 import type { Document } from "@gltf-transform/core";
 import { NodeIO } from "@gltf-transform/core";
-import { KHRONOS_EXTENSIONS } from "@gltf-transform/extensions";
+import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { z } from "zod";
 
 import { findTools, runRecipe } from "../index.ts";
@@ -19,7 +19,7 @@ const at = (name: string) => path.join(dir, name);
 const py = (name: string) => JSON.stringify(at(name));
 
 const read = async (file: string) =>
-  await new NodeIO().registerExtensions(KHRONOS_EXTENSIONS).read(file);
+  await new NodeIO().registerExtensions(ALL_EXTENSIONS).read(file);
 
 const execute = async (name: string, code: string) => {
   const { outputs } = await runRecipe("blender-execute-code", {
@@ -408,7 +408,7 @@ bpy.ops.export_scene.gltf(filepath=${py("hands.glb")}, export_apply=True)
     );
 
     const { result } = await runRecipe("rig", {
-      params: { clips: ["idle", "punch"], hold: ["right"], preview: false },
+      params: { clips: ["idle", "punch", "gun_aim"], hold: ["right"], preview: false },
       files: { model_url: at("hands.glb") },
       out: at("hands-rig"),
     });
@@ -441,8 +441,154 @@ for clip, side, least, most in (
 ):
     assert least < curl(clip, side) < most, (clip, side, curl(clip, side))
 assert bones["LeftThumb1"].head.y < bones["LeftHand"].head.y
+curl("gun_aim", "Right")
+apart = (bones["LeftGrip"].head - bones["RightGrip"].head).length
+assert apart < 0.08, apart
 `,
     );
+  });
+
+  test("a glove's spread fingers bend one by one, and a big boot doesn't hold up a knee", async () => {
+    await execute(
+      "glove",
+      `${FIGURE}
+for side in (1, -1):
+    wrist, way = Vector((side * 0.55, 0, 1.0)), Vector((side * 0.69, 0, -0.72)).normalized()
+    limb(wrist, wrist + way * 0.08, 0.1)
+    for y in (-0.15, 0, 0.15):
+        limb(wrist + way * 0.08, wrist + way * 0.24 + Vector((0, y, 0)), 0.08)
+    limb(wrist, wrist + way * 0.02 + Vector((0, -0.18, 0)), 0.06)
+    limb((side * 0.13, -0.08, 0.07), (side * 0.13, -0.14, 0.07), 0.16)
+bpy.ops.object.select_all(action="SELECT")
+bpy.context.view_layer.objects.active = bpy.context.scene.objects[0]
+bpy.ops.object.join()
+remesh = bpy.context.object.modifiers.new("remesh", "REMESH")
+remesh.mode, remesh.voxel_size = "VOXEL", 0.02
+bpy.ops.export_scene.gltf(filepath=${py("glove.glb")}, export_apply=True)
+`,
+    );
+
+    const { result } = await runRecipe("rig", {
+      params: { clips: ["death"], preview: false },
+      files: { model_url: at("glove.glb") },
+      out: at("glove-rig"),
+    });
+
+    assert.doesNotMatch(JSON.stringify(result), /hand is/u);
+
+    await execute(
+      "glove-check",
+      `
+import bpy
+import numpy as np
+bpy.ops.import_scene.gltf(filepath=${py("glove-rig/model.glb")}, disable_bone_shape=True)
+rig = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
+for side in ("Left", "Right"):
+    for finger in ("Fingers1", "FingersB1", "FingersC1"):
+        assert side + finger in rig.pose.bones, [b.name for b in rig.pose.bones]
+for track in rig.animation_data.nla_tracks:
+    track.mute = True
+death = bpy.data.actions["death"]
+rig.animation_data.action = death
+rig.animation_data.action_slot = death.slots[0]
+heights = []
+for frame in range(int(death.frame_range[1])):
+    bpy.context.scene.frame_set(frame)
+    bones = rig.pose.bones
+    if bones["Hips"].head.z > 0.3:
+        heights.append(min(bones[s + "Leg"].head.z for s in ("Left", "Right")))
+assert min(heights) < 0.11, min(heights)
+`,
+    );
+  });
+
+  test("a cape hangs from the hips down, and wide boots stay apart", async () => {
+    await execute(
+      "cape",
+      `${FIGURE}
+for side in (1, -1):
+    limb((side * 0.2, 0, 0.15), (side * 0.2, -0.05, 0.15), 0.3)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0.21, 0.9))
+cape = bpy.context.object
+cape.scale = (0.5, 0.02, 1.08)
+cape.rotation_euler.x = 0.18
+bpy.ops.object.modifier_add(type="SUBSURF")
+cape.modifiers[0].subdivision_type, cape.modifiers[0].levels = "SIMPLE", 4
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.export_scene.gltf(filepath=${py("cape.glb")}, export_apply=True)
+`,
+    );
+    await runRecipe("rig", {
+      params: { clips: ["idle"], height_meters: 1.7, preview: false },
+      files: { model_url: at("cape.glb") },
+      out: at("cape-rig"),
+    });
+    await execute(
+      "cape-check",
+      `
+import bpy
+bpy.ops.import_scene.gltf(filepath=${py("cape-rig/model.glb")}, disable_bone_shape=True)
+seen = 0
+for o in bpy.context.scene.objects:
+    if o.type != "MESH":
+        continue
+    names = {g.index: g.name for g in o.vertex_groups}
+    for v in o.data.vertices:
+        if v.co.y > 0.2 and v.co.z < 0.6:
+            seen += 1
+            pulled = {names[g.group]: g.weight for g in v.groups if g.weight > 0.05}
+            assert all("Leg" in n or n == "Hips" for n in pulled), pulled
+assert seen > 20, seen
+rig = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
+for track in rig.animation_data.nla_tracks:
+    track.mute = True
+idle = bpy.data.actions["idle"]
+rig.animation_data.action = idle
+rig.animation_data.action_slot = idle.slots[0]
+bpy.context.scene.frame_set(20)
+apart = (rig.pose.bones["LeftFoot"].head - rig.pose.bones["RightFoot"].head).length
+assert apart > 0.27, apart
+`,
+    );
+  });
+
+  test("a robe that trails behind and hangs from the arms hides neither the front nor the shoulders", async () => {
+    await execute(
+      "robe",
+      `${FIGURE}
+def panel(low, high):
+    low, high = Vector(low), Vector(high)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(low + high) / 2)
+    bpy.context.object.scale = high - low
+
+panel((-0.28, -0.08, 0), (0.28, 0.32, 0.5))
+for side in (1, -1):
+    for i in range(9):
+        x = 0.14 + 0.04 * i
+        panel((side * x, 0, 0.55), (side * (x + 0.045), 0.1, 1.42 - 1.05 * (x - 0.12)))
+bpy.ops.object.select_all(action="SELECT")
+bpy.context.view_layer.objects.active = bpy.context.scene.objects[0]
+bpy.ops.object.join()
+bpy.ops.export_scene.gltf(filepath=${py("robe.glb")}, use_selection=True)
+`,
+    );
+
+    const { result } = await runRecipe("rig", {
+      params: { clips: ["idle"], preview: false },
+      files: { model_url: at("robe.glb") },
+      out: at("robe-rig"),
+    });
+
+    const { joints, turned } = z
+      .object({
+        joints: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])),
+        turned: z.number(),
+      })
+      .parse(result);
+
+    assert.equal(turned, 0);
+    assert.ok((joints.LeftArm?.[2] ?? 0) > 0.72, JSON.stringify(joints.LeftArm));
+    assert.ok((joints.LeftArm?.[0] ?? 1) < 0.15, JSON.stringify(joints.LeftArm));
   });
 
   test("a tank on the back and the valve under it move as one piece", async () => {

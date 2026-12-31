@@ -47,6 +47,7 @@ interface Job {
   recipe: string;
   seconds?: number;
   idleSeconds?: number;
+  endsOnWait?: boolean;
   staleRead?: boolean;
 }
 
@@ -87,6 +88,10 @@ const routeMedia: (request: UpstreamRequest) => UpstreamReply = (request) => {
 
   if (action === "out") {
     return answer({ error: "no longer kept" }, 404);
+  }
+
+  if (job.endsOnWait === true && request.url.searchParams.has("wait")) {
+    job.status = "done";
   }
 
   if (action === "final") {
@@ -186,7 +191,7 @@ const submit = async (userId = "user-1", withMedia = true) => {
 };
 
 const holdJob = async (jobId: string) =>
-  await holdRecipe(db, { jobId, recipe: "video-to-sheet", userId: "user-1" }, { maxRunning: 4 });
+  await holdRecipe(db, { jobId, recipe: "video-to-sheet", userId: "user-1" }, { maxRunning: 8 });
 
 const ledgerKinds = async () => {
   const entries = await db.select().from(creditEntry);
@@ -393,44 +398,54 @@ describe("hosted recipe jobs", () => {
     assert.deepEqual(await ledgerKinds(), []);
   });
 
-  test("refuses at a zero balance, and past four running jobs", async () => {
+  test("refuses at a zero balance, and past eight running jobs", async () => {
     await seedUser(0);
     await assert.rejects(submit(), /insufficient_credits/u);
     assert.deepEqual(await ledgerKinds(), []);
 
     await seedUser(MICRO_PER_USD);
-    assert.ok(await holdJob("rcp_tools_a"));
-    assert.ok(await holdJob("rcp_tools_b"));
-    assert.ok(await holdJob("rcp_tools_c"));
-    assert.ok(await holdJob("rcp_tools_d"));
+
+    const held = await Promise.all(
+      Array.from({ length: 8 }, async (_, index) => await holdJob(`rcp_tools_${index}`)),
+    );
+
+    assert.ok(held.every(Boolean));
     await assert.rejects(submit(), /already running/u);
   });
 
   test("names the jobs in the way, and makes room itself when one has ended", async () => {
-    const first = await submit();
-    const second = await submit();
-    const third = await submit();
-    const fourth = await submit();
+    const held = await Promise.all(Array.from({ length: 8 }, async () => await submit()));
 
     await assert.rejects(submit(), (error: Error) =>
-      [first, second, third, fourth].every((job) => error.message.includes(job.job_id)),
+      held.every((job) => error.message.includes(job.job_id)),
     );
 
-    const ended = jobs.get(second.job_id);
+    const ended = jobs.get(held[1]?.job_id ?? "");
     assert.ok(ended);
     ended.status = "done";
     const next = await submit();
     assert.equal(next.status, "queued");
   });
 
-  test("runs four jobs when ten are submitted at once", async () => {
+  test("waits for a job to end when the account is full, then starts", async () => {
+    const [first] = await Promise.all(Array.from({ length: 8 }, async () => await submit()));
+    const job = jobs.get(first?.job_id ?? "");
+    assert.ok(job);
+    job.endsOnWait = true;
+
+    const next = await submit();
+    assert.equal(next.status, "queued");
+    assert.equal(started.length, 9);
+  });
+
+  test("runs eight jobs when ten are submitted at once", async () => {
     const outcomes = await Promise.allSettled(
       Array.from({ length: 10 }, async () => await submit()),
     );
 
     const refused = outcomes.filter((outcome) => outcome.status === "rejected");
-    assert.equal(started.length, 4);
-    assert.equal(refused.length, 6);
+    assert.equal(started.length, 8);
+    assert.equal(refused.length, 2);
 
     for (const { reason } of refused) {
       assert.match(String(reason), /already running/u);

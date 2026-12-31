@@ -16,7 +16,9 @@ Your working directory is your own copy of the game, on your own branch. Other a
 - concept.md, board.json: the creative direction (creative director)
 - spec.md: the game design document, with a "Features & iterations" log (designer)
 - visual.md: the visual production guide (visual director)
-- playtest.md: findings, newest at the bottom (playtester)
+- refs/: screenshots of shipped games, the bar for this one, listed in SOURCES.md (creative director)
+- playtest.md: what was found broken, newest at the bottom (the `qa` critic)
+- review/: what the critics captured
 - memory/: what the studio has learned, one file per topic
 
 Change a document only if it is yours, with one exception: when your goal changes what spec.md or visual.md says, such as a new score to reach, correct that line in the same turn. If a document is wrong in another way, say so in your report.
@@ -52,6 +54,8 @@ A task can open with INSPIRATION: one Steam game, with a folder of its store pag
 
 ## Quality
 
-This is a real game that people will play, not a tech demo. Never leave placeholder or template art or logos. Your Vibedgames skills are how this studio works: read them before you start and follow them, and use the `vg` CLI. Read concept.md before design, and visual.md before you make assets, write code or review the game.
+This is a real game that people will play, not a tech demo. Never leave placeholder or template art or logos. Your Vibedgames skills are how this studio works: read them before you start and follow them, and use the `vg` CLI. Read concept.md before design, and visual.md before you make assets or write code.
+
+The bar is a well-reviewed game people pay for, not a good browser game. Critics who don't know you will put this game's pictures among those in `.vgzero/refs/`, unlabelled, and play it next to what is on sale. So before you report anything a player sees, hears or does, put it next to the best game you know that does the same, find where yours is weaker, and fix that first. "Good enough for a browser game" is a reason to go on, not to stop.
 
 Run checks in the FOREGROUND and wait for them. A playtest, build or install left in the background outlives your turn, and its result is lost.
