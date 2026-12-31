@@ -737,9 +737,6 @@ importers:
         specifier: ^0.187.0
         version: 0.187.0
     devDependencies:
-      '@gltf-transform/core':
-        specifier: ^4.5.1
-        version: 4.5.1
       '@kyh/tsconfig':
         specifier: 'catalog:'
         version: 1.4.1(typescript@7.1.2)

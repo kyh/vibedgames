@@ -11,7 +11,7 @@ export const referencesDoc: Doc = {
     {
       code: [
         'vg references search "heavy sword hit"   # find one',
-        "vg references get hit-burst              # copy its source and pictures into the game",
+        "vg references get <id>                   # copy an effect in, or save a clip's frames",
       ].join("\n"),
       kind: "code",
       lang: "sh",

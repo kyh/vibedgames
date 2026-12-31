@@ -4,6 +4,17 @@
 
 - **Breaking:** 39 skills renamed so every name starts with a verb (`game-playbook` is `make-game`, `phaser` is `use-phaser`). `vg skills` lists them, and `vg update` swaps the installed ones
 
+## 0.15.0 — 2026-12-31
+
+- `vg references search` and `get`: a library of effects to copy into three.js and Phaser games, and clips of games to study frame by frame; no login needed. `add` is for its admins
+- `vg blender low-poly` cuts a GLB's triangles and rebakes its textures, rig kept
+- `vg blender repaint` paints a GLB from pictures of it; `--only_changes` paints just what you edited in a `vg blender render --engine paint` picture
+- `vg blender render` takes `left` and `right` views
+- `vg asset sprite-prompt` can repair one frame of a board (`--frame`, `--wrong`) and colour a walk's legs (`--paint-legs`); `vg asset process-sheet --patch board.png --patch-frames 4,6` swaps in the repaired frames
+- `vg generate image` defaults to GPT Image 2.6
+- `vg generate 3d` takes several views of the subject
+- uploads live on vibedgames.com for 30 days, up to 100 MB (was 50)
+
 ## 0.14.0 — 2026-12-29
 
 - `vg animation` checks and films a game's motion through its open Animation Lab viewer (`@vibedgames/animation-lab`): `list`, `describe`, `analyze`, `test`, `inspect`, `frame`, `capture`, `record`, `baseline`, `compare`, `guidance`
