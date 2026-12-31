@@ -14,8 +14,5 @@ export const e2eChromium = () => text(process.env.E2E_CHROMIUM);
 /** A Chromium for `pnpm eval:visual` other than playwright-core's. */
 export const benchmarkChromium = () => text(process.env.CHROMIUM_PATH);
 
-/** The key pair `pnpm blob` signs its uploads with, scoped to the `vibedgames-assets` bucket. */
-export const assetsKey = () => ({
-  accessKeyId: text(process.env.VG_ASSETS_ACCESS_KEY_ID),
-  secretAccessKey: text(process.env.VG_ASSETS_SECRET_ACCESS_KEY),
-});
+/** The credential `vg` and `pnpm blob` act with on the live site. Unset where a cloud session's proxy adds it. */
+export const vgToken = () => text(process.env.VG_TOKEN);

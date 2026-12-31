@@ -2,34 +2,25 @@ import { readFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
-import { AwsClient } from "aws4fetch";
-
 import { contentTypeForPath } from "@repo/contract/games/content-types";
 import { SITE_URL } from "@repo/contract/games/featured-games";
 import { isSiteMediaKey, siteMediaUrl } from "@repo/contract/site/site-media";
 
-import { assetsKey } from "./env.ts";
+import { describeResponse } from "./app-session.ts";
+import { vgToken } from "./env.ts";
 
 const USAGE = `Usage:
   pnpm blob put <file> --key <key>   Upload a file to a new key; a key in use is refused, never overwritten
   pnpm blob del <key> [<key>…]       Delete keys
 
 A key is {folder}/{name}.{YYYYMMDD}.{ext}, such as covers/pong/clip.20261231.mp4.
---local works on the dev server's own bucket (pnpm dev:web) and needs no credentials.`;
+It acts as an admin: VG_TOKEN, or a key the cloud environment adds to requests.
+--local works on the dev server's own bucket (pnpm dev:web) as the seeded admin.`;
 
-const BUCKET = "vibedgames-assets";
+const LOCAL = { site: "http://localhost:5173", token: "dev-local-session-token-0000000000" };
 
-const LIVE = {
-  bucket: `https://2afe2480349f71d80252735bbade2c93.r2.cloudflarestorage.com/${BUCKET}`,
-  site: SITE_URL,
-};
-
-const LOCAL = {
-  accessKeyId: "local",
-  bucket: `http://localhost:5173/cdn-cgi/local/r2/s3/${BUCKET}`,
-  secretAccessKey: "local",
-  site: "http://localhost:5173",
-};
+// WARNING: a cloud environment's network secret replaces this header on the way out, so it is sent even with no token.
+const LIVE = { site: SITE_URL, token: vgToken() ?? "added-by-the-network" };
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -40,19 +31,22 @@ const { positionals, values } = parseArgs({
   },
 });
 
-const { accessKeyId, bucket, secretAccessKey, site } =
-  values.local === true ? LOCAL : { ...LIVE, ...assetsKey() };
+const { site, token } = values.local === true ? LOCAL : LIVE;
 
-const storage = async (method: string, key: string, init: RequestInit = {}) => {
-  if (accessKeyId === undefined || secretAccessKey === undefined) {
-    throw new Error(
-      "VG_ASSETS_ACCESS_KEY_ID and VG_ASSETS_SECRET_ACCESS_KEY are not set (AGENTS.md, Site media)",
-    );
+const send = async (method: string, key: string, init: RequestInit = {}) => {
+  const response = await fetch(siteMediaUrl(site, key), {
+    ...init,
+    headers: { authorization: `Bearer ${token}` },
+    method,
+  });
+
+  if (response.status === 401) {
+    throw new Error(`${site} needs an admin's API key (AGENTS.md, Site media)`);
   }
 
-  const client = new AwsClient({ accessKeyId, region: "auto", secretAccessKey, service: "s3" });
-
-  return await client.fetch(`${bucket}/${key}`, { ...init, method });
+  if (!response.ok) {
+    throw new Error(`${site} refused: ${await describeResponse(response)}`);
+  }
 };
 
 const checkKey = (key: string) => {
@@ -60,9 +54,6 @@ const checkKey = (key: string) => {
     throw new Error(`"${key}" is not a key.\n\n${USAGE}`);
   }
 };
-
-const refusal = async (response: Response) =>
-  new Error(`Storage answered ${response.status}: ${await response.text()}`);
 
 const served: (url: string, attempts: number) => Promise<Response> = async (url, attempts) => {
   const response = await fetch(url, { method: "HEAD" });
@@ -85,18 +76,7 @@ const put = async (file: string, key: string) => {
     throw new Error(`${file} and ${key} are different types of file`);
   }
 
-  const response = await storage("PUT", key, {
-    body: await readFile(file),
-    headers: { "content-type": contentType, "if-none-match": "*" },
-  });
-
-  if (response.status === 412) {
-    throw new Error(`${key} is in use. Browsers keep it for a year, so give this file a new key.`);
-  }
-
-  if (!response.ok) {
-    throw await refusal(response);
-  }
+  await send("PUT", key, { body: await readFile(file) });
 
   const url = siteMediaUrl(site, key);
   const { headers, status } = await served(url, 10);
@@ -111,11 +91,7 @@ const put = async (file: string, key: string) => {
 const del = async (key: string) => {
   checkKey(key);
 
-  const response = await storage("DELETE", key);
-
-  if (!response.ok) {
-    throw await refusal(response);
-  }
+  await send("DELETE", key);
 
   console.log(`Deleted ${key}`);
 };

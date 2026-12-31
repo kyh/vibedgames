@@ -46,10 +46,7 @@ const deployedOnly = { AI: bindings.ai() };
 
 // WARNING: no Preview binds this: it is the live site's own media, which a Preview reads from production's URLs.
 const siteMedia = {
-  ASSETS_BUCKET: bindings.r2({
-    dev: { experimentalS3Credentials: { accessKeyId: "local", secretAccessKey: "local" } },
-    name: "vibedgames-assets",
-  }),
+  ASSETS_BUCKET: bindings.r2({ name: "vibedgames-assets" }),
 };
 
 const optionalSecrets = {
