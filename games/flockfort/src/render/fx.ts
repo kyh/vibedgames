@@ -1083,6 +1083,23 @@ export class Fx {
     );
   }
 
+  /** Fury coming off an enraged wolf. */
+  fume(x: number, z: number, now: number) {
+    const side = some(0.45, 0.95) * (Math.random() < 0.5 ? -1 : 1);
+    this.stroke("puff", ["#ffb340", "#e8442e"], now, {
+      drag: 1,
+      grow: 0.4,
+      life: some(0.5, 0.85),
+      size: some(0.38, 0.62),
+      turn: some(0, TAU),
+      vx: side * 0.4,
+      vy: some(1.6, 2.8),
+      x: x + side,
+      y: some(0.4, 1.5),
+      z: z + 0.1,
+    });
+  }
+
   /** The edge of the mist: small curls that ride round it, so in and out are plain. */
   rim(x: number, z: number, now: number, reach: number) {
     const a = Math.random() * TAU;

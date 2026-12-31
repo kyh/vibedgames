@@ -9,7 +9,6 @@ import {
   playBuy,
   playCatch,
   playClick,
-  playDig,
   playEnd,
   playHit,
   playLeap,
@@ -17,7 +16,9 @@ import {
   playMiss,
   playNo,
   playPower,
+  playRage,
   playRescue,
+  playShut,
   playSmash,
   playStack,
   playSwing,
@@ -51,9 +52,8 @@ import {
 import type { Cue, Pose, RoundInfo } from "./net/wire.ts";
 import type { View } from "./render/view.ts";
 import {
-  DIG_BEAT,
   DOZE,
-  LOITER_REACH,
+  RAGE_TIME,
   BODY_SEND_HZ,
   BOT_SEND_HZ,
   BRACE_CD,
@@ -121,7 +121,7 @@ const lerpPose = (p: Pose, q: Pose, k: number) => ({
 const REFUSALS = new Map([
   ["acorns", "Need acorns"],
   ["blocked", "Blocked"],
-  ["caught", "Dig!"],
+  ["caught", "You're caught"],
   ["dazed", "Seeing stars"],
   ["maxed", "Already at its best"],
   ["no prey", "No sheep in sight"],
@@ -207,6 +207,7 @@ export class Game {
   private paintedAt = { x: -1, y: -1 };
   private toldPhase = "";
   private toldCamp = false;
+  private toldRage = false;
   private toldFew = false;
   private touchedAt = 0;
   private dozing = false;
@@ -643,6 +644,7 @@ export class Game {
       patch.pieces = Object.fromEntries(
         [...world.pieces.values()].map((p) => [String(p.id), packPiece(p)]),
       );
+      patch.pen = [Math.round(world.worn * 100) / 100, world.shutUntil];
       patch.stones = Object.fromEntries(
         [...world.stones.values()].map((s) => [String(s.id), packStone(s)]),
       );
@@ -690,6 +692,10 @@ export class Game {
     }
 
     this.mirrorPieces(world, state, now);
+    const pen = arr(state.pen ?? []);
+    world.worn = num(pen[0]);
+    world.shutUntil = num(pen[1]);
+    world.count(now);
     world.felled.clear();
 
     for (const [key, due] of Object.entries(rec(state.felled))) {
@@ -887,7 +893,7 @@ export class Game {
       y: me.y + Math.sin(me.face) * ahead,
     };
 
-    this.scrape(me, read, now);
+    this.scrape(read);
 
     for (const id of read.commands) {
       this.command(world, me, id, now, point);
@@ -1127,7 +1133,7 @@ export class Game {
 
     const face = pointed ? Math.atan2(aim.y - me.y, aim.x - me.x) : me.face;
     me.face = face;
-    this.biteAt = now + World.biteGap(me, now);
+    this.biteAt = now + world.biteGap(me, now);
 
     if (this.client.isHost) {
       world.bite(me, face, now);
@@ -1150,12 +1156,6 @@ export class Game {
   ) {
     if (id.startsWith("learn")) {
       this.learn(world, me, slotOf(id));
-
-      return;
-    }
-
-    if (me.puff && id === "leap") {
-      this.dig(me, now);
 
       return;
     }
@@ -1191,37 +1191,11 @@ export class Game {
     }
   }
 
-  private scrape(me: Unit, read: ReturnType<Input["read"]>, now: number) {
+  private scrape(read: ReturnType<Input["read"]>) {
     this.walked ||= read.dx !== 0 || read.dy !== 0;
 
     for (const id of read.commands) {
       this.used.add(id);
-    }
-
-    if (me.puff && read.act && read.fresh) {
-      this.dig(me, now);
-    }
-  }
-
-  private dig(me: Unit, now: number) {
-    const early = me.digAt > now;
-
-    if (!World.dig(me, now)) {
-      this.hud.scraped(false);
-
-      if (!early) {
-        playNo();
-      }
-
-      return;
-    }
-
-    this.hud.scraped(true);
-    this.view.dug(me, now);
-    playDig(this.view.ear(me.x, me.y));
-
-    if (!this.client.isHost) {
-      this.client.sendToHost("do", { c: "dig" });
     }
   }
 
@@ -1309,9 +1283,6 @@ export class Game {
       world.brace(unit, now);
     } else if (id === "remove") {
       world.removeLast(unit);
-    } else if (id === "dig") {
-      unit.digAt -= 0.07;
-      World.dig(unit, now, DIG_BEAT);
     }
   }
 
@@ -1488,6 +1459,11 @@ export class Game {
         break;
       }
 
+      case "shut": {
+        this.tellShut(now);
+        break;
+      }
+
       case "cast": {
         this.tellCast(cue, world, now);
         break;
@@ -1585,21 +1561,47 @@ export class Game {
     }
   }
 
-  private warnCamp(world: World, me: Unit | null, now: number, dt: number) {
-    if (!this.client.isHost) {
-      world.linger(dt);
-      world.digOut(now, dt, false);
-    }
-
-    const close = me !== null && Math.hypot(me.x - MID, me.y - MID) < LOITER_REACH;
-    const held = [...world.units.values()].some((u) => u.puff);
-    const due = me?.team === "wolf" && close && held && world.haunted > 0.3;
+  private warnCamp(world: World, me: Unit | null, now: number) {
+    const due = me?.team === "wolf" && !world.shut && World.ringed(me) && world.worn > 0.45;
 
     if (due && !this.toldCamp) {
-      this.hud.shout("They dig faster while you wait here", now, 2.4, "bad");
+      this.hud.shout("Move on, or the pen shuts you out", now, 2, "bad");
     }
 
     this.toldCamp = due;
+  }
+
+  private warnRage(world: World, me: Unit | null, now: number) {
+    const raging = world.raging(now) && world.win === null;
+
+    if (raging && !this.toldRage && now < world.endAt - RAGE_TIME + 3) {
+      const wolf = me?.team === "wolf";
+      playRage();
+      this.hud.shout(
+        wolf ? "Enraged! Run and bite faster" : "The wolves are enraged! Hold on",
+        now,
+        2.6,
+        wolf ? "good" : "bad",
+      );
+    }
+
+    this.toldRage = raging;
+  }
+
+  private tellShut(now: number) {
+    const me = this.me();
+    playShut();
+
+    if (me?.team === "wolf") {
+      this.hud.shout("The pen shut you out!", now, 2.4, "bad");
+    } else {
+      const text =
+        me?.puff === true
+          ? "Wolves shut out! Help can reach you"
+          : "Wolves shut out! Free your friends";
+
+      this.hud.shout(text, now, 2.4, "good");
+    }
   }
 
   private warnFew(world: World, me: Unit | null, now: number) {
@@ -1619,16 +1621,6 @@ export class Game {
   }
 
   private tellRescue(cue: Cue, world: World, now: number, mine: boolean) {
-    if (cue.by === "") {
-      this.hud.tell(`${this.nameOf(world, cue.id)} dug out of the pen`, mine ? "mine" : "");
-
-      if (cue.id === this.id()) {
-        this.hud.shout("You dug out! Run!", now, 1.8, "good");
-      }
-
-      return;
-    }
-
     this.hud.tell(
       `${this.nameOf(world, cue.by)} freed ${this.nameOf(world, cue.id, "you")}`,
       mine ? "mine" : "",
@@ -1691,7 +1683,8 @@ export class Game {
 
     this.announcePhase(world, now, me);
 
-    this.warnCamp(world, me, now, dt);
+    this.warnCamp(world, me, now);
+    this.warnRage(world, me, now);
     this.warnFew(world, me, now);
     const over = this.finished(now);
 
@@ -1732,7 +1725,7 @@ export class Game {
     this.hud.waitFor(
       me ? Game.nearestFriend(world, me) : null,
       this.view.lingering ? null : me,
-      now,
+      world.shutUntil - now,
     );
     const pace = this.hud.faded ? 0.3 : 1;
     const { shouting } = this.hud;
@@ -1794,6 +1787,11 @@ export class Game {
         id: "smash",
         text: "You don't fit through one-tile gaps. Bite walls and trees to break them.",
         wants: now > world.huntAt,
+      },
+      {
+        id: "pen",
+        text: "Don't sit at the pen. When its ring fills up, it throws the whole pack out.",
+        wants: world.worn > 0.2 && World.ringed(me),
       },
       { id: "combo", text: combo, wants: me.ranks.filter((n) => n > 0).length > 1 },
     ];

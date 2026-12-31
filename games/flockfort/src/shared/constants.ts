@@ -43,34 +43,22 @@ export const RESCUE_REACH = 1.15;
 /** Seconds a wolf's player can do nothing before a bot hunts for them. */
 export const DOZE = 15;
 
-/** A wolf this close to the pen is hanging round it. */
-export const LOITER_REACH = 14;
+/** The pen's ring: how far out a wolf counts as hanging round the pen. */
+export const RING = 9.5;
 
-/** From here on a wolf no longer counts; between the two it counts in part. */
-export const LOITER_FAR = 19;
+/** Seconds the pack may spend inside the ring, all wolves together, while a sheep is held. */
+export const WELCOME = 8;
 
-/** Seconds of hanging round before it tells: passing by hardly counts. */
-export const HAUNT_TIME = 10;
+/** Seconds away it takes for a worn-out welcome to come all the way back. */
+export const WELCOME_BACK = 20;
 
-/** Seconds a caught sheep takes to dig out by itself, with nobody helping and no wolf near. */
-export const DIG_TIME = 70;
+/** Seconds the ring keeps the pack out once its welcome is worn out. */
+export const SHUT_TIME = 12;
 
-/** Seconds more it takes for each time a sheep has dug out already: the ground gets harder. */
-export const DIG_HARDER = 30;
-
-/** Digging has a beat. A scrape on the beat is worth this many seconds. */
-export const DIG_BEAT = 1.1;
-export const DIG_TAP = 2.2;
-
-/** How far off the beat a scrape still counts, and how long one that misses costs. */
-export const DIG_SLACK = 0.17;
-export const DIG_GAP = 0.45;
-
-/** How much faster a bot digs, for the taps it doesn't make. */
-export const DIG_BOT = 1.4;
-
-/** How much faster everyone digs while a wolf hangs round the pen. */
-export const DIG_HAUNTED = 1;
+/** The last seconds of a round, when the wolves are enraged: they run and bite this much faster. */
+export const RAGE_TIME = 30;
+export const RAGE_SPEED = 1.15;
+export const RAGE_BITE = 1.35;
 
 /** With this few sheep free, the wolves smell where they are. */
 export const FEW = 2;
@@ -185,7 +173,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
   },
   bellows: {
     combo: "blows further",
-    cost: 11,
+    cost: 9,
     hint: "blows wolves back and slows them",
     hp: 90,
     label: "Bellows",
@@ -212,7 +200,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
   },
   coil: {
     combo: "",
-    cost: 34,
+    cost: 30,
     hint: "zaps up to three wolves, twice as long if they are slowed",
     hp: 220,
     label: "Storm coil",
@@ -224,7 +212,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "",
     cost: 1,
     hint: "a wall that pays you back when it breaks",
-    hp: 84,
+    hp: 98,
     label: "Crate",
     role: "wall",
     size: 2,

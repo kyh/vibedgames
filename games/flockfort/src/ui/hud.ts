@@ -14,13 +14,13 @@ import {
   topRank,
 } from "../shared/breeds.ts";
 import type { Ability, Breed, Picks } from "../shared/breeds.ts";
-import { DIG_BEAT, DIG_SLACK, GRID, PIECES, WARES, WARE_SPECS } from "../shared/constants.ts";
+import { GRID, PIECES, RAGE_TIME, WARES, WARE_SPECS } from "../shared/constants.ts";
 import type { PieceKind, Ware } from "../shared/constants.ts";
 import { TILE } from "../sim/map.ts";
 import type { Stamps } from "../render/forts.ts";
 import type { Relief } from "../sim/relief.ts";
-import { World, canLearn, starOf } from "../sim/world.ts";
-import type { Team, Unit } from "../sim/world.ts";
+import { canLearn, starOf } from "../sim/world.ts";
+import type { Team, Unit, World } from "../sim/world.ts";
 import { button, el, picture, set } from "./dom.ts";
 import { icon } from "./icons.ts";
 import type { IconName } from "./icons.ts";
@@ -153,7 +153,6 @@ const clock = (s: number) => {
 
 const LETTERS = ["F", "l", "o", "c", "k", "f", "o", "r", "t"];
 
-const LEARNT = 40;
 const CRAG = [160, 156, 184] as const;
 const SCAR = [214, 200, 178] as const;
 const FORD = [150, 222, 214] as const;
@@ -284,8 +283,6 @@ export class Hud {
   private boxes: DOMRect[] = [];
   private readonly waitArrow = el("span", "wait-arrow", "➤");
   private readonly waitText = el("span", "wait-text");
-  private readonly digBar = el("span", "dig-bar");
-  private readonly dig = el("button", "dig", "Dig!");
   private readonly stick = el("div", "stick-cue");
   private readonly land = pen();
   private readonly map: HTMLCanvasElement = el("canvas", "map");
@@ -344,15 +341,8 @@ export class Hud {
     this.stick.hidden = true;
     this.stick.append(el("i", ""));
     const words = el("div", "wait-words");
-    words.append(el("strong", "", "You're in the pen"), this.waitText, this.digBar);
-    const { dig } = this;
-    dig.type = "button";
-    dig.append(el("span", "key", "Space"), el("i", "dig-ring"));
-    dig.addEventListener("pointerdown", (event) => {
-      event.stopPropagation();
-      this.handlers.onCommand("leap");
-    });
-    this.wait.append(this.waitArrow, words, dig);
+    words.append(el("strong", "", "You're in the pen"), this.waitText);
+    this.wait.append(this.waitArrow, words);
     sealPointerEvents(this.wait, { keepClick: () => true });
     sealPointerEvents(this.cards, { keepClick: () => true });
     sealPointerEvents(this.skills, { keepClick: () => true });
@@ -648,7 +638,8 @@ export class Hud {
     const team = this.team ?? "sheep";
     const wait = team === "sheep" ? "until wolves wake" : "until you're out";
     set(this.clockNote, hiding ? wait : "to the bell");
-    this.clock.classList.toggle("late", !hiding && left < 30);
+    this.clock.classList.toggle("late", !hiding && left < RAGE_TIME);
+    this.root.classList.toggle("raging", world.raging(now) && world.win === null);
     const night = world.isNight(now);
 
     if (night !== this.skyNight) {
@@ -696,13 +687,6 @@ export class Hud {
     this.stick.hidden = !on;
   }
 
-  /** The dig button jumps for a scrape on the beat and shakes its head at one that isn't. */
-  scraped(good: boolean) {
-    this.dig.classList.remove("good", "bad");
-    this.dig.getBoundingClientRect();
-    this.dig.classList.add(good ? "good" : "bad");
-  }
-
   /** One line of teaching, or "" for none. */
   teach(text: string) {
     set(this.coach, text);
@@ -710,7 +694,7 @@ export class Hud {
   }
 
   /** While caught: which way the nearest free friend is, and how far. */
-  waitFor(friend: { name: string; x: number; y: number } | null, me: Unit | null, now: number) {
+  waitFor(friend: { name: string; x: number; y: number } | null, me: Unit | null, shut: number) {
     this.wait.hidden = me?.puff !== true;
 
     if (!me || !me.puff) {
@@ -718,14 +702,9 @@ export class Hud {
     }
 
     this.waitArrow.hidden = friend === null;
-    this.digBar.style.setProperty("--k", World.digShare(me).toFixed(3));
-    const beat = Math.max(0, now - me.graceUntil) % DIG_BEAT;
-    this.dig.style.setProperty("--beat", (beat / DIG_BEAT).toFixed(3));
-    this.dig.classList.toggle("ripe", World.offBeat(me, now) <= DIG_SLACK);
 
-    if (me.digs === 0 && me.dug < LEARNT) {
-      const press = document.body.classList.contains("touch") ? "Tap Dig" : "Press Space";
-      set(this.waitText, `${press} each time the ring closes. You come up on the side you face.`);
+    if (shut > 0) {
+      set(this.waitText, `Wolves are shut out for ${Math.ceil(shut)} s. Hang on!`);
     } else if (friend) {
       set(this.waitText, `${friend.name} can free you with one touch.`);
     } else {

@@ -165,13 +165,6 @@ export const playBuild = (place: Place) => {
   hiss(b, 1400, [0, 0.06], 0.3);
 };
 
-/** One scrape of hooves in earth. */
-export const playDig = (place: Place) => {
-  const b = bus("dig", 0.08, place, 0.5);
-  hiss(b, 700 + Math.random() * 300, [0, 0.13], 0.5);
-  tone(b, "sine", [150 + Math.random() * 30, 80], [0, 0.09], 0.5);
-};
-
 export const playHit = (place: Place) => {
   const b = bus("hit", 0.06, place, 0.6);
   tone(b, "triangle", [230 + Math.random() * 40, 110], [0, 0.09], 0.7);
@@ -411,6 +404,27 @@ export const playBell = () => {
 
   for (const f of [392, 784, 1176]) {
     tone(b, "sine", [f, f], [0, 1.4], 0.35);
+  }
+};
+
+/** The hedge of light springs up round the pen. */
+export const playShut = () => {
+  const b = bus("shut", 0.5, HERE, 0.6);
+
+  for (const [i, f] of [294, 440, 587, 880].entries()) {
+    tone(b, "triangle", [f, f * 1.01], [i * 0.06, 0.5], 0.35);
+  }
+
+  hiss(b, 2400, [0, 0.35], 0.25);
+};
+
+/** The whole pack howls for the last half minute. */
+export const playRage = () => {
+  const b = bus("rage", 1, HERE, 0.8);
+
+  for (const [i, f] of [180, 220, 262].entries()) {
+    tone(b, "triangle", [f, f * 2.3], [i * 0.16, 0.5], 0.4);
+    tone(b, "triangle", [f * 2.3, f * 1.7], [i * 0.16 + 0.46, 0.9], 0.36);
   }
 };
 

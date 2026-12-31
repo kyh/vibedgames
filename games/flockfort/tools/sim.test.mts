@@ -22,15 +22,16 @@ import {
   AGAIN,
   AGAIN_GRACE,
   GRACE,
-  LOITER_FAR,
   RESCUE_PAY,
-  DIG_BEAT,
-  DIG_HARDER,
-  DIG_TAP,
   CHARGE_WIND,
-  DIG_TIME,
   PIECES,
+  RAGE_BITE,
+  RAGE_SPEED,
+  RAGE_TIME,
   REGROW,
+  RING,
+  SHUT_TIME,
+  WELCOME,
   SHOVE_REST,
   SEATS,
   WOLVES,
@@ -131,31 +132,22 @@ const hideInGrove = (seed: number) => {
   return false;
 };
 
-const digging = (every: number, far: number, digs = 0) => {
+const camping = (every: number, stay: number) => {
   const { sheep, wolf, world } = yard();
   const friend = newUnit("f", "F", "sheep", 1, false);
   world.units.set("f", Object.assign(friend, { x: 8, y: 8 }));
-  Object.assign(sheep, { bot: false, digs, graceUntil: HUNT, puff: true, x: MID, y: MID });
-  let tapAt = HUNT;
+  Object.assign(sheep, { bot: false, graceUntil: HUNT, puff: true, x: MID, y: MID });
 
-  for (let now = HUNT; now < HUNT + DIG_TIME * 3; now += 0.05) {
-    Object.assign(wolf, { x: MID, y: MID + far });
-
-    if (every > 0 && now >= tapAt) {
-      tapAt += every;
-      World.dig(sheep, now);
-    }
-
+  for (let now = HUNT; now < HUNT + WELCOME * 6; now += 0.05) {
+    Object.assign(wolf, { x: MID, y: MID + ((now - HUNT) % every < stay ? 4 : 20) });
     world.step(now, 0.05);
 
-    if (!sheep.puff) {
-      assert.ok(Math.hypot(sheep.x - MID, sheep.y - MID) > 9);
-
-      return now - HUNT;
+    if (world.shut) {
+      return { now, sheep, wolf, world };
     }
   }
 
-  return Infinity;
+  return { now: Infinity, sheep, wolf, world };
 };
 
 describe("the gap rule", () => {
@@ -442,15 +434,34 @@ describe("stacks", () => {
     assert.ok(world.pieces.has(a.id) && world.pieces.size === 1);
   });
 
-  it("lets a caught sheep dig itself out: sooner on the beat, later each time", () => {
-    const away = LOITER_FAR + 1;
-    const idle = digging(0, away);
-    const beat = digging(DIG_BEAT, away);
-    assert.ok(Math.abs(idle - DIG_TIME) < 1, `idle ${idle}`);
-    assert.ok(Math.abs(beat - DIG_TIME / (1 + DIG_TAP / DIG_BEAT)) < 2, `beat ${beat}`);
-    assert.ok(digging(0, 5) < idle * 0.7, "camped");
-    assert.ok(digging(0.2, away) > idle * 0.85, "mashing is no use");
-    assert.ok(digging(0, away, 1) > idle + DIG_HARDER * 0.9, "harder the second time");
+  it("shuts the pack out of the pen once it overstays, and lets it back later", () => {
+    const { now, sheep, wolf, world } = camping(1, 1);
+    assert.ok(Math.abs(now - HUNT - WELCOME) < 0.5, `shut after ${now - HUNT}`);
+
+    for (let t = now; t < now + 1; t += 0.05) {
+      World.glide(wolf, t);
+      world.step(t, 0.05);
+    }
+
+    assert.ok(wolf.hop === null && !World.ringed(wolf), "thrown out");
+    const [x, y] = [MID, MID + RING - 0.2];
+    assert.ok(!world.fits(wolf, x, y), "kept out");
+    assert.ok(world.fits(sheep, x, y), "sheep pass");
+    world.step(now + SHUT_TIME + 0.1, 0.05);
+    assert.ok(world.fits(wolf, x, y), "let back in");
+    assert.ok(sheep.puff, "only a friend can free it");
+  });
+
+  it("lets the pack pass by the pen as often as it likes", () => {
+    assert.equal(camping(12, 2).now, Infinity);
+  });
+
+  it("enrages the wolves for the last half minute", () => {
+    const { sheep, wolf, world } = yard();
+    const [calm, late] = [world.endAt - RAGE_TIME - 1, world.endAt - RAGE_TIME + 1];
+    assert.ok(Math.abs(world.speedOf(wolf, late) / world.speedOf(wolf, calm) - RAGE_SPEED) < 1e-6);
+    assert.ok(Math.abs(world.biteGap(wolf, calm) / world.biteGap(wolf, late) - RAGE_BITE) < 1e-6);
+    assert.equal(world.speedOf(sheep, late), world.speedOf(sheep, calm));
   });
 
   it("pays nothing for freeing the same sheep again at once", () => {

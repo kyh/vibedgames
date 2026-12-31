@@ -57,6 +57,23 @@ input {
   pointer-events: none;
   z-index: 10;
 }
+.hud::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.8s;
+  background: radial-gradient(ellipse at center, transparent 62%, rgba(214, 58, 32, 0.5) 108%);
+}
+.hud.raging:not(.over):not(.picking)::before {
+  opacity: 1;
+  animation: rage 1s ease-in-out infinite alternate;
+}
+@keyframes rage {
+  to {
+    opacity: 0.55;
+  }
+}
 .hud > * {
   position: absolute;
 }
@@ -692,68 +709,6 @@ input {
 .wait-text {
   font-size: 17px;
   font-weight: 600;
-}
-.dig-bar {
-  height: 12px;
-  margin-top: 7px;
-  overflow: hidden;
-  border-radius: 7px;
-  background: rgb(67 41 79 / 22%);
-}
-.dig-bar::before {
-  content: "";
-  display: block;
-  width: calc(var(--k, 0) * 100%);
-  height: 100%;
-  border-radius: 7px;
-  background: var(--teal);
-  transition: width 0.18s ease-out;
-}
-.dig {
-  position: relative;
-  flex: none;
-  margin: 6px 2px 6px 12px;
-  min-width: 92px;
-  min-height: 62px;
-  padding: 8px 18px;
-  border: 0;
-  border-radius: 20px;
-  font: inherit;
-  font-size: 22px;
-  font-weight: 800;
-  color: #fff;
-  cursor: pointer;
-  background: #d9722e;
-  box-shadow: inset 0 -5px 0 rgb(67 41 79 / 28%);
-  pointer-events: auto;
-  touch-action: manipulation;
-}
-.dig .key {
-  position: static;
-  display: block;
-  line-height: 1;
-}
-body.touch .dig .key {
-  display: none;
-}
-.dig.ripe {
-  background: #46a35f;
-}
-/* Closes on the button as the beat comes round. */
-.dig-ring {
-  position: absolute;
-  inset: calc(-3px - 13px * (1 - var(--beat, 0)));
-  border: 5px solid #fff6dc;
-  border-radius: calc(23px + 12px * (1 - var(--beat, 0)));
-  box-shadow: 0 0 0 2px var(--ink);
-  opacity: calc(0.25 + 0.75 * var(--beat, 0));
-  pointer-events: none;
-}
-.dig.good {
-  animation: bump 0.26s cubic-bezier(0.2, 1.8, 0.4, 1);
-}
-.dig.bad {
-  animation: refuse 0.24s linear;
 }
 @keyframes refuse {
   25% {
@@ -1446,6 +1401,7 @@ body.touch .purse {
 }
 @media (prefers-reduced-motion: reduce) {
   .letter,
+  .hud.raging:not(.over):not(.picking)::before,
   .banner.on,
   .ending-title,
   .purse.bump {

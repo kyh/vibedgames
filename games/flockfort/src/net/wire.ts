@@ -117,8 +117,6 @@ export const packUnit = (u: Unit) => {
     two(u.dazedUntil),
     two(u.markedUntil),
     two(u.rallyUntil),
-    Math.floor(u.dug),
-    u.digs,
   ];
 
   return row;
@@ -131,7 +129,6 @@ export const readUnit = (id: string, v: JsonValue, known: Unit | undefined) => {
   const four = (list: WireField) => [0, 1, 2, 3].map((i) => num(arr(list)[i]));
 
   const life = num(a[6]);
-  const dug = num(a[29]);
 
   Object.assign(unit, {
     bot: num(a[3]) === 1,
@@ -139,8 +136,6 @@ export const readUnit = (id: string, v: JsonValue, known: Unit | undefined) => {
     catches: num(a[16]),
     cloakUntil: num(a[12]),
     dazedUntil: num(a[26]),
-    digs: num(a[30]),
-    dug: unit.life === life && unit.puff ? Math.max(unit.dug, dug) : dug,
     fangs: num(a[7]),
     frenzy: num(a[8]),
     gold: num(a[5]),
@@ -276,6 +271,7 @@ const CUE_TYPES: WorldEvent["type"][] = [
   "over",
   "chop",
   "refund",
+  "shut",
 ];
 
 type PieceEvent = Extract<WorldEvent, { type: "build" | "hit" | "smash" | "drop" }>;
@@ -364,6 +360,11 @@ export const cueOf = (e: WorldEvent, where: (id: string) => { x: number; y: numb
 
     case "chop": {
       Object.assign(cue, { by: e.by, n: e.fell ? 1 : 0, x: e.x, y: e.y });
+      break;
+    }
+
+    case "shut": {
+      Object.assign(cue, { x: e.x, y: e.y });
       break;
     }
 

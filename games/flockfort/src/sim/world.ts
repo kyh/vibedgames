@@ -23,17 +23,6 @@ import {
   CRACK_TIME,
   DAZE_REST,
   LEAP_TIME,
-  HAUNT_TIME,
-  DIG_BEAT,
-  DIG_BOT,
-  DIG_GAP,
-  DIG_HARDER,
-  DIG_HAUNTED,
-  DIG_SLACK,
-  DIG_TAP,
-  DIG_TIME,
-  LOITER_FAR,
-  LOITER_REACH,
   MARK_POUNCE,
   RAISE_COST,
   TIERS,
@@ -47,7 +36,14 @@ import {
   PUFF_SPEED,
   PUP_HALF,
   RESCUE_PAY,
+  RAGE_BITE,
+  RAGE_SPEED,
+  RAGE_TIME,
   RESCUE_REACH,
+  RING,
+  SHUT_TIME,
+  WELCOME,
+  WELCOME_BACK,
   REGROW,
   REFUND,
   ROUND_TIME,
@@ -115,11 +111,6 @@ export interface Unit {
   hasteUntil: number;
   cloakUntil: number;
   graceUntil: number;
-  /** Seconds of digging done in the pen, and when the next tap counts. */
-  dug: number;
-  /** How many times it has dug itself out. */
-  digs: number;
-  digAt: number;
   biteAt: number;
   buildAt: number;
   skillAt: number;
@@ -180,6 +171,7 @@ export type WorldEvent =
   | { type: "boulder"; x: number; y: number; at: number }
   | { type: "work"; piece: Piece; kind: PieceKind; to: string; x: number; y: number }
   | { type: "buy"; id: string; ware: Ware }
+  | { type: "shut"; x: number; y: number }
   | { type: "over"; win: Team };
 
 export const newUnit = (
@@ -199,9 +191,6 @@ export const newUnit = (
     catches: 0,
     cloakUntil: 0,
     dazedUntil: 0,
-    digAt: 0,
-    digs: 0,
-    dug: 0,
     face: 0,
     fangs: 0,
     frenzy: 0,
@@ -311,10 +300,12 @@ export class World {
   boulders: { x: number; y: number; at: number; by: string; wide: number; hurt: number }[] = [];
   howlUntil = 0;
   nightUntil = 0;
-  /** How much the wolves hang round the pen, from 0 to 1. */
-  haunted = 0;
+  /** How far the pack's welcome by the pen is worn out, from 0 to 1. */
+  worn = 0;
+  /** Until when the pen's ring keeps the pack out. */
+  shutUntil = 0;
+  shut = false;
   few = false;
-  private readonly haunts = new Map<string, number>();
   private readonly freedAt = new Map<string, number>();
   private readonly shade = new Uint8Array(GRID * GRID);
   private later: { at: number; run: (now: number) => void }[] = [];
@@ -450,7 +441,20 @@ export class World {
     return piece !== undefined && !(unit.team === "sheep" && shelters(piece.kind));
   }
 
+  private ringBars(unit: Unit, x: number, y: number) {
+    return (
+      this.shut &&
+      unit.team === "wolf" &&
+      World.ringed({ x, y }) &&
+      Math.hypot(x - MID, y - MID) < Math.hypot(unit.x - MID, unit.y - MID)
+    );
+  }
+
   fits(unit: Unit, x: number, y: number) {
+    if (this.ringBars(unit, x, y)) {
+      return false;
+    }
+
     const h = halfOf(unit);
 
     if (
@@ -549,6 +553,10 @@ export class World {
 
     if (unit.team === "wolf" && this.nightUntil > now) {
       speed *= 1.1;
+    }
+
+    if (unit.team === "wolf" && this.raging(now)) {
+      speed *= RAGE_SPEED;
     }
 
     if (unit.team === "sheep" && this.pieceAt(unit.x, unit.y)?.kind === "hollow") {
@@ -1133,11 +1141,15 @@ export class World {
       return false;
     }
 
+    if (this.shut && World.ringed(unit)) {
+      return false;
+    }
+
     if (unit.dazedUntil > now) {
       return false;
     }
 
-    unit.biteAt = now + World.biteGap(unit, now) * 0.92;
+    unit.biteAt = now + this.biteGap(unit, now) * 0.92;
     const stretch = unit.cloakUntil > now ? AMBUSH : 0;
     unit.cloakUntil = 0;
     const { piece, sheep, tree } = this.biteTarget(unit, face, stretch);
@@ -1162,9 +1174,15 @@ export class World {
     return near && unit.breed === "stalker" && !isPup(unit) ? FRENZIED : 1;
   }
 
-  /** Seconds between two bites. */
-  static biteGap(unit: Unit, now: number) {
-    return BITE_GAP / (1 + unit.frenzy * 0.16) / (unit.rallyUntil > now ? RALLIED : 1);
+  /** Whether the round is so near its end that the wolves are enraged. */
+  raging(now: number) {
+    return now > this.endAt - RAGE_TIME;
+  }
+
+  biteGap(unit: Unit, now: number) {
+    const gap = BITE_GAP / (1 + unit.frenzy * 0.16) / (unit.rallyUntil > now ? RALLIED : 1);
+
+    return this.raging(now) ? gap / RAGE_BITE : gap;
   }
 
   private landSwings(now: number) {
@@ -1275,7 +1293,6 @@ export class World {
     wolf.biteAt = Math.max(wolf.biteAt, now + HURL);
     sheep.puff = true;
     sheep.graceUntil = now + FLIGHT + WINDED;
-    sheep.dug = 0;
     sheep.life += 1;
     const spot = this.penSpot(sheep, wolf);
     sheep.x = spot.x;
@@ -1345,99 +1362,57 @@ export class World {
     return this.howlUntil > now || (this.few && now > this.huntAt);
   }
 
-  /** Work out who is left, and how much the wolves hang round the pen. */
-  linger(dt: number) {
+  /** Work out who is left, and whether the pen is shut to wolves. */
+  count(now: number) {
+    this.few = [...this.units.values()].filter((u) => u.team === "sheep" && !u.puff).length <= FEW;
+    this.shut = now < this.shutUntil;
+  }
+
+  static ringed({ x, y }: { x: number; y: number }) {
+    return Math.hypot(x - MID, y - MID) < RING;
+  }
+
+  private guardPen(now: number, dt: number) {
     const units = [...this.units.values()];
-    this.few = units.filter((u) => u.team === "sheep" && !u.puff).length <= FEW;
+    const near = units.filter((u) => u.team === "wolf" && World.ringed(u));
 
-    let most = 0;
+    if (!this.shut) {
+      const held = units.some((u) => u.puff && u.graceUntil < now);
+      const step = near.length > 0 && held ? dt / WELCOME : -dt / WELCOME_BACK;
+      this.worn = Math.max(0, this.worn + step);
 
-    for (const u of units) {
-      if (u.team === "wolf" && !u.puff) {
-        const d = Math.hypot(u.x - MID, u.y - MID);
-        const close = Math.max(0, Math.min(1, (LOITER_FAR - d) / (LOITER_FAR - LOITER_REACH)));
-        const was = this.haunts.get(u.id) ?? 0;
-        const haunt = was + (close - was) * Math.min(1, dt / HAUNT_TIME);
-        this.haunts.set(u.id, haunt);
-        most = Math.max(most, haunt);
-      }
-    }
-
-    this.haunted = most ** 3;
-  }
-
-  /** How far a caught sheep has dug, from 0 to 1. */
-  static digShare(sheep: Unit) {
-    return Math.min(1, sheep.dug / (DIG_TIME + sheep.digs * DIG_HARDER));
-  }
-
-  /** How far off the digging beat a moment is, in seconds: 0 is right on it. */
-  static offBeat(sheep: Unit, now: number) {
-    const past = (now - sheep.graceUntil) % DIG_BEAT;
-
-    return Math.min(past, DIG_BEAT - past);
-  }
-
-  /** A caught sheep's player scrapes the ground. On the beat it digs, off it the next one is lost. */
-  static dig(sheep: Unit, now: number, slack = DIG_SLACK) {
-    if (!sheep.puff || sheep.graceUntil > now) {
-      return false;
-    }
-
-    const rushed = sheep.digAt > now;
-    sheep.digAt = now + DIG_GAP;
-
-    if (rushed || World.offBeat(sheep, now) > slack) {
-      return false;
-    }
-
-    sheep.dug += DIG_TAP;
-
-    return true;
-  }
-
-  /** Everyone in the pen digs. Only the host lets them `out`. */
-  digOut(now: number, dt: number, out: boolean) {
-    for (const sheep of this.units.values()) {
-      if (!sheep.puff || sheep.graceUntil > now) {
-        continue;
+      if (this.worn < 1) {
+        return;
       }
 
-      sheep.dug += dt * (sheep.bot ? DIG_BOT : 1) * (1 + this.haunted * DIG_HAUNTED);
+      this.worn = 0;
+      this.shutUntil = now + SHUT_TIME;
+      this.shut = true;
+      this.events.push({ type: "shut", x: MID, y: MID });
+    }
 
-      if (out && World.digShare(sheep) === 1) {
-        sheep.digs += 1;
-        sheep.puff = false;
-        sheep.life += 1;
-        Object.assign(sheep, this.hideaway(sheep, now));
-        World.moor(sheep);
-        sheep.graceUntil = now + GRACE;
-        this.events.push({ by: "", id: sheep.id, type: "rescue", x: sheep.x, y: sheep.y });
+    for (const wolf of near) {
+      if (!wolf.hop) {
+        this.evict(wolf, now);
       }
     }
   }
 
-  private hideaway(sheep: Unit, now: number) {
-    const wolves = [...this.units.values()].filter((u) => u.team === "wolf");
+  private evict(wolf: Unit, now: number) {
+    const out = Math.atan2(wolf.y - MID, wolf.x - MID);
 
-    const spots = Array.from({ length: 90 }, (_, i) => {
-      const a = i * 2.4 + now;
-      const far = 14 + (i % 15);
+    for (let i = 0; i < 60; i += 1) {
+      const a = out + (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * 0.1;
+      const far = RING + 0.4 + (i % 3) * 0.4;
       const [x, y] = [MID + Math.cos(a) * far, MID + Math.sin(a) * far];
-      const near = Math.min(20, ...wolves.map((w) => Math.hypot(w.x - x, w.y - y)));
-      const clear = near + Math.cos(a - sheep.face) * 5;
 
-      return { clear, x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 };
-    }).filter(
-      ({ x, y }) =>
-        this.fits(sheep, x, y) &&
-        this.piecesNear(x, y, 2).length === 0 &&
-        Math.hypot(x - this.den.x, y - this.den.y) > 11,
-    );
+      if (this.fits(wolf, x, y)) {
+        this.swings.delete(wolf.id);
+        this.carry(wolf, x, y, now, 0.45);
 
-    const [best] = spots.toSorted((a, b) => b.clear - a.clear);
-
-    return best ? { x: best.x, y: best.y } : { x: sheep.x, y: sheep.y };
+        return;
+      }
+    }
   }
 
   /** A sheep's call: every piece near it takes half for a while. */
@@ -1726,8 +1701,8 @@ export class World {
     this.landSwings(now);
     this.landBoulders(now);
     this.rescues(now);
-    this.linger(dt);
-    this.digOut(now, dt, true);
+    this.count(now);
+    this.guardPen(now, dt);
     this.settle(now);
   }
 

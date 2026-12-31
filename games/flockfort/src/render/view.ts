@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 import type { Cue, Pose } from "../net/wire.ts";
-import { CHARGE_WIND, FLIGHT, GRID, PIECES, PIECE_KINDS } from "../shared/constants.ts";
+import { CHARGE_WIND, FLIGHT, GRID, PIECES, PIECE_KINDS, RING } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
 import { COVER, TILE, MID, PEN, at } from "../sim/map.ts";
 import { ROW } from "../sim/lineup.ts";
@@ -10,8 +10,8 @@ import { fullHp, isRaised, workOf } from "../sim/piece.ts";
 import type { Piece } from "../sim/piece.ts";
 import { eyesOf, sees } from "../sim/sight.ts";
 import { MEND_REACH, OAK_REACH, cropOf, shadeOf } from "../sim/works.ts";
-import { World, isPup, starOf } from "../sim/world.ts";
-import type { Team, Unit } from "../sim/world.ts";
+import { isPup, starOf } from "../sim/world.ts";
+import type { Team, Unit, World } from "../sim/world.ts";
 import type { Hud } from "../ui/hud.ts";
 import { Actor } from "./actors.ts";
 import { Bees } from "./bees.ts";
@@ -21,11 +21,11 @@ import { CALLS, GRIP, SLAM, carry, flownAt } from "./motion.ts";
 import { Forts, TOPPER, tableOf } from "./forts.ts";
 import type { Stamps } from "./forts.ts";
 import { Fx } from "./fx.ts";
+import { Ward } from "./ward.ts";
 import { Ghost } from "./ghost.ts";
 import type { Plan } from "./ghost.ts";
 import { Ground } from "./ground.ts";
 import { Halos } from "./halos.ts";
-import { Holes } from "./holes.ts";
 import { lie } from "./lie.ts";
 import type { Flame } from "./halos.ts";
 import { Mist } from "./mist.ts";
@@ -40,9 +40,6 @@ const TAG = 0.68;
 const ROOF = 2.3;
 
 const POP = 0.26;
-
-const DIVE = 0.42;
-const BURROWED = 0.85;
 
 const CHIPS: Record<PieceKind, string[]> = {
   bell: [PAINT.gold, PAINT.stone, PAINT.wood],
@@ -113,8 +110,7 @@ export class View {
   private readonly hud: Hud;
   private readonly actors = new Map<string, Actor>();
   private readonly nudges = new Map<string, { x: number; y: number }>();
-  private readonly holes = new Holes();
-  private readonly escapes = new Map<string, { at: number; x: number; y: number }>();
+  private readonly ward = new Ward();
   private readonly last = new Map<string, Pose>();
   private readonly pace = new Map<string, number>();
   private readonly lunges = new Map<string, number>();
@@ -156,7 +152,7 @@ export class View {
       this.forts.group,
       this.ghosts.group,
       this.fx.group,
-      this.holes.group,
+      this.ward.group,
       this.halos.mesh,
       this.badges.group,
       this.bees.mesh,
@@ -194,7 +190,6 @@ export class View {
     this.ground.build(world);
     this.forts.reset();
     this.fx.reset();
-    this.holes.clear();
     this.badges.reset();
     this.bees.reset();
     this.mist.reset();
@@ -264,7 +259,6 @@ export class View {
       this.curtained = true;
       this.tossed.clear();
       this.fx.reset();
-      this.holes.clear();
       this.presence.clear();
       this.last.clear();
       this.dawn = true;
@@ -317,18 +311,6 @@ export class View {
       this.focus = { x: pose.x, y: pose.y };
     }
 
-    this.watchEscapes(world, poses, now);
-    const flight = watch ? this.escapes.get(watch.id) : undefined;
-
-    if (flight) {
-      const k = Math.min(1, Math.max(0, (now - flight.at - DIVE * 0.8) / (BURROWED - DIVE)));
-      const ease = k * k * (3 - 2 * k);
-      this.focus = {
-        x: flight.x + (this.focus.x - flight.x) * ease,
-        y: flight.y + (this.focus.y - flight.y) * ease,
-      };
-    }
-
     const { wake } = this;
     let near = 0;
 
@@ -349,6 +331,17 @@ export class View {
     this.stage.follow(x, y, DISTANCE + lift - near, dt, this.snap);
     this.snap = false;
     this.draw(world, poses, me, now, dt);
+  }
+
+  private dismiss(world: World) {
+    for (const [id, actor] of this.actors) {
+      if (!world.units.has(id)) {
+        actor.dispose();
+        this.actors.delete(id);
+        this.last.delete(id);
+        this.nudges.delete(id);
+      }
+    }
   }
 
   private draw(world: World, poses: Map<string, Pose>, me: Unit | null, now: number, dt: number) {
@@ -398,19 +391,11 @@ export class View {
     this.forts.hero = this.standing();
     this.fx.faces = this.faces();
 
-    for (const [id, actor] of this.actors) {
-      if (!world.units.has(id)) {
-        actor.dispose();
-        this.actors.delete(id);
-        this.last.delete(id);
-        this.nudges.delete(id);
-      }
-    }
+    this.dismiss(world);
 
     const lens = { camera: this.stage.camera, sees: view.sees };
     this.forts.update(world, this.mist, now, lens, (x, y, z) => this.fx.clear(x, y, z));
-    this.dig(world, now, dt);
-    this.holes.update(world.units.values(), now, dt);
+    this.ward.update(world, this.curtained || this.choosing || world === this.dayOnly, now, dt);
     this.badges.update(this.marks(world, now), now);
     this.steam(world, now, dt);
     this.bees.update(
@@ -516,30 +501,13 @@ export class View {
     return unit.team === "sheep" && under && !world.bared(now) && now > world.huntAt;
   }
 
-  private dig(world: World, now: number, dt: number) {
-    for (const u of world.units.values()) {
-      const share = u.puff && u.graceUntil < now ? World.digShare(u) : 0;
-
-      if (share > 0.1 && Math.random() < dt * (0.5 + share * 3)) {
-        this.fx.dig(u.x, u.y, now, share * 0.6);
-        this.actors.get(u.id)?.strain(now);
-      }
-    }
-  }
-
-  /** The player's own tap on the ground: one hard scrape. */
-  dug(me: Unit, now: number) {
-    this.fx.dig(me.x, me.y, now, 0.3 + World.digShare(me) * 0.7);
-    this.actors.get(me.id)?.strain(now);
-    this.stage.kick(0.06);
-  }
-
   private marks(world: World, now: number) {
     if (this.curtained) {
       return [];
     }
 
     const badges: Badge[] = [];
+    const raging = world.raging(now);
 
     for (const u of world.units.values()) {
       const actor = this.actors.get(u.id);
@@ -548,7 +516,7 @@ export class View {
         const { x, y, z } = actor.root.position;
         const over = { x, y: y + actor.high + actor.tall, z };
 
-        if (u.rallyUntil > now && u.cloakUntil <= now) {
+        if ((u.rallyUntil > now || (raging && u.team === "wolf")) && u.cloakUntil <= now) {
           badges.push({ kind: "roused", wide: isPup(u) ? 0.75 : 1.45, x, y, z });
         }
 
@@ -570,7 +538,7 @@ export class View {
   }
 
   private lurks(world: World, unit: Unit, now: number) {
-    return unit.id === this.mine && !this.escapes.has(unit.id) && View.hidden(world, unit, now);
+    return unit.id === this.mine && View.hidden(world, unit, now);
   }
 
   private glimpses(x: number, z: number, reach: number) {
@@ -774,11 +742,10 @@ export class View {
     dt: number,
   ) {
     const foe = me !== null && me.team !== unit.team;
-    const dive = this.diving(unit.id, now);
-    const spot = dive ? { ...there, ...dive.at } : there;
+    const spot = there;
     const actor = this.actorFor(unit, unit.id === me?.id, foe);
     const toss = this.tossOf(unit, this.spotFor(unit, spot, foe, now, dt), now);
-    const met = shown || toss !== null || this.holds(unit.id, now) || dive !== null;
+    const met = shown || toss !== null || this.holds(unit.id, now);
     const shownNow = met || this.lingers(unit, now);
     this.shroud(world, unit.id, actor, spot, shownNow, now);
     const k = this.enter(unit.id, met, shownNow, actor.leafy, now, dt);
@@ -802,9 +769,13 @@ export class View {
 
     if (toss === null) {
       this.kickUp(unit, pose, last, pace, now, dt);
+
+      if (shownNow && world.raging(now)) {
+        this.seethe(unit, pose, now, dt);
+      }
     }
 
-    actor.grown = this.sprout(unit, pose, now, dive !== null);
+    actor.grown = this.sprout(unit, pose, now);
     actor.root.visible = k > 0.06 && actor.grown > 0.12;
 
     actor.room = this.roomFor(unit.id, pose) - (actor.missed ? 0.75 : 0);
@@ -816,48 +787,12 @@ export class View {
       shown: k,
       ...(toss === null
         ? {
-            loft: dive === null ? this.footing(unit, pose, pace) : dive.loft,
+            loft: View.clears(unit, pose, pace),
             pace,
             toss: 0,
           }
         : { loft: toss.high, pace: 0, toss: toss.k }),
     });
-  }
-
-  private watchEscapes(world: World, poses: Map<string, Pose>, now: number) {
-    for (const [id, flight] of this.escapes) {
-      if (now - flight.at > BURROWED || now < flight.at) {
-        this.escapes.delete(id);
-      }
-    }
-
-    for (const unit of world.units.values()) {
-      const hole = this.holes.where(unit.id);
-      const pose = poses.get(unit.id);
-
-      if (hole && pose && !unit.puff && Math.hypot(hole.x - pose.x, hole.z - pose.y) > 4) {
-        this.holes.leave(unit.id, now);
-        this.escapes.set(unit.id, { at: now, x: hole.x, y: hole.z });
-        this.popped.set(unit.id, now + BURROWED - POP);
-        this.fx.dig(hole.x, hole.z + 0.5, now, 1);
-      }
-    }
-  }
-
-  private diving(id: string, now: number) {
-    const flight = this.escapes.get(id);
-    const k = flight ? (now - flight.at) / DIVE : 1;
-
-    if (!flight || k >= 1 || !this.mist.sees(flight.x, flight.y)) {
-      return null;
-    }
-
-    const sunk = Math.max(0, (k - 0.35) / 0.65) ** 1.7 * 3.4;
-
-    return {
-      at: { a: 0, f: Math.PI / 2, x: flight.x, y: flight.y },
-      loft: Math.sin(Math.min(1, k * 1.8) * Math.PI) * 0.8 - sunk,
-    };
   }
 
   private lingers(unit: Unit, now: number) {
@@ -900,26 +835,7 @@ export class View {
     }
   }
 
-  private surfaceLater(cue: Cue, now: number, color: string) {
-    this.freed.set(cue.id, now);
-    this.actors.get(cue.id)?.release(now);
-    this.later.push({
-      at: now + BURROWED,
-      run: (t) => {
-        const { x, y } = this.last.get(cue.id) ?? cue;
-        this.fx.dig(x, y + 0.5, t, 1);
-        this.fx.burrow(x, y, t);
-        this.fx.free(x, y, t, color);
-        this.fx.word("Dug out!", x, 3.3, y, t, "#a8f5b4", 1);
-      },
-    });
-  }
-
-  private sprout(unit: Unit, pose: Pose, now: number, diving: boolean) {
-    if (diving) {
-      return 1;
-    }
-
+  private sprout(unit: Unit, pose: Pose, now: number) {
     const out = now - (this.popped.get(unit.id) ?? -9) - POP;
 
     if (out < 0.4) {
@@ -1034,10 +950,6 @@ export class View {
     const under = world.pieceAt(Math.floor(x), Math.floor(y));
 
     return unit.team === "sheep" && a === 0 && under?.kind === "keep" ? ROOF : 0;
-  }
-
-  private footing(unit: Unit, pose: Pose, pace: number) {
-    return View.clears(unit, pose, pace) - this.holes.depth(unit.id);
   }
 
   private static clears(unit: Unit, pose: Pose, pace: number) {
@@ -1340,6 +1252,14 @@ export class View {
     return { a: 0, f: Math.PI / 2, high, k, x, y };
   }
 
+  private seethe(unit: Unit, pose: Pose, now: number, dt: number) {
+    const furious = unit.team === "wolf" && unit.cloakUntil <= now && !this.curtained;
+
+    if (furious && Math.random() < dt * 18) {
+      this.fx.fume(pose.x, pose.y, now);
+    }
+  }
+
   private kickUp(unit: Unit, pose: Pose, last: Pose, pace: number, now: number, dt: number) {
     if (pose.a > 0 && last.a === 0) {
       this.fx.spring(pose.x, pose.y, now, unit.team === "wolf" ? 1.3 : 0.9);
@@ -1627,17 +1547,17 @@ export class View {
       }
 
       case "rescue": {
-        if (cue.by === "") {
-          this.surfaceLater(cue, now, coat(unit?.skin ?? 0));
-          break;
-        }
-
         this.fx.free(cue.x, cue.y, now, coat(unit?.skin ?? 0));
         this.freed.set(cue.id, now);
         this.actors.get(cue.id)?.release(now);
 
         this.fx.word("Free!", cue.x, 3.3, cue.y, now, "#a8f5b4", 1);
         this.actors.get(cue.by)?.cheer(now + 1.9, now);
+        break;
+      }
+
+      case "shut": {
+        this.fx.toll(cue.x, cue.y, now, RING);
         break;
       }
 
