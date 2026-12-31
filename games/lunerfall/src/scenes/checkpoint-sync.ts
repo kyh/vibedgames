@@ -1,3 +1,4 @@
+import type { JsonValue } from "@vibedgames/multiplayer";
 import type { Scene } from "phaser";
 
 import { ENEMIES } from "../data/enemies.ts";
@@ -14,7 +15,6 @@ import type {
   CheckpointRead,
   ExpeditionCheckpoint,
 } from "../net/checkpoint.ts";
-import type { JsonValue } from "../net/json.ts";
 import type { NetRoom } from "../net/snapshot.ts";
 import type { RoomState } from "../state/room-state.ts";
 import type { RunState } from "../state/run-state.ts";

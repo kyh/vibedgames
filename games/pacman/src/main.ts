@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import { requireWebGL, setPauseHandlers, watchContextLoss } from "@repo/embed";
 import {
   isPlaytestRequested,
   publishDiagnostics,
@@ -29,12 +29,7 @@ if (IS_TOUCH) {
   document.body.classList.add("touch");
 }
 
-const webgl = probeWebGL();
-
-if (!webgl.ok) {
-  showWebGLVeil(webgl);
-  throw new Error(`WebGL unavailable: ${webgl.reason}`);
-}
+requireWebGL();
 
 const dense = IS_TOUCH && window.devicePixelRatio >= 2;
 
@@ -57,13 +52,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 
 container.append(renderer.domElement);
 
-renderer.domElement.addEventListener("webglcontextlost", () => {
-  console.error("WebGL context lost");
-  showWebGLVeil(
-    { blocked: false, ok: false, reason: "context lost" },
-    "The browser stopped the graphics (usually low memory).",
-  );
-});
+watchContextLoss(renderer.domElement);
 
 const game = new GameScene();
 

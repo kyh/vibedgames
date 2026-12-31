@@ -1,3 +1,4 @@
+import { readStored } from "@repo/embed";
 import type * as THREE from "three";
 
 import type { ModelCache } from "../assets/loader.ts";
@@ -528,14 +529,6 @@ const finishLoad = async (
   flushAfterLoad();
 };
 
-const storageGet = (key: string) => {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
 export const loadWorld = async (deps: WorldLoaderDeps) => {
   const mapUrl = new URLSearchParams(window.location.search).get("map");
 
@@ -591,7 +584,7 @@ export const loadWorld = async (deps: WorldLoaderDeps) => {
   deps.scene.add(city.group);
 
   const spawn = deps.computeSpawn(city);
-  const skin = skinById(storageGet("crazy-waymo:skin"));
+  const skin = skinById(readStored("crazy-waymo:skin"));
   const skinId = skin.id;
 
   const car = new Car(deps.cache, skinId);

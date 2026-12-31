@@ -3,6 +3,7 @@ import { PartySocket } from "partysocket";
 import { trackClient } from "./net-stats.ts";
 import { applyPatch, cloneJson, clonePatch, diffState, readPatch } from "./patch.ts";
 import { RemoteClock, relearnAllClocks } from "./remote-clock.ts";
+import { defaultHost, isOfflineRequested, ROOM_PARTY } from "./server.ts";
 import { ServerClock } from "./server-clock.ts";
 import type {
   ClaimMap,
@@ -321,7 +322,7 @@ export class MultiplayerClient {
       this.passesSchema("sharedState", "outgoing", options.initialState);
     }
 
-    if (options.offline === true) {
+    if (options.offline === true || isOfflineRequested()) {
       this.enterOffline();
     } else {
       this.socket = this.dial();
@@ -342,10 +343,10 @@ export class MultiplayerClient {
 
   private dial() {
     const socket = new PartySocket({
-      host: this.options.host,
+      host: this.options.host ?? defaultHost(),
       maxReconnectionDelay: MAX_REDIAL_MS,
       minReconnectionDelay: MIN_REDIAL_MS + Math.random() * MIN_REDIAL_MS,
-      party: this.options.party,
+      party: this.options.party ?? ROOM_PARTY,
       query: this.connectionQuery(),
       reconnectionDelayGrowFactor: REDIAL_GROWTH,
       room: this.options.room,

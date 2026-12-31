@@ -1,4 +1,4 @@
-import { isSoundOn } from "./sound-pref.ts";
+import { savedSound } from "./sound-pref.ts";
 
 const MUSIC_TITLE_VOLUME = 0.16;
 const MUSIC_PLAY_VOLUME = 0.24;
@@ -32,7 +32,7 @@ export class Music {
   private failed = false;
 
   start(url: string) {
-    if (this.failed || !isSoundOn()) {
+    if (this.failed || savedSound.get()) {
       return;
     }
 
@@ -67,7 +67,7 @@ export class Music {
 
   /** Dip under the `caught` sting, restored by update(). */
   duck() {
-    if (this.paused || !isSoundOn()) {
+    if (this.paused || savedSound.get()) {
       return;
     }
 
@@ -116,7 +116,7 @@ export class Music {
       return;
     }
 
-    const silent = !isSoundOn() || this.paused;
+    const silent = savedSound.get() || this.paused;
     audio.volume = silent ? 0 : this.currentVolume();
     audio.playbackRate = this.power ? MUSIC_POWER_RATE : 1;
 
@@ -133,7 +133,7 @@ export class Music {
   private play() {
     const { audio } = this;
 
-    if (!audio || !isSoundOn() || this.paused || !audio.paused) {
+    if (!audio || savedSound.get() || this.paused || !audio.paused) {
       return;
     }
 

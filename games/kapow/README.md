@@ -28,6 +28,7 @@ node games/kapow/tools/match.mts 3    # three bots-only rounds: how the field th
 | ------------ | ----------------------------------------------- |
 | `/`          | title, then the game                            |
 | `?play=1`    | skip the title                                  |
+| `?room=name` | play in a named room                            |
 | `?offline=1` | never dial the party server (a room of one)     |
 | `?auto=1`    | the bot brain drives your kid (captures, demos) |
 
@@ -38,6 +39,7 @@ node games/kapow/tools/match.mts 3    # three bots-only rounds: how the field th
 | WASD / arrows (pad stick or d-pad, touch drag) | move        |
 | Space (pad A, touch 💣)                        | drop a bomb |
 | 🔊 button (title screen, pause)                | mute        |
+| Escape (touch: the page's Pause)               | pause       |
 
 The newest direction held wins, and a turn pressed a little early or late
 slides round the corner.

@@ -1,31 +1,4 @@
-const SOUND_KEY = "pacman:sound";
+import { createMuteSetting } from "@repo/embed";
 
-const storageGet = (key: string) => {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
-const storageSet = (key: string, value: string) => {
-  try {
-    window.localStorage.setItem(key, value);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-const initialSoundOn = () => storageGet(SOUND_KEY) === "1";
-
-let soundOn = initialSoundOn();
-
-export const rememberSound = (on: boolean) => {
-  soundOn = on;
-  storageSet(SOUND_KEY, on ? "1" : "0");
-};
-
-/** The persisted preference both engines follow — what a mute button reads. */
-export const isSoundOn = () => soundOn;
+/** The saved mute choice both audio engines follow, and the speaker buttons show. */
+export const savedSound = createMuteSetting("pacman");

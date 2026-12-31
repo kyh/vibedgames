@@ -1,3 +1,4 @@
+import { isCoarsePointer } from "@repo/embed";
 import { attachDomGamepad } from "@vibedgames/gamepad/dom";
 import type { DomGamepad } from "@vibedgames/gamepad/dom";
 
@@ -23,12 +24,8 @@ export interface TouchControls {
   setReverseHint: (canReverse: boolean) => void;
 }
 
-/** Boot-time input mode for controls and instruction copy. */
-export const isTouchDevice = () =>
-  window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
-
 export const setupTouch = (input: InputState, onChat?: () => void) => {
-  const isTouch = isTouchDevice();
+  const isTouch = isCoarsePointer();
   const container = document.querySelector("#touch");
 
   if (!container) {

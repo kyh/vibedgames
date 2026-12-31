@@ -1,5 +1,6 @@
-import { isJsonObject } from "../data/json.ts";
-import type { JsonObject, JsonValue } from "../data/json.ts";
+import { isJsonObject } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
+
 import { KILL_GOAL_FFA, MATCH_TIME } from "../data/config.ts";
 import { BOSS_POS } from "../data/map.ts";
 import { blankCombatant } from "../sim/world.ts";
@@ -30,7 +31,7 @@ export type Snapshot = {
   seq: number;
   rngState: number;
   /** Each unit's fields that differ from `blankUnit()`. */
-  units: Record<string, JsonObject>;
+  units: Record<string, JsonRecord>;
   projectiles: Record<string, Projectile>;
   grounds: GroundEffect[];
   strikes: PendingStrike[];
@@ -50,27 +51,27 @@ export type Frame = {
   n: number;
   /** World.gameTime after this tick (s). */
   gt: number;
-  u?: Record<string, JsonObject>;
+  u?: Record<string, JsonRecord>;
   ug?: string[];
-  p?: Record<string, JsonObject>;
+  p?: Record<string, JsonRecord>;
   pg?: string[];
-  g?: Record<string, JsonObject>;
+  g?: Record<string, JsonRecord>;
   gg?: string[];
-  c?: Record<string, JsonObject>;
+  c?: Record<string, JsonRecord>;
   cg?: string[];
-  d?: Record<string, JsonObject>;
+  d?: Record<string, JsonRecord>;
   dg?: string[];
   /** World scalars that changed (phase, winner, leader, timers…). */
-  w?: JsonObject;
+  w?: JsonRecord;
   /** Boss fields that changed. */
-  b?: JsonObject;
+  b?: JsonRecord;
   fx?: FxEvent[];
 };
 
 /** The template unit rows are diffed against (and decoded onto). */
 export const blankUnit: () => Unit = () => blankCombatant("", "hero", "", "", "", "");
 
-const BLANK_UNIT: JsonObject = blankUnit();
+const BLANK_UNIT: JsonRecord = blankUnit();
 
 /** Structural equality of two JSON values. */
 export const sameJson: (a: JsonValue | undefined, b: JsonValue | undefined) => boolean = (a, b) => {
@@ -96,8 +97,8 @@ export const sameJson: (a: JsonValue | undefined, b: JsonValue | undefined) => b
 /** A unit as its difference from the blank template; nested values are copied
  *  so later host mutation never reaches the SDK's cached shared state. */
 export const encodeUnit = (u: Unit) => {
-  const live: JsonObject = u;
-  const row: JsonObject = {};
+  const live: JsonRecord = u;
+  const row: JsonRecord = {};
 
   for (const [key, value] of Object.entries(live)) {
     if (!sameJson(value, BLANK_UNIT[key])) {
@@ -110,9 +111,9 @@ export const encodeUnit = (u: Unit) => {
 
 /** Rebuild a full unit from its row. Values are adopted, not copied — decode a
  *  clone of anything that stays cached elsewhere (applySnapshot does). */
-export const decodeUnit: (row: JsonObject) => Unit = (row) => {
+export const decodeUnit: (row: JsonRecord) => Unit = (row) => {
   const unit = blankUnit();
-  const fields: JsonObject = unit;
+  const fields: JsonRecord = unit;
 
   for (const [key, value] of Object.entries(row)) {
     fields[key] = value;

@@ -27,8 +27,6 @@ const glyphs = {
     '<rect x="2" y="5" width="20" height="14" rx="1"/><path d="M5 9h1m2 0h1m2 0h1m2 0h1m2 0h1M5 12h1m2 0h1m2 0h1m2 0h1m2 0h1M8 15h8"/>',
   leap: '<path d="m3 13 9-10 9 10-9-4zM8 14v5m4-7v10m4-8v3" fill="currentColor"/>',
   medic: '<path fill="currentColor" d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
-  mute: '<path d="M3 8h4l6-5v18l-6-5H3z" fill="currentColor"/><path d="m17 9 6 6m-6 0 6-6"/>',
-  pause: '<path d="M8 4v16M16 4v16" stroke-width="4"/>',
   pin: '<path d="M20 10q0 4-8 12-8-8-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
   protect:
     '<path d="m12 2 9 3v6q0 6-9 11-9-5-9-11V5z"/><path d="m12 6 5 2-1 6-4 3-4-3-1-6z" fill="currentColor"/>',
@@ -38,8 +36,6 @@ const glyphs = {
   rifle: '<path d="m2 11 6-1 3-3h7v2h5m-21 2v5l5-3h5l4 5 2-1-3-5h4V9m-10 5-1 3m3-12h4"/>',
   rush: '<path fill="currentColor" stroke="none" d="M11 2h10l-8 8h7L5 23l5-10H3z"/>',
   slam: '<path d="m3 8 5-3 7 9-4 2zM1 18l6-1m7 2h8m-6-5 6-4m-8-2 3-6M7 21l2-1"/>',
-  speaker:
-    '<path d="M3 8h4l6-5v18l-6-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q6 7 0 14"/>',
   sprint: '<path d="M1 7h7M0 12h9M2 17h6m1 4 4-8-2-9 11 8z" fill="currentColor"/>',
   sun: '<circle cx="12" cy="12" r="6"/><path d="M12 0v4m0 16v4M0 12h4m16 0h4M3 3l3 3m12 12 3 3m0-18-3 3M6 18l-3 3M9 12h6m-3-3v6"/>',
   supply: '<path d="M3 9h18v11H3zM2 9l4-5h12l4 5m-10 2v7m-4-3.5h8"/>',

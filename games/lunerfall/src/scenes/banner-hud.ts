@@ -1,10 +1,11 @@
+import { isCoarsePointer } from "@repo/embed";
 import type Phaser from "phaser";
 import type { Scene } from "phaser";
 
 import { BASE_H, BASE_W, PIXEL_FONT } from "../config.ts";
 import { canvasTexture, css } from "../render/terrain.ts";
 import type { RunState } from "../state/run-state.ts";
-import { gameInset, isCoarse, REDUCED_MOTION } from "../sys/screen.ts";
+import { gameInset, REDUCED_MOTION } from "../sys/screen.ts";
 import type { SceneHooks } from "./scene-hooks.ts";
 
 export type BannerKind = "status" | "objective" | "arrival" | "payoff" | "critical" | "connecting";
@@ -175,7 +176,7 @@ export class BannerHud {
     const pin = this.hooks.pinScale();
     const top = entry.kind === "critical" ? CRITICAL_ROW : ROW;
     const wantsLow = LOW.has(entry.kind);
-    const free = isCoarse() && BASE_W < BY_THUMBS && wantsLow ? BASE_W - THUMBS : BASE_W;
+    const free = isCoarsePointer() && BASE_W < BY_THUMBS && wantsLow ? BASE_W - THUMBS : BASE_W;
     const x = free / 2;
     this.text
       .setText(head)

@@ -1,27 +1,5 @@
 import type { AbilityKey } from "../sim/types.ts";
 
-const devPartyHost = () => {
-  const fallback = "http://localhost:8787";
-
-  if (typeof window === "undefined") {
-    return fallback;
-  }
-
-  const p = new URLSearchParams(location.search).get("party");
-
-  if (p === null || p === "") {
-    return fallback;
-  }
-
-  return /^https?:\/\//u.test(p) ? p : `http://localhost:${p}`;
-};
-
-export const MULTIPLAYER_HOST = import.meta.env.DEV
-  ? devPartyHost()
-  : "https://party.vibedgames.com";
-
-export const PARTY = "vg-server";
-
 /** Wire-format generation, part of every room id: a tab still running an
  *  older bundle during a deploy lands in a different room, never a shared
  *  match it cannot read. Bump it with any change to frames, snapshots or input. */

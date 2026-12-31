@@ -1,17 +1,11 @@
-import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
 import type { AbilityKey } from "../data/heroes.ts";
 import { isUpgradeId } from "../data/siege.ts";
 import type { UpgradeId } from "../data/siege.ts";
 import type { Order } from "../sim/types.ts";
-import type { JsonObject, JsonValue } from "./json.ts";
 
-/** Read when a client connects, not at import, so the pure protocol below
- *  also loads under node for the netcode tests. */
-export const multiplayerHost = () =>
-  import.meta.env.DEV ? "http://localhost:8787" : "https://party.vibedgames.com";
-
-export const PARTY = "vg-server";
 const ROOM_PREFIX = "moba-v5";
 
 /** `?room=<code>` joins a private room (play with friends, isolated test runs);
@@ -106,7 +100,7 @@ const parseOrder: (v: JsonValue | undefined) => Order | null = (v) => {
   }
 };
 
-const parseCast = (v: JsonObject) => {
+const parseCast = (v: JsonRecord) => {
   if (!isAbilityKey(v.key)) {
     return null;
   }
@@ -124,7 +118,7 @@ const parseCast = (v: JsonObject) => {
   return out;
 };
 
-const parseAim = (v: JsonObject) => {
+const parseAim = (v: JsonRecord) => {
   if (!isJsonNumber(v.x) || !isJsonNumber(v.y) || (v.firing !== true && v.firing !== false)) {
     return null;
   }
@@ -141,7 +135,7 @@ const parseAim = (v: JsonObject) => {
 const isSeq = (v: JsonValue | undefined): v is number =>
   isJsonNumber(v) && Number.isSafeInteger(v) && v >= 0;
 
-const parseIntentBody: (v: JsonObject) => Intent | null = (v) => {
+const parseIntentBody: (v: JsonRecord) => Intent | null = (v) => {
   if (!isJsonString(v.kind)) {
     return null;
   }

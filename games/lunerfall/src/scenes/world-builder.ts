@@ -1,3 +1,4 @@
+import { isCoarsePointer } from "@repo/embed";
 import type Phaser from "phaser";
 import type { Scene } from "phaser";
 
@@ -30,7 +31,6 @@ import { VS_BIOME } from "../sys/versus.ts";
 import { DUEL, duelWorld, genWorld, GROUND } from "../sys/world.ts";
 import type { Grid } from "../sys/grid.ts";
 import type { World } from "../sys/world.ts";
-import { isCoarse } from "../sys/screen.ts";
 import type { BannerHud } from "./banner-hud.ts";
 import type { CameraRig } from "./camera-rig.ts";
 
@@ -338,7 +338,7 @@ export class WorldBuilder {
     this.room.vsSpawns = [{ ...world.spawn }, mirror];
     this.paint(biome);
 
-    const touch = isCoarse();
+    const touch = isCoarsePointer();
 
     if (world.districts.length === 0) {
       this.camera.setWorld({

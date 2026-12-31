@@ -308,7 +308,7 @@ nav button::before {
   clip-path: none;
 }
 body.playing #expand,
-body.playing #sound {
+body.playing .turbo-sound {
   display: none;
 }
 @media (pointer: fine) {
@@ -338,9 +338,23 @@ nav svg {
   width: 53%;
   height: auto;
 }
-#sound:not(.muted) .silent,
-#sound.muted .loud {
-  display: none;
+nav .turbo-sound {
+  position: relative;
+  top: auto;
+  right: auto;
+  width: max(40px, 1.9em);
+  height: auto;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+nav .turbo-sound svg {
+  width: 62%;
+  height: auto;
+  shape-rendering: geometricprecision;
 }
 #field {
   position: fixed;

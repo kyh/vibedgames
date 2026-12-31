@@ -1,3 +1,4 @@
+import { isJsonObject } from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue, PlayerMap } from "@vibedgames/multiplayer";
 import { Vector3 } from "three";
 
@@ -10,7 +11,7 @@ import type { Spawn } from "./map.ts";
 import { q3 } from "./protocol.ts";
 import { isBot } from "./rules.ts";
 import type { Fighter, Point } from "./rules.ts";
-import { isRecord, nums } from "./wire.ts";
+import { nums } from "./wire.ts";
 
 const PROFILE: Profile = {
   aim: {
@@ -205,7 +206,7 @@ export const botPlayers = (
 ) => {
   const out: PlayerMap = {};
 
-  if (!isRecord(raw) || !roster) {
+  if (!isJsonObject(raw) || !roster) {
     return out;
   }
 

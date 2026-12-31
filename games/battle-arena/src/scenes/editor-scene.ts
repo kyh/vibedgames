@@ -1,3 +1,4 @@
+import { readStored, writeStored } from "@repo/embed";
 import { parseJson } from "@vibedgames/multiplayer";
 import * as THREE from "three";
 import { buildDefaultObstacles, clampToArena, HEX_R } from "../data/map.ts";
@@ -96,7 +97,7 @@ const parseStoredMap = (raw: string) => {
 };
 
 const loadInitial: () => Promise<MapData> = async () => {
-  const raw = localStorage.getItem(MAP_STORAGE_KEY);
+  const raw = readStored(MAP_STORAGE_KEY);
 
   const stored = raw === null ? null : parseStoredMap(raw);
 
@@ -957,7 +958,7 @@ export class EditorScene {
       this.saveTimer = undefined;
     }
 
-    localStorage.setItem(MAP_STORAGE_KEY, serializeMapData(this.toMapData()));
+    writeStored(MAP_STORAGE_KEY, serializeMapData(this.toMapData()));
   }
 
   private markDirty() {

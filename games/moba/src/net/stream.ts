@@ -1,6 +1,7 @@
+import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
+
 import type { FxEvent, World } from "../sim/types.ts";
-import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
-import type { JsonObject, JsonValue } from "./json.ts";
 import {
   isGroundRow,
   isMineRow,
@@ -44,8 +45,8 @@ const quantize = (name: string, value: JsonValue) => {
 const signature = (value: JsonValue) =>
   value instanceof Object ? JSON.stringify(value, sigReplacer) : value;
 
-const diffRecord = (sent: Sent, rec: JsonObject, prefix: string) => {
-  let patch: JsonObject | null = null;
+const diffRecord = (sent: Sent, rec: JsonRecord, prefix: string) => {
+  let patch: JsonRecord | null = null;
 
   for (const [key, raw] of Object.entries(rec)) {
     const name = prefix + key;
@@ -81,12 +82,12 @@ const diffRecord = (sent: Sent, rec: JsonObject, prefix: string) => {
 };
 
 interface EntityDiff {
-  added: JsonObject[];
-  changed: [string, JsonObject][];
+  added: JsonRecord[];
+  changed: [string, JsonRecord][];
   removed: string[];
 }
 
-const diffEntities = <T extends JsonObject>(cache: Map<string, Sent>, live: Map<string, T>) => {
+const diffEntities = <T extends JsonRecord>(cache: Map<string, Sent>, live: Map<string, T>) => {
   const diff: EntityDiff = { added: [], changed: [], removed: [] };
 
   for (const [id, entity] of live) {
@@ -158,7 +159,7 @@ export class TickEncoder {
 
   encode(w: World, stamp: number, fx: FxEvent[], acks: [string, number, number][]) {
     const tick: Tick = { g: w.gameTime, n: w.now, t: stamp };
-    let worldPatch: JsonObject | null = null;
+    let worldPatch: JsonRecord | null = null;
 
     for (const [key, value, sig] of worldFields(w)) {
       if (!this.world.has(key) || this.world.get(key) !== sig) {
@@ -214,7 +215,7 @@ export class TickEncoder {
 const isStringList = (v: JsonValue | undefined): v is string[] =>
   Array.isArray(v) && v.every((id) => isJsonString(id));
 
-const isPatch = (v: JsonValue): v is [string, JsonObject] =>
+const isPatch = (v: JsonValue): v is [string, JsonRecord] =>
   Array.isArray(v) && v.length === 2 && isJsonString(v[0]) && isJsonObject(v[1]);
 
 const isAck = (v: JsonValue): v is [string, number, number] =>
@@ -224,7 +225,7 @@ const isAck = (v: JsonValue): v is [string, number, number] =>
   isJsonNumber(v[1]) &&
   isJsonNumber(v[2]);
 
-const isNewUnit = (v: JsonValue): v is JsonObject =>
+const isNewUnit = (v: JsonValue): v is JsonRecord =>
   isJsonObject(v) &&
   isJsonString(v.id) &&
   isJsonString(v.kind) &&
@@ -233,7 +234,7 @@ const isNewUnit = (v: JsonValue): v is JsonObject =>
   Array.isArray(v.statuses) &&
   isJsonObject(v.order);
 
-const isNewProjectile = (v: JsonValue): v is JsonObject =>
+const isNewProjectile = (v: JsonValue): v is JsonRecord =>
   isJsonObject(v) && isJsonString(v.id) && isJsonNumber(v.x) && isJsonNumber(v.y);
 
 /** Validate a tick event's payload. Only the elected host's ticks are read
@@ -285,7 +286,7 @@ export const parseTick = (v: JsonValue) => {
   return tick;
 };
 
-const patchRecord = (target: JsonObject, patch: JsonObject) => {
+const patchRecord = (target: JsonRecord, patch: JsonRecord) => {
   for (const [key, value] of Object.entries(patch)) {
     const into = target[key];
 
@@ -297,7 +298,7 @@ const patchRecord = (target: JsonObject, patch: JsonObject) => {
   }
 };
 
-const applyWorldPatch = (w: World, patch: JsonObject) => {
+const applyWorldPatch = (w: World, patch: JsonRecord) => {
   const {
     phase,
     winner,

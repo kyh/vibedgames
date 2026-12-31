@@ -36,12 +36,7 @@
           >
             3D
           </button>
-          <button
-            id="sound"
-            type="button"
-            title="Toggle sound (M)"
-            aria-label="Toggle sound"
-          ></button>
+          <div id="sound"></div>
           <button id="help" type="button"><span data-icon="keyboard"></span>Controls</button>
         </nav>
       </header>
@@ -80,7 +75,6 @@
         <button type="button" id="shoot" aria-label="Fire" data-icon="aim"></button>
         <button type="button" id="reload" aria-label="Reload" data-icon="reload"></button>
       </div>
-      <button type="button" id="pause" aria-label="Pause" data-icon="pause"></button>
       <button type="button" id="shift"></button>
       <button type="button" id="ability"></button>
     </div>
@@ -96,7 +90,7 @@
         <div id="squads" aria-label="Blue and red team lineups"></div>
         <div id="summary"></div>
         <div id="settings">
-          <button type="button" id="audio"></button>
+          <div id="audio"></div>
           <button type="button" id="motion" aria-label="Reduce motion"></button>
           <label
             >Look speed<input type="range" id="sensitivity" min="30" max="200" value="100"

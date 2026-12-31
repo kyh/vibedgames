@@ -1,6 +1,7 @@
 import type { Scene } from "phaser";
 
 import { Interpolator } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
 
 import { sfx } from "../audio/sfx.ts";
 import { COLORS, MAX_LAG, MAX_STEPS, PACE, STEP } from "../config.ts";
@@ -18,7 +19,6 @@ import type { ExpeditionCheckpoint } from "../net/checkpoint.ts";
 import { HostClock } from "../net/host-clock.ts";
 import { INTERP_MS, lerpBoss, lerpEnemy, lerpPlayer, lerpProj } from "../net/interp.ts";
 import type { ProjPose } from "../net/interp.ts";
-import type { JsonValue } from "../net/json.ts";
 import { parseEnemy, parseHero, readCast, readSnapshot, readStatus } from "../net/parse.ts";
 import { Prediction } from "../net/predict.ts";
 import type { Replayed } from "../net/predict.ts";

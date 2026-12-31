@@ -1,3 +1,5 @@
+import { createMuteSetting } from "@repo/embed";
+
 import { inKey, noise, tone } from "./notes.ts";
 import type { Note } from "./notes.ts";
 import { BAR, PACE, scoreStep } from "./score.ts";
@@ -536,25 +538,7 @@ export const soundNote = (bus: Bus, out: AudioNode, note: Note, t: number, wet: 
   return { nodes, source, start };
 };
 
-const SOUND_KEY = "lunerfall:sound";
-
-const storedSoundOn = () => {
-  try {
-    return localStorage.getItem(SOUND_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
-
-const storeSoundOn = (on: boolean) => {
-  try {
-    localStorage.setItem(SOUND_KEY, on ? "1" : "0");
-
-    return true;
-  } catch {
-    return false;
-  }
-};
+const savedSound = createMuteSetting("lunerfall");
 
 class Sfx {
   private bus: (Bus & { ctx: AudioContext }) | null = null;
@@ -576,7 +560,7 @@ class Sfx {
   private streakAt = 0;
   private readonly piles = new Map<PileKey, { at: number; n: number }>();
   private readonly warnedAt = new Map<Warning, number>();
-  private muteIntent = !storedSoundOn();
+  private muteIntent = savedSound.get();
   private paused = false;
   private readonly voices = new Set<Voice>();
   private readonly phrases: Phrase[] = [];
@@ -587,7 +571,7 @@ class Sfx {
 
   set muted(next: boolean) {
     this.muteIntent = next;
-    storeSoundOn(!next);
+    savedSound.set(next);
     this.applyIntent();
   }
 

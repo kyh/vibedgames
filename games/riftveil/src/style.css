@@ -148,26 +148,25 @@ input {
   cursor: text;
   max-width: 100%;
 }
-#mute,
-#pause {
-  width: 38px;
-  height: 38px;
+.rift-sound {
+  width: 44px;
+  height: 44px;
   min-height: 0;
-  padding: 8px;
+  padding: 10px;
   color: var(--ink);
-  position: fixed;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   top: max(14px, 2.8vh);
   right: max(14px, 2vw);
-  z-index: 5;
   transform: rotate(3deg);
 }
-#pause {
-  margin-right: 46px;
-  transform: rotate(-3deg);
+.rift-sound:hover {
+  background: none;
 }
-#mute svg,
-#pause svg {
-  display: block;
+.rift-sound svg {
   width: 100%;
   height: 100%;
 }

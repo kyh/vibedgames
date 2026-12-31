@@ -6,7 +6,7 @@
   "scripts": {
     "build": "vite build",
     "clean": "rm -rf .turbo dist node_modules",
-    "dev": "vite",
+    "dev": "VITE_PARTY_HOST=http://localhost:8787 vite",
     "preview": "vite preview",
     "test": "node tools/sim-smoke.mts && node tools/siege-smoke.mts 3 && node tools/abilities-smoke.mts && node --test tools/online.test.mts tools/presentation.test.mts",
     "test:online": "node tools/two-client.mts",

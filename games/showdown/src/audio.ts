@@ -1,3 +1,5 @@
+import { createMuteSetting } from "@repo/embed";
+
 import type { SoundName, Synth } from "./audio-recipes.ts";
 import { SOUND_RECIPES } from "./audio-recipes.ts";
 import type { SfxRecorder } from "./net/presentation.ts";
@@ -9,6 +11,7 @@ declare global {
 }
 
 const MASTER_GAIN = 0.34;
+const savedSound = createMuteSetting("showdown");
 const SILENCE = 8e-4;
 const HEARING_RANGE = 22;
 const MIN_REPEAT_GAP = 0.035;
@@ -16,7 +19,7 @@ const MIN_REPEAT_GAP = 0.035;
 export class GameAudio implements Synth {
   ctx: AudioContext | null = null;
   master: GainNode | null = null;
-  muted = false;
+  muted = savedSound.get();
   listener = { x: 0, z: 0 };
   noiseBuffer: AudioBuffer | null = null;
   lastPlayed = new Map<SoundName, number>();
@@ -59,6 +62,7 @@ export class GameAudio implements Synth {
 
   setMuted(muted: boolean) {
     this.muted = muted;
+    savedSound.set(muted);
 
     if (this.master) {
       this.master.gain.value = muted ? 0 : MASTER_GAIN;

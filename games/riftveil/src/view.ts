@@ -1,3 +1,5 @@
+import { watchContextLoss } from "@repo/embed";
+
 import { polish } from "./polish.ts";
 import { motes } from "./motes.ts";
 import { streamers } from "./streamers.ts";
@@ -27,17 +29,9 @@ if (!(world instanceof HTMLCanvasElement) || !hud) {
   throw new Error("Missing arena canvas or HUD");
 }
 
-const panels = [
-  "#spells",
-  "#escape",
-  "#roster",
-  "#radar",
-  "#pause",
-  "#mute",
-  "#style",
-  "#notice",
-  "#intel",
-].map((selector) => document.querySelector(selector));
+const panels = ["#spells", "#escape", "#roster", "#radar", "#style", "#notice", "#intel"].map(
+  (selector) => document.querySelector(selector),
+);
 
 let bounds: DOMRect[] = [];
 
@@ -57,6 +51,8 @@ const renderer = new T.WebGLRenderer({
   canvas: world,
   antialias: !mobile,
 });
+
+watchContextLoss(world);
 
 const scene = new T.Scene();
 const cam = new T.PerspectiveCamera(56, 1, 0.05, 175);

@@ -1,5 +1,6 @@
 import { DrawingUtils, FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 import type { NormalizedLandmark } from "@mediapipe/tasks-vision";
+import { isCoarsePointer } from "@repo/embed";
 import { isPlaytestRequested } from "@vibedgames/playtest";
 
 const JUMP_THRESHOLD = 0.1;
@@ -812,10 +813,6 @@ const buildPanel = (parent: HTMLElement, collapsed: boolean) => {
 };
 
 let active: PoseCamera | null = null;
-
-/** Coarse-pointer/touch detection — decide input-aware copy + layout at boot. */
-export const isCoarsePointer = () =>
-  window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
 
 /**
  * Create the bottom-right webcam panel and begin camera + model startup

@@ -19,9 +19,10 @@ pnpm dev:lunerfall                        # http://localhost:5192
 pnpm --filter @repo/lunerfall typecheck
 pnpm --filter @repo/lunerfall build
 pnpm --filter @repo/lunerfall test        # headless sim + netcode harnesses (tools/*.mts)
+pnpm --filter @repo/lunerfall test:online # two real clients (party server on :8787, Chromium)
 ```
 
-For the multiplayer skill's lag check, `?hero=` boots straight into a run and `?party=` names the room, so point net-check at the party param: `node <multiplayer skill>/scripts/net-check.ts "http://localhost:5192/?hero=axion" --room-param party`. It judges the guest, which draws the host's world through `Interpolator`; the host draws the guest from its own sim, played from the guest's input ticks, and `tools/netcode.mts` holds that copy to one tick a step under the same lag.
+For the multiplayer skill's lag check, `?hero=` boots straight into a run and `?party=` names the room, so point it at the party param: `vg check net "http://localhost:5192/?hero=axion" --room-param party`. It judges the guest, which draws the host's world through `Interpolator`; the host draws the guest from its own sim, played from the guest's input ticks, and `tools/netcode.mts` holds that copy to one tick a step under the same lag.
 
 ## Routes
 
@@ -40,3 +41,17 @@ For the multiplayer skill's lag check, `?hero=` boots straight into a run and `?
 | `?night=N`      | start at the calm before night `N` (every fifth is a boss; five nights to a biome); solo only, banks nothing |
 | `?party=<code>` | join/host an online party under that code                                                                    |
 | `?mode=vs`      | with `?party`, versus duel instead of co-op                                                                  |
+
+## Controls
+
+| Input                                  | Action                                   |
+| -------------------------------------- | ---------------------------------------- |
+| A / D (touch stick, pad stick)         | move                                     |
+| Space (touch JUMP, pad A)              | jump; again in the air for a double jump |
+| Shift (touch DASH, pad B)              | dash                                     |
+| J / X (touch ATK, pad X)               | attack                                   |
+| S (touch and pad: down)                | drop through a platform                  |
+| S + J (touch down + ATK, pad down + X) | dive                                     |
+| K (touch SP, pad Y)                    | special                                  |
+| Escape (touch: the page's Pause)       | pause                                    |
+| 🔊 button (title screen, pause)        | mute                                     |

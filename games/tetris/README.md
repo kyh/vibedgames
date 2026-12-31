@@ -20,17 +20,18 @@ pnpm --filter @repo/tetris test        # headless game-core smoke checks (script
 
 ## Controls
 
-| Input                                        | Action      |
-| -------------------------------------------- | ----------- |
-| ←→↑↓ / 📷 lean (touch drag, pad stick/d-pad) | move        |
-| R / 📷 twist (pad A)                         | rotate      |
-| Q / E (pad LB/RB)                            | turn view   |
-| Space (pad B)                                | hard drop   |
-| Shift (pad LT/RT)                            | soft drop   |
-| C (pad X)                                    | hold piece  |
-| F / 📷 T-pose (pad Y)                        | power sweep |
-| V                                            | recenter    |
-| P                                            | pause       |
+| Input                                           | Action      |
+| ----------------------------------------------- | ----------- |
+| ←→↑↓ / 📷 lean (touch drag, pad stick/d-pad)    | move        |
+| R / 📷 twist (pad A)                            | rotate      |
+| Q / E (pad LB/RB)                               | turn view   |
+| Space (pad B)                                   | hard drop   |
+| Shift (pad LT/RT)                               | soft drop   |
+| C (pad X)                                       | hold piece  |
+| F / 📷 T-pose (pad Y)                           | power sweep |
+| V                                               | recenter    |
+| Escape / P (touch: the page's Pause, pad START) | pause       |
+| 🔊 button (title screen, pause)                 | mute        |
 
 On a coarse pointer the six labelled circles (DROP / ROT / HOLD / PWR / ↺ ↻) plus a
 floating stick cover every verb, the page's Pause button pauses, and the

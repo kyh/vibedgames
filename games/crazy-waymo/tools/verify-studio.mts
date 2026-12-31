@@ -1,10 +1,10 @@
+import type { JsonValue } from "@vibedgames/multiplayer";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Vector3 } from "three";
 import { z } from "zod";
 
-import type { JsonValue } from "../src/shared/json.ts";
 import { jsonSchema, probeSchema } from "./page-shapes.mts";
 import type { CheckEntry } from "./page-shapes.mts";
 

@@ -1,12 +1,12 @@
-import { parseJson } from "@vibedgames/multiplayer";
-import { readPreference } from "./data/preferences.ts";
+import { savedSound } from "./render/audio.ts";
+import { isOfflineRequested, parseJson } from "@vibedgames/multiplayer";
 import {
   isEmbedded,
-  isOfflineRequested,
   notifyGameStarted,
-  probeWebGL,
+  readStored,
+  requireWebGL,
   setPauseHandlers,
-  showWebGLVeil,
+  watchContextLoss,
 } from "@repo/embed";
 import {
   isPlaytestRequested,
@@ -18,7 +18,6 @@ import * as THREE from "three";
 import { ModelLibrary } from "./render/models.ts";
 import { View } from "./render/view.ts";
 import { createPauseOverlay } from "./render/pause-overlay.ts";
-import { persistMuted, readMuted } from "./render/audio.ts";
 import { Controls } from "./input/controls.ts";
 import { TouchControls } from "./input/touch.ts";
 import { GameScene, chosenChamp, chosenName } from "./scenes/game-scene.ts";
@@ -151,7 +150,7 @@ const fetchBundledMap = async () => {
 };
 
 const readLocalMapDraft = () => {
-  const raw = readPreference(MAP_STORAGE_KEY);
+  const raw = readStored(MAP_STORAGE_KEY);
 
   if (raw === null) {
     return null;
@@ -211,23 +210,10 @@ const showFailure = (cause: unknown) => {
 const main = async () => {
   document.body.classList.toggle("embedded", isEmbedded());
 
-  const webgl = probeWebGL();
-
-  if (!webgl.ok) {
-    console.error(`WebGL unavailable: ${webgl.reason}`);
-    showWebGLVeil(webgl);
-
-    return;
-  }
+  requireWebGL();
 
   const view = new View(container);
-  view.renderer.domElement.addEventListener("webglcontextlost", () => {
-    console.error("WebGL context lost");
-    showWebGLVeil(
-      { blocked: false, ok: false, reason: "context lost" },
-      "The browser stopped the graphics (usually low memory).",
-    );
-  });
+  watchContextLoss(view.renderer.domElement);
   const lib = new ModelLibrary();
   const bundledMapJob = fetchBundledMap();
 
@@ -529,12 +515,12 @@ const main = async () => {
     const lobby = new Menu({
       initial: initialChamp,
       sound: {
-        get: () => activeScene?.audio.isMuted ?? readMuted(),
+        get: () => activeScene?.audio.isMuted ?? savedSound.get(),
         set: (muted) => {
           if (activeScene) {
             activeScene.audio.setMuted(muted);
           } else {
-            persistMuted(muted);
+            savedSound.set(muted);
           }
         },
       },

@@ -285,7 +285,7 @@ const practice = async (page: Page) => {
   await page.click("#confirm");
   await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.t > 1.6);
   await page.screenshot({ path: "/tmp/arena.png" });
-  await page.click("#pause");
+  await page.keyboard.press("Escape");
   await page.click("#resume");
   await page.keyboard.down("f");
   await page.keyboard.down("e");

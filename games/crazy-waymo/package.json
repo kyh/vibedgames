@@ -16,7 +16,7 @@
   "scripts": {
     "build": "vite build",
     "clean": "rm -rf .turbo dist node_modules",
-    "dev": "vite",
+    "dev": "VITE_PARTY_HOST=http://localhost:8787 vite",
     "bake:map": "node tools/sf-data/bake-network.mts",
     "bake:parcels": "node tools/sf-data/bake-parcels.mts",
     "bake:world": "node tools/bake-world.mts",

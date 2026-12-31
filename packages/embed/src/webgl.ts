@@ -113,3 +113,31 @@ export const showWebGLVeil = (
   });
   document.body.append(veil);
 };
+
+/**
+ * Check for WebGL before building a renderer. Without it, shows the notice and
+ * throws, which stops the game's boot; there is nothing to play without it.
+ */
+export const requireWebGL = () => {
+  const probe = probeWebGL();
+
+  if (!probe.ok) {
+    showWebGLVeil(probe);
+    throw new Error(`WebGL unavailable: ${probe.reason}`);
+  }
+};
+
+/**
+ * Show the notice when the browser takes the graphics away mid-game. `onLost`
+ * runs first, for a game that has to stop its clock or let go of the mouse.
+ */
+export const watchContextLoss = (canvas: HTMLCanvasElement, onLost?: () => void) => {
+  canvas.addEventListener("webglcontextlost", () => {
+    console.error("WebGL context lost");
+    onLost?.();
+    showWebGLVeil(
+      { blocked: false, ok: false, reason: "context lost" },
+      "The browser stopped the graphics (usually low memory).",
+    );
+  });
+};

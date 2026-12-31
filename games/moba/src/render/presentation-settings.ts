@@ -1,3 +1,5 @@
+import { readStored, writeStored } from "@repo/embed";
+
 export interface PresentationSettings {
   effects: "full" | "focused";
   motion: "system" | "reduced";
@@ -27,33 +29,15 @@ export const parsePresentationSettings: (raw: string | null) => PresentationSett
   }
 };
 
-const storedSettings: () => PresentationSettings = () => {
-  try {
-    return parsePresentationSettings(window.localStorage.getItem(KEY));
-  } catch {
-    return parsePresentationSettings(null);
-  }
-};
-
-let settings = storedSettings();
+let settings = parsePresentationSettings(readStored(KEY));
 
 export const presentationSettings: () => Readonly<PresentationSettings> = () => settings;
-
-const persistSettings = (value: PresentationSettings) => {
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(value));
-
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 /** Blocked embed storage loses persistence, never the current preference. */
 export const setPresentationSettings = (next: PresentationSettings) => {
   settings = { ...next };
 
-  persistSettings(settings);
+  writeStored(KEY, JSON.stringify(settings));
 
   for (const listener of listeners) {
     listener();

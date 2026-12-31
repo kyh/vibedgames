@@ -1,8 +1,9 @@
+import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
+
 import { expandMap } from "./valley.ts";
 import { TILE } from "../config.ts";
 import { spriteFoot } from "./sprite-foot.ts";
-import { isJsonNumber, isJsonObject, isJsonString } from "../json.ts";
-import type { JsonValue } from "../json.ts";
 
 export interface WorldMapTileLayer {
   name: string;

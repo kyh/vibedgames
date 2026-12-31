@@ -1,10 +1,12 @@
+import { createMuteSetting } from "@repo/embed";
+
 import { ScoreClock } from "./score.ts";
 import { abilityFoley, abilityNotes } from "./ability-sound.ts";
 import type { FoleyKey, SynthTone, SynthNoise } from "./ability-sound.ts";
 import { fellNotes, impactNotes, swingNotes, vary } from "./combat-sound.ts";
 import type { ScoreNote, SoundscapeFrame } from "./score.ts";
 
-const SOUND_KEY = "moba:sound";
+const savedSound = createMuteSetting("moba");
 const MASTER_GAIN = 0.32;
 const VOICE_LIMIT = 32;
 const ROUTINE_LIMIT = 24;
@@ -19,24 +21,6 @@ const FOLEY_FILES: readonly [FoleyKey, string][] = [
   ["mechanism", "audio/foley/mechanism.ogg"],
   ["potion", "audio/foley/potion.ogg"],
 ];
-
-const storageGet = (key: string) => {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
-const storageSet = (key: string, value: string) => {
-  try {
-    window.localStorage.setItem(key, value);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 interface Bus {
   context: AudioContext;
@@ -82,7 +66,7 @@ interface Throttle {
 let bus: Bus | null = null;
 let contextTransition: Promise<void> | null = null;
 let paused = false;
-let muted = storageGet(SOUND_KEY) !== "1";
+let muted = savedSound.get();
 const voices = new Set<Voice>();
 const phrases: Phrase[] = [];
 const noiseBufs = new Map<number, AudioBuffer>();
@@ -244,7 +228,7 @@ export const isMuted = () => muted;
 
 export const setMuted = (next: boolean) => {
   muted = next;
-  storageSet(SOUND_KEY, muted ? "0" : "1");
+  savedSound.set(muted);
   applyIntent();
 };
 

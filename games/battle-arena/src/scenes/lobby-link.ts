@@ -1,4 +1,4 @@
-import { isOfflineRequested } from "@repo/embed";
+import { isOfflineRequested } from "@vibedgames/multiplayer";
 
 /** Leave the match for hero select. */
 export const backToLobby = () => {

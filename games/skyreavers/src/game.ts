@@ -1,3 +1,4 @@
+import { clearStored, readStored, readStoredScore, writeStored } from "@repo/embed";
 import { FixedRate, Interpolator, lerp, lerpAngle, parseJson } from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
 import type * as THREE from "three";
@@ -475,25 +476,16 @@ const observe = (
 
 const eventKind = (event: string) => (event === "tow" ? "hook" : "zap") satisfies HitKind;
 
+const BEST_KEY = "skyreavers:best";
 const SEAT_KEY = "skyreavers:seat";
 
 const HIDDEN_GRACE_MS = 60_000;
 
 const RAID_KEY = "skyreavers:raid";
 
-const readStored = (key: string) => {
-  try {
-    const raw = localStorage.getItem(key);
-    localStorage.removeItem(key);
-
-    return raw;
-  } catch {
-    return null;
-  }
-};
-
 const takeSavedRaid = (level: number) => {
   const raw = readStored(RAID_KEY);
+  clearStored(RAID_KEY);
 
   if (raw === null) {
     return null;
@@ -522,27 +514,17 @@ const shiftRun = (run: Run, by: number) => {
 };
 
 const reseat = (from: number, to: number) => {
-  try {
-    const seat = (localStorage.getItem(SEAT_KEY) ?? "").split(":");
+  const seat = (readStored(SEAT_KEY) ?? "").split(":");
 
-    if (seat[1] === String(from)) {
-      seat[1] = String(to);
-      localStorage.setItem(SEAT_KEY, seat.join(":"));
-    }
-  } catch {
-    // WARNING: storage can be refused; a reload then starts with full planes.
+  if (seat[1] === String(from)) {
+    seat[1] = String(to);
+    writeStored(SEAT_KEY, seat.join(":"));
   }
 };
 
 const restoreSeat = (run: Run, p: Pilot) => {
-  let raw = "";
-
-  try {
-    raw = localStorage.getItem(SEAT_KEY) ?? "";
-    localStorage.removeItem(SEAT_KEY);
-  } catch {
-    return;
-  }
+  const raw = readStored(SEAT_KEY) ?? "";
+  clearStored(SEAT_KEY);
 
   const [id, start, stage, lives, out, hp, at] = raw.split(":").map(Number);
   const same = id === run.id && Math.abs((start ?? -9) - run.startAt) <= 1 && stage === run.stage;
@@ -620,11 +602,7 @@ export class Game {
     this.input = input;
     this.options = options;
 
-    try {
-      this.best = Number(window.localStorage.getItem("skyreavers:best") ?? 0) || 0;
-    } catch {
-      this.best = 0;
-    }
+    this.best = readStoredScore(BEST_KEY);
   }
 
   private id() {
@@ -888,14 +866,10 @@ export class Game {
           })
         : "";
 
-    try {
-      localStorage.setItem(SEAT_KEY, seat.join(":"));
+    writeStored(SEAT_KEY, seat.join(":"));
 
-      if (raid !== "") {
-        localStorage.setItem(RAID_KEY, raid);
-      }
-    } catch {
-      // WARNING: storage can be refused; a reload then starts with full planes.
+    if (raid !== "") {
+      writeStored(RAID_KEY, raid);
     }
   }
 
@@ -2110,12 +2084,7 @@ export class Game {
     this.finished = true;
     this.resultsAt = performance.now() / 1000;
     this.best = Math.max(this.best, run.score);
-
-    try {
-      window.localStorage.setItem("skyreavers:best", String(this.best));
-    } catch {
-      this.best = Math.max(this.best, run.score);
-    }
+    writeStored(BEST_KEY, String(this.best));
 
     this.input.setFlying(false);
   }
