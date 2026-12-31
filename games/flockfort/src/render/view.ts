@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 import type { Cue, Pose } from "../net/wire.ts";
-import { CHARGE_WIND, FLIGHT, GRID, PIECES, PIECE_KINDS, RING } from "../shared/constants.ts";
+import { CHARGE_WIND, FLIGHT, GRID, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
 import { COVER, TILE, MID, PEN, at } from "../sim/map.ts";
 import { ROW } from "../sim/lineup.ts";
@@ -21,7 +21,6 @@ import { CALLS, GRIP, SLAM, carry, flownAt } from "./motion.ts";
 import { Forts, TOPPER, tableOf } from "./forts.ts";
 import type { Stamps } from "./forts.ts";
 import { Fx } from "./fx.ts";
-import { Ward } from "./ward.ts";
 import { Ghost } from "./ghost.ts";
 import type { Plan } from "./ghost.ts";
 import { Ground } from "./ground.ts";
@@ -34,6 +33,7 @@ import { PAINT, coat } from "./palette.ts";
 import type { Stage } from "./stage.ts";
 
 const DISTANCE = 31;
+const TOGETHER = 9;
 const LINGER = 0.4;
 const TAG = 0.68;
 
@@ -91,6 +91,17 @@ interface Spring {
   y: number;
 }
 
+/** One frame of a replay: whose moment it is, how close in to be, and the clocks to draw it on. */
+export interface Rerun {
+  id: string;
+  by: string;
+  push: number;
+  fresh: boolean;
+  now: number;
+  dt: number;
+  real: number;
+}
+
 /** Everything on screen that isn't the interface: takes a world and poses, draws them. */
 export class View {
   readonly stage: Stage;
@@ -110,7 +121,6 @@ export class View {
   private readonly hud: Hud;
   private readonly actors = new Map<string, Actor>();
   private readonly nudges = new Map<string, { x: number; y: number }>();
-  private readonly ward = new Ward();
   private readonly last = new Map<string, Pose>();
   private readonly pace = new Map<string, number>();
   private readonly lunges = new Map<string, number>();
@@ -131,6 +141,8 @@ export class View {
   private built: World | null = null;
   private mine = "";
   private curtained = false;
+  private rerun = false;
+  private hero = "";
   private star: Actor | null = null;
   private snap = true;
   private dawn = true;
@@ -152,7 +164,6 @@ export class View {
       this.forts.group,
       this.ghosts.group,
       this.fx.group,
-      this.ward.group,
       this.halos.mesh,
       this.badges.group,
       this.bees.mesh,
@@ -182,12 +193,16 @@ export class View {
   }
 
   private prepare(world: World) {
-    if (this.built === world) {
+    if (this.built?.field === world.field) {
       return;
     }
 
     this.built = world;
     this.ground.build(world);
+    this.clear();
+  }
+
+  private clear() {
     this.forts.reset();
     this.fx.reset();
     this.badges.reset();
@@ -206,6 +221,7 @@ export class View {
     this.crops.clear();
     this.howls = [];
     this.later = [];
+    this.rerun = false;
 
     for (const actor of this.actors.values()) {
       actor.dispose();
@@ -255,6 +271,10 @@ export class View {
       .filter((u) => !isPup(u))
       .toSorted((a, b) => rank(a) - rank(b));
 
+    if (this.rerun) {
+      this.clear();
+    }
+
     if (!this.curtained) {
       this.curtained = true;
       this.tossed.clear();
@@ -295,6 +315,42 @@ export class View {
     this.draw(world, poses, me, now, dt);
   }
 
+  /** A moment shown again: no fog, close in on whoever did it. */
+  again(world: World, poses: Map<string, Pose>, shot: Rerun) {
+    this.prepare(world);
+    this.ghosts.hide();
+
+    if (shot.fresh) {
+      this.clear();
+      this.rerun = true;
+    }
+
+    const hero = poses.get(shot.id);
+    const other = poses.get(shot.by);
+    const apart = hero && other ? Math.hypot(other.x - hero.x, other.y - hero.y) : 99;
+    const both = apart < TOGETHER;
+
+    if (hero) {
+      const share = both ? 0.5 : 0;
+      this.focus = {
+        x: hero.x + ((other?.x ?? 0) - hero.x) * share,
+        y: hero.y + ((other?.y ?? 0) - hero.y) * share,
+      };
+    }
+
+    const x = Math.min(GRID - 5, Math.max(5, this.focus.x));
+    const y = Math.min(GRID - 3, Math.max(4, this.focus.y - 0.6));
+    const tall = this.stage.camera.aspect < 1;
+    const close = tall ? 1 + shot.push * 4 : 6 + shot.push * 7;
+    const wide = both ? Math.max(0, apart - (tall ? 3 : 4.5)) * (tall ? 2.6 : 1.5) : 0;
+    this.stage.follow(x, y, DISTANCE - close + wide, shot.real, this.snap);
+    this.snap = false;
+    this.fx.brim = this.stage.brim(0.1);
+    this.hero = shot.id;
+    this.draw(world, poses, null, shot.now, shot.dt);
+    this.hero = "";
+  }
+
   frame(
     world: World,
     poses: Map<string, Pose>,
@@ -329,6 +385,7 @@ export class View {
     const x = Math.min(GRID - 6, Math.max(6, this.focus.x));
     const y = Math.min(GRID - 3, Math.max(5, this.focus.y));
     this.stage.follow(x, y, DISTANCE + lift - near, dt, this.snap);
+    this.fx.brim = Infinity;
     this.snap = false;
     this.draw(world, poses, me, now, dt);
   }
@@ -395,7 +452,6 @@ export class View {
 
     const lens = { camera: this.stage.camera, sees: view.sees };
     this.forts.update(world, this.mist, now, lens, (x, y, z) => this.fx.clear(x, y, z));
-    this.ward.update(world, this.curtained || this.choosing || world === this.dayOnly, now, dt);
     this.badges.update(this.marks(world, now), now);
     this.steam(world, now, dt);
     this.bees.update(
@@ -743,7 +799,7 @@ export class View {
   ) {
     const foe = me !== null && me.team !== unit.team;
     const spot = there;
-    const actor = this.actorFor(unit, unit.id === me?.id, foe);
+    const actor = this.actorFor(unit, unit.id === (me?.id ?? this.hero), foe);
     const toss = this.tossOf(unit, this.spotFor(unit, spot, foe, now, dt), now);
     const met = shown || toss !== null || this.holds(unit.id, now);
     const shownNow = met || this.lingers(unit, now);
@@ -1556,11 +1612,6 @@ export class View {
         break;
       }
 
-      case "shut": {
-        this.fx.toll(cue.x, cue.y, now, RING);
-        break;
-      }
-
       case "swing": {
         this.lunges.set(cue.id, this.aimOf(world, cue));
         break;
@@ -1651,6 +1702,11 @@ export class View {
         break;
       }
 
+      case "feat": {
+        this.featCue(cue, now);
+        break;
+      }
+
       case "level": {
         if (unit && this.mist.sees(unit.x, unit.y) && !isPup(unit)) {
           this.fx.levelUp(unit.x, unit.y, now);
@@ -1670,6 +1726,26 @@ export class View {
       default: {
         break;
       }
+    }
+  }
+
+  private featCue(cue: Cue, now: number) {
+    const { x, y } = this.last.get(cue.id) ?? cue;
+
+    if (cue.kind === "hold") {
+      this.actors.get(cue.id)?.cheer(now + 2.4, now);
+    }
+
+    if (cue.kind === "lone" || !this.mist.sees(x, y)) {
+      return;
+    }
+
+    this.fx.ring(x, y, now, 3.2, "#ffd45e", 0.55);
+    this.fx.ring(x, y, now, 2.1, "#fff6d8", 0.45, 0.08);
+    this.fx.twinkle(x, y, now);
+
+    if (cue.kind === "dodge") {
+      this.fx.word("Close call!", x, 3.6, y, now, "#ffd45e", cue.id === this.mine ? 1.3 : 1);
     }
   }
 
