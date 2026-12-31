@@ -125,10 +125,19 @@ const work = () => {
 
 if (argv.includes("--version")) {
   process.stdout.write("stand-in\n");
+} else if (argv.join(" ") === "debug models") {
+  const levels = ["low", "max", "ultra"].map((effort) => ({ effort }));
+
+  process.stdout.write(
+    JSON.stringify({ models: [{ slug: "gpt-6.3-astra", supported_reasoning_levels: levels }] }),
+  );
 } else if (argv.includes("mcp")) {
   const servers = argv.includes("plugins") ? ["mailbox"] : ["mailbox", "from_plugin"];
 
   process.stdout.write(JSON.stringify(servers.map((name) => ({ name }))));
+} else if (!argv.includes(`model_reasoning_effort=${thread === 0 ? "max" : "ultra"}`)) {
+  process.stderr.write("this session thinks at the wrong level\n");
+  process.exitCode = 1;
 } else if (argv.some((arg) => arg.startsWith("mcp_servers.from_plugin"))) {
   process.stderr.write("invalid transport in `mcp_servers.from_plugin`\n");
   process.exitCode = 1;

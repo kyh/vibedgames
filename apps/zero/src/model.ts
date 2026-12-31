@@ -8,9 +8,6 @@ export interface Model {
 
 export const DEFAULT_MODEL: Model = { name: "gpt-6.3-astra", runner: "codex" };
 
-/** What runs the roles that `--codex-roles` moves off an Anthropic model. */
-export const CODEX_MODEL: Model = { name: "gpt-5.6-sol", runner: "codex" };
-
 export const MODEL_NAMES =
   "an AI Gateway name such as openai/gpt-6.3-astra or anthropic/claude-opus-5.6 (https://vercel.com/ai-gateway/models)";
 

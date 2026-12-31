@@ -1,3 +1,4 @@
+import type { Effort } from "./codex-effort.ts";
 import type { Activity } from "./reporter.ts";
 
 /**
@@ -18,6 +19,8 @@ export interface RunOptions {
   /** Working directory — the game workspace. */
   cwd: string;
   model: string;
+  /** How hard the model thinks (codex only). Without it, the CLI decides. */
+  effort?: Effort;
   /** Per-session agentic turn ceiling (claude only; codex has no such flag). */
   maxTurns: number;
   /** Path to the runner binary (claude or codex). */
@@ -42,7 +45,7 @@ export interface RunOptions {
   /**
    * Kill the session and fail if it produces NO output for this long — a
    * watchdog for a wedged process or stuck tool. Reset on every event, so it
-   * never fires during active work. 0 disables it.
+   * never fires during active work. Time asleep does not count. 0 disables it.
    */
   idleTimeoutMs: number;
   /**

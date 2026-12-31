@@ -6,14 +6,12 @@ import type { JsonObject, JsonValue } from "./json.ts";
 import type { RunOptions, RunResult } from "./runner.ts";
 import { bestEffort } from "./best-effort.ts";
 import { onLines } from "./lines.ts";
+import { startWatchdog } from "./watchdog.ts";
 import { inheritedEnv } from "./env.ts";
 
 const RESULT_EXIT_GRACE_MS = 10_000;
 
 const STDERR_TAIL_MAX = 16_000;
-
-const fmtMs = (ms: number) =>
-  ms >= 60_000 ? `${Math.round(ms / 60_000)}m` : `${Math.round(ms / 1000)}s`;
 
 const clip = (s: string, n: number) => {
   const flat = s.replaceAll(/\s+/gu, " ").trim();
@@ -211,8 +209,6 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
   let sessionId: string | undefined;
   let lastText = "";
   let graceTimer: ReturnType<typeof setTimeout> | undefined;
-  let idleTimer: ReturnType<typeof setTimeout> | undefined;
-  let sessionTimer: ReturnType<typeof setTimeout> | undefined;
 
   const settle = (res: RunResult) => {
     if (settled) {
@@ -225,13 +221,7 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
       clearTimeout(graceTimer);
     }
 
-    if (idleTimer) {
-      clearTimeout(idleTimer);
-    }
-
-    if (sessionTimer) {
-      clearTimeout(sessionTimer);
-    }
+    watchdog.stop();
 
     bestEffort(() => {
       child?.stdout?.destroy();
@@ -241,28 +231,12 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
     resolve(res);
   };
 
-  const pokeIdle = () => {
-    if (opts.idleTimeoutMs <= 0 || settled || gotResult) {
-      return;
-    }
-
-    if (idleTimer) {
-      clearTimeout(idleTimer);
-    }
-
-    idleTimer = setTimeout(() => {
-      bestEffort(() => {
-        child?.kill("SIGKILL");
-      });
-      settle({
-        error: `no output for ${fmtMs(opts.idleTimeoutMs)} — treating claude as hung`,
-        ok: false,
-        result: "",
-        sessionId,
-      });
-    }, opts.idleTimeoutMs);
-    idleTimer.unref?.();
-  };
+  const watchdog = startWatchdog(opts, (reason) => {
+    bestEffort(() => {
+      child?.kill("SIGKILL");
+    });
+    settle({ error: `${reason} — claude was killed`, ok: false, result: "", sessionId });
+  });
 
   const env = { ...inheritedEnv(), ...opts.env };
   const isRoot = process.getuid?.() === 0;
@@ -290,33 +264,10 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
     return await promise;
   }
 
-  pokeIdle();
-
-  if (opts.maxSessionMs > 0) {
-    sessionTimer = setTimeout(() => {
-      bestEffort(() => {
-        child?.kill("SIGKILL");
-      });
-      settle({
-        error: `ran longer than ${fmtMs(opts.maxSessionMs)} — killed`,
-        ok: false,
-        result: "",
-        sessionId,
-      });
-    }, opts.maxSessionMs);
-    sessionTimer.unref?.();
-  }
-
   const onResult = (evt: ResultEvent) => {
     gotResult = true;
 
-    if (idleTimer) {
-      clearTimeout(idleTimer);
-    }
-
-    if (sessionTimer) {
-      clearTimeout(sessionTimer);
-    }
+    watchdog.stop();
 
     final = {
       costUsd: evt.total_cost_usd,
@@ -348,7 +299,7 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
   }
 
   onLines(child.stdout, (line) => {
-    pokeIdle();
+    watchdog.poke();
     const trimmed = line.trim();
 
     if (!trimmed) {
@@ -388,7 +339,7 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
   });
 
   child.stderr?.on("data", (d: Buffer) => {
-    pokeIdle();
+    watchdog.poke();
     stderr = (stderr + d.toString()).slice(-STDERR_TAIL_MAX);
   });
 
