@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { GRID } from "../shared/constants.ts";
 import { MID } from "../sim/map.ts";
 import type { World } from "../sim/world.ts";
+import type { Brow } from "./brows.ts";
 import { season } from "./seasons.ts";
 
 const SIDE = 384;
@@ -21,8 +22,16 @@ masks.magFilter = THREE.LinearFilter;
 
 masks.minFilter = THREE.LinearFilter;
 
+const cliffs = new Uint8Array(SIDE * SIDE * 4);
+const ledges = new THREE.DataTexture(cliffs, SIDE, SIDE);
+
+ledges.magFilter = THREE.LinearFilter;
+
+ledges.minFilter = THREE.LinearFilter;
+
 const HELPERS = `
   uniform sampler2D uMasks;
+  uniform sampler2D uLedges;
   uniform vec3 uLawn;
   float cut(float at, float x) {
     float w = fwidth(x) * 0.8 + 0.002;
@@ -130,6 +139,13 @@ const PAINT = `
     c = mix(c, ${glsl("#c9b98a")}, cut(-0.07, shore));
     c = mix(c, ${glsl("#fbfff2")}, cut(0.0, shore));
     c = mix(c, pond, cut(0.17 + lap, shore));
+    c *= mix(vec3(1.0), vec3(1.1, 1.07, 0.98), clamp(vAt.y * 0.4, 0.0, 1.4));
+    vec4 brow = texture2D(uLedges, clamp(p / ${GRID}.0, 0.0, 1.0));
+    float under = brow.r + dabs * 0.26 + blades * 0.2;
+    c = mix(c, c * vec3(0.74, 0.84, 0.86), cut(0.36, under));
+    c = mix(c, c * vec3(0.72, 0.78, 0.86), cut(0.72, under));
+    float over = brow.g + dabs * 0.3 + blades * 0.25;
+    c = mix(c, c * vec3(1.13, 1.09, 0.98) + 0.02, cut(0.5, over));
     diffuseColor.rgb = c;
   }`;
 
@@ -138,7 +154,7 @@ export const MEADOW = {
   helpers: HELPERS,
   name: "meadow",
   paint: PAINT,
-  uniforms: { uLawn: season.uLawn, uMasks: { value: masks } },
+  uniforms: { uLawn: season.uLawn, uLedges: { value: ledges }, uMasks: { value: masks } },
 };
 
 /** Grass blades take the colour of the lawn at their root and lighten to the tip. */
@@ -148,7 +164,7 @@ export const BLADES = {
   paint: `
     float tip = clamp((vOwn.y - 0.02) * 2.4, 0.0, 1.0);
     diffuseColor.rgb = mix(lawn(vFoot), lawn(vFoot) * vec3(1.32, 1.17, 0.9), tip);`,
-  uniforms: { uLawn: season.uLawn, uMasks: { value: masks } },
+  uniforms: { uLawn: season.uLawn, uLedges: { value: ledges }, uMasks: { value: masks } },
 };
 
 /** How far inside bare ground (path, paving, water or heath) a spot lies, in tiles. */
@@ -169,8 +185,33 @@ export const bareness = (x: number, z: number) => {
 const level = (inside: number) =>
   Math.round(255 * Math.min(1, Math.max(0, 0.5 + inside / (REACH * 2))));
 
+const FELT = 0.9;
+
+const etch = (brows: Brow[]) => {
+  cliffs.fill(0);
+  const cell = GRID / SIDE;
+
+  for (const b of brows) {
+    const steep = Math.min(1, (b.top - b.foot) / 0.7);
+    const [i0, i1] = [Math.ceil((b.x - FELT) / cell - 0.5), Math.floor((b.x + FELT) / cell - 0.5)];
+    const [j0, j1] = [Math.ceil((b.z - FELT) / cell - 0.5), Math.floor((b.z + FELT) / cell - 0.5)];
+
+    for (let j = Math.max(0, j0); j <= Math.min(SIDE - 1, j1); j += 1) {
+      for (let i = Math.max(0, i0); i <= Math.min(SIDE - 1, i1); i += 1) {
+        const [dx, dz] = [(i + 0.5) * cell - b.x, (j + 0.5) * cell - b.z];
+        const near = Math.max(0, 1 - Math.hypot(dx, dz) / FELT) * steep;
+        const k = (j * SIDE + i) * 4 + (dx * b.nx + dz * b.nz > 0 ? 0 : 1);
+        cliffs[k] = Math.max(cliffs[k] ?? 0, near * 255);
+      }
+    }
+  }
+
+  ledges.needsUpdate = true;
+};
+
 /** Work out how far each spot lies inside each kind of ground, in tiles. */
-export const survey = (world: World) => {
+export const survey = (world: World, brows: Brow[]) => {
+  etch(brows);
   const tracks = world.field.trails.flat();
   const wet = [...world.field.ponds, ...world.field.shallows];
 

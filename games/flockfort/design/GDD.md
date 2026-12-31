@@ -53,18 +53,28 @@ A team sees only what its own bodies, lanterns and watch stones see. Trees and r
 
 ## Map
 
-Every round is laid out afresh from its seed (`src/sim/lands.ts`), and neither the land nor the season is ever the last round's. The pen stays in the middle; the wolves' den takes one of four corners.
+Every round is drawn afresh from its seed (`src/sim/lands.ts`): there is no list of maps. The seed rolls how much water, wood, hedge, boulder and hill there is, lays roads between the pen, the den and the corners, and names the place. The pen stays in the middle; the wolves' den takes one of four corners. Neither the corner nor the season is ever the last round's. Four seasons (spring, autumn, blossom, highland) repaint the lawn, leaves and minimap.
 
-| Land          | What it does to the hunt                                               |
-| ------------- | ---------------------------------------------------------------------- |
-| Daisy Meadow  | open, small groves, up to five paths                                   |
-| Winding River | deep water across the whole map, crossed at a few stepping-stone fords |
-| Wildwood      | trees nearly everywhere: long hides, short sight                       |
-| Broad Lakes   | big water to run round, or one great lake                              |
-| Old Crags     | long walls of boulders nobody can bite                                 |
-| Hedge Fields  | double rows of trees that sheep slip through and wolves go round       |
+### Rules every map must pass
 
-Four seasons (spring, autumn, blossom, highland) repaint the lawn, leaves and minimap. A path from the den to the pen is always wide enough for a wolf, there is no spot a wolf can't reach, and shallows are only paint: anyone can wade and build there.
+`src/sim/rules.ts` checks each draw, mends small faults by moving a tree, and draws again if any rule is still broken. The tests hold 150 maps to them.
+
+1. A road wide enough for a wolf runs from the den to the pen, and the den is clear.
+2. A sheep can walk to every patch of grass. A wolf can get within a bite of every patch too: there is no perfect hiding hole.
+3. Every map has hills, over 3% to 34% of it, and every hill has at least two open ramps set well apart: there is no dead end on top.
+4. At least 60% of the map is grass, and no open field is so wide that a sheep has nothing to hide behind within 9 tiles.
+5. Shallows are only paint: anyone can wade and build there.
+
+### Hills
+
+- Walk up by a ramp. A leap goes down off a cliff and never up one.
+- From below nobody sees onto a hill. From the top you see down, and over the trees at its foot.
+- Bites do not cross a cliff. Nothing can be built on a ramp or over an edge.
+- The far side of a hill is drawn banked down, so it hides nobody from the player.
+
+### Trees
+
+Trunks and boulders block sight. The leaves where trees meet hide whoever stands under them from more than 3 tiles away. The mist on screen uses the same rule as the game.
 
 ## Look
 
@@ -82,4 +92,4 @@ Phone: one thumb moves, a second finger tap builds or bites at that spot. A quic
 
 ## Balance
 
-Bots against bots should split close to even: at the last tuning every land gave the flock between half and three fifths of its rounds. Judge a land on 64 or more, since runs of 32 swing from 8 to 21. A land is tuned by how many trees it has. A still sheep must be caught early, and a fort of upgraded walls must beat running. The levers are `WOLF_SPEED`, `BITE_DAMAGE`, `HEAD_START` and the wall `hp` in `src/shared/constants.ts`; `node tools/match.mts 12` plays rounds without drawing.
+Bots against bots should split close to even: at the last tuning the flock won 31 of 64 rounds. Judge on 64 or more, since runs of 32 swing from 8 to 21. Maps are tuned by how many trees they have. A still sheep must be caught early, and a fort of upgraded walls must beat running. The levers are `WOLF_SPEED`, `BITE_DAMAGE`, `HEAD_START` and the wall `hp` in `src/shared/constants.ts`; `node tools/match.mts 12` plays rounds without drawing.

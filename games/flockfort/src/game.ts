@@ -67,7 +67,7 @@ import {
 import type { PieceKind } from "./shared/constants.ts";
 import { seeded } from "./shared/random.ts";
 import { Bots } from "./sim/bot.ts";
-import { LAND_NAMES, nextSeed } from "./sim/map.ts";
+import { nextSeed } from "./sim/map.ts";
 import { seatRound } from "./sim/match.ts";
 import type { Person } from "./sim/match.ts";
 import { STAGE, Vignette } from "./sim/vignette.ts";
@@ -1302,7 +1302,7 @@ export class Game {
     this.toldPhase = phase;
 
     if (phase === "waiting") {
-      this.hud.shout(LAND_NAMES[world.field.land], now, 2.8);
+      this.hud.shout(world.field.name, now, 2.8);
     } else if (phase === "hiding") {
       const sheep = me?.team !== "wolf";
       this.hud.shout(

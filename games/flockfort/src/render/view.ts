@@ -18,6 +18,7 @@ import { Fx } from "./fx.ts";
 import { Ghost } from "./ghost.ts";
 import { Ground } from "./ground.ts";
 import { Halos } from "./halos.ts";
+import { lie } from "./lie.ts";
 import type { Flame } from "./halos.ts";
 import { Mist } from "./mist.ts";
 import { setNightfall, world as painted } from "./paint.ts";
@@ -404,7 +405,7 @@ export class View {
         ? {
             r: team === "wolf" ? 1.15 : 0.85,
             x: root.position.x,
-            y: high + (team === "wolf" ? 1.35 : 1),
+            y: root.position.y + high + (team === "wolf" ? 1.35 : 1),
             z: root.position.z,
           }
         : [],
@@ -937,7 +938,8 @@ export class View {
       const y = ahead ? Math.max(drawn, mouth.z + 0.35) : drawn;
       from.x = top.x + (x - top.x) * out;
       from.y = top.z + (y - top.z) * out;
-      from.high = top.y * high + Math.max(0, mouth.y - 0.5) * bitten * out;
+      const under = lie(from.x, from.y);
+      from.high = (top.y - under) * high + Math.max(0, mouth.y - under - 0.5) * bitten * out;
 
       return { a: 0, f: Math.PI / 2, high: from.high, k, x: from.x, y: from.y };
     }
@@ -978,8 +980,8 @@ export class View {
     const seen = [...this.actors.values()].filter((a) => a.root.visible);
 
     const clip = (a: Actor, y: number) => {
-      const { x, z } = a.root.position;
-      this.spot.set(x, y, z).project(camera);
+      const { x, y: ground, z } = a.root.position;
+      this.spot.set(x, ground + y, z).project(camera);
 
       return { x: this.spot.x, y: this.spot.y };
     };
@@ -1019,7 +1021,7 @@ export class View {
         continue;
       }
 
-      const { x, y } = clip(a, a.root.position.y + a.tag.position.y);
+      const { x, y } = clip(a, a.tag.position.y);
       const half = a.tagWide * size * 2 * across;
       const tall = size * 0.36 * upward;
 
@@ -1192,7 +1194,8 @@ export class View {
     );
 
     actor.steer(Math.atan2(to.z - az, to.x - ax));
-    this.fx.chomp(() => to, now);
+    const mark = to.clone().setY(to.y + lie(to.x, to.z));
+    this.fx.chomp(() => mark, now);
 
     return to;
   }

@@ -64,6 +64,18 @@ export const findPath = (world: World, unit: Unit, tx: number, ty: number, throu
   const from = new Int32Array(GRID * GRID).fill(-1);
   const buckets: number[][] = [];
 
+  const { relief } = world.field;
+
+  const stepped = (x: number, y: number, dx: number, dy: number) =>
+    big
+      ? relief.broken(x + dx - 1, y + dy - 1, x + dx, y + dy)
+      : relief.broken(
+          Math.min(x, x + dx),
+          Math.min(y, y + dy),
+          Math.max(x, x + dx),
+          Math.max(y, y + dy),
+        );
+
   const priceAt = (x: number, y: number) => {
     let price = 1;
 
@@ -117,7 +129,7 @@ export const findPath = (world: World, unit: Unit, tx: number, ty: number, throu
       }
 
       for (const [dx, dy] of STEPS) {
-        if (!inside(x + dx, y + dy)) {
+        if (!inside(x + dx, y + dy) || stepped(x, y, dx, dy)) {
           continue;
         }
 
@@ -437,7 +449,7 @@ export class Bots {
         const a = this.rng() * Math.PI * 2;
         mind.goal = { x: MID + Math.cos(a) * 9, y: MID + Math.sin(a) * 9 };
       } else {
-        mind.goal = { x: 5 + this.rng() * (GRID - 10), y: 5 + this.rng() * (GRID - 10) };
+        mind.goal = this.lookout(world);
       }
     }
 
@@ -448,6 +460,13 @@ export class Bots {
     }
 
     this.shop(world, unit, mind, now);
+  }
+
+  private lookout(world: World) {
+    const spot = () => ({ x: 5 + this.rng() * (GRID - 10), y: 5 + this.rng() * (GRID - 10) });
+    const [a, b] = [spot(), spot()];
+
+    return world.heightAt(b.x, b.y) > world.heightAt(a.x, a.y) ? b : a;
   }
 
   private shop(world: World, unit: Unit, mind: Mind, now: number) {
@@ -676,8 +695,9 @@ export class Bots {
     }
 
     const far = Math.hypot(x - wolf.x, y - wolf.y);
+    const apart = Math.abs(world.heightAt(x, y) - world.heightAt(wolf.x, wolf.y)) > 0.6 ? 2.5 : 0;
 
-    return far + Math.min(6, cover) * 0.8 + (Bots.within(mind.yard, x, y) ? 4 : 0);
+    return far + apart + Math.min(6, cover) * 0.8 + (Bots.within(mind.yard, x, y) ? 4 : 0);
   }
 
   private bolt(world: World, unit: Unit, mind: Mind, away: number, wolf: Unit) {

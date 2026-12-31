@@ -637,9 +637,16 @@ export class Hud {
       const wet = tile === TILE.grass && wades((i % GRID) + 0.5, Math.floor(i / GRID) + 0.5);
       const land = tile === TILE.tree || tile === TILE.grass ? lawn : (SOIL[tile] ?? lawn);
       const [r, gr, b] = wet ? FORD : land;
-      const k = lit(i) ? 1 : 0.62;
+      const high = world.heightAt((i % GRID) + 0.5, Math.floor(i / GRID) + 0.5);
+      const foot = world.field.relief.cliff(i % GRID, Math.floor(i / GRID) - 1, "south");
+      const k = (lit(i) ? 1 : 0.62) * (1 + high * 0.13) * (foot ? 0.62 : 1);
       px.data.set(
-        [r * k * dimRed, gr * k * dimGreen, b * k + (1 - k) * (tile === TILE.rock ? 40 : 90), 255],
+        [
+          r * k * dimRed,
+          gr * k * dimGreen,
+          b * k + Math.max(0, 1 - k) * (tile === TILE.rock ? 40 : 90),
+          255,
+        ],
         i * 4,
       );
 

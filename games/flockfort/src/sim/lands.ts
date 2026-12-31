@@ -1,10 +1,15 @@
 import { GRID } from "../shared/constants.ts";
 import { seeded } from "../shared/random.ts";
-import { MID, PEN, TILE, at, denOf, inPen, inside, landOf, seasonOf } from "./map.ts";
-import type { Field, Land, Point, Prop } from "./map.ts";
+import { Hills, beyond, hillSpot } from "./hills.ts";
+import { MID, PEN, TILE, at, denOf, inside, seasonOf } from "./map.ts";
+import type { Field, Point, Prop } from "./map.ts";
+import { nameOf } from "./names.ts";
+import { Relief } from "./relief.ts";
+import { Roads, wolfFits } from "./roads.ts";
+import { faults, mend } from "./rules.ts";
 
 const LANE = 1.8;
-const TRIES = 60;
+const TRIES = 40;
 const NEAR = 10;
 const SHORE = 0.3;
 
@@ -36,49 +41,6 @@ const fenced = () => {
   return tiles;
 };
 
-const ROADS: Record<Land, { bend: number; least: number; most: number }> = {
-  crags: { bend: 8, least: 0, most: 1 },
-  hedgerows: { bend: 1.5, least: 1, most: 2 },
-  lakes: { bend: 6, least: 1, most: 2 },
-  meadow: { bend: 7, least: 1, most: 4 },
-  river: { bend: 5, least: 0, most: 2 },
-  wildwood: { bend: 9, least: 0, most: 2 },
-};
-
-const trailFrom = (end: Point, bend: number) => {
-  const long = Math.hypot(end.x - MID, end.y - MID);
-
-  const mid = {
-    x: (end.x + MID) / 2 - ((end.y - MID) / long) * bend,
-    y: (end.y + MID) / 2 + ((end.x - MID) / long) * bend,
-  };
-
-  return Array.from({ length: 41 }, (_, n) => {
-    const t = n / 40;
-    const u = 1 - t;
-
-    return {
-      x: u * u * end.x + 2 * u * t * mid.x + t * t * MID,
-      y: u * u * end.y + 2 * u * t * mid.y + t * t * MID,
-    };
-  });
-};
-
-const roads = (den: Point, land: Land, rng: () => number) => {
-  const { bend, least, most } = ROADS[land];
-  const more = least + Math.floor(rng() * (most - least + 1));
-  const from = Math.atan2(den.y - MID, den.x - MID);
-  const wander = () => (rng() < 0.5 ? -1 : 1) * bend * (0.4 + rng() * 0.6);
-
-  const others = Array.from({ length: more }, (_, i) => {
-    const a = from + ((i + 1) / (more + 1)) * Math.PI * 2 + (rng() - 0.5) * 0.8;
-
-    return trailFrom({ x: MID + Math.cos(a) * 44, y: MID + Math.sin(a) * 44 }, wander());
-  });
-
-  return [trailFrom(den, wander()), ...others];
-};
-
 const ease = (t: number) => t * t * (3 - 2 * t);
 
 const noise = (rng: () => number, wide: number) => {
@@ -96,67 +58,110 @@ const noise = (rng: () => number, wide: number) => {
   };
 };
 
+interface Pool extends Point {
+  r: number;
+  runs: boolean;
+}
+
 class Plot {
   readonly tiles = fenced();
+  readonly relief = new Relief();
+  readonly hills: Hills;
+  readonly roads: Roads;
   readonly props: Prop[] = [];
   readonly ponds: Field["ponds"] = [];
   readonly shallows: Field["shallows"] = [];
-  readonly trails: Point[][];
   readonly rng: () => number;
-  private readonly den: Point;
+  readonly den: Point;
+  private readonly pools: Pool[] = [];
 
-  constructor(den: Point, land: Land, rng: () => number) {
+  constructor(den: Point, rng: () => number) {
     this.den = den;
     this.rng = rng;
-    this.trails = roads(den, land, rng);
+    this.hills = new Hills(this.relief, rng, (p, room) => this.dry(p, room));
+    this.roads = new Roads(this.relief, noise(rng, 6), (x, y) => !this.away({ x, y }, 1.4));
   }
 
-  private lane(x: number, y: number) {
-    let least = Infinity;
+  private away(p: Point, room: number) {
+    return this.pools.every((w) => Math.hypot(w.x - p.x, w.y - p.y) > w.r + room);
+  }
 
-    for (const trail of this.trails) {
-      for (const p of trail) {
-        least = Math.min(least, Math.hypot(p.x - x, p.y - y));
-      }
-    }
-
-    return least;
+  private dry(p: Point, room: number) {
+    return (
+      Math.hypot(p.x - MID, p.y - MID) > NEAR + 1.5 &&
+      Math.hypot(p.x - this.den.x, p.y - this.den.y) > 10 &&
+      this.away(p, room + 1)
+    );
   }
 
   open(x: number, y: number, pen: number, den: number, lane: number) {
     return (
       Math.hypot(x - MID, y - MID) > pen &&
       Math.hypot(x - this.den.x, y - this.den.y) > den &&
-      this.lane(x, y) > lane
+      this.roads.near(x, y) > lane
     );
   }
 
-  ford(p: Point, n: Point) {
-    this.trails.push(trailFrom({ x: p.x + n.x * 7, y: p.y + n.y * 7 }, 1.5));
+  pool(x: number, y: number, r: number, runs = false) {
+    if (
+      Math.hypot(x - MID, y - MID) > NEAR + r &&
+      Math.hypot(x - this.den.x, y - this.den.y) > 6.2 + r
+    ) {
+      this.pools.push({ r, runs, x, y });
+    }
   }
 
-  crossed({ x, y }: Point, near: number) {
-    return this.lane(x, y) < near;
+  lake(a: number, far: number, long: number, wide: number) {
+    const lean = Math.PI / 2 + (this.rng() - 0.5) * 0.9;
+
+    for (let i = 0; i < long; i += 1) {
+      const along = (i - (long - 1) / 2) * wide * 0.95;
+      const off = far + (this.rng() - 0.5) * 2.4;
+
+      this.pool(
+        MID + Math.cos(a) * off + Math.cos(a + lean) * along,
+        MID + Math.sin(a) * off + Math.sin(a + lean) * along,
+        wide * (0.75 + this.rng() * 0.45),
+      );
+    }
   }
 
-  water(x: number, y: number, r: number) {
-    const dry = this.open(x, y, NEAR + r, 6.2 + r, LANE + r);
-
-    if (dry) {
-      this.ponds.push({ r, x, y });
+  flood() {
+    for (const { r, runs, x, y } of this.pools) {
+      if (this.roads.near(x, y) > LANE + r) {
+        this.ponds.push({ r, x, y });
+      } else if (runs) {
+        this.shallows.push({ r, x, y });
+      }
     }
 
-    return dry;
-  }
-
-  stream(x: number, y: number, r: number) {
-    if (!this.water(x, y, r) && this.open(x, y, NEAR + r, 6.2 + r, -1)) {
-      this.shallows.push({ r, x, y });
+    for (let y = 0; y < GRID; y += 1) {
+      for (let x = 0; x < GRID; x += 1) {
+        if (this.ponds.some((p) => Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) < p.r + SHORE)) {
+          this.tiles[at(x, y)] = TILE.water;
+        }
+      }
     }
   }
 
   private wades(x: number, y: number) {
     return this.shallows.some((p) => Math.hypot(p.x - x, p.y - y) < p.r + 1);
+  }
+
+  private flat(x: number, y: number, size: number) {
+    if (this.relief.broken(x - 1, y - 1, x + size, y + size)) {
+      return false;
+    }
+
+    for (let j = y - 1; j <= y + size; j += 1) {
+      for (let i = x - 1; i <= x + size; i += 1) {
+        if (this.relief.isRamp(i, j)) {
+          return false;
+        }
+      }
+    }
+
+    return true;
   }
 
   thicken(most: number) {
@@ -183,16 +188,6 @@ class Plot {
     return true;
   }
 
-  flood() {
-    for (let y = 0; y < GRID; y += 1) {
-      for (let x = 0; x < GRID; x += 1) {
-        if (this.ponds.some((p) => Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) < p.r + SHORE)) {
-          this.tiles[at(x, y)] = TILE.water;
-        }
-      }
-    }
-  }
-
   private roomy(x: number, y: number, size: number, gap: number) {
     for (let dy = -gap; dy < size + gap; dy += 1) {
       for (let dx = -gap; dx < size + gap; dx += 1) {
@@ -209,6 +204,7 @@ class Plot {
     if (
       this.wades(x + 0.5, y + 0.5) ||
       !this.roomy(x, y, 1, gap) ||
+      !this.flat(x, y, 1) ||
       !this.open(x + 0.5, y + 0.5, NEAR + 0.5, 7, LANE)
     ) {
       return false;
@@ -230,6 +226,7 @@ class Plot {
     if (
       this.wades(x + 1, y + 1) ||
       !this.roomy(x, y, 2, gap) ||
+      !this.flat(x, y, 2) ||
       !this.open(x + 1, y + 1, NEAR + 1.4, 8, LANE + 1.2)
     ) {
       return false;
@@ -251,13 +248,23 @@ class Plot {
     };
   }
 
-  groves(many: number) {
-    for (let done = 0, tries = 0; done < many && tries < 300; tries += 1) {
-      const { x, y } = this.spot(6);
+  woods(share: number) {
+    const thick = noise(this.rng, 8);
+    const ragged = noise(this.rng, 3);
+    const spots: (Point & { deep: number })[] = [];
 
-      if (this.roomy(x - 2, y - 2, 5, 3) && this.open(x, y, NEAR + 2.5, 10, 3)) {
-        done += 1;
-        this.grove(x, y, 1.6 + this.rng() * 1.2);
+    for (let y = 1; y < GRID - 1; y += 2) {
+      for (let x = 1 + (Math.floor(y / 2) % 2); x < GRID - 1; x += 2) {
+        spots.push({ deep: thick(x, y) + ragged(x, y) * 0.22, x, y });
+      }
+    }
+
+    const ranked = spots.map((s) => s.deep).toSorted((p, q) => q - p);
+    const least = ranked[Math.floor(ranked.length * share)] ?? 0;
+
+    for (const { deep, x, y } of spots) {
+      if (deep > least && this.rng() < 0.88) {
+        this.tree(x, y);
       }
     }
   }
@@ -281,21 +288,6 @@ class Plot {
     for (let done = 0, tries = 0; done < rocks && tries < 400; tries += 1) {
       const { x, y } = this.spot(3);
       done += this.rock(x, y) ? 1 : 0;
-    }
-  }
-
-  lake(a: number, far: number, long: number, wide: number) {
-    const lean = Math.PI / 2 + (this.rng() - 0.5) * 0.9;
-
-    for (let i = 0; i < long; i += 1) {
-      const along = (i - (long - 1) / 2) * wide * 0.95;
-      const off = far + (this.rng() - 0.5) * 2.4;
-
-      this.water(
-        MID + Math.cos(a) * off + Math.cos(a + lean) * along,
-        MID + Math.sin(a) * off + Math.sin(a + lean) * along,
-        wide * (0.75 + this.rng() * 0.45),
-      );
     }
   }
 
@@ -376,223 +368,149 @@ const streamRound = ({ rng }: Plot) => {
   return [...tail(from, -1).toReversed(), ...ring, ...tail(from + arc, 1)] satisfies Stream;
 };
 
-const LAYOUTS: Record<Land, (plot: Plot) => void> = {
-  crags: (plot) => {
-    const { rng } = plot;
+const FORDS = [0.28, 0.72];
 
-    if (rng() < 0.5) {
-      plot.lake(rng() * 7, 19 + rng() * 4, 2, 2.6);
-      plot.flood();
-    }
+const river = (plot: Plot) => {
+  const { rng } = plot;
+  const stream = rng() < 0.6 ? streamBeside(plot) : streamRound(plot);
+  const wet = stream.filter(({ p }) => p.x > 3 && p.y > 3 && p.x < GRID - 3 && p.y < GRID - 3);
+  const shift = (rng() - 0.5) * 0.16;
 
-    const many = 10 + Math.floor(rng() * 4);
+  for (const [i, { p }] of stream.entries()) {
+    plot.pool(p.x, p.y, 2.1 + Math.sin(i * 0.35) * 0.35, true);
+  }
 
-    for (let ridges = 0, tries = 0; ridges < many && tries < 500; tries += 1) {
-      const { x, y } = plot.spot(3);
-      ridges += plot.ridge(x, y, 5 + Math.floor(rng() * 6)) ? 1 : 0;
-    }
-
-    plot.groves(6);
-    plot.loose(26, 0);
-  },
-  hedgerows: (plot) => {
-    const { rng } = plot;
-
-    if (rng() < 0.6) {
-      plot.lake(rng() * 7, 19 + rng() * 4, 2, 2.4);
-      plot.flood();
-    }
-
-    const slope = (rng() - 0.5) * 0.7;
-    const striped = rng() < 0.4;
-    const first = rng() < 0.5;
-
-    for (const upright of [first, !first]) {
-      const many = striped && upright !== first ? 1 : 2 + Math.floor(rng() * 3);
-      const gap = 56 / many;
-
-      for (let i = 0; i < many; i += 1) {
-        const line = 4 + (i + 0.2 + rng() * 0.6) * gap;
-        const start = rng() * 14;
-        const step = 14 + rng() * 6;
-        const gates = Array.from({ length: 5 }, (_, g) => start + g * step + (rng() - 0.5) * 5);
-        plot.hedge(line, slope, upright, gates);
-      }
-    }
-
-    plot.thicken(8);
-    plot.loose(8, 5);
-  },
-  lakes: (plot) => {
-    const { rng } = plot;
-
-    if (rng() < 0.35) {
-      const a = rng() * 7;
-      plot.lake(a, 16.5, 8, 3.2);
-      plot.lake(a, 21, 8, 3.4);
-      plot.lake(a, 25.5, 6, 3.2);
-      plot.lake(a + Math.PI * (0.8 + rng() * 0.4), 19 + rng() * 4, 3, 2.9);
-      plot.flood();
-      plot.groves(13);
-      plot.loose(40, 3);
-
-      return;
-    }
-
-    const many = 3 + Math.floor(rng() * 3);
-    const from = rng() * 6;
-
-    for (let i = 0; i < many; i += 1) {
-      const a = from + ((i + (rng() - 0.5) * 0.4) / many) * Math.PI * 2;
-      const long = Math.round((many === 3 ? 6 : 4) + rng() * 2);
-      plot.lake(a, 15.5 + rng() * 6, long, 2.9 + rng() * 0.9);
-    }
-
-    plot.flood();
-    plot.groves(13);
-    plot.loose(40, 3);
-  },
-  meadow: (plot) => {
-    const { rng } = plot;
-    const ponds = Math.floor(rng() * 3);
-
-    for (let i = 0; i < ponds; i += 1) {
-      plot.lake(rng() * 7, 16 + rng() * 6, 1, 2.6);
-    }
-
-    plot.flood();
-    plot.groves(9);
-    plot.loose(26, 8);
-  },
-  river: (plot) => {
-    const { rng } = plot;
-    const stream = rng() < 0.6 ? streamBeside(plot) : streamRound(plot);
-    const wet = stream.filter(({ p }) => p.x > 3 && p.y > 3 && p.x < GRID - 3 && p.y < GRID - 3);
-    const shift = (rng() - 0.5) * 0.16;
-
-    for (const k of [0.28, 0.72]) {
-      const place = wet[Math.floor(wet.length * (k + shift))];
-
-      if (place && !plot.crossed(place.p, 7)) {
-        plot.ford(place.p, place.n);
-      }
-    }
-
-    for (const [i, { p }] of stream.entries()) {
-      plot.stream(p.x, p.y, 2.1 + Math.sin(i * 0.35) * 0.35);
-    }
-
-    plot.flood();
-    plot.groves(13);
-    plot.loose(40, 4);
-  },
-  wildwood: (plot) => {
-    const { rng } = plot;
-    const thick = noise(rng, 7);
-    const from = rng() * 6;
-
-    const glades = Array.from({ length: 10 }, (_, i) => {
-      const a = from + (i / 10) * Math.PI * 2;
-      const r = 19 + rng() * 6;
-
-      return { r: 5 + rng() * 1.6, x: MID + Math.cos(a) * r, y: MID + Math.sin(a) * r };
-    });
-
-    plot.lake(rng() * 7, 18 + rng() * 5, 1, 2.6);
-    plot.flood();
-
-    for (let y = 1; y < GRID - 1; y += 2) {
-      for (let x = 1 + (Math.floor(y / 2) % 2); x < GRID - 1; x += 2) {
-        if (
-          thick(x, y) > 0.53 &&
-          glades.every((g) => Math.hypot(g.x - x, g.y - y) > g.r) &&
-          rng() < 0.66
-        ) {
-          plot.tree(x, y);
-        }
-      }
-    }
-
-    plot.thicken(8);
-    plot.loose(0, 5);
-  },
+  return FORDS.flatMap((k) => wet[Math.floor(wet.length * (k + shift))] ?? []);
 };
 
-const WET: Partial<Record<Land, number>> = { lakes: 170, river: 130 };
+const lakes = (plot: Plot, many: number) => {
+  const { rng } = plot;
+  const from = rng() * 6;
 
-const wolfReach = (tiles: Uint8Array) => {
-  const stands = (x: number, y: number) =>
-    [at(x - 1, y - 1), at(x, y - 1), at(x - 1, y), at(x, y)].every(
-      (i) => tiles[i] === TILE.grass || tiles[i] === TILE.tree,
-    );
+  for (let i = 0; i < many; i += 1) {
+    const a = from + ((i + (rng() - 0.5) * 0.5) / many) * Math.PI * 2;
+    plot.lake(a, 15.5 + rng() * 9, 1 + Math.floor(rng() * 6), 2.4 + rng() * 1.4);
+  }
+};
 
-  const reached = new Uint8Array(GRID * GRID);
-  const queue = [{ x: MID, y: MID + 9 }];
-  reached[at(MID, MID + 9)] = 1;
+const raise = (plot: Plot, want: number) => {
+  const { hills, rng } = plot;
 
-  for (let next = queue.pop(); next; next = queue.pop()) {
-    for (const [dx, dy] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ] as const) {
-      const [x, y] = [next.x + dx, next.y + dy];
+  for (let done = 0, tries = 0; done < want && tries < 60; tries += 1) {
+    const { x, y } = hillSpot(rng);
+    done += hills.add(x, y, 5.5 + rng() * 5.5) ? 1 : 0;
+  }
+};
 
-      if (x > 0 && y > 0 && inside(x, y) && reached[at(x, y)] === 0 && stands(x, y)) {
-        reached[at(x, y)] = 1;
-        queue.push({ x, y });
+const edge = (v: number) => Math.min(GRID - 1, Math.max(1, MID + v * 44));
+
+const wear = (plot: Plot, fords: Stream) => {
+  const { den, hills, relief, rng, roads, tiles } = plot;
+  const pen = { x: MID, y: den.y < MID ? MID - 7 : MID + 7 };
+  const gate = { x: MID, y: MID * 2 - pen.y };
+  roads.lay(Array.from({ length: 41 }, (_, i) => ({ x: MID, y: MID - 7 + (i / 40) * 14 })));
+  let whole = roads.link(den, pen);
+
+  for (const { n, p } of fords) {
+    const [a, b] = [-5, 5].map((far) => ({ x: p.x + n.x * far, y: p.y + n.y * far }));
+
+    if (a && b && [a, b].every((e) => wolfFits(tiles, relief, Math.round(e.x), Math.round(e.y)))) {
+      roads.link(a, b);
+      roads.link(a, gate);
+    }
+  }
+
+  const more = 1 + Math.floor(rng() * 2);
+  const from = Math.atan2(den.y - MID, den.x - MID);
+
+  for (let i = 0; i < more; i += 1) {
+    const a = from + ((i + 1) / (more + 1)) * Math.PI * 2 + (rng() - 0.5) * 0.8;
+    roads.link({ x: edge(Math.cos(a)), y: edge(Math.sin(a)) }, gate);
+  }
+
+  for (const { ramps } of hills.made.toSorted((a, b) => a.level - b.level)) {
+    const [first] = ramps;
+
+    for (const ramp of ramps) {
+      const [foot, top] = [beyond(ramp, "foot", 2), beyond(ramp, "top", 1)];
+      whole = roads.link(top, foot) && roads.link(foot, gate) && whole;
+
+      if (first && ramp !== first) {
+        whole = roads.link(top, beyond(first, "top", 1)) && whole;
       }
     }
   }
 
-  return reached;
+  return whole;
 };
 
-/** Grass where a sheep could stand and no wolf could ever get near enough to bite. */
-export const refuges = (tiles: Uint8Array) => {
-  const reached = wolfReach(tiles);
-  const safe: Point[] = [];
+const plant = (plot: Plot, wild: { woods: number; rocks: number; hedges: number }) => {
+  const { rng } = plot;
+  const slope = (rng() - 0.5) * 0.7;
+  const first = rng() < 0.5;
 
-  const near = (x: number, y: number) =>
-    [-1, 0, 1, 2].some((dy) =>
-      [-1, 0, 1, 2].some((dx) => inside(x + dx, y + dy) && reached[at(x + dx, y + dy)] === 1),
-    );
-
-  for (let y = 0; y < GRID; y += 1) {
-    for (let x = 0; x < GRID; x += 1) {
-      if (tiles[at(x, y)] === TILE.grass && !inPen(x, y) && !near(x, y)) {
-        safe.push({ x, y });
-      }
-    }
+  for (let i = 0; i < wild.hedges; i += 1) {
+    const line = 4 + ((i + 0.2 + rng() * 0.6) * 56) / wild.hedges;
+    const [start, step] = [rng() * 14, 13 + rng() * 6];
+    const gates = Array.from({ length: 5 }, (_, g) => start + g * step + (rng() - 0.5) * 5);
+    plot.hedge(line, slope, (i % 2 === 0) === first, gates);
   }
 
-  return safe;
+  const ridges = Math.round(wild.rocks * 7);
+
+  for (let done = 0, tries = 0; done < ridges && tries < 200; tries += 1) {
+    const { x, y } = plot.spot(3);
+    done += plot.ridge(x, y, 3 + Math.floor(rng() * 6)) ? 1 : 0;
+  }
+
+  plot.woods(0.1 + wild.woods * 0.3);
+  plot.loose(16 + Math.round(wild.woods * 14), 2 + Math.round(wild.rocks * 5));
+  plot.thicken(7);
 };
 
-/** The field for a seed: one of the lands, laid out afresh, and the same on every client. */
+const draw = (seed: number, rng: () => number, tame: boolean) => {
+  const plot = new Plot(denOf(seed), rng);
+  const running = !tame && rng() < 0.38;
+  const water = rng();
+  const fords = running ? river(plot) : [];
+  lakes(plot, Math.round(water * (running ? 1.6 : 4.4)));
+  raise(plot, 2 + Math.floor(rng() * 4));
+  plot.relief.settle();
+  const whole = wear(plot, fords);
+  plot.flood();
+  const hedges = rng() < 0.3 ? 2 + Math.floor(rng() * 4) : 0;
+  plant(plot, { hedges, rocks: rng(), woods: rng() });
+  const { hills, ponds, props, relief, roads, shallows, tiles } = plot;
+
+  const field = {
+    hills: hills.made,
+    name: "",
+    ponds,
+    props,
+    relief,
+    season: seasonOf(seed),
+    shallows,
+    tiles,
+    trails: roads.trails,
+  } satisfies Field;
+
+  mend(field, denOf(seed));
+
+  return { field: { ...field, name: nameOf(field, { hedges, running }, rng) }, whole };
+};
+
+/**
+ * The field for a seed: laid out from scratch by the same rules every time, and the same on every
+ * client. A layout that breaks a rule is thrown away and drawn again.
+ */
 export const makeField = (seed: number) => {
   const rng = seeded(seed * 7919 + 13);
-  const land = landOf(seed);
 
-  for (let tries = 0; ; tries += 1) {
-    const plan = tries < TRIES ? land : "meadow";
-    const plot = new Plot(denOf(seed), plan, rng);
-    LAYOUTS[plan](plot);
-    const wet = plot.tiles.filter((t) => t === TILE.water).length;
+  for (let tries = 1; ; tries += 1) {
+    const { field, whole } = draw(seed, rng, tries > TRIES / 2);
 
-    if (wet >= (WET[plan] ?? 0) && refuges(plot.tiles).length === 0) {
-      const { ponds, props, shallows, tiles, trails } = plot;
-
-      return {
-        land,
-        ponds,
-        props,
-        season: seasonOf(seed),
-        shallows,
-        tiles,
-        trails,
-      } satisfies Field;
+    if ((whole && faults(field, denOf(seed)).length === 0) || tries >= TRIES) {
+      return field satisfies Field;
     }
   }
 };

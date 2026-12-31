@@ -18,6 +18,7 @@ craft. Our characters, places, pieces, interface and name are our own.
 | Paths     | `#ecd79a`, lapped over by grass; paved plaza of worn slabs round the pen                                                                  |
 | Foliage   | clumps of leaf dabs, lime crown to teal skirt, plum trunk; round leafy edge, never a smooth ball                                          |
 | Rock      | broad flat facets, warm grey, moss on top                                                                                                 |
+| Cliffs    | two courses of big worn blocks in the rock greys, a hanging grass lip, shade at the foot; high ground a touch lighter                     |
 | Water     | `#2f9fc0` flat, white shoreline that moves, white dabs                                                                                    |
 | Cast      | one round body, face on the front of it, eyes at least a fifth of the body's height, stub feet; ink line `#3a2440`, 2–3 px at 1080p       |
 | Motion    | moves squash and stretch a little (14% at most), never wobble or tremble; ears, scarf and tail arrive late; blinks; a face for every mood |

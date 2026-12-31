@@ -20,6 +20,9 @@ import {
   tree,
   tuft,
 } from "./foliage.ts";
+import { cutHills, slabStones } from "./cliffs.ts";
+import type { Slab } from "./cliffs.ts";
+import { lie, setLie } from "./lie.ts";
 import { BLADES, MEADOW, bareness, survey } from "./meadow.ts";
 import { FIELD, finish, painted } from "./paint.ts";
 import { PAINT as P } from "./palette.ts";
@@ -30,6 +33,7 @@ import { setSeason } from "./seasons.ts";
 import type { Body, Sees } from "./hides.ts";
 
 const APRON = 60;
+const SLABS = 260;
 const LEAF_SHADE = "#8fc4dc";
 
 const DEN = ["#7d6896", "#8f79a8", "#a28cb8"] as const;
@@ -287,6 +291,19 @@ export class Ground {
   private readonly paint = painted(FIELD);
   private readonly petals = painted({ brush: 0, own: PETALS, whole: true });
   private readonly set = new THREE.Group();
+  private readonly lawn = finish(new THREE.MeshLambertMaterial(), {
+    brush: 0.03,
+    own: MEADOW,
+    shade: "#9cc6e0",
+  });
+  private readonly tops = new THREE.Mesh(new THREE.BufferGeometry(), this.lawn);
+  private readonly dark = new THREE.Mesh(
+    new THREE.BufferGeometry(),
+    painted({ keep: 0.1, out: 0.7 }),
+  );
+  private readonly slabs = slabStones().map(
+    (stone) => new THREE.InstancedMesh(stone, this.paint, SLABS),
+  );
   private readonly stumps: THREE.InstancedMesh;
   private readonly leaves: THREE.InstancedMesh[];
   private scattered: Strewn[] = [];
@@ -298,7 +315,7 @@ export class Ground {
   constructor() {
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(GRID + APRON * 2, GRID + APRON * 2),
-      finish(new THREE.MeshLambertMaterial(), { brush: 0.03, own: MEADOW, shade: "#9cc6e0" }),
+      this.lawn,
     );
 
     floor.rotation.x = -Math.PI / 2;
@@ -334,7 +351,14 @@ export class Ground {
     this.stumps.frustumCulled = false;
     this.stumps.receiveShadow = true;
     this.stumps.count = 0;
-    this.group.add(floor, this.set, this.stumps);
+
+    for (const mesh of [this.tops, this.dark, ...this.slabs]) {
+      mesh.castShadow = mesh !== this.tops;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+    }
+
+    this.group.add(floor, this.tops, this.dark, ...this.slabs, this.set, this.stumps);
   }
 
   private scatter(
@@ -350,7 +374,11 @@ export class Ground {
 
     for (const [i, s] of spots.entries()) {
       turn.setFromAxisAngle(up, s.turn);
-      m.compose(new THREE.Vector3(s.x, 0, s.z), turn, new THREE.Vector3().setScalar(s.size));
+      m.compose(
+        new THREE.Vector3(s.x, lie(s.x, s.z), s.z),
+        turn,
+        new THREE.Vector3().setScalar(s.size),
+      );
       mesh.setMatrixAt(i, m);
     }
 
@@ -472,7 +500,7 @@ export class Ground {
       const wide = t.size * (1 - duck * 0.26) * gone;
       const high = t.lofty * t.size * (1 - duck * 0.66) * gone;
       q.setFromEuler(e.set(t.fall * 1.5, t.turn, 0));
-      m.compose(where.set(t.x, 0, t.z), q, size.set(wide, high, wide));
+      m.compose(where.set(t.x, lie(t.x, t.z), t.z), q, size.set(wide, high, wide));
       const n = counts[t.kind] ?? 0;
       const drawn = this.leaves[t.kind];
 
@@ -485,7 +513,7 @@ export class Ground {
         const own = Math.sin(t.x * 12.9 + t.z * 78.2) * 43.7;
         const off = own - Math.floor(own);
         q.setFromEuler(e.set((off - 0.5) * 0.24, off * 40, 0));
-        where.set(t.x + Math.cos(off * 40) * 0.34, 0, t.z + Math.sin(off * 40) * 0.34);
+        where.set(t.x + Math.cos(off * 40) * 0.34, lie(t.x, t.z), t.z + Math.sin(off * 40) * 0.34);
         size.set(0.78 + off * 0.5, 0.6 + ((off * 7) % 1) * 0.8, 0.78 + off * 0.5);
         this.stumps.setMatrixAt(cut, m.compose(where, q, size));
         cut += 1;
@@ -553,6 +581,33 @@ export class Ground {
     }
   }
 
+  private pile(slabs: Slab[]) {
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+
+    for (const mesh of this.slabs) {
+      mesh.count = 0;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+
+    for (const [i, s] of slabs.entries()) {
+      const mesh = this.slabs[(i * 5 + Math.floor(i / 7)) % this.slabs.length];
+      const out = { x: Math.sin(s.turn) * s.deep, z: Math.cos(s.turn) * s.deep };
+
+      if (mesh && mesh.count < SLABS) {
+        q.setFromAxisAngle(up, s.turn);
+        m.compose(
+          new THREE.Vector3(s.x + out.x, s.y, s.z + out.z),
+          q,
+          new THREE.Vector3(s.wide, s.high, s.deep),
+        );
+        mesh.setMatrixAt(mesh.count, m);
+        mesh.count += 1;
+      }
+    }
+  }
+
   private fence(world: World) {
     const { tiles } = world.field;
     const posts: Spot[] = [];
@@ -597,7 +652,14 @@ export class Ground {
     this.scattered = [];
     this.culledAt.set(Infinity, 0, 0);
     this.set.clear();
-    survey(world);
+    setLie(world.field.relief);
+    const { brows, dark, lawn, slabs } = cutHills(world.field.relief, world.seed);
+    this.tops.geometry.dispose();
+    this.dark.geometry.dispose();
+    this.tops.geometry = lawn;
+    this.dark.geometry = dark;
+    this.pile(slabs);
+    survey(world, brows);
     setSeason(world.field.season);
     const rng = seeded(world.seed + 31);
     const { den, field } = world;

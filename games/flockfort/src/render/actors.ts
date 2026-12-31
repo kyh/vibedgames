@@ -32,6 +32,7 @@ import {
 } from "./motion.ts";
 import { finish, inked, painted } from "./paint.ts";
 import { COATS, PAINT, coat } from "./palette.ts";
+import { lean, lie } from "./lie.ts";
 import { smoothed } from "./shapes.ts";
 
 const SNAP = 0.18;
@@ -39,6 +40,8 @@ const SNAP = 0.18;
 const SIZE = { pup: 0.74, sheep: 1.14, wolf: 1.12 };
 const MOST = { sheep: 0.74, wolf: 0.92 };
 const NEAR = 0.55;
+const FALL = 9;
+const UP = new THREE.Vector3(0, 1, 0);
 const RING = { sheep: 0.78, wolf: 1.2 };
 const FOE = "#ff3b30";
 const FRIEND = "#7fe8dc";
@@ -214,6 +217,9 @@ export class Actor {
   readonly root = new THREE.Group();
   private readonly ring: THREE.Mesh;
   private readonly smudge: THREE.Mesh;
+  private readonly disc = new THREE.Group();
+  private readonly slope = new THREE.Vector3(0, 1, 0);
+  private ground = Number.NaN;
   private readonly hint = flatDisc(new THREE.RingGeometry(0.88, 1, 40), 0.32, 0);
   private flying = false;
   readonly tag: THREE.Sprite;
@@ -349,7 +355,8 @@ export class Actor {
       new THREE.SpriteMaterial({ depthTest: false, map, transparent: true }),
     );
     this.tag.renderOrder = own ? 9 : 8;
-    this.root.add(this.smudge, this.ring, this.tag);
+    this.disc.add(this.smudge, this.ring);
+    this.root.add(this.disc, this.tag);
     this.stride = unit.skin * 1.3;
   }
 
@@ -651,9 +658,19 @@ export class Actor {
     }
   }
 
+  private stand(pose: Pose, s: Scene) {
+    const want = lie(pose.x, pose.y);
+    const off = want - this.ground;
+    const near = Number.isNaN(off) || Math.abs(off) < 0.32 || s.dt <= 0;
+    this.ground = near ? want : this.ground + Math.sign(off) * Math.min(Math.abs(off), s.dt * FALL);
+    const { x, z } = lean(pose.x, pose.y);
+    this.slope.set(-x, 1, -z).normalize();
+  }
+
   private place(pose: Pose, hop: number, reach: number, shown: number) {
     this.thinOut(this.leafy ? 1 : shown);
-    this.root.position.set(pose.x, 0, pose.y);
+    this.root.position.set(pose.x, this.ground, pose.y);
+    this.disc.quaternion.setFromUnitVectors(UP, this.slope);
     this.root.scale.setScalar(this.swell(shown) * this.grown);
     const shrink = 1 - Math.min(0.6, hop * 0.16);
     const wide = (this.team === "wolf" ? 1.02 : 0.74) * this.size * shrink;
@@ -990,6 +1007,7 @@ export class Actor {
     );
     Actor.chew(puppet, Math.max(k.gape, k.call * 0.7, k.joy.up * 0.55), Math.max(0, k.call));
     this.wear(puppet, this.feel(unit, s, { bite: k.bite, heave: k.work, wail: k.call }), now);
+    this.stand(pose, s);
     this.place(pose, lift, reach.far, s.shown);
     this.present(unit, s, puppet.figure.tall * this.size + lift * 0.9);
   }

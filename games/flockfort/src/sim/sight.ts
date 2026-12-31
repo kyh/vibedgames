@@ -1,17 +1,46 @@
-import { TILE, inPen } from "./map.ts";
+import { COVER, inPen } from "./map.ts";
 import type { Team, Unit, World } from "./world.ts";
 
-/** Whether trees and rocks leave a clear line between two points. */
+const PEEK = 3;
+
+const EYE = 0.55;
+
+const CANOPY = 0.9;
+
+const hides = (world: World, x: number, y: number, eye: number, far: number) => {
+  const ground = world.heightAt(x + 0.5, y + 0.5);
+
+  if (ground > eye + EYE) {
+    return true;
+  }
+
+  const cover = world.coverAt(x, y);
+
+  return eye < ground + CANOPY && (cover === COVER.solid || (cover === COVER.leaf && far > PEEK));
+};
+
+/**
+ * Whether a spot can be seen from another: not up a cliff, not through trees or rocks unless you
+ * look down on them from a hill, and into or out of the leaves only from close by.
+ */
 export const clearLine = (world: World, x0: number, y0: number, x1: number, y1: number) => {
-  const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 3);
+  const eye = world.heightAt(x0, y0);
+  const [tx, ty] = [Math.floor(x1), Math.floor(y1)];
+  const far = Math.hypot(x1 - x0, y1 - y0);
+
+  if (world.heightAt(x1, y1) > eye + EYE || (far > PEEK && world.coverAt(tx, ty) === COVER.leaf)) {
+    return false;
+  }
+
+  const steps = Math.ceil(far * 3);
+  const [fx, fy] = [Math.floor(x0), Math.floor(y0)];
 
   for (let i = 1; i < steps; i += 1) {
-    const tile = world.groundAt(
-      Math.floor(x0 + ((x1 - x0) * i) / steps),
-      Math.floor(y0 + ((y1 - y0) * i) / steps),
-    );
+    const x = Math.floor(x0 + ((x1 - x0) * i) / steps);
+    const y = Math.floor(y0 + ((y1 - y0) * i) / steps);
+    const between = (x !== tx || y !== ty) && (x !== fx || y !== fy);
 
-    if (tile === TILE.tree || tile === TILE.rock) {
+    if (between && hides(world, x, y, eye, (far * i) / steps)) {
       return false;
     }
   }

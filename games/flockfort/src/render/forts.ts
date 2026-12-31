@@ -6,6 +6,7 @@ import { at as tile } from "../sim/map.ts";
 import type { Piece, World } from "../sim/world.ts";
 import type { Mist } from "./mist.ts";
 import { FIELD, painted } from "./paint.ts";
+import { lie } from "./lie.ts";
 import { OTHERS, TOYS, boulder, bunting, link, stone } from "./toys.ts";
 import type { Wear } from "./toys.ts";
 import { hides } from "./hides.ts";
@@ -421,6 +422,10 @@ export class Forts {
     );
   }
 
+  private static level(p: Piece, q: Piece) {
+    return lie(p.x + 0.5, p.y + 0.5) === lie(q.x + 0.5, q.y + 0.5);
+  }
+
   private stringUp(world: World, sees: Sees, now: number) {
     const corner = new Map<number, Piece>();
 
@@ -435,12 +440,12 @@ export class Forts {
     for (const p of corner.values()) {
       const next = [0, 1, -1]
         .map((d) => corner.get((p.x + 3) * 1000 + p.y + d))
-        .find((q) => q !== undefined);
+        .find((q) => q !== undefined && Forts.level(p, q));
 
       const ready = next ? Math.min(this.ageOf(p, now), this.ageOf(next, now)) - 0.4 : -1;
 
       if (next && ready > 0 && n < LINES && (p.x + p.y * 3) % 5 < 2) {
-        this.at.set(p.x + 2.5, 0, p.y + 1 + (next.y - p.y) / 2);
+        this.at.set(p.x + 2.5, lie(p.x + 1, p.y + 1), p.y + 1 + (next.y - p.y) / 2);
         this.size.set(1, Math.min(1, ready * 4), 1);
         this.lines.setMatrixAt(n, this.m.compose(this.at, this.turn.identity(), this.size));
         n += 1;
@@ -462,7 +467,8 @@ export class Forts {
         [2, 0],
         [0, 2],
       ] as const) {
-        const next = corner.get((p.x + dx) * 1000 + p.y + dy);
+        const beside = corner.get((p.x + dx) * 1000 + p.y + dy);
+        const next = beside && Forts.level(p, beside) ? beside : undefined;
         const kin = next && (next.kind === "hollow" ? "bale" : next.kind) === stuff;
         const fill = kin === true ? stuff : "ivy";
         const mesh = this.links.get(fill);
@@ -472,7 +478,7 @@ export class Forts {
         if (mesh && next && ready > 0 && n < LINKS && sees(p.x + 1, p.y + 1, 1.6)) {
           const own = Math.sin(p.id * 3.7 + dx);
           const pop = Math.min(1, ready * 5);
-          this.at.set(p.x + 1 + dx / 2, 0, p.y + 1 + dy / 2);
+          this.at.set(p.x + 1 + dx / 2, lie(p.x + 1, p.y + 1), p.y + 1 + dy / 2);
           this.turn.setFromEuler(this.tilt.set(0, (dx ? 0 : Math.PI / 2) + own * 0.12, 0));
           this.size.set(1, (1.33 + own * 0.05) * pop, 1);
           mesh.setMatrixAt(n, this.m.compose(this.at, this.turn, this.size));
@@ -507,7 +513,7 @@ export class Forts {
     const jolt = Math.max(0, 1 - (now - look.hitAt) / 0.22);
     const { hp, size } = PIECES[p.kind];
     const part = Math.min(1, p.hp / hp);
-    this.at.set(p.x + size / 2, 0, p.y + size / 2);
+    this.at.set(p.x + size / 2, lie(p.x + size / 2, p.y + size / 2), p.y + size / 2);
     this.tilt.set(
       Math.sin(now * 55) * jolt * 0.09,
       this.yawOf(p),
@@ -538,7 +544,8 @@ export class Forts {
 
     for (const [i, { p, part }] of last.entries()) {
       const { size } = PIECES[p.kind];
-      this.at.set(p.x + size / 2, TOPS[p.kind], p.y + size / 2);
+      const high = TOPS[p.kind] + lie(p.x + size / 2, p.y + size / 2);
+      this.at.set(p.x + size / 2, high, p.y + size / 2);
       const wide = (size === 1 ? 1 : 1.5) * Math.max(0.001, clear(this.at.x, this.at.y, this.at.z));
       this.size.set(wide, wide / 5.4, 1);
       this.m.compose(this.at, camera.quaternion, this.size);
@@ -556,7 +563,7 @@ export class Forts {
 
     for (const s of world.stones.values()) {
       if (n < 40 && mist.sees(s.x, s.y)) {
-        this.stones.setMatrixAt(n, this.m.makeTranslation(s.x, 0, s.y));
+        this.stones.setMatrixAt(n, this.m.makeTranslation(s.x, lie(s.x, s.y), s.y));
         n += 1;
       }
     }
