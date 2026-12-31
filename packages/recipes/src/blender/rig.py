@@ -347,7 +347,11 @@ def facing(tri):
     a = math.radians(turn)
     y = p[:, 0] * math.sin(a) + p[:, 1] * math.cos(a)
     z = (p[:, 2] - p[:, 2].min()) / span[2]
-    shin = np.median(y[(z > 0.1) & (z < 0.2)])
+    # Where edges cross the shin's height: a boxy leg has no corners there.
+    ys, zs = y.reshape(-1, 3), z.reshape(-1, 3) - 0.15
+    yn, zn = np.roll(ys, 1, 1), np.roll(zs, 1, 1)
+    cut = zs * zn < 0
+    shin = np.median((ys[cut] * zn[cut] - yn[cut] * zs[cut]) / (zn[cut] - zs[cut]))
     sole = y[z < 0.04]
     return turn if shin - sole.min() > sole.max() - shin else turn + 180
 
@@ -489,7 +493,7 @@ def store(rig, o, w):
 
 
 def backpack(solid, J):
-    """The box around a pack or tank, or None. Its bottom is a step in the outline of the back."""
+    """The boxes around a pack or tank, if any. Its bottom is a step in the outline of the back."""
     full, cell, low = solid.full, solid.cell, solid.low
     xs, ys, zs = (low[i] + (np.arange(full.shape[i]) + 0.5) * cell for i in range(3))
     mid = J["Hips"][0]
@@ -508,8 +512,34 @@ def backpack(solid, J):
         top = heights[i + ends[0]] if len(ends) else heights[-1]
         if top - heights[i] >= 0.15:
             bottom = heights[i] - 0.025
-            return (mid - 0.3, under + 0.015, bottom), (mid + 0.3, 9, top + 0.01)
-    return None
+            valve = hanging(solid, mid, bottom)
+            pack = (mid - 0.3, under + 0.015, bottom), (mid + 0.3, 9, top + 0.01)
+            return [pack, *valve]
+    return []
+
+
+def hanging(solid, mid, bottom):
+    """The box around a valve or strap end: narrow, under the pack, further out than the body.
+
+    Its soft edge is thin, so the coat right behind it stays with the hips."""
+    full, cell, low = solid.full, solid.cell, solid.low
+    xs, ys = (low[i] + (np.arange(full.shape[i]) + 0.5) * cell for i in range(2))
+    aside = np.abs(xs - mid)
+
+    def furthest(columns, z):
+        rows = np.nonzero(full[columns, :, int((z - low[2]) / cell)].any(0))[0]
+        return ys[rows[-1]] if len(rows) else -1
+
+    beside, end = [], bottom
+    while bottom - end < 0.15:
+        body = furthest((aside > 0.04) & (aside < 0.07), end)
+        if furthest(aside < 0.02, end) - body < 0.012:
+            break
+        beside.append(body)
+        end -= cell
+    if not beside:
+        return []
+    return [((mid - 0.035, max(beside) + 0.01, end + cell), (mid + 0.035, 9, bottom), 0.008)]
 
 
 def ease(x):
@@ -553,12 +583,12 @@ def tidy(share, points, J, solid):
 
 def stiffen(share, points, blocks):
     """Parts that must not bend, such as a backpack or a pouch, follow one bone."""
-    for bone, a, b in blocks:
+    for bone, a, b, *soft in blocks:
         if bone not in NAMES:
             fail(f"no bone is called {bone}; the bones are {', '.join(NAMES)}")
         a, b = np.minimum(a, b), np.maximum(a, b)
         off = np.maximum(np.maximum(a - points, points - b), 0).max(1)
-        hold = np.clip(1 - off / 0.025, 0, 1)[:, None]
+        hold = np.clip(1 - off / (soft[0] if soft else 0.025), 0, 1)[:, None]
         one = np.zeros(len(NAMES))
         one[NAMES.index(bone)] = 1
         share = share / np.maximum(share.sum(1, keepdims=True), 1e-9) * (1 - hold) + one * hold
@@ -936,7 +966,8 @@ share = tidy(share, skin, J, solid)
 blocks = [(b["bone"], b["from"], b["to"]) for b in P.get("stiff") or []]
 pack = backpack(solid, J)
 if pack:
-    blocks.insert(0, ("Spine02", *pack))
+    # A tank with a valve hangs down to the belt, so it turns with the waist, not the chest.
+    blocks[:0] = [("Spine01" if len(pack) > 1 else "Spine02", *box) for box in pack]
     notes.append("the part on the back is held stiff, as a backpack")
 share = stiffen(share, skin, blocks)
 for o, w in list(bind(rig, skins, proxy, share, J)):

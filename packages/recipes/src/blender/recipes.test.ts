@@ -387,6 +387,41 @@ assert abs(arm.normalized().z) < 0.1, arm
     );
   });
 
+  test("a tank on the back and the valve under it move as one piece", async () => {
+    await execute(
+      "tank",
+      `${FIGURE}
+limb((0, 0.24, 1.16), (0, 0.24, 1.42), 0.16)
+limb((0, 0.2, 1.0), (0, 0.2, 1.1), 0.05)
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.export_scene.gltf(filepath=${py("tank.glb")})
+`,
+    );
+    await runRecipe("rig", {
+      params: { clips: ["idle"], height_meters: 1.8 },
+      files: { model_url: at("tank.glb") },
+      out: at("tank-rig"),
+    });
+    await execute(
+      "tank-check",
+      `
+import bpy
+bpy.ops.import_scene.gltf(filepath=${py("tank-rig/model.glb")}, disable_bone_shape=True)
+held = {"tank": set(), "valve": set()}
+for o in bpy.context.scene.objects:
+    if o.type != "MESH":
+        continue
+    for v in o.data.vertices:
+        at = o.matrix_world @ v.co
+        if at.y > 0.15 and abs(at.x) < 0.1:
+            top = max(v.groups, key=lambda g: g.weight)
+            assert top.weight > 0.95, (at, top.weight)
+            held["tank" if at.y > 0.25 else "valve"].add(o.vertex_groups[top.group].name)
+assert held["valve"] and held["tank"] == held["valve"], held
+`,
+    );
+  });
+
   test("an FBX converts with its animation", async () => {
     const { result } = await runRecipe("fbx-to-glb", {
       params: {},
