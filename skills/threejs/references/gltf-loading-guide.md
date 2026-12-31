@@ -6,7 +6,7 @@ Modern patterns for loading, managing, and displaying 3D models in Three.js appl
 
 ## Quick Start: The Minimal Pattern
 
-In a Vite project (`vg new <slug> --engine threejs`, or `npm install three`), with `index.html` loading `<script type="module" src="/src/main.ts"></script>`:
+In a Vite project (`vg new <slug> --engine threejs`, or `npm install three@0.187`), with `index.html` loading `<script type="module" src="/src/main.ts"></script>`:
 
 ```ts
 // src/main.ts
@@ -586,6 +586,8 @@ const dracoLoader = new DRACOLoader();
 dracoLoader.setDecoderPath("./draco/"); // relative, so it resolves under vg deploy's base "./"
 loader.setDRACOLoader(dracoLoader);
 ```
+
+**KTX2 textures** (`vg asset texture-compress --format ktx2`) need a `KTX2Loader` and three's transcoder files: [`asset-loader.md`](../modules/asset-loader.md) has both, with load order and freeing memory.
 
 **Meshopt / quantized GLBs** (`vg asset optimize` output: `KHR_mesh_quantization` + `EXT_meshopt_compression`) arrive with `Int16` attributes and the dequantisation scale on the **node** matrix. Any geometry-level bake — `geometry.applyMatrix4`, `geometry.scale`, `mergeGeometries` — must first promote the attributes to `Float32` (or optimize with `--compress none`), otherwise the bake lands in quantized units and the mesh explodes or collapses.
 

@@ -66,6 +66,8 @@ source → voice gain → bus (music | ambience | sfx | weapons | voice | ui)
   layers, HRTF and reverb sends); every space has its own reverb zone
   (`ConvolverNode` with a generated impulse response, see below), crossfaded
   over ~0.5 s at the boundary.
+- **The code for all of this** (distance, walls, rooms, voice cap, ducking,
+  shuffled takes) is [`modules/spatial-mix.md`](modules/spatial-mix.md): copy it.
 - **Spatial audio where position matters**: `PannerNode` with
   `panningModel: "HRTF"` for the few sources the player must locate,
   `"equalpower"` for the crowd. **Occlusion**: a source behind geometry is

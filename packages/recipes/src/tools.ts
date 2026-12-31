@@ -68,7 +68,7 @@ export const findTools: () => Tools = () => ({
   ffmpeg: which("ffmpeg"),
   ffprobe: which("ffprobe"),
   gltfTransform: which("gltf-transform"),
-  ktx: which("toktx"),
+  ktx: which("ktx"),
   renderModules: renderModules(),
   tar: which("tar"),
   vg: vgCli(),

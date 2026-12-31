@@ -92,7 +92,11 @@ def export(scene):
     anim = P["include_animations"]
     if fmt == "glb":
         bpy.ops.export_scene.gltf(
-            filepath=dest, use_selection=True, export_apply=apply, export_animations=anim
+            filepath=dest,
+            use_selection=True,
+            export_apply=apply,
+            export_animations=anim,
+            export_extras=True,
         )
     elif fmt == "fbx":
         bpy.ops.export_scene.fbx(

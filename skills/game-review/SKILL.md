@@ -33,6 +33,10 @@ Use existing project documents for the criteria and look. The paths
 `.vgzero/spec.md` and `.vgzero/visual.md` and record QA in
 `.vgzero/playtest.md`. Follow your assigned role and hand off open checks.
 
+For a 3D game, give the look and feel reviewers the third column of
+`game-playbook` → `references/aaa-techniques.md`: a technique that is in the code
+but fails its test there is a finding.
+
 ## Rules for every reviewer
 
 - **Fresh every round.** Spawn a new subagent or session for each role each

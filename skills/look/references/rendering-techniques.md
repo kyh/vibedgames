@@ -5,7 +5,9 @@ engines: GI, cascaded shadows, SSR, TAA, clear coat, froxel fog. This file
 turns each into what to build in three.js r187, the target that makes it
 right, and the substitute when the browser can't run it. Pick from it after
 the look page says what the frame needs (`../SKILL.md` §1), never before.
-The API details are in `threejs` → `references/graphics-recipes.md`.
+The API details are in `threejs` → `references/graphics-recipes.md`. Whole
+frames with these wired together: `make-style` → `modules/realism.md` (WebGL)
+and `modules/webgpu-frame.md` (WebGPU).
 
 **WebGPU-only** marks a TSL node that needs `WebGPURenderer`; everything else
 works on `WebGLRenderer` too. Never tell the person a game "has" a technique
