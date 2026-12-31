@@ -193,7 +193,7 @@ how they fit together and how to make the result _fun_.
    For finished games, use `game-review` for one review cycle including the
    visual critic. Fix blockers and major findings, then verify the new build.
 6. **Ship when requested.** Follow `ship-ready` and `deploy` for the reviewed
-   build. In a factory run, hand off to the assigned shipper. For local work
+   build. In a Zero run, hand off to the assigned shipper. For local work
    report what was played and any outstanding hosted checks. Check phone
    controls before sharing a game players will open on mobile.
 

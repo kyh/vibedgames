@@ -22,7 +22,7 @@ follows.
   their words. Everything else in the document is a default, which the builder may
   change when play says so.
 
-In a factory run the document is `.vgfactory/spec.md`, and `visual.md` beside it holds
+In a Zero run the document is `.vgzero/spec.md`, and `visual.md` beside it holds
 the look and the assets.
 
 ## 1. Gather what is already decided
