@@ -9,11 +9,13 @@ import type { Figure, Limb } from "./critters.ts";
 import { faceFor, faceMap } from "./faces.ts";
 import type { Mood } from "./faces.ts";
 import {
-  Spring,
+  BOUNCE,
   GRIP,
+  Spring,
   biteOf,
   caught,
   cheat,
+  creep,
   facing,
   fidget,
   flight,
@@ -108,6 +110,7 @@ const STILL = { crouch: 0, slump: 0, sway: 0, up: 0 };
 const NONE = { crouch: 0, up: 0 };
 
 const NERVES = 1.5;
+const HELD = 0.12;
 
 const REST = { look: 0, shake: 0, stretch: 0 };
 
@@ -240,6 +243,11 @@ export class Actor {
   private flingTo = 0;
   private flingFrom = 0;
   private cheerAt = -9;
+  private gladAt = -9;
+  private gladTo = -9;
+  private leap = 0;
+  private warm = 0;
+  private moodAt = -9;
   private flopAt = -9;
   private wasTossed = false;
   private thin = false;
@@ -777,7 +785,7 @@ export class Actor {
     const work = k.heave < 0 ? k.heave * -0.06 : k.heave * -0.1;
     const pull = (k.air > 0 ? 0.08 : 0) + k.fly * 0.5 - k.gather * 0.24 - k.fear * 0.1;
     const aim = rest + beat + glee + chomp + work + pull - k.flop * 0.1;
-    const most = this.team === "wolf" ? 0.2 : 0.14;
+    const most = 0.14;
     const tall = 1 + Math.max(-most, Math.min(most, this.squash.step(aim, dt)));
     const wide = tall ** -0.4;
     const slim = 1 - this.nip.step(k.tight ? 0.07 : 0, dt);
@@ -791,6 +799,25 @@ export class Actor {
     this.alarmAt = alarm ? now : this.alarmAt;
 
     return now >= this.alarmAt && now - this.alarmAt < NERVES;
+  }
+
+  private rejoice(cheer: boolean, hoping: boolean, still: boolean, now: number) {
+    if (cheer && now >= this.gladTo) {
+      this.gladAt = hoping ? now : Math.max(now, this.cheerAt);
+      this.gladTo = this.gladAt + BOUNCE;
+    }
+
+    return still && now < this.gladTo ? joy(now - this.gladAt) : NONE;
+  }
+
+  private hop(glad: ReturnType<typeof joy>, trying: typeof STILL, dt: number) {
+    this.leap = creep(this.leap, Math.max(glad.up, trying.up), dt * 9);
+    const tries = trying !== STILL && glad.up === 0;
+
+    return {
+      effort: { ...trying, up: tries ? this.leap : 0 },
+      joy: { crouch: glad.crouch, up: tries ? 0 : this.leap },
+    };
   }
 
   private act(unit: Unit, pose: Pose, s: Scene, shorn: boolean) {
@@ -815,12 +842,16 @@ export class Actor {
     this.land(s.toss > 0, now);
     const { flop, recoil, roll, swing, trying } = caught(s.toss, now - this.flopAt, shorn);
 
+    const still = s.toss === 0 && (s.pace < 1 || leaping);
+    const glad = this.rejoice(cheer, hoping, still, now);
+    this.warm = creep(this.warm, cheer ? 1 : 0, dt * 6);
+
     return {
       ...flight(pose.a),
+      ...this.hop(glad, trying && !hoping && s.pace < 1 ? trying : STILL, dt),
       bite: biteOf(since),
       call,
       cheer,
-      effort: trying && !hoping && s.pace < 1 ? trying : STILL,
       jolt: Math.max(0, Math.sin(Math.min(1, (now - this.frightAt) / 0.3) * Math.PI)),
       fear: Math.max(0, this.dread.step(afraid ? 1 - run : 0, dt)),
       flop,
@@ -828,7 +859,6 @@ export class Actor {
       hoist: hoist(now - this.flingAt),
       hug: hug(now - this.flingAt),
       hurled,
-      joy: cheer ? joy(hoping ? now + unit.skin * 0.17 : now - this.cheerAt) : NONE,
       recoil,
       roll,
       run,
@@ -847,7 +877,7 @@ export class Actor {
       Math.abs(Math.sin(this.stride)) * k.run * (wolf ? 0.26 : 0.27) +
       k.joy.up * (wolf ? 0.75 : 0.95) +
       loft +
-      k.effort.up * 0.9 +
+      k.effort.up * 0.95 +
       k.jolt * 0.26 +
       Math.max(0, -k.bite) * 0.12 +
       (k.hurled === 0 ? Math.max(0, -k.work) * (wolf ? 0.3 : 0.12) : Math.max(0, k.hurled) * 0.35)
@@ -862,13 +892,13 @@ export class Actor {
       k.bite * (k.bite < 0 ? 0.3 : 0.2 + (this.lungeBy < 1 ? 0.42 : 0)) +
       (k.up > 0 ? (along - 0.5) * 0.8 : 0) +
       Math.cos(this.stride * 2) * 0.05 * k.run +
-      (k.hurled === 0 ? k.work * 0.17 : thrown) +
+      (k.hurled === 0 ? k.work * 0.3 : thrown) +
       k.trip.pitch * 0.55 +
       k.effort.slump * 0.2 -
       k.effort.up * 0.25 -
       k.call * (k.call > 0 ? 0.36 : -0.16) -
       k.joy.up * 0.2 -
-      (k.cheer ? 0.16 : 0) -
+      this.warm * 0.16 -
       k.recoil * 0.5 -
       k.fear * 0.12 -
       0.26
@@ -943,7 +973,6 @@ export class Actor {
         air: k.up,
         bite: k.bite,
         call: Math.max(0, k.call),
-        cheer: k.cheer || effort.up > 0,
         climb,
         fear,
         flail: s.toss > 0 ? 1 : 0,
@@ -960,7 +989,7 @@ export class Actor {
       dt,
     );
     Actor.chew(puppet, Math.max(k.gape, k.call * 0.7, k.joy.up * 0.55), Math.max(0, k.call));
-    this.wear(puppet, this.feel(unit, s, { bite: k.bite, heave: k.work, wail: k.call }));
+    this.wear(puppet, this.feel(unit, s, { bite: k.bite, heave: k.work, wail: k.call }), now);
     this.place(pose, lift, reach.far, s.shown);
     this.present(unit, s, puppet.figure.tall * this.size + lift * 0.9);
   }
@@ -1031,7 +1060,6 @@ export class Actor {
       air: number;
       bite: number;
       call: number;
-      cheer: boolean;
       climb: number;
       fear: number;
       flail: number;
@@ -1075,7 +1103,7 @@ export class Actor {
       const wave = k.flail * (2.1 + Math.sin(k.now * 19 + i * 2) * 0.8);
 
       const raised = Math.max(
-        k.cheer ? 1.1 + k.jump * (k.wolf ? 1.75 : 1.1) : 0,
+        Math.max(this.warm, k.jump) * (1.1 + k.jump * (k.wolf ? 1.75 : 1.1)),
         -k.work * 2.6,
         wave,
       );
@@ -1084,7 +1112,7 @@ export class Actor {
       arm?.rotation.set(
         swing * 1.1 * k.run - Math.max(0, k.bite) * 1.3 - Math.max(0, k.work) * 1.4 - k.fear * 0.7,
         0,
-        side * (raised > 0 ? raised : loose),
+        side * Math.max(raised, loose * (1 - Math.min(1, raised * 4))),
       );
 
       if (arm) {
@@ -1148,8 +1176,12 @@ export class Actor {
     puppet.snout.rotation.x = -gape * 0.28 - up * 0.95;
   }
 
-  private wear(puppet: Puppet, mood: Mood) {
-    this.mood = mood;
+  private wear(puppet: Puppet, mood: Mood, now: number) {
+    if (mood !== this.mood && now - this.moodAt > HELD) {
+      this.mood = mood;
+      this.moodAt = now;
+    }
+
     puppet.face.geometry = faceFor(this.team, this.mood, this.fur);
   }
 

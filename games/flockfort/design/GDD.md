@@ -51,11 +51,26 @@ Dusk falls every 54 s for 27 s: sheep see less far and wolves bite a quarter har
 
 A team sees only what its own bodies, lanterns and watch stones see. Trees and rocks block sight. Sheep slip between trees and wolves have to go round, or bite a tree down (90 health); it grows back after 30 s. Walls and trees also take a bite meant for a sheep behind them.
 
+## Map
+
+Every round is laid out afresh from its seed (`src/sim/lands.ts`), and neither the land nor the season is ever the last round's. The pen stays in the middle; the wolves' den takes one of four corners.
+
+| Land          | What it does to the hunt                                               |
+| ------------- | ---------------------------------------------------------------------- |
+| Daisy Meadow  | open, small groves, up to five paths                                   |
+| Winding River | deep water across the whole map, crossed at a few stepping-stone fords |
+| Wildwood      | trees nearly everywhere: long hides, short sight                       |
+| Broad Lakes   | big water to run round, or one great lake                              |
+| Old Crags     | long walls of boulders nobody can bite                                 |
+| Hedge Fields  | double rows of trees that sheep slip through and wolves go round       |
+
+Four seasons (spring, autumn, blossom, highland) repaint the lawn, leaves and minimap. A path from the den to the pen is always wide enough for a wolf, there is no spot a wolf can't reach, and shallows are only paint: anyone can wade and build there.
+
 ## Look
 
 A hand-painted storybook meadow, in full in [`LOOK.md`](./LOOK.md); [`BAR.md`](./BAR.md) is what reviewers score it against. Everything drawn and heard is made in code: there are no model or picture files.
 
-- **Cast.** One round body with a big face. A body faces the way it runs, even straight away from the viewer; it only turns to the camera when it stands. Free sheep are woolly with a scarf bow on the back, caught ones shorn. Each wolf has its own fur colour and jumper, each sheep its own scarf. Rings under the feet say whose side: white you, green friend, red foe.
+- **Cast.** One round body with a big face. A body faces the way it runs, even straight away from the viewer; it only turns to the camera when it stands. A body never stretches more than 14%, never trembles, and every hop starts and lands on the ground. Free sheep are woolly with a scarf bow on the back, caught ones shorn. Each wolf has its own fur colour and jumper, each sheep its own scarf. Rings under the feet say whose side: white you, green friend, red foe.
 - **Nothing hides the player.** Trees and front walls bow, and cards, names and words make way when someone stands behind them.
 - **A hollow must look like a bale to a wolf.** Any change to hay goes to both.
 - **The end.** The winners take a curtain call on the plaza.
@@ -67,4 +82,4 @@ Phone: one thumb moves, a second finger tap builds or bites at that spot. A quic
 
 ## Balance
 
-Bots against bots should split close to even: 104 flock wins in 192 rounds at the last tuning. Judge on 128 or more, since runs of 32 swing from 8 to 21. A still sheep must be caught early, and a fort of upgraded walls must beat running. The levers are `WOLF_SPEED`, `BITE_DAMAGE`, `HEAD_START` and the wall `hp` in `src/shared/constants.ts`; `node tools/match.mts 12` plays rounds without drawing.
+Bots against bots should split close to even: at the last tuning every land gave the flock between half and three fifths of its rounds. Judge a land on 64 or more, since runs of 32 swing from 8 to 21. A land is tuned by how many trees it has. A still sheep must be caught early, and a fort of upgraded walls must beat running. The levers are `WOLF_SPEED`, `BITE_DAMAGE`, `HEAD_START` and the wall `hp` in `src/shared/constants.ts`; `node tools/match.mts 12` plays rounds without drawing.

@@ -750,7 +750,7 @@ export class View {
   }
 
   private static shove(unit: Unit, pose: Pose, other: Pose, actor: Actor, share: number) {
-    const wide = (unit.team === "wolf" ? 1.3 : 0.94) + (actor.team === "wolf" ? 1.3 : 0.94);
+    const wide = (unit.team === "wolf" ? 1.35 : 1.04) + (actor.team === "wolf" ? 1.35 : 1.04);
     const want = other.a > 0 ? wide * 1.25 : wide;
     const deep = (pose.y - other.y) * (unit.team === "wolf" ? 0.6 : 0.8);
     const aside = Math.abs(pose.x - other.x);
@@ -820,8 +820,8 @@ export class View {
     const long = Math.max(1, Math.hypot(x, y) / (friend ? 2.5 : 1.5));
     const dx = x / long - nudge.x;
     const dy = y / long - nudge.y;
-    const most = (pose.a > 0 ? 3.5 : 7) * dt;
-    const ease = Math.min(1 - Math.exp(-dt * 13), most / Math.max(0.001, Math.hypot(dx, dy)));
+    const most = (pose.a > 0 ? 3.5 : 8) * dt;
+    const ease = Math.min(1 - Math.exp(-dt * 16), most / Math.max(0.001, Math.hypot(dx, dy)));
     nudge.x += dx * ease;
     nudge.y += dy * ease;
     this.nudges.set(unit.id, nudge);

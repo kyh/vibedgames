@@ -47,6 +47,8 @@ export interface Field {
   props: Prop[];
   /** Water, as overlapping circles: a pond is one, a lake a few, a river a string of them. */
   ponds: { x: number; y: number; r: number }[];
+  /** Where water runs over a crossing: only paint, anyone can wade it. */
+  shallows: { x: number; y: number; r: number }[];
   /** A worn path from each den to the pen, always wide enough for a wolf. */
   trails: Point[][];
 }

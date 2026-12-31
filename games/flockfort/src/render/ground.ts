@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { IS_TOUCH } from "../input.ts";
 import { GRID } from "../shared/constants.ts";
 import { seeded } from "../shared/random.ts";
-import { DENS, MID, PEN, TILE, at } from "../sim/map.ts";
+import { MID, PEN, TILE, at } from "../sim/map.ts";
 import type { World } from "../sim/world.ts";
 import {
   LEAVES,
@@ -701,31 +701,10 @@ export class Ground {
       };
     });
 
-    const quiet = DENS.filter((d) => d.x !== den.x || d.y !== den.y).flatMap((d) =>
-      Array.from({ length: 34 }, (_, i) => {
-        const a = (i / 34) * Math.PI * 2 + (rng() - 0.5) * 0.2;
-        const r = 2.9 + rng() * 0.7;
-
-        return {
-          size: 0.9 + rng() * 0.6,
-          turn: (rng() - 0.5) * 0.7,
-          x: d.x + Math.cos(a) * r,
-          z: d.y + Math.sin(a) * r,
-        };
-      }),
-    );
-
-    this.scatter(tuft(3), blades, quiet, false);
-    this.scatter(
-      flowers("#fff0b8", P.gold, 8),
-      this.petals,
-      quiet.filter((_, i) => i % 3 === 0),
-      false,
-    );
     this.scatter(
       toadstools(),
       this.paint,
-      quiet.filter((_, i) => i % 11 === 0),
+      heather.filter((_, i) => i % 9 === 0),
     );
     this.scatter(flowers("#c9a6ee", "#8a63b8", 7), this.petals, heather, false);
     this.scatter(tuft(3), blades, ringed, false);

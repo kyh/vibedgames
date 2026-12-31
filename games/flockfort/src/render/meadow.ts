@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 import { GRID } from "../shared/constants.ts";
-import { DENS, MID } from "../sim/map.ts";
+import { MID } from "../sim/map.ts";
 import type { World } from "../sim/world.ts";
 import { season } from "./seasons.ts";
 
@@ -117,6 +117,16 @@ const PAINT = `
     pond = mix(pond, ${glsl("#2788b4")}, cut(2.0, m.g + dabs * 0.9));
     pond = mix(pond, ${glsl("#8fe3ea")}, cut(0.7, ripple));
     pond = mix(pond, ${glsl("#f4fff6")}, cut(0.765, ripple));
+    float wade = m.r + dabs * 0.5;
+    vec3 ford = mix(${glsl("#8fdcd6")}, ${glsl("#b5e8d6")}, cut(0.06, worn));
+    ford = mix(ford, ${glsl("#f4fff6")}, cut(0.74, ripple));
+    vec3 step = slabs(p * 0.95 + 3.0);
+    float stone = step.x + tooth * 0.05;
+    float dry = cut(0.34, stone) * cut(0.25, m.r);
+    ford = mix(ford, ${glsl("#6fbfc4")}, cut(0.24, stone) * cut(0.2, m.r));
+    ford = mix(ford, mix(${glsl("#cdbb98")}, ${glsl("#e2d1ac")}, step.z), dry);
+    pond = mix(pond, ${glsl("#69cfdc")}, cut(-1.15, wade));
+    pond = mix(pond, ford, cut(-0.75, wade));
     c = mix(c, ${glsl("#c9b98a")}, cut(-0.07, shore));
     c = mix(c, ${glsl("#fbfff2")}, cut(0.0, shore));
     c = mix(c, pond, cut(0.17 + lap, shore));
@@ -162,6 +172,7 @@ const level = (inside: number) =>
 /** Work out how far each spot lies inside each kind of ground, in tiles. */
 export const survey = (world: World) => {
   const tracks = world.field.trails.flat();
+  const wet = [...world.field.ponds, ...world.field.shallows];
 
   for (let j = 0; j < SIDE; j += 1) {
     for (let i = 0; i < SIDE; i += 1) {
@@ -175,15 +186,11 @@ export const survey = (world: World) => {
 
       let water = -9;
 
-      for (const p of world.field.ponds) {
-        water = Math.max(water, p.r + 0.35 - Math.hypot(p.x - x, p.y - y));
+      for (const p of wet) {
+        water = Math.max(water, p.r + 0.05 - Math.hypot(p.x - x, p.y - y));
       }
 
-      let camp = 1.1 - Math.sqrt(path);
-
-      for (const den of DENS) {
-        camp = Math.max(camp, 3 - Math.hypot(den.x - x, den.y - y));
-      }
+      const camp = 1.1 - Math.sqrt(path);
 
       const square = Math.max(Math.abs(x - MID), Math.abs(y - MID));
       const yard = 7.4 - (Math.hypot(x - MID, y - MID) * 0.75 + square * 0.32);

@@ -128,7 +128,8 @@ export const wail = (since: number) => {
   );
 };
 
-const BOUNCE = 0.62;
+/** How long one jump for joy takes. */
+export const BOUNCE = 0.62;
 
 /** A jump for joy, over and over: how low it crouches and how high it flies. */
 export const joy = (since: number) => {
@@ -144,6 +145,10 @@ export const joy = (since: number) => {
 
   return { crouch: 0, up: Math.sin(((k - 0.3) / 0.7) * Math.PI) };
 };
+
+/** Move towards an aim no faster than `most`. */
+export const creep = (from: number, aim: number, most: number) =>
+  from + Math.max(-most, Math.min(most, aim - from));
 
 /** How much of being caught is spent in the wolf's grip, before the flight to the pen. */
 export const GRIP = 0.34;
