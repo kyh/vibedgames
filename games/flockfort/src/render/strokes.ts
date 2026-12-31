@@ -1,20 +1,50 @@
 import * as THREE from "three";
 
-import { lie } from "./lie.ts";
+import { footing, lie } from "./lie.ts";
 
+import { GRID } from "../shared/constants.ts";
 import { ATMOSPHERE, world } from "./paint.ts";
 
-const ROOM = 360;
+const ROOM = 520;
+const FOLDS = 16;
+const FINE = 4;
+const STEPS = 3.4;
+const SIDE = GRID * FINE;
+
+const heights = new Uint16Array(SIDE * SIDE);
+const slopes = new THREE.DataTexture(heights, SIDE, SIDE, THREE.RedFormat, THREE.HalfFloatType);
+
+slopes.magFilter = THREE.LinearFilter;
+
+slopes.minFilter = THREE.LinearFilter;
+
+/** Learns the ground as it is drawn, so marks painted on it can follow it. */
+export const traceGround = () => {
+  for (let z = 0; z < SIDE; z += 1) {
+    for (let x = 0; x < SIDE; x += 1) {
+      const [px, pz] = [(x + 0.5) / FINE, (z + 0.5) / FINE];
+      const ground = lie(px, pz);
+      const step = footing(px, pz) - ground;
+      const high = ground + step * STEPS;
+      heights[z * SIDE + x] = THREE.DataUtils.toHalfFloat(high);
+    }
+  }
+
+  slopes.needsUpdate = true;
+};
 
 const KINDS = {
+  arc: 15,
   bite: 9,
   bloom: 11,
   claw: 12,
   crack: 13,
   crown: 10,
   dent: 8,
+  haze: 2,
   heart: 5,
   leaf: 3,
+  mark: 14,
   puff: 0,
   ring: 7,
   spark: 4,
@@ -58,6 +88,7 @@ attribute vec3 aAt;
 attribute vec4 aLook;
 attribute vec4 aTint;
 attribute vec3 aShade;
+uniform sampler2D uSlopes;
 varying vec2 vP;
 varying vec3 vWorld;
 varying vec3 vTint;
@@ -66,7 +97,9 @@ varying float vAge;
 varying float vSeed;
 varying float vSize;
 flat varying int vKind;
+varying float vOpen;
 void main() {
+  vOpen = 1.0;
   vP = position.xy * 2.0;
   vAge = aLook.w;
   vTint = aTint.rgb;
@@ -78,8 +111,17 @@ void main() {
   float s = sin(aLook.z);
   vec2 way = mat2(c, s, -s, c) * vP * aLook.y;
   vWorld = aAt;
-  if (vKind == 7 || vKind == 8 || vKind >= 10) {
-    vWorld += vec3(way.x, 0.0, -way.y);
+  if (vKind == 7 || vKind == 8 || (vKind >= 10 && vKind < 15)) {
+    vec2 out1 = vec2(way.x, -way.y);
+    vec2 foot = aAt.xz + out1;
+    float last = texture2D(uSlopes, aAt.xz / ${GRID}.0).r;
+    float reach = length(out1);
+    for (int i = 1; i <= 8; i++) {
+      float next = texture2D(uSlopes, (aAt.xz + out1 * float(i) / 8.0) / ${GRID}.0).r;
+      vOpen = abs(next - last) > reach * 0.125 * 1.15 + 0.36 ? 0.0 : vOpen;
+      last = next;
+    }
+    vWorld = vec3(foot.x, last + aAt.y, foot.y);
     gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
     gl_Position.z -= (0.0002 + fract(vSeed * 7.0) * 0.0004) * gl_Position.w;
   } else {
@@ -99,6 +141,7 @@ varying float vAge;
 varying float vSeed;
 varying float vSize;
 flat varying int vKind;
+varying float vOpen;
 ${ATMOSPHERE}
 float grainAt(vec2 p) { return texture2D(uGrain, p + vSeed).g; }
 float cloud(vec2 p) {
@@ -112,6 +155,35 @@ float cloud(vec2 p) {
 }
 void main() {
   vec2 p = vP;
+  if (vOpen < 0.98 && vOpen + (texture2D(uGrain, vWorld.xz * 0.11).g - 0.5) * 0.9 < 0.55) discard;
+  if (vKind == 2) {
+    float there = smoothstep(0.0, 0.18, vAge) * (1.0 - smoothstep(0.72, 1.0, vAge));
+    float shell = cloud(p) + (1.0 - there) * 0.5;
+    float px = max(fwidth(p.x), fwidth(p.y));
+    float body = 1.0 - smoothstep(-px, px, shell);
+    float lit = 1.0 - smoothstep(-px, px, cloud(p - vec2(-0.13, 0.17)) + (grainAt(p * 0.09) - 0.5) * 0.22);
+    gl_FragColor = vec4(atmosphere(mix(vShade, vTint, lit), vWorld.xz, 0.0), body * mix(0.62, 0.8, lit));
+    if (gl_FragColor.a < 0.02) discard;
+    #include <colorspace_fragment>
+    return;
+  }
+  if (vKind == 14) {
+    float far = length(p);
+    float turnA = atan(p.y, p.x);
+    float rough = grainAt(vec2(turnA * 0.2, vSeed)) - 0.5;
+    float px = max(fwidth(p.x), fwidth(p.y));
+    float rimAt = 0.86 + rough * 0.05;
+    float open = smoothstep(0.0, 0.12, vAge);
+    float body = 1.0 - smoothstep(-px, px, far - rimAt * open);
+    float edgeA = 1.0 - smoothstep(-px, px, abs(far - (rimAt - 0.06) * open) - 0.055 - rough * 0.05);
+    float core = 1.0 - smoothstep(-px, px, far - 0.7 * vAge * vAge - rough * 0.12);
+    vec3 paint = mix(mix(vTint, vShade, core), vec3(1.0, 0.86, 0.6), edgeA * (1.0 - core));
+    float thick = body * mix(mix(0.5, 0.78, core), 0.95, edgeA);
+    if (thick < 0.02) discard;
+    gl_FragColor = vec4(atmosphere(paint, vWorld.xz, 0.0), thick);
+    #include <colorspace_fragment>
+    return;
+  }
   vec2 pixel = fwidth(p);
   float dot1 = max(pixel.x, pixel.y);
   float r = length(p);
@@ -188,12 +260,18 @@ void main() {
     float wide = 0.13 * (1.0 - p.y * p.y) * (1.0 - late);
     d = max(abs(bow) - wide, -p.y - draw);
     lit = step(abs(bow), wide * 0.55);
+  } else if (vKind == 15) {
+    float off = abs(atan(p.x, p.y));
+    float thick = 0.13 * (1.0 - smoothstep(0.25, 0.85, off)) * (1.0 - late);
+    d = abs(r - 0.8) - thick;
+    d = off > 0.86 ? 1.0 : d;
+    lit = step(r, 0.8 + thick * 0.15);
   } else if (vKind == 13) {
     float n = floor(a * 7.0 / 6.28318 + 0.5);
     float own1 = fract(sin(n * 12.9 + vSeed * 78.0) * 437.5);
     float off = a - n * 6.28318 / 7.0 + (abs(fract(r * 2.7 + own1) - 0.5) * 4.0 - 1.0) * 0.1 + (own1 - 0.5) * 0.5;
     float reach1 = (0.62 + own1 * 0.36) * smoothstep(-0.05, 0.12, vAge) * (1.0 - late * late);
-    float thin = 0.055 * (1.0 - r / max(0.01, reach1));
+    float thin = 0.044 * smoothstep(0.16, 0.34, r) * (1.0 - r / max(0.01, reach1));
     d = max(abs(off) * r - thin, r - reach1);
     d = thin < dot1 * 0.8 ? 1.0 : d;
     lit = 0.0;
@@ -209,7 +287,7 @@ void main() {
     pit = step(length(p - sun * 0.1), edge * 0.3 + chip * 0.22);
   }
   float edge0 = fwidth(d);
-  edge0 = vKind == 8 || vKind >= 10 ? dot1 : edge0;
+  edge0 = vKind == 8 || (vKind >= 10 && vKind < 15) ? dot1 : edge0;
   float cover = 1.0 - smoothstep(-0.5, 0.5, d / max(0.0001, edge0));
   if (cover < 0.25) discard;
   vec3 tone = mix(mix(vShade, vTint, lit), vec3(0.78, 0.64, 0.42), rim);
@@ -237,8 +315,13 @@ export class Strokes {
   private readonly shade = new Float32Array(ROOM * 3);
   private readonly c = new THREE.Color();
 
-  constructor() {
-    const quad = new THREE.PlaneGeometry(1, 1);
+  private readonly laid: boolean;
+
+  /** `soft`: for vapour that things behind it show through. `laid`: for marks that lie on the ground. */
+  constructor({ laid = false, soft = false } = {}) {
+    this.laid = laid;
+    const folds = laid ? FOLDS : 1;
+    const quad = new THREE.PlaneGeometry(1, 1, folds, folds);
     this.sheet.index = quad.index;
     this.sheet.setAttribute("position", quad.getAttribute("position"));
     this.sheet.setAttribute("aAt", new THREE.InstancedBufferAttribute(this.at, 3));
@@ -249,11 +332,12 @@ export class Strokes {
     this.mesh = new THREE.Mesh(
       this.sheet,
       new THREE.ShaderMaterial({
-        alphaToCoverage: true,
+        alphaToCoverage: !soft,
+        depthWrite: !soft,
         fragmentShader: FRAG,
         side: THREE.DoubleSide,
         transparent: true,
-        uniforms: { ...world, uKeep: { value: 0.52 } },
+        uniforms: { ...world, uKeep: { value: 0.52 }, uSlopes: { value: slopes } },
         vertexShader: VERT,
       }),
     );
@@ -313,7 +397,7 @@ export class Strokes {
 
   private write(n: number, s: Live, age: number, trim: number) {
     const grown = 1 + ((s.grow ?? 1) - 1) * (1 - (1 - age) ** 3);
-    this.at.set([s.x, s.y, s.z], n * 3);
+    this.at.set([s.x, this.laid ? s.y - lie(s.x, s.z) : s.y, s.z], n * 3);
     this.look.set([KINDS[s.kind], s.size * grown * trim, s.turn ?? 0, age], n * 4);
     this.c.set(s.tint);
     this.tint.set([this.c.r, this.c.g, this.c.b, s.seed], n * 4);

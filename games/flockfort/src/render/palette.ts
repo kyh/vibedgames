@@ -23,6 +23,27 @@ export const COAT_NAMES = [
 
 export const coat = (skin: number) => COATS[skin % COATS.length] ?? COATS[0];
 
+export interface Fur {
+  fur: string;
+  dark: string;
+  /** Its jumper and straps. */
+  belt: string;
+}
+
+/** Six wolf coats: violet, slate, wine, moss, soot and rust. */
+export const FURS = [
+  { belt: "#ffc53a", dark: "#684a99", fur: "#8460b8" },
+  { belt: "#e4503f", dark: "#44569f", fur: "#5d74c4" },
+  { belt: "#3cc7b8", dark: "#873d74", fur: "#ab5590" },
+  { belt: "#ff8f2e", dark: "#2f6f63", fur: "#4a9a83" },
+  { belt: "#ff6f7d", dark: "#453f5e", fur: "#625c80" },
+  { belt: "#4f7be0", dark: "#8c4433", fur: "#c0684a" },
+] as const satisfies readonly Fur[];
+
+export const FUR_NAMES = ["Dusk", "Slate", "Wine", "Moss", "Soot", "Rust"];
+
+export const BELLY = "#f7e3d2";
+
 export const PAINT = {
   bark: "#7a5568",
   barkDark: "#54405e",

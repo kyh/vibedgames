@@ -1,17 +1,15 @@
 import * as THREE from "three";
 
 import type { Team } from "../sim/world.ts";
-import { FURS } from "./critters.ts";
-import { PAINT as P } from "./palette.ts";
+import { FURS, PAINT as P } from "./palette.ts";
 
-export const MOODS = ["calm", "blink", "glad", "scared", "sad", "push"] as const;
+export const MOODS = ["calm", "blink", "glad", "scared", "sad", "push", "dizzy"] as const;
 
 export type Mood = (typeof MOODS)[number];
 
 const WIDE = 384;
 const TALL = 288;
-const COLS = 4;
-const ROWS = 6;
+const COLS = 8;
 
 type Pen = CanvasRenderingContext2D;
 
@@ -98,6 +96,22 @@ const squint = (g: Pen, e: Eye, side: number) => {
   });
 };
 
+const spiral = (g: Pen, e: Eye, side: number) => {
+  oval(g, e.x, e.y, e.w, e.h);
+  g.fillStyle = "#fffdf6";
+  g.fill();
+  g.lineWidth = 6;
+  g.strokeStyle = P.ink;
+  g.stroke();
+  stroke(g, 9, () => {
+    for (let i = 0; i <= 44; i += 1) {
+      const a = i * 0.36;
+      const k = (i / 44) * 0.8;
+      g.lineTo(e.x + side * Math.cos(a) * e.w * k, e.y + Math.sin(a) * e.h * k);
+    }
+  });
+};
+
 const blush = (g: Pen, x: number, y: number, color: string) => {
   g.fillStyle = color;
   oval(g, x, y, 31, 19);
@@ -177,7 +191,27 @@ const sheepMouth = (g: Pen, mood: Mood) => {
   });
 };
 
-const sheepFace = (g: Pen, mood: Mood) => {
+const domino = (g: Pen) => {
+  g.fillStyle = "#4b3f7d";
+  g.beginPath();
+  g.moveTo(WIDE / 2, 78);
+  g.bezierCurveTo(270, 40, 366, 34, 372, 96);
+  g.bezierCurveTo(376, 176, 300, 224, 236, 196);
+  g.quadraticCurveTo(208, 182, WIDE / 2, 164);
+  g.quadraticCurveTo(176, 182, 148, 196);
+  g.bezierCurveTo(84, 224, 8, 176, 12, 96);
+  g.bezierCurveTo(18, 34, 114, 40, WIDE / 2, 78);
+  g.fill();
+  g.lineWidth = 7;
+  g.strokeStyle = "#6c5cae";
+  g.stroke();
+};
+
+const sheepFace = (g: Pen, mood: Mood, masked: boolean) => {
+  if (masked) {
+    domino(g);
+  }
+
   for (const side of [-1, 1]) {
     const x = WIDE / 2 + side * 82;
 
@@ -196,6 +230,8 @@ const sheepFace = (g: Pen, mood: Mood) => {
 
     if (mood === "blink") {
       shutEye(g, e, false);
+    } else if (mood === "dizzy") {
+      spiral(g, e, side);
     } else if (mood === "push") {
       squint(g, e, side);
     } else if (mood === "glad") {
@@ -272,6 +308,8 @@ const wolfFace = (g: Pen, mood: Mood, fur: string) => {
 
     if (mood === "blink") {
       shutEye(g, e, false);
+    } else if (mood === "dizzy") {
+      spiral(g, e, side);
     } else if (mood === "glad") {
       shutEye(g, e, true);
     } else {
@@ -289,17 +327,20 @@ const wolfFace = (g: Pen, mood: Mood, fur: string) => {
     const drop = fierce ? 30 : 0;
     const arch = sly || mood === "glad" ? 14 : 0;
     stroke(g, 19, () => {
-      g.moveTo(x - side * 36, (mood === "sad" ? 32 : 52 + drop) - arch);
+      g.moveTo(x - side * 36, (mood === "sad" || mood === "dizzy" ? 32 : 52 + drop) - arch);
       g.quadraticCurveTo(
         x + side * 2,
         24 + drop * 0.6 - arch,
         x + side * 40,
-        mood === "sad" ? 54 : 38,
+        mood === "sad" || mood === "dizzy" ? 54 : 38,
       );
     });
     blush(g, x + side * 58, 236, "rgba(255, 140, 170, 0.55)");
   }
 };
+
+const SHEEP_FACES = ["bare", "masked"] as const;
+const ROWS = Math.ceil(((SHEEP_FACES.length + FURS.length) * MOODS.length) / COLS);
 
 const atlas = () => {
   const canvas = document.createElement("canvas");
@@ -308,14 +349,19 @@ const atlas = () => {
   const g = canvas.getContext("2d");
 
   if (g) {
-    for (const [i, mood] of [...MOODS, ...FURS.flatMap(() => MOODS)].entries()) {
+    const sets = [...SHEEP_FACES, ...FURS];
+
+    for (const [i, mood] of sets.flatMap(() => MOODS).entries()) {
       g.save();
       g.translate((i % COLS) * WIDE, Math.floor(i / COLS) * TALL);
 
-      if (i < MOODS.length) {
-        sheepFace(g, mood);
+      const set = Math.floor(i / MOODS.length);
+      const fur = FURS[set - SHEEP_FACES.length]?.fur;
+
+      if (fur === undefined) {
+        sheepFace(g, mood, SHEEP_FACES[set] === "masked");
       } else {
-        wolfFace(g, mood, FURS[Math.floor(i / MOODS.length) - 1]?.[0] ?? FURS[0][0]);
+        wolfFace(g, mood, fur);
       }
 
       g.restore();
@@ -331,7 +377,7 @@ const atlas = () => {
 
 export const faceMap = atlas();
 
-const mask = (team: Team, mood: Mood, fur: number) => {
+const mask = (team: Team, mood: Mood, set: number) => {
   const wolf = team === "wolf";
   const across = wolf ? 0.92 : 0.98;
   const down = wolf ? 0.62 : 0.72;
@@ -347,7 +393,7 @@ const mask = (team: Team, mood: Mood, fur: number) => {
   );
 
   const uv = g.getAttribute("uv");
-  const cell = MOODS.indexOf(mood) + (wolf ? MOODS.length * (1 + fur) : 0);
+  const cell = MOODS.indexOf(mood) + MOODS.length * (wolf ? SHEEP_FACES.length + set : set);
   const col = cell % COLS;
   const row = Math.floor(cell / COLS);
 
@@ -360,15 +406,16 @@ const mask = (team: Team, mood: Mood, fur: number) => {
 
 const masks = new Map<string, THREE.BufferGeometry>();
 
-export const faceFor = (team: Team, mood: Mood, fur = 0) => {
-  const key = `${team}-${mood}-${fur}`;
+/** `set`: which coat a wolf wears; for a sheep, 1 when it is masked. */
+export const faceFor = (team: Team, mood: Mood, set = 0) => {
+  const key = `${team}-${mood}-${set}`;
   const known = masks.get(key);
 
   if (known) {
     return known;
   }
 
-  const made = mask(team, mood, fur);
+  const made = mask(team, mood, set);
   masks.set(key, made);
 
   return made;
