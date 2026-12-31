@@ -1,6 +1,6 @@
+import { byteRange } from "@repo/contract/games/byte-range";
 import type { R2BucketLike } from "@repo/service/orpc";
 
-import { byteRange } from "#/lib/byte-range.ts";
 import { jsonError } from "#/lib/json-error.ts";
 
 /**

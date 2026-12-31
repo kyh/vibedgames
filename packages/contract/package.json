@@ -15,6 +15,7 @@
     "./cli": "./src/cli.ts",
     "./credits/credits-contract": "./src/credits/credits-contract.ts",
     "./credits/credits-limits": "./src/credits/credits-limits.ts",
+    "./games/byte-range": "./src/games/byte-range.ts",
     "./games/content-types": "./src/games/content-types.ts",
     "./games/featured-games": "./src/games/featured-games.ts",
     "./games/game-origin": "./src/games/game-origin.ts",

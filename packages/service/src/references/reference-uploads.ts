@@ -1,9 +1,7 @@
-import type { referencesAddModelInput } from "@repo/contract/references/references-schema";
-import { REFERENCE_PICTURES } from "@repo/contract/references/references-schema";
+import { MAX_PICTURE_BYTES, REFERENCE_PICTURES } from "@repo/contract/references/references-schema";
 import { reference } from "@repo/db/drizzle-schema";
 import { ORPCError } from "@orpc/server";
 import { eq } from "drizzle-orm";
-import type { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
 import { readBytesBounded } from "../generate/provider-io.ts";
@@ -49,12 +47,15 @@ interface UploadedFile {
 }
 
 /** The two pictures every upload has, once they are what they say they are. */
-export const picturesOf = ({
-  preview,
-  sheet,
-}: Pick<z.infer<typeof referencesAddModelInput>, "preview" | "sheet">) => {
-  const video = Buffer.from(preview, "base64");
-  const frames = Buffer.from(sheet, "base64");
+export const picturesOf = (read: (name: string) => Uint8Array) => {
+  const video = read(REFERENCE_PICTURES.preview);
+  const frames = read(REFERENCE_PICTURES.sheet);
+
+  if (Math.max(video.byteLength, frames.byteLength) > MAX_PICTURE_BYTES) {
+    throw invalid(
+      `${REFERENCE_PICTURES.preview} and ${REFERENCE_PICTURES.sheet} may be ${MAX_PICTURE_BYTES} bytes each.`,
+    );
+  }
 
   if (!holds(frames, JPEG_START)) {
     throw invalid(`${REFERENCE_PICTURES.sheet} is not a JPEG.`);

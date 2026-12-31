@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, describe, test } from "node:test";
+import { game } from "@repo/db/drizzle-schema";
 import { user } from "@repo/db/drizzle-schema-auth";
 import { call, ORPCError } from "@orpc/server";
 import { repeatWhile, runInOrder } from "@repo/contract/run-in-order";
@@ -82,6 +83,62 @@ const liveIndex = async () => {
 
   return file === null ? null : new TextDecoder().decode(await file.arrayBuffer());
 };
+
+describe("games.cover", () => {
+  const video = {
+    contentType: "video/mp4" as const,
+    sha256: "ab".repeat(32),
+    size: 1024,
+    slug: "covered",
+  };
+
+  const file = "abababababababab.mp4";
+
+  const asAdmin: ORPCContext = {
+    ...context,
+    session: context.session && {
+      ...context.session,
+      user: { ...context.session.user, role: "admin" },
+    },
+  };
+
+  test("only an admin adds one, to a game that is there", async () => {
+    await assert.rejects(call(gamesRouter.cover, video, { context }), { code: "FORBIDDEN" });
+    await assert.rejects(call(gamesRouter.cover, video, { context: asAdmin }), {
+      code: "NOT_FOUND",
+    });
+  });
+
+  test("it is named by its contents, beside the deployments of anyone's game", async () => {
+    await db.insert(user).values({ email: "other@vibedgames.com", id: "user-2", name: "Other" });
+    await db.insert(game).values({ id: "game-2", slug: "covered", userId: "user-2" });
+
+    const { coverUrl, upload } = await call(gamesRouter.cover, video, { context: asAdmin });
+
+    assert.equal(coverUrl, `https://covered.vibedgames.com/__vg/cover/${file}`);
+    assert.equal(new URL(upload.url).searchParams.get("key"), `games/game-2/cover/${file}`);
+  });
+
+  test("with a storage key the upload goes straight to the bucket", async () => {
+    const s3 = {
+      accessKeyId: "key",
+      bucketUrl: "https://account.r2.cloudflarestorage.com/games",
+      secretAccessKey: "secret",
+    };
+
+    const { upload } = await call(gamesRouter.cover, video, {
+      context: { ...asAdmin, r2: { bucket, s3, siteUrl: "http://localhost:3000" } },
+    });
+
+    const { origin, pathname, searchParams } = new URL(upload.url);
+    assert.equal(`${origin}${pathname}`, `${s3.bucketUrl}/games/game-2/cover/${file}`);
+    assert.equal(
+      searchParams.get("X-Amz-SignedHeaders"),
+      "content-length;content-type;host",
+      "its size and type are part of what is signed",
+    );
+  });
+});
 
 describe("games.deploy", () => {
   test("refuses a deploy that another one removed while it was publishing", async () => {

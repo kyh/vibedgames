@@ -10,9 +10,13 @@ Routes `{slug}.vibedgames.com/*` requests to game files stored in R2, with metad
 2. Look up game + current deployment in D1
 3. Stream file from R2 at `games/{gameId}/{deploymentId}/{path}`
 4. Cache headers: 1 min for `index.html`, 1 year immutable for assets
+5. A `Range` request gets that part of the file, which Safari needs to play video
 
 R2 keys are immutable per deployment, so a new deploy is a new prefix — that's
 what makes the long asset cache safe.
+
+Cover videos are at `/__vg/cover/{hash}.mp4`, from `games/{gameId}/cover/` in R2: beside the
+deployments, so a deploy never removes one.
 
 ## HTML injection
 
