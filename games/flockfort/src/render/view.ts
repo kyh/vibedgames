@@ -345,6 +345,7 @@ export class View {
     const wide = both ? Math.max(0, apart - (tall ? 3 : 4.5)) * (tall ? 2.6 : 1.5) : 0;
     this.stage.follow(x, y, DISTANCE - close + wide, shot.real, this.snap);
     this.snap = false;
+    this.fx.brim = this.stage.brim(0.1);
     this.hero = shot.id;
     this.draw(world, poses, null, shot.now, shot.dt);
     this.hero = "";
@@ -384,6 +385,7 @@ export class View {
     const x = Math.min(GRID - 6, Math.max(6, this.focus.x));
     const y = Math.min(GRID - 3, Math.max(5, this.focus.y));
     this.stage.follow(x, y, DISTANCE + lift - near, dt, this.snap);
+    this.fx.brim = Infinity;
     this.snap = false;
     this.draw(world, poses, me, now, dt);
   }

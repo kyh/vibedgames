@@ -55,6 +55,7 @@ import type { Cue, Pose, RoundInfo } from "./net/wire.ts";
 import type { View } from "./render/view.ts";
 import { Replay } from "./replay/replay.ts";
 import { Tape } from "./replay/tape.ts";
+import type { Clip } from "./replay/tape.ts";
 import { Drama } from "./sim/drama.ts";
 import { lerpPose } from "./net/pose.ts";
 import {
@@ -1606,6 +1607,18 @@ export class Game {
     }
   }
 
+  private named(crew: ReadonlyMap<string, Unit>, id: string, you = "You") {
+    const unit = crew.get(id);
+
+    if (!unit || !isPup(unit)) {
+      return id === this.id() ? you : (unit?.name ?? "a wolf");
+    }
+
+    return unit.owner === this.id()
+      ? "your pup"
+      : `${crew.get(unit.owner)?.name ?? "a wolf"}'s pup`;
+  }
+
   private nameOf(world: World, id: string, you = "You") {
     return id === this.id() ? you : (world.units.get(id)?.name ?? "Someone");
   }
@@ -1761,7 +1774,7 @@ export class Game {
       }
 
       this.replay = new Replay(clip, world, now);
-      this.hud.showReplay(this.caption(world, clip.feat));
+      this.hud.showReplay(this.caption(clip));
       playRewind();
     }
 
@@ -1798,9 +1811,11 @@ export class Game {
     return true;
   }
 
-  private caption(world: World, { by, id, kind }: Cue) {
-    const hero = this.nameOf(world, id);
-    const other = this.nameOf(world, by, "you");
+  private caption({ at, feat: { by, id, kind }, shots }: Clip) {
+    const shot = shots.findLast((s) => s.at <= at) ?? shots[0];
+    const crew = new Map(shot?.units.map((u) => [u.id, u]));
+    const hero = this.named(crew, id);
+    const other = this.named(crew, by, "you");
 
     switch (kind) {
       case "dodge": {

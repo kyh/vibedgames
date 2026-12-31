@@ -14,6 +14,9 @@ type Moment = Extract<WorldEvent, { type: "feat" }>;
 type Rescue = Extract<WorldEvent, { type: "rescue" }>;
 
 const HAIR = 1.2;
+
+/** A dodge counts once the sheep is still free this long after it. */
+export const PROOF = 0.45;
 const STREAK = 6;
 const REST = 5;
 const NIGH = 6;
@@ -24,6 +27,7 @@ const LONE_REST = 12;
 export class Drama {
   private readonly dodges = new Map<string, { at: number; told: number; run: number }>();
   private readonly saves = new Map<string, { at: number; run: number }>();
+  private pending: { at: number; moment: Moment }[] = [];
   private free = 0;
   private loneAt = -LONE_REST;
   private begun = false;
@@ -45,12 +49,14 @@ export class Drama {
 
     for (const e of world.events) {
       if (e.type === "miss") {
-        feats.push(this.dodge(world, e, now, heat));
+        const moment = this.dodge(world, e, now, heat);
+        this.pending.push(...(moment ? [{ at: now, moment }] : []));
       } else if (e.type === "rescue") {
         feats.push(this.save(world, e, now, heat));
       }
     }
 
+    feats.push(...this.proven(world, now));
     const [left] = free;
 
     if (left && free.length === 1 && this.free > 1 && world.win === null) {
@@ -64,6 +70,13 @@ export class Drama {
 
     this.free = free.length;
     world.events.push(...feats.filter((f) => f !== null));
+  }
+
+  private proven(world: World, now: number) {
+    const due = this.pending.filter(({ moment }) => world.units.get(moment.id)?.puff === false);
+    this.pending = due.filter((p) => now - p.at < PROOF);
+
+    return due.flatMap((p) => (now - p.at < PROOF ? [] : [p.moment]));
   }
 
   private dodge(world: World, miss: Miss, now: number, heat: number) {
@@ -118,11 +131,13 @@ export class Drama {
       return null;
     }
 
+    const near = foe > NIGH ? 12 : 34 + (NIGH - foe) * 4 + (alone ? 30 : 0);
+
     return {
       by: rescue.id,
       feat: alone ? "alone" : "save",
       id: hero.id,
-      score: 34 + Math.max(0, NIGH - foe) * 4 + Math.min(3, run) * 10 + (alone ? 30 : 0) + heat,
+      score: near + Math.min(3, run) * 10 + heat,
       type: "feat",
       x: hero.x,
       y: hero.y,

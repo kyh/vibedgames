@@ -407,7 +407,7 @@ export const playBell = () => {
   }
 };
 
-/** The hedge of light springs up round the pen. */
+/** A close call: three quick bells going up. */
 export const playFeat = (place: Place) => {
   const b = bus("feat", 0.3, place, 0.75);
 

@@ -37,7 +37,7 @@ import {
   WOLVES,
 } from "../src/shared/constants.ts";
 import { seeded } from "../src/shared/random.ts";
-import { Drama } from "../src/sim/drama.ts";
+import { Drama, PROOF } from "../src/sim/drama.ts";
 import { Bots, findPath } from "../src/sim/bot.ts";
 import { makeField } from "../src/sim/lands.ts";
 import { faults } from "../src/sim/rules.ts";
@@ -720,7 +720,7 @@ const rescueNear = (off: number) => {
   return feats(world)[0]?.score ?? 0;
 };
 
-const film = (seconds: number, moment: number, score = 30) => {
+const film = (seconds: number, moment: number, caught = 0) => {
   const { sheep, wolf, world } = yard();
   const tape = new Tape();
 
@@ -730,9 +730,17 @@ const film = (seconds: number, moment: number, score = 30) => {
     sheep.graceUntil = now + 1;
 
     if (i === Math.round(moment * 40)) {
-      const spot = { x: sheep.x, y: sheep.y };
-      tape.hear({ by: "w", id: "s", kind: "dodge", n: score, type: "feat", ...spot }, now);
       world.build(sheep, "stone", World.corner("stone", sheep.x, sheep.y + 3), now);
+    }
+
+    const cue = { by: "w", id: "s", kind: "", n: 0, x: sheep.x, y: sheep.y };
+
+    if (i === Math.round((moment + PROOF) * 40)) {
+      tape.hear({ ...cue, kind: "dodge", n: 30, type: "feat" }, now);
+    }
+
+    if (caught > 0 && i === Math.round((moment + caught) * 40)) {
+      tape.hear({ ...cue, type: "catch" }, now);
     }
 
     tape.note(world, new Map([sheep, wolf].map((u) => [u.id, poseOf(u)])), now);
@@ -750,10 +758,23 @@ describe("close calls", () => {
     assert.equal(feats(world).length, 0);
     miss(world, 0.2);
     drama.watch(world, HUNT + 1);
+    assert.equal(feats(world).length, 0);
+    drama.watch(world, HUNT + 1.5);
     const [feat] = feats(world);
     assert.equal(feat?.feat, "dodge");
     assert.equal(feat?.id, "s");
     assert.equal(feat?.by, "w");
+  });
+
+  it("calls nothing a close call when the sheep is caught right after", () => {
+    const { sheep, world } = yard();
+    const drama = new Drama();
+    miss(world, 0.2);
+    drama.watch(world, HUNT);
+    Object.assign(sheep, { puff: true });
+    drama.watch(world, HUNT + 0.1);
+    drama.watch(world, HUNT + 1);
+    assert.equal(feats(world).length, 0);
   });
 
   it("scores a rescue higher the nearer the wolf, and ignores a safe one", () => {
@@ -804,6 +825,7 @@ describe("close calls", () => {
     const drama = new Drama();
     miss(world, 0);
     drama.watch(world, HUNT);
+    drama.watch(world, HUNT + 0.5);
     const [dodge] = feats(world);
     world.win = "sheep";
     drama.watch(world, HUNT + 1);
@@ -827,10 +849,15 @@ describe("the play of the round", () => {
   it("keeps the stretch round the best moment, long after it passed", () => {
     const { clip } = film(30, 8);
     assert.ok(clip);
-    assert.equal(clip.at, 8);
+    assert.ok(Math.abs(clip.at - 8) < 0.03);
     assert.ok((clip.shots[0]?.at ?? 0) < 5.5);
     assert.ok((clip.shots.at(-1)?.at ?? 0) > 9);
     assert.ok(clip.shots.length < 200);
+  });
+
+  it("drops an escape whose sheep is caught before the clip is over", () => {
+    assert.equal(film(30, 8, 0.9).clip, null);
+    assert.ok(film(30, 8, 3).clip);
   });
 
   it("has nothing to show a screen that came in at the moment itself", () => {

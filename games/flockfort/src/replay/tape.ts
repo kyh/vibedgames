@@ -1,4 +1,5 @@
 import type { Cue, Pose } from "../net/wire.ts";
+import { PROOF } from "../sim/drama.ts";
 import type { Piece } from "../sim/piece.ts";
 import type { Stone, Unit, World } from "../sim/world.ts";
 
@@ -7,6 +8,9 @@ const KEEP = 5;
 const BEFORE = 2.7;
 const AFTER = 1.1;
 const LEAST = 1.2;
+
+const undone = (feat: Cue, grab: Cue) =>
+  grab.id === feat.id && feat.kind !== "hold" && feat.kind !== "last";
 
 /** What was drawn at one instant. */
 export interface Shot {
@@ -81,14 +85,20 @@ export class Tape {
 
   /** Write down something that happened. A feat better than the best so far takes its place. */
   hear(cue: Cue, now: number) {
-    this.heard.push({ at: now, cue });
+    const at = cue.type === "feat" && cue.kind === "dodge" ? now - PROOF : now;
+    this.heard.push({ at, cue });
+
+    if (cue.type === "catch" && this.due && this.best && undone(this.best.cue, cue)) {
+      this.best = this.clip && { at: this.clip.at, cue: this.clip.feat };
+      this.due = false;
+    }
 
     if (cue.type === "feat" && cue.n > 0 && cue.n >= (this.best?.cue.n ?? 0)) {
       if (this.due) {
         this.cut();
       }
 
-      this.best = { at: now, cue };
+      this.best = { at, cue };
       this.due = true;
     }
   }
@@ -116,7 +126,12 @@ export class Tape {
     const gap = shots.some((s, i) => s.at - (shots[i - 1]?.at ?? s.at) > 0.5);
 
     if (lead >= LEAST && !gap) {
-      this.clip = { at: best.at, feat: best.cue, heard: this.heard.filter(within), shots };
+      this.clip = {
+        at: best.at,
+        feat: best.cue,
+        heard: this.heard.filter(within).toSorted((a, b) => a.at - b.at),
+        shots,
+      };
     }
   }
 
