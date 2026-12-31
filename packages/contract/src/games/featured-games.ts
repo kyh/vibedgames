@@ -76,7 +76,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#2fd6d0",
     categories: ["battle"],
-    clip: "https://riftveil.vibedgames.com/__vg/cover/b48a22c186c77535.mp4",
+    clip: "https://riftveil.vibedgames.com/__vg/cover/2e5ed0f41a5b7c35.mp4",
     colorScheme: "dark",
     description:
       "An eight-player spell battle above a lava sea: pick one of six mages, equip two spells and be the last one standing as the arena shrinks.",
