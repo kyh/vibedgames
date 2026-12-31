@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { ClipEditor } from "#/components/admin/clip-editor.tsx";
 import { ClipUpload } from "#/components/admin/clip-upload.tsx";
-import { EffectList } from "#/components/admin/effect-list.tsx";
+import { UploadList } from "#/components/admin/upload-list.tsx";
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
 import { useORPC } from "#/lib/orpc.tsx";
 
@@ -25,6 +25,7 @@ export const ManageReferences = () => {
   const list = useQuery(orpc.references.list.queryOptions());
   const clips = list.data?.references.filter(({ kind }) => kind === "clip") ?? [];
   const effects = list.data?.references.filter(({ kind }) => kind === "effect") ?? [];
+  const models = list.data?.references.filter(({ kind }) => kind === "model") ?? [];
 
   return (
     <section aria-label="Manage references" className="w-full max-w-3xl space-y-6">
@@ -35,7 +36,8 @@ export const ManageReferences = () => {
             Couldn&apos;t load the references. Try reloading.
           </p>
         )}
-        {effects.length > 0 && <EffectList effects={effects} />}
+        {effects.length > 0 && <UploadList heading="Effects" references={effects} />}
+        {models.length > 0 && <UploadList heading="Models" references={models} />}
         {list.data && clips.length === 0 && (
           <p className="text-muted-foreground text-sm">No clips yet.</p>
         )}

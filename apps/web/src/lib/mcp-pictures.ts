@@ -8,7 +8,7 @@ type ToolResult = Awaited<ReturnType<RegisteredTool["executor"]>>;
 const opened = z.object({
   content: z.array(z.object({ text: z.string(), type: z.literal("text") })),
   structuredContent: z.discriminatedUnion("kind", [
-    z.object({ image_url: z.url(), kind: z.literal("effect") }),
+    z.object({ image_url: z.url(), kind: z.enum(["effect", "model"]) }),
     z.object({ kind: z.literal("clip"), moment: z.object({ url: z.url() }) }),
   ]),
 });
@@ -25,7 +25,7 @@ export const withPicture = async (result: ToolResult, r2: ORPCContext["r2"]) => 
   }
 
   const { content, structuredContent: reference } = parsed.data;
-  const url = reference.kind === "effect" ? reference.image_url : reference.moment.url;
+  const url = reference.kind === "clip" ? reference.moment.url : reference.image_url;
   const key = referenceMediaKey(new URL(url).pathname.slice(REFERENCE_MEDIA_PATH.length + 1));
   const sheet = key === null ? null : await r2?.bucket.get(key);
 

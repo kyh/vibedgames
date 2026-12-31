@@ -411,7 +411,7 @@ export const FLOWS = {
   references: {
     files: [
       "apps/web/src/components/admin/manage-references.tsx",
-      "apps/web/src/components/admin/effect-list.tsx",
+      "apps/web/src/components/admin/upload-list.tsx",
       "apps/web/src/components/admin/reference-row.tsx",
       "apps/web/src/routes/_site/references.index.tsx",
       "apps/web/src/routes/_site/references.$id.tsx",

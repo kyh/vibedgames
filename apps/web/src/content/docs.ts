@@ -47,8 +47,8 @@ export const docsDoc: Doc = {
             "vg deploy [dir]          # ship a built game to {slug}.vibedgames.com",
             "vg games list            # your games; `vg games delete <slug> --yes` removes one",
             "vg games browse [query]  # the games on Vibedgames, to play or fork",
-            "vg references search [query]  # effects to copy into a game, clips of games to study",
-            "vg references get <id>   # copy an effect's source and frames into the game",
+            "vg references search [query]  # effects and 3D models to copy into a game, clips of games to study",
+            "vg references get <id>   # copy an effect's source or a model into the game",
             "vg fork <slug> [target]  # fork another project's shipped source",
             "vg skills [name]         # list the game-studio skills, or print one",
             "vg credits               # generation credit balance and recent usage",
@@ -135,7 +135,7 @@ export const docsDoc: Doc = {
           head: ["Task", "Tools"],
           rows: [
             ["Find games and read skills", "`games_browse`, `skills`"],
-            ["Find effects and gameplay clips", "`references_search`, `references_get`"],
+            ["Find effects, 3D models and gameplay clips", "`references_search`, `references_get`"],
             [
               "Make art and animation",
               "`generate_image`, `generate_video`, `generate_3d`, `generate_animate_3d`, `generate_remove_background`",

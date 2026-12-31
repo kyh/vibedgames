@@ -3,6 +3,7 @@ import { ORPCError } from "@orpc/server";
 import { os, rejectApiKey, requireAdmin, requireSession } from "../orpc.ts";
 import { addClip, advanceClip, recutClip } from "./reference-clips.ts";
 import { addEffect, readCode } from "./reference-effects.ts";
+import { addModel } from "./reference-models.ts";
 import { searchLibrary } from "./reference-search.ts";
 import {
   findPublicReference,
@@ -19,13 +20,16 @@ const admin = authed.use(rejectApiKey).use(requireAdmin);
 const COPY_EFFECT =
   "Copy the files into the game and import from there. Look at the sheet first, then set the colour, size and timing to the game's own look rather than shipping the defaults. Warm it during loading, and check it in the game at the real camera distance.";
 
+const LOAD_MODEL =
+  "Download `model_url` into the game's public folder and load it as `usage` shows; look at the sheet first. Clone it for each character with SkeletonUtils, and play an animation by its name in `animations`. Its materials are plain: colour them to the game's own look.";
+
 const STUDY_CLIP =
   "Look at the moment sheet and read the timing off its labels. Take the timing, spacing and weight; do not copy the game's art, characters or names. Then compare your own frames with it at the same millisecond steps.";
 
 const searchGuidance = (found: number, input: { query: string }) =>
   found === 0
     ? `Nothing matches${input.query === "" ? "" : ` "${input.query}"`}. Try other words or a tag from \`tags\`; if the library has none, build it yourself from the vfx or game-feel skill.`
-    : "Open the closest ones with references get before building. A clip shows what good looks like; an effect is code to start from. Set `engine` to `three` or `phaser` to leave out effects your game cannot use.";
+    : "Open the closest ones with references get before building. A clip shows what good looks like; an effect is code to start from; a model is a file to load. Set `engine` to `three` or `phaser` to leave out effects your game cannot use.";
 
 export const referencesRouter = {
   addClip: contributor.addClip.handler(async ({ context, input }) =>
@@ -34,6 +38,10 @@ export const referencesRouter = {
 
   addEffect: contributor.addEffect.handler(async ({ context, input }) =>
     managedReferenceView(context, await addEffect(context, input, context.session.user.id)),
+  ),
+
+  addModel: contributor.addModel.handler(async ({ context, input }) =>
+    managedReferenceView(context, await addModel(context, input, context.session.user.id)),
   ),
 
   delete: admin.delete.handler(async ({ context, input }) => {
@@ -52,13 +60,21 @@ export const referencesRouter = {
       });
     }
 
-    return detail.kind === "effect"
-      ? { ...detail, files: await readCode(context, row), guidance: COPY_EFFECT }
-      : {
-          ...detail,
-          effects: await publicNames(context, detail.effects),
-          guidance: STUDY_CLIP,
-        };
+    switch (detail.kind) {
+      case "effect": {
+        return { ...detail, files: await readCode(context, row), guidance: COPY_EFFECT };
+      }
+
+      case "model": {
+        return { ...detail, guidance: LOAD_MODEL };
+      }
+
+      default: {
+        const effects = await publicNames(context, detail.effects);
+
+        return { ...detail, effects, guidance: STUDY_CLIP };
+      }
+    }
   }),
 
   list: admin.list.handler(async ({ context }) => {

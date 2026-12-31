@@ -50,7 +50,7 @@ No shell (ChatGPT, claude.ai)? Use the MCP server at \`${url}/mcp\` instead: the
 - [OpenAPI document](${url}/openapi.json): every API operation at \`${url}/api/v1\`, with input, response and error schemas and the credentials each one needs.
 - [MCP server](${url}/mcp): the platform as MCP tools (Streamable HTTP) — account, credits, games, deploying, media generation, hosted asset processing and playtests, and the game-studio skills. Connecting and reading the skills need no account; a tool that acts on an account answers 401 until the client signs in with OAuth (connectors register themselves and get a token for \`/mcp\`) or sends an API key as \`Authorization: Bearer vg_…\`.
 - [Agent skills index](${url}/.well-known/agent-skills/index.json): every bundled skill, with a description and a SHA-256 digest, per the Agent Skills discovery convention.
-- [References](${url}/references): effects to copy into a game and clips to study, by id for \`vg references get\`.
+- [References](${url}/references): effects and 3D models to copy into a game and clips to study, by id for \`vg references get\`.
 - [Source repository](${siteConfig.repository}): the whole platform — web app, CLI, packages, skills, example games — MIT licensed.
 
 ## Skills

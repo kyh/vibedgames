@@ -2,8 +2,8 @@ import { z } from "zod";
 
 import { frameSheet, MAX_REFERENCE_SECONDS, referenceClipInput } from "../asset/recipe-schema.ts";
 
-/** The two kinds of reference: code an agent copies into a game, and a recording it studies. */
-export const REFERENCE_KINDS = ["effect", "clip"] as const;
+/** The kinds of reference: code or a 3D model an agent copies into a game, and a recording it studies. */
+export const REFERENCE_KINDS = ["effect", "model", "clip"] as const;
 
 /** What an effect is written for. */
 export const EFFECT_ENGINES = ["three", "phaser"] as const;
@@ -25,7 +25,9 @@ export const timing = z.object({
   what: z.string().trim().min(1).max(200),
 });
 
-const effectId = z
+const credit = z.strictObject({ license: z.string(), name: z.string(), url: z.url() }).nullable();
+
+const uploadId = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,63}$/u)
   .refine((id) => !id.startsWith("clip-"), "clip- is for recordings");
@@ -39,11 +41,11 @@ export const effectMeta = z.strictObject({
     draw_calls: z.number().int().min(0),
     particles: z.number().int().min(0),
   }),
-  credit: z.strictObject({ license: z.string(), name: z.string(), url: z.url() }).nullable(),
+  credit,
   description: z.string().min(1).max(300),
   duration_ms: z.number().int().positive().nullable(),
   engine: z.enum(EFFECT_ENGINES),
-  id: effectId,
+  id: uploadId,
   name: z.string().min(1).max(60),
   notes: z.array(z.string().min(1)),
   tags: tags.min(1),
@@ -53,8 +55,25 @@ export const effectMeta = z.strictObject({
 
 export type EffectMeta = z.infer<typeof effectMeta>;
 
-/** What an effect's folder holds beside its code. */
-export const EFFECT_PICTURES = { preview: "preview.mp4", sheet: "sheet.jpg" } as const;
+/** A model's `model.json`: everything about it that its file does not say. */
+export const modelMeta = z.strictObject({
+  credit,
+  description: z.string().min(1).max(300),
+  id: uploadId,
+  name: z.string().min(1).max(60),
+  notes: z.array(z.string().min(1)),
+  tags: tags.min(1),
+  timings: z.array(timing).describe("What its preview shows, and when"),
+  usage: z.string().min(1),
+});
+
+/** The file a model's folder holds, and is served as. */
+export const MODEL_FILE = "model.glb";
+
+export const MAX_MODEL_BYTES = 25 * 1024 * 1024;
+
+/** What the folder of an effect or a model holds beside it. */
+export const REFERENCE_PICTURES = { preview: "preview.mp4", sheet: "sheet.jpg" } as const;
 
 const sourceFile = z.strictObject({
   content: z.string().min(1).max(200_000),
@@ -72,7 +91,9 @@ export const referencesSearchInput = z.object({
   kind: z
     .enum(REFERENCE_KINDS)
     .optional()
-    .describe("`effect` for code to copy into the game, `clip` for a recording to study"),
+    .describe(
+      "`effect` for code to copy into the game, `model` for a 3D model to load, `clip` for a recording to study",
+    ),
   limit: z
     .number()
     .int()
@@ -142,6 +163,18 @@ export const effectReference = z.object({
   kind: z.literal("effect"),
 });
 
+export const modelReference = z.object({
+  ...modelMeta.pick({ credit: true, notes: true, usage: true }).shape,
+  ...shared,
+  animations: z
+    .array(z.object({ duration_ms: z.number().int(), name: z.string() }))
+    .describe("Every animation in the file, by the name it is played with"),
+  bytes: z.number().int().describe("Size of the file"),
+  kind: z.literal("model"),
+  model_url: z.url().describe("The model itself, a GLB"),
+  triangles: z.number().int(),
+});
+
 export const clipReference = z.object({
   ...shared,
   duration_ms: z.number().int(),
@@ -156,7 +189,11 @@ export const clipReference = z.object({
   take: z.array(z.string()).describe("What to take from it into a game"),
 });
 
-export const referencesGetOutput = z.discriminatedUnion("kind", [effectReference, clipReference]);
+export const referencesGetOutput = z.discriminatedUnion("kind", [
+  effectReference,
+  modelReference,
+  clipReference,
+]);
 
 export type ReferenceDetail = z.infer<typeof referencesGetOutput>;
 
@@ -167,7 +204,7 @@ export const clipText = {
     .trim()
     .max(600)
     .describe("What moves, how, and why it works, so a search can find it"),
-  effects: z.array(effectId).max(12).describe("Ids of effects that do what the clip shows"),
+  effects: z.array(uploadId).max(12).describe("Ids of effects that do what the clip shows"),
   game: z.string().trim().max(80).describe("The game it was recorded in, credited beside it"),
   name: z.string().trim().max(80).describe("What it shows, in a few words"),
   tags: tags.describe("Lowercase words it is found by, e.g. `impact`, `melee`, `menu`"),
@@ -224,9 +261,14 @@ export const referencesUpdateInput = referenceIdInput.extend({
     .describe("`public` shows it to every agent and on the site; `private` hides it"),
 });
 
-export const MAX_EFFECT_PICTURE_CHARACTERS = 1_500_000;
+export const MAX_PICTURE_CHARACTERS = 1_500_000;
 
-const picture = z.base64().min(1).max(MAX_EFFECT_PICTURE_CHARACTERS);
+const picture = z.base64().min(1).max(MAX_PICTURE_CHARACTERS);
+
+const pictures = {
+  preview: picture.describe("Its `preview.mp4`, as base64"),
+  sheet: picture.describe("Its `sheet.jpg`: frames labelled in milliseconds, as base64"),
+};
 
 export const referencesAddEffectInput = z.object({
   effect: effectMeta.describe("The effect's `effect.json`"),
@@ -235,8 +277,15 @@ export const referencesAddEffectInput = z.object({
     .min(1)
     .max(12)
     .describe("Its code, with every shared file that code imports"),
-  preview: picture.describe("Its `preview.mp4`, as base64"),
-  sheet: picture.describe("Its `sheet.jpg`: frames labelled in milliseconds, as base64"),
+  ...pictures,
+});
+
+export const referencesAddModelInput = z.object({
+  model: modelMeta.describe("The model's `model.json`"),
+  model_url: z
+    .url({ protocol: /^https$/u })
+    .describe("Its `model.glb`: the `fileUrl` generate upload returned"),
+  ...pictures,
 });
 
 export const REFERENCE_STATUSES = ["processing", "ready", "failed"] as const;
@@ -251,6 +300,7 @@ export const managedReference = z.object({
   reference: z
     .discriminatedUnion("kind", [
       effectReference.omit({ files: true, guidance: true }),
+      modelReference.omit({ guidance: true }),
       clipReference.omit({ guidance: true }).extend({ effects: z.array(z.string()) }),
     ])
     .nullable()

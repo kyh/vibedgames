@@ -4,7 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { RouterOutputs } from "@repo/contract";
 import { REFERENCE_CLIP_FILES } from "@repo/contract/asset/recipe-schema";
 import {
-  EFFECT_PICTURES,
+  REFERENCE_PICTURES,
   referencesAddClipInput,
   referencesGetInput,
   referencesSearchInput,
@@ -15,21 +15,29 @@ import { consola } from "consola";
 
 import { createClient, createPublicClient } from "../lib/api.ts";
 import { copyFiles } from "../lib/copy-files.ts";
-import { isFolder, readEffectFolder } from "../lib/effect-folder.ts";
 import { readExplicitLocalFile } from "../lib/media-args.ts";
 import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.ts";
 import { uploadFile } from "../lib/media-upload.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
 import { download } from "../lib/recipe-job.ts";
+import {
+  isFolder,
+  isModelFolder,
+  readEffectFolder,
+  readModelFolder,
+} from "../lib/reference-folder.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
 
 type Reference = RouterOutputs["references"]["get"];
 
 type Effect = Extract<Reference, { kind: "effect" }>;
 
+type Model = Extract<Reference, { kind: "model" }>;
+
 type Clip = Extract<Reference, { kind: "clip" }>;
 
 const EFFECTS_FOLDER = "src/effects";
+const MODELS_FOLDER = "public/models";
 const PICTURES_FOLDER = "art/references";
 const POLL_MS = 3000;
 const USAGE_EXIT = 2;
@@ -59,7 +67,7 @@ const searchCommand = defineCommand({
   args: searchArgs,
   meta: {
     description:
-      "Search the references library: effects to copy into a game and clips of games to study (no login needed). Same as the references_search MCP tool.",
+      "Search the references library: effects and 3D models to copy into a game and clips of games to study (no login needed). Same as the references_search MCP tool.",
     name: "search",
   },
   run: async ({ args, rawArgs }) => {
@@ -103,9 +111,18 @@ const saveEffect = async (effect: Effect, out = EFFECTS_FOLDER) => {
   const { files, ...about } = effect;
   const copied = copyFiles(files, out);
   const pictures = path.join(PICTURES_FOLDER, effect.id);
-  const sheet = await download(effect.image_url, path.join(pictures, EFFECT_PICTURES.sheet));
+  const sheet = await download(effect.image_url, path.join(pictures, REFERENCE_PICTURES.sheet));
 
   return { ...about, files: files.map((file) => file.path), ...copied, pictures: [sheet] };
+};
+
+const saveModel = async (model: Model, out = MODELS_FOLDER) => {
+  const [file, sheet] = await Promise.all([
+    download(model.model_url, path.join(out, `${model.id}.glb`)),
+    download(model.image_url, path.join(PICTURES_FOLDER, model.id, REFERENCE_PICTURES.sheet)),
+  ]);
+
+  return { ...model, file, pictures: [sheet] };
 };
 
 const saveClip = async (clip: Clip, out = PICTURES_FOLDER) => {
@@ -147,6 +164,19 @@ const printEffect = (effect: Awaited<ReturnType<typeof saveEffect>>) => {
   );
 };
 
+const printModel = (model: Awaited<ReturnType<typeof saveModel>>) => {
+  consola.log(`${model.name}: ${model.description}\n`);
+  consola.log(`${model.usage}\n`);
+  consola.log(`${model.triangles} triangles. Animations:`);
+
+  for (const { duration_ms: duration, name } of model.animations) {
+    consola.log(`  ${name}  ${duration} ms`);
+  }
+
+  consola.log(["", ...model.notes.map((note) => `- ${note}`), ""].join("\n"));
+  consola.success(`Saved ${model.file}. Look at ${model.pictures.join(", ")} first.`);
+};
+
 const printClip = (clip: Awaited<ReturnType<typeof saveClip>>) => {
   const from = clip.game === null ? "" : ` (${clip.game})`;
   consola.log(`${clip.name}${from}: ${clip.description}\n`);
@@ -169,7 +199,7 @@ const getArgs = {
     type: "positional",
   },
   out: {
-    description: `Folder to write to. Default ${EFFECTS_FOLDER} for an effect's code and ${PICTURES_FOLDER} for a clip's frames; an effect's frame sheet always goes to ${PICTURES_FOLDER}.`,
+    description: `Folder to write to. Default ${EFFECTS_FOLDER} for an effect's code, ${MODELS_FOLDER} for a model and ${PICTURES_FOLDER} for a clip's frames; the frame sheet of an effect or a model always goes to ${PICTURES_FOLDER}.`,
     type: "string",
   },
   ...outputArgs,
@@ -179,7 +209,7 @@ const getCommand = defineCommand({
   args: getArgs,
   meta: {
     description:
-      "Open a reference: write an effect's code into the game, or save a clip's frames and video (no login needed). Same as the references_get MCP tool.",
+      "Open a reference: write an effect's code or a model's file into the game, or save a clip's frames and video (no login needed). Same as the references_get MCP tool.",
     name: "get",
   },
   run: async ({ args, rawArgs }) => {
@@ -199,6 +229,16 @@ const getCommand = defineCommand({
 
         if (!writeStructured(saved, args)) {
           printEffect(saved);
+        }
+
+        return;
+      }
+
+      if (reference.kind === "model") {
+        const saved = await saveModel(reference, args.out);
+
+        if (!writeStructured(saved, args)) {
+          printModel(saved);
         }
 
         return;
@@ -224,7 +264,7 @@ const { video_url: _videoUrl, ...addFields } = referencesAddClipInput.shape;
 const addArgs = {
   files: {
     description:
-      "Recordings, one moment each (60 fps, at most 60 seconds, under 100 MB, with the HUD on), or folders of effects, each with `<id>.ts`, effect.json, sheet.jpg and preview.mp4. The flags below describe recordings.",
+      "Recordings, one moment each (60 fps, at most 60 seconds, under 100 MB, with the HUD on), or folders named after their id, each with sheet.jpg, preview.mp4 and either an effect (`<id>.ts` and effect.json) or a 3D model (model.glb and model.json). The flags below describe recordings.",
     required: true,
     type: "positional",
   },
@@ -279,6 +319,27 @@ const addEffect = async (client: Client, folder: string) => {
   return { file: folder, id, name, visibility };
 };
 
+const addModel = async (client: Client, folder: string) => {
+  const { file, ...input } = readModelFolder(folder);
+  const local = readExplicitLocalFile(file);
+
+  if (!local) {
+    throw new Error(`No file at ${file}.`);
+  }
+
+  consola.start(`Uploading ${folder}`);
+
+  const { id, name, visibility } = await client.references.addModel({
+    ...input,
+    model_url: await uploadFile(client, local),
+  });
+
+  return { file: folder, id, name, visibility };
+};
+
+const addFolder = async (client: Client, folder: string) =>
+  isModelFolder(folder) ? await addModel(client, folder) : await addEffect(client, folder);
+
 const textOf = async (rawArgs: string[]) => {
   const input = referencesAddClipInput
     .omit({ video_url: true })
@@ -296,7 +357,7 @@ const addCommand = defineCommand({
   args: addArgs,
   meta: {
     description:
-      "Add recordings and effects to the references library (admins only). A recording's frames are cut and its text drafted on the server; an effect is uploaded as its folder describes it. A new one is private: check and publish it under Manage at /references. An effect the library already has is replaced at once, and stays public if it was.",
+      "Add recordings, effects and 3D models to the references library (admins only). A recording's frames are cut and its text drafted on the server; an effect or a model is uploaded as its folder describes it. A new one is private: check and publish it under Manage at /references. An effect or a model the library already has is replaced at once, and stays public if it was.",
     name: "add",
   },
   run: async ({ args, rawArgs }) => {
@@ -310,7 +371,7 @@ const addCommand = defineCommand({
       const added = await runInOrder(args._, async (file) => {
         try {
           return [
-            isFolder(file) ? await addEffect(client, file) : await addClip(client, file, text),
+            isFolder(file) ? await addFolder(client, file) : await addClip(client, file, text),
           ];
         } catch (error) {
           failed.push(error instanceof Error ? error.message : String(error));
@@ -353,7 +414,7 @@ const addCommand = defineCommand({
 export const referencesCommand = defineCommand({
   meta: {
     description:
-      "Search and open the references library: finished effects to copy into a game, and clips of games to study.",
+      "Search and open the references library: finished effects and 3D models to copy into a game, and clips of games to study.",
     name: "references",
   },
   subCommands: { add: addCommand, get: getCommand, search: searchCommand },

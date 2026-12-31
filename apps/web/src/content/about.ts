@@ -11,7 +11,7 @@ export const aboutDoc: Doc = {
     },
     {
       kind: "p",
-      text: "The goal is AAA quality, and code alone does not get an agent there. It needs the terms a studio uses, so that it knows what to aim for: that is what the skills teach. It needs [references](/references), finished effects and gameplay clips, because an example beats a description. And it needs tools for everything that is not code: art, audio, 3D models, and a way to play the result and see what is wrong. The [games on Discover](/discover) show what comes out.",
+      text: "The goal is AAA quality, and code alone does not get an agent there. It needs the terms a studio uses, so that it knows what to aim for: that is what the skills teach. It needs [references](/references), finished effects, 3D models and gameplay clips, because an example beats a description. And it needs tools for everything that is not code: art, audio, 3D models, and a way to play the result and see what is wrong. The [games on Discover](/discover) show what comes out.",
     },
     {
       kind: "p",
@@ -25,7 +25,7 @@ export const aboutDoc: Doc = {
         {
           items: [
             "**Skills** — the game-design, engine, art-pipeline and shipping playbooks an agent loads to do the work well, installed with `npx vibedgames init --skills` and published at [/.well-known/agent-skills/index.json](/.well-known/agent-skills/index.json).",
-            "**References** — finished effects an agent copies into a game, and clips of games it studies for timing and weight, at [/references](/references) and through `vg references`.",
+            "**References** — finished effects and 3D models an agent copies into a game, and clips of games it studies for timing and weight, at [/references](/references) and through `vg references`.",
             "**Asset generation** — `vg generate` reaches a catalog of more than a thousand image, video, audio and 3D model endpoints, so sprites, tilesets, music and sound effects come out of the same terminal the game is built in.",
             "**Playtesting** — `vg playtest` drives a real browser against a game, or has a model play it and report what went wrong.",
             "**Animation checks** — `@vibedgames/animation-lab` adds a viewer page to a game, where `vg animation` catches sliding feet, snapping joints and broken loops.",

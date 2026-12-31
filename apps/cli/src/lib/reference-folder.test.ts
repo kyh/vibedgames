@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
-import { readEffectFolder } from "./effect-folder.ts";
+import { isModelFolder, readEffectFolder, readModelFolder } from "./reference-folder.ts";
 
 const library = mkdtempSync(path.join(tmpdir(), "effects-"));
 
@@ -70,4 +70,36 @@ test("a folder that is not finished is refused with what it lacks", () => {
   );
   assert.throws(() => readEffectFolder(write("named", "", "other")), /name the folder after/u);
   assert.throws(() => readEffectFolder(library), /has no effect\.json/u);
+});
+
+test("a model's folder gives its text, its pictures and where its file is", () => {
+  const folder = path.join(library, "mannequin");
+  mkdirSync(folder);
+
+  const model = {
+    credit: null,
+    description: "A figure.",
+    id: "mannequin",
+    name: "Mannequin",
+    notes: [],
+    tags: ["character"],
+    timings: [],
+    usage: "load it",
+  };
+
+  writeFileSync(path.join(folder, "model.json"), JSON.stringify(model));
+  writeFileSync(path.join(folder, "preview.mp4"), "video");
+  writeFileSync(path.join(folder, "sheet.jpg"), "sheet");
+
+  assert.ok(isModelFolder(folder));
+  assert.throws(() => readModelFolder(folder), /has no model\.glb/u);
+
+  writeFileSync(path.join(folder, "model.glb"), "glb");
+
+  assert.deepEqual(readModelFolder(folder), {
+    file: path.join(folder, "model.glb"),
+    model,
+    preview: btoa("video"),
+    sheet: btoa("sheet"),
+  });
 });

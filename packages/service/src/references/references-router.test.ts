@@ -255,7 +255,7 @@ const finishJob = async (id: string) => {
 const process = async (id: string) =>
   await call(referencesRouter.process, { id, wait_seconds: 0 }, { context: admin });
 
-const search = async (input: { query?: string; kind?: "clip" | "effect" } = {}) =>
+const search = async (input: { query?: string; kind?: "clip" | "effect" | "model" } = {}) =>
   await call(referencesRouter.search, input, { context: admin });
 
 beforeEach(async () => {
@@ -273,6 +273,52 @@ beforeEach(async () => {
 
 const addRing = async (name?: string) =>
   await call(referencesRouter.addEffect, ringUpload(name), { context: admin });
+
+const spinner = () => {
+  const json = JSON.stringify({
+    accessors: [{ count: 3 }, { count: 2, max: [0.5] }],
+    animations: [{ channels: [], name: "Spin", samplers: [{ input: 1, output: 1 }] }],
+    asset: { version: "2.0" },
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+  });
+
+  const text = Buffer.from(json.padEnd(Math.ceil(json.length / 4) * 4));
+  const head = Buffer.alloc(20);
+  head.write("glTF");
+  head.writeUInt32LE(2, 4);
+  head.writeUInt32LE(20 + text.length, 8);
+  head.writeUInt32LE(text.length, 12);
+  head.write("JSON", 16);
+
+  return Buffer.concat([head, text]);
+};
+
+const MODEL = `files/${crypto.randomUUID()}/model.glb`;
+
+const addSpinner = async (file: Uint8Array | string = spinner(), id = "spinner") => {
+  await bucket.put(MODEL, file);
+  const { preview, sheet: frames } = ringUpload();
+
+  return await call(
+    referencesRouter.addModel,
+    {
+      model: {
+        credit: null,
+        description: "A triangle that turns.",
+        id,
+        name: "Spinner",
+        notes: [],
+        tags: ["character"],
+        timings: [],
+        usage: "load it",
+      },
+      model_url: `${SITE}/${MODEL}`,
+      preview,
+      sheet: frames,
+    },
+    { context: admin },
+  );
+};
 
 const show = async (id: string, visibility: "private" | "public") =>
   await call(referencesRouter.update, { id, visibility }, { context: admin });
@@ -468,6 +514,42 @@ describe("references", () => {
     await assert.rejects(
       call(referencesRouter.update, { id, visibility: "public" }, { context: keyed }),
       { code: "FORBIDDEN" },
+    );
+  });
+
+  test("a model is described by its own file, and opens with it once published", async () => {
+    const { id, visibility } = await addSpinner();
+    assert.equal(visibility, "private");
+    await show(id, "public");
+
+    const found = await search({ kind: "model" });
+    assert.deepEqual(
+      found.references.map((one) => [one.id, one.kind]),
+      [["spinner", "model"]],
+    );
+
+    const opened = await call(referencesRouter.get, { id }, { context: admin });
+    assert.ok(opened.kind === "model");
+    assert.deepEqual(opened.animations, [{ duration_ms: 500, name: "Spin" }]);
+    assert.equal(opened.triangles, 1);
+    assert.equal(opened.bytes, spinner().length);
+
+    const key = referenceMediaKey(new URL(opened.model_url).pathname.replace(/^.*media\//u, ""));
+    const stored = await bucket.get(key ?? "");
+    assert.equal(stored?.httpMetadata?.contentType, "model/gltf-binary");
+  });
+
+  test("a file that is no GLB, or an id another kind has, is refused and changes nothing", async () => {
+    await publishRing();
+    const refused = { code: "BAD_REQUEST" };
+
+    await assert.rejects(addSpinner("not a model, but long enough to look at"), refused);
+    await assert.rejects(addSpinner(spinner(), "shockwave-ring"), refused);
+
+    const { references } = await call(referencesRouter.list, undefined, { context: admin });
+    assert.deepEqual(
+      references.map(({ id, kind }) => [id, kind]),
+      [["shockwave-ring", "effect"]],
     );
   });
 
@@ -694,7 +776,7 @@ describe("references", () => {
 });
 
 describe("media paths", () => {
-  test("only a clip's four files and an effect's two pictures have a key", () => {
+  test("only a clip's four files, two pictures and a model have a key", () => {
     const cut = "rcp_tools_0f8fad5b-d9cb-469f-a165-70867728950e";
 
     assert.equal(
@@ -707,6 +789,10 @@ describe("media paths", () => {
     assert.equal(
       referenceMediaKey("hit-burst/0123456789ab/preview.mp4"),
       "references/hit-burst/0123456789ab/preview.mp4",
+    );
+    assert.equal(
+      referenceMediaKey("mannequin/0123456789ab/model.glb"),
+      "references/mannequin/0123456789ab/model.glb",
     );
     assert.equal(referenceMediaKey("hit-burst/0123456789ab/files.json"), null);
   });

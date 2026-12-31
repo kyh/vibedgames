@@ -239,11 +239,12 @@ export const CAPABILITIES: Capabilities = {
     noTool: "adds to the site's own library, which only its admins may do",
     ownFlags: {
       names: ["files"],
-      why: "the recordings on this machine, one clip each, and the folders of effects",
+      why: "the recordings on this machine, one clip each, and the folders of effects and models",
     },
     procedures: [
       contract.references.addClip,
       contract.references.addEffect,
+      contract.references.addModel,
       contract.references.process,
     ],
   },

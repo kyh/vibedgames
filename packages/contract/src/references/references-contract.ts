@@ -7,6 +7,7 @@ import {
   referenceIdInput,
   referencesAddClipInput,
   referencesAddEffectInput,
+  referencesAddModelInput,
   referencesGetInput,
   referencesGetOutput,
   referencesProcessInput,
@@ -16,7 +17,7 @@ import {
   referencesUpdateInput,
 } from "./references-schema.ts";
 
-/** The references library: effects to copy into a game and clips of games to study, plus how both get in. */
+/** The references library: effects and models to copy into a game and clips of games to study, plus how they get in. */
 export const referencesContract = {
   addClip: anyAdminBase
     .meta(requiresScope("generate"))
@@ -44,6 +45,19 @@ export const referencesContract = {
     .input(referencesAddEffectInput)
     .output(managedReference),
 
+  addModel: anyAdminBase
+    .meta(requiresScope("generate"))
+    .meta(
+      documented({
+        description:
+          "Uploads a 3D model to the library, once its GLB is up through `generate.upload`. Its animations, triangles and size are read from the file. A new one is private until an admin publishes it under Manage at /references. One the library already has is replaced at once, live or not, and its old files are deleted. Admins only. Backs `vg references add` when it is given a folder with a model.json.",
+        errors: [403, 412],
+        summary: "Add a reference model",
+      }),
+    )
+    .input(referencesAddModelInput)
+    .output(managedReference),
+
   delete: adminBase
     .meta(
       documented({
@@ -59,7 +73,7 @@ export const referencesContract = {
     .meta(
       documented({
         description:
-          "Opens one reference. An effect comes with its source files, controls, cost and notes: copy the files into the game and change them to fit. A clip comes with a dense sheet of its key moment, every frame labelled in milliseconds, what happens when, and what to take from it: study it, then build your own.",
+          "Opens one reference. An effect comes with its source files, controls, cost and notes: copy the files into the game and change them to fit. A model comes with its GLB to download, every animation in it by name, and how to play them. A clip comes with a dense sheet of its key moment, every frame labelled in milliseconds, what happens when, and what to take from it: study it, then build your own.",
         errors: [404],
         summary: "Open a reference",
       }),
@@ -105,7 +119,7 @@ export const referencesContract = {
     .meta(
       documented({
         description:
-          "Searches the references library: effects (finished code for hits, explosions, portals, shields, trails and more, to copy into a three.js or Phaser game) and clips (recordings of games whose timing, layout or weight is worth studying). Search it before building an effect or tuning how something feels. Returns each match's id for references get.",
+          "Searches the references library: effects (finished code for hits, explosions, portals, shields, trails and more, to copy into a three.js or Phaser game), models (rigged, animated 3D characters and props to load into a game) and clips (recordings of games whose timing, layout or weight is worth studying). Search it before building an effect or tuning how something feels. Returns each match's id for references get.",
         summary: "Search references",
       }),
     )

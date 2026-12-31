@@ -256,8 +256,18 @@ export interface ReferenceEffectDetails {
   usage: string;
 }
 
+/** What an agent needs to use a model: its author's words, and what its file holds. */
+export interface ReferenceModelDetails {
+  animations: { duration_ms: number; name: string }[];
+  bytes: number;
+  credit: { license: string; name: string; url: string } | null;
+  notes: string[];
+  triangles: number;
+  usage: string;
+}
+
 /**
- * The references library, one row each, of either `kind`. Every row has a name,
+ * The references library, one row each, of any `kind`. Every row has a name,
  * a description, tags, timings and a `visibility`: a `private` one is for
  * admins, a `public` one is in every agent's search and on the site. Files are
  * in R2 under `references/{id}/{bundle}/`, and a folder there never changes.
@@ -265,6 +275,9 @@ export interface ReferenceEffectDetails {
  * An `effect` is code an agent copies into a game, always `ready`, with
  * `engine` and `details` set. Its author picks its `id`, and uploading that id
  * again points the row at the new files.
+ *
+ * A `model` is a 3D model an agent loads into a game. It is stored the same way,
+ * with a GLB for code and no `engine`.
  *
  * A `clip` is a recorded moment of a game to study. `status` is where its cut
  * is: `processing`, then `ready` or `failed`, and `processing` again when it is
@@ -274,7 +287,7 @@ export interface ReferenceEffectDetails {
 export const reference = sqliteTable(
   "reference",
   {
-    /** The folder of files it serves: an effect's last upload, or the job that made a clip's last cut. */
+    /** The folder of files it serves: an effect's or a model's last upload, or the job that made a clip's last cut. */
     bundle: text("bundle"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
@@ -283,7 +296,9 @@ export const reference = sqliteTable(
     /** What the finished cut measured, as the `reference-clip` recipe reports it. */
     cut: text("cut", { mode: "json" }).$type<ReferenceCut>(),
     description: text("description").default("").notNull(),
-    details: text("details", { mode: "json" }).$type<ReferenceEffectDetails>(),
+    details: text("details", { mode: "json" }).$type<
+      ReferenceEffectDetails | ReferenceModelDetails
+    >(),
     /** Ids of effects that do what a clip shows. */
     effects: text("effects", { mode: "json" }).$type<string[]>().default([]).notNull(),
     engine: text("engine", { enum: ["three", "phaser"] }),
@@ -293,7 +308,7 @@ export const reference = sqliteTable(
     id: text("id").primaryKey().notNull(),
     /** The media job cutting a clip's frames; null while it waits for a slot. */
     jobId: text("job_id"),
-    kind: text("kind", { enum: ["effect", "clip"] }).notNull(),
+    kind: text("kind", { enum: ["effect", "model", "clip"] }).notNull(),
     momentSeconds: real("moment_seconds"),
     name: text("name").default("").notNull(),
     /** The recording a clip is cut from. */

@@ -4,7 +4,7 @@ import type {
 } from "@repo/contract/references/references-schema";
 import type { reference } from "@repo/db/drizzle-schema";
 import { REFERENCE_CLIP_FILES } from "@repo/contract/asset/recipe-schema";
-import { EFFECT_PICTURES } from "@repo/contract/references/references-schema";
+import { MODEL_FILE, REFERENCE_PICTURES } from "@repo/contract/references/references-schema";
 
 import type { ORPCContext } from "../orpc.ts";
 import { referenceMediaUrl } from "./reference-media.ts";
@@ -17,11 +17,13 @@ type ClipDetail = Extract<Detail, { kind: "clip" }>;
 
 type EffectDetail = Extract<Detail, { kind: "effect" }>;
 
+type ModelDetail = Extract<Detail, { kind: "model" }>;
+
 const effectDetail: (context: ORPCContext, row: ReferenceRow) => EffectDetail | null = (
   context,
   { bundle, description, details, engine, id, name, tags, timings },
 ) => {
-  if (bundle === null || details === null || engine === null) {
+  if (bundle === null || details === null || !("controls" in details) || engine === null) {
     return null;
   }
 
@@ -32,12 +34,36 @@ const effectDetail: (context: ORPCContext, row: ReferenceRow) => EffectDetail | 
     description,
     engine,
     id,
-    image_url: at(EFFECT_PICTURES.sheet),
+    image_url: at(REFERENCE_PICTURES.sheet),
     kind: "effect",
     name,
     tags,
     timings,
-    video_url: at(EFFECT_PICTURES.preview),
+    video_url: at(REFERENCE_PICTURES.preview),
+  };
+};
+
+const modelDetail: (context: ORPCContext, row: ReferenceRow) => ModelDetail | null = (
+  context,
+  { bundle, description, details, id, name, tags, timings },
+) => {
+  if (bundle === null || details === null || !("animations" in details)) {
+    return null;
+  }
+
+  const at = (file: string) => referenceMediaUrl(context, { bundle, id }, file);
+
+  return {
+    ...details,
+    description,
+    id,
+    image_url: at(REFERENCE_PICTURES.sheet),
+    kind: "model",
+    model_url: at(MODEL_FILE),
+    name,
+    tags,
+    timings,
+    video_url: at(REFERENCE_PICTURES.preview),
   };
 };
 
@@ -71,8 +97,21 @@ const clipDetail: (context: ORPCContext, row: ReferenceRow) => ClipDetail | null
 };
 
 /** Everything a row says about its reference but an effect's code; null for a clip before its first cut. */
-export const referenceDetail = (context: ORPCContext, row: ReferenceRow) =>
-  row.kind === "effect" ? effectDetail(context, row) : clipDetail(context, row);
+export const referenceDetail = (context: ORPCContext, row: ReferenceRow) => {
+  switch (row.kind) {
+    case "effect": {
+      return effectDetail(context, row);
+    }
+
+    case "model": {
+      return modelDetail(context, row);
+    }
+
+    default: {
+      return clipDetail(context, row);
+    }
+  }
+};
 
 /** A reference as search and the gallery list it. */
 export const listedReference: (detail: Detail) => ListedReference = (detail) => ({

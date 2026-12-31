@@ -18,10 +18,14 @@ type Clip = Extract<ReferenceDetail, { kind: "clip" }>;
 
 type Effect = Extract<ReferenceDetail, { kind: "effect" }>;
 
+type Model = Extract<ReferenceDetail, { kind: "model" }>;
+
 const promptFor = ({ id, kind, name }: ReferenceDetail) =>
-  kind === "effect"
-    ? `Add the Vibedgames effect "${name}" to my game. Get it with \`vg references get ${id}\` (or the references_get tool), then fit its colour, size and timing to the game.`
-    : `Study the Vibedgames clip "${name}" and give my game the same feel. Open it with \`vg references get ${id}\` (or the references_get tool) and read the timing off its frames.`;
+  ({
+    clip: `Study the Vibedgames clip "${name}" and give my game the same feel. Open it with \`vg references get ${id}\` (or the references_get tool) and read the timing off its frames.`,
+    effect: `Add the Vibedgames effect "${name}" to my game. Get it with \`vg references get ${id}\` (or the references_get tool), then fit its colour, size and timing to the game.`,
+    model: `Use the Vibedgames model "${name}" in my game. Get it with \`vg references get ${id}\` (or the references_get tool), then play its animations by name and colour it to fit the game.`,
+  })[kind];
 
 const CopyPrompt = ({ prompt }: { prompt: string }) => {
   const { copied, copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
@@ -116,6 +120,21 @@ const Layout = ({
   );
 };
 
+const Credit = ({ credit }: Pick<Effect, "credit">) =>
+  credit !== null && (
+    <p className="text-muted-foreground">
+      {"Adapted from "}
+      <a
+        href={credit.url}
+        rel="noopener noreferrer"
+        className="text-foreground underline underline-offset-4"
+      >
+        {credit.name}
+      </a>
+      {` (${credit.license}).`}
+    </p>
+  );
+
 const EffectPage = ({ effect }: { effect: Effect }) => (
   <Layout reference={effect} sheet={effect.image_url} source={ENGINE_NAMES[effect.engine]}>
     <List
@@ -137,19 +156,32 @@ const EffectPage = ({ effect }: { effect: Effect }) => (
           </pre>
         </details>
       ))}
-      {effect.credit !== null && (
-        <p className="text-muted-foreground">
-          {"Adapted from "}
-          <a
-            href={effect.credit.url}
-            rel="noopener noreferrer"
-            className="text-foreground underline underline-offset-4"
-          >
-            {effect.credit.name}
-          </a>
-          {` (${effect.credit.license}).`}
-        </p>
+      <Credit credit={effect.credit} />
+    </section>
+  </Layout>
+);
+
+const BYTES_PER_MB = 1024 * 1024;
+
+const ModelPage = ({ model }: { model: Model }) => (
+  <Layout
+    reference={model}
+    sheet={model.image_url}
+    source={`${model.triangles.toLocaleString("en-US")} triangles, ${(model.bytes / BYTES_PER_MB).toFixed(1)} MB`}
+  >
+    <List
+      heading="Animations"
+      items={model.animations.map(
+        ({ duration_ms: duration, name }) => `\`${name}\` (${(duration / 1000).toFixed(1)} s)`,
       )}
+    />
+    <List heading="Good to know" items={model.notes} />
+    <section className="space-y-3">
+      <SectionHeading heading="Source" />
+      <a href={model.model_url} download className="underline underline-offset-4">
+        Download the GLB
+      </a>
+      <Credit credit={model.credit} />
     </section>
   </Layout>
 );
@@ -198,11 +230,9 @@ const ReferencePage = () => {
       >
         All references
       </Link>
-      {reference.kind === "effect" ? (
-        <EffectPage effect={reference} />
-      ) : (
-        <ClipPage clip={reference} />
-      )}
+      {reference.kind === "effect" && <EffectPage effect={reference} />}
+      {reference.kind === "model" && <ModelPage model={reference} />}
+      {reference.kind === "clip" && <ClipPage clip={reference} />}
     </main>
   );
 };

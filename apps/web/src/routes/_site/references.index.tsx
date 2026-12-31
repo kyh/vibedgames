@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import type { ListedReference } from "@repo/contract/references/references-schema";
 import { REFERENCE_KINDS } from "@repo/contract/references/references-schema";
 import { Button } from "@repo/ui/components/button";
 import { useQueries } from "@tanstack/react-query";
@@ -25,8 +26,17 @@ const MAX_LISTED = 50;
 const FILTERS = [
   { kind: undefined, label: "All" },
   { kind: "effect", label: "Effects" },
+  { kind: "model", label: "Models" },
   { kind: "clip", label: "Clips" },
 ] as const;
+
+const sourceOf = ({ engine, game, kind }: Pick<ListedReference, "engine" | "game" | "kind">) => {
+  if (kind === "model") {
+    return "3D model";
+  }
+
+  return engine === null ? (game ?? "") : ENGINE_NAMES[engine];
+};
 
 const Library = ({ kind }: { kind: (typeof REFERENCE_KINDS)[number] | undefined }) => {
   const orpc = useORPC();
@@ -46,11 +56,11 @@ const Library = ({ kind }: { kind: (typeof REFERENCE_KINDS)[number] | undefined 
     <>
       {found.references.length > 0 && (
         <ul className="grid grid-cols-1 gap-x-4 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-          {found.references.map(({ engine, game, id, name, video_url: videoUrl }) => (
+          {found.references.map(({ engine, game, id, kind: made, name, video_url: videoUrl }) => (
             <ReferenceCard
               key={id}
               id={id}
-              source={engine === null ? (game ?? "") : ENGINE_NAMES[engine]}
+              source={sourceOf({ engine, game, kind: made })}
               name={name}
               videoUrl={videoUrl}
             />

@@ -1,18 +1,14 @@
 import type { referencesAddEffectInput } from "@repo/contract/references/references-schema";
 import { effectFiles } from "@repo/contract/references/effect-files";
-import { EFFECT_PICTURES, effectReference } from "@repo/contract/references/references-schema";
-import { reference } from "@repo/db/drizzle-schema";
+import { effectReference } from "@repo/contract/references/references-schema";
 import { ORPCError } from "@orpc/server";
-import { eq } from "drizzle-orm";
 import type { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
-import { deletePrefix } from "../storage/signed-urls.ts";
 import { storageOf } from "../storage/stored-files.ts";
 import { referencePrefix } from "./reference-media.ts";
-import { findReference } from "./reference-store.ts";
+import { invalid, picturesOf, storeUpload } from "./reference-uploads.ts";
 import type { ReferenceRow } from "./reference-view.ts";
-import { syncSearch } from "./search-entries.ts";
 
 const CODE = "files.json";
 
@@ -30,89 +26,30 @@ export const readCode = async (context: ORPCContext, row: ReferenceRow) => {
   return effectCode.parse(JSON.parse(new TextDecoder().decode(await object.arrayBuffer())));
 };
 
-const JPEG_START = [0xff, 0xd8, 0xff];
-const MP4_BRAND = [0x66, 0x74, 0x79, 0x70];
-const MP4_BRAND_AT = 4;
-
-const holds = (bytes: Uint8Array, wanted: readonly number[], at = 0) =>
-  wanted.every((value, i) => bytes[at + i] === value);
-
-const invalid = (message: string) => new ORPCError("BAD_REQUEST", { message });
-
-const checked = ({ effect, files, preview, sheet }: z.infer<typeof referencesAddEffectInput>) => {
-  const pictures = {
-    preview: Buffer.from(preview, "base64"),
-    sheet: Buffer.from(sheet, "base64"),
-  };
-
-  if (!holds(pictures.sheet, JPEG_START)) {
-    throw invalid(`${EFFECT_PICTURES.sheet} is not a JPEG.`);
-  }
-
-  if (!holds(pictures.preview, MP4_BRAND, MP4_BRAND_AT)) {
-    throw invalid(`${EFFECT_PICTURES.preview} is not an MP4.`);
-  }
-
+const codeOf = ({ effect, files }: z.infer<typeof referencesAddEffectInput>) => {
   const given = new Map(files.map(({ content, path }) => [path, content]));
 
   try {
-    return { ...pictures, code: effectFiles(effect, (path) => given.get(path) ?? null) };
+    return effectFiles(effect, (path) => given.get(path) ?? null);
   } catch (error) {
     throw invalid(error instanceof Error ? error.message : "Its code is incomplete.");
   }
 };
 
-/**
- * Stores an upload as its effect: a new one is private, and one the library
- * has serves the new files and text at once, public or not. The files go up
- * first and the replaced ones go last, so the row never points at files that
- * are not there.
- */
+/** Stores an effect with its code; see `storeUpload` for what becomes of one already there. */
 export const addEffect = async (
   context: ORPCContext,
   input: z.infer<typeof referencesAddEffectInput>,
   createdBy: string,
 ) => {
-  const { code, preview, sheet } = checked(input);
   const { description, engine, id, name, tags, timings, ...details } = input.effect;
-  const r2 = storageOf(context);
-  const bundle = crypto.randomUUID();
-  const prefix = referencePrefix(id, bundle);
-  const values = { bundle, createdBy, description, details, engine, name, tags, timings };
 
-  const put = async (file: string, body: string | Uint8Array, contentType: string) =>
-    await r2.bucket.put(`${prefix}${file}`, body, { httpMetadata: { contentType } });
-
-  const store = async () => {
-    try {
-      await Promise.all([
-        put(CODE, JSON.stringify(code), "application/json"),
-        put(EFFECT_PICTURES.preview, preview, "video/mp4"),
-        put(EFFECT_PICTURES.sheet, sheet, "image/jpeg"),
-      ]);
-
-      const [[replaced]] = await context.db.batch([
-        context.db.select({ bundle: reference.bundle }).from(reference).where(eq(reference.id, id)),
-        context.db
-          .insert(reference)
-          .values({ ...values, id, kind: "effect", status: "ready" })
-          .onConflictDoUpdate({ set: values, target: reference.id }),
-      ]);
-
-      return replaced?.bundle ?? null;
-    } catch (error) {
-      await deletePrefix({ prefix, r2 });
-      throw error;
-    }
-  };
-
-  const replaced = await store();
-
-  if (replaced !== null) {
-    await deletePrefix({ prefix: referencePrefix(id, replaced), r2 });
-  }
-
-  await syncSearch(context);
-
-  return await findReference(context, id);
+  return await storeUpload(
+    context,
+    { createdBy, description, details, engine, id, kind: "effect", name, tags, timings },
+    [
+      ...picturesOf(input),
+      { body: JSON.stringify(codeOf(input)), contentType: "application/json", name: CODE },
+    ],
+  );
 };

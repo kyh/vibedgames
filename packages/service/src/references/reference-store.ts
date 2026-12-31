@@ -40,7 +40,7 @@ const checkUpdate = (
 ) => {
   const { effects, game, take } = input;
 
-  if (row.kind === "effect" && [effects, game, take].some((value) => value !== undefined)) {
+  if (row.kind !== "clip" && [effects, game, take].some((value) => value !== undefined)) {
     throw new ORPCError("BAD_REQUEST", { message: "Only a clip has effects, a game or a take." });
   }
 
