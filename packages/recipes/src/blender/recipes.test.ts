@@ -448,6 +448,66 @@ assert apart < 0.08, apart
     );
   });
 
+  test("arms that are one piece with the side of the body come free of it", async () => {
+    await execute(
+      "stuck",
+      `${FIGURE}
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete()
+bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(0, 0, 1.13))
+bpy.context.object.scale = (0.29, 0.24, 0.36)
+limb((0, 0, 1.5), (0, 0, 1.66), 0.18)
+for side in (1, -1):
+    limb((side * 0.12, 0, 1.4), (side * 0.3, 0, 1.38), 0.12)
+    limb((side * 0.3, 0, 1.38), (side * 0.34, 0, 1.12), 0.12)
+    limb((side * 0.34, 0, 1.12), (side * 0.34, 0, 0.78), 0.1)
+    limb((side * 0.11, 0, 0.9), (side * 0.13, 0, 0.06), 0.13)
+    limb((side * 0.13, 0, 0.05), (side * 0.13, -0.16, 0.05), 0.1)
+bpy.ops.object.select_all(action="SELECT")
+bpy.context.view_layer.objects.active = bpy.context.scene.objects[0]
+bpy.ops.object.join()
+remesh = bpy.context.object.modifiers.new("remesh", "REMESH")
+remesh.mode, remesh.voxel_size = "VOXEL", 0.02
+bpy.ops.export_scene.gltf(filepath=${py("stuck.glb")}, export_apply=True)
+`,
+    );
+
+    const joints = {
+      LeftArm: [0.16, 0, 0.79],
+      LeftForeArm: [0.194, 0, 0.65],
+      LeftHand: [0.194, 0, 0.5],
+      LeftHandEnd: [0.194, 0, 0.43],
+      RightArm: [-0.16, 0, 0.79],
+      RightForeArm: [-0.194, 0, 0.65],
+      RightHand: [-0.194, 0, 0.5],
+      RightHandEnd: [-0.194, 0, 0.43],
+    };
+
+    const { result } = await runRecipe("rig", {
+      params: { clips: ["jump"], preview: false, joints },
+      files: { model_url: at("stuck.glb") },
+      out: at("stuck-rig"),
+    });
+
+    assert.match(JSON.stringify(result), /cut free/u);
+
+    await execute(
+      "stuck-check",
+      `
+import bpy
+bpy.ops.import_scene.gltf(filepath=${py("stuck-rig/model.glb")}, disable_bone_shape=True)
+skin = max((o for o in bpy.context.scene.objects if o.type == "MESH"), key=lambda o: len(o.data.vertices))
+arm = {g.index for g in skin.vertex_groups if "Arm" in g.name or "Hand" in g.name}
+held = [
+    sum(g.weight for g in v.groups if g.group in arm)
+    for v in skin.data.vertices
+    if 0.1 < abs(v.co.x) < 0.25 and 1.0 < v.co.z < 1.2
+]
+assert sum(held) / len(held) < 0.02, sum(held) / len(held)
+`,
+    );
+  });
+
   test("a glove's spread fingers bend one by one, and a big boot doesn't hold up a knee", async () => {
     await execute(
       "glove",

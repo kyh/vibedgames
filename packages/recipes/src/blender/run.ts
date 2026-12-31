@@ -17,6 +17,7 @@ import REPAINT from "./repaint.py";
 import RIG_CLIPS from "./rig_clips.json" with { type: "json" };
 import RIG from "./rig.py";
 import RIG_HANDS from "./rig_hands.py";
+import RIG_PART from "./rig_part.py";
 
 const BLENDER_SCRIPTS = {
   "add-animations": ADD_ANIMATIONS,
@@ -45,6 +46,7 @@ export const runBlender = async (ctx: RecipeContext<unknown>, recipe: BlenderRec
   if (recipe === "rig") {
     writeFileSync(path.join(ctx.work, "rig_clips.json"), JSON.stringify(RIG_CLIPS));
     writeFileSync(path.join(ctx.work, "rig_hands.py"), RIG_HANDS);
+    writeFileSync(path.join(ctx.work, "rig_part.py"), RIG_PART);
   }
 
   writeFileSync(
