@@ -12,7 +12,7 @@ Open `?trailer=1` for five shots of the current Waymo. The reel runs for 15.95 s
 
 Use `&manual=1` to start with sound, `&loop=1` to repeat, or `&clean=1` to hide the HUD and dialogue. Escape returns to the game. The wider shot catalog remains available by name. For example, `?trailer=1&scene=drift-orbit,bridge-sprint&clean=1` runs just those two shots.
 
-The Discover card uses a separate silent 640×360 H.264 loop at 30 fps in `apps/web/public/clips/crazy-waymo.mp4`. Its three shots use every other simulation tick at 60 Hz. The illustrated covers live in `apps/web/public/covers` and the landscape share image in `public/og.jpg`. The stills below are clean in-game captures.
+The Discover card uses a separate silent 640×360 H.264 loop at 30 fps, uploaded with `pnpm cover:add crazy-waymo <video>` and named by `clip` in `packages/contract/src/games/featured-games.ts`. Its three shots use every other simulation tick at 60 Hz. The illustrated covers live in `apps/web/public/covers` and the landscape share image in `public/og.jpg`. The stills below are clean in-game captures.
 
 ![Hill descent](art/trailer/hill.webp)
 ![Intersection drift](art/trailer/drift.webp)
