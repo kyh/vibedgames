@@ -3,7 +3,7 @@ import type { ChildProcess } from "node:child_process";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
-import { flagValue, poll, startVite } from "@repo/smoke";
+import { flagValue, poll, SKIP_DRAWING, startVite } from "@repo/smoke";
 import { chromium } from "playwright-core";
 import type { Browser, BrowserContext, Page } from "playwright-core";
 
@@ -31,6 +31,7 @@ const openClient = async (browser: Browser, base: string, name: string, kit = "d
       errors.push(`${name}: ${m.text()}`);
     }
   });
+  await page.addInitScript(SKIP_DRAWING);
   await page.goto(`${base}/?online=1&room=${room}&name=${name}&auto=${kit}&q=low`, {
     timeout: 180_000,
     waitUntil: "domcontentloaded",
@@ -182,15 +183,22 @@ const restartFrom = async (authority: Client, watchers: Client[]) => {
     () => {
       const again = document.querySelector("#again");
 
-      return (
-        again instanceof HTMLElement &&
-        again.hidden === false &&
-        document.querySelector("#result.open") !== null
-      );
+      if (!(again instanceof HTMLElement)) {
+        return false;
+      }
+
+      const { height, left, top, width } = again.getBoundingClientRect();
+
+      if (document.elementFromPoint(left + width / 2, top + height / 2) !== again) {
+        return false;
+      }
+
+      again.click();
+
+      return true;
     },
     "result screen offers PLAY AGAIN",
   );
-  await authority.page.click("#again");
 
   await Promise.all(
     [authority, ...watchers].map(
@@ -221,7 +229,9 @@ const run = async (base: string) => {
       "--disable-renderer-backgrounding",
       "--mute-audio",
     ],
-    executablePath: process.env.SMOKE_BROWSER,
+    ...(process.env.SMOKE_BROWSER === undefined || process.env.SMOKE_BROWSER === ""
+      ? { channel: "chrome" }
+      : { executablePath: process.env.SMOKE_BROWSER }),
     headless: true,
   });
 
@@ -370,7 +380,6 @@ const run = async (base: string) => {
           Math.hypot(still.x - aim.x, still.z - aim.z) < 0.2,
           "aiming alone does not move the guest",
         );
-        await witness.page.screenshot({ path: "/tmp/showdown-online-aim-puppet.png" });
         await guest.page.keyboard.down("KeyW");
         await wait(450);
 

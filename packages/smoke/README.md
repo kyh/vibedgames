@@ -11,6 +11,7 @@ What the example games' browser and online tests (`tools/*.mts`) share. Node onl
 | `createReport`         | Prints each check as it lands and counts the failures                                                |
 | `flagValue`            | Reads `--name <value>` from the command line                                                         |
 | `parseJson`            | Parses JSON a zod schema accepts                                                                     |
+| `SKIP_DRAWING`         | Page script for online tests: WebGL draws nothing, so a 3D game runs at full speed without a GPU     |
 
 ```ts
 import { createReport, poll, startVite } from "@repo/smoke";
@@ -26,3 +27,5 @@ process.exitCode = report.failures > 0 ? 1 : 0;
 ```
 
 A game's online test runs with `pnpm --filter @repo/<game> test:online` and needs `pnpm dev:party`. Run one or two at a time: more compete for the machine and fail on timing.
+
+Wait for what the game says, never for a number of seconds: poll the match clock, a position or a claim with `poll`. Machines without a GPU run a game slower than its clock. The first page to join a room hosts it, so open the guest's page after the host has joined.
