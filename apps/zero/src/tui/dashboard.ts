@@ -1,8 +1,11 @@
 import { matchesShortcut, paint, text, widthOf, wrap } from "tui";
 import type { Frame, Key, Rect } from "tui";
 
+import { ROLES } from "../agents.ts";
+import type { Thread } from "../orchestrator/store.ts";
+import { isBusy, phaseOf } from "../orchestrator/view.ts";
+import type { ProjectView } from "../orchestrator/view.ts";
 import { spendNote } from "../reporter.ts";
-import type { BacklogItem } from "./backlog.ts";
 import type { AppController } from "./controller.ts";
 import {
   drawKeyBar,
@@ -20,9 +23,9 @@ import { createTextField } from "./text-field.ts";
 import { color } from "./theme.ts";
 
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"] as const;
-const BACKLOG_WIDTH = 36;
+const THREADS_WIDTH = 36;
+const WHO_WIDTH = 13;
 const STEER_HELP = "ENTER apply · ESC cancel · empty clears the directive";
-const CHECKPOINT_LABEL = "⏸ CHECKPOINT ";
 const DIRECTIVE_LABEL = "◈ DIRECTIVE ";
 
 const toneColor = {
@@ -33,6 +36,7 @@ const toneColor = {
   text: color.text,
   tool: color.dim,
   warn: color.warn,
+  zero: color.text,
 } satisfies Record<Tone, string>;
 
 const fmtElapsed = (ms: number) => {
@@ -69,7 +73,7 @@ const ideaLine = ({ setup, state }: Snapshot) => {
   return setup?.existingProject === false ? "(from your references)" : "(existing project)";
 };
 
-const deployStatus = (setup: Snapshot["setup"], approvalPending: boolean) => {
+const deployStatus = ({ approvalPending, project, setup }: Snapshot) => {
   if (setup?.noShip === true) {
     return { fg: color.faint, text: "DEPLOY OFF (--skip-ship)" };
   }
@@ -79,7 +83,11 @@ const deployStatus = (setup: Snapshot["setup"], approvalPending: boolean) => {
   }
 
   if (approvalPending) {
-    return { fg: color.accent, text: "APPROVAL PENDING — ships at the next release point" };
+    return { fg: color.accent, text: "APPROVAL PENDING — ships the next build that passes" };
+  }
+
+  if (project?.ready === true) {
+    return { fg: color.accent, text: "READY TO PUBLISH — [A] approves this build" };
   }
 
   return { fg: color.dim, text: "DEPLOY GATED — [A] approves one release" };
@@ -87,10 +95,10 @@ const deployStatus = (setup: Snapshot["setup"], approvalPending: boolean) => {
 
 const idleMessage = (running: boolean, stopping: boolean) => {
   if (!running) {
-    return "stopped — [ENTER] resumes from the saved phase";
+    return "stopped — [ENTER] resumes where it left off";
   }
 
-  return stopping ? "stopping — waiting for the current step to wrap up" : "between steps…";
+  return stopping ? "stopping — wrapping up" : "between turns…";
 };
 
 const keyHints = (running: boolean, stopping: boolean, paused: boolean) => {
@@ -117,32 +125,49 @@ const keyHints = (running: boolean, stopping: boolean, paused: boolean) => {
   ];
 };
 
-/** The feed as rows of `width`: text lines wrap, the rest are cut. */
-export const feedRows = (feed: readonly FeedLine[], width: number) => {
-  const rows: { tone: Tone; text: string; bold: boolean }[] = [];
+const feedRows = (feed: readonly FeedLine[], width: number) =>
+  feed.flatMap(({ text: line, tone, who }) => {
+    const bold = tone === "marker" || tone === "zero";
+    const room = width - (who === "" ? 0 : WHO_WIDTH);
+    const lines = tone === "tool" ? [truncate(line, room)] : wrapText(line, room);
 
-  for (const line of feed) {
-    const bold = line.tone === "marker";
+    return lines.map((row, i) => ({ bold, first: i === 0, text: row, tone, who }));
+  });
 
-    if (line.tone === "text") {
-      for (const row of wrapText(line.text, width)) {
-        rows.push({ bold, text: row, tone: line.tone });
-      }
-    } else {
-      rows.push({ bold, text: truncate(line.text, width), tone: line.tone });
+const threadMark = ({ state }: Thread) => {
+  switch (state) {
+    case "working":
+    case "landing": {
+      return { fg: color.accent, mark: "▸" };
+    }
+
+    case "failed": {
+      return { fg: color.err, mark: "✘" };
+    }
+
+    case "queued": {
+      return { fg: color.faint, mark: "○" };
+    }
+
+    case "idle":
+    case "resolved": {
+      return { fg: color.ok, mark: "✓" };
+    }
+
+    default: {
+      throw new Error(`unhandled thread state ${JSON.stringify(state)}`);
     }
   }
-
-  return rows;
 };
 
-const glyphColor = (item: BacklogItem) => {
-  if (item.done) {
-    return color.ok;
-  }
+const isDone = ({ state }: Thread) => state === "idle" || state === "resolved";
 
-  return item.priority <= 1 ? color.err : color.accent;
-};
+const inOrder = (threads: readonly Thread[]) => [
+  ...threads.filter(isBusy),
+  ...threads.filter(({ state }) => state === "queued"),
+  ...threads.filter(({ state }) => state === "failed").toReversed(),
+  ...threads.filter(isDone).toReversed(),
+];
 
 const drawHeader = (frame: Frame, snapshot: Snapshot, width: number) => {
   const { setup, state, running, stopping, paused } = snapshot;
@@ -175,12 +200,15 @@ const drawHeader = (frame: Frame, snapshot: Snapshot, width: number) => {
 };
 
 const drawStatusRow = (frame: Frame, snapshot: Snapshot, width: number, y: number) => {
-  const { setup, state, approvalPending } = snapshot;
-  const deploy = deployStatus(setup, approvalPending);
+  const { project, setup, state } = snapshot;
+  const deploy = deployStatus(snapshot);
 
   const end = drawParts(frame, 1, y, [
     ["PHASE ", style(color.faint)],
-    [(state?.phase ?? "…").toUpperCase(), style(color.accent, { bold: true })],
+    [
+      (project === null ? "…" : phaseOf(project.threads)).toUpperCase(),
+      style(color.accent, { bold: true }),
+    ],
     [`  CYCLE ${state?.cycle ?? 0}`, style(color.faint)],
     [`  ITER ${state?.iteration ?? 0}`, style(color.faint)],
     ["  │  ", style(color.ghost)],
@@ -198,31 +226,23 @@ const drawStatusRow = (frame: Frame, snapshot: Snapshot, width: number, y: numbe
   }
 };
 
-const drawBacklog = (
-  frame: Frame,
-  rect: Rect,
-  backlog: readonly BacklogItem[],
-  maxRows: number,
-) => {
-  const done = backlog.filter((b) => b.done).length;
-  const visible = backlog.slice(0, Math.max(1, maxRows));
+const drawThreads = (frame: Frame, rect: Rect, threads: readonly Thread[]) => {
+  const done = threads.filter(isDone).length;
   const width = rect.columns - 4;
 
-  const inner = drawPanel(frame, rect, {
+  const clip = drawPanel(frame, rect, {
     borderColor: color.border,
-    bottomTitle: backlog.length > 0 ? ` ${done}/${backlog.length} DONE ` : undefined,
+    bottomTitle: threads.length > 0 ? ` ${done}/${threads.length} DONE ` : undefined,
     padding: { left: 1, right: 1 },
-    title: " BACKLOG ",
+    title: " THREADS ",
   });
 
-  const clip = inner;
-
-  if (backlog.length === 0) {
+  if (threads.length === 0) {
     text(
       frame,
-      inner.x,
-      inner.y,
-      truncate("empty — the director fills this as it plans", width),
+      clip.x,
+      clip.y,
+      truncate("empty — zero starts them as it plans", width),
       style(color.faint),
       clip,
     );
@@ -230,30 +250,32 @@ const drawBacklog = (
     return;
   }
 
-  for (const [i, item] of visible.entries()) {
-    const tag = item.type ? `[${item.type}] ` : "";
+  const shown = threads.length > clip.rows ? clip.rows - 1 : threads.length;
+
+  for (const [i, thread] of inOrder(threads).slice(0, shown).entries()) {
+    const { fg, mark } = threadMark(thread);
 
     drawParts(
       frame,
-      inner.x,
-      inner.y + i,
+      clip.x,
+      clip.y + i,
       [
-        [`${item.done ? "✓" : "▸"} `, style(glyphColor(item))],
+        [`${mark} `, style(fg)],
         [
-          truncate(`${tag}${item.title}`, Math.max(4, width - 2)),
-          style(item.done ? color.faint : color.dim),
+          truncate(`[${thread.role}] ${thread.title}`, Math.max(4, width - 2)),
+          style(isDone(thread) ? color.faint : color.dim),
         ],
       ],
       clip,
     );
   }
 
-  if (backlog.length > visible.length) {
+  if (threads.length > shown) {
     text(
       frame,
-      inner.x,
-      inner.y + visible.length,
-      `  +${backlog.length - visible.length} more`,
+      clip.x,
+      clip.y + shown,
+      `  +${threads.length - shown} more`,
       style(color.ghost),
       clip,
     );
@@ -271,11 +293,17 @@ const drawFeed = (
   const content = { ...activity, columns: Math.max(0, activity.columns - 2), x: activity.x + 1 };
 
   for (const [i, row] of rows.slice(offset, offset + activity.rows).entries()) {
+    const indent = row.who === "" ? 0 : WHO_WIDTH;
+
+    if (row.first && row.who !== "") {
+      text(frame, content.x, content.y + i, row.who, style(color.accentDim), content);
+    }
+
     text(
       frame,
-      content.x,
+      content.x + indent,
       content.y + i,
-      truncate(row.text, content.columns) || " ",
+      truncate(row.text, content.columns - indent) || " ",
       style(toneColor[row.tone], { bold: row.bold }),
       content,
     );
@@ -299,54 +327,48 @@ const drawDirective = (frame: Frame, top: number, lines: readonly string[]) => {
   return y;
 };
 
-const drawCheckpoint = (
+const drawWork = (
   frame: Frame,
   y: number,
   width: number,
-  lines: readonly string[],
-  right: readonly Part[],
+  { project, events, now }: { project: ProjectView; events: number; now: number },
 ) => {
-  let end = 0;
+  const busy = project.threads.filter(isBusy);
+  const [only] = busy;
 
-  for (const [i, line] of lines.entries()) {
-    if (i === 0) {
-      text(frame, 1, y, CHECKPOINT_LABEL, style(color.warn, { bold: true }));
-    }
+  const elapsed = ({ started }: Thread) => fmtElapsed(now - Date.parse(started));
+  const bold = style(color.text, { bold: true });
+  const dim = style(color.dim);
 
-    end = Math.max(end, text(frame, 1 + widthOf(CHECKPOINT_LABEL), y + i, line, style(color.text)));
+  const work: Part[] = [];
+
+  for (const thread of busy) {
+    work.push(
+      [`${ROLES[thread.role].emoji} ${thread.role}`, bold],
+      [busy.length === 1 ? ` — ${thread.title}` : ` ${elapsed(thread)}   `, dim],
+    );
   }
 
-  drawPartsRight(frame, width - 1, y, right, end);
-};
+  if (only === undefined) {
+    work.push(["🎬 zero", bold], [" — deciding what comes next", dim]);
+  }
 
-const drawTurn = (
-  frame: Frame,
-  y: number,
-  width: number,
-  turn: NonNullable<Snapshot["turn"]>,
-  now: number,
-) => {
   const end = drawParts(frame, 1, y, [
     [`${SPINNER[Math.floor(now / 250) % SPINNER.length] ?? SPINNER[0]} `, style(color.accent)],
-    [`${turn.emoji} ${turn.role}`, style(color.text, { bold: true })],
-    [
-      ` — ${turn.phase} · cycle ${turn.cycle}${turn.iteration === null ? "" : ` · iteration ${turn.iteration}`}`,
-      style(color.dim),
-    ],
+    ...work,
   ]);
 
-  drawPartsRight(
-    frame,
-    width - 1,
-    y,
-    [[`${fmtElapsed(now - turn.startedAt)} · ${turn.events} events`, style(color.dim)]],
-    end + 1,
-  );
+  const lead =
+    only === undefined || busy.length > 1
+      ? `${busy.length}/${project.limit} agents`
+      : elapsed(only);
+
+  drawPartsRight(frame, width - 1, y, [[`${lead} · ${events} events`, dim]], end + 1);
 };
 
 /**
  * The dashboard: the run's header and status, the activity feed (which the arrows and page keys
- * scroll), the backlog, the turn or checkpoint bar, and the steering overlay.
+ * scroll), the threads, the bar with who works now, and the steering overlay.
  */
 export const createDashboard = (controller: AppController) => {
   const steer = createTextField("");
@@ -400,11 +422,7 @@ export const createDashboard = (controller: AppController) => {
       steer.reset(snapshot.directive ?? "");
       steering = true;
     } else if (key.name === "enter") {
-      if (snapshot.checkpoint) {
-        controller.continueNow();
-      } else {
-        controller.resume();
-      }
+      controller.resume();
     }
   };
 
@@ -444,45 +462,19 @@ export const createDashboard = (controller: AppController) => {
 
   const view = (frame: Frame, snapshot: Snapshot, now: number) => {
     const { columns: width, rows: height } = frame.rect;
-    const { running, stopping, paused, turn, checkpoint, directive } = snapshot;
-    const showBacklog = width >= 96;
+    const { directive, paused, project, running, stopping } = snapshot;
+    const showThreads = width >= 96;
 
     const directiveLines =
       directive === null || directive === ""
         ? []
         : wrap(directive, Math.max(1, width - 2 - widthOf(DIRECTIVE_LABEL)));
 
-    const checkpointLeft = checkpoint
-      ? Math.max(0, Math.ceil((checkpoint.deadline - now) / 1000))
-      : 0;
-
-    const checkpointRight: Part[] = [
-      [` continuing in ${checkpointLeft}s `, style(color.warn)],
-      ["· ENTER continue · I respond · S stop", style(color.dim)],
-    ];
-
-    const checkpointLines = checkpoint
-      ? wrap(
-          checkpoint.message,
-          Math.max(
-            1,
-            width -
-              2 -
-              widthOf(CHECKPOINT_LABEL) -
-              checkpointRight.reduce((n, [v]) => n + widthOf(v), 0),
-          ),
-        )
-      : [];
-
-    const barRows = checkpoint ? Math.max(1, checkpointLines.length) : 1;
     const middleTop = 3;
 
-    const middleRows = Math.max(
-      2,
-      height - middleTop - directiveLines.length - barRows - KEY_BAR_ROWS,
-    );
+    const middleRows = Math.max(2, height - middleTop - directiveLines.length - 1 - KEY_BAR_ROWS);
 
-    const activityWidth = showBacklog ? width - BACKLOG_WIDTH : width;
+    const activityWidth = showThreads ? width - THREADS_WIDTH : width;
 
     paint(frame, frame.rect, { bg: color.bg });
     drawHeader(frame, snapshot, width);
@@ -500,23 +492,18 @@ export const createDashboard = (controller: AppController) => {
     lastMaxScroll = maxScroll;
     lastPage = Math.max(1, activity.rows - 1);
 
-    if (showBacklog) {
-      drawBacklog(
+    if (showThreads) {
+      drawThreads(
         frame,
-        { columns: BACKLOG_WIDTH, rows: middleRows, x: width - BACKLOG_WIDTH, y: middleTop },
-        snapshot.backlog,
-        Math.max(1, height - 9),
+        { columns: THREADS_WIDTH, rows: middleRows, x: width - THREADS_WIDTH, y: middleTop },
+        project?.threads ?? [],
       );
     }
 
-    let y = middleTop + middleRows;
+    const y = drawDirective(frame, middleTop + middleRows, directiveLines);
 
-    y = drawDirective(frame, y, directiveLines);
-
-    if (checkpoint) {
-      drawCheckpoint(frame, y, width, checkpointLines, checkpointRight);
-    } else if (turn) {
-      drawTurn(frame, y, width, turn, now);
+    if (running && project !== null && (project.thinking || project.threads.some(isBusy))) {
+      drawWork(frame, y, width, { events: snapshot.events, now, project });
     } else {
       text(frame, 1, y, idleMessage(running, stopping), style(running ? color.dim : color.faint));
     }

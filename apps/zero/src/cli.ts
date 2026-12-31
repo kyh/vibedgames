@@ -85,11 +85,12 @@ const parse = (argv: readonly string[], defs: ArgsDef) => {
 };
 
 const readArgs = <A extends ArgsDef>(argv: readonly string[], defs: A) => {
-  const { flags, options, positionals } = parse(argv, defs);
+  const every: ArgsDef = defs;
+  const { flags, options, positionals } = parse(argv, every);
   const given = new Map<string, string>();
   const missing: string[] = [];
 
-  for (const [name, def] of Object.entries(defs)) {
+  for (const [name, def] of Object.entries(every)) {
     if (def.type === "string" && def.default !== undefined) {
       given.set(name, def.default);
     } else if (def.type === "positional") {

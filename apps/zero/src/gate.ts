@@ -40,13 +40,15 @@ interface TimeoutCell {
   handle?: ReturnType<typeof setTimeout>;
 }
 
-const runScript: (
+/** Runs a package manager command in `workspace` and answers with the end of its output. */
+export const runPackageManager: (
   workspace: string,
-  script: string,
-) => Promise<{ ok: boolean; tail: string }> = async (workspace, script) => {
+  bin: string,
+  args: string[],
+) => Promise<{ ok: boolean; tail: string }> = async (workspace, bin, args) => {
   const { promise, resolve } = Promise.withResolvers<{ ok: boolean; tail: string }>();
 
-  const child = spawn("npm", ["run", script, "--silent"], {
+  const child = spawn(bin, args, {
     cwd: workspace,
     env: { ...inheritedEnv(), CI: "1" },
     stdio: ["ignore", "pipe", "pipe"],
@@ -99,7 +101,7 @@ const runSteps: (
     return { detail: passed.join(" · "), ok: true, skipped: false };
   }
 
-  const res = await runScript(workspace, step);
+  const res = await runPackageManager(workspace, "npm", ["run", step, "--silent"]);
 
   if (!res.ok) {
     return {

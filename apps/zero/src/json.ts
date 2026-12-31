@@ -36,8 +36,7 @@ export const parseJson = (text: string) => {
 export const isJsonString = (value: JsonValue | undefined): value is string =>
   typeof value === "string";
 
-export const isJsonNumber = (value: JsonValue | undefined): value is number =>
-  Number(value) === value;
+const isJsonNumber = (value: JsonValue | undefined): value is number => Number(value) === value;
 
 export const asJsonArray = (value: JsonValue | undefined) =>
   Array.isArray(value) ? value : undefined;
