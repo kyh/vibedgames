@@ -1,5 +1,6 @@
 """Bones that open and close a hand: one chain for the four fingers, which generated hands often
-have fused together, one for the thumb, and a grip to hang a weapon from."""
+have fused together, or one each when they are spread like a cartoon glove's; one for the thumb, and
+a grip to hang a weapon from."""
 
 import heapq
 import math
@@ -11,17 +12,8 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 FINGERS = ["Fingers1", "Fingers2", "Fingers3"]
-THUMB = ["Thumb1", "Thumb2"]
-BENDS = [*FINGERS, *THUMB]
-PARENT = {
-    "Fingers1": "Hand",
-    "Fingers2": "Fingers1",
-    "Fingers3": "Fingers2",
-    "Thumb1": "Hand",
-    "Thumb2": "Thumb1",
-    "Grip": "Hand",
-}
 FIST = {"Fingers1": 78, "Fingers2": 92, "Fingers3": 55, "Thumb1": 50, "Thumb2": 70}  # degrees
+FAT = {"1": 62, "2": 75, "3": 40}  # a glove's thick fingers meet the palm sooner
 HELD = 0.8  # how far a hand closes around a handle
 
 
@@ -91,14 +83,20 @@ def thickness(surface, wrist, way, front, palm, long):
     return np.median(out) if out else 0
 
 
-def find_hand(points, edges, surface, mine, wrist, tip, sign):
+def find_hand(points, edges, surface, mine, wrist, tip, sign, fan=None):
     """The joints of one hand, which way each bends, and how far each point follows them.
 
-    A hand that cannot close gets only a grip, and the reason why."""
+    A hand that cannot close gets only a grip, and the reason why. With a fan, the way the palm
+    faces and the fingertips, every finger bends by itself: spread ones tear on a shared joint."""
     way = unit(tip - wrist)
     front = unit(np.array([0, -1, 0]) + way * way[1])
     palm = np.cross(way, front)
-    palm *= -1 if palm @ np.array([-sign, 0, -0.5]) < 0 else 1
+    if fan is not None:
+        palm = unit(fan[0] - way * (fan[0] @ way))
+        front = np.cross(palm, way)
+        front *= -1 if front[1] > 0 else 1
+    inward = np.array([-sign, 0, -0.5])
+    palm *= -1 if palm @ inward < 0 else 1
     found = {"joints": {"Grip": (wrist + tip) / 2}, "bends": {}, "way": way, "front": front}
     index = np.nonzero(mine)[0]
     if len(index) < 40:
@@ -114,17 +112,10 @@ def find_hand(points, edges, surface, mine, wrist, tip, sign):
     along = (p - wrist) @ way
     end = int(along.argmax())
     long = along[end]
-    if thickness(surface, wrist, way, front, palm, long) > 0.29:
-        grip = wrist + way * 0.72 * long + palm * 0.15 * long
-        return found | {
-            "joints": {"Grip": grip},
-            "why": "is modelled as a fist, so it stays closed",
-        }
-
     from_root, _ = walk(p, links, np.nonzero(along < along.min() + 0.1 * long)[0])
     from_end, back = walk(p, links, [end])
     left = from_root + from_end - from_root[end]
-    best, thumb = 0, None
+    best, thumb, tips = 0, None, []
     for _ in range(6):
         t = int(left.argmax())
         if left[t] < 0.3 * long:
@@ -134,14 +125,37 @@ def find_hand(points, edges, surface, mine, wrist, tip, sign):
             crossing.append(int(back[crossing[-1]]))
         web = crossing[along[crossing].argmin()]
         reach, _ = walk(p, links, [t])
+        if left[t] > 0.7 * long and reach[web] > 0.4 * long:
+            tips.append((t, web, reach))
         left[reach < max(1.2 * reach[web], 0.1 * long)] = 0
         forward = (p[t] - wrist) @ front
         good = reach[web] > 0.2 * long and along[t] > 0.1 * long and along[web] < 0.7 * long
         if good and forward > 0.1 * long and reach[web] + forward > best:
             best, thumb = reach[web] + forward, (t, web, reach)
+    if fan is not None:
+        end, thumb, tips = fan[1:]
+        from_end, _ = walk(p, links, [end])
+    elif thumb:
+        tips = [x for x in tips if x[0] != thumb[0]]
 
-    follow = np.zeros((len(points), len(BENDS)))
-    joints, bends = {}, {}
+    if fan is None and thickness(surface, wrist, way, front, palm, long) > 0.29:
+        if len(tips) > 1:
+            ends = np.array([p[end], *(p[t] for t, _, _ in tips)])
+            flat = np.linalg.svd(np.array([wrist, *ends]) - np.mean([wrist, *ends], axis=0))[2][2]
+            tip, fan = ends.mean(0), (flat, end, thumb, tips)
+            return find_hand(points, edges, surface, mine, wrist, tip, sign, fan)
+        grip = wrist + way * 0.72 * long + palm * 0.15 * long
+        return found | {
+            "joints": {"Grip": grip},
+            "why": "is modelled as a fist, so it stays closed",
+        }
+
+    follow, joints, bends = {}, {}, {}
+
+    def follows(name, share):
+        follow[name] = np.zeros(len(points))
+        follow[name][index] = share
+
     apart = np.ones(len(p))
     if thumb:
         t, web, reach = thumb
@@ -150,9 +164,9 @@ def find_hand(points, edges, surface, mine, wrist, tip, sign):
         ball = p[(reach > 0.75 * size) & (reach < 1.05 * size)].mean(0)
         nail = p[reach < 0.12 * size].mean(0)
         middle = p[(reach > 0.4 * size) & (reach < 0.6 * size)].mean(0)
-        joints |= {"Thumb1": ball, "Thumb2": middle, "ThumbEnd": nail}
-        follow[index, 3] = 1 - apart
-        follow[index, 4] = 1 - ease((reach - 0.4 * size) / (0.2 * size))
+        joints |= {"Thumb1": ball, "Thumb2": middle, "Thumb2End": nail}
+        follows("Thumb1", 1 - apart)
+        follows("Thumb2", 1 - ease((reach - 0.4 * size) / (0.2 * size)))
         # A thumb closes over the palm first, then its end folds across the fingers.
         first, first_angle = toward(middle - ball, palm + 0.6 * way - 0.4 * front, FIST["Thumb1"])
         carried = Quaternion(first, first_angle)
@@ -160,6 +174,28 @@ def find_hand(points, edges, surface, mine, wrist, tip, sign):
         second, second_angle = toward(end_way, 0.5 * way - front, FIST["Thumb2"])
         second = np.array(carried.inverted() @ Vector(second))
         bends |= {"Thumb1": (first, first_angle), "Thumb2": (second, second_angle)}
+    if fan is not None:
+        nearest = min(from_end[w] for _, w, _ in tips)
+        fingers = [(end, nearest, from_end), *((t, r[w], r) for t, w, r in tips)]
+        most = 1.25 * min(size for _, size, _ in fingers)
+        fingers = [(t, min(size, most), r) for t, size, r in fingers]
+        roots = []
+        for k, (t, size, reach) in enumerate(fingers):
+            others = np.min([r for j, (_, _, r) in enumerate(fingers) if j != k], axis=0)
+            mine = apart * ease(0.5 + (others - reach) / (0.3 * size))
+            chain = [f"Fingers{'BCDEFG'[k - 1] if k else ''}{i}" for i in (1, 2, 3)]
+            ends = [mine * (np.abs(reach / size - x) < 0.12) + 1e-9 for x in (1, 0.6, 0.3, 0)]
+            ends = [np.average(p, axis=0, weights=w) for w in ends]
+            joints |= dict(zip([*chain, chain[-1] + "End"], ends, strict=True))
+            roots.append(ends[0])
+            axis = unit(np.cross(p[t] - ends[0], palm))
+            for n, x, soft in zip(chain, (1, 0.6, 0.3), (0.2, 0.12, 0.1), strict=True):
+                share = 1 - ease((reach / size - x + soft) / (2 * soft))
+                follows(n, share * mine)
+                bends[n] = (axis, math.radians(FAT[n[-1]]))
+        joints["Grip"] = np.mean(roots, axis=0) + palm * 0.15 * long
+        return found | {"joints": joints, "bends": bends, "follow": follow}
+
     knuckle = 0.5
     if thumb and 0.3 * long < along[web] < 0.6 * long:
         knuckle = along[web] / long + 0.04
@@ -172,13 +208,16 @@ def find_hand(points, edges, surface, mine, wrist, tip, sign):
     # Splayed or half-bent fingers share one joint badly, and tear if they bend all the way.
     ends = np.percentile((p[fingers & (along > 0.75 * long)] - wrist) @ palm / long, [5, 95])
     supple = np.clip(0.3 / max(ends[1] - ends[0], 1e-6), 0.6, 1)
+    if supple < 0.8 and len(tips) > 0:
+        fan = (palm, end, thumb, tips)
+        return find_hand(points, edges, surface, mine, wrist, tip, sign, fan)
     shares = [knuckle + (1 - knuckle) * x for x in (0, 0.44, 0.75)]
     for i, (n, share) in enumerate(zip(FINGERS, shares, strict=True)):
         joints[n] = middle_at(share)
         soft = 0.07 if i else 0.09
-        follow[index, i] = apart * ease((along / long - share + soft) / (2 * soft))
+        follows(n, apart * ease((along / long - share + soft) / (2 * soft)))
         bends[n] = (unit(np.cross(way, palm)), math.radians(FIST[n]) * supple)
-    joints["FingersEnd"] = middle_at(1)
+    joints["Fingers3End"] = middle_at(1)
     joints["Grip"] = joints["Fingers1"] - way * 0.06 * long + palm * 0.2 * long
     splayed = {"splayed": True} if supple < 0.8 else {}
     return found | splayed | {"joints": joints, "bends": bends, "follow": follow}
@@ -212,7 +251,9 @@ def add_hands(rig, skins, weights, names, wrists):
         mine = (joined[:, [hand, arm]].sum(1) > 0.5) & beyond
         found = find_hand(points, edges, surface, mine, wrist, tip, 1 if side == "Left" else -1)
         joints, way, front = found["joints"], found["way"], found["front"]
-        chains = [c for c in ([*FINGERS, "FingersEnd"], [*THUMB, "ThumbEnd"]) if c[0] in joints]
+        chains = {}
+        for n in found["bends"]:
+            chains.setdefault(n[:-1], []).append(n)
         if "why" in found:
             notes.append(f"the {side.lower()} hand {found['why']}")
         if "splayed" in found:
@@ -221,11 +262,13 @@ def add_hands(rig, skins, weights, names, wrists):
             )
         if "why" not in found and len(chains) == 1:
             notes.append(f"no thumb was found on the {side.lower()} hand, so only its fingers bend")
-        for chain in chains:
-            for n, end in zip(chain[:-1], chain[1:], strict=True):
+        for chain in chains.values():
+            up = "Hand"
+            for n, end in zip(chain, [*chain[1:], chain[-1] + "End"], strict=True):
                 b = rig.data.edit_bones.new(side + n)
                 b.head, b.tail = Vector(joints[n]), Vector(joints[end])
-                b.parent = rig.data.edit_bones[side + PARENT[n]]
+                b.parent = rig.data.edit_bones[side + up]
+                up = n
                 axis, angle = found["bends"][n]
                 b.align_roll(Vector(np.cross(axis, b.vector)))
                 bends[side + n] = (Vector(axis), angle)
@@ -238,25 +281,21 @@ def add_hands(rig, skins, weights, names, wrists):
         if "why" in found:
             continue
 
-        follow = found["follow"]
-        follow[:, 1] = np.minimum(follow[:, 1], follow[:, 0])
-        follow[:, 2] = np.minimum(follow[:, 2], follow[:, 1])
-        follow[:, 4] = np.minimum(follow[:, 4], follow[:, 3])
-        whole = joined[:, hand] + joined[:, arm] * np.maximum(follow[:, 0], follow[:, 3])
+        # Each bone keeps what the next one along its finger does not take.
+        parts, roots = {}, np.zeros(len(points))
+        for chain in chains.values():
+            held = found["follow"][chain[0]]
+            roots += held
+            for n, after in zip(chain, [*chain[1:], None], strict=True):
+                rest = np.minimum(found["follow"][after], held) if after else 0
+                parts[n] = held - rest
+                held = rest
+        parts = np.stack(list(parts.values()), 1) / np.maximum(roots, 1)[:, None]
+        whole = joined[:, hand] + joined[:, arm] * np.minimum(roots, 1)
         joined[:, arm] -= whole - joined[:, hand]
-        parts = np.stack(
-            [
-                follow[:, 0] - follow[:, 1],
-                follow[:, 1] - follow[:, 2],
-                follow[:, 2],
-                follow[:, 3] - follow[:, 4],
-                follow[:, 4],
-            ],
-            1,
-        )
         joined[:, hand] = whole * np.maximum(1 - parts.sum(1), 0)
         joined = np.concatenate([joined, whole[:, None] * parts], 1)
-        names += [side + n for n in BENDS]
+        names += [side + n for chain in chains.values() for n in chain]
     bpy.ops.object.mode_set(mode="OBJECT")
     cuts = np.cumsum([len(w) for w in weights])[:-1]
     return np.split(joined, cuts), names, bends, notes
