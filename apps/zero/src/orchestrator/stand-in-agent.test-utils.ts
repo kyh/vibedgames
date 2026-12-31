@@ -10,8 +10,9 @@ const studio = path.join(zeroHome() ?? "", ".vgzero");
 const argv = process.argv.slice(2);
 const prompt = argv.at(-1) ?? "";
 const resumed = argv.includes("resume");
+const wide = prompt.includes("a wide game");
 const session = resumed ? (argv.at(-2) ?? "") : `session-${thread}-${process.pid}`;
-const log = path.join(studio, "prompts.log");
+const log = path.join(studio, thread === 0 ? "wakes.log" : "prompts.log");
 
 const CUT_OFF =
   "--disable apps --disable plugins --disable computer_use -c mcp_servers.mailbox.enabled=false";
@@ -54,12 +55,17 @@ const orchestrate = () => {
     vgz(["say"], "Building the first playable.");
     start("engineer", "First playable");
   } else if (prompt.includes('t1 (engineer, "First playable") reported')) {
-    start("qa", "Play it");
+    if (wide) {
+      start("engineer", "Enemies");
+      start("engineer", "Trees");
+    } else {
+      start("qa", "Play it");
+    }
   } else if (prompt.includes('t2 (qa, "Play it") reported') && !prompt.includes("t3 ·")) {
     start("engineer", "Enemies");
     start("artist", "Trees");
     vgz(["thread", "resolve", "2"]);
-  } else if (/t3 · idle[^]*t4 · idle/u.test(prompt)) {
+  } else if ((wide ? /t2 · idle[^]*t3 · idle/u : /t3 · idle[^]*t4 · idle/u).test(prompt)) {
     vgz(["say"], "Both landed.");
   }
 
@@ -67,8 +73,6 @@ const orchestrate = () => {
 };
 
 const work = () => {
-  appendFileSync(log, `\nt${thread} ${resumed}\n${prompt}\n`);
-
   if (prompt.includes("a game to stop")) {
     writeFileSync(path.join(studio, "STOP"), "");
   }
@@ -89,16 +93,7 @@ const work = () => {
       'import { readFileSync } from "node:fs";\nif (readFileSync("game.txt", "utf-8").includes("<<<<")) process.exit(1);\n',
     );
     writeFileSync("game.txt", "a game\n");
-  } else if (thread === 2) {
-    const scores = ["start", "core", "feel", "look", "sound", "stability"];
-
-    vgz([
-      "verdict",
-      ...scores.map((name) => `--${name}=4`),
-      "--blockers=0",
-      "--reason=Good enough.",
-    ]);
-  } else if (resumed) {
+  } else if (resumed && prompt.includes("git merge")) {
     const commit = /git merge (?<commit>\w+)/u.exec(prompt)?.groups?.commit ?? "";
 
     try {
@@ -109,9 +104,20 @@ const work = () => {
       writeFileSync("game.txt", both);
       git("commit", "-qam", "both");
     }
+  } else if (thread === 2 && !wide) {
+    const scores = ["start", "core", "feel", "look", "sound", "stability"];
+
+    vgz([
+      "verdict",
+      ...scores.map((name) => `--${name}=4`),
+      "--blockers=0",
+      "--reason=Good enough.",
+    ]);
   } else {
-    meet(thread === 3 ? 4 : 3);
-    writeFileSync("game.txt", `a game with ${thread === 3 ? "enemies" : "trees"}\n`);
+    const enemies = prompt.includes("Your goal: Enemies");
+
+    meet(enemies ? thread + 1 : thread - 1);
+    writeFileSync("game.txt", `a game with ${enemies ? "enemies" : "trees"}\n`);
   }
 
   return `Finished t${thread}.`;
@@ -128,6 +134,8 @@ if (argv.includes("--version")) {
   process.exitCode = 1;
 } else if (argv.join(" ").includes(CUT_OFF)) {
   emit({ thread_id: session, type: "thread.started" });
+
+  appendFileSync(log, `\nt${thread} ${resumed}\n${prompt}\n`);
 
   const text = thread === 0 ? orchestrate() : work();
 

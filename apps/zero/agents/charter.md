@@ -19,7 +19,7 @@ Your working directory is your own copy of the game, on your own branch. Other a
 - playtest.md: findings, newest at the bottom (playtester)
 - memory/: what the studio has learned, one file per topic
 
-Change a document only if it is yours. If another one is wrong or out of date, say so in your report.
+Change a document only if it is yours, with one exception: when your goal changes what spec.md or visual.md says, such as a new score to reach, correct that line in the same turn. If a document is wrong in another way, say so in your report.
 
 ## Memory
 
