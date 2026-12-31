@@ -4,10 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 
-import { referenceClipResult } from "@repo/contract/asset/recipe-schema";
+import { referenceClipResult, rigInput } from "@repo/contract/asset/recipe-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { z } from "zod";
 
+import RIG_CLIPS from "./blender/rig_clips.json" with { type: "json" };
 import { exec } from "./exec.ts";
 import { findTools, runRecipe } from "./index.ts";
 import { insideDir } from "./recipe.ts";
@@ -78,6 +79,10 @@ const fixtures = async () => {
     path.join(at("frames"), "%03d.png"),
   );
 };
+
+test("the rig offers exactly the clips it carries", () => {
+  assert.deepEqual(rigInput.shape.clips.unwrap().element.options, Object.keys(RIG_CLIPS.clips));
+});
 
 describe("recipes on local ffmpeg", { skip }, () => {
   before(fixtures);

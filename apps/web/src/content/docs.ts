@@ -62,7 +62,7 @@ export const docsDoc: Doc = {
             "vg report issue          # report a bug in Vibedgames as a public GitHub issue",
             "vg distribute <target>   # package for itch, Poki, iOS, Android, …",
             "",
-            "vg generate image | video | 3d | animate-3d | music | sound | speech | remove-background",
+            "vg generate image | video | 3d | music | sound | speech | remove-background",
             "vg generate models [query]      # search the model endpoint catalog",
             "vg generate schema <model>      # a model's input/output schema",
             "vg generate pricing <model>     # a model's pricing",
@@ -138,7 +138,7 @@ export const docsDoc: Doc = {
             ["Find effects and gameplay clips", "`references_search`, `references_get`"],
             [
               "Make art and animation",
-              "`generate_image`, `generate_video`, `generate_3d`, `generate_animate_3d`, `generate_remove_background`",
+              "`generate_image`, `generate_video`, `generate_3d`, `generate_remove_background`",
             ],
             ["Make audio", "`generate_music`, `generate_sound`, `generate_speech`"],
             ["Check prices and follow jobs", "`generate_pricing`, `job_status`"],
@@ -152,7 +152,7 @@ export const docsDoc: Doc = {
             ],
             [
               "Find, process and export models",
-              "`blender_search_assets`, `blender_add_animations`, `blender_bake`, `blender_low_poly`, `blender_repaint`, `blender_render`, `blender_export`",
+              "`blender_search_assets`, `blender_add_animations`, `blender_bake`, `blender_low_poly`, `blender_repaint`, `blender_rig`, `blender_render`, `blender_export`",
             ],
             ["Test a build", "`playtest_run`, `check`"],
             ["Publish and manage games", "`deploy`, `games_list`, `games_delete`, `fork`"],

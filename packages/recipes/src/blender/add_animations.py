@@ -2,7 +2,7 @@ import os
 import re
 
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, Quaternion
 
 from prelude import (
     IN,
@@ -59,6 +59,7 @@ PARTS = [
     ("spine", "spine"),
     ("torso", "spine"),
 ]
+LIMBS = [("upperarm", "forearm"), ("forearm", "hand"), ("thigh", "shin"), ("shin", "foot")]
 PREFIXES = re.compile(
     r"^(mixamorig\d*[:_]|armature[|_]|def[-_]|bip\d*[ _]|j_bip_[a-z]_|cc_base_|b_)"
 )
@@ -143,7 +144,7 @@ reset()
 dst_objects, dst_actions = import_model(IN["model_url"])
 dst = next(iter(armatures(dst_objects)), None)
 if dst is None:
-    fail("model_url has no armature; rig it first (generate animate-3d)")
+    fail("model_url has no armature; rig it first (blender rig)")
 for o in dst_objects:
     ad = o.animation_data
     if ad and ad.action:
@@ -199,11 +200,29 @@ def add_animation(clip_path, label, wanted):
         pb.matrix_basis = Matrix.Identity(4)
     bpy.context.view_layer.update()
 
+    # T-poses and A-poses rest apart: turn each limb to where the other rig points it.
+    collar = has_collar(dst)
+    parts = {canon(n, collar): n for n in reversed(mapping)}
+    aligned = {}
+    for side in "lr":
+        for part, tip in LIMBS:
+            a, b = parts.get(f"{side}:{part}"), parts.get(f"{side}:{tip}")
+            if not a or not b:
+                continue
+            ours = dst.matrix_world.to_3x3() @ (dst.pose.bones[b].head - dst.pose.bones[a].head)
+            theirs = src.matrix_world.to_3x3() @ (
+                src.pose.bones[mapping[b]].head - src.pose.bones[mapping[a]].head
+            )
+            if ours.length > 1e-6 and theirs.length > 1e-6:
+                aligned[a] = ours.rotation_difference(theirs)
+                if tip == "hand":
+                    aligned[b] = aligned[a]
+
     offsets = {}
     for d_name, s_name in mapping.items():
         d_rest = world_rot(dst, dst.pose.bones[d_name])
         s_rest = world_rot(src, src.pose.bones[s_name])
-        offsets[d_name] = s_rest.inverted() @ d_rest
+        offsets[d_name] = s_rest.inverted() @ aligned.get(d_name, Quaternion()) @ d_rest
 
     hips = next((n for n in mapping if canon(n, has_collar(dst)) == ":hips"), None)
     if hips is None:
