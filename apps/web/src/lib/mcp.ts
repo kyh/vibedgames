@@ -81,6 +81,10 @@ const rpcRequest = z.looseObject({
         })
         .optional()
         .catch(undefined),
+      arguments: z
+        .looseObject({ wait_seconds: z.number().optional().catch(undefined) })
+        .optional()
+        .catch(undefined),
       name: z.string().optional().catch(undefined),
     })
     .optional()
@@ -139,6 +143,7 @@ const isTaskCall = (messages: readonly RpcRequest[]) => {
     rest.length === 0 &&
     name !== undefined &&
     TASK_TOOLS.has(name) &&
+    message?.params?.arguments?.wait_seconds !== 0 &&
     extensions?.[TASKS_EXTENSION] !== undefined
   );
 };

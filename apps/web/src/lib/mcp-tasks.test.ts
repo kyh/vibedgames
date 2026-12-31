@@ -292,6 +292,22 @@ describe("mcp tasks", () => {
     assert.notStrictEqual(result.resultType, "task");
   });
 
+  test("answers wait_seconds 0 with the request id, whatever the client declares", async () => {
+    const body = await rpc("tools/call", {
+      arguments: { prompt: "a cat", wait_seconds: 0 },
+      name: "generate_image",
+    });
+
+    const { result } = z
+      .object({
+        result: z.looseObject({ structuredContent: z.looseObject({ request_id: z.string() }) }),
+      })
+      .parse(body);
+
+    assert.strictEqual(result.structuredContent.request_id, "request-1");
+    assert.notStrictEqual(result.resultType, "task");
+  });
+
   test("reports a running job as working, then its output once it completes", async () => {
     const taskId = await startTask();
 

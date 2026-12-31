@@ -125,6 +125,25 @@ export const startVite = async ({
   return vite;
 };
 
+/**
+ * Run in a page before the game loads (`page.addInitScript(SKIP_DRAWING)`):
+ * WebGL draw calls do nothing. Without a GPU a 3D game draws a frame or two a
+ * second, and its clock, held input and network code crawl along with it. An
+ * online test looks at the match, never at the picture; shaders still compile,
+ * so a broken one still logs its error.
+ */
+export const SKIP_DRAWING = {
+  content: `
+    for (const gl of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+      for (const call of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]) {
+        if (gl !== undefined && call in gl.prototype) {
+          gl.prototype[call] = () => {};
+        }
+      }
+    }
+  `,
+};
+
 /** A pass/fail tally that prints each check as it lands. */
 export const createReport = () => {
   let failures = 0;

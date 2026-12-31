@@ -1696,6 +1696,7 @@ export class GameScene {
       return;
     }
 
+    this.collectPellet();
     this.pac.target = { x: col, z: row };
     this.pac.isMoving = true;
     this.taughtStep = true;

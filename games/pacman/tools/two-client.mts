@@ -1,7 +1,7 @@
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
-import { flagValue, poll, reachable, startVite } from "@repo/smoke";
+import { flagValue, poll, reachable, SKIP_DRAWING, startVite } from "@repo/smoke";
 import { chromium } from "playwright-core";
 import type { Browser, Page } from "playwright-core";
 
@@ -110,12 +110,20 @@ const chompFrom = async (page: Page, col: number, row: number) => {
   );
 };
 
-const eaten = async (page: Page, key: string) =>
-  await waitFor(
-    async () => await page.evaluate((k) => window.__pacman?.game.appliedEaten.has(k) === true, key),
-    `eaten ${key}`,
+const stepEaten = async (page: Page, key: string) => {
+  const [col, row] = key.split(",");
+  const cells = [`${Number(col) - 1},${row}`, key];
+
+  return await waitFor(
+    async () =>
+      await page.evaluate(
+        (ks) => ks.every((k) => window.__pacman?.game.appliedEaten.has(k) === true),
+        cells,
+      ),
+    `eaten ${cells.join(" and ")}`,
     4000,
   );
+};
 
 const ownerOf = async (page: Page, cell: string) =>
   await page.evaluate((c) => {
@@ -161,18 +169,6 @@ const startPlaying = async (page: Page) => {
   await until(page, (game) => game.phase === "playing", "playing");
 };
 
-const hideScene = () => {
-  let hooks: Window["__pacman"];
-  Object.defineProperty(window, "__pacman", {
-    configurable: true,
-    get: () => hooks,
-    set: (value: NonNullable<Window["__pacman"]>) => {
-      hooks = value;
-      value.game.scene.visible = false;
-    },
-  });
-};
-
 type Errors = Record<"guest" | "host" | "idle" | "late" | "solo", string[]>;
 
 type Step = (name: string, ok: boolean, note?: string) => void;
@@ -194,10 +190,7 @@ interface Room {
 const openClient = async (browser: Browser, url: string, errors: string[]) => {
   const page = await browser.newPage({ viewport: { height: 600, width: 900 } });
 
-  if (process.env.SMOKE_NO_RENDER !== undefined && process.env.SMOKE_NO_RENDER !== "") {
-    await page.addInitScript(hideScene);
-  }
-
+  await page.addInitScript(SKIP_DRAWING);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => {
     if (m.type() === "error" && !m.location().url.endsWith("/favicon.ico")) {
@@ -232,8 +225,8 @@ const contest = async ({ guest, host, step }: Pair) => {
   let g = await snapshot(guest);
   const [hs, gs, before] = [h.score, g.score, h.left];
   await Promise.all([chompFrom(host, 13, 1), chompFrom(guest, 13, 1)]);
-  await eaten(host, "14,1");
-  await eaten(guest, "14,1");
+  await stepEaten(host, "14,1");
+  await stepEaten(guest, "14,1");
   await wait(600);
   h = await snapshot(host);
   g = await snapshot(guest);
@@ -260,7 +253,7 @@ const contest = async ({ guest, host, step }: Pair) => {
 
 const handOver = async ({ browser, errors, fullMaze, guest, host, step, url }: Room & Pair) => {
   await chompFrom(host, 1, 1);
-  await eaten(guest, "2,1");
+  await stepEaten(guest, "2,1");
   await host.close();
   await waitFor(
     async () => await guest.evaluate(() => window.__pacman?.game.net.isHost === true),
@@ -275,13 +268,13 @@ const handOver = async ({ browser, errors, fullMaze, guest, host, step, url }: R
     JSON.stringify(g),
   );
   await chompFrom(guest, 3, 1);
-  await eaten(guest, "4,1");
+  await stepEaten(guest, "4,1");
   step("promoted host keeps playing", true);
 
   const late = await openClient(browser, url, errors.late);
   await until(late, (game) => game.rivals === 1, "late sees host");
   await startPlaying(late);
-  await eaten(late, "4,1");
+  await stepEaten(late, "4,1");
   g = await snapshot(guest);
   const l = await snapshot(late);
   step(
@@ -290,7 +283,7 @@ const handOver = async ({ browser, errors, fullMaze, guest, host, step, url }: R
     `${l.left} left, round ${l.round}`,
   );
   await chompFrom(late, 5, 1);
-  await eaten(guest, "6,1");
+  await stepEaten(guest, "6,1");
   step("late joiner's pellet reaches the promoted host", true);
   await guest.close();
   await late.close();
@@ -301,8 +294,8 @@ const soloGuestRestart = async ({ browser, errors, fullMaze, step, url }: Room) 
   const solo = await openClient(browser, url, errors.solo);
   await startPlaying(solo);
   await chompFrom(solo, 1, 1);
-  await eaten(solo, "2,1");
-  await eaten(idle, "2,1");
+  await stepEaten(solo, "2,1");
+  await stepEaten(idle, "2,1");
   let s = await snapshot(solo);
   const roundBefore = s.round;
   step(
@@ -387,8 +380,8 @@ const main = async () => {
     step("each draws the other's pac at spawn", true);
 
     await chompFrom(guest, 1, 1);
-    await eaten(guest, "2,1");
-    await eaten(host, "2,1");
+    await stepEaten(guest, "2,1");
+    await stepEaten(host, "2,1");
     await drawsRivalAt(host, 2, 1);
     step("the host draws the guest's pac where its step ended", true);
     await wait(300);
@@ -416,7 +409,7 @@ const main = async () => {
     await until(host, (game) => game.paused, "host paused");
     const { t: gt } = await snapshot(guest);
     await chompFrom(guest, 3, 1);
-    await eaten(guest, "4,1");
+    await stepEaten(guest, "4,1");
     await waitFor(
       async () =>
         await guest.evaluate(() => {
@@ -442,17 +435,17 @@ const main = async () => {
     );
     await host.keyboard.press("Escape");
     await until(host, (game) => !game.paused, "host resumed");
-    await eaten(host, "4,1");
+    await stepEaten(host, "4,1");
     const resumed = await snapshot(host);
     step("resumed host catches up", resumed.left === g.left, `${g.left} left`);
     await guest.keyboard.press("Escape");
     await until(guest, (game) => game.paused, "guest paused");
     await chompFrom(host, 5, 1);
-    await eaten(host, "6,1");
+    await stepEaten(host, "6,1");
     step("guest pause does not freeze the host", true);
     await guest.keyboard.press("Escape");
     await until(guest, (game) => !game.paused, "guest resumed");
-    await eaten(guest, "6,1");
+    await stepEaten(guest, "6,1");
 
     await host.evaluate(() => {
       const hooks = window.__pacman;
