@@ -48,6 +48,8 @@ inconclusive. Check the capture for collisions before interpreting results.
 | Param        | Effect                                                                     |
 | ------------ | -------------------------------------------------------------------------- |
 | `?map=<url>` | build the world from a saved map file (editor export)                      |
+| `?time=<t>`  | hold the time of day: a preset, `HH:MM`, `7pm` or an hour from 0 to 24     |
+| `?safe=1`    | act as if this device lost its graphics before: a smaller world            |
 | `?cache`     | dev only: opt in to the IndexedDB world cache (bypassed by default in dev) |
 
 ## Controls

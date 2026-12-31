@@ -1,3 +1,3 @@
-export const COARSE_INPUT: boolean =
-  ("matchMedia" in window && window.matchMedia("(pointer: coarse)").matches) ||
-  "ontouchstart" in window;
+import { isCoarsePointer } from "@repo/embed";
+
+export const COARSE_INPUT = isCoarsePointer();

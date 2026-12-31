@@ -1,2 +1,3 @@
-export const IS_TOUCH: boolean =
-  window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+import { isCoarsePointer } from "@repo/embed";
+
+export const IS_TOUCH = isCoarsePointer();

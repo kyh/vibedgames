@@ -1,3 +1,10 @@
+import {
+  isJsonNumber as isNum,
+  isJsonObject as isObj,
+  isJsonString as isStr,
+} from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
+
 import type { BrawlerId } from "../config.ts";
 import { BRAWLERS, isBrawlerId } from "../config.ts";
 import { EVADE } from "../entities/evasion.ts";
@@ -6,8 +13,6 @@ import type { MeleeCue } from "../entities/melee-pose.ts";
 import type { LeapArc } from "../entities/movement.ts";
 import { rangedPoseDuration } from "../entities/ranged-pose.ts";
 import type { RangedCue } from "../entities/ranged-pose.ts";
-import type { JsonObject, JsonValue } from "../json.ts";
-import { isJsonNumber as isNum, isJsonObject as isObj, isJsonString as isStr } from "../json.ts";
 import type { IntentAck } from "./intent-ack.ts";
 
 export type NetPhase = "countdown" | "playing" | "ended";
@@ -708,7 +713,7 @@ export const parseBroken = (v: JsonValue | undefined) =>
   Array.isArray(v) && isNumbers(v) && v.every((i) => i >= 0) ? v : null;
 
 /** The room's shared state as one adoptable world, or null when any part is missing or malformed. */
-export const assembleWorld = (state: JsonObject) => {
+export const assembleWorld = (state: JsonRecord) => {
   const match = parseMatch(state.m);
   const wire = parseFrame(state.f);
   const frame = match && wire ? decodeFrame(wire, match) : null;

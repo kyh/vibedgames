@@ -1,5 +1,5 @@
 import { notifyGameStarted } from "@repo/embed";
-import { FixedRate } from "@vibedgames/multiplayer";
+import { FixedRate, isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
 import type {
   Interpolator,
   JsonRecord,
@@ -23,7 +23,7 @@ import {
   viewOf,
 } from "../net/pose.ts";
 import type { CarView, PoseReport, ShotPose, ShotRow } from "../net/pose.ts";
-import { isJsonNumber, isJsonObject, isJsonString, numberOr } from "../net/wire.ts";
+import { numberOr } from "../net/wire.ts";
 import { BASE, CAR_RAMPS, RAMP, rampCss, tone } from "../pixel/palette.ts";
 import { PX_PER_UNIT, PixelStage } from "../pixel/stage.ts";
 import type { StageView } from "../pixel/stage.ts";

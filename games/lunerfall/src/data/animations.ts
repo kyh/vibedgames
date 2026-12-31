@@ -1,7 +1,6 @@
+import { isJsonObject, isJsonValue } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
 import type Phaser from "phaser";
-
-import { isJsonObject, isJsonValue } from "../net/json.ts";
-import type { JsonValue } from "../net/json.ts";
 
 export const HERO_NAMES = ["axion", "reaper", "riven", "mooni", "salamander"] as const;
 

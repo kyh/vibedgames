@@ -85,7 +85,7 @@ export const docsDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: 'The platform API is one [oRPC](https://orpc.unnoq.com) router served two ways. `POST https://www.vibedgames.com/api/v1/<router>/<procedure>` takes and returns plain JSON and is described by the OpenAPI 3.1 document at [/openapi.json](/openapi.json) — every operation with its input, response and error schemas and the credentials it needs. `POST /api/orpc/<router>/<procedure>` is oRPC\'s own wire format (body wrapped as `{"json": …}`), used by the CLI and the web app. Both are POST-only. Errors are JSON with a stable `code` (`UNAUTHORIZED`, `BAD_REQUEST`, …) and a `message`. The routers are `auth`, `apiKeys`, `connectedApps`, `waitlist`, `games`, `generate`, `asset`, `playtest`, `credits`, `references` and `admin`; each `vg` command calls the procedure it is named for (`vg games list` is `games.list`, `vg generate image` is `generate.image`).',
+          text: 'The platform API is one [oRPC](https://orpc.unnoq.com) router served two ways. `POST https://www.vibedgames.com/api/v1/<router>/<procedure>` takes and returns plain JSON and is described by the OpenAPI 3.1 document at [/openapi.json](/openapi.json) — every operation with its input, response and error schemas and the credentials it needs. `POST /api/orpc/<router>/<procedure>` is oRPC\'s own wire format (body wrapped as `{"json": …}`), used by the CLI and the web app. Both are POST-only. Errors are JSON with a stable `code` (`UNAUTHORIZED`, `BAD_REQUEST`, …) and a `message`. The routers are `auth`, `apiKeys`, `connectedApps`, `waitlist`, `games`, `generate`, `asset`, `playtest`, `report`, `credits`, `references` and `admin`; each `vg` command calls the procedure it is named for (`vg games list` is `games.list`, `vg generate image` is `generate.image`).',
         },
         {
           kind: "p",
@@ -173,9 +173,24 @@ export const docsDoc: Doc = {
     {
       blocks: [
         {
+          kind: "p",
+          text: "Install only what the game needs. Each works with any engine, and the skill of the same name teaches it:",
+        },
+        {
+          code: [
+            "npm install @vibedgames/multiplayer    # online rooms, no server to run",
+            "npm install @vibedgames/gamepad        # touch controls and controllers",
+            "npm install @vibedgames/playtest       # what `vg playtest` reads from a game",
+            "npm install @vibedgames/animation-lab  # a viewer for the game's animation clips",
+          ].join("\n"),
+          kind: "code",
+          lang: "sh",
+        },
+        {
           items: [
             `[@vibedgames/multiplayer](https://www.npmjs.com/package/@vibedgames/multiplayer) — host-authoritative shared state and React hooks over WebSockets, backed by Cloudflare Durable Objects. Source: [packages/multiplayer](${siteConfig.repository}/tree/main/packages/multiplayer).`,
             `[@vibedgames/gamepad](https://www.npmjs.com/package/@vibedgames/gamepad) — on-screen joystick and buttons, plus physical controller input, so a desktop-built game works on a phone. Source: [packages/gamepad](${siteConfig.repository}/tree/main/packages/gamepad).`,
+            `[@vibedgames/playtest](https://www.npmjs.com/package/@vibedgames/playtest) — the diagnostics, test hooks and control list a game publishes so \`vg playtest\` can measure and play it. Source: [packages/playtest](${siteConfig.repository}/tree/main/packages/playtest).`,
             `[@vibedgames/animation-lab](https://www.npmjs.com/package/@vibedgames/animation-lab) — a viewer page for a game's own characters that plays, checks and captures their animation clips, driven by \`vg animation\`. Source: [packages/animation-lab](${siteConfig.repository}/tree/main/packages/animation-lab).`,
             `[vibedgames](${siteConfig.npm}) — the \`vg\` CLI itself.`,
           ],

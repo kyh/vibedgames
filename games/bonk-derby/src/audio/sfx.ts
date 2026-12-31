@@ -1,22 +1,6 @@
-const SOUND_KEY = "bonk-derby:sound";
+import { createMuteSetting } from "@repo/embed";
 
-const storageGet = () => {
-  try {
-    return window.localStorage.getItem(SOUND_KEY);
-  } catch {
-    return null;
-  }
-};
-
-const storageSet = (value: string) => {
-  try {
-    window.localStorage.setItem(SOUND_KEY, value);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
+const savedSound = createMuteSetting("bonk-derby");
 
 type Bus = "mine" | "world" | "ui";
 
@@ -34,7 +18,7 @@ interface Rig {
 const VOICE_CAP = 14;
 const MASTER = 0.6;
 
-let muted = storageGet() !== "1";
+let muted = savedSound.get();
 let paused = false;
 let rig: Rig | null = null;
 let voices = 0;
@@ -141,7 +125,7 @@ export const unlockAudio = () => {
 
 export const setMuted = (next: boolean) => {
   muted = next;
-  storageSet(next ? "0" : "1");
+  savedSound.set(next);
 
   if (!next) {
     unlockAudio();

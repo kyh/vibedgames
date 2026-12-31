@@ -1,7 +1,5 @@
 # Architecture patterns
 
-`PARTY_HOST` is the constant defined in [SKILL.md](../SKILL.md) → Party host.
-
 ## Adapter layer (recommended for any game past a prototype)
 
 Don't put `MultiplayerClient` directly inside a Phaser scene or Three.js
@@ -12,7 +10,7 @@ logic stays untouched and the network surface is one file.
 src/
   game/         # rendering, input, single-player simulation
   net/
-    client.ts   # constructs MultiplayerClient; one place to swap host/room
+    client.ts   # constructs MultiplayerClient; one place to swap the room
     session.ts  # game-shaped API: setScore, requestSpawn, onPlayerHit
     registry.ts # local entity ↔ remote player id mapping
 ```
@@ -22,17 +20,10 @@ src/
 ```ts
 import { MultiplayerClient } from "@vibedgames/multiplayer";
 
-// The one place the host literal lives — everything else imports PARTY_HOST.
-export const PARTY_HOST = "https://party.vibedgames.com";
-
 export const client = new MultiplayerClient({
   // No room within 6 s of play: a local room of one (see Offline fallback).
   fallbackMs: 6000,
-  host: PARTY_HOST,
-  // Offline by intent: never dial.
-  offline: new URLSearchParams(location.search).has("offline"),
   onEvent: (event, payload, from) => applyIntent(event, payload, from),
-  party: "vg-server",
   room: "my-game-room",
 });
 ```
@@ -214,7 +205,9 @@ The example games use 4–8 s.
   not before a long load.
 - **Once admitted, a drop is `"reconnecting"`, never a fallback.** The seat is
   held for `RECONNECT_GRACE_MS` while the socket redials; show the overlay.
-- **Offline by intent** (`?offline=1`, a trailer): `offline: true` never dials.
+- **Offline by intent** (a trailer, a solo mode): `offline: true` never dials.
+  A page opened with `?offline=1` starts offline without it;
+  `isOfflineRequested()` tells a menu to hide its online choices.
 - **"Play solo"**: `client.goOffline()` leaves the room (the seat frees at once)
   and plays on from the room's world. Subscribers see `"offline"`.
 
@@ -587,8 +580,6 @@ incoming failures drop the patch (other clients' malformed data).
 import { z } from "zod";
 
 const client = new MultiplayerClient({
-  host: PARTY_HOST,
-  party: "vg-server",
   room: "arena",
   schemas: {
     sharedState: z.object({ score: z.number(), phase: z.string() }),
@@ -603,3 +594,14 @@ Two rules: schemas describe the **full merged state**, never a partial patch
 when a patch carries only `{x}`), and **empty states bypass** (rooms and
 players start `{}` by protocol — model required fields accordingly or seed
 via the host). Schemas must be synchronous; async ones warn once and pass.
+
+Event payloads have no schema: check them in `onEvent`. The package exports
+small guards for it (newer than 0.3.3), so the game needs no schema library:
+
+```ts
+import { isJsonNumber, isJsonObject } from "@vibedgames/multiplayer";
+
+if (type === "move" && isJsonObject(payload) && isJsonNumber(payload.x)) {
+  moveTo(from, payload.x); // isJsonNumber refuses NaN and infinities
+}
+```

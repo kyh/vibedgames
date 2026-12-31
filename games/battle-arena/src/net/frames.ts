@@ -1,5 +1,6 @@
-import { isJsonNumber, isJsonObject } from "../data/json.ts";
-import type { JsonObject, JsonValue } from "../data/json.ts";
+import { isJsonNumber, isJsonObject } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
+
 import type { FxEvent, World } from "../sim/types.ts";
 import { blankUnit } from "./snapshot.ts";
 import type { Frame } from "./snapshot.ts";
@@ -31,7 +32,7 @@ const PROJECTILE_KEYS = [
   "hitIds",
 ];
 
-const PLAIN_SHOT: JsonObject = {
+const PLAIN_SHOT: JsonRecord = {
   burstAtEnd: false,
   hitIds: [],
   isAttack: false,
@@ -123,7 +124,7 @@ const wireValue: (key: string, v: JsonValue) => JsonValue = (key, v) => {
   }
 
   if (isJsonObject(v)) {
-    const out: JsonObject = {};
+    const out: JsonRecord = {};
 
     for (const [k, item] of Object.entries(v)) {
       if (item !== undefined) {
@@ -189,8 +190,8 @@ const matchesWire = (key: string, live: JsonValue, sent: JsonValue | undefined) 
   return live === sent;
 };
 
-const diffRow = (keys: readonly string[], live: JsonObject, sent: JsonObject) => {
-  let delta: JsonObject | null = null;
+const diffRow = (keys: readonly string[], live: JsonRecord, sent: JsonRecord) => {
+  let delta: JsonRecord | null = null;
 
   for (const key of keys) {
     const value = live[key];
@@ -208,19 +209,19 @@ const diffRow = (keys: readonly string[], live: JsonObject, sent: JsonObject) =>
   return delta;
 };
 
-interface Identified extends JsonObject {
+interface Identified extends JsonRecord {
   id: string;
 }
 
 interface KeyedRows {
   keys: readonly string[];
-  assumed: JsonObject;
-  sent: Map<string, JsonObject>;
+  assumed: JsonRecord;
+  sent: Map<string, JsonRecord>;
   seen: Map<string, number>;
   pass: number;
 }
 
-const keyedRows = (keys: readonly string[], assumed: JsonObject = {}) => ({
+const keyedRows = (keys: readonly string[], assumed: JsonRecord = {}) => ({
   assumed,
   keys,
   pass: 0,
@@ -229,14 +230,14 @@ const keyedRows = (keys: readonly string[], assumed: JsonObject = {}) => ({
 });
 
 interface KeyedDiff {
-  rows: Record<string, JsonObject> | null;
+  rows: Record<string, JsonRecord> | null;
   gone: string[] | null;
 }
 
 const diffKeyed = (
   state: KeyedRows,
   items: Iterable<Identified>,
-  extra?: ReadonlyMap<string, JsonObject>,
+  extra?: ReadonlyMap<string, JsonRecord>,
 ) => {
   const out: KeyedDiff = { gone: null, rows: null };
   state.pass += 1;
@@ -280,7 +281,7 @@ const clearKeyed = (state: KeyedRows) => {
 
 const wireFx = (e: FxEvent) => {
   const copy: FxEvent = { ...e };
-  const fields: JsonObject = copy;
+  const fields: JsonRecord = copy;
 
   for (const [key, value] of Object.entries(fields)) {
     if (isJsonNumber(value)) {
@@ -299,8 +300,8 @@ export class FrameEncoder {
   private readonly grounds = keyedRows(GROUND_KEYS);
   private readonly coins = keyedRows(COIN_KEYS);
   private readonly deliveries = keyedRows(DELIVERY_KEYS);
-  private world: JsonObject = {};
-  private boss: JsonObject = {};
+  private world: JsonRecord = {};
+  private boss: JsonRecord = {};
 
   /** Forget what was sent: the next frame carries every row in full (a new
    *  match, or a new host whose receivers hold a different world). */
@@ -317,7 +318,7 @@ export class FrameEncoder {
   /** The frame for the tick just stepped. `t` is the tick's server-time
    *  stamp (whole ms); `acks` maps hero id → its owner's input ack
    *  ({ ack, ackAt }). */
-  frame(w: World, t: number, fx: FxEvent[], acks: ReadonlyMap<string, JsonObject>) {
+  frame(w: World, t: number, fx: FxEvent[], acks: ReadonlyMap<string, JsonRecord>) {
     const out: Frame = {
       gt: Math.round(w.gameTime * 1000) / 1000,
       n: Math.round(w.now * 100) / 100,

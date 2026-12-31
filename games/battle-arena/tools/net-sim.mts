@@ -1,6 +1,5 @@
 import { applyPatch, diffState, parseJson, readPatch } from "@vibedgames/multiplayer";
-import type { JsonRecord } from "@vibedgames/multiplayer";
-import type { JsonValue } from "../src/data/json.ts";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
 /** Deterministic noise in [0, 1). */
 export const noise = (i: number) => {

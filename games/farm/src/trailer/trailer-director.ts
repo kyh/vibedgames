@@ -1,7 +1,7 @@
+import { runTrailer } from "@repo/embed/trailer";
+import type { TrailerScene } from "@repo/embed/trailer";
 import type Phaser from "phaser";
 import { Math as PhaserMath, Scenes } from "phaser";
-import { runTrailer } from "./trailer-shell.ts";
-import type { TrailerScene } from "./trailer-shell.ts";
 import { GameScene, enableTrailerStaging } from "../scenes/game-scene.ts";
 import { MineScene } from "../scenes/mine-scene.ts";
 import { MineHudScene } from "../scenes/mine-hud-scene.ts";

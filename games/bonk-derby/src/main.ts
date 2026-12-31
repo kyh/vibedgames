@@ -1,4 +1,11 @@
-import { isEmbedded, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import {
+  isEmbedded,
+  readStored,
+  requireWebGL,
+  setPauseHandlers,
+  watchContextLoss,
+  writeStored,
+} from "@repo/embed";
 import {
   isPlaytestRequested,
   publishDiagnostics,
@@ -8,11 +15,11 @@ import {
 import type { Reflex } from "@vibedgames/playtest";
 import "@fontsource/silkscreen/400.css";
 import "@fontsource/silkscreen/700.css";
+import { MultiplayerClient } from "@vibedgames/multiplayer";
 import * as THREE from "three";
 
 import { setAudioPaused, setWorldLevel, unlockAudio } from "./audio/sfx.ts";
 import { IS_TOUCH, Input } from "./input/input.ts";
-import { joinRoom } from "./net/session.ts";
 import { pauseOverlay } from "./pause-overlay.ts";
 import { ready } from "#rapier";
 import { Hud } from "./render/hud.ts";
@@ -30,29 +37,15 @@ document.body.classList.toggle("embedded", isEmbedded());
 const isKind = (value: unknown): value is CarKind => CAR_KINDS.some((kind) => kind === value);
 
 const savedCar = () => {
-  const fresh = { colour: Math.floor(Math.random() * COLOURS), kind: CAR_KINDS[0] };
+  const [kind, colour] = (readStored(CAR_KEY) ?? "").split(":");
+  const index = Number(colour);
 
-  try {
-    const [kind, colour] = (window.localStorage.getItem(CAR_KEY) ?? "").split(":");
-    const index = Number(colour);
-
-    return isKind(kind) && Number.isInteger(index) && index >= 0 && index < COLOURS
-      ? { colour: index, kind }
-      : fresh;
-  } catch {
-    return fresh;
-  }
+  return isKind(kind) && Number.isInteger(index) && index >= 0 && index < COLOURS
+    ? { colour: index, kind }
+    : { colour: Math.floor(Math.random() * COLOURS), kind: CAR_KINDS[0] };
 };
 
-const saveCar = (kind: CarKind, colour: number) => {
-  try {
-    window.localStorage.setItem(CAR_KEY, `${kind}:${colour}`);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
+const saveCar = (kind: CarKind, colour: number) => writeStored(CAR_KEY, `${kind}:${colour}`);
 
 await ready();
 
@@ -66,24 +59,13 @@ if (IS_TOUCH) {
   document.body.classList.add("touch");
 }
 
-const webgl = probeWebGL();
-
-if (!webgl.ok) {
-  showWebGLVeil(webgl);
-  throw new Error(`WebGL unavailable: ${webgl.reason}`);
-}
+requireWebGL();
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
 
 container.append(renderer.domElement);
 
-renderer.domElement.addEventListener("webglcontextlost", () => {
-  console.error("WebGL context lost");
-  showWebGLVeil(
-    { blocked: false, ok: false, reason: "context lost" },
-    "The browser stopped the graphics (usually low memory).",
-  );
-});
+watchContextLoss(renderer.domElement);
 
 await document.fonts.load("400 16px 'Silkscreen'").catch(() => null);
 
@@ -91,10 +73,10 @@ const playtest = isPlaytestRequested();
 const params = new URLSearchParams(window.location.search);
 const roomParam = import.meta.env.DEV ? params.get("room") : null;
 
-const client = joinRoom({
+const client = new MultiplayerClient({
   fallbackMs: FALLBACK_MS,
   maxPlayers: MAX_PLAYERS,
-  offline: playtest,
+  offline: isPlaytestRequested(),
   onEvent: (event, payload, from) => {
     game.onRoomEvent(event, payload, from);
   },

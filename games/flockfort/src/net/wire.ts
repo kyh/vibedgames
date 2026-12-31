@@ -1,3 +1,4 @@
+import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
 import { PIECES, PIECE_KINDS } from "../shared/constants.ts";
@@ -6,19 +7,11 @@ import type { Piece, Stone, Team, Unit, WorldEvent } from "../sim/world.ts";
 
 type WireField = JsonValue | undefined;
 
-const isNumber = (v: WireField): v is number => Number.isFinite(v);
-
-const isString = (v: WireField): v is string =>
-  Object.prototype.toString.call(v) === "[object String]";
-
-const isRecord = (v: WireField): v is JsonRecord =>
-  Object.prototype.toString.call(v) === "[object Object]";
-
-export const num = (v: WireField, fallback = 0) => (isNumber(v) ? v : fallback);
-export const str = (v: WireField, fallback = "") => (isString(v) ? v : fallback);
+export const num = (v: WireField, fallback = 0) => (isJsonNumber(v) ? v : fallback);
+export const str = (v: WireField, fallback = "") => (isJsonString(v) ? v : fallback);
 
 export const rec = (v: WireField) => {
-  if (isRecord(v)) {
+  if (isJsonObject(v)) {
     return v;
   }
 

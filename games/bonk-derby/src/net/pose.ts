@@ -1,4 +1,12 @@
-import { Interpolator, RemoteClock, lerp, lerpAngle } from "@vibedgames/multiplayer";
+import {
+  Interpolator,
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  lerp,
+  lerpAngle,
+  RemoteClock,
+} from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
 import { CAR_RADIUS } from "../shared/constants.ts";
@@ -12,7 +20,7 @@ import type { Shot } from "../sim/shots.ts";
 import { GIANT_RADIUS, SPECIALS } from "../sim/specials.ts";
 import type { ModKind, SpecialKind } from "../sim/specials.ts";
 import { headingQuat } from "../sim/vehicle.ts";
-import { isJsonNumber, isJsonObject, isJsonString, numberOr } from "./wire.ts";
+import { numberOr } from "./wire.ts";
 import type { WireField } from "./wire.ts";
 
 export type Quat = readonly [number, number, number, number];

@@ -1,5 +1,6 @@
-import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
-import type { JsonValue } from "./json.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
+
 import { clampToArena } from "./map.ts";
 import { FLOOR_TYPES, GRID_N, tileCenter, tileCoord } from "./tiles.ts";
 import type { FloorType } from "./tiles.ts";

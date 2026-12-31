@@ -9,8 +9,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { poll } from "@repo/smoke";
+import type { JsonValue } from "@vibedgames/multiplayer";
 import { z } from "zod";
-import type { JsonValue } from "../src/shared/json.ts";
 import { inOrder } from "../src/shared/paced.ts";
 import { execFileText } from "./exec-file.mts";
 import { jsonSchema, probeSchema } from "./page-shapes.mts";

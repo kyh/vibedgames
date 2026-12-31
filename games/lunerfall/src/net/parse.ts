@@ -1,9 +1,10 @@
+import { isJsonObject, isJsonString } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
+
 import { ENEMY_NAMES, HERO_NAMES } from "../data/animations.ts";
 import type { EnemyName } from "../data/animations.ts";
 import { OMENS } from "../data/omens.ts";
-import { isJsonObject, isJsonString } from "./json.ts";
 import { MAX_TICKS } from "./uplink.ts";
-import type { JsonObject, JsonValue } from "./json.ts";
 import type {
   NetAck,
   NetBossRow,
@@ -74,7 +75,7 @@ const versus = (v: JsonValue | undefined): v is NetVersus | null =>
     ["round", "t", "hostHp", "guestHp", "hostScore", "guestScore"].every((k) => num(v[k])) &&
     (v.winner === null || v.winner === "host" || v.winner === "guest"));
 
-const stamp = (v: JsonObject) => ["t", "run", "term", "room"].every((k) => num(v[k]));
+const stamp = (v: JsonRecord) => ["t", "run", "term", "room"].every((k) => num(v[k]));
 
 const isSnapshot = (v: JsonValue | undefined): v is Snapshot =>
   isJsonObject(v) &&

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FixedRate, RemoteClock } from "@vibedgames/multiplayer";
+import { FixedRate, parseJson, RemoteClock } from "@vibedgames/multiplayer";
 import { BRAWLERS } from "../src/config.ts";
 import type { BrawlerId } from "../src/config.ts";
 import { EVADE } from "../src/entities/evasion.ts";
@@ -19,7 +19,6 @@ import {
   parseMatch,
 } from "../src/net/snapshot.ts";
 import type { BrawlerState } from "../src/net/snapshot.ts";
-import { parseJson } from "../src/json.ts";
 import { seededRandom } from "../src/utils.ts";
 import {
   asGame,

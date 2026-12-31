@@ -1,4 +1,6 @@
-const SOUND_KEY = "farm:sound";
+import { createMuteSetting } from "@repo/embed";
+
+const savedSound = createMuteSetting("farm");
 const MAX_VOICES = 32;
 const ROUTINE_LIMIT = 24;
 const LOCAL_LIMIT = 28;
@@ -31,24 +33,6 @@ declare global {
   }
 }
 
-const storageGet = (key: string) => {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
-const storageSet = (key: string, value: string) => {
-  try {
-    window.localStorage.setItem(key, value);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 const outranks = (incoming: VoiceKind, playing: VoiceKind) =>
   (playing === "routine" && incoming !== "routine") ||
   (playing === "local" && incoming === "important");
@@ -59,7 +43,7 @@ class SoundEngine {
   private paused = false;
   private readonly voices = new Set<Voice>();
   private readonly noiseBuffers = new Map<number, AudioBuffer>();
-  private mutedValue = storageGet(SOUND_KEY) !== "1";
+  private mutedValue = savedSound.get();
 
   get muted() {
     return this.mutedValue;
@@ -540,7 +524,7 @@ class SoundEngine {
 
   setMuted(muted: boolean) {
     this.muted = muted;
-    storageSet(SOUND_KEY, muted ? "0" : "1");
+    savedSound.set(muted);
   }
 
   toggleMute() {

@@ -1,8 +1,8 @@
 import { PhysicalGamepad, attachVirtualGamepad } from "@vibedgames/gamepad/phaser";
 import type { AimState, PadButton, StickState } from "@vibedgames/gamepad/phaser";
-import { isOfflineRequested } from "@repo/embed";
-import { MultiplayerClient } from "@vibedgames/multiplayer";
-import type { MultiplayerConnectionStatus } from "@vibedgames/multiplayer";
+import { isOfflineRequested, MultiplayerClient } from "@vibedgames/multiplayer";
+import type { JsonValue, MultiplayerConnectionStatus } from "@vibedgames/multiplayer";
+import { isPlaytestRequested } from "@vibedgames/playtest";
 import type { NetDiagnostics } from "@vibedgames/playtest";
 import type Phaser from "phaser";
 import { Input, Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
@@ -35,14 +35,7 @@ import {
 import { WorldView } from "../render/view.ts";
 import type { AimGuide } from "../render/view.ts";
 import { createPlaytestSense } from "../playtest/sense.ts";
-import {
-  INTENT_EVENT,
-  PARTY,
-  TICK_EVENT,
-  multiplayerHost,
-  parseIntent,
-  roomFromLocation,
-} from "../net/protocol.ts";
+import { INTENT_EVENT, TICK_EVENT, parseIntent, roomFromLocation } from "../net/protocol.ts";
 import type { Intent } from "../net/protocol.ts";
 import { restoreHostState, seatsOf } from "../net/host-state.ts";
 import type { OnlineSeat } from "../net/host-state.ts";
@@ -54,7 +47,6 @@ import { HeroPredictor } from "../net/predict.ts";
 import { emptyGuestWorld, encodeWorld, sharedSnapAt, sharedSnapshot } from "../net/snapshot.ts";
 import type { Snapshot } from "../net/snapshot.ts";
 import { TickEncoder, parseTick } from "../net/stream.ts";
-import type { JsonValue } from "../net/json.ts";
 
 const DEFAULT_SEED = 1234;
 const LANE_SKIP_MAX_S = 45;
@@ -462,12 +454,11 @@ export class GameScene extends Scene {
 
     const net = new MultiplayerClient({
       fallbackMs: ONLINE_FALLBACK_MS,
-      host: multiplayerHost(),
       maxPlayers: TEAM_SIZE * TEAMS.length,
+      offline: isPlaytestRequested(),
       onEvent: (event, payload, from) => {
         this.onNetEvent(event, payload, from);
       },
-      party: PARTY,
       room: roomFromLocation(),
     });
 

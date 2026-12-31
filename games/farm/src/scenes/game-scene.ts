@@ -1,3 +1,6 @@
+import { MultiplayerClient } from "@vibedgames/multiplayer";
+import { isPlaytestRequested } from "@vibedgames/playtest";
+
 import { millCounter } from "../systems/mill.ts";
 import { millStand } from "../render/mill.ts";
 import { HOME_REGION, regionAt } from "../world/regions.ts";
@@ -5,9 +8,9 @@ import type Phaser from "phaser";
 import { Animations, Cameras, Scene, Scenes } from "phaser";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
 import type { PhaserGamepad } from "@vibedgames/gamepad/phaser";
-import type { MultiplayerClient } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 import type { NetDiagnostics } from "@vibedgames/playtest";
-import { notifyGameStarted } from "@repo/embed";
+import { isCoarsePointer, notifyGameStarted } from "@repo/embed";
 import {
   TILE,
   zoomForWidth,
@@ -29,7 +32,6 @@ import {
   OFFLINE_FALLBACK_MS,
   FARM_SEED,
 } from "../config.ts";
-import type { JsonObject, JsonValue } from "../json.ts";
 import { anchorClock, clockPatch, clockTime, readClock, turnDay } from "../net/clock-sync.ts";
 import type { ClockAnchor } from "../net/clock-sync.ts";
 import { ClaimBook } from "../net/claim-book.ts";
@@ -37,7 +39,6 @@ import { ClaimTicket, WORK_HOLD_MS, claimKey, claimPrefix, parseClaimKey } from 
 import type { ClaimTarget } from "../net/claims.ts";
 import { FarmSync, roomEpoch } from "../net/farm-sync.ts";
 import { FarmerSender } from "../net/farmer-wire.ts";
-import { openSession } from "../net/session.ts";
 import { RemoteFarmers, farmerTag } from "../net/remote-farmers.ts";
 import { parseTileIntent } from "../net/tile-codec.ts";
 import type { TileIntent } from "../net/tile-codec.ts";
@@ -80,7 +81,7 @@ import { Fishing } from "../systems/fishing.ts";
 import { allGameKeys, makeGameKeys, NUM_KEY_NAMES } from "../systems/keys.ts";
 import type { GameKeys } from "../systems/keys.ts";
 import { stickMove } from "../systems/stick.ts";
-import { isTap, isTouchDevice } from "../systems/touch.ts";
+import { isTap } from "../systems/touch.ts";
 import { AnimalManager } from "../entities/animals.ts";
 import { NpcManager } from "../entities/npcs.ts";
 
@@ -262,11 +263,11 @@ export class GameScene extends Scene {
 
   private publishedAs: string | null = null;
 
-  private lastShared: JsonObject | null = null;
+  private lastShared: JsonRecord | null = null;
 
   private readonly claims = new ClaimBook();
   private hintKey?: HintKey;
-  private readonly touchHints = isTouchDevice();
+  private readonly touchHints = isCoarsePointer();
   private hint: string | null = null;
 
   constructor() {
@@ -327,11 +328,12 @@ export class GameScene extends Scene {
     this.weather = weatherForDay(this.seed, this.day);
 
     if (!trailerStaging && !this.solo && !this.net && this.seed === FARM_SEED) {
-      this.net = openSession({
+      this.net = new MultiplayerClient({
         fallbackMs: OFFLINE_FALLBACK_MS,
         interest: { radius: MP_INTEREST_RADIUS },
         limits: MP_LIMITS,
         maxPlayers: MP_MAX_PLAYERS,
+        offline: isPlaytestRequested(),
         onClaim: (key, owner) => {
           this.handleClaim(key, owner);
         },
@@ -1275,7 +1277,7 @@ export class GameScene extends Scene {
     }
   }
 
-  private adoptClock(net: MultiplayerClient, shared: JsonObject) {
+  private adoptClock(net: MultiplayerClient, shared: JsonRecord) {
     const anchor = readClock(shared);
 
     if (!anchor) {

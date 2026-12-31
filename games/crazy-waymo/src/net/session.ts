@@ -1,16 +1,11 @@
-import { isOfflineRequested } from "@repo/embed";
 import { MultiplayerClient } from "@vibedgames/multiplayer";
+import { isPlaytestRequested } from "@vibedgames/playtest";
 
 import { MP_INTEREST, MP_MAX_PLAYERS, OFFLINE_FALLBACK_MS } from "../shared/constants.ts";
 import { unreachable } from "../shared/unreachable.ts";
 
-const MULTIPLAYER_HOST = import.meta.env.DEV
-  ? "http://localhost:8787"
-  : "https://party.vibedgames.com";
-
 export interface RoomOptions {
-  /** Never dial: trailer staging and playtests, which must not show or reach
-   *  live players. `?offline=1` always counts too. */
+  /** Never dial: trailer staging, which must not show or reach live players. */
   offline: boolean;
   room: string;
 }
@@ -25,11 +20,9 @@ export interface RoomOptions {
 export const connectRoom = ({ offline, room }: RoomOptions) =>
   new MultiplayerClient({
     fallbackMs: OFFLINE_FALLBACK_MS,
-    host: MULTIPLAYER_HOST,
     interest: MP_INTEREST,
     maxPlayers: MP_MAX_PLAYERS,
-    offline: offline || isOfflineRequested(),
-    party: "vg-server",
+    offline: offline || isPlaytestRequested(),
     room,
   });
 

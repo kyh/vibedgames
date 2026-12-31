@@ -399,11 +399,17 @@ for sheet in sheets:
     new, filled = sheet["old"].copy(), sheet["used"].copy()
     count = int(filled.sum())
     new[filled, :3] = done[start : start + count]
+    fresh = np.zeros_like(filled)
+    fresh[filled] = mix[start : start + count, 0] > 0 if P["only_changes"] else True
     start += count
-    for _ in range(8):  # carry colour past the edge of each island, or its seams show from afar
+    # Carry new colour past the edge of each island, or its seams show. Beside old paint the edge
+    # is right already, and filling it again would draw a line there.
+    for _ in range(8):
         for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             grow = slide(filled, *step) & ~filled
-            new[grow] = slide(new, *step)[grow]
+            inked = grow & slide(fresh, *step)
+            new[inked] = slide(new, *step)[inked]
+            fresh |= inked
             filled |= grow
     sheet["image"].pixels.foreach_set(new.ravel())
     sheet["image"].update()

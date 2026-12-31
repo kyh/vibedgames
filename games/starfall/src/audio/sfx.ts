@@ -1,3 +1,5 @@
+import { createMuteSetting } from "@repo/embed";
+
 import type { BattleBeat } from "../render/battle-beat.ts";
 import { battlePhrase, scoreLeadIn } from "./battle-score.ts";
 import type { MusicMode, MusicScore } from "./battle-score.ts";
@@ -10,25 +12,7 @@ const PITCH_JITTER_SPAN = 0.16;
 const DUCK_GAIN = 0.25;
 const DUCK_MS = 300;
 const MASTER_GAIN = 0.5;
-const SOUND_KEY = "starfall:sound";
-
-const storageGet = (key: string) => {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
-const storageSet = (key: string, value: string) => {
-  try {
-    window.localStorage.setItem(key, value);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
+const savedSound = createMuteSetting("starfall");
 
 const SFX_NAMES = [
   "fire_pulse",
@@ -492,7 +476,7 @@ export class Sfx {
   private readonly musicBuffers = new Map<MusicScore, AudioBuffer>();
   private readonly voices = new Set<Voice>();
   /** Muted by default — returning players who opted into sound stay unmuted. */
-  muted = storageGet(SOUND_KEY) !== "1";
+  muted = savedSound.get();
   private paused = false;
   private musicMode: MusicMode = "silent";
   private battleBeat: BattleBeat = "quiet";
@@ -560,7 +544,7 @@ export class Sfx {
    */
   setMuted(next: boolean) {
     this.muted = next;
-    storageSet(SOUND_KEY, next ? "0" : "1");
+    savedSound.set(next);
 
     if (next) {
       this.syncContext();

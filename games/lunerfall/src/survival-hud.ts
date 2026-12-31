@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 
-import { sealPointerEvents } from "@repo/embed";
+import { isCoarsePointer, sealPointerEvents } from "@repo/embed";
 
 import { BASE_H, BASE_W, COLORS, PIXEL_FONT } from "./config.ts";
 import { OMEN_KINDS } from "./data/omens.ts";
@@ -8,7 +8,7 @@ import type { Omen } from "./data/omens.ts";
 import type { SpecialReadiness } from "./data/special-readiness.ts";
 import { ensureDropArt } from "./render/drops.ts";
 import { css } from "./render/terrain.ts";
-import { gameInset, isCoarse, REDUCED_MOTION, touchHudBand } from "./sys/screen.ts";
+import { gameInset, REDUCED_MOTION, touchHudBand } from "./sys/screen.ts";
 
 export type OwnedRelic = Readonly<{ id: string; name: string; desc: string }>;
 
@@ -485,7 +485,7 @@ export class SurvivalHud {
     this.special
       .setOrigin(right ? 1 : 0, 0)
       .setPosition(right ? x - 6 : x + METER_W + 6, y - 4)
-      .setText(isCoarse() ? "SPECIAL" : "K SPECIAL")
+      .setText(isCoarsePointer() ? "SPECIAL" : "K SPECIAL")
       .setColor(cooling ? "#6b7a90" : TEAL);
   }
 
@@ -586,7 +586,7 @@ export class SurvivalHud {
       return;
     }
 
-    const width = Math.min(isCoarse() ? THUMB_CARD : 260, BASE_W - 40);
+    const width = Math.min(isCoarsePointer() ? THUMB_CARD : 260, BASE_W - 40);
     const x = Math.round(BASE_W / 2);
     const above = 52 + this.inset.top;
     const y = offer.row - PLATE_TALL < above + CARD_TALL ? offer.row + 12 : above;
@@ -602,7 +602,7 @@ export class SurvivalHud {
       .setText(
         short > 0
           ? `NEED ${short} MORE ${short === 1 ? "SHARD" : "SHARDS"}`
-          : `${isCoarse() ? "PULL DOWN" : "HOLD S"} TO TAKE  -  ${offer.price} ${offer.price === 1 ? "SHARD" : "SHARDS"}`,
+          : `${isCoarsePointer() ? "PULL DOWN" : "HOLD S"} TO TAKE  -  ${offer.price} ${offer.price === 1 ? "SHARD" : "SHARDS"}`,
       )
       .setColor(short > 0 ? "#ff8b8b" : TEAL);
 

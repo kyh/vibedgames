@@ -196,6 +196,24 @@ nav button:hover,
   background: var(--ink);
   transform: translateY(-2px);
 }
+nav .paper-sound,
+#settings .paper-sound {
+  position: relative;
+  top: auto;
+  right: auto;
+  width: auto;
+  padding: 0;
+  border-radius: 0;
+  color: var(--ink);
+  background: var(--sheet);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+nav .paper-sound:hover,
+#settings .paper-sound:hover {
+  color: var(--sheet);
+  background: var(--ink);
+}
 #help,
 #back,
 #settings button {
@@ -644,11 +662,6 @@ input {
   height: 1.92em;
   font-size: clamp(19px, 3.6vmin, 32px);
 }
-#game #pause {
-  right: max(2vw, env(safe-area-inset-right));
-  top: 3vh;
-  font-size: clamp(16px, 2.6vmin, 24px);
-}
 #shift,
 #ability {
   bottom: 6vh;
@@ -680,7 +693,7 @@ input {
 #touch button {
   pointer-events: auto;
 }
-#game.touch button:not(#pause) {
+#game.touch button {
   min-width: 44px;
   min-height: 44px;
 }
@@ -1171,14 +1184,6 @@ input {
   inset: -3px;
   pointer-events: none;
   animation: ready 0.43s ease-out both;
-}
-#game.touch #pause {
-  min-width: 44px;
-  min-height: 44px;
-}
-#game #pause {
-  top: max(2.6vh, env(safe-area-inset-top));
-  right: max(2vw, env(safe-area-inset-right));
 }
 #settings {
   gap: 0.6em;

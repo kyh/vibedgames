@@ -1,3 +1,4 @@
+import { isCoarsePointer } from "@repo/embed";
 import { safeAreaInset } from "@vibedgames/gamepad";
 import type Phaser from "phaser";
 import { Math as PhaserMath, Scale, Scene, Scenes } from "phaser";
@@ -30,9 +31,6 @@ import type { GameScene, MatchResult } from "./game-scene.ts";
 import type { HeroState, Unit, World } from "../sim/types.ts";
 
 const KEEP_FALL_MS = 2700;
-
-const touchDevice = () =>
-  window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
 
 const FONT = "Trebuchet MS, Arial, sans-serif";
 const KEYS: AbilityKey[] = ["Q", "W", "E", "R"];
@@ -251,7 +249,7 @@ export class HudScene extends Scene {
     this.boardNextRenderAt = 0;
     this.mapNextRedrawAt = 0;
     this.guidanceNextAt = 0;
-    this.touchUi = touchDevice();
+    this.touchUi = isCoarsePointer();
     createHudSkin(this.textures);
     this.gs.touchLayout = this;
 

@@ -1,6 +1,7 @@
+import { isJsonNumber } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
+
 import { MAP_H, MAP_W, PENDING_EDIT_MS } from "../config.ts";
-import { isJsonNumber } from "../json.ts";
-import type { JsonObject, JsonValue } from "../json.ts";
 import { isClearable } from "../world/world.ts";
 import type { World, WorldObject } from "../world/world.ts";
 import {
@@ -29,7 +30,7 @@ const objectIdOfKey = (key: string) => {
 };
 
 /** The farm epoch a room's shared state names, or null before any farm. */
-export const roomEpoch = (shared: JsonObject | null) => {
+export const roomEpoch = (shared: JsonRecord | null) => {
   const epoch = shared?.[EPOCH_KEY];
 
   return isJsonNumber(epoch) ? epoch : null;
@@ -37,7 +38,7 @@ export const roomEpoch = (shared: JsonObject | null) => {
 
 /** Where the shared keys go: the room's client, or a test double. */
 export interface SharedWriter {
-  updateSharedState: (patch: JsonObject) => void;
+  updateSharedState: (patch: JsonRecord) => void;
 }
 
 /** The scene side of the sync: the live world and how to redraw it. */
@@ -55,7 +56,7 @@ const publishCleared = (net: SharedWriter, id: number) => {
   net.updateSharedState({ [objectKey(id)]: 1 });
 };
 
-const hostTile = (shared: JsonObject | null, idx: number) => {
+const hostTile = (shared: JsonRecord | null, idx: number) => {
   const raw = shared?.[tileKey(idx)];
 
   return raw === undefined ? BARE_TILE : unpackTile(raw);
@@ -113,7 +114,7 @@ export class FarmSync {
   /** Publish these tiles' current state (the SDK drops keys that didn't change). */
   publishTiles(net: SharedWriter, idxs: Iterable<number>) {
     const world = this.view.world();
-    const patch: JsonObject = {};
+    const patch: JsonRecord = {};
     let any = false;
 
     for (const idx of idxs) {
@@ -132,10 +133,10 @@ export class FarmSync {
    * with (an earlier host's farm) — under the farm's epoch, or `fresh` for a
    * farm the room hasn't seen.
    */
-  publishWorld(net: SharedWriter, shared: JsonObject | null, fresh: number) {
+  publishWorld(net: SharedWriter, shared: JsonRecord | null, fresh: number) {
     const world = this.view.world();
     this.farmEpoch ??= fresh;
-    const patch: JsonObject = { [EPOCH_KEY]: this.farmEpoch };
+    const patch: JsonRecord = { [EPOCH_KEY]: this.farmEpoch };
 
     for (let idx = 0; idx < TILE_COUNT; idx += 1) {
       const key = tileKey(idx);
@@ -208,7 +209,7 @@ export class FarmSync {
 
   /** This farmer's change to tile `idx` was refused: take the host's state
    *  for it now, rather than shielding the change until it lapses. */
-  settleTile(idx: number, shared: JsonObject | null, now: number) {
+  settleTile(idx: number, shared: JsonRecord | null, now: number) {
     this.pendingTiles.delete(idx);
 
     if (this.farmEpoch !== null) {
@@ -217,7 +218,7 @@ export class FarmSync {
   }
 
   /** Fold the host's shared state into the local world. Call when it changes. */
-  adopt(shared: JsonObject, now: number) {
+  adopt(shared: JsonRecord, now: number) {
     const epoch = roomEpoch(shared);
 
     if (epoch !== null && (epoch !== this.farmEpoch || this.adoptWholeNext)) {
@@ -251,7 +252,7 @@ export class FarmSync {
 
   /** Let protections lapse: a change the host never echoed settles to the
    *  host's value (it refused, or the intent was lost). Call every frame. */
-  expire(shared: JsonObject | null, now: number) {
+  expire(shared: JsonRecord | null, now: number) {
     for (const [idx, pending] of this.pendingTiles) {
       if (now < pending.until) {
         continue;
@@ -277,7 +278,7 @@ export class FarmSync {
     }
   }
 
-  private adoptWhole(shared: JsonObject, now: number) {
+  private adoptWhole(shared: JsonRecord, now: number) {
     this.seen.clear();
 
     for (const [key, value] of Object.entries(shared)) {

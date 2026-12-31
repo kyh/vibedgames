@@ -1,6 +1,9 @@
+import { createMuteSetting } from "@repo/embed";
+import type { MuteAccessor } from "@repo/embed";
+
 import type { MatchEvent } from "./sim.ts";
 
-const KEY = "turbo-tackle:muted";
+const savedSound = createMuteSetting("turbo-tackle");
 
 type Cue = MatchEvent["type"] | "click" | "tick" | "boost" | "jet";
 
@@ -55,7 +58,6 @@ const activate = async (attempt: Promise<void>) => {
 };
 
 export class AudioEngine {
-  private off = false;
   private playing = false;
   private ctx?: AudioContext;
   private master?: GainNode;
@@ -63,24 +65,29 @@ export class AudioEngine {
   private jet: AudioBufferSourceNode | null = null;
   private readonly samples = new Map<Cue, AudioBuffer>();
 
-  constructor() {
-    try {
-      this.off = localStorage.getItem(KEY) === "1";
-    } catch {
-      this.off = false;
-    }
+  /** The speaker buttons' state. Call `set` from the tap itself, so the browser lets sound start. */
+  readonly mute: MuteAccessor = {
+    get: savedSound.get,
+    set: (muted) => {
+      savedSound.set(muted);
 
+      if (muted) {
+        this.sync();
+      } else {
+        this.unlock();
+        this.click();
+      }
+    },
+  };
+
+  constructor() {
     document.addEventListener("visibilitychange", () => {
       this.sync();
     });
   }
 
-  get muted() {
-    return this.off;
-  }
-
   unlock() {
-    if (this.off || document.hidden || typeof AudioContext === "undefined") {
+    if (savedSound.get() || document.hidden || typeof AudioContext === "undefined") {
       return;
     }
 
@@ -108,29 +115,13 @@ export class AudioEngine {
     }
   }
 
-  toggle() {
-    this.off = !this.off;
-
-    if (this.off) {
-      this.sync();
-    } else {
-      this.unlock();
-    }
-
-    try {
-      localStorage.setItem(KEY, this.off ? "1" : "0");
-    } catch {
-      // WARNING: A sandboxed iframe may block storage even when audio works.
-    }
-  }
-
   setPlaying(playing: boolean) {
     this.playing = playing;
     this.sync();
   }
 
   private sync() {
-    const audible = !this.off && !document.hidden;
+    const audible = !savedSound.get() && !document.hidden;
 
     if (this.master) {
       this.master.gain.value = audible ? 1 : 0;
@@ -147,7 +138,13 @@ export class AudioEngine {
   private play(cue: Cue, volume = 1) {
     const { ctx, master } = this;
 
-    if (!ctx || !master || this.off || document.hidden || (cue !== "click" && !this.playing)) {
+    if (
+      !ctx ||
+      !master ||
+      savedSound.get() ||
+      document.hidden ||
+      (cue !== "click" && !this.playing)
+    ) {
       return null;
     }
 
@@ -164,7 +161,7 @@ export class AudioEngine {
   }
 
   update(boosting: boolean) {
-    if (boosting && !this.jet && this.playing && !this.off && !document.hidden) {
+    if (boosting && !this.jet && this.playing && !savedSound.get() && !document.hidden) {
       this.play("boost");
       this.jet = this.play("jet");
     } else if (!boosting && this.jet) {

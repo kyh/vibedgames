@@ -1,5 +1,8 @@
+import type { MuteAccessor } from "@repo/embed";
+
+import { savedSound } from "./sound-pref.ts";
+
 import { music } from "./music.ts";
-import { isSoundOn, rememberSound } from "./sound-pref.ts";
 
 const SAMPLE_RATE = 44_100;
 const PITCH_JITTER_BASE = 0.94;
@@ -200,7 +203,7 @@ export class Sfx {
     const { duckBus } = this;
     const { master } = this;
 
-    if (!ctx || !duckBus || !master || ctx.state !== "running" || this.paused || !isSoundOn()) {
+    if (!ctx || !duckBus || !master || ctx.state !== "running" || this.paused || savedSound.get()) {
       return;
     }
 
@@ -237,7 +240,7 @@ export class Sfx {
   /** Muted/paused just zeroes the master gain — unlock/playback plumbing still runs. */
   sync() {
     if (this.master) {
-      this.master.gain.value = isSoundOn() && !this.paused ? MASTER_GAIN : 0;
+      this.master.gain.value = !savedSound.get() && !this.paused ? MASTER_GAIN : 0;
     }
   }
 
@@ -276,12 +279,16 @@ export const setAudioPaused = (paused: boolean) => {
   music.setPaused(paused);
 };
 
-/** Speaker buttons — one toggle for music + sfx, persisted. Returns the new state. */
-export const toggleSound = () => {
-  const on = !isSoundOn();
-  rememberSound(on);
-  sfx.sync();
-  music.sync();
+/** The one mute for music and effects, for every speaker button. Call `set` from the tap itself. */
+export const mute: MuteAccessor = {
+  get: savedSound.get,
+  set: (muted) => {
+    savedSound.set(muted);
+    sfx.sync();
+    music.sync();
 
-  return on;
+    if (!muted) {
+      unlockAudio();
+    }
+  },
 };

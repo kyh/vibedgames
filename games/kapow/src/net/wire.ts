@@ -1,4 +1,5 @@
 /* oxlint-disable no-bitwise -- bot positions pack as 12-bit values in two base64 digits */
+import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
 import { PICKUPS } from "../shared/constants.ts";
@@ -54,19 +55,11 @@ export const unpackBots = (s: string) => {
 
 type WireField = JsonValue | undefined;
 
-const isNumber = (v: WireField): v is number => Number.isFinite(v);
-
-const isString = (v: WireField): v is string =>
-  Object.prototype.toString.call(v) === "[object String]";
-
-const isRecord = (v: WireField): v is JsonRecord =>
-  Object.prototype.toString.call(v) === "[object Object]";
-
-export const num = (v: WireField, fallback = 0) => (isNumber(v) ? v : fallback);
-export const str = (v: WireField, fallback = "") => (isString(v) ? v : fallback);
+export const num = (v: WireField, fallback = 0) => (isJsonNumber(v) ? v : fallback);
+export const str = (v: WireField, fallback = "") => (isJsonString(v) ? v : fallback);
 
 export const rec = (v: WireField) => {
-  if (isRecord(v)) {
+  if (isJsonObject(v)) {
     return v;
   }
 

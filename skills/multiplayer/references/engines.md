@@ -1,13 +1,9 @@
 # Vanilla JS / Phaser / Three.js usage
 
-`PARTY_HOST` is the constant defined in [SKILL.md](../SKILL.md) → Party host.
-
 ```ts
 import { MultiplayerClient } from "@vibedgames/multiplayer";
 
 const client = new MultiplayerClient({
-  host: PARTY_HOST,
-  party: "vg-server",
   room: "my-game-room",
   initialState: { phase: "playing" },
   onEvent: (event, payload, from) => {
@@ -66,8 +62,6 @@ class GameScene extends Phaser.Scene {
 
   create() {
     this.client = new MultiplayerClient({
-      host: PARTY_HOST,
-      party: "vg-server",
       room: "phaser-room",
     });
     // Phaser never calls a Scene's destroy(); free the seat on SHUTDOWN.
@@ -104,7 +98,7 @@ class GameScene extends Phaser.Scene {
 ```ts
 import { FixedRate, Interpolator, MultiplayerClient, lerp } from "@vibedgames/multiplayer";
 
-const client = new MultiplayerClient({ host: PARTY_HOST, party: "vg-server", room: "three-room" });
+const client = new MultiplayerClient({ room: "three-room" });
 
 interface Pose {
   x: number;

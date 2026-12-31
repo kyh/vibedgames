@@ -25,7 +25,7 @@ Steal the red flag at B and touch the blue stand at A while your flag is home. T
 | Tide  | Tank     | Reef cannon           | Undertow pulls enemies in from up to 10 m        | Riptide damages and slows nearby foes for 3 seconds                                     |
 | Sol   | Support  | Sun blaster           | Halo gives nearby allies 2 seconds of armor      | Sunbeam heals up to 135 HP for the most injured visible ally within 28 m, including Sol |
 
-Move with WASD, jump with Space, aim with the mouse, hold left click to fire and press R to reload. If the browser blocks mouse capture, drag to aim or use the arrow keys. Press Esc to pause, change look speed or return to hero select. M toggles sound.
+Move with WASD, jump with Space, aim with the mouse, hold left click to fire and press R to reload. If the browser blocks mouse capture, drag to aim or use the arrow keys. Press Esc to pause, change look speed or return to hero select. A controller works too: sticks move and aim, RT fires, A jumps, B and Y use the two powers, X reloads and Start pauses. The game starts silent; turn sound on with the speaker on the hero screen or under Pause.
 
 Select Low motion under Controls or Pause to reduce camera movement and muzzle flashes and remove the speed lines. The game follows your system motion preference at startup. An orange trail on the health bar shows recent damage. The colored fill on each ability button tracks its cooldown.
 

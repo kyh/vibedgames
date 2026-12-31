@@ -1,11 +1,11 @@
-import { MultiplayerClient } from "@vibedgames/multiplayer";
-import type { JsonObject, JsonValue } from "../json.ts";
-import { isJsonNumber } from "../json.ts";
+import { isJsonNumber, MultiplayerClient } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
+import { isPlaytestRequested } from "@vibedgames/playtest";
 import { parseIntent } from "./intents.ts";
 import { Meter } from "./meter.ts";
 import type { FxRecord } from "./presentation.ts";
 import { parseFxBatch } from "./presentation.ts";
-import { INTENT_EVENT, MAX_PLAYERS, PARTY } from "./protocol.ts";
+import { INTENT_EVENT, MAX_PLAYERS } from "./protocol.ts";
 import type { Intent } from "./protocol.ts";
 import type { BoxState, CubeSpot, MatchState, NetFrame, NetMatch } from "./snapshot.ts";
 import {
@@ -16,24 +16,6 @@ import {
   parseFrame,
   parseMatch,
 } from "./snapshot.ts";
-
-const devPartyHost = () => {
-  const fallback = "http://localhost:8787";
-
-  if (!("location" in globalThis)) {
-    return fallback;
-  }
-
-  const p = new URLSearchParams(location.search).get("party");
-
-  if (p === null || p === "") {
-    return fallback;
-  }
-
-  return /^https?:\/\//u.test(p) ? p : `http://localhost:${p}`;
-};
-
-const MULTIPLAYER_HOST = import.meta.env.DEV ? devPartyHost() : "https://party.vibedgames.com";
 
 export interface SessionOptions {
   name: string;
@@ -93,7 +75,7 @@ interface Seen {
   fs: number | null;
 }
 
-const seenOf = (state: JsonObject) => {
+const seenOf = (state: JsonRecord) => {
   const { br, bx, cu, f, fs, m } = state;
 
   return { br, bx, cu, f, fs: isJsonNumber(fs) ? fs : null, m };
@@ -134,12 +116,11 @@ export class Session {
     this.name = options.name;
     this.client = new MultiplayerClient({
       fallbackMs: OFFLINE_FALLBACK_MS,
-      host: MULTIPLAYER_HOST,
       maxPlayers: MAX_PLAYERS,
+      offline: isPlaytestRequested(),
       onEvent: (event, payload, from) => {
         this.onEvent(event, payload, from);
       },
-      party: PARTY,
       room: options.room,
     });
     this.unsubscribe = this.client.subscribe(() => {
@@ -315,7 +296,7 @@ export class Session {
       return;
     }
 
-    const patch: JsonObject = {
+    const patch: JsonRecord = {
       br: world.broken,
       bx: world.boxes,
       cu: world.cubes,

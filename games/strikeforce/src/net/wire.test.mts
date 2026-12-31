@@ -1,10 +1,11 @@
+import { isJsonObject } from "@vibedgames/multiplayer";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { ROOM_PREFIX, decodeMatch, encodeMatch, q3, roomId } from "./protocol.ts";
 import { newMatch } from "./rules.ts";
 import { callsignOf } from "./players.ts";
-import { isRecord, nums, strs, vecAt, vecWire } from "./wire.ts";
+import { nums, strs, vecAt, vecWire } from "./wire.ts";
 
 test("nums accepts only arrays of finite numbers, at least min long", () => {
   assert.deepEqual(nums([1, 2.5, -3], 3), [1, 2.5, -3]);
@@ -14,12 +15,12 @@ test("nums accepts only arrays of finite numbers, at least min long", () => {
   assert.equal(nums(null), null);
 });
 
-test("strs keeps only strings; isRecord rejects arrays and null", () => {
+test("strs keeps only strings; isJsonObject rejects arrays and null", () => {
   assert.deepEqual(strs(["a", 1, "b", null]), ["a", "b"]);
   assert.deepEqual(strs("a"), []);
-  assert.equal(isRecord({ a: 1 }), true);
-  assert.equal(isRecord([1]), false);
-  assert.equal(isRecord(null), false);
+  assert.equal(isJsonObject({ a: 1 }), true);
+  assert.equal(isJsonObject([1]), false);
+  assert.equal(isJsonObject(null), false);
 });
 
 test("vectors round-trip through the wire at millimetre precision", () => {

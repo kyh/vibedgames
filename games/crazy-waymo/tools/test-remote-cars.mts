@@ -1,10 +1,9 @@
 import * as THREE from "three";
 import { FixedRate, netStats } from "@vibedgames/multiplayer";
-import type { PlayerMap } from "@vibedgames/multiplayer";
+import type { JsonRecord, PlayerMap } from "@vibedgames/multiplayer";
 
 import { blendPose, DROP_RADIUS, readRemoteState, RemoteCars } from "../src/net/remote-cars.ts";
 import { CAR, MP_INTEREST } from "../src/shared/constants.ts";
-import type { JsonObject } from "../src/shared/json.ts";
 import type { Surface } from "../src/vehicle/car.ts";
 
 type Check = (name: string, condition: boolean, detail?: string) => void;
@@ -24,14 +23,14 @@ const flat: Surface = { heightAt: () => 0, normalInto: (out) => out.set(0, 1, 0)
 interface Packet {
   arrive: number;
   id: string;
-  state: JsonObject;
+  state: JsonRecord;
 }
 
 const drive = (
   id: string,
   fromMs: number,
   toMs: number,
-  pose: (ms: number) => JsonObject | null,
+  pose: (ms: number) => JsonRecord | null,
   latency: (i: number) => number = () => 40,
 ) => {
   const rate = new FixedRate(20);
@@ -63,7 +62,7 @@ const cruise =
     z: 0,
   });
 
-const parkedAt = (x: number, extra: JsonObject = {}) => ({
+const parkedAt = (x: number, extra: JsonRecord = {}) => ({
   h: 0,
   skin: "waymo",
   vx: 0,
@@ -104,7 +103,7 @@ class Receiver {
     this.queue = [...this.queue, ...packets].toSorted((a, b) => a.arrive - b.arrive);
   }
 
-  patch(id: string, state: JsonObject) {
+  patch(id: string, state: JsonRecord) {
     const existing = this.players[id];
     this.players = {
       ...this.players,
