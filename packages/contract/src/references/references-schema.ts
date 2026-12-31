@@ -282,9 +282,7 @@ export const referencesAddEffectInput = z.object({
 
 export const referencesAddModelInput = z.object({
   model: modelMeta.describe("The model's `model.json`"),
-  model_url: z
-    .url({ protocol: /^https$/u })
-    .describe("Its `model.glb`: the `fileUrl` generate upload returned"),
+  model_url: z.url().describe("Its `model.glb`: the `fileUrl` generate upload returned"),
   ...pictures,
 });
 
