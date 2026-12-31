@@ -54,7 +54,9 @@ test("job status never mixes generation and recipe ids or cancels a recipe", () 
     ...generation,
     action: "result",
     logs: false,
+    wait_seconds: 0,
   });
+  assert.equal(jobStatusInput.parse({ ...generation, wait_seconds: 20 }).wait_seconds, 20);
   assert.equal(jobStatusInput.safeParse({ job_id, action: "cancel" }).success, false);
   assert.equal(jobStatusInput.safeParse({ job_id, ...generation }).success, false);
   assert.equal(jobStatusInput.safeParse({ request_id: "request" }).success, false);

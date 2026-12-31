@@ -813,7 +813,9 @@ export const RECIPES = {
         .trim()
         .min(1)
         .max(100_000)
-        .describe("Python with bpy and staged inputs available"),
+        .describe(
+          "Python with bpy and staged inputs available. For a long script, upload it, pass its URL in input_urls and run `exec(open(inputs[0]).read())`",
+        ),
       input_urls: z.array(mediaUrl("File available in the Python inputs list")).max(16).optional(),
     }),
   ),
@@ -846,18 +848,44 @@ export const RECIPES = {
   "blender-look": sceneJob(
     "Preview Blender scene",
     "Inspect a scene from several angles, its camera or animation frames. Returns PNGs.",
-    z.object({
-      ...scene,
-      mode: z
-        .enum(["angles", "camera", "frames", "viewport"])
-        .default("angles")
-        .describe("Preview angles, camera, frames or viewport"),
-      target: z.array(z.string()).max(64).optional().describe("Object names to frame"),
-      views: z.array(view).min(1).max(6).default(["front", "right", "top", "three_quarter"]),
-      frames: z.array(z.number().int()).min(1).max(8).optional(),
-      max_size: z.number().int().min(64).max(1024).default(512).describe("Longest edge in pixels"),
-      shading: z.enum(["solid", "rendered"]).default("rendered").describe("solid or rendered"),
-    }),
+    z
+      .object({
+        ...scene,
+        mode: z
+          .enum(["angles", "camera", "frames", "viewport"])
+          .default("angles")
+          .describe(
+            "`angles` shows this frame from each view, `frames` shows several frames from each view, `camera` shows this frame through the scene's own camera, `viewport` shows one view",
+          ),
+        target: z.array(z.string()).max(64).optional().describe("Object names to frame"),
+        views: z
+          .array(view)
+          .min(1)
+          .max(6)
+          .optional()
+          .describe(
+            "Where to look from; by default front, right, top and three_quarter for angles, and front for frames",
+          ),
+        frames: z
+          .array(z.number().int())
+          .min(1)
+          .max(8)
+          .optional()
+          .describe("Frame numbers for frames mode; by default six spread over the scene's range"),
+        max_size: z
+          .number()
+          .int()
+          .min(64)
+          .max(1024)
+          .default(512)
+          .describe("Longest edge in pixels"),
+        shading: z.enum(["solid", "rendered"]).default("rendered").describe("solid or rendered"),
+      })
+      .refine(
+        ({ frames, mode, views }) =>
+          mode !== "frames" || (frames?.length ?? 6) * (views?.length ?? 1) <= 24,
+        { error: "Ask for at most 24 pictures: fewer frames or fewer views." },
+      ),
   ),
   "blender-import-asset": sceneJob(
     "Import into Blender",

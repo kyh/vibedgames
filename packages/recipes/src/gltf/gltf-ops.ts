@@ -379,7 +379,7 @@ export const optimizeGlb = async (bytes: Uint8Array, options: OptimizeOptions) =
     await simplifyTo(doc, options.target_triangles, options.simplify_error, meshoptimizer);
   }
 
-  await doc.transform(dedup(), resample(), prune());
+  await doc.transform(dedup(), resample(), prune({ keepLeaves: !options.strip_meshes }));
   await compressWith(doc, options.compress, meshoptimizer);
 
   const out = await io.writeBinary(doc);
@@ -532,7 +532,7 @@ export const mergeClipsGlb = async (
     index += 1;
   }
 
-  await doc.transform(dedup(), prune());
+  await doc.transform(dedup(), prune({ keepLeaves: true }));
 
   const out = await io.writeBinary(doc);
 

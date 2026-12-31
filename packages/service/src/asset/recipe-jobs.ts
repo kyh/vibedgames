@@ -18,6 +18,7 @@ import { hasPositiveBalance } from "../credits/credit-ledger.ts";
 import {
   holdRecipe,
   releaseRecipe,
+  runningRecipeJobIds,
   settleRecipe,
   staleRecipeJobs,
 } from "../credits/recipe-metering.ts";
@@ -27,7 +28,7 @@ import { isReadableUrl, keyOfStoredUrl, storeFile } from "../storage/stored-file
 
 type RecipeFields = Readonly<Record<string, JsonValue | undefined>>;
 
-const MAX_RUNNING = 2;
+const MAX_RUNNING = 4;
 const JOB_ID = /^rcp_(?:tools|blender|browser|scene)_[\w-]{8,64}$/u;
 
 type JobState = RecipeJobState;
@@ -272,6 +273,14 @@ const follow = async (context: ORPCContext, jobId: string, waitSeconds: number) 
   return report(jobId, state);
 };
 
+const closeEnded = async (context: ORPCContext, jobId: string) => {
+  try {
+    await follow(context, jobId, 0);
+  } catch (error) {
+    console.error(`could not follow recipe job ${jobId}`, error);
+  }
+};
+
 const closeStale = async (context: ORPCContext, jobId: string) => {
   try {
     await follow(context, jobId, 0);
@@ -308,19 +317,34 @@ export const submitRecipe = async (
 
   const jobId = newRecipeJobId(name);
 
-  const held = await holdRecipe(
-    context.db,
-    { jobId, recipe: name, userId: user.id },
-    { allowed: gated ? hasPositiveBalance(user.id) : undefined, maxRunning: MAX_RUNNING },
-  );
+  const hold = async () =>
+    await holdRecipe(
+      context.db,
+      { jobId, recipe: name, userId: user.id },
+      { allowed: gated ? hasPositiveBalance(user.id) : undefined, maxRunning: MAX_RUNNING },
+    );
+
+  let held = await hold();
+
+  if (!held) {
+    await runInOrder(await runningRecipeJobIds(context.db, user.id), async (running) => {
+      await closeEnded(context, running);
+    });
+    held = await hold();
+  }
 
   if (!held) {
     if (gated) {
       await requirePositiveBalance(context.db, user.id);
     }
 
+    const running = await runningRecipeJobIds(context.db, user.id);
+
     throw new ORPCError("TOO_MANY_REQUESTS", {
-      message: `${MAX_RUNNING} recipe jobs are already running on this account; follow them with job status first.`,
+      data: {
+        guidance: "Call job_status with one of those job ids and wait_seconds, then call again.",
+      },
+      message: `${MAX_RUNNING} recipe jobs are already running on this account: ${running.join(", ")}.`,
     });
   }
 

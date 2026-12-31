@@ -73,7 +73,7 @@ const fetchModel = async (context: ORPCContext, url: string, label: string) => {
     ) {
       throw new ORPCError("PAYLOAD_TOO_LARGE", {
         cause: error,
-        message: `${label} is over ${MAX_ASSET_BYTES} bytes, more than this step holds in memory; shrink its textures first with \`vg asset texture-compress\`.`,
+        message: `${label} is over ${MAX_ASSET_BYTES} bytes, more than this step holds in memory; shrink its textures first with asset texture-compress, or a generated model with blender low-poly.`,
       });
     }
 
