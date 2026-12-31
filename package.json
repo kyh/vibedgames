@@ -49,7 +49,6 @@
     "dev:turbo-tackle": "turbo watch dev -F @repo/turbo-tackle...",
     "dev:cli": "turbo watch dev -F vibedgames...",
     "lint": "oxlint",
-    "r2:lifecycle": "pnpm -F @repo/web r2:lifecycle",
     "typecheck": "tsrs --noEmit && turbo run typecheck",
     "test": "turbo run test",
     "format": "oxfmt --check",
