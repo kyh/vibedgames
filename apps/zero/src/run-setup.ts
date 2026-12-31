@@ -1,5 +1,6 @@
 import { existsSync, writeFileSync } from "node:fs";
 
+import type { Effort } from "./codex-effort.ts";
 import type { RoleName } from "./agents.ts";
 import { inSandbox } from "./env.ts";
 import type { Reporter } from "./reporter.ts";
@@ -49,6 +50,8 @@ export interface AgentOptions {
   codexRoles: RoleName[];
   /** Model for codex-routed roles (ignored when codexRoles is empty). */
   codexModel: string;
+  /** How hard agents on codex think, if the model and the user's plan have that level. */
+  effort: Effort;
   maxTurns: number;
   /** Kill a subagent that emits no output for this long (ms; 0 disables). */
   idleTimeoutMs: number;
