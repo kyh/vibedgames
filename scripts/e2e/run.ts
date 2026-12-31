@@ -90,9 +90,13 @@ const runOne = async (
   await rm(dir, { force: true, recursive: true });
   await mkdir(dir, { recursive: true });
 
-  const context = await browser.newContext({
-    extraHTTPHeaders: { "cf-connecting-ip": clientIp },
-    viewport: VIEWPORT,
+  const context = await browser.newContext({ viewport: VIEWPORT });
+
+  // WARNING: only local sign-in requests may get this header; Cloudflare answers 403 to it, live game covers included.
+  await context.route(`${new URL(BASE_URL).origin}/api/auth/**`, async (route) => {
+    await route.continue({
+      headers: { ...route.request().headers(), "cf-connecting-ip": clientIp },
+    });
   });
 
   if (!flow.signsInItself) {
