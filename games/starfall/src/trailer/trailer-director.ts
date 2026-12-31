@@ -1,3 +1,5 @@
+import { runTrailer } from "@repo/embed/trailer";
+import type { TrailerScene } from "@repo/embed/trailer";
 import type Phaser from "phaser";
 import { OFFLINE_PLAYER_ID } from "@vibedgames/multiplayer";
 import type { Player, PlayerMap } from "@vibedgames/multiplayer";
@@ -7,8 +9,6 @@ import { GameScene } from "../scenes/game-scene.ts";
 import { ENEMY_SPECS } from "../shared/constants.ts";
 import type { EnemyKind, EnemyState, ShieldModKind, Vec } from "../shared/constants.ts";
 import { downTree, packSkills } from "../shared/upgrades.ts";
-import { runTrailer } from "./trailer-shell.ts";
-import type { TrailerScene } from "./trailer-shell.ts";
 import type { TrailerStageApi } from "./trailer-staging.ts";
 
 const TAU = Math.PI * 2;

@@ -1,6 +1,6 @@
 import type { Types } from "phaser";
 import { Game, Scale, Scenes, WEBGL } from "phaser";
-import { isEmbedded, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import { isEmbedded, requireWebGL, setPauseHandlers, watchContextLoss } from "@repo/embed";
 import {
   isPlaytestRequested,
   publishDiagnostics,
@@ -112,23 +112,10 @@ const boot = async () => {
   document.body.classList.toggle("embedded", isEmbedded());
 
   await fontReady;
-  const webgl = probeWebGL();
-
-  if (!webgl.ok) {
-    console.error(`WebGL unavailable: ${webgl.reason}`);
-    showWebGLVeil(webgl);
-
-    return;
-  }
+  requireWebGL();
 
   const game = new Game(config);
-  game.canvas.addEventListener("webglcontextlost", () => {
-    console.error("WebGL context lost");
-    showWebGLVeil(
-      { blocked: false, ok: false, reason: "context lost" },
-      "The browser stopped the graphics (usually low memory).",
-    );
-  });
+  watchContextLoss(game.canvas);
 
   const activeGame = () => {
     const scene = game.scene.getScene("Game");

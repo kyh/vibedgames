@@ -1,6 +1,7 @@
+import { isJsonNumber } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
+
 import { DAY_END_MIN, GAME_MIN_PER_REAL_SEC } from "../config.ts";
-import { isJsonNumber } from "../json.ts";
-import type { JsonObject, JsonValue } from "../json.ts";
 import type { Weather } from "../systems/weather.ts";
 
 /** The host clock as it rides the wire: `time` game-minutes at server time
@@ -63,7 +64,7 @@ export const clockPatch = (a: ClockAnchor) => ({
   cw: a.weather,
 });
 
-export const readClock = (shared: JsonObject) => {
+export const readClock = (shared: JsonRecord) => {
   const { ca: at, cd: day, cr: running, ct: time, cw: weather } = shared;
 
   if (!isJsonNumber(at) || !isJsonNumber(day) || !isJsonNumber(time) || !isWeather(weather)) {

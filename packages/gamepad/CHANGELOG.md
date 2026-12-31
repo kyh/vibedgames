@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added: `render.label` on the Phaser adapter sets the button labels'
+  `fontFamily`, and a fixed `size` if wanted, to match the game's own type.
+
 ## 0.1.4 — 2026-12-20
 
 - Added: aim buttons. `aim: true | { radius, deadZone }` on a fixed button turns

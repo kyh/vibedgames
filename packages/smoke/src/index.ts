@@ -5,6 +5,8 @@ import { setTimeout as wait } from "node:timers/promises";
 
 import type { z } from "zod";
 
+import { inheritedEnv } from "./env.ts";
+
 export interface PollOptions {
   timeoutMs: number;
   intervalMs?: number;
@@ -85,6 +87,8 @@ export const reachable = async (url: string) => {
 export interface ViteOptions {
   gameDir: string;
   port: number;
+  /** The party server its pages dial. Default: the local `pnpm dev:party`. */
+  partyHost?: string;
   url?: string;
   args?: readonly string[];
   timeoutMs?: number;
@@ -94,6 +98,7 @@ export interface ViteOptions {
 export const startVite = async ({
   args = [],
   gameDir,
+  partyHost = "http://localhost:8787",
   port,
   timeoutMs = 10_000,
   url,
@@ -103,7 +108,7 @@ export const startVite = async ({
   const vite: ChildProcess = spawn(
     path.join(gameDir, "node_modules/.bin/vite"),
     ["--port", String(port), "--strictPort", ...args],
-    { cwd: gameDir, stdio: "ignore" },
+    { cwd: gameDir, env: { ...inheritedEnv(), VITE_PARTY_HOST: partyHost }, stdio: "ignore" },
   );
 
   const up = await poll(

@@ -1,4 +1,5 @@
-import { isOfflineRequested } from "@repo/embed";
+import { readStored, writeStored } from "@repo/embed";
+import { isOfflineRequested } from "@vibedgames/multiplayer";
 
 import { mustGet, mustGetInput } from "./dom.ts";
 import type { Game } from "./game.ts";
@@ -7,24 +8,6 @@ import { MAX_NAME_LENGTH, roomId } from "./net/protocol.ts";
 const NAME_KEY = "showdown-name";
 const ROOM_KEY = "showdown-room";
 const DEFAULT_NAME = "Player";
-
-const readPreference = (key: string) => {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
-const savePreference = (key: string, value: string) => {
-  try {
-    localStorage.setItem(key, value);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 /** A display name for the wire: trimmed, capped, never empty. */
 export const cleanName = (raw: string | null | undefined) => {
@@ -35,18 +18,18 @@ export const cleanName = (raw: string | null | undefined) => {
 
 /** Player name for a quick-start boot: `?name` → localStorage → "Player". */
 export const chosenName = (params: URLSearchParams) =>
-  cleanName(params.get("name") ?? readPreference(NAME_KEY));
+  cleanName(params.get("name") ?? readStored(NAME_KEY));
 
 const readLobbyName = () => {
   const name = cleanName(mustGetInput("lobby-name").value);
-  savePreference(NAME_KEY, name);
+  writeStored(NAME_KEY, name);
 
   return name;
 };
 
 const readLobbyRoom = () => {
   const code = mustGetInput("lobby-room").value.trim();
-  savePreference(ROOM_KEY, code);
+  writeStored(ROOM_KEY, code);
 
   return roomId(code);
 };
@@ -54,9 +37,9 @@ const readLobbyRoom = () => {
 /** Wire the title screen's lobby controls. `?offline=1` drops the online affordances. */
 export const buildLobby = (game: Game, params: URLSearchParams) => {
   const nameInput = mustGetInput("lobby-name");
-  nameInput.value = cleanName(params.get("name") ?? readPreference(NAME_KEY) ?? "");
+  nameInput.value = cleanName(params.get("name") ?? readStored(NAME_KEY) ?? "");
   const roomInput = mustGetInput("lobby-room");
-  roomInput.value = params.get("room") ?? readPreference(ROOM_KEY) ?? "";
+  roomInput.value = params.get("room") ?? readStored(ROOM_KEY) ?? "";
   const online = mustGet("play-online");
 
   if (isOfflineRequested()) {

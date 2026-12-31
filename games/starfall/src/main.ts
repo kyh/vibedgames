@@ -1,6 +1,6 @@
+import { requireWebGL, watchContextLoss } from "@repo/embed";
 import type { Types } from "phaser";
 import { BlendModes, Core, Game, Renderer, Scale, WEBGL } from "phaser";
-import { probeWebGL, showWebGLVeil } from "@repo/embed";
 
 import { BootScene } from "./scenes/boot-scene.ts";
 import { GameScene } from "./scenes/game-scene.ts";
@@ -38,12 +38,7 @@ declare global {
 
 const ONE = 1;
 
-const webgl = probeWebGL();
-
-if (!webgl.ok) {
-  showWebGLVeil(webgl);
-  throw new Error(`WebGL unavailable: ${webgl.reason}`);
-}
+requireWebGL();
 
 const game = new Game(config);
 
@@ -59,13 +54,7 @@ const addLightPlainly = () => {
 
 game.events.once(Core.Events.READY, addLightPlainly);
 
-game.canvas.addEventListener("webglcontextlost", () => {
-  console.error("WebGL context lost");
-  showWebGLVeil(
-    { blocked: false, ok: false, reason: "context lost" },
-    "The browser stopped the graphics (usually low memory).",
-  );
-});
+watchContextLoss(game.canvas);
 
 if (import.meta.env.DEV) {
   window.__game = game;

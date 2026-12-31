@@ -1,3 +1,9 @@
+import {
+  isJsonNumber as isNum,
+  isJsonObject as isObj,
+  isJsonString as isStr,
+} from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 import * as THREE from "three";
 import type { SoundName } from "../audio-recipes.ts";
 import { isSoundName } from "../audio-recipes.ts";
@@ -5,8 +11,6 @@ import type { Bomb, Bullet, Combat } from "../combat/combat.ts";
 import type { Brawler } from "../entities/brawler.ts";
 import type { Effects } from "../fx/effects.ts";
 import type { Hud } from "../hud.ts";
-import type { JsonObject, JsonValue } from "../json.ts";
-import { isJsonNumber as isNum, isJsonObject as isObj, isJsonString as isStr } from "../json.ts";
 
 /** Effects methods that replay on guests, keyed by name. */
 export type FxMethod =
@@ -102,16 +106,16 @@ const FX_METHODS: ReadonlySet<string> = new Set<FxMethod>([
 
 const isFxMethod = (v: JsonValue | undefined): v is FxMethod => isStr(v) && FX_METHODS.has(v);
 
-const isFxRow = (v: JsonObject) =>
+const isFxRow = (v: JsonRecord) =>
   isFxMethod(v.m) && Array.isArray(v.a) && v.a.every((n) => isNum(n));
 
-const isSfxRow = (v: JsonObject) =>
+const isSfxRow = (v: JsonRecord) =>
   isStr(v.n) && isSoundName(v.n) && (v.x === null || isNum(v.x)) && (v.z === null || isNum(v.z));
 
-const isFloatRow = (v: JsonObject) =>
+const isFloatRow = (v: JsonRecord) =>
   isNum(v.x) && isNum(v.y) && isNum(v.z) && isStr(v.text) && isStr(v.cls);
 
-const isFeedRow = (v: JsonObject) =>
+const isFeedRow = (v: JsonRecord) =>
   (v.killer === null || isStr(v.killer)) &&
   isStr(v.victim) &&
   (v.kid === null || isStr(v.kid)) &&
@@ -119,18 +123,18 @@ const isFeedRow = (v: JsonObject) =>
 
 const isWhole = (v: JsonValue | undefined) => isNum(v) && Number.isSafeInteger(v);
 
-const isShotRow = (v: JsonObject) =>
+const isShotRow = (v: JsonRecord) =>
   ["i", "o", "s", "x", "z", "d", "v"].every((key) => isWhole(v[key]));
 
-const isLobRow = (v: JsonObject) =>
+const isLobRow = (v: JsonRecord) =>
   ["o", "s", "x", "y", "z", "tx", "tz"].every((key) => isWhole(v[key]));
 
-const isGoneRow = (v: JsonObject) => isWhole(v.i);
+const isGoneRow = (v: JsonRecord) => isWhole(v.i);
 
-const hasActor = (v: JsonObject) => v.o === undefined || isWhole(v.o);
+const hasActor = (v: JsonRecord) => v.o === undefined || isWhole(v.o);
 
-const isActorFxRow = (v: JsonObject) => isFxRow(v) && hasActor(v);
-const isActorSfxRow = (v: JsonObject) => isSfxRow(v) && hasActor(v);
+const isActorFxRow = (v: JsonRecord) => isFxRow(v) && hasActor(v);
+const isActorSfxRow = (v: JsonRecord) => isSfxRow(v) && hasActor(v);
 
 const rowGuard = (kind: JsonValue | undefined) => {
   if (!isStr(kind)) {

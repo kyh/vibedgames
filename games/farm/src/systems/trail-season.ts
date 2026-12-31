@@ -1,9 +1,10 @@
+import { isJsonObject } from "@vibedgames/multiplayer";
+
 import type { Season } from "../data/calendar.ts";
 import type { NpcId } from "../data/npcs.ts";
 import type { CropId } from "../data/crops.ts";
 import type { FishingSpot, FishId } from "../data/fish.ts";
 import { SEASONS, DAYS_PER_SEASON, seasonOfDay } from "../data/calendar.ts";
-import { isJsonObject } from "../json.ts";
 import type { SkillId } from "./skills.ts";
 
 interface Challenge {

@@ -1,9 +1,8 @@
+import { isJsonNumber, isJsonObject } from "@vibedgames/multiplayer";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { PlayerMap } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue, PlayerMap } from "@vibedgames/multiplayer";
 import { ARENA_BOT_FILL } from "../src/data/config.ts";
-import { isJsonNumber, isJsonObject } from "../src/data/json.ts";
-import type { JsonObject, JsonValue } from "../src/data/json.ts";
 import { CAMPS, SPAWNS } from "../src/data/map.ts";
 import { HostNet } from "../src/net/host-net.ts";
 import type { HostLink } from "../src/net/host-net.ts";
@@ -284,14 +283,14 @@ const PREDICTED = new Set([
   "y",
 ]);
 
-const fieldsOf = (unit: JsonObject | undefined, own: boolean) =>
+const fieldsOf = (unit: JsonRecord | undefined, own: boolean) =>
   Object.fromEntries(Object.entries(unit ?? {}).filter(([key]) => !own || !PREDICTED.has(key)));
 
 const sameWorld = (left: World, copy: World, ownId: string) => {
   const { units: _u, projectiles: _p, ...scalars } = encodeWorld(left);
   const { units: _cu, projectiles: _cp, ...copied } = encodeWorld(copy);
-  const wantWorld: JsonObject = scalars;
-  const gotWorld: JsonObject = copied;
+  const wantWorld: JsonRecord = scalars;
+  const gotWorld: JsonRecord = copied;
   near(gotWorld, wantWorld, "", "world");
   assert.deepEqual([...copy.units.keys()].toSorted(), [...left.units.keys()].toSorted());
 

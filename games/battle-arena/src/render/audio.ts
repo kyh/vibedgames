@@ -1,3 +1,5 @@
+import { createMuteSetting } from "@repo/embed";
+
 import type { DamageType } from "../data/config.ts";
 import type { AbilityKey } from "../sim/types.ts";
 import { Music } from "./music.ts";
@@ -42,23 +44,8 @@ const VOICE_CAP = 28;
 
 const jit = () => 0.92 + Math.random() * 0.16;
 
-export const readMuted = () => {
-  try {
-    return localStorage.getItem("ba-muted") !== "0";
-  } catch {
-    return true;
-  }
-};
-
-export const persistMuted = (on: boolean) => {
-  try {
-    localStorage.setItem("ba-muted", on ? "1" : "0");
-
-    return true;
-  } catch {
-    return false;
-  }
-};
+/** The player's saved choice, which the lobby also shows before a match has any audio. */
+export const savedSound = createMuteSetting("battle-arena");
 
 const D3 = 146.83;
 const F3 = 174.61;
@@ -90,7 +77,7 @@ export class Audio {
   private readonly voices = new VoicePool(48, 32);
   private readonly ambience = new VoicePool(8, 8);
   private group: VoiceGroup | null = null;
-  private preference = readMuted();
+  private preference = savedSound.get();
   private paused = false;
   private unlocked = false;
   private outcome: "playing" | "won" | "lost" | "unassigned" = "playing";
@@ -137,7 +124,7 @@ export class Audio {
     this.preference = on;
     this.mutedOverride = null;
 
-    persistMuted(on);
+    savedSound.set(on);
 
     if (!on && window.navigator?.userActivation?.isActive) {
       this.unlocked = true;

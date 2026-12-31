@@ -1,24 +1,8 @@
-const SOUND_KEY = "pong:sound";
+import { createMuteSetting } from "@repo/embed";
 
-const storageGet = (key: string) => {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
+const savedSound = createMuteSetting("pong");
 
-const storageSet = (key: string, value: string) => {
-  try {
-    window.localStorage.setItem(key, value);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-let muted = storageGet(SOUND_KEY) !== "1";
+let muted = savedSound.get();
 let paused = false;
 let ctx: AudioContext | null = null;
 
@@ -54,7 +38,7 @@ export const resumeSound = () => {
  *  even when no sound has played yet. */
 export const setMuted = (next: boolean) => {
   muted = next;
-  storageSet(SOUND_KEY, muted ? "0" : "1");
+  savedSound.set(muted);
 
   if (!muted) {
     resumeSound();

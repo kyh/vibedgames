@@ -1,7 +1,7 @@
+import { isCoarsePointer } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
 import { CHAMP_BY_ID, valAt } from "../data/champions.ts";
 import { abilityIcon } from "../data/icons.ts";
-import { isTouchInput } from "../input/touch.ts";
 import { ALL_ABILITY_KEYS } from "../sim/types.ts";
 import type { AbilityKey, Unit } from "../sim/types.ts";
 import { ensureTheme } from "./ui-theme.ts";
@@ -136,7 +136,7 @@ export class AbilityGuide {
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.title.textContent = `${CHAMP_BY_ID[champion]?.name ?? "Champion"} · Kit`;
 
-    const names = isTouchInput() ? TOUCH_KEYS : KEYS;
+    const names = isCoarsePointer() ? TOUCH_KEYS : KEYS;
 
     for (const [key, button] of this.buttons) {
       const ability = CHAMP_BY_ID[champion]?.abilities[key];

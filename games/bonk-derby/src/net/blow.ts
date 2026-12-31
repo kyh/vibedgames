@@ -1,3 +1,4 @@
+import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
 import type { JsonRecord } from "@vibedgames/multiplayer";
 
 import { BOOST_SPEED, RAM_DAMAGE, RAM_THROW, SPEED_THROW } from "../shared/constants.ts";
@@ -24,7 +25,7 @@ import {
   ZAP_STUN,
 } from "../sim/specials.ts";
 import { HOWS } from "./pose.ts";
-import { isJsonNumber, isJsonObject, isJsonString, numberOr } from "./wire.ts";
+import { numberOr } from "./wire.ts";
 import type { WireField } from "./wire.ts";
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));

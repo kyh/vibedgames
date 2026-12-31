@@ -1,7 +1,7 @@
+import { isJsonValue } from "@vibedgames/multiplayer";
 import type Phaser from "phaser";
 import { Math as PhaserMath, Scene } from "phaser";
 import { CHAR_FRAMES } from "../data/character.ts";
-import { isJsonValue } from "../json.ts";
 import { CROP_ORDER } from "../data/crops.ts";
 import { parseWorldMap } from "../world/worldmap.ts";
 import { setWorldMap, getWorldMap } from "../world/map-store.ts";

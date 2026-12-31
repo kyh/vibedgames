@@ -1,13 +1,19 @@
+import { isOfflineRequested } from "@vibedgames/multiplayer";
+
 import { KILL_GOAL_FFA } from "../data/config.ts";
-import { createSoundToggle, isOfflineRequested, watchControlContext } from "@repo/embed";
+import {
+  createSoundToggle,
+  isCoarsePointer,
+  readStored,
+  watchControlContext,
+  writeStored,
+} from "@repo/embed";
 import type { MuteAccessor } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad";
-import { readPreference, savePreference } from "../data/preferences.ts";
 import { AbilityGuide } from "../render/ability-guide.ts";
 import { CHAMPIONS } from "../data/champions.ts";
 import { buildControlsStrip, ensureControlCardStyle } from "../render/pause-overlay.ts";
 import { abilityIcon, portrait } from "../data/icons.ts";
-import { isTouchInput } from "../input/touch.ts";
 import { ALL_ABILITY_KEYS } from "../sim/types.ts";
 import type { AbilityKey } from "../sim/types.ts";
 import { HERO_CARD_EDGE, WIDE_LOBBY } from "../render/menu-stage.ts";
@@ -45,7 +51,7 @@ export interface MenuOpts {
 }
 
 const chooseHint = () => {
-  if (isTouchInput()) {
+  if (isCoarsePointer()) {
     return "tap a champion";
   }
 
@@ -272,7 +278,7 @@ export class Menu {
 
   private build() {
     const params = new URLSearchParams(location.search);
-    const name = params.get("name") ?? readPreference("ba-name") ?? "";
+    const name = params.get("name") ?? readStored("ba-name") ?? "";
     const offline = isOfflineRequested();
 
     const chips = CHAMPIONS.map(
@@ -573,8 +579,8 @@ export class Menu {
       return;
     }
 
-    savePreference("ba-champ", opts.champId);
-    savePreference("ba-name", opts.name);
+    writeStored("ba-champ", opts.champId);
+    writeStored("ba-name", opts.name);
     this.remove();
     this.opts.onStart(opts);
   }

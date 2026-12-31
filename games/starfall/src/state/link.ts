@@ -1,4 +1,6 @@
 import { MultiplayerClient } from "@vibedgames/multiplayer";
+import { isPlaytestRequested } from "@vibedgames/playtest";
+
 import type { WireRecord, WireValue } from "../net/wire-read.ts";
 import { now as simNow } from "../shared/clock.ts";
 import { INTEREST_RADIUS, OFFLINE_FALLBACK_MS } from "../shared/constants.ts";
@@ -16,7 +18,6 @@ interface LinkOptions {
 }
 
 interface ConnectOptions {
-  host: string;
   maxPlayers: number;
   /** Offline by intent (?offline=1, a playtest, the trailer): never dial. */
   offline: boolean;
@@ -83,15 +84,13 @@ export class Link {
   connect(options: ConnectOptions) {
     const client = new MultiplayerClient({
       fallbackMs: OFFLINE_FALLBACK_MS,
-      host: options.host,
       interest: { radius: INTEREST_RADIUS },
       maxPlayers: options.maxPlayers,
-      offline: options.offline,
+      offline: options.offline || isPlaytestRequested(),
       onClaim: (key, owner) => this.claimSink?.(key, owner),
       onEvent: (event, payload, from) => {
         this.inbox(event, payload, from);
       },
-      party: "vg-server",
       room: options.room,
     });
 

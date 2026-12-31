@@ -1,5 +1,8 @@
+import { readStored, writeStored } from "@repo/embed";
+import { isJsonNumber, isJsonObject } from "@vibedgames/multiplayer";
+
 import { getRuntimeMap } from "./map-file.ts";
-import { isFiniteJsonNumber, isJsonObject, parseJsonText } from "../shared/json.ts";
+import { parseJsonText } from "../shared/json.ts";
 
 interface CustomMapEdits {
   add: readonly (readonly [number, number])[];
@@ -51,7 +54,7 @@ export const loadLocalOverrides = () => {
   }
 
   try {
-    const raw = window.localStorage.getItem(MAP_OVERRIDES_KEY);
+    const raw = readStored(MAP_OVERRIDES_KEY);
 
     if (raw === null || raw === "") {
       return { add: [], floor: [], remove: [] };
@@ -73,7 +76,7 @@ export const loadLocalOverrides = () => {
       const out: [number, number][] = [];
 
       for (const c of v) {
-        if (Array.isArray(c) && isFiniteJsonNumber(c[0]) && isFiniteJsonNumber(c[1])) {
+        if (Array.isArray(c) && isJsonNumber(c[0]) && isJsonNumber(c[1])) {
           out.push([c[0], c[1]]);
         }
       }
@@ -88,8 +91,8 @@ export const loadLocalOverrides = () => {
       for (const c of fv) {
         if (
           Array.isArray(c) &&
-          isFiniteJsonNumber(c[0]) &&
-          isFiniteJsonNumber(c[1]) &&
+          isJsonNumber(c[0]) &&
+          isJsonNumber(c[1]) &&
           (c[2] === "plaza" || c[2] === "grass" || c[2] === "sand")
         ) {
           floor.push([c[0], c[1], c[2]]);
@@ -103,12 +106,5 @@ export const loadLocalOverrides = () => {
   }
 };
 
-export const saveLocalOverrides = (o: MapOverrides) => {
-  try {
-    window.localStorage.setItem(MAP_OVERRIDES_KEY, JSON.stringify(o));
-
-    return true;
-  } catch {
-    return false;
-  }
-};
+export const saveLocalOverrides = (o: MapOverrides) =>
+  writeStored(MAP_OVERRIDES_KEY, JSON.stringify(o));

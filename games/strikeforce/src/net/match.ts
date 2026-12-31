@@ -1,4 +1,4 @@
-import { FixedRate } from "@vibedgames/multiplayer";
+import { FixedRate, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
 import type { JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
 import type { NetDiagnostics } from "@vibedgames/playtest";
 import { Vector3 } from "three";
@@ -34,7 +34,7 @@ import {
   tick,
 } from "./rules.ts";
 import type { Fighter, MatchEvent, MatchState, Point } from "./rules.ts";
-import { isRecord, isStr, nums, vecAt, vecWire } from "./wire.ts";
+import { nums, vecAt, vecWire } from "./wire.ts";
 
 const HEAD_MULTIPLIER = 4;
 
@@ -101,7 +101,7 @@ const readShot = (payload: JsonValue, from: string) => {
   return {
     at: Number.isFinite(at) ? Number(at) : null,
     heard: performance.now(),
-    shooter: isStr(bot) && isBot(bot) ? bot : from,
+    shooter: isJsonString(bot) && isBot(bot) ? bot : from,
     wire,
   } satisfies HeardShot;
 };
@@ -554,7 +554,7 @@ export class Match implements NetHooks {
       const v = Array.isArray(payload) ? payload : [];
       const [victim, dmg, head] = v;
 
-      if (!isStr(victim) || !Number.isFinite(dmg)) {
+      if (!isJsonString(victim) || !Number.isFinite(dmg)) {
         return;
       }
 
@@ -610,7 +610,7 @@ export class Match implements NetHooks {
       this.view = decoded.state;
     }
 
-    if (isRecord(raw) && isStr(raw.bar) && this.game && this.match) {
+    if (isJsonObject(raw) && isJsonString(raw.bar) && this.game && this.match) {
       this.game.explosives.syncMask(raw.bar);
     }
   }
@@ -786,7 +786,7 @@ export class Match implements NetHooks {
     const { game } = this;
     const [killer, victim, head] = v;
 
-    if (!game || !isStr(killer) || !isStr(victim)) {
+    if (!game || !isJsonString(killer) || !isJsonString(victim)) {
       return;
     }
 

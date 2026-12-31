@@ -1,7 +1,8 @@
-import { parseJson } from "@vibedgames/multiplayer";
+import { clearStored, readStored, writeStored } from "@repo/embed";
+import { isJsonNumber, isJsonObject, isJsonString, parseJson } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
 import type { TrailRecord } from "./trail-season.ts";
 import { MAP_H, MAP_W } from "../config.ts";
-import { isJsonNumber, isJsonObject, isJsonString } from "../json.ts";
 import { CROPS } from "../data/crops.ts";
 import { HOME_REGION, REGION_NAMES } from "../world/regions.ts";
 import { generateFarm, SPAWN } from "../world/mapgen.ts";
@@ -10,7 +11,6 @@ import type { World, WorldObject } from "../world/world.ts";
 import type { WorldMap } from "../world/worldmap.ts";
 import { flood } from "./pathfind.ts";
 import type { Inventory } from "./inventory.ts";
-import type { JsonValue } from "../json.ts";
 import type { SkillsJSON } from "./skills.ts";
 import type { CollectionsJSON } from "./collections.ts";
 
@@ -301,7 +301,7 @@ export const loadSave = () => {
   }
 
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = readStored(KEY);
 
     if (raw === null) {
       return null;
@@ -320,25 +320,7 @@ export const writeSave = (d: SaveData) => {
     return { kind: "disabled" };
   }
 
-  try {
-    localStorage.setItem(KEY, JSON.stringify(d));
-
-    return { kind: "success" };
-  } catch {
-    return { kind: "failure" };
-  }
+  return { kind: writeStored(KEY, JSON.stringify(d)) ? "success" : "failure" };
 };
 
-export const clearSave = () => {
-  if (savesDisabled) {
-    return false;
-  }
-
-  try {
-    localStorage.removeItem(KEY);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
+export const clearSave = () => !savesDisabled && clearStored(KEY);

@@ -1,11 +1,11 @@
 import { parseJson, MAX_CLAIM_KEY_LENGTH } from "@vibedgames/multiplayer";
+import type { JsonRecord } from "@vibedgames/multiplayer";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { FARM_SEED, MAP_W } from "../src/config.ts";
 import { CROPS } from "../src/data/crops.ts";
 import type { Item } from "../src/data/items.ts";
-import type { JsonObject } from "../src/json.ts";
 import { ClaimBook } from "../src/net/claim-book.ts";
 import type { ClaimNet } from "../src/net/claim-book.ts";
 import { WORK_HOLD_MS, claimKey, claimPrefix, parseClaimKey } from "../src/net/claims.ts";
@@ -187,8 +187,8 @@ test("a claim key names its farm and target, and nothing else parses", () => {
 });
 
 const hosting = (host: Farmer) => {
-  const shared: JsonObject = {};
-  const writer = { updateSharedState: (patch: JsonObject) => Object.assign(shared, patch) };
+  const shared: JsonRecord = {};
+  const writer = { updateSharedState: (patch: JsonRecord) => Object.assign(shared, patch) };
 
   const sync = new FarmSync(
     { objectBack: () => {}, objectGone: () => {}, redrawTile: () => {}, world: () => host.world },

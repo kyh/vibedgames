@@ -1,5 +1,6 @@
-import type { JsonObject, JsonValue } from "../json.ts";
-import { isJsonNumber } from "../json.ts";
+import { isJsonNumber } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
+
 import { INPUT_HZ } from "./protocol.ts";
 
 export const DIRECTIONS = 32;
@@ -49,7 +50,7 @@ export const lookAngle = (look: number | null) =>
 const isInteger = (v: JsonValue | undefined): v is number => isJsonNumber(v) && Number.isInteger(v);
 
 /** Out-of-range or non-integer directions read as standing still; invalid aim releases facing. */
-export const parseInputState = (payload: JsonObject) => {
+export const parseInputState = (payload: JsonRecord) => {
   const { dir, look } = payload;
 
   return {

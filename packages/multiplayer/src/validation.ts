@@ -38,7 +38,22 @@ export const MAX_MESSAGE_BYTES = 1_048_576;
  */
 export const MAX_STATE_DEPTH = 32;
 
-const isJsonValue = (value: unknown): value is JsonValue => {
+/** Whether `value` is a JSON object: not a primitive, null or an array. */
+export const isJsonObject = (value: JsonValue | undefined): value is JsonRecord =>
+  Object.prototype.toString.call(value) === "[object Object]";
+
+export const isJsonString = (value: JsonValue | undefined): value is string =>
+  Object.prototype.toString.call(value) === "[object String]";
+
+/** Finite numbers only: JSON has no `NaN` or `Infinity`. */
+export const isJsonNumber = (value: JsonValue | undefined): value is number =>
+  Number.isFinite(value);
+
+export const isJsonBoolean = (value: JsonValue | undefined): value is boolean =>
+  value === true || value === false;
+
+/** Narrows anything (an engine's `any`-typed cache, a parse) to the plain JSON it holds. */
+export const isJsonValue = (value: unknown): value is JsonValue => {
   if (value === null || Number.isFinite(value)) {
     return true;
   }

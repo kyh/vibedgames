@@ -1,7 +1,7 @@
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { WALK_SPEED } from "../src/config.ts";
-import type { JsonObject, JsonValue } from "../src/json.ts";
 import { FarmerSender, farmerTrack, readFarmer } from "../src/net/farmer-wire.ts";
 import type { FarmerSample } from "../src/net/farmer-wire.ts";
 
@@ -13,8 +13,8 @@ const noise = (i: number) => {
 
 const isPrimitive = (v: JsonValue | undefined) => !(v instanceof Object);
 
-const delta = (prev: JsonObject, patch: JsonObject) => {
-  const out: JsonObject = {};
+const delta = (prev: JsonRecord, patch: JsonRecord) => {
+  const out: JsonRecord = {};
 
   for (const [key, value] of Object.entries(patch)) {
     if (!(isPrimitive(value) && Object.is(prev[key], value))) {
@@ -42,13 +42,13 @@ const STEP = WALK_SPEED / 60;
 
 interface Sent {
   at: number;
-  state: JsonObject;
+  state: JsonRecord;
 }
 
 const walkRoute = (frames: number, walking: (frame: number) => boolean) => {
   const sender = new FarmerSender();
   const sent: Sent[] = [];
-  const mine: JsonObject = {};
+  const mine: JsonRecord = {};
   let x = 100;
   let revision = 0;
   let clip = "";
@@ -124,8 +124,8 @@ test("a farmer sends primitives at 20 Hz on any frame rate; standing still costs
   }
 
   const sender = new FarmerSender();
-  const mine: JsonObject = {};
-  const wire: JsonObject[] = [];
+  const mine: JsonRecord = {};
+  const wire: JsonRecord[] = [];
   let x = 100;
 
   for (let frame = 0; frame < 120; frame += 1) {

@@ -1196,6 +1196,9 @@ importers:
       '@vibedgames/animation-lab':
         specifier: workspace:^
         version: link:../../packages/animation-lab
+      '@vibedgames/gamepad':
+        specifier: workspace:^
+        version: link:../../packages/gamepad
       '@vibedgames/playtest':
         specifier: workspace:^
         version: link:../../packages/playtest

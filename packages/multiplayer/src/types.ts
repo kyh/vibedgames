@@ -19,14 +19,16 @@ export type PatchSegment = string | number;
 export type PatchOp = [path: PatchSegment[], value: JsonValue] | [path: PatchSegment[]];
 
 export interface MultiplayerOptions {
-  host: string;
-  party: string;
+  /** The party server. Omit for the Vibedgames one; pass it only to run your own. */
+  host?: string;
+  /** The room worker on that server. Omit unless your own server names it differently. */
+  party?: string;
   room: string;
   /**
    * Start offline: never dial, and play a local room of one (see
    * `MultiplayerClient.goOffline`). For a game offline by intent, such as a
-   * `?offline=1` link, a trailer or a single-player mode, running the same
-   * code paths as online play.
+   * trailer or a single-player mode, running the same code paths as online
+   * play. A page opened with `?offline=1` starts offline without it.
    */
   offline?: boolean;
   /**

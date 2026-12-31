@@ -1,6 +1,6 @@
 import type { Types } from "phaser";
 import { Game, Scale, WEBGL } from "phaser";
-import { probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import { requireWebGL, setPauseHandlers, watchContextLoss } from "@repo/embed";
 import {
   isPlaytestRequested,
   publishDiagnostics,
@@ -40,22 +40,11 @@ declare global {
   }
 }
 
-const webgl = probeWebGL();
-
-if (!webgl.ok) {
-  showWebGLVeil(webgl);
-  throw new Error(`WebGL unavailable: ${webgl.reason}`);
-}
+requireWebGL();
 
 const game = new Game(config);
 
-game.canvas.addEventListener("webglcontextlost", () => {
-  console.error("WebGL context lost");
-  showWebGLVeil(
-    { blocked: false, ok: false, reason: "context lost" },
-    "The browser stopped the graphics (usually low memory).",
-  );
-});
+watchContextLoss(game.canvas);
 
 if (import.meta.env.DEV) {
   window.__game = game;

@@ -1,10 +1,10 @@
 import { parseJson, ServerClock } from "@vibedgames/multiplayer";
+import type { JsonRecord } from "@vibedgames/multiplayer";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { DAY_END_MIN, FARM_SEED, MAP_H, MAP_W, PENDING_EDIT_MS } from "../src/config.ts";
 import { CROP_ORDER, CROPS } from "../src/data/crops.ts";
-import type { JsonObject } from "../src/json.ts";
 import { anchorClock, clockPatch, clockTime, readClock, turnDay } from "../src/net/clock-sync.ts";
 import { FarmSync, objectKey, roomEpoch } from "../src/net/farm-sync.ts";
 import {
@@ -59,14 +59,14 @@ const syncOver = (world: World) => {
 };
 
 const room = () => {
-  let shared: JsonObject = {};
-  const patches: JsonObject[] = [];
+  let shared: JsonRecord = {};
+  const patches: JsonRecord[] = [];
 
   return {
     patches,
     shared: () => shared,
     writer: {
-      updateSharedState: (patch: JsonObject) => {
+      updateSharedState: (patch: JsonRecord) => {
         patches.push(patch);
         shared = { ...shared, ...patch };
       },
