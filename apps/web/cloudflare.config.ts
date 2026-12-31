@@ -36,6 +36,11 @@ const issueTrackerSecrets = {
   GITHUB_ISSUES_TOKEN: bindings.secret(),
 };
 
+const storageSecrets = {
+  R2_ACCESS_KEY_ID: bindings.secret(),
+  R2_SECRET_ACCESS_KEY: bindings.secret(),
+};
+
 // WARNING: only production binds the recipe Worker; a Preview would otherwise run jobs on prod containers.
 const recipeService = {
   MEDIA_JOBS: bindings.worker({ worker: "vibedgames-media" }),
@@ -51,6 +56,7 @@ const optionalSecrets = {
   ...reviewerSecrets,
   ...emailSecrets,
   ...issueTrackerSecrets,
+  ...storageSecrets,
 };
 
 const PRODUCTION_HOSTS: string[] = [
@@ -63,6 +69,8 @@ const PREVIEW_HOSTS: string[] = ["*-vibedgames-web.*.workers.dev"];
 
 const LOCAL_HOSTS: string[] = ["localhost:*", "127.0.0.1:*"];
 
+const S3_URL = "https://2afe2480349f71d80252735bbade2c93.r2.cloudflarestorage.com";
+
 // WARNING: a Preview binds only preview D1/R2; never let it reach the prod database or bucket.
 const previewEnv = {
   ...secrets,
@@ -71,6 +79,7 @@ const previewEnv = {
   GAMES_BUCKET: bindings.r2({ name: "vibedgames-games-preview" }),
   OAUTH_PROXY_URL: bindings.text("https://www.vibedgames.com"),
   PRODUCTION_URL: bindings.text(""),
+  R2_BUCKET_URL: bindings.text(`${S3_URL}/vibedgames-games-preview`),
 };
 
 const productionEnv = {
@@ -80,6 +89,7 @@ const productionEnv = {
   GAMES_BUCKET: bindings.r2({ name: "vibedgames-games" }),
   OAUTH_PROXY_URL: bindings.text("https://www.vibedgames.com"),
   PRODUCTION_URL: bindings.text("https://www.vibedgames.com"),
+  R2_BUCKET_URL: bindings.text(`${S3_URL}/vibedgames-games`),
 };
 
 export default defineConfig(({ isPreview, mode }) => {

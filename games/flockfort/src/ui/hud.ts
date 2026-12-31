@@ -277,6 +277,7 @@ export class Hud {
   private readonly banner = el("div", "banner");
   private readonly feed = el("div", "feed");
   private readonly results = el("div", "results");
+  private readonly rerun = el("div", "rerun");
   private readonly coach = el("div", "coach patch");
   private readonly wait = el("div", "wait patch");
   private avoidAt = 0;
@@ -330,12 +331,14 @@ export class Hud {
       this.stick,
       bottom,
       this.skills,
+      this.rerun,
       this.results,
       this.title,
       this.picker.root,
     );
 
     this.results.hidden = true;
+    this.rerun.hidden = true;
     this.coach.hidden = true;
     this.wait.hidden = true;
     this.stick.hidden = true;
@@ -694,7 +697,7 @@ export class Hud {
   }
 
   /** While caught: which way the nearest free friend is, and how far. */
-  waitFor(friend: { name: string; x: number; y: number } | null, me: Unit | null, shut: number) {
+  waitFor(friend: { name: string; x: number; y: number } | null, me: Unit | null) {
     this.wait.hidden = me?.puff !== true;
 
     if (!me || !me.puff) {
@@ -703,9 +706,7 @@ export class Hud {
 
     this.waitArrow.hidden = friend === null;
 
-    if (shut > 0) {
-      set(this.waitText, `Wolves are shut out for ${Math.ceil(shut)} s. Hang on!`);
-    } else if (friend) {
+    if (friend) {
       set(this.waitText, `${friend.name} can free you with one touch.`);
     } else {
       set(this.waitText, "Nobody is left to free you.");
@@ -901,6 +902,22 @@ export class Hud {
     for (const i of grove) {
       const color = (lit(i) ? bright : dull) ?? map.wood;
       dot(g, ((i % GRID) + 0.5) * s, (Math.floor(i / GRID) + 0.5) * s, 0.85 * s, color);
+    }
+  }
+
+  /** Frame the play of the round, or take the frame away. */
+  showReplay(line: string | null) {
+    this.root.classList.toggle("replaying", line !== null);
+    this.rerun.hidden = line === null;
+
+    if (line !== null) {
+      const touch = document.body.classList.contains("touch");
+      this.rerun.replaceChildren(
+        el("p", "rerun-title", "Play of the round"),
+        el("p", "rerun-line", line),
+        el("p", "rerun-skip", touch ? "Tap to skip" : "Click or press Enter to skip"),
+        el("i", "rerun-wipe"),
+      );
     }
   }
 

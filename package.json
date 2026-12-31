@@ -13,6 +13,8 @@
     "db:seed-local": "pnpm -F db exec node d1-execute.ts --file seed.sql",
     "db:local": "pnpm db:push && pnpm db:seed-local",
     "admin:create": "node scripts/create-admin.ts",
+    "cover:add": "node apps/cli/scripts/add-cover.ts",
+    "reference:add": "node apps/cli/scripts/add-reference.ts",
     "invite:create": "pnpm -F @repo/service invite:create",
     "sign-in-code": "pnpm --silent -F @repo/service sign-in-code",
     "smoke": "node scripts/smoke.ts",

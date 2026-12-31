@@ -1,6 +1,8 @@
+import { REFERENCE_META } from "@repo/contract/references/references-schema";
 import { ORPCError } from "@orpc/server";
 
 import { os, rejectApiKey, requireAdmin, requireSession } from "../orpc.ts";
+import { openArchive } from "./reference-archive.ts";
 import { addCapture, advanceRecording, recutRecording } from "./reference-captures.ts";
 import { addPrefab, readCode } from "./reference-prefabs.ts";
 import { addModel } from "./reference-models.ts";
@@ -35,17 +37,19 @@ const searchGuidance = (found: number, input: { query: string }) =>
     : "Open the closest ones with references get before building. A capture shows what good looks like; a prefab is source code to start from; a model is a file to load. Set `engine` to `three` or `phaser` to leave out prefabs your game cannot use.";
 
 export const referencesRouter = {
-  addCapture: contributor.addCapture.handler(async ({ context, input }) =>
-    managedReferenceView(context, await addCapture(context, input, context.session.user.id)),
-  ),
+  add: contributor.add.handler(async ({ context, input }) => {
+    const { archive_url: archiveUrl, ...capture } = input;
+    const { id: createdBy } = context.session.user;
 
-  addPrefab: contributor.addPrefab.handler(async ({ context, input }) =>
-    managedReferenceView(context, await addPrefab(context, input, context.session.user.id)),
-  ),
+    if (archiveUrl === undefined) {
+      return managedReferenceView(context, await addCapture(context, capture, createdBy));
+    }
 
-  addModel: contributor.addModel.handler(async ({ context, input }) =>
-    managedReferenceView(context, await addModel(context, input, context.session.user.id)),
-  ),
+    const archive = await openArchive(context, archiveUrl);
+    const add = archive.meta === REFERENCE_META.model ? addModel : addPrefab;
+
+    return managedReferenceView(context, await add(context, archive, createdBy));
+  }),
 
   delete: admin.delete.handler(async ({ context, input }) => {
     await removeReference(context, input.id);

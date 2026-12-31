@@ -22,7 +22,7 @@ export const pauseOverlay = createPauseOverlay({
       title: "Stacking",
     },
     {
-      body: "One bite turns a sheep into a puff, stuck in the pen in the middle. Any free sheep that touches a puff frees it. Wolves who hang round the pen too long are shut out of it for a while. The flock wins if one sheep is still free at the bell.",
+      body: "One bite turns a sheep into a puff, stuck in the pen in the middle. Any free sheep that touches a puff frees it. The flock wins if one sheep is still free at the bell.",
       title: "Caught and rescued",
     },
     {

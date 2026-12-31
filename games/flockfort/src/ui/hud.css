@@ -578,6 +578,100 @@ input {
 .hud.picking > :not(.picker) {
   visibility: hidden;
 }
+.hud.replaying:not(.picking) > :not(.rerun) {
+  visibility: hidden;
+  transition: none;
+}
+.hud.picking > .rerun {
+  display: none;
+}
+.rerun {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--cream);
+  text-align: center;
+}
+.rerun[hidden] {
+  display: none;
+}
+.rerun::before,
+.rerun::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: calc(9vh + var(--safe-t));
+  background: var(--ink);
+  animation: bar 0.4s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+.rerun::before {
+  top: 0;
+  --from: -100%;
+}
+.rerun::after {
+  bottom: 0;
+  --from: 100%;
+}
+@keyframes bar {
+  from {
+    transform: translateY(var(--from));
+  }
+}
+.rerun > p {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+}
+.rerun > .rerun-title {
+  margin-top: calc(4.5vh + var(--safe-t) - 0.62em);
+  padding: 0 0.7em;
+  border-radius: 0.5em;
+  font-size: clamp(20px, min(5.4vh, 6vw), 44px);
+  font-weight: 800;
+  line-height: 1.24;
+  color: var(--ink);
+  background: var(--gold);
+  box-shadow: 0 0 0 3px var(--ink);
+  rotate: -1.5deg;
+  animation: drop-in 0.45s 0.25s cubic-bezier(0.2, 1.7, 0.4, 1) backwards;
+}
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-40px) scale(0.6);
+  }
+}
+.rerun > .rerun-line {
+  margin-top: auto;
+  height: 9vh;
+  display: grid;
+  place-items: center;
+  font-size: clamp(16px, min(4vh, 4.4vw), 32px);
+  font-weight: 700;
+}
+.rerun > .rerun-skip {
+  position: absolute;
+  right: calc(18px + var(--safe-r));
+  bottom: calc(9vh + var(--safe-b) + 10px);
+  font-size: 15px;
+  text-shadow:
+    0 0 4px var(--ink),
+    0 1px 2px var(--ink);
+}
+.rerun-wipe {
+  position: absolute;
+  inset: 0;
+  background: var(--cream);
+  opacity: 0;
+  animation: wipe 0.42s ease-out;
+}
+@keyframes wipe {
+  from {
+    opacity: 1;
+  }
+}
 .hud.over:not(.picking) > :not(.results):not(.title) {
   visibility: hidden;
 }

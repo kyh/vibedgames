@@ -12,6 +12,7 @@ import type { UpstreamReply, UpstreamRequest } from "../upstream.test-utils.ts";
 import { startD1 } from "../d1.test-utils.ts";
 import { createAuth } from "../identity/auth.ts";
 import { API_KEY_SESSION_PREFIX } from "../identity/api-key.ts";
+import { sourceArchive } from "../games/source-archive.ts";
 import { startUpstream } from "../upstream.test-utils.ts";
 import { referenceMediaKey } from "./reference-media.ts";
 import { referencesRouter } from "./references-router.ts";
@@ -150,35 +151,48 @@ after(fal.close);
 const auth = createAuth({ baseURL: "http://localhost:3000", db, secret: "test-secret" });
 const now = new Date();
 
-const base64 = (...bytes: number[]) => btoa(String.fromCodePoint(...bytes));
-
-const SHEET = base64(0xff, 0xd8, 0xff, 0xe0);
-const PREVIEW = base64(0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70);
+const SHEET = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0);
+const PREVIEW = Uint8Array.of(0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70);
 
 const RING = 'import { spread } from "../layers.ts";\nexport const ring = spread;';
 
-const ringUpload = (name = "Shockwave ring") => ({
-  prefab: {
+type Files = Record<string, string | Uint8Array>;
+
+const archiveOf = async (files: Files) => {
+  const key = `files/${crypto.randomUUID()}/reference.tgz`;
+
+  const archive = await sourceArchive(
+    Object.entries(files).map(([path, body]) => ({
+      path,
+      read: async () => await Promise.resolve(Uint8Array.from(Buffer.from(body))),
+    })),
+  );
+
+  await bucket.put(key, archive);
+
+  return { archive_url: `${SITE}/${key}` };
+};
+
+const ringFiles = (name = "Shockwave ring") => ({
+  "layers.ts": "export const spread = 1;",
+  "shockwave-ring/prefab.json": JSON.stringify({
     controls: [],
     cost: { draw_calls: 2, particles: 40 },
     credit: null,
     description: "A ring of dust races out from a heavy landing.",
     duration_ms: 600,
-    engine: "three" as const,
+    engine: "three",
     id: "shockwave-ring",
     name,
     notes: [],
     tags: ["impact", "ground"],
     timings: [],
     usage: "ring.play({ at })",
-  },
-  files: [
-    { content: RING, path: "shockwave-ring/shockwave-ring.ts" },
-    { content: "export const warm = 1;", path: "warm.ts" },
-    { content: "export const spread = 1;", path: "layers.ts" },
-  ],
-  preview: PREVIEW,
-  sheet: SHEET,
+  }),
+  "shockwave-ring/preview.mp4": PREVIEW,
+  "shockwave-ring/sheet.jpg": SHEET,
+  "shockwave-ring/shockwave-ring.ts": RING,
+  "warm.ts": "export const warm = 1;",
 });
 
 const contextAs = (role: string, token = "session-token") => {
@@ -240,7 +254,7 @@ const contextAs = (role: string, token = "session-token") => {
 const admin = contextAs("admin");
 
 const add = async (input: { prefabs?: string[]; name?: string } = {}) =>
-  await call(referencesRouter.addCapture, { video_url: VIDEO, ...input }, { context: admin });
+  await call(referencesRouter.add, { video_url: VIDEO, ...input }, { context: admin });
 
 const finishJob = async (id: string) => {
   const row = await db.query.reference.findFirst({ where: { id } });
@@ -272,7 +286,7 @@ beforeEach(async () => {
 });
 
 const addRing = async (name?: string) =>
-  await call(referencesRouter.addPrefab, ringUpload(name), { context: admin });
+  await call(referencesRouter.add, await archiveOf(ringFiles(name)), { context: admin });
 
 const spinner = () => {
   const json = JSON.stringify({
@@ -293,16 +307,12 @@ const spinner = () => {
   return Buffer.concat([head, text]);
 };
 
-const MODEL = `files/${crypto.randomUUID()}/model.glb`;
-
-const addSpinner = async (file: Uint8Array | string = spinner(), id = "spinner") => {
-  await bucket.put(MODEL, file);
-  const { preview, sheet: frames } = ringUpload();
-
-  return await call(
-    referencesRouter.addModel,
-    {
-      model: {
+const addSpinner = async (file: Uint8Array | string = spinner(), id = "spinner") =>
+  await call(
+    referencesRouter.add,
+    await archiveOf({
+      [`${id}/model.glb`]: file,
+      [`${id}/model.json`]: JSON.stringify({
         credit: null,
         description: "A triangle that turns.",
         id,
@@ -311,14 +321,12 @@ const addSpinner = async (file: Uint8Array | string = spinner(), id = "spinner")
         tags: ["character"],
         timings: [],
         usage: "load it",
-      },
-      model_url: `${SITE}/${MODEL}`,
-      preview,
-      sheet: frames,
-    },
+      }),
+      [`${id}/preview.mp4`]: PREVIEW,
+      [`${id}/sheet.jpg`]: SHEET,
+    }),
     { context: admin },
   );
-};
 
 const show = async (id: string, visibility: "private" | "public") =>
   await call(referencesRouter.update, { id, visibility }, { context: admin });
@@ -368,7 +376,11 @@ describe("references", () => {
     );
 
     assert.ok(opened.kind === "prefab");
-    assert.deepEqual(opened.files, ringUpload().files);
+    assert.deepEqual(opened.files, [
+      { content: RING, path: "shockwave-ring/shockwave-ring.ts" },
+      { content: "export const warm = 1;", path: "warm.ts" },
+      { content: "export const spread = 1;", path: "layers.ts" },
+    ]);
 
     const stored = await bucket.get(
       referenceMediaKey(sheetPath.replace("/references/media/", "")) ?? "",
@@ -410,7 +422,11 @@ describe("references", () => {
     const bundle = await bundleOf(id);
 
     await assert.rejects(
-      call(referencesRouter.addPrefab, { ...ringUpload(), sheet: PREVIEW }, { context: admin }),
+      call(
+        referencesRouter.add,
+        await archiveOf({ ...ringFiles(), "shockwave-ring/sheet.jpg": PREVIEW }),
+        { context: admin },
+      ),
       { code: "BAD_REQUEST" },
     );
 
@@ -481,19 +497,52 @@ describe("references", () => {
   });
 
   test("a prefab with missing code or a wrong picture is refused and leaves nothing behind", async () => {
-    const upload = ringUpload();
+    const ring = ringFiles();
+    const { "layers.ts": _layers, ...withoutShared } = ring;
+    const { "warm.ts": _warm, ...withoutWarmUp } = ring;
+    const { "shockwave-ring/prefab.json": about, ...withoutAbout } = ring;
+
+    const refused: [Files, RegExp][] = [
+      [withoutShared, /layers\.ts/u],
+      [withoutWarmUp, /warm\.ts/u],
+      [withoutAbout, /holds 0 references/u],
+      [{ ...withoutAbout, "other/prefab.json": about }, /name the folder after its id/u],
+      [{ ...ring, "other/prefab.json": about }, /holds 2 references/u],
+      [{ ...ring, "shockwave-ring/prefab.json": "{" }, /not valid JSON/u],
+      [{ ...ring, "shockwave-ring/prefab.json": "{}" }, /description/u],
+      [{ ...ring, "shockwave-ring/sheet.jpg": PREVIEW }, /not a JPEG/u],
+      [{ ...ring, "shockwave-ring/preview.mp4": SHEET }, /not an MP4/u],
+      [{ ...ring, "shockwave-ring/preview.mp4": new Uint8Array(2_700_000) }, /bytes each/u],
+    ];
+
+    await Promise.all(
+      refused.map(async ([files, message]) => {
+        const upload = await archiveOf(files);
+
+        await assert.rejects(call(referencesRouter.add, upload, { context: admin }), {
+          code: "BAD_REQUEST",
+          message,
+        });
+      }),
+    );
+
+    assert.deepEqual(await visibilities(), {});
+  });
+
+  test("an upload is one file of ours, and a folder describes itself", async () => {
+    const ring = await archiveOf(ringFiles());
 
     const refused = [
-      { ...upload, files: upload.files.filter(({ path }) => path !== "layers.ts") },
-      { ...upload, files: upload.files.filter(({ path }) => path !== "warm.ts") },
-      { ...upload, sheet: PREVIEW },
-      { ...upload, preview: SHEET },
-      { ...upload, files: [...upload.files, { content: "1", path: "../../escape.ts" }] },
+      {},
+      { ...ring, video_url: VIDEO },
+      { ...ring, name: "Another name" },
+      { archive_url: "https://example.com/ring.tgz" },
+      { archive_url: `${SITE}/files/${crypto.randomUUID()}/gone.tgz` },
     ];
 
     await Promise.all(
       refused.map(async (input) => {
-        await assert.rejects(call(referencesRouter.addPrefab, input, { context: admin }), {
+        await assert.rejects(call(referencesRouter.add, input, { context: admin }), {
           code: "BAD_REQUEST",
         });
       }),
@@ -504,12 +553,15 @@ describe("references", () => {
 
   test("only an admin adds prefabs, and an API key cannot change who sees one", async () => {
     await assert.rejects(
-      call(referencesRouter.addPrefab, ringUpload(), { context: contextAs("user") }),
+      call(referencesRouter.add, await archiveOf(ringFiles()), { context: contextAs("user") }),
       { code: "FORBIDDEN" },
     );
 
     const keyed = contextAs("admin", `${API_KEY_SESSION_PREFIX}key-1`);
-    const { id } = await call(referencesRouter.addPrefab, ringUpload(), { context: keyed });
+
+    const { id } = await call(referencesRouter.add, await archiveOf(ringFiles()), {
+      context: keyed,
+    });
 
     await assert.rejects(
       call(referencesRouter.update, { id, visibility: "public" }, { context: keyed }),
@@ -611,12 +663,12 @@ describe("references", () => {
 
   test("only an admin adds captures, and an API key adds but never publishes", async () => {
     await assert.rejects(
-      call(referencesRouter.addCapture, { video_url: VIDEO }, { context: contextAs("user") }),
+      call(referencesRouter.add, { video_url: VIDEO }, { context: contextAs("user") }),
       { code: "FORBIDDEN" },
     );
 
     const keyed = contextAs("admin", `${API_KEY_SESSION_PREFIX}key-1`);
-    const added = await call(referencesRouter.addCapture, { video_url: VIDEO }, { context: keyed });
+    const added = await call(referencesRouter.add, { video_url: VIDEO }, { context: keyed });
 
     await assert.rejects(
       call(referencesRouter.update, { id: added.id, visibility: "public" }, { context: keyed }),
@@ -626,11 +678,7 @@ describe("references", () => {
 
   test("a recording from another host is refused and leaves no capture behind", async () => {
     await assert.rejects(
-      call(
-        referencesRouter.addCapture,
-        { video_url: "https://example.com/clip.mp4" },
-        { context: admin },
-      ),
+      call(referencesRouter.add, { video_url: "https://example.com/clip.mp4" }, { context: admin }),
       { code: "BAD_REQUEST" },
     );
 
@@ -685,7 +733,7 @@ describe("references", () => {
     const credit = { name: "Team Cherry", url: "https://www.teamcherry.com.au" };
 
     const added = await call(
-      referencesRouter.addCapture,
+      referencesRouter.add,
       { credit, game: "Hollow Knight", image_url: `${SITE}/${upload}`, tags: ["hud"] },
       { context: admin },
     );
@@ -726,7 +774,7 @@ describe("references", () => {
       { image_url: "https://example.com/hud.png" },
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- each one is refused before the next is sent
-      await assert.rejects(call(referencesRouter.addCapture, input, { context: admin }), {
+      await assert.rejects(call(referencesRouter.add, input, { context: admin }), {
         code: "BAD_REQUEST",
       });
     }

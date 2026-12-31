@@ -230,6 +230,8 @@ export class Fx {
 
   /** Names over heads, which words keep off. */
   names: { x: number; y: number; z: number; half: number }[] = [];
+  /** Words stay below this, measured along the screen's own up. */
+  brim = Infinity;
   /** Whose faces nothing may fly across. */
   faces: { x: number; y: number; z: number; r: number }[] = [];
 
@@ -768,8 +770,10 @@ export class Fx {
       return;
     }
 
+    const over = text === "Caught!" || text === "Close call!";
+
     for (const w of this.words) {
-      if (text === "Caught!" && w.text === "Miss!" && Math.hypot(w.x - x, w.z - z) < 7) {
+      if (over && w.text === "Miss!" && Math.hypot(w.x - x, w.z - z) < 7) {
         w.born = Math.min(w.born, now - 0.7);
       }
     }
@@ -798,12 +802,14 @@ export class Fx {
 
   private room(word: Spot & { half: number; right: number; size: number; up: number }) {
     const tall = 0.42 * word.size;
+    const top = word.y * EYE.z - word.z * EYE.y + RISE + tall - this.brim;
     let best = { right: word.right, up: word.up };
     let least = Infinity;
 
-    for (const up of [0, 0.7, 1.4, 2.1, 2.8, -0.8, -1.6]) {
+    for (const up of [0, 0.7, 1.4, 2.1, 2.8, -0.8, -1.6, -2.4, -3.2]) {
       for (const right of [0, -0.8, 0.8, -1.6, 1.6, -2.4, 2.4, -3.2, 3.2]) {
         let cost = Math.hypot(right, up) + Math.hypot(right - word.right, up - word.up) * 0.5;
+        cost += Math.max(0, top + up) * 40;
 
         for (const b of [...this.faces, ...this.names]) {
           const wide = "half" in b ? b.half : b.r;
