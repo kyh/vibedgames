@@ -452,6 +452,50 @@ describe("stacks", () => {
     assert.ok(sheep.puff, "only a friend can free it");
   });
 
+  it("keeps bites from outside off a sheep inside the shut ring", () => {
+    const { sheep, wolf, world } = yard();
+    Object.assign(sheep, { bot: false, graceUntil: 0, x: MID + RING - 1.2, y: MID });
+    Object.assign(wolf, { face: Math.PI, x: MID + RING + 0.4, y: MID });
+
+    for (const [shut, caught] of [
+      [HUNT + 99, false],
+      [0, true],
+    ] as const) {
+      world.shutUntil = shut;
+      world.step(HUNT, 0);
+      wolf.biteAt = 0;
+      assert.ok(world.bite(wolf, Math.PI, HUNT));
+      world.step(HUNT + BITE_WINDUP + 0.01, 0);
+      assert.equal(sheep.puff, caught);
+    }
+  });
+
+  it("never throws a wolf into a closed fort on the ring", () => {
+    const { sheep, wolf, world } = yard();
+    sheep.gold = 999;
+    const [left, top] = [MID + 7, MID - 4];
+
+    for (let i = 0; i < 5; i += 1) {
+      for (const [x, y] of [
+        [left + i * 2, top],
+        [left + i * 2, top + 8],
+        [left, top + i * 2],
+        [left + 8, top + i * 2],
+      ] as const) {
+        Object.assign(sheep, { buildAt: 0, x: x + 1, y: y - 2 });
+        world.build(sheep, "stone", { x, y }, HUNT + i);
+      }
+    }
+
+    Object.assign(wolf, { x: MID + 3, y: MID });
+    world.shutUntil = HUNT + 99;
+    world.step(HUNT + 9, 0.05);
+    const end = wolf.hop ?? { x1: 0, y1: 0 };
+    assert.ok(world.pieces.size === 16, `${world.pieces.size} walls`);
+    assert.ok(wolf.hop !== null, "thrown");
+    assert.ok(!(end.x1 > left && end.x1 < left + 10 && end.y1 > top && end.y1 < top + 10));
+  });
+
   it("lets the pack pass by the pen as often as it likes", () => {
     assert.equal(camping(12, 2).now, Infinity);
   });

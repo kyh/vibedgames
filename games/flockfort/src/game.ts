@@ -53,6 +53,7 @@ import type { Cue, Pose, RoundInfo } from "./net/wire.ts";
 import type { View } from "./render/view.ts";
 import {
   DOZE,
+  LOITER,
   RAGE_TIME,
   BODY_SEND_HZ,
   BOT_SEND_HZ,
@@ -1562,7 +1563,8 @@ export class Game {
   }
 
   private warnCamp(world: World, me: Unit | null, now: number) {
-    const due = me?.team === "wolf" && !world.shut && World.ringed(me) && world.worn > 0.45;
+    const near = me?.team === "wolf" && Math.hypot(me.x - MID, me.y - MID) < LOITER;
+    const due = near && world.held && !world.shut && world.worn > 0.45;
 
     if (due && !this.toldCamp) {
       this.hud.shout("Move on, or the pen shuts you out", now, 2, "bad");
@@ -1573,19 +1575,20 @@ export class Game {
 
   private warnRage(world: World, me: Unit | null, now: number) {
     const raging = world.raging(now) && world.win === null;
+    const free = !this.hud.shouting || now > world.endAt - RAGE_TIME + 2.5;
 
-    if (raging && !this.toldRage && now < world.endAt - RAGE_TIME + 3) {
-      const wolf = me?.team === "wolf";
+    if (raging && !this.toldRage && free) {
+      this.toldRage = true;
       playRage();
-      this.hud.shout(
-        wolf ? "Enraged! Run and bite faster" : "The wolves are enraged! Hold on",
-        now,
-        2.6,
-        wolf ? "good" : "bad",
-      );
+
+      if (me?.team === "wolf") {
+        this.hud.shout("Enraged! Run and bite faster", now, 2.6, "good");
+      } else {
+        this.hud.shout("The wolves are enraged! Hold on", now, 2.6, "bad");
+      }
     }
 
-    this.toldRage = raging;
+    this.toldRage &&= raging;
   }
 
   private tellShut(now: number) {
@@ -1593,7 +1596,8 @@ export class Game {
     playShut();
 
     if (me?.team === "wolf") {
-      this.hud.shout("The pen shut you out!", now, 2.4, "bad");
+      const near = Math.hypot(me.x - MID, me.y - MID) < LOITER;
+      this.hud.shout(near ? "The pen shut you out!" : "The pen is shut to wolves", now, 2.4, "bad");
     } else {
       const text =
         me?.puff === true
@@ -1791,7 +1795,7 @@ export class Game {
       {
         id: "pen",
         text: "Don't sit at the pen. When its ring fills up, it throws the whole pack out.",
-        wants: world.worn > 0.2 && World.ringed(me),
+        wants: world.held && world.worn > 0.2 && World.ringed(me),
       },
       { id: "combo", text: combo, wants: me.ranks.filter((n) => n > 0).length > 1 },
     ];

@@ -40,6 +40,8 @@ import {
   RAGE_SPEED,
   RAGE_TIME,
   RESCUE_REACH,
+  LOITER,
+  LOITER_PACE,
   RING,
   SHUT_TIME,
   WELCOME,
@@ -235,6 +237,21 @@ const ACROSS = [
   [1, -1],
 ] as const;
 
+const STEPS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
+
+const CORNERS = [
+  [0, 0],
+  [1, 0],
+  [0, 1],
+  [1, 1],
+] as const;
+
+const FORT_MOST = 170;
 const DEN_ROOM = 4;
 const CLIMB = 0.3;
 const AMBUSH = 1.1;
@@ -305,6 +322,7 @@ export class World {
   /** Until when the pen's ring keeps the pack out. */
   shutUntil = 0;
   shut = false;
+  held = false;
   few = false;
   private readonly freedAt = new Map<string, number>();
   private readonly shade = new Uint8Array(GRID * GRID);
@@ -441,7 +459,7 @@ export class World {
     return piece !== undefined && !(unit.team === "sheep" && shelters(piece.kind));
   }
 
-  private ringBars(unit: Unit, x: number, y: number) {
+  ringBars(unit: Unit, x: number, y: number) {
     return (
       this.shut &&
       unit.team === "wolf" &&
@@ -1201,6 +1219,10 @@ export class World {
     }
   }
 
+  private warded(sheep: Unit) {
+    return this.shut && World.ringed(sheep);
+  }
+
   private landSwing(unit: Unit, swing: Swing, now: number) {
     const sheep = this.units.get(swing.sheep);
     const wall = sheep ? this.barrier(unit.x, unit.y, sheep.x, sheep.y) : null;
@@ -1213,7 +1235,7 @@ export class World {
 
       const seen = sees(this, eyesOf(this, "wolf", now), "wolf", sheep, now);
 
-      if (near && seen && !sheep.puff && sheep.graceUntil < now) {
+      if (near && seen && !this.warded(sheep) && !sheep.puff && sheep.graceUntil < now) {
         this.capture(sheep, unit, now);
       } else {
         this.events.push({ close: true, id: unit.id, type: "miss", x: sheep.x, y: sheep.y });
@@ -1362,23 +1384,37 @@ export class World {
     return this.howlUntil > now || (this.few && now > this.huntAt);
   }
 
-  /** Work out who is left, and whether the pen is shut to wolves. */
+  /** Work out who is left, who is held, and whether the pen is shut to wolves. */
   count(now: number) {
     this.few = [...this.units.values()].filter((u) => u.team === "sheep" && !u.puff).length <= FEW;
     this.shut = now < this.shutUntil;
+    this.held = [...this.units.values()].some((u) => u.puff && u.graceUntil < now);
   }
 
   static ringed({ x, y }: { x: number; y: number }) {
     return Math.hypot(x - MID, y - MID) < RING;
   }
 
-  private guardPen(now: number, dt: number) {
-    const units = [...this.units.values()];
-    const near = units.filter((u) => u.team === "wolf" && World.ringed(u));
+  private crowding() {
+    let least = Infinity;
 
+    for (const u of this.units.values()) {
+      if (u.team === "wolf" && !isPup(u)) {
+        least = Math.min(least, Math.hypot(u.x - MID, u.y - MID));
+      }
+    }
+
+    if (least < RING) {
+      return 1;
+    }
+
+    return least < LOITER ? LOITER_PACE : 0;
+  }
+
+  private guardPen(now: number, dt: number) {
     if (!this.shut) {
-      const held = units.some((u) => u.puff && u.graceUntil < now);
-      const step = near.length > 0 && held ? dt / WELCOME : -dt / WELCOME_BACK;
+      const crowd = this.held ? this.crowding() : 0;
+      const step = crowd > 0 ? (dt / WELCOME) * crowd : -dt / WELCOME_BACK;
       this.worn = Math.max(0, this.worn + step);
 
       if (this.worn < 1) {
@@ -1391,8 +1427,8 @@ export class World {
       this.events.push({ type: "shut", x: MID, y: MID });
     }
 
-    for (const wolf of near) {
-      if (!wolf.hop) {
+    for (const wolf of this.units.values()) {
+      if (wolf.team === "wolf" && World.ringed(wolf) && !wolf.hop && now > wolf.shoveAt) {
         this.evict(wolf, now);
       }
     }
@@ -1401,18 +1437,49 @@ export class World {
   private evict(wolf: Unit, now: number) {
     const out = Math.atan2(wolf.y - MID, wolf.x - MID);
 
-    for (let i = 0; i < 60; i += 1) {
+    const spots = Array.from({ length: 60 }, (_, i) => {
       const a = out + (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * 0.1;
       const far = RING + 0.4 + (i % 3) * 0.4;
-      const [x, y] = [MID + Math.cos(a) * far, MID + Math.sin(a) * far];
 
-      if (this.fits(wolf, x, y)) {
-        this.swings.delete(wolf.id);
-        this.carry(wolf, x, y, now, 0.45);
+      return { x: MID + Math.cos(a) * far, y: MID + Math.sin(a) * far };
+    }).filter(({ x, y }) => this.fits(wolf, x, y));
 
-        return;
+    const spot = spots.find((s) => this.roams(wolf, s)) ?? spots[0];
+
+    if (spot) {
+      this.swings.delete(wolf.id);
+      wolf.shoveAt = now + SHOVE_REST;
+      this.carry(wolf, spot.x, spot.y, now, 0.45);
+    }
+  }
+
+  private roams(wolf: Unit, from: { x: number; y: number }) {
+    const body = { ...wolf, ...from };
+
+    const queue = CORNERS.flatMap(([dx, dy]) => {
+      const [x, y] = [Math.floor(from.x) + dx, Math.floor(from.y) + dy];
+
+      return this.fits(body, x, y) ? [{ x, y }] : [];
+    });
+
+    const met = new Set(queue.map(({ x, y }) => at(x, y)));
+
+    for (const { x, y } of queue) {
+      if (met.size > FORT_MOST) {
+        return true;
+      }
+
+      for (const [dx, dy] of STEPS) {
+        const next = { x: x + dx, y: y + dy };
+
+        if (!met.has(at(next.x, next.y)) && this.fits({ ...body, x, y }, next.x, next.y)) {
+          met.add(at(next.x, next.y));
+          queue.push(next);
+        }
       }
     }
+
+    return false;
   }
 
   /** A sheep's call: every piece near it takes half for a while. */

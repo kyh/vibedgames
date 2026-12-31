@@ -46,6 +46,10 @@ export const DOZE = 15;
 /** The pen's ring: how far out a wolf counts as hanging round the pen. */
 export const RING = 9.5;
 
+/** A wolf waiting outside the ring, but this near the pen, fills it too, at this share of the pace. */
+export const LOITER = 14;
+export const LOITER_PACE = 0.35;
+
 /** Seconds the pack may spend inside the ring, all wolves together, while a sheep is held. */
 export const WELCOME = 8;
 
@@ -53,7 +57,7 @@ export const WELCOME = 8;
 export const WELCOME_BACK = 20;
 
 /** Seconds the ring keeps the pack out once its welcome is worn out. */
-export const SHUT_TIME = 12;
+export const SHUT_TIME = 10;
 
 /** The last seconds of a round, when the wolves are enraged: they run and bite this much faster. */
 export const RAGE_TIME = 30;

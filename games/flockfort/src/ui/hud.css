@@ -168,9 +168,13 @@ input {
 .clock.thin .clock-note {
   visibility: hidden;
 }
-.clock.late {
+.clock.late:not(.thin) {
   background: var(--red);
   color: #fff;
+}
+.clock.late.thin .clock-time {
+  background: var(--red);
+  box-shadow: 0 0 0 5px var(--red);
 }
 .sky {
   width: 28px;

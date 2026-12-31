@@ -91,6 +91,7 @@ const charge = (world: World, unit: Unit, rank: number, now: number, aim: Aim) =
 
     if (
       !met ||
+      world.ringBars(unit, x, y) ||
       x < 1 ||
       y < 1 ||
       x > GRID - 1 ||
