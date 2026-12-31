@@ -683,6 +683,33 @@ def plant(turned, heads, at, drops):
     return sink
 
 
+def reach(turned, heads, side, to):
+    """Bends one arm so its wrist gets to a place, as far as the arm goes; the hand keeps its turn."""
+    here = places(heads, turned, heads["Hips"])
+    shoulder, elbow, wrist = (here[side + n] for n in ("Arm", "ForeArm", "Hand"))
+    a, b, way = (elbow - shoulder).length, (wrist - elbow).length, to - shoulder
+    far = min(max(way.length, 0.35 * (a + b)), 0.999 * (a + b))
+    way.normalize()
+    pole = elbow - shoulder
+    pole = (pole - way * pole.dot(way)).normalized()
+    along_way = (a * a - b * b + far * far) / (2 * far)
+    bent = way * along_way + pole * math.sqrt(max(a * a - along_way**2, 0))
+    turned[side + "Arm"] = turnto(elbow - shoulder, bent) @ turned[side + "Arm"]
+    turned[side + "ForeArm"] = turnto(wrist - elbow, way * far - bent) @ turned[side + "ForeArm"]
+
+
+def meet(turned, heads, as_made, source, size):
+    """Brings two hands that share a handle as close together as the library's are."""
+    theirs = places(source, as_made, source["Hips"])
+    apart = theirs["LeftHand"] - theirs["RightHand"]
+    near = min(max((0.6 - apart.length) / 0.15, 0), 1)
+    here = places(heads, turned, heads["Hips"])
+    middle = (here["LeftHand"] + here["RightHand"]) / 2
+    for s, sign in SIGNS:
+        to = middle + apart * size * sign / 2
+        reach(turned, heads, s, here[s + "Hand"].lerp(to, near))
+
+
 def untwist(turned, heads, spin):
     """Shares the hand's turn along the arm: an elbow cannot twist, and the sleeve would wring."""
     for s in SIDES:
@@ -757,7 +784,7 @@ def animate(rig, clips, wanted, body, bends, holding):
     pose = rig.pose.bones
     rest = {n: rig.data.bones[n].matrix_local.to_quaternion() for n in NAMES}
     heads = {n: rig.data.bones[n].head_local for n in NAMES}
-    source = dict(zip(NAMES, heads_of_library, strict=True))
+    source = dict(zip(NAMES, map(Vector, heads_of_library), strict=True))
     fix = {n: Quaternion() for n in NAMES}
     for s in SIDES:
         for a, b in (("Arm", "ForeArm"), ("ForeArm", "Hand"), ("UpLeg", "Leg"), ("Leg", "Foot")):
@@ -772,6 +799,8 @@ def animate(rig, clips, wanted, body, bends, holding):
         soles_of_library[foot] = Vector((0, 0.05, -source[foot][2]))
         soles_of_library[toe] = Vector((0, -0.08, -source[toe][2]))
     size = (heads["LeftUpLeg"].z + heads["RightUpLeg"].z) / 2 / source["LeftUpLeg"][2]
+    # The library's hand is 0.2 m long; a bigger one needs its twin further away.
+    hands = sum(rig.data.bones[s + "Hand"].length for s in SIDES) / 2 / 0.2
     starts = np.array([heads[n] for n in NAMES])
     hold = (share[:, :, None] * (skin[:, None] - starts)).reshape(len(skin), -1)
     done = []
@@ -828,6 +857,9 @@ def animate(rig, clips, wanted, body, bends, holding):
         frames, spin = [], {}
         for f in range(len(q)):
             turned = {n: Quaternion(q[f, i]) @ fix[n] for i, n in enumerate(NAMES)}
+            if clip.get("together"):
+                as_made = {n: Quaternion(q[f, i]) for i, n in enumerate(NAMES)}
+                meet(turned, heads, as_made, source, hands)
             untwist(turned, heads, spin)
             frames.append(turned)
         clear(frames, heads, sides, tall)
@@ -837,7 +869,7 @@ def animate(rig, clips, wanted, body, bends, holding):
         for f, turned in enumerate(frames):
             # Keep the soles as far off the ground as the library's are, and the skin above it.
             as_made = {n: Quaternion(q[f, i]) for i, n in enumerate(NAMES)}
-            at = source["Hips"] + move[f] / size
+            at = source["Hips"] + Vector(move[f] / size)
             theirs = {s: size * z for s, z in lowest(soles_of_library, source, at, as_made).items()}
             if min(theirs.values()) < 0.25 * tall:
                 own = lowest(soles, heads, heads["Hips"] + Vector(move[f]), turned)
