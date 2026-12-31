@@ -94,6 +94,40 @@ jobs:
         if: failure()
         run: cat "$RUNNER_TEMP/web.log"
 
+  # Two browsers play each game against a local party server. One game at a time: more compete for
+  # the machine and fail on timing.
+  online:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/setup@v3.2.0
+        with:
+          cache: true
+
+      - name: Build the packages the games use
+        run: pnpm turbo build -F "@repo/battle-arena^..." -F "@repo/moba^..." -F "@repo/pacman^..." -F "@repo/showdown^..."
+
+      - name: Start the party server
+        run: |
+          pnpm dev:party > "$RUNNER_TEMP/party.log" 2>&1 &
+          curl --silent --output /dev/null --retry 60 --retry-delay 1 --retry-connrefused http://localhost:8787
+
+      - name: Online tests
+        run: >-
+          pnpm --workspace-concurrency=1 --no-bail
+          -F @repo/battle-arena -F @repo/moba -F @repo/pacman -F @repo/showdown
+          test:online
+
+      - name: Party server log
+        if: failure()
+        run: cat "$RUNNER_TEMP/party.log"
+
   # Without Dependabot, this is what catches an actions.lock out of step with the workflows.
   lockfile:
     runs-on: ubuntu-latest
