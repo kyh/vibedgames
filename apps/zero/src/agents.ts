@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
  * Filesystem-first agent definitions. Each subagent is a directory under
  * `apps/zero/agents/<role>/` holding an `AGENT.md` — a file's name and place
  * in the tree IS its definition. `charter.md` is the shared system prompt
- * prepended to every subagent. Editing the markdown (prompt or emoji)
+ * prepended to every subagent. `orchestrator/` holds what the agent that runs
+ * them is told, and its playbook. Editing the markdown (prompt or emoji)
  * re-defines a subagent with no code change (restart to pick it up). The
  * published bundle sits one level below the package root exactly like `src/`
  * does, and ships `agents/` beside it, so one relative path serves both. A
@@ -17,7 +18,6 @@ import { fileURLToPath } from "node:url";
 export type RoleName =
   | "creative"
   | "visual"
-  | "director"
   | "designer"
   | "engineer"
   | "artist"
@@ -27,7 +27,7 @@ export type RoleName =
 export interface Role {
   name: RoleName;
   emoji: string;
-  /** The role's own instructions. A turn adds the skills to them. */
+  /** The charter and the role's own instructions. A turn adds the skills to them. */
   system: string;
 }
 
@@ -82,11 +82,12 @@ const loadRoles = () => {
   const build = (name: RoleName) => {
     const { meta, body } = parseAgentFile(readAgentFile(`${name}/AGENT.md`));
 
+    const own = `${body}\n${name === "creative" ? `The sample catalog is at ${CATALOG}.` : ""}`;
+
     return {
       emoji: meta.emoji ?? "🤖",
       name,
-      system: `${charter}\n\n${body}
-${name === "creative" ? `The sample catalog is at ${CATALOG}.` : ""}`,
+      system: `${charter}\n\n${own}`.trim(),
     };
   };
 
@@ -94,7 +95,6 @@ ${name === "creative" ? `The sample catalog is at ${CATALOG}.` : ""}`,
     artist: build("artist"),
     creative: build("creative"),
     designer: build("designer"),
-    director: build("director"),
     engineer: build("engineer"),
     qa: build("qa"),
     shipper: build("shipper"),
@@ -104,3 +104,6 @@ ${name === "creative" ? `The sample catalog is at ${CATALOG}.` : ""}`,
 
 /** The subagent roster, loaded from the filesystem-first definitions. */
 export const ROLES: Record<RoleName, Role> = loadRoles();
+
+/** What the orchestrator is told, and the order of work it starts from. */
+export const ORCHESTRATOR = `${readAgentFile("orchestrator/AGENT.md").trim()}\n\n${readAgentFile("orchestrator/playbook.md").trim()}`;

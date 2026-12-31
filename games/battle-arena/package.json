@@ -23,7 +23,6 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@gltf-transform/core": "^4.5.1",
     "@kyh/tsconfig": "catalog:",
     "@repo/smoke": "workspace:*",
     "@types/node": "catalog:",

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking:** `vg fork <slug> [target]` makes a real fork: a new game of yours (remixable if the original was) holding the original's last deployed source (no older history), downloaded into `./<target>`. It works on your own games and any remixable one
+- **Breaking:** `vg deploy --source` is gone. Every deploy commits the project's source to the game's Git history. A new game is remixable (anyone can read and fork its source); `--no-remixable` keeps it to you, `--remixable` shares it again
+- `vg games source <slug> [--out dir]` lists or downloads a game's source; `vg games update <slug> [--name] [--remixable|--no-remixable]` renames a game or shares its source
+- `vg games list` shows which games are remixable and which are forks
+
+## 0.15.0 — 2026-12-31
+
+- `vg references search` and `get`: a library of effects to copy into three.js and Phaser games, and clips of games to study frame by frame; no login needed. `add` is for its admins
+- `vg blender low-poly` cuts a GLB's triangles and rebakes its textures, rig kept
+- `vg blender repaint` paints a GLB from pictures of it; `--only_changes` paints just what you edited in a `vg blender render --engine paint` picture
+- `vg blender render` takes `left` and `right` views
+- `vg asset sprite-prompt` can repair one frame of a board (`--frame`, `--wrong`) and colour a walk's legs (`--paint-legs`); `vg asset process-sheet --patch board.png --patch-frames 4,6` swaps in the repaired frames
+- `vg generate image` defaults to GPT Image 2.6
+- `vg generate 3d` takes several views of the subject
+- uploads live on vibedgames.com for 30 days, up to 100 MB (was 50)
+
 ## 0.14.0 — 2026-12-29
 
 - `vg animation` checks and films a game's motion through its open Animation Lab viewer (`@vibedgames/animation-lab`): `list`, `describe`, `analyze`, `test`, `inspect`, `frame`, `capture`, `record`, `baseline`, `compare`, `guidance`
@@ -17,10 +35,6 @@
 
 ## 0.13.0 — 2026-12-20
 
-- **Breaking:** `vg fork <slug> [target]` makes a real fork: a new game of yours (remixable if the original was) holding the original's last deployed source (no older history), downloaded into `./<target>`. It works on your own games and any remixable one
-- **Breaking:** `vg deploy --source` is gone. Every deploy commits the project's source to the game's Git history. A new game is remixable (anyone can read and fork its source); `--no-remixable` keeps it to you, `--remixable` shares it again
-- `vg games source <slug> [--out dir]` lists or downloads a game's source; `vg games update <slug> [--name] [--remixable|--no-remixable]` renames a game or shares its source
-- `vg games list` shows which games are remixable and which are forks
 - `vg check net` simulates loss (`--loss`, default 2%: a message held 200 ms, in order) and traces what each page drew for the other player through `__GAME_DIAGNOSTICS__.net`: latency, distance off its path, uneven, frozen and missing frames (`--max-frozen`, `--max-uneven`, `--max-missing`). Jitter is now symmetric (80 ± 40 ms is 40–120 ms), and a body that never moved is not judged smooth
 
 ## 0.12.0 — 2026-12-16

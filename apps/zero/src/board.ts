@@ -2,29 +2,9 @@ import { randomUUID } from "node:crypto";
 import { lstatSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { path } from "./node-path.ts";
 
-import { z } from "zod";
-
-import type { RoleName } from "./agents.ts";
 import { asJsonArray, asJsonObject, asString, parseJson } from "./json.ts";
 import type { JsonValue } from "./json.ts";
-import type { Blackboard, Phase } from "./state.ts";
-
-export interface StudioSession {
-  phase: Phase;
-  role: RoleName;
-  sessionId: string;
-  startedAt: number;
-}
-
-export const assignmentForTurn = (
-  phase: Phase,
-  role: RoleName,
-  startedAt: number,
-  previous?: StudioSession,
-) =>
-  previous?.phase === phase && previous.role === role
-    ? previous
-    : { phase, role, startedAt, sessionId: undefined };
+import type { Blackboard } from "./state.ts";
 
 const label = (value: JsonValue | undefined) => {
   const text = asString(value)?.trim();
@@ -85,59 +65,20 @@ img,video{width:100%;aspect-ratio:16/9;object-fit:contain;background:#090b0d}
   renameSync(temp, path.join(dir, "preview.html"));
 };
 
-const verdictSchema = z.object({ reason: z.string().default(""), release: z.boolean() });
-
-/** What the last playtest decided about releasing the build, or null when it left no readable verdict. */
-export const readVerdict = (bb: Blackboard) => {
+/**
+ * What is missing from the creative director's concept and reference board, or null. Renders the
+ * board for the operator to look at.
+ */
+export const boardProblem = (bb: Blackboard) => {
   try {
-    return verdictSchema.parse(JSON.parse(readFileSync(bb.verdict, "utf-8")));
-  } catch {
-    return null;
-  }
-};
-
-const isFresh = (file: string, startedAt: number) => {
-  const stat = lstatSync(file, { throwIfNoEntry: false });
-
-  return stat !== undefined && stat.isFile() && stat.mtimeMs >= startedAt;
-};
-
-export const verifyHandoff = (bb: Blackboard, role: RoleName, startedAt = 0) => {
-  const files: Partial<Record<RoleName, string>> = {
-    creative: "concept.md",
-    designer: "spec.md",
-    qa: "playtest.md",
-    visual: "visual.md",
-  };
-
-  const file = files[role];
-
-  if (file === undefined) {
-    return null;
-  }
-
-  try {
-    const report = path.join(bb.dir, file);
-    const stat = lstatSync(report);
-
-    if (!stat.isFile() || stat.mtimeMs < startedAt) {
-      return `Expected a new or updated ${file} for this turn.`;
+    if (!readFileSync(path.join(bb.dir, "concept.md"), "utf-8").trim()) {
+      return "concept.md is empty.";
     }
 
-    if (!readFileSync(report, "utf-8").trim()) {
-      return `Empty ${file}`;
-    }
-
-    if (role === "creative") {
-      renderBoard(bb.dir);
-    }
-
-    if (role === "qa" && (!isFresh(bb.verdict, startedAt) || readVerdict(bb) === null)) {
-      return 'Expected a new verdict.json for this turn: {"release": true or false, "reason": "one sentence"}.';
-    }
+    renderBoard(bb.dir);
 
     return null;
   } catch (error) {
-    return `Incomplete ${role} handoff: ${String(error)}`;
+    return `The concept is incomplete: ${error instanceof Error ? error.message : String(error)}`;
   }
 };

@@ -4,7 +4,7 @@ import { after, describe, test } from "node:test";
 import type { JsonValue } from "@repo/contract/json";
 import { creditEntry, generation } from "@repo/db/drizzle-schema";
 import { user } from "@repo/db/drizzle-schema-auth";
-import { call } from "@orpc/server";
+import { call, ORPCError } from "@orpc/server";
 
 import { createAuth } from "../identity/auth.ts";
 import { eq } from "@repo/db";
@@ -301,6 +301,29 @@ describe("forward submit", () => {
         "insufficient_credits: your balance is $0.00. Generation is paused until the account has credit.",
     });
     assert.ok(!ranOnQueue());
+  });
+
+  test("says generation is paused when our provider account is out of money", async () => {
+    await stubFal();
+    routes = {
+      ...routes,
+      other: json(403, {
+        detail: "User is locked. Reason: Exhausted balance. Top up your balance.",
+      }),
+    };
+
+    const before = await getBalanceMicro(db, "user-1");
+
+    await assert.rejects(submit("/fal-ai/flux/dev", "user"), (error) => {
+      assert.ok(error instanceof ORPCError);
+      assert.equal(error.code, "SERVICE_UNAVAILABLE");
+      assert.match(error.message, /Generation is paused/u);
+      assert.doesNotMatch(error.message, /top up|locked/iu);
+      assert.match(JSON.stringify(error.data), /Do not retry/u);
+
+      return true;
+    });
+    assert.equal(await getBalanceMicro(db, "user-1"), before);
   });
 
   test("bills every queue POST as a submit, whatever `requests` segment it holds", async () => {

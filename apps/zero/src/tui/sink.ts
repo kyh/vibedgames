@@ -1,16 +1,48 @@
-import type {
-  Activity,
-  Reporter,
-  RunSetup,
-  RunSummary,
-  TurnInfo,
-  TurnResult,
-} from "../reporter.ts";
+import type { Activity, Reporter, RunSetup, RunSummary } from "../reporter.ts";
+import { ROLES } from "../agents.ts";
 import { spendNote } from "../reporter.ts";
 import type { AgentState } from "../state.ts";
-import type { TuiStore } from "./store.ts";
+import type { Message, Thread } from "../orchestrator/store.ts";
+import { createNews } from "../orchestrator/view.ts";
+import type { ProjectView } from "../orchestrator/view.ts";
+import type { Tone, TuiStore } from "./store.ts";
 
-const costNote = (c?: number) => (c === undefined ? "" : ` ($${c.toFixed(2)})`);
+const REPLAYED = 20;
+
+const nameOf = ({ id, role }: Thread) => `${role} t${id}`;
+
+const saidBy = {
+  system: { mark: "·", tone: "info" },
+  thread: { mark: "", tone: "text" },
+  user: { mark: "⟶", tone: "marker" },
+  zero: { mark: "◆", tone: "zero" },
+} satisfies Record<Message["author"], { mark: string; tone: Tone }>;
+
+const describeActivity: (activity: Activity) => { text: string; tone: Tone } = (activity) => {
+  switch (activity.kind) {
+    case "init": {
+      return {
+        text: `session started (${activity.model ?? "model"}${activity.tools === undefined ? "" : `, ${activity.tools} tools`})`,
+        tone: "info",
+      };
+    }
+
+    case "text": {
+      return { text: activity.text, tone: "text" };
+    }
+
+    case "tool": {
+      return {
+        text: `⚙ ${activity.name}${activity.detail !== undefined && activity.detail !== "" ? ` · ${activity.detail}` : ""}`,
+        tone: "tool",
+      };
+    }
+
+    default: {
+      throw new Error(`unhandled activity ${JSON.stringify(activity)}`);
+    }
+  }
+};
 
 /**
  * The dashboard reporter: a pure sink that translates orchestrator events into
@@ -19,69 +51,70 @@ const costNote = (c?: number) => (c === undefined ? "" : ` ($${c.toFixed(2)})`);
  */
 export class TuiSink implements Reporter {
   readonly #store: TuiStore;
+  #news = createNews(REPLAYED);
 
   constructor(store: TuiStore) {
     this.#store = store;
   }
 
   start(setup: RunSetup) {
+    if (this.#store.getSnapshot().setup?.workspace !== setup.workspace) {
+      this.#news = createNews(REPLAYED);
+    }
+
     this.#store.set({ running: true, screen: "dashboard", setup, stopping: false });
   }
 
-  turnStart(turn: TurnInfo) {
-    this.#store.turnStart(turn);
-    this.#store.push(
-      "marker",
-      `▶ ${turn.emoji} ${turn.role} — ${turn.phase} · cycle ${turn.cycle}${
-        turn.iteration === null ? "" : ` · iteration ${turn.iteration}`
-      }`,
-    );
+  activity(thread: number, activity: Activity) {
+    const { text, tone } = describeActivity(activity);
+    const known = this.#store.getSnapshot().project?.threads.find(({ id }) => id === thread);
+
+    this.#store.bumpEvents();
+    this.#store.push(tone, text, known === undefined ? "zero" : nameOf(known));
   }
 
-  activity(activity: Activity) {
-    this.#store.bumpEvents();
+  projectChanged(project: ProjectView) {
+    this.#store.set({ project });
 
-    switch (activity.kind) {
-      case "init": {
-        this.#store.push(
-          "info",
-          `session started (${activity.model ?? "model"}, ${activity.tools ?? 0} tools)`,
-        );
+    for (const item of this.#news(project)) {
+      if (item.kind === "message") {
+        const { mark, tone } = saidBy[item.message.author];
 
-        return;
+        this.#store.push(tone, `${mark} ${item.message.body.trim().replaceAll(/\n+/gu, "\n  ")}`);
+      } else {
+        this.#threadMoved(item.kind, item.thread);
+      }
+    }
+  }
+
+  #threadMoved(kind: "started" | "done" | "again" | "failed", thread: Thread) {
+    const { role, title } = thread;
+
+    switch (kind) {
+      case "started": {
+        this.#store.push("marker", `▶ ${ROLES[role].emoji} ${role} — ${title} · t${thread.id}`);
+        break;
       }
 
-      case "text": {
-        this.#store.push("text", activity.text);
-
-        return;
+      case "done": {
+        this.#store.push("success", `✔ ${role} done — ${title}`, nameOf(thread));
+        break;
       }
 
-      case "tool": {
-        this.#store.push(
-          "tool",
-          `⚙ ${activity.name}${activity.detail !== undefined && activity.detail !== "" ? ` · ${activity.detail}` : ""}`,
-        );
+      case "again": {
+        this.#store.push("warn", `↻ ${role} goes again — ${title}`, nameOf(thread));
+        break;
+      }
+
+      case "failed": {
+        this.#store.push("error", `✘ ${role} failed — ${title}`, nameOf(thread));
         break;
       }
 
       default: {
-        break;
+        throw new Error(`unhandled ${JSON.stringify(kind)}`);
       }
     }
-  }
-
-  turnEnd(result: TurnResult) {
-    if (result.ok) {
-      this.#store.push(
-        "success",
-        `✔ done${costNote(result.costUsd)} · ${result.numTurns ?? "?"} turns`,
-      );
-    } else {
-      this.#store.push("error", `✘ failed: ${result.error ?? "unknown error"}`);
-    }
-
-    this.#store.turnEnd();
   }
 
   info(msg: string) {
@@ -100,20 +133,11 @@ export class TuiSink implements Reporter {
     this.#store.stateChanged(state, approvalPending);
   }
 
-  checkpointStarted(message: string, waitMs: number) {
-    this.#store.push("marker", `⏸ checkpoint: ${message}`);
-    this.#store.set({ checkpoint: { deadline: Date.now() + waitMs, message } });
-  }
-
-  checkpointEnded() {
-    this.#store.set({ checkpoint: null });
-  }
-
   runEnded(summary: RunSummary) {
-    this.#store.set({ running: false, stopping: false, turn: null });
+    this.#store.set({ running: false, stopping: false });
     this.#store.push(
       "marker",
-      `■ agent stopped — ${summary.cycles} cycles · ${summary.iterations} iterations · ${spendNote(summary)}`,
+      `■ stopped — ${summary.cycles} cycles · ${summary.iterations} iterations · ${spendNote(summary)}`,
     );
 
     if (summary.deployUrl !== null && summary.deployUrl !== "") {

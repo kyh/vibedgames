@@ -6,7 +6,7 @@ const play = async (video: HTMLVideoElement) => {
   try {
     await video.play();
   } catch {
-    video.controls = true;
+    video.pause();
   }
 };
 
@@ -14,41 +14,47 @@ const play = async (video: HTMLVideoElement) => {
 export const LoopVideo = ({
   className,
   label,
+  onAspect,
+  paused = false,
   src,
 }: {
   className?: string;
   label: string;
+  /** Told the recording's width over its height, once that is known. */
+  onAspect?: (aspect: number) => void;
+  paused?: boolean;
   src: string;
 }) => {
   const ref = useRef<HTMLVideoElement>(null);
   const seen = useInView(ref);
   const still = useReducedMotion() === true;
+  const plays = seen && !paused && !still;
 
   useEffect(() => {
     const video = ref.current;
 
-    if (!video || still) {
-      return;
-    }
-
-    if (seen) {
+    if (plays && video) {
       void play(video);
     } else {
-      video.pause();
+      video?.pause();
     }
-  }, [seen, still]);
+  }, [plays]);
 
   return (
     <video
       ref={ref}
       src={src}
       aria-label={label}
-      controls={still}
       loop
       muted
       playsInline
       preload="metadata"
-      className={cn("rounded-xl bg-black object-cover", className)}
+      onLoadedMetadata={({ currentTarget: { videoHeight, videoWidth } }) => {
+        if (videoHeight > 0) {
+          onAspect?.(videoWidth / videoHeight);
+        }
+      }}
+      className={cn("object-cover", className)}
     />
   );
 };
