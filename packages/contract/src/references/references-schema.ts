@@ -261,7 +261,7 @@ export const referencesUpdateInput = referenceIdInput.extend({
     .describe("`public` shows it to every agent and on the site; `private` hides it"),
 });
 
-export const MAX_PICTURE_CHARACTERS = 1_500_000;
+export const MAX_PICTURE_CHARACTERS = 3_500_000;
 
 const picture = z.base64().min(1).max(MAX_PICTURE_CHARACTERS);
 
