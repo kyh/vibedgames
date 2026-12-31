@@ -83,6 +83,24 @@ def thickness(surface, wrist, way, front, palm, long):
     return np.median(out) if out else 0
 
 
+def fingertips(p, links, far, long):
+    """Every finger that stands apart: its tip, its root, and how far each point is from the tip.
+
+    From the far end back to the wrist, each finger starts by itself and later meets another."""
+    whose, web = np.full(len(p), -1), {}
+    for i in np.argsort(-far):
+        met = {whose[j] for j in links[i]} - {-1}
+        top = max(met, key=lambda t: far[t], default=i)
+        whose[i] = top
+        for t in met - {top}:
+            whose[whose == t] = top
+            if far[t] - far[i] > 0.2 * long:
+                web.setdefault(t, i)
+                web.setdefault(top, i)
+    reach = {t: walk(p, links, [t])[0] for t in web if far[t] > 0.35 * far.max()}
+    return [(t, web[t], r) for t, r in reach.items()]
+
+
 def find_hand(points, edges, surface, mine, wrist, tip, sign, fan=None):
     """The joints of one hand, which way each bends, and how far each point follows them.
 
@@ -115,7 +133,7 @@ def find_hand(points, edges, surface, mine, wrist, tip, sign, fan=None):
     from_root, _ = walk(p, links, np.nonzero(along < along.min() + 0.1 * long)[0])
     from_end, back = walk(p, links, [end])
     left = from_root + from_end - from_root[end]
-    best, thumb, tips = 0, None, []
+    best, thumb = 0, None
     for _ in range(6):
         t = int(left.argmax())
         if left[t] < 0.3 * long:
@@ -125,24 +143,26 @@ def find_hand(points, edges, surface, mine, wrist, tip, sign, fan=None):
             crossing.append(int(back[crossing[-1]]))
         web = crossing[along[crossing].argmin()]
         reach, _ = walk(p, links, [t])
-        if left[t] > 0.7 * long and reach[web] > 0.4 * long:
-            tips.append((t, web, reach))
         left[reach < max(1.2 * reach[web], 0.1 * long)] = 0
         forward = (p[t] - wrist) @ front
         good = reach[web] > 0.2 * long and along[t] > 0.1 * long and along[web] < 0.7 * long
         if good and forward > 0.1 * long and reach[web] + forward > best:
             best, thumb = reach[web] + forward, (t, web, reach)
     if fan is not None:
-        end, thumb, tips = fan[1:]
-        from_end, _ = walk(p, links, [end])
-    elif thumb:
-        tips = [x for x in tips if x[0] != thumb[0]]
+        thumb = fan[1]
+    spread = fingertips(p, links, from_root, long) if fan is None else []
+    if len(spread) > 2:
+        # The thumb is the one that points forward most. An index finger may be longer.
+        lean = [math.atan2((p[t] - wrist) @ front, along[t]) for t, _, _ in spread]
+        thumb = spread.pop(int(np.argmax(lean)))
+    if not thumb:
+        spread = []
 
     if fan is None and thickness(surface, wrist, way, front, palm, long) > 0.29:
-        if len(tips) > 1:
-            ends = np.array([p[end], *(p[t] for t, _, _ in tips)])
+        if len(spread) > 1:
+            ends = np.array([p[t] for t, _, _ in spread])
             flat = np.linalg.svd(np.array([wrist, *ends]) - np.mean([wrist, *ends], axis=0))[2][2]
-            tip, fan = ends.mean(0), (flat, end, thumb, tips)
+            tip, fan = ends.mean(0), (flat, thumb, spread)
             return find_hand(points, edges, surface, mine, wrist, tip, sign, fan)
         grip = wrist + way * 0.72 * long + palm * 0.15 * long
         return found | {
@@ -175,10 +195,9 @@ def find_hand(points, edges, surface, mine, wrist, tip, sign, fan=None):
         second = np.array(carried.inverted() @ Vector(second))
         bends |= {"Thumb1": (first, first_angle), "Thumb2": (second, second_angle)}
     if fan is not None:
-        nearest = min(from_end[w] for _, w, _ in tips)
-        fingers = [(end, nearest, from_end), *((t, r[w], r) for t, w, r in tips)]
-        most = 1.25 * min(size for _, size, _ in fingers)
-        fingers = [(t, min(size, most), r) for t, size, r in fingers]
+        fingers = fan[2]
+        most = 1.25 * min(r[w] for _, w, r in fingers)
+        fingers = [(t, min(r[w], most), r) for t, w, r in fingers]
         roots = []
         for k, (t, size, reach) in enumerate(fingers):
             others = np.min([r for j, (_, _, r) in enumerate(fingers) if j != k], axis=0)
@@ -208,8 +227,8 @@ def find_hand(points, edges, surface, mine, wrist, tip, sign, fan=None):
     # Splayed or half-bent fingers share one joint badly, and tear if they bend all the way.
     ends = np.percentile((p[fingers & (along > 0.75 * long)] - wrist) @ palm / long, [5, 95])
     supple = np.clip(0.3 / max(ends[1] - ends[0], 1e-6), 0.6, 1)
-    if supple < 0.8 and len(tips) > 0:
-        fan = (palm, end, thumb, tips)
+    if supple < 0.8 and len(spread) > 1:
+        fan = (palm, thumb, spread)
         return find_hand(points, edges, surface, mine, wrist, tip, sign, fan)
     shares = [knuckle + (1 - knuckle) * x for x in (0, 0.44, 0.75)]
     for i, (n, share) in enumerate(zip(FINGERS, shares, strict=True)):
