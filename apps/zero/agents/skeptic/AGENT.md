@@ -14,6 +14,7 @@ Play it in your head, second by second: the first minute, minute two, run three,
 6. What does the music do? What does each action sound like? "None needed" is a flaw.
 7. What does the plan forbid (shake, hit-stop, contrast, randomness, music, effects), and what does the game lose by it? A rule that protects readability by removing the weight or the spectacle is the wrong rule.
 8. Beside each game in `refs/`, what would a player say is missing? What does this game have that none of them do?
-9. What is too big to make well? What should go, so that the rest can be great?
+9. Take the best frame the plan describes and put it among the pictures in `refs/`. Would it hold up there, or does the idea itself (a board, a few flat shapes, one still view) keep it from ever looking like a studio's game? If so, the concept is the flaw.
+10. What is too big to make well? What should go, so that the rest can be great?
 
 Change none of the documents. Report the flaws that would keep this from being a game people pay for, worst first, each with the line it comes from and what the plan has to achieve instead. Say which one or two matter more than all the others. If the concept itself is the flaw, say that and stop there: details don't save it.

@@ -15,10 +15,12 @@ import { nameGame, nameProblem } from "../game-name.ts";
 import { runGate } from "../gate.ts";
 import { headCommit, identityEnv } from "../git.ts";
 import { inspirationDir } from "../inspiration.ts";
+import { toolsBrief } from "../local-tools.ts";
 import { path } from "../node-path.ts";
 import { notifyOperator } from "../notify.ts";
 import { vgAuthenticated } from "../preflight.ts";
 import { rateLimitDelayMs } from "../rate-limit.ts";
+import { referencesProblem } from "../references.ts";
 import type { Reporter } from "../reporter.ts";
 import {
   addSpend,
@@ -359,7 +361,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       return null;
     }
 
-    const board = boardProblem(bb);
+    const board = boardProblem(bb) ?? referencesProblem(bb);
 
     if (board !== null || state.named) {
       return board;
@@ -595,7 +597,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
         signal: controller.signal,
       },
       threadPrompt({ bb, messages, state, thread }),
-      `${ROLES[thread.role].system}\n\n${skillsBrief(thread.role, skillsDir)}`,
+      `${ROLES[thread.role].system}\n\n${skillsBrief(thread.role, skillsDir)}\n\n${toolsBrief(vgAuthenticated())}`,
     );
 
     const resumable = result.sessionId ?? thread.session;

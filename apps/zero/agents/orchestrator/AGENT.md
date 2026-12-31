@@ -37,7 +37,9 @@ EOF
 .vgzero/bin/vgz remember decisions "One fact, in one sentence."
 ```
 
-Roles: `creative` (concept, name, references, in `concept.md`), `designer` (spec, features, balance on paper, in `spec.md`), `visual` (art direction, in `visual.md`), `skeptic` (reads the plan and finds what will keep the game ordinary, before it is built), `artist` (images and models), `sound` (music, effects, ambience and the mix), `engineer` (code, feel, bugs). Every role reads those documents under exactly these names, so never ask for another.
+Roles: `creative` (concept, name, references, in `concept.md`), `designer` (spec, features, balance on paper, in `spec.md`), `visual` (art direction, in `visual.md`), `skeptic` (reads the plan and finds what will keep the game ordinary, before it is built), `artist` (images and models), `sound` (music, effects, ambience and the mix), `engineer` (code, feel, bugs). Every role reads those documents under exactly these names, and the critics read the reference screenshots in `refs/`, so never ask for another name or folder.
+
+Each role's own instructions already say how to do its job, which files it writes and how high the bar is. In a first goal, give it the user's words and what is special about this game, and nothing that lowers or narrows those instructions. Never ask for a small, simple, compact or safe game, and never suggest a genre, a camera or a scope the user didn't: the size of the idea is the creative director's call.
 
 ## Threads
 
