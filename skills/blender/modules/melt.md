@@ -11,7 +11,30 @@ Bodies, rocks, roots, bones, idols, melted metal: shapes with no hard seams, mad
 Tested in Blender 5.3.
 
 ```python
+import bmesh
 import bpy
+
+
+def swept(data, share=0.01):
+    """Removes the crumbs that cutting and filling leave behind: loose parts with under 1% of the points."""
+    mesh = bmesh.new()
+    mesh.from_mesh(data)
+    left = set(mesh.verts)
+    crumbs = []
+    while left:
+        part, edge = [], [left.pop()]
+        while edge:
+            point = edge.pop()
+            part.append(point)
+            near = {e.other_vert(point) for e in point.link_edges} & left
+            left -= near
+            edge.extend(near)
+        if len(part) < share * len(mesh.verts):
+            crumbs.extend(part)
+    bmesh.ops.delete(mesh, geom=crumbs, context="VERTS")
+    mesh.to_mesh(data)
+    mesh.free()
+
 
 def melt(name, add, cut=(), voxel=0.03, fillet=6):
     """One smooth mesh from overlapping shapes: `add` united, `cut` taken away, inner corners filled."""
@@ -49,6 +72,7 @@ def melt(name, add, cut=(), voxel=0.03, fillet=6):
     result.modifiers.new("Melt", "NODES").node_group = tree
     result.data = bpy.data.meshes.new_from_object(result.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     result.modifiers.clear()
+    swept(result.data)
     for tool in (*add, *cut):
         bpy.data.objects.remove(tool)
     for face in result.data.polygons:
