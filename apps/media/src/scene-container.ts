@@ -13,6 +13,7 @@ import { askContainer, startContainer, stopContainer } from "./container.ts";
 import type { StartBody } from "./job-book.ts";
 import { JobFailureError } from "./job-failure.ts";
 import { fetchAsset } from "./polyhaven.ts";
+import { checkOutputs } from "./scene-outputs.ts";
 import { byField, CapError, errorText, peek, stageFile, withinCap } from "./stage.ts";
 
 /** One call to a session: a scene recipe the session's SceneJob hands over. */
@@ -54,8 +55,6 @@ const loaded = z.object({ revision: z.number().nullable() });
 
 const EDITS: ReadonlySet<RecipeName> = new Set(["blender-execute-code", "blender-import-asset"]);
 
-const OUTPUT_NAME = /^[a-z0-9_-]+\.(?:png|mp4|glb|fbx|obj|mtl|usd|blend)$/u;
-
 /** Why a call has no outcome: its session restarted while it ran. */
 export const INTERRUPTED =
   "The session restarted before this call finished. Resume the scene to see whether it saved a new revision, then run it again if it did not. It was not charged.";
@@ -65,21 +64,6 @@ const callKey = (jobId: string) => `call:${jobId}`;
 const SETTLE_WAIT_MS = 60_000;
 
 const IDLE_MS = SCENE_IDLE_SECONDS * 1000;
-
-const checkOutputs = (
-  outputs: z.infer<typeof runAnswer>["outputs"],
-  head: number,
-  sessionId: string,
-) => {
-  if (
-    outputs.length > 8 ||
-    outputs.some((f) => !OUTPUT_NAME.test(f.name) || f.name === "session.blend")
-  ) {
-    throw new JobFailureError("Unexpected Blender output.");
-  }
-
-  return { revision: head, session_id: sessionId };
-};
 
 /**
  * One Blender session's warm container: Blender keeps the scene open between calls, so a call
@@ -252,13 +236,17 @@ export class SceneContainer extends DurableObject<Env> {
           throw new JobFailureError("Blender report too large. Request fewer objects.");
         }
 
-        const checkpoint = EDITS.has(call.recipe)
-          ? await this.commit(call, head, ran.outputs, beginCommit)
-          : checkOutputs(ran.outputs, head, call.sessionId);
+        if (EDITS.has(call.recipe)) {
+          const checkpoint = await this.commit(call, head, ran.outputs, beginCommit);
+
+          return { outputs: [], result: { ...ran.result, ...checkpoint } };
+        }
+
+        checkOutputs(ran.outputs);
 
         return {
-          outputs: EDITS.has(call.recipe) ? [] : ran.outputs,
-          result: { ...ran.result, ...checkpoint },
+          outputs: ran.outputs,
+          result: { ...ran.result, revision: head, session_id: call.sessionId },
         };
       });
     } catch (error) {

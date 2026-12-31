@@ -158,7 +158,8 @@ def render(scene, preview):
         # The glTF importer adds a sphere to draw bones with, bigger than most characters.
         rigs = [o for o in objects if o.type == "ARMATURE" and o.pose]
         shapes = {bone.custom_shape for rig in rigs for bone in rig.pose.bones}
-        objects = [o for o in objects if o not in shapes] or objects
+        seen = [o for o in objects if o not in shapes and not o.hide_render]
+        objects = seen or objects
     camera = bpy.data.objects.new("preview", bpy.data.cameras.new("preview"))
     scene.collection.objects.link(camera)
     scene.camera = camera

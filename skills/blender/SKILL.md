@@ -17,7 +17,8 @@ Use `vg blender <command>` in a shell. The MCP equivalent replaces spaces and hy
 - [`modules/silhouette.md`](modules/silhouette.md): the script that measures a model's outline against a reference picture.
 - [`modules/rig-check.md`](modules/rig-check.md): bends a rigged character into test poses, or steps through its clips, says where the mesh stretches, and repairs the weights there. Run it on every generated rig.
 - [`modules/clothes.md`](modules/clothes.md): gives a long coat or skirt its own bones and keeps it clear of the legs in every clip.
-- [`modules/creature-rig.md`](modules/creature-rig.md): bones, weights and a walk, trot or idle for an animal, insect or other creature.
+- [`modules/creature-rig.md`](modules/creature-rig.md): bones, weights and a walk, trot, run or idle for an animal, bird, insect or other creature.
+- [`modules/moving-parts.md`](modules/moving-parts.md): wheels, coupling rods, propellers and gears that turn in one looping clip.
 - The `model-catalog` skill's `references/3d.md`: generating a model, and the file tools that shrink, bake, repaint and render one. Read it first when the asset is generated rather than built.
 - [`references/character-selector.md`](references/character-selector.md): an assembled Three.js character roster.
 - [`references/credits.md`](references/credits.md): sources and licence.
