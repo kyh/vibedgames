@@ -16,6 +16,7 @@ Use `vg blender <command>` in a shell. The MCP equivalent replaces spaces and hy
 - [`references/building.md`](references/building.md): before modelling anything by hand. What to measure, real sizes, which technique suits which part, pivots and attachment points, pose checks, and what changed in Blender 5.
 - [`references/local.md`](references/local.md): working with the Blender on this computer, without a sign-in or credits.
 - [`modules/melt.md`](modules/melt.md): organic shapes from balls and sticks, and what Geometry Nodes are good for.
+- [`modules/building-kit.md`](modules/building-kit.md): a street of buildings from parameters, whole or ruined, in pieces that can collapse.
 - [`modules/clean-mesh.md`](modules/clean-mesh.md): a light copy of a heavy mesh with its detail baked in, and how many faces each kind of model gets.
 - [`modules/worn.md`](modules/worn.md): materials with worn edges, dirt and uneven roughness, baked for the game.
 - [`modules/silhouette.md`](modules/silhouette.md): the script that measures a model's outline against a reference picture.

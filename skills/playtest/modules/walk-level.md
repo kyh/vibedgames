@@ -10,6 +10,8 @@ Copy it into the project's tests and run it after every change to a map. It took
 4. `Walker` drives the real controller through `__GAME_TEST_HOOKS__`, at the game's fixed step. Never write a second controller for the bot.
 5. First plant an invisible wall and see it reported. Then read the list: `stuck` is a collider that isn't drawn or a snag, `fell` a hole, `slow` a corner that catches the body, and `no-route` a step too high, a door too narrow or an island.
 
+For each trouble, put the player there with `setState`, save a screenshot named after the spot, and look at it: code that compiles can still have a road tile over half the stairs. Fix the cause, never the bot, walk again, and commit each version that passes.
+
 Every objective must be reached. Of the other points, look at each one that isn't. It can't jump, climb or fight, so begin again from the far side of each jump, and use the scripted playtest for the rest.
 
 ```ts

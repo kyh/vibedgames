@@ -14,12 +14,14 @@ Turn foot planting off in the air, in rolls and in ragdolls: pass `down: false`.
 
 | Chain            | stiffness | drag | gravity |
 | ---------------- | --------- | ---- | ------- |
-| Cape, long coat  | 15–40     | 3    | 9.8     |
+| Cape, long coat  | 30–45     | 5    | 9.8     |
 | Hair, ponytail   | 60–120    | 5    | 6       |
 | Animal tail      | 100–200   | 6    | 2       |
 | Antenna, feather | 300–500   | 4    | 0       |
 
-A cape needs 3–5 chains side by side with 4–6 bones each. For `collide`, push the point out of a capsule along the spine and one per thigh. Move the wind with noise over time and never hold it still.
+A cape needs 3–5 chains side by side with 4–6 bones each. For `collide`, push the point out of a capsule along the spine and one per thigh. Move the wind with noise over time and never hold it still: 1–3 is a breeze, and 10 turns a cape inside out.
+
+Drag is against still air, so a walk alone lays a cape out flat. Let the air travel with the character: add the body's velocity × drag × 0.8 to the wind.
 
 ```ts
 import { MathUtils, Object3D, Quaternion, Vector3 } from "three";

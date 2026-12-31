@@ -1,6 +1,6 @@
 # Make a heavy mesh light and keep its detail
 
-A sculpted, melted or generated mesh has far more faces than a game can draw. This makes a light copy with new UVs and bakes the heavy one's surface into its normal map.
+A sculpted, melted or generated mesh has far more faces than a game can draw. This makes a light copy with new UVs and bakes the heavy one's surface into its normal map, and its dark corners into an occlusion map.
 
 First try `vg blender low-poly` (`pick-model` → `references/3d.md`): one command, keeps the colour, and is right for props and scenery. Use this script when the mesh **bends** (a creature, a face, cloth), because even quads fold cleanly, or when the heavy mesh came from your own script.
 
@@ -15,13 +15,13 @@ First try `vg blender low-poly` (`pick-model` → `references/3d.md`): one comma
 
 These are quads, so the game draws twice as many triangles. On phones, halve them.
 
-QuadriFlow **gives up without an error** on a mesh with gaps, with parts that touch, or with one edge of no length, and leaves the heavy one. The script tries four ways round that, then falls back to triangles and says so. Triangles are fine for things that don't bend. For a body, close the gaps in the source and run it again. After baking, look at the light copy beside the heavy one: dark smears mean `cage` is too small, and doubled details mean it is too big (it is a share of the model's size: 0.01–0.05).
+QuadriFlow **gives up without an error** on a mesh with gaps, with parts that touch, or with one edge of no length, and leaves the heavy one. The script tries four ways round that, then falls back to triangles and says so. Triangles are fine for things that don't bend. For a body, close the gaps in the source and run it again. After baking, look at the light copy beside the heavy one: dark smears mean `cage` is too small, and doubled details mean it is too big (it is a share of the model's size: 0.01–0.05). The occlusion map reaches the GLB as `aoMap`. It darkens only light from the sky and surroundings, so give the scene an environment or you won't see it.
 
 ```python
 import math
 
+import bpy  # Before bmesh, which only exists once Blender is loaded.
 import bmesh
-import bpy
 
 
 def activate(*items):
@@ -70,25 +70,38 @@ def clean(high, faces, size=1024, cage=0.03):
 
     material = bpy.data.materials.new(low.name)
     nodes, link = material.node_tree.nodes, material.node_tree.links.new
-    picture, normal = nodes.new("ShaderNodeTexImage"), nodes.new("ShaderNodeNormalMap")
-    picture.image = bpy.data.images.new(f"{low.name} normal", size, size)
-    picture.image.colorspace_settings.name = "Non-Color"
-    link(picture.outputs["Color"], normal.inputs["Color"])
     low.data.materials.clear()
     low.data.materials.append(material)
-    nodes.active = picture
-
     bpy.context.scene.render.engine = "CYCLES"
-    bpy.context.scene.cycles.samples = 8
+    if bpy.context.scene.world:  # Distance is measured in metres: a crease is a tenth of the model.
+        bpy.context.scene.world.light_settings.distance = max(high.dimensions) / 10
     activate(high, low)
-    bpy.ops.object.bake(
-        type="NORMAL",
-        use_selected_to_active=True,
-        cage_extrusion=cage * max(high.dimensions),
-        margin=8,
-    )
+    maps = {}
+    for kind, samples in (("NORMAL", 8), ("AO", 64)):
+        picture = maps[kind] = nodes.new("ShaderNodeTexImage")
+        picture.image = bpy.data.images.new(f"{low.name} {kind.lower()}", size, size)
+        picture.image.colorspace_settings.name = "Non-Color"
+        nodes.active = picture
+        bpy.context.scene.cycles.samples = samples
+        bpy.ops.object.bake(
+            type=kind,
+            use_selected_to_active=True,
+            cage_extrusion=cage * max(high.dimensions),
+            margin=8,
+        )
+        picture.image.pack()
+    normal = nodes.new("ShaderNodeNormalMap")
+    link(maps["NORMAL"].outputs["Color"], normal.inputs["Color"])
     link(normal.outputs["Normal"], nodes["Principled BSDF"].inputs["Normal"])
-    picture.image.pack()
+
+    # Blender has no socket for occlusion. The exporter looks for a group of this name.
+    slot = bpy.data.node_groups.get("glTF Material Output")
+    if slot is None:
+        slot = bpy.data.node_groups.new("glTF Material Output", "ShaderNodeTree")
+        slot.interface.new_socket("Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
+    group = nodes.new("ShaderNodeGroup")
+    group.node_tree = slot
+    link(maps["AO"].outputs["Color"], group.inputs["Occlusion"])
     print(f"{high.name}: {len(high.data.polygons)} faces down to {len(low.data.polygons)}")
     return low
 

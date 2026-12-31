@@ -14,6 +14,7 @@ technique a reference or brief names (GI, CSM, GTAO, SSR, TAA, clear coat,
 volumetric fog…) as the three.js r187 class to use, its target, and the
 substitute for what the browser can't run (ray tracing, virtual shadow maps,
 virtual texturing): [references/rendering-techniques.md](references/rendering-techniques.md).
+What a big game has beside its light (models, wear, motion, sound, scale): `make-game` → `references/aaa-techniques.md`.
 To choose a style by name and build it, one file per style with code (realistic,
 cel-shaded, low-poly, comic, pixelated, neon and more): `make-style`. The bar
 and the critic loop that judge it: `review-game` →

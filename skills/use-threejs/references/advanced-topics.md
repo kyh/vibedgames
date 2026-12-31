@@ -325,7 +325,7 @@ renderer.setAnimationLoop((time) => {
 Always install Three.js from npm and let Vite bundle it — a game should never load `three` from a CDN at runtime:
 
 ```bash
-npm install three
+npm install three@0.187
 ```
 
 ```javascript

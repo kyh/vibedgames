@@ -2,6 +2,8 @@
 
 When `blender --version` answers, work here: it is free, needs no sign-in and keeps every file in the project. The cloud scenes are for when it doesn't. On a Mac it may be at `/Applications/Blender.app/Contents/MacOS/Blender`.
 
+No `use-blender`, but Python? `pip install bpy` is all of Blender as a module: run the same scripts with `python gate.py`, and import `bpy` before `bmesh` or `mathutils`.
+
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python tools/models/gate.py -- assets/gate.glb
 ```

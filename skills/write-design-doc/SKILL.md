@@ -74,6 +74,9 @@ order, what each must settle, and the **Skills** line to copy into it.
 `design/GDD.md` replaces `design/SPEC.md`: carry every decision over, then leave
 one line in the SPEC that points to the document, so there is one place to look.
 
+For a 3D game that aims high, choose from `make-game` → `references/aaa-techniques.md` and
+write one line for each of the eleven: how this game uses it, or why it goes without.
+
 ## 4. Break it on paper
 
 Fix what you find in the document itself.

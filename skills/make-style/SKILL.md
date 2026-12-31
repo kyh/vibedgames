@@ -16,7 +16,8 @@ that hold anywhere, then the code for three.js and for Phaser. The rest has
 owners: what the frame should look like and the
 pass/fail statements, `direct-look`; every other technique by name, `direct-look` →
 `references/rendering-techniques.md`; sprite pixel art, `direct-pixel-look`;
-smoke, fire, explosions and splashes, `make-vfx`; the HUD, `design-ui`.
+smoke, fire, explosions and splashes, `make-vfx`; the HUD, `design-ui`. A style on grey boxes
+is still grey boxes: `make-game` → `references/aaa-techniques.md` has the rest.
 
 ## 1. Pick the style
 
@@ -68,7 +69,8 @@ there. Which way depends on the game:
   [stylize.md](modules/stylize.md). Read [drawn.md](references/drawn.md) for the
   wiring and the tuning order, then the style's settings.
 - **three.js, realistic**: twelve passes in a fixed order, each captured before the
-  next. The code is [realism.md](modules/realism.md).
+  next. The code is [realism.md](modules/realism.md), or
+  [webgpu-frame.md](modules/webgpu-frame.md) for `WebGPURenderer`.
 - **Phaser and other 2D**: the art carries the style and the camera only finishes
   it. Follow the style's 2D section, and generate or redraw every sprite to the
   same list.

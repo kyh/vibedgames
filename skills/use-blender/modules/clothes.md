@@ -15,8 +15,8 @@ Use it when [`rig-check.md`](rig-check.md) and your own eyes both say a coat, sk
 
 ```python
 import math
+import bpy  # Before bmesh, which only exists once Blender is loaded.
 import bmesh
-import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree

@@ -177,11 +177,15 @@ export const createDepthPrepass = (renderer: WebGLRenderer, vfxRoot: Object3D, e
       }
 
       const wasVisible = vfxRoot.visible;
+      const { autoUpdate } = renderer.shadowMap;
+
       vfxRoot.visible = false;
+      renderer.shadowMap.autoUpdate = false; // WARNING: without this the shadow map is drawn twice a frame.
       renderer.setRenderTarget(target);
       renderer.clear();
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
+      renderer.shadowMap.autoUpdate = autoUpdate;
       vfxRoot.visible = wasVisible;
     },
 

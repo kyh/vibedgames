@@ -9,7 +9,9 @@ Most lost days on a big game are not hard problems. They are notes that were
 paraphrased, fixes that never reached the build the person plays, agents that
 overwrote each other, and a lead that sat waiting for an answer. This skill is
 the operating system for a build that runs over many rounds. It sits on top of
-`make-game` (what to build, in what order) and `finish-it` (when to stop).
+`make-game` (what to build, in what order) and `finish-it` (when to stop). For a big
+3D game, `make-game` → `references/aaa-techniques.md` lists the techniques to
+hand out and when each one counts as working.
 
 ## Before the first build: the bar
 
@@ -79,6 +81,22 @@ Every quality number lives in that file and nowhere else.
 - **Each stream owns its paths** (e.g. `src/audio/**`, `src/ai/**`,
   `public/models/**`). Nobody edits another stream's files; requests go in
   that stream's `REQUESTS.md`.
+- **Split art by kind, not by level**, when a game needs a lot of it:
+
+  | Owner      | Makes                                           | Reads first                                     |
+  | ---------- | ----------------------------------------------- | ----------------------------------------------- |
+  | Characters | models, rigs, clips                             | `pick-model`, `use-blender`, `make-3d-action`   |
+  | World      | buildings, terrain, scatter, collision          | `use-blender`, `design-levels`, `use-threejs`   |
+  | Props      | weapons, pickups, furniture                     | `use-blender`, `pick-model`                     |
+  | Effects    | hits, spells, weather                           | `make-vfx`, and `vg references search`          |
+  | Sound      | effects in several takes, music, rooms          | `make-audio`                                    |
+  | Integrator | scene, light, loading, budgets; merges the rest | `direct-look`, `use-threejs`, `make-ship-ready` |
+
+  All work from one style sheet: sizes in metres, palette, texture density,
+  triangle budgets, file names. An owner delivers a finished file and a render
+  of it in the game's light. Only the integrator edits the scene. An agent
+  working alone does these jobs one after another, in this order.
+
 - **Status lives in files.** Each stream keeps `production/status/<stream>.md`
   with its current state at the top, so a replacement agent reads it cold and
   carries on. Commit often; nothing important lives only in a session.

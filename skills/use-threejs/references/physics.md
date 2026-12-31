@@ -100,7 +100,7 @@ function stepPhysics(dt) {
 
 ## Rapier (default for serious games)
 
-`@dimforge/rapier3d-compat` is WASM, so it must be initialized once before use.
+`@dimforge/rapier3d-compat` is WASM, so it must be initialized once before use. The compat package carries that WASM inside the JavaScript, about 1.7 MB after compression: load it with `await import(...)` behind the title screen.
 
 ```javascript
 import RAPIER from "@dimforge/rapier3d-compat"; // npm install @dimforge/rapier3d-compat
