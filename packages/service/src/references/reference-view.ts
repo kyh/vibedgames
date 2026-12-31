@@ -4,7 +4,7 @@ import type {
 } from "@repo/contract/references/references-schema";
 import type { reference } from "@repo/db/drizzle-schema";
 import { REFERENCE_CLIP_FILES } from "@repo/contract/asset/recipe-schema";
-import { EFFECT_PICTURES } from "@repo/contract/references/references-schema";
+import { MODEL_FILE, REFERENCE_PICTURES } from "@repo/contract/references/references-schema";
 
 import type { ORPCContext } from "../orpc.ts";
 import { referenceMediaUrl } from "./reference-media.ts";
@@ -13,15 +13,17 @@ export type ReferenceRow = typeof reference.$inferSelect;
 
 type Detail = NonNullable<ManagedReference["reference"]>;
 
-type ClipDetail = Extract<Detail, { kind: "clip" }>;
+type CaptureDetail = Extract<Detail, { kind: "capture" }>;
 
-type EffectDetail = Extract<Detail, { kind: "effect" }>;
+type PrefabDetail = Extract<Detail, { kind: "prefab" }>;
 
-const effectDetail: (context: ORPCContext, row: ReferenceRow) => EffectDetail | null = (
+type ModelDetail = Extract<Detail, { kind: "model" }>;
+
+const prefabDetail: (context: ORPCContext, row: ReferenceRow) => PrefabDetail | null = (
   context,
   { bundle, description, details, engine, id, name, tags, timings },
 ) => {
-  if (bundle === null || details === null || engine === null) {
+  if (bundle === null || details === null || !("controls" in details) || engine === null) {
     return null;
   }
 
@@ -32,54 +34,107 @@ const effectDetail: (context: ORPCContext, row: ReferenceRow) => EffectDetail | 
     description,
     engine,
     id,
-    image_url: at(EFFECT_PICTURES.sheet),
-    kind: "effect",
+    image_url: at(REFERENCE_PICTURES.sheet),
+    kind: "prefab",
     name,
     tags,
     timings,
-    video_url: at(EFFECT_PICTURES.preview),
+    video_url: at(REFERENCE_PICTURES.preview),
   };
 };
 
-const clipDetail: (context: ORPCContext, row: ReferenceRow) => ClipDetail | null = (
+const modelDetail: (context: ORPCContext, row: ReferenceRow) => ModelDetail | null = (
   context,
-  { bundle, cut, description, effects, game, id, name, tags, take, timings },
+  { bundle, description, details, id, name, tags, timings },
 ) => {
-  if (bundle === null || cut === null) {
+  if (bundle === null || details === null || !("animations" in details)) {
     return null;
   }
 
   const at = (file: string) => referenceMediaUrl(context, { bundle, id }, file);
 
   return {
+    ...details,
     description,
-    duration_ms: cut.duration_ms,
-    effects,
-    fps: cut.fps,
-    game: game === "" ? null : game,
     id,
-    image_url: at(REFERENCE_CLIP_FILES.poster),
-    kind: "clip",
-    moment: { ...cut.moment, url: at(REFERENCE_CLIP_FILES.moment) },
+    image_url: at(REFERENCE_PICTURES.sheet),
+    kind: "model",
+    model_url: at(MODEL_FILE),
     name,
-    overview: { ...cut.overview, url: at(REFERENCE_CLIP_FILES.overview) },
     tags,
-    take,
     timings,
-    video_url: at(REFERENCE_CLIP_FILES.video),
+    video_url: at(REFERENCE_PICTURES.preview),
   };
 };
 
-/** Everything a row says about its reference but an effect's code; null for a clip before its first cut. */
-export const referenceDetail = (context: ORPCContext, row: ReferenceRow) =>
-  row.kind === "effect" ? effectDetail(context, row) : clipDetail(context, row);
+const captureDetail: (context: ORPCContext, row: ReferenceRow) => CaptureDetail | null = (
+  context,
+  { bundle, cut, description, details, game, id, name, prefabs, tags, take, timings },
+) => {
+  if (bundle === null) {
+    return null;
+  }
+
+  const at = (file: string) => referenceMediaUrl(context, { bundle, id }, file);
+
+  const { credit, screenshot } =
+    details !== null && "screenshot" in details ? details : { credit: null, screenshot: null };
+
+  const about = {
+    credit,
+    description,
+    game: game === "" ? null : game,
+    id,
+    kind: "capture",
+    name,
+    prefabs,
+    tags,
+    take,
+    timings,
+  } as const;
+
+  if (screenshot !== null) {
+    return { ...about, image_url: at(screenshot), recording: null, video_url: null };
+  }
+
+  return cut === null
+    ? null
+    : {
+        ...about,
+        image_url: at(REFERENCE_CLIP_FILES.poster),
+        recording: {
+          duration_ms: cut.duration_ms,
+          fps: cut.fps,
+          moment: { ...cut.moment, url: at(REFERENCE_CLIP_FILES.moment) },
+          overview: { ...cut.overview, url: at(REFERENCE_CLIP_FILES.overview) },
+        },
+        video_url: at(REFERENCE_CLIP_FILES.video),
+      };
+};
+
+/** Everything a row says about its reference but a prefab's code; null for a recording before its first cut. */
+export const referenceDetail = (context: ORPCContext, row: ReferenceRow) => {
+  switch (row.kind) {
+    case "prefab": {
+      return prefabDetail(context, row);
+    }
+
+    case "model": {
+      return modelDetail(context, row);
+    }
+
+    default: {
+      return captureDetail(context, row);
+    }
+  }
+};
 
 /** A reference as search and the gallery list it. */
 export const listedReference: (detail: Detail) => ListedReference = (detail) => ({
-  credit: detail.kind === "effect" ? detail.credit : null,
+  credit: detail.credit,
   description: detail.description,
-  engine: detail.kind === "effect" ? detail.engine : null,
-  game: detail.kind === "clip" ? detail.game : null,
+  engine: detail.kind === "prefab" ? detail.engine : null,
+  game: detail.kind === "capture" ? detail.game : null,
   id: detail.id,
   image_url: detail.image_url,
   kind: detail.kind,

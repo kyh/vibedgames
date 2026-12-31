@@ -39,7 +39,7 @@ export const ReferenceRow = ({
   const refresh = useRefreshReferences();
   const [opened, setOpened] = useState(false);
   const { label, variant } = statusOf(reference);
-  const name = reference.name === "" ? "Untitled clip" : reference.name;
+  const name = reference.name === "" ? "Untitled capture" : reference.name;
 
   const remove = useMutation(
     orpc.references.delete.mutationOptions({

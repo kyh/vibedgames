@@ -199,7 +199,7 @@ export const installMcp: Landing = {
         tools: ["skills"],
       },
       {
-        text: "Finished effects to copy into a three.js or Phaser game, and clips of games cut into timed frames to study. [Browse them](/references).",
+        text: "Prefabs, which are finished code such as effects, to copy into a three.js or Phaser game, rigged 3D models to load, and captures of games to study. [Browse them](/references).",
         title: "References",
         tools: ["references_search", "references_get"],
       },

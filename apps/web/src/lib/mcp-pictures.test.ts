@@ -14,10 +14,10 @@ const SHEET = "spark/0123456789ab/sheet.jpg";
 
 const answer = (image_url: string) => ({
   content: [{ text: "Spark", type: "text" as const }],
-  structuredContent: { image_url, kind: "effect" },
+  structuredContent: { image_url, kind: "prefab" },
 });
 
-test("an opened effect carries its frames as a picture", async () => {
+test("an opened prefab carries its frames as a picture", async () => {
   await bucket.put(`references/${SHEET}`, "sheet");
   const url = `https://www.vibedgames.com/references/media/${SHEET}`;
   const { content } = await withPicture(answer(url), r2);
