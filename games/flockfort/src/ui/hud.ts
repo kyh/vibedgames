@@ -109,7 +109,8 @@ const clock = (s: number) => {
 
 const LETTERS = ["F", "l", "o", "c", "k", "f", "o", "r", "t"];
 
-const CRAG = [168, 162, 186] as const;
+const CRAG = [160, 156, 184] as const;
+const SCAR = [214, 200, 178] as const;
 const FORD = [150, 222, 214] as const;
 
 const SOIL = [
@@ -171,6 +172,18 @@ const underCliff = (relief: Relief, i: number) => {
     { dx: -1, dy: 0, wall: relief.cliff(x - 1, y, "east") },
     { dx: 1, dy: 0, wall: relief.cliff(x, y, "east") },
   ].some(({ dx, dy, wall }) => wall && relief.heightAt(x + 0.5 + dx, y + 0.5 + dy) > here);
+};
+
+const cover = (
+  high: number,
+  rocky: boolean,
+  { crest, lawn }: ReturnType<typeof paletteOf>["map"],
+) => {
+  if (rocky) {
+    return high > 1.4 ? SCAR : CRAG;
+  }
+
+  return high > 0.4 ? crest : lawn;
 };
 
 const soil = (tile: number, bare: readonly [number, number, number]) =>
@@ -643,7 +656,8 @@ export class Hud {
     const dimRed = night ? 0.62 : 1;
     const dimGreen = night ? 0.5 : 1;
     const lit = (i: number) => (seen[i] ?? 0) > 0;
-    const { lawn, wood } = paletteOf(world.field.season).map;
+    const { map } = paletteOf(world.field.season);
+    const { wood } = map;
     const grove: number[] = [];
 
     const wades = (x: number, y: number) =>
@@ -652,12 +666,13 @@ export class Hud {
     for (let i = 0; i < GRID * GRID; i += 1) {
       const tile = world.groundAt(i % GRID, Math.floor(i / GRID));
       const wet = tile === TILE.grass && wades((i % GRID) + 0.5, Math.floor(i / GRID) + 0.5);
-      const bare = world.field.relief.isStone(i % GRID, Math.floor(i / GRID)) ? CRAG : lawn;
-      const [r, gr, b] = wet ? FORD : soil(tile, bare);
       const high = world.heightAt((i % GRID) + 0.5, Math.floor(i / GRID) + 0.5);
+      const rocky = world.field.relief.isStone(i % GRID, Math.floor(i / GRID));
+      const bare = cover(high, rocky, map);
+      const [r, gr, b] = wet ? FORD : soil(tile, bare);
       const foot = underCliff(world.field.relief, i);
-      const sun = bare === CRAG ? 0 : high * 0.24;
-      const k = (lit(i) ? 1 : 0.62) * (1 + high * 0.17) * (foot ? 0.55 : 1);
+      const sun = rocky ? 0 : Math.max(0, high - 1) * 0.24;
+      const k = (lit(i) ? 1 : 0.62) * (1 + high * (night ? 0.42 : 0.17)) * (foot ? 0.55 : 1);
       px.data.set(
         [
           (r + (244 - r) * sun) * k * dimRed,
@@ -697,7 +712,7 @@ export class Hud {
     const [bright, dull] = night ? ["#4a5aa8", "#37387a"] : [wood, blend(wood, 0.55)];
 
     for (const i of grove) {
-      const color = (lit(i) ? bright : dull) ?? wood;
+      const color = (lit(i) ? bright : dull) ?? map.wood;
       dot(g, ((i % GRID) + 0.5) * s, (Math.floor(i / GRID) + 0.5) * s, 0.85 * s, color);
     }
   }

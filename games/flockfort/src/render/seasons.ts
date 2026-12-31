@@ -12,8 +12,14 @@ interface Season {
   hues: readonly [Hue, Hue, Hue, Hue, Hue];
   /** What the spring lawn becomes. */
   lawn: string;
-  /** Lawn and woods on the small map. */
-  map: { lawn: readonly [number, number, number]; wood: string };
+  /** The grass on hilltops, and how strongly each level of height brings it out. */
+  crest: { color: string; strong: number };
+  /** Lawn, hilltops and woods on the small map. */
+  map: {
+    crest: readonly [number, number, number];
+    lawn: readonly [number, number, number];
+    wood: string;
+  };
 }
 
 const SPRING_LAWN = "#93d047";
@@ -28,8 +34,9 @@ export const SEASONS: readonly [Season, Season, Season, Season] = [
       { low: "#bf5f3c", mid: "#f2a53e", top: "#ffdc68" },
       { low: "#1d6474", mid: "#2f8f78", top: "#66bd76" },
     ],
+    crest: { color: "#dfe58a", strong: 0.3 },
     lawn: SPRING_LAWN,
-    map: { lawn: [143, 208, 124], wood: "#3f9a55" },
+    map: { crest: [206, 226, 120], lawn: [143, 208, 124], wood: "#3f9a55" },
   },
   {
     hues: [
@@ -39,8 +46,9 @@ export const SEASONS: readonly [Season, Season, Season, Season] = [
       { low: "#8c6a2c", mid: "#c9a43e", top: "#ecd76c" },
       { low: "#2b6560", mid: "#5a925a", top: "#a5c063" },
     ],
+    crest: { color: "#86b84c", strong: 0.46 },
     lawn: "#cfca52",
-    map: { lawn: [221, 205, 118], wood: "#c8692f" },
+    map: { crest: [142, 186, 84], lawn: [221, 205, 118], wood: "#c8692f" },
   },
   {
     hues: [
@@ -50,8 +58,9 @@ export const SEASONS: readonly [Season, Season, Season, Season] = [
       { low: "#c0688a", mid: "#f5b1b8", top: "#ffe6dc" },
       { low: "#23706c", mid: "#419c7c", top: "#82cd88" },
     ],
+    crest: { color: "#dcec9a", strong: 0.32 },
     lawn: "#86d273",
-    map: { lawn: [158, 222, 158], wood: "#e07ba6" },
+    map: { crest: [212, 236, 150], lawn: [158, 222, 158], wood: "#e07ba6" },
   },
   {
     hues: [
@@ -61,8 +70,9 @@ export const SEASONS: readonly [Season, Season, Season, Season] = [
       { low: "#2a6a58", mid: "#4aa06c", top: "#9cd488" },
       { low: "#1d4c66", mid: "#2b747c", top: "#5fb391" },
     ],
+    crest: { color: "#c2e09a", strong: 0.34 },
     lawn: "#72c281",
-    map: { lawn: [122, 200, 168], wood: "#2f7486" },
+    map: { crest: [186, 224, 150], lawn: [122, 200, 168], wood: "#2f7486" },
   },
 ];
 
@@ -73,6 +83,7 @@ export const HUE_TONES = SEASONS[0].hues.length * 3;
 
 /** What the painted lawn and crowns read their season from. */
 export const season = {
+  uCrest: { value: new THREE.Vector4(1, 1, 1, 0) },
   uHues: { value: tones(SEASONS[0]) },
   uLawn: { value: new THREE.Vector3(1, 1, 1) },
 };
@@ -84,6 +95,8 @@ export const setSeason = (n: number) => {
   const next = paletteOf(n);
   const from = new THREE.Color(SPRING_LAWN);
   const to = new THREE.Color(next.lawn);
+  const crest = new THREE.Color(next.crest.color);
+  season.uCrest.value.set(crest.r, crest.g, crest.b, next.crest.strong);
   season.uHues.value = tones(next);
   season.uLawn.value.set(to.r / from.r, to.g / from.g, to.b / from.b);
 };

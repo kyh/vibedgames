@@ -5,7 +5,6 @@ import { MID } from "../sim/map.ts";
 import type { Relief } from "../sim/relief.ts";
 import type { World } from "../sim/world.ts";
 import type { Brow } from "./brows.ts";
-import { RISE } from "./lie.ts";
 import { season } from "./seasons.ts";
 
 const SIDE = 384;
@@ -35,6 +34,7 @@ const HELPERS = `
   uniform sampler2D uMasks;
   uniform sampler2D uLedges;
   uniform vec3 uLawn;
+  uniform vec4 uCrest;
   float cut(float at, float x) {
     float w = fwidth(x) * 0.8 + 0.002;
     return smoothstep(at - w, at + w, x);
@@ -81,16 +81,16 @@ const PAINT = `
     float dabs = texture2D(uGrain, p * 0.16).g - 0.5;
     float tooth = texture2D(uGrain, p * 0.33).a - 0.5;
     vec4 brow = texture2D(uLedges, clamp(p / ${GRID}.0, 0.0, 1.0));
-    float climb = clamp(vAt.y / ${RISE.toFixed(2)}, 0.0, 2.0);
-    float aloft = max(climb, step(0.12, vAt.y) * 0.8);
+    float climb = brow.a * 2.0 * step(0.12, vAt.y);
     float rocky = cut(0.4, brow.b) * step(0.2, vAt.y);
-    vec3 green = mix(lawn(p), ${glsl("#f0eda6")} * mix(vec3(1.0), uLawn, 0.5), 0.2 * min(aloft, 1.8));
+    vec3 green = mix(lawn(p), uCrest.rgb, uCrest.a * min(climb, 1.8));
     vec3 plate = slabs(p * 0.5 + dabs * 0.1 + 7.0);
     float crack = plate.x + tooth * 0.035;
     vec3 rock = mix(${glsl("#a29eb2")}, ${glsl("#b9b4c0")}, plate.z);
     rock = mix(rock, ${glsl("#c9c4ca")}, cut(0.34, crack + dabs * 0.5) * 0.6);
     rock = mix(${glsl("#7c7694")}, rock, cut(0.085, crack));
-    rock *= 1.0 + max(0.0, climb - 1.0) * 0.1;
+    float upper = cut(1.5, climb + dabs * 0.1);
+    rock *= mix(vec3(0.88, 0.89, 0.93), vec3(1.8, 1.45, 0.86), upper);
     float mossy = texture2D(uGrain, p * 0.045 + 0.15).r + dabs * 0.22 - cut(0.5, brow.g) * 0.2;
     rock = mix(rock, ${glsl("#7d9a5a")} * uLawn, cut(0.605, mossy));
     rock = mix(rock, green, cut(0.63, mossy));
@@ -101,6 +101,7 @@ const PAINT = `
     vec3 dirt = mix(${glsl("#ecd79a")}, ${glsl("#f4e3ad")}, cut(0.07, worn));
     dirt = mix(dirt, ${glsl("#e2c98c")}, cut(0.11, -worn));
     dirt = mix(dirt, mix(${glsl("#d9d2ce")}, ${glsl("#e6dfd6")}, cut(0.07, worn)), rocky);
+    dirt *= mix(vec3(1.0), vec3(1.22, 1.06, 0.74), upper * rocky);
     c = mix(c, mix(${glsl("#6db046")} * uLawn, ${glsl("#8a849e")}, rocky), cut(0.02, track));
     c = mix(c, dirt, cut(0.1, track));
 
@@ -159,10 +160,11 @@ const PAINT = `
     float under = brow.r + dabs * 0.26 + blades * 0.2;
     c = mix(c, c * vec3(0.74, 0.84, 0.86), cut(0.3, under));
     c = mix(c, c * vec3(0.68, 0.74, 0.86), cut(0.62, under));
+    c = mix(c, c * vec3(0.5, 0.52, 0.68), cut(mix(0.84, 0.66, rocky), brow.r + dabs * 0.08));
     float over = brow.g + dabs * 0.2 + blades * 0.25;
     c = mix(c, c * mix(vec3(1.16, 1.12, 0.94), vec3(1.0), rocky) + 0.02, cut(0.5, over));
-    c = mix(c, mix(${glsl("#f2f2b4")} * mix(vec3(1.0), uLawn, 0.4), c, rocky), cut(0.84, brow.g + dabs * 0.12) * 0.7);
-    c *= 1.0 + uNight * 0.62 * min(aloft, 1.8);
+    c = mix(c, mix(${glsl("#f2f2b4")} * mix(vec3(1.0), uLawn, 0.4), ${glsl("#efe9ee")}, rocky), cut(mix(0.84, 0.7, rocky), brow.g + dabs * 0.12) * 0.75);
+    c *= 1.0 + uNight * 0.62 * min(climb, 1.8);
     c = mix(c, ${glsl("#fffbe6")} * 2.6, cut(0.76, brow.g + dabs * 0.1) * 0.9 * uNight);
     c *= 1.0 - uNight * 0.4 * cut(0.4, brow.r + dabs * 0.1);
     diffuseColor.rgb = c;
@@ -173,7 +175,12 @@ export const MEADOW = {
   helpers: HELPERS,
   name: "meadow",
   paint: PAINT,
-  uniforms: { uLawn: season.uLawn, uLedges: { value: ledges }, uMasks: { value: masks } },
+  uniforms: {
+    uCrest: season.uCrest,
+    uLawn: season.uLawn,
+    uLedges: { value: ledges },
+    uMasks: { value: masks },
+  },
 };
 
 /** Grass blades take the colour of the lawn at their root and lighten to the tip. */
@@ -183,7 +190,12 @@ export const BLADES = {
   paint: `
     float tip = clamp((vOwn.y - 0.02) * 2.4, 0.0, 1.0);
     diffuseColor.rgb = mix(lawn(vFoot), lawn(vFoot) * vec3(1.32, 1.17, 0.9), tip);`,
-  uniforms: { uLawn: season.uLawn, uLedges: { value: ledges }, uMasks: { value: masks } },
+  uniforms: {
+    uCrest: season.uCrest,
+    uLawn: season.uLawn,
+    uLedges: { value: ledges },
+    uMasks: { value: masks },
+  },
 };
 
 /** How far inside bare ground (path, paving, water or heath) a spot lies, in tiles. */
@@ -235,6 +247,7 @@ const etch = (brows: Brow[], relief: Relief) => {
       );
 
       cliffs[(j * SIDE + i) * 4 + 2] = near ? 255 : 0;
+      cliffs[(j * SIDE + i) * 4 + 3] = Math.min(1, relief.heightAt(x, z) / 2) * 255;
     }
   }
 
