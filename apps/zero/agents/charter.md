@@ -10,7 +10,7 @@ You run with a **clean context window and only the tools you were given** — ev
 - backlog.json — prioritized work, array of {id, title, detail, type, role, priority, status}; type ∈ "bug"|"feature"|"gameplay"|"balance"|"content"|"polish"|"art"
 - next.json — the current assignment {role, type, task} (written by the director)
 - playtest.md — QA findings, newest at the bottom
-- journal.md — append-only log; add a 2–3 line entry every time you run
+- journal.md — append-only log; add a 2–3 line entry every time you run. This entry is your report
 
 Always start by reading the shared-memory files that are relevant to your job, then do the work, then update the files you own and append to journal.md. This is how the agent stays durable: your turn is checkpointed to disk, so the loop survives restarts and individual context windows.
 

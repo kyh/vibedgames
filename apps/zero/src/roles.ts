@@ -98,7 +98,8 @@ const brief = (bb: Blackboard) =>
     ? "First read ./.vgzero/context.md for the operator's brief / reference, and honor it. "
     : "";
 
-const inspiration = (state: AgentState) =>
+/** Points a task at the game that inspires this one, if there is one. */
+export const inspiration = (state: AgentState) =>
   state.inspiration === null
     ? ""
     : `INSPIRATION: "${state.inspiration.name}", picked from the operator's Steam wishlist. Its pitch, tags, screenshots and full trailers are in ${libraryDir(state.inspiration.appid)}. Start at game.md there. Follow the Inspiration section of the charter.\n\n`;

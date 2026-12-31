@@ -8,8 +8,11 @@ import { defaultWorkspaceLabel, resolveWorkspace } from "../config.ts";
 import type { RoleName } from "../agents.ts";
 import { provisionalSlug } from "../game-name.ts";
 import { bestEffort } from "../best-effort.ts";
-import { runAgent } from "../orchestrator.ts";
-import type { AgentOptions, RunControls } from "../orchestrator.ts";
+import { runAgent } from "../loop.ts";
+import { isOrchestrated, runOrchestrator } from "../orchestrator/run.ts";
+import { openStore } from "../orchestrator/store.ts";
+import { projectView } from "../orchestrator/view.ts";
+import type { AgentOptions, RunControls } from "../run-setup.ts";
 import type { Runner } from "../runner.ts";
 import {
   approvalPending,
@@ -38,7 +41,10 @@ export interface TuiLaunch {
   model: string;
   codexRoles: RoleName[];
   codexModel: string;
+  /** How many threads work at once when an orchestrator runs the game. */
+  maxThreads: number;
   maxTurns: number;
+  orchestrated: boolean;
   idleTimeoutMs: number;
   maxSessionMs: number;
   maxCycles: number;
@@ -154,6 +160,7 @@ export const runTui = (launch: TuiLaunch) => {
       interval: launch.interval,
       maxCycles: launch.maxCycles,
       maxSessionMs: launch.maxSessionMs,
+      maxThreads: launch.maxThreads,
       maxTurns: launch.maxTurns,
       model: launch.model,
       named: config.named,
@@ -167,6 +174,7 @@ export const runTui = (launch: TuiLaunch) => {
       onNothingToBuild: (problem) => {
         setupError = problem;
       },
+      orchestrated: launch.orchestrated,
       registerControls: (c) => {
         controls = c;
       },
@@ -178,7 +186,10 @@ export const runTui = (launch: TuiLaunch) => {
     };
 
     const run = async () => {
-      const ok = await runAgent(opts, sink);
+      const start =
+        opts.orchestrated || isOrchestrated(opts.workspace) ? runOrchestrator : runAgent;
+
+      const ok = await start(opts, sink);
       loopActive = false;
       controls = null;
 
@@ -202,10 +213,7 @@ export const runTui = (launch: TuiLaunch) => {
 
       const bb = blackboard(cfg.workspace);
       requestApproval(bb);
-      store.push(
-        "info",
-        "Deploy approval granted — the current build ships at the next release point.",
-      );
+      store.push("info", "Approved. The current build is published at the next release point.");
       store.set({
         approvalPending: approvalPending(bb, store.getSnapshot().state?.lastApproval ?? null),
       });
@@ -261,6 +269,22 @@ export const runTui = (launch: TuiLaunch) => {
       }
 
       startRun(cfg);
+    },
+    say: (text, thread) => {
+      if (!cfg) {
+        return;
+      }
+
+      const opened = openStore(blackboard(cfg.workspace).dir);
+
+      try {
+        opened.addMessage({ author: "user", body: text, thread });
+        store.set({ project: projectView(opened, launch.maxThreads, false) });
+      } finally {
+        opened.close();
+      }
+
+      controller.resume();
     },
     stop: () => {
       if (!loopActive) {

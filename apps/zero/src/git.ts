@@ -5,7 +5,8 @@ import { bestEffort } from "./best-effort.ts";
 
 const GIT_TIMEOUT_MS = 60_000;
 
-const git = (cwd: string, args: string[]) => {
+/** Runs git in `cwd` under Zero's own name. `out` holds both its output streams. */
+export const git = (cwd: string, args: string[]) => {
   try {
     const res = spawnSync(
       "git",
@@ -25,7 +26,8 @@ const git = (cwd: string, args: string[]) => {
  * Zero must never `git init` there: a nested repo shadows the enclosing
  * one — the outer repo's tooling sees stale/dirty state that isn't real, and
  * Zero's commits land in a history nobody knows exists. In that case the
- * phase ratchet stands down and history belongs to the enclosing repo.
+ * phase ratchet stands down and history belongs to the enclosing repo. A
+ * workspace the enclosing repo ignores is not its business, so it doesn't count.
  */
 export const insideForeignRepo = (workspace: string) => {
   if (existsSync(path.resolve(workspace, ".git"))) {
@@ -33,8 +35,9 @@ export const insideForeignRepo = (workspace: string) => {
   }
 
   const probe = git(workspace, ["rev-parse", "--is-inside-work-tree"]);
+  const enclosed = probe.ok && probe.out.trim() === "true";
 
-  return probe.ok && probe.out.trim() === "true";
+  return enclosed && !git(workspace, ["check-ignore", "-q", "."]).ok;
 };
 
 const ensureRepo = (workspace: string) => {

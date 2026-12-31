@@ -53,6 +53,8 @@ export interface AgentState {
   wishlist: string | null;
   /** The game picked from `wishlist`, kept so a resume works from the same one. */
   inspiration: Inspiration | null;
+  /** What runs the game: the fixed phase loop, or the orchestrator and its threads. */
+  mode: "loop" | "orchestrator";
   model: string;
   /** Which coding-agent CLI runs the subagents ("claude" | "codex"). */
   runner: string;
@@ -207,6 +209,7 @@ const agentStateSchema: z.ZodType<AgentState> = z.object({
   iteration: z.number(),
   lastApproval: z.string().nullable().default(null),
   lastPlaytestHead: z.string().nullable().default(null),
+  mode: z.enum(["loop", "orchestrator"]).default("loop"),
   model: z.string(),
   named: z.boolean().default(true),
   phase: z.enum(PHASES),
@@ -237,11 +240,11 @@ export const initWorkspace = (bb: Blackboard, seed: AgentState) => {
     return existing;
   }
 
-  if (!existsSync(bb.backlog)) {
+  if (seed.mode === "loop" && !existsSync(bb.backlog)) {
     writeFileSync(bb.backlog, "[]\n");
   }
 
-  if (!existsSync(bb.journal)) {
+  if (seed.mode === "loop" && !existsSync(bb.journal)) {
     writeFileSync(bb.journal, `# ${seed.slug} — studio journal\n\nSeed idea: ${seed.idea}\n`);
   }
 

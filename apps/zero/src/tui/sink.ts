@@ -8,9 +8,36 @@ import type {
 } from "../reporter.ts";
 import { spendNote } from "../reporter.ts";
 import type { AgentState } from "../state.ts";
-import type { TuiStore } from "./store.ts";
+import type { ProjectView } from "../orchestrator/view.ts";
+import type { Tone, TuiStore } from "./store.ts";
 
 const costNote = (c?: number) => (c === undefined ? "" : ` ($${c.toFixed(2)})`);
+
+const describeActivity: (activity: Activity) => { text: string; tone: Tone } = (activity) => {
+  switch (activity.kind) {
+    case "init": {
+      return {
+        text: `session started (${activity.model ?? "model"}, ${activity.tools ?? 0} tools)`,
+        tone: "info",
+      };
+    }
+
+    case "text": {
+      return { text: activity.text, tone: "text" };
+    }
+
+    case "tool": {
+      return {
+        text: `⚙ ${activity.name}${activity.detail !== undefined && activity.detail !== "" ? ` · ${activity.detail}` : ""}`,
+        tone: "tool",
+      };
+    }
+
+    default: {
+      throw new Error(`unhandled activity ${JSON.stringify(activity)}`);
+    }
+  }
+};
 
 /**
  * The dashboard reporter: a pure sink that translates orchestrator events into
@@ -39,36 +66,20 @@ export class TuiSink implements Reporter {
   }
 
   activity(activity: Activity) {
+    const { text, tone } = describeActivity(activity);
+
     this.#store.bumpEvents();
+    this.#store.push(tone, text);
+  }
 
-    switch (activity.kind) {
-      case "init": {
-        this.#store.push(
-          "info",
-          `session started (${activity.model ?? "model"}, ${activity.tools ?? 0} tools)`,
-        );
+  threadActivity(thread: number, activity: Activity) {
+    const { text, tone } = describeActivity(activity);
 
-        return;
-      }
+    this.#store.pushActivity(thread, tone, text);
+  }
 
-      case "text": {
-        this.#store.push("text", activity.text);
-
-        return;
-      }
-
-      case "tool": {
-        this.#store.push(
-          "tool",
-          `⚙ ${activity.name}${activity.detail !== undefined && activity.detail !== "" ? ` · ${activity.detail}` : ""}`,
-        );
-        break;
-      }
-
-      default: {
-        break;
-      }
-    }
+  projectChanged(project: ProjectView) {
+    this.#store.set({ project });
   }
 
   turnEnd(result: TurnResult) {

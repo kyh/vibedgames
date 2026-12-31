@@ -19,7 +19,16 @@ import {
 import { provisionalSlug } from "./game-name.ts";
 import { CODEX_MODEL, DEFAULT_MODEL, MODEL_NAMES, parseModel } from "./model.ts";
 import type { Model } from "./model.ts";
-import { runAgent } from "./orchestrator.ts";
+import { runAgent } from "./loop.ts";
+import {
+  rememberCommand,
+  sayCommand,
+  tellCommand,
+  threadCommand,
+  verdictCommand,
+} from "./orchestrator/commands.ts";
+import { DEFAULT_THREADS, isOrchestrated, runOrchestrator } from "./orchestrator/run.ts";
+import { openStore } from "./orchestrator/store.ts";
 import { createConsoleReporter, spendNote } from "./reporter.ts";
 import { WISHLIST_EXAMPLE, wishlistLinkProblem } from "./steam-wishlist.ts";
 import {
@@ -253,6 +262,11 @@ const startCommand = defineCommand({
         "Disable the interactive dashboard and stream plain logs instead (automatic when stdout isn't a TTY).",
       type: "boolean",
     },
+    orchestrator: {
+      description:
+        "Let an orchestrator run the studio: it starts agents that work at the same time, each on its own branch, and you talk to it. Remembered for the game. Without it, agents take fixed turns.",
+      type: "boolean",
+    },
     "session-timeout": {
       description: `Absolute cap on a single specialist session in minutes (default ${DEFAULT_SESSION_MINUTES}; 0 disables).`,
       type: "string",
@@ -266,6 +280,10 @@ const startCommand = defineCommand({
         "Slug of a game to resume, or the name for a new one. Without it, the creative director names the game. In a terminal, no slug and no --dir opens the setup screen.",
       required: false,
       type: "positional",
+    },
+    threads: {
+      description: `With --orchestrator, how many agents may work at once (default ${DEFAULT_THREADS}).`,
+      type: "string",
     },
     wishlist: {
       description: `Start from a Steam wishlist link (${WISHLIST_EXAMPLE}) in place of --idea. One random game from it is the inspiration.`,
@@ -309,9 +327,11 @@ const startCommand = defineCommand({
       interval: toInt(args.option("interval"), 0),
       maxCycles: toInt(args.option("max-cycles"), 0),
       maxSessionMs: toInt(args.option("session-timeout"), DEFAULT_SESSION_MINUTES) * 60_000,
+      maxThreads: toInt(args.option("threads"), DEFAULT_THREADS, 1),
       maxTurns: toInt(args.option("max-turns"), DEFAULT_MAX_TURNS, 1),
       model: model.name,
       noShip: args.flag("skip-ship"),
+      orchestrated: args.flag("orchestrator"),
       runner: model.runner,
       skipPermissions: !args.flag("guarded"),
       wishlist: wishlistFrom(args.option("wishlist"), args.option("idea")),
@@ -348,7 +368,9 @@ const startCommand = defineCommand({
       process.exit(1);
     }
 
-    const started = await runAgent(
+    const run = knobs.orchestrated || isOrchestrated(workspace) ? runOrchestrator : runAgent;
+
+    const started = await run(
       { ...knobs, named: isGiven(explicit), slug, workspace },
       createConsoleReporter(),
     );
@@ -384,6 +406,19 @@ const stopCommand = defineCommand({
   },
 });
 
+const threadLines = (dir: string) => {
+  const store = openStore(dir);
+
+  try {
+    return store
+      .threads()
+      .filter(({ state }) => state !== "resolved")
+      .map(({ id, role, state, title }) => `  t${id} ${state} · ${role} · ${title}`);
+  } finally {
+    store.close();
+  }
+};
+
 const statusCommand = defineCommand({
   args: {
     dir: { description: "Game directory (if you set --dir on start).", type: "string" },
@@ -411,6 +446,7 @@ const statusCommand = defineCommand({
       return;
     }
 
+    const threads = isOrchestrated(bb.root) ? threadLines(bb.dir) : null;
     const approveHint = `none (run \`${commandFor("approve", state.slug, bb.root)}\` to publish)`;
 
     log.box(
@@ -418,7 +454,7 @@ const statusCommand = defineCommand({
         `Game:       ${state.slug}`,
         `Idea:       ${state.idea || "—"}`,
         `Inspired by: ${state.inspiration?.name ?? "—"}`,
-        `Phase:      ${state.phase}`,
+        threads === null ? `Phase:      ${state.phase}` : null,
         `Cycles:     ${state.cycle}`,
         `Iterations: ${state.iteration}`,
         `Shipped:    ${state.shipped ? "yes" : "no"}`,
@@ -429,7 +465,11 @@ const statusCommand = defineCommand({
         `Spend:      ${spendNote(state)}`,
         `Updated:    ${state.updatedAt}`,
         `Game dir:   ${bb.root}`,
-      ].join("\n"),
+        threads === null ? null : `Threads:    ${threads.length === 0 ? "—" : ""}`,
+        ...(threads ?? []),
+      ]
+        .filter((line) => line !== null)
+        .join("\n"),
     );
   },
 });
@@ -469,8 +509,13 @@ await runMain({
   },
   subCommands: {
     approve: approveCommand,
+    remember: rememberCommand,
+    say: sayCommand,
     start: startCommand,
     status: statusCommand,
     stop: stopCommand,
+    tell: tellCommand,
+    thread: threadCommand,
+    verdict: verdictCommand,
   },
 });

@@ -14,6 +14,7 @@ export const newGame = (extra: Partial<AgentState> = {}) =>
     iteration: 0,
     lastApproval: null,
     lastPlaytestHead: null,
+    mode: "loop",
     model: "gpt-6.3-astra",
     named: false,
     phase: "concept",

@@ -19,13 +19,13 @@ import type { FeedLine, Snapshot, Tone } from "./store.ts";
 import { createTextField } from "./text-field.ts";
 import { color } from "./theme.ts";
 
-const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"] as const;
+export const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"] as const;
 const BACKLOG_WIDTH = 36;
 const STEER_HELP = "ENTER apply · ESC cancel · empty clears the directive";
 const CHECKPOINT_LABEL = "⏸ CHECKPOINT ";
 const DIRECTIVE_LABEL = "◈ DIRECTIVE ";
 
-const toneColor = {
+export const toneColor = {
   error: color.err,
   info: color.accentDim,
   marker: color.accent,
@@ -35,7 +35,7 @@ const toneColor = {
   warn: color.warn,
 } satisfies Record<Tone, string>;
 
-const fmtElapsed = (ms: number) => {
+export const fmtElapsed = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
 
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -144,7 +144,7 @@ const glyphColor = (item: BacklogItem) => {
   return item.priority <= 1 ? color.err : color.accent;
 };
 
-const drawHeader = (frame: Frame, snapshot: Snapshot, width: number) => {
+export const drawHeader = (frame: Frame, snapshot: Snapshot, width: number) => {
   const { setup, state, running, stopping, paused } = snapshot;
   const status = runStatus(running, stopping, paused);
 

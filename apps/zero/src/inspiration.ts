@@ -26,7 +26,14 @@ export const prepareInspiration = async (
       reporter.info("Picking a game from the Steam wishlist…");
       state.inspiration = await pickWishlistGame(state.wishlist, options);
       saveState(bb, state);
-      appendJournal(bb, `inspiration: ${state.inspiration.name}, picked from the Steam wishlist.`);
+
+      if (state.mode === "loop") {
+        appendJournal(
+          bb,
+          `inspiration: ${state.inspiration.name}, picked from the Steam wishlist.`,
+        );
+      }
+
       reporter.info(`Picked ${state.inspiration.name}. Getting its screenshots and trailers…`);
     }
 

@@ -29,6 +29,7 @@ const open = (store = new TuiStore(), columns = 120, rows = 40) => {
     quit: record("quit"),
     redirect: record("redirect"),
     resume: record("resume"),
+    say: record("say"),
     stop: record("stop"),
     stopAtRelease: record("stopAtRelease"),
     submitSetup: record("submitSetup"),

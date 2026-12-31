@@ -1,0 +1,132 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createInterface } from "node:readline";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { inheritedEnv } from "../env.ts";
+import { openStore } from "./store.ts";
+
+const CLI = path.resolve(import.meta.dirname, "..", "index.ts");
+const AGENT = fileURLToPath(new URL("stand-in-agent.test-utils.ts", import.meta.url));
+
+const program = (file: string, body: string) => {
+  writeFileSync(file, `#!/bin/sh\n${body}\n`);
+  chmodSync(file, 0o755);
+};
+
+const makeStudio = () => {
+  const home = mkdtempSync(path.join(tmpdir(), "zero-run-"));
+  const bin = path.join(home, "bin");
+  const game = path.join(home, "game");
+
+  mkdirSync(bin);
+  program(path.join(bin, "codex"), `exec "${process.execPath}" --no-warnings "${AGENT}" "$@"`);
+  program(path.join(bin, "vg"), "exit 0");
+
+  const env = {
+    ...inheritedEnv(),
+    CODEX_BIN: path.join(bin, "codex"),
+    PATH: `${bin}${path.delimiter}${inheritedEnv().PATH}`,
+    XDG_CACHE_HOME: path.join(home, "cache"),
+    ZERO_NOTIFY: "true",
+  };
+
+  const vgz = (...args: string[]) =>
+    execFileSync(process.execPath, ["--no-warnings", CLI, ...args, "--dir", game], {
+      encoding: "utf-8",
+      env,
+    });
+
+  const start = (...args: string[]) => {
+    const child = spawn(
+      process.execPath,
+      ["--no-warnings", CLI, "start", "tiny", "--dir", game, "--no-tui", ...args],
+      { env, stdio: ["ignore", "pipe", "inherit"] },
+    );
+
+    const closed = once(child, "close");
+    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+
+    const until: (text: string) => Promise<void> = async (text) => {
+      const { done, value } = await lines.next();
+
+      assert.ok(done !== true, `Zero ended before "${text}"`);
+
+      if (!value.includes(text)) {
+        await until(text);
+      }
+    };
+
+    return { closed, until };
+  };
+
+  return { game, start, vgz };
+};
+
+describe("the orchestrator", { concurrency: true }, () => {
+  it("runs a game to a release: parallel threads, a conflict, the user's word, an approval", async () => {
+    const { game, start, vgz } = makeStudio();
+    const run = start("--orchestrator", "--idea", "a tiny game");
+
+    await run.until("Zero: Building the first playable.");
+    await run.until("ready to publish");
+    await run.until("Zero: Both landed.");
+
+    vgz("tell", "tiny", "make it blue");
+    await run.until("Zero: Blue it is.");
+
+    vgz("tell", "tiny", "play it again", "--thread", "2");
+    await run.until("t2 · Finished t2.");
+    await run.until("ready to publish");
+
+    vgz("approve", "tiny");
+    await run.until("Published. The game is live at https://tiny.vibedgames.com");
+
+    vgz("stop", "tiny");
+    await run.closed;
+
+    assert.equal(
+      readFileSync(path.join(game, "game.txt"), "utf-8").split("\n").toSorted().join("|"),
+      "|a game with enemies|a game with trees",
+    );
+
+    const store = openStore(path.join(game, ".vgzero"));
+    const threads = store.threads();
+
+    store.close();
+    assert.deepEqual(
+      threads.map(({ id, role, state }) => `${id} ${role} ${state}`),
+      ["1 engineer idle", "2 qa idle", "3 engineer idle", "4 artist idle", "5 shipper idle"],
+    );
+    assert.ok(threads.slice(2, 4).some(({ turns }) => turns === 2));
+    assert.ok(existsSync(threads[0]?.folder ?? ""));
+
+    assert.match(vgz("status", "tiny"), /t3 idle · engineer · Enemies/u);
+  });
+
+  it("keeps an orchestrated game orchestrated, and tells no agent command to a person", async () => {
+    const { start, vgz } = makeStudio();
+    const first = start("--orchestrator", "--idea", "a tiny game", "--max-cycles", "1");
+
+    await first.closed;
+
+    const second = start("--max-cycles", "2");
+
+    await second.until("t2 qa");
+    await second.closed;
+
+    assert.throws(() => vgz("say", "hello"), /Command failed/u);
+  });
+});

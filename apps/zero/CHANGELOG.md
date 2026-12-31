@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- feat: `--orchestrator` runs a game as one conversation. Zero decides which agent works next, up to three work at the same time in their own Git worktrees, and you can write to Zero or to any of them while they work. Without the flag, nothing changes
+- feat: `vgz tell <slug> "…"` writes to a game's orchestrator from another terminal
+
 ## 0.4.0 — 2026-12-30
 
 - **Breaking:** Vibedgames Factory is now Vibedgames Zero, the zero-prompt game maker. The package is `@vibedgames/zero`, not `@vibedgames/factory`, and the command is `vgz`, not `vgf`

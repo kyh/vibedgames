@@ -22,6 +22,8 @@ export interface AppController {
   continueNow: () => void;
   /** Set (empty = clear) the standing operator directive. */
   redirect: (text: string) => void;
+  /** Send a message to a thread, or to the orchestrator for 0. */
+  say: (text: string, thread: number) => void;
   expandPath: (raw: string) => string;
   /** Where a new game lands when FOLDER is left empty (for the hint). */
   defaultDirLabel: () => string;

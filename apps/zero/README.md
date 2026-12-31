@@ -95,6 +95,36 @@ runtime without stopping it:
 - **`↑↓` / `PgUp`** — scroll the activity feed
 - **`q` / Ctrl-C** — stop, then exit; press again while stopping to force quit
 
+### The orchestrator (new, opt in)
+
+```sh
+vgz start neon-drift --idea "A downhill night race" --orchestrator
+```
+
+Without `--orchestrator`, agents take turns in the fixed order this file describes. With it, one
+agent, Zero, runs the studio, and you see one long conversation with it:
+
+- **Zero decides who works next.** It has a [playbook](./agents/orchestrator/playbook.md) with the
+  usual order, and may skip, repeat or reorder its steps. It builds nothing itself.
+- **Threads work at the same time.** Each is one agent with one goal, a session it resumes and its
+  own Git worktree, and may use subagents. `--threads` sets how many run at once (3 by default).
+  Until the first playtest, only one at a time changes the game.
+- **It needs nothing from you.** Write whenever you like: `TAB` opens a thread, and what you type
+  goes to whoever is on screen. From another terminal, use `vgz tell <slug> "make it darker"`.
+- **Code, not an agent, guards the game.** Work lands one thread at a time, and only when
+  `typecheck` and `build` pass on it merged with the game. A build is offered for publishing only
+  when a playtester gave it 4 out of 5 or more in every part, with no blockers. `^P` or
+  `vgz approve` publishes it once. If the last playtest failed, that publishes the current build
+  anyway.
+
+The conversation, threads and scores are in `.vgzero/zero.db` (SQLite). What agents know is in
+Markdown: the design documents, and one file per topic in `.vgzero/memory/`. Worktrees are in
+`~/.cache/vg/zero/worktrees/`. A game inside a larger Git repository gets none, so only one thread
+changes it at a time.
+
+A game started this way stays this way, so a resume needs no flag. `--interval`,
+`--checkpoint-wait` and the steering key belong to the fixed order only.
+
 ### Checkpoints (the agent asks for feedback)
 
 At real milestones — first playable, a big feature, a release — the director

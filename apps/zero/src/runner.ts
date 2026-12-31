@@ -14,6 +14,8 @@ export interface RunOptions {
   /** Role definition. Claude appends it to the system prompt; codex has no
    * separate channel, so it's prepended to the prompt. */
   systemPrompt: string;
+  /** Environment variables the session gets besides this process's own. */
+  env?: Record<string, string>;
   /** Working directory — the game workspace. */
   cwd: string;
   model: string;
@@ -26,11 +28,12 @@ export interface RunOptions {
   /** Run tools without per-call approval. Required for unattended autonomy. */
   skipPermissions: boolean;
   /**
-   * Resume a prior session instead of starting fresh (claude only; codex
-   * ignores it). Used to continue a failed turn's session so work it already
-   * did isn't re-derived from scratch.
+   * Resume a prior session instead of starting fresh, so what it learned and
+   * did isn't re-derived from scratch. The system prompt is already in it.
    */
   resumeSessionId?: string;
+  /** Lets the session start subagents of its own. Claude Code always does. */
+  subagents?: boolean;
   /** Aborts the underlying process (second Ctrl-C). */
   signal?: AbortSignal;
   /** Receives a compact view of what the session does, as it happens. */

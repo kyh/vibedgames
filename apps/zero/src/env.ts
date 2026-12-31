@@ -21,3 +21,9 @@ export const xdgCacheHome = () => text(process.env.XDG_CACHE_HOME);
 
 /** Whether the operator already declared this machine a sandbox. */
 export const inSandbox = () => process.env.IS_SANDBOX === "1";
+
+/** The game folder an agent's `vgz` command is for. Zero sets it for every agent it starts. */
+export const zeroHome = () => text(process.env.ZERO_HOME);
+
+/** Which agent runs a `vgz` command: a thread's number, or 0 for the orchestrator. */
+export const zeroThread = () => Number(text(process.env.ZERO_THREAD) ?? Number.NaN);

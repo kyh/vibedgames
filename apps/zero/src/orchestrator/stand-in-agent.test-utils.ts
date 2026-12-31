@@ -1,0 +1,112 @@
+import { execFileSync } from "node:child_process";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+import { zeroHome, zeroThread } from "../env.ts";
+import type { JsonValue } from "../json.ts";
+
+const thread = zeroThread();
+const studio = path.join(zeroHome() ?? "", ".vgzero");
+const argv = process.argv.slice(2);
+const prompt = argv.at(-1) ?? "";
+const resumed = argv.includes("resume");
+
+const emit = (event: JsonValue) => {
+  process.stdout.write(`${JSON.stringify(event)}\n`);
+};
+
+const vgz = (args: readonly string[], input = "") =>
+  execFileSync(path.join(".vgzero", "bin", "vgz"), args, { encoding: "utf-8", input });
+
+const git = (...args: string[]) => {
+  execFileSync("git", args, { stdio: "ignore" });
+};
+
+const start = (role: string, title: string) => {
+  vgz(["thread", "start", "--role", role, "--title", title], `Do "${title}" with \`care\`.`);
+};
+
+const meet = (other: number) => {
+  writeFileSync(path.join(studio, `here-${thread}`), "");
+
+  while (!existsSync(path.join(studio, `here-${other}`))) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+  }
+};
+
+const orchestrate = () => {
+  if (prompt.includes("make it blue")) {
+    vgz(["say"], "Blue it is.");
+  } else if (prompt.includes("None yet.\n\n## Last playtest")) {
+    vgz(["say"], "Building the first playable.");
+    start("engineer", "First playable");
+  } else if (prompt.includes('t1 (engineer, "First playable") reported')) {
+    start("qa", "Play it");
+  } else if (prompt.includes('t2 (qa, "Play it") reported')) {
+    start("engineer", "Enemies");
+    start("artist", "Trees");
+    vgz(["thread", "resolve", "2"]);
+  } else if (/t3 · idle[^]*t4 · idle/u.test(prompt)) {
+    vgz(["say"], "Both landed.");
+  }
+
+  return "Decided.";
+};
+
+const work = () => {
+  appendFileSync(path.join(studio, "prompts.log"), `t${thread} ${resumed}\n${prompt}\n`);
+
+  if (prompt.includes("> explode")) {
+    process.exit(1);
+  }
+
+  if (prompt.includes("You are publishing")) {
+    writeFileSync("vibedgames.json", JSON.stringify({ slug: "tiny" }));
+  } else if (thread === 1) {
+    writeFileSync(
+      "package.json",
+      JSON.stringify({ name: "tiny", scripts: { build: "node build.mjs" } }),
+    );
+    writeFileSync(
+      "build.mjs",
+      'import { readFileSync } from "node:fs";\nif (readFileSync("game.txt", "utf-8").includes("<<<<")) process.exit(1);\n',
+    );
+    writeFileSync("game.txt", "a game\n");
+  } else if (thread === 2) {
+    const scores = ["start", "core", "feel", "look", "sound", "stability"];
+
+    vgz([
+      "verdict",
+      ...scores.map((name) => `--${name}=4`),
+      "--blockers=0",
+      "--reason=Good enough.",
+    ]);
+  } else if (resumed) {
+    const commit = /git merge (?<commit>\w+)/u.exec(prompt)?.groups?.commit ?? "";
+
+    try {
+      git("merge", commit);
+    } catch {
+      const both = readFileSync("game.txt", "utf-8").replaceAll(/^(?:<<<<|====|>>>>).*\n/gmu, "");
+
+      writeFileSync("game.txt", both);
+      git("commit", "-qam", "both");
+    }
+  } else {
+    meet(thread === 3 ? 4 : 3);
+    writeFileSync("game.txt", `a game with ${thread === 3 ? "enemies" : "trees"}\n`);
+  }
+
+  return `Finished t${thread}.`;
+};
+
+if (argv.includes("--version")) {
+  process.stdout.write("stand-in\n");
+} else {
+  emit({ thread_id: `session-${thread}`, type: "thread.started" });
+
+  const text = thread === 0 ? orchestrate() : work();
+
+  emit({ item: { text, type: "agent_message" }, type: "item.completed" });
+  emit({ type: "turn.completed", usage: { input_tokens: 10, output_tokens: 5 } });
+}

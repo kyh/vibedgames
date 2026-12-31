@@ -1,34 +1,28 @@
-import { existsSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { path } from "./node-path.ts";
 import { CATALOG } from "./agents.ts";
 import type { Role, RoleName } from "./agents.ts";
-import { commandFor, findRepoRoot } from "./config.ts";
+import { commandFor } from "./config.ts";
 import { runClaude } from "./claude.ts";
 import { runCodex } from "./codex.ts";
 import { runGate } from "./gate.ts";
 import { commitPhase, diffSummary, headCommit, insideForeignRepo } from "./git.ts";
-import { inspirationDir, prepareInspiration } from "./inspiration.ts";
+import { inspirationDir } from "./inspiration.ts";
 import { nameGame, nameProblem } from "./game-name.ts";
 import { notifyOperator } from "./notify.ts";
-import { preflight, vgAuthenticated } from "./preflight.ts";
-import { prepareSkills, skillsBrief, unreadSkills } from "./skills.ts";
+import { vgAuthenticated } from "./preflight.ts";
+import { skillsBrief, unreadSkills } from "./skills.ts";
 import type { Reporter } from "./reporter.ts";
-import type { RunResult, Runner } from "./runner.ts";
+import type { RunResult } from "./runner.ts";
+import { rateLimitDelayMs } from "./rate-limit.ts";
 import { buildTask, roleForPhase, ROLES } from "./roles.ts";
 import {
-  acquireLock,
   appendJournal,
   approvalPending,
   approvalToken,
-  blackboard,
-  clearStop,
   consumeApproval,
-  hasExistingProject,
-  initWorkspace,
   passedReleasePoint,
-  releaseLock,
   saveState,
   stopRequested,
   takeCheckpoint,
@@ -38,75 +32,9 @@ import { repeatWhile } from "./repeat-while.ts";
 import type { StudioSession } from "./studio.ts";
 import { assignmentForTurn, readVerdict, verifyHandoff } from "./studio.ts";
 import { appendSpan } from "./trace.ts";
-import { claudeBin, codexBin, inSandbox } from "./env.ts";
-
-/** Handles the caller (TUI keys, signal handlers) uses to steer a running loop. */
-export interface RunControls {
-  /** Finish the current step, then halt. Idempotent. */
-  gracefulStop: () => void;
-  /** Abort the in-flight subagent and exit the process (code 130). */
-  forceQuit: () => void;
-  /** Finish the current step, then hold until resume(). */
-  pause: () => void;
-  resume: () => void;
-  /** Skip the current checkpoint countdown and continue immediately. */
-  continueNow: () => void;
-  /** Stop at the next release point (a ship, or a build ready to ship). */
-  stopAtRelease: () => void;
-}
-
-export interface AgentOptions {
-  slug: string;
-  idea: string;
-  workspace: string;
-  /** Which coding-agent CLI runs the subagents. */
-  runner: Runner;
-  model: string;
-  /**
-   * Roles routed to the codex CLI even when the main runner is claude — e.g.
-   * engineer turns with fully-specced build tasks are bulk work a cheaper
-   * runner handles fine, while director/designer/qa judgment stays on claude.
-   */
-  codexRoles: RoleName[];
-  /** Model for codex-routed roles (ignored when codexRoles is empty). */
-  codexModel: string;
-  maxTurns: number;
-  /** Kill a subagent that emits no output for this long (ms; 0 disables). */
-  idleTimeoutMs: number;
-  /** Absolute ceiling on a single subagent session (ms; 0 disables). */
-  maxSessionMs: number;
-  /** 0 = run forever (until stopped). */
-  maxCycles: number;
-  /** ms to pause between subagent runs. */
-  interval: number;
-  /** Skip the ship phase (no prod deploys — useful while testing the loop). */
-  noShip: boolean;
-  /** Deploy automatically without per-release human approval. */
-  autoDeploy: boolean;
-  /** How long an agent checkpoint waits for the operator before continuing
-   * (ms; 0 = consume checkpoints without waiting). */
-  checkpointWaitMs: number;
-  /** Pass --dangerously-skip-permissions so tools run unattended. */
-  skipPermissions: boolean;
-  /** Optional operator brief written to .vgzero/context.md for the subagents. */
-  context?: string;
-  /** Optional reference directory the subagents are granted read access to. */
-  contextDir?: string;
-  /** Whether the operator chose `slug`. If not, the creative director names a new game. */
-  named: boolean;
-  /** A Steam wishlist link, given in place of an idea. One game from it inspires this one. */
-  wishlist: string | null;
-  /** The operator switched away from the wishlist saved with the game, even with no idea given. */
-  dropWishlist?: boolean;
-  /** Called when there is nothing to build from, with what went wrong. */
-  onNothingToBuild?: (problem: string) => void;
-  /** Called when the game got its name, which can move its folder. */
-  onNamed?: (slug: string, workspace: string) => void;
-  /** Receives stop handles once the loop owns the workspace lock. */
-  registerControls?: (controls: RunControls) => void;
-  /** Runs right before a force-quit exits, e.g. to restore the terminal. */
-  beforeForceExit?: () => void;
-}
+import { claudeBin, codexBin } from "./env.ts";
+import { addSpend, announceRun, openGame, prepareGame, recordShip, truncate } from "./run-setup.ts";
+import type { AgentOptions } from "./run-setup.ts";
 
 const MAX_RETRIES = 5;
 
@@ -127,199 +55,7 @@ const advance = (state: AgentState) => {
   state.phase = transitions[state.phase];
 };
 
-const addSpend = (state: AgentState, { costUsd = 0, tokens = 0 }: RunResult) => {
-  state.totalCostUsd += costUsd;
-  state.totalTokens += tokens;
-};
-
-const recordShip = (state: AgentState) => {
-  if (state.shipped) {
-    state.iteration += 1;
-  } else {
-    state.shipped = true;
-    state.deployUrl = `https://${state.slug}.vibedgames.com`;
-  }
-};
-
-const minutesNowIn = (tz: string | undefined) => {
-  const now = new Date();
-  const utc = tz !== undefined && /^(?:utc|gmt|z)$/iu.test(tz.trim());
-
-  return utc
-    ? now.getUTCHours() * 60 + now.getUTCMinutes()
-    : now.getHours() * 60 + now.getMinutes();
-};
-
-const RATE_LIMIT_RE =
-  /(?:session|usage|rate)[ -]?limit|rate[ -]?limited|overloaded_error|\b429\b/iu;
-
-const RATE_LIMIT_FALLBACK_MS = 15 * 60_000;
-const RATE_LIMIT_SLACK_MS = 2 * 60_000;
-
-const rateLimitDelayMs = (message: string) => {
-  if (!RATE_LIMIT_RE.test(message)) {
-    return null;
-  }
-
-  const m =
-    /resets?\s+(?:at\s+)?(?<hour>\d{1,2})(?::(?<minute>\d{2}))?\s*(?<meridiem>am|pm)(?:\s*\((?<tz>[^)]+)\))?/iu.exec(
-      message,
-    );
-
-  if (!m?.groups) {
-    return RATE_LIMIT_FALLBACK_MS;
-  }
-
-  const { hour: rawHour, minute, meridiem, tz } = m.groups;
-  let hour = Number(rawHour) % 12;
-
-  if (meridiem?.toLowerCase() === "pm") {
-    hour += 12;
-  }
-
-  const targetMin = hour * 60 + (minute !== undefined && minute !== "" ? Number(minute) : 0);
-  const nowMin = minutesNowIn(tz);
-  const delta = (targetMin - nowMin + 1440) % 1440;
-
-  return delta * 60_000 + RATE_LIMIT_SLACK_MS;
-};
-
-const truncate = (s: string, n = 240) => {
-  const flat = (s ?? "").replaceAll(/\s+/gu, " ").trim();
-
-  return flat.length > n ? `${flat.slice(0, n)}…` : flat;
-};
-
 const costNote = (c?: number) => (c === undefined ? "" : ` ($${c.toFixed(2)})`);
-
-const seedState: (opts: AgentOptions, existingProject: boolean, now: string) => AgentState = (
-  opts,
-  existingProject,
-  now,
-) => ({
-  built: false,
-  contextDir: opts.contextDir ?? null,
-  createdAt: now,
-  cycle: 0,
-  deployUrl: null,
-  existingProject,
-  idea: opts.idea,
-  inspiration: null,
-  iteration: 0,
-  lastApproval: null,
-  lastPlaytestHead: null,
-  model: opts.model,
-  named: opts.named,
-  phase: "concept",
-  phaseFailures: 0,
-  runner: opts.runner,
-  shipped: false,
-  slug: opts.slug,
-  totalCostUsd: 0,
-  totalTokens: 0,
-  updatedAt: now,
-  wishlist: opts.wishlist,
-});
-
-const reconcileSeed = (opts: AgentOptions, state: AgentState, reporter: Reporter) => {
-  if (opts.wishlist !== null && state.phase !== "concept") {
-    reporter.warn("This game already has its concept, so the wishlist is not used.");
-
-    return;
-  }
-
-  if (opts.wishlist !== null && opts.wishlist !== state.wishlist) {
-    state.idea = "";
-    state.wishlist = opts.wishlist;
-    state.inspiration = null;
-  }
-
-  if (opts.idea !== "") {
-    state.idea = opts.idea;
-  }
-
-  if ((opts.idea !== "" || opts.dropWishlist === true) && state.phase === "concept") {
-    state.wishlist = null;
-    state.inspiration = null;
-  }
-};
-
-const reconcileState = (
-  bb: Blackboard,
-  opts: AgentOptions,
-  state: AgentState,
-  reporter: Reporter,
-) => {
-  if (opts.named && state.slug !== opts.slug) {
-    reporter.warn(
-      `Workspace already belongs to "${state.slug}"; ignoring the "${opts.slug}" slug for this run.`,
-    );
-  }
-
-  reconcileSeed(opts, state, reporter);
-  state.model = opts.model;
-  state.runner = opts.runner;
-  state.existingProject &&= hasExistingProject(opts.workspace);
-  state.built ||= state.shipped;
-
-  if (opts.context !== undefined) {
-    writeFileSync(bb.context, `${opts.context.trim()}\n`);
-    state.contextDir = opts.contextDir ?? null;
-  }
-
-  saveState(bb, state);
-};
-
-const announceRun = (
-  bb: Blackboard,
-  opts: AgentOptions,
-  state: AgentState,
-  repoRoot: string | null,
-  reporter: Reporter,
-) => {
-  reporter.start({
-    autoDeploy: opts.autoDeploy,
-    contextDir: state.contextDir,
-    existingProject: state.existingProject,
-    guarded: !opts.skipPermissions,
-    hasContext: existsSync(bb.context),
-    idea: state.idea,
-    maxCycles: opts.maxCycles,
-    model: state.model,
-    named: state.named,
-    noShip: opts.noShip,
-    repoRoot,
-    runner: opts.runner,
-    slug: state.slug,
-    workspace: opts.workspace,
-  });
-
-  if (!opts.skipPermissions) {
-    return;
-  }
-
-  let deployNote = "Deploys are gated on approval — nothing goes live without you.";
-
-  if (opts.noShip) {
-    deployNote = "Deploys are disabled.";
-  } else if (opts.autoDeploy) {
-    deployNote = "Deploys to production run AUTOMATICALLY.";
-  }
-
-  reporter.warn(
-    `Running with --dangerously-skip-permissions: agents run shell/file tools and \`vg generate\` (which costs money) WITHOUT asking. ${deployNote}`,
-  );
-
-  if (process.getuid?.() === 0 && !inSandbox()) {
-    reporter.info("Detected root: setting IS_SANDBOX=1 for agents so skip-permissions is allowed.");
-  }
-};
-
-const hasSeed = (bb: Blackboard, state: AgentState) =>
-  state.idea !== "" ||
-  state.existingProject ||
-  existsSync(bb.context) ||
-  state.inspiration !== null;
 
 const noteUnreadSkills = (
   bb: Blackboard,
@@ -337,20 +73,6 @@ const noteUnreadSkills = (
   }
 
   return unread;
-};
-
-const findSkills = async (workspace: string, repoRoot: string | null, reporter: Reporter) => {
-  reporter.info("Getting the latest Vibedgames skills…");
-
-  const { dir, problem } = await prepareSkills({ repoRoot, workspace });
-
-  if (problem !== null) {
-    reporter.warn(
-      `Could not update the Vibedgames skills: ${truncate(problem, 300)} ${dir === null ? "Agents will read them online instead." : "Using the ones already installed."}`,
-    );
-  }
-
-  return dir;
 };
 
 const qualityGate = async (
@@ -417,45 +139,13 @@ interface TurnOutcome {
  * start/stop look like on screen.
  */
 export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
-  const repoRoot = findRepoRoot();
-  const bb = blackboard(opts.workspace);
-  const now = new Date().toISOString();
+  const game = openGame(opts, reporter);
 
-  const isFresh = !existsSync(bb.state);
-  const existingProject = isFresh && hasExistingProject(opts.workspace);
-
-  const seed = seedState(opts, existingProject, now);
-  const owner = acquireLock(bb);
-
-  if (owner !== null) {
-    const who = owner > 0 ? `pid ${owner}` : "another process";
-    reporter.error(
-      `An agent is already running for "${opts.slug}" (${who}). Stop it first with \`${commandFor("stop", opts.slug, bb.root)}\`, or wait for it to finish.`,
-    );
-
+  if (game === null) {
     return false;
   }
 
-  const onExit = () => {
-    releaseLock(bb);
-  };
-
-  process.on("exit", onExit);
-
-  clearStop(bb);
-
-  const state = initWorkspace(bb, seed);
-  reconcileState(bb, opts, state, reporter);
-
-  if (
-    !preflight(opts.runner, reporter) ||
-    (opts.runner === "claude" && opts.codexRoles.length > 0 && !preflight("codex", reporter))
-  ) {
-    process.off("exit", onExit);
-    releaseLock(bb);
-
-    return false;
-  }
+  const { bb, close, repoRoot, state } = game;
 
   if (insideForeignRepo(opts.workspace)) {
     reporter.warn(
@@ -469,7 +159,6 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   let checkpointSkip = false;
   let stopAtReleaseFlag = false;
   let retry: StudioSession | undefined;
-  let skillsDir: string | null = null;
   let approvalNudgedHead: string | null | undefined;
   const abort = new AbortController();
   const mediaPull = new AbortController();
@@ -537,44 +226,21 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
   announceRun(bb, opts, state, repoRoot, reporter);
   reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
 
-  const refuseToStart = (problem: string) => {
-    reporter.error(problem);
-    opts.onNothingToBuild?.(problem);
+  const prepared = await prepareGame({
+    bb,
+    media: mediaPull,
+    onNothingToBuild: opts.onNothingToBuild,
+    repoRoot,
+    reporter,
+    state,
+  });
+
+  const { skillsDir } = prepared;
+
+  if (!prepared.ok) {
     blocked = true;
     stopping = true;
-  };
-
-  const prepare = async () => {
-    const { signal } = mediaPull;
-
-    const stopWatch = setInterval(() => {
-      if (stopRequested(bb)) {
-        mediaPull.abort();
-      }
-    }, 250);
-
-    try {
-      const problem = await prepareInspiration({ bb, reporter, state }, { signal });
-
-      reporter.stateChanged?.(state, approvalPending(bb, state.lastApproval));
-
-      if (problem !== null && state.phase !== "concept") {
-        reporter.warn(problem);
-      } else if (problem !== null) {
-        refuseToStart(problem);
-      } else if (!signal.aborted && !hasSeed(bb, state)) {
-        refuseToStart("Nothing to build from. Describe the game, or paste a Steam wishlist link.");
-      }
-
-      if (!stopping && !signal.aborted) {
-        skillsDir = await findSkills(bb.root, repoRoot, reporter);
-      }
-    } finally {
-      clearInterval(stopWatch);
-    }
-  };
-
-  await prepare();
+  }
 
   const sleepUnlessStopping = async (ms: number) => {
     const step = 250;
@@ -1028,10 +694,9 @@ export const runAgent = async (opts: AgentOptions, reporter: Reporter) => {
 
   process.off("SIGINT", onSignal);
   process.off("SIGTERM", onSignal);
-  process.off("exit", onExit);
 
   saveState(bb, state);
-  releaseLock(bb);
+  close();
   reporter.runEnded({
     cycles: state.cycle,
     deployUrl: state.deployUrl,

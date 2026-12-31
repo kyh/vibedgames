@@ -1,4 +1,5 @@
 import type { RunSetup, TurnInfo } from "../reporter.ts";
+import type { ProjectView } from "../orchestrator/view.ts";
 import type { AgentState } from "../state.ts";
 import type { BacklogItem } from "./backlog.ts";
 
@@ -9,6 +10,7 @@ export interface FeedLine {
   id: number;
   tone: Tone;
   text: string;
+  at: number;
 }
 
 type CurrentTurn = TurnInfo & { startedAt: number; events: number };
@@ -27,6 +29,10 @@ export interface Snapshot {
   approvalPending: boolean;
   turn: CurrentTurn | null;
   feed: readonly FeedLine[];
+  /** The conversations and threads, once an orchestrator runs the game. */
+  project: ProjectView | null;
+  /** What each thread's agent did this session, and the orchestrator's under 0. */
+  activity: ReadonlyMap<number, readonly FeedLine[]>;
   backlog: readonly BacklogItem[];
   /** Validation error shown on the setup screen. */
   setupError: string | null;
@@ -39,6 +45,7 @@ export interface Snapshot {
 }
 
 const FEED_CAP = 400;
+const ACTIVITY_CAP = 200;
 
 /**
  * External store bridging the (non-React) orchestrator/controller to the React
@@ -47,12 +54,14 @@ const FEED_CAP = 400;
  */
 export class TuiStore {
   #snapshot: Snapshot = {
+    activity: new Map(),
     approvalPending: false,
     backlog: [],
     checkpoint: null,
     directive: null,
     feed: [],
     paused: false,
+    project: null,
     running: false,
     screen: "setup",
     setup: null,
@@ -82,15 +91,24 @@ export class TuiStore {
     }
   }
 
-  push(tone: Tone, text: string) {
-    const lines = text.split("\n").map((t) => {
+  #lines(tone: Tone, text: string) {
+    return text.split("\n").map((t) => {
       const id = this.#nextId;
       this.#nextId += 1;
 
-      return { id, text: t, tone };
+      return { at: Date.now(), id, text: t, tone };
     });
+  }
 
-    this.set({ feed: [...this.#snapshot.feed, ...lines].slice(-FEED_CAP) });
+  push(tone: Tone, text: string) {
+    this.set({ feed: [...this.#snapshot.feed, ...this.#lines(tone, text)].slice(-FEED_CAP) });
+  }
+
+  pushActivity(thread: number, tone: Tone, text: string) {
+    const { activity } = this.#snapshot;
+    const lines = [...(activity.get(thread) ?? []), ...this.#lines(tone, text)];
+
+    this.set({ activity: new Map([...activity, [thread, lines.slice(-ACTIVITY_CAP)]]) });
   }
 
   turnStart(turn: TurnInfo) {

@@ -111,5 +111,8 @@ export const nameGame = (bb: Blackboard, state: AgentState) => {
   state.slug = slug;
   state.named = true;
   saveState(bb, state);
-  appendJournal(bb, `named: ${slug}`);
+
+  if (state.mode === "loop") {
+    appendJournal(bb, `named: ${slug}`);
+  }
 };

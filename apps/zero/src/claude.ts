@@ -263,7 +263,7 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
     idleTimer.unref?.();
   };
 
-  const env = { ...inheritedEnv() };
+  const env = { ...inheritedEnv(), ...opts.env };
   const isRoot = process.getuid?.() === 0;
 
   if (opts.skipPermissions && isRoot && env.IS_SANDBOX !== "1") {

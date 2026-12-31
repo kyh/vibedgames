@@ -1,6 +1,8 @@
 import { commandFor } from "./config.ts";
 import { log } from "./log.ts";
 
+import type { Message } from "./orchestrator/store.ts";
+import type { ProjectView } from "./orchestrator/view.ts";
 import type { AgentState } from "./state.ts";
 
 /** A single observable thing a subagent did, decoded from stream-json. */
@@ -46,6 +48,8 @@ export interface RunSetup {
   noShip: boolean;
   autoDeploy: boolean;
   maxCycles: number;
+  /** Whether an orchestrator runs it with parallel threads, not the fixed loop. */
+  orchestrated: boolean;
 }
 
 /** Final tallies for a run that just stopped. */
@@ -73,6 +77,10 @@ export interface Reporter {
   error: (msg: string) => void;
   /** Refresh the header/status view. The console reporter has none. */
   stateChanged?: (state: AgentState, approvalPending: boolean) => void;
+  /** A message, a thread or the orchestrator's own state changed. */
+  projectChanged?: (project: ProjectView) => void;
+  /** What a thread's agent just did, or the orchestrator's for 0. */
+  threadActivity?: (thread: number, activity: Activity) => void;
   /** The agent flagged a good stopping point; auto-continues after waitMs. */
   checkpointStarted: (message: string, waitMs: number) => void;
   /** The checkpoint resolved (operator responded, or the countdown ran out). */
@@ -165,6 +173,44 @@ const summaryBanner = (summary: RunSummary) => {
   );
 };
 
+const printActivity = (who: string, event: Activity) => {
+  const tag = `  ${who} ·`;
+
+  switch (event.kind) {
+    case "init": {
+      log.log(`${tag} session started (${event.model ?? "model"}, ${event.tools ?? 0} tools)`);
+
+      return;
+    }
+
+    case "text": {
+      for (const ln of event.text.split("\n")) {
+        log.log(`${tag} ${ln}`);
+      }
+
+      return;
+    }
+
+    case "tool": {
+      log.log(
+        `${tag} ⚙ ${event.name}${event.detail !== undefined && event.detail !== "" ? `  (${event.detail})` : ""}`,
+      );
+      break;
+    }
+
+    default: {
+      break;
+    }
+  }
+};
+
+const SPEAKERS = {
+  system: "Notice",
+  thread: "Agent",
+  user: "You",
+  zero: "Zero",
+} satisfies Record<Message["author"], string>;
+
 /** Plain streamed logs — the original output, kept for non-TTY runs and --no-tui. */
 export const createConsoleReporter: () => Reporter = () => {
   let current: TurnInfo | null = null;
@@ -180,32 +226,29 @@ export const createConsoleReporter: () => Reporter = () => {
   };
 
   const activity = (event: Activity) => {
-    const tag = `  ${current?.role ?? "agent"} ·`;
+    printActivity(current?.role ?? "agent", event);
+  };
 
-    switch (event.kind) {
-      case "init": {
-        log.log(`${tag} session started (${event.model ?? "model"}, ${event.tools ?? 0} tools)`);
+  const shownStates = new Map<number, string>();
+  let lastMessage: number | null = null;
 
-        return;
+  const projectChanged = ({ conversations, threads }: ProjectView) => {
+    const messages = conversations.get(0) ?? [];
+    const newest = messages.at(-1)?.id ?? 0;
+
+    for (const { author, body, id } of messages) {
+      if (lastMessage !== null && id > lastMessage) {
+        log.log("");
+        log.log(`${SPEAKERS[author]}: ${body}`);
       }
+    }
 
-      case "text": {
-        for (const ln of event.text.split("\n")) {
-          log.log(`${tag} ${ln}`);
-        }
+    lastMessage = Math.max(lastMessage ?? 0, newest);
 
-        return;
-      }
-
-      case "tool": {
-        log.log(
-          `${tag} ⚙ ${event.name}${event.detail !== undefined && event.detail !== "" ? `  (${event.detail})` : ""}`,
-        );
-        break;
-      }
-
-      default: {
-        break;
+    for (const { id, role, state, title } of threads) {
+      if (shownStates.get(id) !== state) {
+        shownStates.set(id, state);
+        log.start(`t${id} ${role} "${title}" — ${state}`);
       }
     }
   };
@@ -233,8 +276,12 @@ export const createConsoleReporter: () => Reporter = () => {
     info: (msg) => {
       log.info(msg);
     },
+    projectChanged,
     runEnded: summaryBanner,
     start: banner,
+    threadActivity: (thread, event) => {
+      printActivity(thread === 0 ? "zero" : `t${thread}`, event);
+    },
     turnEnd,
     turnStart,
     warn: (msg) => {
