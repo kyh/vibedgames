@@ -448,6 +448,56 @@ assert apart < 0.08, apart
     );
   });
 
+  test("a cape hangs from the hips down, and wide boots stay apart", async () => {
+    await execute(
+      "cape",
+      `${FIGURE}
+for side in (1, -1):
+    limb((side * 0.2, 0, 0.15), (side * 0.2, -0.05, 0.15), 0.3)
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0.21, 0.9))
+cape = bpy.context.object
+cape.scale = (0.5, 0.02, 1.08)
+cape.rotation_euler.x = 0.18
+bpy.ops.object.modifier_add(type="SUBSURF")
+cape.modifiers[0].subdivision_type, cape.modifiers[0].levels = "SIMPLE", 4
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.export_scene.gltf(filepath=${py("cape.glb")}, export_apply=True)
+`,
+    );
+    await runRecipe("rig", {
+      params: { clips: ["idle"], height_meters: 1.7, preview: false },
+      files: { model_url: at("cape.glb") },
+      out: at("cape-rig"),
+    });
+    await execute(
+      "cape-check",
+      `
+import bpy
+bpy.ops.import_scene.gltf(filepath=${py("cape-rig/model.glb")}, disable_bone_shape=True)
+seen = 0
+for o in bpy.context.scene.objects:
+    if o.type != "MESH":
+        continue
+    names = {g.index: g.name for g in o.vertex_groups}
+    for v in o.data.vertices:
+        if v.co.y > 0.2 and v.co.z < 0.6:
+            seen += 1
+            pulled = {names[g.group]: g.weight for g in v.groups if g.weight > 0.05}
+            assert all("Leg" in n or n == "Hips" for n in pulled), pulled
+assert seen > 20, seen
+rig = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
+for track in rig.animation_data.nla_tracks:
+    track.mute = True
+idle = bpy.data.actions["idle"]
+rig.animation_data.action = idle
+rig.animation_data.action_slot = idle.slots[0]
+bpy.context.scene.frame_set(20)
+apart = (rig.pose.bones["LeftFoot"].head - rig.pose.bones["RightFoot"].head).length
+assert apart > 0.27, apart
+`,
+    );
+  });
+
   test("a tank on the back and the valve under it move as one piece", async () => {
     await execute(
       "tank",
