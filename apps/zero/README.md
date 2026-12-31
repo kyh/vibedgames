@@ -25,7 +25,7 @@ One agent, Zero, runs the studio, and the rest do the work:
   itself, and never waits for you.
 - **Agents work at the same time.** Each has a thread: one goal, a Claude Code or Codex session that
   it resumes, and its own Git worktree. It may start subagents. `--threads` sets how many run at once
-  (3 by default). Until the first playtest, only one at a time changes the game.
+  (3 by default). Until the first playable build lands, only one engineer works at a time.
 - **Code guards the game, not an agent.** Work lands one thread at a time, and only when `typecheck`
   and `build` pass on it merged with the game. A build goes live only after a playtester gave it 4
   out of 5 or more in every part, with no blockers.
@@ -208,9 +208,10 @@ and decides what may be published.
 | `qa`       | 🔎 Adversarial playtester | Plays the build, reports findings and scores it                          |
 | `shipper`  | 🚀 Shipper                | Only with your approval: `vg deploy ./dist` → `{slug}.vibedgames.com`    |
 
-The playbook starts with concept, spec and look, then the first playable, a
-playtest and fixes until it passes. After that the game grows in parallel, two or
-three threads at a time, with a playtest after each round. There is no last step.
+The playbook starts with concept, spec and look, then one engineer builds the whole
+game with plain stand-ins. From there two or three threads work at a time, each on
+its own files. A playtest comes once a full run has its real art and sound, then
+fixes until it passes, and more rounds after that. There is no last step.
 
 ### Agent definitions (filesystem-first)
 
@@ -322,13 +323,14 @@ and `src/log.ts` replace them).
 
 A pushed tag `@vibedgames/zero@<version>` publishes, from
 `.github/workflows/publish.yml` over npm trusted publishing (no token,
-provenance attached). On a macOS runner it runs `pnpm build:native` (zig 0.16,
-the one scriptc 0.5's runtime packs are built with: 0.15 fails the musl link
-and 0.14 the Windows one) and `pnpm build:npm`, runs the darwin-arm64 binary,
-then publishes the platform packages before `@vibedgames/zero`, since it
-names them. `.github/workflows/zero-native.yml` cross-compiles every
-platform the same way on a pull request that touches Zero, so a release
-meets no surprise. To publish a version:
+provenance attached). `.github/workflows/zero-build.yml` runs
+`pnpm build:native` for each platform at the same time, on Linux runners (zig
+0.16, the one scriptc 0.5's runtime packs are built with: 0.15 fails the musl
+link and 0.14 the Windows one). A Mac runs the darwin-arm64 binary, then the
+platform packages are published before `@vibedgames/zero`, since it names them.
+`.github/workflows/zero-native.yml` builds through the same workflow on a pull
+request that touches Zero, so a release meets no surprise. To publish a
+version:
 
 1. Bump `version` in `package.json` (the platform packages take it at build)
    and merge it to `main`.

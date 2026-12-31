@@ -153,6 +153,7 @@ export const wakePrompt = ({
   release,
   state,
   store,
+  turnsLeft,
 }: {
   bb: Blackboard;
   events: readonly Message[];
@@ -161,6 +162,7 @@ export const wakePrompt = ({
   release: string;
   state: AgentState;
   store: Store;
+  turnsLeft: number | null;
 }) => {
   const threads = store.threads();
   const open = threads.filter(({ state: at }) => at !== "resolved");
@@ -179,6 +181,9 @@ export const wakePrompt = ({
     `It is ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC.`,
     steering(bb),
     last ? LAST_TURN : "",
+    turnsLeft === null || last
+      ? ""
+      : `Agent turns left before this run ends: ${turnsLeft}. The threads working now use one each. Yours don't count.`,
     section("What happened since your last turn", happened),
     section("The game", joined([gameLine(state), inspiration(state), release])),
     section(
