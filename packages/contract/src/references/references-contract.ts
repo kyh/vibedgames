@@ -22,7 +22,7 @@ export const referencesContract = {
     .meta(
       documented({
         description:
-          "Adds a prefab, a 3D model, a screenshot or a recording to the library, once its file is up through `generate.upload`. A new one is private until an admin publishes it under Manage at /references. A prefab or a model the library already has is replaced at once, live or not, and its old files are deleted. A recording starts having its frames cut, so follow it with `references.process` until its status is `ready`. Admins only. Backs `vg references add`.",
+          "Adds a prefab, a 3D model, a screenshot or a recording to the library, once its file is up through `generate.upload`. A new one is private until an admin publishes it under Manage at /references. A prefab or a model the library already has is replaced at once, live or not, and its old files are deleted. A recording starts having its frames cut, so follow it with `references.process` until its status is `ready`. Admins only.",
         errors: [400, 403, 412],
         summary: "Add a reference",
       }),

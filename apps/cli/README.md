@@ -31,7 +31,6 @@ vg games delete <slug> --yes   # delete one of your games, permanently
 vg games browse [query] [--category shooter|battle|driving|sports|co-op|webcam] [--tag 3d|multiplayer]  # the games on Vibedgames (no login)
 vg references search [query] [--kind prefab|model|capture] [--engine three|phaser] [--tag impact]  # prefabs (ready-made code, such as effects) and 3D models to copy into a game, captures of games to study (no login)
 vg references get <id> [--out <dir>]  # copy a prefab's source to src/prefabs or a model to public/models, and its frames to art/references
-vg references add <path...>  # add screenshots, recordings, or folders of prefabs and models, to the library in private (admins)
 vg fork <slug> [target]  # fork a project's shipped source under a new slug
 vg skills [name] [--file <path>]  # list skills or read a skill or reference online
 vg credits            # credit balance + recent usage
@@ -78,7 +77,6 @@ vg distribute <target>  # package for a portal, iOS or Android
 | `vg games delete`                                       | `games_delete`                           | `games.delete`                                               |
 | `vg games browse`                                       | `games_browse`                           | `games.browse`                                               |
 | `vg references search\|get`                             | `references_<same>`                      | `references.search`, `references.get`                        |
-| `vg references add`                                     | (none: a local file, admins only)        | `references.add`, `references.process`                       |
 | `vg fork`                                               | `fork`                                   | `games.source`                                               |
 | `vg generate run`, `vg generate models\|schema\|docs`   | (none, see below)                        | `generate.<same>`                                            |
 | `vg generate <pricing\|upload>`                         | `generate_<same>`                        | `generate.<same>`                                            |

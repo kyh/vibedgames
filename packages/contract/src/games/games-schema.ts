@@ -166,7 +166,7 @@ export const coverInput = z.object({
   size: fileSchema.shape.size
     .positive()
     .describe(`The video's exact size in bytes, at most ${MAX_FILE_SIZE} (10 MB)`),
-  slug: slugSchema.describe("The slug of one of your games, already deployed once"),
+  slug: slugSchema.describe("The slug of the game, already deployed once"),
 });
 
 export const browseInput = z.object({

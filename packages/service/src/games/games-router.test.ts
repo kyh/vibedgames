@@ -92,31 +92,50 @@ describe("games.cover", () => {
     slug: "covered",
   };
 
-  test("a cover is named by its contents, beside the deployments, on the game's own address", async () => {
-    await assert.rejects(call(gamesRouter.cover, video, { context }), { code: "NOT_FOUND" });
+  const file = "abababababababab.mp4";
 
-    const { gameId } = await call(
-      gamesRouter.deploy,
-      { files: [{ content: "hi", path: "index.html" }], publish: true, slug: "covered" },
-      { context },
-    );
+  const asAdmin: ORPCContext = {
+    ...context,
+    session: context.session && {
+      ...context.session,
+      user: { ...context.session.user, role: "admin" },
+    },
+  };
 
-    const { coverUrl, upload } = await call(gamesRouter.cover, video, { context });
-
-    assert.equal(coverUrl, "https://covered.vibedgames.com/__vg/cover/abababababababab.mp4");
-    assert.equal(
-      new URL(upload.url).searchParams.get("key"),
-      `games/${gameId}/cover/abababababababab.mp4`,
-    );
+  test("only an admin adds one, to a game that is there", async () => {
+    await assert.rejects(call(gamesRouter.cover, video, { context }), { code: "FORBIDDEN" });
+    await assert.rejects(call(gamesRouter.cover, video, { context: asAdmin }), {
+      code: "NOT_FOUND",
+    });
   });
 
-  test("only the game's owner covers it", async () => {
+  test("it is named by its contents, beside the deployments of anyone's game", async () => {
     await db.insert(user).values({ email: "other@vibedgames.com", id: "user-2", name: "Other" });
-    await db.insert(game).values({ id: "game-2", slug: "someone-elses", userId: "user-2" });
+    await db.insert(game).values({ id: "game-2", slug: "covered", userId: "user-2" });
 
-    await assert.rejects(
-      call(gamesRouter.cover, { ...video, slug: "someone-elses" }, { context }),
-      { code: "FORBIDDEN" },
+    const { coverUrl, upload } = await call(gamesRouter.cover, video, { context: asAdmin });
+
+    assert.equal(coverUrl, `https://covered.vibedgames.com/__vg/cover/${file}`);
+    assert.equal(new URL(upload.url).searchParams.get("key"), `games/game-2/cover/${file}`);
+  });
+
+  test("with a storage key the upload goes straight to the bucket", async () => {
+    const s3 = {
+      accessKeyId: "key",
+      bucketUrl: "https://account.r2.cloudflarestorage.com/games",
+      secretAccessKey: "secret",
+    };
+
+    const { upload } = await call(gamesRouter.cover, video, {
+      context: { ...asAdmin, r2: { bucket, s3, siteUrl: "http://localhost:3000" } },
+    });
+
+    const { origin, pathname, searchParams } = new URL(upload.url);
+    assert.equal(`${origin}${pathname}`, `${s3.bucketUrl}/games/game-2/cover/${file}`);
+    assert.equal(
+      searchParams.get("X-Amz-SignedHeaders"),
+      "content-length;content-type;host",
+      "its size and type are part of what is signed",
     );
   });
 });

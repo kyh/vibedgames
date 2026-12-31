@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { protectedBase, publicBase, requiresScope } from "../base.ts";
+import { anyAdminBase, protectedBase, publicBase, requiresScope } from "../base.ts";
 import { documented } from "../openapi.ts";
 import {
   browseInput,
@@ -65,12 +65,12 @@ export const gamesContract = {
     .input(browseInput)
     .output(browseOutput),
 
-  cover: protectedBase
+  cover: anyAdminBase
     .meta(requiresScope("games:write"))
     .meta(
       documented({
         description:
-          "Takes a cover video for one of the caller's games: a short silent loop of play that the site shows where it features the game. Returns `upload`, a signed URL to PUT the video to within 15 minutes, and `coverUrl`, where the game's own address serves it from then on. Covers are kept apart from deployments, so a deploy never removes one, and a new video gets a new `coverUrl`. Backs `vg games cover`, which writes `coverUrl` to vibedgames.json.",
+          "Takes a cover video for a game the site features: a short silent loop of play. Returns `upload`, a signed URL to PUT exactly that video to within 15 minutes, and `coverUrl`, where the game's own address serves it from then on. Covers are kept apart from deployments, so a deploy never removes one, and a new video gets a new `coverUrl`. Admins only.",
         errors: [403, 404],
         summary: "Upload a game's cover video",
       }),

@@ -1,15 +1,10 @@
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
 import type { GameFilter } from "@repo/contract/games/featured-games";
-import { contentTypeForPath } from "@repo/contract/games/content-types";
 import { GAME_CATEGORIES, GAME_TAGS } from "@repo/contract/games/featured-games";
 
 import { authErrorCode, createClient, createPublicClient } from "../lib/api.ts";
-import { findProjectRoot, readProjectConfig, writeCoverUrl } from "../lib/config-file.ts";
 import { getToken, notLoggedIn } from "../lib/config.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
@@ -107,89 +102,6 @@ const listCommand = defineCommand({
           : `${row.files} files, ${formatBytes(row.bytes)}, ${row.deployed_at ?? ""}`;
 
       consola.log(`${row.slug}  ${live}`);
-    }
-  },
-});
-
-const coverArgs = {
-  dir: {
-    default: ".",
-    description: "The project (the folder holding vibedgames.json).",
-    type: "string",
-  },
-  file: {
-    description: "The video: MP4 or WebM, silent, 16:9, up to 10 MB.",
-    required: true,
-    type: "positional",
-  },
-  ...outputArgs,
-} as const;
-
-const videoType = (file: string) => {
-  const type = contentTypeForPath(file);
-
-  if (type !== "video/mp4" && type !== "video/webm") {
-    consola.error(`${file} is not an MP4 or WebM video.`);
-    process.exit(2);
-  }
-
-  return type;
-};
-
-const projectOf = (dir: string) => {
-  const root = findProjectRoot(dir);
-  const config = readProjectConfig(dir);
-
-  if (root === null || config === null) {
-    consola.error(`No vibedgames.json at or above ${dir}: deploy the game first, or pass --dir.`);
-    process.exit(1);
-  }
-
-  return { root, slug: config.slug };
-};
-
-const coverCommand = defineCommand({
-  args: coverArgs,
-  meta: {
-    description:
-      "Upload a game's cover video and save its address as coverUrl in vibedgames.json. The video itself stays out of git, and no deploy removes it.",
-    name: "cover",
-  },
-  run: async ({ args, rawArgs }) => {
-    assertKnownFlags(rawArgs, coverArgs);
-    requireLogin();
-
-    const contentType = videoType(args.file);
-
-    try {
-      const { root, slug } = projectOf(args.dir);
-      const body = readFileSync(args.file);
-
-      const { coverUrl, upload } = await createClient().games.cover({
-        contentType,
-        sha256: createHash("sha256").update(body).digest("hex"),
-        size: body.byteLength,
-        slug,
-      });
-
-      const response = await fetch(upload.url, { body, headers: upload.headers, method: "PUT" });
-
-      if (!response.ok) {
-        throw new Error(`the upload answered ${response.status} ${response.statusText}`);
-      }
-
-      writeCoverUrl(root, coverUrl);
-
-      if (!writeStructured({ cover_url: coverUrl, slug }, args)) {
-        consola.success(`${slug}: saved coverUrl in vibedgames.json`);
-        consola.log(`  ${coverUrl}`);
-      }
-    } catch (error) {
-      fail(
-        "Could not upload the cover",
-        authErrorCode(error),
-        error instanceof Error ? error.message : String(error),
-      );
     }
   },
 });
@@ -326,13 +238,11 @@ const browseCommand = defineCommand({
  */
 export const gamesCommand = defineCommand({
   meta: {
-    description:
-      "List or delete your games, give one a cover video, or browse everyone's (`vg games <command> --help`).",
+    description: "List or delete your games, or browse everyone's (`vg games <command> --help`).",
     name: "games",
   },
   subCommands: {
     browse: browseCommand,
-    cover: coverCommand,
     delete: deleteCommand,
     list: listCommand,
   },

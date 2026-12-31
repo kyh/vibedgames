@@ -1,9 +1,6 @@
-import { mkdtempSync, openAsBlob, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { openAsBlob, statSync } from "node:fs";
 
 import { MAX_UPLOAD_BODY } from "@repo/contract/games/games-schema";
-import { create as tarCreate } from "tar";
 
 import type { createClient } from "./api.ts";
 import type { LocalFile } from "./media-args.ts";
@@ -43,27 +40,4 @@ export const uploadFile: (client: Client, file: LocalFile) => Promise<string> = 
   }
 
   return slot.fileUrl;
-};
-
-/** Uploads these paths, named as they are from `cwd`, as one tar. */
-export const uploadTar = async (
-  client: Client,
-  paths: readonly string[],
-  { cwd, gzip = false }: { cwd: string; gzip?: boolean },
-) => {
-  const dir = mkdtempSync(path.join(tmpdir(), "vg-upload-"));
-  const filename = gzip ? "files.tgz" : "files.tar";
-  const tarball = path.join(dir, filename);
-
-  try {
-    await tarCreate({ cwd, file: tarball, gzip, portable: true }, [...paths]);
-
-    return await uploadFile(client, {
-      contentType: gzip ? "application/gzip" : "application/x-tar",
-      filename,
-      path: tarball,
-    });
-  } finally {
-    rmSync(dir, { force: true, recursive: true });
-  }
 };

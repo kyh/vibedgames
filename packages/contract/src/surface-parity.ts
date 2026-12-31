@@ -16,7 +16,6 @@ import {
   jobStatusInput,
 } from "./asset/workflow.ts";
 import { contract } from "./index.ts";
-import { referencesAddInput } from "./references/references-schema.ts";
 import { skillsInput } from "./skills/skills-schema.ts";
 
 const proceduresIn: (
@@ -166,15 +165,6 @@ export const CAPABILITIES: Capabilities = {
     procedures: [contract.games.source],
   },
   "games browse": { procedures: [contract.games.browse] },
-  "games cover": {
-    noFlag: {
-      names: ["contentType", "sha256", "size", "slug"],
-      why: "the command reads them from the video and from vibedgames.json",
-    },
-    noTool: "writes coverUrl to the project's vibedgames.json, a file on this machine",
-    ownFlags: { names: ["dir", "file"], why: "the video and the project on this machine" },
-    procedures: [contract.games.cover],
-  },
   "games delete": {
     ownFlags: { names: ["yes"], why: "skips the terminal's question; a client asks its own" },
     procedures: [contract.games.delete],
@@ -242,19 +232,6 @@ export const CAPABILITIES: Capabilities = {
     },
     procedures: [contract.playtest.run],
   },
-  "references add": {
-    input: referencesAddInput,
-    noFlag: {
-      names: ["archive_url", "image_url", "video_url"],
-      why: "the command uploads the files it is given",
-    },
-    noTool: "adds to the site's own library, which only its admins may do",
-    ownFlags: {
-      names: ["files"],
-      why: "the screenshots and recordings on this machine, one capture each, and the folders of prefabs and models",
-    },
-    procedures: [contract.references.add, contract.references.process],
-  },
   "references get": {
     procedures: [contract.references.get],
   },
@@ -305,6 +282,10 @@ export const PROCEDURES_WITHOUT_COMMAND: readonly {
       contract.references.update,
     ],
     why: BROWSER_SESSION,
+  },
+  {
+    procedures: [contract.games.cover, contract.references.add, contract.references.process],
+    why: "fills the site's own shelves, which only its admins may do: `pnpm cover:add` and `pnpm reference:add` in the site's repo call them, so the published `vg` carries neither",
   },
   {
     procedures: [contract.playtest.decide, contract.playtest.session],
