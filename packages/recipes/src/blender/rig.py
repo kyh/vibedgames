@@ -11,6 +11,7 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
+from rig_hands import add_hands, key_hands
 
 from prelude import (
     IN,
@@ -477,11 +478,11 @@ def bind(rig, objects, proxy, share, J):
         yield o, w
 
 
-def store(rig, o, w):
+def store(rig, o, w, names):
     w = np.where(w < np.sort(w, 1)[:, [-4]], 0, w)
     w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
     o.vertex_groups.clear()
-    for j, n in enumerate(NAMES):
+    for j, n in enumerate(names):
         g = o.vertex_groups.new(name=n)
         for i in np.nonzero(w[:, j] > 0.004)[0]:
             g.add([int(i)], float(w[i, j]), "REPLACE")
@@ -639,7 +640,7 @@ def library():
         rows = np.cumsum(steps, axis=0) / 8192
         turns = rows[:, :-3].reshape(-1, len(NAMES), 4)
         turns = turns / np.linalg.norm(turns, axis=-1, keepdims=True)
-        clips[name] = (turns, rows[:, -3:], clip["loop"])
+        clips[name] = (turns, rows[:, -3:], clip)
     return np.array(packed["heads"]), clips
 
 
@@ -749,7 +750,7 @@ def lying(turned):
     return min(max(1.5 - 2 * abs((turned["Spine01"] @ Vector((0, 0, 1))).z), 0), 1)
 
 
-def animate(rig, clips, wanted, body):
+def animate(rig, clips, wanted, body, bends, holding):
     """Plays library clips on this body: each limb points where the library's does."""
     tall, skin, share, sides = body
     heads_of_library, clips = clips
@@ -822,7 +823,7 @@ def animate(rig, clips, wanted, body):
     for b in pose:
         b.rotation_mode = "QUATERNION"
     for name in wanted:
-        q, move, loop = clips[name]
+        q, move, clip = clips[name]
         move = move * size
         frames, spin = [], {}
         for f in range(len(q)):
@@ -859,11 +860,14 @@ def animate(rig, clips, wanted, body):
                 pose[n].keyframe_insert("rotation_quaternion", frame=f, group=n)
             pose["Hips"].location = rest["Hips"].inverted() @ Vector(move[f])
             pose["Hips"].keyframe_insert("location", frame=f, group="Hips")
+        key_hands(rig, bends, clip, holding, len(q))
         track = rig.animation_data.nla_tracks.new()
         track.name = name
         track.strips.new(name, 0, action)
         rig.animation_data.action = None
-        done.append({"animation": name, "loop": loop, "seconds": round((len(q) - 1) / 30, 2)})
+        done.append(
+            {"animation": name, "loop": clip["loop"], "seconds": round((len(q) - 1) / 30, 2)}
+        )
     for b in pose:
         b.matrix_basis = Matrix()
     return done
@@ -974,8 +978,12 @@ if pack:
     blocks[:0] = [(bone, *box) for box in pack]
     notes.append("the part on the back is held stiff, as a backpack")
 share = stiffen(share, skin, blocks)
-for o, w in list(bind(rig, skins, proxy, share, J)):
-    store(rig, o, w)
+weights = [w for _, w in bind(rig, skins, proxy, share, J)]
+wrists = {s: [J[s + n] for n in ("Hand", "HandEnd")] for s in SIDES}
+weights, names, bends, told = add_hands(rig, skins, weights, NAMES, wrists)
+notes += told
+for o, w in zip(skins, weights, strict=True):
+    store(rig, o, w, names)
 bpy.data.objects.remove(proxy)
 tall = P.get("height_meters", 1.7)
 bpy.ops.object.select_all(action="DESELECT")
@@ -985,7 +993,9 @@ wanted = P.get("clips") or ["idle", "walk", "run"]
 some = np.linspace(0, len(skin) - 1, min(len(skin), 6000)).astype(int)
 share = share[some] / np.maximum(share[some].sum(1, keepdims=True), 1e-9)
 sides = {s: far * tall for s, far in girth(solid, J).items()}
-done = animate(rig, library(), wanted, (tall, skin[some] * tall, share, sides))
+done = animate(
+    rig, library(), wanted, (tall, skin[some] * tall, share, sides), bends, P.get("hold") or []
+)
 export_glb(os.path.join(OUT, "model.glb"), [rig, *skins])
 if P.get("preview", True):
     preview(rig, skins, done, tall)
