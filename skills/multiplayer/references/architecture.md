@@ -596,7 +596,7 @@ players start `{}` by protocol — model required fields accordingly or seed
 via the host). Schemas must be synchronous; async ones warn once and pass.
 
 Event payloads have no schema: check them in `onEvent`. The package exports
-small guards for it (newer than 0.3.3), so the game needs no schema library:
+small guards for it (0.4.0 and later), so the game needs no schema library:
 
 ```ts
 import { isJsonNumber, isJsonObject } from "@vibedgames/multiplayer";
