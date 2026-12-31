@@ -10,6 +10,8 @@ const studio = path.join(zeroHome() ?? "", ".vgzero");
 const argv = process.argv.slice(2);
 const prompt = argv.at(-1) ?? "";
 const resumed = argv.includes("resume");
+const session = resumed ? (argv.at(-2) ?? "") : `session-${thread}-${process.pid}`;
+const log = path.join(studio, "prompts.log");
 
 const CUT_OFF =
   "--disable apps --disable plugins --disable computer_use -c mcp_servers.mailbox.enabled=false";
@@ -37,7 +39,14 @@ const meet = (other: number) => {
   }
 };
 
+const turnsSoFar = () =>
+  thread === 0 ? 1 : readFileSync(log, "utf-8").split(`\nt${thread} `).length - 1;
+
 const orchestrate = () => {
+  if (prompt.includes("This run ends after this turn")) {
+    vgz(["say"], "This is where it stands.");
+  }
+
   if (prompt.includes("The user wrote:\n> make it blue")) {
     vgz(["say"], "Blue it is.");
     vgz(["thread", "send", "2"], "Play it again.");
@@ -58,7 +67,7 @@ const orchestrate = () => {
 };
 
 const work = () => {
-  appendFileSync(path.join(studio, "prompts.log"), `t${thread} ${resumed}\n${prompt}\n`);
+  appendFileSync(log, `\nt${thread} ${resumed}\n${prompt}\n`);
 
   if (prompt.includes("> explode")) {
     process.exit(1);
@@ -109,12 +118,12 @@ if (argv.includes("--version")) {
 } else if (argv[0] === "mcp") {
   process.stdout.write(JSON.stringify([{ name: "mailbox" }]));
 } else if (argv.join(" ").includes(CUT_OFF)) {
-  emit({ thread_id: `session-${thread}`, type: "thread.started" });
+  emit({ thread_id: session, type: "thread.started" });
 
   const text = thread === 0 ? orchestrate() : work();
 
   emit({ item: { text, type: "agent_message" }, type: "item.completed" });
-  emit({ type: "turn.completed", usage: { input_tokens: 10, output_tokens: 5 } });
+  emit({ type: "turn.completed", usage: { input_tokens: 10 * turnsSoFar(), output_tokens: 0 } });
 } else {
   process.stderr.write("this session can reach the user's own connections\n");
   process.exitCode = 1;

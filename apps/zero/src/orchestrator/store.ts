@@ -152,7 +152,8 @@ export const hasStore = (dir: string) => existsSync(storeFile(dir));
  * `messages` answers with the last `limit`, oldest first. `unreadForZero` is what the orchestrator
  * has not dealt with: the user's words, thread reports and notices. `updateThread` with `from`
  * changes a thread only while it is in one of those states, and answers whether it did. `version`
- * changes whenever this process or another one writes.
+ * changes whenever this process or another one writes. `addSessionTokens` takes a session's tokens
+ * so far and answers with those it had not counted yet.
  */
 export const openStore = (dir: string) => {
   const db = new DatabaseSync(storeFile(dir), { timeout: 10_000 });
@@ -167,6 +168,18 @@ export const openStore = (dir: string) => {
     const row = db.prepare("SELECT * FROM threads WHERE id = ?").get(id);
 
     return row === undefined ? null : threadSchema.parse(row);
+  };
+
+  const meta = (key: string) => {
+    const row = db.prepare("SELECT value FROM meta WHERE key = ?").get(key);
+
+    return row === undefined ? "" : z.object({ value: z.string() }).parse(row).value;
+  };
+
+  const setMeta = (key: string, value: string) => {
+    db.prepare(
+      "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+    ).run(key, value);
   };
 
   return {
@@ -198,6 +211,14 @@ export const openStore = (dir: string) => {
       ).run(title, role, goal, build, at, at);
 
       return lastId();
+    },
+    addSessionTokens: (session: string, total: number) => {
+      const key = `tokens/${session}`;
+      const before = Number(meta(key) || "0");
+
+      setMeta(key, String(total));
+
+      return Math.max(0, total - before);
     },
     addTurn: (turn: {
       cost: number;
@@ -259,16 +280,8 @@ export const openStore = (dir: string) => {
             )
             .all(id, limit),
         ),
-    meta: (key: string) => {
-      const row = db.prepare("SELECT value FROM meta WHERE key = ?").get(key);
-
-      return row === undefined ? "" : z.object({ value: z.string() }).parse(row).value;
-    },
-    setMeta: (key: string, value: string) => {
-      db.prepare(
-        "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-      ).run(key, value);
-    },
+    meta,
+    setMeta,
     thread,
     threads: () =>
       z.array(threadSchema).parse(db.prepare("SELECT * FROM threads ORDER BY id").all()),

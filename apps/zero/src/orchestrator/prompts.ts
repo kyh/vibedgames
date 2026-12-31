@@ -11,7 +11,6 @@ import { describeVerdict } from "./verdict.ts";
 
 const RECENT_MESSAGES = 24;
 const REPORT_CHARS = 2500;
-const DOCUMENTS = ["context.md", "concept.md", "spec.md", "visual.md", "playtest.md"];
 
 const cut = (body: string, limit: number) =>
   body.length > limit ? `${body.slice(0, limit)}… (cut: \`thread read\` has all of it)` : body;
@@ -36,13 +35,12 @@ const FROM = {
 const inbox = (messages: readonly Message[]) =>
   messages.map(({ author, body }) => `${FROM[author]}:\n${quoted(body)}`).join("\n\n");
 
-const documents = (dir: string) => {
-  const present = existsSync(dir) ? readdirSync(dir) : [];
-
-  return DOCUMENTS.flatMap((name) => (present.includes(name) ? [`.vgzero/${name}`] : [])).join(
-    ", ",
-  );
-};
+const documents = (dir: string) =>
+  (existsSync(dir) ? readdirSync(dir) : [])
+    .filter((name) => name.endsWith(".md") && name !== "directive.md")
+    .toSorted()
+    .map((name) => `.vgzero/${name}`)
+    .join(", ");
 
 const inspiration = (state: AgentState) =>
   state.inspiration === null
@@ -140,10 +138,17 @@ const conversation = (messages: readonly Message[]) =>
     )
     .join("\n");
 
-/** The orchestrator's task for one wake. It starts fresh each time, so this is all it knows. */
+const LAST_TURN =
+  "This run ends after this turn, because it reached the user's limit on agent turns. Use `say` to tell them where the game stands: what works, what the last playtest said, and what is still wrong. Then line up what comes next with `thread start` or `thread send`. It waits, and starts when they run the game again.";
+
+/**
+ * The orchestrator's task for one wake. It starts fresh each time, so this is all it knows. `last`
+ * is the wake that closes a run.
+ */
 export const wakePrompt = ({
   bb,
   events,
+  last,
   limit,
   release,
   state,
@@ -151,6 +156,7 @@ export const wakePrompt = ({
 }: {
   bb: Blackboard;
   events: readonly Message[];
+  last: boolean;
   limit: number;
   release: string;
   state: AgentState;
@@ -172,6 +178,7 @@ export const wakePrompt = ({
   return joined([
     `It is ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC.`,
     steering(bb),
+    last ? LAST_TURN : "",
     section("What happened since your last turn", happened),
     section("The game", joined([gameLine(state), inspiration(state), release])),
     section(

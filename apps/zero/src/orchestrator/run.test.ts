@@ -112,6 +112,7 @@ describe("the orchestrator", { concurrency: true }, () => {
       ["1 engineer idle", "2 qa idle", "3 engineer idle", "4 artist idle", "5 shipper resolved"],
     );
     assert.ok(threads.slice(2, 4).some(({ turns }) => turns === 2));
+    assert.ok(threads.every(({ tokens, turns }) => tokens === 10 * turns));
     assert.ok(existsSync(threads[0]?.folder ?? ""));
 
     assert.match(vgz("status", "tiny"), /t3 idle · engineer · Enemies/u);
@@ -121,6 +122,7 @@ describe("the orchestrator", { concurrency: true }, () => {
     const { start, vgz } = makeStudio();
     const first = start("--idea", "a tiny game", "--max-cycles", "1");
 
+    await first.until("Zero: This is where it stands.");
     await first.closed;
 
     const second = start("--max-cycles", "2");

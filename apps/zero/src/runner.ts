@@ -59,7 +59,10 @@ export interface RunResult {
   sessionId?: string;
   /** Reported by claude; codex doesn't expose spend, so it stays undefined. */
   costUsd?: number;
-  /** Input and output tokens. Reported by codex, which has no dollar cost. */
+  /**
+   * Input and output tokens. Reported by codex, which has no dollar cost, for the whole session:
+   * a resumed one counts its earlier turns again. Its subagents are not in it.
+   */
   tokens?: number;
   numTurns?: number;
   /** True when it stopped at the turn limit, with more to do. */

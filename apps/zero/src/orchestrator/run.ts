@@ -102,6 +102,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
   let lastTried = 0;
   let naming = false;
   let quietWakes = 0;
+  let saidLastWord = false;
   let restUntil = 0;
   let limitedUntil = 0;
   let publishAfter = 0;
@@ -226,7 +227,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     const exec = useCodex ? runCodex : runClaude;
     const started = new Date().toISOString();
 
-    const result = await exec({
+    const ended = await exec({
       addDirs: [
         bb.root,
         bb.dir,
@@ -256,6 +257,14 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       subagents: who.id !== ZERO,
       systemPrompt,
     });
+
+    const result = {
+      ...ended,
+      tokens:
+        ended.tokens === undefined || ended.sessionId === undefined
+          ? ended.tokens
+          : store.addSessionTokens(ended.sessionId, ended.tokens),
+    };
 
     addSpend(state, result);
     store.addTurn({
@@ -631,6 +640,8 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
   const outOfCycles = () => opts.maxCycles > 0 && state.cycle + running.size >= opts.maxCycles;
 
+  const reachedEnd = () => outOfCycles() && running.size === 0;
+
   const startThreads = () => {
     const queued = store.threads().filter((thread) => thread.state === "queued");
     const { current } = build();
@@ -688,7 +699,9 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     const events = store.unreadForZero();
     const quiet = events.length === 0;
     const before = store.threads().length;
+    const last = reachedEnd();
 
+    saidLastWord ||= last;
     lastTried = events.at(-1)?.id ?? lastTried;
 
     const { result } = await session(
@@ -696,6 +709,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       wakePrompt({
         bb,
         events,
+        last,
         limit: opts.maxThreads,
         release: releaseNote(state, releaseCandidate(store, build()), opts.noShip),
         state,
@@ -761,7 +775,11 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       (Date.now() >= restUntil && (events.length > 0 || !active)) ||
       (events.length > 0 && wakeFailures === 0);
 
-    if (waking || !due || outOfCycles()) {
+    if (
+      waking ||
+      !due ||
+      (outOfCycles() && (!reachedEnd() || events.length === 0 || saidLastWord))
+    ) {
       return;
     }
 
@@ -892,7 +910,9 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
     show();
 
-    if (!stopping && outOfCycles() && running.size === 0 && !waking) {
+    const nothingToSay = held || saidLastWord || store.unreadForZero().length === 0;
+
+    if (!stopping && reachedEnd() && !waking && nothingToSay) {
       reporter.info(`Reached --max-cycles=${opts.maxCycles}. Stopping.`);
       stopping = true;
     }

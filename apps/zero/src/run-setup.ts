@@ -211,7 +211,10 @@ export const announceRun = (
 };
 
 /** Adds what a session used to the game's totals. */
-export const addSpend = (state: AgentState, { costUsd = 0, tokens = 0 }: RunResult) => {
+export const addSpend = (
+  state: AgentState,
+  { costUsd = 0, tokens = 0 }: Pick<RunResult, "costUsd" | "tokens">,
+) => {
   state.totalCostUsd += costUsd;
   state.totalTokens += tokens;
 };

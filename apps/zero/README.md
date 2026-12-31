@@ -284,7 +284,7 @@ sqlite3 .vgzero/zero.db "SELECT role, COUNT(*), SUM(cost), SUM(tokens) FROM turn
    `codex exec --json` per turn). Anthropic models run on **Claude Code**
    (`claude -p`; `CLAUDE_BIN` to override). Same contract
    either way: one session per thread, streamed into the dashboard. Checked at start; a missing binary fails fast. Codex reports
-   token usage but not dollars, so spend shows as tokens on Codex and dollars on Claude Code.
+   token usage but not dollars, and leaves out what its subagents used, so spend shows as tokens on Codex and dollars on Claude Code.
 3. Run `pnpm dogfood` at the repo root to link the development CLI. In this checkout, agents read `skills/` directly and nothing is installed.
 4. Use `vg login` for generation and deployment.
 

@@ -347,7 +347,7 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
 
       case "turn.completed": {
         turnCompleted = true;
-        tokens += evt.tokens;
+        ({ tokens } = evt);
 
         return;
       }
