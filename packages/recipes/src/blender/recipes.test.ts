@@ -7,6 +7,7 @@ import { after, before, describe, test } from "node:test";
 import type { Document } from "@gltf-transform/core";
 import { NodeIO } from "@gltf-transform/core";
 import { KHRONOS_EXTENSIONS } from "@gltf-transform/extensions";
+import { z } from "zod";
 
 import { findTools, runRecipe } from "../index.ts";
 import type { JsonValue } from "../recipe.ts";
@@ -283,6 +284,23 @@ describe("Blender recipes", { skip: blender === undefined }, () => {
     });
 
     assert.partialDeepStrictEqual(result, { armatures: 1, meshes: 1 });
+  });
+
+  test("a rigged model is framed by its own size, not by the shape its bones are drawn with", async () => {
+    const { result } = await runRecipe("render", {
+      params: { samples: 1, size: 64 },
+      files: { model_url: at("hero.glb") },
+      out: at("framed"),
+    });
+
+    const { max, min } = z
+      .object({ bounds: z.object({ max: z.array(z.number()), min: z.array(z.number()) }) })
+      .parse(result).bounds;
+
+    assert.deepEqual(
+      max.map((high, axis) => Number((high - (min[axis] ?? 0)).toFixed(3))),
+      [0.4, 0.4, 0.4],
+    );
   });
 
   test("a turntable and a scene animation render as MP4", async () => {
