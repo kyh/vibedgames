@@ -51,6 +51,7 @@ const fakeGlb = (bytes: number) => {
 
 const ACCEPT_GZIP = { "accept-encoding": "gzip, br" };
 const glb = fakeGlb(512 * 1024);
+const clip = Buffer.from(Array.from({ length: 4096 }, (_, i) => (i * 31) % 251));
 const redeployed = Buffer.concat([glb, Buffer.from("REDEPLOYED")]);
 
 const BuiltWorkerSchema = z.looseObject({
@@ -144,6 +145,7 @@ before(async () => {
 
   await bucket.put("games/g1/depA/models/hero.glb", glb);
   await bucket.put("games/g1/depA/index.html", INDEX_HTML);
+  await bucket.put("games/g1/cover/abc.mp4", clip);
   await bucket.put("games/g1/depA/world/rest.bin", Buffer.alloc(4096, 7));
 });
 
@@ -182,6 +184,39 @@ describe("serving a deployed game", () => {
     assert.equal(bin.length, 4096);
   });
 
+  test("a part of a cover video is served, cold and from the cache", async () => {
+    const part = async () => await get("/__vg/cover/abc.mp4", { range: "bytes=100-199" });
+    const cold = await part();
+
+    assert.equal(cold.status, 206);
+    assert.equal(cold.headers.get("content-range"), "bytes 100-199/4096");
+    assert.equal(cold.headers.get("x-vg-cache"), "miss");
+    const coldBody = await bodyOf(cold);
+    assert.ok(coldBody.equals(clip.subarray(100, 200)));
+
+    await untilCached("g1", "__vg/cover/abc.mp4");
+
+    const warm = await part();
+
+    assert.equal(warm.status, 206);
+    assert.equal(warm.headers.get("x-vg-cache"), "hit");
+    const warmBody = await bodyOf(warm);
+    assert.ok(warmBody.equals(clip.subarray(100, 200)));
+
+    const whole = await get("/__vg/cover/abc.mp4");
+
+    assert.equal(whole.status, 200);
+    const wholeBody = await bodyOf(whole);
+    assert.ok(wholeBody.equals(clip));
+  });
+
+  test("a part past the end of a file is refused", async () => {
+    const response = await get("/world/rest.bin", { range: "bytes=9999-" });
+
+    await response.arrayBuffer();
+    assert.equal(response.status, 416);
+  });
+
   test("html bypasses the cache, keeps its short TTL and gets the probe and share meta", async () => {
     const html = await get("/");
     const text = await html.text();
@@ -207,6 +242,9 @@ describe("serving a deployed game", () => {
 
     assert.equal(response.headers.get("x-vg-cache"), "miss");
     assert.ok((isGzip(body) ? gunzipSync(body) : body).equals(redeployed));
+
+    const cover = await bodyOf(await get("/__vg/cover/abc.mp4"));
+    assert.ok(cover.equals(clip), "the cover is gone");
   });
 
   test("a missing file is a 404", async () => {

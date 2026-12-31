@@ -1,3 +1,5 @@
+import { byteRange } from "@repo/contract/games/byte-range";
+import { COVER_PATH, coverKey } from "@repo/contract/games/game-origin";
 import { createDb } from "@repo/db/drizzle-client";
 import type { Db } from "@repo/db/drizzle-client";
 
@@ -30,6 +32,18 @@ const toCache = (response: Response, headers: Headers, compressed: boolean) => {
   }
 
   return new Response(response.body, { headers: stored });
+};
+
+const keepWhole = async (
+  bucket: R2Bucket,
+  key: string,
+  { cacheKey, headers }: { cacheKey: Request; headers: Headers },
+) => {
+  const whole = await bucket.get(key);
+
+  if (whole !== null) {
+    await caches.default.put(cacheKey, toCache(new Response(whole.body), headers, false));
+  }
 };
 
 const fromCache = (hit: Response) => {
@@ -138,6 +152,41 @@ const liveGame = async (db: Db, slug: string) => {
     : { deploymentId, id: g.id, name: g.name };
 };
 
+interface AssetPart {
+  bucket: R2Bucket;
+  header: string;
+  headers: Headers;
+  key: string;
+}
+
+const servePart = async ({ bucket, header, headers, key }: AssetPart) => {
+  const found = await bucket.head(key);
+  const range = found === null ? null : byteRange(header, found.size);
+
+  if (found === null || range === null) {
+    return null;
+  }
+
+  if (range === "unsatisfiable") {
+    return new Response(null, {
+      headers: { "content-range": `bytes */${found.size}` },
+      status: 416,
+    });
+  }
+
+  const part = await bucket.get(key, { range });
+
+  if (part === null) {
+    return null;
+  }
+
+  const partHeaders = new Headers(headers);
+  const last = range.offset + range.length - 1;
+  partHeaders.set("content-range", `bytes ${range.offset}-${last}/${found.size}`);
+
+  return new Response(part.body, { headers: partHeaders, status: 206 });
+};
+
 const assetHeaders = (contentType: string, requestedPath: string, cacheStatus: string) => {
   const headers = new Headers();
   headers.set("content-type", contentType);
@@ -159,6 +208,85 @@ const assetHeaders = (contentType: string, requestedPath: string, cacheStatus: s
   return headers;
 };
 
+const locate = (url: URL, g: { deploymentId: string; id: string }) => {
+  const requestedPath = normalizePath(url.pathname);
+
+  return url.pathname.startsWith(COVER_PATH)
+    ? {
+        cacheScope: g.id,
+        key: coverKey(g.id, url.pathname.slice(COVER_PATH.length)),
+        requestedPath,
+      }
+    : {
+        cacheScope: g.deploymentId,
+        key: `games/${g.id}/${g.deploymentId}/${requestedPath}`,
+        requestedPath,
+      };
+};
+
+interface Asset {
+  cacheScope: string;
+  contentType: string;
+  key: string;
+  requestedPath: string;
+}
+
+const serveAsset = async (
+  { cacheScope, contentType, key, requestedPath }: Asset,
+  { bucket, ctx, request }: { bucket: R2Bucket; ctx: ExecutionContext; request: Request },
+) => {
+  const compress = COMPRESSIBLE_TYPES.has(contentType) && acceptsGzip(request);
+  const cacheable = request.method === "GET";
+  const range = cacheable && !compress ? request.headers.get("range") : null;
+  const cacheKey = assetCacheKey(new URL(request.url), cacheScope, requestedPath, compress);
+
+  if (cacheable) {
+    const hit = await caches.default.match(
+      range === null ? cacheKey : new Request(cacheKey, { headers: { range } }),
+    );
+
+    if (hit) {
+      return fromCache(hit);
+    }
+  }
+
+  const headers = assetHeaders(contentType, requestedPath, cacheable ? "miss" : "bypass");
+  headers.set("accept-ranges", "bytes");
+
+  const part = range === null ? null : await servePart({ bucket, header: range, headers, key });
+
+  if (part !== null) {
+    ctx.waitUntil(keepWhole(bucket, key, { cacheKey, headers }));
+
+    return part;
+  }
+
+  const obj = await bucket.get(key);
+
+  if (!obj) {
+    return notFound("File not found");
+  }
+
+  if (compress) {
+    headers.delete("accept-ranges");
+    headers.set("content-encoding", "gzip");
+    headers.set("vary", "accept-encoding");
+  }
+
+  const body = compress ? obj.body.pipeThrough(new CompressionStream("gzip")) : obj.body;
+
+  const response = new Response(body, {
+    encodeBody: compress ? "manual" : "automatic",
+    headers,
+  });
+
+  if (cacheable) {
+    ctx.waitUntil(caches.default.put(cacheKey, toCache(response.clone(), headers, compress)));
+  }
+
+  return response;
+};
+
 /**
  * Static host for user-uploaded games.
  *
@@ -174,6 +302,10 @@ const assetHeaders = (contentType: string, requestedPath: string, cacheStatus: s
  *   propagate within a minute.
  * - Asset responses are held in the colo's edge cache, keyed by deployment, so
  *   a warm PoP answers without touching D1 or R2 at all.
+ * - A `Range` request gets that part of the file, which Safari needs to play
+ *   video. One for a file sent compressed gets the whole of it.
+ * - Cover videos (`/__vg/cover/`) are kept beside the deployments, named by
+ *   their contents, so a deploy never removes one.
  * - `frame-ancestors` blocks arbitrary sites from embedding games; Vibedgames
  *   itself can still frame them for previews.
  */
@@ -201,64 +333,31 @@ export default {
       return versionResponse(g.deploymentId);
     }
 
-    const requestedPath = normalizePath(url.pathname);
-    const r2Key = `games/${g.id}/${g.deploymentId}/${requestedPath}`;
-
+    const { cacheScope, key, requestedPath } = locate(url, g);
     const contentType = contentTypeForPath(requestedPath);
 
-    const isHtml = contentType.startsWith("text/html");
-    const compress = COMPRESSIBLE_TYPES.has(contentType) && acceptsGzip(request);
-    const cacheable = !isHtml && request.method === "GET";
-
-    const cacheKey = assetCacheKey(url, g.deploymentId, requestedPath, compress);
-
-    if (cacheable) {
-      const hit = await caches.default.match(cacheKey);
-
-      if (hit) {
-        return fromCache(hit);
-      }
+    if (!contentType.startsWith("text/html")) {
+      return await serveAsset(
+        { cacheScope, contentType, key, requestedPath },
+        { bucket: env.GAMES_BUCKET, ctx, request },
+      );
     }
 
-    const cacheStatus = cacheable ? "miss" : "bypass";
+    const page = await env.GAMES_BUCKET.get(key);
 
-    const obj = await env.GAMES_BUCKET.get(r2Key);
-
-    if (!obj) {
+    if (!page) {
       return notFound("File not found");
     }
 
-    const headers = assetHeaders(contentType, requestedPath, cacheStatus);
-
-    if (isHtml) {
-      return await serveHtml({
-        db,
-        deploymentId: g.deploymentId,
-        headers,
-        host,
-        html: await obj.text(),
-        name: g.name,
-        pathname: url.pathname,
-        slug,
-      });
-    }
-
-    if (compress) {
-      headers.set("content-encoding", "gzip");
-      headers.set("vary", "accept-encoding");
-    }
-
-    const body = compress ? obj.body.pipeThrough(new CompressionStream("gzip")) : obj.body;
-
-    const response = new Response(body, {
-      encodeBody: compress ? "manual" : "automatic",
-      headers,
+    return await serveHtml({
+      db,
+      deploymentId: g.deploymentId,
+      headers: assetHeaders(contentType, requestedPath, "bypass"),
+      host,
+      html: await page.text(),
+      name: g.name,
+      pathname: url.pathname,
+      slug,
     });
-
-    if (cacheable) {
-      ctx.waitUntil(caches.default.put(cacheKey, toCache(response.clone(), headers, compress)));
-    }
-
-    return response;
   },
 };

@@ -407,18 +407,23 @@ export const playBell = () => {
   }
 };
 
-/** The hedge of light springs up round the pen. */
-export const playShut = () => {
-  const b = bus("shut", 0.5, HERE, 0.6);
+/** A close call: three quick bells going up. */
+export const playFeat = (place: Place) => {
+  const b = bus("feat", 0.3, place, 0.75);
 
-  for (const [i, f] of [294, 440, 587, 880].entries()) {
-    tone(b, "triangle", [f, f * 1.01], [i * 0.06, 0.5], 0.35);
+  for (const [i, f] of [784, 1175, 1568].entries()) {
+    tone(b, "triangle", [f, f * 1.01], [0.04 + i * 0.055, 0.32], 0.4);
+    tone(b, "sine", [f * 2, f * 2], [0.04 + i * 0.055, 0.2], 0.12);
   }
-
-  hiss(b, 2400, [0, 0.35], 0.25);
 };
 
-/** The whole pack howls for the last half minute. */
+export const playRewind = () => {
+  const b = bus("rewind", 1, HERE, 0.7);
+  tone(b, "triangle", [880, 196], [0, 0.34], 0.35);
+  tone(b, "sine", [196, 392], [0.3, 0.3], 0.45);
+  tone(b, "triangle", [392, 587], [0.42, 0.5], 0.4);
+};
+
 export const playRage = () => {
   const b = bus("rage", 1, HERE, 0.8);
 

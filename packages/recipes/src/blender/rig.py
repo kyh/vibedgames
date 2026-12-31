@@ -11,6 +11,7 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
+from rig_hands import add_hands, key_hands
 
 from prelude import (
     IN,
@@ -49,6 +50,8 @@ for s in SIDES:
         s + "Foot": s + "Leg",
         s + "ToeBase": s + "Foot",
     }
+CLOTH = 4
+BODY = ("Hips", "Spine", "Spine01", "Spine02", "LeftUpLeg", "RightUpLeg")
 SIGNS = (("Left", 1), ("Right", -1))
 # From a joint of the clip library's body down to the floor when that part lies on it.
 THICKNESS = {"neck": 0.08, "Spine02": 0.12, "Hips": 0.12} | {
@@ -313,6 +316,7 @@ def find_joints(solid):
         top = leg(max(open_z, 0.2), sign)
         rise = (hip - max(open_z, 0.2)) / max(open_z - 0.085, 0.05)
         x = top[0] + (top[0] - ankle[0]) * rise * 0.6
+        x = mid + sign * max((x - mid) * sign, 0.45 * pit, 0.42 * (ankle[0] - mid) * sign)
         J[s + "UpLeg"] = np.array([x, top[1], hip])
         knee_z = 0.075 + (hip - 0.075) * 0.5
         knee = leg(knee_z, sign) if knee_z < open_z + 0.04 else (J[s + "UpLeg"] + J[s + "Foot"]) / 2
@@ -422,14 +426,14 @@ def heat(rig, proxy):
     return share
 
 
-def cover(surface, tall, point):
+def cover(surface, tall, point, loose):
     """What lies furthest in front of a point and behind it: a skirt, when one covers the leg."""
     spots = []
     for way in (Vector((0, -1, 0)), Vector((0, 1, 0))):
         spot, left = point, 0.16 * tall
         while left > 0:
             hit, _, _, gone = surface.ray_cast(spot + way * 1e-3 * tall, way, left)
-            if hit is None:
+            if hit is None or loose(hit):
                 break
             spot = hit
             left -= gone + 1e-3 * tall
@@ -437,7 +441,7 @@ def cover(surface, tall, point):
     return spots
 
 
-def bind(rig, objects, proxy, share, J):
+def bind(rig, objects, proxy, share, cape, J):
     tree = KDTree(len(proxy.data.vertices))
     good = share.sum(1) > 0.01
     if good.mean() < 0.5:
@@ -467,7 +471,7 @@ def bind(rig, objects, proxy, share, J):
             point = o.matrix_world @ v.co
             w[v.index] = nearest(point)
             if low < point.z < high:
-                front, back = cover(surface, tall, point)
+                front, back = cover(surface, tall, point, lambda at: cape[tree.find(at)[1]])
                 deep = (back - front).length
                 if deep > 1e-3 * tall:
                     ahead = (back - point).length / deep
@@ -477,11 +481,11 @@ def bind(rig, objects, proxy, share, J):
         yield o, w
 
 
-def store(rig, o, w):
+def store(rig, o, w, names):
     w = np.where(w < np.sort(w, 1)[:, [-4]], 0, w)
     w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
     o.vertex_groups.clear()
-    for j, n in enumerate(NAMES):
+    for j, n in enumerate(names):
         g = o.vertex_groups.new(name=n)
         for i in np.nonzero(w[:, j] > 0.004)[0]:
             g.add([int(i)], float(w[i, j]), "REPLACE")
@@ -581,16 +585,55 @@ def tidy(share, points, J, solid):
     return share
 
 
+def drape(share, points, J):
+    """Lets a cape bend with the back as it hangs, and its hem trail the legs.
+
+    Bone heat pins all of a cape to the shoulders, where it is sewn on."""
+    column = {n: i for i, n in enumerate(NAMES)}
+    share = share.copy()
+    freed = np.zeros(len(points))
+    # No part of the back carries what hangs more than one joint under it.
+    under = {"Spine": J["Hips"][2] - 0.05, "Spine01": J["Spine"][2]}
+    for n in ("LeftShoulder", "RightShoulder", "neck", "Head", "Spine02", "Spine01", "Spine"):
+        low = ease((under.get(n, J["Spine01"][2]) + 0.03 - points[:, 2]) / 0.1)
+        freed += share[:, column[n]] * low
+        share[:, column[n]] *= 1 - low
+    trunk = ("Hips", "Spine", "Spine01")
+    level = np.clip(np.interp(points[:, 2], [J[n][2] for n in trunk], range(3)), 0, 2)
+    swing = 0.6 * ease((J["Hips"][2] - points[:, 2]) / 0.25)
+    left = ease(0.5 + (points[:, 0] - J["Hips"][0]) / 0.24)
+    for i, n in enumerate(trunk):
+        share[:, column[n]] += freed * np.maximum(1 - np.abs(level - i), 0) * (1 - swing)
+    shin = ease((J["LeftLeg"][2] + 0.08 - points[:, 2]) / 0.16)
+    for part, along_leg in (("UpLeg", 1 - shin), ("Leg", shin)):
+        share[:, column["Left" + part]] += freed * swing * along_leg * left
+        share[:, column["Right" + part]] += freed * swing * along_leg * (1 - left)
+    return share, freed > 0.5
+
+
+def loose_cloth(share, points, solid):
+    """Skirts, coats and loincloths: whatever is thin around the hips and legs. They may sink into
+    the ground when the body kneels, so they must not hold it up."""
+    legs = [NAMES.index(n) for n in ("Hips", *(s + p for s in SIDES for p in ("UpLeg", "Leg")))]
+    thick = solid.depth >= CLOTH
+    for _ in range(CLOTH + 1):
+        thick = grow(thick)
+    return np.isin(share.argmax(1), legs) & ~np.array([thick[solid.cellof(p)] for p in points])
+
+
 def stiffen(share, points, blocks):
-    """Parts that must not bend, such as a backpack or a pouch, follow one bone."""
+    """Parts that must not bend, such as a backpack or a pouch, follow one bone, or a fixed mix."""
     for bone, a, b, *soft in blocks:
-        if bone not in NAMES:
-            fail(f"no bone is called {bone}; the bones are {', '.join(NAMES)}")
+        parts = {bone: 1} if isinstance(bone, str) else bone
+        for name in parts:
+            if name not in NAMES:
+                fail(f"no bone is called {name}; the bones are {', '.join(NAMES)}")
         a, b = np.minimum(a, b), np.maximum(a, b)
         off = np.maximum(np.maximum(a - points, points - b), 0).max(1)
         hold = np.clip(1 - off / (soft[0] if soft else 0.025), 0, 1)[:, None]
         one = np.zeros(len(NAMES))
-        one[NAMES.index(bone)] = 1
+        for name, part in parts.items():
+            one[NAMES.index(name)] = part
         share = share / np.maximum(share.sum(1, keepdims=True), 1e-9) * (1 - hold) + one * hold
     return share
 
@@ -599,6 +642,8 @@ def girth(solid, J):
     """How far the hips, with their belts and pouches, reach from the middle to each side."""
     full, cell, low = solid.full, solid.cell, solid.low
     xs = low[0] + (np.arange(full.shape[0]) + 0.5) * cell
+    # A cape behind the arms is not in their way.
+    front = low[1] + (np.arange(full.shape[1]) + 0.5) * cell < J["Hips"][1] + 0.05
     rows = np.arange(J["Hips"][2] - 0.1, J["Hips"][2] + 0.08, cell)
     out = {}
     for s, sign in SIGNS:
@@ -606,7 +651,7 @@ def girth(solid, J):
         order = np.argsort(far)[(np.sort(far) > 0)]
         reach = []
         for z in rows:
-            line = full[order, :, int((z - low[2]) / cell)].any(1)
+            line = (full[order, :, int((z - low[2]) / cell)] & front).any(1)
             reach.append(np.argmin(np.append(line, False)) * cell)
         out[s] = float(np.percentile(reach, 80))
     return out
@@ -636,7 +681,7 @@ def library():
         rows = np.cumsum(steps, axis=0) / 8192
         turns = rows[:, :-3].reshape(-1, len(NAMES), 4)
         turns = turns / np.linalg.norm(turns, axis=-1, keepdims=True)
-        clips[name] = (turns, rows[:, -3:], clip["loop"])
+        clips[name] = (turns, rows[:, -3:], clip)
     return np.array(packed["heads"]), clips
 
 
@@ -679,6 +724,33 @@ def plant(turned, heads, at, drops):
     return sink
 
 
+def reach(turned, heads, side, to):
+    """Bends one arm so its wrist gets to a place; the hand keeps its turn."""
+    here = places(heads, turned, heads["Hips"])
+    shoulder, elbow, wrist = (here[side + n] for n in ("Arm", "ForeArm", "Hand"))
+    a, b, way = (elbow - shoulder).length, (wrist - elbow).length, to - shoulder
+    far = min(max(way.length, 0.35 * (a + b)), 0.999 * (a + b))
+    way.normalize()
+    pole = elbow - shoulder
+    pole = (pole - way * pole.dot(way)).normalized()
+    along_way = (a * a - b * b + far * far) / (2 * far)
+    bent = way * along_way + pole * math.sqrt(max(a * a - along_way**2, 0))
+    turned[side + "Arm"] = turnto(elbow - shoulder, bent) @ turned[side + "Arm"]
+    turned[side + "ForeArm"] = turnto(wrist - elbow, way * far - bent) @ turned[side + "ForeArm"]
+
+
+def meet(turned, heads, as_made, source, size):
+    """Brings two hands that share a handle as close together as the library's are."""
+    theirs = places(source, as_made, source["Hips"])
+    apart = theirs["LeftHand"] - theirs["RightHand"]
+    near = min(max((0.6 - apart.length) / 0.15, 0), 1)
+    here = places(heads, turned, heads["Hips"])
+    middle = (here["LeftHand"] + here["RightHand"]) / 2
+    for s, sign in SIGNS:
+        to = middle + apart * size * sign / 2
+        reach(turned, heads, s, here[s + "Hand"].lerp(to, near))
+
+
 def untwist(turned, heads, spin):
     """Shares the hand's turn along the arm: an elbow cannot twist, and the sleeve would wring."""
     for s in SIDES:
@@ -717,6 +789,85 @@ def clear(frames, heads, sides, tall):
                 turned[s + part] = swing @ turned[s + part]
 
 
+def spread(pushes, loops):
+    """Eases pushes in and out over the frames around them, so nothing jumps."""
+    n = len(pushes)
+    at = np.arange(n)[:, None] + np.arange(-6, 7)
+    at = at % (n - 1) if loops and n > 13 else np.clip(at, 0, n - 1)
+    size = np.linalg.norm(pushes, axis=1)
+    most = at[:, 3:10][np.arange(n), size[at[:, 3:10]].argmax(1)]
+    wide = pushes[most]
+    weigh = np.exp(-(np.arange(-6, 7) ** 2) / 8)
+    return (wide[at] * weigh[None, :, None]).sum(1) / weigh.sum()
+
+
+def keep_out(frames, heads, body, clip, tall):
+    """Pushes hands and wrists out of the belly and the thighs, where a thick body has them."""
+    points, normals, belongs, turns_of = body
+    solid_part = np.isin(belongs, [NAMES.index(n) for n in BODY])
+    walls, out_of = points[solid_part], normals[solid_part]
+    bones = belongs[solid_part]
+    probes = {}
+    for s in SIDES:
+        mine = np.isin(belongs, [NAMES.index(s + n) for n in ("Hand", "ForeArm")])
+        way = np.array(heads[s + "Hand"] - heads[s + "ForeArm"])
+        mine &= (points - np.array(heads[s + "Hand"])) @ way > -0.4 * (way @ way)
+        mine = np.nonzero(mine)[0]
+        probes[s] = mine[np.linspace(0, len(mine) - 1, min(len(mine), 24)).astype(int)]
+    for _ in range(2):
+        pushes = {s: np.zeros((len(frames), 3)) for s in SIDES}
+        for f, turned in enumerate(frames):
+            here = places(heads, turned, heads["Hips"])
+            turns, starts = turns_of(turned), np.array([here[n] for n in NAMES])
+            rest = np.array([heads[n] for n in NAMES])
+
+            def moved(at, which, turns=turns, starts=starts, rest=rest):
+                return np.einsum("ij,ijk->ik", at - rest[which], turns[which]) + starts[which]
+
+            wall = moved(walls, bones)
+            face = np.einsum("ij,ijk->ik", out_of, turns[bones])
+            for s in SIDES:
+                if not len(probes[s]):
+                    continue
+                hand = moved(points[probes[s]], belongs[probes[s]])
+                far = ((hand[:, None] - wall[None]) ** 2).sum(2)
+                near = far.argmin(1)
+                clear_by = ((hand - wall[near]) * face[near]).sum(1)
+                clear_by[far[np.arange(len(near)), near] > (0.12 * tall) ** 2] = np.inf
+                worst = clear_by.argmin()
+                short = min(0.006 * tall - clear_by[worst], 0.1 * tall)
+                if short > 0:
+                    pushes[s][f] = face[near[worst]] * short
+        if not any(p.any() for p in pushes.values()):
+            return
+        if clip.get("together"):
+            both = np.stack([pushes[s] for s in SIDES])
+            pick = np.linalg.norm(both, axis=2).argmax(0)
+            pushes = dict.fromkeys(SIDES, both[pick, np.arange(len(frames))])
+        for s in SIDES:
+            for turned, push in zip(frames, spread(pushes[s], clip["loop"]), strict=True):
+                if push @ push > (1e-4 * tall) ** 2:
+                    wrist = places(heads, turned, heads["Hips"])[s + "Hand"]
+                    reach(turned, heads, s, wrist + Vector(push))
+
+
+def straddle(frames, heads, inner, tall):
+    """Opens the legs just far enough that thick ones pass each other."""
+    needs = []
+    for turned in frames:
+        here = places(heads, turned, heads["Hips"])
+        gap = turned["Hips"].inverted() @ (here["LeftFoot"] - here["RightFoot"])
+        beside = min(max(2 - abs(gap.y) / (0.06 * tall), 0), 1)
+        needs.append(max(sum(inner.values()) + 0.01 * tall - gap.x, 0) * beside)
+    leg = (heads["LeftUpLeg"] - heads["LeftFoot"]).length
+    out = math.asin(min(np.percentile(needs, 90) / 2 / leg, 0.25))
+    for turned in frames:
+        for s, sign in SIGNS:
+            swing = Quaternion(turned["Hips"] @ Vector((0, -1, 0)), out * sign)
+            for part in ("UpLeg", "Leg"):
+                turned[s + part] = swing @ turned[s + part]
+
+
 def settle(turned, heads, at, lift, tall):
     """Lets a body that lies on its backpack tip until the heels, head and arms rest too."""
     lift *= lying(turned)
@@ -746,14 +897,14 @@ def lying(turned):
     return min(max(1.5 - 2 * abs((turned["Spine01"] @ Vector((0, 0, 1))).z), 0), 1)
 
 
-def animate(rig, clips, wanted, body):
+def animate(rig, clips, wanted, body, bends, holding):
     """Plays library clips on this body: each limb points where the library's does."""
-    tall, skin, share, sides = body
+    tall, skin, share, sides, normals = body
     heads_of_library, clips = clips
     pose = rig.pose.bones
     rest = {n: rig.data.bones[n].matrix_local.to_quaternion() for n in NAMES}
     heads = {n: rig.data.bones[n].head_local for n in NAMES}
-    source = dict(zip(NAMES, heads_of_library, strict=True))
+    source = dict(zip(NAMES, map(Vector, heads_of_library), strict=True))
     fix = {n: Quaternion() for n in NAMES}
     for s in SIDES:
         for a, b in (("Arm", "ForeArm"), ("ForeArm", "Hand"), ("UpLeg", "Leg"), ("Leg", "Foot")):
@@ -768,6 +919,8 @@ def animate(rig, clips, wanted, body):
         soles_of_library[foot] = Vector((0, 0.05, -source[foot][2]))
         soles_of_library[toe] = Vector((0, -0.08, -source[toe][2]))
     size = (heads["LeftUpLeg"].z + heads["RightUpLeg"].z) / 2 / source["LeftUpLeg"][2]
+    # The library's hand is 0.2 m long; a bigger one needs its twin further away.
+    hands = sum(rig.data.bones[s + "Hand"].length for s in SIDES) / 2 / 0.2
     starts = np.array([heads[n] for n in NAMES])
     hold = (share[:, :, None] * (skin[:, None] - starts)).reshape(len(skin), -1)
     done = []
@@ -779,12 +932,21 @@ def animate(rig, clips, wanted, body):
         limbs.append((side + "UpLeg", side + "Leg"))
         limbs.append((side + "Leg", side + "Foot", side + "ToeBase"))
     limbs = [(names, np.isin(belongs, [NAMES.index(n) for n in names])) for names in limbs]
+    inner = {}
+    for s, sign in SIGNS:
+        mine = np.isin(belongs, [NAMES.index(s + n) for n in ("Leg", "Foot", "ToeBase")])
+        mine &= skin[:, 2] < 0.2 * tall
+        reach_in = (heads[s + "Foot"].x - skin[mine, 0]) * sign
+        inner[s] = float(np.percentile(reach_in, 95)) if mine.any() else 0
     trunk = ~np.any([mine for _, mine in limbs], axis=0)
 
     def skin_at(turned, moved):
         here = places(heads, turned, heads["Hips"] + Vector(moved))
         turns = np.array([turned[n].to_matrix().transposed() for n in NAMES]).reshape(-1, 3)
         return hold @ turns + share @ np.array([here[n] for n in NAMES])
+
+    def turns_of(turned):
+        return np.array([turned[n].to_matrix().transposed() for n in NAMES])
 
     def rest_on_floor(turned, moved, theirs):
         """A body that lies down rests on its trunk; its limbs turn until they touch the floor."""
@@ -819,21 +981,26 @@ def animate(rig, clips, wanted, body):
     for b in pose:
         b.rotation_mode = "QUATERNION"
     for name in wanted:
-        q, move, loop = clips[name]
+        q, move, clip = clips[name]
         move = move * size
         frames, spin = [], {}
         for f in range(len(q)):
             turned = {n: Quaternion(q[f, i]) @ fix[n] for i, n in enumerate(NAMES)}
+            if clip.get("together"):
+                as_made = {n: Quaternion(q[f, i]) for i, n in enumerate(NAMES)}
+                meet(turned, heads, as_made, source, hands)
             untwist(turned, heads, spin)
             frames.append(turned)
         clear(frames, heads, sides, tall)
+        straddle(frames, heads, inner, tall)
+        keep_out(frames, heads, (skin, normals, belongs, turns_of), clip, tall)
         action = bpy.data.actions.new(name)
         rig.animation_data.action = action
         before = {}
         for f, turned in enumerate(frames):
             # Keep the soles as far off the ground as the library's are, and the skin above it.
             as_made = {n: Quaternion(q[f, i]) for i, n in enumerate(NAMES)}
-            at = source["Hips"] + move[f] / size
+            at = source["Hips"] + Vector(move[f] / size)
             theirs = {s: size * z for s, z in lowest(soles_of_library, source, at, as_made).items()}
             if min(theirs.values()) < 0.25 * tall:
                 own = lowest(soles, heads, heads["Hips"] + Vector(move[f]), turned)
@@ -856,11 +1023,14 @@ def animate(rig, clips, wanted, body):
                 pose[n].keyframe_insert("rotation_quaternion", frame=f, group=n)
             pose["Hips"].location = rest["Hips"].inverted() @ Vector(move[f])
             pose["Hips"].keyframe_insert("location", frame=f, group="Hips")
+        key_hands(rig, bends, clip, holding, len(q))
         track = rig.animation_data.nla_tracks.new()
         track.name = name
         track.strips.new(name, 0, action)
         rig.animation_data.action = None
-        done.append({"animation": name, "loop": loop, "seconds": round((len(q) - 1) / 30, 2)})
+        done.append(
+            {"animation": name, "loop": clip["loop"], "seconds": round((len(q) - 1) / 30, 2)}
+        )
     for b in pose:
         b.matrix_basis = Matrix()
     return done
@@ -963,25 +1133,41 @@ proxy = proxy_of(solid)
 share = heat(rig, proxy)
 skin = np.array([v.co for v in proxy.data.vertices])
 share = tidy(share, skin, J, solid)
+share, cape = drape(share, skin, J)
 blocks = [(b["bone"], b["from"], b["to"]) for b in P.get("stiff") or []]
 pack = backpack(solid, J)
 if pack:
-    # A tank with a valve hangs down to the belt, so it turns with the waist, not the chest.
-    blocks[:0] = [("Spine01" if len(pack) > 1 else "Spine02", *box) for box in pack]
+    # A tank with a valve hangs down to the belt, so it follows the waist more than the chest.
+    bone = {"Spine01": 0.7, "Spine02": 0.3} if len(pack) > 1 else "Spine02"
+    blocks[:0] = [(bone, *box) for box in pack]
     notes.append("the part on the back is held stiff, as a backpack")
 share = stiffen(share, skin, blocks)
-for o, w in list(bind(rig, skins, proxy, share, J)):
-    store(rig, o, w)
+weights = [w for _, w in bind(rig, skins, proxy, share, cape, J)]
+wrists = {s: [J[s + n] for n in ("Hand", "HandEnd")] for s in SIDES}
+weights, names, bends, told = add_hands(rig, skins, weights, NAMES, wrists)
+notes += told
+for o, w in zip(skins, weights, strict=True):
+    store(rig, o, w, names)
+facing_out = np.array([v.normal for v in proxy.data.vertices])
 bpy.data.objects.remove(proxy)
 tall = P.get("height_meters", 1.7)
 bpy.ops.object.select_all(action="DESELECT")
 for o in [rig, *skins]:
     o.data.transform(Matrix.Scale(tall, 4))
 wanted = P.get("clips") or ["idle", "walk", "run"]
-some = np.linspace(0, len(skin) - 1, min(len(skin), 6000)).astype(int)
+some = np.nonzero(~(cape | loose_cloth(share, skin, solid)))[0]
+some = some[np.linspace(0, len(some) - 1, min(len(some), 6000)).astype(int)]
 share = share[some] / np.maximum(share[some].sum(1, keepdims=True), 1e-9)
+facing_out = facing_out[some]
 sides = {s: far * tall for s, far in girth(solid, J).items()}
-done = animate(rig, library(), wanted, (tall, skin[some] * tall, share, sides))
+done = animate(
+    rig,
+    library(),
+    wanted,
+    (tall, skin[some] * tall, share, sides, facing_out),
+    bends,
+    P.get("hold") or [],
+)
 export_glb(os.path.join(OUT, "model.glb"), [rig, *skins])
 if P.get("preview", True):
     preview(rig, skins, done, tall)

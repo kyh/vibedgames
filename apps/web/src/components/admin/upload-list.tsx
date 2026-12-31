@@ -55,7 +55,7 @@ const UploadRow = ({ listed, uploaded }: { listed: ManagedReference; uploaded: U
   );
 };
 
-/** Every prefab, or every model, to look at, publish or delete; they come from `vg references add`. */
+/** Every prefab, or every model, to look at, publish or delete; they come from `pnpm reference:add`. */
 export const UploadList = ({
   heading,
   references,

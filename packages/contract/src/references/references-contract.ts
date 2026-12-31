@@ -5,9 +5,7 @@ import { documented } from "../openapi.ts";
 import {
   managedReference,
   referenceIdInput,
-  referencesAddCaptureInput,
-  referencesAddPrefabInput,
-  referencesAddModelInput,
+  referencesAddInput,
   referencesGetInput,
   referencesGetOutput,
   referencesProcessInput,
@@ -19,43 +17,17 @@ import {
 
 /** The references library: prefabs and models to copy into a game and captures of games to study, plus how they get in. */
 export const referencesContract = {
-  addCapture: anyAdminBase
+  add: anyAdminBase
     .meta(requiresScope("generate"))
     .meta(
       documented({
         description:
-          "Adds a screenshot or a recording to the library as a private capture. A screenshot is `ready` at once; a recording starts having its frames cut, so follow it with `references.process` until its status is `ready`. An admin then checks and publishes it under Manage at /references. Admins only. Backs `vg references add`.",
-        errors: [403, 412],
-        summary: "Add a reference capture",
+          "Adds a prefab, a 3D model, a screenshot or a recording to the library, once its file is up through `generate.upload`. A new one is private until an admin publishes it under Manage at /references. A prefab or a model the library already has is replaced at once, live or not, and its old files are deleted. A recording starts having its frames cut, so follow it with `references.process` until its status is `ready`. Admins only.",
+        errors: [400, 403, 412],
+        summary: "Add a reference",
       }),
     )
-    .input(referencesAddCaptureInput)
-    .output(managedReference),
-
-  addPrefab: anyAdminBase
-    .meta(requiresScope("generate"))
-    .meta(
-      documented({
-        description:
-          "Uploads a prefab to the library. A new one is private until an admin publishes it under Manage at /references. One the library already has is replaced at once, live or not, and its old files are deleted. Admins only. Backs `vg references add` when it is given a folder.",
-        errors: [403, 412],
-        summary: "Add a reference prefab",
-      }),
-    )
-    .input(referencesAddPrefabInput)
-    .output(managedReference),
-
-  addModel: anyAdminBase
-    .meta(requiresScope("generate"))
-    .meta(
-      documented({
-        description:
-          "Uploads a 3D model to the library, once its GLB is up through `generate.upload`. Its animations, triangles and size are read from the file. A new one is private until an admin publishes it under Manage at /references. One the library already has is replaced at once, live or not, and its old files are deleted. Admins only. Backs `vg references add` when it is given a folder with a model.json.",
-        errors: [403, 412],
-        summary: "Add a reference model",
-      }),
-    )
-    .input(referencesAddModelInput)
+    .input(referencesAddInput)
     .output(managedReference),
 
   delete: adminBase

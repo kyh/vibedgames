@@ -10,3 +10,9 @@ export const gameOrigin = (baseUrl: string | URL, slug: string) => {
 
   return `${base.protocol}//${slug}.${host}`;
 };
+
+/** Where a game's own address serves its cover videos, which no deploy replaces or removes. */
+export const COVER_PATH = "/__vg/cover/";
+
+/** The storage key of one of a game's cover videos, beside its deployments. */
+export const coverKey = (gameId: string, file: string) => `games/${gameId}/cover/${file}`;

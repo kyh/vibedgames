@@ -69,6 +69,7 @@ export class Input {
   private readonly commands: Command[] = [];
   private clicks = 0;
   private held = false;
+  private entered = false;
   readonly mouse = { x: 0, y: 0, used: false };
   enabled = true;
 
@@ -93,6 +94,8 @@ export class Input {
         if (command) {
           this.commands.push(command);
         }
+
+        this.entered ||= event.code === "Enter";
 
         if (event.code === "KeyF") {
           this.clicks += 1;
@@ -196,6 +199,7 @@ export class Input {
     this.picks.length = 0;
     this.clicks = 0;
     this.held = false;
+    this.entered = false;
   }
 
   confirm() {
@@ -251,7 +255,9 @@ export class Input {
     const fresh = this.clicks > 0 || tapped !== undefined || presses.includes(true);
     const holds = [this.held, tapping, this.keys.has("KeyF"), this.pad.isButtonDown("act")];
     const cycle = Number(this.pad.justPressed("next")) - Number(this.pad.justPressed("prev"));
+    const skip = this.entered;
     this.clicks = 0;
+    this.entered = false;
 
     if (!this.enabled) {
       return {
@@ -263,6 +269,7 @@ export class Input {
         dy: 0,
         fresh: false,
         picks: [],
+        skip: false,
       };
     }
 
@@ -274,6 +281,7 @@ export class Input {
       cycle,
       fresh,
       picks: this.picks.splice(0),
+      skip,
     };
   }
 }
