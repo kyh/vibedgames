@@ -9,7 +9,7 @@ export interface ProjectView {
   limit: number;
   /** What the orchestrator, the user and Zero's checks said, oldest first. */
   messages: readonly Message[];
-  /** Whether a build passed its playtest and waits to be published. */
+  /** Whether a build passed its review and waits to be published. */
   ready: boolean;
   /** Whether the orchestrator is deciding something right now. */
   thinking: boolean;
@@ -35,6 +35,9 @@ const PHASES = {
   creative: "concept",
   designer: "spec",
   engineer: "build",
+  feel: "playtest",
+  look: "playtest",
+  player: "playtest",
   qa: "playtest",
   shipper: "ship",
   visual: "visual",

@@ -24,6 +24,7 @@ import {
   rememberCommand,
   sayCommand,
   threadCommand,
+  reviewCommand,
   verdictCommand,
 } from "./orchestrator/commands.ts";
 import { DEFAULT_THREADS, runOrchestrator } from "./orchestrator/run.ts";
@@ -105,6 +106,9 @@ const ROLE_NAMES: readonly RoleName[] = [
   "designer",
   "engineer",
   "artist",
+  "player",
+  "look",
+  "feel",
   "qa",
   "shipper",
 ];
@@ -464,7 +468,7 @@ const statusCommand = defineCommand({
         state.deployUrl !== null && state.deployUrl !== ""
           ? `Live:       ${state.deployUrl}`
           : `Live:       —`,
-        `Approval:   ${approvalPending(bb, state.lastApproval) ? "pending — publishes the next build that passes its playtest" : approveHint}`,
+        `Approval:   ${approvalPending(bb, state.lastApproval) ? "pending — publishes the next build that passes its review" : approveHint}`,
         `Spend:      ${spendNote(state)}`,
         `Updated:    ${state.updatedAt}`,
         `Game dir:   ${bb.root}`,
@@ -482,7 +486,7 @@ const approveCommand = defineCommand({
   },
   meta: {
     description:
-      "Approve ONE deployment: the build that passed its playtest, or else the next one that does. Run it again while it waits to publish the current build as it is.",
+      "Approve ONE deployment: the build that passed its review, or else the next one that does. Run it again while it waits to publish the current build as it is.",
     name: "approve",
   },
   run: (args) => {
@@ -498,8 +502,8 @@ const approveCommand = defineCommand({
 
     log.success(
       requestApproval(bb, lastApproval)
-        ? `Approved the current build of "${slug}" as it is, once it has been playtested.`
-        : `Approved one deployment of "${slug}". It publishes the build that passed its playtest, or the next one that does. Run this again to publish the current build as it is.`,
+        ? `Approved the current build of "${slug}" as it is, once it has been reviewed.`
+        : `Approved one deployment of "${slug}". It publishes the build that passed its review, or the next one that does. Run this again to publish the current build as it is.`,
     );
   },
 });
@@ -519,6 +523,7 @@ await runMain({
     status: statusCommand,
     stop: stopCommand,
     thread: threadCommand,
+    review: reviewCommand,
     verdict: verdictCommand,
   },
 });

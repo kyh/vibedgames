@@ -2,13 +2,16 @@
 
 ## Unreleased
 
+- feat: a much higher bar. Four new critics judge each build in place of one playtester, against games people pay for: a player who has never seen it, one for the picture, one for feel and sound, and one who tries to break it. The picture is judged unlabelled among screenshots of shipped games. A build passes when all four give 8 out of 10 or more in every part and find no blockers. Before, 4 out of 5 from one tester was enough
+- feat: Zero collects screenshots of the best shipped games of the kind before it designs anything, and picks the concept with the highest ceiling, not the safest one
+- `--threads` is 4 by default, so all four critics work at once
 - feat: agents on Codex think as hard as they can: `ultra` by default, or the highest level your plan has. Before, the level in your own Codex settings applied. `--effort` sets another level: lower is faster and uses less of your quota
 - fix: a laptop that sleeps no longer fails the agents that were working. Only time awake counts toward `--idle-timeout` and `--session-timeout`
 - `--codex-model` is now `openai/gpt-6.3-astra` by default, like `--model`
 - feat: games take shape faster. The first playable is the whole game with plain stand-ins, and agents then work on it at the same time, not only after the first playtest
-- fix: Zero no longer spends playtests on an opening that can't pass yet
-- feat: with `--max-cycles`, Zero knows how many turns are left, and keeps enough for a playtest
-- fix: a target that Zero sets along the way goes into `spec.md`, where the playtester looks
+- fix: Zero no longer spends reviews on an opening that can't pass yet
+- feat: with `--max-cycles`, Zero knows how many turns are left, and keeps enough for a review
+- fix: a target that Zero sets along the way goes into `spec.md`, where the critic who tries to break the game looks
 
 ## 0.5.0 — 2026-12-31
 

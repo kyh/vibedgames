@@ -50,8 +50,8 @@ const orchestrate = () => {
 
   if (prompt.includes("The user wrote:\n> make it blue")) {
     vgz(["say"], "Blue it is.");
-    vgz(["thread", "send", "2"], "Play it again.");
-  } else if (prompt.includes("None yet.\n\n## Last playtest")) {
+    vgz(["review"]);
+  } else if (prompt.includes("None yet.\n\n## Last review")) {
     vgz(["say"], "Building the first playable.");
     start("engineer", "First playable");
   } else if (prompt.includes('t1 (engineer, "First playable") reported')) {
@@ -59,13 +59,12 @@ const orchestrate = () => {
       start("engineer", "Enemies");
       start("engineer", "Trees");
     } else {
-      start("qa", "Play it");
+      vgz(["review"]);
     }
-  } else if (prompt.includes('t2 (qa, "Play it") reported') && !prompt.includes("t3 ·")) {
+  } else if (prompt.includes('t5 (qa, "Break it") reported') && !prompt.includes("t6 ·")) {
     start("engineer", "Enemies");
     start("artist", "Trees");
-    vgz(["thread", "resolve", "2"]);
-  } else if ((wide ? /t2 · idle[^]*t3 · idle/u : /t3 · idle[^]*t4 · idle/u).test(prompt)) {
+  } else if ((wide ? /t2 · idle[^]*t3 · idle/u : /t6 · idle[^]*t7 · idle/u).test(prompt)) {
     vgz(["say"], "Both landed.");
   }
 
@@ -104,15 +103,12 @@ const work = () => {
       writeFileSync("game.txt", both);
       git("commit", "-qam", "both");
     }
-  } else if (thread === 2 && !wide) {
-    const scores = ["start", "core", "feel", "look", "sound", "stability"];
+  } else if (prompt.includes("Judge this build.")) {
+    const scores = [...(argv.join(" ").matchAll(/ --(?<part>\w+) 4(?= )/gu) ?? [])].map(
+      ({ groups }) => `--${groups?.part ?? ""}=8`,
+    );
 
-    vgz([
-      "verdict",
-      ...scores.map((name) => `--${name}=4`),
-      "--blockers=0",
-      "--reason=Good enough.",
-    ]);
+    vgz(["verdict", ...scores, "--blockers=0", "--reason=Good enough."]);
   } else {
     const enemies = prompt.includes("Your goal: Enemies");
 

@@ -11,6 +11,9 @@ const ROLE_NAMES = [
   "designer",
   "engineer",
   "artist",
+  "player",
+  "look",
+  "feel",
   "qa",
   "shipper",
 ] as const;
@@ -71,11 +74,13 @@ const verdictSchema = z.object({
   id: z.number(),
   passed: z.number(),
   reason: z.string(),
+  role: z.enum(ROLE_NAMES),
   scores: z.string(),
+  state: z.enum(THREAD_STATES),
   thread: z.number(),
 });
 
-/** A playtester's score for one build. */
+/** What one critic made of one build. `role` and `state` are those of the critic's thread. */
 export type Verdict = z.infer<typeof verdictSchema>;
 
 const SCHEMA = `
@@ -151,7 +156,8 @@ export const hasStore = (dir: string) => existsSync(storeFile(dir));
  *
  * `messages` answers with the last `limit`, oldest first. `unreadForZero` is what the orchestrator
  * has not dealt with: the user's words, thread reports and notices. `updateThread` with `from`
- * changes a thread only while it is in one of those states, and answers whether it did. `version`
+ * changes a thread only while it is in one of those states, and answers whether it did. `verdicts`
+ * has every critic's, oldest first. `version`
  * changes whenever this process or another one writes. `addSessionTokens` takes a session's tokens
  * so far and answers with those it had not counted yet.
  */
@@ -242,7 +248,7 @@ export const openStore = (dir: string) => {
         turn.detail,
       );
     },
-    addVerdict: (verdict: Omit<Verdict, "at" | "id">) => {
+    addVerdict: (verdict: Omit<Verdict, "at" | "id" | "role" | "state">) => {
       db.prepare(
         "INSERT INTO verdicts (at, thread, build, passed, scores, blockers, reason) VALUES (?, ?, ?, ?, ?, ?, ?)",
       ).run(
@@ -257,11 +263,6 @@ export const openStore = (dir: string) => {
     },
     close: () => {
       db.close();
-    },
-    latestVerdict: () => {
-      const row = db.prepare("SELECT * FROM verdicts ORDER BY id DESC LIMIT 1").get();
-
-      return row === undefined ? null : verdictSchema.parse(row);
     },
     markRead: (messages: readonly Message[]) => {
       const update = db.prepare("UPDATE messages SET read = 1 WHERE id = ?");
@@ -317,6 +318,16 @@ export const openStore = (dir: string) => {
 
       return Number(changes) > 0;
     },
+    verdicts: () =>
+      z
+        .array(verdictSchema)
+        .parse(
+          db
+            .prepare(
+              "SELECT verdicts.*, threads.role, threads.state FROM verdicts JOIN threads ON threads.id = verdicts.thread ORDER BY verdicts.id",
+            )
+            .all(),
+        ),
     version: () => {
       const mine = z
         .object({ n: z.number() })

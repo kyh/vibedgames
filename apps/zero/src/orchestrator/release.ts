@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { path } from "../node-path.ts";
 import type { AgentState } from "../state.ts";
 import type { Store } from "./store.ts";
+import { lastReviewed, passedReview, reviewOf } from "./verdict.ts";
 
 const PUBLISHED = "published";
 const REFUSED = "refused";
@@ -16,21 +17,19 @@ interface Build {
 }
 
 const passedBuild = (store: Store, { current, isolated }: Build) => {
-  const verdict = store.latestVerdict();
+  const reviewed = lastReviewed(store)?.build;
 
-  if (verdict?.passed !== 1 || verdict.build === store.meta(PUBLISHED)) {
+  if (reviewed === undefined || reviewed === store.meta(PUBLISHED)) {
     return null;
   }
 
-  if (["queued", "working", "landing"].includes(store.thread(verdict.thread)?.state ?? "")) {
-    return null;
-  }
-
-  return isolated || verdict.build === current ? verdict.build : null;
+  return passedReview(reviewOf(store, reviewed)) && (isolated || reviewed === current)
+    ? reviewed
+    : null;
 };
 
 /**
- * The build that may go live: the last one playtested, if it passed, isn't live yet, and has not
+ * The build that may go live: the last one reviewed, if every critic let it through, isn't live yet, and has not
  * already failed to publish.
  */
 export const releaseCandidate = (store: Store, build: Build) => {
@@ -41,12 +40,12 @@ export const releaseCandidate = (store: Store, build: Build) => {
 
 /**
  * What the user's approval publishes, or null while it waits: a build that passed, or the current
- * one if they asked for it as it is, at `nowSince`. That word overrides only a playtest that had
- * ended by then, so it never publishes a build nobody has judged.
+ * one if they asked for it as it is, at `nowSince`. That word overrides only a verdict that was
+ * given by then, so it never publishes a build nobody has judged.
  */
 export const approvedBuild = (store: Store, build: Build, nowSince: string | null) => {
   const passed = passedBuild(store, build);
-  const verdict = store.latestVerdict();
+  const verdict = lastReviewed(store);
 
   if (passed !== null || nowSince === null || verdict === null || verdict.at > nowSince) {
     return passed;
@@ -78,5 +77,5 @@ export const releaseNote = (state: AgentState, candidate: string | null, noShip:
 
   return candidate === null
     ? `${live} No build is waiting to be published.`
-    : `${live} A build passed its playtest and waits for the user's approval. Go on improving the game meanwhile.`;
+    : `${live} A build passed its review and waits for the user's approval. Go on improving the game meanwhile.`;
 };

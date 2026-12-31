@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 
+import { isCritic } from "../agents.ts";
 import type { RoleName } from "../agents.ts";
 import { truncate } from "../run-setup.ts";
 import { readDirective } from "../state.ts";
@@ -7,7 +8,7 @@ import type { AgentState, Blackboard } from "../state.ts";
 import { libraryDir } from "../steam-library.ts";
 import { memoryIndex, roleMemory } from "./memory.ts";
 import type { Message, Store, Thread } from "./store.ts";
-import { describeVerdict } from "./verdict.ts";
+import { describeReviews } from "./verdict.ts";
 
 const RECENT_MESSAGES = 24;
 const REPORT_CHARS = 2500;
@@ -96,12 +97,21 @@ export const threadPrompt = ({
     ]);
   }
 
-  const lessons = roleMemory(bb.dir, thread.role);
-
   const shared =
     thread.folder === bb.root
       ? "This game is part of a larger git repository, so you have no copy or branch of your own: your working directory is the game folder itself. Commit nothing, and change only what your goal needs."
       : "";
+
+  if (isCritic(thread.role)) {
+    return joined([
+      gameLine({ ...state, idea: "" }),
+      shared,
+      interrupted,
+      section(`Your goal: ${thread.title}`, thread.goal),
+    ]);
+  }
+
+  const lessons = roleMemory(bb.dir, thread.role);
 
   return joined([
     steering(bb),
@@ -139,7 +149,7 @@ const conversation = (messages: readonly Message[]) =>
     .join("\n");
 
 const LAST_TURN =
-  "This run ends after this turn: the user stopped it, or it reached their limit on agent turns. Use `say` to tell them where the game stands: what works, what the last playtest said, and what is still wrong. Then line up what comes next with `thread start` or `thread send`. It waits, and starts when they run the game again.";
+  "This run ends after this turn: the user stopped it, or it reached their limit on agent turns. Use `say` to tell them where the game stands: what works, what the last review said, and what is still wrong. Then line up what comes next with `thread start` or `thread send`. It waits, and starts when they run the game again.";
 
 /**
  * The orchestrator's task for one wake. It starts fresh each time, so this is all it knows. `last`
@@ -167,7 +177,6 @@ export const wakePrompt = ({
   const threads = store.threads();
   const open = threads.filter(({ state: at }) => at !== "resolved");
   const resolved = threads.filter(({ state: at }) => at === "resolved").slice(-12);
-  const verdict = store.latestVerdict();
   const busy = open.filter(({ state: at }) => at === "working" || at === "landing").length;
 
   const happened =
@@ -191,7 +200,7 @@ export const wakePrompt = ({
       open.length === 0 ? "None yet." : open.map(threadLine).join("\n"),
     ),
     section("Resolved lately", resolved.map(threadLine).join("\n")),
-    section("Last playtest", verdict === null ? "None yet." : describeVerdict(verdict)),
+    section("Last review", describeReviews(store)),
     section("Documents that exist", documents(bb.dir)),
     section("Memory", memoryIndex(bb.dir)),
     section("What you decided before", roleMemory(bb.dir, "decisions")),

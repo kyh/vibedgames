@@ -21,8 +21,24 @@ export type RoleName =
   | "designer"
   | "engineer"
   | "artist"
+  | "player"
+  | "look"
+  | "feel"
   | "qa"
   | "shipper";
+
+/** The critics who judge a build together, and the parts each of them scores. */
+export const CRITICS = {
+  feel: ["feel", "sound"],
+  look: ["look", "motion"],
+  player: ["start", "core", "depth"],
+  qa: ["fair", "stability"],
+} as const satisfies Partial<Record<RoleName, readonly string[]>>;
+
+export type CriticRole = keyof typeof CRITICS;
+
+/** Whether a role judges builds. */
+export const isCritic = (role: RoleName): role is CriticRole => role in CRITICS;
 
 export interface Role {
   name: RoleName;
@@ -78,11 +94,22 @@ const parseAgentFile = (raw: string) => {
 
 const loadRoles = () => {
   const charter = readAgentFile("charter.md").trim();
+  const critics = readAgentFile("critics.md").trim();
+
+  const extra = (name: RoleName) => {
+    if (name === "creative") {
+      return `The sample catalog is at ${CATALOG}.`;
+    }
+
+    return isCritic(name)
+      ? critics.replace("VERDICT_PARTS", CRITICS[name].map((part) => `--${part} 4`).join(" "))
+      : "";
+  };
 
   const build = (name: RoleName) => {
     const { meta, body } = parseAgentFile(readAgentFile(`${name}/AGENT.md`));
 
-    const own = `${body}\n${name === "creative" ? `The sample catalog is at ${CATALOG}.` : ""}`;
+    const own = `${body}\n\n${extra(name)}`;
 
     return {
       emoji: meta.emoji ?? "🤖",
@@ -96,6 +123,9 @@ const loadRoles = () => {
     creative: build("creative"),
     designer: build("designer"),
     engineer: build("engineer"),
+    feel: build("feel"),
+    look: build("look"),
+    player: build("player"),
     qa: build("qa"),
     shipper: build("shipper"),
     visual: build("visual"),
