@@ -6,7 +6,7 @@ Thousands of rocks, trees, crates or grass clumps that cost a few draw calls. Th
 2. `until` is where a level ends, in metres. The change must not show: move it out until you can't see it, then check on a phone. The last `until` is where the thing disappears, so hide that in haze.
 3. Place by rule, not evenly: Poisson-disk points, thinned by slope, height and distance to paths, in clumps, with a turn and 0.8–1.3 of size each.
 4. `chunk` is 20 m for undergrowth and 60 m for trees. Smaller chunks cull better and cost more per frame.
-5. Set `shadowReach` to a little more than the shadow camera covers. Leave it 0 for grass.
+5. Set `shadowReach` to a little more than the shadow camera covers. That also turns shadows on. Leave it 0 for grass, which then casts none.
 
 It is for things that stay put. For a building's pieces, which have to break, use `kit-pieces.ts` (`action-3d` → `modules/destruction.md`). Big walls and hills also hide what is behind them: split the level into rooms or districts and set `visible = false` on those that no doorway shows (`ship-ready` → `references/performance.md`).
 
@@ -118,6 +118,9 @@ export class Scatter extends Group {
       this.#meshes.push(
         partsOf(model).map(({ geometry, material }) => {
           const mesh = new InstancedMesh(geometry, material, places.length);
+
+          mesh.castShadow = shadowReach > 0;
+          mesh.receiveShadow = true;
 
           geometry.computeBoundingSphere();
           whole.union(geometry.boundingSphere ?? reach.makeEmpty());

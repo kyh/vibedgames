@@ -32,6 +32,20 @@ Open the file in the second column before you write anything: most hold code tha
 | 10. Small files, quick loading              | `threejs` → `modules/asset-loader.md`; `ship-ready` → `references/loading.md`                                              | The bytes before the menu are inside the budget, and memory returns after leaving an area                 |
 | 11. Bots that play it                       | `playtest` → `modules/walk-level.md`, `references/scripted-playtest.md`                                                    | A bot finishes the game from the start, and every place it got stuck has a screenshot and a fix           |
 
+## The first shot: read these, in this order
+
+The eleven rows lead to about twenty files. For the first finished shot of a realistic game, seven do, and each other one comes when its moment does.
+
+1. `make-style` → `references/realistic.md`, with `modules/realism.md`: sky, light, surfaces, haze.
+2. `threejs` → `modules/summary.md`: walking, colliding, smoothing.
+3. `blender` → `modules/building-kit.md`, or `modules/melt.md` for anything organic: the world.
+4. `model-catalog` → `references/3d.md`: the hero, with a rig and clips.
+5. `threejs` → `modules/scatter.md`: what lies on the ground.
+6. `vfx` → `references/threejs.md`: the one big effect.
+7. `audio` → `modules/spatial-mix.md`: how it sounds from where you stand.
+
+They run in this order every frame: input, controller, physics step, falling bodies, animation, then limbs and cloth, camera, effects, `Scatter.update`, `SpatialMix.update`, and the frame's `render` last. `streamer` runs four times a second.
+
 ## How to work
 
 - **Build one shot to the end first**: hero, giant, light, ground, motion and sound, in ten seconds of play. If it doesn't stop you, more content won't.

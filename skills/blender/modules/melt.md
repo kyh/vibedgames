@@ -11,8 +11,8 @@ Bodies, rocks, roots, bones, idols, melted metal: shapes with no hard seams, mad
 Tested in Blender 5.2 and 5.3.
 
 ```python
+import bpy  # Before bmesh, which only exists once Blender is loaded.
 import bmesh
-import bpy
 
 
 def swept(data, share=0.01):

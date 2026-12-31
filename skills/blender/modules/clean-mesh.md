@@ -20,8 +20,8 @@ QuadriFlow **gives up without an error** on a mesh with gaps, with parts that to
 ```python
 import math
 
+import bpy  # Before bmesh, which only exists once Blender is loaded.
 import bmesh
-import bpy
 
 
 def activate(*items):

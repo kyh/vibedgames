@@ -6,7 +6,7 @@ Modern patterns for loading, managing, and displaying 3D models in Three.js appl
 
 ## Quick Start: The Minimal Pattern
 
-In a Vite project (`vg new <slug> --engine threejs`, or `npm install three`), with `index.html` loading `<script type="module" src="/src/main.ts"></script>`:
+In a Vite project (`vg new <slug> --engine threejs`, or `npm install three@0.187`), with `index.html` loading `<script type="module" src="/src/main.ts"></script>`:
 
 ```ts
 // src/main.ts

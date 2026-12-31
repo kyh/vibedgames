@@ -91,14 +91,16 @@ export class Assets {
   readonly #waiting: { go: () => void; rank: number }[] = [];
   #running = 0;
   readonly atOnce: number;
+  readonly renderer: WebGLRenderer;
   /** Bytes that arrived so far. Divide by the sizes from the build for an honest loading bar. */
   received = 0;
 
   /** `basis` is the folder with three's transcoder files, served by the game itself. */
   constructor(
-    readonly renderer: WebGLRenderer,
+    renderer: WebGLRenderer,
     { atOnce = 6, basis = "./basis/" }: { atOnce?: number; basis?: string } = {},
   ) {
+    this.renderer = renderer;
     this.atOnce = atOnce;
     this.#textures = new KTX2Loader().setTranscoderPath(basis).detectSupport(renderer);
     this.#loader.setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(this.#textures);

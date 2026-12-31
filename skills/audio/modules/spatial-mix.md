@@ -1,6 +1,6 @@
 # `spatial-mix.ts`
 
-Sound that has a place: it comes from somewhere, fades and dulls with distance, goes dull behind a wall, and echoes like the room the player is in. It also keeps 100 noises at once from clipping, and plays another take each time. Measured: one wall takes 17 dB off a sound, and 33 dB off everything above 4 kHz. 100 loud sounds at once peak at 0.76.
+Sound that has a place: it comes from somewhere, fades and dulls with distance, goes dull behind a wall, and echoes like the room the player is in. It also keeps 100 noises at once from clipping, and plays another take each time. Measured: one wall takes 17 dB off a sound, and 33 dB off everything above 4 kHz. 100 loud sounds at once peak below 0.8, so nothing clips.
 
 1. **Several takes of each sound.** Generate 3–5 with `vg generate sound`, change a word in each prompt, and bring them to one loudness with `vg asset audio-master`, which also trims silence. `shuffled(takes)` never plays the same one twice in a row.
 2. Make one `SpatialMix`, after the first tap or key.
@@ -122,14 +122,17 @@ export class SpatialMix {
   readonly #buses = new Map<string, { duck: GainNode; player: GainNode }>();
   readonly #rooms = new Map<string, GainNode>();
   readonly #voices = new Set<Voice>();
+  readonly context: BaseAudioContext;
+  readonly most: number;
   readonly #master: DynamicsCompressorNode;
   readonly #send: GainNode;
   #ears: Listener = { at: { x: 0, y: 0, z: 0 }, forward: { x: 0, y: 0, z: -1 } };
 
-  constructor(
-    readonly context: BaseAudioContext,
-    readonly most = 28,
-  ) {
+  /** `most` is how many sounds may play at once: 28 on a computer, 16 on a phone. */
+  constructor(context: BaseAudioContext, most = 28) {
+    this.context = context;
+    this.most = most;
+
     const limiter = new DynamicsCompressorNode(context, {
       attack: 0.001,
       knee: 0,

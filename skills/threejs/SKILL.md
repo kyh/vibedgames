@@ -134,7 +134,7 @@ Recipes for all three are in `references/physics.md`; don't simulate things that
 
 ### Minimal setup (Vite + npm)
 
-Scaffold with `vg new <slug> --engine threejs` (Vite + TypeScript, `three` from npm), or `npm install three` in any Vite project. Import Three.js and its addons (`three/addons/...`) from the package — never from a CDN URL or an import map: a deployed game would then depend on a third-party origin at runtime, and the URL pins a version that silently drifts from the one your types and tools assume.
+Scaffold with `vg new <slug> --engine threejs` (Vite + TypeScript, `three` from npm), or `npm install three@0.187 @types/three@0.187` in any Vite project. These skills are written and tested for r187. **0.188 removed the WebGL passes for occlusion and reflections** (`GTAOPass`, `SSRPass`), so a plain `npm install three` breaks the realistic look. Import Three.js and its addons (`three/addons/...`) from the package — never from a CDN URL or an import map: a deployed game would then depend on a third-party origin at runtime, and the URL pins a version that silently drifts from the one your types and tools assume.
 
 ```html
 <!-- index.html -->
@@ -259,7 +259,7 @@ No light = black screen (except BasicMaterial/NormalMaterial).
 - `PointLight(color, intensity, distance)` - Light bulb, emits in all directions
 - `SpotLight(color, intensity, angle, penumbra)` - Flashlight, cone of light
 
-**Typical lighting setup**:
+**A quick setup for a first test.** It is not a look: `make-style` and `look` replace the ambient and fill light with a sky and bounced light.
 
 ```javascript
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
