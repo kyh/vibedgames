@@ -12,6 +12,7 @@ from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 from rig_hands import add_hands, key_hands
+from rig_part import Seam, across
 
 from prelude import (
     IN,
@@ -59,6 +60,7 @@ THICKNESS = {"neck": 0.08, "Spine02": 0.12, "Hips": 0.12} | {
     for s in SIDES
     for part, thick in (("Hand", 0.05), ("Leg", 0.06), ("Foot", 0.08))
 }
+SHARES = (0.55, 0.6, 0.65, 0.7, 0.75, 0.8)  # along the forearm
 GRID = 128  # voxels from the soles to the top
 SHOT = 300  # pixels across one picture of the preview
 PREVIEW_CLIPS = 12
@@ -124,7 +126,11 @@ class Solid:
         sealed = ~grow(grow(outside_of(grow(grow(shell))))) | self.full
         if sealed.sum() > 1.25 * self.full.sum():
             self.full = sealed
-        self.depth = np.zeros(shape, np.float32)  # how deep each voxel lies under the surface
+        self.measure()
+
+    def measure(self):
+        """How deep each voxel lies under the surface."""
+        self.depth = np.zeros(self.full.shape, np.float32)
         left = self.full
         while left.any():
             self.depth[left] += 1
@@ -301,11 +307,17 @@ def find_joints(solid):
     pointed = np.mean([J[s + "Arm"][2] for s in SIDES])
     height = max(pointed, min(tops) - np.clip(min(thick), 0.025, 0.05))
     height = pointed if draped else height
-    for s in SIDES:
+    for s, sign in SIGNS:
         J[s + "Arm"][2] = height
         ways[s][-1] = J[s + "Arm"]
         back = ways[s][::-1]
-        J[s + "ForeArm"] = along(back, 0.42)
+        J[s + "ForeArm"] = elbow = along(back, 0.42)
+        # An arm stuck to a round belly bends near its outer side, not on the way through the belly.
+        edge, stuck = across(solid, elbow, mid, sign)
+        thick = min(across(solid, along(back, share), mid, sign)[1] for share in SHARES)
+        inside = edge - 0.55 * thick - (elbow[0] - mid) * sign
+        if np.isinf(stuck) and 0.02 < inside < 0.06:
+            elbow[0] += sign * inside
         J[s + "Hand"] = along(back, 0.75)
         J[s + "HandEnd"] = back[-1]
     hip = 0.61 * height if hidden else max(crotch + 0.05, 0.6 * height)
@@ -1180,6 +1192,13 @@ for n, at in given.items():
     if n not in J:
         fail(f"no joint is called {n}; the joints are {', '.join(J)}")
     J[n] = np.array(at, float)
+seams = Seam.pair(solid, J, SIGNS)
+for seam in seams:
+    seam.open(solid)
+    for o in skins:
+        seam.cut(o)
+if seams:
+    notes.append("the arms were stuck to the body, so they were cut free of it down to the elbow")
 rig = skeleton(J)
 proxy = proxy_of(solid)
 share = heat(rig, proxy)
@@ -1195,6 +1214,9 @@ if pack:
     notes.append("the hard part on the back is held stiff, like a backpack")
 share = stiffen(share, skin, blocks)
 weights = [w for _, w in bind(rig, skins, proxy, share, cape, J)]
+for seam in seams:
+    for o, w in zip(skins, weights, strict=True):
+        seam.part(o, w, NAMES)
 wrists = {s: [J[s + n] for n in ("Hand", "HandEnd")] for s in SIDES}
 weights, names, bends, told = add_hands(rig, skins, weights, NAMES, wrists)
 notes += told
