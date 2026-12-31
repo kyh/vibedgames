@@ -1,4 +1,4 @@
-import type { referencesAddCaptureInput } from "@repo/contract/references/references-schema";
+import type { referencesAddInput } from "@repo/contract/references/references-schema";
 import {
   MAX_RECIPE_OUTPUT_BYTES,
   REFERENCE_CLIP_FILES,
@@ -227,7 +227,10 @@ export const advanceRecording = async (context: ORPCContext, id: string, waitSec
 
 const newCaptureId = () => `capture-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
 
-type NewCapture = Omit<z.infer<typeof referencesAddCaptureInput>, "image_url" | "video_url">;
+type NewCapture = Omit<
+  z.infer<typeof referencesAddInput>,
+  "archive_url" | "image_url" | "video_url"
+>;
 
 const addRecording = async (
   context: ORPCContext,
@@ -312,7 +315,7 @@ const addScreenshot = async (
  */
 export const addCapture = async (
   context: ORPCContext,
-  { image_url: imageUrl, video_url: videoUrl, ...about }: z.infer<typeof referencesAddCaptureInput>,
+  { image_url: imageUrl, video_url: videoUrl, ...about }: z.infer<typeof referencesAddInput>,
   createdBy: string,
 ) => {
   if (imageUrl !== undefined) {

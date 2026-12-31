@@ -91,8 +91,14 @@ export const SCREENSHOT_FILES = {
 
 export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 
+/** What describes a prefab or a model in its folder. */
+export const REFERENCE_META = { model: "model.json", prefab: "prefab.json" } as const;
+
 /** What the folder of a prefab or a model holds beside it. */
 export const REFERENCE_PICTURES = { preview: "preview.mp4", sheet: "sheet.jpg" } as const;
+
+/** A folder of the library as an archive holds it, once unpacked. */
+export const MAX_ARCHIVE_BYTES = 40 * 1024 * 1024;
 
 const sourceFile = z.strictObject({
   content: z.string().min(1).max(200_000),
@@ -101,6 +107,9 @@ const sourceFile = z.strictObject({
     .regex(/^(?:[a-z0-9][\w-]*\/)?[a-z0-9][\w-]*\.ts$/u)
     .describe("Its path beside the prefab's folder, e.g. `hit-burst/hit-burst.ts` or `warm.ts`"),
 });
+
+/** A prefab's code: its own files and every shared one they import. */
+export const prefabCode = z.array(sourceFile).min(1).max(12);
 
 export const referencesSearchInput = z.object({
   engine: z
@@ -178,7 +187,7 @@ const sheetAt = frameSheet.extend({ url: z.url() });
 export const prefabReference = z.object({
   ...prefabMeta.omit({ description: true, id: true, name: true, tags: true, timings: true }).shape,
   ...shared,
-  files: z.array(sourceFile),
+  files: prefabCode,
   kind: z.literal("prefab"),
   video_url: z.url(),
 });
@@ -254,24 +263,40 @@ export const captureDetails = z
     moment_seconds: momentSeconds,
   });
 
-export const referencesAddCaptureInput = captureDetails
-  .extend({
-    image_url: z
-      .url()
-      .optional()
-      .describe(
-        "A screenshot, as PNG, JPEG or WebP and at most 5 MB: the `fileUrl` generate upload returned",
-      ),
-    video_url: z
-      .url({ protocol: /^https$/u })
-      .optional()
-      .describe(
-        `A recording of one moment, at most ${MAX_REFERENCE_SECONDS} seconds: the \`fileUrl\` generate upload returned`,
-      ),
-  })
+const addFields = captureDetails.extend({
+  archive_url: z
+    .url()
+    .optional()
+    .describe(
+      "A prefab or a model, as a .tar.gz of its folder: the `fileUrl` generate upload returned. The folder is named after its id and holds `preview.mp4`, `sheet.jpg` and either `prefab.json` and `<id>.ts`, or `model.json` and `model.glb`. Shared code its files import, such as `warm.ts`, sits beside the folder: `tar -czf ring.tgz ring warm.ts`. The folder's JSON describes it, so leave out every other field",
+    ),
+  image_url: z
+    .url()
+    .optional()
+    .describe(
+      "A screenshot, as PNG, JPEG or WebP and at most 5 MB: the `fileUrl` generate upload returned",
+    ),
+  video_url: z
+    .url({ protocol: /^https$/u })
+    .optional()
+    .describe(
+      `A recording of one moment, at most ${MAX_REFERENCE_SECONDS} seconds: the \`fileUrl\` generate upload returned`,
+    ),
+});
+
+const isOneOf = (...given: readonly unknown[]) =>
+  given.filter((value) => value !== undefined).length === 1;
+
+export const referencesAddInput = addFields
   .refine(
-    (input) => (input.image_url === undefined) !== (input.video_url === undefined),
-    "Give either `video_url` or `image_url`.",
+    ({ archive_url: archive, image_url: image, video_url: video }) =>
+      isOneOf(archive, image, video),
+    "Give one of `archive_url`, `image_url` and `video_url`.",
+  )
+  .refine(
+    ({ archive_url: archive, ...about }) =>
+      archive === undefined || Object.values(about).every((value) => value === undefined),
+    "The folder's JSON describes a prefab or a model: pass `archive_url` alone.",
   );
 
 export const referencesProcessInput = z.object({
@@ -283,6 +308,14 @@ export const referencesProcessInput = z.object({
     .max(50)
     .default(20)
     .describe("How long to wait for its frames before answering"),
+});
+
+/** What `references_add` takes: a new reference, or the id of a recording whose frames are still being cut. */
+export const referencesAddToolInput = addFields.extend({
+  id: referencesProcessInput.shape.id
+    .optional()
+    .describe("A recording added before that is still `processing`: waits for it. Pass it alone"),
+  wait_seconds: referencesProcessInput.shape.wait_seconds.unwrap().optional(),
 });
 
 export const referenceIdInput = z.object({
@@ -311,30 +344,8 @@ export const referencesUpdateInput = referenceIdInput.extend({
     .describe("`public` shows it to every agent and on the site; `private` hides it"),
 });
 
-export const MAX_PICTURE_CHARACTERS = 3_500_000;
-
-const picture = z.base64().min(1).max(MAX_PICTURE_CHARACTERS);
-
-const pictures = {
-  preview: picture.describe("Its `preview.mp4`, as base64"),
-  sheet: picture.describe("Its `sheet.jpg`: frames labelled in milliseconds, as base64"),
-};
-
-export const referencesAddPrefabInput = z.object({
-  prefab: prefabMeta.describe("The prefab's `prefab.json`"),
-  files: z
-    .array(sourceFile)
-    .min(1)
-    .max(12)
-    .describe("Its code, with every shared file that code imports"),
-  ...pictures,
-});
-
-export const referencesAddModelInput = z.object({
-  model: modelMeta.describe("The model's `model.json`"),
-  model_url: z.url().describe("Its `model.glb`: the `fileUrl` generate upload returned"),
-  ...pictures,
-});
+/** Most a preview or a sheet may weigh. */
+export const MAX_PICTURE_BYTES = 2_625_000;
 
 export const REFERENCE_STATUSES = ["processing", "ready", "failed"] as const;
 

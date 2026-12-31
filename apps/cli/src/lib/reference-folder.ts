@@ -3,15 +3,13 @@ import path from "node:path";
 
 import { prefabFiles } from "@repo/contract/references/prefab-files";
 import {
-  prefabMeta,
   MODEL_FILE,
   modelMeta,
+  prefabMeta,
+  REFERENCE_META,
   REFERENCE_PICTURES,
 } from "@repo/contract/references/references-schema";
 import { z } from "zod";
-
-const PREFAB = "prefab.json";
-const MODEL = "model.json";
 
 const pathIn = (folder: string, name: string) => {
   const file = path.join(folder, name);
@@ -23,14 +21,12 @@ const pathIn = (folder: string, name: string) => {
   return file;
 };
 
-const readIn = (folder: string, name: string) => readFileSync(pathIn(folder, name));
-
 const readAbout = <T extends { id: string }>(
   folder: string,
   name: string,
   schema: z.ZodType<T>,
 ) => {
-  const about = schema.safeParse(JSON.parse(readIn(folder, name).toString("utf-8")));
+  const about = schema.safeParse(JSON.parse(readFileSync(pathIn(folder, name), "utf-8")));
 
   if (!about.success) {
     throw new Error(`${path.join(folder, name)}:\n${z.prettifyError(about.error)}`);
@@ -43,36 +39,41 @@ const readAbout = <T extends { id: string }>(
   return about.data;
 };
 
-const readPictures = (folder: string) => ({
-  preview: readIn(folder, REFERENCE_PICTURES.preview).toString("base64"),
-  sheet: readIn(folder, REFERENCE_PICTURES.sheet).toString("base64"),
-});
-
-/** Whether a path given to `vg references add` is a folder rather than a recording. */
+/** Whether a path given to `vg references add` is a folder rather than a screenshot or a recording. */
 export const isFolder = (given: string) => existsSync(given) && statSync(given).isDirectory();
 
-/** Whether a folder holds a model rather than a prefab. */
-export const isModelFolder = (folder: string) => existsSync(path.join(folder, MODEL));
+const codeOf = (folder: string, library: string) => {
+  const prefab = readAbout(folder, REFERENCE_META.prefab, prefabMeta);
 
-/** Reads a prefab's folder into what `references.addPrefab` takes, with the shared files beside it. */
-export const readPrefabFolder = (folder: string) => {
-  const prefab = readAbout(folder, PREFAB, prefabMeta);
-  const library = path.dirname(path.resolve(folder));
-
-  const files = prefabFiles(prefab, (name) => {
+  return prefabFiles(prefab, (name) => {
     const file = path.resolve(library, name);
 
     return file.startsWith(library + path.sep) && existsSync(file)
       ? readFileSync(file, "utf-8")
       : null;
-  });
-
-  return { prefab, files, ...readPictures(folder) };
+  }).map((file) => file.path);
 };
 
-/** Reads a model's folder into what `references.addModel` takes, but for the file, which is uploaded on its own. */
-export const readModelFolder = (folder: string) => ({
-  file: pathIn(folder, MODEL_FILE),
-  model: readAbout(folder, MODEL, modelMeta),
-  ...readPictures(folder),
-});
+const modelFiles = (folder: string) => {
+  readAbout(folder, REFERENCE_META.model, modelMeta);
+
+  return [MODEL_FILE, REFERENCE_META.model];
+};
+
+/**
+ * The files a prefab's or a model's upload holds, by their path beside its
+ * folder: a prefab brings every shared file its code reaches. Throws with what
+ * the folder lacks.
+ */
+export const referenceFiles = (folder: string) => {
+  const library = path.dirname(path.resolve(folder));
+  const isModel = existsSync(path.join(folder, REFERENCE_META.model));
+  const code = isModel ? [] : codeOf(folder, library);
+  const own = isModel ? modelFiles(folder) : [REFERENCE_META.prefab];
+
+  const beside = [...own, ...Object.values(REFERENCE_PICTURES)].map((name) =>
+    path.relative(library, path.resolve(pathIn(folder, name))),
+  );
+
+  return { files: [...beside, ...code], library };
+};

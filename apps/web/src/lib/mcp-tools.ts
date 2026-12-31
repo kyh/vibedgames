@@ -9,6 +9,10 @@ import { requiresScope } from "@repo/contract/base";
 import { creditEntry } from "@repo/contract/credits/credits-contract";
 import { DEPLOY_DESCRIPTION, deployOutput } from "@repo/contract/games/games-contract";
 import { deployInput } from "@repo/contract/games/games-schema";
+import {
+  managedReference,
+  referencesAddToolInput,
+} from "@repo/contract/references/references-schema";
 import { skillsInput } from "@repo/contract/skills/skills-schema";
 import {
   HOSTED_ASSET_TOOL_NAMES,
@@ -348,6 +352,31 @@ const mediaTools = {
     ),
 };
 
+/** The tools only an admin sees: they change what every person's agent gets. */
+export const ADMIN_TOOLS = ["references_add"] as const;
+
+const MANAGE_URL = "https://www.vibedgames.com/references?manage=true";
+
+/** What to tell the agent after it added a reference, or asked how one is doing. */
+export const addedGuidance = ({
+  error,
+  id,
+  status,
+  visibility,
+}: Pick<z.infer<typeof managedReference>, "error" | "id" | "status" | "visibility">) => {
+  if (status === "processing") {
+    return `Its frames are still being cut. Call references_add with only id "${id}" until its status is \`ready\`.`;
+  }
+
+  if (status === "failed") {
+    return `Its frames could not be cut (${error ?? "no reason given"}). Fix the recording, then add it again.`;
+  }
+
+  return visibility === "public"
+    ? "It is live now: it replaced the public one. Tell the person."
+    : `It is stored in private. Tell the person to check and publish it at ${MANAGE_URL}; no tool can publish it.`;
+};
+
 const deleteAnnotations = {
   destructiveHint: true,
   idempotentHint: true,
@@ -527,6 +556,40 @@ export const tools = {
   }),
   ...generateTools,
   ...mediaTools,
+  references_add: generateTool
+    .meta(
+      titledTool({
+        annotations: { ...external, destructiveHint: true },
+        description:
+          "Admins of the Vibedgames library only. Adds a prefab, a 3D model, a screenshot or a recording to the references. First PUT the file to a generate_upload URL, then pass its `fileUrl`: `archive_url` for the folder of a prefab or a model as a .tar.gz, `image_url` for a screenshot, `video_url` for a recording. A new one is private until the person publishes it. A prefab or a model whose id the library already has is replaced at once, live or not, and the old files are gone, so do that only when asked to. A recording takes a minute: call again with its `id` until its status is `ready`.",
+        name: "references_add",
+        title: "Add a reference",
+      }),
+    )
+    .input(referencesAddToolInput)
+    .output(managedReference.extend({ guidance }))
+    .handler(async ({ context, input }) => {
+      const { id, wait_seconds: waitSeconds, ...upload } = input;
+
+      if (id !== undefined && Object.values(upload).some((value) => value !== undefined)) {
+        throw toolError(
+          "BAD_REQUEST",
+          "`id` follows a recording that is already added.",
+          "Pass `id` alone to follow it, or leave `id` out to add another reference.",
+        );
+      }
+
+      const added =
+        id === undefined
+          ? await call(appRouter.references.add, upload, { context })
+          : await call(
+              appRouter.references.process,
+              { id, wait_seconds: waitSeconds },
+              { context },
+            );
+
+      return { ...added, guidance: addedGuidance(added) };
+    }),
   references_get: asTool(appRouter.references.get, {
     annotations: readOnly,
     name: "references_get",
