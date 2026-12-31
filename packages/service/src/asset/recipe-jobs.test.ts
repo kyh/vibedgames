@@ -184,7 +184,7 @@ const submit = async (userId = "user-1", withMedia = true) => {
 };
 
 const holdJob = async (jobId: string) =>
-  await holdRecipe(db, { jobId, recipe: "video-to-sheet", userId: "user-1" }, { maxRunning: 2 });
+  await holdRecipe(db, { jobId, recipe: "video-to-sheet", userId: "user-1" }, { maxRunning: 4 });
 
 const ledgerKinds = async () => {
   const entries = await db.select().from(creditEntry);
