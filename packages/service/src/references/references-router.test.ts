@@ -497,10 +497,14 @@ describe("references", () => {
   });
 
   test("a clip past the job limit waits, and starts once a slot is free", async () => {
-    const [first, , third] = [await add(), await add(), await add()];
+    const first = await add();
+    await add();
+    await add();
+    await add();
+    const waiting = await add();
 
-    assert.equal(jobs.size, 2);
-    assert.equal(third.status, "processing");
+    assert.equal(jobs.size, 4);
+    assert.equal(waiting.status, "processing");
 
     const row = await db.query.reference.findFirst({ where: { id: first.id } });
     const job = jobs.get(row?.jobId ?? "");
@@ -511,8 +515,8 @@ describe("references", () => {
     assert.equal(failed.status, "failed");
     assert.equal(failed.error, "no video");
 
-    await process(third.id);
-    assert.equal(jobs.size, 3);
+    await process(waiting.id);
+    assert.equal(jobs.size, 5);
   });
 
   test("a clip whose job is gone fails instead of being followed for ever", async () => {

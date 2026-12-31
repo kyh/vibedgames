@@ -115,7 +115,7 @@ const generateTools = {
         name: "job_status",
         title: "Follow a job",
         description:
-          "For Blender, assets or playtests, supply job_id and optional wait_seconds. For generation, supply endpoint_id and request_id with action status, result (settles billing) or cancel. Never resubmit a pending job.",
+          "For Blender, assets or playtests, supply job_id. For generation, supply endpoint_id and request_id with action status, result (once COMPLETED; settles billing) or cancel. wait_seconds waits for the job to end first. Never resubmit a pending job.",
       }),
     )
     .input(jobStatusInput)
@@ -173,7 +173,7 @@ const generationGuidance = (
   { endpoint_id, request_id, status }: { endpoint_id: string; request_id: string; status: string },
 ) =>
   context.taskMode !== true && (status === "IN_QUEUE" || status === "IN_PROGRESS")
-    ? `Not done yet (${status}). Call job_status with endpoint_id "${endpoint_id}", request_id "${request_id}" and action "status" every few seconds until it ends, then action "result" for its output.`
+    ? `Not done yet (${status}). Call job_status with endpoint_id "${endpoint_id}", request_id "${request_id}" and action "status" and wait_seconds 20 until it ends, then action "result" for its output.`
     : undefined;
 
 const guideGeneration = <Run extends { endpoint_id: string; request_id: string; status: string }>(

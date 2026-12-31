@@ -48,6 +48,23 @@ test(
         ["0_1_front.png", "0_1_right.png"],
       );
 
+      const frames = await runRecipe("blender-look", {
+        params: {
+          ...params,
+          frames: [1, 5],
+          max_size: 64,
+          mode: "frames",
+          views: ["front", "right"],
+        },
+        files,
+        out: path.join(root, "frames"),
+      });
+
+      assert.deepEqual(
+        frames.outputs.map((file) => file.name),
+        ["0_1_front.png", "0_1_right.png", "1_5_front.png", "1_5_right.png"],
+      );
+
       const hidden = await runRecipe("blender-execute-code", {
         params: {
           ...params,
