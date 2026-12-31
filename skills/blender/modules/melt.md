@@ -8,7 +8,7 @@ Bodies, rocks, roots, bones, idols, melted metal: shapes with no hard seams, mad
 - The result is heavy and even, so finish it with [`clean-mesh.md`](clean-mesh.md).
 - For the hero's own body a generated mesh is still better (`model-catalog` → `references/3d.md`). Use this when generation isn't available, and for creatures, scenery and props.
 
-Tested in Blender 5.3.
+Tested in Blender 5.2 and 5.3.
 
 ```python
 import bmesh

@@ -587,6 +587,8 @@ dracoLoader.setDecoderPath("./draco/"); // relative, so it resolves under vg dep
 loader.setDRACOLoader(dracoLoader);
 ```
 
+**KTX2 textures** (`vg asset texture-compress --format ktx2`) need a `KTX2Loader` and three's transcoder files: [`asset-loader.md`](../modules/asset-loader.md) has both, with load order and freeing memory.
+
 **Meshopt / quantized GLBs** (`vg asset optimize` output: `KHR_mesh_quantization` + `EXT_meshopt_compression`) arrive with `Int16` attributes and the dequantisation scale on the **node** matrix. Any geometry-level bake — `geometry.applyMatrix4`, `geometry.scale`, `mergeGeometries` — must first promote the attributes to `Float32` (or optimize with `--compress none`), otherwise the bake lands in quantized units and the mesh explodes or collapses.
 
 ---

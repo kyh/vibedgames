@@ -23,6 +23,9 @@ players.
 
 ## Rules
 
+For 3D, `threejs` → `modules/asset-loader.md` is the code for the rules on order,
+bytes, stalls and streaming.
+
 - **The first frame is the game's own picture** and needs no fetch: inline a
   small key-art background, the title in CSS, and a progress element in
   `index.html`, so the very first paint looks like the game.

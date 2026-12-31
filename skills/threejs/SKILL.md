@@ -5,6 +5,8 @@ description: "Build and debug 3D browser apps and games with Three.js or React T
 
 # Use Three.js
 
+For a whole game that should look and play like a studio made it, read `game-playbook` → `references/aaa-techniques.md` first: eleven techniques, the file with tested code for each, and how to tell that it works.
+
 Use the `animation-lab` skill to inspect character clips, test movement and compare revisions in the game.
 
 Use the `blender` skill to author and visually verify custom models. Load the GLB from `blender_export` after inspecting and optimizing it.
@@ -87,7 +89,7 @@ A change in activity or pose should remain legible after particles disperse.
 
 ## Prebuilt modules — copy the hard parts, generate the rest
 
-`modules/` holds a small set of TypeScript files, one per `.md` (copy the code block into `src/modules/`), for the parts of a 3D game that are hard to get right and the same across games: framerate-independent smoothing + a deterministic PRNG (`math.ts`), Y-up orientation-frame helpers + a grounded character controller (`character-movement.ts`), a Rapier kinematic character-collision resolver (`kinematic-resolver.ts`), and effect plumbing — beat envelope, timeline cues, depth prepass for soft particles, camera-facing strips, lightning, a shockwave pass (`vfx.ts`). Copy these into the project rather than re-deriving them — inverted axes, framerate-dependent smoothing, and mis-wired Rapier controllers are the classic ways this goes wrong.
+`modules/` holds a small set of TypeScript files, one per `.md` (copy the code block into `src/modules/`), for the parts of a 3D game that are hard to get right and the same across games: framerate-independent smoothing + a deterministic PRNG (`math.ts`), Y-up orientation-frame helpers + a grounded character controller (`character-movement.ts`), a Rapier kinematic character-collision resolver (`kinematic-resolver.ts`), and effect plumbing — beat envelope, timeline cues, depth prepass for soft particles, camera-facing strips, lightning, a shockwave pass (`vfx.ts`). Two more keep a big world fast: `scatter.ts` draws thousands of rocks or trees in a few calls with LOD and culling, and `asset-loader.ts` loads meshopt and KTX2 models in order, streams them in and out and frees their memory. Copy these into the project rather than re-deriving them — inverted axes, framerate-dependent smoothing, and mis-wired Rapier controllers are the classic ways this goes wrong.
 
 Finished effects (hits, shockwaves, meteors, portals, shields, trails, dissolves) are in the references library instead: `vg references search "…" --engine three`, then `vg references get <id>`. It also holds rigged, animated characters (`--kind model`): start with one to get movement, combat and cameras right before you make the game's own.
 
@@ -104,6 +106,8 @@ Scene setup is inline below. Read the relevant reference before working on that 
 | Physics or collision (Rapier / cannon-es / arcade overlap)                                                   | `references/physics.md`                 |
 | Movement controllers, vehicles + follow/third-person camera                                                  | `references/controllers-and-camera.md`  |
 | Loading/caching/normalizing GLTF/GLB models                                                                  | `references/gltf-loading-guide.md`      |
+| Compressed textures (KTX2), loading order, streaming a big world                                             | `modules/asset-loader.md`               |
+| Many trees, rocks, grass clumps or crates: instancing, LOD and culling in one                                | `modules/scatter.md`                    |
 | Game loop, state machine, object pooling, screen effects, attack timing, weapon trails                       | `references/game-patterns.md`           |
 | Dropping generated GLB models / SFX into a running scene                                                     | `references/generated-assets.md`        |
 | Building props, hazards, pickups and world kits from code (silhouette, factories, material roles, layers)    | `references/procedural-art.md`          |

@@ -54,6 +54,26 @@ silhouettes. API details (shadow maps, acne, bias) are in `threejs` →
 - **Bounce is real.** A sunlit floor warms the wall beside it; a corridor is
   darker than a courtyard. Use baked lightmaps, light probes
   (`LightProbeGenerator`, irradiance volumes) or AO, not a brighter ambient.
+- **A room lit by one sun, on WebGL** (`LightProbeGridWebGL`, three.js r187).
+  A grid of 6 × 4 × 6 probes with two bounces took 0.3 s to bake without a
+  graphics card, and turned a black corner into one lit by the red wall beside it:
+
+  ```ts
+  import { LightProbeGridWebGL } from "three/addons/lighting/LightProbeGridWebGL.js";
+
+  // Half a metre past every wall, floor and ceiling: a surface outside the grid gets nothing.
+  const probes = new LightProbeGridWebGL(width + 1, height + 1, depth + 1, 6, 4, 6);
+
+  probes.position.copy(middleOfRoom);
+  scene.add(probes);
+  // Once, with the lights in place and before anything that moves is added.
+  probes.bake(renderer, scene, { bounces: 2, cubemapSize: 16, far: 30, near: 0.05 });
+  ```
+
+  One probe every 1.5–2 m is enough. Take out the ambient or hemisphere light
+  that stood in for the bounce. Bake during loading, and again when a wall goes.
+  In real time on WebGPU: `make-style` → `modules/webgpu-frame.md`, tier `high`.
+
 - **Reflections show something real**: an environment map from the sky or a
   probe of the place (`PMREMGenerator`), never a default studio HDR in a cave.
   The web's hybrid reflection is screen-space reflections (`SSRPass` /

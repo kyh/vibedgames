@@ -49,16 +49,7 @@ Check the big shapes with [`modules/silhouette.md`](../modules/silhouette.md) be
 
 ## Buildings and street props come from code
 
-A generated building has melted windows and walls that meet no grid, and thin things (wires, railings, lamp posts, lettering) come back as lumps. Write these as one function per kind with its choices as arguments, and get a street from one script:
-
-```python
-import random
-
-def shop(at, width=6.0, storeys=2, seed=0):
-    pick = random.Random(seed)   # its own dice, so building 3 stays the same when building 2 changes
-    awning = pick.choice(["#a63d2f", "#2f5d62", "#c58b2a"])
-    # floor, walls, window openings, door, awning, roof edge, sign: each its own helper
-```
+A generated building has melted windows and walls that meet no grid, and thin things (wires, railings, lamp posts, lettering) come back as lumps. Start from [`building-kit.md`](../modules/building-kit.md), which makes a street from a few numbers, and change its pieces to suit the game. For street props, write one function per kind with its choices as arguments and its own `random.Random(seed)`, so that prop 3 stays the same when prop 2 changes.
 
 - Vary what a passer-by notices: width, storeys, roof line, awning colour, what stands outside. Keep door height, storey height and wall thickness the same everywhere.
 - Put lettering and logos on a flat plane as a texture. No generator spells reliably in geometry.
