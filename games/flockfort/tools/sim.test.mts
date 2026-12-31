@@ -290,6 +290,16 @@ describe("hills", () => {
     assert.ok(down && world.heightAt(down.x, down.y) === 0);
   });
 
+  it("lets a wolf see and bite a sheep up an open ramp", () => {
+    const { sheep, wolf, world } = hill();
+    Object.assign(wolf, { x: 17, y: 25 });
+    Object.assign(sheep, { x: 19.1, y: 25 });
+    assert.equal(sees(world, eyesOf(world, "wolf", HUNT), "wolf", sheep, HUNT), true);
+    world.bite(wolf, 0, HUNT);
+    world.step(HUNT + BITE_WINDUP + 0.01, 0.05);
+    assert.equal(sheep.puff, true);
+  });
+
   it("keeps fort pieces off ramps and cliff edges", () => {
     const { sheep, world } = hill();
     Object.assign(sheep, { x: 19, y: 25 });

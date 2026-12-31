@@ -141,8 +141,7 @@ export class Tier {
     }
   }
 
-  /** How high the top of this tier is drawn; just past its edge, as high as the edge. */
-  topAt(x: number, z: number) {
+  private nearest(x: number, z: number) {
     let best = { far: Infinity, high: this.level * RISE };
 
     for (let j = -1; j <= 1; j += 1) {
@@ -162,7 +161,17 @@ export class Tier {
       }
     }
 
-    return Math.min(this.level * RISE, Math.max((this.level - 1) * RISE, best.high));
+    return best;
+  }
+
+  /** How high the top of this tier is drawn; just past its edge, as high as the edge. */
+  topAt(x: number, z: number) {
+    return Math.min(this.level * RISE, Math.max((this.level - 1) * RISE, this.nearest(x, z).high));
+  }
+
+  /** How far outside the tier's own tiles a spot lies. */
+  farFrom(x: number, z: number) {
+    return Math.min(1, this.nearest(x, z).far);
   }
 
   private chain() {

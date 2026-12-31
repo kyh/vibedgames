@@ -61,14 +61,14 @@ Every round is drawn afresh from its seed (`src/sim/lands.ts`): there is no list
 
 1. A road wide enough for a wolf runs from the den to the pen, and the den is clear.
 2. A sheep can walk to every patch of grass. A wolf can get within a bite of every patch too: there is no perfect hiding hole.
-3. Every map has hills, over 3% to 34% of it, and every hill has at least two open ramps set well apart: there is no dead end on top.
+3. Every map has hills, over 3% to 34% of it, and every hill has at least two open ramps set well apart, each reached without crossing the hill: there is no dead end on top.
 4. At least 60% of the map is grass, and no open field is so wide that a sheep has nothing to hide behind within 9 tiles.
 5. Shallows are only paint: anyone can wade and build there.
 
 ### Hills
 
 - Walk up by a ramp. A leap goes down off a cliff and never up one.
-- From below nobody sees onto a hill. From the top you see down, and over the trees at its foot.
+- From below nobody sees onto a hill, except straight up an open ramp. From the top you see down, and over the trees at its foot.
 - Bites do not cross a cliff. Nothing can be built on a ramp or over an edge.
 - The far side of a hill is drawn banked down, so it hides nobody from the player.
 

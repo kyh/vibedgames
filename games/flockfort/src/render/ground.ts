@@ -20,7 +20,7 @@ import {
   tree,
   tuft,
 } from "./foliage.ts";
-import { cutHills, slabStones } from "./cliffs.ts";
+import { cutHills, slabStones, stepLog, stepsOf } from "./cliffs.ts";
 import type { Slab } from "./cliffs.ts";
 import { lie, setLie } from "./lie.ts";
 import { BLADES, MEADOW, bareness, survey } from "./meadow.ts";
@@ -593,15 +593,10 @@ export class Ground {
 
     for (const [i, s] of slabs.entries()) {
       const mesh = this.slabs[(i * 5 + Math.floor(i / 7)) % this.slabs.length];
-      const out = { x: Math.sin(s.turn) * s.deep, z: Math.cos(s.turn) * s.deep };
 
       if (mesh && mesh.count < SLABS) {
         q.setFromAxisAngle(up, s.turn);
-        m.compose(
-          new THREE.Vector3(s.x + out.x, s.y, s.z + out.z),
-          q,
-          new THREE.Vector3(s.wide, s.high, s.deep),
-        );
+        m.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(s.wide, s.high, s.deep));
         mesh.setMatrixAt(mesh.count, m);
         mesh.count += 1;
       }
@@ -659,6 +654,7 @@ export class Ground {
     this.tops.geometry = lawn;
     this.dark.geometry = dark;
     this.pile(slabs);
+    this.scatter(stepLog(), this.paint, stepsOf(world.field.relief));
     survey(world, brows);
     setSeason(world.field.season);
     const rng = seeded(world.seed + 31);

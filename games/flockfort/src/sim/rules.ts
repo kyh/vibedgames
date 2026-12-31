@@ -2,6 +2,7 @@ import { GRID } from "../shared/constants.ts";
 import { MID, TILE, at, inPen, inside } from "./map.ts";
 import type { Field, Point } from "./map.ts";
 import { beyond } from "./hills.ts";
+import type { Ramp } from "./relief.ts";
 import { refuges, sheepReach, wolfFits, wolfReach } from "./roads.ts";
 
 const GRASS_LEAST = 0.6;
@@ -105,6 +106,24 @@ const widestBare = ({ relief, tiles }: Field) => {
   return widest;
 };
 
+const ownWay = ({ relief, tiles }: Field, den: Point, ramp: Ramp, ramps: Ramp[]) => {
+  const shut = new Uint8Array(tiles);
+
+  for (const { deep, dx, wide, x, y } of ramps) {
+    if (x !== ramp.x || y !== ramp.y) {
+      const [w, h] = dx === 0 ? [wide, deep] : [deep, wide];
+
+      for (let k = 0; k < w * h; k += 1) {
+        shut[at(x + (k % w), y + Math.floor(k / w))] = TILE.rock;
+      }
+    }
+  }
+
+  const foot = beyond(ramp, "foot", 1);
+
+  return wolfReach(shut, relief, den, false)[at(Math.round(foot.x), Math.round(foot.y))] === 1;
+};
+
 /**
  * The rules every map keeps, as the ones this map breaks:
  * a wolf walks from its den to the pen and over every hill without biting a tree; a sheep can walk
@@ -133,6 +152,7 @@ export const faults = (field: Field, den: Point) => {
   for (const { ramps } of hills) {
     const ways = ramps.filter((r) => walks(beyond(r, "foot", 1)) && walks(beyond(r, "top", 1)));
     say(ramps.length < 2 || ways.length < ramps.length, "a hill without two open ways up");
+    say(!ramps.every((r) => ownWay(field, den, r, ramps)), "a ramp only the hill itself leads to");
   }
 
   const raised = relief.level.filter((l) => l > 0).length / GRID ** 2;

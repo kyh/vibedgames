@@ -485,7 +485,7 @@ export class World {
       const x = unit.x + Math.cos(unit.face) * d;
       const y = unit.y + Math.sin(unit.face) * d;
 
-      const up = this.heightAt(x, y) - stood > CLIMB;
+      const up = this.heightAt(x, y) > stood + 0.01;
 
       if (this.fits(unit, x, y) && !(up && this.field.relief.divides(unit, { x, y }))) {
         return { x, y };

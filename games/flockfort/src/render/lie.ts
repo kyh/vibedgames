@@ -6,7 +6,7 @@ import type { Relief } from "../sim/relief.ts";
 export const RISE = 1.75;
 
 const BANK = 1.7;
-const SINK = 0.72;
+const SINK = 0.64;
 const EDGE = 0.001;
 
 interface Back {
