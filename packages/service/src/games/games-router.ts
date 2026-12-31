@@ -3,7 +3,7 @@ import { deployment, deploymentFile, game } from "@repo/db/drizzle-schema";
 import type { PresignedFile } from "@repo/contract/games/games-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { contentTypeForPath } from "@repo/contract/games/content-types";
-import { gameOrigin } from "@repo/contract/games/game-origin";
+import { COVER_PATH, coverKey, gameOrigin } from "@repo/contract/games/game-origin";
 import type { Db } from "@repo/db/drizzle-client";
 import {
   fileSchema,
@@ -55,6 +55,8 @@ const INSERT_BATCH_SIZE = 10;
 const publicGameUrl = (productionURL: string | undefined, slug: string) =>
   gameOrigin(productionURL ?? "https://www.vibedgames.com", slug);
 
+const COVER_EXTENSIONS = { "video/mp4": "mp4", "video/webm": "webm" } as const;
+
 const claimGame = async (
   db: Db,
   userId: string,
@@ -63,7 +65,7 @@ const claimGame = async (
   let row = await db.query.game.findFirst({ where: { slug } });
 
   if (!row && !create) {
-    throw new ORPCError("NOT_FOUND", { message: "Deployment not found." });
+    throw new ORPCError("NOT_FOUND", { message: `No game "${slug}" yet: deploy it first.` });
   }
 
   if (!row) {
@@ -470,6 +472,30 @@ const authed = os.games.use(requireSession);
 export const gamesRouter = {
   /** The site's featured games, filtered by `query` words (all must match) and `tag`. */
   browse: os.games.browse.handler(({ input }) => browseGames(input)),
+
+  /** Signs the upload of a cover video, named by its contents and kept beside the game's deployments. */
+  cover: authed.cover.handler(async ({ context, input }) => {
+    const signing = requireSigning(context.signing);
+
+    const { id } = await claimGame(context.db, context.session.user.id, {
+      create: false,
+      slug: input.slug,
+    });
+
+    const file = `${input.sha256.slice(0, 16)}.${COVER_EXTENSIONS[input.contentType]}`;
+
+    return {
+      coverUrl: `${publicGameUrl(context.productionURL, input.slug)}${COVER_PATH}${file}`,
+      upload: {
+        headers: { "content-type": input.contentType },
+        url: await signUploadUrl({
+          contentType: input.contentType,
+          key: coverKey(id, file),
+          signing,
+        }),
+      },
+    };
+  }),
 
   /**
    * Hard-delete a game: drop the game row (cascades to deployment +

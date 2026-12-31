@@ -19,7 +19,6 @@
     "e2e": "node scripts/e2e/run.ts",
     "eval": "pnpm --silent -F @repo/evals start",
     "eval:visual": "node scripts/visual-benchmark.ts",
-    "blob": "node scripts/blob.ts",
     "bootstrap": "node scripts/bootstrap.ts",
     "dogfood": "node scripts/dogfood.ts",
     "dogfood:reset": "node scripts/dogfood-reset.ts",

@@ -75,7 +75,7 @@ For project scaffolding, interactive browser controls or packaging, use the [CLI
 | Playtest           | `vg playtest`, `vg playtest run`, `vg check <tool>`     | `playtest_run`, `check`                                        |
 | Ship               | `vg deploy`                                             | `deploy`                                                       |
 | Find references    | `vg references search\|get`                             | `references_search`, `references_get`                          |
-| Manage games       | `vg games list\|delete\|browse`, `vg fork`              | `games_list`, `games_delete`, `games_browse`, `fork`           |
+| Manage games       | `vg games list\|delete\|browse\|cover`, `vg fork`       | `games_list`, `games_delete`, `games_browse`, `fork`           |
 | Account            | `vg whoami`, `vg credits`                               | `whoami`, `credits`                                            |
 | Report a bug       | `vg report issue`                                       | `report_issue`                                                 |
 | Package elsewhere  | `vg distribute itch\|ios\|android\|…`                   | (shell only)                                                   |

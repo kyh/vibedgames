@@ -139,6 +139,10 @@ Create `vibedgames.json` in the project root to skip the `--slug` flag:
 
 Then just: `vg deploy ./dist`
 
+## Cover video (optional)
+
+`vg games cover cover.mp4` uploads a short loop of play for the game and saves its address as `coverUrl` in `vibedgames.json`, which is what Vibedgames plays where it features the game. Make it silent, 16:9 and under 10 MB. The game must have been deployed once. The video is stored beside the builds, so it needs no place in git or in `dist/`, and no deploy removes it: keep your own copy of the master. Commit the changed `vibedgames.json`.
+
 ## Troubleshooting
 
 - **"Not logged in"** → Sign in first (step 1, or the `vg-setup` skill)

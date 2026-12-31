@@ -5,6 +5,7 @@ import { documented } from "../openapi.ts";
 import {
   browseInput,
   browseOutput,
+  coverInput,
   deleteInput,
   deployInput,
   sourceInput,
@@ -63,6 +64,19 @@ export const gamesContract = {
     )
     .input(browseInput)
     .output(browseOutput),
+
+  cover: protectedBase
+    .meta(requiresScope("games:write"))
+    .meta(
+      documented({
+        description:
+          "Takes a cover video for one of the caller's games: a short silent loop of play that the site shows where it features the game. Returns `upload`, a signed URL to PUT the video to within 15 minutes, and `coverUrl`, where the game's own address serves it from then on. Covers are kept apart from deployments, so a deploy never removes one, and a new video gets a new `coverUrl`. Backs `vg games cover`, which writes `coverUrl` to vibedgames.json.",
+        errors: [403, 404],
+        summary: "Upload a game's cover video",
+      }),
+    )
+    .input(coverInput)
+    .output(z.object({ coverUrl: z.url(), upload: presignedUpload })),
 
   delete: protectedBase
     .meta(requiresScope("games:write"))

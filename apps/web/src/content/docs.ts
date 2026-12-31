@@ -46,6 +46,7 @@ export const docsDoc: Doc = {
             "vg login | logout | whoami",
             "vg deploy [dir]          # ship a built game to {slug}.vibedgames.com",
             "vg games list            # your games; `vg games delete <slug> --yes` removes one",
+            "vg games cover <video>   # upload its cover video, kept out of git",
             "vg games browse [query]  # the games on Vibedgames, to play or fork",
             "vg references search [query]  # prefabs and 3D models to copy into a game, captures of games to study",
             "vg references get <id>   # copy a prefab's source or a model into the game",

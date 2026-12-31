@@ -344,21 +344,6 @@ Schema workflow: edit `packages/db/src/drizzle-schema*.ts` → `pnpm db:push` (l
 
 **Bytes reach R2 only through the binding.** `signUploadUrl` and `signDownloadUrl` (`packages/service/src/storage/signed-urls.ts`) mint `/api/upload` and `/api/download` URLs on the request's own host, HMAC-signed with `BETTER_AUTH_SECRET`; the routes stream to and from `GAMES_BUCKET`. There are no S3 keys and no direct-to-R2 URLs, so local dev always lands in Miniflare, a Preview in the preview bucket, and a caller (the CLI, an agent's shell) only ever reaches our host. Files that pass between steps (`generate.upload`, and every output of a hosted job or an asset step) are kept 30 days under `files/` and served at `https://www.vibedgames.com/files/{uuid}/{name}`, public but unguessable, so a model on fal can read them (`packages/service/src/storage/stored-files.ts`). Our own Workers read them from the bucket, never by URL: a Worker's `fetch` of its own zone skips Worker routes. Only what a model makes stays on fal, so a fal outage or an empty fal balance stops generation alone. On a local dev server those URLs are on `localhost`, which fal cannot reach: try an uploaded model input on a Preview. A request is capped by the Worker's 100 MB body limit; deploy files are 10 MB each.
 
-## Site media
-
-The site's own videos and images (a featured game's clip and covers) belong in the `vibedgames-assets` R2 bucket, not in `apps/web/public`: each new take in git stays in every clone for good. The web Worker serves a key at `https://www.vibedgames.com/media/{key}` (`apps/web/src/routes/media.$.ts`), with byte ranges, which Safari needs to play video and static assets do not give. The bucket has no lifecycle rule, so nothing in it expires; `files/` in the games bucket does.
-
-```sh
-pnpm blob put clip.mp4 --key covers/pong/clip.20261231.mp4   # upload, check it is served, print its URL
-pnpm blob del covers/pong/clip.20261231.mp4                  # once production no longer names it
-pnpm blob put … --local                                      # the dev server's own bucket (pnpm dev:web), as the seeded admin
-```
-
-- **A key is never overwritten.** Browsers and the edge keep a file for a year, so a new take is a new date (`-2` after it for a second one that day). The command refuses a key in use.
-- **Code stores keys, never URLs**, and resolves them with `siteMediaUrl` (`@repo/contract/site/site-media`).
-- **Only an admin writes.** `PUT` and `DELETE` on the same `/media/{key}` address take an admin's API key, and the Worker writes through its binding (25 MB a file). The key comes from `VG_TOKEN`, or from a network secret for `www.vibedgames.com` on the cloud environment (`Authorization: Bearer vg_…`), which the proxy adds and a session cannot read. The same key runs `vg references add`.
-- **Previews don't bind the bucket**, so `/media/` answers 404 there.
-
 ## Agent evals
 
 `pnpm eval` (`packages/evals`) checks what an end user's agent does with Vibedgames: it runs each case in `src/cases.ts` through the maintainer's own `claude -p` and `codex exec` logins, in a fresh temp project, and grades what was called. Run it before shipping a change to tool descriptions, server instructions, skills or `vg` commands; it is local only, not CI, because each run spends real model usage (about $0.15 per short Claude case). How it works (modes, the mock `/mcp`, grading, host isolation, `long` cases): `packages/evals/AGENTS.md`.
@@ -437,7 +422,6 @@ pnpm skills:sync      # Symlink skills/* into .claude/skills/ and check cross-sk
 pnpm plugin:openai    # Zip apps/openai-plugin with skills/ for the ChatGPT/Codex directory ([out.zip])
 pnpm trailer:capture  # Capture trailer shots from one example game (scripts/trailer-capture.ts)
 pnpm verify           # typecheck + lint + format + knip + test (run before every push)
-pnpm blob             # Upload to and delete from the site's media bucket (`put <file> --key <key>`, `del <key>…`; --local: the dev server's)
 pnpm smoke            # Drive a running dev:web end to end: code sign-in, auth.me, credits, token, /mcp + MCPJam conformance (CI runs it)
 pnpm e2e            # Drive web flows in Chromium against dev:web, evidence in .evidence/ (--list, <flow>, --all)
 pnpm eval             # With dev:web running: drive local claude + codex through the eval cases (`pnpm eval --help`)

@@ -442,6 +442,9 @@ importers:
 
   apps/games:
     dependencies:
+      '@repo/contract':
+        specifier: workspace:^
+        version: link:../../packages/contract
       '@repo/db':
         specifier: workspace:^
         version: link:../../packages/db
@@ -449,9 +452,6 @@ importers:
       '@kyh/tsconfig':
         specifier: 'catalog:'
         version: 1.4.1(typescript@7.1.2)
-      '@repo/contract':
-        specifier: workspace:^
-        version: link:../../packages/contract
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

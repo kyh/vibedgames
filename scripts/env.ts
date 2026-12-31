@@ -13,6 +13,3 @@ export const e2eChromium = () => text(process.env.E2E_CHROMIUM);
 
 /** A Chromium for `pnpm eval:visual` other than playwright-core's. */
 export const benchmarkChromium = () => text(process.env.CHROMIUM_PATH);
-
-/** The credential `vg` and `pnpm blob` act with on the live site. Unset where a cloud session's proxy adds it. */
-export const vgToken = () => text(process.env.VG_TOKEN);

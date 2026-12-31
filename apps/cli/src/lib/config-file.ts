@@ -75,4 +75,14 @@ export const writeProjectConfig = (dir: string, config: ProjectConfig) => {
   writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
 };
 
+/** Sets `coverUrl` in the project's vibedgames.json, leaving every other key as written. */
+export const writeCoverUrl = (root: string, coverUrl: string) => {
+  const file = path.join(root, FILENAME);
+  const parsed: JsonValue = parseJson(readFileSync(file, "utf-8"));
+
+  if (isJsonObject(parsed)) {
+    writeFileSync(file, `${JSON.stringify({ ...parsed, coverUrl }, null, 2)}\n`);
+  }
+};
+
 export const projectConfigPath = (dir: string) => path.join(dir, FILENAME);

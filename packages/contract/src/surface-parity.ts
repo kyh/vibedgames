@@ -166,6 +166,15 @@ export const CAPABILITIES: Capabilities = {
     procedures: [contract.games.source],
   },
   "games browse": { procedures: [contract.games.browse] },
+  "games cover": {
+    noFlag: {
+      names: ["contentType", "sha256", "size", "slug"],
+      why: "the command reads them from the video and from vibedgames.json",
+    },
+    noTool: "writes coverUrl to the project's vibedgames.json, a file on this machine",
+    ownFlags: { names: ["dir", "file"], why: "the video and the project on this machine" },
+    procedures: [contract.games.cover],
+  },
   "games delete": {
     ownFlags: { names: ["yes"], why: "skips the terminal's question; a client asks its own" },
     procedures: [contract.games.delete],

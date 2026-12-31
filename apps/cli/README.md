@@ -28,6 +28,7 @@ vg whoami             # show current user
 vg deploy [dir]       # deploy a game directory (reads vibedgames.json or --slug)
 vg games list         # your games and their live deployments
 vg games delete <slug> --yes   # delete one of your games, permanently
+vg games cover <video>  # upload the game's cover video, saved as coverUrl in vibedgames.json; stays out of git
 vg games browse [query] [--category shooter|battle|driving|sports|co-op|webcam] [--tag 3d|multiplayer]  # the games on Vibedgames (no login)
 vg references search [query] [--kind prefab|model|capture] [--engine three|phaser] [--tag impact]  # prefabs (ready-made code, such as effects) and 3D models to copy into a game, captures of games to study (no login)
 vg references get <id> [--out <dir>]  # copy a prefab's source to src/prefabs or a model to public/models, and its frames to art/references
@@ -75,6 +76,7 @@ vg distribute <target>  # package for a portal, iOS or Android
 | ------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `vg deploy`                                             | `deploy`                                 | `games.deploy`                                                                               |
 | `vg games list`                                         | `games_list`                             | `games.list`                                                                                 |
+| `vg games cover`                                        | (none: it writes a local file)           | `games.cover`                                                                                |
 | `vg games delete`                                       | `games_delete`                           | `games.delete`                                                                               |
 | `vg games browse`                                       | `games_browse`                           | `games.browse`                                                                               |
 | `vg references search\|get`                             | `references_<same>`                      | `references.search`, `references.get`                                                        |

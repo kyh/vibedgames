@@ -15,6 +15,7 @@
     "./cli": "./src/cli.ts",
     "./credits/credits-contract": "./src/credits/credits-contract.ts",
     "./credits/credits-limits": "./src/credits/credits-limits.ts",
+    "./games/byte-range": "./src/games/byte-range.ts",
     "./games/content-types": "./src/games/content-types.ts",
     "./games/featured-games": "./src/games/featured-games.ts",
     "./games/game-origin": "./src/games/game-origin.ts",
@@ -32,7 +33,6 @@
     "./references/references-schema": "./src/references/references-schema.ts",
     "./report/report-schema": "./src/report/report-schema.ts",
     "./run-in-order": "./src/run-in-order.ts",
-    "./site/site-media": "./src/site/site-media.ts",
     "./skills/skills-schema": "./src/skills/skills-schema.ts",
     "./surface-parity": "./src/surface-parity.ts"
   },

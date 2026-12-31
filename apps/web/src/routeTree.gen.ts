@@ -40,7 +40,6 @@ import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthRegisterRouteImport } from './routes/auth/register'
 import { Route as FilesSplatRouteImport } from './routes/files.$'
-import { Route as MediaSplatRouteImport } from './routes/media.$'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as DotwellKnownAgentSkillsIndexDotjsonRouteImport } from './routes/[.]well-known.agent-skills.index[.]json'
 import { Route as DotwellKnownOauthAuthorizationServerSplatRouteImport } from './routes/[.]well-known.oauth-authorization-server.$'
@@ -215,11 +214,6 @@ const FilesSplatRoute = FilesSplatRouteImport.update({
   path: '/files/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MediaSplatRoute = MediaSplatRouteImport.update({
-  id: '/media/$',
-  path: '/media/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const OauthConsentRoute = OauthConsentRouteImport.update({
   id: '/oauth/consent',
   path: '/oauth/consent',
@@ -346,7 +340,6 @@ export interface FileRoutesByFullPath {
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/files/$': typeof FilesSplatRoute
-  '/media/$': typeof MediaSplatRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
@@ -395,7 +388,6 @@ export interface FileRoutesByTo {
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/files/$': typeof FilesSplatRoute
-  '/media/$': typeof MediaSplatRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
@@ -447,7 +439,6 @@ export interface FileRoutesById {
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/files/$': typeof FilesSplatRoute
-  '/media/$': typeof MediaSplatRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/_site/': typeof SiteIndexRoute
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
@@ -500,7 +491,6 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/register'
     | '/files/$'
-    | '/media/$'
     | '/oauth/consent'
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
@@ -549,7 +539,6 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/register'
     | '/files/$'
-    | '/media/$'
     | '/oauth/consent'
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
@@ -600,7 +589,6 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/register'
     | '/files/$'
-    | '/media/$'
     | '/oauth/consent'
     | '/_site/'
     | '/.well-known/agent-skills/index.json'
@@ -640,7 +628,6 @@ export interface RootRouteChildren {
   ApiDownloadRoute: typeof ApiDownloadRoute
   ApiUploadRoute: typeof ApiUploadRoute
   FilesSplatRoute: typeof FilesSplatRoute
-  MediaSplatRoute: typeof MediaSplatRoute
   OauthConsentRoute: typeof OauthConsentRoute
   DotwellKnownAgentSkillsIndexDotjsonRoute: typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   DotwellKnownOauthAuthorizationServerSplatRoute: typeof DotwellKnownOauthAuthorizationServerSplatRoute
@@ -872,13 +859,6 @@ declare module '@tanstack/react-router' {
       path: '/files/$'
       fullPath: '/files/$'
       preLoaderRoute: typeof FilesSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/media/$': {
-      id: '/media/$'
-      path: '/media/$'
-      fullPath: '/media/$'
-      preLoaderRoute: typeof MediaSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/oauth/consent': {
@@ -1119,7 +1099,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDownloadRoute: ApiDownloadRoute,
   ApiUploadRoute: ApiUploadRoute,
   FilesSplatRoute: FilesSplatRoute,
-  MediaSplatRoute: MediaSplatRoute,
   OauthConsentRoute: OauthConsentRoute,
   DotwellKnownAgentSkillsIndexDotjsonRoute:
     DotwellKnownAgentSkillsIndexDotjsonRoute,

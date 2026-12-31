@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, describe, test } from "node:test";
+import { game } from "@repo/db/drizzle-schema";
 import { user } from "@repo/db/drizzle-schema-auth";
 import { call, ORPCError } from "@orpc/server";
 import { repeatWhile, runInOrder } from "@repo/contract/run-in-order";
@@ -82,6 +83,43 @@ const liveIndex = async () => {
 
   return file === null ? null : new TextDecoder().decode(await file.arrayBuffer());
 };
+
+describe("games.cover", () => {
+  const video = {
+    contentType: "video/mp4" as const,
+    sha256: "ab".repeat(32),
+    size: 1024,
+    slug: "covered",
+  };
+
+  test("a cover is named by its contents, beside the deployments, on the game's own address", async () => {
+    await assert.rejects(call(gamesRouter.cover, video, { context }), { code: "NOT_FOUND" });
+
+    const { gameId } = await call(
+      gamesRouter.deploy,
+      { files: [{ content: "hi", path: "index.html" }], publish: true, slug: "covered" },
+      { context },
+    );
+
+    const { coverUrl, upload } = await call(gamesRouter.cover, video, { context });
+
+    assert.equal(coverUrl, "https://covered.vibedgames.com/__vg/cover/abababababababab.mp4");
+    assert.equal(
+      new URL(upload.url).searchParams.get("key"),
+      `games/${gameId}/cover/abababababababab.mp4`,
+    );
+  });
+
+  test("only the game's owner covers it", async () => {
+    await db.insert(user).values({ email: "other@vibedgames.com", id: "user-2", name: "Other" });
+    await db.insert(game).values({ id: "game-2", slug: "someone-elses", userId: "user-2" });
+
+    await assert.rejects(
+      call(gamesRouter.cover, { ...video, slug: "someone-elses" }, { context }),
+      { code: "FORBIDDEN" },
+    );
+  });
+});
 
 describe("games.deploy", () => {
   test("refuses a deploy that another one removed while it was publishing", async () => {
