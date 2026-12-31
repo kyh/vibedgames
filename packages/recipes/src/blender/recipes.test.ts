@@ -180,6 +180,15 @@ bones.pose.bones[0].location.x = 1
 bones.pose.bones[0].keyframe_insert("location", frame=10)
 bpy.ops.export_scene.gltf(filepath=${py("detailed.glb")})
 
+# A block with a clip of 28 frames at 30 a second.
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.context.scene.render.fps = 30
+bpy.ops.mesh.primitive_cube_add()
+for frame in (0, 28):
+    bpy.context.object.location.x = frame
+    bpy.context.object.keyframe_insert("location", frame=frame)
+bpy.ops.export_scene.gltf(filepath=${py("moving.glb")})
+
 # A red ball and a green one nearly touching, ten times their own size.
 bpy.ops.wm.read_factory_settings(use_empty=True)
 for x, name, colour in ((-0.52, "red", (1, 0, 0, 1)), (0.52, "green", (0, 1, 0, 1))):
@@ -292,6 +301,26 @@ describe("Blender recipes", { skip: blender === undefined }, () => {
     });
 
     assert.partialDeepStrictEqual(result, { armatures: 1, meshes: 1 });
+  });
+
+  test("a clip keeps its length, whatever frame rate it was made at", async () => {
+    const { outputs } = await runRecipe("fbx-to-glb", {
+      params: {},
+      files: { model_url: at("moving.glb") },
+      out: at("moving"),
+    });
+
+    const [glb] = outputs;
+    assert.ok(glb);
+    const document = await read(glb.path);
+
+    const ends = document
+      .getRoot()
+      .listAnimations()
+      .flatMap((clip) => clip.listSamplers())
+      .map((sampler) => sampler.getInput()?.getMax([])[0] ?? 0);
+
+    assert.ok(Math.abs(Math.max(...ends) - 28 / 30) < 1e-3, `ends at ${ends.join(", ")}`);
   });
 
   test("a rigged model is framed by its own size, not by the shape its bones are drawn with", async () => {

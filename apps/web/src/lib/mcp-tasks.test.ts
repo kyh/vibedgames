@@ -101,6 +101,7 @@ const sessionFor = (userId: string) =>
 
 const contextFor = (userId: string | null) => async (headers: Headers) =>
   await Promise.resolve<ORPCContext>({
+    ai: undefined,
     artifacts: undefined,
     auth,
     billing: undefined,
@@ -281,6 +282,22 @@ describe("mcp tasks", () => {
       },
       { capabilities: { extensions: {} } },
     );
+
+    const { result } = z
+      .object({
+        result: z.looseObject({ structuredContent: z.looseObject({ request_id: z.string() }) }),
+      })
+      .parse(body);
+
+    assert.strictEqual(result.structuredContent.request_id, "request-1");
+    assert.notStrictEqual(result.resultType, "task");
+  });
+
+  test("answers wait_seconds 0 with the request id, whatever the client declares", async () => {
+    const body = await rpc("tools/call", {
+      arguments: { prompt: "a cat", wait_seconds: 0 },
+      name: "generate_image",
+    });
 
     const { result } = z
       .object({

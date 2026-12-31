@@ -63,6 +63,7 @@ const auth = createAuth({ baseURL: "http://localhost:3000", db, secret: "test-se
 const now = new Date();
 
 const contextAs: (role: string) => ORPCContext = (role) => ({
+  ai: undefined,
   artifacts: undefined,
   auth,
   billing: undefined,
@@ -680,6 +681,34 @@ describe("generate.status", () => {
     assert.deepStrictEqual(
       await call(generateRouter.status, { ...job, action: "result", logs: false }, context),
       { images: [] },
+    );
+  });
+
+  test("waits for a running job, and says so when its result isn't ready", async () => {
+    await stubFal();
+    let polls = 0;
+    const status = "/fal-ai/flux/requests/request-1/status";
+
+    routes = {
+      ...routes,
+      other: (url) => {
+        polls += 1;
+
+        return onQueue({ [status]: { status: polls < 3 ? "IN_PROGRESS" : "COMPLETED" } })(url);
+      },
+    };
+
+    const context = { context: contextAs("user") };
+    const job = { endpoint_id: "fal-ai/flux/dev", request_id: "request-1" };
+
+    await assert.rejects(
+      call(generateRouter.status, { ...job, action: "result" }, context),
+      /still running \(IN_PROGRESS\)/u,
+    );
+    polls = 1;
+    assert.deepStrictEqual(
+      await call(generateRouter.status, { ...job, wait_seconds: 5 }, context),
+      { status: "COMPLETED" },
     );
   });
 });

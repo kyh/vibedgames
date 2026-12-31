@@ -5,6 +5,7 @@ import type {
   IssueTrackerConfig,
   MediaJobs,
   MediaProviderConfig,
+  ModelRunner,
   R2Config,
   UrlSigning,
 } from "@repo/service/orpc";
@@ -137,7 +138,15 @@ export const getServerContext = () => {
       ? undefined
       : { fetch: async (request) => await recipeService.fetch(request) };
 
+  const workersAi = env.AI;
+
+  const ai: ModelRunner | undefined =
+    workersAi === undefined
+      ? undefined
+      : { run: async (model, inputs, options) => await workersAi.run(model, inputs, options) };
+
   return {
+    ai,
     artifacts,
     auth,
     baseUrl,
@@ -180,6 +189,7 @@ export type OAuthSurface = keyof ReturnType<typeof oauthResources>;
  */
 export const createRpcContext = async (headers: Headers, surface: OAuthSurface = "api") => {
   const {
+    ai,
     artifacts,
     baseUrl,
     db,
@@ -196,6 +206,7 @@ export const createRpcContext = async (headers: Headers, surface: OAuthSurface =
   } = getServerContext();
 
   return await createORPCContext({
+    ai,
     artifacts,
     auth: betterAuth,
     billing,

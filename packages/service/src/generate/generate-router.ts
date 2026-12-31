@@ -455,7 +455,48 @@ const confirmCancelled = async (
   await confirmCancelled(context, endpointId, requestId, attemptsLeft - 1);
 };
 
-const runModel = async (
+const waitUntilEnded = async (
+  { current, seconds }: { current: JobStatus; seconds: number },
+  read: () => Promise<JobStatus>,
+) => {
+  const deadline = Date.now() + seconds * 1000;
+
+  const settle: (status: JobStatus) => Promise<JobStatus> = async (status) => {
+    if (jobEnded(status) || Date.now() + POLL_MS > deadline) {
+      return status;
+    }
+
+    await sleep(POLL_MS);
+
+    return await settle(await read());
+  };
+
+  return await settle(current);
+};
+
+const finishedResult = async (context: ORPCContext, endpointId: string, requestId: string) => {
+  try {
+    return await queueResult(context, endpointId, requestId);
+  } catch (error) {
+    const status = await queueStatus(context, endpointId, requestId);
+
+    if (jobEnded(status)) {
+      throw error;
+    }
+
+    throw new ORPCError("CONFLICT", {
+      cause: error,
+      data: {
+        guidance:
+          'The job is fine. Call job_status with action "status" and wait_seconds until it is COMPLETED, then ask for its result.',
+      },
+      message: `The job is still running (${status}), so it has no result yet.`,
+    });
+  }
+};
+
+/** Runs one model through the metered queue and waits up to `wait_seconds` for its result. */
+export const runModel = async (
   context: ORPCContext,
   input: { endpoint_id: string; input: Record<string, JsonValue>; wait_seconds: number },
 ) => {
@@ -475,19 +516,10 @@ const runModel = async (
   }
 
   try {
-    const deadline = Date.now() + input.wait_seconds * 1000;
-
-    const settle: (current: JobStatus) => Promise<JobStatus> = async (current) => {
-      if (jobEnded(current) || Date.now() + POLL_MS > deadline) {
-        return current;
-      }
-
-      await sleep(POLL_MS);
-
-      return await settle(await queueStatus(context, endpointId, requestId));
-    };
-
-    const status = await settle(readJobStatus(submission));
+    const status = await waitUntilEnded(
+      { current: readJobStatus(submission), seconds: input.wait_seconds },
+      async () => await queueStatus(context, endpointId, requestId),
+    );
 
     const result =
       status === "COMPLETED" ? await queueResult(context, endpointId, requestId) : null;
@@ -594,8 +626,13 @@ export const generateRouter = {
   }),
 
   status: authed.status.handler(async ({ context, input }) => {
+    if (input.action !== "cancel" && input.wait_seconds > 0) {
+      const read = async () => await queueStatus(context, input.endpoint_id, input.request_id);
+      await waitUntilEnded({ current: await read(), seconds: input.wait_seconds }, read);
+    }
+
     if (input.action === "result") {
-      return await queueResult(context, input.endpoint_id, input.request_id);
+      return await finishedResult(context, input.endpoint_id, input.request_id);
     }
 
     if (input.action === "cancel") {

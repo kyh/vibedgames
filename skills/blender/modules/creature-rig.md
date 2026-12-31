@@ -1,6 +1,6 @@
 # Rig and walk an animal or creature
 
-For a generated or hand-built mesh that is not a person: a fox, a horse, a lizard, a beetle. Three scripts, run in order: measure the body, give it bones, make it walk. Each one is a call to `blender_execute_code`. For a person, use `generate_animate_3d`.
+For a generated or hand-built mesh that is not a person: a fox, a horse, a lizard, a beetle, an ostrich. Three scripts, run in order: measure the body, give it bones, make it walk. Each one is a call to `blender_execute_code`. For a person, use `generate_animate_3d`.
 
 Start from a mesh that will rig: all four feet on the ground, legs apart, seen from the side, tail clear of the legs, mouth closed. Stand it on the floor facing −Y.
 
@@ -90,6 +90,8 @@ BONES = {
     "BackFoot_R": ("BackHock_R", (-0.09, 0.10, -0.52), (-0.12, 0.00, -0.60)),
 }
 RIG = "Creature"
+STIFF = {}  # separate objects that ride on one bone and never bend, such as {"Saddlebags": "Hips", "Bell": "Chest"}
+SHELL = None  # for a beetle, crab or tortoise: the height of the shell's lower rim. Legs move nothing above it, so it stays stiff
 
 skins = [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.hide_render]
 old = bpy.data.objects.get(RIG)
@@ -125,7 +127,7 @@ bpy.ops.object.mode_set(mode="OBJECT")
 
 # Bone heat fails on holes, loose shells and split seams, which generated meshes have. Weight a sealed copy instead.
 copies = []
-for o in skins:
+for o in [o for o in skins if o.name not in STIFF]:
     c = o.copy()
     c.data = o.data.copy()
     bpy.context.scene.collection.objects.link(c)
@@ -137,16 +139,46 @@ sealed = bpy.context.view_layer.objects.active
 seal = sealed.modifiers.new("seal", "REMESH")
 seal.mode, seal.voxel_size = "VOXEL", max(sealed.dimensions) / 160
 bpy.ops.object.modifier_apply(modifier=seal.name)
-alone(sealed, rig)
+# A crumb that touches nothing leaves bone heat unsolved for the whole body, so weight the body alone. Crumbs follow the nearest skin.
+bpy.ops.object.mode_set(mode="EDIT")
+bpy.ops.mesh.select_all(action="SELECT")
+bpy.ops.mesh.separate(type="LOOSE")
+bpy.ops.object.mode_set(mode="OBJECT")
+pieces = sorted(bpy.context.selected_objects, key=lambda o: len(o.data.vertices))
+sealed = pieces.pop()
+for o in pieces:
+    bpy.data.objects.remove(o, do_unlink=True)
+
+# Bone heat also gives up on small triangles: weight at 20 m, then shrink back.
+def resize(factor):
+    for o in (sealed, rig):
+        o.scale = (factor, factor, factor)
+    alone(sealed, rig)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+
+grow = 20 / max(sealed.dimensions)
+resize(grow)
 bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+sealed.parent = None
+resize(1 / grow)
 bare = sum(not v.groups for v in sealed.data.vertices)
 print(f"sealed copy: {len(sealed.data.vertices)} vertices, {bare} got no weight")
-if bare > len(sealed.data.vertices) / 20:
+if bare > len(sealed.data.vertices) / 10:
     raise SystemExit("Weights failed: check that every bone lies inside the body")
+
+legs = {n for n in BONES if n.split("_")[0].endswith(("Upper", "Lower", "Hock", "Foot"))}
+
+def above(o, v):
+    return SHELL is not None and (o.matrix_world @ v.co).z > SHELL
 
 for o in skins:
     for name in BONES:
         o.vertex_groups.new(name=name)
+    if o.name in STIFF:
+        o.vertex_groups[STIFF[o.name]].add(range(len(o.data.vertices)), 1, "REPLACE")
+        o.modifiers.new("Armature", "ARMATURE").object = rig
+        o.parent = rig
+        continue
     copy = o.modifiers.new("copy", "DATA_TRANSFER")
     copy.object, copy.use_vert_data = sealed, True
     copy.data_types_verts = {"VGROUP_WEIGHTS"}
@@ -154,7 +186,7 @@ for o in skins:
     alone(o)
     bpy.ops.object.modifier_apply(modifier=copy.name)
     for v in o.data.vertices:
-        top = sorted(((g.weight, g.group) for g in v.groups), reverse=True)[:4]
+        top = sorted(((g.weight, g.group) for g in v.groups if not (above(o, v) and o.vertex_groups[g.group].name in legs)), reverse=True)[:4]
         total = sum(w for w, _ in top)
         for g in [g.group for g in v.groups]:
             o.vertex_groups[g].remove([v.index])
@@ -173,6 +205,10 @@ for name, (_, head, tail) in BONES.items():
             print(f"{name} pokes out of the body at {p}")
 print(f"{RIG}: {len(BONES)} bones on {[o.name for o in skins]}")
 ```
+
+Look at a shell or a heavy plate while it walks: automatic weights let the legs under it pull its rim about. Set `SHELL` to the height of the lower rim and run it again. Then only the legs below that height bend, and the tops of the legs stretch a little out of sight.
+
+Bags, bells, saddles and armour plates that are separate objects go in `STIFF`: each rides on one bone and keeps its shape. Leave them out of the generator's pictures, so they don't come fused to a leg.
 
 Bones that poke out of the body, or a leg that gets no weight, mean a joint is in the wrong place: fix `BONES` and run it again. It replaces the old rig.
 
@@ -223,34 +259,30 @@ def limb(foot):
     return chain
 
 def swing(b, to):
-    """Turn a bone about the axis across the body until its tail points at a place."""
-    a, c = b.tail - b.head, to - b.head
-    turn = math.atan2(c.z, c.y) - math.atan2(a.z, a.y)
-    b.matrix = Matrix.Translation(b.head) @ Matrix.Rotation(turn, 4, "X") @ Matrix.Translation(-b.head) @ b.matrix
+    """Turn a bone about its head until its tail points at a place."""
+    turn = (b.tail - b.head).rotation_difference(to - b.head).to_matrix().to_4x4()
+    b.matrix = Matrix.Translation(b.head) @ turn @ Matrix.Translation(-b.head) @ b.matrix
     bpy.context.view_layer.update()
 
-def flat(v):
-    return math.hypot(v.y, v.z)
-
 def reach(chain, goal):
-    """Put the end of a limb on the goal. A third bone (a hock) keeps its rest angle; the first two bend their own way."""
+    """Put the end of a limb on the goal. A third bone (a hock) keeps its rest angle; the first two bend the way they do at rest, forwards or sideways."""
     upper, lower = (rig.pose.bones[n] for n in chain[:2])
     aim = goal.copy()
     if len(chain) > 2:
         hock = rig.data.bones[chain[2]]
         aim -= hock.tail_local - hock.head_local
     first, second = rig.data.bones[chain[0]], rig.data.bones[chain[1]]
-    one, two = flat(first.tail_local - first.head_local), flat(second.tail_local - second.head_local)
+    one, two = first.length, second.length
     line, knee = second.tail_local - first.head_local, first.tail_local - first.head_local
-    way = 1 if line.y * knee.z - line.z * knee.y >= 0 else -1
     to = aim - upper.head
-    far = min(max(flat(to), abs(one - two) * 1.01), (one + two) * 0.999)
-    angle = math.atan2(to.z, to.y) + way * math.acos(max(-1, min(1, (one**2 + far**2 - two**2) / (2 * one * far))))
-    swing(upper, upper.head + Vector((0, math.cos(angle), math.sin(angle))))
+    far = min(max(to.length, abs(one - two) * 1.01), (one + two) * 0.999)
+    out = line.rotation_difference(to) @ (knee - knee.project(line)).normalized()
+    along = (one**2 + far**2 - two**2) / (2 * far)
+    swing(upper, upper.head + to.normalized() * along + out * math.sqrt(max(one**2 - along**2, 0)))
     swing(lower, aim)
     if len(chain) > 2:
         swing(rig.pose.bones[chain[2]], goal)
-    return flat(rig.pose.bones[chain[-1]].tail - goal)
+    return (rig.pose.bones[chain[-1]].tail - goal).length
 
 missed = {}
 for k in range(frames + 1):
@@ -300,7 +332,8 @@ for foot, m in missed.items():
 | Pace (camel) | 0.6 to 0.8  | 0.45   | 0.02  | 0, 0, 0.5, 0.5            |
 
 - `STRIDE`, `LIFT`, `CROUCH` and `BOB` are metres on this fox. Scale them with the length of the leg: a stride of half to two thirds of it walks, more than that needs a deeper crouch.
-- Six or eight legs: add the feet to `FEET`. Insects move the first and last leg on one side with the middle leg on the other, then swap.
+- Two legs (a bird, a raptor): only the `Back…` legs, with `FEET = {"BackFoot_L": 0, "BackFoot_R": 0.5}`. On a bird the thigh hides in the feathers, and the joint you see halfway down is the hock. A bird 2.4 m tall walked well with `SECONDS` 0.9, `STRIDE` 0.55, `DOWN` 0.62, `CROUCH` 0.05, `LIFT` 0.18, and ran with 0.6, 0.8, 0.38, 0.10, 0.25 and `BOB` 0.04. Set `SHELL` to the height of the lower edge of the body feathers, so the legs don't drag the wings and tail about, then even out the thighs with `SMOOTH = 3` in [`rig-check.md`](rig-check.md).
+- Six or eight legs: add a `Mid…` leg to `BONES` and its foot to `FEET`. Legs that stick out sideways work the same: draw them that way in `BONES`. Insects move the first and last leg on one side with the middle leg on the other, then swap: `{"FrontFoot_L": 0, "MidFoot_R": 0, "BackFoot_L": 0, "FrontFoot_R": 0.5, "MidFoot_L": 0.5, "BackFoot_R": 0.5}`. Keep `STRIDE` under half a leg, and take the spine, neck and tail lines you have no bones for out of `SWAY`.
 - Run it once per clip with another `CLIP` name. `STRIDE = 0` with a slow `SWAY` makes an idle.
 - Attacks, falls and gallops need their own keyframes.
 - Good for animals in the background or seen from a distance. The walk holds up better than the trot, which stays close to a quick walk and pinches the hock on a high step. An animal the camera follows needs hand-set keyframes on top.

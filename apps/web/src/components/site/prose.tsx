@@ -157,6 +157,7 @@ const FOOTER_LINKS = [
   { label: "Play", to: "/" },
   { label: "Discover", to: "/discover" },
   { label: "Build", to: "/build" },
+  { label: "References", to: "/references" },
   { label: "Install", to: "/install" },
   { label: "Docs", to: "/docs" },
   { label: "About", to: "/about" },

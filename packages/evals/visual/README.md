@@ -1,6 +1,6 @@
 # Blind visual benchmark
 
-See the [first trial](trial.md) and [Three.js follow-up](threejs-trial.md) for observed failures and review disagreements.
+See the [first trial](trial.md), [Three.js follow-up](threejs-trial.md) and [references library trial](references-trial.md) for observed failures and review disagreements.
 
 Use this when changing game creation skills. The question is whether a fresh builder makes the action, world and payoff read at **both** sizes. Keep the absolute quality verdict separate from which version a reviewer prefers.
 

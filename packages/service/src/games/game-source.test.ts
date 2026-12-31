@@ -96,6 +96,7 @@ const contextAs = (
   { oauthScopes = null }: { oauthScopes?: readonly string[] | null } = {},
 ) =>
   ({
+    ai: undefined,
     artifacts,
     auth,
     billing: undefined,

@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { findTools, runRecipe } from "../index.ts";
+
+const pixels = (file: string) => {
+  const png = readFileSync(file);
+
+  return png.subarray(png.indexOf("IDAT"));
+};
 
 test(
   "Blender edits round-trip through private snapshots, PNGs and GLB",
@@ -43,9 +49,49 @@ test(
         out: path.join(root, "look"),
       });
 
+      const crowded = await runRecipe("blender-execute-code", {
+        params: {
+          ...params,
+          code: "bpy.ops.mesh.primitive_cube_add(location=(60, 0, 0))\nbpy.context.object.hide_render = True",
+        },
+        files,
+        out: path.join(root, "crowded"),
+      });
+
+      const [withFarHelper] = crowded.outputs;
+      assert.ok(withFarHelper);
+
+      const framed = await runRecipe("blender-look", {
+        params: { ...params, max_size: 64, views: ["front", "right"] },
+        files: { scene: withFarHelper.path },
+        out: path.join(root, "framed"),
+      });
+
+      assert.deepEqual(
+        framed.outputs.map((file) => pixels(file.path)),
+        look.outputs.map((file) => pixels(file.path)),
+      );
+
       assert.deepEqual(
         look.outputs.map((file) => file.name),
         ["0_1_front.png", "0_1_right.png"],
+      );
+
+      const frames = await runRecipe("blender-look", {
+        params: {
+          ...params,
+          frames: [1, 5],
+          max_size: 64,
+          mode: "frames",
+          views: ["front", "right"],
+        },
+        files,
+        out: path.join(root, "frames"),
+      });
+
+      assert.deepEqual(
+        frames.outputs.map((file) => file.name),
+        ["0_1_front.png", "0_1_right.png", "1_5_front.png", "1_5_right.png"],
       );
 
       const hidden = await runRecipe("blender-execute-code", {

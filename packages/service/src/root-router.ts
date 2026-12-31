@@ -8,6 +8,7 @@ import { gamesRouter } from "./games/games-router.ts";
 import { generateRouter } from "./generate/generate-router.ts";
 import { os } from "./orpc.ts";
 import { playtestRouter } from "./playtest/playtest-router.ts";
+import { referencesRouter } from "./references/references-router.ts";
 import { reportRouter } from "./report/report-router.ts";
 import { waitlistRouter } from "./waitlist/waitlist-router.ts";
 
@@ -22,6 +23,7 @@ export const appRouter = os.router({
   games: gamesRouter,
   generate: generateRouter,
   playtest: playtestRouter,
+  references: referencesRouter,
   report: reportRouter,
   waitlist: waitlistRouter,
 });

@@ -52,7 +52,8 @@ def input_varies(materials, socket):
     return len(values) > 1 or any(i.is_linked for i in inputs)
 
 
-def bake(type_):
+def bake(type_, samples):
+    bpy.context.scene.cycles.samples = samples
     bpy.ops.object.bake(
         type=type_,
         use_selected_to_active=True,
@@ -155,7 +156,7 @@ for _ in range(3):  # a ratio is a request, not a promise
     fewer = low.modifiers.new("fewer", "DECIMATE")
     fewer.ratio = P["triangles"] / count
     fewer.use_collapse_triangulate = True
-    bpy.ops.object.modifier_move_to_index(modifier=fewer.name, index=0)
+    low.modifiers.move(len(low.modifiers) - 1, 0)
     bpy.ops.object.modifier_apply(modifier=fewer.name)
 
 for polygon in low.data.polygons:
@@ -193,7 +194,6 @@ scene.cycles.device = "CPU"
 only(high)
 low.select_set(True)
 bpy.context.view_layer.objects.active = low
-scene.cycles.samples = 4
 
 # A bake in plain white is black wherever a later one will find nothing.
 probe = nodes.new("ShaderNodeTexImage")
@@ -209,7 +209,7 @@ white.node_tree.links.new(
 painted = [slot.material for slot in high.material_slots]
 for slot in high.material_slots:
     slot.material = white
-bake("EMIT")
+bake("EMIT", 1)
 for slot, own in zip(high.material_slots, painted, strict=True):
     slot.material = own
 holes = patches(low, P["size"], pixels(probe.image))
@@ -220,12 +220,12 @@ for kind in ["normal", *kinds]:
     node.image = new_map(low.name, kind, P["size"])
     nodes.active = node
     if kind == "normal":
-        bake("NORMAL")
+        bake("NORMAL", 1)  # more samples take 3 s each and change nothing you can see
         bump = nodes.new("ShaderNodeNormalMap")
         links.new(node.outputs["Color"], bump.inputs["Color"])
         links.new(bump.outputs["Normal"], shader.inputs["Normal"])
     else:
-        bake_input(sources, SURFACE_MAPS[kind][0], lambda: bake("EMIT"))
+        bake_input(sources, SURFACE_MAPS[kind][0], lambda: bake("EMIT", 4))
         links.new(node.outputs["Color"], shader.inputs[SURFACE_MAPS[kind][0]])
     paint = pixels(node.image)
     if kind == "normal":
