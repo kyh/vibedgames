@@ -30,13 +30,11 @@ export const ReferenceCard = ({
     <li
       data-reference={id}
       style={place}
-      className={cn("absolute scroll-mt-32 scroll-mb-4", lifted && "opacity-0")}
+      className={cn("absolute scroll-mt-20 scroll-mb-4", lifted && "opacity-0")}
     >
       <Link
-        from="/references"
         to="/references/$id"
         params={{ id }}
-        search={({ kind }) => ({ kind })}
         resetScroll={false}
         className="group bg-card relative block size-full overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-white/60"
       >
