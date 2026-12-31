@@ -78,7 +78,7 @@ vg distribute <target>  # package for a portal, iOS or Android
 | `vg games delete`                                       | `games_delete`                           | `games.delete`                                               |
 | `vg games browse`                                       | `games_browse`                           | `games.browse`                                               |
 | `vg references search\|get`                             | `references_<same>`                      | `references.search`, `references.get`                        |
-| `vg references add`                                     | `references_add` (admins only)           | `references.add`, `references.process`                       |
+| `vg references add`                                     | (none: a local file, admins only)        | `references.add`, `references.process`                       |
 | `vg fork`                                               | `fork`                                   | `games.source`                                               |
 | `vg generate run`, `vg generate models\|schema\|docs`   | (none, see below)                        | `generate.<same>`                                            |
 | `vg generate <pricing\|upload>`                         | `generate_<same>`                        | `generate.<same>`                                            |

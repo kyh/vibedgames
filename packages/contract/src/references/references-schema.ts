@@ -310,14 +310,6 @@ export const referencesProcessInput = z.object({
     .describe("How long to wait for its frames before answering"),
 });
 
-/** What `references_add` takes: a new reference, or the id of a recording whose frames are still being cut. */
-export const referencesAddToolInput = addFields.extend({
-  id: referencesProcessInput.shape.id
-    .optional()
-    .describe("A recording added before that is still `processing`: waits for it. Pass it alone"),
-  wait_seconds: referencesProcessInput.shape.wait_seconds.unwrap().optional(),
-});
-
 export const referenceIdInput = z.object({
   id: z.string().min(1).max(64).describe("The reference's id"),
 });

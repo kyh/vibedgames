@@ -16,13 +16,7 @@ import { handleMcpRequest } from "./mcp.ts";
 import type { McpApps } from "./mcp-gallery.ts";
 import { GALLERY_URI } from "./mcp-gallery-schema.ts";
 import type { Skill } from "./mcp-tools.ts";
-import {
-  addedGuidance,
-  ADMIN_TOOLS,
-  deployGuidance,
-  MEDIA_MODELS,
-  tools as mcpTools,
-} from "./mcp-tools.ts";
+import { deployGuidance, MEDIA_MODELS, tools as mcpTools } from "./mcp-tools.ts";
 
 const { close, db } = await startD1();
 
@@ -56,8 +50,6 @@ const signedIn: Session = {
     updatedAt: now,
   },
 };
-
-const adminSession: Session = { ...signedIn, user: { ...signedIn.user, role: "admin" } };
 
 const contextWith =
   (session: Session | null, seen: Headers[] = [], oauthScopes: readonly string[] | null = null) =>
@@ -159,16 +151,10 @@ const toolSchema = z.looseObject({
   title: z.string().optional(),
 });
 
-const listTools = async (session: Session | null = signedIn) => {
-  const { body } = await rpc("tools/list", {}, { session });
+const listTools = async () => {
+  const { body } = await rpc("tools/list", {});
 
   return z.object({ result: z.object({ tools: z.array(toolSchema) }) }).parse(body).result.tools;
-};
-
-const namesFor = async (session: Session | null) => {
-  const tools = await listTools(session);
-
-  return new Set(tools.map((tool) => tool.name));
 };
 
 const callResult = z.object({
@@ -227,7 +213,7 @@ describe("mcp endpoint", () => {
           name: z.string(),
         }),
       )
-      .parse(await listTools(adminSession));
+      .parse(await listTools());
 
     const argumentsOf = new Map(
       tools.map((tool) => [tool.name, Object.keys(tool.inputSchema.properties ?? {}).toSorted()]),
@@ -260,35 +246,6 @@ describe("mcp endpoint", () => {
     const live = tools.map((tool) => tool.name).toSorted();
     const named = installMcp.features.cards.flatMap((card) => card.tools ?? []).toSorted();
     assert.deepStrictEqual(named, live);
-  });
-
-  test("only an admin sees or can call the tool that adds to the library", async () => {
-    const [anonymous, member, admin] = await Promise.all([
-      namesFor(null),
-      namesFor(signedIn),
-      namesFor(adminSession),
-    ]);
-
-    assert.deepStrictEqual([...member], [...anonymous]);
-    assert.deepStrictEqual(
-      [...admin].filter((name) => !member.has(name)),
-      [...ADMIN_TOOLS],
-    );
-
-    const { body } = await rpc("tools/call", {
-      arguments: { image_url: "https://www.vibedgames.com/files/a.png" },
-      name: "references_add",
-    });
-
-    assert.match(JSON.stringify(body), /not found/iu);
-  });
-
-  test("the tool that adds a reference says what comes next", () => {
-    const added = { error: null, id: "ring", status: "ready", visibility: "private" } as const;
-    assert.match(addedGuidance(added), /no tool can publish/u);
-    assert.match(addedGuidance({ ...added, visibility: "public" }), /live now/u);
-    assert.match(addedGuidance({ ...added, status: "processing" }), /only id "ring"/u);
-    assert.match(addedGuidance({ ...added, error: "too long", status: "failed" }), /too long/u);
   });
 
   test("exposes no tool that picks an unlisted operation by name", async () => {

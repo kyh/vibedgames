@@ -350,7 +350,7 @@ const addCommand = defineCommand({
   args: addArgs,
   meta: {
     description:
-      "Add screenshots, recordings, prefabs and 3D models to the references library (admins only). Same as the references_add MCP tool. A capture's text is drafted on the server, and a recording's frames are cut there; a prefab or a model is uploaded as its folder describes it. A new one is private: check and publish it under Manage at /references. A prefab or a model the library already has is replaced at once, and stays public if it was.",
+      "Add screenshots, recordings, prefabs and 3D models to the references library (admins only). A capture's text is drafted on the server, and a recording's frames are cut there; a prefab or a model is uploaded as its folder describes it. A new one is private: check and publish it under Manage at /references. A prefab or a model the library already has is replaced at once, and stays public if it was.",
     name: "add",
   },
   run: async ({ args, rawArgs }) => {

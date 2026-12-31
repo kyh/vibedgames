@@ -21,7 +21,7 @@ import { withPicture } from "#/lib/mcp-pictures.ts";
 import { registerSkills } from "#/lib/mcp-skills.ts";
 import { asTaskResult, registerTasks, TASK_METHODS, TASKS_EXTENSION } from "#/lib/mcp-tasks.ts";
 import type { McpContext, Skill } from "#/lib/mcp-tools.ts";
-import { ADMIN_TOOLS, TASK_TOOLS, tools } from "#/lib/mcp-tools.ts";
+import { TASK_TOOLS, tools } from "#/lib/mcp-tools.ts";
 import { isCrossOrigin, reportFaults } from "#/lib/orpc-handler.ts";
 
 const converters = [new ZodToJsonSchemaConverter()];
@@ -211,12 +211,6 @@ const createVibedgamesMcpHandler = (context: McpContext, apps: McpApps) =>
 
     for (const [name, tool] of Object.entries(registered)) {
       tool.update({ _meta: { ...tool._meta, securitySchemes: securitySchemes(name) } });
-    }
-
-    if (context.session?.user.role !== "admin") {
-      for (const name of ADMIN_TOOLS) {
-        registered[name]?.remove();
-      }
     }
 
     const open = registered.references_get;

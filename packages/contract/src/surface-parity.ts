@@ -16,7 +16,7 @@ import {
   jobStatusInput,
 } from "./asset/workflow.ts";
 import { contract } from "./index.ts";
-import { referencesAddToolInput } from "./references/references-schema.ts";
+import { referencesAddInput } from "./references/references-schema.ts";
 import { skillsInput } from "./skills/skills-schema.ts";
 
 const proceduresIn: (
@@ -234,11 +234,12 @@ export const CAPABILITIES: Capabilities = {
     procedures: [contract.playtest.run],
   },
   "references add": {
-    input: referencesAddToolInput,
+    input: referencesAddInput,
     noFlag: {
-      names: ["archive_url", "id", "image_url", "video_url"],
-      why: "the command uploads the files it is given and waits for their frames itself",
+      names: ["archive_url", "image_url", "video_url"],
+      why: "the command uploads the files it is given",
     },
+    noTool: "adds to the site's own library, which only its admins may do",
     ownFlags: {
       names: ["files"],
       why: "the screenshots and recordings on this machine, one capture each, and the folders of prefabs and models",
