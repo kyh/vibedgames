@@ -100,7 +100,8 @@ edit may leave half its work; either marks it, and the next call reopens the
 committed revision from local disk first. Blender is killed at the recipe's
 cap and restarted on the next call.
 
-A call is a `SceneJob` with a 30-second heartbeat alarm. If that object stops
+A call is a `SceneJob` with a 30-second heartbeat alarm, as every recipe job has: an
+idle Durable Object can be evicted while its container still works. If that object stops
 while Blender works, the alarm or the next status call asks the session for the
 same job again and gets its outcome; a script never runs twice.
 
