@@ -131,7 +131,7 @@ export const featuredGames: FeaturedGame[] = [
   {
     accent: "#6fd64f",
     categories: ["co-op"],
-    clip: "https://flockfort.vibedgames.com/__vg/cover/d581a4dd383b56c2.mp4",
+    clip: "https://flockfort.vibedgames.com/__vg/cover/cc9ee38562a482e1.mp4",
     colorScheme: "light",
     description:
       "Six sheep, three wolves, one meadow: build a fort with gaps only sheep fit through, dodge the pack and free your caught friends.",
