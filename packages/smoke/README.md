@@ -26,6 +26,6 @@ vite.kill();
 process.exitCode = report.failures > 0 ? 1 : 0;
 ```
 
-A game's online test runs with `pnpm --filter @repo/<game> test:online` and needs `pnpm dev:party`. Run one or two at a time: more compete for the machine and fail on timing.
+A game's online test runs with `pnpm --filter @repo/<game> test:online` and needs `pnpm dev:party`. Run one or two at a time: more compete for the machine and fail on timing. CI's `online` job runs Battle Arena, Ancients (`moba`), Pacman and Showdown on every push and pull request.
 
 Wait for what the game says, never for a number of seconds: poll the match clock, a position or a claim with `poll`. Machines without a GPU run a game slower than its clock. The first page to join a room hosts it, so open the guest's page after the host has joined.
