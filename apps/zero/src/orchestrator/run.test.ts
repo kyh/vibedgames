@@ -40,6 +40,8 @@ const makeStudio = () => {
 
   const env = {
     ...inheritedEnv(),
+    GIT_CONFIG_GLOBAL: path.join(home, "no-git-identity"),
+    GIT_CONFIG_NOSYSTEM: "1",
     CODEX_BIN: path.join(bin, "codex"),
     PATH: `${bin}${path.delimiter}${inheritedEnv().PATH}`,
     XDG_CACHE_HOME: path.join(home, "cache"),

@@ -11,7 +11,7 @@ import { commandFor } from "../config.ts";
 import { claudeBin, codexBin } from "../env.ts";
 import { nameGame, nameProblem } from "../game-name.ts";
 import { runGate } from "../gate.ts";
-import { headCommit } from "../git.ts";
+import { headCommit, identityEnv } from "../git.ts";
 import { inspirationDir } from "../inspiration.ts";
 import { path } from "../node-path.ts";
 import { notifyOperator } from "../notify.ts";
@@ -239,7 +239,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       ].filter((dir): dir is string => Boolean(dir)),
       bin: useCodex ? codexBin() : claudeBin(),
       cwd: who.folder,
-      env: { ZERO_HOME: bb.root, ZERO_THREAD: String(who.id) },
+      env: { ...identityEnv(), ZERO_HOME: bb.root, ZERO_THREAD: String(who.id) },
       idleTimeoutMs: opts.idleTimeoutMs,
       maxSessionMs: opts.maxSessionMs,
       maxTurns: opts.maxTurns,

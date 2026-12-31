@@ -2,23 +2,40 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { path } from "./node-path.ts";
 import { bestEffort } from "./best-effort.ts";
+import { inheritedEnv } from "./env.ts";
 
 const GIT_TIMEOUT_MS = 60_000;
+
+const IDENTITY = [
+  ["user.name", "zero"],
+  ["user.email", "zero@vibedgames.com"],
+  ["commit.gpgsign", "false"],
+] as const;
+
+/**
+ * The variables that make an agent's own commits Zero's too: a computer with no git identity
+ * refuses to commit, and one that signs commits can stop to ask for a passphrase.
+ */
+export const identityEnv = () => {
+  const before = Number(inheritedEnv().GIT_CONFIG_COUNT ?? "0");
+
+  return {
+    GIT_CONFIG_COUNT: String(before + IDENTITY.length),
+    ...Object.fromEntries(
+      IDENTITY.map(([key], index) => [`GIT_CONFIG_KEY_${before + index}`, key]),
+    ),
+    ...Object.fromEntries(
+      IDENTITY.map(([, value], index) => [`GIT_CONFIG_VALUE_${before + index}`, value]),
+    ),
+  };
+};
 
 /** Runs git in `cwd` under Zero's own name. `out` holds both its output streams. */
 export const git = (cwd: string, args: string[]) => {
   try {
     const res = spawnSync(
       "git",
-      [
-        "-c",
-        "user.name=zero",
-        "-c",
-        "user.email=zero@vibedgames.com",
-        "-c",
-        "commit.gpgsign=false",
-        ...args,
-      ],
+      [...IDENTITY.flatMap(([key, value]) => ["-c", `${key}=${value}`]), ...args],
       { cwd, encoding: "utf-8", timeout: GIT_TIMEOUT_MS },
     );
 
