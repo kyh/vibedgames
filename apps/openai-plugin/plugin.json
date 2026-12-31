@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "vibedgames",
-  "version": "2.6.0",
+  "version": "2.6.1",
   "description": "Design games with your agent, generate art and audio, add multiplayer, run hosted playtests and publish a playable link.",
   "author": {
     "name": "Vibedgames",
@@ -98,7 +98,7 @@
         "commerce": false
       },
       "publication": {
-        "release_notes": "Rigs and animates characters in one step, with a library of 164 ready-made animations, and builds 3D models that stay closer to your pictures. Adds skills for giving a game a whole visual style, writing a game design document, and checking animations."
+        "release_notes": "Rigs and animates characters in one step, with a library of 164 ready-made animations, and builds 3D models that stay closer to your pictures. Adds skills for giving a game a whole visual style, writing a game design document and checking animations, plus techniques for 3D games such as foot placement, breakable buildings and worn materials."
       }
     }
   }
