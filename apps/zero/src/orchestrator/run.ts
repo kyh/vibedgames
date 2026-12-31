@@ -4,6 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { CATALOG, ORCHESTRATOR, ROLES } from "../agents.ts";
 import type { RoleName } from "../agents.ts";
+import { boardProblem } from "../board.ts";
 import { runClaude } from "../claude.ts";
 import { runCodex } from "../codex.ts";
 import { commandFor } from "../config.ts";
@@ -27,17 +28,15 @@ import {
 } from "../run-setup.ts";
 import type { AgentOptions } from "../run-setup.ts";
 import type { RunResult } from "../runner.ts";
-import { skillsBrief } from "../skills.ts";
+import { skillsBrief, unreadSkills } from "../skills.ts";
 import {
   approvalPending,
   approvalToken,
-  blackboard,
   consumeApproval,
-  loadState,
+  publishNowSince,
   saveState,
   stopRequested,
 } from "../state.ts";
-import { verifyHandoff } from "../studio.ts";
 import { isWriter, publishGoal, threadPrompt, wakePrompt } from "./prompts.ts";
 import {
   approvedBuild,
@@ -77,17 +76,10 @@ const MAX_QUIET_WAIT_MS = 60 * 60_000;
 const ANSWER_WINDOW = 50;
 const ZERO = 0;
 
-/** Whether an orchestrator runs the game in this folder. Once it does, it always does. */
-export const isOrchestrated = (workspace: string) => {
-  const bb = blackboard(workspace);
-
-  return existsSync(bb.state) && loadState(bb).mode === "orchestrator";
-};
-
 const wakeWaitMs = (failures: number) => Math.min(2 ** failures * 1000, MAX_WAKE_WAIT_MS);
 
 /**
- * Runs a game the way a project runs: one long conversation with an orchestrator, which starts
+ * Runs a game with nobody at the keyboard: an orchestrator decides what it needs next and starts
  * threads that work at the same time, each a session in its own worktree. This owns what no agent
  * may decide: how many run, what lands, what may go live. Returns when stopped, true if it ran.
  */
@@ -155,9 +147,6 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
   process.on("SIGINT", onSignal);
   process.on("SIGTERM", onSignal);
   opts.registerControls?.({
-    continueNow: () => {
-      restUntil = 0;
-    },
     forceQuit,
     gracefulStop,
     pause: () => {
@@ -232,6 +221,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       opts.runner === "codex" || (who.role !== null && opts.codexRoles.includes(who.role));
 
     let acted = false;
+    const toolInputs: string[] = [];
 
     const exec = useCodex ? runCodex : runClaude;
     const started = new Date().toISOString();
@@ -254,7 +244,10 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       model: useCodex && opts.runner !== "codex" ? opts.codexModel : state.model,
       onActivity: (activity) => {
         acted ||= activity.kind !== "init";
-        reporter.threadActivity?.(who.id, activity);
+        reporter.activity(who.id, activity);
+      },
+      onToolInput: (input) => {
+        toolInputs.push(input);
       },
       prompt,
       resumeSessionId: who.resume,
@@ -275,6 +268,13 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       tokens: result.tokens ?? 0,
     });
     save();
+
+    const unread =
+      result.ok && who.role !== null && who.resume === "" ? unreadSkills(who.role, toolInputs) : [];
+
+    if (unread.length > 0) {
+      reporter.warn(`t${who.id} (${who.role}) did not open its skills: ${unread.join(", ")}`);
+    }
 
     return { acted, result };
   };
@@ -329,7 +329,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       return null;
     }
 
-    const board = verifyHandoff(bb, "creative");
+    const board = boardProblem(bb);
 
     if (board !== null || state.named) {
       return board;
@@ -455,7 +455,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     report(thread, result.result, outcome.note);
 
     if (thread.role === "creative" && state.phase === "concept") {
-      state.phase = "plan";
+      state.phase = "production";
       naming = !state.named;
     }
 
@@ -560,7 +560,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
         signal: controller.signal,
       },
       threadPrompt({ bb, messages, state, thread }),
-      `${ROLES[thread.role].threadSystem}\n\n${skillsBrief(thread.role, skillsDir, "report")}`,
+      `${ROLES[thread.role].system}\n\n${skillsBrief(thread.role, skillsDir)}`,
     );
 
     const resumable = result.sessionId ?? thread.session;
@@ -782,16 +782,6 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     void run();
   };
 
-  const unpublishable = () => {
-    if (opts.noShip) {
-      return "Publishing is turned off for this run (--skip-ship).";
-    }
-
-    return state.named && approvedBuild(store, build()) !== null
-      ? null
-      : "There is no playtested build yet. Zero says so here when one is ready.";
-  };
-
   const publish = () => {
     if (Date.now() < publishAfter) {
       return;
@@ -809,14 +799,17 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     }
 
     const approved = approvalPending(bb, state.lastApproval);
-    const unready = unpublishable();
 
-    if (unready !== null) {
+    if (opts.noShip) {
       if (approved) {
         spendApproval();
-        notice(`Nothing was published. ${unready}`);
+        notice("Nothing was published: publishing is turned off for this run (--skip-ship).");
       }
 
+      return;
+    }
+
+    if (!state.named) {
       return;
     }
 
@@ -828,7 +821,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
         store.setMeta("announced", candidate);
         notice(
-          `A build passed its playtest and is ready to publish. Approve it with ^P in the dashboard or \`${approve}\`. Work goes on either way.`,
+          `A build passed its playtest and is ready to publish. Approve it with A in the dashboard or \`${approve}\`. Work goes on either way.`,
         );
         notifyOperator(
           "Vibedgames Zero: approval needed",
@@ -840,7 +833,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       return;
     }
 
-    const target = approved ? approvedBuild(store, build()) : candidate;
+    const target = approved ? approvedBuild(store, build(), publishNowSince(bb)) : candidate;
 
     if (target === null) {
       return;

@@ -167,7 +167,7 @@ const itemActivity: (item: CodexItem | null, started: boolean) => Activity | nul
 /**
  * Invoke a headless Codex session (`codex exec --json`) with the same contract
  * as runClaude: a new or resumed session, Activity events streamed as they
- * happen, watchdogs so a wedged session can never hang the loop. Codex has no
+ * happen, watchdogs so a wedged session can never hang a run. Codex has no
  * separate system-prompt channel, so the role prompt is prepended to a new session's task;
  * it reports token usage but not dollar cost, so costUsd stays undefined
  * and `tokens` is set.

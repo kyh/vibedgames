@@ -35,14 +35,15 @@ const meet = (other: number) => {
 };
 
 const orchestrate = () => {
-  if (prompt.includes("make it blue")) {
+  if (prompt.includes("The user wrote:\n> make it blue")) {
     vgz(["say"], "Blue it is.");
+    vgz(["thread", "send", "2"], "Play it again.");
   } else if (prompt.includes("None yet.\n\n## Last playtest")) {
     vgz(["say"], "Building the first playable.");
     start("engineer", "First playable");
   } else if (prompt.includes('t1 (engineer, "First playable") reported')) {
     start("qa", "Play it");
-  } else if (prompt.includes('t2 (qa, "Play it") reported')) {
+  } else if (prompt.includes('t2 (qa, "Play it") reported') && !prompt.includes("t3 ·")) {
     start("engineer", "Enemies");
     start("artist", "Trees");
     vgz(["thread", "resolve", "2"]);

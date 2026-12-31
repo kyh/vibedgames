@@ -21,17 +21,15 @@ import {
 } from "./state.ts";
 import type { AgentState, Blackboard } from "./state.ts";
 
-/** Handles the caller (TUI keys, signal handlers) uses to steer a running loop. */
+/** Handles the caller (TUI keys, signal handlers) uses to steer a running game. */
 export interface RunControls {
-  /** Finish the current step, then halt. Idempotent. */
+  /** Let the agents finish their turns, then halt. Idempotent. */
   gracefulStop: () => void;
-  /** Abort the in-flight subagent and exit the process (code 130). */
+  /** Abort the agents and exit the process (code 130). */
   forceQuit: () => void;
-  /** Finish the current step, then hold until resume(). */
+  /** Start no more turns until resume(). */
   pause: () => void;
   resume: () => void;
-  /** Skip the current checkpoint countdown and continue immediately. */
-  continueNow: () => void;
   /** Stop at the next release point (a ship, or a build ready to ship). */
   stopAtRelease: () => void;
 }
@@ -56,21 +54,14 @@ export interface AgentOptions {
   idleTimeoutMs: number;
   /** Absolute ceiling on a single subagent session (ms; 0 disables). */
   maxSessionMs: number;
-  /** How many threads the orchestrator runs at once. The fixed loop runs one agent at a time. */
+  /** How many agents work at once, besides the orchestrator. */
   maxThreads: number;
-  /** Whether the orchestrator runs the game, in place of the fixed loop. */
-  orchestrated: boolean;
   /** 0 = run forever (until stopped). */
   maxCycles: number;
-  /** ms to pause between subagent runs. */
-  interval: number;
   /** Skip the ship phase (no prod deploys — useful while testing the loop). */
   noShip: boolean;
   /** Deploy automatically without per-release human approval. */
   autoDeploy: boolean;
-  /** How long an agent checkpoint waits for the operator before continuing
-   * (ms; 0 = consume checkpoints without waiting). */
-  checkpointWaitMs: number;
   /** Pass --dangerously-skip-permissions so tools run unattended. */
   skipPermissions: boolean;
   /** Optional operator brief written to .vgzero/context.md for the subagents. */
@@ -87,7 +78,7 @@ export interface AgentOptions {
   onNothingToBuild?: (problem: string) => void;
   /** Called when the game got its name, which can move its folder. */
   onNamed?: (slug: string, workspace: string) => void;
-  /** Receives stop handles once the loop owns the workspace lock. */
+  /** Receives stop handles once the run owns the workspace lock. */
   registerControls?: (controls: RunControls) => void;
   /** Runs right before a force-quit exits, e.g. to restore the terminal. */
   beforeForceExit?: () => void;
@@ -105,7 +96,6 @@ const seedState: (opts: AgentOptions, existingProject: boolean, now: string) => 
   existingProject,
   now,
 ) => ({
-  built: false,
   contextDir: opts.contextDir ?? null,
   createdAt: now,
   cycle: 0,
@@ -115,12 +105,9 @@ const seedState: (opts: AgentOptions, existingProject: boolean, now: string) => 
   inspiration: null,
   iteration: 0,
   lastApproval: null,
-  lastPlaytestHead: null,
-  mode: opts.orchestrated ? "orchestrator" : "loop",
   model: opts.model,
   named: opts.named,
   phase: "concept",
-  phaseFailures: 0,
   runner: opts.runner,
   shipped: false,
   slug: opts.slug,
@@ -168,9 +155,7 @@ const reconcileState = (
   reconcileSeed(opts, state, reporter);
   state.model = opts.model;
   state.runner = opts.runner;
-  state.mode = opts.orchestrated ? "orchestrator" : state.mode;
   state.existingProject &&= hasExistingProject(opts.workspace);
-  state.built ||= state.shipped;
 
   if (opts.context !== undefined) {
     writeFileSync(bb.context, `${opts.context.trim()}\n`);
@@ -198,7 +183,6 @@ export const announceRun = (
     model: state.model,
     named: state.named,
     noShip: opts.noShip,
-    orchestrated: state.mode === "orchestrator",
     repoRoot,
     runner: opts.runner,
     slug: state.slug,

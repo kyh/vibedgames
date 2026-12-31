@@ -1,5 +1,5 @@
 import type { Reporter } from "./reporter.ts";
-import { appendJournal, saveState } from "./state.ts";
+import { saveState } from "./state.ts";
 import type { AgentState, Blackboard } from "./state.ts";
 import { libraryDir, pullGame } from "./steam-library.ts";
 import type { SteamOptions } from "./steam-web.ts";
@@ -26,13 +26,6 @@ export const prepareInspiration = async (
       reporter.info("Picking a game from the Steam wishlist…");
       state.inspiration = await pickWishlistGame(state.wishlist, options);
       saveState(bb, state);
-
-      if (state.mode === "loop") {
-        appendJournal(
-          bb,
-          `inspiration: ${state.inspiration.name}, picked from the Steam wishlist.`,
-        );
-      }
 
       reporter.info(`Picked ${state.inspiration.name}. Getting its screenshots and trailers…`);
     }

@@ -2,8 +2,7 @@ import type { Activity } from "./reporter.ts";
 
 /**
  * Which coding-agent CLI executes a subagent turn. Both runners share one
- * contract: spawn a fresh headless session per phase (clean context is a
- * design feature of Zero's loop), stream a compact Activity view of
+ * contract: spawn a headless session, or resume one, stream a compact Activity view of
  * what it does, and resolve with a RunResult when the session ends.
  */
 export type Runner = "claude" | "codex";

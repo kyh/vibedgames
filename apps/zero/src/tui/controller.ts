@@ -14,16 +14,12 @@ export interface AppController {
   stop: () => void;
   resume: () => void;
   quit: () => void;
-  /** Hold the loop between steps / release the hold. */
+  /** Start no more turns / go on. */
   togglePause: () => void;
-  /** Stop at the next release point (ship or ship-ready build). */
+  /** Stop at the next release point (a release, or a build ready for one). */
   stopAtRelease: () => void;
-  /** Skip an open checkpoint countdown and continue immediately. */
-  continueNow: () => void;
   /** Set (empty = clear) the standing operator directive. */
   redirect: (text: string) => void;
-  /** Send a message to a thread, or to the orchestrator for 0. */
-  say: (text: string, thread: number) => void;
   expandPath: (raw: string) => string;
   /** Where a new game lands when FOLDER is left empty (for the hint). */
   defaultDirLabel: () => string;

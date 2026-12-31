@@ -1,9 +1,10 @@
 import { existsSync, readdirSync } from "node:fs";
 
 import type { RoleName } from "../agents.ts";
-import { inspiration } from "../roles.ts";
 import { truncate } from "../run-setup.ts";
+import { readDirective } from "../state.ts";
 import type { AgentState, Blackboard } from "../state.ts";
+import { libraryDir } from "../steam-library.ts";
 import { memoryIndex, roleMemory } from "./memory.ts";
 import type { Message, Store, Thread } from "./store.ts";
 import { describeVerdict } from "./verdict.ts";
@@ -43,6 +44,19 @@ const documents = (dir: string) => {
   );
 };
 
+const inspiration = (state: AgentState) =>
+  state.inspiration === null
+    ? ""
+    : `INSPIRATION: "${state.inspiration.name}", picked from the user's Steam wishlist. Its pitch, tags, screenshots and full trailers are in ${libraryDir(state.inspiration.appid)}. Start at game.md there.`;
+
+const steering = (bb: Blackboard) => {
+  const directive = readDirective(bb);
+
+  return directive === null
+    ? ""
+    : `The user steers this game. Until they change it, this comes before any other priority:\n${quoted(directive)}`;
+};
+
 const gameLine = (state: AgentState) => {
   const name = state.named
     ? `The game is "${state.slug}".`
@@ -76,6 +90,7 @@ export const threadPrompt = ({
 
   if (thread.session !== "") {
     return joined([
+      steering(bb),
       interrupted,
       inbox(messages),
       interrupted === "" ? "" : section("Your goal, for reference", thread.goal),
@@ -91,7 +106,8 @@ export const threadPrompt = ({
       : "";
 
   return joined([
-    thread.role === "shipper" ? "" : inspiration(state).trim(),
+    steering(bb),
+    thread.role === "shipper" ? "" : inspiration(state),
     gameLine(state),
     shared,
     interrupted,
@@ -155,8 +171,9 @@ export const wakePrompt = ({
 
   return joined([
     `It is ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC.`,
+    steering(bb),
     section("What happened since your last turn", happened),
-    section("The game", joined([gameLine(state), inspiration(state).trim(), release])),
+    section("The game", joined([gameLine(state), inspiration(state), release])),
     section(
       `Threads (${busy} of ${limit} running)`,
       open.length === 0 ? "None yet." : open.map(threadLine).join("\n"),

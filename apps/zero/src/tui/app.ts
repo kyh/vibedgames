@@ -2,7 +2,6 @@ import type { AppOptions, Frame, Key } from "tui";
 
 import type { AppController, SetupForm } from "./controller.ts";
 import { createDashboard } from "./dashboard.ts";
-import { createProjectScreen } from "./project-screen.ts";
 import { createSetupScreen } from "./setup-screen.ts";
 import type { TuiStore } from "./store.ts";
 
@@ -23,17 +22,14 @@ export const createApp = ({
 }) => {
   const setup = createSetupScreen(controller, prefill);
   const dashboard = createDashboard(controller);
-  const project = createProjectScreen(controller);
 
   const view = (frame: Frame) => {
     const snapshot = store.getSnapshot();
 
     if (snapshot.screen === "setup") {
       setup.view(frame, snapshot.setupError);
-    } else if (snapshot.project === null) {
-      dashboard.view(frame, snapshot, now());
     } else {
-      project.view(frame, { ...snapshot, project: snapshot.project }, now());
+      dashboard.view(frame, snapshot, now());
     }
   };
 
@@ -42,10 +38,8 @@ export const createApp = ({
 
     if (snapshot.screen === "setup") {
       setup.keys(key);
-    } else if (snapshot.project === null) {
-      dashboard.keys(key, snapshot);
     } else {
-      project.keys(key, { ...snapshot, project: snapshot.project });
+      dashboard.keys(key, snapshot);
     }
 
     return true;

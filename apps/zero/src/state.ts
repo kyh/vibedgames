@@ -15,29 +15,7 @@ import { z } from "zod";
 import { asJsonObject, asNumber, parseJson } from "./json.ts";
 import { bestEffort } from "./best-effort.ts";
 
-const PHASES = [
-  "concept",
-  "spec",
-  "visual",
-  "scaffold",
-  "assets",
-  "build",
-  "playtest",
-  "ship",
-  "plan",
-  "work",
-] as const;
-
-/**
- * The agent advances a single game through a fixed phase machine — a durable,
- * checkpointed loop. The first pass (spec → scaffold → assets → build →
- * playtest → ship) takes a one-line idea to a deployed game. After the first
- * ship it enters the forever loop (plan → work → playtest → ship → plan …),
- * evolving the same game like a studio — bugs, features, gameplay/balance,
- * content, polish — until the operator stops it. Every turn is checkpointed to
- * disk, so the agent survives restarts and individual context windows.
- */
-export type Phase = (typeof PHASES)[number];
+const PHASES = ["concept", "production"] as const;
 
 interface Inspiration {
   appid: number;
@@ -53,35 +31,19 @@ export interface AgentState {
   wishlist: string | null;
   /** The game picked from `wishlist`, kept so a resume works from the same one. */
   inspiration: Inspiration | null;
-  /** What runs the game: the fixed phase loop, or the orchestrator and its threads. */
-  mode: "loop" | "orchestrator";
   model: string;
   /** Which coding-agent CLI runs the subagents ("claude" | "codex"). */
   runner: string;
-  phase: Phase;
-  /** Total specialist invocations so far. */
+  /** `concept` until the creative director settled what the game is: its seed can change till then. */
+  phase: (typeof PHASES)[number];
+  /** Total turns by the studio's agents so far. */
   cycle: number;
-  /** Completed studio iterations shipped (post first ship). */
+  /** Releases after the first. */
   iteration: number;
-  /**
-   * Consecutive failures on the CURRENT phase. Persisted so a stop/restart
-   * doesn't reset the retry budget — a phase that keeps failing still reaches
-   * the skip-ahead threshold and advances instead of getting stuck forever.
-   */
-  phaseFailures: number;
   /** True when the studio is building ON an existing project in the game dir. */
   existingProject: boolean;
   /** Absolute path of a --context reference directory, persisted across resumes. */
   contextDir: string | null;
-  /** True once the first playable build exists — gates deploy preemption. */
-  built: boolean;
-  /**
-   * Workspace HEAD at the last completed QA pass. When HEAD hasn't moved
-   * since, the next playtest is told to skip re-running the committed
-   * regression suite (already exercised at this exact code) and spend the turn
-   * on fresh exploratory testing instead.
-   */
-  lastPlaytestHead: string | null;
   /**
    * Token of the last deploy approval that was acted on. Approval is "pending"
    * only when the APPROVE sentinel's token differs from this — so consumption
@@ -103,20 +65,9 @@ export interface Blackboard {
   root: string;
   dir: string;
   state: string;
-  spec: string;
-  backlog: string;
-  next: string;
-  playtest: string;
-  journal: string;
   context: string;
-  /** Standing operator directive, injected into every subagent task. */
+  /** The standing operator directive, given to every agent. */
   directive: string;
-  /** Agent-authored "good stopping point" note; consumed by the orchestrator. */
-  checkpoint: string;
-  /** Per-turn observability: one span (JSON line) per subagent turn. */
-  trace: string;
-  /** Whether the last playtest cleared the build for release. */
-  verdict: string;
   /** The creative director's name for the game, until Zero takes it over. */
   slug: string;
   stop: string;
@@ -129,22 +80,14 @@ export const blackboard = (workspace: string) => {
 
   return {
     approve: path.resolve(dir, "APPROVE"),
-    backlog: path.resolve(dir, "backlog.json"),
-    checkpoint: path.resolve(dir, "checkpoint.md"),
     context: path.resolve(dir, "context.md"),
     dir,
     directive: path.resolve(dir, "directive.md"),
-    journal: path.resolve(dir, "journal.md"),
     lock: path.resolve(dir, "agent.lock"),
-    next: path.resolve(dir, "next.json"),
-    playtest: path.resolve(dir, "playtest.md"),
     root: workspace,
     slug: path.resolve(dir, "slug"),
-    spec: path.resolve(dir, "spec.md"),
     state: path.resolve(dir, "state.json"),
     stop: path.resolve(dir, "STOP"),
-    trace: path.resolve(dir, "trace.jsonl"),
-    verdict: path.resolve(dir, "verdict.json"),
   };
 };
 
@@ -172,8 +115,8 @@ export const hasExistingProject = (dir: string) => {
  * `.agent/`, then `.vgfactory/`; it is now `.vgzero/` (specific to this tool — `.agent` was
  * generic enough to collide with other agent tooling). If a legacy dir exists
  * and the current `.vgzero/` does not, move it across so a resume keeps its
- * checkpoint (state.json, backlog, approval sentinels) instead of restarting
- * at the spec phase. Newest legacy name wins. Best-effort and idempotent — a
+ * records (state.json, documents, approval sentinels) instead of restarting
+ * from nothing. Newest legacy name wins. Best-effort and idempotent — a
  * failed migration just means a fresh start. Call it before the blackboard is
  * inspected (fresh/adopt detection, status/stop/approve lookups).
  */
@@ -198,7 +141,6 @@ export const migrateLegacyLayout = (workspace: string) => {
 };
 
 const agentStateSchema: z.ZodType<AgentState> = z.object({
-  built: z.boolean().default(false),
   contextDir: z.string().nullable().default(null),
   createdAt: z.string(),
   cycle: z.number(),
@@ -208,12 +150,9 @@ const agentStateSchema: z.ZodType<AgentState> = z.object({
   inspiration: z.object({ appid: z.number(), name: z.string() }).nullable().default(null),
   iteration: z.number(),
   lastApproval: z.string().nullable().default(null),
-  lastPlaytestHead: z.string().nullable().default(null),
-  mode: z.enum(["loop", "orchestrator"]).default("loop"),
   model: z.string(),
   named: z.boolean().default(true),
-  phase: z.enum(PHASES),
-  phaseFailures: z.number().default(0),
+  phase: z.enum(PHASES).catch("production"),
   runner: z.string(),
   shipped: z.boolean(),
   slug: z.string(),
@@ -240,41 +179,9 @@ export const initWorkspace = (bb: Blackboard, seed: AgentState) => {
     return existing;
   }
 
-  if (seed.mode === "loop" && !existsSync(bb.backlog)) {
-    writeFileSync(bb.backlog, "[]\n");
-  }
-
-  if (seed.mode === "loop" && !existsSync(bb.journal)) {
-    writeFileSync(bb.journal, `# ${seed.slug} — studio journal\n\nSeed idea: ${seed.idea}\n`);
-  }
-
   saveState(bb, seed);
 
   return seed;
-};
-
-const MAX_JOURNAL_BYTES = 32_000;
-const JOURNAL_KEEP_ENTRIES = 40;
-
-const compactJournal = (body: string) => {
-  const parts = body.split(/\n- \[/u);
-  const header = parts[0] ?? "";
-  const entries = parts.slice(1);
-
-  if (entries.length <= JOURNAL_KEEP_ENTRIES) {
-    return body;
-  }
-
-  const kept = entries.slice(-JOURNAL_KEEP_ENTRIES).map((e) => `- [${e.trimEnd()}`);
-
-  return `${header.trimEnd()}\n\n> (older entries compacted — full history in the workspace git log)\n\n${kept.join("\n\n")}\n`;
-};
-
-export const appendJournal = (bb: Blackboard, line: string) => {
-  const stamp = new Date().toISOString();
-  const body = existsSync(bb.journal) ? readFileSync(bb.journal, "utf-8") : "";
-  const next = `${body.replace(/\s*$/u, "")}\n\n- [${stamp}] ${line}\n`;
-  writeFileSync(bb.journal, next.length > MAX_JOURNAL_BYTES ? compactJournal(next) : next);
 };
 
 /** The standing operator directive, or null when none is set. */
@@ -302,23 +209,6 @@ export const setDirective = (bb: Blackboard, text: string) => {
   }
 
   writeFileSync(bb.directive, `${trimmed}\n`);
-};
-
-/** Read AND consume an agent-authored checkpoint note, if one is waiting. */
-export const takeCheckpoint = (bb: Blackboard) => {
-  let text: string;
-
-  try {
-    text = readFileSync(bb.checkpoint, "utf-8").trim();
-  } catch {
-    return null;
-  }
-
-  bestEffort(() => {
-    rmSync(bb.checkpoint);
-  });
-
-  return text || null;
 };
 
 export const stopRequested = (bb: Blackboard) => existsSync(bb.stop);
@@ -358,22 +248,29 @@ export const approvalPending = (bb: Blackboard, lastApproval: string | null) => 
   return token !== null && token !== lastApproval;
 };
 
-/**
- * Whether a build has reached a release point, so an approval publishes the
- * current one before the next turn changes it. Until the first release point
- * the bootstrap phases still have to run, so an early approval waits for ship.
- */
-export const passedReleasePoint = ({
-  built,
-  phase,
-  shipped,
-}: Pick<AgentState, "built" | "phase" | "shipped">) =>
-  built && (shipped || phase === "plan" || phase === "work");
+const NOW = "now";
 
-/** Grant a one-shot deploy approval (written by `pnpm approve-game <slug>`). */
-export const requestApproval = (bb: Blackboard) => {
+/**
+ * Grants a one-shot deploy approval, which publishes the next build that passes its playtest.
+ * Granting it again while it waits publishes the current build as it is. Answers whether it did.
+ */
+export const requestApproval = (bb: Blackboard, lastApproval: string | null) => {
+  const now = approvalPending(bb, lastApproval);
+
   mkdirSync(bb.dir, { recursive: true });
-  writeFileSync(bb.approve, `approved ${new Date().toISOString()} ${randomUUID()}\n`);
+  writeFileSync(
+    bb.approve,
+    `${now ? NOW : "approved"} ${new Date().toISOString()} ${randomUUID()}\n`,
+  );
+
+  return now;
+};
+
+/** When the operator asked for the current build as it is, or null if they did not. */
+export const publishNowSince = (bb: Blackboard) => {
+  const [word, at] = approvalToken(bb)?.split(" ") ?? [];
+
+  return word === NOW && at !== undefined ? at : null;
 };
 
 /** Best-effort removal of the approval sentinel after it's been acted on. */

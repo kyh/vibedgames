@@ -8,7 +8,6 @@ import { path } from "../node-path.ts";
 const ROLE_NAMES = [
   "creative",
   "visual",
-  "director",
   "designer",
   "engineer",
   "artist",

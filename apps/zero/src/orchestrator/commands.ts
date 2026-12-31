@@ -2,7 +2,6 @@ import { readSync } from "node:fs";
 
 import type { RoleName } from "../agents.ts";
 import { defineCommand } from "../cli.ts";
-import { normalizeSlug, resolveWorkspace } from "../config.ts";
 import { zeroHome, zeroThread } from "../env.ts";
 import { log } from "../log.ts";
 import { blackboard } from "../state.ts";
@@ -54,13 +53,13 @@ const agentHome = () => {
   const home = zeroHome();
 
   return home === undefined
-    ? fail("This command is for the agents Zero runs. To write to Zero, use `vgz tell <slug>`.")
+    ? fail("This command is for the agents Zero runs.")
     : blackboard(home).dir;
 };
 
 const withStore = (dir: string, run: (store: Store) => void) => {
   if (!hasStore(dir)) {
-    fail("No orchestrator has run this game. Start it with `vgz start <slug> --orchestrator`.");
+    fail("Zero has not run this game yet.");
   }
 
   const store = openStore(dir);
@@ -312,43 +311,6 @@ export const verdictCommand = defineCommand({
         passed
           ? "Recorded: this build passes."
           : `Recorded: this build does not pass. It needs ${PASSING_SCORE} or more in ${SCORED.join(", ")}, and no blockers.`,
-      );
-    });
-  },
-});
-
-export const tellCommand = defineCommand({
-  args: {
-    dir: { description: "Game directory (if you set --dir on start).", type: "string" },
-    slug: { description: "Game slug.", required: true, type: "positional" },
-    text: { description: "What to say, or on stdin.", required: false, type: "positional" },
-    thread: {
-      default: "",
-      description: "A thread's number, to write to that agent and not to Zero.",
-      type: "string",
-    },
-  },
-  meta: {
-    description: "Write to a game's orchestrator, or with --thread to one of its agents.",
-    name: "tell",
-  },
-  run: (args) => {
-    const slug = normalizeSlug(args.positional("slug")) ?? fail("That is not a game's slug.");
-
-    withStore(blackboard(resolveWorkspace(slug, args.option("dir"))).dir, (store) => {
-      const to = args.option("thread") === "" ? null : threadFrom(store, args.option("thread"));
-
-      refusePublisher(to);
-
-      const thread = to?.id ?? 0;
-
-      store.addMessage({
-        author: "user",
-        body: textFrom(args.positional("text"), "the message"),
-        thread,
-      });
-      log.success(
-        thread === 0 ? `Zero reads this next, while "${slug}" is running.` : `Sent to t${thread}.`,
       );
     });
   },

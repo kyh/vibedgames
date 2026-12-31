@@ -4,7 +4,7 @@ import { path } from "./node-path.ts";
 
 import { defaultWorkspace, normalizeSlug, slugify } from "./config.ts";
 import { asJsonObject, asString, parseJson } from "./json.ts";
-import { appendJournal, blackboard, saveState } from "./state.ts";
+import { blackboard, saveState } from "./state.ts";
 import type { AgentState, Blackboard } from "./state.ts";
 
 const MAX_SLUG = 40;
@@ -111,8 +111,4 @@ export const nameGame = (bb: Blackboard, state: AgentState) => {
   state.slug = slug;
   state.named = true;
   saveState(bb, state);
-
-  if (state.mode === "loop") {
-    appendJournal(bb, `named: ${slug}`);
-  }
 };

@@ -2,8 +2,11 @@
 
 ## Unreleased
 
-- feat: `--orchestrator` runs a game as one conversation. Zero decides which agent works next, up to three work at the same time in their own Git worktrees, and you can write to Zero or to any of them while they work. Without the flag, nothing changes
-- feat: `vgz tell <slug> "…"` writes to a game's orchestrator from another terminal
+- **Breaking:** Zero now decides which agent works next, in place of the fixed order of phases, and up to three work at the same time in their own Git worktrees (`--threads`). A game from an earlier version goes on from its files and documents. `backlog.json`, `next.json`, `journal.md`, `verdict.json` and `trace.jsonl` are no longer used: threads, scores and turns are in `.vgzero/zero.db`
+- **Breaking:** `--interval`, `--checkpoint-wait` and checkpoints are gone. Zero never waits for you
+- feat: the dashboard's feed shows what Zero says and what every agent does, and its threads take the backlog's place
+- feat: steering with `i` reaches Zero at once, not at the next turn
+- feat: a build has to score 4 out of 5 or more in six parts, with no blockers, before it is offered for publishing. Approving once publishes that build or the next one that passes. Approving twice publishes the current one as it is
 
 ## 0.4.0 — 2026-12-30
 

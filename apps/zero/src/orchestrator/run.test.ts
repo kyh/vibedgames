@@ -16,6 +16,9 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { inheritedEnv } from "../env.ts";
+import { blackboard, loadState } from "../state.ts";
+import { newGame } from "../state.test-utils.ts";
+import { steer } from "./steer.ts";
 import { openStore } from "./store.ts";
 
 const CLI = path.resolve(import.meta.dirname, "..", "index.ts");
@@ -78,16 +81,14 @@ const makeStudio = () => {
 describe("the orchestrator", { concurrency: true }, () => {
   it("runs a game to a release: parallel threads, a conflict, the user's word, an approval", async () => {
     const { game, start, vgz } = makeStudio();
-    const run = start("--orchestrator", "--idea", "a tiny game");
+    const run = start("--idea", "a tiny game");
 
     await run.until("Zero: Building the first playable.");
     await run.until("ready to publish");
     await run.until("Zero: Both landed.");
 
-    vgz("tell", "tiny", "make it blue");
+    steer(blackboard(game), "make it blue");
     await run.until("Zero: Blue it is.");
-
-    vgz("tell", "tiny", "play it again", "--thread", "2");
     await run.until("t2 · Finished t2.");
     await run.until("ready to publish");
 
@@ -116,9 +117,9 @@ describe("the orchestrator", { concurrency: true }, () => {
     assert.match(vgz("status", "tiny"), /t3 idle · engineer · Enemies/u);
   });
 
-  it("keeps an orchestrated game orchestrated, and tells no agent command to a person", async () => {
+  it("resumes a stopped game, and tells no agent command to a person", async () => {
     const { start, vgz } = makeStudio();
-    const first = start("--orchestrator", "--idea", "a tiny game", "--max-cycles", "1");
+    const first = start("--idea", "a tiny game", "--max-cycles", "1");
 
     await first.closed;
 
@@ -128,5 +129,20 @@ describe("the orchestrator", { concurrency: true }, () => {
     await second.closed;
 
     assert.throws(() => vgz("say", "hello"), /Command failed/u);
+  });
+
+  it("goes on with a game that ran in the phases of earlier versions", async () => {
+    const { game, start } = makeStudio();
+    const bb = blackboard(game);
+    const old = { ...newGame({ idea: "an old game", named: true, slug: "tiny" }), phase: "work" };
+
+    mkdirSync(bb.dir, { recursive: true });
+    writeFileSync(bb.state, JSON.stringify({ ...old, built: true, phaseFailures: 2 }));
+
+    const run = start("--max-cycles", "1");
+
+    await run.until("Zero: Building the first playable.");
+    await run.closed;
+    assert.equal(loadState(bb).phase, "production");
   });
 });

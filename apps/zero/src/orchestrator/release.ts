@@ -40,19 +40,19 @@ export const releaseCandidate = (store: Store, build: Build) => {
 };
 
 /**
- * What the user's approval publishes: a build that passed, or else the current build, since their word
- * overrides a playtest. It waits for the first playtest, before which there is no build to judge.
+ * What the user's approval publishes, or null while it waits: a build that passed, or the current
+ * one if they asked for it as it is, at `nowSince`. That word overrides only a playtest that had
+ * ended by then, so it never publishes a build nobody has judged.
  */
-export const approvedBuild = (store: Store, build: Build) => {
+export const approvedBuild = (store: Store, build: Build, nowSince: string | null) => {
   const passed = passedBuild(store, build);
+  const verdict = store.latestVerdict();
 
-  if (passed !== null) {
+  if (passed !== null || nowSince === null || verdict === null || verdict.at > nowSince) {
     return passed;
   }
 
-  return store.latestVerdict() !== null && existsSync(path.join(build.root, "package.json"))
-    ? build.current
-    : null;
+  return existsSync(path.join(build.root, "package.json")) ? build.current : null;
 };
 
 export const markPublished = (store: Store, build: string) => {

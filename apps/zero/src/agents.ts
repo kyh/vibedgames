@@ -6,9 +6,8 @@ import { fileURLToPath } from "node:url";
  * Filesystem-first agent definitions. Each subagent is a directory under
  * `apps/zero/agents/<role>/` holding an `AGENT.md` — a file's name and place
  * in the tree IS its definition. `charter.md` is the shared system prompt
- * prepended to every subagent of the fixed loop, and `thread.md` the one for the
- * orchestrator's threads. What a role does only in one of them is in its
- * `loop.md` or `thread.md`. Editing the markdown (prompt or emoji)
+ * prepended to every subagent. `orchestrator/` holds what the agent that runs
+ * them is told, and its playbook. Editing the markdown (prompt or emoji)
  * re-defines a subagent with no code change (restart to pick it up). The
  * published bundle sits one level below the package root exactly like `src/`
  * does, and ships `agents/` beside it, so one relative path serves both. A
@@ -19,7 +18,6 @@ import { fileURLToPath } from "node:url";
 export type RoleName =
   | "creative"
   | "visual"
-  | "director"
   | "designer"
   | "engineer"
   | "artist"
@@ -29,10 +27,8 @@ export type RoleName =
 export interface Role {
   name: RoleName;
   emoji: string;
-  /** The role's own instructions in the fixed loop. A turn adds the skills to them. */
+  /** The charter and the role's own instructions. A turn adds the skills to them. */
   system: string;
-  /** The same for a thread that the orchestrator runs. */
-  threadSystem: string;
 }
 
 const besideSource = fileURLToPath(new URL("../agents", import.meta.url));
@@ -80,12 +76,8 @@ const parseAgentFile = (raw: string) => {
   return { body: rest.trim(), meta };
 };
 
-const readOptional = (relativePath: string) =>
-  existsSync(path.join(agentsDir, relativePath)) ? readAgentFile(relativePath).trim() : "";
-
 const loadRoles = () => {
   const charter = readAgentFile("charter.md").trim();
-  const thread = readAgentFile("thread.md").trim();
 
   const build = (name: RoleName) => {
     const { meta, body } = parseAgentFile(readAgentFile(`${name}/AGENT.md`));
@@ -95,8 +87,7 @@ const loadRoles = () => {
     return {
       emoji: meta.emoji ?? "🤖",
       name,
-      system: [charter, own, readOptional(`${name}/loop.md`)].join("\n\n").trim(),
-      threadSystem: [thread, own, readOptional(`${name}/thread.md`)].join("\n\n").trim(),
+      system: `${charter}\n\n${own}`.trim(),
     };
   };
 
@@ -104,7 +95,6 @@ const loadRoles = () => {
     artist: build("artist"),
     creative: build("creative"),
     designer: build("designer"),
-    director: build("director"),
     engineer: build("engineer"),
     qa: build("qa"),
     shipper: build("shipper"),
