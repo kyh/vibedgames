@@ -1,9 +1,9 @@
+import { isJsonObject, isJsonString } from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
 import type { Fighter, MatchState, Phase } from "./rules.ts";
-import { isRecord, isStr, numOr, nums } from "./wire.ts";
+import { numOr, nums } from "./wire.ts";
 
-export const PARTY = "vg-server";
 export const LOBBY = "strikeforce-city";
 export const ROOM_PREFIX = "strikeforce-v5-";
 
@@ -112,7 +112,7 @@ const decodeFighter = (raw: JsonValue | undefined) => {
 
 /** A client's read of the host's match, or null if it is not one. */
 export const decodeMatch = (raw: JsonValue | undefined) => {
-  if (!isRecord(raw) || !isRecord(raw.ro)) {
+  if (!isJsonObject(raw) || !isJsonObject(raw.ro)) {
     return null;
   }
 
@@ -129,7 +129,7 @@ export const decodeMatch = (raw: JsonValue | undefined) => {
   return {
     stamp: numOr(raw.t, 0),
     state: {
-      champ: isStr(raw.ld) ? raw.ld : "",
+      champ: isJsonString(raw.ld) ? raw.ld : "",
       ends: numOr(raw.e, 0),
       phase: PHASES[numOr(raw.ph, 0)] ?? "warmup",
       roster,

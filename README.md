@@ -85,10 +85,14 @@ API procedure is `<router>.<command>` (`vg games list` → `games_list` →
 `auto` runs locally when the tools are installed and in a Vibedgames container
 otherwise.
 
-Games can use these packages for multiplayer, controls and testing.
-[`@vibedgames/multiplayer`](./packages/multiplayer) (host-authoritative shared
-state over WebSockets), [`@vibedgames/gamepad`](./packages/gamepad) (touch
-and controller input), [`@vibedgames/playtest`](./packages/playtest) (diagnostics and test hooks) and [`@vibedgames/animation-lab`](./packages/animation-lab) (clip testing and visual comparisons).
+A game installs only the packages it needs, in any engine:
+
+| Package                                                 | What it adds                                             | Skill           |
+| ------------------------------------------------------- | -------------------------------------------------------- | --------------- |
+| [`@vibedgames/multiplayer`](./packages/multiplayer)     | online rooms on our servers, host-authoritative state    | `multiplayer`   |
+| [`@vibedgames/gamepad`](./packages/gamepad)             | touch stick and buttons, physical controllers            | `gamepad`       |
+| [`@vibedgames/playtest`](./packages/playtest)           | the diagnostics and test hooks `vg playtest` reads       | `playtest`      |
+| [`@vibedgames/animation-lab`](./packages/animation-lab) | a `?viewer=1` page that plays, checks and captures clips | `animation-lab` |
 
 Deploys, hosting and multiplayer are free. Generation and cloud runs bill against
 your credit balance (`vg credits`).
@@ -110,6 +114,7 @@ apps/
   games/         Worker serving deployed games at {slug}.vibedgames.com
   party/         PartyServer: real-time multiplayer backend
   media/         Worker + Containers running hosted asset, playtest and check jobs
+  zero/          Vibedgames Zero: a studio of agents that builds a game from one line (npm: @vibedgames/zero)
   openai-plugin/ ChatGPT/Codex plugin manifest (pnpm plugin:openai packs it with skills/)
 games/           Example games
 packages/
@@ -122,7 +127,7 @@ packages/
   gamepad/       npm: @vibedgames/gamepad
   animation-lab/ npm: @vibedgames/animation-lab (shared viewer and motion checks)
   playtest/      npm: @vibedgames/playtest (the contract a playtest drives a game through)
-  embed/         postMessage bridge between an embedded game and its wrapper
+  embed/         What the example games share: wrapper bridge, pause menu, mute, saved settings, trailer
   evals/         Agent tool-use evals and blind visual benchmarks
   smoke/         Helpers the example games' browser smokes share
   ui/            Shared UI components (Base UI + Tailwind)
@@ -153,14 +158,14 @@ Platform Workers deploy from Cloudflare Workers Builds on push to `main`.
 
 ## Releasing
 
-npm packages (`vibedgames`, `@vibedgames/multiplayer`, `gamepad`, `playtest`, `animation-lab`, `factory`) publish from CI only, over npm trusted publishing: no token, provenance attached. Never `npm publish` from a machine. The `release` skill (`.claude/skills/release/SKILL.md`) runs these steps:
+npm packages (`vibedgames`, `@vibedgames/multiplayer`, `gamepad`, `playtest`, `animation-lab`, `zero`) publish from CI only, over npm trusted publishing: no token, provenance attached. Never `npm publish` from a machine. The `release` skill (`.claude/skills/release/SKILL.md`) runs these steps:
 
 1. Bump `version` and the package's `CHANGELOG.md` in a PR, and merge it to `main`.
 2. Tag that commit `<npm name>@<version>` and push the tag. Push **one tag per `git push`**: GitHub starts no run when more than three tags arrive at once.
 3. `.github/workflows/publish.yml` checks the tag matches `package.json` on `main`, builds and publishes. A version already on npm is skipped, so a failed run can be re-run.
 4. Check `npm view <name> dist-tags` shows the new version.
 
-`@vibedgames/factory` builds natively on a macOS runner and publishes its five `@vibedgames/factory-<platform>` packages first; see [apps/factory/README.md](apps/factory/README.md#publishing).
+`@vibedgames/zero` builds natively on a macOS runner and publishes its five `@vibedgames/zero-<platform>` packages first; see [apps/zero/README.md](apps/zero/README.md#publishing).
 
 Each package trusts `kyh/vibedgames`'s `publish.yml`. A trust config no publish has used expires, and a run then fails with `ENEEDAUTH`. Re-create it (the package owner, with 2FA) and re-run the failed run:
 

@@ -7,9 +7,9 @@ import {
   markGameReady,
   pauseGame,
   playablesAudio,
-  probeWebGL,
+  requireWebGL,
   setPauseHandlers,
-  showWebGLVeil,
+  watchContextLoss,
   watchSystemPause,
 } from "@repo/embed";
 import {
@@ -35,12 +35,7 @@ if (!container) {
   throw new Error("missing #game container");
 }
 
-const webgl = probeWebGL();
-
-if (!webgl.ok) {
-  showWebGLVeil(webgl);
-  throw new Error(`WebGL unavailable: ${webgl.reason}`);
-}
+requireWebGL();
 
 const renderer = new THREE.WebGLRenderer({ antialias: false });
 
@@ -58,13 +53,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 
 container.append(renderer.domElement);
 
-renderer.domElement.addEventListener("webglcontextlost", () => {
-  console.error("WebGL context lost");
-  showWebGLVeil(
-    { blocked: false, ok: false, reason: "context lost" },
-    "The browser stopped the graphics (usually low memory).",
-  );
-});
+watchContextLoss(renderer.domElement);
 
 for (const event of ["pointerdown", "keydown"]) {
   window.addEventListener(event, resumeSound, { capture: true });

@@ -1,4 +1,5 @@
 /* oxlint-disable no-bitwise -- foe flags pack into one integer on the wire */
+import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
 import { round1, round2 } from "../core/math.ts";
@@ -10,21 +11,13 @@ import type { FoeKind } from "../sim/types.ts";
 
 type WireField = JsonValue | undefined;
 
-const isNumber = (v: WireField): v is number => Number.isFinite(v);
-
-const isString = (v: WireField): v is string =>
-  Object.prototype.toString.call(v) === "[object String]";
-
-const isRecord = (v: WireField): v is JsonRecord =>
-  Object.prototype.toString.call(v) === "[object Object]";
-
-export const num = (v: WireField, fallback = 0) => (isNumber(v) ? v : fallback);
-export const str = (v: WireField, fallback = "") => (isString(v) ? v : fallback);
+export const num = (v: WireField, fallback = 0) => (isJsonNumber(v) ? v : fallback);
+export const str = (v: WireField, fallback = "") => (isJsonString(v) ? v : fallback);
 
 export const rec = (v: WireField) => {
   const none: JsonRecord = {};
 
-  return isRecord(v) ? v : none;
+  return isJsonObject(v) ? v : none;
 };
 
 export const arr = (v: WireField) => {
@@ -127,7 +120,7 @@ export const packRun = (run: Run) => {
 export const unpackRun = (v: JsonValue | undefined) => {
   const r = rec(v);
 
-  if (!isNumber(r.id)) {
+  if (!isJsonNumber(r.id)) {
     return null;
   }
 

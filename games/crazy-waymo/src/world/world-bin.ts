@@ -1,3 +1,5 @@
+import { isJsonNumber, isJsonObject } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
 import * as THREE from "three";
 
 import type { CityRestPayload, MatRec } from "./city.ts";
@@ -5,8 +7,6 @@ import type { PackedGeometry, QPos } from "./quantized-geometry.ts";
 import type { PackedLots, PackedPlans } from "./parcel-pack.ts";
 import type { CityGenPayload } from "./gen-worker.ts";
 import { delay } from "../shared/wait.ts";
-import { isFiniteJsonNumber, isJsonObject } from "../shared/json.ts";
-import type { JsonValue } from "../shared/json.ts";
 import { paced, range } from "../shared/paced.ts";
 
 export const WORLD_REV = 98;
@@ -139,7 +139,7 @@ const bufferSpecOf = (spec: JsonValue) => {
   const type = BUF_TYPES.find((t) => t === spec.type);
   const { length } = spec;
 
-  if (type === undefined || !isFiniteJsonNumber(length)) {
+  if (type === undefined || !isJsonNumber(length)) {
     throw new Error("world bin: buffer spec needs a known type and a length");
   }
 

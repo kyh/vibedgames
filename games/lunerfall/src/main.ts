@@ -1,6 +1,6 @@
 import type { Types } from "phaser";
 import { Game, Scale, WEBGL } from "phaser";
-import { pauseGame, probeWebGL, setPauseHandlers, showWebGLVeil } from "@repo/embed";
+import { pauseGame, requireWebGL, setPauseHandlers, watchContextLoss } from "@repo/embed";
 
 import { sfx } from "./audio/sfx.ts";
 import { BASE_H, BASE_W } from "./config.ts";
@@ -32,22 +32,11 @@ const config: Types.Core.GameConfig = {
   type: WEBGL,
 };
 
-const webgl = probeWebGL();
-
-if (!webgl.ok) {
-  showWebGLVeil(webgl);
-  throw new Error(`WebGL unavailable: ${webgl.reason}`);
-}
+requireWebGL();
 
 const game = new Game(config);
 
-game.canvas.addEventListener("webglcontextlost", () => {
-  console.error("WebGL context lost");
-  showWebGLVeil(
-    { blocked: false, ok: false, reason: "context lost" },
-    "The browser stopped the graphics (usually low memory).",
-  );
-});
+watchContextLoss(game.canvas);
 
 window.__game = game;
 

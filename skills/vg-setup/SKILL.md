@@ -11,6 +11,8 @@ Use the tools your connection exposes. Look for `games_browse` for examples, `ge
 
 `playtest_run` requires a build that publishes `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__` under `?test=1`. For an uninstrumented canvas game, use `check` with `check: "canvas"` for a boot check. See the `playtest` skill for the archive upload and manual input checks.
 
+The npm packages a game itself imports (`@vibedgames/multiplayer`, `gamepad`, `playtest`, `animation-lab`) need no account: `game-playbook` → "Libraries a game installs".
+
 Continue below for local tasks such as `vg new`, interactive browser controls and `vg distribute`, or when the agent only has a shell.
 
 ## 1. Find the CLI

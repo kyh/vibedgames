@@ -1,4 +1,5 @@
 import { FixedRate } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
 
 import { APART } from "../config.ts";
 import { sfx } from "../audio/sfx.ts";
@@ -8,7 +9,6 @@ import type { CheckpointPhase } from "../net/checkpoint.ts";
 import { BURST_KINDS } from "../render/bursts.ts";
 import { fallCode } from "../render/drops.ts";
 import { GuestCopy } from "../net/guest-copy.ts";
-import type { JsonValue } from "../net/json.ts";
 import { parseHero, readNetInputs } from "../net/parse.ts";
 import { encodeBoss, encodeEnemy, encodePlayer, PROJ_KINDS, runTag } from "../net/snapshot.ts";
 import type {

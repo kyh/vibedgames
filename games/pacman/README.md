@@ -7,15 +7,19 @@ Three.js maze chase restyled as a Baymax-like plush clinic, driven by webcam fac
 ```bash
 pnpm dev:pacman   # http://localhost:5186
 pnpm --filter @repo/pacman typecheck   # tsrs --noEmit
+pnpm --filter @repo/pacman test        # netcode and maze rules, headless
+pnpm --filter @repo/pacman test:online # two real clients (party server on :8787, Chromium)
 pnpm --filter @repo/pacman build       # vite build
 pnpm --filter @repo/pacman preview     # vite preview
 ```
 
 ## Routes
 
-| URL | What     |
-| --- | -------- |
-| `/` | the game |
+| URL          | What                                  |
+| ------------ | ------------------------------------- |
+| `/`          | the game                              |
+| `?room=name` | dev server only: play in a named room |
+| `?auto`      | dev server only: an autopilot plays   |
 
 ## Controls
 

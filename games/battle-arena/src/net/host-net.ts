@@ -1,4 +1,5 @@
-import type { JsonObject } from "../data/json.ts";
+import type { JsonRecord } from "@vibedgames/multiplayer";
+
 import { FULL_SNAPSHOT_TICKS, MAX_CATCH_UP_TICKS, SIM_DT } from "../data/config.ts";
 import type { FxEvent, Unit, World } from "../sim/types.ts";
 import { step } from "../sim/world.ts";
@@ -26,7 +27,7 @@ export interface HostLink {
 export class HostNet {
   private readonly encoder = new FrameEncoder();
   private readonly inputs = new Map<string, InputBuffer>();
-  private readonly acks = new Map<string, JsonObject>();
+  private readonly acks = new Map<string, JsonRecord>();
   private readonly outFx: FxEvent[] = [];
   private readonly fxSent = new WeakSet<FxEvent>();
   private acc = 0;

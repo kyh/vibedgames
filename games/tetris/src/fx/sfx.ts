@@ -1,24 +1,8 @@
-const SOUND_KEY = "tetris:sound";
+import { createMuteSetting } from "@repo/embed";
 
-const storageGet = (key: string) => {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
+const savedSound = createMuteSetting("tetris");
 
-const storageSet = (key: string, value: string) => {
-  try {
-    window.localStorage.setItem(key, value);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-let muted = storageGet(SOUND_KEY) !== "1";
+let muted = savedSound.get();
 let paused = false;
 let ctx: AudioContext | null = null;
 const live = new Set<OscillatorNode>();
@@ -66,7 +50,7 @@ export const isMuted = () => muted;
  *  paused, so a pose-only player gets sound on resume without another gesture. */
 export const setMuted = (next: boolean) => {
   muted = next;
-  storageSet(SOUND_KEY, muted ? "0" : "1");
+  savedSound.set(muted);
 
   if (!muted) {
     ensureContext();

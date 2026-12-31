@@ -1,4 +1,4 @@
-import { pauseGame } from "@repo/embed";
+import { pauseGame, readStoredScore, writeStored } from "@repo/embed";
 import { CHAMP_BY_ID, valAt } from "../data/champions.ts";
 import { iconUrl } from "../data/icon-art.ts";
 import { abilityIcon, portrait, statusIcon } from "../data/icons.ts";
@@ -217,23 +217,7 @@ const buffChipIcon = (kind: string) => {
   return img;
 };
 
-const readBestKills = () => {
-  try {
-    return Number(localStorage.getItem("ba-best-kills") ?? "0") || 0;
-  } catch {
-    return 0;
-  }
-};
-
-const writeBestKills = (kills: number) => {
-  try {
-    localStorage.setItem("ba-best-kills", `${kills}`);
-
-    return true;
-  } catch {
-    return false;
-  }
-};
+const BEST_KILLS_KEY = "ba-best-kills";
 
 const endTitleClass = (me: Unit | null, won: boolean) => {
   if (!me) {
@@ -2171,11 +2155,11 @@ export class Hud {
     this.root.classList.add("ba-ended");
     const won = me !== null && w.winner === me.team;
     const winner = [...w.units.values()].find((u) => u.team === w.winner);
-    const best = readBestKills();
+    const best = readStoredScore(BEST_KILLS_KEY);
     const newBest = me !== null && me.kills > best;
 
     if (newBest) {
-      writeBestKills(me?.kills ?? 0);
+      writeStored(BEST_KILLS_KEY, String(me?.kills ?? 0));
     }
 
     this.endEl.hidden = false;

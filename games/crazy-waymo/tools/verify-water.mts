@@ -1,9 +1,9 @@
+import type { JsonValue } from "@vibedgames/multiplayer";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { z } from "zod";
-import type { JsonValue } from "../src/shared/json.ts";
 import { jsonObjectSchema, jsonSchema, probeSchema } from "./page-shapes.mts";
 
 const url = process.argv[2] ?? "http://localhost:5193/?time=noon&offline=1";

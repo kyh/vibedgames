@@ -76,9 +76,6 @@ export const MAX_TILT = Math.PI / 4;
 
 export const BEST_KEY = "flappy-best";
 
-/** "1" = sound ON; anything else (or absent) = muted. Muted is the default. */
-export const SOUND_KEY = "flappy-dragons:sound";
-
 /** Versioned with the wire format, so a tab still running an older build never shares a room with this one. */
 export const MP_ROOM = "flappy-dragons-v3";
 export const MP_MAX_PLAYERS = 8;

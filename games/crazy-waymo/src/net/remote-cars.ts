@@ -1,10 +1,16 @@
 import * as THREE from "three";
 
-import { Interpolator, RemoteClock, lerp, lerpAngle } from "@vibedgames/multiplayer";
-import type { Player, PlayerMap, SenderClock } from "@vibedgames/multiplayer";
+import {
+  Interpolator,
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  lerp,
+  lerpAngle,
+  RemoteClock,
+} from "@vibedgames/multiplayer";
+import type { JsonValue, Player, PlayerMap, SenderClock } from "@vibedgames/multiplayer";
 
-import { isFiniteJsonNumber, isJsonObject, isJsonString } from "../shared/json.ts";
-import type { JsonValue } from "../shared/json.ts";
 import type { RobotaxiSkin, Surface } from "../vehicle/car.ts";
 import { buildSkinBody, skinById } from "../vehicle/car.ts";
 import { TurnLean } from "../vehicle/turn-lean.ts";
@@ -48,8 +54,7 @@ export interface RemoteState extends RemotePose {
   paused: boolean;
 }
 
-const finiteOr = (v: JsonValue | undefined, fallback: number) =>
-  isFiniteJsonNumber(v) ? v : fallback;
+const finiteOr = (v: JsonValue | undefined, fallback: number) => (isJsonNumber(v) ? v : fallback);
 
 /** A peer's player state, or null when it holds no usable transform — or, for
  *  a live peer, no server-clock stamp to place and date it by. A `staged`
@@ -63,11 +68,11 @@ export const readRemoteState = (state: JsonValue | undefined, staged = false) =>
 
   const { h, msg, skin, t, x, z } = state;
 
-  if (!isFiniteJsonNumber(x) || !isFiniteJsonNumber(z) || !isFiniteJsonNumber(h)) {
+  if (!isJsonNumber(x) || !isJsonNumber(z) || !isJsonNumber(h)) {
     return null;
   }
 
-  if (!staged && !isFiniteJsonNumber(t)) {
+  if (!staged && !isJsonNumber(t)) {
     return null;
   }
 

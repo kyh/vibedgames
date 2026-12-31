@@ -1,8 +1,7 @@
-import { controlGroups, createPauseShell } from "@repo/embed";
+import { mute } from "./audio/sfx.ts";
+import { controlGroups, createPauseShell, isCoarsePointer } from "@repo/embed";
 import type { ControlMethod } from "@repo/embed";
 
-import { toggleSound, unlockAudio } from "./audio/sfx.ts";
-import { isSoundOn } from "./audio/sound-pref.ts";
 import { CONTROLS } from "./controls.ts";
 
 const METHOD_LABELS = {
@@ -305,18 +304,7 @@ let root: HTMLElement | null = null;
 
 const shell = createPauseShell({
   fadeMs: 220,
-  mute: {
-    get: () => !isSoundOn(),
-    set: (muted) => {
-      if (muted === !isSoundOn()) {
-        return;
-      }
-
-      if (toggleSound()) {
-        unlockAudio();
-      }
-    },
-  },
+  mute,
   onHide: () => {
     root?.classList.remove("shown");
     root = null;
@@ -325,7 +313,7 @@ const shell = createPauseShell({
     ensureStyle();
     root = overlay;
     overlay.id = "pacman-pause";
-    const coarse = window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+    const coarse = isCoarsePointer();
 
     const card = div("pp-card", overlay);
     buildChompRow(card);

@@ -1,8 +1,16 @@
+import { readStored } from "@repo/embed";
+import { isPlaytestRequested } from "@vibedgames/playtest";
+
 import { ITEM_BY_ID } from "../data/items.ts";
 import { abilityReadiness } from "../render/hud-readability.ts";
-import { readPreference } from "../data/preferences.ts";
 import { AbilityGuide } from "../render/ability-guide.ts";
-import { MultiplayerClient } from "@vibedgames/multiplayer";
+import {
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  MultiplayerClient,
+} from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 import {
   ARENA_BOT_FILL,
   KILL_GOAL_FFA,
@@ -26,7 +34,7 @@ import {
   step,
   tryJump,
 } from "../sim/world.ts";
-import { FRAME_EVENT, INTENT_EVENT, MULTIPLAYER_HOST, PARTY } from "../net/protocol.ts";
+import { FRAME_EVENT, INTENT_EVENT } from "../net/protocol.ts";
 import type { Intent } from "../net/protocol.ts";
 import { emptyGuestWorld, isSnapshot } from "../net/snapshot.ts";
 import { humanRoster, reconcileHostHeroes, restoreHostState, takeOver } from "../net/host-state.ts";
@@ -39,8 +47,6 @@ import { NetMirror, parseFrame } from "../net/mirror.ts";
 import { OwnHeroPredictor } from "../net/own-hero.ts";
 import type { HeldInput } from "../net/own-hero.ts";
 import type { Vec2 } from "../sim/math.ts";
-import { isJsonNumber, isJsonObject, isJsonString } from "../data/json.ts";
-import type { JsonObject, JsonValue } from "../data/json.ts";
 import type { Controls } from "../input/controls.ts";
 import type { TouchControls } from "../input/touch.ts";
 import type { ModelLibrary } from "../render/models.ts";
@@ -84,7 +90,7 @@ type Online =
 
 type Seated = Extract<Online, { kind: "guest" | "host" }>;
 
-const intentKind = (payload: JsonObject) => (isJsonString(payload.kind) ? payload.kind : "");
+const intentKind = (payload: JsonRecord) => (isJsonString(payload.kind) ? payload.kind : "");
 
 const sharedCounter = (value: JsonValue | undefined) =>
   isJsonNumber(value) && Number.isSafeInteger(value) && value >= 0 ? value : 0;
@@ -136,7 +142,7 @@ export const chosenChamp = () => {
     return fromUrl;
   }
 
-  const stored = readPreference("ba-champ");
+  const stored = readStored("ba-champ");
 
   if (stored !== null && stored !== "" && CHAMP_BY_ID[stored]) {
     return stored;
@@ -229,12 +235,11 @@ export class GameScene {
       this.world = emptyGuestWorld();
       this.net = new MultiplayerClient({
         fallbackMs: ONLINE_FALLBACK_MS,
-        host: MULTIPLAYER_HOST,
         maxPlayers: ARENA_BOT_FILL,
+        offline: isPlaytestRequested(),
         onEvent: (e, p, from) => {
           this.onNetEvent(e, p, from);
         },
-        party: PARTY,
         room: opts.room,
       });
       this.mirror = new NetMirror(this.net.hostClock);
@@ -1648,7 +1653,7 @@ export const chosenName = () => {
     return fromUrl.slice(0, 14);
   }
 
-  const stored = readPreference("ba-name")?.trim();
+  const stored = readStored("ba-name")?.trim();
 
   return stored !== undefined && stored !== "" ? stored.slice(0, 14) : "Player";
 };

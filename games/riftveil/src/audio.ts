@@ -1,12 +1,17 @@
+import { createMuteSetting } from "@repo/embed";
+import type { MuteAccessor } from "@repo/embed";
+
 import { asset } from "./asset.ts";
 import { skills } from "./sim.ts";
 
 const clips = new Map<string, AudioBuffer>();
+const savedSound = createMuteSetting("riftveil");
 
 const createMixer = (playing: boolean) => {
   const ctx = new AudioContext();
   const master = ctx.createDynamicsCompressor();
   const output = ctx.createGain();
+  output.gain.value = savedSound.get() ? 0 : 1;
   master.connect(output).connect(ctx.destination);
   const ambience = ctx.createGain();
   ambience.gain.value = playing ? 0.1 : 0;
@@ -47,6 +52,16 @@ export const enableAudio = (playing: boolean) => {
   return mixer;
 };
 
+/** The speaker buttons' state. Call `set` from the tap itself, so the browser lets sound start. */
+export const createMute: (playing: () => boolean) => MuteAccessor = (playing) => ({
+  get: savedSound.get,
+  set: (muted) => {
+    savedSound.set(muted);
+    const { ctx, output } = enableAudio(playing());
+    output.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.02);
+  },
+});
+
 export const windVolume = (level: number, delay: number) => {
   if (mixer) {
     mixer.ambience.gain.setTargetAtTime(level, mixer.ctx.currentTime, delay);
@@ -76,7 +91,7 @@ const levels = new Map([
 export const sound = (name: string, volume: number, force = 0) => {
   const clip = clips.get(aliases.get(name) ?? name);
 
-  if (!mixer || !clip || !mixer.output.gain.value) {
+  if (!mixer || !clip || savedSound.get()) {
     return;
   }
 

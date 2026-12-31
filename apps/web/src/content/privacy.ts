@@ -22,7 +22,8 @@ const H = {
   use: "How we use your personal information",
 } as const;
 
-const link = (heading: string, label: string = heading) => `[${label}](#${headingId(heading)})`;
+const link = (heading: string, label: string = heading) =>
+  `[${label}](#${headingId(heading)})`;
 
 const DISCLOSED_TO =
   "Service providers; Professional advisors; Authorities and others; Business transferees";
@@ -81,7 +82,7 @@ const sections: Section[] = [
         "**Chat and other artificial intelligence (“AI”) technologies**, such as those provided by third-party AI model providers, that generate assets and play games to operate the asset-generation and automated-playtest features that you can use to create images, video, audio and 3D models with `vg generate`, and to have a model play your game with `vg playtest run`, through the Service. These AI model providers and other third parties may access and use your prompts, the settings and files you submit for generation, the files the models generate, and the game-state snapshots and questions a playtest sends, to facilitate the provision of the Service.",
       ),
       p(
-        "Our generation provider passes each request on to the model you choose, which another company may operate. Our servers stream uploaded generation inputs and archives for hosted game checks to that provider’s storage, and the provider hosts them, and the files it generates, under its own terms and retention policies. When you inspect, optimize or merge a 3D model with `vg asset`, our servers fetch it from that storage, process it in memory, and put the result back in the same storage, where the provider hosts it the same way. When another `vg asset` command (such as mastering audio, cutting a trailer, converting or retargeting a model) runs on our servers rather than on your computer, our servers fetch its input files from that storage into a short-lived container with no internet access, process them there, put the results back in the same storage and delete the container and everything in it. When the tool it needs is installed on your computer, the command runs there and the files do not reach us.",
+        "Our generation provider passes each request on to the model you choose, which another company may operate. The files you upload, whether as inputs for a generation or as a game build for a hosted check, are kept in our own file storage, and a model that needs one reads it from there. The provider hosts the files it generates, and its copies of your inputs, under its own terms and retention policies. When you inspect, optimize or merge a 3D model with `vg asset`, our servers fetch it, process it in memory, and put the result in our file storage. When another `vg asset` command (such as mastering audio, cutting a trailer, converting or retargeting a model) runs on our servers rather than on your computer, our servers fetch its input files into a short-lived container with no internet access, process them there, put the results in our file storage and delete the container and everything in it. Each file in our file storage has a long random address, and anyone who has that address can open the file until it expires. When the tool it needs is installed on your computer, the command runs there and the files do not reach us.",
       ),
       p(
         "Some of the example games we publish also offer camera controls, which use on-device machine-learning models to follow your face, hands or body. If you allow camera access, the video is analyzed in your browser and is not sent to us or to anyone else; when you turn the feature on, the game downloads the model it needs from its own subdomain or from a third-party content delivery network.",
@@ -97,7 +98,9 @@ const sections: Section[] = [
       p(
         "We may use your personal information for the following purposes or as otherwise described at the time of collection:",
       ),
-      p("**Service delivery and operations.** We may use your personal information to:"),
+      p(
+        "**Service delivery and operations.** We may use your personal information to:",
+      ),
       ul(
         "provide the Service, such as by serving the games you deploy and passing your generation and playtest requests to AI model providers;",
         "keep your generation credit balance, by recording what each generation request costs;",
@@ -113,7 +116,9 @@ const sections: Section[] = [
       ul(
         `**Direct marketing.** We may send you direct marketing communications, such as an email to let you know when you can sign up if you joined the waitlist. You may opt out of our marketing communications as described in the ${link(H.choices, "Opt-out of communications")} section below.`,
       ),
-      p("**Compliance and protection.** We may use your personal information to:"),
+      p(
+        "**Compliance and protection.** We may use your personal information to:",
+      ),
       ul(
         "comply with applicable laws, lawful requests, and legal process, such as to respond to subpoenas, investigations or requests from government authorities;",
         "protect our, your or others’ rights, privacy, safety or property (including by making and defending legal claims);",
@@ -150,8 +155,9 @@ const sections: Section[] = [
         "The per-IP counters we keep to rate-limit sign-in and other account requests each cover a minute or less, and the counters for bug reports an hour. Expired counters are deleted as new requests come in.",
         "Revoking an API key deletes it.",
         "Each game keeps only its current deployment of files: a new deploy replaces the old files. Its source keeps a history, one version per deploy, so the game can be compared and restored, and deleting a game deletes its files, its source with all its history and its records. A fork someone made of a game you had made remixable is their game, and stays when you delete yours. Players’ browsers may keep copies of the files of games they have played.",
-        "We do not store your prompts, the files you upload for generation or the files generated for you; the AI model provider that handles a request keeps those files under its own retention policies. A `vg asset` recipe that runs on your machine sends us nothing. One that runs on our servers reads its inputs into a container that is deleted when the job ends, and we keep its results for up to seven days so they can be fetched, then delete them. Those results, and the 3D models we inspect, optimize or merge, are also handed to the AI model provider’s storage, which keeps them under its own retention policies. We pass playtest snapshots on to the AI model provider and do not keep them.",
-        "We relay multiplayer messages without storing them. A room’s game state is held in memory only while players are in the room, and if a player’s connection drops we hold their seat and last state for 30 seconds so they can rejoin.",
+        "We do not store your prompts or the files a model generates for you; the AI model provider that handles a request keeps those under its own retention policies. We delete the files you upload, and the files our servers make from them (such as an optimized 3D model or a mastered audio track), 30 days after they are stored. A `vg asset` recipe that runs on your machine sends us nothing. One that runs on our servers reads its inputs into a container that is deleted when the job ends, and we also keep the job’s record and results for up to seven days so they can be fetched. We pass playtest snapshots on to the AI model provider and do not keep them.",
+        "A Blender scene you make on our servers, with its earlier versions, stays until you delete the scene.",
+        "We relay multiplayer messages without storing them. While players are in a room, we save a copy of the game state they share so the room survives a restart of our servers, and delete it when the room empties. If a player’s connection drops we hold their seat and last state for 30 seconds so they can rejoin.",
         "A bug report stays on GitHub as a public issue until you ask us to delete it.",
         "Waitlist entries stay until you ask us to remove them.",
       ),
@@ -185,7 +191,7 @@ const sections: Section[] = [
         "**Business transferees.** We may disclose personal information in the context of actual or prospective business transactions (e.g., investments in Vibedgames, financing of Vibedgames, or the sale, transfer or merger of all or part of Vibedgames or its assets). For example, we may need to share certain personal information with prospective counterparties and their advisers. We may also disclose your personal information to an acquirer, successor, or assignee of Vibedgames as part of any merger, acquisition, sale of assets, or similar transaction, and/or in the event of an insolvency, bankruptcy, or receivership in which personal information is transferred to one or more third parties as one of our business assets.",
       ),
       p(
-        "**Other users and the public.** Your games and other user-generated content and input data are visible to other users of the Service and the public as follows: anyone who visits a game’s address can play it, download its files and see its name; new games are remixable unless you turn that off, so anyone can read and download the source of a remixable game's latest deploy and fork it into a game of their own (never the earlier versions); a game you make private shows its source only to you; the other players in a multiplayer room receive the messages your game sends; and a bug report your agent sends becomes a public issue in our GitHub repository. A report does not name your account, and we take out email addresses, keys and signed links we recognize, but the rest is published as written. We do not show your account’s name or email address to other users. This information can be seen, collected and used by others, including being cached, copied, screen captured or stored elsewhere by others (e.g., search engines), and we are not responsible for any such use of this information.",
+        "**Other users and the public.** Your games and other user-generated content and input data are visible to other users of the Service and the public as follows: anyone who visits a game’s address can play it, download its files and see its name; new games are remixable unless you turn that off, so anyone can read and download the source of a remixable game's latest deploy and fork it into a game of their own (never the earlier versions); a game you make private shows its source only to you; anyone who has the address of a file you uploaded, or that our servers made from one, can open it until it expires; the other players in a multiplayer room receive the messages your game sends; and a bug report your agent sends becomes a public issue in our GitHub repository. A report does not name your account, and we take out email addresses, keys and signed links we recognize, but the rest is published as written. We do not show your account’s name or email address to other users. This information can be seen, collected and used by others, including being cached, copied, screen captured or stored elsewhere by others (e.g., search engines), and we are not responsible for any such use of this information.",
       ),
     ],
     heading: H.share,
@@ -225,7 +231,7 @@ const sections: Section[] = [
         "Games on `{slug}.vibedgames.com` are made by the people who deploy them. A game may run its own code, store data in your browser, load content from other services or collect information of its own. Apart from the example games we publish, those practices are their developers’, not ours, and this Privacy Policy does not cover them.",
       ),
       p(
-        "The `vg` CLI and the tools it runs also contact third-party services directly from your computer: it checks the npm registry for a new version once a day and installs updates from it (`vg config set update.auto false` turns this off); `vg skills` reads skills from vibedgames.com, and `vg init --skills` and `vg update` download optional local copies from there. The Vibedgames Factory runs `vg init --skills` each time it starts. `vg new --template` downloads third-party templates from GitHub; the first `vg playtest` installs its browser-automation tool from npm and downloads a browser; `vg generate` and `vg asset` download results from the AI model provider’s storage, and `vg asset` downloads any file you give it as a web address. If you give the Vibedgames Factory a Steam wishlist link, it reads that public wishlist from Steam and downloads images and trailers of one game on it. It keeps them on your computer, where the AI coding tool you run it with reads them. They reach us only if that tool uses `vg asset` to take stills from a trailer and your computer has no ffmpeg, so the step runs on our servers. Those services handle these requests under their own privacy policies.",
+        "The `vg` CLI and the tools it runs also contact third-party services directly from your computer: it checks the npm registry for a new version once a day and installs updates from it (`vg config set update.auto false` turns this off); `vg skills` reads skills from vibedgames.com, and `vg init --skills` and `vg update` download optional local copies from there. Vibedgames Zero runs `vg init --skills` each time it starts. `vg new --template` downloads third-party templates from GitHub; the first `vg playtest` installs its browser-automation tool from npm and downloads a browser; `vg generate` and `vg asset` download results from the AI model provider’s storage, and `vg asset` downloads any file you give it as a web address. If you give Vibedgames Zero a Steam wishlist link, it reads that public wishlist from Steam and downloads images and trailers of one game on it. It keeps them on your computer, where the AI coding tool you run it with reads them. They reach us only if that tool uses `vg asset` to take stills from a trailer and your computer has no ffmpeg, so the step runs on our servers. Those services handle these requests under their own privacy policies.",
       ),
     ],
     heading: H.other,
@@ -265,7 +271,9 @@ const sections: Section[] = [
       p(
         "We reserve the right to modify this Privacy Policy at any time. If we make material changes to this Privacy Policy, we will notify you by updating the date of this Privacy Policy and posting it on the Service or other appropriate means. Any modifications to this Privacy Policy will be effective upon our posting the modified version (or as otherwise indicated at the time of posting). In all cases, your use of the Service after the effective date of any modified Privacy Policy indicates your acknowledging that the modified Privacy Policy applies to your interactions with the Service and our business.",
       ),
-      p("Whenever this Privacy Policy changes, we update the date at the top of this page."),
+      p(
+        "Whenever this Privacy Policy changes, we update the date at the top of this page.",
+      ),
     ],
     heading: H.changes,
   },
@@ -309,7 +317,9 @@ const sections: Section[] = [
       p(
         "**Access.** You can request a copy of the Personal Information that we have collected about you.",
       ),
-      p("**Appeal.** You can appeal our denial of any request validly submitted."),
+      p(
+        "**Appeal.** You can appeal our denial of any request validly submitted.",
+      ),
       p(
         "**Correction.** You can ask us to correct inaccurate Personal Information that we have collected about you.",
       ),
@@ -384,7 +394,13 @@ const sections: Section[] = [
           DISCLOSED_TO,
           "None",
         ],
-        ["Transactional data", "Commercial information", OPERATIONS, DISCLOSED_TO, "None"],
+        [
+          "Transactional data",
+          "Commercial information",
+          OPERATIONS,
+          DISCLOSED_TO,
+          "None",
+        ],
         [
           "Payment data",
           "Commercial information; California Customer Records",
@@ -467,7 +483,11 @@ const sections: Section[] = [
       ),
       table(
         "Our legal bases for processing",
-        ["Purpose", "Categories of personal information involved", "Legal basis"],
+        [
+          "Purpose",
+          "Categories of personal information involved",
+          "Legal basis",
+        ],
         [
           "Service delivery and operations",
           "Contact data; Profile data; Communications data; Transactional data; User-generated content and input data; Device data; Online activity data",
@@ -575,7 +595,7 @@ export const privacyDoc: Doc = {
     ),
   ],
   lead: [
-    p("Effective as of December 27, 2026."),
+    p("Effective as of December 30, 2026."),
     p(
       `To view previous versions of this Privacy Policy, see its [history on GitHub](${siteConfig.repository}/commits/main/apps/web/src/content/privacy.ts).`,
     ),

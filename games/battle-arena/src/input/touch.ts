@@ -17,11 +17,6 @@ interface Stick {
 const STICK_R = 60;
 const KNOB_R = 28;
 
-/** Boot-time input mode for instruction copy. */
-export const isTouchInput = () =>
-  "ontouchstart" in window ||
-  ("matchMedia" in window && window.matchMedia("(pointer:coarse)").matches);
-
 type BtnId = AbilityKey | "B" | "J";
 
 const BTN_KEYS: { id: BtnId; label: string }[] = [

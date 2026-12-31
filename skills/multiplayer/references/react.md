@@ -1,7 +1,5 @@
 # React usage
 
-`PARTY_HOST` is the constant defined in [SKILL.md](../SKILL.md) → Party host.
-
 ```tsx
 import {
   useMultiplayerRoom,
@@ -11,8 +9,6 @@ import {
 } from "@vibedgames/multiplayer/react";
 
 const room = useMultiplayerRoom({
-  host: PARTY_HOST,
-  party: "vg-server",
   room: "my-game-room",
 });
 

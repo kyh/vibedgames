@@ -187,9 +187,22 @@ how they fit together and how to make the result _fun_.
    For finished games, use `game-review` for one review cycle including the
    visual critic. Fix blockers and major findings, then verify the new build.
 6. **Ship when requested.** Follow `ship-ready` and `deploy` for the reviewed
-   build. In a factory run, hand off to the assigned shipper. For local work
+   build. In a Zero run, hand off to the assigned shipper. For local work
    report what was played and any outstanding hosted checks. Check phone
    controls before sharing a game players will open on mobile.
+
+## Libraries a game installs
+
+Install one when the game needs it, not before. Each works with any engine, and its skill has the setup code.
+
+| Need                                          | Install                                 | Skill           |
+| --------------------------------------------- | --------------------------------------- | --------------- |
+| People play together online                   | `npm install @vibedgames/multiplayer`   | `multiplayer`   |
+| Touch controls or a controller                | `npm install @vibedgames/gamepad`       | `gamepad`       |
+| Playtests that read real state                | `npm install @vibedgames/playtest`      | `playtest`      |
+| A page to inspect characters' animation clips | `npm install @vibedgames/animation-lab` | `animation-lab` |
+
+They expect a bundler such as Vite. Without one, set the playtest globals by hand and write touch input directly.
 
 ## The craft checklist
 

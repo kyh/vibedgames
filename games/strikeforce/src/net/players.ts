@@ -1,4 +1,4 @@
-import { Interpolator, lerp, lerpAngle } from "@vibedgames/multiplayer";
+import { Interpolator, isJsonNumber, lerp, lerpAngle } from "@vibedgames/multiplayer";
 import type { Player, SenderClock } from "@vibedgames/multiplayer";
 import { Raycaster, Vector3 } from "three";
 import type { Mesh, Object3D } from "three";
@@ -7,7 +7,6 @@ import type { StrikeforceGame, ShotHit } from "../core/types.ts";
 import { SoldierModel } from "../soldier/soldier-model.ts";
 import { BOTS, isBot } from "./rules.ts";
 import type { Point } from "./rules.ts";
-import { isNum } from "./wire.ts";
 
 export interface Pose {
   alive: boolean;
@@ -83,18 +82,25 @@ export interface PlayerEvents {
 const readReport = (p: Opponent, player: Player, sims: boolean) => {
   const s = player.state ?? {};
   const { t, x, y, z, yaw, pitch } = s;
-  const life = isNum(s.l) ? s.l : p.life;
+  const life = isJsonNumber(s.l) ? s.l : p.life;
   p.connected = player.connected !== false;
   p.alive = s.a === 1;
   p.deployed = s.d === 1;
-  p.hp = isNum(s.hp) ? s.hp : p.hp;
+  p.hp = isJsonNumber(s.hp) ? s.hp : p.hp;
 
   if (life !== p.life) {
     p.interp.clear();
     p.life = life;
   }
 
-  if (!isNum(t) || !isNum(x) || !isNum(y) || !isNum(z) || !isNum(yaw) || !isNum(pitch)) {
+  if (
+    !isJsonNumber(t) ||
+    !isJsonNumber(x) ||
+    !isJsonNumber(y) ||
+    !isJsonNumber(z) ||
+    !isJsonNumber(yaw) ||
+    !isJsonNumber(pitch)
+  ) {
     return;
   }
 

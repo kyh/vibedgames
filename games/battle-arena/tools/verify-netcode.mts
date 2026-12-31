@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { netStats } from "@vibedgames/multiplayer";
-import { isJsonNumber, isJsonObject } from "../src/data/json.ts";
+import { isJsonNumber, isJsonObject, netStats } from "@vibedgames/multiplayer";
 import { SPAWNS, CAMPS } from "../src/data/map.ts";
 import { HostNet } from "../src/net/host-net.ts";
 import { StepBlend } from "../src/sim/step-blend.ts";

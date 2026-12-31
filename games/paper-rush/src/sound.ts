@@ -1,3 +1,6 @@
+import { createMuteSetting } from "@repo/embed";
+import type { MuteAccessor } from "@repo/embed";
+
 import { heroes } from "./roster.ts";
 import type { Hero, Match, SimEvent } from "./sim.ts";
 
@@ -276,15 +279,32 @@ const resume = async (context: AudioContext) => {
   }
 };
 
+const savedSound = createMuteSetting("paper-rush");
+
 export class GameAudio {
-  muted = false;
   private bus?: Mixer;
+
+  /** The speaker buttons' state. Call `set` from the tap itself, so the browser lets sound start. */
+  readonly mute: MuteAccessor = {
+    get: savedSound.get,
+    set: (muted) => {
+      savedSound.set(muted);
+      this.unlock();
+
+      if (this.bus) {
+        const { context, master } = this.bus;
+        master.gain.setTargetAtTime(muted ? 0 : 0.52, context.currentTime, 0.006);
+      }
+
+      this.menu(false);
+    },
+  };
 
   unlock() {
     if (!this.bus && typeof AudioContext !== "undefined") {
       try {
         this.bus = mixer();
-        this.bus.master.gain.value = this.muted ? 0 : 0.52;
+        this.bus.master.gain.value = savedSound.get() ? 0 : 0.52;
       } catch {
         // WARNING: Games embedded in a restricted browser can still run without sound.
         return;
@@ -298,21 +318,8 @@ export class GameAudio {
     }
   }
 
-  toggle() {
-    this.muted = !this.muted;
-    this.unlock();
-
-    if (this.bus) {
-      this.bus.master.gain.setTargetAtTime(
-        this.muted ? 0 : 0.52,
-        this.bus.context.currentTime,
-        0.006,
-      );
-    }
-  }
-
   menu(play: boolean) {
-    if (this.muted || !this.bus) {
+    if (savedSound.get() || !this.bus) {
       return;
     }
 
@@ -327,7 +334,7 @@ export class GameAudio {
   }
 
   event(match: Match, event: SimEvent) {
-    if (this.muted || !this.bus || event.type === "link") {
+    if (savedSound.get() || !this.bus || event.type === "link") {
       return;
     }
 
@@ -405,7 +412,7 @@ export class GameAudio {
   }
 
   win(won: boolean) {
-    if (this.muted || !this.bus) {
+    if (savedSound.get() || !this.bus) {
       return;
     }
 

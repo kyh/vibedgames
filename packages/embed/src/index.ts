@@ -26,7 +26,7 @@ export {
 
 export type { PauseHandlers } from "./game.ts";
 
-export { isOfflineRequested } from "./offline.ts";
+export { createMuteSetting } from "./mute-setting.ts";
 
 export { createPauseOverlay } from "./overlay.ts";
 
@@ -55,6 +55,15 @@ export type { SoundToggleOptions } from "./sound-toggle.ts";
 
 export type { PointerSealOptions } from "./pointer-seal.ts";
 
-export { describeGpu, probeWebGL, showWebGLVeil, webglFailureMessage } from "./webgl.ts";
+export { clearStored, readStored, readStoredScore, writeStored } from "./storage.ts";
+
+export {
+  describeGpu,
+  probeWebGL,
+  requireWebGL,
+  showWebGLVeil,
+  watchContextLoss,
+  webglFailureMessage,
+} from "./webgl.ts";
 
 export type { WebGLProbe } from "./webgl.ts";

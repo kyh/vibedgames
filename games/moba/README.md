@@ -19,6 +19,7 @@ pnpm dev:moba                        # http://localhost:5182
 pnpm --filter @repo/moba typecheck
 pnpm --filter @repo/moba build
 pnpm --filter @repo/moba test        # headless sim smoke, siege bot matches, net/presentation tests (tools/)
+pnpm --filter @repo/moba test:online # two real clients (party server on :8787, Chromium)
 node tools/siege-smoke.mts 8         # more siege bot matches, with a match-length spread
 ```
 
@@ -33,10 +34,28 @@ node tools/siege-smoke.mts 8         # more siege bot matches, with a match-leng
 
 ## Options
 
-| Param        | Effect                                         |
-| ------------ | ---------------------------------------------- |
-| `?hero=<id>` | pre-select a hero on the menu                  |
-| `?auto=1`    | skip the menu, start a match immediately       |
-| `?online=1`  | with `?auto=1`, start the match in online mode |
+| Param          | Effect                                                  |
+| -------------- | ------------------------------------------------------- |
+| `?hero=<id>`   | pre-select a hero on the menu                           |
+| `?auto=1`      | skip the menu, start a match immediately                |
+| `?online=1`    | with `?auto=1`, start the match in online mode          |
+| `?room=<code>` | play online in a private room instead of the shared one |
+| `?at=<x>,<y>`  | dev server only: start your hero at that spot           |
+
+## Controls
+
+| Input                                                     | Action                        |
+| --------------------------------------------------------- | ----------------------------- |
+| WASD / arrows (touch left thumb, pad left stick or d-pad) | move                          |
+| Mouse (pad right stick)                                   | aim                           |
+| Left click, held (touch ✛, pad RT)                        | fire; a tap on ✛ aims for you |
+| Q E F R (touch ability buttons, pad X Y B RB)             | abilities, cast at the cursor |
+| Space / right click (pad A / LB)                          | dash                          |
+| V (touch ARMORY, pad Select)                              | armory, at your base          |
+| B                                                         | walk home                     |
+| Tab (touch SCORES, pad Start)                             | scores                        |
+| G                                                         | ability guide                 |
+| Escape (touch: the page's Pause)                          | pause                         |
+| 🔊 button (title screen, pause)                           | mute                          |
 
 Multiplayer: online matches auto-match into a shared room via `@vibedgames/multiplayer` (host-authoritative), eight players to a room: the next player starts a match of their own in the next one (`…~2`). The notice ribbon reads CONNECTING… until a room admits the client and RECONNECTING… while a dropped connection redials (the room holds the seat); if no room admits it within 8 s, the match is played against bots instead, as PLAY vs BOTS plays it. Guests send numbered inputs to the host alone and move their own hero the frame they press, running the sim's own movement code and easing in the host's corrections (`src/net/predict.ts`); the host streams what each 30 Hz sim step changed (`src/net/stream.ts`, ~1 KB a tick), stamped with the room's server clock, and every other body is drawn 100 ms behind the newest step the stream can deliver — further when the route's jitter needs it, with hits and deaths replayed on the same moment — interpolated (`src/net/mirror.ts`). A full keyframe in shared state serves late joiners; a promoted guest resumes from its own replica of the stream, and since every host stamps with the same clock the other guests play straight on into the new host's ticks. Rooms are namespaced by wire version (`moba-v5-…` in `src/net/protocol.ts`), so tabs on an older bundle never share a match with newer ones.

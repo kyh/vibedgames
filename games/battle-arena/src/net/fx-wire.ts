@@ -1,5 +1,6 @@
-import { isJsonNumber, isJsonObject, isJsonString } from "../data/json.ts";
-import type { JsonValue } from "../data/json.ts";
+import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
+
 import { ALL_ABILITY_KEYS } from "../sim/types.ts";
 import type { FxEvent } from "../sim/types.ts";
 

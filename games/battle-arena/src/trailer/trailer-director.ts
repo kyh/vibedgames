@@ -1,3 +1,5 @@
+import { runTrailer } from "@repo/embed/trailer";
+import type { TrailerScene } from "@repo/embed/trailer";
 import * as THREE from "three";
 import { CHAMP_BY_ID } from "../data/champions.ts";
 import { SIM_DT } from "../data/config.ts";
@@ -17,8 +19,6 @@ import type { ModelLibrary } from "../render/models.ts";
 import type { View } from "../render/view.ts";
 import { WorldView } from "../render/world-view.ts";
 import { Cues } from "./cues.ts";
-import { runTrailer } from "./trailer-shell.ts";
-import type { TrailerScene } from "./trailer-shell.ts";
 
 const SEED = 0xba_77_1e;
 const FAR_RESPAWN = 1e15;

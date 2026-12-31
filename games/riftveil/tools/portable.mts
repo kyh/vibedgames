@@ -63,12 +63,12 @@ const js = embedChunks(read(`assets/${entry}`)).replaceAll(
 );
 
 let css = read(`assets/${find("index", ".css")}`).replaceAll(
-  "/cover.png",
+  "../cover.png",
   data("cover.png", "image/png"),
 );
 
 for (const font of files.filter((file) => file.endsWith(".woff2"))) {
-  css = css.replaceAll(`/assets/${font}`, data(`assets/${font}`, "font/woff2"));
+  css = css.replaceAll(`./${font}`, data(`assets/${font}`, "font/woff2"));
 }
 
 const html = read("index.html")

@@ -29,16 +29,17 @@ pnpm --filter @repo/skyreavers build
 
 ## Controls
 
-| Input                                      | Action                     |
-| ------------------------------------------ | -------------------------- |
-| Mouse / WASD (pad left stick, touch stick) | steer                      |
-| LMB / Space (pad RT or A, touch FIRE)      | fire (heat up, jam if hot) |
-| RMB / X (pad X, touch GADGET)              | gadget                     |
-| Wheel / C / 1–4 (pad Y)                    | next gadget                |
-| F (pad B)                                  | chase the marked target    |
-| Q / E or MMB (pad LB / RB)                 | barrel roll, dodges fire   |
-| Shift (pad LT)                             | afterburner while it lasts |
-| 🔊 button (title screen, pause)            | mute                       |
+| Input                                       | Action                     |
+| ------------------------------------------- | -------------------------- |
+| Mouse / WASD (pad left stick, touch stick)  | steer                      |
+| LMB / Space (pad RT or A, touch FIRE)       | fire (heat up, jam if hot) |
+| RMB / X (pad X, touch GADGET)               | gadget                     |
+| Wheel / C / 1–4 (pad Y)                     | next gadget                |
+| F (pad B)                                   | chase the marked target    |
+| Q / E or MMB (pad LB / RB)                  | barrel roll, dodges fire   |
+| Shift (pad LT)                              | afterburner while it lasts |
+| 🔊 button (title screen, pause)             | mute                       |
+| Escape (touch: the page's Pause, pad START) | pause                      |
 
 ## Rules
 

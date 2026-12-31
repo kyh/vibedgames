@@ -1,7 +1,8 @@
+import { isJsonNumber } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
+
 import { INPUT_JITTER_TICKS, INPUT_STARVED_MS, SIM_DT } from "../data/config.ts";
 import { HALF } from "../data/map.ts";
-import { isJsonNumber } from "../data/json.ts";
-import type { JsonObject, JsonValue } from "../data/json.ts";
 import { activateItem, requestCast } from "../sim/abilities.ts";
 import type { Vec2 } from "../sim/math.ts";
 import { ALL_ABILITY_KEYS } from "../sim/types.ts";
@@ -92,7 +93,7 @@ const parseList = <T>(v: JsonValue | undefined, parse: (item: JsonValue) => T | 
 
 /** Parse a wire input field by field — a malformed or malicious client must
  *  not inject NaN/Inf or spoofed shapes into the authoritative sim. */
-export const parseInput = (wire: JsonObject) => {
+export const parseInput = (wire: JsonRecord) => {
   const { seq, tick, dash } = wire;
 
   if (!isCount(seq) || !isCount(tick)) {

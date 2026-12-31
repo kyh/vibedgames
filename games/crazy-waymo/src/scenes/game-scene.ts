@@ -1,9 +1,15 @@
 import { choosePlayerSpawn, isPlayerSpawnSafe } from "../world/player-spawn.ts";
 import * as THREE from "three";
-import { notifyGameStarted, watchControlContext } from "@repo/embed";
-import { isPlaytestRequested } from "@vibedgames/playtest";
+import {
+  createMuteSetting,
+  notifyGameStarted,
+  readStored,
+  readStoredScore,
+  watchControlContext,
+  writeStored,
+} from "@repo/embed";
 import type { NetDiagnostics } from "@vibedgames/playtest";
-import { FixedRate } from "@vibedgames/multiplayer";
+import { FixedRate, isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
 import type { MultiplayerClient, PlayerMap } from "@vibedgames/multiplayer";
 
 import { ModelCache } from "../assets/loader.ts";
@@ -70,7 +76,7 @@ import {
   WORLD_HALF_Z,
   WORLD_W,
 } from "../shared/constants.ts";
-import { isFiniteJsonNumber, isJsonObject, isJsonString, parseJsonText } from "../shared/json.ts";
+import { parseJsonText } from "../shared/json.ts";
 import { Rng } from "../shared/rng.ts";
 import type { GameMode } from "../shared/types.ts";
 import { STAGE_MARGIN } from "../trailer/scout.ts";
@@ -191,7 +197,7 @@ const NEAR_MISS_SPEED = 22;
 const CRASH_THRESHOLD = 7;
 const COUNTDOWN_STEP = 0.45;
 const BEST_KEY = "crazy-waymo:best";
-const SOUND_KEY = "crazy-waymo:sound";
+const savedSound = createMuteSetting("crazy-waymo");
 const HINT_DRIFT_KEY = "crazy-waymo:hint-drift";
 const HINT_BOOST_KEY = "crazy-waymo:hint-boost";
 
@@ -217,14 +223,6 @@ const tierHex = (tier: Parameters<typeof tierColor>[0]) => {
   return s;
 };
 
-const storageGet = (key: string) => {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
 const storedSkinIds = (raw: string | null) => {
   if (raw === null || raw === "") {
     return [];
@@ -236,16 +234,6 @@ const storedSkinIds = (raw: string | null) => {
     return Array.isArray(parsed) ? parsed.filter(isJsonString) : [];
   } catch {
     return [];
-  }
-};
-
-const storageSet = (key: string, value: string) => {
-  try {
-    window.localStorage.setItem(key, value);
-
-    return true;
-  } catch {
-    return false;
   }
 };
 
@@ -276,23 +264,16 @@ const parseSpawn = (raw: string | null) => {
 
     const { x, z, yaw, gx, gz } = value;
 
-    return isFiniteJsonNumber(x) &&
-      isFiniteJsonNumber(z) &&
-      isFiniteJsonNumber(yaw) &&
-      isFiniteJsonNumber(gx) &&
-      isFiniteJsonNumber(gz)
+    return isJsonNumber(x) &&
+      isJsonNumber(z) &&
+      isJsonNumber(yaw) &&
+      isJsonNumber(gx) &&
+      isJsonNumber(gz)
       ? { gx, gz, x, yaw, z }
       : null;
   } catch {
     return null;
   }
-};
-
-const readBest = () => {
-  const raw = storageGet(BEST_KEY);
-  const n = raw === null ? 0 : Number(raw);
-
-  return Number.isFinite(n) ? n : 0;
 };
 
 const roundNet = (v: number) => Math.round(v * 100) / 100;
@@ -565,8 +546,8 @@ export class GameScene {
   private lastDriftTier: 0 | 1 | 2 = 0;
   private countdownShown = -1;
   private readonly camFrom = new THREE.Vector3();
-  private hintDriftShown = storageGet(HINT_DRIFT_KEY) !== null;
-  private hintBoostShown = storageGet(HINT_BOOST_KEY) !== null;
+  private hintDriftShown = readStored(HINT_DRIFT_KEY) !== null;
+  private hintBoostShown = readStored(HINT_BOOST_KEY) !== null;
   private turnHold = 0;
   private solidIndex: SolidIndex | null = null;
   private physics: PhysicsWorld | null = null;
@@ -942,7 +923,7 @@ vec3 ocGerstner(vec2 p, float t) {
     this.hud.onCta(() => {
       this.handleStartPress();
     });
-    this.sfx.setMuted(storageGet(SOUND_KEY) !== "1");
+    this.sfx.setMuted(savedSound.get());
   }
 
   get camera() {
@@ -1365,7 +1346,7 @@ vec3 ocGerstner(vec2 p, float t) {
       new URLSearchParams(window.location.search).has("trailer-online");
 
     const net = connectRoom({
-      offline: (this.trailerMode && !localTrailerPeers) || isPlaytestRequested(),
+      offline: this.trailerMode && !localTrailerPeers,
       room: localTrailerPeers ? "crazy-waymo-trailer-local" : DEV_ROOM || MP_ROOM,
     });
 
@@ -1397,7 +1378,7 @@ vec3 ocGerstner(vec2 p, float t) {
     this.hud.setTimer(FARE.startTime, false);
     this.hud.setVignette(0);
     this.hud.setCombo(1, 0);
-    const best = readBest();
+    const best = readStoredScore(BEST_KEY);
     this.hud.setLanding(true);
     this.hud.showBanner({
       controls: bannerControls(),
@@ -1411,7 +1392,7 @@ vec3 ocGerstner(vec2 p, float t) {
   private setupGarages(city: CityModel) {
     this.hud.setOperator(skinById(this.skinId).label, skinById(this.skinId).accent);
 
-    for (const id of storedSkinIds(storageGet("crazy-waymo:skins-owned"))) {
+    for (const id of storedSkinIds(readStored("crazy-waymo:skins-owned"))) {
       this.ownedSkins.add(id);
     }
 
@@ -1596,7 +1577,7 @@ vec3 ocGerstner(vec2 p, float t) {
 
           this.state.score -= sk.price;
           this.ownedSkins.add(sk.id);
-          storageSet("crazy-waymo:skins-owned", JSON.stringify([...this.ownedSkins]));
+          writeStored("crazy-waymo:skins-owned", JSON.stringify([...this.ownedSkins]));
           this.hud.announceMinor(`${sk.label} UNLOCKED −$${sk.price}`, "#ffd24a");
           this.sfx.unlock();
         }
@@ -1604,7 +1585,7 @@ vec3 ocGerstner(vec2 p, float t) {
         this.skinId = sk.id;
 
         if (!this.trailerMode) {
-          storageSet("crazy-waymo:skin", sk.id);
+          writeStored("crazy-waymo:skin", sk.id);
         }
 
         this.car?.setSkin(sk.id);
@@ -1740,10 +1721,8 @@ vec3 ocGerstner(vec2 p, float t) {
     return this.sfx.muted;
   }
 
-  /** M, and the pause overlay's sound toggle. Session-only in trailer mode:
-   *  the trailer now solicits a keypress to unlock audio, and that key landing
-   *  on M must not rewrite the player's saved sound preference for the real
-   *  game. */
+  /** The title's and the pause overlay's speaker. Session-only in trailer mode, so a trailer
+   *  tap never rewrites the player's saved choice. */
   toggleMute() {
     this.sfx.setMuted(!this.sfx.muted);
 
@@ -1753,7 +1732,7 @@ vec3 ocGerstner(vec2 p, float t) {
     }
 
     if (!this.trailerMode) {
-      storageSet(SOUND_KEY, this.sfx.muted ? "0" : "1");
+      savedSound.set(this.sfx.muted);
     }
   }
 
@@ -1850,7 +1829,7 @@ vec3 ocGerstner(vec2 p, float t) {
     };
 
     const remember = !this.trailerMode && !DEV_ONLINE;
-    const remembered = remember ? parseSpawn(storageGet(SPAWN_KEY)) : null;
+    const remembered = remember ? parseSpawn(readStored(SPAWN_KEY)) : null;
 
     if (remembered && isPlayerSpawnSafe(world, remembered)) {
       return remembered;
@@ -1864,7 +1843,7 @@ vec3 ocGerstner(vec2 p, float t) {
     }
 
     if (remember) {
-      storageSet(SPAWN_KEY, JSON.stringify(spawn));
+      writeStored(SPAWN_KEY, JSON.stringify(spawn));
     }
 
     return spawn;
@@ -2600,14 +2579,14 @@ vec3 ocGerstner(vec2 p, float t) {
 
       if (this.turnHold > 0.8) {
         this.hintDriftShown = true;
-        storageSet(HINT_DRIFT_KEY, "1");
+        writeStored(HINT_DRIFT_KEY, "1");
         this.hud.announceMinor("BRAKE + STEER TO DRIFT", "#ffd147");
       }
     }
 
     if (!this.hintBoostShown && car.boostMeter >= CAR.boostMax) {
       this.hintBoostShown = true;
-      storageSet(HINT_BOOST_KEY, "1");
+      writeStored(HINT_BOOST_KEY, "1");
       this.hud.announceMinor(this.touchUi ? "TAP BOOST!" : "SHIFT — BOOST!", "#ffd147");
     }
   }
@@ -2801,8 +2780,8 @@ vec3 ocGerstner(vec2 p, float t) {
       this.hud.showCombo(`+$${reward.gross}`);
       const score = this.state.displayScore;
 
-      if (!this.trailerMode && score > readBest()) {
-        storageSet(BEST_KEY, String(score));
+      if (!this.trailerMode && score > readStoredScore(BEST_KEY)) {
+        writeStored(BEST_KEY, String(score));
       }
 
       this.sayRiderLine("dropoff");

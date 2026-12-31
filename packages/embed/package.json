@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./host": "./src/host.ts"
+    "./host": "./src/host.ts",
+    "./trailer": "./src/trailer.ts"
   },
   "scripts": {
     "clean": "rm -rf .cache .turbo dist node_modules",

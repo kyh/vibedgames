@@ -8,6 +8,8 @@ Stardew-like farming RPG in Phaser — farming, fishing, mine combat, animals, N
 pnpm dev:farm        # http://localhost:5191
 pnpm --filter @repo/farm typecheck
 pnpm --filter @repo/farm build
+pnpm --filter @repo/farm test        # journal, save and world rules, headless
+pnpm --filter @repo/farm test:online # two real clients (party server on :8787, Chromium)
 ```
 
 ## Routes
@@ -25,6 +27,7 @@ Multiplayer: shared farm via `@vibedgames/multiplayer` (auto-join, offline solo 
 
 - WASD / arrows — move (SHIFT runs)
 - E / SPACE or click — use tool / interact
+- Escape — close what is open, then pause
 - 1–9 or scroll — switch tools
 - I — inventory and seasonal journal
 - 🔊 button on the title screen and pause menu — sound on / off

@@ -1,6 +1,6 @@
-import { parseJson } from "@vibedgames/multiplayer";
+import { readStored, readStoredScore, writeStored } from "@repo/embed";
+import { isJsonNumber, isJsonObject, isJsonString, parseJson } from "@vibedgames/multiplayer";
 
-import { isJsonNumber, isJsonObject, isJsonString } from "../net/json.ts";
 import type { HeroName } from "./animations.ts";
 
 export interface MetaState {
@@ -67,15 +67,7 @@ export const runBonuses = (m: MetaState) => ({
   hearts: upgradeLevel(m, "vitality"),
 });
 
-export const saveMeta = (m: MetaState) => {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(m));
-
-    return true;
-  } catch {
-    return false;
-  }
-};
+export const saveMeta = (m: MetaState) => writeStored(KEY, JSON.stringify(m));
 
 export const buyUpgrade = (m: MetaState, id: string) => {
   const up = UPGRADES.find((u) => u.id === id);
@@ -130,7 +122,7 @@ const fresh: () => MetaState = () => ({
 
 export const loadMeta: () => MetaState = () => {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = readStored(KEY);
 
     if (raw === null || raw === "") {
       return fresh();
@@ -172,15 +164,7 @@ export const isUnlocked = (m: MetaState, name: HeroName) =>
 
 const SCORE_KEY = "lunerfall.bestscore.v1";
 
-export const loadBestScore = () => {
-  try {
-    const v = Number(localStorage.getItem(SCORE_KEY));
-
-    return Number.isFinite(v) ? v : 0;
-  } catch {
-    return 0;
-  }
-};
+export const loadBestScore = () => readStoredScore(SCORE_KEY);
 
 export const recordBestScore = (score: number) => {
   const best = loadBestScore();
@@ -189,11 +173,7 @@ export const recordBestScore = (score: number) => {
     return best;
   }
 
-  try {
-    localStorage.setItem(SCORE_KEY, String(score));
-  } catch {
-    return score;
-  }
+  writeStored(SCORE_KEY, String(score));
 
   return score;
 };

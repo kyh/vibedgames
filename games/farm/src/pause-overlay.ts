@@ -1,4 +1,4 @@
-import { controlGroups, createPauseShell } from "@repo/embed";
+import { controlGroups, createPauseShell, isCoarsePointer } from "@repo/embed";
 import type { ControlMethod } from "@repo/embed";
 
 import { CONTROLS } from "./controls.ts";
@@ -392,7 +392,7 @@ const openHelp = (host: HTMLElement) => {
 
 const renderSign = (root: HTMLElement) => {
   root.id = "farm-pause";
-  const coarse = window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+  const coarse = isCoarsePointer();
 
   const hang = div("fp-hang", root);
   const ropes = div("fp-ropes", hang);
