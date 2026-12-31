@@ -1,6 +1,6 @@
 import { openAsBlob, statSync } from "node:fs";
 
-import { MAX_FORWARD_UPLOAD_BYTES } from "@repo/contract/games/games-schema";
+import { MAX_UPLOAD_BODY } from "@repo/contract/games/games-schema";
 
 import type { createClient } from "./api.ts";
 import type { LocalFile } from "./media-args.ts";
@@ -10,10 +10,9 @@ type Client = ReturnType<typeof createClient>;
 const mb = (bytes: number) => Math.ceil(bytes / (1024 * 1024));
 
 /**
- * Upload one local file as a model input. `generate.upload` opens a storage
- * slot and answers with a signed URL on the API's own host, which streams the
- * bytes on to it, so this only ever talks to the API. The returned file URL is
- * stable and can be reused across runs without re-uploading.
+ * Upload one local file as a model input, through the signed URL on the API's
+ * own host that `generate.upload` answers with. The returned file URL can be
+ * reused across runs without re-uploading, for the 30 days the file is kept.
  */
 export const uploadFile: (client: Client, file: LocalFile) => Promise<string> = async (
   client,
@@ -21,9 +20,9 @@ export const uploadFile: (client: Client, file: LocalFile) => Promise<string> = 
 ) => {
   const { size } = statSync(file.path);
 
-  if (size > MAX_FORWARD_UPLOAD_BYTES) {
+  if (size > MAX_UPLOAD_BODY) {
     throw new Error(
-      `${file.filename} is ${mb(size)} MB, over the ${mb(MAX_FORWARD_UPLOAD_BYTES)} MB a local file can be uploaded; pass a URL generate returned instead, or, for a \`vg asset\` recipe, install its tool and run it locally.`,
+      `${file.filename} is ${mb(size)} MB, over the ${mb(MAX_UPLOAD_BODY)} MB a local file can be uploaded; pass a URL generate returned instead, or, for a \`vg asset\` recipe, install its tool and run it locally.`,
     );
   }
 

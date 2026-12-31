@@ -97,6 +97,7 @@ const recipeContainer = (image: RecipeImage) =>
         const staged = await runInOrder(body.files, async (file, index) => ({
           field: file.field,
           name: await stageFile(
+            this.env.GAMES_BUCKET,
             file,
             index,
             async (name, stream) =>

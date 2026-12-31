@@ -149,7 +149,6 @@ const media = {
   falDocsBaseUrl: `${upstream.origin}/docs`,
   falPlatformBaseUrl: `${upstream.origin}/platform`,
   falQueueBaseUrl: `${upstream.origin}/queue`,
-  falStorageBaseUrl: `${upstream.origin}/storage`,
 };
 
 const fetchedUrls = () => upstream.requests.map((request) => targetOf(request.url));
@@ -221,10 +220,9 @@ describe("forward path", () => {
       assert.deepEqual(fetchedUrls(), [], path);
     });
 
-    const elsewhere: { path: string; target: "platform" | "storage" | "docs" }[] = [
+    const elsewhere: { path: string; target: "platform" | "docs" }[] = [
       { path: "/v1/models/Fal%2Dai", target: "platform" },
       { path: "/v1/models/a,b;c", target: "platform" },
-      { path: "/storage/upload/Initiate%20Now", target: "storage" },
       { path: "/docs/MCP", target: "docs" },
     ];
 
@@ -558,52 +556,31 @@ describe("forward errors", () => {
 describe("generate.upload", () => {
   const signing = { baseUrl: "https://vibedgames.com", secret: "test-secret" };
 
-  test("opens a storage slot and hands back our signed URL for it", async () => {
+  test("signs a PUT for the file its URL serves, asking no provider", async () => {
     await stubFal();
-    routes = {
-      ...routes,
-      other: json(200, {
-        file_url: "https://media.example/file.png",
-        upload_url: "https://storage.example/slot?token=1",
-      }),
-    };
 
     const slot = await call(
       generateRouter.upload,
-      { contentType: "image/png", fileName: "ref.png" },
-      { context: { ...contextAs("user"), signing } },
+      { contentType: "image/png", fileName: "my ref.png" },
+      {
+        context: {
+          ...contextAs("user"),
+          media: undefined,
+          r2: { bucket: d1.bucket, siteUrl: "https://www.vibedgames.com" },
+          signing,
+        },
+      },
     );
 
-    assert.strictEqual(slot.fileUrl, "https://media.example/file.png");
+    assert.match(
+      slot.fileUrl,
+      /^https:\/\/www\.vibedgames\.com\/files\/[0-9a-f-]{36}\/my_ref\.png$/u,
+    );
     assert.deepStrictEqual(slot.headers, { "content-type": "image/png" });
     const upload = new URL(slot.uploadUrl);
     assert.strictEqual(upload.origin + upload.pathname, "https://vibedgames.com/api/upload");
-    assert.strictEqual(upload.searchParams.get("to"), "https://storage.example/slot?token=1");
-    const [asked] = upstream.requests;
-    assert.strictEqual(asked && targetOf(asked.url).pathname, "/storage/upload/initiate");
-    assert.deepStrictEqual(JSON.parse(asked?.body ?? "null"), {
-      content_type: "image/png",
-      file_name: "ref.png",
-    });
-  });
-
-  test("refuses a slot that is not HTTPS", async () => {
-    await stubFal();
-    routes = {
-      ...routes,
-      other: json(200, {
-        file_url: "http://media.example/file.png",
-        upload_url: "https://storage.example/slot",
-      }),
-    };
-    await assert.rejects(
-      call(
-        generateRouter.upload,
-        { contentType: "image/png", fileName: "ref.png" },
-        { context: { ...contextAs("user"), signing } },
-      ),
-      { code: "BAD_GATEWAY" },
-    );
+    assert.strictEqual(`/${upload.searchParams.get("key")}`, new URL(slot.fileUrl).pathname);
+    assert.deepStrictEqual(upstream.requests, []);
   });
 });
 

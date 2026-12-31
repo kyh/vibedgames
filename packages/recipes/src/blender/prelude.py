@@ -36,7 +36,8 @@ def import_model(path):
     actions_before = set(bpy.data.actions)
     ext = os.path.splitext(path)[1].lower()
     if ext in (".glb", ".gltf"):
-        bpy.ops.import_scene.gltf(filepath=path)
+        # It would add a sphere to draw bones with, bigger than most characters.
+        bpy.ops.import_scene.gltf(filepath=path, disable_bone_shape=True)
     elif ext == ".fbx":
         bpy.ops.import_scene.fbx(filepath=path, use_anim=True, automatic_bone_orientation=False)
     elif ext == ".obj":

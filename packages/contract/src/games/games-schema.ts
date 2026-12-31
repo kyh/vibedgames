@@ -6,10 +6,9 @@ export const MAX_FILE_SIZE = 10 * 1024 * 1024;
 export const MAX_TOTAL_SIZE = 200 * 1024 * 1024;
 export const MAX_FILE_COUNT = 500;
 export const MAX_SOURCE_SIZE = 100 * 1024 * 1024;
-export const MAX_UPLOAD_BODY = 100 * 1024 * 1024;
 
-/** The largest file `/api/upload` forwards on to generate storage, in bytes. */
-export const MAX_FORWARD_UPLOAD_BYTES = 50 * 1024 * 1024;
+/** The largest body `/api/upload` takes, in bytes. */
+export const MAX_UPLOAD_BODY = 100 * 1024 * 1024;
 
 const slugSchema = z
   .string()

@@ -1,6 +1,6 @@
 ---
 name: release
-description: 'Ship Vibedgames to any of its release channels, picked per run: the npm packages (`vibedgames` CLI, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`, `@vibedgames/animation-lab`, `@vibedgames/factory`; CI publishes them on a tag), the OpenAI plugin zip (ChatGPT/Codex directory), the Claude directory connector, and the MCP Registry entry. Detects which channels changed since their last release and asks which to ship. Use when the user wants to release, publish, resubmit or ship a new version. Args optional: targets and bump, e.g. "release cli minor", "release openai", "release claude", "release npm patch", "release all".'
+description: 'Ship Vibedgames to any of its release channels, picked per run: the npm packages (`vibedgames` CLI, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`, `@vibedgames/animation-lab`, `@vibedgames/zero`; CI publishes them on a tag), the OpenAI plugin zip (ChatGPT/Codex directory), the Claude directory connector, and the MCP Registry entry. Detects which channels changed since their last release and asks which to ship. Use when the user wants to release, publish, resubmit or ship a new version. Args optional: targets and bump, e.g. "release cli minor", "release openai", "release claude", "release npm patch", "release all".'
 allowed-tools: Bash(*), Read, Edit, Write, AskUserQuestion
 ---
 
@@ -17,12 +17,12 @@ Ship one or more release channels. Each channel has its own version, change path
 | `gamepad`       | `@vibedgames/gamepad` on npm                               | `packages/gamepad/package.json`            | `packages/gamepad`                   | `@vibedgames/gamepad@`       |
 | `animation-lab` | `@vibedgames/animation-lab` on npm                         | `packages/animation-lab/package.json`      | `packages/animation-lab`             | `@vibedgames/animation-lab@` |
 | `playtest`      | `@vibedgames/playtest` on npm                              | `packages/playtest/package.json`           | `packages/playtest`                  | `@vibedgames/playtest@`      |
-| `factory`       | `@vibedgames/factory` + five platform packages on npm      | `apps/factory/package.json`                | `apps/factory`                       | `@vibedgames/factory@`       |
+| `zero`          | `@vibedgames/zero` + five platform packages on npm         | `apps/zero/package.json`                   | `apps/zero`                          | `@vibedgames/zero@`          |
 | `openai`        | zip for the ChatGPT/Codex plugin directory (manual upload) | `apps/openai-plugin/plugin.json` `version` | `apps/openai-plugin`, `skills`       | `openai-plugin@`             |
 | `claude`        | Claude directory connector listing (manual form)           | none: `/mcp` deploys with every push       | `apps/web/src/lib/mcp*.ts`, `skills` | `claude-connector@<date>`    |
 | `registry`      | MCP Registry entry (`mcp-publisher publish`)               | `server.json` `version`                    | `server.json`                        | `mcp-registry@`              |
 
-Aliases: `npm` = cli + multiplayer + gamepad + playtest + animation-lab + factory; `directories` = openai + claude; `all` = every target.
+Aliases: `npm` = cli + multiplayer + gamepad + playtest + animation-lab + zero; `directories` = openai + claude; `all` = every target.
 
 - Current branch: !`git rev-parse --abbrev-ref HEAD`
 - Working tree: !`git status --short`
@@ -43,7 +43,7 @@ Start every run with `pnpm verify` on a clean tree. A red gate stops the release
 
 ## npm targets: process
 
-CI publishes; this section prepares the release and pushes its tags. `.github/workflows/publish.yml` runs on a tag `<npm name>@<version>`: it checks the tag names a commit on main whose `package.json` carries that version, builds, and publishes over npm trusted publishing (no token, provenance attached). `@vibedgames/factory` builds on a macOS runner with zig, runs its darwin-arm64 binary, then publishes the five `@vibedgames/factory-*` packages before itself. A version already on npm is skipped, so a failed run can be re-run.
+CI publishes; this section prepares the release and pushes its tags. `.github/workflows/publish.yml` runs on a tag `<npm name>@<version>`: it checks the tag names a commit on main whose `package.json` carries that version, builds, and publishes over npm trusted publishing (no token, provenance attached). `@vibedgames/zero` builds on a macOS runner with zig, runs its darwin-arm64 binary, then publishes the five `@vibedgames/zero-*` packages before itself. A version already on npm is skipped, so a failed run can be re-run.
 
 ### 1. Preflight
 
@@ -51,7 +51,7 @@ Run in parallel:
 
 - `git status --porcelain` — if dirty in unrelated files, surface and ask whether to proceed.
 - `git fetch origin main && git status -sb` — must be on `main`, level with `origin/main`. CI refuses a tag on a commit that is not on main.
-- `npm view <pkg> version` for each candidate (`vibedgames`, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`, `@vibedgames/animation-lab`, `@vibedgames/factory`) — current published.
+- `npm view <pkg> version` for each candidate (`vibedgames`, `@vibedgames/multiplayer`, `@vibedgames/gamepad`, `@vibedgames/playtest`, `@vibedgames/animation-lab`, `@vibedgames/zero`) — current published.
 - The release set is what "Choosing what ships" picked: a single changed package (e.g. only `@vibedgames/gamepad`) still ships. Stop only if _every_ candidate dropped (nothing to release).
 
 ### 2. Bump
@@ -75,7 +75,7 @@ Keep bullets terse — sacrifice grammar for concision. Drop noise like "fix typ
 
 ### 4. Build check
 
-`pnpm install`, then `pnpm turbo run build --filter=<pkg-name>` for each target (for `factory`, `pnpm -F @vibedgames/factory build:npm`; `factory-native.yml` already proved the native build on the PR), so a broken build stops here. CI builds again from the tag; nothing local ships.
+`pnpm install`, then `pnpm turbo run build --filter=<pkg-name>` for each target (for `zero`, `pnpm -F @vibedgames/zero build:npm`; `zero-native.yml` already proved the native build on the PR), so a broken build stops here. CI builds again from the tag; nothing local ships.
 
 ### 5. Commit, push, tag
 
@@ -98,9 +98,11 @@ The push to main deploys whatever it touches (Workers through Cloudflare Workers
 
 ### 6. Watch and verify
 
-`gh run list --workflow publish.yml --limit 5`, then `gh run watch <id> --exit-status` for each tag's run. Once green, `npm view <pkg> dist-tags` must show the new version (for `factory`, also `npm view @vibedgames/factory-darwin-arm64@<version> version`, which a prerelease under `next` also answers). Registry can lag a few seconds; retry once after `sleep 5` before flagging.
+`gh run list --workflow publish.yml --limit 5`, then `gh run watch <id> --exit-status` for each tag's run. Once green, `npm view <pkg> dist-tags` must show the new version (for `zero`, also `npm view @vibedgames/zero-darwin-arm64@<version> version`, which a prerelease under `next` also answers). Registry can lag a few seconds; retry once after `sleep 5` before flagging.
 
 A red run publishes nothing past its failure, but a native package's run may already have published some platform packages before it. If the cause is in CI or on npm (a missing trusted publisher), fix it and `gh run rerun <id>`; already-published packages are skipped, and the rerun builds from the same commit. If the cause is in the release commit, check `npm view <each package of that release>@<version> version` first: only if every one fails with `npm error code E404` and the failed run's log (`gh run view <id> --log`) shows no `npm publish` that succeeded may you delete the tag (`git push origin :refs/tags/<tag> && git tag -d <tag>`), fix on main, and tag the same version again. If any answers, that version is spent, since a retag would skip it and ship a mix of two commits' builds: fix on main and cut the next patch. Any other failure (a timeout, a 5xx) settles nothing: try again later.
+
+A package npm has never seen can't be published by CI: a trusted publisher can only be set on a package that exists. The owner publishes a placeholder `0.0.0` of each new name by hand, runs the `npm trust` command below for each, and the first tag follows within two days, before the unused trust expires. `@vibedgames/zero` is six names.
 
 `npm error code ENEEDAUTH` at Publish means the package's trusted publisher is missing or expired (a trust config no publish has used expires). Only the owner can re-create it, with 2FA: hand them `npx -y npm@latest trust github <name> --repo kyh/vibedgames --file publish.yml --allow-publish -y`, then `gh run rerun <id>`.
 

@@ -291,7 +291,7 @@ export class SceneContainer extends DurableObject<Env> {
 
     const staged = await runInOrder(call.files, async (file, index) => ({
       field: file.field,
-      name: await stageFile(file, index, put),
+      name: await stageFile(this.env.GAMES_BUCKET, file, index, put),
     }));
 
     const { params } = call;

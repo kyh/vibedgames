@@ -1,5 +1,18 @@
 [
   {
+    "id": "expire-files-after-30-days",
+    "enabled": true,
+    "conditions": {
+      "prefix": "files/"
+    },
+    "deleteObjectsTransition": {
+      "condition": {
+        "type": "Age",
+        "maxAge": 2592000
+      }
+    }
+  },
+  {
     "id": "expire-image-inputs-after-1-day",
     "enabled": true,
     "conditions": {

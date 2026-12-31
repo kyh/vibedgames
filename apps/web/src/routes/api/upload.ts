@@ -1,4 +1,4 @@
-import { MAX_FORWARD_UPLOAD_BYTES, MAX_UPLOAD_BODY } from "@repo/contract/games/games-schema";
+import { MAX_UPLOAD_BODY } from "@repo/contract/games/games-schema";
 import { verifyUploadUrl } from "@repo/service/storage/signed-urls";
 import { createFileRoute } from "@tanstack/react-router";
 
@@ -33,29 +33,11 @@ const handler = async (request: Request) => {
     return jsonError(413, "PAYLOAD_TOO_LARGE", "payload too large");
   }
 
-  if ("url" in allowed.target) {
-    if (length > MAX_FORWARD_UPLOAD_BYTES) {
-      return jsonError(413, "PAYLOAD_TOO_LARGE", "payload too large");
-    }
-
-    const forwarded = await fetch(allowed.target.url, {
-      body: await request.arrayBuffer(),
-      headers: { "content-type": allowed.contentType },
-      method: "PUT",
-    });
-
-    if (!forwarded.ok) {
-      return jsonError(502, "BAD_GATEWAY", `storage refused the upload (${forwarded.status})`);
-    }
-
-    return new Response(null, { status: 200 });
-  }
-
   const { readable, writable } = new FixedLengthStream(length);
   const env = getCloudflareEnv();
   await Promise.all([
     (request.body ?? new Blob([]).stream()).pipeTo(writable),
-    env.GAMES_BUCKET.put(allowed.target.key, readable, {
+    env.GAMES_BUCKET.put(allowed.key, readable, {
       httpMetadata: { contentType: allowed.contentType },
     }),
   ]);

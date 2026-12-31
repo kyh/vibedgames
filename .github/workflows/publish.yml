@@ -3,14 +3,14 @@ name: Publish
 # Pushing a tag `<npm name>@<version>` publishes that package at that version, from the tagged
 # commit, over npm trusted publishing: OIDC, no token, provenance attached. The tag must name a
 # commit on main whose package.json carries that version; a version already on npm is skipped, so
-# a failed run can be re-run. `@vibedgames/factory` builds on a Mac runner the way it builds on the
+# a failed run can be re-run. `@vibedgames/zero` builds on a Mac runner the way it builds on the
 # owner's Mac (scriptc cross-links every platform with zig), and its darwin-arm64 binary must run
 # before anything ships.
 on:
   push:
     tags:
       - "vibedgames@*"
-      - "@vibedgames/factory@*"
+      - "@vibedgames/zero@*"
       - "@vibedgames/gamepad@*"
       - "@vibedgames/multiplayer@*"
       - "@vibedgames/animation-lab@*"
@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   publish:
-    runs-on: ${{ startsWith(github.ref_name, '@vibedgames/factory@') && 'macos-latest' || 'ubuntu-latest' }}
+    runs-on: ${{ startsWith(github.ref_name, '@vibedgames/zero@') && 'macos-latest' || 'ubuntu-latest' }}
     # npm's trusted publisher names this environment: no other job can publish.
     environment: npm
     permissions:
@@ -51,7 +51,7 @@ jobs:
           version="${TAG##*@}"
           case "$name" in
             vibedgames) dir=apps/cli ;;
-            @vibedgames/factory) dir=apps/factory ;;
+            @vibedgames/zero) dir=apps/zero ;;
             @vibedgames/gamepad) dir=packages/gamepad ;;
             @vibedgames/multiplayer) dir=packages/multiplayer ;;
             @vibedgames/animation-lab) dir=packages/animation-lab ;;
@@ -74,7 +74,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Zig
-        if: steps.tag.outputs.name == '@vibedgames/factory'
+        if: steps.tag.outputs.name == '@vibedgames/zero'
         run: |
           curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-aarch64-macos-${ZIG_VERSION}.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/zig-aarch64-macos-${ZIG_VERSION}" >> "$GITHUB_PATH"
@@ -83,19 +83,19 @@ jobs:
         env:
           NAME: ${{ steps.tag.outputs.name }}
         run: |
-          if [ "$NAME" = @vibedgames/factory ]; then
-            pnpm -F @vibedgames/factory build:native
-            pnpm -F @vibedgames/factory build:npm
-            file apps/factory/dist/native/*/bin/*
+          if [ "$NAME" = @vibedgames/zero ]; then
+            pnpm -F @vibedgames/zero build:native
+            pnpm -F @vibedgames/zero build:npm
+            file apps/zero/dist/native/*/bin/*
           else
             pnpm turbo run build --filter="$NAME"
           fi
 
       - name: Smoke the darwin-arm64 build
-        if: steps.tag.outputs.name == '@vibedgames/factory'
-        working-directory: apps/factory
+        if: steps.tag.outputs.name == '@vibedgames/zero'
+        working-directory: apps/zero
         run: |
-          bin=dist/native/factory-darwin-arm64/bin/vgf
+          bin=dist/native/zero-darwin-arm64/bin/vgz
           "$bin" --help
           if "$bin" status no-such-game; then exit 1; fi
 
@@ -124,12 +124,12 @@ jobs:
               exit 1
             fi
           }
-          if [ "$NAME" = @vibedgames/factory ]; then
-            # The platform packages first: the factory names each as an optional dependency.
-            for dir in apps/factory/dist/native/factory-*/; do
+          if [ "$NAME" = @vibedgames/zero ]; then
+            # The platform packages first: Zero names each as an optional dependency.
+            for dir in apps/zero/dist/native/zero-*/; do
               publish "@vibedgames/$(basename "$dir")" "$dir"
             done
-            publish @vibedgames/factory apps/factory/dist/npm/factory
+            publish @vibedgames/zero apps/zero/dist/npm/zero
           else
             # pnpm packs the tarball so catalog: and workspace: ranges become versions.
             (cd "$DIR" && pnpm pack --pack-destination "$RUNNER_TEMP/pack")

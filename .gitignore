@@ -46,16 +46,16 @@ yarn-error.log*
 # turbo
 .turbo
 
-# game factory (apps/factory) — generated per-game agent workspaces
-apps/factory/.workspaces/
+# Vibedgames Zero (apps/zero) — generated per-game agent workspaces
+apps/zero/.workspaces/
 
 # claude
 .claude/scheduled_tasks.lock
 .claude/worktrees
 .playwright-mcp
 
-# factory per-game blackboard (apps/factory)
-.vgfactory/
+# Zero's per-game blackboard (apps/zero)
+.vgzero/
 
 # throwaway test beds for skills (not repo content)
 /sandbox/

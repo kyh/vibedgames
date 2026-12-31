@@ -58,6 +58,7 @@ export default defineConfig({
   worker: {
     ...worker,
     env: {
+      GAMES_BUCKET: bindings.r2({ name: "vibedgames-games" }),
       SCENES: bindings.durableObject({ exportName: "BlenderScenes" as const, worker }),
       BLENDER: bindings.durableObject({ exportName: "BlenderContainer" as const, worker }),
       BLENDER_SESSIONS: bindings.durableObject({ exportName: "SceneContainer" as const, worker }),
