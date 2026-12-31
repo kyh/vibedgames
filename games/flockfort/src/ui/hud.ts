@@ -697,7 +697,7 @@ export class Hud {
   }
 
   /** While caught: which way the nearest free friend is, and how far. */
-  waitFor(friend: { name: string; x: number; y: number } | null, me: Unit | null, shut: number) {
+  waitFor(friend: { name: string; x: number; y: number } | null, me: Unit | null) {
     this.wait.hidden = me?.puff !== true;
 
     if (!me || !me.puff) {
@@ -706,9 +706,7 @@ export class Hud {
 
     this.waitArrow.hidden = friend === null;
 
-    if (shut > 0) {
-      set(this.waitText, `Wolves are shut out for ${Math.ceil(shut)} s. Hang on!`);
-    } else if (friend) {
+    if (friend) {
       set(this.waitText, `${friend.name} can free you with one touch.`);
     } else {
       set(this.waitText, "Nobody is left to free you.");
@@ -917,7 +915,7 @@ export class Hud {
       this.rerun.replaceChildren(
         el("p", "rerun-title", "Play of the round"),
         el("p", "rerun-line", line),
-        el("p", "rerun-skip", touch ? "Tap to skip" : "Click to skip"),
+        el("p", "rerun-skip", touch ? "Tap to skip" : "Click or press Enter to skip"),
         el("i", "rerun-wipe"),
       );
     }

@@ -16,8 +16,6 @@ export interface Shot {
   pieces: Piece[];
   felled: [number, number][];
   stones: Stone[];
-  worn: number;
-  shutUntil: number;
   howlUntil: number;
   nightUntil: number;
 }
@@ -59,7 +57,6 @@ export class Tape {
       nightUntil: world.nightUntil,
       pieces: Tape.pieces(world, last),
       poses: new Map([...poses].map(([id, pose]) => [id, { ...pose }])),
-      shutUntil: world.shutUntil,
       stones: [...world.stones.values()].map((s) => ({ ...s })),
       units: [...world.units.values()].map((u) => ({
         ...u,
@@ -67,7 +64,6 @@ export class Tape {
         ranks: [...u.ranks],
         ready: [...u.ready],
       })),
-      worn: world.worn,
     });
 
     if (this.best && this.due && now > this.best.at + AFTER) {

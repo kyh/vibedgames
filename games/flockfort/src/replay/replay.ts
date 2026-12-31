@@ -1,7 +1,8 @@
 import { lerpPose } from "../net/pose.ts";
 import type { Cue, Pose } from "../net/wire.ts";
 import type { Piece } from "../sim/piece.ts";
-import { World } from "../sim/world.ts";
+import { World, isPup } from "../sim/world.ts";
+import type { Unit } from "../sim/world.ts";
 import type { Clip, Shot } from "./tape.ts";
 
 const STEP = 1.6;
@@ -23,10 +24,30 @@ const UNIT_TIMES = [
   "until",
 ] as const;
 
+const foeOf = ({ at, feat, shots }: Clip) => {
+  if (feat.kind === "dodge" || feat.kind === "last") {
+    return feat.by;
+  }
+
+  const shot = shots.findLast((s) => s.at <= at) ?? shots[0];
+  const hero = shot?.poses.get(feat.id);
+  const pack = shot?.units.filter((u) => u.team === "wolf" && !isPup(u)) ?? [];
+
+  const far = ({ id }: Unit) => {
+    const pose = shot?.poses.get(id);
+
+    return hero && pose ? Math.hypot(pose.x - hero.x, pose.y - hero.y) : Infinity;
+  };
+
+  return pack.toSorted((a, b) => far(a) - far(b))[0]?.id ?? "";
+};
+
 /** Plays a clip in a world of its own, slowing down as the moment comes. */
 export class Replay {
   readonly world: World;
   readonly feat: Cue;
+  /** The other one in the picture: the wolf it was close to, or the sheep it caught. */
+  readonly foe: string;
   private readonly clip: Clip;
   private readonly by: number;
   private readonly start: number;
@@ -40,6 +61,7 @@ export class Replay {
   constructor(clip: Clip, seen: World, now: number) {
     this.clip = clip;
     this.feat = clip.feat;
+    this.foe = foeOf(clip);
     this.start = clip.shots[0]?.at ?? clip.at;
     this.end = clip.shots.at(-1)?.at ?? clip.at;
     this.at = this.start;
@@ -119,8 +141,6 @@ export class Replay {
       world.units.set(unit.id, unit);
     }
 
-    world.worn = shot.worn;
-    world.shutUntil = shot.shutUntil + by;
     world.howlUntil = shot.howlUntil + by;
     world.nightUntil = shot.nightUntil + by;
     world.felled.clear();
@@ -136,7 +156,7 @@ export class Replay {
     }
 
     this.lay(shot.pieces);
-    world.count(this.at + by);
+    world.count();
   }
 
   private lay(pieces: Piece[]) {

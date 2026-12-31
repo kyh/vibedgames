@@ -20,7 +20,6 @@ import {
   playRage,
   playRescue,
   playRewind,
-  playShut,
   playSmash,
   playStack,
   playSwing,
@@ -60,7 +59,6 @@ import { Drama } from "./sim/drama.ts";
 import { lerpPose } from "./net/pose.ts";
 import {
   DOZE,
-  LOITER,
   RAGE_TIME,
   BODY_SEND_HZ,
   BOT_SEND_HZ,
@@ -102,6 +100,9 @@ const GUESS_FROM = 1e8;
 const GET_READY = 3;
 const FAR_ENOUGH = 13;
 const DEN_NEAR = 21;
+const CURTAIN = 1.6;
+const SKIP_AFTER = 0.5;
+const REPLAY_MOST = 8;
 
 const KEY_TIPS: { id: Command; key: string; touch: string; text: string }[] = [
   { id: "leap", key: "Space", text: "leaps you over a wall, even your own", touch: "Leap" },
@@ -137,7 +138,6 @@ const PLAIN = new Map([
   ["hit", playHit],
   ["miss", playMiss],
   ["rescue", playRescue],
-  ["shut", playShut],
   ["smash", playSmash],
   ["swing", playSwing],
 ]);
@@ -205,12 +205,9 @@ export class Game {
   private tape = new Tape();
   private drama = new Drama();
   private replay: Replay | "none" | "shown" = "none";
-  private toldCamp = false;
   private toldRage = false;
-  private toldFew = false;
   private touchedAt = 0;
   private dozing = false;
-  private fewAt = -99;
   private readonly coach = new Coach();
   private walked = false;
   private readonly used = new Set<Command>();
@@ -218,10 +215,11 @@ export class Game {
   private refusal = "";
   private lag = 0;
   private heldAt = 0;
-  private pressed: Pick<ReturnType<Input["read"]>, "aim" | "commands" | "fresh"> = {
+  private pressed: Pick<ReturnType<Input["read"]>, "aim" | "commands" | "fresh" | "skip"> = {
     aim: null,
     commands: [],
     fresh: false,
+    skip: false,
   };
   private was: string;
   /** Let the bot brain drive the local body (trailers, captures, `?auto=1`). */
@@ -359,7 +357,7 @@ export class Game {
     this.sendMe(world, now, realDt);
     this.track(world, host);
 
-    if (!this.finished(now)) {
+    if (this.started && !this.finished(now)) {
       this.tape.note(world, this.poses, now);
     }
 
@@ -657,7 +655,6 @@ export class Game {
       patch.pieces = Object.fromEntries(
         [...world.pieces.values()].map((p) => [String(p.id), packPiece(p)]),
       );
-      patch.pen = [Math.round(world.worn * 100) / 100, world.shutUntil];
       patch.stones = Object.fromEntries(
         [...world.stones.values()].map((s) => [String(s.id), packStone(s)]),
       );
@@ -705,10 +702,7 @@ export class Game {
     }
 
     this.mirrorPieces(world, state, now);
-    const pen = arr(state.pen ?? []);
-    world.worn = num(pen[0]);
-    world.shutUntil = num(pen[1]);
-    world.count(now);
+    world.count();
     world.felled.clear();
 
     for (const [key, due] of Object.entries(rec(state.felled))) {
@@ -1503,11 +1497,6 @@ export class Game {
         break;
       }
 
-      case "shut": {
-        this.tellShut(now);
-        break;
-      }
-
       case "cast": {
         this.tellCast(cue, world, now);
         break;
@@ -1535,13 +1524,27 @@ export class Game {
       }
 
       case "over": {
-        playEnd(this.me()?.team === cue.kind);
+        this.tellEnd(cue.kind, now);
         break;
       }
 
       default: {
         break;
       }
+    }
+  }
+
+  private tellEnd(win: string, now: number) {
+    const me = this.me();
+    const flock = win === "sheep";
+    const why = flock ? "The bell!" : "Every sheep is caught!";
+    playEnd(me?.team === win);
+
+    if (me) {
+      const won = me.team === win;
+      this.hud.shout(`${why} You ${won ? "win" : "lose"}!`, now, 9, won ? "good" : "bad");
+    } else {
+      this.hud.shout(`${why} The ${flock ? "flock" : "pack"} wins!`, now, 9);
     }
   }
 
@@ -1555,13 +1558,16 @@ export class Game {
     } else if (cue.kind === "save" && mine) {
       this.hud.shout("What a rescue!", now, 1.6, "good");
     } else if (cue.kind === "lone") {
-      this.fewAt = now;
-
       if (me?.team === "wolf") {
-        this.hud.shout("One sheep left!", now, 2.4, "good");
+        this.hud.shout("One sheep left! You can smell it", now, 2.6, "good");
       } else {
         const who = mine ? "You're" : `${name} is`;
-        this.hud.shout(`${who} the last sheep standing!`, now, 2.6, "bad");
+        this.hud.shout(
+          `${who} the last sheep standing! They can smell ${mine ? "you" : "it"}`,
+          now,
+          3,
+          "bad",
+        );
       }
     }
   }
@@ -1619,17 +1625,6 @@ export class Game {
     }
   }
 
-  private warnCamp(world: World, me: Unit | null, now: number) {
-    const near = me?.team === "wolf" && Math.hypot(me.x - MID, me.y - MID) < LOITER;
-    const due = near && world.held && !world.shut && world.worn > 0.45;
-
-    if (due && !this.toldCamp) {
-      this.hud.shout("Move on, or the pen shuts you out", now, 2, "bad");
-    }
-
-    this.toldCamp = due;
-  }
-
   private warnRage(world: World, me: Unit | null, now: number) {
     const raging = world.raging(now) && world.win === null;
     const free = !this.hud.shouting || now > world.endAt - RAGE_TIME + 2.5;
@@ -1646,38 +1641,6 @@ export class Game {
     }
 
     this.toldRage &&= raging;
-  }
-
-  private tellShut(now: number) {
-    const me = this.me();
-
-    if (me?.team === "wolf") {
-      const near = Math.hypot(me.x - MID, me.y - MID) < LOITER;
-      this.hud.shout(near ? "The pen shut you out!" : "The pen is shut to wolves", now, 2.4, "bad");
-    } else {
-      const text =
-        me?.puff === true
-          ? "Wolves shut out! Help can reach you"
-          : "Wolves shut out! Free your friends";
-
-      this.hud.shout(text, now, 2.4, "good");
-    }
-  }
-
-  private warnFew(world: World, me: Unit | null, now: number) {
-    const few = world.few && now > world.huntAt && world.win === null;
-
-    if (few && !this.toldFew && me && !me.puff && now > this.fewAt + 9) {
-      this.fewAt = now;
-      this.hud.shout(
-        me.team === "wolf" ? "Last ones! You can smell them" : "Last ones! They can smell you",
-        now,
-        2.4,
-        me.team === "wolf" ? "good" : "bad",
-      );
-    }
-
-    this.toldFew = few;
   }
 
   private tellRescue(cue: Cue, world: World, now: number, mine: boolean) {
@@ -1729,7 +1692,7 @@ export class Game {
   }
 
   private finished(now: number) {
-    return this.round !== null && this.round.win !== "" && now > this.round.end + 1.6;
+    return this.round !== null && this.round.win !== "" && now > this.round.end + CURTAIN;
   }
 
   private show(world: World, now: number, dt: number) {
@@ -1743,14 +1706,12 @@ export class Game {
 
     this.announcePhase(world, now, me);
 
-    this.warnCamp(world, me, now);
     this.warnRage(world, me, now);
-    this.warnFew(world, me, now);
     const over = this.finished(now);
 
     if (this.picking) {
       this.showLineup(this.picking, dt);
-    } else if (over && this.rerun(world, now, dt)) {
+    } else if (over && this.rerun(world, now, this.heldAt > 0 ? 0 : dt)) {
       return;
     } else if (over && world.win) {
       this.view.curtain(world, me, now, dt);
@@ -1805,9 +1766,11 @@ export class Game {
     }
 
     const { replay } = this;
-    const skips = this.pressed.fresh || this.pressed.commands.length > 0;
+    const { commands, fresh: press, skip } = this.pressed;
+    const since = now - (this.round?.end ?? 0) - CURTAIN;
+    const skips = since > SKIP_AFTER && (press || skip || commands.length > 0);
 
-    if (replay.over || (skips && !fresh)) {
+    if (replay.over || skips || since > REPLAY_MOST) {
       this.replay = "shown";
       this.hud.showReplay(null);
 
@@ -1823,7 +1786,7 @@ export class Game {
     }
 
     this.view.again(replay.world, step.poses, {
-      by: feat.by,
+      by: replay.foe,
       dt: step.dt,
       fresh,
       id: feat.id,
@@ -1857,17 +1820,13 @@ export class Game {
       }
 
       default: {
-        return `${hero} caught the last sheep, ${other}`;
+        return `${hero} caught ${other}, the last sheep`;
       }
     }
   }
 
   private coax(world: World, me: Unit | null, now: number, dt: number) {
-    this.hud.waitFor(
-      me ? Game.nearestFriend(world, me) : null,
-      this.view.lingering ? null : me,
-      world.shutUntil - now,
-    );
+    this.hud.waitFor(me ? Game.nearestFriend(world, me) : null, this.view.lingering ? null : me);
     const pace = this.hud.faded ? 0.3 : 1;
     const { shouting } = this.hud;
     this.hud.teach(me ? this.coach.say(this.tips(world, me, now), dt * pace, !shouting) : "");
@@ -1928,11 +1887,6 @@ export class Game {
         id: "smash",
         text: "You don't fit through one-tile gaps. Bite walls and trees to break them.",
         wants: now > world.huntAt,
-      },
-      {
-        id: "pen",
-        text: "Don't sit at the pen. When its ring fills up, it throws the whole pack out.",
-        wants: world.held && world.worn > 0.2 && World.ringed(me),
       },
       { id: "combo", text: combo, wants: me.ranks.filter((n) => n > 0).length > 1 },
     ];

@@ -580,6 +580,7 @@ input {
 }
 .hud.replaying:not(.picking) > :not(.rerun) {
   visibility: hidden;
+  transition: none;
 }
 .hud.picking > .rerun {
   display: none;

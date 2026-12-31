@@ -271,7 +271,6 @@ const CUE_TYPES: WorldEvent["type"][] = [
   "over",
   "chop",
   "refund",
-  "shut",
   "feat",
 ];
 
@@ -370,11 +369,6 @@ export const cueOf = (e: WorldEvent, where: (id: string) => { x: number; y: numb
 
     case "chop": {
       Object.assign(cue, { by: e.by, n: e.fell ? 1 : 0, x: e.x, y: e.y });
-      break;
-    }
-
-    case "shut": {
-      Object.assign(cue, { x: e.x, y: e.y });
       break;
     }
 

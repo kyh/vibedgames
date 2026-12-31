@@ -32,9 +32,6 @@ import {
   RAGE_SPEED,
   RAGE_TIME,
   REGROW,
-  RING,
-  SHUT_TIME,
-  WELCOME,
   SHOVE_REST,
   SEATS,
   WOLVES,
@@ -134,24 +131,6 @@ const hideInGrove = (seed: number) => {
   }
 
   return false;
-};
-
-const camping = (every: number, stay: number) => {
-  const { sheep, wolf, world } = yard();
-  const friend = newUnit("f", "F", "sheep", 1, false);
-  world.units.set("f", Object.assign(friend, { x: 8, y: 8 }));
-  Object.assign(sheep, { bot: false, graceUntil: HUNT, puff: true, x: MID, y: MID });
-
-  for (let now = HUNT; now < HUNT + WELCOME * 6; now += 0.05) {
-    Object.assign(wolf, { x: MID, y: MID + ((now - HUNT) % every < stay ? 4 : 20) });
-    world.step(now, 0.05);
-
-    if (world.shut) {
-      return { now, sheep, wolf, world };
-    }
-  }
-
-  return { now: Infinity, sheep, wolf, world };
 };
 
 describe("the gap rule", () => {
@@ -438,72 +417,6 @@ describe("stacks", () => {
     assert.ok(world.pieces.has(a.id) && world.pieces.size === 1);
   });
 
-  it("shuts the pack out of the pen once it overstays, and lets it back later", () => {
-    const { now, sheep, wolf, world } = camping(1, 1);
-    assert.ok(Math.abs(now - HUNT - WELCOME) < 0.5, `shut after ${now - HUNT}`);
-
-    for (let t = now; t < now + 1; t += 0.05) {
-      World.glide(wolf, t);
-      world.step(t, 0.05);
-    }
-
-    assert.ok(wolf.hop === null && !World.ringed(wolf), "thrown out");
-    const [x, y] = [MID, MID + RING - 0.2];
-    assert.ok(!world.fits(wolf, x, y), "kept out");
-    assert.ok(world.fits(sheep, x, y), "sheep pass");
-    world.step(now + SHUT_TIME + 0.1, 0.05);
-    assert.ok(world.fits(wolf, x, y), "let back in");
-    assert.ok(sheep.puff, "only a friend can free it");
-  });
-
-  it("keeps bites from outside off a sheep inside the shut ring", () => {
-    const { sheep, wolf, world } = yard();
-    Object.assign(sheep, { bot: false, graceUntil: 0, x: MID + RING - 1.2, y: MID });
-    Object.assign(wolf, { face: Math.PI, x: MID + RING + 0.4, y: MID });
-
-    for (const [shut, caught] of [
-      [HUNT + 99, false],
-      [0, true],
-    ] as const) {
-      world.shutUntil = shut;
-      world.step(HUNT, 0);
-      wolf.biteAt = 0;
-      assert.ok(world.bite(wolf, Math.PI, HUNT));
-      world.step(HUNT + BITE_WINDUP + 0.01, 0);
-      assert.equal(sheep.puff, caught);
-    }
-  });
-
-  it("never throws a wolf into a closed fort on the ring", () => {
-    const { sheep, wolf, world } = yard();
-    sheep.gold = 999;
-    const [left, top] = [MID + 7, MID - 4];
-
-    for (let i = 0; i < 5; i += 1) {
-      for (const [x, y] of [
-        [left + i * 2, top],
-        [left + i * 2, top + 8],
-        [left, top + i * 2],
-        [left + 8, top + i * 2],
-      ] as const) {
-        Object.assign(sheep, { buildAt: 0, x: x + 1, y: y - 2 });
-        world.build(sheep, "stone", { x, y }, HUNT + i);
-      }
-    }
-
-    Object.assign(wolf, { x: MID + 3, y: MID });
-    world.shutUntil = HUNT + 99;
-    world.step(HUNT + 9, 0.05);
-    const end = wolf.hop ?? { x1: 0, y1: 0 };
-    assert.ok(world.pieces.size === 16, `${world.pieces.size} walls`);
-    assert.ok(wolf.hop !== null, "thrown");
-    assert.ok(!(end.x1 > left && end.x1 < left + 10 && end.y1 > top && end.y1 < top + 10));
-  });
-
-  it("lets the pack pass by the pen as often as it likes", () => {
-    assert.equal(camping(12, 2).now, Infinity);
-  });
-
   it("enrages the wolves for the last half minute", () => {
     const { sheep, wolf, world } = yard();
     const [calm, late] = [world.endAt - RAGE_TIME - 1, world.endAt - RAGE_TIME + 1];
@@ -531,7 +444,7 @@ describe("stacks", () => {
     assert.deepEqual(free(HUNT + 5 + AGAIN), [false, RESCUE_PAY, GRACE]);
   });
 
-  it("shows the last two sheep to the wolves, and no more than two", () => {
+  it("shows the last sheep to the wolves, and no more than one", () => {
     for (const more of [0, 1, 2]) {
       const { sheep, wolf, world } = yard();
 
@@ -542,7 +455,7 @@ describe("stacks", () => {
 
       Object.assign(wolf, { x: 50, y: 50 });
       world.step(HUNT, 0.05);
-      assert.equal(sees(world, eyesOf(world, "wolf", HUNT), "wolf", sheep, HUNT), more < 2);
+      assert.equal(sees(world, eyesOf(world, "wolf", HUNT), "wolf", sheep, HUNT), more < 1);
     }
   });
 
@@ -867,6 +780,36 @@ describe("close calls", () => {
       feats(world).map((f) => [f.feat, f.id]),
       [["hold", "s"]],
     );
+  });
+
+  it("rests between callouts, and never repeats the end of a round it took over", () => {
+    const { world } = yard();
+    const drama = new Drama();
+    let told = 0;
+
+    for (let i = 0; i < 20; i += 1) {
+      miss(world, 0.1);
+      drama.watch(world, HUNT + i);
+      told += feats(world).length;
+    }
+
+    assert.ok(told <= 4, `${told} callouts in 20 s`);
+    world.win = "sheep";
+    new Drama().watch(world, HUNT + 30);
+    assert.equal(feats(world).length, 0);
+  });
+
+  it("ranks hiding far from every wolf below any real escape", () => {
+    const { world } = yard();
+    const drama = new Drama();
+    miss(world, 0);
+    drama.watch(world, HUNT);
+    const [dodge] = feats(world);
+    world.win = "sheep";
+    drama.watch(world, HUNT + 1);
+    const [hold] = feats(world);
+    assert.ok(dodge && hold && hold.score < dodge.score);
+    assert.ok(hold.score < rescueNear(4));
   });
 
   it("survives the wire", () => {

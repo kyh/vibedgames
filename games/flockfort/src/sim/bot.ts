@@ -1,5 +1,4 @@
 import {
-  SHEEP_SPEED,
   BUILD_REACH,
   GRID,
   LEAP_TIME,
@@ -544,21 +543,17 @@ export class Bots {
     );
   }
 
-  private reconsider(world: World, unit: Unit, mind: Mind, now: number) {
+  private static reconsider(mind: Mind, now: number) {
     if (mind.prey && now - mind.prey.at > 5.5) {
       mind.prey = null;
       mind.goal = null;
-    }
-
-    if (!mind.prey && World.ringed(unit) && world.worn > 0.7) {
-      mind.goal = this.lookout(world);
     }
   }
 
   private planHunt(world: World, unit: Unit, mind: Mind, now: number, flock: Unit[]) {
     mind.thinkAt = now + 0.45 + this.rng() * 0.25;
 
-    this.reconsider(world, unit, mind, now);
+    Bots.reconsider(mind, now);
 
     const lure = mind.prey ? undefined : Bots.lure(world, unit);
 
@@ -576,7 +571,7 @@ export class Bots {
       if (hint && this.rng() < (dull ? 0.7 : 0.35)) {
         const off = () => (this.rng() - 0.5) * (dull ? 9 : 16);
         mind.goal = { x: hint.x + off(), y: hint.y + off() };
-      } else if (puffs && !world.shut && world.worn < 0.5 && this.rng() < 0.4) {
+      } else if (puffs && this.rng() < 0.4) {
         const a = this.rng() * Math.PI * 2;
         mind.goal = { x: MID + Math.cos(a) * 9, y: MID + Math.sin(a) * 9 };
       } else {
@@ -698,11 +693,9 @@ export class Bots {
   }
 
   private static dares(world: World, unit: Unit, now: number, pack: Unit[], bold: boolean) {
-    const guard = !world.shut && pack.some((w) => Math.hypot(w.x - MID, w.y - MID) < 10);
-    const trip = Math.hypot(unit.x - MID, unit.y - MID) / SHEEP_SPEED;
-    const clear = world.shut && trip * 1.3 < world.shutUntil - now;
+    const guard = pack.some((w) => Math.hypot(w.x - MID, w.y - MID) < 10);
 
-    return !guard && (bold || clear || world.endAt - now < 50);
+    return !guard && (bold || world.endAt - now < 50);
   }
 
   private planSheep(world: World, unit: Unit, mind: Mind, now: number, pack: Unit[]) {

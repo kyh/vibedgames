@@ -13,12 +13,12 @@ type Moment = Extract<WorldEvent, { type: "feat" }>;
 
 type Rescue = Extract<WorldEvent, { type: "rescue" }>;
 
-const HAIR = 1.6;
+const HAIR = 1.2;
 const STREAK = 6;
 const REST = 5;
-const NIGH = 5;
+const NIGH = 6;
 const CHAIN = 2.5;
-const LONE_REST = 25;
+const LONE_REST = 12;
 
 /** Watches a round for close calls and scores them. The highest score is the play of the round. */
 export class Drama {
@@ -26,14 +26,18 @@ export class Drama {
   private readonly saves = new Map<string, { at: number; run: number }>();
   private free = 0;
   private loneAt = -LONE_REST;
+  private begun = false;
   private done = false;
 
   /** Read what just happened and add the feats to it. Call before the events are drained. */
   watch(world: World, now: number) {
+    this.done ||= !this.begun && world.win !== null;
+
     if (this.done) {
       return;
     }
 
+    this.begun = true;
     const feats: (Moment | null)[] = [];
     const flock = [...world.units.values()].filter((u) => u.team === "sheep");
     const free = flock.filter((u) => !u.puff);
@@ -71,7 +75,7 @@ export class Drama {
 
     const last = this.dodges.get(prey.id) ?? { at: -STREAK, run: 0, told: -REST };
     const run = now - last.at < STREAK ? last.run + 1 : 0;
-    const tells = now - last.told > REST || run > 1;
+    const tells = now - last.told > REST;
     this.dodges.set(prey.id, { at: now, run, told: tells ? now : last.told });
 
     if (!tells) {
@@ -83,7 +87,7 @@ export class Drama {
       10 * (1 - Math.max(0, miss.gap) / HAIR) +
       (prey.hop ? 8 : 0) +
       (world.few ? 12 : 0) +
-      Math.min(3, run) * 7 +
+      Math.min(2, run) * 7 +
       heat;
 
     return {
@@ -147,7 +151,7 @@ export class Drama {
     const [left] = free;
 
     if (world.win === "sheep") {
-      const score = left && Drama.nearestWolf(world, left) < 8 ? 110 : 80;
+      const score = left && Drama.nearestWolf(world, left) < 8 ? 110 : 22;
 
       return left && free.length === 1
         ? ({

@@ -768,8 +768,10 @@ export class Fx {
       return;
     }
 
+    const over = text === "Caught!" || text === "Close call!";
+
     for (const w of this.words) {
-      if (text === "Caught!" && w.text === "Miss!" && Math.hypot(w.x - x, w.z - z) < 7) {
+      if (over && w.text === "Miss!" && Math.hypot(w.x - x, w.z - z) < 7) {
         w.born = Math.min(w.born, now - 0.7);
       }
     }

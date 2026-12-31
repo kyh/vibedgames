@@ -31,7 +31,7 @@ export const MAX_PIECES = 70;
 
 export const BITE_REACH = 1.35;
 export const BITE_GAP = 0.5;
-export const BITE_WINDUP = 0.2;
+export const BITE_WINDUP = 0.25;
 export const BITE_DAMAGE = 31;
 
 export const TREE_HP = 90;
@@ -43,29 +43,13 @@ export const RESCUE_REACH = 1.15;
 /** Seconds a wolf's player can do nothing before a bot hunts for them. */
 export const DOZE = 15;
 
-/** The pen's ring: how far out a wolf counts as hanging round the pen. */
-export const RING = 9.5;
-
-/** A wolf waiting outside the ring, but this near the pen, fills it too, at this share of the pace. */
-export const LOITER = 14;
-export const LOITER_PACE = 0.35;
-
-/** Seconds the pack may spend inside the ring, all wolves together, while a sheep is held. */
-export const WELCOME = 8;
-
-/** Seconds away it takes for a worn-out welcome to come all the way back. */
-export const WELCOME_BACK = 20;
-
-/** Seconds the ring keeps the pack out once its welcome is worn out. */
-export const SHUT_TIME = 10;
-
 /** The last seconds of a round, when the wolves are enraged: they run and bite this much faster. */
 export const RAGE_TIME = 30;
 export const RAGE_SPEED = 1.15;
 export const RAGE_BITE = 1.35;
 
 /** With this few sheep free, the wolves smell where they are. */
-export const FEW = 2;
+export const FEW = 1;
 
 export const GRACE = 3.5;
 

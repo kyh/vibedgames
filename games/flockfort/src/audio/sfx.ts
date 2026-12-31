@@ -408,17 +408,6 @@ export const playBell = () => {
 };
 
 /** The hedge of light springs up round the pen. */
-export const playShut = () => {
-  const b = bus("shut", 0.5, HERE, 0.6);
-
-  for (const [i, f] of [294, 440, 587, 880].entries()) {
-    tone(b, "triangle", [f, f * 1.01], [i * 0.06, 0.5], 0.35);
-  }
-
-  hiss(b, 2400, [0, 0.35], 0.25);
-};
-
-/** The whole pack howls for the last half minute. */
 export const playFeat = (place: Place) => {
   const b = bus("feat", 0.3, place, 0.75);
 
