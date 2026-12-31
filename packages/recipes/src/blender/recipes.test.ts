@@ -414,10 +414,9 @@ for o in bpy.context.scene.objects:
     for v in o.data.vertices:
         at = o.matrix_world @ v.co
         if at.y > 0.15 and abs(at.x) < 0.1:
-            top = max(v.groups, key=lambda g: g.weight)
-            assert top.weight > 0.95, (at, top.weight)
-            held["tank" if at.y > 0.25 else "valve"].add(o.vertex_groups[top.group].name)
-assert held["valve"] and held["tank"] == held["valve"], held
+            weights = sorted((o.vertex_groups[g.group].name, round(g.weight, 1)) for g in v.groups if g.weight > 0.05)
+            held["tank" if at.y > 0.25 else "valve"].add(tuple(weights))
+assert len(held["tank"]) == 1 and held["tank"] == held["valve"], held
 `,
     );
   });

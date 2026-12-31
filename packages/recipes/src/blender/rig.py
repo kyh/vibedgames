@@ -582,15 +582,18 @@ def tidy(share, points, J, solid):
 
 
 def stiffen(share, points, blocks):
-    """Parts that must not bend, such as a backpack or a pouch, follow one bone."""
+    """Parts that must not bend, such as a backpack or a pouch, follow one bone, or a fixed mix."""
     for bone, a, b, *soft in blocks:
-        if bone not in NAMES:
-            fail(f"no bone is called {bone}; the bones are {', '.join(NAMES)}")
+        parts = {bone: 1} if isinstance(bone, str) else bone
+        for name in parts:
+            if name not in NAMES:
+                fail(f"no bone is called {name}; the bones are {', '.join(NAMES)}")
         a, b = np.minimum(a, b), np.maximum(a, b)
         off = np.maximum(np.maximum(a - points, points - b), 0).max(1)
         hold = np.clip(1 - off / (soft[0] if soft else 0.025), 0, 1)[:, None]
         one = np.zeros(len(NAMES))
-        one[NAMES.index(bone)] = 1
+        for name, part in parts.items():
+            one[NAMES.index(name)] = part
         share = share / np.maximum(share.sum(1, keepdims=True), 1e-9) * (1 - hold) + one * hold
     return share
 
@@ -966,8 +969,9 @@ share = tidy(share, skin, J, solid)
 blocks = [(b["bone"], b["from"], b["to"]) for b in P.get("stiff") or []]
 pack = backpack(solid, J)
 if pack:
-    # A tank with a valve hangs down to the belt, so it turns with the waist, not the chest.
-    blocks[:0] = [("Spine01" if len(pack) > 1 else "Spine02", *box) for box in pack]
+    # A tank with a valve hangs down to the belt, so it follows the waist more than the chest.
+    bone = {"Spine01": 0.7, "Spine02": 0.3} if len(pack) > 1 else "Spine02"
+    blocks[:0] = [(bone, *box) for box in pack]
     notes.append("the part on the back is held stiff, as a backpack")
 share = stiffen(share, skin, blocks)
 for o, w in list(bind(rig, skins, proxy, share, J)):
