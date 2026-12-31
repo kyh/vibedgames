@@ -57,6 +57,7 @@ const EARTH: Cut = {
 };
 
 const PAST = 0.62;
+const DULL = new THREE.Color("#a39db1");
 const CLEAR = 0.16;
 
 const leanOf = (b: Brow) => 0.16 + 0.84 * Math.max(0, b.nz) ** 0.7;
@@ -191,7 +192,7 @@ const rib = (
 
 const cutFace = (sheet: Sheet, tier: Tier, loop: Brow[], rng: () => number) => {
   const { loose, rows, seam, wide } = loop[0]?.stone === true ? ROCK : EARTH;
-  const ribs: { bright: number; spots: (readonly [number, number, number])[] }[] = [];
+  const ribs: { bright: number; low: number; spots: (readonly [number, number, number])[] }[] = [];
 
   for (const { from, to } of pillars(loop, wide, rng)) {
     const [jut, step, bright] = [(rng() - 0.5) * loose * 2, rng() - 0.5, 0.92 + rng() * 0.16];
@@ -203,8 +204,13 @@ const cutFace = (sheet: Sheet, tier: Tier, loop: Brow[], rng: () => number) => {
         continue;
       }
 
+      const plain = b.stone && b.nz < 0.25;
       const back = n === 0 ? seam : -jut - (rng() - 0.5) * loose;
-      ribs.push({ bright, spots: rib(tier, b, rows, { back, step }) });
+      ribs.push({
+        bright,
+        low: b.stone ? Math.min(1, Math.max(0, 1.5 - (b.top - b.foot)) * 1.6) : 0,
+        spots: rib(tier, b, rows, plain ? { back: 0, step: 0 } : { back, step }),
+      });
     }
   }
 
@@ -216,7 +222,10 @@ const cutFace = (sheet: Sheet, tier: Tier, loop: Brow[], rng: () => number) => {
     for (let r = 0; r < rows.length - 1; r += 1) {
       const quad = [here.spots[r], next.spots[r], here.spots[r + 1], next.spots[r + 1]] as const;
       const at = sheet.count;
-      tone.copy(rows[r]?.tone ?? WHITE).multiplyScalar(here.bright * (0.97 + rng() * 0.06));
+      tone.copy(rows[r]?.tone ?? WHITE);
+      tone
+        .lerp(DULL, r > 1 ? Math.max(here.low, next.low) : 0)
+        .multiplyScalar(here.bright * (0.97 + rng() * 0.06));
 
       for (const k of [0, 1, 2, 1, 3, 2] as const) {
         const [x, y, z] = quad[k] ?? [0, 0, 0];
@@ -335,12 +344,20 @@ const treads = (ramp: Ramp, rng: () => number) => {
   }).flat();
 };
 
+const postsOf = (dx: number, side: number) => {
+  if (dx === 0) {
+    return [...Array.from({ length: KERBS }).keys()];
+  }
+
+  return dx === side ? [0, KERBS - 1] : [0];
+};
+
 const kerbs = (ramp: Ramp, rng: () => number) => {
   const { deep, dx, dy, wide } = ramp;
   const place = flight(ramp);
 
   return [-1, 1].flatMap((side) =>
-    (dx === side ? [0] : [...Array.from({ length: KERBS }).keys()]).map((i) => {
+    postsOf(dx, side).map((i) => {
       const along = ((i + 0.5) / KERBS - 0.5) * (deep + 0.7) + (rng() - 0.5) * 0.14;
       const inner = place(side * (wide / 2 - 0.3), Math.min(deep / 2, along));
       const spot = place(side * (wide / 2 + 0.2), along);
@@ -349,7 +366,7 @@ const kerbs = (ramp: Ramp, rng: () => number) => {
       return {
         ...spot,
         deep: 0.52 * big,
-        high: (dx === side ? 0.46 : 0.74) * big,
+        high: (dx === -side ? 0.46 : 0.74) * big,
         turn: Math.atan2(-dy * side, dx * side) + (rng() - 0.5) * 0.4,
         wide: 0.9 * big,
         y: lie(inner.x, inner.z) - 0.36,
@@ -370,7 +387,7 @@ export const kerbGrass = (relief: Relief, seed: number) => {
 
   return relief.ramps.flatMap((ramp) =>
     [-1, 1].flatMap((side) => [
-      ...Array.from({ length: 9 }, () =>
+      ...Array.from({ length: ramp.dx === -side ? 0 : 9 }, () =>
         tuftAt(
           ramp,
           side * (ramp.wide / 2 + 0.62 + rng() * 0.24),

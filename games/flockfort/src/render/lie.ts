@@ -5,10 +5,12 @@ import type { Relief } from "../sim/relief.ts";
 /** How tall one level of hill is drawn, in tiles. */
 export const RISE = 1.95;
 
-const BANK = 1.7;
+const BANK = 3.2;
 const SINK = 0.78;
 const TREAD = 0.14;
 const MOUTH = 1.1;
+const FLANK = 1.4;
+const SOFT = 1.2;
 
 const NEAR = [-0.4, -0.2, 0, 0.2, 0.4].flatMap(
   (d) =>
@@ -31,7 +33,7 @@ interface Mouth {
   z0: number;
   x1: number;
   z1: number;
-  soft: number;
+  low: number;
 }
 
 let relief: Relief | null = null;
@@ -47,9 +49,11 @@ const survey = (from: Relief) => {
       const foot = height(x, z - 1);
 
       if (from.cliff(x, z - 1, "south") && height(x, z) > foot) {
-        for (let j = z - 2; j <= z + 1; j += 1) {
-          for (let i = x - 2; i <= x + 2; i += 1) {
-            if (inside(i, j) && height(i, j) > foot && height(i, j) <= Math.floor(foot) + 1) {
+        const top = Math.max(Math.floor(foot) + 1, Math.ceil(height(x, z)));
+
+        for (let j = z - 2; j <= z + 3; j += 1) {
+          for (let i = x - 3; i <= x + 3; i += 1) {
+            if (inside(i, j) && height(i, j) > foot && height(i, j) <= top) {
               found.set(at(i, j), [...(found.get(at(i, j)) ?? []), { foot, x, z }]);
             }
           }
@@ -65,24 +69,26 @@ const survey = (from: Relief) => {
 export const setLie = (next: Relief) => {
   relief = next;
   backs = survey(next);
-  mouths = next.ramps.map(({ deep, dx, dy, wide, x, y }) => {
+  mouths = next.ramps.map(({ deep, dx, dy, from, wide, x, y }) => {
     const [w, h] = dx === 0 ? [wide, deep] : [deep, wide];
 
     return {
-      soft: dy > 0 ? 2.4 : 1.2,
+      low: from,
       x0: x + Math.min(0, dx * MOUTH),
       x1: x + w + Math.max(0, dx * MOUTH),
-      z0: y + Math.min(0, dy * MOUTH),
+      z0: y + (dx === 0 ? Math.min(0, dy * MOUTH) : FLANK),
       z1: y + h + Math.max(0, dy * MOUTH),
     };
   });
 };
 
-const calm = (x: number, z: number) =>
+const calm = (x: number, z: number, high: number) =>
   Math.min(
     1,
-    ...mouths.map(
-      (m) => Math.hypot(Math.max(m.x0 - x, 0, x - m.x1), Math.max(m.z0 - z, 0, z - m.z1)) / m.soft,
+    ...mouths.map((m) =>
+      high < m.low || high > m.low + 1
+        ? 1
+        : Math.hypot(Math.max(m.x0 - x, 0, x - m.x1), Math.max(m.z0 - z, 0, z - m.z1)) / SOFT,
     ),
   );
 
@@ -92,7 +98,7 @@ const on = (i: number, j: number, x: number, z: number) => {
   const high = relief?.heightAt(px, pz) ?? 0;
   let drawn = high;
   const banked = backs.get(j * GRID + i) ?? [];
-  const sunk = banked.length > 0 ? SINK * calm(px, pz) : 0;
+  const sunk = banked.length > 0 ? SINK * calm(px, pz, high) : 0;
 
   for (const back of banked) {
     const far = Math.hypot(Math.max(back.x - px, 0, px - back.x - 1), pz - back.z);

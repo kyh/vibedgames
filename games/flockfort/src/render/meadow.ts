@@ -82,8 +82,9 @@ const PAINT = `
     float tooth = texture2D(uGrain, p * 0.33).a - 0.5;
     vec4 brow = texture2D(uLedges, clamp(p / ${GRID}.0, 0.0, 1.0));
     float climb = clamp(vAt.y / ${RISE.toFixed(2)}, 0.0, 2.0);
+    float aloft = max(climb, step(0.12, vAt.y) * 0.8);
     float rocky = cut(0.4, brow.b) * step(0.2, vAt.y);
-    vec3 green = mix(lawn(p), ${glsl("#f0eda6")} * mix(vec3(1.0), uLawn, 0.5), 0.2 * min(climb, 1.8));
+    vec3 green = mix(lawn(p), ${glsl("#f0eda6")} * mix(vec3(1.0), uLawn, 0.5), 0.2 * min(aloft, 1.8));
     vec3 plate = slabs(p * 0.5 + dabs * 0.1 + 7.0);
     float crack = plate.x + tooth * 0.035;
     vec3 rock = mix(${glsl("#a29eb2")}, ${glsl("#b9b4c0")}, plate.z);
@@ -159,8 +160,11 @@ const PAINT = `
     c = mix(c, c * vec3(0.74, 0.84, 0.86), cut(0.3, under));
     c = mix(c, c * vec3(0.68, 0.74, 0.86), cut(0.62, under));
     float over = brow.g + dabs * 0.2 + blades * 0.25;
-    c = mix(c, c * mix(vec3(1.16, 1.12, 0.94), vec3(1.08), rocky) + 0.02, cut(0.5, over));
+    c = mix(c, c * mix(vec3(1.16, 1.12, 0.94), vec3(1.0), rocky) + 0.02, cut(0.5, over));
     c = mix(c, mix(${glsl("#f2f2b4")} * mix(vec3(1.0), uLawn, 0.4), c, rocky), cut(0.84, brow.g + dabs * 0.12) * 0.7);
+    c *= 1.0 + uNight * 0.62 * min(aloft, 1.8);
+    c = mix(c, ${glsl("#fffbe6")} * 2.6, cut(0.76, brow.g + dabs * 0.1) * 0.9 * uNight);
+    c *= 1.0 - uNight * 0.4 * cut(0.4, brow.r + dabs * 0.1);
     diffuseColor.rgb = c;
   }`;
 
