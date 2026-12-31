@@ -60,7 +60,7 @@ THICKNESS = {"neck": 0.08, "Spine02": 0.12, "Hips": 0.12} | {
     for part, thick in (("Hand", 0.05), ("Leg", 0.06), ("Foot", 0.08))
 }
 GRID = 128  # voxels from the soles to the top
-SHOT = 200  # pixels across one picture of the preview
+SHOT = 300  # pixels across one picture of the preview
 PREVIEW_CLIPS = 12
 
 
@@ -926,6 +926,13 @@ def animate(rig, clips, wanted, body, bends, holding):
     done = []
 
     belongs = share.argmax(1)
+    shins = []
+    for side in SIDES:
+        shin = [side + "Leg", side + "Foot", side + "ToeBase"]
+        boot = np.isin(belongs, [NAMES.index(n) for n in shin[1:]])
+        knee = np.isin(belongs, [NAMES.index(n) for n in (side + "UpLeg", side + "Leg")])
+        if boot.any() and knee.any():
+            shins.append((shin, knee, boot))
     limbs = [("neck", "Head")]
     for side in SIDES:
         limbs.append((side + "Arm", side + "ForeArm", side + "Hand"))
@@ -948,6 +955,26 @@ def animate(rig, clips, wanted, body, bends, holding):
     def turns_of(turned):
         return np.array([turned[n].to_matrix().transposed() for n in NAMES])
 
+    def kneel(turned, moved, theirs, flat):
+        """Tips the shin until the knee gets as low as a big boot, which props it up."""
+        for shin, knee, boot in shins:
+            down = min(max((0.2 - theirs[shin[0]].z) / 0.08, 0), 1) * (1 - flat)
+            if down == 0:
+                continue
+            for _ in range(2):
+                at = skin_at(turned, moved)
+                sole = at[boot][at[boot, 2].argmin()]
+                joint = places(heads, turned, heads["Hips"] + Vector(moved))[shin[0]]
+                reach = Vector(sole) - joint
+                gap = at[knee, 2].min() - sole[2]
+                if gap <= 0 or reach.length < 0.02 * tall:
+                    break
+                lift = down * math.asin(min(gap / reach.length, 0.5))
+                reach.z = 0
+                bend = Quaternion(reach.cross(Vector((0, 0, 1))), lift)
+                for n in shin:
+                    turned[n] = bend @ turned[n]
+
     def rest_on_floor(turned, moved, theirs):
         """A body that lies down rests on its trunk; its limbs turn until they touch the floor."""
         flat = lying(turned)
@@ -957,7 +984,8 @@ def animate(rig, clips, wanted, body, bends, holding):
                 settle(turned, heads, heads["Hips"] + Vector(moved), -low, tall)
                 low = skin_at(turned, moved)[trunk, 2].min()
             moved[2] -= min(low, 0) * flat
-            for names, mine in limbs:
+            # A big round head comes to rest on another spot each time it turns.
+            for names, mine in [limbs[0], limbs[0], *limbs]:
                 joint = places(heads, turned, heads["Hips"] + Vector(moved))[names[0]]
                 out = skin_at(turned, moved)[mine] - np.array(joint)
                 long = np.linalg.norm(out, axis=1)
@@ -973,6 +1001,7 @@ def animate(rig, clips, wanted, body, bends, holding):
                 bend = Quaternion(Vector((0, 0, 1)).cross(reach), fall)
                 for n in names:
                     turned[n] = bend @ turned[n]
+        kneel(turned, moved, theirs, flat)
         low = skin_at(turned, moved)[:, 2].min()
         off = min(theirs[n].z - thick for n, thick in THICKNESS.items())
         moved[2] -= low if low < 0 else low * min(max(1 - off / 0.06, 0), 1)
@@ -1140,7 +1169,7 @@ if pack:
     # A tank with a valve hangs down to the belt, so it follows the waist more than the chest.
     bone = {"Spine01": 0.7, "Spine02": 0.3} if len(pack) > 1 else "Spine02"
     blocks[:0] = [(bone, *box) for box in pack]
-    notes.append("the part on the back is held stiff, as a backpack")
+    notes.append("the hard part on the back is held stiff, like a backpack")
 share = stiffen(share, skin, blocks)
 weights = [w for _, w in bind(rig, skins, proxy, share, cape, J)]
 wrists = {s: [J[s + n] for n in ("Hand", "HandEnd")] for s in SIDES}

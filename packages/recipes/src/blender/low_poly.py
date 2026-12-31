@@ -245,5 +245,5 @@ low.name = name
 low.matrix_world = stands
 for rig in rigs:
     rig.data.pose_position = "POSE"
-export_glb(os.path.join(OUT, "model.glb"))
+export_glb(os.path.join(OUT, "model.glb"), baked=True)
 write_result({"triangles_before": before, "triangles": after, "maps": ["normal", *kinds]})
