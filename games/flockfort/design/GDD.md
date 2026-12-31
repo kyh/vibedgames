@@ -68,7 +68,7 @@ Every round is drawn afresh from its seed (`src/sim/lands.ts`): there is no list
 ### Hills
 
 - Walk up by a ramp. A leap goes down off a cliff and never up one.
-- Two kinds, never mixed on one hill, and every map has both: stone (cut cliffs, bare rock on top, stairs) and grass (earth cliffs, sunlit turf on top, dirt slopes with a mossy boulder each side). They play the same.
+- Two kinds, never mixed on one hill, and every map has both: stone (cut cliffs, bare rock on top, stairs) and grass (earth cliffs, sunlit turf on top, dirt slopes with a mossy boulder each side). They play the same. Each level has its own ground, also on the small map: grass tops stand out from the season's lawn, the first level of stone is cool grey with moss, the second warm and bare.
 - They follow the pattern of real-time strategy games: flat steps, a ground colour for each level on the field and on the minimap, an unbroken rim along every edge, and broad ramps that are the only way up. No road ends on a cliff.
 - From below nobody sees onto a hill, except straight up an open ramp. From the top you see down, and over the trees at its foot.
 - Bites do not cross a cliff. Nothing can be built on a ramp or over an edge.
