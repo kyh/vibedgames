@@ -17,7 +17,9 @@ export const passes = (scores: Record<string, number>, blockers: number) =>
 export const reviewOf = (store: Store, build: string) => {
   const verdicts = store.verdicts().filter((verdict) => verdict.build === build);
 
-  return PANEL.flatMap((role) => verdicts.findLast((verdict) => verdict.role === role) ?? []);
+  return verdicts.filter(
+    ({ role }, index) => !verdicts.slice(index + 1).some((later) => later.role === role),
+  );
 };
 
 /** The build that critics judged last, or null before the first verdict. */
@@ -40,8 +42,8 @@ const scoresOf = (verdict: Verdict) => {
 
 /** The last review with what each critic said, and the scores of the ones before it. */
 export const describeReviews = (store: Store) => {
-  const builds = [...new Set(store.verdicts().map(({ build }) => build))].toReversed();
-  const [latest, ...earlier] = builds;
+  const builds = [...new Set(store.verdicts().map(({ build }) => build))];
+  const latest = builds.at(-1);
 
   if (latest === undefined) {
     return "None yet.";
@@ -54,13 +56,13 @@ export const describeReviews = (store: Store) => {
       `- ${verdict.role} (t${verdict.thread}) ${verdict.passed === 1 ? "let it through" : "turned it down"}: ${scoresOf(verdict)}, ${verdict.blockers} blockers. ${verdict.reason}`,
   );
 
-  const before = earlier
-    .slice(0, EARLIER_REVIEWS)
+  const before = builds
+    .slice(-1 - EARLIER_REVIEWS, -1)
     .map((build) => `- ${build.slice(0, 7)}: ${reviewOf(store, build).map(scoresOf).join(", ")}`);
 
   return [
     `Build ${latest.slice(0, 7)} ${passedReview(review) ? "PASSED" : "DID NOT PASS"}. ${review.length} of ${PANEL.length} critics have judged it. It needs ${PASSING_SCORE} of 10 or more in every part and no blockers.`,
     ...lines,
-    ...(before.length === 0 ? [] : ["", "Reviews before it, newest first:", ...before]),
+    ...(before.length === 0 ? [] : ["", "Reviews before it, oldest first:", ...before]),
   ].join("\n");
 };
