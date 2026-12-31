@@ -6,6 +6,8 @@
 - feat: Zero collects screenshots of the best shipped games of the kind before it designs anything, and picks the concept with the highest ceiling, not the safest one
 - feat: a skeptic picks the plan apart before anything is built, because most of what makes a game forgettable is already in its plan
 - feat: a sound designer owns the music, effects, ambience and mix. Before, nobody did
+- feat: Zero aims for a 3D world with a hero and something far larger in it, unless you ask for something else, and reads what the strongest 3D games made by agents have in common before it plans one
+- feat: separate artists make the characters, the world and the props, and every agent knows which tools your computer has, such as Blender and ffmpeg
 - feat: no two runs alike, pressure that rises to the end, and skill you can see and hear are now part of every design
 - `--threads` is 4 by default, so all four critics work at once
 - feat: agents on Codex think as hard as they can: `ultra` by default, or the highest level your plan has. Before, the level in your own Codex settings applied. `--effort` sets another level: lower is faster and uses less of your quota

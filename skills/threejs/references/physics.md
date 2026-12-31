@@ -184,6 +184,10 @@ if (hit) {
 }
 ```
 
+### Things that collapse
+
+Buildings from pieces, with a graph of what holds what, falling groups and navigation that updates: `action-3d` → `modules/destruction.md`.
+
 ### Cleanup
 
 When you remove an entity, remove its body — colliders go with it:

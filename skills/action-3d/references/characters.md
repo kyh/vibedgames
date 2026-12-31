@@ -48,7 +48,10 @@ Loading and skinning: `threejs` → `references/gltf-loading-guide.md`.
   flips or jitters while starting, strafing or stopping.
 - **Feet don't slide**: stride phase follows ground covered, a new gait starts
   where the old one's feet were, and foot IK only closes the last few
-  centimetres onto slopes and steps.
+  centimetres onto slopes and steps ([limb-ik.md](../modules/limb-ik.md)).
+- **Nothing hangs stiff.** Capes, coats, hair, tails, straps and antennas get
+  spring bones from the same file. Bones for a cape:
+  the `blender` skill's `modules/clothes.md`.
 - **The controller moves the root; animation never does.** Strip root motion
   (or read it as a velocity hint) so body, capsule and equipment stay
   together.
