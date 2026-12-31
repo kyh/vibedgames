@@ -222,3 +222,108 @@ export const generation = sqliteTable(
   },
   (table) => [index("generation_user_idx").on(table.userId)],
 );
+
+/** A frame sheet's layout, as the `reference-clip` recipe reports it. */
+export interface ReferenceSheet {
+  columns: number;
+  frames: number;
+  rows: number;
+  start_ms: number;
+  step_ms: number;
+}
+
+/** What a finished cut of a clip measured. */
+export interface ReferenceCut {
+  duration_ms: number;
+  fps: number;
+  moment: ReferenceSheet;
+  overview: ReferenceSheet;
+}
+
+/** One thing that happens in a reference, and when. */
+export interface ReferenceTiming {
+  at_ms: number;
+  what: string;
+}
+
+/** What an agent needs to use an effect, beside the columns every reference has. */
+export interface ReferenceEffectDetails {
+  controls: { default: string; name: string; what: string }[];
+  cost: { draw_calls: number; particles: number };
+  credit: { license: string; name: string; url: string } | null;
+  duration_ms: number | null;
+  notes: string[];
+  usage: string;
+}
+
+/**
+ * The references library, one row each, of either `kind`. Every row has a name,
+ * a description, tags, timings and a `visibility`: a `private` one is for
+ * admins, a `public` one is in every agent's search and on the site. Files are
+ * in R2 under `references/{id}/{bundle}/`, and a folder there never changes.
+ *
+ * An `effect` is code an agent copies into a game, always `ready`, with
+ * `engine` and `details` set. Its author picks its `id`, and uploading that id
+ * again points the row at the new files.
+ *
+ * A `clip` is a recorded moment of a game to study. `status` is where its cut
+ * is: `processing`, then `ready` or `failed`, and `processing` again when it is
+ * cut anew. `cut` and `bundle` are the last finished cut's, so a clip being cut
+ * again keeps showing the old one.
+ */
+export const reference = sqliteTable(
+  "reference",
+  {
+    /** The folder of files it serves: an effect's last upload, or the job that made a clip's last cut. */
+    bundle: text("bundle"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .notNull(),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    /** What the finished cut measured, as the `reference-clip` recipe reports it. */
+    cut: text("cut", { mode: "json" }).$type<ReferenceCut>(),
+    description: text("description").default("").notNull(),
+    details: text("details", { mode: "json" }).$type<ReferenceEffectDetails>(),
+    /** Ids of effects that do what a clip shows. */
+    effects: text("effects", { mode: "json" }).$type<string[]>().default([]).notNull(),
+    engine: text("engine", { enum: ["three", "phaser"] }),
+    error: text("error"),
+    /** The game a clip was recorded in, credited beside it. */
+    game: text("game").default("").notNull(),
+    id: text("id").primaryKey().notNull(),
+    /** The media job cutting a clip's frames; null while it waits for a slot. */
+    jobId: text("job_id"),
+    kind: text("kind", { enum: ["effect", "clip"] }).notNull(),
+    momentSeconds: real("moment_seconds"),
+    name: text("name").default("").notNull(),
+    /** The recording a clip is cut from. */
+    sourceUrl: text("source_url"),
+    status: text("status", { enum: ["processing", "ready", "failed"] }).notNull(),
+    tags: text("tags", { mode: "json" }).$type<string[]>().default([]).notNull(),
+    take: text("take", { mode: "json" }).$type<string[]>().default([]).notNull(),
+    timings: text("timings", { mode: "json" }).$type<ReferenceTiming[]>().default([]).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .$onUpdate(() => new Date())
+      .notNull(),
+    visibility: text("visibility", { enum: ["private", "public"] })
+      .default("private")
+      .notNull(),
+  },
+  (table) => [index("reference_visibility_idx").on(table.visibility, table.createdAt)],
+);
+
+/**
+ * What a reference means, as numbers a search compares with its query's.
+ * Derived data, rebuilt from its reference at any time: `digest` says which
+ * text and model it was made from. It never says who may see the reference; a
+ * search reads that from the reference's own row.
+ */
+export const searchEntry = sqliteTable("search_entry", {
+  digest: text("digest").notNull(),
+  embedding: text("embedding", { mode: "json" }).$type<number[]>().notNull(),
+  referenceId: text("reference_id")
+    .primaryKey()
+    .notNull()
+    .references(() => reference.id, { onDelete: "cascade" }),
+});

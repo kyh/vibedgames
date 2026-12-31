@@ -47,6 +47,8 @@ export const docsDoc: Doc = {
             "vg deploy [dir]          # ship a built game to {slug}.vibedgames.com",
             "vg games list            # your games; `vg games delete <slug> --yes` removes one",
             "vg games browse [query]  # the games on Vibedgames, to play or fork",
+            "vg references search [query]  # effects to copy into a game, clips of games to study",
+            "vg references get <id>   # copy an effect's source and frames into the game",
             "vg fork <slug> [target]  # fork another project's shipped source",
             "vg skills [name]         # list the game-studio skills, or print one",
             "vg credits               # generation credit balance and recent usage",
@@ -83,7 +85,7 @@ export const docsDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: 'The platform API is one [oRPC](https://orpc.unnoq.com) router served two ways. `POST https://www.vibedgames.com/api/v1/<router>/<procedure>` takes and returns plain JSON and is described by the OpenAPI 3.1 document at [/openapi.json](/openapi.json) — every operation with its input, response and error schemas and the credentials it needs. `POST /api/orpc/<router>/<procedure>` is oRPC\'s own wire format (body wrapped as `{"json": …}`), used by the CLI and the web app. Both are POST-only. Errors are JSON with a stable `code` (`UNAUTHORIZED`, `BAD_REQUEST`, …) and a `message`. The routers are `auth`, `apiKeys`, `connectedApps`, `waitlist`, `games`, `generate`, `asset`, `playtest`, `report`, `credits` and `admin`; each `vg` command calls the procedure it is named for (`vg games list` is `games.list`, `vg generate image` is `generate.image`).',
+          text: 'The platform API is one [oRPC](https://orpc.unnoq.com) router served two ways. `POST https://www.vibedgames.com/api/v1/<router>/<procedure>` takes and returns plain JSON and is described by the OpenAPI 3.1 document at [/openapi.json](/openapi.json) — every operation with its input, response and error schemas and the credentials it needs. `POST /api/orpc/<router>/<procedure>` is oRPC\'s own wire format (body wrapped as `{"json": …}`), used by the CLI and the web app. Both are POST-only. Errors are JSON with a stable `code` (`UNAUTHORIZED`, `BAD_REQUEST`, …) and a `message`. The routers are `auth`, `apiKeys`, `connectedApps`, `waitlist`, `games`, `generate`, `asset`, `playtest`, `report`, `credits`, `references` and `admin`; each `vg` command calls the procedure it is named for (`vg games list` is `games.list`, `vg generate image` is `generate.image`).',
         },
         {
           kind: "p",
@@ -133,6 +135,7 @@ export const docsDoc: Doc = {
           head: ["Task", "Tools"],
           rows: [
             ["Find games and read skills", "`games_browse`, `skills`"],
+            ["Find effects and gameplay clips", "`references_search`, `references_get`"],
             [
               "Make art and animation",
               "`generate_image`, `generate_video`, `generate_3d`, `generate_animate_3d`, `generate_remove_background`",
