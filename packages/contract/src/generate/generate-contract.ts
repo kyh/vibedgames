@@ -14,7 +14,6 @@ import {
   uploadInput,
 } from "./generate-schema.ts";
 import {
-  animate3dInput,
   imageInput,
   model3dInput,
   musicInput,
@@ -45,13 +44,6 @@ const upstreamJson = jsonValueSchema.describe(
 );
 
 export const generateContract = {
-  animate3d: asset(
-    "Rig and animate a 3D character",
-    `Rigs a humanoid character GLB, e.g. one generate 3d made, and bakes animation clips onto that one skeleton: a GLB per \`animation_action_ids\` entry from Meshy's animation library, plus walking and running (Meshy rigging: \`${MEDIA_MODELS.animate3d[0]}\`). The 3d reference of the model-catalog skill lists the clip ids games use. ${billed} Backs \`vg generate animate-3d\`.`,
-  )
-    .input(animate3dInput)
-    .output(runOutput),
-
   image: asset(
     "Generate an image",
     `Generates images from a prompt, or edits and combines reference images when \`image_urls\` is given (GPT Image 2.6: \`${MEDIA_MODELS.image.join("`, `")}\`). \`background: transparent\` makes sprites and props with no background to remove. ${billed} Backs \`vg generate image\`.`,
@@ -61,7 +53,7 @@ export const generateContract = {
 
   model3d: asset(
     "Generate a 3D model",
-    `Generates a textured 3D model (GLB) from a prompt, from an image in \`image_url\`, or from up to four views of one subject when \`back_url\`, \`left_url\` or \`right_url\` join it, so the sides you can't see in one picture aren't guessed (\`${MEDIA_MODELS.model3d.join("`, `")}\`; the last runs when \`left_url\` is given, and its model arrives 1 m tall facing +x, so turn it with asset optimize's \`yaw_degrees: -90\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its GLB (\`model_urls.glb\`) to animate-3d. ${billed} Backs \`vg generate 3d\`.`,
+    `Generates a textured 3D model (GLB) from a prompt, from an image in \`image_url\`, or from up to four views of one subject when \`back_url\`, \`left_url\` or \`right_url\` join it, so the sides you can't see in one picture aren't guessed (\`${MEDIA_MODELS.model3d.join("`, `")}\`; the last runs when \`left_url\` is given, and its model arrives 1 m tall facing +x, so turn it with asset optimize's \`yaw_degrees: -90\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its GLB (\`model_urls.glb\`) to blender rig. ${billed} Backs \`vg generate 3d\`.`,
   )
     .input(model3dInput)
     .output(runOutput),

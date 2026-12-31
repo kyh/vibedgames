@@ -2,6 +2,7 @@ import { Button } from "@repo/ui/components/button";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Gamepad2Icon,
+  LibraryIcon,
   LogInIcon,
   LogOutIcon,
   SettingsIcon,
@@ -100,10 +101,16 @@ const UserItems = ({ user }: { user: ShellUser }) => {
         Settings
       </DropdownMenuItem>
       {user.isAdmin && (
-        <DropdownMenuItem render={<Link to="/admin" />}>
-          <ShieldIcon />
-          Admin
-        </DropdownMenuItem>
+        <>
+          <DropdownMenuItem render={<Link to="/admin" />}>
+            <ShieldIcon />
+            Admin
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<Link to="/references" search={{ manage: true }} />}>
+            <LibraryIcon />
+            Manage references
+          </DropdownMenuItem>
+        </>
       )}
       <DropdownMenuSeparator />
       <SocialItems />

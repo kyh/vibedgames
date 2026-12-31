@@ -16,7 +16,7 @@ import {
   jobStatusInput,
 } from "./asset/workflow.ts";
 import { contract } from "./index.ts";
-import { referencesAddClipInput } from "./references/references-schema.ts";
+import { referencesAddCaptureInput } from "./references/references-schema.ts";
 import { skillsInput } from "./skills/skills-schema.ts";
 
 const proceduresIn: (
@@ -119,6 +119,7 @@ export const CAPABILITIES: Capabilities = {
   "blender bake": { procedures: [contract.asset.bake] },
   "blender low-poly": { procedures: [contract.asset.lowPoly] },
   "blender repaint": { procedures: [contract.asset.repaint] },
+  "blender rig": { procedures: [contract.asset.rig] },
   "blender execute-code": { procedures: [contract.asset.blenderExecuteCode] },
   "blender export": {
     input: blenderExportInput,
@@ -172,7 +173,6 @@ export const CAPABILITIES: Capabilities = {
   "games list": { procedures: [contract.games.list] },
 
   "generate 3d": { procedures: [contract.generate.model3d] },
-  "generate animate-3d": { procedures: [contract.generate.animate3d] },
   "generate docs": { noTool: ANY_MODEL, procedures: [contract.generate.docs] },
   "generate image": { procedures: [contract.generate.image] },
   "generate models": { noTool: ANY_MODEL, procedures: [contract.generate.models] },
@@ -234,16 +234,17 @@ export const CAPABILITIES: Capabilities = {
     procedures: [contract.playtest.run],
   },
   "references add": {
-    input: referencesAddClipInput,
-    noFlag: { names: ["video_url"], why: "the command uploads the recordings it is given" },
+    input: referencesAddCaptureInput,
+    noFlag: { names: ["image_url", "video_url"], why: "the command uploads the files it is given" },
     noTool: "adds to the site's own library, which only its admins may do",
     ownFlags: {
       names: ["files"],
-      why: "the recordings on this machine, one clip each, and the folders of effects",
+      why: "the screenshots and recordings on this machine, one capture each, and the folders of prefabs and models",
     },
     procedures: [
-      contract.references.addClip,
-      contract.references.addEffect,
+      contract.references.addCapture,
+      contract.references.addPrefab,
+      contract.references.addModel,
       contract.references.process,
     ],
   },

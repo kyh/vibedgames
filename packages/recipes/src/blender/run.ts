@@ -14,6 +14,8 @@ import LOW_POLY from "./low_poly.py";
 import PRELUDE from "./prelude.py";
 import RENDER from "./render.py";
 import REPAINT from "./repaint.py";
+import RIG_CLIPS from "./rig_clips.json" with { type: "json" };
+import RIG from "./rig.py";
 
 const BLENDER_SCRIPTS = {
   "add-animations": ADD_ANIMATIONS,
@@ -22,6 +24,7 @@ const BLENDER_SCRIPTS = {
   "low-poly": LOW_POLY,
   render: RENDER,
   repaint: REPAINT,
+  rig: RIG,
 } as const;
 
 export type BlenderRecipe = keyof typeof BLENDER_SCRIPTS;
@@ -37,6 +40,11 @@ export const runBlender = async (ctx: RecipeContext<unknown>, recipe: BlenderRec
 
   writeFileSync(path.join(ctx.work, "prelude.py"), PRELUDE);
   writeFileSync(script, BLENDER_SCRIPTS[recipe]);
+
+  if (recipe === "rig") {
+    writeFileSync(path.join(ctx.work, "rig_clips.json"), JSON.stringify(RIG_CLIPS));
+  }
+
   writeFileSync(
     args,
     JSON.stringify({

@@ -3,6 +3,7 @@ import type {
   ListedReference,
   ReferenceDetail as Detail,
 } from "@repo/contract/references/references-schema";
+import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
@@ -10,20 +11,28 @@ import type { MotionValue } from "motion/react";
 import { motion, useTransform } from "motion/react";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, XIcon } from "lucide-react";
 
+import { CreatorAvatar } from "#/components/references/creator-avatar.tsx";
 import { ReferenceFacts } from "#/components/references/reference-facts.tsx";
 import { USUAL_ASPECT } from "#/components/references/reference-grid.tsx";
 import { ReferencePlayer } from "#/components/references/reference-player.tsx";
 import { KIND_NAMES } from "#/components/references/reference-source.ts";
+import { StillImage } from "#/components/references/still-image.tsx";
 import { cardOf, useFlight } from "#/components/references/use-flight.ts";
 import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
 /** What the grid already knows of a reference: enough to show it before the rest has loaded. */
-export type Outline = Pick<ListedReference, "description" | "id" | "kind" | "name" | "video_url">;
+export type Outline = Pick<
+  ListedReference,
+  "description" | "id" | "image_url" | "kind" | "name" | "tags" | "video_url"
+> &
+  Partial<Pick<ListedReference, "credit" | "game">>;
 
-const promptFor = ({ id, kind, name }: Outline) =>
-  kind === "effect"
-    ? `Add the Vibedgames effect "${name}" to my game. Get it with \`vg references get ${id}\` (or the references_get tool), then fit its colour, size and timing to the game.`
-    : `Study the Vibedgames clip "${name}" and give my game the same feel. Open it with \`vg references get ${id}\` (or the references_get tool) and read the timing off its frames.`;
+const promptFor = ({ id, kind, name, video_url: videoUrl }: Outline) =>
+  ({
+    capture: `Study the Vibedgames capture "${name}" ${videoUrl === null ? "and give my game the same look" : "and give my game the same feel"}. Open it with \`vg references get ${id}\` (or the references_get tool)${videoUrl === null ? "." : " and read the timing off its frames."}`,
+    prefab: `Add the Vibedgames prefab "${name}" to my game. Get it with \`vg references get ${id}\` (or the references_get tool), then fit its colour, size and timing to the game.`,
+    model: `Use the Vibedgames model "${name}" in my game. Get it with \`vg references get ${id}\` (or the references_get tool), then play its animations by name and colour it to fit the game.`,
+  })[kind];
 
 const CopyPrompt = ({ prompt }: { prompt: string }) => {
   const { copied, copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
@@ -60,15 +69,7 @@ const StepButton = ({
       nativeButton={false}
       aria-label={label}
       render={
-        <Link
-          from="/references"
-          to="/references/$id"
-          params={{ id }}
-          search={({ kind }) => ({ kind })}
-          replace
-          resetScroll={false}
-          preload="render"
-        />
+        <Link to="/references/$id" params={{ id }} replace resetScroll={false} preload="render" />
       }
     >
       {children}
@@ -149,9 +150,13 @@ export const ReferenceDetail = ({
   previous,
   progress,
 }: ReferenceDetailProps) => {
-  const { description, id, kind, name, video_url: src } = outline;
+  const { description, id, image_url: imageUrl, kind, name, tags, video_url: videoUrl } = outline;
   const player = useRef<HTMLVideoElement>(null);
   const cardVideo = () => cardOf(feedRef.current, id)?.querySelector("video") ?? null;
+
+  const learnAspect = (measured: number) => {
+    onAspect(id, measured);
+  };
 
   const { isPresent, recording, slotRef } = useFlight({
     feedRef,
@@ -215,17 +220,25 @@ export const ReferenceDetail = ({
             }}
           >
             <motion.div style={recording} className="shadow-surface size-full origin-top-left">
-              <ReferencePlayer
-                key={id}
-                ref={player}
-                src={src}
-                label={name}
-                card={cardVideo}
-                timings={detail?.timings ?? []}
-                onAspect={(measured) => {
-                  onAspect(id, measured);
-                }}
-              />
+              {videoUrl === null ? (
+                <StillImage
+                  key={id}
+                  src={imageUrl}
+                  label={name}
+                  onAspect={learnAspect}
+                  className="size-full"
+                />
+              ) : (
+                <ReferencePlayer
+                  key={id}
+                  ref={player}
+                  src={videoUrl}
+                  label={name}
+                  card={cardVideo}
+                  timings={detail?.timings ?? []}
+                  onAspect={learnAspect}
+                />
+              )}
             </motion.div>
           </div>
         </div>
@@ -255,11 +268,21 @@ export const ReferenceDetail = ({
               className="space-y-8 px-4 pt-4 pb-10 lg:pr-6 select-text lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
             >
               <header className="flex flex-col items-center text-center text-sm">
+                <CreatorAvatar reference={outline} className="mb-4 size-12" />
                 <p className="text-muted-foreground font-medium">{KIND_NAMES[kind]}</p>
                 <h1 className="mt-0.5 text-base font-medium">{name}</h1>
                 <p className="mt-3 text-(length:--text-ui) leading-relaxed text-balance">
                   {description}
                 </p>
+                {tags.length > 0 && (
+                  <ul aria-label="Tags" className="mt-4 flex flex-wrap justify-center gap-1.5">
+                    {tags.map((tag) => (
+                      <li key={tag} className="flex">
+                        <Badge>{tag}</Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <div className="mt-5">
                   <CopyPrompt prompt={promptFor(outline)} />
                 </div>

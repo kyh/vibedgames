@@ -8,9 +8,9 @@ import { ENGINE_NAMES } from "#/lib/engine-names.ts";
 import { useORPC } from "#/lib/orpc.tsx";
 import { useRefreshReferences } from "#/lib/use-refresh-references.ts";
 
-type Effect = Extract<NonNullable<ManagedReference["reference"]>, { kind: "effect" }>;
+type Uploaded = Extract<NonNullable<ManagedReference["reference"]>, { kind: "prefab" | "model" }>;
 
-const EffectRow = ({ effect, listed }: { effect: Effect; listed: ManagedReference }) => {
+const UploadRow = ({ listed, uploaded }: { listed: ManagedReference; uploaded: Uploaded }) => {
   const orpc = useORPC();
   const isPublic = listed.visibility === "public";
 
@@ -19,10 +19,13 @@ const EffectRow = ({ effect, listed }: { effect: Effect; listed: ManagedReferenc
   );
 
   return (
-    <ReferenceRow reference={listed} made={ENGINE_NAMES[effect.engine]}>
+    <ReferenceRow
+      reference={listed}
+      made={uploaded.kind === "prefab" ? ENGINE_NAMES[uploaded.engine] : undefined}
+    >
       <video
-        src={effect.video_url}
-        aria-label={effect.name}
+        src={uploaded.video_url}
+        aria-label={uploaded.name}
         controls
         muted
         playsInline
@@ -31,12 +34,12 @@ const EffectRow = ({ effect, listed }: { effect: Effect; listed: ManagedReferenc
         className="aspect-video w-full rounded-lg bg-black"
       />
       <img
-        src={effect.image_url}
-        alt={`Frames of ${effect.name}, labelled in milliseconds`}
+        src={uploaded.image_url}
+        alt={`Frames of ${uploaded.name}, labelled in milliseconds`}
         className="w-full rounded-lg"
         loading="lazy"
       />
-      <p className="text-muted-foreground text-sm">{effect.description}</p>
+      <p className="text-muted-foreground text-sm">{uploaded.description}</p>
       <div className="flex justify-end">
         <Button
           variant={isPublic ? "secondary" : "default"}
@@ -52,10 +55,16 @@ const EffectRow = ({ effect, listed }: { effect: Effect; listed: ManagedReferenc
   );
 };
 
-/** Every effect, to look at, publish or delete; they come from `vg references add`. */
-export const EffectList = ({ effects }: { effects: readonly ManagedReference[] }) => {
+/** Every prefab, or every model, to look at, publish or delete; they come from `vg references add`. */
+export const UploadList = ({
+  heading,
+  references,
+}: {
+  heading: string;
+  references: readonly ManagedReference[];
+}) => {
   const orpc = useORPC();
-  const drafts = effects.filter(({ visibility }) => visibility === "private");
+  const drafts = references.filter(({ visibility }) => visibility === "private");
 
   const publishAll = useMutation({
     mutationFn: async () => {
@@ -69,7 +78,7 @@ export const EffectList = ({ effects }: { effects: readonly ManagedReference[] }
   return (
     <section className="mb-8 space-y-3">
       <header className="flex min-h-8 items-center justify-between gap-3">
-        <h2 className="text-sm font-medium">Effects</h2>
+        <h2 className="text-sm font-medium">{heading}</h2>
         {drafts.length > 1 && (
           <Button
             size="sm"
@@ -83,10 +92,11 @@ export const EffectList = ({ effects }: { effects: readonly ManagedReference[] }
         )}
       </header>
       <ul className="divide-y divide-white/10 border-t border-white/10">
-        {effects.map(
+        {references.map(
           (listed) =>
-            listed.reference?.kind === "effect" && (
-              <EffectRow key={listed.id} effect={listed.reference} listed={listed} />
+            listed.reference !== null &&
+            listed.reference.kind !== "capture" && (
+              <UploadRow key={listed.id} listed={listed} uploaded={listed.reference} />
             ),
         )}
       </ul>

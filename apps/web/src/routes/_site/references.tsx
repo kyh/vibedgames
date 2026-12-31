@@ -4,17 +4,15 @@ import type {
   ReferenceDetail as Detail,
 } from "@repo/contract/references/references-schema";
 import { REFERENCE_KINDS } from "@repo/contract/references/references-schema";
-import { Button } from "@repo/ui/components/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@repo/ui/components/empty";
 import { useQueries } from "@tanstack/react-query";
-import { createFileRoute, Link, useMatch, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useMatch, useRouter } from "@tanstack/react-router";
 import { AnimatePresence, motion, useMotionValue, useTransform } from "motion/react";
 import { z } from "zod";
 
 import { ReferenceDetail } from "#/components/references/reference-detail.tsx";
 import { ReferenceGrid } from "#/components/references/reference-grid.tsx";
 import { cardOf } from "#/components/references/use-flight.ts";
-import { SiteLinks, Text } from "#/components/site/prose.tsx";
 import { referencesDoc } from "#/content/references.ts";
 import { signInHref } from "#/lib/leave-for.ts";
 import { useORPC } from "#/lib/orpc.tsx";
@@ -29,15 +27,7 @@ const ManageReferences = lazy(async () => {
 
 const MAX_LISTED = 50;
 
-const FILTERS = [
-  { kind: undefined, label: "All" },
-  { kind: "effect", label: "Effects" },
-  { kind: "clip", label: "Clips" },
-] as const;
-
-type Kind = (typeof REFERENCE_KINDS)[number];
-
-const useLibrary = (kind: Kind | undefined) => {
+const useLibrary = () => {
   const orpc = useORPC();
 
   return useQueries({
@@ -47,8 +37,8 @@ const useLibrary = (kind: Kind | undefined) => {
         ? undefined
         : results.flatMap(({ data }) => data?.references ?? []),
     }),
-    queries: (kind === undefined ? REFERENCE_KINDS : [kind]).map((wanted) =>
-      orpc.references.search.queryOptions({ input: { kind: wanted, limit: MAX_LISTED } }),
+    queries: REFERENCE_KINDS.map((kind) =>
+      orpc.references.search.queryOptions({ input: { kind, limit: MAX_LISTED } }),
     ),
   });
 };
@@ -90,46 +80,6 @@ const around = (
     : { next: references[at + 1]?.id, outline: references[at], previous: references[at - 1]?.id };
 };
 
-const Toolbar = ({
-  isAdmin,
-  kind,
-  managing,
-}: {
-  isAdmin: boolean;
-  kind: Kind | undefined;
-  managing: boolean;
-}) => (
-  <nav aria-label="Filter references" className="top-rail sticky z-1 flex gap-2 py-3 md:top-0">
-    {FILTERS.map((filter) => {
-      const active = !managing && filter.kind === kind;
-
-      return (
-        <Button
-          key={filter.label}
-          size="sm"
-          variant={active ? "default" : "secondary"}
-          nativeButton={false}
-          aria-current={active ? "page" : undefined}
-          render={<Link to="/references" search={{ kind: filter.kind }} replace />}
-        >
-          {filter.label}
-        </Button>
-      );
-    })}
-    {isAdmin && (
-      <Button
-        size="sm"
-        variant={managing ? "default" : "secondary"}
-        nativeButton={false}
-        aria-current={managing ? "page" : undefined}
-        render={<Link to="/references" search={{ manage: true }} replace />}
-      >
-        Manage
-      </Button>
-    )}
-  </nav>
-);
-
 const SignInToManage = () => (
   <p className="text-muted-foreground pb-4 text-sm md:px-4">
     <a
@@ -154,14 +104,14 @@ const NothingToShow = ({ failed }: { failed: boolean }) => (
 );
 
 const ReferencesPage = () => {
-  const { kind, manage } = Route.useSearch();
+  const { manage } = Route.useSearch();
   const navigate = Route.useNavigate();
   const router = useRouter();
   const account = useAccount();
   const isAdmin = account.status === "signed-in" && account.user.isAdmin;
   const managing = isAdmin && manage === true;
 
-  const { isError, references } = useLibrary(kind);
+  const { isError, references } = useLibrary();
   const [aspects, setAspects] = useState<ReadonlyMap<string, number>>(new Map());
   const feedRef = useRef<HTMLElement>(null);
 
@@ -183,9 +133,9 @@ const ReferencesPage = () => {
     if (fromGrid) {
       router.history.back();
     } else {
-      void navigate({ replace: true, resetScroll: false, search: { kind }, to: "/references" });
+      void navigate({ replace: true, resetScroll: false, to: "/references" });
     }
-  }, [fromGrid, kind, navigate, router]);
+  }, [fromGrid, navigate, router]);
 
   const step = useCallback(
     (id: string) => {
@@ -193,11 +143,10 @@ const ReferencesPage = () => {
         params: { id },
         replace: true,
         resetScroll: false,
-        search: { kind },
         to: "/references/$id",
       });
     },
-    [kind, navigate],
+    [navigate],
   );
 
   return (
@@ -206,13 +155,9 @@ const ReferencesPage = () => {
         ref={feedRef}
         inert={opened !== undefined}
         style={{ x: aside }}
-        className="pt-rail md:pl-rail flex min-h-svh flex-col px-4 pb-10"
+        className="pt-rail-text md:pt-rail md:pl-rail flex min-h-svh flex-col px-4 pb-10"
       >
         {opened === undefined && <h1 className="sr-only">{referencesDoc.title}</h1>}
-        <p className="text-muted-foreground max-w-5xl text-sm leading-relaxed max-md:pt-4 md:px-4">
-          <Text text={referencesDoc.description} />
-        </p>
-        <Toolbar isAdmin={isAdmin} kind={kind} managing={managing} />
         {manage === true && account.status === "signed-out" && <SignInToManage />}
         {managing ? (
           <Suspense>
@@ -230,9 +175,6 @@ const ReferencesPage = () => {
             {references?.length === 0 && <NothingToShow failed={isError} />}
           </>
         )}
-        <footer className="text-muted-foreground mt-auto flex flex-wrap gap-x-4 gap-y-2 pt-16 font-mono text-xs md:px-4">
-          <SiteLinks current={referencesDoc.path} />
-        </footer>
       </motion.main>
       <AnimatePresence
         initial={false}
@@ -268,7 +210,6 @@ const ReferencesPage = () => {
 export const Route = createFileRoute("/_site/references")({
   component: ReferencesPage,
   validateSearch: z.object({
-    kind: z.enum(REFERENCE_KINDS).optional().catch(undefined),
     manage: z.literal(true).optional().catch(undefined),
   }),
 });

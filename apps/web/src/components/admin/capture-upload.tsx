@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MAX_REFERENCE_SECONDS } from "@repo/contract/asset/recipe-schema";
+import { MAX_SCREENSHOT_BYTES } from "@repo/contract/references/references-schema";
 import { MAX_UPLOAD_BODY } from "@repo/contract/games/games-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { Button } from "@repo/ui/components/button";
@@ -10,18 +11,22 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useORPC } from "#/lib/orpc.tsx";
 
 const MEGABYTE = 1024 * 1024;
-const MAX_MEGABYTES = MAX_UPLOAD_BODY / MEGABYTE;
+const IMAGES = "image/jpeg,image/png,image/webp";
+
+const isScreenshot = (file: File) => file.type.startsWith("image/");
 
 const checkSize = (file: File) => {
-  if (file.size > MAX_UPLOAD_BODY) {
+  const most = isScreenshot(file) ? MAX_SCREENSHOT_BYTES : MAX_UPLOAD_BODY;
+
+  if (file.size > most) {
     throw new Error(
-      `${file.name} is ${Math.ceil(file.size / MEGABYTE)} MB; the most is ${MAX_MEGABYTES} MB. Trim it to the one moment.`,
+      `${file.name} is ${Math.ceil(file.size / MEGABYTE)} MB; the most is ${most / MEGABYTE} MB. ${isScreenshot(file) ? "Save it as a JPEG." : "Trim it to the one moment."}`,
     );
   }
 };
 
-/** Picks recordings, uploads them and adds each as a private clip. */
-export const ClipUpload = () => {
+/** Picks screenshots and recordings, uploads them and adds each as a private capture. */
+export const CaptureUpload = () => {
   const orpc = useORPC();
   const qc = useQueryClient();
   const [game, setGame] = useState("");
@@ -48,7 +53,10 @@ export const ClipUpload = () => {
           throw new Error(`${file.name} did not upload (${sent.status}). Try it again.`);
         }
 
-        await orpc.references.addClip.call({ game: game.trim(), video_url: slot.fileUrl });
+        await orpc.references.addCapture.call({
+          game: game.trim(),
+          ...(isScreenshot(file) ? { image_url: slot.fileUrl } : { video_url: slot.fileUrl }),
+        });
       });
     },
     onSettled: async () => {
@@ -64,10 +72,10 @@ export const ClipUpload = () => {
       }}
     >
       <Field className="gap-1">
-        <FieldLabel htmlFor="clip-game">Game</FieldLabel>
+        <FieldLabel htmlFor="capture-game">Game</FieldLabel>
         <FieldContent>
           <Input
-            id="clip-game"
+            id="capture-game"
             placeholder="Shown as the credit"
             value={game}
             onChange={(event) => {
@@ -78,8 +86,8 @@ export const ClipUpload = () => {
       </Field>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground text-xs">
-          One moment per video, 60 fps, up to {MAX_REFERENCE_SECONDS} seconds and {MAX_MEGABYTES}{" "}
-          MB.
+          Screenshots up to {MAX_SCREENSHOT_BYTES / MEGABYTE} MB. Videos of one moment each, 60 fps,
+          up to {MAX_REFERENCE_SECONDS} seconds and {MAX_UPLOAD_BODY / MEGABYTE} MB.
         </p>
         <Button
           loading={add.isPending}
@@ -89,10 +97,10 @@ export const ClipUpload = () => {
             <label />
           }
         >
-          Add videos
+          Add captures
           <input
             type="file"
-            accept="video/*"
+            accept={`video/*,${IMAGES}`}
             multiple
             className="sr-only"
             disabled={add.isPending}

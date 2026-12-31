@@ -44,8 +44,9 @@ how they fit together and how to make the result _fun_.
 
    **Pull references for the core moments.** Name the two or three moments
    the game lives on (the hit, the landing, the boss's big attack) and run
-   `vg references search "…"` for each: effects are code to copy in and
-   restyle, clips show the timing to match. `vfx` and `game-feel` say how to
+   `vg references search "…"` for each: prefabs are code to copy in and
+   restyle, models are characters to load, captures show the look and timing
+   to match. `vfx` and `game-feel` say how to
    use each.
 
    **Wire the test seam with the first interaction, not at the end.**
@@ -163,8 +164,8 @@ how they fit together and how to make the result _fun_.
      with the frame size its JSON reports (`animated-spritesheets`).
    - Emitted-light FX: `generate video` on black → `asset video-to-sheet`
      (`pixel-art` Recipe 5).
-   - 3D character: `generate 3d --pose_mode` → `generate animate-3d` →
-     `blender add-animations` (one file, free) → `asset optimize`.
+   - 3D character: `generate 3d` → `blender low-poly` → `blender rig` (skeleton
+     and clips, one file) → `asset optimize`.
    - 3D prop: `generate 3d` → `asset optimize` (`asset texture-compress` first
      when `asset inspect` shows heavy textures; `blender render` to look at it).
    - Sound: `generate sound|music|speech` → `asset audio-master`.

@@ -29,20 +29,6 @@ const authed = os.generate.use(requireSession);
 
 /** One procedure per kind of asset, each running its default model through `runModel`. */
 export const mediaRouter = (runModel: RunModel) => ({
-  animate3d: authed.animate3d.handler(
-    async ({ context, input }) =>
-      await runModel(
-        context,
-        MEDIA_MODELS.animate3d[0],
-        bodyOf(input.options, {
-          animation_action_ids: input.animation_action_ids,
-          height_meters: input.height_meters,
-          model_url: input.model_url,
-        }),
-        input.wait_seconds,
-      ),
-  ),
-
   image: authed.image.handler(async ({ context, input }) => {
     const [fromText, edit] = MEDIA_MODELS.image;
 
