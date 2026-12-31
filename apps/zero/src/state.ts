@@ -251,7 +251,7 @@ export const approvalPending = (bb: Blackboard, lastApproval: string | null) => 
 const NOW = "now";
 
 /**
- * Grants a one-shot deploy approval, which publishes the next build that passes its playtest.
+ * Grants a one-shot deploy approval, which publishes the next build that passes its review.
  * Granting it again while it waits publishes the current build as it is. Answers whether it did.
  */
 export const requestApproval = (bb: Blackboard, lastApproval: string | null) => {
