@@ -1,16 +1,14 @@
 import { DurableObject } from "cloudflare:workers";
 import type { RecipeName } from "@repo/contract/asset/recipe-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
-import { recipeJobEnded, recipeJobStart } from "@repo/contract/asset/recipe-job-wire";
+import { recipeJobStart } from "@repo/contract/asset/recipe-job-wire";
 import { z } from "zod";
 
-import { JobBook, KEEP_OUTPUTS_MS } from "./job-book.ts";
+import { JobBook } from "./job-book.ts";
 import type { SceneBilling } from "./scene-container.ts";
 import { INTERRUPTED, sceneReply } from "./scene-container.ts";
 import { JobFailureError } from "./job-failure.ts";
 import { readOutput } from "./recipe-container.ts";
-
-const HEARTBEAT_MS = 30_000;
 
 const sceneJobCall = z.object({ body: recipeJobStart, jobId: z.string() });
 
@@ -37,23 +35,7 @@ export class SceneJob extends DurableObject<Env> {
   }
 
   override async alarm() {
-    const state = await this.book.load();
-
-    if (state === null) {
-      return;
-    }
-
-    if (recipeJobEnded(state)) {
-      const until = (state.endedAt ?? 0) + KEEP_OUTPUTS_MS;
-
-      await (Date.now() < until ? this.ctx.storage.setAlarm(until) : this.book.dropOutputs());
-
-      return;
-    }
-
-    await this.ctx.storage.setAlarm(Date.now() + HEARTBEAT_MS);
-
-    if (this.running) {
+    if (!(await this.book.tend()) || this.running) {
       return;
     }
 
@@ -69,7 +51,7 @@ export class SceneJob extends DurableObject<Env> {
   private async begin(call: SceneJobCall) {
     this.running = true;
     await this.ctx.storage.put("call", call);
-    await this.ctx.storage.setAlarm(Date.now() + HEARTBEAT_MS);
+    await this.book.beat();
     await this.runJob(call);
   }
 

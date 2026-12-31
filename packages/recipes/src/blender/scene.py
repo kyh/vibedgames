@@ -174,15 +174,16 @@ def render(scene, preview):
             scene.world = bpy.data.worlds.new("fill")
             scene.world.color = (0.4, 0.4, 0.4)
     frames = [scene.frame_current]
-    views = P["views"]
+    views = P.get("views")
     if P["mode"] == "frames":
         frames = P.get("frames") or [
             round(scene.frame_start + (scene.frame_end - scene.frame_start) * i / 5)
             for i in range(6)
         ]
-        views = views[:1]
+        views = views or ["front"]
     elif P["mode"] == "viewport":
-        views = views[:1]
+        views = (views or ["front"])[:1]
+    views = views or ["front", "right", "top", "three_quarter"]
     for index, frame in enumerate(frames):
         scene.frame_set(frame)
         lo, hi = bounds(objects)

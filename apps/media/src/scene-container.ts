@@ -352,8 +352,14 @@ export class SceneContainer extends DurableObject<Env> {
   ) {
     const snapshot = outputs.find((f) => f.name === "session.blend");
 
-    if (outputs.length !== 1 || !snapshot || snapshot.bytes > MAX_RECIPE_OUTPUT_BYTES) {
-      throw new JobFailureError("Expected one private snapshot under 64 MiB.");
+    if (outputs.length !== 1 || !snapshot) {
+      throw new JobFailureError("Expected one private snapshot.");
+    }
+
+    if (snapshot.bytes > MAX_RECIPE_OUTPUT_BYTES) {
+      throw new JobFailureError(
+        `The scene takes ${Math.ceil(snapshot.bytes / 1024 ** 2)} MiB to save and may take ${MAX_RECIPE_OUTPUT_BYTES / 1024 ** 2}, so this edit was not kept. Delete the dense source models and images you no longer need, call bpy.ops.outliner.orphans_purge(do_recursive=True), then run it again.`,
+      );
     }
 
     const data = await this.output(call.jobId, "session.blend");

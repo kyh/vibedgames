@@ -404,6 +404,23 @@ describe("hosted recipe jobs", () => {
     await assert.rejects(submit(), /already running/u);
   });
 
+  test("names the jobs in the way, and makes room itself when one has ended", async () => {
+    const first = await submit();
+    const second = await submit();
+    const third = await submit();
+    const fourth = await submit();
+
+    await assert.rejects(submit(), (error: Error) =>
+      [first, second, third, fourth].every((job) => error.message.includes(job.job_id)),
+    );
+
+    const ended = jobs.get(second.job_id);
+    assert.ok(ended);
+    ended.status = "done";
+    const next = await submit();
+    assert.equal(next.status, "queued");
+  });
+
   test("runs four jobs when ten are submitted at once", async () => {
     const outcomes = await Promise.allSettled(
       Array.from({ length: 10 }, async () => await submit()),

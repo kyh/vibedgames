@@ -15,9 +15,10 @@ Use `vg blender <command>` in a shell. The MCP equivalent replaces spaces and hy
 
 - [`references/building.md`](references/building.md): before modelling anything by hand. What to measure, real sizes, which technique suits which part, pivots and attachment points, pose checks, and what changed in Blender 5.
 - [`modules/silhouette.md`](modules/silhouette.md): the script that measures a model's outline against a reference picture.
-- [`modules/rig-check.md`](modules/rig-check.md): bends a rigged character into test poses, or steps through its clips, and says where the mesh stretches. Run it on every generated rig.
+- [`modules/rig-check.md`](modules/rig-check.md): bends a rigged character into test poses, or steps through its clips, says where the mesh stretches, and repairs the weights there. Run it on every generated rig.
 - [`modules/clothes.md`](modules/clothes.md): gives a long coat or skirt its own bones and keeps it clear of the legs in every clip.
-- [`modules/creature-rig.md`](modules/creature-rig.md): bones, weights and a walk, trot or idle for an animal or creature.
+- [`modules/creature-rig.md`](modules/creature-rig.md): bones, weights and a walk, trot or idle for an animal, insect or other creature.
+- The `model-catalog` skill's `references/3d.md`: generating a model, and the file tools that shrink, bake, repaint and render one. Read it first when the asset is generated rather than built.
 - [`references/character-selector.md`](references/character-selector.md): an assembled Three.js character roster.
 - [`references/credits.md`](references/credits.md): sources and licence.
 
@@ -38,7 +39,7 @@ Session jobs always run in the cloud. File-only commands can run locally when th
 3. Start from procedural geometry with `blender_execute_code`, or call `blender_import_asset` with a `model_url` returned by generation, export or upload. For CC0 assets use `blender_search_assets`, then pass the returned `source`, `id` and `asset_type` to import. Poly Haven supplies 1K models, environment HDRIs and diffuse images. Assign imported texture images in your material nodes.
 4. Wait for each job. If queued or running, call `job_status` with its `job_id` until done or failed. A call bills its seconds plus the time the scene's Blender stayed warm since the previous call; the first call after a sleep pays for the next 3 warm minutes (under $0.01), so work a scene in one sitting rather than in calls spread over hours. Use the completed job's `result.revision` for the next edit. On a conflict, resume and inspect before editing again.
 5. Use `blender_get_scene_info` to check names, dimensions, triangle counts and animation clips. Narrow with `query`, `root`, `fields` or `limit`. Counts describe base geometry. Inspect the final GLB for evaluated geometry.
-6. Call `blender_look` and examine its PNG output URLs before changing the model again. Use `mode: "angles"` and a `target` name list for silhouettes, `frames` for animation poses, or `camera` for composition. Viewport mode creates one headless preview. Correct visible errors and repeat.
+6. Call `blender_look` and examine its PNG output URLs before changing the model again. Use `mode: "angles"` and a `target` name list for silhouettes, `frames` for animation poses (up to 8 `frames` from each of the `views`), or `camera` for the scene's own camera at the current frame. Viewport mode creates one headless preview. Correct visible errors and repeat.
 7. Use `blender_export` with `format: "glb"` for the game. A GLB carries image textures and plain values only: noise, ramps, bump and other node materials are dropped, and the model arrives flat grey. When `result.lost_materials` is there, export again with `bake_size` (512 for a prop, 1024–2048 for a hero), which bakes them into textures. Each object that needs it gets its own set, so join the parts that share a look first. It cannot bake `alpha`, or a material listed as `shader` (built without a Principled BSDF): rebuild those. Then run `asset_inspect` and `asset_optimize`. Load the optimized file in the engine and check scale, textures and clips. Use `blender_render` for camera stills or video. Set a scene camera and lighting first.
 
 ## Example edit
@@ -53,10 +54,10 @@ Replace the session ID and revision with the values returned by the previous ste
 }
 ```
 
-Batch related changes. Use stable names and look up objects by name on subsequent calls. The script has `bpy` and a list of staged paths called `inputs` in `input_urls` order. Keep scripts self-contained. Avoid UI operators, network access, secrets and untrusted scripts. Only scene edits persist. Print short diagnostics to `result.stdout`.
+Batch related changes. Use stable names and look up objects by name on subsequent calls. The script has `bpy` and a list of staged paths called `inputs` in `input_urls` order. For a long script, or one you run again with other numbers, `generate_upload` it, pass its URL first in `input_urls` and send `exec(open(inputs[0]).read())` as the code. Keep scripts self-contained. Avoid UI operators, network access, secrets and untrusted scripts. Only scene edits persist. Print short diagnostics to `result.stdout`.
 
 ## Revisions and files
 
-- Use `blender_session` with `action: "fork"` and an optional revision before experimenting. `restore` copies a chosen revision to a new head. Delete a scene only when requested. Each snapshot must fit 64 MiB.
+- Use `blender_session` with `action: "fork"` and an optional revision before experimenting. `restore` copies a chosen revision to a new head. Delete a scene only when requested. Each snapshot must fit 64 MiB: two 300,000 triangle models with their textures don't, so delete a source model once its detail is baked, then run `bpy.ops.outliner.orphans_purge(do_recursive=True)`.
 - Exporting creates downloadable files. A `blend` export includes the entire scene. GLB is the default. FBX, geometry-only OBJ and USD are also available.
 - For one-off jobs without a session, use `blender_export` with `model_url`, `blender_add_animations`, `blender_bake`, `blender_low_poly`, `blender_repaint` or `blender_render` with `model_url`. Keep the same-rig animation merge free by passing the original rig and its clips directly. Use `generate_3d` and `generate_animate_3d` for AI generation. Follow generation jobs with `job_status` using `endpoint_id` and `request_id`.
