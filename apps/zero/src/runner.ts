@@ -45,7 +45,7 @@ export interface RunOptions {
   /**
    * Kill the session and fail if it produces NO output for this long — a
    * watchdog for a wedged process or stuck tool. Reset on every event, so it
-   * never fires during active work. 0 disables it.
+   * never fires during active work. Time asleep does not count. 0 disables it.
    */
   idleTimeoutMs: number;
   /**

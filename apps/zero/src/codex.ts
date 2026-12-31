@@ -7,12 +7,10 @@ import type { RunOptions, RunResult } from "./runner.ts";
 import { bestEffort } from "./best-effort.ts";
 import { withoutConnections } from "./codex-connections.ts";
 import { onLines } from "./lines.ts";
+import { startWatchdog } from "./watchdog.ts";
 import { inheritedEnv } from "./env.ts";
 
 const STDERR_TAIL_MAX = 16_000;
-
-const fmtMs = (ms: number) =>
-  ms >= 60_000 ? `${Math.round(ms / 60_000)}m` : `${Math.round(ms / 1000)}s`;
 
 const parseCodexItem = (value: JsonValue | undefined) => {
   const item = asJsonObject(value);
@@ -221,8 +219,6 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
   let failure: string | undefined;
   let stderr = "";
   let settled = false;
-  let idleTimer: ReturnType<typeof setTimeout> | undefined;
-  let sessionTimer: ReturnType<typeof setTimeout> | undefined;
 
   const settle = (res: RunResult) => {
     if (settled) {
@@ -231,13 +227,7 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
 
     settled = true;
 
-    if (idleTimer) {
-      clearTimeout(idleTimer);
-    }
-
-    if (sessionTimer) {
-      clearTimeout(sessionTimer);
-    }
+    watchdog.stop();
 
     bestEffort(() => {
       child?.stdout?.destroy();
@@ -247,28 +237,12 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
     resolve(res);
   };
 
-  const pokeIdle = () => {
-    if (opts.idleTimeoutMs <= 0 || settled) {
-      return;
-    }
-
-    if (idleTimer) {
-      clearTimeout(idleTimer);
-    }
-
-    idleTimer = setTimeout(() => {
-      bestEffort(() => {
-        child?.kill("SIGKILL");
-      });
-      settle({
-        error: `no output for ${fmtMs(opts.idleTimeoutMs)} — treating codex as hung`,
-        ok: false,
-        result: "",
-        sessionId,
-      });
-    }, opts.idleTimeoutMs);
-    idleTimer.unref?.();
-  };
+  const watchdog = startWatchdog(opts, (reason) => {
+    bestEffort(() => {
+      child?.kill("SIGKILL");
+    });
+    settle({ error: `${reason} — codex was killed`, ok: false, result: "", sessionId });
+  });
 
   try {
     child = spawn(opts.bin, args, {
@@ -287,23 +261,6 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
     return await promise;
   }
 
-  pokeIdle();
-
-  if (opts.maxSessionMs > 0) {
-    sessionTimer = setTimeout(() => {
-      bestEffort(() => {
-        child?.kill("SIGKILL");
-      });
-      settle({
-        error: `ran longer than ${fmtMs(opts.maxSessionMs)} — killed`,
-        ok: false,
-        result: "",
-        sessionId,
-      });
-    }, opts.maxSessionMs);
-    sessionTimer.unref?.();
-  }
-
   if (!child.stdout) {
     settle({ error: "codex produced no stdout pipe", ok: false, result: "", sessionId });
 
@@ -311,7 +268,7 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
   }
 
   onLines(child.stdout, (line) => {
-    pokeIdle();
+    watchdog.poke();
     const trimmed = line.trim();
 
     if (!trimmed) {
@@ -378,7 +335,7 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
   });
 
   child.stderr?.on("data", (d: Buffer) => {
-    pokeIdle();
+    watchdog.poke();
     stderr = (stderr + d.toString()).slice(-STDERR_TAIL_MAX);
   });
 
