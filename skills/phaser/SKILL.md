@@ -49,6 +49,8 @@ Read these before working on the relevant feature:
 | Arcade physics, bodies, groups, pooling                           | `references/arcade-physics.md`            |
 | Tilemaps, object layers, collision setup                          | `references/tilemaps.md`                  |
 
+Finished Phaser 4 effects (hits, slashes, explosions, dust, shock rings, lightning) are in the references library: `vg references search "…" --engine phaser`, then `vg references get <id>`.
+
 ## Quick start: scaffold a Phaser 4 + Vite project
 
 For a fresh project (Vite + TypeScript + plain Phaser, no React unless the UI demands it):

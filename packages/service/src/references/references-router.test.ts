@@ -1,0 +1,713 @@
+import assert from "node:assert/strict";
+import { after, beforeEach, describe, test } from "node:test";
+import type { JsonValue } from "@repo/contract/json";
+import { REFERENCE_CLIP_FILES } from "@repo/contract/asset/recipe-schema";
+import { generation, reference, searchEntry } from "@repo/db/drizzle-schema";
+import { user } from "@repo/db/drizzle-schema-auth";
+import { call } from "@orpc/server";
+import { z } from "zod";
+
+import type { ORPCContext } from "../orpc.ts";
+import type { UpstreamReply, UpstreamRequest } from "../upstream.test-utils.ts";
+import { startD1 } from "../d1.test-utils.ts";
+import { createAuth } from "../identity/auth.ts";
+import { API_KEY_SESSION_PREFIX } from "../identity/api-key.ts";
+import { startUpstream } from "../upstream.test-utils.ts";
+import { referenceMediaKey } from "./reference-media.ts";
+import { referencesRouter } from "./references-router.ts";
+
+const d1 = await startD1();
+
+after(d1.close);
+
+const { bucket, db } = d1;
+
+const FILES = Object.values(REFERENCE_CLIP_FILES);
+const SITE = "https://www.vibedgames.com";
+const RECORDING = `files/${crypto.randomUUID()}/swing.mp4`;
+const VIDEO = `${SITE}/${RECORDING}`;
+
+const sheet = (start_ms: number) => ({ columns: 5, frames: 20, rows: 4, start_ms, step_ms: 33.33 });
+
+const CUT = {
+  duration_ms: 2000,
+  fps: 60,
+  moment: sheet(800),
+  overview: sheet(0),
+};
+
+const DRAFT = {
+  description: "A heavy sword arcs down and the target flashes white.",
+  name: "Heavy sword hit",
+  tags: ["Impact", "melee", "Not A Tag!"],
+  take: ["Hold the contact frame for 80 ms."],
+  timings: [{ at_ms: 1000, what: "contact" }],
+};
+
+interface Job {
+  error: string | null;
+  final: JsonValue;
+  status: "running" | "done" | "failed";
+  userId: string;
+}
+
+const jobs = new Map<string, Job>();
+let draftAnswer = "";
+let whileFollowing: (() => Promise<void>) | null = null;
+
+const MEANINGS = [/heavy|weight/u, /ice|cold/u];
+let embedded: string[] = [];
+let isModelDown = false;
+
+const vectorOf = (text: string) => {
+  const found = MEANINGS.findIndex((meaning) => meaning.test(text));
+
+  return Array.from({ length: 256 }, (_, i) => (i === (found === -1 ? 255 : found) ? 2 : 0));
+};
+
+const ai: ORPCContext["ai"] = {
+  run: async (_model, { input }) => {
+    if (isModelDown) {
+      throw new Error("the model is down");
+    }
+
+    const texts = z.array(z.string()).parse(input);
+    embedded.push(...texts);
+
+    return await Promise.resolve({ data: texts.map((text) => ({ embedding: vectorOf(text) })) });
+  },
+};
+
+const reply = (json: JsonValue, status = 200) => ({ json, status }) satisfies UpstreamReply;
+
+const jobState = (job: Job) =>
+  reply({
+    capSeconds: 120,
+    createdAt: 0,
+    endedAt: job.status === "running" ? null : 1,
+    error: job.error,
+    final: job.final,
+    idleSeconds: null,
+    outputs:
+      job.status === "done"
+        ? FILES.map((name) => ({ bytes: 4, contentType: "image/jpeg", name }))
+        : [],
+    recipe: "reference-clip",
+    result: job.status === "done" ? CUT : null,
+    seconds: 3,
+    status: job.status,
+    userId: job.userId,
+  });
+
+const routeJobs: (request: UpstreamRequest) => UpstreamReply = ({ body, url }) => {
+  const [id = "", action, name] = url.pathname.split("/").slice(2);
+
+  if (action === "start") {
+    const { userId } = z.object({ userId: z.string() }).parse(JSON.parse(body));
+    jobs.set(id, { error: null, final: null, status: "running", userId });
+
+    return reply({ status: "queued" });
+  }
+
+  const job = jobs.get(id);
+
+  if (!job) {
+    return reply({ error: "no such job" }, 404);
+  }
+
+  if (action === "out") {
+    return { text: `bytes of ${name ?? ""}` };
+  }
+
+  if (action === "final") {
+    job.final = z.json().parse(JSON.parse(body));
+  }
+
+  return jobState(job);
+};
+
+const routeFal: (request: UpstreamRequest) => UpstreamReply = ({ method, url }) => {
+  if (url.pathname.startsWith("/v1/models/pricing")) {
+    return reply({ prices: [] });
+  }
+
+  if (url.pathname.endsWith("/status")) {
+    return reply({ request_id: "vision-1", status: "COMPLETED" });
+  }
+
+  return method === "POST"
+    ? reply({ request_id: crypto.randomUUID(), status: "COMPLETED" })
+    : reply({ output: draftAnswer });
+};
+
+const media = await startUpstream(routeJobs);
+const fal = await startUpstream(routeFal);
+
+after(media.close);
+
+after(fal.close);
+
+const auth = createAuth({ baseURL: "http://localhost:3000", db, secret: "test-secret" });
+const now = new Date();
+
+const base64 = (...bytes: number[]) => btoa(String.fromCodePoint(...bytes));
+
+const SHEET = base64(0xff, 0xd8, 0xff, 0xe0);
+const PREVIEW = base64(0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70);
+
+const RING = 'import { spread } from "../layers.ts";\nexport const ring = spread;';
+
+const ringUpload = (name = "Shockwave ring") => ({
+  effect: {
+    controls: [],
+    cost: { draw_calls: 2, particles: 40 },
+    credit: null,
+    description: "A ring of dust races out from a heavy landing.",
+    duration_ms: 600,
+    engine: "three" as const,
+    id: "shockwave-ring",
+    name,
+    notes: [],
+    tags: ["impact", "ground"],
+    timings: [],
+    usage: "ring.play({ at })",
+  },
+  files: [
+    { content: RING, path: "shockwave-ring/shockwave-ring.ts" },
+    { content: "export const warm = 1;", path: "warm.ts" },
+    { content: "export const spread = 1;", path: "layers.ts" },
+  ],
+  preview: PREVIEW,
+  sheet: SHEET,
+});
+
+const contextAs = (role: string, token = "session-token") => {
+  const context: ORPCContext = {
+    ai,
+    auth,
+    billing: undefined,
+    db,
+    decision: undefined,
+    headers: new Headers(),
+    issueTracker: undefined,
+    media: {
+      fal: "id:secret",
+      falPlatformBaseUrl: fal.origin,
+      falQueueBaseUrl: fal.origin,
+    },
+    mediaJobs: {
+      fetch: async (request) => {
+        const change = whileFollowing;
+        whileFollowing = null;
+        await change?.();
+        const url = new URL(request.url);
+
+        return await fetch(new Request(`${media.origin}${url.pathname}${url.search}`, request));
+      },
+    },
+    oauthScopes: null,
+    productionURL: "https://www.vibedgames.com",
+    r2: { bucket, siteUrl: SITE },
+    sendsEmail: false,
+    session: {
+      session: {
+        createdAt: now,
+        expiresAt: now,
+        id: "session-1",
+        ipAddress: null,
+        token,
+        updatedAt: now,
+        userAgent: null,
+        userId: "admin-1",
+      },
+      user: {
+        banned: false,
+        createdAt: now,
+        email: "admin@vibedgames.com",
+        emailVerified: true,
+        id: "admin-1",
+        name: "Admin",
+        role,
+        updatedAt: now,
+      },
+    },
+    signing: undefined,
+  };
+
+  return context;
+};
+
+const admin = contextAs("admin");
+
+const add = async (input: { effects?: string[]; name?: string } = {}) =>
+  await call(referencesRouter.addClip, { video_url: VIDEO, ...input }, { context: admin });
+
+const finishJob = async (id: string) => {
+  const row = await db.query.reference.findFirst({ where: { id } });
+  const jobId = row?.jobId ?? "";
+  const job = jobs.get(jobId);
+  assert.ok(job);
+  job.status = "done";
+
+  return jobId;
+};
+
+const process = async (id: string) =>
+  await call(referencesRouter.process, { id, wait_seconds: 0 }, { context: admin });
+
+const search = async (input: { query?: string; kind?: "clip" | "effect" } = {}) =>
+  await call(referencesRouter.search, input, { context: admin });
+
+beforeEach(async () => {
+  jobs.clear();
+  whileFollowing = null;
+  embedded = [];
+  isModelDown = false;
+  draftAnswer = `Here it is:\n${JSON.stringify(DRAFT)}`;
+  await bucket.put(RECORDING, "a recording");
+  await db.delete(reference);
+  await db.delete(generation);
+  await db.delete(user);
+  await db.insert(user).values({ email: "admin@vibedgames.com", id: "admin-1", name: "Admin" });
+});
+
+const addRing = async (name?: string) =>
+  await call(referencesRouter.addEffect, ringUpload(name), { context: admin });
+
+const show = async (id: string, visibility: "private" | "public") =>
+  await call(referencesRouter.update, { id, visibility }, { context: admin });
+
+const publishRing = async (name?: string) => {
+  const { id } = await addRing(name);
+
+  return await show(id, "public");
+};
+
+const bundleOf = async (id: string) => {
+  const row = await db.query.reference.findFirst({ where: { id } });
+
+  return row?.bundle ?? assert.fail(`${id} has no files`);
+};
+
+const visibilities = async () => {
+  const { references } = await call(referencesRouter.list, undefined, { context: admin });
+
+  return Object.fromEntries(references.map(({ name, visibility }) => [name, visibility]));
+};
+
+describe("references", () => {
+  test("an effect is found by its words and comes back with its source once published", async () => {
+    const draft = await addRing();
+    assert.equal(draft.visibility, "private");
+    const hidden = await search({ query: "heavy impact" });
+    assert.deepEqual(hidden.references, []);
+
+    await assert.rejects(call(referencesRouter.get, { id: "shockwave-ring" }, { context: admin }), {
+      code: "NOT_FOUND",
+    });
+
+    await show(draft.id, "public");
+
+    const found = await search({ query: "heavy impact" });
+    const [first] = found.references;
+    const sheetPath = `/references/media/shockwave-ring/${await bundleOf("shockwave-ring")}/sheet.jpg`;
+
+    assert.equal(first?.id, "shockwave-ring");
+    assert.equal(first.image_url, `https://www.vibedgames.com${sheetPath}`);
+
+    const opened = await call(
+      referencesRouter.get,
+      { id: "shockwave-ring" },
+      { context: contextAs("user") },
+    );
+
+    assert.ok(opened.kind === "effect");
+    assert.deepEqual(opened.files, ringUpload().files);
+
+    const stored = await bucket.get(
+      referenceMediaKey(sheetPath.replace("/references/media/", "")) ?? "",
+    );
+
+    assert.equal(stored?.size, 4);
+  });
+
+  test("uploading an effect again replaces it at once and keeps who can see it", async () => {
+    const first = await addRing("First");
+    const firstBundle = await bundleOf(first.id);
+    const second = await addRing("Second");
+
+    assert.equal(second.id, first.id);
+    assert.deepEqual(await visibilities(), { Second: "private" });
+
+    await show(second.id, "public");
+    const secondBundle = await bundleOf(first.id);
+    const third = await addRing("Third");
+
+    assert.equal(third.visibility, "public");
+    assert.deepEqual(await visibilities(), { Third: "public" });
+    const found = await search();
+    assert.equal(found.references[0]?.name, "Third");
+
+    const prefix = `references/${first.id}`;
+    assert.equal(await bucket.head(`${prefix}/${firstBundle}/files.json`), null);
+    assert.equal(await bucket.head(`${prefix}/${secondBundle}/files.json`), null);
+    const thirdFile = `${prefix}/${await bundleOf(first.id)}/files.json`;
+    assert.ok(await bucket.head(thirdFile));
+
+    await call(referencesRouter.delete, { id: first.id }, { context: admin });
+    assert.deepEqual(await visibilities(), {});
+    assert.equal(await bucket.head(thirdFile), null);
+  });
+
+  test("a refused upload leaves the effect it would replace alone", async () => {
+    const { id } = await publishRing("First");
+    const bundle = await bundleOf(id);
+
+    await assert.rejects(
+      call(referencesRouter.addEffect, { ...ringUpload(), sheet: PREVIEW }, { context: admin }),
+      { code: "BAD_REQUEST" },
+    );
+
+    assert.equal(await bundleOf(id), bundle);
+    assert.ok(await bucket.head(`references/${id}/${bundle}/files.json`));
+  });
+
+  test("a search finds what a reference means when it shares no word with it", async () => {
+    await publishRing();
+
+    const found = await search({ query: "sense of weight" });
+    assert.equal(found.references[0]?.id, "shockwave-ring");
+    const other = await search({ query: "cold air" });
+    assert.deepEqual(other.references, []);
+
+    isModelDown = true;
+    const byWords = await search({ query: "dust ring" });
+    assert.equal(byWords.total, 1, "words still find it while the model is down");
+  });
+
+  test("meaning never shows what is private", async () => {
+    const { id } = await publishRing();
+    await show(id, "private");
+    const hidden = await search({ query: "sense of weight" });
+
+    assert.deepEqual(hidden.references, []);
+  });
+
+  test("the index follows the text, catches up after a failure, and goes with its row", async () => {
+    isModelDown = true;
+    const { id } = await publishRing();
+    assert.deepEqual(await db.select().from(searchEntry), []);
+
+    isModelDown = false;
+    await show(id, "public");
+    assert.equal(embedded.length, 1);
+
+    await show(id, "private");
+    assert.equal(embedded.length, 1, "a change that leaves the text alone embeds nothing");
+
+    await call(
+      referencesRouter.update,
+      { description: "Ice spreads from the feet.", id },
+      { context: admin },
+    );
+
+    assert.equal(embedded.length, 2);
+
+    await call(referencesRouter.delete, { id }, { context: admin });
+    assert.deepEqual(await db.select().from(searchEntry), []);
+  });
+
+  test("an effect's text can be edited, but not given what only a clip has", async () => {
+    const { id } = await publishRing();
+
+    const edited = await call(
+      referencesRouter.update,
+      { id, name: "Dust ring", tags: ["dust"] },
+      { context: admin },
+    );
+
+    assert.equal(edited.name, "Dust ring");
+    assert.equal(edited.visibility, "public");
+    await assert.rejects(
+      call(referencesRouter.update, { game: "Lunerfall", id }, { context: admin }),
+      { code: "BAD_REQUEST" },
+    );
+  });
+
+  test("an effect with missing code or a wrong picture is refused and leaves nothing behind", async () => {
+    const upload = ringUpload();
+
+    const refused = [
+      { ...upload, files: upload.files.filter(({ path }) => path !== "layers.ts") },
+      { ...upload, files: upload.files.filter(({ path }) => path !== "warm.ts") },
+      { ...upload, sheet: PREVIEW },
+      { ...upload, preview: SHEET },
+      { ...upload, files: [...upload.files, { content: "1", path: "../../escape.ts" }] },
+    ];
+
+    await Promise.all(
+      refused.map(async (input) => {
+        await assert.rejects(call(referencesRouter.addEffect, input, { context: admin }), {
+          code: "BAD_REQUEST",
+        });
+      }),
+    );
+
+    assert.deepEqual(await visibilities(), {});
+  });
+
+  test("only an admin adds effects, and an API key cannot change who sees one", async () => {
+    await assert.rejects(
+      call(referencesRouter.addEffect, ringUpload(), { context: contextAs("user") }),
+      { code: "FORBIDDEN" },
+    );
+
+    const keyed = contextAs("admin", `${API_KEY_SESSION_PREFIX}key-1`);
+    const { id } = await call(referencesRouter.addEffect, ringUpload(), { context: keyed });
+
+    await assert.rejects(
+      call(referencesRouter.update, { id, visibility: "public" }, { context: keyed }),
+      { code: "FORBIDDEN" },
+    );
+  });
+
+  test("a search that finds nothing says what to do and still lists the tags", async () => {
+    await publishRing();
+    const found = await search({ query: "underwater" });
+
+    assert.deepEqual(found.references, []);
+    assert.match(found.guidance, /Nothing matches "underwater"/u);
+    assert.deepEqual(found.tags, ["ground", "impact"]);
+  });
+
+  test("a new clip stays processing while its job runs, and nobody finds it", async () => {
+    const added = await add({ name: "Swing" });
+
+    assert.equal(added.status, "processing");
+    assert.equal(added.reference, null);
+    assert.equal(jobs.size, 1);
+
+    const followed = await process(added.id);
+    assert.equal(followed.status, "processing");
+    assert.equal(jobs.size, 1, "following a job does not start another");
+    const found = await search({ kind: "clip" });
+    assert.deepEqual(found.references, []);
+  });
+
+  test("a clip past the job limit waits, and starts once a slot is free", async () => {
+    const first = await add();
+    await add();
+    await add();
+    await add();
+    const waiting = await add();
+
+    assert.equal(jobs.size, 4);
+    assert.equal(waiting.status, "processing");
+
+    const row = await db.query.reference.findFirst({ where: { id: first.id } });
+    const job = jobs.get(row?.jobId ?? "");
+    assert.ok(job);
+    Object.assign(job, { error: "no video", status: "failed" });
+
+    const failed = await process(first.id);
+    assert.equal(failed.status, "failed");
+    assert.equal(failed.error, "no video");
+
+    await process(waiting.id);
+    assert.equal(jobs.size, 5);
+  });
+
+  test("a clip whose job is gone fails instead of being followed for ever", async () => {
+    const added = await add();
+    jobs.clear();
+
+    const lost = await process(added.id);
+
+    assert.equal(lost.status, "failed");
+    assert.match(lost.error ?? "", /cut them again/u);
+  });
+
+  test("only an admin adds clips, and an API key adds but never publishes", async () => {
+    await assert.rejects(
+      call(referencesRouter.addClip, { video_url: VIDEO }, { context: contextAs("user") }),
+      { code: "FORBIDDEN" },
+    );
+
+    const keyed = contextAs("admin", `${API_KEY_SESSION_PREFIX}key-1`);
+    const added = await call(referencesRouter.addClip, { video_url: VIDEO }, { context: keyed });
+
+    await assert.rejects(
+      call(referencesRouter.update, { id: added.id, visibility: "public" }, { context: keyed }),
+      { code: "FORBIDDEN" },
+    );
+  });
+
+  test("a recording from another host is refused and leaves no clip behind", async () => {
+    await assert.rejects(
+      call(
+        referencesRouter.addClip,
+        { video_url: "https://example.com/clip.mp4" },
+        { context: admin },
+      ),
+      { code: "BAD_REQUEST" },
+    );
+
+    assert.deepEqual(await visibilities(), {});
+  });
+
+  test("a cut clip is drafted, published, found, and opened with its sheets", async () => {
+    const added = await add({ effects: ["hit-burst"], name: "My own name" });
+    const jobId = await finishJob(added.id);
+    const cut = await process(added.id);
+
+    assert.equal(cut.status, "ready");
+    assert.equal(cut.visibility, "private");
+    assert.equal(cut.reference?.name, "My own name", "a drafted name never replaces a written one");
+    assert.equal(cut.reference.description, DRAFT.description);
+    assert.ok(cut.reference.kind === "clip");
+    assert.deepEqual(cut.reference.effects, ["hit-burst"]);
+    assert.deepEqual(cut.reference.tags, ["impact", "melee"]);
+    const drafts = await search({ kind: "clip" });
+    assert.deepEqual(drafts.references, []);
+
+    await call(
+      referencesRouter.update,
+      { game: "Lunerfall", id: added.id, visibility: "public" },
+      { context: admin },
+    );
+
+    const found = await search({ query: "sword melee" });
+    assert.equal(found.references[0]?.id, added.id);
+    assert.equal(found.references[0].game, "Lunerfall");
+
+    const opened = await call(referencesRouter.get, { id: added.id }, { context: admin });
+    assert.ok(opened.kind === "clip");
+    assert.equal(opened.moment.start_ms, 800);
+    assert.equal(
+      opened.moment.url,
+      `https://www.vibedgames.com/references/media/${added.id}/${jobId}/moment.jpg`,
+    );
+
+    const stored = await bucket.get(
+      referenceMediaKey(`${added.id}/${jobId}/${REFERENCE_CLIP_FILES.moment}`) ?? "",
+    );
+
+    assert.ok(stored);
+    assert.equal(new TextDecoder().decode(await stored.arrayBuffer()), "bytes of moment.jpg");
+  });
+
+  test("a clip still gets its frames when no text could be drafted", async () => {
+    draftAnswer = "I cannot help with that.";
+    const added = await add();
+    await finishJob(added.id);
+    const cut = await process(added.id);
+
+    assert.equal(cut.status, "ready");
+    assert.equal(cut.reference?.description, "");
+  });
+
+  test("moving the moment keeps the old frames up until the new ones are ready", async () => {
+    const added = await add({ name: "Swing" });
+    const firstCut = await finishJob(added.id);
+    await process(added.id);
+    await call(referencesRouter.update, { id: added.id, visibility: "public" }, { context: admin });
+
+    const moving = await call(
+      referencesRouter.recut,
+      { id: added.id, moment_seconds: 0.5 },
+      { context: admin },
+    );
+
+    assert.equal(moving.status, "processing");
+    const stillFound = await search({ kind: "clip" });
+    assert.equal(stillFound.total, 1);
+    const old = `references/${added.id}/${firstCut}/clip.mp4`;
+    assert.ok(await bucket.head(old));
+
+    const secondCut = await finishJob(added.id);
+    const moved = await process(added.id);
+
+    assert.notEqual(secondCut, firstCut);
+    assert.equal(moved.status, "ready");
+    assert.equal(moved.visibility, "public");
+    assert.equal(await bucket.head(old), null);
+
+    await call(referencesRouter.delete, { id: added.id }, { context: admin });
+    assert.equal(await bucket.head(`references/${added.id}/${secondCut}/clip.mp4`), null);
+    const left = await search({ kind: "clip" });
+    assert.equal(left.total, 0);
+  });
+
+  test("moving the moment changes nothing once the recording has expired", async () => {
+    const added = await add();
+    await finishJob(added.id);
+    const cut = await process(added.id);
+    await bucket.delete(RECORDING);
+
+    await assert.rejects(
+      call(referencesRouter.recut, { id: added.id, moment_seconds: 0.5 }, { context: admin }),
+      { code: "PRECONDITION_FAILED" },
+    );
+    const { references } = await call(referencesRouter.list, undefined, { context: admin });
+    assert.deepEqual(references, [cut]);
+  });
+
+  test("a cut that ends after the moment was moved again changes nothing", async () => {
+    const added = await add({ name: "Swing" });
+    const staleCut = await finishJob(added.id);
+    const row = await db.query.reference.findFirst({ where: { id: added.id } });
+
+    whileFollowing = async () => {
+      await call(referencesRouter.recut, { id: added.id, moment_seconds: 0.5 }, { context: admin });
+    };
+
+    const followed = await process(added.id);
+
+    assert.equal(row?.jobId, staleCut);
+    assert.equal(followed.status, "processing");
+    assert.equal(followed.reference, null);
+    assert.equal(await bucket.head(`references/${added.id}/${staleCut}/clip.mp4`), null);
+  });
+
+  test("text typed while a clip is being cut is kept", async () => {
+    const added = await add();
+    await finishJob(added.id);
+
+    whileFollowing = async () => {
+      await call(referencesRouter.update, { id: added.id, name: "Typed" }, { context: admin });
+    };
+
+    const cut = await process(added.id);
+
+    assert.equal(cut.name, "Typed");
+    assert.equal(cut.reference?.description, DRAFT.description);
+  });
+
+  test("a clip is not published before it has frames", async () => {
+    const added = await add({ name: "Swing" });
+
+    await assert.rejects(
+      call(referencesRouter.update, { id: added.id, visibility: "public" }, { context: admin }),
+      { code: "PRECONDITION_FAILED" },
+    );
+  });
+});
+
+describe("media paths", () => {
+  test("only a clip's four files and an effect's two pictures have a key", () => {
+    const cut = "rcp_tools_0f8fad5b-d9cb-469f-a165-70867728950e";
+
+    assert.equal(
+      referenceMediaKey(`clip-0123456789ab/${cut}/clip.mp4`),
+      `references/clip-0123456789ab/${cut}/clip.mp4`,
+    );
+    assert.equal(referenceMediaKey(`clip-0123456789ab/${cut}/other.mp4`), null);
+    assert.equal(referenceMediaKey(`../games/x/${cut}/clip.mp4`), null);
+    assert.equal(referenceMediaKey(`clip-0123456789ab/../../games/clip.mp4`), null);
+    assert.equal(
+      referenceMediaKey("hit-burst/0123456789ab/preview.mp4"),
+      "references/hit-burst/0123456789ab/preview.mp4",
+    );
+    assert.equal(referenceMediaKey("hit-burst/0123456789ab/files.json"), null);
+  });
+});

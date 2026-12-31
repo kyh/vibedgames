@@ -59,9 +59,9 @@ export const installCli: Landing = {
   features: {
     cards: [
       {
-        text: "Scaffold a Phaser, three.js or React Three Fiber game, with the playbooks for game feel, level design, balance and onboarding.",
+        text: "Scaffold a Phaser, three.js or React Three Fiber game, with the playbooks for game feel, level design, balance and onboarding, and finished effects to copy in.",
         title: "Build",
-        tools: ["vg new", "vg skills"],
+        tools: ["vg new", "vg skills", "vg references"],
       },
       {
         text: "Sprites, tilesets, 3D models, music, sound effects and voice, from the same terminal.",
@@ -197,6 +197,11 @@ export const installMcp: Landing = {
         text: "The game-studio playbooks, starting with `game-playbook`. Clients with MCP's skills extension load them directly.",
         title: "Skills",
         tools: ["skills"],
+      },
+      {
+        text: "Finished effects to copy into a three.js or Phaser game, and clips of games cut into timed frames to study. [Browse them](/references).",
+        title: "References",
+        tools: ["references_search", "references_get"],
       },
       {
         text: "Sprites, 3D models, music, sound effects and voice on default models.",

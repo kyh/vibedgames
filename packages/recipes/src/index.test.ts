@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 
+import { referenceClipResult } from "@repo/contract/asset/recipe-schema";
+import { runInOrder } from "@repo/contract/run-in-order";
 import { z } from "zod";
 
 import { exec } from "./exec.ts";
@@ -109,6 +111,94 @@ describe("recipes on local ffmpeg", { skip }, () => {
     assert.deepEqual(
       outputs.map((o) => o.name),
       ["frame-0.png", "frame-75.png"],
+    );
+  });
+
+  test("reference-clip labels each frame with the time it shows, and finds the moment", async () => {
+    await ffmpeg(
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=black:size=320x180:rate=60:duration=1",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=white:size=320x180:rate=60:duration=1",
+      "-filter_complex",
+      "[0:v][1:v]concat=n=2:v=1[v]",
+      "-map",
+      "[v]",
+      "-pix_fmt",
+      "yuv420p",
+      at("hit.mp4"),
+    );
+
+    const out = at("reference");
+
+    const { outputs, result } = await runRecipe("reference-clip", {
+      files: { video_url: at("hit.mp4") },
+      out,
+      params: {},
+      tools,
+    });
+
+    const info = referenceClipResult.parse(result);
+
+    assert.deepEqual(
+      outputs.map((o) => o.name),
+      ["clip.mp4", "moment.jpg", "overview.jpg", "poster.jpg"],
+    );
+    assert.equal(info.duration_ms, 2000);
+    assert.equal(info.moment.start_ms, 800);
+
+    const isWhite = async (name: string, sheet: typeof info.moment, index: number) => {
+      const column = index % sheet.columns;
+      const row = Math.floor(index / sheet.columns);
+
+      const { stdout } = await exec(tools.ffmpeg ?? "ffmpeg", [
+        "-loglevel",
+        "error",
+        "-i",
+        path.join(out, name),
+        "-vf",
+        `crop=iw/${sheet.columns}:ih/${sheet.rows}:${column}*iw/${sheet.columns}:${row}*ih/${sheet.rows},crop=iw/4:ih/4,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-`,
+        "-f",
+        "null",
+        "-",
+      ]);
+
+      return Number(/YAVG=(?<y>[\d.]+)/u.exec(stdout)?.groups?.y) > 128;
+    };
+
+    const sheets = [
+      ["moment.jpg", info.moment],
+      ["overview.jpg", info.overview],
+    ] as const;
+
+    await runInOrder(sheets, async ([name, sheet]) => {
+      await runInOrder(Array.from({ length: sheet.frames }).keys(), async (index) => {
+        const ms = sheet.start_ms + index * sheet.step_ms;
+        assert.equal(await isWhite(name, sheet, index), ms >= 999, `${name} at ${ms} ms`);
+      });
+    });
+  });
+
+  test("reference-clip refuses a recording of more than one moment", async () => {
+    await ffmpeg(
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=black:size=32x32:rate=1:duration=70",
+      at("long.mp4"),
+    );
+
+    await assert.rejects(
+      runRecipe("reference-clip", {
+        files: { video_url: at("long.mp4") },
+        params: {},
+        tools,
+      }),
+      /cut it to one moment/u,
     );
   });
 

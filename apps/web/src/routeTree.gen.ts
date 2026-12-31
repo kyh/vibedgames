@@ -46,12 +46,15 @@ import { Route as DotwellKnownOauthProtectedResourceMcpRouteImport } from './rou
 import { Route as SiteInstallIndexRouteImport } from './routes/_site/install.index'
 import { Route as SiteInstallCliRouteImport } from './routes/_site/install.cli'
 import { Route as SiteInstallMcpRouteImport } from './routes/_site/install.mcp'
+import { Route as SiteReferencesIndexRouteImport } from './routes/_site/references.index'
+import { Route as SiteReferencesIdRouteImport } from './routes/_site/references.$id'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 import { Route as ApiOrpcSplatRouteImport } from './routes/api/orpc.$'
 import { Route as ApiPlaytestDecideRouteImport } from './routes/api/playtest/decide'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhook'
 import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
+import { Route as ReferencesMediaSplatRouteImport } from './routes/references.media.$'
 import { Route as DotwellKnownAgentSkillsSlugSKILLDotmdRouteImport } from './routes/[.]well-known.agent-skills.$slug.SKILL[.]md'
 import { Route as DotwellKnownAgentSkillsSlugSkillDottarDotgzRouteImport } from './routes/[.]well-known.agent-skills.$slug.skill[.]tar[.]gz'
 
@@ -243,6 +246,16 @@ const SiteInstallMcpRoute = SiteInstallMcpRouteImport.update({
   path: '/install/mcp',
   getParentRoute: () => SiteRoute,
 } as any)
+const SiteReferencesIndexRoute = SiteReferencesIndexRouteImport.update({
+  id: '/references/',
+  path: '/references/',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteReferencesIdRoute = SiteReferencesIdRouteImport.update({
+  id: '/references/$id',
+  path: '/references/$id',
+  getParentRoute: () => SiteRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -271,6 +284,11 @@ const ApiTrpcSplatRoute = ApiTrpcSplatRouteImport.update({
 const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
   id: '/api/v1/$',
   path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReferencesMediaSplatRoute = ReferencesMediaSplatRouteImport.update({
+  id: '/references/media/$',
+  path: '/references/media/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownAgentSkillsSlugSKILLDotmdRoute =
@@ -321,13 +339,16 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/install/cli': typeof SiteInstallCliRoute
   '/install/mcp': typeof SiteInstallMcpRoute
+  '/references/$id': typeof SiteReferencesIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/orpc/$': typeof ApiOrpcSplatRoute
   '/api/playtest/decide': typeof ApiPlaytestDecideRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/references/media/$': typeof ReferencesMediaSplatRoute
   '/install/': typeof SiteInstallIndexRoute
+  '/references/': typeof SiteReferencesIndexRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
 }
@@ -366,13 +387,16 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/install/cli': typeof SiteInstallCliRoute
   '/install/mcp': typeof SiteInstallMcpRoute
+  '/references/$id': typeof SiteReferencesIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/orpc/$': typeof ApiOrpcSplatRoute
   '/api/playtest/decide': typeof ApiPlaytestDecideRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/references/media/$': typeof ReferencesMediaSplatRoute
   '/install': typeof SiteInstallIndexRoute
+  '/references': typeof SiteReferencesIndexRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
 }
@@ -414,13 +438,16 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/_site/install/cli': typeof SiteInstallCliRoute
   '/_site/install/mcp': typeof SiteInstallMcpRoute
+  '/_site/references/$id': typeof SiteReferencesIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/orpc/$': typeof ApiOrpcSplatRoute
   '/api/playtest/decide': typeof ApiPlaytestDecideRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/references/media/$': typeof ReferencesMediaSplatRoute
   '/_site/install/': typeof SiteInstallIndexRoute
+  '/_site/references/': typeof SiteReferencesIndexRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
 }
@@ -461,13 +488,16 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/mcp'
     | '/install/cli'
     | '/install/mcp'
+    | '/references/$id'
     | '/api/auth/$'
     | '/api/orpc/$'
     | '/api/playtest/decide'
     | '/api/stripe/webhook'
     | '/api/trpc/$'
     | '/api/v1/$'
+    | '/references/media/$'
     | '/install/'
+    | '/references/'
     | '/.well-known/agent-skills/$slug/SKILL.md'
     | '/.well-known/agent-skills/$slug/skill.tar.gz'
   fileRoutesByTo: FileRoutesByTo
@@ -506,13 +536,16 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/mcp'
     | '/install/cli'
     | '/install/mcp'
+    | '/references/$id'
     | '/api/auth/$'
     | '/api/orpc/$'
     | '/api/playtest/decide'
     | '/api/stripe/webhook'
     | '/api/trpc/$'
     | '/api/v1/$'
+    | '/references/media/$'
     | '/install'
+    | '/references'
     | '/.well-known/agent-skills/$slug/SKILL.md'
     | '/.well-known/agent-skills/$slug/skill.tar.gz'
   id:
@@ -553,13 +586,16 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource/mcp'
     | '/_site/install/cli'
     | '/_site/install/mcp'
+    | '/_site/references/$id'
     | '/api/auth/$'
     | '/api/orpc/$'
     | '/api/playtest/decide'
     | '/api/stripe/webhook'
     | '/api/trpc/$'
     | '/api/v1/$'
+    | '/references/media/$'
     | '/_site/install/'
+    | '/_site/references/'
     | '/.well-known/agent-skills/$slug/SKILL.md'
     | '/.well-known/agent-skills/$slug/skill.tar.gz'
   fileRoutesById: FileRoutesById
@@ -591,6 +627,7 @@ export interface RootRouteChildren {
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   ApiTrpcSplatRoute: typeof ApiTrpcSplatRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
+  ReferencesMediaSplatRoute: typeof ReferencesMediaSplatRoute
   DotwellKnownAgentSkillsSlugSKILLDotmdRoute: typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute: typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
 }
@@ -856,6 +893,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SiteInstallMcpRouteImport
       parentRoute: typeof SiteRoute
     }
+    '/_site/references/': {
+      id: '/_site/references/'
+      path: '/references'
+      fullPath: '/references/'
+      preLoaderRoute: typeof SiteReferencesIndexRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/references/$id': {
+      id: '/_site/references/$id'
+      path: '/references/$id'
+      fullPath: '/references/$id'
+      preLoaderRoute: typeof SiteReferencesIdRouteImport
+      parentRoute: typeof SiteRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -896,6 +947,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/$'
       fullPath: '/api/v1/$'
       preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/references/media/$': {
+      id: '/references/media/$'
+      path: '/references/media/$'
+      fullPath: '/references/media/$'
+      preLoaderRoute: typeof ReferencesMediaSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/agent-skills/$slug/SKILL.md': {
@@ -955,7 +1013,9 @@ interface SiteRouteChildren {
   SiteIndexRoute: typeof SiteIndexRoute
   SiteInstallCliRoute: typeof SiteInstallCliRoute
   SiteInstallMcpRoute: typeof SiteInstallMcpRoute
+  SiteReferencesIdRoute: typeof SiteReferencesIdRoute
   SiteInstallIndexRoute: typeof SiteInstallIndexRoute
+  SiteReferencesIndexRoute: typeof SiteReferencesIndexRoute
 }
 
 const SiteRouteChildren: SiteRouteChildren = {
@@ -969,7 +1029,9 @@ const SiteRouteChildren: SiteRouteChildren = {
   SiteIndexRoute: SiteIndexRoute,
   SiteInstallCliRoute: SiteInstallCliRoute,
   SiteInstallMcpRoute: SiteInstallMcpRoute,
+  SiteReferencesIdRoute: SiteReferencesIdRoute,
   SiteInstallIndexRoute: SiteInstallIndexRoute,
+  SiteReferencesIndexRoute: SiteReferencesIndexRoute,
 }
 
 const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
@@ -1019,6 +1081,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   ApiTrpcSplatRoute: ApiTrpcSplatRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
+  ReferencesMediaSplatRoute: ReferencesMediaSplatRoute,
   DotwellKnownAgentSkillsSlugSKILLDotmdRoute:
     DotwellKnownAgentSkillsSlugSKILLDotmdRoute,
   DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute:

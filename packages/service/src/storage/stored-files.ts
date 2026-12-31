@@ -11,7 +11,8 @@ const SITE_PATH = "/files/";
 /** The R2 key behind a `/files/{path}` path, or null when no file can be there. */
 export const storedFileKey = (path: string) => (FILE_PATH.test(path) ? `files/${path}` : null);
 
-const storageOf = ({ r2 }: StorageContext) => {
+/** The deployment's file storage; throws where none is configured. */
+export const storageOf = ({ r2 }: StorageContext) => {
   if (!r2) {
     throw new ORPCError("PRECONDITION_FAILED", {
       message: "File storage is not configured on the server.",
