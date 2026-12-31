@@ -9,7 +9,7 @@ declare global {
   }
 }
 
-export const baseURL = process.env.TEST_URL ?? "http://localhost:5198/";
+export const baseURL = process.env.TEST_URL ?? "http://localhost:5201/";
 
 export const run = async (exercise: (browser: Browser) => Promise<void>) => {
   const browser = await chromium.launch({

@@ -1,15 +1,8 @@
-import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
+import { isJsonNumber, isJsonString } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
 import { Vector3 } from "three";
 
 type WireField = JsonValue | undefined;
-
-export const isNum = (v: WireField): v is number => Number.isFinite(v);
-
-export const isStr = (v: WireField): v is string =>
-  Object.prototype.toString.call(v) === "[object String]";
-
-export const isRecord = (v: WireField): v is JsonRecord =>
-  Object.prototype.toString.call(v) === "[object Object]";
 
 /** A JSON array of numbers, at least `min` long, or null. */
 export const nums = (v: WireField, min = 0) => {
@@ -20,7 +13,7 @@ export const nums = (v: WireField, min = 0) => {
   const out: number[] = [];
 
   for (const item of v) {
-    if (!isNum(item)) {
+    if (!isJsonNumber(item)) {
       return null;
     }
 
@@ -30,9 +23,9 @@ export const nums = (v: WireField, min = 0) => {
   return out;
 };
 
-export const strs = (v: WireField) => (Array.isArray(v) ? v.filter(isStr) : []);
+export const strs = (v: WireField) => (Array.isArray(v) ? v.filter(isJsonString) : []);
 
-export const numOr = (v: WireField, fallback: number) => (isNum(v) ? v : fallback);
+export const numOr = (v: WireField, fallback: number) => (isJsonNumber(v) ? v : fallback);
 
 /** Three numbers starting at `at`, as a vector (into `out`). */
 export const vecAt = (values: readonly number[], at: number, out = new Vector3()) =>

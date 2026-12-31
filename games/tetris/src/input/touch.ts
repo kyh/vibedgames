@@ -19,10 +19,6 @@ export interface TouchHandlers {
   tap: () => void;
 }
 
-/** Touch-first copy must be decided AT BOOT, not after the first touch. */
-export const isCoarsePointer = () =>
-  window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
-
 const SCREEN_DIR = {
   down: "near",
   left: "left",

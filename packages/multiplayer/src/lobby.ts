@@ -1,12 +1,14 @@
 import { PartySocket } from "partysocket";
 
+import { defaultHost } from "./server.ts";
 import type { JsonValue } from "./types.ts";
 import { LOBBY_PARTY } from "./types.ts";
 import { parseJson } from "./validation.ts";
 
-/** Where a lobby lives: the party server's host, and the lobby's name. */
+/** Which lobby to ask. */
 export interface LobbyOptions {
-  host: string;
+  /** The party server. Omit for the Vibedgames one. */
+  host?: string;
   lobby: string;
 }
 
@@ -31,7 +33,7 @@ const ask = async (options: LobbyOptions, init?: RequestInit) => {
   }
 
   const response = await PartySocket.fetch(
-    { host: options.host, party: LOBBY_PARTY, room: options.lobby },
+    { host: options.host ?? defaultHost(), party: LOBBY_PARTY, room: options.lobby },
     init,
   );
 

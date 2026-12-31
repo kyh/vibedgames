@@ -110,9 +110,6 @@ if not drawn:
     fail("the model has no mesh")
 for rig in rigs:
     rig.data.pose_position = "REST"
-# The importer adds a sphere to draw bones with; it is no part of the model.
-shapes = {bone.custom_shape for rig in rigs for bone in rig.pose.bones if bone.custom_shape}
-drawn = [o for o in drawn if o not in shapes]
 only(drawn[0])
 for o in drawn:
     o.select_set(True)

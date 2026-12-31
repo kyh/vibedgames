@@ -8,6 +8,7 @@
 pnpm dev:battle-arena                       # http://localhost:5194
 pnpm --filter @repo/battle-arena typecheck
 pnpm --filter @repo/battle-arena build
+pnpm --filter @repo/battle-arena test:online # two real clients (party server on :8787, Chromium)
 pnpm --filter @repo/battle-arena test       # sim harness (tools/verify-timing.mts) + pure-logic tests (tools/verify-logic.mts) + headless host/guest netcode under latency and jitter (tools/verify-netcode.mts) + what stops a shot and what doesn't (tools/verify-cover.mts)
 ```
 
@@ -22,14 +23,32 @@ pnpm --filter @repo/battle-arena test       # sim harness (tools/verify-timing.m
 
 ## Options
 
-| Param              | Effect                                                                    |
-| ------------------ | ------------------------------------------------------------------------- |
-| `?auto`            | skip the lobby — instant solo match vs bots                               |
-| `?online`          | skip the lobby — instant online match                                     |
-| `?room=CODE`       | lobby code for online matches (defaults to the public room)               |
-| `?champ=ID`        | champion for quick-start boots (falls back to localStorage, then default) |
-| `?name=NAME`       | player name (max 14 chars; falls back to localStorage, then "Player")     |
-| `?party=PORT\|URL` | dev-only party-server override (ignored in production builds)             |
+| Param        | Effect                                                                    |
+| ------------ | ------------------------------------------------------------------------- |
+| `?auto`      | skip the lobby — instant solo match vs bots                               |
+| `?online`    | skip the lobby — instant online match                                     |
+| `?room=CODE` | lobby code for online matches (defaults to the public room)               |
+| `?champ=ID`  | champion for quick-start boots (falls back to localStorage, then default) |
+| `?name=NAME` | player name (max 14 chars; falls back to localStorage, then "Player")     |
+
+## Controls
+
+| Input                                       | Action                       |
+| ------------------------------------------- | ---------------------------- |
+| WASD (touch left stick, pad left stick)     | move                         |
+| Mouse (pad right stick)                     | look                         |
+| Left click (touch right stick, pad RT)      | attack; the touch stick aims |
+| Space (pad A)                               | jump                         |
+| Shift (touch DASH / HOP / LEAP, pad B)      | mobility                     |
+| 1-4 (touch round buttons, pad X Y LB RB)    | abilities                    |
+| 5-0 (pad d-pad / LT)                        | items                        |
+| B (touch SHOP, pad Select)                  | shop                         |
+| Tab (pad R3)                                | scoreboard                   |
+| H (pad L3)                                  | kit guide                    |
+| Escape (touch: the page's Pause, pad Start) | pause                        |
+| 🔊 button (title screen, pause)             | mute                         |
+
+## Multiplayer
 
 Multiplayer is host-authoritative via `@vibedgames/multiplayer` (`src/net/`):
 

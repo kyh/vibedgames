@@ -1,9 +1,10 @@
+import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
+
 import type { GroundEffect, Mine, Projectile, Telegraph, Unit } from "../sim/types.ts";
 import type { Snapshot } from "./snapshot.ts";
-import { isJsonNumber, isJsonObject, isJsonString } from "./json.ts";
-import type { JsonObject, JsonValue } from "./json.ts";
 
-const placed = (v: JsonObject) =>
+const placed = (v: JsonRecord) =>
   isJsonString(v.id) && isJsonString(v.team) && isJsonNumber(v.x) && isJsonNumber(v.y);
 
 /** A host-written unit row: its identity and position, the fields a guest keys on. */
@@ -36,7 +37,7 @@ export const isTelegraphRow = (v: JsonValue | undefined): v is Telegraph =>
 export const isRowRecord = <T extends JsonValue>(
   v: JsonValue | undefined,
   row: (item: JsonValue | undefined) => item is T,
-): v is Record<string, T> & JsonObject =>
+): v is Record<string, T> & JsonRecord =>
   isJsonObject(v) && Object.values(v).every((item) => row(item));
 
 /** Whether every value of `v` is a number. */

@@ -191,6 +191,19 @@ how they fit together and how to make the result _fun_.
    report what was played and any outstanding hosted checks. Check phone
    controls before sharing a game players will open on mobile.
 
+## Libraries a game installs
+
+Install one when the game needs it, not before. Each works with any engine, and its skill has the setup code.
+
+| Need                                          | Install                                 | Skill             |
+| --------------------------------------------- | --------------------------------------- | ----------------- |
+| People play together online                   | `npm install @vibedgames/multiplayer`   | `add-multiplayer` |
+| Touch controls or a controller                | `npm install @vibedgames/gamepad`       | `add-gamepad`     |
+| Playtests that read real state                | `npm install @vibedgames/playtest`      | `playtest`        |
+| A page to inspect characters' animation clips | `npm install @vibedgames/animation-lab` | `test-animation`  |
+
+They expect a bundler such as Vite. Without one, set the playtest globals by hand and write touch input directly.
+
 ## The craft checklist
 
 Match feedback to the action. For a sorting puzzle, show the piece travel,

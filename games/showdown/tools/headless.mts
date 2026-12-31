@@ -1,11 +1,10 @@
-import { ServerClock } from "@vibedgames/multiplayer";
+import { parseJson, ServerClock } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
 import { BRAWLERS, DIFFICULTIES } from "../src/config.ts";
 import type { BrawlerId } from "../src/config.ts";
 import { Brawler } from "../src/entities/brawler.ts";
 import type { BrawlerOptions } from "../src/entities/brawler.ts";
 import type { Game } from "../src/game.ts";
-import type { JsonValue } from "../src/json.ts";
-import { parseJson } from "../src/json.ts";
 import type { RemoteIntent } from "../src/net/session.ts";
 import { seededRandom } from "../src/utils.ts";
 import { terrainHeight } from "../src/world/terrain.ts";

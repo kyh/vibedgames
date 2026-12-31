@@ -1,5 +1,6 @@
-import { isJsonNumber, isJsonObject, parseJson } from "../json.ts";
-import type { JsonValue } from "../json.ts";
+import { readStored, writeStored } from "@repo/embed";
+import { isJsonNumber, isJsonObject, parseJson } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
 
 const BEST_KEY = "showdown-best";
 
@@ -25,19 +26,9 @@ const readRun = (value: JsonValue) => {
 
 const loadBestRun = () => {
   try {
-    return readRun(parseJson(localStorage.getItem(BEST_KEY) ?? "null"));
+    return readRun(parseJson(readStored(BEST_KEY) ?? "null"));
   } catch {
     return null;
-  }
-};
-
-const storeBestRun = (best: RunResult) => {
-  try {
-    localStorage.setItem(BEST_KEY, JSON.stringify(best));
-
-    return true;
-  } catch {
-    return false;
   }
 };
 
@@ -55,7 +46,7 @@ export const recordRun = (run: RunResult) => {
   const best = loadBestRun();
 
   if (beats(run, best)) {
-    storeBestRun(run);
+    writeStored(BEST_KEY, JSON.stringify(run));
 
     return {
       line: best === null ? "First brawl on the books" : `New best - was #${best.rank}`,

@@ -20,11 +20,7 @@ npm install @vibedgames/multiplayer
 
 ## Party host
 
-Every example assumes this constant. Define it **once** — in a real game it lives in `net/client.ts` (see [references/architecture.md](references/architecture.md)) — and import it; never repeat the literal per call site:
-
-```ts
-export const PARTY_HOST = "https://party.vibedgames.com";
-```
+There is no server to set up or name: a room lives on `party.vibedgames.com` unless the game passes `host`. A page opened with `?offline=1` never dials. That needs a package newer than 0.3.3. If npm still installs 0.3.3, pass `host: "https://party.vibedgames.com"` and `party: "vg-server"` to every client and hook, and `host` to every lobby call.
 
 ## Core concepts
 
@@ -108,8 +104,6 @@ By default a room is unlimited. Pass `maxPlayers` to cap it; when full, the next
 
 ```ts
 const client = new MultiplayerClient({
-  host: PARTY_HOST,
-  party: "vg-server",
   room: "arena",
   maxPlayers: 8, // 9th player lands in "arena~2", 17th in "arena~3", …
 });
@@ -126,10 +120,8 @@ For "Play online" without a room code, list rooms in a lobby and quick-match int
 import { MultiplayerClient, quickMatch } from "@vibedgames/multiplayer";
 
 const lobby = "bomberman"; // one per game, or per mode
-const room = await quickMatch({ host: PARTY_HOST, lobby, maxPlayers: 4 });
+const room = await quickMatch({ lobby, maxPlayers: 4 });
 const client = new MultiplayerClient({
-  host: PARTY_HOST,
-  party: "vg-server",
   room,
   lobby,
   maxPlayers: 4,
@@ -137,7 +129,7 @@ const client = new MultiplayerClient({
 ```
 
 - `quickMatch` returns the fullest unlocked room with a free seat, or a new room id. Players matching at the same moment land together.
-- `listRooms({ host: PARTY_HOST, lobby })` returns `{ room, players, capacity, locked, meta }[]`, fullest first, for a room browser.
+- `listRooms({ lobby })` returns `{ room, players, capacity, locked, meta }[]`, fullest first, for a room browser.
 - The host publishes with `client.setRoomInfo({ locked, meta })`; everyone reads `client.roomInfo`. Lock when a round starts, so latecomers get a fresh room instead of joining mid-round, and unlock when it ends. `meta` (≤ `MAX_ROOM_META_CHARS` of JSON) is what a room browser shows; it is host-written, so display it, never trust it.
 - Private room ("play with friends"): omit `lobby` and use an unguessable id (`crypto.randomUUID()`) shared as a link. A room takes its lobby from its first player, so a friend joining with `lobby` set doesn't list it.
 

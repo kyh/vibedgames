@@ -4,4 +4,5 @@ declare global {
   }
 }
 
-export const asset = (name: string) => window.riftFiles?.[name] ?? `/${name}`;
+export const asset = (name: string) =>
+  window.riftFiles?.[name] ?? `${import.meta.env.BASE_URL}${name}`;

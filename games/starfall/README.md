@@ -7,6 +7,8 @@ Top-down 32-player arena shooter (Phaser): drop into a shared arena, dig ore, bu
 ```bash
 pnpm dev:starfall                       # http://localhost:5185
 pnpm --filter @repo/starfall typecheck
+pnpm --filter @repo/starfall test       # headless smoke of the arena
+pnpm --filter @repo/starfall test:online # two real clients (party server on :8787, Chromium)
 pnpm --filter @repo/starfall build
 ```
 
@@ -24,6 +26,16 @@ pnpm --filter @repo/starfall build
 | `?seed=N`    | reseed the deterministic RNG before boot                   |
 | `?offline=1` | never dial the party server — deliberate solo/bot session  |
 | `?room=NAME` | dev-only room override (defaults to the shared arena room) |
+
+## Controls
+
+| Input                                        | Action        |
+| -------------------------------------------- | ------------- |
+| Mouse (touch drag, pad left stick)           | move          |
+| Click / Space, held (touch hold, pad RT / A) | shoot and dig |
+| Arrows + Enter (touch tap, pad d-pad + X)    | buy at a shop |
+| Escape (touch: the page's Pause)             | pause         |
+| 🔊 button (title screen, pause)              | mute          |
 
 ## Netcode
 

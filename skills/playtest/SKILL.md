@@ -83,7 +83,11 @@ The browser can see pixels; it can't see whether the player is stuck. Games expo
 
 **The full field list and rules live in `references/scripted-playtest.md`**; keep it the one copy to edit.
 
-`npm install @vibedgames/playtest` gives the contract as types and three publishers — `publishDiagnostics(read)` (a live getter), `publishTestHooks(hooks)`, `publishPlaytest(manifest)` — plus `isPlaytestRequested()` for the `?test=1` gate and `pointerTracker()` for cursor-steered games. Optional: the globals are the contract, and setting them by hand is just as valid.
+```sh
+npm install @vibedgames/playtest
+```
+
+The package gives the contract as types and three publishers — `publishDiagnostics(read)` (a live getter), `publishTestHooks(hooks)`, `publishPlaytest(manifest)` — plus `isPlaytestRequested()` for the `?test=1` gate and `pointerTracker()` for cursor-steered games. Optional: the globals are the contract, and setting them by hand is just as valid. A worked example is in `references/autonomous-playtest.md`.
 
 Two rules worth knowing before you read it: JSON-serializable primitives only, never raw engine objects; and `seed(n)` must **restart** the run, not just reseed it, or everything measured afterwards is still unseeded.
 

@@ -4,8 +4,8 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { poll } from "@repo/smoke";
+import type { JsonValue } from "@vibedgames/multiplayer";
 import { z } from "zod";
-import type { JsonValue } from "../src/shared/json.ts";
 import { jsonSchema } from "./page-shapes.mts";
 
 /** The parameters of one Chrome DevTools Protocol command. */

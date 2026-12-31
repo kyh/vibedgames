@@ -1,8 +1,11 @@
+import { readStored, writeStored } from "@repo/embed";
+import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
+
 import type { CustomProp } from "./custom-props.ts";
 import { CUSTOM_PROPS } from "./custom-props.ts";
 import type { FloorKind } from "./custom-map.ts";
-import { isFiniteJsonNumber, isJsonObject, isJsonString, parseJsonText } from "../shared/json.ts";
-import type { JsonValue } from "../shared/json.ts";
+import { parseJsonText } from "../shared/json.ts";
 
 export interface MapFile {
   version: 1;
@@ -31,7 +34,7 @@ const pairList = (v: JsonValue | undefined) => {
   const out: [number, number][] = [];
 
   for (const p of v) {
-    if (Array.isArray(p) && isFiniteJsonNumber(p[0]) && isFiniteJsonNumber(p[1])) {
+    if (Array.isArray(p) && isJsonNumber(p[0]) && isJsonNumber(p[1])) {
       out.push([p[0], p[1]]);
     }
   }
@@ -53,7 +56,7 @@ export const parseMapFile: (raw: JsonValue) => MapFile | null = (raw) => {
 
   if (Array.isArray(raw.floor)) {
     for (const f of raw.floor) {
-      if (!Array.isArray(f) || !isFiniteJsonNumber(f[0]) || !isFiniteJsonNumber(f[1])) {
+      if (!Array.isArray(f) || !isJsonNumber(f[0]) || !isJsonNumber(f[1])) {
         continue;
       }
 
@@ -73,16 +76,16 @@ export const parseMapFile: (raw: JsonValue) => MapFile | null = (raw) => {
         continue;
       }
 
-      if (!isJsonString(q.model) || !isFiniteJsonNumber(q.u) || !isFiniteJsonNumber(q.v)) {
+      if (!isJsonString(q.model) || !isJsonNumber(q.u) || !isJsonNumber(q.v)) {
         continue;
       }
 
       const prop: CustomProp = {
         model: q.model,
-        s: isFiniteJsonNumber(q.s) ? q.s : 1,
+        s: isJsonNumber(q.s) ? q.s : 1,
         u: q.u,
         v: q.v,
-        yaw: isFiniteJsonNumber(q.yaw) ? q.yaw : 0,
+        yaw: isJsonNumber(q.yaw) ? q.yaw : 0,
       };
 
       props.push(q.solid === true ? { ...prop, solid: true } : prop);
@@ -102,7 +105,7 @@ const PROPS_KEY = "crazy-waymo:map-props";
 
 export const loadLocalProps = () => {
   try {
-    const raw = localStorage.getItem(PROPS_KEY);
+    const raw = readStored(PROPS_KEY);
 
     if (raw === null || raw === "") {
       return [];
@@ -117,15 +120,8 @@ export const loadLocalProps = () => {
   }
 };
 
-export const saveLocalProps = (props: readonly CustomProp[]) => {
-  try {
-    localStorage.setItem(PROPS_KEY, JSON.stringify(props));
-
-    return true;
-  } catch {
-    return false;
-  }
-};
+export const saveLocalProps = (props: readonly CustomProp[]) =>
+  writeStored(PROPS_KEY, JSON.stringify(props));
 
 export const activeMapProps = (editor: boolean) => {
   if (runtimeMap) {

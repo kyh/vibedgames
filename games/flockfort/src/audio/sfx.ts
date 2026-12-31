@@ -1,4 +1,6 @@
-const MUTE_KEY = "flockfort:muted";
+import { createMuteSetting } from "@repo/embed";
+
+const savedSound = createMuteSetting("flockfort");
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -10,15 +12,7 @@ let beat = 0;
 let tense = 0;
 const recent = new Map<string, number>();
 
-const readMuted = () => {
-  try {
-    return window.localStorage.getItem(MUTE_KEY) !== "0";
-  } catch {
-    return true;
-  }
-};
-
-let muted = readMuted();
+let muted = savedSound.get();
 
 export const isMuted = () => muted;
 
@@ -68,12 +62,7 @@ export const unlockAudio = () => {
 
 export const setMuted = (value: boolean) => {
   muted = value;
-
-  try {
-    window.localStorage.setItem(MUTE_KEY, value ? "1" : "0");
-  } catch {
-    muted = value;
-  }
+  savedSound.set(value);
 
   if (!value) {
     unlockAudio();

@@ -1,8 +1,9 @@
+import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
+
 import { MAP_H, MAP_W } from "../config.ts";
 import { CROP_ORDER, CROPS, isMature } from "../data/crops.ts";
 import type { CropId } from "../data/crops.ts";
-import { isJsonNumber, isJsonObject, isJsonString } from "../json.ts";
-import type { JsonValue } from "../json.ts";
 import type { World } from "../world/world.ts";
 
 /** One tile's farm state — what the shared key packs. */

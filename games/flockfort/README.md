@@ -40,6 +40,7 @@ node games/flockfort/tools/match.mts 12   # bots-only rounds: who wins, how long
 | Q                                         | brace nearby walls      | howl           |
 | E / X                                     | improve a wall / undo   |                |
 | Escape                                    | pause (freezes offline) | pause          |
+| 🔊 button (title screen, pause)           | mute                    | mute           |
 
 ## Netcode
 

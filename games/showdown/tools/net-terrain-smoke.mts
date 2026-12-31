@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RemoteClock } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
 import { Vector2 } from "three";
 import { BRAWLERS } from "../src/config.ts";
 import { EVADE } from "../src/entities/evasion.ts";
-import type { JsonValue } from "../src/json.ts";
 import { spawnFromNet } from "../src/net/host.ts";
 import { applyPuppetRow, PuppetTrack } from "../src/net/interpolation.ts";
 import { OwnPrediction } from "../src/net/prediction.ts";

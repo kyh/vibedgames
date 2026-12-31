@@ -1,7 +1,15 @@
+import { readStored, writeStored } from "@repo/embed";
+import {
+  isJsonBoolean,
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  parseJson,
+} from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
+
 import { isDifficultyName, isQualityName } from "./config.ts";
 import type { QualityName } from "./config.ts";
-import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString, parseJson } from "./json.ts";
-import type { JsonValue } from "./json.ts";
 
 export const SETTINGS_KEY = "showdown-settings";
 
@@ -10,23 +18,20 @@ export interface SavedSettings {
   autoTime?: boolean;
   bloom?: boolean;
   difficulty?: string;
-  muted?: boolean;
   quality?: string;
   time?: number;
 }
 
-const readStored: () => JsonValue = () => {
+const storedSettings: () => JsonValue = () => {
   try {
-    const stored = localStorage.getItem(SETTINGS_KEY);
-
-    return parseJson(stored === null || stored === "" ? "{}" : stored);
+    return parseJson(readStored(SETTINGS_KEY) ?? "{}");
   } catch {
     return {};
   }
 };
 
 export const loadSettings = () => {
-  const stored = readStored();
+  const stored = storedSettings();
 
   if (!isJsonObject(stored)) {
     return {};
@@ -37,21 +42,13 @@ export const loadSettings = () => {
     autoTime: isJsonBoolean(stored.autoTime) ? stored.autoTime : undefined,
     bloom: isJsonBoolean(stored.bloom) ? stored.bloom : undefined,
     difficulty: isJsonString(stored.difficulty) ? stored.difficulty : undefined,
-    muted: isJsonBoolean(stored.muted) ? stored.muted : undefined,
     quality: isJsonString(stored.quality) ? stored.quality : undefined,
     time: isJsonNumber(stored.time) ? stored.time : undefined,
   };
 };
 
-export const storeSettings = (settings: SavedSettings) => {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-
-    return true;
-  } catch {
-    return false;
-  }
-};
+export const storeSettings = (settings: SavedSettings) =>
+  writeStored(SETTINGS_KEY, JSON.stringify(settings));
 
 export interface QualityChoice {
   name: QualityName;

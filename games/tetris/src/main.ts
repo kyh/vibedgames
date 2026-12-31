@@ -1,10 +1,10 @@
 import {
   createSoundToggle,
+  isCoarsePointer,
   isPausable,
   pauseGame,
-  probeWebGL,
+  requireWebGL,
   setPauseHandlers,
-  showWebGLVeil,
 } from "@repo/embed";
 import {
   isPlaytestRequested,
@@ -17,7 +17,6 @@ import * as THREE from "three";
 import { isMuted, setMuted, setSoundPaused } from "./fx/sfx.ts";
 import { PoseCamera } from "./input/camera.ts";
 import { PoseControls } from "./input/pose-control.ts";
-import { isCoarsePointer } from "./input/touch.ts";
 import * as pauseOverlay from "./pause-overlay.ts";
 import { playtestManifest } from "./playtest.ts";
 import type { PlaytestDiagnostics } from "./playtest.ts";
@@ -40,12 +39,7 @@ container.addEventListener("contextmenu", (e) => {
   e.preventDefault();
 });
 
-const webgl = probeWebGL();
-
-if (!webgl.ok) {
-  showWebGLVeil(webgl);
-  throw new Error(`WebGL unavailable: ${webgl.reason}`);
-}
+requireWebGL();
 
 const dense = isCoarsePointer() && window.devicePixelRatio >= 2;
 

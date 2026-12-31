@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { Scene, Scenes } from "phaser";
-import { notifyGameStarted, watchControlContext } from "@repo/embed";
+import { isCoarsePointer, notifyGameStarted, watchControlContext } from "@repo/embed";
 import { PhysicalGamepad } from "@vibedgames/gamepad/phaser";
 import { sfx } from "../audio/sfx.ts";
 import { BASE_H, BASE_W, GUESSED_VIEW, HERO_ORIGIN_Y } from "../config.ts";
@@ -18,7 +18,6 @@ import {
 import type { MetaState } from "../data/meta.ts";
 import { HubView } from "../hub/hub-view.ts";
 import { parseRoomCode, partyLink } from "../hub/party-link.ts";
-import { isCoarse } from "../sys/screen.ts";
 import { HELD_UPRIGHT, keepHero, keptHero } from "../sys/upright.ts";
 
 const PETALS = 34;
@@ -395,7 +394,7 @@ export class SelectScene extends Scene {
   private refresh() {
     this.view?.update({
       bestScore: loadBestScore(),
-      coarse: isCoarse(),
+      coarse: isCoarsePointer(),
       code: this.code,
       index: this.index,
       inviteUrl: this.net === "off" ? "" : partyLink(location.href, this.code, this.net),

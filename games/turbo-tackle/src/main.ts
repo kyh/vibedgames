@@ -1,10 +1,12 @@
 import {
+  createSoundToggle,
   isEmbedded,
   notifyGameStarted,
   pauseGame,
+  requireWebGL,
   resumeGame,
   setPauseHandlers,
-  showWebGLVeil,
+  watchContextLoss,
 } from "@repo/embed";
 import {
   isPlaytestRequested,
@@ -50,10 +52,11 @@ const ctx = canvasContext();
 document.body.classList.toggle("embedded", isEmbedded());
 
 const audio = new AudioEngine();
+
+createSoundToggle(element("settings"), { className: "turbo-sound", mute: audio.mute });
+
 const controls = new Controls(element("touch"), element("field"));
-const sound = element("sound");
 const expand = element("expand");
-const pause = element("pause");
 const field = element("field");
 const camera = element("camera");
 const status = element("status");
@@ -122,7 +125,6 @@ const show = (next: Screen) => {
   document.body.classList.toggle("celebrating", playing && game.phase === "goal");
   skip.hidden = !playing || !replayAvailable();
   document.body.classList.toggle("playing", playing);
-  pause.hidden = !playing || (isEmbedded() && !document.fullscreenElement);
   const mode = duo ? "duo" : "solo";
   controls.setMode(playing ? mode : null);
   audio.setPlaying(playing);
@@ -177,18 +179,15 @@ const start = (two: boolean, difficulty: Difficulty, seed = Math.floor(Math.rand
   if (!scene) {
     const canvas = document.querySelector<HTMLCanvasElement>("#world");
 
-    if (!canvas?.getContext("webgl2", { alpha: false, antialias: false })) {
-      showWebGLVeil({ blocked: false, ok: false, reason: "WebGL 2 required" });
-
-      return;
+    if (!canvas) {
+      throw new Error("Missing game element world");
     }
 
-    canvas.addEventListener("webglcontextlost", () => {
+    requireWebGL();
+    watchContextLoss(canvas, () => {
       if (screen === "playing") {
         pauseGame();
       }
-
-      showWebGLVeil({ blocked: false, ok: false, reason: "Graphics context lost" });
     });
     scene = new Scene(canvas, game);
     scene.motion(reduced);
@@ -232,17 +231,6 @@ const back = () => {
   } else {
     show("home");
   }
-};
-
-const setSound = () => {
-  sound.classList.toggle("muted", audio.muted);
-  sound.setAttribute("aria-label", audio.muted ? "Unmute" : "Mute");
-};
-
-const toggleSound = () => {
-  audio.toggle();
-  setSound();
-  audio.click();
 };
 
 setPauseHandlers({
@@ -330,13 +318,9 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-level]"
   }
 }
 
-pause.addEventListener("click", pauseGame);
-
 camera.addEventListener("click", () => {
   toggleCamera("cycle");
 });
-
-sound.addEventListener("click", toggleSound);
 
 expand.hidden = !document.fullscreenEnabled;
 
@@ -348,7 +332,6 @@ document.addEventListener("fullscreenchange", () => {
   const full = Boolean(document.fullscreenElement);
   document.body.classList.toggle("embedded", isEmbedded() && !full);
   expand.setAttribute("aria-label", full ? "Exit fullscreen" : "Fullscreen");
-  pause.hidden = screen !== "playing" || (isEmbedded() && !full);
 
   if (!full && screen === "playing") {
     pauseGame();
@@ -361,7 +344,7 @@ document.addEventListener(
     if (event.target instanceof Element && event.target.closest("button:not(#touch button)")) {
       audio.unlock();
 
-      if (!event.target.closest("#sound")) {
+      if (!event.target.closest(".turbo-sound")) {
         audio.click();
       }
     }
@@ -415,10 +398,6 @@ const keys = (event: KeyboardEvent) => {
 
   if (["KeyV", "KeyT"].includes(code)) {
     toggleCamera("wide");
-  }
-
-  if (code === "KeyM") {
-    toggleSound();
   }
 
   if (code === "KeyF" && expand.hidden === false) {
@@ -596,7 +575,7 @@ publishDiagnostics(() => ({
   duo,
   effects: scene?.effects,
   frame,
-  muted: audio.muted,
+  muted: audio.mute.get(),
   opponent: { ...game.cars[1] },
   overtime: game.overtime,
   phase: game.phase,
@@ -711,8 +690,6 @@ if (import.meta.env.DEV || isPlaytestRequested()) {
     },
   });
 }
-
-setSound();
 
 show("home");
 

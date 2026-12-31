@@ -3,7 +3,16 @@ import { test } from "node:test";
 
 import { applyPatch, cloneJson, diffState, readPatch } from "../src/patch.ts";
 import type { JsonRecord, JsonValue, PatchOp, PatchSegment } from "../src/types.ts";
-import { findStructuralIssue, MAX_STATE_DEPTH, parseJson } from "../src/validation.ts";
+import {
+  findStructuralIssue,
+  isJsonBoolean,
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  isJsonValue,
+  MAX_STATE_DEPTH,
+  parseJson,
+} from "../src/validation.ts";
 
 const random = (seed: number) => {
   let state = seed;
@@ -273,4 +282,21 @@ test("a patch may nest exactly as deep as a whole state may", () => {
       );
     }
   }
+});
+
+test("the JSON guards tell a payload's fields apart", () => {
+  const fields = parseJson('{"o":{},"a":[],"s":"","n":0,"b":false,"z":null}');
+  assert.ok(isJsonObject(fields));
+
+  const named = (guard: (value: JsonValue | undefined) => boolean) =>
+    Object.keys(fields).filter((key) => guard(fields[key]));
+
+  assert.deepEqual(named(isJsonObject), ["o"], "an array or null is not an object");
+  assert.deepEqual(named(isJsonString), ["s"]);
+  assert.deepEqual(named(isJsonNumber), ["n"]);
+  assert.deepEqual(named(isJsonBoolean), ["b"]);
+  assert.equal(isJsonNumber(Number.NaN), false);
+  assert.equal(isJsonObject(undefined), false);
+  assert.equal(isJsonValue({ at: [1, { ok: true }] }), true);
+  assert.equal(isJsonValue({ at: () => 1 }), false);
 });

@@ -1,6 +1,7 @@
+import { isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
+
 import { isBrawlerId } from "../config.ts";
-import type { JsonValue } from "../json.ts";
-import { isJsonNumber, isJsonObject, isJsonString } from "../json.ts";
 import { parseInputState } from "./input-intent.ts";
 import { MAX_NAME_LENGTH } from "./protocol.ts";
 import type { Intent } from "./protocol.ts";

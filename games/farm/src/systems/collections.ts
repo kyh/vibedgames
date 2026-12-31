@@ -1,3 +1,6 @@
+import { isJsonObject } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
+
 import { SEASONS } from "../data/calendar.ts";
 import type { Season } from "../data/calendar.ts";
 import { CROPS, CROP_ORDER } from "../data/crops.ts";
@@ -5,17 +8,15 @@ import type { CropId } from "../data/crops.ts";
 import { FISH, FISH_IDS } from "../data/fish.ts";
 import type { FishId } from "../data/fish.ts";
 import type { Item } from "../data/items.ts";
-import { isJsonObject } from "../json.ts";
-import type { JsonObject, JsonValue } from "../json.ts";
 
 export type CollectionItem = Extract<Item, { kind: "produce" | "fish" }>;
 
-interface Discovery extends JsonObject {
+interface Discovery extends JsonRecord {
   season: Season;
   item: CollectionItem;
 }
 
-export interface CollectionsJSON extends JsonObject {
+export interface CollectionsJSON extends JsonRecord {
   v: 1;
   discoveries: Discovery[];
 }

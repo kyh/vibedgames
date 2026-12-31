@@ -17,6 +17,11 @@ export const lookKeys = (keys: Record<string, boolean>, dt: number) => {
   turn(axis("ArrowRight", "ArrowLeft") * dt * 2.9, axis("ArrowDown", "ArrowUp") * dt * 14);
 };
 
+/** The right stick turns and sets the range, at the arrow keys' speed. */
+export const lookStick = (x: number, y: number, dt: number) => {
+  turn(x * dt * 2.9, y * dt * 14);
+};
+
 export const resetSight = (a: Fighter) => {
   sight.yaw = Math.atan2(a.fx, -a.fz);
   sight.range = 10;

@@ -376,3 +376,11 @@ Don't converge on a single setup — choose per context. What varies is the arch
 - Assets: spritesheets vs atlases vs single textures
 - Scene layout: separate `UIScene` vs in-scene HUD
 - Tilemap: `TilemapLayer` vs `TilemapGPULayer` (only when constraints fit)
+
+## Related skills
+
+- `add-multiplayer`: online rooms with `@vibedgames/multiplayer`; the Phaser adapter pattern is in its `references/engines.md`.
+- `add-gamepad`: touch controls and controllers with `@vibedgames/gamepad/phaser`.
+- `playtest`: the diagnostics and test hooks a playtest reads, with `@vibedgames/playtest`.
+- `test-animation`: a viewer for a character's sprite clips, with `@vibedgames/animation-lab`.
+- `use-threejs`: 3D games.

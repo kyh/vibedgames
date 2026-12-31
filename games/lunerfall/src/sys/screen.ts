@@ -1,3 +1,4 @@
+import { isCoarsePointer } from "@repo/embed";
 import type Phaser from "phaser";
 
 import { safeAreaInset } from "@vibedgames/gamepad";
@@ -36,10 +37,6 @@ export const gameInset = (scene: Phaser.Scene) => {
 
 export const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-export const isCoarse = () =>
-  typeof window !== "undefined" &&
-  (window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window);
-
 const CLUSTER_SIZE = 44;
 const CLUSTER_GAP = 10;
 
@@ -47,7 +44,7 @@ const CLUSTER_GAP = 10;
  *  top-right HUD below it. Zero on a fine pointer, and zero when the FIT
  *  letterbox already keeps the cluster off the canvas (portrait phones). */
 export const touchHudBand = (scene: Phaser.Scene) => {
-  if (!isCoarse()) {
+  if (!isCoarsePointer()) {
     return 0;
   }
 

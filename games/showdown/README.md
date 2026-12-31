@@ -34,19 +34,18 @@ pnpm --filter @repo/showdown test:seed   # headless Chromium: the same seed repl
 
 ## Options
 
-| Param              | Effect                                                                                                     |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `?q=<quality>`     | `low` / `medium` / `high` / `ultra`; disables the automatic GPU benchmark                                  |
-| `?bots=<level>`    | bot difficulty: `easy` / `normal` / `hard`                                                                 |
-| `?time=<hour>`     | pin the time of day (0–24, e.g. `19.4` for dusk) instead of following the match                            |
-| `?seed=<int>`      | deterministic first match: arena, spawns, bot kits and every bot decision                                  |
-| `?auto=<brawler>`  | skip the menu and start as `dusty` / `ace` / `fuse` / `titan` / `rowan` / `nyx` / `moss` / `flint` / `pip` |
-| `?zoom=<factor>`   | camera distance multiplier (default `1`)                                                                   |
-| `?speed=<n>`       | solo fast-forward: the sim runs 1–16× wall-clock time (for tests)                                          |
-| `?ss=<factor>`     | supersample factor 0–3, overriding the quality tier's pixel ratio                                          |
-| `?online`          | instant online match; `&room=CODE` picks a lobby, `&name=NAME` your name                                   |
-| `?offline=1`       | never dial the party server — PLAY ONLINE is hidden, `?online` plays solo                                  |
-| `?party=PORT\|URL` | dev-only party-server override (ignored in production builds)                                              |
+| Param             | Effect                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| `?q=<quality>`    | `low` / `medium` / `high` / `ultra`; disables the automatic GPU benchmark                                  |
+| `?bots=<level>`   | bot difficulty: `easy` / `normal` / `hard`                                                                 |
+| `?time=<hour>`    | pin the time of day (0–24, e.g. `19.4` for dusk) instead of following the match                            |
+| `?seed=<int>`     | deterministic first match: arena, spawns, bot kits and every bot decision                                  |
+| `?auto=<brawler>` | skip the menu and start as `dusty` / `ace` / `fuse` / `titan` / `rowan` / `nyx` / `moss` / `flint` / `pip` |
+| `?zoom=<factor>`  | camera distance multiplier (default `1`)                                                                   |
+| `?speed=<n>`      | solo fast-forward: the sim runs 1–16× wall-clock time (for tests)                                          |
+| `?ss=<factor>`    | supersample factor 0–3, overriding the quality tier's pixel ratio                                          |
+| `?online`         | instant online match; `&room=CODE` picks a lobby, `&name=NAME` your name                                   |
+| `?offline=1`      | never dial the party server — PLAY ONLINE is hidden, `?online` plays solo                                  |
 
 ## Controls
 
@@ -59,7 +58,7 @@ pnpm --filter @repo/showdown test:seed   # headless Chromium: the same seed repl
 | Space / Right-click (SUPER button, pad LT/RB) | hold to aim the super, release to fire  |
 | Shift (DODGE button, pad B / LB)              | evade in your movement or aim direction |
 | T                                             | cycle time of day (noon → dusk → night) |
-| Escape (pause button, pad START)              | pause                                   |
+| Escape (touch: the page's Pause, pad START)   | pause                                   |
 | 🔊 button (title screen, pause)               | mute                                    |
 | ⚙ (main menu)                                 | settings: quality, bots, time, effects  |
 
@@ -71,7 +70,7 @@ stick) and presses PLAY with A / START. Touch keeps its own two-thumb sticks
 because the game needs a drag-to-aim, release-to-fire right stick that the
 shared virtual pad's single stick cannot express.
 
-Escape, controller START and the shared mobile pause button open the same pause overlay.
+Escape, controller START and the page's Pause button open the same pause overlay.
 Solo freezes; online play continues with your controls released. Resuming clears held and queued
 input so dismissing the overlay cannot also attack or dodge.
 

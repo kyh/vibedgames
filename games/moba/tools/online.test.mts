@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { RemoteClock, ServerClock, netStats, parseJson } from "@vibedgames/multiplayer";
+import {
+  isJsonObject,
+  netStats,
+  parseJson,
+  RemoteClock,
+  ServerClock,
+} from "@vibedgames/multiplayer";
+import type { JsonValue } from "@vibedgames/multiplayer";
 
 import { SIM_DT } from "../src/data/config.ts";
 import { restoreHostState } from "../src/net/host-state.ts";
-import { isJsonObject } from "../src/net/json.ts";
-import type { JsonValue } from "../src/net/json.ts";
 import { GuestMirror, INTERP_DELAY_MS } from "../src/net/mirror.ts";
 import { GuestInput } from "../src/net/guest-input.ts";
 import { INPUT_KEEPALIVE_MS, INPUT_STARVED_MS, isTimed } from "../src/net/input.ts";

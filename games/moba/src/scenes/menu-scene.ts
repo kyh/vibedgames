@@ -2,10 +2,10 @@ import { PhysicalGamepad } from "@vibedgames/gamepad/phaser";
 import {
   createSoundToggle,
   controlGroups,
-  isOfflineRequested,
   notifyGameStarted,
   watchControlContext,
 } from "@repo/embed";
+import { isOfflineRequested } from "@vibedgames/multiplayer";
 import { Scene, Scenes } from "phaser";
 import { CONTROLS } from "../controls.ts";
 import { isMuted, setMuted, resumeAudio } from "../render/audio.ts";
