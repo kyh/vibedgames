@@ -8,6 +8,7 @@ import { defaultWorkspaceLabel, resolveWorkspace } from "../config.ts";
 import type { RoleName } from "../agents.ts";
 import { provisionalSlug } from "../game-name.ts";
 import { bestEffort } from "../best-effort.ts";
+import type { Effort } from "../codex-effort.ts";
 import { runOrchestrator } from "../orchestrator/run.ts";
 import { steer } from "../orchestrator/steer.ts";
 import type { AgentOptions, RunControls } from "../run-setup.ts";
@@ -37,6 +38,7 @@ export interface TuiLaunch {
   model: string;
   codexRoles: RoleName[];
   codexModel: string;
+  effort: Effort;
   maxThreads: number;
   maxTurns: number;
   idleTimeoutMs: number;
@@ -131,6 +133,7 @@ export const runTui = (launch: TuiLaunch) => {
       context: launch.context,
       contextDir: launch.contextDir,
       dropWishlist: config.dropWishlist,
+      effort: launch.effort,
       idea: config.idea,
       idleTimeoutMs: launch.idleTimeoutMs,
       maxCycles: launch.maxCycles,

@@ -176,6 +176,10 @@ const itemActivity: (item: CodexItem | null, started: boolean) => Activity | nul
 export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) => {
   const args = ["exec", "--json", "--skip-git-repo-check", "--model", opts.model];
 
+  if (opts.effort !== undefined) {
+    args.push("-c", `model_reasoning_effort=${opts.effort}`);
+  }
+
   if (opts.skipPermissions) {
     args.push("--dangerously-bypass-approvals-and-sandbox");
   } else {

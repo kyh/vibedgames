@@ -1,3 +1,4 @@
+import type { Effort } from "./codex-effort.ts";
 import type { Activity } from "./reporter.ts";
 
 /**
@@ -18,6 +19,8 @@ export interface RunOptions {
   /** Working directory — the game workspace. */
   cwd: string;
   model: string;
+  /** How hard the model thinks (codex only). Without it, the CLI decides. */
+  effort?: Effort;
   /** Per-session agentic turn ceiling (claude only; codex has no such flag). */
   maxTurns: number;
   /** Path to the runner binary (claude or codex). */

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- feat: agents on Codex think as hard as they can: `ultra` by default, or the highest level your plan has. Before, Codex's own default applied, which is `low` for GPT-6.3 Astra. `--effort` sets another level: lower is faster and uses less of your quota
+- `--codex-model` is now `openai/gpt-6.3-astra` by default, like `--model`
 - feat: games take shape faster. The first playable is the whole game with plain stand-ins, and agents then work on it at the same time, not only after the first playtest
 - fix: Zero no longer spends playtests on an opening that can't pass yet
 - feat: with `--max-cycles`, Zero knows how many turns are left, and keeps enough for a playtest
