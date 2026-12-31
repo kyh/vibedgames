@@ -207,6 +207,8 @@ and decides what may be published.
 | `designer` | 🧭 Gameplay designer      | Writes the design document, milestones and proofs in `spec.md`           |
 | `visual`   | 🎥 Visual director        | Specifies framing, motion, UI and asset requirements in `visual.md`      |
 | `artist`   | 🎨 Artist                 | `vg generate` the art (sprites, VFX, backgrounds)                        |
+| `skeptic`  | 🧐 Skeptic                | Reads the plan before it is built, and says what will keep it ordinary   |
+| `sound`    | 🎧 Sound designer         | Music, effects, ambience and the mix                                     |
 | `engineer` | 🛠️ Engineer               | Scaffolds the game, builds the core loop, features, feel and fixes       |
 | `player`   | 🕹️ Critic: the player     | Plays it cold: the first 30 seconds, the core, the fifth run             |
 | `look`     | 🖼️ Critic: the picture    | Puts its captures unlabelled among shipped games', still and moving      |
@@ -214,7 +216,7 @@ and decides what may be published.
 | `qa`       | 🔎 Critic: the breaker    | Tries to break it, and to win without looking                            |
 | `shipper`  | 🚀 Shipper                | Only with your approval: `vg deploy ./dist` → `{slug}.vibedgames.com`    |
 
-The playbook starts with concept, spec and look, then one engineer builds the whole
+The playbook starts with concept, spec and look, and a skeptic who picks them apart. Then one engineer builds the whole
 game with plain stand-ins. From there two or three threads work at a time, each on
 its own files. A review comes once a full run has its real art and sound, then
 fixes until it passes, and more rounds after that. There is no last step.
@@ -238,6 +240,8 @@ agents/
   look/AGENT.md
   feel/AGENT.md
   qa/AGENT.md
+  skeptic/AGENT.md
+  sound/AGENT.md
   shipper/AGENT.md
 ```
 

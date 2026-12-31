@@ -21,6 +21,8 @@ export const ROLE_SKILLS = {
   player: ["playtest", "onboarding", "design-lenses"],
   qa: ["playtest", "game-review", "game-balance"],
   shipper: ["ship-ready", "deploy"],
+  skeptic: ["design-lenses", "game-playbook"],
+  sound: ["audio", "generate"],
   visual: ["cinematography", "game-ui", "asset-pipeline"],
 } satisfies Record<RoleName, string[]>;
 

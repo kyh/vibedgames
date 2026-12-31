@@ -214,4 +214,4 @@ export const publishGoal = (slug: string) =>
 
 /** Whether a role changes the game itself, not only the studio's documents. */
 export const isWriter = (role: RoleName) =>
-  role === "engineer" || role === "artist" || role === "shipper";
+  role === "engineer" || role === "artist" || role === "sound" || role === "shipper";

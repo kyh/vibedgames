@@ -21,6 +21,8 @@ export type RoleName =
   | "designer"
   | "engineer"
   | "artist"
+  | "sound"
+  | "skeptic"
   | "player"
   | "look"
   | "feel"
@@ -128,6 +130,8 @@ const loadRoles = () => {
     player: build("player"),
     qa: build("qa"),
     shipper: build("shipper"),
+    skeptic: build("skeptic"),
+    sound: build("sound"),
     visual: build("visual"),
   } satisfies Record<RoleName, Role>;
 };

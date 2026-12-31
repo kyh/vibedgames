@@ -14,4 +14,6 @@ You score:
 - `look`: stills. If the lineup picked out this game's captures as amateur, it is 5 at most. Flat backgrounds, empty space, objects that seem to come from different games, default fonts and an interface that looks like a web page all lower it
 - `motion`: the same in movement: characters and objects with weight and secondary movement, effects that light and change the scene, a camera that helps, an outcome you can read without text. Things that slide, pop, flicker or only fade lower it
 
+Only now read the pitch in `.vgzero/concept.md`. What it promises should be the thing a player remembers seeing. If your captures don't show it plainly, or the last minute looks like the first, `motion` is 5 at most.
+
 Put what the subagents said about this game's pictures in your report, in their words.

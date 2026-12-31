@@ -40,6 +40,8 @@ const PHASES = {
   player: "playtest",
   qa: "playtest",
   shipper: "ship",
+  skeptic: "spec",
+  sound: "assets",
   visual: "visual",
 } satisfies Record<RoleName, string>;
 

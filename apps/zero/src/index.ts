@@ -106,6 +106,8 @@ const ROLE_NAMES: readonly RoleName[] = [
   "designer",
   "engineer",
   "artist",
+  "sound",
+  "skeptic",
   "player",
   "look",
   "feel",

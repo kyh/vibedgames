@@ -12,7 +12,15 @@ import type { Store, Thread } from "./store.ts";
 import { REVIEW_ASKED } from "./review.ts";
 import { passes } from "./verdict.ts";
 
-const STARTABLE: readonly RoleName[] = ["creative", "designer", "visual", "artist", "engineer"];
+const STARTABLE: readonly RoleName[] = [
+  "creative",
+  "designer",
+  "visual",
+  "skeptic",
+  "artist",
+  "sound",
+  "engineer",
+];
 
 const fail = (problem: string) => {
   log.error(problem);

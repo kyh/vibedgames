@@ -11,6 +11,8 @@ const ROLE_NAMES = [
   "designer",
   "engineer",
   "artist",
+  "sound",
+  "skeptic",
   "player",
   "look",
   "feel",

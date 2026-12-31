@@ -4,6 +4,9 @@
 
 - feat: a much higher bar. Four new critics judge each build in place of one playtester, against games people pay for: a player who has never seen it, one for the picture, one for feel and sound, and one who tries to break it. The picture is judged unlabelled among screenshots of shipped games. A build passes when all four give 8 out of 10 or more in every part and find no blockers. Before, 4 out of 5 from one tester was enough
 - feat: Zero collects screenshots of the best shipped games of the kind before it designs anything, and picks the concept with the highest ceiling, not the safest one
+- feat: a skeptic picks the plan apart before anything is built, because most of what makes a game forgettable is already in its plan
+- feat: a sound designer owns the music, effects, ambience and mix. Before, nobody did
+- feat: no two runs alike, pressure that rises to the end, and skill you can see and hear are now part of every design
 - `--threads` is 4 by default, so all four critics work at once
 - feat: agents on Codex think as hard as they can: `ultra` by default, or the highest level your plan has. Before, the level in your own Codex settings applied. `--effort` sets another level: lower is faster and uses less of your quota
 - fix: a laptop that sleeps no longer fails the agents that were working. Only time awake counts toward `--idle-timeout` and `--session-timeout`

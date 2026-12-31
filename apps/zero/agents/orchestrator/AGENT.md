@@ -37,7 +37,7 @@ EOF
 .vgzero/bin/vgz remember decisions "One fact, in one sentence."
 ```
 
-Roles: `creative` (concept, name, references, in `concept.md`), `designer` (spec, features, balance on paper, in `spec.md`), `visual` (art direction, in `visual.md`), `artist` (assets), `engineer` (code, feel, bugs). Every role reads those documents under exactly these names, so never ask for another.
+Roles: `creative` (concept, name, references, in `concept.md`), `designer` (spec, features, balance on paper, in `spec.md`), `visual` (art direction, in `visual.md`), `skeptic` (reads the plan and finds what will keep the game ordinary, before it is built), `artist` (images and models), `sound` (music, effects, ambience and the mix), `engineer` (code, feel, bugs). Every role reads those documents under exactly these names, so never ask for another.
 
 ## Threads
 
