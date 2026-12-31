@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.5 — 2026-12-30
 
 - Added: `render.label` on the Phaser adapter sets the button labels'
   `fontFamily`, and a fixed `size` if wanted, to match the game's own type.

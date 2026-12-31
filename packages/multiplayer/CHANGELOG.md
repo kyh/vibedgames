@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-30
 
 - `host` and `party` are optional everywhere: a game that leaves them out joins rooms on
   `party.vibedgames.com`. `VITE_PARTY_HOST` changes the default in a Vite game.
