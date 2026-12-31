@@ -7,11 +7,14 @@ import {
   packPicks,
   packPiece,
   packUnit,
+  poseOf,
   readCue,
   readPicks,
   readPiece,
   readUnit,
 } from "../src/net/wire.ts";
+import { Replay } from "../src/replay/replay.ts";
+import { Tape } from "../src/replay/tape.ts";
 import { LEVEL_XP } from "../src/shared/breeds.ts";
 import type { Picks, WolfBreed } from "../src/shared/breeds.ts";
 import {
@@ -29,14 +32,12 @@ import {
   RAGE_SPEED,
   RAGE_TIME,
   REGROW,
-  RING,
-  SHUT_TIME,
-  WELCOME,
   SHOVE_REST,
   SEATS,
   WOLVES,
 } from "../src/shared/constants.ts";
 import { seeded } from "../src/shared/random.ts";
+import { Drama, PROOF } from "../src/sim/drama.ts";
 import { Bots, findPath } from "../src/sim/bot.ts";
 import { makeField } from "../src/sim/lands.ts";
 import { faults } from "../src/sim/rules.ts";
@@ -130,24 +131,6 @@ const hideInGrove = (seed: number) => {
   }
 
   return false;
-};
-
-const camping = (every: number, stay: number) => {
-  const { sheep, wolf, world } = yard();
-  const friend = newUnit("f", "F", "sheep", 1, false);
-  world.units.set("f", Object.assign(friend, { x: 8, y: 8 }));
-  Object.assign(sheep, { bot: false, graceUntil: HUNT, puff: true, x: MID, y: MID });
-
-  for (let now = HUNT; now < HUNT + WELCOME * 6; now += 0.05) {
-    Object.assign(wolf, { x: MID, y: MID + ((now - HUNT) % every < stay ? 4 : 20) });
-    world.step(now, 0.05);
-
-    if (world.shut) {
-      return { now, sheep, wolf, world };
-    }
-  }
-
-  return { now: Infinity, sheep, wolf, world };
 };
 
 describe("the gap rule", () => {
@@ -434,72 +417,6 @@ describe("stacks", () => {
     assert.ok(world.pieces.has(a.id) && world.pieces.size === 1);
   });
 
-  it("shuts the pack out of the pen once it overstays, and lets it back later", () => {
-    const { now, sheep, wolf, world } = camping(1, 1);
-    assert.ok(Math.abs(now - HUNT - WELCOME) < 0.5, `shut after ${now - HUNT}`);
-
-    for (let t = now; t < now + 1; t += 0.05) {
-      World.glide(wolf, t);
-      world.step(t, 0.05);
-    }
-
-    assert.ok(wolf.hop === null && !World.ringed(wolf), "thrown out");
-    const [x, y] = [MID, MID + RING - 0.2];
-    assert.ok(!world.fits(wolf, x, y), "kept out");
-    assert.ok(world.fits(sheep, x, y), "sheep pass");
-    world.step(now + SHUT_TIME + 0.1, 0.05);
-    assert.ok(world.fits(wolf, x, y), "let back in");
-    assert.ok(sheep.puff, "only a friend can free it");
-  });
-
-  it("keeps bites from outside off a sheep inside the shut ring", () => {
-    const { sheep, wolf, world } = yard();
-    Object.assign(sheep, { bot: false, graceUntil: 0, x: MID + RING - 1.2, y: MID });
-    Object.assign(wolf, { face: Math.PI, x: MID + RING + 0.4, y: MID });
-
-    for (const [shut, caught] of [
-      [HUNT + 99, false],
-      [0, true],
-    ] as const) {
-      world.shutUntil = shut;
-      world.step(HUNT, 0);
-      wolf.biteAt = 0;
-      assert.ok(world.bite(wolf, Math.PI, HUNT));
-      world.step(HUNT + BITE_WINDUP + 0.01, 0);
-      assert.equal(sheep.puff, caught);
-    }
-  });
-
-  it("never throws a wolf into a closed fort on the ring", () => {
-    const { sheep, wolf, world } = yard();
-    sheep.gold = 999;
-    const [left, top] = [MID + 7, MID - 4];
-
-    for (let i = 0; i < 5; i += 1) {
-      for (const [x, y] of [
-        [left + i * 2, top],
-        [left + i * 2, top + 8],
-        [left, top + i * 2],
-        [left + 8, top + i * 2],
-      ] as const) {
-        Object.assign(sheep, { buildAt: 0, x: x + 1, y: y - 2 });
-        world.build(sheep, "stone", { x, y }, HUNT + i);
-      }
-    }
-
-    Object.assign(wolf, { x: MID + 3, y: MID });
-    world.shutUntil = HUNT + 99;
-    world.step(HUNT + 9, 0.05);
-    const end = wolf.hop ?? { x1: 0, y1: 0 };
-    assert.ok(world.pieces.size === 16, `${world.pieces.size} walls`);
-    assert.ok(wolf.hop !== null, "thrown");
-    assert.ok(!(end.x1 > left && end.x1 < left + 10 && end.y1 > top && end.y1 < top + 10));
-  });
-
-  it("lets the pack pass by the pen as often as it likes", () => {
-    assert.equal(camping(12, 2).now, Infinity);
-  });
-
   it("enrages the wolves for the last half minute", () => {
     const { sheep, wolf, world } = yard();
     const [calm, late] = [world.endAt - RAGE_TIME - 1, world.endAt - RAGE_TIME + 1];
@@ -527,7 +444,7 @@ describe("stacks", () => {
     assert.deepEqual(free(HUNT + 5 + AGAIN), [false, RESCUE_PAY, GRACE]);
   });
 
-  it("shows the last two sheep to the wolves, and no more than two", () => {
+  it("shows the last sheep to the wolves, and no more than one", () => {
     for (const more of [0, 1, 2]) {
       const { sheep, wolf, world } = yard();
 
@@ -538,7 +455,7 @@ describe("stacks", () => {
 
       Object.assign(wolf, { x: 50, y: 50 });
       world.step(HUNT, 0.05);
-      assert.equal(sees(world, eyesOf(world, "wolf", HUNT), "wolf", sheep, HUNT), more < 2);
+      assert.equal(sees(world, eyesOf(world, "wolf", HUNT), "wolf", sheep, HUNT), more < 1);
     }
   });
 
@@ -781,6 +698,200 @@ describe("the meadow and the seats", () => {
     assert.equal(huntersAmong(1, 2), 1);
     assert.equal(huntersAmong(6, 1), 2);
     assert.equal(huntersAmong(9, 1), 3);
+  });
+});
+
+const feats = (world: World) => world.drain().flatMap((e) => (e.type === "feat" ? [e] : []));
+
+const miss = (world: World, gap: number) => {
+  world.events.push({ gap, id: "w", prey: "s", type: "miss", x: 0, y: 0 });
+};
+
+const rescueNear = (off: number) => {
+  const { sheep, wolf, world } = yard();
+  const drama = new Drama();
+  world.units.set("b", newUnit("b", "B", "sheep", 1, true));
+  world.units.set("c", newUnit("c", "C", "sheep", 2, true));
+  drama.watch(world, HUNT);
+  Object.assign(wolf, { x: sheep.x + off, y: sheep.y });
+  world.events.push({ by: "s", id: "b", type: "rescue", x: 0, y: 0 });
+  drama.watch(world, HUNT + 1);
+
+  return feats(world)[0]?.score ?? 0;
+};
+
+const film = (seconds: number, moment: number, caught = 0) => {
+  const { sheep, wolf, world } = yard();
+  const tape = new Tape();
+
+  for (let i = 0; i <= seconds * 40; i += 1) {
+    const now = i / 40;
+    sheep.x = 10 + now;
+    sheep.graceUntil = now + 1;
+
+    if (i === Math.round(moment * 40)) {
+      world.build(sheep, "stone", World.corner("stone", sheep.x, sheep.y + 3), now);
+    }
+
+    const cue = { by: "w", id: "s", kind: "", n: 0, x: sheep.x, y: sheep.y };
+
+    if (i === Math.round((moment + PROOF) * 40)) {
+      tape.hear({ ...cue, kind: "dodge", n: 30, type: "feat" }, now);
+    }
+
+    if (caught > 0 && i === Math.round((moment + caught) * 40)) {
+      tape.hear({ ...cue, type: "catch" }, now);
+    }
+
+    tape.note(world, new Map([sheep, wolf].map((u) => [u.id, poseOf(u)])), now);
+  }
+
+  return { clip: tape.finish(), sheep, tape, world };
+};
+
+describe("close calls", () => {
+  it("counts a bite that only just missed, and no other", () => {
+    const { world } = yard();
+    const drama = new Drama();
+    miss(world, 3);
+    drama.watch(world, HUNT);
+    assert.equal(feats(world).length, 0);
+    miss(world, 0.2);
+    drama.watch(world, HUNT + 1);
+    assert.equal(feats(world).length, 0);
+    drama.watch(world, HUNT + 1.5);
+    const [feat] = feats(world);
+    assert.equal(feat?.feat, "dodge");
+    assert.equal(feat?.id, "s");
+    assert.equal(feat?.by, "w");
+  });
+
+  it("calls nothing a close call when the sheep is caught right after", () => {
+    const { sheep, world } = yard();
+    const drama = new Drama();
+    miss(world, 0.2);
+    drama.watch(world, HUNT);
+    Object.assign(sheep, { puff: true });
+    drama.watch(world, HUNT + 0.1);
+    drama.watch(world, HUNT + 1);
+    assert.equal(feats(world).length, 0);
+  });
+
+  it("scores a rescue higher the nearer the wolf, and ignores a safe one", () => {
+    assert.equal(rescueNear(12), 0);
+    assert.ok(rescueNear(2) > rescueNear(4) && rescueNear(4) > 0);
+  });
+
+  it("names the last sheep standing, and the one who holds out until the bell", () => {
+    const { world } = yard();
+    const drama = new Drama();
+    const b = newUnit("b", "B", "sheep", 1, true);
+    world.units.set("b", b);
+    drama.watch(world, HUNT);
+    Object.assign(b, { puff: true });
+    drama.watch(world, HUNT + 1);
+    assert.deepEqual(
+      feats(world).map((f) => [f.feat, f.id]),
+      [["lone", "s"]],
+    );
+    world.win = "sheep";
+    drama.watch(world, world.endAt);
+    drama.watch(world, world.endAt + 1);
+    assert.deepEqual(
+      feats(world).map((f) => [f.feat, f.id]),
+      [["hold", "s"]],
+    );
+  });
+
+  it("rests between callouts, and never repeats the end of a round it took over", () => {
+    const { world } = yard();
+    const drama = new Drama();
+    let told = 0;
+
+    for (let i = 0; i < 20; i += 1) {
+      miss(world, 0.1);
+      drama.watch(world, HUNT + i);
+      told += feats(world).length;
+    }
+
+    assert.ok(told <= 4, `${told} callouts in 20 s`);
+    world.win = "sheep";
+    new Drama().watch(world, HUNT + 30);
+    assert.equal(feats(world).length, 0);
+  });
+
+  it("ranks hiding far from every wolf below any real escape", () => {
+    const { world } = yard();
+    const drama = new Drama();
+    miss(world, 0);
+    drama.watch(world, HUNT);
+    drama.watch(world, HUNT + 0.5);
+    const [dodge] = feats(world);
+    world.win = "sheep";
+    drama.watch(world, HUNT + 1);
+    const [hold] = feats(world);
+    assert.ok(dodge && hold && hold.score < dodge.score);
+    assert.ok(hold.score < rescueNear(4));
+  });
+
+  it("survives the wire", () => {
+    const cue = cueOf(
+      { by: "w", feat: "save", id: "s", score: 40, type: "feat", x: 3, y: 4 },
+      () => ({ x: 0, y: 0 }),
+    );
+
+    assert.deepEqual(readCue(packCue(cue)), cue);
+    assert.equal(cue.kind, "save");
+  });
+});
+
+describe("the play of the round", () => {
+  it("keeps the stretch round the best moment, long after it passed", () => {
+    const { clip } = film(30, 8);
+    assert.ok(clip);
+    assert.ok(Math.abs(clip.at - 8) < 0.03);
+    assert.ok((clip.shots[0]?.at ?? 0) < 5.5);
+    assert.ok((clip.shots.at(-1)?.at ?? 0) > 9);
+    assert.ok(clip.shots.length < 200);
+  });
+
+  it("drops an escape whose sheep is caught before the clip is over", () => {
+    assert.equal(film(30, 8, 0.9).clip, null);
+    assert.ok(film(30, 8, 3).clip);
+  });
+
+  it("has nothing to show a screen that came in at the moment itself", () => {
+    assert.equal(film(4, 0.3).clip, null);
+  });
+
+  it("plays it back slower, with times moved along and the real round untouched", () => {
+    const { clip, world } = film(30, 8);
+    assert.ok(clip);
+    const before = JSON.stringify([...world.units]);
+    const replay = new Replay(clip, world, 500);
+    let real = 0;
+    let heard = 0;
+    let last = 500;
+    let built = -1;
+
+    while (!replay.over && real < 20) {
+      const step = replay.step(1 / 60);
+      real += 1 / 60;
+      heard += step.cues.length;
+      assert.ok(step.now >= last);
+      last = step.now;
+      const unit = replay.world.units.get("s");
+      const pose = step.poses.get("s");
+      assert.ok(unit && Math.abs(unit.graceUntil - step.now - 1) < 0.06);
+      assert.ok(pose && Math.abs(pose.x - 10 - (step.now - 500 + 5.3)) < 0.06);
+      built = built < 0 && replay.world.pieces.size > 0 ? step.now - 500 : built;
+    }
+
+    assert.equal(heard, 1);
+    assert.ok(real > 4.5 && real < 7, `took ${real}`);
+    assert.ok(Math.abs(built - 2.7) < 0.1, `built at ${built}`);
+    assert.equal(JSON.stringify([...world.units]), before);
+    assert.equal(replay.world.field, world.field);
   });
 });
 

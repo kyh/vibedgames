@@ -103,6 +103,15 @@ export class Stage {
     this.light(this.look.x, this.look.z);
   }
 
+  /** How high the picture reaches along the screen's own up, less a `share` of it at the top. */
+  brim(share: number) {
+    const half = Math.tan((this.camera.fov * Math.PI) / 360) * this.far * this.zoom;
+
+    return (
+      this.look.y * Math.cos(PITCH) - this.look.z * Math.sin(PITCH) + half * (1 - 2 * share) * 0.92
+    );
+  }
+
   /** The title's slow turn round a spot. */
   orbit(x: number, y: number, angle: number) {
     this.away = true;
