@@ -1,13 +1,13 @@
 name: Zero native
 
-# Cross-compiles Zero for every platform it ships, on one Linux runner (scriptc links the
-# other targets with zig), so no macOS or Windows runner runs on a pull request. The release
-# builds the same way from its tag (publish.yml); this proves every target still builds first.
+# Compiles Zero for every platform it ships, the way a release does, and runs the Linux build. No
+# macOS or Windows runner runs on a pull request.
 on:
   pull_request:
     paths:
       - apps/zero/**
       - pnpm-lock.yaml
+      - .github/workflows/zero-build.yml
       - .github/workflows/zero-native.yml
 
 concurrency:
@@ -19,35 +19,19 @@ permissions:
 
 jobs:
   build:
+    uses: ./.github/workflows/zero-build.yml
+
+  smoke:
+    needs: build
     runs-on: ubuntu-latest
-    env:
-      TURBO_TELEMETRY_DISABLED: 1
-      ZIG_VERSION: 0.16.0
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
         with:
-          persist-credentials: false
-
-      - uses: pnpm/setup@v3.2.0
-        with:
-          cache: true
-
-      - name: Zig
-        run: |
-          curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/zig-x86_64-linux-${ZIG_VERSION}" >> "$GITHUB_PATH"
-
-      - name: Build every platform
-        run: pnpm -F @vibedgames/zero build:native
+          name: zero-linux-x64
 
       - name: Smoke the Linux build
-        working-directory: apps/zero
         run: |
-          bin=dist/native/zero-linux-x64/bin/vgz
-          file dist/native/*/bin/*
+          tar -xf zero-linux-x64.tar
+          bin=zero-linux-x64/bin/vgz
           "$bin" --help
           if "$bin" status no-such-game; then exit 1; fi
-
-      - name: Pack
-        working-directory: apps/zero/dist/native
-        run: for dir in */; do (cd "$dir" && npm pack --pack-destination ..); done

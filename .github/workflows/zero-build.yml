@@ -1,0 +1,52 @@
+name: Zero build
+
+# Compiles Zero for every platform it ships, each on its own Linux runner at the same time: scriptc
+# links the other targets with zig. Each package is uploaded as `zero-<platform>`, in a tar because
+# an artifact doesn't keep the executable bit. A pull request (zero-native.yml) and a release
+# (publish.yml) both build through here, so a release ships what a pull request proved.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        platform: [darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-x64]
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      ZIG_VERSION: 0.16.0
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/setup@v3.2.0
+        with:
+          cache: true
+
+      - name: Zig
+        run: |
+          curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/zig-x86_64-linux-${ZIG_VERSION}" >> "$GITHUB_PATH"
+
+      - name: Build
+        run: pnpm -F @vibedgames/zero build:native "$PLATFORM"
+
+      - name: Pack
+        working-directory: apps/zero/dist/native
+        run: |
+          file "zero-$PLATFORM"/bin/*
+          (cd "zero-$PLATFORM" && npm pack --dry-run)
+          tar -cf "$RUNNER_TEMP/zero-$PLATFORM.tar" "zero-$PLATFORM"
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: zero-${{ matrix.platform }}
+          path: ${{ runner.temp }}/zero-${{ matrix.platform }}.tar
+          if-no-files-found: error
+          retention-days: 7

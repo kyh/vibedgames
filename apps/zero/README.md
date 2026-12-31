@@ -322,13 +322,14 @@ and `src/log.ts` replace them).
 
 A pushed tag `@vibedgames/zero@<version>` publishes, from
 `.github/workflows/publish.yml` over npm trusted publishing (no token,
-provenance attached). On a macOS runner it runs `pnpm build:native` (zig 0.16,
-the one scriptc 0.5's runtime packs are built with: 0.15 fails the musl link
-and 0.14 the Windows one) and `pnpm build:npm`, runs the darwin-arm64 binary,
-then publishes the platform packages before `@vibedgames/zero`, since it
-names them. `.github/workflows/zero-native.yml` cross-compiles every
-platform the same way on a pull request that touches Zero, so a release
-meets no surprise. To publish a version:
+provenance attached). `.github/workflows/zero-build.yml` runs
+`pnpm build:native` for each platform at the same time, on Linux runners (zig
+0.16, the one scriptc 0.5's runtime packs are built with: 0.15 fails the musl
+link and 0.14 the Windows one). A Mac runs the darwin-arm64 binary, then the
+platform packages are published before `@vibedgames/zero`, since it names them.
+`.github/workflows/zero-native.yml` builds through the same workflow on a pull
+request that touches Zero, so a release meets no surprise. To publish a
+version:
 
 1. Bump `version` in `package.json` (the platform packages take it at build)
    and merge it to `main`.
