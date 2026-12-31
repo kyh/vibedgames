@@ -20,7 +20,7 @@ import {
   tree,
   tuft,
 } from "./foliage.ts";
-import { cutHills, slabStones, stepLog, stepsOf } from "./cliffs.ts";
+import { cutHills, kerbGrass, slabStones, stairsOf, stairStones } from "./cliffs.ts";
 import type { Slab } from "./cliffs.ts";
 import { lie, setLie } from "./lie.ts";
 import { BLADES, MEADOW, bareness, survey } from "./meadow.ts";
@@ -34,6 +34,7 @@ import type { Body, Sees } from "./hides.ts";
 
 const APRON = 60;
 const SLABS = 260;
+const FLAGS = 160;
 const LEAF_SHADE = "#8fc4dc";
 
 const DEN = ["#7d6896", "#8f79a8", "#a28cb8"] as const;
@@ -304,6 +305,9 @@ export class Ground {
   private readonly slabs = slabStones().map(
     (stone) => new THREE.InstancedMesh(stone, this.paint, SLABS),
   );
+  private readonly flags = stairStones().map(
+    (stone) => new THREE.InstancedMesh(stone, this.paint, FLAGS),
+  );
   private readonly stumps: THREE.InstancedMesh;
   private readonly leaves: THREE.InstancedMesh[];
   private scattered: Strewn[] = [];
@@ -352,13 +356,21 @@ export class Ground {
     this.stumps.receiveShadow = true;
     this.stumps.count = 0;
 
-    for (const mesh of [this.tops, this.dark, ...this.slabs]) {
+    for (const mesh of [this.tops, this.dark, ...this.slabs, ...this.flags]) {
       mesh.castShadow = mesh !== this.tops;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
     }
 
-    this.group.add(floor, this.tops, this.dark, ...this.slabs, this.set, this.stumps);
+    this.group.add(
+      floor,
+      this.tops,
+      this.dark,
+      ...this.slabs,
+      ...this.flags,
+      this.set,
+      this.stumps,
+    );
   }
 
   private scatter(
@@ -581,23 +593,30 @@ export class Ground {
     }
   }
 
-  private pile(slabs: Slab[]) {
+  private static pile(stones: THREE.InstancedMesh[], slabs: Slab[]) {
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
 
-    for (const mesh of this.slabs) {
+    const tint = new THREE.Color();
+
+    for (const mesh of stones) {
       mesh.count = 0;
       mesh.instanceMatrix.needsUpdate = true;
+
+      if (mesh.instanceColor) {
+        mesh.instanceColor.needsUpdate = true;
+      }
     }
 
     for (const [i, s] of slabs.entries()) {
-      const mesh = this.slabs[(i * 5 + Math.floor(i / 7)) % this.slabs.length];
+      const mesh = stones[(i * 5 + Math.floor(i / 7)) % stones.length];
 
-      if (mesh && mesh.count < SLABS) {
+      if (mesh && mesh.count < mesh.instanceMatrix.count) {
         q.setFromAxisAngle(up, s.turn);
         m.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(s.wide, s.high, s.deep));
         mesh.setMatrixAt(mesh.count, m);
+        mesh.setColorAt(mesh.count, tint.setScalar(s.glow ?? 1));
         mesh.count += 1;
       }
     }
@@ -653,8 +672,9 @@ export class Ground {
     this.dark.geometry.dispose();
     this.tops.geometry = lawn;
     this.dark.geometry = dark;
-    this.pile(slabs);
-    this.scatter(stepLog(), this.paint, stepsOf(world.field.relief));
+    const { kerbs, treads } = stairsOf(world.field.relief, world.seed);
+    Ground.pile(this.slabs, [...slabs, ...kerbs]);
+    Ground.pile(this.flags, treads);
     survey(world, brows);
     setSeason(world.field.season);
     const rng = seeded(world.seed + 31);
@@ -676,6 +696,9 @@ export class Ground {
       { size: 1, turn: Math.atan2(-outX, -outZ), x: den.x + outX * 6.4, z: den.y + outZ * 6.4 },
     ]);
 
+    const stairs = (x: number, z: number) =>
+      [-0.4, 0.4].some((d) => field.relief.isRamp(Math.floor(x), Math.floor(z + d)));
+
     const green = (n: number, pad = 0) => {
       const spots: Spot[] = [];
 
@@ -689,7 +712,8 @@ export class Ground {
           Math.hypot(x - MID, z - MID) > 9 &&
           Math.hypot(x - den.x, z - den.y) > 6 &&
           field.ponds.every((p) => Math.hypot(x - p.x, z - p.y) > p.r + 1.1) &&
-          bareness(x, z) < -0.45
+          bareness(x, z) < -0.45 &&
+          !stairs(x, z)
         ) {
           spots.push({ size: 0.8 + rng() * 0.6, turn: (rng() - 0.5) * 0.7, x, z });
         }
@@ -706,7 +730,7 @@ export class Ground {
         const z = rng() * GRID;
         const deep = bareness(x, z);
 
-        if (deep > -0.42 && deep < 0.02) {
+        if (deep > -0.42 && deep < 0.02 && !stairs(x, z)) {
           spots.push({ size: 0.8 + rng() * 0.5, turn: (rng() - 0.5) * 0.7, x, z });
         }
       }
@@ -721,7 +745,7 @@ export class Ground {
           turn: (rng() - 0.5) * 0.7,
           x: bed.x + (rng() - 0.5) * wide,
           z: bed.z + (rng() - 0.5) * wide * 0.7,
-        })).filter((s) => bareness(s.x, s.z) < -0.3),
+        })).filter((s) => bareness(s.x, s.z) < -0.3 && !stairs(s.x, s.z)),
       );
 
     const blades = finish(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), {
@@ -765,7 +789,7 @@ export class Ground {
       heather.filter((_, i) => i % 9 === 0),
     );
     this.scatter(flowers("#c9a6ee", "#8a63b8", 7), this.petals, heather, false);
-    this.scatter(tuft(3), blades, ringed, false);
+    this.scatter(tuft(3), blades, [...ringed, ...kerbGrass(field.relief, world.seed)], false);
     this.scatter(tuft(1), blades, [...green(560, 6), ...patch(80, 6, 2), ...verge(300)], false);
     this.scatter(tuft(2), blades, [...green(420, 6), ...patch(70, 6, 2), ...verge(300)], false);
     this.scatter(flowers(P.petal, P.gold, 3), this.petals, patch(52, 4, 2.6), false);

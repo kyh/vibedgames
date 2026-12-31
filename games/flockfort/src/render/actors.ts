@@ -32,7 +32,7 @@ import {
 } from "./motion.ts";
 import { finish, inked, painted } from "./paint.ts";
 import { COATS, PAINT, coat } from "./palette.ts";
-import { lean, lie } from "./lie.ts";
+import { footing, lean, nearStairs } from "./lie.ts";
 import { smoothed } from "./shapes.ts";
 
 const SNAP = 0.18;
@@ -163,6 +163,8 @@ const TO_EYE = new THREE.Vector3(0, Math.sin(0.873), Math.cos(0.873));
 const CORE = new THREE.Vector3(0, 0.8, 0);
 const HEART = new THREE.Vector3();
 const SPIN = new THREE.Quaternion();
+
+const OVER_TREADS = -36_000;
 
 const flatDisc = (geometry: THREE.BufferGeometry, opacity: number, y: number) => {
   const mesh = new THREE.Mesh(
@@ -329,6 +331,7 @@ export class Actor {
       this.ring.material.stencilRef = 1;
       this.ring.material.stencilFuncMask = 1;
       this.ring.material.stencilFunc = THREE.NotEqualStencilFunc;
+      this.ring.material.polygonOffsetUnits = OVER_TREADS;
     }
 
     if (own) {
@@ -659,12 +662,16 @@ export class Actor {
   }
 
   private stand(pose: Pose, s: Scene) {
-    const want = lie(pose.x, pose.y);
+    const want = footing(pose.x, pose.y);
     const off = want - this.ground;
     const near = Number.isNaN(off) || Math.abs(off) < 0.32 || s.dt <= 0;
     this.ground = near ? want : this.ground + Math.sign(off) * Math.min(Math.abs(off), s.dt * FALL);
     const { x, z } = lean(pose.x, pose.y);
     this.slope.set(-x, 1, -z).normalize();
+
+    if (this.ring.material instanceof THREE.MeshBasicMaterial) {
+      this.ring.material.polygonOffset = nearStairs(pose.x, pose.y);
+    }
   }
 
   private place(pose: Pose, hop: number, reach: number, shown: number) {

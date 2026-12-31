@@ -7,6 +7,17 @@ export const RISE = 1.75;
 
 const BANK = 1.7;
 const SINK = 0.64;
+const TREAD = 0.14;
+const MOUTH = 2;
+
+const NEAR = [-0.4, -0.2, 0, 0.2, 0.4].flatMap(
+  (d) =>
+    [
+      [d, 0],
+      [0, d],
+    ] as const,
+);
+
 const EDGE = 0.001;
 
 interface Back {
@@ -15,7 +26,15 @@ interface Back {
   foot: number;
 }
 
+interface Mouth {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+}
+
 let relief: Relief | null = null;
+let mouths: Mouth[] = [];
 let backs = new Map<number, Back[]>();
 
 const survey = (from: Relief) => {
@@ -45,18 +64,38 @@ const survey = (from: Relief) => {
 export const setLie = (next: Relief) => {
   relief = next;
   backs = survey(next);
+  mouths = next.ramps.map(({ deep, dx, dy, wide, x, y }) => {
+    const [w, h] = dx === 0 ? [wide, deep] : [deep, wide];
+
+    return {
+      x0: x + Math.min(0, dx * MOUTH),
+      x1: x + w + Math.max(0, dx * MOUTH),
+      z0: y + Math.min(0, dy * MOUTH),
+      z1: y + h + Math.max(0, dy * MOUTH),
+    };
+  });
 };
+
+const calm = (x: number, z: number) =>
+  Math.min(
+    1,
+    ...mouths.map(
+      (m) => Math.hypot(Math.max(m.x0 - x, 0, x - m.x1), Math.max(m.z0 - z, 0, z - m.z1)) / 1.2,
+    ),
+  );
 
 const on = (i: number, j: number, x: number, z: number) => {
   const px = Math.min(i + 1 - EDGE, Math.max(i + EDGE, x));
   const pz = Math.min(j + 1 - EDGE, Math.max(j + EDGE, z));
   const high = relief?.heightAt(px, pz) ?? 0;
   let drawn = high;
+  const banked = backs.get(j * GRID + i) ?? [];
+  const sunk = banked.length > 0 ? SINK * calm(px, pz) : 0;
 
-  for (const back of backs.get(j * GRID + i) ?? []) {
+  for (const back of banked) {
     const far = Math.hypot(Math.max(back.x - px, 0, px - back.x - 1), pz - back.z);
     const near = Math.max(0, 1 - far / BANK);
-    drawn = Math.min(drawn, high - (high - back.foot) * SINK * near);
+    drawn = Math.min(drawn, high - (high - back.foot) * sunk * near);
   }
 
   return drawn * RISE;
@@ -64,6 +103,21 @@ const on = (i: number, j: number, x: number, z: number) => {
 
 /** The height the ground is drawn at. The far side of a hill banks down, so it hides nobody. */
 export const lie = (x: number, z: number) => on(Math.floor(x), Math.floor(z), x, z);
+
+/** The height feet stand at: the ground, or the treads of the stairs laid on it. */
+export const footing = (x: number, z: number) => {
+  const laid = NEAR.filter(
+    ([i, j]) => relief?.isRamp(Math.floor(x + i), Math.floor(z + j)) === true,
+  );
+
+  return lie(x, z) + (laid.length / NEAR.length) * TREAD;
+};
+
+/** Whether a ring drawn round a spot could cross the edge of a step. */
+export const nearStairs = (x: number, z: number) =>
+  [-1.2, 0, 1.2].some((i) =>
+    [-1.2, 0, 1.2].some((j) => relief?.isRamp(Math.floor(x + i), Math.floor(z + j)) === true),
+  );
 
 /** Which way the ground leans at a spot: how far it climbs per tile, east and south. */
 export const lean = (x: number, z: number) => {

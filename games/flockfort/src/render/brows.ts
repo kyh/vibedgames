@@ -16,6 +16,8 @@ export interface Brow {
   nz: number;
   top: number;
   foot: number;
+  /** Whether stairs climb along it. */
+  stairs: boolean;
   /** How far along the loop it lies, in tiles. */
   along: number;
 }
@@ -74,11 +76,13 @@ export class Tier {
   readonly tops: Spot[] = [];
   private readonly level: number;
   private readonly mask: Uint8Array;
+  private readonly relief: Relief;
   private readonly field: Float32Array;
   private readonly joins = new Map<number, { to: number; from: Spot; end: Spot }>();
 
   constructor(relief: Relief, level: number) {
     this.level = level;
+    this.relief = relief;
     this.mask = within(relief, level);
     this.field = soften(this.mask);
 
@@ -236,6 +240,7 @@ export class Tier {
         foot: Math.min((this.level - 1) * RISE, lie(x + nx * 0.6, z + nz * 0.6)),
         nx,
         nz,
+        stairs: this.relief.isRamp(Math.floor(x - nx * 0.5), Math.floor(z - nz * 0.5)),
         top: this.topAt(x, z),
         x,
         z,
