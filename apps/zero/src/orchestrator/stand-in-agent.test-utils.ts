@@ -115,8 +115,13 @@ const work = () => {
 
 if (argv.includes("--version")) {
   process.stdout.write("stand-in\n");
-} else if (argv[0] === "mcp") {
-  process.stdout.write(JSON.stringify([{ name: "mailbox" }]));
+} else if (argv.includes("mcp")) {
+  const servers = argv.includes("plugins") ? ["mailbox"] : ["mailbox", "from_plugin"];
+
+  process.stdout.write(JSON.stringify(servers.map((name) => ({ name }))));
+} else if (argv.some((arg) => arg.startsWith("mcp_servers.from_plugin"))) {
+  process.stderr.write("invalid transport in `mcp_servers.from_plugin`\n");
+  process.exitCode = 1;
 } else if (argv.join(" ").includes(CUT_OFF)) {
   emit({ thread_id: session, type: "thread.started" });
 
