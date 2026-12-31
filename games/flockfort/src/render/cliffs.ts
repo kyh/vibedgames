@@ -10,19 +10,69 @@ import { block, hewn, part, weld } from "./shapes.ts";
 import { Sheet } from "./sheet.ts";
 
 const WHITE = new THREE.Color("#ffffff");
-const DEEP = new THREE.Color("#5d5674");
-const BACK = [0, 1] as const;
 
-const LIP = [
+interface Row {
+  out: number;
+  up: number;
+  tone: THREE.Color;
+}
+
+interface Cut {
+  wide: readonly [number, number];
+  seam: number;
+  loose: number;
+  rows: readonly Row[];
+}
+
+const row = (out: number, up: number, tone: string) =>
+  ({ out, tone: new THREE.Color(tone), up }) satisfies Row;
+
+const ROCK: Cut = {
+  loose: 0.1,
+  rows: [
+    row(0.62, -0.04, "#716a8c"),
+    row(0.56, 0.36, "#b6b0c0"),
+    row(0.42, 0.42, "#8f89a6"),
+    row(0.34, 0.84, "#bdb7c4"),
+    row(0.2, 0.97, "#e4dedd"),
+    row(0.06, 1.03, "#eee9e2"),
+    row(-0.3, 1.02, "#eee9e2"),
+  ],
+  seam: 0.17,
+  wide: [4, 8],
+};
+
+const EARTH: Cut = {
+  loose: 0.05,
+  rows: [
+    row(0.6, -0.04, "#8a5a58"),
+    row(0.52, 0.24, "#b27a58"),
+    row(0.42, 0.46, "#cf9a66"),
+    row(0.36, 0.58, "#ad7453"),
+    row(0.27, 0.84, "#774a4c"),
+    row(0.12, 1, "#774a4c"),
+  ],
+  seam: 0.09,
+  wide: [3, 5],
+};
+
+const PAST = 0.62;
+const CLEAR = 0.16;
+
+const leanOf = (b: Brow) => 0.16 + 0.84 * Math.max(0, b.nz) ** 0.7;
+
+const TURF = [
   { down: 0.02, out: -0.3 },
   { down: -0.03, out: -0.06 },
-  { down: 0.04, out: 0.2 },
-  { down: 0.17, out: 0.27 },
+  { down: 0.05, out: 0.24 },
+  { down: 0.27, out: 0.33 },
 ] as const;
 
-const COURSES = [
-  { foot: -0.06, high: 0.64, out: 0.7, wide: 1.25 },
-  { foot: 0.46, high: 0.58, out: 0.58, wide: 1.02 },
+const SHELF = [
+  { down: 0.01, out: -0.3 },
+  { down: 0.01, out: -0.12 },
+  { down: 0.02, out: 0 },
+  { down: 0.06, out: 0.03 },
 ] as const;
 
 const TONES = [P.stone, P.stoneLight, "#b3a9ae", P.stone, P.stoneDark, "#bdb6bd"] as const;
@@ -73,50 +123,137 @@ const loft = (
   }
 };
 
-const lip = (b: Brow, row: number) => {
-  const { down, out } = LIP[LIP.length - 1 - row] ?? LIP[0];
+const lip = (tier: Tier) => (b: Brow, at: number) => {
+  const rows = b.stone ? SHELF : TURF;
+  const { down, out } = rows[rows.length - 1 - at] ?? rows[0];
   const drop = Math.min(1, (b.top - b.foot) / 0.5);
-  const hem = 0.5 + Math.abs(Math.sin(b.along * 2.6 + Math.sin(b.along * 0.9) * 1.4)) * 1.5;
+
+  if (b.stairs && b.top - b.foot < 0.3 && out > 0) {
+    return [out * 1.6, b.foot - 0.02] as const;
+  }
+
+  const hem = 0.5 + Math.abs(Math.sin(b.along * 2.6 + Math.sin(b.along * 0.9) * 1.4)) * 1.3;
+  const top = out < 0 ? tier.topAt(b.x + b.nx * out, b.z + b.nz * out) : b.top;
+  const laid = b.stairs && b.stone ? 0.24 : 0;
 
   return [
-    out > 0 ? out * drop * (b.stairs ? 0.4 : 1) : out,
-    (b.stairs ? -0.24 : 0) + b.top - down * hem * drop,
+    out > 0 ? out * drop * Math.max(0.5, leanOf(b)) * (b.stairs ? 0.5 : 1) : out,
+    top - laid - down * hem * drop,
   ] as const;
 };
 
-const back = (b: Brow, row: number) => [0.02, row === 0 ? b.foot - 0.05 : b.top - 0.02] as const;
+const pillars = (loop: Brow[], [least, most]: readonly [number, number], rng: () => number) => {
+  const ends: number[] = [];
 
-const wallUp = (tier: Tier, loop: Brow[], rng: () => number) => {
-  const slabs: Slab[] = [];
-  const long = (loop.at(-1)?.along ?? 0) + 0.2;
+  for (
+    let i = 0;
+    i < loop.length - least / 2;
+    i += least + Math.floor(rng() * (most - least + 1))
+  ) {
+    ends.push(i);
+  }
 
-  for (const { foot, high, out, wide } of COURSES) {
-    const many = Math.max(4, Math.round(long / wide));
+  return ends.map((from, n) => ({ from, to: ends[n + 1] ?? loop.length }));
+};
 
-    for (let i = 0; i < many; i += 1) {
-      const along = ((i + (rng() - 0.5) * 0.4) / many + 1) % 1;
-      const b = loop[Math.floor(along * loop.length)];
-      const drop = b ? b.top - b.foot : 0;
+const rib = (
+  tier: Tier,
+  b: Brow,
+  rows: readonly Row[],
+  { back, step }: { back: number; step: number },
+) => {
+  const drop = b.top - b.foot;
 
-      if (b && drop > (foot > 0 ? 0.7 : 0.18)) {
-        const grown = 0.9 + rng() * 0.32;
-        const jut = tier.farFrom(b.x + b.nx * out, b.z + b.nz * out) - out;
-        const front = out - Math.max(0, jut) + (rng() - 0.5) * 0.12;
-        slabs.push({
-          deep: 0.62 + rng() * 0.24,
-          high: high * drop * grown,
-          turn: Math.atan2(b.nx, b.nz) + (rng() - 0.5) * 0.34,
-          wide: (long / many) * (1.02 + rng() * 0.26),
-          x: b.x + b.nx * front,
-          y: b.foot + foot * drop,
-          z: b.z + b.nz * front,
-        });
+  if (drop < 0.16) {
+    return rows.map(() => [b.x - b.nx * 0.2, b.foot - 0.3, b.z - b.nz * 0.2] as const);
+  }
+
+  const full = Math.min(1, drop / 0.6);
+  const lean = leanOf(b);
+  const most = PAST * lean;
+  const over = Math.max(0, tier.farFrom(b.x + b.nx * most, b.z + b.nz * most) - most + CLEAR);
+  const laid = b.stairs && b.stone ? 0.24 : 0;
+
+  return rows.map(({ out, up }) => {
+    if (out < 0) {
+      const [x, z] = [b.x + b.nx * out, b.z + b.nz * out];
+
+      return [x, tier.topAt(x, z) + 0.035 - laid, z] as const;
+    }
+
+    const brow = up > 0.9;
+    const far = (Math.min(PAST, out - back * (brow ? 0.5 : 1)) * lean - over) * full;
+    const high = up > 0.1 && !brow ? up + step * 0.16 : up;
+
+    return [b.x + b.nx * far, b.foot + high * drop - laid * high, b.z + b.nz * far] as const;
+  });
+};
+
+const cutFace = (sheet: Sheet, tier: Tier, loop: Brow[], rng: () => number) => {
+  const { loose, rows, seam, wide } = loop[0]?.stone === true ? ROCK : EARTH;
+  const ribs: { bright: number; spots: (readonly [number, number, number])[] }[] = [];
+
+  for (const { from, to } of pillars(loop, wide, rng)) {
+    const [jut, step, bright] = [(rng() - 0.5) * loose * 2, rng() - 0.5, 0.92 + rng() * 0.16];
+
+    for (const [n, along] of [0, 0.16, 0.5, 0.86].entries()) {
+      const b = loop[Math.min(loop.length - 1, Math.round(from + (to - from) * along))];
+
+      if (!b) {
+        continue;
       }
+
+      const back = n === 0 ? seam : -jut - (rng() - 0.5) * loose;
+      ribs.push({ bright, spots: rib(tier, b, rows, { back, step }) });
     }
   }
 
-  return slabs;
+  const tone = new THREE.Color();
+
+  for (const [i, here] of ribs.entries()) {
+    const next = ribs[(i + 1) % ribs.length] ?? here;
+
+    for (let r = 0; r < rows.length - 1; r += 1) {
+      const quad = [here.spots[r], next.spots[r], here.spots[r + 1], next.spots[r + 1]] as const;
+      const at = sheet.count;
+      tone.copy(rows[r]?.tone ?? WHITE).multiplyScalar(here.bright * (0.97 + rng() * 0.06));
+
+      for (const k of [0, 1, 2, 1, 3, 2] as const) {
+        const [x, y, z] = quad[k] ?? [0, 0, 0];
+        sheet.spot(x, y, z, tone);
+      }
+
+      sheet.tri(at, at + 1, at + 2);
+      sheet.tri(at + 3, at + 4, at + 5);
+    }
+  }
 };
+
+const rubble = (tier: Tier, loop: Brow[], rng: () => number) =>
+  loop.flatMap((b, i) => {
+    const every = b.stone ? 13 : 9;
+
+    if (i % every !== 0 || b.stairs || b.top - b.foot < 0.7 || rng() < 0.35) {
+      return [];
+    }
+
+    const size = 0.34 + rng() * 0.3;
+    const high = b.stone || rng() < 0.6 ? -0.1 : 0.3 + rng() * 0.5;
+    const out = (PAST - 0.12 - high * 0.28) * leanOf(b);
+    const over = Math.max(0, tier.farFrom(b.x + b.nx * out, b.z + b.nz * out) - out + CLEAR);
+
+    return [
+      {
+        deep: size,
+        high: size * 0.9,
+        turn: Math.atan2(b.nx, b.nz) + (rng() - 0.5) * 0.8,
+        wide: size * 1.3,
+        x: b.x + b.nx * (out - over),
+        y: b.foot + high,
+        z: b.z + b.nz * (out - over),
+      },
+    ];
+  });
 
 /** The stones cliffs are built from, each one tile big with its foot on the ground. */
 export const slabStones = () =>
@@ -203,7 +340,7 @@ const kerbs = (ramp: Ramp, rng: () => number) => {
   const place = flight(ramp);
 
   return [-1, 1].flatMap((side) =>
-    (dx === side ? [0, KERBS - 1] : [...Array.from({ length: KERBS }).keys()]).map((i) => {
+    (dx === side ? [0] : [...Array.from({ length: KERBS }).keys()]).map((i) => {
       const along = ((i + 0.5) / KERBS - 0.5) * (deep + 0.7) + (rng() - 0.5) * 0.14;
       const inner = place(side * (wide / 2 - 0.3), Math.min(deep / 2, along));
       const spot = place(side * (wide / 2 + 0.2), along);
@@ -212,7 +349,7 @@ const kerbs = (ramp: Ramp, rng: () => number) => {
       return {
         ...spot,
         deep: 0.52 * big,
-        high: 0.74 * big,
+        high: (dx === side ? 0.46 : 0.74) * big,
         turn: Math.atan2(-dy * side, dx * side) + (rng() - 0.5) * 0.4,
         wide: 0.9 * big,
         y: lie(inner.x, inner.z) - 0.36,
@@ -240,7 +377,7 @@ export const kerbGrass = (relief: Relief, seed: number) => {
           (rng() - 0.56) * (ramp.deep + 1),
         ),
       ),
-      ...Array.from({ length: 4 }, () =>
+      ...Array.from({ length: ramp.stone ? 4 : 0 }, () =>
         tuftAt(
           ramp,
           side * (0.9 + rng() * (ramp.wide / 2 - 1.1)),
@@ -251,18 +388,37 @@ export const kerbGrass = (relief: Relief, seed: number) => {
   );
 };
 
-/** Where the stones of a map's stairs lie: a flight of treads up each ramp, and the kerbs beside it. */
+/** Where mossy boulders mark both sides of a slope's foot, on the hills of grass. */
+export const markers = (relief: Relief, seed: number) => {
+  const rng = seeded(seed + 503);
+
+  return relief.ramps.flatMap((ramp) =>
+    ramp.stone
+      ? []
+      : [-1, 1].map((side) => ({
+          ...flight(ramp)(side * (ramp.wide / 2 + 0.12), 0.42 - ramp.deep / 2),
+          size: 0.44 + rng() * 0.1,
+          turn: rng() * Math.PI * 2,
+        })),
+  );
+};
+
+/** Where the stones of a map's ramps lie: treads up each stair, and the kerbs beside it. */
 export const stairsOf = (relief: Relief, seed: number) => {
   const rng = seeded(seed + 211);
 
   return {
-    kerbs: relief.ramps.flatMap((ramp) => kerbs(ramp, rng)),
-    treads: relief.ramps.flatMap((ramp) => treads(ramp, rng)),
+    kerbs: relief.ramps.flatMap((ramp) => (ramp.stone ? kerbs(ramp, rng) : [])),
+    treads: relief.ramps.flatMap((ramp) => (ramp.stone ? treads(ramp, rng) : [])),
   };
 };
 
 const paved = (relief: Relief, x: number, z: number) =>
   relief.ramps.some((ramp) => {
+    if (!ramp.stone) {
+      return false;
+    }
+
     const [w, h] = ramp.dx === 0 ? [ramp.wide, ramp.deep] : [ramp.deep, ramp.wide];
 
     return x > ramp.x && x < ramp.x + w && z > ramp.y && z < ramp.y + h;
@@ -294,11 +450,11 @@ const underlay = (sheet: Sheet, ramp: Ramp) => {
   }
 };
 
-/** The hills of a map: grass tops with a hanging lip, the dark behind the stones, and the stones. */
+/** The hills of a map: their tops with the lip that hangs over, the cliffs below, and loose stones. */
 export const cutHills = (relief: Relief, seed: number) => {
   const rng = seeded(seed + 97);
   const lawn = new Sheet();
-  const dark = new Sheet();
+  const face = new Sheet();
   const brows: Brow[] = [];
   const slabs: Slab[] = [];
 
@@ -317,15 +473,17 @@ export const cutHills = (relief: Relief, seed: number) => {
 
     for (const loop of tier.loops) {
       brows.push(...loop);
-      loft(lawn, loop, LIP.length, lip, WHITE);
-      loft(dark, loop, BACK.length, back, DEEP);
-      slabs.push(...wallUp(tier, loop, rng));
+      loft(lawn, loop, TURF.length, lip(tier), WHITE);
+      cutFace(face, tier, loop, rng);
+      slabs.push(...rubble(tier, loop, rng));
     }
   }
 
   for (const ramp of relief.ramps) {
-    underlay(dark, ramp);
+    if (ramp.stone) {
+      underlay(face, ramp);
+    }
   }
 
-  return { brows, dark: dark.done(), lawn: lawn.done(true), slabs };
+  return { brows, face: face.done(), lawn: lawn.done(true), slabs };
 };

@@ -3,12 +3,12 @@ import { at, inside } from "../sim/map.ts";
 import type { Relief } from "../sim/relief.ts";
 
 /** How tall one level of hill is drawn, in tiles. */
-export const RISE = 1.75;
+export const RISE = 1.95;
 
 const BANK = 1.7;
-const SINK = 0.64;
+const SINK = 0.78;
 const TREAD = 0.14;
-const MOUTH = 2;
+const MOUTH = 1.1;
 
 const NEAR = [-0.4, -0.2, 0, 0.2, 0.4].flatMap(
   (d) =>
@@ -31,6 +31,7 @@ interface Mouth {
   z0: number;
   x1: number;
   z1: number;
+  soft: number;
 }
 
 let relief: Relief | null = null;
@@ -68,6 +69,7 @@ export const setLie = (next: Relief) => {
     const [w, h] = dx === 0 ? [wide, deep] : [deep, wide];
 
     return {
+      soft: dy > 0 ? 2.4 : 1.2,
       x0: x + Math.min(0, dx * MOUTH),
       x1: x + w + Math.max(0, dx * MOUTH),
       z0: y + Math.min(0, dy * MOUTH),
@@ -80,7 +82,7 @@ const calm = (x: number, z: number) =>
   Math.min(
     1,
     ...mouths.map(
-      (m) => Math.hypot(Math.max(m.x0 - x, 0, x - m.x1), Math.max(m.z0 - z, 0, z - m.z1)) / 1.2,
+      (m) => Math.hypot(Math.max(m.x0 - x, 0, x - m.x1), Math.max(m.z0 - z, 0, z - m.z1)) / m.soft,
     ),
   );
 
@@ -104,11 +106,11 @@ const on = (i: number, j: number, x: number, z: number) => {
 /** The height the ground is drawn at. The far side of a hill banks down, so it hides nobody. */
 export const lie = (x: number, z: number) => on(Math.floor(x), Math.floor(z), x, z);
 
+const stair = (i: number, j: number) => relief?.isRamp(i, j) === true && relief.isStone(i, j);
+
 /** The height feet stand at: the ground, or the treads of the stairs laid on it. */
 export const footing = (x: number, z: number) => {
-  const laid = NEAR.filter(
-    ([i, j]) => relief?.isRamp(Math.floor(x + i), Math.floor(z + j)) === true,
-  );
+  const laid = NEAR.filter(([i, j]) => stair(Math.floor(x + i), Math.floor(z + j)));
 
   return lie(x, z) + (laid.length / NEAR.length) * TREAD;
 };
@@ -116,7 +118,7 @@ export const footing = (x: number, z: number) => {
 /** Whether a ring drawn round a spot could cross the edge of a step. */
 export const nearStairs = (x: number, z: number) =>
   [-1.2, 0, 1.2].some((i) =>
-    [-1.2, 0, 1.2].some((j) => relief?.isRamp(Math.floor(x + i), Math.floor(z + j)) === true),
+    [-1.2, 0, 1.2].some((j) => stair(Math.floor(x + i), Math.floor(z + j))),
   );
 
 /** Which way the ground leans at a spot: how far it climbs per tile, east and south. */

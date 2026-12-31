@@ -20,7 +20,7 @@ import {
   tree,
   tuft,
 } from "./foliage.ts";
-import { cutHills, kerbGrass, slabStones, stairsOf, stairStones } from "./cliffs.ts";
+import { cutHills, kerbGrass, markers, slabStones, stairsOf, stairStones } from "./cliffs.ts";
 import type { Slab } from "./cliffs.ts";
 import { lie, setLie } from "./lie.ts";
 import { BLADES, MEADOW, bareness, survey } from "./meadow.ts";
@@ -298,9 +298,9 @@ export class Ground {
     shade: "#9cc6e0",
   });
   private readonly tops = new THREE.Mesh(new THREE.BufferGeometry(), this.lawn);
-  private readonly dark = new THREE.Mesh(
+  private readonly face = new THREE.Mesh(
     new THREE.BufferGeometry(),
-    painted({ keep: 0.1, out: 0.7 }),
+    painted({ brush: 0.13, keep: 0.1, out: 0.7 }),
   );
   private readonly slabs = slabStones().map(
     (stone) => new THREE.InstancedMesh(stone, this.paint, SLABS),
@@ -356,7 +356,7 @@ export class Ground {
     this.stumps.receiveShadow = true;
     this.stumps.count = 0;
 
-    for (const mesh of [this.tops, this.dark, ...this.slabs, ...this.flags]) {
+    for (const mesh of [this.tops, this.face, ...this.slabs, ...this.flags]) {
       mesh.castShadow = mesh !== this.tops;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
@@ -365,7 +365,7 @@ export class Ground {
     this.group.add(
       floor,
       this.tops,
-      this.dark,
+      this.face,
       ...this.slabs,
       ...this.flags,
       this.set,
@@ -667,11 +667,11 @@ export class Ground {
     this.culledAt.set(Infinity, 0, 0);
     this.set.clear();
     setLie(world.field.relief);
-    const { brows, dark, lawn, slabs } = cutHills(world.field.relief, world.seed);
+    const { brows, face, lawn, slabs } = cutHills(world.field.relief, world.seed);
     this.tops.geometry.dispose();
-    this.dark.geometry.dispose();
+    this.face.geometry.dispose();
     this.tops.geometry = lawn;
-    this.dark.geometry = dark;
+    this.face.geometry = face;
     const { kerbs, treads } = stairsOf(world.field.relief, world.seed);
     Ground.pile(this.slabs, [...slabs, ...kerbs]);
     Ground.pile(this.flags, treads);
@@ -682,13 +682,12 @@ export class Ground {
     const spin = () => rng() * Math.PI * 2;
     this.grow(world, rng);
     this.lookAt = 0;
-    this.scatter(
-      rock(),
-      this.paint,
-      field.props
+    this.scatter(rock(), this.paint, [
+      ...field.props
         .filter((p) => p.kind === "rock")
         .map((p) => ({ size: 1.05, turn: p.turn, x: p.x, z: p.y })),
-    );
+      ...markers(field.relief, world.seed),
+    ]);
     this.fence(world);
     const outX = den.x < MID ? -1 : 1;
     const outZ = den.y < MID ? -1 : 1;
@@ -713,6 +712,7 @@ export class Ground {
           Math.hypot(x - den.x, z - den.y) > 6 &&
           field.ponds.every((p) => Math.hypot(x - p.x, z - p.y) > p.r + 1.1) &&
           bareness(x, z) < -0.45 &&
+          !field.relief.isStone(Math.floor(x), Math.floor(z)) &&
           !stairs(x, z)
         ) {
           spots.push({ size: 0.8 + rng() * 0.6, turn: (rng() - 0.5) * 0.7, x, z });
@@ -730,7 +730,12 @@ export class Ground {
         const z = rng() * GRID;
         const deep = bareness(x, z);
 
-        if (deep > -0.42 && deep < 0.02 && !stairs(x, z)) {
+        if (
+          deep > -0.42 &&
+          deep < 0.02 &&
+          !stairs(x, z) &&
+          !field.relief.isStone(Math.floor(x), Math.floor(z))
+        ) {
           spots.push({ size: 0.8 + rng() * 0.5, turn: (rng() - 0.5) * 0.7, x, z });
         }
       }
@@ -745,7 +750,12 @@ export class Ground {
           turn: (rng() - 0.5) * 0.7,
           x: bed.x + (rng() - 0.5) * wide,
           z: bed.z + (rng() - 0.5) * wide * 0.7,
-        })).filter((s) => bareness(s.x, s.z) < -0.3 && !stairs(s.x, s.z)),
+        })).filter(
+          (s) =>
+            bareness(s.x, s.z) < -0.3 &&
+            !stairs(s.x, s.z) &&
+            !field.relief.isStone(Math.floor(s.x), Math.floor(s.z)),
+        ),
       );
 
     const blades = finish(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), {

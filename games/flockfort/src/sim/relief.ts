@@ -12,6 +12,8 @@ export interface Ramp {
   dy: number;
   /** The level at its foot. */
   from: number;
+  /** Whether it is a stair up a stone hill; a slope of trodden earth up a grass one if not. */
+  stone: boolean;
 }
 
 const LEDGE = 0.25;
@@ -25,8 +27,10 @@ export class Relief {
   private readonly sloped = new Uint8Array(GRID * GRID);
   private readonly east = new Uint8Array(GRID * GRID);
   private readonly south = new Uint8Array(GRID * GRID);
+  private readonly stony = new Uint8Array(GRID * GRID);
 
-  raise(x: number, y: number, level: number) {
+  raise(x: number, y: number, level: number, stone: boolean) {
+    this.stony[at(x, y)] = stone ? 1 : 0;
     this.level[at(x, y)] = level;
     this.corners.fill(level, at(x, y) * 4, at(x, y) * 4 + 4);
   }
@@ -45,6 +49,7 @@ export class Relief {
     for (let j = y; j < y + h; j += 1) {
       for (let i = x; i < x + w; i += 1) {
         this.sloped[at(i, j)] = 1;
+        this.stony[at(i, j)] = ramp.stone ? 1 : 0;
         this.corners.set(
           [climb(i, j), climb(i + 1, j), climb(i, j + 1), climb(i + 1, j + 1)],
           at(i, j) * 4,
@@ -92,6 +97,11 @@ export class Relief {
 
   isRamp(x: number, y: number) {
     return inside(x, y) && this.sloped[at(x, y)] === 1;
+  }
+
+  /** Whether a tile is part of a stone hill, or of a stair up to one. */
+  isStone(x: number, y: number) {
+    return inside(x, y) && this.stony[at(x, y)] === 1;
   }
 
   /** Whether a cliff runs between a tile and the one to its right, or the one below it. */

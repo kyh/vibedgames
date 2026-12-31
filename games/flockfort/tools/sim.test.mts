@@ -251,11 +251,11 @@ const hill = () => {
 
   for (let y = 20; y < 30; y += 1) {
     for (let x = 20; x < 30; x += 1) {
-      relief.raise(x, y, 1);
+      relief.raise(x, y, 1, false);
     }
   }
 
-  relief.slope({ deep: 3, dx: 1, dy: 0, from: 0, wide: 4, x: 17, y: 23 });
+  relief.slope({ deep: 3, dx: 1, dy: 0, from: 0, stone: false, wide: 4, x: 17, y: 23 });
   relief.settle();
 
   return made;

@@ -428,12 +428,20 @@ const wear = (plot: Plot, fords: Stream) => {
     roads.link({ x: edge(Math.cos(a)), y: edge(Math.sin(a)) }, gate);
   }
 
-  for (const { ramps } of hills.made.toSorted((a, b) => a.level - b.level)) {
+  const rising = hills.made.toSorted((a, b) => a.level - b.level);
+
+  for (const { ramps } of rising) {
+    for (const ramp of ramps) {
+      whole = roads.link(beyond(ramp, "foot", 2), gate, ramp) && whole;
+    }
+  }
+
+  for (const { ramps } of rising) {
     const [first] = ramps;
 
     for (const ramp of ramps) {
       const [foot, top] = [beyond(ramp, "foot", 2), beyond(ramp, "top", 1)];
-      whole = roads.link(top, foot) && roads.link(foot, gate) && whole;
+      whole = roads.link(top, foot) && whole;
 
       if (first && ramp !== first) {
         whole = roads.link(top, beyond(first, "top", 1)) && whole;

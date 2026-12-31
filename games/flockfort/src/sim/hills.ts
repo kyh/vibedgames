@@ -17,6 +17,8 @@ type Allows = (cx: number, cy: number) => boolean;
 export interface Hill {
   level: number;
   size: number;
+  /** Bare rock behind cut cliffs, or turf over earth. */
+  stone: boolean;
   ramps: Ramp[];
 }
 
@@ -139,6 +141,7 @@ export class Hills {
   private readonly relief: Relief;
   private readonly rng: () => number;
   private readonly clear: (p: Point, room: number) => boolean;
+  private stone = false;
 
   constructor(relief: Relief, rng: () => number, clear: (p: Point, room: number) => boolean) {
     this.relief = relief;
@@ -158,7 +161,12 @@ export class Hills {
 
     const cells = blob(this.rng, x / CELL, y / CELL, r / CELL, free);
 
+    const first = this.made.length === 0;
+    this.stone = first ? Math.floor(x * 7 + y * 13) % 2 === 0 : !this.stone;
+
     if (!this.lift(cells, 1)) {
+      this.stone = !this.stone;
+
       return false;
     }
 
@@ -204,7 +212,7 @@ export class Hills {
       for (let k = 0; k < CELL * CELL; k += 1) {
         const x = (c % SIDE) * CELL + (k % CELL);
         const y = Math.floor(c / SIDE) * CELL + Math.floor(k / CELL);
-        this.relief.raise(x, y, level);
+        this.relief.raise(x, y, level, this.stone);
       }
     }
 
@@ -212,7 +220,7 @@ export class Hills {
       this.relief.slope(ramp);
     }
 
-    this.made.push({ level, ramps, size: cells.size * CELL * CELL });
+    this.made.push({ level, ramps, size: cells.size * CELL * CELL, stone: this.stone });
 
     return true;
   }
@@ -229,6 +237,7 @@ export class Hills {
           dx: -ox,
           dy: -oy,
           from,
+          stone: this.stone,
           wide: WIDE,
           x: ox === 0 ? x : x + (ox > 0 ? CELL : -DEEP),
           y: oy === 0 ? y : y + (oy > 0 ? CELL : -DEEP),

@@ -8,6 +8,7 @@ import { BUILD_MENU, GRID, PIECES, WARES, WARE_SPECS } from "../shared/constants
 import type { PieceKind, Ware } from "../shared/constants.ts";
 import { TILE } from "../sim/map.ts";
 import type { Stamps } from "../render/forts.ts";
+import type { Relief } from "../sim/relief.ts";
 import { starOf } from "../sim/world.ts";
 import type { Team, Unit, World } from "../sim/world.ts";
 import { icon } from "./icons.ts";
@@ -108,6 +109,7 @@ const clock = (s: number) => {
 
 const LETTERS = ["F", "l", "o", "c", "k", "f", "o", "r", "t"];
 
+const CRAG = [168, 162, 186] as const;
 const FORD = [150, 222, 214] as const;
 
 const SOIL = [
@@ -158,6 +160,21 @@ const headlineOf = (win: Team | null, me: Unit | null) => {
 
   return win === "sheep" ? "The flock wins!" : "The pack wins!";
 };
+
+const underCliff = (relief: Relief, i: number) => {
+  const [x, y] = [i % GRID, Math.floor(i / GRID)];
+  const here = relief.heightAt(x + 0.5, y + 0.5);
+
+  return [
+    { dx: 0, dy: -1, wall: relief.cliff(x, y - 1, "south") },
+    { dx: 0, dy: 1, wall: relief.cliff(x, y, "south") },
+    { dx: -1, dy: 0, wall: relief.cliff(x - 1, y, "east") },
+    { dx: 1, dy: 0, wall: relief.cliff(x, y, "east") },
+  ].some(({ dx, dy, wall }) => wall && relief.heightAt(x + 0.5 + dx, y + 0.5 + dy) > here);
+};
+
+const soil = (tile: number, bare: readonly [number, number, number]) =>
+  tile === TILE.tree || tile === TILE.grass ? bare : (SOIL[tile] ?? bare);
 
 /** Everything drawn over the field: title, clock, flock, cards, skills, map, results. */
 export class Hud {
@@ -635,15 +652,16 @@ export class Hud {
     for (let i = 0; i < GRID * GRID; i += 1) {
       const tile = world.groundAt(i % GRID, Math.floor(i / GRID));
       const wet = tile === TILE.grass && wades((i % GRID) + 0.5, Math.floor(i / GRID) + 0.5);
-      const land = tile === TILE.tree || tile === TILE.grass ? lawn : (SOIL[tile] ?? lawn);
-      const [r, gr, b] = wet ? FORD : land;
+      const bare = world.field.relief.isStone(i % GRID, Math.floor(i / GRID)) ? CRAG : lawn;
+      const [r, gr, b] = wet ? FORD : soil(tile, bare);
       const high = world.heightAt((i % GRID) + 0.5, Math.floor(i / GRID) + 0.5);
-      const foot = world.field.relief.cliff(i % GRID, Math.floor(i / GRID) - 1, "south");
-      const k = (lit(i) ? 1 : 0.62) * (1 + high * 0.13) * (foot ? 0.62 : 1);
+      const foot = underCliff(world.field.relief, i);
+      const sun = bare === CRAG ? 0 : high * 0.24;
+      const k = (lit(i) ? 1 : 0.62) * (1 + high * 0.17) * (foot ? 0.55 : 1);
       px.data.set(
         [
-          r * k * dimRed,
-          gr * k * dimGreen,
+          (r + (244 - r) * sun) * k * dimRed,
+          (gr + (240 - gr) * sun) * k * dimGreen,
           b * k + Math.max(0, 1 - k) * (tile === TILE.rock ? 40 : 90),
           255,
         ],

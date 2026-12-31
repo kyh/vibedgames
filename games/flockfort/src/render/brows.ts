@@ -7,6 +7,7 @@ const FINE = 2;
 const SIDE = GRID * FINE + 1;
 const ROUND = 3;
 const PACE = 0.22;
+const INSET = 0.64;
 
 /** A point along the brow of a hill: where it is, which way is out, and how far it drops. */
 export interface Brow {
@@ -18,6 +19,8 @@ export interface Brow {
   foot: number;
   /** Whether stairs climb along it. */
   stairs: boolean;
+  /** Whether it is the edge of a stone hill, or of a grass one. */
+  stone: boolean;
   /** How far along the loop it lies, in tiles. */
   along: number;
 }
@@ -61,7 +64,7 @@ const soften = (mask: Uint8Array) => {
         }
       }
 
-      out[j * SIDE + i] = sum / (ROUND * 2) ** 2 - 0.501;
+      out[j * SIDE + i] = sum / (ROUND * 2) ** 2 - INSET;
     }
   }
 
@@ -235,12 +238,15 @@ export class Tier {
       const nx = -(bz - az) / wide;
       const nz = (bx - ax) / wide;
 
+      const [ix, iz] = [Math.floor(x - nx * 0.5), Math.floor(z - nz * 0.5)];
+
       return {
         along: (i / many) * long,
         foot: Math.min((this.level - 1) * RISE, lie(x + nx * 0.6, z + nz * 0.6)),
         nx,
         nz,
-        stairs: this.relief.isRamp(Math.floor(x - nx * 0.5), Math.floor(z - nz * 0.5)),
+        stairs: this.relief.isRamp(ix, iz),
+        stone: this.relief.isStone(ix, iz),
         top: this.topAt(x, z),
         x,
         z,

@@ -2,8 +2,10 @@ import * as THREE from "three";
 
 import { GRID } from "../shared/constants.ts";
 import { MID } from "../sim/map.ts";
+import type { Relief } from "../sim/relief.ts";
 import type { World } from "../sim/world.ts";
 import type { Brow } from "./brows.ts";
+import { RISE } from "./lie.ts";
 import { season } from "./seasons.ts";
 
 const SIDE = 384;
@@ -78,13 +80,27 @@ const PAINT = `
     float blades = texture2D(uGrain, p * vec2(0.085, 0.1)).b - 0.5;
     float dabs = texture2D(uGrain, p * 0.16).g - 0.5;
     float tooth = texture2D(uGrain, p * 0.33).a - 0.5;
-    vec3 c = lawn(p);
+    vec4 brow = texture2D(uLedges, clamp(p / ${GRID}.0, 0.0, 1.0));
+    float climb = clamp(vAt.y / ${RISE.toFixed(2)}, 0.0, 2.0);
+    float rocky = cut(0.4, brow.b) * step(0.2, vAt.y);
+    vec3 green = mix(lawn(p), ${glsl("#f0eda6")} * mix(vec3(1.0), uLawn, 0.5), 0.2 * min(climb, 1.8));
+    vec3 plate = slabs(p * 0.5 + dabs * 0.1 + 7.0);
+    float crack = plate.x + tooth * 0.035;
+    vec3 rock = mix(${glsl("#a29eb2")}, ${glsl("#b9b4c0")}, plate.z);
+    rock = mix(rock, ${glsl("#c9c4ca")}, cut(0.34, crack + dabs * 0.5) * 0.6);
+    rock = mix(${glsl("#7c7694")}, rock, cut(0.085, crack));
+    rock *= 1.0 + max(0.0, climb - 1.0) * 0.1;
+    float mossy = texture2D(uGrain, p * 0.045 + 0.15).r + dabs * 0.22 - cut(0.5, brow.g) * 0.2;
+    rock = mix(rock, ${glsl("#7d9a5a")} * uLawn, cut(0.605, mossy));
+    rock = mix(rock, green, cut(0.63, mossy));
+    vec3 c = mix(green, rock, rocky);
 
     float track = m.r + blades * 0.4 + dabs * 0.5;
     float worn = texture2D(uGrain, p * 0.075 + 0.3).g - 0.5;
     vec3 dirt = mix(${glsl("#ecd79a")}, ${glsl("#f4e3ad")}, cut(0.07, worn));
     dirt = mix(dirt, ${glsl("#e2c98c")}, cut(0.11, -worn));
-    c = mix(c, ${glsl("#6db046")} * uLawn, cut(0.02, track));
+    dirt = mix(dirt, mix(${glsl("#d9d2ce")}, ${glsl("#e6dfd6")}, cut(0.07, worn)), rocky);
+    c = mix(c, mix(${glsl("#6db046")} * uLawn, ${glsl("#8a849e")}, rocky), cut(0.02, track));
     c = mix(c, dirt, cut(0.1, track));
 
     float trod = 0.0;
@@ -94,8 +110,8 @@ const PAINT = `
     }
     trod += blades * 0.22 + dabs * 0.5;
     vec3 earth = mix(${glsl("#b4d45c")}, ${glsl("#c3df6b")}, cut(0.06, worn + blades * 0.2));
-    c = mix(c, ${glsl("#98c74c")} * uLawn, cut(0.32, trod));
-    c = mix(c, earth * uLawn, cut(0.46, trod));
+    c = mix(c, mix(${glsl("#98c74c")} * uLawn, ${glsl("#8a849e")}, rocky), cut(0.32, trod));
+    c = mix(c, mix(earth * uLawn, ${glsl("#cdc7cc")}, rocky), cut(0.46, trod));
 
     float yard = m.a + dabs * 0.7 + blades * 0.4;
     vec3 slab = slabs(p * 0.72 + dabs * 0.13);
@@ -139,13 +155,12 @@ const PAINT = `
     c = mix(c, ${glsl("#c9b98a")}, cut(-0.07, shore));
     c = mix(c, ${glsl("#fbfff2")}, cut(0.0, shore));
     c = mix(c, pond, cut(0.17 + lap, shore));
-    c *= mix(vec3(1.0), vec3(1.14, 1.1, 0.96), clamp(vAt.y * 0.57, 0.0, 1.6));
-    vec4 brow = texture2D(uLedges, clamp(p / ${GRID}.0, 0.0, 1.0));
     float under = brow.r + dabs * 0.26 + blades * 0.2;
-    c = mix(c, c * vec3(0.74, 0.84, 0.86), cut(0.36, under));
-    c = mix(c, c * vec3(0.72, 0.78, 0.86), cut(0.72, under));
-    float over = brow.g + dabs * 0.3 + blades * 0.25;
-    c = mix(c, c * vec3(1.13, 1.09, 0.98) + 0.02, cut(0.5, over));
+    c = mix(c, c * vec3(0.74, 0.84, 0.86), cut(0.3, under));
+    c = mix(c, c * vec3(0.68, 0.74, 0.86), cut(0.62, under));
+    float over = brow.g + dabs * 0.2 + blades * 0.25;
+    c = mix(c, c * mix(vec3(1.16, 1.12, 0.94), vec3(1.08), rocky) + 0.02, cut(0.5, over));
+    c = mix(c, mix(${glsl("#f2f2b4")} * mix(vec3(1.0), uLawn, 0.4), c, rocky), cut(0.84, brow.g + dabs * 0.12) * 0.7);
     diffuseColor.rgb = c;
   }`;
 
@@ -186,13 +201,14 @@ const level = (inside: number) =>
   Math.round(255 * Math.min(1, Math.max(0, 0.5 + inside / (REACH * 2))));
 
 const FELT = 0.9;
+const NIGH = [-0.7, 0, 0.7] as const;
 
-const etch = (brows: Brow[]) => {
+const etch = (brows: Brow[], relief: Relief) => {
   cliffs.fill(0);
   const cell = GRID / SIDE;
 
   for (const b of brows) {
-    const steep = Math.min(1, (b.top - b.foot) / 0.7);
+    const steep = Math.min(1, (b.top - b.foot) / 0.3);
     const [i0, i1] = [Math.ceil((b.x - FELT) / cell - 0.5), Math.floor((b.x + FELT) / cell - 0.5)];
     const [j0, j1] = [Math.ceil((b.z - FELT) / cell - 0.5), Math.floor((b.z + FELT) / cell - 0.5)];
 
@@ -206,12 +222,24 @@ const etch = (brows: Brow[]) => {
     }
   }
 
+  for (let j = 0; j < SIDE; j += 1) {
+    for (let i = 0; i < SIDE; i += 1) {
+      const [x, z] = [(i + 0.5) * cell, (j + 0.5) * cell];
+
+      const near = NIGH.some((dx) =>
+        NIGH.some((dz) => relief.isStone(Math.floor(x + dx), Math.floor(z + dz))),
+      );
+
+      cliffs[(j * SIDE + i) * 4 + 2] = near ? 255 : 0;
+    }
+  }
+
   ledges.needsUpdate = true;
 };
 
 /** Work out how far each spot lies inside each kind of ground, in tiles. */
 export const survey = (world: World, brows: Brow[]) => {
-  etch(brows);
+  etch(brows, world.field.relief);
   const tracks = world.field.trails.flat();
   const wet = [...world.field.ponds, ...world.field.shallows];
 

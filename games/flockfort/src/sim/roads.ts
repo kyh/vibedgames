@@ -1,7 +1,8 @@
 import { GRID } from "../shared/constants.ts";
 import { MID, TILE, at, inPen, inside } from "./map.ts";
 import type { Point } from "./map.ts";
-import type { Relief } from "./relief.ts";
+import { Relief } from "./relief.ts";
+import type { Ramp } from "./relief.ts";
 
 const TURNS = [
   [1, 0, 1],
@@ -52,6 +53,12 @@ const eased = (line: Point[]) =>
     };
   });
 
+const covers = (ramp: Ramp, x: number, y: number) => {
+  const [w, h] = Relief.span(ramp);
+
+  return x >= ramp.x && y >= ramp.y && x <= ramp.x + w && y <= ramp.y + h;
+};
+
 /** Worn paths: each takes the easiest way for a wolf, wanders a little, and joins an older one when it can. */
 export class Roads {
   readonly trails: Point[][] = [];
@@ -61,6 +68,7 @@ export class Roads {
   private readonly trod = new Uint8Array(GRID * GRID);
   private readonly blank = new Uint8Array(GRID * GRID);
   private readonly far = new Float32Array(FELT_SIDE ** 2).fill(FELT);
+  private shunned: Ramp | null = null;
   private readonly prices: { bare: number; more: number }[] = [];
 
   constructor(
@@ -120,12 +128,18 @@ export class Roads {
     const known = this.prices[cell] ?? this.priceOf(x, y);
     this.prices[cell] = known;
 
+    if (this.shunned && covers(this.shunned, x, y)) {
+      return Infinity;
+    }
+
     return known.bare * (this.trod[cell] === 1 ? TROD : 1) + known.more;
   }
 
-  /** Find a way and wear it in. Tells whether there was one. */
-  link(from: Point, to: Point) {
+  /** Find a way, past a ramp it may not take, and wear it in. Tells whether there was one. */
+  link(from: Point, to: Point, shun: Ramp | null = null) {
+    this.shunned = shun;
     const path = this.search(from, to);
+    this.shunned = null;
 
     if (path.length > 1) {
       this.lay(eased(eased(eased(path))));
