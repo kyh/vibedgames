@@ -259,8 +259,21 @@ def find_joints(solid):
             "the arms touch the body all the way down; stand the character in an A-pose or a T-pose"
         )
     pit = float(np.clip(min(found), 0.05, 0.22))
+    arms = []
+    for s, sign in SIGNS:
+        bare = ways[s][(ways[s][:, 0] - mid) * sign > pit]
+        arms.append(np.linalg.norm(bare[0] - bare[-1]) if len(bare) else 0)
+    # Under a cape or a wide sleeve the air starts far out, and the arm looks like a stub.
+    draped = pit > 0.14 and np.mean(arms) < 0.25
+    outer, pit = pit, 0.62 * pit if draped else pit
     for s, sign in SIGNS:
         way = ways[s]
+        if draped:
+            top = front[np.abs((xs - mid) * sign - pit) < 0.015].any(0) & (zs > 0.6)
+            air = np.nonzero(~top & (zs > 0.62))[0]
+            J[s + "Arm"] = np.array([mid + sign * pit, way[-1][1], zs[air[0]] - 0.045])
+            ways[s] = np.concatenate([way[(way[:, 0] - mid) * sign > outer], [J[s + "Arm"]]])
+            continue
         out = (way[:, 0] - mid) * sign
         inner = np.nonzero(out > pit)[0]
         last = inner[-1] if len(inner) else len(way) // 2
@@ -287,6 +300,7 @@ def find_joints(solid):
         thick.append(solid.depth[solid.cellof(along(ways[s], 0.72))] * cell)
     pointed = np.mean([J[s + "Arm"][2] for s in SIDES])
     height = max(pointed, min(tops) - np.clip(min(thick), 0.025, 0.05))
+    height = pointed if draped else height
     for s in SIDES:
         J[s + "Arm"][2] = height
         ways[s][-1] = J[s + "Arm"]
@@ -344,7 +358,10 @@ def find_joints(solid):
 
 
 def facing(tri):
-    """Turns about z that make the character face -y: across the arms, then towards the toes."""
+    """Turns about z that make the character face -y: across the arms, then towards the toes.
+
+    A robe or a cape can trail behind the heels like toes, so only clear feet go against the way
+    generators deliver models: facing -y, or +x."""
     p = tri.reshape(-1, 3)
     span = p.max(0) - p.min(0)
     turn = 0 if span[0] >= span[1] else 90
@@ -357,7 +374,8 @@ def facing(tri):
     cut = zs * zn < 0
     shin = np.median((ys[cut] * zn[cut] - yn[cut] * zs[cut]) / (zn[cut] - zs[cut]))
     sole = y[z < 0.04]
-    return turn if shin - sole.min() > sole.max() - shin else turn + 180
+    ahead = (shin - sole.min()) / max(np.ptp(sole), 1e-6)
+    return turn + 180 * bool(ahead < (0.65 if turn else 0.35))
 
 
 def skeleton(J):
@@ -566,11 +584,16 @@ def tidy(share, points, J, solid):
         share[:, columns] *= keep[:, None]
         share[:, trunk] += stay * freed[:, None]
 
-    for s in SIDES:
+    for s, sign in SIGNS:
         away = solid.detour(J[s + "ForeArm"], points)
         wrist, tip = J[s + "Hand"], J[s + "HandEnd"]
         away[np.isinf(away) | ((points - wrist) @ (tip - J[s + "ForeArm"]) > 0)] = 0
-        give_up([s + "Arm", s + "ForeArm", s + "Hand"], 1 - ease((away - 0.05) / 0.07))
+        arm = [s + "Arm", s + "ForeArm", s + "Hand"]
+        give_up(arm, 1 - ease((away - 0.05) / 0.07))
+        # A robe joins both sleeves behind the back: its middle stays with the back.
+        out = (points[:, 0] - J["Hips"][0]) * sign / abs(J[arm[0]][0] - J["Hips"][0])
+        under = ease((J[arm[0]][2] - points[:, 2]) / 0.05)
+        give_up(arm, 1 - under * (1 - ease((out - 0.6) / 0.7)))
         above = points[:, 2] - J[s + "UpLeg"][2]
         give_up([s + "UpLeg", s + "Leg"], 1 - ease((above + 0.03) / 0.07))
         shin, foot = column[s + "Leg"], column[s + "Foot"]

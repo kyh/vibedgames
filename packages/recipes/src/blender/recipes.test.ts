@@ -552,6 +552,45 @@ assert apart > 0.27, apart
     );
   });
 
+  test("a robe that trails behind and hangs from the arms hides neither the front nor the shoulders", async () => {
+    await execute(
+      "robe",
+      `${FIGURE}
+def panel(low, high):
+    low, high = Vector(low), Vector(high)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(low + high) / 2)
+    bpy.context.object.scale = high - low
+
+panel((-0.28, -0.08, 0), (0.28, 0.32, 0.5))
+for side in (1, -1):
+    for i in range(9):
+        x = 0.14 + 0.04 * i
+        panel((side * x, 0, 0.55), (side * (x + 0.045), 0.1, 1.42 - 1.05 * (x - 0.12)))
+bpy.ops.object.select_all(action="SELECT")
+bpy.context.view_layer.objects.active = bpy.context.scene.objects[0]
+bpy.ops.object.join()
+bpy.ops.export_scene.gltf(filepath=${py("robe.glb")}, use_selection=True)
+`,
+    );
+
+    const { result } = await runRecipe("rig", {
+      params: { clips: ["idle"], preview: false },
+      files: { model_url: at("robe.glb") },
+      out: at("robe-rig"),
+    });
+
+    const { joints, turned } = z
+      .object({
+        joints: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])),
+        turned: z.number(),
+      })
+      .parse(result);
+
+    assert.equal(turned, 0);
+    assert.ok((joints.LeftArm?.[2] ?? 0) > 0.72, JSON.stringify(joints.LeftArm));
+    assert.ok((joints.LeftArm?.[0] ?? 1) < 0.15, JSON.stringify(joints.LeftArm));
+  });
+
   test("a tank on the back and the valve under it move as one piece", async () => {
     await execute(
       "tank",
