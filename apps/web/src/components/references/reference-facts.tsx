@@ -3,6 +3,7 @@ import { Button } from "@repo/ui/components/button";
 
 import { Blocks, Text } from "#/components/site/prose.tsx";
 import { ENGINE_NAMES } from "#/lib/engine-names.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 type Clip = Extract<ReferenceDetail, { kind: "clip" }>;
 
@@ -83,14 +84,13 @@ const Timings = ({
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
-const effectRows = ({ cost, credit, duration_ms: length, engine, tags }: Effect) => [
+const effectRows = ({ cost, credit, duration_ms: length, engine }: Effect) => [
   { label: "Made for", value: ENGINE_NAMES[engine] },
   { label: "Length", value: length === null ? "Until stopped" : seconds(length) },
   { label: "Draw calls", value: cost.draw_calls },
   { label: "Particles", value: cost.particles },
-  { label: "Tags", value: tags.join(", ") },
   ...(credit === null
-    ? []
+    ? [{ label: "Creator", value: siteConfig.name }]
     : [
         {
           label: "Adapted from",
@@ -106,11 +106,10 @@ const effectRows = ({ cost, credit, duration_ms: length, engine, tags }: Effect)
       ]),
 ];
 
-const clipRows = ({ duration_ms: length, fps, game, tags }: Clip) => [
+const clipRows = ({ duration_ms: length, fps, game }: Clip) => [
   ...(game === null ? [] : [{ label: "Recorded in", value: game }]),
   { label: "Length", value: seconds(length) },
   { label: "Frame rate", value: `${Math.round(fps)} fps` },
-  { label: "Tags", value: tags.join(", ") },
 ];
 
 const EffectFacts = ({ effect }: { effect: Effect }) => (

@@ -36,7 +36,7 @@ const stackInShortestColumn = (aspects: number[], width: number) => {
     return { height, left: at * (column + GAP), top, width: column } satisfies Place;
   });
 
-  return { height: Math.max(0, ...feet) - GAP, places };
+  return { height: Math.max(0, Math.max(...feet) - GAP), places };
 };
 
 const useWidth = () => {
