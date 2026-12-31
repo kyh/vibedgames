@@ -16,7 +16,7 @@ import {
   jobStatusInput,
 } from "./asset/workflow.ts";
 import { contract } from "./index.ts";
-import { referencesAddClipInput } from "./references/references-schema.ts";
+import { referencesAddCaptureInput } from "./references/references-schema.ts";
 import { skillsInput } from "./skills/skills-schema.ts";
 
 const proceduresIn: (
@@ -234,16 +234,17 @@ export const CAPABILITIES: Capabilities = {
     procedures: [contract.playtest.run],
   },
   "references add": {
-    input: referencesAddClipInput,
-    noFlag: { names: ["video_url"], why: "the command uploads the recordings it is given" },
+    input: referencesAddCaptureInput,
+    noFlag: { names: ["image_url", "video_url"], why: "the command uploads the files it is given" },
     noTool: "adds to the site's own library, which only its admins may do",
     ownFlags: {
       names: ["files"],
-      why: "the recordings on this machine, one clip each, and the folders of effects",
+      why: "the screenshots and recordings on this machine, one capture each, and the folders of prefabs and models",
     },
     procedures: [
-      contract.references.addClip,
-      contract.references.addEffect,
+      contract.references.addCapture,
+      contract.references.addPrefab,
+      contract.references.addModel,
       contract.references.process,
     ],
   },

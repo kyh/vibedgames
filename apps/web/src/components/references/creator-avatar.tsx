@@ -19,12 +19,12 @@ const creatorOf = ({ credit, game, kind }: Credited) => {
     return { name: credit.name, picture: pictureAt(credit.url) };
   }
 
-  return kind === "clip"
+  return kind === "capture"
     ? { name: game ?? "", picture: undefined }
     : { name: siteConfig.name, picture: "/app-icon.webp" };
 };
 
-/** Who made a reference: whoever it is credited to, the game a clip is from, or us. */
+/** Who made a reference: whoever it is credited to, the game a capture is from, or us. */
 export const CreatorAvatar = ({
   className,
   reference,

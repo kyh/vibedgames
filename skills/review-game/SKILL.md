@@ -132,8 +132,8 @@ Judges motion, never stills. It records runs (the recording command is in
 `tune-feel` numbers: input to first visible response, acceleration and
 deceleration curves, coyote time and input buffering, hitstop, impact frame,
 screen shake, knockback, cancel windows, camera lead and damping. Every verb
-the player uses gets a verdict. Where the references library has a clip of the
-same kind of moment (`vg references search "…" --kind clip`), judge against its
+the player uses gets a verdict. Where the references library has a capture of the
+same kind of moment (`vg references search "…" --kind capture`), judge against its
 frames at the same milliseconds. Something that animates but has no weight (no anticipation,
 no impact frame, no recovery) is a FAIL.
 

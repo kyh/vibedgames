@@ -16,20 +16,23 @@ import { ReferenceFacts } from "#/components/references/reference-facts.tsx";
 import { USUAL_ASPECT } from "#/components/references/reference-grid.tsx";
 import { ReferencePlayer } from "#/components/references/reference-player.tsx";
 import { KIND_NAMES } from "#/components/references/reference-source.ts";
+import { StillImage } from "#/components/references/still-image.tsx";
 import { cardOf, useFlight } from "#/components/references/use-flight.ts";
 import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
 /** What the grid already knows of a reference: enough to show it before the rest has loaded. */
 export type Outline = Pick<
   ListedReference,
-  "description" | "id" | "kind" | "name" | "tags" | "video_url"
+  "description" | "id" | "image_url" | "kind" | "name" | "tags" | "video_url"
 > &
   Partial<Pick<ListedReference, "credit" | "game">>;
 
-const promptFor = ({ id, kind, name }: Outline) =>
-  kind === "effect"
-    ? `Add the Vibedgames effect "${name}" to my game. Get it with \`vg references get ${id}\` (or the references_get tool), then fit its colour, size and timing to the game.`
-    : `Study the Vibedgames clip "${name}" and give my game the same feel. Open it with \`vg references get ${id}\` (or the references_get tool) and read the timing off its frames.`;
+const promptFor = ({ id, kind, name, video_url: videoUrl }: Outline) =>
+  ({
+    capture: `Study the Vibedgames capture "${name}" ${videoUrl === null ? "and give my game the same look" : "and give my game the same feel"}. Open it with \`vg references get ${id}\` (or the references_get tool)${videoUrl === null ? "." : " and read the timing off its frames."}`,
+    prefab: `Add the Vibedgames prefab "${name}" to my game. Get it with \`vg references get ${id}\` (or the references_get tool), then fit its colour, size and timing to the game.`,
+    model: `Use the Vibedgames model "${name}" in my game. Get it with \`vg references get ${id}\` (or the references_get tool), then play its animations by name and colour it to fit the game.`,
+  })[kind];
 
 const CopyPrompt = ({ prompt }: { prompt: string }) => {
   const { copied, copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
@@ -147,9 +150,13 @@ export const ReferenceDetail = ({
   previous,
   progress,
 }: ReferenceDetailProps) => {
-  const { description, id, kind, name, tags, video_url: src } = outline;
+  const { description, id, image_url: imageUrl, kind, name, tags, video_url: videoUrl } = outline;
   const player = useRef<HTMLVideoElement>(null);
   const cardVideo = () => cardOf(feedRef.current, id)?.querySelector("video") ?? null;
+
+  const learnAspect = (measured: number) => {
+    onAspect(id, measured);
+  };
 
   const { isPresent, recording, slotRef } = useFlight({
     feedRef,
@@ -213,17 +220,25 @@ export const ReferenceDetail = ({
             }}
           >
             <motion.div style={recording} className="shadow-surface size-full origin-top-left">
-              <ReferencePlayer
-                key={id}
-                ref={player}
-                src={src}
-                label={name}
-                card={cardVideo}
-                timings={detail?.timings ?? []}
-                onAspect={(measured) => {
-                  onAspect(id, measured);
-                }}
-              />
+              {videoUrl === null ? (
+                <StillImage
+                  key={id}
+                  src={imageUrl}
+                  label={name}
+                  onAspect={learnAspect}
+                  className="size-full"
+                />
+              ) : (
+                <ReferencePlayer
+                  key={id}
+                  ref={player}
+                  src={videoUrl}
+                  label={name}
+                  card={cardVideo}
+                  timings={detail?.timings ?? []}
+                  onAspect={learnAspect}
+                />
+              )}
             </motion.div>
           </div>
         </div>

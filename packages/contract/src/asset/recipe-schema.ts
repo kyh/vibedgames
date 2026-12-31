@@ -196,7 +196,7 @@ export const videoToSheetInput = z.object({
   wait_seconds: waitSeconds,
 });
 
-/** The longest video a reference clip takes: one moment per clip. */
+/** The longest recording a reference capture takes: one moment each. */
 export const MAX_REFERENCE_SECONDS = 60;
 
 export const referenceClipInput = z.object({
@@ -1129,8 +1129,8 @@ export const RECIPES = {
   },
   "reference-clip": {
     description:
-      "Cuts a gameplay recording into what an agent can study: a small H.264 copy, a poster, an overview sheet across the whole clip and a dense sheet of its key moment, every frame labelled in milliseconds. Internal: `references.addClip` runs it.",
-    title: "Cut a reference clip",
+      "Cuts a gameplay recording into what an agent can study: a small H.264 copy, a poster, an overview sheet across the whole clip and a dense sheet of its key moment, every frame labelled in milliseconds. Internal: `references.addCapture` runs it.",
+    title: "Cut a reference recording",
     capSeconds: 120,
     image: "tools",
     input: referenceClipInput,

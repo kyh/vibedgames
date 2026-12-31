@@ -7,7 +7,7 @@ description: "Connect to Vibedgames through the plugin or MCP, choose tools for 
 
 Use the Vibedgames plugin or MCP tools when connected. Read the `make-game` skill first. The `skills` tool and `skill://` resources are available without signing in. If the agent needs a connection, use the [setup guide](https://www.vibedgames.com/install/mcp).
 
-Use the tools your connection exposes. Look for `games_browse` for examples, `references_search` for finished effects and clips to study, `generate_*` for art and audio, `asset_*` for processing, `playtest_run` and `check` for hosted tests, and `deploy` for publishing. Check each input schema. Connected tools can request OAuth directly. If a tool is missing and you have a shell, use the CLI below.
+Use the tools your connection exposes. Look for `games_browse` for examples, `references_search` for prefabs (finished code, such as effects), 3D models and captures of games to study, `generate_*` for art and audio, `asset_*` for processing, `playtest_run` and `check` for hosted tests, and `deploy` for publishing. Check each input schema. Connected tools can request OAuth directly. If a tool is missing and you have a shell, use the CLI below.
 
 `playtest_run` requires a build that publishes `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__` under `?test=1`. For an uninstrumented canvas game, use `check` with `check: "canvas"` for a boot check. See the `playtest` skill for the archive upload and manual input checks.
 

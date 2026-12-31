@@ -2,11 +2,15 @@ import { z } from "zod";
 
 import { frameSheet, MAX_REFERENCE_SECONDS, referenceClipInput } from "../asset/recipe-schema.ts";
 
-/** The two kinds of reference: code an agent copies into a game, and a recording it studies. */
-export const REFERENCE_KINDS = ["effect", "clip"] as const;
+/**
+ * The kinds of reference. A `prefab` is a ready-made piece of code an agent
+ * copies into a game, such as an effect; a `model` is a 3D model it loads; a
+ * `capture` is a screenshot or a recording of a game it studies.
+ */
+export const REFERENCE_KINDS = ["prefab", "model", "capture"] as const;
 
-/** What an effect is written for. */
-export const EFFECT_ENGINES = ["three", "phaser"] as const;
+/** What a prefab is written for. */
+export const PREFAB_ENGINES = ["three", "phaser"] as const;
 
 /** One word a reference is found by. */
 export const tag = z
@@ -27,13 +31,19 @@ export const timing = z.object({
 
 const credit = z.strictObject({ license: z.string(), name: z.string(), url: z.url() }).nullable();
 
-const effectId = z
+const creator = z.strictObject({
+  license: z.string().trim().min(1).max(80).optional(),
+  name: z.string().trim().min(1).max(80),
+  url: z.url({ protocol: /^https$/u }).describe("Their page or profile"),
+});
+
+const uploadId = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,63}$/u)
-  .refine((id) => !id.startsWith("clip-"), "clip- is for recordings");
+  .refine((id) => !id.startsWith("capture-"), "capture- is for captures");
 
-/** An effect's `effect.json`: everything about it but its code and its pictures. */
-export const effectMeta = z.strictObject({
+/** A prefab's `prefab.json`: everything about it but its code and its pictures. */
+export const prefabMeta = z.strictObject({
   controls: z.array(
     z.strictObject({ default: z.string(), name: z.string(), what: z.string().min(1) }),
   ),
@@ -44,8 +54,8 @@ export const effectMeta = z.strictObject({
   credit,
   description: z.string().min(1).max(300),
   duration_ms: z.number().int().positive().nullable(),
-  engine: z.enum(EFFECT_ENGINES),
-  id: effectId,
+  engine: z.enum(PREFAB_ENGINES),
+  id: uploadId,
   name: z.string().min(1).max(60),
   notes: z.array(z.string().min(1)),
   tags: tags.min(1),
@@ -53,28 +63,56 @@ export const effectMeta = z.strictObject({
   usage: z.string().min(1),
 });
 
-export type EffectMeta = z.infer<typeof effectMeta>;
+export type PrefabMeta = z.infer<typeof prefabMeta>;
 
-/** What an effect's folder holds beside its code. */
-export const EFFECT_PICTURES = { preview: "preview.mp4", sheet: "sheet.jpg" } as const;
+/** A model's `model.json`: everything about it that its file does not say. */
+export const modelMeta = z.strictObject({
+  credit,
+  description: z.string().min(1).max(300),
+  id: uploadId,
+  name: z.string().min(1).max(60),
+  notes: z.array(z.string().min(1)),
+  tags: tags.min(1),
+  timings: z.array(timing).describe("What its preview shows, and when"),
+  usage: z.string().min(1),
+});
+
+/** The file a model's folder holds, and is served as. */
+export const MODEL_FILE = "model.glb";
+
+export const MAX_MODEL_BYTES = 25 * 1024 * 1024;
+
+/** What a screenshot is stored as, by the type of image it is. */
+export const SCREENSHOT_FILES = {
+  "image/jpeg": "screenshot.jpg",
+  "image/png": "screenshot.png",
+  "image/webp": "screenshot.webp",
+} as const;
+
+export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
+
+/** What the folder of a prefab or a model holds beside it. */
+export const REFERENCE_PICTURES = { preview: "preview.mp4", sheet: "sheet.jpg" } as const;
 
 const sourceFile = z.strictObject({
   content: z.string().min(1).max(200_000),
   path: z
     .string()
     .regex(/^(?:[a-z0-9][\w-]*\/)?[a-z0-9][\w-]*\.ts$/u)
-    .describe("Its path beside the effect's folder, e.g. `hit-burst/hit-burst.ts` or `warm.ts`"),
+    .describe("Its path beside the prefab's folder, e.g. `hit-burst/hit-burst.ts` or `warm.ts`"),
 });
 
 export const referencesSearchInput = z.object({
   engine: z
-    .enum(EFFECT_ENGINES)
+    .enum(PREFAB_ENGINES)
     .optional()
-    .describe("Keep only effects written for `three` (three.js) or `phaser` (Phaser 4)"),
+    .describe("Keep only prefabs written for `three` (three.js) or `phaser` (Phaser 4)"),
   kind: z
     .enum(REFERENCE_KINDS)
     .optional()
-    .describe("`effect` for code to copy into the game, `clip` for a recording to study"),
+    .describe(
+      "`prefab` for ready-made code to copy into the game, such as an effect (source files, not a Unity prefab), `model` for a 3D model to load, `capture` for a screenshot or a recording of a game to study",
+    ),
   limit: z
     .number()
     .int()
@@ -100,16 +138,16 @@ export const referencesSearchInput = z.object({
 });
 
 const listed = z.object({
-  credit: credit.describe("Whose work an effect is adapted from"),
+  credit: creator.nullable().describe("Who made it, when that is known"),
   description: z.string(),
-  engine: z.enum(EFFECT_ENGINES).nullable().describe("What an effect is written for"),
-  game: z.string().nullable().describe("The game a clip was recorded in"),
+  engine: z.enum(PREFAB_ENGINES).nullable().describe("What a prefab is written for"),
+  game: z.string().nullable().describe("The game a capture is from"),
   id: z.string().describe("Pass it to references get"),
   image_url: z.url(),
   kind: z.enum(REFERENCE_KINDS),
   name: z.string(),
   tags: z.array(z.string()),
-  video_url: z.url(),
+  video_url: z.url().nullable().describe("Null for a screenshot"),
 });
 
 export type ListedReference = z.infer<typeof listed>;
@@ -133,45 +171,69 @@ const shared = {
   name: z.string(),
   tags: z.array(z.string()),
   timings: z.array(timing),
-  video_url: z.url(),
 };
 
 const sheetAt = frameSheet.extend({ url: z.url() });
 
-export const effectReference = z.object({
-  ...effectMeta.omit({ description: true, id: true, name: true, tags: true, timings: true }).shape,
+export const prefabReference = z.object({
+  ...prefabMeta.omit({ description: true, id: true, name: true, tags: true, timings: true }).shape,
   ...shared,
   files: z.array(sourceFile),
-  kind: z.literal("effect"),
+  kind: z.literal("prefab"),
+  video_url: z.url(),
 });
 
-export const clipReference = z.object({
+export const modelReference = z.object({
+  ...modelMeta.pick({ credit: true, notes: true, usage: true }).shape,
   ...shared,
-  duration_ms: z.number().int(),
-  effects: z
-    .array(z.object({ id: z.string(), name: z.string() }))
-    .describe("Effects in the library that do what it shows"),
-  fps: z.number(),
-  game: z.string().nullable(),
-  kind: z.literal("clip"),
-  moment: sheetAt.describe("The dense sheet of its key moment: read timing and poses off it"),
-  overview: sheetAt.describe("Frames spread across the whole clip"),
-  take: z.array(z.string()).describe("What to take from it into a game"),
+  animations: z
+    .array(z.object({ duration_ms: z.number().int(), name: z.string() }))
+    .describe("Every animation in the file, by the name it is played with"),
+  bytes: z.number().int().describe("Size of the file"),
+  kind: z.literal("model"),
+  model_url: z.url().describe("The model itself, a GLB"),
+  triangles: z.number().int(),
+  video_url: z.url(),
 });
 
-export const referencesGetOutput = z.discriminatedUnion("kind", [effectReference, clipReference]);
+export const captureReference = z.object({
+  ...shared,
+  credit: creator.nullable().describe("Who made it, when that is known"),
+  game: z.string().nullable(),
+  kind: z.literal("capture"),
+  prefabs: z
+    .array(z.object({ id: z.string(), name: z.string() }))
+    .describe("Prefabs in the library that do what it shows"),
+  recording: z
+    .object({
+      duration_ms: z.number().int(),
+      fps: z.number(),
+      moment: sheetAt.describe("The dense sheet of its key moment: read timing and poses off it"),
+      overview: sheetAt.describe("Frames spread across the whole recording"),
+    })
+    .nullable()
+    .describe("Null for a screenshot, which is all in `image_url`"),
+  take: z.array(z.string()).describe("What to take from it into a game"),
+  video_url: z.url().nullable().describe("Null for a screenshot"),
+});
+
+export const referencesGetOutput = z.discriminatedUnion("kind", [
+  prefabReference,
+  modelReference,
+  captureReference,
+]);
 
 export type ReferenceDetail = z.infer<typeof referencesGetOutput>;
 
-/** The text of a clip, which a model drafts and an admin edits. */
-export const clipText = {
+/** The text of a capture, which a model drafts and an admin edits. */
+export const captureText = {
   description: z
     .string()
     .trim()
     .max(600)
-    .describe("What moves, how, and why it works, so a search can find it"),
-  effects: z.array(effectId).max(12).describe("Ids of effects that do what the clip shows"),
-  game: z.string().trim().max(80).describe("The game it was recorded in, credited beside it"),
+    .describe("What it shows or what moves, and why it works, so a search can find it"),
+  prefabs: z.array(uploadId).max(12).describe("Ids of prefabs that do what the capture shows"),
+  game: z.string().trim().max(80).describe("The game it is from, credited beside it"),
   name: z.string().trim().max(80).describe("What it shows, in a few words"),
   tags: tags.describe("Lowercase words it is found by, e.g. `impact`, `melee`, `menu`"),
   take: take.describe("What a game should take from it, one point each"),
@@ -179,20 +241,41 @@ export const clipText = {
 
 const { moment_seconds: momentSeconds } = referenceClipInput.shape;
 
-export const referencesAddClipInput = z
-  .object(clipText)
+/** What an admin may say about a capture as they add it; a model drafts the rest. */
+export const captureDetails = z
+  .object(captureText)
   .partial()
   .extend({
+    credit: creator
+      .optional()
+      .describe(
+        'Who made it, as JSON: `{"name": "…", "url": "https://…"}`, and a `license` if any',
+      ),
     moment_seconds: momentSeconds,
+  });
+
+export const referencesAddCaptureInput = captureDetails
+  .extend({
+    image_url: z
+      .url()
+      .optional()
+      .describe(
+        "A screenshot, as PNG, JPEG or WebP and at most 5 MB: the `fileUrl` generate upload returned",
+      ),
     video_url: z
       .url({ protocol: /^https$/u })
+      .optional()
       .describe(
         `A recording of one moment, at most ${MAX_REFERENCE_SECONDS} seconds: the \`fileUrl\` generate upload returned`,
       ),
-  });
+  })
+  .refine(
+    (input) => (input.image_url === undefined) !== (input.video_url === undefined),
+    "Give either `video_url` or `image_url`.",
+  );
 
 export const referencesProcessInput = z.object({
-  id: z.string().min(1).max(64).describe("The clip's id"),
+  id: z.string().min(1).max(64).describe("The id of a capture that is a recording"),
   wait_seconds: z
     .number()
     .int()
@@ -214,12 +297,13 @@ export const referencesRecutInput = referenceIdInput.extend({
 export const REFERENCE_VISIBILITIES = ["private", "public"] as const;
 
 export const referencesUpdateInput = referenceIdInput.extend({
-  description: clipText.description.optional(),
-  effects: clipText.effects.optional().describe("Clips only: effects that do what it shows"),
-  game: clipText.game.optional().describe("Clips only: the game it was recorded in"),
-  name: clipText.name.optional(),
-  tags: clipText.tags.optional(),
-  take: clipText.take.optional().describe("Clips only: what a game should take from it"),
+  credit: creator.nullable().optional().describe("Captures only: who made it, or null for nobody"),
+  description: captureText.description.optional(),
+  prefabs: captureText.prefabs.optional().describe("Captures only: prefabs that do what it shows"),
+  game: captureText.game.optional().describe("Captures only: the game it is from"),
+  name: captureText.name.optional(),
+  tags: captureText.tags.optional(),
+  take: captureText.take.optional().describe("Captures only: what a game should take from it"),
   timings: z.array(timing).max(24).optional().describe("What happens when"),
   visibility: z
     .enum(REFERENCE_VISIBILITIES)
@@ -227,19 +311,29 @@ export const referencesUpdateInput = referenceIdInput.extend({
     .describe("`public` shows it to every agent and on the site; `private` hides it"),
 });
 
-export const MAX_EFFECT_PICTURE_CHARACTERS = 1_500_000;
+export const MAX_PICTURE_CHARACTERS = 3_500_000;
 
-const picture = z.base64().min(1).max(MAX_EFFECT_PICTURE_CHARACTERS);
+const picture = z.base64().min(1).max(MAX_PICTURE_CHARACTERS);
 
-export const referencesAddEffectInput = z.object({
-  effect: effectMeta.describe("The effect's `effect.json`"),
+const pictures = {
+  preview: picture.describe("Its `preview.mp4`, as base64"),
+  sheet: picture.describe("Its `sheet.jpg`: frames labelled in milliseconds, as base64"),
+};
+
+export const referencesAddPrefabInput = z.object({
+  prefab: prefabMeta.describe("The prefab's `prefab.json`"),
   files: z
     .array(sourceFile)
     .min(1)
     .max(12)
     .describe("Its code, with every shared file that code imports"),
-  preview: picture.describe("Its `preview.mp4`, as base64"),
-  sheet: picture.describe("Its `sheet.jpg`: frames labelled in milliseconds, as base64"),
+  ...pictures,
+});
+
+export const referencesAddModelInput = z.object({
+  model: modelMeta.describe("The model's `model.json`"),
+  model_url: z.url().describe("Its `model.glb`: the `fileUrl` generate upload returned"),
+  ...pictures,
 });
 
 export const REFERENCE_STATUSES = ["processing", "ready", "failed"] as const;
@@ -247,17 +341,18 @@ export const REFERENCE_STATUSES = ["processing", "ready", "failed"] as const;
 /** A reference as an admin sees it, unfinished and unpublished ones included. */
 export const managedReference = z.object({
   created_at: z.date(),
-  error: z.string().nullable().describe("Why a clip's frames could not be cut"),
+  error: z.string().nullable().describe("Why a capture's frames could not be cut"),
   id: z.string(),
   kind: z.enum(REFERENCE_KINDS),
   name: z.string(),
   reference: z
     .discriminatedUnion("kind", [
-      effectReference.omit({ files: true, guidance: true }),
-      clipReference.omit({ guidance: true }).extend({ effects: z.array(z.string()) }),
+      prefabReference.omit({ files: true, guidance: true }),
+      modelReference.omit({ guidance: true }),
+      captureReference.omit({ guidance: true }).extend({ prefabs: z.array(z.string()) }),
     ])
     .nullable()
-    .describe("Null until a clip's frames are cut"),
+    .describe("Null until a capture's frames are cut"),
   status: z.enum(REFERENCE_STATUSES),
   visibility: z.enum(REFERENCE_VISIBILITIES),
 });

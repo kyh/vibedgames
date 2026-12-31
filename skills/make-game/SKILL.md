@@ -44,8 +44,9 @@ how they fit together and how to make the result _fun_.
 
    **Pull references for the core moments.** Name the two or three moments
    the game lives on (the hit, the landing, the boss's big attack) and run
-   `vg references search "…"` for each: effects are code to copy in and
-   restyle, clips show the timing to match. `make-vfx` and `tune-feel` say how to
+   `vg references search "…"` for each: prefabs are code to copy in and
+   restyle, models are characters to load, captures show the look and timing
+   to match. `make-vfx` and `tune-feel` say how to
    use each.
 
    **Wire the test seam with the first interaction, not at the end.**
