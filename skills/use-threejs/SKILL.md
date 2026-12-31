@@ -89,6 +89,8 @@ A change in activity or pose should remain legible after particles disperse.
 
 `modules/` holds a small set of TypeScript files, one per `.md` (copy the code block into `src/modules/`), for the parts of a 3D game that are hard to get right and the same across games: framerate-independent smoothing + a deterministic PRNG (`math.ts`), Y-up orientation-frame helpers + a grounded character controller (`character-movement.ts`), a Rapier kinematic character-collision resolver (`kinematic-resolver.ts`), and effect plumbing — beat envelope, timeline cues, depth prepass for soft particles, camera-facing strips, lightning, a shockwave pass (`vfx.ts`). Copy these into the project rather than re-deriving them — inverted axes, framerate-dependent smoothing, and mis-wired Rapier controllers are the classic ways this goes wrong.
 
+Finished effects (hits, shockwaves, meteors, portals, shields, trails, dissolves) are in the references library instead: `vg references search "…" --engine three`, then `vg references get <id>`.
+
 Everything else — camera rigs, enemy waves, pathfinding, steering, minimaps, input schemes — is **not** prebuilt on purpose: it differs per game and is cheap to write, so generate it live against the references below. Read `modules/summary.md` before pulling anything in.
 
 ## References

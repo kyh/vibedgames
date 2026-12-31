@@ -9,10 +9,11 @@ import {
 
 /**
  * Who may call a procedure: anyone, any credential (session cookie, session
- * token or API key), a real session, or an admin's real session. The OpenAPI
- * security says the first three; it has no way to say the last.
+ * token or API key), any credential of an admin's, a real session, or an
+ * admin's real session. The OpenAPI security says which credential; it has no
+ * way to say admin.
  */
-export type Credential = "none" | "any" | "session" | "admin";
+export type Credential = "none" | "any" | "anyAdmin" | "session" | "admin";
 
 const [requires, getRequiredCredential] = defineMeta(
   "credential",
@@ -40,6 +41,12 @@ export const publicBase = oc.meta(publicProcedureSpec, requires("none"));
 
 /** Any of the three credentials. Implementers apply `os.<feature>.use(requireSession)`. */
 export const protectedBase = publicBase.meta(protectedProcedureSpec, requires("any"));
+
+/**
+ * An admin's credential of any kind, so their API key and CLI login work too:
+ * for what an admin does from a shell. Implementers add `.use(requireAdmin)` after `requireSession`.
+ */
+export const anyAdminBase = protectedBase.meta(requires("anyAdmin"));
 
 /** A real session; an API key is refused. Implementers add `.use(rejectApiKey)` after `requireSession`. */
 export const sessionOnlyBase = protectedBase.meta(sessionOnlyProcedureSpec, requires("session"));

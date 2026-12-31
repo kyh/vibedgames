@@ -57,6 +57,7 @@ const contextWith =
     seen.push(headers);
 
     return await Promise.resolve<ORPCContext>({
+      ai: undefined,
       auth,
       billing: undefined,
       db,
@@ -277,6 +278,8 @@ describe("mcp endpoint", () => {
       "games_list",
       "fork",
       "games_browse",
+      "references_get",
+      "references_search",
       "skills",
       "generate_pricing",
       "asset_inspect",
@@ -742,7 +745,13 @@ describe("mcp endpoint", () => {
       .filter(([, tool]) => getRequiredScope(tool) === undefined)
       .map(([name]) => name);
 
-    assert.deepStrictEqual(unscoped, ["games_browse", "report_issue", "skills"]);
+    assert.deepStrictEqual(unscoped, [
+      "games_browse",
+      "references_get",
+      "references_search",
+      "report_issue",
+      "skills",
+    ]);
   });
 
   test("runs a tool inside the token's scopes", async () => {

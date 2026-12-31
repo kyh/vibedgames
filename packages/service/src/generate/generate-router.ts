@@ -495,7 +495,8 @@ const finishedResult = async (context: ORPCContext, endpointId: string, requestI
   }
 };
 
-const runModel = async (
+/** Runs one model through the metered queue and waits up to `wait_seconds` for its result. */
+export const runModel = async (
   context: ORPCContext,
   input: { endpoint_id: string; input: Record<string, JsonValue>; wait_seconds: number },
 ) => {

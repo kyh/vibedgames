@@ -545,6 +545,16 @@ export const tools = {
   }),
   ...generateTools,
   ...mediaTools,
+  references_get: asTool(appRouter.references.get, {
+    annotations: readOnly,
+    name: "references_get",
+    title: "Open a reference",
+  }),
+  references_search: asTool(appRouter.references.search, {
+    annotations: readOnly,
+    name: "references_search",
+    title: "Search references",
+  }),
   report_issue: asTool(appRouter.report.issue, {
     annotations: external,
     name: "report_issue",

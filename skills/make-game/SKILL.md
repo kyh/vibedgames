@@ -42,6 +42,12 @@ how they fit together and how to make the result _fun_.
    Prove one complete interaction before expanding to more modes. An
    explicit rough prototype can defer review until the production pass.
 
+   **Pull references for the core moments.** Name the two or three moments
+   the game lives on (the hit, the landing, the boss's big attack) and run
+   `vg references search "…"` for each: effects are code to copy in and
+   restyle, clips show the timing to match. `make-vfx` and `tune-feel` say how to
+   use each.
+
    **Wire the test seam with the first interaction, not at the end.**
    Publish `__GAME_DIAGNOSTICS__` and `__GAME_TEST_HOOKS__`, and give every
    place that takes more than a few seconds to reach a named `setState`

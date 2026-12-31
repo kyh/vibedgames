@@ -17,6 +17,7 @@ import { refuseUnknownArguments } from "#/lib/mcp-arguments.ts";
 import type { McpApps } from "#/lib/mcp-gallery.ts";
 import { registerApps } from "#/lib/mcp-gallery.ts";
 import { guideErrors } from "#/lib/mcp-guidance.ts";
+import { withPicture } from "#/lib/mcp-pictures.ts";
 import { registerSkills } from "#/lib/mcp-skills.ts";
 import { asTaskResult, registerTasks, TASK_METHODS, TASKS_EXTENSION } from "#/lib/mcp-tasks.ts";
 import type { McpContext, Skill } from "#/lib/mcp-tools.ts";
@@ -194,6 +195,7 @@ const serverInfo = {
 const instructions = [
   "Vibedgames is a game studio for agents: skills, asset generation and Blender for any game, plus playtests and hosting at {slug}.vibedgames.com for web builds. Every tool is for a game the user is building; do not call one for an image, video or audio request that has nothing to do with a game.",
   "Call `skills` with name `make-game` for the build order and `review-game` before publishing. Use the connected tools for hosted work. Check each tool’s input schema for the arguments it accepts.",
+  "Before building an effect or tuning how something feels, call references_search: it holds finished effects to copy into a three.js or Phaser game and clips of games to study. references_get opens one, with its frames as a picture.",
   "For iOS and Android packaging and signing, read the distribute skill for local steps.",
   "Assets chain, each step's output URL the next one's input. 2D sprites: generate_image, then generate_remove_background; animated by generate_video then asset_video_to_sheet, or as a pose board by asset_sprite_prompt, generate_image, asset_process_sheet, then asset_pack_spritesheet. 3D characters: generate_3d, generate_animate_3d, blender_add_animations, then asset_optimize. Props: generate_3d, then asset_optimize. Audio: generate_sound, generate_music or generate_speech, then asset_audio_master.",
   "For custom 3D work read the use-blender skill. Use blender_session, blender_execute_code or blender_import_asset, blender_get_scene_info and blender_look, then blender_export. Use job_status with job_id for Blender, asset and test jobs, or endpoint_id and request_id for generations.",
@@ -209,6 +211,15 @@ const createVibedgamesMcpHandler = (context: McpContext, apps: McpApps) =>
 
     for (const [name, tool] of Object.entries(registered)) {
       tool.update({ _meta: { ...tool._meta, securitySchemes: securitySchemes(name) } });
+    }
+
+    const open = registered.references_get;
+
+    if (open) {
+      const { executor } = open;
+      open.update({
+        callback: async (input, call) => await withPicture(await executor(input, call), context.r2),
+      });
     }
 
     registerSkills(server, context.skills);
