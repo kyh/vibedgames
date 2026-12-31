@@ -11,7 +11,7 @@ import { z } from "zod";
 
 import { askContainer, startContainer, stopContainer, untilStopped } from "./container.ts";
 import type { StartBody } from "./job-book.ts";
-import { JobBook, KEEP_OUTPUTS_MS } from "./job-book.ts";
+import { JobBook } from "./job-book.ts";
 import { JobFailureError } from "./job-failure.ts";
 import { byField, errorText, stageFile, withinCap } from "./stage.ts";
 
@@ -64,7 +64,7 @@ const recipeContainer = (image: RecipeImage) =>
     }
 
     override async alarm() {
-      await this.book.dropOutputs();
+      await this.book.tend();
     }
 
     private async watch() {
@@ -74,6 +74,7 @@ const recipeContainer = (image: RecipeImage) =>
 
     private async runJob(body: StartBody) {
       try {
+        await this.book.beat();
         // SAFETY: JobBook.route starts a job only for a recipe name.
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- the start body carries the name as a string on the wire
         const recipe = body.recipe as RecipeName;
@@ -161,7 +162,7 @@ const recipeContainer = (image: RecipeImage) =>
         status: "done",
       });
       await stopContainer(this.ctx);
-      await this.ctx.storage.setAlarm(Date.now() + KEEP_OUTPUTS_MS);
+      await this.book.tend();
     }
   };
 

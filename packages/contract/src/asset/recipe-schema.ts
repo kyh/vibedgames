@@ -41,6 +41,9 @@ export const SCENE_STEP_SECONDS = 120;
 export const sceneCallSeconds = (name: RecipeName) =>
   RECIPES[name].capSeconds + 3 * SCENE_STEP_SECONDS + 30;
 
+/** Pictures one blender-look may return: 8 frames from 3 views, or 4 from all 6. */
+export const MAX_LOOK_PICTURES = 24;
+
 /**
  * What a warm Blender session's container costs per second while it waits for the next call, in
  * micro-USD: 2x Cloudflare's memory and disk for standard-3 (8 GiB, 16 GB); idle CPU is not billed.
@@ -813,7 +816,9 @@ export const RECIPES = {
         .trim()
         .min(1)
         .max(100_000)
-        .describe("Python with bpy and staged inputs available"),
+        .describe(
+          "Python with bpy and staged inputs available. For a long script, upload it, pass its URL in input_urls and run `exec(open(inputs[0]).read())`",
+        ),
       input_urls: z.array(mediaUrl("File available in the Python inputs list")).max(16).optional(),
     }),
   ),
@@ -846,18 +851,46 @@ export const RECIPES = {
   "blender-look": sceneJob(
     "Preview Blender scene",
     "Inspect a scene from several angles, its camera or animation frames. Returns PNGs.",
-    z.object({
-      ...scene,
-      mode: z
-        .enum(["angles", "camera", "frames", "viewport"])
-        .default("angles")
-        .describe("Preview angles, camera, frames or viewport"),
-      target: z.array(z.string()).max(64).optional().describe("Object names to frame"),
-      views: z.array(view).min(1).max(6).default(["front", "right", "top", "three_quarter"]),
-      frames: z.array(z.number().int()).min(1).max(8).optional(),
-      max_size: z.number().int().min(64).max(1024).default(512).describe("Longest edge in pixels"),
-      shading: z.enum(["solid", "rendered"]).default("rendered").describe("solid or rendered"),
-    }),
+    z
+      .object({
+        ...scene,
+        mode: z
+          .enum(["angles", "camera", "frames", "viewport"])
+          .default("angles")
+          .describe(
+            "`angles` shows this frame from each view, `frames` shows several frames from each view, `camera` shows this frame through the scene's own camera, `viewport` shows one view",
+          ),
+        target: z.array(z.string()).max(64).optional().describe("Object names to frame"),
+        views: z
+          .array(view)
+          .min(1)
+          .max(6)
+          .optional()
+          .describe(
+            "Where to look from, along the scene's axes: `right` stands at +x, which is the left side of a model facing -y. By default front, right, top and three_quarter for angles, and front for frames",
+          ),
+        frames: z
+          .array(z.number().int())
+          .min(1)
+          .max(8)
+          .optional()
+          .describe(
+            "Frame numbers for frames mode; by default six spread over the scene's range. At most 24 pictures a call, so 8 frames from 3 views",
+          ),
+        max_size: z
+          .number()
+          .int()
+          .min(64)
+          .max(1024)
+          .default(512)
+          .describe("Longest edge in pixels"),
+        shading: z.enum(["solid", "rendered"]).default("rendered").describe("solid or rendered"),
+      })
+      .refine(
+        ({ frames, mode, views }) =>
+          mode !== "frames" || (frames?.length ?? 6) * (views?.length ?? 1) <= MAX_LOOK_PICTURES,
+        { error: `Ask for at most ${MAX_LOOK_PICTURES} pictures: fewer frames or fewer views.` },
+      ),
   ),
   "blender-import-asset": sceneJob(
     "Import into Blender",

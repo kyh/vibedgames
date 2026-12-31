@@ -13,6 +13,7 @@ import { askContainer, startContainer, stopContainer } from "./container.ts";
 import type { StartBody } from "./job-book.ts";
 import { JobFailureError } from "./job-failure.ts";
 import { fetchAsset } from "./polyhaven.ts";
+import { checkOutputs } from "./scene-outputs.ts";
 import { byField, CapError, errorText, peek, stageFile, withinCap } from "./stage.ts";
 
 /** One call to a session: a scene recipe the session's SceneJob hands over. */
@@ -54,26 +55,15 @@ const loaded = z.object({ revision: z.number().nullable() });
 
 const EDITS: ReadonlySet<RecipeName> = new Set(["blender-execute-code", "blender-import-asset"]);
 
-const OUTPUT_NAME = /^[a-z0-9_-]+\.(?:png|mp4|glb|fbx|obj|mtl|usd|blend)$/u;
+/** Why a call has no outcome: its session restarted while it ran. */
+export const INTERRUPTED =
+  "The session restarted before this call finished. Resume the scene to see whether it saved a new revision, then run it again if it did not. It was not charged.";
+
+const callKey = (jobId: string) => `call:${jobId}`;
 
 const SETTLE_WAIT_MS = 60_000;
 
 const IDLE_MS = SCENE_IDLE_SECONDS * 1000;
-
-const checkOutputs = (
-  outputs: z.infer<typeof runAnswer>["outputs"],
-  head: number,
-  sessionId: string,
-) => {
-  if (
-    outputs.length > 8 ||
-    outputs.some((f) => !OUTPUT_NAME.test(f.name) || f.name === "session.blend")
-  ) {
-    throw new JobFailureError("Unexpected Blender output.");
-  }
-
-  return { revision: head, session_id: sessionId };
-};
 
 /**
  * One Blender session's warm container: Blender keeps the scene open between calls, so a call
@@ -83,6 +73,7 @@ const checkOutputs = (
  */
 export class SceneContainer extends DurableObject<Env> {
   private queue: Promise<unknown> = Promise.resolve();
+  private readonly calls = new Map<string, Promise<string>>();
   private settled: Promise<unknown> = Promise.resolve();
   private gate: { at: number; open: () => void } | null = null;
 
@@ -97,10 +88,26 @@ export class SceneContainer extends DurableObject<Env> {
     }
   }
 
-  /** Runs one scene call after any before it; answers `sceneReply` as JSON text. */
+  /**
+   * Runs one scene call after any before it; answers `sceneReply` as JSON text. Asked again for the
+   * same job, until `forget`, it answers the first run's outcome.
+   */
   async run(call: SceneCall) {
+    const next = this.calls.get(call.jobId) ?? this.enqueue(call);
+    this.calls.set(call.jobId, next);
+
+    return await next;
+  }
+
+  private async enqueue(call: SceneCall) {
     const next = this.queue.then(async () => {
       try {
+        if ((await this.ctx.storage.get(callKey(call.jobId))) !== undefined) {
+          throw new JobFailureError(INTERRUPTED);
+        }
+
+        await this.ctx.storage.put(callKey(call.jobId), true);
+
         return JSON.stringify({ answer: await this.runNow(call), ok: true });
       } catch (error) {
         return JSON.stringify({
@@ -120,8 +127,11 @@ export class SceneContainer extends DurableObject<Env> {
     return await askContainer(this.ctx, `/scene/jobs/${jobId}/out/${encodeURIComponent(name)}`);
   }
 
-  /** Drops a call's files from the container. */
+  /** Drops a call's outcome, and its files from the container. */
   async forget(jobId: string) {
+    this.calls.delete(jobId);
+    await this.ctx.storage.delete(callKey(jobId));
+
     if (this.ctx.container?.running === true) {
       await askContainer(this.ctx, `/scene/jobs/${jobId}`, { method: "DELETE" });
     }
@@ -226,13 +236,17 @@ export class SceneContainer extends DurableObject<Env> {
           throw new JobFailureError("Blender report too large. Request fewer objects.");
         }
 
-        const checkpoint = EDITS.has(call.recipe)
-          ? await this.commit(call, head, ran.outputs, beginCommit)
-          : checkOutputs(ran.outputs, head, call.sessionId);
+        if (EDITS.has(call.recipe)) {
+          const checkpoint = await this.commit(call, head, ran.outputs, beginCommit);
+
+          return { outputs: [], result: { ...ran.result, ...checkpoint } };
+        }
+
+        checkOutputs(ran.outputs);
 
         return {
-          outputs: EDITS.has(call.recipe) ? [] : ran.outputs,
-          result: { ...ran.result, ...checkpoint },
+          outputs: ran.outputs,
+          result: { ...ran.result, revision: head, session_id: call.sessionId },
         };
       });
     } catch (error) {
@@ -326,8 +340,14 @@ export class SceneContainer extends DurableObject<Env> {
   ) {
     const snapshot = outputs.find((f) => f.name === "session.blend");
 
-    if (outputs.length !== 1 || !snapshot || snapshot.bytes > MAX_RECIPE_OUTPUT_BYTES) {
-      throw new JobFailureError("Expected one private snapshot under 64 MiB.");
+    if (outputs.length !== 1 || !snapshot) {
+      throw new JobFailureError("Expected one private snapshot.");
+    }
+
+    if (snapshot.bytes > MAX_RECIPE_OUTPUT_BYTES) {
+      throw new JobFailureError(
+        `The scene takes ${Math.ceil(snapshot.bytes / 1024 ** 2)} MiB to save and may take ${MAX_RECIPE_OUTPUT_BYTES / 1024 ** 2}, so this edit was not kept. Delete the dense source models and images you no longer need, call bpy.ops.outliner.orphans_purge(do_recursive=True), then run it again.`,
+      );
     }
 
     const data = await this.output(call.jobId, "session.blend");

@@ -251,6 +251,23 @@ describe("optimizeGlb", () => {
     assert.equal(again.animations.length, 1);
   });
 
+  test("keeps an empty node, which marks where a game attaches something", async () => {
+    const io = new WebIO();
+    const doc = await io.readBinary(await model());
+    doc.getRoot().listScenes()[0]?.addChild(doc.createNode("socket_seat"));
+
+    const { bytes } = await optimizeGlb(await io.writeBinary(doc), OPTIMIZE_DEFAULTS);
+
+    const kept = await io.readBinary(bytes);
+
+    const names = kept
+      .getRoot()
+      .listNodes()
+      .map((node) => node.getName());
+
+    assert.ok(names.includes("socket_seat"), names.join(", "));
+  });
+
   test("strip_meshes keeps the skeleton and animations only", async () => {
     const { bytes, stats } = await optimizeGlb(await model({ clip: "run" }), {
       ...OPTIMIZE_DEFAULTS,

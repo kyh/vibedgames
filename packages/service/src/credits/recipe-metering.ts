@@ -20,16 +20,26 @@ const ENDPOINT_PREFIX = "vibedgames/recipe/";
 
 const rateOf = (name: RecipeName) => RECIPE_IMAGES[RECIPES[name].image].microUsdPerSecond;
 
-const runningRecipeJobs = (db: Db, userId: string) =>
-  db.$count(
-    generation,
-    and(
-      eq(generation.userId, userId),
-      eq(generation.status, "held"),
-      like(generation.endpointId, `${ENDPOINT_PREFIX}%`),
-      gt(generation.createdAt, new Date(Date.now() - 10 * 60 * 1000)),
-    ),
+const isRunning = (userId: string) =>
+  and(
+    eq(generation.userId, userId),
+    eq(generation.status, "held"),
+    like(generation.endpointId, `${ENDPOINT_PREFIX}%`),
+    gt(generation.createdAt, new Date(Date.now() - 10 * 60 * 1000)),
   );
+
+const runningRecipeJobs = (db: Db, userId: string) => db.$count(generation, isRunning(userId));
+
+/** The ids of an account's recipe jobs that count towards its limit, oldest first. */
+export const runningRecipeJobIds = async (db: Db, userId: string) => {
+  const rows = await db
+    .select({ jobId: generation.requestId })
+    .from(generation)
+    .where(isRunning(userId))
+    .orderBy(generation.createdAt);
+
+  return rows.map((row) => row.jobId);
+};
 
 /**
  * Debits a recipe job's hold: its time cap at the image's rate, clamped to $0.01–$1. Takes none,
