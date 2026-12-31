@@ -32,6 +32,7 @@ import { Route as SiteContactRouteImport } from './routes/_site/contact'
 import { Route as SiteDiscoverRouteImport } from './routes/_site/discover'
 import { Route as SiteDocsRouteImport } from './routes/_site/docs'
 import { Route as SitePrivacyRouteImport } from './routes/_site/privacy'
+import { Route as SiteReferencesRouteImport } from './routes/_site/references'
 import { Route as SiteTermsRouteImport } from './routes/_site/terms'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as ApiDownloadRouteImport } from './routes/api/download'
@@ -173,6 +174,11 @@ const SitePrivacyRoute = SitePrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => SiteRoute,
 } as any)
+const SiteReferencesRoute = SiteReferencesRouteImport.update({
+  id: '/references',
+  path: '/references',
+  getParentRoute: () => SiteRoute,
+} as any)
 const SiteTermsRoute = SiteTermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -247,14 +253,14 @@ const SiteInstallMcpRoute = SiteInstallMcpRouteImport.update({
   getParentRoute: () => SiteRoute,
 } as any)
 const SiteReferencesIndexRoute = SiteReferencesIndexRouteImport.update({
-  id: '/references/',
-  path: '/references/',
-  getParentRoute: () => SiteRoute,
+  id: '/',
+  path: '/',
+  getParentRoute: () => SiteReferencesRoute,
 } as any)
 const SiteReferencesIdRoute = SiteReferencesIdRouteImport.update({
-  id: '/references/$id',
-  path: '/references/$id',
-  getParentRoute: () => SiteRoute,
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => SiteReferencesRoute,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
@@ -326,6 +332,7 @@ export interface FileRoutesByFullPath {
   '/discover': typeof SiteDiscoverRoute
   '/docs': typeof SiteDocsRoute
   '/privacy': typeof SitePrivacyRoute
+  '/references': typeof SiteReferencesRouteWithChildren
   '/terms': typeof SiteTermsRoute
   '/api/$': typeof ApiSplatRoute
   '/api/download': typeof ApiDownloadRoute
@@ -424,6 +431,7 @@ export interface FileRoutesById {
   '/_site/discover': typeof SiteDiscoverRoute
   '/_site/docs': typeof SiteDocsRoute
   '/_site/privacy': typeof SitePrivacyRoute
+  '/_site/references': typeof SiteReferencesRouteWithChildren
   '/_site/terms': typeof SiteTermsRoute
   '/api/$': typeof ApiSplatRoute
   '/api/download': typeof ApiDownloadRoute
@@ -475,6 +483,7 @@ export interface FileRouteTypes {
     | '/discover'
     | '/docs'
     | '/privacy'
+    | '/references'
     | '/terms'
     | '/api/$'
     | '/api/download'
@@ -572,6 +581,7 @@ export interface FileRouteTypes {
     | '/_site/discover'
     | '/_site/docs'
     | '/_site/privacy'
+    | '/_site/references'
     | '/_site/terms'
     | '/api/$'
     | '/api/download'
@@ -795,6 +805,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitePrivacyRouteImport
       parentRoute: typeof SiteRoute
     }
+    '/_site/references': {
+      id: '/_site/references'
+      path: '/references'
+      fullPath: '/references'
+      preLoaderRoute: typeof SiteReferencesRouteImport
+      parentRoute: typeof SiteRoute
+    }
     '/_site/terms': {
       id: '/_site/terms'
       path: '/terms'
@@ -895,17 +912,17 @@ declare module '@tanstack/react-router' {
     }
     '/_site/references/': {
       id: '/_site/references/'
-      path: '/references'
+      path: '/'
       fullPath: '/references/'
       preLoaderRoute: typeof SiteReferencesIndexRouteImport
-      parentRoute: typeof SiteRoute
+      parentRoute: typeof SiteReferencesRoute
     }
     '/_site/references/$id': {
       id: '/_site/references/$id'
-      path: '/references/$id'
+      path: '/$id'
       fullPath: '/references/$id'
       preLoaderRoute: typeof SiteReferencesIdRouteImport
-      parentRoute: typeof SiteRoute
+      parentRoute: typeof SiteReferencesRoute
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -1002,6 +1019,20 @@ const AccountRouteChildren: AccountRouteChildren = {
 const AccountRouteWithChildren =
   AccountRoute._addFileChildren(AccountRouteChildren)
 
+interface SiteReferencesRouteChildren {
+  SiteReferencesIdRoute: typeof SiteReferencesIdRoute
+  SiteReferencesIndexRoute: typeof SiteReferencesIndexRoute
+}
+
+const SiteReferencesRouteChildren: SiteReferencesRouteChildren = {
+  SiteReferencesIdRoute: SiteReferencesIdRoute,
+  SiteReferencesIndexRoute: SiteReferencesIndexRoute,
+}
+
+const SiteReferencesRouteWithChildren = SiteReferencesRoute._addFileChildren(
+  SiteReferencesRouteChildren,
+)
+
 interface SiteRouteChildren {
   SiteAboutRoute: typeof SiteAboutRoute
   SiteBuildRoute: typeof SiteBuildRoute
@@ -1009,13 +1040,12 @@ interface SiteRouteChildren {
   SiteDiscoverRoute: typeof SiteDiscoverRoute
   SiteDocsRoute: typeof SiteDocsRoute
   SitePrivacyRoute: typeof SitePrivacyRoute
+  SiteReferencesRoute: typeof SiteReferencesRouteWithChildren
   SiteTermsRoute: typeof SiteTermsRoute
   SiteIndexRoute: typeof SiteIndexRoute
   SiteInstallCliRoute: typeof SiteInstallCliRoute
   SiteInstallMcpRoute: typeof SiteInstallMcpRoute
-  SiteReferencesIdRoute: typeof SiteReferencesIdRoute
   SiteInstallIndexRoute: typeof SiteInstallIndexRoute
-  SiteReferencesIndexRoute: typeof SiteReferencesIndexRoute
 }
 
 const SiteRouteChildren: SiteRouteChildren = {
@@ -1025,13 +1055,12 @@ const SiteRouteChildren: SiteRouteChildren = {
   SiteDiscoverRoute: SiteDiscoverRoute,
   SiteDocsRoute: SiteDocsRoute,
   SitePrivacyRoute: SitePrivacyRoute,
+  SiteReferencesRoute: SiteReferencesRouteWithChildren,
   SiteTermsRoute: SiteTermsRoute,
   SiteIndexRoute: SiteIndexRoute,
   SiteInstallCliRoute: SiteInstallCliRoute,
   SiteInstallMcpRoute: SiteInstallMcpRoute,
-  SiteReferencesIdRoute: SiteReferencesIdRoute,
   SiteInstallIndexRoute: SiteInstallIndexRoute,
-  SiteReferencesIndexRoute: SiteReferencesIndexRoute,
 }
 
 const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
