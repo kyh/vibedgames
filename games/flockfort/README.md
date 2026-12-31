@@ -3,7 +3,9 @@
 Online hide, build and rescue in Three.js: six sheep wall themselves in on a
 tile grid, three wolves break in. A sheep fits a one-tile gap and a wolf needs
 two. Caught sheep wait in the pen until a friend touches them; the flock wins
-if one sheep is free at the bell. Bots hold every seat without a person, and
+if one sheep is free at the bell. Everyone picks one of four sheep and one of
+three wolves, each with its own buildings or abilities, and a color. Bots hold
+every seat without a person, and
 offline it plays the same against eight of them. Deployed at
 `flockfort.vibedgames.com`.
 
@@ -31,16 +33,19 @@ node games/flockfort/tools/match.mts 12   # bots-only rounds: who wins, how long
 
 ## Controls
 
-| Input                                     | Sheep                   | Wolf           |
-| ----------------------------------------- | ----------------------- | -------------- |
-| WASD / arrows (pad stick, touch drag)     | run                     | run            |
-| Left click / F (touch: second-finger tap) | build the picked piece  | bite           |
-| 1-9                                       | pick a piece            | buy an upgrade |
-| Space                                     | leap a wall             | pounce a wall  |
-| Q                                         | brace nearby walls      | howl           |
-| E / X                                     | improve a wall / undo   |                |
-| Escape                                    | pause (freezes offline) | pause          |
-| 🔊 button (title screen, pause)           | mute                    | mute           |
+| Input                                     | Sheep                      | Wolf            |
+| ----------------------------------------- | -------------------------- | --------------- |
+| WASD / arrows (pad stick, touch drag)     | run                        | run             |
+| Left click / F (touch: second-finger tap) | build the picked piece     | bite            |
+| 1-4                                       | pick a building            | buy an upgrade  |
+| Space                                     | leap a wall                | pounce a wall   |
+| Q                                         | brace nearby walls         | first ability   |
+| E, C, R                                   |                            | the other three |
+| Shift + Q, E, C, R                        |                            | level one up    |
+| Click a wall again                        | another layer, or a topper |                 |
+| X                                         | take back the last thing   |                 |
+| Escape                                    | pause (freezes offline)    | pause           |
+| 🔊 button (title screen, pause)           | mute                       | mute            |
 
 ## Netcode
 

@@ -6,6 +6,8 @@ import { CATALOG, ORCHESTRATOR, ROLES } from "../agents.ts";
 import type { RoleName } from "../agents.ts";
 import { boardProblem } from "../board.ts";
 import { runClaude } from "../claude.ts";
+import { effortFor } from "../codex-effort.ts";
+import type { Effort } from "../codex-effort.ts";
 import { runCodex } from "../codex.ts";
 import { commandFor } from "../config.ts";
 import { claudeBin, codexBin } from "../env.ts";
@@ -93,6 +95,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
   const { bb, close, repoRoot, state } = game;
   let store = openStore(bb.dir);
+  let effort: Effort | undefined;
   let isolated = false;
   let stopping = false;
   let paused = false;
@@ -214,6 +217,24 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     return true;
   };
 
+  const chooseEffort = () => {
+    if (opts.runner !== "codex" && opts.codexRoles.length === 0) {
+      return;
+    }
+
+    const model = opts.runner === "codex" ? state.model : opts.codexModel;
+
+    effort = effortFor(codexBin(), model, opts.effort) ?? undefined;
+
+    if (effort === undefined) {
+      reporter.warn(`Codex doesn't say how hard ${model} can think, so it uses its own default.`);
+    } else if (effort !== opts.effort) {
+      reporter.warn(
+        `Your Codex has no ${opts.effort} thinking for ${model}. Agents use ${effort}.`,
+      );
+    }
+  };
+
   const session = async (
     who: { folder: string; id: number; resume: string; role: RoleName | null; signal: AbortSignal },
     prompt: string,
@@ -239,6 +260,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       ].filter((dir): dir is string => Boolean(dir)),
       bin: useCodex ? codexBin() : claudeBin(),
       cwd: who.folder,
+      effort: who.id === ZERO && effort === "ultra" ? "max" : effort,
       env: { ...identityEnv(), ZERO_HOME: bb.root, ZERO_THREAD: String(who.id) },
       idleTimeoutMs: opts.idleTimeoutMs,
       maxSessionMs: opts.maxSessionMs,
@@ -953,6 +975,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
     isolated = prepareRepo(bb.root);
     writeShim(bb.dir);
+    chooseEffort();
     naming = !state.named && state.phase !== "concept" && existsSync(bb.slug);
 
     for (const thread of store.threads()) {

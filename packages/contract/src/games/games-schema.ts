@@ -188,6 +188,19 @@ export const deployInput = z.object({
     ),
 });
 
+const COVER_TYPES = ["video/mp4", "video/webm"] as const;
+
+export const coverInput = z.object({
+  contentType: z
+    .enum(COVER_TYPES)
+    .describe("What the video is, and the Content-Type to PUT it with"),
+  sha256: fileSchema.shape.sha256.regex(/^[0-9a-f]+$/u),
+  size: fileSchema.shape.size
+    .positive()
+    .describe(`The video's exact size in bytes, at most ${MAX_FILE_SIZE} (10 MB)`),
+  slug: slugSchema.describe("The slug of the game, already deployed once"),
+});
+
 export const browseInput = z.object({
   category: z.enum(GAME_CATEGORIES).optional().describe("Only games in this category"),
   query: z

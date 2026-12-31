@@ -340,7 +340,7 @@ describe("Blender recipes", { skip: blender === undefined }, () => {
 
     const document = await read(at("rig/model.glb"));
     const [skin] = document.getRoot().listSkins();
-    assert.equal(skin?.listJoints().length, 22);
+    assert.equal(skin?.listJoints().length, 24);
 
     assert.deepEqual(
       document
@@ -383,6 +383,98 @@ rig.animation_data.action_slot = wave.slots[0]
 bpy.context.scene.frame_set(int(wave.frame_range[0]))
 arm = bones["LeftForeArm"].head - bones["LeftArm"].head
 assert abs(arm.normalized().z) < 0.1, arm
+`,
+    );
+  });
+
+  test("hands close into a fist, stay closed on request, and have a grip for a weapon", async () => {
+    await execute(
+      "hands",
+      `${FIGURE}
+for side in (1, -1):
+    wrist, way = Vector((side * 0.55, 0, 1.0)), Vector((side * 0.69, 0, -0.72)).normalized()
+    for reach, thick in ((0.05, 0.05), (0.17, 0.025)):
+        for y in (-0.03, 0, 0.03):
+            across = Vector((0, y, 0))
+            limb(wrist + across, wrist + way * reach + across, thick)
+    limb(wrist, wrist + way * 0.09 + Vector((0, -0.09, 0)), 0.025)
+bpy.ops.object.select_all(action="SELECT")
+bpy.context.view_layer.objects.active = bpy.context.scene.objects[0]
+bpy.ops.object.join()
+remesh = bpy.context.object.modifiers.new("remesh", "REMESH")
+remesh.mode, remesh.voxel_size = "VOXEL", 0.012
+bpy.ops.export_scene.gltf(filepath=${py("hands.glb")}, export_apply=True)
+`,
+    );
+
+    const { result } = await runRecipe("rig", {
+      params: { clips: ["idle", "punch"], hold: ["right"], preview: false },
+      files: { model_url: at("hands.glb") },
+      out: at("hands-rig"),
+    });
+
+    assert.doesNotMatch(JSON.stringify(result), /hand/u);
+
+    await execute(
+      "hands-check",
+      `
+import bpy, math
+bpy.ops.import_scene.gltf(filepath=${py("hands-rig/model.glb")}, disable_bone_shape=True, bone_heuristic="BLENDER")
+rig = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
+bones = rig.pose.bones
+for track in rig.animation_data.nla_tracks:
+    track.mute = True
+
+def curl(clip, side):
+    action = bpy.data.actions[clip]
+    rig.animation_data.action = action
+    rig.animation_data.action_slot = action.slots[0]
+    bpy.context.scene.frame_set(int(sum(action.frame_range) / 2))
+    parts = [bones[side + n].rotation_quaternion for n in ("Fingers1", "Fingers2", "Fingers3")]
+    assert bones[side + "Grip"].parent.name == side + "Hand"
+    return math.degrees(sum(q.angle for q in parts))
+
+for clip, side, least, most in (
+    ("idle", "Left", -1, 1),
+    ("punch", "Left", 200, 240),
+    ("idle", "Right", 160, 240),
+):
+    assert least < curl(clip, side) < most, (clip, side, curl(clip, side))
+assert bones["LeftThumb1"].head.y < bones["LeftHand"].head.y
+`,
+    );
+  });
+
+  test("a tank on the back and the valve under it move as one piece", async () => {
+    await execute(
+      "tank",
+      `${FIGURE}
+limb((0, 0.24, 1.16), (0, 0.24, 1.42), 0.16)
+limb((0, 0.2, 1.0), (0, 0.2, 1.1), 0.05)
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.export_scene.gltf(filepath=${py("tank.glb")})
+`,
+    );
+    await runRecipe("rig", {
+      params: { clips: ["idle"], height_meters: 1.8 },
+      files: { model_url: at("tank.glb") },
+      out: at("tank-rig"),
+    });
+    await execute(
+      "tank-check",
+      `
+import bpy
+bpy.ops.import_scene.gltf(filepath=${py("tank-rig/model.glb")}, disable_bone_shape=True)
+held = {"tank": set(), "valve": set()}
+for o in bpy.context.scene.objects:
+    if o.type != "MESH":
+        continue
+    for v in o.data.vertices:
+        at = o.matrix_world @ v.co
+        if at.y > 0.15 and abs(at.x) < 0.1:
+            weights = sorted((o.vertex_groups[g.group].name, round(g.weight, 1)) for g in v.groups if g.weight > 0.05)
+            held["tank" if at.y > 0.25 else "valve"].add(tuple(weights))
+assert len(held["tank"]) == 1 and held["tank"] == held["valve"], held
 `,
     );
   });

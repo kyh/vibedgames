@@ -1,8 +1,11 @@
 import * as THREE from "three";
 
 import type { Stamps } from "../render/forts.ts";
+import { weld } from "../render/shapes.ts";
+import { clapper } from "../render/toys.ts";
 import { painted, setNightfall } from "../render/paint.ts";
-import { WARE_TOYS } from "../render/wares.ts";
+import { POWER_TOYS, WARE_TOYS } from "../render/wares.ts";
+import { ABILITIES } from "../shared/breeds.ts";
 import { WARES } from "../shared/constants.ts";
 import { MID } from "../sim/map.ts";
 
@@ -59,7 +62,14 @@ export class Studio {
 
   /** Each fort piece, for its card. */
   pieces(stamps: Stamps) {
-    return this.cards(stamps, new THREE.Vector3(0.55, 0.62, 0.9));
+    const bell = stamps.get("bell");
+    const whole = new Map(stamps);
+
+    if (bell) {
+      whole.set("bell", weld([bell, clapper().translate(0, 2.62, 0)]));
+    }
+
+    return this.cards(whole, new THREE.Vector3(0.55, 0.62, 0.9));
   }
 
   /** Each thing in the wolves' shop, for its card. */
@@ -67,6 +77,13 @@ export class Studio {
     const toys = new Map(WARES.map((ware) => [ware, WARE_TOYS[ware]()]));
 
     return this.cards(toys, new THREE.Vector3(0.32, 0.4, 1));
+  }
+
+  /** Each thing a wolf can do, for its button. */
+  powers() {
+    const toys = new Map(ABILITIES.map((power) => [power, POWER_TOYS[power]()]));
+
+    return this.cards(toys, new THREE.Vector3(0.22, 0.34, 1));
   }
 
   private cards<K>(stamps: Map<K, THREE.BufferGeometry>, from: THREE.Vector3) {

@@ -11,6 +11,7 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
+from rig_hands import add_hands, key_hands
 
 from prelude import (
     IN,
@@ -347,7 +348,11 @@ def facing(tri):
     a = math.radians(turn)
     y = p[:, 0] * math.sin(a) + p[:, 1] * math.cos(a)
     z = (p[:, 2] - p[:, 2].min()) / span[2]
-    shin = np.median(y[(z > 0.1) & (z < 0.2)])
+    # Where edges cross the shin's height: a boxy leg has no corners there.
+    ys, zs = y.reshape(-1, 3), z.reshape(-1, 3) - 0.15
+    yn, zn = np.roll(ys, 1, 1), np.roll(zs, 1, 1)
+    cut = zs * zn < 0
+    shin = np.median((ys[cut] * zn[cut] - yn[cut] * zs[cut]) / (zn[cut] - zs[cut]))
     sole = y[z < 0.04]
     return turn if shin - sole.min() > sole.max() - shin else turn + 180
 
@@ -473,11 +478,11 @@ def bind(rig, objects, proxy, share, J):
         yield o, w
 
 
-def store(rig, o, w):
+def store(rig, o, w, names):
     w = np.where(w < np.sort(w, 1)[:, [-4]], 0, w)
     w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
     o.vertex_groups.clear()
-    for j, n in enumerate(NAMES):
+    for j, n in enumerate(names):
         g = o.vertex_groups.new(name=n)
         for i in np.nonzero(w[:, j] > 0.004)[0]:
             g.add([int(i)], float(w[i, j]), "REPLACE")
@@ -489,7 +494,7 @@ def store(rig, o, w):
 
 
 def backpack(solid, J):
-    """The box around a pack or tank, or None. Its bottom is a step in the outline of the back."""
+    """The boxes around a pack or tank, if any. Its bottom is a step in the outline of the back."""
     full, cell, low = solid.full, solid.cell, solid.low
     xs, ys, zs = (low[i] + (np.arange(full.shape[i]) + 0.5) * cell for i in range(3))
     mid = J["Hips"][0]
@@ -508,8 +513,34 @@ def backpack(solid, J):
         top = heights[i + ends[0]] if len(ends) else heights[-1]
         if top - heights[i] >= 0.15:
             bottom = heights[i] - 0.025
-            return (mid - 0.3, under + 0.015, bottom), (mid + 0.3, 9, top + 0.01)
-    return None
+            valve = hanging(solid, mid, bottom)
+            pack = (mid - 0.3, under + 0.015, bottom), (mid + 0.3, 9, top + 0.01)
+            return [pack, *valve]
+    return []
+
+
+def hanging(solid, mid, bottom):
+    """The box around a valve or strap end: narrow, under the pack, further out than the body.
+
+    Its soft edge is thin, so the coat right behind it stays with the hips."""
+    full, cell, low = solid.full, solid.cell, solid.low
+    xs, ys = (low[i] + (np.arange(full.shape[i]) + 0.5) * cell for i in range(2))
+    aside = np.abs(xs - mid)
+
+    def furthest(columns, z):
+        rows = np.nonzero(full[columns, :, int((z - low[2]) / cell)].any(0))[0]
+        return ys[rows[-1]] if len(rows) else -1
+
+    beside, end = [], bottom
+    while bottom - end < 0.15:
+        body = furthest((aside > 0.04) & (aside < 0.07), end)
+        if furthest(aside < 0.02, end) - body < 0.012:
+            break
+        beside.append(body)
+        end -= cell
+    if not beside:
+        return []
+    return [((mid - 0.035, max(beside) + 0.01, end + cell), (mid + 0.035, 9, bottom), 0.008)]
 
 
 def ease(x):
@@ -552,15 +583,18 @@ def tidy(share, points, J, solid):
 
 
 def stiffen(share, points, blocks):
-    """Parts that must not bend, such as a backpack or a pouch, follow one bone."""
-    for bone, a, b in blocks:
-        if bone not in NAMES:
-            fail(f"no bone is called {bone}; the bones are {', '.join(NAMES)}")
+    """Parts that must not bend, such as a backpack or a pouch, follow one bone, or a fixed mix."""
+    for bone, a, b, *soft in blocks:
+        parts = {bone: 1} if isinstance(bone, str) else bone
+        for name in parts:
+            if name not in NAMES:
+                fail(f"no bone is called {name}; the bones are {', '.join(NAMES)}")
         a, b = np.minimum(a, b), np.maximum(a, b)
         off = np.maximum(np.maximum(a - points, points - b), 0).max(1)
-        hold = np.clip(1 - off / 0.025, 0, 1)[:, None]
+        hold = np.clip(1 - off / (soft[0] if soft else 0.025), 0, 1)[:, None]
         one = np.zeros(len(NAMES))
-        one[NAMES.index(bone)] = 1
+        for name, part in parts.items():
+            one[NAMES.index(name)] = part
         share = share / np.maximum(share.sum(1, keepdims=True), 1e-9) * (1 - hold) + one * hold
     return share
 
@@ -606,7 +640,7 @@ def library():
         rows = np.cumsum(steps, axis=0) / 8192
         turns = rows[:, :-3].reshape(-1, len(NAMES), 4)
         turns = turns / np.linalg.norm(turns, axis=-1, keepdims=True)
-        clips[name] = (turns, rows[:, -3:], clip["loop"])
+        clips[name] = (turns, rows[:, -3:], clip)
     return np.array(packed["heads"]), clips
 
 
@@ -716,7 +750,7 @@ def lying(turned):
     return min(max(1.5 - 2 * abs((turned["Spine01"] @ Vector((0, 0, 1))).z), 0), 1)
 
 
-def animate(rig, clips, wanted, body):
+def animate(rig, clips, wanted, body, bends, holding):
     """Plays library clips on this body: each limb points where the library's does."""
     tall, skin, share, sides = body
     heads_of_library, clips = clips
@@ -789,7 +823,7 @@ def animate(rig, clips, wanted, body):
     for b in pose:
         b.rotation_mode = "QUATERNION"
     for name in wanted:
-        q, move, loop = clips[name]
+        q, move, clip = clips[name]
         move = move * size
         frames, spin = [], {}
         for f in range(len(q)):
@@ -826,11 +860,14 @@ def animate(rig, clips, wanted, body):
                 pose[n].keyframe_insert("rotation_quaternion", frame=f, group=n)
             pose["Hips"].location = rest["Hips"].inverted() @ Vector(move[f])
             pose["Hips"].keyframe_insert("location", frame=f, group="Hips")
+        key_hands(rig, bends, clip, holding, len(q))
         track = rig.animation_data.nla_tracks.new()
         track.name = name
         track.strips.new(name, 0, action)
         rig.animation_data.action = None
-        done.append({"animation": name, "loop": loop, "seconds": round((len(q) - 1) / 30, 2)})
+        done.append(
+            {"animation": name, "loop": clip["loop"], "seconds": round((len(q) - 1) / 30, 2)}
+        )
     for b in pose:
         b.matrix_basis = Matrix()
     return done
@@ -936,11 +973,17 @@ share = tidy(share, skin, J, solid)
 blocks = [(b["bone"], b["from"], b["to"]) for b in P.get("stiff") or []]
 pack = backpack(solid, J)
 if pack:
-    blocks.insert(0, ("Spine02", *pack))
+    # A tank with a valve hangs down to the belt, so it follows the waist more than the chest.
+    bone = {"Spine01": 0.7, "Spine02": 0.3} if len(pack) > 1 else "Spine02"
+    blocks[:0] = [(bone, *box) for box in pack]
     notes.append("the part on the back is held stiff, as a backpack")
 share = stiffen(share, skin, blocks)
-for o, w in list(bind(rig, skins, proxy, share, J)):
-    store(rig, o, w)
+weights = [w for _, w in bind(rig, skins, proxy, share, J)]
+wrists = {s: [J[s + n] for n in ("Hand", "HandEnd")] for s in SIDES}
+weights, names, bends, told = add_hands(rig, skins, weights, NAMES, wrists)
+notes += told
+for o, w in zip(skins, weights, strict=True):
+    store(rig, o, w, names)
 bpy.data.objects.remove(proxy)
 tall = P.get("height_meters", 1.7)
 bpy.ops.object.select_all(action="DESELECT")
@@ -950,7 +993,9 @@ wanted = P.get("clips") or ["idle", "walk", "run"]
 some = np.linspace(0, len(skin) - 1, min(len(skin), 6000)).astype(int)
 share = share[some] / np.maximum(share[some].sum(1, keepdims=True), 1e-9)
 sides = {s: far * tall for s, far in girth(solid, J).items()}
-done = animate(rig, library(), wanted, (tall, skin[some] * tall, share, sides))
+done = animate(
+    rig, library(), wanted, (tall, skin[some] * tall, share, sides), bends, P.get("hold") or []
+)
 export_glb(os.path.join(OUT, "model.glb"), [rig, *skins])
 if P.get("preview", True):
     preview(rig, skins, done, tall)

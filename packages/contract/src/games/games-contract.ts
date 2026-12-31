@@ -1,10 +1,11 @@
 import { z } from "zod";
 
-import { protectedBase, publicBase, requiresScope } from "../base.ts";
+import { anyAdminBase, protectedBase, publicBase, requiresScope } from "../base.ts";
 import { documented } from "../openapi.ts";
 import {
   browseInput,
   browseOutput,
+  coverInput,
   deleteInput,
   deployInput,
   forkInput,
@@ -107,6 +108,19 @@ export const gamesContract = {
     )
     .input(browseInput)
     .output(browseOutput),
+
+  cover: anyAdminBase
+    .meta(requiresScope("games:write"))
+    .meta(
+      documented({
+        description:
+          "Takes a cover video for a game the site features: a short silent loop of play. Returns `upload`, a signed URL to PUT exactly that video to within 15 minutes, and `coverUrl`, where the game's own address serves it from then on. Covers are kept apart from deployments, so a deploy never removes one, and a new video gets a new `coverUrl`. Admins only.",
+        errors: [403, 404],
+        summary: "Upload a game's cover video",
+      }),
+    )
+    .input(coverInput)
+    .output(z.object({ coverUrl: z.url(), upload: presignedUpload })),
 
   delete: protectedBase
     .meta(requiresScope("games:write"))

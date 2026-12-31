@@ -32,14 +32,15 @@ import type { GameDiagnostics } from "./game.ts";
 import { IS_TOUCH, Input } from "./input.ts";
 import { pauseOverlay, setSolo } from "./pause-overlay.ts";
 import { stampPieces } from "./render/forts.ts";
-import { COAT_NAMES } from "./render/palette.ts";
 import { Stage } from "./render/stage.ts";
 import { View } from "./render/view.ts";
+import { COATS, FURS, SHEEP_BREEDS, WOLF_BREEDS, sheepBreed, wolfBreed } from "./shared/breeds.ts";
+import type { Picks } from "./shared/breeds.ts";
 import { FALLBACK_MS, ROOM_ID, SEATS } from "./shared/constants.ts";
 import { Hud } from "./ui/hud.ts";
 import { Studio } from "./ui/portraits.ts";
 
-const LOOK_KEY = "flockfort:look";
+const PICKS_KEY = "flockfort:picks";
 const NAME_KEY = "flockfort:name";
 const SEAT_KEY = "flockfort:seat";
 const AWAY_MS = 1500;
@@ -57,6 +58,28 @@ const savedName = () => {
   writeStored(NAME_KEY, given);
 
   return given;
+};
+
+const some = (n: number) => Math.floor(Math.random() * n);
+
+const savedPicks = () => {
+  const [sheep = "", coat = "", wolf = "", fur = ""] = (readStored(PICKS_KEY) ?? "").split(",");
+
+  if (sheep === "") {
+    return {
+      coat: some(COATS),
+      fur: some(FURS),
+      sheep: SHEEP_BREEDS[some(SHEEP_BREEDS.length)] ?? "mason",
+      wolf: WOLF_BREEDS[some(WOLF_BREEDS.length)] ?? "brute",
+    } satisfies Picks;
+  }
+
+  return {
+    coat: (Number(coat) || 0) % COATS,
+    fur: (Number(fur) || 0) % FURS,
+    sheep: sheepBreed(sheep),
+    wolf: wolfBreed(wolf),
+  } satisfies Picks;
 };
 
 const container = document.querySelector("#game");
@@ -128,38 +151,43 @@ const input = new Input(renderer.domElement);
 const stage = new Stage(renderer);
 const stamps = stampPieces();
 const name = savedName();
-const savedLook = Number(readStored(LOOK_KEY) ?? Number.NaN);
-
-const look =
-  Number.isInteger(savedLook) && savedLook >= 0 && savedLook < 8
-    ? savedLook
-    : Math.floor(Math.random() * 8);
-
-const showLook = () => {
-  const now = game?.currentLook ?? look;
-  hud.setLook(`${COAT_NAMES[now] ?? "Poppy"} scarf`, now);
-};
+const picks = savedPicks();
 
 const studio = new Studio(renderer);
 
-const hud = new Hud(studio, stamps, name, {
+const hud = new Hud(studio, stamps, name, picks, {
   onCommand: (id) => {
     input.command(id);
-  },
-  onLook: (step) => {
-    game?.cycleLook(step);
-    writeStored(LOOK_KEY, String(game?.currentLook ?? 0));
-    showLook();
   },
   onName: (text) => {
     game?.setName(text);
     writeStored(NAME_KEY, text.trim());
   },
-  onPick: (slot) => {
-    input.pick(slot);
+  onDone: () => {
+    begin();
+  },
+  onPick: (chosen) => {
+    game?.choose(chosen);
+    const { coat, fur, sheep, wolf } = chosen;
+    writeStored(PICKS_KEY, [sheep, coat, wolf, fur].join(","));
   },
   onPlay: () => {
-    begin();
+    unlockAudio();
+    playClick();
+    pick();
+  },
+  onRepick: () => {
+    playClick();
+    hud.picker.show(true);
+  },
+  onSlot: (slot) => {
+    input.pick(slot);
+  },
+  onStep: (team) => {
+    if (game) {
+      game.picking = team;
+      hud.showPicking(team !== null);
+    }
   },
   sound: {
     get: isMuted,
@@ -189,15 +217,25 @@ resize();
 
 window.addEventListener("resize", resize);
 
-game = new Game(view, client, input, hud, { look, name, was: lastSeat() });
+game = new Game(view, client, input, hud, { name, picks, was: lastSeat() });
 
 game.autopilot = params.has("auto");
-
-showLook();
 
 hud.showTitle(true);
 
 input.setTouchVisible(false);
+
+const pick = () => {
+  if (game === null || game.playing) {
+    return;
+  }
+
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
+
+  hud.picker.show(false);
+};
 
 const begin = () => {
   if (game === null || game.playing) {
@@ -227,7 +265,7 @@ window.addEventListener("keydown", (event) => {
 
   if (event.code === "Enter" && !event.repeat && game !== null && !game.playing) {
     event.preventDefault();
-    begin();
+    pick();
   }
 });
 
@@ -329,7 +367,11 @@ renderer.setAnimationLoop((time) => {
   }
 
   if (!game.playing && input.confirm()) {
-    begin();
+    if (hud.picker.open) {
+      hud.picker.advance();
+    } else {
+      pick();
+    }
   }
 
   if (!away) {

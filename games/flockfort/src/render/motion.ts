@@ -1,4 +1,4 @@
-import { BITE_WINDUP, FLIGHT } from "../shared/constants.ts";
+import { BITE_WINDUP, CHARGE_WIND, FLIGHT } from "../shared/constants.ts";
 
 const SNAP = 0.08;
 const REAR = BITE_WINDUP - SNAP;
@@ -106,6 +106,39 @@ export const heave = (since: number) => {
   return since < 0.2 ? -1 + ((since - 0.13) / 0.07) * 2 : ((0.5 - since) / 0.3) ** 1.5;
 };
 
+/** When a pounding body's fists meet the ground. */
+export const POUND = 0.26;
+
+/** A pound over its time: -1 reared up with fists high, 1 driven into the ground, back to 0. */
+export const pound = (since: number) => {
+  if (since < 0 || since > 0.85) {
+    return 0;
+  }
+
+  if (since < POUND - 0.07) {
+    return -Math.sin((since / (POUND - 0.07)) * Math.PI * 0.5);
+  }
+
+  if (since < POUND) {
+    return -1 + ((since - POUND + 0.07) / 0.07) * 2;
+  }
+
+  return since < 0.45 ? 1 : ((0.85 - since) / 0.4) ** 1.5;
+};
+
+/** A headlong run over its time: -1 leaning back for it, 1 head down and arms back. */
+export const ram = (since: number, long: number) => {
+  if (since < -CHARGE_WIND || since > long + 0.22) {
+    return 0;
+  }
+
+  if (since < 0) {
+    return -Math.sin(Math.min(1, (since + CHARGE_WIND) / 0.1) * Math.PI * 0.5);
+  }
+
+  return Math.min(1, since / 0.06, (long + 0.22 - since) / 0.22);
+};
+
 const BREATH = 0.22;
 const HOWL = 0.88;
 
@@ -210,7 +243,7 @@ export const flownAt = (toss: number) => {
 };
 
 /** The beats of a howl: a ring leaves on each, and the body throbs with it. */
-export const CALLS = [0.25, 0.42, 0.59];
+export const CALLS = [0.25, 0.42, 0.59] as const;
 
 /** How hard a howling body throbs now, 0 to 1. */
 export const throb = (since: number) =>

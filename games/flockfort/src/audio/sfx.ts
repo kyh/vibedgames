@@ -1,5 +1,8 @@
 import { createMuteSetting } from "@repo/embed";
 
+import { ABILITIES } from "../shared/breeds.ts";
+import type { Ability } from "../shared/breeds.ts";
+
 const savedSound = createMuteSetting("flockfort");
 
 let ctx: AudioContext | null = null;
@@ -226,9 +229,168 @@ export const playBoulder = (place: Place) => {
   hiss(b, 300, [0, 0.5], 0.9);
 };
 
-export const playHoney = (place: Place) => {
-  const b = bus("honey", 0.1, place, 0.5);
-  tone(b, "sine", [500, 180], [0, 0.18], 0.5);
+const strike = (place: Place) => {
+  const b = bus("strike", 0.15, place, 1);
+  tone(b, "sine", [150, 32], [0.24, 0.42], 1);
+  hiss(b, 420, [0.24, 0.34], 0.8);
+  hiss(b, 1800, [0.26, 0.12], 0.35);
+  tone(b, "triangle", [160, 330], [0, 0.22], 0.25);
+};
+
+const POWERS: Record<Ability, (place: Place) => void> = {
+  bola: (place) => {
+    const b = bus("bola", 0.1, place, 0.6);
+
+    for (const i of [0, 1, 2]) {
+      hiss(b, 1500 + i * 500, [i * 0.09, 0.1], 0.45);
+    }
+
+    tone(b, "triangle", [300, 160], [0.3, 0.16], 0.6);
+  },
+  charge: (place) => {
+    const b = bus("charge", 0.1, place, 0.85);
+    tone(b, "sawtooth", [90, 210], [0, 0.4], 0.35);
+
+    for (const i of [0, 1, 2, 3, 4]) {
+      tone(b, "sine", [140, 60], [i * 0.075, 0.08], 0.7);
+    }
+  },
+  cloak: (place) => {
+    const b = bus("cloak", 0.1, place, 0.55);
+    hiss(b, 3200, [0, 0.45], 0.35);
+    tone(b, "sine", [760, 190], [0, 0.45], 0.4);
+  },
+  fetch: (place) => {
+    const b = bus("fetch", 0.1, place, 0.6);
+    tone(b, "sine", [900, 1500], [0, 0.12], 0.5);
+    tone(b, "sine", [1500, 1100], [0.13, 0.16], 0.5);
+  },
+  howl: (place) => {
+    playHowl(place);
+  },
+  hunt: (place) => {
+    playHowl(place);
+    const b = bus("hunt", 0.5, { ...place, near: Math.max(0.5, place.near) }, 0.7);
+    tone(b, "triangle", [330, 700], [0.3, 0.5], 0.4);
+    tone(b, "triangle", [440, 880], [0.6, 0.6], 0.35);
+  },
+  nightfall: (place) => {
+    const b = bus("nightfall", 0.5, { ...place, near: 1 }, 0.8);
+
+    for (const [i, f] of [440, 349, 294, 220].entries()) {
+      tone(b, "sine", [f, f * 0.98], [i * 0.16, 1.1], 0.35);
+    }
+  },
+  pup: (place) => {
+    const b = bus("pup", 0.1, place, 0.6);
+    tone(b, "square", [520, 760], [0, 0.07], 0.22);
+    tone(b, "square", [560, 820], [0.12, 0.08], 0.22);
+  },
+  quake: (place) => {
+    strike(place);
+    const b = bus("quake", 0.5, { ...place, near: Math.max(0.5, place.near) }, 0.9);
+    tone(b, "sine", [58, 34], [0.2, 1.5], 0.9);
+    hiss(b, 180, [0.2, 1.4], 0.7);
+  },
+  rally: (place) => {
+    const b = bus("rally", 0.1, place, 0.8);
+
+    for (const [i, f] of [150, 150, 200].entries()) {
+      tone(b, "sine", [f, f * 0.6], [i * 0.13, 0.16], 0.9);
+    }
+
+    tone(b, "sawtooth", [220, 330], [0.1, 0.4], 0.2);
+  },
+  scent: (place) => {
+    const b = bus("scent", 0.1, place, 0.55);
+    hiss(b, 900, [0, 0.13], 0.6);
+    hiss(b, 1100, [0.18, 0.13], 0.6);
+    tone(b, "sine", [380, 620], [0.32, 0.3], 0.35);
+  },
+  slam: strike,
+};
+
+/** A wolf's ability going off. */
+export const playPower = (kind: string, place: Place) => {
+  const ability = ABILITIES.find((a) => a === kind);
+
+  if (ability) {
+    POWERS[ability](place);
+  }
+};
+
+const WORKS = new Map<string, (place: Place) => void>([
+  [
+    "bell",
+    (place) => {
+      const b = bus("tower", 0.3, place, 0.75);
+
+      for (const f of [330, 662, 990]) {
+        tone(b, "sine", [f, f], [0, 1.1], 0.35);
+      }
+    },
+  ],
+  [
+    "bellows",
+    (place) => {
+      const b = bus("bellows", 0.1, place, 0.7);
+      hiss(b, 700, [0, 0.4], 0.8);
+      tone(b, "sine", [240, 90], [0, 0.35], 0.4);
+    },
+  ],
+  [
+    "coil",
+    (place) => {
+      const b = bus("coil", 0.1, place, 0.7);
+      tone(b, "sawtooth", [1600, 160], [0, 0.18], 0.35);
+      hiss(b, 4200, [0, 0.16], 0.7);
+    },
+  ],
+  [
+    "decoy",
+    (place) => {
+      const b = bus("decoy", 0.1, place, 0.75);
+      tone(b, "square", [620, 240], [0, 0.16], 0.25);
+      hiss(b, 2400, [0.02, 0.3], 0.6);
+    },
+  ],
+  [
+    "hive",
+    (place) => {
+      const b = bus("honey", 0.1, place, 0.5);
+      tone(b, "sine", [500, 180], [0, 0.18], 0.5);
+    },
+  ],
+  [
+    "spikes",
+    (place) => {
+      const b = bus("spikes", 0.1, place, 0.65);
+      tone(b, "triangle", [900, 420], [0, 0.09], 0.5);
+      tone(b, "sawtooth", [420, 620], [0.05, 0.14], 0.2);
+    },
+  ],
+]);
+
+/** A building doing its job. */
+export const playWork = (kind: string, place: Place) => {
+  WORKS.get(kind)?.(place);
+};
+
+/** A wolf's ability gaining a rank. */
+export const playLevel = () => {
+  const b = bus("level", 0.1, HERE, 0.55);
+
+  for (const [i, f] of [587, 784, 988].entries()) {
+    tone(b, "triangle", [f, f], [i * 0.06, 0.22], 0.4);
+  }
+};
+
+/** Another layer, or something set on a wall. */
+export const playStack = (place: Place) => {
+  const b = bus("stack", 0.05, place, 0.7);
+  tone(b, "sine", [230, 110], [0.05, 0.1], 0.9);
+  tone(b, "triangle", [660, 990], [0.09, 0.14], 0.35);
+  hiss(b, 1400, [0.05, 0.06], 0.3);
 };
 
 export const playBuy = () => {
@@ -242,6 +404,32 @@ export const playBell = () => {
 
   for (const f of [392, 784, 1176]) {
     tone(b, "sine", [f, f], [0, 1.4], 0.35);
+  }
+};
+
+/** A close call: three quick bells going up. */
+export const playFeat = (place: Place) => {
+  const b = bus("feat", 0.3, place, 0.75);
+
+  for (const [i, f] of [784, 1175, 1568].entries()) {
+    tone(b, "triangle", [f, f * 1.01], [0.04 + i * 0.055, 0.32], 0.4);
+    tone(b, "sine", [f * 2, f * 2], [0.04 + i * 0.055, 0.2], 0.12);
+  }
+};
+
+export const playRewind = () => {
+  const b = bus("rewind", 1, HERE, 0.7);
+  tone(b, "triangle", [880, 196], [0, 0.34], 0.35);
+  tone(b, "sine", [196, 392], [0.3, 0.3], 0.45);
+  tone(b, "triangle", [392, 587], [0.42, 0.5], 0.4);
+};
+
+export const playRage = () => {
+  const b = bus("rage", 1, HERE, 0.8);
+
+  for (const [i, f] of [180, 220, 262].entries()) {
+    tone(b, "triangle", [f, f * 2.3], [i * 0.16, 0.5], 0.4);
+    tone(b, "triangle", [f * 2.3, f * 1.7], [i * 0.16 + 0.46, 0.9], 0.36);
   }
 };
 

@@ -33,7 +33,6 @@ vg games source <slug> [--out dir]   # a game's source as last deployed (yours, 
 vg games update <slug> [--name] [--remixable|--no-remixable]   # rename a game or share its source
 vg references search [query] [--kind prefab|model|capture] [--engine three|phaser] [--tag impact]  # prefabs (ready-made code, such as effects) and 3D models to copy into a game, captures of games to study (no login)
 vg references get <id> [--out <dir>]  # copy a prefab's source to src/prefabs or a model to public/models, and its frames to art/references
-vg references add <path...>  # add screenshots, recordings, or folders of prefabs and models, to the library in private (admins)
 vg fork <slug> [target]  # fork a remixable game's source into a new game of yours
 vg skills [name] [--file <path>]  # list skills or read a skill or reference online
 vg credits            # credit balance + recent usage
@@ -73,36 +72,35 @@ vg distribute <target>  # package for a portal, iOS or Android
   names the flag to pass instead of waiting for input.
 - **One command per operation.** Replace spaces and hyphens with underscores to get the MCP tool name. The CLI and MCP share the API procedures below.
 
-| `vg` command                                            | MCP tool                                 | API procedure                                                                                |
-| ------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `vg deploy`                                             | `deploy`                                 | `games.deploy`                                                                               |
-| `vg games list`                                         | `games_list`                             | `games.list`                                                                                 |
-| `vg games delete`                                       | `games_delete`                           | `games.delete`                                                                               |
-| `vg games browse`                                       | `games_browse`                           | `games.browse`                                                                               |
-| `vg games source`                                       | `games_source`                           | `games.source`                                                                               |
-| `vg games update`                                       | `games_update`                           | `games.update`                                                                               |
-| `vg references search\|get`                             | `references_<same>`                      | `references.search`, `references.get`                                                        |
-| `vg references add`                                     | (none: a local file, admins only)        | `references.addCapture`, `references.addPrefab`, `references.addModel`, `references.process` |
-| `vg fork`                                               | `fork`                                   | `games.fork`                                                                                 |
-| `vg generate run`, `vg generate models\|schema\|docs`   | (none, see below)                        | `generate.<same>`                                                                            |
-| `vg generate <pricing\|upload>`                         | `generate_<same>`                        | `generate.<same>`                                                                            |
-| `vg generate <image\|video\|3d\|…>`                     | `generate_<same>` (`-` as `_`)           | `generate.image`, `generate.model3d`, …                                                      |
-| `vg job status`                                         | `job_status`                             | `asset.status` or `generate.status`                                                          |
-| `vg blender <command>`                                  | `blender_<command>`                      | `asset.blenderSession`, `asset.blenderLook`, …                                               |
-| `vg blender render`                                     | `blender_render`                         | `asset.blenderRender` for scenes, `asset.render` for files                                   |
-| `vg blender export`                                     | `blender_export`                         | `asset.blenderExport` for scenes, `asset.fbxToGlb` for files                                 |
-| `vg blender bake`, `vg blender add-animations`          | `blender_bake`, `blender_add_animations` | `asset.bake`, `asset.addAnimations`                                                          |
-| `vg blender low-poly`, `vg blender repaint`             | `blender_low_poly`, `blender_repaint`    | `asset.lowPoly`, `asset.repaint`                                                             |
-| `vg blender rig`                                        | `blender_rig`                            | `asset.rig`                                                                                  |
-| `vg asset inspect\|optimize`                            | `asset_<same>`                           | `asset.<same>`                                                                               |
-| `vg asset <recipe>` (`video-to-sheet`, …)               | `asset_<recipe>` (`-` as `_`)            | `asset.videoToSheet`, …                                                                      |
-| `vg asset <tool> --where cloud` (`pack-spritesheet`, …) | `asset_<tool>` (`-` as `_`)              | `asset.packSpritesheet`, …                                                                   |
-| `vg playtest run`                                       | `playtest_run`                           | `playtest.run`                                                                               |
-| `vg check canvas\|scripted-playtest`                    | `check`                                  | `playtest.check`                                                                             |
-| `vg credits`                                            | `credits` (balance only)                 | `credits.me`                                                                                 |
-| `vg report issue`                                       | `report_issue`                           | `report.issue`                                                                               |
-| `vg skills [name] [--file <path>]`                      | `skills`                                 | (`/.well-known/agent-skills`)                                                                |
-| `vg whoami`                                             | `whoami`                                 | `auth.me`                                                                                    |
+| `vg` command                                            | MCP tool                                 | API procedure                                                |
+| ------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------ |
+| `vg deploy`                                             | `deploy`                                 | `games.deploy`                                               |
+| `vg games list`                                         | `games_list`                             | `games.list`                                                 |
+| `vg games delete`                                       | `games_delete`                           | `games.delete`                                               |
+| `vg games browse`                                       | `games_browse`                           | `games.browse`                                               |
+| `vg games source`                                       | `games_source`                           | `games.source`                                               |
+| `vg games update`                                       | `games_update`                           | `games.update`                                               |
+| `vg references search\|get`                             | `references_<same>`                      | `references.search`, `references.get`                        |
+| `vg fork`                                               | `fork`                                   | `games.fork`                                                 |
+| `vg generate run`, `vg generate models\|schema\|docs`   | (none, see below)                        | `generate.<same>`                                            |
+| `vg generate <pricing\|upload>`                         | `generate_<same>`                        | `generate.<same>`                                            |
+| `vg generate <image\|video\|3d\|…>`                     | `generate_<same>` (`-` as `_`)           | `generate.image`, `generate.model3d`, …                      |
+| `vg job status`                                         | `job_status`                             | `asset.status` or `generate.status`                          |
+| `vg blender <command>`                                  | `blender_<command>`                      | `asset.blenderSession`, `asset.blenderLook`, …               |
+| `vg blender render`                                     | `blender_render`                         | `asset.blenderRender` for scenes, `asset.render` for files   |
+| `vg blender export`                                     | `blender_export`                         | `asset.blenderExport` for scenes, `asset.fbxToGlb` for files |
+| `vg blender bake`, `vg blender add-animations`          | `blender_bake`, `blender_add_animations` | `asset.bake`, `asset.addAnimations`                          |
+| `vg blender low-poly`, `vg blender repaint`             | `blender_low_poly`, `blender_repaint`    | `asset.lowPoly`, `asset.repaint`                             |
+| `vg blender rig`                                        | `blender_rig`                            | `asset.rig`                                                  |
+| `vg asset inspect\|optimize`                            | `asset_<same>`                           | `asset.<same>`                                               |
+| `vg asset <recipe>` (`video-to-sheet`, …)               | `asset_<recipe>` (`-` as `_`)            | `asset.videoToSheet`, …                                      |
+| `vg asset <tool> --where cloud` (`pack-spritesheet`, …) | `asset_<tool>` (`-` as `_`)              | `asset.packSpritesheet`, …                                   |
+| `vg playtest run`                                       | `playtest_run`                           | `playtest.run`                                               |
+| `vg check canvas\|scripted-playtest`                    | `check`                                  | `playtest.check`                                             |
+| `vg credits`                                            | `credits` (balance only)                 | `credits.me`                                                 |
+| `vg report issue`                                       | `report_issue`                           | `report.issue`                                               |
+| `vg skills [name] [--file <path>]`                      | `skills`                                 | (`/.well-known/agent-skills`)                                |
+| `vg whoami`                                             | `whoami`                                 | `auth.me`                                                    |
 
 Local-only commands (`new`, `init`, `update`, `config`, `login`, `logout`,
 `distribute`, `completions`, `vg animation`, `vg asset tilemap-editor`, the interactive `vg playtest`

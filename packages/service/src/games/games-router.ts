@@ -3,7 +3,7 @@ import { deployment, deploymentFile, game } from "@repo/db/drizzle-schema";
 import type { PresignedFile } from "@repo/contract/games/games-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { contentTypeForPath } from "@repo/contract/games/content-types";
-import { gameOrigin } from "@repo/contract/games/game-origin";
+import { COVER_PATH, coverKey, gameOrigin } from "@repo/contract/games/game-origin";
 import type { Db } from "@repo/db/drizzle-client";
 import {
   fileSchema,
@@ -13,11 +13,11 @@ import {
 } from "@repo/contract/games/games-schema";
 import { ORPCError } from "@orpc/server";
 
-import { os, requireSession } from "../orpc.ts";
+import { os, requireAdmin, requireSession } from "../orpc.ts";
 import type { DecodedFile } from "./inline-files.ts";
 import { decodeInlineFiles, sha256Hex } from "./inline-files.ts";
 import type { R2Config, UrlSigning } from "../storage/signed-urls.ts";
-import { deletePrefix, signUploadUrl } from "../storage/signed-urls.ts";
+import { deletePrefix, signDirectUploadUrl, signUploadUrl } from "../storage/signed-urls.ts";
 import type { ArtifactsConfig } from "../source/artifacts.ts";
 import { deleteRepo, ensureRepo, repoName, shallowFork } from "../source/artifacts.ts";
 import { browseGames } from "./browse.ts";
@@ -61,6 +61,8 @@ const INSERT_BATCH_SIZE = 10;
 
 const publicGameUrl = (productionURL: string | undefined, slug: string) =>
   gameOrigin(productionURL ?? "https://www.vibedgames.com", slug);
+
+const COVER_EXTENSIONS = { "video/mp4": "mp4", "video/webm": "webm" } as const;
 
 const claimGame = async (
   db: Db,
@@ -559,10 +561,37 @@ const claimFork = async (
 };
 
 const authed = os.games.use(requireSession);
+const admin = authed.use(requireAdmin);
 
 export const gamesRouter = {
   /** The site's featured games, filtered by `query` words (all must match) and `tag`. */
   browse: os.games.browse.handler(({ input }) => browseGames(input)),
+
+  /**
+   * Signs the upload of a cover video, named by its contents and kept beside the game's deployments.
+   * It goes straight to R2 where the Worker holds a storage key, else through `/api/upload`.
+   */
+  cover: admin.cover.handler(async ({ context, input: { contentType, sha256, size, slug } }) => {
+    const { s3 } = requireR2(context.r2);
+    const row = await context.db.query.game.findFirst({ where: { slug } });
+
+    if (!row) {
+      throw new ORPCError("NOT_FOUND", { message: `No game "${slug}" yet: deploy it first.` });
+    }
+
+    const file = `${sha256.slice(0, 16)}.${COVER_EXTENSIONS[contentType]}`;
+    const key = coverKey(row.id, file);
+
+    const url =
+      s3 === undefined
+        ? await signUploadUrl({ contentType, key, signing: requireSigning(context.signing) })
+        : await signDirectUploadUrl({ contentType, key, s3, size });
+
+    return {
+      coverUrl: `${publicGameUrl(context.productionURL, slug)}${COVER_PATH}${file}`,
+      upload: { headers: { "content-type": contentType }, url },
+    };
+  }),
 
   /**
    * Hard-delete a game: drop the game row (cascades to deployment +

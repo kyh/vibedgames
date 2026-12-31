@@ -1,3 +1,5 @@
+import { AwsV4Signer } from "aws4fetch";
+
 /**
  * Minimal structural view of the R2 binding methods this package (and, through
  * `R2Config`, the web app's R2 proxy routes) uses. Declared here rather than
@@ -32,11 +34,20 @@ export interface R2BucketLike {
   ) => Promise<{ key: string } | null>;
 }
 
+/** The bucket's S3 address and a key for it, for the uploads that skip the Worker. */
+export interface S3Access {
+  accessKeyId: string;
+  bucketUrl: string;
+  secretAccessKey: string;
+}
+
 /** The bucket that games, source archives and stored files live in, as the Worker binds it. */
 export interface R2Config {
   bucket: R2BucketLike;
   /** The one origin that serves the bucket's stored files, at `/files/`. */
   siteUrl: string;
+  /** Unset where the Worker holds no storage key: local dev and Previews. */
+  s3?: S3Access;
 }
 
 /**
@@ -118,6 +129,40 @@ export const signUploadUrl = async ({
   );
 
   return url.toString();
+};
+
+/** A signed R2 URL for one PUT of exactly `size` bytes of `contentType` to one key, past the Worker. */
+export const signDirectUploadUrl = async ({
+  contentType,
+  expiresInSeconds = 900,
+  key,
+  s3: { accessKeyId, bucketUrl, secretAccessKey },
+  size,
+}: {
+  contentType: string;
+  expiresInSeconds?: number;
+  key: string;
+  s3: S3Access;
+  size: number;
+}) => {
+  const url = new URL(`${bucketUrl}/${key.split("/").map(encodeURIComponent).join("/")}`);
+  url.searchParams.set("X-Amz-Expires", String(expiresInSeconds));
+
+  const signer = new AwsV4Signer({
+    accessKeyId,
+    allHeaders: true,
+    headers: { "content-length": String(size), "content-type": contentType },
+    method: "PUT",
+    region: "auto",
+    secretAccessKey,
+    service: "s3",
+    signQuery: true,
+    url: url.toString(),
+  });
+
+  const signed = await signer.sign();
+
+  return signed.url.toString();
 };
 
 /** What a signed `/api/upload` URL allows, or why it allows nothing. */

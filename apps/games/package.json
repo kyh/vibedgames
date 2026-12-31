@@ -12,11 +12,11 @@
     "clean": "rm -rf .cloudflare .turbo .wrangler dist node_modules"
   },
   "dependencies": {
+    "@repo/contract": "workspace:^",
     "@repo/db": "workspace:^"
   },
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
-    "@repo/contract": "workspace:^",
     "@types/node": "catalog:",
     "cf": "catalog:",
     "miniflare": "5.20261217.1",

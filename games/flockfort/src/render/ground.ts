@@ -23,6 +23,7 @@ import {
 import { cutHills, kerbGrass, markers, slabStones, stairsOf, stairStones } from "./cliffs.ts";
 import type { Slab } from "./cliffs.ts";
 import { lie, setLie } from "./lie.ts";
+import { traceGround } from "./strokes.ts";
 import { BLADES, MEADOW, bareness, survey } from "./meadow.ts";
 import { FIELD, finish, painted } from "./paint.ts";
 import { PAINT as P } from "./palette.ts";
@@ -667,6 +668,7 @@ export class Ground {
     this.culledAt.set(Infinity, 0, 0);
     this.set.clear();
     setLie(world.field.relief);
+    traceGround();
     const { brows, face, lawn, slabs } = cutHills(world.field.relief, world.seed);
     this.tops.geometry.dispose();
     this.face.geometry.dispose();

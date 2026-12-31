@@ -72,6 +72,15 @@ const authFor = (
   return auth;
 };
 
+const s3AccessOf = ({
+  R2_ACCESS_KEY_ID: accessKeyId = "",
+  R2_BUCKET_URL: bucketUrl,
+  R2_SECRET_ACCESS_KEY: secretAccessKey = "",
+}: Env) =>
+  accessKeyId === "" || secretAccessKey === ""
+    ? undefined
+    : { accessKeyId, bucketUrl, secretAccessKey };
+
 export const getServerContext = () => {
   const env = getCloudflareEnv();
   const db = createDb(env.DB);
@@ -87,6 +96,7 @@ export const getServerContext = () => {
 
   const r2: R2Config = {
     bucket: env.GAMES_BUCKET,
+    s3: s3AccessOf(env),
     siteUrl: isLocalhost ? baseUrl : productionUrl,
   };
 

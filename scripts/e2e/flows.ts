@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { CLI_OAUTH_CLIENT_ID, CLI_OAUTH_SCOPES } from "@repo/contract/cli";
@@ -128,8 +130,49 @@ const checkPoster = async (page: Page, width: number, height: number) => {
 
 const ADMIN_EMAIL = "admin@vibedgames.com";
 
-const fixture = (name: string) =>
-  readFileSync(path.join(import.meta.dirname, "fixtures", name)).toString("base64");
+const SPARK = "e2e-spark";
+
+const packSpark = (name: string) => {
+  const library = mkdtempSync(path.join(tmpdir(), "e2e-spark-"));
+  const folder = path.join(library, SPARK);
+  const archive = path.join(library, "spark.tgz");
+  const fixtures = path.join(import.meta.dirname, "fixtures");
+
+  try {
+    mkdirSync(folder);
+    copyFileSync(path.join(fixtures, "spark.mp4"), path.join(folder, "preview.mp4"));
+    copyFileSync(path.join(fixtures, "spark.jpg"), path.join(folder, "sheet.jpg"));
+    writeFileSync(path.join(folder, `${SPARK}.ts`), "export const spark = 1;");
+    writeFileSync(
+      path.join(folder, "prefab.json"),
+      JSON.stringify({
+        controls: [],
+        cost: { draw_calls: 1, particles: 0 },
+        credit: null,
+        description: "A spark for the end-to-end flow.",
+        duration_ms: 2000,
+        engine: "phaser",
+        id: SPARK,
+        name,
+        notes: [],
+        tags: ["impact"],
+        timings: [{ at_ms: 1000, what: "It lands" }],
+        usage: "spark()",
+      }),
+    );
+    execFileSync("tar", ["-czf", archive, "-C", library, SPARK]);
+
+    return readFileSync(archive);
+  } finally {
+    rmSync(library, { recursive: true });
+  }
+};
+
+const uploadSlot = z.object({
+  fileUrl: z.url(),
+  headers: z.record(z.string(), z.string()),
+  uploadUrl: z.url(),
+});
 
 const addSpark = async (page: Page, baseUrl: string, name: string) => {
   const headers = { origin: baseUrl };
@@ -143,26 +186,24 @@ const addSpark = async (page: Page, baseUrl: string, name: string) => {
     throw new Error(`no admin session: HTTP ${signedIn.status()}`);
   }
 
-  const added = await page.request.post(`${baseUrl}/api/v1/references/addPrefab`, {
-    data: {
-      prefab: {
-        controls: [],
-        cost: { draw_calls: 1, particles: 0 },
-        credit: null,
-        description: "A spark for the end-to-end flow.",
-        duration_ms: 2000,
-        engine: "phaser",
-        id: "e2e-spark",
-        name,
-        notes: [],
-        tags: ["impact"],
-        timings: [{ at_ms: 1000, what: "It lands" }],
-        usage: "spark()",
-      },
-      files: [{ content: "export const spark = 1;", path: "e2e-spark/e2e-spark.ts" }],
-      preview: fixture("spark.mp4"),
-      sheet: fixture("spark.jpg"),
-    },
+  const reserved = await page.request.post(`${baseUrl}/api/v1/generate/upload`, {
+    data: { contentType: "application/gzip", fileName: "spark.tgz" },
+    headers,
+  });
+
+  const slot = uploadSlot.parse(await reserved.json());
+
+  const sent = await page.request.put(slot.uploadUrl, {
+    data: packSpark(name),
+    headers: slot.headers,
+  });
+
+  if (!sent.ok()) {
+    throw new Error(`the prefab did not upload: HTTP ${sent.status()}`);
+  }
+
+  const added = await page.request.post(`${baseUrl}/api/v1/references/add`, {
+    data: { archive_url: slot.fileUrl },
     headers,
   });
 
