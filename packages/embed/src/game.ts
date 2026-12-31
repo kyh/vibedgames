@@ -36,8 +36,8 @@ const embedded = () =>
 /**
  * Whether the game runs inside the wrapper page (the Vibedgames play view)
  * rather than standalone: at its own origin, in a native shell, or framed by a
- * game portal. The wrapper owns chrome the game must not duplicate — its own
- * pause button, for one.
+ * game portal. The wrapper draws the Pause button touch players use, so the game
+ * leaves room for it and draws none of its own.
  */
 export const isEmbedded = () => embedded();
 

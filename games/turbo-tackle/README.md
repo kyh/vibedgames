@@ -29,7 +29,7 @@ The game follows the device’s reduced-motion preference. Enabling it removes c
 
 In solo play the arrows and right Shift also control blue. In local play a single controller drives red, leaving the keyboard to blue. With two pads, the first drives blue. Either player can pause or switch the shared view. On a phone in portrait, the red player sits opposite the blue player.
 
-Use Escape or Start to pause and F for fullscreen when available. The game starts silent; the speaker on the title and pause screens turns sound on. Navigate menus with the arrow keys and Enter or with the D-pad and A. The VibedGames player can also pause an embedded match.
+Use Escape or Start to pause and F for fullscreen when available. The game starts silent; the speaker on the title and pause screens turns sound on. Navigate menus with the arrow keys and Enter or with the D-pad and A. The Vibedgames player can also pause an embedded match.
 
 ## Trailer
 
@@ -39,6 +39,6 @@ Choose the trailer on the title screen, or open [the trailer](https://turbo-tack
 
 - `pnpm -F @repo/turbo-tackle test` runs the camera, replay and fixed-step simulation tests.
 - `pnpm -F @repo/turbo-tackle build` produces a static, self-contained Vite build in `dist/`.
-- `?test=1` enables the VibedGames playtest hooks. Use `soccer`, `basketball` or `volleyball` to start a seeded solo match in that arena. Use `active-play` for kickoff-free practice, `shot` for a goal, `last-second` for the results screen, or `overtime` for sudden death. Use `aerial` and `breakaway` to repeat attacks on the red goal. While frozen with `setPausedForScreenshot(true)`, each `setState("tick")` advances held controls by 1/60 second.
+- `?test=1` enables the Vibedgames playtest hooks. Use `soccer`, `basketball` or `volleyball` to start a seeded solo match in that arena. Use `active-play` for kickoff-free practice, `shot` for a goal, `last-second` for the results screen, or `overtime` for sudden death. Use `aerial` and `breakaway` to repeat attacks on the red goal. While frozen with `setPausedForScreenshot(true)`, each `setState("tick")` advances held controls by 1/60 second.
 
 Three.js renders the stadium, cars and rotating ball in perspective at 480 × 270 in widescreen solo play. The HUD renders on a separate 640 × 360 canvas. Both grids adapt to narrower displays and split-screen play. The simulation runs at 120 Hz independently of display refresh. Title art, lettering, soundtrack and effects are bundled with the game.

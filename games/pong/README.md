@@ -15,9 +15,11 @@ pnpm --filter @repo/pong preview     # vite preview
 
 ## Routes
 
-| URL | What     |
-| --- | -------- |
-| `/` | the game |
+| URL          | What                                  |
+| ------------ | ------------------------------------- |
+| `/`          | the game                              |
+| `?room=name` | dev server only: play in a named room |
+| `?auto`      | dev server only: an autopilot plays   |
 
 ## Controls
 

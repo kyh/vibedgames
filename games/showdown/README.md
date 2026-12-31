@@ -58,7 +58,7 @@ pnpm --filter @repo/showdown test:seed   # headless Chromium: the same seed repl
 | Space / Right-click (SUPER button, pad LT/RB) | hold to aim the super, release to fire  |
 | Shift (DODGE button, pad B / LB)              | evade in your movement or aim direction |
 | T                                             | cycle time of day (noon → dusk → night) |
-| Escape (pause button, pad START)              | pause                                   |
+| Escape (touch: the page's Pause, pad START)   | pause                                   |
 | 🔊 button (title screen, pause)               | mute                                    |
 | ⚙ (main menu)                                 | settings: quality, bots, time, effects  |
 
@@ -70,7 +70,7 @@ stick) and presses PLAY with A / START. Touch keeps its own two-thumb sticks
 because the game needs a drag-to-aim, release-to-fire right stick that the
 shared virtual pad's single stick cannot express.
 
-Escape, controller START and the shared mobile pause button open the same pause overlay.
+Escape, controller START and the page's Pause button open the same pause overlay.
 Solo freezes; online play continues with your controls released. Resuming clears held and queued
 input so dismissing the overlay cannot also attack or dodge.
 

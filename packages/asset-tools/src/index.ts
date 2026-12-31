@@ -4,8 +4,8 @@
  * The CLI bundles it, so the skills that use it ship only Markdown: a plugin
  * directory refuses scripts from an unverified publisher.
  *
- * Everything here is pure Node: the only runtime import in the whole package
- * is `node:zlib`, which powers the PNG codec.
+ * Everything here is pure Node: no native image library, and a PNG codec of its
+ * own over `node:zlib`.
  */
 
 export {

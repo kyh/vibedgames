@@ -7,9 +7,82 @@ description: "Inspect and improve game animation with @vibedgames/animation-lab.
 
 Ask what the motion must communicate. Write down gameplay speed, cast or impact time, camera and style. For locomotion, research relevant biomechanics before authoring poses. Record sources and define cadence (steps/min), stride (m per two steps), torso lean (degrees) and speed (m/s). For a symmetric biped, cadence × stride / 120 should match speed.
 
+## Install
+
+```sh
+npm install @vibedgames/animation-lab
+```
+
 ## Connect the viewer
 
-Install `@vibedgames/animation-lab`. Lazy-load it under `?viewer=1`. Give `createAnimationLab` the game canvas, a title and characters with stable IDs. Call `lab.tick(dtSeconds)` before rendering and `lab.dispose()` at shutdown. For WebGL, provide `afterRender(draw)` that calls draw immediately after the next render, before the framebuffer clears.
+Lazy-load it under `?viewer=1`, so players never download it:
+
+```ts
+if (new URLSearchParams(location.search).get("viewer") === "1") {
+  const { startViewer } = await import("./viewer");
+  startViewer();
+}
+```
+
+A Three.js viewer for one rigged character, using the game's own `renderer`, `scene`, `camera`, `rig` and `clips` (from its GLB):
+
+```ts
+// viewer.ts
+import { createAnimationLab, threePose } from "@vibedgames/animation-lab";
+import { AnimationMixer, Bone } from "three";
+import { camera, clips, renderer, rig, scene } from "./game";
+
+export const startViewer = () => {
+  const mixer = new AnimationMixer(rig);
+  const bones: Bone[] = [];
+  rig.traverse((node) => {
+    if (node instanceof Bone) bones.push(node);
+  });
+
+  let draw: (() => void) | undefined;
+
+  const lab = createAnimationLab({
+    title: "My game",
+    canvas: renderer.domElement,
+    afterRender: (callback) => {
+      draw = callback;
+    },
+    characters: [
+      {
+        id: "hero",
+        clips: () =>
+          clips.map((clip) => ({
+            id: clip.name,
+            duration: clip.duration,
+            seek: (seconds) => {
+              mixer.stopAllAction();
+              mixer.clipAction(clip).play();
+              mixer.setTime(Math.min(seconds, clip.duration - 1e-4));
+              rig.updateMatrixWorld(true);
+
+              return threePose(bones);
+            },
+          })),
+      },
+    ],
+  });
+
+  let last = 0;
+  renderer.setAnimationLoop((now) => {
+    lab.tick(last === 0 ? 0 : (now - last) / 1000);
+    last = now;
+    renderer.render(scene, camera);
+    draw?.();
+    draw = undefined;
+  });
+
+  return () => lab.dispose();
+};
+```
+
+For sprites, `spriteSheet(id, durationsMs, showFrame)` and `phaserClip` build the clip for you.
+
+Give `createAnimationLab` the game canvas, a title and characters with stable IDs. Call `lab.tick(dtSeconds)` before rendering and `lab.dispose()` at shutdown. For WebGL, provide `afterRender(draw)` that calls draw immediately after the next render, before the framebuffer clears.
 
 Return real game clips from each character's `clips()`. A clip supplies `id`, `duration` in seconds (0 for a held pose) and `seek(seconds)` that applies and returns an absolute pose including at the end of a cycle. Use `phaserClip` for variable holds and `threePose` after updating the rig's world matrices. A live scenario supplies `id` and `start()` and advances by the delta returned from tick. Replayable scenarios can implement seek by restoring a seed and stepping the simulation to the target time. Use `bakeClip` for motion made in code with springs, blends or physics: it records one run on a copy of the rig and seeks the recording. For a Three.js camera with OrbitControls, spread `threeViews` into the adapter for camera presets.
 

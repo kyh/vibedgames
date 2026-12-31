@@ -2,9 +2,15 @@
 
 Give a browser game a lazy-loaded `?viewer=1` page. The game supplies the real assets, camera, renderer and gameplay timing. The lab owns clip time, diagnostics, controls and the browser API. The viewer loads React, Base UI and @use-gesture/react on demand. Games can use any renderer and do not need to mount a React app.
 
+## Install
+
+```sh
+npm install @vibedgames/animation-lab
+```
+
 ## Connect a game
 
-Install with `npm install @vibedgames/animation-lab` after release, or use `workspace:^` in this monorepo. In the game's viewer branch, dynamically import the viewer module after the game has loaded its assets. Keep this branch separate from normal gameplay.
+In the game's viewer branch, dynamically import the viewer module after the game has loaded its assets. Keep this branch separate from normal gameplay.
 
 ```ts
 import { createAnimationLab, spriteSheet } from "@vibedgames/animation-lab";
