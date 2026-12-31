@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
-import { flagValue, poll, startVite } from "@repo/smoke";
+import { flagValue, poll, SKIP_DRAWING, startVite } from "@repo/smoke";
 import { EVICTION_TIMEOUT_MS, RECONNECT_GRACE_MS } from "@vibedgames/multiplayer";
 import { chromium } from "playwright-core";
 import type { Browser, BrowserContext, Page } from "playwright-core";
@@ -28,7 +28,7 @@ const openClient = async (
   hero: string,
   prepare?: (page: Page) => Promise<void>,
 ) => {
-  const context = await browser.newContext({ viewport: { height: 720, width: 1280 } });
+  const context = await browser.newContext({ viewport: { height: 360, width: 640 } });
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
   page.on("console", (m) => {
@@ -36,6 +36,7 @@ const openClient = async (
       errors.push(`${name}: ${m.text()}`);
     }
   });
+  await page.addInitScript(SKIP_DRAWING);
   await prepare?.(page);
   await page.goto(`${base}/?auto=1&online=1&room=${room}&hero=${hero}`);
 
@@ -161,9 +162,7 @@ const qOf = async (page: Page, id: string) =>
 
 const clockAdvances = async (page: Page, label: string) => {
   const t0 = await gameTime(page);
-  await wait(3000);
-  const t1 = await gameTime(page);
-  assert.ok(t1 - t0 > 1.5, label);
+  await until(async () => (await gameTime(page)) - t0 > 1.5, label);
 };
 
 const movesOnArrow = async (
@@ -173,12 +172,18 @@ const movesOnArrow = async (
   [arrow, keyCode]: readonly [string, number] = ["ArrowRight", 39],
 ) => {
   const before = await unitOf(sim, id);
+  assert.ok(before, "unit present");
   await key(page, "keydown", arrow, keyCode);
-  await wait(700);
-  await key(page, "keyup", arrow, keyCode);
-  const after = await unitOf(sim, id);
-  assert.ok(before && after, "unit present");
-  assert.ok(Math.hypot(after.x - before.x, after.y - before.y) > 0.5, `moved on ${arrow}`);
+
+  try {
+    await until(async () => {
+      const at = await unitOf(sim, id);
+
+      return at !== null && Math.hypot(at.x - before.x, at.y - before.y) > 0.5;
+    }, `moved on ${arrow}`);
+  } finally {
+    await key(page, "keyup", arrow, keyCode);
+  }
 };
 
 const pauseDoesNotFreeze = async (pauser: Client, other: Client) => {
@@ -245,14 +250,17 @@ const pressResult: (page: Page, action: string, attempts?: number) => Promise<vo
 const run = async (base: string) => {
   const browser = await chromium.launch({
     args: [
-      "--use-angle=metal",
+      process.platform === "darwin" ? "--use-angle=metal" : "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
       "--ignore-gpu-blocklist",
       "--mute-audio",
       "--disable-background-timer-throttling",
       "--disable-backgrounding-occluded-windows",
       "--disable-renderer-backgrounding",
     ],
-    channel: "chrome",
+    ...(process.env.SMOKE_BROWSER === undefined || process.env.SMOKE_BROWSER === ""
+      ? { channel: "chrome" }
+      : { executablePath: process.env.SMOKE_BROWSER }),
     headless: true,
   });
 
@@ -266,8 +274,9 @@ const run = async (base: string) => {
 
   try {
     const a = await openClient(browser, base, "A", "ironvow");
+    const aId = await joined(a);
     const b = await openClient(browser, base, "B", "duskblade");
-    const [aId, bId] = await Promise.all([joined(a), joined(b)]);
+    const bId = await joined(b);
     await step("join", async () => {
       const [aOnline, bOnline] = await Promise.all([online(a.page), online(b.page)]);
       assert.equal(aOnline.isHost, true, "first player hosts");
@@ -282,7 +291,7 @@ const run = async (base: string) => {
       await blip(b);
       const away = await unitOf(a.page, bId);
       await key(b.page, "keydown", "ArrowRight", 39);
-      await wait(700);
+      await clockAdvances(a.page, "host clock runs while the guest is away");
       await key(b.page, "keyup", "ArrowRight", 39);
       const held = await unitOf(a.page, bId);
       assert.ok(held && away, "unit present");
