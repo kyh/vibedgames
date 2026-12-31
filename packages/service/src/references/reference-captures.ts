@@ -1,9 +1,13 @@
-import type { referencesAddClipInput } from "@repo/contract/references/references-schema";
+import type { referencesAddCaptureInput } from "@repo/contract/references/references-schema";
 import {
   MAX_RECIPE_OUTPUT_BYTES,
   REFERENCE_CLIP_FILES,
   referenceClipResult,
 } from "@repo/contract/asset/recipe-schema";
+import {
+  MAX_SCREENSHOT_BYTES,
+  SCREENSHOT_FILES,
+} from "@repo/contract/references/references-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { reference } from "@repo/db/drizzle-schema";
 import { ORPCError } from "@orpc/server";
@@ -19,23 +23,24 @@ import { keyOfStoredUrl, openFile, storageOf } from "../storage/stored-files.ts"
 import { draftText } from "./draft-text.ts";
 import { referencePrefix } from "./reference-media.ts";
 import { findReference } from "./reference-store.ts";
+import { holds, invalid, readUpload, storeUpload } from "./reference-uploads.ts";
 import { syncSearch } from "./search-entries.ts";
 import type { ReferenceRow } from "./reference-view.ts";
 
-const findClip = async (context: ORPCContext, id: string) => {
+const findRecording = async (context: ORPCContext, id: string) => {
   const row = await findReference(context, id);
   const { sourceUrl } = row;
 
   if (sourceUrl === null) {
-    throw new ORPCError("NOT_FOUND", { message: `No clip "${id}".` });
+    throw new ORPCError("NOT_FOUND", { message: `No recording "${id}".` });
   }
 
   return { ...row, sourceUrl };
 };
 
-type ClipRow = Awaited<ReturnType<typeof findClip>>;
+type RecordingRow = Awaited<ReturnType<typeof findRecording>>;
 
-const startCut = async (context: ORPCContext, row: ClipRow) => {
+const startCut = async (context: ORPCContext, row: RecordingRow) => {
   try {
     const input = { video_url: row.sourceUrl, wait_seconds: 0 };
 
@@ -59,7 +64,7 @@ const startCut = async (context: ORPCContext, row: ClipRow) => {
     }
   }
 
-  return await findClip(context, row.id);
+  return await findRecording(context, row.id);
 };
 
 type JobStatus = Awaited<ReturnType<typeof recipeStatus>>;
@@ -149,10 +154,10 @@ const finishCut = async (context: ORPCContext, row: ReferenceRow, job: JobStatus
   await storeCut(context, row.id, job);
 
   const draft = isBlank(row)
-    ? await draftText(context, {
-        moment: urlOf(job, REFERENCE_CLIP_FILES.moment),
-        overview: urlOf(job, REFERENCE_CLIP_FILES.overview),
-      })
+    ? await draftText(context, "recording", [
+        urlOf(job, REFERENCE_CLIP_FILES.moment),
+        urlOf(job, REFERENCE_CLIP_FILES.overview),
+      ])
     : null;
 
   await settleCut(context, target, {
@@ -188,12 +193,12 @@ const followCut = async (context: ORPCContext, jobId: string, waitSeconds: numbe
 };
 
 /**
- * Moves a clip one step along: starts its cut when a job slot is free, waits
+ * Moves a recording one step along: starts its cut when a job slot is free, waits
  * for it, then stores its frames and drafts its text. Safe to call again at
- * any point; only the admin who added or last recut the clip can follow its job.
+ * any point; only the admin who added or last recut it can follow its job.
  */
-export const advanceClip = async (context: ORPCContext, id: string, waitSeconds: number) => {
-  const found = await findClip(context, id);
+export const advanceRecording = async (context: ORPCContext, id: string, waitSeconds: number) => {
+  const found = await findRecording(context, id);
 
   if (found.status !== "processing" || found.createdBy !== context.session?.user.id) {
     return found;
@@ -217,51 +222,117 @@ export const advanceClip = async (context: ORPCContext, id: string, waitSeconds:
     await finishCut(context, row, job);
   }
 
-  return await findClip(context, id);
+  return await findRecording(context, id);
 };
 
-const newClipId = () => `clip-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+const newCaptureId = () => `capture-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
 
-/** Adds a recording as a private clip and starts cutting it; a recording that cannot be cut adds nothing. */
-export const addClip = async (
+type NewCapture = Omit<z.infer<typeof referencesAddCaptureInput>, "image_url" | "video_url">;
+
+const addRecording = async (
   context: ORPCContext,
-  input: z.infer<typeof referencesAddClipInput>,
+  sourceUrl: string,
+  { credit, moment_seconds: momentSeconds, ...text }: NewCapture,
   createdBy: string,
 ) => {
   if (!context.mediaJobs) {
     throw new ORPCError("PRECONDITION_FAILED", {
-      message: "This deployment cannot cut clips. Add them on www.vibedgames.com.",
+      message: "This deployment cannot cut recordings. Add them on www.vibedgames.com.",
     });
   }
 
-  const { moment_seconds: momentSeconds, video_url: sourceUrl, ...text } = input;
-  const id = newClipId();
+  const id = newCaptureId();
 
   await context.db.insert(reference).values({
     ...text,
     createdBy,
+    details: { credit: credit ?? null, screenshot: null },
     id,
-    kind: "clip",
+    kind: "capture",
     momentSeconds,
     sourceUrl,
     status: "processing",
   });
 
   try {
-    return await advanceClip(context, id, 0);
+    return await advanceRecording(context, id, 0);
   } catch (error) {
     await context.db.delete(reference).where(eq(reference.id, id));
     throw error;
   }
 };
 
-/** Cuts a clip again with its key moment somewhere else; the old frames stay up until then. */
-export const recutClip = async (
+const IMAGE_STARTS = [
+  { at: 0, bytes: [0xff, 0xd8, 0xff], type: "image/jpeg" },
+  { at: 0, bytes: [0x89, 0x50, 0x4e, 0x47], type: "image/png" },
+  { at: 8, bytes: [0x57, 0x45, 0x42, 0x50], type: "image/webp" },
+] as const;
+
+const orDrafted = <T extends string | unknown[]>(given: T | undefined, drafted: T | undefined) =>
+  given === undefined || given.length === 0 ? drafted : given;
+
+const addScreenshot = async (
+  context: ORPCContext,
+  imageUrl: string,
+  { credit, game, prefabs, ...text }: NewCapture,
+  createdBy: string,
+) => {
+  const name = "the screenshot";
+  const body = await readUpload(context, imageUrl, { max: MAX_SCREENSHOT_BYTES, name });
+  const contentType = IMAGE_STARTS.find(({ at, bytes }) => holds(body, bytes, at))?.type;
+
+  if (contentType === undefined) {
+    throw invalid("A screenshot is a PNG, JPEG or WebP image.");
+  }
+
+  const draft = await draftText(context, "screenshot", [imageUrl]);
+  const screenshot = SCREENSHOT_FILES[contentType];
+
+  return await storeUpload(
+    context,
+    {
+      createdBy,
+      description: orDrafted(text.description, draft?.description),
+      details: { credit: credit ?? null, screenshot },
+      game,
+      id: newCaptureId(),
+      kind: "capture",
+      name: orDrafted(text.name, draft?.name),
+      prefabs,
+      tags: orDrafted(text.tags, draft?.tags),
+      take: orDrafted(text.take, draft?.take),
+    },
+    [{ body, contentType, name: screenshot }],
+  );
+};
+
+/**
+ * Adds a private capture. A screenshot is ready at once; a recording starts
+ * having its frames cut, and one that cannot be cut adds nothing.
+ */
+export const addCapture = async (
+  context: ORPCContext,
+  { image_url: imageUrl, video_url: videoUrl, ...about }: z.infer<typeof referencesAddCaptureInput>,
+  createdBy: string,
+) => {
+  if (imageUrl !== undefined) {
+    return await addScreenshot(context, imageUrl, about, createdBy);
+  }
+
+  if (videoUrl === undefined) {
+    throw invalid("Give either `video_url` or `image_url`.");
+  }
+
+  return await addRecording(context, videoUrl, about, createdBy);
+};
+
+/** Cuts a recording again with its key moment somewhere else; the old frames stay up until then. */
+export const recutRecording = async (
   context: ORPCContext,
   { id, momentSeconds }: { id: string; momentSeconds: number },
   createdBy: string,
 ) => {
-  const { sourceUrl } = await findClip(context, id);
+  const { sourceUrl } = await findRecording(context, id);
   const recording = keyOfStoredUrl(context, sourceUrl);
 
   if (recording !== null && (await storageOf(context).bucket.head(recording)) === null) {
@@ -282,5 +353,5 @@ export const recutClip = async (
     })
     .where(eq(reference.id, id));
 
-  return await advanceClip(context, id, 0);
+  return await advanceRecording(context, id, 0);
 };

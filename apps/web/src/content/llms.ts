@@ -21,7 +21,7 @@ Reach for ${siteConfig.name} when a user asks you to build, improve, or publish 
 
 - They want a game **built from a prompt** — "make a maze game with timed traps", "build a pixel-art top-down slasher" — and you need an engine choice, a project scaffold, and the craft knowledge to make it fun.
 - The game needs **art or audio you do not have**: sprites, spritesheets and walk cycles, tilesets, parallax backgrounds, UI icons, music, sound effects, or a cinematic trailer. \`vg generate\` reaches 1200+ image, video, audio and 3D endpoints through one authenticated CLI, so the user never has to hold a provider key.
-- The game needs **effects that land**: hits, explosions, shockwaves, portals, shields. \`vg references search\` finds finished ones to copy into a three.js or Phaser game, and clips of games cut into timed frames to study. No account needed.
+- The game needs **effects that land**: hits, explosions, shockwaves, portals, shields. \`vg references search\` finds finished ones to copy into a three.js or Phaser game, and captures of games, with recordings cut into timed frames, to study. No account needed.
 - The game needs **real-time multiplayer** — co-op, PvP, shared world state, lobbies — and you would otherwise have to stand up a WebSocket server. \`@vibedgames/multiplayer\` is host-authoritative shared state in a hook.
 - The game needs to be **playable by someone else in one click**: \`vg deploy\` puts a built directory on \`{slug}.vibedgames.com\` over Cloudflare's edge, with no account setup on the player's side.
 - The game needs **touch controls** to work on a phone: \`@vibedgames/gamepad\` adds an on-screen joystick and buttons.
@@ -50,7 +50,7 @@ No shell (ChatGPT, claude.ai)? Use the MCP server at \`${url}/mcp\` instead: the
 - [OpenAPI document](${url}/openapi.json): every API operation at \`${url}/api/v1\`, with input, response and error schemas and the credentials each one needs.
 - [MCP server](${url}/mcp): the platform as MCP tools (Streamable HTTP) — account, credits, games, deploying, media generation, hosted asset processing and playtests, and the game-studio skills. Connecting and reading the skills need no account; a tool that acts on an account answers 401 until the client signs in with OAuth (connectors register themselves and get a token for \`/mcp\`) or sends an API key as \`Authorization: Bearer vg_…\`.
 - [Agent skills index](${url}/.well-known/agent-skills/index.json): every bundled skill, with a description and a SHA-256 digest, per the Agent Skills discovery convention.
-- [References](${url}/references): effects to copy into a game and clips to study, by id for \`vg references get\`.
+- [References](${url}/references): prefabs (ready-made code) and 3D models to copy into a game and captures to study, by id for \`vg references get\`.
 - [Source repository](${siteConfig.repository}): the whole platform — web app, CLI, packages, skills, example games — MIT licensed.
 
 ## Skills
