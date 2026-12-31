@@ -1,5 +1,6 @@
 @import "@repo/ui/globals.css";
 @import "./claude-button.css";
+@import "./chatgpt-button.css";
 
 @font-face {
   font-family: "VG5000";

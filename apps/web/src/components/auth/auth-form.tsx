@@ -17,6 +17,7 @@ import { codeErrorMessage, SIGN_IN_CODE_LENGTH } from "#/auth/sign-in-code.ts";
 
 import { GoogleIcon } from "#/components/ui/brand-icons.tsx";
 
+import { ChatGPTButton } from "./chatgpt-button.tsx";
 import { ClaudeButton } from "./claude-button.tsx";
 import { opensOnClaude, signInFailureOf } from "./claude-sign-in.ts";
 
@@ -254,7 +255,11 @@ const CodeStep = ({
 
 const PROVIDER_LABELS = { google: "Google" } as const;
 
-type Provider = "claude" | keyof typeof PROVIDER_LABELS;
+const BRAND_BUTTONS = { chatgpt: ChatGPTButton, claude: ClaudeButton } as const;
+
+type BrandProvider = keyof typeof BRAND_BUTTONS;
+
+type Provider = BrandProvider | keyof typeof PROVIDER_LABELS;
 
 const authRoute = getRouteApi("/auth");
 
@@ -284,6 +289,30 @@ const SignInFailure = ({ message }: { message: string | null }) =>
     </p>
   );
 
+const BrandSignIn = ({
+  provider,
+  pending,
+  start,
+}: {
+  provider: BrandProvider;
+  pending: Provider | null | undefined;
+  start: (provider: Provider) => void;
+}) => {
+  const BrandButton = BRAND_BUTTONS[provider];
+
+  return (
+    <BrandButton
+      className="w-full"
+      redirecting={pending === provider}
+      onClick={() => {
+        if (pending === null) {
+          start(provider);
+        }
+      }}
+    />
+  );
+};
+
 const SocialSignIn = ({ callbackUrl }: { callbackUrl?: string }) => {
   const { socialProviders } = authRoute.useLoaderData();
   const { pending, start } = useSocialSignIn(callbackUrl);
@@ -291,17 +320,8 @@ const SocialSignIn = ({ callbackUrl }: { callbackUrl?: string }) => {
   return (
     <div className="grid gap-2">
       {socialProviders.map((provider) =>
-        provider === "claude" ? (
-          <ClaudeButton
-            key={provider}
-            className="w-full"
-            redirecting={pending === provider}
-            onClick={() => {
-              if (pending === null) {
-                start(provider);
-              }
-            }}
-          />
+        provider === "claude" || provider === "chatgpt" ? (
+          <BrandSignIn key={provider} provider={provider} pending={pending} start={start} />
         ) : (
           <Button
             key={provider}
