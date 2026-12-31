@@ -164,6 +164,18 @@ const readErrorSnippet = async (response: Response, label: string) => {
 
 export const throwProviderError = async (response: Response, label: string) => {
   const text = await readErrorSnippet(response, `${label} error response`);
+
+  if (response.status === 403 && /exhausted balance/iu.test(text)) {
+    throw new ORPCError("SERVICE_UNAVAILABLE", {
+      data: {
+        guidance:
+          "Generation is down for everyone until Vibedgames fixes it. Do not retry and do not file it with report_issue. Tell the person, and go on with what needs no generation: skills, Blender and asset tools still work.",
+      },
+      message:
+        "Generation is paused: Vibedgames has run out of credit with its model provider. Your own credits were not charged.",
+    });
+  }
+
   throw new ORPCError("BAD_GATEWAY", {
     message: `${label} failed (${response.status}): ${text}`,
   });
