@@ -4,6 +4,7 @@
 
 - feat: games take shape faster. The first playable is the whole game with plain stand-ins, and agents then work on it at the same time, not only after the first playtest
 - fix: Zero no longer spends playtests on an opening that can't pass yet
+- feat: with `--max-cycles`, Zero knows how many turns are left, and keeps enough for a playtest
 - fix: a target that Zero sets along the way goes into `spec.md`, where the playtester looks
 
 ## 0.5.0 — 2026-12-31

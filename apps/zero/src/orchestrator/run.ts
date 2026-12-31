@@ -715,6 +715,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
         release: releaseNote(state, releaseCandidate(store, build()), opts.noShip),
         state,
         store,
+        turnsLeft: opts.maxCycles > 0 ? Math.max(0, opts.maxCycles - state.cycle) : null,
       }),
       ORCHESTRATOR,
     );

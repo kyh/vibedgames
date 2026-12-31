@@ -12,7 +12,7 @@ const prompt = argv.at(-1) ?? "";
 const resumed = argv.includes("resume");
 const wide = prompt.includes("a wide game");
 const session = resumed ? (argv.at(-2) ?? "") : `session-${thread}-${process.pid}`;
-const log = path.join(studio, "prompts.log");
+const log = path.join(studio, thread === 0 ? "wakes.log" : "prompts.log");
 
 const CUT_OFF =
   "--disable apps --disable plugins --disable computer_use -c mcp_servers.mailbox.enabled=false";
@@ -73,8 +73,6 @@ const orchestrate = () => {
 };
 
 const work = () => {
-  appendFileSync(log, `\nt${thread} ${resumed}\n${prompt}\n`);
-
   if (prompt.includes("a game to stop")) {
     writeFileSync(path.join(studio, "STOP"), "");
   }
@@ -136,6 +134,8 @@ if (argv.includes("--version")) {
   process.exitCode = 1;
 } else if (argv.join(" ").includes(CUT_OFF)) {
   emit({ thread_id: session, type: "thread.started" });
+
+  appendFileSync(log, `\nt${thread} ${resumed}\n${prompt}\n`);
 
   const text = thread === 0 ? orchestrate() : work();
 

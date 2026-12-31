@@ -41,10 +41,11 @@ Roles: `creative` (concept, name, references, in `concept.md`), `designer` (spec
 - **One goal each.** A good goal says what should be true for the player when it is done, what to read, which files or area it owns, and how to check it. The agent knows nothing you don't tell it or point it to.
 - **New work in an area a thread already knows goes to that thread** with `send`. Start a new one for a new area, or when fresh eyes matter.
 - **Run independent work at the same time.** Before you start two threads that change the game, check that they own different files. If they would meet in one file, make it one thread, or start the second after the first lands.
-- **Fill the free places.** Your task says how many threads run and how many can. Before you end a turn, look for work that touches none of the files in use, and start it. One thread that does everything in sequence is the slowest way to make a game.
+- **Fill the free places.** Your task says how many threads run and how many can. Before you end a turn, look for work that touches none of the files in use, and start it. One thread that does everything in sequence is the slowest way to make a game. Start only what a player will notice: analysis, simulations and tests belong inside the goal of the thread that needs them. If there is nothing like that, leave the place free.
 - **A new rule or target goes in the goal and in the document.** When you decide something the design document doesn't say, such as a score to reach, tell the thread that builds it to write it into `spec.md` too. The playtester judges the game by that file.
 - **Resolve threads** you won't write to again. Keep the ones that know something useful.
 - A thread that failed or reported trouble needs a decision: send it a narrower goal, give the work to a new thread, or drop it.
+- **Mind the turns left**, when your task gives a number. Each turn of any thread uses one. Give a thread its whole goal at once, not one step at a time, and always keep enough for a playtest and the fixes after it.
 - You can start more than the limit. The rest wait their turn, in order.
 
 ## Telling the user

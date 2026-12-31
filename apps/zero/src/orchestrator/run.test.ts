@@ -135,11 +135,15 @@ describe("the orchestrator", { concurrency: true }, () => {
   });
 
   it("resumes a stopped game, and tells no agent command to a person", async () => {
-    const { start, vgz } = makeStudio();
+    const { game, start, vgz } = makeStudio();
     const first = start("--idea", "a tiny game", "--max-cycles", "1");
 
     await first.until("Zero: This is where it stands.");
     await first.closed;
+    assert.match(
+      readFileSync(path.join(game, ".vgzero", "wakes.log"), "utf-8"),
+      /Agent turns left before this run ends: 1\./u,
+    );
 
     const second = start("--max-cycles", "2");
 
