@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, test } from "node:test";
-import { animate3dInput, imageInput, videoInput } from "@repo/contract/generate/media-schema";
+import { z } from "zod";
+import { imageInput, videoInput } from "@repo/contract/generate/media-schema";
 
 import { mediaFlagArgs, readMediaInput } from "../media-flags.ts";
 import { makeCleanups, makeTmpDir } from "../../../test/_helpers.ts";
@@ -43,12 +44,12 @@ test("coerces each flag to its field's type", async () => {
   });
 
   const clips = await readMediaInput(
-    animate3dInput.shape,
-    ["--animation_action_ids", "0,4", "--model_url", "https://media.example/a.glb"],
+    { frames: z.array(z.number().int()) },
+    ["--frames", "0,4"],
     noUpload,
   );
 
-  assert.deepEqual(clips.animation_action_ids, [0, 4]);
+  assert.deepEqual(clips.frames, [0, 4]);
 });
 
 test("uploads a local path given to a url field, and only there", async () => {

@@ -119,6 +119,7 @@ export const CAPABILITIES: Capabilities = {
   "blender bake": { procedures: [contract.asset.bake] },
   "blender low-poly": { procedures: [contract.asset.lowPoly] },
   "blender repaint": { procedures: [contract.asset.repaint] },
+  "blender rig": { procedures: [contract.asset.rig] },
   "blender execute-code": { procedures: [contract.asset.blenderExecuteCode] },
   "blender export": {
     input: blenderExportInput,
@@ -172,7 +173,6 @@ export const CAPABILITIES: Capabilities = {
   "games list": { procedures: [contract.games.list] },
 
   "generate 3d": { procedures: [contract.generate.model3d] },
-  "generate animate-3d": { procedures: [contract.generate.animate3d] },
   "generate docs": { noTool: ANY_MODEL, procedures: [contract.generate.docs] },
   "generate image": { procedures: [contract.generate.image] },
   "generate models": { noTool: ANY_MODEL, procedures: [contract.generate.models] },
