@@ -32,6 +32,7 @@
     "./references/references-schema": "./src/references/references-schema.ts",
     "./report/report-schema": "./src/report/report-schema.ts",
     "./run-in-order": "./src/run-in-order.ts",
+    "./site/site-media": "./src/site/site-media.ts",
     "./skills/skills-schema": "./src/skills/skills-schema.ts",
     "./surface-parity": "./src/surface-parity.ts"
   },

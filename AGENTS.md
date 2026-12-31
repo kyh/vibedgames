@@ -342,7 +342,22 @@ The dev Worker (`pnpm dev:web`, http://localhost:5173) binds to a **local** Mini
 
 Schema workflow: edit `packages/db/src/drizzle-schema*.ts` → `pnpm db:push` (local) / `pnpm db:push-remote` (prod). No migration files. Re-run `pnpm db:seed-local` anytime (idempotent); re-run `db:push` after schema changes, and restart `dev:web` if a change doesn't show.
 
-**Bytes reach R2 only through the binding.** `signUploadUrl` and `signDownloadUrl` (`packages/service/src/storage/signed-urls.ts`) mint `/api/upload` and `/api/download` URLs on the request's own host, HMAC-signed with `BETTER_AUTH_SECRET`; the routes stream to and from `GAMES_BUCKET`. There are no S3 keys and no direct-to-R2 URLs, so local dev always lands in Miniflare, a Preview in the preview bucket, and a caller (the CLI, an agent's shell) only ever reaches our host. Files that pass between steps (`generate.upload`, and every output of a hosted job or an asset step) are kept 30 days under `files/` and served at `https://www.vibedgames.com/files/{uuid}/{name}`, public but unguessable, so a model on fal can read them (`packages/service/src/storage/stored-files.ts`). Our own Workers read them from the bucket, never by URL: a Worker's `fetch` of its own zone skips Worker routes. Only what a model makes stays on fal, so a fal outage or an empty fal balance stops generation alone. On a local dev server those URLs are on `localhost`, which fal cannot reach: try an uploaded model input on a Preview. A request is capped by the Worker's 100 MB body limit; deploy files are 10 MB each.
+**Bytes reach the games bucket only through the binding.** `signUploadUrl` and `signDownloadUrl` (`packages/service/src/storage/signed-urls.ts`) mint `/api/upload` and `/api/download` URLs on the request's own host, HMAC-signed with `BETTER_AUTH_SECRET`; the routes stream to and from `GAMES_BUCKET`. There are no S3 keys to it and no direct-to-R2 URLs, so local dev always lands in Miniflare, a Preview in the preview bucket, and a caller (the CLI, an agent's shell) only ever reaches our host. Files that pass between steps (`generate.upload`, and every output of a hosted job or an asset step) are kept 30 days under `files/` and served at `https://www.vibedgames.com/files/{uuid}/{name}`, public but unguessable, so a model on fal can read them (`packages/service/src/storage/stored-files.ts`). Our own Workers read them from the bucket, never by URL: a Worker's `fetch` of its own zone skips Worker routes. Only what a model makes stays on fal, so a fal outage or an empty fal balance stops generation alone. On a local dev server those URLs are on `localhost`, which fal cannot reach: try an uploaded model input on a Preview. A request is capped by the Worker's 100 MB body limit; deploy files are 10 MB each.
+
+## Site media
+
+The site's own videos and images (a featured game's clip and covers) belong in the `vibedgames-assets` R2 bucket, not in `apps/web/public`: each new take in git stays in every clone for good. The web Worker serves a key at `https://www.vibedgames.com/media/{key}` (`apps/web/src/routes/media.$.ts`), with byte ranges, which Safari needs to play video and static assets do not give. The bucket has no lifecycle rule, so nothing in it expires; `files/` in the games bucket does.
+
+```sh
+pnpm blob put clip.mp4 --key covers/pong/clip.20261231.mp4   # upload, check it is served, print its URL
+pnpm blob del covers/pong/clip.20261231.mp4                  # once production no longer names it
+pnpm blob put … --local                                      # the dev server's own bucket (pnpm dev:web), no credentials
+```
+
+- **A key is never overwritten.** Browsers and the edge keep a file for a year, so a new take is a new date (`-2` after it for a second one that day). The command refuses a key in use.
+- **Code stores keys, never URLs**, and resolves them with `siteMediaUrl` (`@repo/contract/site/site-media`).
+- **Credentials:** `VG_ASSETS_ACCESS_KEY_ID` and `VG_ASSETS_SECRET_ACCESS_KEY`, in `.env` or as a cloud environment's variables. They are an R2 API token with **Object Read & Write** on `vibedgames-assets` alone, so a leaked one reaches no game, upload or user file. It is the one place an S3 key is used: R2's bucket-scoped tokens work only over its S3 API.
+- **Previews don't bind the bucket**, so `/media/` answers 404 there.
 
 ## Agent evals
 
@@ -422,6 +437,7 @@ pnpm skills:sync      # Symlink skills/* into .claude/skills/ and check cross-sk
 pnpm plugin:openai    # Zip apps/openai-plugin with skills/ for the ChatGPT/Codex directory ([out.zip])
 pnpm trailer:capture  # Capture trailer shots from one example game (scripts/trailer-capture.ts)
 pnpm verify           # typecheck + lint + format + knip + test (run before every push)
+pnpm blob             # Upload to and delete from the site's media bucket (`put <file> --key <key>`, `del <key>…`; --local: the dev server's)
 pnpm smoke            # Drive a running dev:web end to end: code sign-in, auth.me, credits, token, /mcp + MCPJam conformance (CI runs it)
 pnpm e2e            # Drive web flows in Chromium against dev:web, evidence in .evidence/ (--list, <flow>, --all)
 pnpm eval             # With dev:web running: drive local claude + codex through the eval cases (`pnpm eval --help`)

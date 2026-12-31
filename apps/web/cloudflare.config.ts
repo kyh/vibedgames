@@ -44,6 +44,14 @@ const recipeService = {
 // WARNING: Workers AI has no local stand-in, so local dev goes without it instead of needing a Cloudflare sign-in.
 const deployedOnly = { AI: bindings.ai() };
 
+// WARNING: no Preview binds this: it is the live site's own media, which a Preview reads from production's URLs.
+const siteMedia = {
+  ASSETS_BUCKET: bindings.r2({
+    dev: { experimentalS3Credentials: { accessKeyId: "local", secretAccessKey: "local" } },
+    name: "vibedgames-assets",
+  }),
+};
+
 const optionalSecrets = {
   ...stripeSecrets,
   ...socialSecrets,
@@ -89,15 +97,18 @@ export default defineConfig(({ isPreview, mode }) => {
 
   const deployed = isPreview
     ? { ...base, ...deployedOnly }
-    : { ...base, ...deployedOnly, ...recipeService };
+    : { ...base, ...deployedOnly, ...recipeService, ...siteMedia };
 
   const env: typeof base &
-    Partial<typeof optionalSecrets & typeof recipeService & typeof deployedOnly> =
+    Partial<
+      typeof optionalSecrets & typeof recipeService & typeof deployedOnly & typeof siteMedia
+    > =
     mode === "production"
       ? deployed
       : {
           ...base,
           ...optionalSecrets,
+          ...siteMedia,
           AUTH_ALLOWED_HOSTS: bindings.json([...hosts, ...LOCAL_HOSTS]),
         };
 
