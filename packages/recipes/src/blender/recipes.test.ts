@@ -408,7 +408,7 @@ bpy.ops.export_scene.gltf(filepath=${py("hands.glb")}, export_apply=True)
     );
 
     const { result } = await runRecipe("rig", {
-      params: { clips: ["idle", "punch"], hold: ["right"], preview: false },
+      params: { clips: ["idle", "punch", "gun_aim"], hold: ["right"], preview: false },
       files: { model_url: at("hands.glb") },
       out: at("hands-rig"),
     });
@@ -441,6 +441,9 @@ for clip, side, least, most in (
 ):
     assert least < curl(clip, side) < most, (clip, side, curl(clip, side))
 assert bones["LeftThumb1"].head.y < bones["LeftHand"].head.y
+curl("gun_aim", "Right")
+apart = (bones["LeftGrip"].head - bones["RightGrip"].head).length
+assert apart < 0.08, apart
 `,
     );
   });

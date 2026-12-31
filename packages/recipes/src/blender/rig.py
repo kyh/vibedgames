@@ -684,7 +684,7 @@ def plant(turned, heads, at, drops):
 
 
 def reach(turned, heads, side, to):
-    """Bends one arm so its wrist gets to a place, as far as the arm goes; the hand keeps its turn."""
+    """Bends one arm so its wrist gets to a place; the hand keeps its turn."""
     here = places(heads, turned, heads["Hips"])
     shoulder, elbow, wrist = (here[side + n] for n in ("Arm", "ForeArm", "Hand"))
     a, b, way = (elbow - shoulder).length, (wrist - elbow).length, to - shoulder
