@@ -99,6 +99,10 @@ const actions = Object.fromEntries(
   gltf.animations.map((clip) => [clip.name, mixer.clipAction(clip)]),
 );
 actions.idle.play();
+
+// The hands close by themselves in the sword clips; the grip's +y is the handle, its +z the way the hand points.
+const sword = await loader.loadAsync("/models/sword.glb");
+gltf.scene.getObjectByName("RightGrip").add(sword.scene);
 ```
 
 Clips that sit in files of their own go into that GLB once, so the page loads one file and one mesh (free for clips of the same rig; a clip from another skeleton is retargeted):

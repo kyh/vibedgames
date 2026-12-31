@@ -4,18 +4,35 @@ import { describe, it } from "node:test";
 import {
   cueOf,
   packCue,
+  packPicks,
   packPiece,
   packUnit,
   readCue,
+  readPicks,
   readPiece,
   readUnit,
 } from "../src/net/wire.ts";
+import { LEVEL_XP } from "../src/shared/breeds.ts";
+import type { Picks, WolfBreed } from "../src/shared/breeds.ts";
 import {
   BITE_WINDUP,
+  DAZE_REST,
   GRID,
   HEAD_START,
+  AGAIN,
+  AGAIN_GRACE,
+  GRACE,
+  RESCUE_PAY,
+  CHARGE_WIND,
   PIECES,
+  RAGE_BITE,
+  RAGE_SPEED,
+  RAGE_TIME,
   REGROW,
+  RING,
+  SHUT_TIME,
+  WELCOME,
+  SHOVE_REST,
   SEATS,
   WOLVES,
 } from "../src/shared/constants.ts";
@@ -25,9 +42,11 @@ import { makeField } from "../src/sim/lands.ts";
 import { faults } from "../src/sim/rules.ts";
 import { MID, TILE, at, denOf, nextSeed, seasonOf } from "../src/sim/map.ts";
 import { huntersAmong, seatRound } from "../src/sim/match.ts";
+import { fullHp, workOf } from "../src/sim/piece.ts";
+import { cast, pupsOf, unable } from "../src/sim/powers.ts";
 import { eyesOf, sees } from "../src/sim/sight.ts";
 import { Relief } from "../src/sim/relief.ts";
-import { World, newUnit } from "../src/sim/world.ts";
+import { World, canLearn, newUnit } from "../src/sim/world.ts";
 import { playRound } from "./match.mts";
 
 const HUNT = HEAD_START + 1;
@@ -47,6 +66,8 @@ const yard = () => {
 
 const kinds = (world: World) => world.drain().map((e) => e.type);
 
+const PICKS: Picks = { coat: 0, fur: 0, sheep: "mason", wolf: "brute" };
+
 const runEast = (builds: boolean) => {
   const { sheep, world } = yard();
   Object.assign(sheep, { face: 0, gold: 500, x: 10.5, y: 45.5 });
@@ -56,8 +77,8 @@ const runEast = (builds: boolean) => {
     world.unstick(sheep);
 
     if (builds) {
-      const spot = World.corner("bale", sheep.x, sheep.y);
-      world.build(sheep, "bale", spot.x, spot.y, now);
+      const spot = World.corner("stone", sheep.x, sheep.y);
+      world.build(sheep, "stone", spot, now);
       world.unstick(sheep);
     }
   }
@@ -67,7 +88,7 @@ const runEast = (builds: boolean) => {
 
 const hideInGrove = (seed: number) => {
   const world = new World(seed, 0);
-  seatRound(world, [{ hunts: 9, id: "me", name: "Me", skin: 0 }], 1);
+  seatRound(world, [{ hunts: 9, id: "me", name: "Me", picks: PICKS }], 1);
   const me = world.units.get("me");
   assert.ok(me);
   const bots = new Bots(seeded(seed));
@@ -111,11 +132,29 @@ const hideInGrove = (seed: number) => {
   return false;
 };
 
+const camping = (every: number, stay: number) => {
+  const { sheep, wolf, world } = yard();
+  const friend = newUnit("f", "F", "sheep", 1, false);
+  world.units.set("f", Object.assign(friend, { x: 8, y: 8 }));
+  Object.assign(sheep, { bot: false, graceUntil: HUNT, puff: true, x: MID, y: MID });
+
+  for (let now = HUNT; now < HUNT + WELCOME * 6; now += 0.05) {
+    Object.assign(wolf, { x: MID, y: MID + ((now - HUNT) % every < stay ? 4 : 20) });
+    world.step(now, 0.05);
+
+    if (world.shut) {
+      return { now, sheep, wolf, world };
+    }
+  }
+
+  return { now: Infinity, sheep, wolf, world };
+};
+
 describe("the gap rule", () => {
   it("lets a sheep through one tile and stops a wolf", () => {
     const { sheep, wolf, world } = yard();
-    world.build(sheep, "bale", 14, 11, 1);
-    world.build(sheep, "bale", 14, 14, 2);
+    world.build(sheep, "stone", { x: 14, y: 11 }, 1);
+    world.build(sheep, "stone", { x: 14, y: 14 }, 2);
     Object.assign(sheep, { x: 12.5, y: 13.5 });
     world.move(sheep, 6, 0);
     assert.ok(sheep.x > 17);
@@ -126,7 +165,7 @@ describe("the gap rule", () => {
 
   it("lets only sheep walk through a hollow", () => {
     const { sheep, wolf, world } = yard();
-    world.build(sheep, "hollow", 14, 12, 1);
+    world.build(sheep, "hollow", { x: 14, y: 12 }, 1);
     Object.assign(sheep, { x: 13.4, y: 13 });
     world.move(sheep, 4, 0);
     assert.ok(sheep.x > 17);
@@ -139,16 +178,16 @@ describe("the gap rule", () => {
 describe("building", () => {
   it("spends acorns and refuses a taken tile", () => {
     const { sheep, world } = yard();
-    assert.ok(world.build(sheep, "bale", 14, 12, 1));
-    assert.equal(sheep.gold, 100 - PIECES.bale.cost);
-    assert.equal(world.refusal(sheep, "post", 14, 12, 2), "blocked");
-    assert.equal(world.refusal(sheep, "post", 40, 12, 2), "too far");
+    assert.ok(world.build(sheep, "stone", { x: 14, y: 12 }, 1));
+    assert.equal(sheep.gold, 100 - PIECES.stone.cost);
+    assert.equal(world.refusal(sheep, "crate", { x: 14, y: 12 }, 2), "blocked");
+    assert.equal(world.refusal(sheep, "crate", { x: 40, y: 12 }, 2), "too far");
   });
 
   it("nudges the builder out of a piece on their own spot by the shortest way", () => {
     const { sheep, world } = yard();
     sheep.face = 0;
-    world.build(sheep, "bale", 12, 12, 1);
+    world.build(sheep, "stone", { x: 12, y: 12 }, 1);
     assert.ok(world.unstick(sheep));
     assert.ok(Math.hypot(sheep.x - 12.5, sheep.y - 12.5) < 1.6);
     assert.ok(world.fits(sheep, sheep.x, sheep.y));
@@ -285,8 +324,8 @@ describe("hills", () => {
     Object.assign(sheep, { x: 29.5, y: 25 });
     Object.assign(wolf, { face: Math.PI, x: 31, y: 25 });
     assert.equal(world.biteTarget(wolf, Math.PI).sheep, null);
-    assert.equal(world.leapSpot(wolf), null);
-    const down = world.leapSpot(Object.assign(sheep, { face: 0 }));
+    assert.equal(world.leapSpot(wolf, 1), null);
+    const down = world.leapSpot(Object.assign(sheep, { face: 0 }), 1);
     assert.ok(down && world.heightAt(down.x, down.y) === 0);
   });
 
@@ -303,9 +342,9 @@ describe("hills", () => {
   it("keeps fort pieces off ramps and cliff edges", () => {
     const { sheep, world } = hill();
     Object.assign(sheep, { x: 19, y: 25 });
-    assert.equal(world.refusal(sheep, "bale", 18, 24, 1), "blocked");
-    assert.equal(world.refusal(sheep, "bale", 19, 27, 1), "blocked");
-    assert.equal(world.refusal(sheep, "bale", 21, 24, 1), "");
+    assert.equal(world.refusal(sheep, "stone", { x: 18, y: 24 }, 1), "blocked");
+    assert.equal(world.refusal(sheep, "stone", { x: 19, y: 27 }, 1), "blocked");
+    assert.equal(world.refusal(sheep, "stone", { x: 21, y: 24 }, 1), "");
   });
 });
 
@@ -316,14 +355,14 @@ describe("walls and trees", () => {
 
   it("makes a wall take the bite meant for the sheep behind it", () => {
     const { sheep, wolf, world } = yard();
-    const post = world.build(sheep, "post", 13, 12, 1);
+    const wall = world.build(sheep, "crate", { x: 13, y: 12 }, 1);
     Object.assign(sheep, { x: 12.5, y: 12.5 });
-    Object.assign(wolf, { x: 14.95, y: 12.5 });
-    assert.ok(post);
+    Object.assign(wolf, { x: 15.95, y: 12.5 });
+    assert.ok(wall);
     assert.ok(world.bite(wolf, Math.PI, HUNT));
     world.step(HUNT + BITE_WINDUP + 0.01, 0.01);
     assert.equal(sheep.puff, false);
-    assert.ok(post.hp < PIECES.post.hp);
+    assert.ok(wall.hp < PIECES.crate.hp);
   });
 
   it("lets a wolf bite a tree down, and grows it back", () => {
@@ -350,6 +389,293 @@ describe("walls and trees", () => {
   });
 });
 
+describe("stacks", () => {
+  it("raises a wall layer by layer, up to three", () => {
+    const { sheep, world } = yard();
+    const wall = world.build(sheep, "stone", { x: 14, y: 12 }, 1);
+    assert.ok(wall);
+    assert.ok(world.build(sheep, "stone", { x: 14, y: 12 }, 2, wall));
+    assert.ok(world.build(sheep, "stone", { x: 14, y: 12 }, 3, wall));
+    assert.equal(wall.tier, 3);
+    assert.equal(wall.hp, fullHp(wall));
+    assert.equal(world.refusal(sheep, "stone", { x: 14, y: 12 }, 4, wall), "tallest");
+    assert.equal(world.pieces.size, 1);
+  });
+
+  it("puts one topper on a wall, and never an ultimate", () => {
+    const { sheep, world } = yard();
+    const wall = world.build(sheep, "stone", { x: 14, y: 12 }, 1);
+    assert.ok(wall);
+    assert.equal(world.refusal(sheep, "bell", { x: 14, y: 12 }, 2, wall), "blocked");
+    assert.ok(world.build(sheep, "spikes", { x: 14, y: 12 }, 2, wall));
+    assert.equal(workOf(wall), "spikes");
+    assert.equal(world.refusal(sheep, "spikes", { x: 14, y: 12 }, 3, wall), "blocked");
+  });
+
+  it("allows one ultimate each", () => {
+    const { sheep, world } = yard();
+    assert.ok(world.build(sheep, "bell", { x: 14, y: 12 }, 1));
+    assert.equal(world.refusal(sheep, "bell", { x: 9, y: 12 }, 2), "one only");
+  });
+
+  it("takes back the last thing done, for half its price", () => {
+    const { sheep, world } = yard();
+    const a = world.build(sheep, "stone", { x: 14, y: 12 }, 1);
+    world.build(sheep, "stone", { x: 14, y: 9 }, 2);
+    assert.ok(a && world.build(sheep, "stone", { x: 14, y: 12 }, 3, a));
+    assert.ok(world.build(sheep, "spikes", { x: 14, y: 12 }, 4, a));
+    const { gold } = sheep;
+    world.removeLast(sheep);
+    assert.deepEqual([a.top, a.tier, world.pieces.size], ["", 2, 2]);
+    assert.equal(sheep.gold, gold + Math.floor(PIECES.spikes.cost / 2));
+    world.removeLast(sheep);
+    assert.deepEqual([a.tier, a.hp], [1, PIECES.stone.hp]);
+    world.removeLast(sheep);
+    assert.ok(world.pieces.has(a.id) && world.pieces.size === 1);
+  });
+
+  it("shuts the pack out of the pen once it overstays, and lets it back later", () => {
+    const { now, sheep, wolf, world } = camping(1, 1);
+    assert.ok(Math.abs(now - HUNT - WELCOME) < 0.5, `shut after ${now - HUNT}`);
+
+    for (let t = now; t < now + 1; t += 0.05) {
+      World.glide(wolf, t);
+      world.step(t, 0.05);
+    }
+
+    assert.ok(wolf.hop === null && !World.ringed(wolf), "thrown out");
+    const [x, y] = [MID, MID + RING - 0.2];
+    assert.ok(!world.fits(wolf, x, y), "kept out");
+    assert.ok(world.fits(sheep, x, y), "sheep pass");
+    world.step(now + SHUT_TIME + 0.1, 0.05);
+    assert.ok(world.fits(wolf, x, y), "let back in");
+    assert.ok(sheep.puff, "only a friend can free it");
+  });
+
+  it("keeps bites from outside off a sheep inside the shut ring", () => {
+    const { sheep, wolf, world } = yard();
+    Object.assign(sheep, { bot: false, graceUntil: 0, x: MID + RING - 1.2, y: MID });
+    Object.assign(wolf, { face: Math.PI, x: MID + RING + 0.4, y: MID });
+
+    for (const [shut, caught] of [
+      [HUNT + 99, false],
+      [0, true],
+    ] as const) {
+      world.shutUntil = shut;
+      world.step(HUNT, 0);
+      wolf.biteAt = 0;
+      assert.ok(world.bite(wolf, Math.PI, HUNT));
+      world.step(HUNT + BITE_WINDUP + 0.01, 0);
+      assert.equal(sheep.puff, caught);
+    }
+  });
+
+  it("never throws a wolf into a closed fort on the ring", () => {
+    const { sheep, wolf, world } = yard();
+    sheep.gold = 999;
+    const [left, top] = [MID + 7, MID - 4];
+
+    for (let i = 0; i < 5; i += 1) {
+      for (const [x, y] of [
+        [left + i * 2, top],
+        [left + i * 2, top + 8],
+        [left, top + i * 2],
+        [left + 8, top + i * 2],
+      ] as const) {
+        Object.assign(sheep, { buildAt: 0, x: x + 1, y: y - 2 });
+        world.build(sheep, "stone", { x, y }, HUNT + i);
+      }
+    }
+
+    Object.assign(wolf, { x: MID + 3, y: MID });
+    world.shutUntil = HUNT + 99;
+    world.step(HUNT + 9, 0.05);
+    const end = wolf.hop ?? { x1: 0, y1: 0 };
+    assert.ok(world.pieces.size === 16, `${world.pieces.size} walls`);
+    assert.ok(wolf.hop !== null, "thrown");
+    assert.ok(!(end.x1 > left && end.x1 < left + 10 && end.y1 > top && end.y1 < top + 10));
+  });
+
+  it("lets the pack pass by the pen as often as it likes", () => {
+    assert.equal(camping(12, 2).now, Infinity);
+  });
+
+  it("enrages the wolves for the last half minute", () => {
+    const { sheep, wolf, world } = yard();
+    const [calm, late] = [world.endAt - RAGE_TIME - 1, world.endAt - RAGE_TIME + 1];
+    assert.ok(Math.abs(world.speedOf(wolf, late) / world.speedOf(wolf, calm) - RAGE_SPEED) < 1e-6);
+    assert.ok(Math.abs(world.biteGap(wolf, calm) / world.biteGap(wolf, late) - RAGE_BITE) < 1e-6);
+    assert.equal(world.speedOf(sheep, late), world.speedOf(sheep, calm));
+  });
+
+  it("pays nothing for freeing the same sheep again at once", () => {
+    const { sheep, wolf, world } = yard();
+    const friend = newUnit("f", "F", "sheep", 1, false);
+    world.units.set("f", Object.assign(friend, { x: MID, y: MID }));
+    Object.assign(wolf, { x: 60, y: 60 });
+
+    const free = (now: number) => {
+      const before = friend.gold;
+      Object.assign(sheep, { graceUntil: now - 1, puff: true, x: MID, y: MID });
+      world.step(now, 0);
+
+      return [sheep.puff, friend.gold - before, sheep.graceUntil - now];
+    };
+
+    assert.deepEqual(free(HUNT), [false, RESCUE_PAY, GRACE]);
+    assert.deepEqual(free(HUNT + 5), [false, 0, AGAIN_GRACE]);
+    assert.deepEqual(free(HUNT + 5 + AGAIN), [false, RESCUE_PAY, GRACE]);
+  });
+
+  it("shows the last two sheep to the wolves, and no more than two", () => {
+    for (const more of [0, 1, 2]) {
+      const { sheep, wolf, world } = yard();
+
+      for (let i = 0; i < more; i += 1) {
+        const friend = newUnit(`f${i}`, "F", "sheep", 1, false);
+        world.units.set(friend.id, Object.assign(friend, { x: 8, y: 8 + i * 3 }));
+      }
+
+      Object.assign(wolf, { x: 50, y: 50 });
+      world.step(HUNT, 0.05);
+      assert.equal(sees(world, eyesOf(world, "wolf", HUNT), "wolf", sheep, HUNT), more < 2);
+    }
+  });
+
+  it("lets a Stalker tear walls out of its cloak and near a marked sheep", () => {
+    const hurt = (marked: number, cloakUntil: number) => {
+      const { sheep, wolf, world } = yard();
+      const wall = world.build(sheep, "stone", { x: 14, y: 12 }, 1);
+      Object.assign(sheep, { markedUntil: marked, x: 12.5, y: 13 });
+      Object.assign(wolf, { breed: "stalker", cloakUntil, x: 17.2, y: 13 });
+      world.bite(wolf, Math.PI, HUNT);
+      world.step(HUNT + BITE_WINDUP + 0.01, 0.01);
+
+      return PIECES.stone.hp - (wall && world.pieces.has(wall.id) ? wall.hp : 0);
+    };
+
+    const [plain, marked, cloaked] = [hurt(0, 0), hurt(HUNT + 5, 0), hurt(0, HUNT + 5)];
+    assert.ok(plain > 0 && marked > plain * 1.8 && cloaked === PIECES.stone.hp);
+  });
+
+  it("lets a wolf rest between two throws", () => {
+    const { wolf, world } = yard();
+    assert.equal(world.shove(wolf, { x: 48, y: 50 }, 3, HUNT), true);
+    assert.equal(world.shove(wolf, { x: 48, y: 50 }, 3, HUNT + 1), false);
+    assert.equal(world.shove(wolf, { x: 48, y: 50 }, 3, HUNT + SHOVE_REST), true);
+  });
+
+  it("dazes a slowed wolf twice as long with the coil", () => {
+    const longest = [0, HUNT + 99].map((slowUntil) => {
+      const { sheep, wolf, world } = yard();
+      world.build(sheep, "coil", { x: 14, y: 12 }, 1);
+      Object.assign(wolf, { slowUntil, x: 19, y: 13 });
+      world.step(HUNT, 0.01);
+
+      return wolf.dazedUntil - HUNT;
+    });
+
+    assert.ok((longest[1] ?? 0) >= (longest[0] ?? 9) * 2);
+  });
+
+  it("dazes a wolf that bites spikes, with a rest before the next daze", () => {
+    const { sheep, wolf, world } = yard();
+    const wall = world.build(sheep, "spikes", { x: 14, y: 12 }, 1);
+    Object.assign(sheep, { x: 9, y: 12.5 });
+    Object.assign(wolf, { x: 16.95, y: 13 });
+    assert.ok(wall && world.bite(wolf, Math.PI, HUNT));
+    world.step(HUNT + BITE_WINDUP + 0.01, 0.01);
+    assert.ok(wolf.dazedUntil > HUNT);
+    assert.equal(world.daze(wolf, 1, wolf.dazedUntil + 0.1), false);
+    assert.equal(world.daze(wolf, 1, wolf.dazedUntil + DAZE_REST + 0.1), true);
+  });
+});
+
+const hunter = (breed: WolfBreed) => {
+  const { sheep, wolf, world } = yard();
+  Object.assign(wolf, { breed, ranks: [1, 1, 1, 1], x: 20, y: 20, xp: 9999 });
+
+  return { sheep, wolf, world };
+};
+
+describe("abilities", () => {
+  it("opens the ultimate at level five and stops each at its top", () => {
+    const { wolf } = hunter("brute");
+    Object.assign(wolf, { ranks: [0, 0, 0, 0], xp: LEVEL_XP * 3 });
+    assert.equal(canLearn(wolf, 3), false);
+    wolf.xp = LEVEL_XP * 4;
+    assert.equal(canLearn(wolf, 3), true);
+    Object.assign(wolf, { ranks: [3, 0, 0, 0], xp: 9999 });
+    assert.equal(canLearn(wolf, 0), false);
+    assert.equal(canLearn(wolf, 1), true);
+  });
+
+  it("rests between two uses", () => {
+    const { wolf, world } = hunter("stalker");
+    const aim = { x: 22, y: 20 };
+    assert.equal(cast(world, wolf, 1, HUNT, aim), true);
+    assert.equal(unable(world, wolf, 1, HUNT + 1, aim), "resting");
+    assert.equal(unable(world, wolf, 1, HUNT + 23, aim), "");
+  });
+
+  it("hurts a slammed wall more on the charge that follows", () => {
+    const left = [false, true].map((slammed) => {
+      const { sheep, wolf, world } = hunter("brute");
+      Object.assign(sheep, { x: 27.5, y: 20 });
+      const wall = world.build(sheep, "keep", { x: 22, y: 19 }, 1);
+      assert.ok(wall);
+
+      if (slammed) {
+        wall.crackedUntil = HUNT + 9;
+      }
+
+      cast(world, wolf, 1, HUNT, { x: 30, y: 20 });
+      world.step(HUNT + 0.6, 0.6);
+
+      return world.pieces.has(wall.id) ? wall.hp : 0;
+    });
+
+    assert.ok((left[1] ?? 0) < (left[0] ?? 0));
+  });
+
+  it("stops a charge at a wall that a brace holds up", () => {
+    const { sheep, wolf, world } = hunter("brute");
+    Object.assign(sheep, { x: 26, y: 20 });
+    const wall = world.build(sheep, "keep", { x: 23, y: 18 }, 1);
+    assert.ok(wall);
+    wall.hp = 150;
+    assert.ok(world.brace(sheep, HUNT));
+    cast(world, wolf, 1, HUNT, { x: 30, y: 20 });
+    world.step(HUNT + CHARGE_WIND, CHARGE_WIND);
+    const hop = world.units.get("w")?.hop;
+    assert.ok(hop && hop.x1 < 23);
+    world.step(HUNT + 0.8, 0.6);
+    assert.ok(world.pieces.has(wall.id));
+  });
+
+  it("lets a stalker pounce further at a marked sheep", () => {
+    const [plain, marked] = [0, HUNT + 9].map((markedUntil) => {
+      const { sheep, wolf, world } = hunter("stalker");
+      Object.assign(sheep, { markedUntil, x: 27, y: 20 });
+      wolf.face = 0;
+
+      return world.leapSpot(wolf, HUNT)?.x ?? 20;
+    });
+
+    assert.ok((marked ?? 0) > (plain ?? 0) + 1);
+  });
+
+  it("brings pups that a fetch throws forward", () => {
+    const { wolf, world } = hunter("packmaster");
+    assert.equal(unable(world, wolf, 2, HUNT, { x: 30, y: 20 }), "no pups");
+    cast(world, wolf, 0, HUNT, { x: 30, y: 20 });
+    const [pup] = pupsOf(world, wolf);
+    assert.ok(pup);
+    assert.equal(cast(world, wolf, 2, HUNT + 1, { x: 30, y: 20 }), true);
+    assert.ok(pup.hop && pup.hop.x1 > pup.hop.x0 + 3);
+  });
+});
+
 describe("the wire", () => {
   it("carries units, pieces and moments whole", () => {
     const { sheep, world } = yard();
@@ -357,12 +683,28 @@ describe("the wire", () => {
     const back = readUnit("s", packUnit(sheep), undefined);
     assert.deepEqual([back.life, back.puff, back.saves, back.name], [3, true, 2, "S"]);
     Object.assign(sheep, { puff: false });
-    const piece = world.build(sheep, "cobble", 14, 12, 1);
+    const piece = world.build(sheep, "hedge", { x: 14, y: 12 }, 1);
     assert.ok(piece);
     const twin = readPiece(String(piece.id), packPiece(piece));
-    assert.deepEqual([twin.kind, twin.x, twin.y, twin.hp], ["cobble", 14, 12, piece.hp]);
+    assert.deepEqual([twin.kind, twin.x, twin.y, twin.hp], ["hedge", 14, 12, piece.hp]);
     const chop = cueOf({ by: "w", fell: true, type: "chop", x: 3.5, y: 4.5 }, () => sheep);
     assert.deepEqual(readCue(packCue(chop)), chop);
+  });
+
+  it("carries picks, ranks, layers and abilities", () => {
+    const picks: Picks = { coat: 5, fur: 3, sheep: "tinker", wolf: "packmaster" };
+    assert.deepEqual(readPicks(packPicks(picks)), picks);
+    const { sheep, wolf, world } = hunter("packmaster");
+    Object.assign(wolf, { markedUntil: 12.5, ranks: [2, 1, 0, 1], ready: [1, 2, 3, 4], xp: 321 });
+    const back = readUnit("w", packUnit(wolf), undefined);
+    assert.deepEqual(
+      [back.breed, back.xp, back.ranks, back.ready, back.markedUntil],
+      ["packmaster", 321, [2, 1, 0, 1], [1, 2, 3, 4], 12.5],
+    );
+    const wall = world.build(sheep, "crate", { x: 14, y: 12 }, 1);
+    assert.ok(wall && world.build(sheep, "lantern", { x: 14, y: 12 }, 2, wall));
+    const twin = readPiece(String(wall.id), packPiece(wall));
+    assert.deepEqual([twin.kind, twin.top, twin.tier], ["crate", "lantern", 1]);
   });
 });
 
@@ -426,8 +768,8 @@ describe("the meadow and the seats", () => {
   it("keeps a caught seat caught when someone else takes it", () => {
     const { sheep, world } = yard();
     Object.assign(sheep, { life: 4, puff: true });
-    world.reseat(sheep, "gone-s", { bot: true, name: "S", skin: 0 });
-    world.reseat(sheep, "s2", { bot: false, name: "S", skin: 0 });
+    world.reseat(sheep, "gone-s", { bot: true, name: "S", skin: 0, breed: "mason" });
+    world.reseat(sheep, "s2", { bot: false, name: "S", skin: 0, breed: "mason" });
     const back = world.units.get("s2");
     assert.equal(back?.puff, true);
     assert.equal(back?.life, 6);

@@ -1,6 +1,8 @@
 import * as THREE from "three";
 
-import { PAINT as P } from "./palette.ts";
+import type { SheepBreed, WolfBreed } from "../shared/breeds.ts";
+import { BUILDS, FLEECES, SHEEP_GEAR, SHORN_AT, WOLF_GEAR, cuff } from "./gear.ts";
+import { BELLY, FURS, PAINT as P } from "./palette.ts";
 import { ball, cone, drum, part, ring, smoothed, weld } from "./shapes.ts";
 
 const CURLS = 52;
@@ -15,10 +17,14 @@ const curls = Array.from({ length: CURLS }, (_, i) => {
 
 const FACE_AT = new THREE.Vector3(0, 0.24, 0.97).normalize();
 
-const WOOL = new THREE.Color("#fffaf0");
-const CREASE = new THREE.Color("#d9c5dc");
-
-const fleece = (rx: number, ry: number, rz: number, curl: number, open: boolean) => {
+const fleece = (
+  [rx, ry, rz]: readonly [number, number, number],
+  curl: number,
+  open: boolean,
+  [wool, crease]: readonly [string, string],
+) => {
+  const light = new THREE.Color(wool);
+  const deep = new THREE.Color(crease);
   const g = smoothed(new THREE.IcosahedronGeometry(1, 17));
   const spot = g.getAttribute("position");
   const colors = new Float32Array(spot.count * 3);
@@ -37,7 +43,7 @@ const fleece = (rx: number, ry: number, rz: number, curl: number, open: boolean)
     const bare = open ? THREE.MathUtils.smoothstep(d.dot(FACE_AT), 0.72, 0.86) : 0;
     const r = 1 + curl * (lump - 0.55) * (1 - bare) - bare * 0.16;
     spot.setXYZ(i, d.x * r * rx, d.y * r * ry, d.z * r * rz);
-    c.copy(CREASE).lerp(WOOL, THREE.MathUtils.smoothstep(lump, 0.12, 0.62));
+    c.copy(deep).lerp(light, THREE.MathUtils.smoothstep(lump, 0.12, 0.62));
     colors.set([c.r, c.g, c.b], i * 3);
   }
 
@@ -47,10 +53,9 @@ const fleece = (rx: number, ry: number, rz: number, curl: number, open: boolean)
   return g.toNonIndexed();
 };
 
-const wool = (r: number, x: number, y: number, z: number) =>
-  part(ball(r, 12), "#fffaf0", { at: [x, y, z], wash: 0.25 });
+const wool = (color: string, r: number, x: number, y: number, z: number) =>
+  part(ball(r, 12), color, { at: [x, y, z], wash: 0.25 });
 
-const SKIN = "#ffdcb4";
 const HOOF = "#6b4658";
 
 export interface Limb {
@@ -75,6 +80,23 @@ export interface Figure {
   snout: Limb | null;
   tall: number;
 }
+
+const ribbon = (color: string) => [
+  part(ring(0.35, 0.1), color, {
+    at: [0, 0.3, -0.66],
+    turn: [Math.PI / 2 - 0.75, 0, 0],
+    wash: 0.5,
+  }),
+  ...[1, -1].map((side) =>
+    part(ball(0.2, 12), color, {
+      at: [side * 0.2, 0.42, -1.04],
+      scale: [1.15, 0.8, 0.5],
+      turn: [0.5, 0, side * 0.5],
+      wash: 0.5,
+    }),
+  ),
+  part(ball(0.1, 10), color, { at: [0, 0.4, -1.08], wash: 0.2 }),
+];
 
 const scarf = (color: string, y: number, r: number) => [
   part(ring(r, 0.115), color, { at: [0, y, 0.03], turn: [Math.PI / 2 - 0.12, 0, 0], wash: 0.8 }),
@@ -108,11 +130,11 @@ const bow = (color: string) =>
     .rotateX(0.35)
     .translate(0, 1.12, -0.84);
 
-const curlsOnTop = () => [
-  wool(0.2, 0, 1.56, 0.3),
-  wool(0.16, 0.2, 1.5, 0.34),
-  wool(0.16, -0.2, 1.51, 0.33),
-  wool(0.13, 0.03, 1.45, 0.5),
+const curlsOnTop = (color: string) => [
+  wool(color, 0.2, 0, 1.56, 0.3),
+  wool(color, 0.16, 0.2, 1.5, 0.34),
+  wool(color, 0.16, -0.2, 1.51, 0.33),
+  wool(color, 0.13, 0.03, 1.45, 0.5),
 ];
 
 const leg = (long: number, wide: number) =>
@@ -121,33 +143,35 @@ const leg = (long: number, wide: number) =>
     part(ball(wide * 0.9, 12), HOOF, { at: [0, long * 0.72, 0.03], wash: 0.3 }),
   ]);
 
-/** A sheep in its fleece: one round woolly body with a face in it. */
-export const sheepFigure = (color: string) =>
-  ({
+/** A sheep in its fleece: one round woolly body with a face in it, and its breed's gear. */
+export const sheepFigure = (color: string, breed: SheepBreed) => {
+  const { build, crease, ears, fleece: tone, skin } = FLEECES[breed];
+
+  const wear = () => [
+    ...(breed === "gardener" || breed === "trickster" ? curlsOnTop(tone) : []),
+    ...scarf(color, 0.47, 0.55),
+    ...(breed === "tinker" ? [] : [bow(color)]),
+    ...SHEEP_GEAR[breed](color),
+  ];
+
+  const figure: Figure = {
     arms: {
       at: [0.6, 0.6, 0.34],
       geometry: weld([
-        part(ball(0.15, 10), SKIN, { at: [0, 0, 0], scale: [1, 1.2, 1] }),
+        part(ball(0.15, 10), skin, { at: [0, 0, 0], scale: [1, 1.2, 1] }),
         part(ball(0.125, 10), HOOF, { at: [0.02, -0.14, 0.04], scale: [1, 0.8, 1] }),
       ]),
     },
     body: weld([
-      fleece(0.72, 0.68, 0.68, 0.17, true).translate(0, 0.9, 0),
-      part(ball(0.52, 20), SKIN, { at: [0, 1, 0.23], scale: [1.06, 0.92, 0.92], wash: 0.35 }),
-      ...curlsOnTop(),
-      ...scarf(color, 0.47, 0.55),
-      bow(color),
+      fleece(build, 0.17, true, [tone, crease]).translate(0, 0.9, 0),
+      part(ball(0.52, 20), skin, { at: [0, 1, 0.23], scale: [1.06, 0.92, 0.92], wash: 0.35 }),
+      ...wear(),
     ]),
-    line: weld([
-      fleece(0.72, 0.68, 0.68, 0.17, false).translate(0, 0.9, 0),
-      ...curlsOnTop(),
-      ...scarf(color, 0.47, 0.55),
-      bow(color),
-    ]),
+    line: weld([fleece(build, 0.17, false, [tone, crease]).translate(0, 0.9, 0), ...wear()]),
     ears: {
-      at: [0.56, 1.3, 0.12],
+      at: ears,
       geometry: weld([
-        part(ball(0.22, 12), SKIN, {
+        part(ball(0.22, 12), skin, {
           at: [0.2, -0.04, 0],
           scale: [1.25, 0.52, 0.72],
           turn: [0, 0, -0.3],
@@ -170,63 +194,61 @@ export const sheepFigure = (color: string) =>
     },
     flap: scarfFlap(color),
     snout: null,
-    tail: { at: [0, 0.74, -0.66], geometry: wool(0.2, 0, 0, -0.06) },
+    tail: { at: [0, 0.74, -0.66], geometry: wool(tone, 0.2, 0, 0, -0.06) },
     tall: 1.72,
-  }) satisfies Figure;
+  };
 
-/** The same sheep once caught: shorn to the skin, but for the curl on top. */
-export const shornFigure = (color: string) => {
-  const woolly: Figure = sheepFigure(color);
+  return figure;
+};
+
+/** The same sheep once caught: shorn to the skin, but for the curl on top and what it wears. */
+export const shornFigure = (color: string, breed: SheepBreed) => {
+  const woolly = sheepFigure(color, breed);
+  const { ears, fleece: tone, skin } = FLEECES[breed];
+  const [dx, dy, dz] = SHORN_AT;
 
   const shorn: Figure = {
     ...woolly,
     arms: { ...woolly.arms, at: [0.46, 0.54, 0.24] },
     body: weld([
-      part(ball(0.56, 22), SKIN, { at: [0, 0.68, 0], scale: [1, 1.06, 0.96], wash: 0.5 }),
-      part(ball(0.52, 20), SKIN, { at: [0, 0.8, 0.12], scale: [0.98, 0.86, 0.9], wash: 0 }),
-      wool(0.19, 0, 1.27, 0.12),
-      wool(0.14, 0.17, 1.22, 0.16),
-      wool(0.14, -0.17, 1.23, 0.15),
+      part(ball(0.56, 22), skin, { at: [0, 0.68, 0], scale: [1, 1.06, 0.96], wash: 0.5 }),
+      part(ball(0.52, 20), skin, { at: [0, 0.8, 0.12], scale: [0.98, 0.86, 0.9], wash: 0 }),
+      ...(breed === "trickster"
+        ? [0, 0.15, -0.15].map((x) => wool(tone, x ? 0.1 : 0.13, x, x ? 1.12 : 1.15, 0.44))
+        : []),
       ...Array.from({ length: 11 }, (_, i) => {
         const a = Math.PI * (0.62 + (i / 10) * 0.76);
 
         return wool(
+          tone,
           0.13 + (i % 2) * 0.03,
           Math.sin(a) * 0.52,
           0.52 + (i % 2) * 0.05,
           Math.cos(a) * 0.5,
         );
       }),
-      wool(0.12, 0.3, 0.86, -0.42),
-      wool(0.1, -0.34, 0.92, -0.36),
+      wool(tone, 0.12, 0.3, 0.86, -0.42),
+      wool(tone, 0.1, -0.34, 0.92, -0.36),
       ...scarf(color, 0.36, 0.5),
+      ...SHEEP_GEAR[breed](color).map((g) => g.scale(0.92, 0.92, 0.92).translate(dx, dy, dz)),
     ]),
-    ears: { ...woolly.ears, at: [0.45, 1.05, 0.05] },
+    ears: { ...woolly.ears, at: [ears[0] - 0.11, ears[1] - 0.25, ears[2] - 0.07] },
     feet: {
       ...woolly.feet,
       geometry: weld([
         woolly.feet.geometry,
-        ...[-0.13, 0, 0.13].map((x, i) => wool(0.1, x, 0.24, i === 1 ? 0.15 : 0.08)),
+        ...[-0.13, 0, 0.13].map((x, i) => wool(tone, 0.1, x, 0.24, i === 1 ? 0.15 : 0.08)),
       ]),
     },
     face: { at: [0, 0.8, 0.12], size: [0.53, 0.465, 0.485], tilt: -0.1 },
     flap: null,
     line: null,
-    tail: { at: [0, 0.5, -0.52], geometry: wool(0.13, 0, 0, 0) },
+    tail: { at: [0, 0.5, -0.52], geometry: wool(tone, 0.13, 0, 0, 0) },
     tall: 1.4,
   };
 
   return shorn;
 };
-
-/** Coat and marking for each wolf of a pack: violet, slate blue, wine. */
-export const FURS = [
-  ["#8460b8", "#684a99"],
-  ["#5d74c4", "#44569f"],
-  ["#ab5590", "#873d74"],
-] as const;
-
-const BELLY = "#f7e3d2";
 
 const squat = (g: THREE.BufferGeometry, amount: number) => {
   const spot = g.getAttribute("position");
@@ -337,51 +359,62 @@ const mantle = (dark: string) => {
   });
 };
 
-/** A wolf: a great plum pear in a striped jumper, all snout, ears and tail. */
-export const wolfFigure = (color: string, [fur, dark]: readonly [string, string] = FURS[0]) =>
-  ({
+/** A wolf: a great pear in a striped jumper, all snout, ears and tail, dressed as its breed. */
+export const wolfFigure = (breed: WolfBreed, coat: number) => {
+  const { belt: color, dark, fur } = FURS[coat % FURS.length] ?? FURS[0];
+  const { arm, deep, ear, tail, wide } = BUILDS[breed];
+  const [long, broad, lean] = ear;
+  const fit = (g: THREE.BufferGeometry) => g.scale(wide / 0.98, 1, deep / 0.92);
+  const sides = breed === "brute" ? [1, -1] : [];
+
+  const figure: Figure = {
     arms: {
-      at: [0.98, 0.92, 0.32],
+      at: [wide, 0.92, 0.32],
       geometry: weld([
-        part(ball(0.25, 12), color, { at: [0, 0, 0], scale: [1, 1.15, 1] }),
-        part(ball(0.23, 12), fur, { at: [0.05, -0.24, 0.08], scale: [1.05, 0.9, 1.1] }),
+        part(ball(0.25, 12), color, { at: [0, 0, 0], scale: [arm, 1.15 * arm, arm] }),
+        part(ball(0.23, 12), fur, {
+          at: [0.05 * arm, -0.24 * arm, 0.08],
+          scale: [1.05 * arm, 0.9 * arm, 1.1 * arm],
+        }),
+        ...(breed === "brute" ? cuff(arm) : []),
       ]),
     },
     body: weld([
       part(squat(new THREE.SphereGeometry(1, 28, 20), 0.16), fur, {
         at: [0, 1.14, 0],
-        scale: [0.98, 1, 0.92],
+        scale: [wide, 1, deep],
         wash: 0.32,
       }),
-      mantle(dark),
-      ...jumper(color),
-      spike(0.88, 1.36, 0.16, -2, 1.1, fur),
-      spike(0.94, 1.14, 0.14, -1.85, 0.9, dark),
-      spike(-0.88, 1.36, 0.16, 2, 1.1, fur),
-      spike(-0.94, 1.14, 0.14, 1.85, 0.9, dark),
-      ...tuft(dark),
+      fit(mantle(dark)),
+      ...jumper(color).map(fit),
+      ...sides.flatMap((side) => [
+        spike(side * (wide - 0.1), 1.36, 0.16, side * -2, 1.1, fur),
+        spike(side * (wide - 0.04), 1.14, 0.14, side * -1.85, 0.9, dark),
+      ]),
+      ...(breed === "packmaster" ? tuft(dark) : []),
+      ...WOLF_GEAR[breed]({ belt: color, dark, fur }),
     ]),
     ears: {
-      at: [0.56, 1.92, -0.02],
+      at: [0.57 * wide, 1.92, -0.02],
       geometry: weld([
         part(cone(0.38, 0.8, 16), fur, {
-          at: [0.08, 0.28, 0],
-          scale: [1, 1, 0.55],
-          turn: [0, 0, -0.3],
+          at: [0.08, 0.28 * long, 0],
+          scale: [broad, long, 0.55],
+          turn: [0, 0, lean],
         }),
         part(cone(0.24, 0.55, 16), "#ffb0a8", {
-          at: [0.075, 0.23, 0.1],
-          scale: [1, 1, 0.5],
-          turn: [0, 0, -0.3],
+          at: [0.075, 0.23 * long, 0.1],
+          scale: [broad, long, 0.5],
+          turn: [0, 0, lean],
           wash: 0,
         }),
       ]),
     },
-    face: { at: [0, 1.4, 0.02], size: [0.94, 0.86, 0.9], tilt: -0.1 },
+    face: { at: [0, 1.4, 0.02], size: [0.96 * wide, 0.86, 0.978 * deep], tilt: -0.1 },
     feet: {
-      at: [0.44, 0.17, 0.12],
+      at: [0.45 * wide, 0.17, 0.12],
       geometry: weld([
-        part(ball(0.32, 14), dark, { at: [0, 0, 0.12], scale: [1, 0.66, 1.35] }),
+        part(ball(0.32, 14), dark, { at: [0, 0, 0.12], scale: [arm, 0.66, 1.35] }),
         ...[-0.13, 0, 0.13].map((x) =>
           part(ball(0.06, 8), P.petal, { at: [x, -0.05, 0.51], scale: [0.9, 0.8, 1], wash: 0 }),
         ),
@@ -390,7 +423,7 @@ export const wolfFigure = (color: string, [fur, dark]: readonly [string, string]
     flap: null,
     line: null,
     snout: {
-      at: [0, 1.03, 0.86],
+      at: [0, 1.03, 0.935 * deep],
       geometry: weld([
         part(ball(0.34, 18), BELLY, { at: [0, 0, 0.02], scale: [1.25, 0.74, 0.8], wash: 0.3 }),
         part(ball(0.13, 12), P.ink, { at: [0, 0.2, 0.27], scale: [1.3, 0.85, 0.8], wash: 0 }),
@@ -402,17 +435,21 @@ export const wolfFigure = (color: string, [fur, dark]: readonly [string, string]
       ]),
     },
     tail: {
-      at: [0, 0.72, -0.84],
+      at: [0, 0.72, -0.91 * deep],
       geometry: weld([
         part(ball(0.24, 12), fur, { at: [0, 0.02, -0.12] }),
         part(ball(0.36, 14), fur, { at: [0, 0.18, -0.46], scale: [1, 1, 1.15] }),
         part(ball(0.4, 14), fur, { at: [0, 0.5, -0.78], scale: [1, 1.1, 1] }),
+        ...(breed === "packmaster" ? ribbon(color) : []),
         part(ball(0.3, 14), BELLY, { at: [0, 0.86, -0.92], scale: [0.95, 1.1, 0.95] }),
         part(cone(0.2, 0.42, 10), BELLY, { at: [0, 1.16, -0.9], turn: [0.25, 0, 0], wash: 0.3 }),
-      ]),
+      ]).scale(tail, tail, tail),
     },
     tall: 2.62,
-  }) satisfies Figure;
+  };
+
+  return figure;
+};
 
 /** The grin on the snout while the mouth is shut. */
 export const grin = () => {

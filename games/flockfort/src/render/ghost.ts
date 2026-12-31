@@ -2,9 +2,12 @@ import * as THREE from "three";
 
 import { PIECES } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
+import type { Piece } from "../sim/piece.ts";
+import { TOPPER, tableOf } from "./forts.ts";
 import type { Stamps } from "./forts.ts";
 import { lie } from "./lie.ts";
 import { painted } from "./paint.ts";
+import { WALLS } from "./toys.ts";
 
 const GRID_FRAG = `
 varying vec2 vAt;
@@ -29,6 +32,17 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * at;
 }`;
 
+/** What would be built, where, and whether it can be. */
+export interface Plan {
+  kind: PieceKind;
+  spot: { x: number; y: number };
+  me: { x: number; y: number };
+  good: boolean;
+  reach: number;
+  /** The standing piece it would go on, if any. */
+  onto: Piece | null;
+}
+
 /** The piece in hand, over the tiles it would take. */
 export class Ghost {
   readonly group = new THREE.Group();
@@ -39,6 +53,8 @@ export class Ghost {
     opacity: 0.5,
     transparent: true,
   });
+  private readonly taller = new Map<string, THREE.BufferGeometry>();
+  private readonly raised: THREE.Mesh;
   private readonly foot: THREE.Mesh;
   private readonly grid: THREE.Mesh;
   private readonly aim = new THREE.Vector2();
@@ -56,6 +72,9 @@ export class Ghost {
       this.pieces.set(kind, mesh);
     }
 
+    this.raised = new THREE.Mesh(undefined, this.skin);
+    this.raised.visible = false;
+    this.group.add(this.raised);
     this.foot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.mat);
     this.foot.rotation.x = -Math.PI / 2;
 
@@ -84,33 +103,49 @@ export class Ghost {
     this.group.visible = false;
   }
 
-  show(
-    kind: PieceKind,
-    corner: { x: number; y: number },
-    me: { x: number; y: number },
-    good: boolean,
-    reach: number,
-  ) {
+  private layered({ kind, tier }: Piece) {
+    const key = `${kind}${tier + 1}`;
+    const known = this.taller.get(key) ?? WALLS.get(kind)?.(tier + 1, 0, false);
+
+    if (known) {
+      this.taller.set(key, known);
+      this.raised.geometry = known;
+    }
+  }
+
+  show({ good, kind, me, onto, reach, spot }: Plan) {
     this.group.visible = true;
-    const { size } = PIECES[kind];
-    const x = corner.x + size / 2;
-    const y = corner.y + size / 2;
+    const under = onto ?? { ...spot, kind };
+    const { size } = PIECES[under.kind];
+    const x = under.x + size / 2;
+    const y = under.y + size / 2;
     const high = lie(x, y);
+    const raises = onto !== null && PIECES[kind].role === "wall";
+    const table = onto && !raises ? tableOf(onto.kind, onto.tier) : 0;
+
+    if (raises) {
+      this.layered(onto);
+    }
+
+    this.raised.visible = raises;
+    this.raised.position.set(x, high + 0.02, y);
+    this.raised.scale.setScalar(1.03);
 
     for (const [k, mesh] of this.pieces) {
-      mesh.visible = k === kind;
-      mesh.position.set(x, high + 0.02, y);
+      mesh.visible = k === kind && !raises;
+      mesh.position.set(x, high + table + 0.02, y);
+      mesh.scale.setScalar(onto ? TOPPER : 1);
     }
 
     this.skin.color.set(good ? "#ffffff" : "#ff8a7c");
     this.skin.emissive.set(good ? "#123012" : "#4a0d06");
-
-    this.mat.color.set(good ? "#58d67c" : "#f2503f");
+    const goodColor = onto ? "#ffd45e" : "#58d67c";
+    this.mat.color.set(good ? goodColor : "#f2503f");
     this.foot.position.set(x, high + 0.05, y);
     this.foot.scale.set(size, size, 1);
     this.grid.position.set(me.x, high + 0.03, me.y);
     this.aim.set(x, y);
     this.hero.set(me.x, me.y);
-    this.reach.value = reach;
+    this.reach.value = reach + 0.6;
   }
 }

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { GRID, PIECES } from "../shared/constants.ts";
 import { PEN, at } from "../sim/map.ts";
 import { clearLine, eyesOf } from "../sim/sight.ts";
+import type { Eye } from "../sim/sight.ts";
 import type { Team, World } from "../sim/world.ts";
 import { world as painted } from "./paint.ts";
 
@@ -214,7 +215,7 @@ export class Mist {
     const eyes = eyesOf(world, team, now);
 
     if (extra) {
-      eyes.push({ keen: true, r: 8, x: extra.x, y: extra.y });
+      eyes.push({ blind: false, keen: true, lift: 0, r: 8, x: extra.x, y: extra.y });
     }
 
     for (const eye of eyes) {
@@ -222,7 +223,7 @@ export class Mist {
     }
   }
 
-  private look(world: World, eye: { x: number; y: number; r: number }) {
+  private look(world: World, eye: Eye) {
     const [x0, x1] = [Math.max(0, Math.floor(eye.x - eye.r)), Math.min(GRID - 1, eye.x + eye.r)];
     const [y0, y1] = [Math.max(0, Math.floor(eye.y - eye.r)), Math.min(GRID - 1, eye.y + eye.r)];
 
@@ -231,7 +232,7 @@ export class Mist {
         if (
           this.seen[at(x, y)] === 0 &&
           Math.hypot(x + 0.5 - eye.x, y + 0.5 - eye.y) < eye.r &&
-          clearLine(world, eye.x, eye.y, x + 0.5, y + 0.5)
+          clearLine(world, eye, x + 0.5, y + 0.5)
         ) {
           this.seen[at(x, y)] = 1;
         }

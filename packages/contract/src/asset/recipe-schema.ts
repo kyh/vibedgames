@@ -420,6 +420,13 @@ export const rigInput = z.object({
     .max(100)
     .default(1.7)
     .describe("How tall the character stands in the result; 1.7 by default"),
+  hold: z
+    .array(z.enum(["left", "right"]))
+    .max(2)
+    .optional()
+    .describe(
+      "Hands that stay closed around a handle in every clip, for a character that always carries something: attach it to the `LeftGrip` or `RightGrip` node",
+    ),
   joints: z
     .record(z.string(), rigPoint)
     .optional()
@@ -1092,7 +1099,7 @@ export const RECIPES = {
   },
   rig: {
     description:
-      "Rigs a person or any two-legged character in Blender: finds the joints, builds a 22-bone skeleton, binds the mesh and puts animations on it, in one GLB with named clips. Takes any character GLB without a skeleton, such as one `generate 3d` made after `blender low-poly`. Returns the joints it found, notes on what it had to guess, and `preview.png`, a row of moments per clip: look at it, and correct a bone in the wrong place with `joints`. Bones are named Hips, Spine, LeftArm, RightHand and so on; attach a weapon to RightHand. For an animal, or a body with a tail or wings, read the use-blender skill's creature-rig module.",
+      "Rigs a person or any two-legged character in Blender: finds the joints, builds a skeleton whose hands close, binds the mesh and puts animations on it, in one GLB with named clips. Takes any character GLB without a skeleton, such as one `generate 3d` made after `blender low-poly`. Returns the joints it found, notes on what it had to guess, and `preview.png`, a row of moments per clip: look at it, and correct a bone in the wrong place with `joints`. Bones are named Hips, Spine, LeftArm, RightHand and so on; attach a weapon to the `RightGrip` node, whose +y runs along the handle. For an animal, or a body with a tail or wings, read the use-blender skill's creature-rig module.",
     title: "Rig and animate a character",
     capSeconds: 300,
     image: "blender",

@@ -7,49 +7,69 @@ An original game in the sheep-versus-wolves tag genre, with its own cast, map, p
 
 1. **Head start (15 s).** The wolves pace their den and shop. The flock spreads out and builds.
 2. **Hunt (4 min 45 s).** With the head start, a round is 5 minutes. One bite catches a sheep, but a bite takes 0.2 s to land: get out of reach, behind a tree or behind a wall first and it misses. The wolf hoists its catch, hurls it (0.65 s with full paws) and the sheep flies 1.15 s to the pen in the middle of the map, where it waits shorn.
-3. **Rescue.** Any free sheep that touches a caught one frees it and earns acorns. A sheep must have been in the pen 0.3 s first.
-4. **End.** The wolves win when no sheep is free. The flock wins when the clock runs out with one still free.
-5. **Swap.** The next round moves the wolf seats on, so everyone hunts in turn.
+3. **Rescue.** Any free sheep that touches a caught one frees it and earns acorns. A sheep must have been in the pen 0.3 s first. A friend is the only way out. The pack can't sit by the pen: while a sheep is held, a ring round it (9.5 tiles) fills for as long as a wolf is inside, 8 s in all, or at a third of that pace while one waits within 14 tiles. It drains slowly once they leave; pups don't count. When it is full a hedge springs up on the ring, throws the wolves out (never into a closed fort) and keeps the whole pack out for 10 s: no charge gets through and no bite reaches a sheep inside. The hedge sinks and the line on the ground runs down as the time goes, and both teams are told, so that is the flock's opening. Without that rule one wolf in the pen won every bot round. A sheep freed twice within 12 s pays nothing the second time and is safe for half a second only, so a flock can't stand in the pen freeing each other.
+4. **Last ones.** With two or fewer sheep free, the wolves smell where they are, on screen and on the map, until three are free again. No leaves, mist or oak hide them then. Bots showed why: rounds kept coming down to one or two hidden sheep nobody could find.
+5. **Enraged.** For the last 30 s the wolves run 15% faster and bite 35% faster. A howl and a shout say so, and every wolf wears the roused badge.
+6. **End.** The wolves win when no sheep is free. The flock wins when the clock runs out with one still free.
+7. **Swap.** The next round moves the wolf seats on, so everyone hunts in turn.
 
-Nine seats: six sheep, three wolves. Bots hold every seat without a person.
+**The first minute.** One tip at a time, held long enough to read and never repeated (`src/ui/coach.ts`). The wolves' den is red on the minimap from the start, so a new sheep knows which way not to run. On phones a ring shows where to drag.
+
+Nine seats: six sheep, three wolves. Bots hold every seat without a person, and hunt for a wolf whose player has touched nothing for 15 s, until they do.
 
 ## The one rule everything hangs on
 
 A sheep fits a gap one tile wide. A wolf needs two. Every fort is a grid of gaps, and every hunt is a choice between going round and biting through.
 
-## Fort pieces
+## Types
 
-| Key | Piece   | Tiles | Acorns | Job                                     |
-| --- | ------- | ----- | ------ | --------------------------------------- |
-| 1   | Bale    | 2x2   | 1      | the everyday wall                       |
-| 2   | Post    | 1x1   | 1      | plugs a one-tile gap                    |
-| 3   | Barn    | 4x4   | 12     | blocks a lane in one go                 |
-| 4   | Cobble  | 2x2   | 8      | slow to bite through                    |
-| 5   | Hollow  | 2x2   | 4      | looks like a bale; sheep walk through   |
-| 6   | Lantern | 1x1   | 7      | sees far, and sees cloaked wolves       |
-| 7   | Clover  | 2x2   | 12     | grows acorns                            |
-| 8   | Chime   | 2x2   | 15     | mends pieces near it and quickens sheep |
-| 9   | Honey   | 2x2   | 14     | slings honey that slows wolves          |
+Everyone picks a sheep, a wolf and a colour for each before the first round, because sides swap. Sheep types differ only in what they build, wolf types only in what they cast. Shape says the type and colour says the player. The numbers live in `src/shared/breeds.ts` and `src/shared/constants.ts`.
 
-E improves the nearest own piece (bale, timber, cobble). X takes the last one down.
-Building on your own spot nudges you out the shortest way, and never gains ground over running.
+### Sheep: four buildings each
 
-## Skills
+Cheap, medium, expensive and one ultimate per sheep. The cheap one is always a wall.
 
-- Sheep: **Leap** (Space) over a wall, **Brace** (Q) halves bites on nearby pieces.
-- Wolf: **Pounce** (Space) over a wall, **Howl** (Q) shows every sheep. The howl roots the wolf for 0.8 s, and there is none before the hunt starts.
+| Sheep     | Wall (1)                         | Medium                                   | Expensive                                  | Ultimate                                              |
+| --------- | -------------------------------- | ---------------------------------------- | ------------------------------------------ | ----------------------------------------------------- |
+| Mason     | Stone: the toughest              | Spikes: daze a wolf that touches them    | Keep: a castle; sheep on its roof are safe | Bell tower: each toll mends the fort and dazes wolves |
+| Gardener  | Hedge: grows back                | Clover: grows acorns                     | Hive: bees chase and slow wolf             | Great oak: mends what is near, hides sheep            |
+| Tinker    | Crate: pays back when it breaks  | Lantern: sees far, spots cloaks          | Bellows: blow wolves back                  | Storm coil: zaps up to three, twice as long if slowed |
+| Trickster | Hollow: sheep squeeze through it | Decoy: a straw sheep; dazes who bites it | Burrow: dig two, pop from one to the other | Mist pot: wolves outside its mist can't see in        |
+
+**Stacking.** A wall on a wall makes it a layer higher, up to three. One medium or expensive piece can sit on top of any wall, a friend's too, and does more there: spikes also throw wolves back, clover pays half as much again, hives and bellows reach further, a lantern sees over trees and up hills, a decoy bursts and dazes the whole pack. Keeps, burrows and ultimates stand alone.
+
+**Walls cost 1 acorn, a hollow 3**, because a fort of doors only sheep can use is worth more. Pushing through one is slow (60% speed), and teeth reach a sheep that sits inside it. Your own sheep shows a shut eye while wolves can't see it.
+
+**When a sheep is caught** its walls drop to half their strength, and it is told so. **X** takes back the last thing done, a topper, a layer or a piece, for half its price, rounded down.
+
+### Wolves: three abilities and an ultimate
+
+Bites, broken walls, catches and time bring levels. Each level gives a point. An ability has three ranks, the ultimate two, from level 5 and 9. Points nobody spends go in by themselves.
+
+| Wolf       | Q                             | E                                             | C                              | R, the ultimate                      | Combo                                                                   |
+| ---------- | ----------------------------- | --------------------------------------------- | ------------------------------ | ------------------------------------ | ----------------------------------------------------------------------- |
+| Brute      | Slam: cracks walls, slows     | Charge: runs straight through walls           | Rally: wolves near bite faster | Quake: boulders rain and crack walls | Cracked walls take twice as much, so a charge goes further              |
+| Stalker    | Bola: slows and marks a sheep | Cloak: unseen; the bite out of it tears walls | Scent: shows and marks sheep   | Nightfall: sheep see less            | Near a marked sheep, pounces reach further and bites come twice as hard |
+| Packmaster | Pup: hunts beside you         | Howl: shows sheep, drives pups wild           | Fetch: throws the pups         | Wild hunt: a litter, and a fast pack | Howl shows the sheep, then fetch throws wild pups at it                 |
+
+No wolf can be dazed again until 1.6 s after the last daze ends, or thrown again within 4 s. Without those rests three Tinkers could keep a pack out all round.
+
+## Skills everyone has
+
+- Sheep: **Leap** (Space) over a wall, **Brace** (Q) halves bites on nearby pieces, **X** takes back the last thing built.
+- Wolf: **Pounce** (Space) over a wall.
 
 ## Wolf shop
 
-Biting pieces and catching sheep pays acorns. Fangs, Frenzy and Paws last the round; Boulder, Cloak, Gallop, Pup and Watch (a stone that keeps an eye on a spot) act at once.
+Biting pieces and catching sheep pays acorns. Fangs, Frenzy and Paws last the round. Watch is a stone that keeps an eye on a spot.
 
 ## Day and night
 
-Dusk falls every 54 s for 27 s: sheep see less far and wolves bite a quarter harder.
+Each day lasts 54 s, then dusk falls for 27 s: sheep see less far and wolves bite a quarter harder.
 
 ## Fog and trees
 
-A team sees only what its own bodies, lanterns and watch stones see. Trees and rocks block sight. Sheep slip between trees and wolves have to go round, or bite a tree down (90 health); it grows back after 30 s. Walls and trees also take a bite meant for a sheep behind them.
+A team sees only what its own bodies, lanterns and watch stones see. Trees and rocks block sight. Sheep slip between trees and wolves have to go round, or bite a tree down (90 health); it grows back after 30 s. A wall takes a bite meant for a sheep behind it. A tree makes it miss.
 
 ## Map
 
@@ -94,4 +114,4 @@ Phone: one thumb moves, a second finger tap builds or bites at that spot. A quic
 
 ## Balance
 
-Bots against bots should split close to even: at the last tuning the flock won 31 of 64 rounds. Judge on 64 or more, since runs of 32 swing from 8 to 21. Maps are tuned by how many trees they have. A still sheep must be caught early, and a fort of upgraded walls must beat running. The levers are `WOLF_SPEED`, `BITE_DAMAGE`, `HEAD_START` and the wall `hp` in `src/shared/constants.ts`; `node tools/match.mts 12` plays rounds without drawing.
+Bots against bots should split close to even. Judge on 64 or more, since runs of 32 swing from 8 to 21. Two tests matter, because bots rarely share a fort: rounds where all six sheep, or all three wolves, are one type; and how long three sheep of one type hold a fort against a pack that knows where they are (about 15 to 60 s; Trickster forts are for slipping away from, and hold about 7). Maps are tuned by how many trees they have. A still sheep must be caught early, and a fort of upgraded walls must beat running. The levers are `WOLF_SPEED`, `BITE_DAMAGE`, `HEAD_START` and the wall `hp` in `src/shared/constants.ts`; `node tools/match.mts 12` plays rounds without drawing.

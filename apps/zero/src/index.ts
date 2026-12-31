@@ -4,6 +4,7 @@ import { path } from "./node-path.ts";
 
 import { defineCommand, runMain } from "./cli.ts";
 import { log } from "./log.ts";
+import { DEFAULT_EFFORT, EFFORTS, parseEffort } from "./codex-effort.ts";
 
 import type { RoleName } from "./agents.ts";
 
@@ -17,7 +18,7 @@ import {
   resolveWorkspace,
 } from "./config.ts";
 import { provisionalSlug } from "./game-name.ts";
-import { CODEX_MODEL, DEFAULT_MODEL, MODEL_NAMES, parseModel } from "./model.ts";
+import { DEFAULT_MODEL, MODEL_NAMES, parseModel } from "./model.ts";
 import type { Model } from "./model.ts";
 import {
   rememberCommand,
@@ -172,6 +173,17 @@ const modelFrom = (flag: string, raw: string, fallback: Model) => {
   return model;
 };
 
+const effortFrom = (raw: string) => {
+  const effort = raw.trim() === "" ? DEFAULT_EFFORT : parseEffort(raw);
+
+  if (effort === null) {
+    log.error(`--effort "${raw}" is not a thinking level. Use ${EFFORTS.join(", ")}.`);
+    process.exit(1);
+  }
+
+  return effort;
+};
+
 const wishlistFrom = (raw: string, idea: string) => {
   const link = raw.trim();
 
@@ -199,7 +211,7 @@ const startCommand = defineCommand({
     },
     "codex-model": {
       default: "",
-      description: `Model for codex-routed roles, by its openai/ AI Gateway name (default openai/${CODEX_MODEL.name}).`,
+      description: `Model for codex-routed roles, by its openai/ AI Gateway name (default openai/${DEFAULT_MODEL.name}).`,
       type: "string",
     },
     "codex-roles": {
@@ -215,6 +227,11 @@ const startCommand = defineCommand({
     },
     dir: {
       description: `Project directory (default ${defaultWorkspaceLabel()}). The agent builds on any existing project there.`,
+      type: "string",
+    },
+    effort: {
+      default: "",
+      description: `How hard agents on Codex think: ${EFFORTS.join(", ")} (default ${DEFAULT_EFFORT}, or the most your Codex plan and the model have). Lower is faster and uses less of your quota.`,
       type: "string",
     },
     guarded: {
@@ -282,7 +299,7 @@ const startCommand = defineCommand({
     const { context, contextDir } = resolveContext(args.option("context"));
 
     const model = modelFrom("--model", args.option("model"), DEFAULT_MODEL);
-    const codexModel = modelFrom("--codex-model", args.option("codex-model"), CODEX_MODEL);
+    const codexModel = modelFrom("--codex-model", args.option("codex-model"), DEFAULT_MODEL);
 
     if (codexModel.runner !== "codex") {
       log.error("--codex-model takes an openai/ model.");
@@ -297,6 +314,12 @@ const startCommand = defineCommand({
     }
 
     const codexRoles = parseCodexRoles(args.option("codex-roles"));
+    const effort = effortFrom(args.option("effort"));
+
+    if (isGiven(args.option("effort")) && model.runner !== "codex" && codexRoles.length === 0) {
+      log.error("--effort sets how hard Codex thinks, and nothing here runs on Codex.");
+      process.exit(1);
+    }
 
     const knobs = {
       autoDeploy: args.flag("auto-deploy"),
@@ -304,6 +327,7 @@ const startCommand = defineCommand({
       codexRoles,
       context,
       contextDir,
+      effort,
       idea: args.option("idea").trim(),
       idleTimeoutMs: toInt(args.option("idle-timeout"), DEFAULT_IDLE_MINUTES) * 60_000,
       maxCycles: toInt(args.option("max-cycles"), 0),
