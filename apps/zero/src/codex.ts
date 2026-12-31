@@ -5,6 +5,7 @@ import type { JsonValue } from "./json.ts";
 import type { Activity } from "./reporter.ts";
 import type { RunOptions, RunResult } from "./runner.ts";
 import { bestEffort } from "./best-effort.ts";
+import { withoutConnections } from "./codex-connections.ts";
 import { onLines } from "./lines.ts";
 import { inheritedEnv } from "./env.ts";
 
@@ -166,9 +167,9 @@ const itemActivity: (item: CodexItem | null, started: boolean) => Activity | nul
 
 /**
  * Invoke a headless Codex session (`codex exec --json`) with the same contract
- * as runClaude: one fresh session per phase, Activity events streamed as they
- * happen, watchdogs so a wedged session can never hang the loop. Codex has no
- * separate system-prompt channel, so the role prompt is prepended to the task;
+ * as runClaude: a new or resumed session, Activity events streamed as they
+ * happen, watchdogs so a wedged session can never hang a run. Codex has no
+ * separate system-prompt channel, so the role prompt is prepended to a new session's task;
  * it reports token usage but not dollar cost, so costUsd stays undefined
  * and `tokens` is set.
  */
@@ -185,7 +186,26 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
     args.push("--add-dir", dir);
   }
 
-  args.push(`${opts.systemPrompt}\n\n---\n\nYOUR TASK:\n\n${opts.prompt}`);
+  try {
+    args.push(...withoutConnections(opts.bin, opts.cwd));
+  } catch (error) {
+    return {
+      error: `could not list Codex's MCP servers: ${error instanceof Error ? error.message : String(error)}`,
+      ok: false,
+      result: "",
+    };
+  }
+
+  if (opts.resumeSessionId !== undefined && opts.resumeSessionId !== "") {
+    // WARNING: resume takes no --add-dir or --sandbox of its own, so every option goes before it.
+    args.push("resume", opts.resumeSessionId, opts.prompt);
+  } else {
+    if (opts.subagents === true) {
+      args.push("--subagents");
+    }
+
+    args.push(`${opts.systemPrompt}\n\n---\n\nYOUR TASK:\n\n${opts.prompt}`);
+  }
 
   const { promise, resolve } = Promise.withResolvers<RunResult>();
 
@@ -240,6 +260,7 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
         error: `no output for ${fmtMs(opts.idleTimeoutMs)} — treating codex as hung`,
         ok: false,
         result: "",
+        sessionId,
       });
     }, opts.idleTimeoutMs);
     idleTimer.unref?.();
@@ -248,7 +269,7 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
   try {
     child = spawn(opts.bin, args, {
       cwd: opts.cwd,
-      env: { ...inheritedEnv() },
+      env: { ...inheritedEnv(), ...opts.env },
       signal: opts.signal,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -270,9 +291,10 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
         child?.kill("SIGKILL");
       });
       settle({
-        error: `exceeded the ${fmtMs(opts.maxSessionMs)} session limit — killed`,
+        error: `ran longer than ${fmtMs(opts.maxSessionMs)} — killed`,
         ok: false,
         result: "",
+        sessionId,
       });
     }, opts.maxSessionMs);
     sessionTimer.unref?.();
@@ -325,7 +347,7 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
 
       case "turn.completed": {
         turnCompleted = true;
-        tokens += evt.tokens;
+        ({ tokens } = evt);
 
         return;
       }

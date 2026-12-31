@@ -8,8 +8,9 @@ import { defaultWorkspaceLabel, resolveWorkspace } from "../config.ts";
 import type { RoleName } from "../agents.ts";
 import { provisionalSlug } from "../game-name.ts";
 import { bestEffort } from "../best-effort.ts";
-import { runAgent } from "../orchestrator.ts";
-import type { AgentOptions, RunControls } from "../orchestrator.ts";
+import { runOrchestrator } from "../orchestrator/run.ts";
+import { steer } from "../orchestrator/steer.ts";
+import type { AgentOptions, RunControls } from "../run-setup.ts";
 import type { Runner } from "../runner.ts";
 import {
   approvalPending,
@@ -17,12 +18,10 @@ import {
   hasExistingProject,
   readDirective,
   requestApproval,
-  setDirective,
 } from "../state.ts";
 import { wishlistLinkProblem } from "../steam-wishlist.ts";
 import { createApp } from "./app.ts";
 import type { AppController, SetupForm } from "./controller.ts";
-import { readBacklog } from "./backlog.ts";
 import { TuiSink } from "./sink.ts";
 import { TuiStore } from "./store.ts";
 
@@ -38,12 +37,11 @@ export interface TuiLaunch {
   model: string;
   codexRoles: RoleName[];
   codexModel: string;
+  maxThreads: number;
   maxTurns: number;
   idleTimeoutMs: number;
   maxSessionMs: number;
   maxCycles: number;
-  checkpointWaitMs: number;
-  interval: number;
   noShip: boolean;
   autoDeploy: boolean;
   skipPermissions: boolean;
@@ -90,7 +88,6 @@ export const runTui = (launch: TuiLaunch) => {
   let unstarted: { dir: string; slug: string } | null = null;
   let loopActive = false;
   let closed = false;
-  let poller: ReturnType<typeof setInterval> | null = null;
   let ticker: ReturnType<typeof setInterval> | null = null;
 
   const teardown = () => {
@@ -99,10 +96,6 @@ export const runTui = (launch: TuiLaunch) => {
     }
 
     closed = true;
-
-    if (poller) {
-      clearInterval(poller);
-    }
 
     if (ticker) {
       clearInterval(ticker);
@@ -113,14 +106,6 @@ export const runTui = (launch: TuiLaunch) => {
     });
   };
 
-  const pollBacklog = () => {
-    if (!cfg) {
-      return;
-    }
-
-    store.set({ backlog: readBacklog(blackboard(cfg.workspace).backlog) });
-  };
-
   const startRun = (config: RunConfig) => {
     if (loopActive) {
       return;
@@ -129,21 +114,18 @@ export const runTui = (launch: TuiLaunch) => {
     loopActive = true;
     cfg = config;
     store.set({
-      checkpoint: null,
       directive: readDirective(blackboard(config.workspace)),
       paused: false,
       screen: "dashboard",
       setupError: null,
       stopping: false,
     });
-    pollBacklog();
 
     let setupError: string | null = null;
 
     const opts: AgentOptions = {
       autoDeploy: launch.autoDeploy,
       beforeForceExit: teardown,
-      checkpointWaitMs: launch.checkpointWaitMs,
       codexModel: launch.codexModel,
       codexRoles: launch.codexRoles,
       context: launch.context,
@@ -151,9 +133,9 @@ export const runTui = (launch: TuiLaunch) => {
       dropWishlist: config.dropWishlist,
       idea: config.idea,
       idleTimeoutMs: launch.idleTimeoutMs,
-      interval: launch.interval,
       maxCycles: launch.maxCycles,
       maxSessionMs: launch.maxSessionMs,
+      maxThreads: launch.maxThreads,
       maxTurns: launch.maxTurns,
       model: launch.model,
       named: config.named,
@@ -178,12 +160,13 @@ export const runTui = (launch: TuiLaunch) => {
     };
 
     const run = async () => {
-      const ok = await runAgent(opts, sink);
+      const ok = await runOrchestrator(opts, sink);
+
       loopActive = false;
       controls = null;
 
       if (!ok) {
-        store.set({ running: false, stopping: false, turn: null });
+        store.set({ running: false, stopping: false });
       }
 
       if (setupError !== null) {
@@ -201,17 +184,23 @@ export const runTui = (launch: TuiLaunch) => {
       }
 
       const bb = blackboard(cfg.workspace);
-      requestApproval(bb);
-      store.push(
-        "info",
-        "Deploy approval granted — the current build ships at the next release point.",
-      );
+
+      const last = store.getSnapshot().state?.lastApproval ?? null;
+
+      if (requestApproval(bb, last)) {
+        store.push("info", "Approved. The current build goes live as it is.");
+      } else if (store.getSnapshot().project?.ready === true) {
+        store.push("info", "Approved. The build that passed its playtest goes live now.");
+      } else {
+        store.push(
+          "info",
+          "Approved. The next build that passes its playtest goes live. A again publishes the current one as it is.",
+        );
+      }
+
       store.set({
-        approvalPending: approvalPending(bb, store.getSnapshot().state?.lastApproval ?? null),
+        approvalPending: approvalPending(bb, last),
       });
-    },
-    continueNow: () => {
-      controls?.continueNow();
     },
     defaultDirLabel: () => defaultWorkspaceLabel(),
     expandPath,
@@ -240,20 +229,7 @@ export const runTui = (launch: TuiLaunch) => {
         return;
       }
 
-      const bb = blackboard(cfg.workspace);
-      setDirective(bb, text);
-      const directive = readDirective(bb);
-      store.set({ directive });
-      store.push(
-        "marker",
-        directive !== null && directive !== ""
-          ? `⟶ directive: ${directive}`
-          : "⟶ directive cleared",
-      );
-
-      if (store.getSnapshot().checkpoint) {
-        controls?.continueNow();
-      }
+      store.set({ directive: steer(blackboard(cfg.workspace), text) });
     },
     resume: () => {
       if (loopActive || !cfg) {
@@ -362,7 +338,6 @@ export const runTui = (launch: TuiLaunch) => {
   ticker = setInterval(() => {
     running.redraw();
   }, 250);
-  poller = setInterval(pollBacklog, 2000);
 
   if (
     (launch.slug !== undefined && launch.slug !== "") ||

@@ -1,5 +1,5 @@
 import { paint, text, truncate } from "tui";
-import type { Frame, Key } from "tui";
+import type { Color, Frame, Key } from "tui";
 
 import { color } from "./theme.ts";
 
@@ -78,6 +78,7 @@ export interface FieldView {
   rows: number;
   focused: boolean;
   placeholder: string;
+  placeholderColor?: Color;
 }
 
 /**
@@ -127,7 +128,7 @@ export const createTextField = (initial: string, rows = 1) => {
   };
 
   const draw = (frame: Frame, view: FieldView) => {
-    const { x, y, width, focused, placeholder } = view;
+    const { x, y, width, focused, placeholder, placeholderColor = color.faint } = view;
     const bg = focused ? FOCUSED_BG : color.ghost;
     const clip = { columns: width, rows: view.rows, x, y };
     const at = Math.min(cursor, value.length);
@@ -140,7 +141,7 @@ export const createTextField = (initial: string, rows = 1) => {
         width,
       );
 
-      text(frame, x, y, shown, { bg, fg: color.faint }, clip);
+      text(frame, x, y, shown, { bg, fg: placeholderColor }, clip);
 
       if (focused) {
         text(frame, x, y, shown.slice(0, 1) || " ", cursorStyle, clip);

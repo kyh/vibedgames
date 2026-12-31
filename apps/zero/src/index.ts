@@ -19,7 +19,14 @@ import {
 import { provisionalSlug } from "./game-name.ts";
 import { CODEX_MODEL, DEFAULT_MODEL, MODEL_NAMES, parseModel } from "./model.ts";
 import type { Model } from "./model.ts";
-import { runAgent } from "./orchestrator.ts";
+import {
+  rememberCommand,
+  sayCommand,
+  threadCommand,
+  verdictCommand,
+} from "./orchestrator/commands.ts";
+import { DEFAULT_THREADS, runOrchestrator } from "./orchestrator/run.ts";
+import { hasStore, openStore } from "./orchestrator/store.ts";
 import { createConsoleReporter, spendNote } from "./reporter.ts";
 import { WISHLIST_EXAMPLE, wishlistLinkProblem } from "./steam-wishlist.ts";
 import {
@@ -92,7 +99,6 @@ const resolveContext = (raw: string | undefined) => {
 };
 
 const ROLE_NAMES: readonly RoleName[] = [
-  "director",
   "creative",
   "visual",
   "designer",
@@ -191,11 +197,6 @@ const startCommand = defineCommand({
         "Deploy automatically without per-release approval. Default is OFF: nothing goes live until you approve (vgz approve <slug> or the A key).",
       type: "boolean",
     },
-    "checkpoint-wait": {
-      description:
-        "Seconds an agent checkpoint waits for your feedback before auto-continuing (default 120; 0 = never wait).",
-      type: "string",
-    },
     "codex-model": {
       default: "",
       description: `Model for codex-routed roles, by its openai/ AI Gateway name (default openai/${CODEX_MODEL.name}).`,
@@ -231,12 +232,8 @@ const startCommand = defineCommand({
       description: `Kill a specialist that emits no output for this many minutes (default ${DEFAULT_IDLE_MINUTES}; 0 disables).`,
       type: "string",
     },
-    interval: {
-      description: "Milliseconds to pause between specialist runs (default 0).",
-      type: "string",
-    },
     "max-cycles": {
-      description: "Stop after N specialist runs (default 0 = run forever).",
+      description: "Stop after N agent turns (default 0 = run forever).",
       type: "string",
     },
     "max-turns": {
@@ -258,7 +255,7 @@ const startCommand = defineCommand({
       type: "string",
     },
     "skip-ship": {
-      description: "Skip the deploy phase entirely — never even prepare a release.",
+      description: "Never publish, and never even prepare a release.",
       type: "boolean",
     },
     slug: {
@@ -267,6 +264,10 @@ const startCommand = defineCommand({
       required: false,
       type: "positional",
     },
+    threads: {
+      description: `How many agents may work at once (default ${DEFAULT_THREADS}).`,
+      type: "string",
+    },
     wishlist: {
       description: `Start from a Steam wishlist link (${WISHLIST_EXAMPLE}) in place of --idea. One random game from it is the inspiration.`,
       type: "string",
@@ -274,7 +275,7 @@ const startCommand = defineCommand({
   },
   meta: {
     description:
-      "Start (or resume) the autonomous agent for a game. In a terminal this opens the interactive dashboard — run it with no slug to configure a new game on the setup screen. Deploys are gated on approval unless --auto-deploy is set.",
+      "Start (or resume) the autonomous studio for a game. In a terminal this opens the interactive dashboard — run it with no slug to configure a new game on the setup screen. Deploys are gated on approval unless --auto-deploy is set.",
     name: "start",
   },
   run: async (args) => {
@@ -299,16 +300,15 @@ const startCommand = defineCommand({
 
     const knobs = {
       autoDeploy: args.flag("auto-deploy"),
-      checkpointWaitMs: toInt(args.option("checkpoint-wait"), 120) * 1000,
       codexModel: codexModel.name,
       codexRoles,
       context,
       contextDir,
       idea: args.option("idea").trim(),
       idleTimeoutMs: toInt(args.option("idle-timeout"), DEFAULT_IDLE_MINUTES) * 60_000,
-      interval: toInt(args.option("interval"), 0),
       maxCycles: toInt(args.option("max-cycles"), 0),
       maxSessionMs: toInt(args.option("session-timeout"), DEFAULT_SESSION_MINUTES) * 60_000,
+      maxThreads: toInt(args.option("threads"), DEFAULT_THREADS, 1),
       maxTurns: toInt(args.option("max-turns"), DEFAULT_MAX_TURNS, 1),
       model: model.name,
       noShip: args.flag("skip-ship"),
@@ -348,7 +348,7 @@ const startCommand = defineCommand({
       process.exit(1);
     }
 
-    const started = await runAgent(
+    const started = await runOrchestrator(
       { ...knobs, named: isGiven(explicit), slug, workspace },
       createConsoleReporter(),
     );
@@ -365,7 +365,7 @@ const stopCommand = defineCommand({
     slug: { description: "Game slug.", required: true, type: "positional" },
   },
   meta: {
-    description: "Signal a running agent to stop after its current step (writes a STOP sentinel).",
+    description: "Signal a running game to stop once its agents finish their turns.",
     name: "stop",
   },
   run: (args) => {
@@ -378,11 +378,26 @@ const stopCommand = defineCommand({
     }
 
     writeFileSync(bb.stop, `stop requested ${new Date().toISOString()}\n`);
-    log.success(
-      `Stop signalled for "${slug}". It will halt after the current specialist finishes.`,
-    );
+    log.success(`Stop signalled for "${slug}". It halts once the agents finish their turns.`);
   },
 });
+
+const threadLines = (dir: string) => {
+  if (!hasStore(dir)) {
+    return [];
+  }
+
+  const store = openStore(dir);
+
+  try {
+    return store
+      .threads()
+      .filter(({ state }) => state !== "resolved")
+      .map(({ id, role, state, title }) => `  t${id} ${state} · ${role} · ${title}`);
+  } finally {
+    store.close();
+  }
+};
 
 const statusCommand = defineCommand({
   args: {
@@ -411,6 +426,7 @@ const statusCommand = defineCommand({
       return;
     }
 
+    const threads = threadLines(bb.dir);
     const approveHint = `none (run \`${commandFor("approve", state.slug, bb.root)}\` to publish)`;
 
     log.box(
@@ -418,17 +434,18 @@ const statusCommand = defineCommand({
         `Game:       ${state.slug}`,
         `Idea:       ${state.idea || "—"}`,
         `Inspired by: ${state.inspiration?.name ?? "—"}`,
-        `Phase:      ${state.phase}`,
         `Cycles:     ${state.cycle}`,
         `Iterations: ${state.iteration}`,
         `Shipped:    ${state.shipped ? "yes" : "no"}`,
         state.deployUrl !== null && state.deployUrl !== ""
           ? `Live:       ${state.deployUrl}`
           : `Live:       —`,
-        `Approval:   ${approvalPending(bb, state.lastApproval) ? "pending — deploys the current build shortly" : approveHint}`,
+        `Approval:   ${approvalPending(bb, state.lastApproval) ? "pending — publishes the next build that passes its playtest" : approveHint}`,
         `Spend:      ${spendNote(state)}`,
         `Updated:    ${state.updatedAt}`,
         `Game dir:   ${bb.root}`,
+        `Threads:    ${threads.length === 0 ? "—" : ""}`,
+        ...threads,
       ].join("\n"),
     );
   },
@@ -441,7 +458,7 @@ const approveCommand = defineCommand({
   },
   meta: {
     description:
-      "Approve the current build for ONE deployment. A running agent publishes it once the in-flight step finishes (before a first build is ready, at the first release point); the next release needs fresh approval.",
+      "Approve ONE deployment: the build that passed its playtest, or else the next one that does. Run it again while it waits to publish the current build as it is.",
     name: "approve",
   },
   run: (args) => {
@@ -453,9 +470,12 @@ const approveCommand = defineCommand({
       process.exit(1);
     }
 
-    requestApproval(bb);
+    const { lastApproval } = existsSync(bb.state) ? loadState(bb) : { lastApproval: null };
+
     log.success(
-      `Approved "${slug}" for one deployment. A running agent publishes the current build shortly (after the in-flight step finishes); the next release needs fresh approval.`,
+      requestApproval(bb, lastApproval)
+        ? `Approved the current build of "${slug}" as it is, once it has been playtested.`
+        : `Approved one deployment of "${slug}". It publishes the build that passed its playtest, or the next one that does. Run this again to publish the current build as it is.`,
     );
   },
 });
@@ -469,8 +489,12 @@ await runMain({
   },
   subCommands: {
     approve: approveCommand,
+    remember: rememberCommand,
+    say: sayCommand,
     start: startCommand,
     status: statusCommand,
     stop: stopCommand,
+    thread: threadCommand,
+    verdict: verdictCommand,
   },
 });

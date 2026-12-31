@@ -2,14 +2,40 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { path } from "./node-path.ts";
 import { bestEffort } from "./best-effort.ts";
+import { inheritedEnv } from "./env.ts";
 
 const GIT_TIMEOUT_MS = 60_000;
 
-const git = (cwd: string, args: string[]) => {
+const IDENTITY = [
+  ["user.name", "zero"],
+  ["user.email", "zero@vibedgames.com"],
+  ["commit.gpgsign", "false"],
+] as const;
+
+/**
+ * The variables that make an agent's own commits Zero's too: a computer with no git identity
+ * refuses to commit, and one that signs commits can stop to ask for a passphrase.
+ */
+export const identityEnv = () => {
+  const before = Number(inheritedEnv().GIT_CONFIG_COUNT ?? "0");
+
+  return {
+    GIT_CONFIG_COUNT: String(before + IDENTITY.length),
+    ...Object.fromEntries(
+      IDENTITY.map(([key], index) => [`GIT_CONFIG_KEY_${before + index}`, key]),
+    ),
+    ...Object.fromEntries(
+      IDENTITY.map(([, value], index) => [`GIT_CONFIG_VALUE_${before + index}`, value]),
+    ),
+  };
+};
+
+/** Runs git in `cwd` under Zero's own name. `out` holds both its output streams. */
+export const git = (cwd: string, args: string[]) => {
   try {
     const res = spawnSync(
       "git",
-      ["-c", "user.name=zero", "-c", "user.email=zero@vibedgames.com", ...args],
+      [...IDENTITY.flatMap(([key, value]) => ["-c", `${key}=${value}`]), ...args],
       { cwd, encoding: "utf-8", timeout: GIT_TIMEOUT_MS },
     );
 
@@ -24,8 +50,9 @@ const git = (cwd: string, args: string[]) => {
  * but an enclosing work tree above it (e.g. a game dir inside a monorepo)?
  * Zero must never `git init` there: a nested repo shadows the enclosing
  * one — the outer repo's tooling sees stale/dirty state that isn't real, and
- * Zero's commits land in a history nobody knows exists. In that case the
- * phase ratchet stands down and history belongs to the enclosing repo.
+ * Zero's commits land in a history nobody knows exists. There, history belongs
+ * to the enclosing repo, and Zero commits nothing. A
+ * workspace the enclosing repo ignores is not its business, so it doesn't count.
  */
 export const insideForeignRepo = (workspace: string) => {
   if (existsSync(path.resolve(workspace, ".git"))) {
@@ -33,8 +60,9 @@ export const insideForeignRepo = (workspace: string) => {
   }
 
   const probe = git(workspace, ["rev-parse", "--is-inside-work-tree"]);
+  const enclosed = probe.ok && probe.out.trim() === "true";
 
-  return probe.ok && probe.out.trim() === "true";
+  return enclosed && !git(workspace, ["check-ignore", "-q", "."]).ok;
 };
 
 const ensureRepo = (workspace: string) => {
@@ -84,32 +112,6 @@ export const commitPhase = (workspace: string, message: string) => {
   }
 
   return git(workspace, ["commit", "-q", "--no-verify", "-m", message]).ok;
-};
-
-/**
- * A short human-readable summary of uncommitted work in the workspace (scoped
- * to it, so an enclosing monorepo's unrelated churn doesn't leak in). Empty
- * string when clean. Journaled when a turn fails, so the next attempt — and
- * the operator — can see what the dead session actually left behind instead
- * of assuming the failure undid the work.
- */
-export const diffSummary = (workspace: string) => {
-  const status = git(workspace, ["status", "--porcelain", "-uall", "--", "."]);
-
-  if (!status.ok) {
-    return "";
-  }
-
-  const lines = status.out.split("\n").filter((l) => l.trim());
-
-  if (lines.length === 0) {
-    return "";
-  }
-
-  const shown = lines.slice(0, 20).map((l) => l.trim());
-  const more = lines.length > shown.length ? ` (+${lines.length - shown.length} more)` : "";
-
-  return `${shown.join(", ")}${more}`;
 };
 
 /** The workspace's current commit hash, or null (no git / no commits yet). */

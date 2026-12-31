@@ -186,6 +186,7 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
     opts.systemPrompt,
     "--max-turns",
     String(opts.maxTurns),
+    "--strict-mcp-config",
   ];
 
   if (opts.skipPermissions) {
@@ -263,8 +264,10 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
     idleTimer.unref?.();
   };
 
-  const env = { ...inheritedEnv() };
+  const env = { ...inheritedEnv(), ...opts.env };
   const isRoot = process.getuid?.() === 0;
+
+  env.ENABLE_CLAUDEAI_MCP_SERVERS = "false";
 
   if (opts.skipPermissions && isRoot && env.IS_SANDBOX !== "1") {
     env.IS_SANDBOX = "1";
@@ -295,7 +298,7 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
         child?.kill("SIGKILL");
       });
       settle({
-        error: `exceeded the ${fmtMs(opts.maxSessionMs)} session limit — killed`,
+        error: `ran longer than ${fmtMs(opts.maxSessionMs)} — killed`,
         ok: false,
         result: "",
         sessionId,
@@ -320,6 +323,7 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
       error: evt.is_error === true ? describeError(evt, lastText, stderr) : undefined,
       numTurns: evt.num_turns,
       ok: evt.subtype === "success" && evt.is_error !== true,
+      outOfTurns: evt.subtype === "error_max_turns",
       result: evt.result ?? "",
       sessionId: evt.session_id ?? sessionId,
     };

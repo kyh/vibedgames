@@ -95,6 +95,7 @@ export const drawPartsRight = (
 
 interface PanelOptions {
   title: string;
+  titleColor?: Color;
   bottomTitle?: string | undefined;
   borderColor: Color;
   padding?: { left?: number; right?: number; top?: number };
@@ -105,7 +106,7 @@ interface PanelOptions {
  * at the right of its bottom rule. Returns the rect inside its border and padding.
  */
 export const drawPanel = (frame: Frame, rect: Rect, options: PanelOptions) => {
-  const { title, bottomTitle, borderColor, padding = {} } = options;
+  const { title, bottomTitle, borderColor, padding = {}, titleColor = borderColor } = options;
   const { left = 0, right = 0, top = 0 } = padding;
   const border = style(borderColor);
   const bottom = rect.y + rect.rows - 1;
@@ -127,6 +128,14 @@ export const drawPanel = (frame: Frame, rect: Rect, options: PanelOptions) => {
     border,
     rect,
   );
+
+  text(frame, rect.x + 1, rect.y, title, style(titleColor), rect);
+
+  if (bottomTitle !== undefined) {
+    const x = rect.x + rect.columns - 1 - widthOf(bottomTitle);
+
+    text(frame, x, bottom, bottomTitle, style(titleColor), rect);
+  }
 
   return {
     columns: Math.max(0, rect.columns - 2 - left - right),
