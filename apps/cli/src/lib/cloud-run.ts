@@ -1,16 +1,14 @@
-import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 
 import { consola } from "consola";
-import { create as tarCreate } from "tar";
 import { z } from "zod";
 
 import { runInOrder } from "@repo/contract/run-in-order";
 
 import type { createClient } from "./api.ts";
 import type { followJob } from "./recipe-job.ts";
-import { uploadFile } from "./media-upload.ts";
+import { uploadTar } from "./media-upload.ts";
 import { download } from "./recipe-job.ts";
 
 type Client = ReturnType<typeof createClient>;
@@ -82,26 +80,8 @@ export const shipPaths = (args: readonly string[]) => {
 };
 
 /** Tars these paths (relative to here) and uploads the tar; null when there is nothing to send. */
-export const uploadArchive = async (client: Client, inputs: readonly string[]) => {
-  if (inputs.length === 0) {
-    return null;
-  }
-
-  const dir = mkdtempSync(path.join(tmpdir(), "vg-cloud-"));
-  const tarball = path.join(dir, "inputs.tar");
-
-  try {
-    await tarCreate({ cwd: process.cwd(), file: tarball, portable: true }, [...inputs]);
-
-    return await uploadFile(client, {
-      contentType: "application/x-tar",
-      filename: "inputs.tar",
-      path: tarball,
-    });
-  } finally {
-    rmSync(dir, { force: true, recursive: true });
-  }
-};
+export const uploadArchive = async (client: Client, inputs: readonly string[]) =>
+  inputs.length === 0 ? null : await uploadTar(client, inputs, { cwd: process.cwd() });
 
 /** Prints what the job's command printed and writes every file it wrote back at its path here. */
 export const landResult = async (job: Awaited<ReturnType<typeof followJob>>, what: string) => {

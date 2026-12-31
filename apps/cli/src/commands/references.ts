@@ -17,15 +17,10 @@ import { createClient, createPublicClient } from "../lib/api.ts";
 import { copyFiles } from "../lib/copy-files.ts";
 import { readExplicitLocalFile } from "../lib/media-args.ts";
 import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.ts";
-import { uploadFile } from "../lib/media-upload.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
 import { download } from "../lib/recipe-job.ts";
-import {
-  isFolder,
-  isModelFolder,
-  readPrefabFolder,
-  readModelFolder,
-} from "../lib/reference-folder.ts";
+import { uploadFile, uploadTar } from "../lib/media-upload.ts";
+import { isFolder, referenceFiles } from "../lib/reference-folder.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
 
 type Reference = RouterOutputs["references"]["get"];
@@ -299,7 +294,7 @@ const addCapture = async (
 
   const url = await uploadFile(client, local);
 
-  let capture = await client.references.addCapture({
+  let capture = await client.references.add({
     ...text,
     ...(IMAGE.test(file) ? { image_url: url } : { video_url: url }),
   });
@@ -329,34 +324,14 @@ const addCapture = async (
   return { file, id: capture.id, name: capture.name, visibility: capture.visibility };
 };
 
-const addPrefab = async (client: Client, folder: string) => {
-  const input = readPrefabFolder(folder);
+const addFolder = async (client: Client, folder: string) => {
+  const { files, library } = referenceFiles(folder);
   consola.start(`Uploading ${folder}`);
-  const { id, name, visibility } = await client.references.addPrefab(input);
+  const archive = await uploadTar(client, files, { cwd: library, gzip: true });
+  const { id, name, visibility } = await client.references.add({ archive_url: archive });
 
   return { file: folder, id, name, visibility };
 };
-
-const addModel = async (client: Client, folder: string) => {
-  const { file, ...input } = readModelFolder(folder);
-  const local = readExplicitLocalFile(file);
-
-  if (!local) {
-    throw new Error(`No file at ${file}.`);
-  }
-
-  consola.start(`Uploading ${folder}`);
-
-  const { id, name, visibility } = await client.references.addModel({
-    ...input,
-    model_url: await uploadFile(client, local),
-  });
-
-  return { file: folder, id, name, visibility };
-};
-
-const addFolder = async (client: Client, folder: string) =>
-  isModelFolder(folder) ? await addModel(client, folder) : await addPrefab(client, folder);
 
 const textOf = async (rawArgs: string[]) => {
   const input = captureDetails.safeParse(

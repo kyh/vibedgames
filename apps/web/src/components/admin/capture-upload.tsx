@@ -53,7 +53,7 @@ export const CaptureUpload = () => {
           throw new Error(`${file.name} did not upload (${sent.status}). Try it again.`);
         }
 
-        await orpc.references.addCapture.call({
+        await orpc.references.add.call({
           game: game.trim(),
           ...(isScreenshot(file) ? { image_url: slot.fileUrl } : { video_url: slot.fileUrl }),
         });

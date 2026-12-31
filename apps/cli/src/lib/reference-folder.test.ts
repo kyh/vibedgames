@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
-import { isModelFolder, readPrefabFolder, readModelFolder } from "./reference-folder.ts";
+import { referenceFiles } from "./reference-folder.ts";
 
 const library = mkdtempSync(path.join(tmpdir(), "prefabs-"));
 
@@ -45,34 +45,34 @@ writeFileSync(path.join(library, "layers.ts"), 'import { mix } from "./maths.ts"
 writeFileSync(path.join(library, "maths.ts"), "export const mix = 1;");
 
 test("a prefab's folder brings every shared file it reaches, and its pictures", () => {
-  const { prefab, files, sheet } = readPrefabFolder(
-    write("spark", 'import { glow } from "../layers.ts";'),
-  );
+  const upload = referenceFiles(write("spark", 'import { glow } from "../layers.ts";'));
 
-  assert.equal(prefab.id, "spark");
-  assert.deepEqual(files.map((file) => file.path).toSorted(), [
+  assert.equal(upload.library, library);
+  assert.deepEqual(upload.files.toSorted(), [
     "layers.ts",
     "maths.ts",
+    "spark/prefab.json",
+    "spark/preview.mp4",
+    "spark/sheet.jpg",
     "spark/spark.ts",
     "warm.ts",
   ]);
-  assert.equal(Buffer.from(sheet, "base64").toString("utf-8"), "sheet");
 });
 
 test("a folder that is not finished is refused with what it lacks", () => {
   assert.throws(
-    () => readPrefabFolder(write("lost", 'import { a } from "../gone.ts";')),
+    () => referenceFiles(write("lost", 'import { a } from "../gone.ts";')),
     /lost needs gone\.ts/u,
   );
   assert.throws(
-    () => readPrefabFolder(write("escape", 'import { a } from "../../secret.ts";')),
+    () => referenceFiles(write("escape", 'import { a } from "../../secret.ts";')),
     /which is not there/u,
   );
-  assert.throws(() => readPrefabFolder(write("named", "", "other")), /name the folder after/u);
-  assert.throws(() => readPrefabFolder(library), /has no prefab\.json/u);
+  assert.throws(() => referenceFiles(write("named", "", "other")), /name the folder after/u);
+  assert.throws(() => referenceFiles(library), /has no prefab\.json/u);
 });
 
-test("a model's folder gives its text, its pictures and where its file is", () => {
+test("a model's folder brings its file, its text and its pictures", () => {
   const folder = path.join(library, "mannequin");
   mkdirSync(folder);
 
@@ -91,15 +91,14 @@ test("a model's folder gives its text, its pictures and where its file is", () =
   writeFileSync(path.join(folder, "preview.mp4"), "video");
   writeFileSync(path.join(folder, "sheet.jpg"), "sheet");
 
-  assert.ok(isModelFolder(folder));
-  assert.throws(() => readModelFolder(folder), /has no model\.glb/u);
+  assert.throws(() => referenceFiles(folder), /has no model\.glb/u);
 
   writeFileSync(path.join(folder, "model.glb"), "glb");
 
-  assert.deepEqual(readModelFolder(folder), {
-    file: path.join(folder, "model.glb"),
-    model,
-    preview: btoa("video"),
-    sheet: btoa("sheet"),
-  });
+  assert.deepEqual(referenceFiles(folder).files.toSorted(), [
+    "mannequin/model.glb",
+    "mannequin/model.json",
+    "mannequin/preview.mp4",
+    "mannequin/sheet.jpg",
+  ]);
 });
