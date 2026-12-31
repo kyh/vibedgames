@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
-import { flagValue, poll, startVite } from "@repo/smoke";
+import { flagValue, poll, SKIP_DRAWING, startVite } from "@repo/smoke";
 import { chromium } from "playwright-core";
 import type { Browser, Page } from "playwright-core";
+
+import { MAX_PLAYERS } from "../src/data/config.ts";
 
 interface Client {
   context: Awaited<ReturnType<Browser["newContext"]>>;
@@ -24,7 +26,7 @@ const openClient = async (
   name: string,
   prepare?: (page: Page) => Promise<void>,
 ) => {
-  const context = await browser.newContext({ viewport: { height: 540, width: 960 } });
+  const context = await browser.newContext({ viewport: { height: 360, width: 640 } });
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
   page.on("console", (m) => {
@@ -32,6 +34,7 @@ const openClient = async (
       errors.push(`${name}: ${m.text()}`);
     }
   });
+  await page.addInitScript(SKIP_DRAWING);
   await prepare?.(page);
   await page.goto(`${base}/?online=1&room=${room}&name=${name}`);
 
@@ -103,6 +106,11 @@ const key = async (page: Page, type: string, code: string, keyName = code) =>
 
 const gameTime = async (page: Page) => await page.evaluate(() => window.__ba?.world.gameTime ?? 0);
 
+const clockAdvances = async (page: Page, label: string) => {
+  const t0 = await gameTime(page);
+  await until(async () => (await gameTime(page)) - t0 > 0.5, label);
+};
+
 const isPaused = async (page: Page) =>
   await page.evaluate(() => window.__ba?.controlsPaused ?? false);
 
@@ -128,18 +136,28 @@ const rematchLabel = async (page: Page) =>
   });
 
 const rematchReady = async (page: Page) =>
-  await page.evaluate(
-    () => document.querySelector('#hud [data-act="again"]')?.textContent === "START REMATCH",
-  );
+  await page.evaluate(() => {
+    const again = document.querySelector('#hud [data-act="again"]');
 
-const movesOnKey = async (page: Page, id: string, sim = page) => {
+    return again?.textContent === "START REMATCH" && again.closest(".fresh") === null;
+  });
+
+const movesOnKey = async (page: Page, id: string, sim = page, letter: "S" | "W" = "W") => {
+  const code = `Key${letter}`;
+  const keyName = letter.toLowerCase();
   const before = await unitOf(sim, id);
-  await key(page, "keydown", "KeyW", "w");
-  await wait(700);
-  await key(page, "keyup", "KeyW", "w");
-  const after = await unitOf(sim, id);
-  assert.ok(before && after, "unit present");
-  assert.ok(Math.hypot(after.x - before.x, after.y - before.y) > 0.5, "moved on KeyW");
+  assert.ok(before, "unit present");
+  await key(page, "keydown", code, keyName);
+
+  try {
+    await until(async () => {
+      const at = await unitOf(sim, id);
+
+      return at !== null && Math.hypot(at.x - before.x, at.y - before.y) > 0.5;
+    }, `moved on ${code}`);
+  } finally {
+    await key(page, "keyup", code, keyName);
+  }
 };
 
 const dropTransport = async (page: Page) => {
@@ -179,14 +197,17 @@ const rematchStarted = async (page: Page, previous: number | null) =>
 const run = async (base: string) => {
   const browser = await chromium.launch({
     args: [
-      "--use-angle=metal",
+      process.platform === "darwin" ? "--use-angle=metal" : "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
       "--ignore-gpu-blocklist",
       "--mute-audio",
       "--disable-background-timer-throttling",
       "--disable-backgrounding-occluded-windows",
       "--disable-renderer-backgrounding",
     ],
-    channel: "chrome",
+    ...(process.env.SMOKE_BROWSER === undefined || process.env.SMOKE_BROWSER === ""
+      ? { channel: "chrome" }
+      : { executablePath: process.env.SMOKE_BROWSER }),
     headless: true,
   });
 
@@ -200,11 +221,10 @@ const run = async (base: string) => {
 
   try {
     const host = await openClient(browser, base, "Host");
+    const hostId = await joined(host);
     const guest = await openClient(browser, base, "Guest");
-    let hostId = "";
-    let guestId = "";
+    const guestId = await joined(guest);
     await step("join", async () => {
-      [hostId, guestId] = await Promise.all([joined(host), joined(guest)]);
       const online = await onlineOf(host.page);
       assert.equal(online.authority, true, "first player hosts");
     });
@@ -231,9 +251,8 @@ const run = async (base: string) => {
     await step("host pause does not freeze the guest", async () => {
       await key(host.page, "keydown", "Escape", "Escape");
       await until(async () => await isPaused(host.page), "host paused");
-      const t0 = await gameTime(guest.page);
-      await wait(1000);
-      assert.ok((await gameTime(guest.page)) - t0 > 0.5, "guest clock advances while host pauses");
+      await clockAdvances(guest.page, "guest clock advances while host pauses");
+      assert.equal(await isPaused(host.page), true, "host still paused");
       await key(host.page, "keydown", "Escape", "Escape");
       await until(async () => !(await isPaused(host.page)), "host resumed");
       assert.equal(await isPaused(host.page), false);
@@ -258,7 +277,7 @@ const run = async (base: string) => {
         "guest back in the room",
       );
       await showsStatus(guest.page, "", "guest back in the match");
-      await movesOnKey(guest.page, guestId, host.page);
+      await movesOnKey(guest.page, guestId, host.page, "S");
     });
     await step("a host's own drop: the guest waits, the host keeps the role", async () => {
       await dropTransport(host.page);
@@ -287,7 +306,7 @@ const run = async (base: string) => {
         disabled: true,
         text: "WAITING FOR HOST",
       });
-      await until(async () => await rematchReady(host.page), "host may rematch");
+      await until(async () => await rematchReady(host.page), "host may rematch", 60_000);
       const gen = await matchGeneration(guest.page);
       await host.page.click('#hud [data-act="again"]');
       await until(async () => await rematchStarted(guest.page, gen), "guest joins the rematch");
@@ -310,15 +329,13 @@ const run = async (base: string) => {
         "departed host removed",
         10_000,
       );
-      const t0 = await gameTime(guest.page);
-      await wait(1000);
-      assert.ok((await gameTime(guest.page)) - t0 > 0.5, "promoted guest simulates");
+      await clockAdvances(guest.page, "promoted guest simulates");
       await movesOnKey(guest.page, guestId);
     });
     await step("rematch from the promoted guest", async () => {
       const gen = await matchGeneration(guest.page);
       await endMatch(guest.page);
-      await until(async () => await rematchReady(guest.page), "promoted guest may rematch");
+      await until(async () => await rematchReady(guest.page), "promoted guest may rematch", 60_000);
       await guest.page.click('#hud [data-act="again"]');
       await until(async () => await rematchStarted(guest.page, gen), "rematch started");
     });
@@ -366,7 +383,7 @@ const run = async (base: string) => {
           [...(window.__ba?.world.units.values() ?? [])].filter((u) => u.kind === "hero").length,
       );
 
-      assert.equal(heroes, 4, "bots fill the arena");
+      assert.equal(heroes, MAX_PLAYERS, "bots fill the arena");
       await movesOnKey(lone.page, "solo");
       await key(lone.page, "keydown", "Escape", "Escape");
       await until(async () => await isPaused(lone.page), "paused");
