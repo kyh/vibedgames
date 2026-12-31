@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0 — 2026-12-31
+
+- `vg blender rig` gives a character without a skeleton one, and animates it: walk, run, attacks and more in place, hands that close around a weapon, `--preview` pictures of every clip
+- `vg references search` and `get` cover three kinds: `prefab` (was effect), `capture` (was clip) and the new `model`, a 3D model saved as a file
+- removed: `vg references add`, which failed in 0.15.0; it was for the library's admins, who now use a script in the repo
+- removed: `vg generate animate-3d`; use `vg blender rig`
+
 ## 0.15.0 — 2026-12-31
 
 - `vg references search` and `get`: a library of effects to copy into three.js and Phaser games, and clips of games to study frame by frame; no login needed. `add` is for its admins
