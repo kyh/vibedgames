@@ -97,7 +97,8 @@ class Canopy {
   }
 }
 
-const crown = (lumps: Lump[], hue: number, leaves: number, size: number, seed: number) => {
+/** A leafy mass over the lumps given: soft clouds under a coat of loose leaves. */
+export const crown = (lumps: Lump[], hue: number, leaves: number, size: number, seed: number) => {
   const rng = seeded(seed);
   const canopy = new Canopy(hue);
   const low = Math.min(...lumps.map((l) => l.y - l.r));
@@ -186,6 +187,44 @@ const crown = (lumps: Lump[], hue: number, leaves: number, size: number, seed: n
 
   return canopy.done();
 };
+
+/** Leaves in three set colours, for what is planted rather than grown wild. */
+export const leafy = (g: THREE.BufferGeometry, tones: readonly [string, string, string]) => {
+  const color = g.getAttribute("color");
+  const [deep, own, light] = tones.map((tone) => new THREE.Color(tone));
+
+  for (let i = 0; i < color.count; i += 3) {
+    const k = (color.getX(i) + color.getX(i + 1) + color.getX(i + 2)) / 3 - LEAF_MARK;
+    const tone = [deep, own, light][(k > 0.4 ? 1 : 0) + (k > 0.72 ? 1 : 0)];
+
+    if (tone) {
+      for (const j of [i, i + 1, i + 2]) {
+        color.setXYZ(j, tone.r, tone.g, tone.b);
+      }
+    }
+  }
+
+  return g;
+};
+
+/** A clipped hedge two tiles square. */
+export const hedgerow = (high: number, wear: number, seed: number) =>
+  crown(
+    [-0.5, 0.5].flatMap((x) =>
+      [-0.5, 0.5].flatMap((z) => {
+        const thin = wear * 0.06 * (x > 0 ? 1.3 : 0.6);
+
+        return [
+          { r: 0.56 - thin, x, y: 0.5, z },
+          { r: 0.54 - thin, x: x * 0.96, y: high - 0.4, z: z * 0.96 },
+        ];
+      }),
+    ),
+    0,
+    300 + high * 60 - wear * 70,
+    0.17,
+    seed,
+  );
 
 /** How many corners of a tree come before its loose leaves. */
 export const solidOf = (g: THREE.BufferGeometry) => {

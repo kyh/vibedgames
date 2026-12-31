@@ -25,7 +25,7 @@ export const playRound = (seed: number) => {
 
     for (const u of world.units.values()) {
       tally.strays += u.puff && !inPen(u.x, u.y) ? 1 : 0;
-      tally.stuck += !u.puff && !world.fits(u, u.x, u.y) ? 1 : 0;
+      tally.stuck += !u.puff && !u.hop && !world.fits(u, u.x, u.y) ? 1 : 0;
     }
   }
 

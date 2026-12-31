@@ -20,6 +20,7 @@ export class Stage {
   private height = 1;
   private zoom = 1;
   private far = 0;
+  private away = true;
 
   constructor(renderer: THREE.WebGLRenderer) {
     this.renderer = renderer;
@@ -82,8 +83,10 @@ export class Stage {
     this.night += ((night ? 1 : 0) - this.night) * Math.min(1, dt * 0.8);
   }
 
-  /** Follow a spot on the ground. `snap` cuts there, for a new round or a teleport. */
-  follow(x: number, y: number, distance: number, dt: number, snap: boolean) {
+  /** Follow a spot on the ground. `fresh` cuts there, as does coming from any other view. */
+  follow(x: number, y: number, distance: number, dt: number, fresh: boolean) {
+    const snap = fresh || this.away;
+    this.away = false;
     this.hit.set(x, lie(x, y), y);
     this.camera.clearViewOffset();
     this.look.lerp(this.hit, snap ? 1 : 1 - Math.exp(-dt * 9));
@@ -102,6 +105,7 @@ export class Stage {
 
   /** The title's slow turn round a spot. */
   orbit(x: number, y: number, angle: number) {
+    this.away = true;
     this.look.set(x, 0, y);
     const { height, width } = this;
     const tall = this.camera.aspect < 1;
@@ -119,8 +123,36 @@ export class Stage {
     this.light(x, y);
   }
 
+  /** A near look at a row to pick from, kept clear of the panel below it, or beside it on a low screen. */
+  parade(x: number, y: number, tall: number, dt: number, snap: boolean) {
+    this.away = true;
+    const { height, width } = this;
+    const { aspect } = this.camera;
+    const upright = aspect < 1;
+    this.hit.set(x, tall, y);
+    this.look.lerp(this.hit, snap ? 1 : 1 - Math.exp(-dt * 7));
+    const low = !upright && height <= 480;
+    const across = tall > 1.5 ? 14.6 : 12;
+    const span = (upright ? across : 13) / (aspect * (low ? 0.44 : 1));
+    const d = Math.max(upright || low ? 0 : 13.5 + tall * 3, span * 1.72);
+    this.camera.position.set(this.look.x, d * 0.34 + 0.6, this.look.z + d);
+    this.camera.lookAt(this.look);
+    const down = low ? 0.02 : 0.19;
+
+    this.camera.setViewOffset(
+      width,
+      height,
+      low ? width * 0.28 : 0,
+      height * (upright ? 0.22 : down),
+      width,
+      height,
+    );
+    this.light(this.look.x, this.look.z);
+  }
+
   /** A low, near look at a row of the cast. */
   bow(x: number, y: number, angle: number) {
+    this.away = true;
     this.look.set(x, 0, y);
     this.camera.clearViewOffset();
     const { aspect } = this.camera;

@@ -1,14 +1,16 @@
 import * as THREE from "three";
 
-import { BRACE_RADIUS, PIECES, PIECE_KINDS } from "../shared/constants.ts";
+import { BRACE_RADIUS, PIECES, PIECE_KINDS, TIERS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
 import { at as tile } from "../sim/map.ts";
-import type { Piece, World } from "../sim/world.ts";
+import { fullHp, isWall } from "../sim/piece.ts";
+import type { Piece } from "../sim/piece.ts";
+import type { World } from "../sim/world.ts";
 import type { Mist } from "./mist.ts";
 import { FIELD, painted } from "./paint.ts";
 import { lie } from "./lie.ts";
-import { OTHERS, TOYS, boulder, bunting, link, stone } from "./toys.ts";
-import type { Wear } from "./toys.ts";
+import { JOINS, TABLES, TOYS, WALLS, boulder, bunting, clapper, link, stone } from "./toys.ts";
+import type { Join, Wear } from "./toys.ts";
 import { hides } from "./hides.ts";
 import type { Body, Sees } from "./hides.ts";
 
@@ -23,8 +25,12 @@ interface Look {
   bornAt: number;
   hitAt: number;
   hp: number;
-  kind: PieceKind;
+  tier: number;
+  top: string;
+  topAt: number;
+  workAt: number;
   duck: number;
+  waded: boolean;
   wear: Wear;
   hurtAt: number;
 }
@@ -34,30 +40,50 @@ export type Stamps = Map<PieceKind, THREE.BufferGeometry>;
 /** Each whole piece's painted geometry: in the field, as a ghost, on a card. */
 export const stampPieces = () => new Map(PIECE_KINDS.map((kind) => [kind, TOYS[kind]()]));
 
-const WORN = new Set<PieceKind>(["bale", "timber", "cobble", "barn"]);
-
-const TALL = new Set<PieceKind>(["barn", "chime", "honey", "lantern"]);
-const STRUNG = new Set<PieceKind>(["bale", "timber", "cobble", "hollow"]);
+const WORN = new Set<PieceKind>([...WALLS.keys(), "keep"]);
+const TALL = new Set<PieceKind>(["bell", "coil", "keep", "oak"]);
+const SQUARED = new Set<PieceKind>(["bell", "bellows", "burrow", "decoy", "keep", "oak"]);
 
 const HEIGHTS = new Map<PieceKind, number>([
-  ["bale", 1.02],
+  ["crate", 0.96],
+  ["hedge", 1],
   ["hollow", 1.02],
-  ["timber", 0.9],
-  ["cobble", 0.86],
+  ["stone", 0.86],
 ]);
 
 const TOPS: Record<PieceKind, number> = {
-  bale: 1.5,
-  barn: 3.5,
-  chime: 2.4,
+  bell: 4.1,
+  bellows: 2,
+  burrow: 1.5,
   clover: 1.3,
-  cobble: 2.2,
-  hollow: 1.6,
-  honey: 2.6,
+  coil: 3.9,
+  crate: 0,
+  decoy: 2.1,
+  hedge: 0,
+  hive: 2.6,
+  hollow: 0,
+  keep: 4,
   lantern: 3,
-  post: 1.4,
-  timber: 1.9,
+  mistpot: 2.1,
+  oak: 3.7,
+  spikes: 1.3,
+  stone: 0,
 };
+
+/** How much smaller a thing is drawn on a wall than on the ground. */
+export const TOPPER = 0.78;
+
+const LID = 1.07;
+
+const heightOf = (kind: PieceKind) => HEIGHTS.get(kind) ?? 1;
+
+/** How far above its foot a wall's flat top is. */
+export const tableOf = (kind: PieceKind, tier: number) =>
+  (TABLES.get(kind)?.[tier - 1] ?? 0) * heightOf(kind);
+
+const tallOf = (p: Piece) =>
+  (isWall(p.kind) ? tableOf(p.kind, p.tier) + 0.4 : TOPS[p.kind]) +
+  (p.top ? TOPS[p.top] * TOPPER : 0);
 
 const SHOWN = 2.6;
 
@@ -97,6 +123,45 @@ const wearOf = (kind: PieceKind, part: number) => {
   return part > 0.36 ? 1 : 2;
 };
 
+const CALM = { high: 1, wide: 1 };
+
+const popped = (age: number) =>
+  age < 0.4 ? 1 + Math.sin((age / 0.4) * Math.PI * 1.5) * 0.24 * (1 - age / 0.4) : 1;
+
+const working = (kind: PieceKind, since: number) => {
+  if (since < 0 || since > 0.6) {
+    return CALM;
+  }
+
+  const k = 1 - since / 0.6;
+
+  if (kind === "bellows") {
+    const squeeze = Math.sin(Math.min(1, since / 0.16) * (Math.PI / 2)) * k;
+
+    return { high: 1 - squeeze * 0.4, wide: 1 + squeeze * 0.16 };
+  }
+
+  const bounce = Math.sin(since * 26) * k * k;
+
+  return { high: 1 + bounce * 0.2, wide: 1 - bounce * 0.12 };
+};
+
+const wallCuts = () => {
+  const cuts = new Map<string, THREE.BufferGeometry>();
+
+  for (const [kind, cut] of WALLS) {
+    for (let tier = 1; tier <= TIERS; tier += 1) {
+      for (const wear of [0, 1, 2] as const) {
+        cuts.set(`${kind}${tier}${wear}`, cut(tier, wear, false));
+      }
+
+      cuts.set(`${kind}${tier}0b`, cut(tier, 0, true));
+    }
+  }
+
+  return cuts;
+};
+
 /** Every fort piece on the field: pops up when built, flinches when bitten, wears a bar when hurt. */
 export class Forts {
   readonly group = new THREE.Group();
@@ -108,7 +173,7 @@ export class Forts {
   private readonly parts = new THREE.InstancedBufferAttribute(new Float32Array(BARS), 1);
   private readonly stones: THREE.InstancedMesh;
   private readonly lines: THREE.InstancedMesh;
-  private readonly links: Map<string, THREE.InstancedMesh>;
+  private readonly links: Map<Join, THREE.InstancedMesh>;
   private seenAt = 0;
   readonly rocks: THREE.InstancedMesh;
   private readonly m = new THREE.Matrix4();
@@ -120,19 +185,17 @@ export class Forts {
 
   constructor(stamps: Stamps) {
     const paint = painted(FIELD);
-    const cuts = new Map<string, THREE.BufferGeometry>();
+    const cuts = wallCuts();
 
     for (const [kind, stamp] of stamps) {
-      cuts.set(`${kind}0`, stamp);
-
-      for (const wear of WORN.has(kind) ? ([1, 2] as const) : []) {
-        cuts.set(`${kind}${wear}`, TOYS[kind](wear));
+      if (!isWall(kind)) {
+        cuts.set(`${kind}0`, stamp);
       }
     }
 
-    for (const [kind, cut] of OTHERS) {
-      cuts.set(`${kind}0b`, cut());
-    }
+    cuts.set("keep1", TOYS.keep(1));
+    cuts.set("keep2", TOYS.keep(2));
+    cuts.set("clapper", clapper());
 
     for (const [key, cut] of cuts) {
       const mesh = new THREE.InstancedMesh(cut, paint, ROOM);
@@ -175,7 +238,7 @@ export class Forts {
     this.lines.frustumCulled = false;
     this.lines.count = 0;
     this.links = new Map(
-      (["bale", "timber", "cobble", "ivy"] as const).map((kind) => {
+      JOINS.map((kind) => {
         const mesh = new THREE.InstancedMesh(link(kind), paint, LINKS);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
@@ -205,6 +268,15 @@ export class Forts {
     this.known.clear();
   }
 
+  /** A piece did its work just now: it jumps to it. */
+  worked(id: number, now: number) {
+    const look = this.looks.get(id);
+
+    if (look) {
+      look.workAt = now;
+    }
+  }
+
   /** Carry a predicted piece's looks over to the real one. */
   rename(from: number, to: number) {
     const look = this.looks.get(from);
@@ -225,15 +297,23 @@ export class Forts {
         sankAt: -9,
         hurtAt: -9,
         hp: p.hp,
-        kind: p.kind,
+        tier: p.tier,
+        top: p.top,
+        topAt: now,
+        workAt: -9,
         duck: 0,
+        waded: false,
         wear,
       };
       this.looks.set(p.id, look);
     }
 
-    if (look.kind !== p.kind) {
-      Object.assign(look, { bornAt: now, hp: p.hp, kind: p.kind });
+    if (look.tier !== p.tier) {
+      Object.assign(look, { bornAt: now - 0.07, hp: p.hp, tier: p.tier, wear });
+    }
+
+    if (look.top !== p.top) {
+      Object.assign(look, { hp: p.hp, top: p.top, topAt: now, wear });
     }
 
     if (p.hp < look.hp - 1) {
@@ -272,11 +352,11 @@ export class Forts {
     const wall = (x: number, y: number) => {
       const kind = world.pieces.get(world.tiles[tile(x, y)] ?? 0)?.kind;
 
-      return kind !== undefined && STRUNG.has(kind);
+      return kind !== undefined && isWall(kind);
     };
 
     for (const { id, kind, x, y } of world.pieces.values()) {
-      if (STRUNG.has(kind)) {
+      if (isWall(kind)) {
         const sides = [wall(x - 1, y) || wall(x - 1, y + 1), wall(x + 2, y) || wall(x + 2, y + 1)];
         const ends = [wall(x, y - 1) || wall(x + 1, y - 1), wall(x, y + 2) || wall(x + 1, y + 2)];
         this.upright.set(id, ends.filter(Boolean).length > sides.filter(Boolean).length);
@@ -284,10 +364,15 @@ export class Forts {
     }
   }
 
-  private static dress(p: Piece, guise: PieceKind, wear: Wear) {
-    const other = wear === 0 && OTHERS.has(guise) && [0, 2, 5].includes((p.x * 3 + p.y * 5) % 7);
+  private static dress(p: Piece, wear: Wear) {
+    if (!isWall(p.kind)) {
+      return `${p.kind}${wear}`;
+    }
 
-    return `${guise}${wear}${other ? "b" : ""}`;
+    const flat = p.kind === "stone" && p.tier === TIERS;
+    const other = flat ? p.top !== "" : [0, 2, 5].includes((p.x * 3 + p.y * 5) % 7);
+
+    return `${p.kind}${p.tier}${wear}${wear === 0 && other ? "b" : ""}`;
   }
 
   private static crumbling(p: Piece, look: Look, want: Wear, now: number) {
@@ -306,7 +391,7 @@ export class Forts {
   }
 
   private yawOf(p: Piece) {
-    if (p.kind === "barn" || p.kind === "chime") {
+    if (SQUARED.has(p.kind)) {
       return 0;
     }
 
@@ -317,16 +402,18 @@ export class Forts {
       return ((p.id * 7) % 4) * QUARTER + own * 0.13;
     }
 
+    if (p.kind === "crate") {
+      return 0;
+    }
+
     return (along ? QUARTER : 0) + (p.id % 2 ? Math.PI : 0) + own * 0.03;
   }
 
-  /** `fooled`: the viewer is a wolf, to whom a hollow looks like any bale. */
   update(
     world: World,
     mist: Mist,
     now: number,
     { camera, sees }: { camera: THREE.Camera; sees: Sees },
-    fooled: boolean,
     clear: (x: number, y: number, z: number) => number,
   ) {
     this.survey(world);
@@ -341,17 +428,9 @@ export class Forts {
         continue;
       }
 
-      const part = Math.min(1, p.hp / PIECES[p.kind].hp);
-      const guise = fooled && p.kind === "hollow" ? "bale" : p.kind;
-      const look = this.lookOf(p, wearOf(guise, part), now);
-      const wear = Forts.crumbling(p, look, wearOf(guise, part), now);
-      const looks = Forts.dress(p, guise, wear);
-      const mesh = this.meshes.get(looks);
-      const n = counts.get(looks) ?? 0;
-
-      if (!mesh || n >= ROOM) {
-        continue;
-      }
+      const part = Math.min(1, p.hp / fullHp(p));
+      const look = this.lookOf(p, wearOf(p.kind, part), now);
+      const wear = Forts.crumbling(p, look, wearOf(p.kind, part), now);
 
       if (wear > look.wear) {
         this.cracked.push(p);
@@ -366,8 +445,7 @@ export class Forts {
         continue;
       }
 
-      this.stamp(mesh, n, p, look, now);
-      counts.set(looks, n + 1);
+      this.stamp(counts, Forts.dress(p, wear), p, look, now);
 
       if (part < 0.99 && now - look.hitAt < SHOWN && mist.sees(p.x, p.y)) {
         hurt.push({ at: look.hitAt, p, part });
@@ -376,6 +454,7 @@ export class Forts {
 
     for (const [kind, mesh] of this.meshes) {
       mesh.count = counts.get(kind) ?? 0;
+      mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.needsUpdate = true;
 
       if (mesh.instanceColor) {
@@ -399,13 +478,30 @@ export class Forts {
     const half = PIECES[p.kind].size / 2;
 
     if (!TALL.has(p.kind)) {
-      const want = this.before(p, half) ? 1 : 0;
+      const inside =
+        p.kind === "hollow" &&
+        this.bodies.some(
+          (b) => Math.abs(b.x - p.x - half) < half + 0.3 && Math.abs(b.z - p.y - half) < half + 0.3,
+        );
+
+      look.waded = inside || (look.waded && look.duck > 0.05);
+      const want = inside || this.before(p, half) ? 1 : 0;
       look.duck += Math.max(-dt * 2.6, Math.min(dt * 5, want - look.duck));
 
       return;
     }
 
-    const spot = { tall: TOPS[p.kind] * 0.8, wide: half * 0.8, x: p.x + half, z: p.y + half };
+    const topped = this.bodies.some(
+      (b) => p.kind === "keep" && Math.hypot(b.x - p.x - half, b.z - p.y - half) < half,
+    );
+
+    if (topped) {
+      look.duck = Math.max(0, look.duck - dt * 5);
+
+      return;
+    }
+
+    const spot = { tall: tallOf(p) * 0.8, wide: half * 0.8, x: p.x + half, z: p.y + half };
     const want = hides(spot, camera.position, this.bodies) ? 1 : 0;
     look.duck += Math.max(-dt * 2.6, Math.min(dt * 5, want - look.duck));
   }
@@ -430,7 +526,7 @@ export class Forts {
     const corner = new Map<number, Piece>();
 
     for (const p of world.pieces.values()) {
-      if (STRUNG.has(p.kind) && this.known.has(p.id) && p.hp > PIECES[p.kind].hp * 0.36) {
+      if (isWall(p.kind) && this.known.has(p.id) && p.hp > fullHp(p) * 0.36) {
         corner.set(p.x * 1000 + p.y, p);
       }
     }
@@ -458,19 +554,16 @@ export class Forts {
   }
 
   private join(corner: Map<number, Piece>, sees: Sees, now: number) {
-    const counts = new Map<string, number>();
+    const counts = new Map<Join, number>();
 
     for (const p of corner.values()) {
-      const stuff = p.kind === "hollow" ? "bale" : p.kind;
-
       for (const [dx, dy] of [
         [2, 0],
         [0, 2],
       ] as const) {
         const beside = corner.get((p.x + dx) * 1000 + p.y + dy);
         const next = beside && Forts.level(p, beside) ? beside : undefined;
-        const kin = next && (next.kind === "hollow" ? "bale" : next.kind) === stuff;
-        const fill = kin === true ? stuff : "ivy";
+        const fill = JOINS.find((j) => j === p.kind && j === next?.kind) ?? "ivy";
         const mesh = this.links.get(fill);
         const n = counts.get(fill) ?? 0;
         const ready = next ? Math.min(this.ageOf(p, now), this.ageOf(next, now)) - 0.3 : -1;
@@ -479,8 +572,14 @@ export class Forts {
           const own = Math.sin(p.id * 3.7 + dx);
           const pop = Math.min(1, ready * 5);
           this.at.set(p.x + 1 + dx / 2, lie(p.x + 1, p.y + 1), p.y + 1 + dy / 2);
-          this.turn.setFromEuler(this.tilt.set(0, (dx ? 0 : Math.PI / 2) + own * 0.12, 0));
-          this.size.set(1, (1.33 + own * 0.05) * pop, 1);
+          const flush = fill === "crate";
+          const sway = flush ? 0 : own * 0.12;
+          this.turn.setFromEuler(this.tilt.set(0, (dx ? 0 : Math.PI / 2) + sway, 0));
+          const tier = Math.min(p.tier, next.tier);
+
+          const high = flush ? tableOf("crate", tier) / LID : 1.33 + own * 0.05 + (tier - 1) * 0.52;
+
+          this.size.set(1, high * pop, 1);
           mesh.setMatrixAt(n, this.m.compose(this.at, this.turn, this.size));
           counts.set(fill, n + 1);
         }
@@ -503,36 +602,86 @@ export class Forts {
     return inside ? 0.75 + Math.sin(now * 7) * 0.25 : 0;
   }
 
-  private stamp(mesh: THREE.InstancedMesh, n: number, p: Piece, look: Look, now: number) {
+  private stamp(counts: Map<string, number>, key: string, p: Piece, look: Look, now: number) {
     const age = Math.max(0, now - look.bornAt);
-
-    const pop = age < 0.4 ? 1 + Math.sin((age / 0.4) * Math.PI * 1.5) * 0.24 * (1 - age / 0.4) : 1;
-
     const rise = Math.min(1, Math.max(0.02, (age - 0.07) * 7));
     const sink = 1 + 0.42 * Math.max(0, 1 - (now - look.sankAt) / 0.28);
     const jolt = Math.max(0, 1 - (now - look.hitAt) / 0.22);
-    const { hp, size } = PIECES[p.kind];
-    const part = Math.min(1, p.hp / hp);
+    const { size } = PIECES[p.kind];
+    const part = Math.min(1, p.hp / fullHp(p));
     this.at.set(p.x + size / 2, lie(p.x + size / 2, p.y + size / 2), p.y + size / 2);
+    const lean = (1 - part) * 0.05 * (p.id % 2 ? 1 : -1);
     this.tilt.set(
       Math.sin(now * 55) * jolt * 0.09,
       this.yawOf(p),
-      Math.cos(now * 47) * jolt * 0.09 + (1 - part) * 0.05 * (p.id % 2 ? 1 : -1),
+      Math.cos(now * 47) * jolt * 0.09 + lean,
     );
     this.turn.setFromEuler(this.tilt);
 
     const low = look.duck * look.duck * (3 - 2 * look.duck);
-    const high = (HEIGHTS.get(p.kind) ?? 0.92) * (1 - low * 0.46);
-
     const own = Math.sin(p.id * 5.3 + p.y);
-    const wide = pop * (HEIGHTS.has(p.kind) ? 1 : 0.97 + own * 0.04);
-    this.size.set(wide, pop * rise * high * sink * (0.95 + part * 0.05), wide);
-    this.m.compose(this.at, this.turn, this.size);
-    mesh.setMatrixAt(n, this.m);
+
+    const high =
+      heightOf(p.kind) * (1 - low * (look.waded ? 0.68 : 0.46)) * sink * (0.95 + part * 0.05);
+
+    const pop = popped(age);
+    const wide = pop * (isWall(p.kind) ? 1 : 0.97 + own * 0.04);
+    const work = isWall(p.kind) ? CALM : working(p.kind, now - look.workAt);
+    this.size.set(wide * work.wide, pop * rise * high * work.high, wide * work.wide);
     const flash = (1 + jolt * 0.55) * (0.8 + part * 0.2) * (0.96 + own * 0.08);
     const guard = this.guarded(this.at.x, this.at.z, now);
     this.tint.setRGB(flash * (1 + guard * 0.3), flash * (1 + guard * 0.22), flash);
-    mesh.setColorAt(n, this.tint);
+    this.place(counts, key);
+
+    if (p.top) {
+      this.crown(counts, p, p.top, look, { high: pop * rise * high, now });
+    }
+
+    if (p.kind === "bell") {
+      this.swing(counts, high * pop * rise, now - look.workAt);
+    }
+  }
+
+  private place(counts: Map<string, number>, key: string) {
+    const mesh = this.meshes.get(key);
+    const n = counts.get(key) ?? 0;
+
+    if (mesh && n < ROOM) {
+      mesh.setMatrixAt(n, this.m.compose(this.at, this.turn, this.size));
+      mesh.setColorAt(n, this.tint);
+      counts.set(key, n + 1);
+    }
+  }
+
+  private crown(
+    counts: Map<string, number>,
+    p: Piece,
+    top: PieceKind,
+    look: Look,
+    { high, now }: { high: number; now: number },
+  ) {
+    const age = now - look.topAt;
+    const work = working(top, now - look.workAt);
+    const drop = Math.max(0, 1 - age / 0.16);
+    const pop = popped(age);
+    this.at.y += (TABLES.get(p.kind)?.[p.tier - 1] ?? 1) * high + drop * drop * 1.6;
+    this.size.set(TOPPER * work.wide * pop, TOPPER * work.high * pop, TOPPER * work.wide * pop);
+
+    if (SQUARED.has(top)) {
+      this.tilt.y = 0;
+      this.turn.setFromEuler(this.tilt);
+    }
+
+    this.place(counts, `${top}0`);
+  }
+
+  private swing(counts: Map<string, number>, high: number, since: number) {
+    const force = since < 0 ? 0 : Math.max(0, 1 - since / 2.6);
+    this.at.y += 2.62 * high;
+    this.tilt.set(Math.sin(since * 7.5) * 0.85 * force * force, 0, 0);
+    this.turn.setFromEuler(this.tilt);
+    this.size.set(1, high, 1);
+    this.place(counts, "clapper");
   }
 
   private barsOver(
@@ -544,7 +693,7 @@ export class Forts {
 
     for (const [i, { p, part }] of last.entries()) {
       const { size } = PIECES[p.kind];
-      const high = TOPS[p.kind] + lie(p.x + size / 2, p.y + size / 2);
+      const high = tallOf(p) + 0.3 + lie(p.x + size / 2, p.y + size / 2);
       this.at.set(p.x + size / 2, high, p.y + size / 2);
       const wide = (size === 1 ? 1 : 1.5) * Math.max(0.001, clear(this.at.x, this.at.y, this.at.z));
       this.size.set(wide, wide / 5.4, 1);
