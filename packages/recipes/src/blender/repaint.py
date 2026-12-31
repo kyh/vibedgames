@@ -199,20 +199,31 @@ def detail(img, both):
     return grey / (np.sqrt(blur(grey * grey * both, 12) / share) + 0.02) * both
 
 
+def halved(a):
+    h, w = a.shape[0] // 2, a.shape[1] // 2
+    return a[: h * 2, : w * 2].reshape(h, 2, w, 2).mean((1, 3))
+
+
 def line_up(view, pic, mask):
     """How far each part of the picture must slide to sit on the model's own features."""
     both = (view.have & mask).astype(np.float32)
-    mine, theirs = detail(view.paint, both), detail(pic, both)
-    best = np.full(both.shape, 1e9, np.float32)
+    both = np.pad(both, [(0, n % 2) for n in both.shape])
+    pads = [(0, b - n) for b, n in zip(both.shape, mask.shape, strict=True)] + [(0, 0)]
+    mine, theirs = detail(np.pad(view.paint, pads), both), detail(np.pad(pic, pads), both)
+    # The match is blurred so widely that half the resolution finds the same slide.
+    best = np.full([n // 2 for n in both.shape], 1e9, np.float32)
     dx, dy = np.zeros_like(best), np.zeros_like(best)
-    reach = max(2, round(REACH * both.shape[0] / 1000 / 2) * 2)
+    reach = max(2, round(REACH * mask.shape[0] / 1000 / 2) * 2)
     for j in range(-reach, reach + 1, 2):
         for i in range(-reach, reach + 1, 2):
-            cost = blur((mine - slide(theirs, -j, -i)) ** 2, 14) + 0.0015 * (i * i + j * j)
+            cost = blur(halved((mine - slide(theirs, -j, -i)) ** 2), 7) + 0.0015 * (i * i + j * j)
             better = cost < best
             best[better], dx[better], dy[better] = cost[better], i, j
-    share = np.maximum(blur(both, 16), 1e-3)
-    return blur(dx * both, 16) / share, blur(dy * both, 16) / share
+    both = halved(both)
+    share = np.maximum(blur(both, 8), 1e-3)
+    dx, dy = (blur(d * both, 8) / share for d in (dx, dy))
+    rows, cols = (np.arange(n) // 2 for n in mask.shape)
+    return dx[np.ix_(rows, cols)], dy[np.ix_(rows, cols)]
 
 
 class Shift:
@@ -303,11 +314,14 @@ def changes(view, pic, both):
 def facing(sheets, place, name, picture):
     """Which way the model faces: the quarter turn whose paint is closest to a picture."""
     pic, mask, rows, cols = picture
+    step = max(1, mask.shape[0] // 256)  # a small copy tells the sides apart just as well
+    pic, mask = blur(pic * mask[..., None], step)[::step, ::step], mask[::step, ::step]
+    rows, cols = rows[::step] // step, cols[::step] // step
     errors = {}
     for degrees in (0, 90, 180, 270):
-        view = View(sheets, place, name, degrees, mask.shape, rows, cols)
+        view = View(sheets, place[:1], name, degrees, mask.shape, rows, cols)
         both = view.have & mask
-        gap = np.linalg.norm(blur(view.paint, 4) - blur(pic * mask[..., None], 4), axis=-1)
+        gap = np.linalg.norm(blur(view.paint, 1) - blur(pic, 1), axis=-1)
         errors[degrees] = float(gap[both].mean()) + 2 * (1 - both.sum() / (view.have | mask).sum())
     return min(errors, key=errors.get)
 
