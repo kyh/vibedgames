@@ -1,27 +1,60 @@
+import type { ListedReference } from "@repo/contract/references/references-schema";
 import { Link } from "@tanstack/react-router";
+import { cn } from "cn";
 
 import { LoopVideo } from "#/components/references/loop-video.tsx";
+import { sourceOf } from "#/components/references/reference-source.ts";
 
-export interface ReferenceCardProps {
-  id: string;
-  name: string;
-  /** The engine an effect is for, or the game a clip is from. */
-  source: string;
-  videoUrl: string;
+export type Place = Record<"height" | "left" | "top" | "width", number>;
+
+interface ReferenceCardProps {
+  /** Its recording is out on the stage, so its place in the grid is kept empty. */
+  lifted: boolean;
+  onAspect: (id: string, aspect: number) => void;
+  paused: boolean;
+  place: Place;
+  reference: ListedReference;
 }
 
-export const ReferenceCard = ({ id, name, source, videoUrl }: ReferenceCardProps) => (
-  <li>
-    <Link
-      to="/references/$id"
-      params={{ id }}
-      className="group block space-y-2 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+/** One reference in the grid: its recording and nothing else until it is pointed at. */
+export const ReferenceCard = ({
+  lifted,
+  onAspect,
+  paused,
+  place,
+  reference,
+}: ReferenceCardProps) => {
+  const { id, name, video_url: videoUrl } = reference;
+
+  return (
+    <li
+      data-reference={id}
+      style={place}
+      className={cn("absolute scroll-mt-32 scroll-mb-4", lifted && "opacity-0")}
     >
-      <LoopVideo src={videoUrl} label={name} className="aspect-video w-full" />
-      <span className="flex items-baseline justify-between gap-3 px-1 text-sm">
-        <span className="truncate font-medium">{name}</span>
-        <span className="text-muted-foreground shrink-0 text-xs">{source}</span>
-      </span>
-    </Link>
-  </li>
-);
+      <Link
+        from="/references"
+        to="/references/$id"
+        params={{ id }}
+        search={({ kind }) => ({ kind })}
+        resetScroll={false}
+        className="group bg-card relative block size-full overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+      >
+        <LoopVideo
+          src={videoUrl}
+          label={name}
+          paused={paused}
+          onAspect={(aspect) => {
+            onAspect(id, aspect);
+          }}
+          className="size-full"
+        />
+        <span className="absolute inset-x-0 bottom-0 flex items-baseline justify-between gap-3 bg-linear-to-t from-black/75 to-transparent px-3 pt-10 pb-2.5 text-(length:--text-ui) opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100">
+          <span className="truncate font-medium">{name}</span>
+          <span className="shrink-0 text-xs text-white/70">{sourceOf(reference)}</span>
+        </span>
+        <span aria-hidden className="shadow-rim absolute inset-0 rounded-[inherit]" />
+      </Link>
+    </li>
+  );
+};

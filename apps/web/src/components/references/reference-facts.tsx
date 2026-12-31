@@ -1,0 +1,169 @@
+import type { ReferenceDetail } from "@repo/contract/references/references-schema";
+import { Button } from "@repo/ui/components/button";
+
+import { Blocks, Text } from "#/components/site/prose.tsx";
+import { ENGINE_NAMES } from "#/lib/engine-names.ts";
+
+type Clip = Extract<ReferenceDetail, { kind: "clip" }>;
+
+type Effect = Extract<ReferenceDetail, { kind: "effect" }>;
+
+const LINK_CLASS = "text-foreground underline underline-offset-4";
+
+const Section = ({ children, heading }: { children: React.ReactNode; heading: string }) => (
+  <section className="space-y-3">
+    <h2 className="text-(length:--text-ui) font-medium">{heading}</h2>
+    {children}
+  </section>
+);
+
+const List = ({ heading, items }: { heading: string; items: string[] }) =>
+  items.length > 0 && (
+    <Section heading={heading}>
+      <Blocks blocks={[{ items, kind: "ul" }]} />
+    </Section>
+  );
+
+const Rows = ({ rows }: { rows: { label: string; value: React.ReactNode }[] }) => (
+  <dl className="text-(length:--text-ui)">
+    {rows.map(({ label, value }) => (
+      <div key={label} className="flex justify-between gap-4 border-b py-2 last:border-0">
+        <dt className="text-muted-foreground shrink-0">{label}</dt>
+        <dd className="min-w-0 text-right">{value}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+const Frames = ({ name, sheet }: { name: string; sheet: string }) => (
+  <Section heading="Frames">
+    <a
+      href={sheet}
+      target="_blank"
+      rel="noreferrer"
+      className="focus-visible:outline-ring block overflow-hidden rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
+    >
+      <img src={sheet} alt={`Frames of ${name}, labelled in milliseconds`} className="w-full" />
+    </a>
+  </Section>
+);
+
+const Timings = ({
+  onSeek,
+  timings,
+}: {
+  onSeek: (seconds: number) => void;
+  timings: ReferenceDetail["timings"];
+}) =>
+  timings.length > 0 && (
+    <Section heading="When it happens">
+      <ol className="space-y-3">
+        {timings.map(({ at_ms: at, what }) => (
+          <li key={`${at}-${what}`}>
+            <Button
+              variant="link-muted"
+              size="inline"
+              className="w-full items-baseline justify-start gap-3"
+              onClick={() => {
+                onSeek(at / 1000);
+              }}
+            >
+              <span className="w-14 shrink-0 text-left font-mono text-xs tabular-nums">
+                {at} ms
+              </span>
+              <span className="text-left font-normal whitespace-normal">
+                <Text text={what} />
+              </span>
+            </Button>
+          </li>
+        ))}
+      </ol>
+    </Section>
+  );
+
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+const effectRows = ({ cost, credit, duration_ms: length, engine, tags }: Effect) => [
+  { label: "Made for", value: ENGINE_NAMES[engine] },
+  { label: "Length", value: length === null ? "Until stopped" : seconds(length) },
+  { label: "Draw calls", value: cost.draw_calls },
+  { label: "Particles", value: cost.particles },
+  { label: "Tags", value: tags.join(", ") },
+  ...(credit === null
+    ? []
+    : [
+        {
+          label: "Adapted from",
+          value: (
+            <>
+              <a href={credit.url} rel="noopener noreferrer" className={LINK_CLASS}>
+                {credit.name}
+              </a>
+              {` (${credit.license})`}
+            </>
+          ),
+        },
+      ]),
+];
+
+const clipRows = ({ duration_ms: length, fps, game, tags }: Clip) => [
+  ...(game === null ? [] : [{ label: "Recorded in", value: game }]),
+  { label: "Length", value: seconds(length) },
+  { label: "Frame rate", value: `${Math.round(fps)} fps` },
+  { label: "Tags", value: tags.join(", ") },
+];
+
+const EffectFacts = ({ effect }: { effect: Effect }) => (
+  <>
+    <List
+      heading="Controls"
+      items={effect.controls.map(
+        ({ default: value, name, what }) => `\`${name}\` (${value}): ${what}`,
+      )}
+    />
+    <List heading="Good to know" items={effect.notes} />
+    <Frames name={effect.name} sheet={effect.image_url} />
+    <Section heading="Source">
+      {effect.files.map(({ content, path }) => (
+        <details key={path}>
+          <summary className="text-muted-foreground hover:text-foreground cursor-pointer font-mono text-xs transition-colors">
+            {path}
+          </summary>
+          <pre className="bg-card shadow-rim mt-3 max-h-128 overflow-auto rounded-lg p-3 font-mono text-xs leading-relaxed">
+            {content}
+          </pre>
+        </details>
+      ))}
+    </Section>
+  </>
+);
+
+const ClipFacts = ({ clip }: { clip: Clip }) => (
+  <>
+    <List heading="What to take from it" items={clip.take} />
+    <Frames name={clip.name} sheet={clip.moment.url} />
+    <List
+      heading="Effects that do this"
+      items={clip.effects.map(({ id, name }) => `[${name}](/references/${id})`)}
+    />
+  </>
+);
+
+/** Everything a reference says about itself beyond its name, one stretch of it for each kind. */
+export const ReferenceFacts = ({
+  onSeek,
+  reference,
+}: {
+  onSeek: (seconds: number) => void;
+  reference: ReferenceDetail;
+}) => (
+  <div className="animate-in fade-in-0 space-y-8 text-(length:--text-ui) duration-200">
+    <Rows rows={reference.kind === "effect" ? effectRows(reference) : clipRows(reference)} />
+    <Timings timings={reference.timings} onSeek={onSeek} />
+    {reference.kind === "effect" ? (
+      <EffectFacts effect={reference} />
+    ) : (
+      <ClipFacts clip={reference} />
+    )}
+  </div>
+);

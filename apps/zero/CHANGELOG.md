@@ -2,13 +2,19 @@
 
 ## Unreleased
 
+- feat: games take shape faster. The first playable is the whole game with plain stand-ins, and agents then work on it at the same time, not only after the first playtest
+- fix: Zero no longer spends playtests on an opening that can't pass yet
+- feat: with `--max-cycles`, Zero knows how many turns are left, and keeps enough for a playtest
+- fix: a target that Zero sets along the way goes into `spec.md`, where the playtester looks
+
+## 0.5.0 — 2026-12-31
+
 - **Breaking:** Zero now decides which agent works next, in place of the fixed order of phases, and up to three work at the same time in their own Git worktrees (`--threads`). A game from an earlier version goes on from its files and documents. `backlog.json`, `next.json`, `journal.md`, `verdict.json` and `trace.jsonl` are no longer used: threads, scores and turns are in `.vgzero/zero.db`
 - **Breaking:** `--interval`, `--checkpoint-wait` and checkpoints are gone. Zero never waits for you
 - feat: the dashboard's feed shows what Zero says and what every agent does, and its threads take the backlog's place
 - feat: steering with `i` reaches Zero at once, not at the next turn
 - feat: a build has to score 4 out of 5 or more in six parts, with no blockers, before it is offered for publishing. Approving once publishes that build or the next one that passes. Approving twice publishes the current one as it is
 - fix: agents no longer get what you connected to your own Codex or Claude Code, such as Gmail. They run without approval prompts, so nothing would have asked first
-
 - fix: a Codex session that is resumed no longer has its earlier tokens counted again
 - fix: agents can commit on a computer with no git identity, and never wait for a commit to be signed
 - feat: when you stop it, or at `--max-cycles`, Zero ends by saying where the game stands and what comes next

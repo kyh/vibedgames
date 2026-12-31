@@ -413,7 +413,9 @@ export const FLOWS = {
       "apps/web/src/components/admin/manage-references.tsx",
       "apps/web/src/components/admin/effect-list.tsx",
       "apps/web/src/components/admin/reference-row.tsx",
-      "apps/web/src/routes/_site/references.index.tsx",
+      "apps/web/src/routes/_site/references.tsx",
+      "apps/web/src/components/references/reference-grid.tsx",
+      "apps/web/src/components/references/reference-detail.tsx",
       "apps/web/src/routes/_site/references.$id.tsx",
       "packages/service/src/references/reference-effects.ts",
       "packages/service/src/references/reference-store.ts",
@@ -428,15 +430,24 @@ export const FLOWS = {
       await row.getByRole("button", { name: "Publish" }).click();
       await row.getByRole("button", { name: "Unpublish" }).waitFor({ timeout: SEEN_WITHIN_MS });
 
-      await page.goto(`${baseUrl}/references/e2e-spark`, { waitUntil: "networkidle" });
+      await page.goto(`${baseUrl}/references`, { waitUntil: "networkidle" });
+      await page.getByRole("link", { name }).click({ timeout: SEEN_WITHIN_MS });
+      await page.waitForURL(`${baseUrl}/references/e2e-spark`);
       const shown = await see(page, name);
       await page.waitForFunction(
-        () => (document.querySelector("video")?.readyState ?? 0) >= HTMLMediaElement.HAVE_METADATA,
+        () =>
+          (document.querySelector<HTMLVideoElement>("section video")?.readyState ?? 0) >=
+          HTMLMediaElement.HAVE_METADATA,
         undefined,
         { timeout: SEEN_WITHIN_MS },
       );
       await page.getByRole("button", { name: "It lands" }).click();
-      await page.waitForFunction(() => document.querySelector("video")?.currentTime === 1);
+      await page.waitForFunction(
+        () => document.querySelector<HTMLVideoElement>("section video")?.currentTime === 1,
+      );
+      await page.keyboard.press("Escape");
+      await page.waitForURL(`${baseUrl}/references`);
+      await page.locator("section video").waitFor({ state: "detached", timeout: SEEN_WITHIN_MS });
 
       await page.goto(`${baseUrl}/references?manage=true`, { waitUntil: "networkidle" });
       await row.locator("summary").click({ timeout: SEEN_WITHIN_MS });
@@ -447,7 +458,8 @@ export const FLOWS = {
       return [shown, `${name} gone after Delete`];
     },
     signsInItself: true,
-    summary: "Upload an effect as an admin, publish it, jump its video to the impact, delete it",
+    summary:
+      "Upload an effect as an admin, publish it, open it from the grid, jump its video to the impact, close it, delete it",
   },
 } satisfies Record<string, Flow>;
 

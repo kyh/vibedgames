@@ -43,7 +43,7 @@ Start every run with `pnpm verify` on a clean tree. A red gate stops the release
 
 ## npm targets: process
 
-CI publishes; this section prepares the release and pushes its tags. `.github/workflows/publish.yml` runs on a tag `<npm name>@<version>`: it checks the tag names a commit on main whose `package.json` carries that version, builds, and publishes over npm trusted publishing (no token, provenance attached). `@vibedgames/zero` builds on a macOS runner with zig, runs its darwin-arm64 binary, then publishes the five `@vibedgames/zero-*` packages before itself. A version already on npm is skipped, so a failed run can be re-run.
+CI publishes; this section prepares the release and pushes its tags. `.github/workflows/publish.yml` runs on a tag `<npm name>@<version>`: it checks the tag names a commit on main whose `package.json` carries that version, builds, and publishes over npm trusted publishing (no token, provenance attached). `@vibedgames/zero` compiles its five platforms at the same time on Linux runners (`zero-build.yml`), runs its darwin-arm64 binary on a Mac, then publishes the five `@vibedgames/zero-*` packages before itself. A version already on npm is skipped, so a failed run can be re-run.
 
 ### 1. Preflight
 

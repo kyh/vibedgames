@@ -53,6 +53,8 @@ interface SiteRailProps {
   account: Account;
   /** Tucked away while a game is being played. */
   hidden?: boolean;
+  /** Only the title beside the logo is tucked away, on a page that puts something else there. */
+  titleHidden?: boolean;
 }
 
 /**
@@ -62,7 +64,12 @@ interface SiteRailProps {
  * (the boundary `useIsMobile` shares) the rail lies down into a top bar, whose
  * title opens the tabs as a {@link PageSheet}.
  */
-export const SiteRail = ({ title, account, hidden = false }: SiteRailProps) => {
+export const SiteRail = ({
+  title,
+  account,
+  hidden = false,
+  titleHidden = false,
+}: SiteRailProps) => {
   const tabs = useSiteTabs();
   const pathname = usePathname();
   const activeIndex = tabs.findIndex((tab) => tab.to === pathname);
@@ -72,7 +79,7 @@ export const SiteRail = ({ title, account, hidden = false }: SiteRailProps) => {
   return (
     <header className="absolute top-0 left-0 z-20">
       <motion.p
-        {...chromeMotion}
+        {...gameChromeMotion(hidden || titleHidden, { x: -24 })}
         className="text-muted-foreground absolute left-rail top-0 hidden h-rail items-center text-sm whitespace-nowrap md:flex"
       >
         <span className="px-4">{title}</span>
