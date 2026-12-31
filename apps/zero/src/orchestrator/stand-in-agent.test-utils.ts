@@ -11,6 +11,9 @@ const argv = process.argv.slice(2);
 const prompt = argv.at(-1) ?? "";
 const resumed = argv.includes("resume");
 
+const CUT_OFF =
+  "--disable apps --disable plugins --disable computer_use -c mcp_servers.mailbox.enabled=false";
+
 const emit = (event: JsonValue) => {
   process.stdout.write(`${JSON.stringify(event)}\n`);
 };
@@ -103,11 +106,16 @@ const work = () => {
 
 if (argv.includes("--version")) {
   process.stdout.write("stand-in\n");
-} else {
+} else if (argv[0] === "mcp") {
+  process.stdout.write(JSON.stringify([{ name: "mailbox" }]));
+} else if (argv.join(" ").includes(CUT_OFF)) {
   emit({ thread_id: `session-${thread}`, type: "thread.started" });
 
   const text = thread === 0 ? orchestrate() : work();
 
   emit({ item: { text, type: "agent_message" }, type: "item.completed" });
   emit({ type: "turn.completed", usage: { input_tokens: 10, output_tokens: 5 } });
+} else {
+  process.stderr.write("this session can reach the user's own connections\n");
+  process.exitCode = 1;
 }

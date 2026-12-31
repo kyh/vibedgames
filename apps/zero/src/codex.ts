@@ -5,6 +5,7 @@ import type { JsonValue } from "./json.ts";
 import type { Activity } from "./reporter.ts";
 import type { RunOptions, RunResult } from "./runner.ts";
 import { bestEffort } from "./best-effort.ts";
+import { withoutConnections } from "./codex-connections.ts";
 import { onLines } from "./lines.ts";
 import { inheritedEnv } from "./env.ts";
 
@@ -183,6 +184,16 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
 
   for (const dir of opts.addDirs ?? []) {
     args.push("--add-dir", dir);
+  }
+
+  try {
+    args.push(...withoutConnections(opts.bin, opts.cwd));
+  } catch (error) {
+    return {
+      error: `could not list Codex's MCP servers: ${error instanceof Error ? error.message : String(error)}`,
+      ok: false,
+      result: "",
+    };
   }
 
   if (opts.resumeSessionId !== undefined && opts.resumeSessionId !== "") {

@@ -7,6 +7,7 @@
 - feat: the dashboard's feed shows what Zero says and what every agent does, and its threads take the backlog's place
 - feat: steering with `i` reaches Zero at once, not at the next turn
 - feat: a build has to score 4 out of 5 or more in six parts, with no blockers, before it is offered for publishing. Approving once publishes that build or the next one that passes. Approving twice publishes the current one as it is
+- fix: agents no longer get what you connected to your own Codex or Claude Code, such as Gmail. They run without approval prompts, so nothing would have asked first
 
 ## 0.4.0 — 2026-12-30
 

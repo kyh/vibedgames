@@ -186,6 +186,7 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
     opts.systemPrompt,
     "--max-turns",
     String(opts.maxTurns),
+    "--strict-mcp-config",
   ];
 
   if (opts.skipPermissions) {
@@ -265,6 +266,8 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
 
   const env = { ...inheritedEnv(), ...opts.env };
   const isRoot = process.getuid?.() === 0;
+
+  env.ENABLE_CLAUDEAI_MCP_SERVERS = "false";
 
   if (opts.skipPermissions && isRoot && env.IS_SANDBOX !== "1") {
     env.IS_SANDBOX = "1";

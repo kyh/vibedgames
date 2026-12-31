@@ -393,6 +393,9 @@ For unattended autonomy Zero runs each agent with
 block waiting for approvals and is no longer autonomous). That means agents
 run shell/file tools and **`vg generate` (costs money)** without asking.
 
+- **Agents can't reach your own connections.** Zero starts Codex without your apps, plugins, MCP
+  servers and computer use, and Claude Code without your MCP servers and connectors. Your settings
+  don't change.
 - **Deploys are gated by default** — nothing publishes to production until you
   run `pnpm approve-game <slug>`. Only `--auto-deploy` lets Zero publish on
   its own (it writes to production R2 and serves a live game).
