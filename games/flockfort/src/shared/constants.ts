@@ -7,7 +7,7 @@ export const FALLBACK_MS = 3500;
 
 export const HEAD_START = 15;
 export const ROUND_TIME = 285;
-export const RESULTS_TIME = 10;
+export const RESULTS_TIME = 16;
 
 export const SHEEP_HALF = 0.4;
 export const WOLF_HALF = 0.85;

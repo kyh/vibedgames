@@ -91,6 +91,17 @@ interface Spring {
   y: number;
 }
 
+/** One frame of a replay: whose moment it is, how close in to be, and the clocks to draw it on. */
+export interface Rerun {
+  id: string;
+  by: string;
+  push: number;
+  fresh: boolean;
+  now: number;
+  dt: number;
+  real: number;
+}
+
 /** Everything on screen that isn't the interface: takes a world and poses, draws them. */
 export class View {
   readonly stage: Stage;
@@ -131,6 +142,8 @@ export class View {
   private built: World | null = null;
   private mine = "";
   private curtained = false;
+  private rerun = false;
+  private hero = "";
   private star: Actor | null = null;
   private snap = true;
   private dawn = true;
@@ -182,12 +195,16 @@ export class View {
   }
 
   private prepare(world: World) {
-    if (this.built === world) {
+    if (this.built?.field === world.field) {
       return;
     }
 
     this.built = world;
     this.ground.build(world);
+    this.clear();
+  }
+
+  private clear() {
     this.forts.reset();
     this.fx.reset();
     this.badges.reset();
@@ -206,6 +223,7 @@ export class View {
     this.crops.clear();
     this.howls = [];
     this.later = [];
+    this.rerun = false;
 
     for (const actor of this.actors.values()) {
       actor.dispose();
@@ -255,6 +273,10 @@ export class View {
       .filter((u) => !isPup(u))
       .toSorted((a, b) => rank(a) - rank(b));
 
+    if (this.rerun) {
+      this.clear();
+    }
+
     if (!this.curtained) {
       this.curtained = true;
       this.tossed.clear();
@@ -293,6 +315,37 @@ export class View {
     this.focus = { x: MID, y: MID };
     this.stage.bow(MID, MID + 0.6, Math.sin(now * 0.4) * 0.07);
     this.draw(world, poses, me, now, dt);
+  }
+
+  /** A moment shown again: no fog, close in on whoever did it. */
+  again(world: World, poses: Map<string, Pose>, shot: Rerun) {
+    this.prepare(world);
+    this.ghosts.hide();
+
+    if (shot.fresh) {
+      this.clear();
+      this.rerun = true;
+    }
+
+    const hero = poses.get(shot.id);
+    const other = poses.get(shot.by);
+
+    if (hero) {
+      const share = other && Math.hypot(other.x - hero.x, other.y - hero.y) < 9 ? 0.42 : 0;
+      this.focus = {
+        x: hero.x + ((other?.x ?? 0) - hero.x) * share,
+        y: hero.y + ((other?.y ?? 0) - hero.y) * share,
+      };
+    }
+
+    const x = Math.min(GRID - 5, Math.max(5, this.focus.x));
+    const y = Math.min(GRID - 3, Math.max(4, this.focus.y - 1));
+    const near = this.stage.camera.aspect < 1 ? 1 + shot.push * 4 : 6 + shot.push * 7;
+    this.stage.follow(x, y, DISTANCE - near, shot.real, this.snap);
+    this.snap = false;
+    this.hero = shot.id;
+    this.draw(world, poses, null, shot.now, shot.dt);
+    this.hero = "";
   }
 
   frame(
@@ -743,7 +796,7 @@ export class View {
   ) {
     const foe = me !== null && me.team !== unit.team;
     const spot = there;
-    const actor = this.actorFor(unit, unit.id === me?.id, foe);
+    const actor = this.actorFor(unit, unit.id === (me?.id ?? this.hero), foe);
     const toss = this.tossOf(unit, this.spotFor(unit, spot, foe, now, dt), now);
     const met = shown || toss !== null || this.holds(unit.id, now);
     const shownNow = met || this.lingers(unit, now);
@@ -1651,6 +1704,11 @@ export class View {
         break;
       }
 
+      case "feat": {
+        this.featCue(cue, now);
+        break;
+      }
+
       case "level": {
         if (unit && this.mist.sees(unit.x, unit.y) && !isPup(unit)) {
           this.fx.levelUp(unit.x, unit.y, now);
@@ -1670,6 +1728,26 @@ export class View {
       default: {
         break;
       }
+    }
+  }
+
+  private featCue(cue: Cue, now: number) {
+    const { x, y } = this.last.get(cue.id) ?? cue;
+
+    if (cue.kind === "hold") {
+      this.actors.get(cue.id)?.cheer(now + 2.4, now);
+    }
+
+    if (cue.kind === "lone" || !this.mist.sees(x, y)) {
+      return;
+    }
+
+    this.fx.ring(x, y, now, 3.2, "#ffd45e", 0.55);
+    this.fx.ring(x, y, now, 2.1, "#fff6d8", 0.45, 0.08);
+    this.fx.twinkle(x, y, now);
+
+    if (cue.kind === "dodge") {
+      this.fx.word("Close call!", x, 3.6, y, now, "#ffd45e", cue.id === this.mine ? 1.3 : 1);
     }
   }
 

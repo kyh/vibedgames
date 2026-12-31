@@ -66,6 +66,7 @@ import {
 import { levelOf, opensAt, topRank, wolfBreed, WOLF } from "../shared/breeds.ts";
 import type { Ability, Breed } from "../shared/breeds.ts";
 import type { PieceKind, Ware } from "../shared/constants.ts";
+import type { Feat } from "./drama.ts";
 import { makeField } from "./lands.ts";
 import { COVER, MID, PEN, TILE, at, denOf, inPen, inside } from "./map.ts";
 import type { Field } from "./map.ts";
@@ -164,7 +165,8 @@ export type WorldEvent =
   | { type: "catch"; id: string; by: string; x: number; y: number }
   | { type: "rescue"; id: string; by: string; x: number; y: number }
   | { type: "swing"; id: string; face: number }
-  | { type: "miss"; id: string; x: number; y: number; close: boolean }
+  | { type: "miss"; id: string; x: number; y: number; prey: string; gap: number }
+  | { type: "feat"; feat: Feat; id: string; by: string; score: number; x: number; y: number }
   | { type: "brace"; id: string }
   | { type: "cast"; id: string; ability: Ability; rank: number; x: number; y: number }
   | { type: "level"; id: string }
@@ -331,10 +333,10 @@ export class World {
   win: Team | null = null;
   events: WorldEvent[] = [];
 
-  constructor(seed: number, go: number) {
+  constructor(seed: number, go: number, field: Field = makeField(seed)) {
     this.seed = seed;
     this.go = go;
-    this.field = makeField(seed);
+    this.field = field;
     this.tiles = new Uint32Array(GRID * GRID);
     this.den = denOf(seed);
   }
@@ -1228,17 +1230,25 @@ export class World {
     const wall = sheep ? this.barrier(unit.x, unit.y, sheep.x, sheep.y) : null;
 
     if (sheep && !wall?.piece) {
-      const near =
-        !wall &&
-        Math.hypot(sheep.x - unit.x, sheep.y - unit.y) <
-          halfOf(unit) + BITE_REACH + 0.7 + swing.stretch;
+      const gap =
+        Math.hypot(sheep.x - unit.x, sheep.y - unit.y) -
+        (halfOf(unit) + BITE_REACH + 0.7 + swing.stretch);
+
+      const near = !wall && gap < 0;
 
       const seen = sees(this, eyesOf(this, "wolf", now), "wolf", sheep, now);
 
       if (near && seen && !this.warded(sheep) && !sheep.puff && sheep.graceUntil < now) {
         this.capture(sheep, unit, now);
       } else {
-        this.events.push({ close: true, id: unit.id, type: "miss", x: sheep.x, y: sheep.y });
+        this.events.push({
+          gap: this.warded(sheep) ? Infinity : gap,
+          id: unit.id,
+          prey: sheep.id,
+          type: "miss",
+          x: sheep.x,
+          y: sheep.y,
+        });
       }
 
       return;
@@ -1261,7 +1271,7 @@ export class World {
     } else {
       const x = unit.x + Math.cos(swing.face) * 2;
       const y = unit.y + Math.sin(swing.face) * 2;
-      this.events.push({ close: false, id: unit.id, type: "miss", x, y });
+      this.events.push({ gap: Infinity, id: unit.id, prey: "", type: "miss", x, y });
     }
   }
 

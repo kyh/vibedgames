@@ -272,6 +272,7 @@ const CUE_TYPES: WorldEvent["type"][] = [
   "chop",
   "refund",
   "shut",
+  "feat",
 ];
 
 type PieceEvent = Extract<WorldEvent, { type: "build" | "hit" | "smash" | "drop" }>;
@@ -297,12 +298,25 @@ const pieceCue = (e: PieceEvent) => {
   };
 };
 
-type SelfEvent = Extract<WorldEvent, { type: "brace" | "buy" | "level" | "swing" }>;
+type SelfEvent = Extract<WorldEvent, { type: "brace" | "buy" | "daze" | "level" | "swing" }>;
 
-const selfCue = (e: SelfEvent) => ({
-  kind: e.type === "buy" ? e.ware : "",
-  n: e.type === "swing" ? e.face : 0,
-});
+const selfCount = (e: SelfEvent) => {
+  if (e.type === "swing") {
+    return e.face;
+  }
+
+  return e.type === "daze" ? e.until : 0;
+};
+
+const selfCue = (e: SelfEvent) => ({ kind: e.type === "buy" ? e.ware : "", n: selfCount(e) });
+
+const deedCue = (e: Extract<WorldEvent, { type: "cast" | "feat" }>) => {
+  const { id, x, y } = e;
+
+  return e.type === "cast"
+    ? { id, kind: e.ability, n: e.rank, x, y }
+    : { by: e.by, id, kind: e.feat, n: e.score, x, y };
+};
 
 export const cueOf = (e: WorldEvent, where: (id: string) => { x: number; y: number }) => {
   const cue: Cue = { by: "", id: "", kind: "", n: 0, type: e.type, x: 0, y: 0 };
@@ -337,8 +351,9 @@ export const cueOf = (e: WorldEvent, where: (id: string) => { x: number; y: numb
       break;
     }
 
-    case "cast": {
-      Object.assign(cue, { id: e.id, kind: e.ability, n: e.rank, x: e.x, y: e.y });
+    case "cast":
+    case "feat": {
+      Object.assign(cue, deedCue(e));
       break;
     }
 
@@ -348,13 +363,8 @@ export const cueOf = (e: WorldEvent, where: (id: string) => { x: number; y: numb
       break;
     }
 
-    case "daze": {
-      Object.assign(cue, where(e.id), { id: e.id, n: e.until });
-      break;
-    }
-
     case "miss": {
-      Object.assign(cue, { id: e.id, n: e.close ? 1 : 0, x: e.x, y: e.y });
+      Object.assign(cue, { id: e.id, n: e.prey ? 1 : 0, x: e.x, y: e.y });
       break;
     }
 

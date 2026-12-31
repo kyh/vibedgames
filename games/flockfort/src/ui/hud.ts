@@ -277,6 +277,7 @@ export class Hud {
   private readonly banner = el("div", "banner");
   private readonly feed = el("div", "feed");
   private readonly results = el("div", "results");
+  private readonly rerun = el("div", "rerun");
   private readonly coach = el("div", "coach patch");
   private readonly wait = el("div", "wait patch");
   private avoidAt = 0;
@@ -330,12 +331,14 @@ export class Hud {
       this.stick,
       bottom,
       this.skills,
+      this.rerun,
       this.results,
       this.title,
       this.picker.root,
     );
 
     this.results.hidden = true;
+    this.rerun.hidden = true;
     this.coach.hidden = true;
     this.wait.hidden = true;
     this.stick.hidden = true;
@@ -901,6 +904,22 @@ export class Hud {
     for (const i of grove) {
       const color = (lit(i) ? bright : dull) ?? map.wood;
       dot(g, ((i % GRID) + 0.5) * s, (Math.floor(i / GRID) + 0.5) * s, 0.85 * s, color);
+    }
+  }
+
+  /** Frame the play of the round, or take the frame away. */
+  showReplay(line: string | null) {
+    this.root.classList.toggle("replaying", line !== null);
+    this.rerun.hidden = line === null;
+
+    if (line !== null) {
+      const touch = document.body.classList.contains("touch");
+      this.rerun.replaceChildren(
+        el("p", "rerun-title", "Play of the round"),
+        el("p", "rerun-line", line),
+        el("p", "rerun-skip", touch ? "Tap to skip" : "Click to skip"),
+        el("i", "rerun-wipe"),
+      );
     }
   }
 

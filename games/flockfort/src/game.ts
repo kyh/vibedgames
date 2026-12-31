@@ -1,4 +1,4 @@
-import { FixedRate, Interpolator, lerp, lerpAngle } from "@vibedgames/multiplayer";
+import { FixedRate, Interpolator } from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
 import type { NetDiagnostics } from "@vibedgames/playtest";
 
@@ -10,6 +10,7 @@ import {
   playCatch,
   playClick,
   playEnd,
+  playFeat,
   playHit,
   playLeap,
   playLevel,
@@ -18,6 +19,7 @@ import {
   playPower,
   playRage,
   playRescue,
+  playRewind,
   playShut,
   playSmash,
   playStack,
@@ -25,6 +27,7 @@ import {
   playWork,
   tickMusic,
 } from "./audio/sfx.ts";
+import type { Place } from "./audio/sfx.ts";
 import { IS_TOUCH } from "./input.ts";
 import { Coach } from "./ui/coach.ts";
 import type { Tip } from "./ui/coach.ts";
@@ -51,6 +54,10 @@ import {
 } from "./net/wire.ts";
 import type { Cue, Pose, RoundInfo } from "./net/wire.ts";
 import type { View } from "./render/view.ts";
+import { Replay } from "./replay/replay.ts";
+import { Tape } from "./replay/tape.ts";
+import { Drama } from "./sim/drama.ts";
+import { lerpPose } from "./net/pose.ts";
 import {
   DOZE,
   LOITER,
@@ -104,21 +111,6 @@ const KEY_TIPS: { id: Command; key: string; touch: string; text: string }[] = [
 
 const UNIT_SEND_HZ = 6;
 
-const leapAt = (from: number, to: number, k: number) => {
-  if (from > 0 && to > from) {
-    return lerp(from, to, k);
-  }
-
-  return k < 0.5 ? from : to;
-};
-
-const lerpPose = (p: Pose, q: Pose, k: number) => ({
-  a: leapAt(p.a, q.a, k),
-  f: lerpAngle(p.f, q.f, k),
-  x: lerp(p.x, q.x, k),
-  y: lerp(p.y, q.y, k),
-});
-
 const REFUSALS = new Map([
   ["acorns", "Need acorns"],
   ["blocked", "Blocked"],
@@ -141,8 +133,11 @@ const inPhase = (phase: GameDiagnostics["phase"]) => phase;
 
 const PLAIN = new Map([
   ["brace", playBrace],
+  ["catch", playCatch],
   ["hit", playHit],
   ["miss", playMiss],
+  ["rescue", playRescue],
+  ["shut", playShut],
   ["smash", playSmash],
   ["swing", playSwing],
 ]);
@@ -207,6 +202,9 @@ export class Game {
   private announcedAt = 0;
   private paintedAt = { x: -1, y: -1 };
   private toldPhase = "";
+  private tape = new Tape();
+  private drama = new Drama();
+  private replay: Replay | "none" | "shown" = "none";
   private toldCamp = false;
   private toldRage = false;
   private toldFew = false;
@@ -220,7 +218,11 @@ export class Game {
   private refusal = "";
   private lag = 0;
   private heldAt = 0;
-  private pressed: Pick<ReturnType<Input["read"]>, "aim" | "fresh"> = { aim: null, fresh: false };
+  private pressed: Pick<ReturnType<Input["read"]>, "aim" | "commands" | "fresh"> = {
+    aim: null,
+    commands: [],
+    fresh: false,
+  };
   private was: string;
   /** Let the bot brain drive the local body (trailers, captures, `?auto=1`). */
   autopilot = false;
@@ -356,6 +358,11 @@ export class Game {
     this.drive(world, now, dt);
     this.sendMe(world, now, realDt);
     this.track(world, host);
+
+    if (!this.finished(now)) {
+      this.tape.note(world, this.poses, now);
+    }
+
     this.show(world, now, dt);
   }
 
@@ -482,6 +489,10 @@ export class Game {
     this.round = info;
     this.world = new World(info.seed, info.go);
     this.bots = new Bots(seeded(info.seed));
+    this.tape = new Tape();
+    this.drama = new Drama();
+    this.replay = "none";
+    this.hud.showReplay(null);
     this.tracks.clear();
     this.poses.clear();
     this.guesses.clear();
@@ -561,6 +572,7 @@ export class Game {
       world.step(t, h);
     }
 
+    this.drama.watch(world, now);
     this.simAt = now;
     this.publish(world, now, realDt);
   }
@@ -853,13 +865,14 @@ export class Game {
       this.hud.offer("");
     }
 
+    this.pressed = read;
+
     if (!me || world.win) {
       this.view.ghost(null);
 
       return;
     }
 
-    this.pressed = read;
     const driven = this.autopilot || this.dozes(world, me, read, now);
 
     if (this.picking) {
@@ -1432,11 +1445,7 @@ export class Game {
     }
   }
 
-  private play(cue: Cue, world: World, now: number) {
-    const place = this.view.ear(cue.x, cue.y);
-    const mine = cue.id === this.id() || cue.by === this.id();
-    this.view.cue(cue, world, now, this.id());
-
+  private static voice(cue: Cue, place: Place) {
     switch (cue.type) {
       case "build": {
         (cue.n > 0 ? playStack : playBuild)(place);
@@ -1448,15 +1457,49 @@ export class Game {
         break;
       }
 
+      case "work": {
+        playWork(cue.kind, place);
+        break;
+      }
+
+      case "cast": {
+        playPower(cue.kind, place);
+        break;
+      }
+
+      case "feat": {
+        if (cue.kind !== "lone") {
+          playFeat(place);
+        }
+
+        break;
+      }
+
+      default: {
+        PLAIN.get(cue.type)?.(place);
+      }
+    }
+  }
+
+  private play(cue: Cue, world: World, now: number) {
+    const mine = cue.id === this.id() || cue.by === this.id();
+    this.tape.hear(cue, now);
+    this.view.cue(cue, world, now, this.id());
+    Game.voice(cue, this.view.ear(cue.x, cue.y));
+
+    switch (cue.type) {
       case "catch": {
-        playCatch(place);
         this.tellCatch(cue, world, now, mine);
         break;
       }
 
       case "rescue": {
-        playRescue(place);
         this.tellRescue(cue, world, now, mine);
+        break;
+      }
+
+      case "feat": {
+        this.tellFeat(cue, world, now);
         break;
       }
 
@@ -1472,11 +1515,6 @@ export class Game {
 
       case "shove": {
         this.shoved(cue, now);
-        break;
-      }
-
-      case "work": {
-        playWork(cue.kind, place);
         break;
       }
 
@@ -1502,7 +1540,28 @@ export class Game {
       }
 
       default: {
-        PLAIN.get(cue.type)?.(place);
+        break;
+      }
+    }
+  }
+
+  private tellFeat(cue: Cue, world: World, now: number) {
+    const me = this.me();
+    const mine = cue.id === this.id();
+    const name = this.nameOf(world, cue.id);
+
+    if (cue.kind === "alone") {
+      this.hud.shout(`${name} saved the flock!`, now, 2, me?.team === "wolf" ? "bad" : "good");
+    } else if (cue.kind === "save" && mine) {
+      this.hud.shout("What a rescue!", now, 1.6, "good");
+    } else if (cue.kind === "lone") {
+      this.fewAt = now;
+
+      if (me?.team === "wolf") {
+        this.hud.shout("One sheep left!", now, 2.4, "good");
+      } else {
+        const who = mine ? "You're" : `${name} is`;
+        this.hud.shout(`${who} the last sheep standing!`, now, 2.6, "bad");
       }
     }
   }
@@ -1524,8 +1583,6 @@ export class Game {
   }
 
   private tellCast(cue: Cue, world: World, now: number) {
-    playPower(cue.kind, this.view.ear(cue.x, cue.y));
-
     if (cue.kind === "howl") {
       world.howlUntil = now + (HOWLS[cue.n - 1] ?? 0);
       this.hud.tell("The pack howls: every sheep is in sight", "");
@@ -1593,7 +1650,6 @@ export class Game {
 
   private tellShut(now: number) {
     const me = this.me();
-    playShut();
 
     if (me?.team === "wolf") {
       const near = Math.hypot(me.x - MID, me.y - MID) < LOITER;
@@ -1694,6 +1750,8 @@ export class Game {
 
     if (this.picking) {
       this.showLineup(this.picking, dt);
+    } else if (over && this.rerun(world, now, dt)) {
+      return;
     } else if (over && world.win) {
       this.view.curtain(world, me, now, dt);
     } else {
@@ -1723,6 +1781,85 @@ export class Game {
     this.hud.showResults(over ? world : null, me, (this.round?.end ?? 0) + RESULTS_TIME - now);
     const threat = me ? Game.nearestFoe(world, me) : 99;
     tickMusic(now > world.huntAt && threat < 11 ? 1 - threat / 11 : 0);
+  }
+
+  private rerun(world: World, now: number, dt: number) {
+    if (this.replay === "shown") {
+      return false;
+    }
+
+    const fresh = this.replay === "none";
+
+    if (this.replay === "none") {
+      const clip = this.tape.finish();
+
+      if (!clip) {
+        this.replay = "shown";
+
+        return false;
+      }
+
+      this.replay = new Replay(clip, world, now);
+      this.hud.showReplay(this.caption(world, clip.feat));
+      playRewind();
+    }
+
+    const { replay } = this;
+    const skips = this.pressed.fresh || this.pressed.commands.length > 0;
+
+    if (replay.over || (skips && !fresh)) {
+      this.replay = "shown";
+      this.hud.showReplay(null);
+
+      return false;
+    }
+
+    const { feat, push } = replay;
+    const step = replay.step(dt);
+
+    for (const cue of step.cues) {
+      this.view.cue(cue, replay.world, step.now, "");
+      Game.voice(cue, this.view.ear(cue.x, cue.y));
+    }
+
+    this.view.again(replay.world, step.poses, {
+      by: feat.by,
+      dt: step.dt,
+      fresh,
+      id: feat.id,
+      now: step.now,
+      push,
+      real: dt,
+    });
+
+    return true;
+  }
+
+  private caption(world: World, { by, id, kind }: Cue) {
+    const hero = this.nameOf(world, id);
+    const other = this.nameOf(world, by, "you");
+
+    switch (kind) {
+      case "dodge": {
+        return `${hero} slipped away from ${other}`;
+      }
+
+      case "save": {
+        return `${hero} freed ${other} right by a wolf`;
+      }
+
+      case "alone": {
+        return `${hero} saved the flock, freeing ${other}`;
+      }
+
+      case "hold": {
+        return `${hero} held out alone until the bell`;
+      }
+
+      default: {
+        return `${hero} caught the last sheep, ${other}`;
+      }
+    }
   }
 
   private coax(world: World, me: Unit | null, now: number, dt: number) {
