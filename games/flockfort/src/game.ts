@@ -67,6 +67,7 @@ import {
 import type { PieceKind } from "./shared/constants.ts";
 import { seeded } from "./shared/random.ts";
 import { Bots } from "./sim/bot.ts";
+import { nextSeed } from "./sim/map.ts";
 import { seatRound } from "./sim/match.ts";
 import type { Person } from "./sim/match.ts";
 import { STAGE, Vignette } from "./sim/vignette.ts";
@@ -449,7 +450,7 @@ export class Game {
 
   private newRound(last: number) {
     const now = this.now();
-    const seed = Math.floor(Math.random() * 1e6);
+    const seed = nextSeed(this.world?.seed ?? null, Math.random);
     const n = last + 1;
     const info = { end: 0, go: now + GET_READY, id: `${n}-${seed.toString(36)}`, n, seed, win: "" };
     this.enter(info);
@@ -1300,7 +1301,9 @@ export class Game {
 
     this.toldPhase = phase;
 
-    if (phase === "hiding") {
+    if (phase === "waiting") {
+      this.hud.shout(world.field.name, now, 2.8);
+    } else if (phase === "hiding") {
       const sheep = me?.team !== "wolf";
       this.hud.shout(
         sheep ? "You're a sheep. Run and build!" : "You're a wolf. Shop, then hunt!",

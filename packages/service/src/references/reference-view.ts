@@ -76,6 +76,7 @@ export const referenceDetail = (context: ORPCContext, row: ReferenceRow) =>
 
 /** A reference as search and the gallery list it. */
 export const listedReference: (detail: Detail) => ListedReference = (detail) => ({
+  credit: detail.kind === "effect" ? detail.credit : null,
   description: detail.description,
   engine: detail.kind === "effect" ? detail.engine : null,
   game: detail.kind === "clip" ? detail.game : null,

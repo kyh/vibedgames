@@ -25,6 +25,8 @@ export const timing = z.object({
   what: z.string().trim().min(1).max(200),
 });
 
+const credit = z.strictObject({ license: z.string(), name: z.string(), url: z.url() }).nullable();
+
 const effectId = z
   .string()
   .regex(/^[a-z][a-z0-9-]{1,63}$/u)
@@ -39,7 +41,7 @@ export const effectMeta = z.strictObject({
     draw_calls: z.number().int().min(0),
     particles: z.number().int().min(0),
   }),
-  credit: z.strictObject({ license: z.string(), name: z.string(), url: z.url() }).nullable(),
+  credit,
   description: z.string().min(1).max(300),
   duration_ms: z.number().int().positive().nullable(),
   engine: z.enum(EFFECT_ENGINES),
@@ -98,6 +100,7 @@ export const referencesSearchInput = z.object({
 });
 
 const listed = z.object({
+  credit: credit.describe("Whose work an effect is adapted from"),
   description: z.string(),
   engine: z.enum(EFFECT_ENGINES).nullable().describe("What an effect is written for"),
   game: z.string().nullable().describe("The game a clip was recorded in"),

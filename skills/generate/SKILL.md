@@ -11,7 +11,7 @@ For game assets, use the connected generation tool for the medium, such as `gene
 
 Use the CLI below for catalog searches, custom endpoints and local files. Pass `--json` for structured output even when piping.
 
-> **Vibedgames runtime.** The Vibedgames server holds the model API keys, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `set-up-vg` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). The CLI exposes `run`, `status`, `models`, `schema`, `upload`, `pricing`, `docs`, and one command per asset kind (`image`, `video`, `3d`, `animate-3d`, `music`, `sound`, `speech`, `remove-background`) — the read/write surface that maps to the queue, platform, storage, and docs APIs.
+> **Vibedgames runtime.** The Vibedgames server holds the model API keys, so the only setup is a signed-in `vg`. If `vg` isn't on PATH or says you're not logged in, follow the `set-up-vg` skill (no global install needed: `npx -y vibedgames@latest` stands in for `vg`). The CLI exposes `run`, `status`, `models`, `schema`, `upload`, `pricing`, `docs`, and one command per asset kind (`image`, `video`, `3d`, `music`, `sound`, `speech`, `remove-background`) — the read/write surface that maps to the queue, platform, storage, and docs APIs.
 
 For the full command surface (every flag, every option, every example), see [references/full-reference.md](references/full-reference.md). For setup details, see the [Setup](#setup) section below.
 
@@ -25,22 +25,21 @@ For the full command surface (every flag, every option, every example), see [ref
 
 ## Command index
 
-| Command                                                                  | Purpose                                                       |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `vg generate models <query>`                                             | Search the catalog (or `--category`, or `--endpoint_id`)      |
-| `vg generate schema <endpoint_id>`                                       | Inspect inputs/outputs (compact or `--format openapi`)        |
-| `vg generate run <endpoint_id> --<param> <value>`                        | Execute a model                                               |
-| `vg job status <endpoint_id> <request_id>`                               | Poll an async job (with `--result`, `--cancel`, `--download`) |
-| `vg generate upload <path>`                                              | Upload a local file (returns a URL usable as a model input)   |
-| `vg generate pricing <endpoint_id>`                                      | Check cost per call                                           |
-| `vg generate docs <query>`                                               | Search generative-model documentation                         |
-| `vg generate image\|video\|3d --prompt …`                                | Make one asset on the default model for it, inputs typed      |
-| `vg generate animate-3d --model_url hero.glb --animation_action_ids 0,4` | Rig a character and bake clips by action ID                   |
-| `vg generate music\|sound\|speech\|remove-background`                    | Same, for audio and cut-outs; `--help` lists each one's flags |
+| Command                                               | Purpose                                                       |
+| ----------------------------------------------------- | ------------------------------------------------------------- |
+| `vg generate models <query>`                          | Search the catalog (or `--category`, or `--endpoint_id`)      |
+| `vg generate schema <endpoint_id>`                    | Inspect inputs/outputs (compact or `--format openapi`)        |
+| `vg generate run <endpoint_id> --<param> <value>`     | Execute a model                                               |
+| `vg job status <endpoint_id> <request_id>`            | Poll an async job (with `--result`, `--cancel`, `--download`) |
+| `vg generate upload <path>`                           | Upload a local file (returns a URL usable as a model input)   |
+| `vg generate pricing <endpoint_id>`                   | Check cost per call                                           |
+| `vg generate docs <query>`                            | Search generative-model documentation                         |
+| `vg generate image\|video\|3d --prompt …`             | Make one asset on the default model for it, inputs typed      |
+| `vg generate music\|sound\|speech\|remove-background` | Same, for audio and cut-outs; `--help` lists each one's flags |
 
 The asset commands pick the default model from the pick-model skill (an image edit when `--image_urls` is given, image-to-video when `--image_url` is), upload local paths given to `*_url` flags, and take `--options '<json>'` for any other model input. They share `run`'s `--async`, `--download`, `--json` and `--field`. Use `run` for any other endpoint.
 
-To make a generated GLB game-ready (inspect it, scale and ground it, simplify, compress, put every clip in one file), use `vg asset inspect`, `vg asset optimize` and `vg blender add-animations`: free and on this machine with nothing installed (add-animations bills only when it retargets a clip from another skeleton without Blender installed, on Vibedgames' servers), and each takes the URL a 3D generation returned (pick-model → `references/3d.md`).
+To rig a generated character and put a walk, a jump or an attack on it, use `vg blender rig` ($0.01 hosted, free with Blender installed). To make a generated GLB game-ready (inspect it, scale and ground it, simplify, compress, put every clip in one file), use `vg asset inspect`, `vg asset optimize` and `vg blender add-animations`: free and on this machine with nothing installed (add-animations bills only when it retargets a clip from another skeleton without Blender installed, on Vibedgames' servers), and each takes the URL a 3D generation returned (pick-model → `references/3d.md`).
 
 A `vg asset` or `vg blender` recipe that runs hosted (ffmpeg, Blender or a browser not installed here) returns a `job_id` in its `--json` result (`null` when it ran on this machine). The command waits and downloads by itself; if it is interrupted, or an MCP `asset_*` or `blender_*` tool hands back a `job_id`, follow it with `vg job status <job_id> --out <dir>`, which waits for the job and downloads its outputs, instead of submitting again.
 

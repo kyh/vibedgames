@@ -185,6 +185,8 @@ export interface Finish {
   keep?: number;
   /** Draw it this many tiles nearer the eye than it is, so leaves it brushes never cut it. */
   near?: number;
+  /** Take the fog of a spot this far out along the way it faces, so a cliff shows from below. */
+  out?: number;
   /** How far leaves stir in the wind. */
   wind?: number;
   /** Shader functions, and the lines that set `diffuseColor`, for a surface that paints itself. */
@@ -199,6 +201,7 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
     brush = 0.09,
     keep = 0,
     near = 0,
+    out = 0,
     own,
     shade = "#b6a9dc",
     soft = 0,
@@ -252,7 +255,7 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
         gl_Position.z = drawn.z / drawn.w * gl_Position.w;`
             : ""
         }
-        vFoot = ${whole ? "(modelMatrix * vec4(root, 1.0)).xz" : "vAt.xz"};`,
+        vFoot = ${whole ? "(modelMatrix * vec4(root, 1.0)).xz" : "vAt.xz"}${out > 0 ? ` + normal.xz * ${f(out)}` : ""};`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -288,7 +291,7 @@ export const finish = <T extends THREE.MeshLambertMaterial>(material: T, look: F
   };
 
   material.customProgramCacheKey = () =>
-    `paint-${near}-${brush}-${soft}-${whole}-${wind}-${own?.name ?? ""}`;
+    `paint-${near}-${out}-${brush}-${soft}-${whole}-${wind}-${own?.name ?? ""}`;
 
   return material;
 };

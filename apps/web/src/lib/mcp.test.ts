@@ -592,16 +592,6 @@ describe("mcp endpoint", () => {
     assert.match(result.content[0]?.text ?? "", /prompt or an image_url/u);
   });
 
-  test("asks generate_animate_3d for at least one clip", async () => {
-    const { body } = await rpc("tools/call", {
-      arguments: { animation_action_ids: [], model_url: "https://example.com/knight.glb" },
-      name: "generate_animate_3d",
-    });
-
-    const { result } = callResult.parse(body);
-    assert.strictEqual(result.isError, true);
-  });
-
   test("runs the defaults the pick-model skill names", async () => {
     const skill = await readFile(
       new URL("../../../../skills/pick-model/SKILL.md", import.meta.url),

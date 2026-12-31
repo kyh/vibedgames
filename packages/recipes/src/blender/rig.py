@@ -1,0 +1,964 @@
+import base64
+import heapq
+import itertools
+import json
+import math
+import os
+import zlib
+
+import bpy
+import numpy as np
+from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
+
+from prelude import (
+    IN,
+    OUT,
+    WORK,
+    P,
+    armatures,
+    export_glb,
+    fail,
+    import_model,
+    meshes,
+    pixels,
+    reset,
+    write_result,
+)
+
+SIDES = ("Left", "Right")  # the character's own left is +x: it faces -y
+CENTRE = ["Hips", "Spine", "Spine01", "Spine02", "neck", "Head"]
+LIMBS = ["Shoulder", "Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot", "ToeBase"]
+NAMES = CENTRE + [s + p for s in SIDES for p in LIMBS]
+PARENT = {
+    "Spine": "Hips",
+    "Spine01": "Spine",
+    "Spine02": "Spine01",
+    "neck": "Spine02",
+    "Head": "neck",
+}
+for s in SIDES:
+    PARENT |= {
+        s + "Shoulder": "Spine02",
+        s + "Arm": s + "Shoulder",
+        s + "ForeArm": s + "Arm",
+        s + "Hand": s + "ForeArm",
+        s + "UpLeg": "Hips",
+        s + "Leg": s + "UpLeg",
+        s + "Foot": s + "Leg",
+        s + "ToeBase": s + "Foot",
+    }
+SIGNS = (("Left", 1), ("Right", -1))
+# From a joint of the clip library's body down to the floor when that part lies on it.
+THICKNESS = {"neck": 0.08, "Spine02": 0.12, "Hips": 0.12} | {
+    s + part: thick
+    for s in SIDES
+    for part, thick in (("Hand", 0.05), ("Leg", 0.06), ("Foot", 0.08))
+}
+GRID = 128  # voxels from the soles to the top
+SHOT = 200  # pixels across one picture of the preview
+PREVIEW_CLIPS = 12
+
+
+def triangles(objects):
+    out = []
+    for o in objects:
+        o.data.calc_loop_triangles()
+        co = np.empty(len(o.data.vertices) * 3, np.float64)
+        o.data.vertices.foreach_get("co", co)
+        m = np.array(o.matrix_world)
+        co = co.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]
+        t = np.empty(len(o.data.loop_triangles) * 3, np.int32)
+        o.data.loop_triangles.foreach_get("vertices", t)
+        out.append(co[t.reshape(-1, 3)])
+    return np.concatenate(out)
+
+
+def grow(a):
+    """Adds the voxels that touch a side."""
+    b = a.copy()
+    for axis in range(3):
+        ahead = tuple(slice(1, None) if i == axis else slice(None) for i in range(3))
+        behind = tuple(slice(None, -1) if i == axis else slice(None) for i in range(3))
+        b[ahead] |= a[behind]
+        b[behind] |= a[ahead]
+    return b
+
+
+def outside_of(shell):
+    outside = np.zeros(shell.shape, bool)
+    outside[0] = True
+    while True:
+        more = grow(outside) & ~shell
+        if (more == outside).all():
+            return outside
+        outside = more
+
+
+class Solid:
+    """The character as filled voxels, so holes and loose pieces in the surface don't matter."""
+
+    def __init__(self, tri):
+        low, high = tri.reshape(-1, 3).min(0), tri.reshape(-1, 3).max(0)
+        self.cell = (high[2] - low[2]) / GRID
+        self.low = low - 3 * self.cell
+        shape = tuple(np.ceil((high - low) / self.cell).astype(int) + 6)
+        shell = np.zeros(shape, bool)
+        size = np.linalg.norm(tri - np.roll(tri, 1, 1), axis=2).max(1) / self.cell * 2
+        steps = np.maximum(1, np.ceil(size)).astype(int)
+        for n in np.unique(steps):
+            i, j = np.mgrid[: n + 1, : n + 1]
+            keep = i + j <= n
+            u, v = i[keep] / n, j[keep] / n
+            share = np.stack([u, v, 1 - u - v])
+            group = tri[steps == n]
+            for some in np.array_split(group, max(1, len(group) * len(u) // 2000000)):
+                at = np.einsum("kp,tkd->tpd", share, some).reshape(-1, 3)
+                shell[tuple(((at - self.low) / self.cell).astype(int).T)] = True
+        self.full = ~outside_of(shell)
+        # A gap in the surface lets the outside in, and the body reads as hollow: close small gaps.
+        sealed = ~grow(grow(outside_of(grow(grow(shell))))) | self.full
+        if sealed.sum() > 1.25 * self.full.sum():
+            self.full = sealed
+        self.depth = np.zeros(shape, np.float32)  # how deep each voxel lies under the surface
+        left = self.full
+        while left.any():
+            self.depth[left] += 1
+            left = ~grow(~left)
+
+    def cellof(self, point):
+        cell = ((np.asarray(point) - self.low) / self.cell).astype(int)
+        return tuple(np.clip(cell, 0, np.array(self.full.shape) - 1))
+
+    def at(self, cells):
+        return (np.asarray(cells) + 0.5) * self.cell + self.low
+
+    def detour(self, start, points):
+        """How much longer the way to each point is through the body than through the air."""
+        distance = np.full(self.full.shape, np.inf)
+        here = np.zeros(self.full.shape, bool)
+        here[self.cellof(start)] = True
+        gone, straight = 0.0, True
+        while here.any():
+            distance[here & np.isinf(distance)] = gone * self.cell
+            more = grow(here) if straight else grow(grow(here))
+            gone += 1 if straight else 1.5
+            straight = not straight
+            here = more & self.full & np.isinf(distance)
+        out = []
+        for point in points:
+            x, y, z = self.cellof(point)
+            around = distance[max(x - 1, 0) : x + 2, max(y - 1, 0) : y + 2, max(z - 1, 0) : z + 2]
+            out.append(around.min() - math.dist(start, point))
+        return np.array(out)
+
+    def path(self, start, goal):
+        """The way from start to goal along the middle of the body."""
+        full, depth = self.full, self.depth
+        best, back, todo = {start: 0.0}, {}, [(0.0, start)]
+        near = [d for d in itertools.product((-1, 0, 1), repeat=3) if any(d)]
+        while todo:
+            cost, c = heapq.heappop(todo)
+            if c == goal:
+                break
+            if cost > best[c]:
+                continue
+            for d in near:
+                n = (c[0] + d[0], c[1] + d[1], c[2] + d[2])
+                if not full[n]:
+                    continue
+                new = cost + math.sqrt(d[0] ** 2 + d[1] ** 2 + d[2] ** 2) / depth[n] ** 2
+                if new < best.get(n, math.inf):
+                    best[n], back[n] = new, c
+                    heapq.heappush(todo, (new, n))
+        if goal not in back:
+            return None
+        way = [goal]
+        while way[-1] != start:
+            way.append(back[way[-1]])
+        way = self.at(way[::-1])
+        for _ in range(4):
+            way[1:-1] = (way[:-2] + way[1:-1] + way[2:]) / 3
+        return way
+
+
+def along(way, share):
+    step = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))])
+    return np.array([np.interp(share * step[-1], step, way[:, i]) for i in range(3)])
+
+
+def find_joints(solid):
+    """Every joint as a point, for a character of height 1 that stands at z 0 and faces -y."""
+    full, cell, low = solid.full, solid.cell, solid.low
+    zs = low[2] + (np.arange(full.shape[2]) + 0.5) * cell
+    xs = low[0] + (np.arange(full.shape[0]) + 0.5) * cell
+    notes = []
+
+    def slab(z0, z1, sign=0):
+        """The filled points between two heights, on one side of the body or on both."""
+        p = solid.at(np.argwhere(full & ((zs >= z0) & (zs < z1))[None, None]))
+        return p[(p[:, 0] - mid) * sign > 0] if sign else p
+
+    feet = slab(0.02, 0.08)
+    split = np.median(feet[:, 0])
+    mid = sum(np.median(feet[:, 0][half]) for half in (feet[:, 0] > split, feet[:, 0] < split)) / 2
+    front = full.any(1)
+    centre = np.abs(xs - mid) < 0.012
+    closed = front[centre].mean(0) > 0.6
+    hollow = np.nonzero(~closed & (zs > 0.08) & (zs < 0.6))[0]
+    crotch = zs[hollow.max()] + cell if len(hollow) else 0
+    legs_z = crotch
+
+    def width(z):
+        """How wide the body is at a height, from its middle out to the first air."""
+        row = front[:, int(np.clip((z - low[2]) / cell, 0, len(zs) - 1))]
+        sides = [row[xs >= mid], row[xs < mid][::-1]]
+        out = 0
+        for side in sides:
+            start = int(np.argmax(side))
+            out += start + int(np.argmin(np.append(side[start:], False)))
+        return out
+
+    # Legs widen gently into hips. A hem stands out past them.
+    hem = 0 < crotch < 0.56 and width(crotch + 0.02) > 1.25 * width(crotch - 0.05)
+    hidden = hem or not 0.33 < crotch < 0.56
+    if hidden:
+        notes.append("the legs are hidden or stand together, so the hips are a guess")
+    J = {}
+    # Arms first: they say where the shoulders are, whatever the hat.
+    ways, pits = {}, {}
+    for s, sign in SIGNS:
+        side = full & ((xs - mid) * sign > 0)[:, None, None] & (zs > 0.25)[None, None]
+        side = np.argwhere(side)
+        out = (xs[side[:, 0]] - mid) * sign
+        tip = side[out > out.max() - 0.012]
+        tip = tip[np.argmax(solid.depth[tuple(tip.T)])]
+        chest = full & centre[:, None, None] & ((zs > 0.6) & (zs < 0.75))[None, None]
+        chest = np.argwhere(chest)
+        chest = chest[np.argmax(solid.depth[tuple(chest.T)])]
+        way = solid.path(tuple(int(v) for v in tip), tuple(int(v) for v in chest))
+        if way is None:
+            fail("an arm is not joined to the body; give a character in one piece")
+        ways[s] = way
+        # Walking in from the hand, the armpit is the last place with air under the arm.
+        pit = None
+        for p in way[(way[:, 0] - mid) * sign > 0.045]:
+            i, _, k = solid.cellof(p)
+            column = front[i, : k + 1][::-1]
+            gap = np.nonzero(~column)[0]
+            if len(gap) and not column[gap[0] : gap[0] + 3].any() and gap[0] * cell < 0.14:
+                pit = (p[0] - mid) * sign
+        pits[s] = pit
+    found = [p for p in pits.values() if p]
+    if not found:
+        fail(
+            "the arms touch the body all the way down; stand the character in an A-pose or a T-pose"
+        )
+    pit = float(np.clip(min(found), 0.05, 0.22))
+    for s, sign in SIGNS:
+        way = ways[s]
+        out = (way[:, 0] - mid) * sign
+        inner = np.nonzero(out > pit)[0]
+        last = inner[-1] if len(inner) else len(way) // 2
+        way = way[: last + 1]
+        shoulder = way[-1].copy()
+        # The way sinks towards the chest near the body: keep the height the upper arm points at.
+        upper = along(way, 0.72)
+        lower = along(way, 0.55)
+        if abs(upper[0] - lower[0]) > 1e-4:
+            slope = (upper - lower) / (upper[0] - lower[0])
+            aim = upper + slope * (shoulder[0] - upper[0])
+            shoulder[1:] = aim[1:]
+        ways[s] = np.concatenate([way[way[:, 0] * sign > upper[0] * sign], [upper, shoulder]])
+        J[s + "Arm"] = shoulder
+    # Half an arm under the top of the shoulder, on the barer side: past a rope or a pauldron.
+    tops, thick = [], []
+    for s, sign in SIGNS:
+        i = np.abs((xs - mid) * sign - pit) < 0.015
+        k = np.nonzero(front[i].any(0) & (zs < J[s + "Arm"][2] + 0.12))[0]
+        # Stop at the first air above the joint: hair and hats hang over the shoulder.
+        k = k[k >= solid.cellof(J[s + "Arm"])[2]]
+        gap = np.nonzero(np.diff(k) > 1)[0]
+        tops.append(zs[k[gap[0]] if len(gap) else k[-1]])
+        thick.append(solid.depth[solid.cellof(along(ways[s], 0.72))] * cell)
+    pointed = np.mean([J[s + "Arm"][2] for s in SIDES])
+    height = max(pointed, min(tops) - np.clip(min(thick), 0.025, 0.05))
+    for s in SIDES:
+        J[s + "Arm"][2] = height
+        ways[s][-1] = J[s + "Arm"]
+        back = ways[s][::-1]
+        J[s + "ForeArm"] = along(back, 0.42)
+        J[s + "Hand"] = along(back, 0.75)
+        J[s + "HandEnd"] = back[-1]
+    hip = 0.61 * height if hidden else max(crotch + 0.05, 0.6 * height)
+
+    def leg(z, sign):
+        """The middle of one leg at a height."""
+        c = slab(z - 0.012, z + 0.012, sign)
+        w = solid.depth[tuple(((c - low) / cell).astype(int).T)] ** 2
+        inner = w >= w.max() * 0.3
+        return np.average(c[inner], axis=0, weights=w[inner])
+
+    for s, sign in SIGNS:
+        ankle = leg(0.085, sign)
+        sole = slab(0, 0.045, sign)
+        toe, heel = sole[:, 1].min(), sole[:, 1].max()
+        foot = sole[sole[:, 1] < toe + 0.35 * (heel - toe)]
+        ankle[1] = min(ankle[1], heel - 0.25 * (heel - toe))
+        J[s + "Foot"] = np.array([ankle[0], ankle[1], 0.075])
+        J[s + "ToeBase"] = np.array([foot[:, 0].mean(), toe + 0.33 * (heel - toe), 0.022])
+        J[s + "ToeEnd"] = np.array([foot[:, 0].mean(), toe, 0.022])
+        open_z = min(legs_z if legs_z > 0.1 else hip, hip) - 0.05
+        top = leg(max(open_z, 0.2), sign)
+        rise = (hip - max(open_z, 0.2)) / max(open_z - 0.085, 0.05)
+        x = top[0] + (top[0] - ankle[0]) * rise * 0.6
+        J[s + "UpLeg"] = np.array([x, top[1], hip])
+        knee_z = 0.075 + (hip - 0.075) * 0.5
+        knee = leg(knee_z, sign) if knee_z < open_z + 0.04 else (J[s + "UpLeg"] + J[s + "Foot"]) / 2
+        J[s + "Leg"] = np.array([knee[0], knee[1], knee_z])
+    hips = (J["LeftUpLeg"] + J["RightUpLeg"]) / 2
+    shoulders = (J["LeftArm"] + J["RightArm"]) / 2
+    neck_z = height + 0.035
+    base = np.array([mid, hips[1], hips[2] + 0.02])
+    up = np.array([0, shoulders[1] - hips[1], neck_z - base[2]])
+    for n, share in zip(CENTRE, (0, 0.22, 0.44, 0.7, 1), strict=False):
+        J[n] = base + up * share
+    top = zs[np.nonzero(front[np.abs(xs - mid) < 0.05].any(0))[0].max()]
+    J["Head"] = J["neck"] + [0, -0.008, min(0.05, 0.25 * (top - neck_z))]
+    skull = full & (np.abs(xs - mid) < 0.05)[:, None, None] & (zs > neck_z + 0.05)[None, None]
+    skull = np.argwhere(skull)
+    if len(skull):
+        deep = solid.depth[tuple(skull.T)]
+        J["Head"][1] = (J["Head"][1] + solid.at(skull[deep >= deep.max() - 1])[:, 1].mean()) / 2
+    J["HeadEnd"] = np.array([mid, J["Head"][1], top])
+    for s in SIDES:
+        J[s + "Shoulder"] = np.array(
+            [mid + 0.25 * (J[s + "Arm"][0] - mid), shoulders[1], J[s + "Arm"][2] + 0.005]
+        )
+    return J, notes
+
+
+def facing(tri):
+    """Turns about z that make the character face -y: across the arms, then towards the toes."""
+    p = tri.reshape(-1, 3)
+    span = p.max(0) - p.min(0)
+    turn = 0 if span[0] >= span[1] else 90
+    a = math.radians(turn)
+    y = p[:, 0] * math.sin(a) + p[:, 1] * math.cos(a)
+    z = (p[:, 2] - p[:, 2].min()) / span[2]
+    shin = np.median(y[(z > 0.1) & (z < 0.2)])
+    sole = y[z < 0.04]
+    return turn if shin - sole.min() > sole.max() - shin else turn + 180
+
+
+def skeleton(J):
+    data = bpy.data.armatures.new("Armature")
+    rig = bpy.data.objects.new("Armature", data)
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    ends = ["Arm", "ForeArm", "Hand", "HandEnd", "Leg", "Foot", "ToeBase", "ToeEnd"]
+    tails = dict(zip(CENTRE, [*CENTRE[1:], "HeadEnd"], strict=True))
+    for s in SIDES:
+        tails |= {s + a: s + b for a, b in zip(LIMBS, ends, strict=True)}
+    for n in NAMES:
+        b = data.edit_bones.new(n)
+        b.head, b.tail = Vector(J[n]), Vector(J[tails[n]])
+        if n in PARENT:
+            b.parent = data.edit_bones[PARENT[n]]
+            b.use_connect = False
+        b.align_roll(
+            Vector((0, -1, 0)) if abs(b.vector.normalized().y) < 0.8 else Vector((0, 0, 1))
+        )
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return rig
+
+
+def proxy_of(solid):
+    """A closed skin around the voxels. Bone heat needs one, and generated meshes have holes."""
+    full = solid.full
+    quads = {
+        (0, 1): [(1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 0, 1)],
+        (0, -1): [(0, 0, 0), (0, 0, 1), (0, 1, 1), (0, 1, 0)],
+        (1, 1): [(0, 1, 0), (0, 1, 1), (1, 1, 1), (1, 1, 0)],
+        (1, -1): [(0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)],
+        (2, 1): [(0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)],
+        (2, -1): [(0, 0, 0), (0, 1, 0), (1, 1, 0), (1, 0, 0)],
+    }
+    all_corners = []
+    for (axis, way), corners in quads.items():
+        cells = np.argwhere(full & ~np.roll(full, -way, axis))
+        all_corners.append(cells[:, None] + np.array(corners)[None])
+    corners = np.concatenate(all_corners)
+    flat, index = np.unique(corners.reshape(-1, 3), axis=0, return_inverse=True)
+    mesh = bpy.data.meshes.new("proxy")
+    mesh.from_pydata(flat * solid.cell + solid.low, [], index.reshape(-1, 4).tolist())
+    o = bpy.data.objects.new("proxy", mesh)
+    bpy.context.scene.collection.objects.link(o)
+    smooth = o.modifiers.new("s", "SMOOTH")
+    smooth.iterations, smooth.factor = 4, 0.5
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_apply(modifier="s")
+    return o
+
+
+def heat(rig, proxy):
+    bpy.ops.object.select_all(action="DESELECT")
+    proxy.select_set(True)
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    at = {g.index: NAMES.index(g.name) for g in proxy.vertex_groups if g.name in NAMES}
+    share = np.zeros((len(proxy.data.vertices), len(NAMES)))
+    for v in proxy.data.vertices:
+        for g in v.groups:
+            if g.group in at:
+                share[v.index, at[g.group]] = g.weight
+    return share
+
+
+def cover(surface, tall, point):
+    """What lies furthest in front of a point and behind it: a skirt, when one covers the leg."""
+    spots = []
+    for way in (Vector((0, -1, 0)), Vector((0, 1, 0))):
+        spot, left = point, 0.16 * tall
+        while left > 0:
+            hit, _, _, gone = surface.ray_cast(spot + way * 1e-3 * tall, way, left)
+            if hit is None:
+                break
+            spot = hit
+            left -= gone + 1e-3 * tall
+        spots.append(spot)
+    return spots
+
+
+def bind(rig, objects, proxy, share, J):
+    tree = KDTree(len(proxy.data.vertices))
+    good = share.sum(1) > 0.01
+    if good.mean() < 0.5:
+        fail("could not work out which bone moves which part")
+    for v in proxy.data.vertices:
+        if good[v.index]:
+            tree.insert(v.co, v.index)
+    tree.balance()
+
+    def nearest(point):
+        row = np.zeros(len(NAMES))
+        for _, i, d in tree.find_n(point, 6):
+            row += share[i] / (d + 1e-3)
+        return row / max(row.sum(), 1e-9)
+
+    faces = triangles(objects)
+    surface = BVHTree.FromPolygons(
+        [tuple(p) for p in faces.reshape(-1, 3)],
+        [(i, i + 1, i + 2) for i in range(0, 3 * len(faces), 3)],
+    )
+    tall = J["neck"][2]
+    low, high = J["LeftFoot"][2], J["Hips"][2]
+    arms = [i for i, n in enumerate(NAMES) if "Arm" in n or "Hand" in n]
+    for o in objects:
+        w = np.zeros((len(o.data.vertices), len(NAMES)))
+        for v in o.data.vertices:
+            point = o.matrix_world @ v.co
+            w[v.index] = nearest(point)
+            if low < point.z < high:
+                front, back = cover(surface, tall, point)
+                deep = (back - front).length
+                if deep > 1e-3 * tall:
+                    ahead = (back - point).length / deep
+                    row = nearest(front) * ahead + nearest(back) * (1 - ahead)
+                    if row[arms].sum() < 0.1:
+                        w[v.index] = row
+        yield o, w
+
+
+def store(rig, o, w):
+    w = np.where(w < np.sort(w, 1)[:, [-4]], 0, w)
+    w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+    o.vertex_groups.clear()
+    for j, n in enumerate(NAMES):
+        g = o.vertex_groups.new(name=n)
+        for i in np.nonzero(w[:, j] > 0.004)[0]:
+            g.add([int(i)], float(w[i, j]), "REPLACE")
+    m = o.modifiers.new("Armature", "ARMATURE")
+    m.object = rig
+    world = o.matrix_world.copy()
+    o.parent = rig
+    o.matrix_world = world
+
+
+def backpack(solid, J):
+    """The box around a pack or tank, or None. Its bottom is a step in the outline of the back."""
+    full, cell, low = solid.full, solid.cell, solid.low
+    xs, ys, zs = (low[i] + (np.arange(full.shape[i]) + 0.5) * cell for i in range(3))
+    mid = J["Hips"][0]
+    core = full[np.abs(xs - mid) < 0.04].mean(0) > 0.5
+    heights = np.arange(J["Hips"][2], J["neck"][2] + 0.12, 0.015)
+    back = []
+    for z in heights:
+        row = np.nonzero(core[:, int((z - low[2]) / cell)])[0]
+        back.append(ys[row[-1]] if len(row) else -1)
+    back = np.array(back)
+    for i in range(2, len(heights)):
+        under, step = back[i - 2], back[i] - back[i - 2]
+        if heights[i] > J["Spine01"][2] + 0.02 or step < 0.035 or under < J["Spine"][1]:
+            continue
+        ends = np.nonzero(back[i:] < under + 0.6 * step)[0]
+        top = heights[i + ends[0]] if len(ends) else heights[-1]
+        if top - heights[i] >= 0.15:
+            bottom = heights[i] - 0.025
+            return (mid - 0.3, under + 0.015, bottom), (mid + 0.3, 9, top + 0.01)
+    return None
+
+
+def ease(x):
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
+
+
+def tidy(share, points, J, solid):
+    """Takes arms off the belly and legs off the belt, and gives each half of a skirt its leg."""
+    share = share / np.maximum(share.sum(1, keepdims=True), 1e-9)
+    column = {n: i for i, n in enumerate(NAMES)}
+    trunk = [column[n] for n in ("Hips", "Spine", "Spine01", "Spine02")]
+    heights = [J["Hips"][2], J["Spine"][2], J["Spine01"][2], J["Spine02"][2]]
+    level = np.clip(np.interp(points[:, 2], heights, range(4)), 0, 3)
+    stay = np.maximum(1 - np.abs(level[:, None] - np.arange(4)), 0)
+
+    def give_up(names, keep):
+        columns = [column[n] for n in names]
+        freed = (share[:, columns] * (1 - keep[:, None])).sum(1)
+        share[:, columns] *= keep[:, None]
+        share[:, trunk] += stay * freed[:, None]
+
+    for s in SIDES:
+        away = solid.detour(J[s + "ForeArm"], points)
+        wrist, tip = J[s + "Hand"], J[s + "HandEnd"]
+        away[np.isinf(away) | ((points - wrist) @ (tip - J[s + "ForeArm"]) > 0)] = 0
+        give_up([s + "Arm", s + "ForeArm", s + "Hand"], 1 - ease((away - 0.05) / 0.07))
+        above = points[:, 2] - J[s + "UpLeg"][2]
+        give_up([s + "UpLeg", s + "Leg"], 1 - ease((above + 0.03) / 0.07))
+        shin, foot = column[s + "Leg"], column[s + "Foot"]
+        flat = share[:, shin] * (1 - ease((points[:, 2] - 0.02) / 0.06))
+        share[:, shin] -= flat
+        share[:, foot] += flat
+    for part in ("UpLeg", "Leg"):
+        a, b = column["Left" + part], column["Right" + part]
+        both = share[:, a] + share[:, b]
+        more = share[:, a] ** 4 / np.maximum(share[:, a] ** 4 + share[:, b] ** 4, 1e-12)
+        share[:, a], share[:, b] = both * more, both * (1 - more)
+    return share
+
+
+def stiffen(share, points, blocks):
+    """Parts that must not bend, such as a backpack or a pouch, follow one bone."""
+    for bone, a, b in blocks:
+        if bone not in NAMES:
+            fail(f"no bone is called {bone}; the bones are {', '.join(NAMES)}")
+        a, b = np.minimum(a, b), np.maximum(a, b)
+        off = np.maximum(np.maximum(a - points, points - b), 0).max(1)
+        hold = np.clip(1 - off / 0.025, 0, 1)[:, None]
+        one = np.zeros(len(NAMES))
+        one[NAMES.index(bone)] = 1
+        share = share / np.maximum(share.sum(1, keepdims=True), 1e-9) * (1 - hold) + one * hold
+    return share
+
+
+def girth(solid, J):
+    """How far the hips, with their belts and pouches, reach from the middle to each side."""
+    full, cell, low = solid.full, solid.cell, solid.low
+    xs = low[0] + (np.arange(full.shape[0]) + 0.5) * cell
+    rows = np.arange(J["Hips"][2] - 0.1, J["Hips"][2] + 0.08, cell)
+    out = {}
+    for s, sign in SIGNS:
+        far = (xs - J["Hips"][0]) * sign
+        order = np.argsort(far)[(np.sort(far) > 0)]
+        reach = []
+        for z in rows:
+            line = full[order, :, int((z - low[2]) / cell)].any(1)
+            reach.append(np.argmin(np.append(line, False)) * cell)
+        out[s] = float(np.percentile(reach, 80))
+    return out
+
+
+def spun(q, axis):
+    """How far a turn goes around an axis."""
+    return 2 * math.atan2(Vector((q.x, q.y, q.z)).dot(axis), q.w)
+
+
+def turnto(a, b):
+    return Vector(a).normalized().rotation_difference(Vector(b).normalized())
+
+
+def library():
+    """The clip library: its joints, and each clip as every bone's turn and the hips' move."""
+    with open(os.path.join(WORK, "rig_clips.json")) as f:
+        packed = json.load(f)
+    raw = np.frombuffer(zlib.decompress(base64.b64decode(packed["data"])), np.uint8)
+    wide = len(NAMES) * 4 + 3
+    clips, at = {}, 0
+    for name, clip in packed["clips"].items():
+        size = clip["frames"] * wide * 2
+        halves = raw[at : at + size].reshape(2, -1).T.copy()
+        at += size
+        steps = halves.reshape(-1).view("<i2").reshape(wide, -1).T.astype(np.int64)
+        rows = np.cumsum(steps, axis=0) / 8192
+        turns = rows[:, :-3].reshape(-1, len(NAMES), 4)
+        turns = turns / np.linalg.norm(turns, axis=-1, keepdims=True)
+        clips[name] = (turns, rows[:, -3:], clip["loop"])
+    return np.array(packed["heads"]), clips
+
+
+def places(heads, turned, at):
+    """Where every bone starts, for hips at a place and bones turned from rest."""
+    out = {"Hips": Vector(at)}
+    for n in NAMES[1:]:
+        up = PARENT[n]
+        out[n] = out[up] + turned[up] @ (Vector(heads[n]) - Vector(heads[up]))
+    return out
+
+
+def lowest(points, joints, at, turned):
+    """The height of each foot's lowest point, by side."""
+    here = places(joints, turned, at)
+    ends = {n: (here[n] + turned[n] @ point).z for n, point in points.items()}
+    return {s: min(z for n, z in ends.items() if n.startswith(s)) for s in SIDES}
+
+
+def plant(turned, heads, at, drops):
+    """Bends or straightens each leg so its foot moves down by its drop; the hips sink to reach."""
+    here = places(heads, turned, at)
+    legs = {}
+    for s, drop in drops.items():
+        hip, knee, ankle = (here[s + n] for n in ("UpLeg", "Leg", "Foot"))
+        a, b = (knee - hip).length, (ankle - knee).length
+        to = ankle - hip - Vector((0, 0, drop))
+        legs[s] = (hip, knee, ankle, a, b, to)
+    sink = max(0, *(to.length - 0.998 * (a + b) for *_, a, b, to in legs.values()))
+    for s, (hip, knee, ankle, a, b, to) in legs.items():
+        to = to + Vector((0, 0, sink))
+        far = min(max(to.length, 0.3 * (a + b)), 0.999 * (a + b))
+        way = to.normalized()
+        pole = knee - hip + turned[s + "Foot"] @ Vector((0, -0.05 * a, 0))
+        pole = (pole - way * pole.dot(way)).normalized()
+        along_way = (a * a - b * b + far * far) / (2 * far)
+        bent = way * along_way + pole * math.sqrt(max(a * a - along_way**2, 0))
+        turned[s + "UpLeg"] = turnto(knee - hip, bent) @ turned[s + "UpLeg"]
+        turned[s + "Leg"] = turnto(ankle - knee, way * far - bent) @ turned[s + "Leg"]
+    return sink
+
+
+def untwist(turned, heads, spin):
+    """Shares the hand's turn along the arm: an elbow cannot twist, and the sleeve would wring."""
+    for s in SIDES:
+        carried = turned[s + "Shoulder"]
+        plain = {}
+        for n, end in ((s + "Arm", s + "ForeArm"), (s + "ForeArm", s + "Hand")):
+            was = heads[end] - heads[n]
+            now = turned[n] @ was
+            carried = turnto(carried @ was, now) @ carried
+            plain[n] = (carried, now.normalized())
+        angle = spun(turned[s + "Hand"] @ carried.inverted(), plain[s + "ForeArm"][1])
+        angle += round((spin.get(s, 0) - angle) / (2 * math.pi)) * 2 * math.pi
+        spin[s] = angle
+        for n, part in ((s + "Arm", 1 / 3), (s + "ForeArm", 2 / 3)):
+            turn, axis = plain[n]
+            turned[n] = Quaternion(axis, angle * part) @ turn
+
+
+def clear(frames, heads, sides, tall):
+    """Holds hanging arms out just far enough that the hands miss wide hips and what hangs there."""
+    for s, sign in SIGNS:
+        needs, hangs = [], []
+        for turned in frames:
+            here = places(heads, turned, heads["Hips"])
+            arm = here[s + "Hand"] - here[s + "Arm"]
+            hang = min(max((-arm.normalized().z - 0.3) / 0.4, 0), 1)
+            away = turned["Hips"].inverted() @ (here[s + "Hand"] - here["Hips"])
+            beside = min(max(2 - abs(away.y) / (0.06 * tall), 0), 1)
+            short = sides[s] + 0.03 * tall - away.x * sign
+            needs.append(max(short, 0) * beside if hang > 0.5 else 0)
+            hangs.append(hang)
+        out = math.asin(min(np.percentile(needs, 90) / arm.length, 0.4))
+        for turned, hang in zip(frames, hangs, strict=True):
+            swing = Quaternion(turned["Hips"] @ Vector((0, -1, 0)), out * hang * sign)
+            for part in ("Arm", "ForeArm", "Hand"):
+                turned[s + part] = swing @ turned[s + part]
+
+
+def settle(turned, heads, at, lift, tall):
+    """Lets a body that lies on its backpack tip until the heels, head and arms rest too."""
+    lift *= lying(turned)
+    if lift < 0.01 * tall:
+        return
+    down = Vector((0, 0, -1))
+    here = places(heads, turned, at)
+    legs = (here["LeftFoot"] + here["RightFoot"]) / 2 - here["Spine01"]
+    legs.z = 0
+    tip = Quaternion(legs.cross(down), math.asin(min(lift / legs.length, 0.4)))
+    for n in NAMES:
+        turned[n] = tip @ turned[n]
+    for parts, end, share in (
+        (("neck", "Head"), "Head", 0.6),
+        *(((s + "Arm", s + "ForeArm", s + "Hand"), s + "Hand", 1) for s in SIDES),
+    ):
+        limb = heads[end] - heads[parts[0]]
+        reach = turned[parts[0]] @ limb
+        if reach.z < 0.5 * limb.length:
+            drop = Quaternion(reach.cross(down), share * math.asin(min(lift / limb.length, 0.7)))
+            for n in parts:
+                turned[n] = drop @ turned[n]
+
+
+def lying(turned):
+    """How flat the body is, from 0 upright to 1."""
+    return min(max(1.5 - 2 * abs((turned["Spine01"] @ Vector((0, 0, 1))).z), 0), 1)
+
+
+def animate(rig, clips, wanted, body):
+    """Plays library clips on this body: each limb points where the library's does."""
+    tall, skin, share, sides = body
+    heads_of_library, clips = clips
+    pose = rig.pose.bones
+    rest = {n: rig.data.bones[n].matrix_local.to_quaternion() for n in NAMES}
+    heads = {n: rig.data.bones[n].head_local for n in NAMES}
+    source = dict(zip(NAMES, heads_of_library, strict=True))
+    fix = {n: Quaternion() for n in NAMES}
+    for s in SIDES:
+        for a, b in (("Arm", "ForeArm"), ("ForeArm", "Hand"), ("UpLeg", "Leg"), ("Leg", "Foot")):
+            a, b = s + a, s + b
+            fix[a] = turnto(heads[b] - heads[a], source[b] - source[a])
+        fix[s + "Hand"] = fix[s + "ForeArm"]
+    soles, soles_of_library = {}, {}
+    for s in SIDES:
+        foot, toe = s + "Foot", s + "ToeBase"
+        soles[foot] = Vector((0, 0.03 * tall, -heads[foot].z))
+        soles[toe] = Vector((0, rig.data.bones[toe].tail_local.y - heads[toe].y, -heads[toe].z))
+        soles_of_library[foot] = Vector((0, 0.05, -source[foot][2]))
+        soles_of_library[toe] = Vector((0, -0.08, -source[toe][2]))
+    size = (heads["LeftUpLeg"].z + heads["RightUpLeg"].z) / 2 / source["LeftUpLeg"][2]
+    starts = np.array([heads[n] for n in NAMES])
+    hold = (share[:, :, None] * (skin[:, None] - starts)).reshape(len(skin), -1)
+    done = []
+
+    belongs = share.argmax(1)
+    limbs = [("neck", "Head")]
+    for side in SIDES:
+        limbs.append((side + "Arm", side + "ForeArm", side + "Hand"))
+        limbs.append((side + "UpLeg", side + "Leg"))
+        limbs.append((side + "Leg", side + "Foot", side + "ToeBase"))
+    limbs = [(names, np.isin(belongs, [NAMES.index(n) for n in names])) for names in limbs]
+    trunk = ~np.any([mine for _, mine in limbs], axis=0)
+
+    def skin_at(turned, moved):
+        here = places(heads, turned, heads["Hips"] + Vector(moved))
+        turns = np.array([turned[n].to_matrix().transposed() for n in NAMES]).reshape(-1, 3)
+        return hold @ turns + share @ np.array([here[n] for n in NAMES])
+
+    def rest_on_floor(turned, moved, theirs):
+        """A body that lies down rests on its trunk; its limbs turn until they touch the floor."""
+        flat = lying(turned)
+        if flat > 0:
+            low = skin_at(turned, moved)[trunk, 2].min()
+            if low < -0.01 * tall:
+                settle(turned, heads, heads["Hips"] + Vector(moved), -low, tall)
+                low = skin_at(turned, moved)[trunk, 2].min()
+            moved[2] -= min(low, 0) * flat
+            for names, mine in limbs:
+                joint = places(heads, turned, heads["Hips"] + Vector(moved))[names[0]]
+                out = skin_at(turned, moved)[mine] - np.array(joint)
+                long = np.linalg.norm(out, axis=1)
+                out, long = out[long > 0.06 * tall], long[long > 0.06 * tall]
+                if not len(out):
+                    continue
+                falls = np.arcsin(np.clip(joint.z / long, -1, 1)) + np.arcsin(out[:, 2] / long)
+                first = falls.argmin()
+                reach = Vector((out[first, 0], out[first, 1], 0))
+                fall = min(max(falls[first], -0.7), 0.7) * flat
+                if fall > 0:
+                    fall *= min(max((0.28 - theirs[names[-1]].z) / 0.12, 0), 1)
+                bend = Quaternion(Vector((0, 0, 1)).cross(reach), fall)
+                for n in names:
+                    turned[n] = bend @ turned[n]
+        low = skin_at(turned, moved)[:, 2].min()
+        off = min(theirs[n].z - thick for n, thick in THICKNESS.items())
+        moved[2] -= low if low < 0 else low * min(max(1 - off / 0.06, 0), 1)
+
+    rig.animation_data_create()
+    for b in pose:
+        b.rotation_mode = "QUATERNION"
+    for name in wanted:
+        q, move, loop = clips[name]
+        move = move * size
+        frames, spin = [], {}
+        for f in range(len(q)):
+            turned = {n: Quaternion(q[f, i]) @ fix[n] for i, n in enumerate(NAMES)}
+            untwist(turned, heads, spin)
+            frames.append(turned)
+        clear(frames, heads, sides, tall)
+        action = bpy.data.actions.new(name)
+        rig.animation_data.action = action
+        before = {}
+        for f, turned in enumerate(frames):
+            # Keep the soles as far off the ground as the library's are, and the skin above it.
+            as_made = {n: Quaternion(q[f, i]) for i, n in enumerate(NAMES)}
+            at = source["Hips"] + move[f] / size
+            theirs = {s: size * z for s, z in lowest(soles_of_library, source, at, as_made).items()}
+            if min(theirs.values()) < 0.25 * tall:
+                own = lowest(soles, heads, heads["Hips"] + Vector(move[f]), turned)
+                rise = min(theirs.values()) - min(own.values())
+                move[f][2] += rise
+                drops = {
+                    s: (own[s] + rise - theirs[s]) * min(max(1.5 - theirs[s] / (0.03 * tall), 0), 1)
+                    for s in SIDES
+                }
+                move[f][2] -= plant(turned, heads, heads["Hips"] + Vector(move[f]), drops)
+            rest_on_floor(turned, move[f], places(source, as_made, at))
+            for n in NAMES:
+                up = PARENT.get(n)
+                held = turned[up] @ rest[n] if up else rest[n]
+                local = held.inverted() @ turned[n] @ rest[n]
+                if n in before and before[n].dot(local) < 0:
+                    local.negate()
+                before[n] = local
+                pose[n].rotation_quaternion = local
+                pose[n].keyframe_insert("rotation_quaternion", frame=f, group=n)
+            pose["Hips"].location = rest["Hips"].inverted() @ Vector(move[f])
+            pose["Hips"].keyframe_insert("location", frame=f, group="Hips")
+        track = rig.animation_data.nla_tracks.new()
+        track.name = name
+        track.strips.new(name, 0, action)
+        rig.animation_data.action = None
+        done.append({"animation": name, "loop": loop, "seconds": round((len(q) - 1) / 30, 2)})
+    for b in pose:
+        b.matrix_basis = Matrix()
+    return done
+
+
+def preview(rig, skins, done, tall):
+    """A picture with a row for each clip, at five moments, seen from the front and from behind."""
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 3
+    scene.cycles.max_bounces = 1
+    scene.render.use_persistent_data = True
+    scene.render.resolution_x = scene.render.resolution_y = SHOT
+    scene.view_settings.view_transform = "Standard"
+    scene.world = bpy.data.worlds.new("preview")
+    scene.world.color = (0.75, 0.75, 0.78)
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+    sun.data.energy = 2.5
+    floor = bpy.data.meshes.new("floor")
+    edge = 20 * tall
+    corners = [(-edge, -edge, 0), (edge, -edge, 0), (edge, edge, 0), (-edge, edge, 0)]
+    floor.from_pydata(corners, [], [(0, 1, 2, 3)])
+    camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
+    camera.data.type = "ORTHO"
+    camera.data.clip_end = 100 * tall
+    camera.data.ortho_scale = 1.45 * tall
+    for o in (sun, camera, bpy.data.objects.new("floor", floor)):
+        scene.collection.objects.link(o)
+    scene.camera = camera
+    path = os.path.join(WORK, "shot.png")
+    scene.render.filepath = path
+    rows = []
+    for clip in done[:PREVIEW_CLIPS]:
+        action = bpy.data.actions[clip["animation"]]
+        rig.animation_data.action = action
+        if hasattr(action, "slots"):
+            rig.animation_data.action_slot = action.slots[0]
+        row = []
+        for share, view in ((0.1, -35), (0.3, -35), (0.5, -35), (0.7, -90), (0.9, 145)):
+            scene.frame_set(round(share * action.frame_range[1]))
+            across, down = math.radians(view), math.radians(8)
+            hips = rig.pose.bones["Hips"].head
+            aim = Vector((hips.x, hips.y, 0.5 * tall))
+            away = Vector((math.sin(across), -math.cos(across), math.tan(down)))
+            camera.location = aim + away * 20 * tall
+            camera.rotation_euler = (math.pi / 2 - down, 0, across)
+            sun.rotation_euler = (0.8, 0.2, across + 0.5)
+            bpy.ops.render.render(write_still=True)
+            shot = bpy.data.images.load(path)
+            row.append(pixels(shot))
+            bpy.data.images.remove(shot)
+        rows.insert(0, np.concatenate(row, 1))
+    sheet = np.concatenate(rows)
+    image = bpy.data.images.new("preview", sheet.shape[1], sheet.shape[0])
+    image.pixels.foreach_set(sheet.ravel())
+    image.filepath_raw = os.path.join(OUT, "preview.png")
+    image.file_format = "PNG"
+    image.save()
+
+
+reset()
+objects, _ = import_model(IN["model_url"])
+if armatures(objects):
+    fail("the model already has a skeleton; use blender add-animations to give it clips")
+skins = meshes(objects)
+if not skins:
+    fail("the file holds no mesh")
+bpy.context.scene.render.fps = 30
+for o in skins:
+    o.data = o.data.copy() if o.data.users > 1 else o.data
+    m = o.matrix_world.copy()
+    o.parent = None
+    o.data.transform(m)
+    o.matrix_world = Matrix()
+for o in objects:
+    if o.type != "MESH":
+        bpy.data.objects.remove(o)
+tri = triangles(skins)
+turn = P.get("turn_degrees")
+if turn is None:
+    turn = facing(tri)
+points = tri.reshape(-1, 3)
+low, high = points.min(0), points.max(0)
+middle = (low + high) / 2
+to = Matrix.Translation((-middle[0], -middle[1], -low[2]))
+to = Matrix.Scale(1 / (high[2] - low[2]), 4) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ to
+for o in skins:
+    o.data.transform(to)
+solid = Solid(triangles(skins))
+J, notes = find_joints(solid)
+given = P.get("joints") or {}
+if any("UpLeg" in n for n in given):
+    notes = []
+for n, at in given.items():
+    if n not in J:
+        fail(f"no joint is called {n}; the joints are {', '.join(J)}")
+    J[n] = np.array(at, float)
+rig = skeleton(J)
+proxy = proxy_of(solid)
+share = heat(rig, proxy)
+skin = np.array([v.co for v in proxy.data.vertices])
+share = tidy(share, skin, J, solid)
+blocks = [(b["bone"], b["from"], b["to"]) for b in P.get("stiff") or []]
+pack = backpack(solid, J)
+if pack:
+    blocks.insert(0, ("Spine02", *pack))
+    notes.append("the part on the back is held stiff, as a backpack")
+share = stiffen(share, skin, blocks)
+for o, w in list(bind(rig, skins, proxy, share, J)):
+    store(rig, o, w)
+bpy.data.objects.remove(proxy)
+tall = P.get("height_meters", 1.7)
+bpy.ops.object.select_all(action="DESELECT")
+for o in [rig, *skins]:
+    o.data.transform(Matrix.Scale(tall, 4))
+wanted = P.get("clips") or ["idle", "walk", "run"]
+some = np.linspace(0, len(skin) - 1, min(len(skin), 6000)).astype(int)
+share = share[some] / np.maximum(share[some].sum(1, keepdims=True), 1e-9)
+sides = {s: far * tall for s, far in girth(solid, J).items()}
+done = animate(rig, library(), wanted, (tall, skin[some] * tall, share, sides))
+export_glb(os.path.join(OUT, "model.glb"), [rig, *skins])
+if P.get("preview", True):
+    preview(rig, skins, done, tall)
+write_result(
+    {
+        "animations": done,
+        "joints": {n: [round(float(v), 3) for v in at] for n, at in J.items()},
+        "notes": notes,
+        "turned": turn,
+    }
+)

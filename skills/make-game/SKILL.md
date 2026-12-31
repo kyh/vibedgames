@@ -163,8 +163,8 @@ how they fit together and how to make the result _fun_.
      with the frame size its JSON reports (`make-spritesheets`).
    - Emitted-light FX: `generate video` on black → `asset video-to-sheet`
      (`make-pixel-art` Recipe 5).
-   - 3D character: `generate 3d --pose_mode` → `generate animate-3d` →
-     `blender add-animations` (one file, free) → `asset optimize`.
+   - 3D character: `generate 3d` → `blender low-poly` → `blender rig` (skeleton
+     and clips, one file) → `asset optimize`.
    - 3D prop: `generate 3d` → `asset optimize` (`asset texture-compress` first
      when `asset inspect` shows heavy textures; `blender render` to look at it).
    - Sound: `generate sound|music|speech` → `asset audio-master`.

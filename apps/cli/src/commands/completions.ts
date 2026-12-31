@@ -44,7 +44,6 @@ const GENERATE_SUBCOMMANDS = [
   "image",
   "video",
   "3d",
-  "animate-3d",
   "music",
   "sound",
   "speech",
