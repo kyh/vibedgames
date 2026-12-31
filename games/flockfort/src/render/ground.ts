@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { IS_TOUCH } from "../input.ts";
 import { GRID } from "../shared/constants.ts";
 import { seeded } from "../shared/random.ts";
-import { DENS, MID, PEN, TILE, at } from "../sim/map.ts";
+import { MID, PEN, TILE, at } from "../sim/map.ts";
 import type { World } from "../sim/world.ts";
 import {
   LEAVES,
@@ -20,15 +20,21 @@ import {
   tree,
   tuft,
 } from "./foliage.ts";
+import { cutHills, kerbGrass, markers, slabStones, stairsOf, stairStones } from "./cliffs.ts";
+import type { Slab } from "./cliffs.ts";
+import { lie, setLie } from "./lie.ts";
 import { BLADES, MEADOW, bareness, survey } from "./meadow.ts";
 import { FIELD, finish, painted } from "./paint.ts";
 import { PAINT as P } from "./palette.ts";
 import { ball, block, cone, drum, part, ring, weld } from "./shapes.ts";
 import { fencePost, ropeSpan } from "./toys.ts";
 import { hides } from "./hides.ts";
+import { setSeason } from "./seasons.ts";
 import type { Body, Sees } from "./hides.ts";
 
 const APRON = 60;
+const SLABS = 260;
+const FLAGS = 160;
 const LEAF_SHADE = "#8fc4dc";
 
 const DEN = ["#7d6896", "#8f79a8", "#a28cb8"] as const;
@@ -221,6 +227,12 @@ interface Spot {
   turn: number;
 }
 
+interface Strewn {
+  all: ArrayLike<number>;
+  mesh: THREE.InstancedMesh;
+  spots: Spot[];
+}
+
 interface Leafy extends Spot {
   kind: number;
   lofty: number;
@@ -280,9 +292,26 @@ export class Ground {
   private readonly paint = painted(FIELD);
   private readonly petals = painted({ brush: 0, own: PETALS, whole: true });
   private readonly set = new THREE.Group();
+  private readonly lawn = finish(new THREE.MeshLambertMaterial(), {
+    brush: 0.03,
+    own: MEADOW,
+    shade: "#9cc6e0",
+  });
+  private readonly tops = new THREE.Mesh(new THREE.BufferGeometry(), this.lawn);
+  private readonly face = new THREE.Mesh(
+    new THREE.BufferGeometry(),
+    painted({ brush: 0.13, keep: 0.1, out: 0.7 }),
+  );
+  private readonly slabs = slabStones().map(
+    (stone) => new THREE.InstancedMesh(stone, this.paint, SLABS),
+  );
+  private readonly flags = stairStones().map(
+    (stone) => new THREE.InstancedMesh(stone, this.paint, FLAGS),
+  );
   private readonly stumps: THREE.InstancedMesh;
   private readonly leaves: THREE.InstancedMesh[];
-  private scattered: THREE.InstancedMesh[] = [];
+  private scattered: Strewn[] = [];
+  private readonly culledAt = new THREE.Vector3(Infinity, 0, 0);
   private leafy: Leafy[] = [];
   private lookAt = 0;
   private ropes: { drawn: THREE.InstancedMesh; spans: (Spot & { slack: number })[] } | null = null;
@@ -290,7 +319,7 @@ export class Ground {
   constructor() {
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(GRID + APRON * 2, GRID + APRON * 2),
-      finish(new THREE.MeshLambertMaterial(), { brush: 0.03, own: MEADOW, shade: "#9cc6e0" }),
+      this.lawn,
     );
 
     floor.rotation.x = -Math.PI / 2;
@@ -326,7 +355,22 @@ export class Ground {
     this.stumps.frustumCulled = false;
     this.stumps.receiveShadow = true;
     this.stumps.count = 0;
-    this.group.add(floor, this.set, this.stumps);
+
+    for (const mesh of [this.tops, this.face, ...this.slabs, ...this.flags]) {
+      mesh.castShadow = mesh !== this.tops;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+    }
+
+    this.group.add(
+      floor,
+      this.tops,
+      this.face,
+      ...this.slabs,
+      ...this.flags,
+      this.set,
+      this.stumps,
+    );
   }
 
   private scatter(
@@ -342,7 +386,11 @@ export class Ground {
 
     for (const [i, s] of spots.entries()) {
       turn.setFromAxisAngle(up, s.turn);
-      m.compose(new THREE.Vector3(s.x, 0, s.z), turn, new THREE.Vector3().setScalar(s.size));
+      m.compose(
+        new THREE.Vector3(s.x, lie(s.x, s.z), s.z),
+        turn,
+        new THREE.Vector3().setScalar(s.size),
+      );
       mesh.setMatrixAt(i, m);
     }
 
@@ -350,7 +398,7 @@ export class Ground {
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     this.set.add(mesh);
-    this.scattered.push(mesh);
+    this.scattered.push({ all: [...mesh.instanceMatrix.array], mesh, spots });
 
     return mesh;
   }
@@ -392,6 +440,36 @@ export class Ground {
     drawn.instanceMatrix.needsUpdate = true;
   }
 
+  private cull({ eye, sees }: { eye: THREE.Vector3; sees: Sees }) {
+    if (this.culledAt.distanceTo(eye) < 0.7) {
+      return;
+    }
+
+    this.culledAt.copy(eye);
+
+    for (const { all, mesh, spots } of this.scattered) {
+      if (mesh === this.ropes?.drawn) {
+        continue;
+      }
+
+      const { array } = mesh.instanceMatrix;
+      let n = 0;
+
+      for (const [i, s] of spots.entries()) {
+        if (sees(s.x, s.z, 5)) {
+          for (let k = 0; k < 16; k += 1) {
+            array[n * 16 + k] = all[i * 16 + k] ?? 0;
+          }
+
+          n += 1;
+        }
+      }
+
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   /**
    * Draw the trees in reach of the camera: they bow low before a body or a fort piece, and are
    * gone once bitten down.
@@ -412,6 +490,7 @@ export class Ground {
       }
     }
 
+    this.cull(view);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();
@@ -433,7 +512,7 @@ export class Ground {
       const wide = t.size * (1 - duck * 0.26) * gone;
       const high = t.lofty * t.size * (1 - duck * 0.66) * gone;
       q.setFromEuler(e.set(t.fall * 1.5, t.turn, 0));
-      m.compose(where.set(t.x, 0, t.z), q, size.set(wide, high, wide));
+      m.compose(where.set(t.x, lie(t.x, t.z), t.z), q, size.set(wide, high, wide));
       const n = counts[t.kind] ?? 0;
       const drawn = this.leaves[t.kind];
 
@@ -446,7 +525,7 @@ export class Ground {
         const own = Math.sin(t.x * 12.9 + t.z * 78.2) * 43.7;
         const off = own - Math.floor(own);
         q.setFromEuler(e.set((off - 0.5) * 0.24, off * 40, 0));
-        where.set(t.x + Math.cos(off * 40) * 0.34, 0, t.z + Math.sin(off * 40) * 0.34);
+        where.set(t.x + Math.cos(off * 40) * 0.34, lie(t.x, t.z), t.z + Math.sin(off * 40) * 0.34);
         size.set(0.78 + off * 0.5, 0.6 + ((off * 7) % 1) * 0.8, 0.78 + off * 0.5);
         this.stumps.setMatrixAt(cut, m.compose(where, q, size));
         cut += 1;
@@ -514,6 +593,35 @@ export class Ground {
     }
   }
 
+  private static pile(stones: THREE.InstancedMesh[], slabs: Slab[]) {
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+
+    const tint = new THREE.Color();
+
+    for (const mesh of stones) {
+      mesh.count = 0;
+      mesh.instanceMatrix.needsUpdate = true;
+
+      if (mesh.instanceColor) {
+        mesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    for (const [i, s] of slabs.entries()) {
+      const mesh = stones[(i * 5 + Math.floor(i / 7)) % stones.length];
+
+      if (mesh && mesh.count < mesh.instanceMatrix.count) {
+        q.setFromAxisAngle(up, s.turn);
+        m.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(s.wide, s.high, s.deep));
+        mesh.setMatrixAt(mesh.count, m);
+        mesh.setColorAt(mesh.count, tint.setScalar(s.glow ?? 1));
+        mesh.count += 1;
+      }
+    }
+  }
+
   private fence(world: World) {
     const { tiles } = world.field;
     const posts: Spot[] = [];
@@ -550,33 +658,45 @@ export class Ground {
   }
 
   build(world: World) {
-    for (const mesh of this.scattered) {
+    for (const { mesh } of this.scattered) {
       mesh.geometry.dispose();
       mesh.dispose();
     }
 
     this.scattered = [];
-
+    this.culledAt.set(Infinity, 0, 0);
     this.set.clear();
-    survey(world);
+    setLie(world.field.relief);
+    const { brows, face, lawn, slabs } = cutHills(world.field.relief, world.seed);
+    this.tops.geometry.dispose();
+    this.face.geometry.dispose();
+    this.tops.geometry = lawn;
+    this.face.geometry = face;
+    const { kerbs, treads } = stairsOf(world.field.relief, world.seed);
+    Ground.pile(this.slabs, [...slabs, ...kerbs]);
+    Ground.pile(this.flags, treads);
+    survey(world, brows);
+    setSeason(world.field.season);
     const rng = seeded(world.seed + 31);
     const { den, field } = world;
     const spin = () => rng() * Math.PI * 2;
     this.grow(world, rng);
     this.lookAt = 0;
-    this.scatter(
-      rock(),
-      this.paint,
-      field.props
+    this.scatter(rock(), this.paint, [
+      ...field.props
         .filter((p) => p.kind === "rock")
         .map((p) => ({ size: 1.05, turn: p.turn, x: p.x, z: p.y })),
-    );
+      ...markers(field.relief, world.seed),
+    ]);
     this.fence(world);
     const outX = den.x < MID ? -1 : 1;
     const outZ = den.y < MID ? -1 : 1;
     this.scatter(denToy(), this.paint, [
       { size: 1, turn: Math.atan2(-outX, -outZ), x: den.x + outX * 6.4, z: den.y + outZ * 6.4 },
     ]);
+
+    const stairs = (x: number, z: number) =>
+      [-0.4, 0.4].some((d) => field.relief.isRamp(Math.floor(x), Math.floor(z + d)));
 
     const green = (n: number, pad = 0) => {
       const spots: Spot[] = [];
@@ -591,7 +711,9 @@ export class Ground {
           Math.hypot(x - MID, z - MID) > 9 &&
           Math.hypot(x - den.x, z - den.y) > 6 &&
           field.ponds.every((p) => Math.hypot(x - p.x, z - p.y) > p.r + 1.1) &&
-          bareness(x, z) < -0.45
+          bareness(x, z) < -0.45 &&
+          !field.relief.isStone(Math.floor(x), Math.floor(z)) &&
+          !stairs(x, z)
         ) {
           spots.push({ size: 0.8 + rng() * 0.6, turn: (rng() - 0.5) * 0.7, x, z });
         }
@@ -608,7 +730,12 @@ export class Ground {
         const z = rng() * GRID;
         const deep = bareness(x, z);
 
-        if (deep > -0.42 && deep < 0.02) {
+        if (
+          deep > -0.42 &&
+          deep < 0.02 &&
+          !stairs(x, z) &&
+          !field.relief.isStone(Math.floor(x), Math.floor(z))
+        ) {
           spots.push({ size: 0.8 + rng() * 0.5, turn: (rng() - 0.5) * 0.7, x, z });
         }
       }
@@ -623,7 +750,12 @@ export class Ground {
           turn: (rng() - 0.5) * 0.7,
           x: bed.x + (rng() - 0.5) * wide,
           z: bed.z + (rng() - 0.5) * wide * 0.7,
-        })).filter((s) => bareness(s.x, s.z) < -0.3),
+        })).filter(
+          (s) =>
+            bareness(s.x, s.z) < -0.3 &&
+            !stairs(s.x, s.z) &&
+            !field.relief.isStone(Math.floor(s.x), Math.floor(s.z)),
+        ),
       );
 
     const blades = finish(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), {
@@ -661,34 +793,13 @@ export class Ground {
       };
     });
 
-    const quiet = DENS.filter((d) => d.x !== den.x || d.y !== den.y).flatMap((d) =>
-      Array.from({ length: 34 }, (_, i) => {
-        const a = (i / 34) * Math.PI * 2 + (rng() - 0.5) * 0.2;
-        const r = 2.9 + rng() * 0.7;
-
-        return {
-          size: 0.9 + rng() * 0.6,
-          turn: (rng() - 0.5) * 0.7,
-          x: d.x + Math.cos(a) * r,
-          z: d.y + Math.sin(a) * r,
-        };
-      }),
-    );
-
-    this.scatter(tuft(3), blades, quiet, false);
-    this.scatter(
-      flowers("#fff0b8", P.gold, 8),
-      this.petals,
-      quiet.filter((_, i) => i % 3 === 0),
-      false,
-    );
     this.scatter(
       toadstools(),
       this.paint,
-      quiet.filter((_, i) => i % 11 === 0),
+      heather.filter((_, i) => i % 9 === 0),
     );
     this.scatter(flowers("#c9a6ee", "#8a63b8", 7), this.petals, heather, false);
-    this.scatter(tuft(3), blades, ringed, false);
+    this.scatter(tuft(3), blades, [...ringed, ...kerbGrass(field.relief, world.seed)], false);
     this.scatter(tuft(1), blades, [...green(560, 6), ...patch(80, 6, 2), ...verge(300)], false);
     this.scatter(tuft(2), blades, [...green(420, 6), ...patch(70, 6, 2), ...verge(300)], false);
     this.scatter(flowers(P.petal, P.gold, 3), this.petals, patch(52, 4, 2.6), false);

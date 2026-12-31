@@ -4,7 +4,6 @@ import type { RouterOutputs } from "@repo/contract";
 import { consola } from "consola";
 
 import {
-  animate3dInput,
   imageInput,
   model3dInput,
   musicInput,
@@ -729,12 +728,6 @@ const mediaCommands = {
     "Generate a textured 3D model (GLB) from a prompt, an image, or several views of one subject.",
     model3dInput,
     async (client, body) => await client.generate.model3d(body),
-  ),
-  "animate-3d": mediaCommand(
-    "animate-3d",
-    "Rig a humanoid GLB and bake animation clips onto it.",
-    animate3dInput,
-    async (client, body) => await client.generate.animate3d(body),
   ),
   image: mediaCommand(
     "image",

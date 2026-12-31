@@ -251,6 +251,32 @@ sphere(48, ${py("high.glb")}, (1, 0, 0, 1), 1.0, 0.25)
 sphere(16, ${py("low.glb")}, (0, 0, 1, 1), 0.0, 1.0)
 `;
 
+const FIGURE = `
+import bpy
+from mathutils import Vector
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+
+def limb(a, b, size):
+    a, b = Vector(a), Vector(b)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(a + b) / 2)
+    o = bpy.context.object
+    o.scale = (size, size, (b - a).length + size)
+    o.rotation_mode = "QUATERNION"
+    o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(b - a)
+
+limb((0, 0, 1.0), (0, 0, 1.4), 0.26)
+limb((0, 0, 1.5), (0, 0, 1.62), 0.18)
+for side in (1, -1):
+    limb((side * 0.12, 0, 1.45), (side * 0.55, 0, 1.0), 0.09)
+    limb((side * 0.1, 0, 0.9), (side * 0.13, 0, 0.06), 0.13)
+    limb((side * 0.13, 0, 0.05), (side * 0.13, -0.16, 0.05), 0.1)
+bpy.ops.object.select_all(action="SELECT")
+bpy.context.view_layer.objects.active = bpy.context.scene.objects[0]
+bpy.ops.object.join()
+bpy.ops.export_scene.gltf(filepath=${py("figure.glb")}, use_selection=True)
+`;
+
 describe("Blender recipes", { skip: blender === undefined }, () => {
   before(async () => {
     await execute("fixtures", FIXTURES);
@@ -291,6 +317,74 @@ describe("Blender recipes", { skip: blender === undefined }, () => {
     const dot = Math.abs(first.reduce((sum, v, i) => sum + v * (last[i] ?? 0), 0));
     const radians = 2 * Math.acos(Math.min(1, dot));
     assert.ok(Math.abs(radians - 1) < 0.05, `turned ${radians} radians, not 1`);
+  });
+
+  test("a person gets a skeleton and named clips, and clips made on a T-pose fit it", async () => {
+    await execute("figure", FIGURE);
+
+    const { outputs, result } = await runRecipe("rig", {
+      params: { clips: ["idle", "walk"], height_meters: 1.8 },
+      files: { model_url: at("figure.glb") },
+      out: at("rig"),
+    });
+
+    const names = outputs.map((output) => path.basename(output.path));
+    assert.deepEqual(names.toSorted(), ["model.glb", "preview.png"]);
+
+    assert.partialDeepStrictEqual(result, {
+      animations: [
+        { animation: "idle", loop: true },
+        { animation: "walk", loop: true },
+      ],
+    });
+
+    const document = await read(at("rig/model.glb"));
+    const [skin] = document.getRoot().listSkins();
+    assert.equal(skin?.listJoints().length, 22);
+
+    assert.deepEqual(
+      document
+        .getRoot()
+        .listAnimations()
+        .map((clip) => clip.getName())
+        .toSorted(),
+      ["idle", "walk"],
+    );
+
+    await assert.rejects(
+      runRecipe("rig", {
+        params: {},
+        files: { model_url: at("rig/model.glb") },
+        out: at("rig-again"),
+      }),
+      /already has a skeleton/u,
+    );
+
+    await runRecipe("add-animations", {
+      params: { names: ["wave"] },
+      files: { model_url: at("rig/model.glb"), animation_urls: [at("move.fbx")] },
+      out: at("rig-wave"),
+    });
+
+    await execute(
+      "rig-check",
+      `
+import bpy
+bpy.ops.import_scene.gltf(filepath=${py("rig-wave/model.glb")}, disable_bone_shape=True)
+rig = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
+bones = rig.pose.bones
+assert 0.05 < bones["LeftUpLeg"].head.x < 0.2, bones["LeftUpLeg"].head
+assert 1.2 < bones["LeftArm"].head.z < 1.6, bones["LeftArm"].head
+for track in rig.animation_data.nla_tracks:
+    track.mute = True
+wave = bpy.data.actions["wave"]
+rig.animation_data.action = wave
+rig.animation_data.action_slot = wave.slots[0]
+bpy.context.scene.frame_set(int(wave.frame_range[0]))
+arm = bones["LeftForeArm"].head - bones["LeftArm"].head
+assert abs(arm.normalized().z) < 0.1, arm
+`,
+    );
   });
 
   test("an FBX converts with its animation", async () => {

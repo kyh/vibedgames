@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { lie } from "./lie.ts";
+
 const MOST = 40;
 
 /** A lamp's flame: where it hangs and how far its glow spreads. */
@@ -58,7 +60,7 @@ export class Halos {
     const lit = flames.slice(0, MOST);
 
     for (const [i, { size, x, y, z }] of lit.entries()) {
-      this.at.setXYZ(i, x, y, z);
+      this.at.setXYZ(i, x, y + lie(x, z), z);
       this.wide.setX(i, size);
     }
 

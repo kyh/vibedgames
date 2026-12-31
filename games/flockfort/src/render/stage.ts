@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { RISE, lie } from "./lie.ts";
 import { inkWidth } from "./paint.ts";
 
 const PITCH = THREE.MathUtils.degToRad(50);
@@ -13,7 +14,6 @@ export class Stage {
   private readonly look = new THREE.Vector3(32, 0, 32);
   private readonly hit = new THREE.Vector3();
   private readonly ray = new THREE.Raycaster();
-  private readonly floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private night = 0;
   private shake = 0;
   private width = 1;
@@ -84,7 +84,7 @@ export class Stage {
 
   /** Follow a spot on the ground. `snap` cuts there, for a new round or a teleport. */
   follow(x: number, y: number, distance: number, dt: number, snap: boolean) {
-    this.hit.set(x, 0, y);
+    this.hit.set(x, lie(x, y), y);
     this.camera.clearViewOffset();
     this.look.lerp(this.hit, snap ? 1 : 1 - Math.exp(-dt * 9));
     this.far += (distance - this.far) * (snap ? 1 : 1 - Math.exp(-dt * 5));
@@ -93,7 +93,7 @@ export class Stage {
     const d = this.far * this.zoom;
     this.camera.position.set(
       this.look.x + (Math.random() - 0.5) * wobble,
-      Math.sin(PITCH) * d + (Math.random() - 0.5) * wobble,
+      this.look.y + Math.sin(PITCH) * d + (Math.random() - 0.5) * wobble,
       this.look.z + Math.cos(PITCH) * d,
     );
     this.camera.lookAt(this.look);
@@ -142,9 +142,23 @@ export class Stage {
   pick(x: number, y: number) {
     const ndc = new THREE.Vector2((x / this.width) * 2 - 1, 1 - (y / this.height) * 2);
     this.ray.setFromCamera(ndc, this.camera);
-    const hit = this.ray.ray.intersectPlane(this.floor, this.hit);
+    const { direction, origin } = this.ray.ray;
 
-    return hit ? { x: hit.x, y: hit.z } : null;
+    if (direction.y >= 0) {
+      return null;
+    }
+
+    for (let high = RISE * 2; high > 0; high -= 0.05) {
+      this.ray.ray.at((high - origin.y) / direction.y, this.hit);
+
+      if (lie(this.hit.x, this.hit.z) >= high) {
+        return { x: this.hit.x, y: this.hit.z };
+      }
+    }
+
+    this.ray.ray.at(-origin.y / direction.y, this.hit);
+
+    return { x: this.hit.x, y: this.hit.z };
   }
 
   /** Tells whether something `r` wide on the ground, or the shadow it throws, is in the picture. */
@@ -160,7 +174,7 @@ export class Stage {
     const ball = new THREE.Sphere();
 
     return (x: number, z: number, r: number) => {
-      ball.center.set(x + 0.8, 1.2, z - 0.9);
+      ball.center.set(x + 0.8, 1.2 + lie(x, z), z - 0.9);
       ball.radius = r + 1.6;
 
       return cone.intersectsSphere(ball);

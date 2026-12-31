@@ -17,7 +17,6 @@ import {
   recipeProcedure,
 } from "@repo/contract/asset/recipe-schema";
 import {
-  animate3dInput,
   imageInput,
   MEDIA_MODELS,
   model3dInput,
@@ -185,7 +184,6 @@ const waitFor = (context: McpContext, wait: number) => (context.taskMode === tru
 
 /** The tools that queue a generation, which a client with the tasks extension gets back as a task. */
 export const TASK_TOOLS: ReadonlySet<string> = new Set([
-  "generate_animate_3d",
   "generate_3d",
   "generate_image",
   "generate_music",
@@ -202,32 +200,11 @@ const billed =
   "Billed against your credits; waits up to `wait_seconds`, then returns the `request_id` to follow with job_status. Pass `wait_seconds: 0` to get the `request_id` at once, for example to start several together or from a subagent.";
 
 const mediaTools = {
-  generate_animate_3d: generateTool
-    .meta(
-      titledTool({
-        annotations: external,
-        description: `Rigs a humanoid game character GLB, e.g. one generate_3d made, and bakes animation clips onto that one skeleton: a GLB per \`animation_action_ids\` entry from Meshy's animation library, plus walking and running (Meshy rigging: \`${MEDIA_MODELS.animate3d[0]}\`). The 3d reference of the model-catalog skill lists the clip ids games use. Next: blender_add_animations merges the clips onto \`rigged_character_glb\` as one file (free), then asset_optimize. ${forGames} ${billed}`,
-        name: "generate_animate_3d",
-        title: "Rig and animate a 3D character",
-      }),
-    )
-    .input(animate3dInput)
-    .handler(async ({ context, input }) =>
-      guideGeneration(
-        context,
-        await call(
-          appRouter.generate.animate3d,
-          { ...input, wait_seconds: waitFor(context, input.wait_seconds) },
-          { context },
-        ),
-      ),
-    ),
-
   generate_3d: generateTool
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates a textured 3D game model (GLB) from a prompt, from an image in \`image_url\`, or from up to four views of one subject when \`back_url\`, \`left_url\` or \`right_url\` join it, so the sides you can't see in one picture aren't guessed (\`${MEDIA_MODELS.model3d.join("`, `")}\`; the last runs when \`left_url\` is given, and its model arrives 1 m tall facing +x, so turn it with asset_optimize's \`yaw_degrees: -90\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its GLB (\`model_urls.glb\`) to generate_animate_3d. Next: asset_optimize scales it, sets its pivot and triangle budget and compresses it for loading; asset_inspect checks the result. ${forGames} ${billed}`,
+        description: `Generates a textured 3D game model (GLB) from a prompt, from an image in \`image_url\`, or from up to four views of one subject when \`back_url\`, \`left_url\` or \`right_url\` join it, so the sides you can't see in one picture aren't guessed (\`${MEDIA_MODELS.model3d.join("`, `")}\`; the last runs when \`left_url\` is given, and its model arrives 1 m tall facing +x, so turn it with asset_optimize's \`yaw_degrees: -90\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its GLB (\`model_urls.glb\`) to blender_low_poly, then blender_rig. Next: asset_optimize scales it, sets its pivot and triangle budget and compresses it for loading; asset_inspect checks the result. ${forGames} ${billed}`,
         name: "generate_3d",
         title: "Generate a 3D game model",
       }),
@@ -494,6 +471,11 @@ export const tools = {
     annotations: external,
     name: "blender_repaint",
     title: "Repaint a model from pictures",
+  }),
+  blender_rig: asTool(appRouter.asset.rig, {
+    annotations: external,
+    name: "blender_rig",
+    title: "Rig and animate a character",
   }),
   blender_add_animations: asTool(appRouter.asset.addAnimations, {
     annotations: external,

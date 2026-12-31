@@ -46,7 +46,7 @@ vg generate pricing <model>       # fetch pricing for a model
 vg job status <model> <id>   # check an async request (--result, --cancel)
 vg generate upload <file>         # upload an asset, get a URL
 vg generate docs <query>          # search generative-model documentation
-vg generate image|video|3d|animate-3d|music|sound|speech|remove-background  # on default models
+vg generate image|video|3d|music|sound|speech|remove-background  # on default models
 
 vg blender session --action create --name Village
 vg blender execute-code --session_id <id> --code 'bpy.ops.mesh.primitive_cube_add()'
@@ -93,6 +93,7 @@ vg distribute <target>  # package for a portal, iOS or Android
 | `vg blender export`                                     | `blender_export`                         | `asset.blenderExport` for scenes, `asset.fbxToGlb` for files       |
 | `vg blender bake`, `vg blender add-animations`          | `blender_bake`, `blender_add_animations` | `asset.bake`, `asset.addAnimations`                                |
 | `vg blender low-poly`, `vg blender repaint`             | `blender_low_poly`, `blender_repaint`    | `asset.lowPoly`, `asset.repaint`                                   |
+| `vg blender rig`                                        | `blender_rig`                            | `asset.rig`                                                        |
 | `vg asset inspect\|optimize`                            | `asset_<same>`                           | `asset.<same>`                                                     |
 | `vg asset <recipe>` (`video-to-sheet`, …)               | `asset_<recipe>` (`-` as `_`)            | `asset.videoToSheet`, …                                            |
 | `vg asset <tool> --where cloud` (`pack-spritesheet`, …) | `asset_<tool>` (`-` as `_`)              | `asset.packSpritesheet`, …                                         |

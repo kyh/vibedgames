@@ -10,16 +10,16 @@ Recipe inputs, time caps, images and required tools are declared once in
 
 ## Layout
 
-| Path                   | What                                                                                                        |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `src/index.ts`         | `runRecipe(name, { params, files, out, tools })`: validates params, runs the handler, lists outputs         |
-| `src/tools.ts`         | `findTools()` / `hasTools()`: which programs are installed here, for `--where auto`                         |
-| `src/ffmpeg/`          | `audio-master`, `frames-to-video`, `texture-compress`, `trailer-render`, `video-probe`, `video-to-sheet`    |
-| `src/blender/`         | `add-animations`, `bake`, `fbx-to-glb`, `render`, and the scene host: real `.py` modules on `prelude.py`    |
-| `src/browser/`         | `render-model`: renders a three.js factory in headless Chromium                                             |
-| `src/tool/`            | `tool`: runs any `vg asset <tool>` from the built CLI, for callers with no shell                            |
-| `src/playtest/`        | `playtest-run` and `check`: serve a built game on loopback and run `vg playtest run` / `vg check`           |
-| `src/gltf/` (`./gltf`) | inspect, normalize, simplify, compress and same-rig clip merge, in pure JS (gltf-transform + meshoptimizer) |
+| Path                   | What                                                                                                            |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `src/index.ts`         | `runRecipe(name, { params, files, out, tools })`: validates params, runs the handler, lists outputs             |
+| `src/tools.ts`         | `findTools()` / `hasTools()`: which programs are installed here, for `--where auto`                             |
+| `src/ffmpeg/`          | `audio-master`, `frames-to-video`, `texture-compress`, `trailer-render`, `video-probe`, `video-to-sheet`        |
+| `src/blender/`         | `add-animations`, `bake`, `fbx-to-glb`, `render`, `rig`, and the scene host: real `.py` modules on `prelude.py` |
+| `src/browser/`         | `render-model`: renders a three.js factory in headless Chromium                                                 |
+| `src/tool/`            | `tool`: runs any `vg asset <tool>` from the built CLI, for callers with no shell                                |
+| `src/playtest/`        | `playtest-run` and `check`: serve a built game on loopback and run `vg playtest run` / `vg check`               |
+| `src/gltf/` (`./gltf`) | inspect, normalize, simplify, compress and same-rig clip merge, in pure JS (gltf-transform + meshoptimizer)     |
 
 `./gltf` is imported on its own by the web Worker and the CLI: it runs anywhere,
 free, with nothing installed. Both bundles alias `ndarray-pixels` to
@@ -43,3 +43,7 @@ free, with nothing installed. Both bundles alias `ndarray-pixels` to
 pnpm -F @repo/recipes test
 pnpm -F @repo/recipes lint:py   # ruff on the Blender scripts; CI runs it, nothing runs Blender in CI
 ```
+
+## Clip library
+
+`src/blender/rig_clips.json` holds the 164 clips `blender rig` plays, as turns of 22 bones at 30 fps. They come from two CC0 1.0 sources, the [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) 1 and 2 (Standard) and [Mesh2Motion](https://mesh2motion.org), except `jump` and its three parts, which are made from keys. `idle`, `walk`, `run`, `jab`, `punch`, `hit`, `death` and `roll` are edited from theirs. `RIG_CLIPS` in `@repo/contract/asset/rig-clips` lists the names; `index.test.ts` holds the two together.

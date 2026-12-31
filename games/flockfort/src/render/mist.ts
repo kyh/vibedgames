@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 import { GRID, PIECES } from "../shared/constants.ts";
-import { PEN, TILE, at } from "../sim/map.ts";
-import { eyesOf } from "../sim/sight.ts";
+import { PEN, at } from "../sim/map.ts";
+import { clearLine, eyesOf } from "../sim/sight.ts";
 import type { Team, World } from "../sim/world.ts";
 import { world as painted } from "./paint.ts";
 
@@ -22,8 +22,7 @@ texture.needsUpdate = true;
 
 painted.uMist.value = texture;
 
-const RAYS = 220;
-const SCRAP = 16;
+const SCRAP = 5;
 const STEP = 0.32;
 const HOLD = 0.55;
 
@@ -115,11 +114,11 @@ export class Mist {
           for (let i = -1; i <= 1; i += 1) {
             const cx = Math.min(GRID - 1, Math.max(0, x + i));
             const cy = Math.min(GRID - 1, Math.max(0, y + j));
-            sum += this.shown[at(cx, cy)] ?? 0;
+            sum += (this.shown[at(cx, cy)] ?? 0) * (i === 0 ? 2 : 1) * (j === 0 ? 2 : 1);
           }
         }
 
-        this.soft[at(x, y)] = Math.min(1, sum / 6);
+        this.soft[at(x, y)] = sum / 16;
       }
     }
   }
@@ -219,29 +218,23 @@ export class Mist {
     }
 
     for (const eye of eyes) {
-      for (let i = 0; i < RAYS; i += 1) {
-        this.ray(world, eye, (i / RAYS) * Math.PI * 2);
-      }
+      this.look(world, eye);
     }
   }
 
-  private ray(world: World, eye: { x: number; y: number; r: number }, a: number) {
-    const cx = Math.cos(a) * 0.5;
-    const cy = Math.sin(a) * 0.5;
+  private look(world: World, eye: { x: number; y: number; r: number }) {
+    const [x0, x1] = [Math.max(0, Math.floor(eye.x - eye.r)), Math.min(GRID - 1, eye.x + eye.r)];
+    const [y0, y1] = [Math.max(0, Math.floor(eye.y - eye.r)), Math.min(GRID - 1, eye.y + eye.r)];
 
-    for (let i = 0; i <= eye.r * 2; i += 1) {
-      const x = Math.floor(eye.x + cx * i);
-      const y = Math.floor(eye.y + cy * i);
-
-      if (x < 0 || y < 0 || x >= GRID || y >= GRID) {
-        return;
-      }
-
-      this.seen[at(x, y)] = 1;
-      const tile = world.groundAt(x, y);
-
-      if (i > 1 && (tile === TILE.tree || tile === TILE.rock)) {
-        return;
+    for (let y = y0; y <= y1; y += 1) {
+      for (let x = x0; x <= x1; x += 1) {
+        if (
+          this.seen[at(x, y)] === 0 &&
+          Math.hypot(x + 0.5 - eye.x, y + 0.5 - eye.y) < eye.r &&
+          clearLine(world, eye.x, eye.y, x + 0.5, y + 0.5)
+        ) {
+          this.seen[at(x, y)] = 1;
+        }
       }
     }
   }

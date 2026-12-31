@@ -7,7 +7,6 @@ import { runInput } from "./generate-schema.ts";
  * which that asset's procedure runs: text first, then from an image.
  */
 export const MEDIA_MODELS = {
-  animate3d: ["meshy/rigging/multi-animation"],
   image: ["openai/gpt-image-2.6/flare/text-to-image", "openai/gpt-image-2.6/flare/edit"],
   model3d: [
     "meshy/v7.1/text-to-3d",
@@ -34,23 +33,6 @@ const prompt = z.string().min(1).max(5000);
 const imageUrl = z.url().describe("An image's URL, e.g. from generate upload");
 
 const waitSeconds = runInput.shape.wait_seconds;
-
-export const animate3dInput = z.object({
-  animation_action_ids: z
-    .array(z.number().int().min(0).max(696))
-    .min(1)
-    .max(10)
-    .describe("Up to 10 clips from Meshy's animation library, one GLB each, e.g. 0 for Idle"),
-  height_meters: z
-    .number()
-    .positive()
-    .max(100)
-    .optional()
-    .describe("The character's height, 1.7 by default"),
-  model_url: z.url().describe("The character's GLB, e.g. generate 3d's model_glb"),
-  options,
-  wait_seconds: waitSeconds,
-});
 
 export const imageInput = z.object({
   background: z
@@ -108,7 +90,7 @@ export const model3dInput = z.object({
     .enum(["a-pose", "t-pose"])
     .optional()
     .describe(
-      "Model a character in this pose, which rigs cleanly in animate-3d; with left_url the pictures set the pose instead",
+      "Model a character in this pose, which rigs cleanly in `blender rig`; with left_url the pictures set the pose instead",
     ),
   prompt: prompt.max(600).optional().describe("What to model; needed without image_url"),
   right_url: viewUrl("its own right side"),

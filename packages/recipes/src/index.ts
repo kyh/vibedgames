@@ -57,6 +57,7 @@ const HANDLERS: Record<RecipeName, Handler> = {
   render: async (ctx) => await runBlender(ctx, "render"),
   "render-model": renderModel,
   repaint: async (ctx) => await runBlender(ctx, "repaint"),
+  rig: async (ctx) => await runBlender(ctx, "rig"),
   "add-animations": async (ctx) => await runBlender(ctx, "add-animations"),
   "texture-compress": textureCompress,
   tool: runTool,

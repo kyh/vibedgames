@@ -191,6 +191,7 @@ export const blenderCommand = defineCommand({
     bake: recipeCommand("bake"),
     "low-poly": recipeCommand("low-poly"),
     repaint: recipeCommand("repaint"),
+    rig: recipeCommand("rig"),
     "add-animations": recipeCommand("add-animations"),
   },
 });
