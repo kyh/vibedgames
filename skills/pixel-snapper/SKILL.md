@@ -7,7 +7,7 @@ description: "Recover the true low-resolution pixel grid from upscaled or AI-gen
 
 Recover the underlying low-resolution pixel grid from images that _look_ like pixel art but are stored at high resolution with anti-aliased/smudged edges (e.g. a 1024×1024 AI-generated character that conceptually has ~100×100 chunky pixels).
 
-`vg asset pixel-snapper` is a Node port of an MIT-licensed Rust implementation (see `references/credits.md`), dimensionally identical to upstream. `vg asset pixel-snapper-sheet` is a known-layout spritesheet helper: crops frames, snaps them together as one strip so every frame shares a single pixel grid, reassembles.
+`vg asset pixel-snapper` is a Node port of an MIT-licensed Rust implementation (see `references/credits.md`), dimensionally identical to upstream. For a spritesheet with a known layout, `--cols` and `--rows` crop the frames, snap them together as one strip so every frame shares a single pixel grid, and reassemble the sheet.
 
 ## Discover, don't resize
 
@@ -26,7 +26,7 @@ Naive downscale (Lanczos/bilinear/nearest) averages neighbors → blur or aliasi
 
 Use when the user has AI-generated "pixel art" (gpt-image, retro-diffusion, etc.) and wants a cleaner/smaller/palette-quantized version, needs a high-res mockup converted to a true pixel-art asset, wants to recover an upscaled retro asset's grid, or mentions "snap to pixel grid", "fake pixel art", "downsample to native res", or the Hugo-Dz repo.
 
-Skip for: photographs / continuous-tone / vector art (no grid to recover); already-native pixel art (would just round-trip, possibly losing detail); spritesheet _layout_ recovery where rows/cols are unknown (probe first — `vg asset pixel-snapper-sheet` expects known `--cols`/`--rows`).
+Skip for: photographs / continuous-tone / vector art (no grid to recover); already-native pixel art (would just round-trip, possibly losing detail); spritesheet _layout_ recovery where rows/cols are unknown (find them first with `vg asset inspect-image`: `--cols` and `--rows` must be right).
 
 ## Quick start
 
@@ -45,7 +45,7 @@ vg asset scale-image upscale snapped.png snapped-x8.png --factor 8
 For a known-layout spritesheet, snap every frame to one shared pixel grid:
 
 ```bash
-vg asset pixel-snapper-sheet \
+vg asset pixel-snapper \
   sheet.png sheet-snapped.png --cols 6 --rows 1 --k-colors 256
 ```
 

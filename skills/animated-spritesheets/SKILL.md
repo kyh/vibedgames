@@ -156,14 +156,14 @@ than on another. `--character <file.json>` fixes the size and palette for all of
    with nearest sampling, so the grid stays crisp; run by hand on snapped frames,
    pass `--pixel-art`.
 5. `vg asset pack-spritesheet` — pack to `spritesheet.png` + manifest.
-6. `vg asset check-spritesheet` — QC the packed sheet and report a verdict (same token in the
+6. `vg asset inspect-image` — QC the packed sheet and report a verdict (same token in the
    `--json` `qc` field and the human badge, just uppercased there): **`clean`** /
    **`review`** (soft hints to eyeball — size outliers, possible facing flips) /
    **`warn`** (hard defects — empty cells, edge-clipping, foot-baseline wander,
    an inked cell grid). Runs automatically; `--no-qc` skips it. **Read the
    verdict:** on `warn`, repair the frame it names, or make a new board if it names
    most of them; eyeball `review/<action>.gif` on `review`. **`clean` says nothing about
-   the poses**: a walk that limps passes, so watch the gif every time. Run it standalone too: `vg asset check-spritesheet sheet.png [--json] [--strict]`.
+   the poses**: a walk that limps passes, so watch the gif every time. Run it standalone too: `vg asset inspect-image spritesheet.png [--json] [--strict]`, with `--frame WxH` for a sheet that has no JSON beside it.
    The `grid` check deserves special attention: models routinely ink the cell
    outlines despite the prompt forbidding them, and the uniform slice bakes a
    black rule into every frame. That rule then joins each frame's bounding box,
@@ -190,13 +190,13 @@ than on another. `--character <file.json>` fixes the size and palette for all of
   halves, the second with the legs swapped.
 - **Lock the facing.** The model loves to mirror a cell (often frame 1). The
   pose-board prompt pins facing in _every_ cell;
-  `--direction e`/`w` adds a side-profile lock. `vg asset check-spritesheet` catches gross flips;
+  `--direction e`/`w` adds a side-profile lock. `vg asset inspect-image` catches gross flips;
   eyeball the gif for subtle ones.
 - **Top-down 4-way walkers**: anchor with `--game-view top-down`, then boards
   facing `s`, `n` and `e`; mirror `e` for west (`setFlipX`).
 - **Lock the scale.** Same _size_ in every cell on a shared foot baseline — pose
   change fine, scale change not. The prompt says so, and `--character` matches whole
-  boards to each other. Neither can un-drift mixed scales inside one board, so `vg asset check-spritesheet` flags size outliers (sparing monotonic
+  boards to each other. Neither can un-drift mixed scales inside one board, so `vg asset inspect-image` flags size outliers (sparing monotonic
   pose arcs like a death collapse).
 - **Matte.** Flat `#00FF00` (`#FF00FF` if the subject is green). Generate-time
   prompts must forbid baked shadows — the engine adds those.

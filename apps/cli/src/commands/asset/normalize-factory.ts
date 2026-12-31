@@ -45,7 +45,8 @@ const selftest = () => {
   process.exit(0);
 };
 
-export const run = (argv: readonly string[]) => {
+/** `vg asset rebuild-object normalize-factory`: strip what the generator leaves in a factory. */
+export const normalizeFactories = (argv: readonly string[]) => {
   const args = parseArgs([...argv], {
     booleans: ["keep-action-profile", "selftest"],
   });

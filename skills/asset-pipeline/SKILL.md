@@ -102,12 +102,12 @@ Conventions that worked:
 
 Frames are `[column, row]` pairs, zero-based (`[0,0]` = first cell). Grid is `frameWidth × frameHeight`. Use explicit `frames` for sparse sheets; group sequences + timing under `animations`.
 
-Sparse also means **padding cells inside a row**: a non-square pack lays clips on a fixed-width sheet (8 wide: idle = cells 0–5, walk = 8–13, cells 6/7/14/15 blank), so a naive `start..end` range sweeps blank frames into the clip. Stop each range before the padding — `vg asset sheet-probe --list` tells you where. And derive `frameWidth` from the **smallest** PNG width in the pack folder (`vg asset sizes`), not the biggest: the widest file is usually a strip of several cells.
+Sparse also means **padding cells inside a row**: a non-square pack lays clips on a fixed-width sheet (8 wide: idle = cells 0–5, walk = 8–13, cells 6/7/14/15 blank), so a naive `start..end` range sweeps blank frames into the clip. Stop each range before the padding — `vg asset inspect-image sheet.png --frame WxH` lists the filled columns of each row. And derive `frameWidth` from the **smallest** PNG width in the pack folder (`vg asset inspect-image <folder>`), not the biggest: the widest file is usually a strip of several cells.
 
 ### Workflow: Building an asset index
 
-1. **Inventory** — `vg asset sizes` for all PNG dimensions.
-2. **Probe sheets** — `vg asset sheet-probe --frame WxH --list` for non-empty cells.
+1. **Inventory** — `vg asset inspect-image <folder>` for all PNG dimensions.
+2. **Probe sheets** — `vg asset inspect-image <sheet> --frame WxH` for the cells with art and faulty frames.
 3. **Categorize** — background / tileset / static image / spritesheet.
 4. **Define animations** — frame sequences + fps for spritesheets.
 5. **Write manifest** — JSON (or Lua for Love2D).
@@ -155,14 +155,17 @@ Export `assets_index.lua` (Love2D-style) to a portable `assets_index.json`. By d
 vg asset manifest-export-json --manifest path/to/assets_index.lua --out path/to/assets_index.json
 ```
 
-### Sprite-sheet probe (`vg asset sheet-probe`)
+### Image and sheet report (`vg asset inspect-image`)
 
-Find non-empty cells in a sheet grid. Essential for building `frames` arrays.
+Without `--frame` it lists PNG sizes, for files or whole folders (`assets/` by default). With `--frame WxH` it also reports each sheet's grid, the cells with art and the faulty frames. A sheet with its `pack-spritesheet` JSON beside it needs no `--frame`.
 
 ```bash
-vg asset sheet-probe image.png --frame 32x32
-vg asset sheet-probe folder/ --frame 16x16 --list --json tmp/probe.json
+vg asset inspect-image assets/                              # every PNG's size
+vg asset inspect-image sheet.png --frame 32x32              # filled columns per row, then the verdict
+vg asset inspect-image sheets/ --frame 16x16 --json > tmp/sheets.json
 ```
+
+In the JSON, `sheet.occupied` holds the zero-based `[column, row]` cells with art: build `frames` arrays from it. `sheet.checks` counts frames from 1. A sparse sheet's padding cells count as blank frames, so expect an `empty` warning there and don't gate it with `--strict`. What each check means is in `animated-spritesheets`.
 
 ### Sprite baseline audit/fix (`vg asset sprite-baseline`)
 
@@ -179,12 +182,7 @@ vg asset sprite-baseline public/assets/kaede --frame 256x256 --target-bottom 255
 vg asset sprite-baseline public/assets/kaede/idle-n.png --frame 256x256 --target-bottom 255 --target-center-x 128 --out game-assets/kaede/runs/<timestamp>-baseline/idle-n.png
 ```
 
-### PNG dimension listing (`vg asset sizes`)
-
-```bash
-vg asset sizes
-vg asset sizes --root assets/ --json tmp/sizes.json
-```
+### Smaller sheets
 
 Shrinking sheets for shipping: pixel art goes to **lossless** WebP (`sharp().webp({ lossless: true })` in the build). Lossy WebP makes flat-colour sheets 51–85% _bigger_ than the PNG and blurs the pixel grid; lossless is the only mode that wins on both.
 

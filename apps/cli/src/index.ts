@@ -18,23 +18,6 @@ for (const stream of [process.stdout, process.stderr]) {
 
 const { mainCommand } = await import("./main-command.ts");
 
-const group = process.argv.at(2);
-const operation = process.argv.at(3);
-
-if ((group === "generate" || group === "asset") && operation === "status") {
-  process.argv[2] = "job";
-} else if (
-  group === "asset" &&
-  operation !== undefined &&
-  ["add-animations", "bake", "fbx-to-glb", "low-poly", "render", "repaint"].includes(operation)
-) {
-  process.argv[2] = "blender";
-
-  if (operation === "fbx-to-glb") {
-    process.argv[3] = "export";
-  }
-}
-
 const subcommand = process.argv.at(2);
 
 if (

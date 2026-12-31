@@ -5,6 +5,7 @@ import { consola } from "consola";
 import { z } from "zod";
 
 import { ASSETS_DIR } from "../../lib/package-root.ts";
+import { normalizeFactories } from "./normalize-factory.ts";
 import { pythonScript } from "./python.ts";
 
 const ROOT = "rebuild-object";
@@ -28,6 +29,8 @@ const STAGES = new Map([
   ["stage5_rig", "5. Rig"],
 ]);
 
+const NORMALIZE_STEP = "normalize-factory";
+
 /** The vendored steps, parsed from `steps.json`. */
 export const loadManifest = () =>
   manifestSchema.parse(
@@ -49,6 +52,9 @@ const usage = (manifest: z.infer<typeof manifestSchema>) => {
       ...steps.map((step) => `  ${step.name.padEnd(30)}${step.description}`),
       "",
     ]),
+    "After a build:",
+    `  ${NORMALIZE_STEP.padEnd(30)}Strip generator metadata from the factory, in place.`,
+    "",
     `img2threejs ${manifest.version} (${manifest.commit}), Apache-2.0.`,
   ].join("\n");
 };
@@ -60,6 +66,12 @@ export const run = async (argv: readonly string[]) => {
   if (name === "" || name === "--help" || name === "-h") {
     console.log(usage(manifest));
     process.exit(0);
+  }
+
+  if (name === NORMALIZE_STEP) {
+    normalizeFactories(rest);
+
+    return;
   }
 
   const step = manifest.steps.find((entry) => entry.name === name);

@@ -571,7 +571,7 @@ export const encodePng = (image: DecodedPng) => {
 
 /**
  * Read just the dimensions from a PNG header without inflating pixel data —
- * the fast path for `vg asset sizes`, which probes hundreds of files.
+ * the fast path for `vg asset inspect-image`, which probes hundreds of files.
  */
 export const readPngSize = (buffer: Uint8Array) => {
   checkSignature(buffer);

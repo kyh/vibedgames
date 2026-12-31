@@ -65,10 +65,10 @@ Then visually compare. Smaller `k` = blockier, more "vintage". Larger `k` = clos
 
 ## Known-Layout Spritesheet
 
-Use `vg asset pixel-snapper-sheet` when the input is already a sheet with known rows and columns. It crops the frames out of the sheet (removing the frame-grid scale that would otherwise confuse step detection), snaps them together as one strip so every frame lands on the same pixel grid and stays the same size, then reassembles the sheet.
+Add `--cols` and `--rows` when the input is already a sheet with known rows and columns. It crops the frames out of the sheet (removing the frame-grid scale that would otherwise confuse step detection), snaps them together as one strip so every frame lands on the same pixel grid and stays the same size, then reassembles the sheet.
 
 ```bash
-vg asset pixel-snapper-sheet \
+vg asset pixel-snapper \
   path/to/your/walk-south.png \
   game-assets/<slug>/runs/<timestamp>-pixel-snapper-walk/walk-south-snapped.png \
   --cols 6 --rows 1 --k-colors 256
@@ -76,7 +76,7 @@ vg asset pixel-snapper-sheet \
 
 ## Quick Sanity Checks
 
-- **Input dims**: `vg asset scale-image size input.png`.
+- **Input dims**: `vg asset inspect-image input.png`.
 - **Output dims**: same. `vg asset pixel-snapper` also prints them on completion.
 - **Was the fallback triggered?** If output is exactly 64×64 and input is large, step-detection failed. Either change `k_colors` significantly, or this image isn't a pixel-snapping candidate.
 - **Did colors collapse to nothing?** If output is mostly one color, `k_colors` is too low; double it.
@@ -108,5 +108,5 @@ is not.
 ## When NOT to Use This
 
 - Input is a photograph or continuous-tone illustration → use `vg asset scale-image resize in.png out.png --size WxH` (Lanczos).
-- You need to infer unknown rows/columns or extract arbitrary frames from a spritesheet → use an asset-probing workflow first.
+- You need to infer unknown rows/columns or extract arbitrary frames from a spritesheet → find the grid with `vg asset inspect-image sheet.png --frame WxH` first.
 - The image is already at native pixel-art resolution → just leave it alone, or use a palette-only quantizer like `pngquant` if you specifically want fewer colors.

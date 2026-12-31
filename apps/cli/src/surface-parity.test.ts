@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import type { CommandDef, Resolvable } from "citty";
 import { HOSTED_CHECKS } from "@repo/contract/asset/recipe-schema";
@@ -9,10 +11,12 @@ import {
   LOCAL_COMMANDS,
   POLLED_FIELDS,
   SHARED_FLAGS,
+  toolName,
 } from "@repo/contract/surface-parity";
 
 import { OPTIONS as RENDER_MODEL_OPTIONS } from "./commands/asset/render-model.ts";
 import { CHECK_TOOLS } from "./commands/check.ts";
+import { PACKAGE_ROOT } from "./lib/package-root.ts";
 import { mainCommand } from "./main-command.ts";
 
 const isLazy = <T>(value: Resolvable<T>): value is (() => T) | (() => Promise<T>) =>
@@ -79,6 +83,23 @@ test("every command the surfaces name exists", () => {
     [],
     "LOCAL_COMMANDS names commands vg does not have",
   );
+});
+
+test("the README lists every command beside its tool, and nothing else", () => {
+  const readme = readFileSync(path.join(PACKAGE_ROOT, "README.md"), "utf-8");
+
+  const listed = [
+    ...readme.matchAll(/^\| `vg (?<command>[^`]+)` +\| (?:`(?<tool>[^`]+)`|—) +\|/gmu),
+  ].map(({ groups }) => `${groups?.command} → ${groups?.tool ?? "no tool"}`);
+
+  const expected = [
+    ...Object.entries(CAPABILITIES).map(
+      ([name, { noTool }]) => `${name} → ${noTool === undefined ? toolName(name) : "no tool"}`,
+    ),
+    ...Object.keys(LOCAL_COMMANDS).map((name) => `${name} → no tool`),
+  ];
+
+  assert.deepEqual(listed.toSorted(), expected.toSorted());
 });
 
 const PARSED_FLAGS = new Map([

@@ -1,3 +1,4 @@
+import type { Size } from "../asset/paths.ts";
 import { Bitmap } from "../image/raster.ts";
 
 /**
@@ -541,6 +542,15 @@ export const snapImage = (inputPath: string, config: SnapConfig) => {
 
 const DEGENERATE_SIDE = 8;
 
+/** Why a snapped image, or one frame of a snapped sheet, is too small to be real, or null. */
+export const collapseWarning = (input: Size, output: Size) =>
+  output.width < DEGENERATE_SIDE || output.height < DEGENERATE_SIDE
+    ? `recovered grid collapsed to ${output.width}x${output.height} from ` +
+      `${input.width}x${input.height} — there was no pixel grid to find. Key the ` +
+      `background out first (a flat matte hides the grid), or the source is not ` +
+      `upscaled pixel art at all`
+    : null;
+
 /**
  * Why the caller should distrust a snap result, or null when it looks sane.
  *
@@ -549,13 +559,10 @@ const DEGENERATE_SIDE = 8;
  * dimensions rather than inside the pipeline.
  */
 export const snapWarning = (input: Bitmap, output: Bitmap, config: SnapConfig) => {
-  if (output.width < DEGENERATE_SIDE || output.height < DEGENERATE_SIDE) {
-    return (
-      `recovered grid collapsed to ${output.width}x${output.height} from ` +
-      `${input.width}x${input.height} — there was no pixel grid to find. Key the ` +
-      `background out first (a flat matte hides the grid), or the source is not ` +
-      `upscaled pixel art at all`
-    );
+  const collapsed = collapseWarning(input, output);
+
+  if (collapsed !== null) {
+    return collapsed;
   }
 
   const fallback = config.fallbackTargetSegments;

@@ -1,14 +1,5 @@
 // @ts-check
-import {
-  Bitmap,
-  fail,
-  failUsage,
-  getInt,
-  getString,
-  main,
-  parseArgs,
-  readImageSize,
-} from "@repo/asset-tools";
+import { Bitmap, fail, failUsage, getInt, getString, main, parseArgs } from "@repo/asset-tools";
 
 const parseSize = (text = "") => {
   const match = /^(?<w>\d+)\s*x\s*(?<h>\d+)$/iu.exec(text.trim());
@@ -51,24 +42,6 @@ export const run = (argv: readonly string[]) => {
       console.log(`${input} -> ${output} (${width}x${height}, lanczos)`);
     };
 
-    const size = () => {
-      const paths = args.positionals.slice(1);
-
-      if (paths.length === 0) {
-        failUsage("Usage: vg asset scale-image size <file.png> [...]");
-      }
-
-      for (const path of paths) {
-        const dims = readImageSize(path) ?? fail(`could not read image dimensions: ${path}`);
-
-        console.log(
-          paths.length === 1
-            ? `${dims.width}x${dims.height}`
-            : `${dims.width}x${dims.height}\t${path}`,
-        );
-      }
-    };
-
     const upscale = () => {
       const [, input = "", output = ""] = args.positionals;
 
@@ -91,12 +64,11 @@ export const run = (argv: readonly string[]) => {
 
     const mode = new Map([
       ["resize", resize],
-      ["size", size],
       ["upscale", upscale],
     ]).get(args.positionals[0] ?? "");
 
     if (mode === undefined) {
-      failUsage("Usage: vg asset scale-image <size|upscale|resize> ...");
+      failUsage("Usage: vg asset scale-image <upscale|resize> ...");
     }
 
     mode?.();

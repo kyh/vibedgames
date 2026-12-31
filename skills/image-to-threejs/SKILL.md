@@ -229,7 +229,7 @@ first render.
 vg asset rebuild-object generate-threejs-factory spec.json \
     --out src/model/<name>-factory.generated.ts --pass-id blockout --force
 
-vg asset normalize-factory \
+vg asset rebuild-object normalize-factory \
     src/model/<name>-factory.generated.ts
 
 vg asset render-model \

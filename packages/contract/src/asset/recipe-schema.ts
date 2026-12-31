@@ -614,16 +614,6 @@ export const HOSTED_ASSET_TOOLS = {
       "Parses an Aseprite file (.ase/.aseprite) into JSON: frames and durations, layers, tags, slices, palette. `<file.aseprite> --json [--pretty] [--decode-cels]`.",
     title: "Inspect an Aseprite file",
   },
-  "build-sequence-gif": {
-    description:
-      "Assembles frames into an animated GIF preview, in the order given. `--input-dir frames --order 01,03,02,04 --out preview.gif [--durations-ms 100,100,200,100] [--pattern 'frame_{}.png'] [--flat-bg '#202020']`.",
-    title: "Preview frames as a GIF",
-  },
-  "check-spritesheet": {
-    description:
-      "Quality-checks a spritesheet's frames: drift between frames, clipping at cell edges, jitter, size outliers. `sheet.png --frame-width 64 --frame-height 64 [--json] [--strict] [--fail-on-hints]`.",
-    title: "Quality-check a spritesheet",
-  },
   "chroma-clean": {
     description:
       "Keys a flat chroma background (green by default) out of generated sprites and cleans the edge. `clean` does the whole pass; `key`, `fringe` and `despill` do one step each. `clean --input sprite.png --out clean.png [--chroma '#00FF00'] [--tolerance N] [--keep-largest]`, or `--input dir --out-dir out` for a folder.",
@@ -633,6 +623,11 @@ export const HOSTED_ASSET_TOOLS = {
     description:
       "Puts a reference shot beside a game capture at one height, plus a blurred twin that compares value and colour blocking, for look reviews. `--ref ref.png --game shot.png --out comparison.png [--height 512] [--blur 12]`.",
     title: "Compare a capture with its reference",
+  },
+  "inspect-image": {
+    description:
+      "Reports PNG sizes, and what a spritesheet's cells hold: the grid, which cells have art, and faulty frames (blank, cut off at the cell edge, off the baseline, out of scale, facing the wrong way). `sheet.png --frame 64x64 [--json] [--strict]` for a sheet, or files and folders without `--frame` for sizes alone; a sheet with its pack-spritesheet JSON beside it needs no `--frame`. `--strict` fails on a faulty frame.",
+    title: "Inspect images and spritesheets",
   },
   "manifest-check": {
     description:
@@ -649,11 +644,6 @@ export const HOSTED_ASSET_TOOLS = {
       "Pads every frame of an animation onto one canvas size with a shared feet baseline, so frames stop jumping. `--input-dir frames --out-dir out [--canvas 256x256] [--target-height N] [--pad N] [--no-upscale]`.",
     title: "Put frames on one canvas",
   },
-  "normalize-factory": {
-    description:
-      "Strips generator metadata (sculptComponent, actionProfile) from image-to-threejs factory TypeScript, in place. `factory.ts… [--keep-action-profile]`.",
-    title: "Strip metadata from a three.js factory",
-  },
   "pack-spritesheet": {
     description:
       "Packs a folder of frames into one spritesheet PNG and a JSON atlas an engine loads. `--input-dir frames --out sheet.png --json-out sheet.json [--columns N] [--fps 12] [--action walk] [--glob '*.png']`. Follows process-sheet in the pose-board flow.",
@@ -661,13 +651,8 @@ export const HOSTED_ASSET_TOOLS = {
   },
   "pixel-snapper": {
     description:
-      "Snaps a generated image onto a true low-resolution pixel grid with a reduced palette, so fake pixel art becomes real pixel art. `in.png out.png [--k-colors 16] [--seed N] [--strict]`.",
+      "Snaps a generated image onto a true low-resolution pixel grid with a reduced palette, so fake pixel art becomes real pixel art. `in.png out.png [--k-colors 16] [--seed N] [--strict]`. For a spritesheet add its grid, `--cols N --rows N`: every cell lands on one shared pixel grid and palette, 256 colours by default.",
     title: "Snap an image to a pixel grid",
-  },
-  "pixel-snapper-sheet": {
-    description:
-      "Pixel-snaps each cell of a spritesheet whose grid is known, with one shared palette. `in.png out.png --cols N --rows N [--k-colors 16] [--seed N]`.",
-    title: "Snap a spritesheet to a pixel grid",
   },
   "process-sheet": {
     description:
@@ -680,30 +665,10 @@ export const HOSTED_ASSET_TOOLS = {
     noTool: "a pipeline of many steps, each driven from a shell on the project's files",
     title: "Rebuild an object as three.js code",
   },
-  "recover-component-frames": {
-    description:
-      "Recovers frames from a pose board whose cells bleed into each other, by connected components instead of a fixed grid. `board.png --rows 2 --cols 4 --out-dir frames [--frames 8] [--prefix walk] [--threshold N]`.",
-    title: "Recover frames from a messy pose board",
-  },
   "scale-image": {
     description:
-      "Reports PNG sizes, or scales one: `size a.png b.png…`, `upscale in.png out.png --factor 8` (nearest neighbour, for pixel art), `resize in.png out.png --size 128x128` (Lanczos).",
-    title: "Measure or scale a PNG",
-  },
-  "sheet-probe": {
-    description:
-      "Probes a spritesheet (or a folder of them) on a frame grid: rows, columns, occupied and empty cells. `sheet.png --frame 32x32 [--list] [--show-empty] [--json report.json]`.",
-    title: "Probe a spritesheet's grid",
-  },
-  "size-contract": {
-    description:
-      "Keeps a game's sprites at one scale: `derive --source anchor.png --out contract.json` measures a sprite size contract from an anchor, `audit --contract contract.json --frame-glob 'frames/*.png'` checks frames against it, `prompt --contract contract.json` writes the size wording for a generation prompt.",
-    title: "Derive or audit a sprite size contract",
-  },
-  sizes: {
-    description:
-      "Lists every image's pixel size under a folder. `[--root .] [--json sizes.json] [--csv sizes.csv]`.",
-    title: "List image sizes",
+      "Scales a PNG: `upscale in.png out.png --factor 8` (nearest neighbour, for pixel art), `resize in.png out.png --size 128x128` (Lanczos).",
+    title: "Scale a PNG",
   },
   "sprite-baseline": {
     description:
