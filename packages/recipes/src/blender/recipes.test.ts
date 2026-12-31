@@ -6,7 +6,7 @@ import { after, before, describe, test } from "node:test";
 
 import type { Document } from "@gltf-transform/core";
 import { NodeIO } from "@gltf-transform/core";
-import { KHRONOS_EXTENSIONS } from "@gltf-transform/extensions";
+import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { z } from "zod";
 
 import { findTools, runRecipe } from "../index.ts";
@@ -19,7 +19,7 @@ const at = (name: string) => path.join(dir, name);
 const py = (name: string) => JSON.stringify(at(name));
 
 const read = async (file: string) =>
-  await new NodeIO().registerExtensions(KHRONOS_EXTENSIONS).read(file);
+  await new NodeIO().registerExtensions(ALL_EXTENSIONS).read(file);
 
 const execute = async (name: string, code: string) => {
   const { outputs } = await runRecipe("blender-execute-code", {
@@ -444,6 +444,60 @@ assert bones["LeftThumb1"].head.y < bones["LeftHand"].head.y
 curl("gun_aim", "Right")
 apart = (bones["LeftGrip"].head - bones["RightGrip"].head).length
 assert apart < 0.08, apart
+`,
+    );
+  });
+
+  test("a glove's spread fingers bend one by one, and a big boot doesn't hold up a knee", async () => {
+    await execute(
+      "glove",
+      `${FIGURE}
+for side in (1, -1):
+    wrist, way = Vector((side * 0.55, 0, 1.0)), Vector((side * 0.69, 0, -0.72)).normalized()
+    limb(wrist, wrist + way * 0.08, 0.1)
+    for y in (-0.15, 0, 0.15):
+        limb(wrist + way * 0.08, wrist + way * 0.24 + Vector((0, y, 0)), 0.08)
+    limb(wrist, wrist + way * 0.02 + Vector((0, -0.18, 0)), 0.06)
+    limb((side * 0.13, -0.08, 0.07), (side * 0.13, -0.14, 0.07), 0.16)
+bpy.ops.object.select_all(action="SELECT")
+bpy.context.view_layer.objects.active = bpy.context.scene.objects[0]
+bpy.ops.object.join()
+remesh = bpy.context.object.modifiers.new("remesh", "REMESH")
+remesh.mode, remesh.voxel_size = "VOXEL", 0.02
+bpy.ops.export_scene.gltf(filepath=${py("glove.glb")}, export_apply=True)
+`,
+    );
+
+    const { result } = await runRecipe("rig", {
+      params: { clips: ["death"], preview: false },
+      files: { model_url: at("glove.glb") },
+      out: at("glove-rig"),
+    });
+
+    assert.doesNotMatch(JSON.stringify(result), /hand is/u);
+
+    await execute(
+      "glove-check",
+      `
+import bpy
+import numpy as np
+bpy.ops.import_scene.gltf(filepath=${py("glove-rig/model.glb")}, disable_bone_shape=True)
+rig = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
+for side in ("Left", "Right"):
+    for finger in ("Fingers1", "FingersB1", "FingersC1"):
+        assert side + finger in rig.pose.bones, [b.name for b in rig.pose.bones]
+for track in rig.animation_data.nla_tracks:
+    track.mute = True
+death = bpy.data.actions["death"]
+rig.animation_data.action = death
+rig.animation_data.action_slot = death.slots[0]
+heights = []
+for frame in range(int(death.frame_range[1])):
+    bpy.context.scene.frame_set(frame)
+    bones = rig.pose.bones
+    if bones["Hips"].head.z > 0.3:
+        heights.append(min(bones[s + "Leg"].head.z for s in ("Left", "Right")))
+assert min(heights) < 0.11, min(heights)
 `,
     );
   });

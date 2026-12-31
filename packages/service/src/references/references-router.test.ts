@@ -630,12 +630,10 @@ describe("references", () => {
 
   test("a capture past the job limit waits, and starts once a slot is free", async () => {
     const first = await add();
-    await add();
-    await add();
-    await add();
+    await Promise.all(Array.from({ length: 7 }, async () => await add()));
     const waiting = await add();
 
-    assert.equal(jobs.size, 4);
+    assert.equal(jobs.size, 8);
     assert.equal(waiting.status, "processing");
 
     const row = await db.query.reference.findFirst({ where: { id: first.id } });
@@ -648,7 +646,7 @@ describe("references", () => {
     assert.equal(failed.error, "no video");
 
     await process(waiting.id);
-    assert.equal(jobs.size, 5);
+    assert.equal(jobs.size, 9);
   });
 
   test("a capture whose job is gone fails instead of being followed for ever", async () => {

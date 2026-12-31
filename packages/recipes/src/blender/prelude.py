@@ -78,7 +78,8 @@ def import_model(path):
     return objects, actions
 
 
-def export_glb(path, objects=None):
+def export_glb(path, objects=None, baked=False):
+    """Writes a GLB. Freshly baked maps go out as WebP, a fifth of their weight as PNG."""
     bpy.ops.object.select_all(action="DESELECT")
     if objects is not None:
         for o in objects:
@@ -92,7 +93,8 @@ def export_glb(path, objects=None):
         export_animations=True,
         export_animation_mode="ACTIONS",
         export_force_sampling=True,
-        export_image_format="AUTO",
+        export_image_format="WEBP" if baked else "AUTO",
+        export_image_quality=95,
     )
 
 
