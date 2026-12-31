@@ -142,9 +142,9 @@ const addSpark = async (page: Page, baseUrl: string, name: string) => {
     throw new Error(`no admin session: HTTP ${signedIn.status()}`);
   }
 
-  const added = await page.request.post(`${baseUrl}/api/v1/references/addEffect`, {
+  const added = await page.request.post(`${baseUrl}/api/v1/references/addPrefab`, {
     data: {
-      effect: {
+      prefab: {
         controls: [],
         cost: { draw_calls: 1, particles: 0 },
         credit: null,
@@ -166,7 +166,7 @@ const addSpark = async (page: Page, baseUrl: string, name: string) => {
   });
 
   if (!added.ok()) {
-    throw new Error(`the effect was not added: HTTP ${added.status()} ${await added.text()}`);
+    throw new Error(`the prefab was not added: HTTP ${added.status()} ${await added.text()}`);
   }
 };
 
@@ -417,7 +417,7 @@ export const FLOWS = {
       "apps/web/src/components/references/reference-grid.tsx",
       "apps/web/src/components/references/reference-detail.tsx",
       "apps/web/src/routes/_site/references.$id.tsx",
-      "packages/service/src/references/reference-effects.ts",
+      "packages/service/src/references/reference-prefabs.ts",
       "packages/service/src/references/reference-store.ts",
     ],
     route: "/references",

@@ -31,9 +31,9 @@ const MAX_LISTED = 50;
 
 const FILTERS = [
   { kind: undefined, label: "All" },
-  { kind: "effect", label: "Effects" },
+  { kind: "prefab", label: "Prefabs" },
   { kind: "model", label: "Models" },
-  { kind: "clip", label: "Clips" },
+  { kind: "capture", label: "Captures" },
 ] as const;
 
 type Kind = (typeof REFERENCE_KINDS)[number];

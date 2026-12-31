@@ -232,7 +232,7 @@ export interface ReferenceSheet {
   step_ms: number;
 }
 
-/** What a finished cut of a clip measured. */
+/** What a finished cut of a recording measured. */
 export interface ReferenceCut {
   duration_ms: number;
   fps: number;
@@ -246,8 +246,8 @@ export interface ReferenceTiming {
   what: string;
 }
 
-/** What an agent needs to use an effect, beside the columns every reference has. */
-export interface ReferenceEffectDetails {
+/** What an agent needs to use a prefab, beside the columns every reference has. */
+export interface ReferencePrefabDetails {
   controls: { default: string; name: string; what: string }[];
   cost: { draw_calls: number; particles: number };
   credit: { license: string; name: string; url: string } | null;
@@ -266,28 +266,35 @@ export interface ReferenceModelDetails {
   usage: string;
 }
 
+/** Who made a capture, and its file when it is a screenshot rather than a recording. */
+export interface ReferenceCaptureDetails {
+  credit: { license?: string; name: string; url: string } | null;
+  screenshot: string | null;
+}
+
 /**
  * The references library, one row each, of any `kind`. Every row has a name,
  * a description, tags, timings and a `visibility`: a `private` one is for
  * admins, a `public` one is in every agent's search and on the site. Files are
  * in R2 under `references/{id}/{bundle}/`, and a folder there never changes.
  *
- * An `effect` is code an agent copies into a game, always `ready`, with
+ * A `prefab` is code an agent copies into a game, always `ready`, with
  * `engine` and `details` set. Its author picks its `id`, and uploading that id
  * again points the row at the new files.
  *
  * A `model` is a 3D model an agent loads into a game. It is stored the same way,
  * with a GLB for code and no `engine`.
  *
- * A `clip` is a recorded moment of a game to study. `status` is where its cut
- * is: `processing`, then `ready` or `failed`, and `processing` again when it is
- * cut anew. `cut` and `bundle` are the last finished cut's, so a clip being cut
- * again keeps showing the old one.
+ * A `capture` is a game to study. One that is a screenshot is `ready` at once,
+ * with its file named in `details`. One that is a recording has a `sourceUrl`,
+ * and `status` is where its cut is: `processing`, then `ready` or `failed`, and
+ * `processing` again when it is cut anew. `cut` and `bundle` are the last
+ * finished cut's, so a recording being cut again keeps showing the old one.
  */
 export const reference = sqliteTable(
   "reference",
   {
-    /** The folder of files it serves: an effect's or a model's last upload, or the job that made a clip's last cut. */
+    /** The folder of files it serves: a reference's last upload, or the job that made a recording's last cut. */
     bundle: text("bundle"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
@@ -297,21 +304,21 @@ export const reference = sqliteTable(
     cut: text("cut", { mode: "json" }).$type<ReferenceCut>(),
     description: text("description").default("").notNull(),
     details: text("details", { mode: "json" }).$type<
-      ReferenceEffectDetails | ReferenceModelDetails
+      ReferenceCaptureDetails | ReferenceModelDetails | ReferencePrefabDetails
     >(),
-    /** Ids of effects that do what a clip shows. */
-    effects: text("effects", { mode: "json" }).$type<string[]>().default([]).notNull(),
     engine: text("engine", { enum: ["three", "phaser"] }),
     error: text("error"),
-    /** The game a clip was recorded in, credited beside it. */
+    /** The game a capture is from, credited beside it. */
     game: text("game").default("").notNull(),
     id: text("id").primaryKey().notNull(),
-    /** The media job cutting a clip's frames; null while it waits for a slot. */
+    /** The media job cutting a recording's frames; null while it waits for a slot. */
     jobId: text("job_id"),
-    kind: text("kind", { enum: ["effect", "model", "clip"] }).notNull(),
+    kind: text("kind", { enum: ["prefab", "model", "capture"] }).notNull(),
     momentSeconds: real("moment_seconds"),
     name: text("name").default("").notNull(),
-    /** The recording a clip is cut from. */
+    /** Ids of prefabs that do what a capture shows. The column keeps the name from when they were called effects. */
+    prefabs: text("effects", { mode: "json" }).$type<string[]>().default([]).notNull(),
+    /** The recording a capture is cut from; null for a screenshot. */
     sourceUrl: text("source_url"),
     status: text("status", { enum: ["processing", "ready", "failed"] }).notNull(),
     tags: text("tags", { mode: "json" }).$type<string[]>().default([]).notNull(),

@@ -38,28 +38,47 @@ const checkUpdate = (
   row: ReferenceRow,
   input: Omit<z.infer<typeof referencesUpdateInput>, "id">,
 ) => {
-  const { effects, game, take } = input;
+  const { credit, game, prefabs, take } = input;
 
-  if (row.kind !== "clip" && [effects, game, take].some((value) => value !== undefined)) {
-    throw new ORPCError("BAD_REQUEST", { message: "Only a clip has effects, a game or a take." });
+  if (
+    row.kind !== "capture" &&
+    [credit, game, prefabs, take].some((value) => value !== undefined)
+  ) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: "Only a capture's credit, game, prefabs and take can be edited.",
+    });
   }
 
-  const isUnfinished = row.kind === "clip" && row.cut === null;
+  const isUnfinished = row.kind === "capture" && row.bundle === null;
 
   if (input.visibility === "public" && (isUnfinished || (input.name ?? row.name) === "")) {
     throw new ORPCError("PRECONDITION_FAILED", {
-      message: "A clip needs its frames and a name before it is published.",
+      message: "A capture needs a name, and a recording its frames, before it is published.",
     });
   }
 };
 
+const withCredit = (
+  { details }: ReferenceRow,
+  credit: z.infer<typeof referencesUpdateInput>["credit"],
+) =>
+  credit === undefined || details === null || !("screenshot" in details)
+    ? {}
+    : { details: { ...details, credit } };
+
 /** Edits a reference, or changes who sees it. */
 export const updateReference = async (
   context: ORPCContext,
-  { id, ...values }: z.infer<typeof referencesUpdateInput>,
+  { credit, id, ...values }: z.infer<typeof referencesUpdateInput>,
 ) => {
-  checkUpdate(await findReference(context, id), values);
-  await context.db.update(reference).set(values).where(eq(reference.id, id));
+  const row = await findReference(context, id);
+  checkUpdate(row, { credit, ...values });
+
+  await context.db
+    .update(reference)
+    .set({ ...values, ...withCredit(row, credit) })
+    .where(eq(reference.id, id));
+
   await syncSearch(context);
 
   return await findReference(context, id);

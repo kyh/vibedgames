@@ -158,7 +158,7 @@ const PREVIEW = base64(0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70);
 const RING = 'import { spread } from "../layers.ts";\nexport const ring = spread;';
 
 const ringUpload = (name = "Shockwave ring") => ({
-  effect: {
+  prefab: {
     controls: [],
     cost: { draw_calls: 2, particles: 40 },
     credit: null,
@@ -239,8 +239,8 @@ const contextAs = (role: string, token = "session-token") => {
 
 const admin = contextAs("admin");
 
-const add = async (input: { effects?: string[]; name?: string } = {}) =>
-  await call(referencesRouter.addClip, { video_url: VIDEO, ...input }, { context: admin });
+const add = async (input: { prefabs?: string[]; name?: string } = {}) =>
+  await call(referencesRouter.addCapture, { video_url: VIDEO, ...input }, { context: admin });
 
 const finishJob = async (id: string) => {
   const row = await db.query.reference.findFirst({ where: { id } });
@@ -255,7 +255,7 @@ const finishJob = async (id: string) => {
 const process = async (id: string) =>
   await call(referencesRouter.process, { id, wait_seconds: 0 }, { context: admin });
 
-const search = async (input: { query?: string; kind?: "clip" | "effect" | "model" } = {}) =>
+const search = async (input: { query?: string; kind?: "capture" | "prefab" | "model" } = {}) =>
   await call(referencesRouter.search, input, { context: admin });
 
 beforeEach(async () => {
@@ -272,7 +272,7 @@ beforeEach(async () => {
 });
 
 const addRing = async (name?: string) =>
-  await call(referencesRouter.addEffect, ringUpload(name), { context: admin });
+  await call(referencesRouter.addPrefab, ringUpload(name), { context: admin });
 
 const spinner = () => {
   const json = JSON.stringify({
@@ -342,7 +342,7 @@ const visibilities = async () => {
 };
 
 describe("references", () => {
-  test("an effect is found by its words and comes back with its source once published", async () => {
+  test("a prefab is found by its words and comes back with its source once published", async () => {
     const draft = await addRing();
     assert.equal(draft.visibility, "private");
     const hidden = await search({ query: "heavy impact" });
@@ -367,7 +367,7 @@ describe("references", () => {
       { context: contextAs("user") },
     );
 
-    assert.ok(opened.kind === "effect");
+    assert.ok(opened.kind === "prefab");
     assert.deepEqual(opened.files, ringUpload().files);
 
     const stored = await bucket.get(
@@ -377,7 +377,7 @@ describe("references", () => {
     assert.equal(stored?.size, 4);
   });
 
-  test("uploading an effect again replaces it at once and keeps who can see it", async () => {
+  test("uploading a prefab again replaces it at once and keeps who can see it", async () => {
     const first = await addRing("First");
     const firstBundle = await bundleOf(first.id);
     const second = await addRing("Second");
@@ -405,12 +405,12 @@ describe("references", () => {
     assert.equal(await bucket.head(thirdFile), null);
   });
 
-  test("a refused upload leaves the effect it would replace alone", async () => {
+  test("a refused upload leaves the prefab it would replace alone", async () => {
     const { id } = await publishRing("First");
     const bundle = await bundleOf(id);
 
     await assert.rejects(
-      call(referencesRouter.addEffect, { ...ringUpload(), sheet: PREVIEW }, { context: admin }),
+      call(referencesRouter.addPrefab, { ...ringUpload(), sheet: PREVIEW }, { context: admin }),
       { code: "BAD_REQUEST" },
     );
 
@@ -463,7 +463,7 @@ describe("references", () => {
     assert.deepEqual(await db.select().from(searchEntry), []);
   });
 
-  test("an effect's text can be edited, but not given what only a clip has", async () => {
+  test("a prefab's text can be edited, but not given what only a capture has", async () => {
     const { id } = await publishRing();
 
     const edited = await call(
@@ -480,7 +480,7 @@ describe("references", () => {
     );
   });
 
-  test("an effect with missing code or a wrong picture is refused and leaves nothing behind", async () => {
+  test("a prefab with missing code or a wrong picture is refused and leaves nothing behind", async () => {
     const upload = ringUpload();
 
     const refused = [
@@ -493,7 +493,7 @@ describe("references", () => {
 
     await Promise.all(
       refused.map(async (input) => {
-        await assert.rejects(call(referencesRouter.addEffect, input, { context: admin }), {
+        await assert.rejects(call(referencesRouter.addPrefab, input, { context: admin }), {
           code: "BAD_REQUEST",
         });
       }),
@@ -502,14 +502,14 @@ describe("references", () => {
     assert.deepEqual(await visibilities(), {});
   });
 
-  test("only an admin adds effects, and an API key cannot change who sees one", async () => {
+  test("only an admin adds prefabs, and an API key cannot change who sees one", async () => {
     await assert.rejects(
-      call(referencesRouter.addEffect, ringUpload(), { context: contextAs("user") }),
+      call(referencesRouter.addPrefab, ringUpload(), { context: contextAs("user") }),
       { code: "FORBIDDEN" },
     );
 
     const keyed = contextAs("admin", `${API_KEY_SESSION_PREFIX}key-1`);
-    const { id } = await call(referencesRouter.addEffect, ringUpload(), { context: keyed });
+    const { id } = await call(referencesRouter.addPrefab, ringUpload(), { context: keyed });
 
     await assert.rejects(
       call(referencesRouter.update, { id, visibility: "public" }, { context: keyed }),
@@ -549,7 +549,7 @@ describe("references", () => {
     const { references } = await call(referencesRouter.list, undefined, { context: admin });
     assert.deepEqual(
       references.map(({ id, kind }) => [id, kind]),
-      [["shockwave-ring", "effect"]],
+      [["shockwave-ring", "prefab"]],
     );
   });
 
@@ -562,7 +562,7 @@ describe("references", () => {
     assert.deepEqual(found.tags, ["ground", "impact"]);
   });
 
-  test("a new clip stays processing while its job runs, and nobody finds it", async () => {
+  test("a new capture stays processing while its job runs, and nobody finds it", async () => {
     const added = await add({ name: "Swing" });
 
     assert.equal(added.status, "processing");
@@ -572,11 +572,11 @@ describe("references", () => {
     const followed = await process(added.id);
     assert.equal(followed.status, "processing");
     assert.equal(jobs.size, 1, "following a job does not start another");
-    const found = await search({ kind: "clip" });
+    const found = await search({ kind: "capture" });
     assert.deepEqual(found.references, []);
   });
 
-  test("a clip past the job limit waits, and starts once a slot is free", async () => {
+  test("a capture past the job limit waits, and starts once a slot is free", async () => {
     const first = await add();
     await add();
     await add();
@@ -599,7 +599,7 @@ describe("references", () => {
     assert.equal(jobs.size, 5);
   });
 
-  test("a clip whose job is gone fails instead of being followed for ever", async () => {
+  test("a capture whose job is gone fails instead of being followed for ever", async () => {
     const added = await add();
     jobs.clear();
 
@@ -609,14 +609,14 @@ describe("references", () => {
     assert.match(lost.error ?? "", /cut them again/u);
   });
 
-  test("only an admin adds clips, and an API key adds but never publishes", async () => {
+  test("only an admin adds captures, and an API key adds but never publishes", async () => {
     await assert.rejects(
-      call(referencesRouter.addClip, { video_url: VIDEO }, { context: contextAs("user") }),
+      call(referencesRouter.addCapture, { video_url: VIDEO }, { context: contextAs("user") }),
       { code: "FORBIDDEN" },
     );
 
     const keyed = contextAs("admin", `${API_KEY_SESSION_PREFIX}key-1`);
-    const added = await call(referencesRouter.addClip, { video_url: VIDEO }, { context: keyed });
+    const added = await call(referencesRouter.addCapture, { video_url: VIDEO }, { context: keyed });
 
     await assert.rejects(
       call(referencesRouter.update, { id: added.id, visibility: "public" }, { context: keyed }),
@@ -624,10 +624,10 @@ describe("references", () => {
     );
   });
 
-  test("a recording from another host is refused and leaves no clip behind", async () => {
+  test("a recording from another host is refused and leaves no capture behind", async () => {
     await assert.rejects(
       call(
-        referencesRouter.addClip,
+        referencesRouter.addCapture,
         { video_url: "https://example.com/clip.mp4" },
         { context: admin },
       ),
@@ -637,8 +637,8 @@ describe("references", () => {
     assert.deepEqual(await visibilities(), {});
   });
 
-  test("a cut clip is drafted, published, found, and opened with its sheets", async () => {
-    const added = await add({ effects: ["hit-burst"], name: "My own name" });
+  test("a cut capture is drafted, published, found, and opened with its sheets", async () => {
+    const added = await add({ prefabs: ["hit-burst"], name: "My own name" });
     const jobId = await finishJob(added.id);
     const cut = await process(added.id);
 
@@ -646,10 +646,10 @@ describe("references", () => {
     assert.equal(cut.visibility, "private");
     assert.equal(cut.reference?.name, "My own name", "a drafted name never replaces a written one");
     assert.equal(cut.reference.description, DRAFT.description);
-    assert.ok(cut.reference.kind === "clip");
-    assert.deepEqual(cut.reference.effects, ["hit-burst"]);
+    assert.ok(cut.reference.kind === "capture");
+    assert.deepEqual(cut.reference.prefabs, ["hit-burst"]);
     assert.deepEqual(cut.reference.tags, ["impact", "melee"]);
-    const drafts = await search({ kind: "clip" });
+    const drafts = await search({ kind: "capture" });
     assert.deepEqual(drafts.references, []);
 
     await call(
@@ -663,10 +663,10 @@ describe("references", () => {
     assert.equal(found.references[0].game, "Lunerfall");
 
     const opened = await call(referencesRouter.get, { id: added.id }, { context: admin });
-    assert.ok(opened.kind === "clip");
-    assert.equal(opened.moment.start_ms, 800);
+    assert.ok(opened.kind === "capture");
+    assert.equal(opened.recording?.moment.start_ms, 800);
     assert.equal(
-      opened.moment.url,
+      opened.recording?.moment.url,
       `https://www.vibedgames.com/references/media/${added.id}/${jobId}/moment.jpg`,
     );
 
@@ -678,7 +678,81 @@ describe("references", () => {
     assert.equal(new TextDecoder().decode(await stored.arrayBuffer()), "bytes of moment.jpg");
   });
 
-  test("a clip still gets its frames when no text could be drafted", async () => {
+  test("a screenshot is ready at once, drafted, credited, and opened as a picture", async () => {
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+    const upload = `files/${crypto.randomUUID()}/hud.png`;
+    await bucket.put(upload, png);
+    const credit = { name: "Team Cherry", url: "https://www.teamcherry.com.au" };
+
+    const added = await call(
+      referencesRouter.addCapture,
+      { credit, game: "Hollow Knight", image_url: `${SITE}/${upload}`, tags: ["hud"] },
+      { context: admin },
+    );
+
+    assert.equal(added.status, "ready");
+    assert.equal(added.visibility, "private");
+    assert.equal(added.name, DRAFT.name);
+    assert.deepEqual(added.reference?.tags, ["hud"], "a drafted tag never replaces a written one");
+    assert.equal(jobs.size, 0);
+
+    await show(added.id, "public");
+    const found = await search({ kind: "capture" });
+    assert.equal(found.references[0]?.video_url, null);
+    assert.deepEqual(found.references[0].credit, credit);
+
+    const opened = await call(referencesRouter.get, { id: added.id }, { context: admin });
+    assert.ok(opened.kind === "capture");
+    assert.equal(opened.recording, null);
+    const key = referenceMediaKey(opened.image_url.replace(`${SITE}/references/media/`, "")) ?? "";
+    assert.ok(key.endsWith("/screenshot.png"));
+    const stored = await bucket.get(key);
+    assert.deepEqual(new Uint8Array((await stored?.arrayBuffer()) ?? new ArrayBuffer()), png);
+
+    await assert.rejects(
+      call(referencesRouter.recut, { id: added.id, moment_seconds: 1 }, { context: admin }),
+      { code: "NOT_FOUND" },
+    );
+  });
+
+  test("a capture is one picture or one recording, and a picture has to be one", async () => {
+    const image = `files/${crypto.randomUUID()}/notes.png`;
+    await bucket.put(image, "not a picture");
+
+    for (const input of [
+      {},
+      { image_url: `${SITE}/${image}`, video_url: VIDEO },
+      { image_url: `${SITE}/${image}` },
+      { image_url: "https://example.com/hud.png" },
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- each one is refused before the next is sent
+      await assert.rejects(call(referencesRouter.addCapture, input, { context: admin }), {
+        code: "BAD_REQUEST",
+      });
+    }
+
+    assert.deepEqual(await visibilities(), {});
+  });
+
+  test("a capture's creator can be set, kept and cleared", async () => {
+    const { id } = await add();
+    const credit = { name: "Kai", url: "https://github.com/kyh" };
+
+    const creatorAfter = async (change: { credit?: typeof credit | null; game?: string }) => {
+      await call(referencesRouter.update, { id, ...change }, { context: admin });
+      await finishJob(id);
+
+      const cut = await process(id);
+
+      return cut.reference?.credit;
+    };
+
+    assert.deepEqual(await creatorAfter({ credit }), credit);
+    assert.deepEqual(await creatorAfter({ game: "Lunerfall" }), credit);
+    assert.equal(await creatorAfter({ credit: null }), null);
+  });
+
+  test("a capture still gets its frames when no text could be drafted", async () => {
     draftAnswer = "I cannot help with that.";
     const added = await add();
     await finishJob(added.id);
@@ -701,7 +775,7 @@ describe("references", () => {
     );
 
     assert.equal(moving.status, "processing");
-    const stillFound = await search({ kind: "clip" });
+    const stillFound = await search({ kind: "capture" });
     assert.equal(stillFound.total, 1);
     const old = `references/${added.id}/${firstCut}/clip.mp4`;
     assert.ok(await bucket.head(old));
@@ -716,7 +790,7 @@ describe("references", () => {
 
     await call(referencesRouter.delete, { id: added.id }, { context: admin });
     assert.equal(await bucket.head(`references/${added.id}/${secondCut}/clip.mp4`), null);
-    const left = await search({ kind: "clip" });
+    const left = await search({ kind: "capture" });
     assert.equal(left.total, 0);
   });
 
@@ -751,7 +825,7 @@ describe("references", () => {
     assert.equal(await bucket.head(`references/${added.id}/${staleCut}/clip.mp4`), null);
   });
 
-  test("text typed while a clip is being cut is kept", async () => {
+  test("text typed while a capture is being cut is kept", async () => {
     const added = await add();
     await finishJob(added.id);
 
@@ -765,7 +839,7 @@ describe("references", () => {
     assert.equal(cut.reference?.description, DRAFT.description);
   });
 
-  test("a clip is not published before it has frames", async () => {
+  test("a capture is not published before it has frames", async () => {
     const added = await add({ name: "Swing" });
 
     await assert.rejects(
@@ -776,16 +850,16 @@ describe("references", () => {
 });
 
 describe("media paths", () => {
-  test("only a clip's four files, two pictures and a model have a key", () => {
+  test("only a capture's four files, two pictures and a model have a key", () => {
     const cut = "rcp_tools_0f8fad5b-d9cb-469f-a165-70867728950e";
 
     assert.equal(
-      referenceMediaKey(`clip-0123456789ab/${cut}/clip.mp4`),
-      `references/clip-0123456789ab/${cut}/clip.mp4`,
+      referenceMediaKey(`capture-0123456789ab/${cut}/clip.mp4`),
+      `references/capture-0123456789ab/${cut}/clip.mp4`,
     );
-    assert.equal(referenceMediaKey(`clip-0123456789ab/${cut}/other.mp4`), null);
+    assert.equal(referenceMediaKey(`capture-0123456789ab/${cut}/other.mp4`), null);
     assert.equal(referenceMediaKey(`../games/x/${cut}/clip.mp4`), null);
-    assert.equal(referenceMediaKey(`clip-0123456789ab/../../games/clip.mp4`), null);
+    assert.equal(referenceMediaKey(`capture-0123456789ab/../../games/clip.mp4`), null);
     assert.equal(
       referenceMediaKey("hit-burst/0123456789ab/preview.mp4"),
       "references/hit-burst/0123456789ab/preview.mp4",

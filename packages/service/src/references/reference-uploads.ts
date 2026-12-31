@@ -6,8 +6,9 @@ import { eq } from "drizzle-orm";
 import type { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
+import { readBytesBounded } from "../generate/provider-io.ts";
 import { deletePrefix } from "../storage/signed-urls.ts";
-import { storageOf } from "../storage/stored-files.ts";
+import { keyOfStoredUrl, openFile, storageOf } from "../storage/stored-files.ts";
 import { referencePrefix } from "./reference-media.ts";
 import { findReference } from "./reference-store.ts";
 import { syncSearch } from "./search-entries.ts";
@@ -16,10 +17,30 @@ const JPEG_START = [0xff, 0xd8, 0xff];
 const MP4_BRAND = [0x66, 0x74, 0x79, 0x70];
 const MP4_BRAND_AT = 4;
 
-const holds = (bytes: Uint8Array, wanted: readonly number[], at = 0) =>
+/** Whether a file has these bytes at a place in it. */
+export const holds = (bytes: Uint8Array, wanted: readonly number[], at = 0) =>
   wanted.every((value, i) => bytes[at + i] === value);
 
 export const invalid = (message: string) => new ORPCError("BAD_REQUEST", { message });
+
+/** Reads a file `generate.upload` took in; any other address is refused. */
+export const readUpload = async (
+  context: ORPCContext,
+  url: string,
+  { max, name }: { max: number; name: string },
+) => {
+  if (keyOfStoredUrl(context, url) === null) {
+    throw invalid(`Upload ${name} first, and pass the \`fileUrl\` generate upload returned.`);
+  }
+
+  const response = await openFile(context, url);
+
+  if (!response.ok) {
+    throw invalid(`${name} could not be read (${response.status}).`);
+  }
+
+  return await readBytesBounded(response, max, name);
+};
 
 interface UploadedFile {
   body: string | Uint8Array;
@@ -51,8 +72,19 @@ export const picturesOf = ({
 
 type Upload = Pick<
   typeof reference.$inferInsert,
-  "createdBy" | "description" | "details" | "engine" | "id" | "name" | "tags" | "timings"
-> & { kind: "effect" | "model" };
+  | "createdBy"
+  | "description"
+  | "details"
+  | "engine"
+  | "game"
+  | "id"
+  | "kind"
+  | "name"
+  | "prefabs"
+  | "tags"
+  | "take"
+  | "timings"
+>;
 
 /**
  * Stores an upload as its reference: a new one is private, and one the library

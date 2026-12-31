@@ -12,7 +12,7 @@ Vibedgames helps AI agents build AAA-quality games. An agent needs three things 
 
 1. **Terminology.** The right studio term points an agent at the right work. Our [skills](./skills) teach it the terms, with the steps and numbers behind them.
 2. **Tools.** A game is more than code. The MCP server and the `vg` CLI let an agent generate art and audio, model in Blender, process assets and playtest the result.
-3. **References.** Agents do better with a finished example than a description of one: a prebuilt effect or a rigged character to start from, or a gameplay clip that shows how a moment should feel. Agents find both with `vg references search`, and anyone can browse them at [vibedgames.com/references](https://www.vibedgames.com/references).
+3. **References.** Agents do better with a finished example than a description of one: a prefab (ready-made code, such as an effect) or a rigged character to start from, or a capture of a game that shows how a moment should look and feel. Agents find them with `vg references search`, and anyone can browse them at [vibedgames.com/references](https://www.vibedgames.com/references).
 
 The [games](./games) are what comes out: they show what an agent can build on the platform, and they are how players find it.
 

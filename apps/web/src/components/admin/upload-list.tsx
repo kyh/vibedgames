@@ -8,7 +8,7 @@ import { ENGINE_NAMES } from "#/lib/engine-names.ts";
 import { useORPC } from "#/lib/orpc.tsx";
 import { useRefreshReferences } from "#/lib/use-refresh-references.ts";
 
-type Uploaded = Extract<NonNullable<ManagedReference["reference"]>, { kind: "effect" | "model" }>;
+type Uploaded = Extract<NonNullable<ManagedReference["reference"]>, { kind: "prefab" | "model" }>;
 
 const UploadRow = ({ listed, uploaded }: { listed: ManagedReference; uploaded: Uploaded }) => {
   const orpc = useORPC();
@@ -21,7 +21,7 @@ const UploadRow = ({ listed, uploaded }: { listed: ManagedReference; uploaded: U
   return (
     <ReferenceRow
       reference={listed}
-      made={uploaded.kind === "effect" ? ENGINE_NAMES[uploaded.engine] : undefined}
+      made={uploaded.kind === "prefab" ? ENGINE_NAMES[uploaded.engine] : undefined}
     >
       <video
         src={uploaded.video_url}
@@ -55,7 +55,7 @@ const UploadRow = ({ listed, uploaded }: { listed: ManagedReference; uploaded: U
   );
 };
 
-/** Every effect, or every model, to look at, publish or delete; they come from `vg references add`. */
+/** Every prefab, or every model, to look at, publish or delete; they come from `vg references add`. */
 export const UploadList = ({
   heading,
   references,
@@ -95,7 +95,7 @@ export const UploadList = ({
         {references.map(
           (listed) =>
             listed.reference !== null &&
-            listed.reference.kind !== "clip" && (
+            listed.reference.kind !== "capture" && (
               <UploadRow key={listed.id} listed={listed} uploaded={listed.reference} />
             ),
         )}

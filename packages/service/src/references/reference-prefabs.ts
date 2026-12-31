@@ -1,6 +1,6 @@
-import type { referencesAddEffectInput } from "@repo/contract/references/references-schema";
-import { effectFiles } from "@repo/contract/references/effect-files";
-import { effectReference } from "@repo/contract/references/references-schema";
+import type { referencesAddPrefabInput } from "@repo/contract/references/references-schema";
+import { prefabFiles } from "@repo/contract/references/prefab-files";
+import { prefabReference } from "@repo/contract/references/references-schema";
 import { ORPCError } from "@orpc/server";
 import type { z } from "zod";
 
@@ -12,9 +12,9 @@ import type { ReferenceRow } from "./reference-view.ts";
 
 const CODE = "files.json";
 
-const effectCode = effectReference.shape.files;
+const prefabCode = prefabReference.shape.files;
 
-/** The effect's code, as its upload stored it. */
+/** The prefab's code, as its upload stored it. */
 export const readCode = async (context: ORPCContext, row: ReferenceRow) => {
   const { bucket } = storageOf(context);
   const object = await bucket.get(`${referencePrefix(row.id, row.bundle ?? "")}${CODE}`);
@@ -23,30 +23,30 @@ export const readCode = async (context: ORPCContext, row: ReferenceRow) => {
     throw new ORPCError("NOT_FOUND", { message: `The code of "${row.name}" is missing.` });
   }
 
-  return effectCode.parse(JSON.parse(new TextDecoder().decode(await object.arrayBuffer())));
+  return prefabCode.parse(JSON.parse(new TextDecoder().decode(await object.arrayBuffer())));
 };
 
-const codeOf = ({ effect, files }: z.infer<typeof referencesAddEffectInput>) => {
+const codeOf = ({ prefab, files }: z.infer<typeof referencesAddPrefabInput>) => {
   const given = new Map(files.map(({ content, path }) => [path, content]));
 
   try {
-    return effectFiles(effect, (path) => given.get(path) ?? null);
+    return prefabFiles(prefab, (path) => given.get(path) ?? null);
   } catch (error) {
     throw invalid(error instanceof Error ? error.message : "Its code is incomplete.");
   }
 };
 
-/** Stores an effect with its code; see `storeUpload` for what becomes of one already there. */
-export const addEffect = async (
+/** Stores a prefab with its code; see `storeUpload` for what becomes of one already there. */
+export const addPrefab = async (
   context: ORPCContext,
-  input: z.infer<typeof referencesAddEffectInput>,
+  input: z.infer<typeof referencesAddPrefabInput>,
   createdBy: string,
 ) => {
-  const { description, engine, id, name, tags, timings, ...details } = input.effect;
+  const { description, engine, id, name, tags, timings, ...details } = input.prefab;
 
   return await storeUpload(
     context,
-    { createdBy, description, details, engine, id, kind: "effect", name, tags, timings },
+    { createdBy, description, details, engine, id, kind: "prefab", name, tags, timings },
     [
       ...picturesOf(input),
       { body: JSON.stringify(codeOf(input)), contentType: "application/json", name: CODE },

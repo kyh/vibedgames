@@ -3,12 +3,12 @@ import type { ListedReference } from "@repo/contract/references/references-schem
 import { ENGINE_NAMES } from "#/lib/engine-names.ts";
 
 export const KIND_NAMES = {
-  clip: "Clip",
-  effect: "Effect",
+  capture: "Capture",
+  prefab: "Prefab",
   model: "3D model",
 } satisfies Record<ListedReference["kind"], string>;
 
-/** The engine an effect is for, the game a clip is from, or that it is a 3D model. */
+/** The engine a prefab is for, the game a capture is from, or that it is a 3D model. */
 export const sourceOf = ({
   engine,
   game,

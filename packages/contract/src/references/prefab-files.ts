@@ -1,4 +1,4 @@
-import type { EffectMeta } from "./references-schema.ts";
+import type { PrefabMeta } from "./references-schema.ts";
 
 interface SourceFile {
   content: string;
@@ -28,20 +28,20 @@ const resolve = (from: string, to: string) => {
 const importsOf = ({ content, path }: SourceFile) =>
   Array.from(content.matchAll(RELATIVE_IMPORT), (match) => resolve(path, match.groups?.to ?? ""));
 
-/** The file an effect's code starts at. */
-export const effectEntry = (id: string) => `${id}/${id}.ts`;
+/** The file a prefab's code starts at. */
+export const prefabEntry = (id: string) => `${id}/${id}.ts`;
 
 /**
- * The files a game needs for one effect: its entry, everything that imports,
- * and for three.js the warm-up every such effect needs. `read` gives a file's
- * text by its path beside the effect's folder, or null when there is none.
+ * The files a game needs for one prefab: its entry, everything that imports,
+ * and for three.js the warm-up every such prefab needs. `read` gives a file's
+ * text by its path beside the prefab's folder, or null when there is none.
  */
-export const effectFiles = (
-  { engine, id }: Pick<EffectMeta, "engine" | "id">,
+export const prefabFiles = (
+  { engine, id }: Pick<PrefabMeta, "engine" | "id">,
   read: (path: string) => string | null,
 ) => {
   const found = new Map<string, SourceFile>();
-  const wanted = engine === "three" ? [effectEntry(id), WARM_UP] : [effectEntry(id)];
+  const wanted = engine === "three" ? [prefabEntry(id), WARM_UP] : [prefabEntry(id)];
 
   for (const path of wanted) {
     if (!found.has(path)) {

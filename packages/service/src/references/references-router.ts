@@ -1,8 +1,8 @@
 import { ORPCError } from "@orpc/server";
 
 import { os, rejectApiKey, requireAdmin, requireSession } from "../orpc.ts";
-import { addClip, advanceClip, recutClip } from "./reference-clips.ts";
-import { addEffect, readCode } from "./reference-effects.ts";
+import { addCapture, advanceRecording, recutRecording } from "./reference-captures.ts";
+import { addPrefab, readCode } from "./reference-prefabs.ts";
 import { addModel } from "./reference-models.ts";
 import { searchLibrary } from "./reference-search.ts";
 import {
@@ -17,27 +17,30 @@ const authed = os.references.use(requireSession);
 const contributor = authed.use(requireAdmin);
 const admin = authed.use(rejectApiKey).use(requireAdmin);
 
-const COPY_EFFECT =
+const COPY_PREFAB =
   "Copy the files into the game and import from there. Look at the sheet first, then set the colour, size and timing to the game's own look rather than shipping the defaults. Warm it during loading, and check it in the game at the real camera distance.";
 
 const LOAD_MODEL =
   "Download `model_url` into the game's public folder and load it as `usage` shows; look at the sheet first. Clone it for each character with SkeletonUtils, and play an animation by its name in `animations`. Its materials are plain: colour them to the game's own look.";
 
-const STUDY_CLIP =
+const STUDY_SCREENSHOT =
+  "Look at `image_url`. Take the composition, light, colour and how it stays readable; do not copy the game's art, characters or names. Then put a frame of your own beside it.";
+
+const STUDY_RECORDING =
   "Look at the moment sheet and read the timing off its labels. Take the timing, spacing and weight; do not copy the game's art, characters or names. Then compare your own frames with it at the same millisecond steps.";
 
 const searchGuidance = (found: number, input: { query: string }) =>
   found === 0
     ? `Nothing matches${input.query === "" ? "" : ` "${input.query}"`}. Try other words or a tag from \`tags\`; if the library has none, build it yourself from the vfx or game-feel skill.`
-    : "Open the closest ones with references get before building. A clip shows what good looks like; an effect is code to start from; a model is a file to load. Set `engine` to `three` or `phaser` to leave out effects your game cannot use.";
+    : "Open the closest ones with references get before building. A capture shows what good looks like; a prefab is source code to start from; a model is a file to load. Set `engine` to `three` or `phaser` to leave out prefabs your game cannot use.";
 
 export const referencesRouter = {
-  addClip: contributor.addClip.handler(async ({ context, input }) =>
-    managedReferenceView(context, await addClip(context, input, context.session.user.id)),
+  addCapture: contributor.addCapture.handler(async ({ context, input }) =>
+    managedReferenceView(context, await addCapture(context, input, context.session.user.id)),
   ),
 
-  addEffect: contributor.addEffect.handler(async ({ context, input }) =>
-    managedReferenceView(context, await addEffect(context, input, context.session.user.id)),
+  addPrefab: contributor.addPrefab.handler(async ({ context, input }) =>
+    managedReferenceView(context, await addPrefab(context, input, context.session.user.id)),
   ),
 
   addModel: contributor.addModel.handler(async ({ context, input }) =>
@@ -61,8 +64,8 @@ export const referencesRouter = {
     }
 
     switch (detail.kind) {
-      case "effect": {
-        return { ...detail, files: await readCode(context, row), guidance: COPY_EFFECT };
+      case "prefab": {
+        return { ...detail, files: await readCode(context, row), guidance: COPY_PREFAB };
       }
 
       case "model": {
@@ -70,9 +73,11 @@ export const referencesRouter = {
       }
 
       default: {
-        const effects = await publicNames(context, detail.effects);
+        const prefabs = await publicNames(context, detail.prefabs);
 
-        return { ...detail, effects, guidance: STUDY_CLIP };
+        const guidance = detail.recording === null ? STUDY_SCREENSHOT : STUDY_RECORDING;
+
+        return { ...detail, guidance, prefabs };
       }
     }
   }),
@@ -84,13 +89,16 @@ export const referencesRouter = {
   }),
 
   process: contributor.process.handler(async ({ context, input }) =>
-    managedReferenceView(context, await advanceClip(context, input.id, input.wait_seconds)),
+    managedReferenceView(context, await advanceRecording(context, input.id, input.wait_seconds)),
   ),
 
   recut: admin.recut.handler(async ({ context, input }) => {
     const moved = { id: input.id, momentSeconds: input.moment_seconds };
 
-    return managedReferenceView(context, await recutClip(context, moved, context.session.user.id));
+    return managedReferenceView(
+      context,
+      await recutRecording(context, moved, context.session.user.id),
+    );
   }),
 
   search: os.references.search.handler(async ({ context, input }) => {

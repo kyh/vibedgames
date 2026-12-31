@@ -5,7 +5,7 @@ import type { RouterOutputs } from "@repo/contract";
 import { REFERENCE_CLIP_FILES } from "@repo/contract/asset/recipe-schema";
 import {
   REFERENCE_PICTURES,
-  referencesAddClipInput,
+  captureDetails,
   referencesGetInput,
   referencesSearchInput,
 } from "@repo/contract/references/references-schema";
@@ -23,20 +23,20 @@ import { download } from "../lib/recipe-job.ts";
 import {
   isFolder,
   isModelFolder,
-  readEffectFolder,
+  readPrefabFolder,
   readModelFolder,
 } from "../lib/reference-folder.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
 
 type Reference = RouterOutputs["references"]["get"];
 
-type Effect = Extract<Reference, { kind: "effect" }>;
+type Prefab = Extract<Reference, { kind: "prefab" }>;
 
 type Model = Extract<Reference, { kind: "model" }>;
 
-type Clip = Extract<Reference, { kind: "clip" }>;
+type Capture = Extract<Reference, { kind: "capture" }>;
 
-const EFFECTS_FOLDER = "src/effects";
+const PREFABS_FOLDER = "src/prefabs";
 const MODELS_FOLDER = "public/models";
 const PICTURES_FOLDER = "art/references";
 const POLL_MS = 3000;
@@ -49,7 +49,7 @@ const printIssues = (issues: readonly { message: string; path: readonly Property
 };
 
 const refuseUpload = () => {
-  throw new Error("Give recordings as files, not as a flag.");
+  throw new Error("Give screenshots and recordings as files, not as a flag.");
 };
 
 const searchArgs = {
@@ -67,7 +67,7 @@ const searchCommand = defineCommand({
   args: searchArgs,
   meta: {
     description:
-      "Search the references library: effects and 3D models to copy into a game and clips of games to study (no login needed). Same as the references_search MCP tool.",
+      "Search the references library: prefabs (ready-made code, such as effects) and 3D models to copy into a game, and captures (screenshots and recordings) of games to study (no login needed). Same as the references_search MCP tool.",
     name: "search",
   },
   run: async ({ args, rawArgs }) => {
@@ -107,11 +107,11 @@ const searchCommand = defineCommand({
   },
 });
 
-const saveEffect = async (effect: Effect, out = EFFECTS_FOLDER) => {
-  const { files, ...about } = effect;
+const savePrefab = async (prefab: Prefab, out = PREFABS_FOLDER) => {
+  const { files, ...about } = prefab;
   const copied = copyFiles(files, out);
-  const pictures = path.join(PICTURES_FOLDER, effect.id);
-  const sheet = await download(effect.image_url, path.join(pictures, REFERENCE_PICTURES.sheet));
+  const pictures = path.join(PICTURES_FOLDER, prefab.id);
+  const sheet = await download(prefab.image_url, path.join(pictures, REFERENCE_PICTURES.sheet));
 
   return { ...about, files: files.map((file) => file.path), ...copied, pictures: [sheet] };
 };
@@ -125,16 +125,22 @@ const saveModel = async (model: Model, out = MODELS_FOLDER) => {
   return { ...model, file, pictures: [sheet] };
 };
 
-const saveClip = async (clip: Clip, out = PICTURES_FOLDER) => {
-  const folder = path.join(out, clip.id);
+const saveCapture = async (capture: Capture, out = PICTURES_FOLDER) => {
+  const { recording, video_url: video } = capture;
 
-  const pictures = await Promise.all([
-    download(clip.moment.url, path.join(folder, REFERENCE_CLIP_FILES.moment)),
-    download(clip.overview.url, path.join(folder, REFERENCE_CLIP_FILES.overview)),
-    download(clip.video_url, path.join(folder, REFERENCE_CLIP_FILES.video)),
-  ]);
+  const wanted =
+    recording === null || video === null
+      ? [capture.image_url]
+      : [recording.moment.url, recording.overview.url, video];
 
-  return { ...clip, pictures };
+  const pictures = await Promise.all(
+    wanted.map(
+      async (url) =>
+        await download(url, path.join(out, capture.id, path.posix.basename(new URL(url).pathname))),
+    ),
+  );
+
+  return { ...capture, pictures };
 };
 
 const printTimings = (timings: Reference["timings"]) => {
@@ -143,24 +149,24 @@ const printTimings = (timings: Reference["timings"]) => {
   }
 };
 
-const printEffect = (effect: Awaited<ReturnType<typeof saveEffect>>) => {
-  consola.log(`${effect.name}: ${effect.description}\n`);
-  consola.log(`${effect.usage}\n`);
+const printPrefab = (prefab: Awaited<ReturnType<typeof savePrefab>>) => {
+  consola.log(`${prefab.name}: ${prefab.description}\n`);
+  consola.log(`${prefab.usage}\n`);
 
-  for (const { default: value, name, what } of effect.controls) {
+  for (const { default: value, name, what } of prefab.controls) {
     consola.log(`  ${name} = ${value}  ${what}`);
   }
 
   consola.log("");
-  printTimings(effect.timings);
-  consola.log(["", ...effect.notes.map((note) => `- ${note}`), ""].join("\n"));
+  printTimings(prefab.timings);
+  consola.log(["", ...prefab.notes.map((note) => `- ${note}`), ""].join("\n"));
 
-  if (effect.kept.length > 0) {
-    consola.warn(`Already there and different, so left alone: ${effect.kept.join(", ")}`);
+  if (prefab.kept.length > 0) {
+    consola.warn(`Already there and different, so left alone: ${prefab.kept.join(", ")}`);
   }
 
   consola.success(
-    `Wrote ${effect.written.length === 0 ? "nothing new" : effect.written.join(", ")}. Look at ${effect.pictures.join(", ")} first.`,
+    `Wrote ${prefab.written.length === 0 ? "nothing new" : prefab.written.join(", ")}. Look at ${prefab.pictures.join(", ")} first.`,
   );
 };
 
@@ -177,18 +183,22 @@ const printModel = (model: Awaited<ReturnType<typeof saveModel>>) => {
   consola.success(`Saved ${model.file}. Look at ${model.pictures.join(", ")} first.`);
 };
 
-const printClip = (clip: Awaited<ReturnType<typeof saveClip>>) => {
-  const from = clip.game === null ? "" : ` (${clip.game})`;
-  consola.log(`${clip.name}${from}: ${clip.description}\n`);
-  printTimings(clip.timings);
-  consola.log(["", ...clip.take.map((point) => `- ${point}`), ""].join("\n"));
+const printCapture = (capture: Awaited<ReturnType<typeof saveCapture>>) => {
+  const from = capture.game === null ? "" : ` (${capture.game})`;
+  consola.log(`${capture.name}${from}: ${capture.description}\n`);
+  printTimings(capture.timings);
+  consola.log(["", ...capture.take.map((point) => `- ${point}`), ""].join("\n"));
 
-  if (clip.effects.length > 0) {
-    consola.info(`Effects that do this: ${clip.effects.map(({ id }) => id).join(", ")}`);
+  if (capture.prefabs.length > 0) {
+    consola.info(`Prefabs that do this: ${capture.prefabs.map(({ id }) => id).join(", ")}`);
   }
 
+  const saved = `Saved ${capture.pictures.join(", ")}.`;
+
   consola.success(
-    `Saved ${clip.pictures.join(", ")}. Read the timing off ${REFERENCE_CLIP_FILES.moment}.`,
+    capture.recording === null
+      ? saved
+      : `${saved} Read the timing off ${REFERENCE_CLIP_FILES.moment}.`,
   );
 };
 
@@ -199,7 +209,7 @@ const getArgs = {
     type: "positional",
   },
   out: {
-    description: `Folder to write to. Default ${EFFECTS_FOLDER} for an effect's code, ${MODELS_FOLDER} for a model and ${PICTURES_FOLDER} for a clip's frames; the frame sheet of an effect or a model always goes to ${PICTURES_FOLDER}.`,
+    description: `Folder to write to. Default ${PREFABS_FOLDER} for a prefab's code, ${MODELS_FOLDER} for a model and ${PICTURES_FOLDER} for a capture; the frame sheet of a prefab or a model always goes to ${PICTURES_FOLDER}.`,
     type: "string",
   },
   ...outputArgs,
@@ -209,7 +219,7 @@ const getCommand = defineCommand({
   args: getArgs,
   meta: {
     description:
-      "Open a reference: write an effect's code or a model's file into the game, or save a clip's frames and video (no login needed). Same as the references_get MCP tool.",
+      "Open a reference: write a prefab's code or a model's file into the game, or save a capture's screenshot, or its frames and video (no login needed). Same as the references_get MCP tool.",
     name: "get",
   },
   run: async ({ args, rawArgs }) => {
@@ -224,11 +234,11 @@ const getCommand = defineCommand({
     try {
       const reference = await createPublicClient().references.get(input.data);
 
-      if (reference.kind === "effect") {
-        const saved = await saveEffect(reference, args.out);
+      if (reference.kind === "prefab") {
+        const saved = await savePrefab(reference, args.out);
 
         if (!writeStructured(saved, args)) {
-          printEffect(saved);
+          printPrefab(saved);
         }
 
         return;
@@ -244,10 +254,10 @@ const getCommand = defineCommand({
         return;
       }
 
-      const saved = await saveClip(reference, args.out);
+      const saved = await saveCapture(reference, args.out);
 
       if (!writeStructured(saved, args)) {
-        printClip(saved);
+        printCapture(saved);
       }
     } catch (error) {
       consola.error(
@@ -259,22 +269,26 @@ const getCommand = defineCommand({
   },
 });
 
-const { video_url: _videoUrl, ...addFields } = referencesAddClipInput.shape;
+const IMAGE = /\.(?:jpe?g|png|webp)$/iu;
 
 const addArgs = {
   files: {
     description:
-      "Recordings, one moment each (60 fps, at most 60 seconds, under 100 MB, with the HUD on), or folders named after their id, each with sheet.jpg, preview.mp4 and either an effect (`<id>.ts` and effect.json) or a 3D model (model.glb and model.json). The flags below describe recordings.",
+      "Screenshots (PNG, JPEG or WebP, at most 5 MB), recordings, one moment each (60 fps, at most 60 seconds, under 100 MB, with the HUD on), or folders named after their id, each with sheet.jpg, preview.mp4 and either a prefab (code: `<id>.ts` and prefab.json) or a 3D model (model.glb and model.json). The flags below describe screenshots and recordings.",
     required: true,
     type: "positional",
   },
-  ...mediaFlagArgs(addFields),
+  ...mediaFlagArgs(captureDetails.shape),
   ...outputArgs,
 } as const;
 
 type Client = ReturnType<typeof createClient>;
 
-const addClip = async (client: Client, file: string, text: Awaited<ReturnType<typeof textOf>>) => {
+const addCapture = async (
+  client: Client,
+  file: string,
+  text: Awaited<ReturnType<typeof textOf>>,
+) => {
   const local = readExplicitLocalFile(file);
 
   if (!local) {
@@ -283,38 +297,42 @@ const addClip = async (client: Client, file: string, text: Awaited<ReturnType<ty
 
   consola.start(`Uploading ${file}`);
 
-  let clip = await client.references.addClip({
+  const url = await uploadFile(client, local);
+
+  let capture = await client.references.addCapture({
     ...text,
-    video_url: await uploadFile(client, local),
+    ...(IMAGE.test(file) ? { image_url: url } : { video_url: url }),
   });
 
-  consola.start(`Cutting frames for ${clip.id}`);
+  if (capture.status === "processing") {
+    consola.start(`Cutting frames for ${capture.id}`);
+  }
 
   await repeatWhile(async () => {
-    if (clip.status !== "processing") {
+    if (capture.status !== "processing") {
       return false;
     }
 
-    clip = await client.references.process({ id: clip.id, wait_seconds: 20 });
+    capture = await client.references.process({ id: capture.id, wait_seconds: 20 });
 
-    if (clip.status === "processing") {
+    if (capture.status === "processing") {
       await sleep(POLL_MS);
     }
 
     return true;
   });
 
-  if (clip.status === "failed") {
-    throw new Error(`${file} (${clip.id}): ${clip.error ?? "its frames could not be cut"}`);
+  if (capture.status === "failed") {
+    throw new Error(`${file} (${capture.id}): ${capture.error ?? "its frames could not be cut"}`);
   }
 
-  return { file, id: clip.id, name: clip.name, visibility: clip.visibility };
+  return { file, id: capture.id, name: capture.name, visibility: capture.visibility };
 };
 
-const addEffect = async (client: Client, folder: string) => {
-  const input = readEffectFolder(folder);
+const addPrefab = async (client: Client, folder: string) => {
+  const input = readPrefabFolder(folder);
   consola.start(`Uploading ${folder}`);
-  const { id, name, visibility } = await client.references.addEffect(input);
+  const { id, name, visibility } = await client.references.addPrefab(input);
 
   return { file: folder, id, name, visibility };
 };
@@ -338,12 +356,12 @@ const addModel = async (client: Client, folder: string) => {
 };
 
 const addFolder = async (client: Client, folder: string) =>
-  isModelFolder(folder) ? await addModel(client, folder) : await addEffect(client, folder);
+  isModelFolder(folder) ? await addModel(client, folder) : await addPrefab(client, folder);
 
 const textOf = async (rawArgs: string[]) => {
-  const input = referencesAddClipInput
-    .omit({ video_url: true })
-    .safeParse(await readMediaInput(addFields, rawArgs, refuseUpload));
+  const input = captureDetails.safeParse(
+    await readMediaInput(captureDetails.shape, rawArgs, refuseUpload),
+  );
 
   if (!input.success) {
     printIssues(input.error.issues);
@@ -357,7 +375,7 @@ const addCommand = defineCommand({
   args: addArgs,
   meta: {
     description:
-      "Add recordings, effects and 3D models to the references library (admins only). A recording's frames are cut and its text drafted on the server; an effect or a model is uploaded as its folder describes it. A new one is private: check and publish it under Manage at /references. An effect or a model the library already has is replaced at once, and stays public if it was.",
+      "Add screenshots, recordings, prefabs and 3D models to the references library (admins only). A capture's text is drafted on the server, and a recording's frames are cut there; a prefab or a model is uploaded as its folder describes it. A new one is private: check and publish it under Manage at /references. A prefab or a model the library already has is replaced at once, and stays public if it was.",
     name: "add",
   },
   run: async ({ args, rawArgs }) => {
@@ -371,7 +389,7 @@ const addCommand = defineCommand({
       const added = await runInOrder(args._, async (file) => {
         try {
           return [
-            isFolder(file) ? await addFolder(client, file) : await addClip(client, file, text),
+            isFolder(file) ? await addFolder(client, file) : await addCapture(client, file, text),
           ];
         } catch (error) {
           failed.push(error instanceof Error ? error.message : String(error));
@@ -414,7 +432,7 @@ const addCommand = defineCommand({
 export const referencesCommand = defineCommand({
   meta: {
     description:
-      "Search and open the references library: finished effects and 3D models to copy into a game, and clips of games to study.",
+      "Search and open the references library: prefabs (ready-made code) and 3D models to copy into a game, and captures of games to study.",
     name: "references",
   },
   subCommands: { add: addCommand, get: getCommand, search: searchCommand },

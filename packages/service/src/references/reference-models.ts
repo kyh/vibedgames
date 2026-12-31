@@ -3,24 +3,8 @@ import { MAX_MODEL_BYTES, MODEL_FILE } from "@repo/contract/references/reference
 import type { z } from "zod";
 
 import type { ORPCContext } from "../orpc.ts";
-import { readBytesBounded } from "../generate/provider-io.ts";
-import { keyOfStoredUrl, openFile } from "../storage/stored-files.ts";
 import { glbFacts } from "./glb-facts.ts";
-import { invalid, picturesOf, storeUpload } from "./reference-uploads.ts";
-
-const readModel = async (context: ORPCContext, url: string) => {
-  if (keyOfStoredUrl(context, url) === null) {
-    throw invalid("Upload the model first, and pass the `fileUrl` generate upload returned.");
-  }
-
-  const response = await openFile(context, url);
-
-  if (!response.ok) {
-    throw invalid(`${MODEL_FILE} could not be read (${response.status}).`);
-  }
-
-  return await readBytesBounded(response, MAX_MODEL_BYTES, MODEL_FILE);
-};
+import { invalid, picturesOf, readUpload, storeUpload } from "./reference-uploads.ts";
 
 const factsOf = (file: Uint8Array) => {
   try {
@@ -38,7 +22,11 @@ export const addModel = async (
 ) => {
   const { credit, notes, usage, ...about } = input.model;
   const pictures = picturesOf(input);
-  const file = await readModel(context, input.model_url);
+
+  const file = await readUpload(context, input.model_url, {
+    max: MAX_MODEL_BYTES,
+    name: MODEL_FILE,
+  });
 
   return await storeUpload(
     context,

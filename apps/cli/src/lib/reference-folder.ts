@@ -1,16 +1,16 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-import { effectFiles } from "@repo/contract/references/effect-files";
+import { prefabFiles } from "@repo/contract/references/prefab-files";
 import {
-  effectMeta,
+  prefabMeta,
   MODEL_FILE,
   modelMeta,
   REFERENCE_PICTURES,
 } from "@repo/contract/references/references-schema";
 import { z } from "zod";
 
-const EFFECT = "effect.json";
+const PREFAB = "prefab.json";
 const MODEL = "model.json";
 
 const pathIn = (folder: string, name: string) => {
@@ -51,15 +51,15 @@ const readPictures = (folder: string) => ({
 /** Whether a path given to `vg references add` is a folder rather than a recording. */
 export const isFolder = (given: string) => existsSync(given) && statSync(given).isDirectory();
 
-/** Whether a folder holds a model rather than an effect. */
+/** Whether a folder holds a model rather than a prefab. */
 export const isModelFolder = (folder: string) => existsSync(path.join(folder, MODEL));
 
-/** Reads an effect's folder into what `references.addEffect` takes, with the shared files beside it. */
-export const readEffectFolder = (folder: string) => {
-  const effect = readAbout(folder, EFFECT, effectMeta);
+/** Reads a prefab's folder into what `references.addPrefab` takes, with the shared files beside it. */
+export const readPrefabFolder = (folder: string) => {
+  const prefab = readAbout(folder, PREFAB, prefabMeta);
   const library = path.dirname(path.resolve(folder));
 
-  const files = effectFiles(effect, (name) => {
+  const files = prefabFiles(prefab, (name) => {
     const file = path.resolve(library, name);
 
     return file.startsWith(library + path.sep) && existsSync(file)
@@ -67,7 +67,7 @@ export const readEffectFolder = (folder: string) => {
       : null;
   });
 
-  return { effect, files, ...readPictures(folder) };
+  return { prefab, files, ...readPictures(folder) };
 };
 
 /** Reads a model's folder into what `references.addModel` takes, but for the file, which is uploaded on its own. */

@@ -4,9 +4,9 @@ import { Button } from "@repo/ui/components/button";
 import { Blocks, Text } from "#/components/site/prose.tsx";
 import { ENGINE_NAMES } from "#/lib/engine-names.ts";
 
-type Clip = Extract<ReferenceDetail, { kind: "clip" }>;
+type Capture = Extract<ReferenceDetail, { kind: "capture" }>;
 
-type Effect = Extract<ReferenceDetail, { kind: "effect" }>;
+type Prefab = Extract<ReferenceDetail, { kind: "prefab" }>;
 
 type Model = Extract<ReferenceDetail, { kind: "model" }>;
 
@@ -87,7 +87,7 @@ const Timings = ({
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
-const creditRows = (label: string, credit: Effect["credit"]) =>
+const creditRows = (label: string, credit: Capture["credit"]) =>
   credit === null
     ? []
     : [
@@ -98,13 +98,13 @@ const creditRows = (label: string, credit: Effect["credit"]) =>
               <a href={credit.url} rel="noopener noreferrer" className={LINK_CLASS}>
                 {credit.name}
               </a>
-              {` (${credit.license})`}
+              {credit.license !== undefined && ` (${credit.license})`}
             </>
           ),
         },
       ];
 
-const effectRows = ({ cost, credit, duration_ms: length, engine, tags }: Effect) => [
+const prefabRows = ({ cost, credit, duration_ms: length, engine, tags }: Prefab) => [
   { label: "Made for", value: ENGINE_NAMES[engine] },
   { label: "Length", value: length === null ? "Until stopped" : seconds(length) },
   { label: "Draw calls", value: cost.draw_calls },
@@ -127,25 +127,33 @@ const modelRows = ({ bytes, credit, model_url: url, tags, triangles }: Model) =>
   ...creditRows("Made by", credit),
 ];
 
-const clipRows = ({ duration_ms: length, fps, game, tags }: Clip) => [
-  ...(game === null ? [] : [{ label: "Recorded in", value: game }]),
-  { label: "Length", value: seconds(length) },
-  { label: "Frame rate", value: `${Math.round(fps)} fps` },
+const recordingRows = (recording: Capture["recording"]) =>
+  recording === null
+    ? []
+    : [
+        { label: "Length", value: seconds(recording.duration_ms) },
+        { label: "Frame rate", value: `${Math.round(recording.fps)} fps` },
+      ];
+
+const captureRows = ({ credit, game, recording, tags }: Capture) => [
+  ...(game === null ? [] : [{ label: "Captured in", value: game }]),
+  ...recordingRows(recording),
   { label: "Tags", value: tags.join(", ") },
+  ...creditRows("Made by", credit),
 ];
 
-const EffectFacts = ({ effect }: { effect: Effect }) => (
+const PrefabFacts = ({ prefab }: { prefab: Prefab }) => (
   <>
     <List
       heading="Controls"
-      items={effect.controls.map(
+      items={prefab.controls.map(
         ({ default: value, name, what }) => `\`${name}\` (${value}): ${what}`,
       )}
     />
-    <List heading="Good to know" items={effect.notes} />
-    <Frames name={effect.name} sheet={effect.image_url} />
+    <List heading="Good to know" items={prefab.notes} />
+    <Frames name={prefab.name} sheet={prefab.image_url} />
     <Section heading="Source">
-      {effect.files.map(({ content, path }) => (
+      {prefab.files.map(({ content, path }) => (
         <details key={path}>
           <summary className="text-muted-foreground hover:text-foreground cursor-pointer font-mono text-xs transition-colors">
             {path}
@@ -172,25 +180,27 @@ const ModelFacts = ({ model }: { model: Model }) => (
   </>
 );
 
-const ClipFacts = ({ clip }: { clip: Clip }) => (
+const CaptureFacts = ({ capture }: { capture: Capture }) => (
   <>
-    <List heading="What to take from it" items={clip.take} />
-    <Frames name={clip.name} sheet={clip.moment.url} />
+    <List heading="What to take from it" items={capture.take} />
+    {capture.recording !== null && (
+      <Frames name={capture.name} sheet={capture.recording.moment.url} />
+    )}
     <List
-      heading="Effects that do this"
-      items={clip.effects.map(({ id, name }) => `[${name}](/references/${id})`)}
+      heading="Prefabs that do this"
+      items={capture.prefabs.map(({ id, name }) => `[${name}](/references/${id})`)}
     />
   </>
 );
 
 const rowsOf = (reference: ReferenceDetail) => {
   switch (reference.kind) {
-    case "clip": {
-      return clipRows(reference);
+    case "capture": {
+      return captureRows(reference);
     }
 
-    case "effect": {
-      return effectRows(reference);
+    case "prefab": {
+      return prefabRows(reference);
     }
 
     default: {
@@ -210,8 +220,8 @@ export const ReferenceFacts = ({
   <div className="animate-in fade-in-0 space-y-8 text-(length:--text-ui) duration-200">
     <Rows rows={rowsOf(reference)} />
     <Timings timings={reference.timings} onSeek={onSeek} />
-    {reference.kind === "clip" && <ClipFacts clip={reference} />}
-    {reference.kind === "effect" && <EffectFacts effect={reference} />}
+    {reference.kind === "capture" && <CaptureFacts capture={reference} />}
+    {reference.kind === "prefab" && <PrefabFacts prefab={reference} />}
     {reference.kind === "model" && <ModelFacts model={reference} />}
   </div>
 );

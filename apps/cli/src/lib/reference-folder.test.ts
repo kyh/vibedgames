@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
-import { isModelFolder, readEffectFolder, readModelFolder } from "./reference-folder.ts";
+import { isModelFolder, readPrefabFolder, readModelFolder } from "./reference-folder.ts";
 
-const library = mkdtempSync(path.join(tmpdir(), "effects-"));
+const library = mkdtempSync(path.join(tmpdir(), "prefabs-"));
 
 after(() => {
   rmSync(library, { recursive: true });
@@ -31,7 +31,7 @@ const write = (id: string, code: string, described = id) => {
   const folder = path.join(library, id);
   mkdirSync(folder);
   writeFileSync(path.join(folder, `${id}.ts`), code);
-  writeFileSync(path.join(folder, "effect.json"), JSON.stringify(about(described)));
+  writeFileSync(path.join(folder, "prefab.json"), JSON.stringify(about(described)));
   writeFileSync(path.join(folder, "preview.mp4"), "video");
   writeFileSync(path.join(folder, "sheet.jpg"), "sheet");
 
@@ -44,12 +44,12 @@ writeFileSync(path.join(library, "layers.ts"), 'import { mix } from "./maths.ts"
 
 writeFileSync(path.join(library, "maths.ts"), "export const mix = 1;");
 
-test("an effect's folder brings every shared file it reaches, and its pictures", () => {
-  const { effect, files, sheet } = readEffectFolder(
+test("a prefab's folder brings every shared file it reaches, and its pictures", () => {
+  const { prefab, files, sheet } = readPrefabFolder(
     write("spark", 'import { glow } from "../layers.ts";'),
   );
 
-  assert.equal(effect.id, "spark");
+  assert.equal(prefab.id, "spark");
   assert.deepEqual(files.map((file) => file.path).toSorted(), [
     "layers.ts",
     "maths.ts",
@@ -61,15 +61,15 @@ test("an effect's folder brings every shared file it reaches, and its pictures",
 
 test("a folder that is not finished is refused with what it lacks", () => {
   assert.throws(
-    () => readEffectFolder(write("lost", 'import { a } from "../gone.ts";')),
+    () => readPrefabFolder(write("lost", 'import { a } from "../gone.ts";')),
     /lost needs gone\.ts/u,
   );
   assert.throws(
-    () => readEffectFolder(write("escape", 'import { a } from "../../secret.ts";')),
+    () => readPrefabFolder(write("escape", 'import { a } from "../../secret.ts";')),
     /which is not there/u,
   );
-  assert.throws(() => readEffectFolder(write("named", "", "other")), /name the folder after/u);
-  assert.throws(() => readEffectFolder(library), /has no effect\.json/u);
+  assert.throws(() => readPrefabFolder(write("named", "", "other")), /name the folder after/u);
+  assert.throws(() => readPrefabFolder(library), /has no prefab\.json/u);
 });
 
 test("a model's folder gives its text, its pictures and where its file is", () => {

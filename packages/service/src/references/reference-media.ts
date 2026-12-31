@@ -1,5 +1,9 @@
 import { REFERENCE_CLIP_FILES } from "@repo/contract/asset/recipe-schema";
-import { MODEL_FILE, REFERENCE_PICTURES } from "@repo/contract/references/references-schema";
+import {
+  MODEL_FILE,
+  REFERENCE_PICTURES,
+  SCREENSHOT_FILES,
+} from "@repo/contract/references/references-schema";
 
 import type { ORPCContext } from "../orpc.ts";
 import { storageOf } from "../storage/stored-files.ts";
@@ -10,6 +14,7 @@ export const REFERENCE_MEDIA_PATH = "/references/media";
 const MEDIA_FILES: ReadonlySet<string> = new Set([
   ...Object.values(REFERENCE_PICTURES),
   ...Object.values(REFERENCE_CLIP_FILES),
+  ...Object.values(SCREENSHOT_FILES),
   MODEL_FILE,
 ]);
 
