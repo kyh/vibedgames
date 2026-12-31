@@ -462,6 +462,10 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     });
     report(thread, result.result, outcome.note);
 
+    if (thread.role === "engineer") {
+      store.setMeta("founded", "1");
+    }
+
     if (thread.role === "creative" && state.phase === "concept") {
       state.phase = "production";
       naming = !state.named;
@@ -628,8 +632,10 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       return false;
     }
 
+    const founded = store.meta("founded") !== "" || store.latestVerdict() !== null;
+
     const mustBeAlone = (role: RoleName) =>
-      isolated ? isWriter(role) && store.latestVerdict() === null : isWriter(role) || role === "qa";
+      isolated ? role === "engineer" && !founded : isWriter(role) || role === "qa";
 
     return (
       !mustBeAlone(thread.role) ||

@@ -120,6 +120,20 @@ describe("the orchestrator", { concurrency: true }, () => {
     assert.match(vgz("status", "tiny"), /t3 idle · engineer · Enemies/u);
   });
 
+  it("lets engineers work at the same time once the first playable has landed", async () => {
+    const { game, start, vgz } = makeStudio();
+    const run = start("--idea", "a wide game");
+
+    await run.until("Zero: Both landed.");
+    vgz("stop", "tiny");
+    await run.closed;
+
+    assert.equal(
+      readFileSync(path.join(game, "game.txt"), "utf-8").split("\n").toSorted().join("|"),
+      "|a game with enemies|a game with trees",
+    );
+  });
+
   it("resumes a stopped game, and tells no agent command to a person", async () => {
     const { start, vgz } = makeStudio();
     const first = start("--idea", "a tiny game", "--max-cycles", "1");

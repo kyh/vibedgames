@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- feat: games take shape faster. The first playable is the whole game with plain stand-ins, and agents then work on it at the same time, not only after the first playtest
+- fix: Zero no longer spends playtests on an opening that can't pass yet
+- fix: a target that Zero sets along the way goes into `spec.md`, where the playtester looks
+
 ## 0.5.0 — 2026-12-31
 
 - **Breaking:** Zero now decides which agent works next, in place of the fixed order of phases, and up to three work at the same time in their own Git worktrees (`--threads`). A game from an earlier version goes on from its files and documents. `backlog.json`, `next.json`, `journal.md`, `verdict.json` and `trace.jsonl` are no longer used: threads, scores and turns are in `.vgzero/zero.db`

@@ -25,7 +25,7 @@ One agent, Zero, runs the studio, and the rest do the work:
   itself, and never waits for you.
 - **Agents work at the same time.** Each has a thread: one goal, a Claude Code or Codex session that
   it resumes, and its own Git worktree. It may start subagents. `--threads` sets how many run at once
-  (3 by default). Until the first playtest, only one at a time changes the game.
+  (3 by default). Until the first playable build lands, only one engineer works at a time.
 - **Code guards the game, not an agent.** Work lands one thread at a time, and only when `typecheck`
   and `build` pass on it merged with the game. A build goes live only after a playtester gave it 4
   out of 5 or more in every part, with no blockers.
@@ -208,9 +208,10 @@ and decides what may be published.
 | `qa`       | 🔎 Adversarial playtester | Plays the build, reports findings and scores it                          |
 | `shipper`  | 🚀 Shipper                | Only with your approval: `vg deploy ./dist` → `{slug}.vibedgames.com`    |
 
-The playbook starts with concept, spec and look, then the first playable, a
-playtest and fixes until it passes. After that the game grows in parallel, two or
-three threads at a time, with a playtest after each round. There is no last step.
+The playbook starts with concept, spec and look, then one engineer builds the whole
+game with plain stand-ins. From there two or three threads work at a time, each on
+its own files. A playtest comes once a full run has its real art and sound, then
+fixes until it passes, and more rounds after that. There is no last step.
 
 ### Agent definitions (filesystem-first)
 
