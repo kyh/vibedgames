@@ -22,8 +22,7 @@ const H = {
   use: "How we use your personal information",
 } as const;
 
-const link = (heading: string, label: string = heading) =>
-  `[${label}](#${headingId(heading)})`;
+const link = (heading: string, label: string = heading) => `[${label}](#${headingId(heading)})`;
 
 const DISCLOSED_TO =
   "Service providers; Professional advisors; Authorities and others; Business transferees";
@@ -98,9 +97,7 @@ const sections: Section[] = [
       p(
         "We may use your personal information for the following purposes or as otherwise described at the time of collection:",
       ),
-      p(
-        "**Service delivery and operations.** We may use your personal information to:",
-      ),
+      p("**Service delivery and operations.** We may use your personal information to:"),
       ul(
         "provide the Service, such as by serving the games you deploy and passing your generation and playtest requests to AI model providers;",
         "keep your generation credit balance, by recording what each generation request costs;",
@@ -116,9 +113,7 @@ const sections: Section[] = [
       ul(
         `**Direct marketing.** We may send you direct marketing communications, such as an email to let you know when you can sign up if you joined the waitlist. You may opt out of our marketing communications as described in the ${link(H.choices, "Opt-out of communications")} section below.`,
       ),
-      p(
-        "**Compliance and protection.** We may use your personal information to:",
-      ),
+      p("**Compliance and protection.** We may use your personal information to:"),
       ul(
         "comply with applicable laws, lawful requests, and legal process, such as to respond to subpoenas, investigations or requests from government authorities;",
         "protect our, your or others’ rights, privacy, safety or property (including by making and defending legal claims);",
@@ -271,9 +266,7 @@ const sections: Section[] = [
       p(
         "We reserve the right to modify this Privacy Policy at any time. If we make material changes to this Privacy Policy, we will notify you by updating the date of this Privacy Policy and posting it on the Service or other appropriate means. Any modifications to this Privacy Policy will be effective upon our posting the modified version (or as otherwise indicated at the time of posting). In all cases, your use of the Service after the effective date of any modified Privacy Policy indicates your acknowledging that the modified Privacy Policy applies to your interactions with the Service and our business.",
       ),
-      p(
-        "Whenever this Privacy Policy changes, we update the date at the top of this page.",
-      ),
+      p("Whenever this Privacy Policy changes, we update the date at the top of this page."),
     ],
     heading: H.changes,
   },
@@ -317,9 +310,7 @@ const sections: Section[] = [
       p(
         "**Access.** You can request a copy of the Personal Information that we have collected about you.",
       ),
-      p(
-        "**Appeal.** You can appeal our denial of any request validly submitted.",
-      ),
+      p("**Appeal.** You can appeal our denial of any request validly submitted."),
       p(
         "**Correction.** You can ask us to correct inaccurate Personal Information that we have collected about you.",
       ),
@@ -394,13 +385,7 @@ const sections: Section[] = [
           DISCLOSED_TO,
           "None",
         ],
-        [
-          "Transactional data",
-          "Commercial information",
-          OPERATIONS,
-          DISCLOSED_TO,
-          "None",
-        ],
+        ["Transactional data", "Commercial information", OPERATIONS, DISCLOSED_TO, "None"],
         [
           "Payment data",
           "Commercial information; California Customer Records",
@@ -483,11 +468,7 @@ const sections: Section[] = [
       ),
       table(
         "Our legal bases for processing",
-        [
-          "Purpose",
-          "Categories of personal information involved",
-          "Legal basis",
-        ],
+        ["Purpose", "Categories of personal information involved", "Legal basis"],
         [
           "Service delivery and operations",
           "Contact data; Profile data; Communications data; Transactional data; User-generated content and input data; Device data; Online activity data",
