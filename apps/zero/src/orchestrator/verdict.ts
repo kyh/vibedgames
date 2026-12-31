@@ -1,28 +1,68 @@
+import type { CriticRole } from "../agents.ts";
 import { asJsonObject, asNumber, parseJson } from "../json.ts";
-import type { Thread, Verdict } from "./store.ts";
+import type { Store, Verdict } from "./store.ts";
 
-/** What a playtester scores, each from 1 to 5. */
-export const SCORED = ["start", "core", "feel", "look", "sound", "stability"] as const;
+const PASSING_SCORE = 8;
 
-/** The lowest score a part may have in a build that goes live. */
-export const PASSING_SCORE = 4;
+const EARLIER_REVIEWS = 4;
 
-type Scores = Record<(typeof SCORED)[number], number>;
+/** The critics in the order they start. */
+export const PANEL = ["player", "look", "feel", "qa"] as const satisfies readonly CriticRole[];
 
-/** Whether a build may go live. This is decided here and by no agent. */
-export const passes = (scores: Scores, blockers: number) =>
-  blockers === 0 && SCORED.every((part) => scores[part] >= PASSING_SCORE);
+/** Whether a critic lets a build through. This is decided here and by no agent. */
+export const passes = (scores: Record<string, number>, blockers: number) =>
+  blockers === 0 && Object.values(scores).every((score) => score >= PASSING_SCORE);
 
-/** Whether a playtester's turn is covered by its score: one from this turn, or for the same build. */
-export const hasScored = (
-  verdict: Verdict | null,
-  thread: Pick<Thread, "build" | "id" | "started">,
-) =>
-  verdict?.thread === thread.id && (verdict.at >= thread.started || verdict.build === thread.build);
+/** Each critic's last verdict on a build, for those who gave one. */
+export const reviewOf = (store: Store, build: string) => {
+  const verdicts = store.verdicts().filter((verdict) => verdict.build === build);
 
-export const describeVerdict = (verdict: Verdict) => {
-  const scores = asJsonObject(parseJson(verdict.scores));
-  const list = SCORED.map((part) => `${part} ${asNumber(scores?.[part]) ?? "?"}`).join(", ");
+  return verdicts.filter(
+    ({ role }, index) => !verdicts.slice(index + 1).some((later) => later.role === role),
+  );
+};
 
-  return `${verdict.passed === 1 ? "PASSED" : "DID NOT PASS"} (t${verdict.thread}): ${list} out of 5, ${verdict.blockers} blockers. ${verdict.reason}`;
+/** The build that critics judged last, or null before the first verdict. */
+export const lastReviewed = (store: Store) => store.verdicts().at(-1) ?? null;
+
+/** Whether every critic judged a build and let it through. */
+export const passedReview = (review: readonly Verdict[]) =>
+  review.length === PANEL.length &&
+  review.every(
+    ({ passed, state }) => passed === 1 && !["queued", "working", "landing"].includes(state),
+  );
+
+const scoresOf = (verdict: Verdict) => {
+  const scores = asJsonObject(parseJson(verdict.scores)) ?? {};
+
+  return Object.entries(scores)
+    .map(([part, score]) => `${part} ${asNumber(score) ?? "?"}`)
+    .join(", ");
+};
+
+/** The last review with what each critic said, and the scores of the ones before it. */
+export const describeReviews = (store: Store) => {
+  const builds = [...new Set(store.verdicts().map(({ build }) => build))];
+  const latest = builds.at(-1);
+
+  if (latest === undefined) {
+    return "None yet.";
+  }
+
+  const review = reviewOf(store, latest);
+
+  const lines = review.map(
+    (verdict) =>
+      `- ${verdict.role} (t${verdict.thread}) ${verdict.passed === 1 ? "let it through" : "turned it down"}: ${scoresOf(verdict)}, ${verdict.blockers} blockers. ${verdict.reason}`,
+  );
+
+  const before = builds
+    .slice(-1 - EARLIER_REVIEWS, -1)
+    .map((build) => `- ${build.slice(0, 7)}: ${reviewOf(store, build).map(scoresOf).join(", ")}`);
+
+  return [
+    `Build ${latest.slice(0, 7)} ${passedReview(review) ? "PASSED" : "DID NOT PASS"}. ${review.length} of ${PANEL.length} critics have judged it. It needs ${PASSING_SCORE} of 10 or more in every part and no blockers.`,
+    ...lines,
+    ...(before.length === 0 ? [] : ["", "Reviews before it, oldest first:", ...before]),
+  ].join("\n");
 };
