@@ -128,7 +128,8 @@ export const wail = (since: number) => {
   );
 };
 
-const BOUNCE = 0.62;
+/** How long one jump for joy takes. */
+export const BOUNCE = 0.62;
 
 /** A jump for joy, over and over: how low it crouches and how high it flies. */
 export const joy = (since: number) => {
@@ -144,6 +145,10 @@ export const joy = (since: number) => {
 
   return { crouch: 0, up: Math.sin(((k - 0.3) / 0.7) * Math.PI) };
 };
+
+/** Move towards an aim no faster than `most`. */
+export const creep = (from: number, aim: number, most: number) =>
+  from + Math.max(-most, Math.min(most, aim - from));
 
 /** How much of being caught is spent in the wolf's grip, before the flight to the pen. */
 export const GRIP = 0.34;
@@ -240,11 +245,11 @@ export const caught = (toss: number, fell: number, shorn: boolean) => {
   const held = toss > 0 && toss < GRIP ? toss / GRIP : 0;
 
   return {
-    flop: fell < 0.9 ? Math.cos(fell * 15) * Math.exp(-fell * 5) : 0,
+    flop: fell < 0.9 ? Math.cos(fell * 11) * Math.exp(-fell * 5) : 0,
     flown,
     recoil: held > 0 ? Math.sin(held * Math.PI) : 0,
     roll: Math.min(1, Math.max(0, (flown - 0.08) / 0.88)) * (toss > 0 ? 1 : 0),
-    swing: toss > 0 && flown === 0 ? Math.sin(toss * 90) * 0.16 : 0,
+    swing: toss > 0 && flown === 0 ? Math.sin(toss * 24) * 0.12 : 0,
     trying: shorn && toss === 0 && fell > 0.9 ? struggle(fell - 0.9) : null,
   };
 };
@@ -258,7 +263,7 @@ export const fidget = (now: number) => {
 
   return {
     look: turn === 0 || turn === 2 ? k ** 0.5 * (turn === 0 ? 0.6 : -0.6) : 0,
-    shake: turn === 1 ? Math.sin(t * 34) * k : 0,
+    shake: turn === 1 ? Math.sin(t * 12) * k : 0,
     stretch: turn === 3 ? Math.sin((Math.min(t, 1.1) / 1.1) * Math.PI * 2) : 0,
   };
 };

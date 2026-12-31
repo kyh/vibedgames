@@ -21,9 +21,12 @@ import {
 } from "../src/shared/constants.ts";
 import { seeded } from "../src/shared/random.ts";
 import { Bots, findPath } from "../src/sim/bot.ts";
-import { MID, TILE, at, makeField } from "../src/sim/map.ts";
+import { makeField } from "../src/sim/lands.ts";
+import { faults } from "../src/sim/rules.ts";
+import { MID, TILE, at, denOf, nextSeed, seasonOf } from "../src/sim/map.ts";
 import { huntersAmong, seatRound } from "../src/sim/match.ts";
-import { clearLine, eyesOf, sees } from "../src/sim/sight.ts";
+import { eyesOf, sees } from "../src/sim/sight.ts";
+import { Relief } from "../src/sim/relief.ts";
 import { World, newUnit } from "../src/sim/world.ts";
 import { playRound } from "./match.mts";
 
@@ -32,6 +35,7 @@ const HUNT = HEAD_START + 1;
 const yard = () => {
   const world = new World(1, 0);
   world.field.tiles.fill(TILE.grass);
+  world.field.relief = new Relief();
   const sheep = newUnit("s", "S", "sheep", 0, false);
   const wolf = newUnit("w", "W", "wolf", 0, false);
   world.units.set("s", sheep).set("w", wolf);
@@ -212,14 +216,96 @@ describe("rescues and the end", () => {
   });
 });
 
+const spots = (trees: number[]) => {
+  const { sheep, wolf, world } = yard();
+  Object.assign(wolf, { x: 18.5, y: 12.5 });
+
+  for (const x of trees) {
+    world.field.tiles[at(x, 12)] = TILE.tree;
+  }
+
+  return sees(world, eyesOf(world, "wolf", HUNT), "wolf", sheep, HUNT);
+};
+
 describe("sight", () => {
   it("is blocked by trees", () => {
+    assert.equal(spots([]), true);
+    assert.equal(spots([15]), false);
+  });
+
+  it("does not reach into the leaves between two trees, except from close by", () => {
     const { sheep, wolf, world } = yard();
-    Object.assign(wolf, { x: 18.5, y: 12.5 });
-    assert.ok(sees(world, eyesOf(world, "wolf", HUNT), "wolf", sheep, HUNT));
-    world.field.tiles[at(15, 12)] = TILE.tree;
-    assert.equal(clearLine(world, 18.5, 12.5, 12.5, 12.5), false);
+    world.field.tiles[at(12, 11)] = TILE.tree;
+    world.field.tiles[at(12, 13)] = TILE.tree;
+    const seen = () => sees(world, eyesOf(world, "wolf", HUNT), "wolf", sheep, HUNT);
+    Object.assign(wolf, { x: 17.5, y: 12.5 });
+    assert.equal(seen(), false);
+    Object.assign(wolf, { x: 15, y: 12.5 });
+    assert.equal(seen(), true);
+  });
+});
+
+const hill = () => {
+  const made = yard();
+  const { relief } = made.world.field;
+
+  for (let y = 20; y < 30; y += 1) {
+    for (let x = 20; x < 30; x += 1) {
+      relief.raise(x, y, 1, false);
+    }
+  }
+
+  relief.slope({ deep: 3, dx: 1, dy: 0, from: 0, stone: false, wide: 4, x: 17, y: 23 });
+  relief.settle();
+
+  return made;
+};
+
+describe("hills", () => {
+  it("hides the top from below and shows the foot from above", () => {
+    const { sheep, wolf, world } = hill();
+    Object.assign(sheep, { x: 28, y: 25 });
+    Object.assign(wolf, { x: 33, y: 25 });
     assert.equal(sees(world, eyesOf(world, "wolf", HUNT), "wolf", sheep, HUNT), false);
+    assert.equal(sees(world, eyesOf(world, "sheep", HUNT), "sheep", wolf, HUNT), true);
+  });
+
+  it("is walked up by the ramp and not by the cliff", () => {
+    const { wolf, world } = hill();
+    Object.assign(wolf, { x: 33, y: 25 });
+    world.move(wolf, -6, 0);
+    assert.ok(wolf.x > 30.8);
+    Object.assign(wolf, { x: 15, y: 25 });
+    world.move(wolf, 8, 0);
+    assert.ok(wolf.x > 22 && world.heightAt(wolf.x, wolf.y) === 1);
+  });
+
+  it("stops a bite and a leap up a cliff, but not a leap off it", () => {
+    const { sheep, wolf, world } = hill();
+    Object.assign(sheep, { x: 29.5, y: 25 });
+    Object.assign(wolf, { face: Math.PI, x: 31, y: 25 });
+    assert.equal(world.biteTarget(wolf, Math.PI).sheep, null);
+    assert.equal(world.leapSpot(wolf), null);
+    const down = world.leapSpot(Object.assign(sheep, { face: 0 }));
+    assert.ok(down && world.heightAt(down.x, down.y) === 0);
+  });
+
+  it("lets a wolf see and bite a sheep up an open ramp", () => {
+    const { sheep, wolf, world } = hill();
+    Object.assign(wolf, { x: 17, y: 25 });
+    Object.assign(sheep, { x: 19.1, y: 25 });
+    assert.equal(sees(world, eyesOf(world, "wolf", HUNT), "wolf", sheep, HUNT), true);
+    world.bite(wolf, 0, HUNT);
+    world.step(HUNT + BITE_WINDUP + 0.01, 0.05);
+    assert.equal(sheep.puff, true);
+  });
+
+  it("keeps fort pieces off ramps and cliff edges", () => {
+    const { sheep, world } = hill();
+    Object.assign(sheep, { x: 19, y: 25 });
+    assert.equal(world.refusal(sheep, "bale", 18, 24, 1), "blocked");
+    assert.equal(world.refusal(sheep, "bale", 19, 27, 1), "blocked");
+    assert.equal(world.refusal(sheep, "bale", 21, 24, 1), "");
   });
 });
 
@@ -294,6 +380,46 @@ describe("the meadow and the seats", () => {
       for (const u of world.units.values()) {
         assert.ok(world.fits(u, u.x, u.y), `seed ${seed} ${u.id}`);
       }
+    }
+  });
+
+  it("keeps every rule on every map: ways open, no nooks, two ramps up each hill", () => {
+    const names = new Set<string>();
+
+    for (let seed = 0; seed < 150; seed += 1) {
+      const field = makeField(seed);
+      names.add(field.name);
+      assert.deepEqual(faults(field, denOf(seed)), [], `seed ${seed} ${field.name}`);
+    }
+
+    assert.ok(names.size > 60);
+  });
+
+  it("notices a map that breaks the rules", () => {
+    const field = makeField(3);
+
+    for (const [x, y] of [
+      [19, 20],
+      [21, 20],
+      [20, 19],
+      [20, 21],
+    ] as const) {
+      field.tiles[at(x, y)] = TILE.rock;
+    }
+
+    field.tiles[at(20, 20)] = TILE.grass;
+    assert.ok(faults(field, denOf(3)).includes("grass a sheep cannot walk to"));
+  });
+
+  it("never plays the same den or season twice running", () => {
+    const rng = seeded(5);
+    let last = nextSeed(null, rng);
+
+    for (let i = 0; i < 200; i += 1) {
+      const next = nextSeed(last, rng);
+      assert.notEqual(denOf(next), denOf(last));
+      assert.notEqual(seasonOf(next), seasonOf(last));
+      last = next;
     }
   });
 

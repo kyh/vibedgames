@@ -4,6 +4,7 @@ import { BRACE_RADIUS, BRACE_TIME } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
 import { FIELD, finish } from "./paint.ts";
 import { PAINT } from "./palette.ts";
+import { lie } from "./lie.ts";
 import { block, crag } from "./shapes.ts";
 import { Strokes } from "./strokes.ts";
 import type { Stroke, StrokeKind } from "./strokes.ts";
@@ -243,7 +244,8 @@ export class Fx {
     now: number,
     rest: Omit<Stroke, "kind" | "tint" | "shade">,
   ) {
-    this.strokes.add({ kind, shade, tint, ...rest }, now);
+    const y = rest.on ? rest.y : rest.y + lie(rest.x, rest.z);
+    this.strokes.add({ kind, shade, tint, ...rest, y }, now);
   }
 
   private roll(x: number, z: number, now: number, count: number, wide: number, wash: Wash) {
@@ -336,7 +338,7 @@ export class Fx {
         vy: some(4, 8) * (0.6 + big * 0.5),
         vz: Math.sin(a) * speed,
         x: x + Math.cos(a) * big * 0.6,
-        y: y * some(0.4, 1.3),
+        y: lie(x, z) + y * some(0.4, 1.3),
         z: z + Math.sin(a) * big * 0.6,
       });
     }
@@ -729,7 +731,7 @@ export class Fx {
     word.sprite.material.map = print;
     word.sprite.material.needsUpdate = true;
     const half = (0.12 + text.length * 0.17) * size;
-    Object.assign(word, { born: now, half, right: 0, size, text, up: 0, x, y, z });
+    Object.assign(word, { born: now, half, right: 0, size, text, up: 0, x, y: y + lie(x, z), z });
     Object.assign(word, this.room(word));
   }
 
@@ -799,7 +801,7 @@ export class Fx {
         vy: 3.4 + high * 3,
         vz: Math.sin(a) * some(4.5, 6.5),
         x: x + Math.cos(a) * 0.8,
-        y: 0.5 + high * 0.8,
+        y: lie(x, z) + 0.5 + high * 0.8,
         z: z + Math.sin(a) * 0.8,
       });
     }
@@ -825,7 +827,7 @@ export class Fx {
       }),
     );
 
-    mesh.position.set(x, 0, z);
+    mesh.position.set(x, lie(x, z), z);
     mesh.visible = false;
     this.group.add(mesh);
     this.domes.push({ born: now, mesh, wait });
@@ -956,8 +958,10 @@ export class Fx {
       p.z += p.vz * dt;
       p.y += p.vy * dt;
 
-      if (p.y < p.size * 0.5) {
-        p.y = p.size * 0.5;
+      const floor = lie(p.x, p.z) + p.size * 0.5;
+
+      if (p.y < floor) {
+        p.y = floor;
         p.vy = Math.abs(p.vy) * 0.35;
         p.vx *= 0.55;
         p.vz *= 0.55;
@@ -1081,7 +1085,7 @@ export class Fx {
         const flat = left > 0 ? 0 : Math.exp(left * 14) * Math.cos(left * 30);
         const gone = Math.max(0, (-left - SIT) / CRUMBLE) ** 1.6;
         const y = (left > 0 ? 1.2 : 0.95) + high * EYE.z - gone * 0.8;
-        this.v.set(f.x, y, f.y - high * EYE.y);
+        this.v.set(f.x, y + lie(f.x, f.y), f.y - high * EYE.y);
         this.q.setFromAxisAngle(this.s.set(1, 0, 0), Math.max(0, left) * 5);
         const wide = (1 + flat * 0.24) * (1 - gone * 0.55);
         this.s.set(wide, (1 - flat * 0.34) * (1 - gone), wide);

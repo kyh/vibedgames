@@ -3,10 +3,12 @@ import type { MuteAccessor } from "@repo/embed";
 
 import type { Command } from "../input.ts";
 import { coat } from "../render/palette.ts";
+import { paletteOf } from "../render/seasons.ts";
 import { BUILD_MENU, GRID, PIECES, WARES, WARE_SPECS } from "../shared/constants.ts";
 import type { PieceKind, Ware } from "../shared/constants.ts";
 import { TILE } from "../sim/map.ts";
 import type { Stamps } from "../render/forts.ts";
+import type { Relief } from "../sim/relief.ts";
 import { starOf } from "../sim/world.ts";
 import type { Team, Unit, World } from "../sim/world.ts";
 import { icon } from "./icons.ts";
@@ -22,6 +24,8 @@ const pen = () => {
 
   return g;
 };
+
+const blend = (color: string, k: number) => `color-mix(in srgb, ${color} ${k * 100}%, #24465c)`;
 
 const dot = (g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) => {
   g.fillStyle = color;
@@ -105,11 +109,15 @@ const clock = (s: number) => {
 
 const LETTERS = ["F", "l", "o", "c", "k", "f", "o", "r", "t"];
 
+const CRAG = [160, 156, 184] as const;
+const SCAR = [214, 200, 178] as const;
+const FORD = [150, 222, 214] as const;
+
 const SOIL = [
   [143, 208, 124],
   [58, 142, 90],
   [255, 240, 207],
-  [125, 143, 159],
+  [176, 160, 146],
   [85, 195, 214],
 ] as const;
 
@@ -153,6 +161,33 @@ const headlineOf = (win: Team | null, me: Unit | null) => {
 
   return win === "sheep" ? "The flock wins!" : "The pack wins!";
 };
+
+const underCliff = (relief: Relief, i: number) => {
+  const [x, y] = [i % GRID, Math.floor(i / GRID)];
+  const here = relief.heightAt(x + 0.5, y + 0.5);
+
+  return [
+    { dx: 0, dy: -1, wall: relief.cliff(x, y - 1, "south") },
+    { dx: 0, dy: 1, wall: relief.cliff(x, y, "south") },
+    { dx: -1, dy: 0, wall: relief.cliff(x - 1, y, "east") },
+    { dx: 1, dy: 0, wall: relief.cliff(x, y, "east") },
+  ].some(({ dx, dy, wall }) => wall && relief.heightAt(x + 0.5 + dx, y + 0.5 + dy) > here);
+};
+
+const cover = (
+  high: number,
+  rocky: boolean,
+  { crest, lawn }: ReturnType<typeof paletteOf>["map"],
+) => {
+  if (rocky) {
+    return high > 1.4 ? SCAR : CRAG;
+  }
+
+  return high > 0.4 ? crest : lawn;
+};
+
+const soil = (tile: number, bare: readonly [number, number, number]) =>
+  tile === TILE.tree || tile === TILE.grass ? bare : (SOIL[tile] ?? bare);
 
 /** Everything drawn over the field: title, clock, flock, cards, skills, map, results. */
 export class Hud {
@@ -621,13 +656,32 @@ export class Hud {
     const dimRed = night ? 0.62 : 1;
     const dimGreen = night ? 0.5 : 1;
     const lit = (i: number) => (seen[i] ?? 0) > 0;
+    const { map } = paletteOf(world.field.season);
+    const { wood } = map;
     const grove: number[] = [];
+
+    const wades = (x: number, y: number) =>
+      world.field.shallows.some((p) => Math.hypot(p.x - x, p.y - y) < p.r);
 
     for (let i = 0; i < GRID * GRID; i += 1) {
       const tile = world.groundAt(i % GRID, Math.floor(i / GRID));
-      const [r, gr, b] = SOIL[tile === TILE.tree ? 0 : tile] ?? SOIL[0];
-      const k = lit(i) ? 1 : 0.62;
-      px.data.set([r * k * dimRed, gr * k * dimGreen, b * k + (1 - k) * 90, 255], i * 4);
+      const wet = tile === TILE.grass && wades((i % GRID) + 0.5, Math.floor(i / GRID) + 0.5);
+      const high = world.heightAt((i % GRID) + 0.5, Math.floor(i / GRID) + 0.5);
+      const rocky = world.field.relief.isStone(i % GRID, Math.floor(i / GRID));
+      const bare = cover(high, rocky, map);
+      const [r, gr, b] = wet ? FORD : soil(tile, bare);
+      const foot = underCliff(world.field.relief, i);
+      const sun = rocky ? 0 : Math.max(0, high - 1) * 0.24;
+      const k = (lit(i) ? 1 : 0.62) * (1 + high * (night ? 0.42 : 0.17)) * (foot ? 0.55 : 1);
+      px.data.set(
+        [
+          (r + (244 - r) * sun) * k * dimRed,
+          (gr + (240 - gr) * sun) * k * dimGreen,
+          b * k + Math.max(0, 1 - k) * (tile === TILE.rock ? 40 : 90),
+          255,
+        ],
+        i * 4,
+      );
 
       if (tile === TILE.tree) {
         grove.push(i);
@@ -638,10 +692,27 @@ export class Hud {
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = "high";
     g.drawImage(this.land.canvas, 0, 0, size, size);
-    const [bright, dull] = night ? ["#4a5aa8", "#37387a"] : ["#3f9a55", "#2f7360"];
+    g.save();
+    g.strokeStyle = night ? "#8d7fc4" : "#efdcae";
+    g.globalAlpha = 0.75;
+    g.lineWidth = 1.7 * s;
+    g.lineCap = "round";
+
+    for (const trail of world.field.trails) {
+      g.beginPath();
+
+      for (const { x, y } of trail) {
+        g.lineTo(x * s, y * s);
+      }
+
+      g.stroke();
+    }
+
+    g.restore();
+    const [bright, dull] = night ? ["#4a5aa8", "#37387a"] : [wood, blend(wood, 0.55)];
 
     for (const i of grove) {
-      const color = (lit(i) ? bright : dull) ?? "#3f9a55";
+      const color = (lit(i) ? bright : dull) ?? map.wood;
       dot(g, ((i % GRID) + 0.5) * s, (Math.floor(i / GRID) + 0.5) * s, 0.85 * s, color);
     }
   }
