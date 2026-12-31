@@ -53,6 +53,13 @@ export const statusInput = z.object({
   endpoint_id: endpointId,
   logs: z.boolean().default(false).describe("Include the job's logs with its status"),
   request_id: requestId,
+  wait_seconds: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_WAIT_SECONDS)
+    .default(0)
+    .describe("How long to wait for the job to end before answering with where it is"),
 });
 
 /** A search of the models generate can run. */

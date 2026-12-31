@@ -31,11 +31,40 @@ def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
+def clip_rate(path):
+    """The frame rate a GLB's clips were made at, or None when no usual rate fits them."""
+    with open(path, "rb") as file:
+        if file.read(4) != b"glTF":
+            return None
+        file.seek(12)
+        size = int.from_bytes(file.read(4), "little")
+        file.seek(20)
+        document = json.loads(file.read(size))
+    times = [
+        document["accessors"][sampler["input"]]
+        for clip in document.get("animations", [])
+        for sampler in clip["samplers"]
+    ]
+    spans = [(t["count"] - 1, t["max"][0] - t["min"][0]) for t in times if t["count"] > 1]
+    keyed = [round(steps / seconds) for steps, seconds in spans if seconds > 0]
+    for rate in (max(keyed, default=24), 24, 30, 25, 60, 50):
+        if 12 <= rate <= 120 and all(
+            abs(t["max"][0] * rate - round(t["max"][0] * rate)) < 0.02 for t in times
+        ):
+            return rate
+    return None
+
+
 def import_model(path):
     before = set(bpy.data.objects)
     actions_before = set(bpy.data.actions)
     ext = os.path.splitext(path)[1].lower()
     if ext in (".glb", ".gltf"):
+        # Export samples clips once a frame, so at another rate they would change length.
+        rate = None if bpy.data.actions else clip_rate(path)
+        if rate:
+            bpy.context.scene.render.fps = rate
+            bpy.context.scene.render.fps_base = 1
         # It would add a sphere to draw bones with, bigger than most characters.
         bpy.ops.import_scene.gltf(filepath=path, disable_bone_shape=True)
     elif ext == ".fbx":

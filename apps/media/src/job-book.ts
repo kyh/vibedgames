@@ -16,8 +16,9 @@ export type StartBody = z.infer<typeof recipeJobStart>;
 
 const CHUNK_BYTES = 1024 * 1024;
 
-/** How long a finished job keeps its outputs for the web Worker to collect. */
-export const KEEP_OUTPUTS_MS = 7 * 24 * 60 * 60 * 1000;
+const HEARTBEAT_MS = 30_000;
+
+const KEEP_OUTPUTS_MS = 7 * 24 * 60 * 60 * 1000;
 
 const chunkKey = (name: string, index: number) => `out:${name}:${index}`;
 
@@ -94,6 +95,30 @@ export class JobBook {
 
   async fail(error: string) {
     await this.update({ endedAt: Date.now(), error, status: "failed" });
+  }
+
+  /** Sets the first alarm of a job that starts. */
+  async beat() {
+    await this.storage.setAlarm(Date.now() + HEARTBEAT_MS);
+  }
+
+  /**
+   * The owner's alarm: keeps a running job's Durable Object awake, and drops an ended job's outputs
+   * when their time is up. Answers whether the job still runs.
+   */
+  async tend() {
+    const state = await this.load();
+
+    if (state !== null && !recipeJobEnded(state)) {
+      await this.beat();
+
+      return true;
+    }
+
+    const until = (state?.endedAt ?? 0) + KEEP_OUTPUTS_MS;
+    await (Date.now() < until ? this.storage.setAlarm(until) : this.dropOutputs());
+
+    return false;
   }
 
   /** Copies one output into storage, in chunks a Durable Object value can hold. */
