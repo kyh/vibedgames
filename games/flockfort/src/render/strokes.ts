@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+import { lie } from "./lie.ts";
+
 import { ATMOSPHERE, world } from "./paint.ts";
 
 const ROOM = 360;
@@ -305,7 +307,7 @@ export class Strokes {
     s.vy = (s.vy ?? 0) * slow - (s.pull ?? 0) * dt;
     s.x += s.vx * dt;
     s.z += s.vz * dt;
-    s.y = Math.max(0.06, s.y + s.vy * dt);
+    s.y = Math.max(lie(s.x, s.z) + 0.06, s.y + s.vy * dt);
     s.turn = (s.turn ?? 0) + (s.spin ?? 0) * Math.PI * 2 * dt;
   }
 

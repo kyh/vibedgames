@@ -44,7 +44,8 @@ import {
   WOLF_START,
 } from "../shared/constants.ts";
 import type { PieceKind, Ware } from "../shared/constants.ts";
-import { MID, PEN, TILE, at, denOf, inPen, inside, makeField } from "./map.ts";
+import { makeField } from "./lands.ts";
+import { COVER, MID, PEN, TILE, at, denOf, inPen, inside } from "./map.ts";
 import type { Field } from "./map.ts";
 import { eyesOf, sees } from "./sight.ts";
 
@@ -160,7 +161,16 @@ export const newUnit = (id: string, name: string, team: Team, skin: number, bot:
   }) satisfies Unit;
 
 const STEP = 0.2;
+
+const ACROSS = [
+  [1, 0],
+  [0, 1],
+  [1, 1],
+  [1, -1],
+] as const;
+
 const DEN_ROOM = 4;
+const CLIMB = 0.3;
 const BOULDER_FALL = 0.75;
 const BOULDER_RADIUS = 3.2;
 const BOULDER_DAMAGE = 170;
@@ -197,6 +207,7 @@ export class World {
   /** Trees bitten down, by tile, and when each grows back. */
   readonly felled = new Map<number, number>();
   private readonly barkLeft = new Map<number, number>();
+  private wood: Uint8Array | null = null;
   readonly tiles: Uint32Array;
   readonly den: { x: number; y: number };
   readonly seed: number;
@@ -285,6 +296,40 @@ export class World {
     return this.field.tiles[at(x, y)] ?? TILE.grass;
   }
 
+  /** The height of the ground, in levels. */
+  heightAt(x: number, y: number) {
+    return this.field.relief.heightAt(x, y);
+  }
+
+  private leafy(x: number, y: number) {
+    return ACROSS.some(([dx, dy]) => {
+      const [a, b] = [this.groundAt(x + dx, y + dy), this.groundAt(x - dx, y - dy)];
+
+      return (a === TILE.tree && b >= TILE.tree) || (b === TILE.tree && a >= TILE.tree);
+    });
+  }
+
+  private coverNow(x: number, y: number) {
+    const ground = this.groundAt(x, y);
+
+    if (ground === TILE.tree || ground === TILE.rock) {
+      return COVER.solid;
+    }
+
+    return ground === TILE.grass && this.leafy(x, y) ? COVER.leaf : COVER.none;
+  }
+
+  /** What hides things on a tile: a trunk or rock, or the leaves where trees meet over a gap. */
+  coverAt(x: number, y: number) {
+    this.wood ??= Uint8Array.from({ length: GRID * GRID }, (_, i) =>
+      this.coverNow(i % GRID, Math.floor(i / GRID)),
+    );
+
+    const there = inside(x, y) ? (this.wood[at(x, y)] ?? COVER.none) : COVER.none;
+
+    return there !== COVER.none && this.felled.size > 0 ? this.coverNow(x, y) : there;
+  }
+
   private tileBlocks(x: number, y: number, unit: Unit) {
     if (!inside(x, y)) {
       return true;
@@ -301,6 +346,17 @@ export class World {
 
   fits(unit: Unit, x: number, y: number) {
     const h = halfOf(unit);
+
+    if (
+      this.field.relief.broken(
+        Math.floor(x - h),
+        Math.floor(y - h),
+        Math.floor(x + h),
+        Math.floor(y + h),
+      )
+    ) {
+      return false;
+    }
 
     for (let cy = Math.floor(y - h); cy <= Math.floor(y + h); cy += 1) {
       for (let cx = Math.floor(x - h); cx <= Math.floor(x + h); cx += 1) {
@@ -420,15 +476,18 @@ export class World {
     }
   }
 
-  /** The furthest free spot a leap can land on, or null when boxed in. */
+  /** The furthest free spot a leap can land on, or null when boxed in. Off a cliff, never up one. */
   leapSpot(unit: Unit) {
     const reach = unit.team === "sheep" ? SHEEP_LEAP : WOLF_LEAP;
+    const stood = this.heightAt(unit.x, unit.y);
 
     for (let d = reach; d >= 1; d -= 0.2) {
       const x = unit.x + Math.cos(unit.face) * d;
       const y = unit.y + Math.sin(unit.face) * d;
 
-      if (this.fits(unit, x, y)) {
+      const up = this.heightAt(x, y) > stood + 0.01;
+
+      if (this.fits(unit, x, y) && !(up && this.field.relief.divides(unit, { x, y }))) {
         return { x, y };
       }
     }
@@ -454,12 +513,19 @@ export class World {
   }
 
   private groundFree(x: number, y: number, size: number) {
+    const { relief } = this.field;
+
+    if (relief.broken(x, y, x + size - 1, y + size - 1)) {
+      return false;
+    }
+
     for (let cy = y; cy < y + size; cy += 1) {
       for (let cx = x; cx < x + size; cx += 1) {
         if (
           !inside(cx, cy) ||
           inPen(cx + 0.5, cy + 0.5, 1) ||
           this.groundAt(cx, cy) !== TILE.grass ||
+          relief.isRamp(cx, cy) ||
           (this.tiles[at(cx, cy)] ?? 0) !== 0
         ) {
           return false;
@@ -574,6 +640,7 @@ export class World {
       return false;
     }
 
+    const stood = this.heightAt(unit.x, unit.y);
     let best: { x: number; y: number; score: number } | null = null;
 
     for (let r = 0.25; r <= 5; r += 0.25) {
@@ -581,7 +648,8 @@ export class World {
         const a = unit.face + (i / 16) * Math.PI * 2;
         const x = unit.x + Math.cos(a) * r;
         const y = unit.y + Math.sin(a) * r;
-        const score = r + (1 + Math.cos(a - unit.face)) * 0.6;
+        const over = Math.abs(this.heightAt(x, y) - stood) > CLIMB * 2 ? 3 : 0;
+        const score = r + (1 + Math.cos(a - unit.face)) * 0.6 + over;
 
         if ((best === null || score < best.score) && this.fits(unit, x, y)) {
           best = { score, x, y };
@@ -677,8 +745,12 @@ export class World {
     this.events.push({ by: payee?.id ?? "", pay, piece, type: "smash" });
   }
 
-  /** The first piece, tree or rock on the line between two points. */
+  /** The first piece, tree, rock or cliff on the line between two points. */
   barrier(x0: number, y0: number, x1: number, y1: number) {
+    if (this.parted({ x: x0, y: y0 }, x1, y1)) {
+      return { piece: null, tree: -1 };
+    }
+
     const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 6);
 
     for (let i = 1; i < steps; i += 1) {
@@ -698,6 +770,10 @@ export class World {
     }
 
     return null;
+  }
+
+  private parted(from: { x: number; y: number }, x: number, y: number) {
+    return this.field.relief.divides(from, { x, y });
   }
 
   /** What a bite would land on: a sheep in the open first, else the closest wall or tree ahead. */
@@ -730,12 +806,23 @@ export class World {
       const d = Math.hypot(px - unit.x, py - unit.y);
       const turn = Math.cos(Math.atan2(py - unit.y, px - unit.x) - face);
 
-      if (d - turn * 0.6 < near && turn > 0.3 && d < reach) {
+      const inX = Math.min(p.x + size - 0.1, Math.max(p.x + 0.1, unit.x));
+      const inY = Math.min(p.y + size - 0.1, Math.max(p.y + 0.1, unit.y));
+
+      if (d - turn * 0.6 < near && turn > 0.3 && d < reach && !this.parted(unit, inX, inY)) {
         piece = p;
         near = d - turn * 0.6;
       }
     }
 
+    const tree = this.treeAhead(unit, face, near);
+
+    return { piece: tree < 0 ? piece : null, sheep, tree };
+  }
+
+  private treeAhead(unit: Unit, face: number, within: number) {
+    const reach = halfOf(unit) + BITE_REACH;
+    let near = within;
     let tree = -1;
 
     for (let y = Math.floor(unit.y - reach); y <= unit.y + reach; y += 1) {
@@ -745,14 +832,20 @@ export class World {
         const d = Math.hypot(px - unit.x, py - unit.y);
         const turn = Math.cos(Math.atan2(py - unit.y, px - unit.x) - face);
 
-        if (this.groundAt(x, y) === TILE.tree && turn > 0.5 && d < reach && d - turn * 0.6 < near) {
+        if (
+          this.groundAt(x, y) === TILE.tree &&
+          turn > 0.5 &&
+          d < reach &&
+          d - turn * 0.6 < near &&
+          !this.parted(unit, x + 0.5, y + 0.5)
+        ) {
           tree = at(x, y);
           near = d - turn * 0.6;
         }
       }
     }
 
-    return { piece: tree < 0 ? piece : null, sheep, tree };
+    return tree;
   }
 
   bite(unit: Unit, face: number, now: number) {
@@ -1025,7 +1118,10 @@ export class World {
 
     return (
       spots.find(
-        ({ x, y }) => this.fits(pup, x, y) && inPen(x, y, 1) === inPen(owner.x, owner.y, 1),
+        ({ x, y }) =>
+          this.fits(pup, x, y) &&
+          !this.parted(owner, x, y) &&
+          inPen(x, y, 1) === inPen(owner.x, owner.y, 1),
       ) ?? {
         x: owner.x,
         y: owner.y,

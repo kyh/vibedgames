@@ -1,23 +1,17 @@
 import * as THREE from "three";
 
+import { IS_TOUCH } from "../input.ts";
 import { seeded } from "../shared/random.ts";
 import { PAINT as P } from "./palette.ts";
+import { HUE_TONES, season } from "./seasons.ts";
 import { ball, crag, drum, part, smoothed, weld } from "./shapes.ts";
 
-/** Three flat tones a crown is painted in, from its skirt up. */
-export const HUES = [
-  { low: P.skirt, mid: P.leaf, top: P.crown },
-  { low: "#1f7a7c", mid: "#3fae7c", top: "#93dc7e" },
-  { low: "#b04c92", mid: "#e581a8", top: "#f9bccb" },
-  { low: "#bf5f3c", mid: "#f2a53e", top: "#ffdc68" },
-  { low: "#1d6474", mid: "#2f8f78", top: "#66bd76" },
-] as const;
-
 const LEAF_MARK = 2;
+const SPARSE = IS_TOUCH ? 0.52 : 1;
 
 /** Crowns paint themselves: flat masses with a brushed edge, each tree a touch its own. */
 export const LEAVES = {
-  helpers: `uniform vec3 uHues[${HUES.length * 3}];`,
+  helpers: `uniform vec3 uHues[${HUE_TONES}];`,
   name: "leaves",
   paint: `
     if (vColor.r > 1.5) {
@@ -31,9 +25,7 @@ export const LEAVES = {
       diffuseColor.rgb = mix(diffuseColor.rgb, uHues[h + 2], smoothstep(0.69 - w, 0.69 + w, k));
       diffuseColor.rgb *= 0.95 + own1 * 0.1;
     }`,
-  uniforms: {
-    uHues: { value: HUES.flatMap((h) => [h.low, h.mid, h.top].map((c) => new THREE.Color(c))) },
-  },
+  uniforms: { uHues: season.uHues },
 };
 
 interface Lump {
@@ -122,7 +114,7 @@ const crown = (lumps: Lump[], hue: number, leaves: number, size: number, seed: n
   const up = new THREE.Vector3(0, 1, 0);
 
   for (const l of lumps) {
-    const mass = smoothed(new THREE.IcosahedronGeometry(1, 3));
+    const mass = smoothed(new THREE.IcosahedronGeometry(1, IS_TOUCH ? 2 : 3));
     const at = mass.getAttribute("position");
 
     for (let i = 0; i < at.count; i += 1) {
@@ -166,7 +158,7 @@ const crown = (lumps: Lump[], hue: number, leaves: number, size: number, seed: n
   const side = new THREE.Vector3();
 
   for (const l of lumps) {
-    const count = Math.round((leaves * l.r * l.r) / total);
+    const count = Math.round((leaves * SPARSE * l.r * l.r) / total);
 
     for (let i = 0; i < count; i += 1) {
       const y = 1 - ((i + 0.5) / count) * 1.6;
@@ -186,7 +178,7 @@ const crown = (lumps: Lump[], hue: number, leaves: number, size: number, seed: n
         mid,
         d,
         down,
-        size * (0.8 + rng() * 0.5),
+        size * SPARSE ** -0.4 * (0.8 + rng() * 0.5),
         toneAt(mid.y, d.y, l) + (rng() - 0.5) * 0.05,
       );
     }

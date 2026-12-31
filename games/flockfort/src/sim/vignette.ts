@@ -48,7 +48,7 @@ export class Vignette {
   now = 100;
 
   constructor() {
-    this.world = new World(11, -1e6);
+    this.world = new World(17, -1e6);
     const { field, units } = this.world;
 
     const far = (x: number, y: number) =>

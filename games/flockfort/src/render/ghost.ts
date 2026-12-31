@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { PIECES } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
 import type { Stamps } from "./forts.ts";
+import { lie } from "./lie.ts";
 import { painted } from "./paint.ts";
 
 const GRID_FRAG = `
@@ -94,19 +95,20 @@ export class Ghost {
     const { size } = PIECES[kind];
     const x = corner.x + size / 2;
     const y = corner.y + size / 2;
+    const high = lie(x, y);
 
     for (const [k, mesh] of this.pieces) {
       mesh.visible = k === kind;
-      mesh.position.set(x, 0.02, y);
+      mesh.position.set(x, high + 0.02, y);
     }
 
     this.skin.color.set(good ? "#ffffff" : "#ff8a7c");
     this.skin.emissive.set(good ? "#123012" : "#4a0d06");
 
     this.mat.color.set(good ? "#58d67c" : "#f2503f");
-    this.foot.position.set(x, 0.05, y);
+    this.foot.position.set(x, high + 0.05, y);
     this.foot.scale.set(size, size, 1);
-    this.grid.position.set(me.x, 0.03, me.y);
+    this.grid.position.set(me.x, high + 0.03, me.y);
     this.aim.set(x, y);
     this.hero.set(me.x, me.y);
     this.reach.value = reach;
