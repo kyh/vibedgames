@@ -20,7 +20,7 @@ npm install @vibedgames/multiplayer
 
 ## Party host
 
-There is no server to set up or name: a room lives on `party.vibedgames.com` unless the game passes `host`. A page opened with `?offline=1` never dials. That needs a package newer than 0.3.3. If npm still installs 0.3.3, pass `host: "https://party.vibedgames.com"` and `party: "vg-server"` to every client and hook, and `host` to every lobby call.
+There is no server to set up or name: a room lives on `party.vibedgames.com` unless the game passes `host`. A page opened with `?offline=1` never dials. That is 0.4.0 and later. On an older version, update it, or pass `host: "https://party.vibedgames.com"` and `party: "vg-server"` to every client and hook, and `host` to every lobby call.
 
 ## Core concepts
 
