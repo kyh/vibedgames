@@ -178,7 +178,9 @@ const printActivity = (who: string, event: Activity) => {
 
   switch (event.kind) {
     case "init": {
-      log.log(`${tag} session started (${event.model ?? "model"}, ${event.tools ?? 0} tools)`);
+      log.log(
+        `${tag} session started (${event.model ?? "model"}${event.tools === undefined ? "" : `, ${event.tools} tools`})`,
+      );
 
       return;
     }

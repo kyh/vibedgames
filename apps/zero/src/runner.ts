@@ -63,5 +63,7 @@ export interface RunResult {
   /** Input and output tokens. Reported by codex, which has no dollar cost. */
   tokens?: number;
   numTurns?: number;
+  /** True when it stopped at the turn limit, with more to do. */
+  outOfTurns?: boolean;
   error?: string;
 }

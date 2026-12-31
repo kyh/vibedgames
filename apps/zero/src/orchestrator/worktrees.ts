@@ -28,8 +28,6 @@ const UNTRACKED = [`/${SHARED}`, "node_modules/", "/dist/"];
 export const worktreesDir = (key: string) =>
   path.join(xdgCacheHome() ?? path.join(homedir(), ".cache"), "vg", "zero", "worktrees", key);
 
-const branchOf = (id: number) => `zero/t${id}`;
-
 /**
  * Makes the game folder a repository with a first commit, so threads can have worktrees. Answers
  * false when the game is part of a larger repository, where Zero creates no branches.
@@ -159,19 +157,19 @@ const merge = (folder: string, commit: string) => {
  * brings in what landed since. Work that conflicts stays as it is until the thread lands.
  */
 export const openWorktree = ({
+  branch,
   build,
   folder,
-  id,
   root,
 }: {
+  branch: string;
   build: string;
   folder: string;
-  id: number;
   root: string;
 }) => {
   if (existsSync(path.join(folder, ".git"))) {
     if (unresolved(folder).length === 0) {
-      commitPhase(folder, `zero: ${branchOf(id)} work in progress`);
+      commitPhase(folder, `zero: ${branch} work in progress`);
       merge(folder, build);
     }
 
@@ -183,10 +181,21 @@ export const openWorktree = ({
   mkdirSync(path.dirname(folder), { recursive: true });
   git(root, ["worktree", "prune"]);
 
-  const made = git(root, ["worktree", "add", "-q", "-B", branchOf(id), folder, build]);
+  const kept = git(root, ["rev-parse", "-q", "--verify", `refs/heads/${branch}`]).ok;
+
+  const made = git(
+    root,
+    kept
+      ? ["worktree", "add", "-q", folder, branch]
+      : ["worktree", "add", "-q", "-b", branch, folder, build],
+  );
 
   if (!made.ok) {
     return `could not make a worktree: ${made.out.trim()}`;
+  }
+
+  if (kept) {
+    merge(folder, build);
   }
 
   linkShared(root, folder);
@@ -200,12 +209,14 @@ export const resetWorktree = (folder: string, build: string) => {
   git(folder, ["clean", "-q", "-fd"]);
 };
 
-export const removeWorktree = (root: string, folder: string, id: number) => {
+/** Removes a thread's copy of the game. Its branch stays while it has work that never landed. */
+export const removeWorktree = (root: string, folder: string, branch: string) => {
   bestEffort(() => {
     rmSync(path.join(folder, SHARED));
   });
+  commitPhase(folder, `zero: ${branch} never landed`);
   git(root, ["worktree", "remove", "--force", folder]);
-  git(root, ["branch", "-q", "-D", branchOf(id)]);
+  git(root, ["branch", "-q", "-d", branch]);
 };
 
 /** Points worktrees back at a game folder that moved. */
@@ -232,17 +243,22 @@ type Landing =
  * worktree, so the game folder only ever gets a build that passed. Only one may land at a time.
  */
 export const land: (
-  work: { folder: string; id: number; root: string; title: string },
+  work: { branch: string; folder: string; root: string; title: string },
   tries?: number,
 ) => Promise<Landing> = async (work, tries = LAND_TRIES) => {
-  const { folder, id, root, title } = work;
+  const { branch, folder, root, title } = work;
   const unfinished = unresolved(folder);
 
   if (unfinished.length > 0) {
     return { files: unfinished.join(", "), kind: "conflict" };
   }
 
-  commitPhase(folder, `zero: ${title} (t${id})`);
+  commitPhase(folder, `zero: ${title} (${path.basename(folder)})`);
+
+  if (git(folder, ["status", "--porcelain"]).out.trim() !== "") {
+    return { detail: "Git could not commit the work in this folder.", kind: "broken" };
+  }
+
   commitPhase(root, "zero: changes made in the game folder");
 
   const head = headCommit(root) ?? "HEAD";
@@ -265,7 +281,7 @@ export const land: (
     return { detail: installProblem, kind: "broken" };
   }
 
-  commitPhase(folder, `zero: ${title} (t${id})`);
+  commitPhase(folder, `zero: ${title} (${path.basename(folder)})`);
 
   const gate = await runGate(folder);
 
@@ -275,7 +291,7 @@ export const land: (
 
   commitPhase(root, "zero: changes made in the game folder");
 
-  if (!git(root, ["merge", "-q", "--ff-only", branchOf(id)]).ok) {
+  if (!git(root, ["merge", "-q", "--ff-only", branch]).ok) {
     return tries > 1
       ? await land(work, tries - 1)
       : { detail: "The game folder kept changing while this landed.", kind: "broken" };

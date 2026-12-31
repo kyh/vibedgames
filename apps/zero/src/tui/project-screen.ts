@@ -28,6 +28,18 @@ const GROUPS = [
 
 const isBusy = ({ state }: Thread) => state === "working" || state === "landing";
 
+const canWriteTo = ({ role }: Thread) => role !== "shipper";
+
+const hintFor = (thread: Thread | null) => {
+  if (thread === null) {
+    return "Tell Zero what you want, any time. It works on without you.";
+  }
+
+  return canWriteTo(thread)
+    ? `Write to this ${thread.role} directly.`
+    : "This thread only publishes. What you type goes to Zero.";
+};
+
 const spinner = (now: number) => SPINNER[Math.floor(now / 250) % SPINNER.length] ?? SPINNER[0];
 
 const grouped = (threads: readonly Thread[]) =>
@@ -61,7 +73,7 @@ const glyphOf = ({ state }: Thread, now: number) => {
 
     case "idle":
     case "resolved": {
-      return { fg: state === "idle" ? color.ok : color.faint, glyph: "✓" };
+      return { fg: state === "idle" ? color.ok : color.dim, glyph: "✓" };
     }
 
     default: {
@@ -99,7 +111,7 @@ const speaker = (author: Message["author"], thread: Thread | null) => {
     }
 
     case "system": {
-      return { fg: color.faint, label: "NOTICE" };
+      return { fg: color.warn, label: "NOTICE" };
     }
 
     default: {
@@ -110,12 +122,12 @@ const speaker = (author: Message["author"], thread: Thread | null) => {
 
 const messageRows = (message: Message, thread: Thread | null, width: number) => {
   const { fg, label } = speaker(message.author, thread);
-  const body = style(message.author === "system" ? color.dim : color.text);
+  const body = style(color.text);
 
   return [
     [
       [label, style(fg, { bold: true })],
-      [`  ${clock(message.at)}`, style(color.faint)],
+      [`  ${clock(message.at)}`, style(color.dim)],
     ],
     ...wrapped(message.body, width).map((line) => [[line, body]] satisfies Row),
     [],
@@ -190,10 +202,11 @@ const drawThreads = (
     bottomTitle: ` ${busy}/${project.limit} WORKING `,
     padding: { left: 1, right: 1 },
     title: " THREADS ",
+    titleColor: color.dim,
   });
 
   if (project.threads.length === 0) {
-    text(frame, inner.x, inner.y, "none yet", style(color.faint), inner);
+    text(frame, inner.x, inner.y, "none yet", style(color.dim), inner);
 
     return;
   }
@@ -211,16 +224,15 @@ const drawThreads = (
       const { fg, glyph } = glyphOf(thread, now);
       const selected = thread.id === shown;
       const latest = activity.get(thread.id)?.at(-1)?.text ?? "starting";
-      const dim = thread.state === "resolved" ? color.faint : color.dim;
 
       rows.push({
         id: thread.id,
         parts: [
           [`${glyph} `, style(fg)],
-          [`t${thread.id} `, style(selected ? color.accent : color.faint)],
+          [`t${thread.id} `, style(selected ? color.accent : color.dim)],
           [
             truncate(thread.title, inner.columns - 3 - widthOf(`t${thread.id}`)),
-            style(selected || isBusy(thread) ? color.text : dim, { bold: selected }),
+            style(selected || isBusy(thread) ? color.text : color.dim, { bold: selected }),
           ],
         ],
       });
@@ -254,35 +266,41 @@ const drawThreadStrip = (
   now: number,
 ) => {
   const ids = order(project.threads);
-  const selectedAt = Math.max(1, ids.indexOf(shown));
+  const waiting = ids.slice(Math.max(1, ids.indexOf(shown)));
+  const right = width - 1;
+  let x = 1;
 
-  const parts = ids.slice(selectedAt).flatMap<Part>((id) => {
+  for (const [index, id] of waiting.entries()) {
     const thread = project.threads.find((candidate) => candidate.id === id);
 
-    if (thread === undefined) {
-      return [];
+    if (thread !== undefined) {
+      const { fg, glyph } = glyphOf(thread, now);
+      const label = `t${id} ${truncate(thread.title, 18)}`;
+      const more = waiting.length - index;
+      const room = right - (more > 1 ? widthOf(`+${more} more`) + 3 : 0);
+
+      if (x + widthOf(`${glyph} ${label}`) > room) {
+        text(frame, x, y, `+${more} more`, style(color.dim));
+
+        return;
+      }
+
+      x =
+        3 +
+        drawParts(frame, x, y, [
+          [`${glyph} `, style(fg)],
+          [label, style(id === shown ? color.text : color.dim, { bold: id === shown })],
+        ]);
     }
+  }
 
-    const { fg, glyph } = glyphOf(thread, now);
-    const selected = id === shown;
-
-    return [
-      [`${glyph} `, style(fg)],
-      [`t${id} ${truncate(thread.title, 18)}`, style(selected ? color.text : color.dim)],
-      ["   ", style(color.ghost)],
-    ];
-  });
-
-  drawParts(frame, 1, y, parts.length === 0 ? [["no threads yet", style(color.faint)]] : parts, {
-    columns: width - 2,
-    rows: 1,
-    x: 1,
-    y,
-  });
+  if (waiting.length === 0) {
+    text(frame, x, y, "no threads yet", style(color.dim));
+  }
 };
 
 const statusOf = (snapshot: ProjectSnapshot) => {
-  const { approvalPending, project, running, stopping } = snapshot;
+  const { project, running, stopping } = snapshot;
   const working = project.threads.filter(isBusy).length;
   const agents = `${working} ${working === 1 ? "agent" : "agents"} working`;
 
@@ -294,23 +312,32 @@ const statusOf = (snapshot: ProjectSnapshot) => {
     return working === 0 ? "stopping…" : `stopping once ${agents.replace("working", "finish")}`;
   }
 
-  const ship = approvalPending ? " · publishing the approved build next" : "";
-
-  return `${project.thinking ? `Zero is thinking · ${agents}` : agents}${ship}`;
+  return project.thinking ? `Zero is thinking · ${agents}` : agents;
 };
 
-const publishStatus = ({ setup, state }: ProjectSnapshot) => {
+const publishStatus = ({ approvalPending, project, setup, state }: ProjectSnapshot) => {
   const url = state?.deployUrl ?? "";
 
+  if (approvalPending) {
+    return { fg: color.accent, text: "PUBLISHING NEXT" };
+  }
+
+  if (project.ready && setup?.autoDeploy !== true) {
+    return { fg: color.ok, text: "READY TO PUBLISH ▸ ^P" };
+  }
+
   if (url !== "") {
-    return `LIVE ▸ ${url}`;
+    return { fg: color.accentDim, text: `LIVE ▸ ${url}` };
   }
 
   if (setup?.noShip === true) {
-    return "PUBLISHING OFF";
+    return { fg: color.dim, text: "PUBLISHING OFF" };
   }
 
-  return setup?.autoDeploy === true ? "PUBLISHES BY ITSELF" : "NOT PUBLISHED";
+  return {
+    fg: color.dim,
+    text: setup?.autoDeploy === true ? "PUBLISHES BY ITSELF" : "NOT PUBLISHED",
+  };
 };
 
 const keyHints = ({ running, stopping }: ProjectSnapshot, inThread: boolean) => {
@@ -325,6 +352,7 @@ const keyHints = ({ running, stopping }: ProjectSnapshot, inThread: boolean) => 
     { keys: "ENTER", label: "SEND" },
     { keys: "TAB", label: "THREADS" },
     ...(inThread ? [{ keys: "ESC", label: "BACK" }] : []),
+    { keys: "↑↓", label: "SCROLL" },
     { keys: "^P", label: "PUBLISH" },
     { keys: "^C", label: running ? "STOP" : "EXIT" },
   ];
@@ -338,6 +366,7 @@ const keyHints = ({ running, stopping }: ProjectSnapshot, inThread: boolean) => 
 export const createProjectScreen = (controller: AppController) => {
   const box = createTextField("");
   let shown = MAIN;
+  let confirming = false;
   let scrolledUp = 0;
   let lastMaxScroll = 0;
   let lastPage = 1;
@@ -351,10 +380,14 @@ export const createProjectScreen = (controller: AppController) => {
     scrolledUp = Math.max(0, Math.min(lastMaxScroll, Math.min(scrolledUp, lastMaxScroll) + by));
   };
 
-  const send = (running: boolean) => {
+  const send = (running: boolean, thread: Thread | undefined) => {
     const message = box.value().trim();
 
     if (message !== "") {
+      if (thread !== undefined && !canWriteTo(thread)) {
+        open(MAIN);
+      }
+
       controller.say(message, shown);
       box.reset("");
       scrolledUp = 0;
@@ -366,11 +399,18 @@ export const createProjectScreen = (controller: AppController) => {
   const keys = (key: Key, { project, running }: ProjectSnapshot) => {
     const ids = order(project.threads);
     const at = Math.max(0, ids.indexOf(shown));
+    const confirmed = confirming || project.ready;
+
+    confirming = false;
 
     if (matchesShortcut(key, "ctrl+c")) {
       controller.quit();
     } else if (matchesShortcut(key, "ctrl+p")) {
-      controller.approve();
+      if (confirmed) {
+        controller.approve();
+      } else {
+        confirming = true;
+      }
     } else if (matchesShortcut(key, "shift+tab")) {
       open(ids.at(at - 1) ?? MAIN);
     } else if (matchesShortcut(key, "tab")) {
@@ -387,7 +427,10 @@ export const createProjectScreen = (controller: AppController) => {
       scroll(-lastPage);
     } else {
       box.keys(key, () => {
-        send(running);
+        send(
+          running,
+          project.threads.find(({ id }) => id === shown),
+        );
       });
     }
   };
@@ -399,10 +442,8 @@ export const createProjectScreen = (controller: AppController) => {
     text(frame, 1, y, label, style(color.accent, { bold: true }));
     box.draw(frame, {
       focused: true,
-      placeholder:
-        thread === null
-          ? "Tell Zero what you want, any time. It works on without you."
-          : `Write to this ${thread.role} directly.`,
+      placeholder: hintFor(thread),
+      placeholderColor: color.dim,
       rows: 1,
       width: Math.max(8, width - 2 - labelWidth),
       x: 1 + labelWidth,
@@ -431,6 +472,7 @@ export const createProjectScreen = (controller: AppController) => {
       { columns: panelWidth, rows: panelRows, x: 0, y: top + stripRows },
       {
         borderColor: thread === null ? color.border : color.borderActive,
+        titleColor: thread === null ? color.dim : color.accent,
         padding: { left: 1, right: 1 },
         title: titleOf(thread, panelWidth),
       },
@@ -462,16 +504,20 @@ export const createProjectScreen = (controller: AppController) => {
     const alive =
       snapshot.running && (snapshot.project.thinking || snapshot.project.threads.some(isBusy));
 
+    const publish = publishStatus(snapshot);
+
     const end = drawParts(frame, 1, statusY, [
       [alive ? `${spinner(now)} ` : "", style(color.accent)],
-      [statusOf(snapshot), style(color.dim)],
+      confirming
+        ? ["No new build has passed its playtest. ^P again publishes anyway.", style(color.warn)]
+        : [statusOf(snapshot), style(color.dim)],
     ]);
 
     drawPartsRight(
       frame,
       width - 1,
       statusY,
-      [[publishStatus(snapshot), style(color.accentDim)]],
+      [[publish.text, style(publish.fg, { bold: snapshot.project.ready })]],
       end + 2,
     );
     drawBox(frame, statusY + 1, width, thread);

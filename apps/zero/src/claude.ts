@@ -295,7 +295,7 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
         child?.kill("SIGKILL");
       });
       settle({
-        error: `exceeded the ${fmtMs(opts.maxSessionMs)} session limit — killed`,
+        error: `ran longer than ${fmtMs(opts.maxSessionMs)} — killed`,
         ok: false,
         result: "",
         sessionId,
@@ -320,6 +320,7 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
       error: evt.is_error === true ? describeError(evt, lastText, stderr) : undefined,
       numTurns: evt.num_turns,
       ok: evt.subtype === "success" && evt.is_error !== true,
+      outOfTurns: evt.subtype === "error_max_turns",
       result: evt.result ?? "",
       sessionId: evt.session_id ?? sessionId,
     };

@@ -49,7 +49,11 @@ const open = (columns = 130, rows = 36) => {
 
   const store = new TuiStore();
 
-  store.set({ project: projectView(game, 3, false), running: true, screen: "dashboard" });
+  store.set({
+    project: projectView(game, { limit: 3, ready: true, thinking: false }),
+    running: true,
+    screen: "dashboard",
+  });
   store.pushActivity(1, "tool", "⚙ shell · npm run build");
   game.close();
 
@@ -79,6 +83,7 @@ describe("project screen", () => {
       "WAITING 1",
       "engineer · 0:00 · ⚙ shell",
       "1 agent working",
+      "READY TO PUBLISH",
     ]) {
       assert.ok(app.find(label), label);
     }
@@ -115,6 +120,19 @@ describe("project screen", () => {
     store.set({ running: false });
     app.press("enter");
     assert.deepEqual(calls, [["approve"], ["quit"], ["resume"]]);
+  });
+
+  it("asks again before it publishes a build that did not pass", () => {
+    const { app, calls, store } = open();
+    const { project } = store.getSnapshot();
+
+    assert.ok(project);
+    store.set({ project: { ...project, ready: false } });
+    app.press("ctrl+p");
+    assert.ok(app.find("^P again publishes anyway"));
+    assert.deepEqual(calls, []);
+    app.press("ctrl+p");
+    assert.deepEqual(calls, [["approve"]]);
   });
 
   it("keeps the threads in sight on an 80-column terminal", () => {

@@ -115,7 +115,7 @@ agent, Zero, runs the studio, and you see one long conversation with it:
   `typecheck` and `build` pass on it merged with the game. A build is offered for publishing only
   when a playtester gave it 4 out of 5 or more in every part, with no blockers. `^P` or
   `vgz approve` publishes it once. If the last playtest failed, that publishes the current build
-  anyway.
+  anyway. Before the first playtest, nothing can be published.
 
 The conversation, threads and scores are in `.vgzero/zero.db` (SQLite). What agents know is in
 Markdown: the design documents, and one file per topic in `.vgzero/memory/`. Worktrees are in

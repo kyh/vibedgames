@@ -114,7 +114,14 @@ const startThread = (store: Store, role: string, title: string) => {
   log.log(`Started t${id}. Zero runs it as soon as there is room.`);
 };
 
+const refusePublisher = (thread: Thread | null) => {
+  if (thread?.role === "shipper") {
+    fail("That thread only publishes one build, and Zero's own checks decide when.");
+  }
+};
+
 const sendTo = (store: Store, thread: Thread) => {
+  refusePublisher(thread);
   store.addMessage({ author: "zero", body: textFrom("", "the message"), thread: thread.id });
   log.log(
     thread.state === "working" || thread.state === "landing"
@@ -186,7 +193,7 @@ export const threadCommand = defineCommand({
         }
 
         case "stop": {
-          store.updateThread(thread.id, { stop: 1 });
+          store.askToStop(thread.id);
           log.log(`Stopping t${thread.id}.`);
 
           return;
@@ -329,7 +336,11 @@ export const tellCommand = defineCommand({
     const slug = normalizeSlug(args.positional("slug")) ?? fail("That is not a game's slug.");
 
     withStore(blackboard(resolveWorkspace(slug, args.option("dir"))).dir, (store) => {
-      const thread = args.option("thread") === "" ? 0 : threadFrom(store, args.option("thread")).id;
+      const to = args.option("thread") === "" ? null : threadFrom(store, args.option("thread"));
+
+      refusePublisher(to);
+
+      const thread = to?.id ?? 0;
 
       store.addMessage({
         author: "user",

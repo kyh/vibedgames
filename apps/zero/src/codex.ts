@@ -280,7 +280,7 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
         child?.kill("SIGKILL");
       });
       settle({
-        error: `exceeded the ${fmtMs(opts.maxSessionMs)} session limit — killed`,
+        error: `ran longer than ${fmtMs(opts.maxSessionMs)} — killed`,
         ok: false,
         result: "",
         sessionId,

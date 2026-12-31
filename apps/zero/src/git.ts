@@ -10,7 +10,15 @@ export const git = (cwd: string, args: string[]) => {
   try {
     const res = spawnSync(
       "git",
-      ["-c", "user.name=zero", "-c", "user.email=zero@vibedgames.com", ...args],
+      [
+        "-c",
+        "user.name=zero",
+        "-c",
+        "user.email=zero@vibedgames.com",
+        "-c",
+        "commit.gpgsign=false",
+        ...args,
+      ],
       { cwd, encoding: "utf-8", timeout: GIT_TIMEOUT_MS },
     );
 

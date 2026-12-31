@@ -8,21 +8,25 @@ export interface ProjectView {
   conversations: ReadonlyMap<number, readonly Message[]>;
   /** How many threads may run at once. */
   limit: number;
+  /** Whether a build passed its playtest and waits to be published. */
+  ready: boolean;
   /** Whether the orchestrator is deciding something right now. */
   thinking: boolean;
   threads: readonly Thread[];
 }
 
 /** What the store holds now, as a person sees it. */
-export const projectView = (store: Store, limit: number, thinking: boolean) => {
+export const projectView = (
+  store: Store,
+  rest: Pick<ProjectView, "limit" | "ready" | "thinking">,
+) => {
   const threads = store.threads();
 
   return {
     conversations: new Map(
       [0, ...threads.map(({ id }) => id)].map((id) => [id, store.messages(id, MESSAGES_EACH)]),
     ),
-    limit,
-    thinking,
+    ...rest,
     threads,
   } satisfies ProjectView;
 };

@@ -108,7 +108,7 @@ describe("the orchestrator", { concurrency: true }, () => {
     store.close();
     assert.deepEqual(
       threads.map(({ id, role, state }) => `${id} ${role} ${state}`),
-      ["1 engineer idle", "2 qa idle", "3 engineer idle", "4 artist idle", "5 shipper idle"],
+      ["1 engineer idle", "2 qa idle", "3 engineer idle", "4 artist idle", "5 shipper resolved"],
     );
     assert.ok(threads.slice(2, 4).some(({ turns }) => turns === 2));
     assert.ok(existsSync(threads[0]?.folder ?? ""));

@@ -24,9 +24,11 @@ const makeGame = () => {
   const open = (id: number) => {
     const folder = path.join(home, `t${id}`);
 
-    assert.equal(openWorktree({ build: headCommit(root) ?? "", folder, id, root }), null);
+    const branch = `zero/key/t${id}`;
 
-    return { folder, id, root, title: `Work ${id}` };
+    assert.equal(openWorktree({ branch, build: headCommit(root) ?? "", folder, root }), null);
+
+    return { branch, folder, root, title: `Work ${id}` };
   };
 
   return { open, root };
@@ -86,6 +88,16 @@ describe("landing", () => {
     assert.equal(read(root, "mine.txt"), "the user's");
   });
 
+  it("keeps work that never landed when a thread is removed, and brings it back", () => {
+    const { open, root } = makeGame();
+    const a = open(1);
+
+    write(a.folder, "a.txt", "unfinished");
+    removeWorktree(root, a.folder, a.branch);
+    assert.ok(!existsSync(a.folder));
+    assert.equal(read(open(1).folder, "a.txt"), "unfinished");
+  });
+
   it("gives a later turn what landed, and removes a finished thread's copy only", async () => {
     const { open, root } = makeGame();
     const a = open(1);
@@ -96,7 +108,7 @@ describe("landing", () => {
     open(2);
     assert.equal(read(b.folder, "a.txt"), "a");
 
-    removeWorktree(root, a.folder, 1);
+    removeWorktree(root, a.folder, a.branch);
     assert.ok(!existsSync(a.folder));
     assert.ok(existsSync(path.join(root, ".vgzero")));
     assert.equal(commitPhase(root, "clean"), false);

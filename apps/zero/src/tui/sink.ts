@@ -17,7 +17,7 @@ const describeActivity: (activity: Activity) => { text: string; tone: Tone } = (
   switch (activity.kind) {
     case "init": {
       return {
-        text: `session started (${activity.model ?? "model"}, ${activity.tools ?? 0} tools)`,
+        text: `session started (${activity.model ?? "model"}${activity.tools === undefined ? "" : `, ${activity.tools} tools`})`,
         tone: "info",
       };
     }

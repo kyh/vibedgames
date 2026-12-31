@@ -279,7 +279,13 @@ export const runTui = (launch: TuiLaunch) => {
 
       try {
         opened.addMessage({ author: "user", body: text, thread });
-        store.set({ project: projectView(opened, launch.maxThreads, false) });
+        store.set({
+          project: projectView(opened, {
+            limit: launch.maxThreads,
+            ready: store.getSnapshot().project?.ready ?? false,
+            thinking: false,
+          }),
+        });
       } finally {
         opened.close();
       }

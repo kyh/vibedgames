@@ -67,7 +67,10 @@ export const DEFAULT_THREADS = 3;
 const TICK_MS = 250;
 const MAX_FAILURES = 4;
 const MAX_FIXES = 4;
-const MAX_WAKE_FAILURES = 5;
+const WARN_WAKE_FAILURES = 5;
+const MAX_CONTINUED = 10;
+const THREAD_RETRY_MS = [5000, 60_000, 10 * 60_000];
+const MAX_WAKE_WAIT_MS = 15 * 60_000;
 const LOGIN_RETRY_MS = 5 * 60_000;
 const QUIET_WAIT_MS = 60_000;
 const MAX_QUIET_WAIT_MS = 60 * 60_000;
@@ -81,7 +84,7 @@ export const isOrchestrated = (workspace: string) => {
   return existsSync(bb.state) && loadState(bb).mode === "orchestrator";
 };
 
-const backoffMs = (failures: number) => Math.min(2 ** failures, 60) * 1000;
+const wakeWaitMs = (failures: number) => Math.min(2 ** failures * 1000, MAX_WAKE_WAIT_MS);
 
 /**
  * Runs a game the way a project runs: one long conversation with an orchestrator, which starts
@@ -104,6 +107,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
   let stopAtRelease = false;
   let waking = false;
   let wakeFailures = 0;
+  let lastTried = 0;
   let naming = false;
   let quietWakes = 0;
   let restUntil = 0;
@@ -113,6 +117,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
   let landing: Promise<unknown> = Promise.resolve();
   const running = new Map<number, AbortController>();
   const retryAt = new Map<number, number>();
+  const continued = new Map<number, number>();
   const given = new Map<number, readonly Message[]>();
   const wakeAbort = new AbortController();
   const media = new AbortController();
@@ -182,12 +187,22 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
   const worktreeOf = (id: number) => path.join(worktreesDir(store.meta("key")), `t${id}`);
 
+  const branchOf = (id: number) => `zero/${store.meta("key")}/t${id}`;
+
+  const isReady = () => !opts.noShip && state.named && releaseCandidate(store, build()) !== null;
+
   const show = () => {
     const version = `${store.version()}/${waking}`;
 
     if (version !== shown) {
       shown = version;
-      reporter.projectChanged?.(projectView(store, opts.maxThreads, waking));
+      reporter.projectChanged?.(
+        projectView(store, {
+          limit: opts.maxThreads,
+          ready: isReady(),
+          thinking: waking,
+        }),
+      );
     }
   };
 
@@ -272,20 +287,20 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     });
   };
 
-  const useApproval = () => {
+  const spendApproval = () => {
     state.lastApproval = approvalToken(bb) ?? state.lastApproval;
     consumeApproval(bb);
     save();
   };
 
   const giveUp = (thread: Thread, why: string) => {
-    store.markRead(given.get(thread.id) ?? []);
+    store.markRead(given.get(thread.id) ?? store.unreadInThread(thread.id));
     store.updateThread(thread.id, { failures: 0, fixes: 0, state: "failed" });
     report(thread, "I could not finish.", `t${thread.id} failed and stopped. ${why}`);
 
     if (thread.role === "shipper") {
       refuseBuild(store, thread.build);
-      useApproval();
+      spendApproval();
       notice(`Publishing failed: ${truncate(why, 400)}`);
     }
   };
@@ -355,8 +370,8 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     }
 
     const landed = await land({
+      branch: branchOf(thread.id),
       folder: thread.folder,
-      id: thread.id,
       root: bb.root,
       title: thread.title,
     });
@@ -431,7 +446,12 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       return;
     }
 
-    store.updateThread(thread.id, { failures: 0, fixes: 0, state: "idle" });
+    continued.delete(thread.id);
+    store.updateThread(thread.id, {
+      failures: 0,
+      fixes: 0,
+      state: thread.role === "shipper" ? "resolved" : "idle",
+    });
     report(thread, result.result, outcome.note);
 
     if (thread.role === "creative" && state.phase === "concept") {
@@ -442,7 +462,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     if (thread.role === "shipper") {
       recordShip(state);
       markPublished(store, thread.build);
-      useApproval();
+      spendApproval();
       notice(`Published. The game is live at ${state.deployUrl}.`);
       stopping ||= stopAtRelease;
     }
@@ -450,10 +470,19 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     save();
   };
 
-  const failThread = (thread: Thread, result: RunResult, active: boolean) => {
+  const failThread = (thread: Thread, result: RunResult, acted: boolean) => {
     const error = truncate(result.error ?? "it ended without a result", 600);
 
     if (standDown(error)) {
+      store.updateThread(thread.id, { failures: Math.max(1, thread.failures), state: "queued" });
+
+      return;
+    }
+
+    const rounds = continued.get(thread.id) ?? 0;
+
+    if (result.outOfTurns === true && acted && rounds < MAX_CONTINUED) {
+      continued.set(thread.id, rounds + 1);
       store.updateThread(thread.id, { failures: Math.max(1, thread.failures), state: "queued" });
 
       return;
@@ -469,10 +498,10 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       return;
     }
 
-    retryAt.set(thread.id, Date.now() + backoffMs(failures));
+    retryAt.set(thread.id, Date.now() + (THREAD_RETRY_MS[failures - 1] ?? 0));
     store.updateThread(thread.id, {
       failures,
-      session: active ? thread.session : "",
+      session: acted ? thread.session : "",
       state: "queued",
     });
   };
@@ -483,13 +512,23 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     }
 
     const folder = worktreeOf(thread.id);
-    const problem = openWorktree({ build: base, folder, id: thread.id, root: bb.root });
 
-    if (problem === null && thread.role === "qa") {
+    const problem = openWorktree({
+      branch: branchOf(thread.id),
+      build: base,
+      folder,
+      root: bb.root,
+    });
+
+    if (problem !== null) {
+      throw new Error(problem);
+    }
+
+    if (thread.role === "qa") {
       resetWorktree(folder, base);
     }
 
-    return { folder, problem: problem ?? (await installPackages(folder)) };
+    return { folder, problem: await installPackages(folder) };
   };
 
   const runThread = async (queued: Thread, controller: AbortController) => {
@@ -543,7 +582,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
       if (thread.role === "shipper") {
         refuseBuild(store, thread.build);
-        useApproval();
+        spendApproval();
       }
 
       return;
@@ -581,17 +620,20 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       return false;
     }
 
-    if (!isWriter(thread.role) || (isolated && store.latestVerdict() !== null)) {
-      return true;
-    }
+    const mustBeAlone = (role: RoleName) =>
+      isolated ? isWriter(role) && store.latestVerdict() === null : isWriter(role) || role === "qa";
 
-    return !store.threads().some(({ id, role }) => running.has(id) && isWriter(role));
+    return (
+      !mustBeAlone(thread.role) ||
+      !store.threads().some(({ id, role }) => running.has(id) && mustBeAlone(role))
+    );
   };
 
   const outOfCycles = () => opts.maxCycles > 0 && state.cycle + running.size >= opts.maxCycles;
 
   const startThreads = () => {
     const queued = store.threads().filter((thread) => thread.state === "queued");
+    const { current } = build();
 
     const ordered = [
       ...queued.filter(({ role }) => role === "shipper"),
@@ -599,7 +641,11 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     ];
 
     for (const thread of ordered) {
-      if (
+      const outdated = !isolated && thread.build !== current;
+
+      if (thread.role === "shipper" && (opts.noShip || outdated)) {
+        store.updateThread(thread.id, { state: "resolved" });
+      } else if (
         running.size < opts.maxThreads &&
         !running.has(thread.id) &&
         !outOfCycles() &&
@@ -615,13 +661,14 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       const controller = running.get(thread.id);
       const settled = controller === undefined;
 
-      if (thread.stop === 1 && !settled) {
+      if (thread.stop > 0 && !settled) {
         controller.abort();
-      } else if (thread.stop === 1) {
-        store.markRead(store.unreadInThread(thread.id));
-        store.updateThread(thread.id, { state: "idle", stop: 0 }, ["queued"]);
+      } else if (thread.stop > 0) {
+        store.markRead(store.unreadInThread(thread.id).filter(({ id }) => id < thread.stop));
+        store.updateThread(thread.id, { state: "idle" }, ["queued"]);
         store.updateThread(thread.id, { stop: 0 });
       } else if (
+        thread.role !== "shipper" &&
         settled &&
         ["idle", "failed", "resolved"].includes(thread.state) &&
         store.unreadInThread(thread.id).length > 0
@@ -629,7 +676,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
         store.updateThread(thread.id, { state: "queued" });
       } else if (settled && thread.state === "resolved" && thread.folder !== "") {
         if (isolated && thread.folder !== bb.root) {
-          removeWorktree(bb.root, thread.folder, thread.id);
+          removeWorktree(bb.root, thread.folder, branchOf(thread.id));
         }
 
         store.updateThread(thread.id, { folder: "" });
@@ -641,6 +688,8 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     const events = store.unreadForZero();
     const quiet = events.length === 0;
     const before = store.threads().length;
+
+    lastTried = events.at(-1)?.id ?? lastTried;
 
     const { result } = await session(
       { folder: bb.root, id: ZERO, resume: "", role: null, signal: wakeAbort.signal },
@@ -664,12 +713,11 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
       wakeFailures += 1;
       reporter.warn(`Zero's turn failed: ${error}`);
-      restUntil = Date.now() + backoffMs(wakeFailures);
+      restUntil = Date.now() + wakeWaitMs(wakeFailures);
 
-      if (wakeFailures >= MAX_WAKE_FAILURES) {
-        reporter.error(`Stopping: Zero's turn failed ${MAX_WAKE_FAILURES} times in a row.`);
-        blocked = true;
-        stopping = true;
+      if (wakeFailures === WARN_WAKE_FAILURES) {
+        reporter.error("Zero keeps failing to start. It goes on trying, up to 15 minutes apart.");
+        notifyOperator(`Vibedgames Zero: stuck (${state.slug})`, truncate(error, 180));
       }
 
       return;
@@ -701,7 +749,10 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
   const maybeWake = () => {
     const events = store.unreadForZero();
-    const written = events.some(({ author }) => author === "user");
+
+    const written = events.some(
+      ({ author, id }) => author === "user" && (wakeFailures === 0 || id > lastTried),
+    );
 
     const active = running.size > 0 || store.threads().some((thread) => thread.state === "queued");
 
@@ -731,8 +782,18 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     void run();
   };
 
+  const unpublishable = () => {
+    if (opts.noShip) {
+      return "Publishing is turned off for this run (--skip-ship).";
+    }
+
+    return state.named && approvedBuild(store, build()) !== null
+      ? null
+      : "There is no playtested build yet. Zero says so here when one is ready.";
+  };
+
   const publish = () => {
-    if (opts.noShip || !state.named || Date.now() < publishAfter) {
+    if (Date.now() < publishAfter) {
       return;
     }
 
@@ -748,6 +809,17 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     }
 
     const approved = approvalPending(bb, state.lastApproval);
+    const unready = unpublishable();
+
+    if (unready !== null) {
+      if (approved) {
+        spendApproval();
+        notice(`Nothing was published. ${unready}`);
+      }
+
+      return;
+    }
+
     const candidate = releaseCandidate(store, build());
 
     if (!approved && !opts.autoDeploy) {

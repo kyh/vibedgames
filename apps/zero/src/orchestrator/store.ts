@@ -42,8 +42,8 @@ const threadSchema = z.object({
  * One agent with one goal. `folder` is its worktree, or the game folder when it has none, and
  * `build` the commit or revision its current turn works from. `session` is what its next turn
  * resumes, empty for a new one. `failures` counts turns in a row that ended in an error, and
- * `fixes` those whose work Zero sent back for a conflict or a red build. `stop` is 1 once someone
- * asked to cut its turn short.
+ * `fixes` those whose work Zero sent back for a conflict or a red build. `stop` is set once someone
+ * asked to cut its turn short: messages with a lower id are dropped, later ones still count.
  */
 export type Thread = z.infer<typeof threadSchema>;
 
@@ -171,6 +171,13 @@ export const openStore = (dir: string) => {
   };
 
   return {
+    askToStop: (id: number) => {
+      const { next } = z
+        .object({ next: z.number() })
+        .parse(db.prepare("SELECT COALESCE(MAX(id), 0) + 1 AS next FROM messages").get());
+
+      db.prepare("UPDATE threads SET stop = ? WHERE id = ?").run(next, id);
+    },
     addMessage: (message: Pick<Message, "author" | "body" | "thread">) => {
       db.prepare("INSERT INTO messages (at, thread, author, body) VALUES (?, ?, ?, ?)").run(
         now(),
