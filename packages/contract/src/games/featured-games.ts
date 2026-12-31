@@ -74,6 +74,20 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d", "multiplayer"],
   },
   {
+    accent: "#2fd6d0",
+    categories: ["battle"],
+    clip: "https://riftveil.vibedgames.com/__vg/cover/b48a22c186c77535.mp4",
+    colorScheme: "dark",
+    description:
+      "An eight-player spell battle above a lava sea: pick one of six mages, equip two spells and be the last one standing as the arena shrinks.",
+    keywords: ["magic", "wizard", "anime", "pvp", "battle royale", "fighting"],
+    name: "Riftveil",
+    preview: "/covers/riftveil.webp",
+    previewPortrait: "/covers/riftveil-portrait.webp",
+    slug: "riftveil",
+    tags: ["3d", "multiplayer"],
+  },
+  {
     accent: "#4a68ff",
     categories: ["shooter"],
     clip: "https://paper-rush.vibedgames.com/__vg/cover/3ba38a9a5a821301.mp4",
