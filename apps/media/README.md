@@ -16,7 +16,7 @@ One container per job (a Blender scene keeps one per scene instead), picked by t
 | Image     | Durable Object     | Holds                                                              | Recipes                                                                                                          |
 | --------- | ------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | `tools`   | `ToolsContainer`   | ffmpeg, KTX, gltf-transform, the built `vg` CLI                    | `audio-master`, `frames-to-video`, `texture-compress`, `tool`, `trailer-render`, `video-probe`, `video-to-sheet` |
-| `blender` | `BlenderContainer` | Blender                                                            | `add-animations` (cross-rig), `bake`, `fbx-to-glb`, `render`                                                     |
+| `blender` | `BlenderContainer` | Blender                                                            | `add-animations` (cross-rig), `bake`, `fbx-to-glb`, `render`, `rig`                                              |
 | `blender` | `SceneContainer`   | the same image, one warm container per scene                       | `blender-*` scene calls (see Blender scenes)                                                                     |
 | `browser` | `BrowserContainer` | headless Chromium, vite + three, agent-browser, the built `vg` CLI | `render-model`, `playtest-run`, `check`                                                                          |
 

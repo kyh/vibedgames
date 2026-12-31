@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { MAX_WAIT_SECONDS } from "../generate/generate-schema.ts";
 import { MAX_CLIPS } from "./asset-schema.ts";
+import { RIG_CLIPS } from "./rig-clips.ts";
 
 /**
  * The container images recipes run in, the instance each gets, and its price per second while it
@@ -306,7 +307,7 @@ export const addAnimationsInput = z
     animation_urls: z
       .array(
         mediaUrl(
-          "A GLB or FBX holding an animation, on the model's rig or any other humanoid skeleton (Mixamo, SMPL, UE5, Meshy)",
+          "A GLB or FBX holding an animation, on the model's rig or any other humanoid skeleton (Mixamo, SMPL, UE5)",
         ),
       )
       .min(1)
@@ -399,6 +400,56 @@ export const lowPolyInput = z.object({
     .default(1024)
     .describe("Size of the new textures in px; 1024 by default"),
   triangles: z.number().int().min(50).max(200_000).describe("Triangles to keep, at most"),
+  wait_seconds: waitSeconds,
+});
+
+const rigPoint = z.array(z.number()).length(3);
+
+export const rigInput = z.object({
+  clips: z
+    .array(z.enum(RIG_CLIPS))
+    .min(1)
+    .max(60)
+    .default(["idle", "walk", "run"])
+    .describe(
+      "Animations to put on it, all in place; `idle`, `walk` and `run` by default; up to 60 in one call",
+    ),
+  height_meters: z
+    .number()
+    .min(0.05)
+    .max(100)
+    .default(1.7)
+    .describe("How tall the character stands in the result; 1.7 by default"),
+  joints: z
+    .record(z.string(), rigPoint)
+    .optional()
+    .describe(
+      'Joints to move, by the names and in the coordinates `result.joints` returns: x to the character\'s left, y to its back, z up from the soles, as shares of its height. Example: {"LeftArm": [0.11, 0.02, 0.8]}',
+    ),
+  model_url: mediaUrl(
+    "The character GLB without a skeleton, on two legs, arms clear of the body in an A-pose or a T-pose",
+  ),
+  preview: z
+    .boolean()
+    .default(true)
+    .describe(
+      "Also draw `preview.png`: a row per clip, five moments each, the last two from the side and the back. Off is about twice as fast",
+    ),
+  stiff: z
+    .array(z.object({ bone: z.string(), from: rigPoint, to: rigPoint }))
+    .max(16)
+    .optional()
+    .describe(
+      "Boxes, two corners each in the coordinates of `joints`, whose contents follow one bone and never bend: a pouch, a sheath, a tank. A backpack is found by itself",
+    ),
+  turn_degrees: z
+    .number()
+    .min(-360)
+    .max(360)
+    .optional()
+    .describe(
+      "Only when `result.turned` came out wrong: how far to turn the model around its height, counterclockwise from above, so it faces +z",
+    ),
   wait_seconds: waitSeconds,
 });
 
@@ -984,7 +1035,7 @@ export const RECIPES = {
 
   "add-animations": {
     description:
-      "Adds animations to a rigged character GLB. Clips of the same rig (e.g. one animate-3d run) are copied joint by joint; clips on another humanoid skeleton (Mixamo, SMPL, UE5, Meshy names, or a motion generator's FBX) are retargeted in Blender and baked. Returns the character with every animation in one file. Takes the clips `generate animate-3d` returns, or a motion generator's FBX; follow with `asset optimize`.",
+      "Adds animations made elsewhere to a rigged character GLB, such as one from `blender rig`, which has its own clip library. Clips of the same rig are copied joint by joint; clips on another humanoid skeleton (Mixamo, SMPL, UE5, or a motion generator's FBX) are retargeted in Blender and baked. Returns the character with every animation in one file; follow with `asset optimize`.",
     title: "Add animations to a character",
     capSeconds: 300,
     hosting:
@@ -1037,6 +1088,15 @@ export const RECIPES = {
     capSeconds: 300,
     image: "blender",
     input: repaintInput,
+    tools: ["blender"],
+  },
+  rig: {
+    description:
+      "Rigs a person or any two-legged character in Blender: finds the joints, builds a 22-bone skeleton, binds the mesh and puts animations on it, in one GLB with named clips. Takes any character GLB without a skeleton, such as one `generate 3d` made after `blender low-poly`. Returns the joints it found, notes on what it had to guess, and `preview.png`, a row of moments per clip: look at it, and correct a bone in the wrong place with `joints`. Bones are named Hips, Spine, LeftArm, RightHand and so on; attach a weapon to RightHand. For an animal, or a body with a tail or wings, read the blender skill's creature-rig module.",
+    title: "Rig and animate a character",
+    capSeconds: 300,
+    image: "blender",
+    input: rigInput,
     tools: ["blender"],
   },
   "fbx-to-glb": {

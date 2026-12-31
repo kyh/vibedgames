@@ -3,6 +3,7 @@ import { Button } from "@repo/ui/components/button";
 
 import { Blocks, Text } from "#/components/site/prose.tsx";
 import { ENGINE_NAMES } from "#/lib/engine-names.ts";
+import { siteConfig } from "#/lib/site-config.ts";
 
 type Capture = Extract<ReferenceDetail, { kind: "capture" }>;
 
@@ -89,7 +90,7 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 const creditRows = (label: string, credit: Capture["credit"]) =>
   credit === null
-    ? []
+    ? [{ label: "Creator", value: siteConfig.name }]
     : [
         {
           label,
@@ -104,16 +105,15 @@ const creditRows = (label: string, credit: Capture["credit"]) =>
         },
       ];
 
-const prefabRows = ({ cost, credit, duration_ms: length, engine, tags }: Prefab) => [
+const prefabRows = ({ cost, credit, duration_ms: length, engine }: Prefab) => [
   { label: "Made for", value: ENGINE_NAMES[engine] },
   { label: "Length", value: length === null ? "Until stopped" : seconds(length) },
   { label: "Draw calls", value: cost.draw_calls },
   { label: "Particles", value: cost.particles },
-  { label: "Tags", value: tags.join(", ") },
   ...creditRows("Adapted from", credit),
 ];
 
-const modelRows = ({ bytes, credit, model_url: url, tags, triangles }: Model) => [
+const modelRows = ({ bytes, credit, model_url: url, triangles }: Model) => [
   { label: "Triangles", value: triangles.toLocaleString("en-US") },
   {
     label: "File",
@@ -123,7 +123,6 @@ const modelRows = ({ bytes, credit, model_url: url, tags, triangles }: Model) =>
       </a>
     ),
   },
-  { label: "Tags", value: tags.join(", ") },
   ...creditRows("Made by", credit),
 ];
 
@@ -135,11 +134,10 @@ const recordingRows = (recording: Capture["recording"]) =>
         { label: "Frame rate", value: `${Math.round(recording.fps)} fps` },
       ];
 
-const captureRows = ({ credit, game, recording, tags }: Capture) => [
+const captureRows = ({ credit, game, recording }: Capture) => [
   ...(game === null ? [] : [{ label: "Captured in", value: game }]),
   ...recordingRows(recording),
-  { label: "Tags", value: tags.join(", ") },
-  ...creditRows("Made by", credit),
+  ...(credit === null ? [] : creditRows("Made by", credit)),
 ];
 
 const PrefabFacts = ({ prefab }: { prefab: Prefab }) => (

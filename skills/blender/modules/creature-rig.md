@@ -1,6 +1,6 @@
 # Rig and walk an animal or creature
 
-For a generated or hand-built mesh that is not a person: a fox, a horse, a lizard, a beetle, an ostrich. Three scripts, run in order: measure the body, give it bones, make it walk. Each one is a call to `blender_execute_code`. For a person, use `generate_animate_3d`.
+For a generated or hand-built mesh that is not a person: a fox, a horse, a lizard, a beetle, an ostrich. Three scripts, run in order: measure the body, give it bones, make it walk. Each one is a call to `blender_execute_code`. For a person, use `blender_rig`.
 
 Start from a mesh that will rig: all four feet on the ground, legs apart, seen from the side, tail clear of the legs, mouth closed. Stand it on the floor facing −Y.
 

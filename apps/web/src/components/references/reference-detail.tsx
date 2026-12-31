@@ -3,6 +3,7 @@ import type {
   ListedReference,
   ReferenceDetail as Detail,
 } from "@repo/contract/references/references-schema";
+import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
@@ -10,6 +11,7 @@ import type { MotionValue } from "motion/react";
 import { motion, useTransform } from "motion/react";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, XIcon } from "lucide-react";
 
+import { CreatorAvatar } from "#/components/references/creator-avatar.tsx";
 import { ReferenceFacts } from "#/components/references/reference-facts.tsx";
 import { USUAL_ASPECT } from "#/components/references/reference-grid.tsx";
 import { ReferencePlayer } from "#/components/references/reference-player.tsx";
@@ -21,8 +23,9 @@ import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clip
 /** What the grid already knows of a reference: enough to show it before the rest has loaded. */
 export type Outline = Pick<
   ListedReference,
-  "description" | "id" | "image_url" | "kind" | "name" | "video_url"
->;
+  "description" | "id" | "image_url" | "kind" | "name" | "tags" | "video_url"
+> &
+  Partial<Pick<ListedReference, "credit" | "game">>;
 
 const promptFor = ({ id, kind, name, video_url: videoUrl }: Outline) =>
   ({
@@ -66,15 +69,7 @@ const StepButton = ({
       nativeButton={false}
       aria-label={label}
       render={
-        <Link
-          from="/references"
-          to="/references/$id"
-          params={{ id }}
-          search={({ kind }) => ({ kind })}
-          replace
-          resetScroll={false}
-          preload="render"
-        />
+        <Link to="/references/$id" params={{ id }} replace resetScroll={false} preload="render" />
       }
     >
       {children}
@@ -155,7 +150,7 @@ export const ReferenceDetail = ({
   previous,
   progress,
 }: ReferenceDetailProps) => {
-  const { description, id, image_url: imageUrl, kind, name, video_url: videoUrl } = outline;
+  const { description, id, image_url: imageUrl, kind, name, tags, video_url: videoUrl } = outline;
   const player = useRef<HTMLVideoElement>(null);
   const cardVideo = () => cardOf(feedRef.current, id)?.querySelector("video") ?? null;
 
@@ -273,11 +268,21 @@ export const ReferenceDetail = ({
               className="space-y-8 px-4 pt-4 pb-10 lg:pr-6 select-text lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
             >
               <header className="flex flex-col items-center text-center text-sm">
+                <CreatorAvatar reference={outline} className="mb-4 size-12" />
                 <p className="text-muted-foreground font-medium">{KIND_NAMES[kind]}</p>
                 <h1 className="mt-0.5 text-base font-medium">{name}</h1>
                 <p className="mt-3 text-(length:--text-ui) leading-relaxed text-balance">
                   {description}
                 </p>
+                {tags.length > 0 && (
+                  <ul aria-label="Tags" className="mt-4 flex flex-wrap justify-center gap-1.5">
+                    {tags.map((tag) => (
+                      <li key={tag} className="flex">
+                        <Badge>{tag}</Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <div className="mt-5">
                   <CopyPrompt prompt={promptFor(outline)} />
                 </div>

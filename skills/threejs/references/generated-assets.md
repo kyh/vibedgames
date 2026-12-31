@@ -4,7 +4,7 @@ Custom geometry follows the `blender` skill. Pass the GLB from `blender_export` 
 
 Generation and integration are separate concerns. **Generate to disk, then load like any other asset.** This reference closes the loop the generate skills stop at: a GLB or a sound effect that's actually loaded, placed, collidable, and triggered by gameplay.
 
-Making the model, rig and clips is the `model-catalog` skill's `references/3d.md`. For a hero prop that must **hinge, open, detach, or break** — or that you want as tweakable source code rather than a mesh file — use the `image-to-threejs` skill instead: it rebuilds a reference image as a procedural factory with a pivot/socket rig, and its decision table covers procedural vs Meshy vs kit GLBs. This file is only about getting the output _into the scene_.
+Making the model, rig and clips is the `model-catalog` skill's `references/3d.md`. For a hero prop that must **hinge, open, detach, or break** — or that you want as tweakable source code rather than a mesh file — use the `image-to-threejs` skill instead: it rebuilds a reference image as a procedural factory with a pivot/socket rig, and its decision table covers procedural vs generated vs kit GLBs. This file is only about getting the output _into the scene_.
 
 ---
 
@@ -90,30 +90,25 @@ For animated characters, measure the posed mesh as in `gltf-loading-guide.md` (P
 
 ### 3b. One character, many clips
 
-Meshy's rig-and-animate step returns `rigged_character_glb` plus one `animation_glb` per clip, every one on the same skeleton. Load the character once and take only the `AnimationClip`s from the clip files: tracks bind by bone name, so they play on the one mixer.
+`blender_rig` returns one GLB with the mesh, the skeleton and every clip by name:
 
 ```javascript
-const character = await loader.loadAsync("/models/knight/rigged.glb");
-const mixer = new THREE.AnimationMixer(character.scene);
-
-const clipFiles = { idle: "idle.glb", attack: "attack.glb", death: "death.glb" };
-const actions = {};
-for (const [name, file] of Object.entries(clipFiles)) {
-  const { animations } = await loader.loadAsync(`/models/knight/${file}`);
-  actions[name] = mixer.clipAction(animations[0]);
-}
+const gltf = await loader.loadAsync("/models/knight.glb");
+const mixer = new THREE.AnimationMixer(gltf.scene);
+const actions = Object.fromEntries(
+  gltf.animations.map((clip) => [clip.name, mixer.clipAction(clip)]),
+);
 actions.idle.play();
 ```
 
-Better, bake every clip into the rigged GLB once so the page loads one file and one mesh (free for clips of the same rig; a clip from another skeleton is retargeted):
+Clips that sit in files of their own go into that GLB once, so the page loads one file and one mesh (free for clips of the same rig; a clip from another skeleton is retargeted):
 
 ```bash
-vg blender add-animations --model_url ./knight/rigged.glb \
-  --animation_urls ./knight/idle.glb,./knight/attack.glb,./knight/death.glb \
-  --names idle,attack,death --no-keep_animations --out public/models/knight.glb
+vg blender add-animations --model_url ./knight.glb \
+  --animation_urls ./kick.glb,./bow.fbx --names kick,bow --out public/models/knight.glb
 ```
 
-Then `gltf.animations` holds `idle`, `attack` and `death`. To keep separate clip files instead, ship them for their animation only: `vg asset optimize --model_url ./knight/attack.glb --strip_meshes --out public/models/knight/attack.glb` drops their meshes and textures.
+To keep separate clip files instead, ship them for their animation only: `vg asset optimize --model_url ./kick.glb --strip_meshes --out public/models/kick.glb` drops their meshes and textures. Tracks bind by bone name, so they play on the one mixer.
 
 ### 4. Validate rigged GLBs before wiring them in
 
@@ -161,7 +156,7 @@ Two more routes at this decision point:
     a copy of the atlas image and swap it onto the material's `map` at load.
   - Measure before placement: `vg asset inspect --model_url model.glb` reports
     the size in metres, triangles, textures and clips. Kenney streetlight
-    arms run local −Z; Meshy vehicles/props face ±X — fix it once in the file
+    arms run local −Z; generated vehicles and props face ±X — fix it once in the file
     with `vg asset optimize --model_url car.glb --yaw_degrees -90 --size 4.5
     --origin feet --out public/models/car.glb` for a model facing +X (`90`
     for one facing −X; scale by the length axis, ground at y=0) instead of
