@@ -223,6 +223,14 @@ shader = next(n for n in paint.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
 paint.node_tree.links.new(texture.outputs["Color"], shader.inputs["Base Color"])
 bpy.context.object.data.materials.append(paint)
 bpy.ops.export_scene.gltf(filepath=${py("box.glb")})
+
+# The same box, its texture green from three texels outside each face.
+faces = [[loop.uv * 256 for loop in bpy.context.object.data.uv_layers.active.data[i:i + 4]] for i in range(0, 24, 4)]
+boxes = [(min(p.x for p in f), max(p.x for p in f), min(p.y for p in f), max(p.y for p in f)) for f in faces]
+texture.image.pixels.foreach_set([v for y in range(256) for x in range(256) for v in (
+    (0, 0, 1, 1) if any(a - 3 < x + 0.5 < b + 3 and c - 3 < y + 0.5 < d + 3 for a, b, c, d in boxes) else (0, 1, 0, 1))])
+texture.image.pack()
+bpy.ops.export_scene.gltf(filepath=${py("bordered.glb")})
 bpy.data.scenes[0].view_settings.view_transform = "Standard"
 for name, box in (("front", (40, 200, 40, 200)), ("tall", (100, 140, 20, 220))):
     image = picture(name, 240, 240, box, (1, 0, 0, 1), (0, 1, 0, 1))
@@ -501,7 +509,7 @@ for place, uv in corners:
   test("a fault edited out of the model's own picture is painted over, and nothing else", async () => {
     const { outputs } = await runRecipe("render", {
       params: { engine: "paint", size: 256, transparent: false, view: "front" },
-      files: { model_url: at("box.glb") },
+      files: { model_url: at("bordered.glb") },
       out: at("paint"),
     });
 
@@ -529,7 +537,7 @@ image.save()
 
     const fixed = await runRecipe("repaint", {
       params: { only_changes: true },
-      files: { front_url: at("edited.png"), model_url: at("box.glb") },
+      files: { front_url: at("edited.png"), model_url: at("bordered.glb") },
       out: at("fixed"),
     });
 
@@ -541,13 +549,18 @@ image.save()
       `
 import bpy
 import numpy as np
-bpy.ops.import_scene.gltf(filepath=${JSON.stringify(glb.path)})
-box = next(o for o in bpy.context.scene.objects if o.type == "MESH")
-image = next(n.image for n in box.active_material.node_tree.nodes if n.type == "TEX_IMAGE")
-px = np.array(image.pixels[:], np.float32).reshape(-1, 4)
-red, blue = px[:, 0] > 0.7, (px[:, 2] > 0.99) & (px[:, :2].max(1) < 0.01)
+def texture(path):
+    bpy.ops.import_scene.gltf(filepath=path)
+    nodes = bpy.context.object.active_material.node_tree.nodes
+    image = next(n.image for n in nodes if n.type == "TEX_IMAGE")
+    return np.array(image.pixels[:], np.float32).reshape(-1, 4)
+
+before, after = texture(${py("bordered.glb")}), texture(${JSON.stringify(glb.path)})
+red, border = after[:, 0] > 0.7, before[:, 1] > 0.5
+changed = np.abs(after - before).max(1) > 0.01
 assert red.sum() > 50, red.sum()
-assert blue.mean() > 0.9, blue.mean()
+assert changed.sum() < 3 * red.sum(), changed.sum()
+assert border.sum() > 1000 and not changed[border].any(), changed[border].sum()
 `,
     );
   });
