@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ListedReference } from "@repo/contract/references/references-schema";
 import { Skeleton } from "@repo/ui/components/skeleton";
+import { AnimatePresence, MotionConfig } from "motion/react";
 
 import type { Place } from "#/components/references/reference-card.tsx";
 import { ReferenceCard } from "#/components/references/reference-card.tsx";
@@ -70,7 +71,11 @@ interface ReferenceGridProps {
   references: ListedReference[] | undefined;
 }
 
-/** The library as columns of recordings, each kept at its own shape. */
+/**
+ * The library as columns of recordings, each kept at its own shape. When a
+ * search changes the list, the ones that stay slide to their new place while the
+ * rest fade where they are, so keep it mounted when nothing matches.
+ */
 export const ReferenceGrid = ({
   aspects,
   lifted,
@@ -89,24 +94,35 @@ export const ReferenceGrid = ({
   return (
     <ul ref={ref} aria-busy={references === undefined} style={{ height }} className="relative">
       {width > 0 &&
-        places.map((place, i) => {
-          const reference = references?.[i];
+        references === undefined &&
+        places.map((place, i) => (
+          <li key={PLACEHOLDERS[i]} aria-hidden style={place} className="absolute">
+            <Skeleton className="size-full rounded-lg" />
+          </li>
+        ))}
+      {width > 0 && references !== undefined && (
+        <MotionConfig reducedMotion="user">
+          <AnimatePresence initial={false}>
+            {references.map((reference, i) => {
+              const place = places[i];
 
-          return reference ? (
-            <ReferenceCard
-              key={reference.id}
-              reference={reference}
-              place={place}
-              lifted={reference.id === lifted}
-              paused={paused}
-              onAspect={onAspect}
-            />
-          ) : (
-            <li key={PLACEHOLDERS[i]} aria-hidden style={place} className="absolute">
-              <Skeleton className="size-full rounded-lg" />
-            </li>
-          );
-        })}
+              return (
+                place && (
+                  <ReferenceCard
+                    key={reference.id}
+                    reference={reference}
+                    list={references}
+                    place={place}
+                    lifted={reference.id === lifted}
+                    paused={paused}
+                    onAspect={onAspect}
+                  />
+                )
+              );
+            })}
+          </AnimatePresence>
+        </MotionConfig>
+      )}
     </ul>
   );
 };

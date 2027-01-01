@@ -1,6 +1,7 @@
 import type { ListedReference } from "@repo/contract/references/references-schema";
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
+import { motion } from "motion/react";
 
 import { CreatorAvatar } from "#/components/references/creator-avatar.tsx";
 import { LoopVideo } from "#/components/references/loop-video.tsx";
@@ -9,9 +10,15 @@ import { StillImage } from "#/components/references/still-image.tsx";
 
 export type Place = Record<"height" | "left" | "top" | "width", number>;
 
+const HIDDEN = { opacity: 0, scale: 0.94 };
+
+const SHOWN = { opacity: 1, scale: 1 };
+
 interface ReferenceCardProps {
   /** Its recording is out on the stage, so its place in the grid is kept empty. */
   lifted: boolean;
+  /** The list it is in: the card slides to its new place when that changes, and only then. */
+  list: ListedReference[];
   onAspect: (id: string, aspect: number) => void;
   paused: boolean;
   place: Place;
@@ -21,6 +28,7 @@ interface ReferenceCardProps {
 /** One reference in the grid: its recording and nothing else until it is pointed at. */
 export const ReferenceCard = ({
   lifted,
+  list,
   onAspect,
   paused,
   place,
@@ -33,16 +41,26 @@ export const ReferenceCard = ({
   };
 
   return (
-    <li
+    <motion.li
       data-reference={id}
+      layout="position"
+      layoutDependency={list}
+      initial={HIDDEN}
+      animate={SHOWN}
+      exit={{ ...HIDDEN, transition: { duration: 0.2, ease: "easeOut" } }}
+      transition={{ duration: 0.4, ease: [0.32, 0.72, 0, 1] }}
       style={place}
-      className={cn("absolute scroll-mt-20 scroll-mb-4", lifted && "opacity-0")}
+      className="absolute scroll-mt-20 scroll-mb-[calc(env(safe-area-inset-bottom)+5rem)]"
     >
       <Link
         to="/references/$id"
         params={{ id }}
+        search
         resetScroll={false}
-        className="group bg-card relative block size-full overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+        className={cn(
+          "group bg-card relative block size-full overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+          lifted && "opacity-0",
+        )}
       >
         {videoUrl === null ? (
           <StillImage src={imageUrl} label={name} onAspect={learnAspect} className="size-full" />
@@ -62,6 +80,6 @@ export const ReferenceCard = ({
         <CreatorAvatar reference={reference} className="absolute bottom-3 left-3 size-7" />
         <span aria-hidden className="shadow-rim absolute inset-0 rounded-[inherit]" />
       </Link>
-    </li>
+    </motion.li>
   );
 };

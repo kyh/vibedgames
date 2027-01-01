@@ -3,21 +3,28 @@ import type {
   ListedReference,
   ReferenceDetail as Detail,
 } from "@repo/contract/references/references-schema";
-import { REFERENCE_KINDS } from "@repo/contract/references/references-schema";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@repo/ui/components/empty";
-import { useQueries } from "@tanstack/react-query";
+import { Button } from "@repo/ui/components/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@repo/ui/components/empty";
 import { createFileRoute, useMatch, useRouter } from "@tanstack/react-router";
 import { AnimatePresence, motion, useMotionValue, useTransform } from "motion/react";
 import { z } from "zod";
 
+import { useDock } from "#/components/dock/dock-provider.tsx";
 import { ReferenceDetail } from "#/components/references/reference-detail.tsx";
 import { ReferenceGrid } from "#/components/references/reference-grid.tsx";
 import { cardOf } from "#/components/references/use-flight.ts";
+import { useLibrary } from "#/components/references/use-library.ts";
+import { useManagesLibrary } from "#/components/references/use-manages-library.ts";
+import { useOpenReference } from "#/components/references/use-open-reference.ts";
 import { referencesDoc } from "#/content/references.ts";
 import { signInHref } from "#/lib/leave-for.ts";
-import { useORPC } from "#/lib/orpc.tsx";
 import { useAccount } from "#/lib/use-account.ts";
-import { usePathname } from "#/lib/use-game-param.ts";
 
 const ManageReferences = lazy(async () => {
   const module = await import("#/components/admin/manage-references.tsx");
@@ -25,32 +32,16 @@ const ManageReferences = lazy(async () => {
   return { default: module.ManageReferences };
 });
 
-const MAX_LISTED = 50;
+const useLifted = (opened: string | undefined, references: ListedReference[] | undefined) => {
+  const known = references?.find(({ id }) => id === opened);
 
-const useLibrary = () => {
-  const orpc = useORPC();
-
-  return useQueries({
-    combine: (results) => ({
-      isError: results.some(({ isError }) => isError),
-      references: results.some(({ isPending }) => isPending)
-        ? undefined
-        : results.flatMap(({ data }) => data?.references ?? []),
-    }),
-    queries: REFERENCE_KINDS.map((kind) =>
-      orpc.references.search.queryOptions({ input: { kind, limit: MAX_LISTED } }),
-    ),
+  const [lifted, setLifted] = useState({
+    fromGrid: false,
+    id: opened,
+    open: opened !== undefined,
+    outline: known,
   });
-};
 
-const useIdInAddress = () => {
-  const [, page, id] = usePathname().split("/");
-
-  return page === "references" && id !== "" ? id : undefined;
-};
-
-const useLifted = (opened: string | undefined) => {
-  const [lifted, setLifted] = useState({ fromGrid: false, id: opened, open: opened !== undefined });
   const open = opened !== undefined;
 
   if (open !== lifted.open || (open && opened !== lifted.id)) {
@@ -58,6 +49,7 @@ const useLifted = (opened: string | undefined) => {
       fromGrid: lifted.fromGrid || (open && !lifted.open),
       id: opened ?? lifted.id,
       open,
+      outline: known,
     });
   }
 
@@ -71,12 +63,12 @@ const useLifted = (opened: string | undefined) => {
 const around = (
   references: ListedReference[],
   id: string | undefined,
-  detail: Detail | undefined,
+  outline: Detail | ListedReference | undefined,
 ) => {
   const at = references.findIndex((reference) => reference.id === id);
 
   return at === -1
-    ? { next: undefined, outline: detail, previous: undefined }
+    ? { next: undefined, outline, previous: undefined }
     : { next: references[at + 1]?.id, outline: references[at], previous: references[at - 1]?.id };
 };
 
@@ -92,8 +84,8 @@ const SignInToManage = () => (
   </p>
 );
 
-const NothingToShow = ({ failed }: { failed: boolean }) => (
-  <Empty className="min-h-[50svh]">
+const NothingAdded = ({ failed }: { failed: boolean }) => (
+  <Empty className="min-h-[50svh] md:-ml-11 md:w-auto">
     <EmptyHeader>
       <EmptyTitle>{failed ? "Couldn’t load the references" : "Nothing here yet"}</EmptyTitle>
       <EmptyDescription>
@@ -103,27 +95,54 @@ const NothingToShow = ({ failed }: { failed: boolean }) => (
   </Empty>
 );
 
+const NoMatches = ({ onClear }: { onClear: () => void }) => (
+  <Empty className="min-h-[60svh] md:-ml-11 md:w-auto">
+    <EmptyHeader>
+      <EmptyTitle>No references match</EmptyTitle>
+      <EmptyDescription>Try another word for how it looks or feels.</EmptyDescription>
+    </EmptyHeader>
+    <EmptyContent>
+      <Button variant="secondary" onClick={onClear}>
+        Show all references
+      </Button>
+    </EmptyContent>
+  </Empty>
+);
+
+interface NothingToShowProps {
+  failed: boolean;
+  onClear: () => void;
+  searched: boolean;
+}
+
+const NothingToShow = ({ failed, onClear, searched }: NothingToShowProps) =>
+  searched && !failed ? <NoMatches onClear={onClear} /> : <NothingAdded failed={failed} />;
+
 const ReferencesPage = () => {
-  const { manage } = Route.useSearch();
+  const { manage, q = "" } = Route.useSearch();
   const navigate = Route.useNavigate();
+  const { restartSearch } = useDock();
   const router = useRouter();
   const account = useAccount();
-  const isAdmin = account.status === "signed-in" && account.user.isAdmin;
-  const managing = isAdmin && manage === true;
+  const managing = useManagesLibrary(manage);
 
-  const { isError, references } = useLibrary();
+  const { isError, references } = useLibrary(q);
   const [aspects, setAspects] = useState<ReadonlyMap<string, number>>(new Map());
   const feedRef = useRef<HTMLElement>(null);
 
-  const opened = useIdInAddress();
-  const { drop, fromGrid, id: lifted } = useLifted(opened);
+  const opened = useOpenReference();
+  const { drop, fromGrid, id: lifted, outline: remembered } = useLifted(opened, references);
   const match = useMatch({ from: "/_site/references/$id", shouldThrow: false });
   const detail = match?.loaderData?.id === opened ? match?.loaderData : undefined;
 
   const progress = useMotionValue(opened === undefined ? 0 : 1);
   const aside = useTransform(() => `calc(var(--panel) * ${progress.get()})`);
 
-  const { next, outline, previous } = around(references ?? [], opened, detail);
+  const { next, outline, previous } = around(
+    references ?? [],
+    opened,
+    detail ?? (remembered?.id === opened ? remembered : undefined),
+  );
 
   const learnAspect = useCallback((id: string, aspect: number) => {
     setAspects((known) => (known.get(id) === aspect ? known : new Map(known).set(id, aspect)));
@@ -133,7 +152,7 @@ const ReferencesPage = () => {
     if (fromGrid) {
       router.history.back();
     } else {
-      void navigate({ replace: true, resetScroll: false, to: "/references" });
+      void navigate({ replace: true, resetScroll: false, search: true, to: "/references" });
     }
   }, [fromGrid, navigate, router]);
 
@@ -143,11 +162,17 @@ const ReferencesPage = () => {
         params: { id },
         replace: true,
         resetScroll: false,
+        search: true,
         to: "/references/$id",
       });
     },
     [navigate],
   );
+
+  const showAll = () => {
+    void navigate({ replace: true, search: {}, to: "/references" });
+    restartSearch();
+  };
 
   return (
     <div className="relative overflow-x-clip [--panel:0rem] lg:[--panel:21rem]">
@@ -155,7 +180,7 @@ const ReferencesPage = () => {
         ref={feedRef}
         inert={opened !== undefined}
         style={{ x: aside }}
-        className="pt-rail-text md:pt-rail md:pl-rail flex min-h-svh flex-col px-4 pb-10"
+        className="pt-rail-text md:pt-rail md:pl-rail flex min-h-svh flex-col px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)]"
       >
         {opened === undefined && <h1 className="sr-only">{referencesDoc.title}</h1>}
         {manage === true && account.status === "signed-out" && <SignInToManage />}
@@ -172,7 +197,9 @@ const ReferencesPage = () => {
               paused={opened !== undefined}
               onAspect={learnAspect}
             />
-            {references?.length === 0 && <NothingToShow failed={isError} />}
+            {references?.length === 0 && (
+              <NothingToShow failed={isError} searched={q !== ""} onClear={showAll} />
+            )}
           </>
         )}
       </motion.main>
@@ -211,5 +238,6 @@ export const Route = createFileRoute("/_site/references")({
   component: ReferencesPage,
   validateSearch: z.object({
     manage: z.literal(true).optional().catch(undefined),
+    q: z.string().max(200).optional().catch(undefined),
   }),
 });
