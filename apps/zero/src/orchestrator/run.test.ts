@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { describe, it } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { inheritedEnv } from "../env.ts";
@@ -188,6 +189,32 @@ describe("the orchestrator", { concurrency: true }, () => {
     vgz("stop", "tiny");
     await second.closed;
     assert.match(readFileSync(path.join(game, ".vgzero", "prompts.log"), "utf-8"), /^t1 true$/mu);
+  });
+
+  it("keeps the session of an agent that Zero stops in its first turn", async () => {
+    const { game, start } = makeStudio();
+    const run = start("--idea", "a game to cut off");
+
+    await run.until("Halfway there.");
+
+    const store = openStore(path.join(game, ".vgzero"));
+
+    store.updateThread(1, { stop: 1 });
+
+    const stopped: () => Promise<void> = async () => {
+      if (store.thread(1)?.state !== "idle") {
+        await setTimeout(50);
+        await stopped();
+      }
+    };
+
+    await stopped();
+
+    const session = store.thread(1)?.session;
+
+    store.close();
+    await run.cut();
+    assert.match(session ?? "", /^session-1-/u);
   });
 
   it("says where the game stands before it stops", async () => {

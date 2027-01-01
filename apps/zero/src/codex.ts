@@ -350,7 +350,7 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
   });
 
   child.on("error", (err: Error) => {
-    settle({ error: `${opts.bin}: ${err.message}`, ok: false, result: "" });
+    settle({ error: `${opts.bin}: ${err.message}`, ok: false, result: "", sessionId });
   });
 
   child.on("close", (code) => {
