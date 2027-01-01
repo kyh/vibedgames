@@ -40,6 +40,7 @@ from prelude import (
 SEARCH = 14  # furthest a patch of picture slides to sit on its part, in picture pixels
 NEARBY = 40  # and how far a picture may be off before a part takes a neighbour's paint
 BINS = 12  # shades per channel when learning which colours a part has
+ALIKE = 1.0  # how little two parts differ in colour before sliding takes them for one (nats)
 JOIN = 0.14  # how close a second picture must come to the best one to blend with it
 FACE_JOIN = 0.5  # the same on a face, where a sharp join shows most
 REACH = 0.04  # how far off a neighbouring part still darkens a crease, as a share of the height
@@ -118,13 +119,31 @@ def astray(pic, part, parts):
     return out & (part >= 0)
 
 
+def alike(likely, part, mask):
+    """Which parts the picture paints in much the same colours, such as a coat and its own flap. It
+    has to hold both ways: a brow that sits a little off has learnt some of the skin's colours."""
+    gain = np.zeros((len(likely),) * 2, np.float32)
+    for p in range(len(likely)):
+        here = (part == p) & mask
+        if here.any():
+            gain[p] = (likely[p][here] - likely[:, here]).mean(1)
+    return np.maximum(gain, gain.T) < ALIKE
+
+
 def flow(likely, part, mask):
     """How far each patch of the picture must slide to put every part under its own paint. Only the
-    edges of a part tell: a stain in the middle of a coat is no reason to slide anything."""
+    edges of a part tell: a stain in the middle of a coat is no reason to slide anything. Nor is the
+    edge between two parts of one colour: what pulls there is chance, and bends a straight seam."""
     h, w = mask.shape
+    same = alike(likely, part, mask)
+    likely = np.stack([likely[row].max(0) for row in same])
     likely = np.maximum(likely - likely.max(0), -5)
     likely[:, ~mask] = -6
-    edge = spread(part, 1, np.maximum) != spread(part, 1, np.minimum)
+    edge = np.zeros(part.shape, bool)
+    for axis in (0, 1):
+        other = np.roll(part, 1, axis)
+        edge |= (part != other) & ~((part >= 0) & (other >= 0) & same[part, other])
+    edge = spread(edge, 1, np.logical_or)
     edge = spread(edge, SEARCH, np.logical_or)[: h // 2 * 2 : 2, : w // 2 * 2 : 2]
     yy, xx = np.mgrid[: h // 2 * 2 : 2, : w // 2 * 2 : 2]
     mine, have = np.maximum(part[yy, xx], 0), (part[yy, xx] >= 0) & edge
