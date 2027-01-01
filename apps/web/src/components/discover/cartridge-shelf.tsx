@@ -11,9 +11,10 @@ import { FeaturedCartridge } from "#/components/cartridge/cartridge.tsx";
 import { LabelClip } from "#/components/cartridge/label-clip.tsx";
 import { useHeld } from "#/components/cartridge/use-held.ts";
 import { useRestingCartridge } from "#/components/cartridge/use-resting-cartridge.ts";
-import { prefersReducedMotion, useDock } from "#/components/dock/dock-provider.tsx";
+import { useDock } from "#/components/dock/dock-provider.tsx";
 import type { FeaturedGame } from "#/components/game/data.ts";
 import { CATEGORY_LABELS, gameUrl } from "#/components/game/data.ts";
+import { prefersReducedMotion } from "#/lib/reduced-motion.ts";
 
 const EAGER_CARTRIDGES = 9;
 

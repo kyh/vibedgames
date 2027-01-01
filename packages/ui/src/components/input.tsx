@@ -11,7 +11,7 @@ const filled =
 
 const inputVariants = {
   code: cn(filled, "font-mono tracking-[0.3em] uppercase"),
-  default: "",
+  default: "read-only:bg-transparent read-only:text-muted-foreground",
   filled,
   mono: "font-mono read-only:text-muted-foreground",
 };

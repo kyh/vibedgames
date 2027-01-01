@@ -1,5 +1,6 @@
 import { gameUrl } from "@repo/contract/games/featured-games";
 import { WRAPPER_FRAME_NAME } from "@repo/embed/host";
+import { GAME_FRAME_TITLE } from "#/components/canvas/game-frame.ts";
 
 interface Props {
   url?: string;
@@ -12,7 +13,7 @@ export const Iframe = ({ url }: Props) => (
     name={WRAPPER_FRAME_NAME}
     src={url}
     className="size-full"
-    title="Game"
+    title={GAME_FRAME_TITLE}
     allow="camera; microphone"
     allowFullScreen={url === gameUrl("turbo-tackle")}
   />

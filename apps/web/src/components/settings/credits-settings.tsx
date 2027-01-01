@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { INVITE_CODE_LENGTH } from "@repo/contract/auth/auth-limits";
 import { PURCHASE_PRESETS_USD } from "@repo/contract/credits/credits-limits";
 import { Button } from "@repo/ui/components/button";
@@ -19,6 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { AccountPage } from "#/components/account/account-page.tsx";
 import { AccountCell, AccountRow, AccountTable } from "#/components/account/account-table.tsx";
+import { purchaseWatch } from "#/components/settings/purchase-watch.ts";
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
 import { formatUsd, kindLabel } from "#/lib/credits-format.ts";
 import { formatDate } from "#/lib/format.ts";
@@ -26,15 +27,7 @@ import { authClient } from "#/auth/client.ts";
 import { codeErrorMessage, SIGN_IN_CODE_LENGTH } from "#/auth/sign-in-code.ts";
 import { useORPC } from "#/lib/orpc.tsx";
 
-const REDEEMED_CLOSE_MS = 1200;
-
-const PURCHASE_WATCH_MS = 60_000;
 const PURCHASE_POLL_MS = 2000;
-
-const landedSince = (entries: { kind: string; createdAt: Date }[] | undefined, since: number) =>
-  entries?.some(
-    (e) => e.kind === "purchase" && e.createdAt.getTime() > since - PURCHASE_WATCH_MS,
-  ) ?? false;
 
 const RedeemCode = ({
   defaultValue,
@@ -52,9 +45,6 @@ const RedeemCode = ({
       onSuccess: async (data) => {
         toast.success(`Added ${formatUsd(data.creditedMicro)} of credit`);
         onRedeemed();
-        setTimeout(() => {
-          setOpen(false);
-        }, REDEEMED_CLOSE_MS);
 
         await qc.invalidateQueries({ queryKey: orpc.credits.me.key() });
       },
@@ -89,6 +79,9 @@ const RedeemCode = ({
               } catch {
                 return false;
               }
+            }}
+            onSuccess={() => {
+              setOpen(false);
             }}
           />
         </Field>
@@ -217,6 +210,7 @@ export const CreditsSettings = ({
   email,
   purchase,
   onCodeRedeemed,
+  onPurchaseLanded,
 }: {
   /** A credit code from the link (`?code=`), prefilled into the redeem field. */
   code?: string;
@@ -225,41 +219,36 @@ export const CreditsSettings = ({
   purchase: boolean;
   /** Drops `?code=` once used, so a reload doesn't redeem it again. */
   onCodeRedeemed: () => void;
+  /** Drops `?purchase=` once the credit is there, so it is announced once. */
+  onPurchaseLanded: () => void;
 }) => {
   const orpc = useORPC();
-  const [watchingSince, setWatchingSince] = useState(() => (purchase ? Date.now() : null));
+  const since = purchase ? performance.timeOrigin : null;
 
   const credits = useQuery({
     ...orpc.credits.me.queryOptions(),
-    refetchInterval: (query) =>
-      watchingSince !== null && !landedSince(query.state.data?.entries, watchingSince)
+    refetchInterval: ({ state }) =>
+      purchaseWatch({ entries: state.data?.entries, now: Date.now(), since }) === "waiting"
         ? PURCHASE_POLL_MS
         : false,
   });
 
-  const purchaseLanded =
-    watchingSince !== null && landedSince(credits.data?.entries, watchingSince);
+  const payment = purchaseWatch({
+    entries: credits.data?.entries,
+    now: Math.max(credits.dataUpdatedAt, credits.errorUpdatedAt),
+    since,
+  });
 
-  const watching = watchingSince !== null && !purchaseLanded;
+  const onLanded = useEffectEvent(() => {
+    toast.success("Payment received — credits added");
+    onPurchaseLanded();
+  });
 
   useEffect(() => {
-    if (purchaseLanded) {
-      toast.success("Payment received — credits added");
+    if (payment === "landed") {
+      onLanded();
     }
-  }, [purchaseLanded]);
-
-  useEffect(() => {
-    const timer =
-      watchingSince === null
-        ? undefined
-        : setTimeout(() => {
-            setWatchingSince(null);
-          }, PURCHASE_WATCH_MS);
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [watchingSince]);
+  }, [payment]);
 
   const redeem =
     credits.data?.mustVerifyEmail === true ? (
@@ -284,7 +273,7 @@ export const CreditsSettings = ({
                   <p className="type-display mt-1 text-5xl/13 tabular-nums">
                     {formatUsd(credits.data.balanceMicro)}
                   </p>
-                  {watching && (
+                  {payment === "waiting" && (
                     <p className="text-muted-foreground mt-2 text-xs">
                       Waiting for your payment to clear…
                     </p>

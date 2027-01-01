@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
-import type { ShellUser } from "#/components/site/account-menu.tsx";
+import type { ShellUser } from "#/components/site/account.ts";
 import { SideNav, SideNavGroup, sideNavLink, SideNavLayout } from "#/components/site/side-nav.tsx";
 import { PageColumn } from "#/components/site/site-page.tsx";
 import { SiteRail } from "#/components/site/site-rail.tsx";

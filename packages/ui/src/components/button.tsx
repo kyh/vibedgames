@@ -23,7 +23,7 @@ const buttonVariants = cva(
         "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3",
         inline: "h-auto text-[length:inherit]/[inherit]",
         sm: "h-8 gap-1.5 px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5",
-        title: "h-11 gap-1 px-2 text-sm font-normal",
+        title: "h-11 gap-1 pr-3.5 pl-2 text-sm font-normal",
         xs: "h-6 gap-1 px-2.5 text-xs has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3",
       },
       variant: {

@@ -2,16 +2,10 @@ import { cn } from "cn";
 
 import type { UseQueryResult } from "@tanstack/react-query";
 
-import { Button } from "@repo/ui/components/button";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
+import { Empty, EmptyDescription } from "@repo/ui/components/empty";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
+import { LoadFailed } from "#/components/account/load-failed.tsx";
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
 
 const ROW = "col-span-full grid grid-cols-subgrid items-center";
@@ -104,25 +98,7 @@ export const AccountTable = <Item,>({
       </Frame>
     }
   >
-    {items === undefined && (
-      <Empty className="min-h-64">
-        <EmptyHeader>
-          <EmptyTitle>{failed}</EmptyTitle>
-          <EmptyDescription>Check your connection, then try again.</EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Button
-            variant="secondary"
-            loading={query.isFetching}
-            onClick={() => {
-              void query.refetch();
-            }}
-          >
-            Try again
-          </Button>
-        </EmptyContent>
-      </Empty>
-    )}
+    {items === undefined && <LoadFailed title={failed} query={query} className="min-h-64" />}
     {items?.length === 0 && (
       <Empty className="min-h-64">
         <EmptyDescription>{empty}</EmptyDescription>
@@ -163,13 +139,11 @@ export const AccountRow = ({
     <div className="flex min-w-0 items-center gap-4">
       {lead}
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2">
           <span className="truncate font-medium select-text">{name}</span>
           {badges}
         </div>
-        {details !== undefined && (
-          <div className="text-muted-foreground mt-0.5 text-xs/4.5">{details}</div>
-        )}
+        {details !== undefined && <div className="text-muted-foreground text-xs/5">{details}</div>}
       </div>
     </div>
     {children}

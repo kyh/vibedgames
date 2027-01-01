@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
+import { animate, motion, useMotionValue, useTransform } from "motion/react";
 
 import { cn } from "cn";
+
+import { useReducedMotion } from "#/lib/reduced-motion.ts";
 
 const WIPE_DURATION = 0.6;
 
@@ -32,20 +34,18 @@ export const SkeletonReveal = ({
   children: React.ReactNode;
   className?: string;
 }) => {
-  const [wipeDone, setWipeDone] = useState(ready);
-  const prefersReducedMotion = useReducedMotion();
+  const [phase, setPhase] = useState<"loading" | "wiping" | "shown">(ready ? "shown" : "loading");
+  const still = useReducedMotion();
 
-  const [revealedFor, setRevealedFor] = useState(ready);
-
-  if (revealedFor !== ready) {
-    setRevealedFor(ready);
-
-    if (!ready) {
-      setWipeDone(false);
-    }
+  if (ready && phase === "loading") {
+    setPhase(still ? "shown" : "wiping");
   }
 
-  const retired = wipeDone || (ready && prefersReducedMotion === true);
+  if (!ready && phase !== "loading") {
+    setPhase("loading");
+  }
+
+  const retired = phase === "shown";
 
   const progress = useMotionValue(retired ? 100 : -100);
 
@@ -60,17 +60,17 @@ export const SkeletonReveal = ({
   );
 
   useEffect(() => {
-    if (!ready) {
+    if (phase === "loading") {
       progress.set(-100);
     }
 
     const controls =
-      ready && !retired
+      phase === "wiping"
         ? animate(progress, 100, {
             duration: WIPE_DURATION,
             ease: "easeInOut",
             onComplete: () => {
-              setWipeDone(true);
+              setPhase("shown");
             },
           })
         : null;
@@ -78,7 +78,7 @@ export const SkeletonReveal = ({
     return () => {
       controls?.stop();
     };
-  }, [ready, retired, progress]);
+  }, [phase, progress]);
 
   return (
     <div className={cn("relative", className)}>

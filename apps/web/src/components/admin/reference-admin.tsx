@@ -3,18 +3,14 @@ import type { ManagedReference } from "@repo/contract/references/references-sche
 import { REFERENCE_KINDS } from "@repo/contract/references/references-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { Button } from "@repo/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@repo/ui/components/dropdown-menu";
+import { DropdownMenuItem } from "@repo/ui/components/dropdown-menu";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { EllipsisIcon, EyeIcon, EyeOffIcon, Trash2Icon } from "lucide-react";
+import { EyeIcon, EyeOffIcon, Trash2Icon } from "lucide-react";
 
 import { AccountPage } from "#/components/account/account-page.tsx";
 import { AccountCell, AccountRow, AccountTable } from "#/components/account/account-table.tsx";
+import { RowMenu } from "#/components/account/row-menu.tsx";
 import { AddReferences } from "#/components/admin/add-references.tsx";
 import { ReferenceStatus } from "#/components/admin/reference-status.tsx";
 import {
@@ -77,35 +73,27 @@ const Row = ({ listed }: { listed: ManagedReference }) => {
     >
       <AccountCell wide>{formatDateCompact(row.created_at)}</AccountCell>
       <AccountCell>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label={`Options for ${name}`}
-            render={<Button variant="ghost" size="icon" className="relative z-10" />}
-          >
-            <EllipsisIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-auto min-w-40">
-            {row.status === "ready" && (
-              <DropdownMenuItem
-                onClick={() => {
-                  update.mutate({ id: row.id, visibility: isPublic ? "private" : "public" });
-                }}
-              >
-                {isPublic ? <EyeOffIcon /> : <EyeIcon />}
-                {isPublic ? "Unpublish" : "Publish"}
-              </DropdownMenuItem>
-            )}
+        <RowMenu name={name}>
+          {row.status === "ready" && (
             <DropdownMenuItem
-              variant="destructive"
               onClick={() => {
-                confirmDelete();
+                update.mutate({ id: row.id, visibility: isPublic ? "private" : "public" });
               }}
             >
-              <Trash2Icon />
-              Delete
+              {isPublic ? <EyeOffIcon /> : <EyeIcon />}
+              {isPublic ? "Unpublish" : "Publish"}
             </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          )}
+          <DropdownMenuItem
+            variant="destructive"
+            onClick={() => {
+              confirmDelete();
+            }}
+          >
+            <Trash2Icon />
+            Delete
+          </DropdownMenuItem>
+        </RowMenu>
       </AccountCell>
     </AccountRow>
   );

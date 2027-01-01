@@ -1,23 +1,27 @@
 import { useState } from "react";
+import type { RouterInputs } from "@repo/contract";
 import { Badge } from "@repo/ui/components/badge";
 import type { BadgeVariant } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@repo/ui/components/dropdown-menu";
+import { createDialogHandle } from "@repo/ui/components/dialog";
+import { DropdownMenuItem } from "@repo/ui/components/dropdown-menu";
 import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BanIcon, CheckIcon, CopyIcon, EllipsisIcon, PencilIcon, Undo2Icon } from "lucide-react";
+import { BanIcon, PencilIcon, Undo2Icon } from "lucide-react";
 
 import { AccountPage } from "#/components/account/account-page.tsx";
 import { AccountCell, AccountRow, AccountTable } from "#/components/account/account-table.tsx";
-import { CopyDialog } from "#/components/account/copy-dialog.tsx";
-import { FormDialog } from "#/components/account/form-dialog.tsx";
+import {
+  DialogCopy,
+  DialogForm,
+  FormDialog,
+  RowDialog,
+} from "#/components/account/form-dialog.tsx";
 import { FormField } from "#/components/account/form-field.tsx";
+import { RowMenu } from "#/components/account/row-menu.tsx";
+import { CopyGlyph } from "#/components/ui/copy-button.tsx";
 import { formatUsd } from "#/lib/credits-format.ts";
+import type { FormText } from "#/lib/form-text.ts";
 import { useORPC } from "#/lib/orpc.tsx";
 import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
@@ -72,193 +76,207 @@ const updateToast = (revoked: boolean | undefined) => {
   return "Code updated";
 };
 
-interface UsesDraft {
+interface EditedCode {
   code: string;
   id: string;
-  maxUses: number | "";
+  maxUses: number | null;
 }
 
-const EditUses = ({
-  draft,
-  isSaving,
-  onChange,
-  onSave,
-}: {
-  draft: UsesDraft | null;
-  isSaving: boolean;
-  onChange: (draft: UsesDraft | null) => void;
-  onSave: (draft: UsesDraft) => void;
-}) => (
-  <FormDialog
-    open={draft !== null}
-    onOpenChange={(open) => {
-      if (!open) {
-        onChange(null);
-      }
-    }}
-    title={`Change how often ${draft?.code ?? "it"} works`}
-    description="Each account can still redeem it once."
-    submit="Save"
-    isSending={isSaving}
-    onSubmit={() => {
-      if (draft !== null) {
-        onSave(draft);
-      }
-    }}
-  >
-    <FormField
-      id="edit-uses"
-      label="Max uses"
-      type="number"
-      min={1}
-      placeholder="Unlimited"
-      value={draft?.maxUses ?? ""}
-      onChange={(e) => {
-        if (draft !== null) {
-          onChange({ ...draft, maxUses: e.target.value === "" ? "" : Number(e.target.value) || 1 });
-        }
-      }}
-    />
-  </FormDialog>
+const editUses = createDialogHandle<EditedCode>();
+
+const maxUsesOf = (text: FormText) => {
+  const typed = text("maxUses");
+
+  return typed === "" ? null : Number(typed);
+};
+
+const MaxUses = ({ initial, label }: { initial: number | null; label: string }) => (
+  <FormField
+    name="maxUses"
+    label={label}
+    type="number"
+    min={1}
+    placeholder="Unlimited"
+    defaultValue={initial ?? ""}
+  />
 );
 
-const CreateCodes = () => {
+const useUpdateCode = ({ onUpdated }: { onUpdated?: () => void } = {}) => {
   const orpc = useORPC();
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [links, setLinks] = useState<readonly string[]>([]);
-  const [showsMore, setShowsMore] = useState(false);
-  const [count, setCount] = useState(1);
-  const [creditUsd, setCreditUsd] = useState(20);
-  const [maxUses, setMaxUses] = useState<number | "">(1);
-  const [note, setNote] = useState("");
-  const [customCode, setCustomCode] = useState("");
-  const code = customCode.trim();
 
-  const create = useMutation(
-    orpc.auth.createInvites.mutationOptions({
-      onSuccess: async ({ codes }) => {
-        setOpen(false);
-        setShowsMore(false);
-        setCount(1);
-        setNote("");
-        setCustomCode("");
-        setLinks(codes.map((made) => buildInviteLink(made.code)));
+  return useMutation(
+    orpc.auth.updateInvite.mutationOptions({
+      onSuccess: async (_data, { revoked }) => {
+        toast.success(updateToast(revoked));
+        onUpdated?.();
 
         await qc.invalidateQueries({ queryKey: orpc.auth.listInvites.key() });
       },
     }),
   );
+};
+
+const EditUses = () => {
+  const update = useUpdateCode({
+    onUpdated: () => {
+      editUses.close();
+    },
+  });
 
   return (
-    <>
-      <Button
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        Create code
-      </Button>
-      <FormDialog
-        open={open}
-        onOpenChange={setOpen}
-        title="Create a credit code"
-        description="Each account can redeem it once."
-        submit={code === "" && count > 1 ? `Create ${count} codes` : "Create code"}
-        isSending={create.isPending}
-        onSubmit={() => {
-          create.mutate({
-            code: code === "" ? null : code,
-            count: code === "" ? count : 1,
-            creditUsd,
-            expiresAt: null,
-            maxUses: maxUses === "" ? null : maxUses,
-            note: note.trim() || null,
-          });
-        }}
-      >
-        <FormField
-          id="creditUsd"
-          label="Credit for each person ($)"
-          type="number"
-          min={0.01}
-          max={1000}
-          step={0.01}
-          value={creditUsd}
-          onChange={(e) => {
-            setCreditUsd(Number(e.target.value) || 0);
+    <RowDialog handle={editUses} mutation={update}>
+      {({ code, id, maxUses }) => (
+        <DialogForm
+          title={`Change how often ${code} works`}
+          description="Each account can still redeem it once."
+          submit="Save"
+          onSubmit={(text) => {
+            update.mutate({ id, maxUses: maxUsesOf(text) });
           }}
-        />
-        <FormField
-          id="maxUses"
-          label="How many people can use it"
-          type="number"
-          min={1}
-          placeholder="Unlimited"
-          value={maxUses}
-          onChange={(e) => {
-            setMaxUses(e.target.value === "" ? "" : Number(e.target.value) || 1);
-          }}
-        />
-        {showsMore ? (
-          <>
-            <FormField
-              id="note"
-              label="Note, for admins only"
-              type="text"
-              maxLength={200}
-              placeholder="Twitter giveaway"
-              value={note}
-              onChange={(e) => {
-                setNote(e.target.value);
-              }}
-            />
-            <FormField
-              id="custom-code"
-              label="Pick the code (6 characters)"
-              type="text"
-              maxLength={6}
-              placeholder="Random"
-              value={customCode}
-              onChange={(e) => {
-                setCustomCode(e.target.value.toUpperCase());
-              }}
-            />
-            <FormField
-              id="count"
-              label="How many random codes"
-              type="number"
-              min={1}
-              max={100}
-              disabled={code !== ""}
-              value={code === "" ? count : 1}
-              onChange={(e) => {
-                setCount(Number(e.target.value) || 1);
-              }}
-            />
-          </>
-        ) : (
-          <Button
-            type="button"
-            variant="link"
-            onClick={() => {
-              setShowsMore(true);
-            }}
-          >
-            More options
-          </Button>
-        )}
-      </FormDialog>
-      <CopyDialog
-        title={links.length > 1 ? `${links.length} codes are ready` : "Your code is ready"}
-        description="Whoever opens the link gets the credit when they sign in."
-        copyLabel={links.length > 1 ? "Copy links" : "Copy link"}
-        value={links.length > 0 ? links.join("\n") : null}
-        onClose={() => {
-          setLinks([]);
-        }}
+        >
+          <MaxUses label="Max uses" initial={maxUses} />
+        </DialogForm>
+      )}
+    </RowDialog>
+  );
+};
+
+interface MoreOptions {
+  code: string;
+  count: number;
+}
+
+const NewCodes = ({
+  onCreate,
+}: {
+  onCreate: (codes: RouterInputs["auth"]["createInvites"]) => void;
+}) => {
+  const [more, setMore] = useState<MoreOptions | null>(null);
+  const code = more === null || more.code === "" ? null : more.code;
+  const count = more === null || code !== null ? 1 : more.count;
+
+  return (
+    <DialogForm
+      title="Create a credit code"
+      description="Each account can redeem it once."
+      submit={count > 1 ? `Create ${count} codes` : "Create code"}
+      onSubmit={(text) => {
+        onCreate({
+          code,
+          count,
+          creditUsd: Number(text("creditUsd")),
+          expiresAt: null,
+          maxUses: maxUsesOf(text),
+          note: text("note") || null,
+        });
+      }}
+    >
+      <FormField
+        name="creditUsd"
+        label="Credit for each person ($)"
+        type="number"
+        required
+        min={0.01}
+        max={1000}
+        step={0.01}
+        defaultValue={20}
       />
-    </>
+      <MaxUses label="How many people can use it" initial={1} />
+      {more === null ? (
+        <Button
+          type="button"
+          variant="link"
+          onClick={() => {
+            setMore({ code: "", count: 1 });
+          }}
+        >
+          More options
+        </Button>
+      ) : (
+        <>
+          <FormField
+            name="note"
+            label="Note, for admins only"
+            type="text"
+            maxLength={200}
+            placeholder="Twitter giveaway"
+          />
+          <FormField
+            label="Pick the code (6 characters)"
+            type="text"
+            maxLength={6}
+            placeholder="Random"
+            value={more.code}
+            onChange={(event) => {
+              setMore({ ...more, code: event.target.value.trim().toUpperCase() });
+            }}
+          />
+          <FormField
+            label="How many random codes"
+            type="number"
+            min={1}
+            max={100}
+            disabled={code !== null}
+            value={count}
+            onChange={(event) => {
+              setMore({ ...more, count: Number(event.target.value) || 1 });
+            }}
+          />
+        </>
+      )}
+    </DialogForm>
+  );
+};
+
+const CreateCodes = () => {
+  const orpc = useORPC();
+  const qc = useQueryClient();
+
+  const create = useMutation(
+    orpc.auth.createInvites.mutationOptions({
+      onSuccess: async () => {
+        await qc.invalidateQueries({ queryKey: orpc.auth.listInvites.key() });
+      },
+    }),
+  );
+
+  const links = create.data?.codes.map(({ code }) => buildInviteLink(code));
+
+  return (
+    <FormDialog mutation={create} trigger={<Button>Create code</Button>}>
+      {links ? (
+        <DialogCopy
+          title={links.length > 1 ? `${links.length} codes are ready` : "Your code is ready"}
+          description="Whoever opens the link gets the credit when they sign in."
+          copyLabel={links.length > 1 ? "Copy links" : "Copy link"}
+          value={links.join("\n")}
+        />
+      ) : (
+        <NewCodes
+          onCreate={(codes) => {
+            create.mutate(codes);
+          }}
+        />
+      )}
+    </FormDialog>
+  );
+};
+
+const CopyLink = ({ code }: { code: string }) => {
+  const { copied, copy } = useCopyToClipboard({ successToast: "Link copied" });
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={`Copy the link for ${code}`}
+      onClick={() => {
+        copy(buildInviteLink(code));
+      }}
+    >
+      <CopyGlyph copied={copied} />
+    </Button>
   );
 };
 
@@ -272,21 +290,8 @@ const COLUMNS = [
 /** Every credit code: what it is worth, how often it was used, its link, and a way to stop it. */
 export const InviteAdmin = () => {
   const orpc = useORPC();
-  const qc = useQueryClient();
   const list = useQuery(orpc.auth.listInvites.queryOptions());
-  const { copied, copy } = useCopyToClipboard({ successToast: "Link copied" });
-  const [editing, setEditing] = useState<UsesDraft | null>(null);
-
-  const update = useMutation(
-    orpc.auth.updateInvite.mutationOptions({
-      onSuccess: async (_data, variables) => {
-        toast.success(updateToast(variables.revoked));
-        setEditing(null);
-
-        await qc.invalidateQueries({ queryKey: orpc.auth.listInvites.key() });
-      },
-    }),
-  );
+  const update = useUpdateCode();
 
   return (
     <AccountPage
@@ -320,69 +325,45 @@ export const InviteAdmin = () => {
               <AccountCell>{formatUsd(row.creditMicro)}</AccountCell>
               <AccountCell wide>{usesOf(row)}</AccountCell>
               <AccountCell>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Copy the link for ${row.code}`}
-                  onClick={() => {
-                    copy(buildInviteLink(row.code), row.code);
-                  }}
-                >
-                  {copied === row.code ? <CheckIcon /> : <CopyIcon />}
-                </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    aria-label={`Options for ${row.code}`}
-                    render={<Button variant="ghost" size="icon" />}
+                <CopyLink code={row.code} />
+                <RowMenu name={row.code}>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      editUses.openWithPayload(row);
+                    }}
                   >
-                    <EllipsisIcon />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-auto min-w-40">
+                    <PencilIcon />
+                    Change max uses
+                  </DropdownMenuItem>
+                  {status === "available" && (
                     <DropdownMenuItem
+                      variant="destructive"
                       onClick={() => {
-                        setEditing({ code: row.code, id: row.id, maxUses: row.maxUses ?? "" });
+                        update.mutate({ id: row.id, revoked: true });
                       }}
                     >
-                      <PencilIcon />
-                      Change max uses
+                      <BanIcon />
+                      Revoke
                     </DropdownMenuItem>
-                    {status === "available" && (
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={() => {
-                          update.mutate({ id: row.id, revoked: true });
-                        }}
-                      >
-                        <BanIcon />
-                        Revoke
-                      </DropdownMenuItem>
-                    )}
-                    {status === "revoked" && (
-                      <DropdownMenuItem
-                        onClick={() => {
-                          update.mutate({ id: row.id, revoked: false });
-                        }}
-                      >
-                        <Undo2Icon />
-                        Restore
-                      </DropdownMenuItem>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                  )}
+                  {status === "revoked" && (
+                    <DropdownMenuItem
+                      onClick={() => {
+                        update.mutate({ id: row.id, revoked: false });
+                      }}
+                    >
+                      <Undo2Icon />
+                      Restore
+                    </DropdownMenuItem>
+                  )}
+                </RowMenu>
               </AccountCell>
             </AccountRow>
           );
         }}
       </AccountTable>
 
-      <EditUses
-        draft={editing}
-        isSaving={update.isPending}
-        onChange={setEditing}
-        onSave={(draft) => {
-          update.mutate({ id: draft.id, maxUses: draft.maxUses === "" ? null : draft.maxUses });
-        }}
-      />
+      <EditUses />
     </AccountPage>
   );
 };

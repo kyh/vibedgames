@@ -5,23 +5,12 @@ import { CartridgeWall } from "#/components/site/cartridge-wall.tsx";
 import { PointScene } from "#/components/site/point-scene.tsx";
 import { CARD, Text } from "#/components/site/prose.tsx";
 import { SectionAction } from "#/components/site/section-action.tsx";
-import { CopyButton } from "#/components/site/sections.tsx";
 import { CardGrid, Hero, SitePage } from "#/components/site/site-page.tsx";
+import { InstallPromptButton } from "#/components/ui/copy-button.tsx";
 import { aboutDoc } from "#/content/about.ts";
 import { bundle, platformPoints } from "#/content/platform-points.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
-import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
-import { PASTE_IN_AGENT_TOAST } from "#/lib/use-copy-to-clipboard.ts";
 import { cn } from "cn";
-
-const InstallButton = () => (
-  <CopyButton
-    text={INSTALL_PROMPT}
-    label="Copy install prompt"
-    copiedLabel="Paste it in your agent"
-    toast={PASTE_IN_AGENT_TOAST}
-  />
-);
 
 const Points = () => (
   <div className="mt-20">
@@ -50,7 +39,7 @@ const Bundle = () => (
         <p className="text-muted-foreground mt-3 text-base/6 text-pretty">{bundle.text}</p>
       </div>
       <div className="mt-6 flex flex-wrap gap-2">
-        <InstallButton />
+        <InstallPromptButton />
         <SectionAction action={{ href: "/discover", label: "Browse games" }} />
       </div>
     </div>
