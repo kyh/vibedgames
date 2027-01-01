@@ -75,6 +75,7 @@ const listCommand = defineCommand({
 
     const rows = games.map((g) => ({
       bytes: g.deployment?.totalBytes ?? null,
+      cover_url: g.coverUrl,
       deployed_at: g.deployment?.createdAt.toISOString() ?? null,
       files: g.deployment?.fileCount ?? null,
       id: g.id,

@@ -45,14 +45,13 @@ export const spriteOf = (slug: string) => {
 
 /** What goes on the cartridge of a person's own game: the art the site made for it if it is featured, else the cover it ships. */
 export const cartridgeOf = ({ coverUrl, deployment, name, slug }: OwnedGame) => {
-  const live = deployment !== null;
-  const featured = live ? featuredGames.find((game) => game.slug === slug) : undefined;
+  const featured = featuredGames.find((game) => game.slug === slug);
 
   return {
     accent: featured?.accent ?? accentOf(slug),
     clip: featured?.clip,
     cover: featured === undefined ? coverUrl : labelImage(featured),
-    live,
+    live: deployment !== null,
     name: name ?? slug,
   };
 };

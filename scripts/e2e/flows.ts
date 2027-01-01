@@ -472,30 +472,36 @@ export const FLOWS = {
     route: "/home",
     run: async ({ baseUrl, page, stamp }) => {
       const name = `E2E ${stamp}`;
+      const slug = `e2e-${stamp}`;
+      const headers = { origin: baseUrl };
 
       const response = await page.request.post(`${baseUrl}/api/v1/games/deploy`, {
         data: {
           files: [{ content: "<!doctype html><title>E2E</title>", path: "index.html" }],
           name,
           publish: true,
-          slug: `e2e-${stamp}`,
+          slug,
         },
-        headers: { origin: baseUrl },
+        headers,
       });
 
       if (!response.ok()) {
         throw new Error(`no game to show: HTTP ${response.status()} ${await response.text()}`);
       }
 
-      await page.reload();
-      await page.getByRole("link", { name: `Play ${name}` }).waitFor({ timeout: SEEN_WITHIN_MS });
-      await page.getByRole("button", { name: `Options for ${name}` }).click();
-      await page.getByRole("menuitem", { name: "Delete" }).click();
-      await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-      const deleted = await see(page, "Game deleted");
-      await page.getByRole("link", { name: `Play ${name}` }).waitFor({ state: "detached" });
+      try {
+        await page.reload();
+        await page.getByRole("link", { name: `Play ${name}` }).waitFor({ timeout: SEEN_WITHIN_MS });
+        await page.getByRole("button", { name: `Options for ${name}` }).click();
+        await page.getByRole("menuitem", { name: "Delete" }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+        const deleted = await see(page, "Game deleted");
+        await page.getByRole("link", { name: `Play ${name}` }).waitFor({ state: "detached" });
 
-      return [name, deleted];
+        return [name, deleted];
+      } finally {
+        await page.request.post(`${baseUrl}/api/v1/games/delete`, { data: { slug }, headers });
+      }
     },
     signsInItself: false,
     summary: "See a game you deployed on your shelf, then delete it from its menu",
