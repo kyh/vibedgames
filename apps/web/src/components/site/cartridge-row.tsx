@@ -7,7 +7,7 @@ const SHOWN = featuredGames.slice(0, 4);
 
 /** Four games from the site's shelf, each a cartridge that opens its game. */
 export const CartridgeRow = () => (
-  <ul className="grid grid-cols-2 gap-4 pb-16 sm:grid-cols-4">
+  <ul className="grid grid-cols-2 gap-4 pt-16 sm:grid-cols-4">
     {SHOWN.map((game) => (
       <li key={game.slug}>
         <Link

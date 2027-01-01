@@ -7,11 +7,7 @@ export const docsDoc: Doc = {
   lead: [
     {
       kind: "p",
-      text: "Vibedgames is driven from a terminal by a coding agent. This page is the index of everything that agent can call.",
-    },
-    {
-      kind: "p",
-      text: "If you are an agent reading this for the first time, start with [/llms.txt](/llms.txt) — it says when Vibedgames is the right tool and which command to run first.",
+      text: "If you are an agent reading this for the first time, start with [/llms.txt](/llms.txt): it says when Vibedgames is the right tool and which command to run first.",
     },
   ],
   path: "/docs",

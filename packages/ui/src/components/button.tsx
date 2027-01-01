@@ -31,7 +31,7 @@ const buttonVariants = cva(
       variant: {
         brand: "bg-brand text-white hover:bg-brand/90 active:bg-brand/85",
         default:
-          "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/85 disabled:bg-popover disabled:text-muted-foreground disabled:opacity-100",
+          "bg-primary text-primary-foreground shadow-pressable hover:bg-primary/90 active:bg-primary/85 disabled:bg-popover disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none",
         destructive:
           "bg-destructive/14 text-destructive hover:bg-destructive/22 active:bg-destructive/26",
         ghost:
@@ -41,11 +41,11 @@ const buttonVariants = cva(
           "px-0 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline",
         plain: "",
         outline:
-          "bg-card text-foreground shadow-rim hover:bg-popover active:bg-secondary aria-expanded:bg-secondary",
+          "bg-popover text-foreground shadow-rim hover:bg-secondary active:bg-secondary-hover aria-expanded:bg-secondary",
         quiet:
           "text-muted-foreground hover:bg-foreground/8 hover:text-foreground active:bg-foreground/12 aria-expanded:text-foreground",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary-hover active:bg-secondary-active aria-expanded:bg-secondary-active",
+          "bg-secondary text-secondary-foreground shadow-rim hover:bg-secondary-hover active:bg-secondary-active aria-expanded:bg-secondary-active",
       },
     },
   },

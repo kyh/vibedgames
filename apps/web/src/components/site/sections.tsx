@@ -15,7 +15,8 @@ import { cn } from "cn";
 
 import type { FeaturedGame } from "#/components/game/data.ts";
 import { featuredGames, gameUrl } from "#/components/game/data.ts";
-import { SiteLinks, Text } from "#/components/site/prose.tsx";
+import { Text } from "#/components/site/prose.tsx";
+import { SiteFooter } from "#/components/site/site-footer.tsx";
 import type { Landing, PromptCard, SetupOption } from "#/lib/landing.ts";
 import { headingId } from "#/lib/doc.ts";
 import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
@@ -94,9 +95,7 @@ export const Hero = ({
   actions: React.ReactNode;
 }) => (
   <header className="flex flex-col items-center text-center">
-    <h1 className="text-hero leading-[1.05] font-medium -tracking-[0.035em] text-balance sm:text-hero-lg">
-      {title}
-    </h1>
+    <h1 className="type-display text-hero leading-[1.05] text-balance sm:text-hero-lg">{title}</h1>
     <p className="text-muted-foreground mt-6 max-w-xl text-lead leading-relaxed text-pretty">
       <Text text={lead} />
     </p>
@@ -272,7 +271,7 @@ export const Showcase = ({ ask, used }: { ask: string; used: string }) => {
 const SectionTitle = ({ heading, id }: { heading: string; id: string }) => (
   <h2
     id={id}
-    className="scroll-mt-24 text-section leading-[1.08] font-medium -tracking-[0.03em] whitespace-pre-line sm:text-section-lg"
+    className="scroll-mt-24 type-display text-section leading-[1.08] whitespace-pre-line sm:text-section-lg"
   >
     {heading}
   </h2>
@@ -410,8 +409,8 @@ const CodePanel = ({ option }: { option: SetupOption }) => {
           {copied === null ? "Copy" : "Copied"}
         </button>
       </div>
-      <pre className="flex-1 p-5 font-mono text-(length:--text-ui) leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
-        <code>{code.text}</code>
+      <pre className="flex-1 p-5 font-code text-(length:--text-ui) leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+        <code className="font-code">{code.text}</code>
       </pre>
       {option.action && (
         <div className="border-t border-border px-5 py-3">
@@ -534,16 +533,18 @@ export const LandingPage = ({
   showcase: React.ReactNode;
   setupActions?: React.ReactNode;
 }) => (
-  <main className="mx-auto flex min-h-dvh w-full max-w-272 select-text flex-col px-5 pt-28 pb-16 md:px-rail-text">
-    {hero}
-    {showcase}
-    <Features features={landing.features} />
-    <Prompts prompts={landing.prompts} />
-    <Trust trust={landing.trust} />
-    <Setup setup={landing.setup} actions={setupActions} />
-    <Faq faq={landing.faq} />
-    <footer className="text-muted-foreground mt-32 flex flex-wrap gap-x-4 gap-y-2 border-t border-dashed pt-6 font-mono text-xs">
-      <SiteLinks current={landing.path} />
-    </footer>
-  </main>
+  <div className="bg-background min-h-svh">
+    <div className="mx-auto w-full max-w-272 px-5 pt-28 select-text md:px-rail-text">
+      <main>
+        {hero}
+        {showcase}
+        <Features features={landing.features} />
+        <Prompts prompts={landing.prompts} />
+        <Trust trust={landing.trust} />
+        <Setup setup={landing.setup} actions={setupActions} />
+        <Faq faq={landing.faq} />
+      </main>
+      <SiteFooter current={landing.path} />
+    </div>
+  </div>
 );

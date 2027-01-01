@@ -17,6 +17,9 @@ import { SITE_IMAGE, SITE_IMAGE_ALT, siteVideo } from "#/lib/og-media.ts";
 import { siteConfig } from "#/lib/site-config.ts";
 import { serializeJsonLd, siteGraph } from "#/lib/structured-data.ts";
 
+import displayFont from "@fontsource-variable/host-grotesk/files/host-grotesk-latin-wght-normal.woff2?url";
+import sansFont from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
+
 import appCss from "../styles/globals.css?url";
 
 interface RouterContext {
@@ -34,6 +37,13 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   head: () => ({
     links: [
       { href: appCss, rel: "stylesheet" },
+      ...[sansFont, displayFont].map((href) => ({
+        as: "font",
+        crossOrigin: "anonymous" as const,
+        href,
+        rel: "preload",
+        type: "font/woff2",
+      })),
       { href: "/favicon/favicon-96x96.png", rel: "icon", sizes: "96x96", type: "image/png" },
       { href: "/favicon/favicon.svg", rel: "icon", type: "image/svg+xml" },
       { href: "/favicon/favicon.ico", rel: "shortcut icon" },

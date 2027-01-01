@@ -3,13 +3,8 @@ import { siteConfig } from "#/lib/site-config.ts";
 
 export const contactDoc: Doc = {
   description:
-    "How to reach the Vibedgames team: GitHub for bugs and questions, a private form for security reports, and email for your account.",
-  lead: [
-    {
-      kind: "p",
-      text: "Support happens in the open, so the answer is there for the next person, and for the next agent.",
-    },
-  ],
+    "Support happens in the open on GitHub, so the next person and the next agent find the answer too.",
+  lead: [],
   path: "/contact",
   sections: [
     {

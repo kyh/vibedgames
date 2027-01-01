@@ -14,36 +14,36 @@ export const aboutDoc: Doc = {
           items: [
             {
               title: "Skills",
-              text: "The game-design, engine, art-pipeline and shipping playbooks an agent loads to do the work well, installed with `npx vibedgames init --skills`.",
+              text: "Playbooks for game design, engines, art and shipping.",
             },
             {
               title: "References",
               href: "/references",
-              text: "Prefabs (ready-made code, such as effects) and 3D models an agent copies into a game, and captures of games it studies for look, timing and weight, with `vg references`.",
+              text: "Effects and 3D models to copy in, and captures of games to study.",
             },
             {
               title: "Asset generation",
-              text: "`vg generate` reaches a catalog of more than a thousand image, video, audio and 3D model endpoints, so sprites, tilesets, music and sound effects come out of the same terminal the game is built in.",
+              text: "Over a thousand AI models for images, video, audio and 3D, with `vg generate`.",
             },
             {
               title: "Playtesting",
-              text: "`vg playtest` drives a real browser against a game, or has a model play it and report what went wrong.",
+              text: "`vg playtest` drives a real browser, or has a model play and report what went wrong.",
             },
             {
               title: "Animation checks",
-              text: "`@vibedgames/animation-lab` adds a viewer page to a game, where `vg animation` catches sliding feet, snapping joints and broken loops.",
+              text: "`vg animation` catches sliding feet, snapping joints and broken loops.",
             },
             {
               title: "Multiplayer",
-              text: "`@vibedgames/multiplayer` gives a game shared, host-authoritative state over WebSockets, backed by Cloudflare Durable Objects. Adding it is a hook and a room name.",
+              text: "Shared state with a hook and a room name, from `@vibedgames/multiplayer`.",
             },
             {
               title: "Touch controls",
-              text: "`@vibedgames/gamepad` adds an on-screen joystick and buttons so a desktop-built game is playable on a phone.",
+              text: "An on-screen joystick and buttons for phones, from `@vibedgames/gamepad`.",
             },
             {
               title: "Hosting",
-              text: "`vg deploy` uploads a built game directory and serves it at `{slug}.vibedgames.com` on Cloudflare's edge, backed by R2 object storage. Deploys and hosting are free.",
+              text: "`vg deploy` puts a game on its own address. Deploys and hosting are free.",
             },
           ],
           kind: "cards",

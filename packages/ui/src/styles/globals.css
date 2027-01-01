@@ -77,6 +77,8 @@
   --shadow-rim:
     0 1px 1px 0 --alpha(var(--color-black) / 24%), inset 0 0 0 1px --alpha(var(--color-white) / 4%),
     inset 0 1px 0 0 --alpha(var(--color-white) / 6%);
+  /* Under a white button, which has no edge of its own to light. */
+  --shadow-pressable: 0 1px 2px 0 --alpha(var(--color-black) / 20%);
   --shadow-surface:
     0 24px 48px -16px --alpha(var(--color-black) / 30%),
     inset 0 0 0 1px --alpha(var(--color-white) / 6%),

@@ -1,13 +1,17 @@
 import { siteConfig } from "#/lib/site-config.ts";
 
 /** One of a few claims a page leads with: the claim, then a line that backs it up. */
-interface Point {
+export interface Point {
   title: string;
   text: string;
+  /** The picture beside it on a page; the markdown has none. */
+  icon: "craft" | "examples" | "make" | "setup";
 }
 
 /** One of a set of things to choose between: a name, what it is and, when it has a page, where. */
-export interface Card extends Point {
+export interface Card {
+  title: string;
+  text: string;
   href?: string;
 }
 

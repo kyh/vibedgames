@@ -23,6 +23,8 @@
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.32",
+    "@fontsource-variable/host-grotesk": "^6.0.1",
+    "@fontsource-variable/inter": "^6.0.2",
     "@hookform/resolvers": "^7.0.29",
     "@modelcontextprotocol/ext-apps": "2.2.0",
     "@modelcontextprotocol/server": "^2.6.0",

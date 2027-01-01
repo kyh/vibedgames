@@ -1,3 +1,5 @@
+@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource-variable/host-grotesk/wght.css";
 @import "@repo/ui/globals.css";
 @import "./claude-button.css";
 
@@ -12,10 +14,17 @@
    of the bar it becomes on mobile. Surfaces (cards, pills) start at the rail;
    bare text starts at `rail-text`, where a surface's own text would. */
 @theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Large headings only, through `type-display`: below about 20px it reads worse than the sans. */
+  --font-display: "Host Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "VG5000", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Code people read and copy. VG5000 is for labels. */
+  --font-code: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --spacing-rail: 3.75rem;
   --spacing-rail-text: 4.75rem;
+  --text-code: 0.78125rem;
   --text-lead: 0.95rem;
+  --text-subsection: 1.375rem;
   --text-hero: 2.125rem;
   --text-hero-lg: 3.5rem;
   --text-section: 2rem;
@@ -45,6 +54,12 @@
 }
 @utility nav-highlight {
   @apply bg-white/15;
+}
+
+/* A large heading: the display face, its letters drawn in a little. */
+@utility type-display {
+  @apply font-display font-medium;
+  letter-spacing: -0.015em;
 }
 
 /* Clips below the box alone, however far its children reach the other ways. */
