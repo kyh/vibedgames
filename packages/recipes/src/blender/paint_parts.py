@@ -1,9 +1,10 @@
 import os
 
+import bpy
 import numpy as np
-from mathutils.kdtree import KDTree
 from pictures import (
     View,
+    base_image,
     beside,
     blur,
     extent,
@@ -19,10 +20,12 @@ from prelude import (
     IN,
     OUT,
     P,
+    bounds,
     export_glb,
     fail,
     import_model,
     meshes,
+    pixels,
     reset,
     slide,
     write_result,
@@ -32,18 +35,24 @@ SEARCH = 14  # furthest a patch of picture slides to sit on its part, in picture
 NEARBY = 40  # and how far a picture may be off before a part takes a neighbour's paint
 BINS = 12  # shades per channel when learning which colours a part has
 JOIN = 0.14  # how close a second picture must come to the best one to blend with it
+REACH = 0.04  # how far off a neighbouring part still darkens a crease, as a share of the height
+TONE = 1 / 75  # over how much of the height the tone of one picture passes into the next one's
 
 
 def palette(own):
     """The flat colours the parts were built in, most used first."""
-    codes = np.ravel_multi_index((own * 63.75).round().astype(int).T, (65,) * 3)
+    codes = np.ravel_multi_index((own * 127.5).round().astype(int).T, (129,) * 3)
     codes, count = np.unique(codes, return_counts=True)
-    shades = np.stack(np.unravel_index(codes, (65,) * 3), 1)
+    shades = np.stack(np.unravel_index(codes, (129,) * 3), 1) / 127.5
     found = []
     for i in np.argsort(-count):
-        colour = shades[i] / 63.75
-        apart = all(np.linalg.norm(colour - other) > 0.045 for other in found)
-        if count[i] > 0.0004 * len(own) and apart:
+        colour = shades[i]
+        if count[i] < 0.0004 * len(own):
+            break
+        for _ in range(4):  # compressing the texture scatters a colour over several shades
+            close = np.linalg.norm(shades - colour, axis=1) < 0.02
+            colour = np.average(shades[close], 0, count[close])
+        if all(np.linalg.norm(colour - other) > 0.02 for other in found):
             found.append(colour)
     return np.array(found, np.float32)
 
@@ -77,6 +86,17 @@ def learn(code, part, mask, count):
     return np.log(np.array(table))
 
 
+def astray(pic, part, parts):
+    """Where a part shows what is clearly its neighbour's colour, near that neighbour. Learnt from,
+    the forehead above a brow would count as a brow's own colour."""
+    off = np.stack([np.linalg.norm(pic - colour, axis=-1) for colour in parts])
+    own = np.take_along_axis(off, np.maximum(part, 0)[None], 0)[0]
+    out = np.zeros(part.shape, bool)
+    for p in range(len(parts)):
+        out |= (own - off[p] > 0.25) & spread(part == p, SEARCH, np.logical_or)
+    return out & (part >= 0)
+
+
 def flow(likely, part, mask):
     """How far each patch of the picture must slide to put every part under its own paint."""
     likely = np.maximum(likely - likely.max(0), -5)
@@ -99,18 +119,30 @@ def flow(likely, part, mask):
     return dx[np.ix_(rows, cols)], dy[np.ix_(rows, cols)]
 
 
-def spilled(likely, part, mine):
+def spilled(likely, part, mine, front):
     """Where a neighbour's paint runs on over a part. An eye's pupil may be as dark as a brow, but
-    it doesn't touch it, and brown hair runs on over a brown moustache."""
+    it doesn't touch it, and brown hair runs on over a brown moustache. The front shows the eyes, so
+    in the other pictures a loose spot is the tip of something that sits elsewhere on the model."""
     other = (part >= 0) & (blur(mine - likely.max(0), 1) < -1.2)
     other[[0, -1]] = other[:, [0, -1]] = False  # or it would run on at the opposite edge
+    if not front:
+        return other
     reached = np.zeros_like(other)
     for p in range(len(likely)):
-        beside = spread(part == p, 3, np.logical_or) & (part != p)
-        reached |= beside & other & (likely[p] > likely.max(0) - 1.5)
-    for _ in range(2 * NEARBY):
-        for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            reached |= slide(reached, *step) & other
+        here = part == p
+        rows, cols = (np.nonzero(here.any(axis))[0] for axis in (1, 0))
+        if not len(rows):
+            continue
+        box = tuple(slice(max(0, n[0] - NEARBY), n[-1] + NEARBY) for n in (rows, cols))
+        loose = other[box] & ~here[box]
+        ran = spread(here[box], 3, np.logical_or) & loose
+        ran &= likely[p][box] > likely.max(0)[box] - 1.5
+        for _ in range(2 * NEARBY):
+            for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                ran |= slide(ran, *step) & loose
+        # The sliver of an eyeball that shows between the lids doesn't spill a whole eye.
+        if ran.sum() < 4 * here.sum():
+            reached[box] |= ran
     return reached
 
 
@@ -137,6 +169,71 @@ def carried(img, known):
     return out
 
 
+class Tone:
+    """Colours averaged over the space around a point, by weight. Space that holds no paint takes
+    it from ever wider surroundings."""
+
+    def __init__(self, at, colour, k, cell):
+        self.low, self.levels = at.min(0), []
+        for wider in (1, 3, 9, 27):
+            size = cell * wider
+            shape = tuple(((at.max(0) - self.low) / size).astype(int) + 4)
+            spot = np.ravel_multi_index(((at - self.low) / size + 1.5).astype(int).T, shape)
+            sums = [np.bincount(spot, row * k, np.prod(shape)) for row in (*colour.T, 1)]
+            sums = np.stack(sums, 1).reshape(*shape, 4)
+            for axis in (0, 1, 2) * 2:
+                sums = np.pad(sums, [(int(i == axis),) * 2 for i in range(4)])
+                a, b, c = (np.take(sums, range(i, shape[axis] + i), axis) for i in range(3))
+                sums = (a + 2 * b + c) / 4
+            held = sums[..., 3]
+            self.levels.append((size, sums, np.median(held[held > 0])))
+
+    def __call__(self, at):
+        out, left = np.zeros((len(at), 3)), np.ones((len(at), 1))
+        for size, sums, enough in self.levels:
+            spot = (at - self.low) / size + 1
+            spot = np.clip(spot, 0, np.array(sums.shape[:3]) - 1.001)
+            base = spot.astype(int)
+            part = spot - base
+            here = np.zeros((len(at), 4))
+            for step in np.ndindex(2, 2, 2):
+                share = np.prod(np.where(step, part, 1 - part), 1, keepdims=True)
+                here += sums[tuple((base + step).T)] * share
+            sure = np.clip(here[:, 3:] / enough, 0, 1) if size != self.levels[-1][0] else 1
+            out += left * sure * here[:, :3] / np.maximum(here[:, 3:], 1e-9)
+            left = left * (1 - sure)
+        return out
+
+
+def creases(objects, image):
+    """How much of its surroundings each texel sees, 0 to 1: dark where one part meets the next."""
+    scene = bpy.context.scene
+    scene.render.engine, scene.cycles.device, scene.cycles.samples = "CYCLES", "CPU", 16
+    scene.world = scene.world or bpy.data.worlds.new("world")
+    low, high = bounds(objects)
+    scene.world.light_settings.distance = REACH * (high.z - low.z)
+    shade = bpy.data.images.new("creases", *((n + 1) // 2 for n in image.size), is_data=True)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objects:
+        mine = [slot.material for slot in o.material_slots if slot.material]
+        if image not in map(base_image, mine):
+            continue
+        for material in mine:
+            nodes = material.node_tree.nodes
+            target = nodes.new("ShaderNodeTexImage")
+            target.image, nodes.active = shade, target
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.bake(type="AO", margin=4, use_clear=False)
+        o.select_set(False)
+        for material in mine:
+            material.node_tree.nodes.remove(material.node_tree.nodes.active)
+    half = blur(pixels(shade)[..., 0], 1)
+    bpy.data.images.remove(shade)
+    w, h = image.size
+    return np.repeat(np.repeat(half, 2, 0), 2, 1)[:h, :w]
+
+
 reset()
 objects, _ = import_model(IN["model_url"])
 sheets = lay_out(meshes(objects))
@@ -154,11 +251,16 @@ names = [name for name in ("front", "back", "left", "right") if IN.get(name + "_
 
 if not names:
     fail("give at least one picture: front_url, back_url, left_url or right_url")
+# Most figures are much the same on both sides, and a side no picture shows would stay bare.
+mirrored = {"left": "right", "right": "left"}
+mirrored = {b: a for a, b in mirrored.items() if a in names and b not in names}
 
 shots, overlap, tiles = [], {}, []
 best = np.zeros(len(own), np.float32)
-for name in names:
-    pic, mask, whole, step = subject(IN[name + "_url"])
+for name in [*names, *mirrored]:
+    pic, mask, whole, step = subject(IN[mirrored.get(name, name) + "_url"])
+    if name in mirrored:
+        pic, mask, whole = (a[:, ::-1].copy() for a in (pic, mask, whole))
     rows, cols = extent(mask)
     if not len(rows) or not len(cols):
         fail(f"no subject found in the {name} picture; use a plain or transparent background")
@@ -174,27 +276,34 @@ for name in names:
     have, seen = moved(view.have, aside), moved(view.paint, aside)
     depth = moved(view.depth, aside, -1e9)
     across, up = view.x + aside, view.y
-    overlap[name] = round(float((have & mask).sum() / (have | mask).sum()), 3)
-    if overlap[name] < P["min_overlap"]:
+    fit = float((have & mask).sum() / (have | mask).sum())
+    if name in mirrored:
+        if fit < P["min_overlap"]:
+            continue
+    else:
+        overlap[name] = round(fit, 3)
+    if fit < P["min_overlap"]:
         fail(
-            f"the {name} picture's outline matches only {overlap[name]:.0%} of the model's; "
+            f"the {name} picture's outline matches only {fit:.0%} of the model's; "
             "compare them with `blender measure` and correct the parts that are off"
         )
     part = np.where(have, nearest(seen, parts), -1)
-    dx, dy = flow(learn(coded(pic), part, mask, len(parts))[:, coded(pic)], part, mask)
+    known = mask & ~astray(pic, part, parts)
+    dx, dy = flow(learn(coded(pic), part, known, len(parts))[:, coded(pic)], part, mask)
     gy, gx = np.mgrid[: mask.shape[0], : mask.shape[1]].astype(np.float32)
     at = (gx + dx).ravel(), (gy + dy).ravel()
     slid = sample(pic, *at).reshape(pic.shape).astype(np.float32)
     inside = sample(mask.astype(np.float32), *at).reshape(mask.shape) > 0.95
     code = coded(slid)
-    likely = learn(code, part, inside, len(parts))[:, code]
+    likely = learn(code, part, inside & ~astray(slid, part, parts), len(parts))[:, code]
     for p in range(len(parts)):
         likely[p][~spread(part == p, NEARBY, np.logical_or)] = -99
     mine = np.take_along_axis(likely, np.maximum(part, 0)[None], 0)[0]
-    alien = spilled(likely, part, mine)
+    alien = spilled(likely, part, mine, name == "front")
     good = (part >= 0) & ~alien
-    good &= ~spread(~inside, 2, np.logical_or)
+    good &= ~spread(~inside, 4, np.logical_or)  # the rim of a picture is tinged by what is behind
     solid = blur((good & ~spread(alien, 3, np.logical_or)).astype(np.float32), 1) > 0.75
+    solid = spread(spread(solid, 4, np.logical_and), 4, np.logical_or)  # no stray islands
     cell = (
         np.clip(up.round().astype(int), 0, mask.shape[0] - 1),
         np.clip(across.round().astype(int), 0, mask.shape[1] - 1),
@@ -203,7 +312,7 @@ for name in names:
     inside = (across >= 0) & (across <= w - 1) & (up >= 0) & (up <= h - 1)
     shown = inside & (view.near > depth[cell] - 0.006 * view.tall)
     square = np.clip(normal @ view.toward, 0, 1)
-    angle = shown * square * (square > 0.12)
+    angle = shown * square**1.5 * (square > 0.12)
     drawn = np.ones_like(pic)
     for p in range(len(parts)):
         here = part == p
@@ -224,48 +333,44 @@ for name in names:
         colour = sample(full, *near) * (1 - crisp) + sample(whole, *aim) * crisp
         # Side pictures give way to front and back: no two pictures agree exactly at the join.
         k = angle[mine] * (0.25 + 0.75 * sure[:, 0])
-        k *= 0.9 if name in {"left", "right"} else 1
+        k *= 0.5 if name in mirrored else 0.9 if name in {"left", "right"} else 1
         best[mine] = np.maximum(best[mine], k)
-        shots.append((mine, colour.astype(np.float32), k))
+        shots.append((p, mine, colour.astype(np.float32), k))
     drawn[have & ~mask] = drawn[have & ~mask] * 0.3 + np.array([0.7, 0, 0])
     drawn[mask & ~have] = [0.1, 0.25, 1]
-    tiles += [pic, drawn]
+    if name not in mirrored:
+        tiles += [pic, drawn]
 
-# The picture that sees a spot best paints it, and others only blend in where they see it as well.
-total, weight = np.zeros_like(own), np.zeros(len(own), np.float32)
-for mine, colour, k in shots:
-    k = k * np.clip((k / np.maximum(best[mine], 1e-6) - 1 + JOIN) / JOIN, 0, 1)
-    total[mine] += colour * k[:, None]
-    weight[mine] += k
-done = total / np.maximum(weight, 1e-9)[:, None]
-
-# What no picture shows takes the paint of the nearest spots of the same part.
-tall = np.ptp(place[:, 2])
+# The picture that sees a spot best gives its detail. Two pictures never have quite the same light,
+# so the tone passes from one to the next over a wider stretch.
+done = np.zeros_like(own)
+weight = np.zeros(len(own), np.float32)
+cell = TONE * np.ptp(place[:, 2])
 for p in range(len(parts)):
     mine = np.nonzero(belongs == p)[0]
-    have, need = mine[weight[mine] > 0.02], mine[weight[mine] <= 0.02]
-    if not len(have):
-        done[need] = parts[p]
-    if not len(have) or not len(need):
+    some = [shot[1:] for shot in shots if shot[0] == p]
+    if not some:
+        done[mine] = parts[p]
         continue
-    have = have[:: max(1, len(have) // 30_000)]
-    tree = KDTree(len(have))
-    for i, at in enumerate(place[have]):
-        tree.insert(at, i)
-    tree.balance()
-    cells, which = np.unique(
-        (place[need] / (tall / 250)).round().astype(int), axis=0, return_inverse=True
-    )
-    near = [[have[i] for _, i, _ in tree.find_n(at * (tall / 250), 6)] for at in cells]
-    borrowed = np.array([done[row].mean(0) for row in near])[which.ravel()]
-    share = (weight[need] / 0.02)[:, None]
-    done[need] = done[need] * share + borrowed * (1 - share)
+    spots, colour, k = (np.concatenate(column) for column in zip(*some, strict=True))
+    tone = Tone(place[spots], colour, k, cell)
+    for spots, colour, k in some:
+        keep = k * np.clip((k / np.maximum(best[spots], 1e-6) - 1 + JOIN) / JOIN, 0, 1)
+        done[spots] += (colour - Tone(place[spots], colour, k, cell)(place[spots])) * keep[:, None]
+        weight[spots] += keep
+    sure = np.clip(weight[mine] / 0.02, 0, 1)[:, None]
+    done[mine] = tone(place[mine]) + done[mine] / np.maximum(weight[mine], 1e-9)[:, None] * sure
+# The pictures have their own shading, but where none of them shows a spot it would look bare.
+seen = np.clip(weight / 0.3, 0, 1)[:, None]
+done = np.clip(done, 0, 1)
 
 start = 0
 for sheet in sheets:
     new, filled = sheet["old"].copy(), sheet["used"].copy()
     count = int(filled.sum())
-    new[filled, :3] = done[start : start + count]
+    here = slice(start, start + count)
+    shade = (1 - creases(meshes(objects), sheet["image"])[filled])[:, None]
+    new[filled, :3] = done[here] * (1 - shade * (0.75 - 0.3 * seen[here]))
     start += count
     for _ in range(8):  # past the edge of each island, or its seams show
         for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):

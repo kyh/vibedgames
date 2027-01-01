@@ -262,7 +262,10 @@ def run(recipe, params, files, out):
     except BaseException as error:
         error.printed = stdout.getvalue()[-2048:]
         raise
-    return {"stdout": stdout.getvalue()[-8192:]}
+    said = stdout.getvalue()
+    if len(said) > 8192:
+        said = f"[the first {len(said) - 8192} characters are cut]\n{said[-8192:]}"
+    return {"stdout": said}
 
 
 def save(path):

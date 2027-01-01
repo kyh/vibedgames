@@ -40,9 +40,13 @@ def blur(a, n):
 def spread(a, n, pick):
     """The largest (or smallest) value within n pixels."""
     a = np.pad(a, n, mode="edge")
-    for _ in range(n):
-        a = pick.reduce([a, slide(a, 1, 0), slide(a, -1, 0), slide(a, 0, 1), slide(a, 0, -1)])
-    return a[n:-n, n:-n]
+    size, far = a.shape, 0
+    while far < n:  # twice as far with every step
+        step = min(max(far, 1), n - far)
+        ways = ((step, 0), (-step, 0), (0, step), (0, -step))
+        a = pick.reduce([a, *(slide(a, *way) for way in ways)])
+        far += step
+    return a[n : size[0] - n, n : size[1] - n]
 
 
 def moved(a, aside, empty=0):
@@ -109,9 +113,9 @@ class Model:
     picture, where a render of the same parts takes ten."""
 
     def __init__(self, objects):
-        corners, normals, colours, self.maps, known = [], [], [], [], {}
+        corners, normals, colours, belongs, self.maps, known = [], [], [], [], [], {}
         depsgraph = bpy.context.evaluated_depsgraph_get()
-        for o in objects:
+        for number, o in enumerate(objects):
             mesh = o.evaluated_get(depsgraph).to_mesh()
             mesh.calc_loop_triangles()
             world = np.array(o.matrix_world)
@@ -145,14 +149,16 @@ class Model:
                 curve = 1.055 * np.maximum(light, 1e-9) ** (1 / 2.4) - 0.055
                 paint[mine] = np.where(light <= 0.0031308, 12.92 * light, curve)
             colours.append((paint, picture))
+            belongs.append(np.full(len(tri), number))
             o.evaluated_get(depsgraph).to_mesh_clear()
         self.corners, self.normals = np.concatenate(corners), np.concatenate(normals)
         self.paint = np.concatenate([paint for paint, _ in colours])
         self.picture = np.concatenate([picture for _, picture in colours])
+        self.belongs = np.concatenate(belongs)
 
     def seen(self, name, shape, zoom, left, bottom):
-        """Its colours, lit from above the camera, and which pixels it covers: `zoom` pixels a
-        metre, with the picture's corner at `left` metres across and `bottom` up."""
+        """Its colours, lit from above the camera, how near each pixel is and whose it is, or -1:
+        `zoom` pixels a metre, with the picture's corner `left` metres across and `bottom` up."""
         turn = math.radians(VIEWS[name])
         right = np.array([math.cos(turn), math.sin(turn), 0], np.float32)
         toward = np.array([math.sin(turn), -math.cos(turn), 0], np.float32)
@@ -161,14 +167,14 @@ class Model:
         light = -0.35 * right + 0.75 * toward + np.array([0, 0, 0.56], np.float32)
         h, w = shape
         depth = np.full(h * w, -1e9, np.float32)
-        out = np.full((h * w, 3), 0.7, np.float32)
+        out, whose = np.full((h * w, 3), 0.7, np.float32), np.full(h * w, -1)
         for t, yy, xx, share in cover(flat * zoom - 0.5, shape):
             near, at = np.einsum("nk,nk->n", share, away[t]), yy * w + xx
             front = near > depth[at]
             order = np.nonzero(front)[0]
             order = order[np.argsort(near[order])]  # the nearest is written last
             t, at, share = t[order], at[order], share[order]
-            depth[at] = near[order]
+            depth[at], whose[at] = near[order], self.belongs[t]
             colour = blend(self.paint, t, share)
             for n in np.unique(self.picture[t]):
                 if n >= 0:
@@ -177,7 +183,7 @@ class Model:
                     colour[mine] = img[v % img.shape[0], u % img.shape[1]]
             facing = np.clip(blend(self.normals, t, share) @ light, 0, 1)
             out[at] = colour * (0.45 + 0.6 * facing)[:, None]
-        return np.minimum(out, 1).reshape(h, w, 3), (depth > -1e8).reshape(shape)
+        return np.minimum(out, 1).reshape(h, w, 3), depth.reshape(shape), whose.reshape(shape)
 
 
 class View:
