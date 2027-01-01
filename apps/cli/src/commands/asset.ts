@@ -20,7 +20,7 @@ import { ASSET_TOOLS } from "./asset-tools.ts";
 
 type Client = ReturnType<typeof createClient>;
 
-type Stats = RouterOutputs["asset"]["inspect"];
+type Stats = RouterOutputs["asset"]["inspectModel"];
 
 const parseInput = async <S extends z.ZodObject>(client: Client, schema: S, argv: string[]) => {
   const input = await readMediaInput(
@@ -45,7 +45,7 @@ const parseInput = async <S extends z.ZodObject>(client: Client, schema: S, argv
 const inspectRemote = async (argv: string[]) => {
   const client = createClient();
 
-  return await client.asset.inspect(await parseInput(client, inspectInput, argv));
+  return await client.asset.inspectModel(await parseInput(client, inspectInput, argv));
 };
 
 const saveTo = async (url: string, out: string) => {
@@ -150,7 +150,7 @@ const inspectCommand = defineCommand({
   meta: {
     description:
       "Report a GLB's triangles, size in metres, textures, skeleton and animation clips.",
-    name: "inspect",
+    name: "inspect-model",
   },
   run: async ({ args, rawArgs }) => {
     assertKnownFlags(rawArgs, inspectArgs);
@@ -271,7 +271,7 @@ export const assetCommand = defineCommand({
     name: "asset",
   },
   subCommands: {
-    inspect: inspectCommand,
+    "inspect-model": inspectCommand,
     optimize: optimizeCommand,
     ...recipeCommands,
     ...toolCommands,

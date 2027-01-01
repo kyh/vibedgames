@@ -8,7 +8,7 @@ Thousands of rocks, trees, crates or grass clumps that cost a few draw calls. Th
 4. `chunk` is 20 m for undergrowth and 60 m for trees. Smaller chunks cull better and cost more per frame.
 5. Set `shadowReach` to a little more than the shadow camera covers. That also turns shadows on. Leave it 0 for grass, which then casts none.
 
-It is for things that stay put. For a building's pieces, which have to break, use `kit-pieces.ts` (`action-3d` → `modules/destruction.md`). Big walls and hills also hide what is behind them: split the level into rooms or districts and set `visible = false` on those that no doorway shows (`ship-ready` → `references/performance.md`).
+It is for things that stay put. For a building's pieces, which have to break, use `kit-pieces.ts` (`3d-action` → `modules/destruction.md`). Big walls and hills also hide what is behind them: split the level into rooms or districts and set `visible = false` on those that no doorway shows (`ship-ready` → `references/performance.md`).
 
 ```ts
 import {

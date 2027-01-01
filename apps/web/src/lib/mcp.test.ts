@@ -282,7 +282,7 @@ describe("mcp endpoint", () => {
       "references_search",
       "skills",
       "generate_pricing",
-      "asset_inspect",
+      "asset_inspect_model",
     ]) {
       assert.strictEqual(byName.get(name)?.annotations?.readOnlyHint, true, name);
     }
@@ -592,9 +592,9 @@ describe("mcp endpoint", () => {
     assert.match(result.content[0]?.text ?? "", /prompt or an image_url/u);
   });
 
-  test("runs the defaults the model-catalog skill names", async () => {
+  test("runs the defaults the ai-models skill names", async () => {
     const skill = await readFile(
-      new URL("../../../../skills/model-catalog/SKILL.md", import.meta.url),
+      new URL("../../../../skills/ai-models/SKILL.md", import.meta.url),
       "utf-8",
     );
 

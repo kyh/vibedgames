@@ -1,6 +1,6 @@
 # Multi-step game media
 
-Use the `generate` skill for individual calls and `model-catalog` for endpoint selection. Chain those calls here for dialogue, cutscenes, trailer footage and store art.
+Use the `generate` skill for individual calls and `ai-models` for endpoint selection. Chain those calls here for dialogue, cutscenes, trailer footage and store art.
 
 ## Recipes
 
@@ -12,9 +12,9 @@ Use the `generate` skill for individual calls and `model-catalog` for endpoint s
 
 One-skill jobs are not recipes here: shot language and lighting →
 `cinematography`; a consistent character → `character-design`; a multi-shot
-sequence or storyboard → `storytelling`; a game trailer → `trailer`; in-game
-sound → `audio`; sprites → `pixel-art` / `animated-spritesheets`; 3D →
-`model-catalog` → `references/3d.md`. A recipe loads those skills when it
+sequence or storyboard → `cutscenes`; a game trailer → `trailers`; in-game
+sound → `audio`; sprites → `pixel-art` / `spritesheets`; 3D →
+`ai-models` → `references/3d.md`. A recipe loads those skills when it
 needs them.
 
 ## Custom pipelines

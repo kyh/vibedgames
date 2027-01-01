@@ -177,4 +177,4 @@ export {
 
 export { roundHalfToEven } from "./pymath.ts";
 
-export { processSheet } from "./sprite/process-sheet.ts";
+export { sliceSpritesheet } from "./sprite/slice-spritesheet.ts";

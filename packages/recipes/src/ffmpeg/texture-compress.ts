@@ -40,7 +40,7 @@ export const textureCompress = async (ctx: RecipeContext<RecipeInput<"texture-co
     const plain = path.join(ctx.work, "plain.glb");
     const colour = path.join(ctx.work, "colour.glb");
 
-    // WARNING: the encoder skips WebP, which low-poly returns, so everything goes through PNG.
+    // WARNING: the encoder skips WebP, which decimate returns, so everything goes through PNG.
     await ctx.run(cli, ["png", resized, plain, "--formats", "*"]);
     await ctx.run(cli, [
       "etc1s",

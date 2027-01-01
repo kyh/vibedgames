@@ -50,7 +50,12 @@ const GENERATE_SUBCOMMANDS = [
   "remove-background",
 ];
 
-const ASSET_SUBCOMMANDS = ["inspect", "optimize", ...assetCommands, ...Object.keys(ASSET_TOOLS)];
+const ASSET_SUBCOMMANDS = [
+  "inspect-model",
+  "optimize",
+  ...assetCommands,
+  ...Object.keys(ASSET_TOOLS),
+];
 
 const JOB_SUBCOMMANDS = ["status"];
 const JOB_FLAGS = ["--result", "--cancel", "--logs", "--download", "--out", "--json", "--field"];

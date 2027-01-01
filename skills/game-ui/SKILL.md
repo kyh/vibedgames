@@ -216,5 +216,5 @@ channels (color + shape/motion/sound) — never color alone.
 
 - `game-feel`: juice on value changes.
 - `onboarding`: first-30s and control hints.
-- `design-lenses`: Feedback/Accessibility lenses.
+- `game-design-review`: Feedback/Accessibility lenses.
 - `gamepad`: touch overlay and physical controller input.

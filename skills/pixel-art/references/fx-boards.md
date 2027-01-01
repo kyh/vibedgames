@@ -19,10 +19,10 @@ vg job status <endpoint_id> <request_id> --result --download ./game-assets/<slug
 Every step keeps the cell grid: the same crop and scale for all 12 frames, so the effect stays centred in a fixed cell and its growth and decay survive. `<run>` is `game-assets/<slug>/runs/<timestamp>-<effect>`.
 
 ```bash
-# 1. Uniform 4×3 slice. process-sheet writes the raw, unkeyed cells to <run>/cells/frame-01…12.png
+# 1. Uniform 4×3 slice. slice-spritesheet writes the raw, unkeyed cells to <run>/cells/frame-01…12.png
 #    before it keys anything; those cells are what you keep. Ignore its own spritesheet.png
 #    (keyed against #00FF00 and refit to a 256 canvas). --action only names its outputs.
-vg asset process-sheet <run>/board.png --action attack --rows 3 --cols 4 --frames 12 \
+vg asset slice-spritesheet <run>/board.png --action attack --rows 3 --cols 4 --frames 12 \
   --no-pixel-snap --no-qc --out-dir <run>
 
 # 2. Scale every cell to 128 px. The cells are opaque, so the whole cell is the box:

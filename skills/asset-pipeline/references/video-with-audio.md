@@ -30,7 +30,7 @@ vg asset trailer-render \
 - An `out_seconds` past the end of the video is cut to the video's length.
 - The track starts at 0 s, is cut to the clip's length and fades out over the last second (a quarter of the clip if it is under 4 s).
 - The mix is normalised to -14 LUFS integrated with a -1 dBTP ceiling (`--lufs`, `--true_peak`); `result.loudness` reports what it measured.
-- `--width`, `--height` and `--fps` default to 1920×1080 at 60 fps, so pass the source's own or the clip is letterboxed and resampled. `vg asset video-probe --video_url ./silent.mp4 --json` reports them.
+- `--width`, `--height` and `--fps` default to 1920×1080 at 60 fps, so pass the source's own or the clip is letterboxed and resampled. `vg asset inspect-video --video_url ./silent.mp4 --json` reports them.
 - The clip's own sound is dropped unless you pass `--keep_clip_audio`.
 
 **More than one layer** (narration + music + ambience): lay the most important layer first, then run `trailer-render` again on that output with `--keep_clip_audio` and the next layer as `--music_url`, set under it with `--music_gain_db` (-12 to -18 dB under a voice). One pass per extra layer; each pass re-normalises the whole mix.
@@ -81,7 +81,7 @@ vg generate run fal-ai/workflow-utilities/auto-subtitle \
  --json
 ```
 
-For TTS endpoint selection, see [model-catalog/text-to-audio.md](../../model-catalog/references/text-to-audio.md).
+For TTS endpoint selection, see [ai-models/text-to-audio.md](../../ai-models/references/text-to-audio.md).
 
 ## Flow D: generated music
 
@@ -102,7 +102,7 @@ vg asset trailer-render \
  --json
 ```
 
-For another music endpoint, see [model-catalog/text-to-audio.md](../../model-catalog/references/text-to-audio.md).
+For another music endpoint, see [ai-models/text-to-audio.md](../../ai-models/references/text-to-audio.md).
 
 ## Tools and endpoints
 

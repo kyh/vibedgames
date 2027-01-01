@@ -85,7 +85,7 @@ figuring out what numbers to use. What the player can't perceive doesn't exist
 - **Extrinsic rewards amplify, never replace.** Points, unlocks and streaks
   (extrinsic) make an already-fun verb (intrinsic) last longer; on a dull verb
   they read as a chore. Check the verb with the score hidden first
-  (`design-lenses` → the Toy).
+  (`game-design-review` → the Toy).
 - **Never silently nerf an established reward rate** — extinction produces
   persistence, then frustration, then quitting (Hopson). Replace, don't
   reduce.
@@ -190,7 +190,7 @@ pressure, racing rubber band, and showing intent in tactics.
 
 ## Related skills
 
-- `design-lenses`: Meaningful Choices/Reward lenses find what this fixes.
+- `game-design-review`: Meaningful Choices/Reward lenses find what this fixes.
 - `level-design`: wave scaling.
 - `onboarding`: difficulty feel.
 - `game-playbook`: build order.

@@ -11,9 +11,9 @@ Pipeline for 2D pixel art game assets: character → background removal → game
 
 Always use `--json` so output is machine-readable. Use `--download` to save files locally. Do **not** curl URLs manually, use the `--download` flag.
 
-> **Animated characters go through `animated-spritesheets`** (walk, run, attack, idle, hurt, death, any facing): one labeled pose board per action, sliced and packed into an engine-loadable `spritesheet.png` + manifest, with the character's identity held across the clip. This skill makes the stills (character, props, backgrounds) and the FX.
+> **Animated characters go through `spritesheets`** (walk, run, attack, idle, hurt, death, any facing): one labeled pose board per action, sliced and packed into an engine-loadable `spritesheet.png` + manifest, with the character's identity held across the clip. This skill makes the stills (character, props, backgrounds) and the FX.
 
-**Art direction lives in `pixel-look`**: internal resolution, one palette shared by every asset, value planes, the key direction to write into every prompt. Decide it there before the first generation, so these recipes all produce one picture.
+**Art direction lives in `pixel-art-direction`**: internal resolution, one palette shared by every asset, value planes, the key direction to write into every prompt. Decide it there before the first generation, so these recipes all produce one picture.
 
 **Craft rule (all paths): no baked shadows in the sprite.** Prompt against cast/contact/ground shadows, base ellipses, and floor lines — the engine adds shadows at render time, and a baked-in shadow fights the engine's.
 
@@ -46,7 +46,7 @@ vg job status fal-ai/nano-banana-pro <enemy_request_id> --result --download ./ga
 
 5. **`--download` into the game's own folder**, not the shell's cwd (`generate` → § Chaining and polling).
 
-6. **Folder structure**: generated art is staged in `game-assets/<slug>/` inside the game's project folder, never straight into `public/`. Derive the slug from the character description (kebab-case, e.g. `pirate-carrot`). `animated-spritesheets` and `pixel-snapper` use the same folder:
+6. **Folder structure**: generated art is staged in `game-assets/<slug>/` inside the game's project folder, never straight into `public/`. Derive the slug from the character description (kebab-case, e.g. `pirate-carrot`). `spritesheets` and `pixel-art-cleanup` use the same folder:
 
 ```
 game-assets/<slug>/
@@ -71,12 +71,12 @@ https://...
 
 ## Models in the stack
 
-These recipes' prompts are written and tested for Nano Banana Pro (it returns PNG and holds a sheet's grid), so they name it instead of the `model-catalog` image default. A single non-pixel sprite or prop uses the catalog default with `--background transparent`.
+These recipes' prompts are written and tested for Nano Banana Pro (it returns PNG and holds a sheet's grid), so they name it instead of the `ai-models` image default. A single non-pixel sprite or prop uses the catalog default with `--background transparent`.
 
 - **Nano Banana Pro**: `fal-ai/nano-banana-pro`, character + background generation; better quality and faster, recommended default
 - **Nano Banana Pro Edit**: `fal-ai/nano-banana-pro/edit`, edits that reference the character (image → pixel art, background layers 2–3)
-- **Background removal**: `vg generate remove-background` (the `model-catalog` default), on every character and cut-out layer
-- For another model, see `model-catalog`.
+- **Background removal**: `vg generate remove-background` (the `ai-models` default), on every character and cut-out layer
+- For another model, see `ai-models`.
 
 ## Recipe 1. Generate character
 
@@ -104,7 +104,7 @@ Read `result.images[0].url` from the tool result — that is `CHARACTER_URL`, ne
 
 ## Recipe 2. Animated characters
 
-Animated characters are pose boards: use `animated-spritesheets`. Recipe 1's `CHARACTER_URL` is the identity reference for its anchor step, which re-renders the character on a chroma matte that `process-sheet` can key (Recipe 1's white background can't be).
+Animated characters are pose boards: use `spritesheets`. Recipe 1's `CHARACTER_URL` is the identity reference for its anchor step, which re-renders the character on a chroma matte that `slice-spritesheet` can key (Recipe 1's white background can't be).
 
 ## Recipe 3. Remove backgrounds
 
@@ -159,10 +159,10 @@ vg generate video --prompt "$EXPLOSION_PROMPT" --aspect_ratio "1:1" --async --js
 vg job status <endpoint_id> <request_id> --result --json
 ```
 
-2. **Find the active window.** Clips from different models start and end differently, so look before you cut. `vg asset video-probe` reports `duration_seconds` and `fps` and exports stills at the frame indices you name (indices past the end are skipped):
+2. **Find the active window.** Clips from different models start and end differently, so look before you cut. `vg asset inspect-video` reports `duration_seconds` and `fps` and exports stills at the frame indices you name (indices past the end are skipped):
 
 ```bash
-vg asset video-probe --video_url "<video_url>" --frames 0,6,12,24,36,48,72,96,120 \
+vg asset inspect-video --video_url "<video_url>" --frames 0,6,12,24,36,48,72,96,120 \
   --out ./game-assets/<slug>/runs/<timestamp>-explosion --json
 ```
 
@@ -185,13 +185,13 @@ this.load.spritesheet("explosion", "assets/explosion.png", { frameWidth: 128, fr
 this.anims.create({
   key: "explode",
   frames: this.anims.generateFrameNumbers("explosion", { start: 0, end: 15 }), // end = result.frames - 1
-  frameRate: 24, // FX timing: `animation` skill
+  frameRate: 24, // FX timing: `sprite-animation` skill
 });
 // per blast tile:
 this.add.sprite(x, y, "explosion").setBlendMode(Phaser.BlendModes.ADD).play("explode");
 ```
 
-This same pattern works for muzzle flashes, magic bursts, impact sparks, and portals — anything that reads as emitted light. For solid/opaque FX (smoke, debris) generate a still board on `#00FF00` (Recipe 6, `vg asset chroma-clean clean`); video→sheet is for emitted light only.
+This same pattern works for muzzle flashes, magic bursts, impact sparks, and portals — anything that reads as emitted light. For solid/opaque FX (smoke, debris) generate a still board on `#00FF00` (Recipe 6, `vg asset chroma-key clean`); video→sheet is for emitted light only.
 
 **Still-image FX boards use the same two lanes.** `--background transparent` on the gpt-image endpoints fails for glowing effects — it returns alpha≈254 with the glow painted in (solid sprites and props cut fine). Energy art (fire, lightning, magic) goes on flat black, drawn with ADD. Matter art (smoke, debris, liquid) goes on flat `#00FF00` (`#FF00FF` for green effects) → chroma-key + despill.
 

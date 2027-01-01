@@ -6,7 +6,7 @@ description: "Prepare game assets, chain voice, animation and video generation, 
 # Prepare game assets
 
 - For cutscenes, narration, talking portraits and batch generation, follow [multi-step media](references/media.md). The [lip-sync](references/character-lipsync.md) and [video sound](references/video-with-audio.md) guides cover individual shots.
-- For 3D authoring, use the `blender` skill. Inspect and optimize the resulting GLB with `vg asset inspect` and `vg asset optimize`, and compress textures that fill graphics memory with `vg asset texture-compress --format ktx2` (loading them: `threejs` → `modules/asset-loader.md`).
+- For 3D authoring, use the `blender` skill. Inspect and optimize the resulting GLB with `vg asset inspect-model` and `vg asset optimize`, and compress textures that fill graphics memory with `vg asset texture-compress --format ktx2` (loading them: `threejs` → `modules/asset-loader.md`).
 - For sprites and tiles, build the manifest below and check it against the files before shipping.
 
 `vg asset` commands keep a game's art pipeline consistent and debuggable. Run from repo root. No Python, no `uv`, nothing to install beyond `vg`.
@@ -165,7 +165,7 @@ vg asset inspect-image sheet.png --frame 32x32              # filled columns per
 vg asset inspect-image sheets/ --frame 16x16 --json > tmp/sheets.json
 ```
 
-In the JSON, `sheet.occupied` holds the zero-based `[column, row]` cells with art: build `frames` arrays from it. `sheet.checks` counts frames from 1. A sparse sheet's padding cells count as blank frames, so expect an `empty` warning there and don't gate it with `--strict`. What each check means is in `animated-spritesheets`.
+In the JSON, `sheet.occupied` holds the zero-based `[column, row]` cells with art: build `frames` arrays from it. `sheet.checks` counts frames from 1. A sparse sheet's padding cells count as blank frames, so expect an `empty` warning there and don't gate it with `--strict`. What each check means is in `spritesheets`.
 
 ### Sprite baseline audit/fix (`vg asset sprite-baseline`)
 

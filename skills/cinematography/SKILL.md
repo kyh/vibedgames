@@ -12,7 +12,7 @@ cinematic" prompting. Load references as needed:
 - `references/lighting-lens-color.md`
 - `references/examples.md`
 
-Load `model-catalog` alongside this skill for default endpoint choices.
+Load `ai-models` alongside this skill for default endpoint choices.
 
 Write concrete visual direction. Avoid empty prestige words and em dashes.
 
@@ -57,15 +57,15 @@ Example structure:
 
 ## Model routing
 
-Endpoints come from `model-catalog`, the one list kept current; this skill
+Endpoints come from `ai-models`, the one list kept current; this skill
 names the task, the catalog names the model. With no model named:
 
 - Stills: the image default; premium, stylised and fast-draft alternatives in
-  `model-catalog` → `references/text-to-image.md`.
+  `ai-models` → `references/text-to-image.md`.
 - Motion from a strong frame: the image-to-video default; from a prompt, the
   text-to-video default. Kling V3/O3 when multi-prompt or element controls
   matter (`references/text-to-video.md`).
-- A sequence: `storytelling`, with this skill for each shot's language.
+- A sequence: `cutscenes`, with this skill for each shot's language.
 - Character continuity: `character-design` first, then this skill's variable
   block.
 

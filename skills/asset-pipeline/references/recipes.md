@@ -14,7 +14,7 @@ Input: the beat it tells, the game's art direction (`art/LOOK.md`), duration, as
 7. Return clip manifest in playback order.
 ```
 
-Use `storytelling` and `cinematography` references for shot language.
+Use `cutscenes` and `cinematography` references for shot language.
 
 ## Character continuity sequence
 

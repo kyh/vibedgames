@@ -13,12 +13,12 @@ apps with no machine at all.
 One container per job (a Blender scene keeps one per scene instead), picked by the recipe's `image` in `RECIPES`
 (`@repo/contract/asset/recipe-schema`):
 
-| Image     | Durable Object     | Holds                                                              | Recipes                                                                                                          |
-| --------- | ------------------ | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `tools`   | `ToolsContainer`   | ffmpeg, KTX, gltf-transform, the built `vg` CLI                    | `audio-master`, `frames-to-video`, `texture-compress`, `tool`, `trailer-render`, `video-probe`, `video-to-sheet` |
-| `blender` | `BlenderContainer` | Blender                                                            | `add-animations` (cross-rig), `bake`, `fbx-to-glb`, `render`, `rig`                                              |
-| `blender` | `SceneContainer`   | the same image, one warm container per scene                       | `blender-*` scene calls (see Blender scenes)                                                                     |
-| `browser` | `BrowserContainer` | headless Chromium, vite + three, agent-browser, the built `vg` CLI | `render-model`, `playtest-run`, `check`                                                                          |
+| Image     | Durable Object     | Holds                                                              | Recipes                                                                                                            |
+| --------- | ------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `tools`   | `ToolsContainer`   | ffmpeg, KTX, gltf-transform, the built `vg` CLI                    | `audio-master`, `frames-to-video`, `texture-compress`, `tool`, `trailer-render`, `inspect-video`, `video-to-sheet` |
+| `blender` | `BlenderContainer` | Blender                                                            | `add-animations` (cross-rig), `bake`, `fbx-to-glb`, `render`, `rig`                                                |
+| `blender` | `SceneContainer`   | the same image, one warm container per scene                       | `blender-*` scene calls (see Blender scenes)                                                                       |
+| `browser` | `BrowserContainer` | headless Chromium, vite + three, agent-browser, the built `vg` CLI | `render-model`, `playtest-run`, `check`                                                                            |
 
 Dockerfiles and the in-container HTTP server are in [`container/`](./container).
 
@@ -79,7 +79,7 @@ management uses no container. Forks and restores share immutable blobs.
 Deletion frees revisions that no other scene references and stops the scene's
 container.
 
-Scene calls (`blender_execute_code`, `blender_look`, …) do not get a container
+Scene calls (`blender_execute_code`, `blender_preview`, …) do not get a container
 each. Every call is a `SceneJob` (job ids `rcp_scene_…`, followed like any job)
 that hands the work to the scene's `SceneContainer`, one Durable Object and one
 container per scene id. The container keeps one Blender open

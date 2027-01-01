@@ -36,7 +36,7 @@ production model sheet layout, no style drift between views
 ```
 
 A sheet is for people to approve. For a 3D model make one picture per view
-instead, with the rules in `model-catalog` → `references/3d.md`, "Several views
+instead, with the rules in `ai-models` → `references/3d.md`, "Several views
 of one subject".
 
 ## Expression sheet

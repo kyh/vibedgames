@@ -99,23 +99,23 @@ Everything else — camera rigs, enemy waves, pathfinding, steering, minimaps, i
 
 Scene setup is inline below. Read the relevant reference before working on that area:
 
-| When you're working on...                                                                                    | Read first                              |
-| ------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
-| Character locomotion / Rapier character collision / smoothing / seeded RNG                                   | `modules/summary.md`                    |
-| Turning a scene into a playable game (fixed-timestep loop, structure)                                        | `references/gameplay-systems.md`        |
-| Physics or collision (Rapier / cannon-es / arcade overlap)                                                   | `references/physics.md`                 |
-| Movement controllers, vehicles + follow/third-person camera                                                  | `references/controllers-and-camera.md`  |
-| Loading/caching/normalizing GLTF/GLB models                                                                  | `references/gltf-loading-guide.md`      |
-| Compressed textures (KTX2), loading order, streaming a big world                                             | `modules/asset-loader.md`               |
-| Many trees, rocks, grass clumps or crates: instancing, LOD and culling in one                                | `modules/scatter.md`                    |
-| Game loop, state machine, object pooling, screen effects, attack timing, weapon trails                       | `references/game-patterns.md`           |
-| Dropping generated GLB models / SFX into a running scene                                                     | `references/generated-assets.md`        |
-| Building props, hazards, pickups and world kits from code (silhouette, factories, material roles, layers)    | `references/procedural-art.md`          |
-| Spells, explosions, shields, beams, lightning, soft particles, shockwaves                                    | `vfx` skill → `references/threejs.md`   |
-| Post-processing, shaders, instancing, env maps, color management                                             | `references/advanced-topics.md`         |
-| Material values, shader injection (onBeforeCompile), sky, cheap tricks, pixel-look post, z-fighting, shadows | `references/graphics-recipes.md`        |
-| Black screen, low FPS, mobile issues, memory leaks, physics debugging                                        | `references/debugging-and-profiling.md` |
-| Auditing a scene you didn't write, visual-defect sweeps, React Three Fiber (R3F)                             | `references/debugging-and-profiling.md` |
+| When you're working on...                                                                                             | Read first                              |
+| --------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Character locomotion / Rapier character collision / smoothing / seeded RNG                                            | `modules/summary.md`                    |
+| Turning a scene into a playable game (fixed-timestep loop, structure)                                                 | `references/gameplay-systems.md`        |
+| Physics or collision (Rapier / cannon-es / arcade overlap)                                                            | `references/physics.md`                 |
+| Movement controllers, vehicles + follow/third-person camera                                                           | `references/controllers-and-camera.md`  |
+| Loading/caching/normalizing GLTF/GLB models                                                                           | `references/gltf-loading-guide.md`      |
+| Compressed textures (KTX2), loading order, streaming a big world                                                      | `modules/asset-loader.md`               |
+| Many trees, rocks, grass clumps or crates: instancing, LOD and culling in one                                         | `modules/scatter.md`                    |
+| Game loop, state machine, object pooling, screen effects, attack timing, weapon trails                                | `references/game-patterns.md`           |
+| Dropping generated GLB models / SFX into a running scene                                                              | `references/generated-assets.md`        |
+| Building props, hazards, pickups and world kits from code (silhouette, factories, material roles, layers)             | `references/procedural-art.md`          |
+| Spells, explosions, shields, beams, lightning, soft particles, shockwaves                                             | `vfx` skill → `references/threejs.md`   |
+| Post-processing, shaders, instancing, env maps, color management                                                      | `references/advanced-topics.md`         |
+| Material values, shader injection (onBeforeCompile), sky, cheap tricks, pixel-art-direction post, z-fighting, shadows | `references/graphics-recipes.md`        |
+| Black screen, low FPS, mobile issues, memory leaks, physics debugging                                                 | `references/debugging-and-profiling.md` |
+| Auditing a scene you didn't write, visual-defect sweeps, React Three Fiber (R3F)                                      | `references/debugging-and-profiling.md` |
 
 **Verify it actually renders.** `vg check canvas` loads a build in headless Chromium and fails on a blank canvas or uncaught page error — run it in CI / before `vg deploy` (details in `references/debugging-and-profiling.md`).
 
@@ -259,7 +259,7 @@ No light = black screen (except BasicMaterial/NormalMaterial).
 - `PointLight(color, intensity, distance)` - Light bulb, emits in all directions
 - `SpotLight(color, intensity, angle, penumbra)` - Flashlight, cone of light
 
-**A quick setup for a first test.** It is not a look: `make-style` and `look` replace the ambient and fill light with a sky and bounced light.
+**A quick setup for a first test.** It is not a look: `art-style` and `art-direction` replace the ambient and fill light with a sky and bounced light.
 
 ```javascript
 const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
@@ -447,4 +447,4 @@ Use ES modules from the `three` npm package; CommonJS and the global `THREE` are
 
 ## Related skills
 
-See the **References** table near the top for the full map of `references/` (gameplay systems, physics, controllers/camera, GLTF loading, game patterns, generated assets, advanced topics, debugging) and `vg check canvas`. For online play use `multiplayer`, for touch and controllers `gamepad`, for the hooks a playtest reads `playtest`, and to inspect a rig's clips `animation-lab`: each installs one npm package. For 2D games use the `phaser` skill; for engine-agnostic feel/balance/level/onboarding craft use the `game-feel`, `game-balance`, `level-design` and `onboarding` skills. When a brief names a rendering technique (SSR, CSM, GTAO, TAA, volumetric fog, ray tracing…), `look` → `references/rendering-techniques.md` gives the r187 class that implements it, whether it is WebGPU-only, and the substitute when the browser has none; performance techniques (LOD, HLOD, impostors, culling, time slicing) are in `ship-ready` → `references/performance.md`.
+See the **References** table near the top for the full map of `references/` (gameplay systems, physics, controllers/camera, GLTF loading, game patterns, generated assets, advanced topics, debugging) and `vg check canvas`. For online play use `multiplayer`, for touch and controllers `gamepad`, for the hooks a playtest reads `playtest`, and to inspect a rig's clips `animation-lab`: each installs one npm package. For 2D games use the `phaser` skill; for engine-agnostic feel/balance/level/onboarding craft use the `game-feel`, `game-balance`, `level-design` and `onboarding` skills. When a brief names a rendering technique (SSR, CSM, GTAO, TAA, volumetric fog, ray tracing…), `art-direction` → `references/rendering-techniques.md` gives the r187 class that implements it, whether it is WebGPU-only, and the substitute when the browser has none; performance techniques (LOD, HLOD, impostors, culling, time slicing) are in `ship-ready` → `references/performance.md`.

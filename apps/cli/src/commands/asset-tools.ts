@@ -14,9 +14,9 @@ export const ASSET_TOOLS = {
     description: "Crop or align a reference image to a render's framing.",
     load: rawTool(async () => await import("./asset/align-framing.ts")),
   },
-  "aseprite-inspect": {
+  "inspect-aseprite": {
     description: "Parse an .aseprite file into JSON: frames, layers, tags, optional cel decode.",
-    load: rawTool(async () => await import("./asset/aseprite-inspect.ts")),
+    load: rawTool(async () => await import("./asset/inspect-aseprite.ts")),
   },
   "chroma-clean": {
     description: "Key out a chroma background, trim fringe and despill.",
@@ -50,9 +50,9 @@ export const ASSET_TOOLS = {
     description: "Snap an image, or every cell of a sheet, onto a true pixel grid.",
     load: rawTool(async () => await import("./asset/pixel-snapper.ts")),
   },
-  "process-sheet": {
+  "slice-spritesheet": {
     description: "Turn a generated pose board into clean, aligned animation frames.",
-    load: rawTool(async () => await import("./asset/process-sheet.ts")),
+    load: rawTool(async () => await import("./asset/slice-spritesheet.ts")),
   },
   "rebuild-object": {
     description: "Rebuild an object from a reference image as rigged three.js code.",

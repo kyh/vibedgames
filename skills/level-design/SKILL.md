@@ -174,7 +174,7 @@ counts as designed. Apply on top of the core rules.
   perches and spawns are in the spec, not discovered later.
 - **The layout is data** (JSON of solids, walkable areas and routes) that
   tests read before the engine boots; both the meshes and the colliders are
-  built from it, so art passes cannot move gameplay (`action-3d` →
+  built from it, so art passes cannot move gameplay (`3d-action` →
   `references/world.md`).
 - **Lanes and sightlines as numbers**: an intended count per side, a measured
   length, open or broken; every dominant perch has a counter; the player

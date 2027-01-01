@@ -15,7 +15,7 @@ when ffmpeg is installed, else hosted. Use these before any endpoint below:
   with an optional `--audio_url` track.
 - `vg asset audio-master`: trim, fade and normalise one audio take
   (`--lufs`, -16 by default).
-- `vg asset video-probe`: duration, frame rate, size, scene cuts, silences and
+- `vg asset inspect-video`: duration, frame rate, size, scene cuts, silences and
   loudness, and chosen frames exported as PNG by index (the last frame for
   frame bridging).
 

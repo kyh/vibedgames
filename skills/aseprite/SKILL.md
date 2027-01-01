@@ -24,13 +24,13 @@ An `.ase`/`.aseprite` file is a structured timeline of layered pixel (or tilemap
 Turn a file into JSON — needs nothing but `vg`:
 
 ```bash
-vg asset aseprite-inspect path/to/sprite.aseprite --json
+vg asset inspect-aseprite path/to/sprite.aseprite --json
 ```
 
 Opt into pixel-derived inference (e.g. tight bounds):
 
 ```bash
-vg asset aseprite-inspect path/to/sprite.aseprite --json --decode-cels
+vg asset inspect-aseprite path/to/sprite.aseprite --json --decode-cels
 ```
 
 Add `--pretty` to indent the JSON. Decoding is capped by `--max-decompress-mib`
@@ -79,6 +79,6 @@ Use slice keys per frame for runtime hitboxes. Use pivot when present; otherwise
 
 ## References
 
-- `vg asset aseprite-inspect` — binary parser + JSON; optional cel/tile decode
+- `vg asset inspect-aseprite` — binary parser + JSON; optional cel/tile decode
 - `references/aseprite-format-cheatsheet.md` — chunk map + gotchas
 - `references/inference-recipes.md` — how to compute bounds/timing/order safely

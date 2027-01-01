@@ -2,7 +2,7 @@
 
 Players remember how a fight felt, not its arithmetic. These rules shape that
 feeling. Wind-up lengths: `game-feel` → Telegraphing. How 3D enemies move,
-reach and recover: `action-3d` → `references/enemies.md`.
+reach and recover: `3d-action` → `references/enemies.md`.
 
 **Where quiet help is off:** ranked play, PvP, score boards that compare
 players, and anything bought with real money, whose odds are always shown.

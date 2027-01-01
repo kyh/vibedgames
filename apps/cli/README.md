@@ -12,7 +12,7 @@ npm i -g vibedgames
 
 ## Commands
 
-Every command and its MCP tool. A tool is named for its command, with `_` for spaces and hyphens, and does the same thing. A tool runs on Vibedgames' servers, so it takes a URL where the command takes a local file; the sprite and image tools take the command's flags in `args`. `vg <command> --help` lists the flags.
+Every command and its MCP tool. A tool is named for its command, with `_` for spaces and hyphens, and does the same thing. A tool runs on Vibedgames' servers, so it takes a URL where the command takes a local file; the sprite and image tools take the command's flags in `args`. `vg <command> --help` lists the flags. Tools of one kind are named alike: `inspect-model`, `inspect-image`, `inspect-video`.
 
 A dash means the command has no tool:
 
@@ -44,27 +44,27 @@ Game art and audio on default models. `vg generate run` takes any other model.
 
 Private cloud scenes, plus one-step jobs on a model file.
 
-| Command                     | MCP tool                 | What it does                                                    |
-| --------------------------- | ------------------------ | --------------------------------------------------------------- |
-| `vg blender session`        | `blender_session`        | Create, list, resume, fork, restore or delete a scene           |
-| `vg blender execute-code`   | `blender_execute_code`   | Run Python in the scene                                         |
-| `vg blender get-scene-info` | `blender_get_scene_info` | List the scene's objects, materials and animations              |
-| `vg blender look`           | `blender_look`           | Take pictures of the scene from several angles                  |
-| `vg blender search-assets`  | `blender_search_assets`  | Search Poly Haven for models, textures and HDRIs                |
-| `vg blender import-asset`   | `blender_import_asset`   | Bring in a model, an image or a Poly Haven asset                |
-| `vg blender render`         | `blender_render`         | Render a scene or a model file as an image or a turntable video |
-| `vg blender export`         | `blender_export`         | Export the scene, or convert an FBX or OBJ to GLB               |
-| `vg blender low-poly`       | `blender_low_poly`       | Make a lighter copy that keeps the look                         |
-| `vg blender bake`           | `blender_bake`           | Bake a detailed model's maps onto a game-ready one              |
-| `vg blender repaint`        | `blender_repaint`        | Paint pictures back onto a model                                |
-| `vg blender rig`            | `blender_rig`            | Give a character a skeleton and animate it                      |
-| `vg blender add-animations` | `blender_add_animations` | Add animations to a rigged character                            |
+| Command                      | MCP tool                  | What it does                                                    |
+| ---------------------------- | ------------------------- | --------------------------------------------------------------- |
+| `vg blender session`         | `blender_session`         | Create, list, resume, fork, restore or delete a scene           |
+| `vg blender execute-code`    | `blender_execute_code`    | Run Python in the scene                                         |
+| `vg blender get-scene-info`  | `blender_get_scene_info`  | List the scene's objects, materials and animations              |
+| `vg blender preview`         | `blender_preview`         | Take pictures of the scene from several angles                  |
+| `vg blender search-assets`   | `blender_search_assets`   | Search Poly Haven for models, textures and HDRIs                |
+| `vg blender import-asset`    | `blender_import_asset`    | Bring in a model, an image or a Poly Haven asset                |
+| `vg blender render`          | `blender_render`          | Render a scene or a model file as an image or a turntable video |
+| `vg blender export`          | `blender_export`          | Export the scene, or convert an FBX or OBJ to GLB               |
+| `vg blender decimate`        | `blender_decimate`        | Make a lighter copy that keeps the look                         |
+| `vg blender bake`            | `blender_bake`            | Bake a detailed model's maps onto a game-ready one              |
+| `vg blender project-texture` | `blender_project_texture` | Paint pictures back onto a model                                |
+| `vg blender rig`             | `blender_rig`             | Give a character a skeleton and animate it                      |
+| `vg blender add-animations`  | `blender_add_animations`  | Add animations to a rigged character                            |
 
 ### 3D models
 
 | Command                     | MCP tool                 | What it does                                                           |
 | --------------------------- | ------------------------ | ---------------------------------------------------------------------- |
-| `vg asset inspect`          | `asset_inspect`          | Report a GLB's triangles, size, textures, skeleton and clips           |
+| `vg asset inspect-model`    | `asset_inspect_model`    | Report a GLB's triangles, size, textures, skeleton and clips           |
 | `vg asset optimize`         | `asset_optimize`         | Fix a GLB's scale, facing and pivot, cut its triangles and compress it |
 | `vg asset texture-compress` | `asset_texture_compress` | Resize and recompress a GLB's textures                                 |
 | `vg asset render-model`     | `asset_render_model`     | Take review pictures of a three.js model written as code               |
@@ -78,7 +78,7 @@ Image tools read PNG.
 | ------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `vg asset sprite-presets`       | `asset_sprite_presets`       | List the animation presets: frames, timing and poses                                                              |
 | `vg asset sprite-prompt`        | `asset_sprite_prompt`        | Write the prompt for a sprite or a pose board, or to repair one frame                                             |
-| `vg asset process-sheet`        | `asset_process_sheet`        | Cut a pose board into clean, aligned frames, a sheet and a GIF. `--recover` finds poses that drifted off the grid |
+| `vg asset slice-spritesheet`    | `asset_slice_spritesheet`    | Cut a pose board into clean, aligned frames, a sheet and a GIF. `--recover` finds poses that drifted off the grid |
 | `vg asset normalize-canvas`     | `asset_normalize_canvas`     | Put frames on one canvas size with a shared baseline                                                              |
 | `vg asset pack-spritesheet`     | `asset_pack_spritesheet`     | Pack frames into a sheet and its JSON                                                                             |
 | `vg asset inspect-image`        | `asset_inspect_image`        | List image sizes. With `--frame WxH`, also a sheet's filled cells and faulty frames                               |
@@ -88,7 +88,7 @@ Image tools read PNG.
 | `vg asset scale-image`          | `asset_scale_image`          | Upscale pixel art by a whole number, or resize a picture smoothly                                                 |
 | `vg asset align-framing`        | `asset_align_framing`        | Match a render's framing to a reference, or crop a region                                                         |
 | `vg asset compare-reference`    | `asset_compare_reference`    | Put a reference and a capture side by side                                                                        |
-| `vg asset aseprite-inspect`     | `asset_aseprite_inspect`     | Read an Aseprite file as JSON                                                                                     |
+| `vg asset inspect-aseprite`     | `asset_inspect_aseprite`     | Read an Aseprite file as JSON                                                                                     |
 | `vg asset manifest-check`       | `asset_manifest_check`       | Check an asset manifest against the files on disk                                                                 |
 | `vg asset manifest-export-json` | `asset_manifest_export_json` | Convert a Lua asset manifest to JSON                                                                              |
 | `vg asset tilemap-editor`       | —                            | Edit a tilemap in the browser                                                                                     |
@@ -100,7 +100,7 @@ Image tools read PNG.
 | `vg asset audio-master`    | `asset_audio_master`    | Trim, level and encode an audio take                   |
 | `vg asset video-to-sheet`  | `asset_video_to_sheet`  | Turn a video into a sprite sheet                       |
 | `vg asset frames-to-video` | `asset_frames_to_video` | Turn frames into a video                               |
-| `vg asset video-probe`     | `asset_video_probe`     | Inspect a video frame by frame: cuts, silences, stills |
+| `vg asset inspect-video`   | `asset_inspect_video`   | Inspect a video frame by frame: cuts, silences, stills |
 | `vg asset trailer-render`  | `asset_trailer_render`  | Cut and mix a trailer                                  |
 
 ### Build and test
@@ -156,7 +156,7 @@ vg generate image --prompt 'a mossy stone golem, side view' --download art/golem
 vg generate run <model> --async      # returns at once; follow it with vg job status <model> <id>
 vg blender session --action create --name Village
 vg blender execute-code --session_id <id> --code 'bpy.ops.mesh.primitive_cube_add()'
-vg blender look --session_id <id> --out previews/
+vg blender preview --session_id <id> --out previews/
 vg blender render --model_url model.glb --frames 60 --out spin.mp4
 vg asset inspect-image hero.png --frame 64x64
 vg job status <job_id>               # a Blender, asset, playtest or check job

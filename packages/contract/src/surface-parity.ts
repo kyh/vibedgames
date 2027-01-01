@@ -94,7 +94,7 @@ export interface CommandReasons {
  * true.
  */
 export const CAPABILITIES: Capabilities = {
-  "asset inspect": { procedures: [contract.asset.inspect] },
+  "asset inspect-model": { procedures: [contract.asset.inspectModel] },
   "asset optimize": { procedures: [contract.asset.optimize] },
   ...Object.fromEntries(
     assetCommands.map((recipe) => [`asset ${recipe}`, recipeCapability(recipe)]),
@@ -116,8 +116,8 @@ export const CAPABILITIES: Capabilities = {
 
   "blender add-animations": { procedures: [contract.asset.addAnimations] },
   "blender bake": { procedures: [contract.asset.bake] },
-  "blender low-poly": { procedures: [contract.asset.lowPoly] },
-  "blender repaint": { procedures: [contract.asset.repaint] },
+  "blender decimate": { procedures: [contract.asset.decimate] },
+  "blender project-texture": { procedures: [contract.asset.projectTexture] },
   "blender rig": { procedures: [contract.asset.rig] },
   "blender execute-code": { procedures: [contract.asset.blenderExecuteCode] },
   "blender export": {
@@ -126,7 +126,7 @@ export const CAPABILITIES: Capabilities = {
   },
   "blender get-scene-info": { procedures: [contract.asset.blenderGetSceneInfo] },
   "blender import-asset": { procedures: [contract.asset.blenderImportAsset] },
-  "blender look": { procedures: [contract.asset.blenderLook] },
+  "blender preview": { procedures: [contract.asset.blenderPreview] },
   "blender render": {
     input: blenderRenderInput,
     procedures: [contract.asset.blenderRender, contract.asset.render],

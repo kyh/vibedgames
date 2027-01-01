@@ -169,16 +169,16 @@ export const assetContract = {
     .output(z.json()),
   blenderExecuteCode: sceneAsset(RECIPES["blender-execute-code"]),
   blenderGetSceneInfo: sceneAsset(RECIPES["blender-get-scene-info"]),
-  blenderLook: sceneAsset(RECIPES["blender-look"]),
+  blenderPreview: sceneAsset(RECIPES["blender-preview"]),
   blenderImportAsset: sceneAsset(RECIPES["blender-import-asset"]),
   blenderExport: sceneAsset(RECIPES["blender-export"]),
   blenderRender: sceneAsset(RECIPES["blender-render"]),
 
   ...byRecipeProcedure<RecipeContract>(recipeAsset),
   ...byHostedToolProcedure<HostedToolContract>(hostedTool),
-  inspect: asset(
+  inspectModel: asset(
     "Inspect a 3D model",
-    `Reports what a GLB holds: triangles and vertices, its bounding box in metres, materials, each texture's pixel size and bytes, each skeleton's joints, each animation clip's name and length, and the extensions it uses. Use it before placing a generated model and after asset optimize to check the result. ${free} Backs \`vg asset inspect\`.`,
+    `Reports what a GLB holds: triangles and vertices, its bounding box in metres, materials, each texture's pixel size and bytes, each skeleton's joints, each animation clip's name and length, and the extensions it uses. Use it before placing a generated model and after asset optimize to check the result. ${free} Backs \`vg asset inspect-model\`.`,
   )
     .input(inspectInput)
     .output(assetStats),

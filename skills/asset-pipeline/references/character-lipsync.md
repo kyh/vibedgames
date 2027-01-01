@@ -103,7 +103,7 @@ Use this when the rest of the performance (head movement, expression, gestures) 
 | `fal-ai/creatify/aurora` | image + audio (+ direction) → video | Avatar with visual direction controls      |
 | `fal-ai/sync-lipsync/v2` | video + audio → synced video        | Replace mouth in existing footage          |
 
-These are the picks for each flow; for another talking-head or lipsync endpoint see [model-catalog/image-to-video.md](../../model-catalog/references/image-to-video.md) ("Avatar / talking head / lipsync") and [video-to-video.md](../../model-catalog/references/video-to-video.md). For TTS endpoint selection, see [model-catalog/text-to-audio.md](../../model-catalog/references/text-to-audio.md).
+These are the picks for each flow; for another talking-head or lipsync endpoint see [ai-models/image-to-video.md](../../ai-models/references/image-to-video.md) ("Avatar / talking head / lipsync") and [video-to-video.md](../../ai-models/references/video-to-video.md). For TTS endpoint selection, see [ai-models/text-to-audio.md](../../ai-models/references/text-to-audio.md).
 
 ## Quality bar
 

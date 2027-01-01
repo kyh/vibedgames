@@ -48,7 +48,7 @@ for z in np.linspace(low[2], high[2], STEPS + 1)[:-1] + (high[2] - low[2]) / STE
     print(f"{z:.2f}:  " + "   ".join(text for _, text in sorted(found)))
 ```
 
-Then get `blender_look` angles from the side and the front, and write down where each joint is. Take across and front-to-back from the numbers, and which height is the knee from the picture.
+Then get `blender_preview` angles from the side and the front, and write down where each joint is. Take across and front-to-back from the numbers, and which height is the knee from the picture.
 
 ## 2. Add the bones
 

@@ -48,7 +48,7 @@ Key implications:
 
 ## Animations from Per-Frame Durations
 
-Authored sheets (Aseprite exports, `animated-spritesheets` manifests) carry a duration per frame. Wire them as-is:
+Authored sheets (Aseprite exports, `spritesheets` manifests) carry a duration per frame. Wire them as-is:
 
 ```ts
 this.anims.create({

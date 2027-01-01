@@ -3,9 +3,9 @@
 For everything not worth a generation call: hazards, pickups, repeated props,
 world kits, collision proxies, and the first pass of any object before its
 art arrives. Heroes, creatures and anything organic come from
-`vg generate 3d` (`model-catalog` → `references/3d.md`); props that hinge,
+`vg generate 3d` (`ai-models` → `references/3d.md`); props that hinge,
 open or break come from `image-to-threejs`. What the frame should look like
-is `look`; whether it's good enough is `game-review` →
+is `art-direction`; whether it's good enough is `game-review` →
 `references/visual-bar.md`.
 
 **Order: form, then materials, then light, then effects.** Glow does not

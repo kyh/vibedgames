@@ -55,7 +55,7 @@ const materialOf = (document: Document) => {
 };
 
 const lighten = async (triangles: number, model = "detailed") =>
-  await runRecipe("low-poly", {
+  await runRecipe("decimate", {
     params: { triangles, size: 128 },
     files: { model_url: at(`${model}.glb`) },
     out: at(`low-${model}-${triangles}`),
@@ -83,15 +83,15 @@ assert wrong < len(balls.data.polygons) / 50, wrong
   );
 };
 
-const repaint = async (picture: string, back = picture) =>
-  await runRecipe("repaint", {
+const projectTexture = async (picture: string, back = picture) =>
+  await runRecipe("project-texture", {
     params: {},
     files: {
       model_url: at("box.glb"),
       front_url: at(`${picture}.png`),
       back_url: at(`${back}.png`),
     },
-    out: at(`repaint-${picture}`),
+    out: at(`project-${picture}`),
   });
 
 const FIXTURES = `
@@ -865,7 +865,7 @@ bpy.context.object.data.materials.append(glow)
   });
 
   test("a matte light copy drops the shine and keeps the paint", async () => {
-    const { outputs, result } = await runRecipe("low-poly", {
+    const { outputs, result } = await runRecipe("decimate", {
       params: { matte: true, size: 128, triangles: 300 },
       files: { model_url: at("detailed.glb") },
       out: at("low-matte"),
@@ -898,7 +898,7 @@ bpy.context.object.data.materials.append(glow)
   });
 
   test("a picture is painted onto the side of the model it shows, the right way round", async () => {
-    const { outputs, result } = await repaint("front", "tall");
+    const { outputs, result } = await projectTexture("front", "tall");
 
     assert.partialDeepStrictEqual(result, { faces_degrees: 90, skipped: ["back"] });
     const [glb] = outputs;
@@ -924,7 +924,7 @@ for place, uv in corners:
 `,
     );
 
-    await assert.rejects(repaint("tall"), /outline matches only/u);
+    await assert.rejects(projectTexture("tall"), /outline matches only/u);
   });
 
   test("a fault edited out of the model's own picture is painted over, and nothing else", async () => {
@@ -956,7 +956,7 @@ image.save()
 `,
     );
 
-    const fixed = await runRecipe("repaint", {
+    const fixed = await runRecipe("project-texture", {
       params: { only_changes: true },
       files: { front_url: at("edited.png"), model_url: at("bordered.glb") },
       out: at("fixed"),

@@ -184,7 +184,7 @@ Working method:
   recovery. Tune them together, never mass alone.
 - **Telegraphing**: an attack the player should dodge winds up ≥300–500 ms
   (reaction ≈250 ms) with pose, sound and colour (`level-design`,
-  `action-3d`).
+  `3d-action`).
 
 ## Animation principles (Disney, applied)
 
@@ -279,7 +279,7 @@ player's intent, not their jitter.
 
 ## 3D cameras, held items and hits
 
-For first- and third-person 3D games (with `action-3d` for weapons and
+For first- and third-person 3D games (with `3d-action` for weapons and
 bodies):
 
 - **The camera is the mouse.** The same mouse travel turns the same angle at
@@ -352,4 +352,4 @@ is unreliable.
 - `game-playbook`: build order + basic craft pass.
 - `phaser`: engine APIs.
 - `onboarding`: difficulty feel.
-- `design-lenses`: is it fun at all.
+- `game-design-review`: is it fun at all.

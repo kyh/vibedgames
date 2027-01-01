@@ -5,7 +5,7 @@ New, clean and evenly shiny is what makes a model look fake. This builds a paint
 - `wear` 0.2 is looked after, 0.5 is used daily, 0.8 is a wreck. `edge.inputs["Radius"]` is how wide the worn edge is: 1–3% of the model's size.
 - For wood or stone set `metal_under=0` and `under` to the paler inside.
 - **A story beats noise**: more wear where hands and feet go, dirt from the ground up, streaks under bolts. Make a second material for those parts instead of raising `wear` everywhere.
-- Edges need something to catch: bevel the model first (`look` → `references/rendering-techniques.md`).
+- Edges need something to catch: bevel the model first (`art-direction` → `references/rendering-techniques.md`).
 - Give everything made of the same material the same call, so a level looks like one place.
 - Judge it in the game's own light, at the distance of the camera.
 

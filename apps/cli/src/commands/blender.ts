@@ -128,7 +128,7 @@ const sceneCommand = (
 
 const execute = RECIPES["blender-execute-code"];
 const inspect = RECIPES["blender-get-scene-info"];
-const look = RECIPES["blender-look"];
+const preview = RECIPES["blender-preview"];
 const add = RECIPES["blender-import-asset"];
 
 export const blenderCommand = defineCommand({
@@ -161,11 +161,11 @@ export const blenderCommand = defineCommand({
       inspect.input.shape,
       async (client, input) => await client.asset.blenderGetSceneInfo(inspect.input.parse(input)),
     ),
-    look: sceneCommand(
-      "look",
-      look.description,
-      look.input.shape,
-      async (client, input) => await client.asset.blenderLook(look.input.parse(input)),
+    preview: sceneCommand(
+      "preview",
+      preview.description,
+      preview.input.shape,
+      async (client, input) => await client.asset.blenderPreview(preview.input.parse(input)),
     ),
     "import-asset": sceneCommand(
       "import-asset",
@@ -189,8 +189,8 @@ export const blenderCommand = defineCommand({
       "fbx-to-glb",
     ),
     bake: recipeCommand("bake"),
-    "low-poly": recipeCommand("low-poly"),
-    repaint: recipeCommand("repaint"),
+    decimate: recipeCommand("decimate"),
+    "project-texture": recipeCommand("project-texture"),
     rig: recipeCommand("rig"),
     "add-animations": recipeCommand("add-animations"),
   },

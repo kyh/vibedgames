@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking:** 16 skills renamed so skills of one kind are named alike, in the words studios use (`look` is `art-direction`, `animation` is `sprite-animation`, `design-lenses` is `game-design-review`). `vg skills` lists them, and `vg update` swaps the installed ones
+- **Breaking:** `vg asset inspect` is `inspect-model`, `aseprite-inspect` is `inspect-aseprite`, `video-probe` is `inspect-video` and `process-sheet` is `slice-spritesheet`
+- **Breaking:** `vg blender low-poly` is `decimate`, `repaint` is `project-texture` and `look` is `preview`
+- `vg asset inspect-image` replaces `sizes`, `sheet-probe`, `check-spritesheet` and `scale-image size`; `vg asset pixel-snapper --cols --rows` replaces `pixel-snapper-sheet`
+- `vg asset rebuild-object generate-threejs-factory` cleans the factory it writes; the `normalize-factory` command is gone
+- removed: `vg asset recover-component-frames`, `size-contract` and `build-sequence-gif`, which no skill used
+
 ## 0.16.0 — 2026-12-31
 
 - `vg blender rig` gives a character without a skeleton one, and animates it: walk, run, attacks and more in place, hands that close around a weapon, `--preview` pictures of every clip

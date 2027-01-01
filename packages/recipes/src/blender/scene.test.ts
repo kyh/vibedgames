@@ -43,7 +43,7 @@ test(
         animations: [],
       });
 
-      const look = await runRecipe("blender-look", {
+      const look = await runRecipe("blender-preview", {
         params: { ...params, max_size: 64, views: ["front", "right"] },
         files,
         out: path.join(root, "look"),
@@ -61,7 +61,7 @@ test(
       const [withFarHelper] = crowded.outputs;
       assert.ok(withFarHelper);
 
-      const framed = await runRecipe("blender-look", {
+      const framed = await runRecipe("blender-preview", {
         params: { ...params, max_size: 64, views: ["front", "right"] },
         files: { scene: withFarHelper.path },
         out: path.join(root, "framed"),
@@ -77,7 +77,7 @@ test(
         ["0_1_front.png", "0_1_right.png"],
       );
 
-      const frames = await runRecipe("blender-look", {
+      const frames = await runRecipe("blender-preview", {
         params: {
           ...params,
           frames: [1, 5],

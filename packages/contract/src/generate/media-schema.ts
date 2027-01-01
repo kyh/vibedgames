@@ -3,7 +3,7 @@ import { z } from "zod";
 import { runInput } from "./generate-schema.ts";
 
 /**
- * The default model the model-catalog skill names for each kind of asset,
+ * The default model the ai-models skill names for each kind of asset,
  * which that asset's procedure runs: text first, then from an image.
  */
 export const MEDIA_MODELS = {

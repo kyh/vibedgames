@@ -101,5 +101,5 @@ Binary: every box, or it does not ship.
 - `game-playbook`: the build order that avoids stalling.
 - `game-review`: release gate.
 - `deploy`: the finish line.
-- `design-lenses`: is the core loop enough.
+- `game-design-review`: is the core loop enough.
 - `ask-me`: scope the next game properly before starting.

@@ -10,10 +10,10 @@ import { need, RecipeError } from "../recipe.ts";
 import ADD_ANIMATIONS from "./add_animations.py";
 import BAKE from "./bake.py";
 import FBX_TO_GLB from "./fbx_to_glb.py";
-import LOW_POLY from "./low_poly.py";
+import DECIMATE from "./decimate.py";
 import PRELUDE from "./prelude.py";
 import RENDER from "./render.py";
-import REPAINT from "./repaint.py";
+import PROJECT_TEXTURE from "./project_texture.py";
 import RIG_CLIPS from "./rig_clips.json" with { type: "json" };
 import RIG from "./rig.py";
 import RIG_HANDS from "./rig_hands.py";
@@ -23,9 +23,9 @@ const BLENDER_SCRIPTS = {
   "add-animations": ADD_ANIMATIONS,
   bake: BAKE,
   "fbx-to-glb": FBX_TO_GLB,
-  "low-poly": LOW_POLY,
+  decimate: DECIMATE,
   render: RENDER,
-  repaint: REPAINT,
+  "project-texture": PROJECT_TEXTURE,
   rig: RIG,
 } as const;
 
