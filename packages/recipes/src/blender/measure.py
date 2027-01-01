@@ -2,9 +2,22 @@ import math
 import os
 
 import numpy as np
+from bend import bend
 from pictures import Model, beside, extent, moved, sample, save_picture, subject
 
-from prelude import IN, OUT, P, bounds, fail, import_model, meshes, reset, slide, write_result
+from prelude import (
+    IN,
+    OUT,
+    P,
+    bounds,
+    export_glb,
+    fail,
+    import_model,
+    meshes,
+    reset,
+    slide,
+    write_result,
+)
 
 WIDE = 1560  # the sheet's width in pixels: about the most a reader sees without it being shrunk
 INKS = {"zero": (0.9, 0.05, 0.05), "x": (0.1, 0.35, 1), "z": (0, 0.6, 0.25)}
@@ -110,6 +123,18 @@ if IN.get("model_url"):
     if not solid:
         fail("the model has no mesh")
     low, high = bounds(solid)
+if P.get("fit"):
+    if not (IN.get("model_url") and IN.get("front_url")):
+        fail("fit needs model_url and front_url")
+    if any(o.type == "ARMATURE" for o in objects):
+        fail("fit bends the parts before they are rigged")
+    if abs(high.z - low.z - tall) > 0.05 * tall:
+        fail(f"the model is {high.z - low.z:.3f} m tall: give that as height_meters, or scale it")
+    views = [name for name in ("front", "left", "right") if IN.get(name + "_url")]
+    bend(solid, {name: subject(IN[name + "_url"], 1200)[:2] for name in views}, tall, low.z)
+    low, high = bounds(solid)
+    export_glb(os.path.join(OUT, "model.glb"))
+if IN.get("model_url"):
     model = Model(solid)
 
 names = [name for name in ("front", "left", "back", "right") if IN.get(name + "_url")]

@@ -1,28 +1,19 @@
 import { OAUTH_SCOPES } from "@repo/contract/auth/oauth-scopes";
-import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import { Skeleton } from "@repo/ui/components/skeleton";
 import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
+import { AccountPage } from "#/components/account/account-page.tsx";
+import { AccountCell, AccountRow, AccountTable } from "#/components/account/account-table.tsx";
 import { formatDate } from "#/lib/format.ts";
 import { useORPC } from "#/lib/orpc.tsx";
 
 const grantedScopes = (scopes: readonly string[]) =>
-  Object.entries(OAUTH_SCOPES).filter(([scope]) => scopes.includes(scope));
+  Object.entries(OAUTH_SCOPES)
+    .filter(([scope]) => scopes.includes(scope))
+    .map(([, label]) => label);
 
-const AppsSkeleton = () => (
-  <ul className="divide-y divide-white/10 border-t border-white/10">
-    <li className="flex items-center gap-3 py-4">
-      <div className="space-y-2">
-        <Skeleton className="h-4 w-32" />
-        <Skeleton className="h-3 w-56" />
-      </div>
-      <Skeleton className="ml-auto h-4 w-20" />
-    </li>
-  </ul>
-);
+const COLUMNS = [{ label: "App" }, { label: "Connected", wide: true }, { label: "" }];
 
 /**
  * The apps the person approved over OAuth (claude.ai, ChatGPT, Claude Code,
@@ -45,75 +36,48 @@ export const ConnectedAppsSettings = () => {
   );
 
   return (
-    <section
-      id="connected-apps"
-      className="grid scroll-mt-28 grid-cols-1 gap-x-8 gap-y-6 py-12 first:pt-0 last:pb-0 md:grid-cols-3"
+    <AccountPage
+      title="Connected apps"
+      description="Apps you let act for you, such as an AI assistant. Disconnecting one stops it within the hour."
     >
-      <header>
-        <h2 className="text-base font-semibold">Connected apps</h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Apps you let act for you, such as an AI assistant connected to Vibedgames. Disconnecting
-          one stops it within the hour.
-        </p>
-      </header>
-
-      <div className="md:col-span-2">
-        <SkeletonReveal ready={list.data !== undefined || list.isError} skeleton={<AppsSkeleton />}>
-          {list.isError && (
-            <p className="text-muted-foreground text-sm">
-              Couldn&apos;t load connected apps. Try reloading.
-            </p>
-          )}
-          {list.data?.apps.length === 0 && (
-            <p className="text-muted-foreground text-sm">No apps connected.</p>
-          )}
-          {list.data && list.data.apps.length > 0 && (
-            <ul className="divide-y divide-white/10 border-t border-white/10">
-              {list.data.apps.map((app) => {
-                const granted = grantedScopes(app.scopes);
-
-                return (
-                  <li key={app.clientId} className="flex items-center gap-3 py-4 text-sm">
-                    <div className="min-w-0">
-                      <div className="truncate font-medium">{app.name ?? "Unnamed app"}</div>
-                      <div className="text-muted-foreground text-xs">
-                        {app.connectedAt ? `connected ${formatDate(app.connectedAt)}` : "connected"}
-                        {app.uri !== null && app.uri !== "" ? (
-                          <>
-                            {" · "}
-                            <span className="select-text">{app.uri}</span>
-                          </>
-                        ) : null}
-                      </div>
-                      {granted.length > 0 && (
-                        <ul className="mt-2 flex flex-wrap gap-1">
-                          {granted.map(([scope, label]) => (
-                            <li key={scope} title={label} className="flex">
-                              <Badge mono>{scope}</Badge>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="ml-auto"
-                      loading={revoke.isPending && revoke.variables?.clientId === app.clientId}
-                      onClick={() => {
-                        revoke.mutate({ clientId: app.clientId });
-                      }}
-                    >
-                      Disconnect
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </SkeletonReveal>
-      </div>
-    </section>
+      <AccountTable
+        query={list}
+        items={list.data?.apps}
+        columns={COLUMNS}
+        empty="No apps connected yet."
+        failed="Couldn’t load your connected apps"
+      >
+        {(app) => (
+          <AccountRow
+            key={app.clientId}
+            name={app.name ?? "Unnamed app"}
+            details={
+              <>
+                {app.uri !== null && app.uri !== "" && (
+                  <p className="truncate select-text">{app.uri}</p>
+                )}
+                <p className="text-pretty">{grantedScopes(app.scopes).join(" · ")}</p>
+              </>
+            }
+          >
+            <AccountCell wide>
+              {app.connectedAt === null ? "—" : formatDate(app.connectedAt)}
+            </AccountCell>
+            <AccountCell>
+              <Button
+                variant="ghost"
+                size="sm"
+                loading={revoke.isPending && revoke.variables?.clientId === app.clientId}
+                onClick={() => {
+                  revoke.mutate({ clientId: app.clientId });
+                }}
+              >
+                Disconnect
+              </Button>
+            </AccountCell>
+          </AccountRow>
+        )}
+      </AccountTable>
+    </AccountPage>
   );
 };

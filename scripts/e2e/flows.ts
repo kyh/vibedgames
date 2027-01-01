@@ -168,47 +168,14 @@ const packSpark = (name: string) => {
   }
 };
 
-const uploadSlot = z.object({
-  fileUrl: z.url(),
-  headers: z.record(z.string(), z.string()),
-  uploadUrl: z.url(),
-});
-
-const addSpark = async (page: Page, baseUrl: string, name: string) => {
-  const headers = { origin: baseUrl };
-
+const signInAsAdmin = async (page: Page, baseUrl: string) => {
   const signedIn = await page.request.post(`${baseUrl}/api/auth/sign-in/email-otp`, {
     data: { email: ADMIN_EMAIL, otp: mintSignInCode(ADMIN_EMAIL) },
-    headers,
+    headers: { origin: baseUrl },
   });
 
   if (!signedIn.ok()) {
     throw new Error(`no admin session: HTTP ${signedIn.status()}`);
-  }
-
-  const reserved = await page.request.post(`${baseUrl}/api/v1/generate/upload`, {
-    data: { contentType: "application/gzip", fileName: "spark.tgz" },
-    headers,
-  });
-
-  const slot = uploadSlot.parse(await reserved.json());
-
-  const sent = await page.request.put(slot.uploadUrl, {
-    data: packSpark(name),
-    headers: slot.headers,
-  });
-
-  if (!sent.ok()) {
-    throw new Error(`the prefab did not upload: HTTP ${sent.status()}`);
-  }
-
-  const added = await page.request.post(`${baseUrl}/api/v1/references/add`, {
-    data: { archive_url: slot.fileUrl },
-    headers,
-  });
-
-  if (!added.ok()) {
-    throw new Error(`the prefab was not added: HTTP ${added.status()} ${await added.text()}`);
   }
 };
 
@@ -216,14 +183,19 @@ const addSpark = async (page: Page, baseUrl: string, name: string) => {
 export const FLOWS = {
   "api-key": {
     files: [`${SETTINGS}/api-key-settings.tsx`],
-    route: "/settings",
+    route: "/settings/api-keys",
     run: async ({ page, stamp }) => {
       const name = `e2e-${stamp}`;
-      await page.getByRole("textbox", { name: "Key name" }).fill(name);
       await page.getByRole("button", { name: "Create key" }).click();
+      const form = page.getByRole("dialog");
+      await form.getByRole("textbox", { name: "Key name" }).fill(name);
+      await form.getByRole("button", { name: "Create key" }).click();
+      await see(page, "Copy your key now");
+      await page.keyboard.press("Escape");
       const row = page.getByRole("listitem").filter({ hasText: name });
       await row.waitFor({ timeout: SEEN_WITHIN_MS });
       await row.getByRole("button", { name: "Revoke" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
       await row.waitFor({ state: "detached", timeout: SEEN_WITHIN_MS });
 
       return [name, `${name} gone after Revoke`];
@@ -254,7 +226,7 @@ export const FLOWS = {
         throw new Error(`the app got no code: ${page.url()}`);
       }
 
-      await page.goto(`${baseUrl}/settings`, { waitUntil: "networkidle" });
+      await page.goto(`${baseUrl}/settings/apps`, { waitUntil: "networkidle" });
       const row = page.getByRole("listitem").filter({ hasText: name });
       await row.getByRole("button", { name: "Disconnect" }).click({ timeout: SEEN_WITHIN_MS });
       await row.waitFor({ state: "detached", timeout: SEEN_WITHIN_MS });
@@ -628,9 +600,10 @@ export const FLOWS = {
   },
   references: {
     files: [
-      "apps/web/src/components/admin/manage-references.tsx",
-      "apps/web/src/components/admin/upload-list.tsx",
-      "apps/web/src/components/admin/reference-row.tsx",
+      "apps/web/src/components/admin/add-references.tsx",
+      "apps/web/src/components/admin/reference-admin.tsx",
+      "apps/web/src/components/admin/reference-editor.tsx",
+      "apps/web/src/components/admin/use-manage-reference.ts",
       "apps/web/src/routes/_site/references.tsx",
       "apps/web/src/components/dock/library-face.tsx",
       "apps/web/src/components/references/use-library.ts",
@@ -643,12 +616,19 @@ export const FLOWS = {
     route: "/references",
     run: async ({ baseUrl, page, stamp }) => {
       const name = `E2E spark ${stamp}`;
-      await addSpark(page, baseUrl, name);
-      await page.goto(`${baseUrl}/references?manage=true`, { waitUntil: "networkidle" });
+      await signInAsAdmin(page, baseUrl);
+      await page.goto(`${baseUrl}/admin/references`, { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Add references" }).click();
+      await page.getByLabel("Choose files").setInputFiles({
+        buffer: packSpark(name),
+        mimeType: "application/gzip",
+        name: "spark.tgz",
+      });
+      await see(page, "Reference added");
       const row = page.getByRole("listitem").filter({ hasText: name });
-      await row.locator("summary").click({ timeout: SEEN_WITHIN_MS });
-      await row.getByRole("button", { name: "Publish" }).click();
-      await row.getByRole("button", { name: "Unpublish" }).waitFor({ timeout: SEEN_WITHIN_MS });
+      await row.getByRole("link", { name }).click({ timeout: SEEN_WITHIN_MS });
+      await page.getByRole("button", { name: "Publish" }).click({ timeout: SEEN_WITHIN_MS });
+      await page.getByRole("button", { name: "Unpublish" }).waitFor({ timeout: SEEN_WITHIN_MS });
 
       await page.goto(`${baseUrl}/references`, { waitUntil: "networkidle" });
       const search = page.getByLabel("Search references");
@@ -673,9 +653,11 @@ export const FLOWS = {
       await page.waitForURL(`${baseUrl}/references?q=${stamp}`);
       await page.locator("section video").waitFor({ state: "detached", timeout: SEEN_WITHIN_MS });
 
-      await page.goto(`${baseUrl}/references?manage=true`, { waitUntil: "networkidle" });
-      await row.locator("summary").click({ timeout: SEEN_WITHIN_MS });
-      await row.getByRole("button", { name: "Delete" }).click();
+      await page.goto(`${baseUrl}/admin/references`, { waitUntil: "networkidle" });
+      await row
+        .getByRole("button", { name: `Options for ${name}` })
+        .click({ timeout: SEEN_WITHIN_MS });
+      await page.getByRole("menuitem", { name: "Delete" }).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
       await row.waitFor({ state: "detached", timeout: SEEN_WITHIN_MS });
 

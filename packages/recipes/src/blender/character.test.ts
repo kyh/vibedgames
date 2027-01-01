@@ -31,6 +31,8 @@ const measured = z.object({
   ),
 });
 
+const frontOverlap = (found: z.infer<typeof measured>) => found.views.front?.overlap ?? 0;
+
 const rigResult = z.object({
   animations: z.array(z.object({ animation: z.string(), seconds: z.number() })),
   joints: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])),
@@ -188,6 +190,47 @@ ball("lantern", (.6, 0, 1.3), (.05, .05, .05), paint("lantern", "#ffcc44"))
       ] as const) {
         assert.ok(Math.abs(found - wanted) < 0.02, JSON.stringify(lantern));
       }
+
+      const off = await run(
+        "blender-execute-code",
+        "off",
+        {
+          ...session,
+          code: `
+import bpy
+for o in bpy.data.objects:
+    if o.name.startswith(("skirt", "leg", "boot")):
+        for v in o.data.vertices:
+            v.co.x *= 1.15
+    if o.name.startswith(("head", "hair")):
+        for v in o.data.vertices:
+            v.co.x *= .88
+`,
+        },
+        { scene: built.file("session.blend") },
+      );
+
+      const crooked = await run(
+        "blender-export",
+        "export-off",
+        { ...session, format: "glb" },
+        { scene: off.file("session.blend") },
+      );
+
+      const against = { front_url, left_url, model_url: crooked.file("scene.glb") };
+
+      const [loose, bent] = await Promise.all([
+        run("measure", "measure-off", { height_meters: 1.8 }, against),
+        run("measure", "measure-bent", { fit: true, height_meters: 1.8 }, against),
+      ]);
+
+      assert.ok(bent.file("model.glb"));
+
+      const worst = frontOverlap(measured.parse(loose.result));
+      const best = frontOverlap(measured.parse(bent.result));
+
+      assert.ok(worst < 0.93, `the crooked model overlaps by ${worst}`);
+      assert.ok(best > 0.96, `the bent model overlaps by ${best}`);
 
       const rigged = await run(
         "rig",

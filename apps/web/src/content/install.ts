@@ -172,7 +172,7 @@ export const installMcp: Landing = {
       },
       {
         answer: [
-          "Send an API key from [Settings](/settings) as `Authorization: Bearer vg_…` instead.",
+          "Send an API key from [Settings](/settings/api-keys) as `Authorization: Bearer vg_…` instead.",
         ],
         question: "What if my client can't sign in with OAuth?",
       },
@@ -416,7 +416,7 @@ export const installMcp: Landing = {
         title: "Free to ship",
       },
       {
-        text: "See and disconnect connected apps in [Settings](/settings#connected-apps).",
+        text: "See and disconnect connected apps in [Settings](/settings/apps).",
         title: "Revoke anytime",
       },
     ],

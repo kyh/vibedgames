@@ -25,8 +25,11 @@ export const creditsRouter = {
       });
     }
 
-    const settings = new URL("/settings", context.productionURL ?? "https://www.vibedgames.com");
-    settings.hash = "credits";
+    const settings = new URL(
+      "/settings/credits",
+      context.productionURL ?? "https://www.vibedgames.com",
+    );
+
     const success = new URL(settings);
     success.searchParams.set("purchase", "success");
 
