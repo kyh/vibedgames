@@ -1096,7 +1096,7 @@ export const RECIPES = {
   },
   measure: {
     description:
-      "Lays a grid in metres over straight-on pictures of a subject, so its parts can be built to size in Blender code: `measure.png` shows the pictures side by side with every line numbered. x runs to the subject's left (its middle is 0), y to its back, z up from the soles; a side picture shows y across, and the numbers mean the same in every picture. Zoom into a face or a hand with `area`. Pass `model_url` to check a model against the pictures: it draws the model on the same grid under the pictures (beside a tall one), colours where the outlines differ, and returns the overlap and how far the model sticks out past the picture's left and right edges at 20 heights.",
+      "Lays a grid in metres over straight-on pictures of a subject, so its parts can be built to size in Blender code: `measure.png` shows the pictures side by side with every line numbered. x runs to the subject's left (its middle is 0), y to its back, z up from the soles; a side picture shows y across, and the numbers mean the same in every picture. Zoom into a face or a hand with `area`. Pass `model_url` to check a model against the pictures: it draws the model on the same grid under the pictures (beside a tall one), colours where the outlines differ, and returns the overlap and how far the model sticks out past the picture's left and right edges at 20 heights. With `area` it also draws the model's own edges over the picture in cyan, so a nose or a collar in the wrong place shows.",
     title: "Measure pictures to model from",
     capSeconds: 120,
     image: "blender",

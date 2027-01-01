@@ -13,7 +13,15 @@ const GUIDE = new URL("../../../../skills/blender/references/character.md", impo
 
 const views = ["front", "left", "back", "right"] as const;
 
-const measured = z.object({ views: z.record(z.string(), z.object({ overlap: z.number() })) });
+const measured = z.object({
+  views: z.record(
+    z.string(),
+    z.object({
+      overlap: z.number(),
+      sticks_out: z.array(z.tuple([z.number(), z.number(), z.number()])),
+    }),
+  ),
+});
 
 const rigResult = z.object({
   animations: z.array(z.object({ animation: z.string(), seconds: z.number() })),
@@ -94,9 +102,22 @@ test(
         ),
       );
 
-      const [measure, paint] = await Promise.all([
+      const { back_url = "", front_url = "", left_url = "" } = pictures;
+
+      const [measure, head, paint] = await Promise.all([
         run("measure", "measure", { height_meters: 1.8 }, { ...pictures, model_url: model }),
-        run("project-texture", "paint", { by_part: true }, { ...pictures, model_url: model }),
+        run(
+          "measure",
+          "head",
+          { height_meters: 1.8, area: [-0.2, 1.4, 0.2, 1.8] },
+          { front_url, model_url: model },
+        ),
+        run(
+          "project-texture",
+          "paint",
+          { by_part: true },
+          { back_url, front_url, left_url, model_url: model },
+        ),
       ]);
 
       assert.ok(measure.file("measure.png"));
@@ -105,9 +126,11 @@ test(
       const sizes = measured.parse(measure.result).views;
       const fits = painted.parse(paint.result).outline_overlap;
 
-      for (const found of [sizes, fits]) {
-        assert.deepEqual(Object.keys(found).toSorted(), views.toSorted());
-      }
+      assert.deepEqual(Object.keys(sizes).toSorted(), views.toSorted());
+      assert.deepEqual(Object.keys(fits).toSorted(), ["back", "front", "left"]);
+
+      const heights = measured.parse(head.result).views.front?.sticks_out.map(([height]) => height);
+      assert.ok(heights && heights.length > 15 && Math.min(...heights) > 1.4, heights?.join(" "));
 
       for (const { overlap } of Object.values(sizes)) {
         assert.ok(overlap > 0.93, `measured overlap ${overlap}`);

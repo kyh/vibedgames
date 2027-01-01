@@ -33,6 +33,7 @@ from prelude import (
 )
 
 HEAD_PART = "vibedgames_head_part"
+ARM_PART = "vg_arm"
 HEAD_SHARE = 1 / 3  # most of the texture that the front of the head may take
 
 
@@ -122,19 +123,25 @@ def fewer(o, target):
 
 def drop_hidden(o):
     """Removes faces no camera outside can see, such as a leg's top deep inside a coat.
-    What lies close to a visible face stays, for a moving part uncovers it."""
+    What lies close to a visible face stays, for a moving part uncovers it, and so does what only
+    an arm covers: the side of a coat shows as soon as the arm lifts."""
     turns = np.arange(40) * math.pi * (3 - math.sqrt(5))
     up = np.linspace(0.97, 0.12, 40)
     rays = np.stack([np.cos(turns), np.sin(turns), up], 1)
     rays[:, :2] *= np.sqrt(1 - up**2)[:, None]
     mesh = bmesh.new()
     mesh.from_mesh(o.data)
-    tree = BVHTree.FromBMesh(mesh)
+    tree = without_arms = BVHTree.FromBMesh(mesh)
+    arm = mesh.faces.layers.int.get(ARM_PART)
+    rest = [[v.index for v in face.verts] for face in mesh.faces if not face[arm]]
+    if 0 < len(rest) < len(mesh.faces):
+        without_arms = BVHTree.FromPolygons([v.co for v in mesh.verts], rest)
     seen, hidden = [], []
     for face in mesh.faces:
+        around_it = tree if face[arm] else without_arms
         around = face.normal.to_track_quat("Z", "Y").to_matrix()
         start = face.calc_center_median() + face.normal * span * 1e-4
-        free = any(tree.ray_cast(start, around @ Vector(ray))[0] is None for ray in rays)
+        free = any(around_it.ray_cast(start, around @ Vector(ray))[0] is None for ray in rays)
         (seen if free else hidden).append(face)
     if not seen:
         mesh.free()
@@ -194,9 +201,11 @@ for o in drawn:
     o.select_set(True)
     if o.data.users > 1:
         o.data = o.data.copy()
-    mark = o.data.attributes.new(HEAD_PART, "INT", "FACE").data
     bones = {bone.strip() for bone in o.name.split(".")[0].partition("@")[2].split(",")}
-    mark.foreach_set("value", [int(bones == {"Head"})] * len(mark))
+    limb = all(bone.endswith(("Arm", "Hand")) for bone in bones)
+    for name, told in ((HEAD_PART, bones == {"Head"}), (ARM_PART, limb)):
+        mark = o.data.attributes.new(name, "INT", "FACE").data
+        mark.foreach_set("value", [int(told)] * len(mark))
 if len(drawn) > 1:
     bpy.ops.object.join()
 high = bpy.context.view_layer.objects.active

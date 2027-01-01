@@ -4,10 +4,11 @@ import os
 import numpy as np
 from pictures import Model, beside, extent, moved, sample, save_picture, subject
 
-from prelude import IN, OUT, P, bounds, fail, import_model, meshes, reset, write_result
+from prelude import IN, OUT, P, bounds, fail, import_model, meshes, reset, slide, write_result
 
 WIDE = 1560  # the sheet's width in pixels: about the most a reader sees without it being shrunk
 INKS = {"zero": (0.9, 0.05, 0.05), "x": (0.1, 0.35, 1), "z": (0, 0.6, 0.25)}
+EDGE = (0, 1, 1)
 # A digit is five rows of three bits, top row first.
 GLYPHS = {
     **{str(i): rows for i, rows in enumerate(("75557", "26227", "71747", "71717", "55711"))},
@@ -57,9 +58,10 @@ for name in names:
     middle = (cols[0] + cols[-1] + 1) / 2
     report[name] = {"wide_meters": round(float((cols[-1] - cols[0] + 1) * metre), 3)}
     if model:
-        shown, have = model.seen(
+        shown, have, _ = model.seen(
             name, mask.shape, 1 / metre, -middle * metre, low.z - rows[0] * metre
         )
+        have = have > -1e8
 
         def fits(by, seen=have, wanted=mask):
             slid = moved(seen, by)
@@ -74,12 +76,16 @@ for name in names:
         pic[have & ~mask] = pic[have & ~mask] * 0.35 + np.array([0.65, 0, 0], np.float32)
         pic[mask & ~have] = pic[mask & ~have] * 0.35 + np.array([0, 0.15, 0.65], np.float32)
         bands = []
+        foot, head = (P["area"][1], P["area"][3]) if P.get("area") else (0, tall)
         for share in np.linspace(0.975, 0.025, 20):
-            row = int(rows[0] + share * (rows[-1] - rows[0]))
+            height = foot + share * (head - foot)
+            row = int(rows[0] + height / metre)
+            if not rows[0] <= row <= rows[-1]:
+                continue
             a, b = np.nonzero(mask[row])[0], np.nonzero(have[row])[0]
             if len(a) and len(b):
                 off = (a[0] - b[0]) * metre, (b[-1] - a[-1]) * metre
-                bands.append([round(float(v), 3) for v in (share * tall, *off)])
+                bands.append([round(float(v), 3) for v in (height, *off)])
         report[name] |= {"overlap": round(float(fits(aside)), 3), "sticks_out": bands}
     # From behind and from the right, x and y run from right to left across the picture.
     way = -1 if name in {"back", "right"} else 1
@@ -133,6 +139,16 @@ def ruled(out, name, way, x0, z0, x1, z1):
     out[:, -2:] = 0
 
 
+def edges(depth, whose):
+    """Where one part ends, or the surface behind it lies well back."""
+    out = np.zeros(depth.shape, bool)
+    for way in ((1, 0), (0, 1)):
+        before, after = slide(depth, *way), slide(depth, -way[0], -way[1])
+        jump = np.abs(before + after - 2 * depth) > max(0.0015 * tall, 3 / zoom)
+        out |= jump & (depth > np.minimum(before, after)) | (whose != slide(whose, *way))
+    return out
+
+
 sheet, drawn = [], []
 for i, (name, way, pic, metre, foot, middle, x0, z0, x1, z1) in enumerate(tiles):
     w, h = max(8, int((x1 - x0) * zoom)), max(8, int((z1 - z0) * zoom))
@@ -141,11 +157,15 @@ for i, (name, way, pic, metre, foot, middle, x0, z0, x1, z1) in enumerate(tiles)
     off = (xx < 0) | (yy < 0) | (xx > pic.shape[1] - 1) | (yy > pic.shape[0] - 1)
     out = sample(pic, xx.ravel(), yy.ravel()).reshape(h, w, 3).astype(np.float32)
     out[off] = 0.8
+    if model:
+        big, depth, whose = model.seen(name, (h, w), zoom, x0, low.z + z0)
+        if P.get("area"):
+            out[edges(depth, whose)] = EDGE
     ruled(out, name, way, x0, z0, x1, z1)
     sheet.append(out)
     if model:
         if zoom * metre > 1:
-            out, _ = model.seen(name, (h, w), zoom, x0, low.z + z0)
+            out = big
         else:
             out = sample(drawings[i], xx.ravel(), yy.ravel()).reshape(h, w, 3).astype(np.float32)
             out[off] = 0.7

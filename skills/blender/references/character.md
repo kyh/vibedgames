@@ -20,6 +20,8 @@ When the person's picture is already a straight front view of the whole figure w
 
 Draw the other views, one `generate_image` call each, started together, every one from the person's own picture and never from another drawn view. Ask for: seen straight on with no perspective, standing in an A-pose with the arms away from the body and the legs apart, fingers visible, mouth closed, the whole figure in the frame, even light, plain light grey background, no shadow on the ground. Name every item, its colour and which side it is on.
 
+A right view is only worth drawing when the two sides differ: without it, the painter in step 5 turns the left one round.
+
 Put them side by side. The same item must sit at the same height in all of them. Redraw the one that disagrees.
 
 When no picture can be drawn, go on with the front alone: every step takes one picture. Build the sides and the back from what the front implies, and still let step 5 paint it. A face, cloth or armour painted by hand in code looks far worse than the picture laid on the model.
@@ -60,8 +62,10 @@ What makes it good:
 
 - **The outline is most of the likeness.** Give the torso and the head 8 to 12 cuts, and add one wherever the outline changes direction.
 - **Model what sticks out, and leave what is flat to the pictures.** Buttons, straps, lapels, eyebrows, lids, cuffs, soles and armour panels are parts. Stains, weave, stitching, panel lines, shading and pupils are paint, and the paint comes from the pictures: don't draw them in code or bake shadows into the colours.
-- **A face is 15 to 25 parts**: skull, nose tip, nostrils, bridge, cheeks, chin, lips, a lid above and below each eye, ears with a rim, all fused at `voxel=.003`. Eyes are their own white balls set behind the lids. Then eyebrows, and hair as a cap with 20 to 50 `limb` locks over it, their ends thin.
+- **A face is 15 to 25 parts**: skull, nose tip, nostrils, bridge, cheeks, chin, lips, a lid above and below each eye, ears with a rim, all fused at `voxel=.003`. Eyes are their own white balls set behind the lids. An eye shows white in the shape the lids leave open. Then eyebrows, and hair as a cap with 20 to 50 `limb` locks over it, their ends thin.
 - **Put the eyes, brows, nose and mouth on the picture's own numbers**, and give the jaw and the cheeks a cut each: a jaw as wide as the cheeks turns a young or soft face hard. A feature 1 cm off loses the likeness that a perfect outline can't bring back.
+- **The jaw turns under into the neck.** Below the chin give the skull two or three more cuts that narrow to the neck's width. A skull that stops at full width is a box on a post.
+- **What hides something in the picture must hide it in the model**: a collar over the jaw's corners, a brim over the forehead, a fringe over the brows. Read the slant of its edge from the side picture, where it is rarely level.
 - **Hair, a beard or a ponytail is many locks, never one solid.** Lay wide flat ones (`flat=.4`) in two or three layers, overlapping, in different lengths, each bending the way the picture's do, with thin ends that stand clear of the outline. Locks of one width lying side by side read as planks. A ponytail or a beard takes 12 to 25. A long beard also hangs in front of the chest, so straps show on both sides of it.
 - **Armour is `block`, not `loft`.** Edges stay straight and crisp with a low `bevel` (.003 to .005) and a cut only where the surface turns. Make each panel its own part, standing 5 to 10 mm off what is under it. Helmets too: flat faces for the brow, cheeks and jaw, not a ball.
 - **A wide sleeve, a skirt or a sash is an open tube with a `thick` rim** of 1 cm or more, that widens up to its last cut, with `wave` for its folds. Thinner cloth looks like paper.
@@ -162,11 +166,13 @@ for s, E in ((1, "Left"), (-1, "Right")):  # their left is +x
 
 ## 4. Compare, then correct
 
+Stay in this step until the shape is right. Every round is the script, an export and two `blender_measure` calls, the whole figure and the head: under two minutes. Decimating, painting and rigging take longer than that and have to be done again after every change, so they come once, at the end.
+
 1. `blender_preview` with `mode: "angles"`, and once more with `target` on the head. Look for parts that float, sink in or point the wrong way.
 2. `blender_export` as GLB. Keep this URL: it is `model_url` here and `parts_url` for the rig.
 3. `blender_measure` with the pictures and that `model_url`. Under the pictures, or beside a single tall one, it draws the model on the same grid. In the pictures red is where the model sticks out, blue where it falls short, and `sticks_out` lists `[height, left edge, right edge]` in metres at 20 heights, as the picture shows left and right, minus where it falls short. Correct the cuts by those numbers.
 4. Repeat until the front overlaps by 0.93 or more and the other views by 0.88.
-5. Do the same on the head with `area`, front and side in separate calls, and compare the two: each eye, brow, nostril, mouth corner and hairline must sit at the same numbers in the model as in its picture. Then the chest and one hand. An outline says nothing about any of these, and this is where most of the likeness is won.
+5. Do the same on the head with `area`, front and side in separate calls. Now cyan lines draw the model's own edges over the picture (brow, lids, nose, lips, hairline, collar), and `sticks_out` covers the heights of the area. Every line must lie on the thing it stands for: move the part by the distance you read off the grid. Check the side as closely as the front, since a part can look right from the front and sit 2 cm too far forward. Then the chest and one hand. An outline says nothing about any of these, and this is where most of the likeness is won.
 
 ## 5. Finish
 
