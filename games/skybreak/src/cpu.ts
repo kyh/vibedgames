@@ -60,11 +60,26 @@ const canReach = (f: Fighter, distance: number, dy: number) => {
   }
 };
 
+const aimSmash = (input: Input, dx: number, dy: number, chance: number) => {
+  input.smash = true;
+  input.up = dx < 95 && (dy < -45 || chance < 0.06);
+  input.down = !input.up && (dy > 45 || chance > 0.33);
+};
+
+const canGrab = (f: Fighter, enemy: Fighter, dx: number, dy: number, chance: number) =>
+  (enemy.action === "shield" || chance > 0.92) &&
+  dx <= move(f.hero, "grab").reach &&
+  Math.abs(dy) < 50;
+
 const chooseAttack = (input: Input, f: Fighter, enemy: Fighter, chance: number) => {
   const dx = Math.abs(enemy.x - f.x);
   const dy = enemy.y - f.y;
 
-  if (canReach(f, dx, dy) && (chance < 0.43 || dx > 120)) {
+  if (canGrab(f, enemy, dx, dy, chance)) {
+    input.grab = true;
+  } else if (dx < 134 && Math.abs(dy) < 75 && chance < (enemy.damage > 52 ? 0.43 : 0.17)) {
+    aimSmash(input, dx, dy, chance);
+  } else if (canReach(f, dx, dy) && (chance < 0.43 || dx > 120)) {
     input.special = true;
   } else if (Math.abs(dy) < 138 && dy < -51 && dx < 75) {
     input.attack = true;
@@ -94,8 +109,47 @@ const threatened = (m: Match, p: Player, enemy: Fighter) => {
       s.player !== p &&
       Math.abs(s.y - f.y + 45) < 60 &&
       Math.abs(s.x - f.x) < 135 &&
-      (s.x - f.x) * s.vx > 0,
+      (s.x - f.x) * s.vx < 0,
   );
+};
+
+const defend = (m: Match, p: Player, enemy: Fighter, level: Level, input: Input) => {
+  const f = m.fighters[p];
+
+  if (f.action === "shield" && enemy.hit && enemy.action !== "special" && level !== "easy") {
+    input.attack = true;
+
+    return true;
+  }
+
+  if (!threatened(m, p, enemy)) {
+    return false;
+  }
+
+  if (
+    f.action !== "shield" &&
+    ((m.tick + p * 3) % levels[level].reaction !== 0 || roll(m.tick, p) >= levels[level].dodge)
+  ) {
+    return false;
+  }
+
+  if (
+    f.grounded &&
+    enemy.action !== "grab" &&
+    f.guard >= 30 &&
+    (f.action === "shield" || f.dodgeCooldown || roll(m.tick + 4, p) < 0.57)
+  ) {
+    input.left = false;
+    input.right = false;
+    input.down = false;
+    input.shield = true;
+
+    return true;
+  }
+
+  input.dodge = f.dodgeCooldown === 0;
+
+  return input.dodge;
 };
 
 const chaseInAir = (f: Fighter, enemy: Fighter, delta: number) =>
@@ -117,6 +171,7 @@ export const cpuInput = (m: Match, level: Level, player: Player = 1) => {
     return input;
   }
 
+  input.jump = f.jumpCut;
   const arena = floor(m.stage);
   const edge = arena.x + arena.w;
 
@@ -128,10 +183,9 @@ export const cpuInput = (m: Match, level: Level, player: Player = 1) => {
 
   const skill = levels[level];
   const waiting = enemy.action === "ko";
+  const margin = enemy.action === "shield" ? 12 : skill.margin;
 
-  const goal = waiting
-    ? 640
-    : Math.min(edge - skill.margin, Math.max(arena.x + skill.margin, enemy.x));
+  const goal = waiting ? 640 : Math.min(edge - margin, Math.max(arena.x + margin, enemy.x));
 
   const delta = goal - f.x;
   input.left = delta < -57;
@@ -144,16 +198,10 @@ export const cpuInput = (m: Match, level: Level, player: Player = 1) => {
   const dy = enemy.y - f.y;
 
   if (dy > 90 && f.grounded && f.y < arena.y) {
-    input.down = true;
+    input.down = f.frame >= move(f.hero, f.action).duration && m.tick % 2 === 0;
   }
 
-  if ((m.tick + player * 3) % skill.reaction !== 0) {
-    return input;
-  }
-
-  if (f.dodgeCooldown === 0 && threatened(m, player, enemy) && roll(m.tick, player) < skill.dodge) {
-    input.dodge = true;
-
+  if (defend(m, player, enemy, level, input) || (m.tick + player * 3) % skill.reaction !== 0) {
     return input;
   }
 

@@ -1,4 +1,4 @@
-import { bindings } from "./controls.ts";
+import { bindings, keyLabel } from "./keyboard.ts";
 import { icon, iconButton } from "./icons.ts";
 import { heroes } from "./types.ts";
 import type { Hero, Level, Mode, Player, Stage } from "./types.ts";
@@ -13,7 +13,7 @@ export const modes: Record<Mode, string> = {
   local: "Local Versus",
   online: "Online Duel",
   solo: "Solo Battle",
-  training: "Training",
+  training: "Practice lab",
 };
 
 export const titles = {
@@ -27,20 +27,64 @@ export const stageList: Stage[] = ["summit", "dusk", "moon"];
 export const levels: Level[] = ["easy", "normal", "hard"];
 export const modeList: Mode[] = ["solo", "local", "online", "training"];
 
+const choices = [
+  {
+    action: "solo",
+    glyph: "solo",
+    title: "Solo battle",
+    tip: "Choose a rival and fight a single match.",
+  },
+  {
+    action: "local",
+    glyph: "local",
+    title: "Local versus",
+    tip: "Play side by side on one keyboard or two controllers.",
+  },
+  {
+    action: "online",
+    glyph: "online",
+    title: "Online duel",
+    tip: "Find a player or start a private match with a friend.",
+  },
+  {
+    action: "arcade",
+    glyph: "crown",
+    title: "Arcade run",
+    tip: "Beat three rivals in a row to claim the summit.",
+  },
+  {
+    action: "training",
+    glyph: "training",
+    title: "Practice lab",
+    tip: "Try new moves, slow time or learn with guided drills.",
+  },
+] as const;
+
 export const home = () =>
   `<div class="title">
     <h1><img draggable="false" src="./art/logo.webp" alt="Skybreak"></h1>
     <nav aria-label="Battle modes">
-      ${modeList
+      ${choices
         .map(
-          (m) => `<button type="button" class="mode" data-action="${m}">
-        ${icon(m)}<span>${modes[m]}</span>${icon("right")}
+          ({
+            action,
+            title,
+            glyph,
+            tip,
+          }) => `<button type="button" class="mode" data-action="${action}" data-tip="${tip}">
+        ${icon(glyph)}<span>${title}</span>${icon("right")}
       </button>`,
         )
         .join("")}
     </nav>
+    <p id="description">${choices[0].tip}</p>
   </div>
-  <button type="button" class="help" data-action="help">${icon("gamepad")}How to play</button>`;
+  <footer>
+    <button type="button" class="help" data-action="learn">${icon("training")}Learn to play</button>
+    <button type="button" class="help" data-action="help">${icon("gamepad")}Moves</button>
+    <button type="button" class="help" data-action="keys">${icon("keyboard")}Keyboard</button>
+    <span id="demo-label"><i></i> Exhibition <b>Kiro vs Bao</b></span>
+  </footer>`;
 
 export interface Setup {
   mode: Mode;
@@ -48,6 +92,7 @@ export interface Setup {
   stage: Stage;
   level: Level;
   editing: Player;
+  arcade: boolean;
 }
 
 export const tag = (mode: Mode, side: number) => {
@@ -74,7 +119,7 @@ export const primary = (action: string, label: string) =>
 const face = (h: Hero, c: Setup) => {
   const labels = c.fighters
     .map((fighter, p) =>
-      fighter === h && (p === 0 || c.mode !== "online")
+      fighter === h && (p === 0 || (c.mode !== "online" && !c.arcade))
         ? `<b class="tag p${p}">${tag(c.mode, p)}</b>`
         : "",
     )
@@ -97,6 +142,10 @@ const tab = (c: Setup, p: Player) => {
 };
 
 const difficulty = (c: Setup) => {
+  if (c.arcade) {
+    return '<div class="note">Three stages<br>Easy to hard</div>';
+  }
+
   if (c.mode === "solo") {
     return `<div class="difficulty"><h3>CPU Level</h3><div>${levels.map((l) => `<button type="button" class="chip" aria-pressed="${c.level === l}" data-action="${l}">${l}</button>`).join("")}</div></div>`;
   }
@@ -106,25 +155,25 @@ const difficulty = (c: Setup) => {
   }
 
   if (c.mode === "training") {
-    return `<div class="note">Unlimited time<br>Press R to reset</div>`;
+    return `<div class="note">Unlimited lives<br>Adjust speed and rival</div>`;
   }
 
-  return `<div class="note">Private match<br>The host picks the arena</div>`;
+  return `<div class="note">Quick match<br>or private room</div>`;
 };
 
 export const setup = (c: Setup) => {
   const [skill, desc] = titles[c.fighters[c.editing]];
 
-  return `<div class="top-left">${undo}<span>${modes[c.mode]}</span></div>
+  return `<div class="top-left">${undo}<span>${c.arcade ? "Arcade run" : modes[c.mode]}</span></div>
   <div class="setup p${c.editing}">
     <h2>Choose your fighter</h2>
-    <div class="tabs">${c.mode === "online" ? "" : tab(c, 0) + tab(c, 1)}</div>
+    <div class="tabs">${c.mode === "online" || c.arcade ? "" : tab(c, 0) + tab(c, 1)}</div>
     <div class="roster">${heroes.map((h) => face(h, c)).join("")}</div>
     <div class="skill"><strong>${skill}</strong>${desc}</div>
     <div class="settings">
       <div class="arenas"><h3>Arena</h3><div>${stageList.map((s) => `<button type="button" data-action="${s}" aria-pressed="${c.stage === s}" class="stage ${s}">${sceneNames[s]}</button>`).join("")}</div></div>
       ${difficulty(c)}
-      ${primary("start", { local: "Fight!", online: "Friend room", solo: "Fight!", training: "Train" }[c.mode])}
+      ${primary("start", c.arcade ? "Start run" : { local: "Fight!", online: "Play online", solo: "Fight!", training: "Practice" }[c.mode])}
     </div>
   </div>`;
 };
@@ -135,18 +184,27 @@ export const howTo = () =>
     <p>Launch your rival off the stage three times. Higher damage sends a fighter farther!</p>
     <table>
       <thead><tr><th>Move</th><th>Player 1</th><th>Player 2</th><th>Gamepad</th></tr></thead>
-      <tbody>${bindings.map((row) => `<tr>${row.map((key) => `<td>${key}</td>`).join("")}</tr>`).join("")}</tbody>
+      <tbody>${bindings()
+        .map((row) => `<tr>${row.map((key) => `<td>${key}</td>`).join("")}</tr>`)
+        .join("")}</tbody>
     </table>
-    <p>Aim strikes up or down. A gold bar means your special is ready. <strong>Up + special</strong> works once per airtime, even while recharging.</p>
-    <p>On touchscreens, drag the left stick to move and aim. Use the buttons on the right to fight.</p>
+    <p>Tap jump for a short hop. Aim strikes and smashes up or down. Use <strong>up + special</strong> to recover, even when the gold bar is empty.</p>
+    <p>Hold shield to block. Move as you shield to roll. Grab beats shield. At high damage, a smash can finish the fight.</p>
   </div>${primary("close", "Got it")}`;
 
 export const roomForm = () =>
-  `<h2>Friend room</h2>
-    <p>Create a room and give a friend your code.</p>
-    ${primary("host", "Create room")}
-    <div class="line">or</div>
+  `<h2>Online duel</h2>
+    ${primary("quick", "Quick match")}
+    <p>Find an opponent for a casual 1v1.</p>
+    <div class="line">Play with a friend</div>
+    <button class="secondary" type="button" data-action="host">Create room</button>
     <form><input name="code" aria-label="Room code" minlength="6" maxlength="6" pattern="[a-zA-Z0-9]{6}" required placeholder="Room code" autocomplete="off" autocapitalize="characters"><button type="submit" class="chip">Join</button></form>`;
+
+export const searching = (error = false) =>
+  `<h2>${error ? "Search unavailable" : "Finding a rival"}</h2>
+ <p>${error ? "Check your connection and make sure online play is enabled." : "Waiting for another player. Your duel will start automatically."}</p>
+ ${error ? primary("quick", "Retry") : '<div class="queue-pulse" aria-hidden="true"></div>'}
+ <button class="secondary" data-action="pick" type="button">${error ? "Back to fighters" : "Cancel"}</button>`;
 
 export const lobby = (code: string, guest: boolean, waiting: boolean, message: string) => {
   const back = `<button type="button" class="secondary" data-action="pick">Back to fighters</button>`;
@@ -177,6 +235,18 @@ export const results = (winner: Hero | null, who: string, voted: boolean, rival:
     <button type="button" class="secondary" data-action="pick">Change fighters</button>
     <button type="button" class="secondary" data-action="home">Main menu</button>`;
 
+const local = (p: Player) =>
+  [
+    keyLabel("left", p),
+    keyLabel("right", p),
+    keyLabel("jump", p),
+    keyLabel("attack", p),
+    keyLabel("special", p),
+    keyLabel("shield", p),
+    keyLabel("grab", p),
+    keyLabel("smash", p),
+  ].join(" ");
+
 export const playTips = (mode: Mode, pad: boolean) => {
   const row = pad
     ? [
@@ -184,27 +254,25 @@ export const playTips = (mode: Mode, pad: boolean) => {
         ["A", "Jump"],
         ["X", "Strike"],
         ["B", "Special"],
-        ["RB", "Dodge"],
-        ["Up+B", "Recover"],
+        ["Y", "Smash"],
+        ["RT", "Shield"],
+        ["LB", "Grab"],
       ]
     : [
-        ["A D", "Move"],
-        ["Space", "Jump"],
-        ["J", "Strike"],
-        ["K", "Special"],
-        ["L", "Dodge"],
-        ["W+K", "Recover"],
+        [`${keyLabel("left")} ${keyLabel("right")}`, "Move"],
+        [keyLabel("jump"), "Jump"],
+        [keyLabel("attack"), "Strike"],
+        [keyLabel("special"), "Special"],
+        [keyLabel("smash"), "Smash"],
+        [keyLabel("shield"), "Shield"],
+        [keyLabel("grab"), "Grab"],
       ];
-
-  if (mode === "training" && !pad) {
-    row.push(["R", "Reset"]);
-  }
 
   const tips =
     mode === "local" && !pad
       ? [
-          ["P1", "WASD · Space · J K L"],
-          ["P2", "Arrows · Enter · 1 2 3"],
+          ["P1", local(0)],
+          ["P2", local(1)],
         ]
       : row;
 

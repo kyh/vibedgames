@@ -1,4 +1,14 @@
-import { Interpolator, lerp, MultiplayerClient } from "@vibedgames/multiplayer";
+import {
+  Interpolator,
+  lerp,
+  MultiplayerClient,
+  isJsonObject,
+  isJsonNumber,
+  isJsonBoolean,
+  isOfflineRequested,
+  quickMatch,
+  RECONNECT_GRACE_MS,
+} from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue } from "@vibedgames/multiplayer";
 
 import { createMatch, step } from "./sim.ts";
@@ -7,7 +17,20 @@ import { heroes, neutral } from "./types.ts";
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const CODE_PATTERN = /^[A-Z0-9]{6}$/u;
-const DISCONNECTED = "Your rival disconnected. Create a new room to play again.";
+const DISCONNECTED = "Your rival disconnected. Start another duel to play again.";
+const OFFLINE = "Online play is disabled. Choose Solo Battle or Local Versus.";
+const UNREACHABLE = "Could not reach the duel server. Check your connection and try again.";
+const CONNECTION_MS = 10_000;
+
+const PARTY = {
+  host: import.meta.env === undefined ? "http://localhost:8787" : undefined,
+  maxPlayers: 2,
+};
+
+const LOBBY = "skybreak-duel-v1";
+
+const disabled = () =>
+  isOfflineRequested() || new URLSearchParams(globalThis.location?.search).get("test") === "1";
 
 const newCode = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) =>
@@ -16,13 +39,11 @@ const newCode = () =>
 
 type Field = JsonValue | undefined;
 
-const record = (v: Field): v is JsonRecord =>
-  Object.prototype.toString.call(v) === "[object Object]";
-
-const numeric = (v: Field): v is number => Number.isFinite(v);
 const hero = (v: Field): v is Hero => heroes.some((h) => v === h);
 const player = (v: Field): v is Player => v === 0 || v === 1;
-const point = (v: Field): v is JsonRecord => record(v) && numeric(v.x) && numeric(v.y);
+
+const point = (v: Field): v is JsonRecord =>
+  isJsonObject(v) && isJsonNumber(v.x) && isJsonNumber(v.y);
 
 const moves = new Set<JsonValue>([
   "idle",
@@ -31,6 +52,9 @@ const moves = new Set<JsonValue>([
   "fall",
   "hurt",
   "dodge",
+  "shield",
+  "grab",
+  "smash",
   "attack",
   "up",
   "down",
@@ -41,6 +65,10 @@ const moves = new Set<JsonValue>([
 
 const effects = new Set<JsonValue>([
   "hit",
+  "block",
+  "break",
+  "grab",
+  "smash",
   "special",
   "swing",
   "jump",
@@ -51,10 +79,12 @@ const effects = new Set<JsonValue>([
   "recovery",
 ]);
 
+const validGuard = (v: Field) => isJsonNumber(v) && v >= 0 && v <= 100;
+
 const validFighter = (v: Field) =>
   point(v) &&
   hero(v.hero) &&
-  numeric(v.stocks) &&
+  isJsonNumber(v.stocks) &&
   Number.isInteger(v.stocks) &&
   v.stocks >= 0 &&
   v.stocks <= 3 &&
@@ -68,13 +98,19 @@ const validFighter = (v: Field) =>
     "invuln",
     "specialCooldown",
     "dodgeCooldown",
+    "guardDelay",
+    "queuedAttack",
     "jumps",
     "coyote",
     "stun",
     "held",
     "buffer",
-  ].every((key) => numeric(v[key])) &&
-  ["hit", "canRecover", "grounded"].every((key) => v[key] === true || v[key] === false) &&
+  ].every((key) => isJsonNumber(v[key])) &&
+  ["hit", "canRecover", "grounded", "fastFall", "jumpCut", "respawnHeld"].every((key) =>
+    isJsonBoolean(v[key]),
+  ) &&
+  validGuard(v.guard) &&
+  (v.smashDir === -1 || v.smashDir === 0 || v.smashDir === 1) &&
   (v.queued === null || moves.has(v.queued ?? null));
 
 interface Commands extends Input {
@@ -95,9 +131,9 @@ interface Frame extends Match {
 
 const validFrame = (f: JsonRecord): f is Frame & JsonRecord =>
   ["ack", "heldFor", "sent", "countdown", "tick", "remaining", "freeze"].every((key) =>
-    numeric(f[key]),
+    isJsonNumber(f[key]),
   ) &&
-  numeric(f.round) &&
+  isJsonNumber(f.round) &&
   f.round > 0 &&
   f.training === false &&
   (f.winner === null || f.winner === "draw" || player(f.winner)) &&
@@ -107,7 +143,7 @@ const validFrame = (f: JsonRecord): f is Frame & JsonRecord =>
   f.fighters.every(validFighter) &&
   Array.isArray(f.shots) &&
   f.shots.length <= 32 &&
-  f.shots.every((s) => point(s) && player(s.player) && numeric(s.vx)) &&
+  f.shots.every((s) => point(s) && player(s.player) && isJsonNumber(s.vx)) &&
   Array.isArray(f.events) &&
   f.events.length <= 32 &&
   f.events.every(
@@ -115,14 +151,14 @@ const validFrame = (f: JsonRecord): f is Frame & JsonRecord =>
       point(e) &&
       player(e.player) &&
       effects.has(e.type ?? null) &&
-      numeric(e.dir) &&
-      (e.power === undefined || numeric(e.power)),
+      isJsonNumber(e.dir) &&
+      (e.power === undefined || isJsonNumber(e.power)),
   );
 
 const buttons = Object.keys(neutral);
 
 const validInput = (v: JsonRecord): v is Commands & JsonRecord =>
-  numeric(v.seq) && buttons.every((key) => v[key] === true || v[key] === false);
+  isJsonNumber(v.seq) && buttons.every((key) => isJsonBoolean(v[key]));
 
 const pose = (a: Fighter, b: Fighter, t: number) => {
   const sample = t < 0.5 ? a : b;
@@ -190,11 +226,14 @@ const predict = (view: Frame, base: Frame, history: Sample[]) => {
     return view;
   }
 
-  const { action, facing, frame, grounded, vx, vy, x, y } = projected;
+  const { action, facing, frame, grounded, smashDir, vx, vy, x, y } = projected;
 
   return {
     ...view,
-    fighters: [view.fighters[0], { ...shown, action, facing, frame, grounded, vx, vy, x, y }],
+    fighters: [
+      view.fighters[0],
+      { ...shown, action, facing, frame, grounded, smashDir, vx, vy, x, y },
+    ],
   } satisfies Match;
 };
 
@@ -204,10 +243,12 @@ type Status = "connecting" | "waiting" | "playing" | "finished" | "error";
  * A room has exactly two seats. The creator simulates at 60 Hz; the guest
  * streams button changes and renders buffered 30 Hz snapshots. Call tick
  * for the entire lifetime of the room, including the lobby and results.
+ * The SDK can promote a new room host during a disconnect. Simulation
+ * authority stays with the original creator, so events target seat IDs.
  */
 export class Duel {
   readonly code: string;
-  readonly side: Player;
+  readonly isPublic: boolean;
   status: Status = "connecting";
   message = "";
   state: Match | null = null;
@@ -218,7 +259,9 @@ export class Duel {
   private readonly client: MultiplayerClient;
   private readonly fighter: Hero;
   private readonly stage: Stage;
-  private readonly room: string;
+  private room: string;
+  private seat: Player;
+  private reconnectDeadline = 0;
   private opponent = "";
   private round = 0;
   private ticks = 0;
@@ -236,17 +279,19 @@ export class Duel {
   private readonly events: CombatEvent[] = [];
   private readonly pending: Frame[] = [];
 
-  constructor(fighter: Hero, code?: string, stage: Stage = "summit") {
-    this.side = code === undefined ? 0 : 1;
-    this.code = code?.trim().toUpperCase() ?? newCode();
+  constructor(fighter: Hero, code?: string, stage: Stage = "summit", publicRoom?: string) {
+    this.isPublic = publicRoom !== undefined;
+    this.seat = code === undefined ? 0 : 1;
+    this.code = this.isPublic ? "" : (code?.trim().toUpperCase() ?? newCode());
     this.fighter = fighter;
     this.stage = stage;
-    this.room = `skybreak-${this.code.toLowerCase()}`;
-    const valid = CODE_PATTERN.test(this.code);
+    this.room = publicRoom ?? `skybreak-${this.code.toLowerCase()}`;
+    const valid = this.isPublic || CODE_PATTERN.test(this.code);
+
     this.client = new MultiplayerClient({
-      host: import.meta.env === undefined ? "http://localhost:8787" : undefined,
-      maxPlayers: 2,
-      offline: !valid || new URLSearchParams(globalThis.location?.search).get("test") === "1",
+      ...PARTY,
+      lobby: this.isPublic ? LOBBY : undefined,
+      offline: !valid || disabled(),
       onEvent: (name, data, from) => {
         this.receive(name, data, from);
       },
@@ -258,7 +303,20 @@ export class Duel {
     }
   }
 
+  get side() {
+    return this.seat;
+  }
+
+  get reconnecting() {
+    return this.reconnectDeadline > 0;
+  }
+
+  get reconnectSeconds() {
+    return Math.max(0, Math.ceil((this.reconnectDeadline - performance.now()) / 1000));
+  }
+
   close() {
+    this.reconnectDeadline = 0;
     this.client.destroy();
   }
 
@@ -276,7 +334,11 @@ export class Duel {
   }
 
   private receive(name: string, data: JsonValue, from: string) {
-    if (from !== this.opponent || !record(data)) {
+    if (
+      this.client.connectionStatus !== "connected" ||
+      from !== this.opponent ||
+      !isJsonObject(data)
+    ) {
       return;
     }
 
@@ -286,7 +348,12 @@ export class Duel {
       if (this.inputs.length < 8) {
         this.inputs.push(data);
       }
-    } else if (this.side === 1 && name === "frame" && validFrame(data)) {
+    } else if (
+      this.side === 1 &&
+      name === "frame" &&
+      validFrame(data) &&
+      data.fighters[1].hero === this.fighter
+    ) {
       this.acceptFrame(data);
     }
   }
@@ -322,47 +389,68 @@ export class Duel {
     this.voted = false;
     this.rivalVoted = false;
     this.ticks = 0;
+    this.clearBuffers();
+  }
+
+  private clearBuffers() {
     this.held = { ...neutral, seq: 0 };
     this.heldFor = 0;
     this.history.length = 0;
     this.inputs.length = 0;
     this.sentInput = "";
     this.frames.clear();
+    this.frames.clock.reset?.();
     this.events.length = 0;
     this.pending.length = 0;
     this.lastPacket = performance.now();
   }
 
+  private suspend() {
+    if (!this.reconnecting) {
+      this.reconnectDeadline = performance.now() + RECONNECT_GRACE_MS;
+      this.clearBuffers();
+    }
+  }
+
   private connected() {
     const c = this.client;
 
-    if (c.room !== this.room) {
-      this.fail("That room already has two players.");
+    if (this.reconnecting && this.reconnectSeconds === 0) {
+      this.fail("Reconnection timed out. Start another duel to play again.");
     } else if (c.connectionStatus === "offline") {
-      this.fail("Online play is disabled. Choose Solo Battle or Local Versus.");
+      this.fail(OFFLINE);
+    } else if (c.connectionStatus === "reconnecting") {
+      this.suspend();
     } else if (c.connectionStatus === "connecting") {
-      if (performance.now() - this.lastPacket > 10_000) {
-        this.fail("Could not reach the duel server. Check your connection and try again.");
+      if (performance.now() - this.lastPacket > CONNECTION_MS) {
+        this.fail(UNREACHABLE);
       }
-
-      return false;
-    } else if (c.connectionStatus !== "connected") {
-      this.fail("Connection lost. Try creating a new room.");
-    } else if (c.isHost === (this.side === 0)) {
-      return true;
     } else {
-      this.fail(
-        this.status === "connecting"
-          ? "Room not found. Check the code and try again."
-          : DISCONNECTED,
-      );
+      return this.admitted();
     }
 
     return false;
   }
 
-  private checkRoom() {
+  private admitted() {
     const c = this.client;
+
+    if (this.status === "connecting" && this.isPublic) {
+      this.room = c.room;
+      this.seat = c.isHost ? 0 : 1;
+    }
+
+    if (c.room !== this.room) {
+      this.fail("That room already has two players.");
+
+      return false;
+    }
+
+    if (this.status === "connecting" && c.isHost !== (this.side === 0)) {
+      this.fail("Room not found. Check the code and try again.");
+
+      return false;
+    }
 
     if (this.status === "connecting") {
       this.status = "waiting";
@@ -370,34 +458,71 @@ export class Duel {
       this.lastPacket = performance.now();
     }
 
+    return true;
+  }
+
+  private checkRoom() {
+    const c = this.client;
     const peer = Object.values(c.players).find((p) => p.id !== c.playerId);
 
-    if (this.opponent && (!peer || peer.id !== this.opponent || peer.connected === false)) {
+    if (this.opponent && peer?.id !== this.opponent) {
       this.fail(DISCONNECTED);
 
-      return;
+      return false;
     }
 
-    if (peer) {
+    if (peer && !this.opponent) {
       this.opponent = peer.id;
-      this.rivalVoted = this.round > 0 && peer.state?.vote === this.round;
-      const rival = peer.state?.hero;
+      this.lastPacket = performance.now();
+    }
 
-      if (
-        this.side === 0 &&
-        hero(rival) &&
-        (this.status === "waiting" || (this.voted && this.rivalVoted))
-      ) {
-        this.resetRound(this.round + 1);
-        this.state = createMatch(this.fighter, rival, this.stage);
+    if (peer?.connected === false) {
+      this.suspend();
+
+      return false;
+    }
+
+    if (this.reconnecting) {
+      this.reconnectDeadline = 0;
+      this.lastPacket = performance.now();
+
+      if (this.side === 0 && this.state) {
+        this.sendFrame(this.state);
       }
     }
 
-    if (
-      (this.status === "playing" || (this.side === 1 && this.status === "waiting")) &&
-      performance.now() - this.lastPacket > 10_000
-    ) {
+    if (peer?.state) {
+      this.checkReady(peer.state);
+    }
+
+    const awaitingPacket =
+      this.status === "playing" ||
+      (this.status === "waiting" && (this.side === 1 || peer !== undefined));
+
+    if (awaitingPacket && performance.now() - this.lastPacket > CONNECTION_MS) {
       this.fail(DISCONNECTED);
+
+      return false;
+    }
+
+    return true;
+  }
+
+  private checkReady(peer: JsonRecord) {
+    this.rivalVoted = this.round > 0 && peer.vote === this.round;
+    const rival = peer.hero;
+
+    if (
+      this.side === 0 &&
+      hero(rival) &&
+      (this.status === "waiting" || (this.voted && this.rivalVoted))
+    ) {
+      if (this.isPublic && this.round === 0) {
+        this.client.setRoomInfo({ locked: true });
+      }
+
+      this.resetRound(this.round + 1);
+      this.state = createMatch(this.fighter, rival, this.stage);
     }
   }
 
@@ -418,24 +543,28 @@ export class Duel {
     }
 
     if (this.ticks % 2 === 0 || state.winner !== null) {
-      this.client.sendEvent(
-        "frame",
-        {
-          ...state,
-          ack: this.held.seq,
-          countdown: this.countdown,
-          events: this.events.splice(0).map((e) => ({ ...e })),
-          fighters: state.fighters.map((f) => ({ ...f })),
-          heldFor: this.heldFor,
-          round: this.round,
-          sent: this.client.serverNow(),
-          shots: state.shots.map((s) => ({ ...s })),
-        },
-        { to: this.opponent },
-      );
+      this.sendFrame(state);
     }
 
     return state.events;
+  }
+
+  private sendFrame(state: Match) {
+    this.client.sendEvent(
+      "frame",
+      {
+        ...state,
+        ack: this.held.seq,
+        countdown: this.countdown,
+        events: this.events.splice(0).map((e) => ({ ...e })),
+        fighters: state.fighters.map((f) => ({ ...f })),
+        heldFor: this.heldFor,
+        round: this.round,
+        sent: this.client.serverNow(),
+        shots: state.shots.map((s) => ({ ...s })),
+      },
+      { to: this.opponent },
+    );
   }
 
   private runGuest(input: Input) {
@@ -443,7 +572,11 @@ export class Duel {
     const changed = encoded !== this.sentInput;
 
     if (changed || this.ticks % 12 === 0) {
-      this.client.sendToHost("input", { ...input, round: this.round, seq: this.ticks });
+      this.client.sendEvent(
+        "input",
+        { ...input, round: this.round, seq: this.ticks },
+        { to: this.opponent },
+      );
       this.sentInput = encoded;
     }
 
@@ -465,11 +598,9 @@ export class Duel {
   }
 
   tick(input: Input) {
-    if (this.status === "error" || !this.connected()) {
+    if (this.status === "error" || !this.connected() || !this.checkRoom()) {
       return [];
     }
-
-    this.checkRoom();
 
     if (this.status === "playing") {
       this.ticks += 1;
@@ -491,3 +622,38 @@ export class Duel {
     return events;
   }
 }
+
+/** Reserve a public two-player seat. Aborting a pending lookup never opens a socket. */
+export const findDuel = async (fighter: Hero, stage: Stage, signal: AbortSignal) => {
+  signal.throwIfAborted();
+
+  if (disabled()) {
+    throw new Error(OFFLINE);
+  }
+
+  const stopped = Promise.withResolvers<never>();
+
+  const cancel = () => {
+    stopped.reject(new Error(UNREACHABLE));
+  };
+
+  const timeout = setTimeout(cancel, CONNECTION_MS);
+  signal.addEventListener("abort", cancel, { once: true });
+
+  try {
+    const room = await Promise.race([quickMatch({ ...PARTY, lobby: LOBBY }), stopped.promise]);
+    signal.throwIfAborted();
+
+    if (!room.startsWith(`${LOBBY}-`) || !/^[a-z0-9~-]{1,96}$/u.test(room)) {
+      throw new Error("Unexpected duel room.");
+    }
+
+    return new Duel(fighter, undefined, stage, room);
+  } catch (error) {
+    signal.throwIfAborted();
+    throw new Error(UNREACHABLE, { cause: error });
+  } finally {
+    clearTimeout(timeout);
+    signal.removeEventListener("abort", cancel);
+  }
+};

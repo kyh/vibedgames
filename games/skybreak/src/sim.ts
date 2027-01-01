@@ -8,7 +8,7 @@ const respawnFrames = 52;
 const airJumps = 1;
 const fallingSpeed = 16;
 
-const stats = {
+export const stats = {
   bao: { cooldown: 115, jump: 17.1, speed: 6.3, weight: 1.13 },
   kage: { cooldown: 94, jump: 18.2, speed: 7.6, weight: 0.97 },
   kiro: { cooldown: 99, jump: 17.6, speed: 8.3, weight: 1 },
@@ -41,11 +41,21 @@ const special = {
 const uppercut = { active: 9, damage: 13, duration: 26, launch: 1.06, reach: 147, startup: 5 };
 const sweep = { active: 9, damage: 14, duration: 29, launch: 1.05, reach: 121, startup: 7 };
 const recovery = { active: 14, damage: 10, duration: 31, launch: 0.95, reach: 122, startup: 1 };
+const throwMove = { active: 4, damage: 12, duration: 32, launch: 1.16, reach: 84, startup: 5 };
+const heavy = { active: 8, damage: 21, duration: 42, launch: 1.29, reach: 138, startup: 13 };
 const rest = { active: 0, damage: 0, duration: 0, launch: 0, reach: 0, startup: 0 };
 
 /** Active on [startup, startup + active). Reach includes the target's hurtbox. */
 export const move = (hero: Hero, action: Action) => {
   switch (action) {
+    case "grab": {
+      return throwMove;
+    }
+
+    case "smash": {
+      return heavy;
+    }
+
     case "attack": {
       return basic[hero];
     }
@@ -98,14 +108,21 @@ const makeFighter: (hero: Hero, player: Player, stage: Stage) => Fighter = (
   damage: 0,
   dodgeCooldown: 0,
   facing: player === 0 ? 1 : -1,
+  fastFall: false,
   frame: 0,
   grounded: true,
+  guard: 100,
+  guardDelay: 0,
   held: 0,
   hero,
   hit: false,
   invuln: 0,
+  jumpCut: false,
   jumps: airJumps + 1,
   queued: null,
+  queuedAttack: 0,
+  respawnHeld: false,
+  smashDir: 0,
   specialCooldown: 0,
   stocks: 3,
   stun: 0,
@@ -147,13 +164,33 @@ const jump = 1;
 const attack = 2;
 const signature = 4;
 const dodge = 8;
+const shield = 16;
+const grab = 32;
+const smash = 64;
+const down = 128;
+const up = 256;
+const left = 512;
+const right = 1024;
 
 // oxlint-disable-next-line no-bitwise -- compact edge state is part of each network snapshot
 const pressed = (buttons: number, button: number) => (buttons & button) !== 0;
 
-const press = (buttons: number, input: Input) => {
-  if (pressed(buttons, dodge)) {
+const shieldRoll = (buttons: number, input: Input, grounded: boolean) =>
+  input.shield &&
+  ((pressed(buttons, shield) && !grounded) ||
+    (input.left !== input.right && pressed(buttons, shield + left + right)));
+
+const press = (buttons: number, input: Input, grounded: boolean) => {
+  if (pressed(buttons, dodge) || shieldRoll(buttons, input, grounded)) {
     return "dodge";
+  }
+
+  if (pressed(buttons, grab)) {
+    return "grab";
+  }
+
+  if (pressed(buttons, smash)) {
+    return "smash";
   }
 
   if (pressed(buttons, signature)) {
@@ -168,10 +205,14 @@ const press = (buttons: number, input: Input) => {
     return aim(input);
   }
 
+  if (pressed(buttons, down) && !input.attack && !input.shield && !input.smash) {
+    return "fall";
+  }
+
   return null;
 };
 
-const aim = (input: Input) => {
+const aim = (input: Pick<Input, "up" | "down">) => {
   if (input.up) {
     return "up";
   }
@@ -184,20 +225,37 @@ const readInput = (f: Fighter, input: Input) => {
     Number(input.jump) * jump +
     Number(input.attack) * attack +
     Number(input.special) * signature +
-    Number(input.dodge) * dodge;
+    Number(input.dodge) * dodge +
+    Number(input.shield) * shield +
+    Number(input.grab) * grab +
+    Number(input.smash) * smash +
+    Number(input.down) * down +
+    Number(input.up) * up +
+    Number(input.left) * left +
+    Number(input.right) * right;
 
   // oxlint-disable-next-line no-bitwise -- retain only newly pressed buttons
-  const next = press(held & ~f.held, input);
+  const next = press(held & ~f.held, input, f.grounded);
   f.held = held;
+  f.respawnHeld &&= input.attack;
 
-  if (next !== null) {
-    f.queued = next;
+  if (next === "fall") {
+    if (f.stun === 0 && !f.grounded && f.vy >= 0) {
+      f.fastFall = true;
+    } else if (f.grounded && f.queued === null && f.frame >= move(f.hero, f.action).duration) {
+      f.queued = next;
+      f.buffer = 3;
+    }
+  } else if (next !== null) {
+    f.queued = f.queued === "jump" && input.attack && next === aim(input) ? "jump" : next;
+    f.queuedAttack = held;
     f.buffer = 7;
   }
 };
 
 const consume = (f: Fighter) => {
   f.queued = null;
+  f.queuedAttack = 0;
   f.buffer = 0;
 };
 
@@ -225,6 +283,19 @@ const available = (f: Fighter, action: Action) => {
   }
 };
 
+const aimY = (buttons: number) => {
+  if (pressed(buttons, up)) {
+    return -1;
+  }
+
+  return pressed(buttons, down) ? 1 : 0;
+};
+
+const resetAirControl = (f: Fighter) => {
+  f.fastFall = false;
+  f.jumpCut = false;
+};
+
 const startAction = (m: Match, player: Player, action: Action, dx: number) => {
   const f = m.fighters[player];
 
@@ -232,11 +303,14 @@ const startAction = (m: Match, player: Player, action: Action, dx: number) => {
     return;
   }
 
+  const buttons = f.queuedAttack;
   consume(f);
   play(f, action);
 
   switch (action) {
     case "jump": {
+      f.fastFall = false;
+      f.jumpCut = true;
       f.jumps -= 1;
       f.coyote = 0;
       f.vy = -stats[f.hero].jump * (f.jumps === 0 ? 0.92 : 1);
@@ -247,7 +321,9 @@ const startAction = (m: Match, player: Player, action: Action, dx: number) => {
     }
 
     case "dodge": {
-      f.vx = dx * 14;
+      resetAirControl(f);
+      const direction = Number(pressed(buttons, right)) - Number(pressed(buttons, left));
+      f.vx = (direction || dx) * 14;
       f.vy = 0;
       f.invuln = Math.max(intangible, f.invuln);
       f.dodgeCooldown = 47;
@@ -257,6 +333,7 @@ const startAction = (m: Match, player: Player, action: Action, dx: number) => {
     }
 
     case "recovery": {
+      resetAirControl(f);
       f.vy = -21;
       f.vx = dx * 7;
       f.jumps = 0;
@@ -273,12 +350,82 @@ const startAction = (m: Match, player: Player, action: Action, dx: number) => {
       break;
     }
 
+    case "grab": {
+      cue(m, player, "grab");
+      break;
+    }
+
+    case "smash": {
+      f.smashDir = aimY(buttons);
+      cue(m, player, "smash");
+      break;
+    }
+
     default: {
       cue(m, player, "swing");
     }
   }
 
   f.invuln = 0;
+};
+
+const spendGuard = (m: Match, player: Player, amount: number) => {
+  const f = m.fighters[player];
+  f.guard = Math.max(0, f.guard - amount);
+  f.guardDelay = 36;
+
+  if (f.guard === 0) {
+    play(f, "hurt");
+    f.stun = 67;
+    f.guardDelay = f.stun;
+    f.invuln = 0;
+    f.vx = 0;
+    cue(m, player, "break");
+  }
+};
+
+const brace = (m: Match, player: Player) => {
+  const f = m.fighters[player];
+
+  if (f.action !== "shield") {
+    play(f, "shield");
+  }
+
+  f.vx = 0;
+  spendGuard(m, player, 0.52);
+};
+
+const drop = (m: Match, f: Fighter) => {
+  if (f.buffer === 3) {
+    return;
+  }
+
+  consume(f);
+
+  if (f.grounded && f.y < floor(m.stage).y) {
+    f.y += 1;
+    f.grounded = false;
+    f.coyote = 0;
+    f.jumps = airJumps;
+  }
+};
+
+const fromBuffer = (m: Match, player: Player, action: Action, dx: number) => {
+  const f = m.fighters[player];
+
+  if (action === "fall") {
+    drop(m, f);
+
+    return;
+  }
+
+  const buttons = f.queuedAttack;
+  startAction(m, player, action, dx);
+
+  if (action === "jump" && pressed(buttons, attack) && !f.respawnHeld) {
+    const attackDirection = aim({ down: pressed(buttons, down), up: pressed(buttons, up) });
+    startAction(m, player, attackDirection, dx);
+  }
 };
 
 const steer = (f: Fighter, dx: number, factor = 1) => {
@@ -289,6 +436,16 @@ const steer = (f: Fighter, dx: number, factor = 1) => {
 
 const drive = (m: Match, player: Player, input: Input, dx: number) => {
   const f = m.fighters[player];
+
+  if (!f.queued && input.shield && f.grounded && (f.action === "shield" || f.guard >= 12)) {
+    brace(m, player);
+
+    return;
+  }
+
+  if (f.action === "shield") {
+    play(f, "idle");
+  }
 
   if (dx === 0) {
     const opponent = m.fighters[1 - player];
@@ -303,14 +460,9 @@ const drive = (m: Match, player: Player, input: Input, dx: number) => {
   steer(f, dx);
 
   if (f.queued) {
-    startAction(m, player, f.queued, dx);
-  } else if (input.attack) {
+    fromBuffer(m, player, f.queued, dx);
+  } else if (input.attack && !f.respawnHeld) {
     startAction(m, player, aim(input), dx);
-  } else if (input.down && f.grounded && f.y < floor(m.stage).y) {
-    f.y += 1;
-    f.grounded = false;
-    f.coyote = 0;
-    f.jumps = airJumps;
   }
 };
 
@@ -395,6 +547,8 @@ const animate = (m: Match, player: Player, input: Input) => {
     }
 
     case "attack":
+    case "grab":
+    case "smash":
     case "up":
     case "down": {
       if (!f.grounded) {
@@ -419,6 +573,10 @@ const pose = (f: Fighter) => {
     return f.vy < 0 ? "jump" : "fall";
   }
 
+  if (f.action === "shield") {
+    return "shield";
+  }
+
   return Math.abs(f.vx) > 0.5 ? "run" : "idle";
 };
 
@@ -432,14 +590,25 @@ const land = (m: Match, player: Player, y: number) => {
   f.y = y;
   f.vy = 0;
   f.grounded = true;
+  resetAirControl(f);
   f.canRecover = true;
   f.jumps = airJumps + 1;
   f.coyote = 5;
 };
 
+const verticalSpeed = (f: Fighter, input: Input) => {
+  if (f.jumpCut && (!input.jump || f.vy >= -10)) {
+    f.jumpCut = false;
+    f.vy = Math.max(f.vy, -10);
+  }
+
+  const fast = f.fastFall && f.vy >= 0 && f.stun === 0;
+
+  return Math.min(fast ? 23 : fallingSpeed, f.vy + gravity + (fast ? 2.3 : 0));
+};
+
 const integrate = (m: Match, player: Player, input: Input) => {
   const f = m.fighters[player];
-  const fast = input.down && f.vy > 0 && f.stun === 0;
   const before = f.y;
   f.x += f.vx;
 
@@ -451,7 +620,7 @@ const integrate = (m: Match, player: Player, input: Input) => {
     }
   }
 
-  f.vy = Math.min(fast ? 23 : fallingSpeed, f.vy + gravity + (fast ? 2.3 : 0));
+  f.vy = verticalSpeed(f, input);
   f.y += f.vy;
 
   if (f.action !== "hurt" && f.vy < 0 && f.y < 85) {
@@ -479,6 +648,7 @@ const respawn = (m: Match, player: Player) => {
   const f = makeFighter(old.hero, player, m.stage);
   f.stocks = old.stocks;
   f.held = old.held;
+  f.respawnHeld = pressed(old.held, attack);
   f.invuln = m.training ? 0 : 105;
   m.fighters[player] = f;
   cue(m, player, "respawn");
@@ -499,6 +669,13 @@ const advance = (m: Match, player: Player, input: Input) => {
   f.invuln = Math.max(0, f.invuln - 1);
   f.specialCooldown = Math.max(0, f.specialCooldown - 1);
   f.dodgeCooldown = Math.max(0, f.dodgeCooldown - 1);
+
+  if (f.guardDelay > 0) {
+    f.guardDelay -= 1;
+  } else {
+    f.guard = Math.min(100, f.guard + 0.62);
+  }
+
   animate(m, player, input);
   integrate(m, player, input);
 
@@ -570,11 +747,31 @@ const finish = (m: Match) => {
 
 const hittable = (f: Fighter) => !f.invuln && f.action !== "ko";
 
+const smashRange = (dir: number, x: number, y: number) => {
+  if (dir < 0) {
+    return Math.abs(x) <= 99 && y >= -40 && y <= heavy.reach;
+  }
+
+  if (dir > 0) {
+    return Math.abs(x) <= heavy.reach && y >= -112 && y <= 52;
+  }
+
+  return x >= -22 && x <= heavy.reach && Math.abs(y) <= 74;
+};
+
 const inRange = (a: Fighter, b: Fighter, reach: number) => {
   const x = (b.x - a.x) * a.facing;
   const y = a.y - b.y;
 
   switch (a.action) {
+    case "smash": {
+      return smashRange(a.smashDir, x, y);
+    }
+
+    case "grab": {
+      return x >= -10 && x <= reach && Math.abs(y) <= 52;
+    }
+
     case "up":
     case "recovery": {
       return Math.abs(x) <= 76 && y <= reach && y >= -41;
@@ -633,10 +830,22 @@ const melee = (m: Match, player: Player) => {
 };
 
 const strike = (m: Match, hit: Hit) => {
-  const b = m.fighters[hit.player === 0 ? 1 : 0];
-  const high = hit.action === "up" || hit.action === "recovery";
-  const spike = hit.action === "down" && !b.grounded;
-  b.damage += hit.flurry ? 5 : hit.data.damage;
+  const target = hit.player === 0 ? 1 : 0;
+  const b = m.fighters[target];
+  const damage = hit.flurry ? 5 : hit.data.damage;
+
+  if (b.action === "shield" && hit.action !== "grab") {
+    cue(m, target, "block");
+    spendGuard(m, target, damage * 1.65);
+    m.freeze = Math.max(m.freeze, 3);
+
+    return;
+  }
+
+  const direction = hit.action === "smash" ? m.fighters[hit.player].smashDir : 0;
+  const high = hit.action === "up" || hit.action === "recovery" || direction < 0;
+  const spike = (hit.action === "down" || direction > 0) && !b.grounded;
+  b.damage += damage;
 
   const force =
     ((4.7 + 0.12 * b.damage + 0.00042 * b.damage ** 2) * hit.data.launch) / stats[b.hero].weight;
@@ -648,10 +857,16 @@ const strike = (m: Match, hit: Hit) => {
     b.vy = -6.5 - force * 0.93;
   } else if (spike) {
     b.vy = Math.min(16, force);
+  } else if (hit.action === "grab") {
+    b.vx += hit.dir * 2.5;
+    b.vy -= 1.8;
+  } else if (direction > 0) {
+    b.vy *= 0.66;
   }
 
   b.stun = hit.flurry ? 8 : Math.round(5 + 1.35 * force);
   b.grounded = false;
+  resetAirControl(b);
   play(b, "hurt");
   const power = hit.flurry ? 0.25 : Math.min(1, force / 24);
   m.freeze = Math.max(m.freeze, hit.flurry ? 2 : 3 + Math.round(power * 4));

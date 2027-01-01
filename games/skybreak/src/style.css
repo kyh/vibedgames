@@ -366,6 +366,7 @@ nav {
 }
 #toolbar,
 .top-left {
+  z-index: 2;
   position: absolute;
   top: var(--edge);
   display: flex;
@@ -1157,4 +1158,415 @@ tbody tr:nth-child(odd) {
     height: 4.8vw;
     font-size: 2vw;
   }
+}
+[data-screen="home"] footer {
+  position: absolute;
+  inset: auto 0 0;
+  background: linear-gradient(90deg, #071224, #071224dd);
+  border-top: 1px solid #ffffff47;
+  display: flex;
+  align-items: center;
+  padding: 0 4vw;
+  height: max(44px, 8.6dvh);
+  gap: 2.6rem;
+}
+footer .help {
+  position: static;
+  box-shadow: none;
+  background: none;
+  transform: none;
+  translate: none;
+  padding: 0;
+  gap: 0.56em;
+  color: #e2edfb;
+  font: 400 clamp(13px, 1.32rem, 28px) var(--display);
+  letter-spacing: 0.07em;
+  height: 100%;
+}
+footer .help:is(:hover, :focus-visible) {
+  color: var(--sun);
+  background: none;
+}
+footer .help svg {
+  color: var(--sun);
+}
+#demo-label {
+  margin-left: auto;
+  display: flex;
+  gap: 0.72em;
+  align-items: center;
+  text-transform: uppercase;
+  font:
+    700 1.05rem Barlow,
+    sans-serif;
+  letter-spacing: 0.09em;
+  color: #b7c6dd;
+}
+#demo-label i {
+  border-radius: 50%;
+  background: var(--red);
+  width: 0.68em;
+  height: 0.68em;
+  box-shadow: 0 0 0.7em #ff643b;
+}
+#demo-label b {
+  color: #fff;
+  border-left: 1px solid #8796a8;
+  padding-left: 0.88em;
+}
+#description {
+  margin: 1.55rem 0 0 3.9rem;
+  font-size: 1.5rem;
+  text-shadow: 0 0.12em 0.18em #000;
+}
+@media (orientation: landscape) {
+  #app[data-screen="home"] {
+    background: var(--ink);
+  }
+  [data-screen="home"] #arena {
+    display: block;
+    position: absolute;
+    width: 100vw;
+    height: 100dvh;
+    object-fit: cover;
+    object-position: 60% 52%;
+    pointer-events: none;
+    z-index: -2;
+  }
+  #app[data-screen="home"]:before {
+    background:
+      linear-gradient(0deg, #030b1b8c, transparent 33%),
+      linear-gradient(90deg, #030b1b 3%, #06122bf2 18%, #051225ab 36%, #06132814 61%, transparent);
+  }
+  [data-screen="home"] .title {
+    left: 3vw;
+    top: 45%;
+    width: min(45vw, 78dvh);
+  }
+  .title nav {
+    margin: 1.5rem 0 0 2.9rem;
+    gap: 0.25rem;
+  }
+  .title .mode {
+    height: 5.4rem;
+    font-size: 2.36rem;
+    gap: 1.2rem;
+    width: 27rem;
+  }
+  .title .mode:not(.active):before,
+  .title .mode:not(.active):after {
+    background: none;
+  }
+  .title .mode:not(.active) {
+    text-shadow: 0.06em 0.07em 0 #071426;
+  }
+  .title .mode:not(.active) svg:first-child {
+    color: #fff6d4;
+  }
+  .title .mode.active {
+    translate: -0.2rem 0;
+    scale: 1.025;
+  }
+  .title .mode:focus-visible {
+    outline: none;
+  }
+}
+@media (orientation: portrait) {
+  #demo-label,
+  #description {
+    display: none;
+  }
+  .title nav {
+    bottom: 11%;
+    gap: min(0.7rem, 1vh);
+  }
+  .title h1 {
+    top: 34%;
+    width: min(86vw, 59dvh);
+  }
+  .title .mode {
+    height: min(7.55rem, 7.3dvh);
+    width: min(73vw, 44rem);
+    font-size: min(5.1vw, 3.4dvh);
+  }
+  [data-screen="home"] footer {
+    height: max(48px, 8dvh);
+    justify-content: space-evenly;
+    gap: 1.6vw;
+    padding: 0 2vw;
+  }
+  footer .help {
+    font-size: clamp(12px, 3.4vw, 22px);
+    letter-spacing: 0.03em;
+    gap: 0.35em;
+  }
+}
+.key-config {
+  display: grid;
+  gap: 1.1rem;
+  justify-items: center;
+  width: min(43rem, 80vw);
+}
+.key-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+  width: 100%;
+}
+.key-grid button {
+  justify-content: space-between;
+  background: #172c44;
+  border: 1px solid #4c647e;
+  padding: 0.42em 0.65em;
+  text-transform: none;
+}
+.key-grid kbd,
+.lesson kbd {
+  padding: 0.28em 0.55em;
+  border: 1px solid #ffdc80aa;
+  border-bottom-width: 3px;
+  border-radius: 0.22em;
+  color: var(--sun);
+  background: #060f21;
+  font: inherit;
+}
+.key-grid button:is(:hover, [aria-pressed="true"]) {
+  color: var(--ink);
+  background: var(--sun);
+}
+.key-config .tabs .secondary {
+  width: auto;
+}
+.queue-pulse {
+  width: 2.6rem;
+  aspect-ratio: 1;
+  border: 0.26rem solid #ffcf3933;
+  border-top-color: var(--sun);
+  border-radius: 50%;
+  animation: queue 1s linear infinite;
+}
+@keyframes queue {
+  to {
+    rotate: 360deg;
+  }
+}
+#reconnect:not(:empty),
+.round-progress {
+  position: absolute;
+  top: 19%;
+  left: 50%;
+  translate: -50% 0;
+  font: 400 clamp(12px, 1.15rem, 22px) var(--display);
+  letter-spacing: 0.08em;
+  color: var(--sun);
+  background: #061123e8;
+  text-transform: uppercase;
+  padding: 0.42em 1.1em;
+}
+#reconnect:not(:empty) {
+  z-index: 5;
+}
+#practice:empty {
+  display: none;
+}
+#practice {
+  position: absolute;
+  bottom: max(2dvh, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50%;
+  max-width: 96vw;
+  pointer-events: auto;
+  font-size: clamp(12px, 1.1rem, 24px);
+}
+.lesson,
+.lab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.42em;
+  gap: 0.42em;
+  background: #071328ef;
+  border-bottom: 2px solid var(--sun);
+  box-shadow: 0 0.4em 1.3em #07132855;
+  width: max-content;
+  max-width: 96vw;
+}
+#practice button {
+  background: #203450;
+  font-size: inherit;
+  text-transform: none;
+  padding: 0.66em 0.78em;
+  line-height: 1.1;
+  border-radius: 0.18em;
+  white-space: nowrap;
+  gap: 0.37em;
+}
+#practice button b {
+  color: var(--sun);
+  text-transform: capitalize;
+}
+#practice button:is(:hover, :focus-visible) {
+  background: #385475;
+}
+#practice button[data-action="lab-learn"],
+#practice button[data-action="lab-step"] {
+  color: var(--ink);
+  background: var(--sun);
+}
+.lab-bar {
+  flex-wrap: wrap;
+}
+.lab-bar button:first-child {
+  display: none;
+}
+.lesson {
+  padding: 0.65em 1.1em;
+  gap: 1em;
+  font-size: 1.12em;
+}
+.lesson strong {
+  display: block;
+  color: var(--sun);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.lesson kbd {
+  white-space: nowrap;
+}
+@media (any-pointer: coarse) {
+  #touch {
+    --size: min(15dvh, 8vw);
+  }
+  #touch [data-key="shield"] {
+    right: calc(var(--pad) + 1.14 * var(--size));
+    bottom: calc(4dvh + 1.14 * var(--size));
+  }
+  #touch [data-key="smash"] {
+    right: calc(var(--pad) + 2.28 * var(--size));
+    background: #9b571cd9;
+  }
+  #touch [data-key="grab"] {
+    right: calc(var(--pad) + 2.28 * var(--size));
+    bottom: calc(4dvh + 1.14 * var(--size));
+  }
+  #touch button.held {
+    color: var(--ink);
+    background: var(--sun);
+  }
+}
+@media (orientation: portrait), (max-width: 990px) {
+  #practice {
+    bottom: auto;
+    top: 17%;
+  }
+  .lab-bar button:first-child {
+    display: flex;
+  }
+  .lab-bar:not(.opened) button:not(:first-child) {
+    display: none;
+  }
+  .lab-bar.opened {
+    width: 78vw;
+  }
+  .lesson {
+    gap: 0.42em;
+    padding: 0.48em;
+  }
+  #practice button {
+    padding: 0.55em;
+  }
+  .key-config {
+    width: 80vw;
+  }
+}
+@media (orientation: portrait) {
+  #touch {
+    --size: min(10dvh, 15vw);
+    font-size: 3.55vw;
+  }
+  #stick {
+    height: calc(var(--size) * 2.15);
+    bottom: 3dvh;
+  }
+  #touch button {
+    bottom: 3dvh;
+  }
+  #touch button:is([data-key="shield"], [data-key="special"], [data-key="grab"]) {
+    bottom: calc(3dvh + 1.13 * var(--size));
+  }
+  #practice {
+    top: calc(50% + 28.125vw + 1.7dvh);
+    font-size: clamp(12px, 3.2vw, 20px);
+  }
+  .lab-bar.opened {
+    width: 95vw;
+  }
+  #practice .lab-bar.opened button {
+    padding: 0.72em;
+  }
+  .lesson {
+    flex-wrap: wrap;
+    max-width: 94vw;
+  }
+  .lesson > div {
+    width: 100%;
+    text-align: center;
+  }
+  .lesson kbd {
+    margin-right: 1em;
+  }
+  .round-progress {
+    top: 10%;
+  }
+  .key-grid button {
+    gap: 0.15em;
+  }
+  .key-config .tabs .secondary {
+    width: auto;
+  }
+}
+@media (orientation: landscape) and (any-pointer: coarse) {
+  #practice {
+    top: 18%;
+    bottom: auto;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  [data-screen="home"] .title {
+    top: 43%;
+  }
+  #description {
+    margin-top: 0.78rem;
+  }
+}
+@media (orientation: portrait) and (min-aspect-ratio: 3/5) {
+  #practice:has(.lab-bar.opened),
+  #practice:has(.lesson) {
+    top: 10dvh;
+  }
+  #practice .lab-bar.opened {
+    width: 93vw;
+  }
+}
+@media (orientation: portrait) and (max-height: 710px) {
+  #practice {
+    top: calc(50% + 28.125vw + 0.7dvh);
+  }
+  #practice .lab-bar.opened button {
+    padding: 0.4em;
+  }
+  .lesson {
+    font-size: 1em;
+  }
+}
+@media (any-pointer: coarse) {
+  .lab-bar .exit-hint {
+    display: none;
+  }
+}
+.exit-hint {
+  color: #cbd6eb;
+  font-size: 0.9em;
+  padding: 0 0.4em;
 }

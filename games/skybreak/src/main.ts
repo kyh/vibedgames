@@ -13,15 +13,11 @@ import {
   publishTestHooks,
 } from "@vibedgames/playtest";
 import { battleAudio, cue, isMuted, select, toggleMute, unlock } from "./audio.ts";
-import {
-  clearControls,
-  flushTaps,
-  playKeys,
-  poll,
-  pressKey,
-  readInput,
-  setupTouch,
-} from "./controls.ts";
+import { clearControls, flushTaps, poll, pressKey, readInput, setupTouch } from "./controls.ts";
+import { Circuit } from "./circuit.ts";
+import { exhibition } from "./exhibition.ts";
+import { assignKey, keyAction, playKeys, stopListening } from "./keyboard.ts";
+import { Practice } from "./training.ts";
 import { cpuInput } from "./cpu.ts";
 import { iconButton, icon } from "./icons.ts";
 import {
@@ -34,12 +30,13 @@ import {
   playTips,
   results,
   roomForm,
+  searching,
   setup,
   stageList,
   tag,
 } from "./menus.ts";
 import type { Setup } from "./menus.ts";
-import { Duel } from "./online.ts";
+import { Duel, findDuel } from "./online.ts";
 import { Arena } from "./render.ts";
 import { createMatch, step } from "./sim.ts";
 import { heroes, neutral } from "./types.ts";
@@ -90,6 +87,7 @@ if (!dialog) {
 const modal = dialog;
 
 const settings: Setup = {
+  arcade: false,
   editing: 0,
   fighters: ["kiro", "bao"],
   level: "normal",
@@ -99,8 +97,13 @@ const settings: Setup = {
 
 type Screen = "home" | "setup" | "play";
 
-type Overlay = "pause" | "guide" | "lobby" | "room" | "result" | "";
+type Overlay = "keys" | "pause" | "guide" | "lobby" | "room" | "result" | "";
 
+const labBar = byId("practice");
+const reconnect = byId("reconnect");
+let lab: Practice | null = null;
+let run: Circuit | null = null;
+let request: AbortController | null = null;
 let screen: Screen = "home";
 let overlay: Overlay = "";
 let duel: Duel | null = null;
@@ -168,12 +171,19 @@ const panel = (type: Overlay, body: string, closable = true) => {
 
 const hidePanel = () => {
   overlay = "";
+  stopListening();
   modal.close();
   modal.innerHTML = "";
   clearControls();
 };
 
 const leave = (to: Screen) => {
+  request?.abort();
+  request = null;
+  lab = null;
+  run = null;
+  labBar.innerHTML = "";
+  reconnect.textContent = "";
   duel?.close();
   duel = null;
   match = null;
@@ -190,7 +200,7 @@ const leave = (to: Screen) => {
   setScreen(to);
 };
 
-const battle = (m: Match, time: number) => {
+const battle = (m: Match, time: number, guide = false) => {
   if (paused) {
     resumeGame();
   }
@@ -200,7 +210,18 @@ const battle = (m: Match, time: number) => {
   setScreen("play");
   app.className = m.stage;
   hud.className = "";
-  hud.innerHTML = playTips(settings.mode, poll()[0]?.connected ?? false);
+  const pad = poll()[0]?.connected ?? false;
+  labBar.innerHTML = "";
+  lab = m.training ? new Practice(labBar, pad, guide) : null;
+  lab?.reset(m);
+  hud.innerHTML = lab ? "" : playTips(settings.mode, pad);
+
+  if (run) {
+    hud.insertAdjacentHTML(
+      "beforeend",
+      `<div class="round-progress">Arcade · ${run.round}/3</div>`,
+    );
+  }
 
   arena = new Arena();
   match = m;
@@ -211,6 +232,13 @@ const battle = (m: Match, time: number) => {
 };
 
 const start = () => {
+  if (settings.arcade) {
+    run ??= new Circuit(settings.fighters[0], settings.stage);
+    battle(createMatch(settings.fighters[0], run.opponent, run.stage), 135);
+
+    return;
+  }
+
   if (settings.mode === "online") {
     panel("room", roomForm());
 
@@ -218,7 +246,32 @@ const start = () => {
   }
 
   const training = settings.mode === "training";
-  battle(createMatch(...settings.fighters, settings.stage, training), training ? 0 : 180);
+  battle(createMatch(...settings.fighters, settings.stage, training), training ? 0 : 135);
+};
+
+const search = async () => {
+  request?.abort();
+  const controller = new AbortController();
+  request = controller;
+  panel("lobby", searching());
+  lobbyKey = "";
+
+  try {
+    const room = await findDuel(settings.fighters[0], settings.stage, controller.signal);
+
+    if (controller.signal.aborted) {
+      room.close();
+
+      return;
+    }
+
+    duel = room;
+    lobbyKey = "connecting";
+  } catch {
+    if (!controller.signal.aborted) {
+      panel("lobby", searching(true));
+    }
+  }
 };
 
 const hostOrJoin = (code?: string) => {
@@ -236,6 +289,15 @@ const updateLobby = (room: Duel) => {
   }
 
   lobbyKey = key;
+
+  if (room.isPublic && key !== "error") {
+    if (!modal.open) {
+      panel("lobby", searching());
+    }
+
+    return;
+  }
+
   panel("lobby", lobby(room.code, room.side === 1, key === "waiting", room.message));
 };
 
@@ -245,6 +307,13 @@ const showResult = () => {
   }
 
   const p = match.winner;
+
+  if (run) {
+    panel("result", run.result(p === 0, match.fighters[0].stocks, match.remaining), false);
+
+    return;
+  }
+
   const winner = p === "draw" ? null : match.fighters[p].hero;
   let label = p === "draw" ? "" : tag(settings.mode, p);
 
@@ -319,10 +388,19 @@ modal.addEventListener("submit", (e) => {
 
 const choose = (mode: Mode) => {
   settings.mode = mode;
+  settings.arcade = false;
   leave("setup");
 };
 
 const configure = (action: string) => {
+  if (action === "arcade") {
+    settings.arcade = true;
+    settings.mode = "solo";
+    leave("setup");
+
+    return;
+  }
+
   const mode = modeList.find((m) => m === action);
 
   if (mode) {
@@ -370,11 +448,53 @@ const changeSound = (button: HTMLElement) => {
   }
 };
 
+const toolsAction = (action: string) => {
+  if (action.startsWith("lab-") && lab && match) {
+    lab.act(action.slice(4), match);
+    app.className = match.stage;
+
+    return true;
+  }
+
+  if (action.startsWith("keys") || action.startsWith("bind-")) {
+    panel("keys", keyAction(action));
+
+    return true;
+  }
+
+  if (action === "quick") {
+    void search();
+
+    return true;
+  }
+
+  if (action === "advance") {
+    run?.next();
+    start();
+
+    return true;
+  }
+
+  if (action === "learn") {
+    settings.arcade = false;
+    settings.mode = "training";
+    battle(createMatch("kiro", "bao", "summit", true), 0, true);
+
+    return true;
+  }
+
+  return false;
+};
+
 const activate = async (action: string, button: HTMLElement) => {
   unlock();
 
   if (action !== "sound") {
     select();
+  }
+
+  if (toolsAction(action)) {
+    return;
   }
 
   switch (action) {
@@ -474,13 +594,19 @@ app.addEventListener("click", (e) => {
   }
 });
 
-const highlight = (el: Element) => {
+const highlight = (el: HTMLElement) => {
   if (!el.classList.contains("mode") || el.classList.contains("active")) {
     return;
   }
 
   menu.querySelector(".active")?.classList.remove("active");
   el.classList.add("active");
+  const desc = menu.querySelector("#description");
+
+  if (desc) {
+    desc.textContent = el.dataset.tip ?? "";
+  }
+
   select(false);
 };
 
@@ -530,6 +656,39 @@ const confirmSelection = () => {
   container.querySelector<HTMLButtonElement>(".active, .primary")?.click();
 };
 
+const recording = (e: KeyboardEvent) => {
+  if (overlay !== "keys") {
+    return false;
+  }
+
+  const body = assignKey(e.code);
+
+  if (body === null) {
+    return false;
+  }
+
+  e.preventDefault();
+  panel("keys", body);
+
+  return true;
+};
+
+const gameKey = (e: KeyboardEvent) => {
+  if (e.code === "KeyR" && match && lab && !e.repeat) {
+    lab.reset(match);
+
+    return;
+  }
+
+  if (playKeys.has(e.code) || e.code.startsWith("Numpad")) {
+    e.preventDefault();
+
+    if (!e.repeat) {
+      pressKey(e.code);
+    }
+  }
+};
+
 const menuKey = (e: KeyboardEvent) => {
   if (e.code.startsWith("Arrow")) {
     e.preventDefault();
@@ -550,6 +709,10 @@ window.addEventListener(
   (e) => {
     unlock();
 
+    if (recording(e)) {
+      return;
+    }
+
     if (e.code === "Escape") {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -566,17 +729,7 @@ window.addEventListener(
     }
 
     if (screen === "play" && !overlay) {
-      if (e.code === "KeyR" && match?.training === true && !e.repeat) {
-        start();
-      }
-
-      if (playKeys.has(e.code) || e.code.startsWith("Numpad")) {
-        e.preventDefault();
-
-        if (!e.repeat) {
-          pressKey(e.code);
-        }
-      }
+      gameKey(e);
 
       return;
     }
@@ -658,6 +811,11 @@ document.addEventListener("visibilitychange", () => {
 const multiplayer = (room: Duel) => {
   const previous = room.rivalVoted;
   const events = room.tick(paused ? neutral : readInput(0, false));
+  const status = room.reconnecting ? `Reconnecting… ${room.reconnectSeconds}s` : "";
+
+  if (reconnect.textContent !== status) {
+    reconnect.textContent = status;
+  }
 
   if (room.status === "error") {
     if (match) {
@@ -708,10 +866,11 @@ const offline = (m: Match) => {
   if (local) {
     rival = readInput(1, true);
   } else if (!m.training) {
-    rival = cpuInput(m, settings.level);
+    rival = cpuInput(m, run?.level ?? settings.level);
   }
 
-  step(m, readInput(0, local), rival);
+  step(m, readInput(0, local), lab?.opponentInput(m) ?? rival);
+  lab?.check(m);
 
   return m.events;
 };
@@ -721,6 +880,10 @@ const tick = () => {
   handlePad();
 
   if (frozen || (paused && !duel)) {
+    return;
+  }
+
+  if (lab && !lab.advance()) {
     return;
   }
 
@@ -771,8 +934,12 @@ const loop = (now: number) => {
     elapsed -= 1000 / 60;
   }
 
+  if (screen === "home" && !overlay) {
+    exhibition(pen, frame);
+  }
+
   if (match && (!paused || duel)) {
-    arena.draw(pen, match, settings.mode, duel?.side ?? 0, countdown, end);
+    arena.draw(pen, match, settings.mode, duel?.side ?? 0, countdown, end, lab?.path);
   }
 
   requestAnimationFrame(loop);
@@ -792,6 +959,12 @@ setScreen("home");
 
 requestAnimationFrame(loop);
 
+const activity = () => ({
+  lesson: lab?.progress,
+  round: run?.round,
+  publicRoom: duel?.isPublic,
+});
+
 publishDiagnostics(() => {
   const side = duel?.side ?? 0;
   const f = match?.fighters[side];
@@ -801,6 +974,8 @@ publishDiagnostics(() => {
     action: f?.action,
     complete: end > 0,
     countdown,
+    guard: f?.guard,
+    ...activity(),
     damage: f?.damage,
     enemyDamage: enemy?.damage,
     enemyStocks: enemy?.stocks,
@@ -823,6 +998,14 @@ publishDiagnostics(() => {
 
 if (isPlaytestRequested()) {
   const loadTestScene = (name: string) => {
+    if (name === "round-clear" && run && match && !end && !duel) {
+      match.fighters[1].stocks = 1;
+      match.fighters[1].y = 842;
+      countdown = 0;
+
+      return true;
+    }
+
     if (duel || !["menu", "active-play", "training", "finish", "local"].includes(name)) {
       return false;
     }

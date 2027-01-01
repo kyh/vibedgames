@@ -2,6 +2,9 @@ import { Effects } from "./effects.ts";
 import { drawFighter, drawHead } from "./fighters.ts";
 import { stageList, tag } from "./menus.ts";
 import { drawPlatforms } from "./platforms.ts";
+import { drawPath } from "./trajectory.ts";
+import type { Point } from "./trajectory.ts";
+import { stats } from "./sim.ts";
 import { stages } from "./types.ts";
 import type { CombatEvent, Fighter, Match, Mode, Player, Stage } from "./types.ts";
 
@@ -61,7 +64,26 @@ const plaque = (c: Pen, x: number, y: number, w: number, h: number, color: strin
   c.fill();
 };
 
-const cooldown = { bao: 115, kage: 94, kiro: 99, yuna: 92 };
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+const meters = (c: Pen, f: Fighter) => {
+  plaque(c, 58, 55, 229, 11, ink);
+  const charge = clamp(1 - f.specialCooldown / stats[f.hero].cooldown, 0, 1);
+
+  if (charge > 0) {
+    plaque(c, 63, 59, 218 * charge + 2, 5, charge === 1 ? sun : "#a3aeca");
+  }
+
+  if (f.guard < 100 || f.action === "shield") {
+    plaque(c, 58, 65, 229, 11, ink);
+    plaque(c, 63, 68, 220, 5, "#364662");
+    const guard = clamp(f.guard / 100, 0, 1);
+
+    if (guard > 0) {
+      plaque(c, 63, 68, 218 * guard + 2, 5, guard < 0.3 ? "#ff5c47" : "#68edff");
+    }
+  }
+};
 
 const fighterHud = (c: Pen, m: Match, p: Player, label: string, stacked: boolean) => {
   const f = m.fighters[p];
@@ -78,12 +100,7 @@ const fighterHud = (c: Pen, m: Match, p: Player, label: string, stacked: boolean
   plaque(c, -18, -2, 318, 70, ink);
   plaque(c, -10, 0, 303, 61, "#26354c");
   plaque(c, -10, 1, 298, 60, "#111d31");
-  plaque(c, 58, 55, 229, 11, ink);
-  const charge = clamp(1 - f.specialCooldown / cooldown[f.hero], 0, 1);
-
-  if (charge > 0) {
-    plaque(c, 63, 59, 218 * charge + 2, 5, charge === 1 ? sun : "#a3aeca");
-  }
+  meters(c, f);
 
   c.beginPath();
   c.arc(23, 32, 43, 0, Math.PI * 2);
@@ -220,81 +237,170 @@ const roundMessage = (c: Pen, m: Match, count: number, end: number) => {
   }
 };
 
+const backdrop = (c: Pen, m: Match, reduced: boolean) => {
+  const bg = stageArt.get(m.stage);
+
+  if (bg && bg.naturalWidth > 0) {
+    c.drawImage(bg, 0, 0, 1280, 720);
+  } else {
+    c.fillStyle = "#679ab2";
+    c.fillRect(0, 0, 1280, 720);
+  }
+
+  const haze = c.createLinearGradient(0, 0, 0, 720);
+  haze.addColorStop(0, "#060b2508");
+  haze.addColorStop(0.43, "#2438630c");
+  haze.addColorStop(0.77, m.stage === "moon" ? "#29154223" : "#12274739");
+  haze.addColorStop(1, "#10203d44");
+  c.fillStyle = haze;
+  c.fillRect(0, 0, 1280, 720);
+
+  if (!reduced) {
+    petals(c, m.tick, m.stage === "moon");
+  }
+};
+
+const terrain = (c: Pen, m: Match, reduced: boolean) => {
+  drawPlatforms(c, m.stage, reduced ? 0 : m.tick);
+
+  for (const f of m.fighters) {
+    if (f.action !== "ko") {
+      shadow(c, m, f);
+      const halo = c.createRadialGradient(f.x, f.y - 56, 22, f.x, f.y - 56, 98);
+      halo.addColorStop(0, "#fffbe27a");
+      halo.addColorStop(1, "#fffbe200");
+      c.fillStyle = halo;
+      c.fillRect(f.x - 98, f.y - 154, 196, 196);
+    }
+  }
+};
+
+export const drawShowcase = (c: Pen, m: Match, reduced: boolean) => {
+  c.save();
+  backdrop(c, m, reduced);
+  terrain(c, m, reduced);
+
+  for (const f of m.fighters) {
+    if (f.action !== "ko") {
+      drawFighter(c, f, m.tick);
+    }
+  }
+
+  c.restore();
+};
+
+const neutralCamera = { x: 640, y: 360, zoom: 1 };
+
+const track = (previous: typeof neutralCamera, m: Match) => {
+  const [a, b] = m.fighters;
+  const heights = stages[m.stage].map((platform) => platform.y);
+  const left = clamp(Math.min(a.x, b.x) - 226, 0, 1280);
+  const right = clamp(Math.max(a.x, b.x) + 226, 0, 1280);
+  const highestLedge = Math.min(...heights);
+  const lowestLedge = Math.max(...heights);
+  const feet = Math.max(a.y, b.y);
+  const top = Math.max(0, Math.min(Math.min(a.y, b.y) - 256, highestLedge - 96));
+  const bottom = Math.min(720, Math.max(feet + 112, Math.min(feet + 216, lowestLedge + 38)));
+  const limit = Math.min(1280 / (right - left), 720 / (bottom - top));
+  const separation = Math.hypot(a.x - b.x, (a.y - b.y) * 1.45);
+
+  const target =
+    a.action === "ko" || b.action === "ko"
+      ? 1
+      : Math.min(limit, 1 + clamp((935 - separation) / 1290, 0, 0.53));
+
+  const zoom = Math.min(
+    limit,
+    previous.zoom + (target - previous.zoom) * (target < previous.zoom ? 0.18 : 0.045),
+  );
+
+  const pan = (center: number, focus: number, min: number, max: number, span: number) => {
+    const half = span / (2 * zoom);
+
+    return clamp(
+      center + (focus - center) * 0.1,
+      Math.max(half, max - half),
+      Math.min(span - half, min + half),
+    );
+  };
+
+  const x = pan(previous.x, (a.x + b.x) / 2, left, right, 1280);
+  const y = pan(previous.y, (a.y + b.y) / 2 - 108, top, bottom, 720);
+
+  return { x, y, zoom };
+};
+
 export class Arena {
   private readonly effects = new Effects();
   private shake = 0;
-  private zoom = 1;
-  private offset = 0;
-  reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private camera = neutralCamera;
+  private reducedOverride?: boolean;
+
+  get reduced() {
+    return this.reducedOverride ?? reducedMotion.matches;
+  }
+
+  set reduced(value: boolean) {
+    this.reducedOverride = value;
+
+    if (value) {
+      this.resetCamera();
+    }
+  }
+
+  private resetCamera() {
+    this.camera = neutralCamera;
+    this.shake = 0;
+  }
+
   update(m: Match, events: CombatEvent[]) {
     this.effects.update(m, events);
 
     if (this.reduced) {
+      this.resetCamera();
+
       return;
     }
 
     this.shake *= 0.72;
 
     for (const e of events) {
-      if (e.type === "ko") {
+      if (e.type === "ko" || e.type === "break") {
         this.shake = 12;
       }
 
       if (e.type === "hit") {
-        this.shake = 4 + (e.power ?? 0) * 6;
+        this.shake = 4 + (e.power ?? 0) * 7;
       }
     }
 
-    const [a, b] = m.fighters;
-
-    const edge = Math.min(
-      a.x,
-      b.x,
-      1280 - a.x,
-      1280 - b.x,
-      a.y - 144,
-      b.y - 144,
-      710 - a.y,
-      710 - b.y,
-    );
-
-    const scale = 1 + clamp(Math.min(zoomForDistance(a, b), edge / 910), 0, 0.16);
-    this.zoom += (scale - this.zoom) * (scale < this.zoom ? 0.25 : 0.045);
-    const range = 630 * (this.zoom - 1);
-    const target = clamp((640 - (a.x + b.x) / 2) * 0.6, -range, range);
-    this.offset = clamp(this.offset + (target - this.offset) * 0.07, -range, range);
+    this.camera = track(this.camera, m);
   }
-  draw(c: Pen, m: Match, mode: Mode, side: Player, count: number, end: number) {
-    c.save();
-    const bg = stageArt.get(m.stage);
 
-    if (bg && bg.naturalWidth > 0) {
-      c.drawImage(bg, 0, 0, 1280, 720);
-    } else {
-      c.fillStyle = "#679ab2";
-      c.fillRect(0, 0, 1280, 720);
+  draw(c: Pen, m: Match, mode: Mode, side: Player, count: number, end: number, path: Point[] = []) {
+    c.save();
+
+    if (this.reduced) {
+      this.resetCamera();
     }
 
-    if (!this.reduced) {
-      petals(c, m.tick, m.stage === "moon");
-    }
-
+    const { x, y, zoom } = this.camera;
     c.save();
-    c.translate(
-      640 + this.offset + this.shake * Math.cos(m.tick * 2),
-      360 + this.shake * Math.sin(m.tick * 2.4),
-    );
-    c.scale(this.zoom, this.zoom);
+    const depth = 1 + (zoom - 1) * 0.24;
+    c.translate(640 + 0.24 * zoom * (640 - x), 360 + 0.24 * zoom * (360 - y));
+    c.scale(depth, depth);
     c.translate(-640, -360);
-    drawPlatforms(c, m.stage, m.tick);
+    backdrop(c, m, this.reduced);
+    c.restore();
 
-    for (const f of m.fighters) {
-      if (f.action !== "ko") {
-        shadow(c, m, f);
-      }
-    }
+    c.save();
+    c.translate(640 + this.shake * Math.cos(m.tick * 2), 360 + this.shake * Math.sin(m.tick * 2.4));
+    c.scale(zoom, zoom);
+    c.translate(-x, -y);
+    terrain(c, m, this.reduced);
 
-    this.effects.behind(c, m);
+    this.effects.behind(c, m, this.reduced);
+    drawPath(c, path);
 
     for (const [i, f] of m.fighters.entries()) {
       if (f.action === "ko") {
@@ -320,11 +426,3 @@ export class Arena {
     c.restore();
   }
 }
-
-const zoomForDistance = (a: Fighter, b: Fighter) => {
-  if (a.action === "ko" || b.action === "ko") {
-    return 0;
-  }
-
-  return (850 - Math.abs(a.x - b.x)) / 2750;
-};

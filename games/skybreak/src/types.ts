@@ -19,15 +19,21 @@ export interface Input {
   attack: boolean;
   special: boolean;
   dodge: boolean;
+  shield: boolean;
+  grab: boolean;
+  smash: boolean;
 }
 
 export const neutral: Input = {
   attack: false,
   dodge: false,
   down: false,
+  grab: false,
   jump: false,
   left: false,
   right: false,
+  shield: false,
+  smash: false,
   special: false,
   up: false,
 };
@@ -39,6 +45,9 @@ export type Action =
   | "fall"
   | "hurt"
   | "dodge"
+  | "shield"
+  | "grab"
+  | "smash"
   | "attack"
   | "up"
   | "down"
@@ -62,6 +71,13 @@ export interface Fighter {
   invuln: number;
   specialCooldown: number;
   dodgeCooldown: number;
+  guard: number;
+  guardDelay: number;
+  smashDir: -1 | 0 | 1;
+  fastFall: boolean;
+  jumpCut: boolean;
+  respawnHeld: boolean;
+  queuedAttack: number;
   canRecover: boolean;
   jumps: number;
   coyote: number;
@@ -97,7 +113,20 @@ export const stages: Record<Stage, Platform[]> = {
 };
 
 export interface CombatEvent {
-  type: "hit" | "special" | "swing" | "jump" | "land" | "ko" | "respawn" | "dodge" | "recovery";
+  type:
+    | "hit"
+    | "special"
+    | "swing"
+    | "jump"
+    | "land"
+    | "ko"
+    | "respawn"
+    | "dodge"
+    | "recovery"
+    | "block"
+    | "break"
+    | "grab"
+    | "smash";
   x: number;
   y: number;
   player: Player;

@@ -107,6 +107,24 @@ export const select = (press = true) => {
 
 export const cue = (event: CombatEvent) => {
   switch (event.type) {
+    case "block": {
+      play("pick", 0.9, 0.78);
+      play("smack", 0.5, 1.7);
+      break;
+    }
+
+    case "break": {
+      play("pick", 1.1, 0.48);
+      play("smack", 1, 0.65);
+      break;
+    }
+
+    case "smash":
+    case "grab": {
+      play("swipe", 0.68, event.type === "smash" ? 0.63 : 1.35);
+      break;
+    }
+
     case "hit": {
       play("smack", 1.1, 1.13 - (event.power ?? 0.3) * 0.44);
       break;

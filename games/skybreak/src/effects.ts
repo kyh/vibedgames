@@ -115,10 +115,72 @@ const signature = (c: Pen, f: Fighter, phase: number) => {
   }
 };
 
+const smash = (c: Pen, f: Fighter, phase: number) => {
+  const pal = aura[f.hero];
+  const high = f.smashDir < 0;
+  c.translate(0, high ? -46 : -23);
+
+  if (f.smashDir === 0) {
+    c.translate(0, -18);
+    c.scale(1.32, 1.22);
+    paint(
+      c,
+      pal.edge,
+      "M18 -36 L73 -32 L41 -46 L94 -20 L86 -34 L119 -2 L50 33 L65 16 L19 27 L44 9 L96 0 Z",
+      1,
+    );
+    paint(c, pal.light, "M32 -29 L92 -13 L77 -26 L113 -2 L60 22 L81 9 L34 14 L97 0 Z");
+    paint(c, white, "M60 -3 L81 -6 L72 -13 L112 -2 L84 6 L86 3 L47 6 Z");
+    slash(c, pal, phase);
+
+    return;
+  }
+
+  if (!high) {
+    c.translate(0, 10);
+  }
+
+  for (const dir of [-1, 1]) {
+    c.save();
+    c.scale(dir, 1);
+
+    if (high) {
+      c.rotate(-0.96);
+      c.scale(1.24, 0.94);
+    } else {
+      c.scale(1.31, -0.73);
+    }
+
+    paint(c, pal.edge, "M39 -4 L26 22 L62 8 L50 18 L103 2 L45 -13 L58 -4 Z", 1.5);
+    paint(c, pal.light, "M44 4 L42 11 L97 3 L54 -6 L70 0 Z");
+    slash(c, pal, high ? phase : phase * 0.6);
+    c.restore();
+  }
+};
+
 const striking = (c: Pen, f: Fighter, phase: number, reach: number) => {
   const pal = aura[f.hero];
 
   switch (f.action) {
+    case "grab": {
+      c.translate(54, -48);
+      const pinch = f.hit ? 1 - phase * 0.7 : 1 + phase * 0.23;
+      c.scale(pinch, pinch);
+      glow(c, 0, 0, 35, pal.light);
+      paint(
+        c,
+        white,
+        "M-6 -30 Q21 -33 24 -12 L16 -16 L14 -8 Q13 -22 -6 -30 M-6 30 Q21 33 24 12 L16 16 L14 8 Q13 22 -6 30",
+        1.5,
+      );
+      break;
+    }
+
+    case "smash": {
+      smash(c, f, phase);
+      break;
+    }
+
     case "attack": {
       c.translate(0, -48);
       c.scale(reach / 106, 0.89);
@@ -169,6 +231,16 @@ const actionLight = (c: Pen, f: Fighter) => {
     const phase = Math.min(1, frame / active);
     c.globalAlpha *= Math.min(1, (active + 4 - frame) / 6);
     striking(c, f, phase, reach);
+  } else if (f.action === "smash") {
+    const progress = f.frame / startup;
+    const pal = aura[f.hero];
+    c.translate(-35, f.smashDir > 0 ? -81 : -32);
+    c.globalAlpha *= progress;
+    glow(c, 0, 0, 56, pal.light);
+    const radius = 54 - 38 * progress;
+    ring(c, pal.light, radius, radius, 3);
+    c.rotate(progress * 1.4);
+    paint(c, white, "M0 -36 L4 -3 L28 0 L3 3 L0 34 L-2 3 L-28 0 L-2 -3 Z");
   } else if (f.action === "special") {
     const progress = f.frame / startup;
     const pal = aura[f.hero];
@@ -177,6 +249,42 @@ const actionLight = (c: Pen, f: Fighter) => {
     c.scale(progress, progress);
     c.rotate(progress * 2);
     paint(c, white, "M0 -26 L4 -3 L19 0 L3 3 L0 24 L-2 3 L-19 0 L-2 -3 Z");
+  }
+
+  c.restore();
+};
+
+const shield = (c: Pen, f: Fighter) => {
+  const danger = f.guard < 30;
+  const rim = danger ? "#ff583d" : "#35deff";
+  const radius = 53 + f.guard * 0.11;
+  c.save();
+  c.translate(f.x, f.y - 52);
+  const glass = c.createRadialGradient(0, 0, 0, 0, 0, radius);
+  glass.addColorStop(0, `${rim}06`);
+  glass.addColorStop(0.72, `${rim}29`);
+  glass.addColorStop(0.96, `${rim}aa`);
+  glass.addColorStop(1, "#f6fcffcd");
+  c.beginPath();
+  c.arc(0, 0, radius, 0, turn);
+  c.fillStyle = glass;
+  c.fill();
+  ring(c, ink, radius, radius, 4);
+  ring(c, rim, radius - 1, radius - 1, 3);
+  c.scale(radius / 64, radius / 64);
+  paint(
+    c,
+    white,
+    "M-59 -7 Q-54 -55 -7 -59 Q-34 -55 -36 -36 L-44 -35 Z M29 50 L47 24 L57 14 Q52 38 29 50",
+  );
+
+  if (danger) {
+    paint(
+      c,
+      "#ffefd4",
+      "M51 -34 L37 -25 L48 -14 L21 1 L40 -14 L29 -24 Z M-55 23 L-35 19 L-45 33 L-18 33 L-51 37 L-41 23 Z",
+      0.8,
+    );
   }
 
   c.restore();
@@ -280,6 +388,78 @@ const sparks = (c: Pen, age: number, pal: Palette, count: number) => {
   }
 
   c.restore();
+};
+
+const heavyImpact = (c: Pen, age: number, power: number, pal: Palette) => {
+  if (power < 0.78 || age >= 13) {
+    return;
+  }
+
+  c.save();
+  c.globalAlpha *= (1 - age / 13) * power;
+  const focus = c.createRadialGradient(0, 0, 25, 0, 0, 530);
+  focus.addColorStop(0, "#ffedf53a");
+  focus.addColorStop(0.55, "#2606379c");
+  focus.addColorStop(1, "#10061ac2");
+  c.fillStyle = focus;
+  c.fillRect(-1400, -820, 2800, 1640);
+
+  for (let i = 0; i < 24; i += 1) {
+    c.rotate(turn / 24);
+    c.save();
+    c.translate(104 + age * 8 + ((i * 77) % 138), 0);
+    c.scale(0.8 + 0.16 * (i % 3), 0.75 + 0.25 * (i % 5));
+    paint(c, i % 3 === 0 ? ink : pal.edge, "M0 0 L455 -16 L816 12 Z");
+    paint(c, white, "M5 0 L412 -3 L409 3 Z");
+    c.restore();
+  }
+
+  c.rotate(-0.42);
+
+  for (let i = 0; i < 2; i += 1) {
+    c.rotate(Math.PI);
+    paint(
+      c,
+      "#ef2634",
+      "M-5 -6 L129 -24 L116 -3 L251 -9 L213 1 L407 10 L153 15 L182 4 L86 12 L105 -8 L-2 13 Z",
+      4,
+    );
+    paint(
+      c,
+      "#ffdf6e",
+      "M4 1 L119 -16 L104 4 L214 -6 L191 3 L373 10 L165 10 L188 0 L96 9 L111 -11 Z",
+    );
+  }
+
+  c.restore();
+};
+
+const guardImpact = (c: Pen, age: number, broken: boolean) => {
+  c.translate(0, -52);
+
+  if (!broken) {
+    c.globalAlpha *= 1 - age / 11;
+    c.translate(46, 0);
+    c.scale(0.52, 0.75);
+    sparks(c, age, { edge: ink, light: "#72eeff" }, 9);
+    ring(c, white, 21 + age * 4, 21 + age * 4, 6 - age * 0.5);
+
+    return;
+  }
+
+  c.globalAlpha *= 1 - age / 26;
+  glow(c, 0, 0, 98, "#ef4339");
+  ring(c, white, 54 + 3 * age, 54 + 3 * age, 4 - age / 7);
+
+  for (let i = 0; i < 14; i += 1) {
+    c.rotate(turn / 14);
+    c.save();
+    c.translate(45 + age * (2 + (i % 5)), 0);
+    c.rotate(age * 0.16 + i);
+    paint(c, i % 2 === 0 ? "#ff684d" : "#7ffaff", "M-5 -8 L8 -6 L-2 19 L-10 2 Z", 1.5);
+    paint(c, white, "M-5 -8 L7 -6 L-4 -1 L-3 12 Z");
+    c.restore();
+  }
 };
 
 const impact = (c: Pen, age: number, power: number, pal: Palette) => {
@@ -405,13 +585,17 @@ interface Burst {
 }
 
 const duration = {
+  block: 11,
+  break: 26,
   dodge: 0,
+  grab: 0,
   hit: 18,
   jump: 17,
   ko: 31,
   land: 17,
   recovery: 17,
   respawn: 28,
+  smash: 0,
   special: 0,
   swing: 0,
 };
@@ -435,19 +619,24 @@ export class Effects {
     }
   }
 
-  behind(c: Pen, m: Match) {
+  behind(c: Pen, m: Match, reduced = false) {
     c.save();
     c.lineJoin = "round";
 
     for (const { age, event, pal } of this.bursts) {
-      if (event.type === "ko" || event.type === "hit") {
+      if (event.type === "ko" || event.type === "block" || event.type === "break") {
         continue;
       }
 
       c.save();
       c.translate(event.x, event.y);
 
-      if (event.type === "respawn") {
+      if (event.type === "hit") {
+        if (!reduced) {
+          c.scale(event.dir, 1);
+          heavyImpact(c, age, event.power ?? 0, pal);
+        }
+      } else if (event.type === "respawn") {
         rebirth(c, age, pal);
       } else {
         dust(c, age, event.type !== "land");
@@ -472,7 +661,11 @@ export class Effects {
     c.lineJoin = "round";
 
     for (const f of m.fighters) {
-      actionLight(c, f);
+      if (f.action === "shield") {
+        shield(c, f);
+      } else {
+        actionLight(c, f);
+      }
     }
 
     for (const { age, event, pal } of this.bursts) {
@@ -482,6 +675,10 @@ export class Effects {
         c.translate(event.x - event.dir * 15, event.y);
         c.scale(event.dir, 1);
         impact(c, age, event.power ?? 0.45, pal);
+      } else if (event.type === "block" || event.type === "break") {
+        c.translate(event.x, event.y);
+        c.scale(event.dir, 1);
+        guardImpact(c, age, event.type === "break");
       } else if (event.type === "ko") {
         edgeBlast(c, event, age);
       }

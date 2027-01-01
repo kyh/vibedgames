@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { cpuInput } from "../src/cpu.ts";
 import { createMatch, floor, move, step } from "../src/sim.ts";
 import { heroes, neutral, stages } from "../src/types.ts";
-import type { Hero, Match, Stage } from "../src/types.ts";
+import type { Hero, Match, Projectile, Stage } from "../src/types.ts";
 
 const wait = (m: Match, frames: number) => {
   for (let i = 0; i < frames; i += 1) {
@@ -21,6 +21,261 @@ const duel = (hero: Hero = "kiro", distance = 77) => {
 const leap = { ...neutral, jump: true };
 const rise = { ...neutral, special: true, up: true };
 const strike = { ...neutral, attack: true };
+const shield = { ...neutral, shield: true };
+const smash = { ...neutral, smash: true };
+const grab = { ...neutral, grab: true };
+const down = { ...neutral, down: true };
+
+test("a jump and strike on one frame both fire, and releasing jump shortens the arc", () => {
+  const m = duel();
+  step(m, { ...leap, attack: true }, neutral);
+  assert.deepEqual(
+    m.events.map((e) => e.type),
+    ["jump", "swing"],
+  );
+  const [a, b] = m.fighters;
+  assert.equal(a.jumps, 1);
+  wait(m, move("kiro", "attack").startup);
+  assert.ok(b.damage > 0);
+
+  const apex = (hold: number) => {
+    const state = duel();
+    const [f] = state.fighters;
+    const start = f.y;
+    let height = 0;
+
+    for (let i = 0; i < 35; i += 1) {
+      step(state, i < hold ? leap : neutral, neutral);
+      height = Math.max(height, start - f.y);
+    }
+
+    return height;
+  };
+
+  assert.ok(apex(1) < apex(6));
+  assert.ok(apex(6) < apex(20));
+});
+
+test("a fast fall needs a fresh press and does not drop through the landing", () => {
+  const m = duel();
+  const [f] = m.fighters;
+  const [, ledge] = stages.summit;
+  assert.ok(ledge);
+  f.x = ledge.x + ledge.w / 2;
+  f.y = ledge.y - 150;
+  f.vy = -3;
+  f.grounded = false;
+
+  for (let i = 0; i < 8; i += 1) {
+    step(m, down, neutral);
+  }
+
+  assert.ok(!f.fastFall && f.vy > 0);
+  step(m, neutral, neutral);
+  step(m, down, neutral);
+  assert.ok(f.fastFall);
+
+  for (let i = 0; i < 20; i += 1) {
+    step(m, down, neutral);
+  }
+
+  assert.ok(f.grounded && !f.fastFall);
+  assert.equal(f.y, ledge.y);
+  wait(m, 1);
+  step(m, { ...down, smash: true }, neutral);
+  assert.equal(f.action, "smash");
+  assert.equal(f.y, ledge.y);
+});
+
+test("holding strike through a ring-out preserves respawn protection until a fresh attack", () => {
+  const m = duel();
+  m.fighters[0].y = 800;
+
+  for (let i = 0; i < 70; i += 1) {
+    step(m, strike, neutral);
+  }
+
+  const [f] = m.fighters;
+  assert.ok(f.invuln > 0);
+  assert.equal(f.action, "idle");
+  step(m, neutral, neutral);
+  step(m, strike, neutral);
+  assert.equal(f.invuln, 0);
+  assert.equal(f.action, "attack");
+});
+
+test("shields absorb strikes and projectiles, then recharge while released", () => {
+  for (const ranged of [false, true]) {
+    const m = ranged ? duel("kage", 420) : duel();
+    const [, f] = m.fighters;
+    step(m, ranged ? { ...neutral, special: true } : strike, shield);
+    let blocks = 0;
+
+    for (let i = 0; i < 55; i += 1) {
+      step(m, neutral, shield);
+      blocks += m.events.filter((e) => e.type === "block" && e.player === 1).length;
+    }
+
+    assert.equal(blocks, 1);
+    assert.equal(m.shots.length, 0);
+    assert.equal(f.damage, 0);
+    assert.ok(f.guard > 0 && f.guard < 70);
+    const remaining = f.guard;
+    wait(m, 15);
+    assert.equal(f.guard, remaining);
+    wait(m, 160);
+    assert.equal(f.guard, 100);
+  }
+});
+
+test("sustained guard breaks and exposes the fighter to a follow-up", () => {
+  const m = duel();
+  const [, f] = m.fighters;
+
+  for (let i = 0; i < 240 && !f.stun; i += 1) {
+    step(m, neutral, shield);
+  }
+
+  assert.ok(m.events.some((e) => e.type === "break"));
+  assert.equal(f.guard, 0);
+  assert.ok(f.stun > 40);
+  step(m, strike, shield);
+  wait(m, move("kiro", "attack").startup);
+  assert.ok(f.damage > 0);
+});
+
+test("directional shield rolls, airborne shield dodges, and neither repeats when held", () => {
+  const roll = duel();
+  const [f] = roll.fighters;
+  step(roll, shield, neutral);
+  const left = { ...shield, left: true };
+  step(roll, left, neutral);
+  assert.ok(f.vx < 0 && f.invuln > 0);
+  assert.equal(f.action, "dodge");
+
+  for (let i = 0; i < 50; i += 1) {
+    step(roll, left, neutral);
+    assert.ok(!roll.events.some((e) => e.type === "dodge"));
+  }
+
+  assert.equal(f.action, "shield");
+  const air = duel();
+  step(air, leap, neutral);
+  step(air, shield, neutral);
+  assert.equal(air.fighters[0].action, "dodge");
+  assert.ok(air.fighters[0].invuln > 0);
+});
+
+test("a close grab throws through a shield but a distant grab misses", () => {
+  for (const distance of [66, 116]) {
+    const m = duel("bao", distance);
+    step(m, grab, shield);
+
+    for (let i = 0; i < move("bao", "grab").startup; i += 1) {
+      step(m, neutral, shield);
+    }
+
+    const [a, b] = m.fighters;
+    assert.equal(a.hit, distance === 66);
+    assert.equal(b.damage > 0 && b.vx > 0 && b.vy < 0, distance === 66);
+  }
+});
+
+test("smashes wind up longer, launch harder, and lock the aim on the initial press", () => {
+  const heavy = move("kiro", "smash");
+  const light = move("kiro", "attack");
+  assert.ok(heavy.startup > light.startup && heavy.duration > light.duration);
+  const basic = duel();
+  step(basic, strike, neutral);
+  wait(basic, light.startup);
+  const speeds = [];
+
+  for (const dir of [-1, 0, 1]) {
+    const m = duel();
+    step(m, { ...smash, down: dir > 0, up: dir < 0 }, neutral);
+    wait(m, heavy.startup - 1);
+    const [a, b] = m.fighters;
+    assert.equal(a.smashDir, dir);
+    assert.equal(b.damage, 0);
+    wait(m, 1);
+    assert.ok(b.damage > basic.fighters[1].damage);
+    speeds.push(b.vy);
+
+    if (dir === 0) {
+      assert.ok(b.vx > basic.fighters[1].vx);
+    }
+  }
+
+  assert.deepEqual(
+    speeds,
+    speeds.toSorted((a, b) => a - b),
+  );
+});
+
+test("a rising special can start from the floor and resets only after landing", () => {
+  const m = duel("kiro", 260);
+  const [f] = m.fighters;
+  step(m, rise, neutral);
+  assert.ok(!f.grounded && !f.canRecover && f.vy < 0);
+  wait(m, 33);
+  step(m, rise, neutral);
+  assert.ok(!m.events.some((e) => e.type === "recovery"));
+  wait(m, 50);
+  assert.ok(f.grounded && f.canRecover);
+});
+
+test("CPU keeps a shield up against an incoming shot and releases as the threat passes", () => {
+  const m = duel("kage", 310);
+  const [, fighter] = m.fighters;
+  step(m, neutral, shield);
+
+  for (const sign of [-1, 1]) {
+    const shot: Projectile = {
+      player: 0,
+      vx: sign * 13,
+      x: fighter.x - sign * 90,
+      y: fighter.y - 45,
+    };
+
+    m.shots = [shot];
+    assert.ok(cpuInput(m, "hard").shield);
+    shot.vx *= -1;
+    assert.ok(!cpuInput(m, "hard").shield);
+  }
+});
+
+test("CPU counters a passive shield with a grab", () => {
+  const m = duel();
+
+  for (let i = 0; i < 60; i += 1) {
+    step(m, shield, cpuInput(m, "hard"));
+
+    if (m.events.some((e) => e.type === "hit" && e.player === 1)) {
+      break;
+    }
+  }
+
+  const [a, b] = m.fighters;
+  assert.equal(b.action, "grab");
+  assert.ok(a.damage > 0);
+});
+
+test("CPU drops to the target after finishing a move on a high platform", () => {
+  const m = duel();
+  const [, ledge] = stages.summit;
+  assert.ok(ledge);
+  const [a, b] = m.fighters;
+  a.x = ledge.x + 60;
+  b.x = a.x;
+  b.y = ledge.y;
+  step(m, neutral, smash);
+
+  for (let i = 0; i < 80; i += 1) {
+    step(m, neutral, cpuInput(m, "normal"));
+  }
+
+  assert.ok(b.y > ledge.y);
+});
 
 test("jump through a ledge from below, land, then drop to the floor", () => {
   const m = duel();
@@ -30,7 +285,11 @@ test("jump through a ledge from below, land, then drop to the floor", () => {
   f.x = ledge.x + ledge.w / 2;
   step(m, leap, neutral);
   assert.equal(m.events[0]?.type, "jump");
-  wait(m, 24);
+
+  for (let i = 0; i < 24; i += 1) {
+    step(m, leap, neutral);
+  }
+
   assert.ok(f.y < ledge.y);
   wait(m, 20);
   assert.equal(f.y, ledge.y);

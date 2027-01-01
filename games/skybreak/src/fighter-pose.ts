@@ -180,8 +180,60 @@ const special = (base: Pose, f: Fighter, reach: number) => {
   }
 };
 
+const smash = (base: Pose, f: Fighter) => {
+  if (f.smashDir < 0) {
+    return {
+      ...base,
+      hips: [0, -33],
+      lean: -0.12,
+      left: [-39, -95],
+      right: [34, -104],
+      tilt: -0.44,
+    } satisfies Pose;
+  }
+
+  if (f.smashDir > 0) {
+    return {
+      ...base,
+      back: [-36, -9],
+      front: [38, -9],
+      hips: [-4, -17],
+      lean: 0.43,
+      left: [-32, -19],
+      right: [46, -18],
+      tilt: 0.32,
+    } satisfies Pose;
+  }
+
+  return {
+    ...base,
+    back: [-28, -9],
+    front: [35, -7],
+    hips: [12, -22],
+    lean: 0.82,
+    left: [65, -29],
+    right: [86, -48],
+    tilt: 0.16,
+  } satisfies Pose;
+};
+
 const strike = (base: Pose, f: Fighter, reach: number) => {
   switch (f.action) {
+    case "smash": {
+      return smash(base, f);
+    }
+
+    case "grab": {
+      return {
+        ...base,
+        hips: [6, -24],
+        lean: 0.53,
+        left: [48, -36],
+        right: [54, -59],
+        tilt: -0.14,
+      } satisfies Pose;
+    }
+
     case "up":
     case "recovery": {
       return {
@@ -237,7 +289,13 @@ const windUp = (f: Fighter, base: Pose) => {
     tilt: 0.13,
   };
 
-  if (f.action === "special" && f.hero === "bao") {
+  if (f.action === "smash") {
+    wind.hips = [-8, -17];
+    wind.lean = f.smashDir === 0 ? -0.69 : 0.18;
+    wind.left = [-36, f.smashDir > 0 ? -81 : -30];
+    wind.right = [34, f.smashDir > 0 ? -90 : -28];
+    wind.tilt = f.smashDir * 0.27;
+  } else if (f.action === "special" && f.hero === "bao") {
     wind.lean = -0.1;
     wind.left = [-41, -87];
     wind.right = [41, -87];
@@ -257,7 +315,18 @@ const windUp = (f: Fighter, base: Pose) => {
 };
 
 const followThrough = (pose: Pose, f: Fighter, amount: number) => {
-  if (f.action === "attack") {
+  if (f.action === "grab" && f.hit) {
+    pose.left[1] -= amount * 26;
+    pose.right[0] += amount * 22;
+    pose.right[1] -= amount * 21;
+    pose.tilt -= amount * 0.2;
+  } else if (f.action === "smash") {
+    pose.lean -= amount * 0.18;
+    pose.tilt -= amount * 0.2;
+    pose.left[0] -= amount * (f.smashDir === 0 ? 5 : 17);
+    pose.right[0] += amount * 12;
+    pose.right[1] -= amount * (f.smashDir > 0 ? 0 : 16);
+  } else if (f.action === "attack") {
     pose.right[1] -= 9 * amount;
     pose.lean += 0.14 * amount;
     pose.tilt -= 0.11 * amount;
@@ -317,6 +386,19 @@ export const poseFor = (f: Fighter, tick: number) => {
       return dodge(base, f);
     }
 
+    case "shield": {
+      return {
+        ...base,
+        hips: [-4, -19],
+        lean: 0.17,
+        left: [18, -45],
+        right: [37, -62],
+        tilt: 0.14,
+      } satisfies Pose;
+    }
+
+    case "grab":
+    case "smash":
     case "attack":
     case "down":
     case "up":

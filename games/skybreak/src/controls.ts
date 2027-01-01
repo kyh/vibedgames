@@ -3,18 +3,10 @@ import { PhysicalGamepad } from "@vibedgames/gamepad";
 import { neutral } from "./types.ts";
 import type { Input, Player } from "./types.ts";
 
-export const bindings = [
-  ["Move", "A / D", "← / →", "Left stick"],
-  ["Aim up / drop", "W / S", "↑ / ↓", "Up / Down"],
-  ["Jump twice", "Space", "Enter", "A"],
-  ["Strike", "J", "1", "X"],
-  ["Special", "K", "2", "B"],
-  ["Dodge", "L", "3", "RB"],
-  ["Recover", "W + K", "↑ + 2", "Up + B"],
-];
+import { layouts, bindings } from "./keyboard.ts";
 
 export const CONTROLS: ControlsManifest = [
-  ...bindings.flatMap<ControlsManifest[number]>(([action = "", one = "", two = "", pad = ""]) => [
+  ...bindings().flatMap<ControlsManifest[number]>(([action = "", one = "", two = "", pad = ""]) => [
     { action, input: one, method: "keys" },
     { action: `P2 ${action}`, input: two, method: "keys" },
     { action, input: pad, method: "controller" },
@@ -42,30 +34,6 @@ const pads = [0, 1].map(
     }),
 );
 
-const layouts: Record<Player, Record<keyof Input, string>> = [
-  {
-    attack: "KeyJ",
-    dodge: "KeyL",
-    down: "KeyS",
-    jump: "Space",
-    left: "KeyA",
-    right: "KeyD",
-    special: "KeyK",
-    up: "KeyW",
-  },
-  {
-    attack: "Digit1",
-    dodge: "Digit3",
-    down: "ArrowDown",
-    jump: "Enter",
-    left: "ArrowLeft",
-    right: "ArrowRight",
-    special: "Digit2",
-    up: "ArrowUp",
-  },
-];
-
-export const playKeys = new Set(Object.values(layouts).flatMap((layout) => Object.values(layout)));
 const code = (key: string) => key.replace("NumpadEnter", "Enter").replace("Numpad", "Digit");
 
 export const pressKey = (key: string) => {
@@ -131,9 +99,12 @@ export const readInput = (player: Player, local: boolean) => {
   return {
     ...neutral,
     attack: pressed("attack", "x"),
-    dodge: pressed("dodge", "rb") || Boolean(pad?.isButtonDown("lb")),
+    dodge: pressed("dodge", "rb"),
+    grab: pressed("grab", "lb"),
+    shield: pressed("shield", "lt") || Boolean(pad?.isButtonDown("rt")),
+    smash: pressed("smash", "y"),
     down: pressed("down", "down") || y > 0.4,
-    jump: pressed("jump", "a") || Boolean(pad?.isButtonDown("y")),
+    jump: pressed("jump", "a"),
     left: pressed("left", "left") || x < -0.28,
     right: pressed("right", "right") || x > 0.28,
     special: pressed("special", "b"),
@@ -150,7 +121,9 @@ export const setupTouch = (container: HTMLElement) => {
   <button type="button" data-key="jump">Jump</button>
   <button type="button" data-key="attack">Strike</button>
   <button type="button" data-key="special">Special</button>
-  <button type="button" data-key="dodge">Dodge</button>`;
+  <button type="button" data-key="shield">Shield</button>
+  <button type="button" data-key="smash">Smash</button>
+  <button type="button" data-key="grab">Grab</button>`;
   const stick = container.querySelector<HTMLElement>("#stick");
   const thumb = container.querySelector<HTMLElement>("#thumb");
 
