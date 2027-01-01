@@ -38,10 +38,11 @@ tall = P["height_meters"]
 model = None
 if IN.get("model_url"):
     objects, _ = import_model(IN["model_url"])
-    if not meshes(objects):
+    solid = [o for o in meshes(objects) if len(o.data.polygons)]
+    if not solid:
         fail("the model has no mesh")
-    low, high = bounds(objects)
-    model = Model(meshes(objects))
+    low, high = bounds(solid)
+    model = Model(solid)
 
 names = [name for name in ("front", "left", "back", "right") if IN.get(name + "_url")]
 if not names:
@@ -147,6 +148,7 @@ for i, (name, way, pic, metre, foot, middle, x0, z0, x1, z1) in enumerate(tiles)
             out, _ = model.seen(name, (h, w), zoom, x0, low.z + z0)
         else:
             out = sample(drawings[i], xx.ravel(), yy.ravel()).reshape(h, w, 3).astype(np.float32)
+            out[off] = 0.7
         ruled(out, name, way, x0, z0, x1, z1)
         drawn.append(out)
 if model:

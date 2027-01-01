@@ -32,6 +32,7 @@ from prelude import (
     write_result,
 )
 
+HEAD_PART = "vibedgames_head_part"
 HEAD_SHARE = 1 / 3  # most of the texture that the front of the head may take
 
 
@@ -154,7 +155,7 @@ def enlarge(o, source):
     tree = BVHTree.FromPolygons(
         [v.co for v in source.vertices], [p.vertices for p in source.polygons]
     )
-    marks = source.attributes["head"].data
+    marks = source.attributes[HEAD_PART].data
     spots = [tree.find_nearest(p.center)[2] for p in o.data.polygons]
     head = np.array([at is not None and marks[at].value > 0 for at in spots])
     area = grab(o.data.polygons, "area", 1).ravel()
@@ -193,7 +194,7 @@ for o in drawn:
     o.select_set(True)
     if o.data.users > 1:
         o.data = o.data.copy()
-    mark = o.data.attributes.new("head", "INT", "FACE").data
+    mark = o.data.attributes.new(HEAD_PART, "INT", "FACE").data
     bones = {bone.strip() for bone in o.name.split(".")[0].partition("@")[2].split(",")}
     mark.foreach_set("value", [int(bones == {"Head"})] * len(mark))
 if len(drawn) > 1:

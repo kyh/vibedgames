@@ -336,12 +336,12 @@ def find_joints(solid, given):
         return height, pit
 
     # Arms first: they say where the shoulders are, whatever the hat.
-    if all(s + n in J for s in SIDES for n in ARM):
-        height = np.mean([J[s + "Arm"][2] for s in SIDES])
-        pit = np.mean([abs(J[s + "Arm"][0] - mid) for s in SIDES])
-    else:
+    if not all(s + n in J for s in SIDES for n in ARM):
         height, pit = find_arms()
         J |= {n: np.array(at, float) for n, at in given.items()}
+    if any(s + "Arm" in given for s in SIDES):
+        height = np.mean([J[s + "Arm"][2] for s in SIDES])
+        pit = np.mean([abs(J[s + "Arm"][0] - mid) for s in SIDES])
     hip = 0.61 * height if hidden else max(crotch + 0.05, 0.6 * height)
 
     def leg(z, sign):
@@ -725,9 +725,16 @@ class Parts:
         self.tree = BVHTree.FromPolygons(points, faces)
 
     def arms(self):
-        """Whether both arms have parts that no bone of the body moves."""
-        own = [{NAMES[bone] for bone in rule} for rule in self.rules if rule]
-        return all(any(bones <= {s + n for n in ARM} for bones in own) for s in SIDES)
+        """Whether both arms are parts of their own, and not one skin with the body."""
+        named = [{NAMES[bone] for bone in rule} for rule in self.rules if rule]
+        for s in SIDES:
+            limb = {s + n for n in ("Shoulder", *ARM)}
+            own = [bones for bones in named if bones & limb]
+            if not all(bones <= limb for bones in own):
+                return False
+            if not {s + "Arm", s + "ForeArm"} <= set().union(*own):
+                return False
+        return 0 not in self.owner
 
     def rows(self, points):
         """Which rule holds for the part nearest to each point."""

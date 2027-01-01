@@ -109,7 +109,7 @@ class Model:
     picture, where a render of the same parts takes ten."""
 
     def __init__(self, objects):
-        corners, normals, colours, self.maps = [], [], [], []
+        corners, normals, colours, self.maps, known = [], [], [], [], {}
         depsgraph = bpy.context.evaluated_depsgraph_get()
         for o in objects:
             mesh = o.evaluated_get(depsgraph).to_mesh()
@@ -136,8 +136,10 @@ class Model:
                 if image is not None and image.size[0] and mesh.uv_layers:
                     uv = grab(mesh.uv_layers.active.data, "uv", 2)
                     paint[mine, :, :2] = uv[loops[mine]]
-                    picture[mine] = len(self.maps)
-                    self.maps.append(pixels(image)[..., :3])
+                    if image.name not in known:
+                        known[image.name] = len(self.maps)
+                        self.maps.append(pixels(image)[..., :3])
+                    picture[mine] = known[image.name]
                     continue
                 light = np.array(shader.inputs["Base Color"].default_value[:3])
                 curve = 1.055 * np.maximum(light, 1e-9) ** (1 / 2.4) - 0.055

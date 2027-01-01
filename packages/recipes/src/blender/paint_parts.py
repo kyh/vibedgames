@@ -103,6 +103,7 @@ def spilled(likely, part, mine):
     """Where a neighbour's paint runs on over a part. An eye's pupil may be as dark as a brow, but
     it doesn't touch it, and brown hair runs on over a brown moustache."""
     other = (part >= 0) & (blur(mine - likely.max(0), 1) < -1.2)
+    other[[0, -1]] = other[:, [0, -1]] = False  # or it would run on at the opposite edge
     reached = np.zeros_like(other)
     for p in range(len(likely)):
         beside = spread(part == p, 3, np.logical_or) & (part != p)

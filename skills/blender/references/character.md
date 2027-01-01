@@ -16,7 +16,7 @@ It suits people, robots, armour, uniforms, cartoon and stylised figures. Use `ge
 
 ## 1. Four pictures
 
-When the person's picture is already a straight front view with the arms clear of the body, it is the front: use it unchanged. A redrawn front changes the face and the hat, and everything after copies the change.
+When the person's picture is already a straight front view of the whole figure with the arms clear of the body, it is the front: use it unchanged. A redrawn front changes the face and the hat, and everything after copies the change.
 
 Draw the other views, one `generate_image` call each, started together, every one from the person's own picture and never from another drawn view. Ask for: seen straight on with no perspective, standing in an A-pose with the arms away from the body and the legs apart, fingers visible, mouth closed, the whole figure in the frame, even light, plain light grey background, no shadow on the ground. Name every item, its colour and which side it is on.
 
@@ -162,9 +162,9 @@ for s, E in ((1, "Left"), (-1, "Right")):  # their left is +x
 
 1. `blender_look` with `mode: "angles"`, and once more with `target` on the head. Look for parts that float, sink in or point the wrong way.
 2. `blender_export` as GLB. Keep this URL: it is `model_url` here and `parts_url` for the rig.
-3. `blender_measure` with the pictures and that `model_url`. Under the pictures it draws the model on the same grid. In the pictures red is where the model sticks out, blue where it falls short, and `sticks_out` lists `[height, left edge, right edge]` in metres at 20 heights, as the picture shows left and right, minus where it falls short. Correct the cuts by those numbers.
+3. `blender_measure` with the pictures and that `model_url`. Under the pictures, or beside a single tall one, it draws the model on the same grid. In the pictures red is where the model sticks out, blue where it falls short, and `sticks_out` lists `[height, left edge, right edge]` in metres at 20 heights, as the picture shows left and right, minus where it falls short. Correct the cuts by those numbers.
 4. Repeat until the front overlaps by 0.93 or more and the other views by 0.88.
-5. Do the same on the head with `area`, front and side in separate calls, and read both rows: each eye, brow, nostril, mouth corner and hairline must sit at the same numbers in the model as in the picture above it. Then the chest and one hand. An outline says nothing about any of these, and this is where most of the likeness is won.
+5. Do the same on the head with `area`, front and side in separate calls, and compare the two: each eye, brow, nostril, mouth corner and hairline must sit at the same numbers in the model as in its picture. Then the chest and one hand. An outline says nothing about any of these, and this is where most of the likeness is won.
 
 ## 5. Finish
 
@@ -174,4 +174,6 @@ for s, E in ((1, "Left"), (-1, "Right")):  # their left is +x
 4. `blender_rig` with the painted GLB, `parts_url`, `height_meters` and the clips. Look at `preview.png`: a gap or a stretch is a wrong `@` list or a part that doesn't reach far enough inside its neighbour.
 5. `asset_optimize` for the game.
 
-A long robe or coat follows the legs stiffly after the rig; [`clothes.md`](../modules/clothes.md) gives the cloth its own bones. An upload link works for 15 minutes: after that the upload fails and the next job runs the old script, so ask for a new one.
+When a long robe or coat wraps or stiffly follows the legs in `preview.png`, [`clothes.md`](../modules/clothes.md) gives the cloth its own bones.
+
+The `uploadUrl` from `generate_upload` takes a file for 15 minutes. Check that the PUT succeeded before you use the `fileUrl`, and ask for a new pair for every new version of a script.
