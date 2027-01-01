@@ -28,8 +28,6 @@ export const accessTokenOf = async (response: Response) =>
 export interface Authorization {
   clientId: string;
   redirectUri: string;
-  /** The RFC 8707 resource to ask for; none leaves the default. */
-  resource?: string;
 }
 
 /**
@@ -76,7 +74,7 @@ export const withSignedInAuth = async (
       .map((c) => c.split(";")[0])
       .join("; ");
 
-    const authorize = async ({ clientId, redirectUri, resource }: Authorization) => {
+    const authorize = async ({ clientId, redirectUri }: Authorization) => {
       const verifier = randomBytes(32).toString("base64url");
 
       const query = new URLSearchParams({
@@ -87,10 +85,6 @@ export const withSignedInAuth = async (
         response_type: "code",
         state: "state",
       });
-
-      if (resource !== undefined) {
-        query.set("resource", resource);
-      }
 
       const toConsent = await call(`/api/auth/oauth2/authorize?${query.toString()}`, {
         headers: { cookie },

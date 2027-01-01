@@ -10,17 +10,17 @@ Ship one or more release channels. Each channel has its own version, change path
 
 ## Targets
 
-| Target          | What ships                                                 | Version lives in                            | Change paths                                                                                                             | Tag prefix                   |
-| --------------- | ---------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
-| `cli`           | `vibedgames` on npm                                        | `apps/cli/package.json`                     | `apps/cli`                                                                                                               | `vibedgames@`                |
-| `multiplayer`   | `@vibedgames/multiplayer` on npm                           | `packages/multiplayer/package.json`         | `packages/multiplayer`                                                                                                   | `@vibedgames/multiplayer@`   |
-| `gamepad`       | `@vibedgames/gamepad` on npm                               | `packages/gamepad/package.json`             | `packages/gamepad`                                                                                                       | `@vibedgames/gamepad@`       |
-| `animation-lab` | `@vibedgames/animation-lab` on npm                         | `packages/animation-lab/package.json`       | `packages/animation-lab`                                                                                                 | `@vibedgames/animation-lab@` |
-| `playtest`      | `@vibedgames/playtest` on npm                              | `packages/playtest/package.json`            | `packages/playtest`                                                                                                      | `@vibedgames/playtest@`      |
-| `zero`          | `@vibedgames/zero` + five platform packages on npm         | `apps/zero/package.json`                    | `apps/zero`                                                                                                              | `@vibedgames/zero@`          |
-| `openai`        | zip for the ChatGPT/Codex plugin directory (manual upload) | `apps/openai-plugin/plugin.json` `version`  | `apps/openai-plugin`, `skills`                                                                                           | `openai-plugin@`             |
-| `claude`        | Claude directory connector listing (manual form)           | none: `/mcp/claude` deploys with every push | `apps/web/src/lib/mcp*.ts`, `apps/web/src/content/claude-skill-edits.ts`, `apps/web/src/routes/*mcp.claude.ts`, `skills` | `claude-connector@<date>`    |
-| `registry`      | MCP Registry entry (`mcp-publisher publish`)               | `server.json` `version`                     | `server.json`                                                                                                            | `mcp-registry@`              |
+| Target          | What ships                                                 | Version lives in                           | Change paths                         | Tag prefix                   |
+| --------------- | ---------------------------------------------------------- | ------------------------------------------ | ------------------------------------ | ---------------------------- |
+| `cli`           | `vibedgames` on npm                                        | `apps/cli/package.json`                    | `apps/cli`                           | `vibedgames@`                |
+| `multiplayer`   | `@vibedgames/multiplayer` on npm                           | `packages/multiplayer/package.json`        | `packages/multiplayer`               | `@vibedgames/multiplayer@`   |
+| `gamepad`       | `@vibedgames/gamepad` on npm                               | `packages/gamepad/package.json`            | `packages/gamepad`                   | `@vibedgames/gamepad@`       |
+| `animation-lab` | `@vibedgames/animation-lab` on npm                         | `packages/animation-lab/package.json`      | `packages/animation-lab`             | `@vibedgames/animation-lab@` |
+| `playtest`      | `@vibedgames/playtest` on npm                              | `packages/playtest/package.json`           | `packages/playtest`                  | `@vibedgames/playtest@`      |
+| `zero`          | `@vibedgames/zero` + five platform packages on npm         | `apps/zero/package.json`                   | `apps/zero`                          | `@vibedgames/zero@`          |
+| `openai`        | zip for the ChatGPT/Codex plugin directory (manual upload) | `apps/openai-plugin/plugin.json` `version` | `apps/openai-plugin`, `skills`       | `openai-plugin@`             |
+| `claude`        | Claude directory connector listing (manual form)           | none: `/mcp` deploys with every push       | `apps/web/src/lib/mcp*.ts`, `skills` | `claude-connector@<date>`    |
+| `registry`      | MCP Registry entry (`mcp-publisher publish`)               | `server.json` `version`                    | `server.json`                        | `mcp-registry@`              |
 
 Aliases: `npm` = cli + multiplayer + gamepad + playtest + animation-lab + zero; `directories` = openai + claude; `all` = every target.
 
@@ -130,13 +130,13 @@ A change to the MCP tools alone needs no zip: once it is deployed, the person op
 
 ## `claude`: Claude directory connector
 
-Vibedgames is listed as an MCP connector (`https://www.vibedgames.com/mcp/claude`), not a plugin: the plugin was refused under directory policy 4B (AI media generation), so that address serves no tool that makes media with a model (`apps/web/src/lib/mcp-claude.ts`). It and its skills ship with every push to main, so there is nothing to build: a resubmission is the listing form.
+Vibedgames is listed as an MCP connector (`https://www.vibedgames.com/mcp`), not a plugin: the plugin was refused under directory policy 4B (AI media generation). `/mcp` and its skills ship with every push to main, so there is nothing to build: a resubmission is the listing form.
 
-1. Confirm production serves what the listing claims: `curl -s https://www.vibedgames.com/mcp/claude -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'` and list the tool names. `generate_upload` is the only `generate_*` there.
+1. Confirm production serves what the listing claims: `curl -s https://www.vibedgames.com/mcp -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'` and list the tool names.
 2. Diff that list against the last `claude-connector@` tag's notes (`git tag -n99 <tag>`): new, renamed and removed tools are what the form's description and the reviewer need to hear.
-3. Draft the form fields into the session scratchpad (never the repo): description, tools changed, auth ("required when the server asks", OAuth with dynamic client registration), and that the connector generates no media.
+3. Draft the form fields into the session scratchpad (never the repo): description, tools changed, auth ("required when the server asks", OAuth with dynamic client registration), and the Additional-notes request for the 4B exception covering `generate_*`.
 4. Tag `claude-connector@<YYYY-MM-DD>` with the tool list as the annotation (`git tag -a … -F <file>`), push the tag.
-5. Hand off: update the listing at claude.ai/directory/manage and resubmit.
+5. Hand off: update the listing at claude.ai/directory/manage and resubmit. If it is refused again over generation, the fallback is a `/mcp/claude` surface without `generate_*` — propose it, don't build it here.
 
 ## `registry`: MCP Registry
 

@@ -57,12 +57,12 @@ export type McpContext = ORPCContext & { skills: readonly Skill[]; taskMode?: bo
 const titledTool = (meta: McpToolMeta & { title: string }) =>
   mcp.tool({ ...meta, annotations: { ...meta.annotations, title: meta.title } });
 
-export const asTool = (procedure: AnyProcedure, meta: McpToolMeta & { title: string }) =>
+const asTool = (procedure: AnyProcedure, meta: McpToolMeta & { title: string }) =>
   new DecoratedProcedure(procedure["~orpc"]).meta(titledTool(meta));
 
 const readOnly = { destructiveHint: false, openWorldHint: false, readOnlyHint: true } as const;
 const mutates = { destructiveHint: false, readOnlyHint: false } as const;
-export const external = { ...mutates, openWorldHint: true } as const;
+const external = { ...mutates, openWorldHint: true } as const;
 
 const tool = os.$context<McpContext>();
 

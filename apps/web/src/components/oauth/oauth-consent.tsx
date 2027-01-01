@@ -8,8 +8,6 @@ interface OAuthConsentProps {
   clientName: string | null;
   clientUri: string | null;
   redirectHost: string | null;
-  /** The address the app connects to, as its authorize request named it. */
-  resource: string | undefined;
   scopes: string[];
   account: string;
 }
@@ -23,7 +21,6 @@ export const OAuthConsent = ({
   clientName,
   clientUri,
   redirectHost,
-  resource,
   scopes,
   account,
 }: OAuthConsentProps) => {
@@ -46,7 +43,7 @@ export const OAuthConsent = ({
       </div>
       <div className="grid gap-3 text-sm">
         <p>{name} will be able to:</p>
-        <ScopeList resource={resource} scopes={scopes} />
+        <ScopeList scopes={scopes} />
         {(redirectHost ?? clientUri ?? "") !== "" && (
           <p className="text-muted-foreground text-xs">
             You will be sent back to{" "}

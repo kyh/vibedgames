@@ -4,9 +4,7 @@ The game studio, as skills: one directory each, the one copy every channel
 serves. These are the product, not tooling for this repo:
 
 - `/mcp` serves them over MCP's skills extension (and the `skills` tool), which is
-  how Claude gets them. The Claude directory connector (`/mcp/claude`) makes no media,
-  so it serves them with the edits in `apps/web/src/content/claude-skill-edits.ts`; a
-  test names the edit to fix when a passage it swaps changes here.
+  how Claude and the Claude directory connector get them.
 - `/.well-known/agent-skills` serves them as an Agent Skills discovery index;
   `vg init --skills` installs from it into a user's project (for Claude Code, Cursor and
   Codex), and `vg update` refreshes them.

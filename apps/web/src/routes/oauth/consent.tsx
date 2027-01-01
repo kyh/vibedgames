@@ -10,7 +10,6 @@ import { OAuthConsent } from "#/components/oauth/oauth-consent.tsx";
 const consentSearchSchema = z.looseObject({
   client_id: z.string().optional(),
   redirect_uri: z.string().optional(),
-  resource: z.string().optional().catch(undefined),
   scope: z.string().optional(),
 });
 
@@ -64,7 +63,6 @@ const ConsentPage = () => {
             clientName={client.name}
             clientUri={client.uri}
             redirectHost={redirectHost(search.redirect_uri)}
-            resource={search.resource}
             scopes={search.scope?.split(" ").filter(Boolean) ?? []}
             account={account}
           />

@@ -1,11 +1,8 @@
-import type { JsonValue } from "@repo/contract/json";
 import type { ORPCContext } from "@repo/service/orpc";
 import { MAX_RPC_BODY_BYTES } from "@repo/service/generate/limits";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import type { JsonSchema, JsonSchemaConverter } from "@orpc/json-schema";
 import { SmartCoercionHandlerPlugin } from "@orpc/json-schema";
 import { McpRegistrar } from "@orpc/mcp";
-import type { AnyProcedure } from "@orpc/server";
 import { onError } from "@orpc/server";
 import { ZodToJsonSchemaConverter } from "@orpc/zod";
 import { getRequiredScope } from "@repo/contract/base";
@@ -27,41 +24,7 @@ import type { McpContext, Skill } from "#/lib/mcp-tools.ts";
 import { TASK_TOOLS, tools } from "#/lib/mcp-tools.ts";
 import { isCrossOrigin, reportFaults } from "#/lib/orpc-handler.ts";
 
-/**
- * One address this server answers at. Every address shares the transport, the
- * sign-in checks, the skills extension and the gallery; a surface says what
- * differs: which tools it lists and what it tells the agent about them.
- */
-export interface McpSurface {
-  instructions: string;
-  /** Its pathname, which is also the OAuth resource its tokens are issued for. */
-  path: `/mcp${string}`;
-  /** Rewords each tool and argument description, for a surface without some of the tools they name. */
-  reword?: (text: string) => string;
-  tools: Readonly<Record<string, AnyProcedure>>;
-}
-
 const converters = [new ZodToJsonSchemaConverter()];
-
-const jsonSchema = z.custom<JsonSchema>();
-
-const rewording = (reword: (text: string) => string) =>
-  converters.map<JsonSchemaConverter>((converter) => ({
-    condition: (schema, direction) => converter.condition(schema, direction),
-    convert: (schema, direction) => {
-      const [converted, optional] = converter.convert(schema, direction);
-
-      const reworded = jsonSchema.parse(
-        JSON.parse(JSON.stringify(converted), (key, value: JsonValue) => {
-          const text = z.string().safeParse(value);
-
-          return key === "description" && text.success ? reword(text.data) : value;
-        }),
-      );
-
-      return [reworded, optional];
-    },
-  }));
 
 const API_KEY_HINT =
   "Connect with OAuth, or send an API key as `Authorization: Bearer vg_…`; create one at www.vibedgames.com/settings.";
@@ -70,10 +33,9 @@ const CHALLENGE_SCOPES = ["profile", "offline_access", ...CONNECTOR_OAUTH_SCOPES
 
 const challengeResponse = (
   request: Request,
-  path: McpSurface["path"],
   error: Parameters<typeof createResourceServerChallenge>[0],
 ) => {
-  const resource = `${new URL(request.url).origin}${path}`;
+  const resource = `${new URL(request.url).origin}/mcp`;
 
   const challenge = createResourceServerChallenge(error, resource, {
     challengeScopes: CHALLENGE_SCOPES,
@@ -92,10 +54,9 @@ const challengeResponse = (
   );
 };
 
-const unauthorized = (request: Request, path: McpSurface["path"]) => {
+const unauthorized = (request: Request) => {
   const response = challengeResponse(
     request,
-    path,
     new APIError("UNAUTHORIZED", { message: API_KEY_HINT }),
   );
 
@@ -132,7 +93,9 @@ const rpcRequest = z.looseObject({
 
 type RpcRequest = z.infer<typeof rpcRequest>;
 
-type ToolScopes = ReadonlyMap<string, ReturnType<typeof getRequiredScope>>;
+const toolScopes = new Map(
+  Object.entries(tools).map(([name, tool]) => [name, getRequiredScope(tool)]),
+);
 
 const readJson = (body: Uint8Array) => {
   try {
@@ -160,7 +123,7 @@ const scopedName = ({ method, params }: RpcRequest) => {
   return method === "tools/call" ? params?.name : undefined;
 };
 
-const requiredScopes = (messages: readonly RpcRequest[], toolScopes: ToolScopes) =>
+const requiredScopes = (messages: readonly RpcRequest[]) =>
   messages.flatMap((message) => {
     const name = scopedName(message);
     const scope = name === undefined ? undefined : toolScopes.get(name);
@@ -168,7 +131,7 @@ const requiredScopes = (messages: readonly RpcRequest[], toolScopes: ToolScopes)
     return scope ? [scope] : [];
   });
 
-const isTaskCall = (messages: readonly RpcRequest[], toolScopes: ToolScopes) => {
+const isTaskCall = (messages: readonly RpcRequest[]) => {
   const [message, ...rest] = messages;
 
   const name = message?.method === "tools/call" ? message.params?.name : undefined;
@@ -180,7 +143,6 @@ const isTaskCall = (messages: readonly RpcRequest[], toolScopes: ToolScopes) => 
     rest.length === 0 &&
     name !== undefined &&
     TASK_TOOLS.has(name) &&
-    toolScopes.has(name) &&
     message?.params?.arguments?.wait_seconds !== 0 &&
     extensions?.[TASKS_EXTENSION] !== undefined
   );
@@ -189,8 +151,17 @@ const isTaskCall = (messages: readonly RpcRequest[], toolScopes: ToolScopes) => 
 const missingScope = (required: readonly string[], granted: readonly string[]) =>
   required.find((scope) => !granted.includes(scope)) ?? null;
 
-const securitySchemes = (scope: ReturnType<typeof getRequiredScope>) =>
-  scope ? [{ scopes: [scope], type: "oauth2" }] : [{ type: "noauth" }];
+const securitySchemes = (name: string) => {
+  const scope = toolScopes.get(name);
+
+  return scope ? [{ scopes: [scope], type: "oauth2" }] : [{ type: "noauth" }];
+};
+
+const registrar = new McpRegistrar(tools, {
+  clientInterceptors: [guideErrors, onError(reportFaults), refuseUnknownArguments],
+  converters,
+  plugins: [new SmartCoercionHandlerPlugin({ converters })],
+});
 
 const serverInfo = {
   icons: [
@@ -233,32 +204,13 @@ const instructions = [
   "When a tool here is broken in a way only a code change can fix, call report_issue once so its developers see it, then carry on.",
 ].join(" ");
 
-const registrarOf = ({ reword, tools: served }: McpSurface) =>
-  new McpRegistrar(served, {
-    clientInterceptors: [guideErrors, onError(reportFaults), refuseUnknownArguments],
-    converters: reword ? rewording(reword) : converters,
-    plugins: [new SmartCoercionHandlerPlugin({ converters })],
-  });
-
-const createVibedgamesMcpHandler = (
-  surface: McpSurface,
-  registrar: ReturnType<typeof registrarOf>,
-  toolScopes: ToolScopes,
-  context: McpContext,
-  apps: McpApps,
-) =>
+const createVibedgamesMcpHandler = (context: McpContext, apps: McpApps) =>
   createMcpHandler(async () => {
-    const server = new McpServer(serverInfo, { instructions: surface.instructions });
+    const server = new McpServer(serverInfo, { instructions });
     const { tools: registered } = await registrar.register(server, { context });
 
     for (const [name, tool] of Object.entries(registered)) {
-      tool.update({
-        _meta: { ...tool._meta, securitySchemes: securitySchemes(toolScopes.get(name)) },
-      });
-
-      if (surface.reword && tool.description !== undefined) {
-        tool.update({ description: surface.reword(tool.description) });
-      }
+      tool.update({ _meta: { ...tool._meta, securitySchemes: securitySchemes(name) } });
     }
 
     const open = registered.references_get;
@@ -272,10 +224,7 @@ const createVibedgamesMcpHandler = (
 
     registerSkills(server, context.skills);
     registerApps(server, apps);
-
-    if (Object.keys(surface.tools).some((name) => TASK_TOOLS.has(name))) {
-      registerTasks(server, context);
-    }
+    registerTasks(server, context);
 
     return server;
   });
@@ -318,90 +267,65 @@ const readCapped = async (stream: ReadableStream<unknown>, limit: number) => {
 
 const tooLarge = () => jsonError(413, "PAYLOAD_TOO_LARGE", "Request body is too large.");
 
-type McpEndpoint = (
+/**
+ * Credentials are bearer-only: the cookie is dropped before the context is
+ * built, so a page on a same-site game subdomain cannot ride a signed-in
+ * user's session into a tool call. The `Origin` check is MCP's own
+ * DNS-rebinding guard and matches `/api/orpc`'s.
+ */
+export const handleMcpRequest = async (
   request: Request,
   createContext: (headers: Headers) => Promise<ORPCContext>,
   skills: readonly Skill[],
   apps: McpApps,
-) => Promise<Response>;
+) => {
+  if (request.method !== "POST") {
+    return new Response(null, { headers: { allow: "POST" }, status: 405 });
+  }
 
-/**
- * The request handler of one surface. Credentials are bearer-only: the cookie
- * is dropped before the context is built, so a page on a same-site game
- * subdomain cannot ride a signed-in user's session into a tool call. The
- * `Origin` check is MCP's own DNS-rebinding guard and matches `/api/orpc`'s.
- */
-export const createMcpEndpoint = (surface: McpSurface) => {
-  const registrar = registrarOf(surface);
+  if (isCrossOrigin(request)) {
+    return jsonError(403, "FORBIDDEN", "Cross-origin request blocked.");
+  }
 
-  const toolScopes: ToolScopes = new Map(
-    Object.entries(surface.tools).map(([name, tool]) => [name, getRequiredScope(tool)]),
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_RPC_BODY_BYTES) {
+    return tooLarge();
+  }
+
+  const body = request.body ? await readCapped(request.body, MAX_RPC_BODY_BYTES) : undefined;
+
+  if (body === null) {
+    return tooLarge();
+  }
+
+  // WARNING: drop the cookie: a game page is same-site, so a session cookie must never sign a tool call.
+  const headers = withoutCookies(request.headers);
+  const context = await createContext(headers);
+  const messages = parseMessages(body);
+  const required = requiredScopes(messages);
+
+  if (!context.session && (headers.has("authorization") || required.length > 0)) {
+    return unauthorized(request);
+  }
+
+  const lacking = context.oauthScopes ? missingScope(required, context.oauthScopes) : null;
+
+  if (lacking !== null && lacking !== "" && context.oauthScopes) {
+    const scopes = [...new Set([...context.oauthScopes, lacking])];
+
+    return challengeResponse(
+      request,
+      createInsufficientScopeError(scopes, `this app was not granted the ${lacking} scope`),
+    );
+  }
+
+  const secret = context.signing?.secret;
+  const userId = context.session?.user.id;
+  const taskMode = secret !== undefined && userId !== undefined && isTaskCall(messages);
+  const handler = createVibedgamesMcpHandler({ ...context, skills, taskMode }, apps);
+
+  const response = await handler.fetch(
+    new Request(request.url, { body, headers, method: request.method }),
   );
 
-  const endpoint: McpEndpoint = async (request, createContext, skills, apps) => {
-    if (request.method !== "POST") {
-      return new Response(null, { headers: { allow: "POST" }, status: 405 });
-    }
-
-    if (isCrossOrigin(request)) {
-      return jsonError(403, "FORBIDDEN", "Cross-origin request blocked.");
-    }
-
-    if (Number(request.headers.get("content-length") ?? 0) > MAX_RPC_BODY_BYTES) {
-      return tooLarge();
-    }
-
-    const body = request.body ? await readCapped(request.body, MAX_RPC_BODY_BYTES) : undefined;
-
-    if (body === null) {
-      return tooLarge();
-    }
-
-    // WARNING: drop the cookie: a game page is same-site, so a session cookie must never sign a tool call.
-    const headers = withoutCookies(request.headers);
-    const context = await createContext(headers);
-    const messages = parseMessages(body);
-    const required = requiredScopes(messages, toolScopes);
-
-    if (!context.session && (headers.has("authorization") || required.length > 0)) {
-      return unauthorized(request, surface.path);
-    }
-
-    const lacking = context.oauthScopes ? missingScope(required, context.oauthScopes) : null;
-
-    if (lacking !== null && lacking !== "" && context.oauthScopes) {
-      const scopes = [...new Set([...context.oauthScopes, lacking])];
-
-      return challengeResponse(
-        request,
-        surface.path,
-        createInsufficientScopeError(scopes, `this app was not granted the ${lacking} scope`),
-      );
-    }
-
-    const secret = context.signing?.secret;
-    const userId = context.session?.user.id;
-
-    const taskMode =
-      secret !== undefined && userId !== undefined && isTaskCall(messages, toolScopes);
-
-    const handler = createVibedgamesMcpHandler(
-      surface,
-      registrar,
-      toolScopes,
-      { ...context, skills, taskMode },
-      apps,
-    );
-
-    const response = await handler.fetch(
-      new Request(request.url, { body, headers, method: request.method }),
-    );
-
-    return taskMode ? await asTaskResult(response, { secret, userId }) : response;
-  };
-
-  return endpoint;
+  return taskMode ? await asTaskResult(response, { secret, userId }) : response;
 };
-
-/** `/mcp`: every tool. What ChatGPT, Claude Code and any client set up by hand connects to. */
-export const handleMcpRequest = createMcpEndpoint({ instructions, path: "/mcp", tools });

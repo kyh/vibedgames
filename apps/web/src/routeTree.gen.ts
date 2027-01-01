@@ -40,7 +40,6 @@ import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthRegisterRouteImport } from './routes/auth/register'
 import { Route as FilesSplatRouteImport } from './routes/files.$'
-import { Route as McpClaudeRouteImport } from './routes/mcp.claude'
 import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as DotwellKnownAgentSkillsIndexDotjsonRouteImport } from './routes/[.]well-known.agent-skills.index[.]json'
 import { Route as DotwellKnownOauthAuthorizationServerSplatRouteImport } from './routes/[.]well-known.oauth-authorization-server.$'
@@ -59,7 +58,6 @@ import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
 import { Route as ReferencesMediaSplatRouteImport } from './routes/references.media.$'
 import { Route as DotwellKnownAgentSkillsSlugSKILLDotmdRouteImport } from './routes/[.]well-known.agent-skills.$slug.SKILL[.]md'
 import { Route as DotwellKnownAgentSkillsSlugSkillDottarDotgzRouteImport } from './routes/[.]well-known.agent-skills.$slug.skill[.]tar[.]gz'
-import { Route as DotwellKnownOauthProtectedResourceMcpClaudeRouteImport } from './routes/[.]well-known.oauth-protected-resource.mcp.claude'
 
 const SplatRoute = SplatRouteImport.update({
   id: '/$',
@@ -216,11 +214,6 @@ const FilesSplatRoute = FilesSplatRouteImport.update({
   path: '/files/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const McpClaudeRoute = McpClaudeRouteImport.update({
-  id: '/claude',
-  path: '/claude',
-  getParentRoute: () => McpRoute,
-} as any)
 const OauthConsentRoute = OauthConsentRouteImport.update({
   id: '/oauth/consent',
   path: '/oauth/consent',
@@ -316,12 +309,6 @@ const DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute =
     path: '/.well-known/agent-skills/$slug/skill.tar.gz',
     getParentRoute: () => rootRouteImport,
   } as any)
-const DotwellKnownOauthProtectedResourceMcpClaudeRoute =
-  DotwellKnownOauthProtectedResourceMcpClaudeRouteImport.update({
-    id: '/claude',
-    path: '/claude',
-    getParentRoute: () => DotwellKnownOauthProtectedResourceMcpRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/auth': typeof AuthRouteRouteWithChildren
@@ -329,7 +316,7 @@ export interface FileRoutesByFullPath {
   '/': typeof SiteIndexRoute
   '/device': typeof DeviceRoute
   '/llms.txt': typeof LlmsDottxtRoute
-  '/mcp': typeof McpRouteWithChildren
+  '/mcp': typeof McpRoute
   '/openapi.json': typeof OpenapiDotjsonRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -353,11 +340,10 @@ export interface FileRoutesByFullPath {
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/files/$': typeof FilesSplatRoute
-  '/mcp/claude': typeof McpClaudeRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
-  '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRouteWithChildren
+  '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/install/cli': typeof SiteInstallCliRoute
   '/install/mcp': typeof SiteInstallMcpRoute
   '/references/$id': typeof SiteReferencesIdRoute
@@ -372,7 +358,6 @@ export interface FileRoutesByFullPath {
   '/references/': typeof SiteReferencesIndexRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
-  '/.well-known/oauth-protected-resource/mcp/claude': typeof DotwellKnownOauthProtectedResourceMcpClaudeRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRouteRouteWithChildren
@@ -380,7 +365,7 @@ export interface FileRoutesByTo {
   '/': typeof SiteIndexRoute
   '/device': typeof DeviceRoute
   '/llms.txt': typeof LlmsDottxtRoute
-  '/mcp': typeof McpRouteWithChildren
+  '/mcp': typeof McpRoute
   '/openapi.json': typeof OpenapiDotjsonRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -403,11 +388,10 @@ export interface FileRoutesByTo {
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/files/$': typeof FilesSplatRoute
-  '/mcp/claude': typeof McpClaudeRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
-  '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRouteWithChildren
+  '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/install/cli': typeof SiteInstallCliRoute
   '/install/mcp': typeof SiteInstallMcpRoute
   '/references/$id': typeof SiteReferencesIdRoute
@@ -422,7 +406,6 @@ export interface FileRoutesByTo {
   '/references': typeof SiteReferencesIndexRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
-  '/.well-known/oauth-protected-resource/mcp/claude': typeof DotwellKnownOauthProtectedResourceMcpClaudeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -432,7 +415,7 @@ export interface FileRoutesById {
   '/_site': typeof SiteRouteWithChildren
   '/device': typeof DeviceRoute
   '/llms.txt': typeof LlmsDottxtRoute
-  '/mcp': typeof McpRouteWithChildren
+  '/mcp': typeof McpRoute
   '/openapi.json': typeof OpenapiDotjsonRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -456,12 +439,11 @@ export interface FileRoutesById {
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/files/$': typeof FilesSplatRoute
-  '/mcp/claude': typeof McpClaudeRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/_site/': typeof SiteIndexRoute
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
-  '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRouteWithChildren
+  '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/_site/install/cli': typeof SiteInstallCliRoute
   '/_site/install/mcp': typeof SiteInstallMcpRoute
   '/_site/references/$id': typeof SiteReferencesIdRoute
@@ -476,7 +458,6 @@ export interface FileRoutesById {
   '/_site/references/': typeof SiteReferencesIndexRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
-  '/.well-known/oauth-protected-resource/mcp/claude': typeof DotwellKnownOauthProtectedResourceMcpClaudeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -510,7 +491,6 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/register'
     | '/files/$'
-    | '/mcp/claude'
     | '/oauth/consent'
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
@@ -529,7 +509,6 @@ export interface FileRouteTypes {
     | '/references/'
     | '/.well-known/agent-skills/$slug/SKILL.md'
     | '/.well-known/agent-skills/$slug/skill.tar.gz'
-    | '/.well-known/oauth-protected-resource/mcp/claude'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -560,7 +539,6 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/register'
     | '/files/$'
-    | '/mcp/claude'
     | '/oauth/consent'
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
@@ -579,7 +557,6 @@ export interface FileRouteTypes {
     | '/references'
     | '/.well-known/agent-skills/$slug/SKILL.md'
     | '/.well-known/agent-skills/$slug/skill.tar.gz'
-    | '/.well-known/oauth-protected-resource/mcp/claude'
   id:
     | '__root__'
     | '/auth'
@@ -612,7 +589,6 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/register'
     | '/files/$'
-    | '/mcp/claude'
     | '/oauth/consent'
     | '/_site/'
     | '/.well-known/agent-skills/index.json'
@@ -632,7 +608,6 @@ export interface FileRouteTypes {
     | '/_site/references/'
     | '/.well-known/agent-skills/$slug/SKILL.md'
     | '/.well-known/agent-skills/$slug/skill.tar.gz'
-    | '/.well-known/oauth-protected-resource/mcp/claude'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -642,7 +617,7 @@ export interface RootRouteChildren {
   SiteRoute: typeof SiteRouteWithChildren
   DeviceRoute: typeof DeviceRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
-  McpRoute: typeof McpRouteWithChildren
+  McpRoute: typeof McpRoute
   OpenapiDotjsonRoute: typeof OpenapiDotjsonRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -886,13 +861,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FilesSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/mcp/claude': {
-      id: '/mcp/claude'
-      path: '/claude'
-      fullPath: '/mcp/claude'
-      preLoaderRoute: typeof McpClaudeRouteImport
-      parentRoute: typeof McpRoute
-    }
     '/oauth/consent': {
       id: '/oauth/consent'
       path: '/oauth/consent'
@@ -1019,13 +987,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/.well-known/oauth-protected-resource/mcp/claude': {
-      id: '/.well-known/oauth-protected-resource/mcp/claude'
-      path: '/claude'
-      fullPath: '/.well-known/oauth-protected-resource/mcp/claude'
-      preLoaderRoute: typeof DotwellKnownOauthProtectedResourceMcpClaudeRouteImport
-      parentRoute: typeof DotwellKnownOauthProtectedResourceMcpRoute
-    }
   }
 }
 
@@ -1104,39 +1065,14 @@ const SiteRouteChildren: SiteRouteChildren = {
 
 const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
 
-interface McpRouteChildren {
-  McpClaudeRoute: typeof McpClaudeRoute
-}
-
-const McpRouteChildren: McpRouteChildren = {
-  McpClaudeRoute: McpClaudeRoute,
-}
-
-const McpRouteWithChildren = McpRoute._addFileChildren(McpRouteChildren)
-
-interface DotwellKnownOauthProtectedResourceMcpRouteChildren {
-  DotwellKnownOauthProtectedResourceMcpClaudeRoute: typeof DotwellKnownOauthProtectedResourceMcpClaudeRoute
-}
-
-const DotwellKnownOauthProtectedResourceMcpRouteChildren: DotwellKnownOauthProtectedResourceMcpRouteChildren =
-  {
-    DotwellKnownOauthProtectedResourceMcpClaudeRoute:
-      DotwellKnownOauthProtectedResourceMcpClaudeRoute,
-  }
-
-const DotwellKnownOauthProtectedResourceMcpRouteWithChildren =
-  DotwellKnownOauthProtectedResourceMcpRoute._addFileChildren(
-    DotwellKnownOauthProtectedResourceMcpRouteChildren,
-  )
-
 interface DotwellKnownOauthProtectedResourceRouteChildren {
-  DotwellKnownOauthProtectedResourceMcpRoute: typeof DotwellKnownOauthProtectedResourceMcpRouteWithChildren
+  DotwellKnownOauthProtectedResourceMcpRoute: typeof DotwellKnownOauthProtectedResourceMcpRoute
 }
 
 const DotwellKnownOauthProtectedResourceRouteChildren: DotwellKnownOauthProtectedResourceRouteChildren =
   {
     DotwellKnownOauthProtectedResourceMcpRoute:
-      DotwellKnownOauthProtectedResourceMcpRouteWithChildren,
+      DotwellKnownOauthProtectedResourceMcpRoute,
   }
 
 const DotwellKnownOauthProtectedResourceRouteWithChildren =
@@ -1151,7 +1087,7 @@ const rootRouteChildren: RootRouteChildren = {
   SiteRoute: SiteRouteWithChildren,
   DeviceRoute: DeviceRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
-  McpRoute: McpRouteWithChildren,
+  McpRoute: McpRoute,
   OpenapiDotjsonRoute: OpenapiDotjsonRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
