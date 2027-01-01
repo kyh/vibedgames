@@ -54,7 +54,7 @@ Leave this order when the game calls for it, and save why with `remember decisio
 
 ## Threads
 
-- **Every goal names its skills.** Pass `--skills` with the ones on the Skills lines of the milestone and of the sections the thread builds. That is how the skills reach the work: agents who weren't told didn't open them.
+- **Every goal names its skills.** Pass `--skills` with the milestone's own Skills line, or the part of it that this thread's work needs, and add none. Agents who weren't told didn't open theirs, and one who is handed a dozen reads for a job that isn't here yet: a prototype in plain shapes has no use for modelling or release skills. What the game needs later, the document names later.
 - **A goal says** which milestone and which table rows it builds, what is true for the player when it is done, which files it owns, and the milestone's Proof, which the thread runs before it reports. The agent knows nothing you don't tell it or point it to. Point at the document, and don't retell or shrink it: never ask for a small, simple or safe version.
 - **Hold reports against the Proof.** A milestone whose proof wasn't run isn't done.
 - **New work in an area a thread already knows goes to that thread** with `send`. Start a new one for a new area, or when fresh eyes matter.
