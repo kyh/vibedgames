@@ -218,6 +218,12 @@ for face in body.data.polygons:
         held = {item.group: item.weight for item in body.data.vertices[i].groups}
         assert held.get(arm, 0) > 0.99, (tuple(face.center), held)
 assert pads > 20, pads
+hips, front = body.vertex_groups["Hips"].index, []
+for v in body.data.vertices:
+    x, y, z = (body.matrix_world @ v.co) * scale
+    if y < -0.13 and abs(x) < 0.15 and 0.87 < z < 0.92:
+        front.append({item.group: item.weight for item in v.groups}.get(hips, 0))
+assert front and min(front) > 0.35, ("a raised thigh throws the skirt over the belt", front)
 punch, seconds = rig.animation_data.nla_tracks[0].strips[0].action, ${seconds}
 found = (punch.frame_range[1] - punch.frame_range[0]) / bpy.context.scene.render.fps
 assert abs(found - seconds) < 0.05, (found, seconds)
