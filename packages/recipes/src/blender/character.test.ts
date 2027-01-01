@@ -33,6 +33,34 @@ const measured = z.object({
 
 const frontOverlap = (found: z.infer<typeof measured>) => found.views.front?.overlap ?? 0;
 
+const gltf = z.object({
+  accessors: z.array(
+    z.object({ max: z.array(z.number()).optional(), min: z.array(z.number()).optional() }),
+  ),
+  meshes: z.array(
+    z.object({ primitives: z.array(z.object({ attributes: z.record(z.string(), z.number()) })) }),
+  ),
+  nodes: z.array(z.object({ mesh: z.number().optional(), name: z.string() })),
+});
+
+const headWidthForHeight = (file: string) => {
+  const bytes = readFileSync(file);
+  const text = bytes.toString("utf-8", 20, 20 + bytes.readUInt32LE(12));
+  const { accessors, meshes, nodes } = gltf.parse(JSON.parse(text));
+  const head = nodes.find(({ name }) => name === "head@Head");
+  const position = meshes[head?.mesh ?? -1]?.primitives[0]?.attributes.POSITION;
+  const { max = [], min = [] } = accessors[position ?? -1] ?? {};
+
+  const [width = 0, height = 0] = max.map((high, axis) => high - (min[axis] ?? 0));
+
+  return width / height;
+};
+
+const assertHeadKept = (drawn: string, bent: string) => {
+  const change = headWidthForHeight(bent) / headWidthForHeight(drawn);
+  assert.ok(Math.abs(change - 1) < 0.01, `the head's width for its height changed by ${change}`);
+};
+
 const rigResult = z.object({
   animations: z.array(z.object({ animation: z.string(), seconds: z.number() })),
   joints: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])),
@@ -202,7 +230,7 @@ for o in bpy.data.objects:
     if o.name.startswith(("skirt", "leg", "boot")):
         for v in o.data.vertices:
             v.co.x *= 1.15
-    if o.name.startswith(("head", "hair")):
+    if o.name.startswith("hair"):
         for v in o.data.vertices:
             v.co.x *= .88
 `,
@@ -231,6 +259,8 @@ for o in bpy.data.objects:
 
       assert.ok(worst < 0.93, `the crooked model overlaps by ${worst}`);
       assert.ok(best > 0.96, `the bent model overlaps by ${best}`);
+
+      assertHeadKept(crooked.file("scene.glb"), bent.file("model.glb"));
 
       const rigged = await run(
         "rig",
