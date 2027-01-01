@@ -264,8 +264,9 @@ def find_hand(points, edges, surface, mine, wrist, tip, sign, fan=None):
     return found | splayed | {"joints": joints, "bends": bends, "follow": follow}
 
 
-def add_hands(rig, skins, weights, names, wrists):
-    """Adds the bones to a rig at rest and shares each hand's weight with them.
+def add_hands(rig, skins, weights, names, wrists, own):
+    """Adds the bones to a rig at rest and shares each hand's weight with them. Where it is known
+    which points are a hand's own, a sleeve that hangs around it is not taken for fingers.
 
     Returns the new weights and names, each bone's bend from open to a fist, and notes."""
     points = np.concatenate([[v.co for v in o.data.vertices] for o in skins])
@@ -290,7 +291,12 @@ def add_hands(rig, skins, weights, names, wrists):
         reach = tip - wrist
         beyond = (points - wrist) @ reach > -0.4 * (reach @ reach)
         mine = (joined[:, [hand, arm]].sum(1) > 0.5) & beyond
-        found = find_hand(points, edges, surface, mine, wrist, tip, 1 if side == "Left" else -1)
+        around = surface
+        if side in own:
+            mine &= own[side]
+            bare_hand = [f for f in faces if own[side][list(f)].all()]
+            around = BVHTree.FromPolygons([tuple(x) for x in points], bare_hand)
+        found = find_hand(points, edges, around, mine, wrist, tip, 1 if side == "Left" else -1)
         joints, way, front = found["joints"], found["way"], found["front"]
         chains = {}
         for n in found["bends"]:

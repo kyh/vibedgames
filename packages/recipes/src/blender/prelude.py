@@ -45,6 +45,8 @@ def clip_rate(path):
         for clip in document.get("animations", [])
         for sampler in clip["samplers"]
     ]
+    if not times:
+        return None
     spans = [(t["count"] - 1, t["max"][0] - t["min"][0]) for t in times if t["count"] > 1]
     keyed = [round(steps / seconds) for steps, seconds in spans if seconds > 0]
     for rate in (max(keyed, default=24), 24, 30, 25, 60, 50):
@@ -239,7 +241,7 @@ def cover(corners, shape):
     reach = np.where(seen, (high - low).max(1) + 1, 0)
     size = 0
     while size < reach.max(initial=0):
-        smaller, size = size, max(4, size * 2)
+        smaller, size = size, max(2, size * 2)
         group = np.nonzero((reach > smaller) & (reach <= size))[0]
         rows, cols = (grid.ravel() for grid in np.mgrid[:size, :size])
         for t in np.array_split(group, max(1, math.ceil(len(group) * size * size / 4e6))):
