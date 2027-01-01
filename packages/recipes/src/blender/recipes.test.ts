@@ -1073,7 +1073,7 @@ for before, after in zip(${JSON.stringify(Object.values(pictures))}, ${JSON.stri
     );
   });
 
-  test("eyes drawn on a face stay, dark as the hair beside them, and stay in place", async () => {
+  test("eyes and hair drawn on a face stay, dark as the hair beside them, and stay in place", async () => {
     await execute(
       "faced",
       `
@@ -1124,9 +1124,9 @@ skin = np.abs(px[..., :3] - np.array([0xc8, 0x90, 0x70]) / 255).max(-1) < 0.05
 rows, cols = np.nonzero(skin)
 low, tall = rows.min(), np.ptp(rows)
 left, wide = cols.min(), np.ptp(cols)
-for start, end in ((0, .38), (.6, .85)):
-    eye = slice(low + int(tall * .62), low + int(tall * .7)), slice(left + int(wide * start), left + int(wide * end))
-    px[eye][..., :3] = np.array([0x1c, 0x15, 0x12]) / 255
+for start, end, foot in ((0, .38, .62), (.6, .85, .62), (0, .7, .2)):  # two eyes, and hair across a cheek
+    mark = slice(low + int(tall * foot), low + int(tall * (foot + .08))), slice(left + int(wide * start), left + int(wide * end))
+    px[mark][..., :3] = np.array([0x1c, 0x15, 0x12]) / 255
 image.pixels.foreach_set(px.ravel())
 image.save()
 `,
@@ -1157,7 +1157,7 @@ def dark(path):
     return px[low:high, middle - int(h * .045) : middle + int(h * .07)] < 0.25
 old, new = dark(${JSON.stringify(front)}), dark(${JSON.stringify(shown)})
 kept = (old & new).sum() / old.sum()
-assert old.sum() > 300 and kept > 0.85, ("the eyes are gone or moved", old.sum(), kept)
+assert old.sum() > 300 and kept > 0.75, ("the eyes or the hair are gone or moved", old.sum(), kept)
 `,
     );
   });

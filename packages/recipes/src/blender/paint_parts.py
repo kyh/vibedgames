@@ -179,7 +179,7 @@ def spilled(likely, part, mine, front, patterned, face, pic, parts):
         open_to, ran = loose, ran & loose
         for far in range(2 * NEARBY):
             if far == EDGE and not within:
-                open_to = loose & ~marks[box]
+                open_to = loose & ~face[box]
             for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 ran |= slide(ran, *step) & open_to
         # The sliver of an eyeball that shows between the lids doesn't spill a whole eye.

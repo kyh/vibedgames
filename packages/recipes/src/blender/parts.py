@@ -242,23 +242,69 @@ def loft(
     return _add(name, points, faces, material)
 
 
-def limb(name, points, material=None, flat=1.0, wide=(1, 0, 0), step=0.006, **more):
+def _strands(name, rows, sides, outs, material, count, flat):
+    """A lock of hair as `count` thin strands: gathered at the root, then spread, each with its own
+    bend, its own length and a pointed end. Few triangles, so the hair leaves them to the face."""
+    chance = np.random.RandomState(abs(int(rows[:, :3].sum() * 1e5)) % 2**31)
+    along, points, faces, around = np.linspace(0, 1, len(rows)), [], [], 5
+    turns = np.linspace(0, 2 * np.pi, around, endpoint=False)
+    for k in range(count):
+        place = (2 * k + 1 + chance.uniform(-0.3, 0.3)) / count - 1
+        height, start, sway = (
+            chance.uniform(-0.35, 0.35),
+            chance.uniform(0, 6.3),
+            chance.uniform(0.08, 0.24),
+        )
+        reach = 1 - 0.3 * chance.rand() * (0.4 + abs(place))
+        share = np.linspace(0, 1, max(5, min(9, len(rows))))
+        row, side, out = (
+            np.stack([np.interp(share * reach, along, v) for v in part.T], 1)
+            for part in (rows, sides, outs)
+        )
+        spread = place * np.interp(share, [0, 0.25, 1], [0.6, 1, 0.7])
+        spread = (spread + sway * np.sin(start + 5 * share)) * row[:, 3]
+        middle = row[:, :3] + side * spread[:, None] + out * (height * flat * row[:, 3])[:, None]
+        size = row[:, 3] * 2.2 / count * np.interp(share, [0, 0.6, 1], [1, 0.85, 0.05])
+        base = len(points)
+        for at, across, up, radius in zip(middle, side, out, size, strict=True):
+            points += [at + radius * (math.cos(t) * across + 0.6 * math.sin(t) * up) for t in turns]
+        for i in range(len(share) - 1):
+            for j in range(around):
+                here, turn = base + i * around, (j + 1) % around
+                faces.append((here + j, here + turn, here + around + turn, here + around + j))
+        last = base + (len(share) - 1) * around
+        faces += [tuple(range(base, base + around)), tuple(range(last, last + around))]
+    return _add(name, points, faces, material)
+
+
+def limb(name, points, material=None, flat=1.0, wide=(1, 0, 0), step=0.006, strands=1, **more):
     """A strand along (x, y, z, radius) points: a finger, a strap, a lock of hair, a moustache.
 
     flat: squeezes it, 0.3 for a ribbon; `wide` is the direction it stays broad in.
+    strands: 4 to 6 splits it into thin strands across `wide`, so hair reads as hair.
     """
     rows = np.array(points, float)
     along = _lengths(rows[:, :3])
+    if strands > 1:
+        step = along[-1] / 8
     rows = _curve(along, rows, np.linspace(0, along[-1], max(4, int(along[-1] / step) + 1)))
     ways = np.gradient(rows[:, :3], axis=0)
     ways /= np.linalg.norm(ways, axis=1, keepdims=True)
-    side, cuts = np.array(wide, float), []
-    for row, way in zip(rows, ways, strict=True):
+    side, sides = np.array(wide, float), []
+    for way in ways:
         side = side - way * (side @ way)
         if np.linalg.norm(side) < 1e-6:
             side = np.cross(way, (0.3, 0.5, 0.8))
         side = side / np.linalg.norm(side)
-        cuts.append((row[:3], side * row[3], np.cross(way, side) * row[3] * flat))
+        sides.append(side)
+    sides = np.array(sides)
+    outs = np.cross(ways, sides)
+    if strands > 1:
+        return _strands(name, rows, sides, outs, material, strands, flat)
+    cuts = [
+        (row[:3], side * row[3], out * row[3] * flat)
+        for row, side, out in zip(rows, sides, outs, strict=True)
+    ]
     return loft(name, cuts, material, step=step, **{"ends": (1, 1), "around": 16, **more})
 
 
