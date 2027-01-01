@@ -277,15 +277,19 @@ export const PROCEDURES_WITHOUT_COMMAND: readonly {
       contract.connectedApps.list,
       contract.connectedApps.revoke,
       contract.references.delete,
-      contract.references.list,
       contract.references.recut,
-      contract.references.update,
     ],
     why: BROWSER_SESSION,
   },
   {
-    procedures: [contract.games.cover, contract.references.add, contract.references.process],
-    why: "fills the site's own shelves, which only its admins may do: `pnpm cover:add` and `pnpm reference:add` in the site's repo call them, so the published `vg` carries neither",
+    procedures: [
+      contract.games.cover,
+      contract.references.add,
+      contract.references.list,
+      contract.references.process,
+      contract.references.update,
+    ],
+    why: "fills the site's own shelves, which only its admins may do: `pnpm cover:add`, `pnpm reference:add` and `pnpm reference:publish` in the site's repo call them, so the published `vg` carries neither",
   },
   {
     procedures: [contract.playtest.decide, contract.playtest.session],

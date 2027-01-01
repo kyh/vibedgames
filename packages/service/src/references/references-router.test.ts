@@ -551,7 +551,7 @@ describe("references", () => {
     assert.deepEqual(await visibilities(), {});
   });
 
-  test("only an admin adds prefabs, and an API key cannot change who sees one", async () => {
+  test("only an admin adds prefabs, and their API key shows and hides them", async () => {
     await assert.rejects(
       call(referencesRouter.add, await archiveOf(ringFiles()), { context: contextAs("user") }),
       { code: "FORBIDDEN" },
@@ -563,10 +563,13 @@ describe("references", () => {
       context: keyed,
     });
 
-    await assert.rejects(
-      call(referencesRouter.update, { id, visibility: "public" }, { context: keyed }),
-      { code: "FORBIDDEN" },
-    );
+    assert.deepEqual(await visibilities(), { "Shockwave ring": "private" });
+
+    await call(referencesRouter.update, { id, visibility: "public" }, { context: keyed });
+    assert.deepEqual(await visibilities(), { "Shockwave ring": "public" });
+
+    await call(referencesRouter.update, { id, visibility: "private" }, { context: keyed });
+    assert.deepEqual(await visibilities(), { "Shockwave ring": "private" });
   });
 
   test("a model is described by its own file, and opens with it once published", async () => {
@@ -659,7 +662,7 @@ describe("references", () => {
     assert.match(lost.error ?? "", /cut them again/u);
   });
 
-  test("only an admin adds captures, and an API key adds but never publishes", async () => {
+  test("only an admin adds captures, and their API key publishes but never deletes", async () => {
     await assert.rejects(
       call(referencesRouter.add, { video_url: VIDEO }, { context: contextAs("user") }),
       { code: "FORBIDDEN" },
@@ -668,10 +671,34 @@ describe("references", () => {
     const keyed = contextAs("admin", `${API_KEY_SESSION_PREFIX}key-1`);
     const added = await call(referencesRouter.add, { video_url: VIDEO }, { context: keyed });
 
+    await finishJob(added.id);
+    await process(added.id);
+
     await assert.rejects(
-      call(referencesRouter.update, { id: added.id, visibility: "public" }, { context: keyed }),
+      call(
+        referencesRouter.update,
+        { id: added.id, visibility: "public" },
+        { context: contextAs("user") },
+      ),
       { code: "FORBIDDEN" },
     );
+
+    await assert.rejects(call(referencesRouter.list, undefined, { context: contextAs("user") }), {
+      code: "FORBIDDEN",
+    });
+
+    await call(referencesRouter.update, { id: added.id, visibility: "public" }, { context: keyed });
+
+    const { references } = await call(referencesRouter.list, undefined, { context: keyed });
+
+    assert.deepEqual(
+      references.map(({ id, visibility }) => ({ id, visibility })),
+      [{ id: added.id, visibility: "public" }],
+    );
+
+    await assert.rejects(call(referencesRouter.delete, { id: added.id }, { context: keyed }), {
+      code: "FORBIDDEN",
+    });
   });
 
   test("a recording from another host is refused and leaves no capture behind", async () => {
