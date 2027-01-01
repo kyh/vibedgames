@@ -93,8 +93,14 @@ get (the deployed or preview URL, not a dev server):
 - Hunt exploits: a strategy that wins without playing (stand still, spam one
   attack, farm one spot). Point `vg playtest run` at "win without playing
   properly" as the goal.
-- Reload mid-run, open it twice, go offline, return on a second visit with
-  saved settings.
+- Reload mid-run, open it in two tabs where neither may lose what the other
+  saved, go offline, return on a second visit with saved settings. Press
+  pause with a second finger while the first holds, and double-tap where
+  another button takes the first one's place.
+- **Replay a win blind.** Record the inputs and timings of one win and send
+  them again in a new run and on the other levels. If they still win and no
+  new level follows, the game is solved. Look for the opposite too: a run
+  nobody can win, or a loss nobody could have seen coming.
 - **Two takes from one start.** Open the same seed (`?test=1&seed=<n>`) at
   the same spot. Take A does what the designer intended (open the door,
   take the jump). Take B deliberately does something else (walk past, stand
@@ -126,6 +132,10 @@ and first frames, then plays with `vg playtest run` and by hand through
   idea is a FAIL.
 - The first moment it was bored, confused or punished unfairly.
 - Whether it wanted to retry after the first fail, and why.
+- After five runs, one of them played lazily: the seconds in which something
+  new happened, the longest stretch without it, and whether the fifth run
+  still surprised. A game that has shown everything in two minutes is a
+  finding.
 - `decisions.progress` and `meanConfidence` from the run. Low confidence is a
   finding about what the game shows, not about the model.
 
@@ -136,7 +146,9 @@ Judges motion, never stills. It records runs (the recording command is in
 `game-feel` numbers: input to first visible response, acceleration and
 deceleration curves, coyote time and input buffering, hitstop, impact frame,
 screen shake, knockback, cancel windows, camera lead and damping. Every verb
-the player uses gets a verdict. Where the references library has a capture of the
+the player uses gets a verdict. Compare a bare success, a perfect one and a
+failure: they look, move and sound different without reading anything, and doing
+it better does more. Watch what was hit as well as what hit it. Where the references library has a capture of the
 same kind of moment (`vg references search "…" --kind capture`), judge against its
 frames at the same milliseconds. Something that animates but has no weight (no anticipation,
 no impact frame, no recovery) is a FAIL.
@@ -153,6 +165,8 @@ needs the following taste checks:
   the reference games. Ask a second fresh agent to sort them by production
   tier and to name the one made by an amateur. If it picks the game, that is a
   FAIL on taste, whatever the criteria said.
+- **The promise.** Read the pitch after playing. What it promises is plain on
+  screen, and the last minute doesn't look like the first.
 - **The tells** (`quality-bar.md`): placeholder or template art anywhere, mixed
   art styles or resolutions, scale and perspective that disagree, default fonts
   or a HUD that looks like a web page, generic AI gloss (soft gradients,
@@ -175,8 +189,9 @@ needs the following taste checks:
 Records a full run with sound and measures it with
 `vg asset inspect-video --video_url <recording>`: integrated loudness, true
 peak, silences. It checks every action has a sound, nothing repeats
-identically ten times in a row, and music ducks under important cues
-(`audio` skill, `references/qa-without-ears.md`). It always reports that an
+identically ten times in a row, music follows what happens and is still
+heard under the effects, a result screen isn't dead silent, and music ducks
+under important cues (`audio` skill, `references/qa-without-ears.md`). It always reports that an
 agent cannot hear tone or harshness, so a person must listen before release.
 
 ### Release critic
@@ -225,6 +240,15 @@ CANNOT JUDGE: <what this role could not perceive or reach, e.g. sound tone, a re
    Report any CANNOT JUDGE items, including human listening for games with
    audio. Never infer a pass from missing evidence. Hand the verdict to the
    release owner. Only publish when authorized, following `deploy`.
+
+**Repair causes, not lines.** Ten small fixes don't turn a 5 into an 8. Read all
+the verdicts together, write down the one or two causes behind most findings, and
+fix those and the blockers first, in parallel where files allow. Add nothing new
+in that round: no level, character or mode, unless the cause is that there is too
+little to do. A weak core or too little depth is a design fault: change the rules in
+the design document, because a tweaked number is no new decision for the player. A
+weak picture goes to light, density and the way the art is made before effects.
+A part that is no better after two rounds gets rebuilt another way.
 
 If the same findings come back three rounds running, stop fixing items and
 spawn a fresh diagnoser with the last verdicts and captures (`critic-loop.md`,

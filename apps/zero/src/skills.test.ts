@@ -12,7 +12,14 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { ROLES } from "./agents.ts";
-import { prepareSkills, ROLE_SKILLS, skillsBrief, unreadSkills } from "./skills.ts";
+import {
+  goalSkillsNote,
+  prepareSkills,
+  ROLE_SKILLS,
+  skillsBrief,
+  skillsFor,
+  unreadSkills,
+} from "./skills.ts";
 import { tempDir } from "./steam.test-utils.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
@@ -104,15 +111,23 @@ test("this repository's own skills are read in place", async (t) => {
 });
 
 test("a skill counts as read when a tool call opened its file", () => {
-  assert.deepEqual(unreadSkills("shipper", ["vg deploy ./dist", "cat ship-ready/SKILL.md"]), [
-    "deploy",
-  ]);
   assert.deepEqual(
-    unreadSkills("shipper", ["for s in ship-ready deploy; do cat $s/SKILL.md; done"]),
+    unreadSkills(ROLE_SKILLS.shipper, ["vg deploy ./dist", "cat ship-ready/SKILL.md"]),
+    ["deploy"],
+  );
+  assert.deepEqual(
+    unreadSkills(ROLE_SKILLS.shipper, ["for s in ship-ready deploy; do cat $s/SKILL.md; done"]),
     [],
   );
   assert.deepEqual(
-    unreadSkills("look", ["cat playtest/SKILL.md game-review/SKILL.md smart-directions"]),
+    unreadSkills(ROLE_SKILLS.look, ["cat playtest/SKILL.md game-review/SKILL.md smart-directions"]),
     ["art-direction"],
   );
+});
+
+test("a thread reads the skills its goal names beside its role's own", () => {
+  const goal = `Build M2.${goalSkillsNote(["vfx", "game-feel"], ".vgzero/.agents/skills")}`;
+
+  assert.deepEqual(skillsFor("engineer", goal), [...ROLE_SKILLS.engineer, "vfx"]);
+  assert.deepEqual(skillsFor("engineer", "Read blender/SKILL.md."), ROLE_SKILLS.engineer);
 });

@@ -60,7 +60,7 @@ const steering = (bb: Blackboard) => {
 const gameLine = (state: AgentState) => {
   const name = state.named
     ? `The game is "${state.slug}".`
-    : "The game has no name yet: the creative director writes one to .vgzero/slug.";
+    : "The game has no name yet: the designer writes one to .vgzero/slug.";
 
   const seed = state.idea === "" ? "" : ` The user asked for: "${state.idea}".`;
 
@@ -72,11 +72,11 @@ const gameLine = (state: AgentState) => {
 };
 
 const draws = (thread: Thread, state: AgentState) =>
-  thread.role === "creative" &&
+  thread.role === "designer" &&
   state.phase === "concept" &&
   state.inspiration === null &&
   state.draws !== ""
-    ? `These are for a brief that leaves the idea open. Where the user asked for something, that comes first.\n\n${state.draws}`
+    ? `These are for a brief that leaves the idea open. Where the user asked for something, that comes first. Make one of your three directions from each, because every run that chooses freely ends up with the same game. Keep its place, verb, force and light plain to see in the game, and find the surprising reason why they belong together. Where one of the four really can't work, change that one. Never swap a draw for an idea you like better.\n\n${state.draws}`
     : "";
 
 /** A thread's task for its next turn: the goal the first time, and what is new after that. */

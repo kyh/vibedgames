@@ -10,21 +10,20 @@ vg login
 npx @vibedgames/zero start neon-drift --idea "A downhill night race through a flooded city" --max-cycles 1
 ```
 
-The first agent creates a concept and reference board. Open `~/vibedgames/neon-drift/.vgzero/preview.html` to inspect the pitch, attributed screenshots and any clips. Agents run on `openai/gpt-6.3-astra` through Codex. Use `--model anthropic/claude-opus-5.6` to run on Claude Code. Resume with `npx @vibedgames/zero start neon-drift` to continue through production and ongoing iteration. The cycle limit counts agent turns, including retries. Publishing requires approval by default.
+The first agent writes the game design document with the [`game-design-doc`](../../skills/game-design-doc/SKILL.md) skill. Open `~/vibedgames/neon-drift/.vgzero/spec.md` to read it. From then on agents build its milestones in order, the way the [`game-playbook`](../../skills/game-playbook/SKILL.md) skill says. Agents run on `openai/gpt-6.3-astra` through Codex. Use `--model anthropic/claude-opus-5.6` to run on Claude Code. Resume with `npx @vibedgames/zero start neon-drift` to continue through production and ongoing iteration. The cycle limit counts agent turns, including retries. Publishing requires approval by default.
 
-Zero ships the [sample catalog](../../games) and role prompts. Each time it starts, it runs `vg init --skills` in the game's `.vgzero/` folder, which installs or updates the [Vibedgames skills](../../skills) and `vg` itself, through `npx` if `vg` is not there yet. Git ignores that folder, and the project's own skills are left alone. Each specialist reads its [assigned skills](./src/skills.ts) before it works, is reminded of them on later turns, and Zero says so when one was not opened. If an update fails, agents use the copies already there. Zero does not start a game without skills.
+Zero runs the agents, and the [Vibedgames skills](../../skills) say how to make the game. Each time it starts, it runs `vg init --skills` in the game's `.vgzero/` folder, which installs or updates the skills and `vg` itself, through `npx` if `vg` is not there yet. Git ignores that folder, and the project's own skills are left alone. Each agent reads its role's [skills](./src/skills.ts) and the ones its milestone names before it works, is reminded of them on later turns, and Zero says so when one was not opened. If an update fails, agents use the copies already there. Zero does not start a game without skills.
 
 Agents work in hidden, silent browsers. Zero makes sure of it for `vg playtest` and for Node scripts that agents write, and tells them to do the same with any other. They film the game with its sound (`vgz film`) and, on Codex plans that have its video tool, watch the film. That tool uploads the film to OpenAI. It is the only one of your Codex apps that agents get.
 
-The creative director uses browser captures or local references. Zero checks local media paths and renders the board from `board.json`. Keep the files together. The gameplay designer and visual director hand off `spec.md` and `visual.md` to production. Zero can commission new creative or visual work later.
+Agents use `vg` for what it does: starting the project, finished effects and models from the references library, assets, Blender and playtests. Signed out, they can't generate images, sound, music or 3D models with it, and Zero says so at the start. `vg login` changes that, and then those cost credit.
 
 For a persistent `vgz` command, install or update with `npm install -g @vibedgames/zero@latest`. Run `vgz approve <slug>` to approve one deployment.
 
 One agent, Zero, runs the studio, and the rest do the work:
 
-- **Zero decides who works next.** It has a [playbook](./agents/orchestrator/playbook.md) with the
-  order that has worked, and may skip, repeat or reorder its steps for this game. It builds nothing
-  itself, and never waits for you.
+- **Zero decides who works next.** It starts from the milestones of the game's design document,
+  and may skip, repeat or reorder steps for this game. It builds nothing itself, and never waits for you.
 - **Agents work at the same time.** Each has a thread: one goal, a Claude Code or Codex session that
   it resumes, and its own Git worktree. It may start subagents. `--threads` sets how many run at once
   (4 by default). Until the first engineer reports, no other engineer starts.
@@ -67,7 +66,7 @@ and it lands on the **setup screen**:
 - **WISHLIST LINK** — shown in place of INSTRUCTIONS when you start from a Steam
   wishlist. See [Starting from a Steam wishlist](#starting-from-a-steam-wishlist).
 
-The creative director names the game once it has chosen a concept. Until then
+The designer names the game in its design document. Until then
 the game is `untitled-…`, or its folder's name. Agents run on GPT-6.3 Astra
 with ultra thinking, or the most your Codex plan has.
 To use another model, open the dashboard with it: `vgz --model anthropic/claude-opus-5.6`.
@@ -203,62 +202,41 @@ everything has gone quiet. Zero reads what happened, starts or messages threads,
 and ends its turn. The process runs those threads, checks and lands their work,
 and decides what may be published.
 
-| Role       | Agent                     | Does                                                                     |
-| ---------- | ------------------------- | ------------------------------------------------------------------------ |
-| `creative` | 💡 Creative director      | Compares directions, names the game, collects the shipped games to match |
-| `designer` | 🧭 Gameplay designer      | Writes the design document, milestones and proofs in `spec.md`           |
-| `visual`   | 🎥 Visual director        | Specifies framing, motion, UI and asset requirements in `visual.md`      |
-| `artist`   | 🎨 Artist                 | `vg generate` the art (sprites, VFX, backgrounds)                        |
-| `skeptic`  | 🧐 Skeptic                | Reads the plan before it is built, and says what will keep it ordinary   |
-| `sound`    | 🎧 Sound designer         | Music, effects, ambience and the mix                                     |
-| `engineer` | 🛠️ Engineer               | Scaffolds the game, builds the core loop, features, feel and fixes       |
-| `player`   | 🕹️ Critic: the player     | Plays it cold: the first 30 seconds, the core, the fifth run             |
-| `look`     | 🖼️ Critic: the picture    | Puts its captures unlabelled among shipped games', still and moving      |
-| `feel`     | 🥊 Critic: feel and sound | Times every input frame by frame, records and measures the sound         |
-| `qa`       | 🔎 Critic: the breaker    | Tries to break it, and to win without looking                            |
-| `shipper`  | 🚀 Shipper                | Only with your approval: `vg deploy ./dist` → `{slug}.vibedgames.com`    |
+| Role       | Agent                     | Does                                                                   |
+| ---------- | ------------------------- | ---------------------------------------------------------------------- |
+| `designer` | 🧭 Gameplay designer      | Writes the design document, milestones and proofs in `spec.md`         |
+| `visual`   | 🎥 Visual director        | Specifies framing, motion, UI and asset requirements in `visual.md`    |
+| `artist`   | 🎨 Artist                 | `vg generate` the art (sprites, VFX, backgrounds)                      |
+| `skeptic`  | 🧐 Skeptic                | Reads the plan before it is built, and says what will keep it ordinary |
+| `sound`    | 🎧 Sound designer         | Music, effects, ambience and the mix                                   |
+| `engineer` | 🛠️ Engineer               | Scaffolds the game, builds the core loop, features, feel and fixes     |
+| `player`   | 🕹️ Critic: the player     | Plays it cold: the first 30 seconds, the core, the fifth run           |
+| `look`     | 🖼️ Critic: the picture    | Puts its captures unlabelled among shipped games', still and moving    |
+| `feel`     | 🥊 Critic: feel and sound | Times every input frame by frame, records and measures the sound       |
+| `qa`       | 🔎 Critic: the breaker    | Tries to break it, and to win without looking                          |
+| `shipper`  | 🚀 Shipper                | Only with your approval: `vg deploy ./dist` → `{slug}.vibedgames.com`  |
 
-The playbook starts with a concept. An engineer builds its main action as a plain toy while the spec is
-written and then the look, and a skeptic plays it and picks the plan apart. Then the same engineer builds the whole game with plain stand-ins. From there two or three threads work at a time, each on
-its own files. A review comes once a full run has its real art and sound, then
-fixes until it passes, and more rounds after that. There is no last step.
+The first prompt of every game is fixed: write its design document with the `game-design-doc` skill.
+Its milestones are the plan after that. An engineer builds the first one in plain shapes, a skeptic
+plays it and picks the plan apart, and then each milestone is split between agents who work at the
+same time, each on its own files and with the skills its milestone names. A review comes once a full
+run has its real art and sound, then fixes until it passes, and more rounds after that. There is no
+last step.
 
-### Agent definitions (filesystem-first)
+### What agents are told
 
-Each agent is defined by files on disk, not constants in code:
+How to make a game is in the [skills](../../skills), which every agent using Vibedgames gets. What
+Zero adds is only how its studio runs:
 
 ```
 agents/
-  orchestrator/AGENT.md     # what Zero itself is told
-  orchestrator/playbook.md  # the order of work it starts from
-  charter.md                # shared system prompt, prepended to every other agent
-  creative/AGENT.md         # role prompt + frontmatter (emoji)
-  visual/AGENT.md
-  designer/AGENT.md
-  engineer/AGENT.md
-  artist/AGENT.md
-  critics.md                # shared by the four critics
-  player/AGENT.md
-  look/AGENT.md
-  feel/AGENT.md
-  qa/AGENT.md
-  skeptic/AGENT.md
-  sound/AGENT.md
-  shipper/AGENT.md
+  orchestrator.md   # what Zero itself is told
+  charter.md        # how any other agent works here: its copy of the game, memory, filming, reports
+  critics.md        # how a critic plays and scores, on top of the game-review skill
 ```
 
-A role's `AGENT.md` opens with YAML-ish frontmatter and then the role prompt:
-
-```md
----
-emoji: 🛠️
----
-
-ROLE: Game Engineer …
-```
-
-Every agent runs with the full toolbelt — the charter and role prompt steer
-what each one does. To retune a role, edit its prompt; no code change needed.
+Each role's part is a sentence or two in [`src/agents.ts`](./src/agents.ts), and its skills are in
+[`src/skills.ts`](./src/skills.ts). A lesson about making games belongs in a skill, not here.
 
 ### Coordination + durable memory: the shared `.vgzero/`
 
@@ -268,13 +246,13 @@ Agents don't talk to each other. They report to Zero, and share
 - `zero.db` — SQLite: what was said, the threads, the critics' scores and one row per
   turn. Many agents write it at once
 - `state.json` — the game's settings, name, spend and live URL
-- `concept.md`, `board.json`, `spec.md`, `visual.md`, `playtest.md` — the design
-  documents, each with one owner
+- `spec.md`, `visual.md`, `playtest.md` — the design document, the look, and what was found
+  broken, each with one owner
 - `refs/`, `review/` — screenshots of the shipped games to match, and what the critics captured
 - `memory/` — what the studio learned, one Markdown file per topic or role
 - `context.md` — optional operator brief / reference (from `--context`)
 - `directive.md` — what you last steered, until you change it
-- `slug` — the name the creative director gave the game
+- `slug` — the name the designer gave the game
 - `bin/vgz` — the command agents use to start threads, report scores and save memory
 - `STOP`, `APPROVE` — sentinels that `pnpm stop` and `pnpm approve-game` write
 

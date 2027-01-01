@@ -8,7 +8,7 @@ import type { RunResult, Runner } from "./runner.ts";
 import { commandFor, findRepoRoot } from "./config.ts";
 import { prepareInspiration } from "./inspiration.ts";
 import { conceptDraws } from "./orchestrator/draws.ts";
-import { onPath, preflight } from "./preflight.ts";
+import { onPath, preflight, vgAuthenticated } from "./preflight.ts";
 import { prepareSkills } from "./skills.ts";
 import {
   acquireLock,
@@ -72,7 +72,7 @@ export interface AgentOptions {
   context?: string;
   /** Optional reference directory the subagents are granted read access to. */
   contextDir?: string;
-  /** Whether the operator chose `slug`. If not, the creative director names a new game. */
+  /** Whether the operator chose `slug`. If not, the designer names a new game. */
   named: boolean;
   /** A Steam wishlist link, given in place of an idea. One game from it inspires this one. */
   wishlist: string | null;
@@ -262,6 +262,12 @@ const findSkills = async (workspace: string, repoRoot: string | null, reporter: 
   if (problem !== null) {
     reporter.warn(
       `The Vibedgames skills are not up to date, so Zero uses the ones it has: ${truncate(problem, 300)}`,
+    );
+  }
+
+  if (!vgAuthenticated()) {
+    reporter.warn(
+      "vg is signed out, so agents can't generate images, sound, music or 3D models with it. Run `vg login` to change that.",
     );
   }
 

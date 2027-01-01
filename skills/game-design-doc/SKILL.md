@@ -22,8 +22,8 @@ follows.
   their words. Everything else in the document is a default, which the builder may
   change when play says so.
 
-In a Zero run the document is `.vgzero/spec.md`, and `visual.md` beside it holds
-the look and the assets.
+In a Zero run the document is `.vgzero/spec.md`, and `visual.md` beside it takes the
+place of `art/LOOK.md` and `art/BAR.md`.
 
 ## 1. Gather what is already decided
 
@@ -44,7 +44,12 @@ release leaves out.
   expensive to change later (online play, 2D or 3D), one at a time with your
   recommendation. Take a default for the rest.
 - **The person said to just write it, or can't answer now:** pick a default for
-  everything that is open.
+  everything that is open. When that includes the idea, sketch three directions first, at
+  least one of them a game nobody has made. Compare them by the first ten seconds, the one
+  action the player will remember, what is new in run three and run ten, and whether a
+  stranger would show it to a friend. Take the one with the highest ceiling, and pay for it
+  with fewer places, enemies and minutes, never with less finish. A single timing button, a
+  reskin, or a rule that is solved in two minutes is not a hook.
 
 ## 3. Write each section with its skill open
 
@@ -69,7 +74,8 @@ order, what each must settle, and the **Skills** line to copy into it.
 - **One name per thing.** The word in Terms is the word in every table, and later
   in the code.
 - **Let the tables grow, not the prose.** Outside its tables, a small arcade game
-  needs two to four pages. Each fact is told in one section, and the others name it.
+  needs two to four pages, and no game more than ten: builders stop reading long ones. Each
+  fact is told in one section, and the others name it.
 
 `design/GDD.md` replaces `design/SPEC.md`: carry every decision over, then leave
 one line in the SPEC that points to the document, so there is one place to look.
@@ -101,6 +107,30 @@ Fix what you find in the document itself.
 5. **The same fact twice.** The thirty-second story, the tables and the proofs give
    the same times, distances and words.
 
+Then look for what makes a sound plan forgettable. Reviewers of finished games found these
+most often, and each was already in the plan:
+
+1. **One plan wins everywhere.** The inputs that won last time lose on a retry and on every
+   other level, unless the game is a set of hand-made puzzles, and then the first release has
+   ten or more. Say what changes between runs and within which limits it stays fair. A new
+   layout that the old plan still beats is the same level again.
+2. **All of it seen in two minutes.** Add up the minutes until a first-time player has met
+   everything, without counting retries. For a game that people should come back to, aim for 15.
+3. **Needed before it is taught.** For everything a player must understand to win, name the
+   earlier, easier moment where they do it once and see why it worked. In the first three
+   challenges each cue shows at least a second before it is too late, and each challenge adds
+   one new thing at most.
+4. **No rise.** Say what is new in each quarter of a run, when it gets tighter, where the
+   peak is, and the longest wait in a perfect run.
+5. **Good play looks like lucky play.** Give what skill earns in one number: distance,
+   damage, size or reward for a well-timed and a badly timed try.
+6. **The pitch stays off screen.** Say in which seconds the player sees what the pitch
+   promises, early and then bigger, as something they have to deal with.
+7. **Rules that forbid weight.** "No shake, no flashes, no randomness, no music" protects
+   clarity by removing the game. Make what matters stronger, not the rest quieter.
+8. **A loss that is a panel.** Say what the player sees, hears and learns when they fail,
+   before any panel covers it.
+
 ## 5. Have a stranger read it
 
 Give the document alone to a fresh agent if you can start one, or read it again
@@ -111,6 +141,13 @@ answer these from the page:
 - Which skills do I open for that, and for the milestone after it?
 - What am I free to change, and what do I have to ask about?
 - What is the player doing in second 20 of a run?
+
+Have the same reader doubt it. Assume the plan leads to a tidy, forgettable game: play it in
+your head through the first minute, minute two, run three and run ten, and answer the eight
+points of step 4 with a quote from the page or with "it doesn't say". What would a player of
+the games under References miss here, and what does this one have that none of them do? If the
+idea itself is the flaw, say so and stop there, because details don't save it. Once the first
+milestone can be played, what it shows outweighs the page.
 
 Each question they have to guess at is a hole in the document. Then check the pointers
 that didn't come from the template: the skill, section or file must exist.
