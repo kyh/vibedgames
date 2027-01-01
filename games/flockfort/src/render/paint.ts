@@ -94,6 +94,50 @@ export const setNightfall = (night: number, lights: { x: number; y: number; r: n
   }
 };
 
+const clear = new THREE.DataTexture(new Uint8Array([255, 0, 255, 255]), 1, 1);
+
+clear.needsUpdate = true;
+
+const CALM = {
+  uBlend: 1,
+  uClock: 0,
+  uFocus: new THREE.Vector3(),
+  uGlow: world.uGlow.value.map(() => new THREE.Vector3()),
+  uMist: clear,
+  uNight: 0,
+};
+
+/** Run `draw` with the painted surfaces in clear daylight, out of the field's fog and night. */
+export const indoors = <T>(draw: () => T) => {
+  const { uBlend, uClock, uFocus, uGlow, uMist, uNight } = world;
+
+  const outside = {
+    uBlend: uBlend.value,
+    uClock: uClock.value,
+    uFocus: uFocus.value,
+    uGlow: uGlow.value,
+    uMist: uMist.value,
+    uNight: uNight.value,
+  };
+
+  const weather = (now: typeof outside) => {
+    uBlend.value = now.uBlend;
+    uClock.value = now.uClock;
+    uFocus.value = now.uFocus;
+    uGlow.value = now.uGlow;
+    uMist.value = now.uMist;
+    uNight.value = now.uNight;
+  };
+
+  weather(CALM);
+
+  try {
+    return draw();
+  } finally {
+    weather(outside);
+  }
+};
+
 /** Shared by every painted shader: fog of war, then night. */
 export const ATMOSPHERE = `
   uniform sampler2D uMist;

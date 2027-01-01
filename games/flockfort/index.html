@@ -18,10 +18,48 @@
       content="Six sheep, three wolves, one meadow. Wall yourself in, slip through the gaps, free your caught friends."
     />
     <meta property="og:image" content="og.jpg" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource/baloo-2/files/baloo-2-latin-800-normal.woff2"
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource/baloo-2/files/baloo-2-latin-700-normal.woff2"
+    />
     <link rel="stylesheet" href="/src/ui/hud.css" />
   </head>
   <body>
-    <div id="game"></div>
+    <div id="game" hidden></div>
+    <div class="hud">
+      <div class="title">
+        <h1 class="logo" aria-label="Flockfort">
+          <span class="letter" style="--i: 0">F</span>
+          <span class="letter" style="--i: 1">l</span>
+          <span class="letter" style="--i: 2">o</span>
+          <span class="letter" style="--i: 3">c</span>
+          <span class="letter" style="--i: 4">k</span>
+          <span class="letter" style="--i: 5">f</span>
+          <span class="letter" style="--i: 6">o</span>
+          <span class="letter" style="--i: 7">r</span>
+          <span class="letter" style="--i: 8">t</span>
+        </h1>
+        <p class="tagline">Sheep build. Wolves bite. Don't get caught.</p>
+        <div class="patch enter">
+          <input class="name" maxlength="12" aria-label="Your name" />
+          <button class="play" type="button" disabled>Loading</button>
+        </div>
+        <p class="how">
+          <span class="how-keys">WASD to run. Click to build or bite. 1–4 to pick.</span>
+          <span class="how-touch">Drag to run. Tap with your other hand to build or bite.</span>
+        </p>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

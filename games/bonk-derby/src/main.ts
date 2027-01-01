@@ -67,7 +67,7 @@ container.append(renderer.domElement);
 
 watchContextLoss(renderer.domElement);
 
-await document.fonts.load("400 16px 'Silkscreen'").catch(() => null);
+await document.fonts.load("400 16px 'Silkscreen'", "BONK").catch(() => null);
 
 const playtest = isPlaytestRequested();
 const params = new URLSearchParams(window.location.search);

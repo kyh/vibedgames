@@ -1,4 +1,5 @@
 import {
+  nextPaint,
   notifyGameStarted,
   readStored,
   requireWebGL,
@@ -55,7 +56,7 @@ const savedName = () => {
   return made;
 };
 
-const container = document.querySelector("#game");
+const container = document.querySelector<HTMLElement>("#game");
 
 if (!container) {
   throw new Error("missing #game container");
@@ -69,7 +70,9 @@ container.append(renderer.domElement);
 
 watchContextLoss(renderer.domElement);
 
-await document.fonts.load("400 40px 'Bangers'").catch(() => null);
+await document.fonts.load("400 40px 'Bangers'", "KAPOW!").catch(() => null);
+
+await nextPaint();
 
 const playtest = isPlaytestRequested();
 const params = new URLSearchParams(window.location.search);
@@ -268,6 +271,11 @@ renderer.setAnimationLoop((time) => {
   }
 
   game?.frame(timer.getDelta());
+
+  if (frame === 0) {
+    container.hidden = false;
+    hud.ready();
+  }
 
   frame += 1;
 

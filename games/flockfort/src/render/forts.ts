@@ -1,15 +1,16 @@
 import * as THREE from "three";
 
-import { BRACE_RADIUS, PIECES, PIECE_KINDS, TIERS } from "../shared/constants.ts";
+import { BRACE_RADIUS, PIECES, TIERS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
 import { at as tile } from "../sim/map.ts";
 import { fullHp, isWall } from "../sim/piece.ts";
 import type { Piece } from "../sim/piece.ts";
 import type { World } from "../sim/world.ts";
 import type { Mist } from "./mist.ts";
+import { CUT_KEYS, cutOf } from "./cuts.ts";
 import { FIELD, painted } from "./paint.ts";
 import { lie } from "./lie.ts";
-import { JOINS, TABLES, TOYS, WALLS, boulder, bunting, clapper, link, stone } from "./toys.ts";
+import { JOINS, TABLES, WALLS, boulder, bunting, link, stone } from "./toys.ts";
 import type { Join, Wear } from "./toys.ts";
 import { hides } from "./hides.ts";
 import type { Body, Sees } from "./hides.ts";
@@ -34,11 +35,6 @@ interface Look {
   wear: Wear;
   hurtAt: number;
 }
-
-export type Stamps = Map<PieceKind, THREE.BufferGeometry>;
-
-/** Each whole piece's painted geometry: in the field, as a ghost, on a card. */
-export const stampPieces = () => new Map(PIECE_KINDS.map((kind) => [kind, TOYS[kind]()]));
 
 const WORN = new Set<PieceKind>([...WALLS.keys(), "keep"]);
 const TALL = new Set<PieceKind>(["bell", "coil", "keep", "oak"]);
@@ -146,22 +142,6 @@ const working = (kind: PieceKind, since: number) => {
   return { high: 1 + bounce * 0.2, wide: 1 - bounce * 0.12 };
 };
 
-const wallCuts = () => {
-  const cuts = new Map<string, THREE.BufferGeometry>();
-
-  for (const [kind, cut] of WALLS) {
-    for (let tier = 1; tier <= TIERS; tier += 1) {
-      for (const wear of [0, 1, 2] as const) {
-        cuts.set(`${kind}${tier}${wear}`, cut(tier, wear, false));
-      }
-
-      cuts.set(`${kind}${tier}0b`, cut(tier, 0, true));
-    }
-  }
-
-  return cuts;
-};
-
 /** Every fort piece on the field: pops up when built, flinches when bitten, wears a bar when hurt. */
 export class Forts {
   readonly group = new THREE.Group();
@@ -182,32 +162,11 @@ export class Forts {
   private readonly turn = new THREE.Quaternion();
   private readonly tilt = new THREE.Euler();
   private readonly tint = new THREE.Color();
+  private readonly white = new THREE.Color("#ffffff");
+  private readonly paint = painted(FIELD);
 
-  constructor(stamps: Stamps) {
-    const paint = painted(FIELD);
-    const cuts = wallCuts();
-
-    for (const [kind, stamp] of stamps) {
-      if (!isWall(kind)) {
-        cuts.set(`${kind}0`, stamp);
-      }
-    }
-
-    cuts.set("keep1", TOYS.keep(1));
-    cuts.set("keep2", TOYS.keep(2));
-    cuts.set("clapper", clapper());
-
-    for (const [key, cut] of cuts) {
-      const mesh = new THREE.InstancedMesh(cut, paint, ROOM);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      mesh.count = 0;
-      mesh.setColorAt(0, this.tint.set("#ffffff"));
-      this.meshes.set(key, mesh);
-      this.group.add(mesh);
-    }
-
+  constructor() {
+    const { paint } = this;
     this.bars = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(1, 1),
       new THREE.ShaderMaterial({
@@ -249,6 +208,34 @@ export class Forts {
       }),
     );
     this.group.add(this.bars, this.stones, this.rocks, this.lines, ...this.links.values());
+  }
+
+  /** Every cut in turn, made before a match asks for it mid-fight. */
+  get jobs() {
+    return CUT_KEYS.map((key) => () => {
+      this.meshOf(key);
+    });
+  }
+
+  private meshOf(key: string) {
+    const known = this.meshes.get(key);
+    const cut = known ? undefined : cutOf(key);
+
+    if (!cut) {
+      return known;
+    }
+
+    const mesh = new THREE.InstancedMesh(cut, this.paint, ROOM);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    mesh.visible = false;
+    mesh.setColorAt(0, this.white);
+    this.meshes.set(key, mesh);
+    this.group.add(mesh);
+
+    return mesh;
   }
 
   /** Brace domes standing now, set by the effects. */
@@ -643,7 +630,7 @@ export class Forts {
   }
 
   private place(counts: Map<string, number>, key: string) {
-    const mesh = this.meshes.get(key);
+    const mesh = this.meshOf(key);
     const n = counts.get(key) ?? 0;
 
     if (mesh && n < ROOM) {

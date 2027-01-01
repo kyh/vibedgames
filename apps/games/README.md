@@ -7,7 +7,7 @@ Routes `{slug}.vibedgames.com/*` requests to game files stored in R2, with metad
 ## How it works
 
 1. Extract slug from subdomain
-2. Look up game + current deployment in D1
+2. Look up game + current deployment in D1 (a bundler-hashed file under `assets/` uses the last lookup for up to a minute: its name already says which bytes it is)
 3. Stream file from R2 at `games/{gameId}/{deploymentId}/{path}`
 4. Cache headers: 1 min for `index.html`, 1 year immutable for assets
 5. A `Range` request gets that part of the file, which Safari needs to play video

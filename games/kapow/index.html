@@ -18,6 +18,13 @@
       content="A comic-book bomb battle royale: 64 kids, one board, and the pink closing in."
     />
     <meta property="og:image" content="og.jpg" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource/bangers/files/bangers-latin-400-normal.woff2"
+    />
     <style>
       :root {
         --ink: #231a2b;
@@ -48,6 +55,9 @@
         letter-spacing: 0.04em;
         color: var(--ink);
       }
+      body {
+        background: radial-gradient(#f08fa3 28%, transparent 30%) 0 0 / 18px 18px #f4a3b3;
+      }
       #game,
       #game canvas {
         position: fixed;
@@ -55,6 +65,14 @@
         width: 100%;
         height: 100%;
         display: block;
+      }
+      #game {
+        animation: dawn 0.4s ease-out;
+      }
+      @keyframes dawn {
+        from {
+          opacity: 0;
+        }
       }
       [hidden] {
         display: none !important;
@@ -475,6 +493,20 @@
       .arrow:hover {
         background: #ffe27a;
       }
+      .play:disabled,
+      .arrow:disabled {
+        background: var(--paper);
+        cursor: default;
+      }
+      .play:disabled {
+        min-width: 240px;
+        animation: wait 0.9s ease-in-out infinite alternate;
+      }
+      @keyframes wait {
+        to {
+          opacity: 0.55;
+        }
+      }
       .hint {
         font-size: 18px;
         opacity: 0.8;
@@ -484,6 +516,11 @@
       }
       body.touch .hint {
         display: none;
+      }
+      @media (pointer: coarse) {
+        .hint {
+          display: none;
+        }
       }
 
       @media (max-width: 640px) {
@@ -533,7 +570,9 @@
         margin: 40px 0 0;
       }
       @media (prefers-reduced-motion: reduce) {
+        #game,
         .logo-burst,
+        .play:disabled,
         .zone-chip.urgent {
           animation: none;
         }
@@ -544,7 +583,27 @@
     </style>
   </head>
   <body>
-    <div id="game"></div>
+    <div id="game" hidden></div>
+    <div class="hud">
+      <div class="title-screen">
+        <div class="logo">
+          <span class="logo-burst"></span>
+          <span class="logo-word">KAPOW!</span>
+          <span class="logo-sub">64-KID BOMB ROYALE</span>
+        </div>
+        <div class="picker">
+          <button class="arrow" type="button" data-step="-1" aria-label="previous look" disabled>
+            ◀
+          </button>
+          <div class="pick-name">&nbsp;</div>
+          <button class="arrow" type="button" data-step="1" aria-label="next look" disabled>
+            ▶
+          </button>
+        </div>
+        <button class="play" type="button" disabled>LOADING</button>
+        <div class="hint">MOVE WASD / ARROWS · BOMB SPACE</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

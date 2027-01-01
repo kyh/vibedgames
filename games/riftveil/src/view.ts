@@ -82,7 +82,7 @@ const mesh = <G extends T.BufferGeometry, M extends T.Material>(
 const flat = (c: number) => new T.MeshBasicMaterial({ color: c, side: T.DoubleSide });
 
 const texture = async (name: string) => {
-  const m = await new T.TextureLoader().loadAsync(asset(`${name}.png`));
+  const m = await new T.TextureLoader().loadAsync(asset(`${name}.webp`));
   m.colorSpace = T.SRGBColorSpace;
   m.anisotropy = 8;
 

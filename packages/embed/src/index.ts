@@ -28,6 +28,10 @@ export type { PauseHandlers } from "./game.ts";
 
 export { createMuteSetting } from "./mute-setting.ts";
 
+export { inPage } from "./in-page.ts";
+
+export { nextPaint } from "./next-paint.ts";
+
 export { createPauseOverlay } from "./overlay.ts";
 
 export {
