@@ -542,8 +542,7 @@ export const snapImage = (inputPath: string, config: SnapConfig) => {
 
 const DEGENERATE_SIDE = 8;
 
-/** Why a snapped image, or one frame of a snapped sheet, is too small to be real, or null. */
-export const collapseWarning = (input: Size, output: Size) =>
+const collapseWarning = (input: Size, output: Size) =>
   output.width < DEGENERATE_SIDE || output.height < DEGENERATE_SIDE
     ? `recovered grid collapsed to ${output.width}x${output.height} from ` +
       `${input.width}x${input.height} — there was no pixel grid to find. Key the ` +
@@ -558,7 +557,7 @@ export const collapseWarning = (input: Size, output: Size) =>
  * writing it is a legal outcome — so the judgement has to live next to the
  * dimensions rather than inside the pipeline.
  */
-export const snapWarning = (input: Bitmap, output: Bitmap, config: SnapConfig) => {
+export const snapWarning = (input: Size, output: Size, config: SnapConfig) => {
   const collapsed = collapseWarning(input, output);
 
   if (collapsed !== null) {

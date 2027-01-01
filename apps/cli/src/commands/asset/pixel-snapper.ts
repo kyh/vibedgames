@@ -1,7 +1,6 @@
 // @ts-check
 import {
   Bitmap,
-  collapseWarning,
   DEFAULT_SNAP_CONFIG,
   fail,
   failUsage,
@@ -26,7 +25,7 @@ export const run = (argv: readonly string[]) => {
     });
 
     const usage =
-      "Usage: vg asset pixel-snapper input.png output.png [--cols N --rows N] [--k-colors N] [--seed N]";
+      "Usage: vg asset pixel-snapper input.png output.png [--cols N --rows N] [--k-colors N] [--seed N] [--strict]";
 
     const [input = "", output = ""] = args.positionals;
 
@@ -60,7 +59,7 @@ export const run = (argv: readonly string[]) => {
         `Snapped ${input} -> ${output} (${image.width}x${image.height}, ${cols}x${rows} frames of ${width}x${height})`,
       );
 
-      return collapseWarning({ height: frameHeight, width: frameWidth }, { height, width });
+      return snapWarning({ height: frameHeight, width: frameWidth }, { height, width }, config);
     };
 
     const snapWhole = () => {

@@ -156,14 +156,14 @@ than on another. `--character <file.json>` fixes the size and palette for all of
    with nearest sampling, so the grid stays crisp; run by hand on snapped frames,
    pass `--pixel-art`.
 5. `vg asset pack-spritesheet` — pack to `spritesheet.png` + manifest.
-6. `vg asset inspect-image` — QC the packed sheet and report a verdict (same token in the
+6. QC of the packed sheet, ending in a verdict (same token in the
    `--json` `qc` field and the human badge, just uppercased there): **`clean`** /
    **`review`** (soft hints to eyeball — size outliers, possible facing flips) /
    **`warn`** (hard defects — empty cells, edge-clipping, foot-baseline wander,
    an inked cell grid). Runs automatically; `--no-qc` skips it. **Read the
    verdict:** on `warn`, repair the frame it names, or make a new board if it names
    most of them; eyeball `review/<action>.gif` on `review`. **`clean` says nothing about
-   the poses**: a walk that limps passes, so watch the gif every time. Run it standalone too: `vg asset inspect-image spritesheet.png [--json] [--strict]`, with `--frame WxH` for a sheet that has no JSON beside it.
+   the poses**: a walk that limps passes, so watch the gif every time. Run it standalone too: `vg asset inspect-image spritesheet.png [--json] [--strict]`, with `--frame WxH` for a sheet that has no JSON beside it. There the verdict is `sheet.verdict` in the `--json`.
    The `grid` check deserves special attention: models routinely ink the cell
    outlines despite the prompt forbidding them, and the uniform slice bakes a
    black rule into every frame. That rule then joins each frame's bounding box,

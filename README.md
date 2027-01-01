@@ -61,7 +61,7 @@ Install guide with the same steps: [vibedgames.com/install/mcp](https://www.vibe
 
 ## Optional local tools
 
-For project scaffolding, interactive browser controls or packaging, use the [CLI reference](./apps/cli/README.md), which lists every command beside its MCP tool. Run `npx vibedgames <command>` from a shell or reuse `vg` if installed. The plugin and MCP provide skills on demand.
+For project scaffolding, interactive browser controls or packaging, use the [CLI reference](./apps/cli/README.md), which lists the commands beside their MCP tools. Run `npx vibedgames <command>` from a shell or reuse `vg` if installed. The plugin and MCP provide skills on demand.
 
 ## What your agent can do
 

@@ -147,13 +147,7 @@ export {
   resolveProfile,
 } from "./sprite/presets.ts";
 
-export {
-  collapseWarning,
-  DEFAULT_SNAP_CONFIG,
-  snapImage,
-  snapSheet,
-  snapWarning,
-} from "./sprite/pixel-snap.ts";
+export { DEFAULT_SNAP_CONFIG, snapImage, snapSheet, snapWarning } from "./sprite/pixel-snap.ts";
 
 export {
   canPaintLegs,

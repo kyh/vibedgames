@@ -16,7 +16,8 @@ Every command and its MCP tool. A tool is named for its command, with `_` for sp
 
 A dash means the command has no tool:
 
-- **It works on this machine:** a browser, project files or saved settings (`new`, `init`, `update`, `config`, `login`, `logout`, `completions`, `distribute`, `animation`, `check net`, `playtest`, `asset tilemap-editor`, `asset rebuild-object`).
+- **It works on this machine:** a browser, project files or saved settings (`new`, `init`, `update`, `config`, `login`, `logout`, `completions`, `distribute`, `animation`, `check net`, `playtest`, `asset tilemap-editor`).
+- **It is a pipeline of many steps:** `asset rebuild-object`, each step run from a shell on the project's files.
 - **It runs a model you name:** `generate run`, `models`, `schema` and `docs`. App directories refuse a tool that runs operations it does not list, so each `generate_*` tool runs one default model.
 - **It sells credit:** `credits buy` and `credits redeem`. App directories ban that.
 
@@ -72,7 +73,7 @@ Private cloud scenes, plus one-step jobs on a model file.
 
 ### Sprites and images
 
-Image tools read PNG.
+Image tools read PNG; `inspect-aseprite` reads `.aseprite` files, and the manifest tools read Lua or JSON.
 
 | Command                         | MCP tool                     | What it does                                                                                                      |
 | ------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -176,8 +177,8 @@ vg games delete <slug> --yes
 - **No prompts without a TTY.** Anything destructive refuses with exit 2 and
   names the flag to pass instead of waiting for input.
 - **One name everywhere.** Each command that reaches the server calls the same API
-  procedure as its MCP tool, `<router>.<command>`: `vg games list`, `games_list` and
-  `games.list`. The full API is at [`/openapi.json`](https://www.vibedgames.com/openapi.json).
+  procedure as its MCP tool: `vg games list`, `games_list` and `games.list`. Blender
+  and asset jobs are under `asset`: `vg blender session` is `asset.blenderSession`. The full API is at [`/openapi.json`](https://www.vibedgames.com/openapi.json).
 
 ## Local first, cloud when needed
 

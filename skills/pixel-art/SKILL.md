@@ -191,7 +191,7 @@ this.anims.create({
 this.add.sprite(x, y, "explosion").setBlendMode(Phaser.BlendModes.ADD).play("explode");
 ```
 
-This same pattern works for muzzle flashes, magic bursts, impact sparks, and portals — anything that reads as emitted light. For solid/opaque FX (smoke, debris) generate a still board on `#00FF00` (Recipe 6, `vg asset chroma-key clean`); video→sheet is for emitted light only.
+This same pattern works for muzzle flashes, magic bursts, impact sparks, and portals — anything that reads as emitted light. For solid/opaque FX (smoke, debris) generate a still board on `#00FF00` (Recipe 6, `vg asset chroma-clean clean`); video→sheet is for emitted light only.
 
 **Still-image FX boards use the same two lanes.** `--background transparent` on the gpt-image endpoints fails for glowing effects — it returns alpha≈254 with the glow painted in (solid sprites and props cut fine). Energy art (fire, lightning, magic) goes on flat black, drawn with ADD. Matter art (smoke, debris, liquid) goes on flat `#00FF00` (`#FF00FF` for green effects) → chroma-key + despill.
 

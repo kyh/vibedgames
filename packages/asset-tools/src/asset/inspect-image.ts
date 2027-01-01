@@ -17,7 +17,7 @@ export interface SheetReport {
   rows: number;
   /** Cells with art, zero-based, in reading order. */
   occupied: Cell[];
-  /** Cells with none, zero-based, in reading order. */
+  /** Cells with none, zero-based, in reading order: padding after the last frame too, which `checks` leaves out. */
   empty: Cell[];
   verdict: QcReport["verdict"];
   checks: QcReport["checks"];
@@ -41,7 +41,10 @@ const hasAtlas = (path: string) => {
 
   const parsed = parseJsonText(readFileSync(atlas, "utf-8"));
 
-  return isJsonObject(parsed) && "frameWidth" in parsed && "frameHeight" in parsed;
+  return (
+    isJsonObject(parsed) &&
+    ["frameCount", "frameHeight", "frameWidth"].every((key) => key in parsed)
+  );
 };
 
 const inReadingOrder = (cells: Cell[]) => cells.toSorted((a, b) => a[1] - b[1] || a[0] - b[0]);

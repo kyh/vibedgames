@@ -1,12 +1,13 @@
 import { readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
+import { parseArgs } from "node:util";
 
 import { consola } from "consola";
 import { z } from "zod";
 
 import { normalizeFactory } from "@repo/asset-tools";
 
-import { takeFlag } from "../../lib/where.ts";
 import { ASSETS_DIR } from "../../lib/package-root.ts";
 import { pythonScript } from "./python.ts";
 
@@ -36,6 +37,19 @@ const STAGES = new Map([
 const GENERATE_STEP = "generate-threejs-factory";
 
 const KEEP_PROFILE = "--keep-action-profile";
+
+const outFileSchema = z.string().optional();
+
+const generatedFile = (args: string[]) => {
+  const { out } = parseArgs({
+    allowPositionals: true,
+    args,
+    options: { out: { type: "string" } },
+    strict: false,
+  }).values;
+
+  return outFileSchema.parse(out)?.replace(/^~(?=\/|$)/u, homedir());
+};
 
 /** The vendored steps, parsed from `steps.json`. */
 export const loadManifest = () =>
@@ -92,10 +106,13 @@ export const run = async (argv: readonly string[]) => {
   const args = rest.filter((arg) => arg !== KEEP_PROFILE);
   await script(args);
 
-  const { value: out } = takeFlag(args, "--out");
+  if (process.exitCode !== 0 || args.some((arg) => HELP.has(arg))) {
+    return;
+  }
 
-  if (process.exitCode === 0 && out !== undefined && !args.some((arg) => HELP.has(arg))) {
-    const source = readFileSync(out, "utf-8");
-    writeFileSync(out, normalizeFactory(source, rest.includes(KEEP_PROFILE)));
+  const out = generatedFile(args);
+
+  if (out !== undefined) {
+    writeFileSync(out, normalizeFactory(readFileSync(out, "utf-8"), rest.includes(KEEP_PROFILE)));
   }
 };

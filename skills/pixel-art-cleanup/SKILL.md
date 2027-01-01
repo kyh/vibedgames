@@ -26,7 +26,7 @@ Naive downscale (Lanczos/bilinear/nearest) averages neighbors → blur or aliasi
 
 Use when the user has AI-generated "pixel art" (gpt-image, retro-diffusion, etc.) and wants a cleaner/smaller/palette-quantized version, needs a high-res mockup converted to a true pixel-art asset, wants to recover an upscaled retro asset's grid, or mentions "snap to pixel grid", "fake pixel art", "downsample to native res", or the Hugo-Dz repo.
 
-Skip for: photographs / continuous-tone / vector art (no grid to recover); already-native pixel art (would just round-trip, possibly losing detail); spritesheet _layout_ recovery where rows/cols are unknown (find them first with `vg asset inspect-image`: `--cols` and `--rows` must be right).
+Skip for: photographs / continuous-tone / vector art (no grid to recover); already-native pixel art (would just round-trip, possibly losing detail); spritesheet _layout_ recovery where rows/cols are unknown (count them by eye first, then confirm with `vg asset inspect-image sheet.png --frame WxH`: `--cols` and `--rows` must be right).
 
 ## Quick start
 

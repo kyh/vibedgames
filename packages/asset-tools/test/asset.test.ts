@@ -234,7 +234,7 @@ test("inspect-image reports a size alone until the frame size is known", () => {
   assert.deepEqual(given.checks.find((c) => c.check === "empty")?.frames, [5, 8]);
 });
 
-test("inspect-image reads the frame size from the atlas beside a sheet, and no other JSON", () => {
+test("inspect-image reads the frame size from the atlas beside a sheet, not from JSON that is no atlas", () => {
   const dir = workspace();
   const sheet = path.join(dir, "hero.png");
   buildSheet(sheet, 4, 1, 32);
@@ -242,6 +242,9 @@ test("inspect-image reads the frame size from the atlas beside a sheet, and no o
 
   writeFileSync(beside, JSON.stringify({ prompt: "a hero" }));
   assert.equal(inspectImage(sheet, null).sheet, undefined);
+
+  writeFileSync(beside, JSON.stringify({ frameHeight: 32, frameWidth: 32 }));
+  assert.equal(inspectImage(sheet, null).sheet, undefined, "no frame count");
 
   writeFileSync(beside, JSON.stringify({ frameCount: 4, frameHeight: 32, frameWidth: 32 }));
   assert.equal(inspectImage(sheet, null).sheet?.occupied.length, 4);
