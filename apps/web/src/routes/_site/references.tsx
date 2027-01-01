@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type {
   ListedReference,
   ReferenceDetail as Detail,
@@ -20,18 +20,9 @@ import { ReferenceDetail } from "#/components/references/reference-detail.tsx";
 import { ReferenceGrid } from "#/components/references/reference-grid.tsx";
 import { cardOf } from "#/components/references/use-flight.ts";
 import { useLibrary } from "#/components/references/use-library.ts";
-import { useManagesLibrary } from "#/components/references/use-manages-library.ts";
 import { useOpenReference } from "#/components/references/use-open-reference.ts";
-import { BrowsePage, PageColumn } from "#/components/site/site-page.tsx";
+import { BrowsePage } from "#/components/site/site-page.tsx";
 import { referencesDoc } from "#/content/references.ts";
-import { signInHref } from "#/lib/leave-for.ts";
-import { useAccount } from "#/lib/use-account.ts";
-
-const ManageReferences = lazy(async () => {
-  const module = await import("#/components/admin/manage-references.tsx");
-
-  return { default: module.ManageReferences };
-});
 
 const useLifted = (opened: string | undefined, references: ListedReference[] | undefined) => {
   const known = references?.find(({ id }) => id === opened);
@@ -73,18 +64,6 @@ const around = (
     : { next: references[at + 1]?.id, outline: references[at], previous: references[at - 1]?.id };
 };
 
-const SignInToManage = () => (
-  <p className="text-muted-foreground pb-4 text-sm">
-    <a
-      href={signInHref("/references?manage=true")}
-      className="text-foreground underline underline-offset-4"
-    >
-      Sign in
-    </a>{" "}
-    as an admin to manage the library.
-  </p>
-);
-
 const NothingAdded = ({ failed }: { failed: boolean }) => (
   <Empty className="min-h-[50svh]">
     <EmptyHeader>
@@ -125,23 +104,11 @@ const NothingToShow = ({ isError, isSearching, onClear, query }: NothingToShowPr
   return isSearching ? null : <NothingAdded failed={isError} />;
 };
 
-const ManagePage = () => (
-  <PageColumn width="narrow">
-    <main>
-      <h1 className="sr-only">{referencesDoc.title}</h1>
-      <Suspense>
-        <ManageReferences />
-      </Suspense>
-    </main>
-  </PageColumn>
-);
-
-const LibraryPage = () => {
-  const { manage, q = "" } = Route.useSearch();
+const ReferencesPage = () => {
+  const { q = "" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { restartSearch } = useDock();
   const router = useRouter();
-  const account = useAccount();
 
   const { isError, isSearching, references } = useLibrary(q);
   const [aspects, setAspects] = useState<ReadonlyMap<string, number>>(new Map());
@@ -199,7 +166,6 @@ const LibraryPage = () => {
     <div className="relative overflow-x-clip [--panel:0rem] lg:[--panel:21rem]">
       <BrowsePage ref={feedRef} inert={opened !== undefined} style={{ x: aside }}>
         {opened === undefined && <h1 className="sr-only">{referencesDoc.title}</h1>}
-        {manage === true && account.status === "signed-out" && <SignInToManage />}
         <ReferenceGrid
           references={references}
           aspects={aspects}
@@ -242,18 +208,9 @@ const LibraryPage = () => {
   );
 };
 
-const ReferencesPage = () => {
-  const { manage } = Route.useSearch();
-  const managing = useManagesLibrary(manage);
-  const opened = useOpenReference();
-
-  return managing && opened === undefined ? <ManagePage /> : <LibraryPage />;
-};
-
 export const Route = createFileRoute("/_site/references")({
   component: ReferencesPage,
   validateSearch: z.object({
-    manage: z.literal(true).optional().catch(undefined),
     q: z.string().max(200).optional().catch(undefined),
   }),
 });

@@ -2,14 +2,20 @@ import { useState } from "react";
 import { Badge } from "@repo/ui/components/badge";
 import type { BadgeVariant } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
-import { Input } from "@repo/ui/components/input";
-import { Skeleton } from "@repo/ui/components/skeleton";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@repo/ui/components/dropdown-menu";
 import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon, CopyIcon, PencilIcon } from "lucide-react";
+import { BanIcon, CheckIcon, CopyIcon, EllipsisIcon, PencilIcon, Undo2Icon } from "lucide-react";
 
-import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
+import { AccountPage } from "#/components/account/account-page.tsx";
+import { AccountCell, AccountRow, AccountTable } from "#/components/account/account-table.tsx";
+import { FormDialog } from "#/components/account/form-dialog.tsx";
+import { FormField } from "#/components/account/form-field.tsx";
 import { formatUsd } from "#/lib/credits-format.ts";
 import { useORPC } from "#/lib/orpc.tsx";
 import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
@@ -21,19 +27,6 @@ const buildInviteLink = (code: string) => {
 
   return `${window.location.origin}/auth/register?invite=${code}`;
 };
-
-const CodesSkeleton = () => (
-  <ul className="divide-y divide-white/10 border-t border-white/10">
-    {Array.from({ length: 3 }, (_, i) => (
-      <li key={i} className="flex h-12 items-center gap-3">
-        <Skeleton className="h-5 w-16" />
-        <Skeleton className="h-4 w-16" />
-        <Skeleton className="h-3 w-14" />
-        <Skeleton className="ml-auto h-4 w-24" />
-      </li>
-    ))}
-  </ul>
-);
 
 const codeStatus = (row: {
   revokedAt: Date | null;
@@ -56,12 +49,15 @@ const codeStatus = (row: {
   return "available";
 };
 
-const STATUS_BADGE: Record<ReturnType<typeof codeStatus>, BadgeVariant> = {
-  available: "success",
-  expired: "destructive",
-  revoked: "destructive",
-  used: "default",
-};
+const usesOf = ({ maxUses, usedCount }: { maxUses: number | null; usedCount: number }) =>
+  `${usedCount} of ${maxUses ?? "∞"}`;
+
+const STATUS_BADGE = {
+  available: { label: "Available", variant: "success" },
+  expired: { label: "Expired", variant: "destructive" },
+  revoked: { label: "Revoked", variant: "destructive" },
+  used: { label: "Used up", variant: "default" },
+} satisfies Record<ReturnType<typeof codeStatus>, { label: string; variant: BadgeVariant }>;
 
 const updateToast = (revoked: boolean | undefined) => {
   if (revoked === true) {
@@ -75,15 +71,72 @@ const updateToast = (revoked: boolean | undefined) => {
   return "Code updated";
 };
 
-export const InviteAdmin = () => {
+interface UsesDraft {
+  code: string;
+  id: string;
+  maxUses: number | "";
+}
+
+const EditUses = ({
+  draft,
+  isSaving,
+  onChange,
+  onSave,
+}: {
+  draft: UsesDraft | null;
+  isSaving: boolean;
+  onChange: (draft: UsesDraft | null) => void;
+  onSave: (draft: UsesDraft) => void;
+}) => (
+  <FormDialog
+    open={draft !== null}
+    onOpenChange={(open) => {
+      if (!open) {
+        onChange(null);
+      }
+    }}
+    title={`Change how often ${draft?.code ?? "it"} works`}
+    description="Each account can still redeem it once."
+    submit="Save"
+    isSending={isSaving}
+    onSubmit={() => {
+      if (draft !== null) {
+        onSave(draft);
+      }
+    }}
+  >
+    <FormField
+      id="edit-uses"
+      label="Max uses"
+      type="number"
+      min={1}
+      placeholder="Unlimited"
+      value={draft?.maxUses ?? ""}
+      onChange={(e) => {
+        if (draft !== null) {
+          onChange({ ...draft, maxUses: e.target.value === "" ? "" : Number(e.target.value) || 1 });
+        }
+      }}
+    />
+  </FormDialog>
+);
+
+const CreateCodes = () => {
   const orpc = useORPC();
   const qc = useQueryClient();
-
-  const list = useQuery(orpc.auth.listInvites.queryOptions());
+  const [open, setOpen] = useState(false);
+  const [count, setCount] = useState(1);
+  const [creditUsd, setCreditUsd] = useState(20);
+  const [maxUses, setMaxUses] = useState<number | "">(1);
+  const [note, setNote] = useState("");
+  const [customCode, setCustomCode] = useState("");
+  const trimmedCustomCode = customCode.trim();
 
   const create = useMutation(
     orpc.auth.createInvites.mutationOptions({
       onSuccess: async () => {
+        setOpen(false);
+        setCustomCode("");
         toast.success("Credit codes created");
 
         await qc.invalidateQueries({ queryKey: orpc.auth.listInvites.key() });
@@ -91,13 +144,110 @@ export const InviteAdmin = () => {
     }),
   );
 
-  const [count, setCount] = useState(1);
-  const [creditUsd, setCreditUsd] = useState(20);
-  const [maxUses, setMaxUses] = useState<number | "">(1);
-  const [note, setNote] = useState("");
-  const [customCode, setCustomCode] = useState("");
-  const { copied, copy } = useCopyToClipboard();
-  const [editing, setEditing] = useState<{ id: string; maxUses: number | "" } | null>(null);
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        Create codes
+      </Button>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Create credit codes"
+        description="Each account can redeem a code once."
+        submit={trimmedCustomCode === "" && count > 1 ? `Create ${count} codes` : "Create code"}
+        isSending={create.isPending}
+        onSubmit={() => {
+          create.mutate({
+            code: trimmedCustomCode === "" ? null : trimmedCustomCode,
+            count,
+            creditUsd,
+            expiresAt: null,
+            maxUses: maxUses === "" ? null : maxUses,
+            note: note.trim() || null,
+          });
+        }}
+      >
+        <div className="grid gap-x-3 gap-y-4 sm:grid-cols-2">
+          <FormField
+            id="creditUsd"
+            label="Credit for each person ($)"
+            type="number"
+            min={0.01}
+            max={1000}
+            step={0.01}
+            value={creditUsd}
+            onChange={(e) => {
+              setCreditUsd(Number(e.target.value) || 0);
+            }}
+          />
+          <FormField
+            id="maxUses"
+            label="Max uses"
+            type="number"
+            min={1}
+            placeholder="Unlimited"
+            value={maxUses}
+            onChange={(e) => {
+              setMaxUses(e.target.value === "" ? "" : Number(e.target.value) || 1);
+            }}
+          />
+          <FormField
+            id="count"
+            label="How many codes"
+            type="number"
+            min={1}
+            max={100}
+            disabled={trimmedCustomCode !== ""}
+            value={count}
+            onChange={(e) => {
+              setCount(Number(e.target.value) || 1);
+            }}
+          />
+          <FormField
+            id="custom-code"
+            label="Or pick the code (6 characters)"
+            type="text"
+            maxLength={6}
+            placeholder="LAUNCH"
+            value={customCode}
+            onChange={(e) => {
+              setCustomCode(e.target.value.toUpperCase());
+            }}
+          />
+          <FormField
+            id="note"
+            label="Note (optional)"
+            type="text"
+            placeholder="Twitter giveaway"
+            value={note}
+            onChange={(e) => {
+              setNote(e.target.value);
+            }}
+          />
+        </div>
+      </FormDialog>
+    </>
+  );
+};
+
+const COLUMNS = [
+  { label: "Code" },
+  { label: "Credit" },
+  { label: "Used", wide: true },
+  { label: "" },
+];
+
+/** Every credit code: what it is worth, how often it was used, its link, and a way to stop it. */
+export const InviteAdmin = () => {
+  const orpc = useORPC();
+  const qc = useQueryClient();
+  const list = useQuery(orpc.auth.listInvites.queryOptions());
+  const { copied, copy } = useCopyToClipboard({ successToast: "Link copied" });
+  const [editing, setEditing] = useState<UsesDraft | null>(null);
 
   const update = useMutation(
     orpc.auth.updateInvite.mutationOptions({
@@ -110,261 +260,101 @@ export const InviteAdmin = () => {
     }),
   );
 
-  const updatingRow = (id: string) =>
-    update.isPending && update.variables?.id === id ? update.variables : undefined;
-
-  const trimmedCustomCode = customCode.trim();
-
   return (
-    <section
-      id="invites"
-      className="grid scroll-mt-28 grid-cols-1 gap-x-8 gap-y-6 py-12 first:pt-0 last:pb-0 md:grid-cols-3"
+    <AccountPage
+      title="Credit codes"
+      description="Send someone a code’s link and they get its credit when they sign in."
+      action={<CreateCodes />}
     >
-      <header>
-        <h2 className="text-base font-semibold">Credit codes</h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Codes people redeem in Settings for generation credit, once per account. Single-use by
-          default.
-        </p>
-      </header>
+      <AccountTable
+        query={list}
+        items={list.data?.codes}
+        columns={COLUMNS}
+        empty="No codes yet."
+        failed="Couldn’t load the codes"
+      >
+        {(row) => {
+          const status = codeStatus(row);
+          const badge = STATUS_BADGE[status];
 
-      <div className="space-y-6 md:col-span-2">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            create.mutate({
-              code: trimmedCustomCode === "" ? null : trimmedCustomCode,
-              count,
-              creditUsd,
-              expiresAt: null,
-              maxUses: maxUses === "" ? null : maxUses,
-              note: note.trim() || null,
-            });
-          }}
-          className="bg-card shadow-surface space-y-4 rounded-2xl p-5"
-        >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field className="gap-1">
-              <FieldLabel htmlFor="count">Count</FieldLabel>
-              <FieldContent>
-                <Input
-                  id="count"
-                  type="number"
-                  min={1}
-                  max={100}
-                  disabled={trimmedCustomCode !== ""}
-                  value={count}
-                  onChange={(e) => {
-                    setCount(Number(e.target.value) || 1);
+          return (
+            <AccountRow
+              key={row.id}
+              name={<code className="font-code">{row.code}</code>}
+              badges={<Badge variant={badge.variant}>{badge.label}</Badge>}
+              details={
+                <p className="truncate">
+                  {row.note}
+                  <span className="block sm:hidden">{usesOf(row)} used</span>
+                </p>
+              }
+            >
+              <AccountCell>{formatUsd(row.creditMicro)}</AccountCell>
+              <AccountCell wide>{usesOf(row)}</AccountCell>
+              <AccountCell>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Copy the link for ${row.code}`}
+                  onClick={() => {
+                    copy(buildInviteLink(row.code), row.code);
                   }}
-                />
-              </FieldContent>
-            </Field>
-            <Field className="gap-1">
-              <FieldLabel htmlFor="creditUsd">Credit per redemption ($)</FieldLabel>
-              <FieldContent>
-                <Input
-                  id="creditUsd"
-                  type="number"
-                  min={0.01}
-                  max={1000}
-                  step={0.01}
-                  value={creditUsd}
-                  onChange={(e) => {
-                    setCreditUsd(Number(e.target.value) || 0);
-                  }}
-                />
-              </FieldContent>
-            </Field>
-            <Field className="gap-1">
-              <FieldLabel htmlFor="maxUses">Max uses (blank = unlimited)</FieldLabel>
-              <FieldContent>
-                <Input
-                  id="maxUses"
-                  type="number"
-                  min={1}
-                  value={maxUses}
-                  onChange={(e) => {
-                    setMaxUses(e.target.value === "" ? "" : Number(e.target.value) || 1);
-                  }}
-                />
-              </FieldContent>
-            </Field>
-            <Field className="gap-1">
-              <FieldLabel htmlFor="custom-code">Custom code (optional)</FieldLabel>
-              <FieldContent>
-                <Input
-                  id="custom-code"
-                  type="text"
-                  maxLength={6}
-                  placeholder="e.g. LAUNCH — 6 chars, replaces count"
-                  variant="mono"
-                  value={customCode}
-                  onChange={(e) => {
-                    setCustomCode(e.target.value.toUpperCase());
-                  }}
-                />
-              </FieldContent>
-            </Field>
-            <Field className="gap-1">
-              <FieldLabel htmlFor="note">Note</FieldLabel>
-              <FieldContent>
-                <Input
-                  id="note"
-                  type="text"
-                  placeholder="e.g. twitter giveaway"
-                  value={note}
-                  onChange={(e) => {
-                    setNote(e.target.value);
-                  }}
-                />
-              </FieldContent>
-            </Field>
-          </div>
-          <div className="flex justify-end">
-            <Button type="submit" size="sm" loading={create.isPending}>
-              Generate
-            </Button>
-          </div>
-        </form>
-
-        <SkeletonReveal
-          ready={list.data !== undefined || list.isError}
-          skeleton={<CodesSkeleton />}
-        >
-          {list.isError && (
-            <p className="text-muted-foreground text-sm">
-              Couldn&apos;t load codes. Try reloading.
-            </p>
-          )}
-          {list.data?.codes.length === 0 && (
-            <p className="text-muted-foreground text-sm">No codes yet.</p>
-          )}
-          {list.data && list.data.codes.length > 0 && (
-            <ul className="divide-y divide-white/10 border-t border-white/10">
-              {list.data.codes.map((row) => {
-                const status = codeStatus(row);
-
-                return (
-                  <li key={row.id} className="flex items-center gap-3 py-3 text-sm">
-                    <code className="font-mono text-base">{row.code}</code>
-                    <Badge variant={STATUS_BADGE[status]}>{status}</Badge>
-                    <span className="text-muted-foreground shrink-0 font-mono text-xs tabular-nums">
-                      {formatUsd(row.creditMicro)}
-                    </span>
-                    {editing?.id === row.id ? (
-                      <form
-                        className="flex shrink-0 items-center gap-1"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          update.mutate({
-                            id: row.id,
-                            maxUses: editing.maxUses === "" ? null : editing.maxUses,
-                          });
-                        }}
-                      >
-                        <span className="text-muted-foreground">{row.usedCount}/</span>
-                        <Input
-                          type="number"
-                          min={1}
-                          autoFocus
-                          placeholder="∞"
-                          className="h-7 w-16"
-                          value={editing.maxUses}
-                          onChange={(e) => {
-                            setEditing({
-                              id: row.id,
-                              maxUses: e.target.value === "" ? "" : Number(e.target.value) || 1,
-                            });
-                          }}
-                        />
-                        <Button
-                          type="submit"
-                          variant="ghost"
-                          size="sm"
-                          loading={updatingRow(row.id)?.maxUses !== undefined}
-                        >
-                          Save
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setEditing(null);
-                          }}
-                        >
-                          Cancel
-                        </Button>
-                      </form>
-                    ) : (
-                      <button
-                        type="button"
-                        title="Edit max uses"
-                        className="text-muted-foreground hover:text-foreground inline-flex shrink-0 items-center gap-1"
+                >
+                  {copied === row.code ? <CheckIcon /> : <CopyIcon />}
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    aria-label={`Options for ${row.code}`}
+                    render={<Button variant="ghost" size="icon" />}
+                  >
+                    <EllipsisIcon />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-auto min-w-40">
+                    <DropdownMenuItem
+                      onClick={() => {
+                        setEditing({ code: row.code, id: row.id, maxUses: row.maxUses ?? "" });
+                      }}
+                    >
+                      <PencilIcon />
+                      Change max uses
+                    </DropdownMenuItem>
+                    {status === "available" && (
+                      <DropdownMenuItem
+                        variant="destructive"
                         onClick={() => {
-                          setEditing({ id: row.id, maxUses: row.maxUses ?? "" });
+                          update.mutate({ id: row.id, revoked: true });
                         }}
                       >
-                        {row.usedCount}/{row.maxUses ?? "∞"} uses
-                        <PencilIcon className="size-3" />
-                      </button>
+                        <BanIcon />
+                        Revoke
+                      </DropdownMenuItem>
                     )}
-                    {row.note !== null && row.note !== "" && (
-                      <span className="text-muted-foreground min-w-0 truncate italic">
-                        {row.note}
-                      </span>
-                    )}
-                    <span className="ml-auto flex items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
+                    {status === "revoked" && (
+                      <DropdownMenuItem
                         onClick={() => {
-                          copy(buildInviteLink(row.code), row.code);
+                          update.mutate({ id: row.id, revoked: false });
                         }}
                       >
-                        {copied === row.code ? (
-                          <CheckIcon data-icon="inline-start" className="size-3.5" />
-                        ) : (
-                          <CopyIcon data-icon="inline-start" className="size-3.5" />
-                        )}
-                        Link
-                      </Button>
-                      {status === "available" && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          loading={updatingRow(row.id)?.revoked === true}
-                          onClick={() => {
-                            update.mutate({ id: row.id, revoked: true });
-                          }}
-                        >
-                          Revoke
-                        </Button>
-                      )}
-                      {status === "revoked" && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          loading={updatingRow(row.id)?.revoked === false}
-                          onClick={() => {
-                            update.mutate({ id: row.id, revoked: false });
-                          }}
-                        >
-                          Unrevoke
-                        </Button>
-                      )}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </SkeletonReveal>
-      </div>
-    </section>
+                        <Undo2Icon />
+                        Restore
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </AccountCell>
+            </AccountRow>
+          );
+        }}
+      </AccountTable>
+
+      <EditUses
+        draft={editing}
+        isSaving={update.isPending}
+        onChange={setEditing}
+        onSave={(draft) => {
+          update.mutate({ id: draft.id, maxUses: draft.maxUses === "" ? null : draft.maxUses });
+        }}
+      />
+    </AccountPage>
   );
 };

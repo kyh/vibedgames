@@ -1,9 +1,13 @@
-import { AnimatePresence, motion } from "motion/react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { BoxIcon, BrushIcon, CheckIcon, MusicIcon, SparklesIcon, Volume2Icon } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 
 import { cn } from "cn";
 
+import { LoopVideo } from "#/components/references/loop-video.tsx";
 import type { Point } from "#/lib/doc.ts";
+import { useORPC } from "#/lib/orpc.tsx";
 import { useTurn } from "#/lib/use-turn.ts";
 
 const WORDS = [
@@ -85,7 +89,7 @@ const ToolsScene = () => {
 
 const SPARKS = Array.from({ length: 12 }, (_, i) => i * 30);
 
-const ReferencesScene = () => (
+const DrawnReference = () => (
   <div className="relative grid size-full place-items-center">
     {[0, 0.25, 0.5].map((delay) => (
       <span
@@ -105,6 +109,52 @@ const ReferencesScene = () => (
     </span>
   </div>
 );
+
+const CLIP_MS = 5000;
+const CLIPS = 3;
+
+const ReferencesScene = () => {
+  const orpc = useORPC();
+  const { ref, turn } = useTurn<HTMLDivElement>(CLIPS, CLIP_MS);
+
+  const { data } = useQuery(
+    orpc.references.search.queryOptions({ input: { kind: "prefab", limit: CLIPS } }),
+  );
+
+  const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set());
+  const clips = data?.references ?? [];
+  const clip = clips[turn % Math.max(clips.length, 1)];
+
+  return (
+    <div ref={ref} className="relative size-full">
+      {loaded.size === 0 && <DrawnReference />}
+      <AnimatePresence initial={false}>
+        {clip !== undefined && clip.video_url !== null && (
+          <motion.div
+            key={clip.id}
+            className="absolute inset-0"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: loaded.has(clip.id) ? 1 : 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <LoopVideo
+              src={clip.video_url}
+              label={clip.name}
+              className="size-full"
+              onAspect={() => {
+                setLoaded((known) => new Set(known).add(clip.id));
+              }}
+            />
+            <span className="absolute bottom-3 left-3 flex h-7 items-center rounded-full bg-black/60 px-3 text-xs font-medium backdrop-blur-sm">
+              {clip.name}
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};
 
 const SCENES = {
   references: ReferencesScene,

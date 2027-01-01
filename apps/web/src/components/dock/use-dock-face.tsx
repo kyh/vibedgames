@@ -5,7 +5,6 @@ import { useDock } from "#/components/dock/dock-provider.tsx";
 import { LibraryFace } from "#/components/dock/library-face.tsx";
 import { SearchFace } from "#/components/dock/search-face.tsx";
 import { UrlFace } from "#/components/dock/url-face.tsx";
-import { useManagesLibrary } from "#/components/references/use-manages-library.ts";
 import { useOpenReference } from "#/components/references/use-open-reference.ts";
 
 const ONE_LINE = "h-11 w-[calc(100cqw-2rem)] md:h-9 md:w-100";
@@ -37,7 +36,6 @@ export const useDockFace = () => {
   const play = useSearch({ from: "/_site/", shouldThrow: false });
   const shelf = useSearch({ from: "/_site/discover", shouldThrow: false });
   const library = useSearch({ from: "/_site/references", shouldThrow: false });
-  const managing = useManagesLibrary(library?.manage);
   const reading = useOpenReference() !== undefined;
 
   if (needsSlot(trip)) {
@@ -55,7 +53,7 @@ export const useDockFace = () => {
     return { content: <UrlFace slug={play.game} />, face: "url" } satisfies DockFace;
   }
 
-  if (library !== undefined && !managing) {
+  if (library !== undefined) {
     return {
       away: reading,
       content: <LibraryFace query={library.q ?? ""} />,

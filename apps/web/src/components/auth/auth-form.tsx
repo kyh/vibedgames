@@ -346,7 +346,7 @@ const ClaudeOnly = ({
 
 const creditCodeCallback = (code?: string) =>
   code !== undefined && code !== ""
-    ? `/settings?code=${encodeURIComponent(code)}#credits`
+    ? `/settings/credits?code=${encodeURIComponent(code)}`
     : undefined;
 
 const Welcome = ({ invite }: { invite?: string }) => (

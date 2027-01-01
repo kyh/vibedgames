@@ -5,7 +5,7 @@ import { CartridgeWall } from "#/components/site/cartridge-wall.tsx";
 import { PointScene } from "#/components/site/point-scene.tsx";
 import { CARD, Text } from "#/components/site/prose.tsx";
 import { SectionAction } from "#/components/site/section-action.tsx";
-import { CopyButton, TitleChip } from "#/components/site/sections.tsx";
+import { CopyButton } from "#/components/site/sections.tsx";
 import { CardGrid, Hero, SitePage } from "#/components/site/site-page.tsx";
 import { aboutDoc } from "#/content/about.ts";
 import { bundle, platformPoints } from "#/content/platform-points.ts";
@@ -63,10 +63,11 @@ const AboutPage = () => (
       <Hero
         title={
           <>
-            To build AAA games, your agent
-            <TitleChip tone="quiet">
+            To build AAA games, your{" "}
+            <span className="whitespace-nowrap">
               <AgentIcon />
-            </TitleChip>{" "}
+              agent
+            </span>{" "}
             needs three things.
           </>
         }
