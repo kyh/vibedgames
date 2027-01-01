@@ -2,6 +2,7 @@ import os
 
 import bpy
 import numpy as np
+from mathutils import Vector
 from pictures import (
     View,
     base_image,
@@ -214,7 +215,8 @@ def arms(objects, by):
     for o in objects:
         if ARM_MARK in o.data.attributes:
             mark = grab(o.data.attributes[ARM_MARK].data, "value", 1)
-            places = grab(o.data.vertices, "co", 3) + np.round(mark) * (0, by, 0)
+            way = o.matrix_world.to_3x3().inverted() @ Vector((0, by, 0))
+            places = grab(o.data.vertices, "co", 3) + np.round(mark) * np.array(way)
             o.data.vertices.foreach_set("co", places.astype(np.float32).ravel())
             o.data.update()
 
@@ -399,7 +401,7 @@ for p in range(len(parts)):
         overall = 0.2 * overall + 0.8 * parts[p]
     done[mine] = overall + done[mine] / np.maximum(weight[mine], 1e-9)[:, None] * sure
 # The pictures have their own shading, but where none of them shows a spot it would look bare.
-seen = np.clip(faced / 0.3, 0, 1)[:, None]
+seen = np.clip(faced * (weight > 0) / 0.3, 0, 1)[:, None]
 done = np.clip(done, 0, 1)
 
 start = 0

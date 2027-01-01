@@ -635,10 +635,11 @@ def welded(o):
     """Which spot each vertex sits at, for a seam in the texture splits them, and the edges
     between those spots, each once in either direction."""
     mesh = o.data
-    spots = np.round(np.array([v.co for v in mesh.vertices]), 5)
+    spots = np.round(np.array([v.co for v in mesh.vertices]).reshape(-1, 3), 5)
     _, spot = np.unique(spots, axis=0, return_inverse=True)
     spot = spot.ravel()
-    edges = np.unique(np.sort(spot[np.array([e.vertices[:] for e in mesh.edges])], 1), axis=0)
+    edges = np.array([e.vertices[:] for e in mesh.edges], int).reshape(-1, 2)
+    edges = np.unique(np.sort(spot[edges], 1), axis=0)
     edges = np.concatenate([edges, edges[:, ::-1]])
     return spot, edges[edges[:, 0] != edges[:, 1]]
 
@@ -646,7 +647,7 @@ def welded(o):
 def pieces(o):
     """The vertices of each connected piece of a mesh, the largest first."""
     spot, edges = welded(o)
-    label = np.arange(spot.max() + 1)
+    label = np.arange(len(spot))
     while True:
         lower = label.copy()
         np.minimum.at(lower, edges[:, 0], label[edges[:, 1]])
