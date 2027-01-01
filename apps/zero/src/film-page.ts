@@ -44,11 +44,7 @@ export const FILM_PAGE = `(() => {
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const painted = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
-  const listen = async (take) => {
-    while (!navigator.userActivation.hasBeenActive) {
-      if (film !== take) return;
-      await wait(20);
-    }
+  const record = async (take) => {
     mix = new AudioContext();
     mix.out = mix.createMediaStreamDestination();
     const silence = new ConstantSourceNode(mix, { offset: 0 });
@@ -76,6 +72,13 @@ export const FILM_PAGE = `(() => {
     await player.close();
   };
 
+  const inputs = ["keydown", "mousedown", "pointerdown", "pointerup", "touchend"];
+  const listen = () => {
+    if (film === null || film.recorder !== null || film.markEnds === 0) return;
+    if (navigator.userActivation.hasBeenActive) film.listening = record(film);
+  };
+  for (const input of inputs) window.addEventListener(input, listen, true);
+
   window.__FILM__ = {
     start() {
       if (film !== null) return "already filming";
@@ -91,7 +94,7 @@ export const FILM_PAGE = `(() => {
       await painted();
       corner.remove();
       film.markEnds = performance.now();
-      film.listening = listen(film);
+      listen();
       return "marked";
     },
     async stop() {

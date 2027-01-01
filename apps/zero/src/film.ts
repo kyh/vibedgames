@@ -27,17 +27,23 @@ const fail = (problem: string) => {
   process.exit(1);
 };
 
-const run = (command: string, args: string[]) => {
+const run = (command: string, args: string[], onFail?: () => void) => {
   const res = spawnSync(command, args, { maxBuffer: 256 * 1024 * 1024, timeout: 300_000 });
   const said = [res.error?.message, res.stderr, res.stdout].map((part) => String(part ?? ""));
+
+  if (res.status !== 0) {
+    onFail?.();
+  }
 
   return res.status === 0
     ? res.stdout
     : fail(`${command} ${args[0]} failed: ${said.join(" ").trim().slice(-600)}`);
 };
 
-const playtest = (session: string, args: string[]) =>
-  String(run("vg", ["playtest", ...(session === "" ? [] : ["--session", session]), ...args]));
+const playtest = (session: string, args: string[], onFail?: () => void) =>
+  String(
+    run("vg", ["playtest", ...(session === "" ? [] : ["--session", session]), ...args], onFail),
+  );
 
 const inPage = (session: string, call: string) => {
   const script = `window.__FILM__ ? window.__FILM__.${call} : "no camera"`;
@@ -82,7 +88,9 @@ const start = (session: string, target: string) => {
   }
 
   mkdirSync(path.dirname(file), { recursive: true });
-  playtest(session, ["record", "start", `${file}.raw.mp4`, "--fps", String(FPS)]);
+  playtest(session, ["record", "start", `${file}.raw.mp4`, "--fps", String(FPS)], () => {
+    inPage(session, "stop()");
+  });
 
   inPage(session, "mark()");
   writeFileSync(noteOf(session), JSON.stringify({ file } satisfies z.infer<typeof take>));
@@ -180,7 +188,9 @@ const stop = (session: string) => {
 
   const output = `-af adelay=${late}:all=1 -map 0:v -map 1:a -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -shortest -movflags +faststart`;
 
-  run("ffmpeg", ["-v", "error", "-y", ...inputs, ...output.split(" "), file]);
+  run("ffmpeg", ["-v", "error", "-y", ...inputs, ...output.split(" "), file], () => {
+    log.error(`The picture is still in ${picture} and the sound in ${audio}.`);
+  });
   rmSync(picture);
   rmSync(audio);
   log.log(
