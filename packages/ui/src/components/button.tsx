@@ -27,7 +27,6 @@ const buttonVariants = cva(
         xs: "h-6 gap-1 px-2.5 text-xs has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3",
       },
       variant: {
-        brand: "bg-brand text-white hover:bg-brand/90 active:bg-brand/85",
         default:
           "bg-primary text-primary-foreground shadow-pressable hover:bg-primary/90 active:bg-primary/85 disabled:bg-popover disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none",
         destructive:
@@ -45,7 +44,6 @@ const buttonVariants = cva(
 const LOADING_LABEL = "text-transparent disabled:text-transparent disabled:opacity-100";
 
 const SPINNER_COLOR = {
-  brand: "text-white",
   default: "text-primary-foreground",
   destructive: "text-destructive",
   ghost: "text-muted-foreground",

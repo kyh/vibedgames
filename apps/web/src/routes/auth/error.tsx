@@ -19,13 +19,7 @@ const AuthErrorPage = () => {
       <AuthHeader title="Sign-in didn’t finish">
         Something went wrong on the way back to Vibedgames.
       </AuthHeader>
-      <Button
-        variant="brand"
-        size="form"
-        className="mt-2"
-        nativeButton={false}
-        render={<Link to="/auth/login" />}
-      >
+      <Button size="form" className="mt-2" nativeButton={false} render={<Link to="/auth/login" />}>
         Try again
       </Button>
       {code !== null && <ErrorCode code={code} />}

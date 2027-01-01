@@ -60,7 +60,7 @@ const EnterCode = ({ initialCode = "", notice }: { initialCode?: string; notice?
             {notice}
           </p>
         )}
-        <Button type="submit" variant="brand" size="form">
+        <Button type="submit" size="form">
           Continue
         </Button>
       </div>
@@ -138,7 +138,6 @@ export const DeviceApproval = ({ request }: { request: DeviceRequest }) => {
         </Button>
         <Button
           type="button"
-          variant="brand"
           size="form"
           loading={sending === "approve"}
           disabled={sending !== null}
