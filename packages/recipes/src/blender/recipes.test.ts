@@ -1033,7 +1033,10 @@ for path in ${JSON.stringify(Object.values(pictures))}:
           out: at(`checked-after-${view}`),
         });
 
-        return shot.outputs[0]?.path ?? "";
+        const [picture] = shot.outputs;
+        assert.ok(picture);
+
+        return picture.path;
       }),
     );
 

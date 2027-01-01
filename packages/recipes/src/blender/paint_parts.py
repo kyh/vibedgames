@@ -72,7 +72,10 @@ def distances(colours, parts):
 
 
 def nearest(colours, parts):
-    return distances(colours, parts).argmin(0)
+    flat = colours.reshape(-1, 3)
+    few = range(0, len(flat), 1_000_000)  # a large texture would fill the memory at once
+    rows = [distances(flat[i : i + 1_000_000], parts).argmin(0) for i in few]
+    return np.concatenate(rows).reshape(colours.shape[:-1])
 
 
 def coded(pic):

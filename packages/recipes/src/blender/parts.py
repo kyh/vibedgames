@@ -140,8 +140,8 @@ def _lengths(points):
 def pleats(count, depth=0.2, grow=0.7):
     """A `wave` of round, full folds with a sharp crease between them: gathered or pleated cloth, a
     puffed hat, a cushion, a pumpkin. depth: how far a crease cuts in, as a share of the radius;
-    a fold is a half round at about 3 / count. grow: how much of that comes only along the part,
-    from its first cut to its last."""
+    a fold is a half round at about 3 / count. grow: how much of that is missing at the first cut;
+    it comes in over the first half of the part, as cloth opens out from a band."""
 
     def wave(degrees, along):
         across = 2 * (degrees * count / 360 % 1) - 1
