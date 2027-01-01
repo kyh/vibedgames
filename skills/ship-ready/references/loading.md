@@ -64,6 +64,10 @@ bytes, stalls and streaming.
   climbs in small even steps, never goes backward, never stands still long
   enough to look frozen, and reads 100 only when play can start.
 - Shader warm-up is part of loading. Show it on the bar.
+- **Don't draw at full rate behind an opaque loading screen.** Each hidden
+  frame of a half-built scene takes time from building the rest. Draw two or
+  three times a second, so uploads still trickle to the GPU, and go back to
+  every frame when the screen starts to lift.
 
 ## Failure and stalls
 

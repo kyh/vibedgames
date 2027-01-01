@@ -21,6 +21,25 @@ export interface TileStreamStats {
 
 export const worldTileKey = (ix: number, iz: number) => ix * 1024 + iz;
 
+const edgeDistance = (ref: WorldTileRef, half: number, x: number, z: number) => {
+  const dx = Math.max(0, Math.abs(ref.cx - x) - half);
+  const dz = Math.max(0, Math.abs(ref.cz - z) - half);
+
+  return Math.hypot(dx, dz);
+};
+
+/** The tiles reaching within `radius` of (x, z), nearest first. */
+export const tilesNear = (
+  refs: readonly WorldTileRef[],
+  tileSize: number,
+  x: number,
+  z: number,
+  radius: number,
+) =>
+  refs
+    .filter((ref) => edgeDistance(ref, tileSize / 2, x, z) < radius)
+    .toSorted((a, b) => edgeDistance(a, tileSize / 2, x, z) - edgeDistance(b, tileSize / 2, x, z));
+
 interface Slot {
   readonly ref: WorldTileRef;
   readonly key: number;
@@ -77,10 +96,7 @@ export class WorldTileStreamer {
   }
 
   private edgeDistance(s: Slot, x: number, z: number) {
-    const dx = Math.max(0, Math.abs(s.ref.cx - x) - this.half);
-    const dz = Math.max(0, Math.abs(s.ref.cz - z) - this.half);
-
-    return Math.hypot(dx, dz);
+    return edgeDistance(s.ref, this.half, x, z);
   }
 
   /**
