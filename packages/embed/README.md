@@ -96,6 +96,35 @@ not one of the answers, are in [`src/pointer-seal.ts`](./src/pointer-seal.ts).
 throw in private windows and sandboxed frames; a refusal reads as nothing
 saved. `readStoredScore(key)` reads a best score, 0 when there is none.
 
+## The first paint
+
+A game that builds its scene before it draws anything is a blank page for as
+long as that takes: nine seconds for Flockfort on a slow phone. So the title
+screen lives in the game's `index.html`, and the code takes it over:
+
+```ts
+import { inPage, nextPaint } from "@repo/embed";
+
+const play = inPage(".play", HTMLButtonElement); // written in index.html, disabled
+
+await document.fonts.load("800 40px 'Baloo 2'", "Flockfort");
+await nextPaint(); // the title is on screen; now hold the main thread
+buildScene();
+
+// in the first animation frame, once it has drawn:
+container.hidden = false;
+play.disabled = false;
+```
+
+- Keep `#game` `hidden` until that frame, so an undrawn canvas never covers the
+  page, and give `body` a colour or a tiny blurred picture of the scene.
+- Give `document.fonts.load` the words it is for. Without them it asks for a
+  space, which every alphabet of a `@fontsource` family holds, so all of them
+  download.
+- What the title doesn't show is made after it (`whenIdle` in Flockfort).
+
+`src/first-paint.test.ts` fails for a game whose page is empty until its code runs.
+
 ## WebGL that is missing or taken away
 
 ```ts

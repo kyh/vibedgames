@@ -19,7 +19,6 @@ import { BEATS, Badges } from "./badges.ts";
 import type { Badge } from "./badges.ts";
 import { CALLS, GRIP, SLAM, carry, flownAt } from "./motion.ts";
 import { Forts, TOPPER, tableOf } from "./forts.ts";
-import type { Stamps } from "./forts.ts";
 import { Fx } from "./fx.ts";
 import { Ghost } from "./ghost.ts";
 import type { Plan } from "./ghost.ts";
@@ -34,6 +33,8 @@ import type { Stage } from "./stage.ts";
 
 const DISTANCE = 31;
 const TOGETHER = 9;
+const HUFF_SECONDS = 0.8;
+
 const LINGER = 0.4;
 const TAG = 0.68;
 
@@ -153,12 +154,12 @@ export class View {
   private focus = { x: MID, y: MID };
   private readonly onLanded: (x: number, y: number) => void;
 
-  constructor(stage: Stage, stamps: Stamps, hud: Hud, onLanded: (x: number, y: number) => void) {
+  constructor(stage: Stage, hud: Hud, onLanded: (x: number, y: number) => void) {
     this.onLanded = onLanded;
     this.stage = stage;
     this.hud = hud;
-    this.forts = new Forts(stamps);
-    this.ghosts = new Ghost(stamps);
+    this.forts = new Forts();
+    this.ghosts = new Ghost();
     stage.scene.add(
       this.ground.group,
       this.forts.group,
@@ -168,6 +169,11 @@ export class View {
       this.badges.group,
       this.bees.mesh,
     );
+  }
+
+  /** What a match needs and the title doesn't, in small pieces. */
+  get jobs() {
+    return this.forts.jobs;
   }
 
   reset() {
@@ -308,6 +314,10 @@ export class View {
           actor?.sulk(now + 0.6);
         }
       }
+    }
+
+    for (const [id, actor] of this.actors) {
+      actor.root.visible &&= poses.has(id);
     }
 
     this.focus = { x: MID, y: MID };
@@ -563,7 +573,6 @@ export class View {
     }
 
     const badges: Badge[] = [];
-    const raging = world.raging(now);
 
     for (const u of world.units.values()) {
       const actor = this.actors.get(u.id);
@@ -572,7 +581,7 @@ export class View {
         const { x, y, z } = actor.root.position;
         const over = { x, y: y + actor.high + actor.tall, z };
 
-        if ((u.rallyUntil > now || (raging && u.team === "wolf")) && u.cloakUntil <= now) {
+        if (u.rallyUntil > now && u.cloakUntil <= now) {
           badges.push({ kind: "roused", wide: isPup(u) ? 0.75 : 1.45, x, y, z });
         }
 
@@ -827,7 +836,7 @@ export class View {
       this.kickUp(unit, pose, last, pace, now, dt);
 
       if (shownNow && world.raging(now)) {
-        this.seethe(unit, pose, now, dt);
+        this.seethe(unit, actor, now, dt);
       }
     }
 
@@ -867,6 +876,7 @@ export class View {
       hope: this.hopes(world, unit, now),
       nested: sheep && View.nested(world, pose),
       perch: View.perch(world, unit, pose),
+      rage: !sheep && !this.curtained && world.raging(now),
       tight: sheep && View.pressed(world, pose),
     };
   }
@@ -1308,11 +1318,19 @@ export class View {
     return { a: 0, f: Math.PI / 2, high, k, x, y };
   }
 
-  private seethe(unit: Unit, pose: Pose, now: number, dt: number) {
+  private seethe(unit: Unit, actor: Actor, now: number, dt: number) {
     const furious = unit.team === "wolf" && unit.cloakUntil <= now && !this.curtained;
+    const huffing = (now + unit.skin * 0.31) % HUFF_SECONDS < HUFF_SECONDS * 0.45;
+    const rate = huffing ? 26 : 10;
 
-    if (furious && Math.random() < dt * 18) {
-      this.fx.fume(pose.x, pose.y, now);
+    if (furious) {
+      const { x, z } = actor.root.position;
+
+      for (const ear of actor.ears()) {
+        if (Math.random() < dt * rate) {
+          this.fx.fume(ear, { x: ear.x - x, z: ear.z - z }, now, isPup(unit) ? 0.7 : 1);
+        }
+      }
     }
   }
 

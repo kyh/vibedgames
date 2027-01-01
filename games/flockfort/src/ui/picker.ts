@@ -14,7 +14,8 @@ import type { Ability, Breed, Picks } from "../shared/breeds.ts";
 import { PIECES } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
 import type { Team } from "../sim/world.ts";
-import { button, el, picture, set } from "./dom.ts";
+import { button, el, set } from "./dom.ts";
+import type { Studio } from "./portraits.ts";
 
 const TIERS = ["Cheap", "Medium", "Dear", "Ultimate"];
 const KEYS = ["Q", "E", "C", "R"];
@@ -39,14 +40,14 @@ export class Picker {
   private readonly colors = el("div", "pick-colors");
   private readonly back: HTMLButtonElement;
   private readonly next: HTMLButtonElement;
-  private readonly shots: Map<PieceKind | Ability, string>;
+  private readonly studio: Studio;
   private readonly handlers: PickerHandlers;
   private picks: Picks;
   private team: Team = "sheep";
   private again = false;
 
-  constructor(shots: Map<PieceKind | Ability, string>, picks: Picks, handlers: PickerHandlers) {
-    this.shots = shots;
+  constructor(studio: Studio, picks: Picks, handlers: PickerHandlers) {
+    this.studio = studio;
     this.picks = picks;
     this.handlers = handlers;
 
@@ -214,7 +215,7 @@ export class Picker {
     const card = el("div", "kit-card");
     const words = el("div", "kit-words");
     words.append(el("strong", "", label), el("span", "", hint));
-    card.append(picture(this.shots.get(shot) ?? ""), words, el("span", "kit-tag", tag));
+    card.append(this.studio.picture(shot), words, el("span", "kit-tag", tag));
 
     if (note) {
       card.append(el("span", "kit-note", note));
