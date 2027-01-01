@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 — 2027-01-01
 
 - **Breaking:** overlapping skills merged, 49 to 44: `storytelling` and `cinematography` are `cinematics`; `model-prompting` is in `ai-models` (was `model-catalog`), `motion-design` in `game-ui`, `character-rigging` in `gameplay-animation` (was `procedural-animation`) and `pixel-snapper` in `pixel-art`. Their guides moved over whole
 - **Breaking:** 11 skills renamed so skills of one kind are named alike, in the words studios use (`look` is `art-direction`, `animation` is `sprite-animation`, `design-lenses` is `game-design-review`). `vg skills` lists them, and `vg update` swaps the installed ones
