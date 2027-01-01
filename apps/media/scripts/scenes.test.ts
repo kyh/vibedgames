@@ -21,7 +21,8 @@ const startWorker = async () => {
  const {sql}=this.ctx.storage;
  sql.exec("DROP TABLE scenes");
  sql.exec("CREATE TABLE scenes(session_id TEXT PRIMARY KEY,name TEXT,revision INTEGER)");
- sql.exec("INSERT INTO scenes VALUES('old','Old',0)");
+ sql.exec("INSERT INTO scenes VALUES('old','Old',4)");
+ for(let i=0;i<5;i+=1)sql.exec("INSERT INTO versions VALUES('old',?,?)",i,"v"+i);
  await this.ctx.storage.sync();
  this.ctx.abort("restart");
  }
@@ -31,7 +32,7 @@ const startWorker = async () => {
  const owner=env.SCENES.getByName(request.headers.get("owner"));
  const id=request.headers.get("scene");
  if(request.method==="PUT"){
- try{return Response.json(await owner.commit(id,0,{bytes:Number(request.headers.get("content-length")),stream:request.body},Number(request.headers.get("deadline"))))}
+ try{return Response.json(await owner.commit(id,Number(request.headers.get("base")),{bytes:Number(request.headers.get("content-length")),stream:request.body},Number(request.headers.get("deadline"))))}
  catch{return new Response(null,{status:409})}
  }
  if(request.method==="POST"&&id==="age"){await owner.age();return new Response()}
@@ -248,6 +249,94 @@ test("a scene expires 14 days after its last use, once its newest revision is ex
 
     await tell("old");
     assert.deepEqual(await list(), [{ expires_at: null, session_id: "old" }]);
+  } finally {
+    await worker.dispose();
+  }
+});
+
+test("a scene keeps its last 3 revisions, and a file another scene uses", async () => {
+  const worker = await startWorker();
+  const url = "https://media/scenes";
+
+  const manage = async (action: string, scene?: string, revision?: number) =>
+    await worker.dispatchFetch(url, {
+      body: JSON.stringify({ action, revision, session_id: scene }),
+      headers: { owner: "alice" },
+      method: "POST",
+    });
+
+  const make = async (action: string, from?: string, revision?: number) => {
+    const response = await manage(action, from, revision);
+    const { session_id: scene } = z.object({ session_id: z.uuid() }).parse(await response.json());
+
+    return scene;
+  };
+
+  const save = async (scene: string, base: number) => {
+    const response = await worker.dispatchFetch(url, {
+      body: new Uint8Array([base + 1]),
+      headers: {
+        base: String(base),
+        deadline: String(Date.now() + 60_000),
+        owner: "alice",
+        scene,
+      },
+      method: "PUT",
+    });
+
+    assert.equal(response.status, 200);
+  };
+
+  const read = async (scene: string) => {
+    const response = await worker.dispatchFetch(url, { headers: { owner: "alice", scene } });
+
+    return [...new Uint8Array(await response.arrayBuffer())];
+  };
+
+  const bucket = await worker.getR2Bucket("GAMES_BUCKET");
+
+  const stored = async () => {
+    await worker.dispatchFetch(url, { headers: { owner: "alice" }, method: "OPTIONS" });
+    const { objects } = await bucket.list();
+
+    return objects.map((object) => object.key);
+  };
+
+  try {
+    const scene = await make("create");
+    await save(scene, 0);
+    const fork = await make("fork", scene, 1);
+    await save(scene, 1);
+    await save(scene, 2);
+    await save(scene, 3);
+    await save(scene, 4);
+
+    const files = await stored();
+    assert.equal(files.length, 4);
+    assert.deepEqual(await read(fork), [1]);
+
+    const gone = await manage("restore", scene, 2);
+    assert.equal(gone.status, 404);
+    const restored = await manage("restore", scene, 3);
+    assert.deepEqual(await restored.json(), { revision: 6, session_id: scene });
+    assert.deepEqual(await read(scene), [3]);
+    assert.deepEqual(await stored(), files);
+
+    await manage("delete", fork);
+    await manage("delete", scene);
+    assert.deepEqual(await stored(), []);
+
+    for (const name of ["v0", "v1", "v2", "v3", "v4"]) {
+      // oxlint-disable-next-line no-await-in-loop -- five small files
+      await bucket.put(`scenes/${name}.blend`, name);
+    }
+
+    await worker.dispatchFetch(url, {
+      headers: { owner: "alice", scene: "old" },
+      method: "POST",
+    });
+
+    assert.deepEqual(await stored(), ["scenes/v2.blend", "scenes/v3.blend", "scenes/v4.blend"]);
   } finally {
     await worker.dispose();
   }

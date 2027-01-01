@@ -74,7 +74,8 @@ Full design notes: [packages/recipes/AGENTS.md](../../packages/recipes/AGENTS.md
 ## Blender scenes
 
 The private `/scenes` route resolves the authenticated user to a SQLite-backed
-`BlenderScenes` Durable Object, which lists each scene's revisions; the saved
+`BlenderScenes` Durable Object, which lists each scene's last 3 revisions
+(`KEEP_REVISIONS`; a save or restore deletes the one before them); the saved
 files are in R2 under `scenes/`, a prefix nothing serves. Files saved before
 2027 start in its database, and an alarm moves them there one by one. Session
 management uses no container. Forks and restores share immutable blobs.

@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { blenderSessionInput } from "@repo/contract/asset/recipe-schema";
-import { KEEP_DAYS } from "@repo/contract/keep-days";
+import { KEEP_DAYS, KEEP_REVISIONS } from "@repo/contract/keep-days";
 import { runInOrder } from "@repo/contract/run-in-order";
 import type { z } from "zod";
 import { JobFailureError } from "./job-failure.ts";
@@ -14,7 +14,11 @@ const GONE = `A scene is deleted ${KEEP_DAYS} days after its last use once its n
 const FINISHED =
   "(exported=revision OR ''=(SELECT blob FROM versions WHERE scene=session_id AND rev=revision))";
 
-const missing = () => new Response(`Unknown scene or revision. ${GONE}`, { status: 404 });
+const missing = () =>
+  new Response(
+    `Unknown scene or revision. A scene keeps its last ${KEEP_REVISIONS} revisions. ${GONE}`,
+    { status: 404 },
+  );
 
 const keyOf = (blob: string) => `scenes/${blob}.blend`;
 
@@ -23,7 +27,7 @@ const R2_DELETE_LIMIT = 1000;
 const DROPPED = "";
 
 /**
- * One owner's scenes: which revisions each has. The saved files are in R2. Those of before 2027 are
+ * One owner's scenes: the last `KEEP_REVISIONS` of each. The saved files are in R2. Those of before 2027 are
  * still in `chunks`, from where an alarm moves them, one each time it rings. The alarm also deletes
  * the files that `versions` lists under no scene, and rings again when that fails. A full database
  * takes no new table, so this uses the ones that are there. Last, it deletes the finished scenes
@@ -48,7 +52,7 @@ export class BlenderScenes extends DurableObject<Env> {
     this.dateOldScenes();
 
     void ctx.blockConcurrencyWhile(async () => {
-      await this.schedule().catch(() => null);
+      await this.prune().catch(() => null);
     });
   }
 
@@ -122,6 +126,29 @@ export class BlenderScenes extends DurableObject<Env> {
     this.sql.exec("DELETE FROM scenes WHERE session_id=?", id);
     this.sql.exec("DELETE FROM versions WHERE scene=?", id);
     await this.drop(blobs);
+  }
+
+  private async prune() {
+    const old = "scene=? AND rev<=?";
+
+    const blobs = this.sql
+      .exec<{ id: string; rev: number }>(
+        "SELECT session_id AS id,revision-? AS rev FROM scenes WHERE revision>=?",
+        KEEP_REVISIONS,
+        KEEP_REVISIONS,
+      )
+      .toArray()
+      .flatMap(({ id, rev }) => {
+        const stale = this.sql
+          .exec<{ blob: string }>(`SELECT blob FROM versions WHERE ${old}`, id, rev)
+          .toArray();
+
+        this.sql.exec(`DELETE FROM versions WHERE ${old}`, id, rev);
+
+        return stale.map((version) => version.blob);
+      });
+
+    await this.drop([...new Set(blobs)].filter((blob) => blob !== "" && !this.used(blob)));
   }
 
   /** Records that a revision left whole as a file, which lets the scene expire while it is the newest. */
@@ -311,7 +338,10 @@ export class BlenderScenes extends DurableObject<Env> {
     this.use(id);
 
     if (action === "restore") {
-      return Response.json(this.append(id, (head ?? 0) + 1, blob ?? ""));
+      const restored = this.append(id, (head ?? 0) + 1, blob ?? "");
+      await this.prune();
+
+      return Response.json(restored);
     }
 
     return Response.json({ session_id: id, revision: head });
@@ -363,6 +393,13 @@ export class BlenderScenes extends DurableObject<Env> {
     snapshot: { bytes: number; stream: ReadableStream<Uint8Array> },
     deadline: number,
   ) {
+    const saved = await this.save(id, base, snapshot, deadline);
+    await this.prune().catch(() => null);
+
+    return saved;
+  }
+
+  private async save(...[id, base, snapshot, deadline]: Parameters<BlenderScenes["commit"]>) {
     const blob = crypto.randomUUID();
     const signal = AbortSignal.timeout(Math.max(0, deadline - Date.now()));
 
