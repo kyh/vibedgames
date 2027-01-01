@@ -23,9 +23,9 @@ import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
 /** The widths the row, its heading and its skeleton line up on. */
 export const GAME_COLUMNS = {
-  cartridge: "w-32 shrink-0 sm:w-50",
+  cartridge: "w-20 shrink-0 sm:w-24",
   menu: "w-9 shrink-0",
-  row: "flex items-center gap-4 sm:gap-6",
+  row: "flex items-center gap-4",
   updated: "hidden w-24 shrink-0 text-right sm:block",
 };
 
@@ -49,7 +49,7 @@ export const GameRow = ({ eager, game, onDelete, resting }: GameRowProps) => {
     <div
       data-cartridge={live ? game.slug : undefined}
       className={cn(
-        "relative -mx-3 rounded-xl px-3 py-3 transition-colors duration-150",
+        "relative -mx-3 rounded-xl px-3 py-2 transition-colors duration-150",
         GAME_COLUMNS.row,
         live &&
           "group/cartridge hover:bg-white/5 hover:shadow-row has-[a:focus-visible]:bg-white/5 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-white",
@@ -58,7 +58,6 @@ export const GameRow = ({ eager, game, onDelete, resting }: GameRowProps) => {
       <div className={cn(GAME_COLUMNS.cartridge, !live && "brightness-50 grayscale")}>
         <Cartridge
           accent={accent}
-          marking={live ? "Live" : "Not live"}
           lit={live && (held || resting)}
           label={
             cover === null || cover === missingCover ? (

@@ -23,8 +23,8 @@ export const CartridgeShell = ({ className }: { className?: string }) => (
 interface CartridgeProps {
   /** Colour of its glow and lights. */
   accent: string;
-  /** The small capitals along its top edge. */
-  marking: string;
+  /** The small capitals along its top edge, which need a cartridge some 250px wide to be read. */
+  marking?: string;
   /** What is printed on the label, filling it. */
   label: React.ReactNode;
   /** Holds the arrow lit where there is no pointer to light it. */

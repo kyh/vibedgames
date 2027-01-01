@@ -35,13 +35,12 @@ const NoGamesYet = () => {
 
   return (
     <Empty className={CENTRED}>
-      <div aria-hidden className="mb-2 w-40">
+      <div aria-hidden className="mb-1 w-20">
         <Cartridge
           accent="var(--color-neutral-400)"
-          marking="Blank"
           label={
             <span className="absolute inset-0 flex items-center justify-center bg-linear-to-b from-neutral-800 to-neutral-950">
-              <Gamepad2Icon className="size-60 text-white/70" />
+              <Gamepad2Icon className="size-88 text-white/70" />
             </span>
           }
         />
@@ -83,8 +82,8 @@ const GamesHeading = () => (
 const GamesSkeleton = () => (
   <div>
     <GamesHeading />
-    {Array.from({ length: 4 }, (_, i) => (
-      <div key={i} className={cn("py-3", GAME_COLUMNS.row)}>
+    {Array.from({ length: 6 }, (_, i) => (
+      <div key={i} className={cn("py-2", GAME_COLUMNS.row)}>
         <div className={cn("animate-pulse brightness-50", GAME_COLUMNS.cartridge)}>
           <CartridgeShell />
         </div>

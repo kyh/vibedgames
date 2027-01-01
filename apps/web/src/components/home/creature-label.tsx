@@ -9,7 +9,7 @@ export const CreatureLabel = ({ slug }: { slug: string }) => {
       <svg
         aria-hidden
         viewBox={`0 0 ${width} ${height}`}
-        className="w-120 fill-white/90 [shape-rendering:crispEdges]"
+        className="w-140 fill-white/90 [shape-rendering:crispEdges]"
       >
         {pixels.map(({ x, y }) => (
           <rect key={`${x},${y}`} x={x} y={y} width={1} height={1} />
