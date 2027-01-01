@@ -146,6 +146,7 @@ def edges(depth, whose):
         before, after = slide(depth, *way), slide(depth, -way[0], -way[1])
         jump = np.abs(before + after - 2 * depth) > max(0.0015 * tall, 3 / zoom)
         out |= jump & (depth > np.minimum(before, after)) | (whose != slide(whose, *way))
+    out[[0, -1]] = out[:, [0, -1]] = False  # there the other side of the picture is no neighbour
     return out
 
 
@@ -157,7 +158,8 @@ for i, (name, way, pic, metre, foot, middle, x0, z0, x1, z1) in enumerate(tiles)
     off = (xx < 0) | (yy < 0) | (xx > pic.shape[1] - 1) | (yy > pic.shape[0] - 1)
     out = sample(pic, xx.ravel(), yy.ravel()).reshape(h, w, 3).astype(np.float32)
     out[off] = 0.8
-    if model:
+    close = P.get("area") or zoom * metre > 1
+    if model and close:
         big, depth, whose = model.seen(name, (h, w), zoom, x0, low.z + z0)
         if P.get("area"):
             out[edges(depth, whose)] = EDGE

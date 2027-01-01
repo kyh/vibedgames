@@ -212,7 +212,7 @@ def creases(objects, image):
     scene.world = scene.world or bpy.data.worlds.new("world")
     low, high = bounds(objects)
     scene.world.light_settings.distance = REACH * (high.z - low.z)
-    shade = bpy.data.images.new("creases", image.size[0] // 2, image.size[1] // 2, is_data=True)
+    shade = bpy.data.images.new("creases", *((n + 1) // 2 for n in image.size), is_data=True)
     bpy.ops.object.select_all(action="DESELECT")
     for o in objects:
         mine = [slot.material for slot in o.material_slots if slot.material]
@@ -230,7 +230,8 @@ def creases(objects, image):
             material.node_tree.nodes.remove(material.node_tree.nodes.active)
     half = blur(pixels(shade)[..., 0], 1)
     bpy.data.images.remove(shade)
-    return np.repeat(np.repeat(half, 2, 0), 2, 1)
+    w, h = image.size
+    return np.repeat(np.repeat(half, 2, 0), 2, 1)[:h, :w]
 
 
 reset()
@@ -298,7 +299,7 @@ for name in [*names, *mirrored]:
     for p in range(len(parts)):
         likely[p][~spread(part == p, NEARBY, np.logical_or)] = -99
     mine = np.take_along_axis(likely, np.maximum(part, 0)[None], 0)[0]
-    alien = spilled(likely, part, mine, name == names[0])
+    alien = spilled(likely, part, mine, name == "front")
     good = (part >= 0) & ~alien
     good &= ~spread(~inside, 4, np.logical_or)  # the rim of a picture is tinged by what is behind
     solid = blur((good & ~spread(alien, 3, np.logical_or)).astype(np.float32), 1) > 0.75

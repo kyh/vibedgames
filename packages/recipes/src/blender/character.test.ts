@@ -130,7 +130,8 @@ test(
       assert.deepEqual(Object.keys(fits).toSorted(), ["back", "front", "left"]);
 
       const heights = measured.parse(head.result).views.front?.sticks_out.map(([height]) => height);
-      assert.ok(heights && heights.length > 15 && Math.min(...heights) > 1.4, heights?.join(" "));
+      assert.ok(heights && heights.length > 15, heights?.join(" "));
+      assert.ok(Math.min(...heights) > 1.4 && Math.max(...heights) <= 1.8, heights.join(" "));
 
       for (const { overlap } of Object.values(sizes)) {
         assert.ok(overlap > 0.93, `measured overlap ${overlap}`);

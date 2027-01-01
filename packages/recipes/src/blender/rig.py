@@ -1081,6 +1081,8 @@ def keep_out(frames, heads, body, outer, clip, tall):
     """Pushes hands and wrists out of the belly and the thighs, where a thick body has them."""
     points, belongs, turns_of = body
     walls, out_of, bones = outer
+    if not len(walls):
+        return
     probes = {}
     for s in SIDES:
         mine = np.isin(belongs, [NAMES.index(s + n) for n in ("Hand", "ForeArm")])

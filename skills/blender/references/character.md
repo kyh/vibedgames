@@ -166,7 +166,7 @@ for s, E in ((1, "Left"), (-1, "Right")):  # their left is +x
 
 ## 4. Compare, then correct
 
-Stay in this step until the shape is right. Every round is the script, an export and two `blender_measure` calls, the whole figure and the head: under two minutes. Decimating, painting and rigging take longer than that and have to be done again after every change, so they come once, at the end.
+Stay in this step until the shape is right. Every round is the script, an export and `blender_measure` on the whole figure and on the head, front and side: under two minutes. Decimating, painting and rigging take longer than that and have to be done again after every change, so they come once, at the end.
 
 1. `blender_preview` with `mode: "angles"`, and once more with `target` on the head. Look for parts that float, sink in or point the wrong way.
 2. `blender_export` as GLB. Keep this URL: it is `model_url` here and `parts_url` for the rig.
