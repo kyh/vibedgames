@@ -23,11 +23,7 @@ CARRIED = {
 }
 
 
-# How the GLB exporter reads a cutoff: rounded, over a value, or one minus under a value.
-CUTOUT = ("ROUND", "GREATER_THAN", "LESS_THAN", "SUBTRACT")
-
-
-def carried(node, socket, cutout):
+def carried(node, socket):
     if node.type == "TEX_IMAGE":
         return node.projection == "FLAT"
     if node.type == "TEX_COORD":
@@ -35,24 +31,46 @@ def carried(node, socket, cutout):
     if node.type in ("MIX", "MIX_RGB"):
         return node.blend_type == "MULTIPLY"
     if node.type == "MATH":
-        return node.operation in (("MULTIPLY", *CUTOUT) if cutout else ("MULTIPLY",))
+        return node.operation == "MULTIPLY"
     return node.type in CARRIED
 
 
-def survives(source, cutout=False):
-    """Whether everything that feeds a shader input reaches a GLB. A cutout, alpha cut hard at one
-    value, does."""
+def survives(source):
+    """Whether everything that feeds a shader input reaches a GLB."""
     seen = set()
     stack = list(source.links)
     while stack:
         link = stack.pop()
         node = link.from_node
-        if not carried(node, link.from_socket, cutout):
+        if not carried(node, link.from_socket):
             return False
         if node.name not in seen:
             seen.add(node.name)
             stack += [nested for socket in node.inputs for nested in socket.links]
     return True
+
+
+def under_cutoff(alpha):
+    """What a hard cutoff is made from, or the input itself when it has none. The exporter keeps
+    three: a rounded value, one over a number, and one minus a value under a number."""
+
+    def fed(socket, operation):
+        node = socket.links[0].from_node if socket.links else None
+        return node if node and node.type == "MATH" and node.operation == operation else None
+
+    def over_number(node):
+        return node and node.inputs[0].links and not node.inputs[1].links
+
+    if node := fed(alpha, "ROUND"):
+        return node.inputs[0]
+    if over_number(node := fed(alpha, "GREATER_THAN")):
+        return node.inputs[0]
+    node = fed(alpha, "SUBTRACT")
+    if node and not node.inputs[0].links and node.inputs[0].default_value == 1:
+        under = fed(node.inputs[1], "LESS_THAN")
+        if over_number(under):
+            return under.inputs[0]
+    return alpha
 
 
 def dropped(material):
@@ -79,9 +97,8 @@ def unsupported(objects):
         maps = dropped(material)
         if surface and not shader and surface.node.type not in ("EMISSION", "BACKGROUND"):
             maps.append("shader")
-        if shader and not survives(
-            shader.inputs["Alpha"], True
-        ):  # reported only: a bake has no alpha
+        # Reported only: a bake has no alpha.
+        if shader and not survives(under_cutoff(shader.inputs["Alpha"])):
             maps.append("alpha")
         if maps:
             lost[material.name] = maps

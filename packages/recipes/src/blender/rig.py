@@ -1404,8 +1404,10 @@ for n in given:
 J, notes = find_joints(solid, given)
 if any("UpLeg" in n for n in given):
     notes = []
-if guessed and turn == 180:
-    notes.append("it seemed to face backwards and was turned around; if not, pass turn_degrees 0")
+if guessed and turn >= 180:
+    notes.append(
+        f"it seemed to face backwards and was turned around; if not, pass turn_degrees {turn - 180}"
+    )
 # An arm built as its own part only touches the body, and comes away from it as it is.
 seams = [] if parts and parts.arms() else Seam.pair(solid, J, SIGNS)
 for seam in seams:
@@ -1430,6 +1432,7 @@ if pack:
 share = stiffen(share, skin, blocks)
 weights = [w for _, w in bind(rig, skins, proxy, share, cape, J)]
 if parts:
+    parts.part_arms(proxy, share, skin, J, solid)
     share = parts.hold(share, skin, J)
 for seam in seams:
     for o, w in zip(skins, weights, strict=True):

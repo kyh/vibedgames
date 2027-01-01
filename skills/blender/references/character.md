@@ -26,7 +26,7 @@ When no picture can be drawn, go on with the front alone: every step takes one p
 
 ## 2. Measure
 
-`blender_measure` with all four pictures and `height_meters` lays a numbered grid in metres over them. x runs to the character's own left, so it is on the right of the front picture. In the side pictures the numbers across are y: the face is on the minus side. z goes up from the soles. A letter in the corner says which one runs across, and a number means the same place in every picture.
+`blender_measure` with every picture you have and `height_meters` lays a numbered grid in metres over them. x runs to the character's own left, so it is on the right of the front picture. In the side pictures the numbers across are y: the face is on the minus side. z goes up from the soles. A letter in the corner says which one runs across, and a number means the same place in every picture.
 
 Then zoom in with `area` (`[from, bottom, to, top]`), a front and a side picture in separate calls since they cut x and y: the head from the front and from the left, the torso, one hand, one foot, and anything intricate. Read the numbers off the enlarged pictures. Guessing from the whole figure is what makes a face wrong.
 
@@ -170,8 +170,8 @@ for s, E in ((1, "Left"), (-1, "Right")):  # their left is +x
 
 ## 5. Finish
 
-1. `blender_low_poly` with the exported GLB, `triangles: 30000`, `size: 2048`, `matte: true`, `drop_hidden: true`.
-2. `blender_repaint` with that result, the four pictures and `by_part: true`. Parts named `@Head` get extra texture for the face. Look at `fit.png` and at close renders of the face from the front and at three-quarters.
+1. `blender_low_poly` with the exported GLB, `triangles: 30000` (or a tenth under its own count, when that is lower), `size: 2048`, `matte: true`, `drop_hidden: true`.
+2. `blender_repaint` with that result, the same pictures and `by_part: true`. Parts named `@Head` get extra texture for the face. Look at `fit.png` and at close renders of the face from the front and at three-quarters.
 3. A part that took the wrong paint has too similar a colour to its neighbour, or sits too far from its place in the picture. Fix the script and run steps 1 and 2 again. A small smear goes away with `only_changes`.
 4. `blender_rig` with the painted GLB, `parts_url`, `height_meters` and the clips. Look at `preview.png`: a gap or a stretch is a wrong `@` list or a part that doesn't reach far enough inside its neighbour. Keep the clips' own poses: arms held out further to miss a wide body look like a mannequin's. For a wide body pick `death_back` over `death`.
 5. `asset_optimize` for the game.
