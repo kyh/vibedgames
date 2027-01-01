@@ -6,7 +6,7 @@ Every frame, in this order:
 
 1. `mixer.update(dt)`, then move the root to where the controller is.
 2. Lower the hips by `hipDrop`, smoothed over about 0.1 s, so the lower foot reaches its step.
-3. `PlantedFoot.update` for each foot. `down` comes from the clip: mark the contact frames of each walk and run once, or call a foot down while its ankle is within 3 cm of its lowest height in the clip. `ground` is a downward physics ray from 0.5 m above, which answers null over a ledge. `pole` is the way the character faces. Each foot has its own ray and its own `PlantedFoot`: one point between two boots leaves both of them wrong. On ground that moves, tilts or floats, pass `carry`. Skates and skis take `slides: true`.
+3. `PlantedFoot.update` for each foot. `down` comes from the clip: mark the contact frames of each walk and run once, or call a foot down while its ankle is within 3 cm of its lowest height in the clip. `ground` is a downward physics ray from 0.5 m above, which answers null over a ledge. `pole` is the way the character faces. Each foot has its own ray and its own `PlantedFoot`: one point between two boots leaves both of them wrong. Where the ground moves, tilts or floats, the controller moves the body with it, as it has to anyway, and `carry` moves the planted spot by the same amount. Skates and skis take `slides: true` and need no `carry`, because they follow the body.
 4. `reach` for a hand on a grip, lever or ledge.
 5. `SpringChain.update` last, because it follows the body. Call `reset` after a teleport.
 
