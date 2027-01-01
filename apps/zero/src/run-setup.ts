@@ -7,6 +7,7 @@ import type { Reporter } from "./reporter.ts";
 import type { RunResult, Runner } from "./runner.ts";
 import { commandFor, findRepoRoot } from "./config.ts";
 import { prepareInspiration } from "./inspiration.ts";
+import { conceptDraws } from "./orchestrator/draws.ts";
 import { preflight } from "./preflight.ts";
 import { prepareSkills } from "./skills.ts";
 import {
@@ -103,6 +104,7 @@ const seedState: (opts: AgentOptions, existingProject: boolean, now: string) => 
   createdAt: now,
   cycle: 0,
   deployUrl: null,
+  draws: existingProject ? "" : conceptDraws(),
   existingProject,
   idea: opts.idea,
   inspiration: null,
