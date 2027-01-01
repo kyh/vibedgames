@@ -1,4 +1,8 @@
+import { commandGroups } from "#/content/commands.ts";
+import { mcpToolsTable } from "#/content/mcp-tools.ts";
+import { skillGroups } from "#/content/skills.ts";
 import type { Doc } from "#/lib/doc.ts";
+import { groupedTable, table } from "#/lib/doc.ts";
 import { siteConfig } from "#/lib/site-config.ts";
 
 export const docsDoc: Doc = {
@@ -32,67 +36,7 @@ export const docsDoc: Doc = {
           kind: "p",
           text: "Every command takes `--json` for machine-readable output and `--field <path>` to print a single value out of it, and exits with deterministic codes. `vg <command> --help` is authoritative. Commands that process files (`vg asset`, `vg playtest run`, `vg check`) take `--where auto|local|cloud`: `auto` runs on this machine when the tools it needs are installed and in a Vibedgames container otherwise, so nothing beyond `vg` ever has to be installed.",
         },
-        {
-          kind: "table",
-          caption: "Commands",
-          head: ["Command", "What it does"],
-          rows: [
-            ["`vg new <slug>`", "Scaffold a Phaser 4 + Vite + TypeScript game"],
-            [
-              "`vg new <slug> --engine threejs | react-r3f | none`",
-              "The same for three.js, React Three Fiber or no engine",
-            ],
-            ["`vg init --skills`", "Install the skills + CLI into a project"],
-            ["`vg update`", "Update the CLI and installed skills"],
-            ["`vg config`", "Saved settings (generate.provider, update.auto, …)"],
-            ["`vg login | logout | whoami`", "Sign in, sign out, or see who is signed in"],
-            ["`vg deploy [dir]`", "Ship a built game to {slug}.vibedgames.com"],
-            ["`vg games list`", "Your games; `vg games delete <slug> --yes` removes one"],
-            ["`vg games browse [query]`", "The games on Vibedgames, to play or fork"],
-            [
-              "`vg references search [query]`",
-              "Prefabs and 3D models to copy into a game, captures of games to study",
-            ],
-            ["`vg references get <id>`", "Copy a prefab's source or a model into the game"],
-            ["`vg fork <slug> [target]`", "Fork another project's shipped source"],
-            ["`vg skills [name]`", "List the game-studio skills, or print one"],
-            ["`vg credits`", "Generation credit balance and recent usage"],
-            ["`vg playtest <url>`", "Drive a real browser against a game"],
-            ["`vg playtest run`", "A model plays the game and reports"],
-            ["`vg check <tool>`", "Headless checks: canvas, net, scripted-playtest"],
-            ["`vg asset <tool>`", "Sprite, sheet, model and audio processing"],
-            [
-              "`vg blender <command>`",
-              "Private cloud Blender scenes: session, execute-code, preview, render, export",
-            ],
-            [
-              "`vg animation <command>`",
-              "Check and capture clips in a game's Animation Lab viewer",
-            ],
-            ["`vg job status <job_id>`", "Follow a hosted asset, Blender, playtest or check job"],
-            ["`vg report issue`", "Report a bug in Vibedgames as a public GitHub issue"],
-            ["`vg distribute <target>`", "Package for itch, Poki, iOS, Android, …"],
-          ],
-        },
-        { kind: "p", text: "Making assets, and looking up the models that make them:" },
-        {
-          kind: "table",
-          caption: "Commands for generating assets",
-          head: ["Command", "What it does"],
-          rows: [
-            [
-              "`vg generate image | video | 3d | music | sound | speech | remove-background`",
-              "Make one asset with the default model for its kind",
-            ],
-            ["`vg generate models [query]`", "Search the model endpoint catalog"],
-            ["`vg generate schema <model>`", "A model's input/output schema"],
-            ["`vg generate pricing <model>`", "A model's pricing"],
-            ["`vg generate run <model> [args]`", "Run a model, wait for the result"],
-            ["`vg job status <model> <id>`", "Poll, fetch or cancel an async generation"],
-            ["`vg generate upload <file>`", "Upload an asset, get a URL"],
-            ["`vg generate docs <query>`", "Search model documentation"],
-          ],
-        },
+        groupedTable("Commands", ["Command", "What it does"], commandGroups),
         {
           kind: "p",
           text: `Command reference: [apps/cli/README.md](${siteConfig.repository}/blob/main/apps/cli/README.md). Package: [vibedgames on npm](${siteConfig.npm}).`,
@@ -149,39 +93,10 @@ export const docsDoc: Doc = {
       heading: "MCP tools",
       blocks: [
         {
-          kind: "table",
-          caption: "Tools for building a game",
-          head: ["Task", "Tools"],
-          rows: [
-            ["Find games and read skills", "`games_browse`, `skills`"],
-            [
-              "Find prefabs, 3D models and captures of games",
-              "`references_search`, `references_get`",
-            ],
-            [
-              "Make art and animation",
-              "`generate_image`, `generate_video`, `generate_3d`, `generate_remove_background`",
-            ],
-            ["Make audio", "`generate_music`, `generate_sound`, `generate_speech`"],
-            ["Check prices and follow jobs", "`generate_pricing`, `job_status`"],
-            [
-              "Process assets",
-              "`asset_inspect_model`, `asset_optimize`, `asset_pack_spritesheet`, `asset_audio_master`",
-            ],
-            [
-              "Author 3D scenes",
-              "`blender_session`, `blender_import_asset`, `blender_execute_code`, `blender_get_scene_info`, `blender_preview`",
-            ],
-            [
-              "Find, process and export models",
-              "`blender_search_assets`, `blender_add_animations`, `blender_bake`, `blender_measure`, `blender_decimate`, `blender_project_texture`, `blender_rig`, `blender_render`, `blender_export`",
-            ],
-            ["Test a build", "`playtest_run`, `check`"],
-            ["Publish and manage games", "`deploy`, `games_list`, `games_delete`, `fork`"],
-            ["Check your account", "`whoami`, `credits`"],
-            ["Report a bug in Vibedgames", "`report_issue`"],
-          ],
+          kind: "p",
+          text: "Each tool has the name of its command (`generate_image` is `vg generate image`) and does the same thing on Vibedgames' servers.",
         },
+        mcpToolsTable,
         {
           kind: "p",
           text: "For a hosted test, pack the build as a gzipped tar with `index.html` at the root. Call `generate_upload` with `fileName` and `contentType`, then PUT the archive to `uploadUrl` with the returned `headers`. Pass `fileUrl` as `archive_url` to `playtest_run` or `check`. Use `check` with `canvas` to check rendering without test hooks. Both `scripted-playtest` and `playtest_run` need `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__` when opened with `?test=1`. Follow a returned `job_id` with `job_status`.",
@@ -240,7 +155,7 @@ export const docsDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: "The game-studio skills — design critique, Phaser and Three.js, pixel art and spritesheets, VFX, game feel, level design, multiplayer, playtesting, deploy — are published under the Agent Skills discovery convention:",
+          text: "The game-studio skills are published under the Agent Skills discovery convention:",
         },
         {
           items: [
@@ -249,6 +164,7 @@ export const docsDoc: Doc = {
           ],
           kind: "ul",
         },
+        groupedTable("Skills", ["Skill", "What it covers"], skillGroups),
         {
           kind: "p",
           text: `Skill sources: [skills/](${siteConfig.repository}/tree/main/skills).`,
@@ -258,37 +174,31 @@ export const docsDoc: Doc = {
     },
     {
       blocks: [
-        {
-          kind: "table",
-          caption: "Endpoints",
-          head: ["Address", "What it is"],
-          rows: [
-            [
-              "[/llms.txt](/llms.txt)",
-              "What Vibedgames is for, when an agent should use it, and the entry command.",
-            ],
-            ["[/openapi.json](/openapi.json)", "The OpenAPI 3.1 description of the HTTP API."],
-            [
-              "[/mcp](/mcp)",
-              "The API as MCP tools, for agents that speak MCP; authenticated by OAuth or an API key.",
-            ],
-            [
-              "[/.well-known/api-catalog](/.well-known/api-catalog)",
-              "The API catalog (RFC 9727) pointing at the OpenAPI document and these docs.",
-            ],
-            ["[/install](/install)", "The install instructions, served as markdown."],
-            [
-              "[/docs](/docs)",
-              "This page; also available as markdown via `Accept: text/markdown`.",
-            ],
-            ["[/sitemap.xml](/sitemap.xml)", "Every crawlable page on the web host."],
-            ["[/robots.txt](/robots.txt)", "Crawler policy: open to every crawler, AI included."],
-            [
-              "[/.well-known/agent-skills/index.json](/.well-known/agent-skills/index.json)",
-              "The skill index.",
-            ],
+        table(
+          "Endpoints",
+          ["Address", "What it is"],
+          [
+            "[/llms.txt](/llms.txt)",
+            "What Vibedgames is for, when an agent should use it, and the entry command.",
           ],
-        },
+          ["[/openapi.json](/openapi.json)", "The OpenAPI 3.1 description of the HTTP API."],
+          [
+            "[/mcp](/mcp)",
+            "The API as MCP tools, for agents that speak MCP; authenticated by OAuth or an API key.",
+          ],
+          [
+            "[/.well-known/api-catalog](/.well-known/api-catalog)",
+            "The API catalog (RFC 9727) pointing at the OpenAPI document and these docs.",
+          ],
+          ["[/install](/install)", "The install instructions, served as markdown."],
+          ["[/docs](/docs)", "This page; also available as markdown via `Accept: text/markdown`."],
+          ["[/sitemap.xml](/sitemap.xml)", "Every crawlable page on the web host."],
+          ["[/robots.txt](/robots.txt)", "Crawler policy: open to every crawler, AI included."],
+          [
+            "[/.well-known/agent-skills/index.json](/.well-known/agent-skills/index.json)",
+            "The skill index.",
+          ],
+        ),
         {
           kind: "p",
           text: "Every prose page on this domain also answers `Accept: text/markdown` with a markdown representation of the same content, per the [acceptmarkdown.com](https://acceptmarkdown.com) convention:",

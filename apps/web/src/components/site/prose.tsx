@@ -2,14 +2,14 @@ import { cn } from "cn";
 import { useId } from "react";
 
 import { CopyGlyph } from "#/components/ui/copy-button.tsx";
-import type { Block, Card, InlineNode } from "#/lib/doc.ts";
+import type { Block, Card, TableBlock, InlineNode } from "#/lib/doc.ts";
 import { parseInline } from "#/lib/doc.ts";
 import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
 /** Whether a link stays on this site, so needs no `rel`. */
 export const isInternal = (href: string) => href.startsWith("/") || href.startsWith("#");
 
-const SHORT_CODE = 24;
+const SHORT_CODE = 30;
 
 const LINK_CLASS = "text-foreground underline underline-offset-4";
 
@@ -74,9 +74,44 @@ export const Text = ({ text, tabIndex }: Focus & { text: string }) => (
 /** The one card the text pages and the install pages are made of. */
 export const CARD = "bg-card shadow-surface rounded-2xl";
 
-const Table = ({ block, tabIndex }: Focus & { block: Extract<Block, { kind: "table" }> }) => {
+const Row = ({ cells, stacks, tabIndex }: Focus & { cells: string[]; stacks: boolean }) => (
+  <tr className="border-b last:border-0">
+    {cells.map((cell, i) =>
+      i === 0 ? (
+        <th
+          key={i}
+          scope="row"
+          className={cn(
+            "text-foreground py-2.5 pr-2 pl-5 text-left align-top font-normal",
+            stacks && "max-sm:block max-sm:pr-5 max-sm:pb-0",
+          )}
+        >
+          <Text text={cell} tabIndex={tabIndex} />
+        </th>
+      ) : (
+        <td
+          key={i}
+          className={cn(
+            "py-2.5 pr-2 pl-2 align-top last:pr-5",
+            stacks &&
+              "max-sm:block max-sm:pt-1 max-sm:pr-5 max-sm:pb-0 max-sm:pl-5 max-sm:last:pb-2.5",
+          )}
+        >
+          <Text text={cell} tabIndex={tabIndex} />
+        </td>
+      ),
+    )}
+  </tr>
+);
+
+/**
+ * A table on a card, its rows under a heading for each group where it has more
+ * than one. On a phone the cells of a row stack, unless it has one group of many columns.
+ */
+export const Table = ({ block, tabIndex }: Focus & { block: TableBlock }) => {
   const captionId = useId();
-  const stacks = block.head.length === 2;
+  const grouped = block.groups.length > 1;
+  const stacks = grouped || block.head.length === 2;
 
   return (
     <section
@@ -86,18 +121,18 @@ const Table = ({ block, tabIndex }: Focus & { block: Extract<Block, { kind: "tab
     >
       <table
         className={cn(
-          "text-muted-foreground w-full border-collapse text-left text-(length:--text-ui)/5",
+          "text-muted-foreground w-full border-collapse text-left text-(length:--text-ui)/5 text-pretty",
           !stacks && "min-w-128",
         )}
       >
         <caption id={captionId} className="sr-only">
           {block.caption}
         </caption>
-        <thead className={cn(stacks && "max-sm:hidden")}>
+        <thead className={cn(grouped && "sr-only", stacks && "max-sm:hidden")}>
           <tr className="border-b">
-            {block.head.map((cell, j) => (
+            {block.head.map((cell, i) => (
               <th
-                key={j}
+                key={i}
                 scope="col"
                 className="py-3 pr-5 pl-2 align-bottom text-xs font-normal first:pl-5"
               >
@@ -106,36 +141,24 @@ const Table = ({ block, tabIndex }: Focus & { block: Extract<Block, { kind: "tab
             ))}
           </tr>
         </thead>
-        <tbody>
-          {block.rows.map((row, i) => (
-            <tr key={i} className="border-b last:border-0">
-              {row.map((cell, j) =>
-                j === 0 ? (
-                  <th
-                    key={j}
-                    scope="row"
-                    className={cn(
-                      "text-foreground py-2.5 pr-2 pl-5 text-left align-top font-normal",
-                      stacks && "max-sm:block max-sm:pb-0",
-                    )}
-                  >
-                    <Text text={cell} tabIndex={tabIndex} />
-                  </th>
-                ) : (
-                  <td
-                    key={j}
-                    className={cn(
-                      "py-2.5 pr-5 pl-2 align-top",
-                      stacks && "max-sm:block max-sm:pt-1 max-sm:pl-5",
-                    )}
-                  >
-                    <Text text={cell} tabIndex={tabIndex} />
-                  </td>
-                ),
-              )}
-            </tr>
-          ))}
-        </tbody>
+        {block.groups.map(({ rows, title }, i) => (
+          <tbody key={i} className="border-b last:border-0">
+            {title !== undefined && (
+              <tr className="bg-secondary border-b">
+                <th
+                  scope="rowgroup"
+                  colSpan={block.head.length}
+                  className="text-foreground px-5 py-2 text-left font-semibold"
+                >
+                  {title}
+                </th>
+              </tr>
+            )}
+            {rows.map((cells, j) => (
+              <Row key={j} cells={cells} stacks={stacks} tabIndex={tabIndex} />
+            ))}
+          </tbody>
+        ))}
       </table>
     </section>
   );

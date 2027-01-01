@@ -1,4 +1,4 @@
-import type { Block, Doc } from "#/lib/doc.ts";
+import type { Block, Doc, TableBlock } from "#/lib/doc.ts";
 
 /** A card with a title, a line of inline markdown and, for a group of tools, their names. */
 interface FeatureCard {
@@ -44,7 +44,13 @@ export interface Landing {
   description: string;
   lead: string;
   setup: { heading: string; docHeading: string; options: readonly SetupOption[] };
-  features: { heading: string; docHeading: string; intro?: string; cards: readonly FeatureCard[] };
+  features: {
+    heading: string;
+    docHeading: string;
+    intro?: string;
+    /** A few things as cards, or everything there is as a table. */
+    content: { kind: "cards"; items: readonly FeatureCard[] } | TableBlock;
+  };
   prompts: { heading: string; docHeading: string; cards: readonly PromptCard[] };
   trust: { heading: string; docHeading: string; cards: readonly FeatureCard[] };
   faq: { heading: string; docHeading: string; items: readonly Question[] };
@@ -85,7 +91,9 @@ export const landingDoc: (landing: Landing) => Doc = (landing) => ({
         ...(landing.features.intro === undefined
           ? []
           : [{ kind: "p", text: landing.features.intro } satisfies Block]),
-        { items: landing.features.cards.map(cardItem), kind: "ul" },
+        landing.features.content.kind === "cards"
+          ? { items: landing.features.content.items.map(cardItem), kind: "ul" }
+          : landing.features.content,
       ],
       heading: landing.features.docHeading,
     },
