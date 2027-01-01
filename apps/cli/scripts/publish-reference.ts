@@ -55,14 +55,14 @@ const { positionals, values } = parseArgs({
 if (values.help || (values.private && positionals.length === 0)) {
   console.error(USAGE);
   process.exitCode = values.help ? 0 : 1;
-} else if (positionals.length === 0) {
-  try {
-    await listPrivate(createClient());
-  } catch (error) {
-    stop(
-      `Could not list the references: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
 } else {
-  await setVisibility(createClient(), positionals, values.private ? "private" : "public");
+  try {
+    const client = createClient();
+
+    await (positionals.length === 0
+      ? listPrivate(client)
+      : setVisibility(client, positionals, values.private ? "private" : "public"));
+  } catch (error) {
+    stop(error instanceof Error ? error.message : String(error));
+  }
 }

@@ -662,7 +662,7 @@ describe("references", () => {
     assert.match(lost.error ?? "", /cut them again/u);
   });
 
-  test("only an admin adds captures, and their API key publishes but never deletes", async () => {
+  test("only an admin adds captures, and their API key publishes but never recuts or deletes", async () => {
     await assert.rejects(
       call(referencesRouter.add, { video_url: VIDEO }, { context: contextAs("user") }),
       { code: "FORBIDDEN" },
@@ -694,6 +694,11 @@ describe("references", () => {
     assert.deepEqual(
       references.map(({ id, visibility }) => ({ id, visibility })),
       [{ id: added.id, visibility: "public" }],
+    );
+
+    await assert.rejects(
+      call(referencesRouter.recut, { id: added.id, moment_seconds: 1 }, { context: keyed }),
+      { code: "FORBIDDEN" },
     );
 
     await assert.rejects(call(referencesRouter.delete, { id: added.id }, { context: keyed }), {
