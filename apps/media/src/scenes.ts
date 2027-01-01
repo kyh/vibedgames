@@ -11,7 +11,8 @@ const R2_DELETE_LIMIT = 1000;
 
 /**
  * One owner's scenes: which revisions each has. The saved files are in R2. Those of before 2027 are
- * still in `chunks`, from where an alarm moves them, one each time it rings.
+ * still in `chunks`, from where an alarm moves them, one each time it rings. The alarm also deletes
+ * the files listed in `dropped`, and rings again when that fails.
  */
 export class BlenderScenes extends DurableObject<Env> {
   private readonly moves = new Map<string, Promise<void>>();
@@ -25,9 +26,10 @@ export class BlenderScenes extends DurableObject<Env> {
     this.sql.exec(`
  CREATE TABLE IF NOT EXISTS scenes(session_id TEXT PRIMARY KEY,name TEXT,revision INTEGER);
  CREATE TABLE IF NOT EXISTS versions(scene TEXT,rev INTEGER,blob TEXT,PRIMARY KEY(scene,rev));
- CREATE TABLE IF NOT EXISTS chunks(blob TEXT,idx INTEGER,data BLOB,PRIMARY KEY(blob,idx));`);
+ CREATE TABLE IF NOT EXISTS chunks(blob TEXT,idx INTEGER,data BLOB,PRIMARY KEY(blob,idx));
+ CREATE TABLE IF NOT EXISTS dropped(blob TEXT PRIMARY KEY);`);
 
-    if (this.oldest() !== undefined) {
+    if (this.dropped().length > 0 || this.oldest() !== undefined) {
       void ctx.blockConcurrencyWhile(async () => {
         await ctx.storage.setAlarm(Date.now());
       });
@@ -35,12 +37,40 @@ export class BlenderScenes extends DurableObject<Env> {
   }
 
   override async alarm() {
+    const dropped = this.dropped();
     const blob = this.oldest();
+
+    if (dropped.length > 0) {
+      await this.env.GAMES_BUCKET.delete(dropped.map(keyOf));
+
+      for (const gone of dropped) {
+        this.sql.exec("DELETE FROM dropped WHERE blob=?", gone);
+      }
+    }
 
     if (blob !== undefined) {
       await this.moveOut(blob);
+    }
+
+    if (dropped.length > 0 || blob !== undefined) {
       await this.ctx.storage.setAlarm(Date.now());
     }
+  }
+
+  private dropped() {
+    return this.sql
+      .exec<{ blob: string }>("SELECT blob FROM dropped LIMIT ?", R2_DELETE_LIMIT)
+      .toArray()
+      .map((row) => row.blob);
+  }
+
+  private async drop(blobs: readonly string[]) {
+    for (const blob of blobs) {
+      this.sql.exec("DELETE FROM chunks WHERE blob=?", blob);
+      this.sql.exec("INSERT OR IGNORE INTO dropped VALUES(?)", blob);
+    }
+
+    await this.ctx.storage.setAlarm(Date.now());
   }
 
   private oldest() {
@@ -102,7 +132,7 @@ export class BlenderScenes extends DurableObject<Env> {
     this.sql.exec("DELETE FROM chunks WHERE blob=?", blob);
 
     if (!this.used(blob)) {
-      await this.env.GAMES_BUCKET.delete(keyOf(blob));
+      await this.drop([blob]);
     }
   }
 
@@ -152,7 +182,7 @@ export class BlenderScenes extends DurableObject<Env> {
     }
 
     if (action === "delete") {
-      const keys = this.sql
+      const blobs = this.sql
         .exec<{ blob: string }>(
           "SELECT DISTINCT blob FROM versions WHERE scene=? AND blob<>'' AND blob NOT IN (SELECT blob FROM versions WHERE scene<>?)",
           id,
@@ -161,19 +191,9 @@ export class BlenderScenes extends DurableObject<Env> {
         .toArray()
         .map((version) => version.blob);
 
-      for (const gone of keys) {
-        this.sql.exec("DELETE FROM chunks WHERE blob=?", gone);
-      }
-
       this.sql.exec("DELETE FROM scenes WHERE session_id=?", id);
       this.sql.exec("DELETE FROM versions WHERE scene=?", id);
-
-      await Promise.all(
-        Array.from({ length: Math.ceil(keys.length / R2_DELETE_LIMIT) }, async (_, page) => {
-          const from = page * R2_DELETE_LIMIT;
-          await this.env.GAMES_BUCKET.delete(keys.slice(from, from + R2_DELETE_LIMIT).map(keyOf));
-        }),
-      );
+      await this.drop(blobs);
 
       return Response.json({ deleted: id });
     }
@@ -250,7 +270,7 @@ export class BlenderScenes extends DurableObject<Env> {
 
       return this.append(id, base + 1, blob);
     } catch (error) {
-      await this.env.GAMES_BUCKET.delete(keyOf(blob));
+      await this.drop([blob]);
       throw error;
     }
   }

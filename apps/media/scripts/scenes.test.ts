@@ -109,6 +109,15 @@ test("private Blender snapshots survive forks, reject stale writers and restore 
       return objects.map((object) => object.key);
     };
 
+    const ring = async () => {
+      const response = await worker.dispatchFetch("https://media/scenes", {
+        headers: { owner: "alice" },
+        method: "OPTIONS",
+      });
+
+      return await response.text();
+    };
+
     const read = async (id: string) => {
       const response = await worker.dispatchFetch("https://media/scenes", {
         headers: { scene: id, owner: "alice" },
@@ -118,9 +127,11 @@ test("private Blender snapshots survive forks, reject stale writers and restore 
     };
 
     assert.deepEqual(await read(fork), data);
+    await ring();
     const kept = await stored();
     assert.equal(kept.length, 1);
     await send("delete", fork);
+    await ring();
     assert.deepEqual(await stored(), []);
 
     const old = await create("create");
@@ -131,12 +142,7 @@ test("private Blender snapshots survive forks, reject stale writers and restore 
       method: "PATCH",
     });
 
-    const rung = await worker.dispatchFetch("https://media/scenes", {
-      headers: { owner: "alice" },
-      method: "OPTIONS",
-    });
-
-    assert.equal(await rung.text(), "0");
+    assert.equal(await ring(), "0");
     assert.deepEqual(await stored(), ["scenes/old.blend"]);
     assert.deepEqual(await read(old), data);
   } finally {

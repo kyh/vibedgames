@@ -194,7 +194,8 @@ for name in names:
         np.clip(up.round().astype(int), 0, mask.shape[0] - 1),
         np.clip(across.round().astype(int), 0, mask.shape[1] - 1),
     )
-    inside = (across >= 0) & (across <= mask.shape[1] - 1)
+    h, w = mask.shape
+    inside = (across >= 0) & (across <= w - 1) & (up >= 0) & (up <= h - 1)
     shown = inside & (view.near > depth[cell] - 0.006 * view.tall)
     square = np.clip(normal @ view.toward, 0, 1)
     drawn = np.ones_like(pic)
