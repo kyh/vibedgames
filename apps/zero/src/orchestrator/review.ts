@@ -1,6 +1,5 @@
-import { isCritic } from "../agents.ts";
-import type { Store, Thread } from "./store.ts";
-import { PANEL, reviewOf } from "./verdict.ts";
+import type { Store } from "./store.ts";
+import { PANEL, reviewOf, underReview } from "./verdict.ts";
 
 /** Set in the store while the orchestrator's request for a review waits. */
 export const REVIEW_ASKED = "review";
@@ -11,12 +10,6 @@ const TITLES = {
   player: "Play it cold",
   qa: "Break it",
 } satisfies Record<(typeof PANEL)[number], string>;
-
-/** Whether a critic still has to judge the build it was started for. */
-export const underReview = (threads: readonly Thread[]) =>
-  threads.some(
-    ({ role, state }) => isCritic(role) && ["queued", "working", "landing"].includes(state),
-  );
 
 /**
  * Starts the critics the orchestrator asked for, all on `build`, and answers with a note when there

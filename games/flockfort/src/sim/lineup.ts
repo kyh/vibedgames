@@ -3,7 +3,7 @@ import type { Breed, Picks } from "../shared/breeds.ts";
 import { GRID } from "../shared/constants.ts";
 import { TILE } from "./map.ts";
 import { Relief } from "./relief.ts";
-import { World, newUnit } from "./world.ts";
+import { STAGED, World, newUnit } from "./world.ts";
 import type { Team, Unit } from "./world.ts";
 
 /** Where the line-up stands. */
@@ -17,7 +17,7 @@ const far = (x: number, y: number) =>
 
 /** The types of one side in a row, to pick from: the picked one a step ahead, in the picked color. */
 export class Lineup {
-  readonly world = new World(41, -1e6);
+  readonly world = new World(41, STAGED);
   private key = "";
   now = 100;
 

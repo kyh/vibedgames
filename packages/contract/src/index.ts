@@ -1,6 +1,6 @@
 import type {
-  InferContractRouterInputs,
-  InferContractRouterOutputs,
+  InferRouterContractInputs,
+  InferRouterContractOutputs,
   RouterContractClient,
 } from "@orpc/contract";
 
@@ -43,7 +43,7 @@ export type ContractClient = RouterContractClient<Contract>;
  * type SourceInput = RouterInputs['games']['source']
  *      ^? { slug: string }
  **/
-export type RouterInputs = InferContractRouterInputs<Contract>;
+export type RouterInputs = InferRouterContractInputs<Contract>;
 
 /**
  * Inference helpers for output types
@@ -51,4 +51,4 @@ export type RouterInputs = InferContractRouterInputs<Contract>;
  * type MeOutput = RouterOutputs['auth']['me']
  *      ^? { email: string; id: string; name: string; role: string | null }
  **/
-export type RouterOutputs = InferContractRouterOutputs<Contract>;
+export type RouterOutputs = InferRouterContractOutputs<Contract>;

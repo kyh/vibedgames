@@ -264,6 +264,28 @@ export const FLOWS = {
     signsInItself: false,
     summary: "Allow an app on the consent screen, then disconnect it in settings",
   },
+  "connect-refused": {
+    files: [
+      "apps/web/src/routes/auth/error.tsx",
+      "apps/web/src/components/auth/auth-error.ts",
+      "apps/web/src/components/oauth/connect-failed.tsx",
+      "packages/service/src/identity/auth.ts",
+    ],
+    route: "/auth/login",
+    run: async ({ baseUrl, page }) => {
+      const query = new URLSearchParams({
+        client_id: "nobody",
+        redirect_uri: REDIRECT_URI,
+        response_type: "code",
+      });
+
+      await page.goto(`${baseUrl}/api/auth/oauth2/authorize?${query.toString()}`);
+
+      return [await see(page, "Couldn’t connect the app"), await see(page, "invalid_client")];
+    },
+    signsInItself: true,
+    summary: "Send an app nobody registered to connect, and land on our error page",
+  },
   "device-approve": {
     files: [
       "apps/web/src/routes/device.tsx",
@@ -381,7 +403,9 @@ export const FLOWS = {
       "apps/web/src/components/canvas/game-stage.tsx",
       "apps/web/src/components/dock/site-dock.tsx",
       "apps/web/src/components/dock/cartridge-bay.tsx",
-      "apps/web/src/components/dock/cartridge-trip.tsx",
+      "apps/web/src/components/dock/cartridge-trip.ts",
+      "apps/web/src/components/dock/dock-provider.tsx",
+      "apps/web/src/components/dock/use-dock-face.tsx",
       "apps/web/src/components/dock/url-face.tsx",
       "apps/web/src/components/discover/cartridge-shelf.tsx",
     ],
@@ -440,6 +464,50 @@ export const FLOWS = {
     },
     signsInItself: true,
     summary: "Sign in with an emailed code, after one wrong code, then sign out",
+  },
+  "my-games": {
+    files: [
+      "apps/web/src/routes/_account/home.tsx",
+      "apps/web/src/components/home/game-row.tsx",
+      "apps/web/src/components/home/owned-game.ts",
+      "apps/web/src/components/cartridge/cartridge.tsx",
+    ],
+    route: "/home",
+    run: async ({ baseUrl, page, stamp }) => {
+      const name = `E2E ${stamp}`;
+      const slug = `e2e-${stamp}`;
+      const headers = { origin: baseUrl };
+
+      const response = await page.request.post(`${baseUrl}/api/v1/games/deploy`, {
+        data: {
+          files: [{ content: "<!doctype html><title>E2E</title>", path: "index.html" }],
+          name,
+          publish: true,
+          slug,
+        },
+        headers,
+      });
+
+      if (!response.ok()) {
+        throw new Error(`no game to show: HTTP ${response.status()} ${await response.text()}`);
+      }
+
+      try {
+        await page.reload();
+        await page.getByRole("link", { name: `Play ${name}` }).waitFor({ timeout: SEEN_WITHIN_MS });
+        await page.getByRole("button", { name: `Options for ${name}` }).click();
+        await page.getByRole("menuitem", { name: "Delete" }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+        const deleted = await see(page, "Game deleted");
+        await page.getByRole("link", { name: `Play ${name}` }).waitFor({ state: "detached" });
+
+        return [name, deleted];
+      } finally {
+        await page.request.post(`${baseUrl}/api/v1/games/delete`, { data: { slug }, headers });
+      }
+    },
+    signsInItself: false,
+    summary: "See a game you deployed in your list, then delete it from its menu",
   },
   source: {
     files: [
@@ -506,6 +574,8 @@ export const FLOWS = {
       "apps/web/src/components/admin/upload-list.tsx",
       "apps/web/src/components/admin/reference-row.tsx",
       "apps/web/src/routes/_site/references.tsx",
+      "apps/web/src/components/dock/library-face.tsx",
+      "apps/web/src/components/references/use-library.ts",
       "apps/web/src/components/references/reference-grid.tsx",
       "apps/web/src/components/references/reference-detail.tsx",
       "apps/web/src/routes/_site/references.$id.tsx",
@@ -523,8 +593,12 @@ export const FLOWS = {
       await row.getByRole("button", { name: "Unpublish" }).waitFor({ timeout: SEEN_WITHIN_MS });
 
       await page.goto(`${baseUrl}/references`, { waitUntil: "networkidle" });
+      const search = page.getByLabel("Search references");
+      await search.fill("nothing-by-this-name");
+      const missing = await see(page, "No references match");
+      await search.fill(stamp);
       await page.getByRole("link", { name }).click({ timeout: SEEN_WITHIN_MS });
-      await page.waitForURL(`${baseUrl}/references/e2e-spark`);
+      await page.waitForURL(`${baseUrl}/references/e2e-spark?q=${stamp}`);
       const shown = await see(page, name);
       await page.waitForFunction(
         () =>
@@ -538,7 +612,7 @@ export const FLOWS = {
         () => document.querySelector<HTMLVideoElement>("section video")?.currentTime === 1,
       );
       await page.keyboard.press("Escape");
-      await page.waitForURL(`${baseUrl}/references`);
+      await page.waitForURL(`${baseUrl}/references?q=${stamp}`);
       await page.locator("section video").waitFor({ state: "detached", timeout: SEEN_WITHIN_MS });
 
       await page.goto(`${baseUrl}/references?manage=true`, { waitUntil: "networkidle" });
@@ -547,11 +621,11 @@ export const FLOWS = {
       await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
       await row.waitFor({ state: "detached", timeout: SEEN_WITHIN_MS });
 
-      return [shown, `${name} gone after Delete`];
+      return [missing, shown, `${name} gone after Delete`];
     },
     signsInItself: true,
     summary:
-      "Upload an effect as an admin, publish it, open it from the grid, jump its video to the impact, close it, delete it",
+      "Upload an effect as an admin, publish it, find it with the search, open it from the grid, jump its video to the impact, close it, delete it",
   },
 } satisfies Record<string, Flow>;
 

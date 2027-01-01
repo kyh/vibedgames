@@ -277,6 +277,9 @@ export const halfOf = (unit: Unit) => {
   return isPup(unit) ? PUP_HALF : WOLF_HALF;
 };
 
+/** The start of a scene that is only for show: no round runs, so night never falls and no wolf is enraged. */
+export const STAGED = Infinity;
+
 /** The round's rules: bodies, fort pieces, bites, rescues and pay. The host steps it; guests mirror it. */
 export class World {
   readonly field: Field;

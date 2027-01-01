@@ -3,7 +3,12 @@ import { deployment, deploymentFile, game } from "@repo/db/drizzle-schema";
 import type { PresignedFile } from "@repo/contract/games/games-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { contentTypeForPath } from "@repo/contract/games/content-types";
-import { COVER_PATH, coverKey, gameOrigin } from "@repo/contract/games/game-origin";
+import {
+  COVER_PATH,
+  coverKey,
+  gameOrigin,
+  OG_IMAGE_CANDIDATES,
+} from "@repo/contract/games/game-origin";
 import type { Db } from "@repo/db/drizzle-client";
 import {
   fileSchema,
@@ -476,7 +481,7 @@ const forkedFromSlugs = async (db: Db, ids: readonly string[]) => {
 
 type GameRow = typeof game.$inferSelect;
 
-const summarize = async (db: Db, games: GameRow[]) => {
+const summarize = async (db: Db, productionURL: string | undefined, games: GameRow[]) => {
   const currentIds = games.flatMap((g) =>
     g.currentDeploymentId === null ? [] : [g.currentDeploymentId],
   );
@@ -502,7 +507,29 @@ const summarize = async (db: Db, games: GameRow[]) => {
     games.flatMap((g) => (g.forkedFromId === null ? [] : [g.forkedFromId])),
   );
 
+  const covers =
+    currentIds.length > 0
+      ? await db
+          .select({ deploymentId: deploymentFile.deploymentId, path: deploymentFile.path })
+          .from(deploymentFile)
+          .where(
+            and(
+              inArray(deploymentFile.deploymentId, currentIds),
+              inArray(deploymentFile.path, OG_IMAGE_CANDIDATES),
+            ),
+          )
+      : [];
+
+  const coverUrl = ({ currentDeploymentId, slug }: GameRow) => {
+    const file = OG_IMAGE_CANDIDATES.find((path) =>
+      covers.some((cover) => cover.deploymentId === currentDeploymentId && cover.path === path),
+    );
+
+    return file === undefined ? null : `${publicGameUrl(productionURL, slug)}/${file}`;
+  };
+
   return games.map((g) => ({
+    coverUrl: coverUrl(g),
     createdAt: g.createdAt,
     currentDeploymentId: g.currentDeploymentId,
     deployment: g.currentDeploymentId === null ? null : (byId.get(g.currentDeploymentId) ?? null),
@@ -729,7 +756,7 @@ export const gamesRouter = {
       await context.db.update(game).set(changes).where(eq(game.id, row.id));
     }
 
-    const [summary] = await summarize(context.db, [{ ...row, ...changes }]);
+    const [summary] = await summarize(context.db, context.productionURL, [{ ...row, ...changes }]);
 
     if (!summary) {
       throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "The game vanished." });
@@ -747,7 +774,7 @@ export const gamesRouter = {
       where: { userId: context.session.user.id },
     });
 
-    return { games: await summarize(context.db, games) };
+    return { games: await summarize(context.db, context.productionURL, games) };
   }),
 
   /**

@@ -1,18 +1,18 @@
-import { OAUTH_SCOPES } from "@repo/contract/auth/oauth-scopes";
+import { CheckIcon } from "lucide-react";
 
-const SCOPE_LABELS = new Map<string, string>([
-  ["openid", "Know who you are"],
-  ["profile", "See your name and picture"],
-  ["email", "See your email address"],
-  ...Object.entries(OAUTH_SCOPES),
-  ["offline_access", "Stay connected while you are away"],
-]);
+import { scopeLabelsOf } from "./scope-labels.ts";
 
-/** The scopes an app asks for, as the list the consent and device pages show. */
-export const ScopeList = ({ scopes }: { scopes: readonly string[] }) => (
-  <ul className="text-muted-foreground list-disc space-y-1 pl-5">
-    {[...SCOPE_LABELS].flatMap(([scope, label]) =>
-      scopes.includes(scope) ? [<li key={scope}>{label}</li>] : [],
-    )}
-  </ul>
+/** What an app asks to do, as the panel the consent and device pages show. */
+export const ScopeList = ({ name, scopes }: { name: string; scopes: readonly string[] }) => (
+  <section className="bg-secondary grid gap-3 rounded-md p-4 text-sm">
+    <h2 className="text-muted-foreground wrap-anywhere">{name} will be able to:</h2>
+    <ul className="grid gap-2">
+      {scopeLabelsOf(scopes).map((label) => (
+        <li key={label} className="flex gap-2">
+          <CheckIcon aria-hidden className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+          {label}
+        </li>
+      ))}
+    </ul>
+  </section>
 );

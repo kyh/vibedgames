@@ -10,6 +10,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 from prelude import (
+    ARM_MARK,
     IN,
     OUT,
     SURFACE_MAPS,
@@ -33,6 +34,8 @@ from prelude import (
 )
 
 HEAD_PART = "vibedgames_head_part"
+ARM_PART = "vg_arm"
+PART = "vg_part"
 HEAD_SHARE = 1 / 3  # most of the texture that the front of the head may take
 
 
@@ -66,6 +69,22 @@ def bake(type_, samples):
         margin=4,
         normal_space="TANGENT",
     )
+
+
+def apart(objects, way):
+    """Moves each named part into empty space of its own, or back with `way` -1. Baked where it
+    sits, the side of a coat would take the colour and the folds of the arm in front of it."""
+    for o in objects:
+        mesh = o.data
+        part = np.zeros(len(mesh.vertices), np.int32)
+        part[grab(mesh.loops, "vertex_index", 1, np.int32).ravel()] = np.repeat(
+            grab(mesh.attributes[PART].data, "value", 1, np.int32).ravel(),
+            grab(mesh.polygons, "loop_total", 1, np.int32).ravel(),
+        )
+        cells = np.stack([part % 8, part // 8 % 8, part // 64], 1)
+        places = grab(mesh.vertices, "co", 3) + way * 1.25 * span * cells
+        mesh.vertices.foreach_set("co", places.astype(np.float32).ravel())
+        mesh.update()
 
 
 def strays(detailed, light):
@@ -122,19 +141,25 @@ def fewer(o, target):
 
 def drop_hidden(o):
     """Removes faces no camera outside can see, such as a leg's top deep inside a coat.
-    What lies close to a visible face stays, for a moving part uncovers it."""
+    What lies close to a visible face stays, for a moving part uncovers it, and so does what only
+    an arm covers: the side of a coat shows as soon as the arm lifts."""
     turns = np.arange(40) * math.pi * (3 - math.sqrt(5))
     up = np.linspace(0.97, 0.12, 40)
     rays = np.stack([np.cos(turns), np.sin(turns), up], 1)
     rays[:, :2] *= np.sqrt(1 - up**2)[:, None]
     mesh = bmesh.new()
     mesh.from_mesh(o.data)
-    tree = BVHTree.FromBMesh(mesh)
+    tree = without_arms = BVHTree.FromBMesh(mesh)
+    arm = mesh.faces.layers.int.get(ARM_PART)
+    rest = [[v.index for v in face.verts] for face in mesh.faces if not face[arm]]
+    if 0 < len(rest) < len(mesh.faces):
+        without_arms = BVHTree.FromPolygons([v.co for v in mesh.verts], rest)
     seen, hidden = [], []
     for face in mesh.faces:
+        around_it = tree if face[arm] else without_arms
         around = face.normal.to_track_quat("Z", "Y").to_matrix()
         start = face.calc_center_median() + face.normal * span * 1e-4
-        free = any(tree.ray_cast(start, around @ Vector(ray))[0] is None for ray in rays)
+        free = any(around_it.ray_cast(start, around @ Vector(ray))[0] is None for ray in rays)
         (seen if free else hidden).append(face)
     if not seen:
         mesh.free()
@@ -143,7 +168,9 @@ def drop_hidden(o):
     for i, face in enumerate(seen):
         near.insert(face.calc_center_median(), i)
     near.balance()
-    deep = [f for f in hidden if near.find(f.calc_center_median())[2] > 0.05 * span]
+    far = [near.find(face.calc_center_median())[2] / span for face in hidden]
+    # A raised arm draws the top of its sleeve a long way out of the coat.
+    deep = [f for f, by in zip(hidden, far, strict=True) if by > (0.15 if f[arm] else 0.05)]
     bmesh.ops.delete(mesh, geom=deep, context="FACES")
     mesh.to_mesh(o.data)
     mesh.free()
@@ -190,13 +217,16 @@ if not drawn:
 for rig in rigs:
     rig.data.pose_position = "REST"
 only(drawn[0])
-for o in drawn:
+named = any("@" in o.name for o in drawn)
+for number, o in enumerate(drawn):
     o.select_set(True)
     if o.data.users > 1:
         o.data = o.data.copy()
-    mark = o.data.attributes.new(HEAD_PART, "INT", "FACE").data
     bones = {bone.strip() for bone in o.name.split(".")[0].partition("@")[2].split(",")}
-    mark.foreach_set("value", [int(bones == {"Head"})] * len(mark))
+    limb = all(bone.endswith(("Arm", "Hand")) for bone in bones)
+    for name, told in ((HEAD_PART, bones == {"Head"}), (ARM_PART, limb), (PART, number * named)):
+        mark = o.data.attributes.new(name, "INT", "FACE").data
+        mark.foreach_set("value", [int(told)] * len(mark))
 if len(drawn) > 1:
     bpy.ops.object.join()
 high = bpy.context.view_layer.objects.active
@@ -223,7 +253,16 @@ while low.data.uv_layers:
 # Seams split a glTF mesh into loose pieces; joined up, it can lose triangles without tearing.
 mesh = bmesh.new()
 mesh.from_mesh(low.data)
-bmesh.ops.remove_doubles(mesh, verts=mesh.verts, dist=max(low.data.vertices[0].co.length, 1) * 1e-6)
+together = max(low.data.vertices[0].co.length, 1) * 1e-6
+if named:  # parts that only touch stay apart
+    own, groups = mesh.faces.layers.int[PART], {}
+    for v in mesh.verts:
+        if v.link_faces:
+            groups.setdefault(v.link_faces[0][own], []).append(v)
+    for group in groups.values():
+        bmesh.ops.remove_doubles(mesh, verts=group, dist=together)
+else:
+    bmesh.ops.remove_doubles(mesh, verts=mesh.verts, dist=together)
 bmesh.ops.triangulate(mesh, faces=mesh.faces)
 mesh.to_mesh(low.data)
 mesh.free()
@@ -248,6 +287,8 @@ bpy.ops.uv.smart_project(
 )
 bpy.ops.object.mode_set(mode="OBJECT")
 enlarge(low, high.data)
+if named:
+    apart([high, low], 1)
 
 material = bpy.data.materials.new("low")
 material.use_nodes = True
@@ -316,6 +357,12 @@ for kind in ["normal", *kinds]:
     node.image.update()
     node.image.pack()
 
+if named:
+    apart([low], -1)
+    arms = grab(low.data.attributes[ARM_PART].data, "value", 1, np.int32).ravel()
+    mark = np.zeros(len(low.data.vertices), np.float32)
+    mark[grab(low.data.loops, "vertex_index", 1, np.int32).ravel()] = np.repeat(arms, 3)
+    low.data.attributes.new(ARM_MARK, "FLOAT", "POINT").data.foreach_set("value", mark)
 name = high.name
 after = triangles(low)
 bpy.data.objects.remove(high, do_unlink=True)
@@ -323,5 +370,5 @@ low.name = name
 low.matrix_world = stands
 for rig in rigs:
     rig.data.pose_position = "POSE"
-export_glb(os.path.join(OUT, "model.glb"), baked=True)
+export_glb(os.path.join(OUT, "model.glb"), baked=True, marks=named)
 write_result({"triangles_before": before, "triangles": after, "maps": ["normal", *kinds]})

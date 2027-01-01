@@ -13,7 +13,15 @@ const GUIDE = new URL("../../../../skills/blender/references/character.md", impo
 
 const views = ["front", "left", "back", "right"] as const;
 
-const measured = z.object({ views: z.record(z.string(), z.object({ overlap: z.number() })) });
+const measured = z.object({
+  views: z.record(
+    z.string(),
+    z.object({
+      overlap: z.number(),
+      sticks_out: z.array(z.tuple([z.number(), z.number(), z.number()])),
+    }),
+  ),
+});
 
 const rigResult = z.object({
   animations: z.array(z.object({ animation: z.string(), seconds: z.number() })),
@@ -94,9 +102,22 @@ test(
         ),
       );
 
-      const [measure, paint] = await Promise.all([
+      const { back_url = "", front_url = "", left_url = "" } = pictures;
+
+      const [measure, head, paint] = await Promise.all([
         run("measure", "measure", { height_meters: 1.8 }, { ...pictures, model_url: model }),
-        run("project-texture", "paint", { by_part: true }, { ...pictures, model_url: model }),
+        run(
+          "measure",
+          "head",
+          { height_meters: 1.8, area: [-0.2, 1.4, 0.2, 1.8] },
+          { front_url, model_url: model },
+        ),
+        run(
+          "project-texture",
+          "paint",
+          { by_part: true },
+          { back_url, front_url, left_url, model_url: model },
+        ),
       ]);
 
       assert.ok(measure.file("measure.png"));
@@ -105,9 +126,12 @@ test(
       const sizes = measured.parse(measure.result).views;
       const fits = painted.parse(paint.result).outline_overlap;
 
-      for (const found of [sizes, fits]) {
-        assert.deepEqual(Object.keys(found).toSorted(), views.toSorted());
-      }
+      assert.deepEqual(Object.keys(sizes).toSorted(), views.toSorted());
+      assert.deepEqual(Object.keys(fits).toSorted(), ["back", "front", "left"]);
+
+      const heights = measured.parse(head.result).views.front?.sticks_out.map(([height]) => height);
+      assert.ok(heights && heights.length > 15, heights?.join(" "));
+      assert.ok(Math.min(...heights) > 1.4 && Math.max(...heights) <= 1.8, heights.join(" "));
 
       for (const { overlap } of Object.values(sizes)) {
         assert.ok(overlap > 0.93, `measured overlap ${overlap}`);
@@ -194,6 +218,12 @@ for face in body.data.polygons:
         held = {item.group: item.weight for item in body.data.vertices[i].groups}
         assert held.get(arm, 0) > 0.99, (tuple(face.center), held)
 assert pads > 20, pads
+hips, front = body.vertex_groups["Hips"].index, []
+for v in body.data.vertices:
+    x, y, z = (body.matrix_world @ v.co) * scale
+    if y < -0.13 and abs(x) < 0.15 and 0.87 < z < 0.92:
+        front.append({item.group: item.weight for item in v.groups}.get(hips, 0))
+assert front and min(front) > 0.35, ("a raised thigh throws the skirt over the belt", front)
 punch, seconds = rig.animation_data.nla_tracks[0].strips[0].action, ${seconds}
 found = (punch.frame_range[1] - punch.frame_range[0]) / bpy.context.scene.render.fps
 assert abs(found - seconds) < 0.05, (found, seconds)

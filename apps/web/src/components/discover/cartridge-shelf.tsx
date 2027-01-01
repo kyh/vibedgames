@@ -1,15 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { preconnect, preload } from "react-dom";
 import { useWebHaptics } from "web-haptics/react";
 
 import { EASE_OUT } from "@repo/ui/lib/motion";
 
-import { Cartridge } from "#/components/cartridge/cartridge.tsx";
-import { useRestingCartridge } from "#/components/discover/use-resting-cartridge.ts";
-import { prefersReducedMotion, useTrip } from "#/components/dock/cartridge-trip.tsx";
+import { FeaturedCartridge } from "#/components/cartridge/cartridge.tsx";
+import { LabelClip } from "#/components/cartridge/label-clip.tsx";
+import { useHeld } from "#/components/cartridge/use-held.ts";
+import { useRestingCartridge } from "#/components/cartridge/use-resting-cartridge.ts";
+import { prefersReducedMotion, useDock } from "#/components/dock/dock-provider.tsx";
 import type { FeaturedGame } from "#/components/game/data.ts";
 import { CATEGORY_LABELS, gameUrl } from "#/components/game/data.ts";
 
@@ -25,45 +27,6 @@ const warmUp = ({ preview, previewPortrait, slug }: FeaturedGame) => {
 const CARTRIDGE_HIDDEN = { opacity: 0, scale: 0.94 };
 
 const CARTRIDGE_SHOWN = { opacity: 1, scale: 1 };
-
-const CLIP_HIDDEN = { filter: "blur(12px)", opacity: 0, scale: 1.08 };
-
-const CLIP_SHOWN = { filter: "blur(0px)", opacity: 1, scale: 1 };
-
-const LabelClip = ({ src }: { src: string }) => {
-  const ref = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
-
-  useEffect(() => {
-    const video = ref.current;
-    video?.setAttribute("src", src);
-
-    return () => {
-      // WARNING: unmounting alone leaves a half-loaded clip downloading; only taking its source away stops it.
-      video?.removeAttribute("src");
-      video?.load();
-    };
-  }, [src]);
-
-  return (
-    <motion.video
-      ref={ref}
-      autoPlay
-      loop
-      muted
-      playsInline
-      aria-hidden
-      onPlaying={() => {
-        setPlaying(true);
-      }}
-      initial={CLIP_HIDDEN}
-      animate={playing ? CLIP_SHOWN : CLIP_HIDDEN}
-      exit={{ ...CLIP_HIDDEN, transition: { duration: 0.25, ease: "easeOut" } }}
-      transition={{ delay: 0.08, duration: 0.45, ease: [0.32, 0.72, 0, 1] }}
-      className="absolute inset-0 size-full object-cover"
-    />
-  );
-};
 
 const takeClip = (cartridge: HTMLElement) => {
   const video = cartridge.querySelector("video");
@@ -93,12 +56,10 @@ interface ShelfCartridgeProps {
 
 const ShelfCartridge = ({ game, eager, resting }: ShelfCartridgeProps) => {
   const placeRef = useRef<HTMLSpanElement>(null);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const { homeRef, insert, trip } = useTrip();
+  const { held, holdProps } = useHeld();
+  const { homeRef, insert, trip } = useDock();
   const { trigger } = useWebHaptics();
   const away = trip?.slug === game.slug;
-  const held = hovered || focused || resting;
 
   return (
     <Link
@@ -124,19 +85,14 @@ const ShelfCartridge = ({ game, eager, resting }: ShelfCartridgeProps) => {
           });
         }
       }}
+      {...holdProps}
       onPointerEnter={(event) => {
         warmUp(game);
-        setHovered(event.pointerType === "mouse" && !prefersReducedMotion());
-      }}
-      onPointerLeave={() => {
-        setHovered(false);
+        holdProps.onPointerEnter(event);
       }}
       onFocus={(event) => {
         warmUp(game);
-        setFocused(event.currentTarget.matches(":focus-visible") && !prefersReducedMotion());
-      }}
-      onBlur={() => {
-        setFocused(false);
+        holdProps.onFocus(event);
       }}
       data-cartridge={game.slug}
       className="group/cartridge scroll-mt-24 scroll-mb-40 focus-visible:ring-offset-background block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4"
@@ -148,11 +104,13 @@ const ShelfCartridge = ({ game, eager, resting }: ShelfCartridgeProps) => {
           away ? "opacity-0" : "motion-safe:group-hover/cartridge:-translate-y-1.5",
         )}
       >
-        <Cartridge game={game} eager={eager} lit={resting}>
+        <FeaturedCartridge game={game} eager={eager} lit={resting}>
           <AnimatePresence>
-            {held && game.clip !== undefined && <LabelClip key={game.clip} src={game.clip} />}
+            {(held || resting) && game.clip !== undefined && (
+              <LabelClip key={game.clip} src={game.clip} />
+            )}
           </AnimatePresence>
-        </Cartridge>
+        </FeaturedCartridge>
       </span>
     </Link>
   );
@@ -217,7 +175,7 @@ const gatherAround = (home: HTMLElement, list: HTMLElement) => {
 export const CartridgeShelf = ({ games }: { games: readonly FeaturedGame[] }) => {
   const listRef = useRef<HTMLUListElement>(null);
   const resting = useRestingCartridge(listRef);
-  const { homeRef, trip } = useTrip();
+  const { homeRef, trip } = useDock();
   const flyingHome = trip?.kind === "ejection" && trip.stage === "flying";
   const cleared = trip !== null && !flyingHome;
   const gathers = trip?.kind === "ejection" && trip.from === "game";

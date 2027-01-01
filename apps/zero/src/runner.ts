@@ -40,6 +40,8 @@ export interface RunOptions {
   signal?: AbortSignal;
   /** Receives a compact view of what the session does, as it happens. */
   onActivity: (activity: Activity) => void;
+  /** Receives the session's id as soon as it has one, so a turn that is cut short can be resumed. */
+  onSession?: (id: string) => void;
   /** Receives each tool call's whole input, which an activity shortens. */
   onToolInput?: (input: string) => void;
   /**

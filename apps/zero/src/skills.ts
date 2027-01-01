@@ -5,6 +5,7 @@ import { path } from "./node-path.ts";
 import type { RoleName } from "./agents.ts";
 import { bestEffort } from "./best-effort.ts";
 import { inheritedEnv } from "./env.ts";
+import { onPath } from "./preflight.ts";
 
 const INSTALL_TIMEOUT_MS = 180_000;
 const INSTALL_FOLDER = ".vgzero";
@@ -26,15 +27,24 @@ export const ROLE_SKILLS = {
   visual: ["art-direction", "cinematics", "game-ui", "asset-pipeline"],
 } satisfies Record<RoleName, string[]>;
 
-const complete = (dir: string) =>
-  Object.values(ROLE_SKILLS).every((names) =>
-    names.every((name) => existsSync(path.join(dir, name, "SKILL.md"))),
-  );
+const GAME_SKILLS = ["phaser", "threejs", "3d-action"];
+
+const has = (dir: string, name: string) => existsSync(path.join(dir, name, "SKILL.md"));
+
+const needed = [...new Set<string>([...Object.values(ROLE_SKILLS).flat(), ...GAME_SKILLS])];
+
+const lacking = (dir: string) => needed.filter((name) => !has(dir, name));
 
 interface VgCommand {
   command: string[];
   env: ReturnType<typeof inheritedEnv>;
 }
+
+const findVg = () =>
+  ({
+    command: onPath("vg") ? ["vg"] : ["npx", "--yes", "vibedgames"],
+    env: inheritedEnv(),
+  }) satisfies VgCommand;
 
 const stopAll = (pid: number | undefined) => {
   bestEffort(() => {
@@ -87,15 +97,15 @@ const install = async ({ command, env }: VgCommand, cwd: string) => {
 
 /**
  * Installs the Vibedgames skills for a game, or updates them, by running `vg init --skills`,
- * which updates `vg` too. They go in Zero's own folder there, so skills that belong to
+ * which installs or updates `vg` too. They go in Zero's own folder there, so skills that belong to
  * the project are never touched. In this repository agents read `skills/` itself, and nothing is
  * installed. Once begun, an install runs to its end, so a stop cannot leave `vg` half updated.
  * Returns the folder to read from, which is relative because a game's folder can move when it
- * gets its name.
+ * gets its name, or null when there are no skills at all after two tries.
  */
 export const prepareSkills = async ({
   repoRoot,
-  vg = { command: ["vg"], env: inheritedEnv() },
+  vg = findVg(),
   workspace,
 }: {
   repoRoot: string | null;
@@ -104,39 +114,71 @@ export const prepareSkills = async ({
 }) => {
   const own = repoRoot === null ? "" : path.join(repoRoot, "skills");
 
-  if (own !== "" && complete(own)) {
+  if (own !== "" && lacking(own).length === 0) {
     return { dir: own, problem: null };
   }
 
-  const problem = await install(vg, path.join(workspace, INSTALL_FOLDER));
+  const folder = path.join(workspace, INSTALL_FOLDER);
+  const installed = path.join(workspace, INSTALLED);
+  const isEmpty = () => lacking(installed).length === needed.length;
 
-  if (complete(path.join(workspace, INSTALLED))) {
-    return { dir: INSTALLED, problem };
+  let problem = await install(vg, folder);
+
+  if (isEmpty()) {
+    problem = await install(vg, folder);
   }
 
-  return { dir: null, problem: problem ?? "vg installed no complete set of skills" };
+  if (isEmpty()) {
+    return { dir: null, problem: problem ?? "vg installed no skills" };
+  }
+
+  const gone = lacking(installed);
+
+  return {
+    dir: INSTALLED,
+    problem:
+      problem ??
+      (gone.length === 0
+        ? null
+        : `This version of Zero knows skills that are no longer there under these names: ${gone.join(", ")}. Update Zero.`),
+  };
 };
 
-/** What a role is told about its skills, given their folder if there is one. */
-export const skillsBrief = (role: RoleName, dir: string | null) => {
-  const names = ROLE_SKILLS[role];
+/** What a role is told about its skills. `dir` is their folder, seen from `root`. */
+export const skillsBrief = (role: RoleName, dir: string, root: string) => {
+  const names: string[] = ROLE_SKILLS[role];
+  const at = path.resolve(root, dir);
+  const gone = names.filter((name) => !has(at, name));
 
-  const record = `Also read the phaser or threejs skill for the chosen engine, for a 3D game 3d-action and the game-playbook skill's references/aaa-techniques.md, and any other skill that fits the task. Work the way the skills say. End your report with a line \`Skills used:\` naming each skill you applied and what you did because of it, and give your verification evidence.`;
-
-  if (dir === null) {
-    return `Before working, read these Vibedgames skills in full: ${names.join(", ")}. Read each one through the Vibedgames plugin or MCP skills tool if connected, or with \`vg skills <name>\`. Read the files a skill links to with \`vg skills <name> --file <path>\`. If one cannot be read, say so in your report.
-${record}`;
-  }
+  const renamed =
+    gone.length === 0
+      ? ""
+      : `\nThese have another name now: ${gone.join(", ")}. Find the skills in that folder that cover the same ground, by their descriptions, and read those in full too.`;
 
   return `The Vibedgames skills are installed in ${dir}, one folder each. Before working, read these in full:
-${names.map((name) => `- ${path.join(dir, name, "SKILL.md")}`).join("\n")}
+${names
+  .flatMap((name) => (has(at, name) ? [`- ${path.join(dir, name, "SKILL.md")}`] : []))
+  .join("\n")}${renamed}
 The files a skill links to are beside its SKILL.md. That folder has more skills than these, for engines, art, audio, levels, multiplayer and more, so look through it for others that fit the task. The project's own skills still apply. Do not edit the skills: vg replaces them when it updates.
-${record}`;
+Also read the phaser or threejs skill for the chosen engine, for a 3D game 3d-action and the game-playbook skill's references/aaa-techniques.md, and any other skill that fits the task. Work the way the skills say.
+Some skills carry finished, tested code in their \`modules/\`. Where one does what the game needs, copy that code into the game and adapt it. Write your own only where it cannot fit.
+End your report with a line \`Skills used:\` naming each skill you applied and the file in the game where it shows. For each module you read and did not copy, say what did not fit. Give your verification evidence.`;
 };
+
+/**
+ * What a role is told about its skills when a session goes on. A long session condenses what it
+ * read, and the skill files are the first to go.
+ */
+export const skillsReminder = (role: RoleName, dir: string) =>
+  `Your Vibedgames skills are in ${dir}. You may have lost what you read there, so before you work, open the SKILL.md files again that cover this message, and the modules they link to. For an area that is new to you, look through that folder first. Your role's own are ${ROLE_SKILLS[role].join(", ")}.`;
 
 /** The assigned skills that no tool call of a turn opened, going by the calls' inputs. */
 export const unreadSkills = (role: RoleName, toolInputs: string[]) => {
-  const reads = toolInputs.filter((input) => input.includes("SKILL.md"));
+  const words = new Set(
+    toolInputs
+      .filter((input) => input.includes("SKILL.md"))
+      .flatMap((input) => input.split(/[^\w-]+/u)),
+  );
 
-  return ROLE_SKILLS[role].filter((name) => !reads.some((input) => input.includes(name)));
+  return ROLE_SKILLS[role].filter((name) => !words.has(name));
 };

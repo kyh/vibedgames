@@ -20,6 +20,8 @@ When the person's picture is already a straight front view of the whole figure w
 
 Draw the other views, one `generate_image` call each, started together, every one from the person's own picture and never from another drawn view. Ask for: seen straight on with no perspective, standing in an A-pose with the arms away from the body and the legs apart, fingers visible, mouth closed, the whole figure in the frame, even light, plain light grey background, no shadow on the ground. Name every item, its colour and which side it is on.
 
+A right view is only worth drawing when the two sides differ: without it, the painter in step 5 turns the left one round.
+
 Put them side by side. The same item must sit at the same height in all of them. Redraw the one that disagrees.
 
 When no picture can be drawn, go on with the front alone: every step takes one picture. Build the sides and the back from what the front implies, and still let step 5 paint it. A face, cloth or armour painted by hand in code looks far worse than the picture laid on the model.
@@ -30,23 +32,23 @@ When no picture can be drawn, go on with the front alone: every step takes one p
 
 Then zoom in with `area` (`[from, bottom, to, top]`), a front and a side picture in separate calls since they cut x and y: the head from the front and from the left, the torso, one hand, one foot, and anything intricate. Read the numbers off the enlarged pictures. Guessing from the whole figure is what makes a face wrong.
 
-Write the list of parts before any code: what each is made of, its colour, and which bones move it.
+Write the list of parts before any code: what each is made of, its colour, and which bones move it. No two drawn pictures agree exactly: where they differ by a few centimetres, the front decides heights and widths, and a side picture how far things reach forward and back and how an edge slants between.
 
 ## 3. Build
 
 Put it in one script that starts with `from parts import *` and `clear()`, so every change is a number and a rerun. Build the whole figure in the first run, then correct it. A script takes about 3 seconds. Don't spend effort on a low triangle count: step 5 brings it down.
 
-| Helper                                                               | For                                                                                                                                                          |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `paint(name, "#rrggbb", rough, metal)`                               | A flat colour. Use the real colour, one per material                                                                                                         |
-| `loft(name, cuts, material, square, ends, thick, gap, wave, around)` | A smooth skin through cross-sections: skull, torso, sleeve, trouser leg, boot, hat. `thick` makes it an open tube (skirt, collar), `wave` pleats or folds it |
-| `block(name, cuts, material, corner, bevel)`                         | The same with hard edges: armour, robot limbs. `corner` 0 is a box, 1 a diamond                                                                              |
-| `box(name, (x0, x1), (y0, y1), (z0, z1), material)`                  | Pouches, buckles, packs                                                                                                                                      |
-| `limb(name, [(x, y, z, radius), …], material, flat, wide)`           | Fingers, locks of hair, eyebrows, straps, moustaches. `flat=0.3` makes a ribbon that stays broad along `wide`                                                |
-| `ball(name, centre, radii, material, turn)`                          | Eyes, noses, ears, cheeks, knots                                                                                                                             |
-| `plate(name, outline, onto, lift, material, view, bevel, dome)`      | A panel traced in one picture and laid on other parts: pockets, buttons (`circle(x, z, radius)`), badges, armour panels, stripes                             |
-| `fuse(name, parts, material, voxel, soften)`                         | One skin from overlapping parts: skull with nose, ears and lids; palm with fingers                                                                           |
-| `joint(name, (x, y, z))`                                             | Where a joint is, for the rig                                                                                                                                |
+| Helper                                                                     | For                                                                                                                                                                                                                                                             |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `paint(name, "#rrggbb", rough, metal)`                                     | A flat colour. Use the real colour, one per material                                                                                                                                                                                                            |
+| `loft(name, cuts, material, square, ends, around, step, thick, gap, wave)` | A smooth skin through cross-sections: skull, torso, sleeve, trouser leg, boot, hat. `thick` makes it an open tube (skirt, collar), `gap=(70, 110)` leaves those degrees open (0 is their left, 90 the front), `wave=pleats(count, depth)` gathers it into folds |
+| `block(name, cuts, material, corner, bevel)`                               | The same with hard edges: armour, robot limbs. `corner` 0 is a box, 1 a diamond                                                                                                                                                                                 |
+| `box(name, (x0, x1), (y0, y1), (z0, z1), material)`                        | Pouches, buckles, packs                                                                                                                                                                                                                                         |
+| `limb(name, [(x, y, z, radius), …], material, flat, wide)`                 | Fingers, locks of hair, eyebrows, straps, moustaches. `flat=0.3` makes a ribbon that stays broad along `wide`                                                                                                                                                   |
+| `ball(name, centre, radii, material, turn)`                                | Eyes, noses, ears, cheeks, knots                                                                                                                                                                                                                                |
+| `plate(name, outline, onto, lift, material, view, bevel, dome)`            | A panel traced in one picture and laid on other parts: pockets, buttons (`circle(x, z, radius)`), badges, armour panels, stripes                                                                                                                                |
+| `fuse(name, parts, material, voxel, soften)`                               | One skin from overlapping parts: skull with nose, ears and lids; palm with fingers                                                                                                                                                                              |
+| `joint(name, (x, y, z))`                                                   | Where a joint is, for the rig                                                                                                                                                                                                                                   |
 
 A cut is one of these, with its edges read straight off the grid:
 
@@ -60,12 +62,18 @@ What makes it good:
 
 - **The outline is most of the likeness.** Give the torso and the head 8 to 12 cuts, and add one wherever the outline changes direction.
 - **Model what sticks out, and leave what is flat to the pictures.** Buttons, straps, lapels, eyebrows, lids, cuffs, soles and armour panels are parts. Stains, weave, stitching, panel lines, shading and pupils are paint, and the paint comes from the pictures: don't draw them in code or bake shadows into the colours.
-- **A face is 15 to 25 parts**: skull, nose tip, nostrils, bridge, cheeks, chin, lips, a lid above and below each eye, ears with a rim, all fused at `voxel=.003`. Eyes are their own white balls set behind the lids. Then eyebrows, and hair as a cap with 20 to 50 `limb` locks over it, their ends thin.
+- **A face is 15 to 25 parts**: skull, nose tip, nostrils, bridge, cheeks, chin, lips, a lid above and below each eye, ears with a rim, all fused at `voxel=.003`. Eyes are their own white balls set behind the lids. An eye shows white in the shape the lids leave open. Something this small keeps the colour you give it, so read the white and the iris off the enlarged picture. Then eyebrows, and hair as a cap with 20 to 50 `limb` locks over it, their ends thin.
 - **Put the eyes, brows, nose and mouth on the picture's own numbers**, and give the jaw and the cheeks a cut each: a jaw as wide as the cheeks turns a young or soft face hard. A feature 1 cm off loses the likeness that a perfect outline can't bring back.
-- **Hair, a beard or a ponytail is many locks, never one solid.** Lay wide flat ones (`flat=.4`) in two or three layers, overlapping, in different lengths, each bending the way the picture's do, with thin ends that stand clear of the outline. Locks of one width lying side by side read as planks. A ponytail or a beard takes 12 to 25. A long beard also hangs in front of the chest, so straps show on both sides of it.
+- **Cheeks are a broad, soft swell of the face.** Widen the skull's own cuts first, then fuse in a flat `ball` at least three times as wide as it stands out. Round balls read as lumps, and a crease around them as a pinch.
+- **A moustache is two halves that taper outward from a gap under the nose**, each of three or more locks, lying on the lip. One thick bar hides the mouth and makes a kind face stern.
+- **An open collar shows the neck.** End the torso below the opening, or its flat top fills the gap like a plug.
+- **The jaw turns under into the neck.** Below the chin give the skull two or three more cuts that narrow to the neck's width. A skull that stops at full width is a box on a post.
+- **What hides something in the picture must hide it in the model**: a collar over the jaw's corners, a brim over the forehead, a fringe over the brows. Read the slant of its edge from the side picture, where it is rarely level.
+- **Hair, a beard or a ponytail is many locks, never one solid.** Lay wide flat ones (`flat=.4`) in two or three layers, overlapping, in different lengths, each bending the way the picture's do, with thin ends that stand clear of the outline. A curl that flicks out at the side of the head in the picture has to break the model's outline just as far. Locks of one width lying side by side read as planks. A ponytail or a beard takes 12 to 25. A long beard also hangs in front of the chest, so straps show on both sides of it.
 - **Armour is `block`, not `loft`.** Edges stay straight and crisp with a low `bevel` (.003 to .005) and a cut only where the surface turns. Make each panel its own part, standing 5 to 10 mm off what is under it. Helmets too: flat faces for the brow, cheeks and jaw, not a ball.
 - **A wide sleeve, a skirt or a sash is an open tube with a `thick` rim** of 1 cm or more, that widens up to its last cut, with `wave` for its folds. Thinner cloth looks like paper.
-- **A hat gets a cut at every change of its outline**, like the torso: brim, band, where it swells, its widest point, the top.
+- **A hat gets a cut at every change of its outline**, like the torso: brim, band, where it swells, its widest point, the top. Read from the picture whether it is open or closed, and widest at the top or halfway: a crown that flares to an open rim turns into a mushroom when its last cuts close in. Its sides run straight from one of those cuts to the next: most crowns swell right from the band, and close only in their last quarter.
+- **Gathered cloth is folds, not shading.** A puffed hat, a full skirt, a bloused sleeve, a cushion: count the folds the front picture shows, double that, and pass `wave=pleats(count, depth)` with `around` at 12 or more per fold. `depth` of about 3 / count makes each fold a full half round, .05 a light ripple. Folds that are only painted on a smooth dome look like a mushroom.
 - **A hand is a palm, a thumb and the right number of fingers**, each a `limb` with a slight curl, fused at `voxel=.003`. Match the side picture for how thick it is.
 - **Parts overlap.** Push a sleeve's top well inside the torso, a neck into the collar, a leg up inside the skirt. Then nothing opens when it moves.
 - **Neighbours need clearly different colours**, also where the picture has two shades of one: the painter tells parts apart by colour. Two parts of one material share a colour.
@@ -88,7 +96,7 @@ What makes it good:
 | Trouser leg; thigh, knee and shin plate | `leg@LeftUpLeg,LeftLeg`; `thigh@LeftUpLeg`, `knee@LeftLeg`, `shin@LeftLeg` |
 | Boot, sole                              | `boot@LeftFoot,LeftToeBase`                                                |
 
-One bone keeps a part rigid, except that a glove or hand on `LeftHand` still closes its fingers. Place these joints on both sides, in the middle of the limb: `Arm` (shoulder), `ForeArm` (elbow), `Hand` (wrist), `HandEnd` (fingertips), `UpLeg` (hip), `Leg` (knee), `Foot` (ankle).
+What is sewn or tied onto cloth (a pocket, a patch, a button, a badge) takes the same list as that cloth, or it floats off when the cloth moves. One bone keeps a part rigid, except that a glove or hand on `LeftHand` still closes its fingers. Place these joints on both sides, in the middle of the limb: `Arm` (shoulder), `ForeArm` (elbow), `Hand` (wrist), `HandEnd` (fingertips), `UpLeg` (hip), `Leg` (knee), `Foot` (ankle).
 
 ## A whole figure
 
@@ -128,7 +136,7 @@ body = loft(f"tunic@{TORSO}", [level(*cut) for cut in [
     (.92, -.175, .175, -.12, .125), (1.02, -.16, .16, -.115, .115), (1.15, -.175, .175, -.125, .12),
     (1.28, -.195, .195, -.135, .13), (1.38, -.17, .17, -.10, .12), (1.44, -.08, .08, -.055, .085)]], TUNIC, square=2.5, ends=(0, .2))
 loft("skirt@Hips,LeftUpLeg,RightUpLeg", [level(1.0, -.165, .165, -.12, .12), level(.85, -.20, .20, -.15, .15), level(.74, -.225, .225, -.17, .17)],
-     TUNIC, square=2.4, thick=.01, around=72, wave=lambda degrees, down: 1 + .03 * down * math.sin(math.radians(degrees) * 11))
+     TUNIC, square=2.4, thick=.01, around=220, wave=pleats(18, .07))
 loft("collar@Spine02,neck", [level(1.41, -.085, .085, -.075, .085), level(1.455, -.078, .078, -.068, .082)], BELT, thick=.01, gap=(70, 110))
 loft("belt@Hips", [level(.985, -.172, .172, -.128, .128), level(1.03, -.170, .170, -.126, .126)], BELT, square=2.5, ends=(0, 0))
 box("buckle@Hips", (-.03, .03), (-.142, -.12), (.98, 1.035), STEEL)
@@ -162,11 +170,13 @@ for s, E in ((1, "Left"), (-1, "Right")):  # their left is +x
 
 ## 4. Compare, then correct
 
+Stay in this step until the shape is right. Every round is the script, an export and `blender_measure` on the whole figure and on the head, front and side: under two minutes. Decimating, painting and rigging take longer than that and have to be done again after every change, so they come once, at the end.
+
 1. `blender_preview` with `mode: "angles"`, and once more with `target` on the head. Look for parts that float, sink in or point the wrong way.
 2. `blender_export` as GLB. Keep this URL: it is `model_url` here and `parts_url` for the rig.
 3. `blender_measure` with the pictures and that `model_url`. Under the pictures, or beside a single tall one, it draws the model on the same grid. In the pictures red is where the model sticks out, blue where it falls short, and `sticks_out` lists `[height, left edge, right edge]` in metres at 20 heights, as the picture shows left and right, minus where it falls short. Correct the cuts by those numbers.
 4. Repeat until the front overlaps by 0.93 or more and the other views by 0.88.
-5. Do the same on the head with `area`, front and side in separate calls, and compare the two: each eye, brow, nostril, mouth corner and hairline must sit at the same numbers in the model as in its picture. Then the chest and one hand. An outline says nothing about any of these, and this is where most of the likeness is won.
+5. Do the same on the head with `area`, front and side in separate calls. Now cyan lines draw the model's own edges over the picture (brow, lids, nose, lips, hairline, collar), and `sticks_out` covers the heights of the area. Every line must lie on the thing it stands for: move the part by the distance you read off the grid. On the head no entry of `sticks_out` may stay above .005, and a patch of blue is a part that is missing or too small. Check the side as closely as the front, since a part can look right from the front and sit 2 cm too far forward. Then the chest, one hand and one foot. An outline says nothing about any of these, and this is where most of the likeness is won.
 
 ## 5. Finish
 

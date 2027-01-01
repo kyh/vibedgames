@@ -5,14 +5,16 @@ The zero-prompt game maker: give it one line, or a Steam wishlist link and no id
 Install the studio separately from the base CLI. You need Node 24 or later, Git and a signed-in Codex CLI, or Claude Code for Anthropic models.
 
 ```sh
-npm install -g vibedgames  # skip if vg is already on PATH
+npm install -g vibedgames  # Zero installs it too, but the login below needs it
 vg login
 npx @vibedgames/zero start neon-drift --idea "A downhill night race through a flooded city" --max-cycles 1
 ```
 
 The first agent creates a concept and reference board. Open `~/vibedgames/neon-drift/.vgzero/preview.html` to inspect the pitch, attributed screenshots and any clips. Agents run on `openai/gpt-6.3-astra` through Codex. Use `--model anthropic/claude-opus-5.6` to run on Claude Code. Resume with `npx @vibedgames/zero start neon-drift` to continue through production and ongoing iteration. The cycle limit counts agent turns, including retries. Publishing requires approval by default.
 
-Zero ships the [sample catalog](../../games) and role prompts. Each time it starts, it runs `vg init --skills` in the game's `.vgzero/` folder, which installs or updates the [Vibedgames skills](../../skills) and `vg` itself. Git ignores that folder, and the project's own skills are left alone. Each specialist reads its [assigned skills](./src/skills.ts) before it works, and Zero says so when one was not opened. If the install fails, agents use the copies already there, or read them with `vg skills <name>`.
+Zero ships the [sample catalog](../../games) and role prompts. Each time it starts, it runs `vg init --skills` in the game's `.vgzero/` folder, which installs or updates the [Vibedgames skills](../../skills) and `vg` itself, through `npx` if `vg` is not there yet. Git ignores that folder, and the project's own skills are left alone. Each specialist reads its [assigned skills](./src/skills.ts) before it works, is reminded of them on later turns, and Zero says so when one was not opened. If an update fails, agents use the copies already there. Zero does not start a game without skills.
+
+Agents work in hidden, silent browsers. Zero makes sure of it for `vg playtest` and for Node scripts that agents write, and tells them to do the same with any other. They film the game with its sound (`vgz film`) and, on Codex plans that have its video tool, watch the film. That tool uploads the film to OpenAI. It is the only one of your Codex apps that agents get.
 
 The creative director uses browser captures or local references. Zero checks local media paths and renders the board from `board.json`. Keep the files together. The gameplay designer and visual director hand off `spec.md` and `visual.md` to production. Zero can commission new creative or visual work later.
 
@@ -25,7 +27,7 @@ One agent, Zero, runs the studio, and the rest do the work:
   itself, and never waits for you.
 - **Agents work at the same time.** Each has a thread: one goal, a Claude Code or Codex session that
   it resumes, and its own Git worktree. It may start subagents. `--threads` sets how many run at once
-  (4 by default). Until the first playable build lands, only one engineer works at a time.
+  (4 by default). Until the first engineer reports, no other engineer starts.
 - **Code guards the game, not an agent.** Work lands one thread at a time, and only when `typecheck`
   and `build` pass on it merged with the game. A build goes live only after four critics who
   see it for the first time each gave it 8 out of 10 or more in every part, with no blockers.
@@ -216,8 +218,8 @@ and decides what may be published.
 | `qa`       | 🔎 Critic: the breaker    | Tries to break it, and to win without looking                            |
 | `shipper`  | 🚀 Shipper                | Only with your approval: `vg deploy ./dist` → `{slug}.vibedgames.com`    |
 
-The playbook starts with concept, spec and look, and a skeptic who picks them apart. Then one engineer builds the whole
-game with plain stand-ins. From there two or three threads work at a time, each on
+The playbook starts with a concept. An engineer builds its main action as a plain toy while the spec is
+written and then the look, and a skeptic plays it and picks the plan apart. Then the same engineer builds the whole game with plain stand-ins. From there two or three threads work at a time, each on
 its own files. A review comes once a full run has its real art and sound, then
 fixes until it passes, and more rounds after that. There is no last step.
 
@@ -412,7 +414,7 @@ block waiting for approvals and is no longer autonomous). That means agents
 run shell/file tools and **`vg generate` (costs money)** without asking.
 
 - **Agents can't reach your own connections.** Zero starts Codex without your apps, plugins, MCP
-  servers, computer use and memories, and Claude Code without your MCP servers and connectors. Your
+  servers, computer use and memories, apart from OpenAI's own video tool, and Claude Code without your MCP servers and connectors. Your
   settings don't change.
 - **Deploys are gated by default** — nothing publishes to production until you
   run `pnpm approve-game <slug>`. Only `--auto-deploy` lets Zero publish on

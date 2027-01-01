@@ -87,6 +87,12 @@ const oneLine = (s: string, max = 80) => {
   return flat.length > max ? `${flat.slice(0, max)}…` : flat;
 };
 
+const shareSession = (opts: RunOptions, id: string | undefined) => {
+  if (id !== undefined && id !== "") {
+    opts.onSession?.(id);
+  }
+};
+
 const shareCommand = ({ onToolInput }: RunOptions, item: CodexItem | null) => {
   if (item?.command !== undefined) {
     onToolInput?.(item.command);
@@ -173,6 +179,9 @@ const itemActivity: (item: CodexItem | null, started: boolean) => Activity | nul
  */
 export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) => {
   const args = ["exec", "--json", "--skip-git-repo-check", "--model", opts.model];
+
+  // WARNING: a login shell rebuilds PATH from the user's profile and can find an older vg than Zero's.
+  args.push("-c", "allow_login_shell=false");
 
   if (opts.effort !== undefined) {
     args.push("-c", `model_reasoning_effort=${opts.effort}`);
@@ -284,6 +293,7 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
     switch (evt.type) {
       case "thread.started": {
         sessionId = evt.thread_id;
+        shareSession(opts, sessionId);
         opts.onActivity({ kind: "init", model: opts.model });
 
         return;
@@ -340,7 +350,7 @@ export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) =
   });
 
   child.on("error", (err: Error) => {
-    settle({ error: `${opts.bin}: ${err.message}`, ok: false, result: "" });
+    settle({ error: `${opts.bin}: ${err.message}`, ok: false, result: "", sessionId });
   });
 
   child.on("close", (code) => {

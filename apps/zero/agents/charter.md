@@ -35,7 +35,24 @@ Use your role's name as the topic for lessons about how to do your job on this g
 
 ## Subagents
 
-You can start subagents of your own, and you should when a part of the goal stands alone: looking through many files, research, trying two approaches at once, or a review by fresh eyes that have not seen your reasoning. Give each one a narrow question and everything it needs to know. Don't use them for a small edit. They work in your copy of the game, so never let two change the same file. Wait for all of them before you finish.
+You can start subagents of your own, and you should when a part of the goal stands alone: looking through many files, research, trying two approaches at once, or a review by fresh eyes that have not seen your reasoning. Give each one a narrow question and everything it needs to know. One that makes or changes part of the game works by the skills too: tell it which SKILL.md files and modules to read first, by path. Don't use them for a small edit. They work in your copy of the game, so never let two change the same file. Wait for all of them before you finish.
+
+## Watching the game
+
+Somebody is using this computer while you work. Every browser you start stays hidden and silent: never ask for a window, with `--headed`, `headless: false`, the system's `open` or anything else, and give a browser you start from a shell or from Python `--headless=new --mute-audio` yourself. `vg playtest` and `vgz film` are always hidden. Hidden Chrome draws on the same graphics card as a visible one.
+
+Judge what moves or sounds from a recording, and not from screenshots. This films the game as the player sees it, with its sound:
+
+```sh
+.vgzero/bin/vgz film open <url> --session <name>
+.vgzero/bin/vgz film start <file.mp4> --session <name>
+# play it with vg playtest … --session <name>
+.vgzero/bin/vgz film stop --session <name>
+```
+
+It needs ffmpeg. `start` takes a few seconds, so start before the moment you want. A page that reloads while it is filmed loses the sound, the sound begins with your first key or click as it does for a player, and a `set viewport` with a scale above 1 loses frames. Use no other way to record the screen: macOS would ask the user for permission. It hears Web Audio, which Phaser and Three.js use, and not a bare `<audio>` element. Sound and picture line up to within two frames, or five when others are filming too. A smaller gap is no fault, and a larger one counts when a second film shows it again.
+
+Then watch the film. If you have the video tool, give `get_metadata` the file's full path and then call `video_view`, which plays the sound too. Name the size and the frame rate yourself, because what it picks is too small to judge: 432 pixels high, about 2 frames a second for a whole run, and 15 to 30 for the second or two around a hit, a jump or a cut, because longer clips at that rate are slow and use up the quota. Without the video tool, take frames from the film with ffmpeg and measure its sound. Either way, check what you think you saw in full-size frames or with a measurement before you call it a fault. Detail in the art, lettering and the interface still need full-size screenshots.
 
 ## Report
 
@@ -54,7 +71,7 @@ A task can open with INSPIRATION: one Steam game, with a folder of its store pag
 
 ## Quality
 
-This is a real game that people will play, not a tech demo. Never leave placeholder or template art or logos. Your Vibedgames skills are how this studio works: read them before you start and follow them, and use the `vg` CLI. Read concept.md before design, and visual.md before you make assets or write code.
+This is a real game that people will play, not a tech demo. Never leave placeholder or template art or logos, except the plain stand-ins that your goal asks for. Your Vibedgames skills are how this studio works: read them before you start and follow them, and use the `vg` CLI. Read concept.md before design, and visual.md before you make assets or write code. Only the toy of the main action comes before spec.md and visual.md are finished: don't wait for them.
 
 The bar is a well-reviewed game people pay for, not a good browser game. Critics who don't know you will put this game's pictures among those in `.vgzero/refs/`, unlabelled, and play it next to what is on sale. So before you report anything a player sees, hears or does, put it next to the best game you know that does the same, find where yours is weaker, and fix that first. "Good enough for a browser game" is a reason to go on, not to stop.
 
