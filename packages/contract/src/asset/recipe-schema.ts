@@ -400,7 +400,7 @@ export const measureInput = z.object({
     .boolean()
     .default(false)
     .describe(
-      "Bend the model in `model_url` until its outline and its colour edges lie where the front and side pictures show them, and return it as `model.glb`, part names and joints kept. Each part swells, tapers or leans as a whole, by a few centimetres on a person. It corrects shapes; it cannot add what is missing",
+      "Bend the model in `model_url` until its outline and its colour edges lie where the front and side pictures show them, and return it as `model.glb`, part names and joints kept. Each part swells, tapers or leans as a whole, by a few centimetres on a person; the head keeps its proportions. Pass the scene's export with its named parts, before joining or painting. It corrects shapes; it cannot add what is missing",
     ),
   front_url: mediaUrl(
     "The whole subject seen straight on, on a plain or transparent background",

@@ -1,9 +1,11 @@
 """Bends a model made of parts until it lies where straight-on pictures of it show it: `measure`
 with `fit`. Each part keeps its own shape and only swells, tapers, leans or shifts as a whole."""
 
+import re
+
 import bpy
 import numpy as np
-from pictures import Model, blur, extent, sample, spread
+from pictures import Model, base_image, blur, extent, sample, spread
 
 from prelude import fail
 
@@ -12,6 +14,7 @@ from prelude import fail
 STEPS = ((6, 7, 4, 0.008), (4, 6, 5, 0.006), (4, 7, 2, 0.006), (3, 7, 3, 0.005), (2, 6, 4, 0.004))
 OUTLINE_FROM = 2
 SHADES = 10
+FADE = 4
 HOLD = 0.5
 STRETCH = 0.05  # the most anything may stretch or shrink in one step
 
@@ -152,11 +155,27 @@ class Picture:
         same = np.clip(2.5 * (same - 0.5), 0, 1) * (other > 0.04)
         sure = sure * np.where(steep > 0.04, same, 0 if outline else 1)
         if outline:
+            # Nor onto one around something else, such as from a cheek to the hair beside it.
+            sure = sure * self.suits(self.likely(cell), to, patch)
             # The edges inside it hold their place meanwhile: a brow, a hat's band, a belt.
             held = spread(self.kind, 1, np.maximum) != spread(self.kind, 1, np.minimum)
             held = spread(held, patch, np.logical_or) & (steep <= 0.04) & self.have
             go[held], sure[held] = 0, HOLD
         return go, sure.astype(np.float32)
+
+    def suits(self, like, to, n):
+        """How much of what the picture shows where a cell would go is what the model has here."""
+        h, w = self.have.shape
+        yy, xx = np.mgrid[:h, :w]
+        there = np.clip(yy + to[..., 1], 0, h - 1), np.clip(xx + to[..., 0], 0, w - 1)
+        within = blur(self.inside.astype(np.float32), n) + 1e-3
+        out, all_ = np.zeros((h, w), np.float32), np.full((h, w), 1e-3, np.float32)
+        for kind in range(self.kinds):
+            mine = blur((self.kind == kind).astype(np.float32), n)
+            drawn = ((like[kind] > -1.5) & self.inside).astype(np.float32)
+            out += mine * (blur(drawn, n) / within)[there]
+            all_ += mine
+        return np.clip((out / all_ - 0.35) / 0.3, 0, 1)
 
     def field(self, parts, step):
         """How far each cell's part of the model has to move, in metres across and up."""
@@ -225,6 +244,32 @@ class Picture:
         return sample(field, across / self.metre + self.middle - 0.5, up) * (way, 1)
 
 
+def steady(head, move):
+    """`move`, but the head only shifts and grows as a whole, and what is on it goes along: a face
+    pulled wide no longer looks like the person, however well its outline fits."""
+    places = np.concatenate([corners(o) for o in head])
+    low, high = places.min(0), places.max(0)
+    middle, half, centre = (low + high) / 2, (high - low) / 2, places.mean(0)
+    by, off = move(places), (places - centre)[:, [0, 2]]
+    # The front sets the size, and the sides leave it alone.
+    grow = (by[:, [0, 2]] * off).sum() / (off**2).sum()
+
+    def steadied(places):
+        away = np.maximum(np.abs(places - middle) / half - 1, 0).max(1)
+        share = np.clip(1 - FADE * away, 0, 1)[:, None]
+        whole = by.mean(0) + grow * (places - centre)
+        return move(places) * (1 - share) + whole * share
+
+    return steadied
+
+
+def corners(o):
+    co = np.empty(3 * len(o.data.vertices), np.float32)
+    o.data.vertices.foreach_get("co", co)
+    world = np.array(o.matrix_world)
+    return co.reshape(-1, 3) @ world[:3, :3].T + world[:3, 3]
+
+
 def shift(parts, tall, base, move):
     """Moves every vertex and joint by what `move` gives for where it is."""
     for o in bpy.context.scene.objects:
@@ -233,9 +278,7 @@ def shift(parts, tall, base, move):
             o.matrix_world.translation = world[:3, 3] + move(world[None, :3, 3])[0]
         if o not in parts:
             continue
-        co = np.empty(3 * len(o.data.vertices), np.float32)
-        o.data.vertices.foreach_get("co", co)
-        places = co.reshape(-1, 3) @ world[:3, :3].T + world[:3, 3]
+        places = corners(o)
         by = move(places)
         if np.ptp(places, axis=0).max() < 0.05 * tall:
             by[:] = by.mean(0)  # eyes and buttons keep their shape
@@ -253,6 +296,11 @@ def bend(parts, pictures, tall, base):
             o.data = o.data.copy()
     views = {name: Picture(name, *pictures[name], tall, base) for name in pictures}
     front = views.pop("front")
+    head = [o for o in parts if re.match(r"(head|face)(@|\.|$)", o.name, re.I)]
+    # A helmet built of pieces has no part of that name.
+    head = head or [o for o in parts if re.search(r"@Head(\.\d+)?$", o.name)]
+    if not head and any(base_image(s.material) for o in parts for s in o.material_slots):
+        fail("fit bends the parts before they are joined and painted: pass the scene's export")
 
     def from_front(field, places):
         by = np.zeros_like(places)
@@ -273,7 +321,11 @@ def bend(parts, pictures, tall, base):
                 f"the outlines overlap by only {front.overlap():.2f} from the front: correct the "
                 "parts by `differs` until they overlap by 0.8, then use `fit`"
             )
-        shift(parts, tall, base, lambda places, field=field: from_front(field, places))
+
+        def move(places, field=field):
+            return from_front(field, places)
+
+        shift(parts, tall, base, steady(head, move) if head else move)
         if step == 0:
             # A side drawn in another pose, such as with an arm held out, would only mislead.
             for view in views.values():
@@ -281,4 +333,8 @@ def bend(parts, pictures, tall, base):
             views = {name: view for name, view in views.items() if view.overlap() > 0.8}
         if views:
             fields = [(view, view.field(parts, step)) for view in views.values()]
-            shift(parts, tall, base, lambda places, fields=fields: from_sides(fields, places))
+
+            def reach(places, fields=fields):
+                return from_sides(fields, places)
+
+            shift(parts, tall, base, steady(head, reach) if head else reach)
