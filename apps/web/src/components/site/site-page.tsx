@@ -6,27 +6,16 @@ import { Text } from "#/components/site/prose.tsx";
 import { SiteFooter } from "#/components/site/site-footer.tsx";
 import { headingId } from "#/lib/doc.ts";
 
-const WIDTHS = { narrow: "max-w-3xl", wide: "max-w-234" };
-
-/**
- * The column a page sits in, clear of the rail and the title beside the logo:
- * narrow for a page people work in (games, settings, admin), wide for one they read.
- */
-export const PageColumn = ({
-  children,
-  width,
-}: {
-  children: React.ReactNode;
-  width: keyof typeof WIDTHS;
-}) => (
+/** The column a page sits in, clear of the rail and the title beside the logo. */
+export const PageColumn = ({ children }: { children: React.ReactNode }) => (
   <div className="px-5 pt-24 pb-16 md:px-rail-text lg:pt-28">
-    <div className={cn("mx-auto w-full", WIDTHS[width])}>{children}</div>
+    <div className="mx-auto w-full max-w-234">{children}</div>
   </div>
 );
 
-/** A page people read: the wide column, with the footer at its end. */
+/** A page people read: the column, with the footer at its end. */
 export const SitePage = ({ children, current }: { children: React.ReactNode; current: string }) => (
-  <PageColumn width="wide">
+  <PageColumn>
     <div className="select-text">
       {children}
       <SiteFooter current={current} />

@@ -4,7 +4,8 @@ import { Button } from "@repo/ui/components/button";
 import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation } from "@tanstack/react-query";
 
-import { AccountForm, AccountSection, FormField } from "#/components/account/account-section.tsx";
+import { AccountPage } from "#/components/account/account-page.tsx";
+import { FormField } from "#/components/account/form-field.tsx";
 import type { ShellUser } from "#/components/site/account-menu.tsx";
 import { authFailureOf } from "#/auth/auth-failure.ts";
 import { authClient } from "#/auth/client.ts";
@@ -30,19 +31,16 @@ export const ProfileSettings = ({ user }: { user: ShellUser }) => {
   });
 
   return (
-    <AccountSection id="profile" title="Profile" description="Who you are on Vibedgames.">
-      <AccountForm
-        onSubmit={() => {
+    <AccountPage title="Profile" description="Who you are on Vibedgames.">
+      <form
+        className="max-w-sm space-y-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+
           if (dirty) {
             save.mutate();
           }
         }}
-        note="You sign in with your email, so it can’t be changed."
-        action={
-          <Button type="submit" size="sm" loading={save.isPending} disabled={!dirty}>
-            Save
-          </Button>
-        }
       >
         <FormField
           id="profile-name"
@@ -55,15 +53,23 @@ export const ProfileSettings = ({ user }: { user: ShellUser }) => {
             setName(e.target.value);
           }}
         />
-        <FormField
-          id="profile-email"
-          label="Email"
-          type="email"
-          readOnly
-          aria-readonly
-          value={user.email}
-        />
-      </AccountForm>
-    </AccountSection>
+        <div>
+          <FormField
+            id="profile-email"
+            label="Email"
+            type="email"
+            readOnly
+            aria-readonly
+            value={user.email}
+          />
+          <p className="text-muted-foreground mt-2 text-xs">
+            You sign in with your email, so it can’t be changed.
+          </p>
+        </div>
+        <Button type="submit" loading={save.isPending} disabled={!dirty}>
+          Save
+        </Button>
+      </form>
+    </AccountPage>
   );
 };

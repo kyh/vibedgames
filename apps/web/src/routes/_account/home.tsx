@@ -17,6 +17,7 @@ import {
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { toast } from "@repo/ui/components/toast-queue";
 
+import { AccountPage } from "#/components/account/account-page.tsx";
 import { BlankCartridge } from "#/components/cartridge/blank-cartridge.tsx";
 import { CartridgeShell } from "#/components/cartridge/cartridge.tsx";
 import { useRestingCartridge } from "#/components/cartridge/use-resting-cartridge.ts";
@@ -29,7 +30,7 @@ import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clip
 
 const EAGER_CARTRIDGES = 6;
 
-const CENTRED = "min-h-[calc(100svh-14rem)]";
+const CENTRED = "min-h-[calc(100svh-22rem)]";
 
 const NoGamesYet = () => {
   const { copied, copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
@@ -159,9 +160,7 @@ const GamesPage = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <section>
-        <h1 className="sr-only">My games</h1>
-
+      <AccountPage title="My games" description="Everything you have shipped, newest first.">
         {list.isError && list.data === undefined ? (
           <Empty className={CENTRED}>
             <EmptyHeader>
@@ -189,7 +188,7 @@ const GamesPage = () => {
             )}
           </SkeletonReveal>
         )}
-      </section>
+      </AccountPage>
     </MotionConfig>
   );
 };

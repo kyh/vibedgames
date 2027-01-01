@@ -3,8 +3,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 
 import { getServerContext } from "#/auth/server.ts";
-import { InviteAdmin } from "#/components/admin/invite-admin.tsx";
-import { UserAdmin } from "#/components/admin/user-admin.tsx";
 
 const requireAdmin = createServerFn({ method: "GET" }).handler(async () => {
   const { auth } = getServerContext();
@@ -16,20 +14,8 @@ const requireAdmin = createServerFn({ method: "GET" }).handler(async () => {
   }
 });
 
-const AdminPage = () => (
-  <>
-    <h1 className="sr-only">Admin</h1>
-    <div className="divide-y divide-white/10">
-      <UserAdmin />
-      <InviteAdmin />
-    </div>
-  </>
-);
-
 export const Route = createFileRoute("/_account/admin")({
   beforeLoad: async () => {
     await requireAdmin();
   },
-  component: AdminPage,
-  head: () => ({ meta: [{ title: "Admin — Vibedgames" }] }),
 });

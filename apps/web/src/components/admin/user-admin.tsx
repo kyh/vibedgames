@@ -2,23 +2,16 @@ import { useReducer, useState } from "react";
 import { cn } from "cn";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/components/dialog";
 import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
 import { inputClassName } from "@repo/ui/components/input";
 import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDownIcon } from "lucide-react";
 
-import { AccountList, AccountRow } from "#/components/account/account-list.tsx";
-import { AccountForm, AccountSection, FormField } from "#/components/account/account-section.tsx";
+import { AccountPage } from "#/components/account/account-page.tsx";
+import { AccountCell, AccountRow, AccountTable } from "#/components/account/account-table.tsx";
+import { FormDialog } from "#/components/account/form-dialog.tsx";
+import { FormField } from "#/components/account/form-field.tsx";
 import { formatUsd } from "#/lib/credits-format.ts";
 import { formatDate } from "#/lib/format.ts";
 import { useORPC } from "#/lib/orpc.tsx";
@@ -85,62 +78,43 @@ const grantRequest = (draft: GrantDraft) => {
 
 const parseRole: (value: string) => Role = (value) => (value === "admin" ? "admin" : "user");
 
-export const UserAdmin = () => {
+const AddUser = () => {
   const orpc = useORPC();
   const qc = useQueryClient();
-
-  const list = useQuery(orpc.admin.users.list.queryOptions());
-  const balances = useQuery(orpc.admin.credits.balances.queryOptions());
+  const [open, setOpen] = useState(false);
   const [form, setForm] = useState(initialForm);
-  const [grant, dispatchGrant] = useReducer(grantReducer, { draft: null, open: false });
 
   const create = useMutation(
     orpc.admin.users.create.mutationOptions({
       onSuccess: async () => {
+        setOpen(false);
         setForm(initialForm);
-        toast.success("User created");
+        toast.success("User added");
 
         await qc.invalidateQueries({ queryKey: orpc.admin.users.list.key() });
       },
     }),
   );
 
-  const grantCredits = useMutation(
-    orpc.admin.credits.grant.mutationOptions({
-      onSuccess: async ({ balanceMicro }) => {
-        dispatchGrant({ type: "close" });
-        toast.success(`Credits updated — new balance ${formatUsd(balanceMicro)}`);
-
-        await qc.invalidateQueries({ queryKey: orpc.admin.credits.balances.key() });
-      },
-    }),
-  );
-
-  const balanceByUser = new Map(balances.data?.balances.map((b) => [b.userId, b.balanceMicro]));
-
-  const balanceLabel = (userId: string) => {
-    if (!balances.data) {
-      return "—";
-    }
-
-    return formatUsd(balanceByUser.get(userId) ?? 0);
-  };
-
   return (
-    <AccountSection
-      id="users"
-      title="Users"
-      description="Create accounts directly and grant them credit."
-    >
-      <AccountForm
+    <>
+      <Button
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        Add user
+      </Button>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Add a user"
+        description="They sign in with this email. No invite is sent."
+        submit="Add user"
+        isSending={create.isPending}
         onSubmit={() => {
           create.mutate(form);
         }}
-        action={
-          <Button type="submit" size="sm" loading={create.isPending}>
-            Create user
-          </Button>
-        }
       >
         <FormField
           id="user-name"
@@ -182,13 +156,51 @@ export const UserAdmin = () => {
             </div>
           </FieldContent>
         </Field>
-      </AccountForm>
+      </FormDialog>
+    </>
+  );
+};
 
-      <AccountList
+const COLUMNS = [
+  { label: "User" },
+  { label: "Joined", wide: true },
+  { label: "Credit" },
+  { label: "" },
+];
+
+/** Everyone with an account, what credit they have left, and a way to add either. */
+export const UserAdmin = () => {
+  const orpc = useORPC();
+  const qc = useQueryClient();
+  const list = useQuery(orpc.admin.users.list.queryOptions());
+  const balances = useQuery(orpc.admin.credits.balances.queryOptions());
+  const [grant, dispatchGrant] = useReducer(grantReducer, { draft: null, open: false });
+
+  const grantCredits = useMutation(
+    orpc.admin.credits.grant.mutationOptions({
+      onSuccess: async ({ balanceMicro }) => {
+        dispatchGrant({ type: "close" });
+        toast.success(`Credits updated — new balance ${formatUsd(balanceMicro)}`);
+
+        await qc.invalidateQueries({ queryKey: orpc.admin.credits.balances.key() });
+      },
+    }),
+  );
+
+  const balanceByUser = new Map(balances.data?.balances.map((b) => [b.userId, b.balanceMicro]));
+
+  return (
+    <AccountPage
+      title="Users"
+      description="Everyone with an account, and the credit they have left."
+      action={<AddUser />}
+    >
+      <AccountTable
         query={list}
         items={list.data?.users}
+        columns={COLUMNS}
         empty="No users yet."
-        failed="Couldn’t load the users."
+        failed="Couldn’t load the users"
       >
         {(user) => (
           <AccountRow
@@ -200,98 +212,86 @@ export const UserAdmin = () => {
                 {user.banned === true && <Badge variant="destructive">Banned</Badge>}
               </>
             }
-            details={
-              <p className="truncate">
-                {user.name === "" ? "No name" : user.name} · Joined {formatDate(user.createdAt)}
-              </p>
-            }
+            details={<p className="truncate">{user.name === "" ? "No name" : user.name}</p>}
           >
-            <span>{balanceLabel(user.id)}</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label={`Grant credits to ${user.email}`}
-              onClick={() => {
-                dispatchGrant({ target: { email: user.email, id: user.id }, type: "open" });
-              }}
-            >
-              Grant
-            </Button>
+            <AccountCell wide>{formatDate(user.createdAt)}</AccountCell>
+            <AccountCell>
+              {balances.data ? formatUsd(balanceByUser.get(user.id) ?? 0) : "—"}
+            </AccountCell>
+            <AccountCell>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`Grant credits to ${user.email}`}
+                onClick={() => {
+                  dispatchGrant({ target: { email: user.email, id: user.id }, type: "open" });
+                }}
+              >
+                Grant
+              </Button>
+            </AccountCell>
           </AccountRow>
         )}
-      </AccountList>
+      </AccountTable>
 
-      <Dialog
+      <FormDialog
         open={grant.open}
         onOpenChange={(open) => {
           if (!open) {
             dispatchGrant({ type: "close" });
           }
         }}
+        title="Grant credits"
+        description={
+          <>
+            To <span className="text-foreground select-text">{grant.draft?.target.email}</span>. A
+            negative amount takes credit back.
+          </>
+        }
+        submit="Grant"
+        isSending={grantCredits.isPending}
+        onSubmit={() => {
+          if (!grant.open) {
+            return;
+          }
+
+          const request = grantRequest(grant.draft);
+
+          if (!request) {
+            toast.error("Amount must be non-zero, between -$1,000 and $1,000");
+
+            return;
+          }
+
+          grantCredits.mutate(request);
+        }}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Grant credits</DialogTitle>
-            <DialogDescription>
-              To <span className="text-foreground select-text">{grant.draft?.target.email}</span>. A
-              negative amount takes credit back.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-
-              if (!grant.open) {
-                return;
-              }
-
-              const request = grantRequest(grant.draft);
-
-              if (!request) {
-                toast.error("Amount must be non-zero, between -$1,000 and $1,000");
-
-                return;
-              }
-
-              grantCredits.mutate(request);
-            }}
-            className="space-y-4"
-          >
-            <FormField
-              id="grant-amount"
-              label="Amount (USD)"
-              type="number"
-              required
-              step="0.01"
-              min={-1000}
-              max={1000}
-              placeholder="20"
-              value={grant.draft?.amount ?? ""}
-              onChange={(e) => {
-                dispatchGrant({ field: "amount", type: "edit", value: e.target.value });
-              }}
-            />
-            <FormField
-              id="grant-note"
-              label="Note (optional)"
-              type="text"
-              maxLength={500}
-              placeholder="Goodwill for failed generations"
-              value={grant.draft?.note ?? ""}
-              onChange={(e) => {
-                dispatchGrant({ field: "note", type: "edit", value: e.target.value });
-              }}
-            />
-            <DialogFooter>
-              <DialogClose render={<Button type="button" variant="ghost" />}>Cancel</DialogClose>
-              <Button type="submit" loading={grantCredits.isPending}>
-                Grant
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </AccountSection>
+        <FormField
+          id="grant-amount"
+          label="Amount (USD)"
+          type="number"
+          required
+          step="0.01"
+          min={-1000}
+          max={1000}
+          placeholder="20"
+          value={grant.draft?.amount ?? ""}
+          onChange={(e) => {
+            dispatchGrant({ field: "amount", type: "edit", value: e.target.value });
+          }}
+        />
+        <FormField
+          id="grant-note"
+          label="Note (optional)"
+          type="text"
+          maxLength={500}
+          placeholder="Goodwill for failed generations"
+          value={grant.draft?.note ?? ""}
+          onChange={(e) => {
+            dispatchGrant({ field: "note", type: "edit", value: e.target.value });
+          }}
+        />
+      </FormDialog>
+    </AccountPage>
   );
 };

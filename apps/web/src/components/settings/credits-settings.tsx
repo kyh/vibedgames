@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { INVITE_CODE_LENGTH } from "@repo/contract/auth/auth-limits";
 import { PURCHASE_PRESETS_USD } from "@repo/contract/credits/credits-limits";
 import { Button } from "@repo/ui/components/button";
@@ -17,9 +17,8 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { AccountList, AccountRow } from "#/components/account/account-list.tsx";
-import { AccountSection } from "#/components/account/account-section.tsx";
-import { CARD } from "#/components/site/prose.tsx";
+import { AccountPage } from "#/components/account/account-page.tsx";
+import { AccountCell, AccountRow, AccountTable } from "#/components/account/account-table.tsx";
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
 import { formatUsd, kindLabel } from "#/lib/credits-format.ts";
 import { formatDate } from "#/lib/format.ts";
@@ -64,9 +63,7 @@ const RedeemCode = ({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button type="button" variant="secondary" />}>
-        Redeem a code
-      </DialogTrigger>
+      <DialogTrigger render={<Button variant="secondary" />}>Redeem a code</DialogTrigger>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Redeem a code</DialogTitle>
@@ -206,13 +203,15 @@ const BuyCredits = () => {
 };
 
 const BalanceSkeleton = () => (
-  <div className={cn(CARD, "p-5")}>
+  <div>
     <Skeleton className="h-4 w-16" />
-    <Skeleton className="mt-2 h-9 w-28" />
-    <Skeleton className="mt-6 h-9 w-full" />
+    <Skeleton className="mt-2 h-12 w-36" />
   </div>
 );
 
+const COLUMNS = [{ label: "Activity" }, { label: "Date", wide: true }, { label: "Amount" }];
+
+/** What someone has to spend on generating, how to add to it, and where it went. */
 export const CreditsSettings = ({
   code,
   email,
@@ -228,7 +227,6 @@ export const CreditsSettings = ({
   onCodeRedeemed: () => void;
 }) => {
   const orpc = useORPC();
-  const sectionRef = useRef<HTMLElement>(null);
   const [watchingSince, setWatchingSince] = useState(() => (purchase ? Date.now() : null));
 
   const credits = useQuery({
@@ -263,12 +261,6 @@ export const CreditsSettings = ({
     };
   }, [watchingSince]);
 
-  useEffect(() => {
-    if ((code !== undefined && code !== "") || purchase) {
-      sectionRef.current?.scrollIntoView({ block: "start" });
-    }
-  }, [code, purchase]);
-
   const redeem =
     credits.data?.mustVerifyEmail === true ? (
       <VerifyEmailToRedeem email={email} />
@@ -277,42 +269,46 @@ export const CreditsSettings = ({
     );
 
   return (
-    <AccountSection
-      ref={sectionRef}
-      id="credits"
+    <AccountPage
       title="Credits"
       description="Credits pay for generating art, audio and 3D. Deploys, hosting and multiplayer are free."
+      action={credits.data?.mustVerifyEmail === false && redeem}
     >
       {!credits.isError && (
-        <SkeletonReveal ready={credits.data !== undefined} skeleton={<BalanceSkeleton />}>
-          {credits.data && (
-            <div className={cn(CARD, "space-y-5 p-5")}>
-              <div>
-                <p className="text-muted-foreground text-sm">Balance</p>
-                <p className="type-display mt-1 text-3xl/9 tabular-nums">
-                  {formatUsd(credits.data.balanceMicro)}
-                </p>
-                {watching && (
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    Waiting for your payment to clear…
+        <div className="mb-12">
+          <SkeletonReveal ready={credits.data !== undefined} skeleton={<BalanceSkeleton />}>
+            {credits.data && (
+              <div className="space-y-6">
+                <div>
+                  <p className="text-muted-foreground text-xs">Balance</p>
+                  <p className="type-display mt-1 text-5xl/13 tabular-nums">
+                    {formatUsd(credits.data.balanceMicro)}
                   </p>
-                )}
+                  {watching && (
+                    <p className="text-muted-foreground mt-2 text-xs">
+                      Waiting for your payment to clear…
+                    </p>
+                  )}
+                  {!credits.data.purchasesEnabled && (
+                    <p className="text-muted-foreground mt-2 text-xs">
+                      Card payments aren’t open yet.
+                    </p>
+                  )}
+                </div>
+                {credits.data.purchasesEnabled && <BuyCredits />}
+                {credits.data.mustVerifyEmail && redeem}
               </div>
-              {credits.data.purchasesEnabled && <BuyCredits />}
-              {redeem}
-              {!credits.data.purchasesEnabled && (
-                <p className="text-muted-foreground text-xs">Card payments aren’t open yet.</p>
-              )}
-            </div>
-          )}
-        </SkeletonReveal>
+            )}
+          </SkeletonReveal>
+        </div>
       )}
 
-      <AccountList
+      <AccountTable
         query={credits}
         items={credits.data?.entries}
+        columns={COLUMNS}
         empty="No activity yet."
-        failed="Couldn’t load your credits."
+        failed="Couldn’t load your credits"
       >
         {(entry) => (
           <AccountRow
@@ -320,23 +316,21 @@ export const CreditsSettings = ({
             name={kindLabel(entry.kind, entry.deltaMicro)}
             details={
               <p className="truncate">
-                {formatDate(entry.createdAt)}
-                {entry.endpointId !== null && ` · ${entry.endpointId}`}
+                {entry.endpointId}
+                <span className="block sm:hidden">{formatDate(entry.createdAt)}</span>
               </p>
             }
           >
-            <span
-              className={cn(
-                "pr-2",
-                entry.deltaMicro > 0 ? "text-success" : "text-muted-foreground",
-              )}
-            >
-              {entry.deltaMicro > 0 ? "+" : ""}
-              {formatUsd(entry.deltaMicro)}
-            </span>
+            <AccountCell wide>{formatDate(entry.createdAt)}</AccountCell>
+            <AccountCell>
+              <span className={cn(entry.deltaMicro > 0 && "text-success")}>
+                {entry.deltaMicro > 0 ? "+" : ""}
+                {formatUsd(entry.deltaMicro)}
+              </span>
+            </AccountCell>
           </AccountRow>
         )}
-      </AccountList>
-    </AccountSection>
+      </AccountTable>
+    </AccountPage>
   );
 };

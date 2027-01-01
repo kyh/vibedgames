@@ -24,7 +24,6 @@ import { Route as DotwellKnownOauthProtectedResourceRouteImport } from './routes
 import { Route as DotwellKnownOpenaiAppsChallengeRouteImport } from './routes/[.]well-known.openai-apps-challenge'
 import { Route as AccountAdminRouteImport } from './routes/_account/admin'
 import { Route as AccountHomeRouteImport } from './routes/_account/home'
-import { Route as AccountSettingsRouteImport } from './routes/_account/settings'
 import { Route as SiteIndexRouteImport } from './routes/_site/index'
 import { Route as SiteAboutRouteImport } from './routes/_site/about'
 import { Route as SiteBuildRouteImport } from './routes/_site/build'
@@ -45,6 +44,12 @@ import { Route as OauthConsentRouteImport } from './routes/oauth/consent'
 import { Route as DotwellKnownAgentSkillsIndexDotjsonRouteImport } from './routes/[.]well-known.agent-skills.index[.]json'
 import { Route as DotwellKnownOauthAuthorizationServerSplatRouteImport } from './routes/[.]well-known.oauth-authorization-server.$'
 import { Route as DotwellKnownOauthProtectedResourceMcpRouteImport } from './routes/[.]well-known.oauth-protected-resource.mcp'
+import { Route as AccountAdminIndexRouteImport } from './routes/_account/admin.index'
+import { Route as AccountAdminCodesRouteImport } from './routes/_account/admin.codes'
+import { Route as AccountSettingsIndexRouteImport } from './routes/_account/settings.index'
+import { Route as AccountSettingsApiKeysRouteImport } from './routes/_account/settings.api-keys'
+import { Route as AccountSettingsAppsRouteImport } from './routes/_account/settings.apps'
+import { Route as AccountSettingsCreditsRouteImport } from './routes/_account/settings.credits'
 import { Route as SiteInstallIndexRouteImport } from './routes/_site/install.index'
 import { Route as SiteInstallCliRouteImport } from './routes/_site/install.cli'
 import { Route as SiteInstallMcpRouteImport } from './routes/_site/install.mcp'
@@ -59,6 +64,8 @@ import { Route as ApiV1SplatRouteImport } from './routes/api/v1.$'
 import { Route as ReferencesMediaSplatRouteImport } from './routes/references.media.$'
 import { Route as DotwellKnownAgentSkillsSlugSKILLDotmdRouteImport } from './routes/[.]well-known.agent-skills.$slug.SKILL[.]md'
 import { Route as DotwellKnownAgentSkillsSlugSkillDottarDotgzRouteImport } from './routes/[.]well-known.agent-skills.$slug.skill[.]tar[.]gz'
+import { Route as AccountAdminReferencesIndexRouteImport } from './routes/_account/admin.references.index'
+import { Route as AccountAdminReferencesIdRouteImport } from './routes/_account/admin.references.$id'
 
 const SplatRoute = SplatRouteImport.update({
   id: '/$',
@@ -133,11 +140,6 @@ const AccountAdminRoute = AccountAdminRouteImport.update({
 const AccountHomeRoute = AccountHomeRouteImport.update({
   id: '/home',
   path: '/home',
-  getParentRoute: () => AccountRoute,
-} as any)
-const AccountSettingsRoute = AccountSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
   getParentRoute: () => AccountRoute,
 } as any)
 const SiteIndexRoute = SiteIndexRouteImport.update({
@@ -243,6 +245,36 @@ const DotwellKnownOauthProtectedResourceMcpRoute =
     path: '/mcp',
     getParentRoute: () => DotwellKnownOauthProtectedResourceRoute,
   } as any)
+const AccountAdminIndexRoute = AccountAdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AccountAdminRoute,
+} as any)
+const AccountAdminCodesRoute = AccountAdminCodesRouteImport.update({
+  id: '/codes',
+  path: '/codes',
+  getParentRoute: () => AccountAdminRoute,
+} as any)
+const AccountSettingsIndexRoute = AccountSettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountSettingsApiKeysRoute = AccountSettingsApiKeysRouteImport.update({
+  id: '/settings/api-keys',
+  path: '/settings/api-keys',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountSettingsAppsRoute = AccountSettingsAppsRouteImport.update({
+  id: '/settings/apps',
+  path: '/settings/apps',
+  getParentRoute: () => AccountRoute,
+} as any)
+const AccountSettingsCreditsRoute = AccountSettingsCreditsRouteImport.update({
+  id: '/settings/credits',
+  path: '/settings/credits',
+  getParentRoute: () => AccountRoute,
+} as any)
 const SiteInstallIndexRoute = SiteInstallIndexRouteImport.update({
   id: '/install/',
   path: '/install/',
@@ -315,6 +347,18 @@ const DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute =
     path: '/.well-known/agent-skills/$slug/skill.tar.gz',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AccountAdminReferencesIndexRoute =
+  AccountAdminReferencesIndexRouteImport.update({
+    id: '/references/',
+    path: '/references/',
+    getParentRoute: () => AccountAdminRoute,
+  } as any)
+const AccountAdminReferencesIdRoute =
+  AccountAdminReferencesIdRouteImport.update({
+    id: '/references/$id',
+    path: '/references/$id',
+    getParentRoute: () => AccountAdminRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/auth': typeof AuthRouteRouteWithChildren
@@ -329,9 +373,8 @@ export interface FileRoutesByFullPath {
   '/.well-known/api-catalog': typeof DotwellKnownApiCatalogRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/.well-known/openai-apps-challenge': typeof DotwellKnownOpenaiAppsChallengeRoute
-  '/admin': typeof AccountAdminRoute
+  '/admin': typeof AccountAdminRouteWithChildren
   '/home': typeof AccountHomeRoute
-  '/settings': typeof AccountSettingsRoute
   '/about': typeof SiteAboutRoute
   '/build': typeof SiteBuildRoute
   '/contact': typeof SiteContactRoute
@@ -351,6 +394,10 @@ export interface FileRoutesByFullPath {
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
+  '/admin/codes': typeof AccountAdminCodesRoute
+  '/settings/api-keys': typeof AccountSettingsApiKeysRoute
+  '/settings/apps': typeof AccountSettingsAppsRoute
+  '/settings/credits': typeof AccountSettingsCreditsRoute
   '/install/cli': typeof SiteInstallCliRoute
   '/install/mcp': typeof SiteInstallMcpRoute
   '/references/$id': typeof SiteReferencesIdRoute
@@ -361,10 +408,14 @@ export interface FileRoutesByFullPath {
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/references/media/$': typeof ReferencesMediaSplatRoute
+  '/admin/': typeof AccountAdminIndexRoute
+  '/settings/': typeof AccountSettingsIndexRoute
   '/install/': typeof SiteInstallIndexRoute
   '/references/': typeof SiteReferencesIndexRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
+  '/admin/references/$id': typeof AccountAdminReferencesIdRoute
+  '/admin/references/': typeof AccountAdminReferencesIndexRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRouteRouteWithChildren
@@ -379,9 +430,7 @@ export interface FileRoutesByTo {
   '/.well-known/api-catalog': typeof DotwellKnownApiCatalogRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/.well-known/openai-apps-challenge': typeof DotwellKnownOpenaiAppsChallengeRoute
-  '/admin': typeof AccountAdminRoute
   '/home': typeof AccountHomeRoute
-  '/settings': typeof AccountSettingsRoute
   '/about': typeof SiteAboutRoute
   '/build': typeof SiteBuildRoute
   '/contact': typeof SiteContactRoute
@@ -400,6 +449,10 @@ export interface FileRoutesByTo {
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
+  '/admin/codes': typeof AccountAdminCodesRoute
+  '/settings/api-keys': typeof AccountSettingsApiKeysRoute
+  '/settings/apps': typeof AccountSettingsAppsRoute
+  '/settings/credits': typeof AccountSettingsCreditsRoute
   '/install/cli': typeof SiteInstallCliRoute
   '/install/mcp': typeof SiteInstallMcpRoute
   '/references/$id': typeof SiteReferencesIdRoute
@@ -410,10 +463,14 @@ export interface FileRoutesByTo {
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/references/media/$': typeof ReferencesMediaSplatRoute
+  '/admin': typeof AccountAdminIndexRoute
+  '/settings': typeof AccountSettingsIndexRoute
   '/install': typeof SiteInstallIndexRoute
   '/references': typeof SiteReferencesIndexRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
+  '/admin/references/$id': typeof AccountAdminReferencesIdRoute
+  '/admin/references': typeof AccountAdminReferencesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -430,9 +487,8 @@ export interface FileRoutesById {
   '/.well-known/api-catalog': typeof DotwellKnownApiCatalogRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
   '/.well-known/openai-apps-challenge': typeof DotwellKnownOpenaiAppsChallengeRoute
-  '/_account/admin': typeof AccountAdminRoute
+  '/_account/admin': typeof AccountAdminRouteWithChildren
   '/_account/home': typeof AccountHomeRoute
-  '/_account/settings': typeof AccountSettingsRoute
   '/_site/about': typeof SiteAboutRoute
   '/_site/build': typeof SiteBuildRoute
   '/_site/contact': typeof SiteContactRoute
@@ -453,6 +509,10 @@ export interface FileRoutesById {
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
+  '/_account/admin/codes': typeof AccountAdminCodesRoute
+  '/_account/settings/api-keys': typeof AccountSettingsApiKeysRoute
+  '/_account/settings/apps': typeof AccountSettingsAppsRoute
+  '/_account/settings/credits': typeof AccountSettingsCreditsRoute
   '/_site/install/cli': typeof SiteInstallCliRoute
   '/_site/install/mcp': typeof SiteInstallMcpRoute
   '/_site/references/$id': typeof SiteReferencesIdRoute
@@ -463,10 +523,14 @@ export interface FileRoutesById {
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/references/media/$': typeof ReferencesMediaSplatRoute
+  '/_account/admin/': typeof AccountAdminIndexRoute
+  '/_account/settings/': typeof AccountSettingsIndexRoute
   '/_site/install/': typeof SiteInstallIndexRoute
   '/_site/references/': typeof SiteReferencesIndexRoute
   '/.well-known/agent-skills/$slug/SKILL.md': typeof DotwellKnownAgentSkillsSlugSKILLDotmdRoute
   '/.well-known/agent-skills/$slug/skill.tar.gz': typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRoute
+  '/_account/admin/references/$id': typeof AccountAdminReferencesIdRoute
+  '/_account/admin/references/': typeof AccountAdminReferencesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -485,7 +549,6 @@ export interface FileRouteTypes {
     | '/.well-known/openai-apps-challenge'
     | '/admin'
     | '/home'
-    | '/settings'
     | '/about'
     | '/build'
     | '/contact'
@@ -505,6 +568,10 @@ export interface FileRouteTypes {
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/mcp'
+    | '/admin/codes'
+    | '/settings/api-keys'
+    | '/settings/apps'
+    | '/settings/credits'
     | '/install/cli'
     | '/install/mcp'
     | '/references/$id'
@@ -515,10 +582,14 @@ export interface FileRouteTypes {
     | '/api/trpc/$'
     | '/api/v1/$'
     | '/references/media/$'
+    | '/admin/'
+    | '/settings/'
     | '/install/'
     | '/references/'
     | '/.well-known/agent-skills/$slug/SKILL.md'
     | '/.well-known/agent-skills/$slug/skill.tar.gz'
+    | '/admin/references/$id'
+    | '/admin/references/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -533,9 +604,7 @@ export interface FileRouteTypes {
     | '/.well-known/api-catalog'
     | '/.well-known/oauth-protected-resource'
     | '/.well-known/openai-apps-challenge'
-    | '/admin'
     | '/home'
-    | '/settings'
     | '/about'
     | '/build'
     | '/contact'
@@ -554,6 +623,10 @@ export interface FileRouteTypes {
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/mcp'
+    | '/admin/codes'
+    | '/settings/api-keys'
+    | '/settings/apps'
+    | '/settings/credits'
     | '/install/cli'
     | '/install/mcp'
     | '/references/$id'
@@ -564,10 +637,14 @@ export interface FileRouteTypes {
     | '/api/trpc/$'
     | '/api/v1/$'
     | '/references/media/$'
+    | '/admin'
+    | '/settings'
     | '/install'
     | '/references'
     | '/.well-known/agent-skills/$slug/SKILL.md'
     | '/.well-known/agent-skills/$slug/skill.tar.gz'
+    | '/admin/references/$id'
+    | '/admin/references'
   id:
     | '__root__'
     | '/auth'
@@ -585,7 +662,6 @@ export interface FileRouteTypes {
     | '/.well-known/openai-apps-challenge'
     | '/_account/admin'
     | '/_account/home'
-    | '/_account/settings'
     | '/_site/about'
     | '/_site/build'
     | '/_site/contact'
@@ -606,6 +682,10 @@ export interface FileRouteTypes {
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/oauth-authorization-server/$'
     | '/.well-known/oauth-protected-resource/mcp'
+    | '/_account/admin/codes'
+    | '/_account/settings/api-keys'
+    | '/_account/settings/apps'
+    | '/_account/settings/credits'
     | '/_site/install/cli'
     | '/_site/install/mcp'
     | '/_site/references/$id'
@@ -616,10 +696,14 @@ export interface FileRouteTypes {
     | '/api/trpc/$'
     | '/api/v1/$'
     | '/references/media/$'
+    | '/_account/admin/'
+    | '/_account/settings/'
     | '/_site/install/'
     | '/_site/references/'
     | '/.well-known/agent-skills/$slug/SKILL.md'
     | '/.well-known/agent-skills/$slug/skill.tar.gz'
+    | '/_account/admin/references/$id'
+    | '/_account/admin/references/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -759,13 +843,6 @@ declare module '@tanstack/react-router' {
       path: '/home'
       fullPath: '/home'
       preLoaderRoute: typeof AccountHomeRouteImport
-      parentRoute: typeof AccountRoute
-    }
-    '/_account/settings': {
-      id: '/_account/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof AccountSettingsRouteImport
       parentRoute: typeof AccountRoute
     }
     '/_site/': {
@@ -908,6 +985,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownOauthProtectedResourceMcpRouteImport
       parentRoute: typeof DotwellKnownOauthProtectedResourceRoute
     }
+    '/_account/admin/': {
+      id: '/_account/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AccountAdminIndexRouteImport
+      parentRoute: typeof AccountAdminRoute
+    }
+    '/_account/admin/codes': {
+      id: '/_account/admin/codes'
+      path: '/codes'
+      fullPath: '/admin/codes'
+      preLoaderRoute: typeof AccountAdminCodesRouteImport
+      parentRoute: typeof AccountAdminRoute
+    }
+    '/_account/settings/': {
+      id: '/_account/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AccountSettingsIndexRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/_account/settings/api-keys': {
+      id: '/_account/settings/api-keys'
+      path: '/settings/api-keys'
+      fullPath: '/settings/api-keys'
+      preLoaderRoute: typeof AccountSettingsApiKeysRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/_account/settings/apps': {
+      id: '/_account/settings/apps'
+      path: '/settings/apps'
+      fullPath: '/settings/apps'
+      preLoaderRoute: typeof AccountSettingsAppsRouteImport
+      parentRoute: typeof AccountRoute
+    }
+    '/_account/settings/credits': {
+      id: '/_account/settings/credits'
+      path: '/settings/credits'
+      fullPath: '/settings/credits'
+      preLoaderRoute: typeof AccountSettingsCreditsRouteImport
+      parentRoute: typeof AccountRoute
+    }
     '/_site/install/': {
       id: '/_site/install/'
       path: '/install'
@@ -1006,6 +1125,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownAgentSkillsSlugSkillDottarDotgzRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_account/admin/references/': {
+      id: '/_account/admin/references/'
+      path: '/references'
+      fullPath: '/admin/references/'
+      preLoaderRoute: typeof AccountAdminReferencesIndexRouteImport
+      parentRoute: typeof AccountAdminRoute
+    }
+    '/_account/admin/references/$id': {
+      id: '/_account/admin/references/$id'
+      path: '/references/$id'
+      fullPath: '/admin/references/$id'
+      preLoaderRoute: typeof AccountAdminReferencesIdRouteImport
+      parentRoute: typeof AccountAdminRoute
+    }
   }
 }
 
@@ -1025,16 +1158,40 @@ const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(
   AuthRouteRouteChildren,
 )
 
+interface AccountAdminRouteChildren {
+  AccountAdminCodesRoute: typeof AccountAdminCodesRoute
+  AccountAdminIndexRoute: typeof AccountAdminIndexRoute
+  AccountAdminReferencesIdRoute: typeof AccountAdminReferencesIdRoute
+  AccountAdminReferencesIndexRoute: typeof AccountAdminReferencesIndexRoute
+}
+
+const AccountAdminRouteChildren: AccountAdminRouteChildren = {
+  AccountAdminCodesRoute: AccountAdminCodesRoute,
+  AccountAdminIndexRoute: AccountAdminIndexRoute,
+  AccountAdminReferencesIdRoute: AccountAdminReferencesIdRoute,
+  AccountAdminReferencesIndexRoute: AccountAdminReferencesIndexRoute,
+}
+
+const AccountAdminRouteWithChildren = AccountAdminRoute._addFileChildren(
+  AccountAdminRouteChildren,
+)
+
 interface AccountRouteChildren {
-  AccountAdminRoute: typeof AccountAdminRoute
+  AccountAdminRoute: typeof AccountAdminRouteWithChildren
   AccountHomeRoute: typeof AccountHomeRoute
-  AccountSettingsRoute: typeof AccountSettingsRoute
+  AccountSettingsApiKeysRoute: typeof AccountSettingsApiKeysRoute
+  AccountSettingsAppsRoute: typeof AccountSettingsAppsRoute
+  AccountSettingsCreditsRoute: typeof AccountSettingsCreditsRoute
+  AccountSettingsIndexRoute: typeof AccountSettingsIndexRoute
 }
 
 const AccountRouteChildren: AccountRouteChildren = {
-  AccountAdminRoute: AccountAdminRoute,
+  AccountAdminRoute: AccountAdminRouteWithChildren,
   AccountHomeRoute: AccountHomeRoute,
-  AccountSettingsRoute: AccountSettingsRoute,
+  AccountSettingsApiKeysRoute: AccountSettingsApiKeysRoute,
+  AccountSettingsAppsRoute: AccountSettingsAppsRoute,
+  AccountSettingsCreditsRoute: AccountSettingsCreditsRoute,
+  AccountSettingsIndexRoute: AccountSettingsIndexRoute,
 }
 
 const AccountRouteWithChildren =
