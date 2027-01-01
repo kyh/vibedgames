@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
@@ -17,7 +25,7 @@ const localVg = (home: string, source: string) => ({
 
 test("every role reads skills that exist", () => {
   for (const { name } of Object.values(ROLES)) {
-    const files = skillsBrief(name, path.join(repoRoot, "skills"))
+    const files = skillsBrief(name, path.join(repoRoot, "skills"), repoRoot)
       .split("\n")
       .filter((line) => line.startsWith("- "))
       .map((line) => line.slice(2));
@@ -58,6 +66,31 @@ test("vg installs the skills beside the project's own, and a failed update keeps
   assert.match(later.problem ?? "", /is not a directory of skills/u);
 });
 
+test("a skill that got another name leaves the others in use", async (t) => {
+  const workspace = tempDir(t);
+  const home = tempDir(t);
+  const source = path.join(tempDir(t), "skills");
+
+  cpSync(path.join(repoRoot, "skills"), source, { recursive: true });
+  renameSync(path.join(source, "art-direction"), path.join(source, "picture"));
+  mkdirSync(path.join(workspace, ".vgzero"));
+
+  const { dir, problem } = await prepareSkills({
+    repoRoot: null,
+    vg: localVg(home, source),
+    workspace,
+  });
+
+  assert.equal(dir, ".vgzero/.agents/skills");
+  assert.match(problem ?? "", /names: art-direction\. Update Zero/u);
+
+  const brief = skillsBrief("visual", ".vgzero/.agents/skills", workspace);
+
+  assert.match(brief, /^- \.vgzero\/\.agents\/skills\/cinematics\/SKILL\.md$/mu);
+  assert.doesNotMatch(brief, /skills\/art-direction\//u);
+  assert.match(brief, /another name now: art-direction\./u);
+});
+
 test("this repository's own skills are read in place", async (t) => {
   const workspace = tempDir(t);
 
@@ -75,5 +108,9 @@ test("a skill counts as read when a tool call opened its file", () => {
   assert.deepEqual(
     unreadSkills("shipper", ["for s in ship-ready deploy; do cat $s/SKILL.md; done"]),
     [],
+  );
+  assert.deepEqual(
+    unreadSkills("look", ["cat playtest/SKILL.md game-review/SKILL.md smart-directions"]),
+    ["art-direction"],
   );
 });

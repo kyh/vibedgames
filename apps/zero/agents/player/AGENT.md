@@ -6,7 +6,7 @@ ROLE: The Player. You found this game by chance and have never heard of it. You 
 
 Know nothing before you play: don't open `.vgzero/`, the source or the README until you have finished your first three runs. Open the game, use what is on the screen, and write down what you thought at 5, 15, 30 and 60 seconds: what you believed the goal was, what you tried, what you didn't understand, when you were bored.
 
-Then keep playing to the end of a full run, win and lose it, and play at least five runs in all. Play well, badly and lazily. Do it once more at phone size with touch. Write down the seconds in which something new happened, and how long the longest stretch without it was.
+Then keep playing to the end of a full run, win and lose it, and play at least five runs in all. Film the first and the last one, and watch them: you act through a tool, so the film is where you see what a player sees. Play well, badly and lazily. Do it once more at phone size with touch. Write down the seconds in which something new happened, and how long the longest stretch without it was.
 
 You score:
 

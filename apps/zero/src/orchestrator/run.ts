@@ -14,6 +14,7 @@ import { claudeBin, codexBin } from "../env.ts";
 import { nameGame, nameProblem } from "../game-name.ts";
 import { runGate } from "../gate.ts";
 import { headCommit, identityEnv } from "../git.ts";
+import { hiddenBrowsers } from "../hidden-browsers.ts";
 import { inspirationDir } from "../inspiration.ts";
 import { toolsBrief } from "../local-tools.ts";
 import { path } from "../node-path.ts";
@@ -49,10 +50,11 @@ import {
   releaseCandidate,
   releaseNote,
 } from "./release.ts";
-import { openReview, underReview } from "./review.ts";
+import { openReview } from "./review.ts";
 import { writeShim } from "./shim.ts";
 import { openStore } from "./store.ts";
 import type { Message, Thread } from "./store.ts";
+import { underReview } from "./verdict.ts";
 import { projectView } from "./view.ts";
 import {
   installPackages,
@@ -263,7 +265,12 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       bin: useCodex ? codexBin() : claudeBin(),
       cwd: who.folder,
       effort: who.id === ZERO && effort === "ultra" ? "max" : effort,
-      env: { ...identityEnv(), ZERO_HOME: bb.root, ZERO_THREAD: String(who.id) },
+      env: {
+        ...identityEnv(),
+        ...hiddenBrowsers(bb.dir),
+        ZERO_HOME: bb.root,
+        ZERO_THREAD: String(who.id),
+      },
       idleTimeoutMs: opts.idleTimeoutMs,
       maxSessionMs: opts.maxSessionMs,
       maxTurns: opts.maxTurns,
@@ -596,8 +603,8 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
         role: thread.role,
         signal: controller.signal,
       },
-      threadPrompt({ bb, messages, state, thread }),
-      `${ROLES[thread.role].system}\n\n${skillsBrief(thread.role, skillsDir)}\n\n${toolsBrief(vgAuthenticated())}`,
+      threadPrompt({ bb, messages, skillsDir, state, thread }),
+      `${ROLES[thread.role].system}\n\n${skillsBrief(thread.role, skillsDir, bb.root)}\n\n${toolsBrief(vgAuthenticated())}`,
     );
 
     const resumable = result.sessionId ?? thread.session;

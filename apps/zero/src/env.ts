@@ -13,6 +13,9 @@ export const claudeBin = () => text(process.env.CLAUDE_BIN) ?? "claude";
 /** Path to the `codex` CLI. Override with CODEX_BIN for non-PATH installs. */
 export const codexBin = () => text(process.env.CODEX_BIN) ?? "codex";
 
+/** Codex's folder, where it is not `~/.codex`. */
+export const codexHome = () => text(process.env.CODEX_HOME);
+
 /** The command that notifies the operator, in place of the system's notification. */
 export const notifyCommand = () => text(process.env.ZERO_NOTIFY);
 

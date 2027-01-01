@@ -35,7 +35,24 @@ Use your role's name as the topic for lessons about how to do your job on this g
 
 ## Subagents
 
-You can start subagents of your own, and you should when a part of the goal stands alone: looking through many files, research, trying two approaches at once, or a review by fresh eyes that have not seen your reasoning. Give each one a narrow question and everything it needs to know. Don't use them for a small edit. They work in your copy of the game, so never let two change the same file. Wait for all of them before you finish.
+You can start subagents of your own, and you should when a part of the goal stands alone: looking through many files, research, trying two approaches at once, or a review by fresh eyes that have not seen your reasoning. Give each one a narrow question and everything it needs to know. One that makes or changes part of the game works by the skills too: tell it which SKILL.md files and modules to read first, by path. Don't use them for a small edit. They work in your copy of the game, so never let two change the same file. Wait for all of them before you finish.
+
+## Watching the game
+
+Somebody is using this computer while you work. Every browser you start stays hidden and silent: never ask for a window, with `--headed`, `headless: false`, `open` or anything else. Hidden Chrome draws on the same graphics card as a visible one.
+
+Judge what moves or sounds from a recording, and not from screenshots. This films the game as the player sees it, with its sound:
+
+```sh
+.vgzero/bin/vgz film open <url> --session <name>
+.vgzero/bin/vgz film start --session <name>
+# play it with vg playtest … --session <name>
+.vgzero/bin/vgz film stop <file.mp4> --session <name>
+```
+
+Start it at any size, and don't reload while it films, or the film is lost. It hears Web Audio, which Phaser and Three.js use, and not a bare `<audio>` element.
+
+Then watch the film. If you have the video tool, give `get_metadata` the file's full path and then call `video_view`, which plays the sound too. Name the size and the frame rate yourself, because what it picks is too small to judge: 432 pixels high, about 2 frames a second for a whole run, and 15 to 30 around a hit, a jump or a cut. Without that tool, take frames from the film with ffmpeg and measure its sound. Either way, check what you think you saw in full-size frames or with a measurement before you call it a fault. Detail in the art, lettering and the interface still need full-size screenshots.
 
 ## Report
 

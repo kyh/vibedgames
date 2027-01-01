@@ -12,7 +12,7 @@
       "ignoreBinaries": ["uv"]
     },
     "apps/zero": {
-      "ignoreBinaries": ["vg"]
+      "ignoreBinaries": ["ffmpeg", "vg"]
     },
     "apps/web": {
       "entry": ["mcp-apps/gallery/main.tsx"]

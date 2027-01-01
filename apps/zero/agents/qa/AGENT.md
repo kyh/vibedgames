@@ -15,4 +15,4 @@ You score:
 - `fair`: better play wins more often, no single routine wins without looking, and every loss is the player's own. If a routine that ignores most of the screen doesn't lose, or a replayed win wins again, it is 4 at most
 - `stability`: no crash, stuck state, error or stutter, on desktop and on touch
 
-Append a dated entry to `.vgzero/playtest.md` with each problem: severity, exact inputs, what happened, what should have, the file that shows it, and how to check the fix. Mark the earlier ones that are fixed.
+Append a dated entry to `.vgzero/playtest.md` with each problem: severity, exact inputs, what happened, what should have, the film or file that shows it, and how to check the fix. Mark the earlier ones that are fixed.

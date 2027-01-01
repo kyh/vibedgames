@@ -5,14 +5,16 @@ The zero-prompt game maker: give it one line, or a Steam wishlist link and no id
 Install the studio separately from the base CLI. You need Node 24 or later, Git and a signed-in Codex CLI, or Claude Code for Anthropic models.
 
 ```sh
-npm install -g vibedgames  # skip if vg is already on PATH
+npm install -g vibedgames  # Zero installs it too, but the login below needs it
 vg login
 npx @vibedgames/zero start neon-drift --idea "A downhill night race through a flooded city" --max-cycles 1
 ```
 
 The first agent creates a concept and reference board. Open `~/vibedgames/neon-drift/.vgzero/preview.html` to inspect the pitch, attributed screenshots and any clips. Agents run on `openai/gpt-6.3-astra` through Codex. Use `--model anthropic/claude-opus-5.6` to run on Claude Code. Resume with `npx @vibedgames/zero start neon-drift` to continue through production and ongoing iteration. The cycle limit counts agent turns, including retries. Publishing requires approval by default.
 
-Zero ships the [sample catalog](../../games) and role prompts. Each time it starts, it runs `vg init --skills` in the game's `.vgzero/` folder, which installs or updates the [Vibedgames skills](../../skills) and `vg` itself. Git ignores that folder, and the project's own skills are left alone. Each specialist reads its [assigned skills](./src/skills.ts) before it works, and Zero says so when one was not opened. If the install fails, agents use the copies already there, or read them with `vg skills <name>`.
+Zero ships the [sample catalog](../../games) and role prompts. Each time it starts, it runs `vg init --skills` in the game's `.vgzero/` folder, which installs or updates the [Vibedgames skills](../../skills) and `vg` itself, through `npx` if `vg` is not there yet. Git ignores that folder, and the project's own skills are left alone. Each specialist reads its [assigned skills](./src/skills.ts) before it works, is reminded of them on later turns, and Zero says so when one was not opened. If an update fails, agents use the copies already there. Zero does not start a game without skills.
+
+Agents never open a browser window on your computer, and their browsers are silent. They film the game with its sound (`vgz film`) and, on Codex plans that have its video tool, watch the film. That tool uploads the film to OpenAI. It is the only one of your Codex apps that agents get.
 
 The creative director uses browser captures or local references. Zero checks local media paths and renders the board from `board.json`. Keep the files together. The gameplay designer and visual director hand off `spec.md` and `visual.md` to production. Zero can commission new creative or visual work later.
 
@@ -412,7 +414,7 @@ block waiting for approvals and is no longer autonomous). That means agents
 run shell/file tools and **`vg generate` (costs money)** without asking.
 
 - **Agents can't reach your own connections.** Zero starts Codex without your apps, plugins, MCP
-  servers, computer use and memories, and Claude Code without your MCP servers and connectors. Your
+  servers, computer use and memories, apart from OpenAI's own video tool, and Claude Code without your MCP servers and connectors. Your
   settings don't change.
 - **Deploys are gated by default** — nothing publishes to production until you
   run `pnpm approve-game <slug>`. Only `--auto-deploy` lets Zero publish on

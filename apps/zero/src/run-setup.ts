@@ -8,7 +8,7 @@ import type { RunResult, Runner } from "./runner.ts";
 import { commandFor, findRepoRoot } from "./config.ts";
 import { prepareInspiration } from "./inspiration.ts";
 import { conceptDraws } from "./orchestrator/draws.ts";
-import { preflight } from "./preflight.ts";
+import { onPath, preflight } from "./preflight.ts";
 import { prepareSkills } from "./skills.ts";
 import {
   acquireLock,
@@ -240,18 +240,32 @@ const hasSeed = (bb: Blackboard, state: AgentState) =>
   existsSync(bb.context) ||
   state.inspiration !== null;
 
+const NO_VG =
+  "Zero needs the vg CLI and could not install it. Run npm install -g vibedgames, or pnpm dogfood in the repo.";
+
 const findSkills = async (workspace: string, repoRoot: string | null, reporter: Reporter) => {
   reporter.info("Getting the latest Vibedgames skills…");
 
   const { dir, problem } = await prepareSkills({ repoRoot, workspace });
 
+  if (!onPath("vg")) {
+    return { dir: "", refusal: NO_VG };
+  }
+
+  if (dir === null) {
+    return {
+      dir: "",
+      refusal: `Zero needs the Vibedgames skills and could not install them: ${truncate(problem ?? "", 300)}`,
+    };
+  }
+
   if (problem !== null) {
     reporter.warn(
-      `Could not update the Vibedgames skills: ${truncate(problem, 300)} ${dir === null ? "Agents will read them online instead." : "Using the ones already installed."}`,
+      `The Vibedgames skills are not up to date, so Zero uses the ones it has: ${truncate(problem, 300)}`,
     );
   }
 
-  return dir;
+  return { dir, refusal: null };
 };
 
 /**
@@ -328,7 +342,7 @@ export const prepareGame = async ({
     reporter.error(problem);
     onNothingToBuild?.(problem);
 
-    return { ok: false, skillsDir: null };
+    return { ok: false, skillsDir: "" };
   };
 
   const stopWatch = setInterval(() => {
@@ -350,10 +364,13 @@ export const prepareGame = async ({
       return refuse("Nothing to build from. Describe the game, or paste a Steam wishlist link.");
     }
 
-    return {
-      ok: true,
-      skillsDir: signal.aborted ? null : await findSkills(bb.root, repoRoot, reporter),
-    };
+    if (signal.aborted) {
+      return { ok: true, skillsDir: "" };
+    }
+
+    const { dir, refusal } = await findSkills(bb.root, repoRoot, reporter);
+
+    return refusal === null ? { ok: true, skillsDir: dir } : refuse(refusal);
   } finally {
     clearInterval(stopWatch);
   }

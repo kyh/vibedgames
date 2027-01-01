@@ -9,6 +9,8 @@ const EARLIER_REVIEWS = 4;
 
 const LATE_AFTER = 5;
 
+const LONG_FIX = 10;
+
 /** The critics in the order they start. */
 export const PANEL = ["player", "look", "feel", "qa"] as const satisfies readonly CriticRole[];
 
@@ -35,6 +37,12 @@ export const passedReview = (review: readonly Verdict[]) =>
     ({ passed, state }) => passed === 1 && !["queued", "working", "landing"].includes(state),
   );
 
+/** Whether a critic still has to judge the build it was started for. */
+export const underReview = (threads: readonly Thread[]) =>
+  threads.some(
+    ({ role, state }) => isCritic(role) && ["queued", "working", "landing"].includes(state),
+  );
+
 const scoresOf = (verdict: Verdict) => {
   const scores = asJsonObject(parseJson(verdict.scores)) ?? {};
 
@@ -51,6 +59,17 @@ const beforeFirst = (threads: readonly Thread[]) => {
   return built < LATE_AFTER || threads.some(({ role }) => isCritic(role))
     ? "None yet."
     : `None yet, after ${built} turns of engineering. If a full run plays with its real art and sound and has something new after it, review now. What is still open can land while the critics work.`;
+};
+
+const sinceReview = (store: Store, review: readonly Verdict[]) => {
+  const fixed = store.turnsSince(review.at(-1)?.at ?? "");
+
+  return fixed < LONG_FIX || passedReview(review) || underReview(store.threads())
+    ? []
+    : [
+        "",
+        `Threads have ended ${fixed} turns since these verdicts. If the blockers and the causes you chose are fixed, review now. If one is not, put a thread on that and start nothing else. The rest can land while the critics work.`,
+      ];
 };
 
 /** The last review with what each critic said, and the scores of the ones before it. */
@@ -76,6 +95,7 @@ export const describeReviews = (store: Store) => {
   return [
     `Build ${latest.slice(0, 7)} ${passedReview(review) ? "PASSED" : "DID NOT PASS"}. ${review.length} of ${PANEL.length} critics have judged it. It needs ${PASSING_SCORE} of 10 or more in every part and no blockers.`,
     ...lines,
+    ...sinceReview(store, review),
     ...(before.length === 0 ? [] : ["", "Reviews before it, oldest first:", ...before]),
   ].join("\n");
 };
