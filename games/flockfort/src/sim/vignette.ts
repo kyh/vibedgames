@@ -3,7 +3,7 @@ import type { PieceKind } from "../shared/constants.ts";
 import { TILE, at } from "./map.ts";
 import { fullHp } from "./piece.ts";
 import type { Piece } from "./piece.ts";
-import { World, newUnit } from "./world.ts";
+import { STAGED, World, newUnit } from "./world.ts";
 
 export const STAGE = { x: 49, y: 45 };
 
@@ -50,7 +50,7 @@ export class Vignette {
   now = 100;
 
   constructor() {
-    this.world = new World(17, -1e6);
+    this.world = new World(17, STAGED);
     const { field, units } = this.world;
 
     const far = (x: number, y: number) =>
