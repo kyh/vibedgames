@@ -54,7 +54,7 @@ export const LibraryFace = ({ query }: { query: string }) => {
         )}
       </InputGroup>
       <output className="sr-only">
-        {query !== "" &&
+        {query.trim() !== "" &&
           !isSearching &&
           !isError &&
           `${found} ${found === 1 ? "reference" : "references"} found`}

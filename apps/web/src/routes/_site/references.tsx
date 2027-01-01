@@ -110,13 +110,19 @@ const NoMatches = ({ onClear }: { onClear: () => void }) => (
 );
 
 interface NothingToShowProps {
-  failed: boolean;
+  isError: boolean;
+  isSearching: boolean;
   onClear: () => void;
-  searched: boolean;
+  query: string;
 }
 
-const NothingToShow = ({ failed, onClear, searched }: NothingToShowProps) =>
-  searched && !failed ? <NoMatches onClear={onClear} /> : <NothingAdded failed={failed} />;
+const NothingToShow = ({ isError, isSearching, onClear, query }: NothingToShowProps) => {
+  if (query.trim() !== "" && !isError) {
+    return <NoMatches onClear={onClear} />;
+  }
+
+  return isSearching ? null : <NothingAdded failed={isError} />;
+};
 
 const ReferencesPage = () => {
   const { manage, q = "" } = Route.useSearch();
@@ -126,7 +132,7 @@ const ReferencesPage = () => {
   const account = useAccount();
   const managing = useManagesLibrary(manage);
 
-  const { isError, references } = useLibrary(q);
+  const { isError, isSearching, references } = useLibrary(q);
   const [aspects, setAspects] = useState<ReadonlyMap<string, number>>(new Map());
   const feedRef = useRef<HTMLElement>(null);
 
@@ -170,7 +176,11 @@ const ReferencesPage = () => {
   );
 
   const showAll = () => {
-    void navigate({ replace: true, search: {}, to: "/references" });
+    void navigate({
+      replace: true,
+      search: (prev) => ({ ...prev, q: undefined }),
+      to: "/references",
+    });
     restartSearch();
   };
 
@@ -198,7 +208,12 @@ const ReferencesPage = () => {
               onAspect={learnAspect}
             />
             {references?.length === 0 && (
-              <NothingToShow failed={isError} searched={q !== ""} onClear={showAll} />
+              <NothingToShow
+                isError={isError}
+                isSearching={isSearching}
+                query={q}
+                onClear={showAll}
+              />
             )}
           </>
         )}
