@@ -358,7 +358,13 @@ export class SceneContainer extends DurableObject<Env> {
 
     const { stream } = await peek(data.body);
     const store = this.env.SCENES.getByName(call.userId);
-    const checkpoint = await store.commit(call.sessionId, head, stream, beginCommit());
+
+    const checkpoint = await store.commit(
+      call.sessionId,
+      head,
+      { bytes: snapshot.bytes, stream },
+      beginCommit(),
+    );
 
     await askContainer(this.ctx, `/scene/jobs/${call.jobId}/commit`, {
       body: JSON.stringify({ revision: checkpoint.revision }),
