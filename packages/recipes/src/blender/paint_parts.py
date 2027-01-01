@@ -29,7 +29,7 @@ from prelude import (
 )
 
 SEARCH = 14  # furthest a patch of picture slides to sit on its part, in picture pixels
-NEARBY = 14  # and how far a picture may be off before a part takes a neighbour's paint
+NEARBY = 40  # and how far a picture may be off before a part takes a neighbour's paint
 BINS = 12  # shades per channel when learning which colours a part has
 JOIN = 0.14  # how close a second picture must come to the best one to blend with it
 
@@ -99,14 +99,18 @@ def flow(likely, part, mask):
     return dx[np.ix_(rows, cols)], dy[np.ix_(rows, cols)]
 
 
-def spilled(claim, part):
-    """Where a part's paint runs on from that part over another one. An eye's pupil may be as dark
-    as a brow, but it doesn't touch it."""
-    reached = part == claim
+def spilled(likely, part, mine):
+    """Where a neighbour's paint runs on over a part. An eye's pupil may be as dark as a brow, but
+    it doesn't touch it, and brown hair runs on over a brown moustache."""
+    other = (part >= 0) & (blur(mine - likely.max(0), 1) < -1.2)
+    reached = np.zeros_like(other)
+    for p in range(len(likely)):
+        beside = spread(part == p, 3, np.logical_or) & (part != p)
+        reached |= beside & other & (likely[p] > likely.max(0) - 1.5)
     for _ in range(2 * NEARBY):
         for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            reached |= slide(reached, *step) & (slide(claim, *step) == claim)
-    return reached & (part != claim)
+            reached |= slide(reached, *step) & other
+    return reached
 
 
 def carried(img, known):
@@ -153,7 +157,7 @@ if not names:
 shots, overlap, tiles = [], {}, []
 best = np.zeros(len(own), np.float32)
 for name in names:
-    pic, mask = subject(IN[name + "_url"])
+    pic, mask, whole, step = subject(IN[name + "_url"])
     rows, cols = extent(mask)
     if not len(rows) or not len(cols):
         fail(f"no subject found in the {name} picture; use a plain or transparent background")
@@ -186,10 +190,10 @@ for name in names:
     for p in range(len(parts)):
         likely[p][~spread(part == p, NEARBY, np.logical_or)] = -99
     mine = np.take_along_axis(likely, np.maximum(part, 0)[None], 0)[0]
-    good = (blur(mine - likely.max(0), 1) > -1.2) | ~spilled(likely.argmax(0), part)
-    good &= part >= 0
+    alien = spilled(likely, part, mine)
+    good = (part >= 0) & ~alien
     good &= ~spread(~inside, 2, np.logical_or)
-    solid = blur(good.astype(np.float32), 1) > 0.75
+    solid = blur((good & ~spread(alien, 3, np.logical_or)).astype(np.float32), 1) > 0.75
     cell = (
         np.clip(up.round().astype(int), 0, mask.shape[0] - 1),
         np.clip(across.round().astype(int), 0, mask.shape[1] - 1),
@@ -198,22 +202,30 @@ for name in names:
     inside = (across >= 0) & (across <= w - 1) & (up >= 0) & (up <= h - 1)
     shown = inside & (view.near > depth[cell] - 0.006 * view.tall)
     square = np.clip(normal @ view.toward, 0, 1)
+    angle = shown * square * (square > 0.12)
     drawn = np.ones_like(pic)
     for p in range(len(parts)):
         here = part == p
         sure = here & (good if here.sum() < 1500 else solid)  # an eye is all edge
         if not sure.any():
             continue
-        full = carried(slid, sure)
-        drawn[here] = full[here]
-        mine = np.nonzero(belongs == p)[0]
+        rows, cols = np.nonzero(here.any(1))[0], np.nonzero(here.any(0))[0]
+        box = tuple(slice(max(0, n[0] - 8), n[-1] + 9) for n in (rows, cols))
+        full = carried(slid[box], sure[box])
+        drawn[box][here[box]] = full[here[box]]
+        mine = np.nonzero((belongs == p) & (angle > 0))[0]
         x, y = across[mine], up[mine]
-        trust = 0.25 + 0.75 * sample(blur(sure.astype(np.float32), 1), x, y)[:, 0]
+        near = x - box[1].start, y - box[0].start
+        sure = sample(blur(sure[box].astype(np.float32), 1), *near)
+        # The whole picture has the finest detail; the small copy knows what to carry on.
+        aim = ((a + sample(d, x, y)[:, 0]) * step for a, d in ((x, dx), (y, dy)))
+        crisp = np.clip(2 * sure - 1, 0, 1)
+        colour = sample(full, *near) * (1 - crisp) + sample(whole, *aim) * crisp
         # Side pictures give way to front and back: no two pictures agree exactly at the join.
-        k = shown[mine] * square[mine] * (square[mine] > 0.12) * trust
+        k = angle[mine] * (0.25 + 0.75 * sure[:, 0])
         k *= 0.9 if name in {"left", "right"} else 1
         best[mine] = np.maximum(best[mine], k)
-        shots.append((mine, sample(full, x, y), k))
+        shots.append((mine, colour.astype(np.float32), k))
     drawn[have & ~mask] = drawn[have & ~mask] * 0.3 + np.array([0.7, 0, 0])
     drawn[mask & ~have] = [0.1, 0.25, 1]
     tiles += [pic, drawn]

@@ -104,6 +104,80 @@ def lay_out(objects):
     return list(sheets.values())
 
 
+class Model:
+    """A model's surface as plain arrays, to draw it straight on without a renderer: a second a
+    picture, where a render of the same parts takes ten."""
+
+    def __init__(self, objects):
+        corners, normals, colours, self.maps = [], [], [], []
+        depsgraph = bpy.context.evaluated_depsgraph_get()
+        for o in objects:
+            mesh = o.evaluated_get(depsgraph).to_mesh()
+            mesh.calc_loop_triangles()
+            world = np.array(o.matrix_world)
+            tri = grab(mesh.loop_triangles, "vertices", 3, np.int32)
+            loops = grab(mesh.loop_triangles, "loops", 3, np.int32)
+            if not len(tri):
+                continue
+            co = grab(mesh.vertices, "co", 3) @ world[:3, :3].T + world[:3, 3]
+            turned = grab(mesh.corner_normals, "vector", 3) @ np.linalg.inv(world[:3, :3])
+            turned /= np.maximum(np.linalg.norm(turned, axis=1, keepdims=True), 1e-9)
+            corners.append(co[tri].astype(np.float32))
+            normals.append(turned[loops].astype(np.float32))
+            # u and v into picture number n, or a flat colour and no picture.
+            paint = np.full((len(tri), 3, 3), 0.8, np.float32)
+            picture = np.full(len(tri), -1)
+            slots = grab(mesh.loop_triangles, "material_index", 1, np.int32).ravel()
+            for index, slot in enumerate(o.material_slots):
+                shader = principled(slot.material) if slot.material else None
+                if shader is None:
+                    continue
+                mine, image = slots == index, base_image(slot.material)
+                if image is not None and image.size[0] and mesh.uv_layers:
+                    uv = grab(mesh.uv_layers.active.data, "uv", 2)
+                    paint[mine, :, :2] = uv[loops[mine]]
+                    picture[mine] = len(self.maps)
+                    self.maps.append(pixels(image)[..., :3])
+                    continue
+                light = np.array(shader.inputs["Base Color"].default_value[:3])
+                curve = 1.055 * np.maximum(light, 1e-9) ** (1 / 2.4) - 0.055
+                paint[mine] = np.where(light <= 0.0031308, 12.92 * light, curve)
+            colours.append((paint, picture))
+            o.evaluated_get(depsgraph).to_mesh_clear()
+        self.corners, self.normals = np.concatenate(corners), np.concatenate(normals)
+        self.paint = np.concatenate([paint for paint, _ in colours])
+        self.picture = np.concatenate([picture for _, picture in colours])
+
+    def seen(self, name, shape, zoom, left, bottom):
+        """Its colours, lit from above the camera, and which pixels it covers: `zoom` pixels a
+        metre, with the picture's corner at `left` metres across and `bottom` up."""
+        turn = math.radians(VIEWS[name])
+        right = np.array([math.cos(turn), math.sin(turn), 0], np.float32)
+        toward = np.array([math.sin(turn), -math.cos(turn), 0], np.float32)
+        flat = np.stack([self.corners @ right - left, self.corners[..., 2] - bottom], -1)
+        away = self.corners @ toward
+        light = -0.35 * right + 0.75 * toward + np.array([0, 0, 0.56], np.float32)
+        h, w = shape
+        depth = np.full(h * w, -1e9, np.float32)
+        out = np.full((h * w, 3), 0.7, np.float32)
+        for t, yy, xx, share in cover(flat * zoom - 0.5, shape):
+            near, at = np.einsum("nk,nk->n", share, away[t]), yy * w + xx
+            front = near > depth[at]
+            order = np.nonzero(front)[0]
+            order = order[np.argsort(near[order])]  # the nearest is written last
+            t, at, share = t[order], at[order], share[order]
+            depth[at] = near[order]
+            colour = blend(self.paint, t, share)
+            for n in np.unique(self.picture[t]):
+                if n >= 0:
+                    mine, img = self.picture[t] == n, self.maps[n]
+                    u, v = (colour[mine, :2] * (img.shape[1], img.shape[0])).astype(int).T
+                    colour[mine] = img[v % img.shape[0], u % img.shape[1]]
+            facing = np.clip(blend(self.normals, t, share) @ light, 0, 1)
+            out[at] = colour * (0.45 + 0.6 * facing)[:, None]
+        return np.minimum(out, 1).reshape(h, w, 3), (depth > -1e8).reshape(shape)
+
+
 class View:
     """The model seen straight on from one side, at the size and place it has in a picture."""
 
@@ -160,14 +234,15 @@ class View:
 
 
 def subject(path, tall=1200):
-    """A picture's colours and which of its pixels show the subject, not its backdrop or shadow."""
+    """A picture's colours at about a height in pixels, which of them show the subject, not its
+    backdrop or shadow, and the whole picture, so many times as large."""
     image = bpy.data.images.load(path)
     pic = pixels(image)
     bpy.data.images.remove(image)
-    step = max(1, round(pic.shape[0] / tall))
+    whole, step = pic[..., :3], max(1, round(pic.shape[0] / tall))
     pic = pic[::step, ::step]
     if pic[..., 3].min() < 0.9:
-        return pic[..., :3], pic[..., 3] > 0.5
+        return pic[..., :3], pic[..., 3] > 0.5, whole, step
     pic = pic[..., :3]
     soft = blur(pic, 1)
     rim = np.median(np.concatenate([soft[0], soft[-1], soft[:, 0], soft[:, -1]]), 0)
@@ -186,7 +261,7 @@ def subject(path, tall=1200):
         count = out.sum()
         for _ in range(40):
             out = spread(out, 1, np.logical_or) & plain
-    return pic, ~spread(out, 2, np.logical_or)
+    return pic, ~spread(out, 2, np.logical_or), whole, step
 
 
 def extent(mask):

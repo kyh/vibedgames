@@ -14,6 +14,12 @@ const GUIDE = new URL("../../../../skills/blender/references/character.md", impo
 const views = ["front", "left", "back", "right"] as const;
 
 const measured = z.object({ views: z.record(z.string(), z.object({ overlap: z.number() })) });
+
+const rigResult = z.object({
+  animations: z.array(z.object({ animation: z.string(), seconds: z.number() })),
+  notes: z.array(z.string()),
+});
+
 const painted = z.object({ outline_overlap: z.record(z.string(), z.number()) });
 
 test(
@@ -116,6 +122,11 @@ test(
         { model_url: paint.file("model.glb"), parts_url: parts },
       );
 
+      const { animations, notes } = rigResult.parse(rigged.result);
+      const seconds = animations.find(({ animation }) => animation === "punch")?.seconds;
+      assert.ok(seconds !== undefined);
+      assert.ok(!notes.some((note) => note.includes("cut free")), notes.join("; "));
+
       await run(
         "blender-execute-code",
         "check",
@@ -147,6 +158,16 @@ for face in body.data.polygons:
         held = {item.group: item.weight for item in body.data.vertices[i].groups}
         assert held.get(arm, 0) > 0.99, (tuple(face.center), held)
 assert pads > 20, pads
+punch, seconds = rig.animation_data.nla_tracks[0].strips[0].action, ${seconds}
+found = (punch.frame_range[1] - punch.frame_range[0]) / bpy.context.scene.render.fps
+assert abs(found - seconds) < 0.05, (found, seconds)
+face, rest = [], []
+for polygon in body.data.polygons:
+    x, y, z = (body.matrix_world @ polygon.center) * scale
+    a, b, c = (body.data.uv_layers.active.data[i].uv for i in polygon.loop_indices)
+    sharp = abs((b - a).cross(c - a)) / max(polygon.area, 1e-9)
+    (face if y < -0.1 and abs(x) < 0.06 and 1.55 < z < 1.7 else rest).append(sharp)
+assert np.median(face) > 2 * np.median(rest), (np.median(face), np.median(rest))
 `,
         },
         {},

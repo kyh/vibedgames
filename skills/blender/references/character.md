@@ -16,7 +16,9 @@ It suits people, robots, armour, uniforms, cartoon and stylised figures. Use `ge
 
 ## 1. Four pictures
 
-Draw front, left, back and right, one `generate_image` call each, started together, every one from the person's own picture and never from another drawn view. Ask for: seen straight on with no perspective, standing in an A-pose with the arms away from the body and the legs apart, fingers visible, mouth closed, the whole figure in the frame, even light, plain light grey background, no shadow on the ground. Name every item, its colour and which side it is on.
+When the person's picture is already a straight front view with the arms clear of the body, it is the front: use it unchanged. A redrawn front changes the face and the hat, and everything after copies the change.
+
+Draw the other views, one `generate_image` call each, started together, every one from the person's own picture and never from another drawn view. Ask for: seen straight on with no perspective, standing in an A-pose with the arms away from the body and the legs apart, fingers visible, mouth closed, the whole figure in the frame, even light, plain light grey background, no shadow on the ground. Name every item, its colour and which side it is on.
 
 Put them side by side. The same item must sit at the same height in all of them. Redraw the one that disagrees.
 
@@ -57,6 +59,11 @@ What makes it good:
 - **The outline is most of the likeness.** Give the torso and the head 8 to 12 cuts, and add one wherever the outline changes direction.
 - **Model what sticks out, and leave what is flat to the pictures.** Buttons, straps, lapels, eyebrows, lids, cuffs, soles and armour panels are parts. Stains, weave, stitching and pupils are paint.
 - **A face is 15 to 25 parts**: skull, nose tip, nostrils, bridge, cheeks, chin, lips, a lid above and below each eye, ears with a rim, all fused at `voxel=.003`. Eyes are their own white balls set behind the lids. Then eyebrows, and hair as a cap with 20 to 50 `limb` locks over it, their ends thin.
+- **Put the eyes, brows, nose and mouth on the picture's own numbers**, and give the jaw and the cheeks a cut each: a jaw as wide as the cheeks turns a young or soft face hard. A feature 1 cm off loses the likeness that a perfect outline can't bring back.
+- **Hair, a beard or a ponytail is many locks, never one solid.** Lay wide flat ones (`flat=.4`) in two or three layers, overlapping, in different lengths, each bending the way the picture's do, with thin ends that stand clear of the outline. A ponytail or a beard takes 12 to 25. A long beard also hangs in front of the chest, so straps show on both sides of it.
+- **Armour is `block`, not `loft`.** Edges stay straight and crisp with a low `bevel` (.003 to .005) and a cut only where the surface turns. Make each panel its own part, standing 5 to 10 mm off what is under it. Helmets too: flat faces for the brow, cheeks and jaw, not a ball.
+- **A wide sleeve, a skirt or a sash is an open tube with a `thick` rim** of 1 cm or more, that widens up to its last cut, with `wave` for its folds. Thinner cloth looks like paper.
+- **A hat gets a cut at every change of its outline**, like the torso: brim, band, where it swells, its widest point, the top.
 - **A hand is a palm, a thumb and the right number of fingers**, each a `limb` with a slight curl, fused at `voxel=.003`. Match the side picture for how thick it is.
 - **Parts overlap.** Push a sleeve's top well inside the torso, a neck into the collar, a leg up inside the skirt. Then nothing opens when it moves.
 - **Neighbours need clearly different colours**, also where the picture has two shades of one: the painter tells parts apart by colour. Two parts of one material share a colour.
@@ -155,13 +162,16 @@ for s, E in ((1, "Left"), (-1, "Right")):  # their left is +x
 
 1. `blender_look` with `mode: "angles"`, and once more with `target` on the head. Look for parts that float, sink in or point the wrong way.
 2. `blender_export` as GLB. Keep this URL: it is `model_url` here and `parts_url` for the rig.
-3. `blender_measure` with the pictures and that `model_url`. Red is where the model sticks out, blue where it falls short, and `sticks_out` lists `[height, left edge, right edge]` in metres at 20 heights, as the picture shows left and right, minus where it falls short. Correct the cuts by those numbers.
-4. Repeat until the front overlaps by 0.93 or more and the other views by 0.88. Then check the face once more with `area`: an outline says nothing about where the eyes are.
+3. `blender_measure` with the pictures and that `model_url`. Under the pictures it draws the model on the same grid. In the pictures red is where the model sticks out, blue where it falls short, and `sticks_out` lists `[height, left edge, right edge]` in metres at 20 heights, as the picture shows left and right, minus where it falls short. Correct the cuts by those numbers.
+4. Repeat until the front overlaps by 0.93 or more and the other views by 0.88.
+5. Do the same on the head with `area`, front and side in separate calls, and read both rows: each eye, brow, nostril, mouth corner and hairline must sit at the same numbers in the model as in the picture above it. Then the chest and one hand. An outline says nothing about any of these, and this is where most of the likeness is won.
 
 ## 5. Finish
 
 1. `blender_low_poly` with the exported GLB, `triangles: 30000`, `size: 2048`, `matte: true`, `drop_hidden: true`.
-2. `blender_repaint` with that result, the four pictures and `by_part: true`. Look at `fit.png` and at close renders of the face from the front and at three-quarters.
+2. `blender_repaint` with that result, the four pictures and `by_part: true`. Parts named `@Head` get extra texture for the face. Look at `fit.png` and at close renders of the face from the front and at three-quarters.
 3. A part that took the wrong paint has too similar a colour to its neighbour, or sits too far from its place in the picture. Fix the script and run steps 1 and 2 again. A small smear goes away with `only_changes`.
 4. `blender_rig` with the painted GLB, `parts_url`, `height_meters` and the clips. Look at `preview.png`: a gap or a stretch is a wrong `@` list or a part that doesn't reach far enough inside its neighbour.
 5. `asset_optimize` for the game.
+
+A long robe or coat follows the legs stiffly after the rig; [`clothes.md`](../modules/clothes.md) gives the cloth its own bones. An upload link works for 15 minutes: after that the upload fails and the next job runs the old script, so ask for a new one.
