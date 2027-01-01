@@ -43,7 +43,9 @@ JOIN = 0.14  # how close a second picture must come to the best one to blend wit
 REACH = 0.04  # how far off a neighbouring part still darkens a crease, as a share of the height
 MARK = 0.04  # how much darker than around it a side picture may paint what the front shows too
 CHECK = 8  # how far apart the spots of a pattern lie at most, in picture pixels
+FLAT = 0.93  # the share of an unpainted model that has one of its parts' flat colours
 SMALL = 1500  # pixels; an eye, a button
+SHINE = 0.02  # the light a matte surface mirrors in a studio, whatever its colour (linear)
 TONE = 1 / 75  # over how much of the height the tone of one picture passes into the next one's
 
 
@@ -208,6 +210,15 @@ def mirrored_in(img, known):
     return np.where(reach[..., None], img[y, x], img), known | reach
 
 
+def without_shine(colour):
+    """A picture's colour includes the faint light that even matte cloth mirrors, and a renderer
+    adds that again: black cloth would turn grey. Taken off gently, so dark folds keep their
+    detail."""
+    light = np.where(colour <= 0.04045, colour / 12.92, ((colour + 0.055) / 1.055) ** 2.4)
+    light -= SHINE * (1 - np.exp(-light / SHINE))
+    return np.where(light <= 0.0031308, light * 12.92, 1.055 * light ** (1 / 2.4) - 0.055)
+
+
 class Tone:
     """Colours averaged over the space around a point, by weight. Space that holds no paint takes
     it from ever wider surroundings."""
@@ -297,8 +308,13 @@ normal = np.concatenate([s["normal"][s["used"]] for s in sheets])
 normal /= np.linalg.norm(normal, axis=1, keepdims=True) + 1e-9
 own = np.concatenate([s["old"][s["used"]][:, :3] for s in sheets])
 parts = palette(own)
-if len(parts) > 40:
-    fail("the model is already painted; `blender project-texture` puts pictures on a painted model")
+flat = distances(own[::7], parts).min(0) < 0.05
+if len(parts) > 40 or flat.mean() < FLAT:
+    fail(
+        "by_part tells the parts apart by their flat colours, and these parts are already painted. "
+        "Give each part one plain colour and decimate again. To put pictures on a painted model, "
+        "leave by_part out"
+    )
 belongs = nearest(own, parts)
 # The front comes last: the other pictures show best which parts are patterned.
 names = [name for name in ("back", "left", "right", "front") if IN.get(name + "_url")]
@@ -476,7 +492,7 @@ for p in patterned:
 # The pictures have their own shading, but where none of them shows a spot it would look bare. Not
 # too dark: a raised arm or chin brings such spots into the light.
 seen = np.clip(faced * (weight > 0) / 0.3, 0, 1)[:, None]
-done = np.clip(done, 0, 1)
+done = without_shine(np.clip(done, 0, 1))
 
 start = 0
 for sheet in sheets:

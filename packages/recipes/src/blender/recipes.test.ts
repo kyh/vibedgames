@@ -1055,10 +1055,21 @@ for before, after in zip(${JSON.stringify(Object.values(pictures))}, ${JSON.stri
     low = slice(int(h * .1), int(h * .28)), slice(int(w * .4), int(w * .6))
     dark = [(picture[low].mean(-1) < 0.4).mean() for picture in (old, new)]
     assert dark[1] > 0.6 * dark[0], ("the checks are gone", before, dark)
+    black = [np.percentile(picture[low].mean(-1), 10) for picture in (old, new)]
+    assert black[1] < 0.75 * black[0], ("a renderer would add its shine twice", before, black)
     high = slice(int(h * .6), int(h * .9)), slice(int(w * .42), int(w * .58))
     stain = [(picture[high][..., 2] < 0.45).sum() for picture in (old, new)]
     assert stain[0] > 800 and stain[1] > 0.75 * stain[0], ("the stain shrank", before, stain)
 `,
+    );
+
+    await assert.rejects(
+      runRecipe("project-texture", {
+        params: { by_part: true },
+        files: { ...pictures, model_url: glb.path },
+        out: at("checked-again"),
+      }),
+      /already painted/u,
     );
   });
 
