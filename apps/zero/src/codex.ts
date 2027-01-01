@@ -174,6 +174,9 @@ const itemActivity: (item: CodexItem | null, started: boolean) => Activity | nul
 export const runCodex: (opts: RunOptions) => Promise<RunResult> = async (opts) => {
   const args = ["exec", "--json", "--skip-git-repo-check", "--model", opts.model];
 
+  // WARNING: a login shell rebuilds PATH from the user's profile and can find an older vg than Zero's.
+  args.push("-c", "allow_login_shell=false");
+
   if (opts.effort !== undefined) {
     args.push("-c", `model_reasoning_effort=${opts.effort}`);
   }
