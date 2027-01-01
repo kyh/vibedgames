@@ -27,7 +27,7 @@ One agent, Zero, runs the studio, and the rest do the work:
   itself, and never waits for you.
 - **Agents work at the same time.** Each has a thread: one goal, a Claude Code or Codex session that
   it resumes, and its own Git worktree. It may start subagents. `--threads` sets how many run at once
-  (4 by default). Until the first playable build lands, only one engineer works at a time.
+  (4 by default). Until the first engineer reports, no other engineer starts.
 - **Code guards the game, not an agent.** Work lands one thread at a time, and only when `typecheck`
   and `build` pass on it merged with the game. A build goes live only after four critics who
   see it for the first time each gave it 8 out of 10 or more in every part, with no blockers.
@@ -218,8 +218,8 @@ and decides what may be published.
 | `qa`       | 🔎 Critic: the breaker    | Tries to break it, and to win without looking                            |
 | `shipper`  | 🚀 Shipper                | Only with your approval: `vg deploy ./dist` → `{slug}.vibedgames.com`    |
 
-The playbook starts with concept, spec and look, and a skeptic who picks them apart. Then one engineer builds the whole
-game with plain stand-ins. From there two or three threads work at a time, each on
+The playbook starts with a concept. An engineer builds its main action as a plain toy while the spec is
+written and then the look, and a skeptic plays it and picks the plan apart. Then the same engineer builds the whole game with plain stand-ins. From there two or three threads work at a time, each on
 its own files. A review comes once a full run has its real art and sound, then
 fixes until it passes, and more rounds after that. There is no last step.
 
