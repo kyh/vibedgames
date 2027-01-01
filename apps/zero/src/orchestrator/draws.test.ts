@@ -42,7 +42,7 @@ test("a new game starts from three draws that share nothing", () => {
   assert.doesNotMatch(conceptDraws(), /undefined/u);
 });
 
-test("only the creative director sees the draws, and only until there is a concept", (t) => {
+test("only the designer sees the draws, and only until there is a concept", (t) => {
   const bb = blackboard(tempDir(t));
   const draws = conceptDraws();
 
@@ -55,8 +55,8 @@ test("only the creative director sees the draws, and only until there is a conce
       thread: thread(role),
     }).includes(draws);
 
-  assert.equal(sees("creative"), true);
-  assert.equal(sees("designer"), false);
-  assert.equal(sees("creative", { phase: "production" }), false);
-  assert.equal(sees("creative", { inspiration: { appid: 1, name: "A game" } }), false);
+  assert.equal(sees("designer"), true);
+  assert.equal(sees("engineer"), false);
+  assert.equal(sees("designer", { phase: "production" }), false);
+  assert.equal(sees("designer", { inspiration: { appid: 1, name: "A game" } }), false);
 });

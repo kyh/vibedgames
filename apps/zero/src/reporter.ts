@@ -80,7 +80,7 @@ export const spendNote = ({
 };
 
 const addressOf = (setup: RunSetup) =>
-  setup.named ? `${setup.slug}.vibedgames.com` : "the name the creative director picks";
+  setup.named ? `${setup.slug}.vibedgames.com` : "the name Zero picks";
 
 const deployNote = (setup: RunSetup) => {
   if (setup.noShip) {
@@ -99,7 +99,7 @@ const banner = (setup: RunSetup) => {
     [
       `🎮 Vibedgames Zero — autonomous game agent`,
       ``,
-      `Game:      ${setup.slug}${setup.named ? "" : " (the creative director names it)"}`,
+      `Game:      ${setup.slug}${setup.named ? "" : " (Zero names it)"}`,
       `Idea:      ${setup.idea || "(from the project, context or Steam wishlist)"}`,
       `Model:     ${setup.model} (via ${setup.runner})`,
       `Game dir:  ${setup.workspace}`,

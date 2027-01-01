@@ -187,7 +187,10 @@ export class BlenderScenes extends DurableObject<Env> {
 
     if (action === "create" || action === "fork") {
       if (this.sql.exec("SELECT 1 FROM scenes LIMIT 100").toArray().length >= 100) {
-        return new Response("Delete an unused scene first.", { status: 400 });
+        return new Response(
+          "This account has 100 scenes, the most it can hold, so the arguments are fine. Ask the person which scene to delete, or build in Blender on this computer (blender skill, references/local.md).",
+          { status: 400 },
+        );
       }
 
       const key = crypto.randomUUID();

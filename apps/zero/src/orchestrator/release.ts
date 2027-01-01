@@ -72,7 +72,7 @@ export const releaseNote = (state: AgentState, candidate: string | null, noShip:
   }
 
   if (!state.named) {
-    return `${live} It needs a name first, which a creative thread gives it.`;
+    return `${live} It needs a name first, which the designer gives it.`;
   }
 
   return candidate === null

@@ -1055,9 +1055,196 @@ for before, after in zip(${JSON.stringify(Object.values(pictures))}, ${JSON.stri
     low = slice(int(h * .1), int(h * .28)), slice(int(w * .4), int(w * .6))
     dark = [(picture[low].mean(-1) < 0.4).mean() for picture in (old, new)]
     assert dark[1] > 0.6 * dark[0], ("the checks are gone", before, dark)
+    black = [np.percentile(picture[low].mean(-1), 10) for picture in (old, new)]
+    assert black[1] < 0.75 * black[0], ("a renderer would add its shine twice", before, black)
     high = slice(int(h * .6), int(h * .9)), slice(int(w * .42), int(w * .58))
     stain = [(picture[high][..., 2] < 0.45).sum() for picture in (old, new)]
     assert stain[0] > 800 and stain[1] > 0.75 * stain[0], ("the stain shrank", before, stain)
+`,
+    );
+
+    await assert.rejects(
+      runRecipe("project-texture", {
+        params: { by_part: true },
+        files: { ...pictures, model_url: glb.path },
+        out: at("checked-again"),
+      }),
+      /already painted/u,
+    );
+  });
+
+  test("eyes and hair drawn on a face stay, dark as the hair beside them, and stay in place", async () => {
+    await execute(
+      "faced",
+      `
+from parts import *
+clear()
+SKIN, HAIR, COAT = paint("skin", "#c89070"), paint("hair", "#1c1512"), paint("coat", "#4060a0")
+box("head@Head", (-.15, .15), (-.15, .15), (1.4, 1.8), SKIN)
+box("hair@Head", (-.18, .18), (-.1, .19), (1.45, 1.86), HAIR)
+box("lock@Head", (-.15, -.11), (-.17, -.1), (1.5, 1.82), HAIR)
+box("coat", (-.3, .3), (-.2, .2), (0, 1.4), COAT)
+bpy.ops.export_scene.gltf(filepath=${py("faced-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 512, triangles: 500 },
+      files: { model_url: at("faced-parts.glb") },
+      out: at("faced-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (url: string, name: string) => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 768, transparent: false, view: "front" },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const front = await seen(model.path, "faced-front");
+
+    await execute(
+      "eyed",
+      `
+import bpy
+import numpy as np
+image = bpy.data.images.load(${JSON.stringify(front)})
+w, h = image.size
+px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+skin = np.abs(px[..., :3] - np.array([0xc8, 0x90, 0x70]) / 255).max(-1) < 0.05
+rows, cols = np.nonzero(skin)
+low, tall = rows.min(), np.ptp(rows)
+left, wide = cols.min(), np.ptp(cols)
+for start, end, foot in ((0, .38, .62), (.6, .85, .62), (0, .7, .2)):  # two eyes, and hair across a cheek
+    mark = slice(low + int(tall * foot), low + int(tall * (foot + .08))), slice(left + int(wide * start), left + int(wide * end))
+    px[mark][..., :3] = np.array([0x1c, 0x15, 0x12]) / 255
+image.pixels.foreach_set(px.ravel())
+image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, model_url: model.path },
+      out: at("faced-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+    const shown = await seen(glb.path, "faced-after");
+
+    await execute(
+      "eyes-compared",
+      `
+import bpy
+import numpy as np
+def dark(path):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)[..., :3].mean(-1)
+    rows, cols = np.nonzero(px < 0.9)
+    low, high = int(h * .5), int(h * .93)
+    middle = (cols.min() + cols.max()) // 2
+    return px[low:high, middle - int(h * .045) : middle + int(h * .07)] < 0.25
+old, new = dark(${JSON.stringify(front)}), dark(${JSON.stringify(shown)})
+kept = (old & new).sum() / old.sum()
+assert old.sum() > 300 and kept > 0.75, ("the eyes or the hair are gone or moved", old.sum(), kept)
+`,
+    );
+  });
+
+  test("a seam between two parts of one colour stays as straight as it was drawn", async () => {
+    await execute(
+      "seamed",
+      `
+from parts import *
+clear()
+COAT, FLAP, SKIN = paint("coat", "#dccfc4"), paint("flap", "#f3ebe2"), paint("skin", "#c07850")
+box("coat", (-.3, .3), (-.2, .2), (0, 1.4), COAT)
+box("flap", (-.08, .22), (-.21, -.19), (.05, 1.35), FLAP)
+box("head@Head", (-.15, .15), (-.15, .15), (1.4, 1.8), SKIN)
+bpy.ops.export_scene.gltf(filepath=${py("seamed-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 512, triangles: 500 },
+      files: { model_url: at("seamed-parts.glb") },
+      out: at("seamed-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (url: string, name: string) => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 768, transparent: false, view: "front" },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const front = await seen(model.path, "seamed-front");
+
+    await execute(
+      "stained",
+      `
+import bpy
+import numpy as np
+image = bpy.data.images.load(${JSON.stringify(front)})
+w, h = image.size
+px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+flat = px[..., :3].copy()
+near = lambda colour: np.abs(flat - np.array(colour) / 255).max(-1) < 0.04
+coat, flap = near((0xdc, 0xcf, 0xc4)), near((0xf3, 0xeb, 0xe2))
+chance = np.random.RandomState(4)
+stains = np.kron(chance.rand(h // 24 + 1, w // 24 + 1) ** 3, np.ones((24, 24)))[:h, :w, None]
+px[coat | flap, :3] = (np.array([0.92, 0.88, 0.82]) - np.array([0.1, 0.3, 0.55]) * stains)[coat | flap]
+seam = np.nonzero(flap)[1].min() - 9  # drawn a little beside the model's own edge
+rows = np.nonzero(flap)[0]
+px[rows.min() : rows.max(), seam : seam + 3, :3] = 0.25
+image.pixels.foreach_set(px.ravel())
+image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, model_url: model.path },
+      out: at("seamed-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+    const shown = await seen(glb.path, "seamed-after");
+
+    await execute(
+      "seams-compared",
+      `
+import bpy
+import numpy as np
+def wander(path):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)[..., :3].mean(-1)
+    band = px[int(h * .2) : int(h * .65), int(w * .4) : int(w * .5)]
+    return band.argmin(1).std(), band.min(1).max()
+old, new = wander(${JSON.stringify(front)}), wander(${JSON.stringify(shown)})
+assert old[0] < 0.1 and new[0] < 0.5 and new[1] < 0.6, ("the seam bends or fades", old, new)
 `,
     );
   });

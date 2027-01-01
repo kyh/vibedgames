@@ -5,6 +5,8 @@ import type { CriticRole, RoleName } from "../agents.ts";
 import { defineCommand } from "../cli.ts";
 import { zeroHome, zeroThread } from "../env.ts";
 import { log } from "../log.ts";
+import { path } from "../node-path.ts";
+import { goalSkillsNote, skillNames } from "../skills.ts";
 import { blackboard } from "../state.ts";
 import { remember } from "./memory.ts";
 import { hasStore, openStore } from "./store.ts";
@@ -13,7 +15,6 @@ import { REVIEW_ASKED } from "./review.ts";
 import { passes } from "./verdict.ts";
 
 const STARTABLE: readonly RoleName[] = [
-  "creative",
   "designer",
   "visual",
   "skeptic",
@@ -95,7 +96,26 @@ const threadFrom = (store: Store, raw: string) => {
   );
 };
 
-const startThread = (store: Store, role: string, title: string) => {
+/** The skills folder that Zero found for this run, as agents read it. */
+export const SKILLS_DIR = "skills";
+
+const BUILDERS = new Set<RoleName>(["engineer", "artist", "sound"]);
+
+const skillsNote = (store: Store, raw: string) => {
+  const dir = store.meta(SKILLS_DIR);
+  const known = new Set(skillNames(path.resolve(zeroHome() ?? "", dir)));
+  const names = raw.split(/[\s,]+/u).filter((name) => name !== "");
+  const unknown = names.filter((name) => !known.has(name));
+
+  return unknown.length === 0
+    ? goalSkillsNote(names, dir)
+    : fail(`There is no skill called ${unknown.join(", ")}. There are: ${[...known].join(", ")}.`);
+};
+
+const startThread = (
+  store: Store,
+  { role, skills, title }: { role: string; skills: string; title: string },
+) => {
   const known = STARTABLE.find((name) => name === role);
 
   if (known === undefined) {
@@ -110,7 +130,13 @@ const startThread = (store: Store, role: string, title: string) => {
     fail("Give the thread a short --title.");
   }
 
-  const goal = textFrom("", "the goal");
+  if (BUILDERS.has(known) && skills.trim() === "") {
+    fail(
+      "Say with --skills which skills this work needs, such as `--skills game-feel,vfx`: the ones on the Skills lines of the milestone and the sections it builds.",
+    );
+  }
+
+  const goal = `${textFrom("", "the goal")}${skillsNote(store, skills)}`;
   const id = store.addThread({ goal, role: known, title: title.trim() });
 
   log.log(`Started t${id}. Zero runs it as soon as there is room.`);
@@ -126,9 +152,13 @@ const refuseClosed = (thread: Thread) => {
   }
 };
 
-const sendTo = (store: Store, thread: Thread) => {
+const sendTo = (store: Store, thread: Thread, skills: string) => {
   refuseClosed(thread);
-  store.addMessage({ author: "zero", body: textFrom("", "the message"), thread: thread.id });
+  store.addMessage({
+    author: "zero",
+    body: `${textFrom("", "the message")}${skillsNote(store, skills)}`,
+    thread: thread.id,
+  });
   log.log(
     thread.state === "working" || thread.state === "landing"
       ? `t${thread.id} is working. It gets this when its turn ends.`
@@ -166,6 +196,11 @@ export const threadCommand = defineCommand({
     action: { description: "start, send, read, stop or resolve.", type: "positional" },
     id: { description: "The thread, for all but start.", required: false, type: "positional" },
     role: { default: "", description: `For start: ${STARTABLE.join(", ")}.`, type: "string" },
+    skills: {
+      default: "",
+      description: "For start and send: the skills this work needs, with commas between them.",
+      type: "string",
+    },
     title: { default: "", description: "For start: a few words.", type: "string" },
   },
   meta: {
@@ -178,7 +213,11 @@ export const threadCommand = defineCommand({
       const action = args.positional("action");
 
       if (action === "start") {
-        startThread(store, args.option("role"), args.option("title"));
+        startThread(store, {
+          role: args.option("role"),
+          skills: args.option("skills"),
+          title: args.option("title"),
+        });
 
         return;
       }
@@ -187,7 +226,7 @@ export const threadCommand = defineCommand({
 
       switch (action) {
         case "send": {
-          sendTo(store, thread);
+          sendTo(store, thread, args.option("skills"));
 
           return;
         }

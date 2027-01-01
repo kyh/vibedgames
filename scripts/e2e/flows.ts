@@ -488,7 +488,7 @@ export const FLOWS = {
       await page.getByRole("link", { exact: true, name: "Docs" }).click();
       await page.getByRole("link", { exact: true, name: "MCP tools" }).first().click();
       await page.waitForURL("**/docs#mcp-tools");
-      const found = [await see(page, "Publish and manage games")];
+      const found = [await see(page, "Deploy and browse")];
       await page.getByRole("link", { exact: true, name: "About" }).click();
       found.push(await see(page, "The right vocabulary"));
       await page.getByRole("link", { exact: true, name: "Contact" }).click();

@@ -10,7 +10,8 @@ import { createAuth } from "@repo/service/identity/auth";
 import { MAX_RPC_BODY_BYTES } from "@repo/service/generate/limits";
 import { z } from "zod";
 
-import { installMcp } from "#/content/install.ts";
+import { mcpToolsTable } from "#/content/mcp-tools.ts";
+import { parseInline } from "#/lib/doc.ts";
 
 import { handleMcpRequest } from "./mcp.ts";
 import type { McpApps } from "./mcp-gallery.ts";
@@ -242,10 +243,15 @@ describe("mcp endpoint", () => {
     }
   });
 
-  test("/install/mcp names every tool, each once", async () => {
+  test("the table on /docs and /install/mcp names every tool, each once", async () => {
     const tools = await listTools();
     const live = tools.map((tool) => tool.name).toSorted();
-    const named = installMcp.features.cards.flatMap((card) => card.tools ?? []).toSorted();
+
+    const named = mcpToolsTable.groups
+      .flatMap(({ rows }) => rows.flatMap((cells) => parseInline(cells[2] ?? "")))
+      .flatMap((node) => (node.kind === "code" ? [node.text] : []))
+      .toSorted();
+
     assert.deepStrictEqual(named, live);
   });
 

@@ -17,6 +17,10 @@ const log = path.join(studio, thread === 0 ? "wakes.log" : "prompts.log");
 const CUT_OFF =
   /(?:--disable apps|-c apps\._default\.enabled=false .*-c apps\.connector_openai_video_tool\.enabled=true) --disable plugins --disable computer_use --disable memories -c mcp_servers\.mailbox\.enabled=false/u;
 
+const SPEC = ["M1", "M2"]
+  .map((name) => `### ${name}: Play\n\n- **Skills:** \`game-feel\`\n- **Proof:** it runs\n`)
+  .join("\n");
+
 const emit = (event: JsonValue) => {
   process.stdout.write(`${JSON.stringify(event)}\n`);
 };
@@ -29,7 +33,10 @@ const git = (...args: string[]) => {
 };
 
 const start = (role: string, title: string) => {
-  vgz(["thread", "start", "--role", role, "--title", title], `Do "${title}" with \`care\`.`);
+  vgz(
+    ["thread", "start", "--role", role, "--title", title, "--skills", "vfx"],
+    `Do "${title}" with \`care\`.`,
+  );
 };
 
 const meet = (other: number) => {
@@ -51,20 +58,23 @@ const orchestrate = () => {
   if (prompt.includes("The user wrote:\n> make it blue")) {
     vgz(["say"], "Blue it is.");
     vgz(["review"]);
-  } else if (prompt.includes("None yet.\n\n## Last review")) {
+  } else if (
+    prompt.includes("None yet.\n\n## Last review") ||
+    prompt.includes('t1 (designer, "Game design document") reported')
+  ) {
     vgz(["say"], "Building the first playable.");
     start("engineer", "First playable");
-  } else if (prompt.includes('t1 (engineer, "First playable") reported')) {
+  } else if (prompt.includes('(engineer, "First playable") reported')) {
     if (wide) {
       start("engineer", "Enemies");
       start("engineer", "Trees");
     } else {
       vgz(["review"]);
     }
-  } else if (prompt.includes('t5 (qa, "Break it") reported') && !prompt.includes("t6 ·")) {
+  } else if (prompt.includes('t6 (qa, "Break it") reported') && !prompt.includes("t7 ·")) {
     start("engineer", "Enemies");
     start("artist", "Trees");
-  } else if ((wide ? /t2 · idle[^]*t3 · idle/u : /t6 · idle[^]*t7 · idle/u).test(prompt)) {
+  } else if ((wide ? /t3 · idle[^]*t4 · idle/u : /t7 · idle[^]*t8 · idle/u).test(prompt)) {
     vgz(["say"], "Both landed.");
   }
 
@@ -87,7 +97,9 @@ const work = () => {
 
   if (prompt.includes("You are publishing")) {
     writeFileSync("vibedgames.json", JSON.stringify({ slug: "tiny" }));
-  } else if (thread === 1) {
+  } else if (prompt.includes("game-design-doc") && !existsSync(path.join(studio, "spec.md"))) {
+    writeFileSync(path.join(studio, "spec.md"), SPEC);
+  } else if (prompt.includes("Your goal: First playable")) {
     writeFileSync(
       "package.json",
       JSON.stringify({ name: "tiny", scripts: { build: "node build.mjs" } }),

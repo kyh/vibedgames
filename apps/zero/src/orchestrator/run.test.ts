@@ -101,7 +101,7 @@ describe("the orchestrator", { concurrency: true }, () => {
 
     steer(blackboard(game), "make it blue");
     await run.until("Zero: Blue it is.");
-    await run.until("Finished t11.");
+    await run.until("Finished t12.");
     await run.until("ready to publish");
 
     vgz("approve", "tiny");
@@ -122,25 +122,27 @@ describe("the orchestrator", { concurrency: true }, () => {
     assert.deepEqual(
       threads.map(({ id, role, state }) => `${id} ${role} ${state}`),
       [
-        "1 engineer idle",
-        "2 player idle",
-        "3 look idle",
-        "4 feel idle",
-        "5 qa idle",
-        "6 engineer idle",
-        "7 artist idle",
-        "8 player idle",
-        "9 look idle",
-        "10 feel idle",
-        "11 qa idle",
-        "12 shipper resolved",
+        "1 designer idle",
+        "2 engineer idle",
+        "3 player idle",
+        "4 look idle",
+        "5 feel idle",
+        "6 qa idle",
+        "7 engineer idle",
+        "8 artist idle",
+        "9 player idle",
+        "10 look idle",
+        "11 feel idle",
+        "12 qa idle",
+        "13 shipper resolved",
       ],
     );
-    assert.ok(threads.slice(5, 7).some(({ turns }) => turns === 2));
+    assert.ok(threads.slice(6, 8).some(({ turns }) => turns === 2));
     assert.ok(threads.every(({ tokens, turns }) => tokens === 10 * turns));
     assert.ok(existsSync(threads[0]?.folder ?? ""));
+    assert.match(threads[1]?.goal ?? "", /Open each in full[^]*vfx\/SKILL\.md$/u);
 
-    assert.match(vgz("status", "tiny"), /t6 idle · engineer · Enemies/u);
+    assert.match(vgz("status", "tiny"), /t7 idle · engineer · Enemies/u);
   });
 
   it("lets engineers work at the same time once the first playable has landed", async () => {
@@ -159,7 +161,7 @@ describe("the orchestrator", { concurrency: true }, () => {
 
   it("resumes a stopped game, and tells no agent command to a person", async () => {
     const { game, start, vgz } = makeStudio();
-    const first = start("--idea", "a tiny game", "--max-cycles", "1");
+    const first = start("--idea", "a tiny game", "--max-cycles", "2");
 
     await first.until("Zero: This is where it stands.");
     await first.closed;
@@ -168,9 +170,9 @@ describe("the orchestrator", { concurrency: true }, () => {
       /Agent turns left before this run ends: 1\./u,
     );
 
-    const second = start("--max-cycles", "2");
+    const second = start("--max-cycles", "3");
 
-    await second.until("t2 player");
+    await second.until("t3 player");
     await second.closed;
 
     assert.throws(() => vgz("say", "hello"), /Command failed/u);

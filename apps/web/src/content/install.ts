@@ -1,3 +1,4 @@
+import { mcpToolsTable } from "#/content/mcp-tools.ts";
 import type { Doc } from "#/lib/doc.ts";
 import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
 import type { Landing } from "#/lib/landing.ts";
@@ -57,28 +58,31 @@ export const installCli: Landing = {
     ],
   },
   features: {
-    cards: [
-      {
-        text: "Scaffold a Phaser, three.js or React Three Fiber game, with the playbooks for game feel, level design, balance and onboarding, and finished effects to copy in.",
-        title: "Build",
-        tools: ["vg new", "vg skills", "vg references"],
-      },
-      {
-        text: "Sprites, tilesets, 3D models, music, sound effects and voice, from the same terminal.",
-        title: "Art and audio",
-        tools: ["vg generate", "vg asset", "vg blender"],
-      },
-      {
-        text: "Shared, host-authoritative state with a hook and a room name.",
-        title: "Multiplayer",
-        tools: ["@vibedgames/multiplayer"],
-      },
-      {
-        text: "Live at `{slug}.vibedgames.com`, or packaged for itch.io, the App Store and Google Play.",
-        title: "Ship",
-        tools: ["vg deploy", "vg distribute"],
-      },
-    ],
+    content: {
+      kind: "cards",
+      items: [
+        {
+          text: "Scaffold a Phaser, three.js or React Three Fiber game, with the playbooks for game feel, level design, balance and onboarding, and finished effects to copy in.",
+          title: "Build",
+          tools: ["vg new", "vg skills", "vg references"],
+        },
+        {
+          text: "Sprites, tilesets, 3D models, music, sound effects and voice, from the same terminal.",
+          title: "Art and audio",
+          tools: ["vg generate", "vg asset", "vg blender"],
+        },
+        {
+          text: "Shared, host-authoritative state with a hook and a room name.",
+          title: "Multiplayer",
+          tools: ["@vibedgames/multiplayer"],
+        },
+        {
+          text: "Live at `{slug}.vibedgames.com`, or packaged for itch.io, the App Store and Google Play.",
+          title: "Ship",
+          tools: ["vg deploy", "vg distribute"],
+        },
+      ],
+    },
     docHeading: "What your agent gets",
     heading: "Everything a studio does,\none install away.",
   },
@@ -192,129 +196,7 @@ export const installMcp: Landing = {
     ],
   },
   features: {
-    cards: [
-      {
-        text: "The game-studio playbooks, starting with `game-playbook`. Clients with MCP's skills extension load them directly.",
-        title: "Skills",
-        tools: ["skills"],
-      },
-      {
-        text: "Prefabs, which are finished code such as effects, to copy into a three.js or Phaser game, rigged 3D models to load, and captures of games to study. [Browse them](/references).",
-        title: "References",
-        tools: ["references_search", "references_get"],
-      },
-      {
-        text: "Sprites, 3D models, music, sound effects and voice on default models.",
-        title: "Game art and audio",
-        tools: [
-          "generate_image",
-          "generate_video",
-          "generate_3d",
-          "generate_music",
-          "generate_sound",
-          "generate_speech",
-          "generate_remove_background",
-        ],
-      },
-      {
-        text: "Cut a pose board or a video into frames, check and pack them, and keep manifests in line.",
-        title: "Sprites and sheets",
-        tools: [
-          "asset_video_to_sheet",
-          "asset_slice_spritesheet",
-          "asset_normalize_canvas",
-          "asset_pack_spritesheet",
-          "asset_inspect_image",
-          "asset_sprite_prompt",
-          "asset_sprite_presets",
-          "asset_sprite_baseline",
-          "asset_manifest_check",
-          "asset_manifest_export_json",
-        ],
-      },
-      {
-        text: "Snap pixel art to its grid, key out backgrounds, scale, and compare a capture with its reference.",
-        title: "Pixel art and images",
-        tools: [
-          "asset_pixel_snapper",
-          "asset_chroma_clean",
-          "asset_scale_image",
-          "asset_inspect_aseprite",
-          "asset_compare_reference",
-          "asset_align_framing",
-        ],
-      },
-      {
-        text: "Inspect, slim and render 3D models.",
-        title: "3D models",
-        tools: [
-          "asset_inspect_model",
-          "asset_optimize",
-          "asset_texture_compress",
-          "asset_render_model",
-        ],
-      },
-      {
-        text: "Level sound, turn frames into video, probe video and render a trailer.",
-        title: "Video and audio",
-        tools: [
-          "asset_audio_master",
-          "asset_frames_to_video",
-          "asset_inspect_video",
-          "asset_trailer_render",
-        ],
-      },
-      {
-        text: "A private cloud scene to build, preview and export, with Poly Haven to import from.",
-        title: "Blender",
-        tools: [
-          "blender_session",
-          "blender_execute_code",
-          "blender_search_assets",
-          "blender_import_asset",
-          "blender_get_scene_info",
-          "blender_preview",
-          "blender_bake",
-          "blender_measure",
-          "blender_decimate",
-          "blender_project_texture",
-          "blender_rig",
-          "blender_add_animations",
-          "blender_render",
-          "blender_export",
-        ],
-      },
-      {
-        text: "A model plays the built game and reports, or a check runs a blank-canvas or scripted-input test with a screenshot.",
-        title: "Playtest",
-        tools: ["playtest_run", "check"],
-      },
-      {
-        text: "Put a build live at `{slug}.vibedgames.com`, rename it or choose who can remix it, browse the site's games as a gallery, and read a game's source or fork it into your own.",
-        title: "Deploy, browse and remix",
-        tools: [
-          "deploy",
-          "games_list",
-          "games_update",
-          "games_delete",
-          "games_browse",
-          "games_source",
-          "fork",
-        ],
-      },
-      {
-        text: "Upload a file or a built game, follow a job until it finishes, check who you are and what you have left, and report a bug in Vibedgames.",
-        title: "Files, jobs and account",
-        tools: [
-          "generate_upload",
-          "job_status",
-          "whoami",
-          "credits",
-          "generate_pricing",
-          "report_issue",
-        ],
-      },
-    ],
+    content: mcpToolsTable,
     docHeading: "What your agent gets",
     heading: "What your agent can do\nonce it's connected.",
     intro:

@@ -17,6 +17,11 @@ criterion passes. "Better than last round" never counts; the refs do.
   or lighting mood. For HUD-free games show the interaction cues in context. For casual 2D, include a result or milestone frame
   for comparison with play in the same mode. Highest resolution you can find. PNG (`vg asset compare-reference` reads
   PNG only).
+- Take them from at least three well-reviewed games, the best there are and not the
+  easiest to reach. Steam lists a game's screenshots without an account:
+  `https://store.steampowered.com/api/storesearch/?term=<name>&cc=us&l=en` gives its id, and
+  `https://store.steampowered.com/api/appdetails?appids=<id>` the pictures. Leave out key art
+  and anything with marketing text.
 - Save to `refs/ref-NN-<slug>.png` at the project root, with `refs/SOURCES.md`:
   file, title, URL, date, slot, "review only, not shipped".
 - **Never under `public/` or anything `vg deploy` uploads.** Refs are critic
@@ -85,6 +90,21 @@ the reviewer can distinguish an absent mechanic from missing evidence.
   against the action and verify reduced motion retains the outcome. Check
   replay and restart from partial progress where available. Otherwise
   follow the return to control.
+
+Write a criterion for each of these that the game could miss. Reviewers turned
+finished games down for them most often:
+
+- **The plain middle of a run** holds up as well as its first frame: something near,
+  a landmark and the hero in view at the widest camera the game uses.
+- **The picture changes through a run**: light, colour or scenery at its start,
+  middle and end.
+- **The payoff is the best frame.** At the moment of impact nothing covers the hero,
+  what strikes or what is struck, no effect is a see-through shape with hard edges,
+  and nothing is blown out. Check it on a wide and on an upright screen.
+- **Helper marks stay few**: three lines, rings or arrows at most at the busiest
+  moment, each quieter than the hero. They are what makes a finished scene look like a
+  developer's tool.
+- **Things touch the ground** they stand, roll or float on, without a gap or a cut.
 
 Additional game-specific criteria — only what the refs actually show, each with observables:
 HUD craft (`game-ui`), hero silhouette readability, VFX that lights the scene

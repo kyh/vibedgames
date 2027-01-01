@@ -32,15 +32,14 @@ export const isBusy = ({ state }: Thread) => state === "working" || state === "l
 
 const PHASES = {
   artist: "assets",
-  creative: "concept",
-  designer: "spec",
+  designer: "design",
   engineer: "build",
   feel: "playtest",
   look: "playtest",
   player: "playtest",
   qa: "playtest",
   shipper: "ship",
-  skeptic: "spec",
+  skeptic: "design",
   sound: "assets",
   visual: "visual",
 } satisfies Record<RoleName, string>;

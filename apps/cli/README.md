@@ -108,18 +108,18 @@ Image tools read PNG; `inspect-aseprite` reads `.aseprite` files, and the manife
 
 ### Build and test
 
-| Command                | MCP tool            | What it does                                                             |
-| ---------------------- | ------------------- | ------------------------------------------------------------------------ |
-| `vg new`               | —                   | Start a game from a template                                             |
-| `vg skills`            | `skills`            | List the game-studio skills, or read one                                 |
-| `vg references search` | `references_search` | Search prefabs, 3D models and captures of games                          |
-| `vg references get`    | `references_get`    | Copy a prefab or a model into the game, or open a capture                |
-| `vg check`             | `check`             | Run a headless check on a build: `canvas` or `scripted-playtest`         |
-| `vg check net`         | —                   | Measure the lag and jitter two players see                               |
-| `vg playtest run`      | `playtest_run`      | Have a model play the game and report                                    |
-| `vg playtest`          | —                   | Drive a browser by hand: `open`, `click`, `press`, `screenshot` and more |
-| `vg animation`         | —                   | Check and film clips in the game's Animation Lab viewer                  |
-| `vg job status`        | `job_status`        | Follow a long-running job, fetch its result or cancel it                 |
+| Command                | MCP tool            | What it does                                                                     |
+| ---------------------- | ------------------- | -------------------------------------------------------------------------------- |
+| `vg new`               | —                   | Start a Phaser game, or three.js, React Three Fiber or no engine with `--engine` |
+| `vg skills`            | `skills`            | List the game-studio skills, or read one                                         |
+| `vg references search` | `references_search` | Search prefabs, 3D models and captures of games                                  |
+| `vg references get`    | `references_get`    | Copy a prefab or a model into the game, or open a capture                        |
+| `vg check`             | `check`             | Run a headless check on a build: `canvas` or `scripted-playtest`                 |
+| `vg check net`         | —                   | Measure the lag and jitter two players see                                       |
+| `vg playtest run`      | `playtest_run`      | Have a model play the game and report                                            |
+| `vg playtest`          | —                   | Drive a browser by hand: `open`, `click`, `press`, `screenshot` and more         |
+| `vg animation`         | —                   | Check and film clips in the game's Animation Lab viewer                          |
+| `vg job status`        | `job_status`        | Follow a long-running job, fetch its result or cancel it                         |
 
 ### Ship
 

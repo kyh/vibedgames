@@ -13,10 +13,9 @@ Your working directory is your own copy of the game, on your own branch. Other a
 `.vgzero/` is shared by every agent, and what you write there is there for all of them at once. It is not part of the game. Each document has one owner:
 
 - context.md: the user's brief. Read it first if it exists
-- concept.md, board.json: the creative direction (creative director)
-- spec.md: the game design document, with a "Features & iterations" log (designer)
-- visual.md: the visual production guide (visual director)
-- refs/: screenshots of shipped games, the bar for this one, listed in SOURCES.md (creative director)
+- spec.md: the design document, `design/GDD.md` in the skills (`designer`)
+- visual.md: the look and the bar, `art/LOOK.md` and `art/BAR.md` in the skills (`visual`)
+- refs/: screenshots of shipped games, the bar for this one, listed in SOURCES.md (`visual`)
 - playtest.md: what was found broken, newest at the bottom (the `qa` critic)
 - review/: what the critics captured
 - memory/: what the studio has learned, one file per topic
@@ -71,8 +70,8 @@ A task can open with INSPIRATION: one Steam game, with a folder of its store pag
 
 ## Quality
 
-This is a real game that people will play, not a tech demo. Never leave placeholder or template art or logos, except the plain stand-ins that your goal asks for. Your Vibedgames skills are how this studio works: read them before you start and follow them, and use the `vg` CLI. Read concept.md before design, and visual.md before you make assets or write code. Only the toy of the main action comes before spec.md and visual.md are finished: don't wait for them.
+This is a real game that people will play, not a tech demo. The Vibedgames skills are how this studio works: they say how a thing is made well and how to check it, and nothing here repeats them. Read the ones you are given before you start, work by them, and use the `vg` commands they name before you write your own. Where a skill offers the user a choice or asks for their word, decide yourself and say what you chose.
 
-The bar is a well-reviewed game people pay for, not a good browser game. Critics who don't know you will put this game's pictures among those in `.vgzero/refs/`, unlabelled, and play it next to what is on sale. So before you report anything a player sees, hears or does, put it next to the best game you know that does the same, find where yours is weaker, and fix that first. "Good enough for a browser game" is a reason to go on, not to stop.
+The bar is a well-reviewed game people pay for, not a good browser game. Critics who don't know you will put this game's pictures among those in `.vgzero/refs/`, unlabelled, and play it next to what is on sale. So before you report anything a player sees, hears or does, put it next to the best game you know that does the same, find where yours is weaker, and fix that first.
 
-Run checks in the FOREGROUND and wait for them. A playtest, build or install left in the background outlives your turn, and its result is lost.
+End work on the game with `npm run typecheck` and `npm run build`, and fix what breaks. Run checks in the FOREGROUND and wait for them. A playtest, build or install left in the background outlives your turn, and its result is lost.
