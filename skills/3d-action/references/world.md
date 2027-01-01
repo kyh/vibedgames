@@ -16,6 +16,10 @@
 - **Art passes leave gameplay alone.** Collision, spawns, perches, lanes and
   floor heights are identical before and after a visual pass, and dressing
   stays out of every opening, lane and landing. Diff them.
+- **Prove it with a bot** on every level, open fields, ice and roads as much as
+  rooms: it walks the real controller over the drawn ground and lists each spot
+  where the player stops, snags or falls (`playtest` → `modules/walk-level.md`).
+  Every one left has a reason the player can see, such as water or a wall.
 
 ## Bodies fit the world
 

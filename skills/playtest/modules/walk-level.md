@@ -1,6 +1,6 @@
 # `walk-level.ts`
 
-A bot that walks a whole 3D level and writes down where the real player gets stuck, falls out or can't go. It plans on a navigation mesh, which knows only what is drawn, and steers the game's own controller, which hits what is really there. Where the two disagree is a bug: an invisible wall, a step that is too high, a gap in the floor.
+A bot that walks a whole 3D level, a corridor or an open field of snow, and writes down where the real player gets stuck, falls out or can't go. It plans on a navigation mesh, which knows only what is drawn, and steers the game's own controller, which hits what is really there. Where the two disagree is a bug: an invisible wall, a step that is too high, a gap in the floor.
 
 Copy it into the project's tests and run it after every change to a map. It took 0.2 s for 26 goals in a test room, and found the invisible wall planted there.
 

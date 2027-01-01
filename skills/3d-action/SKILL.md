@@ -20,8 +20,9 @@ game feel built rather than assembled. Each area has its rules in a reference:
 | Collision and the world  | [references/world.md](references/world.md)           |
 | Characters, rigs, motion | [references/characters.md](references/characters.md) |
 
-Code to copy: [modules/limb-ik.md](modules/limb-ik.md) (planted feet, hands on
-grips, capes, tails and hair) and [modules/destruction.md](modules/destruction.md)
+Code to copy: [modules/limb-ik.md](modules/limb-ik.md) (feet, skates
+and paws that stay on ground that slopes, tilts or moves, hands on grips, capes,
+tails and hair) and [modules/destruction.md](modules/destruction.md)
 (buildings that fall when their support goes).
 
 Feel (hits, hitstop, recoil, shake, killcams): `game-feel`. Map layout,

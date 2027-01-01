@@ -48,7 +48,9 @@ Loading and skinning: `threejs` → `references/gltf-loading-guide.md`.
   flips or jitters while starting, strafing or stopping.
 - **Feet don't slide**: stride phase follows ground covered, a new gait starts
   where the old one's feet were, and foot IK only closes the last few
-  centimetres onto slopes and steps ([limb-ik.md](../modules/limb-ik.md)).
+  centimetres ([limb-ik.md](../modules/limb-ik.md)). Use it wherever ground
+  slopes, steps, tilts or moves, such as decks, ice floes and lifts, and for
+  skates and skis too.
 - **Nothing hangs stiff.** Capes, coats, hair, tails, straps and antennas get
   spring bones from the same file. Bones for a cape:
   the `blender` skill's `modules/clothes.md`.
