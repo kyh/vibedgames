@@ -1,5 +1,5 @@
 import { byteRange } from "@repo/contract/games/byte-range";
-import { COVER_PATH, coverKey } from "@repo/contract/games/game-origin";
+import { COVER_PATH, coverKey, OG_IMAGE_CANDIDATES } from "@repo/contract/games/game-origin";
 import { createDb } from "@repo/db/drizzle-client";
 
 import { assetCacheKey } from "./cache-key.ts";
@@ -12,7 +12,6 @@ import {
   extractTitle,
   hasOwnShareMeta,
   injectShareMeta,
-  OG_IMAGE_CANDIDATES,
 } from "./share-meta.ts";
 
 const COMPRESSIBLE_TYPES = new Set(["model/gltf-binary", "model/gltf+json", "application/wasm"]);

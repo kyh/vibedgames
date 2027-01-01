@@ -1,116 +1,141 @@
-import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Gamepad2Icon, Trash2Icon } from "lucide-react";
-import { motion } from "motion/react";
+import { cn } from "cn";
+import { CheckIcon, CopyIcon, Gamepad2Icon } from "lucide-react";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { useRef } from "react";
 
 import { alertDialog } from "@repo/ui/lib/alert-dialog";
 import { Button } from "@repo/ui/components/button";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
-  EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { toast } from "@repo/ui/components/toast-queue";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/components/tooltip";
 
+import { Cartridge, CartridgeShell } from "#/components/cartridge/cartridge.tsx";
+import { useRestingCartridge } from "#/components/cartridge/use-resting-cartridge.ts";
+import { GAME_COLUMNS, GameRow } from "#/components/home/game-row.tsx";
+import type { OwnedGame } from "#/components/home/owned-game.ts";
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
-import { formatDateCompact } from "#/lib/format.ts";
 import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
 import { useORPC } from "#/lib/orpc.tsx";
 import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
-const gameUrl = (slug: string) => `https://${slug}.vibedgames.com`;
+const EAGER_CARTRIDGES = 6;
 
-const GameTile = ({ slug, name, live }: { slug: string; name: string; live: boolean }) => {
-  const [faviconFailed, setFaviconFailed] = useState(false);
-
-  return (
-    <Tooltip>
-      <TooltipTrigger render={<span className="relative flex size-7 shrink-0 select-none" />}>
-        {faviconFailed ? (
-          <span className="bg-white/8 text-foreground flex size-full items-center justify-center rounded-md text-xs font-medium uppercase">
-            {name.slice(0, 1)}
-          </span>
-        ) : (
-          <img
-            src={`${gameUrl(slug)}/favicon.png`}
-            alt=""
-            loading="lazy"
-            onError={() => {
-              setFaviconFailed(true);
-            }}
-            className="size-full rounded-md object-cover"
-          />
-        )}
-        {!live && (
-          <span className="ring-background bg-muted-foreground absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2" />
-        )}
-      </TooltipTrigger>
-      <TooltipContent side="top">{live ? "live" : "not deployed"}</TooltipContent>
-    </Tooltip>
-  );
-};
+const CENTRED = "min-h-[calc(100svh-14rem)]";
 
 const NoGamesYet = () => {
-  const { copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
+  const { copied, copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
 
   return (
-    <Empty className="min-h-[calc(100dvh-14rem)]">
+    <Empty className={CENTRED}>
+      <div aria-hidden className="mb-1 w-20">
+        <Cartridge
+          accent="var(--color-neutral-400)"
+          label={
+            <span className="absolute inset-0 flex items-center justify-center bg-linear-to-b from-neutral-800 to-neutral-950">
+              <Gamepad2Icon className="size-88 text-white/70" />
+            </span>
+          }
+        />
+      </div>
       <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <Gamepad2Icon />
-        </EmptyMedia>
         <EmptyTitle>No games yet</EmptyTitle>
         <EmptyDescription>
-          <p>
-            Ask your coding agent to{" "}
-            <Button
-              type="button"
-              variant="link-muted"
-              size="inline"
-              onClick={() => {
-                copy(INSTALL_PROMPT);
-              }}
-            >
-              <span className="underline underline-offset-2">build one</span>
-            </Button>
-            ,
-          </p>
-          <p>then ask it to &quot;ship it&quot;</p>
+          Paste the install prompt into your coding agent, tell it what to build, then ask it to
+          ship it.
         </EmptyDescription>
       </EmptyHeader>
+      <EmptyContent>
+        <Button
+          onClick={() => {
+            copy(INSTALL_PROMPT);
+          }}
+        >
+          Copy install prompt
+          {copied === null ? <CopyIcon /> : <CheckIcon />}
+        </Button>
+      </EmptyContent>
     </Empty>
   );
 };
 
-const GamesSkeleton = () => (
-  <div>
-    <div className="text-muted-foreground flex items-center justify-between border-b border-white/10 pb-2 text-xs">
-      <span>Game</span>
-      <span>Last Updated</span>
-    </div>
-    <ul className="pt-1">
-      {Array.from({ length: 4 }, (_, i) => (
-        <li key={i} className="flex items-center gap-3 py-2">
-          <Skeleton className="size-7" />
-          <Skeleton className="h-4 w-24" />
-          <Skeleton className="h-3 w-44" />
-          <Skeleton className="ml-auto h-3 w-10" />
-        </li>
-      ))}
-    </ul>
+const GamesHeading = () => (
+  <div
+    className={cn(
+      "text-muted-foreground mb-1 border-b border-white/10 pb-2 text-xs",
+      GAME_COLUMNS.row,
+    )}
+  >
+    <span className="flex-1">Game</span>
+    <span className={GAME_COLUMNS.updated}>Last updated</span>
+    <span className={GAME_COLUMNS.menu} />
   </div>
 );
+
+const GamesSkeleton = () => (
+  <div>
+    <GamesHeading />
+    {Array.from({ length: 6 }, (_, i) => (
+      <div key={i} className={cn("py-2", GAME_COLUMNS.row)}>
+        <div className={cn("animate-pulse brightness-50", GAME_COLUMNS.cartridge)}>
+          <CartridgeShell />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <Skeleton className="h-3.5 w-28 max-w-full" />
+          <Skeleton className="h-3 w-44 max-w-full" />
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+interface GamesTableProps {
+  games: OwnedGame[];
+  onDelete: (game: OwnedGame) => void;
+}
+
+const GamesTable = ({ games, onDelete }: GamesTableProps) => {
+  const listRef = useRef<HTMLUListElement>(null);
+  const resting = useRestingCartridge(listRef);
+
+  return (
+    <div>
+      <GamesHeading />
+      <ul ref={listRef} className="relative">
+        <AnimatePresence initial={false} mode="popLayout">
+          {games.map((game, index) => (
+            <motion.li
+              key={game.id}
+              layout="position"
+              exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.2, ease: "easeOut" } }}
+              transition={{ duration: 0.4, ease: [0.32, 0.72, 0, 1] }}
+            >
+              <GameRow
+                game={game}
+                eager={index < EAGER_CARTRIDGES}
+                resting={resting === game.slug}
+                onDelete={() => {
+                  onDelete(game);
+                }}
+              />
+            </motion.li>
+          ))}
+        </AnimatePresence>
+      </ul>
+    </div>
+  );
+};
 
 const GamesPage = () => {
   const orpc = useORPC();
   const qc = useQueryClient();
-  const [hoveredRow, setHoveredRow] = useState<string | null>(null);
-
   const list = useQuery(orpc.games.list.queryOptions());
 
   const remove = useMutation(
@@ -123,12 +148,12 @@ const GamesPage = () => {
     }),
   );
 
-  const confirmDelete = (game: { id: string; slug: string }) => {
-    alertDialog.open(`Delete ${game.slug}?`, {
+  const confirmDelete = ({ name, slug }: OwnedGame) => {
+    alertDialog.open(`Delete ${name ?? slug}?`, {
       action: {
         label: "Delete",
         onClick: async () => {
-          await remove.mutateAsync({ slug: game.slug });
+          await remove.mutateAsync({ slug });
         },
       },
       description:
@@ -137,98 +162,39 @@ const GamesPage = () => {
   };
 
   return (
-    <section>
-      <h1 className="sr-only">My games</h1>
+    <MotionConfig reducedMotion="user">
+      <section className="mx-auto max-w-3xl">
+        <h1 className="sr-only">My games</h1>
 
-      {list.isError && (
-        <p className="text-muted-foreground text-sm">
-          Couldn&apos;t load your games. Try reloading.
-        </p>
-      )}
-
-      {!list.isError && (
-        <SkeletonReveal ready={list.data !== undefined} skeleton={<GamesSkeleton />}>
-          {list.data && list.data.games.length === 0 && <NoGamesYet />}
-
-          {list.data && list.data.games.length > 0 && (
-            <div>
-              <div className="text-muted-foreground flex items-center justify-between border-b border-white/10 pb-2 text-xs">
-                <span>Game</span>
-                <span>Last Updated</span>
-              </div>
-              {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- hover-only row highlight; the keyboard path is the CSS :focus-within styling on each row */}
-              <ul
-                className="pt-1 text-sm"
-                onMouseLeave={() => {
-                  setHoveredRow(null);
+        {list.isError && list.data === undefined ? (
+          <Empty className={CENTRED}>
+            <EmptyHeader>
+              <EmptyTitle>Couldn’t load your games</EmptyTitle>
+              <EmptyDescription>Check your connection, then try again.</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button
+                variant="secondary"
+                loading={list.isFetching}
+                onClick={() => {
+                  void list.refetch();
                 }}
               >
-                {list.data.games.map((g) => {
-                  const name = g.name ?? g.slug;
-                  const deployed = g.deployment !== null;
-
-                  return (
-                    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- hover-only row highlight; the keyboard path is the CSS :focus-within styling below
-                    <li
-                      key={g.id}
-                      onMouseEnter={() => {
-                        setHoveredRow(g.id);
-                      }}
-                      className="group relative -mx-3 flex items-center gap-3 rounded-lg px-3 py-2 focus-within:bg-white/10 focus-within:shadow-row focus-within:backdrop-blur-sm"
-                    >
-                      {hoveredRow === g.id && (
-                        <motion.span
-                          layoutId="row-highlight"
-                          transition={{ bounce: 0.15, duration: 0.3, type: "spring" }}
-                          className="absolute inset-0 -z-10 rounded-lg bg-white/10 shadow-row backdrop-blur-sm"
-                        />
-                      )}
-                      <GameTile slug={g.slug} name={name} live={deployed} />
-                      <div className="flex min-w-0 items-baseline gap-2">
-                        {deployed ? (
-                          <a
-                            href={gameUrl(g.slug)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="truncate font-medium outline-none after:absolute after:inset-0 after:rounded-lg"
-                          >
-                            {name}
-                          </a>
-                        ) : (
-                          <span className="truncate font-medium">{name}</span>
-                        )}
-                        <span className="text-muted-foreground relative z-10 truncate font-mono text-xs select-text">
-                          {g.slug}.vibedgames.com
-                        </span>
-                      </div>
-                      <div className="relative ml-auto flex shrink-0 items-center justify-end">
-                        <div className="peer absolute top-1/2 right-0 z-10 -translate-y-1/2 opacity-0 transition-opacity duration-100 group-hover:opacity-100 has-focus-visible:opacity-100">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Delete ${name}`}
-                            onClick={() => {
-                              confirmDelete(g);
-                            }}
-                            loading={remove.isPending && remove.variables?.slug === g.slug}
-                          >
-                            <Trash2Icon className="size-3.5" />
-                          </Button>
-                        </div>
-                        <span className="text-muted-foreground text-xs tabular-nums transition-opacity duration-100 group-hover:opacity-0 peer-has-focus-visible:opacity-0">
-                          {formatDateCompact(g.updatedAt)}
-                        </span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-        </SkeletonReveal>
-      )}
-    </section>
+                Try again
+              </Button>
+            </EmptyContent>
+          </Empty>
+        ) : (
+          <SkeletonReveal ready={list.data !== undefined} skeleton={<GamesSkeleton />}>
+            {list.data?.games.length === 0 ? (
+              <NoGamesYet />
+            ) : (
+              <GamesTable games={list.data?.games ?? []} onDelete={confirmDelete} />
+            )}
+          </SkeletonReveal>
+        )}
+      </section>
+    </MotionConfig>
   );
 };
 

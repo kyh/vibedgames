@@ -3,7 +3,7 @@ import type { AnimationPlaybackControls } from "motion/react";
 import { animate, motion, useAnimate, usePresence } from "motion/react";
 import { useEffectEvent, useLayoutEffect, useRef } from "react";
 
-import { Cartridge, CARTRIDGE } from "#/components/cartridge/cartridge.tsx";
+import { CARTRIDGE, FeaturedCartridge } from "#/components/cartridge/cartridge.tsx";
 import type { ClipOnLabel, Trip } from "#/components/dock/cartridge-trip.ts";
 import type { FeaturedGame } from "#/components/game/data.ts";
 
@@ -294,9 +294,9 @@ export const CartridgeBay = ({
           style={{ ...CENTRED, transform: SEATED }}
           className={cn("absolute top-0 left-0", flying)}
         >
-          <Cartridge game={game} eager lit={insertion !== null}>
+          <FeaturedCartridge game={game} eager lit={insertion !== null}>
             {insertion?.clip && <LabelStill clip={insertion.clip} />}
-          </Cartridge>
+          </FeaturedCartridge>
         </div>
       </div>
     </div>
