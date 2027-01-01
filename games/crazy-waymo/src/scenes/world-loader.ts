@@ -40,10 +40,17 @@ import type { PlayerSpawn } from "../world/player-spawn.ts";
 import { decodeParcelSource } from "../world/parcel-source.ts";
 import type { ParcelSource } from "../world/parcel-source.ts";
 import type { ParcelWorkerRequest, ParcelWorkerResponse } from "../world/parcel-worker.ts";
-import { fetchBakedWorld, fetchParcelSource, fetchWorldMeta } from "../world/world-fetch.ts";
+import {
+  fetchBakedWorld,
+  fetchParcelSource,
+  fetchTilesAhead,
+  fetchWorldMeta,
+} from "../world/world-fetch.ts";
 import type { CityRestMeta } from "../world/world-bin.ts";
+import { tilesNear } from "../world/world-tiles.ts";
 import { PHONE_REACH, SAFE_REACH, isCoarsePointer } from "../render/quality.ts";
 import { Minimap } from "../ui/minimap.ts";
+import { CHUNK } from "../shared/constants.ts";
 import { parseJsonText } from "../shared/json.ts";
 import { delay, nextFrame } from "../shared/wait.ts";
 
@@ -71,9 +78,11 @@ interface RestSource {
   readonly rest: CityRestPayload | null;
 }
 
+const AHEAD = 12;
+
 const gateRadius = () =>
   isCoarsePointer()
-    ? Math.round(480 * (contextLostBefore() ? SAFE_REACH / PHONE_REACH : 1))
+    ? Math.round(200 * (contextLostBefore() ? SAFE_REACH / PHONE_REACH : 1))
     : tileHoldRadius();
 
 interface WorldLoaderDeps {
@@ -349,6 +358,11 @@ const finishLoad = async (
   city.setParcelPlan(parcels.plan);
   city.setParcelSource(parcels.source);
   const buildTo = meta ? 0.7 : 0.84;
+
+  if (meta) {
+    fetchTilesAhead(tilesNear(meta.tiles, CHUNK, spawn.x, spawn.z, gateRadius()).slice(0, AHEAD));
+  }
+
   let lastPct = -1;
   await city.initLate((f) => {
     const pct = Math.min(99, Math.round(f * 100));

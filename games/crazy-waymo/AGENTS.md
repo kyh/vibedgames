@@ -78,8 +78,8 @@ Commit the regenerated bins.
   skyline plans and the tile index; `tiles/{ix}_{iz}.bin` = one 320u cell
   (`CHUNK`): its merged static geometry, its parcel plans + lots
   (`parcel-pack.ts`, columnar Int16) and its parcel walls. The title gates on
-  the tiles within `GATE_RADIUS` of the spawn (480u on phones, the full hold
-  radius on desktop); the rest stream nearest-first as the camera moves and
+  the tiles within `gateRadius()` of the spawn (200u on phones, the full hold
+  radius on desktop; the nearest 12 download while the rest of the city builds); the rest stream nearest-first as the camera moves and
   are evicted past `TILE_HOLD_RADIUS` + hysteresis (`city.installWorldTile` /
   `evictWorldTile`: merged meshes, parcel cells, tile solids into the physics
   stream and the `SolidIndex`, all per tile). Nothing in a tile is copied

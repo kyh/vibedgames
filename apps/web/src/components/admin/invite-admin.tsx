@@ -325,9 +325,9 @@ export const InviteAdmin = () => {
                         }}
                       >
                         {copied === row.code ? (
-                          <CheckIcon className="size-3.5" />
+                          <CheckIcon data-icon="inline-start" className="size-3.5" />
                         ) : (
-                          <CopyIcon className="size-3.5" />
+                          <CopyIcon data-icon="inline-start" className="size-3.5" />
                         )}
                         Link
                       </Button>

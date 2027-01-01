@@ -21,6 +21,7 @@ import {
   checkLandmarkWaterWalls,
 } from "./test-shoreline.mts";
 import { checkParcelStreaming } from "./test-parcel-stream.mts";
+import { checkTilesAhead } from "./test-tiles-ahead.mts";
 import { checkInstalledPlayerSpawns, checkPlayerSpawnFixtures } from "./test-player-spawn.mts";
 import { DriveSurface } from "../src/world/surface.ts";
 import { SolidIndex } from "../src/world/solid-index.ts";
@@ -968,6 +969,8 @@ checkInstancedProps(check);
 await checkWorldBufferOwnership(check);
 
 await checkParcelStreaming(check);
+
+await checkTilesAhead(check);
 
 checkParcelFacades(check);
 

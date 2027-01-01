@@ -426,18 +426,3 @@ export const installMcp: Landing = {
 };
 
 export const installMcpDoc: Doc = landingDoc(installMcp);
-
-/** The HTML `/install` page. Agents that ask for anything but HTML get `lib/install.md` instead. */
-export const installIndexDoc: Doc = {
-  description: installCli.description,
-  lead: [
-    {
-      kind: "p",
-      text: "Run this in the game's folder, or let your agent run it. The [install guide](/install/cli) covers what it sets up and what to do when a global npm install is not permitted.",
-    },
-    { code: INIT_COMMAND, kind: "code", lang: "sh" },
-  ],
-  path: "/install",
-  sections: [],
-  title: "Install Vibedgames",
-};

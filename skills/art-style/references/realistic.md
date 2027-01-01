@@ -22,6 +22,9 @@ normal-mapped sprites under a few lights (`pixel-art-direction` →
 `references/light-2d.md`), a soft contact shadow under each character. The rest of
 this file is for three.js.
 
+**A photographed sky** (HDRI) can replace `makeSky` when the sun stays put:
+`threejs` → `references/advanced-topics.md`, "HDRI lighting".
+
 Do `../SKILL.md` §2 first: the three frames, the place, the frame time and the
 readability list. Low sun ahead or to the side shows every pass; noon overhead
 hides most of them.
@@ -161,6 +164,13 @@ Rendering doesn't change shapes, and flat shading was hiding them.
   spheres. Break up the outline (displaced rock, bevelled edges, torn cloth
   edges) or replace the model: `threejs` → `references/procedural-art.md`,
   `blender`, or `vg generate 3d`.
+- **No small detail.** A lit, textured box still looks like a box until it has
+  what a made and used thing has. On everything near the camera, in this order:
+  **micro-bevels** on hard edges, **panel seams** where parts meet, **surface
+  imperfections** in the roughness, **decals** (stains, scuffs, labels, leaks
+  under bolts) where there is a cause for them, and **procedural clutter**
+  around the places people use. Sizes and how to build each: `art-direction` →
+  `references/rendering-techniques.md`.
 - **Solid-ball dust and smoke** become soft, lit, short-lived cards: `vfx`.
 - **Speed.** Photoreal ground passing without blur or dust looks slower than
   flat colour did. Re-check it with `game-feel`.

@@ -1,21 +1,58 @@
 import * as THREE from "three";
 
-import type { Stamps } from "../render/forts.ts";
+import { stampOf } from "../render/cuts.ts";
 import { weld } from "../render/shapes.ts";
 import { clapper } from "../render/toys.ts";
-import { painted, setNightfall } from "../render/paint.ts";
+import { indoors, painted } from "../render/paint.ts";
 import { POWER_TOYS, WARE_TOYS } from "../render/wares.ts";
 import { ABILITIES } from "../shared/breeds.ts";
-import { WARES } from "../shared/constants.ts";
+import type { Ability } from "../shared/breeds.ts";
+import { PIECE_KINDS, WARES } from "../shared/constants.ts";
+import type { PieceKind, Ware } from "../shared/constants.ts";
 import { MID } from "../sim/map.ts";
+import { picture } from "./dom.ts";
 
 const CARD = 144;
+
+export type Shot = PieceKind | Ware | Ability;
+
+interface Sitter {
+  toy: () => THREE.BufferGeometry;
+  from: THREE.Vector3;
+}
+
+const PIECE_VIEW = new THREE.Vector3(0.55, 0.62, 0.9);
+const POWER_VIEW = new THREE.Vector3(0.22, 0.34, 1);
+const WARE_VIEW = new THREE.Vector3(0.32, 0.4, 1);
+
+const pieceToy = (kind: PieceKind) => {
+  const stamp = stampOf(kind);
+
+  return kind === "bell" ? weld([stamp, clapper().translate(0, 2.62, 0)]) : stamp;
+};
+
+const SITTERS = new Map<Shot, Sitter>([
+  ...PIECE_KINDS.map(
+    (kind) => [kind, { from: PIECE_VIEW, toy: () => pieceToy(kind) }] satisfies [Shot, Sitter],
+  ),
+  ...ABILITIES.map(
+    (power) => [power, { from: POWER_VIEW, toy: POWER_TOYS[power] }] satisfies [Shot, Sitter],
+  ),
+  ...WARES.map(
+    (ware) => [ware, { from: WARE_VIEW, toy: WARE_TOYS[ware] }] satisfies [Shot, Sitter],
+  ),
+]);
+
+const KEYS: readonly Shot[] = [...SITTERS.keys()];
 
 /** Photographs toys and cast members for the interface, on the game's own renderer. */
 export class Studio {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(24, 1, 0.1, 60);
+  private readonly paint = painted();
+  private readonly shots = new Map<Shot, string>();
+  private readonly asked = new Map<Shot, HTMLImageElement[]>();
 
   constructor(renderer: THREE.WebGLRenderer) {
     this.renderer = renderer;
@@ -60,49 +97,55 @@ export class Studio {
     return canvas.toDataURL();
   }
 
-  /** Each fort piece, for its card. */
-  pieces(stamps: Stamps) {
-    const bell = stamps.get("bell");
-    const whole = new Map(stamps);
+  private portray(toy: THREE.BufferGeometry, from: THREE.Vector3) {
+    const holder = new THREE.Group();
+    holder.position.set(MID, 0, MID);
+    holder.add(new THREE.Mesh(toy, this.paint));
+    this.scene.add(holder);
+    holder.updateMatrixWorld(true);
+    const ball = new THREE.Box3().setFromObject(holder).getBoundingSphere(new THREE.Sphere());
+    const shot = indoors(() => this.shoot(CARD, ball.center, ball.radius * 0.9, from.clone()));
+    holder.removeFromParent();
 
-    if (bell) {
-      whole.set("bell", weld([bell, clapper().translate(0, 2.62, 0)]));
+    return shot;
+  }
+
+  private develop() {
+    const key = this.asked.keys().next().value ?? KEYS.find((k) => !this.shots.has(k));
+    const sitter = key === undefined ? undefined : SITTERS.get(key);
+
+    if (key === undefined || !sitter) {
+      return;
     }
 
-    return this.cards(whole, new THREE.Vector3(0.55, 0.62, 0.9));
-  }
+    const shot = this.portray(sitter.toy(), sitter.from);
+    this.shots.set(key, shot);
 
-  /** Each thing in the wolves' shop, for its card. */
-  wares() {
-    const toys = new Map(WARES.map((ware) => [ware, WARE_TOYS[ware]()]));
-
-    return this.cards(toys, new THREE.Vector3(0.32, 0.4, 1));
-  }
-
-  /** Each thing a wolf can do, for its button. */
-  powers() {
-    const toys = new Map(ABILITIES.map((power) => [power, POWER_TOYS[power]()]));
-
-    return this.cards(toys, new THREE.Vector3(0.22, 0.34, 1));
-  }
-
-  private cards<K>(stamps: Map<K, THREE.BufferGeometry>, from: THREE.Vector3) {
-    const shots = new Map<K, string>();
-    const paint = painted();
-    setNightfall(0, []);
-
-    for (const [kind, stamp] of stamps) {
-      const mesh = new THREE.Mesh(stamp, paint);
-      const holder = new THREE.Group();
-      holder.position.set(MID, 0, MID);
-      holder.add(mesh);
-      this.scene.add(holder);
-      holder.updateMatrixWorld(true);
-      const ball = new THREE.Box3().setFromObject(holder).getBoundingSphere(new THREE.Sphere());
-      shots.set(kind, this.shoot(CARD, ball.center, ball.radius * 0.9, from.clone()));
-      holder.removeFromParent();
+    for (const img of this.asked.get(key) ?? []) {
+      img.src = shot;
     }
 
-    return shots;
+    this.asked.delete(key);
+  }
+
+  /** Every picture, one job each, taken in the order the interface asks for them. */
+  get jobs() {
+    return KEYS.map(() => () => {
+      this.develop();
+    });
+  }
+
+  /** A picture of `key`, blank until it has been taken. */
+  picture(key: Shot) {
+    const img = picture();
+    const shot = this.shots.get(key);
+
+    if (shot === undefined) {
+      this.asked.set(key, [...(this.asked.get(key) ?? []), img]);
+    } else {
+      img.src = shot;
+    }
+
+    return img;
   }
 }

@@ -9,6 +9,7 @@ import { Miniflare, MiniflareWorkerConfigBaseSchema } from "miniflare";
 import { z } from "zod";
 
 import { assetCacheKey } from "../src/cache-key.ts";
+import { isHashed } from "../src/live-game.ts";
 
 const OUTPUT = path.join(
   import.meta.dirname,
@@ -247,11 +248,70 @@ describe("serving a deployed game", () => {
     assert.ok(cover.equals(clip), "the cover is gone");
   });
 
+  test("a file named after its contents is served without D1, and a new build's is found", async () => {
+    const bucket = await mf.getR2Bucket("GAMES_BUCKET");
+    const db = await mf.getD1Database("DB");
+    await bucket.put("games/g1/depB/assets/index-BRclaZHv.js", "old");
+    await bucket.put("games/g1/depC/assets/index-DtZAk9zi.js", "new");
+    await bucket.put("games/g1/depC/index.html", INDEX_HTML);
+    const page = await get("/");
+    await page.text();
+
+    await db.exec("ALTER TABLE game RENAME TO game_away");
+    const kept = await get("/assets/index-BRclaZHv.js");
+    assert.equal(await kept.text(), "old");
+    await db.exec("ALTER TABLE game_away RENAME TO game");
+
+    await db.exec("UPDATE game SET current_deployment_id = 'depC' WHERE id = 'g1'");
+    const fresh = await get("/assets/index-DtZAk9zi.js");
+    assert.equal(await fresh.text(), "new");
+
+    await db.exec("UPDATE game SET current_deployment_id = 'depB' WHERE id = 'g1'");
+    const back = await get("/__vg/version");
+    await back.text();
+  });
+
+  test("only a bundler's hash counts as one", () => {
+    assert.ok(isHashed("/assets/index-BRclaZHv.js"));
+    assert.ok(isHashed("/assets/baloo-2-latin-700-normal-NOEvWnmm.woff2"));
+
+    for (const plain of [
+      "/assets/kickoff-portrait.webp",
+      "/assets/walk-frame001.png",
+      "/models/hero-BRclaZHv.glb",
+      "/index.html",
+    ]) {
+      assert.ok(!isHashed(plain), plain);
+    }
+  });
+
   test("a missing file is a 404", async () => {
     const missing = await get("/nope.glb");
 
     await missing.text();
     assert.equal(missing.status, 404);
+  });
+
+  test("a browser gets a designed 404, and nothing else does", async () => {
+    const accept = { accept: "text/html,application/xhtml+xml,*/*;q=0.8" };
+    const missing = await get("/nope", accept);
+    const missingText = await missing.text();
+
+    assert.equal(missing.status, 404);
+    assert.ok((missing.headers.get("content-type") ?? "").startsWith("text/html"));
+    assert.ok((missing.headers.get("content-security-policy") ?? "").includes("frame-ancestors"));
+    assert.ok(missingText.includes("Play Verify"));
+
+    const game = await mf.dispatchFetch("https://nobody.vibedgames.com/", { headers: accept });
+    const gameText = await game.text();
+
+    assert.equal(game.status, 404);
+    assert.ok(gameText.includes("nobody.vibedgames.com"));
+
+    const plain = await mf.dispatchFetch("https://nobody.vibedgames.com/");
+
+    assert.equal(await plain.text(), "Game not found");
+    assert.equal(plain.status, 404);
   });
 
   test("the version probe answers the live deployment", async () => {

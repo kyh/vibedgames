@@ -9,6 +9,13 @@ silhouettes. API details (shadow maps, acne, bias) are in `threejs` →
 - **No character is a silhouette.** Every character, creature and held item
   shows form and colour against every background it appears on. Add a rim or
   back light relative to the camera before making the key light prettier.
+- **A rim light is behind, not beside.** About 150° round from the camera and a
+  little above draws a thin line; at 120° it only fills the shaded side. It takes
+  2–4× the key's intensity, in the sky's colour. In three.js a light hits
+  everything (`layers` don't limit it to one object), so at that strength it
+  also washes the floor towards the camera. Use a real one in cutscenes, menus
+  and dark scenes, and in play the rim on the material, 0.2–0.4, which touches
+  only the character (`art-style` → `modules/realism.md`, `rim`).
 - **Light about the line to the eye.** Under a wide lens a figure at the frame
   edge must show a lit side and a shade side just like one at the centre. A
   key that only works from the default camera angle fails at the edges.

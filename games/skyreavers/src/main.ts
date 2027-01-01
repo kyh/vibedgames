@@ -1,4 +1,5 @@
 import {
+  nextPaint,
   notifyGameStarted,
   pauseGame,
   readStored,
@@ -82,7 +83,9 @@ container.append(renderer.domElement);
 
 watchContextLoss(renderer.domElement);
 
-await document.fonts.load("400 40px 'Russo One'").catch(() => null);
+await document.fonts.load("400 40px 'Russo One'", "SKYREAVERS").catch(() => null);
+
+await nextPaint();
 
 const CREW_MAX = 4;
 
@@ -318,6 +321,10 @@ renderer.setAnimationLoop((time) => {
 
   if (!(paused && game.frozen)) {
     game.frame(dt, frame);
+  }
+
+  if (frameCount === 0) {
+    container.hidden = false;
   }
 
   frameCount += 1;

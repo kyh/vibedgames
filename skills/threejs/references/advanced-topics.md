@@ -216,16 +216,49 @@ const material = new THREE.MeshStandardMaterial({
 });
 ```
 
-If you have a real HDR file (you usually don't in a generated game), load it with `HDRLoader`:
+### HDRI lighting
+
+A photographed sky or room, for a realistic place whose sun stays put. Poly Haven's are CC0: search with `blender_search_assets` (`asset_type: "hdris"`), read `hdri["1k"].hdr.url` from `https://api.polyhaven.com/files/<id>`, and ship the file with the game. 1K is enough to light with and about 1.5 MB; a backdrop you can see needs 2K or more, or `scene.backgroundBlurriness`.
+
+An HDRI lights from everywhere and casts no shadow, so the sun has to be a `DirectionalLight` too. Take it out of the picture first, or it counts twice: in one clear sky it was 60% of all the light.
 
 ```javascript
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 
-new HDRLoader().load("environment.hdr", (texture) => {
-  texture.mapping = THREE.EquirectangularReflectionMapping;
-  scene.environment = texture; // scene.background = texture for a visible backdrop
-});
+/** Returns the direction of the picture's sun, and dims it there for a DirectionalLight to replace. */
+function takeSun(hdri, cap = 20) {
+  const { data, height, width } = hdri.image;
+  const { fromHalfFloat, toHalfFloat } = THREE.DataUtils;
+  const most = toHalfFloat(cap);
+  let brightest = 0;
+  let sun = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const light = fromHalfFloat(data[i]) + fromHalfFloat(data[i + 1]) + fromHalfFloat(data[i + 2]);
+    if (light > brightest) {
+      brightest = light;
+      sun = i / 4;
+    }
+    for (let c = i; c < i + 3; c++) data[c] = Math.min(data[c], most);
+  }
+  const around = (((sun % width) + 0.5) / width) * Math.PI * 2 - Math.PI;
+  const up = (0.5 - (Math.floor(sun / width) + 0.5) / height) * Math.PI;
+  return new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - up, Math.PI / 2 - around);
+}
+
+const hdri = await new HDRLoader().loadAsync("sky_1k.hdr");
+hdri.mapping = THREE.EquirectangularReflectionMapping;
+
+const sun = new THREE.DirectionalLight("#ffe2c0", 3);
+sun.position.copy(takeSun(hdri)); // before the first render, which uploads the picture
+sun.castShadow = true;
+scene.add(sun);
+scene.environment = hdri;
+scene.background = hdri;
 ```
+
+- To turn the sky, set `scene.environmentRotation` and `scene.backgroundRotation` to the same angles, and call `sun.position.applyEuler(scene.environmentRotation)`.
+- `scene.environmentIntensity` sets how bright the shadows are against the sun. Remove any ambient or hemisphere light: the picture does that job.
+- An overcast sky or a room without a sun in view needs no `takeSun`. Place the key light at its brightest window by eye.
 
 **Never PMREM-bake a sky with an unbounded sun.** A `Sky` disc at ~322,000 linear overflows the HalfFloat mip chain (65,504) to NaN, `scene.environment` carries the NaN, and **every `MeshStandardMaterial` renders pure black** on GLES/SwiftShader/Android while unlit and additive materials still draw. For stylised skies use a bounded LDR gradient `CubeTexture` (six 16 px canvases, horizon→zenith) as `scene.environment`, and bound the disc radiance at the source. Diagnostic when only unlit things are visible: set `scene.environment = null` **first**.
 

@@ -3,6 +3,7 @@ import os
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.kdtree import KDTree
 from pictures import (
     View,
     around,
@@ -448,6 +449,30 @@ for p in range(len(parts)):
         # tint of the lid and the iris. The model's own colour is the better guess.
         overall = 0.2 * overall + 0.8 * parts[p]
     done[mine] = overall + done[mine] / np.maximum(weight[mine], 1e-9)[:, None] * sure
+for p in patterned:
+    # The inside of a checked trouser leg would stay plain: it takes the check of its outside.
+    mine = belongs == p
+    bare, donors = (np.nonzero(mine & side)[0] for side in (weight <= 0.02, weight > 0.1))
+    donors = donors[:: 1 + len(donors) // 60000]
+    if not len(bare) or not len(donors):
+        continue
+    tree = KDTree(len(donors))
+    for i, at in enumerate(place[donors]):
+        tree.insert(at, i)
+    tree.balance()
+    low, tall = place[:, 2].min(), np.ptp(place[:, 2])
+    # Both legs are one part: each height of each side has its own middle.
+    limb = ((place[:, 2] - low) / tall * 50).astype(int) * 2 + (place[:, 0] > 0)
+    for n in np.unique(limb[bare]):
+        ring = place[mine & (limb == n)]
+        middle = (ring.min(0) + ring.max(0)) / 2
+        for i in bare[limb[bare] == n]:
+            away = [place[i].copy(), place[i].copy()]
+            for axis in (0, 1):
+                away[axis][axis] = 2 * middle[axis] - away[axis][axis]
+            found = min((tree.find(at) for at in away), key=lambda hit: hit[2])
+            if found[2] < 0.02 * tall:
+                done[i] = done[donors[found[1]]]
 # The pictures have their own shading, but where none of them shows a spot it would look bare. Not
 # too dark: a raised arm or chin brings such spots into the light.
 seen = np.clip(faced * (weight > 0) / 0.3, 0, 1)[:, None]

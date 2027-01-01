@@ -1,12 +1,13 @@
 import { byteRange } from "@repo/contract/games/byte-range";
 import { COVER_PATH, coverKey, OG_IMAGE_CANDIDATES } from "@repo/contract/games/game-origin";
 import { createDb } from "@repo/db/drizzle-client";
-import type { Db } from "@repo/db/drizzle-client";
 
 import { assetCacheKey } from "./cache-key.ts";
 
 import { contentTypeForPath } from "./content-type.ts";
 import { injectFreshness, VERSION_PATH, versionResponse } from "./freshness.ts";
+import { isHashed, liveGame, recentGame } from "./live-game.ts";
+import { missingGame, missingPageResponse, missingPath } from "./missing-page.ts";
 import {
   extractDescription,
   extractTitle,
@@ -14,7 +15,13 @@ import {
   injectShareMeta,
 } from "./share-meta.ts";
 
+const FRAME_ANCESTORS =
+  "frame-ancestors 'self' https://vibedgames.com https://*.vibedgames.com http://localhost:* https://localhost:*";
+
 const COMPRESSIBLE_TYPES = new Set(["model/gltf-binary", "model/gltf+json", "application/wasm"]);
+
+const acceptsHtml = (request: Request) =>
+  (request.headers.get("accept") ?? "").toLowerCase().includes("text/html");
 
 const acceptsGzip = (request: Request) =>
   (request.headers.get("accept-encoding") ?? "").toLowerCase().includes("gzip");
@@ -135,22 +142,6 @@ const serveHtml = async (page: HtmlPage) => {
   return new Response(injected, { headers });
 };
 
-const liveGame = async (db: Db, slug: string) => {
-  const g = await db.query.game.findFirst({
-    columns: { currentDeploymentId: true, id: true, name: true },
-    where: { slug },
-  });
-
-  const deploymentId = g?.currentDeploymentId;
-
-  return g === undefined ||
-    deploymentId === undefined ||
-    deploymentId === null ||
-    deploymentId === ""
-    ? null
-    : { deploymentId, id: g.id, name: g.name };
-};
-
 interface AssetPart {
   bucket: R2Bucket;
   header: string;
@@ -197,10 +188,7 @@ const assetHeaders = (contentType: string, requestedPath: string, cacheStatus: s
     "cache-control",
     stablePath ? "public, max-age=60" : "public, max-age=31536000, immutable",
   );
-  headers.set(
-    "content-security-policy",
-    "frame-ancestors 'self' https://vibedgames.com https://*.vibedgames.com http://localhost:* https://localhost:*",
-  );
+  headers.set("content-security-policy", FRAME_ANCESTORS);
   headers.set("x-content-type-options", "nosniff");
   headers.set("x-vg-cache", cacheStatus);
 
@@ -209,15 +197,18 @@ const assetHeaders = (contentType: string, requestedPath: string, cacheStatus: s
 
 const locate = (url: URL, g: { deploymentId: string; id: string }) => {
   const requestedPath = normalizePath(url.pathname);
+  const contentType = contentTypeForPath(requestedPath);
 
   return url.pathname.startsWith(COVER_PATH)
     ? {
         cacheScope: g.id,
+        contentType,
         key: coverKey(g.id, url.pathname.slice(COVER_PATH.length)),
         requestedPath,
       }
     : {
         cacheScope: g.deploymentId,
+        contentType,
         key: `games/${g.id}/${g.deploymentId}/${requestedPath}`,
         requestedPath,
       };
@@ -263,7 +254,7 @@ const serveAsset = async (
   const obj = await bucket.get(key);
 
   if (!obj) {
-    return notFound("File not found");
+    return null;
   }
 
   if (compress) {
@@ -300,11 +291,14 @@ const serveAsset = async (
  *   long-lived cache headers. `index.html` gets a short TTL so updates
  *   propagate within a minute.
  * - Asset responses are held in the colo's edge cache, keyed by deployment, so
- *   a warm PoP answers without touching D1 or R2 at all.
+ *   a warm PoP answers without touching R2. A file named after its contents
+ *   skips D1 too, while this isolate has looked the game up in the last minute.
  * - A `Range` request gets that part of the file, which Safari needs to play
  *   video. One for a file sent compressed gets the whole of it.
  * - Cover videos (`/__vg/cover/`) are kept beside the deployments, named by
  *   their contents, so a deploy never removes one.
+ * - A page that is not there is a designed 404 for a browser and one line of
+ *   text for anything else.
  * - `frame-ancestors` blocks arbitrary sites from embedding games; Vibedgames
  *   itself can still frame them for previews.
  */
@@ -320,32 +314,47 @@ export default {
       return notFound("Invalid host");
     }
 
+    const assets = { bucket: env.GAMES_BUCKET, ctx, request };
+    const recent = isHashed(url.pathname) ? recentGame(slug) : null;
+
+    if (recent !== null) {
+      const response = await serveAsset(locate(url, recent), assets);
+
+      if (response !== null) {
+        return response;
+      }
+    }
+
     const db = createDb(env.DB);
 
     const g = await liveGame(db, slug);
 
     if (g === null) {
-      return notFound("Game not found");
+      return acceptsHtml(request)
+        ? missingPageResponse(missingGame(host), FRAME_ANCESTORS)
+        : notFound("Game not found");
     }
 
     if (url.pathname === VERSION_PATH) {
       return versionResponse(g.deploymentId);
     }
 
-    const { cacheScope, key, requestedPath } = locate(url, g);
-    const contentType = contentTypeForPath(requestedPath);
+    const asset = locate(url, g);
+    const { contentType, key, requestedPath } = asset;
+
+    const missing = () =>
+      acceptsHtml(request)
+        ? missingPageResponse(missingPath(g.name ?? slug), FRAME_ANCESTORS)
+        : notFound("File not found");
 
     if (!contentType.startsWith("text/html")) {
-      return await serveAsset(
-        { cacheScope, contentType, key, requestedPath },
-        { bucket: env.GAMES_BUCKET, ctx, request },
-      );
+      return (await serveAsset(asset, assets)) ?? missing();
     }
 
     const page = await env.GAMES_BUCKET.get(key);
 
     if (!page) {
-      return notFound("File not found");
+      return missing();
     }
 
     return await serveHtml({

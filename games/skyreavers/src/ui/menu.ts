@@ -1,4 +1,4 @@
-import { createSoundToggle } from "@repo/embed";
+import { createSoundToggle, inPage } from "@repo/embed";
 import type { MuteAccessor } from "@repo/embed";
 
 import { CONTRACTS, HANGAR, LEVELS, SPECIALS } from "../sim/planes.ts";
@@ -41,28 +41,6 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text 
 
   return node;
 };
-
-const LOGO = `
-<svg viewBox="0 0 600 220" class="logo-svg" aria-label="Skyreavers">
-  <defs>
-    <linearGradient id="lg-gold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ff9e1b"/>
-    </linearGradient>
-  </defs>
-  <path d="M150 62 L590 62 L572 158 L132 158 Z" fill="#1a162e"/>
-  <path d="M160 70 L578 70 L574 86 L157 86 Z" fill="#2e6f8e"/>
-  <circle cx="86" cy="110" r="82" fill="#1a162e"/>
-  <circle cx="86" cy="110" r="72" fill="#2e6f8e" stroke="#ffc632" stroke-width="6"/>
-  ${Array.from({ length: 12 }, (_, i) => `<circle cx="${(86 + Math.sin((i * Math.PI) / 6) * 66).toFixed(1)}" cy="${(110 - Math.cos((i * Math.PI) / 6) * 66).toFixed(1)}" r="4" fill="#ffc632"/>`).join("")}
-  <g fill="#fff3d1" stroke="#1a162e" stroke-width="5" transform="rotate(-20 86 110)">
-    <path d="M80 50 Q90 80 92 110 Q90 140 80 170 L74 170 Q80 140 80 110 Q80 80 74 50 Z"/>
-    <path d="M26 104 Q56 114 86 116 Q116 114 146 104 L146 98 Q116 108 86 106 Q56 108 26 98 Z"/>
-  </g>
-  <circle cx="86" cy="110" r="14" fill="#e8401f" stroke="#1a162e" stroke-width="5"/>
-  <text x="372" y="136" text-anchor="middle" class="logo-word" stroke="#1a162e" stroke-width="12" paint-order="stroke" fill="url(#lg-gold)">SKYREAVERS</text>
-  <path d="M250 166 L520 166 L510 196 L240 196 Z" fill="#c4300f" stroke="#1a162e" stroke-width="5"/>
-  <text x="380" y="188" text-anchor="middle" class="logo-tag" fill="#fff3d1">FOUR-PILOT AIR RAID</text>
-</svg>`;
 
 const SHOTS = [
   ["01-escort.jpg", "Dogfight with the escort over the sunset sea"],
@@ -168,11 +146,7 @@ export class Menu {
     this.special = opts.special;
     this.level = opts.level;
     this.sky = opts.sky;
-    this.title = el("div", "title-card");
-    const logo = el("div", "logo");
-    logo.innerHTML = LOGO;
-    const brand = el("div", "brand");
-    brand.append(logo);
+    this.title = inPage(".title-card", HTMLElement);
     const play = el("button", "takeoff");
     play.type = "button";
     play.append(el("span", "takeoff-label", "SCRAMBLE!"), el("kbd", "", "ENTER"));
@@ -299,7 +273,8 @@ export class Menu {
 
     const dock = el("div", "dock");
     dock.append(tools, bar);
-    this.title.append(brand, side, dock);
+    this.title.querySelector(".hangar.waiting")?.replaceWith(side);
+    this.title.append(dock);
     this.results = el("div", "results-card");
     const again = el("button", "takeoff small");
     again.type = "button";
@@ -324,7 +299,7 @@ export class Menu {
       opts.onPause();
     });
     this.flight.append(pause);
-    root.append(this.title, this.results, this.flight, this.media);
+    root.append(this.results, this.flight, this.media);
     this.setPlane(this.plane, false);
     this.setSpecial(this.special, false);
     this.setLevel(this.level, false);

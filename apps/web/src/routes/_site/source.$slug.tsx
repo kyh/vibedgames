@@ -239,7 +239,7 @@ const SourcePage = () => {
             <Button
               key={file.path}
               size="xs"
-              variant={current?.path === file.path ? "secondary" : "quiet"}
+              variant={current?.path === file.path ? "secondary" : "ghost"}
               aria-current={current?.path === file.path ? "true" : undefined}
               onClick={() => {
                 setSelected(file.path);

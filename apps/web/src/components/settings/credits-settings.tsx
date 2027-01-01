@@ -66,9 +66,9 @@ const RedeemCode = ({
       <DialogTrigger
         render={
           trigger === "button" ? (
-            <Button type="button" variant="outline" size="sm" />
+            <Button type="button" variant="secondary" size="sm" />
           ) : (
-            <Button type="button" variant="link-muted" size="xs" />
+            <Button type="button" variant="link" size="xs" />
           )
         }
       >
@@ -194,7 +194,7 @@ const BuyCredits = ({ children }: { children: React.ReactNode }) => {
           <Button
             key={amountUsd}
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={checkout.isPending && checkout.variables?.amountUsd !== amountUsd}
             loading={checkout.isPending && checkout.variables?.amountUsd === amountUsd}

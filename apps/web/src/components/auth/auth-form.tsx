@@ -72,7 +72,7 @@ const EmailStep = ({
   variant,
   onSent,
 }: {
-  variant: "brand" | "secondary";
+  variant: "default" | "secondary";
   onSent: (email: string) => void;
 }) => {
   const send = useSendSignInCode();
@@ -293,7 +293,6 @@ const SocialSignIn = ({ callbackUrl }: { callbackUrl?: string }) => {
           <Button
             key={provider}
             type="button"
-            variant="brand"
             size="form"
             className="gap-2.5"
             loading={pending === provider}
@@ -414,7 +413,7 @@ export const AuthForm = () => {
           </>
         )}
         <EmailStep
-          variant={socialProviders.length === 0 ? "brand" : "secondary"}
+          variant={socialProviders.length === 0 ? "default" : "secondary"}
           onSent={setEmail}
         />
       </div>

@@ -17,13 +17,13 @@ const requireAdmin = createServerFn({ method: "GET" }).handler(async () => {
 });
 
 const AdminPage = () => (
-  <div className="mx-auto max-w-3xl">
+  <>
     <h1 className="sr-only">Admin</h1>
     <div className="divide-y divide-white/10">
       <UserAdmin />
       <InviteAdmin />
     </div>
-  </div>
+  </>
 );
 
 export const Route = createFileRoute("/_account/admin")({

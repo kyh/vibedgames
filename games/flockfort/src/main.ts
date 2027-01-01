@@ -1,5 +1,7 @@
 import {
+  inPage,
   isEmbedded,
+  nextPaint,
   notifyGameStarted,
   readStored,
   requireWebGL,
@@ -30,8 +32,8 @@ import {
 import { Game } from "./game.ts";
 import type { GameDiagnostics } from "./game.ts";
 import { IS_TOUCH, Input } from "./input.ts";
+import { whenIdle } from "./later.ts";
 import { pauseOverlay, setSolo } from "./pause-overlay.ts";
-import { stampPieces } from "./render/forts.ts";
 import { Stage } from "./render/stage.ts";
 import { View } from "./render/view.ts";
 import { COATS, FURS, SHEEP_BREEDS, WOLF_BREEDS, sheepBreed, wolfBreed } from "./shared/breeds.ts";
@@ -82,7 +84,7 @@ const savedPicks = () => {
   } satisfies Picks;
 };
 
-const container = document.querySelector("#game");
+const container = document.querySelector<HTMLElement>("#game");
 
 if (!container) {
   throw new Error("missing #game container");
@@ -106,9 +108,17 @@ container.append(renderer.domElement);
 watchContextLoss(renderer.domElement);
 
 await Promise.all([
-  document.fonts.load("700 40px 'Baloo 2'").catch(() => null),
-  document.fonts.load("800 40px 'Baloo 2'").catch(() => null),
+  document.fonts.load("700 40px 'Baloo 2'", "Play").catch(() => null),
+  document.fonts.load("800 40px 'Baloo 2'", "Flockfort").catch(() => null),
 ]);
+
+const nameField = inPage(".name", HTMLInputElement);
+
+if (nameField.value.trim() === "") {
+  nameField.value = savedName();
+}
+
+await nextPaint();
 
 const playtest = isPlaytestRequested();
 const params = new URLSearchParams(window.location.search);
@@ -149,13 +159,15 @@ window.addEventListener("pagehide", () => {
 
 const input = new Input(renderer.domElement);
 const stage = new Stage(renderer);
-const stamps = stampPieces();
-const name = savedName();
+const name = nameField.value;
+
+writeStored(NAME_KEY, name.trim());
+
 const picks = savedPicks();
 
 const studio = new Studio(renderer);
 
-const hud = new Hud(studio, stamps, name, picks, {
+const hud = new Hud(studio, name, picks, {
   onCommand: (id) => {
     input.command(id);
   },
@@ -201,7 +213,7 @@ const hud = new Hud(studio, stamps, name, picks, {
   },
 });
 
-const view: View = new View(stage, stamps, hud, (x, y) => {
+const view: View = new View(stage, hud, (x, y) => {
   playBoulder(view.ear(x, y));
 });
 
@@ -376,6 +388,12 @@ renderer.setAnimationLoop((time) => {
 
   if (!away) {
     game.frame(timer.getDelta());
+  }
+
+  if (frame === 0) {
+    container.hidden = false;
+    hud.ready();
+    whenIdle([...studio.jobs, ...view.jobs]);
   }
 
   frame += 1;

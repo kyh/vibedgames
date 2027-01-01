@@ -1,3 +1,4 @@
+import "./world/download-first.ts";
 import * as THREE from "three";
 import { createSoundToggle, describeGpu, setPauseHandlers } from "@repo/embed";
 
@@ -272,6 +273,10 @@ const drawScene = () => {
   }
 };
 
+const VEILED_DRAW_MS = 400;
+
+let drawnAt = 0;
+
 renderer.setAnimationLoop((t) => {
   const frame = framePacer.next(t);
 
@@ -300,7 +305,12 @@ renderer.setAnimationLoop((t) => {
   game.update(dt);
   governor.syncShadow(game.shadowsOn);
   const tR = performance.now();
-  drawScene();
+
+  if (game.isReady || tR - drawnAt > VEILED_DRAW_MS) {
+    drawScene();
+    drawnAt = performance.now();
+  }
+
   const tEnd = performance.now();
 
   if (tEnd - tU > 1000) {

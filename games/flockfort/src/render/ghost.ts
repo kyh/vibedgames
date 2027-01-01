@@ -4,10 +4,9 @@ import { PIECES } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
 import type { Piece } from "../sim/piece.ts";
 import { TOPPER, tableOf } from "./forts.ts";
-import type { Stamps } from "./forts.ts";
+import { cutOf, stampOf } from "./cuts.ts";
 import { lie } from "./lie.ts";
 import { painted } from "./paint.ts";
-import { WALLS } from "./toys.ts";
 
 const GRID_FRAG = `
 varying vec2 vAt;
@@ -53,7 +52,6 @@ export class Ghost {
     opacity: 0.5,
     transparent: true,
   });
-  private readonly taller = new Map<string, THREE.BufferGeometry>();
   private readonly raised: THREE.Mesh;
   private readonly foot: THREE.Mesh;
   private readonly grid: THREE.Mesh;
@@ -61,16 +59,9 @@ export class Ghost {
   private readonly hero = new THREE.Vector2();
   private readonly reach = { value: 6 };
 
-  constructor(stamps: Stamps) {
+  constructor() {
     this.skin.transparent = true;
     this.skin.opacity = 0.74;
-
-    for (const [kind, stamp] of stamps) {
-      const mesh = new THREE.Mesh(stamp, this.skin);
-      mesh.visible = false;
-      this.group.add(mesh);
-      this.pieces.set(kind, mesh);
-    }
 
     this.raised = new THREE.Mesh(undefined, this.skin);
     this.raised.visible = false;
@@ -104,12 +95,18 @@ export class Ghost {
   }
 
   private layered({ kind, tier }: Piece) {
-    const key = `${kind}${tier + 1}`;
-    const known = this.taller.get(key) ?? WALLS.get(kind)?.(tier + 1, 0, false);
+    const cut = cutOf(`${kind}${tier + 1}0`);
 
-    if (known) {
-      this.taller.set(key, known);
-      this.raised.geometry = known;
+    if (cut) {
+      this.raised.geometry = cut;
+    }
+  }
+
+  private stand(kind: PieceKind) {
+    if (!this.pieces.has(kind)) {
+      const mesh = new THREE.Mesh(stampOf(kind), this.skin);
+      this.group.add(mesh);
+      this.pieces.set(kind, mesh);
     }
   }
 
@@ -127,6 +124,7 @@ export class Ghost {
       this.layered(onto);
     }
 
+    this.stand(kind);
     this.raised.visible = raises;
     this.raised.position.set(x, high + 0.02, y);
     this.raised.scale.setScalar(1.03);
