@@ -32,7 +32,10 @@ def error_of(error):
         if message.startswith(RECIPE_ERROR):
             return {"ok": False, "error": message[len(RECIPE_ERROR) :], "recipe_error": True}
     tail = "".join(traceback.format_exception(error)).strip().split("\n")[-10:]
-    return {"ok": False, "error": "Blender failed:\n" + "\n".join(tail), "recipe_error": False}
+    told = "Blender failed:\n" + "\n".join(tail)
+    if printed := getattr(error, "printed", "").strip():
+        told += "\nIt had printed:\n" + printed
+    return {"ok": False, "error": told, "recipe_error": False}
 
 
 def serve():

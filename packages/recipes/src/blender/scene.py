@@ -253,11 +253,15 @@ def run(recipe, params, files, out):
     if recipe != "blender-execute-code":
         fail("Unknown scene recipe " + recipe)
     stdout = io.StringIO()
-    with contextlib.redirect_stdout(stdout):
-        exec(
-            compile(P["code"], "<blender_execute_code>", "exec"),
-            {"__name__": "__main__", "bpy": bpy, "inputs": IN.get("input_urls", [])},
-        )
+    try:
+        with contextlib.redirect_stdout(stdout):
+            exec(
+                compile(P["code"], "<blender_execute_code>", "exec"),
+                {"__name__": "__main__", "bpy": bpy, "inputs": IN.get("input_urls", [])},
+            )
+    except BaseException as error:
+        error.printed = stdout.getvalue()[-2048:]
+        raise
     return {"stdout": stdout.getvalue()[-8192:]}
 
 

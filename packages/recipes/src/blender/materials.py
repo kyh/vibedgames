@@ -23,7 +23,11 @@ CARRIED = {
 }
 
 
-def carried(node, socket):
+# How the GLB exporter reads a cutoff: rounded, over a value, or one minus under a value.
+CUTOUT = ("ROUND", "GREATER_THAN", "LESS_THAN", "SUBTRACT")
+
+
+def carried(node, socket, cutout):
     if node.type == "TEX_IMAGE":
         return node.projection == "FLAT"
     if node.type == "TEX_COORD":
@@ -31,18 +35,19 @@ def carried(node, socket):
     if node.type in ("MIX", "MIX_RGB"):
         return node.blend_type == "MULTIPLY"
     if node.type == "MATH":
-        return node.operation == "MULTIPLY"
+        return node.operation in (("MULTIPLY", *CUTOUT) if cutout else ("MULTIPLY",))
     return node.type in CARRIED
 
 
-def survives(source):
-    """Whether everything that feeds a shader input reaches a GLB."""
+def survives(source, cutout=False):
+    """Whether everything that feeds a shader input reaches a GLB. A cutout, alpha cut hard at one
+    value, does."""
     seen = set()
     stack = list(source.links)
     while stack:
         link = stack.pop()
         node = link.from_node
-        if not carried(node, link.from_socket):
+        if not carried(node, link.from_socket, cutout):
             return False
         if node.name not in seen:
             seen.add(node.name)
@@ -74,7 +79,9 @@ def unsupported(objects):
         maps = dropped(material)
         if surface and not shader and surface.node.type not in ("EMISSION", "BACKGROUND"):
             maps.append("shader")
-        if shader and not survives(shader.inputs["Alpha"]):  # reported only: a bake has no alpha
+        if shader and not survives(
+            shader.inputs["Alpha"], True
+        ):  # reported only: a bake has no alpha
             maps.append("alpha")
         if maps:
             lost[material.name] = maps
