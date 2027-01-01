@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { build } from "esbuild";
 import { Miniflare } from "miniflare";
 
-test("private Blender snapshots survive forks, reject stale writers and restore without overwriting history", async () => {
+const startWorker = async () => {
   const bundle = await build({
     stdin: {
       contents: `
@@ -16,6 +16,15 @@ test("private Blender snapshots survive forks, reject stale writers and restore 
  sql.exec("INSERT INTO chunks VALUES('unfinished',0,?)",data.slice(0,9));
  sql.exec("UPDATE versions SET blob=? WHERE scene=?",blob,id);
  }
+ age(){this.ctx.storage.sql.exec("UPDATE scenes SET used_at=used_at-15*86400000")}
+ async makeOld(){
+ const {sql}=this.ctx.storage;
+ sql.exec("DROP TABLE scenes");
+ sql.exec("CREATE TABLE scenes(session_id TEXT PRIMARY KEY,name TEXT,revision INTEGER)");
+ sql.exec("INSERT INTO scenes VALUES('old','Old',0)");
+ await this.ctx.storage.sync();
+ this.ctx.abort("restart");
+ }
  async ring(){await this.alarm();return this.ctx.storage.sql.exec("SELECT COUNT(*) AS left FROM chunks").one().left}
  }
  export default {async fetch(request,env){
@@ -25,6 +34,9 @@ test("private Blender snapshots survive forks, reject stale writers and restore 
  try{return Response.json(await owner.commit(id,0,{bytes:Number(request.headers.get("content-length")),stream:request.body},Number(request.headers.get("deadline"))))}
  catch{return new Response(null,{status:409})}
  }
+ if(request.method==="POST"&&id==="age"){await owner.age();return new Response()}
+ if(request.method==="POST"&&id==="old"){await owner.makeOld().catch(()=>null);return new Response()}
+ if(request.method==="POST"&&id){await owner.exported(id,Number(request.headers.get("revision")));return new Response()}
  if(request.method==="PATCH"){await owner.keepInDatabase(id,"old",new Uint8Array(await request.arrayBuffer()));return new Response()}
  if(request.method==="OPTIONS"){await owner.ring();return new Response(String(await owner.ring()))}
  if(request.method==="GET")return await owner.read(id);
@@ -38,7 +50,7 @@ test("private Blender snapshots survive forks, reject stale writers and restore 
     write: false,
   });
 
-  const worker = new Miniflare({
+  return new Miniflare({
     workers: [
       {
         config: {
@@ -57,6 +69,10 @@ test("private Blender snapshots survive forks, reject stale writers and restore 
       },
     ],
   });
+};
+
+test("private Blender snapshots survive forks, reject stale writers and restore without overwriting history", async () => {
+  const worker = await startWorker();
 
   const send = async (action: string, scene = "", owner = "alice") =>
     await worker.dispatchFetch("https://media/scenes", {
@@ -145,6 +161,93 @@ test("private Blender snapshots survive forks, reject stale writers and restore 
     assert.equal(await ring(), "0");
     assert.deepEqual(await stored(), ["scenes/old.blend"]);
     assert.deepEqual(await read(old), data);
+  } finally {
+    await worker.dispose();
+  }
+});
+
+test("a scene expires 14 days after its last use, once its newest revision is exported", async () => {
+  const worker = await startWorker();
+  const url = "https://media/scenes";
+
+  const manage = async (action: string, scene?: string) =>
+    await worker.dispatchFetch(url, {
+      body: JSON.stringify({ action, session_id: scene }),
+      headers: { owner: "alice" },
+      method: "POST",
+    });
+
+  const tell = async (scene: string, revision = 0) =>
+    await worker.dispatchFetch(url, {
+      headers: { owner: "alice", revision: String(revision), scene },
+      method: "POST",
+    });
+
+  const ring = async () =>
+    await worker.dispatchFetch(url, { headers: { owner: "alice" }, method: "OPTIONS" });
+
+  const make = async () => {
+    const response = await manage("create");
+    const { session_id: scene } = z.object({ session_id: z.uuid() }).parse(await response.json());
+
+    return scene;
+  };
+
+  const makeSaved = async () => {
+    const scene = await make();
+
+    await worker.dispatchFetch(url, {
+      body: new Uint8Array(9),
+      headers: { deadline: String(Date.now() + 60_000), owner: "alice", scene },
+      method: "PUT",
+    });
+
+    return scene;
+  };
+
+  const list = async () => {
+    const response = await manage("list");
+
+    return z
+      .array(z.object({ expires_at: z.string().nullable(), session_id: z.string() }))
+      .parse(await response.json());
+  };
+
+  const ids = async () => {
+    const scenes = await list();
+
+    return scenes.map((scene) => scene.session_id).toSorted();
+  };
+
+  try {
+    await make();
+    const exported = await makeSaved();
+    const editedSince = await makeSaved();
+    const unexported = await makeSaved();
+    const reopened = await makeSaved();
+    await tell(exported, 1);
+    await tell(editedSince, 0);
+    await tell(reopened, 1);
+    await ring();
+    const dated = await list();
+    assert.equal(dated.length, 5);
+
+    assert.deepEqual(
+      dated.filter((scene) => scene.expires_at === null).map((scene) => scene.session_id),
+      [unexported, editedSince],
+    );
+
+    await tell("age");
+    await manage("resume", reopened);
+    await ring();
+    assert.deepEqual(await ids(), [editedSince, unexported, reopened].toSorted());
+
+    const bucket = await worker.getR2Bucket("GAMES_BUCKET");
+    const { objects } = await bucket.list();
+    assert.equal(objects.length, 3);
+
+    await tell("old");
+    assert.deepEqual(await list(), [{ expires_at: null, session_id: "old" }]);
   } finally {
     await worker.dispose();
   }

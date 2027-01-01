@@ -8,6 +8,7 @@ import {
   MAX_SCREENSHOT_BYTES,
   SCREENSHOT_FILES,
 } from "@repo/contract/references/references-schema";
+import { KEEP_DAYS } from "@repo/contract/keep-days";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { reference } from "@repo/db/drizzle-schema";
 import { ORPCError } from "@orpc/server";
@@ -340,7 +341,7 @@ export const recutRecording = async (
 
   if (recording !== null && (await storageOf(context).bucket.head(recording)) === null) {
     throw new ORPCError("PRECONDITION_FAILED", {
-      message: "Its recording is gone: uploads are kept for 30 days. Add the recording again.",
+      message: `Its recording is gone: uploads are kept for ${KEEP_DAYS} days. Add the recording again.`,
     });
   }
 

@@ -44,7 +44,7 @@ policy. Drop each entry once a deploy lists it as safe to remove.
    so no token enters the container.
 4. On done, outputs are copied into the Durable Object's storage (kept 7 days)
    and the container stops. The web Worker follows with one long-poll
-   (`GET /jobs/{id}?wait=N`) and puts each output in R2 (kept 30 days), so
+   (`GET /jobs/{id}?wait=N`) and puts each output in R2 (kept 14 days), so
    it chains into the next step like any generation.
 
 Billing (hold at the cap, settle to seconds used, $0.01 floor) lives in the
@@ -114,7 +114,8 @@ woke the container, one full idle window, which pays for the tail after the last
 call. Failed calls are free, so the wake and warm time they used carry over to
 the next successful call. No $0.01 floor applies to scene calls.
 
-Allow up to 100 scenes per owner and 64 MiB per packed revision. History remains
-until deletion. Explicit
+A packed revision may take 64 MiB. An owner can have 300 scenes. One nobody has used for 14
+days (`KEEP_DAYS`) is deleted with its history, if its newest revision was exported
+whole (no `objects`) or it is still empty; any other stays until it is deleted. Explicit
 exports, renders and previews follow normal media storage and billing.
 Deploy media before web so the SCENES binding is available to new jobs.

@@ -27,6 +27,7 @@
     "./generate/media-schema": "./src/generate/media-schema.ts",
     "./generate/queue-path": "./src/generate/queue-path.ts",
     "./json": "./src/json.ts",
+    "./keep-days": "./src/keep-days.ts",
     "./openapi": "./src/openapi.ts",
     "./playtest/playtest-schema": "./src/playtest/playtest-schema.ts",
     "./references/prefab-files": "./src/references/prefab-files.ts",

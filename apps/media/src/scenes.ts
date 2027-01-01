@@ -1,9 +1,20 @@
 import { DurableObject } from "cloudflare:workers";
 import type { blenderSessionInput } from "@repo/contract/asset/recipe-schema";
+import { KEEP_DAYS } from "@repo/contract/keep-days";
+import { runInOrder } from "@repo/contract/run-in-order";
 import type { z } from "zod";
 import { JobFailureError } from "./job-failure.ts";
 
-const missing = () => new Response("Unknown scene or revision.", { status: 404 });
+const KEEP_MS = KEEP_DAYS * 24 * 60 * 60 * 1000;
+
+const MAX_SCENES = 300;
+
+const GONE = `A scene is deleted ${KEEP_DAYS} days after its last use once its newest revision is exported.`;
+
+const FINISHED =
+  "(exported=revision OR ''=(SELECT blob FROM versions WHERE scene=session_id AND rev=revision))";
+
+const missing = () => new Response(`Unknown scene or revision. ${GONE}`, { status: 404 });
 
 const keyOf = (blob: string) => `scenes/${blob}.blend`;
 
@@ -15,7 +26,10 @@ const DROPPED = "";
  * One owner's scenes: which revisions each has. The saved files are in R2. Those of before 2027 are
  * still in `chunks`, from where an alarm moves them, one each time it rings. The alarm also deletes
  * the files that `versions` lists under no scene, and rings again when that fails. A full database
- * takes no new table, so this uses the ones that are there.
+ * takes no new table, so this uses the ones that are there. Last, it deletes the finished scenes
+ * nobody has used for `KEEP_DAYS`: making, opening, running a job on or restoring one counts as use.
+ * A scene is finished when it has no work to lose: its newest revision was exported whole, or nothing
+ * was ever made in it. One from before `used_at` starts its days now, and counts as never exported.
  */
 export class BlenderScenes extends DurableObject<Env> {
   private readonly moves = new Map<string, Promise<void>>();
@@ -27,14 +41,38 @@ export class BlenderScenes extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql.exec(`
- CREATE TABLE IF NOT EXISTS scenes(session_id TEXT PRIMARY KEY,name TEXT,revision INTEGER);
+ CREATE TABLE IF NOT EXISTS scenes(session_id TEXT PRIMARY KEY,name TEXT,revision INTEGER,used_at INTEGER,exported INTEGER);
  CREATE TABLE IF NOT EXISTS versions(scene TEXT,rev INTEGER,blob TEXT,PRIMARY KEY(scene,rev));
  CREATE TABLE IF NOT EXISTS chunks(blob TEXT,idx INTEGER,data BLOB,PRIMARY KEY(blob,idx));`);
 
+    this.dateOldScenes();
+
+    void ctx.blockConcurrencyWhile(async () => {
+      await this.schedule().catch(() => null);
+    });
+  }
+
+  private dateOldScenes() {
+    const dated = this.sql
+      .exec("SELECT 1 FROM pragma_table_info('scenes') WHERE name='used_at'")
+      .toArray();
+
+    if (dated.length === 0) {
+      this.sql.exec("ALTER TABLE scenes ADD COLUMN used_at INTEGER");
+      this.sql.exec("ALTER TABLE scenes ADD COLUMN exported INTEGER");
+      this.sql.exec("UPDATE scenes SET used_at=?", Date.now());
+    }
+  }
+
+  private async schedule() {
+    const { used } = this.sql
+      .exec<{ used: number | null }>(`SELECT MIN(used_at) AS used FROM scenes WHERE ${FINISHED}`)
+      .one();
+
     if (this.dropped().length > 0 || this.oldest() !== undefined) {
-      void ctx.blockConcurrencyWhile(async () => {
-        await ctx.storage.setAlarm(Date.now()).catch(() => null);
-      });
+      await this.ctx.storage.setAlarm(Date.now());
+    } else if (used !== null) {
+      await this.ctx.storage.setAlarm(used + KEEP_MS);
     }
   }
 
@@ -54,9 +92,46 @@ export class BlenderScenes extends DurableObject<Env> {
       await this.moveOut(blob);
     }
 
-    if (dropped.length > 0 || blob !== undefined) {
-      await this.ctx.storage.setAlarm(Date.now());
-    }
+    await this.expire();
+    await this.schedule();
+  }
+
+  private async expire() {
+    const unused = this.sql
+      .exec<{ id: string }>(
+        `SELECT session_id AS id FROM scenes WHERE used_at<=? AND ${FINISHED}`,
+        Date.now() - KEEP_MS,
+      )
+      .toArray();
+
+    await runInOrder(unused, async ({ id }) => {
+      await this.remove(id);
+    });
+  }
+
+  private async remove(id: string) {
+    const blobs = this.sql
+      .exec<{ blob: string }>(
+        "SELECT DISTINCT blob FROM versions WHERE scene=? AND blob<>'' AND blob NOT IN (SELECT blob FROM versions WHERE scene<>?)",
+        id,
+        id,
+      )
+      .toArray()
+      .map((version) => version.blob);
+
+    this.sql.exec("DELETE FROM scenes WHERE session_id=?", id);
+    this.sql.exec("DELETE FROM versions WHERE scene=?", id);
+    await this.drop(blobs);
+  }
+
+  /** Records that a revision left whole as a file, which lets the scene expire while it is the newest. */
+  async exported(id: string, rev: number) {
+    this.sql.exec("UPDATE scenes SET exported=? WHERE session_id=?", rev, id);
+    await this.schedule();
+  }
+
+  private use(id: string) {
+    this.sql.exec("UPDATE scenes SET used_at=? WHERE session_id=?", Date.now(), id);
   }
 
   private dropped() {
@@ -81,7 +156,7 @@ export class BlenderScenes extends DurableObject<Env> {
       );
     }
 
-    await this.ctx.storage.setAlarm(Date.now());
+    await this.schedule();
   }
 
   private oldest() {
@@ -174,7 +249,22 @@ export class BlenderScenes extends DurableObject<Env> {
     const { action, session_id: id = "" } = input;
 
     if (action === "list") {
-      return Response.json(this.sql.exec("SELECT * FROM scenes ORDER BY rowid DESC").toArray());
+      const scenes = this.sql.exec<{
+        finished: number;
+        name: string;
+        revision: number;
+        session_id: string;
+        used_at: number;
+      }>(
+        `SELECT session_id,name,revision,used_at,${FINISHED} AS finished FROM scenes ORDER BY rowid DESC`,
+      );
+
+      return Response.json(
+        Array.from(scenes, ({ finished, used_at: used, ...scene }) => ({
+          ...scene,
+          expires_at: finished === 1 ? new Date(used + KEEP_MS).toISOString() : null,
+        })),
+      );
     }
 
     const head = this.head(id);
@@ -186,35 +276,39 @@ export class BlenderScenes extends DurableObject<Env> {
     }
 
     if (action === "create" || action === "fork") {
-      if (this.sql.exec("SELECT 1 FROM scenes LIMIT 100").toArray().length >= 100) {
+      const { scenes } = this.sql
+        .exec<{ scenes: number }>("SELECT COUNT(*) AS scenes FROM scenes")
+        .one();
+
+      if (scenes >= MAX_SCENES) {
         return new Response(
-          "This account has 100 scenes, the most it can hold, so the arguments are fine. Ask the person which scene to delete, or build in Blender on this computer (blender skill, references/local.md).",
+          `This account has ${MAX_SCENES} scenes, the most it can hold, so the arguments are fine. Ask the person which scene to delete, or build in Blender on this computer (blender skill, references/local.md).`,
           { status: 400 },
         );
       }
 
       const key = crypto.randomUUID();
-      this.sql.exec("INSERT INTO scenes VALUES(?,?,0)", key, input.name ?? "Untitled");
 
-      return Response.json(this.append(key, 0, action === "create" ? "" : (blob ?? "")));
+      this.sql.exec(
+        "INSERT INTO scenes(session_id,name,revision,used_at) VALUES(?,?,0,?)",
+        key,
+        input.name ?? "Untitled",
+        Date.now(),
+      );
+
+      const made = this.append(key, 0, action === "create" ? "" : (blob ?? ""));
+      await this.schedule();
+
+      return Response.json(made);
     }
 
     if (action === "delete") {
-      const blobs = this.sql
-        .exec<{ blob: string }>(
-          "SELECT DISTINCT blob FROM versions WHERE scene=? AND blob<>'' AND blob NOT IN (SELECT blob FROM versions WHERE scene<>?)",
-          id,
-          id,
-        )
-        .toArray()
-        .map((version) => version.blob);
-
-      this.sql.exec("DELETE FROM scenes WHERE session_id=?", id);
-      this.sql.exec("DELETE FROM versions WHERE scene=?", id);
-      await this.drop(blobs);
+      await this.remove(id);
 
       return Response.json({ deleted: id });
     }
+
+    this.use(id);
 
     if (action === "restore") {
       return Response.json(this.append(id, (head ?? 0) + 1, blob ?? ""));
@@ -228,8 +322,10 @@ export class BlenderScenes extends DurableObject<Env> {
     const revision = this.head(id);
 
     if (revision === undefined) {
-      throw new JobFailureError("Unknown Blender session.");
+      throw new JobFailureError(`Unknown Blender session. ${GONE}`);
     }
+
+    this.use(id);
 
     if (expected !== undefined && expected !== revision) {
       throw new JobFailureError("Stale Blender revision. Resume and inspect before retrying.");

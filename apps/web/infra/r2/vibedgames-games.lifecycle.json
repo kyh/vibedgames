@@ -1,6 +1,6 @@
 [
   {
-    "id": "expire-files-after-30-days",
+    "id": "expire-files-after-14-days",
     "enabled": true,
     "conditions": {
       "prefix": "files/"
@@ -8,33 +8,7 @@
     "deleteObjectsTransition": {
       "condition": {
         "type": "Age",
-        "maxAge": 2592000
-      }
-    }
-  },
-  {
-    "id": "expire-image-inputs-after-1-day",
-    "enabled": true,
-    "conditions": {
-      "prefix": "image-inputs/"
-    },
-    "deleteObjectsTransition": {
-      "condition": {
-        "type": "Age",
-        "maxAge": 86400
-      }
-    }
-  },
-  {
-    "id": "expire-image-runs-after-7-days",
-    "enabled": true,
-    "conditions": {
-      "prefix": "image-runs/"
-    },
-    "deleteObjectsTransition": {
-      "condition": {
-        "type": "Age",
-        "maxAge": 604800
+        "maxAge": 1209600
       }
     }
   },
