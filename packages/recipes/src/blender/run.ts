@@ -12,6 +12,7 @@ import BAKE from "./bake.py";
 import FBX_TO_GLB from "./fbx_to_glb.py";
 import DECIMATE from "./decimate.py";
 import MEASURE from "./measure.py";
+import BEND from "./bend.py";
 import PAINT_PARTS from "./paint_parts.py";
 import PICTURES from "./pictures.py";
 import PRELUDE from "./prelude.py";
@@ -46,6 +47,7 @@ export const runBlender = async (ctx: RecipeContext<unknown>, recipe: BlenderRec
   const result = path.join(ctx.work, "result.json");
 
   writeFileSync(path.join(ctx.work, "prelude.py"), PRELUDE);
+  writeFileSync(path.join(ctx.work, "bend.py"), BEND);
   writeFileSync(path.join(ctx.work, "pictures.py"), PICTURES);
   writeFileSync(script, BLENDER_SCRIPTS[recipe]);
 

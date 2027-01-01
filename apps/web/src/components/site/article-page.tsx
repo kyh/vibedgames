@@ -1,7 +1,6 @@
-import { cn } from "cn";
-
 import { Blocks, Text } from "#/components/site/prose.tsx";
 import { SectionAction } from "#/components/site/section-action.tsx";
+import { SideNav, SideNavGroup, sideNavLink, SideNavLayout } from "#/components/site/side-nav.tsx";
 import { PageTitle, SitePage } from "#/components/site/site-page.tsx";
 import type { Doc } from "#/lib/doc.ts";
 import { headingId } from "#/lib/doc.ts";
@@ -11,12 +10,8 @@ const Contents = ({ headings }: { headings: readonly string[] }) => {
   const current = useCurrentSection(headings.map(headingId));
 
   return (
-    <nav
-      aria-label="On this page"
-      className="no-scrollbar -mx-5 overflow-x-auto px-5 max-lg:mb-10 lg:sticky lg:top-24 lg:mx-0 lg:max-h-[calc(100svh-8rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:px-0"
-    >
-      <p className="text-foreground/40 mb-2 px-3 text-2xs max-lg:hidden">On this page</p>
-      <ul className="flex gap-1.5 lg:flex-col lg:gap-0.5">
+    <SideNav label="On this page" current={current}>
+      <SideNavGroup title="On this page">
         {headings.map((heading) => {
           const id = headingId(heading);
 
@@ -25,20 +20,15 @@ const Contents = ({ headings }: { headings: readonly string[] }) => {
               <a
                 href={`#${id}`}
                 aria-current={id === current ? "location" : undefined}
-                className={cn(
-                  "focus-visible:outline-ring block rounded-full px-3.5 py-2 text-(length:--text-ui)/4.5 font-medium whitespace-nowrap transition-colors focus-visible:outline-2 lg:rounded-xl lg:px-3 lg:whitespace-normal",
-                  id === current
-                    ? "bg-secondary text-foreground shadow-rim"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
+                className={sideNavLink(id === current)}
               >
                 {heading}
               </a>
             </li>
           );
         })}
-      </ul>
-    </nav>
+      </SideNavGroup>
+    </SideNav>
   );
 };
 
@@ -56,8 +46,7 @@ export const ArticlePage = ({
   descriptionHidden?: boolean;
 }) => (
   <SitePage current={doc.path}>
-    <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-x-14">
-      <Contents headings={doc.sections.map(({ heading }) => heading)} />
+    <SideNavLayout nav={<Contents headings={doc.sections.map(({ heading }) => heading)} />}>
       <main className="min-w-0 text-sm/6">
         <PageTitle>{doc.title}</PageTitle>
         {!descriptionHidden && (
@@ -87,6 +76,6 @@ export const ArticlePage = ({
           </div>
         )}
       </main>
-    </div>
+    </SideNavLayout>
   </SitePage>
 );

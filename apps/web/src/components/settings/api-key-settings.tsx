@@ -1,59 +1,154 @@
+import { API_KEY_NAME_LENGTH } from "@repo/contract/auth/auth-limits";
 import { useState } from "react";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import { InputGroup, InputGroupInput } from "@repo/ui/components/input-group";
-import { Skeleton } from "@repo/ui/components/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
 import { toast } from "@repo/ui/components/toast-queue";
+import { alertDialog } from "@repo/ui/lib/alert-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, CopyIcon } from "lucide-react";
 
-import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
+import { AccountPage } from "#/components/account/account-page.tsx";
+import { AccountCell, AccountRow, AccountTable } from "#/components/account/account-table.tsx";
+import { FormDialog } from "#/components/account/form-dialog.tsx";
+import { FormField } from "#/components/account/form-field.tsx";
 import { formatDate } from "#/lib/format.ts";
 import { useORPC } from "#/lib/orpc.tsx";
 import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
-const fmt = (d: Date | null | undefined) => (d ? formatDate(d) : "never");
+const NewKey = ({ onClose, value }: { onClose: () => void; value: string | null }) => {
+  const { copied, copy } = useCopyToClipboard();
 
-const KeysSkeleton = () => (
-  <ul className="divide-y divide-white/10 border-t border-white/10">
-    {Array.from({ length: 2 }, (_, i) => (
-      <li key={i} className="flex items-center gap-3 py-4">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <Skeleton className="h-4 w-16" />
-            <Skeleton className="h-4 w-24" />
-          </div>
-          <Skeleton className="h-3 w-56" />
-        </div>
-        <Skeleton className="ml-auto h-4 w-14" />
-      </li>
-    ))}
-  </ul>
-);
+  return (
+    <Dialog
+      open={value !== null}
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose();
+        }
+      }}
+    >
+      {value !== null && (
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Copy your key now</DialogTitle>
+            <DialogDescription>It won’t be shown again.</DialogDescription>
+          </DialogHeader>
+          <code className="bg-secondary font-code rounded-xl px-3.5 py-3 text-(length:--text-ui)/5 break-all select-all">
+            {value}
+          </code>
+          <Button
+            onClick={() => {
+              copy(value);
+            }}
+          >
+            {copied === value ? "Copied" : "Copy key"}
+            {copied === value ? (
+              <CheckIcon data-icon="inline-end" />
+            ) : (
+              <CopyIcon data-icon="inline-end" />
+            )}
+          </Button>
+        </DialogContent>
+      )}
+    </Dialog>
+  );
+};
 
-export const ApiKeySettings = () => {
+const CreateKey = ({ onCreated }: { onCreated: (key: string) => void }) => {
   const orpc = useORPC();
   const qc = useQueryClient();
-
-  const list = useQuery(orpc.apiKeys.list.queryOptions());
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [expiresInDays, setExpiresInDays] = useState<number | "">("");
-  const [newKey, setNewKey] = useState<string | null>(null);
-  const { copied, copy } = useCopyToClipboard();
-  const openedAt = list.dataUpdatedAt;
 
   const create = useMutation(
     orpc.apiKeys.create.mutationOptions({
-      onSuccess: async (data) => {
-        setNewKey(data.key);
+      onSuccess: async ({ key }) => {
+        setOpen(false);
         setName("");
         setExpiresInDays("");
-        toast.success("API key created");
+        onCreated(key);
 
         await qc.invalidateQueries({ queryKey: orpc.apiKeys.list.key() });
       },
     }),
   );
+
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        Create key
+      </Button>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Create an API key"
+        description="Name it after where it will be used."
+        submit="Create key"
+        isSending={create.isPending}
+        onSubmit={() => {
+          if (name.trim() !== "") {
+            create.mutate({
+              expiresInDays: expiresInDays === "" ? null : expiresInDays,
+              name: name.trim(),
+            });
+          }
+        }}
+      >
+        <FormField
+          id="key-name"
+          label="Key name"
+          type="text"
+          required
+          placeholder="github-actions"
+          value={name}
+          maxLength={API_KEY_NAME_LENGTH}
+          onChange={(e) => {
+            setName(e.target.value);
+          }}
+        />
+        <FormField
+          id="key-days"
+          label="Expires in days"
+          type="number"
+          placeholder="Never"
+          min={1}
+          max={3650}
+          value={expiresInDays}
+          onChange={(e) => {
+            setExpiresInDays(e.target.value === "" ? "" : Number(e.target.value) || 1);
+          }}
+        />
+      </FormDialog>
+    </>
+  );
+};
+
+const COLUMNS = [
+  { label: "Key" },
+  { label: "Last used", wide: true },
+  { label: "Expires", wide: true },
+  { label: "" },
+];
+
+/** The keys someone made for CI: each can be made, copied once and revoked. */
+export const ApiKeySettings = () => {
+  const orpc = useORPC();
+  const qc = useQueryClient();
+  const list = useQuery(orpc.apiKeys.list.queryOptions());
+  const [newKey, setNewKey] = useState<string | null>(null);
+  const openedAt = list.dataUpdatedAt;
 
   const revoke = useMutation(
     orpc.apiKeys.revoke.mutationOptions({
@@ -66,149 +161,70 @@ export const ApiKeySettings = () => {
   );
 
   return (
-    <section
-      id="api-keys"
-      className="grid scroll-mt-28 grid-cols-1 gap-x-8 gap-y-6 py-12 first:pt-0 last:pb-0 md:grid-cols-3"
+    <AccountPage
+      title="API keys"
+      description={
+        <>
+          For using the <code>vg</code> CLI in CI. Set a key as the <code>VG_TOKEN</code>{" "}
+          environment variable.
+        </>
+      }
+      action={<CreateKey onCreated={setNewKey} />}
     >
-      <header>
-        <h2 className="text-base font-semibold">API keys</h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Long-lived keys for using the <code>vg</code> CLI in CI. Set a key as the{" "}
-          <code>VG_TOKEN</code> environment variable.
-        </p>
-      </header>
+      <AccountTable
+        query={list}
+        items={list.data?.keys}
+        columns={COLUMNS}
+        empty="No API keys yet."
+        failed="Couldn’t load your keys"
+      >
+        {(key) => {
+          const expired = key.expiresAt !== null && key.expiresAt.getTime() < openedAt;
+          const label = key.name ?? "Unnamed key";
 
-      <div className="space-y-6 md:col-span-2">
-        {newKey !== null && newKey !== "" && (
-          <div className="space-y-2 rounded-2xl bg-success/10 p-5">
-            <p className="text-sm font-medium text-success">
-              Copy your key now — it won&apos;t be shown again.
-            </p>
-            <div className="flex items-center gap-2">
-              <code className="flex-1 truncate rounded-full bg-black/40 px-3 py-2 font-mono text-(length:--text-ui)">
-                {newKey}
-              </code>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  copy(newKey);
-                }}
-              >
-                {copied === newKey ? (
-                  <CheckIcon data-icon="inline-start" className="size-3.5" />
-                ) : (
-                  <CopyIcon data-icon="inline-start" className="size-3.5" />
-                )}
-                Copy
-              </Button>
-            </div>
-          </div>
-        )}
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-
-            if (!name.trim()) {
-              return;
-            }
-
-            create.mutate({
-              expiresInDays: expiresInDays === "" ? null : expiresInDays,
-              name: name.trim(),
-            });
-          }}
-          className="bg-card shadow-surface space-y-2 rounded-2xl p-5"
-        >
-          <InputGroup>
-            <InputGroupInput
-              type="text"
-              aria-label="Key name"
-              placeholder="Key name — e.g. github-actions"
-              value={name}
-              maxLength={100}
-              onChange={(e) => {
-                setName(e.target.value);
-              }}
-            />
-            <InputGroupInput
-              type="number"
-              aria-label="Expires in days (blank = never)"
-              placeholder="Expires (days)"
-              className="w-36 flex-none"
-              divided
-              min={1}
-              max={3650}
-              value={expiresInDays}
-              onChange={(e) => {
-                setExpiresInDays(e.target.value === "" ? "" : Number(e.target.value) || 1);
-              }}
-            />
-          </InputGroup>
-          <p className="text-muted-foreground text-xs">
-            Leave days blank for a key that never expires.
-          </p>
-          <div className="flex justify-end">
-            <Button type="submit" size="sm" loading={create.isPending} disabled={!name.trim()}>
-              Create key
-            </Button>
-          </div>
-        </form>
-
-        <div>
-          <SkeletonReveal
-            ready={list.data !== undefined || list.isError}
-            skeleton={<KeysSkeleton />}
-          >
-            {list.isError && (
-              <p className="text-muted-foreground text-sm">
-                Couldn&apos;t load keys. Try reloading.
-              </p>
-            )}
-            {list.data?.keys.length === 0 && (
-              <p className="text-muted-foreground text-sm">No keys yet.</p>
-            )}
-            {list.data && list.data.keys.length > 0 && (
-              <ul className="divide-y divide-white/10 border-t border-white/10">
-                {list.data.keys.map((k) => {
-                  const expired =
-                    k.expiresAt !== null && new Date(k.expiresAt).getTime() < openedAt;
-
-                  return (
-                    <li key={k.id} className="flex items-center gap-3 py-4 text-sm">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <code className="font-mono">{k.keyPrefix}…</code>
-                          <span className="truncate font-medium">{k.name}</span>
-                          {expired && <Badge variant="destructive">expired</Badge>}
-                        </div>
-                        <div className="text-muted-foreground text-xs">
-                          created {fmt(k.createdAt)} · last used {fmt(k.lastUsedAt)} · expires{" "}
-                          {fmt(k.expiresAt)}
-                        </div>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="ml-auto"
-                        loading={revoke.isPending && revoke.variables?.id === k.id}
-                        onClick={() => {
-                          revoke.mutate({ id: k.id });
-                        }}
-                      >
-                        Revoke
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </SkeletonReveal>
-        </div>
-      </div>
-    </section>
+          return (
+            <AccountRow
+              key={key.id}
+              name={label}
+              badges={expired && <Badge variant="destructive">Expired</Badge>}
+              details={<code className="font-code">{key.keyPrefix}…</code>}
+            >
+              <AccountCell wide>
+                {key.lastUsedAt === null ? "Never" : formatDate(key.lastUsedAt)}
+              </AccountCell>
+              <AccountCell wide>
+                {key.expiresAt === null ? "Never" : formatDate(key.expiresAt)}
+              </AccountCell>
+              <AccountCell>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    alertDialog.open(`Revoke ${label}?`, {
+                      action: {
+                        label: "Revoke",
+                        onClick: async () => {
+                          await revoke.mutateAsync({ id: key.id });
+                        },
+                      },
+                      description:
+                        "Anything that uses this key stops working at once. There is no undo.",
+                    });
+                  }}
+                >
+                  Revoke
+                </Button>
+              </AccountCell>
+            </AccountRow>
+          );
+        }}
+      </AccountTable>
+      <NewKey
+        value={newKey}
+        onClose={() => {
+          setNewKey(null);
+        }}
+      />
+    </AccountPage>
   );
 };
