@@ -402,7 +402,9 @@ export const FLOWS = {
       "apps/web/src/components/canvas/game-stage.tsx",
       "apps/web/src/components/dock/site-dock.tsx",
       "apps/web/src/components/dock/cartridge-bay.tsx",
-      "apps/web/src/components/dock/cartridge-trip.tsx",
+      "apps/web/src/components/dock/cartridge-trip.ts",
+      "apps/web/src/components/dock/dock-provider.tsx",
+      "apps/web/src/components/dock/use-dock-face.tsx",
       "apps/web/src/components/dock/url-face.tsx",
       "apps/web/src/components/discover/cartridge-shelf.tsx",
     ],
@@ -524,6 +526,8 @@ export const FLOWS = {
       "apps/web/src/components/admin/upload-list.tsx",
       "apps/web/src/components/admin/reference-row.tsx",
       "apps/web/src/routes/_site/references.tsx",
+      "apps/web/src/components/dock/library-face.tsx",
+      "apps/web/src/components/references/use-library.ts",
       "apps/web/src/components/references/reference-grid.tsx",
       "apps/web/src/components/references/reference-detail.tsx",
       "apps/web/src/routes/_site/references.$id.tsx",
@@ -541,8 +545,12 @@ export const FLOWS = {
       await row.getByRole("button", { name: "Unpublish" }).waitFor({ timeout: SEEN_WITHIN_MS });
 
       await page.goto(`${baseUrl}/references`, { waitUntil: "networkidle" });
+      const search = page.getByLabel("Search references");
+      await search.fill("nothing-by-this-name");
+      const missing = await see(page, "No references match");
+      await search.fill(stamp);
       await page.getByRole("link", { name }).click({ timeout: SEEN_WITHIN_MS });
-      await page.waitForURL(`${baseUrl}/references/e2e-spark`);
+      await page.waitForURL(`${baseUrl}/references/e2e-spark?q=${stamp}`);
       const shown = await see(page, name);
       await page.waitForFunction(
         () =>
@@ -556,7 +564,7 @@ export const FLOWS = {
         () => document.querySelector<HTMLVideoElement>("section video")?.currentTime === 1,
       );
       await page.keyboard.press("Escape");
-      await page.waitForURL(`${baseUrl}/references`);
+      await page.waitForURL(`${baseUrl}/references?q=${stamp}`);
       await page.locator("section video").waitFor({ state: "detached", timeout: SEEN_WITHIN_MS });
 
       await page.goto(`${baseUrl}/references?manage=true`, { waitUntil: "networkidle" });
@@ -565,11 +573,11 @@ export const FLOWS = {
       await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
       await row.waitFor({ state: "detached", timeout: SEEN_WITHIN_MS });
 
-      return [shown, `${name} gone after Delete`];
+      return [missing, shown, `${name} gone after Delete`];
     },
     signsInItself: true,
     summary:
-      "Upload an effect as an admin, publish it, open it from the grid, jump its video to the impact, close it, delete it",
+      "Upload an effect as an admin, publish it, find it with the search, open it from the grid, jump its video to the impact, close it, delete it",
   },
 } satisfies Record<string, Flow>;
 

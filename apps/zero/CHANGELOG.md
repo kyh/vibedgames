@@ -10,6 +10,7 @@
 - fix: after a failed review, Zero repairs what failed before it adds anything, and is told to call the next review when the repairs take long
 - feat: a design needs 15 minutes before a new player has seen everything, and first challenges that someone who only follows the cues on screen can pass. Both are checked in the running game before the first review
 - feat: Zero plays the main action as a plain toy while the design is being written, and makes no art until it works. Planning used to take over an hour before anything could be played
+- fix: an agent cut off in its first turn goes on where it was when the game resumes, where it used to start over, and a `vg playtest` browser it left open closes itself after 15 unused minutes
 - fix: agents on Codex use the same `vg` as Zero. Their shells used to read your profile again, and could find an older one without the commands the skills need
 
 ## 0.6.0 — 2027-01-01

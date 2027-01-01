@@ -76,6 +76,11 @@ const work = () => {
     writeFileSync(path.join(studio, "STOP"), "");
   }
 
+  if (prompt.includes("a game to cut off") && !resumed) {
+    emit({ item: { text: "Halfway there.", type: "agent_message" }, type: "item.completed" });
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30_000);
+  }
+
   if (prompt.includes("> explode")) {
     process.exit(1);
   }

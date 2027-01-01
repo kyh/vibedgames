@@ -69,7 +69,14 @@ const StepButton = ({
       nativeButton={false}
       aria-label={label}
       render={
-        <Link to="/references/$id" params={{ id }} replace resetScroll={false} preload="render" />
+        <Link
+          to="/references/$id"
+          params={{ id }}
+          search
+          replace
+          resetScroll={false}
+          preload="render"
+        />
       }
     >
       {children}

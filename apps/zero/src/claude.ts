@@ -321,6 +321,7 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
       evt.session_id !== ""
     ) {
       sessionId = evt.session_id;
+      opts.onSession?.(sessionId);
     }
 
     if (evt.type === "assistant") {
@@ -344,7 +345,7 @@ export const runClaude: (opts: RunOptions) => Promise<RunResult> = async (opts) 
   });
 
   child.on("error", (err: Error) => {
-    settle({ error: `${opts.bin}: ${err.message}`, ok: false, result: "" });
+    settle({ error: `${opts.bin}: ${err.message}`, ok: false, result: "", sessionId });
   });
 
   child.on("close", (code) => {
