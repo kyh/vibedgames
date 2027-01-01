@@ -9,10 +9,13 @@ const keyOf = (blob: string) => `scenes/${blob}.blend`;
 
 const R2_DELETE_LIMIT = 1000;
 
+const DROPPED = "";
+
 /**
  * One owner's scenes: which revisions each has. The saved files are in R2. Those of before 2027 are
  * still in `chunks`, from where an alarm moves them, one each time it rings. The alarm also deletes
- * the files listed in `dropped`, and rings again when that fails.
+ * the files that `versions` lists under no scene, and rings again when that fails. A full database
+ * takes no new table, so this uses the ones that are there.
  */
 export class BlenderScenes extends DurableObject<Env> {
   private readonly moves = new Map<string, Promise<void>>();
@@ -26,12 +29,11 @@ export class BlenderScenes extends DurableObject<Env> {
     this.sql.exec(`
  CREATE TABLE IF NOT EXISTS scenes(session_id TEXT PRIMARY KEY,name TEXT,revision INTEGER);
  CREATE TABLE IF NOT EXISTS versions(scene TEXT,rev INTEGER,blob TEXT,PRIMARY KEY(scene,rev));
- CREATE TABLE IF NOT EXISTS chunks(blob TEXT,idx INTEGER,data BLOB,PRIMARY KEY(blob,idx));
- CREATE TABLE IF NOT EXISTS dropped(blob TEXT PRIMARY KEY);`);
+ CREATE TABLE IF NOT EXISTS chunks(blob TEXT,idx INTEGER,data BLOB,PRIMARY KEY(blob,idx));`);
 
     if (this.dropped().length > 0 || this.oldest() !== undefined) {
       void ctx.blockConcurrencyWhile(async () => {
-        await ctx.storage.setAlarm(Date.now());
+        await ctx.storage.setAlarm(Date.now()).catch(() => null);
       });
     }
   }
@@ -44,7 +46,7 @@ export class BlenderScenes extends DurableObject<Env> {
       await this.env.GAMES_BUCKET.delete(dropped.map(keyOf));
 
       for (const gone of dropped) {
-        this.sql.exec("DELETE FROM dropped WHERE blob=?", gone);
+        this.sql.exec("DELETE FROM versions WHERE scene=? AND blob=?", DROPPED, gone);
       }
     }
 
@@ -59,7 +61,11 @@ export class BlenderScenes extends DurableObject<Env> {
 
   private dropped() {
     return this.sql
-      .exec<{ blob: string }>("SELECT blob FROM dropped LIMIT ?", R2_DELETE_LIMIT)
+      .exec<{ blob: string }>(
+        "SELECT blob FROM versions WHERE scene=? LIMIT ?",
+        DROPPED,
+        R2_DELETE_LIMIT,
+      )
       .toArray()
       .map((row) => row.blob);
   }
@@ -67,7 +73,12 @@ export class BlenderScenes extends DurableObject<Env> {
   private async drop(blobs: readonly string[]) {
     for (const blob of blobs) {
       this.sql.exec("DELETE FROM chunks WHERE blob=?", blob);
-      this.sql.exec("INSERT OR IGNORE INTO dropped VALUES(?)", blob);
+      this.sql.exec(
+        "INSERT INTO versions SELECT ?,COALESCE(MAX(rev),0)+1,? FROM versions WHERE scene=?",
+        DROPPED,
+        blob,
+        DROPPED,
+      );
     }
 
     await this.ctx.storage.setAlarm(Date.now());
@@ -78,7 +89,11 @@ export class BlenderScenes extends DurableObject<Env> {
   }
 
   private used(blob: string) {
-    return this.sql.exec("SELECT 1 FROM versions WHERE blob=? LIMIT 1", blob).toArray().length > 0;
+    return (
+      this.sql
+        .exec("SELECT 1 FROM versions WHERE blob=? AND scene<>? LIMIT 1", blob, DROPPED)
+        .toArray().length > 0
+    );
   }
 
   private async moveOut(blob: string) {
@@ -270,7 +285,7 @@ export class BlenderScenes extends DurableObject<Env> {
 
       return this.append(id, base + 1, blob);
     } catch (error) {
-      await this.drop([blob]);
+      await this.env.GAMES_BUCKET.delete(keyOf(blob));
       throw error;
     }
   }
