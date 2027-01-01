@@ -50,6 +50,29 @@ def survives(source):
     return True
 
 
+def under_cutoff(alpha):
+    """What a hard cutoff is made from, or the input itself when it has none. The exporter keeps
+    three: a rounded value, one over a number, and one minus a value under a number."""
+
+    def fed(socket, operation):
+        node = socket.links[0].from_node if socket.links else None
+        return node if node and node.type == "MATH" and node.operation == operation else None
+
+    def over_number(node):
+        return node and node.inputs[0].links and not node.inputs[1].links
+
+    if node := fed(alpha, "ROUND"):
+        return node.inputs[0]
+    if over_number(node := fed(alpha, "GREATER_THAN")):
+        return node.inputs[0]
+    node = fed(alpha, "SUBTRACT")
+    if node and not node.inputs[0].links and node.inputs[0].default_value == 1:
+        under = fed(node.inputs[1], "LESS_THAN")
+        if over_number(under):
+            return under.inputs[0]
+    return alpha
+
+
 def dropped(material):
     """The maps a GLB would lose from this material."""
     shader = principled(material)
@@ -74,7 +97,8 @@ def unsupported(objects):
         maps = dropped(material)
         if surface and not shader and surface.node.type not in ("EMISSION", "BACKGROUND"):
             maps.append("shader")
-        if shader and not survives(shader.inputs["Alpha"]):  # reported only: a bake has no alpha
+        # Reported only: a bake has no alpha.
+        if shader and not survives(under_cutoff(shader.inputs["Alpha"])):
             maps.append("alpha")
         if maps:
             lost[material.name] = maps

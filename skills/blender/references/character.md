@@ -22,9 +22,11 @@ Draw the other views, one `generate_image` call each, started together, every on
 
 Put them side by side. The same item must sit at the same height in all of them. Redraw the one that disagrees.
 
+When no picture can be drawn, go on with the front alone: every step takes one picture. Build the sides and the back from what the front implies, and still let step 5 paint it. A face, cloth or armour painted by hand in code looks far worse than the picture laid on the model.
+
 ## 2. Measure
 
-`blender_measure` with all four pictures and `height_meters` lays a numbered grid in metres over them. x runs to the character's own left, so it is on the right of the front picture. In the side pictures the numbers across are y: the face is on the minus side. z goes up from the soles. A letter in the corner says which one runs across, and a number means the same place in every picture.
+`blender_measure` with every picture you have and `height_meters` lays a numbered grid in metres over them. x runs to the character's own left, so it is on the right of the front picture. In the side pictures the numbers across are y: the face is on the minus side. z goes up from the soles. A letter in the corner says which one runs across, and a number means the same place in every picture.
 
 Then zoom in with `area` (`[from, bottom, to, top]`), a front and a side picture in separate calls since they cut x and y: the head from the front and from the left, the torso, one hand, one foot, and anything intricate. Read the numbers off the enlarged pictures. Guessing from the whole figure is what makes a face wrong.
 
@@ -32,7 +34,7 @@ Write the list of parts before any code: what each is made of, its colour, and w
 
 ## 3. Build
 
-Put it in one script that starts with `from parts import *` and `clear()`, so every change is a number and a rerun. Build the whole figure in the first run, then correct it. A script takes about 3 seconds.
+Put it in one script that starts with `from parts import *` and `clear()`, so every change is a number and a rerun. Build the whole figure in the first run, then correct it. A script takes about 3 seconds. Don't spend effort on a low triangle count: step 5 brings it down.
 
 | Helper                                                               | For                                                                                                                                                          |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -57,10 +59,10 @@ A cut is one of these, with its edges read straight off the grid:
 What makes it good:
 
 - **The outline is most of the likeness.** Give the torso and the head 8 to 12 cuts, and add one wherever the outline changes direction.
-- **Model what sticks out, and leave what is flat to the pictures.** Buttons, straps, lapels, eyebrows, lids, cuffs, soles and armour panels are parts. Stains, weave, stitching and pupils are paint.
+- **Model what sticks out, and leave what is flat to the pictures.** Buttons, straps, lapels, eyebrows, lids, cuffs, soles and armour panels are parts. Stains, weave, stitching, panel lines, shading and pupils are paint, and the paint comes from the pictures: don't draw them in code or bake shadows into the colours.
 - **A face is 15 to 25 parts**: skull, nose tip, nostrils, bridge, cheeks, chin, lips, a lid above and below each eye, ears with a rim, all fused at `voxel=.003`. Eyes are their own white balls set behind the lids. Then eyebrows, and hair as a cap with 20 to 50 `limb` locks over it, their ends thin.
 - **Put the eyes, brows, nose and mouth on the picture's own numbers**, and give the jaw and the cheeks a cut each: a jaw as wide as the cheeks turns a young or soft face hard. A feature 1 cm off loses the likeness that a perfect outline can't bring back.
-- **Hair, a beard or a ponytail is many locks, never one solid.** Lay wide flat ones (`flat=.4`) in two or three layers, overlapping, in different lengths, each bending the way the picture's do, with thin ends that stand clear of the outline. A ponytail or a beard takes 12 to 25. A long beard also hangs in front of the chest, so straps show on both sides of it.
+- **Hair, a beard or a ponytail is many locks, never one solid.** Lay wide flat ones (`flat=.4`) in two or three layers, overlapping, in different lengths, each bending the way the picture's do, with thin ends that stand clear of the outline. Locks of one width lying side by side read as planks. A ponytail or a beard takes 12 to 25. A long beard also hangs in front of the chest, so straps show on both sides of it.
 - **Armour is `block`, not `loft`.** Edges stay straight and crisp with a low `bevel` (.003 to .005) and a cut only where the surface turns. Make each panel its own part, standing 5 to 10 mm off what is under it. Helmets too: flat faces for the brow, cheeks and jaw, not a ball.
 - **A wide sleeve, a skirt or a sash is an open tube with a `thick` rim** of 1 cm or more, that widens up to its last cut, with `wave` for its folds. Thinner cloth looks like paper.
 - **A hat gets a cut at every change of its outline**, like the torso: brim, band, where it swells, its widest point, the top.
@@ -86,7 +88,7 @@ What makes it good:
 | Trouser leg; thigh, knee and shin plate | `leg@LeftUpLeg,LeftLeg`; `thigh@LeftUpLeg`, `knee@LeftLeg`, `shin@LeftLeg` |
 | Boot, sole                              | `boot@LeftFoot,LeftToeBase`                                                |
 
-One bone keeps a part rigid, except that a glove or hand on `LeftHand` still closes its fingers. Place these joints on each side, in the middle of the limb: `Arm` (shoulder), `ForeArm` (elbow), `Hand` (wrist), `HandEnd` (fingertips), `UpLeg` (hip), `Leg` (knee), `Foot` (ankle).
+One bone keeps a part rigid, except that a glove or hand on `LeftHand` still closes its fingers. Place these joints on both sides, in the middle of the limb: `Arm` (shoulder), `ForeArm` (elbow), `Hand` (wrist), `HandEnd` (fingertips), `UpLeg` (hip), `Leg` (knee), `Foot` (ankle).
 
 ## A whole figure
 
@@ -168,10 +170,10 @@ for s, E in ((1, "Left"), (-1, "Right")):  # their left is +x
 
 ## 5. Finish
 
-1. `blender_low_poly` with the exported GLB, `triangles: 30000`, `size: 2048`, `matte: true`, `drop_hidden: true`.
-2. `blender_repaint` with that result, the four pictures and `by_part: true`. Parts named `@Head` get extra texture for the face. Look at `fit.png` and at close renders of the face from the front and at three-quarters.
+1. `blender_low_poly` with the exported GLB, `triangles: 30000` (or a tenth under its own count, when that is lower), `size: 2048`, `matte: true`, `drop_hidden: true`.
+2. `blender_repaint` with that result, the same pictures and `by_part: true`. Parts named `@Head` get extra texture for the face. Look at `fit.png` and at close renders of the face from the front and at three-quarters.
 3. A part that took the wrong paint has too similar a colour to its neighbour, or sits too far from its place in the picture. Fix the script and run steps 1 and 2 again. A small smear goes away with `only_changes`.
-4. `blender_rig` with the painted GLB, `parts_url`, `height_meters` and the clips. Look at `preview.png`: a gap or a stretch is a wrong `@` list or a part that doesn't reach far enough inside its neighbour.
+4. `blender_rig` with the painted GLB, `parts_url`, `height_meters` and the clips. Look at `preview.png`: a gap or a stretch is a wrong `@` list or a part that doesn't reach far enough inside its neighbour. Keep the clips' own poses: arms held out further to miss a wide body look like a mannequin's. For a wide body pick `death_back` over `death`.
 5. `asset_optimize` for the game.
 
 When a long robe or coat wraps or stiffly follows the legs in `preview.png`, [`clothes.md`](../modules/clothes.md) gives the cloth its own bones.

@@ -793,6 +793,17 @@ t = glow.node_tree
 lamp = t.nodes.new("ShaderNodeEmission")
 t.links.new(lamp.outputs[0], t.get_output_node("ALL").inputs["Surface"])
 bpy.context.object.data.materials.append(glow)
+bpy.ops.mesh.primitive_cube_add(location=(0, 6, 0))
+leaf = bpy.data.materials.new("leaf")
+leaf.use_nodes = True
+t = leaf.node_tree
+picture = t.nodes.new("ShaderNodeTexImage")
+picture.image = bpy.data.images.new("leaf", 8, 8, alpha=True)
+cut = t.nodes.new("ShaderNodeMath")
+cut.operation = "GREATER_THAN"
+t.links.new(picture.outputs["Alpha"], cut.inputs[0])
+t.links.new(cut.outputs[0], next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"])
+bpy.context.object.data.materials.append(leaf)
 `,
     );
 
@@ -802,7 +813,14 @@ bpy.context.object.data.materials.append(glow)
       format: "glb",
       lost_materials: { stone: ["base_color", "roughness", "normal"] },
     });
-    assert.equal(lost.document.getRoot().listTextures().length, 0);
+    assert.equal(lost.document.getRoot().listTextures().length, 1);
+
+    const cutout = lost.document
+      .getRoot()
+      .listMaterials()
+      .find((material) => material.getName() === "leaf");
+
+    assert.equal(cutout?.getAlphaMode(), "MASK");
 
     const kept = await exportScene(scene, "kept", { bake_size: 128 });
     assert.deepEqual(kept.result, { format: "glb", baked: ["Rock"] });
@@ -810,7 +828,7 @@ bpy.context.object.data.materials.append(glow)
     const rock = kept.document
       .getRoot()
       .listMaterials()
-      .find((material) => material.getBaseColorTexture());
+      .find((material) => material.getNormalTexture());
 
     assert.deepEqual(rock?.getBaseColorTexture()?.getSize(), [128, 128]);
     assert.ok(rock.getMetallicRoughnessTexture());
