@@ -254,6 +254,28 @@ describe("serving a deployed game", () => {
     assert.equal(missing.status, 404);
   });
 
+  test("a browser gets a designed 404, and nothing else does", async () => {
+    const accept = { accept: "text/html,application/xhtml+xml,*/*;q=0.8" };
+    const missing = await get("/nope", accept);
+    const missingText = await missing.text();
+
+    assert.equal(missing.status, 404);
+    assert.ok((missing.headers.get("content-type") ?? "").startsWith("text/html"));
+    assert.ok((missing.headers.get("content-security-policy") ?? "").includes("frame-ancestors"));
+    assert.ok(missingText.includes("Play Verify"));
+
+    const game = await mf.dispatchFetch("https://nobody.vibedgames.com/", { headers: accept });
+    const gameText = await game.text();
+
+    assert.equal(game.status, 404);
+    assert.ok(gameText.includes("nobody.vibedgames.com"));
+
+    const plain = await mf.dispatchFetch("https://nobody.vibedgames.com/");
+
+    assert.equal(await plain.text(), "Game not found");
+    assert.equal(plain.status, 404);
+  });
+
   test("the version probe answers the live deployment", async () => {
     const version = await get("/__vg/version");
 

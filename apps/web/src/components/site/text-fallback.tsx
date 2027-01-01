@@ -1,6 +1,26 @@
 import type { Doc } from "#/lib/doc.ts";
 import { Blocks } from "#/components/site/prose.tsx";
 
+interface TextFallbackProps {
+  doc: Doc;
+  note?: string;
+}
+
+/** A {@link Doc}'s sections, links and all, for a client that runs no JavaScript. */
+export const NoScriptSections = ({ doc, note }: TextFallbackProps) => (
+  <noscript>
+    <div className="mx-auto max-w-2xl space-y-6 p-6 text-sm select-text">
+      {note !== undefined && note !== "" && <p>{note}</p>}
+      {doc.sections.map((section) => (
+        <section key={section.heading} className="space-y-3">
+          <h2 className="font-medium">{section.heading}</h2>
+          <Blocks blocks={section.blocks} />
+        </section>
+      ))}
+    </div>
+  </noscript>
+);
+
 /**
  * The server-rendered text representation of a canvas- or image-only page.
  *
@@ -19,23 +39,13 @@ import { Blocks } from "#/components/site/prose.tsx";
  * Both halves render the same {@link Doc} the page serves to a client
  * negotiating `Accept: text/markdown` — one source, three renderings.
  */
-export const TextFallback = ({ doc, note }: { doc: Doc; note?: string }) => (
+export const TextFallback = ({ doc, note }: TextFallbackProps) => (
   <>
     <div className="sr-only">
       <h1>{doc.title}</h1>
       <p>{doc.description}</p>
       <Blocks blocks={doc.lead} tabIndex={-1} />
     </div>
-    <noscript>
-      <div className="mx-auto max-w-2xl space-y-6 p-6 text-sm select-text">
-        {note !== undefined && note !== "" && <p>{note}</p>}
-        {doc.sections.map((section) => (
-          <section key={section.heading} className="space-y-3">
-            <h2 className="font-medium">{section.heading}</h2>
-            <Blocks blocks={section.blocks} />
-          </section>
-        ))}
-      </div>
-    </noscript>
+    <NoScriptSections doc={doc} note={note} />
   </>
 );

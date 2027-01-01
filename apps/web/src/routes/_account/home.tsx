@@ -17,7 +17,8 @@ import {
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { toast } from "@repo/ui/components/toast-queue";
 
-import { Cartridge, CartridgeShell } from "#/components/cartridge/cartridge.tsx";
+import { BlankCartridge } from "#/components/cartridge/blank-cartridge.tsx";
+import { CartridgeShell } from "#/components/cartridge/cartridge.tsx";
 import { useRestingCartridge } from "#/components/cartridge/use-resting-cartridge.ts";
 import { GAME_COLUMNS, GameRow } from "#/components/home/game-row.tsx";
 import type { OwnedGame } from "#/components/home/owned-game.ts";
@@ -35,16 +36,7 @@ const NoGamesYet = () => {
 
   return (
     <Empty className={CENTRED}>
-      <div aria-hidden className="mb-1 w-20">
-        <Cartridge
-          accent="var(--color-neutral-400)"
-          label={
-            <span className="absolute inset-0 flex items-center justify-center bg-linear-to-b from-neutral-800 to-neutral-950">
-              <Gamepad2Icon className="size-88 text-white/70" />
-            </span>
-          }
-        />
-      </div>
+      <BlankCartridge icon={Gamepad2Icon} />
       <EmptyHeader>
         <EmptyTitle>No games yet</EmptyTitle>
         <EmptyDescription>
