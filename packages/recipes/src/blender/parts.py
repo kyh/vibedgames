@@ -137,6 +137,20 @@ def _lengths(points):
     return np.r_[0, np.cumsum(np.maximum(steps, 1e-4))]
 
 
+def pleats(count, depth=0.2, grow=0.7):
+    """A `wave` of round, full folds with a sharp crease between them: gathered or pleated cloth, a
+    puffed hat, a cushion, a pumpkin. depth: how far a crease cuts in, as a share of the radius;
+    a fold is a half round at about 3 / count. grow: how much of that comes only along the part,
+    from its first cut to its last."""
+
+    def wave(degrees, along):
+        across = 2 * (degrees * count / 360 % 1) - 1
+        deep = depth * (1 - grow + grow * min(1, 2 * along))
+        return 1 - deep * (1 - math.sqrt(1 - min(1, abs(across)) ** 2 * 0.99))
+
+    return wave
+
+
 def loft(
     name,
     cuts,
@@ -309,7 +323,7 @@ def box(name, x, y, z, material=None, corner=0.15, bevel=0.003):
     return block(name, [level(at, *x, *y) for at in sorted(z)], material, corner, bevel)
 
 
-def circle(x, z, radius, count=20):
+def circle(x, z, radius, count=32):
     """A round outline for `plate`: a button, a lamp."""
     turns = np.linspace(0, 2 * math.pi, count, endpoint=False)
     return [(x + radius * math.cos(t), z + radius * math.sin(t)) for t in turns]

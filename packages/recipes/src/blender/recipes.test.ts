@@ -10,7 +10,7 @@ import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { z } from "zod";
 
 import { findTools, runRecipe } from "../index.ts";
-import type { JsonValue } from "../recipe.ts";
+import type { JsonValue, RecipeFiles } from "../recipe.ts";
 
 const { blender } = findTools();
 
@@ -943,6 +943,120 @@ for place, uv in corners:
     );
 
     await assert.rejects(projectTexture("tall"), /outline matches only/u);
+  });
+
+  test("painting by part keeps checks and stains, and passes over a part seen only at a slant", async () => {
+    await execute(
+      "checked",
+      `
+import bpy
+from parts import *
+clear()
+COAT, LEGS, APRON = paint("coat", "#eeeae0"), paint("legs", "#99928a"), paint("apron", "#26221e")
+SKIN, LEDGE = paint("skin", "#d99a30"), paint("ledge", "#3060c0")
+box("coat", (-.3, .3), (-.2, .2), (1.0, 1.7), COAT)
+box("legs", (-.25, .25), (-.15, .15), (0, .6), LEGS)
+box("apron", (-.32, .32), (-.22, .22), (.5, 1.0), APRON)
+for s in (1, -1):
+    box("arm", tuple(sorted((s * .31, s * .42))), (-.08, .08), (.8, 1.6), SKIN)
+ledge = bpy.data.meshes.new("ledge")
+ledge.from_pydata([(-.3, -.2, 1.701), (.3, -.2, 1.701), (.3, .2, 1.725), (-.3, .2, 1.725)], [], [(0, 1, 2, 3)])
+ledge.materials.append(LEDGE)
+bpy.context.scene.collection.objects.link(bpy.data.objects.new("ledge", ledge))
+bpy.ops.export_scene.gltf(filepath=${py("checked-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 512, triangles: 1000 },
+      files: { model_url: at("checked-parts.glb") },
+      out: at("checked-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const pictures: RecipeFiles = Object.fromEntries(
+      await Promise.all(
+        ["front", "left", "back"].map(async (view) => {
+          const shot = await runRecipe("render", {
+            params: { engine: "paint", size: 768, transparent: false, view },
+            files: { model_url: model.path },
+            out: at(`checked-${view}`),
+          });
+
+          const [picture] = shot.outputs;
+          assert.ok(picture);
+
+          return [`${view}_url`, picture.path] as const;
+        }),
+      ),
+    );
+
+    await execute(
+      "drawn",
+      `
+import bpy
+import numpy as np
+for path in ${JSON.stringify(Object.values(pictures))}:
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+    y, x = np.mgrid[:h, :w]
+    legs = np.abs(px[..., :3] - np.array([0x99, 0x92, 0x8a]) / 255).max(-1) < 0.05
+    rows, cols = np.nonzero(legs)
+    assert legs.sum() > 5000
+    px[legs, :3] = np.where(((x // 9 + y // 9) % 2)[legs][:, None], 0.13, 0.85)
+    coat = np.abs(px[..., :3] - np.array([0xee, 0xea, 0xe0]) / 255).max(-1) < 0.05
+    rows, cols = np.nonzero(coat)
+    stain = coat & (np.hypot(x - cols.mean(), y - rows.mean()) < 22)
+    px[stain, :3] = np.array([0xd9, 0x9a, 0x30]) / 255
+    image.pixels.foreach_set(px.ravel())
+    image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { ...pictures, model_url: model.path },
+      out: at("checked-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+
+    const shots = await Promise.all(
+      ["front", "left", "back"].map(async (view) => {
+        const shot = await runRecipe("render", {
+          params: { engine: "paint", size: 768, transparent: false, view },
+          files: { model_url: glb.path },
+          out: at(`checked-after-${view}`),
+        });
+
+        return shot.outputs[0]?.path ?? "";
+      }),
+    );
+
+    await execute(
+      "compared",
+      `
+import bpy
+import numpy as np
+def read(path):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    return np.array(image.pixels[:], np.float32).reshape(h, w, 4)[..., :3]
+for before, after in zip(${JSON.stringify(Object.values(pictures))}, ${JSON.stringify(shots)}):
+    old, new = read(before), read(after)
+    h, w = old.shape[:2]
+    low = slice(int(h * .1), int(h * .28)), slice(int(w * .4), int(w * .6))
+    dark = [(picture[low].mean(-1) < 0.4).mean() for picture in (old, new)]
+    assert dark[1] > 0.6 * dark[0], ("the checks are gone", before, dark)
+    high = slice(int(h * .6), int(h * .9)), slice(int(w * .42), int(w * .58))
+    stain = [(picture[high][..., 2] < 0.45).sum() for picture in (old, new)]
+    assert stain[0] > 800 and stain[1] > 0.75 * stain[0], ("the stain shrank", before, stain)
+`,
+    );
   });
 
   test("a fault edited out of the model's own picture is painted over, and nothing else", async () => {
