@@ -1363,6 +1363,37 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
 
+  games/skybreak:
+    dependencies:
+      '@repo/embed':
+        specifier: workspace:*
+        version: link:../../packages/embed
+      '@vibedgames/gamepad':
+        specifier: workspace:^
+        version: link:../../packages/gamepad
+      '@vibedgames/multiplayer':
+        specifier: workspace:^
+        version: link:../../packages/multiplayer
+      '@vibedgames/playtest':
+        specifier: workspace:^
+        version: link:../../packages/playtest
+    devDependencies:
+      '@kyh/tsconfig':
+        specifier: 'catalog:'
+        version: 1.4.1(typescript@7.1.2)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
   games/skyreavers:
     dependencies:
       '@fontsource/russo-one':
