@@ -12,7 +12,7 @@ import {
   EmptyTitle,
 } from "@repo/ui/components/empty";
 import { createFileRoute, useMatch, useRouter } from "@tanstack/react-router";
-import { AnimatePresence, motion, useMotionValue, useTransform } from "motion/react";
+import { AnimatePresence, useMotionValue, useTransform } from "motion/react";
 import { z } from "zod";
 
 import { useDock } from "#/components/dock/dock-provider.tsx";
@@ -22,6 +22,7 @@ import { cardOf } from "#/components/references/use-flight.ts";
 import { useLibrary } from "#/components/references/use-library.ts";
 import { useManagesLibrary } from "#/components/references/use-manages-library.ts";
 import { useOpenReference } from "#/components/references/use-open-reference.ts";
+import { BrowsePage, PageColumn } from "#/components/site/site-page.tsx";
 import { referencesDoc } from "#/content/references.ts";
 import { signInHref } from "#/lib/leave-for.ts";
 import { useAccount } from "#/lib/use-account.ts";
@@ -73,7 +74,7 @@ const around = (
 };
 
 const SignInToManage = () => (
-  <p className="text-muted-foreground pb-4 text-sm md:px-4">
+  <p className="text-muted-foreground pb-4 text-sm">
     <a
       href={signInHref("/references?manage=true")}
       className="text-foreground underline underline-offset-4"
@@ -85,7 +86,7 @@ const SignInToManage = () => (
 );
 
 const NothingAdded = ({ failed }: { failed: boolean }) => (
-  <Empty className="min-h-[50svh] md:-ml-11 md:w-auto">
+  <Empty className="min-h-[50svh]">
     <EmptyHeader>
       <EmptyTitle>{failed ? "Couldn’t load the references" : "Nothing here yet"}</EmptyTitle>
       <EmptyDescription>
@@ -96,7 +97,7 @@ const NothingAdded = ({ failed }: { failed: boolean }) => (
 );
 
 const NoMatches = ({ onClear }: { onClear: () => void }) => (
-  <Empty className="min-h-[60svh] md:-ml-11 md:w-auto">
+  <Empty className="min-h-[60svh]">
     <EmptyHeader>
       <EmptyTitle>No references match</EmptyTitle>
       <EmptyDescription>Try another word for how it looks or feels.</EmptyDescription>
@@ -124,13 +125,23 @@ const NothingToShow = ({ isError, isSearching, onClear, query }: NothingToShowPr
   return isSearching ? null : <NothingAdded failed={isError} />;
 };
 
-const ReferencesPage = () => {
+const ManagePage = () => (
+  <PageColumn width="narrow">
+    <main>
+      <h1 className="sr-only">{referencesDoc.title}</h1>
+      <Suspense>
+        <ManageReferences />
+      </Suspense>
+    </main>
+  </PageColumn>
+);
+
+const LibraryPage = () => {
   const { manage, q = "" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { restartSearch } = useDock();
   const router = useRouter();
   const account = useAccount();
-  const managing = useManagesLibrary(manage);
 
   const { isError, isSearching, references } = useLibrary(q);
   const [aspects, setAspects] = useState<ReadonlyMap<string, number>>(new Map());
@@ -186,38 +197,20 @@ const ReferencesPage = () => {
 
   return (
     <div className="relative overflow-x-clip [--panel:0rem] lg:[--panel:21rem]">
-      <motion.main
-        ref={feedRef}
-        inert={opened !== undefined}
-        style={{ x: aside }}
-        className="pt-rail-text md:pt-rail md:pl-rail flex min-h-svh flex-col px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)]"
-      >
+      <BrowsePage ref={feedRef} inert={opened !== undefined} style={{ x: aside }}>
         {opened === undefined && <h1 className="sr-only">{referencesDoc.title}</h1>}
         {manage === true && account.status === "signed-out" && <SignInToManage />}
-        {managing ? (
-          <Suspense>
-            <ManageReferences />
-          </Suspense>
-        ) : (
-          <>
-            <ReferenceGrid
-              references={references}
-              aspects={aspects}
-              lifted={lifted}
-              paused={opened !== undefined}
-              onAspect={learnAspect}
-            />
-            {references?.length === 0 && (
-              <NothingToShow
-                isError={isError}
-                isSearching={isSearching}
-                query={q}
-                onClear={showAll}
-              />
-            )}
-          </>
+        <ReferenceGrid
+          references={references}
+          aspects={aspects}
+          lifted={lifted}
+          paused={opened !== undefined}
+          onAspect={learnAspect}
+        />
+        {references?.length === 0 && (
+          <NothingToShow isError={isError} isSearching={isSearching} query={q} onClear={showAll} />
         )}
-      </motion.main>
+      </BrowsePage>
       <AnimatePresence
         initial={false}
         onExitComplete={() => {
@@ -247,6 +240,14 @@ const ReferencesPage = () => {
       </AnimatePresence>
     </div>
   );
+};
+
+const ReferencesPage = () => {
+  const { manage } = Route.useSearch();
+  const managing = useManagesLibrary(manage);
+  const opened = useOpenReference();
+
+  return managing && opened === undefined ? <ManagePage /> : <LibraryPage />;
 };
 
 export const Route = createFileRoute("/_site/references")({

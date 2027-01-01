@@ -107,7 +107,7 @@ export const GameRow = ({ eager, game, onDelete, resting }: GameRowProps) => {
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label={`Options for ${name}`}
-            render={<Button variant="quiet" size="icon" />}
+            render={<Button variant="ghost" size="icon" />}
           >
             <EllipsisIcon />
           </DropdownMenuTrigger>

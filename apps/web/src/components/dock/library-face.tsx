@@ -43,7 +43,7 @@ export const LibraryFace = ({ query }: { query: string }) => {
           <InputGroupAddon align="inline-end" flush>
             <InputGroupButton
               size="icon-xs"
-              variant="quiet"
+              variant="ghost"
               aria-label="Clear search"
               className="size-9 md:size-7"
               onClick={clear}

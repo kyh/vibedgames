@@ -41,7 +41,6 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
-  --color-brand: var(--brand);
   --color-info: var(--info);
   --color-warning: var(--warning);
   --color-accent-foreground: var(--accent-foreground);
@@ -77,6 +76,8 @@
   --shadow-rim:
     0 1px 1px 0 --alpha(var(--color-black) / 24%), inset 0 0 0 1px --alpha(var(--color-white) / 4%),
     inset 0 1px 0 0 --alpha(var(--color-white) / 6%);
+  /* Under a white button, which has no edge of its own to light. */
+  --shadow-pressable: 0 1px 2px 0 --alpha(var(--color-black) / 20%);
   --shadow-surface:
     0 24px 48px -16px --alpha(var(--color-black) / 30%),
     inset 0 0 0 1px --alpha(var(--color-white) / 6%),
@@ -113,8 +114,6 @@
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.706 0.187 31);
   --success: oklch(0.792 0.209 151.711);
-  /* The one filled colour, dark enough for white text on it. */
-  --brand: oklch(0.575 0.225 262);
   --info: oklch(0.735 0.136 262);
   --warning: oklch(0.704 0.15 75);
   --border: oklch(1 0 0 / 8%);

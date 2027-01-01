@@ -7,6 +7,7 @@ import { Button } from "@repo/ui/components/button";
 
 import { buildDoc, OFFERINGS } from "#/content/build.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
+import { HeroTitle } from "#/components/site/site-page.tsx";
 import { OfferingCard } from "#/components/site/offering-card.tsx";
 import { ClaudeIcon, CodexIcon, CursorIcon } from "#/components/ui/brand-icons.tsx";
 import { FadeInBlur } from "#/components/ui/fade-in-blur.tsx";
@@ -268,7 +269,7 @@ const OfferingsDeck = () => (
   <section className="relative flex flex-1 flex-col items-center justify-center overflow-x-clip sm:h-dvh sm:flex-none sm:gap-20 sm:overflow-hidden sm:[@media(max-height:44rem)]:gap-10 sm:[@media(max-height:44rem)]:pt-rail">
     <header className="shrink-0 px-6 pt-4 text-center sm:pt-0 md:px-rail-text">
       <FadeInBlur>
-        <h1 className="text-3xl font-medium leading-[0.9] -tracking-[0.03em] sm:text-5xl">
+        <HeroTitle>
           A game studio
           <br />
           <span className="text-muted-foreground">
@@ -278,7 +279,7 @@ const OfferingsDeck = () => (
               color={chromatic({ palette: ROLL_PALETTE })}
             />
           </span>
-        </h1>
+        </HeroTitle>
       </FadeInBlur>
       <InstallPrompt />
     </header>

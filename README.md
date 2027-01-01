@@ -3,16 +3,17 @@
 **Give your coding agent the abilities of a game studio.**
 
 Describe the game. Your agent designs it, makes the art and audio, adds
-multiplayer, playtests it and ships it to `{slug}.vibedgames.com`. No engine to
-learn, no servers to rent, no art pipeline to assemble.
+multiplayer, playtests it and ships it to `{slug}.vibedgames.com`.
 
 ## Philosophy
 
-Vibedgames helps AI agents build AAA-quality games. An agent needs three things to get there:
+To build AAA-quality games, an agent needs three things:
 
-1. **Terminology.** The right studio term points an agent at the right work. Our [skills](./skills) teach it the terms, with the steps and numbers behind them.
-2. **Tools.** A game is more than code. The MCP server and the `vg` CLI let an agent generate art and audio, model in Blender, process assets and playtest the result.
-3. **References.** Agents do better with a finished example than a description of one: a prefab (ready-made code, such as an effect) or a rigged character to start from, or a capture of a game that shows how a moment should look and feel. Agents find them with `vg references search`, and anyone can browse them at [vibedgames.com/references](https://www.vibedgames.com/references).
+- **The right vocabulary.** The right studio term points an agent at the right work. Our [skills](./skills) teach it the terms, with the steps and numbers behind them.
+- **Tools to work with.** The MCP server, the `vg` CLI and our SDKs let it make art, audio and 3D models, add multiplayer, and playtest the result.
+- **High quality references.** Agents do better with a finished example than a description of one. Our library has prefabs (ready-made code, such as an effect) and rigged models to start from, and captures of games to study. Agents search it with `vg references search`, and anyone can browse it at [vibedgames.com/references](https://www.vibedgames.com/references).
+
+All three come in one install: the plugin, the MCP server and the CLI each bring the skills, the tools and the library.
 
 The [games](./games) are what comes out: they show what an agent can build on the platform, and they are how players find it.
 

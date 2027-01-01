@@ -12,7 +12,7 @@ const SettingsPage = () => {
   const navigate = Route.useNavigate();
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <>
       <h1 className="sr-only">Settings</h1>
       <div className="divide-y divide-white/10">
         <ProfileSettings user={user} />
@@ -29,7 +29,7 @@ const SettingsPage = () => {
           }}
         />
       </div>
-    </div>
+    </>
   );
 };
 

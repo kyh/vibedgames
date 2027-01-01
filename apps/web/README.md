@@ -13,29 +13,29 @@ Worker for the oRPC API.
 
 ## Surfaces
 
-| Route                                                | What                                                                                      |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `/`, `/discover`                                     | landing + game hub — renders the hardcoded `featuredGames`                                |
-| `/build`, `/install`, `/install/cli`, `/install/mcp` | how to build with an agent; CLI and MCP install                                           |
-| `/docs`                                              | developer docs index — CLI, API, packages, endpoints                                      |
-| `/about`, `/contact`, `/privacy`, `/terms`           | trust anchors — who runs this, how to reach us, what is stored                            |
-| `/home`, `/settings`                                 | signed-in dashboard: your games, account, credits                                         |
-| `/admin`                                             | admin-only: users, credit codes                                                           |
-| `/auth/*`                                            | login and register (an emailed code or a social provider)                                 |
-| `/device`, `/oauth/consent`                          | approve a `vg login` device code; approve an OAuth app                                    |
-| `/mcp`                                               | the platform as MCP tools (Streamable HTTP, bearer-only)                                  |
-| `/api/orpc/*`, `/api/auth/*`                         | oRPC + better-auth handlers                                                               |
-| `/api/stripe/webhook`                                | Stripe Checkout webhook that credits a purchase                                           |
-| `/api/v1/*`, `/openapi.json`                         | the same router as plain-JSON REST, and its OpenAPI 3.1 document                          |
-| `/.well-known/api-catalog`                           | RFC 9727 catalog pointing at `/openapi.json` and `/docs`                                  |
-| `/api/*` (unmatched)                                 | JSON `404` (`src/routes/api/$.ts`)                                                        |
-| `/api/upload`, `/api/download`                       | every upload/download URL the API hands out (HMAC-signed, through the R2 binding)         |
-| `/files/*`                                           | stored files: uploads and the outputs of hosted jobs, public, kept 30 days                |
-| `/api/playtest/decide`                               | the in-page playtester's decisions: cross-origin, honours only a `playtest.session` token |
-| `/api/trpc/*`                                        | legacy: tells CLI copies up to 0.4.x to upgrade                                           |
-| `/.well-known/agent-skills/*`                        | the Vibedgames skills, served for agents to fetch                                         |
-| `/llms.txt`, `/robots.txt`, `/sitemap.xml`           | machine-readable site descriptions                                                        |
-| anything else                                        | `404` with a markdown recovery note (`src/routes/$.tsx`)                                  |
+| Route                                                | What                                                                                                                        |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `/`, `/discover`                                     | landing + game hub — renders the hardcoded `featuredGames`                                                                  |
+| `/build`, `/install`, `/install/cli`, `/install/mcp` | how to build with an agent; CLI and MCP install (`/install` is markdown to an agent, and sends a browser to `/install/cli`) |
+| `/docs`                                              | developer docs index — CLI, API, packages, endpoints                                                                        |
+| `/about`, `/contact`, `/privacy`, `/terms`           | trust anchors — who runs this, how to reach us, what is stored                                                              |
+| `/home`, `/settings`                                 | signed-in dashboard: your games, account, credits                                                                           |
+| `/admin`                                             | admin-only: users, credit codes                                                                                             |
+| `/auth/*`                                            | login and register (an emailed code or a social provider)                                                                   |
+| `/device`, `/oauth/consent`                          | approve a `vg login` device code; approve an OAuth app                                                                      |
+| `/mcp`                                               | the platform as MCP tools (Streamable HTTP, bearer-only)                                                                    |
+| `/api/orpc/*`, `/api/auth/*`                         | oRPC + better-auth handlers                                                                                                 |
+| `/api/stripe/webhook`                                | Stripe Checkout webhook that credits a purchase                                                                             |
+| `/api/v1/*`, `/openapi.json`                         | the same router as plain-JSON REST, and its OpenAPI 3.1 document                                                            |
+| `/.well-known/api-catalog`                           | RFC 9727 catalog pointing at `/openapi.json` and `/docs`                                                                    |
+| `/api/*` (unmatched)                                 | JSON `404` (`src/routes/api/$.ts`)                                                                                          |
+| `/api/upload`, `/api/download`                       | every upload/download URL the API hands out (HMAC-signed, through the R2 binding)                                           |
+| `/files/*`                                           | stored files: uploads and the outputs of hosted jobs, public, kept 30 days                                                  |
+| `/api/playtest/decide`                               | the in-page playtester's decisions: cross-origin, honours only a `playtest.session` token                                   |
+| `/api/trpc/*`                                        | legacy: tells CLI copies up to 0.4.x to upgrade                                                                             |
+| `/.well-known/agent-skills/*`                        | the Vibedgames skills, served for agents to fetch                                                                           |
+| `/llms.txt`, `/robots.txt`, `/sitemap.xml`           | machine-readable site descriptions                                                                                          |
+| anything else                                        | `404` with a markdown recovery note (`src/routes/$.tsx`)                                                                    |
 
 ## The agent-facing contract
 

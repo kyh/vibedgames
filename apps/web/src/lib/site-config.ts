@@ -49,7 +49,7 @@ export const siteConfig = {
    * more than the tagline: JSON-LD, llms.txt, the SSR summary on `/`.
    */
   summary:
-    "Vibedgames helps AI agents build AAA-quality games: game-studio skills that teach a coding agent the craft, tools to make art, audio and 3D and to playtest the result, real-time multiplayer, and one-command deploys to a {slug}.vibedgames.com subdomain.",
+    "Vibedgames gives AI agents the three things they need to build AAA-quality games, in one install: the right vocabulary (skills), tools to work with (an MCP server and SDKs for art, audio, 3D, playtests, multiplayer and hosting), and high quality references (a library of effects, models and game captures).",
   twitter: "@kaiyuhsu",
   url: "https://www.vibedgames.com",
 };

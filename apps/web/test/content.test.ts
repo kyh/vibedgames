@@ -4,13 +4,15 @@ import { describe, test } from "node:test";
 
 import type { Doc } from "#/lib/doc.ts";
 import { aboutDoc } from "#/content/about.ts";
+import { buildDoc } from "#/content/build.ts";
 import { contactDoc } from "#/content/contact.ts";
 import { docsDoc } from "#/content/docs.ts";
 import { homeDoc } from "#/content/home.ts";
-import { installCliDoc, installIndexDoc, installMcpDoc } from "#/content/install.ts";
+import { installCliDoc, installMcpDoc } from "#/content/install.ts";
 import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
 import { llmsTxt } from "#/content/llms.ts";
 import { notFoundMarkdown } from "#/content/not-found.ts";
+import { bundle, platformPoints } from "#/content/platform-points.ts";
 import { privacyDoc } from "#/content/privacy.ts";
 import { SITEMAP_PATHS } from "#/content/site-map.ts";
 import { termsDoc } from "#/content/terms.ts";
@@ -24,7 +26,6 @@ const docs: Doc[] = [
   privacyDoc,
   termsDoc,
   docsDoc,
-  installIndexDoc,
   installCliDoc,
   installMcpDoc,
 ];
@@ -214,6 +215,16 @@ test("no page links to /install/mcp until the directory listings are ready", () 
 
   for (const text of [install, llmsTxt, ...pages]) {
     assert.doesNotMatch(text, /\/install\/mcp/u);
+  }
+});
+
+test("every page that explains the platform gives the same points", () => {
+  for (const text of [llmsTxt, ...[aboutDoc, homeDoc, buildDoc].map((doc) => docToMarkdown(doc))]) {
+    for (const point of platformPoints.items) {
+      assert.ok(text.includes(`- **${point.title}** — `), point.title);
+    }
+
+    assert.ok(text.includes(bundle.text), "the bundle");
   }
 });
 
