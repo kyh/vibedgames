@@ -240,10 +240,10 @@ describe("source files", () => {
     assert.equal(await statusOf("secret", SHARED, "src/main.ts", query), 200);
     assert.equal(await statusOf("secret", OLDER, "src/main.ts", query), 404);
     assert.equal(await statusOf("pong", SHARED, "src/main.ts", query), 200);
-    assert.equal(
-      await statusOf("secret", SHARED, "src/main.ts", query.replace(/sig=./u, "sig=0")),
-      404,
-    );
+    const sig = signed.searchParams.get("sig") ?? "";
+    const forged = new URLSearchParams(query);
+    forged.set("sig", `${sig.startsWith("0") ? "1" : "0"}${sig.slice(1)}`);
+    assert.equal(await statusOf("secret", SHARED, "src/main.ts", forged.toString()), 404);
   });
 
   test("never lets the web host render a game's markup", async () => {
