@@ -31,7 +31,10 @@ const thread = (role: Thread["role"]) =>
 
 test("a new game starts from three draws that share nothing", () => {
   const draws = conceptDraws().split("\n");
-  const parts = draws.flatMap((draw) => draw.split(/\. (?:Verb|What acts back|Light): /u));
+
+  const parts = draws.flatMap((draw) =>
+    draw.slice("1. Place: ".length).split(/\. (?:Verb|What acts back|Light): /u),
+  );
 
   assert.equal(draws.length, 3);
   assert.equal(parts.length, 12);
