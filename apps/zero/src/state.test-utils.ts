@@ -7,6 +7,7 @@ export const newGame = (extra: Partial<AgentState> = {}) =>
     createdAt: "",
     cycle: 0,
     deployUrl: null,
+    draws: "",
     existingProject: false,
     idea: "",
     inspiration: null,

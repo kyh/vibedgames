@@ -4,6 +4,7 @@ import os
 import bmesh
 import bpy
 import numpy as np
+from bpy_extras.mesh_utils import mesh_linked_uv_islands
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
@@ -30,6 +31,9 @@ from prelude import (
     slide,
     write_result,
 )
+
+HEAD_PART = "vibedgames_head_part"
+HEAD_SHARE = 1 / 3  # most of the texture that the front of the head may take
 
 
 def only(o):
@@ -145,6 +149,38 @@ def drop_hidden(o):
     mesh.free()
 
 
+def enlarge(o, source):
+    """Gives the front of parts named for the head more of the texture, up to a third of it: a face
+    is small, and players look at it most."""
+    tree = BVHTree.FromPolygons(
+        [v.co for v in source.vertices], [p.vertices for p in source.polygons]
+    )
+    marks = source.attributes[HEAD_PART].data
+    spots = [tree.find_nearest(p.center)[2] for p in o.data.polygons]
+    head = np.array([at is not None and marks[at].value > 0 for at in spots])
+    area = grab(o.data.polygons, "area", 1).ravel()
+    if not head.any():
+        return
+    depth = grab(o.data.polygons, "center", 3)[:, 1]
+    middle = np.average(depth[head], weights=area[head])
+    for island in mesh_linked_uv_islands(o.data):
+        size = area[island].sum()
+        head[island] &= (depth[island] * area[island]).sum() < (middle - 0.01 * span) * size
+    share = area[head].sum() / area.sum()
+    if not 0 < share < HEAD_SHARE:
+        return
+    grow = min(2.5, math.sqrt(HEAD_SHARE * (1 - share) / (share * (1 - HEAD_SHARE))))
+    uv = o.data.uv_layers.active.data
+    at = grab(uv, "uv", 2)
+    at[np.repeat(head, 3)] *= grow
+    uv.foreach_set("uv", at.ravel())
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(margin=1 / P["size"], margin_method="ADD")
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
 reset()
 objects, _ = import_model(IN["model_url"])
 drawn = [o for o in meshes(objects) if o.visible_get()]
@@ -156,6 +192,11 @@ for rig in rigs:
 only(drawn[0])
 for o in drawn:
     o.select_set(True)
+    if o.data.users > 1:
+        o.data = o.data.copy()
+    mark = o.data.attributes.new(HEAD_PART, "INT", "FACE").data
+    bones = {bone.strip() for bone in o.name.split(".")[0].partition("@")[2].split(",")}
+    mark.foreach_set("value", [int(bones == {"Head"})] * len(mark))
 if len(drawn) > 1:
     bpy.ops.object.join()
 high = bpy.context.view_layer.objects.active
@@ -206,6 +247,7 @@ bpy.ops.uv.smart_project(
     angle_limit=math.radians(66), island_margin=1 / P["size"], margin_method="ADD"
 )
 bpy.ops.object.mode_set(mode="OBJECT")
+enlarge(low, high.data)
 
 material = bpy.data.materials.new("low")
 material.use_nodes = True

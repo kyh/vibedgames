@@ -61,6 +61,8 @@ THICKNESS = {"neck": 0.08, "Spine02": 0.12, "Hips": 0.12} | {
     for s in SIDES
     for part, thick in (("Hand", 0.05), ("Leg", 0.06), ("Foot", 0.08))
 }
+ARM = ("Arm", "ForeArm", "Hand", "HandEnd")
+JOINTS = [*NAMES, "HeadEnd"] + [s + end for s in SIDES for end in ("HandEnd", "ToeEnd")]
 SHARES = (0.55, 0.6, 0.65, 0.7, 0.75, 0.8)  # along the forearm
 GRID = 128  # voxels from the soles to the top
 SHOT = 300  # pixels across one picture of the preview
@@ -198,8 +200,10 @@ def along(way, share):
     return np.array([np.interp(share * step[-1], step, way[:, i]) for i in range(3)])
 
 
-def find_joints(solid):
-    """Every joint as a point, for a character of height 1 that stands at z 0 and faces -y."""
+def find_joints(solid, given):
+    """Every joint as a point, for a character of height 1 that stands at z 0 and faces -y.
+
+    The ones given stay as they are, and the rest follow them: a neck sits above the shoulders."""
     full, cell, low = solid.full, solid.cell, solid.low
     zs = low[2] + (np.arange(full.shape[2]) + 0.5) * cell
     xs = low[0] + (np.arange(full.shape[0]) + 0.5) * cell
@@ -235,97 +239,109 @@ def find_joints(solid):
     hidden = hem or not 0.33 < crotch < 0.56
     if hidden:
         notes.append("the legs are hidden or stand together, so the hips are a guess")
-    J = {}
+    J = {n: np.array(at, float) for n, at in given.items()}
+
+    def find_arms():
+        """Puts the joints of both arms in J: how high the shoulders are and how far out."""
+        ways, pits = {}, {}
+        for s, sign in SIGNS:
+            side = full & ((xs - mid) * sign > 0)[:, None, None] & (zs > 0.25)[None, None]
+            side = np.argwhere(side)
+            out = (xs[side[:, 0]] - mid) * sign
+            tip = side[out > out.max() - 0.012]
+            tip = tip[np.argmax(solid.depth[tuple(tip.T)])]
+            chest = full & centre[:, None, None] & ((zs > 0.6) & (zs < 0.75))[None, None]
+            chest = np.argwhere(chest)
+            chest = chest[np.argmax(solid.depth[tuple(chest.T)])]
+            way = solid.path(tuple(int(v) for v in tip), tuple(int(v) for v in chest))
+            if way is None:
+                fail("an arm is not joined to the body; give a character in one piece")
+            ways[s] = way
+            # Walking in from the hand, the armpit is the last place with air under the arm.
+            pit = None
+            for p in way[(way[:, 0] - mid) * sign > 0.045]:
+                i, _, k = solid.cellof(p)
+                column = front[i, : k + 1][::-1]
+                gap = np.nonzero(~column)[0]
+                if len(gap) and not column[gap[0] : gap[0] + 3].any() and gap[0] * cell < 0.14:
+                    pit = (p[0] - mid) * sign
+            pits[s] = pit
+        found = [p for p in pits.values() if p]
+        if not found:
+            fail(
+                "the arms touch the body all the way down; stand the character in an A-pose or a "
+                "T-pose, or give the arm joints"
+            )
+        pit = float(np.clip(min(found), 0.05, 0.22))
+        arms = []
+        for s, sign in SIGNS:
+            bare = ways[s][(ways[s][:, 0] - mid) * sign > pit]
+            arms.append(np.linalg.norm(bare[0] - bare[-1]) if len(bare) else 0)
+        # Under a cape or a wide sleeve the air starts far out, and the arm looks like a stub.
+        draped = pit > 0.14 and np.mean(arms) < 0.25
+        outer, pit = pit, 0.62 * pit if draped else pit
+        for s, sign in SIGNS:
+            way = ways[s]
+            if draped:
+                top = front[np.abs((xs - mid) * sign - pit) < 0.015].any(0) & (zs > 0.6)
+                air = np.nonzero(~top & (zs > 0.62))[0]
+                J[s + "Arm"] = np.array([mid + sign * pit, way[-1][1], zs[air[0]] - 0.045])
+                ways[s] = np.concatenate([way[(way[:, 0] - mid) * sign > outer], [J[s + "Arm"]]])
+                continue
+            out = (way[:, 0] - mid) * sign
+            inner = np.nonzero(out > pit)[0]
+            last = inner[-1] if len(inner) else len(way) // 2
+            way = way[: last + 1]
+            shoulder = way[-1].copy()
+            # The way sinks towards the chest near the body: keep the height the upper arm aims at.
+            upper = along(way, 0.72)
+            lower = along(way, 0.55)
+            if abs(upper[0] - lower[0]) > 1e-4:
+                slope = (upper - lower) / (upper[0] - lower[0])
+                aim = upper + slope * (shoulder[0] - upper[0])
+                # A steep arm points far over the shoulder: stop at the first air above it.
+                column = front[np.abs((xs - mid) * sign - pit) < 0.015].any(0) & (zs > upper[2])
+                air = np.nonzero(~column & (zs > upper[2]))[0]
+                shoulder[1:] = aim[1:]
+                shoulder[2] = min(aim[2], zs[air[0]] - 0.03) if len(air) else aim[2]
+            ways[s] = np.concatenate([way[way[:, 0] * sign > upper[0] * sign], [upper, shoulder]])
+            J[s + "Arm"] = shoulder
+        # Half an arm under the top of the shoulder, on the barer side: past a rope or a pauldron.
+        tops, thick = [], []
+        for s, sign in SIGNS:
+            i = np.abs((xs - mid) * sign - pit) < 0.015
+            k = np.nonzero(front[i].any(0) & (zs < J[s + "Arm"][2] + 0.12))[0]
+            # Stop at the first air above the joint: hair and hats hang over the shoulder.
+            k = k[k >= solid.cellof(J[s + "Arm"])[2]]
+            gap = np.nonzero(np.diff(k) > 1)[0]
+            edge = k[gap[:1]] if len(gap) else k[-1:]
+            tops.append(zs[edge[0]] if len(edge) else J[s + "Arm"][2])
+            thick.append(solid.depth[solid.cellof(along(ways[s], 0.72))] * cell)
+        pointed = np.mean([J[s + "Arm"][2] for s in SIDES])
+        height = max(pointed, min(tops) - np.clip(min(thick), 0.025, 0.05))
+        height = pointed if draped else height
+        for s, sign in SIGNS:
+            J[s + "Arm"][2] = height
+            ways[s][-1] = J[s + "Arm"]
+            back = ways[s][::-1]
+            J[s + "ForeArm"] = elbow = along(back, 0.42)
+            # An arm stuck to a round belly bends near its outer side, not on the way through it.
+            edge, stuck = across(solid, elbow, mid, sign)
+            thick = min(across(solid, along(back, share), mid, sign)[1] for share in SHARES)
+            inside = edge - 0.55 * thick - (elbow[0] - mid) * sign
+            if np.isinf(stuck) and 0.02 < inside < 0.06:
+                elbow[0] += sign * inside
+            J[s + "Hand"] = along(back, 0.75)
+            J[s + "HandEnd"] = back[-1]
+        return height, pit
+
     # Arms first: they say where the shoulders are, whatever the hat.
-    ways, pits = {}, {}
-    for s, sign in SIGNS:
-        side = full & ((xs - mid) * sign > 0)[:, None, None] & (zs > 0.25)[None, None]
-        side = np.argwhere(side)
-        out = (xs[side[:, 0]] - mid) * sign
-        tip = side[out > out.max() - 0.012]
-        tip = tip[np.argmax(solid.depth[tuple(tip.T)])]
-        chest = full & centre[:, None, None] & ((zs > 0.6) & (zs < 0.75))[None, None]
-        chest = np.argwhere(chest)
-        chest = chest[np.argmax(solid.depth[tuple(chest.T)])]
-        way = solid.path(tuple(int(v) for v in tip), tuple(int(v) for v in chest))
-        if way is None:
-            fail("an arm is not joined to the body; give a character in one piece")
-        ways[s] = way
-        # Walking in from the hand, the armpit is the last place with air under the arm.
-        pit = None
-        for p in way[(way[:, 0] - mid) * sign > 0.045]:
-            i, _, k = solid.cellof(p)
-            column = front[i, : k + 1][::-1]
-            gap = np.nonzero(~column)[0]
-            if len(gap) and not column[gap[0] : gap[0] + 3].any() and gap[0] * cell < 0.14:
-                pit = (p[0] - mid) * sign
-        pits[s] = pit
-    found = [p for p in pits.values() if p]
-    if not found:
-        fail(
-            "the arms touch the body all the way down; stand the character in an A-pose or a T-pose"
-        )
-    pit = float(np.clip(min(found), 0.05, 0.22))
-    arms = []
-    for s, sign in SIGNS:
-        bare = ways[s][(ways[s][:, 0] - mid) * sign > pit]
-        arms.append(np.linalg.norm(bare[0] - bare[-1]) if len(bare) else 0)
-    # Under a cape or a wide sleeve the air starts far out, and the arm looks like a stub.
-    draped = pit > 0.14 and np.mean(arms) < 0.25
-    outer, pit = pit, 0.62 * pit if draped else pit
-    for s, sign in SIGNS:
-        way = ways[s]
-        if draped:
-            top = front[np.abs((xs - mid) * sign - pit) < 0.015].any(0) & (zs > 0.6)
-            air = np.nonzero(~top & (zs > 0.62))[0]
-            J[s + "Arm"] = np.array([mid + sign * pit, way[-1][1], zs[air[0]] - 0.045])
-            ways[s] = np.concatenate([way[(way[:, 0] - mid) * sign > outer], [J[s + "Arm"]]])
-            continue
-        out = (way[:, 0] - mid) * sign
-        inner = np.nonzero(out > pit)[0]
-        last = inner[-1] if len(inner) else len(way) // 2
-        way = way[: last + 1]
-        shoulder = way[-1].copy()
-        # The way sinks towards the chest near the body: keep the height the upper arm points at.
-        upper = along(way, 0.72)
-        lower = along(way, 0.55)
-        if abs(upper[0] - lower[0]) > 1e-4:
-            slope = (upper - lower) / (upper[0] - lower[0])
-            aim = upper + slope * (shoulder[0] - upper[0])
-            # A steep arm points far over the shoulder: stop at the first air above it.
-            column = front[np.abs((xs - mid) * sign - pit) < 0.015].any(0) & (zs > upper[2])
-            air = np.nonzero(~column & (zs > upper[2]))[0]
-            shoulder[1:] = aim[1:]
-            shoulder[2] = min(aim[2], zs[air[0]] - 0.03) if len(air) else aim[2]
-        ways[s] = np.concatenate([way[way[:, 0] * sign > upper[0] * sign], [upper, shoulder]])
-        J[s + "Arm"] = shoulder
-    # Half an arm under the top of the shoulder, on the barer side: past a rope or a pauldron.
-    tops, thick = [], []
-    for s, sign in SIGNS:
-        i = np.abs((xs - mid) * sign - pit) < 0.015
-        k = np.nonzero(front[i].any(0) & (zs < J[s + "Arm"][2] + 0.12))[0]
-        # Stop at the first air above the joint: hair and hats hang over the shoulder.
-        k = k[k >= solid.cellof(J[s + "Arm"])[2]]
-        gap = np.nonzero(np.diff(k) > 1)[0]
-        edge = k[gap[:1]] if len(gap) else k[-1:]
-        tops.append(zs[edge[0]] if len(edge) else J[s + "Arm"][2])
-        thick.append(solid.depth[solid.cellof(along(ways[s], 0.72))] * cell)
-    pointed = np.mean([J[s + "Arm"][2] for s in SIDES])
-    height = max(pointed, min(tops) - np.clip(min(thick), 0.025, 0.05))
-    height = pointed if draped else height
-    for s, sign in SIGNS:
-        J[s + "Arm"][2] = height
-        ways[s][-1] = J[s + "Arm"]
-        back = ways[s][::-1]
-        J[s + "ForeArm"] = elbow = along(back, 0.42)
-        # An arm stuck to a round belly bends near its outer side, not on the way through the belly.
-        edge, stuck = across(solid, elbow, mid, sign)
-        thick = min(across(solid, along(back, share), mid, sign)[1] for share in SHARES)
-        inside = edge - 0.55 * thick - (elbow[0] - mid) * sign
-        if np.isinf(stuck) and 0.02 < inside < 0.06:
-            elbow[0] += sign * inside
-        J[s + "Hand"] = along(back, 0.75)
-        J[s + "HandEnd"] = back[-1]
+    if not all(s + n in J for s in SIDES for n in ARM):
+        height, pit = find_arms()
+        J |= {n: np.array(at, float) for n, at in given.items()}
+    if any(s + "Arm" in given for s in SIDES):
+        height = np.mean([J[s + "Arm"][2] for s in SIDES])
+        pit = np.mean([abs(J[s + "Arm"][0] - mid) for s in SIDES])
     hip = 0.61 * height if hidden else max(crotch + 0.05, 0.6 * height)
 
     def leg(z, sign):
@@ -353,6 +369,7 @@ def find_joints(solid):
         knee_z = 0.075 + (hip - 0.075) * 0.5
         knee = leg(knee_z, sign) if knee_z < open_z + 0.04 else (J[s + "UpLeg"] + J[s + "Foot"]) / 2
         J[s + "Leg"] = np.array([knee[0], knee[1], knee_z])
+    J |= {n: np.array(at, float) for n, at in given.items()}
     hips = (J["LeftUpLeg"] + J["RightUpLeg"]) / 2
     shoulders = (J["LeftArm"] + J["RightArm"]) / 2
     neck_z = height + 0.035
@@ -372,7 +389,7 @@ def find_joints(solid):
         J[s + "Shoulder"] = np.array(
             [mid + 0.25 * (J[s + "Arm"][0] - mid), shoulders[1], J[s + "Arm"][2] + 0.005]
         )
-    return J, notes
+    return J | {n: np.array(at, float) for n, at in given.items()}, notes
 
 
 def facing(tri):
@@ -707,9 +724,35 @@ class Parts:
             self.owner += [rule] * len(o.data.polygons)
         self.tree = BVHTree.FromPolygons(points, faces)
 
+    def arms(self):
+        """Whether both arms are parts of their own, and not one skin with the body."""
+        named = [{NAMES[bone] for bone in rule} for rule in self.rules if rule]
+        for s in SIDES:
+            limb = {s + n for n in ("Shoulder", *ARM)}
+            own = [bones for bones in named if bones & limb]
+            if not all(bones <= limb for bones in own):
+                return False
+            if not {s + "Arm", s + "ForeArm"} <= set().union(*own):
+                return False
+        return 0 not in self.owner
+
+    def rows(self, points):
+        """Which rule holds for the part nearest to each point."""
+        return np.array([self.owner[self.tree.find_nearest(p)[2]] for p in points])
+
+    def hands(self, points):
+        """Which points lie on a hand, where the parts tell it from the sleeve around it."""
+        rows, out = self.rows(points), {}
+        for s in SIDES:
+            hand = NAMES.index(s + "Hand")
+            own = [i for i, rule in enumerate(self.rules) if rule and hand in rule]
+            if own:
+                out[s] = np.isin(rows, own)
+        return out
+
     def hold(self, w, points, J):
         """Weights that keep each point on the bones its part names."""
-        rows = np.array([self.owner[self.tree.find_nearest(p)[2]] for p in points])
+        rows = self.rows(points)
         for rule in np.unique(rows):
             if not self.rules[rule]:
                 continue
@@ -1213,7 +1256,6 @@ if armatures(objects):
 skins = meshes(objects)
 if not skins:
     fail("the file holds no mesh")
-bpy.context.scene.render.fps = 30
 for o in skins:
     o.data = o.data.copy() if o.data.users > 1 else o.data
     m = o.matrix_world.copy()
@@ -1242,15 +1284,15 @@ if IN.get("parts_url"):
     for o in built:
         bpy.data.objects.remove(o)
 solid = Solid(triangles(skins))
-J, notes = find_joints(solid)
 given = {**(parts.joints if parts else {}), **(P.get("joints") or {})}
+for n in given:
+    if n not in JOINTS:
+        fail(f"no joint is called {n}; the joints are {', '.join(JOINTS)}")
+J, notes = find_joints(solid, given)
 if any("UpLeg" in n for n in given):
     notes = []
-for n, at in given.items():
-    if n not in J:
-        fail(f"no joint is called {n}; the joints are {', '.join(J)}")
-    J[n] = np.array(at, float)
-seams = Seam.pair(solid, J, SIGNS)
+# An arm built as its own part only touches the body, and comes away from it as it is.
+seams = [] if parts and parts.arms() else Seam.pair(solid, J, SIGNS)
 for seam in seams:
     seam.open(solid)
     for o in skins:
@@ -1281,7 +1323,9 @@ if parts:
     for o, w in zip(skins, weights, strict=True):
         w[:] = parts.hold(w, np.array([v.co for v in o.data.vertices]), J)
 wrists = {s: [J[s + n] for n in ("Hand", "HandEnd")] for s in SIDES}
-weights, names, bends, told = add_hands(rig, skins, weights, NAMES, wrists)
+points = np.concatenate([[v.co for v in o.data.vertices] for o in skins])
+own = parts.hands(points) if parts else {}
+weights, names, bends, told = add_hands(rig, skins, weights, NAMES, wrists, own)
 notes += told
 for o, w in zip(skins, weights, strict=True):
     store(rig, o, w, names)
@@ -1292,6 +1336,9 @@ bpy.ops.object.select_all(action="DESELECT")
 for o in [rig, *skins]:
     o.data.transform(Matrix.Scale(tall, 4))
 wanted = P.get("clips") or ["idle", "walk", "run"]
+# An import takes the rate of its own file, and the library was made at this one.
+bpy.context.scene.render.fps = 30
+bpy.context.scene.render.fps_base = 1
 some = np.nonzero(~(cape | loose_cloth(share, skin, solid)))[0]
 some = some[np.linspace(0, len(some) - 1, min(len(some), 6000)).astype(int)]
 share = share[some] / np.maximum(share[some].sum(1, keepdims=True), 1e-9)
