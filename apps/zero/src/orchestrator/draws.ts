@@ -90,7 +90,6 @@ const FORCES = [
   "the ground, which doesn't keep its shape",
   "a clever pursuer you can't beat, only mislead",
   "a partner who needs you and is in your way",
-  "the thing you carry, which changes as you carry it",
   "weather that redraws the place",
   "two sides that fight each other while you work between them",
 ] as const;
