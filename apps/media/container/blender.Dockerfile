@@ -27,10 +27,14 @@ RUN mkdir /tmp/blender /layers \
 
 FROM node:22-bookworm-slim
 
+# Two layers for the same reason: in one they are about 200 MB, and timed out.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates ffmpeg python3 python3-numpy \
-     python3-pil libegl1 libgl1 libice6 libsm6 libxfixes3 libxi6 libxkbcommon0 \
-     libxrender1 libxxf86vm1 \
+  && apt-get install -y --no-install-recommends ca-certificates python3 python3-numpy python3-pil \
+     libegl1 libgl1 libice6 libsm6 libxfixes3 libxi6 libxkbcommon0 libxrender1 libxxf86vm1 \
+  && rm -rf /var/lib/apt/lists/*
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ffmpeg \
   && rm -rf /var/lib/apt/lists/* \
   && ln -s /opt/blender/blender /usr/local/bin/blender
 
