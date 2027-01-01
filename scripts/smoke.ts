@@ -102,8 +102,8 @@ const sseData = (stream: string) =>
 
 const json = z.json();
 
-const mcp = async (method: string, params: Record<string, z.infer<typeof json>>) => {
-  const response = await fetch(url("/mcp"), {
+const mcp = async (method: string, params: Record<string, z.infer<typeof json>>, path = "/mcp") => {
+  const response = await fetch(url(path), {
     body: JSON.stringify({ id: 1, jsonrpc: "2.0", method, params }),
     headers: {
       accept: "application/json, text/event-stream",
@@ -114,7 +114,7 @@ const mcp = async (method: string, params: Record<string, z.infer<typeof json>>)
   });
 
   if (!response.ok) {
-    fail(`/mcp ${method} answered ${await describeResponse(response)}`);
+    fail(`${path} ${method} answered ${await describeResponse(response)}`);
   }
 
   const body = await response.text();
@@ -228,6 +228,28 @@ const main = async () => {
       fail("the skills tool listed no game-playbook skill");
     }
   });
+
+  await step(
+    "/mcp/claude serves no media generator, and its metadata names it exactly",
+    async () => {
+      const { result } = toolsList.parse(await mcp("tools/list", {}, "/mcp/claude"));
+      const generators = result.tools.filter(({ name }) => /^generate_(?!upload$)/u.test(name));
+
+      if (generators.length > 0 || !result.tools.some(({ name }) => name === "deploy")) {
+        fail(`/mcp/claude listed ${result.tools.map(({ name }) => name).join(", ")}`);
+      }
+
+      const metadata = await fetch(url("/.well-known/oauth-protected-resource/mcp/claude"), {
+        signal: deadline(),
+      });
+
+      const { resource } = z.looseObject({ resource: z.string() }).parse(await metadata.json());
+
+      if (resource !== url("/mcp/claude")) {
+        fail(`/mcp/claude's metadata names ${resource}`);
+      }
+    },
+  );
 
   await step("/mcp passes MCPJam conformance on both protocol eras", async () => {
     const failed = await mcpConformance(url("/mcp"), SEEDED_TOKEN);

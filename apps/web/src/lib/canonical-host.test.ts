@@ -34,7 +34,9 @@ describe("canonicalLocation", () => {
       "/api/auth/oauth2/token",
       "/api/stripe/webhook",
       "/mcp",
+      "/mcp/claude",
       "/.well-known/oauth-protected-resource/mcp",
+      "/.well-known/oauth-protected-resource/mcp/claude",
       "/.well-known/oauth-authorization-server/api/auth",
       "/.well-known/agent-skills/index.json",
     ]) {

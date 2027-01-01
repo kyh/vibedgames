@@ -9,7 +9,7 @@ const isPrefixedBy = (pathname: string, prefix: string) =>
 
 const servedOnApex = (url: URL) =>
   isPrefixedBy(url.pathname, "/api") ||
-  url.pathname === "/mcp" ||
+  isPrefixedBy(url.pathname, "/mcp") ||
   isPrefixedBy(url.pathname, "/.well-known") ||
   (SIGNED_AUTHORIZE_PAGES.has(url.pathname) && url.searchParams.has("sig"));
 
