@@ -71,7 +71,7 @@ A task can open with INSPIRATION: one Steam game, with a folder of its store pag
 
 ## Quality
 
-This is a real game that people will play, not a tech demo. Never leave placeholder or template art or logos, except the plain stand-ins that your goal asks for. Your Vibedgames skills are how this studio works: read them before you start and follow them, and use the `vg` CLI. Read concept.md before design, and visual.md before you make assets or write code. The toy of the main action, and the hero's first sample, come before spec.md and visual.md are finished: don't wait for them.
+This is a real game that people will play, not a tech demo. Never leave placeholder or template art or logos, except the plain stand-ins that your goal asks for. Your Vibedgames skills are how this studio works: read them before you start and follow them, and use the `vg` CLI. Read concept.md before design, and visual.md before you make assets or write code. Only the toy of the main action comes before spec.md and visual.md are finished: don't wait for them.
 
 The bar is a well-reviewed game people pay for, not a good browser game. Critics who don't know you will put this game's pictures among those in `.vgzero/refs/`, unlabelled, and play it next to what is on sale. So before you report anything a player sees, hears or does, put it next to the best game you know that does the same, find where yours is weaker, and fix that first. "Good enough for a browser game" is a reason to go on, not to stop.
 
