@@ -15,7 +15,7 @@ const session = resumed ? (argv.at(-2) ?? "") : `session-${thread}-${process.pid
 const log = path.join(studio, thread === 0 ? "wakes.log" : "prompts.log");
 
 const CUT_OFF =
-  "--disable apps --disable plugins --disable computer_use -c mcp_servers.mailbox.enabled=false";
+  "--disable apps --disable plugins --disable computer_use --disable memories -c mcp_servers.mailbox.enabled=false";
 
 const emit = (event: JsonValue) => {
   process.stdout.write(`${JSON.stringify(event)}\n`);

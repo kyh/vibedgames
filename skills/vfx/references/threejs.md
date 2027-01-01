@@ -244,7 +244,7 @@ the beats that matter (`vfx-anticipation`, `vfx-peak`, `vfx-aftermath`).
 
 Then check it **moving**, not only in stills: step the clock through one cast
 and capture every few frames (the FX contact sheet in
-`canvas-determinism.md`, or the stepped clock in `trailer` →
+`canvas-determinism.md`, or the stepped clock in `trailers` →
 `references/capture-hooks.md`). Look for: anticipation that reads, a visible
 dip before the peak, soft floor contacts, no blowout or black frame with
 bloom on, the same shape with bloom off, every light back at 0 afterwards,

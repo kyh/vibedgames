@@ -103,6 +103,21 @@ test("the orchestrator sees what each critic said, and the scores before", () =>
   store.close();
 });
 
+test("a game that engineers keep changing without a review is told to call one", () => {
+  const store = openStore(mkdtempSync(path.join(tmpdir(), "zero-release-")));
+
+  store.addThread({ goal: "Build it.", role: "engineer", title: "First playable" });
+  store.updateThread(1, { turns: 4 });
+  assert.equal(describeReviews(store), "None yet.");
+
+  store.updateThread(1, { turns: 5 });
+  assert.match(describeReviews(store), /^None yet, after 5 turns of engineering\..* review now\./u);
+
+  store.addThread({ build: "one", goal: "Judge this build.", role: "player", title: "Play it" });
+  assert.equal(describeReviews(store), "None yet.");
+  store.close();
+});
+
 test("only a finished review's pass is a candidate, once, and the user's later word overrides a fail", () => {
   const root = mkdtempSync(path.join(tmpdir(), "zero-release-"));
   const store = openStore(root);

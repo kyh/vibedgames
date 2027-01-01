@@ -70,6 +70,14 @@ const gameLine = (state: AgentState) => {
   return `${name}${seed}${existing}`;
 };
 
+const draws = (thread: Thread, state: AgentState) =>
+  thread.role === "creative" &&
+  state.phase === "concept" &&
+  state.inspiration === null &&
+  state.draws !== ""
+    ? `These are for a brief that leaves the idea open. Where the user asked for something, that comes first.\n\n${state.draws}`
+    : "";
+
 /** A thread's task for its next turn: the goal the first time, and what is new after that. */
 export const threadPrompt = ({
   bb,
@@ -120,6 +128,7 @@ export const threadPrompt = ({
     shared,
     interrupted,
     section(`Your goal: ${thread.title}`, thread.goal),
+    section("Three random draws", draws(thread, state)),
     section("Messages since", inbox(messages)),
     section("Documents that exist", documents(bb.dir)),
     section("Memory", memoryIndex(bb.dir)),

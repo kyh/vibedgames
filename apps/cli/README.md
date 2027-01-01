@@ -12,52 +12,162 @@ npm i -g vibedgames
 
 ## Commands
 
+Every command and its MCP tool. A tool is named for its command, with `_` for spaces and hyphens, and does the same thing. A tool runs on Vibedgames' servers, so it takes a URL where the command takes a local file; the sprite and image tools take the command's flags in `args`. `vg <command> --help` lists the flags. Tools of one kind are named alike: `inspect-model`, `inspect-image`, `inspect-video`.
+
+A dash means the command has no tool:
+
+- **It works on this machine:** a browser, project files or saved settings (`new`, `init`, `update`, `config`, `login`, `logout`, `completions`, `distribute`, `animation`, `check net`, `playtest`, `blender parts`, `asset tilemap-editor`).
+- **It is a pipeline of many steps:** `asset rebuild-object`, each step run from a shell on the project's files.
+- **It runs a model you name:** `generate run`, `models`, `schema` and `docs`. App directories refuse a tool that runs operations it does not list, so each `generate_*` tool runs one default model.
+- **It sells credit:** `credits buy` and `credits redeem`. App directories ban that.
+
+### Generate
+
+Game art and audio on default models. `vg generate run` takes any other model.
+
+| Command                         | MCP tool                     | What it does                                                            |
+| ------------------------------- | ---------------------------- | ----------------------------------------------------------------------- |
+| `vg generate image`             | `generate_image`             | Make images from a prompt, or edit and combine pictures                 |
+| `vg generate video`             | `generate_video`             | Make a clip from a prompt, or animate an image                          |
+| `vg generate 3d`                | `generate_3d`                | Make a textured 3D model (GLB) from a prompt or pictures of the subject |
+| `vg generate music`             | `generate_music`             | Compose music                                                           |
+| `vg generate sound`             | `generate_sound`             | Make a sound effect from a description                                  |
+| `vg generate speech`            | `generate_speech`            | Speak a line of text                                                    |
+| `vg generate remove-background` | `generate_remove_background` | Cut the subject out of an image                                         |
+| `vg generate upload`            | `generate_upload`            | Upload a file and get a URL the other commands take                     |
+| `vg generate pricing`           | `generate_pricing`           | Show a model's price                                                    |
+| `vg generate run`               | —                            | Run any model by its endpoint id                                        |
+| `vg generate models`            | —                            | Search the models                                                       |
+| `vg generate schema`            | —                            | Show a model's inputs and outputs                                       |
+| `vg generate docs`              | —                            | Search the models' documentation                                        |
+
+### Blender
+
+Private cloud scenes, plus one-step jobs on a model file.
+
+| Command                      | MCP tool                  | What it does                                                      |
+| ---------------------------- | ------------------------- | ----------------------------------------------------------------- |
+| `vg blender session`         | `blender_session`         | Create, list, resume, fork, restore or delete a scene             |
+| `vg blender execute-code`    | `blender_execute_code`    | Run Python in the scene                                           |
+| `vg blender get-scene-info`  | `blender_get_scene_info`  | List the scene's objects, materials and animations                |
+| `vg blender preview`         | `blender_preview`         | Take pictures of the scene from several angles                    |
+| `vg blender search-assets`   | `blender_search_assets`   | Search Poly Haven for models, textures and HDRIs                  |
+| `vg blender import-asset`    | `blender_import_asset`    | Bring in a model, an image or a Poly Haven asset                  |
+| `vg blender render`          | `blender_render`          | Render a scene or a model file as an image or a turntable video   |
+| `vg blender export`          | `blender_export`          | Export the scene, or convert an FBX or OBJ to GLB                 |
+| `vg blender measure`         | `blender_measure`         | Lay a grid in metres over pictures, or check a model against them |
+| `vg blender parts`           | —                         | Write the helpers that build a model from measured parts          |
+| `vg blender decimate`        | `blender_decimate`        | Make a lighter copy that keeps the look                           |
+| `vg blender bake`            | `blender_bake`            | Bake a detailed model's maps onto a game-ready one                |
+| `vg blender project-texture` | `blender_project_texture` | Paint pictures back onto a model                                  |
+| `vg blender rig`             | `blender_rig`             | Give a character a skeleton and animate it                        |
+| `vg blender add-animations`  | `blender_add_animations`  | Add animations to a rigged character                              |
+
+### 3D models
+
+| Command                     | MCP tool                 | What it does                                                           |
+| --------------------------- | ------------------------ | ---------------------------------------------------------------------- |
+| `vg asset inspect-model`    | `asset_inspect_model`    | Report a GLB's triangles, size, textures, skeleton and clips           |
+| `vg asset optimize`         | `asset_optimize`         | Fix a GLB's scale, facing and pivot, cut its triangles and compress it |
+| `vg asset texture-compress` | `asset_texture_compress` | Resize and recompress a GLB's textures                                 |
+| `vg asset render-model`     | `asset_render_model`     | Take review pictures of a three.js model written as code               |
+| `vg asset rebuild-object`   | —                        | Rebuild an object from a picture as three.js code, one step at a time  |
+
+### Sprites and images
+
+Image tools read PNG; `inspect-aseprite` reads `.aseprite` files, and the manifest tools read Lua or JSON.
+
+| Command                         | MCP tool                     | What it does                                                                                                      |
+| ------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `vg asset sprite-presets`       | `asset_sprite_presets`       | List the animation presets: frames, timing and poses                                                              |
+| `vg asset sprite-prompt`        | `asset_sprite_prompt`        | Write the prompt for a sprite or a pose board, or to repair one frame                                             |
+| `vg asset slice-spritesheet`    | `asset_slice_spritesheet`    | Cut a pose board into clean, aligned frames, a sheet and a GIF. `--recover` finds poses that drifted off the grid |
+| `vg asset normalize-canvas`     | `asset_normalize_canvas`     | Put frames on one canvas size with a shared baseline                                                              |
+| `vg asset pack-spritesheet`     | `asset_pack_spritesheet`     | Pack frames into a sheet and its JSON                                                                             |
+| `vg asset inspect-image`        | `asset_inspect_image`        | List image sizes. With `--frame WxH`, also a sheet's filled cells and faulty frames                               |
+| `vg asset sprite-baseline`      | `asset_sprite_baseline`      | Measure or fix where feet and centres sit in a sheet's cells                                                      |
+| `vg asset pixel-snapper`        | `asset_pixel_snapper`        | Snap an image to its true pixel grid, or a sheet with `--cols` and `--rows`                                       |
+| `vg asset chroma-clean`         | `asset_chroma_clean`         | Key out a flat coloured background                                                                                |
+| `vg asset scale-image`          | `asset_scale_image`          | Upscale pixel art by a whole number, or resize a picture smoothly                                                 |
+| `vg asset align-framing`        | `asset_align_framing`        | Match a render's framing to a reference, or crop a region                                                         |
+| `vg asset compare-reference`    | `asset_compare_reference`    | Put a reference and a capture side by side                                                                        |
+| `vg asset inspect-aseprite`     | `asset_inspect_aseprite`     | Read an Aseprite file as JSON                                                                                     |
+| `vg asset manifest-check`       | `asset_manifest_check`       | Check an asset manifest against the files on disk                                                                 |
+| `vg asset manifest-export-json` | `asset_manifest_export_json` | Convert a Lua asset manifest to JSON                                                                              |
+| `vg asset tilemap-editor`       | —                            | Edit a tilemap in the browser                                                                                     |
+
+### Audio and video
+
+| Command                    | MCP tool                | What it does                                           |
+| -------------------------- | ----------------------- | ------------------------------------------------------ |
+| `vg asset audio-master`    | `asset_audio_master`    | Trim, level and encode an audio take                   |
+| `vg asset video-to-sheet`  | `asset_video_to_sheet`  | Turn a video into a sprite sheet                       |
+| `vg asset frames-to-video` | `asset_frames_to_video` | Turn frames into a video                               |
+| `vg asset inspect-video`   | `asset_inspect_video`   | Inspect a video frame by frame: cuts, silences, stills |
+| `vg asset trailer-render`  | `asset_trailer_render`  | Cut and mix a trailer                                  |
+
+### Build and test
+
+| Command                | MCP tool            | What it does                                                             |
+| ---------------------- | ------------------- | ------------------------------------------------------------------------ |
+| `vg new`               | —                   | Start a game from a template                                             |
+| `vg skills`            | `skills`            | List the game-studio skills, or read one                                 |
+| `vg references search` | `references_search` | Search prefabs, 3D models and captures of games                          |
+| `vg references get`    | `references_get`    | Copy a prefab or a model into the game, or open a capture                |
+| `vg check`             | `check`             | Run a headless check on a build: `canvas` or `scripted-playtest`         |
+| `vg check net`         | —                   | Measure the lag and jitter two players see                               |
+| `vg playtest run`      | `playtest_run`      | Have a model play the game and report                                    |
+| `vg playtest`          | —                   | Drive a browser by hand: `open`, `click`, `press`, `screenshot` and more |
+| `vg animation`         | —                   | Check and film clips in the game's Animation Lab viewer                  |
+| `vg job status`        | `job_status`        | Follow a long-running job, fetch its result or cancel it                 |
+
+### Ship
+
+| Command           | MCP tool       | What it does                                             |
+| ----------------- | -------------- | -------------------------------------------------------- |
+| `vg deploy`       | `deploy`       | Publish a build at `{slug}.vibedgames.com`               |
+| `vg games list`   | `games_list`   | List your games                                          |
+| `vg games browse` | `games_browse` | Browse everyone's games                                  |
+| `vg games delete` | `games_delete` | Delete one of your games for good                        |
+| `vg games source` | `games_source` | List or download a game's source as last deployed        |
+| `vg games update` | `games_update` | Rename a game, or make its source remixable or private   |
+| `vg fork`         | `fork`         | Fork a remixable game's source into a new game of yours  |
+| `vg distribute`   | —              | Package a build for itch.io, Poki, iOS, Android and more |
+
+### Account and setup
+
+| Command             | MCP tool       | What it does                                        |
+| ------------------- | -------------- | --------------------------------------------------- |
+| `vg whoami`         | `whoami`       | Show the signed-in account                          |
+| `vg credits`        | `credits`      | Show your credit balance and recent usage           |
+| `vg credits redeem` | —              | Redeem a credit code                                |
+| `vg credits buy`    | —              | Start a card payment for credit                     |
+| `vg report issue`   | `report_issue` | Report a bug in Vibedgames as a public GitHub issue |
+| `vg login`          | —              | Sign in through the browser                         |
+| `vg logout`         | —              | Sign out                                            |
+| `vg init`           | —              | Install `vg`, and the skills with `--skills`        |
+| `vg update`         | —              | Update `vg` and the installed skills                |
+| `vg config`         | —              | Show and change saved settings                      |
+| `vg completions`    | —              | Print shell completions                             |
+
+### Examples
+
 ```sh
-vg new <slug>                    # scaffold a Phaser 4 + Vite + TS game
-vg new <slug> --engine threejs   # scaffold a Three.js + Vite + TS starter
-vg new <slug> --engine react-r3f # scaffold a React + R3F + drei + Vite + TS starter
-vg new <slug> --engine none      # minimal Vite + TS + canvas
-vg new <slug> --template owner/repo  # a third-party GitHub template instead (owner/repo[/sub/dir][#ref])
-vg new <slug> --here             # scaffold into the current directory
-vg init [--skills] [--global] [--agent …]   # install vg with optional offline skills
-vg update                        # update the CLI and installed skills to latest
-vg config [list|get|set|unset]   # saved settings, e.g. vg config set generate.provider codex
-vg login              # authenticate via browser
-vg logout             # clear credentials
-vg whoami             # show current user
-vg deploy [dir]       # deploy a game directory (reads vibedgames.json or --slug)
-vg games list         # your games and their live deployments
-vg games delete <slug> --yes   # delete one of your games, permanently
-vg games browse [query] [--category shooter|battle|driving|sports|co-op|webcam] [--tag 3d|multiplayer]  # the games on Vibedgames (no login)
-vg games source <slug> [--out dir]   # a game's source as last deployed (yours, or any remixable game)
-vg games update <slug> [--name] [--remixable|--no-remixable]   # rename a game or share its source
-vg references search [query] [--kind prefab|model|capture] [--engine three|phaser] [--tag impact]  # prefabs (ready-made code, such as effects) and 3D models to copy into a game, captures of games to study (no login)
-vg references get <id> [--out <dir>]  # copy a prefab's source to src/prefabs or a model to public/models, and its frames to art/references
-vg fork <slug> [target]  # fork a remixable game's source into a new game of yours
-vg skills [name] [--file <path>]  # list skills or read a skill or reference online
-vg credits            # credit balance + recent usage
-vg completions <bash|zsh|fish>   # print shell completions
-
-vg generate run <model> [params]   # run a generative model (waits for result)
-vg generate models [query]        # search/list available models
-vg generate schema <model>        # fetch a model's input/output schema
-vg generate pricing <model>       # fetch pricing for a model
-vg job status <model> <id>   # check an async request (--result, --cancel)
-vg generate upload <file>         # upload an asset, get a URL
-vg generate docs <query>          # search generative-model documentation
-vg generate image|video|3d|music|sound|speech|remove-background  # on default models
-
+vg new my-game --engine threejs      # phaser (default), threejs, react-r3f or none
+vg new my-game --template owner/repo # a GitHub template instead (owner/repo[/sub/dir][#ref])
+vg references search explosion --kind prefab --engine three
+vg references get <id>               # code to src/prefabs, a model to public/models
+vg generate image --prompt 'a mossy stone golem, side view' --download art/golem.png
+vg generate run <model> --async      # returns at once; follow it with vg job status <model> <id>
 vg blender session --action create --name Village
 vg blender execute-code --session_id <id> --code 'bpy.ops.mesh.primitive_cube_add()'
-vg blender look --session_id <id> --out previews/
-vg blender export --session_id <id> --out model.glb
+vg blender preview --session_id <id> --out previews/
 vg blender render --model_url model.glb --frames 60 --out spin.mp4
-vg asset <tool>       # sprite, sheet, model and audio tools (`vg asset --help`)
-vg job status <job_id>  # follow a hosted asset, playtest or check job
-vg check <tool>       # headless checks: canvas, net, scripted-playtest
-vg animation <command> # check and capture clips in a game's open Animation Lab viewer
-vg playtest <args…>   # drive a real browser; `vg playtest run` has a model play
-vg distribute <target>  # package for a portal, iOS or Android
+vg asset inspect-image hero.png --frame 64x64
+vg job status <job_id>               # a Blender, asset, playtest or check job
+vg config set generate.provider codex
+vg deploy                            # the game's folder; reads vibedgames.json or --slug
+vg games delete <slug> --yes
 ```
 
 ## Conventions for agents
@@ -70,45 +180,9 @@ vg distribute <target>  # package for a portal, iOS or Android
   confirmation an agent has to pass explicitly (`--yes`).
 - **No prompts without a TTY.** Anything destructive refuses with exit 2 and
   names the flag to pass instead of waiting for input.
-- **One command per operation.** Replace spaces and hyphens with underscores to get the MCP tool name. The CLI and MCP share the API procedures below.
-
-| `vg` command                                            | MCP tool                                 | API procedure                                                |
-| ------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------ |
-| `vg deploy`                                             | `deploy`                                 | `games.deploy`                                               |
-| `vg games list`                                         | `games_list`                             | `games.list`                                                 |
-| `vg games delete`                                       | `games_delete`                           | `games.delete`                                               |
-| `vg games browse`                                       | `games_browse`                           | `games.browse`                                               |
-| `vg games source`                                       | `games_source`                           | `games.source`                                               |
-| `vg games update`                                       | `games_update`                           | `games.update`                                               |
-| `vg references search\|get`                             | `references_<same>`                      | `references.search`, `references.get`                        |
-| `vg fork`                                               | `fork`                                   | `games.fork`                                                 |
-| `vg generate run`, `vg generate models\|schema\|docs`   | (none, see below)                        | `generate.<same>`                                            |
-| `vg generate <pricing\|upload>`                         | `generate_<same>`                        | `generate.<same>`                                            |
-| `vg generate <image\|video\|3d\|…>`                     | `generate_<same>` (`-` as `_`)           | `generate.image`, `generate.model3d`, …                      |
-| `vg job status`                                         | `job_status`                             | `asset.status` or `generate.status`                          |
-| `vg blender <command>`                                  | `blender_<command>`                      | `asset.blenderSession`, `asset.blenderLook`, …               |
-| `vg blender render`                                     | `blender_render`                         | `asset.blenderRender` for scenes, `asset.render` for files   |
-| `vg blender export`                                     | `blender_export`                         | `asset.blenderExport` for scenes, `asset.fbxToGlb` for files |
-| `vg blender bake`, `vg blender add-animations`          | `blender_bake`, `blender_add_animations` | `asset.bake`, `asset.addAnimations`                          |
-| `vg blender low-poly`, `vg blender repaint`             | `blender_low_poly`, `blender_repaint`    | `asset.lowPoly`, `asset.repaint`                             |
-| `vg blender rig`                                        | `blender_rig`                            | `asset.rig`                                                  |
-| `vg asset inspect\|optimize`                            | `asset_<same>`                           | `asset.<same>`                                               |
-| `vg asset <recipe>` (`video-to-sheet`, …)               | `asset_<recipe>` (`-` as `_`)            | `asset.videoToSheet`, …                                      |
-| `vg asset <tool> --where cloud` (`pack-spritesheet`, …) | `asset_<tool>` (`-` as `_`)              | `asset.packSpritesheet`, …                                   |
-| `vg playtest run`                                       | `playtest_run`                           | `playtest.run`                                               |
-| `vg check canvas\|scripted-playtest`                    | `check`                                  | `playtest.check`                                             |
-| `vg credits`                                            | `credits` (balance only)                 | `credits.me`                                                 |
-| `vg report issue`                                       | `report_issue`                           | `report.issue`                                               |
-| `vg skills [name] [--file <path>]`                      | `skills`                                 | (`/.well-known/agent-skills`)                                |
-| `vg whoami`                                             | `whoami`                                 | `auth.me`                                                    |
-
-Local-only commands (`new`, `init`, `update`, `config`, `login`, `logout`,
-`distribute`, `completions`, `vg animation`, `vg asset tilemap-editor`, the interactive `vg playtest`
-primitives and `vg check net`) have no tool. Neither do `vg credits buy` and `redeem` (app
-directories ban selling credit), nor `vg generate run` (any model by endpoint id), the
-model search behind it and `vg asset rebuild-object`'s pipeline steps: MCP directories refuse a
-tool that runs operations it does not list, so MCP gets one tool per default model and per
-`vg asset` tool instead.
+- **One name everywhere.** Each command that reaches the server calls the same API
+  procedure as its MCP tool: `vg games list`, `games_list` and `games.list`. Blender
+  and asset jobs are under `asset`: `vg blender session` is `asset.blenderSession`. The full API is at [`/openapi.json`](https://www.vibedgames.com/openapi.json).
 
 ## Local first, cloud when needed
 

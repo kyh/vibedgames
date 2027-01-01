@@ -92,21 +92,21 @@ how they fit together and how to make the result _fun_.
    what can interrupt it. Pick the relevant animation pattern below. Show
    the action at the object before changing its label or removing it.
 
-   - **Simultaneous actors or stations.** Use `procedural-animation` for
-     independent timelines and `character-rigging` for handoffs. Let the
+   - **Simultaneous actors or stations.** Use `gameplay-animation` for
+     independent timelines and for handoffs. Let the
      recipient react before replacing it. Other actors keep moving.
-   - **Continuous movement.** Use `procedural-animation` for steering,
+   - **Continuous movement.** Use `gameplay-animation` for steering,
      banking and delayed follow-through. Show a lasting world change when
      an objective is completed, such as an opened route or a new follower.
-   - **Controls and results.** Use `game-ui` and `motion-design`. Compose
+   - **Controls and results.** Use `game-ui`. Compose
      a phone and a wide layout. Avoid centering a shrunken board in empty
      gutters. Extend the setting and reposition controls around play.
 
    Choose art independently of those behaviors.
 
    - **Vector or illustrated characters.** Start with `vector-art`. Separate
-     moving parts with `character-rigging` and time anticipation, contact,
-     recovery and misses with `procedural-animation`. Use `motion-design`
+     moving parts, rig them and time anticipation, contact,
+     recovery and misses with `gameplay-animation`. Use `game-ui`
      for controls, rewards and replay. Finished code-drawn art can ship.
    - **Hybrid scenes.** Pair a painted setting from `generate` with an
      articulated hero. Match the scene's light, contact shadows and palette.
@@ -117,12 +117,12 @@ how they fit together and how to make the result _fun_.
      should never cover it. Stage the result in the world before displaying
      replay. For example, let companions gather around the player or let a
      once-empty room show the work completed. A changed label alone fails.
-   - **Sprite animation.** Use `animated-spritesheets` for frame animation.
-     For pixel art, set the internal resolution and palette in `pixel-look`
+   - **Sprite animation.** Use `spritesheets` for frame animation.
+     For pixel art, set the internal resolution and palette in `pixel-art-direction`
      first, then work in this order:
 
      - hero character still (`pixel-art` Recipe 1) → its animations as pose
-       boards (`animated-spritesheets`: one board per action, sliced and packed
+       boards (`spritesheets`: one board per action, sliced and packed
        into `spritesheet.png` + JSON with the exact frame size).
      - enemies / pickups / projectiles, the same way.
      - **impact + ability VFX on PURE BLACK** (slash arcs, explosions, muzzle
@@ -141,7 +141,7 @@ how they fit together and how to make the result _fun_.
 
    For imported assets, choose the workflow by what needs to move.
    - hero characters and organic shapes, rigged and animated or not →
-     `model-catalog`'s `references/3d.md` (one path: mesh, then rig + clips).
+     `ai-models`'s `references/3d.md` (one path: mesh, then rig + clips).
    - hero props that must **hinge, open, detach, or break** (chests, doors,
      levers) → `image-to-threejs`: a procedural factory with a pivot/socket
      rig, built from one generated reference image.
@@ -161,17 +161,17 @@ how they fit together and how to make the result _fun_.
    - 2D still sprite or prop: `generate image --background transparent` (or
      `generate remove-background`).
    - Articulated 2D character: draw the layered rig with `vector-art` and
-     `character-rigging`. Use the sheet workflow only for frame-based parts.
+     `gameplay-animation`. Use the sheet workflow only for frame-based parts.
    - Frame-animated 2D character: `asset sprite-prompt anchor` → `generate image`
      (the anchor) → `asset sprite-prompt pose-board` → `generate image` with
-     the anchor as reference → `asset process-sheet` → `load.spritesheet`
-     with the frame size its JSON reports (`animated-spritesheets`).
+     the anchor as reference → `asset slice-spritesheet` → `load.spritesheet`
+     with the frame size its JSON reports (`spritesheets`).
    - Emitted-light FX: `generate video` on black → `asset video-to-sheet`
      (`pixel-art` Recipe 5).
-   - 3D character: `generate 3d` → `blender low-poly` → `blender rig` (skeleton
+   - 3D character: `generate 3d` → `blender decimate` → `blender rig` (skeleton
      and clips, one file) → `asset optimize`.
    - 3D prop: `generate 3d` → `asset optimize` (`asset texture-compress` first
-     when `asset inspect` shows heavy textures; `blender render` to look at it).
+     when `asset inspect-model` shows heavy textures; `blender render` to look at it).
    - Sound: `generate sound|music|speech` → `asset audio-master`.
 
 3. **Core loop.** For fixed boards and single-screen games, fit the stage
@@ -278,8 +278,8 @@ What makes a game feel cheap:
 - A **fixed tiny canvas** or a too-wide camera — the action feels small. Go
   full-screen with a tight follow camera.
 - Loading AI sprite sheets **without exact frame dims** (jitter/garbage frames)
-  — load the frame size `asset process-sheet` reports
-  (`animated-spritesheets`, `asset-pipeline`).
+  — load the frame size `asset slice-spritesheet` reports
+  (`spritesheets`, `asset-pipeline`).
 - Linear tweens and instant state changes — no anticipation or follow-through.
 - Judging "done" from a static screenshot. **Play it in motion** before shipping.
 - Grading your own art. The builder can't judge its own frames — "close
@@ -300,12 +300,12 @@ and whether they could start again. Report any missing playtest evidence.
 This playbook is the index; when a step needs real depth, load the module:
 
 - `ask-me` — the idea is fuzzy; interview the user into a build-ready spec.
-- `write-design-doc` — the person wants the whole game on paper first: a design
+- `game-design-doc` — the person wants the whole game on paper first: a design
   document with milestones, each naming the skills it needs.
 - `game-feel` — tuning numbers for input forgiveness, movement, hitstop,
   trauma shake, audio feel, and the steps for improving an existing game. The craft checklist above is the summary; that's
   the reference.
-- `animation` — sprite animation craft: frame budgets, attack timing, cancel
+- `sprite-animation` — sprite animation craft: frame budgets, attack timing, cancel
   windows, smears, silhouette readability.
 - `vfx` — particle recipes (explosions, sparks, trails, weather), color
   rules, mobile performance budgets.
@@ -315,21 +315,21 @@ This playbook is the index; when a step needs real depth, load the module:
   curves, failure/retry loops, assist modes.
 - `game-balance` — loops, economies, cost curves, loot tables, prestige math,
   dominant-strategy audits, fair fights.
-- `design-lenses` — structured critique when the game exists but isn't fun;
+- `game-design-review` — structured critique when the game exists but isn't fun;
   severity-ranked findings mapped to the modules above.
 - `finish-it` — the project is sprawling or stalled; cut to a shippable core
   and ship it.
 - `audio` — the mix: one master chain, buses, voice limits, take pools,
   loudness per family, generated banks, QA without ears.
-- `look` — 3D art direction: reference as pass/fail statements, tone curve,
+- `art-direction` — 3D art direction: reference as pass/fail statements, tone curve,
   fog and horizon, grade, honest materials, lighting characters can read in.
-- `make-style` — which visual styles there are and how to make a game look like
+- `art-style` — which visual styles there are and how to make a game look like
   each: realistic, cel, low-poly, comic, woodblock print, pixelated, neon, 1-bit, PS1. One
   file per style, with code for three.js and Phaser. Choose before the first asset.
-- `pixel-look` — pixel-art direction: internal resolution, clusters,
+- `pixel-art-direction` — pixel-art direction: internal resolution, clusters,
   value planes, one shared palette, parallax depth, light that stays on its
   layer, measured bars.
-- `action-3d` — enemies and bosses, first-person weapons, collision that
+- `3d-action` — enemies and bosses, first-person weapons, collision that
   matches the picture, rigs and locomotion, the scene audit.
 - `ship-ready` — frame-time tails, cold loads, real phones, zero crashes,
   accessibility. The release gate.
@@ -337,7 +337,7 @@ This playbook is the index; when a step needs real depth, load the module:
   end in a deployed build, streams that own their paths.
 - `game-review` — the adversarial gate before shipping: fresh reviewer
   agents break it, play it cold and judge feel, look, sound and release.
-- `trailer` — make the game filmable, then plan, capture, cut and gate a
+- `trailers` — make the game filmable, then plan, capture, cut and gate a
   trailer or montage.
 
 The bar, the captures and the critic loop live in `game-review`'s

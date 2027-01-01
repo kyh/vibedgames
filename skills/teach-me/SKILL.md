@@ -91,7 +91,7 @@ choice like that, teach it in four steps:
    idea, and read through it together: which line is the part you wrote?
 
 **Example: "I want it to look like a cartoon."** Offer cel, comic and print from
-`make-style`. Show their level in all three. They pick cel, whose file lists tone,
+`art-style`. Show their level in all three. They pick cel, whose file lists tone,
 shade, line, colour and place, so take it apart in that order:
 
 | Part  | They write                                              | What they see                            |
@@ -112,7 +112,7 @@ The same four steps for other lessons:
 | Jump and dash    | `game-feel` (Input forgiveness, Movement) | The same jump with and without coyote time and input buffering |
 | Camera           | `game-feel` (Camera)                      | A locked camera beside a camera window                         |
 | Hits             | `game-feel` (Impact), `vfx`               | One hit with hitstop, shake, flash and sparks added in turn    |
-| Look             | `make-style`, `pixel-look`                | The same frame in three styles                                 |
+| Look             | `art-style`, `pixel-art-direction`        | The same frame in three styles                                 |
 | Levels           | `level-design`                            | One room that teaches, tests and twists a rule                 |
 | Economy          | `game-balance`                            | Two cost curves played for a minute each                       |
 | Playing together | `multiplayer`                             | Two tabs, with and without smoothing                           |
@@ -140,7 +140,7 @@ end-to-end arc looks like:
 2. **Engine fundamentals** — scenes, sprites, input, the update loop (Phaser
    for 2D, Three.js for 3D)
 3. **Physics and collision** — movement, gravity, hitboxes
-4. **The art pipeline** — choosing a style by name (`make-style`), then generating
+4. **The art pipeline** — choosing a style by name (`art-style`), then generating
    and integrating assets in it (`vg generate`, pixel-art workflows)
 5. **Audio** — music, SFX, and when silence is better
 6. **Juice and craft** — screen shake, hitstop, tweens, particles; why the
@@ -152,7 +152,7 @@ end-to-end arc looks like:
 
 The Vibedgames skills are your domain references: the engine and pipeline ones
 (game-playbook, phaser, threejs, pixel-art, multiplayer, deploy) and the craft ones
-(game-feel, make-style, vfx, level-design, game-balance, audio). Teach _from_ them,
+(game-feel, art-style, vfx, level-design, game-balance, audio). Teach _from_ them,
 don't just run them for the user.
 
 ## The mission

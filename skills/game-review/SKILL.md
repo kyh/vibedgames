@@ -16,7 +16,7 @@ Use it at every "done": the end of a `production` round, before `deploy` of a
 build anyone will see, and whenever the person asks for AAA quality, polish
 or taste.
 
-This skill owns how a game is judged. `look`, `vector-art` and `pixel-look` decide what the
+This skill owns how a game is judged. `art-direction`, `vector-art` and `pixel-art-direction` decide what the
 frame should be; the bar that holds it to real references, the captures and
 the critic live here:
 
@@ -32,6 +32,10 @@ Use existing project documents for the criteria and look. The paths
 `art/BAR.md` and `art/LOOK.md` below are defaults. In a Zero run use
 `.vgzero/spec.md` and `.vgzero/visual.md` and record QA in
 `.vgzero/playtest.md`. Follow your assigned role and hand off open checks.
+
+For a 3D game, give the look and feel reviewers the third column of
+`game-playbook` → `references/aaa-techniques.md`: a technique that is in the code
+but fails its test there is a finding.
 
 ## Rules for every reviewer
 
@@ -52,7 +56,7 @@ Use existing project documents for the criteria and look. The paths
   when it is done, never which library or technique to use.
 - **Use the studio term and its number.** Name the problem the way a studio
   would, with the measured value against the target from the craft skill
-  (`game-feel`, `ship-ready`, `look`, `audio`):
+  (`game-feel`, `ship-ready`, `art-direction`, `audio`):
   "hitstop 0 ms on kills (target 100–200 ms)", "p99 frame 61 ms (target
   ≤ 2× median)", "no camera lead: the player runs into enemies they could not
   see".
@@ -67,14 +71,14 @@ the changed interaction and adjacent regressions. Mark anything outside
 the review scope as untested. For intentionally silent games, verify that
 visual cues alone convey each event and skip audio measurements.
 
-| Role               | Mandate                                                     | Tools                                                   |
-| ------------------ | ----------------------------------------------------------- | ------------------------------------------------------- |
-| **Breaker**        | Make it crash, softlock, cheat or misbehave                 | `vg playtest`, the scripted bot, errors and console     |
-| **Cold player**    | Play it as a stranger: does the first minute work?          | `vg playtest run`, screenshots, recordings              |
-| **Feel critic**    | Is every action responsive, weighty and readable in motion? | recordings, frame-stepped clips, `game-feel` numbers    |
-| **Taste critic**   | Does it look like one shipped game, next to the refs?       | `references/critic-loop.md`, `quality-bar.md` tells     |
-| **Sound critic**   | Is it mixed, never silent, never harsh?                     | `vg asset video-probe` loudness, the `audio` skill's QA |
-| **Release critic** | Would it survive real players on real phones?               | the `ship-ready` gate                                   |
+| Role               | Mandate                                                     | Tools                                                     |
+| ------------------ | ----------------------------------------------------------- | --------------------------------------------------------- |
+| **Breaker**        | Make it crash, softlock, cheat or misbehave                 | `vg playtest`, the scripted bot, errors and console       |
+| **Cold player**    | Play it as a stranger: does the first minute work?          | `vg playtest run`, screenshots, recordings                |
+| **Feel critic**    | Is every action responsive, weighty and readable in motion? | recordings, frame-stepped clips, `game-feel` numbers      |
+| **Taste critic**   | Does it look like one shipped game, next to the refs?       | `references/critic-loop.md`, `quality-bar.md` tells       |
+| **Sound critic**   | Is it mixed, never silent, never harsh?                     | `vg asset inspect-video` loudness, the `audio` skill's QA |
+| **Release critic** | Would it survive real players on real phones?               | the `ship-ready` gate                                     |
 
 ### Breaker
 
@@ -160,7 +164,7 @@ needs the following taste checks:
   contact through release when present. Compare blurred play with each
   outcome or milestone.
 - **Pixel bars** (pixel-art layers): it measures native-resolution
-  captures with `pixel-look` → `references/measure.md` (lone pixels,
+  captures with `pixel-art-direction` → `references/measure.md` (lone pixels,
   flat share, contrast, largest flat region, dark share, colour count) against
   the refs' range, and checks integer scale, one pixel size, one palette and
   background light that scrolls with its layer on a pan. A miss it cannot
@@ -169,7 +173,7 @@ needs the following taste checks:
 ### Sound critic
 
 Records a full run with sound and measures it with
-`vg asset video-probe --video_url <recording>`: integrated loudness, true
+`vg asset inspect-video --video_url <recording>`: integrated loudness, true
 peak, silences. It checks every action has a sound, nothing repeats
 identically ten times in a row, and music ducks under important cues
 (`audio` skill, `references/qa-without-ears.md`). It always reports that an

@@ -73,7 +73,7 @@ const fetchModel = async (context: ORPCContext, url: string, label: string) => {
     ) {
       throw new ORPCError("PAYLOAD_TOO_LARGE", {
         cause: error,
-        message: `${label} is over ${MAX_ASSET_BYTES} bytes, more than this step holds in memory; shrink its textures first with asset texture-compress, or a generated model with blender low-poly.`,
+        message: `${label} is over ${MAX_ASSET_BYTES} bytes, more than this step holds in memory; shrink its textures first with asset texture-compress, or a generated model with blender decimate.`,
       });
     }
 
@@ -227,8 +227,8 @@ export const assetRouter = {
   blenderGetSceneInfo: authed.blenderGetSceneInfo.handler(
     async ({ context, input }) => await submitRecipe(context, "blender-get-scene-info", input),
   ),
-  blenderLook: authed.blenderLook.handler(
-    async ({ context, input }) => await submitRecipe(context, "blender-look", input),
+  blenderPreview: authed.blenderPreview.handler(
+    async ({ context, input }) => await submitRecipe(context, "blender-preview", input),
   ),
   blenderImportAsset: authed.blenderImportAsset.handler(
     async ({ context, input }) => await submitRecipe(context, "blender-import-asset", input),
@@ -247,7 +247,7 @@ export const assetRouter = {
       (await sameRigMerge(context, input)) ??
       (await submitRecipe(context, "add-animations", input)),
   ),
-  inspect: authed.inspect.handler(async ({ context, input }) => {
+  inspectModel: authed.inspectModel.handler(async ({ context, input }) => {
     const bytes = await fetchModel(context, input.model_url, "model_url");
 
     return await asBadRequest(async () => await inspectGlb(bytes));

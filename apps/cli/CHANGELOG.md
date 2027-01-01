@@ -7,6 +7,18 @@
 - `vg games source <slug> [--out dir]` lists or downloads a game's source; `vg games update <slug> [--name] [--remixable|--no-remixable]` renames a game or shares its source
 - `vg games list` shows which games are remixable and which are forks
 
+## 0.17.0 — 2027-01-01
+
+- **Breaking:** overlapping skills merged, 49 to 44: `storytelling` and `cinematography` are `cinematics`; `model-prompting` is in `ai-models` (was `model-catalog`), `motion-design` in `game-ui`, `character-rigging` in `gameplay-animation` (was `procedural-animation`) and `pixel-snapper` in `pixel-art`. Their guides moved over whole
+- **Breaking:** 11 skills renamed so skills of one kind are named alike, in the words studios use (`look` is `art-direction`, `animation` is `sprite-animation`, `design-lenses` is `game-design-review`). `vg skills` lists them, and `vg update` swaps the installed ones
+- **Breaking:** `vg asset inspect` is `vg asset inspect-model`, `aseprite-inspect` is `inspect-aseprite`, `video-probe` is `inspect-video` and `process-sheet` is `slice-spritesheet`
+- **Breaking:** `vg blender low-poly` is `vg blender decimate`, `repaint` is `project-texture` and `look` is `preview`
+- **Breaking:** `vg asset inspect-image` replaces `sizes`, `sheet-probe`, `check-spritesheet` and `scale-image size`, and prints text or `--json`: `sizes --csv` is gone; `vg asset pixel-snapper --cols --rows` replaces `pixel-snapper-sheet`
+- `vg asset rebuild-object generate-threejs-factory` cleans the factory it writes; the `normalize-factory` command is gone
+- `vg blender measure` lays a grid in metres over pictures of a subject and checks a model against them, `vg blender parts` writes helpers that build from those sizes, and `project-texture --by_part` paints part by part
+- `vg blender rig` reads a model's named parts without `--parts_url` while it still has them, and keeps arms apart from a wide body
+- removed: `vg asset recover-component-frames`, `size-contract` and `build-sequence-gif`, which no skill used
+
 ## 0.16.0 — 2026-12-31
 
 - `vg blender rig` gives a character without a skeleton one, and animates it: walk, run, attacks and more in place, hands that close around a weapon, `--preview` pictures of every clip

@@ -43,6 +43,29 @@ def walk(points, links, starts):
     return far, back
 
 
+def linked(count, edges, index):
+    """The neighbours of each point of a part of the mesh, numbered within that part."""
+    here = np.full(count, -1)
+    here[index] = np.arange(len(index))
+    links = [[] for _ in index]
+    for a, b in here[edges[(here[edges] >= 0).all(1)]]:
+        links[a].append(int(b))
+        links[b].append(int(a))
+    return links
+
+
+def bare(points, edges, index, wrist, tip):
+    """The hand without a wide sleeve that hangs around it or below it."""
+    p, long = points[index].astype(float), np.linalg.norm(tip - wrist)
+    links = linked(len(points), edges, index)
+    start = int(np.linalg.norm(p - tip, axis=1).argmin())
+    bridged(p, links, start)
+    near = walk(p, links, [start])[0] < 1.4 * long
+    off = p[~near] - wrist
+    aside = np.linalg.norm(np.cross(off, unit(tip - wrist)), axis=1).max(initial=0)
+    return index[near] if near.sum() >= 40 and aside > 2 * long else index
+
+
 def toward(a, b, most):
     """The axis and angle that turn one direction to another, up to so many degrees."""
     a, b = unit(a), unit(b)
@@ -117,15 +140,12 @@ def find_hand(points, edges, surface, mine, wrist, tip, sign, fan=None):
     palm *= -1 if palm @ inward < 0 else 1
     found = {"joints": {"Grip": (wrist + tip) / 2}, "bends": {}, "way": way, "front": front}
     index = np.nonzero(mine)[0]
+    if fan is None and len(index) >= 40:
+        index = bare(points, edges, index, wrist, tip)
+        mine = np.isin(np.arange(len(points)), index)
     if len(index) < 40:
         return found | {"why": "has too few triangles to close"}
-    here = np.full(len(points), -1)
-    here[index] = np.arange(len(index))
-    links = [[] for _ in index]
-    for a, b in here[edges[(here[edges] >= 0).all(1)]]:
-        links[a].append(int(b))
-        links[b].append(int(a))
-    p = points[index].astype(float)
+    p, links = points[index].astype(float), linked(len(points), edges, index)
     bridged(p, links, int(np.linalg.norm(p - tip, axis=1).argmin()))
     along = (p - wrist) @ way
     end = int(along.argmax())
@@ -146,7 +166,7 @@ def find_hand(points, edges, surface, mine, wrist, tip, sign, fan=None):
         left[reach < max(1.2 * reach[web], 0.1 * long)] = 0
         forward = (p[t] - wrist) @ front
         good = reach[web] > 0.2 * long and along[t] > 0.1 * long and along[web] < 0.7 * long
-        if good and forward > 0.1 * long and reach[web] + forward > best:
+        if good and forward > 0.02 * long and reach[web] + forward > best:
             best, thumb = reach[web] + forward, (t, web, reach)
     if fan is not None:
         thumb = fan[1]
@@ -181,9 +201,11 @@ def find_hand(points, edges, surface, mine, wrist, tip, sign, fan=None):
         t, web, reach = thumb
         size = reach[web]
         apart = ease((reach - 0.8 * size) / (0.35 * size))
-        ball = p[(reach > 0.75 * size) & (reach < 1.05 * size)].mean(0)
-        nail = p[reach < 0.12 * size].mean(0)
-        middle = p[(reach > 0.4 * size) & (reach < 0.6 * size)].mean(0)
+        # A light mesh may have no point in one of these bands: the nearest few stand in.
+        ball, middle, nail = (
+            p[np.abs(reach / size - at) <= max(half, np.sort(np.abs(reach / size - at))[5])].mean(0)
+            for at, half in ((0.9, 0.15), (0.5, 0.1), (0, 0.12))
+        )
         joints |= {"Thumb1": ball, "Thumb2": middle, "Thumb2End": nail}
         follows("Thumb1", 1 - apart)
         follows("Thumb2", 1 - ease((reach - 0.4 * size) / (0.2 * size)))
@@ -242,8 +264,9 @@ def find_hand(points, edges, surface, mine, wrist, tip, sign, fan=None):
     return found | splayed | {"joints": joints, "bends": bends, "follow": follow}
 
 
-def add_hands(rig, skins, weights, names, wrists):
-    """Adds the bones to a rig at rest and shares each hand's weight with them.
+def add_hands(rig, skins, weights, names, wrists, own):
+    """Adds the bones to a rig at rest and shares each hand's weight with them. Where it is known
+    which points are a hand's own, a sleeve that hangs around it is not taken for fingers.
 
     Returns the new weights and names, each bone's bend from open to a fist, and notes."""
     points = np.concatenate([[v.co for v in o.data.vertices] for o in skins])
@@ -268,7 +291,12 @@ def add_hands(rig, skins, weights, names, wrists):
         reach = tip - wrist
         beyond = (points - wrist) @ reach > -0.4 * (reach @ reach)
         mine = (joined[:, [hand, arm]].sum(1) > 0.5) & beyond
-        found = find_hand(points, edges, surface, mine, wrist, tip, 1 if side == "Left" else -1)
+        around = surface
+        if side in own:
+            mine &= own[side]
+            bare_hand = [f for f in faces if own[side][list(f)].all()]
+            around = BVHTree.FromPolygons([tuple(x) for x in points], bare_hand)
+        found = find_hand(points, edges, around, mine, wrist, tip, 1 if side == "Left" else -1)
         joints, way, front = found["joints"], found["way"], found["front"]
         chains = {}
         for n in found["bends"]:

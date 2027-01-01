@@ -3,7 +3,7 @@
 Exact prompt strings referenced by `pixel-art/SKILL.md`. Each recipe step in the
 SKILL names them as placeholders (`$CHARACTER_STYLE_PROMPT`, `$LAYER1_SKY_PROMPT`,
 etc.); paste the text inline. Keep the wording; append the game's ramp hexes and
-key direction from `art/LOOK.md` (`pixel-look` §5) to every prompt.
+key direction from `art/LOOK.md` (`pixel-art-direction` §5) to every prompt.
 
 ---
 

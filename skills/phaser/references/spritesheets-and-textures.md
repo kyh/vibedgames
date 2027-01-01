@@ -48,7 +48,7 @@ Key implications:
 
 ## Animations from Per-Frame Durations
 
-Authored sheets (Aseprite exports, `animated-spritesheets` manifests) carry a duration per frame. Wire them as-is:
+Aseprite exports carry a duration per frame. Wire them as-is (a `vg asset pack-spritesheet` manifest has one `fps` for the clip instead: pass it as `frameRate`):
 
 ```ts
 this.anims.create({

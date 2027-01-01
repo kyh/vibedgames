@@ -4,6 +4,7 @@ import itertools
 import json
 import math
 import os
+import re
 import zlib
 
 import bpy
@@ -12,6 +13,7 @@ from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 from rig_hands import add_hands, key_hands
+from rig_part import Seam, across
 
 from prelude import (
     IN,
@@ -59,6 +61,10 @@ THICKNESS = {"neck": 0.08, "Spine02": 0.12, "Hips": 0.12} | {
     for s in SIDES
     for part, thick in (("Hand", 0.05), ("Leg", 0.06), ("Foot", 0.08))
 }
+TRUNK = ("Hips", "Spine", "Spine01", "Spine02")
+ARM = ("Arm", "ForeArm", "Hand", "HandEnd")
+JOINTS = [*NAMES, "HeadEnd"] + [s + end for s in SIDES for end in ("HandEnd", "ToeEnd")]
+SHARES = (0.55, 0.6, 0.65, 0.7, 0.75, 0.8)  # along the forearm
 GRID = 128  # voxels from the soles to the top
 SHOT = 300  # pixels across one picture of the preview
 PREVIEW_CLIPS = 12
@@ -124,7 +130,11 @@ class Solid:
         sealed = ~grow(grow(outside_of(grow(grow(shell))))) | self.full
         if sealed.sum() > 1.25 * self.full.sum():
             self.full = sealed
-        self.depth = np.zeros(shape, np.float32)  # how deep each voxel lies under the surface
+        self.measure()
+
+    def measure(self):
+        """How deep each voxel lies under the surface."""
+        self.depth = np.zeros(self.full.shape, np.float32)
         left = self.full
         while left.any():
             self.depth[left] += 1
@@ -191,8 +201,10 @@ def along(way, share):
     return np.array([np.interp(share * step[-1], step, way[:, i]) for i in range(3)])
 
 
-def find_joints(solid):
-    """Every joint as a point, for a character of height 1 that stands at z 0 and faces -y."""
+def find_joints(solid, given):
+    """Every joint as a point, for a character of height 1 that stands at z 0 and faces -y.
+
+    The ones given stay as they are, and the rest follow them: a neck sits above the shoulders."""
     full, cell, low = solid.full, solid.cell, solid.low
     zs = low[2] + (np.arange(full.shape[2]) + 0.5) * cell
     xs = low[0] + (np.arange(full.shape[0]) + 0.5) * cell
@@ -228,86 +240,109 @@ def find_joints(solid):
     hidden = hem or not 0.33 < crotch < 0.56
     if hidden:
         notes.append("the legs are hidden or stand together, so the hips are a guess")
-    J = {}
+    J = {n: np.array(at, float) for n, at in given.items()}
+
+    def find_arms():
+        """Puts the joints of both arms in J: how high the shoulders are and how far out."""
+        ways, pits = {}, {}
+        for s, sign in SIGNS:
+            side = full & ((xs - mid) * sign > 0)[:, None, None] & (zs > 0.25)[None, None]
+            side = np.argwhere(side)
+            out = (xs[side[:, 0]] - mid) * sign
+            tip = side[out > out.max() - 0.012]
+            tip = tip[np.argmax(solid.depth[tuple(tip.T)])]
+            chest = full & centre[:, None, None] & ((zs > 0.6) & (zs < 0.75))[None, None]
+            chest = np.argwhere(chest)
+            chest = chest[np.argmax(solid.depth[tuple(chest.T)])]
+            way = solid.path(tuple(int(v) for v in tip), tuple(int(v) for v in chest))
+            if way is None:
+                fail("an arm is not joined to the body; give a character in one piece")
+            ways[s] = way
+            # Walking in from the hand, the armpit is the last place with air under the arm.
+            pit = None
+            for p in way[(way[:, 0] - mid) * sign > 0.045]:
+                i, _, k = solid.cellof(p)
+                column = front[i, : k + 1][::-1]
+                gap = np.nonzero(~column)[0]
+                if len(gap) and not column[gap[0] : gap[0] + 3].any() and gap[0] * cell < 0.14:
+                    pit = (p[0] - mid) * sign
+            pits[s] = pit
+        found = [p for p in pits.values() if p]
+        if not found:
+            fail(
+                "the arms touch the body all the way down; stand the character in an A-pose or a "
+                "T-pose, or give the arm joints"
+            )
+        pit = float(np.clip(min(found), 0.05, 0.22))
+        arms = []
+        for s, sign in SIGNS:
+            bare = ways[s][(ways[s][:, 0] - mid) * sign > pit]
+            arms.append(np.linalg.norm(bare[0] - bare[-1]) if len(bare) else 0)
+        # Under a cape or a wide sleeve the air starts far out, and the arm looks like a stub.
+        draped = pit > 0.14 and np.mean(arms) < 0.25
+        outer, pit = pit, 0.62 * pit if draped else pit
+        for s, sign in SIGNS:
+            way = ways[s]
+            if draped:
+                top = front[np.abs((xs - mid) * sign - pit) < 0.015].any(0) & (zs > 0.6)
+                air = np.nonzero(~top & (zs > 0.62))[0]
+                J[s + "Arm"] = np.array([mid + sign * pit, way[-1][1], zs[air[0]] - 0.045])
+                ways[s] = np.concatenate([way[(way[:, 0] - mid) * sign > outer], [J[s + "Arm"]]])
+                continue
+            out = (way[:, 0] - mid) * sign
+            inner = np.nonzero(out > pit)[0]
+            last = inner[-1] if len(inner) else len(way) // 2
+            way = way[: last + 1]
+            shoulder = way[-1].copy()
+            # The way sinks towards the chest near the body: keep the height the upper arm aims at.
+            upper = along(way, 0.72)
+            lower = along(way, 0.55)
+            if abs(upper[0] - lower[0]) > 1e-4:
+                slope = (upper - lower) / (upper[0] - lower[0])
+                aim = upper + slope * (shoulder[0] - upper[0])
+                # A steep arm points far over the shoulder: stop at the first air above it.
+                column = front[np.abs((xs - mid) * sign - pit) < 0.015].any(0) & (zs > upper[2])
+                air = np.nonzero(~column & (zs > upper[2]))[0]
+                shoulder[1:] = aim[1:]
+                shoulder[2] = min(aim[2], zs[air[0]] - 0.03) if len(air) else aim[2]
+            ways[s] = np.concatenate([way[way[:, 0] * sign > upper[0] * sign], [upper, shoulder]])
+            J[s + "Arm"] = shoulder
+        # Half an arm under the top of the shoulder, on the barer side: past a rope or a pauldron.
+        tops, thick = [], []
+        for s, sign in SIGNS:
+            i = np.abs((xs - mid) * sign - pit) < 0.015
+            k = np.nonzero(front[i].any(0) & (zs < J[s + "Arm"][2] + 0.12))[0]
+            # Stop at the first air above the joint: hair and hats hang over the shoulder.
+            k = k[k >= solid.cellof(J[s + "Arm"])[2]]
+            gap = np.nonzero(np.diff(k) > 1)[0]
+            edge = k[gap[:1]] if len(gap) else k[-1:]
+            tops.append(zs[edge[0]] if len(edge) else J[s + "Arm"][2])
+            thick.append(solid.depth[solid.cellof(along(ways[s], 0.72))] * cell)
+        pointed = np.mean([J[s + "Arm"][2] for s in SIDES])
+        height = max(pointed, min(tops) - np.clip(min(thick), 0.025, 0.05))
+        height = pointed if draped else height
+        for s, sign in SIGNS:
+            J[s + "Arm"][2] = height
+            ways[s][-1] = J[s + "Arm"]
+            back = ways[s][::-1]
+            J[s + "ForeArm"] = elbow = along(back, 0.42)
+            # An arm stuck to a round belly bends near its outer side, not on the way through it.
+            edge, stuck = across(solid, elbow, mid, sign)
+            thick = min(across(solid, along(back, share), mid, sign)[1] for share in SHARES)
+            inside = edge - 0.55 * thick - (elbow[0] - mid) * sign
+            if np.isinf(stuck) and 0.02 < inside < 0.06:
+                elbow[0] += sign * inside
+            J[s + "Hand"] = along(back, 0.75)
+            J[s + "HandEnd"] = back[-1]
+        return height, pit
+
     # Arms first: they say where the shoulders are, whatever the hat.
-    ways, pits = {}, {}
-    for s, sign in SIGNS:
-        side = full & ((xs - mid) * sign > 0)[:, None, None] & (zs > 0.25)[None, None]
-        side = np.argwhere(side)
-        out = (xs[side[:, 0]] - mid) * sign
-        tip = side[out > out.max() - 0.012]
-        tip = tip[np.argmax(solid.depth[tuple(tip.T)])]
-        chest = full & centre[:, None, None] & ((zs > 0.6) & (zs < 0.75))[None, None]
-        chest = np.argwhere(chest)
-        chest = chest[np.argmax(solid.depth[tuple(chest.T)])]
-        way = solid.path(tuple(int(v) for v in tip), tuple(int(v) for v in chest))
-        if way is None:
-            fail("an arm is not joined to the body; give a character in one piece")
-        ways[s] = way
-        # Walking in from the hand, the armpit is the last place with air under the arm.
-        pit = None
-        for p in way[(way[:, 0] - mid) * sign > 0.045]:
-            i, _, k = solid.cellof(p)
-            column = front[i, : k + 1][::-1]
-            gap = np.nonzero(~column)[0]
-            if len(gap) and not column[gap[0] : gap[0] + 3].any() and gap[0] * cell < 0.14:
-                pit = (p[0] - mid) * sign
-        pits[s] = pit
-    found = [p for p in pits.values() if p]
-    if not found:
-        fail(
-            "the arms touch the body all the way down; stand the character in an A-pose or a T-pose"
-        )
-    pit = float(np.clip(min(found), 0.05, 0.22))
-    arms = []
-    for s, sign in SIGNS:
-        bare = ways[s][(ways[s][:, 0] - mid) * sign > pit]
-        arms.append(np.linalg.norm(bare[0] - bare[-1]) if len(bare) else 0)
-    # Under a cape or a wide sleeve the air starts far out, and the arm looks like a stub.
-    draped = pit > 0.14 and np.mean(arms) < 0.25
-    outer, pit = pit, 0.62 * pit if draped else pit
-    for s, sign in SIGNS:
-        way = ways[s]
-        if draped:
-            top = front[np.abs((xs - mid) * sign - pit) < 0.015].any(0) & (zs > 0.6)
-            air = np.nonzero(~top & (zs > 0.62))[0]
-            J[s + "Arm"] = np.array([mid + sign * pit, way[-1][1], zs[air[0]] - 0.045])
-            ways[s] = np.concatenate([way[(way[:, 0] - mid) * sign > outer], [J[s + "Arm"]]])
-            continue
-        out = (way[:, 0] - mid) * sign
-        inner = np.nonzero(out > pit)[0]
-        last = inner[-1] if len(inner) else len(way) // 2
-        way = way[: last + 1]
-        shoulder = way[-1].copy()
-        # The way sinks towards the chest near the body: keep the height the upper arm points at.
-        upper = along(way, 0.72)
-        lower = along(way, 0.55)
-        if abs(upper[0] - lower[0]) > 1e-4:
-            slope = (upper - lower) / (upper[0] - lower[0])
-            aim = upper + slope * (shoulder[0] - upper[0])
-            shoulder[1:] = aim[1:]
-        ways[s] = np.concatenate([way[way[:, 0] * sign > upper[0] * sign], [upper, shoulder]])
-        J[s + "Arm"] = shoulder
-    # Half an arm under the top of the shoulder, on the barer side: past a rope or a pauldron.
-    tops, thick = [], []
-    for s, sign in SIGNS:
-        i = np.abs((xs - mid) * sign - pit) < 0.015
-        k = np.nonzero(front[i].any(0) & (zs < J[s + "Arm"][2] + 0.12))[0]
-        # Stop at the first air above the joint: hair and hats hang over the shoulder.
-        k = k[k >= solid.cellof(J[s + "Arm"])[2]]
-        gap = np.nonzero(np.diff(k) > 1)[0]
-        tops.append(zs[k[gap[0]] if len(gap) else k[-1]])
-        thick.append(solid.depth[solid.cellof(along(ways[s], 0.72))] * cell)
-    pointed = np.mean([J[s + "Arm"][2] for s in SIDES])
-    height = max(pointed, min(tops) - np.clip(min(thick), 0.025, 0.05))
-    height = pointed if draped else height
-    for s in SIDES:
-        J[s + "Arm"][2] = height
-        ways[s][-1] = J[s + "Arm"]
-        back = ways[s][::-1]
-        J[s + "ForeArm"] = along(back, 0.42)
-        J[s + "Hand"] = along(back, 0.75)
-        J[s + "HandEnd"] = back[-1]
+    if not all(s + n in J for s in SIDES for n in ARM):
+        height, pit = find_arms()
+        J |= {n: np.array(at, float) for n, at in given.items()}
+    if any(s + "Arm" in given for s in SIDES):
+        height = np.mean([J[s + "Arm"][2] for s in SIDES])
+        pit = np.mean([abs(J[s + "Arm"][0] - mid) for s in SIDES])
     hip = 0.61 * height if hidden else max(crotch + 0.05, 0.6 * height)
 
     def leg(z, sign):
@@ -335,6 +370,7 @@ def find_joints(solid):
         knee_z = 0.075 + (hip - 0.075) * 0.5
         knee = leg(knee_z, sign) if knee_z < open_z + 0.04 else (J[s + "UpLeg"] + J[s + "Foot"]) / 2
         J[s + "Leg"] = np.array([knee[0], knee[1], knee_z])
+    J |= {n: np.array(at, float) for n, at in given.items()}
     hips = (J["LeftUpLeg"] + J["RightUpLeg"]) / 2
     shoulders = (J["LeftArm"] + J["RightArm"]) / 2
     neck_z = height + 0.035
@@ -354,7 +390,7 @@ def find_joints(solid):
         J[s + "Shoulder"] = np.array(
             [mid + 0.25 * (J[s + "Arm"][0] - mid), shoulders[1], J[s + "Arm"][2] + 0.005]
         )
-    return J, notes
+    return J | {n: np.array(at, float) for n, at in given.items()}, notes
 
 
 def facing(tri):
@@ -469,9 +505,16 @@ def bind(rig, objects, proxy, share, cape, J):
             tree.insert(v.co, v.index)
     tree.balance()
 
-    def nearest(point):
+    out = [v.normal.copy() for v in proxy.data.vertices]
+
+    def nearest(point, normal=None):
+        """The weights around a point. What faces it from across a gap is another limb."""
+        found = tree.find_n(point, 24 if normal else 6)
+        if normal:
+            near = [hit for hit in found if hit[2] < found[0][2] + 0.015]
+            found = [hit for hit in near if out[hit[1]].dot(normal) > -0.2] or found
         row = np.zeros(len(NAMES))
-        for _, i, d in tree.find_n(point, 6):
+        for _, i, d in found[:6]:
             row += share[i] / (d + 1e-3)
         return row / max(row.sum(), 1e-9)
 
@@ -487,7 +530,7 @@ def bind(rig, objects, proxy, share, cape, J):
         w = np.zeros((len(o.data.vertices), len(NAMES)))
         for v in o.data.vertices:
             point = o.matrix_world @ v.co
-            w[v.index] = nearest(point)
+            w[v.index] = nearest(point, v.normal)
             if low < point.z < high:
                 front, back = cover(surface, tall, point, lambda at: cape[tree.find(at)[1]])
                 deep = (back - front).length
@@ -520,7 +563,7 @@ def backpack(solid, J):
     xs, ys, zs = (low[i] + (np.arange(full.shape[i]) + 0.5) * cell for i in range(3))
     mid = J["Hips"][0]
     core = full[np.abs(xs - mid) < 0.04].mean(0) > 0.5
-    heights = np.arange(J["Hips"][2], J["neck"][2] + 0.12, 0.015)
+    heights = np.arange(J["Hips"][2], min(J["neck"][2] + 0.12, zs[-1]), 0.015)
     back = []
     for z in heights:
         row = np.nonzero(core[:, int((z - low[2]) / cell)])[0]
@@ -567,6 +610,50 @@ def hanging(solid, mid, bottom):
 def ease(x):
     x = np.clip(x, 0, 1)
     return x * x * (3 - 2 * x)
+
+
+def beside(solid, points, shoulder, elbow, wrist):
+    """How each point lies from the nearest bone of an arm, how thick the arm is, and whether the
+    point is beside the arm rather than in its armpit."""
+    girth = []
+    for t in (0.5, 0.7, 0.9):
+        x, y, z = solid.cellof(shoulder + (elbow - shoulder) * t)
+        # A joint placed by hand can sit off the middle of the arm.
+        girth.append(solid.depth[x - 3 : x + 4, y - 3 : y + 4, z].max() * solid.cell)
+    offs, ways = [], []
+    for a, b in ((shoulder, elbow), (elbow, wrist)):
+        ways.append((points - a) @ (b - a) / ((b - a) @ (b - a)))
+        offs.append(points - a - np.clip(ways[-1], 0, 1)[:, None] * (b - a))
+    lower = np.linalg.norm(offs[1], axis=1) < np.linalg.norm(offs[0], axis=1)
+    down = np.where(lower, 1, ease((ways[0] - 0.15) / 0.3))
+    return np.where(lower[:, None], offs[1], offs[0]), np.clip(np.median(girth), 0.015, 0.05), down
+
+
+def mend(o, w):
+    """Gives points that left their neighbours for an arm beside them, or for the body beside an
+    arm, the weights of those neighbours: one such point pulls a spike out of the skin."""
+    mesh = o.data
+    spots = np.round(np.array([v.co for v in mesh.vertices]), 5)
+    _, spot = np.unique(spots, axis=0, return_inverse=True)
+    spot = spot.ravel()
+    count = spot.max() + 1
+    edges = np.unique(np.sort(spot[np.array([e.vertices[:] for e in mesh.edges])], 1), axis=0)
+    edges = np.concatenate([edges, edges[:, ::-1]])
+    edges = edges[edges[:, 0] != edges[:, 1]]
+    here = np.zeros((count, w.shape[1]))
+    here[spot] = w
+    near = np.maximum(np.bincount(edges[:, 0], minlength=count), 1)[:, None]
+    limbs = [
+        [i for i, n in enumerate(NAMES) if n.startswith(s) and n[len(s) :] in ARM] for s in SIDES
+    ]
+    for _ in range(3):
+        around = np.zeros_like(here)
+        np.add.at(around, edges[:, 0], here[edges[:, 1]])
+        around /= near
+        for limb in limbs:
+            torn = np.abs(here[:, limb].sum(1) - around[:, limb].sum(1)) > 0.3
+            here[torn] = around[torn]
+    w[:] = here[spot]
 
 
 def tidy(share, points, J, solid):
@@ -659,6 +746,139 @@ def stiffen(share, points, blocks):
             one[NAMES.index(name)] = part
         share = share / np.maximum(share.sum(1, keepdims=True), 1e-9) * (1 - hold) + one * hold
     return share
+
+
+class Parts:
+    """The separate parts a model was built from, each named for the bones that may move it:
+    `pauldron@LeftArm` is stiff, `sleeve@LeftArm,LeftForeArm` bends between those two."""
+
+    def __init__(self, objects, to):
+        self.rules, self.joints = [None], {}
+        points, faces, self.owner = [], [], []
+        for o in objects:
+            name = re.sub(r"\.\d+$", "", o.name)
+            place = to @ o.matrix_world
+            if o.type == "EMPTY" and name.startswith("joint "):
+                self.joints[name[6:]] = list(place.translation)
+            if o.type != "MESH":
+                continue
+            rule = 0
+            if "@" in name:
+                bones = [bone.strip() for bone in name.split("@", 1)[1].split(",")]
+                lost = [bone for bone in bones if bone not in NAMES]
+                if lost:
+                    fail(f"part {name} follows {lost[0]}, but the bones are {', '.join(NAMES)}")
+                self.rules.append([NAMES.index(bone) for bone in bones])
+                rule = len(self.rules) - 1
+            first = len(points)
+            points += [place @ v.co for v in o.data.vertices]
+            faces += [[first + i for i in f.vertices] for f in o.data.polygons]
+            self.owner += [rule] * len(o.data.polygons)
+        self.tree = BVHTree.FromPolygons(points, faces)
+
+    @staticmethod
+    def told(objects):
+        """Whether any part says which bones move it, or any joint was marked."""
+        return any("@" in o.name or o.name.startswith("joint ") for o in objects)
+
+    @staticmethod
+    def turn(objects):
+        """Turns about z, in quarters, that bring the character's own left to +x, by what the parts
+        and the joints call left and right. None when they name no sides."""
+        sides = {s: [] for s in SIDES}
+        for o in objects:
+            name = re.sub(r"\.\d+$", "", o.name)
+            if o.type == "EMPTY" and name.startswith("joint "):
+                bones, at = [name[6:]], o.matrix_world.translation
+            elif o.type == "MESH" and "@" in name and len(o.data.vertices):
+                bones = [bone.strip() for bone in name.split("@", 1)[1].split(",")]
+                ends = np.array([o.matrix_world @ Vector(corner) for corner in o.bound_box])
+                at = Vector(ends.mean(0))
+            else:
+                continue
+            for s in SIDES:
+                if all(bone.startswith(s) for bone in bones):
+                    sides[s].append(at)
+        if not all(sides.values()):
+            return None
+        left, right = (np.mean([tuple(at) for at in sides[s]], axis=0) for s in SIDES)
+        return round(-math.degrees(math.atan2(*(left - right)[1::-1])) / 90) % 4 * 90
+
+    def arms(self):
+        """Whether both arms are parts of their own, and not one skin with the body."""
+        named = [{NAMES[bone] for bone in rule} for rule in self.rules if rule]
+        for s in SIDES:
+            limb = {s + n for n in ("Shoulder", *ARM)}
+            own = [bones for bones in named if bones & limb]
+            if not all(bones <= limb for bones in own):
+                return False
+            if not {s + "Arm", s + "ForeArm"} <= set().union(*own):
+                return False
+        return 0 not in self.owner
+
+    def rows(self, points):
+        """Which rule holds for the part nearest to each point."""
+        return np.array([self.owner[self.tree.find_nearest(p)[2]] for p in points])
+
+    def hands(self, points):
+        """Which points lie on a hand, where the parts tell it from the sleeve around it."""
+        rows, out = self.rows(points), {}
+        for s in SIDES:
+            hand = NAMES.index(s + "Hand")
+            own = [i for i, rule in enumerate(self.rules) if rule and hand in rule]
+            if own:
+                out[s] = np.isin(rows, own)
+        return out
+
+    def part_arms(self, o, w, points, J, solid):
+        """Parts an arm from the body where one skin covers both and they almost touch.
+
+        What faces away from the bones of the arm is the arm; what faces them is the body."""
+        rows = self.rows(points)
+        trunk = [NAMES.index(n) for n in TRUNK]
+        both = [
+            i
+            for i, rule in enumerate(self.rules)
+            if rule and {*rule} & {*trunk} and any("Arm" in NAMES[bone] for bone in rule)
+        ]
+        mine = np.isin(rows, both)
+        if not mine.any():
+            return
+        normals = np.array([v.normal for v in o.data.vertices])
+        level = np.interp(points[:, 2], [J[n][2] for n in TRUNK], range(len(TRUNK)))
+        stay = np.maximum(1 - np.abs(level[:, None] - np.arange(len(TRUNK))), 0)
+        for s in SIDES:
+            arm = [NAMES.index(s + n) for n in ("Shoulder", *ARM[:3])]
+            off, girth, along_arm = beside(solid, points, *(J[s + n] for n in ARM[:3]))
+            far = np.linalg.norm(off, axis=1)
+            out = (off * normals).sum(1) / np.maximum(far, 1e-9)
+            low = mine * along_arm
+            freed = low * ease((-out - 0.1) / 0.3)
+            w[:, trunk] += stay * (w[:, arm].sum(1) * freed)[:, None]
+            w[:, arm] *= 1 - freed[:, None]
+            kept = low * ease((out - 0.1) / 0.3) * (1 - ease((far / girth - 1.2) / 0.5))
+            kept *= w[:, arm].sum(1) > 0.1
+            w[:, trunk] *= 1 - kept[:, None]
+        w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+        spread_out = w.copy()
+        mend(o, spread_out)
+        w[mine] = spread_out[mine]
+
+    def hold(self, w, points, J):
+        """Weights that keep each point on the bones its part names."""
+        rows = self.rows(points)
+        for rule in np.unique(rows):
+            if not self.rules[rule]:
+                continue
+            mine, bones = rows == rule, self.rules[rule]
+            kept = np.zeros_like(w[mine])
+            kept[:, bones] = w[mine][:, bones]
+            nothing = kept.sum(1) < 0.02
+            heads = np.array([J[NAMES[bone]] for bone in bones])
+            gaps = np.linalg.norm(points[mine][nothing][:, None] - heads, axis=-1)
+            kept[np.nonzero(nothing)[0], np.array(bones)[gaps.argmin(1)]] = 1
+            w[mine] = kept / kept.sum(1, keepdims=True)
+        return w
 
 
 def girth(solid, J):
@@ -1145,41 +1365,57 @@ def preview(rig, skins, done, tall):
 
 reset()
 objects, _ = import_model(IN["model_url"])
+bpy.context.view_layer.update()
 if armatures(objects):
     fail("the model already has a skeleton; use blender add-animations to give it clips")
 skins = meshes(objects)
 if not skins:
     fail("the file holds no mesh")
-bpy.context.scene.render.fps = 30
+built = import_model(IN["parts_url"])[0] if IN.get("parts_url") else objects
+bpy.context.view_layer.update()
 for o in skins:
     o.data = o.data.copy() if o.data.users > 1 else o.data
     m = o.matrix_world.copy()
     o.parent = None
     o.data.transform(m)
     o.matrix_world = Matrix()
-for o in objects:
-    if o.type != "MESH":
-        bpy.data.objects.remove(o)
 tri = triangles(skins)
 turn = P.get("turn_degrees")
 if turn is None:
+    turn = Parts.turn(built)
+guessed = turn is None
+if guessed:
     turn = facing(tri)
 points = tri.reshape(-1, 3)
 low, high = points.min(0), points.max(0)
 middle = (low + high) / 2
 to = Matrix.Translation((-middle[0], -middle[1], -low[2]))
 to = Matrix.Scale(1 / (high[2] - low[2]), 4) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ to
+parts = Parts(built, to) if built is not objects or Parts.told(built) else None
+for o in {*objects, *built} - {*skins}:
+    bpy.data.objects.remove(o)
 for o in skins:
     o.data.transform(to)
 solid = Solid(triangles(skins))
-J, notes = find_joints(solid)
-given = P.get("joints") or {}
+given = {**(parts.joints if parts else {}), **(P.get("joints") or {})}
+for n in given:
+    if n not in JOINTS:
+        fail(f"no joint is called {n}; the joints are {', '.join(JOINTS)}")
+J, notes = find_joints(solid, given)
 if any("UpLeg" in n for n in given):
     notes = []
-for n, at in given.items():
-    if n not in J:
-        fail(f"no joint is called {n}; the joints are {', '.join(J)}")
-    J[n] = np.array(at, float)
+if guessed and turn >= 180:
+    notes.append(
+        f"it seemed to face backwards and was turned around; if not, pass turn_degrees {turn - 180}"
+    )
+# An arm built as its own part only touches the body, and comes away from it as it is.
+seams = [] if parts and parts.arms() else Seam.pair(solid, J, SIGNS)
+for seam in seams:
+    seam.open(solid)
+    for o in skins:
+        seam.cut(o)
+if seams:
+    notes.append("the arms were stuck to the body, so they were cut free of it down to the elbow")
 rig = skeleton(J)
 proxy = proxy_of(solid)
 share = heat(rig, proxy)
@@ -1195,8 +1431,21 @@ if pack:
     notes.append("the hard part on the back is held stiff, like a backpack")
 share = stiffen(share, skin, blocks)
 weights = [w for _, w in bind(rig, skins, proxy, share, cape, J)]
+if parts:
+    parts.part_arms(proxy, share, skin, J, solid)
+    share = parts.hold(share, skin, J)
+for seam in seams:
+    for o, w in zip(skins, weights, strict=True):
+        seam.part(o, w, NAMES)
+if parts:
+    for o, w in zip(skins, weights, strict=True):
+        at = np.array([v.co for v in o.data.vertices])
+        parts.part_arms(o, w, at, J, solid)
+        w[:] = parts.hold(w, at, J)
 wrists = {s: [J[s + n] for n in ("Hand", "HandEnd")] for s in SIDES}
-weights, names, bends, told = add_hands(rig, skins, weights, NAMES, wrists)
+points = np.concatenate([[v.co for v in o.data.vertices] for o in skins])
+own = parts.hands(points) if parts else {}
+weights, names, bends, told = add_hands(rig, skins, weights, NAMES, wrists, own)
 notes += told
 for o, w in zip(skins, weights, strict=True):
     store(rig, o, w, names)
@@ -1207,6 +1456,9 @@ bpy.ops.object.select_all(action="DESELECT")
 for o in [rig, *skins]:
     o.data.transform(Matrix.Scale(tall, 4))
 wanted = P.get("clips") or ["idle", "walk", "run"]
+# An import takes the rate of its own file, and the library was made at this one.
+bpy.context.scene.render.fps = 30
+bpy.context.scene.render.fps_base = 1
 some = np.nonzero(~(cape | loose_cloth(share, skin, solid)))[0]
 some = some[np.linspace(0, len(some) - 1, min(len(some), 6000)).astype(int)]
 share = share[some] / np.maximum(share[some].sum(1, keepdims=True), 1e-9)

@@ -27,6 +27,8 @@ export interface AgentState {
   /** False until the creative director has replaced a provisional slug. */
   named: boolean;
   idea: string;
+  /** Random starting points for the concept, used when the idea is open. Empty for old games. */
+  draws: string;
   /** The Steam wishlist link that stands in for an idea. */
   wishlist: string | null;
   /** The game picked from `wishlist`, kept so a resume works from the same one. */
@@ -145,6 +147,7 @@ const agentStateSchema: z.ZodType<AgentState> = z.object({
   createdAt: z.string(),
   cycle: z.number(),
   deployUrl: z.string().nullable(),
+  draws: z.string().default(""),
   existingProject: z.boolean().default(false),
   idea: z.string(),
   inspiration: z.object({ appid: z.number(), name: z.string() }).nullable().default(null),

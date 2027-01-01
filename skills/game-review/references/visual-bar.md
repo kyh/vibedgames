@@ -94,8 +94,8 @@ depth, a genre signature named in `LOOK.md`. Never "feels premium".
 ## 5. Build the art in this order
 
 For vector games first establish the background values and focal silhouette,
-then finish one playable interaction using `vector-art` and `motion-design`.
-Use `character-rigging` and `procedural-animation` when a character performs
+then finish one playable interaction using `vector-art` and `game-ui`.
+Use `gameplay-animation` when a character performs
 the action. Review the full interaction before reusing it across modes.
 For spatial scenes follow the sequence below.
 
@@ -109,11 +109,11 @@ After each step, capture and run a critic check scoped to that step's criteria.
 2. **Surfaces**: every placeholder material/tile replaced; break repetition with
    variation and decals (`pixel-art`, `threejs` textures). Gate: C1.
 3. **Density**: hero units, props, scatter, debris, silhouettes at the locked
-   camera distance (`character-design`, `model-catalog` 3d.md, `image-to-threejs`,
+   camera distance (`character-design`, `ai-models` 3d.md, `image-to-threejs`,
    instancing). Gate: C2.
 4. **HUD** in the refs' grammar — framed panels, a real typeface, icon set
    (`game-ui`). Skip if no HUD criterion.
-5. **Motion**: animation states, hit/ability VFX, camera feel (`animation`,
+5. **Motion**: animation states, hit/ability VFX, camera feel (`sprite-animation`,
    `vfx`, `game-feel`). Gate: C5.
 
 Track every visible thing in `art/LEDGER.md` — element, source (generated,

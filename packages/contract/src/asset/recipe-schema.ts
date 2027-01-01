@@ -42,8 +42,8 @@ export const SCENE_STEP_SECONDS = 120;
 export const sceneCallSeconds = (name: RecipeName) =>
   RECIPES[name].capSeconds + 3 * SCENE_STEP_SECONDS + 30;
 
-/** Pictures one blender-look may return: 8 frames from 3 views, or 4 from all 6. */
-export const MAX_LOOK_PICTURES = 24;
+/** Pictures one blender-preview may return: 8 frames from 3 views, or 4 from all 6. */
+export const MAX_PREVIEW_PICTURES = 24;
 
 /**
  * What a warm Blender session's container costs per second while it waits for the next call, in
@@ -103,7 +103,7 @@ export const framesToVideoInput = z.object({
   wait_seconds: waitSeconds,
 });
 
-export const videoProbeInput = z.object({
+export const inspectVideoInput = z.object({
   frames: z
     .array(z.number().int().min(0))
     .max(16)
@@ -384,7 +384,48 @@ export const bakeInput = z.object({
   wait_seconds: waitSeconds,
 });
 
-export const lowPolyInput = z.object({
+export const measureInput = z.object({
+  area: z
+    .array(z.number())
+    .length(4)
+    .refine(([left = 0, bottom = 0, right = 0, top = 0]) => left < right && bottom < top, {
+      error: "give the lower numbers first: [from, bottom, to, top]",
+    })
+    .optional()
+    .describe(
+      "Zoom in: the lower and the upper number across, each followed by its height, [from, bottom, to, top] in metres as the grid shows them, such as [-0.2, 1.4, 0.2, 1.8] for a face; the same area is cut from every picture given, so for x and y that differ give front and side pictures in separate calls",
+    ),
+  back_url: mediaUrl("The subject from straight behind").optional(),
+  front_url: mediaUrl(
+    "The whole subject seen straight on, on a plain or transparent background",
+  ).optional(),
+  height_meters: z
+    .number()
+    .min(0.01)
+    .max(1000)
+    .default(1.8)
+    .describe("How tall the subject is, soles to highest point; 1.8 by default"),
+  left_url: mediaUrl("The subject's own left side").optional(),
+  model_url: mediaUrl(
+    "A GLB to compare with the pictures, facing -y in Blender as a scene exports it: red is where it sticks out of the picture, blue where it falls short",
+  ).optional(),
+  right_url: mediaUrl("The subject's own right side").optional(),
+  step_meters: z
+    .number()
+    .min(0.001)
+    .max(100)
+    .optional()
+    .describe("Distance between grid lines; chosen to stay readable by default"),
+  wait_seconds: waitSeconds,
+});
+
+export const decimateInput = z.object({
+  drop_hidden: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Remove faces deep inside the model that nobody can see, such as a body under a coat, so the triangles and texture go to what shows. For a model built from overlapping parts",
+    ),
   matte: z
     .boolean()
     .default(false)
@@ -431,11 +472,14 @@ export const rigInput = z.object({
     .record(z.string(), rigPoint)
     .optional()
     .describe(
-      'Joints to move, by the names and in the coordinates `result.joints` returns: x to the character\'s left, y to its back, z up from the soles, as shares of its height. Example: {"LeftArm": [0.11, 0.02, 0.8]}',
+      "Joints to move, by the names and in the coordinates `result.joints` returns: x to the character's left and y to its back from the middle of the model's bounding box, z up from the soles, as shares of its height. Example: {\"LeftArm\": [0.11, 0.02, 0.8]}",
     ),
   model_url: mediaUrl(
     "The character GLB without a skeleton, on two legs, arms clear of the body in an A-pose or a T-pose",
   ),
+  parts_url: mediaUrl(
+    "For a model built from separate parts: the GLB as the scene exported it, before `blender decimate` joined them. Not needed while `model_url` itself still has those parts. A part's name says which bones may move it (`pauldron@LeftArm` stays rigid, `sleeve@LeftArm,LeftForeArm` bends), and an empty named `joint LeftArm` places that joint",
+  ).optional(),
   preview: z
     .boolean()
     .default(true)
@@ -460,8 +504,14 @@ export const rigInput = z.object({
   wait_seconds: waitSeconds,
 });
 
-export const repaintInput = z.object({
+export const projectTextureInput = z.object({
   back_url: mediaUrl("The same subject seen straight from behind").optional(),
+  by_part: z
+    .boolean()
+    .default(false)
+    .describe(
+      "For a model built from parts in flat colours, facing -y in Blender: each colour takes only the paint that belongs to its part, so a sleeve's edge never lands on the body behind it. Also draws `fit.png`: each picture beside the painted model, red where the model sticks out and blue where it falls short",
+    ),
   front_url: mediaUrl(
     "The whole subject seen straight on, in the model's pose, on a plain or transparent background; needed unless `only_changes` is set",
   ).optional(),
@@ -474,9 +524,9 @@ export const repaintInput = z.object({
     .max(1)
     .default(0.85)
     .describe(
-      "How much of its outline a picture must share with the model's: a front below this is refused, another view is left out; 0.85 by default",
+      "How much of its outline a picture must share with the model's: a front below this is refused, another view is left out (with `by_part`, refused too); 0.85 by default",
     ),
-  model_url: mediaUrl("The GLB to repaint; it needs UVs and a base colour texture"),
+  model_url: mediaUrl("The GLB to paint; it needs UVs and a base colour texture"),
   only_changes: z
     .boolean()
     .default(false)
@@ -497,7 +547,7 @@ export const renderInput = z.object({
     .enum(["cycles", "workbench", "paint"])
     .default("cycles")
     .describe(
-      "`cycles` (lit, the default), `workbench` (flat, fast, for silhouettes) or `paint` (the model's own colours, no light, seen straight on: edit it, then `blender repaint --only_changes`)",
+      "`cycles` (lit, the default), `workbench` (flat, fast, for silhouettes) or `paint` (the model's own colours, no light, seen straight on: edit it, then `blender project-texture --only_changes`)",
     ),
   frames: z
     .number()
@@ -609,20 +659,10 @@ export const HOSTED_ASSET_TOOLS = {
       "Crops a render so its subject fills the frame the way a reference photo's does, for side-by-side review, or crop-zooms a region of an image. `align --reference ref.jpg --render front.png --out aligned.png`, or `crop --image ref.jpg --box x0,y0,x1,y1 --zoom 3 --out zone.png` (box in fractions of width and height).",
     title: "Align a render to a reference's framing",
   },
-  "aseprite-inspect": {
+  "inspect-aseprite": {
     description:
       "Parses an Aseprite file (.ase/.aseprite) into JSON: frames and durations, layers, tags, slices, palette. `<file.aseprite> --json [--pretty] [--decode-cels]`.",
     title: "Inspect an Aseprite file",
-  },
-  "build-sequence-gif": {
-    description:
-      "Assembles frames into an animated GIF preview, in the order given. `--input-dir frames --order 01,03,02,04 --out preview.gif [--durations-ms 100,100,200,100] [--pattern 'frame_{}.png'] [--flat-bg '#202020']`.",
-    title: "Preview frames as a GIF",
-  },
-  "check-spritesheet": {
-    description:
-      "Quality-checks a spritesheet's frames: drift between frames, clipping at cell edges, jitter, size outliers. `sheet.png --frame-width 64 --frame-height 64 [--json] [--strict] [--fail-on-hints]`.",
-    title: "Quality-check a spritesheet",
   },
   "chroma-clean": {
     description:
@@ -633,6 +673,11 @@ export const HOSTED_ASSET_TOOLS = {
     description:
       "Puts a reference shot beside a game capture at one height, plus a blurred twin that compares value and colour blocking, for look reviews. `--ref ref.png --game shot.png --out comparison.png [--height 512] [--blur 12]`.",
     title: "Compare a capture with its reference",
+  },
+  "inspect-image": {
+    description:
+      "Reports PNG sizes, and what a spritesheet's cells hold: the grid, which cells have art, and faulty frames (blank, cut off at the cell edge, off the baseline, out of scale, facing the wrong way). `sheet.png --frame 64x64 [--json] [--strict]` for a sheet, or files and folders without `--frame` for sizes alone; a sheet with its pack-spritesheet JSON beside it needs no `--frame`. `--strict` fails on a faulty frame.",
+    title: "Inspect images and spritesheets",
   },
   "manifest-check": {
     description:
@@ -649,27 +694,17 @@ export const HOSTED_ASSET_TOOLS = {
       "Pads every frame of an animation onto one canvas size with a shared feet baseline, so frames stop jumping. `--input-dir frames --out-dir out [--canvas 256x256] [--target-height N] [--pad N] [--no-upscale]`.",
     title: "Put frames on one canvas",
   },
-  "normalize-factory": {
-    description:
-      "Strips generator metadata (sculptComponent, actionProfile) from image-to-threejs factory TypeScript, in place. `factory.ts… [--keep-action-profile]`.",
-    title: "Strip metadata from a three.js factory",
-  },
   "pack-spritesheet": {
     description:
-      "Packs a folder of frames into one spritesheet PNG and a JSON atlas an engine loads. `--input-dir frames --out sheet.png --json-out sheet.json [--columns N] [--fps 12] [--action walk] [--glob '*.png']`. Follows process-sheet in the pose-board flow.",
+      "Packs a folder of frames into one spritesheet PNG and a JSON atlas an engine loads. `--input-dir frames --out sheet.png --json-out sheet.json [--columns N] [--fps 12] [--action walk] [--glob '*.png']`. Follows slice-spritesheet in the pose-board flow.",
     title: "Pack frames into a spritesheet",
   },
   "pixel-snapper": {
     description:
-      "Snaps a generated image onto a true low-resolution pixel grid with a reduced palette, so fake pixel art becomes real pixel art. `in.png out.png [--k-colors 16] [--seed N] [--strict]`.",
+      "Snaps a generated image onto a true low-resolution pixel grid with a reduced palette, so fake pixel art becomes real pixel art. `in.png out.png [--k-colors 16] [--seed N] [--strict]`. For a spritesheet add its grid, `--cols N --rows N`: every cell lands on one shared pixel grid and palette, 256 colours by default.",
     title: "Snap an image to a pixel grid",
   },
-  "pixel-snapper-sheet": {
-    description:
-      "Pixel-snaps each cell of a spritesheet whose grid is known, with one shared palette. `in.png out.png --cols N --rows N [--k-colors 16] [--seed N]`.",
-    title: "Snap a spritesheet to a pixel grid",
-  },
-  "process-sheet": {
+  "slice-spritesheet": {
     description:
       "Turns a generated pose board (generate_image with a sprite-prompt pose-board prompt) into clean, aligned, keyed animation frames, pixel-snapped and quality-checked. `board.png --action walk --rows 2 --cols 4 --out-dir frames [--frames 8] [--character hero.json] [--leg-color '#5D1B3E'] [--patch repaired.png --patch-frames 4,6] [--chroma '#00FF00'] [--no-pixel-snap] [--recover] [--json]`. Give every action of a character the same `--character` file: the first action writes it, later ones take its size and palette. `--leg-color` gives legs painted by sprite-prompt `--paint-legs` their own color, and warns when they don't swap. `--patch-frames` takes those frames from a repaired copy of the board. Then pack-spritesheet.",
     title: "Cut a pose board into frames",
@@ -680,30 +715,10 @@ export const HOSTED_ASSET_TOOLS = {
     noTool: "a pipeline of many steps, each driven from a shell on the project's files",
     title: "Rebuild an object as three.js code",
   },
-  "recover-component-frames": {
-    description:
-      "Recovers frames from a pose board whose cells bleed into each other, by connected components instead of a fixed grid. `board.png --rows 2 --cols 4 --out-dir frames [--frames 8] [--prefix walk] [--threshold N]`.",
-    title: "Recover frames from a messy pose board",
-  },
   "scale-image": {
     description:
-      "Reports PNG sizes, or scales one: `size a.png b.png…`, `upscale in.png out.png --factor 8` (nearest neighbour, for pixel art), `resize in.png out.png --size 128x128` (Lanczos).",
-    title: "Measure or scale a PNG",
-  },
-  "sheet-probe": {
-    description:
-      "Probes a spritesheet (or a folder of them) on a frame grid: rows, columns, occupied and empty cells. `sheet.png --frame 32x32 [--list] [--show-empty] [--json report.json]`.",
-    title: "Probe a spritesheet's grid",
-  },
-  "size-contract": {
-    description:
-      "Keeps a game's sprites at one scale: `derive --source anchor.png --out contract.json` measures a sprite size contract from an anchor, `audit --contract contract.json --frame-glob 'frames/*.png'` checks frames against it, `prompt --contract contract.json` writes the size wording for a generation prompt.",
-    title: "Derive or audit a sprite size contract",
-  },
-  sizes: {
-    description:
-      "Lists every image's pixel size under a folder. `[--root .] [--json sizes.json] [--csv sizes.csv]`.",
-    title: "List image sizes",
+      "Scales a PNG: `upscale in.png out.png --factor 8` (nearest neighbour, for pixel art), `resize in.png out.png --size 128x128` (Lanczos).",
+    title: "Scale a PNG",
   },
   "sprite-baseline": {
     description:
@@ -717,7 +732,7 @@ export const HOSTED_ASSET_TOOLS = {
   },
   "sprite-prompt": {
     description:
-      "Writes the image-generation prompt for a sprite: `anchor --role character --direction e [--style high-fidelity-v1]` for the reference sprite; `pose-board --action walk --direction e --frames 8 [--pose-board six|eight|standard|hires] [--paint-legs] [--chroma '#00FF00']` for a pose board that process-sheet cuts. `--paint-legs` asks for one red and one blue leg in a side-on walk or run, so they take turns; process-sheet `--leg-color` takes the paint off. `repair --frame 4 --wrong 'the legs are swapped'` with the same arguments writes the edit that redraws one bad frame. Pass the prompt to generate_image with `background: opaque`.",
+      "Writes the image-generation prompt for a sprite: `anchor --role character --direction e [--style high-fidelity-v1]` for the reference sprite; `pose-board --action walk --direction e --frames 8 [--pose-board six|eight|standard|hires] [--paint-legs] [--chroma '#00FF00']` for a pose board that slice-spritesheet cuts. `--paint-legs` asks for one red and one blue leg in a side-on walk or run, so they take turns; slice-spritesheet `--leg-color` takes the paint off. `repair --frame 4 --wrong 'the legs are swapped'` with the same arguments writes the edit that redraws one bad frame. Pass the prompt to generate_image with `background: opaque`.",
     title: "Write a sprite generation prompt",
   },
 } as const satisfies Record<string, HostedAssetTool>;
@@ -907,7 +922,7 @@ const sceneJob = <T extends z.ZodObject>(title: string, description: string, inp
 export const RECIPES = {
   "blender-execute-code": sceneJob(
     "Execute Blender Python",
-    "Run a Python script in the session's offline Blender, which stays open between calls. bpy is available. Saves a private revision on success.",
+    "Run a Python script in the session's offline Blender, which stays open between calls. bpy is available, and `from parts import *` gives helpers that build characters and props from measured parts (the blender skill's character reference). A script has 3 minutes: split a long bake into several calls. Saves a private revision on success.",
     z.object({
       ...scene,
       code: z
@@ -947,7 +962,7 @@ export const RECIPES = {
       limit: z.number().int().min(1).max(100).default(20),
     }),
   ),
-  "blender-look": sceneJob(
+  "blender-preview": sceneJob(
     "Preview Blender scene",
     "Inspect a scene from several angles, its camera or animation frames. Returns PNGs.",
     z
@@ -987,8 +1002,8 @@ export const RECIPES = {
       })
       .refine(
         ({ frames, mode, views }) =>
-          mode !== "frames" || (frames?.length ?? 6) * (views?.length ?? 1) <= MAX_LOOK_PICTURES,
-        { error: `Ask for at most ${MAX_LOOK_PICTURES} pictures: fewer frames or fewer views.` },
+          mode !== "frames" || (frames?.length ?? 6) * (views?.length ?? 1) <= MAX_PREVIEW_PICTURES,
+        { error: `Ask for at most ${MAX_PREVIEW_PICTURES} pictures: fewer frames or fewer views.` },
       ),
   ),
   "blender-import-asset": sceneJob(
@@ -1079,27 +1094,36 @@ export const RECIPES = {
     input: bakeInput,
     tools: ["blender"],
   },
-  "low-poly": {
+  measure: {
     description:
-      "Makes a light copy of a detailed model in Blender in one step: fewer triangles, new UVs, and the original's colour and surface detail baked into one set of textures. Keeps the rig and clips. For a hero, generate at 300,000 triangles and bring it down to 30,000 here: sharper than generating at 30,000. `asset optimize --target_triangles` is free and enough down to about a fifth of the triangles; use this below that, where it tears.",
-    title: "Make a low-poly copy that keeps the look",
-    capSeconds: 300,
+      "Lays a grid in metres over straight-on pictures of a subject, so its parts can be built to size in Blender code: `measure.png` shows the pictures side by side with every line numbered. x runs to the subject's left (its middle is 0), y to its back, z up from the soles; a side picture shows y across, and the numbers mean the same in every picture. Zoom into a face or a hand with `area`. Pass `model_url` to check a model against the pictures: it draws the model on the same grid under the pictures (beside a tall one), colours where the outlines differ, and returns the overlap and how far the model sticks out past the picture's left and right edges at 20 heights.",
+    title: "Measure pictures to model from",
+    capSeconds: 120,
     image: "blender",
-    input: lowPolyInput,
+    input: measureInput,
     tools: ["blender"],
   },
-  repaint: {
+  decimate: {
     description:
-      "Paints straight-on pictures of a subject back onto its model in Blender, and returns the GLB with the same mesh, UVs, rig and clips. Sharpens the face and details `generate 3d` blurs: give it the pictures the model was made from. For another outfit or colour scheme, edit those pictures without moving the outline, then repaint. The front and back pictures do most of the work. To repair one smear or stray patch, edit it out of a `blender render --engine paint` picture of the model and pass that with `only_changes`. Returns how well each outline matched and the share painted; look at the result before using it.",
-    title: "Paint pictures back onto a model",
+      "Makes a light copy of a detailed model in Blender in one step: fewer triangles, new UVs, and the original's colour and surface detail baked into one set of textures. Keeps the rig and clips. For a hero, generate at 300,000 triangles and bring it down to 30,000 here: sharper than generating at 30,000. `asset optimize --target_triangles` is free and enough down to about a fifth of the triangles; use this below that, where it tears.",
+    title: "Decimate a model and keep its look",
     capSeconds: 300,
     image: "blender",
-    input: repaintInput,
+    input: decimateInput,
+    tools: ["blender"],
+  },
+  "project-texture": {
+    description:
+      "Paints straight-on pictures of a subject back onto its model in Blender, and returns the GLB with the same mesh, UVs, rig and clips. Sharpens the face and details `generate 3d` blurs: give it the pictures the model was made from. For another outfit or colour scheme, edit those pictures without moving the outline, then project them. The front and back pictures do most of the work. For a model built in Blender code from parts in flat colours, set `by_part`. To repair one smear or stray patch, edit it out of a `blender render --engine paint` picture of the model and pass that with `only_changes`. Returns how well each outline matched and the share painted; look at the result before using it.",
+    title: "Project pictures onto a model as its texture",
+    capSeconds: 300,
+    image: "blender",
+    input: projectTextureInput,
     tools: ["blender"],
   },
   rig: {
     description:
-      "Rigs a person or any two-legged character in Blender: finds the joints, builds a skeleton whose hands close, binds the mesh and puts animations on it, in one GLB with named clips. Takes any character GLB without a skeleton, such as one `generate 3d` made after `blender low-poly`. Returns the joints it found, notes on what it had to guess, and `preview.png`, a row of moments per clip: look at it, and correct a bone in the wrong place with `joints`. Bones are named Hips, Spine, LeftArm, RightHand and so on; attach a weapon to the `RightGrip` node, whose +y runs along the handle. For an animal, or a body with a tail or wings, read the blender skill's creature-rig module.",
+      "Rigs a person or any two-legged character in Blender: finds the joints, builds a skeleton whose hands close, binds the mesh and puts animations on it, in one GLB with named clips. Takes any character GLB without a skeleton, such as one `generate 3d` made or one built from parts in a scene, after `blender decimate`. Returns the joints it found, notes on what it had to guess, and `preview.png`, a row of moments per clip: look at it, and correct a bone in the wrong place with `joints`. Bones are named Hips, Spine, LeftArm, RightHand and so on; attach a weapon to the `RightGrip` node, whose +y runs along the handle. For an animal, or a body with a tail or wings, read the blender skill's creature-rig module.",
     title: "Rig and animate a character",
     capSeconds: 300,
     image: "blender",
@@ -1108,7 +1132,7 @@ export const RECIPES = {
   },
   "fbx-to-glb": {
     description:
-      "Imports an FBX or OBJ in Blender, armature and animations included, and exports a GLB, for `asset inspect` and `asset optimize`. To put an FBX's animation on a character, give it to `blender add-animations` instead.",
+      "Imports an FBX or OBJ in Blender, armature and animations included, and exports a GLB, for `asset inspect-model` and `asset optimize`. To put an FBX's animation on a character, give it to `blender add-animations` instead.",
     title: "Convert FBX or OBJ to GLB",
     capSeconds: 60,
     image: "blender",
@@ -1117,7 +1141,7 @@ export const RECIPES = {
   },
   "frames-to-video": {
     description:
-      "Encodes a tar of PNG or JPEG frames, in file-name order, as an H.264 MP4 at a fixed frame rate, with an optional audio track. For frame-stepped game captures (the trailer skill's capture hooks); its MP4 feeds `asset trailer-render`.",
+      "Encodes a tar of PNG or JPEG frames, in file-name order, as an H.264 MP4 at a fixed frame rate, with an optional audio track. For frame-stepped game captures (the trailers skill's capture hooks); its MP4 feeds `asset trailer-render`.",
     title: "Encode a frame sequence as video",
     capSeconds: 120,
     image: "tools",
@@ -1165,7 +1189,7 @@ export const RECIPES = {
 
   "texture-compress": {
     description:
-      "Resizes every texture of a GLB to fit a size and recompresses it as WebP, KTX2 (Basis), PNG or JPEG. Use it when `asset inspect` shows textures carry the bytes, or a model is over `asset optimize`'s size limit; then `asset optimize`.",
+      "Resizes every texture of a GLB to fit a size and recompresses it as WebP, KTX2 (Basis), PNG or JPEG. Use it when `asset inspect-model` shows textures carry the bytes, or a model is over `asset optimize`'s size limit; then `asset optimize`.",
     title: "Resize and recompress a model's textures",
     capSeconds: 120,
     image: "tools",
@@ -1184,20 +1208,20 @@ export const RECIPES = {
   },
   "trailer-render": {
     description:
-      "Cuts clips from source videos into one edit with optional crossfades and a colour LUT, scales to one size and frame rate, lays a music bed under it, normalises loudness, and encodes H.264. Clips come from game captures (`asset frames-to-video`) or `generate video`, the bed from `generate music`; `asset video-probe` finds the in and out points.",
+      "Cuts clips from source videos into one edit with optional crossfades and a colour LUT, scales to one size and frame rate, lays a music bed under it, normalises loudness, and encodes H.264. Clips come from game captures (`asset frames-to-video`) or `generate video`, the bed from `generate music`; `asset inspect-video` finds the in and out points.",
     title: "Cut and mix a trailer",
     capSeconds: 300,
     image: "tools",
     input: trailerRenderInput,
     tools: ["ffmpeg"],
   },
-  "video-probe": {
+  "inspect-video": {
     description:
       "Reports a video's (or an audio file's) duration, frame rate, frame count and size, its scene cuts, silences, duplicated frames and loudness, and exports chosen frames by index as PNG. Check a `generate video` result or a capture with it before cutting a sheet or a trailer from it.",
-    title: "Probe a video frame-accurately",
+    title: "Inspect a video frame by frame",
     capSeconds: 60,
     image: "tools",
-    input: videoProbeInput,
+    input: inspectVideoInput,
     tools: ["ffmpeg"],
   },
   "video-to-sheet": {

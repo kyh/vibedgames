@@ -108,7 +108,7 @@ export const readCharacter: (file: string) => SpriteCharacter | null = (file) =>
   const data = parseJsonText(readFileSync(file, "utf-8"));
 
   if (!isJsonObject(data) || data.kind !== "sprite-character") {
-    throw new Error(`not a character file written by process-sheet --character: ${file}`);
+    throw new Error(`not a character file written by slice-spritesheet --character: ${file}`);
   }
 
   const { action, head, palette, pixelArt, pixelSize, scale } = data;

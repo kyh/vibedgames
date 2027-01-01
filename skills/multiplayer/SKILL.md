@@ -257,7 +257,7 @@ setSpawn(SPAWNS[idx]);
 When bots stand in for missing players, they behave like a lobby, not a
 script: the room fills gradually and not always to the cap, some leave during
 and after the match, names look like real handles, and they move, aim and
-miss like people (`action-3d` → `references/enemies.md`). They never fake
+miss like people (`3d-action` → `references/enemies.md`). They never fake
 speech. Run bots on the host only, as ordinary players written through the
 same state paths, so a human joining can take a bot's seat.
 

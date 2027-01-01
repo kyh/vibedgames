@@ -17,7 +17,7 @@ import { framesToVideo } from "./ffmpeg/frames-to-video.ts";
 import { referenceClip } from "./ffmpeg/reference-clip.ts";
 import { textureCompress } from "./ffmpeg/texture-compress.ts";
 import { trailerRender } from "./ffmpeg/trailer-render.ts";
-import { videoProbe } from "./ffmpeg/video-probe.ts";
+import { inspectVideo } from "./ffmpeg/inspect-video.ts";
 import { videoToSheet } from "./ffmpeg/video-to-sheet.ts";
 import { collectOutputs, ensureDir, RecipeError, snapshotFiles } from "./recipe.ts";
 import { playtestRun, runCheck } from "./playtest/run-game.ts";
@@ -25,6 +25,9 @@ import { runTool } from "./tool/run-tool.ts";
 import { findTools } from "./tools.ts";
 
 export { exec, RecipeCommandError } from "./exec.ts";
+
+/** The Python helpers scenes import as `parts`. */
+export { default as PARTS_LIBRARY } from "./blender/parts.py";
 
 export { SCENE_EDITS, WarmScene } from "./blender/warm-scene.ts";
 
@@ -41,7 +44,7 @@ type Handler = (ctx: RecipeContext<never>) => Promise<RecipeOutcome>;
 const HANDLERS: Record<RecipeName, Handler> = {
   "blender-execute-code": async (ctx) => await runSceneOnce(ctx, "blender-execute-code"),
   "blender-get-scene-info": async (ctx) => await runSceneOnce(ctx, "blender-get-scene-info"),
-  "blender-look": async (ctx) => await runSceneOnce(ctx, "blender-look"),
+  "blender-preview": async (ctx) => await runSceneOnce(ctx, "blender-preview"),
   "blender-import-asset": async (ctx) => await runSceneOnce(ctx, "blender-import-asset"),
   "blender-export": async (ctx) => await runSceneOnce(ctx, "blender-export"),
   "blender-render": async (ctx) => await runSceneOnce(ctx, "blender-render"),
@@ -51,18 +54,25 @@ const HANDLERS: Record<RecipeName, Handler> = {
   bake: async (ctx) => await runBlender(ctx, "bake"),
   "fbx-to-glb": async (ctx) => await runBlender(ctx, "fbx-to-glb"),
   "frames-to-video": framesToVideo,
-  "low-poly": async (ctx) => await runBlender(ctx, "low-poly"),
+  decimate: async (ctx) => await runBlender(ctx, "decimate"),
+  measure: async (ctx) => await runBlender(ctx, "measure"),
   "playtest-run": playtestRun,
   "reference-clip": referenceClip,
   render: async (ctx) => await runBlender(ctx, "render"),
   "render-model": renderModel,
-  repaint: async (ctx) => await runBlender(ctx, "repaint"),
+  "project-texture": async (ctx) => {
+    const { by_part, only_changes } = RECIPES["project-texture"].input
+      .pick({ by_part: true, only_changes: true })
+      .parse(ctx.params);
+
+    return await runBlender(ctx, by_part && !only_changes ? "paint-parts" : "project-texture");
+  },
   rig: async (ctx) => await runBlender(ctx, "rig"),
   "add-animations": async (ctx) => await runBlender(ctx, "add-animations"),
   "texture-compress": textureCompress,
   tool: runTool,
   "trailer-render": trailerRender,
-  "video-probe": videoProbe,
+  "inspect-video": inspectVideo,
   "video-to-sheet": videoToSheet,
 };
 

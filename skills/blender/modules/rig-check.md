@@ -231,7 +231,7 @@ else:
         data.action = None
     rest()
     data.action = check
-    print("Look at them: blender_look with mode frames, frames 1 to", len(poses))
+    print("Look at them: blender_preview with mode frames, frames 1 to", len(poses))
 for thing, switch, value in paused:
     setattr(thing, switch, value)
 ```
@@ -246,7 +246,7 @@ for thing, switch, value in paused:
 | `edges over 2%`                       | Where to look, not a verdict. Tight clothes on a good rig give 0 to 40. Loose trousers and coats give more and can still look right.                  |
 | One pair of bones holds all the edges | The mesh there is shared by two parts that should part: two legs under a coat, an arm and a chest. [`clothes.md`](clothes.md) fixes coats and skirts. |
 
-Then look. Without `CLIPS` it leaves an action named `rig_check` with one pose per frame, so `blender_look` with `mode: "frames"` and `frames: [1, 2, 3, 4, 5, 6]` shows every pose. Fix only what looks wrong there: a rule applied to a part that was fine usually makes it worse. Run the check again after the fix and compare the same poses.
+Then look. Without `CLIPS` it leaves an action named `rig_check` with one pose per frame, so `blender_preview` with `mode: "frames"` and `frames: [1, 2, 3, 4, 5, 6]` shows every pose. Fix only what looks wrong there: a rule applied to a part that was fine usually makes it worse. Run the check again after the fix and compare the same poses.
 
 ## Repair it
 

@@ -1,0 +1,413 @@
+"""Builds a model from parts whose sizes are read off straight-on pictures, as `blender measure`
+shows them with a grid. Metres; the model faces -Y, its own left is +X, its soles stand on z = 0.
+
+A part is a skin through cuts (`loft`, `block`), a strand (`limb`), a `ball`, a `box`, or a `plate`
+laid on another part. A name says which bones may move the part, for `blender rig`:
+`loft("sleeve@LeftArm,LeftForeArm", ...)` bends between two, `block("pad@LeftArm", ...)` is stiff.
+"""
+
+import math
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+
+def clear():
+    """Empties the scene, so a script can run again from the start."""
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    bpy.data.orphans_purge(do_recursive=True)
+
+
+def paint(name, colour, rough=0.8, metal=0.0):
+    """A flat colour, "#rrggbb". `blender paint-parts` tells parts apart by it."""
+    material = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    material.use_nodes = True
+    shader = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    shades = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    shades = [((v + 0.055) / 1.055) ** 2.4 if v > 0.04045 else v / 12.92 for v in shades]
+    shader.inputs["Base Color"].default_value = (*shades, 1)
+    shader.inputs["Roughness"].default_value = rough
+    shader.inputs["Metallic"].default_value = metal
+    return material
+
+
+def joint(name, at):
+    """Tells `blender rig` where a joint is: joint("LeftArm", (0.19, 0.05, 1.47))."""
+    o = bpy.data.objects.new("joint " + name, None)
+    o.location = at
+    bpy.context.collection.objects.link(o)
+    return o
+
+
+# A cut is one cross-section: its centre and its two half axes.
+
+
+def level(z, left, right, front, back):
+    """A flat cut at height z: x of its edges in the front picture, y of them in the side one."""
+    centre = ((left + right) / 2, (front + back) / 2, z)
+    return centre, ((right - left) / 2, 0, 0), (0, (back - front) / 2, 0)
+
+
+def slant(left, right, front, back):
+    """A tilted cut, such as a collar: (x, z) of its left and right edge in the front picture,
+    (y, z) of its front and back edge in the side one."""
+    middle = (left[1] + right[1] + front[1] + back[1]) / 4
+    return (
+        ((left[0] + right[0]) / 2, (front[0] + back[0]) / 2, middle),
+        ((right[0] - left[0]) / 2, 0, (right[1] - left[1]) / 2),
+        (0, (back[0] - front[0]) / 2, (back[1] - front[1]) / 2),
+    )
+
+
+def across(a, b, front, back):
+    """A cut through an arm or another limb: its two edges (x, z) in the front picture, and how far
+    it reaches in y, front to back, in the side one."""
+    return (
+        ((a[0] + b[0]) / 2, (front + back) / 2, (a[1] + b[1]) / 2),
+        ((b[0] - a[0]) / 2, 0, (b[1] - a[1]) / 2),
+        (0, (back - front) / 2, 0),
+    )
+
+
+def upright(y, left, right, low, high):
+    """A cut standing across the body at depth y: feet, snouts, anything built front to back."""
+    centre = ((left + right) / 2, y, (low + high) / 2)
+    return centre, ((right - left) / 2, 0, 0), (0, 0, (high - low) / 2)
+
+
+def turned(at, toward, wide, low, high):
+    """An upright cut that faces another way: its middle (x, y), the (x, y) direction the part runs
+    in, its half width, and the heights of its lower and upper edge. For feet that point outward."""
+    size = math.hypot(*toward)
+    side = (-toward[1] / size * wide, toward[0] / size * wide, 0)
+    return (*at, (low + high) / 2), side, (0, 0, (high - low) / 2)
+
+
+def _activate(o):
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+
+
+def _add(name, points, faces, material):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(
+        [tuple(map(float, p)) for p in points], [], [tuple(map(int, f)) for f in faces]
+    )
+    mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+    o = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(o)
+    if material:
+        mesh.materials.append(material)
+    shape = bmesh.new()
+    shape.from_mesh(mesh)
+    bmesh.ops.recalc_face_normals(shape, faces=shape.faces)
+    shape.to_mesh(mesh)
+    shape.free()
+    return o
+
+
+def _curve(along, rows, at):
+    """A curve through every row that never swings past them (Fritsch and Carlson)."""
+    gap = np.diff(along)
+    slope = np.diff(rows, axis=0) / gap[:, None]
+    lean = np.zeros_like(rows)
+    lean[0], lean[-1] = slope[0], slope[-1]
+    if len(along) > 2:
+        before, after = slope[:-1], slope[1:]
+        a, b = (2 * gap[1:] + gap[:-1])[:, None], (gap[1:] + 2 * gap[:-1])[:, None]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            lean[1:-1] = np.where(before * after > 0, (a + b) / (a / before + b / after), 0)
+    i = np.clip(np.searchsorted(along, at) - 1, 0, len(gap) - 1)
+    t, size = ((at - along[i]) / gap[i])[:, None], gap[i][:, None]
+    return (
+        (2 * t**3 - 3 * t**2 + 1) * rows[i]
+        + (t**3 - 2 * t**2 + t) * size * lean[i]
+        + (3 * t**2 - 2 * t**3) * rows[i + 1]
+        + (t**3 - t**2) * size * lean[i + 1]
+    )
+
+
+def _lengths(points):
+    steps = np.linalg.norm(np.diff(points, axis=0), axis=1)
+    return np.r_[0, np.cumsum(np.maximum(steps, 1e-4))]
+
+
+def loft(
+    name,
+    cuts,
+    material=None,
+    square=2.0,
+    ends=(0.5, 0.5),
+    around=48,
+    step=0.012,
+    thick=0.0,
+    gap=None,
+    wave=None,
+):
+    """A smooth skin through two or more cuts: a body, a head, a sleeve, a hat.
+
+    square: 2 is an ellipse, 2.5 a body, 4 a rounded box; one number, or one per cut.
+    ends: how round each end is, from 0 flat to 1 a half ball.
+    thick: makes an open tube with walls this thick: a collar, a skirt, a cuff.
+    gap: leaves out these degrees, 0 at +x, 90 in front, 180 at -x, 270 behind.
+    wave: wave(degrees, share along the part) returns a factor on the radius: pleats, folds.
+    """
+    centre, u, v = (np.array([cut[i] for cut in cuts], float) for i in range(3))
+    power = np.broadcast_to(np.asarray(square, float), (len(cuts),))
+    along = _lengths(centre)
+    at = np.unique(np.r_[np.linspace(0, along[-1], max(3, int(along[-1] / step) + 1)), along])
+    rows = _curve(along, np.c_[centre, u, v, power], at)
+    size = np.ones(len(rows))
+    if not thick:
+        turns = np.radians(np.linspace(0, 88, 8)[1:])
+        for end, inner, how_round in ((0, 1, ends[0]), (-1, -2, ends[1])):
+            out = rows[end, :3] - rows[inner, :3]
+            out = out / np.linalg.norm(out)
+            reach = how_round * min(np.linalg.norm(rows[end, k : k + 3]) for k in (3, 6))
+            cap = np.repeat(rows[[end]], len(turns), 0)
+            cap[:, :3] += np.sin(turns)[:, None] * reach * out
+            first = end == 0
+            rows = np.r_[cap[::-1], rows] if first else np.r_[rows, cap]
+            size = np.r_[np.cos(turns)[::-1], size] if first else np.r_[size, np.cos(turns)]
+    if gap:
+        angles = np.radians(np.linspace(gap[1], gap[0] + 360, around + 1))
+    else:
+        angles = np.linspace(0, 2 * np.pi, around, endpoint=False)
+    cos, sin = np.cos(angles), -np.sin(angles)
+
+    def rings(less):
+        points = []
+        for i, row in enumerate(rows):
+            a, b, bend = row[3:6], row[6:9], 2 / row[9]
+            fold = 1
+            if wave:
+                fold = np.array([wave(math.degrees(t), i / (len(rows) - 1)) for t in angles])
+            x = (
+                np.sign(cos)
+                * np.abs(cos) ** bend
+                * fold
+                * (1 - less / max(np.linalg.norm(a), 1e-6))
+            )
+            y = (
+                np.sign(sin)
+                * np.abs(sin) ** bend
+                * fold
+                * (1 - less / max(np.linalg.norm(b), 1e-6))
+            )
+            points.append(row[:3] + size[i] * (np.outer(x, a) + np.outer(y, b)))
+        return np.concatenate(points)
+
+    n, count = len(angles), len(rows)
+    spans = [(j, (j + 1) % n) for j in range(n - 1 if gap else n)]
+
+    def skin(base):
+        return [
+            (base + i * n + j, base + i * n + k, base + (i + 1) * n + k, base + (i + 1) * n + j)
+            for i in range(count - 1)
+            for j, k in spans
+        ]
+
+    points, faces, last = rings(0), skin(0), (count - 1) * n
+    if thick:
+        base = len(points)
+        points, faces = np.r_[points, rings(thick)], faces + skin(base)
+        faces += [(i + j, i + k, base + i + k, base + i + j) for i in (0, last) for j, k in spans]
+        if gap:
+            for j in (0, n - 1):
+                edge = [i * n + j for i in range(count)]
+                faces += [
+                    (a, b, base + b, base + a) for a, b in zip(edge[:-1], edge[1:], strict=True)
+                ]
+    else:
+        faces += [tuple(range(n)), tuple(last + j for j in range(n))]
+    return _add(name, points, faces, material)
+
+
+def limb(name, points, material=None, flat=1.0, wide=(1, 0, 0), step=0.006, **more):
+    """A strand along (x, y, z, radius) points: a finger, a strap, a lock of hair, a moustache.
+
+    flat: squeezes it, 0.3 for a ribbon; `wide` is the direction it stays broad in.
+    """
+    rows = np.array(points, float)
+    along = _lengths(rows[:, :3])
+    rows = _curve(along, rows, np.linspace(0, along[-1], max(4, int(along[-1] / step) + 1)))
+    ways = np.gradient(rows[:, :3], axis=0)
+    ways /= np.linalg.norm(ways, axis=1, keepdims=True)
+    side, cuts = np.array(wide, float), []
+    for row, way in zip(rows, ways, strict=True):
+        side = side - way * (side @ way)
+        if np.linalg.norm(side) < 1e-6:
+            side = np.cross(way, (0.3, 0.5, 0.8))
+        side = side / np.linalg.norm(side)
+        cuts.append((row[:3], side * row[3], np.cross(way, side) * row[3] * flat))
+    return loft(name, cuts, material, step=step, **{"ends": (1, 1), "around": 16, **more})
+
+
+def ball(name, at, radii, material=None, turn=(0, 0, 0)):
+    """An ellipsoid: one radius or three, turned by degrees around x, y and z."""
+    bpy.ops.mesh.primitive_uv_sphere_add(
+        segments=32, ring_count=20, location=at, rotation=[math.radians(a) for a in turn]
+    )
+    o = bpy.context.object
+    o.name = name
+    o.scale = radii if hasattr(radii, "__len__") else (radii,) * 3
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.ops.object.shade_smooth()
+    if material:
+        o.data.materials.append(material)
+    return o
+
+
+def _crisp(o, degrees):
+    _activate(o)
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(degrees))
+
+
+def block(name, cuts, material=None, corner=0.3, bevel=0.003):
+    """Hard-edged armour or machinery through two or more cuts, straight between them.
+
+    corner: how much of each corner is cut off, from 0 a plain box to 1 a diamond.
+    bevel: metres its edges are rounded by, so they catch the light.
+    """
+    keep = 1 - np.broadcast_to(np.asarray(corner, float), (len(cuts),))
+    points = []
+    for cut, k in zip(cuts, keep, strict=True):
+        centre, u, v = (np.array(row, float) for row in cut)
+        ring = ((1, -k), (1, k), (k, 1), (-k, 1), (-1, k), (-1, -k), (-k, -1), (k, -1))
+        points += [centre + u * a + v * b for a, b in ring]
+    last = 8 * (len(cuts) - 1)
+    faces = [
+        (i + j, i + (j + 1) % 8, i + 8 + (j + 1) % 8, i + 8 + j)
+        for i in range(0, last, 8)
+        for j in range(8)
+    ]
+    o = _add(name, points, [*faces, tuple(range(8)), tuple(last + j for j in range(8))], material)
+    shape = bmesh.new()  # a corner of 0 or 1 puts two points in one place
+    shape.from_mesh(o.data)
+    bmesh.ops.remove_doubles(shape, verts=shape.verts, dist=1e-6)
+    bmesh.ops.dissolve_degenerate(shape, edges=shape.edges, dist=1e-6)
+    shape.to_mesh(o.data)
+    shape.free()
+    if bevel:
+        soft = o.modifiers.new("soft", "BEVEL")
+        soft.width, soft.segments = bevel, 2
+        soft.limit_method, soft.angle_limit = "ANGLE", math.radians(12)
+        _activate(o)
+        bpy.ops.object.modifier_apply(modifier=soft.name)
+    _crisp(o, 25)
+    return o
+
+
+def box(name, x, y, z, material=None, corner=0.15, bevel=0.003):
+    """A box from (low, high) pairs in x, y and z, its upright corners cut off."""
+    x, y = sorted(x), sorted(y)
+    return block(name, [level(at, *x, *y) for at in sorted(z)], material, corner, bevel)
+
+
+def circle(x, z, radius, count=20):
+    """A round outline for `plate`: a button, a lamp."""
+    turns = np.linspace(0, 2 * math.pi, count, endpoint=False)
+    return [(x + radius * math.cos(t), z + radius * math.sin(t)) for t in turns]
+
+
+def plate(name, outline, onto, lift, material=None, view="front", bevel=0.0, dome=0.0, sink=0.004):
+    """A panel cut to an outline drawn in one picture and laid on other parts: a pocket, a button,
+    a chest plate, a stripe that stands off.
+
+    outline: corner points as read off the picture: (x, z) in front or back, (y, z) at a side.
+    onto: the part, or parts, it lies on.
+    lift: how far it stands off them; `dome` adds that much more in its middle.
+    bevel: how wide the slope at its rim is.
+    """
+    ways = {"front": (0, -1, 0), "back": (0, 1, 0), "left": (1, 0, 0), "right": (-1, 0, 0)}
+    away, flat = np.array(ways[view], float), view in {"front", "back"}
+    points, faces = [], []
+    for o in onto if isinstance(onto, (list, tuple)) else [onto]:
+        base = len(points)
+        points += [o.matrix_world @ v.co for v in o.data.vertices]
+        faces += [[base + i for i in f.vertices] for f in o.data.polygons]
+    tree = BVHTree.FromPolygons(points, faces)
+    outer = np.array(points)[:, (0, 2) if flat else (1, 2)]
+    line = np.array(outline, float)
+    low, high = line.min(0), line.max(0)
+    cell = max(0.004, min(0.008, float((high - low).min()) / 3))
+    shape = bmesh.new()
+    shape.faces.new([shape.verts.new((*p, 0)) for p in line])
+    for k in (0, 1):
+        for at in np.arange(low[k] + cell, high[k] - cell / 4, cell):
+            normal, place = [0, 0, 0], [0, 0, 0]
+            normal[k], place[k] = 1, at
+            everything = [*shape.verts, *shape.edges, *shape.faces]
+            bmesh.ops.bisect_plane(
+                shape, geom=everything, plane_co=place, plane_no=normal, dist=1e-6
+            )
+    bmesh.ops.remove_doubles(shape, verts=shape.verts, dist=cell * 0.12)
+    shape.verts.index_update()
+    spots = np.array([v.co[:2] for v in shape.verts])
+    side = np.roll(line, -1, 0) - line
+    share = ((spots[:, None] - line) * side).sum(-1) / np.maximum((side**2).sum(-1), 1e-12)
+    rim = line + np.clip(share, 0, 1)[..., None] * side
+    rim = np.linalg.norm(spots[:, None] - rim, axis=-1).min(1)
+    hits, outs, missed = [], [], 0
+    for p, q in spots:
+        start = np.array((p, 0, q) if flat else (0, p, q)) + away * 5
+        hit, normal, *_ = tree.ray_cast(Vector(start), Vector(-away))
+        if hit is None:
+            missed += 1
+            beside = np.linalg.norm(outer - (p, q), axis=1).argmin()
+            hit, normal, *_ = tree.find_nearest(Vector(points[beside]))
+        normal = np.array(normal)
+        normal = 0.6 * (normal if normal @ away > 0 else -normal) + 0.4 * away
+        hits.append(hit)
+        outs.append(normal)
+    hits, outs, n = np.array(hits), np.array(outs), len(spots)
+    # The facets underneath would each lean the panel their own way, and its edge would come out
+    # as a saw.
+    ends = np.array([[v.index for v in edge.verts] for edge in shape.edges])
+    for _ in range(6):
+        around = outs.copy()
+        np.add.at(around, ends[:, 0], outs[ends[:, 1]])
+        np.add.at(around, ends[:, 1], outs[ends[:, 0]])
+        outs = around / np.linalg.norm(around, axis=1, keepdims=True)
+    rise = lift * (np.minimum(1, 0.35 + 0.65 * rim / bevel) if bevel else np.ones(n))
+    rise += dome * np.sqrt(rim / max(rim.max(), 1e-9))
+    top, foot = hits + outs * rise[:, None], hits - outs * sink
+    faces = [[v.index for v in f.verts] for f in shape.faces]
+    faces += [[i + n for i in reversed(face)] for face in faces]
+    for edge in shape.edges:
+        if edge.is_boundary:
+            a, b = (v.index for v in edge.verts)
+            faces.append([a, b, b + n, a + n])
+    shape.free()
+    if missed > 0.15 * n:
+        print(f"{name}: {missed / n:.0%} of it lies past the edge of what it sits on")
+    o = _add(name, [*top, *foot], faces, material)
+    _crisp(o, 40)
+    return o
+
+
+def fuse(name, parts, material=None, voxel=0.004, soften=5):
+    """One closed skin from overlapping parts of the same stuff, its joins softened: a head with its
+    nose and ears, a hand with its fingers. `voxel` is the smallest detail kept, in metres."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in parts:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    o = bpy.context.object
+    o.name, o.data.remesh_voxel_size = name, voxel
+    bpy.ops.object.voxel_remesh()
+    if soften:
+        soft = o.modifiers.new("soft", "SMOOTH")
+        soft.factor, soft.iterations = 0.5, soften
+        bpy.ops.object.modifier_apply(modifier=soft.name)
+    bpy.ops.object.shade_smooth()
+    o.data.materials.clear()
+    if material:
+        o.data.materials.append(material)
+    return o

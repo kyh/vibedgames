@@ -98,15 +98,9 @@ export {
   writeTextFile,
 } from "./asset/paths.ts";
 
-export {
-  analyzeBaseline,
-  type BaselineReport,
-  type FrameBaseline,
-  probeSheet,
-  type ProbeResult,
-} from "./asset/sheet.ts";
+export { analyzeBaseline, type BaselineReport, type FrameBaseline } from "./asset/sheet.ts";
 
-export { collectSizes, type SizeRow, sizesToCsv } from "./asset/sizes.ts";
+export { type ImageReport, inspectImage, type SheetReport } from "./asset/inspect-image.ts";
 
 export {
   cropBox,
@@ -153,22 +147,7 @@ export {
   resolveProfile,
 } from "./sprite/presets.ts";
 
-export { recoverFrames } from "./sprite/recover.ts";
-
-export { buildSequenceGif } from "./sprite/sequence-gif.ts";
-
-export { runQc } from "./sprite/qc.ts";
-
 export { DEFAULT_SNAP_CONFIG, snapImage, snapSheet, snapWarning } from "./sprite/pixel-snap.ts";
-
-export {
-  auditSizeContract,
-  deriveSizeContract,
-  FRAME_HEIGHT,
-  FRAME_WIDTH,
-  loadSizeContract,
-  promptGuidanceForContract,
-} from "./sprite/size-contract.ts";
 
 export {
   canPaintLegs,
@@ -192,4 +171,4 @@ export {
 
 export { roundHalfToEven } from "./pymath.ts";
 
-export { processSheet } from "./sprite/process-sheet.ts";
+export { sliceSpritesheet } from "./sprite/slice-spritesheet.ts";

@@ -3,7 +3,7 @@
 # request reads as the source that changed rather than the artifact rebuilt
 # alongside it.
 
-# img2threejs factory output, normalized by `vg asset normalize-factory`.
+# img2threejs factory output, written by `vg asset rebuild-object generate-threejs-factory`.
 *.generated.ts linguist-generated=true
 
 # The TanStack Router route tree, rewritten by the dev server and the build.

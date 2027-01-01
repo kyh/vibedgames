@@ -4,6 +4,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
+import { HEADER, normalizeFactory } from "@repo/asset-tools";
+
 import { loadManifest, REBUILD_OBJECT_DIR } from "./rebuild-object.ts";
 
 const cli = path.join(import.meta.dirname, "..", "..", "index.ts");
@@ -42,4 +44,20 @@ test("an unknown rebuild-object step is a usage error", () => {
   });
 
   assert.equal(run.status, 2);
+});
+
+test("a generated factory loses the spec copied onto its nodes, and only that", () => {
+  const raw = [
+    "import * as THREE from 'three';",
+    '  node_a.userData.sculptComponent = {"id": "a"};',
+    '  node_a.userData.actionProfile = {"pivot": {}};',
+    "  node_a.name = 'keep me';",
+    "",
+  ].join("\n");
+
+  const clean = normalizeFactory(raw);
+
+  assert.equal(clean, `${HEADER}import * as THREE from 'three';\n  node_a.name = 'keep me';\n`);
+  assert.equal(normalizeFactory(clean), clean);
+  assert.match(normalizeFactory(raw, true), /actionProfile/u);
 });

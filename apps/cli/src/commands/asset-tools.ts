@@ -14,17 +14,9 @@ export const ASSET_TOOLS = {
     description: "Crop or align a reference image to a render's framing.",
     load: rawTool(async () => await import("./asset/align-framing.ts")),
   },
-  "aseprite-inspect": {
+  "inspect-aseprite": {
     description: "Parse an .aseprite file into JSON: frames, layers, tags, optional cel decode.",
-    load: rawTool(async () => await import("./asset/aseprite-inspect.ts")),
-  },
-  "build-sequence-gif": {
-    description: "Assemble ordered frames into an animated GIF preview.",
-    load: rawTool(async () => await import("./asset/build-sequence-gif.ts")),
-  },
-  "check-spritesheet": {
-    description: "Quality-check a spritesheet: frame drift, clipping, jitter.",
-    load: rawTool(async () => await import("./asset/check-spritesheet.ts")),
+    load: rawTool(async () => await import("./asset/inspect-aseprite.ts")),
   },
   "chroma-clean": {
     description: "Key out a chroma background, trim fringe and despill.",
@@ -33,6 +25,10 @@ export const ASSET_TOOLS = {
   "compare-reference": {
     description: "Put a reference shot beside a capture, plus a blurred twin.",
     load: rawTool(async () => await import("./asset/compare-reference.ts")),
+  },
+  "inspect-image": {
+    description: "Report image sizes, a sheet's filled and empty cells, and faulty frames.",
+    load: rawTool(async () => await import("./asset/inspect-image.ts")),
   },
   "manifest-check": {
     description: "Check an asset manifest against the files on disk.",
@@ -46,53 +42,29 @@ export const ASSET_TOOLS = {
     description: "Pad frames to one canvas size with a shared baseline.",
     load: rawTool(async () => await import("./asset/normalize-canvas.ts")),
   },
-  "normalize-factory": {
-    description: "Strip generator metadata from image-to-threejs factory output.",
-    load: rawTool(async () => await import("./asset/normalize-factory.ts")),
-  },
   "pack-spritesheet": {
     description: "Pack a folder of frames into a spritesheet plus JSON.",
     load: rawTool(async () => await import("./asset/pack-spritesheet.ts")),
   },
   "pixel-snapper": {
-    description: "Snap a generated image onto a true pixel grid with a reduced palette.",
+    description: "Snap an image, or every cell of a sheet, onto a true pixel grid.",
     load: rawTool(async () => await import("./asset/pixel-snapper.ts")),
   },
-  "pixel-snapper-sheet": {
-    description: "Pixel-snap each cell of a known-layout spritesheet.",
-    load: rawTool(async () => await import("./asset/pixel-snapper-sheet.ts")),
-  },
-  "process-sheet": {
+  "slice-spritesheet": {
     description: "Turn a generated pose board into clean, aligned animation frames.",
-    load: rawTool(async () => await import("./asset/process-sheet.ts")),
+    load: rawTool(async () => await import("./asset/slice-spritesheet.ts")),
   },
   "rebuild-object": {
     description: "Rebuild an object from a reference image as rigged three.js code.",
     load: rawTool(async () => await import("./asset/rebuild-object.ts")),
-  },
-  "recover-component-frames": {
-    description: "Recover frames from a pose board by connected components.",
-    load: rawTool(async () => await import("./asset/recover-component-frames.ts")),
   },
   "render-model": {
     description: "Render a three.js factory from fixed cameras for review (local or hosted).",
     load: rawTool(async () => await import("./asset/render-model.ts")),
   },
   "scale-image": {
-    description: "Report PNG sizes, nearest-neighbour upscale, or Lanczos resize.",
+    description: "Scale a PNG: nearest-neighbour upscale or Lanczos resize.",
     load: rawTool(async () => await import("./asset/scale-image.ts")),
-  },
-  "sheet-probe": {
-    description: "Probe a spritesheet or folder for frame grid and empty cells.",
-    load: rawTool(async () => await import("./asset/sheet-probe.ts")),
-  },
-  "size-contract": {
-    description: "Derive, audit or prompt for a sprite size contract.",
-    load: rawTool(async () => await import("./asset/size-contract.ts")),
-  },
-  sizes: {
-    description: "List every image's dimensions under a folder (CSV/JSON).",
-    load: rawTool(async () => await import("./asset/sizes.ts")),
   },
   "sprite-baseline": {
     description: "Measure or fix sprites' feet baseline and centre.",

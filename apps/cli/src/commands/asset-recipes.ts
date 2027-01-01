@@ -44,7 +44,7 @@ const INSTALL = {
   browser: "vite, three and playwright with its Chromium in the project",
   ffmpeg: "ffmpeg and ffprobe on PATH",
   "gltf-transform": "gltf-transform on PATH (npm i -g @gltf-transform/cli)",
-  ktx: "KTX-Software's toktx on PATH (github.com/KhronosGroup/KTX-Software/releases)",
+  ktx: "KTX-Software 4.4 or newer on PATH (github.com/KhronosGroup/KTX-Software/releases)",
   vg: "the vg CLI",
   "agent-browser": "agent-browser (`vg playtest` installs it)",
 } as const satisfies Record<RecipeTool, string>;

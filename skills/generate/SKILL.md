@@ -37,9 +37,9 @@ For the full command surface (every flag, every option, every example), see [ref
 | `vg generate image\|video\|3d --prompt …`             | Make one asset on the default model for it, inputs typed      |
 | `vg generate music\|sound\|speech\|remove-background` | Same, for audio and cut-outs; `--help` lists each one's flags |
 
-The asset commands pick the default model from the model-catalog skill (an image edit when `--image_urls` is given, image-to-video when `--image_url` is), upload local paths given to `*_url` flags, and take `--options '<json>'` for any other model input. They share `run`'s `--async`, `--download`, `--json` and `--field`. Use `run` for any other endpoint.
+The asset commands pick the default model from the ai-models skill (an image edit when `--image_urls` is given, image-to-video when `--image_url` is), upload local paths given to `*_url` flags, and take `--options '<json>'` for any other model input. They share `run`'s `--async`, `--download`, `--json` and `--field`. Use `run` for any other endpoint.
 
-To rig a generated character and put a walk, a jump or an attack on it, use `vg blender rig` ($0.01 hosted, free with Blender installed). To make a generated GLB game-ready (inspect it, scale and ground it, simplify, compress, put every clip in one file), use `vg asset inspect`, `vg asset optimize` and `vg blender add-animations`: free and on this machine with nothing installed (add-animations bills only when it retargets a clip from another skeleton without Blender installed, on Vibedgames' servers), and each takes the URL a 3D generation returned (model-catalog → `references/3d.md`).
+To rig a generated character and put a walk, a jump or an attack on it, use `vg blender rig` ($0.01 hosted, free with Blender installed). To make a generated GLB game-ready (inspect it, scale and ground it, simplify, compress, put every clip in one file), use `vg asset inspect-model`, `vg asset optimize` and `vg blender add-animations`: free and on this machine with nothing installed (add-animations bills only when it retargets a clip from another skeleton without Blender installed, on Vibedgames' servers), and each takes the URL a 3D generation returned (ai-models → `references/3d.md`).
 
 A `vg asset` or `vg blender` recipe that runs hosted (ffmpeg, Blender or a browser not installed here) returns a `job_id` in its `--json` result (`null` when it ran on this machine). The command waits and downloads by itself; if it is interrupted, or an MCP `asset_*` or `blender_*` tool hands back a `job_id`, follow it with `vg job status <job_id> --out <dir>`, which waits for the job and downloads its outputs, instead of submitting again.
 
@@ -55,7 +55,7 @@ Each generation submitted to Vibedgames debits the account's credit balance: an 
 
 ## Standard workflow
 
-The canonical genmedia loop that every domain skill (character-design, cinematography, storytelling, …) runs:
+The canonical genmedia loop that every domain skill (character-design, cinematics, …) runs:
 
 1. **Resolve the endpoint.** Verify a known ID with `vg generate models --endpoint_id <id> --json`; fall back to `vg generate models "<task>" --json` / `vg generate docs "<topic>" --json` only when no routed endpoint covers the role.
 2. **Inspect before running.** `vg generate schema <id> --json` for exact fields, `vg generate pricing <id> --json` when cost matters. Use only schema-supported fields (seed, reference image, image strength, negative prompt) and record what you used.

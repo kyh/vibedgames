@@ -1,6 +1,6 @@
 # Build a model from measurements
 
-How to build a prop, vehicle, building or simple creature by hand in Blender from a picture or a brief. For a character or any soft, organic shape, generate the mesh first (`model-catalog` → `references/3d.md`) and use Blender for corrections, or grow it from simple shapes with [`melt.md`](../modules/melt.md). Building by hand pays off where dimensions, moving parts or matching pieces matter.
+How to build a prop, vehicle, building or simple creature by hand in Blender from a picture or a brief. For a character read [`character.md`](character.md) instead: it builds one from measured parts, and its helpers (`from parts import *`) and `blender_measure` save time here too. For fur, a realistic face or a soft shape with no clear parts, generate the mesh (`ai-models` → `references/3d.md`), or grow it from simple shapes with [`melt.md`](../modules/melt.md). Building by hand pays off where dimensions, moving parts or matching pieces matter.
 
 Work in this order and don't skip ahead: size, big shapes, final shapes, moving parts, materials, export. Detail added to wrong proportions is thrown away.
 
@@ -49,16 +49,7 @@ Check the big shapes with [`modules/silhouette.md`](../modules/silhouette.md) be
 
 ## Buildings and street props come from code
 
-A generated building has melted windows and walls that meet no grid, and thin things (wires, railings, lamp posts, lettering) come back as lumps. Write these as one function per kind with its choices as arguments, and get a street from one script:
-
-```python
-import random
-
-def shop(at, width=6.0, storeys=2, seed=0):
-    pick = random.Random(seed)   # its own dice, so building 3 stays the same when building 2 changes
-    awning = pick.choice(["#a63d2f", "#2f5d62", "#c58b2a"])
-    # floor, walls, window openings, door, awning, roof edge, sign: each its own helper
-```
+A generated building has melted windows and walls that meet no grid, and thin things (wires, railings, lamp posts, lettering) come back as lumps. Start from [`building-kit.md`](../modules/building-kit.md), which makes a street from a few numbers, and change its pieces to suit the game. For street props, write one function per kind with its choices as arguments and its own `random.Random(seed)`, so that prop 3 stays the same when prop 2 changes.
 
 - Vary what a passer-by notices: width, storeys, roof line, awning colour, what stands outside. Keep door height, storey height and wall thickness the same everywhere.
 - Put lettering and logos on a flat plane as a texture. No generator spells reliably in geometry.
@@ -105,7 +96,7 @@ Fix a gap by moving the part or changing the constant that placed it, never by f
 
 ## Try it at its limits
 
-Look at the worst poses the game will show, with `blender_look` in `frames` mode and every separate part visible:
+Look at the worst poses the game will show, with `blender_preview` in `frames` mode and every separate part visible:
 
 - **Character**: arms overhead, deep crouch, full stride, twist, two-handed grip on its real weapon.
 - **Vehicle**: full steering lock, suspension up and down, doors wide open, turret and barrel at both ends.

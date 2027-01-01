@@ -55,7 +55,7 @@ const materialOf = (document: Document) => {
 };
 
 const lighten = async (triangles: number, model = "detailed") =>
-  await runRecipe("low-poly", {
+  await runRecipe("decimate", {
     params: { triangles, size: 128 },
     files: { model_url: at(`${model}.glb`) },
     out: at(`low-${model}-${triangles}`),
@@ -83,15 +83,15 @@ assert wrong < len(balls.data.polygons) / 50, wrong
   );
 };
 
-const repaint = async (picture: string, back = picture) =>
-  await runRecipe("repaint", {
+const projectTexture = async (picture: string, back = picture) =>
+  await runRecipe("project-texture", {
     params: {},
     files: {
       model_url: at("box.glb"),
       front_url: at(`${picture}.png`),
       back_url: at(`${back}.png`),
     },
-    out: at(`repaint-${picture}`),
+    out: at(`project-${picture}`),
   });
 
 const FIXTURES = `
@@ -448,6 +448,66 @@ assert apart < 0.08, apart
     );
   });
 
+  test("arms that are one piece with the side of the body come free of it", async () => {
+    await execute(
+      "stuck",
+      `${FIGURE}
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete()
+bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(0, 0, 1.13))
+bpy.context.object.scale = (0.29, 0.24, 0.36)
+limb((0, 0, 1.5), (0, 0, 1.66), 0.18)
+for side in (1, -1):
+    limb((side * 0.12, 0, 1.4), (side * 0.3, 0, 1.38), 0.12)
+    limb((side * 0.3, 0, 1.38), (side * 0.34, 0, 1.12), 0.12)
+    limb((side * 0.34, 0, 1.12), (side * 0.34, 0, 0.78), 0.1)
+    limb((side * 0.11, 0, 0.9), (side * 0.13, 0, 0.06), 0.13)
+    limb((side * 0.13, 0, 0.05), (side * 0.13, -0.16, 0.05), 0.1)
+bpy.ops.object.select_all(action="SELECT")
+bpy.context.view_layer.objects.active = bpy.context.scene.objects[0]
+bpy.ops.object.join()
+remesh = bpy.context.object.modifiers.new("remesh", "REMESH")
+remesh.mode, remesh.voxel_size = "VOXEL", 0.02
+bpy.ops.export_scene.gltf(filepath=${py("stuck.glb")}, export_apply=True)
+`,
+    );
+
+    const joints = {
+      LeftArm: [0.16, 0, 0.79],
+      LeftForeArm: [0.194, 0, 0.65],
+      LeftHand: [0.194, 0, 0.5],
+      LeftHandEnd: [0.194, 0, 0.43],
+      RightArm: [-0.16, 0, 0.79],
+      RightForeArm: [-0.194, 0, 0.65],
+      RightHand: [-0.194, 0, 0.5],
+      RightHandEnd: [-0.194, 0, 0.43],
+    };
+
+    const { result } = await runRecipe("rig", {
+      params: { clips: ["jump"], preview: false, joints },
+      files: { model_url: at("stuck.glb") },
+      out: at("stuck-rig"),
+    });
+
+    assert.match(JSON.stringify(result), /cut free/u);
+
+    await execute(
+      "stuck-check",
+      `
+import bpy
+bpy.ops.import_scene.gltf(filepath=${py("stuck-rig/model.glb")}, disable_bone_shape=True)
+skin = max((o for o in bpy.context.scene.objects if o.type == "MESH"), key=lambda o: len(o.data.vertices))
+arm = {g.index for g in skin.vertex_groups if "Arm" in g.name or "Hand" in g.name}
+held = [
+    sum(g.weight for g in v.groups if g.group in arm)
+    for v in skin.data.vertices
+    if 0.1 < abs(v.co.x) < 0.25 and 1.0 < v.co.z < 1.2
+]
+assert sum(held) / len(held) < 0.02, sum(held) / len(held)
+`,
+    );
+  });
+
   test("a glove's spread fingers bend one by one, and a big boot doesn't hold up a knee", async () => {
     await execute(
       "glove",
@@ -733,6 +793,17 @@ t = glow.node_tree
 lamp = t.nodes.new("ShaderNodeEmission")
 t.links.new(lamp.outputs[0], t.get_output_node("ALL").inputs["Surface"])
 bpy.context.object.data.materials.append(glow)
+bpy.ops.mesh.primitive_cube_add(location=(0, 6, 0))
+leaf = bpy.data.materials.new("leaf")
+leaf.use_nodes = True
+t = leaf.node_tree
+picture = t.nodes.new("ShaderNodeTexImage")
+picture.image = bpy.data.images.new("leaf", 8, 8, alpha=True)
+cut = t.nodes.new("ShaderNodeMath")
+cut.operation = "GREATER_THAN"
+t.links.new(picture.outputs["Alpha"], cut.inputs[0])
+t.links.new(cut.outputs[0], next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"])
+bpy.context.object.data.materials.append(leaf)
 `,
     );
 
@@ -742,7 +813,14 @@ bpy.context.object.data.materials.append(glow)
       format: "glb",
       lost_materials: { stone: ["base_color", "roughness", "normal"] },
     });
-    assert.equal(lost.document.getRoot().listTextures().length, 0);
+    assert.equal(lost.document.getRoot().listTextures().length, 1);
+
+    const cutout = lost.document
+      .getRoot()
+      .listMaterials()
+      .find((material) => material.getName() === "leaf");
+
+    assert.equal(cutout?.getAlphaMode(), "MASK");
 
     const kept = await exportScene(scene, "kept", { bake_size: 128 });
     assert.deepEqual(kept.result, { format: "glb", baked: ["Rock"] });
@@ -750,7 +828,7 @@ bpy.context.object.data.materials.append(glow)
     const rock = kept.document
       .getRoot()
       .listMaterials()
-      .find((material) => material.getBaseColorTexture());
+      .find((material) => material.getNormalTexture());
 
     assert.deepEqual(rock?.getBaseColorTexture()?.getSize(), [128, 128]);
     assert.ok(rock.getMetallicRoughnessTexture());
@@ -805,7 +883,7 @@ bpy.context.object.data.materials.append(glow)
   });
 
   test("a matte light copy drops the shine and keeps the paint", async () => {
-    const { outputs, result } = await runRecipe("low-poly", {
+    const { outputs, result } = await runRecipe("decimate", {
       params: { matte: true, size: 128, triangles: 300 },
       files: { model_url: at("detailed.glb") },
       out: at("low-matte"),
@@ -838,7 +916,7 @@ bpy.context.object.data.materials.append(glow)
   });
 
   test("a picture is painted onto the side of the model it shows, the right way round", async () => {
-    const { outputs, result } = await repaint("front", "tall");
+    const { outputs, result } = await projectTexture("front", "tall");
 
     assert.partialDeepStrictEqual(result, { faces_degrees: 90, skipped: ["back"] });
     const [glb] = outputs;
@@ -864,7 +942,7 @@ for place, uv in corners:
 `,
     );
 
-    await assert.rejects(repaint("tall"), /outline matches only/u);
+    await assert.rejects(projectTexture("tall"), /outline matches only/u);
   });
 
   test("a fault edited out of the model's own picture is painted over, and nothing else", async () => {
@@ -896,7 +974,7 @@ image.save()
 `,
     );
 
-    const fixed = await runRecipe("repaint", {
+    const fixed = await runRecipe("project-texture", {
       params: { only_changes: true },
       files: { front_url: at("edited.png"), model_url: at("bordered.glb") },
       out: at("fixed"),

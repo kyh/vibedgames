@@ -27,12 +27,19 @@ def handle(request):
 
 
 def error_of(error):
+    printed = getattr(error, "printed", "").strip()
+    printed = printed and "\nIt had printed:\n" + printed
     if isinstance(error, SystemExit):
         message = str(error.code)
         if message.startswith(RECIPE_ERROR):
-            return {"ok": False, "error": message[len(RECIPE_ERROR) :], "recipe_error": True}
+            return {
+                "ok": False,
+                "error": message[len(RECIPE_ERROR) :] + printed,
+                "recipe_error": True,
+            }
     tail = "".join(traceback.format_exception(error)).strip().split("\n")[-10:]
-    return {"ok": False, "error": "Blender failed:\n" + "\n".join(tail), "recipe_error": False}
+    told = "Blender failed:\n" + "\n".join(tail) + printed
+    return {"ok": False, "error": told, "recipe_error": False}
 
 
 def serve():

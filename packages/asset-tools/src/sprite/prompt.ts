@@ -1017,7 +1017,7 @@ export const renderPoseBoardPrompt = (
     framePromptStyle?: string;
     chroma?: string;
     guideImage?: boolean;
-    /** Paint each leg its own flat colour, so they swap; undo it with `processSheet`'s `legColor`. */
+    /** Paint each leg its own flat colour, so they swap; undo it with `sliceSpritesheet`'s `legColor`. */
     paintLegs?: boolean;
   } = {},
 ) => {

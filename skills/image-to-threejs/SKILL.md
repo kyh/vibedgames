@@ -11,18 +11,18 @@ Rebuild an object as **procedural Three.js code** driven by one generated
 reference image. The output is a TypeScript factory — primitives, procedural
 materials, and a named pivot/socket rig — not a `.glb`.
 
-This is the 3D sibling of `animated-spritesheets`: generate one clean image with
+This is the 3D sibling of `spritesheets`: generate one clean image with
 `vg generate`, run it through a staged pipeline, get a game-ready asset.
 
 ## Pick this or a mesh — they are not interchangeable
 
-| Need                                                         | Use                                                     |
-| ------------------------------------------------------------ | ------------------------------------------------------- |
-| Prop that **hinges, opens, detaches, or breaks**             | **this skill** — the rig is the point                   |
-| Prop you want to **tweak in code** (size, palette, variants) | **this skill** — it's source                            |
-| Organic/photoreal shape, character, anything sculpted        | `vg generate 3d` (`model-catalog` → `references/3d.md`) |
-| Generic set dressing, many objects, ship today               | Kenney kit GLBs — free and instant                      |
-| Whole scenes, crowds, LOD-heavy fills                        | **not this** — see the token budget below               |
+| Need                                                         | Use                                                 |
+| ------------------------------------------------------------ | --------------------------------------------------- |
+| Prop that **hinges, opens, detaches, or breaks**             | **this skill** — the rig is the point               |
+| Prop you want to **tweak in code** (size, palette, variants) | **this skill** — it's source                        |
+| Organic/photoreal shape, character, anything sculpted        | `vg generate 3d` (`ai-models` → `references/3d.md`) |
+| Generic set dressing, many objects, ship today               | Kenney kit GLBs — free and instant                  |
+| Whole scenes, crowds, LOD-heavy fills                        | **not this** — see the token budget below           |
 
 **Budget before you start.** Upstream measures ~**80k–180k tokens per object**
 and **150k–350k per character**, dominated by 5–8 render-review cycles. This is
@@ -70,7 +70,7 @@ no cast shadow, full object visible with margin, sharp focus, no text, no props"
   --image_size square_hd --download "./ref/<name>.{ext}" --json
 ```
 
-That runs the default model; `model-catalog` picks another if you need one.
+That runs the default model; `ai-models` picks another if you need one.
 
 **Look at what came back.** Models routinely ignore the view angle — a
 "three-quarter view" request often returns dead-on frontal, which hides the depth
@@ -223,14 +223,11 @@ synthetic crop and extract from that. Then fix exposure: see the
 double-exposure trap in `references/spec-contract.md` before believing the
 first render.
 
-### 4. Generate, normalize, render
+### 4. Generate and render
 
 ```bash
 vg asset rebuild-object generate-threejs-factory spec.json \
     --out src/model/<name>-factory.generated.ts --pass-id blockout --force
-
-vg asset normalize-factory \
-    src/model/<name>-factory.generated.ts
 
 vg asset render-model \
     --project <vite-project> --factory src/model/<name>-factory.generated.ts \
@@ -263,13 +260,13 @@ Before any visual compare or tier-1 run, align framing with
 `vg asset align-framing align` (its `crop` mode is also the crop-zoom tool
 the authoring step calls for). Details and traps: `references/spec-contract.md`.
 
-**Always normalize.** Raw output is not shippable here:
+**The step cleans its own output**, which is not shippable raw:
 
 - **~26–43% of the file is inlined spec JSON** on `userData.sculptComponent` and
   `userData.actionProfile`, on _both_ the pivot node and the mesh. It is
   authoring provenance and it all reaches the browser.
 - It assumes a permissive tsconfig; ours raises ~28 errors on its internals. The
-  normalizer marks the file generated-and-unchecked rather than rewriting
+  step marks the file generated-and-unchecked rather than rewriting
   internals that change upstream — safety is enforced at the typed import site.
 
 Name it `<object>-factory.generated.ts` so lint configs can ignore generated
@@ -392,6 +389,6 @@ the gap is unfinished work or a deliberate stop.
 ## Related
 
 `threejs` (consuming the model, `references/generated-assets.md`) ·
-`model-catalog`'s `3d.md` (the mesh branch) · `model-prompting`
-(reference-image prompt craft) · `animated-spritesheets` (the 2D sibling) ·
+`ai-models`'s `3d.md` (the mesh branch)
+(reference-image prompt craft) · `spritesheets` (the 2D sibling) ·
 `game-feel` (what the rig is for).

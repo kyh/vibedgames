@@ -94,7 +94,7 @@ export interface CommandReasons {
  * true.
  */
 export const CAPABILITIES: Capabilities = {
-  "asset inspect": { procedures: [contract.asset.inspect] },
+  "asset inspect-model": { procedures: [contract.asset.inspectModel] },
   "asset optimize": { procedures: [contract.asset.optimize] },
   ...Object.fromEntries(
     assetCommands.map((recipe) => [`asset ${recipe}`, recipeCapability(recipe)]),
@@ -116,8 +116,9 @@ export const CAPABILITIES: Capabilities = {
 
   "blender add-animations": { procedures: [contract.asset.addAnimations] },
   "blender bake": { procedures: [contract.asset.bake] },
-  "blender low-poly": { procedures: [contract.asset.lowPoly] },
-  "blender repaint": { procedures: [contract.asset.repaint] },
+  "blender measure": { procedures: [contract.asset.measure] },
+  "blender decimate": { procedures: [contract.asset.decimate] },
+  "blender project-texture": { procedures: [contract.asset.projectTexture] },
   "blender rig": { procedures: [contract.asset.rig] },
   "blender execute-code": { procedures: [contract.asset.blenderExecuteCode] },
   "blender export": {
@@ -126,7 +127,7 @@ export const CAPABILITIES: Capabilities = {
   },
   "blender get-scene-info": { procedures: [contract.asset.blenderGetSceneInfo] },
   "blender import-asset": { procedures: [contract.asset.blenderImportAsset] },
-  "blender look": { procedures: [contract.asset.blenderLook] },
+  "blender preview": { procedures: [contract.asset.blenderPreview] },
   "blender render": {
     input: blenderRenderInput,
     procedures: [contract.asset.blenderRender, contract.asset.render],
@@ -248,6 +249,8 @@ export const LOCAL_COMMANDS: CommandReasons = {
   animation: "drives the local Animation Lab browser session and saves evidence on this machine",
   "asset tilemap-editor": "an editor in this machine's browser, saving to the project's files",
   "check net": "needs the multiplayer server, which a sealed container cannot reach",
+  "blender parts":
+    "writes a Python module beside scripts for the Blender on this machine; cloud scenes have it",
   completions: "prints a completion script for this machine's shell",
   config: "reads and writes this machine's saved settings",
   distribute: "packages a build on this machine; the stores' accounts are the person's own",
@@ -279,15 +282,19 @@ export const PROCEDURES_WITHOUT_COMMAND: readonly {
       contract.connectedApps.list,
       contract.connectedApps.revoke,
       contract.references.delete,
-      contract.references.list,
       contract.references.recut,
-      contract.references.update,
     ],
     why: BROWSER_SESSION,
   },
   {
-    procedures: [contract.games.cover, contract.references.add, contract.references.process],
-    why: "fills the site's own shelves, which only its admins may do: `pnpm cover:add` and `pnpm reference:add` in the site's repo call them, so the published `vg` carries neither",
+    procedures: [
+      contract.games.cover,
+      contract.references.add,
+      contract.references.list,
+      contract.references.process,
+      contract.references.update,
+    ],
+    why: "fills the site's own shelves, which only its admins may do: `pnpm cover:add`, `pnpm reference:add` and `pnpm reference:publish` in the site's repo call them, so the published `vg` carries neither",
   },
   {
     procedures: [contract.playtest.decide, contract.playtest.session],

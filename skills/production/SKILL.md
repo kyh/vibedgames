@@ -9,11 +9,13 @@ Most lost days on a big game are not hard problems. They are notes that were
 paraphrased, fixes that never reached the build the person plays, agents that
 overwrote each other, and a lead that sat waiting for an answer. This skill is
 the operating system for a build that runs over many rounds. It sits on top of
-`game-playbook` (what to build, in what order) and `finish-it` (when to stop).
+`game-playbook` (what to build, in what order) and `finish-it` (when to stop). For a big
+3D game, `game-playbook` → `references/aaa-techniques.md` lists the techniques to
+hand out and when each one counts as working.
 
 ## Before the first build: the bar
 
-What the game is lives in `design/GDD.md` (`write-design-doc`): its milestones are
+What the game is lives in `design/GDD.md` (`game-design-doc`): its milestones are
 the plan and its tables are what streams divide up. How good it has to be lives here.
 
 Write the criteria in the project brief (`art/BAR.md` by default).
@@ -22,7 +24,7 @@ Use the same criteria in `game-review`.
 
 - The reference frames per screen (named shipped games or the person's
   concept art) and the criteria C1–Cn they justify (`game-review` →
-  `references/visual-bar.md`; `look`, `vector-art` or `pixel-look` for the statements).
+  `references/visual-bar.md`; `art-direction`, `vector-art` or `pixel-art-direction` for the statements).
 - A Budgets section: target devices, the frame-rate floor, load and size
   budgets (`ship-ready`), and spend caps for generation (`vg generate
   pricing` per endpoint, and a total the person agreed to).
@@ -79,6 +81,22 @@ Every quality number lives in that file and nowhere else.
 - **Each stream owns its paths** (e.g. `src/audio/**`, `src/ai/**`,
   `public/models/**`). Nobody edits another stream's files; requests go in
   that stream's `REQUESTS.md`.
+- **Split art by kind, not by level**, when a game needs a lot of it:
+
+  | Owner      | Makes                                           | Reads first                              |
+  | ---------- | ----------------------------------------------- | ---------------------------------------- |
+  | Characters | models, rigs, clips                             | `ai-models`, `blender`, `3d-action`      |
+  | World      | buildings, terrain, scatter, collision          | `blender`, `level-design`, `threejs`     |
+  | Props      | weapons, pickups, furniture                     | `blender`, `ai-models`                   |
+  | Effects    | hits, spells, weather                           | `vfx`, and `vg references search`        |
+  | Sound      | effects in several takes, music, rooms          | `audio`                                  |
+  | Integrator | scene, light, loading, budgets; merges the rest | `art-direction`, `threejs`, `ship-ready` |
+
+  All work from one style sheet: sizes in metres, palette, texture density,
+  triangle budgets, file names. An owner delivers a finished file and a render
+  of it in the game's light. Only the integrator edits the scene. An agent
+  working alone does these jobs one after another, in this order.
+
 - **Status lives in files.** Each stream keeps `production/status/<stream>.md`
   with its current state at the top, so a replacement agent reads it cold and
   carries on. Commit often; nothing important lives only in a session.

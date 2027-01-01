@@ -54,7 +54,7 @@ Write them before optimising, and keep them in one file:
    4K or retina display doesn't quadruple GPU cost.
 2. **Draws scale with materials, not objects.** Merge static geometry, instance
    repeats (`InstancedMesh`, `BatchedMesh`), put crowd animation on the GPU.
-3. **Nothing compiles during play.** Fixed light count (see `look` →
+3. **Nothing compiles during play.** Fixed light count (see `art-direction` →
    `references/lighting.md`), every material and pass warmed before the menu
    hands over (`renderer.compileAsync(scene, camera)` on WebGPU,
    `renderer.compile` on WebGL, then render one frame offscreen).
@@ -64,7 +64,8 @@ Write them before optimising, and keep them in one file:
    Check with the browser's allocation timeline: a sawtooth in the heap is GC
    cutting through your frames.
 6. **One decode per image.** Fetch, decode and upload each texture once
-   whatever uses it; pick compressed GPU formats (KTX2/Basis) by measuring.
+   whatever uses it; pick compressed GPU formats (KTX2/Basis) by measuring
+   (`threejs` → `modules/asset-loader.md`).
 7. **Large uploads in small pieces**, never in the task that handles a key
    press or on a run's first frame.
 8. **Menus and previews draw only what changed.** A still 3D preview doesn't
@@ -93,7 +94,8 @@ Name the cost before cutting it:
 - **LOD, HLOD, impostors.** Lower-detail versions where the swap is under
   ~1 px on screen; a cluster of far objects merged into one simplified mesh
   (HLOD); a camera-facing card of a pre-rendered view for many far copies
-  (impostors), rendered into an atlas once at load.
+  (impostors), rendered into an atlas once at load. LOD, instancing and culling
+  together, as code: `threejs` → `modules/scatter.md`.
 - **Culling.** Frustum culling is per object, so split huge meshes; add
   distance culling per object class and small-object culling (under a few
   pixels). Occlusion only by hand (rooms, portals, zones): the browser has no

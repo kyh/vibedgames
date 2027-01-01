@@ -2,7 +2,7 @@
 
 Patterns and starting values in this skill's `references/movement-recipes.md`,
 in `game-balance` → `references/fair-fights.md`, and in single rules of
-`game-feel`, `level-design`, `onboarding`, `game-ui`, `audio`, `animation`,
+`game-feel`, `level-design`, `onboarding`, `game-ui`, `audio`, `sprite-animation`,
 `game-balance`, `game-playbook` and `ship-ready` are adapted from
 **Second Nature** by Sunil Pai, <https://secondnature.sunilpai.dev>
 (<https://github.com/threepointone/second-nature>, MIT). The wording is

@@ -92,7 +92,11 @@ def export(scene):
     anim = P["include_animations"]
     if fmt == "glb":
         bpy.ops.export_scene.gltf(
-            filepath=dest, use_selection=True, export_apply=apply, export_animations=anim
+            filepath=dest,
+            use_selection=True,
+            export_apply=apply,
+            export_animations=anim,
+            export_extras=True,
         )
     elif fmt == "fbx":
         bpy.ops.export_scene.fbx(
@@ -141,7 +145,7 @@ def render(scene, preview):
     render.image_settings.file_format = "PNG"
     if not preview or P["mode"] == "camera":
         if not scene.camera:
-            fail("Set scene.camera first or use blender_look in angles mode.")
+            fail("Set scene.camera first or use blender_preview in angles mode.")
         scene.frame_set(P.get("frame", scene.frame_current))
         if not preview and P["frames"] > 1:
             scene.frame_start = P["frame"]
@@ -241,19 +245,23 @@ def run(recipe, params, files, out):
         return inspect_scene(scene)
     if recipe == "blender-export":
         return export(scene)
-    if recipe in ("blender-render", "blender-look"):
-        render(scene, recipe == "blender-look")
+    if recipe in ("blender-render", "blender-preview"):
+        render(scene, recipe == "blender-preview")
         return {}
     if recipe == "blender-import-asset":
         return add_asset()
     if recipe != "blender-execute-code":
         fail("Unknown scene recipe " + recipe)
     stdout = io.StringIO()
-    with contextlib.redirect_stdout(stdout):
-        exec(
-            compile(P["code"], "<blender_execute_code>", "exec"),
-            {"__name__": "__main__", "bpy": bpy, "inputs": IN.get("input_urls", [])},
-        )
+    try:
+        with contextlib.redirect_stdout(stdout):
+            exec(
+                compile(P["code"], "<blender_execute_code>", "exec"),
+                {"__name__": "__main__", "bpy": bpy, "inputs": IN.get("input_urls", [])},
+            )
+    except BaseException as error:
+        error.printed = stdout.getvalue()[-2048:]
+        raise
     return {"stdout": stdout.getvalue()[-8192:]}
 
 

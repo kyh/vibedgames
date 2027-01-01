@@ -22,7 +22,7 @@ export const referencesContract = {
     .meta(
       documented({
         description:
-          "Adds a prefab, a 3D model, a screenshot or a recording to the library, once its file is up through `generate.upload`. A new one is private until an admin publishes it under Manage at /references. A prefab or a model the library already has is replaced at once, live or not, and its old files are deleted. A recording starts having its frames cut, so follow it with `references.process` until its status is `ready`. Admins only.",
+          "Adds a prefab, a 3D model, a screenshot or a recording to the library, once its file is up through `generate.upload`. A new one is private until an admin publishes it with `references.update`. A prefab or a model the library already has is replaced at once, live or not, and its old files are deleted. A recording starts having its frames cut, so follow it with `references.process` until its status is `ready`. Admins only.",
         errors: [400, 403, 412],
         summary: "Add a reference",
       }),
@@ -53,10 +53,12 @@ export const referencesContract = {
     .input(referencesGetInput)
     .output(referencesGetOutput),
 
-  list: adminBase
+  list: anyAdminBase
+    .meta(requiresScope("generate"))
     .meta(
       documented({
-        description: "Lists every reference, newest first, private ones included. Admin only.",
+        description: "Lists every reference, newest first, private ones included. Admins only.",
+        errors: [403],
         summary: "List references",
       }),
     )
@@ -98,11 +100,12 @@ export const referencesContract = {
     .input(referencesSearchInput)
     .output(referencesSearchOutput),
 
-  update: adminBase
+  update: anyAdminBase
+    .meta(requiresScope("generate"))
     .meta(
       documented({
-        description: "Edits a reference's text, and publishes or hides it. Admin only.",
-        errors: [400, 404, 412],
+        description: "Edits a reference's text, and publishes or hides it. Admins only.",
+        errors: [400, 403, 404, 412],
         summary: "Edit or publish a reference",
       }),
     )
