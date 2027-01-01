@@ -49,10 +49,10 @@ export const GameRow = ({ eager, game, onDelete, resting }: GameRowProps) => {
     <div
       data-cartridge={live ? game.slug : undefined}
       className={cn(
-        "relative -mx-3 rounded-xl px-3 py-2 transition-colors duration-150",
+        "relative -mx-3 rounded-xl px-3 py-2 transition-[background-color,backdrop-filter] duration-150",
         GAME_COLUMNS.row,
         live &&
-          "group/cartridge hover:bg-white/5 hover:shadow-row has-[a:focus-visible]:bg-white/5 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-white",
+          "group/cartridge hover:bg-white/10 hover:shadow-row hover:backdrop-blur-sm has-[a:focus-visible]:bg-white/10 has-[a:focus-visible]:backdrop-blur-sm has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-white",
       )}
     >
       <div className={cn(GAME_COLUMNS.cartridge, !live && "brightness-50 grayscale")}>
