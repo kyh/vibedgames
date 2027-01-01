@@ -9,7 +9,7 @@
 - fix: a skill that gets a new name no longer stops Zero from using the others
 - fix: after a failed review, Zero repairs what failed before it adds anything, and is told to call the next review when the repairs take long
 - feat: a design needs 15 minutes before a new player has seen everything, and first challenges that someone who only follows the cues on screen can pass. Both are checked in the running game before the first review
-- fix: agents on Codex use the same `vg` as Zero. Their shells read your profile again, and could find an older one without the commands the skills need
+- fix: agents on Codex use the same `vg` as Zero. Their shells used to read your profile again, and could find an older one without the commands the skills need
 
 ## 0.6.0 — 2027-01-01
 
