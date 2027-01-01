@@ -828,7 +828,7 @@ bpy.context.object.data.materials.append(leaf)
     const rock = kept.document
       .getRoot()
       .listMaterials()
-      .find((material) => material.getBaseColorTexture());
+      .find((material) => material.getNormalTexture());
 
     assert.deepEqual(rock?.getBaseColorTexture()?.getSize(), [128, 128]);
     assert.ok(rock.getMetallicRoughnessTexture());
