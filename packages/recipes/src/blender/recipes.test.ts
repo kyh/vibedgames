@@ -1073,6 +1073,95 @@ for before, after in zip(${JSON.stringify(Object.values(pictures))}, ${JSON.stri
     );
   });
 
+  test("eyes drawn on a face stay, dark as the hair beside them, and stay in place", async () => {
+    await execute(
+      "faced",
+      `
+from parts import *
+clear()
+SKIN, HAIR, COAT = paint("skin", "#c89070"), paint("hair", "#1c1512"), paint("coat", "#4060a0")
+box("head@Head", (-.15, .15), (-.15, .15), (1.4, 1.8), SKIN)
+box("hair@Head", (-.18, .18), (-.1, .19), (1.45, 1.86), HAIR)
+box("lock@Head", (-.15, -.11), (-.17, -.1), (1.5, 1.82), HAIR)
+box("coat", (-.3, .3), (-.2, .2), (0, 1.4), COAT)
+bpy.ops.export_scene.gltf(filepath=${py("faced-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 512, triangles: 500 },
+      files: { model_url: at("faced-parts.glb") },
+      out: at("faced-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (url: string, name: string) => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 768, transparent: false, view: "front" },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const front = await seen(model.path, "faced-front");
+
+    await execute(
+      "eyed",
+      `
+import bpy
+import numpy as np
+image = bpy.data.images.load(${JSON.stringify(front)})
+w, h = image.size
+px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+skin = np.abs(px[..., :3] - np.array([0xc8, 0x90, 0x70]) / 255).max(-1) < 0.05
+rows, cols = np.nonzero(skin)
+low, tall = rows.min(), np.ptp(rows)
+left, wide = cols.min(), np.ptp(cols)
+for start, end in ((0, .38), (.6, .85)):
+    eye = slice(low + int(tall * .62), low + int(tall * .7)), slice(left + int(wide * start), left + int(wide * end))
+    px[eye][..., :3] = np.array([0x1c, 0x15, 0x12]) / 255
+image.pixels.foreach_set(px.ravel())
+image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, model_url: model.path },
+      out: at("faced-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+    const shown = await seen(glb.path, "faced-after");
+
+    await execute(
+      "eyes-compared",
+      `
+import bpy
+import numpy as np
+def dark(path):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)[..., :3].mean(-1)
+    rows, cols = np.nonzero(px < 0.9)
+    low, high = int(h * .5), int(h * .93)
+    middle = (cols.min() + cols.max()) // 2
+    return px[low:high, middle - int(h * .045) : middle + int(h * .07)] < 0.25
+old, new = dark(${JSON.stringify(front)}), dark(${JSON.stringify(shown)})
+kept = (old & new).sum() / old.sum()
+assert old.sum() > 300 and kept > 0.85, ("the eyes are gone or moved", old.sum(), kept)
+`,
+    );
+  });
+
   test("a fault edited out of the model's own picture is painted over, and nothing else", async () => {
     const { outputs } = await runRecipe("render", {
       params: { engine: "paint", size: 256, transparent: false, view: "front" },

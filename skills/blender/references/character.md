@@ -183,7 +183,7 @@ Stay in this step until the shape is right. Every round is the script, an export
 ## 5. Finish
 
 1. `blender_decimate` with the bent GLB, `triangles: 30000` (or a tenth under its own count, when that is lower), `size: 2048`, `matte: true`, `drop_hidden: true`.
-2. `blender_project_texture` with that result, the same pictures and `by_part: true`. Parts named `@Head` get extra texture for the face. Look at `fit.png` and at close renders of the face from the front and at three-quarters.
+2. `blender_project_texture` with that result, the same pictures and `by_part: true`. Parts named `@Head` get extra texture for the face. Call the one that carries the face's skin `head@Head`: it is painted as one piece from the front picture, so eyes and brows stay where they were drawn. Look at `fit.png` and at close renders of the face from the front and at three-quarters.
 3. A part that took the wrong paint has too similar a colour to its neighbour, or sits too far from its place in the picture: a hem that ends above the drawn one leaves the trousers' pattern on the shoe. Fix the script and run steps 1 and 2 again. A small smear goes away with `only_changes`.
 4. `blender_rig` with the painted GLB, `parts_url`, `height_meters` and the clips. Look at `preview.png`: a gap or a stretch is a wrong `@` list or a part that doesn't reach far enough inside its neighbour. Keep the clips' own poses: arms held out further to miss a wide body look like a mannequin's. For a wide body pick `death_back` over `death`.
 5. `asset_optimize` for the game.

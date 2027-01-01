@@ -21,6 +21,7 @@ from pictures import (
 
 from prelude import (
     ARM_MARK,
+    FACE_MARK,
     IN,
     OUT,
     P,
@@ -40,11 +41,13 @@ SEARCH = 14  # furthest a patch of picture slides to sit on its part, in picture
 NEARBY = 40  # and how far a picture may be off before a part takes a neighbour's paint
 BINS = 12  # shades per channel when learning which colours a part has
 JOIN = 0.14  # how close a second picture must come to the best one to blend with it
+FACE_JOIN = 0.5  # the same on a face, where a sharp join shows most
 REACH = 0.04  # how far off a neighbouring part still darkens a crease, as a share of the height
 MARK = 0.04  # how much darker than around it a side picture may paint what the front shows too
 CHECK = 8  # how far apart the spots of a pattern lie at most, in picture pixels
 FLAT = 0.93  # the share of an unpainted model that has one of its parts' flat colours
 SMALL = 1500  # pixels; an eye, a button
+EDGE = 6  # how far hair or a hat spills over a face at most, in picture pixels
 SHINE = 0.02  # the light a matte surface mirrors in a studio, whatever its colour (linear)
 TONE = 1 / 75  # over how much of the height the tone of one picture passes into the next one's
 
@@ -140,7 +143,7 @@ def flow(likely, part, mask):
     return dx[np.ix_(rows, cols)], dy[np.ix_(rows, cols)]
 
 
-def spilled(likely, part, mine, front, patterned):
+def spilled(likely, part, mine, front, patterned, face, pic, parts):
     """Where a neighbour's paint runs on over a part. An eye's pupil may be as dark as a brow, but
     it doesn't touch it, and brown hair runs on over a brown moustache. The front shows the eyes, so
     in the other pictures a loose spot is the tip of something that sits elsewhere on the model,
@@ -148,6 +151,11 @@ def spilled(likely, part, mine, front, patterned):
     other = (part >= 0) & (blur(mine - likely.max(0), 1) < -1.2)
     other[[0, -1]] = other[:, [0, -1]] = False  # or it would run on at the opposite edge
     reached = np.zeros_like(other)
+    whole, skin = filled(face), part[face][0] if face.any() else 0
+    # Brows and lashes: what is darker than the skin, in the upper half of the face.
+    rows = np.nonzero(face.any(1))[0]
+    marks = face & (pic.sum(-1) < parts[skin].sum())
+    marks[: int(rows.mean()) if len(rows) else 0] = False
     for p in range(len(likely)):
         here = part == p
         box = around(here, NEARBY)
@@ -162,13 +170,27 @@ def spilled(likely, part, mine, front, patterned):
             continue
         ran = spread(here[box], 3, np.logical_or) & loose
         ran &= likely[p][box] > likely.max(0)[box] - 1.5
-        for _ in range(2 * NEARBY):
+        # Brows and lashes as dark as the hair are no hair, so hair and a hat clear them only right
+        # at the edge of the face. What lies within it, such as a moustache, clears all it spilled.
+        within = (here & whole).sum() > 0.6 * here.sum()
+        # A dark eye where a white brow should be is no brow either: it must look like its part.
+        like = [((pic[box] - parts[q]) ** 2).sum(-1) for q in (p, skin)]
+        loose &= ~marks[box] | (like[0] < like[1])
+        open_to, ran = loose, ran & loose
+        for far in range(2 * NEARBY):
+            if far == EDGE and not within:
+                open_to = loose & ~marks[box]
             for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                ran |= slide(ran, *step) & loose
+                ran |= slide(ran, *step) & open_to
         # The sliver of an eyeball that shows between the lids doesn't spill a whole eye.
         if ran.sum() < 4 * here.sum():
             reached[box] |= ran
     return reached
+
+
+def filled(mask):
+    """A mask without the gaps in its rows: a face, and the nose and moustache on it."""
+    return np.maximum.accumulate(mask, 1) & (np.maximum.accumulate(mask[:, ::-1], 1)[:, ::-1])
 
 
 def carried(img, known):
@@ -255,6 +277,26 @@ class Tone:
         return out
 
 
+def face_of(objects):
+    """The corners of the part named head or face, and the flat colours on it; None without one."""
+    places, colours = [np.zeros((0, 3))], []
+    for o in objects:
+        image = next((base_image(s.material) for s in o.material_slots if s.material), None)
+        if FACE_MARK not in o.data.attributes or not image or not o.data.uv_layers:
+            continue
+        mine = grab(o.data.attributes[FACE_MARK].data, "value", 1).ravel() > 0.5
+        world = np.array(o.matrix_world)
+        places.append(grab(o.data.vertices, "co", 3)[mine] @ world[:3, :3].T + world[:3, 3])
+        uv = grab(o.data.uv_layers.active.data, "uv", 2)
+        uv = uv[mine[grab(o.data.loops, "vertex_index", 1, np.int32).ravel()]]
+        w, h = image.size
+        u, v = (uv * (w, h)).astype(int).T
+        colours.append(pixels(image)[v % h, u % w, :3])
+    places = np.concatenate(places)
+    if len(places):
+        return places.min(0) - 1e-3, places.max(0) + 1e-3, np.concatenate(colours)
+
+
 def arms(objects, by):
     """Moves the parts that `blender decimate` marked as arms backwards, out of the body's way."""
     for o in objects:
@@ -316,6 +358,12 @@ if len(parts) > 40 or flat.mean() < FLAT:
         "leave by_part out"
     )
 belongs = nearest(own, parts)
+on_face = np.zeros(len(own), bool)  # the head's own skin, not its hair or what is worn on it
+found, skin = face_of(meshes(objects)), None
+if found:
+    low, high, colours = found
+    skin = np.bincount(nearest(colours, parts)).argmax()
+    on_face = (belongs == skin) & ((place >= low) & (place <= high)).all(1)
 # The front comes last: the other pictures show best which parts are patterned.
 names = [name for name in ("back", "left", "right", "front") if IN.get(name + "_url")]
 
@@ -364,6 +412,16 @@ for name in [*names, *mirrored]:
     part = np.where(have, nearest(seen, parts), -1)
     known = mask & ~astray(pic, part, parts)
     dx, dy = flow(learn(coded(pic), part, known, len(parts))[:, coded(pic)], part, mask)
+    face = np.zeros(part.shape, bool)
+    if name == "front" and on_face.any():
+        # Sliding its patches about would squash a face, and its likeness is in its proportions.
+        low, high, left, right = (
+            int(edge) for at in (up[on_face], across[on_face]) for edge in (at.min(), at.max() + 2)
+        )
+        face[low:high, left:right] = part[low:high, left:right] == skin
+        still = 1 - np.clip(1.5 * blur(filled(face).astype(np.float32), 3), 0, 1)
+        still[part != skin] = 1  # an eye or a brow still slides under its own paint
+        dx, dy = dx * still, dy * still
     gy, gx = np.mgrid[: mask.shape[0], : mask.shape[1]].astype(np.float32)
     at = (gx + dx).ravel(), (gy + dy).ravel()
     slid = sample(pic, *at).reshape(pic.shape).astype(np.float32)
@@ -376,7 +434,7 @@ for name in [*names, *mirrored]:
             far[box] = ~spread(part[box] == p, NEARBY, np.logical_or)
         likely[p][far] = -99
     mine = np.take_along_axis(likely, np.maximum(part, 0)[None], 0)[0]
-    alien = spilled(likely, part, mine, name == "front", patterned)
+    alien = spilled(likely, part, mine, name == "front", patterned, face, slid, parts)
     good = (part >= 0) & ~alien
     good &= ~spread(~inside, 4, np.logical_or)  # the rim of a picture is tinged by what is behind
     for p in range(len(parts)):
@@ -426,6 +484,9 @@ for name in [*names, *mirrored]:
         colour = sample(full, *near) * (1 - crisp) + sample(whole, *aim) * crisp
         # Side pictures give way to front and back: no two pictures agree exactly at the join.
         k = angle[mine] * (0.25 + 0.75 * sure[:, 0])
+        if name != "front" and "front" in names:
+            # Two drawn faces never agree: what the front sees well, it paints alone.
+            k *= 1 - on_face[mine] * np.clip(-1.5 * normal[mine, 1] - 0.15, 0, 1)
         k *= 0.5 if name in mirrored else 0.9 if name in {"left", "right"} else 1
         best[mine] = np.maximum(best[mine], k)
         shots.append((p, mine, colour.astype(np.float32), k, name == "front"))
@@ -448,7 +509,8 @@ for p in range(len(parts)):
     spots, colour, k = (np.concatenate(column) for column in [*zip(*some, strict=True)][:3])
     tone = Tone(place[spots], colour, k, cell)
     for spots, colour, k, front in some:
-        keep = k * np.clip((k / np.maximum(best[spots], 1e-6) - 1 + JOIN) / JOIN, 0, 1)
+        join = np.where(on_face[spots], FACE_JOIN, JOIN)
+        keep = k * np.clip((k / np.maximum(best[spots], 1e-6) - 1 + join) / join, 0, 1)
         detail = colour - Tone(place[spots], colour, k, cell)(place[spots])
         if not front:
             # A dark mark the front doesn't show is the eye or the brow of a side picture that
