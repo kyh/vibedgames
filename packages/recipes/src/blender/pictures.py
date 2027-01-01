@@ -28,6 +28,11 @@ def base_image(material):
 def blur(a, n):
     """A box blur, run twice along each axis."""
     for axis in (0, 1, 0, 1):
+        if n == 1:  # by far the most common
+            a = np.moveaxis(a.astype(np.float32), axis, 0)
+            a = (np.r_[a[:1], a[:-1]] + a + np.r_[a[1:], a[-1:]]) / 3
+            a = np.moveaxis(a, 0, axis)
+            continue
         pad = [(n + 1, n) if k == axis else (0, 0) for k in range(a.ndim)]
         c = np.cumsum(np.pad(a, pad, mode="edge"), axis=axis, dtype=np.float64)
         size = c.shape[axis]
@@ -44,9 +49,18 @@ def spread(a, n, pick):
     while far < n:  # twice as far with every step
         step = min(max(far, 1), n - far)
         ways = ((step, 0), (-step, 0), (0, step), (0, -step))
-        a = pick.reduce([a, *(slide(a, *way) for way in ways)])
-        far += step
+        best = a.copy()
+        for way in ways:
+            pick(best, slide(a, *way), out=best)
+        a, far = best, far + step
     return a[n : size[0] - n, n : size[1] - n]
+
+
+def around(mask, n):
+    """The box that holds the mask and n pixels about it, as two slices; None for an empty one."""
+    rows, cols = (np.nonzero(mask.any(axis))[0] for axis in (1, 0))
+    if len(rows):
+        return tuple(slice(max(0, at[0] - n), at[-1] + n + 1) for at in (rows, cols))
 
 
 def moved(a, aside, empty=0):

@@ -5,6 +5,7 @@ import numpy as np
 from mathutils import Vector
 from pictures import (
     View,
+    around,
     base_image,
     beside,
     blur,
@@ -40,6 +41,7 @@ BINS = 12  # shades per channel when learning which colours a part has
 JOIN = 0.14  # how close a second picture must come to the best one to blend with it
 REACH = 0.04  # how far off a neighbouring part still darkens a crease, as a share of the height
 MARK = 0.04  # how much darker than around it a side picture may paint what the front shows too
+CHECK = 8  # how far apart the spots of a pattern lie at most, in picture pixels
 SMALL = 1500  # pixels; an eye, a button
 TONE = 1 / 75  # over how much of the height the tone of one picture passes into the next one's
 
@@ -62,12 +64,17 @@ def palette(own):
     return np.array(found, np.float32)
 
 
+def distances(colours, parts):
+    """How far each colour is from each part's own, parts first."""
+    flat = colours.reshape(-1, 3)
+    squares = (flat**2).sum(1) - 2 * parts @ flat.T + (parts**2).sum(1)[:, None]
+    return np.sqrt(np.maximum(squares, 0)).reshape(len(parts), *colours.shape[:-1])
+
+
 def nearest(colours, parts):
     flat = colours.reshape(-1, 3)
-    rows = [
-        np.linalg.norm(flat[i : i + 200_000, None] - parts, axis=-1).argmin(1)
-        for i in range(0, len(flat), 200_000)
-    ]
+    few = range(0, len(flat), 1_000_000)  # a large texture would fill the memory at once
+    rows = [distances(flat[i : i + 1_000_000], parts).argmin(0) for i in few]
     return np.concatenate(rows).reshape(colours.shape[:-1])
 
 
@@ -94,21 +101,27 @@ def learn(code, part, mask, count):
 def astray(pic, part, parts):
     """Where a part shows what is clearly its neighbour's colour, near that neighbour. Learnt from,
     the forehead above a brow would count as a brow's own colour."""
-    off = np.stack([np.linalg.norm(pic - colour, axis=-1) for colour in parts])
+    off = distances(pic, parts)
     own = np.take_along_axis(off, np.maximum(part, 0)[None], 0)[0]
     out = np.zeros(part.shape, bool)
     for p in range(len(parts)):
-        out |= (own - off[p] > 0.25) & spread(part == p, SEARCH, np.logical_or)
+        box = around(part == p, SEARCH)
+        if box:
+            near = spread(part[box] == p, SEARCH, np.logical_or)
+            out[box] |= (own[box] - off[p][box] > 0.25) & near
     return out & (part >= 0)
 
 
 def flow(likely, part, mask):
-    """How far each patch of the picture must slide to put every part under its own paint."""
+    """How far each patch of the picture must slide to put every part under its own paint. Only the
+    edges of a part tell: a stain in the middle of a coat is no reason to slide anything."""
+    h, w = mask.shape
     likely = np.maximum(likely - likely.max(0), -5)
     likely[:, ~mask] = -6
-    h, w = mask.shape
+    edge = spread(part, 1, np.maximum) != spread(part, 1, np.minimum)
+    edge = spread(edge, SEARCH, np.logical_or)[: h // 2 * 2 : 2, : w // 2 * 2 : 2]
     yy, xx = np.mgrid[: h // 2 * 2 : 2, : w // 2 * 2 : 2]
-    mine, have = np.maximum(part[yy, xx], 0), part[yy, xx] >= 0
+    mine, have = np.maximum(part[yy, xx], 0), (part[yy, xx] >= 0) & edge
     share = np.maximum(blur(have.astype(np.float32), 5), 1e-3)
     best = np.full(yy.shape, -1e9, np.float32)
     dx, dy = np.zeros_like(best), np.zeros_like(best)
@@ -118,28 +131,32 @@ def flow(likely, part, mask):
             fit = blur(likely[(mine, *at)] * have, 5) / share - 0.0016 * (i * i + j * j)
             better = fit > best
             best[better], dx[better], dy[better] = fit[better], i, j
-    share = np.maximum(blur(have.astype(np.float32), 4), 1e-3)
-    dx, dy = (blur(d * have, 4) / share for d in (dx, dy))
+    slid = carried(np.stack([dx, dy, dx], -1), have)
+    dx, dy = (blur(slid[..., i], 4) for i in (0, 1))
     rows, cols = (np.minimum(np.arange(n) // 2, n // 2 - 1) for n in mask.shape)
     return dx[np.ix_(rows, cols)], dy[np.ix_(rows, cols)]
 
 
-def spilled(likely, part, mine, front):
+def spilled(likely, part, mine, front, patterned):
     """Where a neighbour's paint runs on over a part. An eye's pupil may be as dark as a brow, but
     it doesn't touch it, and brown hair runs on over a brown moustache. The front shows the eyes, so
-    in the other pictures a loose spot is the tip of something that sits elsewhere on the model."""
+    in the other pictures a loose spot is the tip of something that sits elsewhere on the model,
+    unless such spots are all over the part: dark checks, stripes, studs."""
     other = (part >= 0) & (blur(mine - likely.max(0), 1) < -1.2)
     other[[0, -1]] = other[:, [0, -1]] = False  # or it would run on at the opposite edge
-    if not front:
-        return other
     reached = np.zeros_like(other)
     for p in range(len(likely)):
         here = part == p
-        rows, cols = (np.nonzero(here.any(axis))[0] for axis in (1, 0))
-        if not len(rows):
+        box = around(here, NEARBY)
+        if not box:
             continue
-        box = tuple(slice(max(0, n[0] - NEARBY), n[-1] + NEARBY) for n in (rows, cols))
         loose = other[box] & ~here[box]
+        spots = here[box] & other[box]
+        if not front and spread(spots, CHECK, np.logical_or)[here[box]].mean() > 0.6:
+            patterned.add(p)
+        if not front and p not in patterned:
+            reached[box] |= spots
+            continue
         ran = spread(here[box], 3, np.logical_or) & loose
         ran &= likely[p][box] > likely.max(0)[box] - 1.5
         for _ in range(2 * NEARBY):
@@ -172,6 +189,22 @@ def carried(img, known):
         out = blur(np.repeat(np.repeat(out, 2, 0), 2, 1)[:h, :w], 1)
         out = colour + out * (1 - np.clip(share, 0, 1))[..., None]
     return out
+
+
+def mirrored_in(img, known):
+    """The picture where `known`, and folded back over the edge of that within `NEARBY` pixels, so
+    checks go on instead of ending in their average."""
+    h, w = known.shape
+    here = np.mgrid[:h, :w]
+    near = np.where(known, here, 10 * (h + w))
+    for step in (32, 16, 8, 4, 2, 1, 1):
+        for way in ((step, 0), (-step, 0), (0, step), (0, -step)):
+            other = np.stack([slide(n, *way) for n in near])
+            closer = ((other - here) ** 2).sum(0) < ((near - here) ** 2).sum(0)
+            near = np.where(closer, other, near)
+    y, x = np.clip(2 * near - here, 0, np.array([h - 1, w - 1])[:, None, None])
+    reach = (((near - here) ** 2).sum(0) < NEARBY**2) & known[y, x]
+    return np.where(reach[..., None], img[y, x], img), known | reach
 
 
 class Tone:
@@ -266,7 +299,8 @@ parts = palette(own)
 if len(parts) > 40:
     fail("the model is already painted; `blender project-texture` puts pictures on a painted model")
 belongs = nearest(own, parts)
-names = [name for name in ("front", "back", "left", "right") if IN.get(name + "_url")]
+# The front comes last: the other pictures show best which parts are patterned.
+names = [name for name in ("back", "left", "right", "front") if IN.get(name + "_url")]
 
 if not names:
     fail("give at least one picture: front_url, back_url, left_url or right_url")
@@ -274,7 +308,8 @@ if not names:
 mirrored = {"left": "right", "right": "left"}
 mirrored = {b: a for a, b in mirrored.items() if a in names and b not in names}
 
-shots, overlap, tiles = [], {}, []
+shots, overlap, tiles = [], {}, {}
+patterned = set()  # parts that a picture has shown to be checked, striped or studded
 best = np.zeros(len(own), np.float32)
 largest = np.zeros(len(parts))  # pixels of each part in the picture that shows most of it
 faced = np.zeros(len(own), np.float32)  # how squarely any picture shows it
@@ -319,11 +354,22 @@ for name in [*names, *mirrored]:
     code = coded(slid)
     likely = learn(code, part, inside & ~astray(slid, part, parts), len(parts))[:, code]
     for p in range(len(parts)):
-        likely[p][~spread(part == p, NEARBY, np.logical_or)] = -99
+        box, far = around(part == p, NEARBY), np.ones(part.shape, bool)
+        if box:
+            far[box] = ~spread(part[box] == p, NEARBY, np.logical_or)
+        likely[p][far] = -99
     mine = np.take_along_axis(likely, np.maximum(part, 0)[None], 0)[0]
-    alien = spilled(likely, part, mine, name == "front")
+    alien = spilled(likely, part, mine, name == "front", patterned)
     good = (part >= 0) & ~alien
     good &= ~spread(~inside, 4, np.logical_or)  # the rim of a picture is tinged by what is behind
+    for p in range(len(parts)):
+        # A sleeve before a coat of the same colour: right behind its outline lies the dark line
+        # between the two, drawn a little off.
+        box = around(part == p, 10)
+        if box:
+            here = part[box] == p
+            near = spread(np.where(here, depth[box], -1e9), 10, np.maximum) - 0.03 * view.tall
+            good[box] &= ~here | (depth[box] > near)
     solid = blur((good & ~spread(alien, 3, np.logical_or)).astype(np.float32), 1) > 0.75
     solid = spread(spread(solid, 4, np.logical_and), 4, np.logical_or)  # no stray islands
     cell = (
@@ -347,11 +393,13 @@ for name in [*names, *mirrored]:
             sure = here & good
         if not sure.any():
             continue
-        rows, cols = np.nonzero(here.any(1))[0], np.nonzero(here.any(0))[0]
-        box = tuple(slice(max(0, n[0] - 8), n[-1] + 9) for n in (rows, cols))
-        full = carried(slid[box], sure[box])
+        box = around(here, 8)
+        full = slid[box], sure[box]
+        full = carried(*(mirrored_in(*full) if p in patterned else full))
         drawn[box][here[box]] = full[here[box]]
         mine = np.nonzero((belongs == p) & (angle > 0))[0]
+        if not len(mine):
+            continue  # its pixels are all at too steep a slant
         x, y = across[mine], up[mine]
         near = x - box[1].start, y - box[0].start
         sure = sample(blur(sure[box].astype(np.float32), 1), *near)
@@ -367,7 +415,7 @@ for name in [*names, *mirrored]:
     drawn[have & ~mask] = drawn[have & ~mask] * 0.3 + np.array([0.7, 0, 0])
     drawn[mask & ~have] = [0.1, 0.25, 1]
     if name not in mirrored:
-        tiles += [pic, drawn]
+        tiles[name] = [pic, drawn]
 
 # The picture that sees a spot best gives its detail. Two pictures never have quite the same light,
 # so the tone passes from one to the next over a wider stretch.
@@ -400,7 +448,8 @@ for p in range(len(parts)):
         # tint of the lid and the iris. The model's own colour is the better guess.
         overall = 0.2 * overall + 0.8 * parts[p]
     done[mine] = overall + done[mine] / np.maximum(weight[mine], 1e-9)[:, None] * sure
-# The pictures have their own shading, but where none of them shows a spot it would look bare.
+# The pictures have their own shading, but where none of them shows a spot it would look bare. Not
+# too dark: a raised arm or chin brings such spots into the light.
 seen = np.clip(faced * (weight > 0) / 0.3, 0, 1)[:, None]
 done = np.clip(done, 0, 1)
 
@@ -410,7 +459,7 @@ for sheet in sheets:
     count = int(filled.sum())
     here = slice(start, start + count)
     shade = (1 - creases(meshes(objects), sheet["image"])[filled])[:, None]
-    new[filled, :3] = done[here] * (1 - shade * (0.75 - 0.6 * seen[here]))
+    new[filled, :3] = done[here] * (1 - shade * (0.5 - 0.35 * seen[here]))
     start += count
     for _ in range(8):  # past the edge of each island, or its seams show
         for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):
@@ -422,5 +471,8 @@ for sheet in sheets:
     sheet["image"].pack()
 
 export_glb(os.path.join(OUT, "model.glb"))
+in_order = [name for name in ("front", "back", "left", "right") if name in tiles]
+tiles = [tile for name in in_order for tile in tiles[name]]
 save_picture(beside(tiles)[::2, ::2], os.path.join(OUT, "fit.png"))
+overlap = {name: overlap[name] for name in in_order}
 write_result({"outline_overlap": overlap, "painted": round(float((weight > 0.02).mean()), 3)})
