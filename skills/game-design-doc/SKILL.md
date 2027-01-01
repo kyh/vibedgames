@@ -89,7 +89,10 @@ Fix what you find in the document itself.
 
 1. **Degenerate play.** For each system: what if the player stands still, repeats
    the one best move, hoards, or never takes the risk? Write the rule that answers
-   it.
+   it. Then play the core action as a dull, careful player would: the smallest safe
+   version of it, one target at a time, never looking at the threat. If that wins, the
+   threat is decoration. The core needs two situations in the first minute that call for
+   opposite choices: name both, and what it costs to answer one with the other's move.
 2. **Rejection gates** (`game-design-review`), those that paper can fail: no real decision
    in the first 30 seconds, a main mechanic the player can ignore, challenge that is
    only more things, rewards that change nothing, a space that shapes no decision.

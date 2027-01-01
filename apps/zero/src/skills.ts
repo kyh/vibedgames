@@ -176,7 +176,7 @@ End your report with a line \`Skills used:\` naming each skill you applied and t
  * read, and the skill files are the first to go.
  */
 export const skillsReminder = (role: RoleName, dir: string) =>
-  `Your Vibedgames skills are in ${dir}. You may have lost what you read there, so before you work, open the SKILL.md files again that cover this message, and the modules they link to. For an area that is new to you, look through that folder first. Your role's own are ${ROLE_SKILLS[role].join(", ")}.`;
+  `Your Vibedgames skills are in ${dir}. A long session loses what it read there. So before you work, open the one to three SKILL.md files again that matter most for this message, unless you still have them in front of you, and in full each one that is new to you. The rest you have read: don't go through them all again. Your role's own are ${ROLE_SKILLS[role].join(", ")}.`;
 
 /** The names of the skills installed in `dir`. */
 export const skillNames = (dir: string) =>
