@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { shuffled } from "./shuffle.ts";
 import { storeGames } from "./steam-store.ts";
 import type { StoreGame } from "./steam-store.ts";
 import { steamHosts, steamJson, steamText } from "./steam-web.ts";
@@ -55,20 +56,6 @@ const ownerId = async (link: string, options: SteamOptions) => {
   }
 
   return steamId;
-};
-
-const shuffled = (appIds: number[]) => {
-  const pool = [...appIds];
-
-  for (let last = pool.length - 1; last > 0; last -= 1) {
-    const other = Math.floor(Math.random() * (last + 1));
-    const kept = pool[last] ?? 0;
-
-    pool[last] = pool[other] ?? 0;
-    pool[other] = kept;
-  }
-
-  return pool;
 };
 
 const firstUsable: (appIds: number[], options: SteamOptions) => Promise<StoreGame | null> = async (
