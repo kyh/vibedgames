@@ -1,16 +1,11 @@
-import { CopyIcon, EllipsisIcon, Trash2Icon } from "lucide-react";
+import { CopyIcon, Trash2Icon } from "lucide-react";
 import { cn } from "cn";
 import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 
-import { Button } from "@repo/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@repo/ui/components/dropdown-menu";
+import { DropdownMenuItem } from "@repo/ui/components/dropdown-menu";
 
+import { RowMenu } from "#/components/account/row-menu.tsx";
 import { Cartridge, LabelImage } from "#/components/cartridge/cartridge.tsx";
 import { LabelClip } from "#/components/cartridge/label-clip.tsx";
 import { useHeld } from "#/components/cartridge/use-held.ts";
@@ -103,31 +98,23 @@ export const GameRow = ({ eager, game, onDelete, resting }: GameRowProps) => {
       <span className={cn("text-muted-foreground text-xs tabular-nums", GAME_COLUMNS.updated)}>
         {updated}
       </span>
-      <div className={cn("relative z-10 flex justify-end", GAME_COLUMNS.menu)}>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label={`Options for ${name}`}
-            render={<Button variant="ghost" size="icon" />}
-          >
-            <EllipsisIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-auto min-w-40">
-            {live && (
-              <DropdownMenuItem
-                onClick={() => {
-                  copy(gameUrl(game.slug));
-                }}
-              >
-                <CopyIcon />
-                Copy link
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem variant="destructive" onClick={onDelete}>
-              <Trash2Icon />
-              Delete
+      <div className={cn("flex justify-end", GAME_COLUMNS.menu)}>
+        <RowMenu name={name}>
+          {live && (
+            <DropdownMenuItem
+              onClick={() => {
+                copy(gameUrl(game.slug));
+              }}
+            >
+              <CopyIcon />
+              Copy link
             </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          )}
+          <DropdownMenuItem variant="destructive" onClick={onDelete}>
+            <Trash2Icon />
+            Delete
+          </DropdownMenuItem>
+        </RowMenu>
       </div>
     </div>
   );

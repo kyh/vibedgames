@@ -16,15 +16,22 @@ RUN apt-get update \
 
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
 WORKDIR /opt/render
+
+# Three layers: in one they are 300 MB, and a push gives up after 30 seconds (see blender.Dockerfile).
 RUN echo '{"name":"render-modules","private":true,"type":"module"}' > package.json \
   && npm install --omit=dev --no-audit --no-fund \
      "playwright@${PLAYWRIGHT_VERSION}" "vite@${VITE_VERSION}" "three@${THREE_VERSION}" \
-  && npx playwright install --with-deps --only-shell chromium \
   && npm install -g --no-audit --no-fund "agent-browser@${AGENT_BROWSER_VERSION}" \
+  && npm cache clean --force \
+  && chmod -R a+rX /opt/render
+
+RUN npx playwright install-deps chromium \
+  && rm -rf /var/lib/apt/lists/*
+
+RUN npx playwright install --only-shell chromium \
   && ln -s "$(find /opt/pw-browsers -type f -name chrome-headless-shell | head -n 1)" /usr/local/bin/chrome-headless-shell \
   && test -x /usr/local/bin/chrome-headless-shell \
-  && npm cache clean --force \
-  && chmod -R a+rX /opt/pw-browsers /opt/render
+  && chmod -R a+rX /opt/pw-browsers
 
 COPY dist/server.mjs /app/server.mjs
 COPY dist/vg /app/vg

@@ -10,9 +10,8 @@ import {
   InputGroupInput,
 } from "@repo/ui/components/input-group";
 
+import { gameFrame } from "#/components/canvas/game-frame.ts";
 import { gameUrl } from "#/components/game/data.ts";
-
-export const gameFrame = () => document.querySelector<HTMLIFrameElement>("iframe[title='Game']");
 
 const reloadGame = () => {
   const frame = gameFrame();

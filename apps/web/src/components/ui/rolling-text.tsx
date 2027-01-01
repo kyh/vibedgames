@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from "motion/react";
-import type { MotionValue, TargetAndTransition, ValueAnimationTransition } from "motion/react";
-import { cn } from "cn";
+import { animate, AnimatePresence, motion, useMotionValue } from "motion/react";
+import type { MotionValue, ValueAnimationTransition } from "motion/react";
+
+import { noise } from "#/lib/noise.ts";
+import { useReducedMotion } from "#/lib/reduced-motion.ts";
 
 const NBSP = "\u00A0";
 const glyph = (char: string) => (char === " " ? NBSP : char);
 
 const EASE = [0.34, 1.56, 0.64, 1] as const;
 
-const wobble = (i: number, salt: number) => {
-  const n = Math.sin((i + 1) * 12.9898 + salt * 78.233) * 43_758.5453;
+const WORD_MS = 2200;
 
-  return (n - Math.floor(n)) * 2 - 1;
-};
+const ROLL_S = 0.3;
+const STAGGER_S = 0.045;
+const TRAIL_S = 0.05;
+const TINT_FADE_S = 0.28;
+
+const TILT_DEG = 3;
 
 const settleWidth = (
   width: MotionValue<number | "auto">,
@@ -38,102 +43,24 @@ const measureChar = (els: Map<string, HTMLSpanElement>, char: string) => {
   return el ? el.getBoundingClientRect().width : null;
 };
 
-interface ChromaticOptions {
-  from?: number;
-  spread?: number;
-  saturation?: number;
-  lightness?: number;
-  /** Explicit color stops swept across the line instead of a hue ramp. */
-  palette?: string[];
-}
+const tintAt = (palette: readonly string[], along: number) => {
+  const place = along * (palette.length - 1);
+  const stop = Math.min(Math.floor(place), palette.length - 2);
+  const mix = Math.round((place - stop) * 100);
 
-/**
- * Color sweep across the line: every glyph rolls in its own color, so the
- * change lands as a chromatic spectrum before settling to the resting color.
- *
- *   <RollingText color={chromatic()} />              // full rainbow
- *   <RollingText color={chromatic({ from: 190 })} /> // start cyan
- *   <RollingText color={chromatic({ palette: ["#f00", "#00f"] })} />
- */
-export const chromatic =
-  ({ from = 0, spread = 320, saturation = 92, lightness = 60, palette }: ChromaticOptions = {}) =>
-  (index: number, total: number) => {
-    const t = total <= 1 ? 0 : index / (total - 1);
-
-    if (palette && palette.length > 0) {
-      if (palette.length === 1) {
-        return palette[0] ?? "";
-      }
-
-      const pos = t * (palette.length - 1);
-      const lower = Math.min(Math.floor(pos), palette.length - 2);
-      const mix = Math.round((pos - lower) * 100);
-      const a = palette[lower] ?? "";
-      const b = palette[lower + 1] ?? "";
-
-      if (mix <= 0) {
-        return a;
-      }
-
-      if (mix >= 100) {
-        return b;
-      }
-
-      return `color-mix(in oklab, ${b} ${mix}%, ${a})`;
-    }
-
-    return `hsl(${(from + t * spread) % 360} ${saturation}% ${lightness}%)`;
-  };
-
-interface RollingTextProps {
-  /** Words to cycle through. The first is the stable accessible label. */
-  words: string[];
-  /** How long each word stays on screen, in ms. */
-  interval?: number;
-  /** "down": new glyph enters from the top; "up": from the bottom. */
-  direction?: "up" | "down";
-  /** Per-character stagger, in seconds. */
-  stagger?: number;
-  /** Roll duration per character, in seconds. */
-  duration?: number;
-  /** How long the incoming glyph trails the outgoing one, in seconds. */
-  exitOffset?: number;
-  /** 0 = every glyph lands identically; 1 = lots of per-letter tilt variation. */
-  bounce?: number;
-  /** Chromatic flash: (index, total) => CSS color. Omit for none. */
-  color?: (index: number, total: number) => string;
-  /** How long the chromatic tint fades back to rest, in seconds. */
-  colorFade?: number;
-  className?: string;
-}
+  return `color-mix(in oklab, ${palette[stop + 1]} ${mix}%, ${palette[stop]})`;
+};
 
 interface RollingColumnProps {
   candidates: string[];
   char: string;
-  wordKey: number;
-  enterY: string;
-  exitY: string;
-  tilt: number;
   delay: number;
-  exitOffset: number;
-  duration: number;
-  tint?: string;
-  colorFade: number;
+  tilt: number;
+  tint: string;
+  wordKey: number;
 }
 
-const RollingColumn = ({
-  candidates,
-  char,
-  wordKey,
-  enterY,
-  exitY,
-  tilt,
-  delay,
-  exitOffset,
-  duration,
-  tint,
-  colorFade,
-}: RollingColumnProps) => {
+const RollingColumn = ({ candidates, char, delay, tilt, tint, wordKey }: RollingColumnProps) => {
   const sizerRef = useRef<HTMLSpanElement>(null);
   const candidateEls = useRef(new Map<string, HTMLSpanElement>());
   const width = useMotionValue<number | "auto">("auto");
@@ -144,62 +71,38 @@ const RollingColumn = ({
     const controls =
       target === null
         ? null
-        : settleWidth(width, target, { delay: delay + exitOffset, duration, ease: "easeOut" });
+        : settleWidth(width, target, {
+            delay: delay + TRAIL_S,
+            duration: ROLL_S,
+            ease: "easeOut",
+          });
 
     return () => {
       controls?.stop();
     };
-  }, [char, width, delay, exitOffset, duration]);
+  }, [char, width, delay]);
 
   useEffect(() => {
-    const sizer = sizerRef.current;
+    const observer = new ResizeObserver(() => {
+      const target = measureChar(candidateEls.current, char);
 
-    const observer =
-      "ResizeObserver" in window
-        ? new ResizeObserver(() => {
-            const target = measureChar(candidateEls.current, char);
+      if (target !== null) {
+        width.set(target);
+      }
+    });
 
-            if (target !== null) {
-              width.set(target);
-            }
-          })
-        : null;
-
-    if (sizer) {
-      observer?.observe(sizer);
+    if (sizerRef.current) {
+      observer.observe(sizerRef.current);
     }
 
     return () => {
-      observer?.disconnect();
+      observer.disconnect();
     };
   }, [char, width]);
 
-  const roll = { delay: delay + exitOffset, duration, ease: EASE };
-  const exitRoll = { delay, duration, ease: EASE };
-
-  const initial: TargetAndTransition = {
-    rotate: tilt,
-    y: enterY,
-    ...(tint !== undefined && tint !== "" && { "--flash": 1 }),
-  };
-
-  const enter: TargetAndTransition = {
-    rotate: 0,
-    y: "0%",
-    ...(tint !== undefined && tint !== "" && { "--flash": 0 }),
-    transition: {
-      rotate: roll,
-      y: roll,
-      ...(tint !== undefined &&
-        tint !== "" && {
-          "--flash": {
-            delay: delay + exitOffset + duration,
-            duration: colorFade,
-            ease: "linear",
-          },
-        }),
-    },
-  };
+  const rollIn = { delay: delay + TRAIL_S, duration: ROLL_S, ease: EASE };
+  const rollOut = { delay, duration: ROLL_S, ease: EASE };
+  const fade = { delay: rollIn.delay + ROLL_S, duration: TINT_FADE_S, ease: "linear" } as const;
 
   return (
     <motion.span
@@ -208,7 +111,7 @@ const RollingColumn = ({
       className="relative -my-[0.2em] inline-flex min-w-0 justify-center overflow-x-visible py-[0.2em] [overflow-y:clip]"
     >
       <span ref={sizerRef} className="invisible inline-grid">
-        {(candidates.length ? candidates : [NBSP]).map((candidate) => (
+        {candidates.map((candidate) => (
           <span
             key={candidate}
             ref={(el) => {
@@ -228,20 +131,15 @@ const RollingColumn = ({
         <motion.span
           key={wordKey}
           className="absolute inset-0 flex items-center justify-center will-change-transform"
-          style={
-            tint !== undefined && tint !== ""
-              ? {
-                  color: `color-mix(in oklab, ${tint} calc(var(--flash) * 100%), currentColor)`,
-                }
-              : undefined
-          }
-          initial={initial}
-          animate={enter}
-          exit={{
-            rotate: -tilt,
-            transition: { rotate: exitRoll, y: exitRoll },
-            y: exitY,
+          style={{ color: `color-mix(in oklab, ${tint} calc(var(--flash) * 100%), currentColor)` }}
+          initial={{ "--flash": 1, rotate: tilt, y: "-100%" }}
+          animate={{
+            "--flash": 0,
+            rotate: 0,
+            transition: { "--flash": fade, rotate: rollIn, y: rollIn },
+            y: "0%",
           }}
+          exit={{ rotate: -tilt, transition: rollOut, y: "100%" }}
         >
           {glyph(char)}
         </motion.span>
@@ -250,107 +148,71 @@ const RollingColumn = ({
   );
 };
 
-/**
- * Cycles through `words`, rolling each one in/out per-character in a clipped
- * slot — the slot-text vertical roll, rebuilt on motion. Each glyph slides in
- * as the previous one slides out (chasing it by `exitOffset`), with an optional
- * chromatic tint that fades to the resting color once it lands.
- */
-export const RollingText = ({
-  words,
-  interval = 2200,
-  direction = "down",
-  stagger = 0.045,
-  duration = 0.3,
-  exitOffset = 0.05,
-  bounce = 0.6,
-  color,
-  colorFade = 0.28,
-  className,
-}: RollingTextProps) => {
+const columnsOf = (words: readonly string[]) => {
+  const longest = Math.max(...words.map(({ length }) => length));
+
+  return Array.from({ length: longest }, (_, i) => [
+    ...new Set(words.flatMap((word) => word[i] ?? []).map(glyph)),
+  ]);
+};
+
+interface RollingTextProps {
+  /** The colours a word rolls in with, swept across it, before it settles to the text's own. */
+  palette: readonly string[];
+  /** The first is what a screen reader hears, and all there is for someone who asked for less motion. */
+  words: readonly string[];
+}
+
+/** Takes turns with its words, each letter rolling out from under the next. */
+export const RollingText = ({ palette, words }: RollingTextProps) => {
   const [index, setIndex] = useState(0);
-  const reduceMotion = useReducedMotion();
+  const still = useReducedMotion();
 
   useEffect(() => {
-    const id =
-      reduceMotion === true || words.length <= 1
-        ? undefined
-        : setInterval(() => {
-            setIndex((i) => (i + 1) % words.length);
-          }, interval);
+    const timer = still
+      ? undefined
+      : setInterval(() => {
+          setIndex((i) => (i + 1) % words.length);
+        }, WORD_MS);
 
     return () => {
-      clearInterval(id);
+      clearInterval(timer);
     };
-  }, [reduceMotion, words.length, interval]);
+  }, [still, words.length]);
 
-  const columns = useMemo(() => {
-    let len = 0;
-
-    for (const word of words) {
-      len = Math.max(len, word.length);
-    }
-
-    return Array.from({ length: len }, (_, i) =>
-      [
-        ...new Set(
-          words.flatMap((word) => {
-            const candidate = word[i];
-
-            return candidate === undefined ? [] : [candidate];
-          }),
-        ),
-      ].map(glyph),
-    );
-  }, [words]);
-
-  const len = columns.length;
+  const columns = useMemo(() => columnsOf(words), [words]);
   const word = words[index] ?? "";
-  const enterY = direction === "down" ? "-100%" : "100%";
-  const exitY = direction === "down" ? "100%" : "-100%";
 
-  if (reduceMotion === true) {
-    return <span className={cn("inline-flex", className)}>{words[0]}</span>;
+  if (still) {
+    return <span className="inline-flex">{words[0]}</span>;
   }
 
   return (
-    <span className={cn("inline-flex", className)}>
+    <span className="inline-flex">
       <span className="sr-only">{words[0]}</span>
-      {Array.from({ length: len }, (_, i) => (
+      {columns.map((candidates, i) => (
         <RollingColumn
           key={i}
-          candidates={columns[i] ?? []}
+          candidates={candidates}
           char={word[i] ?? ""}
+          delay={i * STAGGER_S}
+          tilt={TILT_DEG * noise(i, 3)}
+          tint={tintAt(palette, i / (columns.length - 1))}
           wordKey={index}
-          enterY={enterY}
-          exitY={exitY}
-          tilt={bounce * 5 * wobble(i, 3)}
-          delay={i * stagger}
-          exitOffset={exitOffset}
-          duration={duration}
-          tint={color?.(i, len)}
-          colorFade={colorFade}
         />
       ))}
     </span>
   );
 };
 
-interface RollingLabelProps {
-  words: string[];
-  index: number;
-  fluid?: boolean;
-  className?: string;
-}
-
 const LABEL_ROLL = { duration: 0.3, ease: EASE };
 
-export const RollingLabel = ({ words, index, fluid = true, className }: RollingLabelProps) => {
-  const reduceMotion = useReducedMotion();
-  const label = words[index] ?? words[0] ?? "";
+/** A label that rolls over to the next, and takes its width. */
+export const RollingLabel = ({ label }: { label: string }) => {
+  const still = useReducedMotion();
   const width = useMotionValue<number | "auto">("auto");
 
-  const measureSizer = useCallback(
+  const measure = useCallback(
     (el: HTMLSpanElement) => {
       const controls = settleWidth(width, el.getBoundingClientRect().width, {
         duration: 0.3,
@@ -364,42 +226,18 @@ export const RollingLabel = ({ words, index, fluid = true, className }: RollingL
     [width],
   );
 
-  if (reduceMotion === true) {
-    return <span className={cn("inline-flex", className)}>{label}</span>;
-  }
-
-  if (!fluid) {
-    return (
-      <span className={cn("relative grid grid-cols-1 [overflow-y:clip]", className)}>
-        {words.map((candidate, i) => (
-          <span key={i} aria-hidden className="invisible" style={{ gridArea: "1 / 1" }}>
-            {candidate}
-          </span>
-        ))}
-        <AnimatePresence initial={false}>
-          <motion.span
-            key={label}
-            className="absolute inset-0 will-change-transform"
-            initial={{ y: "-110%" }}
-            animate={{ y: "0%" }}
-            exit={{ y: "110%" }}
-            transition={LABEL_ROLL}
-          >
-            {label}
-          </motion.span>
-        </AnimatePresence>
-      </span>
-    );
+  if (still) {
+    return <span className="inline-flex">{label}</span>;
   }
 
   return (
     <motion.span
       style={{ width }}
-      className={cn("relative -my-[0.2em] inline-grid py-[0.2em] [overflow:clip]", className)}
+      className="relative -my-[0.2em] inline-grid py-[0.2em] [overflow:clip]"
     >
       <span
         key={label}
-        ref={measureSizer}
+        ref={measure}
         aria-hidden
         className="invisible whitespace-nowrap"
         style={{ gridArea: "1 / 1", justifySelf: "start" }}
@@ -419,5 +257,37 @@ export const RollingLabel = ({ words, index, fluid = true, className }: RollingL
         </motion.span>
       </AnimatePresence>
     </motion.span>
+  );
+};
+
+/** One of several lines, which roll over in a space that fits them all. */
+export const RollingLine = ({ index, lines }: { index: number; lines: readonly string[] }) => {
+  const still = useReducedMotion();
+  const line = lines[index];
+
+  if (still) {
+    return <span className="inline-flex">{line}</span>;
+  }
+
+  return (
+    <span className="relative grid grid-cols-1 [overflow-y:clip]">
+      {lines.map((each) => (
+        <span key={each} aria-hidden className="invisible" style={{ gridArea: "1 / 1" }}>
+          {each}
+        </span>
+      ))}
+      <AnimatePresence initial={false}>
+        <motion.span
+          key={line}
+          className="absolute inset-0 will-change-transform"
+          initial={{ y: "-110%" }}
+          animate={{ y: "0%" }}
+          exit={{ y: "110%" }}
+          transition={LABEL_ROLL}
+        >
+          {line}
+        </motion.span>
+      </AnimatePresence>
+    </span>
   );
 };

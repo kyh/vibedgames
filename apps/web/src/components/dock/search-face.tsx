@@ -43,7 +43,7 @@ export const SearchFace = ({ query, category }: SearchFaceProps) => {
     <search className="block">
       <div
         className={cn(
-          "flex h-12 items-center gap-3 rounded-t-2xl pr-2 pl-4 ring-1 ring-transparent transition-[background-color,box-shadow] duration-100 ring-inset focus-within:ring-white/30",
+          "flex h-12 items-center gap-3 rounded-t-2xl pr-2 pl-3 sm:pl-4 ring-1 ring-transparent transition-[background-color,box-shadow] duration-100 ring-inset focus-within:ring-white/30",
           present && "bg-white/10",
         )}
       >
@@ -63,7 +63,7 @@ export const SearchFace = ({ query, category }: SearchFaceProps) => {
       <motion.fieldset
         layoutScroll
         aria-label="Category"
-        className="no-scrollbar flex min-w-0 overflow-x-auto p-1.5 sm:gap-1"
+        className="no-scrollbar max-sm:scroll-fade-e flex min-w-0 overflow-x-auto p-1.5 sm:gap-1"
       >
         {[undefined, ...GAME_CATEGORIES].map((option) => (
           <button

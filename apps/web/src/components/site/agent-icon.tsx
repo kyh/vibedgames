@@ -23,7 +23,7 @@ export const AgentIcon = () => {
     <span
       ref={ref}
       aria-hidden
-      className="relative mr-[0.16em] inline-grid size-[0.86em] -translate-y-[0.06em] overflow-hidden rounded-[0.22em] align-middle"
+      className="relative mr-[0.16em] inline-grid size-[0.86em] -translate-y-[0.09em] overflow-hidden rounded-[0.22em] align-middle"
     >
       <AnimatePresence initial={false}>
         <motion.span

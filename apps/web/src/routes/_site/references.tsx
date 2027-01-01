@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useReducer, useRef, useState } from "react";
 import type {
   ListedReference,
   ReferenceDetail as Detail,
@@ -11,45 +11,32 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@repo/ui/components/empty";
-import { createFileRoute, useMatch, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useMatch, useRouter } from "@tanstack/react-router";
 import { AnimatePresence, useMotionValue, useTransform } from "motion/react";
 import { z } from "zod";
 
 import { useDock } from "#/components/dock/dock-provider.tsx";
 import { ReferenceDetail } from "#/components/references/reference-detail.tsx";
 import { ReferenceGrid } from "#/components/references/reference-grid.tsx";
+import { liftedOf, stageAt, stageReducer } from "#/components/references/stage.ts";
 import { cardOf } from "#/components/references/use-flight.ts";
 import { useLibrary } from "#/components/references/use-library.ts";
 import { useOpenReference } from "#/components/references/use-open-reference.ts";
 import { BrowsePage } from "#/components/site/site-page.tsx";
 import { referencesDoc } from "#/content/references.ts";
 
-const useLifted = (opened: string | undefined, references: ListedReference[] | undefined) => {
-  const known = references?.find(({ id }) => id === opened);
+const useStage = (opened: string | undefined, references: ListedReference[] | undefined) => {
+  const [stage, dispatch] = useReducer(stageReducer, opened, stageAt);
 
-  const [lifted, setLifted] = useState({
-    fromGrid: false,
-    id: opened,
-    open: opened !== undefined,
-    outline: known,
-  });
-
-  const open = opened !== undefined;
-
-  if (open !== lifted.open || (open && opened !== lifted.id)) {
-    setLifted({
-      fromGrid: lifted.fromGrid || (open && !lifted.open),
-      id: opened ?? lifted.id,
-      open,
-      outline: known,
-    });
+  if (opened === undefined && stage.at === "open") {
+    dispatch({ type: "closed" });
   }
 
-  const drop = useCallback(() => {
-    setLifted((now) => (now.open ? now : { ...now, id: undefined }));
-  }, []);
+  if (opened !== undefined && (stage.at !== "open" || stage.id !== opened)) {
+    dispatch({ id: opened, outline: references?.find(({ id }) => id === opened), type: "opened" });
+  }
 
-  return { ...lifted, drop };
+  return [stage, dispatch] as const;
 };
 
 const around = (
@@ -73,6 +60,22 @@ const NothingAdded = ({ failed }: { failed: boolean }) => (
       </EmptyDescription>
     </EmptyHeader>
   </Empty>
+);
+
+const CouldNotOpen = () => (
+  <BrowsePage>
+    <Empty className="min-h-[60svh]">
+      <EmptyHeader>
+        <EmptyTitle>Couldn’t open this reference</EmptyTitle>
+        <EmptyDescription>Try reloading the page.</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button variant="secondary" nativeButton={false} render={<Link to="/references" search />}>
+          Show all references
+        </Button>
+      </EmptyContent>
+    </Empty>
+  </BrowsePage>
 );
 
 const NoMatches = ({ onClear }: { onClear: () => void }) => (
@@ -115,7 +118,8 @@ const ReferencesPage = () => {
   const feedRef = useRef<HTMLElement>(null);
 
   const opened = useOpenReference();
-  const { drop, fromGrid, id: lifted, outline: remembered } = useLifted(opened, references);
+  const [stage, dispatch] = useStage(opened, references);
+  const lifted = liftedOf(stage);
   const match = useMatch({ from: "/_site/references/$id", shouldThrow: false });
   const detail = match?.loaderData?.id === opened ? match?.loaderData : undefined;
 
@@ -125,33 +129,30 @@ const ReferencesPage = () => {
   const { next, outline, previous } = around(
     references ?? [],
     opened,
-    detail ?? (remembered?.id === opened ? remembered : undefined),
+    detail ?? (stage.at === "open" ? stage.outline : undefined),
   );
 
   const learnAspect = useCallback((id: string, aspect: number) => {
     setAspects((known) => (known.get(id) === aspect ? known : new Map(known).set(id, aspect)));
   }, []);
 
-  const close = useCallback(() => {
-    if (fromGrid) {
+  const close = () => {
+    if (stage.at === "open" && stage.fromGrid) {
       router.history.back();
     } else {
       void navigate({ replace: true, resetScroll: false, search: true, to: "/references" });
     }
-  }, [fromGrid, navigate, router]);
+  };
 
-  const step = useCallback(
-    (id: string) => {
-      void navigate({
-        params: { id },
-        replace: true,
-        resetScroll: false,
-        search: true,
-        to: "/references/$id",
-      });
-    },
-    [navigate],
-  );
+  const step = (id: string) => {
+    void navigate({
+      params: { id },
+      replace: true,
+      resetScroll: false,
+      search: true,
+      to: "/references/$id",
+    });
+  };
 
   const showAll = () => {
     void navigate({
@@ -161,6 +162,10 @@ const ReferencesPage = () => {
     });
     restartSearch();
   };
+
+  if (opened !== undefined && !outline && match?.status === "error") {
+    return <CouldNotOpen />;
+  }
 
   return (
     <div className="relative overflow-x-clip [--panel:0rem] lg:[--panel:21rem]">
@@ -184,7 +189,7 @@ const ReferencesPage = () => {
             cardOf(feedRef.current, lifted)?.querySelector("a")?.focus({ preventScroll: true });
           }
 
-          drop();
+          dispatch({ type: "landed" });
         }}
       >
         {opened !== undefined && outline && (

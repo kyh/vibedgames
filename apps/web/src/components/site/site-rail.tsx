@@ -5,10 +5,10 @@ import { motion } from "motion/react";
 import { Logo } from "@repo/ui/components/logo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/components/tooltip";
 
-import type { Account } from "#/components/site/account-menu.tsx";
+import type { Account } from "#/components/site/account.ts";
 import { AccountMenu } from "#/components/site/account-menu.tsx";
 import { gameChromeMotion } from "#/components/game/game-chrome.tsx";
-import { PageSheet } from "#/components/site/page-sheet.tsx";
+import { SiteSheet } from "#/components/site/site-sheet.tsx";
 import type { SiteTab } from "#/components/site/site-tabs.ts";
 import { useSiteTabs } from "#/components/site/site-tabs.ts";
 import { usePathname } from "#/lib/use-game-param.ts";
@@ -57,12 +57,22 @@ interface SiteRailProps {
   titleHidden?: boolean;
 }
 
+const HomeLink = () => (
+  <Link
+    to="/discover"
+    aria-label="Vibedgames"
+    className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+  >
+    <Logo className="h-4.5 w-auto md:h-4" />
+  </Link>
+);
+
 /**
- * The site's one navigation: a left rail with the logo on top, the three tabs
- * centred on their own glass and the account at the bottom. The page title
- * sits beside the logo and scrolls away with the content. Below `md`
- * (the boundary `useIsMobile` shares) the rail lies down into a top bar, whose
- * title opens the tabs as a {@link PageSheet}.
+ * The site's one navigation. From `md` up it is a rail down the left: the logo on
+ * top, the three tabs centred on their own glass and the account at the bottom, with
+ * the page title beside the logo, scrolling away with the content. Below `md` it is a
+ * pill floating over the page: the logo and the title, which opens all of that as a
+ * {@link SiteSheet}.
  */
 export const SiteRail = ({
   title,
@@ -75,41 +85,36 @@ export const SiteRail = ({
   const activeIndex = tabs.findIndex((tab) => tab.to === pathname);
   const chromeMotion = gameChromeMotion(hidden, { x: -24 });
 
-  // WARNING: animate these, never the header: its transform would re-anchor the fixed rail.
   return (
-    <header className="absolute top-0 left-0 z-20">
+    <header>
+      <motion.div
+        {...chromeMotion}
+        className="nav-surface fixed inset-x-4 top-3 z-20 flex w-fit rounded-full pl-1 md:hidden"
+      >
+        <HomeLink />
+        <SiteSheet title={title} tabs={tabs} account={account} />
+      </motion.div>
       <motion.p
         {...gameChromeMotion(hidden || titleHidden, { x: -24 })}
-        className="text-muted-foreground absolute left-rail top-0 hidden h-rail items-center text-sm whitespace-nowrap md:flex"
+        className="text-muted-foreground absolute top-0 left-rail z-20 hidden h-rail items-center px-4 text-sm whitespace-nowrap md:flex"
       >
-        <span className="px-4">{title}</span>
+        {title}
       </motion.p>
       <motion.div
         {...chromeMotion}
-        className="max-md:nav-surface md:w-rail fixed inset-x-0 top-0 flex h-rail items-center px-2 md:right-auto md:h-svh md:flex-col md:justify-between md:px-0 md:pt-2 md:pb-4"
+        className="fixed top-0 left-0 z-20 hidden h-svh w-rail flex-col items-center justify-between pt-2 pb-4 md:flex"
       >
-        <Link
-          to="/discover"
-          aria-label="Vibedgames"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30"
-        >
-          <Logo className="h-4.5 w-auto md:h-4" />
-        </Link>
-        <div className="flex min-w-0 flex-1 md:hidden">
-          <PageSheet title={title} tabs={tabs} />
-        </div>
+        <HomeLink />
         <nav
           aria-label="Main"
-          className="nav-surface relative hidden flex-col gap-1.5 rounded-full p-1 md:flex"
+          className="nav-surface relative flex flex-col gap-1.5 rounded-full p-1"
         >
           <TabHighlight index={activeIndex} />
           {tabs.map((tab) => (
             <RailTab key={tab.to} {...tab} />
           ))}
         </nav>
-        <div className="shrink-0">
-          <AccountMenu account={account} />
-        </div>
+        <AccountMenu account={account} />
       </motion.div>
     </header>
   );

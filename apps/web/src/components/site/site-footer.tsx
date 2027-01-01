@@ -46,15 +46,15 @@ export const SiteFooter = ({ current }: { current: string }) => (
     <nav aria-label="Site" className="grid grid-cols-2 gap-x-14 gap-y-10 sm:grid-cols-3">
       {COLUMNS.map(({ heading, links }) => (
         <div key={heading}>
-          <p className="text-foreground/40 font-medium">{heading}</p>
-          <ul className="mt-2.5 space-y-2">
+          <p className="text-foreground/50 font-medium">{heading}</p>
+          <ul className="mt-1.5">
             {links.map(({ href, label }) => (
               <li key={href}>
                 <a
                   href={href}
                   aria-current={href === current ? "page" : undefined}
                   rel={isInternal(href) ? undefined : "noopener noreferrer"}
-                  className="hover:text-foreground aria-[current=page]:text-foreground transition-colors"
+                  className="hover:text-foreground inline-block py-1 aria-[current=page]:text-foreground transition-colors"
                 >
                   {label}
                 </a>

@@ -5,19 +5,21 @@ import { Input } from "@repo/ui/components/input";
 
 import { authClient } from "#/auth/client.ts";
 import { AuthHeader } from "#/components/auth/auth-screen.tsx";
+import { AnswerButtons } from "#/components/oauth/answer-buttons.tsx";
 import { ScopeList } from "#/components/oauth/scope-list.tsx";
 import { useAnswer } from "#/lib/use-answer.ts";
+
+interface PendingRequest {
+  account: string;
+  clientName: string | null;
+  scopes: string[];
+  userCode: string;
+}
 
 type DeviceRequest =
   | { state: "enter" }
   | { state: "expired" | "unknown" | "used"; userCode: string }
-  | {
-      account: string;
-      clientName: string | null;
-      scopes: string[];
-      state: "pending";
-      userCode: string;
-    };
+  | ({ state: "pending" } & PendingRequest);
 
 const NOTICES = {
   expired: "That code has expired. Run vg login again for a new one.",
@@ -68,6 +70,44 @@ const EnterCode = ({ initialCode = "", notice }: { initialCode?: string; notice?
   );
 };
 
+const AnswerRequest = ({ account, clientName, scopes, userCode }: PendingRequest) => {
+  const { answered, ...request } = useAnswer(async (answer) =>
+    answer === "accept"
+      ? await authClient.device.approve({ userCode })
+      : await authClient.device.deny({ userCode }),
+  );
+
+  if (answered !== null) {
+    return (
+      <AuthHeader title={answered === "accept" ? "Device connected" : "Request denied"}>
+        {answered === "accept"
+          ? "Return to your terminal; you can close this window."
+          : "Nothing was connected. You can close this window."}
+      </AuthHeader>
+    );
+  }
+
+  const name = clientName ?? "A device";
+
+  return (
+    <div className="grid gap-6">
+      <AuthHeader title={`Connect ${name}`}>
+        Signed in as <span className="text-foreground select-text">{account}</span>
+      </AuthHeader>
+      <div className="grid gap-3">
+        <code className="bg-secondary rounded-md py-3 pl-[0.3em] text-center font-mono text-2xl tracking-[0.3em] select-text">
+          {userCode}
+        </code>
+        <p className="text-center text-sm">
+          Approve only if you started this from your own terminal and it shows this code.
+        </p>
+      </div>
+      <ScopeList name={name} scopes={scopes} />
+      <AnswerButtons accept="Approve" answered={answered} {...request} />
+    </div>
+  );
+};
+
 /**
  * Approve or deny a device code the signed-in person claimed by opening it.
  * The code is shown large so it can be matched against the terminal: anyone
@@ -75,79 +115,19 @@ const EnterCode = ({ initialCode = "", notice }: { initialCode?: string; notice?
  * approve (RFC 8628 §5.4).
  */
 export const DeviceApproval = ({ request }: { request: DeviceRequest }) => {
-  const userCode = request.state === "pending" ? request.userCode : "";
-
-  const { answer, answered, sending } = useAnswer(async (choice: "approve" | "deny") =>
-    choice === "approve"
-      ? await authClient.device.approve({ userCode })
-      : await authClient.device.deny({ userCode }),
-  );
-
   if (request.state === "enter") {
     return <EnterCode />;
   }
 
-  if (request.state !== "pending") {
-    return (
-      <EnterCode
-        key={request.userCode}
-        initialCode={request.userCode}
-        notice={NOTICES[request.state]}
-      />
-    );
+  if (request.state === "pending") {
+    return <AnswerRequest {...request} />;
   }
-
-  if (answered !== null) {
-    return (
-      <AuthHeader title={answered === "approve" ? "Device connected" : "Request denied"}>
-        {answered === "approve"
-          ? "Return to your terminal; you can close this window."
-          : "Nothing was connected. You can close this window."}
-      </AuthHeader>
-    );
-  }
-
-  const name = request.clientName ?? "A device";
 
   return (
-    <div className="grid gap-6">
-      <AuthHeader title={`Connect ${name}`}>
-        Signed in as <span className="text-foreground select-text">{request.account}</span>
-      </AuthHeader>
-      <div className="grid gap-3">
-        <code className="bg-secondary rounded-md py-3 pl-[0.3em] text-center font-mono text-2xl tracking-[0.3em] select-text">
-          {request.userCode}
-        </code>
-        <p className="text-center text-sm">
-          Approve only if you started this from your own terminal and it shows this code.
-        </p>
-      </div>
-      <ScopeList name={name} scopes={request.scopes} />
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          size="form"
-          loading={sending === "deny"}
-          disabled={sending !== null}
-          onClick={() => {
-            answer("deny");
-          }}
-        >
-          Deny
-        </Button>
-        <Button
-          type="button"
-          size="form"
-          loading={sending === "approve"}
-          disabled={sending !== null}
-          onClick={() => {
-            answer("approve");
-          }}
-        >
-          Approve
-        </Button>
-      </div>
-    </div>
+    <EnterCode
+      key={request.userCode}
+      initialCode={request.userCode}
+      notice={NOTICES[request.state]}
+    />
   );
 };

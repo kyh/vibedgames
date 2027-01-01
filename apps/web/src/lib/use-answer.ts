@@ -3,13 +3,15 @@ import { useMutation } from "@tanstack/react-query";
 
 import { authFailureOf } from "#/auth/auth-failure.ts";
 
+/** What someone said to a request to connect. */
+export type Answer = "accept" | "deny";
+
 /**
- * One answer to a request a person was asked (approve or deny a device, allow
- * or deny an app). `answer` sends it unless one is already sending or sent;
+ * One answer to a request to connect a device or an app. `answer` sends it unless one is already sending or sent;
  * a `send` that throws says why and asks again. `sending` names the answer in
  * flight, `answered` the one that landed, each null otherwise.
  */
-export const useAnswer = <A extends string, R>(send: (answer: A) => Promise<R>) => {
+export const useAnswer = <R>(send: (answer: Answer) => Promise<R>) => {
   const { isPending, isSuccess, mutate, variables } = useMutation({
     mutationFn: send,
     networkMode: "always",
@@ -19,7 +21,7 @@ export const useAnswer = <A extends string, R>(send: (answer: A) => Promise<R>) 
   });
 
   return {
-    answer: (answer: A) => {
+    answer: (answer: Answer) => {
       if (!isPending && !isSuccess) {
         mutate(answer);
       }

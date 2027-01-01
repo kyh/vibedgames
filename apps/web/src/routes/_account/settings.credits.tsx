@@ -18,6 +18,9 @@ const CreditsPage = () => {
           void navigate({ replace: true, search: (prev) => ({ ...prev, code: undefined }) });
         }
       }}
+      onPurchaseLanded={() => {
+        void navigate({ replace: true, search: (prev) => ({ ...prev, purchase: undefined }) });
+      }}
     />
   );
 };

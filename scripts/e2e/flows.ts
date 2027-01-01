@@ -182,7 +182,7 @@ const signInAsAdmin = async (page: Page, baseUrl: string) => {
 /** Every flow `pnpm e2e` can drive, by name. `pnpm e2e --list` prints this map. */
 export const FLOWS = {
   "api-key": {
-    files: [`${SETTINGS}/api-key-settings.tsx`],
+    files: [`${SETTINGS}/api-key-settings.tsx`, "apps/web/src/components/account/form-dialog.tsx"],
     route: "/settings/api-keys",
     run: async ({ page, stamp }) => {
       const name = `e2e-${stamp}`;
@@ -207,6 +207,7 @@ export const FLOWS = {
     files: [
       "apps/web/src/routes/oauth/consent.tsx",
       "apps/web/src/components/oauth/oauth-consent.tsx",
+      "apps/web/src/components/oauth/answer-buttons.tsx",
       "apps/web/src/lib/use-answer.ts",
       `${SETTINGS}/connected-apps-settings.tsx`,
     ],
@@ -262,6 +263,7 @@ export const FLOWS = {
     files: [
       "apps/web/src/routes/device.tsx",
       "apps/web/src/components/oauth/device-approval.tsx",
+      "apps/web/src/components/oauth/answer-buttons.tsx",
       "apps/web/src/lib/use-answer.ts",
     ],
     route: "/device",
@@ -411,6 +413,7 @@ export const FLOWS = {
       "apps/web/src/auth/auth-failure.ts",
       "apps/web/src/auth/sign-in-code.ts",
       "apps/web/src/components/site/account-menu.tsx",
+      "apps/web/src/components/site/account.ts",
     ],
     route: "/auth/login",
     run: async ({ page }) => {
@@ -542,7 +545,7 @@ export const FLOWS = {
   "credit-code": {
     files: [
       "apps/web/src/components/admin/invite-admin.tsx",
-      "apps/web/src/components/account/copy-dialog.tsx",
+      "apps/web/src/components/account/form-dialog.tsx",
     ],
     route: "/references",
     run: async ({ baseUrl, page }) => {
@@ -567,6 +570,36 @@ export const FLOWS = {
     },
     signsInItself: true,
     summary: "Create a credit code as an admin, get its link, then revoke it",
+  },
+  "grant-credits": {
+    files: [
+      "apps/web/src/components/admin/user-admin.tsx",
+      "apps/web/src/components/account/form-dialog.tsx",
+    ],
+    route: "/references",
+    run: async ({ baseUrl, page, stamp }) => {
+      const email = `e2e-${stamp}@example.com`;
+      await signInAsAdmin(page, baseUrl);
+      await page.goto(`${baseUrl}/admin`, { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Add user" }).click();
+      const form = page.getByRole("dialog");
+      await form.getByRole("textbox", { name: "Name" }).fill(`E2E ${stamp}`);
+      await form.getByRole("textbox", { name: "Email" }).fill(email);
+      await form.getByRole("button", { name: "Add user" }).click();
+      const added = await see(page, "User added");
+
+      const row = page.getByRole("listitem").filter({ hasText: email });
+      await row
+        .getByRole("button", { name: `Grant credits to ${email}` })
+        .click({ timeout: SEEN_WITHIN_MS });
+      await form.getByRole("spinbutton", { name: "Amount (USD)" }).fill("7.5");
+      await form.getByRole("button", { name: "Grant" }).click();
+      await row.getByText("$7.50").waitFor({ timeout: SEEN_WITHIN_MS });
+
+      return [added, `${email} has $7.50`];
+    },
+    signsInItself: true,
+    summary: "Add a user as an admin, then grant them credits",
   },
   source: {
     files: [
@@ -638,6 +671,8 @@ export const FLOWS = {
       "apps/web/src/components/references/use-library.ts",
       "apps/web/src/components/references/reference-grid.tsx",
       "apps/web/src/components/references/reference-detail.tsx",
+      "apps/web/src/components/references/reference-panel.tsx",
+      "apps/web/src/components/references/stage.ts",
       "apps/web/src/routes/_site/references.$id.tsx",
       "packages/service/src/references/reference-prefabs.ts",
       "packages/service/src/references/reference-store.ts",

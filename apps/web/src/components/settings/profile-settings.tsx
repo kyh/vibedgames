@@ -6,7 +6,7 @@ import { useMutation } from "@tanstack/react-query";
 
 import { AccountPage } from "#/components/account/account-page.tsx";
 import { FormField } from "#/components/account/form-field.tsx";
-import type { ShellUser } from "#/components/site/account-menu.tsx";
+import type { ShellUser } from "#/components/site/account.ts";
 import { authFailureOf } from "#/auth/auth-failure.ts";
 import { authClient } from "#/auth/client.ts";
 
@@ -43,7 +43,6 @@ export const ProfileSettings = ({ user }: { user: ShellUser }) => {
         }}
       >
         <FormField
-          id="profile-name"
           label="Name"
           type="text"
           required
@@ -53,19 +52,14 @@ export const ProfileSettings = ({ user }: { user: ShellUser }) => {
             setName(e.target.value);
           }}
         />
-        <div>
-          <FormField
-            id="profile-email"
-            label="Email"
-            type="email"
-            readOnly
-            aria-readonly
-            value={user.email}
-          />
-          <p className="text-muted-foreground mt-2 text-xs">
-            You sign in with your email, so it can’t be changed.
-          </p>
-        </div>
+        <FormField
+          label="Email"
+          type="email"
+          readOnly
+          aria-readonly
+          value={user.email}
+          hint="You sign in with your email, so it can’t be changed."
+        />
         <Button type="submit" loading={save.isPending} disabled={!dirty}>
           Save
         </Button>

@@ -7,11 +7,14 @@ import { cn } from "cn";
 import { Button } from "#/components/button.tsx";
 import { XIcon } from "lucide-react";
 
-const Dialog = ({ ...props }: DialogPrimitive.Root.Props) => (
+/** Opens and closes a {@link Dialog} from outside it, and hands it what it is about. */
+const createDialogHandle = DialogPrimitive.createHandle;
+
+const Dialog = <Payload,>({ ...props }: DialogPrimitive.Root.Props<Payload>) => (
   <DialogPrimitive.Root data-slot="dialog" {...props} />
 );
 
-const DialogTrigger = ({ ...props }: DialogPrimitive.Trigger.Props) => (
+const DialogTrigger = <Payload,>({ ...props }: DialogPrimitive.Trigger.Props<Payload>) => (
   <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
 );
 
@@ -110,6 +113,7 @@ const DialogDescription = ({ className, ...props }: DialogPrimitive.Description.
 );
 
 export {
+  createDialogHandle,
   Dialog,
   DialogClose,
   DialogContent,

@@ -1,57 +1,23 @@
-import { useEffect, useState } from "react";
-import { useReducedMotion } from "motion/react";
-import type { LucideProps } from "lucide-react";
-import {
-  CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  CopyIcon,
-  PauseIcon,
-  PlayIcon,
-  PlusIcon,
-} from "lucide-react";
+import { useEffect, useReducer, useState } from "react";
+import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlusIcon } from "lucide-react";
 
 import { Button } from "@repo/ui/components/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 import { cn } from "cn";
 
 import type { FeaturedGame } from "#/components/game/data.ts";
 import { featuredGames, gameUrl } from "#/components/game/data.ts";
 import { CARD, CardTile, Text } from "#/components/site/prose.tsx";
 import { SectionAction } from "#/components/site/section-action.tsx";
+import { reelReducer } from "#/components/site/showcase-reel.ts";
 import { CardGrid, SectionTitle, SitePage } from "#/components/site/site-page.tsx";
+import { CopyGlyph } from "#/components/ui/copy-button.tsx";
+import { PlayIcon } from "#/components/ui/play-icon.tsx";
 import type { Landing, PromptCard, SetupOption } from "#/lib/landing.ts";
 import type { Card } from "#/lib/doc.ts";
 import { headingId } from "#/lib/doc.ts";
+import { useReducedMotion } from "#/lib/reduced-motion.ts";
 import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
-
-const CopyGlyph = ({ copied, ...props }: { copied: boolean } & LucideProps) =>
-  copied ? <CheckIcon {...props} /> : <CopyIcon {...props} />;
-
-/** A button that copies `text`, and says so for two seconds. */
-export const CopyButton = ({
-  text,
-  label,
-  copiedLabel,
-  toast,
-}: {
-  text: string;
-  label: string;
-  copiedLabel: string;
-  toast: string;
-}) => {
-  const { copied, copy } = useCopyToClipboard({ successToast: toast });
-
-  return (
-    <Button
-      onClick={() => {
-        copy(text);
-      }}
-    >
-      {copied === null ? label : copiedLabel}
-      <CopyGlyph data-icon="inline-end" copied={copied !== null} />
-    </Button>
-  );
-};
 
 const CHIP_TONES = {
   default: "bg-foreground text-background",
@@ -70,7 +36,7 @@ export const TitleChip = ({
   <span
     aria-hidden
     className={cn(
-      "mr-[0.06em] ml-[0.2em] inline-flex h-[0.86em] min-w-[0.86em] -translate-y-[0.06em] items-center justify-center gap-[0.12em] rounded-[0.22em] px-[0.14em] align-middle shadow-rim [&_svg]:size-[0.5em]",
+      "mr-[0.06em] ml-[0.2em] inline-flex h-[0.86em] min-w-[0.86em] -translate-y-[0.09em] items-center justify-center gap-[0.12em] rounded-[0.22em] px-[0.14em] align-middle shadow-rim [&_svg]:size-[0.5em]",
       CHIP_TONES[tone],
     )}
   >
@@ -88,6 +54,8 @@ const SHOWCASE_SLUGS = new Set([
 ]);
 
 const SHOWCASE_GAMES = featuredGames.filter((game) => SHOWCASE_SLUGS.has(game.slug));
+
+const turnReel = reelReducer(SHOWCASE_GAMES.length);
 
 const CYCLE_MS = 6000;
 
@@ -134,31 +102,24 @@ const GalleryTile = ({
  * playing their clips.
  */
 export const Showcase = ({ ask, used }: { ask: string; used: string }) => {
-  const reduceMotion = useReducedMotion() ?? false;
-  const [index, setIndex] = useState(0);
-  const [advancing, setAdvancing] = useState(true);
-  const [paused, setPaused] = useState(false);
-  const playing = !paused && !reduceMotion;
+  const still = useReducedMotion();
+  const [{ index, mode }, dispatch] = useReducer(turnReel, { index: 0, mode: "auto" });
+  const playing = mode !== "paused" && !still;
+  const turning = mode === "auto" && !still;
   const count = SHOWCASE_GAMES.length;
   const game = SHOWCASE_GAMES[index];
 
   useEffect(() => {
-    const timer =
-      !playing || !advancing
-        ? undefined
-        : setInterval(() => {
-            setIndex((i) => (i + 1) % count);
-          }, CYCLE_MS);
+    const timer = turning
+      ? setInterval(() => {
+          dispatch({ type: "turned" });
+        }, CYCLE_MS)
+      : undefined;
 
     return () => {
       clearInterval(timer);
     };
-  }, [playing, advancing, count]);
-
-  const step = (by: number) => {
-    setAdvancing(false);
-    setIndex((i) => (i + by + count) % count);
-  };
+  }, [turning]);
 
   return (
     <figure className="relative mt-20 overflow-hidden rounded-2xl sm:mt-24">
@@ -189,27 +150,30 @@ export const Showcase = ({ ask, used }: { ask: string; used: string }) => {
             <span className="min-w-0 truncate">
               Made with Vibedgames: <span className="text-foreground">{game?.name ?? ""}</span>
             </span>
-            <span className="flex shrink-0 items-center gap-1">
-              {!reduceMotion && (
+            <span className="flex shrink-0 items-center">
+              {!still && (
                 <button
                   type="button"
-                  aria-label={paused ? "Play clips" : "Pause clips"}
+                  aria-label={mode === "paused" ? "Play clips" : "Pause clips"}
                   onClick={() => {
-                    setPaused(!paused);
-                    setAdvancing(paused);
+                    dispatch({ type: "toggled" });
                   }}
-                  className="hover:text-foreground rounded p-1 transition-colors"
+                  className="hover:text-foreground rounded p-1.5 transition-colors"
                 >
-                  {paused ? <PlayIcon className="size-3.5" /> : <PauseIcon className="size-3.5" />}
+                  {mode === "paused" ? (
+                    <PlayIcon className="size-3.5" />
+                  ) : (
+                    <PauseIcon className="size-3.5" />
+                  )}
                 </button>
               )}
               <button
                 type="button"
                 aria-label="Previous game"
                 onClick={() => {
-                  step(-1);
+                  dispatch({ by: -1, type: "stepped" });
                 }}
-                className="hover:text-foreground rounded p-1 transition-colors"
+                className="hover:text-foreground rounded p-1.5 transition-colors"
               >
                 <ChevronLeftIcon className="size-3.5" />
               </button>
@@ -220,9 +184,9 @@ export const Showcase = ({ ask, used }: { ask: string; used: string }) => {
                 type="button"
                 aria-label="Next game"
                 onClick={() => {
-                  step(1);
+                  dispatch({ by: 1, type: "stepped" });
                 }}
-                className="hover:text-foreground rounded p-1 transition-colors"
+                className="hover:text-foreground rounded p-1.5 transition-colors"
               >
                 <ChevronRightIcon className="size-3.5" />
               </button>
@@ -305,10 +269,9 @@ const PromptTile = ({ card }: { card: PromptCard }) => {
     >
       <span className="text-muted-foreground flex w-full items-center justify-between text-sm">
         {card.label}
-        <CopyGlyph
-          copied={copied !== null}
-          className="size-4 opacity-60 transition-opacity group-hover:opacity-100"
-        />
+        <span className="opacity-60 transition-opacity group-hover:opacity-100">
+          <CopyGlyph copied={copied} className="size-4" />
+        </span>
       </span>
       <span className="text-sm leading-relaxed">{card.prompt}</span>
     </button>
@@ -357,8 +320,8 @@ const CodePanel = ({ option }: { option: SetupOption }) => {
           }}
           className="hover:text-foreground text-foreground/90 flex items-center gap-1.5 transition-colors"
         >
-          <CopyGlyph copied={copied !== null} className="size-3.5" />
-          {copied === null ? "Copy" : "Copied"}
+          <CopyGlyph copied={copied} className="size-3.5" />
+          {copied ? "Copied" : "Copy"}
         </button>
       </div>
       <pre className="flex-1 p-5 font-code text-(length:--text-ui) leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
@@ -389,44 +352,44 @@ const Setup = ({ setup, actions }: { setup: Landing["setup"]; actions?: React.Re
 
   return (
     <Section heading={setup.heading} docHeading={setup.docHeading}>
-      {setup.options.length > 1 && (
-        <div role="tablist" aria-label="Set up with" className="mb-4 flex flex-wrap gap-1.5">
-          {setup.options.map((o) => (
-            <Button
-              key={o.id}
-              role="tab"
-              size="sm"
-              variant={o.id === option.id ? "secondary" : "ghost"}
-              aria-selected={o.id === option.id}
-              onClick={() => {
-                setSelected(o.id);
-              }}
-            >
-              {o.name}
-            </Button>
-          ))}
-        </div>
-      )}
-      <div role="tabpanel" className="grid gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)]">
-        <ol className="flex flex-col gap-3">
-          {option.steps.map((step, i) => (
-            <li key={step} className={cn(CARD, "flex gap-3.5 p-6")}>
-              <span className="bg-secondary flex size-6 shrink-0 items-center justify-center rounded-full text-xs tabular-nums">
-                {i + 1}
-              </span>
-              <p className="text-muted-foreground pt-0.5 text-sm leading-relaxed">
-                <Text text={step} />
-              </p>
-            </li>
-          ))}
-          {option.note !== undefined && (
-            <li className="text-muted-foreground px-1 text-xs leading-relaxed">
-              <Text text={option.note} />
-            </li>
-          )}
-        </ol>
-        <CodePanel option={option} />
-      </div>
+      <Tabs value={option.id} onValueChange={setSelected}>
+        {setup.options.length > 1 && (
+          <TabsList aria-label="Set up with" className="mb-4">
+            {setup.options.map(({ id, name }) => (
+              <TabsTrigger
+                key={id}
+                value={id}
+                render={<Button size="sm" variant={id === option.id ? "secondary" : "ghost"} />}
+              >
+                {name}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        )}
+        <TabsContent
+          value={option.id}
+          className="grid gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)]"
+        >
+          <ol className="flex flex-col gap-3">
+            {option.steps.map((step, i) => (
+              <li key={step} className={cn(CARD, "flex gap-3.5 p-6")}>
+                <span className="bg-secondary flex size-6 shrink-0 items-center justify-center rounded-full text-xs tabular-nums">
+                  {i + 1}
+                </span>
+                <p className="text-muted-foreground pt-0.5 text-sm leading-relaxed">
+                  <Text text={step} />
+                </p>
+              </li>
+            ))}
+            {option.note !== undefined && (
+              <li className="text-muted-foreground px-1 text-xs leading-relaxed">
+                <Text text={option.note} />
+              </li>
+            )}
+          </ol>
+          <CodePanel option={option} />
+        </TabsContent>
+      </Tabs>
       {actions === undefined ? null : <div className="mt-8 flex flex-wrap gap-2">{actions}</div>}
     </Section>
   );

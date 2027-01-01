@@ -362,40 +362,41 @@ const Welcome = ({ invite }: { invite?: string }) => (
   </AuthHeader>
 );
 
+type Step = { at: "claude" } | { at: "welcome" } | { at: "code"; email: string };
+
 /** Signs in or up: a social provider, or an email address and the code sent to it. */
 export const AuthForm = () => {
   const { socialProviders } = authRoute.useLoaderData();
   const search = authRoute.useSearch();
   const callbackUrl = creditCodeCallback(search.invite) ?? search.callbackUrl;
-  const [email, setEmail] = useState<string>();
 
-  const [claudeOnly, setClaudeOnly] = useState(() =>
-    opensOnClaude(search.idp_hint, socialProviders.includes("claude")),
-  );
+  const [step, setStep] = useState<Step>(() => ({
+    at: opensOnClaude(search.idp_hint, socialProviders.includes("claude")) ? "claude" : "welcome",
+  }));
 
   const failure = signInFailureOf(search.error);
 
-  if (claudeOnly) {
+  if (step.at === "claude") {
     return (
       <div className="grid gap-6">
         <ClaudeOnly
           callbackUrl={callbackUrl}
           failure={failure}
           onElsewhere={() => {
-            setClaudeOnly(false);
+            setStep({ at: "welcome" });
           }}
         />
       </div>
     );
   }
 
-  if (email !== undefined) {
+  if (step.at === "code") {
     return (
       <CodeStep
-        email={email}
+        email={step.email}
         callbackUrl={callbackUrl}
         onBack={() => {
-          setEmail(undefined);
+          setStep({ at: "welcome" });
         }}
       />
     );
@@ -414,7 +415,9 @@ export const AuthForm = () => {
         )}
         <EmailStep
           variant={socialProviders.length === 0 ? "default" : "secondary"}
-          onSent={setEmail}
+          onSent={(email) => {
+            setStep({ at: "code", email });
+          }}
         />
       </div>
       <LegalLinks />

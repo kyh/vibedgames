@@ -1,12 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "cn";
-import { CheckIcon, CopyIcon, Gamepad2Icon } from "lucide-react";
+import { Gamepad2Icon } from "lucide-react";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { useRef } from "react";
 
 import { alertDialog } from "@repo/ui/lib/alert-dialog";
-import { Button } from "@repo/ui/components/button";
 import {
   Empty,
   EmptyContent,
@@ -18,50 +17,39 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { toast } from "@repo/ui/components/toast-queue";
 
 import { AccountPage } from "#/components/account/account-page.tsx";
+import { LoadFailed } from "#/components/account/load-failed.tsx";
 import { BlankCartridge } from "#/components/cartridge/blank-cartridge.tsx";
 import { CartridgeShell } from "#/components/cartridge/cartridge.tsx";
 import { useRestingCartridge } from "#/components/cartridge/use-resting-cartridge.ts";
 import { GAME_COLUMNS, GameRow } from "#/components/home/game-row.tsx";
 import type { OwnedGame } from "#/components/home/owned-game.ts";
+import { CopyButton } from "#/components/ui/copy-button.tsx";
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
 import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
 import { useORPC } from "#/lib/orpc.tsx";
-import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
+import { PASTE_IN_AGENT_TOAST } from "#/lib/use-copy-to-clipboard.ts";
 
 const EAGER_CARTRIDGES = 6;
 
 const CENTRED = "min-h-[calc(100svh-22rem)]";
 
-const NoGamesYet = () => {
-  const { copied, copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
-
-  return (
-    <Empty className={CENTRED}>
-      <BlankCartridge icon={Gamepad2Icon} />
-      <EmptyHeader>
-        <EmptyTitle>No games yet</EmptyTitle>
-        <EmptyDescription>
-          Paste the install prompt into your coding agent, tell it what to build, then ask it to
-          ship it.
-        </EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button
-          onClick={() => {
-            copy(INSTALL_PROMPT);
-          }}
-        >
-          Copy install prompt
-          {copied === null ? (
-            <CopyIcon data-icon="inline-end" />
-          ) : (
-            <CheckIcon data-icon="inline-end" />
-          )}
-        </Button>
-      </EmptyContent>
-    </Empty>
-  );
-};
+const NoGamesYet = () => (
+  <Empty className={CENTRED}>
+    <BlankCartridge icon={Gamepad2Icon} />
+    <EmptyHeader>
+      <EmptyTitle>No games yet</EmptyTitle>
+      <EmptyDescription>
+        Paste the install prompt into your coding agent, tell it what to build, then ask it to ship
+        it.
+      </EmptyDescription>
+    </EmptyHeader>
+    <EmptyContent>
+      <CopyButton text={INSTALL_PROMPT} toast={PASTE_IN_AGENT_TOAST}>
+        Copy install prompt
+      </CopyButton>
+    </EmptyContent>
+  </Empty>
+);
 
 const GamesHeading = () => (
   <div
@@ -162,23 +150,7 @@ const GamesPage = () => {
     <MotionConfig reducedMotion="user">
       <AccountPage title="My games" description="Everything you have shipped, newest first.">
         {list.isError && list.data === undefined ? (
-          <Empty className={CENTRED}>
-            <EmptyHeader>
-              <EmptyTitle>Couldn’t load your games</EmptyTitle>
-              <EmptyDescription>Check your connection, then try again.</EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button
-                variant="secondary"
-                loading={list.isFetching}
-                onClick={() => {
-                  void list.refetch();
-                }}
-              >
-                Try again
-              </Button>
-            </EmptyContent>
-          </Empty>
+          <LoadFailed title="Couldn’t load your games" query={list} className={CENTRED} />
         ) : (
           <SkeletonReveal ready={list.data !== undefined} skeleton={<GamesSkeleton />}>
             {list.data?.games.length === 0 ? (

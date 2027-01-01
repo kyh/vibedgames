@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useInView, useReducedMotion } from "motion/react";
+import { useInView } from "motion/react";
+
+import { useReducedMotion } from "#/lib/reduced-motion.ts";
 
 /**
  * Counts from 0 to `count` and round again, a step every `ms`, while the element
@@ -8,7 +10,7 @@ import { useInView, useReducedMotion } from "motion/react";
 export const useTurn = <E extends Element>(count: number, ms: number) => {
   const ref = useRef<E>(null);
   const seen = useInView(ref);
-  const still = useReducedMotion() ?? false;
+  const still = useReducedMotion();
   const [turn, setTurn] = useState(0);
 
   useEffect(() => {

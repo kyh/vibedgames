@@ -5,8 +5,13 @@ FROM node:22-bookworm-slim
 ARG KTX_VERSION=4.4.2
 ARG GLTF_TRANSFORM_VERSION=4.5.1
 
+# ffmpeg in two layers: in one it is 175 MB, and a push gives up after 30 seconds (see blender.Dockerfile).
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates ffmpeg fonts-dejavu-core tar \
+  && apt-get install -y --no-install-recommends ca-certificates fonts-dejavu-core libavcodec59 tar \
+  && rm -rf /var/lib/apt/lists/*
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ffmpeg \
   && rm -rf /var/lib/apt/lists/*
 
 ADD --checksum=sha256:ca635ed489d8bf54fac8d7687056c651193de0740830a7738cc034adc63e3027 https://github.com/KhronosGroup/KTX-Software/releases/download/v${KTX_VERSION}/KTX-Software-${KTX_VERSION}-Linux-x86_64.deb /tmp/ktx.deb

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { MAX_REFERENCE_SECONDS } from "@repo/contract/asset/recipe-schema";
 import {
   MAX_ARCHIVE_BYTES,
@@ -8,6 +7,7 @@ import { MAX_UPLOAD_BODY } from "@repo/contract/games/games-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { Button } from "@repo/ui/components/button";
 import {
+  createDialogHandle,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -77,10 +77,11 @@ const ACCEPTED = [
   },
 ];
 
+const addReferences = createDialogHandle();
+
 /** Takes files of every kind of reference, uploads them and adds each as a draft. */
 export const AddReferences = () => {
   const orpc = useORPC();
-  const [open, setOpen] = useState(false);
   const refresh = useRefreshReferences();
 
   const add = useMutation({
@@ -112,13 +113,13 @@ export const AddReferences = () => {
     },
     onSettled: refresh,
     onSuccess: (_added, files) => {
-      setOpen(false);
+      addReferences.close();
       toast.success(files.length === 1 ? "Reference added" : `${files.length} references added`);
     },
   });
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog handle={addReferences}>
       <DialogTrigger render={<Button />}>Add references</DialogTrigger>
       <DialogContent>
         <DialogHeader>
