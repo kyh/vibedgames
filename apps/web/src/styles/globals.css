@@ -39,9 +39,10 @@
 
 /* Every floating nav (rail, search dock, URL bar) is the same frosted glass,
    lifted by the same card shadow, and marks its current item with the same
-   highlight. No border: the shadow draws the edge. */
+   highlight. No border: the shadow draws the edge. Only a little shows through, so
+   the grey text still reads over a game with a white sky. */
 @utility nav-surface {
-  @apply bg-neutral-900/70 shadow-card backdrop-blur-xl;
+  @apply bg-neutral-900/90 shadow-card backdrop-blur-xl;
 }
 @utility nav-highlight {
   @apply bg-white/15;

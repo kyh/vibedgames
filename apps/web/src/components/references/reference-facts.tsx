@@ -88,6 +88,8 @@ const Timings = ({
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
+const count = (value: number) => value.toLocaleString("en-US");
+
 const creditRows = (label: string, credit: Capture["credit"]) =>
   credit === null
     ? [{ label: "Creator", value: siteConfig.name }]
@@ -108,13 +110,13 @@ const creditRows = (label: string, credit: Capture["credit"]) =>
 const prefabRows = ({ cost, credit, duration_ms: length, engine }: Prefab) => [
   { label: "Made for", value: ENGINE_NAMES[engine] },
   { label: "Length", value: length === null ? "Until stopped" : seconds(length) },
-  { label: "Draw calls", value: cost.draw_calls },
-  { label: "Particles", value: cost.particles },
+  { label: "Draw calls", value: count(cost.draw_calls) },
+  { label: "Particles", value: count(cost.particles) },
   ...creditRows("Adapted from", credit),
 ];
 
 const modelRows = ({ bytes, credit, model_url: url, triangles }: Model) => [
-  { label: "Triangles", value: triangles.toLocaleString("en-US") },
+  { label: "Triangles", value: count(triangles) },
   {
     label: "File",
     value: (

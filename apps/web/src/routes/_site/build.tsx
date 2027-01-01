@@ -31,6 +31,7 @@ const InstallPrompt = () => {
         />
         <motion.span
           key={copied === null ? "copy" : "check"}
+          data-icon="inline-end"
           initial={{ opacity: 0, scale: 0.6 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ damping: 20, stiffness: 400, type: "spring" }}
@@ -157,7 +158,7 @@ const OfferingsDeckDesktop = () => {
             animate={cardTarget}
             transition={SPRING}
             style={{ zIndex: card.zIndex }}
-            className="relative aspect-[0.8] w-64 shrink-0 md:w-[min(16rem,20vw+2rem)] rounded-[0.6em] first:ml-0 [&:not(:first-child)]:-ml-20"
+            className="relative aspect-[0.8] w-[min(16rem,20vw+3rem)] shrink-0 md:w-[min(16rem,20vw+2rem)] rounded-[0.6em] first:ml-0 [&:not(:first-child)]:-ml-20"
           >
             <motion.div
               animate={{ x: innerX }}
@@ -265,7 +266,7 @@ const OfferingsDeckMobile = () => {
 };
 
 const OfferingsDeck = () => (
-  <section className="relative flex flex-1 flex-col items-center justify-center overflow-x-clip sm:h-dvh sm:flex-none sm:gap-20 sm:overflow-hidden sm:[@media(max-height:44rem)]:gap-10 sm:[@media(max-height:44rem)]:pt-rail">
+  <section className="relative flex flex-1 flex-col items-center justify-center overflow-x-clip sm:min-h-dvh sm:flex-none sm:gap-20 sm:[@media(max-height:44rem)]:gap-10 sm:[@media(max-height:44rem)]:pt-rail sm:[@media(max-height:44rem)]:pb-6">
     <header className="shrink-0 px-6 pt-4 text-center sm:pt-0 md:px-rail-text">
       <FadeInBlur>
         <h1 className="text-3xl font-medium leading-[0.9] -tracking-[0.03em] sm:text-5xl">

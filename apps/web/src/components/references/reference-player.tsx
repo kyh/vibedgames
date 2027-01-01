@@ -9,7 +9,9 @@ import {
   useReducedMotion,
   useTransform,
 } from "motion/react";
-import { PauseIcon, PlayIcon } from "lucide-react";
+import { PauseIcon } from "lucide-react";
+
+import { PlayIcon } from "#/components/ui/play-icon.tsx";
 
 const play = async (video: HTMLVideoElement) => {
   try {

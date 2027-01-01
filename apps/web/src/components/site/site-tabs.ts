@@ -1,12 +1,13 @@
-import { CompassIcon, HammerIcon, PlayIcon } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { CompassIcon, HammerIcon } from "lucide-react";
+import type { ComponentType } from "react";
 
+import { PlayIcon } from "#/components/ui/play-icon.tsx";
 import { useGameParam, usePathname } from "#/lib/use-game-param.ts";
 
 export interface SiteTab {
   to: "/" | "/discover" | "/build";
   label: string;
-  icon: LucideIcon;
+  icon: ComponentType<{ className?: string }>;
   /** `true` keeps the current page's own search. */
   search: { game?: string } | true;
 }

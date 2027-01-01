@@ -18,7 +18,11 @@ const bringIntoView = (chosen: HTMLButtonElement | null) => {
   chosen?.scrollIntoView({ block: "nearest", inline: "nearest" });
 };
 
-/** The dock over the shelf: its search, and the categories. */
+/**
+ * The dock over the shelf: its search, and the categories. The magnifier's left edge
+ * is on the line where "All" starts: the padding around the pills, a pill's own, less
+ * the twelfth of its size the icon leaves empty.
+ */
 export const SearchFace = ({ query, category }: SearchFaceProps) => {
   const navigate = useNavigate();
   const present = useIsPresent();
@@ -43,7 +47,7 @@ export const SearchFace = ({ query, category }: SearchFaceProps) => {
     <search className="block">
       <div
         className={cn(
-          "flex h-12 items-center gap-3 rounded-t-2xl pr-2 pl-4 ring-1 ring-transparent transition-[background-color,box-shadow] duration-100 ring-inset focus-within:ring-white/30",
+          "flex h-12 items-center gap-3 rounded-t-2xl pr-2 pl-[calc(--spacing(3.5)-1rem/12)] sm:pl-[calc(--spacing(4.5)-1rem/12)] ring-1 ring-transparent transition-[background-color,box-shadow] duration-100 ring-inset focus-within:ring-white/30",
           present && "bg-white/10",
         )}
       >
@@ -63,7 +67,7 @@ export const SearchFace = ({ query, category }: SearchFaceProps) => {
       <motion.fieldset
         layoutScroll
         aria-label="Category"
-        className="no-scrollbar flex min-w-0 overflow-x-auto p-1.5 sm:gap-1"
+        className="no-scrollbar max-sm:scroll-fade-e flex min-w-0 overflow-x-auto p-1.5 sm:gap-1"
       >
         {[undefined, ...GAME_CATEGORIES].map((option) => (
           <button

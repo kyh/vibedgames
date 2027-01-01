@@ -43,7 +43,11 @@ const CopyPrompt = ({ prompt }: { prompt: string }) => {
         copy(prompt);
       }}
     >
-      {copied === null ? <CopyIcon /> : <CheckIcon />}
+      {copied === null ? (
+        <CopyIcon data-icon="inline-start" />
+      ) : (
+        <CheckIcon data-icon="inline-start" />
+      )}
       Copy prompt
     </Button>
   );

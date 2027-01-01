@@ -28,7 +28,7 @@ export const OfferingCard = ({ card, onActivate }: { card: Offering; onActivate?
         <span className="flex h-[1lh] shrink-0 items-center">
           <ChevronRightIcon className="size-3 opacity-60 transition-opacity group-hover:opacity-100" />
         </span>
-        <span className="flex-1 opacity-60 transition-opacity group-hover:opacity-100">
+        <span className="flex-1 opacity-70 transition-opacity group-hover:opacity-100">
           <RollingLabel
             words={[card.tag, "Paste in your agent"]}
             index={copied === null ? 0 : 1}
