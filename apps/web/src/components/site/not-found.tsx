@@ -21,15 +21,10 @@ export const NotFoundPage = () => {
         <DeadEnd
           icon={GhostIcon}
           title="Page not found"
-          actions={
-            <>
-              <Link to="/discover" className={buttonVariants()}>
-                Discover games
-              </Link>
-              <Link to="/docs" className={buttonVariants({ variant: "secondary" })}>
-                Read the docs
-              </Link>
-            </>
+          action={
+            <Link to="/discover" className={buttonVariants()}>
+              Discover games
+            </Link>
           }
         >
           {pathname.length > LONG_PATH
