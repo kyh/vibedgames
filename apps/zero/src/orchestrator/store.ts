@@ -7,7 +7,6 @@ import { CRITICS } from "../agents.ts";
 import { path } from "../node-path.ts";
 
 const ROLE_NAMES = [
-  "creative",
   "visual",
   "designer",
   "engineer",
@@ -169,6 +168,7 @@ export const openStore = (dir: string) => {
 
   db.exec("PRAGMA journal_mode = WAL");
   db.exec(SCHEMA);
+  db.exec("UPDATE threads SET role = 'designer' WHERE role = 'creative'");
 
   const lastId = () =>
     z.object({ id: z.number() }).parse(db.prepare("SELECT last_insert_rowid() AS id").get()).id;

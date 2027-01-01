@@ -18,6 +18,11 @@ evidence apart in every report:
 Count is not quality. Forty samples through a real chain, a voice budget and a
 no-repeat rule beat four hundred played raw into `ctx.destination`.
 
+**When generation isn't possible** (no account, no credit), beeps from an oscillator in the
+game code are no substitute. Use recordings under a public-domain (CC0) licence, with the
+source of each file in the asset manifest, or render layered instruments and effects to files
+offline, with noise, resonance, envelopes and reverb.
+
 Generation is `vg generate` (see `generate`, `ai-models` →
 `references/text-to-audio.md`). Loading and the gesture unlock in a three.js
 scene: `threejs` → `references/generated-assets.md`. Recording and checking the
@@ -75,7 +80,10 @@ source → voice gain → bus (music | ambience | sfx | weapons | voice | ui)
   **Doppler** is not in Web Audio: set `playbackRate` from closing speed,
   clamped to ±10–15%, on fast movers only.
 - **Adaptive music**: stems or layers fade with intensity and change on bar
-  lines scheduled on the audio clock; stingers mark big events. Cut music and
+  lines scheduled on the audio clock; stingers mark big events. It has at least a calm
+  and a tense state, its own ending for a win and for a loss, and more material than one
+  run, so nobody hears it come round. Keep effects about 6 dB over it, not 10 or more, or the
+  game plays as if it had no music. Cut music and
   ambience for 0.3–2 s before a boss, a reveal or a heavy hit, so it lands
   bigger.
 - **Streaks climb the scale**: each quick pickup or combo step raises the pitch

@@ -19,7 +19,7 @@ What the game is lives in `design/GDD.md` (`game-design-doc`): its milestones ar
 the plan and its tables are what streams divide up. How good it has to be lives here.
 
 Write the criteria in the project brief (`art/BAR.md` by default).
-In Zero runs use the existing `.vgzero/spec.md` and visual guide.
+In Zero runs use `.vgzero/spec.md` and `.vgzero/visual.md`.
 Use the same criteria in `game-review`.
 
 - The reference frames per screen (named shipped games or the person's
@@ -76,7 +76,13 @@ Every quality number lives in that file and nowhere else.
 
 ## Many agents in one game
 
-- **A typed contract first.** Shared types for the seams (entities, events,
+- **One goal is one milestone's part, and carries its skills.** Give each agent
+  the rows of the design document it builds, the files it owns, the milestone's
+  Proof to run before it reports, and the Skills lines that apply, by name. An
+  agent that isn't told which skills to open mostly opens none.
+- **A typed contract first.** One agent sets up the project and the first
+  milestone, with the rules, the drawing, the sound and the interface in their
+  own files, before anyone else starts. Shared types for the seams (entities, events,
   asset manifests) before streams start.
 - **Each stream owns its paths** (e.g. `src/audio/**`, `src/ai/**`,
   `public/models/**`). Nobody edits another stream's files; requests go in

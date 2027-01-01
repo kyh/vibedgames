@@ -39,8 +39,10 @@ how they fit together and how to make the result _fun_.
    **Set the quality target by default.** For finished games, lock 4–8
    gameplay screenshots from leading shipped games in the target genre and
    medium before art starts. Use `game-review` → `references/visual-bar.md`.
-   Prove one complete interaction before expanding to more modes. An
-   explicit rough prototype can defer review until the production pass.
+   Prove one complete interaction before expanding to more modes. Make no
+   final art until the core action holds up in plain shapes: art for an idea
+   that changes is thrown away. An explicit rough prototype can defer review
+   until the production pass.
 
    **Pull references for the core moments.** Name the two or three moments
    the game lives on (the hit, the landing, the boss's big attack) and run
@@ -195,6 +197,12 @@ how they fit together and how to make the result _fun_.
    redraws and compare simulation time with elapsed time. Confirm that the
    next input reaches the intended state before declaring replay working.
    Tune the pace until the first interaction feels responsive.
+   **Check the build against its plan once before the review.** Someone who
+   built none of it measures each number, promise and Proof of the design
+   document in the running game: load time, time to react, whether the
+   recorded inputs of a win still win on a retry and on other levels,
+   minutes until nothing is new, what skill earns. Most of what reviewers
+   turn down was right in the plan and missed in the build.
    For finished games, use `game-review` for one review cycle including the
    visual critic. Fix blockers and major findings, then verify the new build.
 6. **Ship when requested.** Follow `ship-ready` and `deploy` for the reviewed
@@ -227,6 +235,9 @@ that depends on the choice. For action games, select from these techniques.
 - **Hitstop** on meaningful hits — freeze attacker and victim so blows land.
   Rendering keeps running; only the frozen bodies stop (numbers: `game-feel`
   → Impact).
+- **What is hit answers as much as what hits it**: it recoils, rocks or
+  breaks, whatever is tied to it or stands on it moves too, and how well the
+  player aimed or timed it shows in how far.
 - **Knockback**: shove the target away from the source on hit
   (`body.setVelocity(cos*K, sin*K)`), and suspend AI steering briefly so the
   knockback reads (numbers: `game-feel` → Impact).

@@ -102,7 +102,6 @@ const resolveContext = (raw: string | undefined) => {
 };
 
 const ROLE_NAMES: readonly RoleName[] = [
-  "creative",
   "visual",
   "designer",
   "engineer",
@@ -284,7 +283,7 @@ const startCommand = defineCommand({
     },
     slug: {
       description:
-        "Slug of a game to resume, or the name for a new one. Without it, the creative director names the game. In a terminal, no slug and no --dir opens the setup screen.",
+        "Slug of a game to resume, or the name for a new one. Without it, Zero names the game. In a terminal, no slug and no --dir opens the setup screen.",
       required: false,
       type: "positional",
     },

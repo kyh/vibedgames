@@ -47,12 +47,12 @@ describe("landing", () => {
 
     write(a.folder, "a.txt", "a");
     write(b.folder, "b.txt", "b");
-    write(b.folder, ".vgzero/concept.md", "shared");
+    write(b.folder, ".vgzero/spec.md", "shared");
 
     assert.equal(await outcome(a), "landed");
     assert.equal(await outcome(b), "landed");
     assert.equal(read(root, "a.txt") + read(root, "b.txt"), "ab");
-    assert.equal(read(a.folder, ".vgzero/concept.md"), "shared");
+    assert.equal(read(a.folder, ".vgzero/spec.md"), "shared");
     assert.equal(git(root, ["ls-files", ".vgzero"]).out, "");
     assert.equal(await outcome(a), "nothing");
   });

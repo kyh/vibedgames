@@ -73,7 +73,9 @@ One row per action the player has:
 
 Then the camera (what it follows, how much of the world is in view), and the single
 moment that has to feel best in the whole game, with how it shows itself before there
-is any art or sound.
+is any art or sound. For the main action, what a well-timed or well-aimed try earns over a
+poor one, in a number, and how a bare success, a perfect one and a failure differ on screen
+and in sound.
 
 **Skills:** `game-feel` (add `references/movement-recipes.md` when there is a jump or
 a dash), `gamepad` for an on-screen stick or buttons and for controllers. A game played
@@ -117,6 +119,8 @@ ones; make the columns fit the game.
 ## Progression
 
 - What is different in minute 10 from minute 1, and in the tenth run from the first.
+- What changes between two runs of the same level, so that the inputs which won last time lose.
+- How many minutes until a first-time player has met everything.
 - What is kept between runs, what is lost, and where it is saved.
 - The difficulty curve: what gets harder, by how much, and what never does.
 - One reason to come back tomorrow, or a line saying that the game doesn't try.
@@ -127,7 +131,9 @@ ones; make the columns fit the game.
 ## The first minute
 
 What the player sees, does and learns, in order, up to the end of the first run. For
-each thing they must learn: the moment that teaches it without text.
+each thing they must learn: the moment that teaches it without text, before they need it.
+A player who only reads the cues on screen, and answers 0.4 seconds late, wins each of the
+first three challenges in four tries of five. Make that one of the proofs.
 
 **Skills:** `onboarding`
 
@@ -178,7 +184,9 @@ the devices: move them there and leave a link.
 
 ## Sound
 
-- **Music**: genre, lead instrument, tempo, and what makes it change.
+- **Music**: genre, lead instrument, tempo, what makes it change, and how it ends on a win
+  and on a loss.
+- **Place**: the ambience, and what in it moves or happens by itself.
 - **Sounds**: a table of event, sound and priority. Begin with the player's own
   action, the hit, the pickup, the loss and the win.
 - Voice, if any: who speaks and when.
@@ -255,8 +263,12 @@ A good default order:
    `trailers`, `distribute` (stores and portals) or `fork` (letting others remix it)
    if the person wants them.
 
-When several agents build it, or it will take many rounds of notes, add `production`
-and say which milestones can run side by side.
+The first milestone is small enough to be played the day it is started, and everything after
+it waits for its proof: an idea is cheaper to test by playing it than by planning it further.
+
+When several agents build it, or it will take many rounds of notes, add `production`,
+say which milestones can run side by side, and split the content milestone into parts that
+each own their files.
 
 ## Open questions
 

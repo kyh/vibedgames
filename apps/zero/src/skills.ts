@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { path } from "./node-path.ts";
 
 import type { RoleName } from "./agents.ts";
@@ -14,17 +14,23 @@ const INSTALLED = `${INSTALL_FOLDER}/.agents/skills`;
 /** The Vibedgames skills each role reads before it works. */
 export const ROLE_SKILLS = {
   artist: ["asset-pipeline", "generate", "blender", "art-direction"],
-  creative: ["game-playbook", "game-design-review", "playtest"],
-  designer: ["game-design-doc", "game-balance", "onboarding", "level-design"],
-  engineer: ["game-feel", "sprite-animation", "vfx", "playtest"],
-  feel: ["playtest", "game-feel", "audio"],
+  designer: [
+    "game-design-doc",
+    "game-playbook",
+    "game-design-review",
+    "game-balance",
+    "onboarding",
+    "level-design",
+  ],
+  engineer: ["game-playbook", "game-feel", "playtest"],
+  feel: ["playtest", "game-review", "game-feel", "audio"],
   look: ["playtest", "game-review", "art-direction"],
-  player: ["playtest", "onboarding", "game-design-review"],
+  player: ["playtest", "game-review", "onboarding"],
   qa: ["playtest", "game-review", "game-balance"],
   shipper: ["ship-ready", "deploy"],
-  skeptic: ["game-design-review", "game-playbook"],
+  skeptic: ["game-design-doc", "game-design-review"],
   sound: ["audio", "generate"],
-  visual: ["art-direction", "cinematics", "game-ui", "asset-pipeline"],
+  visual: ["game-review", "art-style", "art-direction", "cinematics", "game-ui"],
 } satisfies Record<RoleName, string[]>;
 
 const GAME_SKILLS = ["phaser", "threejs", "3d-action"];
@@ -172,13 +178,45 @@ End your report with a line \`Skills used:\` naming each skill you applied and t
 export const skillsReminder = (role: RoleName, dir: string) =>
   `Your Vibedgames skills are in ${dir}. You may have lost what you read there, so before you work, open the SKILL.md files again that cover this message, and the modules they link to. For an area that is new to you, look through that folder first. Your role's own are ${ROLE_SKILLS[role].join(", ")}.`;
 
-/** The assigned skills that no tool call of a turn opened, going by the calls' inputs. */
-export const unreadSkills = (role: RoleName, toolInputs: string[]) => {
+/** The names of the skills installed in `dir`. */
+export const skillNames = (dir: string) =>
+  (existsSync(dir) ? readdirSync(dir) : []).filter((name) => has(dir, name)).toSorted();
+
+/** What the orchestrator is told about the skills, which it hands out with `--skills`. */
+export const skillsCatalog = (dir: string, root: string) =>
+  `The Vibedgames skills are in ${dir}, one folder each: ${skillNames(path.resolve(root, dir)).join(", ")}.`;
+
+const GOAL_SKILLS = "Skills for this. Open each in full before you start, and work by it:";
+
+/** The part of a goal that names the skills its thread has to open. */
+export const goalSkillsNote = (names: readonly string[], dir: string) =>
+  names.length === 0
+    ? ""
+    : `\n\n${GOAL_SKILLS}\n${names.map((name) => `- ${path.join(dir, name, "SKILL.md")}`).join("\n")}`;
+
+/** The skills that a thread reads in its first turn: its role's, and those its goal names. */
+export const skillsFor = (role: RoleName, goal: string) => {
+  const named = goal.split(GOAL_SKILLS)[1] ?? "";
+
+  const own: string[] = ROLE_SKILLS[role];
+
+  return [
+    ...new Set([
+      ...own,
+      ...[...named.matchAll(/(?<name>[\w-]+)[\\/]SKILL\.md/gu)].map(
+        ({ groups }) => groups?.name ?? "",
+      ),
+    ]),
+  ];
+};
+
+/** Those of `names` that no tool call of a turn opened, going by the calls' inputs. */
+export const unreadSkills = (names: readonly string[], toolInputs: readonly string[]) => {
   const words = new Set(
     toolInputs
       .filter((input) => input.includes("SKILL.md"))
       .flatMap((input) => input.split(/[^\w-]+/u)),
   );
 
-  return ROLE_SKILLS[role].filter((name) => !words.has(name));
+  return names.filter((name) => !words.has(name));
 };

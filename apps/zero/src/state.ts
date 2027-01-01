@@ -24,7 +24,7 @@ interface Inspiration {
 
 export interface AgentState {
   slug: string;
-  /** False until the creative director has replaced a provisional slug. */
+  /** False until the designer has replaced a provisional slug. */
   named: boolean;
   idea: string;
   /** Random starting points for the concept, used when the idea is open. Empty for old games. */
@@ -36,7 +36,7 @@ export interface AgentState {
   model: string;
   /** Which coding-agent CLI runs the subagents ("claude" | "codex"). */
   runner: string;
-  /** `concept` until the creative director settled what the game is: its seed can change till then. */
+  /** `concept` until the designer settled what the game is: its seed can change till then. */
   phase: (typeof PHASES)[number];
   /** Total turns by the studio's agents so far. */
   cycle: number;
@@ -70,7 +70,7 @@ export interface Blackboard {
   context: string;
   /** The standing operator directive, given to every agent. */
   directive: string;
-  /** The creative director's name for the game, until Zero takes it over. */
+  /** The designer's name for the game, until Zero takes it over. */
   slug: string;
   stop: string;
   approve: string;

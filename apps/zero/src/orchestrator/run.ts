@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { CATALOG, isCritic, ORCHESTRATOR, ROLES } from "../agents.ts";
+import { isCritic, ORCHESTRATOR, ROLES } from "../agents.ts";
 import type { RoleName } from "../agents.ts";
-import { boardProblem } from "../board.ts";
 import { runClaude } from "../claude.ts";
 import { effortFor } from "../codex-effort.ts";
 import type { Effort } from "../codex-effort.ts";
 import { runCodex } from "../codex.ts";
 import { commandFor } from "../config.ts";
+import { designProblem, designThread } from "../design.ts";
 import { claudeBin, codexBin } from "../env.ts";
 import { nameGame, nameProblem } from "../game-name.ts";
 import { runGate } from "../gate.ts";
@@ -33,7 +33,7 @@ import {
 } from "../run-setup.ts";
 import type { AgentOptions } from "../run-setup.ts";
 import type { RunResult } from "../runner.ts";
-import { skillsBrief, unreadSkills } from "../skills.ts";
+import { skillNames, skillsBrief, skillsCatalog, skillsFor, unreadSkills } from "../skills.ts";
 import {
   approvalPending,
   approvalToken,
@@ -42,6 +42,7 @@ import {
   saveState,
   stopRequested,
 } from "../state.ts";
+import { SKILLS_DIR } from "./commands.ts";
 import { isWriter, publishGoal, threadPrompt, wakePrompt } from "./prompts.ts";
 import {
   approvedBuild,
@@ -240,7 +241,14 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
   };
 
   const session = async (
-    who: { folder: string; id: number; resume: string; role: RoleName | null; signal: AbortSignal },
+    who: {
+      folder: string;
+      id: number;
+      resume: string;
+      role: RoleName | null;
+      signal: AbortSignal;
+      skills: readonly string[];
+    },
     prompt: string,
     systemPrompt: string,
   ) => {
@@ -254,14 +262,9 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     const started = new Date().toISOString();
 
     const ended = await exec({
-      addDirs: [
-        bb.root,
-        bb.dir,
-        repoRoot,
-        path.dirname(CATALOG),
-        state.contextDir,
-        inspirationDir(state),
-      ].filter((dir): dir is string => Boolean(dir)),
+      addDirs: [bb.root, bb.dir, repoRoot, state.contextDir, inspirationDir(state)].filter(
+        (dir): dir is string => Boolean(dir),
+      ),
       bin: useCodex ? codexBin() : claudeBin(),
       cwd: who.folder,
       effort: who.id === ZERO && effort === "ultra" ? "max" : effort,
@@ -315,8 +318,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     });
     save();
 
-    const unread =
-      result.ok && who.role !== null && who.resume === "" ? unreadSkills(who.role, toolInputs) : [];
+    const unread = result.ok ? unreadSkills(who.skills, toolInputs) : [];
 
     if (unread.length > 0) {
       reporter.warn(`t${who.id} (${who.role}) did not open its skills: ${unread.join(", ")}`);
@@ -369,14 +371,18 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
         : "You ended without scoring the build. Finish judging it if you haven't, and record the score with `.vgzero/bin/vgz verdict`.";
     }
 
-    if (thread.role !== "creative" || state.phase !== "concept") {
+    if (thread.role === "visual") {
+      return referencesProblem(bb);
+    }
+
+    if (thread.role !== "designer" || state.phase !== "concept") {
       return null;
     }
 
-    const board = boardProblem(bb) ?? referencesProblem(bb);
+    const problem = designProblem(bb, skillNames(path.resolve(bb.root, skillsDir)));
 
-    if (board !== null || state.named) {
-      return board;
+    if (problem !== null || state.named) {
+      return problem;
     }
 
     return await nameProblem(bb, state, async (ms) => {
@@ -502,7 +508,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
       store.setMeta("founded", "1");
     }
 
-    if (thread.role === "creative" && state.phase === "concept") {
+    if (thread.role === "designer" && state.phase === "concept") {
       state.phase = "production";
       naming = !state.named;
     }
@@ -607,6 +613,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
         resume: thread.session,
         role: thread.role,
         signal: controller.signal,
+        skills: thread.session === "" ? skillsFor(thread.role, thread.goal) : [],
       },
       threadPrompt({ bb, messages, skillsDir, state, thread }),
       `${ROLES[thread.role].system}\n\n${skillsBrief(thread.role, skillsDir, bb.root)}\n\n${toolsBrief(vgAuthenticated())}`,
@@ -757,7 +764,14 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
     lastTried = events.at(-1)?.id ?? lastTried;
 
     const { result } = await session(
-      { folder: bb.root, id: ZERO, resume: "", role: null, signal: wakeAbort.signal },
+      {
+        folder: bb.root,
+        id: ZERO,
+        resume: "",
+        role: null,
+        signal: wakeAbort.signal,
+        skills: [],
+      },
       wakePrompt({
         bb,
         events,
@@ -768,7 +782,7 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
         store,
         turnsLeft: opts.maxCycles > 0 ? Math.max(0, opts.maxCycles - state.cycle) : null,
       }),
-      ORCHESTRATOR,
+      `${ORCHESTRATOR}\n\n${skillsCatalog(skillsDir, bb.root)}`,
     );
 
     if (!result.ok) {
@@ -1013,8 +1027,14 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
 
     isolated = prepareRepo(bb.root);
     writeShim(bb.dir);
+    store.setMeta(SKILLS_DIR, skillsDir);
     chooseEffort();
     naming = !state.named && state.phase !== "concept" && existsSync(bb.slug);
+
+    if (state.phase === "concept" && store.threads().length === 0) {
+      store.markRead(store.unreadForZero());
+      store.addThread(designThread(state));
+    }
 
     for (const thread of store.threads()) {
       store.updateThread(thread.id, { failures: Math.max(1, thread.failures), state: "queued" }, [

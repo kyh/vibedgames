@@ -7,7 +7,7 @@ import { referencesProblem } from "./references.ts";
 import { blackboard } from "./state.ts";
 import { tempDir } from "./steam.test-utils.ts";
 
-test("a concept needs six screenshots of shipped games, with their sources", (t) => {
+test("a design needs six screenshots of shipped games, with their sources", (t) => {
   const bb = blackboard(tempDir(t));
   const refs = path.join(bb.dir, "refs");
 
