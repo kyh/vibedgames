@@ -29,6 +29,21 @@ body {
   font-weight: 700;
   color: var(--ink);
 }
+/* The title scene, a few dozen pixels of it: what shows until the field is drawn. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -40px;
+  filter: blur(16px);
+  background: #7fc383
+    url("data:image/webp;base64,UklGRgQBAABXRUJQVlA4IPgAAAAwBwCdASooABYAPrVInUmnJCKhKq344BaJaAC7MwS7Tyaojz24Bl3gOBH3pRc4DeIABV+cm7ge6nWFRAXXEd3BsgAA4CGOVGi+4TYPsE0qTlCbqvEAX9fM4gk1BFDOTMDOFHSUD2jdAvm4KnNNEbfeUqNBbPiZN4Rnw+y5PwLWQDFlH3AbIXn2BB1lNGqAZfPcmIzr9OG1tjHJeXAUi/pHMH06JAtU+PMCtDYHm9yDSPrFse8C66RznRaPiFOfjzX/S3AXcJ8HSiDvKMtSXziF2Rh+Ew4zMEY+PV6eKqHkC6nNGsEP4byohjK7YQs0SFMr940pIAAAAA==")
+    center / cover;
+}
+@media (orientation: portrait) {
+  body::before {
+    background-image: url("data:image/webp;base64,UklGRuAAAABXRUJQVlA4INQAAACwBgCdASoSACgAPrVSokwnJKMiKrgKAOAWiWoArDODqk2gHrXPZgD5I9/JOsICz1g94Ug3VCaVifrFQIEyKAD4xamb6xEDvPQU74M6xxxtywAzmfQU9v11XHZQOGrwzMrMKroIsOHENx2wxbtbAIdtWPL/j231t6qm8BrcMzBB94xfFEev8JH5hCEn/QiTD0Y539gWjHftwVuStIjZKo7hthiLo6i2HvyxgFnVDAvb/XvPMzdL5ranoJx0s1BjCjxw6Kt20UGBhMeE5gdhDYb8AAAAAA==");
+  }
+}
 button,
 input {
   font: inherit;
@@ -41,6 +56,14 @@ input {
   width: 100%;
   height: 100%;
   display: block;
+}
+#game {
+  animation: dawn 0.4s ease-out;
+}
+@keyframes dawn {
+  from {
+    opacity: 0;
+  }
 }
 [hidden] {
   display: none !important;
@@ -1139,7 +1162,19 @@ button:focus-visible {
     transform 0.08s,
     box-shadow 0.08s;
 }
-.play:hover {
+.play:disabled {
+  color: var(--ink);
+  background: var(--cream-deep);
+  box-shadow: 0 6px 0 #cfae72;
+  cursor: default;
+  animation: wait 0.9s ease-in-out infinite alternate;
+}
+@keyframes wait {
+  to {
+    opacity: 0.55;
+  }
+}
+.play:hover:not(:disabled) {
   background: #ee6a50;
 }
 .play:active {
@@ -1152,6 +1187,21 @@ button:focus-visible {
   font-weight: 600;
   color: #fff;
   text-shadow: 0 2px 0 rgba(67, 41, 79, 0.85);
+}
+.how-touch,
+.touch .how-keys {
+  display: none;
+}
+.touch .how-touch {
+  display: inline;
+}
+@media (pointer: coarse) {
+  .how-keys {
+    display: none;
+  }
+  .how-touch {
+    display: inline;
+  }
 }
 .sound {
   position: absolute;
@@ -1498,7 +1548,9 @@ body.touch .purse {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  #game,
   .letter,
+  .play:disabled,
   .hud.raging:not(.over):not(.picking)::before,
   .banner.on,
   .ending-title,

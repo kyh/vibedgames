@@ -363,6 +363,12 @@ const mirrorDead = (world: World, state: JsonRecord) => {
   }
 };
 
+export const skinName = (skin: number) => {
+  const coat = COAT_NAMES[Math.floor(skin / BUILDS.length) % COAT_NAMES.length] ?? COAT_NAMES[0];
+
+  return `${coat} ${buildOf(skin).toUpperCase()}`;
+};
+
 export class Game {
   private world: World | null = null;
   private round: RoundInfo | null = null;
@@ -439,10 +445,7 @@ export class Game {
   private readonly titleWorld: World;
 
   get skinName() {
-    const coat =
-      COAT_NAMES[Math.floor(this.skin / BUILDS.length) % COAT_NAMES.length] ?? COAT_NAMES[0];
-
-    return `${coat} ${buildOf(this.skin).toUpperCase()}`;
+    return skinName(this.skin);
   }
 
   get currentSkin() {

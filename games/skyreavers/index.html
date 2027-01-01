@@ -15,11 +15,84 @@
     <meta property="og:title" content="Skyreavers" />
     <meta property="og:description" content="A cel-shaded co-op air raid for up to four pilots." />
     <meta property="og:image" content="og.jpg" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource/russo-one/files/russo-one-latin-400-normal.woff2"
+    />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div id="game"></div>
-    <div id="ui"></div>
+    <div id="game" hidden></div>
+    <div id="ui">
+      <div class="title-card">
+        <div class="brand">
+          <div class="logo">
+            <svg viewBox="0 0 600 220" class="logo-svg" aria-label="Skyreavers">
+              <defs>
+                <linearGradient id="lg-gold" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#ffe27a" />
+                  <stop offset="1" stop-color="#ff9e1b" />
+                </linearGradient>
+              </defs>
+              <path d="M150 62 L590 62 L572 158 L132 158 Z" fill="#1a162e" />
+              <path d="M160 70 L578 70 L574 86 L157 86 Z" fill="#2e6f8e" />
+              <circle cx="86" cy="110" r="82" fill="#1a162e" />
+              <circle cx="86" cy="110" r="72" fill="#2e6f8e" stroke="#ffc632" stroke-width="6" />
+              <circle cx="86.0" cy="44.0" r="4" fill="#ffc632" />
+              <circle cx="119.0" cy="52.8" r="4" fill="#ffc632" />
+              <circle cx="143.2" cy="77.0" r="4" fill="#ffc632" />
+              <circle cx="152.0" cy="110.0" r="4" fill="#ffc632" />
+              <circle cx="143.2" cy="143.0" r="4" fill="#ffc632" />
+              <circle cx="119.0" cy="167.2" r="4" fill="#ffc632" />
+              <circle cx="86.0" cy="176.0" r="4" fill="#ffc632" />
+              <circle cx="53.0" cy="167.2" r="4" fill="#ffc632" />
+              <circle cx="28.8" cy="143.0" r="4" fill="#ffc632" />
+              <circle cx="20.0" cy="110.0" r="4" fill="#ffc632" />
+              <circle cx="28.8" cy="77.0" r="4" fill="#ffc632" />
+              <circle cx="53.0" cy="52.8" r="4" fill="#ffc632" />
+
+              <g fill="#fff3d1" stroke="#1a162e" stroke-width="5" transform="rotate(-20 86 110)">
+                <path
+                  d="M80 50 Q90 80 92 110 Q90 140 80 170 L74 170 Q80 140 80 110 Q80 80 74 50 Z"
+                />
+                <path
+                  d="M26 104 Q56 114 86 116 Q116 114 146 104 L146 98 Q116 108 86 106 Q56 108 26 98 Z"
+                />
+              </g>
+              <circle cx="86" cy="110" r="14" fill="#e8401f" stroke="#1a162e" stroke-width="5" />
+              <text
+                x="372"
+                y="136"
+                text-anchor="middle"
+                class="logo-word"
+                stroke="#1a162e"
+                stroke-width="12"
+                paint-order="stroke"
+                fill="url(#lg-gold)"
+              >
+                SKYREAVERS
+              </text>
+              <path
+                d="M250 166 L520 166 L510 196 L240 196 Z"
+                fill="#c4300f"
+                stroke="#1a162e"
+                stroke-width="5"
+              />
+              <text x="380" y="188" text-anchor="middle" class="logo-tag" fill="#fff3d1">
+                FOUR-PILOT AIR RAID
+              </text>
+            </svg>
+          </div>
+        </div>
+        <div class="hangar waiting">
+          <div class="hangar-head"><span class="hangar-title">HANGAR</span></div>
+          <button class="takeoff" type="button" disabled>LOADING</button>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

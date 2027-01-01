@@ -19,14 +19,12 @@ const data = (path: string, mime: string) =>
 const resources: Record<string, string> = {};
 
 for (const file of readdirSync("public")) {
-  if (file === "cover.png") {
+  if (file === "cover.webp") {
     continue;
   }
 
   if (file.endsWith("-OFL.txt")) {
     resources[file] = read(file);
-  } else if (file.endsWith(".png")) {
-    resources[file] = data(file, "image/png");
   } else if (file.endsWith(".webp")) {
     resources[file] = data(file, "image/webp");
   } else if (file.endsWith(".bin")) {
@@ -63,8 +61,8 @@ const js = embedChunks(read(`assets/${entry}`)).replaceAll(
 );
 
 let css = read(`assets/${find("index", ".css")}`).replaceAll(
-  "../cover.png",
-  data("cover.png", "image/png"),
+  "../cover.webp",
+  data("cover.webp", "image/webp"),
 );
 
 for (const font of files.filter((file) => file.endsWith(".woff2"))) {

@@ -19,7 +19,6 @@ import { BEATS, Badges } from "./badges.ts";
 import type { Badge } from "./badges.ts";
 import { CALLS, GRIP, SLAM, carry, flownAt } from "./motion.ts";
 import { Forts, TOPPER, tableOf } from "./forts.ts";
-import type { Stamps } from "./forts.ts";
 import { Fx } from "./fx.ts";
 import { Ghost } from "./ghost.ts";
 import type { Plan } from "./ghost.ts";
@@ -155,12 +154,12 @@ export class View {
   private focus = { x: MID, y: MID };
   private readonly onLanded: (x: number, y: number) => void;
 
-  constructor(stage: Stage, stamps: Stamps, hud: Hud, onLanded: (x: number, y: number) => void) {
+  constructor(stage: Stage, hud: Hud, onLanded: (x: number, y: number) => void) {
     this.onLanded = onLanded;
     this.stage = stage;
     this.hud = hud;
-    this.forts = new Forts(stamps);
-    this.ghosts = new Ghost(stamps);
+    this.forts = new Forts();
+    this.ghosts = new Ghost();
     stage.scene.add(
       this.ground.group,
       this.forts.group,
@@ -170,6 +169,11 @@ export class View {
       this.badges.group,
       this.bees.mesh,
     );
+  }
+
+  /** What a match needs and the title doesn't, in small pieces. */
+  get jobs() {
+    return this.forts.jobs;
   }
 
   reset() {

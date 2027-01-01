@@ -17,9 +17,8 @@ export const button = (cls: string, text: string, press: () => void) => {
   return b;
 };
 
-export const picture = (src: string) => {
+export const picture = () => {
   const img = el("img", "shot");
-  img.src = src;
   img.alt = "";
   img.draggable = false;
 

@@ -29,6 +29,17 @@ bytes, stalls and streaming.
 - **The first frame is the game's own picture** and needs no fetch: inline a
   small key-art background, the title in CSS, and a progress element in
   `index.html`, so the very first paint looks like the game.
+- **Let that picture paint before the long build.** A module that builds a
+  scene as soon as it loads holds the main thread, so a cached page can stay
+  blank for seconds: wait for an animation frame and then a task first, and
+  keep the canvas hidden until it has drawn once. Build what the title doesn't
+  show (other wear states, menu icons, later levels) after it, in idle time.
+- **A small download can still be a slow load.** If the second, cached visit is
+  as slow as the first, the time is in building and drawing: take a CPU profile
+  at 4× slowdown before touching file sizes.
+- **Name the text when waiting for a font**: `document.fonts.load(font, "Play")`.
+  Without it the browser asks for a space, and every alphabet of the family
+  that holds one downloads.
 - **One loading screen, before the menu.** When the menu appears, pressing
   Play starts play with no second wait. In a match game, the lobby and
   countdown are the second loading screen (**loading masking**): stream and

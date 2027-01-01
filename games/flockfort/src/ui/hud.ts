@@ -1,4 +1,4 @@
-import { createSoundToggle, sealPointerEvents } from "@repo/embed";
+import { createSoundToggle, inPage, sealPointerEvents } from "@repo/embed";
 import type { MuteAccessor } from "@repo/embed";
 
 import type { Command } from "../input.ts";
@@ -15,13 +15,11 @@ import {
 } from "../shared/breeds.ts";
 import type { Ability, Breed, Picks } from "../shared/breeds.ts";
 import { GRID, PIECES, RAGE_TIME, WARES, WARE_SPECS } from "../shared/constants.ts";
-import type { PieceKind, Ware } from "../shared/constants.ts";
 import { TILE } from "../sim/map.ts";
-import type { Stamps } from "../render/forts.ts";
 import type { Relief } from "../sim/relief.ts";
 import { canLearn, starOf } from "../sim/world.ts";
 import type { Team, Unit, World } from "../sim/world.ts";
-import { button, el, picture, set } from "./dom.ts";
+import { button, el, set } from "./dom.ts";
 import { icon } from "./icons.ts";
 import type { IconName } from "./icons.ts";
 import { Picker } from "./picker.ts";
@@ -151,8 +149,6 @@ const clock = (s: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 };
 
-const LETTERS = ["F", "l", "o", "c", "k", "f", "o", "r", "t"];
-
 const CRAG = [160, 156, 184] as const;
 const SCAR = [214, 200, 178] as const;
 const FORD = [150, 222, 214] as const;
@@ -254,8 +250,10 @@ const soil = (tile: number, bare: readonly [number, number, number]) =>
 
 /** Everything drawn over the field: title, clock, flock, cards, skills, map, results. */
 export class Hud {
-  readonly root = el("div", "hud");
-  private readonly title = el("div", "title");
+  readonly root = inPage(".hud", HTMLElement);
+  private readonly title = inPage(".title", HTMLElement);
+  private readonly field = inPage(".name", HTMLInputElement);
+  private readonly play = inPage(".play", HTMLButtonElement);
   private readonly top = el("div", "top");
   private readonly clock = el("div", "clock");
   private readonly clockTime = el("span", "clock-time");
@@ -287,7 +285,7 @@ export class Hud {
   private readonly stick = el("div", "stick-cue");
   private readonly land = pen();
   private readonly map: HTMLCanvasElement = el("canvas", "map");
-  private readonly shots: Map<PieceKind | Ware | Ability, string>;
+  private readonly studio: Studio;
   private readonly handlers: HudHandlers;
   private slots: Slot[] = [];
   private breed: Breed | null = null;
@@ -298,15 +296,10 @@ export class Hud {
   private lastGold = 0;
   private hushTimer = 0;
 
-  constructor(studio: Studio, stamps: Stamps, name: string, picks: Picks, handlers: HudHandlers) {
-    const kits = new Map<PieceKind | Ability, string>([
-      ...studio.pieces(stamps),
-      ...studio.powers(),
-    ]);
-
-    this.shots = new Map<PieceKind | Ware | Ability, string>([...kits, ...studio.wares()]);
+  constructor(studio: Studio, name: string, picks: Picks, handlers: HudHandlers) {
+    this.studio = studio;
     this.handlers = handlers;
-    this.picker = new Picker(kits, picks, handlers);
+    this.picker = new Picker(studio, picks, handlers);
     this.level.append(el("span", "level-word", "Level"), this.levelNum, this.levelBar);
     this.clock.append(this.sky, this.clockTime, this.clockNote);
     this.purse.append(icon("acorn"), this.purseNum);
@@ -314,12 +307,12 @@ export class Hud {
     this.map.height = GRID * 7;
     this.land.canvas.width = GRID;
     this.land.canvas.height = GRID;
-    this.buildTitle(name);
+    this.wireTitle(name);
     const { top } = this;
     top.append(this.clock, this.flock);
     const bottom = el("div", "bottom");
     bottom.append(this.hint, this.cards);
-    this.root.append(
+    this.title.before(
       top,
       this.purse,
       this.level,
@@ -333,9 +326,8 @@ export class Hud {
       this.skills,
       this.rerun,
       this.results,
-      this.title,
-      this.picker.root,
     );
+    this.root.append(this.picker.root);
 
     this.results.hidden = true;
     this.rerun.hidden = true;
@@ -350,39 +342,24 @@ export class Hud {
     sealPointerEvents(this.cards, { keepClick: () => true });
     sealPointerEvents(this.skills, { keepClick: () => true });
     sealPointerEvents(this.title, { keepClick: () => true });
-    document.body.append(this.root);
   }
 
-  private buildTitle(name: string) {
-    const logo = el("h1", "logo");
-
-    for (const [i, letter] of LETTERS.entries()) {
-      const span = el("span", "letter", letter);
-      span.style.setProperty("--i", String(i));
-      logo.append(span);
-    }
-
-    const line = el("p", "tagline", "Sheep build. Wolves bite. Don't get caught.");
-    const card = el("div", "patch enter");
-    const field = el("input", "name");
+  private wireTitle(name: string) {
+    const { field, play, title } = this;
     field.value = name;
-    field.maxLength = 12;
-    field.setAttribute("aria-label", "Your name");
     field.addEventListener("input", () => {
       this.handlers.onName(field.value);
     });
-
-    const play = button("play", "Play", () => {
+    play.addEventListener("click", () => {
       this.handlers.onPlay();
     });
+    createSoundToggle(title, { className: "sound", mute: this.handlers.sound });
+  }
 
-    card.append(field, play);
-    const how = el("p", "how");
-    how.textContent = document.body.classList.contains("touch")
-      ? "Drag to run. Tap with your other hand to build or bite."
-      : "WASD to run. Click to build or bite. 1–4 to pick.";
-    this.title.append(logo, line, card, how);
-    createSoundToggle(this.title, { className: "sound", mute: this.handlers.sound });
+  /** The field is drawn behind the title: the player can start. */
+  ready() {
+    this.play.disabled = false;
+    set(this.play, "Play");
   }
 
   showPicking(on: boolean) {
@@ -421,12 +398,7 @@ export class Hud {
       root.setAttribute("aria-label", `${label}: ${hint}`);
       const cost = el("span", "cost");
       const name = el("span", "card-name", short);
-      root.append(
-        picture(this.shots.get(shot) ?? ""),
-        el("span", "key", String(i + 1)),
-        name,
-        cost,
-      );
+      root.append(this.studio.picture(shot), el("span", "key", String(i + 1)), name, cost);
       this.describe(root, `${label}: ${hint}`);
       this.cards.append(root);
       this.slots.push({ cost, label, name, root });
@@ -498,7 +470,7 @@ export class Hud {
     }
 
     const { hint, label } = ABILITY_SPECS[power];
-    const skill = this.addSkill(row.id, row.key, label, picture(this.shots.get(power) ?? ""));
+    const skill = this.addSkill(row.id, row.key, label, this.studio.picture(power));
     skill.root.classList.add("power");
     skill.root.classList.toggle("ultimate", slot === 3);
     const pips = el("span", "pips");

@@ -173,7 +173,7 @@ input {
 main {
   display: flex;
   align-items: center;
-  background: url(/cover.png) 48% center/cover no-repeat;
+  background: url(/cover.webp) 48% center/cover no-repeat;
 }
 .menu {
   width: min(39vw, 76vh);

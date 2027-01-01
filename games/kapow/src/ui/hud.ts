@@ -1,6 +1,6 @@
-import { createSoundToggle } from "@repo/embed";
+import { createSoundToggle, inPage } from "@repo/embed";
 import type { MuteAccessor } from "@repo/embed";
-import { MATCH_SIZE, MAX_BOMBS, MAX_RANGE, MAX_SPEED_UPS } from "../shared/constants.ts";
+import { MAX_BOMBS, MAX_RANGE, MAX_SPEED_UPS } from "../shared/constants.ts";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "") => {
   const e = document.createElement(tag);
@@ -33,7 +33,7 @@ export interface Standing {
 }
 
 export class Hud {
-  readonly root = el("div", "hud");
+  readonly root = inPage(".hud", HTMLElement);
   private readonly alive = el("div", "badge");
   private readonly aliveNum = el("span", "badge-num", "0");
   private readonly stats = el("div", "stats");
@@ -44,8 +44,10 @@ export class Hud {
   private readonly feed = el("div", "feed");
   private readonly big = el("div", "big-word");
   private readonly caption = el("div", "caption");
-  private readonly title = el("div", "title-screen");
-  private readonly pickName = el("div", "pick-name");
+  private readonly title = inPage(".title-screen", HTMLElement);
+  private readonly pickName = inPage(".pick-name", HTMLElement);
+  private readonly play = inPage(".play", HTMLButtonElement);
+  private readonly arrows = document.querySelectorAll<HTMLButtonElement>(".arrow");
   private readonly results = el("div", "results");
   private readonly kills = el("div", "kill-chip");
   private readonly lines: HTMLCanvasElement = el("canvas", "speed-lines");
@@ -72,33 +74,15 @@ export class Hud {
     const corner = el("div", "corner");
     corner.append(this.alive, this.stats);
 
-    const logo = el("div", "logo");
-    logo.append(
-      el("span", "logo-burst"),
-      el("span", "logo-word", "KAPOW!"),
-      el("span", "logo-sub", `${MATCH_SIZE}-KID BOMB ROYALE`),
-    );
-    const picker = el("div", "picker");
-    const prev = el("button", "arrow", "◀");
-    const next = el("button", "arrow", "▶");
-    prev.type = "button";
-    next.type = "button";
-    prev.setAttribute("aria-label", "previous look");
-    next.setAttribute("aria-label", "next look");
-    prev.addEventListener("click", () => {
-      handlers.onCycle(-1);
-    });
-    next.addEventListener("click", () => {
-      handlers.onCycle(1);
-    });
-    picker.append(prev, this.pickName, next);
-    const play = el("button", "play", "PLAY!");
-    play.type = "button";
-    play.addEventListener("click", () => {
+    for (const arrow of this.arrows) {
+      arrow.addEventListener("click", () => {
+        handlers.onCycle(Number(arrow.dataset.step));
+      });
+    }
+
+    this.play.addEventListener("click", () => {
       handlers.onPlay();
     });
-    const hint = el("div", "hint", "MOVE  WASD / ARROWS  ·  BOMB  SPACE");
-    this.title.append(logo, picker, play, hint);
     createSoundToggle(this.title, { className: "kp-sound", mute: handlers.sound });
 
     this.results.addEventListener("click", (event) => {
@@ -107,7 +91,7 @@ export class Hud {
       }
     });
 
-    this.root.append(
+    this.title.before(
       this.lines,
       corner,
       this.zone,
@@ -116,13 +100,20 @@ export class Hud {
       this.big,
       this.caption,
       this.results,
-      this.title,
     );
-    document.body.append(this.root);
     this.caption.hidden = true;
     this.kills.hidden = true;
     this.zone.hidden = true;
     this.showGame(false);
+  }
+
+  /** The board is drawn behind the title: the player can start. */
+  ready() {
+    for (const button of [this.play, ...this.arrows]) {
+      button.disabled = false;
+    }
+
+    this.play.textContent = "PLAY!";
   }
 
   showTitle(show: boolean) {
