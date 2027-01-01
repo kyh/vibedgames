@@ -14,6 +14,7 @@ import {
 } from "@vibedgames/playtest";
 import { battleAudio, cue, isMuted, select, toggleMute, unlock } from "./audio.ts";
 import { clearControls, flushTaps, poll, pressKey, readInput, setupTouch } from "./controls.ts";
+import { blitzMatch, blitzResult } from "./blitz-match.ts";
 import { Circuit } from "./circuit.ts";
 import { exhibition } from "./exhibition.ts";
 import { assignKey, keyAction, playKeys, stopListening } from "./keyboard.ts";
@@ -103,6 +104,7 @@ const labBar = byId("practice");
 const reconnect = byId("reconnect");
 let lab: Practice | null = null;
 let run: Circuit | null = null;
+let blitzDay = "";
 let request: AbortController | null = null;
 let screen: Screen = "home";
 let overlay: Overlay = "";
@@ -182,6 +184,7 @@ const leave = (to: Screen) => {
   request = null;
   lab = null;
   run = null;
+  blitzDay = "";
   labBar.innerHTML = "";
   reconnect.textContent = "";
   duel?.close();
@@ -216,11 +219,10 @@ const battle = (m: Match, time: number, guide = false) => {
   lab?.reset(m);
   hud.innerHTML = lab ? "" : playTips(settings.mode, pad);
 
-  if (run) {
-    hud.insertAdjacentHTML(
-      "beforeend",
-      `<div class="round-progress">Arcade · ${run.round}/3</div>`,
-    );
+  const progress = run ? `Arcade · ${run.round}/3` : blitzDay && "Daily Blitz · 1 life";
+
+  if (progress) {
+    hud.insertAdjacentHTML("beforeend", `<div class="round-progress">${progress}</div>`);
   }
 
   arena = new Arena();
@@ -231,7 +233,21 @@ const battle = (m: Match, time: number, guide = false) => {
   notifyGameStarted();
 };
 
+const startBlitz = () => {
+  const daily = blitzMatch();
+  blitzDay = daily.day;
+  settings.mode = "solo";
+  settings.arcade = false;
+  battle(daily.match, 135);
+};
+
 const start = () => {
+  if (blitzDay) {
+    startBlitz();
+
+    return;
+  }
+
   if (settings.arcade) {
     run ??= new Circuit(settings.fighters[0], settings.stage);
     battle(createMatch(settings.fighters[0], run.opponent, run.stage), 135);
@@ -307,6 +323,12 @@ const showResult = () => {
   }
 
   const p = match.winner;
+
+  if (blitzDay) {
+    panel("result", blitzResult(blitzDay, match), false);
+
+    return;
+  }
 
   if (run) {
     panel("result", run.result(p === 0, match.fighters[0].stocks, match.remaining), false);
@@ -393,6 +415,12 @@ const choose = (mode: Mode) => {
 };
 
 const configure = (action: string) => {
+  if (action === "blitz") {
+    startBlitz();
+
+    return;
+  }
+
   if (action === "arcade") {
     settings.arcade = true;
     settings.mode = "solo";
@@ -866,7 +894,7 @@ const offline = (m: Match) => {
   if (local) {
     rival = readInput(1, true);
   } else if (!m.training) {
-    rival = cpuInput(m, run?.level ?? settings.level);
+    rival = cpuInput(m, blitzDay ? "normal" : (run?.level ?? settings.level));
   }
 
   step(m, readInput(0, local), lab?.opponentInput(m) ?? rival);
@@ -960,6 +988,7 @@ setScreen("home");
 requestAnimationFrame(loop);
 
 const activity = () => ({
+  blitzDay: blitzDay || undefined,
   lesson: lab?.progress,
   round: run?.round,
   publicRoom: duel?.isPublic,
@@ -986,7 +1015,7 @@ publishDiagnostics(() => {
     overlay,
     paused,
     player: f ? { x: f.x, y: f.y } : null,
-    score: enemy ? 3 - enemy.stocks : 0,
+    score: enemy ? (blitzDay ? 1 : 3) - enemy.stocks : 0,
     screen,
     side,
     stage: match?.stage,
@@ -998,7 +1027,7 @@ publishDiagnostics(() => {
 
 if (isPlaytestRequested()) {
   const loadTestScene = (name: string) => {
-    if (name === "round-clear" && run && match && !end && !duel) {
+    if (name === "round-clear" && (run || blitzDay) && match && !end && !duel) {
       match.fighters[1].stocks = 1;
       match.fighters[1].y = 842;
       countdown = 0;

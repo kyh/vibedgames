@@ -1,4 +1,5 @@
 const glyphs = {
+  bolt: '<path d="M18 1 3 19h10l-2 12 18-20H18l4-10z"/>',
   crown: '<path d="m1 7 8 6 7-10 7 10 8-6-4 16H5zm4 18h22v4H5z"/>',
   keyboard:
     '<g fill="none" stroke="currentColor" stroke-width="2.6"><rect x="1.5" y="6" width="29" height="20" rx="3"/><path d="M5 12h3m3 0h3m3 0h3m3 0h3M5 16h3m3 0h3m3 0h3m3 0h3M9 21h14"/></g>',

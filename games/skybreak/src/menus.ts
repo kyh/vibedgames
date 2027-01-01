@@ -53,6 +53,12 @@ const choices = [
     tip: "Beat three rivals in a row to claim the summit.",
   },
   {
+    action: "blitz",
+    glyph: "bolt",
+    title: "Daily Blitz",
+    tip: "One life, 80% damage. Set today’s fastest time.",
+  },
+  {
     action: "training",
     glyph: "training",
     title: "Practice lab",
