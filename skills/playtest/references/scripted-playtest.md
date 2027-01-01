@@ -86,6 +86,8 @@ Exit `0` = the game plays, `1` = it doesn't (the JSON report names which check f
 
 ## Writing a Good Input Script
 
+A script proves one route. Where the player moves freely over 3D ground, also run the bot in [walk-level.md](../modules/walk-level.md), which finds the spots where they stop dead for no visible reason.
+
 The default sweep holds each direction plus a jump. Replace it with the game's core verb:
 
 ```json

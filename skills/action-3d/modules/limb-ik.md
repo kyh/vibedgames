@@ -1,12 +1,12 @@
 # `limb-ik.ts`
 
-Copy this file into the project as `src/modules/limb-ik.ts`. Three things the mixer can't do: hold a foot where it landed on uneven ground, put a hand on a grip, and let a cape, tail or hair swing. Checked in tests: a planted foot slides 0 mm while the body moves on, and the cape hangs the same at 30, 60 and 144 frames a second.
+Copy this file into the project as `src/modules/limb-ik.ts`. Three things the mixer can't do: hold a foot, skate or paw on ground that slopes, steps, tilts or moves, put a hand on a grip, and let a cape, tail or hair swing. Checked in tests: a planted foot slides 0 mm while the body moves on, and the cape hangs the same at 30, 60 and 144 frames a second.
 
 Every frame, in this order:
 
 1. `mixer.update(dt)`, then move the root to where the controller is.
 2. Lower the hips by `hipDrop`, smoothed over about 0.1 s, so the lower foot reaches its step.
-3. `PlantedFoot.update` for each foot. `down` comes from the clip: mark the contact frames of each walk and run once, or call a foot down while its ankle is within 3 cm of its lowest height in the clip. `ground` is a downward physics ray from 0.5 m above, which answers null over a ledge. `pole` is the way the character faces.
+3. `PlantedFoot.update` for each foot. `down` comes from the clip: mark the contact frames of each walk and run once, or call a foot down while its ankle is within 3 cm of its lowest height in the clip. `ground` is a downward physics ray from 0.5 m above, which answers null over a ledge. `pole` is the way the character faces. Each foot has its own ray and its own `PlantedFoot`: one point between two boots leaves both of them wrong. On ground that moves, tilts or floats, pass `carry`. Skates and skis take `slides: true`.
 4. `reach` for a hand on a grip, lever or ledge.
 5. `SpringChain.update` last, because it follows the body. Call `reset` after a teleport.
 
@@ -115,30 +115,41 @@ export class PlantedFoot {
   /**
    * Call after the mixer, once per frame. `down` is whether the clip has this foot on the floor.
    * While it is, the foot stays on the spot where it landed, at the ground's own height. `ankle` is
-   * the ankle's height above the sole.
+   * the ankle's height above the sole. Set `slides` for skates, skis and sleds, which follow the
+   * surface but never hold a spot, and pass `carry`, how far the ground itself moved this frame, on
+   * ice floes, lifts and ships.
    */
   update(
     limb: Limb,
     {
       ankle,
+      carry,
       dt,
       down,
       ground,
       pole,
+      slides = false,
     }: {
       ankle: number;
+      carry?: Vector3;
       dt: number;
       down: boolean;
       ground: (x: number, z: number) => Ground | null;
       pole: Vector3;
+      slides?: boolean;
     },
   ) {
     limb.upper.updateWorldMatrix(true, true);
 
     const posed = limb.end.getWorldPosition(new Vector3());
+
+    if (carry !== undefined) {
+      this.#lock.add(carry);
+    }
+
     const drift = Math.hypot(posed.x - this.#lock.x, posed.z - this.#lock.z);
 
-    if (down && (!this.#planted || drift > 0.35)) {
+    if (down && (slides || !this.#planted || drift > 0.35)) {
       this.#lock.copy(posed);
     }
 
