@@ -645,11 +645,20 @@ kbd {
     margin-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
   }
   .embedded #loadout {
-    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    height: auto;
+    box-shadow: none;
   }
 }
-@media (max-height: 550px) {
+@media (max-height: 550px) and (orientation: landscape) {
   .embedded .draft {
+    height: calc(96vh - 72px);
+    grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 3fr) auto;
+    gap: 1vh;
     margin-bottom: 72px;
+  }
+  .embedded #choices span {
+    line-height: 1.08;
+    margin-top: 0.12em;
   }
 }
