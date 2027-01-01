@@ -950,3 +950,17 @@ kbd {
     transition: none !important;
   }
 }
+/* Clear of the site's address bar, which sits at the bottom centre. */
+@media (max-aspect-ratio: 1/1) {
+  .embedded .menu {
+    margin-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+  .embedded #loadout {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-height: 550px) {
+  .embedded .draft {
+    margin-bottom: 72px;
+  }
+}
