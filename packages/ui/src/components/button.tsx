@@ -19,11 +19,9 @@ const buttonVariants = cva(
           "h-9 gap-1.5 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
         form: "h-10 gap-1.5 rounded-md px-4 text-sm",
         icon: "size-9",
-        "icon-lg": "size-10",
         "icon-sm": "size-8",
         "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3",
         inline: "h-auto text-[length:inherit]/[inherit]",
-        lg: "h-10 gap-2 px-5 has-data-[icon=inline-end]:pr-4 has-data-[icon=inline-start]:pl-4",
         sm: "h-8 gap-1.5 px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5",
         title: "h-11 gap-1 px-2 text-sm font-normal",
         xs: "h-6 gap-1 px-2.5 text-xs has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3",
@@ -35,15 +33,8 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/14 text-destructive hover:bg-destructive/22 active:bg-destructive/26",
         ghost:
-          "hover:bg-foreground/8 hover:text-foreground active:bg-foreground/12 aria-expanded:bg-foreground/8 aria-expanded:text-foreground",
+          "text-muted-foreground hover:bg-foreground/8 hover:text-foreground active:bg-foreground/12 aria-expanded:bg-foreground/8 aria-expanded:text-foreground",
         link: "px-0 text-primary underline-offset-4 hover:underline",
-        "link-muted":
-          "px-0 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline",
-        plain: "",
-        outline:
-          "bg-popover text-foreground shadow-rim hover:bg-secondary active:bg-secondary-hover aria-expanded:bg-secondary",
-        quiet:
-          "text-muted-foreground hover:bg-foreground/8 hover:text-foreground active:bg-foreground/12 aria-expanded:text-foreground",
         secondary:
           "bg-secondary text-secondary-foreground shadow-rim hover:bg-secondary-hover active:bg-secondary-active aria-expanded:bg-secondary-active",
       },
@@ -57,12 +48,8 @@ const SPINNER_COLOR = {
   brand: "text-white",
   default: "text-primary-foreground",
   destructive: "text-destructive",
-  ghost: "text-foreground",
+  ghost: "text-muted-foreground",
   link: "text-primary",
-  "link-muted": "text-muted-foreground",
-  outline: "text-foreground",
-  plain: "text-foreground",
-  quiet: "text-foreground",
   secondary: "text-secondary-foreground",
 } satisfies Record<NonNullable<VariantProps<typeof buttonVariants>["variant"]>, string>;
 

@@ -152,7 +152,7 @@ export const AccountMenu = ({ account }: { account: Account }) => {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Account menu"
-        render={<Button variant="plain" size="icon" className="size-11 md:size-9" />}
+        render={<Button variant="ghost" size="icon" className="size-11 md:size-9" />}
       >
         <span className="md:nav-surface absolute inset-0 rounded-full" />
         <Avatar className="md:size-9 md:after:hidden">

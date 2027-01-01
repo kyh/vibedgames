@@ -3,15 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Logo } from "@repo/ui/components/logo";
 
 import { ClaudeIcon, CodexIcon, CursorIcon } from "#/components/ui/brand-icons.tsx";
-import {
-  CopyPill,
-  Hero,
-  LandingPage,
-  PILL_PRIMARY,
-  PILL_SECONDARY,
-  Showcase,
-  TitleChip,
-} from "#/components/site/sections.tsx";
+import { SectionAction } from "#/components/site/section-action.tsx";
+import { CopyButton, Hero, LandingPage, Showcase, TitleChip } from "#/components/site/sections.tsx";
 import { installMcp, installMcpDoc, MCP_URL } from "#/content/install.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
 import { headingId } from "#/lib/doc.ts";
@@ -49,16 +42,13 @@ const McpPage = () => (
         lead="The MCP server that lets ChatGPT, Claude, Codex and Cursor make game art and audio, playtest and deploy your game, with no shell needed."
         actions={
           <>
-            <CopyPill
+            <CopyButton
               text={MCP_URL}
               label="Copy server URL"
               copiedLabel="Copied"
               toast={URL_TOAST}
-              className={PILL_PRIMARY}
             />
-            <a href={SETUP_HREF} className={PILL_SECONDARY}>
-              See how to connect
-            </a>
+            <SectionAction action={{ href: SETUP_HREF, label: "See how to connect" }} />
           </>
         }
       />
@@ -68,16 +58,8 @@ const McpPage = () => (
     }
     setupActions={
       <>
-        <CopyPill
-          text={MCP_URL}
-          label="Copy server URL"
-          copiedLabel="Copied"
-          toast={URL_TOAST}
-          className={PILL_PRIMARY}
-        />
-        <a href="/discover" className={PILL_SECONDARY}>
-          Browse games
-        </a>
+        <CopyButton text={MCP_URL} label="Copy server URL" copiedLabel="Copied" toast={URL_TOAST} />
+        <SectionAction action={{ href: "/discover", label: "Browse games" }} />
       </>
     }
   />

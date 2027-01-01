@@ -57,7 +57,7 @@ const Inline = ({ nodes, tabIndex }: Focus & { nodes: InlineNode[] }) => (
           <code
             key={key}
             className={cn(
-              "text-foreground/90 rounded-md bg-white/8 box-decoration-clone wrap-anywhere px-1.25 py-0.5 font-code text-[0.87em]",
+              "text-foreground/90 rounded-md bg-secondary box-decoration-clone wrap-anywhere px-1.25 py-0.5 font-code text-[0.87em]",
               node.text.length <= SHORT_CODE && "whitespace-nowrap",
             )}
           >
@@ -79,6 +79,9 @@ export const Text = ({ text, tabIndex }: Focus & { text: string }) => (
   <Inline nodes={parseInline(text)} tabIndex={tabIndex} />
 );
 
+/** The one card the text pages and the install pages are made of. */
+export const CARD = "bg-card shadow-surface rounded-2xl";
+
 const Table = ({ block, tabIndex }: Focus & { block: Extract<Block, { kind: "table" }> }) => {
   const captionId = useId();
 
@@ -86,7 +89,7 @@ const Table = ({ block, tabIndex }: Focus & { block: Extract<Block, { kind: "tab
     <section
       aria-labelledby={captionId}
       tabIndex={tabIndex ?? 0}
-      className="bg-card shadow-surface overflow-x-auto rounded-2xl"
+      className={cn(CARD, "overflow-x-auto")}
     >
       <table
         className={cn(
@@ -147,22 +150,28 @@ const PointTile = ({ point, tabIndex }: Focus & { point: Point }) => {
   const Icon = POINT_ICONS[point.icon];
 
   return (
-    <li className="bg-card shadow-surface rounded-3xl p-7 sm:p-8">
+    <li className={cn(CARD, "p-6")}>
       <span className="bg-popover shadow-rim flex size-10 items-center justify-center rounded-xl">
         <Icon aria-hidden className="text-foreground/80 size-4.5" />
       </span>
-      <p className="type-display mt-6 text-subsection/7">{point.title}</p>
-      <p className="text-muted-foreground mt-2 text-lead/5.5 text-balance">
+      <p className="type-display mt-5 text-xl/7">{point.title}</p>
+      <p className="text-muted-foreground mt-1 text-sm/5.5 text-balance">
         <Text text={point.text} tabIndex={tabIndex} />
       </p>
     </li>
   );
 };
 
-const CardTile = ({ card, tabIndex }: Focus & { card: Card }) => (
+/** A card with a title and a line, all of it a link when it has somewhere to go. */
+export const CardTile = ({
+  card,
+  children,
+  tabIndex,
+}: Focus & { card: Card; children?: React.ReactNode }) => (
   <li
     className={cn(
-      "bg-card shadow-surface relative rounded-2xl p-6",
+      CARD,
+      "relative flex flex-col p-6",
       card.href !== undefined &&
         "transition-colors hover:bg-popover has-[h3_a:focus-visible]:ring-2 has-[h3_a:focus-visible]:ring-ring",
     )}
@@ -181,9 +190,10 @@ const CardTile = ({ card, tabIndex }: Focus & { card: Card }) => (
         </a>
       )}
     </h3>
-    <p className="text-muted-foreground mt-1 text-sm/5.5 text-balance [&_a]:relative">
+    <p className="text-muted-foreground mt-1 text-sm/5.5 text-pretty [&_a]:relative">
       <Text text={card.text} tabIndex={tabIndex} />
     </p>
+    {children}
   </li>
 );
 
@@ -192,8 +202,8 @@ const Code = ({ code, tabIndex }: Focus & { code: string }) => {
   const Glyph = copied === null ? CopyIcon : CheckIcon;
 
   return (
-    <div className="bg-card shadow-surface flex items-start gap-1 rounded-2xl pr-2">
-      <pre className="min-w-0 flex-1 overflow-x-auto py-4 pl-5 font-code text-code/5.5">
+    <div className={cn(CARD, "flex items-start gap-1 pr-2")}>
+      <pre className="min-w-0 flex-1 overflow-x-auto py-4 pl-5 font-code text-(length:--text-ui)/5.5">
         <code className="font-code">{code}</code>
       </pre>
       <button

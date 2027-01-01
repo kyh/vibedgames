@@ -51,7 +51,11 @@ const NoGamesYet = () => {
           }}
         >
           Copy install prompt
-          {copied === null ? <CopyIcon /> : <CheckIcon />}
+          {copied === null ? (
+            <CopyIcon data-icon="inline-end" />
+          ) : (
+            <CheckIcon data-icon="inline-end" />
+          )}
         </Button>
       </EmptyContent>
     </Empty>

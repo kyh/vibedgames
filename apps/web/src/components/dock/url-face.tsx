@@ -34,7 +34,7 @@ export const UrlFace = ({ slug }: { slug: string }) => {
         <InputGroupButton
           size="icon-xs"
           nativeButton={false}
-          variant="quiet"
+          variant="ghost"
           className="size-9 md:size-7"
           render={
             <a
@@ -68,7 +68,7 @@ export const UrlFace = ({ slug }: { slug: string }) => {
           }}
           size="icon-xs"
           aria-label="Refresh game"
-          variant="quiet"
+          variant="ghost"
           className="size-9 md:size-7"
         >
           <RefreshCwIcon

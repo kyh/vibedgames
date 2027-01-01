@@ -1,5 +1,4 @@
 @import "@fontsource-variable/inter/wght.css";
-@import "@fontsource-variable/host-grotesk/wght.css";
 @import "@repo/ui/globals.css";
 @import "./claude-button.css";
 
@@ -15,26 +14,16 @@
    bare text starts at `rail-text`, where a surface's own text would. */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  /* Large headings only, through `type-display`: below about 20px it reads worse than the sans. */
-  --font-display: "Host Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "VG5000", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   /* Code people read and copy. VG5000 is for labels. */
   --font-code: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --spacing-rail: 3.75rem;
   --spacing-rail-text: 4.75rem;
-  --text-code: 0.78125rem;
-  --text-lead: 0.95rem;
-  --text-subsection: 1.375rem;
-  --text-hero: 2.125rem;
-  --text-hero-lg: 3.5rem;
-  --text-section: 2rem;
-  --text-section-lg: 2.5rem;
   --color-claude: #d97757;
   --color-terminal: #27844c;
   --color-window-close: #ff5f57;
   --color-window-minimize: #febc2e;
   --color-window-zoom: #28c840;
-  --shadow-chip: inset 0 0 0 1px rgb(255 255 255 / 0.12);
   --shadow-row: inset 0 1px 0 rgb(255 255 255 / 0.06);
   --shadow-paper: 0 20px 40px -20px rgb(0 0 0 / 0.8);
   /* A lifted card with no border: a faint lit top edge, a hairline of shadow
@@ -56,10 +45,10 @@
   @apply bg-white/15;
 }
 
-/* A large heading: the display face, its letters drawn in a little. */
+/* A large heading: its letters drawn in, as Inter needs at that size. */
 @utility type-display {
-  @apply font-display font-medium;
-  letter-spacing: -0.015em;
+  @apply font-medium;
+  letter-spacing: -0.03em;
 }
 
 /* Clips below the box alone, however far its children reach the other ways. */

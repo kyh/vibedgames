@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useReducedMotion } from "motion/react";
+import type { LucideProps } from "lucide-react";
 import {
   CheckIcon,
   ChevronLeftIcon,
@@ -10,53 +11,44 @@ import {
   PlusIcon,
 } from "lucide-react";
 
-import { buttonVariants } from "@repo/ui/components/button";
+import { Button } from "@repo/ui/components/button";
 import { cn } from "cn";
 
 import type { FeaturedGame } from "#/components/game/data.ts";
 import { featuredGames, gameUrl } from "#/components/game/data.ts";
-import { Text } from "#/components/site/prose.tsx";
-import { SiteFooter } from "#/components/site/site-footer.tsx";
+import { CARD, CardTile, Text } from "#/components/site/prose.tsx";
+import { SectionAction } from "#/components/site/section-action.tsx";
+import { SectionTitle, SitePage } from "#/components/site/site-page.tsx";
 import type { Landing, PromptCard, SetupOption } from "#/lib/landing.ts";
 import { headingId } from "#/lib/doc.ts";
 import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
-const CARD = "rounded-2xl bg-card shadow-surface";
+const CopyGlyph = ({ copied, ...props }: { copied: boolean } & LucideProps) =>
+  copied ? <CheckIcon {...props} /> : <CopyIcon {...props} />;
 
-export const PILL_PRIMARY = buttonVariants({ size: "lg" });
-
-export const PILL_SECONDARY = buttonVariants({ size: "lg", variant: "secondary" });
-
-const CopyGlyph = ({ copied, className }: { copied: boolean; className?: string }) =>
-  copied ? <CheckIcon className={className} /> : <CopyIcon className={className} />;
-
-/** A pill that copies `text`, and says so for two seconds. */
-export const CopyPill = ({
+/** A button that copies `text`, and says so for two seconds. */
+export const CopyButton = ({
   text,
   label,
   copiedLabel,
   toast,
-  className,
 }: {
   text: string;
   label: string;
   copiedLabel: string;
   toast: string;
-  className?: string;
 }) => {
   const { copied, copy } = useCopyToClipboard({ successToast: toast });
 
   return (
-    <button
-      type="button"
-      className={className}
+    <Button
       onClick={() => {
         copy(text);
       }}
     >
       {copied === null ? label : copiedLabel}
-      <CopyGlyph copied={copied !== null} />
-    </button>
+      <CopyGlyph data-icon="inline-end" copied={copied !== null} />
+    </Button>
   );
 };
 
@@ -77,7 +69,7 @@ export const TitleChip = ({
   <span
     aria-hidden
     className={cn(
-      "mr-[0.06em] ml-[0.2em] inline-flex h-[0.86em] min-w-[0.86em] -translate-y-[0.06em] items-center justify-center gap-[0.12em] rounded-[0.22em] px-[0.14em] align-middle shadow-chip [&_svg]:size-[0.5em]",
+      "mr-[0.06em] ml-[0.2em] inline-flex h-[0.86em] min-w-[0.86em] -translate-y-[0.06em] items-center justify-center gap-[0.12em] rounded-[0.22em] px-[0.14em] align-middle shadow-rim [&_svg]:size-[0.5em]",
       CHIP_TONES[tone],
     )}
   >
@@ -95,11 +87,11 @@ export const Hero = ({
   actions: React.ReactNode;
 }) => (
   <header className="flex flex-col items-center text-center">
-    <h1 className="type-display text-hero leading-[1.05] text-balance sm:text-hero-lg">{title}</h1>
-    <p className="text-muted-foreground mt-6 max-w-xl text-lead leading-relaxed text-pretty">
+    <h1 className="type-display text-4xl/[1.05] text-balance sm:text-5xl/[1.05]">{title}</h1>
+    <p className="text-muted-foreground mt-5 max-w-xl text-base/6 text-pretty">
       <Text text={lead} />
     </p>
-    <div className="mt-10 flex flex-wrap items-center justify-center gap-2">{actions}</div>
+    <div className="mt-8 flex flex-wrap items-center justify-center gap-2">{actions}</div>
   </header>
 );
 
@@ -186,14 +178,14 @@ export const Showcase = ({ ask, used }: { ask: string; used: string }) => {
   };
 
   return (
-    <figure className="relative mt-20 overflow-hidden rounded-2xl sm:mt-24 sm:rounded-3xl">
+    <figure className="relative mt-20 overflow-hidden rounded-2xl sm:mt-24">
       <img
         src="/og.jpg"
         alt=""
         className="absolute inset-0 size-full scale-110 object-cover blur-2xs brightness-90"
       />
       <div className="relative px-3 py-8 sm:px-12 sm:py-16">
-        <div className="mx-auto max-w-4xl overflow-hidden rounded-2xl bg-card/95 shadow-surface backdrop-blur">
+        <div className="mx-auto max-w-4xl overflow-hidden rounded-2xl bg-card shadow-surface">
           <div className="flex items-center gap-1.5 border-b border-white/5 px-4 py-3">
             <span className="size-2.5 rounded-full bg-window-close" />
             <span className="size-2.5 rounded-full bg-window-minimize" />
@@ -203,7 +195,7 @@ export const Showcase = ({ ask, used }: { ask: string; used: string }) => {
             <p className="ml-auto w-fit max-w-[80%] rounded-2xl rounded-br-md bg-white/10 px-3.5 py-2 text-xs sm:text-sm">
               {ask}
             </p>
-            <p className="text-muted-foreground font-mono text-2xs">{used}</p>
+            <p className="text-muted-foreground font-code text-2xs">{used}</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
               {SHOWCASE_GAMES.map((g, i) => (
                 <GalleryTile key={g.slug} game={g} active={i === index} playing={playing} />
@@ -268,15 +260,6 @@ export const Showcase = ({ ask, used }: { ask: string; used: string }) => {
   );
 };
 
-const SectionTitle = ({ heading, id }: { heading: string; id: string }) => (
-  <h2
-    id={id}
-    className="scroll-mt-24 type-display text-section leading-[1.08] whitespace-pre-line sm:text-section-lg"
-  >
-    {heading}
-  </h2>
-);
-
 const Section = ({
   heading,
   docHeading,
@@ -286,9 +269,9 @@ const Section = ({
   docHeading: string;
   children: React.ReactNode;
 }) => (
-  <section className="mt-28 sm:mt-36" aria-labelledby={headingId(docHeading)}>
-    <SectionTitle heading={heading} id={headingId(docHeading)} />
-    <div className="mt-10">{children}</div>
+  <section className="mt-28" aria-labelledby={headingId(docHeading)}>
+    <SectionTitle name={docHeading}>{heading}</SectionTitle>
+    <div className="mt-8">{children}</div>
   </section>
 );
 
@@ -297,7 +280,7 @@ const ToolChips = ({ tools }: { tools: readonly string[] }) => (
     {tools.map((tool) => (
       <li
         key={tool}
-        className="text-foreground/80 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-2xs leading-5"
+        className="text-foreground/90 bg-secondary rounded-md px-1.5 py-0.5 font-code text-2xs/5"
       >
         {tool}
       </li>
@@ -313,23 +296,15 @@ const Features = ({ features }: { features: Landing["features"] }) => (
       </p>
     )}
     <ul
-      className={
-        features.cards.length === 4
-          ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          : "gap-3 sm:columns-2 lg:columns-3"
-      }
+      className={cn(
+        "grid gap-3 sm:grid-cols-2",
+        features.cards.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3",
+      )}
     >
       {features.cards.map((card) => (
-        <li
-          key={card.title}
-          className={cn(CARD, "mb-3 flex break-inside-avoid flex-col p-6 last:mb-0 sm:last:mb-3")}
-        >
-          <h3 className="text-sm font-medium">{card.title}</h3>
-          <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-            <Text text={card.text} />
-          </p>
+        <CardTile key={card.title} card={card}>
           {card.tools && <ToolChips tools={card.tools} />}
-        </li>
+        </CardTile>
       ))}
     </ul>
   </Section>
@@ -378,12 +353,7 @@ const Trust = ({ trust }: { trust: Landing["trust"] }) => (
   <Section heading={trust.heading} docHeading={trust.docHeading}>
     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {trust.cards.map((card) => (
-        <li key={card.title} className={cn(CARD, "p-6")}>
-          <h3 className="text-sm font-medium">{card.title}</h3>
-          <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-            <Text text={card.text} />
-          </p>
-        </li>
+        <CardTile key={card.title} card={card} />
       ))}
     </ul>
   </Section>
@@ -440,23 +410,18 @@ const Setup = ({ setup, actions }: { setup: Landing["setup"]; actions?: React.Re
       {setup.options.length > 1 && (
         <div role="tablist" aria-label="Set up with" className="mb-4 flex flex-wrap gap-1.5">
           {setup.options.map((o) => (
-            <button
+            <Button
               key={o.id}
-              type="button"
               role="tab"
+              size="sm"
+              variant={o.id === option.id ? "secondary" : "ghost"}
               aria-selected={o.id === option.id}
               onClick={() => {
                 setSelected(o.id);
               }}
-              className={cn(
-                "h-8 rounded-full px-3.5 text-(length:--text-ui) font-medium shadow-rim transition-[background-color,color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                o.id === option.id
-                  ? "bg-secondary-active text-foreground"
-                  : "text-foreground/80 bg-card hover:bg-popover",
-              )}
             >
               {o.name}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -486,21 +451,18 @@ const Setup = ({ setup, actions }: { setup: Landing["setup"]; actions?: React.Re
 };
 
 const Faq = ({ faq }: { faq: Landing["faq"] }) => (
-  <section
-    className="mt-28 grid gap-10 sm:mt-36 lg:grid-cols-2"
-    aria-labelledby={headingId(faq.docHeading)}
-  >
+  <section className="mt-28 grid gap-10 lg:grid-cols-2" aria-labelledby={headingId(faq.docHeading)}>
     <div>
-      <SectionTitle heading={faq.heading} id={headingId(faq.docHeading)} />
-      <p className="text-muted-foreground mt-6 text-sm">Something else? We read every message.</p>
-      <a href="/contact" className={cn(PILL_SECONDARY, "mt-6")}>
-        Contact us
-      </a>
+      <SectionTitle name={faq.docHeading}>{faq.heading}</SectionTitle>
+      <p className="text-muted-foreground mt-4 mb-6 text-sm">
+        Something else? We read every message.
+      </p>
+      <SectionAction action={{ href: "/contact", label: "Contact us" }} />
     </div>
     <div className="border-t border-border">
       {faq.items.map((item, i) => (
         <details key={item.question} open={i === 0} className="group border-b border-border">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-lead outline-none focus-visible:underline [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-base outline-none focus-visible:underline [&::-webkit-details-marker]:hidden">
             {item.question}
             <PlusIcon className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-45" />
           </summary>
@@ -533,18 +495,15 @@ export const LandingPage = ({
   showcase: React.ReactNode;
   setupActions?: React.ReactNode;
 }) => (
-  <div className="bg-background min-h-svh">
-    <div className="mx-auto w-full max-w-272 px-5 pt-28 select-text md:px-rail-text">
-      <main>
-        {hero}
-        {showcase}
-        <Features features={landing.features} />
-        <Prompts prompts={landing.prompts} />
-        <Trust trust={landing.trust} />
-        <Setup setup={landing.setup} actions={setupActions} />
-        <Faq faq={landing.faq} />
-      </main>
-      <SiteFooter current={landing.path} />
-    </div>
-  </div>
+  <SitePage current={landing.path}>
+    <main>
+      {hero}
+      {showcase}
+      <Features features={landing.features} />
+      <Prompts prompts={landing.prompts} />
+      <Trust trust={landing.trust} />
+      <Setup setup={landing.setup} actions={setupActions} />
+      <Faq faq={landing.faq} />
+    </main>
+  </SitePage>
 );

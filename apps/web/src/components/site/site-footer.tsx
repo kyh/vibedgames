@@ -37,7 +37,7 @@ const COLUMNS = [
 export const SiteFooter = ({ current }: { current: string }) => (
   <footer className="text-muted-foreground mt-32 flex flex-col justify-between gap-10 pb-16 text-(length:--text-ui)/4.5 sm:flex-row">
     <div>
-      <p className="text-foreground flex items-center gap-2 text-lead font-medium">
+      <p className="text-foreground flex items-center gap-2 text-base font-medium">
         <Logo aria-hidden className="h-3.5 w-auto" />
         {siteConfig.name}
       </p>
