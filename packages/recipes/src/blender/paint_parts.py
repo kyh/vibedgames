@@ -2,6 +2,7 @@ import os
 
 import bpy
 import numpy as np
+from mathutils import Vector
 from pictures import (
     View,
     base_image,
@@ -17,12 +18,14 @@ from pictures import (
 )
 
 from prelude import (
+    ARM_MARK,
     IN,
     OUT,
     P,
     bounds,
     export_glb,
     fail,
+    grab,
     import_model,
     meshes,
     pixels,
@@ -36,6 +39,8 @@ NEARBY = 40  # and how far a picture may be off before a part takes a neighbour'
 BINS = 12  # shades per channel when learning which colours a part has
 JOIN = 0.14  # how close a second picture must come to the best one to blend with it
 REACH = 0.04  # how far off a neighbouring part still darkens a crease, as a share of the height
+MARK = 0.04  # how much darker than around it a side picture may paint what the front shows too
+SMALL = 1500  # pixels; an eye, a button
 TONE = 1 / 75  # over how much of the height the tone of one picture passes into the next one's
 
 
@@ -205,8 +210,20 @@ class Tone:
         return out
 
 
+def arms(objects, by):
+    """Moves the parts that `blender decimate` marked as arms backwards, out of the body's way."""
+    for o in objects:
+        if ARM_MARK in o.data.attributes:
+            mark = grab(o.data.attributes[ARM_MARK].data, "value", 1)
+            way = o.matrix_world.to_3x3().inverted() @ Vector((0, by, 0))
+            places = grab(o.data.vertices, "co", 3) + np.round(mark) * np.array(way)
+            o.data.vertices.foreach_set("co", places.astype(np.float32).ravel())
+            o.data.update()
+
+
 def creases(objects, image):
-    """How much of its surroundings each texel sees, 0 to 1: dark where one part meets the next."""
+    """How much of its surroundings each texel sees, 0 to 1: dark where one part meets the next.
+    An arm moves, so it must not leave its shadow on the body: it is baked well away from it."""
     scene = bpy.context.scene
     scene.render.engine, scene.cycles.device, scene.cycles.samples = "CYCLES", "CPU", 16
     scene.world = scene.world or bpy.data.worlds.new("world")
@@ -214,6 +231,7 @@ def creases(objects, image):
     scene.world.light_settings.distance = REACH * (high.z - low.z)
     shade = bpy.data.images.new("creases", *((n + 1) // 2 for n in image.size), is_data=True)
     bpy.ops.object.select_all(action="DESELECT")
+    arms(objects, 3 * (high.z - low.z))
     for o in objects:
         mine = [slot.material for slot in o.material_slots if slot.material]
         if image not in map(base_image, mine):
@@ -228,6 +246,7 @@ def creases(objects, image):
         o.select_set(False)
         for material in mine:
             material.node_tree.nodes.remove(material.node_tree.nodes.active)
+    arms(objects, -3 * (high.z - low.z))
     half = blur(pixels(shade)[..., 0], 1)
     bpy.data.images.remove(shade)
     w, h = image.size
@@ -257,6 +276,9 @@ mirrored = {b: a for a, b in mirrored.items() if a in names and b not in names}
 
 shots, overlap, tiles = [], {}, []
 best = np.zeros(len(own), np.float32)
+largest = np.zeros(len(parts))  # pixels of each part in the picture that shows most of it
+faced = np.zeros(len(own), np.float32)  # how squarely any picture shows it
+in_front = np.zeros(len(own), bool)  # what the front picture shows, be it at a slant
 for name in [*names, *mirrored]:
     pic, mask, whole, step = subject(IN[mirrored.get(name, name) + "_url"])
     if name in mirrored:
@@ -313,10 +335,16 @@ for name in [*names, *mirrored]:
     shown = inside & (view.near > depth[cell] - 0.006 * view.tall)
     square = np.clip(normal @ view.toward, 0, 1)
     angle = shown * square**1.5 * (square > 0.12)
+    faced = np.maximum(faced, angle)
+    if name == "front":
+        in_front = shown & (square > 0.02)
     drawn = np.ones_like(pic)
     for p in range(len(parts)):
         here = part == p
-        sure = here & (good if here.sum() < 1500 else solid)  # an eye is all edge
+        sure = here & solid
+        largest[p] = max(largest[p], here.sum())
+        if here.sum() < SMALL:  # an eye is all edge
+            sure = here & good
         if not sure.any():
             continue
         rows, cols = np.nonzero(here.any(1))[0], np.nonzero(here.any(0))[0]
@@ -335,7 +363,7 @@ for name in [*names, *mirrored]:
         k = angle[mine] * (0.25 + 0.75 * sure[:, 0])
         k *= 0.5 if name in mirrored else 0.9 if name in {"left", "right"} else 1
         best[mine] = np.maximum(best[mine], k)
-        shots.append((p, mine, colour.astype(np.float32), k))
+        shots.append((p, mine, colour.astype(np.float32), k, name == "front"))
     drawn[have & ~mask] = drawn[have & ~mask] * 0.3 + np.array([0.7, 0, 0])
     drawn[mask & ~have] = [0.1, 0.25, 1]
     if name not in mirrored:
@@ -352,16 +380,28 @@ for p in range(len(parts)):
     if not some:
         done[mine] = parts[p]
         continue
-    spots, colour, k = (np.concatenate(column) for column in zip(*some, strict=True))
+    spots, colour, k = (np.concatenate(column) for column in [*zip(*some, strict=True)][:3])
     tone = Tone(place[spots], colour, k, cell)
-    for spots, colour, k in some:
+    for spots, colour, k, front in some:
         keep = k * np.clip((k / np.maximum(best[spots], 1e-6) - 1 + JOIN) / JOIN, 0, 1)
-        done[spots] += (colour - Tone(place[spots], colour, k, cell)(place[spots])) * keep[:, None]
+        detail = colour - Tone(place[spots], colour, k, cell)(place[spots])
+        if not front:
+            # A dark mark the front doesn't show is the eye or the brow of a side picture that
+            # has the face a little further back.
+            dark = detail @ (0.3, 0.59, 0.11)
+            fade = np.where(in_front[spots], MARK / np.maximum(-dark, MARK), 1)
+            detail *= np.where(fade < 1, fade**3, 1)[:, None]
+        done[spots] += detail * keep[:, None]
         weight[spots] += keep
     sure = np.clip(weight[mine] / 0.02, 0, 1)[:, None]
-    done[mine] = tone(place[mine]) + done[mine] / np.maximum(weight[mine], 1e-9)[:, None] * sure
+    overall = tone(place[mine])
+    if largest[p] < SMALL:
+        # Most of a tiny part's pixels hold some of its neighbours: an eye's white would take the
+        # tint of the lid and the iris. The model's own colour is the better guess.
+        overall = 0.2 * overall + 0.8 * parts[p]
+    done[mine] = overall + done[mine] / np.maximum(weight[mine], 1e-9)[:, None] * sure
 # The pictures have their own shading, but where none of them shows a spot it would look bare.
-seen = np.clip(weight / 0.3, 0, 1)[:, None]
+seen = np.clip(faced * (weight > 0) / 0.3, 0, 1)[:, None]
 done = np.clip(done, 0, 1)
 
 start = 0
@@ -370,7 +410,7 @@ for sheet in sheets:
     count = int(filled.sum())
     here = slice(start, start + count)
     shade = (1 - creases(meshes(objects), sheet["image"])[filled])[:, None]
-    new[filled, :3] = done[here] * (1 - shade * (0.75 - 0.3 * seen[here]))
+    new[filled, :3] = done[here] * (1 - shade * (0.75 - 0.6 * seen[here]))
     start += count
     for _ in range(8):  # past the edge of each island, or its seams show
         for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):

@@ -62,14 +62,16 @@ What makes it good:
 
 - **The outline is most of the likeness.** Give the torso and the head 8 to 12 cuts, and add one wherever the outline changes direction.
 - **Model what sticks out, and leave what is flat to the pictures.** Buttons, straps, lapels, eyebrows, lids, cuffs, soles and armour panels are parts. Stains, weave, stitching, panel lines, shading and pupils are paint, and the paint comes from the pictures: don't draw them in code or bake shadows into the colours.
-- **A face is 15 to 25 parts**: skull, nose tip, nostrils, bridge, cheeks, chin, lips, a lid above and below each eye, ears with a rim, all fused at `voxel=.003`. Eyes are their own white balls set behind the lids. An eye shows white in the shape the lids leave open. Then eyebrows, and hair as a cap with 20 to 50 `limb` locks over it, their ends thin.
+- **A face is 15 to 25 parts**: skull, nose tip, nostrils, bridge, cheeks, chin, lips, a lid above and below each eye, ears with a rim, all fused at `voxel=.003`. Eyes are their own white balls set behind the lids. An eye shows white in the shape the lids leave open. Something this small keeps the colour you give it, so read the white and the iris off the enlarged picture. Then eyebrows, and hair as a cap with 20 to 50 `limb` locks over it, their ends thin.
 - **Put the eyes, brows, nose and mouth on the picture's own numbers**, and give the jaw and the cheeks a cut each: a jaw as wide as the cheeks turns a young or soft face hard. A feature 1 cm off loses the likeness that a perfect outline can't bring back.
+- **Cheeks are a broad, soft swell of the face.** Widen the skull's own cuts first, then fuse in a flat `ball` at least three times as wide as it stands out. Round balls read as lumps, and a crease around them as a pinch.
+- **A moustache is two halves that taper outward from a gap under the nose**, each of three or more locks, lying on the lip. One thick bar hides the mouth and makes a kind face stern.
 - **The jaw turns under into the neck.** Below the chin give the skull two or three more cuts that narrow to the neck's width. A skull that stops at full width is a box on a post.
 - **What hides something in the picture must hide it in the model**: a collar over the jaw's corners, a brim over the forehead, a fringe over the brows. Read the slant of its edge from the side picture, where it is rarely level.
 - **Hair, a beard or a ponytail is many locks, never one solid.** Lay wide flat ones (`flat=.4`) in two or three layers, overlapping, in different lengths, each bending the way the picture's do, with thin ends that stand clear of the outline. Locks of one width lying side by side read as planks. A ponytail or a beard takes 12 to 25. A long beard also hangs in front of the chest, so straps show on both sides of it.
 - **Armour is `block`, not `loft`.** Edges stay straight and crisp with a low `bevel` (.003 to .005) and a cut only where the surface turns. Make each panel its own part, standing 5 to 10 mm off what is under it. Helmets too: flat faces for the brow, cheeks and jaw, not a ball.
 - **A wide sleeve, a skirt or a sash is an open tube with a `thick` rim** of 1 cm or more, that widens up to its last cut, with `wave` for its folds. Thinner cloth looks like paper.
-- **A hat gets a cut at every change of its outline**, like the torso: brim, band, where it swells, its widest point, the top.
+- **A hat gets a cut at every change of its outline**, like the torso: brim, band, where it swells, its widest point, the top. Read from the picture whether it is open or closed, and widest at the top or halfway: a crown that flares to an open rim turns into a mushroom when its last cuts close in. Gathered or pleated cloth takes `wave`, deeper towards the rim.
 - **A hand is a palm, a thumb and the right number of fingers**, each a `limb` with a slight curl, fused at `voxel=.003`. Match the side picture for how thick it is.
 - **Parts overlap.** Push a sleeve's top well inside the torso, a neck into the collar, a leg up inside the skirt. Then nothing opens when it moves.
 - **Neighbours need clearly different colours**, also where the picture has two shades of one: the painter tells parts apart by colour. Two parts of one material share a colour.
@@ -92,7 +94,7 @@ What makes it good:
 | Trouser leg; thigh, knee and shin plate | `leg@LeftUpLeg,LeftLeg`; `thigh@LeftUpLeg`, `knee@LeftLeg`, `shin@LeftLeg` |
 | Boot, sole                              | `boot@LeftFoot,LeftToeBase`                                                |
 
-One bone keeps a part rigid, except that a glove or hand on `LeftHand` still closes its fingers. Place these joints on both sides, in the middle of the limb: `Arm` (shoulder), `ForeArm` (elbow), `Hand` (wrist), `HandEnd` (fingertips), `UpLeg` (hip), `Leg` (knee), `Foot` (ankle).
+What is sewn or tied onto cloth (a pocket, a patch, a button, a badge) takes the same list as that cloth, or it floats off when the cloth moves. One bone keeps a part rigid, except that a glove or hand on `LeftHand` still closes its fingers. Place these joints on both sides, in the middle of the limb: `Arm` (shoulder), `ForeArm` (elbow), `Hand` (wrist), `HandEnd` (fingertips), `UpLeg` (hip), `Leg` (knee), `Foot` (ankle).
 
 ## A whole figure
 

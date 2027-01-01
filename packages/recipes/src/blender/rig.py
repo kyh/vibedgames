@@ -62,8 +62,10 @@ THICKNESS = {"neck": 0.08, "Spine02": 0.12, "Hips": 0.12} | {
     for part, thick in (("Hand", 0.05), ("Leg", 0.06), ("Foot", 0.08))
 }
 TRUNK = ("Hips", "Spine", "Spine01", "Spine02")
+THIGHS = ("LeftUpLeg", "RightUpLeg")
 ARM = ("Arm", "ForeArm", "Hand", "HandEnd")
 JOINTS = [*NAMES, "HeadEnd"] + [s + end for s in SIDES for end in ("HandEnd", "ToeEnd")]
+ON_IT = 0.012  # how far a lighter mesh strays from the part it was made from, of the height
 SHARES = (0.55, 0.6, 0.65, 0.7, 0.75, 0.8)  # along the forearm
 GRID = 128  # voxels from the soles to the top
 SHOT = 300  # pixels across one picture of the preview
@@ -629,17 +631,39 @@ def beside(solid, points, shoulder, elbow, wrist):
     return np.where(lower[:, None], offs[1], offs[0]), np.clip(np.median(girth), 0.015, 0.05), down
 
 
+def welded(o):
+    """Which spot each vertex sits at, for a seam in the texture splits them, and the edges
+    between those spots, each once in either direction."""
+    mesh = o.data
+    spots = np.round(np.array([v.co for v in mesh.vertices]).reshape(-1, 3), 5)
+    _, spot = np.unique(spots, axis=0, return_inverse=True)
+    spot = spot.ravel()
+    edges = np.array([e.vertices[:] for e in mesh.edges], int).reshape(-1, 2)
+    edges = np.unique(np.sort(spot[edges], 1), axis=0)
+    edges = np.concatenate([edges, edges[:, ::-1]])
+    return spot, edges[edges[:, 0] != edges[:, 1]]
+
+
+def pieces(o):
+    """The vertices of each connected piece of a mesh, the largest first."""
+    spot, edges = welded(o)
+    label = np.arange(len(spot))
+    while True:
+        lower = label.copy()
+        np.minimum.at(lower, edges[:, 0], label[edges[:, 1]])
+        lower = lower[lower]
+        if (lower == label).all():
+            break
+        label = lower
+    label = label[spot]
+    return sorted((np.nonzero(label == n)[0] for n in np.unique(label)), key=len, reverse=True)
+
+
 def mend(o, w):
     """Gives points that left their neighbours for an arm beside them, or for the body beside an
     arm, the weights of those neighbours: one such point pulls a spike out of the skin."""
-    mesh = o.data
-    spots = np.round(np.array([v.co for v in mesh.vertices]), 5)
-    _, spot = np.unique(spots, axis=0, return_inverse=True)
-    spot = spot.ravel()
+    spot, edges = welded(o)
     count = spot.max() + 1
-    edges = np.unique(np.sort(spot[np.array([e.vertices[:] for e in mesh.edges])], 1), axis=0)
-    edges = np.concatenate([edges, edges[:, ::-1]])
-    edges = edges[edges[:, 0] != edges[:, 1]]
     here = np.zeros((count, w.shape[1]))
     here[spot] = w
     near = np.maximum(np.bincount(edges[:, 0], minlength=count), 1)[:, None]
@@ -795,6 +819,12 @@ class Parts:
             faces += [[first + i for i in f.vertices] for f in o.data.polygons]
             self.owner += [rule] * len(o.data.polygons)
         self.tree = BVHTree.FromPolygons(points, faces)
+        self.trees = {
+            rule: BVHTree.FromPolygons(
+                points, [f for f, r in zip(faces, self.owner, strict=True) if r == rule]
+            )
+            for rule in {*self.owner}
+        }
 
     @staticmethod
     def told(objects):
@@ -836,13 +866,23 @@ class Parts:
                 return False
         return 0 not in self.owner
 
-    def rows(self, points):
-        """Which rule holds for the part nearest to each point."""
-        return np.array([self.owner[self.tree.find_nearest(p)[2]] for p in points])
+    def rows(self, points, o=None):
+        """Which rule holds for the part nearest to each point. Where a sleeve sinks into a jacket
+        the nearest may be the other one, so a piece of `o` that lies on one part all over is
+        that part."""
+        rows = np.array([self.owner[self.tree.find_nearest(p)[2]] for p in points])
+        for piece in pieces(o) if o else ():
+            rules, counts = np.unique(rows[piece], return_counts=True)
+            rule = rules[counts.argmax()]
+            others = piece[rows[piece] != rule]
+            if all(self.trees[rule].find_nearest(points[i], ON_IT)[0] for i in others):
+                rows[piece] = rule
+        return rows
 
-    def hands(self, points):
+    def hands(self, skins):
         """Which points lie on a hand, where the parts tell it from the sleeve around it."""
-        rows, out = self.rows(points), {}
+        rows = [self.rows(np.array([v.co for v in o.data.vertices]), o) for o in skins]
+        rows, out = np.concatenate(rows), {}
         for s in SIDES:
             hand = NAMES.index(s + "Hand")
             own = [i for i, rule in enumerate(self.rules) if rule and hand in rule]
@@ -854,7 +894,7 @@ class Parts:
         """Parts an arm from the body where one skin covers both and they almost touch.
 
         What faces away from the bones of the arm is the arm; what faces them is the body."""
-        rows = self.rows(points)
+        rows = self.rows(points, o)
         trunk = [NAMES.index(n) for n in TRUNK]
         both = [
             i
@@ -896,9 +936,9 @@ class Parts:
         near = 1 / np.maximum(gaps, 1e-3) ** 4
         return near / near.sum(1, keepdims=True)
 
-    def hold(self, w, points, J):
+    def hold(self, w, points, J, o=None):
         """Weights that keep each point on the bones its part names."""
-        rows = self.rows(points)
+        rows = self.rows(points, o)
         for rule in np.unique(rows):
             if not self.rules[rule]:
                 continue
@@ -911,7 +951,33 @@ class Parts:
             own[:, bones] = self.evenly(points[mine], [NAMES[bone] for bone in bones], J)
             sure = ease(left / 0.3)
             w[mine] = kept / np.maximum(left, 1e-9) * sure + own * (1 - sure)
+        self.hang(w, points, rows, J)
         return w
+
+    def hang(self, w, points, rows, J):
+        """A skirt or an apron hangs from the belt. The further it stands off the thigh, the higher
+        a raised thigh would throw it, so the hips hold as much of it as keeps it under the belt.
+        What it covers of the legs goes the same way, or the thighs would come through."""
+        named = [{NAMES[bone] for bone in rule or ()} for rule in self.rules]
+        legs = {s + n for s in SIDES for n in ("UpLeg", "Leg")}
+        skirts = [i for i, bones in enumerate(named) if {"Hips", *THIGHS} <= bones]
+        skirts = [i for i in skirts if i in self.trees]
+        under = [i for i, bones in enumerate(named) if bones and bones <= legs]
+        hip, knee = Vector(J["LeftUpLeg"]), J["LeftLeg"][2]
+        for i in np.nonzero(np.isin(rows, skirts + under))[0]:
+            # Every layer goes by the outermost one in front of it, or they would cross.
+            x, y, z = points[i]
+            way = 1 if y > hip.y else -1
+            hits = [self.trees[n].ray_cast((x, way, z), (0, -way, 0))[0] for n in skirts]
+            outer = max((hit.y * way for hit in hits if hit), default=-1)
+            if outer < y * way - ON_IT:
+                continue  # a leg below the hem or beside an apron
+            out, down = max(outer - hip.y * way, 0), hip.z - z
+            belt = max(out - 0.04, 0) / (out + max(down, 0) + 1e-6)
+            belt += (1 - belt) * ease(-down / 0.03)
+            belt *= ease((z - knee) / (hip.z - knee) * 2)
+            w[i] *= 1 - belt
+            w[i, NAMES.index("Hips")] += belt
 
 
 def girth(solid, J):
@@ -1474,10 +1540,9 @@ if parts:
     for o, w in zip(skins, weights, strict=True):
         at = np.array([v.co for v in o.data.vertices])
         parts.part_arms(o, w, at, J, solid)
-        w[:] = parts.hold(w, at, J)
+        w[:] = parts.hold(w, at, J, o)
 wrists = {s: [J[s + n] for n in ("Hand", "HandEnd")] for s in SIDES}
-points = np.concatenate([[v.co for v in o.data.vertices] for o in skins])
-own = parts.hands(points) if parts else {}
+own = parts.hands(skins) if parts else {}
 weights, names, bends, told = add_hands(rig, skins, weights, NAMES, wrists, own)
 notes += told
 for o, w in zip(skins, weights, strict=True):
