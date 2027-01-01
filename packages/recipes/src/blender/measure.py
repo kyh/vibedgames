@@ -34,6 +34,73 @@ def write(img, text, x, top, size=2):
                     img[high - size : high, left : left + size] = (0.45, 0, 0.45)
 
 
+def patches(wrong, cell):
+    """Each connected patch of a mask that is more than a thin line: its box in cells, its size and
+    how thick it is at its thickest."""
+    wrong = np.pad(wrong, 1)
+    thick, left = np.zeros(wrong.shape, int), wrong
+    while left.any():
+        thick += left
+        left = (
+            left & slide(left, 1, 0) & slide(left, -1, 0) & slide(left, 0, 1) & slide(left, 0, -1)
+        )
+    ids = np.where(wrong, np.arange(1, wrong.size + 1).reshape(wrong.shape), 0)
+    while True:
+        most = ids
+        for way in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            most = np.maximum(most, slide(ids, *way))
+        most = np.where(wrong, most, 0)
+        # Follow the winner's own winner, so a long patch settles in a few rounds.
+        most = np.where(wrong, np.maximum(most, most.ravel()[np.maximum(most, 1) - 1]), 0)
+        if (most == ids).all():
+            break
+        ids = most
+    out = []
+    for n in np.unique(ids[thick > 1]):
+        mine = ids == n
+        rows, cols = (np.nonzero(mine.any(axis))[0] for axis in (1, 0))
+        out.append(
+            {
+                "size": int(mine.sum()),
+                "thick": (2 * int(thick[mine].max()) - 1) * cell,
+                "rows": (rows[0] - 1, rows[-1]),
+                "cols": (cols[0] - 1, cols[-1]),
+            }
+        )
+    return sorted(out, key=lambda patch: -patch["size"])
+
+
+def differs(mask, have, name, metre, foot, middle):
+    """Where the outlines differ, the largest patch first: what a picture shows and the model lacks,
+    or the other way round."""
+    way, axis = -1 if name in {"back", "right"} else 1, "x" if name in {"front", "back"} else "y"
+    area = P.get("area")
+    fine = 0.004 * ((area[3] - area[1]) if area else tall)
+    size = max(1, round(fine / metre))
+    h, w = (n // size * size for n in mask.shape)
+    found = []
+    for wrong, is_ in ((mask & ~have, "missing"), (have & ~mask, "extra")):
+        small = wrong[:h, :w].reshape(h // size, size, w // size, size).mean((1, 3)) > 0.5
+        z = (np.arange(small.shape[0]) * size - foot) * metre
+        across = (np.arange(small.shape[1]) * size - middle) * metre * way
+        if area:
+            small &= (z >= area[1])[:, None] & (z <= area[3])[:, None]
+            small &= (across >= area[0]) & (across <= area[2])
+        for patch in patches(small, size * metre):
+            ends = sorted((way * (c * size - middle) * metre) for c in patch["cols"])
+            found.append(
+                {
+                    "model": is_,
+                    axis: [round(float(v), 3) for v in ends],
+                    "z": [round(float((r * size - foot) * metre), 3) for r in patch["rows"]],
+                    "thick": round(patch["thick"], 3),
+                    "size": patch["size"],
+                }
+            )
+    found.sort(key=lambda patch: -patch.pop("size"))
+    return found[:8]
+
+
 reset()
 tall = P["height_meters"]
 model = None
@@ -69,6 +136,9 @@ for name in names:
 
         aside = max(range(-96, 97, 6), key=fits)
         aside = max(range(aside - 5, aside + 6), key=fits)
+        # A model built on this grid is where its numbers put it; one from elsewhere may not be.
+        if abs(aside) * metre < 0.02 * tall:
+            aside = 0
         have = moved(have, aside)
         drawings.append(moved(shown, aside, 0.7))
         middle += aside
@@ -86,7 +156,11 @@ for name in names:
             if len(a) and len(b):
                 off = (a[0] - b[0]) * metre, (b[-1] - a[-1]) * metre
                 bands.append([round(float(v), 3) for v in (height, *off)])
-        report[name] |= {"overlap": round(float(fits(aside)), 3), "sticks_out": bands}
+        report[name] |= {
+            "overlap": round(float(fits(aside)), 3),
+            "differs": differs(mask, have, name, metre, rows[0], middle),
+            "sticks_out": bands,
+        }
     # From behind and from the right, x and y run from right to left across the picture.
     way = -1 if name in {"back", "right"} else 1
     if P.get("area"):

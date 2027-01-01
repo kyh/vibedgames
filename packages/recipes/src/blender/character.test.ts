@@ -19,6 +19,14 @@ const measured = z.object({
     z.object({
       overlap: z.number(),
       sticks_out: z.array(z.tuple([z.number(), z.number(), z.number()])),
+      differs: z.array(
+        z.object({
+          model: z.enum(["extra", "missing"]),
+          x: z.tuple([z.number(), z.number()]).optional(),
+          z: z.tuple([z.number(), z.number()]),
+          thick: z.number(),
+        }),
+      ),
     }),
   ),
 });
@@ -141,6 +149,46 @@ test(
         assert.ok(overlap > 0.93, `painted overlap ${overlap}`);
       }
 
+      const added = await run(
+        "blender-execute-code",
+        "add",
+        {
+          ...session,
+          code: `
+from parts import *
+ball("lantern", (.6, 0, 1.3), (.05, .05, .05), paint("lantern", "#ffcc44"))
+`,
+        },
+        { scene: built.file("session.blend") },
+      );
+
+      const wider = await run(
+        "blender-export",
+        "export-added",
+        { ...session, format: "glb" },
+        { scene: added.file("session.blend") },
+      );
+
+      const unlike = await run(
+        "measure",
+        "measure-added",
+        { height_meters: 1.8 },
+        { front_url, model_url: wider.file("scene.glb") },
+      );
+
+      const [lantern] = measured.parse(unlike.result).views.front?.differs ?? [];
+      assert.ok(lantern?.x, JSON.stringify(unlike.result));
+      assert.equal(lantern.model, "extra");
+
+      for (const [found, wanted] of [
+        [lantern.x[0], 0.55],
+        [lantern.x[1], 0.65],
+        [lantern.z[0], 1.25],
+        [lantern.z[1], 1.35],
+      ] as const) {
+        assert.ok(Math.abs(found - wanted) < 0.02, JSON.stringify(lantern));
+      }
+
       const rigged = await run(
         "rig",
         "rig",
@@ -189,6 +237,29 @@ for o in bpy.context.scene.objects:
 
       await run(
         "blender-execute-code",
+        "check-parts",
+        {
+          ...session,
+          code: `
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=${JSON.stringify(unjoined.file("model.glb"))})
+deep, scale = [], 1.8 / 1.7
+for o in bpy.context.scene.objects:
+    if o.type != "MESH":
+        continue
+    cloth = [i for i, m in enumerate(o.data.materials) if m.name.startswith("trousers")]
+    for face in o.data.polygons:
+        x, y, z = (o.matrix_world @ face.center) * scale
+        if face.material_index in cloth and 0.82 < z < 0.88:
+            deep.append(-y)
+assert deep and max(deep) < 0.085, ("legs draw in under a skirt", len(deep), max(deep, default=0))
+`,
+        },
+        {},
+      );
+
+      await run(
+        "blender-execute-code",
         "check",
         {
           ...session,
@@ -224,6 +295,15 @@ for v in body.data.vertices:
     if y < -0.13 and abs(x) < 0.15 and 0.87 < z < 0.92:
         front.append({item.group: item.weight for item in v.groups}.get(hips, 0))
 assert front and min(front) > 0.35, ("a raised thigh throws the skirt over the belt", front)
+hem, sides = 0, [body.vertex_groups[n].index for n in ("LeftUpLeg", "RightUpLeg")]
+for v in body.data.vertices:
+    x, y, z = (body.matrix_world @ v.co) * scale
+    if 0.73 < z < 0.76 and 0.17 < abs(x) < 0.26:
+        held = {item.group: item.weight for item in v.groups}
+        own, other = (held.get(n, 0) for n in (sides if x > 0 else sides[::-1]))
+        assert own > 0.5 and other < 0.1, ("the hem follows the thigh on its side", x, own, other)
+        hem += 1
+assert hem > 8, hem
 punch, seconds = rig.animation_data.nla_tracks[0].strips[0].action, ${seconds}
 found = (punch.frame_range[1] - punch.frame_range[0]) / bpy.context.scene.render.fps
 assert abs(found - seconds) < 0.05, (found, seconds)

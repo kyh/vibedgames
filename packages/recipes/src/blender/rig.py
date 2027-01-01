@@ -819,6 +819,9 @@ class Parts:
             faces += [[first + i for i in f.vertices] for f in o.data.polygons]
             self.owner += [rule] * len(o.data.polygons)
         self.tree = BVHTree.FromPolygons(points, faces)
+        self.low = {}
+        for face, rule in zip(faces, self.owner, strict=True):
+            self.low[rule] = min([self.low.get(rule, 1), *(points[i].z for i in face)])
         self.trees = {
             rule: BVHTree.FromPolygons(
                 points, [f for f, r in zip(faces, self.owner, strict=True) if r == rule]
@@ -964,6 +967,15 @@ class Parts:
         skirts = [i for i in skirts if i in self.trees]
         under = [i for i, bones in enumerate(named) if bones and bones <= legs]
         hip, knee = Vector(J["LeftUpLeg"]), J["LeftLeg"][2]
+        draped = [i for i in skirts if self.drapes(i, J)]
+        for i in skirts:
+            # A pocket or a trim goes with the cloth it is sewn to.
+            own = points[rows == i]
+            if i not in draped and draped and len(own):
+                ends = [[self.trees[n].find_nearest(p, 0.02)[0] for n in draped] for p in own]
+                draped += [i] * all(any(end) for end in ends)
+        draped = np.isin(rows, draped)
+        w[draped] = self.follow(points[draped], J)
         for i in np.nonzero(np.isin(rows, skirts + under))[0]:
             # Every layer goes by the outermost one in front of it, or they would cross.
             x, y, z = points[i]
@@ -978,6 +990,71 @@ class Parts:
             belt *= ease((z - knee) / (hip.z - knee) * 2)
             w[i] *= 1 - belt
             w[i, NAMES.index("Hips")] += belt
+
+    def drapes(self, rule, J):
+        """Whether a part closes over the gap between the legs, as a skirt does and trousers
+        don't."""
+        hip, knee = J["LeftUpLeg"], J["LeftLeg"][2]
+        low = self.low[rule] + 0.02
+        level = max(low, knee)
+        if level > (hip[2] + knee) / 2:
+            return False
+        middle = (J["Hips"][0], hip[1], level)
+        return any(self.trees[rule].ray_cast(middle, (0, way, 0))[0] for way in (1, -1))
+
+    @staticmethod
+    def follow(points, J):
+        """How a skirt goes with the legs: each side with its own thigh, and the back of it with
+        the shin that kicks it. Bone heat can't tell, for the cloth stands off both legs."""
+        out = np.zeros((len(points), len(NAMES)))
+        x, y, z = points.T
+        apart = [J["Left" + n][0] - J["Right" + n][0] for n in ("UpLeg", "Leg")]
+        heights = [J["Left" + n][2] for n in ("UpLeg", "Leg")]
+        apart = np.interp(z, heights[::-1], apart[::-1])
+        left = ease(0.5 + (x - J["Hips"][0]) / np.maximum(1.5 * apart, 0.04))
+        behind = ease((y - J["LeftLeg"][1]) / 0.06)
+        shin = 0.7 * behind * ease((heights[1] + 0.03 - z) / 0.12)
+        for s, side in (("Left", left), ("Right", 1 - left)):
+            out[:, NAMES.index(s + "UpLeg")] = 0.7 * side * (1 - shin)
+            out[:, NAMES.index(s + "Leg")] = 0.7 * side * shin
+        out[:, NAMES.index("Hips")] = 0.3
+        return out
+
+    def tuck(self, skins, J):
+        """Draws in what a skirt covers on every side, for a thigh as thick as the cloth comes
+        through it with each step. What shows under the hem stays as it is."""
+        named = [{NAMES[bone] for bone in rule or ()} for rule in self.rules]
+        skirts = [i for i, bones in enumerate(named) if {"Hips", *THIGHS} <= bones]
+        skirts = [i for i in skirts if i in self.trees]
+        legs = {"Hips", *(s + n for s in SIDES for n in ("UpLeg", "Leg"))}
+        under = [i for i, bones in enumerate(named) if bones and bones <= legs]
+        under = [i for i in under if i not in skirts or not self.drapes(i, J)]
+        around = [Vector((math.cos(a), math.sin(a), 0)) for a in np.arange(8) * math.pi / 4]
+        chains = {s: np.array([J[s + n] for n in ("Foot", "Leg", "UpLeg")]) for s in SIDES}
+        hip = J["LeftUpLeg"]
+        for o in skins if skirts else ():
+            points = np.array([v.co for v in o.data.vertices])
+            rows = self.rows(points, o)
+            for i in np.nonzero(np.isin(rows, under))[0]:
+                at = Vector(points[i])
+                over = [self.trees[n] for n in skirts if n != rows[i]]
+                if not all(any(t.ray_cast(at, way)[0] for t in over) for way in around):
+                    continue
+                # How far up under the cloth it is: straight down, there is still cloth around it.
+                deep = 0
+                for step in (0.01, 0.02, 0.03):
+                    low = at - Vector((0, 0, step))
+                    if not all(any(t.ray_cast(low, way)[0] for t in over) for way in around):
+                        break
+                    deep = step
+                chain = chains["Left" if at.x > J["Hips"][0] else "Right"]
+                leg = [np.interp(at.z, chain[:, 2], chain[:, k]) for k in (0, 1)]
+                seat = ease((at.z - hip[2] + 0.06) / 0.06)
+                middle = np.array(leg) * (1 - seat) + np.array([J["Hips"][0], hip[1]]) * seat
+                drawn = 0.5 * deep / 0.03
+                points[i, :2] += (middle - points[i, :2]) * drawn
+            o.data.vertices.foreach_set("co", points.ravel())
+            o.data.update()
 
 
 def girth(solid, J):
@@ -1172,14 +1249,20 @@ def keep_out(frames, heads, body, outer, clip, tall):
                 if not len(probes[s]):
                     continue
                 hand = moved(points[probes[s]], belongs[probes[s]])
+                # Each probe meets the wall around it, not its one nearest point, or a few
+                # points more or less on the body would send the arm another way.
                 far = ((hand[:, None] - wall[None]) ** 2).sum(2)
-                near = far.argmin(1)
-                clear_by = ((hand - wall[near]) * face[near]).sum(1)
-                clear_by[far[np.arange(len(near)), near] > (0.12 * tall) ** 2] = np.inf
-                worst = clear_by.argmin()
-                short = min(0.006 * tall - clear_by[worst], 0.1 * tall)
-                if short > 0:
-                    pushes[s][f] = face[near[worst]] * short
+                near = far.min(1)
+                count = np.exp((near[:, None] - far) / (2 * (0.02 * tall) ** 2))
+                out = count @ face
+                out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+                middle = count @ wall / count.sum(1, keepdims=True)
+                short = 0.006 * tall - ((hand - middle) * out).sum(1)
+                short = np.clip(short, 0, 0.1 * tall) * (near < (0.12 * tall) ** 2)
+                if short.any():
+                    way = short**2 @ out
+                    way /= max(np.linalg.norm(way), 1e-9)
+                    pushes[s][f] = way * short.max()
         if not any(p.any() for p in pushes.values()):
             return
         if clip.get("together"):
@@ -1541,6 +1624,8 @@ if parts:
         at = np.array([v.co for v in o.data.vertices])
         parts.part_arms(o, w, at, J, solid)
         w[:] = parts.hold(w, at, J, o)
+if parts:
+    parts.tuck(skins, J)
 wrists = {s: [J[s + n] for n in ("Hand", "HandEnd")] for s in SIDES}
 own = parts.hands(skins) if parts else {}
 weights, names, bends, told = add_hands(rig, skins, weights, NAMES, wrists, own)
