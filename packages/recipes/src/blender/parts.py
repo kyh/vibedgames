@@ -353,8 +353,8 @@ def plate(name, outline, onto, lift, material=None, view="front", bevel=0.0, dom
     share = ((spots[:, None] - line) * side).sum(-1) / np.maximum((side**2).sum(-1), 1e-12)
     rim = line + np.clip(share, 0, 1)[..., None] * side
     rim = np.linalg.norm(spots[:, None] - rim, axis=-1).min(1)
-    top, foot, missed = [], [], 0
-    for (p, q), inward in zip(spots, rim, strict=True):
+    hits, outs, missed = [], [], 0
+    for p, q in spots:
         start = np.array((p, 0, q) if flat else (0, p, q)) + away * 5
         hit, normal, *_ = tree.ray_cast(Vector(start), Vector(-away))
         if hit is None:
@@ -363,12 +363,20 @@ def plate(name, outline, onto, lift, material=None, view="front", bevel=0.0, dom
             hit, normal, *_ = tree.find_nearest(Vector(points[beside]))
         normal = np.array(normal)
         normal = 0.6 * (normal if normal @ away > 0 else -normal) + 0.4 * away
-        normal /= np.linalg.norm(normal)
-        rise = lift * (min(1, 0.35 + 0.65 * inward / bevel) if bevel else 1)
-        rise += dome * math.sqrt(inward / max(rim.max(), 1e-9))
-        top.append(np.array(hit) + normal * rise)
-        foot.append(np.array(hit) - normal * sink)
-    n = len(spots)
+        hits.append(hit)
+        outs.append(normal)
+    hits, outs, n = np.array(hits), np.array(outs), len(spots)
+    # The facets underneath would each lean the panel their own way, and its edge would come out
+    # as a saw.
+    ends = np.array([[v.index for v in edge.verts] for edge in shape.edges])
+    for _ in range(6):
+        around = outs.copy()
+        np.add.at(around, ends[:, 0], outs[ends[:, 1]])
+        np.add.at(around, ends[:, 1], outs[ends[:, 0]])
+        outs = around / np.linalg.norm(around, axis=1, keepdims=True)
+    rise = lift * (np.minimum(1, 0.35 + 0.65 * rim / bevel) if bevel else np.ones(n))
+    rise += dome * np.sqrt(rim / max(rim.max(), 1e-9))
+    top, foot = hits + outs * rise[:, None], hits - outs * sink
     faces = [[v.index for v in f.verts] for f in shape.faces]
     faces += [[i + n for i in reversed(face)] for face in faces]
     for edge in shape.edges:

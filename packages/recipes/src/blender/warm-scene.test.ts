@@ -68,11 +68,13 @@ test(
         scene.run(
           "bad-edit",
           "blender-execute-code",
-          { code: "bpy.ops.mesh.primitive_uv_sphere_add()\nraise ValueError('nope')" },
+          {
+            code: "bpy.ops.mesh.primitive_uv_sphere_add()\nprint('so far')\nraise ValueError('nope')",
+          },
           {},
           60,
         ),
-        /nope/u,
+        /nope[\s\S]+so far/u,
       );
 
       const afterFailure = await scene.run("info-2", "blender-get-scene-info", info, {}, 60);

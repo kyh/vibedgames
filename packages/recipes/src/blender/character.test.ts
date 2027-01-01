@@ -17,7 +17,9 @@ const measured = z.object({ views: z.record(z.string(), z.object({ overlap: z.nu
 
 const rigResult = z.object({
   animations: z.array(z.object({ animation: z.string(), seconds: z.number() })),
+  joints: z.record(z.string(), z.tuple([z.number(), z.number(), z.number()])),
   notes: z.array(z.string()),
+  turned: z.number(),
 });
 
 const painted = z.object({ outline_overlap: z.record(z.string(), z.number()) });
@@ -126,6 +128,40 @@ test(
       const seconds = animations.find(({ animation }) => animation === "punch")?.seconds;
       assert.ok(seconds !== undefined);
       assert.ok(!notes.some((note) => note.includes("cut free")), notes.join("; "));
+
+      const turned = await run(
+        "blender-execute-code",
+        "turn",
+        {
+          ...session,
+          code: `
+import math
+from mathutils import Matrix
+for o in bpy.context.scene.objects:
+    o.matrix_world = Matrix.Rotation(math.pi, 4, "Z") @ o.matrix_world
+`,
+        },
+        { scene: built.file("session.blend") },
+      );
+
+      const backwards = await run(
+        "blender-export",
+        "export-turned",
+        { ...session, format: "glb" },
+        { scene: turned.file("session.blend") },
+      );
+
+      const unjoined = await run(
+        "rig",
+        "rig-parts",
+        { clips: ["idle"], preview: false },
+        { model_url: backwards.file("scene.glb") },
+      );
+
+      const own = rigResult.parse(unjoined.result);
+      const [across, , up] = own.joints.LeftArm ?? [0, 0, 0];
+      assert.equal(own.turned, 180);
+      assert.ok(Math.abs(across - 0.1) < 0.02 && Math.abs(up - 0.76) < 0.02, `${across} ${up}`);
 
       await run(
         "blender-execute-code",

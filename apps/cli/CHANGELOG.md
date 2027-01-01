@@ -9,6 +9,7 @@
 - **Breaking:** `vg asset inspect-image` replaces `sizes`, `sheet-probe`, `check-spritesheet` and `scale-image size`, and prints text or `--json`: `sizes --csv` is gone; `vg asset pixel-snapper --cols --rows` replaces `pixel-snapper-sheet`
 - `vg asset rebuild-object generate-threejs-factory` cleans the factory it writes; the `normalize-factory` command is gone
 - `vg blender measure` lays a grid in metres over pictures of a subject and checks a model against them, `vg blender parts` writes helpers that build from those sizes, and `project-texture --by_part` paints part by part
+- `vg blender rig` reads a model's named parts without `--parts_url` while it still has them, and keeps arms apart from a wide body
 - removed: `vg asset recover-component-frames`, `size-contract` and `build-sequence-gif`, which no skill used
 
 ## 0.16.0 — 2026-12-31

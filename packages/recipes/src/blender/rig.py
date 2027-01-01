@@ -61,6 +61,7 @@ THICKNESS = {"neck": 0.08, "Spine02": 0.12, "Hips": 0.12} | {
     for s in SIDES
     for part, thick in (("Hand", 0.05), ("Leg", 0.06), ("Foot", 0.08))
 }
+TRUNK = ("Hips", "Spine", "Spine01", "Spine02")
 ARM = ("Arm", "ForeArm", "Hand", "HandEnd")
 JOINTS = [*NAMES, "HeadEnd"] + [s + end for s in SIDES for end in ("HandEnd", "ToeEnd")]
 SHARES = (0.55, 0.6, 0.65, 0.7, 0.75, 0.8)  # along the forearm
@@ -504,9 +505,16 @@ def bind(rig, objects, proxy, share, cape, J):
             tree.insert(v.co, v.index)
     tree.balance()
 
-    def nearest(point):
+    out = [v.normal.copy() for v in proxy.data.vertices]
+
+    def nearest(point, normal=None):
+        """The weights around a point. What faces it from across a gap is another limb."""
+        found = tree.find_n(point, 24 if normal else 6)
+        if normal:
+            near = [hit for hit in found if hit[2] < found[0][2] + 0.015]
+            found = [hit for hit in near if out[hit[1]].dot(normal) > -0.2] or found
         row = np.zeros(len(NAMES))
-        for _, i, d in tree.find_n(point, 6):
+        for _, i, d in found[:6]:
             row += share[i] / (d + 1e-3)
         return row / max(row.sum(), 1e-9)
 
@@ -522,7 +530,7 @@ def bind(rig, objects, proxy, share, cape, J):
         w = np.zeros((len(o.data.vertices), len(NAMES)))
         for v in o.data.vertices:
             point = o.matrix_world @ v.co
-            w[v.index] = nearest(point)
+            w[v.index] = nearest(point, v.normal)
             if low < point.z < high:
                 front, back = cover(surface, tall, point, lambda at: cape[tree.find(at)[1]])
                 deep = (back - front).length
@@ -602,6 +610,50 @@ def hanging(solid, mid, bottom):
 def ease(x):
     x = np.clip(x, 0, 1)
     return x * x * (3 - 2 * x)
+
+
+def beside(solid, points, shoulder, elbow, wrist):
+    """How each point lies from the nearest bone of an arm, how thick the arm is, and whether the
+    point is beside the arm rather than in its armpit."""
+    girth = []
+    for t in (0.5, 0.7, 0.9):
+        x, y, z = solid.cellof(shoulder + (elbow - shoulder) * t)
+        # A joint placed by hand can sit off the middle of the arm.
+        girth.append(solid.depth[x - 3 : x + 4, y - 3 : y + 4, z].max() * solid.cell)
+    offs, ways = [], []
+    for a, b in ((shoulder, elbow), (elbow, wrist)):
+        ways.append((points - a) @ (b - a) / ((b - a) @ (b - a)))
+        offs.append(points - a - np.clip(ways[-1], 0, 1)[:, None] * (b - a))
+    lower = np.linalg.norm(offs[1], axis=1) < np.linalg.norm(offs[0], axis=1)
+    down = np.where(lower, 1, ease((ways[0] - 0.15) / 0.3))
+    return np.where(lower[:, None], offs[1], offs[0]), np.clip(np.median(girth), 0.015, 0.05), down
+
+
+def mend(o, w):
+    """Gives points that left their neighbours for an arm beside them, or for the body beside an
+    arm, the weights of those neighbours: one such point pulls a spike out of the skin."""
+    mesh = o.data
+    spots = np.round(np.array([v.co for v in mesh.vertices]), 5)
+    _, spot = np.unique(spots, axis=0, return_inverse=True)
+    spot = spot.ravel()
+    count = spot.max() + 1
+    edges = np.unique(np.sort(spot[np.array([e.vertices[:] for e in mesh.edges])], 1), axis=0)
+    edges = np.concatenate([edges, edges[:, ::-1]])
+    edges = edges[edges[:, 0] != edges[:, 1]]
+    here = np.zeros((count, w.shape[1]))
+    here[spot] = w
+    near = np.maximum(np.bincount(edges[:, 0], minlength=count), 1)[:, None]
+    limbs = [
+        [i for i, n in enumerate(NAMES) if n.startswith(s) and n[len(s) :] in ARM] for s in SIDES
+    ]
+    for _ in range(3):
+        around = np.zeros_like(here)
+        np.add.at(around, edges[:, 0], here[edges[:, 1]])
+        around /= near
+        for limb in limbs:
+            torn = np.abs(here[:, limb].sum(1) - around[:, limb].sum(1)) > 0.3
+            here[torn] = around[torn]
+    w[:] = here[spot]
 
 
 def tidy(share, points, J, solid):
@@ -724,6 +776,34 @@ class Parts:
             self.owner += [rule] * len(o.data.polygons)
         self.tree = BVHTree.FromPolygons(points, faces)
 
+    @staticmethod
+    def told(objects):
+        """Whether any part says which bones move it, or any joint was marked."""
+        return any("@" in o.name or o.name.startswith("joint ") for o in objects)
+
+    @staticmethod
+    def turn(objects):
+        """Turns about z, in quarters, that bring the character's own left to +x, by what the parts
+        and the joints call left and right. None when they name no sides."""
+        sides = {s: [] for s in SIDES}
+        for o in objects:
+            name = re.sub(r"\.\d+$", "", o.name)
+            if o.type == "EMPTY" and name.startswith("joint "):
+                bones, at = [name[6:]], o.matrix_world.translation
+            elif o.type == "MESH" and "@" in name and len(o.data.vertices):
+                bones = [bone.strip() for bone in name.split("@", 1)[1].split(",")]
+                ends = np.array([o.matrix_world @ Vector(corner) for corner in o.bound_box])
+                at = Vector(ends.mean(0))
+            else:
+                continue
+            for s in SIDES:
+                if all(bone.startswith(s) for bone in bones):
+                    sides[s].append(at)
+        if not all(sides.values()):
+            return None
+        left, right = (np.mean([tuple(at) for at in sides[s]], axis=0) for s in SIDES)
+        return round(-math.degrees(math.atan2(*(left - right)[1::-1])) / 90) % 4 * 90
+
     def arms(self):
         """Whether both arms are parts of their own, and not one skin with the body."""
         named = [{NAMES[bone] for bone in rule} for rule in self.rules if rule]
@@ -749,6 +829,40 @@ class Parts:
             if own:
                 out[s] = np.isin(rows, own)
         return out
+
+    def part_arms(self, o, w, points, J, solid):
+        """Parts an arm from the body where one skin covers both and they almost touch.
+
+        What faces away from the bones of the arm is the arm; what faces them is the body."""
+        rows = self.rows(points)
+        trunk = [NAMES.index(n) for n in TRUNK]
+        both = [
+            i
+            for i, rule in enumerate(self.rules)
+            if rule and {*rule} & {*trunk} and any("Arm" in NAMES[bone] for bone in rule)
+        ]
+        mine = np.isin(rows, both)
+        if not mine.any():
+            return
+        normals = np.array([v.normal for v in o.data.vertices])
+        level = np.interp(points[:, 2], [J[n][2] for n in TRUNK], range(len(TRUNK)))
+        stay = np.maximum(1 - np.abs(level[:, None] - np.arange(len(TRUNK))), 0)
+        for s in SIDES:
+            arm = [NAMES.index(s + n) for n in ("Shoulder", *ARM[:3])]
+            off, girth, along_arm = beside(solid, points, *(J[s + n] for n in ARM[:3]))
+            far = np.linalg.norm(off, axis=1)
+            out = (off * normals).sum(1) / np.maximum(far, 1e-9)
+            low = mine * along_arm
+            freed = low * ease((-out - 0.1) / 0.3)
+            w[:, trunk] += stay * (w[:, arm].sum(1) * freed)[:, None]
+            w[:, arm] *= 1 - freed[:, None]
+            kept = low * ease((out - 0.1) / 0.3) * (1 - ease((far / girth - 1.2) / 0.5))
+            kept *= w[:, arm].sum(1) > 0.1
+            w[:, trunk] *= 1 - kept[:, None]
+        w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+        spread_out = w.copy()
+        mend(o, spread_out)
+        w[mine] = spread_out[mine]
 
     def hold(self, w, points, J):
         """Weights that keep each point on the bones its part names."""
@@ -1251,38 +1365,37 @@ def preview(rig, skins, done, tall):
 
 reset()
 objects, _ = import_model(IN["model_url"])
+bpy.context.view_layer.update()
 if armatures(objects):
     fail("the model already has a skeleton; use blender add-animations to give it clips")
 skins = meshes(objects)
 if not skins:
     fail("the file holds no mesh")
+built = import_model(IN["parts_url"])[0] if IN.get("parts_url") else objects
+bpy.context.view_layer.update()
 for o in skins:
     o.data = o.data.copy() if o.data.users > 1 else o.data
     m = o.matrix_world.copy()
     o.parent = None
     o.data.transform(m)
     o.matrix_world = Matrix()
-for o in objects:
-    if o.type != "MESH":
-        bpy.data.objects.remove(o)
 tri = triangles(skins)
 turn = P.get("turn_degrees")
 if turn is None:
+    turn = Parts.turn(built)
+guessed = turn is None
+if guessed:
     turn = facing(tri)
 points = tri.reshape(-1, 3)
 low, high = points.min(0), points.max(0)
 middle = (low + high) / 2
 to = Matrix.Translation((-middle[0], -middle[1], -low[2]))
 to = Matrix.Scale(1 / (high[2] - low[2]), 4) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ to
+parts = Parts(built, to) if built is not objects or Parts.told(built) else None
+for o in {*objects, *built} - {*skins}:
+    bpy.data.objects.remove(o)
 for o in skins:
     o.data.transform(to)
-parts = None
-if IN.get("parts_url"):
-    built, _ = import_model(IN["parts_url"])
-    bpy.context.view_layer.update()
-    parts = Parts(built, to)
-    for o in built:
-        bpy.data.objects.remove(o)
 solid = Solid(triangles(skins))
 given = {**(parts.joints if parts else {}), **(P.get("joints") or {})}
 for n in given:
@@ -1291,6 +1404,10 @@ for n in given:
 J, notes = find_joints(solid, given)
 if any("UpLeg" in n for n in given):
     notes = []
+if guessed and turn >= 180:
+    notes.append(
+        f"it seemed to face backwards and was turned around; if not, pass turn_degrees {turn - 180}"
+    )
 # An arm built as its own part only touches the body, and comes away from it as it is.
 seams = [] if parts and parts.arms() else Seam.pair(solid, J, SIGNS)
 for seam in seams:
@@ -1313,15 +1430,18 @@ if pack:
     blocks[:0] = [(bone, *box) for box in pack]
     notes.append("the hard part on the back is held stiff, like a backpack")
 share = stiffen(share, skin, blocks)
-if parts:
-    share = parts.hold(share, skin, J)
 weights = [w for _, w in bind(rig, skins, proxy, share, cape, J)]
+if parts:
+    parts.part_arms(proxy, share, skin, J, solid)
+    share = parts.hold(share, skin, J)
 for seam in seams:
     for o, w in zip(skins, weights, strict=True):
         seam.part(o, w, NAMES)
 if parts:
     for o, w in zip(skins, weights, strict=True):
-        w[:] = parts.hold(w, np.array([v.co for v in o.data.vertices]), J)
+        at = np.array([v.co for v in o.data.vertices])
+        parts.part_arms(o, w, at, J, solid)
+        w[:] = parts.hold(w, at, J)
 wrists = {s: [J[s + n] for n in ("Hand", "HandEnd")] for s in SIDES}
 points = np.concatenate([[v.co for v in o.data.vertices] for o in skins])
 own = parts.hands(points) if parts else {}

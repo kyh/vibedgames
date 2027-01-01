@@ -478,7 +478,7 @@ export const rigInput = z.object({
     "The character GLB without a skeleton, on two legs, arms clear of the body in an A-pose or a T-pose",
   ),
   parts_url: mediaUrl(
-    "For a model built from separate parts: the GLB as the scene exported it, before `blender decimate` joined them. A part's name says which bones may move it (`pauldron@LeftArm` stays rigid, `sleeve@LeftArm,LeftForeArm` bends), and an empty named `joint LeftArm` places that joint",
+    "For a model built from separate parts: the GLB as the scene exported it, before `blender decimate` joined them. Not needed while `model_url` itself still has those parts. A part's name says which bones may move it (`pauldron@LeftArm` stays rigid, `sleeve@LeftArm,LeftForeArm` bends), and an empty named `joint LeftArm` places that joint",
   ).optional(),
   preview: z
     .boolean()
