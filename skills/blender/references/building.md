@@ -1,6 +1,6 @@
 # Build a model from measurements
 
-How to build a prop, vehicle, building or simple creature by hand in Blender from a picture or a brief. For a character or any soft, organic shape, generate the mesh first (`model-catalog` → `references/3d.md`) and use Blender for corrections, or grow it from simple shapes with [`melt.md`](../modules/melt.md). Building by hand pays off where dimensions, moving parts or matching pieces matter.
+How to build a prop, vehicle, building or simple creature by hand in Blender from a picture or a brief. For a character read [`character.md`](character.md) instead: it builds one from measured parts, and its helpers (`from parts import *`) and `blender_measure` save time here too. For fur, a realistic face or a soft shape with no clear parts, generate the mesh (`model-catalog` → `references/3d.md`), or grow it from simple shapes with [`melt.md`](../modules/melt.md). Building by hand pays off where dimensions, moving parts or matching pieces matter.
 
 Work in this order and don't skip ahead: size, big shapes, final shapes, moving parts, materials, export. Detail added to wrong proportions is thrown away.
 

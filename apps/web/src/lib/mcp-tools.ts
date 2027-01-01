@@ -452,6 +452,11 @@ export const tools = {
     name: "blender_bake",
     title: "Bake mesh maps",
   }),
+  blender_measure: asTool(appRouter.asset.measure, {
+    annotations: external,
+    name: "blender_measure",
+    title: "Measure pictures to model from",
+  }),
   blender_low_poly: asTool(appRouter.asset.lowPoly, {
     annotations: external,
     name: "blender_low_poly",

@@ -26,6 +26,9 @@ import { findTools } from "./tools.ts";
 
 export { exec, RecipeCommandError } from "./exec.ts";
 
+/** The Python helpers scenes import as `parts`. */
+export { default as PARTS_LIBRARY } from "./blender/parts.py";
+
 export { SCENE_EDITS, WarmScene } from "./blender/warm-scene.ts";
 
 export type { JsonValue, RecipeFiles, RecipeOutcome, RecipeOutput } from "./recipe.ts";
@@ -52,11 +55,18 @@ const HANDLERS: Record<RecipeName, Handler> = {
   "fbx-to-glb": async (ctx) => await runBlender(ctx, "fbx-to-glb"),
   "frames-to-video": framesToVideo,
   "low-poly": async (ctx) => await runBlender(ctx, "low-poly"),
+  measure: async (ctx) => await runBlender(ctx, "measure"),
   "playtest-run": playtestRun,
   "reference-clip": referenceClip,
   render: async (ctx) => await runBlender(ctx, "render"),
   "render-model": renderModel,
-  repaint: async (ctx) => await runBlender(ctx, "repaint"),
+  repaint: async (ctx) => {
+    const { by_part, only_changes } = RECIPES.repaint.input
+      .pick({ by_part: true, only_changes: true })
+      .parse(ctx.params);
+
+    return await runBlender(ctx, by_part && !only_changes ? "paint-parts" : "repaint");
+  },
   rig: async (ctx) => await runBlender(ctx, "rig"),
   "add-animations": async (ctx) => await runBlender(ctx, "add-animations"),
   "texture-compress": textureCompress,

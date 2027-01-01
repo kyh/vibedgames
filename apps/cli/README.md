@@ -88,6 +88,7 @@ vg distribute <target>  # package for a portal, iOS or Android
 | `vg blender bake`, `vg blender add-animations`          | `blender_bake`, `blender_add_animations` | `asset.bake`, `asset.addAnimations`                          |
 | `vg blender low-poly`, `vg blender repaint`             | `blender_low_poly`, `blender_repaint`    | `asset.lowPoly`, `asset.repaint`                             |
 | `vg blender rig`                                        | `blender_rig`                            | `asset.rig`                                                  |
+| `vg blender measure`                                    | `blender_measure`                        | `asset.measure`                                              |
 | `vg asset inspect\|optimize`                            | `asset_<same>`                           | `asset.<same>`                                               |
 | `vg asset <recipe>` (`video-to-sheet`, …)               | `asset_<recipe>` (`-` as `_`)            | `asset.videoToSheet`, …                                      |
 | `vg asset <tool> --where cloud` (`pack-spritesheet`, …) | `asset_<tool>` (`-` as `_`)              | `asset.packSpritesheet`, …                                   |
