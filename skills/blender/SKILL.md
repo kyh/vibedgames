@@ -14,7 +14,7 @@ Use `vg blender <command>` in a shell. The MCP equivalent replaces spaces and hy
 ## References
 
 - [`references/building.md`](references/building.md): before modelling anything by hand. What to measure, real sizes, which technique suits which part, pivots and attachment points, pose checks, and what changed in Blender 5.
-- [`references/character.md`](references/character.md): **a person, robot or other two-legged character, built in code from pictures**, painted and rigged, without a 3D generator. The `parts` helpers it teaches also suit props and machines.
+- [`references/character.md`](references/character.md): a person, robot or other two-legged character built in code from pictures, painted and rigged, without a 3D generator. For when the person wants that or needs separate parts; otherwise start from `generate_3d` (the `ai-models` skill's `references/3d.md`), which is quicker and closer to the picture today. The `parts` helpers it teaches also suit props and machines.
 - [`references/local.md`](references/local.md): working with the Blender on this computer, without a sign-in or credits.
 - [`modules/melt.md`](modules/melt.md): organic shapes from balls and sticks, and what Geometry Nodes are good for.
 - [`modules/building-kit.md`](modules/building-kit.md): a street of buildings from parameters, whole or ruined, in pieces that can collapse.

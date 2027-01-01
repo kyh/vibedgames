@@ -4,7 +4,7 @@ You build the character yourself: measure pictures of it, write its parts as cod
 
 Costs about $0.35, nearly all of it pictures. Expect 60 to 150 parts and three to five rounds of looking.
 
-It suits people, robots, armour, uniforms, cartoon and stylised figures. Use `generate_3d` instead (`ai-models` → `references/3d.md`) for a realistic human face seen close up, fur, or big loose hair, when the person wants it quickly, or when three rounds haven't brought the likeness.
+`generate_3d` (`ai-models` → `references/3d.md`) is the default for a character: quicker, and closer to the picture today. Take this route when the person asks for it or wants no generated mesh, or when the parts must stay separate and editable. It suits robots, armour, uniforms, cartoon and stylised figures best, and a realistic face seen close up, fur and big loose hair least. Go back to `generate_3d` when three rounds haven't brought the likeness.
 
 | Step        | MCP tool                                                     | Shell                                                                 |
 | ----------- | ------------------------------------------------------------ | --------------------------------------------------------------------- |

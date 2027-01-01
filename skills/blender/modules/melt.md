@@ -6,7 +6,7 @@ Bodies, rocks, roots, bones, idols, melted metal: shapes with no hard seams, mad
 - `fillet` is how far inner corners fill: 0 leaves a crease, 6 looks like clay, 15 like wax.
 - Scale the tools to stretch them. Add detail in passes: large shapes, then a second `melt` with a smaller `voxel` for a face or a hand.
 - The result is heavy and even, so finish it with [`clean-mesh.md`](clean-mesh.md).
-- For a person or any two-legged hero use [`character.md`](../references/character.md). Use this for creatures, scenery and props.
+- For a person or any two-legged hero use `generate_3d`, or [`character.md`](../references/character.md) to build one in code. Use this for creatures, scenery and props.
 
 Tested in Blender 5.2 and 5.3.
 
