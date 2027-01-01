@@ -18,6 +18,7 @@ import { assertKnownFlags } from "../lib/strict-args.ts";
 import { takeFlag, whereArg } from "../lib/where.ts";
 import type { JsonObject, JsonValue } from "../lib/types.ts";
 import { recipeCommand } from "./asset-recipes.ts";
+import { partsCommand } from "./blender-parts.ts";
 
 type Client = ReturnType<typeof createClient>;
 
@@ -189,6 +190,8 @@ export const blenderCommand = defineCommand({
       "fbx-to-glb",
     ),
     bake: recipeCommand("bake"),
+    parts: partsCommand,
+    measure: recipeCommand("measure"),
     "low-poly": recipeCommand("low-poly"),
     repaint: recipeCommand("repaint"),
     rig: recipeCommand("rig"),

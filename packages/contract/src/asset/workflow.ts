@@ -33,6 +33,8 @@ export const blenderCommands = [
   "render",
   "export",
   "bake",
+  "parts",
+  "measure",
   "low-poly",
   "repaint",
   "rig",

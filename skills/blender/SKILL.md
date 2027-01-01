@@ -14,6 +14,7 @@ Use `vg blender <command>` in a shell. The MCP equivalent replaces spaces and hy
 ## References
 
 - [`references/building.md`](references/building.md): before modelling anything by hand. What to measure, real sizes, which technique suits which part, pivots and attachment points, pose checks, and what changed in Blender 5.
+- [`references/character.md`](references/character.md): **a person, robot or other two-legged character, built in code from pictures**, painted and rigged, without a 3D generator. The `parts` helpers it teaches also suit props and machines.
 - [`references/local.md`](references/local.md): working with the Blender on this computer, without a sign-in or credits.
 - [`modules/melt.md`](modules/melt.md): organic shapes from balls and sticks, and what Geometry Nodes are good for.
 - [`modules/building-kit.md`](modules/building-kit.md): a street of buildings from parameters, whole or ruined, in pieces that can collapse.
@@ -66,4 +67,4 @@ Batch related changes. Use stable names and look up objects by name on subsequen
 
 - Use `blender_session` with `action: "fork"` and an optional revision before experimenting. `restore` copies a chosen revision to a new head. Delete a scene only when requested. Each snapshot must fit 64 MiB: two 300,000 triangle models with their textures don't, so delete a source model once its detail is baked, then run `bpy.ops.outliner.orphans_purge(do_recursive=True)`.
 - Exporting creates downloadable files. A `blend` export includes the entire scene. GLB is the default. FBX, geometry-only OBJ and USD are also available.
-- For one-off jobs without a session, use `blender_export` with `model_url`, `blender_add_animations`, `blender_bake`, `blender_low_poly`, `blender_repaint`, `blender_rig` or `blender_render` with `model_url`. `blender_rig` gives a person a skeleton and walks, jumps, attacks and more in one call: the `model-catalog` skill's `references/3d.md` lists its clips. Use `generate_3d` for a mesh from a prompt or pictures. Follow generation jobs with `job_status` using `endpoint_id` and `request_id`.
+- For one-off jobs without a session, use `blender_export` with `model_url`, `blender_add_animations`, `blender_bake`, `blender_measure`, `blender_low_poly`, `blender_repaint`, `blender_rig` or `blender_render` with `model_url`. `blender_rig` gives a person a skeleton and walks, jumps, attacks and more in one call: the `model-catalog` skill's `references/3d.md` lists its clips. Use `generate_3d` for a mesh from a prompt or pictures when building one would take too long. Follow generation jobs with `job_status` using `endpoint_id` and `request_id`.
