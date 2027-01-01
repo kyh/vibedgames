@@ -127,8 +127,9 @@ def places(step):
 
 
 def room(step):
-    """Pixels a number such as -0.25 takes, with a gap."""
-    return 8 * (places(step) + 3) + 4
+    """Pixels the longest number across takes, with a gap."""
+    far = (f"{-abs(x):.{places(step)}f}" for *_, x0, _, x1, _ in tiles for x in (x0, x1))
+    return 8 * max(map(len, far)) + 4
 
 
 steps = [s * 10.0**n for n in range(-3, 3) for s in (1, 2, 5)]

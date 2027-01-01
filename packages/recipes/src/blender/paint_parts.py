@@ -166,7 +166,8 @@ for name in names:
     # An arm or a tail drawn a little longer moves the picture's middle.
     aside = max(range(-72, 73, 4), key=fits)
     aside = max(range(aside - 3, aside + 4), key=fits)
-    have, depth, seen = (moved(a, aside) for a in (view.have, view.depth, view.paint))
+    have, seen = moved(view.have, aside), moved(view.paint, aside)
+    depth = moved(view.depth, aside, -1e9)
     across, up = view.x + aside, view.y
     overlap[name] = round(float((have & mask).sum() / (have | mask).sum()), 3)
     if overlap[name] < P["min_overlap"]:

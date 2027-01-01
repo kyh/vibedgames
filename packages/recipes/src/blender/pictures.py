@@ -45,11 +45,11 @@ def spread(a, n, pick):
     return a[n:-n, n:-n]
 
 
-def moved(a, aside):
-    """A picture moved sideways. What leaves it is gone, and nothing comes in."""
-    out = np.zeros_like(a)
-    h, w = a.shape[:2]
-    left, right = max(0, aside), min(w, w + aside)
+def moved(a, aside, empty=0):
+    """A picture moved sideways. What leaves it is gone, and `empty` comes in."""
+    out = np.full_like(a, empty)
+    w = a.shape[1]
+    left, right = min(w, max(0, aside)), max(0, min(w, w + aside))
     out[:, left:right] = a[:, left - aside : right - aside]
     return out
 
