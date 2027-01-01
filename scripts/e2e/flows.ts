@@ -465,7 +465,7 @@ export const FLOWS = {
   "my-games": {
     files: [
       "apps/web/src/routes/_account/home.tsx",
-      "apps/web/src/components/home/owned-cartridge.tsx",
+      "apps/web/src/components/home/game-row.tsx",
       "apps/web/src/components/home/owned-game.ts",
       "apps/web/src/components/cartridge/cartridge.tsx",
     ],
@@ -504,7 +504,7 @@ export const FLOWS = {
       }
     },
     signsInItself: false,
-    summary: "See a game you deployed on your shelf, then delete it from its menu",
+    summary: "See a game you deployed in your list, then delete it from its menu",
   },
   "profile-name": {
     files: [`${SETTINGS}/profile-settings.tsx`],
