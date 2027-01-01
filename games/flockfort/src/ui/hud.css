@@ -30,13 +30,17 @@ body {
   color: var(--ink);
 }
 /* The title scene, a few dozen pixels of it: what shows until the field is drawn. */
-body {
+body::before {
+  content: "";
+  position: fixed;
+  inset: -40px;
+  filter: blur(16px);
   background: #7fc383
     url("data:image/webp;base64,UklGRgQBAABXRUJQVlA4IPgAAAAwBwCdASooABYAPrVInUmnJCKhKq344BaJaAC7MwS7Tyaojz24Bl3gOBH3pRc4DeIABV+cm7ge6nWFRAXXEd3BsgAA4CGOVGi+4TYPsE0qTlCbqvEAX9fM4gk1BFDOTMDOFHSUD2jdAvm4KnNNEbfeUqNBbPiZN4Rnw+y5PwLWQDFlH3AbIXn2BB1lNGqAZfPcmIzr9OG1tjHJeXAUi/pHMH06JAtU+PMCtDYHm9yDSPrFse8C66RznRaPiFOfjzX/S3AXcJ8HSiDvKMtSXziF2Rh+Ew4zMEY+PV6eKqHkC6nNGsEP4byohjK7YQs0SFMr940pIAAAAA==")
     center / cover;
 }
 @media (orientation: portrait) {
-  body {
+  body::before {
     background-image: url("data:image/webp;base64,UklGRuAAAABXRUJQVlA4INQAAACwBgCdASoSACgAPrVSokwnJKMiKrgKAOAWiWoArDODqk2gHrXPZgD5I9/JOsICz1g94Ug3VCaVifrFQIEyKAD4xamb6xEDvPQU74M6xxxtywAzmfQU9v11XHZQOGrwzMrMKroIsOHENx2wxbtbAIdtWPL/j231t6qm8BrcMzBB94xfFEev8JH5hCEn/QiTD0Y539gWjHftwVuStIjZKo7hthiLo6i2HvyxgFnVDAvb/XvPMzdL5ranoJx0s1BjCjxw6Kt20UGBhMeE5gdhDYb8AAAAAA==");
   }
 }

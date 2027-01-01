@@ -1,4 +1,5 @@
 import {
+  inPage,
   isEmbedded,
   nextPaint,
   notifyGameStarted,
@@ -111,6 +112,12 @@ await Promise.all([
   document.fonts.load("800 40px 'Baloo 2'", "Flockfort").catch(() => null),
 ]);
 
+const nameField = inPage(".name", HTMLInputElement);
+
+if (nameField.value.trim() === "") {
+  nameField.value = savedName();
+}
+
 await nextPaint();
 
 const playtest = isPlaytestRequested();
@@ -152,7 +159,10 @@ window.addEventListener("pagehide", () => {
 
 const input = new Input(renderer.domElement);
 const stage = new Stage(renderer);
-const name = savedName();
+const name = nameField.value;
+
+writeStored(NAME_KEY, name.trim());
+
 const picks = savedPicks();
 
 const studio = new Studio(renderer);

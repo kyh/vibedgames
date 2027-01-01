@@ -5,13 +5,12 @@ import { test } from "node:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 
 GlobalRegistrator.register({
-  settings: { disableCSSFileLoading: true, handleDisabledFileLoadingAsSuccess: true },
+  settings: { handleDisabledFileLoadingAsSuccess: true },
   url: "http://localhost/",
 });
 
 const GAMES = path.join(import.meta.dirname, "../../../games");
 
-/** Whether a page holds something to look at before any of its code has run. */
 const drawsAlone = (html: string) => {
   const { body } = new DOMParser().parseFromString(html, "text/html");
 

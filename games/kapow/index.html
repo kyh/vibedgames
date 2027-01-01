@@ -498,8 +498,13 @@
         background: var(--paper);
         cursor: default;
       }
+      .title-screen .play {
+        min-width: 252px;
+      }
+      .arrow:disabled {
+        opacity: 0.5;
+      }
       .play:disabled {
-        min-width: 240px;
         animation: wait 0.9s ease-in-out infinite alternate;
       }
       @keyframes wait {

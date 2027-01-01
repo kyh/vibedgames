@@ -30,14 +30,18 @@ body {
 }
 
 /* The title scene, a few dozen pixels of it: what shows until the field is drawn. */
-body {
+body::before {
+  content: "";
+  position: fixed;
+  inset: -40px;
+  filter: blur(16px);
   background: var(--navy)
     url("data:image/webp;base64,UklGRnIBAABXRUJQVlA4IGYBAAAQCACdASooABYAPrVOoEwnJCMiKqgA4BaJbACdMoR7TwQ9RhY54Kyr4/oeO7+W8wCWObCN3zT7DzJzE/WyPe2zJeS3zwdw6RoAAP52CzzsWcmFBZvKq0qhjB4yRdXuql+v1jCc4tV9mJ7BVGu0h0fVbfeSS+NxNVC7zDp9N8DpqKaEtxz3wGsxve2bdEny67SAXPIHde/x40o2SDAilS387aWp9kFgokNJ2M6DcHNBJRDh9N/7U55fXZy+UCreK2eOotOr7F/8CEWsQRujeptACryHrUW+aKLb/LUAqbHbOZYPPEYse4/+HT3uVP18hGJruw4n11nern6SdzDM3GXvf9VRsK47uaa6qAZZkDySBkqrkZTdlNh8e1l3m7+wkBFzXR0O3ta0NEm5TeKLeEV4uIXXBNdnELP7Yp3+n+sOhG2Dtlc97jw22fFztBgfSYgOKa0C3SThLFpoRi6YSl4o8PK/3gAA")
     center / cover;
 }
 
 @media (orientation: portrait) {
-  body {
+  body::before {
     background-image: url("data:image/webp;base64,UklGRuYAAABXRUJQVlA4INoAAADwBQCdASoSACgAPrVOoEunJCMhqrgMAOAWiWQAnTMAQ1/xlY3vC96Bz4d8dZ17+AvTs1gtV2vAAAD4ollGqH+35ShjSlkEhGErFsmCY8r5OhfF0BokESTzC4Dm5Jr3RljxJs+OeRg/9Q8OB1J24Gv0SqzdDAr208n8t7AOTACauLwHC5j2sqSR5qOEbws39O2Y8aRt5gvLWV9Pt/FB0yQio358Z9va2THp4h7Ptj2+fx7achpsbG0PDPtVOyLJcV63O0g3D3s1nVLHGfi1nz8YfZL0RFA5AE8gAA==");
   }
 }
@@ -61,17 +65,9 @@ body {
   }
 }
 
-.fuelling {
-  margin: auto 0;
-  color: var(--gold);
-  letter-spacing: 0.12em;
-  animation: fuel 0.9s ease-in-out infinite alternate;
-}
-
-@keyframes fuel {
-  to {
-    opacity: 0.4;
-  }
+.hangar:not(.waiting) > *,
+.dock {
+  animation: dawn 0.4s ease-out;
 }
 
 #game canvas.hud-canvas {
@@ -187,7 +183,19 @@ kbd {
   transition: transform 0.12s ease;
 }
 
-.takeoff:hover,
+.takeoff:disabled {
+  background: var(--cream);
+  cursor: default;
+  animation: wait 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes wait {
+  to {
+    opacity: 0.7;
+  }
+}
+
+.takeoff:hover:not(:disabled),
 .takeoff:focus-visible {
   transform: translateY(-2px) scale(1.02);
 }
@@ -662,5 +670,14 @@ kbd {
 @media (max-width: 640px) {
   .media-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #game,
+  .hangar > *,
+  .dock,
+  .takeoff:disabled {
+    animation: none;
   }
 }

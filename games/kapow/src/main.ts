@@ -1,4 +1,5 @@
 import {
+  inPage,
   nextPaint,
   notifyGameStarted,
   readStored,
@@ -18,7 +19,7 @@ import { MultiplayerClient } from "@vibedgames/multiplayer";
 import * as THREE from "three";
 
 import { isMuted, playClick, setAudioPaused, setMuted, unlockAudio } from "./audio/sfx.ts";
-import { Game } from "./game.ts";
+import { Game, skinName } from "./game.ts";
 import type { GameDiagnostics } from "./game.ts";
 import { IS_TOUCH, Input } from "./input.ts";
 import { pauseOverlay } from "./pause-overlay.ts";
@@ -72,6 +73,15 @@ watchContextLoss(renderer.domElement);
 
 await document.fonts.load("400 40px 'Bangers'", "KAPOW!").catch(() => null);
 
+const savedSkin = Number(readStored(SKIN_KEY) ?? Number.NaN);
+
+const startSkin =
+  Number.isInteger(savedSkin) && savedSkin >= 0 && savedSkin < SKINS
+    ? savedSkin
+    : Math.floor(Math.random() * SKINS);
+
+inPage(".pick-name", HTMLElement).textContent = skinName(startSkin);
+
 await nextPaint();
 
 const playtest = isPlaytestRequested();
@@ -92,7 +102,6 @@ const client = new MultiplayerClient({
 });
 
 const input = new Input();
-const startSkin = Number(readStored(SKIN_KEY) ?? Number.NaN);
 
 const hud = new Hud({
   onAgain: () => {
@@ -124,13 +133,8 @@ const stage = new Stage(renderer);
 
 game = new Game(stage, client, input, hud, {
   name: savedName(),
-  skin:
-    Number.isInteger(startSkin) && startSkin >= 0 && startSkin < SKINS
-      ? startSkin
-      : Math.floor(Math.random() * SKINS),
+  skin: startSkin,
 });
-
-hud.setPickName(game.skinName);
 
 game.autopilot = params.has("auto");
 
