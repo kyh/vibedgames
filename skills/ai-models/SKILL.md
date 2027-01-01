@@ -1,15 +1,15 @@
 ---
 name: ai-models
-description: "Pick a `vg generate` endpoint for a task, and the default endpoint IDs the media skills use when none is named. Use when choosing a model, or when cost, speed or quality matters."
+description: "The model catalog and prompting guide: pick a `vg generate` endpoint for a task, know the default endpoint IDs the media skills use when none is named, and prompt a specific model family well (Seedance, Kling, GPT Image, Happy Horse). Use when choosing a model, when cost, speed or quality matters, when writing a prompt for one of them, or when its outputs keep coming back generic."
 ---
 
-# Pick a model
+# Pick and prompt a model
 
 For procedural models or further edits to generated assets, use the `blender` skill and export a GLB.
 
 Endpoint-first navigation for production work. Each modality reference lists curated picks organized by use case (premium quality / fast & cheap / 4K / specialized). Before reaching for free-text search, consult the modality reference that matches the task.
 
-> **Runtime:** For default models, use the connected tools in the table below when available. For catalog searches, schema inspection and custom endpoints, use `vg generate`. The `vg-setup` skill covers CLI access and sign-in.
+> **Runtime:** For default models, use the connected tools in the table below when available. For catalog searches, schema inspection and custom endpoints, use `vg generate`. The `vg-setup` skill covers CLI access and sign-in (no global install needed: `npx -y vibedgames@latest` stands in for `vg`).
 
 ## Endpoint-first rule
 
@@ -63,6 +63,27 @@ Load the reference matching the user's task:
 - [text-to-audio.md](references/text-to-audio.md). TTS, music, SFX generation
 - [audio-to-text.md](references/audio-to-text.md), speech-to-text (Whisper, ElevenLabs Scribe with diarization)
 - [image-to-text.md](references/image-to-text.md). OCR, captioning, VQA, detection, segmentation
+
+## Prompt the model
+
+Model families have meaningful prompting nuances. A prompt that works on GPT Image (long, structured, exact text in quotes) will fail on Happy Horse (which wants ~20 plain-English words). Once the endpoint is chosen, or when its outputs keep coming back generic, load the guide for its family:
+
+| Reference                                   | Load when                                                                                                                                              |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [seedance.md](references/seedance.md)       | Working with Seedance 2.5 (the default video model) or 2.0: text-, image- or reference-to-video, timestamped beats, `@Image1` references, native audio |
+| [kling.md](references/kling.md)             | Working with Kling video models (4.0, O3, v3), multi-prompt, element controls, Standard vs Pro tier                                                    |
+| [gpt-image-2.md](references/gpt-image-2.md) | Working with GPT Image 2.6 (the default image model), 2.5 or 2, generate or edit, structured prompts, exact text, multi-image compositing              |
+| [happy-horse.md](references/happy-horse.md) | Working with `alibaba/happy-horse/text-to-video` or `image-to-video`, brevity-first, camera language                                                   |
+
+Shot language that holds across families (framing, moves, lenses, light) lives in `cinematics`; these guides cover what each family does differently.
+
+### Universal principles (all families)
+
+1. **Visual facts beat prestige adjectives.** Replace "stunning, cinematic, masterpiece" with "overcast daylight, brushed aluminum, 50mm feel."
+2. **Style tags need visual targets.** "Minimalist brutalist" → "cream background, heavy black sans serif, asymmetrical type block, generous negative space."
+3. **One controlled variable per iteration.** Comparison only works when one axis changes at a time.
+4. **Inspect schema before assuming a control exists.** `vg generate schema <endpoint_id> --json`. Negative prompt, seed, multi-prompt, and reference-image fields differ across families.
+5. **Per-family rules override universal advice.** Happy Horse rejects what GPT Image rewards.
 
 ## Utility endpoints
 

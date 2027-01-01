@@ -23,7 +23,7 @@ export const ROLE_SKILLS = {
   shipper: ["ship-ready", "deploy"],
   skeptic: ["game-design-review", "game-playbook"],
   sound: ["audio", "generate"],
-  visual: ["art-direction", "cinematography", "game-ui", "asset-pipeline"],
+  visual: ["art-direction", "cinematics", "game-ui", "asset-pipeline"],
 } satisfies Record<RoleName, string[]>;
 
 const complete = (dir: string) =>

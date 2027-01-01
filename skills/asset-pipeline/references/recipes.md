@@ -1,52 +1,5 @@
 # Workflow recipes
 
-## Multi-scene cutscene
-
-Input: the beat it tells, the game's art direction (`art/LOOK.md`), duration, aspect ratio.
-
-```text
-1. Planner creates N scenes with start frame prompt, end frame edit prompt, and motion prompt.
-2. Generate start frames in parallel.
-3. Edit start frames into end frames in parallel.
-4. Run image-to-video for each scene with start and end frames if schema supports it.
-5. Download clips.
-6. Join the clips in order with `vg asset trailer-render` (in/out per clip).
-7. Return clip manifest in playback order.
-```
-
-Use `cutscenes` and `cinematography` references for shot language.
-
-## Character continuity sequence
-
-Input: approved character reference, scene list.
-
-```text
-1. Use character anchor and uploaded reference.
-2. Generate approved still for each scene or expression.
-3. Run image-to-video per shot from approved stills.
-4. Reject clips with face, hair, wardrobe, or age drift.
-5. Return shot order and local clip paths.
-```
-
-Use `character-design` for anchor and prompt patterns.
-
-## Narrated intro or story card
-
-Input: the script, runtime, voice direction, the game's art direction.
-
-```text
-1. Planner creates scene table with narration, visual prompt, and duration.
-2. Generate TTS or upload voiceover.
-3. Generate images or clips per scene.
-4. Lay each scene's audio on its clip with `vg asset trailer-render`
-   (video-with-audio.md).
-5. Join the scenes with `vg asset trailer-render` (`--keep_clip_audio`), or
-   keep them as separate scene files.
-6. Add subtitles.
-```
-
-Keep narration, subtitles, and visuals aligned by duration.
-
 ## Style exploration
 
 Input: a reference asset from the game and the target style family.

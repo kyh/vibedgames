@@ -122,10 +122,10 @@ Prompt patterns for 2D assets consumed by a game engine (Phaser/Three.js):
 
 ## Family-specific prompting
 
-For prompt-craft details, see the `ai-prompting` skill:
+For prompt-craft details, see the family guides:
 
-- GPT Image 2.5, 2.6 and 2 → [ai-prompting/references/gpt-image-2.md](../../ai-prompting/references/gpt-image-2.md)
-- Kling family → [ai-prompting/references/kling.md](../../ai-prompting/references/kling.md)
+- GPT Image 2.5, 2.6 and 2 → [gpt-image-2.md](gpt-image-2.md)
+- Kling family → [kling.md](kling.md)
 
 ## Discovery
 

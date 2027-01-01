@@ -48,11 +48,11 @@ Multi-shot / element / timeline support.
 
 ## Family-specific prompting
 
-For prompt-craft details, see `ai-prompting`:
+For prompt-craft details, see the family guides:
 
-- Seedance 2.5 and 2.0 → [ai-prompting/references/seedance.md](../../ai-prompting/references/seedance.md)
-- Kling family → [ai-prompting/references/kling.md](../../ai-prompting/references/kling.md)
-- Happy Horse → [ai-prompting/references/happy-horse.md](../../ai-prompting/references/happy-horse.md)
+- Seedance 2.5 and 2.0 → [seedance.md](seedance.md)
+- Kling family → [kling.md](kling.md)
+- Happy Horse → [happy-horse.md](happy-horse.md)
 
 ## Discovery
 

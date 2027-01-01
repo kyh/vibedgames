@@ -136,8 +136,8 @@ each thing they must learn: the moment that teaches it without text.
 Only when the game has them. Who is in it, what each wants, what the player finds out
 and when, and which moments need a cutscene.
 
-**Skills:** `cutscenes` for sequences, `character-design` for anyone who must look
-the same twice, `cinematography` when a shot needs direction
+**Skills:** `cinematics` for sequences and for a shot that needs direction,
+`character-design` for anyone who must look the same twice
 
 ## Look
 
@@ -163,18 +163,18 @@ the devices: move them there and leave a link.
 | Asset | Used by | Skill | Size, frames or clips | Milestone |
 | ----- | ------- | ----- | --------------------- | --------- |
 
-| It is a …                                              | Skill                                                                         |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| Still pixel sprite, background, parallax layer         | `pixel-art`                                                                   |
-| 2D character with frame animation                      | `spritesheets`, timed with `sprite-animation`                                 |
-| Drawn character with moving parts                      | `vector-art`, `2d-rigging`, `gameplay-animation`                              |
-| Scenery, shapes or icons drawn in code                 | `vector-art` in 2D, `threejs` in 3D                                           |
-| Share image for the link                               | `deploy`                                                                      |
-| 3D character, or a 3D prop that stays still            | `ai-models` → `references/3d.md`                                              |
-| 3D prop that opens, turns or comes apart               | `image-to-threejs`                                                            |
-| 3D piece that needs exact geometry, materials or edits | `blender`                                                                     |
-| Painted image or video clip                            | `generate`, with the model from `ai-models`                                   |
-| File the person already has                            | `asset-pipeline`; `aseprite` for .ase; `pixel-art-cleanup` for fake pixel art |
+| It is a …                                              | Skill                                                                 |
+| ------------------------------------------------------ | --------------------------------------------------------------------- |
+| Still pixel sprite, background, parallax layer         | `pixel-art`                                                           |
+| 2D character with frame animation                      | `spritesheets`, timed with `sprite-animation`                         |
+| Drawn character with moving parts                      | `vector-art`, rigged and timed with `gameplay-animation`              |
+| Scenery, shapes or icons drawn in code                 | `vector-art` in 2D, `threejs` in 3D                                   |
+| Share image for the link                               | `deploy`                                                              |
+| 3D character, or a 3D prop that stays still            | `ai-models` → `references/3d.md`                                      |
+| 3D prop that opens, turns or comes apart               | `image-to-threejs`                                                    |
+| 3D piece that needs exact geometry, materials or edits | `blender`                                                             |
+| Painted image or video clip                            | `generate`, with the model from `ai-models`                           |
+| File the person already has                            | `asset-pipeline`; `aseprite` for .ase; `pixel-art` for fake pixel art |
 
 ## Sound
 
@@ -191,7 +191,7 @@ the devices: move them there and leave a link.
 - The HUD: each thing shown, why the player needs it during play, and where it sits
   on a phone.
 
-**Skills:** `game-ui`, `ui-animation` for buttons, rewards and transitions
+**Skills:** `game-ui`, which also covers buttons, rewards and transitions
 
 ## Playing together
 
@@ -250,7 +250,7 @@ A good default order:
    `multiplayer` if it is online. An online game settles its network design in M1 and
    plays with two people in M2.
 4. **The first minute, tested on strangers, and the polish**: `onboarding`, `vfx`,
-   `ui-animation`.
+   `game-ui` (buttons, rewards and transitions).
 5. **The gate and the release**: `ship-ready`, `game-review`, then `deploy`. Add
    `trailers`, `distribute` (stores and portals) or `fork` (letting others remix it)
    if the person wants them.

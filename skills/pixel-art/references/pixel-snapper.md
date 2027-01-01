@@ -1,13 +1,8 @@
----
-name: pixel-art-cleanup
-description: "Recover the true low-resolution pixel grid from upscaled or AI-generated fake pixel art PNGs; palette-quantize and slice known-layout sheets. Use when pixel art has soft edges, uneven pixels or far too much resolution. Skip for photos, vector art and art already at its native size."
----
-
 # Snap pixels to their grid
 
 Recover the underlying low-resolution pixel grid from images that _look_ like pixel art but are stored at high resolution with anti-aliased/smudged edges (e.g. a 1024×1024 AI-generated character that conceptually has ~100×100 chunky pixels).
 
-`vg asset pixel-snapper` is a Node port of an MIT-licensed Rust implementation (see `references/credits.md`), dimensionally identical to upstream. For a spritesheet with a known layout, `--cols` and `--rows` crop the frames, snap them together as one strip so every frame shares a single pixel grid, and reassemble the sheet.
+`vg asset pixel-snapper` is a Node port of an MIT-licensed Rust implementation (see [pixel-snapper-credits.md](pixel-snapper-credits.md)), dimensionally identical to upstream. For a spritesheet with a known layout, `--cols` and `--rows` crop the frames, snap them together as one strip so every frame shares a single pixel grid, and reassemble the sheet.
 
 ## Discover, don't resize
 
@@ -49,7 +44,7 @@ vg asset pixel-snapper \
   sheet.png sheet-snapped.png --cols 6 --rows 1 --k-colors 256
 ```
 
-See `references/usage-examples.md` for batch processing and verification recipes.
+See [pixel-snapper-examples.md](pixel-snapper-examples.md) for batch processing and verification recipes.
 
 ## Workflow
 
@@ -58,7 +53,7 @@ See `references/usage-examples.md` for batch processing and verification recipes
 3. **Run** — sanity-check printed dims against expectation (a "32×32 sprite" snaps near 32×32, not 5×5 or 800×800).
 4. **Inspect** the `iw*8` nearest-neighbour upscale.
 5. **Iterate** — common fixes: different `k_colors` (halve/double); non-square cells (snapper picks the smaller pitch → may need pre-resize); exactly 64×64 output = step-detection fallback fired (input may lack detectable pixel structure). `vg asset pixel-snapper` prints a warning for both collapse modes and `--strict` turns them into exit 1, so a batch can stop instead of writing a 2×2 file that looks like a success.
-6. **Save to `game-assets/<slug>/runs/<timestamp>-pixel-snapper-<subject>/`**, never directly into `public/`. Copy the approved result to `game-assets/<slug>/`, and into `public/` from there (the layout is in `pixel-art`, Execution rule 6).
+6. **Save to `game-assets/<slug>/runs/<timestamp>-pixel-snapper-<subject>/`**, never directly into `public/`. Copy the approved result to `game-assets/<slug>/`, and into `public/` from there (the layout is in the `pixel-art` SKILL.md, Execution rule 6).
 
 ## Anti-patterns
 
@@ -83,8 +78,8 @@ Don't run the same parameters on every input.
 
 ## References
 
-- `references/algorithm.md` — pipeline walkthrough (quantize → profile → step-size → walk → resample)
-- `references/credits.md` — MIT license + attribution
-- `references/usage-examples.md` — invocation patterns + inspection recipes
+- [pixel-snapper-algorithm.md](pixel-snapper-algorithm.md) — pipeline walkthrough (quantize → profile → step-size → walk → resample)
+- [pixel-snapper-credits.md](pixel-snapper-credits.md) — MIT license + attribution
+- [pixel-snapper-examples.md](pixel-snapper-examples.md) — invocation patterns + inspection recipes
 
 The snapper does one thing well: recover a hidden pixel grid. It's not a general downscaler, asset cleaner, or palette converter for arbitrary art. When the input fits — upscaled/AI-faked pixel art — it produces what a human pixel artist would have drawn. When it doesn't, no parameter tuning will save you; use a different tool.

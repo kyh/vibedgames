@@ -1,4 +1,4 @@
-# Cinematography examples
+# Single-shot examples
 
 Use these as direction patterns. Replace subject, model fields, and output
 controls with the current task.

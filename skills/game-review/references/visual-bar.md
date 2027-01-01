@@ -94,8 +94,8 @@ depth, a genre signature named in `LOOK.md`. Never "feels premium".
 ## 5. Build the art in this order
 
 For vector games first establish the background values and focal silhouette,
-then finish one playable interaction using `vector-art` and `ui-animation`.
-Use `2d-rigging` and `gameplay-animation` when a character performs
+then finish one playable interaction using `vector-art` and `game-ui`.
+Use `gameplay-animation` when a character performs
 the action. Review the full interaction before reusing it across modes.
 For spatial scenes follow the sequence below.
 

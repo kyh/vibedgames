@@ -93,20 +93,20 @@ how they fit together and how to make the result _fun_.
    the action at the object before changing its label or removing it.
 
    - **Simultaneous actors or stations.** Use `gameplay-animation` for
-     independent timelines and `2d-rigging` for handoffs. Let the
+     independent timelines and for handoffs. Let the
      recipient react before replacing it. Other actors keep moving.
    - **Continuous movement.** Use `gameplay-animation` for steering,
      banking and delayed follow-through. Show a lasting world change when
      an objective is completed, such as an opened route or a new follower.
-   - **Controls and results.** Use `game-ui` and `ui-animation`. Compose
+   - **Controls and results.** Use `game-ui`. Compose
      a phone and a wide layout. Avoid centering a shrunken board in empty
      gutters. Extend the setting and reposition controls around play.
 
    Choose art independently of those behaviors.
 
    - **Vector or illustrated characters.** Start with `vector-art`. Separate
-     moving parts with `2d-rigging` and time anticipation, contact,
-     recovery and misses with `gameplay-animation`. Use `ui-animation`
+     moving parts, rig them and time anticipation, contact,
+     recovery and misses with `gameplay-animation`. Use `game-ui`
      for controls, rewards and replay. Finished code-drawn art can ship.
    - **Hybrid scenes.** Pair a painted setting from `generate` with an
      articulated hero. Match the scene's light, contact shadows and palette.
@@ -161,7 +161,7 @@ how they fit together and how to make the result _fun_.
    - 2D still sprite or prop: `generate image --background transparent` (or
      `generate remove-background`).
    - Articulated 2D character: draw the layered rig with `vector-art` and
-     `2d-rigging`. Use the sheet workflow only for frame-based parts.
+     `gameplay-animation`. Use the sheet workflow only for frame-based parts.
    - Frame-animated 2D character: `asset sprite-prompt anchor` → `generate image`
      (the anchor) → `asset sprite-prompt pose-board` → `generate image` with
      the anchor as reference → `asset slice-spritesheet` → `load.spritesheet`

@@ -4,8 +4,8 @@ The pixel snap step — `vg asset pixel-snapper`, and the same code that
 `vg asset slice-spritesheet` calls — is a port of
 **Hugo Duprez**'s ([@Hugo-Dz](https://github.com/Hugo-Dz), Sprite Fusion)
 <https://github.com/Hugo-Dz/spritefusion-pixel-snapper> (MIT). It is the same port
-the `pixel-art-cleanup` skill ships; its `references/credits.md` lists where it differs
-from upstream.
+the `pixel-art` skill covers; its `references/pixel-snapper-credits.md` lists where it
+differs from upstream.
 
 ## License (reproduced from upstream — retained as MIT requires)
 

@@ -389,6 +389,6 @@ the gap is unfinished work or a deliberate stop.
 ## Related
 
 `threejs` (consuming the model, `references/generated-assets.md`) ·
-`ai-models`'s `3d.md` (the mesh branch) · `ai-prompting`
+`ai-models`'s `3d.md` (the mesh branch)
 (reference-image prompt craft) · `spritesheets` (the 2D sibling) ·
 `game-feel` (what the rig is for).

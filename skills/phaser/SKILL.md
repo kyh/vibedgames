@@ -90,8 +90,8 @@ new Phaser.Game({
 **Engine version pin.** Always pin `phaser@^4` explicitly — npm's `latest` may flip back to `phaser@3.x` if 4.x sees a regression. Don't rely on `phaser` alone resolving to v4.
 
 **Artwork.** For deliberate vector illustration, use `vector-art` and keep
-finished procedural textures. Use `2d-rigging` for moving parts,
-`gameplay-animation` for poses and `ui-animation` for UI. For a sprite
+finished procedural textures. Use `gameplay-animation` for
+moving parts and poses and `game-ui` for UI. For a sprite
 prototype, `this.add.graphics()` and `generateTexture("key", w, h)` can stand
 in until the final sprite assets arrive. Replace temporary shapes before shipping.
 

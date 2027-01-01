@@ -93,13 +93,13 @@ Talking head, avatar, lip-sync video. The widest bucket in this modality, models
 - `fal-ai/kling-video/lipsync/text-to-video`: Kling · Lipsync Text-to-Video
 - `fal-ai/flashtalk`: Flashtalk
 
-For the multi-step TTS → lipsync recipe, see [asset-pipeline/references/character-lipsync.md](../../asset-pipeline/references/character-lipsync.md).
+For the multi-step TTS → lipsync recipe, see [cinematics/references/character-lipsync.md](../../cinematics/references/character-lipsync.md).
 
 ## Family-specific prompting
 
-- Seedance 2.5 and 2.0 → [ai-prompting/references/seedance.md](../../ai-prompting/references/seedance.md)
-- Kling → [ai-prompting/references/kling.md](../../ai-prompting/references/kling.md)
-- Happy Horse → [ai-prompting/references/happy-horse.md](../../ai-prompting/references/happy-horse.md)
+- Seedance 2.5 and 2.0 → [seedance.md](seedance.md)
+- Kling → [kling.md](kling.md)
+- Happy Horse → [happy-horse.md](happy-horse.md)
 
 ## Discovery
 

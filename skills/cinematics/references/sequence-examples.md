@@ -1,4 +1,4 @@
-# Storytelling examples
+# Sequence examples
 
 These examples show planning density and prompt tone. Adapt to the user's model
 schema and references.

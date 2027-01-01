@@ -1,6 +1,6 @@
 ---
 name: pixel-art
-description: "Generate 2D pixel art assets with `vg generate`: characters, still sprites, backgrounds and parallax layers, background removal, and effect sprites derived from generated video. Use when a game needs pixel art made, not drawn by hand."
+description: "Generate 2D pixel art assets with `vg generate`: characters, still sprites, backgrounds and parallax layers, background removal, and effect sprites derived from generated video. Also clean up fake pixel art with the pixel snapper: recover the true low-resolution pixel grid from upscaled or AI-generated PNGs, palette-quantize and slice known-layout sheets. Use when a game needs pixel art made, not drawn by hand, or when pixel art has soft edges, uneven pixels or far too much resolution. Skip the cleanup for photos, vector art and art already at its native size."
 ---
 
 # Make pixel art
@@ -46,7 +46,7 @@ vg job status fal-ai/nano-banana-pro <enemy_request_id> --result --download ./ga
 
 5. **`--download` into the game's own folder**, not the shell's cwd (`generate` → § Chaining and polling).
 
-6. **Folder structure**: generated art is staged in `game-assets/<slug>/` inside the game's project folder, never straight into `public/`. Derive the slug from the character description (kebab-case, e.g. `pirate-carrot`). `spritesheets` and `pixel-art-cleanup` use the same folder:
+6. **Folder structure**: generated art is staged in `game-assets/<slug>/` inside the game's project folder, never straight into `public/`. Derive the slug from the character description (kebab-case, e.g. `pirate-carrot`). `spritesheets` uses the same folder:
 
 ```
 game-assets/<slug>/
@@ -198,6 +198,23 @@ This same pattern works for muzzle flashes, magic bursts, impact sparks, and por
 ## Recipe 6. Ability/spell FX boards (12 still frames)
 
 One board per effect: a 4×3 grid of 12 consecutive frames on a Recipe 5 matte (energy on black, matter on `#00FF00`), sliced to a 128-px 12×1 strip. Prompt shape, the slicing chain and the aim/offset rules live in [references/fx-boards.md](references/fx-boards.md); the template is `$FX_BOARD_PROMPT` in [references/prompts.md](references/prompts.md) (Recipe 6).
+
+## Recipe 7. Clean up fake pixel art (snap to the true grid)
+
+For upscaled or AI-generated art that only _looks_ like pixel art: soft or smudged edges, uneven pixels, far too much resolution. The snapper recovers the low-resolution pixel grid already in the image and palette-quantizes it; with `--cols` and `--rows` it snaps a known-layout sheet to one shared grid.
+
+```bash
+vg asset pixel-snapper input.png output.png --k-colors 256
+vg asset scale-image upscale output.png output-x8.png --factor 8
+```
+
+**Read [references/pixel-snapper.md](references/pixel-snapper.md) before the first run.** The rules that decide whether it works:
+
+- Never resize instead: a Lanczos, bilinear or nearest downscale blurs or aliases. Output resolution is discovered, not set.
+- Key the background out first, and feed a large source (≥~512px across the subject; a lone character ~1024²). Regenerate larger rather than upscaling a small one.
+- `--k-colors 256` for AI renders; 16, 32 or 64 for retro palettes.
+- Judge the ×8 nearest-neighbour upscale by eye beside the source. Exactly 64×64 out means the fallback fired; `--strict` makes a collapse exit 1.
+- Always snap from the original, once. Skip photos, vector art and art already at its native size.
 
 ## Parameters
 

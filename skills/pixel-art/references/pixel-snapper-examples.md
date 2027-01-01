@@ -100,7 +100,7 @@ like a plausible native resolution (a character that reads as ~100px tall should
 snap to roughly that, not to 64×64). Output that is exactly 64×64 from a large
 input means step-detection fell back rather than found a pitch.
 
-One caveat: the k-means seeding differs from upstream's (see `credits.md`), so on
+One caveat: the k-means seeding differs from upstream's (see `pixel-snapper-credits.md`), so on
 an input whose pitch is genuinely ambiguous a small deviation between this and
 upstream is a seeding difference rather than a regression. On dense pixel art it
 is not.

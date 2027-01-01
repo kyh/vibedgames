@@ -18,7 +18,7 @@ All 2.5 endpoints take `duration` `auto` or 4-30 s, `resolution` 480p, 720p (the
 - **Locking characters and places:** reference-to-video binds each uploaded image, video or audio clip to a role named in the prompt.
 - **Animating approved key art:** image-to-video keeps the first frame, and optionally lands on a chosen last frame.
 
-For shot language across families, see `cinematography`. For chaining many clips into a sequence, see `cutscenes`.
+For shot language across families, and for chaining many clips into a sequence, see `cinematics`.
 
 ## Prompt structure
 

@@ -15,8 +15,8 @@ run the review on every cut:
 3. **Make and review**: capture, cut, mix, then the gates.
    [references/gates.md](references/gates.md)
 
-Shot language, lenses and camera moves: `cinematography`. Multi-shot
-continuity and storyboards: `cutscenes`. Chaining generation steps (music,
+Shot language, lenses, camera moves, multi-shot continuity and storyboards:
+`cinematics`. Chaining generation steps (music,
 VO, a generated establishing shot): `asset-pipeline` → `references/media.md`. The game's own sound:
 `audio`.
 
