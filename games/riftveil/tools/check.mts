@@ -49,7 +49,6 @@ const openPage = async (browser: Browser, url: string, hero = 0) => {
 
   if (new URL(url).searchParams.has("room")) {
     await page.locator("#heroes button").nth(hero).click();
-    await page.click("#next");
     await page.click("#confirm");
   }
 
@@ -248,11 +247,12 @@ const checkUpgrades = async (page: Page) => {
   await page.waitForSelector("#pick1");
   assert.equal(await page.textContent("#pick1 b"), "Storm");
   assert.equal(await page.textContent("#pick2 b"), "Nova");
-  await page.click("#pick1");
+  assert.equal(await page.textContent("#pick3 b"), "Ward");
+  await page.keyboard.press("4");
   await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.round === 2);
-  assert.deepEqual(await page.evaluate(() => window.__GAME_DIAGNOSTICS__.player?.up), [1]);
+  assert.deepEqual(await page.evaluate(() => window.__GAME_DIAGNOSTICS__.player?.up), [3]);
   await page.waitForFunction(
-    () => document.querySelector("#spells button:nth-child(3) em")?.textContent === "+1",
+    () => document.querySelector("#spells button:nth-child(5) em")?.textContent === "+1",
   );
 };
 
@@ -263,30 +263,84 @@ const practice = async (page: Page) => {
   await checkArtwork(page, ".splash div");
   await page.click("#modelView");
   await page.waitForSelector("#studio #world");
+  await page.click("#dodgeModel");
+  await page.click("#comboModel");
+  await page.waitForSelector('#comboModel[aria-pressed="true"]');
+  await page.waitForSelector('#comboModel[aria-pressed="false"]');
+  await page.click("#runModel");
+  await page.click("#fireModel");
+  await page.click("#jumpModel");
+  await page.click("#runModel");
+  await page.click("#strikeModel");
   await page.click("#zoomModel");
   assert.equal(await page.getAttribute("#zoomModel", "aria-pressed"), "true");
   await page.keyboard.press("Escape");
   await page.waitForSelector("body > #world");
   assert.ok(await page.isVisible("#heroes"));
-  await page.click("#next");
   await checkArtwork(page, "#choices i");
-  const extra = page.locator("#choices button").last();
-  await extra.click();
-  assert.deepEqual(await page.locator("#choices kbd").allTextContents(), ["+", "Q", "E"]);
-  await page.click("#swap");
-  assert.deepEqual(await page.locator("#choices kbd").allTextContents(), ["+", "E", "Q"]);
-  await page.keyboard.press("Escape");
-  await page.click("#next");
-  assert.deepEqual(await page.locator("#choices kbd").allTextContents(), ["+", "E", "Q"]);
-  assert.equal(await extra.getAttribute("aria-pressed"), "true");
-  await extra.click();
+  const cards = page.locator("#choices button");
+  const roster = page.locator("#heroes button");
+  const labels = page.locator("#choices kbd");
+  assert.equal(await roster.count(), 6);
+
+  const books = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLButtonElement>("#heroes button")].map((fighter) => {
+      fighter.click();
+      const names = [...document.querySelectorAll("#choices b")].map((n) => n.textContent);
+
+      return {
+        names,
+        equipped: document.querySelectorAll('#choices [aria-pressed="true"]').length,
+        ready: document.querySelector("#confirm:enabled") !== null,
+      };
+    }),
+  );
+
+  for (const book of books) {
+    assert.equal(new Set(book.names).size, 6);
+    assert.equal(book.equipped, 3);
+    assert.ok(book.ready);
+  }
+
+  assert.equal(new Set(books.map((book) => book.names.toSorted().join(","))).size, 6);
+  await roster.first().click();
+  await page.keyboard.press("r");
+  await cards.last().click();
+  assert.deepEqual(await labels.allTextContents(), ["Q", "E", "+", "+", "+", "R"]);
+  await cards.first().click();
   assert.ok(await page.isDisabled("#confirm"));
-  await page.locator("#choices button").first().click();
+  await roster.nth(1).click();
+  assert.ok(await page.isEnabled("#confirm"));
+  await roster.first().click();
+  assert.ok(await page.isDisabled("#confirm"));
+  assert.deepEqual(await labels.allTextContents(), ["+", "E", "+", "+", "+", "R"]);
+  await cards.nth(1).click();
+  await page.locator("#bindings button").first().click();
+  await cards.nth(1).click();
+  await cards.first().click();
+  assert.deepEqual(await labels.allTextContents(), ["E", "Q", "+", "+", "+", "R"]);
   await page.click("#confirm");
   await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.t > 1.6);
   await page.screenshot({ path: "/tmp/arena.png" });
   await page.keyboard.press("Escape");
   await page.click("#resume");
+  assert.ok(await page.isHidden("#resume"));
+  assert.deepEqual(await page.locator("#spells small").allTextContents(), [
+    "Flare",
+    "Dash",
+    "Storm",
+    "Nova",
+    "Ward",
+    "Jump",
+  ]);
+  await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.phase === "fight");
+  await page.keyboard.press("r");
+  await page.waitForFunction(() =>
+    window.__GAME_DIAGNOSTICS__.state.events.some(
+      (event) => event.i === 0 && event.spell === "ward",
+    ),
+  );
+  assert.equal(await page.evaluate(() => window.__GAME_DIAGNOSTICS__.player?.air), 0);
   await page.keyboard.down("f");
   await page.keyboard.down("e");
   await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.t > 3.9);
@@ -314,7 +368,6 @@ await run(async (browser) => {
   }
 
   await page.click("#online");
-  await page.click("#next");
   await page.click("#confirm");
   await page.waitForSelector("#copy");
 

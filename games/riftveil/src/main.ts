@@ -1,13 +1,14 @@
 import { arenaRadius, cover } from "./arena.ts";
 import { selectKit, icon } from "./select.ts";
-import { spellsFor, heroFor, kitCount } from "./heroes.ts";
+import { spellsFor, heroFor, kitCount, heroes, kitForSpells } from "./heroes.ts";
 import { z as schema } from "zod";
 import { aimAt, bindAim, freePointer, lookKeys, lookStick, resetSight, sight } from "./aim.ts";
 import { createMute, enableAudio, sound, windVolume } from "./audio.ts";
 import { GuestMotion } from "./prediction.ts";
+import { blend, capture, present, presentGuest } from "./presentation.ts";
 import { worldPacket, inputPacket, snapshot, latchInput } from "./wire.ts";
 import type { Game, Input } from "./sim.ts";
-import { FixedRate, Interpolator, lerp, MultiplayerClient } from "@vibedgames/multiplayer";
+import { FixedRate, Interpolator, MultiplayerClient } from "@vibedgames/multiplayer";
 import type { JsonValue } from "@vibedgames/multiplayer";
 import { PhysicalGamepad, attachDomGamepad } from "@vibedgames/gamepad/dom";
 import {
@@ -21,7 +22,7 @@ import {
   setPauseHandlers,
 } from "@repo/embed";
 import { isPlaytestRequested, publishDiagnostics, publishTestHooks } from "@vibedgames/playtest";
-import { fresh, step, ai, upgradesFor, at } from "./sim.ts";
+import { fresh, step, ai, upgradesFor, upgradeSlots, at } from "./sim.ts";
 
 import {
   drawClock,
@@ -30,6 +31,7 @@ import {
   toggleStandings,
   refreshTips,
   resetCombat,
+  setText,
   touch as touchLayout,
 } from "./hud.ts";
 
@@ -73,10 +75,10 @@ const assets = loadAssets();
 const pad = attachDomGamepad({ buttons: [], stick: { region: ({ x }) => x < innerWidth / 2 } });
 
 const controller = new PhysicalGamepad({
-  bindings: { dodge: ["b", "lb"], fire: ["rt"], first: ["x"], second: ["y", "rb"] },
+  bindings: { dodge: ["b", "lb"], fire: ["rt"], first: ["x"], second: ["y"], third: ["rb"] },
 });
 
-const PAD_SPELLS = ["fire", "dodge", "first", "second"];
+const PAD_SPELLS = ["fire", "dodge", "first", "second", "third"];
 
 const audio = () => {
   enableAudio(playing);
@@ -115,7 +117,7 @@ const match = () =>
         return kitFor(net, id) ?? at(state.p, i).kit;
       }
 
-      return (i * 5 + 2) % kitCount;
+      return kitForSpells(i % heroes.length, 0, 1, 2 + (i % 4));
     }),
   );
 
@@ -133,8 +135,48 @@ const inspectFighter = async (index: number) => {
 
   const dialog = document.createElement("dialog");
   dialog.id = "studio";
-  dialog.setAttribute("aria-label", heroFor(index * 3).name);
-  dialog.innerHTML = `<button id="closeModel">Back</button><h2>${heroFor(index * 3).name}</h2><footer><span>Drag or use ← → to rotate</span><button id="zoomModel" aria-pressed="false">Close-up</button><button id="runModel" aria-pressed="false">Run</button><button id="castModel">Cast</button></footer>`;
+  const { name } = at(heroes, index);
+  dialog.setAttribute("aria-label", name);
+  dialog.innerHTML = `<header>
+      <button id="closeModel">Back</button>
+      <h2>${name}</h2>
+      <div class="study">
+        <select id="studyModel" aria-label="Motion study">
+          <option value="" disabled selected>Motion study</option>
+          <option value="Blast">Blast</option>
+          <option value="CastRaiseHand">High cast</option>
+          <option value="Explode">Explode</option>
+          <option value="Fling">Fling</option>
+          <option value="PullIntoSelf">Pull inward</option>
+          <option value="RaiseHandHold">Raise &amp; hold</option>
+          <option value="Siphon">Siphon</option>
+          <option value="SpearThrow">Spear throw</option>
+        </select>
+        <button id="replayModel" aria-label="Replay motion" title="Replay motion">
+          <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/>
+          </svg>
+        </button>
+        <small>
+          <a href="https://www.fab.com/listings/75f0d9dd-50e9-4d7a-8cf1-45b785f1a095"
+            target="_blank" rel="noopener noreferrer">Kolopow Studios</a> ·
+          <a href="https://creativecommons.org/licenses/by/4.0/"
+            target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · Retargeted
+        </small>
+      </div>
+    </header>
+    <footer>
+      <span>Drag or use ← → to rotate</span>
+      <button id="zoomModel" aria-pressed="false">Close-up</button>
+      <button id="runModel" aria-pressed="false">Run</button>
+      <button id="jumpModel">Jump</button>
+      <button id="dodgeModel">Dodge</button>
+      <button id="fireModel">Fire</button>
+      <button id="castModel">Cast</button>
+      <button id="strikeModel">Overhead</button>
+      <button id="comboModel" aria-pressed="false">Combo</button>
+    </footer>`;
   document.body.append(dialog);
   const model = at(fresh().p, 0);
   model.z = 0;
@@ -142,10 +184,12 @@ const inspectFighter = async (index: number) => {
 };
 
 const choose = (start: () => void) => {
+  menu.inert = true;
   selectKit(
     panel,
     kit,
     (value) => {
+      menu.inert = false;
       kit = value;
       panel.replaceChildren();
       start();
@@ -205,6 +249,7 @@ const home = () => {
   panel.hidden = true;
   hud.hidden = true;
   menu.hidden = false;
+  menu.inert = false;
 
   if (!portable) {
     history.replaceState(null, "", location.pathname);
@@ -258,7 +303,7 @@ const home = () => {
 const help = () => {
   panelText(
     "How to play",
-    `<p>Be the last one standing in Sky Citadel. Win three rounds to take the match. Low health makes you easier to launch into the fire. Pillars stop bolts and crystals break in three hits.</p><p><strong>WASD</strong> to move. Aim with your mouse or arrows. Look up to aim farther. Right click for precision, click to capture the mouse, Esc to release.</p><p><strong>Click / F</strong> · Hold to fire<br><strong>Space</strong> · Jump over attacks. Press again in the air for a second jump.<br><strong>Shift</strong> · Dodge, or Blink through cover as Iria or Nyx. Tap within half a second of a hit to escape even while recharging, once every 7s.<br><strong>Q / E</strong> · Cast your chosen spells<br><strong>Tab</strong> · Toggle standings and map</p><p>On touch, drag left to move, right to aim and tap icons to cast. Chain hits within four seconds to raise your grade. Pick a spell to improve after each round.</p>${button(
+    `<p>Be the last one standing in Sky Citadel. Win three rounds to take the match. Low health makes you easier to launch into the fire. Pillars stop bolts and crystals break in three hits.</p><p><strong>WASD</strong> to move. Aim with your mouse or arrows. Look up to aim farther. Right click for precision, click to capture the mouse, Esc to release.</p><p><strong>Click / F</strong> · Hold to fire<br><strong>Space</strong> · Jump over attacks. Press again in the air for a second jump.<br><strong>Shift</strong> · Dodge, or Blink through cover as Iria or Nyx. Tap within half a second of a hit to escape even while recharging, once every 7s.<br><strong>Q / E / R</strong> · Cast your chosen spells<br><strong>Tab</strong> · Toggle standings and map</p><p>Burn deals 1 damage every half second. Chill slows movement by 30%. Shock halves attack recharge. Ward clears all three.</p><p>On touch, drag left to move, right to aim and tap icons to cast. Chain hits within four seconds to raise your grade. Pick a spell to improve after each round.</p>${button(
       "close",
       "Back",
     )}`,
@@ -282,6 +327,8 @@ const begin = () => {
   showStandings(false);
   resetCombat();
   view.reset();
+  previous = undefined;
+  acc = 0;
   windVolume(0.1, 0.5);
   notifyGameStarted();
 };
@@ -320,28 +367,6 @@ const solo = async () => {
 };
 
 const rate = new FixedRate(25);
-
-const blend = (a: Game, b: Game, k: number) => {
-  if (a.round !== b.round || a.phase !== b.phase) {
-    return b;
-  }
-
-  const move = <T extends { x: number; z: number }>(p: T, q: T | undefined) =>
-    q ? { ...p, x: lerp(p.x, q.x, k), z: lerp(p.z, q.z, k) } : p;
-
-  return {
-    ...a,
-    p: a.p.map((p, i) =>
-      b.events.some((e) => e.id > a.id && e.i === i && e.k === "blink") ? p : move(p, b.p[i]),
-    ),
-    shots: a.shots.map((p) =>
-      move(
-        p,
-        b.shots.find((q) => p.id === q.id),
-      ),
-    ),
-  };
-};
 
 let interp: Interpolator<Game>;
 let lastPacket = 0;
@@ -440,7 +465,7 @@ const connect = async (id: string) => {
   guest.clear();
   net = new MultiplayerClient({
     offline: isPlaytestRequested(),
-    room: `riftveil-heroes-v4-${id}`,
+    room: `riftveil-heroes-v6-${id}`,
     maxPlayers: 8,
     fallbackMs: 7500,
     onEvent: (type, data, from) => {
@@ -643,9 +668,7 @@ const syncMatch = (
 
 const pausable = () => playing && (state.phase === "fight" || state.phase === "ready");
 
-let stopPadMenu = () => {
-  paused = false;
-};
+let stopPadMenu: (() => void) | undefined;
 
 const showPause = () => {
   if (!pausable()) {
@@ -660,7 +683,7 @@ const showPause = () => {
   touch = {};
   panelText(
     online ? "Match continues online" : "Paused",
-    `<p>${touchLayout.matches ? "Drag left to move and right to aim. Tap the spell icons to cast, tap Jump twice to dodge, and tap the flag for standings." : "WASD to move · Mouse to aim · Hold F to fire<br>Tap Space twice to double jump · Shift to dodge or escape a hit · Q and E cast your spells · Tab for standings"}</p>${button(
+    `<p>${touchLayout.matches ? "Drag left to move and right to aim. Tap the spell icons to cast, tap Jump twice to double jump, and tap the flag for standings." : "WASD to move · Mouse to aim · Hold F to fire<br>Tap Space twice to double jump · Shift to dodge or escape a hit · Q, E and R cast your spells · Tab for standings"}</p>${button(
       "resume",
       "Resume",
       "primary",
@@ -669,7 +692,7 @@ const showPause = () => {
   click("#resume", resumeGame);
   click("#quit", home);
   createSoundToggle($("aside article"), { className: "rift-sound", mute });
-  stopPadMenu();
+  stopPadMenu?.();
   stopPadMenu = resumeOnPadPress(panel);
 };
 
@@ -679,7 +702,8 @@ setPauseHandlers({
   onResume: () => {
     if (paused) {
       panel.hidden = true;
-      stopPadMenu();
+      stopPadMenu?.();
+      stopPadMenu = undefined;
     }
 
     paused = false;
@@ -691,7 +715,7 @@ click("#intel", toggleStandings);
 let keys: Record<string, boolean> = {};
 let taps: Record<string, boolean> = {};
 let touch: Record<string, boolean> = {};
-const codes = ["KeyF", "ShiftLeft", "KeyQ", "KeyE"];
+const codes = ["KeyF", "ShiftLeft", "KeyQ", "KeyE", "KeyR"];
 
 const buttons: HTMLElement[] = [];
 
@@ -712,7 +736,7 @@ const equip = (loadout: number) => {
   ].map((spell, i) => {
     const b = document.createElement("button");
     b.style.setProperty("--spell", `#${spell.color.toString(16).padStart(6, "0")}`);
-    b.innerHTML = `${icon(spell.kind)}<span>${at(["F", "Shift", "Q", "E", "Space"], i)}</span><u></u><small>${spell.name}</small><em></em>`;
+    b.innerHTML = `${icon(spell.kind)}<span>${at(["F", "Shift", "Q", "E", "R", "Space"], i)}</span><u></u><small>${spell.name}</small><em></em>`;
     b.title = spell.description;
     b.addEventListener("pointerdown", (e) => {
       b.setPointerCapture(e.pointerId);
@@ -756,7 +780,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
-  if (playing && phase === "pick" && ["Digit1", "Digit2", "Digit3"].includes(e.code)) {
+  if (playing && phase === "pick" && ["Digit1", "Digit2", "Digit3", "Digit4"].includes(e.code)) {
     $(`#pick${Number(e.code.slice(-1)) - 1}`).click();
 
     return;
@@ -765,7 +789,7 @@ window.addEventListener("keydown", (e) => {
   keys[e.code] = true;
 
   if (e.code === "Space") {
-    taps[4] = true;
+    taps[codes.length] = true;
   }
 
   if (e.code === "ShiftRight") {
@@ -829,7 +853,7 @@ const readController = (dt: number) => {
     const move = Number(controller.justPressed("right")) - Number(controller.justPressed("left"));
 
     if (move !== 0) {
-      $(`#pick${(Math.max(0, pick) + move + 3) % 3}`).click();
+      $(`#pick${(Math.max(0, pick) + move + upgradeSlots.length) % upgradeSlots.length}`).click();
     }
 
     return;
@@ -886,7 +910,7 @@ const controls: (dt: number) => Input = (dt) => {
     z: x * Math.sin(yaw) + z * Math.cos(yaw),
     pick,
     aim: aimAt(at(state.p, me)),
-    jump: taps[4] === true,
+    jump: taps[codes.length] === true,
     dashTap: taps[1] === true,
     keys: codes.map(
       (k, i) =>
@@ -965,7 +989,7 @@ const results = (s: Game) => {
   const upgrades = upgradesFor(at(s.p, me));
   panelText(
     "Upgrade a spell",
-    `<div id="result">${win ? "You won" : `Fighter ${winner} won`} round ${s.round}</div><div class="upgrades">${upgrades.map(({ spell, slot, rank, benefit }, i) => button(`pick${i}`, `<kbd>${i + 1}</kbd>${icon(spell.kind)}<b>${spell.name}</b><small><span class="shortcut">${at(["F", "", "Q", "E"], slot)} · </span>Rank ${rank} → ${rank + 1}</small><span>${benefit}</span>`, "perk")).join("")}</div><small id="choice"></small>`,
+    `<div id="result">${win ? "You won" : `Fighter ${winner} won`} round ${s.round}</div><div class="upgrades">${upgrades.map(({ spell, slot, rank, benefit }, i) => button(`pick${i}`, `<kbd>${i + 1}</kbd>${icon(spell.kind)}<b>${spell.name}</b><small><span class="shortcut">${at(["F", "", "Q", "E", "R"], slot)} · </span>Rank ${rank} → ${rank + 1}</small><span>${benefit}</span>`, "perk")).join("")}</div><small id="choice"></small>`,
   );
   const choices = document.querySelectorAll(".perk");
 
@@ -992,17 +1016,26 @@ const changed = () =>
   (online && phase === "end" && Boolean(document.querySelector("#again")) !== net?.isHost);
 
 const updatePanel = (s: Game) => {
+  const player = at(s.p, me);
+
   if (s.phase === "ready") {
-    resetSight(at(s.p, me));
+    resetSight(player);
     resetCombat();
     showStandings(false);
   }
 
-  for (const { slot, rank } of upgradesFor(at(s.p, me))) {
+  setText(heroName, heroFor(player.kit).name);
+  hud.style.setProperty("--own", at(colors, me));
+  const n = at(s.score, me);
+  setText(wins, `${"◆".repeat(n)}${"◇".repeat(3 - n)}`);
+  setText(round, `Round ${s.round}`);
+  jumpCount = at(buttons, codes.length).parentElement?.querySelector("em");
+
+  for (const { slot, rank } of upgradesFor(player)) {
     const label = at(buttons, slot).parentElement?.querySelector("em");
 
     if (label) {
-      label.textContent = rank > 1 ? `+${rank - 1}` : "";
+      setText(label, rank > 1 ? `+${rank - 1}` : "");
     }
   }
 
@@ -1029,8 +1062,35 @@ const danger = (h: number, target: number, out: boolean) => {
   return h < 35 ? "HIGH KNOCKBACK" : "";
 };
 
-const dots = Array.from({ length: 8 }, () => {
+const colors = [
+  "#38eaff",
+  "#ff6838",
+  "#bb84ff",
+  "#ffc740",
+  "#56f49f",
+  "#ff5ea6",
+  "#608fff",
+  "#ebff76",
+];
+
+const roster = $("#roster");
+const safe = $("#safe");
+const alive = $("#alive");
+const wins = $("#wins");
+const round = $("#round");
+const heroName = $("#name");
+const vitals = $("#vitals");
+const mine = $("#mine");
+const healthBar = $("#bar i");
+const warning = $("#danger");
+const escapeHint = $("#escape");
+const reserve = $("#reserve");
+const orb = $("#orb");
+let jumpCount: HTMLElement | null | undefined;
+
+const dots = colors.map((color) => {
   const dot = document.createElement("span");
+  dot.style.color = color;
   $("#radar").append(dot);
 
   return dot;
@@ -1044,25 +1104,33 @@ const obstacles = cover.map((c) => {
   return mark;
 });
 
-const radar = (s: Game, colors: string[]) => {
-  const { yaw } = sight;
-  $("#safe").style.transform = `scale(${s.r / arenaRadius})`;
+const radar = (s: Game) => {
+  const sin = Math.sin(sight.yaw);
+  const cos = Math.cos(sight.yaw);
+  safe.style.transform = `scale(${s.r / arenaRadius})`;
 
   for (const [i, c] of cover.entries()) {
     const mark = at(obstacles, i);
-    mark.hidden = s.coverHp[i] === 0;
-    mark.style.left = `${String(50 + ((c.x * Math.cos(yaw) + c.z * Math.sin(yaw)) * 46) / arenaRadius)}%`;
-    mark.style.top = `${String(50 + ((c.z * Math.cos(yaw) - c.x * Math.sin(yaw)) * 46) / arenaRadius)}%`;
+
+    if (mark.toggleAttribute("hidden", s.coverHp[i] === 0)) {
+      continue;
+    }
+
+    mark.style.left = `${50 + ((c.x * cos + c.z * sin) * 46) / arenaRadius}%`;
+    mark.style.top = `${50 + ((c.z * cos - c.x * sin) * 46) / arenaRadius}%`;
   }
 
   for (const [i, a] of s.p.entries()) {
     const dot = at(dots, i);
-    dot.hidden = a.h <= 0;
+
+    if (dot.toggleAttribute("hidden", a.h <= 0)) {
+      continue;
+    }
+
     dot.classList.toggle("self", i === me);
-    dot.style.color = at(colors, i);
     const scale = 46 / Math.max(arenaRadius, Math.hypot(a.x, a.z));
-    dot.style.left = `${50 + (a.x * Math.cos(yaw) + a.z * Math.sin(yaw)) * scale}%`;
-    dot.style.top = `${50 + (a.z * Math.cos(yaw) - a.x * Math.sin(yaw)) * scale}%`;
+    dot.style.left = `${50 + (a.x * cos + a.z * sin) * scale}%`;
+    dot.style.top = `${50 + (a.z * cos - a.x * sin) * scale}%`;
   }
 };
 
@@ -1077,35 +1145,28 @@ const ui = () => {
   }
 
   if (phase === "pick") {
-    const { spell } = at(upgradesFor(a), Math.max(0, pick));
-    $("#choice").textContent =
-      `${pick < 0 ? "Auto-pick" : "Selected"} · ${spell.name} · ${Math.ceil(s.time)}s`;
+    const spell = at(spellsFor(a.kit), at(upgradeSlots, Math.max(0, pick)));
+    setText(
+      $("#choice"),
+      `${pick < 0 ? "Auto-pick" : "Selected"} · ${spell.name} · ${Math.ceil(s.time)}s`,
+    );
   }
 
-  const living = s.p.filter((p) => p.h > 0).length;
+  let living = 0;
 
-  const colors = [
-    "#38eaff",
-    "#ff6838",
-    "#bb84ff",
-    "#ffc740",
-    "#56f49f",
-    "#ff5ea6",
-    "#608fff",
-    "#ebff76",
-  ];
+  for (const fighter of s.p) {
+    living += Number(fighter.h > 0);
+  }
 
-  if ($("#roster").hidden === false) {
+  if (roster.hidden === false) {
     scoreboard(s, colors);
-    radar(s, colors);
+    radar(s);
   }
 
-  $("#alive").textContent = `${living} left`;
-  $("#name").textContent = heroFor(a.kit).name;
-  $("#hud").style.setProperty("--own", at(colors, me));
-  $("#vitals").hidden = a.h <= 0;
-  $("#sight").hidden = !canAim();
-  $("#range").textContent = `${sight.range.toFixed(1)} m`;
+  setText(alive, `${living} left`);
+  vitals.toggleAttribute("hidden", a.h <= 0);
+  $("#sight").toggleAttribute("hidden", !canAim());
+  setText($("#range"), `${sight.range.toFixed(1)} m`);
   $("#sight").classList.toggle("focus", sight.focus);
 
   if (a.h <= 0) {
@@ -1117,27 +1178,28 @@ const ui = () => {
     sound("burn", 0.9);
   }
 
-  $("#mine").textContent = String(Math.ceil(a.h));
-  $("#bar i").style.width = `${a.h}%`;
-  const n = at(s.score, me);
-  $("#wins").textContent = `${"◆".repeat(n)}${"◇".repeat(3 - n)}`;
-  $("#round").textContent = `Round ${s.round}`;
+  const health = String(Math.ceil(a.h));
+
+  if (mine.textContent !== health) {
+    mine.textContent = health;
+    healthBar.style.width = `${health}%`;
+  }
+
   drawClock(s, sight.yaw);
   drawCombat(s, me, sight.yaw);
-  refreshTips(s, a);
-  $("#danger").textContent = danger(a.h, a.target, out);
-
+  const message = danger(a.h, a.target, out);
+  setText(warning, message);
+  refreshTips(s, a, message !== "");
   mobilityHud(s, a);
 };
 
 const jumpTimer = (a: Game["p"][number]) => {
   const second = a.air > 0 && !a.doubleJumped;
   const jumpCd = second ? 0 : a.jumpCd;
-  const jump = at(buttons, 4).parentElement;
-  const count = jump?.querySelector("em");
+  const jump = at(buttons, codes.length).parentElement;
 
-  if (count) {
-    count.textContent = jumpCd > 0 ? "" : `×${second ? 1 : 2}`;
+  if (jumpCount) {
+    setText(jumpCount, jumpCd > 0 ? "" : `×${second ? 1 : 2}`);
   }
 
   jump?.classList.toggle("second", second);
@@ -1149,38 +1211,42 @@ const mobilityHud = (s: Game, a: Game["p"][number]) => {
   const escape =
     a.recovery > 0 && (a.escapeCd === 0 || at(a.cd, 1) === 0) && a.h > 0 && s.phase === "fight";
 
-  $("#escape").hidden = !escape;
+  escapeHint.toggleAttribute("hidden", !escape);
+
+  if (a.h <= 0) {
+    return;
+  }
 
   if (escape) {
     const [, { name }] = spellsFor(a.kit);
-    $("#escape").textContent = touchLayout.matches
-      ? `Tap ${name} to escape`
-      : `Shift · ${name} to escape`;
+    setText(
+      escapeHint,
+      touchLayout.matches ? `Tap ${name} to escape` : `Shift · ${name} to escape`,
+    );
   }
 
-  $("#orb").style.setProperty("--charge", `${100 * (1 - a.escapeCd / 7)}%`);
-  $("#reserve").hidden = a.h <= 0;
-  $("#reserve").textContent =
-    a.escapeCd > 0 ? `Escape  ${a.escapeCd.toFixed(1)}s` : "◆ Escape ready";
+  const remaining = Math.ceil(a.escapeCd * 10) / 10;
+  const charge = remaining > 0 ? `Escape ${remaining.toFixed(1)}s` : "◆ Escape ready";
+
+  if (reserve.textContent !== charge) {
+    reserve.textContent = charge;
+    orb.style.setProperty("--charge", `${100 * (1 - remaining / 7)}%`);
+  }
 
   const jumpCd = jumpTimer(a);
+  at(buttons, 1).parentElement?.classList.toggle("escape", escape);
 
   for (const [i, node] of buttons.entries()) {
-    node.parentElement?.classList.toggle("escape", escape && i === 1);
-    const time = i === 4 ? jumpCd : at(a.cd, i);
-
-    if (i === 1 && escape) {
-      node.textContent = "";
-      continue;
-    }
-
-    node.textContent = time > 0 ? time.toFixed(1) : "";
+    const time = i === codes.length ? jumpCd : at(a.cd, i);
+    const cooling = time > 0 && !(i === 1 && escape);
+    setText(node, cooling ? (Math.ceil(time * 10) / 10).toFixed(1) : "");
   }
 };
 
 let prev = performance.now();
 let acc = 0;
 let render = prev;
+let previous: ReturnType<typeof capture> | undefined;
 
 const inputFor = (i: number, u: Input, t: number) => {
   if (i === me) {
@@ -1208,8 +1274,11 @@ const inputFor = (i: number, u: Input, t: number) => {
   return next;
 };
 
-const tick = () => {
-  const t = performance.now();
+const tick = (t: number) => {
+  if (t <= prev) {
+    return;
+  }
+
   const dt = Math.min(0.25, (t - prev) / 1000);
   prev = t;
 
@@ -1235,6 +1304,7 @@ const tick = () => {
     acc += dt;
 
     while (acc >= 1 / 60) {
+      previous = capture(state);
       step(
         state,
         state.p.map((_, i) => inputFor(i, u, t)),
@@ -1247,18 +1317,31 @@ const tick = () => {
   }
 };
 
-window.setInterval(tick, 1000 / 60);
+// WARNING: Host simulation must keep running even when animation frames are suspended.
+window.setInterval(() => {
+  const now = performance.now();
+
+  if (now - render > 1000 / 30) {
+    tick(now);
+  }
+}, 1000 / 60);
 
 const frame = (t: number) => {
   requestAnimationFrame(frame);
   const dt = Math.min(0.18, (t - render) / 1000);
   render = t;
+  tick(t);
 
   if (!playing || (paused && !online)) {
     return;
   }
 
-  view.draw(state, me, t / 1000, dt, sound, sight);
+  const scene =
+    online && net?.isHost === false
+      ? presentGuest(state, guest.playback, me, sight.yaw)
+      : present(previous, state, acc * 60, me, sight.yaw);
+
+  view.draw(scene, me, t / 1000, dt, sound, sight);
   ui();
 };
 

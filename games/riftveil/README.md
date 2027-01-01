@@ -11,20 +11,24 @@ Run `pnpm dev:riftveil` at the repository root or `pnpm --filter @repo/riftveil 
 - **Portable HTML** runs from a single file with all art and sound embedded. Every participant needs the file. The host selects **Create online match**, copies the code and shares it. Guests select **Join with code** and paste it. The multiplayer relay requires internet. If local HTML is disabled in a managed browser, use the served build.
 - After elimination you can watch a survivor. Choose one spell upgrade between scored rounds. A draw replays the same round. After a match the current host can start a rematch.
 
+Enemy ground spells have inward chevrons. Your own spells have a cyan rim and diamond markings. Watch for a countdown when you stand inside an enemy strike. Your movement skill lights up gold if it is available.
+
 ## Choose a fighter
 
-Use **3D view** on the fighter screen to inspect the in-game model. Drag or press the left and right arrows to rotate it. Try **Close-up**, **Run** and **Cast**, then press Escape or **Back** to return to the roster.
+Use **3D view** on the fighter screen to inspect the in-game model. Drag or press the left and right arrows to rotate it. Toggle **Run** and try **Jump**, **Dodge**, **Fire**, **Cast** and **Overhead** to see each motion in place. **Combo** previews an evade, two linked shots and a finishing cast. Click it again to cancel the remaining moves. In combat, firing twice in quick succession alternates a forward palm and a rising sweep. Damage and cooldowns stay the same. Use **Close-up** for detail, then Escape or **Back** to return to the roster.
 
-Pick your fighter and equip two of their three signature spells before practice or joining a room. Click an equipped spell to remove it, then choose its replacement. Use **Swap Q & E** to reverse their order. Your kit stays with you through rounds and rematches.
+In **3D view**, choose one of eight recordings under **Motion study**. Use the replay arrow to repeat the take or switch on **Run** to see the upper body layered over a stride. Fire, Cast or Overhead switches back to game timing. The [motion notes](art/MOTION.md) describe how Riftveil adapts [Magic Animations Pack Vol. 1](https://www.fab.com/listings/75f0d9dd-50e9-4d7a-8cf1-45b785f1a095) by Kolopow Studios, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-| Fighter | Primary  | Mobility | Signature choices                                                |
-| ------- | -------- | -------- | ---------------------------------------------------------------- |
-| Cael    | Flare    | Dash     | Nova reflects shots, Storm calls lightning, Mend restores health |
-| Varr    | Salvo    | Rush     | Blast repels, Meteor hits a wide area, Recoil leaps backward     |
-| Iria    | Shard    | Blink    | Vortex pulls inward, Frost clears bolts, Ward shields you        |
-| Sola    | Sunburst | Glide    | Blast, Mend, Meteor                                              |
-| Ren     | Gale     | Rush     | Vortex, Nova, Recoil                                             |
-| Nyx     | Eclipse  | Blink    | Storm, Ward, Frost                                               |
+Choose a fighter and equip three of their six spells before practice or joining a room. All three slots start filled. To replace a spell, select its Q, E or R slot, then click an unequipped card. You can also remove a spell by clicking its card. Each fighter keeps their draft while you compare spellbooks. Locking in keeps your kit through rounds and rematches.
+
+| Fighter | Primary  | Mobility | Spell choices                             |
+| ------- | -------- | -------- | ----------------------------------------- |
+| Cael    | Flare    | Dash     | Nova, Storm, Mend, Frost, Vortex, Ward    |
+| Varr    | Salvo    | Rush     | Blast, Meteor, Recoil, Nova, Vortex, Ward |
+| Iria    | Shard    | Blink    | Vortex, Frost, Ward, Blast, Meteor, Mend  |
+| Sola    | Sunburst | Glide    | Blast, Mend, Meteor, Nova, Storm, Recoil  |
+| Ren     | Gale     | Rush     | Vortex, Nova, Recoil, Frost, Storm, Mend  |
+| Nyx     | Eclipse  | Blink    | Storm, Ward, Frost, Blast, Meteor, Recoil |
 
 ## Sky Citadel
 
@@ -32,7 +36,7 @@ The arena floats above lava. Its reflective stone floor shrinks during the fight
 
 A hit knocks the fighter back and scatters sparks. Harder hits add shock arcs and a deeper impact sound. Red numbers beside your fighter show health lost. Gold numbers show damage you dealt. A red marker around the crosshair indicates the direction you were struck from. The system reduced motion preference turns off the camera kick and red screen edges.
 
-Choose an upgrade for your primary spell, Q or E with a click, tap or the 1, 2 and 3 keys. The cards show the next rank and its benefit. Attack spells gain damage, Mend heals more, Ward lasts longer and Recoil recharges faster. You can upgrade the same spell multiple times. A +1 on an icon indicates one upgrade. Everyone has up to 12 seconds to choose before the primary spell upgrades automatically. A rematch resets all ranks.
+Upgrade your primary spell or any of your three equipped spells by clicking, tapping or pressing 1 through 4. The cards show the next rank and its benefit. Attack spells gain damage, Mend heals more, Ward lasts longer and Recoil recharges faster. You can upgrade the same spell multiple times. A +1 on an icon indicates one upgrade. Everyone has up to 12 seconds to choose before the primary spell upgrades automatically. A rematch resets all ranks.
 
 ## Animation viewer
 
@@ -51,10 +55,11 @@ Open `/?viewer=1` for every fighter's movement, dodges, casts and hit reactions 
 | Shift                            | Use your movement skill or break knockback              |
 | Q                                | Cast your first equipped spell                          |
 | E                                | Cast your second equipped spell                         |
+| R                                | Cast your third equipped spell                          |
 | Tab or tap the flag              | Toggle standings and radar                              |
 | Escape                           | Pause practice or open the live match menu              |
 
-A controller plays too: sticks move and aim, RT fires, A jumps, B dodges, X and Y cast your two spells, Start pauses and Back toggles standings.
+On a controller, the sticks move and aim. RT fires, A jumps and B dodges. X, Y and RB cast your three spells. Start pauses and Back toggles standings.
 
 The game starts silent. Turn sound on with the speaker on the title screen or the pause menu; your choice is remembered.
 
@@ -68,7 +73,7 @@ Use the spell icons on touchscreens. Landscape offers the most room. The numbers
 
 Run `pnpm build` here, then `node tools/portable.mts` to create `dist/Riftveil.html`. The web build can also be served directly from dist at the root of an HTTP site. Run `pnpm test` for deterministic combat tests.
 
-With the development server running and Chromium installed at /usr/bin/chromium, run `node tools/check.mts` to capture practice. The following tests use private rooms on the local relay, so run `pnpm dev:party` too.
+With the development server running and Chromium installed at /usr/bin/chromium, run `node tools/check.mts` to capture practice. Use `node tools/lighting-check.mts desktop 6` or `node tools/lighting-check.mts mobile 3` to measure five eight-player scenes, including the shadow and reflection passes. See the [comparison and test conditions](art/QA.md#lighting-and-performance). Replace the sample count with `pace` for [consecutive frame timing](art/QA.md#combat-visibility-and-frame-pacing). The following tests use private rooms on the local relay, so run `pnpm dev:party` too.
 
 | Command                          | Coverage                                                                                       |
 | -------------------------------- | ---------------------------------------------------------------------------------------------- |

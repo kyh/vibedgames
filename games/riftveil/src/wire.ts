@@ -2,6 +2,12 @@ import { cover } from "./arena.ts";
 import { kitCount } from "./heroes.ts";
 import { z } from "zod";
 import type { Game, Input } from "./sim.ts";
+import { inputSlots, upgradeSlots } from "./sim.ts";
+
+const pick = z
+  .int()
+  .min(-1)
+  .max(upgradeSlots.length - 1);
 
 const seat = z.int().min(0).max(7);
 const point = { x: z.number(), z: z.number() };
@@ -21,9 +27,14 @@ const fighter = z.object({
   dz: z.number(),
   fx: z.number(),
   fz: z.number(),
-  cd: z.array(z.number()).length(4),
+  cd: z.array(z.number()).length(inputSlots.length),
   dash: z.number(),
   ward: z.number(),
+  burn: z.number().min(0).max(2.5),
+  burnOwner: z.int().min(-1).max(7),
+  burnTick: z.number().min(0).max(0.5),
+  chill: z.number().min(0).max(2),
+  shock: z.number().min(0).max(2),
   air: z.number(),
   airStart: z.number(),
   doubleJumped: z.boolean(),
@@ -32,8 +43,8 @@ const fighter = z.object({
   escapeCd: z.number(),
   recovery: z.number(),
   dashHeld: z.boolean(),
-  up: z.array(z.int().min(0).max(2)).max(16),
-  pick: z.int(),
+  up: z.array(pick.min(0)).max(16),
+  pick,
 });
 
 export const worldPacket = z.object({
@@ -65,8 +76,10 @@ export const worldPacket = z.object({
         ...point,
         id: z.int(),
         k: z.string(),
+        spell: z.string().optional(),
         damage: z.number().optional(),
         pull: z.boolean().optional(),
+        boltId: z.int().optional(),
         pushX: z.number().optional(),
         pushZ: z.number().optional(),
         owner: seat.optional(),
@@ -88,9 +101,9 @@ export const inputPacket = z.object({
   z: z.number().optional(),
   jump: z.boolean().optional(),
   dashTap: z.boolean().optional(),
-  keys: z.array(z.boolean()).length(4).optional(),
+  keys: z.array(z.boolean()).length(inputSlots.length).optional(),
   aim: z.object({ x: aimAxis, z: aimAxis }).optional(),
-  pick: z.int().min(-1).max(2).optional(),
+  pick: pick.optional(),
 });
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
@@ -120,6 +133,10 @@ export const snapshot = (s: Game) => ({
     escapeCd: round(a.escapeCd),
     dash: round(a.dash),
     ward: round(a.ward),
+    burn: round(a.burn),
+    burnTick: round(a.burnTick),
+    chill: round(a.chill),
+    shock: round(a.shock),
     dx: round(a.dx),
     dz: round(a.dz),
     fx: round(a.fx),
@@ -147,6 +164,6 @@ export const latchInput = (previous: Input | undefined, current: Input) => {
       current.dashTap === true ||
       (!dash && current.keys?.[1] === true),
     jump: previous.jump === true || current.jump === true,
-    keys: [0, 1, 2, 3].map((i) => previous.keys?.[i] === true || current.keys?.[i] === true),
+    keys: inputSlots.map((i) => previous.keys?.[i] === true || current.keys?.[i] === true),
   };
 };

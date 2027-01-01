@@ -325,7 +325,7 @@ article:has(#close) p {
   text-align: left;
 }
 article:has(.perk) {
-  width: min(100%, 740px);
+  width: min(100%, 940px);
   padding: clamp(12px, 3vw, 38px);
 }
 #result {
@@ -333,7 +333,7 @@ article:has(.perk) {
 }
 .upgrades {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 1%;
   margin: 2.6vh 0;
 }
@@ -367,41 +367,6 @@ article:has(.perk) {
   display: block;
   font-size: 0.95em;
 }
-aside:has(#loadout) {
-  padding: 0;
-  background: var(--paper);
-}
-#loadout {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  display: flex;
-  align-items: center;
-  text-align: left;
-  overflow: hidden;
-  background: linear-gradient(125deg, #fffaf1 15%, #ffedcc 78%);
-  font-size: clamp(14px, 1.24vw, 22px);
-}
-.splash {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: 52%;
-  mask-image: linear-gradient(107deg, transparent 6%, #000 32%);
-}
-.splash div {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
-  width: max(52vw, 100vh);
-  aspect-ratio: 1;
-  background-size: 300% 200%;
-  background-position: var(--face);
-  animation: reveal 0.45s ease-out;
-}
 @keyframes reveal {
   from {
     opacity: 0;
@@ -414,94 +379,6 @@ aside:has(#loadout) {
     translate: 0 12px;
   }
 }
-.draft {
-  margin: 0 0 0 5vw;
-  width: 51%;
-  position: relative;
-}
-#modelView {
-  position: absolute;
-  right: 4%;
-  bottom: 5%;
-  font-size: 0.88em;
-}
-.picking #modelView {
-  display: none;
-}
-.steps,
-#profile small,
-#basekit,
-#basekit > div,
-#loadout footer,
-#bindings,
-#choices b {
-  display: flex;
-  align-items: center;
-}
-.steps {
-  gap: 0.8em;
-  font-size: 0.84em;
-  text-transform: uppercase;
-  letter-spacing: 0.13em;
-  color: #7f6d5a;
-}
-.steps i {
-  width: 3em;
-  height: 1px;
-  background: currentColor;
-}
-.steps b {
-  padding: 0.48em 1.1em;
-}
-#loadout:not(.picking) .steps b:first-child,
-.picking .steps b:last-child {
-  color: var(--paper);
-  background: var(--ink);
-  clip-path: var(--swipe);
-}
-#profile {
-  margin: clamp(12px, 4vh, 56px) 0;
-}
-#profile small {
-  color: var(--rust);
-  text-transform: uppercase;
-  font-size: 0.82em;
-  letter-spacing: 0.14em;
-}
-#profile h2 {
-  position: relative;
-  isolation: isolate;
-  width: fit-content;
-  font-size: min(7.6vw, 13vh);
-  transform: rotate(-2deg);
-  line-height: 1.21;
-}
-#profile h2:after {
-  left: -2%;
-  width: 111%;
-}
-#basekit {
-  gap: 1em;
-  margin-top: 3.6vh;
-  align-items: start;
-}
-#basekit > div {
-  flex: 1;
-  gap: 0.75em;
-}
-#basekit b {
-  font-size: 1.05em;
-}
-#basekit span {
-  display: block;
-  font-size: 0.82em;
-  margin-top: 0.35em;
-  color: #694331;
-}
-#loadout svg {
-  width: 2em;
-  flex-shrink: 0;
-}
 kbd {
   display: inline-block;
   background: var(--ink);
@@ -511,130 +388,6 @@ kbd {
     0.8em Lora,
     serif;
   transform: rotate(-3deg);
-}
-#basekit kbd {
-  margin-left: 0.5em;
-}
-#heroes,
-#choices {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 1.4%;
-}
-#heroes button,
-#choices button {
-  padding: 0;
-}
-#heroes button {
-  padding: 3px;
-}
-#heroes i,
-#choices i {
-  display: block;
-  clip-path: var(--edge);
-}
-#heroes i {
-  background-size: 300% 200%;
-  aspect-ratio: 1;
-}
-#heroes b {
-  display: block;
-  padding: 0.36em 0 0.46em;
-  font-size: 0.91em;
-}
-#heroes button[aria-pressed="true"] {
-  transform: translateY(-0.6em) rotate(-3deg);
-}
-#heroes [aria-pressed="true"]:after,
-#choices [aria-pressed="true"]:after {
-  background: #ffb237;
-}
-#heroes [aria-pressed="true"]:before,
-#choices [aria-pressed="true"]:before {
-  inset: -1px;
-}
-#heroes [aria-pressed="false"]:not(:hover) i,
-#choices [aria-pressed="false"]:not(:hover) i {
-  filter: saturate(0.55);
-}
-#loadout footer {
-  margin-top: 5.4vh;
-  gap: 1em;
-}
-#loadout footer button {
-  font-size: 1.03em;
-  padding: 0.78em 1.4em;
-}
-#loadout footer .primary {
-  min-width: 45%;
-}
-.picking .draft {
-  width: 54%;
-}
-.picking #profile h2 {
-  font-size: min(5.2vw, 9vh);
-}
-#choices {
-  grid-template-columns: repeat(3, 1fr);
-}
-#choices button {
-  display: flex;
-  flex-direction: column;
-  gap: 0.48em;
-  padding: 4px 4px 0.9em;
-  text-align: left;
-}
-#choices i {
-  background-size: 300% 300%;
-  width: 100%;
-  height: clamp(55px, min(18vh, 13vw), 218px);
-}
-#choices b,
-#choices span,
-#choices small {
-  padding-inline: 6%;
-}
-#choices b {
-  gap: 0.35em;
-  font-size: 1.08em;
-}
-#choices svg {
-  width: 1.2em;
-}
-#choices span,
-#choices small {
-  font-size: 0.85em;
-}
-#choices small {
-  margin-top: auto;
-  color: #683921;
-  padding-top: 0.25em;
-}
-#choices kbd {
-  position: absolute;
-  right: 4%;
-  top: 3%;
-  font-size: 1em;
-  background: var(--paper);
-  color: var(--ink);
-  border: 2px solid;
-}
-#choices [aria-pressed="true"] kbd {
-  background: #ffb237;
-}
-#bindings {
-  justify-content: space-between;
-  margin-top: 1.5em;
-  gap: 0.7em;
-  font-size: 0.9em;
-}
-#bindings button {
-  min-height: 34px;
-  padding: 0.48em 1em;
-  white-space: nowrap;
-}
-.picking footer {
-  margin-top: 2.5vh;
 }
 #studio {
   width: 100%;
@@ -654,23 +407,88 @@ kbd {
 #studio #world:active {
   cursor: grabbing;
 }
-#studio h2,
-#studio button,
-#studio footer {
+#studio header {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  column-gap: 3vw;
+  align-items: center;
+  margin: 3vh 3%;
+  pointer-events: none;
 }
 #studio h2 {
-  pointer-events: none;
   text-align: center;
-  font: italic bold clamp(22px, 5vh, 58px) Georgia;
+  font: italic bold clamp(18px, min(6vw, 5vh), 58px) Georgia;
   text-transform: uppercase;
-  margin: 3vh 0;
 }
 #studio #closeModel {
+  justify-self: start;
+  min-width: clamp(48px, 40vw - 68px, 64px);
+  pointer-events: auto;
+}
+#studio .study {
+  position: relative;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  pointer-events: auto;
+}
+#studyModel {
+  font: inherit;
+  font-size: clamp(12px, 1.1vw, 16px);
+  padding: 0 0.55em;
+  height: 44px;
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  background-color: var(--paper);
+  clip-path: var(--edge);
+  cursor: pointer;
+}
+#studyModel:has(option:checked[value=""]) ~ * {
+  display: none;
+}
+#studyModel:hover,
+#studyModel:focus-visible {
+  background-color: #ffdd85;
+}
+#studio header :focus-visible {
+  clip-path: none;
+  outline: 2px solid #ffbc51;
+  outline-offset: 2px;
+}
+#studio #replayModel {
+  width: 44px;
+  padding: 0;
+}
+#replayModel svg {
+  vertical-align: middle;
+}
+#studio .study small {
   position: absolute;
-  top: 3%;
-  left: 3%;
-  z-index: 1;
+  top: 100%;
+  right: 0;
+  padding: 4px 6px;
+  white-space: nowrap;
+  font: 11px system-ui;
+  color: #d5e2ea;
+  background: #021021cc;
+}
+#studio .study a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+#studio .study a:hover {
+  color: #ffbc51;
+}
+@media (max-width: 320px) {
+  #studio header {
+    column-gap: 4px;
+    margin-inline: 2%;
+  }
+  #studyModel {
+    padding-inline: 0.25em;
+  }
 }
 #studio footer {
   position: absolute;
@@ -698,9 +516,23 @@ kbd {
   font-size: clamp(11px, 1.1vw, 16px);
   padding: 8px 1.7vw;
   margin: 2px;
-}
-#studio button {
   color: var(--ink);
+}
+@media (max-width: 760px) {
+  #studio footer {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 94%;
+    left: 3%;
+  }
+  #studio span {
+    grid-column: 1/-1;
+  }
+  #studio footer button {
+    min-height: 38px;
+    font-size: clamp(10px, 3.15vw, 13px);
+    padding-inline: 2px;
+  }
 }
 #studio [aria-pressed="true"]:after {
   background: #ffb343;
@@ -709,51 +541,11 @@ kbd {
   .sub {
     margin: 0.9em auto 1.2em;
   }
-  .draft {
-    width: 55%;
-    margin-left: 3vw;
-  }
-  #profile {
-    margin: 2.5vh 0;
-  }
-  #basekit {
-    margin-top: 2vh;
-  }
-  #loadout footer {
-    margin-top: 3vh;
-  }
-  #loadout footer button {
-    padding: 0.5em 1em;
-  }
-  #loadout {
-    font-size: 13px;
-  }
-  #bindings {
-    margin-top: 0.75em;
-  }
-  #heroes button {
-    max-width: 15vh;
-  }
-  .picking .draft {
-    width: 57%;
-  }
 }
 @media (max-height: 405px) {
-  .steps {
-    display: none;
-  }
   #options button {
     padding: 0.4em 0.6em;
     min-height: 32px;
-  }
-  #profile h2 {
-    font-size: 10vh;
-  }
-  .picking #profile h2 {
-    font-size: 7vh;
-  }
-  #choices i {
-    height: 14vh;
   }
   .upgrades .perk {
     gap: 0.18em;
@@ -797,111 +589,8 @@ kbd {
     min-height: 38px;
     padding: 0.55em 1em;
   }
-  #loadout {
-    align-items: flex-end;
-    font-size: clamp(13px, 2vh, 20px);
-    padding: 0 5vw 4vh;
-  }
-  .draft,
-  .picking .draft {
-    width: 100%;
-    margin: 0;
-  }
-  .splash {
-    width: 100%;
-    height: 56%;
-    mask-image: linear-gradient(black 55%, transparent 99%);
-  }
-  .splash div {
-    width: max(100vw, 56vh);
-    top: 0;
-    translate: -50%;
-  }
-  .steps {
-    display: none;
-  }
-  #profile {
-    margin: 0 0 3vh;
-  }
-  #profile h2 {
-    font-size: 8vh;
-    text-shadow: 0 0 0.2em var(--paper);
-  }
-  #basekit {
-    margin-top: 2.5vh;
-  }
-  #basekit > div {
-    gap: 0.3em;
-  }
-  #basekit svg {
-    width: 1.6em;
-  }
-  #loadout footer {
-    margin-top: 2.8vh;
-  }
-  #loadout footer button {
-    padding: 0.6em 1.2em;
-  }
-  #modelView {
-    bottom: auto;
-    top: 3%;
-    left: 4%;
-    right: auto;
-  }
-  #heroes b {
-    font-size: 0.8em;
-  }
-  .picking .splash {
-    height: 48%;
-  }
-  .picking #profile h2 {
-    font-size: min(8.2vw, 6vh);
-  }
-  #choices i {
-    height: 12vh;
-  }
-  #choices b {
-    font-size: 1em;
-  }
-  #choices svg {
-    display: none;
-  }
-  #bindings {
-    margin-top: 1em;
-  }
 }
 @media (max-width: 570px) and (orientation: portrait) {
-  #heroes {
-    grid-template-columns: repeat(3, 1fr);
-    padding-inline: 3%;
-    gap: 0.5em 1.1em;
-  }
-  #heroes i {
-    max-height: 11vh;
-    min-height: 9vh;
-    aspect-ratio: auto;
-  }
-  #heroes [aria-pressed="true"] {
-    translate: 0 0.3em;
-  }
-  #profile {
-    margin-bottom: 2vh;
-  }
-  #loadout {
-    font-size: clamp(12px, 1.7vh, 16px);
-  }
-  .splash {
-    height: 48%;
-  }
-  #basekit kbd {
-    margin-left: 0.3em;
-  }
-  #basekit svg {
-    display: none;
-  }
-  .picking .splash {
-    height: 46%;
-  }
   .upgrades {
     grid-template-columns: 1fr;
     gap: 0.45em;

@@ -1,4 +1,7 @@
 import * as T from "three";
+import { detailLayer } from "./silhouette.ts";
+
+const clusterSize = 17;
 
 const vertexShader = `
 uniform float age, radius, spin;
@@ -9,12 +12,16 @@ float hash(float k){ return fract(sin(k*4.931+spin)*4198.127); }
 void main(){
  float id=float(gl_InstanceID);
  float seed=hash(id+18.), size=hash(id+164.), delay=hash(id+3.);
- float cluster=floor(id/17.);
- float angle=cluster*2.39996+spin+(seed-.5)*.48;
- float speed=hash(cluster+182.)*.54+.46;
  float born=.19*delay*delay;
  float u=max(0.,age-born);
  float life=min(1.,u/(.53+.46*seed));
+ if(u<=0.||life>=1.){
+   gl_Position=vec4(2.,2.,2.,1.);
+   return;
+ }
+ float cluster=floor(id/${clusterSize}.);
+ float angle=cluster*2.39996+spin+(seed-.5)*.48;
+ float speed=hash(cluster+182.)*.54+.46;
  float travel=1.-exp(-4.8*u);
  float fraction=radius>.1?radius:1.;
  float r=fraction*speed*(.15+travel*(.64+.76*size));
@@ -42,6 +49,10 @@ void main(){
  }
  vec3 origin=vec3(cos(angle)*r,height,sin(angle)*r);
  vec4 eye=modelViewMatrix*vec4(origin,1.);
+ if(height<=.02||eye.z>=-1.8){
+   gl_Position=vec4(2.,2.,2.,1.);
+   return;
+ }
  float style=hash(id+381.);
  float petal=step(.78,style);
  float flash=1.-step(.09,style);
@@ -98,7 +109,7 @@ void main(){
    edge=(core+.93*exp(-21.*ray)+.24*edge)*(1.-smoothstep(.18,1.,d))*(.28+.72*fleck.w);
    col=mix(hue,vec3(1.),.57+.43*core);
  }
- gl_FragColor=vec4(col,edge*fleck.z*smoothstep(1.25,3.4,1./gl_FragCoord.w));
+ gl_FragColor=vec4(col,edge*fleck.z*smoothstep(1.8,5.2,1./gl_FragCoord.w));
  #include <colorspace_fragment>
 }`;
 
@@ -119,7 +130,7 @@ export const motes = (
     new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3),
   );
   g.setIndex([0, 1, 2, 2, 1, 3]);
-  g.instanceCount = kind === -1 ? 96 : 540;
+  g.instanceCount = kind === -1 ? 96 : 21 * clusterSize;
   const age = { value: 0 };
 
   const sprites = new T.Mesh(
@@ -140,6 +151,7 @@ export const motes = (
   );
 
   sprites.position.set(x, 0, z);
+  sprites.layers.set(detailLayer);
   sprites.frustumCulled = false;
   sprites.renderOrder = 5;
   scene.add(sprites);

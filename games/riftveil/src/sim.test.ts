@@ -1,8 +1,8 @@
 import { GuestMotion } from "./prediction.ts";
 import { cover, jumpHeight, jumpTime } from "./arena.ts";
 import { predictMotion, ai, at, fresh, step, upgradesFor } from "./sim.ts";
-import { heroes, heroIndex, kitCount, kitForSpells, spellsFor } from "./heroes.ts";
-import { worldPacket, snapshot, latchInput } from "./wire.ts";
+import { heroes, heroFor, heroIndex, kitCount, kitForSpells, spellsFor } from "./heroes.ts";
+import { inputPacket, worldPacket, snapshot, latchInput } from "./wire.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -309,9 +309,9 @@ test("bots allow time to line up a first shot before opening fire", () => {
 const ultimate = { keys: [false, false, false, true] };
 const primary = { keys: [true] };
 
-test("chosen kits persist through draws and upgrades and default to the original four spells", () => {
-  const s = fresh(3, [0, 8]);
-  const selected = [0, 8, 2];
+test("chosen kits persist through draws and upgrades and default to Cael", () => {
+  const s = fresh(3, [0, kitCount - 1]);
+  const selected = [0, kitCount - 1, 2];
   assert.deepEqual(
     s.p.map((p) => p.kit),
     selected,
@@ -480,7 +480,7 @@ test("all six fighters can fire with every loadout and share it over the relay",
     assert.equal(worldPacket.safeParse(payload).success, false);
   }
 
-  assert.equal(kits.size, 36);
+  assert.equal(kits.size, 720);
 });
 
 test("Eclipse catches a grazing hit between ticks but misses outside the radius", () => {
@@ -670,7 +670,7 @@ test("a bot can anticipate a direct shot while dash recharges", () => {
 test("batched guest taps survive release before the next host tick", () => {
   const s = duel();
   const a = at(s.p, 0);
-  const release = { keys: [false, false, false, false], jump: false, x: 0 };
+  const release = { keys: [false, false, false, false, false], jump: false, x: 0 };
   a.cd[1] = 2;
   a.recovery = 0.4;
   step(s, [latchInput({ ...dash, x: 0.2 }, release)]);
@@ -776,21 +776,112 @@ test("host corrections put a guest on the authoritative side of intact cover", (
   }
 });
 
-test("each fighter can equip any pair of signature spells in either order", () => {
+test("legacy kits keep both spell bindings and give the remaining spell to R", () => {
   for (const [index, hero] of heroes.entries()) {
-    for (const q of [0, 1, 2]) {
-      for (const e of [0, 1, 2]) {
-        if (q === e) {
-          continue;
-        }
+    for (const [q, e, r] of [
+      [1, 2, 0],
+      [0, 2, 1],
+      [0, 1, 2],
+    ] as const) {
+      const kit = 3 * index + r;
+      assert.equal(kitForSpells(index, q, e, r), kit);
+      assert.equal(kitForSpells(index, e, q, r), kit + 18);
+      assert.equal(spellsFor(kit)[4], hero.spells[r + 2]);
+    }
+  }
+});
 
-        const kit = kitForSpells(index, q, e);
-        assert.equal(heroIndex(kit), index);
-        assert.equal(spellsFor(kit)[2], hero.spells[q + 2]);
-        assert.equal(spellsFor(kit)[3], hero.spells[e + 2]);
+test("each fighter can equip and cast every ordered triple from a distinct six-spell book", () => {
+  const ids = new Set<number>();
+  const books = new Set<string>();
+
+  for (const [index, hero] of heroes.entries()) {
+    const [primarySpell, dodge, ...book] = hero.spells;
+    const kinds = book.map(({ kind }) => kind);
+    assert.equal(new Set(kinds).size, 6);
+    books.add(kinds.toSorted().join(","));
+
+    for (const q of book.keys()) {
+      for (const e of book.keys()) {
+        for (const r of book.keys()) {
+          if (q === e || e === r || q === r) {
+            continue;
+          }
+
+          const kit = kitForSpells(index, q, e, r);
+          ids.add(kit);
+          assert.equal(heroIndex(kit), index);
+          assert.equal(heroFor(kit), hero);
+          const equipped = spellsFor(kit);
+          assert.deepEqual(equipped, [primarySpell, dodge, book[q], book[e], book[r]]);
+
+          for (const slot of [2, 3, 4] as const) {
+            const s = duel();
+            const fighter = at(s.p, 0);
+            fighter.kit = kit;
+            const keys = equipped.map((_, i) => i === slot);
+            step(s, [{ keys }]);
+            assert.equal(at(s.events, 0).spell, equipped[slot].kind);
+            assert.deepEqual(
+              fighter.cd,
+              equipped.map((skill, i) => (i === slot ? skill.cooldown : 0)),
+            );
+          }
+        }
       }
     }
   }
+
+  assert.equal(books.size, 6);
+  assert.equal(ids.size, 720);
+  assert.equal(kitCount, 720);
+  assert.throws(() => kitForSpells(0, 1, 2, 1), RangeError);
+  assert.throws(() => kitForSpells(0, 1, 2, 6), RangeError);
+});
+
+test("a short R tap and its upgrade survive the relay and hit with the equipped spell", () => {
+  const s = fresh(8, [kitForSpells(1, 0, 1, 4)]);
+  const packet = { t: 0, serial: 1, pick: 3, keys: [false, false, false, false, true] };
+  const input = inputPacket.parse(packet);
+  assert.equal(inputPacket.safeParse({ ...packet, pick: 4 }).success, false);
+  assert.equal(inputPacket.safeParse({ ...packet, keys: packet.keys.slice(0, 4) }).success, false);
+  s.phase = "pick";
+  s.time = 0;
+  step(s, [input]);
+  const world = worldPacket.parse({ ack: [], serial: 1, seats: [], t: 0, s: snapshot(s) }).s;
+  const caster = at(world.p, 0);
+  const target = at(world.p, 1);
+  const upgrade = at(upgradesFor(caster), 3);
+  assert.equal(upgrade.slot, 4);
+  assert.equal(upgrade.rank, 2);
+  assert.equal(upgrade.spell.kind, "vortex");
+  world.phase = "fight";
+  world.time = 60;
+  const aim = { x: target.x, z: target.z };
+  step(world, [latchInput(input, { aim, keys: packet.keys.map(() => false) })]);
+  assert.equal(at(world.marks, 0).pull, true);
+  assert.equal(at(world.events, 0).spell, "vortex");
+  advance(world, 40);
+  assert.equal(target.h, 85);
+  assert.ok(target.chill > 0);
+  assert.equal(world.events.find((event) => event.k === "strike")?.spell, "vortex");
+});
+
+test("bots lead a ground strike on R and can upgrade that slot", () => {
+  const s = duel();
+  s.round = 3;
+  s.time = 56;
+  const caster = at(s.p, 0);
+  const target = at(s.p, 1);
+  caster.kit = kitForSpells(0, 0, 2, 1);
+  caster.cd[2] = 2;
+  target.dx = 5;
+  const expectedX = target.x + target.dx * 0.24;
+  const input = ai(s, 0);
+  assert.equal(input.pick, 3);
+  step(s, [input]);
+  assert.equal(at(s.marks, 0).x, expectedX);
+  assert.equal(caster.cd[4], 6);
 });
 
 test("a fresh second tap lifts from the first arc, no third lift or auto-jump on hold", () => {
@@ -986,7 +1077,7 @@ test("guest Blink stays at the destination across delayed and fractional acknowl
 
 test("spell ranks track chosen slots through rounds and a timeout upgrades the primary", () => {
   const s = duel();
-  at(s.p, 0).kit = kitForSpells(0, 1, 0);
+  at(s.p, 0).kit = kitForSpells(0, 1, 0, 2);
 
   for (const pick of [1, 1, 2, undefined]) {
     s.phase = "fight";
@@ -1006,6 +1097,7 @@ test("spell ranks track chosen slots through rounds and a timeout upgrades the p
       ["Flare", 2],
       ["Storm", 3],
       ["Nova", 2],
+      ["Mend", 1],
     ],
   );
 
@@ -1056,4 +1148,236 @@ test("support ranks boost healing, protection and recharge without buffing other
   assert.equal(at(effects, 0).h, 62);
   assert.ok(Math.abs(at(effects, 1).ward - 1.2) < 1e-6);
   assert.equal(at(effects, 2).cd[3], 3);
+});
+
+const advance = (s: ReturnType<typeof fresh>, frames: number) => {
+  for (let tick = 0; tick < frames; tick += 1) {
+    step(s, []);
+  }
+};
+
+test("Shard, Vortex and Frost slow movement by 30% without weakening a dash", () => {
+  for (const [cast, frames, duration] of [
+    [primary, 3, 72],
+    [nova, 39, 72],
+    [ultimate, 1, 119],
+  ] as const) {
+    const s = duel();
+    at(s.p, 0).kit = 8;
+    const target = at(s.p, 1);
+    step(s, [{ ...cast, aim: { x: target.x, z: target.z } }]);
+    advance(s, frames - 1);
+    assert.ok(Math.abs(target.chill - duration / 60) < 1e-6);
+    const escaping = structuredClone(target);
+    predictMotion(escaping, { ...dash, x: 1 }, 1 / 60, s.coverHp);
+    assert.ok(Math.abs(escaping.x - target.x - 27 / 60) < 1e-6);
+
+    for (let i = 0; i < duration; i += 1) {
+      step(s, [{}, { x: 1 }]);
+    }
+
+    assert.ok(Math.abs(target.dx - 5.6 * 0.7) < 1e-6);
+    assert.equal(target.chill, 0);
+    step(s, [{}, { x: 1 }]);
+    assert.ok(target.dx > 5.6 * 0.7);
+  }
+});
+
+test("Salvo, Sunburst, Blast and Meteor burn once every half second without extra impulses", () => {
+  for (const [kit, cast, frames, direct, ticks] of [
+    [5, primary, 4, 15, 3],
+    [11, primary, 3, 6, 3],
+    [5, nova, 1, 23, 5],
+    [5, ultimate, 72, 29, 5],
+  ] as const) {
+    const s = duel();
+    at(s.p, 0).kit = kit;
+    const target = at(s.p, 1);
+    step(s, [{ ...cast, aim: { x: 0, z: target.z } }]);
+    advance(s, frames - 1);
+    assert.equal(target.h, 100 - direct);
+    assert.equal(target.burn, ticks / 2);
+    advance(s, 29);
+    assert.equal(target.h, 100 - direct);
+    advance(s, ticks * 30 - 29);
+    assert.equal(target.h, 100 - direct - ticks);
+    assert.equal(target.burn, 0);
+    assert.equal(target.recovery, 0);
+    const fire = s.events.filter((e) => e.k === "burn");
+    assert.equal(fire.length, ticks);
+    assert.ok(fire.every((e) => e.damage === 1 && e.owner === 0 && e.pushZ === undefined));
+  }
+});
+
+test("rapid Sunburst hits refresh the burn without restarting or multiplying ticks", () => {
+  const s = duel();
+  at(s.p, 0).kit = 11;
+  const target = at(s.p, 1);
+
+  for (let i = 0; i < 100; i += 1) {
+    step(s, [primary]);
+  }
+
+  assert.equal(s.events.filter((e) => e.k === "hit").length, 4);
+  assert.equal(s.events.filter((e) => e.k === "burn").length, 3);
+  assert.equal(target.h, 100 - 4 * 6 - 3);
+  assert.ok(target.burn > 1);
+});
+
+test("reflecting a fire bolt transfers credit for a lethal burn and scores the round", () => {
+  const s = duel();
+  const attacker = at(s.p, 0);
+  attacker.kit = 11;
+  attacker.h = 21;
+  step(s, [primary, nova]);
+  assert.equal(attacker.h, 1);
+  assert.equal(attacker.burnOwner, 1);
+  advance(s, 30);
+  assert.equal(attacker.h, 0);
+  assert.equal(attacker.burn, 0);
+  assert.ok(s.events.some((e) => e.k === "burn" && e.i === 0 && e.owner === 1));
+  assert.equal(s.events.at(-1)?.k, "ko");
+  assert.equal(s.win, 1);
+  assert.deepEqual(s.score, [0, 1]);
+});
+
+test("Ward cleanses every element before a pending burn tick and blocks new effects", () => {
+  const s = duel();
+  at(s.p, 0).kit = 5;
+  const target = at(s.p, 1);
+  target.kit = 7;
+  step(s, [nova]);
+  advance(s, 29);
+  target.chill = 1.2;
+  target.shock = 1;
+  target.z = -1;
+  at(s.p, 0).kit = 8;
+  step(s, [ultimate, ultimate]);
+  assert.equal(target.h, 77);
+  assert.deepEqual(
+    [target.burn, target.burnTick, target.burnOwner, target.chill, target.shock],
+    [0, 0, -1, 0, 0],
+  );
+  at(s.p, 0).kit = 5;
+  step(s, [primary]);
+  advance(s, 12);
+  assert.equal(target.burn, 0);
+  assert.equal(target.h, 77);
+});
+
+test("Storm halves attack recharge for two seconds while support and mobility stay ready", () => {
+  for (const kit of [0, 3, 7]) {
+    const s = duel();
+    const target = at(s.p, 1);
+    target.kit = kit;
+    step(s, [{ ...ultimate, aim: { x: 0, z: target.z } }]);
+    advance(s, 50);
+    assert.equal(target.shock, 2);
+    target.cd.fill(3);
+    const predicted = structuredClone(target);
+
+    for (let i = 0; i < 120; i += 1) {
+      predictMotion(predicted, {}, 1 / 60, s.coverHp);
+      step(s, []);
+    }
+
+    assert.equal(target.shock, 0);
+    assert.deepEqual(target.cd.map(Math.round), [2, 1, 2, 1, 2]);
+    assert.deepEqual(predicted.cd, target.cd);
+    advance(s, 60);
+    assert.ok(Math.abs(at(target.cd, 0) - 1) < 1e-6);
+  }
+});
+
+test("a new host retains burn cadence, damage attribution and coexisting effects", () => {
+  const s = fresh(8, [5]);
+  s.phase = "fight";
+  s.time = 60;
+  Object.assign(at(s.p, 0), { x: 0, z: 1 });
+  const target = at(s.p, 1);
+  Object.assign(target, { x: 0, z: -1, chill: 2, shock: 2 });
+  step(s, [nova]);
+  advance(s, 29);
+  const payload = { ack: [], serial: 0, seats: [], t: 0, s: snapshot(s) };
+  const migrated = worldPacket.parse(payload).s;
+  assert.equal(migrated.events.find((e) => e.k === "hit" && e.i === 1)?.spell, "blast");
+  const copy = at(migrated.p, 1);
+  assert.ok(copy.chill > 0 && copy.shock > 0 && copy.burn > 0);
+
+  for (let i = 0; i < 121; i += 1) {
+    step(s, []);
+    step(migrated, []);
+    assert.equal(copy.h, target.h);
+  }
+
+  assert.equal(copy.h, 72);
+  assert.deepEqual([copy.burn, copy.shock, copy.chill], [0, 0, 0]);
+  const ticks = migrated.events.filter((e) => e.k === "burn");
+  assert.equal(ticks.length, 5);
+  assert.ok(ticks.every((e) => e.owner === 0));
+  at(payload.s.p, 1).shock = -1;
+  assert.equal(worldPacket.safeParse(payload).success, false);
+});
+
+test("guest prediction matches chilled movement and Ward without predicting health loss", () => {
+  const s = duel();
+  const a = at(s.p, 0);
+  Object.assign(a, { kit: 8, burn: 1.5, burnOwner: 1, chill: 1.2, shock: 2 });
+  const guest = new GuestMotion();
+  guest.receive(s, 0, null);
+
+  for (let i = 0; i < 40; i += 1) {
+    const input = i === 33 ? { keys: [false, false, false, false, true] } : { x: 1 };
+    const display = guest.advance(s, 0, input, 1 / 60, ((i + 1) * 1000) / 60);
+    const predicted = at(display.p, 0);
+    assert.equal(predicted.h, a.h);
+    step(s, [input]);
+    assert.equal(predicted.x, a.x);
+    assert.equal(predicted.chill, a.chill);
+    assert.equal(predicted.shock, a.shock);
+    assert.equal(predicted.burn, a.burn);
+  }
+
+  assert.equal(a.h, 99);
+  assert.equal(a.chill, 0);
+});
+
+test("effects on a surviving fighter end when a fresh round starts", () => {
+  const s = duel();
+  Object.assign(at(s.p, 0), { burn: 1.5, burnOwner: 1, chill: 1.2, shock: 2 });
+  at(s.p, 1).h = 0;
+  step(s, []);
+  s.time = 0;
+  step(s, []);
+  const a = at(s.p, 0);
+  assert.deepEqual([a.burn, a.burnOwner, a.burnTick, a.chill, a.shock], [0, -1, 0, 0, 0]);
+});
+
+test("point-blank hits identify the firing bolt even when no in-flight frame reaches the guest", () => {
+  const s = fresh();
+  s.phase = "fight";
+  s.time = 60;
+  const [a, b] = s.p;
+  assert.ok(a && b);
+  a.x = 0;
+  a.z = 0;
+  b.x = 0;
+  b.z = -1.6;
+  step(s, [{ keys: [true], aim: { x: 0, z: -1 } }]);
+  step(s, []);
+
+  const { events, shots } = worldPacket.parse({
+    ack: [],
+    serial: 1,
+    seats: [],
+    t: 0,
+    s: snapshot(s),
+  }).s;
+
+  const fired = events.find((e) => e.k === "flare");
+  const hit = events.find((e) => e.k === "hit");
+  assert.ok(fired && hit);
+  assert.equal(hit.boltId, fired.id);
+  assert.equal(hit.owner, fired.i);
+  assert.equal(shots.length, 0);
 });
