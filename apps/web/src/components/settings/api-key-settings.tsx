@@ -2,64 +2,17 @@ import { API_KEY_NAME_LENGTH } from "@repo/contract/auth/auth-limits";
 import { useState } from "react";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/components/dialog";
 import { toast } from "@repo/ui/components/toast-queue";
 import { alertDialog } from "@repo/ui/lib/alert-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon, CopyIcon } from "lucide-react";
 
 import { AccountPage } from "#/components/account/account-page.tsx";
 import { AccountCell, AccountRow, AccountTable } from "#/components/account/account-table.tsx";
+import { CopyDialog } from "#/components/account/copy-dialog.tsx";
 import { FormDialog } from "#/components/account/form-dialog.tsx";
 import { FormField } from "#/components/account/form-field.tsx";
 import { formatDate } from "#/lib/format.ts";
 import { useORPC } from "#/lib/orpc.tsx";
-import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
-
-const NewKey = ({ onClose, value }: { onClose: () => void; value: string | null }) => {
-  const { copied, copy } = useCopyToClipboard();
-
-  return (
-    <Dialog
-      open={value !== null}
-      onOpenChange={(open) => {
-        if (!open) {
-          onClose();
-        }
-      }}
-    >
-      {value !== null && (
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Copy your key now</DialogTitle>
-            <DialogDescription>It won’t be shown again.</DialogDescription>
-          </DialogHeader>
-          <code className="bg-secondary font-code rounded-xl px-3.5 py-3 text-(length:--text-ui)/5 break-all select-all">
-            {value}
-          </code>
-          <Button
-            onClick={() => {
-              copy(value);
-            }}
-          >
-            {copied === value ? "Copied" : "Copy key"}
-            {copied === value ? (
-              <CheckIcon data-icon="inline-end" />
-            ) : (
-              <CopyIcon data-icon="inline-end" />
-            )}
-          </Button>
-        </DialogContent>
-      )}
-    </Dialog>
-  );
-};
 
 const CreateKey = ({ onCreated }: { onCreated: (key: string) => void }) => {
   const orpc = useORPC();
@@ -219,7 +172,10 @@ export const ApiKeySettings = () => {
           );
         }}
       </AccountTable>
-      <NewKey
+      <CopyDialog
+        title="Copy your key now"
+        description="It won’t be shown again."
+        copyLabel="Copy key"
         value={newKey}
         onClose={() => {
           setNewKey(null);

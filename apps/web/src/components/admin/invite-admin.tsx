@@ -14,6 +14,7 @@ import { BanIcon, CheckIcon, CopyIcon, EllipsisIcon, PencilIcon, Undo2Icon } fro
 
 import { AccountPage } from "#/components/account/account-page.tsx";
 import { AccountCell, AccountRow, AccountTable } from "#/components/account/account-table.tsx";
+import { CopyDialog } from "#/components/account/copy-dialog.tsx";
 import { FormDialog } from "#/components/account/form-dialog.tsx";
 import { FormField } from "#/components/account/form-field.tsx";
 import { formatUsd } from "#/lib/credits-format.ts";
@@ -125,19 +126,24 @@ const CreateCodes = () => {
   const orpc = useORPC();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [links, setLinks] = useState<readonly string[]>([]);
+  const [showsMore, setShowsMore] = useState(false);
   const [count, setCount] = useState(1);
   const [creditUsd, setCreditUsd] = useState(20);
   const [maxUses, setMaxUses] = useState<number | "">(1);
   const [note, setNote] = useState("");
   const [customCode, setCustomCode] = useState("");
-  const trimmedCustomCode = customCode.trim();
+  const code = customCode.trim();
 
   const create = useMutation(
     orpc.auth.createInvites.mutationOptions({
-      onSuccess: async () => {
+      onSuccess: async ({ codes }) => {
         setOpen(false);
+        setShowsMore(false);
+        setCount(1);
+        setNote("");
         setCustomCode("");
-        toast.success("Credit codes created");
+        setLinks(codes.map((made) => buildInviteLink(made.code)));
 
         await qc.invalidateQueries({ queryKey: orpc.auth.listInvites.key() });
       },
@@ -151,19 +157,19 @@ const CreateCodes = () => {
           setOpen(true);
         }}
       >
-        Create codes
+        Create code
       </Button>
       <FormDialog
         open={open}
         onOpenChange={setOpen}
-        title="Create credit codes"
-        description="Each account can redeem a code once."
-        submit={trimmedCustomCode === "" && count > 1 ? `Create ${count} codes` : "Create code"}
+        title="Create a credit code"
+        description="Each account can redeem it once."
+        submit={code === "" && count > 1 ? `Create ${count} codes` : "Create code"}
         isSending={create.isPending}
         onSubmit={() => {
           create.mutate({
-            code: trimmedCustomCode === "" ? null : trimmedCustomCode,
-            count,
+            code: code === "" ? null : code,
+            count: code === "" ? count : 1,
             creditUsd,
             expiresAt: null,
             maxUses: maxUses === "" ? null : maxUses,
@@ -171,65 +177,87 @@ const CreateCodes = () => {
           });
         }}
       >
-        <div className="grid gap-x-3 gap-y-4 sm:grid-cols-2">
-          <FormField
-            id="creditUsd"
-            label="Credit for each person ($)"
-            type="number"
-            min={0.01}
-            max={1000}
-            step={0.01}
-            value={creditUsd}
-            onChange={(e) => {
-              setCreditUsd(Number(e.target.value) || 0);
+        <FormField
+          id="creditUsd"
+          label="Credit for each person ($)"
+          type="number"
+          min={0.01}
+          max={1000}
+          step={0.01}
+          value={creditUsd}
+          onChange={(e) => {
+            setCreditUsd(Number(e.target.value) || 0);
+          }}
+        />
+        <FormField
+          id="maxUses"
+          label="How many people can use it"
+          type="number"
+          min={1}
+          placeholder="Unlimited"
+          value={maxUses}
+          onChange={(e) => {
+            setMaxUses(e.target.value === "" ? "" : Number(e.target.value) || 1);
+          }}
+        />
+        {showsMore ? (
+          <>
+            <FormField
+              id="note"
+              label="Note, for admins only"
+              type="text"
+              maxLength={200}
+              placeholder="Twitter giveaway"
+              value={note}
+              onChange={(e) => {
+                setNote(e.target.value);
+              }}
+            />
+            <FormField
+              id="custom-code"
+              label="Pick the code (6 characters)"
+              type="text"
+              maxLength={6}
+              placeholder="Random"
+              value={customCode}
+              onChange={(e) => {
+                setCustomCode(e.target.value.toUpperCase());
+              }}
+            />
+            <FormField
+              id="count"
+              label="How many random codes"
+              type="number"
+              min={1}
+              max={100}
+              disabled={code !== ""}
+              value={code === "" ? count : 1}
+              onChange={(e) => {
+                setCount(Number(e.target.value) || 1);
+              }}
+            />
+          </>
+        ) : (
+          <Button
+            type="button"
+            variant="link"
+            onClick={() => {
+              setShowsMore(true);
             }}
-          />
-          <FormField
-            id="maxUses"
-            label="Max uses"
-            type="number"
-            min={1}
-            placeholder="Unlimited"
-            value={maxUses}
-            onChange={(e) => {
-              setMaxUses(e.target.value === "" ? "" : Number(e.target.value) || 1);
-            }}
-          />
-          <FormField
-            id="count"
-            label="How many codes"
-            type="number"
-            min={1}
-            max={100}
-            disabled={trimmedCustomCode !== ""}
-            value={count}
-            onChange={(e) => {
-              setCount(Number(e.target.value) || 1);
-            }}
-          />
-          <FormField
-            id="custom-code"
-            label="Or pick the code (6 characters)"
-            type="text"
-            maxLength={6}
-            placeholder="LAUNCH"
-            value={customCode}
-            onChange={(e) => {
-              setCustomCode(e.target.value.toUpperCase());
-            }}
-          />
-          <FormField
-            id="note"
-            label="Note (optional)"
-            type="text"
-            placeholder="Twitter giveaway"
-            value={note}
-            onChange={(e) => {
-              setNote(e.target.value);
-            }}
-          />
-        </div>
+          >
+            More options
+          </Button>
+        )}
       </FormDialog>
+      <CopyDialog
+        title={links.length > 1 ? `${links.length} codes are ready` : "Your code is ready"}
+        description="Whoever opens the link gets the credit when they sign in."
+        copyLabel={links.length > 1 ? "Copy links" : "Copy link"}
+        value={links.length > 0 ? links.join("\n") : null}
+        onClose={() => {
+          setLinks([]);
+        }}
+      />
     </>
   );
 };

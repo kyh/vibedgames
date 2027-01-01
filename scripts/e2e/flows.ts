@@ -539,6 +539,35 @@ export const FLOWS = {
     signsInItself: false,
     summary: "See a game you deployed in your list, then delete it from its menu",
   },
+  "credit-code": {
+    files: [
+      "apps/web/src/components/admin/invite-admin.tsx",
+      "apps/web/src/components/account/copy-dialog.tsx",
+    ],
+    route: "/references",
+    run: async ({ baseUrl, page }) => {
+      await signInAsAdmin(page, baseUrl);
+      await page.goto(`${baseUrl}/admin/codes`, { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Create code" }).click();
+      const form = page.getByRole("dialog");
+      await form.getByRole("button", { name: "Create code" }).click();
+      const ready = await see(page, "Your code is ready");
+      const link = (await page.getByRole("dialog").locator("code").textContent()) ?? "";
+      const code = new URL(link).searchParams.get("invite") ?? "";
+      await page.keyboard.press("Escape");
+
+      const row = page.getByRole("listitem").filter({ hasText: code });
+      await row
+        .getByRole("button", { name: `Options for ${code}` })
+        .click({ timeout: SEEN_WITHIN_MS });
+      await page.getByRole("menuitem", { name: "Revoke" }).click();
+      await row.getByText("Revoked").waitFor({ timeout: SEEN_WITHIN_MS });
+
+      return [ready, `${code} revoked`];
+    },
+    signsInItself: true,
+    summary: "Create a credit code as an admin, get its link, then revoke it",
+  },
   "profile-name": {
     files: [`${SETTINGS}/profile-settings.tsx`],
     route: "/settings",
