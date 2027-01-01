@@ -22,7 +22,8 @@ export interface ShareMeta {
   imageUrl: string;
 }
 
-const escapeAttr = (value: string) =>
+/** Text made safe inside an HTML element or a double-quoted attribute. */
+export const escapeAttr = (value: string) =>
   value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")

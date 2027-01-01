@@ -464,6 +464,40 @@ export const FLOWS = {
     signsInItself: true,
     summary: "Sign in with an emailed code, after one wrong code, then sign out",
   },
+  crash: {
+    files: [
+      "apps/web/src/components/site/crash-page.tsx",
+      "apps/web/src/components/site/dead-end.tsx",
+      "apps/web/src/router.tsx",
+    ],
+    route: "/home",
+    run: async ({ page }) => {
+      await page.route("**/games/list**", async (route) => {
+        await route.fulfill({ json: { json: { games: [null] } } });
+      });
+      await page.reload();
+
+      return [await see(page, "Something broke"), await see(page, "Try again")];
+    },
+    signsInItself: false,
+    summary: "Feed a page data it cannot draw, and get our crash page in its place",
+  },
+  "not-found": {
+    files: [
+      "apps/web/src/components/site/not-found.tsx",
+      "apps/web/src/components/site/dead-end.tsx",
+    ],
+    route: "/some/old/link",
+    run: async ({ page }) => {
+      const found = [await see(page, "Page not found"), await see(page, "/some/old/link")];
+      await page.getByRole("link", { name: "Discover games" }).click();
+      await page.waitForURL("**/discover");
+
+      return found;
+    },
+    signsInItself: true,
+    summary: "Open a page that is not there, then leave it for Discover",
+  },
   "my-games": {
     files: [
       "apps/web/src/routes/_account/home.tsx",

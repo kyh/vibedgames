@@ -7,6 +7,7 @@ import { assetCacheKey } from "./cache-key.ts";
 import { contentTypeForPath } from "./content-type.ts";
 import { injectFreshness, VERSION_PATH, versionResponse } from "./freshness.ts";
 import { isHashed, liveGame, recentGame } from "./live-game.ts";
+import { missingGame, missingPageResponse, missingPath } from "./missing-page.ts";
 import {
   extractDescription,
   extractTitle,
@@ -14,7 +15,13 @@ import {
   injectShareMeta,
 } from "./share-meta.ts";
 
+const FRAME_ANCESTORS =
+  "frame-ancestors 'self' https://vibedgames.com https://*.vibedgames.com http://localhost:* https://localhost:*";
+
 const COMPRESSIBLE_TYPES = new Set(["model/gltf-binary", "model/gltf+json", "application/wasm"]);
+
+const acceptsHtml = (request: Request) =>
+  (request.headers.get("accept") ?? "").toLowerCase().includes("text/html");
 
 const acceptsGzip = (request: Request) =>
   (request.headers.get("accept-encoding") ?? "").toLowerCase().includes("gzip");
@@ -181,10 +188,7 @@ const assetHeaders = (contentType: string, requestedPath: string, cacheStatus: s
     "cache-control",
     stablePath ? "public, max-age=60" : "public, max-age=31536000, immutable",
   );
-  headers.set(
-    "content-security-policy",
-    "frame-ancestors 'self' https://vibedgames.com https://*.vibedgames.com http://localhost:* https://localhost:*",
-  );
+  headers.set("content-security-policy", FRAME_ANCESTORS);
   headers.set("x-content-type-options", "nosniff");
   headers.set("x-vg-cache", cacheStatus);
 
@@ -250,7 +254,7 @@ const serveAsset = async (
   const obj = await bucket.get(key);
 
   if (!obj) {
-    return notFound("File not found");
+    return null;
   }
 
   if (compress) {
@@ -293,6 +297,8 @@ const serveAsset = async (
  *   video. One for a file sent compressed gets the whole of it.
  * - Cover videos (`/__vg/cover/`) are kept beside the deployments, named by
  *   their contents, so a deploy never removes one.
+ * - A page that is not there is a designed 404 for a browser and one line of
+ *   text for anything else.
  * - `frame-ancestors` blocks arbitrary sites from embedding games; Vibedgames
  *   itself can still frame them for previews.
  */
@@ -314,7 +320,7 @@ export default {
     if (recent !== null) {
       const response = await serveAsset(locate(url, recent), assets);
 
-      if (response.status !== 404) {
+      if (response !== null) {
         return response;
       }
     }
@@ -324,7 +330,9 @@ export default {
     const g = await liveGame(db, slug);
 
     if (g === null) {
-      return notFound("Game not found");
+      return acceptsHtml(request)
+        ? missingPageResponse(missingGame(host), FRAME_ANCESTORS)
+        : notFound("Game not found");
     }
 
     if (url.pathname === VERSION_PATH) {
@@ -334,14 +342,19 @@ export default {
     const asset = locate(url, g);
     const { contentType, key, requestedPath } = asset;
 
+    const missing = () =>
+      acceptsHtml(request)
+        ? missingPageResponse(missingPath(g.name ?? slug), FRAME_ANCESTORS)
+        : notFound("File not found");
+
     if (!contentType.startsWith("text/html")) {
-      return await serveAsset(asset, assets);
+      return (await serveAsset(asset, assets)) ?? missing();
     }
 
     const page = await env.GAMES_BUCKET.get(key);
 
     if (!page) {
-      return notFound("File not found");
+      return missing();
     }
 
     return await serveHtml({
