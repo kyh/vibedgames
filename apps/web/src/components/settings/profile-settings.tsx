@@ -6,7 +6,7 @@ import { Input } from "@repo/ui/components/input";
 import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation } from "@tanstack/react-query";
 
-import type { ShellUser } from "#/components/site/account-menu.tsx";
+import type { ShellUser } from "#/components/site/account.ts";
 import { authFailureOf } from "#/auth/auth-failure.ts";
 import { authClient } from "#/auth/client.ts";
 

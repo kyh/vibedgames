@@ -31,20 +31,11 @@ const AvatarImage = ({ className, ...props }: AvatarPrimitive.Image.Props) => (
   />
 );
 
-const AvatarFallback = ({
-  className,
-  variant = "default",
-  ...props
-}: AvatarPrimitive.Fallback.Props & {
-  /** `control` sits in a button: it lights up on hover and takes the button's own ground. */
-  variant?: "control" | "default";
-}) => (
+const AvatarFallback = ({ className, ...props }: AvatarPrimitive.Fallback.Props) => (
   <AvatarPrimitive.Fallback
     data-slot="avatar-fallback"
     className={cn(
       "flex size-full items-center justify-center rounded-full bg-muted text-sm text-muted-foreground group-data-[size=sm]/avatar:text-xs",
-      variant === "control" &&
-        "transition-colors group-hover/button:text-foreground bg-transparent md:text-xs",
       className,
     )}
     {...props}

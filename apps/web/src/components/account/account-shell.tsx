@@ -1,4 +1,4 @@
-import type { ShellUser } from "#/components/site/account-menu.tsx";
+import type { ShellUser } from "#/components/site/account.ts";
 import { PageColumn } from "#/components/site/site-page.tsx";
 import { SiteRail } from "#/components/site/site-rail.tsx";
 import { usePathname } from "#/lib/use-game-param.ts";

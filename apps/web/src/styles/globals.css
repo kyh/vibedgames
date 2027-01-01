@@ -10,7 +10,7 @@
 
 /* The site rail is `fixed`, so nothing reserves room for it. Anything that has
    to clear it sizes off this token: the rail's width on desktop, and on mobile the
-   room the two pieces floating at the top take up. Surfaces (cards, pills) start at the rail;
+   room the pill floating at the top takes up. Surfaces (cards, pills) start at the rail;
    bare text starts at `rail-text`, where a surface's own text would. */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;

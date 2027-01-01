@@ -438,6 +438,7 @@ export const FLOWS = {
       "apps/web/src/auth/auth-failure.ts",
       "apps/web/src/auth/sign-in-code.ts",
       "apps/web/src/components/site/account-menu.tsx",
+      "apps/web/src/components/site/account.ts",
     ],
     route: "/auth/login",
     run: async ({ page }) => {

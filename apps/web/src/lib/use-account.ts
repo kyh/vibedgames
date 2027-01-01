@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { authClient } from "#/auth/client.ts";
-import type { Account } from "#/components/site/account-menu.tsx";
+import type { Account } from "#/components/site/account.ts";
 
 const adminUser = z.looseObject({ role: z.literal("admin") });
 
