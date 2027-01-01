@@ -42,14 +42,14 @@ export const designProblem = (bb: Blackboard, skills: readonly string[]) => {
     return "spec.md needs its milestones, each under a heading such as `### M1: …`, as the game-design-doc skill's template has them.";
   }
 
-  const incomplete = starts.flatMap(({ groups, index }, at) => {
-    const body = text.slice(index, starts[at + 1]?.index);
+  const incomplete = starts.flatMap((start, at) => {
+    const body = text.slice(start.index, starts[at + 1]?.index);
     const [, after = ""] = body.split("Skills:");
-    const named = [...after.matchAll(/`(?<skill>[\w-]+)`/gu)].map(({ groups: g }) => g?.skill);
+    const named = [...after.matchAll(/`(?<skill>[\w-]+)`/gu)].map((found) => found.groups?.skill);
 
     return body.includes("Proof:") && named.some((name) => skills.includes(name ?? ""))
       ? []
-      : [groups?.name ?? ""];
+      : [start.groups?.name ?? ""];
   });
 
   return incomplete.length === 0
