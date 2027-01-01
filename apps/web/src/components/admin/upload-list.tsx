@@ -3,6 +3,8 @@ import { runInOrder } from "@repo/contract/run-in-order";
 import { Button } from "@repo/ui/components/button";
 import { useMutation } from "@tanstack/react-query";
 
+import { AccountList } from "#/components/account/account-list.tsx";
+import { AccountSection } from "#/components/account/account-section.tsx";
 import { ReferenceRow } from "#/components/admin/reference-row.tsx";
 import { ENGINE_NAMES } from "#/lib/engine-names.ts";
 import { useORPC } from "#/lib/orpc.tsx";
@@ -57,29 +59,37 @@ const UploadRow = ({ listed, uploaded }: { listed: ManagedReference; uploaded: U
 
 /** Every prefab, or every model, to look at, publish or delete; they come from `pnpm reference:add`. */
 export const UploadList = ({
-  heading,
+  description,
+  id,
+  query,
   references,
+  title,
 }: {
-  heading: string;
+  description: string;
+  id: string;
+  query: React.ComponentProps<typeof AccountList>["query"];
   references: readonly ManagedReference[];
+  title: string;
 }) => {
   const orpc = useORPC();
   const drafts = references.filter(({ visibility }) => visibility === "private");
 
   const publishAll = useMutation({
     mutationFn: async () => {
-      await runInOrder(drafts, async ({ id }) => {
-        await orpc.references.update.call({ id, visibility: "public" });
+      await runInOrder(drafts, async ({ id: draft }) => {
+        await orpc.references.update.call({ id: draft, visibility: "public" });
       });
     },
     onSettled: useRefreshReferences(),
   });
 
   return (
-    <section className="mb-8 space-y-3">
-      <header className="flex min-h-8 items-center justify-between gap-3">
-        <h2 className="text-sm font-medium">{heading}</h2>
-        {drafts.length > 1 && (
+    <AccountSection
+      id={id}
+      title={title}
+      description={description}
+      action={
+        drafts.length > 1 && (
           <Button
             size="sm"
             loading={publishAll.isPending}
@@ -89,17 +99,22 @@ export const UploadList = ({
           >
             Publish all {drafts.length} drafts
           </Button>
-        )}
-      </header>
-      <ul className="divide-y divide-white/10 border-t border-white/10">
-        {references.map(
-          (listed) =>
-            listed.reference !== null &&
-            listed.reference.kind !== "capture" && (
-              <UploadRow key={listed.id} listed={listed} uploaded={listed.reference} />
-            ),
-        )}
-      </ul>
-    </section>
+        )
+      }
+    >
+      <AccountList
+        query={query}
+        items={references}
+        empty="None yet."
+        failed="Couldn’t load the references."
+      >
+        {(listed) =>
+          listed.reference !== null &&
+          listed.reference.kind !== "capture" && (
+            <UploadRow key={listed.id} listed={listed} uploaded={listed.reference} />
+          )
+        }
+      </AccountList>
+    </AccountSection>
   );
 };

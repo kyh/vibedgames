@@ -4,10 +4,9 @@ import { MAX_SCREENSHOT_BYTES } from "@repo/contract/references/references-schem
 import { MAX_UPLOAD_BODY } from "@repo/contract/games/games-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { Button } from "@repo/ui/components/button";
-import { Field, FieldContent, FieldLabel } from "@repo/ui/components/field";
-import { Input } from "@repo/ui/components/input";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { AccountForm, FormField } from "#/components/account/account-section.tsx";
 import { useORPC } from "#/lib/orpc.tsx";
 
 const MEGABYTE = 1024 * 1024;
@@ -65,31 +64,11 @@ export const CaptureUpload = () => {
   });
 
   return (
-    <form
-      className="bg-card shadow-surface space-y-4 rounded-2xl p-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-      }}
-    >
-      <Field className="gap-1">
-        <FieldLabel htmlFor="capture-game">Game</FieldLabel>
-        <FieldContent>
-          <Input
-            id="capture-game"
-            placeholder="Shown as the credit"
-            value={game}
-            onChange={(event) => {
-              setGame(event.target.value);
-            }}
-          />
-        </FieldContent>
-      </Field>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted-foreground text-xs">
-          Screenshots up to {MAX_SCREENSHOT_BYTES / MEGABYTE} MB. Videos of one moment each, 60 fps,
-          up to {MAX_REFERENCE_SECONDS} seconds and {MAX_UPLOAD_BODY / MEGABYTE} MB.
-        </p>
+    <AccountForm
+      note={`Screenshots up to ${MAX_SCREENSHOT_BYTES / MEGABYTE} MB. Videos of one moment each, 60 fps, up to ${MAX_REFERENCE_SECONDS} seconds and ${MAX_UPLOAD_BODY / MEGABYTE} MB.`}
+      action={
         <Button
+          size="sm"
           loading={add.isPending}
           nativeButton={false}
           render={
@@ -114,7 +93,17 @@ export const CaptureUpload = () => {
             }}
           />
         </Button>
-      </div>
-    </form>
+      }
+    >
+      <FormField
+        id="capture-game"
+        label="Game"
+        placeholder="Shown as the credit"
+        value={game}
+        onChange={(event) => {
+          setGame(event.target.value);
+        }}
+      />
+    </AccountForm>
   );
 };

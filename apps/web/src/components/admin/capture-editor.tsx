@@ -32,7 +32,7 @@ const TextField = ({
   const id = useId();
 
   return (
-    <Field className="gap-1">
+    <Field className="gap-1.5">
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <FieldContent>
         {rows === undefined ? (
@@ -80,7 +80,7 @@ const CaptureFields = ({ capture }: { capture: Capture }) => {
         <TextField name="name" label="Name" defaultValue={capture.name} />
         <TextField name="game" label="Game" defaultValue={capture.game ?? ""} />
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <TextField name="creator" label="Creator" defaultValue={text.creator} />
         <TextField name="creatorUrl" label="Link to the creator" defaultValue={text.creatorUrl} />
         <TextField name="license" label="License, if any" defaultValue={text.license} />
@@ -95,7 +95,7 @@ const CaptureFields = ({ capture }: { capture: Capture }) => {
         <TextField
           name="timings"
           label="Timings"
-          hint="One a line, milliseconds first: 120 Hit lands"
+          hint="One on each line, milliseconds first: 120 Hit lands"
           defaultValue={text.timings}
           rows={5}
         />
@@ -103,7 +103,7 @@ const CaptureFields = ({ capture }: { capture: Capture }) => {
       <TextField
         name="take"
         label="What to take from it"
-        hint="One a line"
+        hint="One on each line"
         defaultValue={text.take}
         rows={4}
       />

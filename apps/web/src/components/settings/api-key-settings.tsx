@@ -1,35 +1,29 @@
+import { API_KEY_NAME_LENGTH } from "@repo/contract/auth/auth-limits";
+import { cn } from "cn";
 import { useState } from "react";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import { InputGroup, InputGroupInput } from "@repo/ui/components/input-group";
-import { Skeleton } from "@repo/ui/components/skeleton";
 import { toast } from "@repo/ui/components/toast-queue";
+import { alertDialog } from "@repo/ui/lib/alert-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, CopyIcon } from "lucide-react";
 
-import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
+import { AccountList, AccountRow } from "#/components/account/account-list.tsx";
+import { AccountForm, AccountSection, FormField } from "#/components/account/account-section.tsx";
+import { CARD } from "#/components/site/prose.tsx";
 import { formatDate } from "#/lib/format.ts";
 import { useORPC } from "#/lib/orpc.tsx";
 import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
-const fmt = (d: Date | null | undefined) => (d ? formatDate(d) : "never");
+const keyHistory = (key: { expiresAt: Date | null; lastUsedAt: Date | null }, expired: boolean) => {
+  const used = key.lastUsedAt ? `Last used ${formatDate(key.lastUsedAt)}` : "Never used";
 
-const KeysSkeleton = () => (
-  <ul className="divide-y divide-white/10 border-t border-white/10">
-    {Array.from({ length: 2 }, (_, i) => (
-      <li key={i} className="flex items-center gap-3 py-4">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <Skeleton className="h-4 w-16" />
-            <Skeleton className="h-4 w-24" />
-          </div>
-          <Skeleton className="h-3 w-56" />
-        </div>
-        <Skeleton className="ml-auto h-4 w-14" />
-      </li>
-    ))}
-  </ul>
-);
+  if (key.expiresAt === null) {
+    return `${used} · Never expires`;
+  }
+
+  return `${used} · ${expired ? "Expired" : "Expires"} ${formatDate(key.expiresAt)}`;
+};
 
 export const ApiKeySettings = () => {
   const orpc = useORPC();
@@ -66,149 +60,127 @@ export const ApiKeySettings = () => {
   );
 
   return (
-    <section
+    <AccountSection
       id="api-keys"
-      className="grid scroll-mt-28 grid-cols-1 gap-x-8 gap-y-6 py-12 first:pt-0 last:pb-0 md:grid-cols-3"
+      title="API keys"
+      description={
+        <>
+          For using the <code>vg</code> CLI in CI. Set a key as the <code>VG_TOKEN</code>{" "}
+          environment variable.
+        </>
+      }
     >
-      <header>
-        <h2 className="text-base font-semibold">API keys</h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Long-lived keys for using the <code>vg</code> CLI in CI. Set a key as the{" "}
-          <code>VG_TOKEN</code> environment variable.
-        </p>
-      </header>
+      <AccountForm
+        onSubmit={() => {
+          if (name.trim() !== "") {
+            create.mutate({
+              expiresInDays: expiresInDays === "" ? null : expiresInDays,
+              name: name.trim(),
+            });
+          }
+        }}
+        action={
+          <Button type="submit" size="sm" loading={create.isPending} disabled={!name.trim()}>
+            Create key
+          </Button>
+        }
+      >
+        <FormField
+          id="key-name"
+          label="Key name"
+          type="text"
+          placeholder="github-actions"
+          value={name}
+          maxLength={API_KEY_NAME_LENGTH}
+          onChange={(e) => {
+            setName(e.target.value);
+          }}
+        />
+        <FormField
+          id="key-days"
+          label="Expires in days"
+          type="number"
+          placeholder="Never"
+          min={1}
+          max={3650}
+          value={expiresInDays}
+          onChange={(e) => {
+            setExpiresInDays(e.target.value === "" ? "" : Number(e.target.value) || 1);
+          }}
+        />
+      </AccountForm>
 
-      <div className="space-y-6 md:col-span-2">
-        {newKey !== null && newKey !== "" && (
-          <div className="space-y-2 rounded-2xl bg-success/10 p-5">
-            <p className="text-sm font-medium text-success">
-              Copy your key now — it won&apos;t be shown again.
-            </p>
-            <div className="flex items-center gap-2">
-              <code className="flex-1 truncate rounded-full bg-black/40 px-3 py-2 font-mono text-(length:--text-ui)">
-                {newKey}
-              </code>
+      {newKey !== null && newKey !== "" && (
+        <div className={cn(CARD, "p-5")}>
+          <p className="text-sm font-medium">Copy your key now. It won’t be shown again.</p>
+          <div className="mt-3 flex items-center gap-2">
+            <code className="bg-secondary min-w-0 flex-1 truncate rounded-full px-3.5 py-2 font-code text-(length:--text-ui)/5">
+              {newKey}
+            </code>
+            <Button
+              type="button"
+              onClick={() => {
+                copy(newKey);
+              }}
+            >
+              {copied === newKey ? (
+                <CheckIcon data-icon="inline-start" />
+              ) : (
+                <CopyIcon data-icon="inline-start" />
+              )}
+              Copy
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <AccountList
+        query={list}
+        items={list.data?.keys}
+        empty="No keys yet."
+        failed="Couldn’t load your keys."
+      >
+        {(key) => {
+          const expired = key.expiresAt !== null && key.expiresAt.getTime() < openedAt;
+          const label = key.name ?? "Unnamed key";
+
+          return (
+            <AccountRow
+              key={key.id}
+              name={label}
+              badges={expired && <Badge variant="destructive">Expired</Badge>}
+              details={
+                <>
+                  <code className="font-code">{key.keyPrefix}…</code>
+                  <span className="max-sm:block max-sm:mt-0.5 sm:before:content-['_·_']">
+                    {keyHistory(key, expired)}
+                  </span>
+                </>
+              }
+            >
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => {
-                  copy(newKey);
+                  alertDialog.open(`Revoke ${label}?`, {
+                    action: {
+                      label: "Revoke",
+                      onClick: async () => {
+                        await revoke.mutateAsync({ id: key.id });
+                      },
+                    },
+                    description:
+                      "Anything that uses this key stops working at once. There is no undo.",
+                  });
                 }}
               >
-                {copied === newKey ? (
-                  <CheckIcon data-icon="inline-start" className="size-3.5" />
-                ) : (
-                  <CopyIcon data-icon="inline-start" className="size-3.5" />
-                )}
-                Copy
+                Revoke
               </Button>
-            </div>
-          </div>
-        )}
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-
-            if (!name.trim()) {
-              return;
-            }
-
-            create.mutate({
-              expiresInDays: expiresInDays === "" ? null : expiresInDays,
-              name: name.trim(),
-            });
-          }}
-          className="bg-card shadow-surface space-y-2 rounded-2xl p-5"
-        >
-          <InputGroup>
-            <InputGroupInput
-              type="text"
-              aria-label="Key name"
-              placeholder="Key name — e.g. github-actions"
-              value={name}
-              maxLength={100}
-              onChange={(e) => {
-                setName(e.target.value);
-              }}
-            />
-            <InputGroupInput
-              type="number"
-              aria-label="Expires in days (blank = never)"
-              placeholder="Expires (days)"
-              className="w-36 flex-none"
-              divided
-              min={1}
-              max={3650}
-              value={expiresInDays}
-              onChange={(e) => {
-                setExpiresInDays(e.target.value === "" ? "" : Number(e.target.value) || 1);
-              }}
-            />
-          </InputGroup>
-          <p className="text-muted-foreground text-xs">
-            Leave days blank for a key that never expires.
-          </p>
-          <div className="flex justify-end">
-            <Button type="submit" size="sm" loading={create.isPending} disabled={!name.trim()}>
-              Create key
-            </Button>
-          </div>
-        </form>
-
-        <div>
-          <SkeletonReveal
-            ready={list.data !== undefined || list.isError}
-            skeleton={<KeysSkeleton />}
-          >
-            {list.isError && (
-              <p className="text-muted-foreground text-sm">
-                Couldn&apos;t load keys. Try reloading.
-              </p>
-            )}
-            {list.data?.keys.length === 0 && (
-              <p className="text-muted-foreground text-sm">No keys yet.</p>
-            )}
-            {list.data && list.data.keys.length > 0 && (
-              <ul className="divide-y divide-white/10 border-t border-white/10">
-                {list.data.keys.map((k) => {
-                  const expired =
-                    k.expiresAt !== null && new Date(k.expiresAt).getTime() < openedAt;
-
-                  return (
-                    <li key={k.id} className="flex items-center gap-3 py-4 text-sm">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <code className="font-mono">{k.keyPrefix}…</code>
-                          <span className="truncate font-medium">{k.name}</span>
-                          {expired && <Badge variant="destructive">expired</Badge>}
-                        </div>
-                        <div className="text-muted-foreground text-xs">
-                          created {fmt(k.createdAt)} · last used {fmt(k.lastUsedAt)} · expires{" "}
-                          {fmt(k.expiresAt)}
-                        </div>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="ml-auto"
-                        loading={revoke.isPending && revoke.variables?.id === k.id}
-                        onClick={() => {
-                          revoke.mutate({ id: k.id });
-                        }}
-                      >
-                        Revoke
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </SkeletonReveal>
-        </div>
-      </div>
-    </section>
+            </AccountRow>
+          );
+        }}
+      </AccountList>
+    </AccountSection>
   );
 };

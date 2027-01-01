@@ -8,6 +8,7 @@ import {
   DEVICE_CODE_GRANT_TYPE,
   oauthDeviceAuthorization,
 } from "@better-auth/oauth-provider";
+import { API_KEY_NAME_LENGTH } from "@repo/contract/auth/auth-limits";
 import { CLI_OAUTH_CLIENT_ID, CLI_OAUTH_SCOPES } from "@repo/contract/cli";
 import { CONNECTOR_OAUTH_SCOPES, OAUTH_SCOPES } from "@repo/contract/auth/oauth-scopes";
 import type { BetterAuthPlugin } from "better-auth";
@@ -124,6 +125,7 @@ export const createAuth = (opts: AuthOptions) => {
       // WARNING: never enable the API-key plugin's session mocking; keys resolve only through verifyApiKey.
       apiKey({
         defaultPrefix: "vg_",
+        maximumNameLength: API_KEY_NAME_LENGTH,
         rateLimit: { enabled: false },
         requireName: true,
       }),

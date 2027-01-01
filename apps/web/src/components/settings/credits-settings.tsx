@@ -17,6 +17,9 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { AccountList, AccountRow } from "#/components/account/account-list.tsx";
+import { AccountSection } from "#/components/account/account-section.tsx";
+import { CARD } from "#/components/site/prose.tsx";
 import { SkeletonReveal } from "#/components/ui/skeleton-reveal.tsx";
 import { formatUsd, kindLabel } from "#/lib/credits-format.ts";
 import { formatDate } from "#/lib/format.ts";
@@ -37,11 +40,9 @@ const landedSince = (entries: { kind: string; createdAt: Date }[] | undefined, s
 const RedeemCode = ({
   defaultValue,
   onRedeemed,
-  trigger = "link",
 }: {
   defaultValue: string;
   onRedeemed: () => void;
-  trigger?: "button" | "link";
 }) => {
   const orpc = useORPC();
   const qc = useQueryClient();
@@ -63,16 +64,8 @@ const RedeemCode = ({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          trigger === "button" ? (
-            <Button type="button" variant="secondary" size="sm" />
-          ) : (
-            <Button type="button" variant="link" size="xs" />
-          )
-        }
-      >
-        {trigger === "button" ? "Redeem a code" : "Have a code? Redeem it"}
+      <DialogTrigger render={<Button type="button" variant="secondary" />}>
+        Redeem a code
       </DialogTrigger>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
@@ -175,7 +168,7 @@ const VerifyEmailToRedeem = ({ email }: { email: string }) => {
   );
 };
 
-const BuyCredits = ({ children }: { children: React.ReactNode }) => {
+const BuyCredits = () => {
   const orpc = useORPC();
 
   const checkout = useMutation(
@@ -187,15 +180,14 @@ const BuyCredits = ({ children }: { children: React.ReactNode }) => {
   );
 
   return (
-    <div className="space-y-2">
-      <div className="text-sm font-medium">Buy credits</div>
-      <div className="flex flex-wrap gap-2">
+    <div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {PURCHASE_PRESETS_USD.map((amountUsd) => (
           <Button
             key={amountUsd}
             type="button"
             variant="secondary"
-            size="sm"
+            aria-label={`Buy $${amountUsd} of credit`}
             disabled={checkout.isPending && checkout.variables?.amountUsd !== amountUsd}
             loading={checkout.isPending && checkout.variables?.amountUsd === amountUsd}
             onClick={() => {
@@ -206,43 +198,18 @@ const BuyCredits = ({ children }: { children: React.ReactNode }) => {
           </Button>
         ))}
       </div>
-      <p className="text-muted-foreground text-xs">
+      <p className="text-muted-foreground mt-3 text-xs">
         Paid by card through Stripe. One dollar buys one dollar of generation.
       </p>
-      {children}
     </div>
   );
 };
 
-const AddCredit = ({ children }: { children: React.ReactNode }) => (
-  <div className="space-y-2">
-    <div className="text-sm font-medium">Add credit</div>
-    {children}
-    <p className="text-muted-foreground text-xs">Card payments aren&apos;t open yet.</p>
-  </div>
-);
-
-const CreditsSkeleton = () => (
-  <div className="space-y-8">
-    <div>
-      <div className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-        Balance
-      </div>
-      <Skeleton className="mt-2 h-8 w-28" />
-    </div>
-    <div>
-      <ul className="divide-y divide-white/10 border-t border-white/10">
-        {Array.from({ length: 3 }, (_, i) => (
-          <li key={i} className="flex items-center gap-3 py-4">
-            <div className="space-y-2">
-              <Skeleton className="h-4 w-28" />
-              <Skeleton className="h-3 w-40" />
-            </div>
-            <Skeleton className="ml-auto h-3 w-12" />
-          </li>
-        ))}
-      </ul>
-    </div>
+const BalanceSkeleton = () => (
+  <div className={cn(CARD, "p-5")}>
+    <Skeleton className="h-4 w-16" />
+    <Skeleton className="mt-2 h-9 w-28" />
+    <Skeleton className="mt-6 h-9 w-full" />
   </div>
 );
 
@@ -302,109 +269,74 @@ export const CreditsSettings = ({
     }
   }, [code, purchase]);
 
+  const redeem =
+    credits.data?.mustVerifyEmail === true ? (
+      <VerifyEmailToRedeem email={email} />
+    ) : (
+      <RedeemCode defaultValue={code ?? ""} onRedeemed={onCodeRedeemed} />
+    );
+
   return (
-    <section
+    <AccountSection
       ref={sectionRef}
       id="credits"
-      className="grid scroll-mt-28 grid-cols-1 gap-x-8 gap-y-6 py-12 first:pt-0 last:pb-0 md:grid-cols-3"
+      title="Credits"
+      description="Credits pay for generating art, audio and 3D. Deploys, hosting and multiplayer are free."
     >
-      <header>
-        <h2 className="text-base font-semibold">Credits</h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Credits cover asset generation; deploys, hosting and multiplayer are free.
-          {credits.data?.purchasesEnabled === true &&
-            " Buy credits, or redeem a code if you have one."}
-          {credits.data?.purchasesEnabled === false && " Redeem a code to add credit."}
-        </p>
-      </header>
-
-      <div className="md:col-span-2">
-        {credits.isError && (
-          <p className="text-muted-foreground text-sm">
-            Couldn&apos;t load credits. Try reloading.
-          </p>
-        )}
-
-        {!credits.isError && (
-          <SkeletonReveal ready={credits.data !== undefined} skeleton={<CreditsSkeleton />}>
-            {credits.data && (
-              <div className="space-y-8">
-                <div>
-                  <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    Balance
-                  </div>
-                  <div className="mt-1 text-3xl font-light tabular-nums">
-                    {formatUsd(credits.data.balanceMicro)}
-                  </div>
-                  {watching && (
-                    <p className="text-muted-foreground mt-1 text-xs">
-                      Waiting for your payment to clear…
-                    </p>
-                  )}
-                </div>
-
-                {credits.data.purchasesEnabled ? (
-                  <BuyCredits>
-                    {credits.data.mustVerifyEmail ? (
-                      <VerifyEmailToRedeem email={email} />
-                    ) : (
-                      <RedeemCode defaultValue={code ?? ""} onRedeemed={onCodeRedeemed} />
-                    )}
-                  </BuyCredits>
-                ) : (
-                  <AddCredit>
-                    {credits.data.mustVerifyEmail ? (
-                      <VerifyEmailToRedeem email={email} />
-                    ) : (
-                      <RedeemCode
-                        defaultValue={code ?? ""}
-                        onRedeemed={onCodeRedeemed}
-                        trigger="button"
-                      />
-                    )}
-                  </AddCredit>
+      {!credits.isError && (
+        <SkeletonReveal ready={credits.data !== undefined} skeleton={<BalanceSkeleton />}>
+          {credits.data && (
+            <div className={cn(CARD, "space-y-5 p-5")}>
+              <div>
+                <p className="text-muted-foreground text-sm">Balance</p>
+                <p className="type-display mt-1 text-3xl/9 tabular-nums">
+                  {formatUsd(credits.data.balanceMicro)}
+                </p>
+                {watching && (
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    Waiting for your payment to clear…
+                  </p>
                 )}
-
-                <div>
-                  {credits.data.entries.length === 0 && (
-                    <p className="text-muted-foreground text-sm">No activity yet.</p>
-                  )}
-                  {credits.data.entries.length > 0 && (
-                    <ul className="divide-y divide-white/10 border-t border-white/10">
-                      {credits.data.entries.map((e) => (
-                        <li key={e.id} className="flex items-center gap-3 py-4 text-sm">
-                          <div className="min-w-0">
-                            <div className="truncate font-medium">
-                              {kindLabel(e.kind, e.deltaMicro)}
-                            </div>
-                            <div className="text-muted-foreground text-xs">
-                              {e.endpointId !== null && (
-                                <>
-                                  <code className="font-mono">{e.endpointId}</code> ·{" "}
-                                </>
-                              )}
-                              {formatDate(e.createdAt)}
-                            </div>
-                          </div>
-                          <span
-                            className={cn(
-                              "ml-auto font-mono text-xs tabular-nums",
-                              e.deltaMicro < 0 ? "text-destructive" : "text-success",
-                            )}
-                          >
-                            {e.deltaMicro > 0 ? "+" : ""}
-                            {formatUsd(e.deltaMicro)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
               </div>
-            )}
-          </SkeletonReveal>
+              {credits.data.purchasesEnabled && <BuyCredits />}
+              {redeem}
+              {!credits.data.purchasesEnabled && (
+                <p className="text-muted-foreground text-xs">Card payments aren’t open yet.</p>
+              )}
+            </div>
+          )}
+        </SkeletonReveal>
+      )}
+
+      <AccountList
+        query={credits}
+        items={credits.data?.entries}
+        empty="No activity yet."
+        failed="Couldn’t load your credits."
+      >
+        {(entry) => (
+          <AccountRow
+            key={entry.id}
+            name={kindLabel(entry.kind, entry.deltaMicro)}
+            details={
+              <p className="truncate">
+                {formatDate(entry.createdAt)}
+                {entry.endpointId !== null && ` · ${entry.endpointId}`}
+              </p>
+            }
+          >
+            <span
+              className={cn(
+                "pr-2",
+                entry.deltaMicro > 0 ? "text-success" : "text-muted-foreground",
+              )}
+            >
+              {entry.deltaMicro > 0 ? "+" : ""}
+              {formatUsd(entry.deltaMicro)}
+            </span>
+          </AccountRow>
         )}
-      </div>
-    </section>
+      </AccountList>
+    </AccountSection>
   );
 };

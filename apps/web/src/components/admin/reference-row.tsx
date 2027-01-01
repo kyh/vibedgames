@@ -5,6 +5,7 @@ import { Button } from "@repo/ui/components/button";
 import { toast } from "@repo/ui/components/toast-queue";
 import { alertDialog } from "@repo/ui/lib/alert-dialog";
 import { useMutation } from "@tanstack/react-query";
+import { ChevronDownIcon } from "lucide-react";
 
 import { formatDateCompact } from "#/lib/format.ts";
 import { useORPC } from "#/lib/orpc.tsx";
@@ -16,7 +17,7 @@ const statusOf = ({ status, visibility }: ManagedReference) => {
   }
 
   if (status === "processing") {
-    return { label: "Cutting frames", variant: "info" } as const;
+    return { label: "Cutting frames", variant: "default" } as const;
   }
 
   return visibility === "public"
@@ -51,41 +52,49 @@ export const ReferenceRow = ({
   );
 
   return (
-    <li className="py-3">
+    <li>
       <details
+        className="group"
         onToggle={() => {
           setOpened(true);
         }}
       >
-        <summary className="flex h-11 cursor-pointer items-center gap-3 text-sm">
-          <Badge variant={variant}>{label}</Badge>
-          <span className="min-w-0 truncate">{name}</span>
-          <span className="text-muted-foreground ml-auto shrink-0 text-xs">
-            {made !== undefined && `${made}, `}
-            {formatDateCompact(reference.created_at)}
+        <summary className="hover:bg-foreground/3 focus-visible:ring-ring flex min-h-16 cursor-pointer list-none items-center gap-4 px-5 py-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <span className="truncate font-medium">{name}</span>
+              <Badge variant={variant}>{label}</Badge>
+            </span>
+            <span className="text-muted-foreground mt-0.5 block truncate text-xs/4.5">
+              {made !== undefined && `${made} · `}
+              Added {formatDateCompact(reference.created_at)}
+            </span>
           </span>
+          <ChevronDownIcon className="text-muted-foreground size-4 shrink-0 transition-transform duration-200 group-open:rotate-180" />
         </summary>
         {opened && (
-          <div className="space-y-4 pt-3 pb-6">
+          <div className="space-y-4 px-5 pt-2 pb-5">
             {children}
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={() => {
-                alertDialog.open(`Delete ${name}?`, {
-                  action: {
-                    label: "Delete",
-                    onClick: async () => {
-                      await remove.mutateAsync({ id: reference.id });
+            <div className="border-t pt-4">
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  alertDialog.open(`Delete ${name}?`, {
+                    action: {
+                      label: "Delete",
+                      onClick: async () => {
+                        await remove.mutateAsync({ id: reference.id });
+                      },
                     },
-                  },
-                  description: "This deletes its files and text. There is no undo.",
-                });
-              }}
-            >
-              Delete
-            </Button>
+                    description: "This deletes its files and text. There is no undo.",
+                  });
+                }}
+              >
+                Delete
+              </Button>
+            </div>
           </div>
         )}
       </details>

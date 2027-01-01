@@ -223,6 +223,7 @@ export const FLOWS = {
       const row = page.getByRole("listitem").filter({ hasText: name });
       await row.waitFor({ timeout: SEEN_WITHIN_MS });
       await row.getByRole("button", { name: "Revoke" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
       await row.waitFor({ state: "detached", timeout: SEEN_WITHIN_MS });
 
       return [name, `${name} gone after Revoke`];
