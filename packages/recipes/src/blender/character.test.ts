@@ -94,11 +94,18 @@ test(
       assert.ok(measure.file("measure.png"));
       assert.ok(paint.file("fit.png"));
 
-      for (const { overlap } of Object.values(measured.parse(measure.result).views)) {
+      const sizes = measured.parse(measure.result).views;
+      const fits = painted.parse(paint.result).outline_overlap;
+
+      for (const found of [sizes, fits]) {
+        assert.deepEqual(Object.keys(found).toSorted(), views.toSorted());
+      }
+
+      for (const { overlap } of Object.values(sizes)) {
         assert.ok(overlap > 0.93, `measured overlap ${overlap}`);
       }
 
-      for (const overlap of Object.values(painted.parse(paint.result).outline_overlap)) {
+      for (const overlap of Object.values(fits)) {
         assert.ok(overlap > 0.93, `painted overlap ${overlap}`);
       }
 

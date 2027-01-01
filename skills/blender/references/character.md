@@ -6,13 +6,13 @@ Costs about $0.35, nearly all of it pictures. Expect 60 to 150 parts and three t
 
 It suits people, robots, armour, uniforms, cartoon and stylised figures. Use `generate_3d` instead (`model-catalog` → `references/3d.md`) for a realistic human face seen close up, fur, or big loose hair, when the person wants it quickly, or when three rounds haven't brought the likeness.
 
-| Step        | MCP tool                                             | Shell                                     |
-| ----------- | ---------------------------------------------------- | ----------------------------------------- |
-| 1. Pictures | `generate_image`                                     | `vg generate image`                       |
-| 2. Measure  | `blender_measure`                                    | `vg blender measure`                      |
-| 3. Build    | `blender_execute_code`, `blender_look`               | your own Blender ([`local.md`](local.md)) |
-| 4. Compare  | `blender_export`, `blender_measure` with `model_url` | the same                                  |
-| 5. Finish   | `blender_low_poly`, `blender_repaint`, `blender_rig` | `vg blender low-poly`, `repaint`, `rig`   |
+| Step        | MCP tool                                             | Shell                                                         |
+| ----------- | ---------------------------------------------------- | ------------------------------------------------------------- |
+| 1. Pictures | `generate_image`                                     | `vg generate image`                                           |
+| 2. Measure  | `blender_measure`                                    | `vg blender measure`                                          |
+| 3. Build    | `blender_execute_code`, `blender_look`               | your own Blender ([`local.md`](local.md))                     |
+| 4. Compare  | `blender_export`, `blender_measure` with `model_url` | the same                                                      |
+| 5. Finish   | `blender_low_poly`, `blender_repaint`, `blender_rig` | `vg blender low-poly`, `vg blender repaint`, `vg blender rig` |
 
 ## 1. Four pictures
 
@@ -22,9 +22,9 @@ Put them side by side. The same item must sit at the same height in all of them.
 
 ## 2. Measure
 
-`blender_measure` with all four pictures and `height_meters` lays a numbered grid in metres over them. x runs to the character's own left, so it is on the right of the front picture. In the side pictures the numbers across are y: the face is on the minus side. z goes up from the soles.
+`blender_measure` with all four pictures and `height_meters` lays a numbered grid in metres over them. x runs to the character's own left, so it is on the right of the front picture. In the side pictures the numbers across are y: the face is on the minus side. z goes up from the soles. A letter in the corner says which one runs across, and a number means the same place in every picture.
 
-Then zoom in with `area` (`[x0, z0, x1, z1]`), on one or two pictures at a time: the head from the front and from the left, the torso, one hand, one foot, and anything intricate. Read the numbers off the enlarged pictures. Guessing from the whole figure is what makes a face wrong.
+Then zoom in with `area` (`[from, bottom, to, top]`), a front and a side picture in separate calls since they cut x and y: the head from the front and from the left, the torso, one hand, one foot, and anything intricate. Read the numbers off the enlarged pictures. Guessing from the whole figure is what makes a face wrong.
 
 Write the list of parts before any code: what each is made of, its colour, and which bones move it.
 
@@ -79,7 +79,7 @@ What makes it good:
 | Trouser leg; thigh, knee and shin plate | `leg@LeftUpLeg,LeftLeg`; `thigh@LeftUpLeg`, `knee@LeftLeg`, `shin@LeftLeg` |
 | Boot, sole                              | `boot@LeftFoot,LeftToeBase`                                                |
 
-One bone keeps a part rigid. Place these joints on each side, in the middle of the limb: `Arm` (shoulder), `ForeArm` (elbow), `Hand` (wrist), `HandEnd` (fingertips), `UpLeg` (hip), `Leg` (knee), `Foot` (ankle).
+One bone keeps a part rigid, except that a glove or hand on `LeftHand` still closes its fingers. Place these joints on each side, in the middle of the limb: `Arm` (shoulder), `ForeArm` (elbow), `Hand` (wrist), `HandEnd` (fingertips), `UpLeg` (hip), `Leg` (knee), `Foot` (ankle).
 
 ## A whole figure
 
@@ -155,7 +155,7 @@ for s, E in ((1, "Left"), (-1, "Right")):  # their left is +x
 
 1. `blender_look` with `mode: "angles"`, and once more with `target` on the head. Look for parts that float, sink in or point the wrong way.
 2. `blender_export` as GLB. Keep this URL: it is `model_url` here and `parts_url` for the rig.
-3. `blender_measure` with the pictures and that `model_url`. Red is where the model sticks out, blue where it falls short, and `sticks_out` gives metres on each side at 20 heights. Correct the cuts by those numbers.
+3. `blender_measure` with the pictures and that `model_url`. Red is where the model sticks out, blue where it falls short, and `sticks_out` lists `[height, left edge, right edge]` in metres at 20 heights, as the picture shows left and right, minus where it falls short. Correct the cuts by those numbers.
 4. Repeat until the front overlaps by 0.93 or more and the other views by 0.88. Then check the face once more with `area`: an outline says nothing about where the eyes are.
 
 ## 5. Finish

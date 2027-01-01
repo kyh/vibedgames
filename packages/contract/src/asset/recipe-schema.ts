@@ -388,9 +388,12 @@ export const measureInput = z.object({
   area: z
     .array(z.number())
     .length(4)
+    .refine(([left = 0, bottom = 0, right = 0, top = 0]) => left < right && bottom < top, {
+      error: "give the lower numbers first: [from, bottom, to, top]",
+    })
     .optional()
     .describe(
-      "Zoom in: [left, bottom, right, top] in metres, such as [-0.2, 1.4, 0.2, 1.8] for a face; the same area is cut from every picture given",
+      "Zoom in: the lower and the upper number across, each followed by its height, [from, bottom, to, top] in metres as the grid shows them, such as [-0.2, 1.4, 0.2, 1.8] for a face; the same area is cut from every picture given, so for x and y that differ give front and side pictures in separate calls",
     ),
   back_url: mediaUrl("The subject from straight behind").optional(),
   front_url: mediaUrl(
@@ -1128,7 +1131,7 @@ export const RECIPES = {
   },
   measure: {
     description:
-      "Lays a grid in metres over straight-on pictures of a subject, so its parts can be built to size in Blender code: `measure.png` shows the pictures side by side with every line numbered. x runs to the subject's left (its middle is 0), y to its back, z up from the soles; a side picture shows y across. Zoom into a face or a hand with `area`. Pass `model_url` to check a model against the pictures: it colours where the outlines differ, and returns the overlap and how far each side sticks out at 20 heights.",
+      "Lays a grid in metres over straight-on pictures of a subject, so its parts can be built to size in Blender code: `measure.png` shows the pictures side by side with every line numbered. x runs to the subject's left (its middle is 0), y to its back, z up from the soles; a side picture shows y across, and the numbers mean the same in every picture. Zoom into a face or a hand with `area`. Pass `model_url` to check a model against the pictures: it colours where the outlines differ, and returns the overlap and how far the picture's left and right edges stick out at 20 heights.",
     title: "Measure pictures to model from",
     capSeconds: 120,
     image: "blender",

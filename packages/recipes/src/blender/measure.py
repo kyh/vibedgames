@@ -4,7 +4,7 @@ import os
 import bpy
 import numpy as np
 from mathutils import Vector
-from pictures import VIEWS, beside, extent, sample, save_picture, slide, subject
+from pictures import VIEWS, beside, extent, moved, sample, save_picture, subject
 
 from prelude import IN, OUT, P, bounds, fail, import_model, meshes, pixels, reset, write_result
 
@@ -16,6 +16,9 @@ GLYPHS = {
     **{str(i + 5): rows for i, rows in enumerate(("74717", "74757", "71222", "75757", "75717"))},
     "-": "00700",
     ".": "00002",
+    "x": "05250",
+    "y": "05524",
+    "z": "07247",
 }
 
 
@@ -40,7 +43,7 @@ def seen_from(name, shape, metre, foot, middle):
     toward = Vector((math.sin(turn), -math.cos(turn), 0))
     camera.data.ortho_scale = w * metre
     camera.location = right * ((w / 2 - middle) * metre) + toward * 100
-    camera.location.z = (h / 2 - foot) * metre
+    camera.location.z = low.z + (h / 2 - foot) * metre
     camera.rotation_euler = (math.pi / 2, 0, turn)
     scene.render.resolution_x, scene.render.resolution_y = w, h
     scene.render.filepath = os.path.join(OUT, "shape.png")
@@ -59,6 +62,8 @@ model = None
 if IN.get("model_url"):
     objects, _ = import_model(IN["model_url"])
     model = meshes(objects)
+    if not model:
+        fail("the model has no mesh")
     low, high = bounds(model)
     scene.render.engine = "CYCLES"
     scene.cycles.device, scene.cycles.samples = "CPU", 1
@@ -85,12 +90,12 @@ for name in names:
         have = seen_from(name, mask.shape, metre, rows[0], middle)
 
         def fits(by, seen=have, wanted=mask):
-            slid = slide(seen, 0, by)
+            slid = moved(seen, by)
             return (slid & wanted).sum() / (slid | wanted).sum()
 
         aside = max(range(-96, 97, 6), key=fits)
         aside = max(range(aside - 5, aside + 6), key=fits)
-        have = slide(have, 0, aside)
+        have = moved(have, aside)
         middle += aside
         pic = pic.copy()
         pic[have & ~mask] = pic[have & ~mask] * 0.35 + np.array([0.65, 0, 0], np.float32)
@@ -103,22 +108,33 @@ for name in names:
                 off = (a[0] - b[0]) * metre, (b[-1] - a[-1]) * metre
                 bands.append([round(float(v), 3) for v in (share * tall, *off)])
         report[name] |= {"overlap": round(float(fits(aside)), 3), "sticks_out": bands}
-    x0, z0, x1, z1 = P.get("area") or (
-        (cols[0] - middle) * metre - 0.03 * tall,
-        -0.02 * tall,
-        (cols[-1] - middle) * metre + 0.03 * tall,
-        1.02 * tall,
-    )
-    tiles.append((pic, metre, rows[0], middle, x0, z0, x1, z1))
+    # From behind and from the right, x and y run from right to left across the picture.
+    way = -1 if name in {"back", "right"} else 1
+    if P.get("area"):
+        x0, z0, x1, z1 = P["area"]
+        x0, x1 = sorted((way * x0, way * x1))
+    else:
+        x0, x1 = ((cols[i] - middle) * metre + out * tall for i, out in ((0, -0.03), (-1, 0.03)))
+        z0, z1 = -0.02 * tall, 1.02 * tall
+    tiles.append((name, way, pic, metre, rows[0], middle, x0, z0, x1, z1))
 
 zoom = WIDE / sum(x1 - x0 for *_, x0, _, x1, _ in tiles)
 zoom = min(zoom, WIDE / max(z1 - z0 for *_, z0, _, z1 in tiles))  # pixels a metre
-step = P.get("step_meters")
-if not step:
-    step = next(s for s in (0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10) if s * zoom >= 36)
-places = max(0, math.ceil(-math.log10(step) - 1e-9))
+
+
+def places(step):
+    return len(f"{step:.6f}".rstrip("0").partition(".")[2])
+
+
+def room(step):
+    """Pixels a number such as -0.25 takes, with a gap."""
+    return 8 * (places(step) + 3) + 4
+
+
+steps = [s * 10.0**n for n in range(-3, 3) for s in (1, 2, 5)]
+step = P.get("step_meters") or next((s for s in steps if s * zoom >= room(s)), steps[-1])
 sheet = []
-for pic, metre, foot, middle, x0, z0, x1, z1 in tiles:
+for name, way, pic, metre, foot, middle, x0, z0, x1, z1 in tiles:
     w, h = max(8, int((x1 - x0) * zoom)), max(8, int((z1 - z0) * zoom))
     gy, gx = np.mgrid[:h, :w].astype(np.float32)
     xx, yy = (x0 + gx / zoom) / metre + middle, (z0 + gy / zoom) / metre + foot
@@ -133,11 +149,13 @@ for pic, metre, foot, middle, x0, z0, x1, z1 in tiles:
         strip = out[:, cell : cell + 1] if axis == "x" else out[cell : cell + 1]
         strip[:] = strip * 0.35 + ink * 0.65
     for at, axis in lines:
-        text = f"{at + 0.0:.{places}f}"
+        text = f"{at * (way if axis == 'x' else 1) + 0.0:.{places(step)}f}"
         if axis == "x":
             write(out, text, int((at - x0) * zoom) + 2, h)
         else:
             write(out, text, 0, int((at - z0) * zoom) - 1)
+    write(out, "x" if name in {"front", "back"} else "y", w - 24, h - 20, 4)
+    write(out, "z", 0, 30, 4)
     out[:, -2:] = 0
     sheet.append(out)
 save_picture(beside(sheet), os.path.join(OUT, "measure.png"))

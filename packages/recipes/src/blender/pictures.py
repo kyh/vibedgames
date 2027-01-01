@@ -39,9 +39,19 @@ def blur(a, n):
 
 def spread(a, n, pick):
     """The largest (or smallest) value within n pixels."""
+    a = np.pad(a, n, mode="edge")
     for _ in range(n):
         a = pick.reduce([a, slide(a, 1, 0), slide(a, -1, 0), slide(a, 0, 1), slide(a, 0, -1)])
-    return a
+    return a[n:-n, n:-n]
+
+
+def moved(a, aside):
+    """A picture moved sideways. What leaves it is gone, and nothing comes in."""
+    out = np.zeros_like(a)
+    h, w = a.shape[:2]
+    left, right = max(0, aside), min(w, w + aside)
+    out[:, left:right] = a[:, left - aside : right - aside]
+    return out
 
 
 def sample(img, x, y):

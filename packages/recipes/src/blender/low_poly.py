@@ -132,6 +132,9 @@ def drop_hidden(o):
         start = face.calc_center_median() + face.normal * span * 1e-4
         free = any(tree.ray_cast(start, around @ Vector(ray))[0] is None for ray in rays)
         (seen if free else hidden).append(face)
+    if not seen:
+        mesh.free()
+        return
     near = KDTree(len(seen))
     for i, face in enumerate(seen):
         near.insert(face.calc_center_median(), i)
@@ -188,7 +191,7 @@ if low.data.has_custom_normals:
     bpy.ops.mesh.customdata_custom_splitnormals_clear()
 
 if P.get("drop_hidden"):
-    fewer(low, 4 * P["triangles"])
+    fewer(low, max(P["triangles"], min(4 * P["triangles"], 200_000)))
     drop_hidden(low)
 fewer(low, P["triangles"])
 

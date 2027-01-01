@@ -203,7 +203,7 @@ def find_hand(points, edges, surface, mine, wrist, tip, sign, fan=None):
         apart = ease((reach - 0.8 * size) / (0.35 * size))
         # A light mesh may have no point in one of these bands: the nearest few stand in.
         ball, middle, nail = (
-            p[np.abs(reach / size - at) < max(half, np.sort(np.abs(reach / size - at))[5])].mean(0)
+            p[np.abs(reach / size - at) <= max(half, np.sort(np.abs(reach / size - at))[5])].mean(0)
             for at, half in ((0.9, 0.15), (0.5, 0.1), (0, 0.12))
         )
         joints |= {"Thumb1": ball, "Thumb2": middle, "Thumb2End": nail}

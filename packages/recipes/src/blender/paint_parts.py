@@ -8,6 +8,7 @@ from pictures import (
     blur,
     extent,
     lay_out,
+    moved,
     sample,
     save_picture,
     spread,
@@ -146,6 +147,9 @@ if len(parts) > 40:
 belongs = nearest(own, parts)
 names = [name for name in ("front", "back", "left", "right") if IN.get(name + "_url")]
 
+if not names:
+    fail("give at least one picture: front_url, back_url, left_url or right_url")
+
 shots, overlap, tiles = [], {}, []
 best = np.zeros(len(own), np.float32)
 for name in names:
@@ -156,13 +160,13 @@ for name in names:
     view = View(sheets, place, name, 0, mask.shape, rows, cols)
 
     def fits(by, seen=view.have, wanted=mask):
-        slid = slide(seen, 0, by)
+        slid = moved(seen, by)
         return (slid & wanted).sum() / (slid | wanted).sum()
 
     # An arm or a tail drawn a little longer moves the picture's middle.
     aside = max(range(-72, 73, 4), key=fits)
     aside = max(range(aside - 3, aside + 4), key=fits)
-    have, depth, seen = (slide(a, 0, aside) for a in (view.have, view.depth, view.paint))
+    have, depth, seen = (moved(a, aside) for a in (view.have, view.depth, view.paint))
     across, up = view.x + aside, view.y
     overlap[name] = round(float((have & mask).sum() / (have | mask).sum()), 3)
     if overlap[name] < P["min_overlap"]:

@@ -287,6 +287,12 @@ def block(name, cuts, material=None, corner=0.3, bevel=0.003):
         for j in range(8)
     ]
     o = _add(name, points, [*faces, tuple(range(8)), tuple(last + j for j in range(8))], material)
+    shape = bmesh.new()  # a corner of 0 or 1 puts two points in one place
+    shape.from_mesh(o.data)
+    bmesh.ops.remove_doubles(shape, verts=shape.verts, dist=1e-6)
+    bmesh.ops.dissolve_degenerate(shape, edges=shape.edges, dist=1e-6)
+    shape.to_mesh(o.data)
+    shape.free()
     if bevel:
         soft = o.modifiers.new("soft", "BEVEL")
         soft.width, soft.segments = bevel, 2

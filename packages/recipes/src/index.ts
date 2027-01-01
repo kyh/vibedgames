@@ -61,9 +61,11 @@ const HANDLERS: Record<RecipeName, Handler> = {
   render: async (ctx) => await runBlender(ctx, "render"),
   "render-model": renderModel,
   repaint: async (ctx) => {
-    const { by_part } = RECIPES.repaint.input.pick({ by_part: true }).parse(ctx.params);
+    const { by_part, only_changes } = RECIPES.repaint.input
+      .pick({ by_part: true, only_changes: true })
+      .parse(ctx.params);
 
-    return await runBlender(ctx, by_part ? "paint-parts" : "repaint");
+    return await runBlender(ctx, by_part && !only_changes ? "paint-parts" : "repaint");
   },
   rig: async (ctx) => await runBlender(ctx, "rig"),
   "add-animations": async (ctx) => await runBlender(ctx, "add-animations"),

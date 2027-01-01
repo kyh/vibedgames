@@ -307,7 +307,8 @@ def find_joints(solid):
         # Stop at the first air above the joint: hair and hats hang over the shoulder.
         k = k[k >= solid.cellof(J[s + "Arm"])[2]]
         gap = np.nonzero(np.diff(k) > 1)[0]
-        tops.append(zs[k[gap[0]] if len(gap) else k[-1]])
+        edge = k[gap[:1]] if len(gap) else k[-1:]
+        tops.append(zs[edge[0]] if len(edge) else J[s + "Arm"][2])
         thick.append(solid.depth[solid.cellof(along(ways[s], 0.72))] * cell)
     pointed = np.mean([J[s + "Arm"][2] for s in SIDES])
     height = max(pointed, min(tops) - np.clip(min(thick), 0.025, 0.05))
