@@ -2,6 +2,7 @@ import { z } from "zod";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
+import { isAPIError } from "better-auth/api";
 
 import { getServerContext } from "#/auth/server.ts";
 import { leaveFor } from "#/lib/leave-for.ts";
@@ -28,17 +29,30 @@ const fetchConsent = createServerFn({ method: "GET" })
     }
 
     if (clientId === null || clientId === "") {
-      return { client: null, account: session.user.email };
+      return { failed: "invalid_client" as const };
     }
 
-    const client = await auth.api
-      .getOAuthClientPublic({ headers, query: { client_id: clientId } })
-      .catch(() => null);
+    try {
+      const client = await auth.api.getOAuthClientPublic({
+        headers,
+        query: { client_id: clientId },
+      });
 
-    return {
-      client: client ? { name: client.client_name ?? null, uri: client.client_uri ?? null } : null,
-      account: session.user.email,
-    };
+      return {
+        account: session.user.email,
+        clientName: client.client_name ?? null,
+        clientUri: client.client_uri ?? null,
+        failed: null,
+      };
+    } catch (error) {
+      if (isAPIError(error) && error.statusCode === 404) {
+        return { failed: "invalid_client" as const };
+      }
+
+      console.error("could not look up the app asking to connect", error);
+
+      return { failed: "server_error" as const };
+    }
   });
 
 const redirectHost = (uri?: string) => {
@@ -54,21 +68,21 @@ const redirectHost = (uri?: string) => {
 };
 
 const ConsentPage = () => {
-  const { client, account } = Route.useLoaderData();
+  const consent = Route.useLoaderData();
   const search = Route.useSearch();
 
   return (
     <AuthScreen>
-      {client ? (
+      {consent.failed === null ? (
         <OAuthConsent
-          clientName={client.name}
-          clientUri={client.uri}
+          clientName={consent.clientName}
+          clientUri={consent.clientUri}
           redirectHost={redirectHost(search.redirect_uri)}
           scopes={search.scope?.split(" ").filter(Boolean) ?? []}
-          account={account}
+          account={consent.account}
         />
       ) : (
-        <ConnectFailed code="invalid_client" />
+        <ConnectFailed code={consent.failed} />
       )}
     </AuthScreen>
   );

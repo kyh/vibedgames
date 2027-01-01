@@ -45,6 +45,8 @@ const EnterCode = ({ initialCode = "", notice }: { initialCode?: string; notice?
           autoComplete="off"
           variant="code"
           required
+          pattern=".*[A-Za-z0-9].*"
+          title="The code your terminal shows"
           aria-invalid={notice !== undefined}
           aria-describedby={notice === undefined ? undefined : "code-notice"}
           placeholder="ABCD2345"
@@ -86,7 +88,13 @@ export const DeviceApproval = ({ request }: { request: DeviceRequest }) => {
   }
 
   if (request.state !== "pending") {
-    return <EnterCode initialCode={request.userCode} notice={NOTICES[request.state]} />;
+    return (
+      <EnterCode
+        key={request.userCode}
+        initialCode={request.userCode}
+        notice={NOTICES[request.state]}
+      />
+    );
   }
 
   if (answered !== null) {

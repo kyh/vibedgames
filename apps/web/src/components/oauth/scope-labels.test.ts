@@ -14,10 +14,19 @@ describe("scopeLabelsOf", () => {
 
   test("puts what deletes or spends before what only reads", () => {
     assert.deepEqual(
-      scopeLabelsOf(["openid", "profile", "email", "credits:read", "generate", "games:write"]),
+      scopeLabelsOf([
+        "openid",
+        "profile",
+        "email",
+        "credits:read",
+        "credits:write",
+        "generate",
+        "games:write",
+      ]),
       [
         OAUTH_SCOPES["games:write"],
         OAUTH_SCOPES.generate,
+        OAUTH_SCOPES["credits:write"],
         OAUTH_SCOPES["credits:read"],
         "See your name, picture and email",
       ],
