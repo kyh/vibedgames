@@ -13,6 +13,7 @@ import {
 import { CartridgeShelf } from "#/components/discover/cartridge-shelf.tsx";
 import { useDock } from "#/components/dock/dock-provider.tsx";
 import { discoverSearchSchema, filterGames } from "#/components/game/data.ts";
+import { BrowsePage } from "#/components/site/site-page.tsx";
 import { TextFallback } from "#/components/site/text-fallback.tsx";
 import { discoverDoc } from "#/content/discover.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
@@ -50,10 +51,10 @@ const DiscoverPage = () => {
         doc={discoverDoc}
         note="Playing on this page needs JavaScript. Every game is also a standalone page you can open directly."
       />
-      <main className="px-4 pt-rail-text pb-36 md:px-rail-text">
+      <BrowsePage>
         <CartridgeShelf games={games} />
         {games.length === 0 && <NoMatches onClear={showAll} />}
-      </main>
+      </BrowsePage>
     </MotionConfig>
   );
 };

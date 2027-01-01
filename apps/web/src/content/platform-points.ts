@@ -1,28 +1,36 @@
 import type { Block } from "#/lib/doc.ts";
 
-/** What Vibedgames does for an agent, in points: the one wording for every page that explains it. */
+/** The three things an agent needs to build a AAA game, and where each comes from. */
 export const platformPoints = {
   items: [
     {
-      icon: "craft",
-      text: "Skills teach it the terms and the craft, so it knows what to aim for.",
-      title: "Your agent works like a studio",
+      scene: "vocabulary",
+      text: "Our skills teach it the words a studio uses, like hitstop and coyote time, and how to apply each one.",
+      title: "The right vocabulary",
     },
     {
-      icon: "make",
-      text: "Art, audio and 3D models, and then it plays the game to see what is wrong.",
-      title: "It makes more than code",
+      scene: "tools",
+      text: "Our MCP server and SDKs let it make art, audio and 3D models, add multiplayer, and playtest the result.",
+      title: "Tools to work with",
     },
     {
-      icon: "examples",
-      text: "[References](/references) give it effects and models to build on, and games to study.",
-      title: "It starts from finished examples",
-    },
-    {
-      icon: "setup",
-      text: "No engine to learn, no server to rent, no art pipeline to build.",
-      title: "You have nothing to assemble",
+      scene: "references",
+      text: "Our [library](/references) has finished effects and models to build on, and captures of games to study.",
+      title: "High quality references",
     },
   ],
   kind: "points",
 } satisfies Block;
+
+/** How the three arrive. */
+export const bundle = {
+  heading: "All three come in one install.",
+  text: "The plugin, the MCP server and the CLI each bring the skills, the tools and the library.",
+};
+
+/** What Vibedgames is, in the one wording every page that explains it uses. */
+export const platformBlocks: Block[] = [
+  { kind: "p", text: "To build AAA-quality games, an agent needs three things:" },
+  platformPoints,
+  { kind: "p", text: `${bundle.heading} ${bundle.text}` },
+];

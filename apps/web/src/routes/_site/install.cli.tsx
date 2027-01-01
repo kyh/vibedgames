@@ -4,7 +4,8 @@ import { TerminalIcon } from "lucide-react";
 import { Logo } from "@repo/ui/components/logo";
 
 import { SectionAction } from "#/components/site/section-action.tsx";
-import { CopyButton, Hero, LandingPage, Showcase, TitleChip } from "#/components/site/sections.tsx";
+import { CopyButton, LandingPage, Showcase, TitleChip } from "#/components/site/sections.tsx";
+import { Hero } from "#/components/site/site-page.tsx";
 import { installCli, installCliDoc } from "#/content/install.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
 import { headingId } from "#/lib/doc.ts";

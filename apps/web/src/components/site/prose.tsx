@@ -1,16 +1,8 @@
 import { cn } from "cn";
-import type { LucideIcon } from "lucide-react";
-import {
-  CheckIcon,
-  CopyIcon,
-  GraduationCapIcon,
-  PaletteIcon,
-  PlugIcon,
-  BlocksIcon,
-} from "lucide-react";
+import { CheckIcon, CopyIcon } from "lucide-react";
 import { useId } from "react";
 
-import type { Block, Card, InlineNode, Point } from "#/lib/doc.ts";
+import type { Block, Card, InlineNode } from "#/lib/doc.ts";
 import { parseInline } from "#/lib/doc.ts";
 import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
@@ -139,29 +131,6 @@ const Table = ({ block, tabIndex }: Focus & { block: Extract<Block, { kind: "tab
   );
 };
 
-const POINT_ICONS = {
-  craft: GraduationCapIcon,
-  examples: BlocksIcon,
-  make: PaletteIcon,
-  setup: PlugIcon,
-} satisfies Record<Point["icon"], LucideIcon>;
-
-const PointTile = ({ point, tabIndex }: Focus & { point: Point }) => {
-  const Icon = POINT_ICONS[point.icon];
-
-  return (
-    <li className={cn(CARD, "p-6")}>
-      <span className="bg-popover shadow-rim flex size-10 items-center justify-center rounded-xl">
-        <Icon aria-hidden className="text-foreground/80 size-4.5" />
-      </span>
-      <p className="type-display mt-5 text-xl/7">{point.title}</p>
-      <p className="text-muted-foreground mt-1 text-sm/5.5 text-balance">
-        <Text text={point.text} tabIndex={tabIndex} />
-      </p>
-    </li>
-  );
-};
-
 /** A card with a title and a line, all of it a link when it has somewhere to go. */
 export const CardTile = ({
   card,
@@ -251,21 +220,14 @@ export const Blocks = ({ blocks, tabIndex }: Focus & { blocks: Block[] }) => (
         return <Table key={key} block={block} tabIndex={tabIndex} />;
       }
 
-      if (block.kind === "points") {
+      if (block.kind === "points" || block.kind === "cards") {
         return (
-          <ul key={key} className="grid gap-3 sm:grid-cols-2">
-            {block.items.map((point) => (
-              <PointTile key={point.title} point={point} tabIndex={tabIndex} />
-            ))}
-          </ul>
-        );
-      }
-
-      if (block.kind === "cards") {
-        return (
-          <ul key={key} className="grid gap-3 sm:grid-cols-2">
-            {block.items.map((card) => (
-              <CardTile key={card.title} card={card} tabIndex={tabIndex} />
+          <ul key={key} className="text-foreground/70 list-disc space-y-2 pl-5">
+            {block.items.map(({ text, title }) => (
+              <li key={title}>
+                <strong className="text-foreground font-medium">{title}.</strong>{" "}
+                <Text text={text} tabIndex={tabIndex} />
+              </li>
             ))}
           </ul>
         );

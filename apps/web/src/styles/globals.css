@@ -17,6 +17,10 @@
   --font-mono: "VG5000", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   /* Code people read and copy. VG5000 is for labels. */
   --font-code: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --animate-drift: drift 50s linear infinite;
+  --animate-rise: rise 50s linear infinite;
+  --animate-shockwave: shockwave 2.4s var(--ease-smooth-out) infinite both;
+  --animate-spark: spark 2.4s var(--ease-smooth-out) infinite both;
   --spacing-rail: 3.75rem;
   --spacing-rail-text: 4.75rem;
   --color-claude: #d97757;
@@ -33,6 +37,39 @@
     0 0 0 1px rgb(0 0 0 / 0.14), 0 1px 1px -0.5px rgb(0 0 0 / 0.12),
     0 3px 3px -1.5px rgb(0 0 0 / 0.12), 0 6px 6px -3px rgb(0 0 0 / 0.1),
     0 12px 12px -6px rgb(0 0 0 / 0.08), 0 24px 48px -12px rgb(0 0 0 / 0.3);
+
+  @keyframes drift {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes rise {
+    to {
+      transform: translateY(-50%);
+    }
+  }
+  @keyframes shockwave {
+    from {
+      opacity: 1;
+      transform: scale(0.15);
+    }
+    70%,
+    to {
+      opacity: 0;
+      transform: scale(1);
+    }
+  }
+  @keyframes spark {
+    from {
+      opacity: 1;
+      transform: translateY(-20%) scaleY(1);
+    }
+    60%,
+    to {
+      opacity: 0;
+      transform: translateY(-550%) scaleY(0.3);
+    }
+  }
 }
 
 /* Every floating nav (rail, search dock, URL bar) is the same frosted glass,
@@ -49,6 +86,11 @@
 @utility type-display {
   @apply font-medium;
   letter-spacing: -0.03em;
+}
+
+/* A looping picture that runs the other way. */
+@utility direction-reverse {
+  animation-direction: reverse;
 }
 
 /* Clips below the box alone, however far its children reach the other ways. */

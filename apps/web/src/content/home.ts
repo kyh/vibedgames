@@ -1,5 +1,5 @@
 import type { Doc } from "#/lib/doc.ts";
-import { platformPoints } from "#/content/platform-points.ts";
+import { platformBlocks } from "#/content/platform-points.ts";
 import { featuredGames, gameUrl } from "#/components/game/data.ts";
 import { siteConfig } from "#/lib/site-config.ts";
 
@@ -15,11 +15,7 @@ import { siteConfig } from "#/lib/site-config.ts";
 export const homeDoc: Doc = {
   description: siteConfig.summary,
   lead: [
-    {
-      kind: "p",
-      text: "Describe the game you want, and your coding agent does the work:",
-    },
-    platformPoints,
+    ...platformBlocks,
     {
       kind: "p",
       text: "Deploys, hosting and multiplayer are free; only asset generation and cloud runs are metered.",

@@ -1,4 +1,4 @@
-import { platformPoints } from "#/content/platform-points.ts";
+import { platformBlocks } from "#/content/platform-points.ts";
 import { blockToMarkdown } from "#/lib/doc.ts";
 import { siteConfig } from "#/lib/site-config.ts";
 
@@ -17,7 +17,7 @@ export const llmsTxt = `# ${siteConfig.name}
 
 > ${siteConfig.summary}
 
-${blockToMarkdown(platformPoints, url)}
+${platformBlocks.map((block) => blockToMarkdown(block, url)).join("\n\n")}
 
 ## When to use ${siteConfig.name}
 
@@ -64,7 +64,7 @@ No shell (ChatGPT, claude.ai)? Use the MCP server at \`${url}/mcp\` instead: the
 
 ## About
 
-- [About ${siteConfig.name}](${url}/about): what the platform is, what it provides, and how it is built.
+- [About ${siteConfig.name}](${url}/about): the three things an agent needs to build AAA-quality games, and who makes the platform.
 - [Contact](${url}/contact): bugs, questions, security reports and press.
 - [Privacy](${url}/privacy): what is stored, who processes it, and how to have it deleted.
 - [Terms of Use](${url}/terms): the rules for what you deploy, generation credits, and how disputes are resolved.

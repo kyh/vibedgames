@@ -502,6 +502,7 @@ export const FLOWS = {
     files: [
       "apps/web/src/components/site/prose.tsx",
       "apps/web/src/routes/_site/docs.tsx",
+      "apps/web/src/routes/_site/about.tsx",
       "apps/web/src/routes/_site/contact.tsx",
       "apps/web/src/routes/_site/install.index.tsx",
     ],
@@ -513,8 +514,8 @@ export const FLOWS = {
       await page.waitForURL("**/docs#mcp-tools");
       const found = [await see(page, "Publish and manage games")];
       await page.getByRole("link", { exact: true, name: "About" }).click();
-      found.push(await see(page, "Your agent works like a studio"));
-      await page.getByRole("link", { exact: true, name: "Contact us" }).click();
+      found.push(await see(page, "The right vocabulary"));
+      await page.getByRole("link", { exact: true, name: "Contact" }).click();
 
       return [...found, await see(page, "Open an issue")];
     },

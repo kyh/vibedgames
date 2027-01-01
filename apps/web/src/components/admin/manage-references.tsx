@@ -28,7 +28,7 @@ export const ManageReferences = () => {
   const models = list.data?.references.filter(({ kind }) => kind === "model") ?? [];
 
   return (
-    <section aria-label="Manage references" className="w-full max-w-3xl space-y-6">
+    <section aria-label="Manage references" className="space-y-6">
       <CaptureUpload />
       <SkeletonReveal
         ready={list.data !== undefined || list.isError}

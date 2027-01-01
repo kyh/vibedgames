@@ -4,7 +4,8 @@ import { Logo } from "@repo/ui/components/logo";
 
 import { ClaudeIcon, CodexIcon, CursorIcon } from "#/components/ui/brand-icons.tsx";
 import { SectionAction } from "#/components/site/section-action.tsx";
-import { CopyButton, Hero, LandingPage, Showcase, TitleChip } from "#/components/site/sections.tsx";
+import { CopyButton, LandingPage, Showcase, TitleChip } from "#/components/site/sections.tsx";
+import { Hero } from "#/components/site/site-page.tsx";
 import { installMcp, installMcpDoc, MCP_URL } from "#/content/install.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
 import { headingId } from "#/lib/doc.ts";

@@ -18,8 +18,9 @@ import type { FeaturedGame } from "#/components/game/data.ts";
 import { featuredGames, gameUrl } from "#/components/game/data.ts";
 import { CARD, CardTile, Text } from "#/components/site/prose.tsx";
 import { SectionAction } from "#/components/site/section-action.tsx";
-import { SectionTitle, SitePage } from "#/components/site/site-page.tsx";
+import { CardGrid, SectionTitle, SitePage } from "#/components/site/site-page.tsx";
 import type { Landing, PromptCard, SetupOption } from "#/lib/landing.ts";
+import type { Card } from "#/lib/doc.ts";
 import { headingId } from "#/lib/doc.ts";
 import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
@@ -75,24 +76,6 @@ export const TitleChip = ({
   >
     {children}
   </span>
-);
-
-export const Hero = ({
-  title,
-  lead,
-  actions,
-}: {
-  title: React.ReactNode;
-  lead: string;
-  actions: React.ReactNode;
-}) => (
-  <header className="flex flex-col items-center text-center">
-    <h1 className="type-display text-4xl/[1.05] text-balance sm:text-5xl/[1.05]">{title}</h1>
-    <p className="text-muted-foreground mt-5 max-w-xl text-base/6 text-pretty">
-      <Text text={lead} />
-    </p>
-    <div className="mt-8 flex flex-wrap items-center justify-center gap-2">{actions}</div>
-  </header>
 );
 
 const SHOWCASE_SLUGS = new Set([
@@ -295,18 +278,13 @@ const Features = ({ features }: { features: Landing["features"] }) => (
         <Text text={features.intro} />
       </p>
     )}
-    <ul
-      className={cn(
-        "grid gap-3 sm:grid-cols-2",
-        features.cards.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3",
-      )}
-    >
+    <CardGrid columns={features.cards.length === 4 ? 4 : 3}>
       {features.cards.map((card) => (
         <CardTile key={card.title} card={card}>
           {card.tools && <ToolChips tools={card.tools} />}
         </CardTile>
       ))}
-    </ul>
+    </CardGrid>
   </Section>
 );
 
@@ -339,23 +317,27 @@ const PromptTile = ({ card }: { card: PromptCard }) => {
 
 const Prompts = ({ prompts }: { prompts: Landing["prompts"] }) => (
   <Section heading={prompts.heading} docHeading={prompts.docHeading}>
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <CardGrid columns={3}>
       {prompts.cards.map((card) => (
         <li key={card.prompt}>
           <PromptTile card={card} />
         </li>
       ))}
-    </ul>
+    </CardGrid>
   </Section>
 );
 
-const Trust = ({ trust }: { trust: Landing["trust"] }) => (
-  <Section heading={trust.heading} docHeading={trust.docHeading}>
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {trust.cards.map((card) => (
+const CardSection = ({
+  section,
+}: {
+  section: { heading: string; docHeading: string; cards: readonly Card[] };
+}) => (
+  <Section heading={section.heading} docHeading={section.docHeading}>
+    <CardGrid columns={4}>
+      {section.cards.map((card) => (
         <CardTile key={card.title} card={card} />
       ))}
-    </ul>
+    </CardGrid>
   </Section>
 );
 
@@ -501,7 +483,7 @@ export const LandingPage = ({
       {showcase}
       <Features features={landing.features} />
       <Prompts prompts={landing.prompts} />
-      <Trust trust={landing.trust} />
+      <CardSection section={landing.trust} />
       <Setup setup={landing.setup} actions={setupActions} />
       <Faq faq={landing.faq} />
     </main>

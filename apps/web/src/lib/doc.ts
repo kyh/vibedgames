@@ -4,8 +4,8 @@ import { siteConfig } from "#/lib/site-config.ts";
 export interface Point {
   title: string;
   text: string;
-  /** The picture beside it on a page; the markdown has none. */
-  icon: "craft" | "examples" | "make" | "setup";
+  /** The moving picture over it on a page; the markdown has none. */
+  scene: "references" | "tools" | "vocabulary";
 }
 
 /** One of a set of things to choose between: a name, what it is and, when it has a page, where. */

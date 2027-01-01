@@ -159,7 +159,7 @@ const GamesPage = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <section className="mx-auto max-w-3xl">
+      <section>
         <h1 className="sr-only">My games</h1>
 
         {list.isError && list.data === undefined ? (

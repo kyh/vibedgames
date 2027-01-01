@@ -12,7 +12,7 @@ import { installCliDoc, installMcpDoc } from "#/content/install.ts";
 import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
 import { llmsTxt } from "#/content/llms.ts";
 import { notFoundMarkdown } from "#/content/not-found.ts";
-import { platformPoints } from "#/content/platform-points.ts";
+import { bundle, platformPoints } from "#/content/platform-points.ts";
 import { privacyDoc } from "#/content/privacy.ts";
 import { SITEMAP_PATHS } from "#/content/site-map.ts";
 import { termsDoc } from "#/content/terms.ts";
@@ -223,6 +223,8 @@ test("every page that explains the platform gives the same points", () => {
     for (const point of platformPoints.items) {
       assert.ok(text.includes(`- **${point.title}** — `), point.title);
     }
+
+    assert.ok(text.includes(bundle.text), "the bundle");
   }
 });
 
