@@ -36,12 +36,13 @@ Take dimensions from straight-on views only. Perspective concept art gives shape
 | Simple creature or limb                  | A chain of points with radii: Skin modifier, then Subdivision                                                                             |
 | Roof, cloth, cladding, panel             | A flat grid with Solidify, so its edge has thickness                                                                                      |
 | Window, wheel arch, vent                 | Boolean with a hidden cutter, then Bevel                                                                                                  |
+| Door gap, hatch, hull plates             | Edges cut along the line, sunk into a groove: [`panel-seams.md`](../modules/panel-seams.md)                                               |
 | Tank tracks, stairs, rivets, fence       | Array, along a curve when it bends                                                                                                        |
 | Sign, fin, blade seen flat               | Its outline traced off the side view: read the subject's edge per row with numpy, as the silhouette script does, thin the points, extrude |
 | Rock, rubble                             | A displaced sphere, voxel Remesh, then Decimate                                                                                           |
 | Both halves of anything symmetrical      | Mirror about an empty at the world origin, not about the part's own origin                                                                |
 
-Bevel every hard edge the camera gets near: a perfectly sharp edge catches no light and reads as a placeholder. Wheels need 32–48 segments up close.
+Bevel every hard edge the camera gets near: a perfectly sharp edge catches no light and reads as a placeholder. `micro_bevel` in [`panel-seams.md`](../modules/panel-seams.md) does it for the whole object. Wheels need 32–48 segments up close.
 
 **Buildings are kits.** Make floor, wall, window wall, door wall, corner and roof pieces on one grid, with one wall thickness, and each piece's origin at its grid corner on the floor. Assemble a 2 × 2 room from them and look at every seam before making more pieces.
 
