@@ -1080,8 +1080,8 @@ const wins = $("#wins");
 const round = $("#round");
 const heroName = $("#name");
 const vitals = $("#vitals");
-const mine = $("#mine");
-const healthBar = $("#bar i");
+const reticle = $("#sight");
+const rangeLabel = $("#range");
 const warning = $("#danger");
 const escapeHint = $("#escape");
 const reserve = $("#reserve");
@@ -1165,9 +1165,9 @@ const ui = () => {
 
   setText(alive, `${living} left`);
   vitals.toggleAttribute("hidden", a.h <= 0);
-  $("#sight").toggleAttribute("hidden", !canAim());
-  setText($("#range"), `${sight.range.toFixed(1)} m`);
-  $("#sight").classList.toggle("focus", sight.focus);
+  reticle.toggleAttribute("hidden", !canAim());
+  setText(rangeLabel, `${sight.range.toFixed(1)} m`);
+  reticle.classList.toggle("focus", sight.focus);
 
   if (a.h <= 0) {
     freePointer();
@@ -1176,13 +1176,6 @@ const ui = () => {
   if (out && a.h > 0 && s.phase === "fight" && s.t - burnTime > 0.8) {
     burnTime = s.t;
     sound("burn", 0.9);
-  }
-
-  const health = String(Math.ceil(a.h));
-
-  if (mine.textContent !== health) {
-    mine.textContent = health;
-    healthBar.style.width = `${health}%`;
   }
 
   drawClock(s, sight.yaw);

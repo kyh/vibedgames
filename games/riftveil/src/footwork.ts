@@ -191,6 +191,7 @@ const leg = (root: T.Group, side: "Left" | "Right", name: Hero) => {
 export const footwork = (root: T.Group, name: Hero) => {
   const left = leg(root, "Left", name);
   const right = leg(root, "Right", name);
+  const position = new T.Vector3();
 
   let stable = false;
   let flying = false;
@@ -208,8 +209,10 @@ export const footwork = (root: T.Group, name: Hero) => {
       }
     },
     ground(hips: T.Object3D, weight: number) {
-      if (weight > 0) {
-        hips.position.z += weight * Math.min(left.clearance(), right.clearance());
+      if (weight > 0 && hips.parent) {
+        const drop = weight * Math.min(left.clearance(), right.clearance());
+        hips.getWorldPosition(position).y -= drop;
+        hips.position.copy(hips.parent.worldToLocal(position));
       }
     },
     solve(stride: Stride, spell: Spell) {

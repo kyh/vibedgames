@@ -78,8 +78,7 @@ export const bodyReaction = (model: T.Object3D, clip: T.AnimationClip) => {
     arc.setFromUnitVectors(local, target.applyQuaternion(rotation));
     rotation.copy(arm.quaternion).multiply(arc);
     arm.quaternion.slerp(rotation, weight);
-    arc.setFromAxisAngle(local.set(0, 0, 1), side * (far ? 0.29 : 0.59));
-    elbow.quaternion.slerp(arc, weight);
+    elbow.rotateZ(side * (far ? 0.29 : 0.59) * weight);
   };
 
   const lunge = (dodge: Dodge, free: number) => {

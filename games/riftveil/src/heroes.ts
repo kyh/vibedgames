@@ -6,8 +6,8 @@ export const markDuration = (kind: string) => {
   return kind === "vortex" ? 0.65 : 0.84;
 };
 
-const spell = (
-  kind: string,
+const spell = <Kind extends string>(
+  kind: Kind,
   name: string,
   radius: number,
   cooldown: number,
@@ -26,6 +26,18 @@ const frost = spell("frost", "Frost", 6, 5.5, 0x70_f2_ff, "Repel, slow for 2s an
 const ward = spell("ward", "Ward", 0, 7, 0xb3_ec_ff, "Cleanse and shield for 0.8s");
 const rush = spell("rush", "Rush", 0, 4.2, 0xff_c4_6b, "Surge across a long gap");
 const blink = spell("blink", "Blink", 0, 4, 0x9d_bd_ff, "Teleport up to 5 m through cover");
+
+export const isGroundSpell = (kind: string) =>
+  kind === storm.kind || kind === meteor.kind || kind === vortex.kind;
+
+/** Room snapshots encode a ground spell by its pull flag and strike delay. */
+export const markedSpell = ({ pull, duration }: { pull: boolean; duration: number }) => {
+  if (pull) {
+    return vortex;
+  }
+
+  return duration > 1 ? meteor : storm;
+};
 
 export const heroes = [
   {
@@ -147,6 +159,12 @@ export const kitCount = kits.length;
 
 export const heroIndex = (kit: number) => kits[kit]?.hero ?? 0;
 export const heroFor = (kit: number) => heroes[heroIndex(kit)] ?? heroes[0];
+
+export const spellSlots = (kit: number) => {
+  const order = kits[kit];
+
+  return order ? [order.q, order.e, order.r] : [0, 1, 2];
+};
 
 export const kitForSpells = (hero: number, q: number, e: number, r: number) => {
   const kit = kits.findIndex((k) => k.hero === hero && k.q === q && k.e === e && k.r === r);

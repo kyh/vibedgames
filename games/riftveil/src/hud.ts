@@ -1,7 +1,7 @@
 import { at, upgradeSlots } from "./sim.ts";
 import type { Game, Fighter } from "./sim.ts";
 import { groundThreat } from "./threat.ts";
-import { spellsFor } from "./heroes.ts";
+import { markedSpell, spellsFor } from "./heroes.ts";
 
 const element = (selector: string) => {
   const node = document.querySelector<HTMLElement>(selector);
@@ -101,10 +101,15 @@ const showEffects = (fighter: Fighter) => {
 const wound = element("#wound");
 const incoming = element("#incoming");
 const lost = element("#lost");
+const healthBar = element("#bar i");
+const healthLabel = element("#mine");
 let impact: Game["events"][number] | undefined;
 let trailHealth = 100;
 
 const damageFeedback = (s: Game, health: number, yaw: number) => {
+  setText(healthLabel, String(Math.ceil(health)));
+  healthBar.style.width = `${health}%`;
+
   const event = impact;
   const age = event && s.phase === "fight" ? Math.max(0, s.t - event.t) : 1;
 
@@ -188,8 +193,7 @@ const warn = (s: Game, me: number, player: Fighter) => {
     return;
   }
 
-  const strike = mark.duration > 1 ? "Meteor" : "Storm";
-  setText(threatName, mark.pull ? "Vortex" : strike);
+  setText(threatName, markedSpell(mark).name);
   setText(threatTime, `${(Math.ceil(mark.life * 10) / 10).toFixed(1)}s`);
   fuse.style.transform = `scaleX(${mark.life / mark.duration})`;
 

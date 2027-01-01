@@ -44,6 +44,10 @@ const driftingShards = (scene: T.Scene, rock: T.MeshStandardMaterial) => {
   scene.add(shards);
 
   return (time: number, dt: number) => {
+    if (dt === 0) {
+      return;
+    }
+
     for (const [i, { position, rotation, scale, height }] of poses.entries()) {
       position.y = height + sin(time + i) * bob;
       rotation.y += dt * 0.14;

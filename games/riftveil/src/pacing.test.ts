@@ -35,6 +35,7 @@ test("drop the mirror first, hold steady through mixed frame times, then restore
   assert.equal(budget.scale, 1);
   run(budget, 60, 30);
   assert.equal(budget.scale, 0.86);
+  assert.equal(budget.overloaded, false);
 
   for (let i = 0; i < 8; i += 1) {
     run(budget, 72, 60);
@@ -53,10 +54,12 @@ test("sustained overload reaches a bounded floor and stable fast frames recover"
   const budget = frameBudget();
   run(budget, 30, 8);
   assert.equal(budget.scale, 0.73);
+  assert.equal(budget.overloaded, true);
   budget.clear();
   run(budget, 30, 60);
   assert.equal(budget.scale, 0.73);
   run(budget, 1800, 120);
+  assert.equal(budget.overloaded, false);
   assert.equal(budget.scale, 1);
   assert.ok(budget.mirror);
 });
@@ -71,15 +74,62 @@ test("simultaneous impacts use a bounded shared mesh that clears between matches
   assert.ok(mesh instanceof T.InstancedMesh);
   assert.equal(mesh.count, 20);
   assert.equal(scene.children.length, 1);
-  pool.emit(0, 1, 2, 0xff_ff_ff, 1024);
+  pool.emit(0, 1, 2, 0xff_ff_ff, 414);
   pool.update(0.01);
-  assert.equal(mesh.count, mesh.instanceMatrix.count);
+  assert.equal(mesh.count, 224);
+  assert.equal(mesh.instanceMatrix.count, 224);
   pool.update(1);
   assert.equal(mesh.count, 0);
-  pool.emit(0, 0, 0, 0, 5);
+  pool.emit(10, 0, 0, 0, 210, 0);
+  pool.update(0.1);
+  pool.emit(20, 0, 0, 0, 14, 0);
+  pool.emit(30, 0, 0, 0, 14, 0);
+  pool.update(0.01);
+  const matrix = new T.Matrix4();
+
+  const origins = Array.from({ length: mesh.count }, (_, i) => {
+    mesh.getMatrixAt(i, matrix);
+
+    return matrix.elements[12];
+  });
+
+  assert.equal(origins.filter((x) => x === 10).length, 196);
+  assert.equal(origins.filter((x) => x === 20).length, 14);
+  assert.equal(origins.filter((x) => x === 30).length, 14);
+
   pool.reset();
   pool.update(0.02);
   assert.equal(mesh.count, 0);
+});
+
+test("half a turn separates opposite sparks and expired slots can be reused", (t) => {
+  const scene = new T.Scene();
+  const pool = sparkPool(scene, new T.IcosahedronGeometry());
+  const mesh = at(scene.children, 0);
+  assert.ok(mesh instanceof T.InstancedMesh);
+  let turn = 0.25;
+  t.mock.method(Math, "random", () => turn);
+  pool.emit(0, 0, 0, 0, 1);
+  turn = 0.75;
+  pool.emit(0, 0, 0, 0, 1);
+  pool.update(0.1);
+  const matrix = new T.Matrix4();
+
+  const position = (i: number) => {
+    mesh.getMatrixAt(i, matrix);
+
+    return new T.Vector3().setFromMatrixPosition(matrix);
+  };
+
+  assert.ok(Math.abs(position(0).x) < 1e-6 && position(0).z > 0);
+  assert.ok(Math.abs(position(1).x) < 1e-6 && position(1).z < 0);
+  pool.update(0.25);
+  assert.equal(mesh.count, 1);
+  pool.emit(4, 0, 0, 0, 1);
+  pool.update(0.01);
+  assert.equal(mesh.count, 2);
+  assert.ok(position(0).z < 0);
+  assert.equal(position(1).x, 4);
 });
 
 const battle = () => {

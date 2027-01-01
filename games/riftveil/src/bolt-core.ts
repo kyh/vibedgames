@@ -148,8 +148,8 @@ export const boltCore = (
     uniforms,
     vertexShader,
     fragmentShader,
-    transparent: wind,
-    depthWrite: !wind,
+    transparent: true,
+    depthWrite: false,
   });
 
   const core = new T.Mesh(geometry, material);

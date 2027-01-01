@@ -13,7 +13,7 @@ import { skyline } from "./skyline.ts";
 import { polish } from "./polish.ts";
 import { radiance } from "./radiance.ts";
 import { motes } from "./motes.ts";
-import { contactStroke } from "./brush.ts";
+import { contactPool } from "./brush.ts";
 import { boltFlight, handCast } from "./launch.ts";
 import type { HandCast } from "./launch.ts";
 import { invocation } from "./invocation.ts";
@@ -21,7 +21,7 @@ import { streamers } from "./streamers.ts";
 import { monuments } from "./monuments.ts";
 import { jumpHeight, jumpTime, obstruction } from "./arena.ts";
 import { accretion, molten } from "./surge.ts";
-import { heroes, heroIndex, spellsFor } from "./heroes.ts";
+import { heroes, heroIndex, markedSpell, spellsFor } from "./heroes.ts";
 import { impact } from "./impacts.ts";
 import { hitBurst } from "./hit.ts";
 import { hitTime } from "./reaction.ts";
@@ -32,6 +32,7 @@ import type { Fighter, Game } from "./sim.ts";
 import { fighter, palette } from "./regalia.ts";
 import { asset } from "./asset.ts";
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const { sin, cos, random: r, PI } = Math;
 const color = palette;
@@ -44,18 +45,11 @@ if (!(world instanceof HTMLCanvasElement) || !hud) {
   throw new Error("Missing arena canvas or HUD");
 }
 
-const panels = [
-  "#spells",
-  "#escape",
-  "#roster",
-  "#radar",
-  "#style",
-  "#notice",
-  "#intel",
-  "#threat",
-].map((selector) => document.querySelector(selector));
+const panels = document.querySelectorAll<HTMLElement>(
+  "#spells, #escape, #roster, #radar, #style, #notice, #intel, #threat",
+);
 
-let bounds: DOMRect[] = [];
+const bounds: DOMRect[] = [];
 
 const coveredLabel = (x: number, y: number) =>
   bounds.some(
@@ -77,6 +71,9 @@ const renderer = new T.WebGLRenderer({
 watchContextLoss(world);
 
 const scene = new T.Scene();
+
+scene.matrixWorldAutoUpdate = false;
+
 const cam = new T.PerspectiveCamera(56, 1, 0.05, 175);
 
 cam.layers.enable(detailLayer);
@@ -87,7 +84,7 @@ const resize = () => {
   const full = Math.min(devicePixelRatio, 1.6, (mobile ? 960 : 1500) / innerWidth);
   const severe = mobile ? 640 : 720;
   const normal = mobile ? 780 : 960;
-  const floorPixels = budget.scale < 0.8 ? severe : normal;
+  const floorPixels = budget.overloaded ? severe : normal;
   const minimum = floorPixels / Math.max(innerWidth, innerHeight);
   const ratio = Math.min(full, Math.max(minimum, budget.scale * full));
 
@@ -118,12 +115,12 @@ const mesh = <G extends T.BufferGeometry, M extends T.Material>(
   return a;
 };
 
-const flat = (c: number) => new T.MeshBasicMaterial({ color: c, side: T.DoubleSide });
+const flat = (c: number) =>
+  new T.MeshBasicMaterial({ color: c, side: T.DoubleSide, forceSinglePass: true });
 
 const texture = async (name: string) => {
   const m = await new T.TextureLoader().loadAsync(asset(`${name}.png`));
   m.colorSpace = T.SRGBColorSpace;
-  m.anisotropy = 8;
 
   return m;
 };
@@ -135,6 +132,14 @@ scene.fog = new T.FogExp2(0x50_5d_89, 0.032);
 const skyTime = { value: 0 };
 
 const dome = mesh(new T.CylinderGeometry(70, 70, 82, 96, 1, true), skyMaterial(sky, skyTime));
+
+dome.renderOrder = 2;
+
+stone.anisotropy = mobile ? 1 : 4;
+
+stone.wrapS = T.RepeatWrapping;
+
+stone.wrapT = T.RepeatWrapping;
 
 sky.wrapS = T.MirroredRepeatWrapping;
 
@@ -157,6 +162,8 @@ const floor = mesh(
     color: 0x93_a2_b8,
   }),
 );
+
+floor.renderOrder = 1;
 
 floor.rotation.x = -PI / 2;
 
@@ -212,19 +219,30 @@ rim.position.set(-5, 3, 4);
 
 scene.add(rim);
 
-const ring = (c: number, y = 0.03, inner = 0.97) => {
-  const a = mesh(new T.RingGeometry(inner, 1, 100), flat(c));
+const waveRing = new T.RingGeometry(0.97, 1, 100);
+const jumpRing = new T.RingGeometry(0.94, 1, 100);
+
+const sealGeometry = mergeGeometries(
+  [1, 0.81, 0.925, 0.925].map((scale, j) =>
+    new T.RingGeometry(0.975, 1, j < 2 ? 64 : 4).scale(scale, scale, 1).rotateZ(j * 0.8),
+  ),
+);
+
+const sharedRings = new Set<object>([waveRing, jumpRing, sealGeometry]);
+
+const ring = (c: number, geometry: T.BufferGeometry = waveRing) => {
+  const a = mesh(geometry, flat(c));
   a.rotation.x = -PI / 2;
-  a.position.y = y;
+  a.material.transparent = true;
 
   return a;
 };
 
-const edge = ring(0xff_c4_79);
+const edge = mesh(new T.RingGeometry(0.994, 1, 160), flat(0xff_c4_79));
 
-edge.geometry.dispose();
+edge.rotation.x = -PI / 2;
 
-edge.geometry = new T.RingGeometry(0.994, 1, 160);
+edge.position.y = 0.03;
 
 const flareLight = new T.PointLight(0x91_e8_ff, 0, 8);
 
@@ -313,7 +331,6 @@ rock.onBeforeCompile = (shader) => {
   );
 };
 
-const geo = new T.IcosahedronGeometry(1);
 const driftSpire = skyline(scene, rock, tex);
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -368,19 +385,21 @@ const units = palette.map((c, i) => {
 
     const { actor } = model;
 
-    if (avatar && actor !== avatar) {
+    if (actor === avatar) {
+      return;
+    }
+
+    if (avatar) {
       avatar.root.visible = false;
     }
 
-    if (actor !== avatar) {
-      status.bind(actor.root);
-      shadow.bind(actor.root);
-      steps.clear();
-      flash = 0;
-      launch = undefined;
-      ({ details } = model);
-      avatar = actor;
-    }
+    status.bind(actor.root);
+    shadow.bind(actor.root);
+    steps.clear();
+    flash = 0;
+    launch = undefined;
+    ({ details } = model);
+    avatar = actor;
   };
 
   const updateDetail = (a: Fighter, follow: number) => {
@@ -457,6 +476,7 @@ const units = palette.map((c, i) => {
   );
 
   base.layers.set(detailLayer);
+  base.scale.setScalar(0.67);
   base.rotation.x = -PI / 2;
   base.renderOrder = 5;
 
@@ -485,6 +505,40 @@ const units = palette.map((c, i) => {
   hud.append(tag);
   let lastHp = 0;
   tag.style.color = `#${new T.Color(c).getHexString()}`;
+
+  const anchor = new vec();
+
+  const placeLabel = (a: Fighter, viewer: Fighter, health: readonly number[]) => {
+    const p = anchor.set(a.x, 2.19 + jumpHeight(a.air, a.airStart), a.z).project(cam);
+    const x = ((1 + p.x) * innerWidth) / 2;
+    const y = ((1 - p.y) * innerHeight) / 2;
+
+    const hidden =
+      p.z > 1 ||
+      p.z < 0 ||
+      Math.abs(p.x) > 1 ||
+      p.y > 0.73 ||
+      p.y < -1 ||
+      coveredLabel(x, y) ||
+      obstruction(viewer, a, health) >= 0 ||
+      obstruction(cam.position, a, health, 0.15) >= 0;
+
+    if (tag.toggleAttribute("hidden", hidden)) {
+      return;
+    }
+
+    tag.style.translate = `${x}px ${y}px`;
+
+    for (const { name, mark } of badges) {
+      mark.toggleAttribute("hidden", a[name] <= 0);
+    }
+
+    if (lastHp !== a.h) {
+      tag.style.setProperty("--hp", `${a.h}%`);
+      tag.classList.toggle("low", a.h <= 25);
+      lastHp = a.h;
+    }
+  };
 
   return {
     prepare,
@@ -545,9 +599,12 @@ const units = palette.map((c, i) => {
         return;
       }
 
-      bubble.position.set(a.x, 1.08 + jumpHeight(a.air, a.airStart), a.z);
-      ward.value = a.ward;
-      bubble.rotation.y = t * 0.85;
+      if (bubble.visible) {
+        bubble.position.set(a.x, 1.08 + jumpHeight(a.air, a.airStart), a.z);
+        ward.value = a.ward;
+        bubble.rotation.y = t * 0.85;
+      }
+
       const glowAmount = reducedMotion.matches ? flash * 0.42 : flash;
       pulse.copy(hitColor).multiplyScalar(glowAmount * 0.91);
       flash = Math.max(0, flash - dt * 5);
@@ -561,36 +618,14 @@ const units = palette.map((c, i) => {
 
       local.value = Number(i === follow);
       base.position.set(a.x, 0.025, a.z);
-      base.scale.setScalar(0.67);
       status.draw(a, dt, t + i * 0.627, reducedMotion.matches);
       shadow.place(a.x, a.z);
       steps.draw(a, dt, reducedMotion.matches);
 
-      const p = new vec(a.x, 2.19 + jumpHeight(a.air, a.airStart), a.z).project(cam);
-
-      const hidden =
-        follow === i ||
-        obstruction(viewer, a, health) >= 0 ||
-        obstruction(cam.position, a, health, 0.15) >= 0 ||
-        coveredLabel(((1 + p.x) * innerWidth) / 2, ((1 - p.y) * innerHeight) / 2) ||
-        p.z > 1 ||
-        p.z < 0 ||
-        Math.abs(p.x) > 1 ||
-        p.y > 0.73;
-
-      if (!tag.toggleAttribute("hidden", hidden)) {
-        tag.style.top = `${(1 - p.y) * 50}%`;
-        tag.style.left = `${(1 + p.x) * 50}%`;
-
-        for (const { name, mark } of badges) {
-          mark.toggleAttribute("hidden", a[name] <= 0);
-        }
-
-        if (lastHp !== a.h) {
-          tag.style.setProperty("--hp", `${a.h}%`);
-          tag.classList.toggle("low", a.h <= 25);
-          lastHp = a.h;
-        }
+      if (i === follow) {
+        tag.toggleAttribute("hidden", true);
+      } else {
+        placeLabel(a, viewer, health);
       }
     },
   };
@@ -616,39 +651,29 @@ const remove = (a: T.Object3D) => {
       m.material.dispose();
     }
 
-    if (m instanceof T.Mesh && m.geometry instanceof T.BufferGeometry && m.geometry !== geo) {
+    if (
+      m instanceof T.Mesh &&
+      m.geometry instanceof T.BufferGeometry &&
+      !sharedRings.has(m.geometry)
+    ) {
       m.geometry.dispose();
     }
   });
 };
 
-const debris = sparkPool(scene, geo);
+const debris = sparkPool(scene, new T.IcosahedronGeometry(1));
+const contacts = contactPool(scene);
 
 const showSeal = (x: number, z: number, c: number) => {
-  const seal = new T.Group();
-  scene.add(seal);
+  const seal = ring(c, sealGeometry);
   seal.position.set(x, 0.074, z);
-  seal.rotation.x = -PI / 2;
-
-  const bands: T.Material[] = [];
-
-  for (const [j, scale] of [1, 0.81, 0.925, 0.925].entries()) {
-    const band = mesh(new T.RingGeometry(0.975, 1, j < 2 ? 64 : 4), flat(c), seal);
-    band.scale.setScalar(scale);
-    bands.push(band.material);
-    band.rotation.z = j * 0.8;
-    band.material.transparent = true;
-    band.material.blending = T.AdditiveBlending;
-    band.material.depthWrite = false;
-  }
+  seal.material.blending = T.AdditiveBlending;
+  seal.material.depthWrite = false;
 
   effect(seal, 0.6, (t) => {
     seal.scale.setScalar(1.6 * Math.sqrt(t));
     seal.rotation.z = t * 1.2;
-
-    for (const material of bands) {
-      material.opacity = 1 - t;
-    }
+    seal.material.opacity = 1 - t;
   });
 };
 
@@ -656,7 +681,6 @@ const showWaves = (x: number, z: number, c: number, k: string, hit: boolean) => 
   if (k === "dash") {
     for (let j = 0; j < 3; j += 1) {
       const arc = ring(c);
-      arc.material.transparent = true;
       arc.position.set(x, 0.28 + j * 0.38, z);
       effect(arc, 0.35 + j * 0.08, (t) => {
         arc.scale.setScalar(1.3 * Math.sqrt(t));
@@ -667,9 +691,8 @@ const showWaves = (x: number, z: number, c: number, k: string, hit: boolean) => 
   }
 
   if (hit) {
-    const wave = ring(c, 0.15);
+    const wave = ring(c);
     wave.position.set(x, 0.13, z);
-    wave.material.transparent = true;
     effect(wave, 0.42, (t) => {
       wave.scale.setScalar(1.8 * (1 - (1 - t) ** 3));
       wave.material.opacity = 1 - t;
@@ -726,13 +749,7 @@ const showRelease = (cast: HandCast, elapsed: number, local: boolean, fired: boo
       continue;
     }
 
-    const streak = contactStroke(cast.origin, hit, cast.tint);
-    scene.add(streak);
-    effect(streak, 0.088, (t) => {
-      const width = (reducedMotion.matches ? 0.35 : 0.78) * (1 - t) ** 2;
-      streak.scale.x = width;
-      streak.scale.y = width;
-    });
+    contacts.emit(cast.origin, hit, cast.tint);
   }
 
   cast.contacts.length = 0;
@@ -909,9 +926,8 @@ const terrainEffect = (e: Game["events"][number], a: Fighter) => {
 
   if (k === "doubleJump") {
     const lift = Math.max(0.22, a.airStart);
-    const gust = ring(0xa9_fc_ff, lift, 0.94);
+    const gust = ring(0xa9_fc_ff, jumpRing);
     gust.position.set(x, lift, z);
-    gust.material.transparent = true;
     effect(gust, 0.35, (u) => {
       gust.scale.setScalar(0.32 + 0.95 * Math.sqrt(u));
       gust.position.y = lift - u * 0.31;
@@ -1105,6 +1121,7 @@ export const reset = () => {
   kick.setScalar(0);
   recentHits.clear();
   debris.reset();
+  contacts.reset();
   budget.clear();
 
   for (const unit of units) {
@@ -1126,15 +1143,16 @@ export const reset = () => {
 
 type Spell = Game["shots"][number] | Game["marks"][number];
 
-const charge = (parent: T.Group, mark: Game["marks"][number], c: number) => {
+const charge = (parent: T.Group, kind: string, c: number) => {
   const body = new T.Group();
   parent.add(body);
-  const meteor = mark.duration > 1;
+  const meteor = kind === "meteor";
+  const pull = kind === "vortex";
   const halo = glow(c, meteor ? 5 : 3, body);
   halo.material.opacity = 0.75;
 
   const fire = meteor ? streamers(body, c, 8, 1) : null;
-  const orbit = mark.pull ? accretion(body) : null;
+  const orbit = pull ? accretion(body) : null;
 
   if (meteor) {
     mesh(new T.IcosahedronGeometry(1.21, 3), molten(), body);
@@ -1157,7 +1175,7 @@ const charge = (parent: T.Group, mark: Game["marks"][number], c: number) => {
   const center = new vec();
 
   return (life: number, t: number) => {
-    body.rotation.y = mark.pull ? 0 : t * 6;
+    body.rotation.y = pull ? 0 : t * 6;
 
     if (fire) {
       fire.age.value = t;
@@ -1169,14 +1187,14 @@ const charge = (parent: T.Group, mark: Game["marks"][number], c: number) => {
 
     if (meteor) {
       body.position.set(-life * 4, 1 + life * life * 11, life * 2);
-    } else if (mark.pull) {
+    } else if (pull) {
       body.position.y = 3.26 + life * 0.42;
     } else {
       body.position.y = 4 + life * 4;
     }
 
     center.addVectors(parent.position, body.position);
-    const size = mark.pull ? 1.05 - life * 0.49 : 1;
+    const size = pull ? 1.05 - life * 0.49 : 1;
     body.scale.setScalar(size * T.MathUtils.smoothstep(center.distanceTo(cam.position), 1, 4.5));
   };
 };
@@ -1225,14 +1243,6 @@ const dissipate = (o: T.Group, opacity: { value: number }, c: number) => {
 
 const makeSpell = (q: Spell, caster: Fighter, reflected: boolean) => {
   const o = new T.Group();
-  const spells = spellsFor(caster.kit);
-
-  const c =
-    ("vx" in q
-      ? (spellColors.get(q.kind ?? "flare") ?? spells[0].color)
-      : spells.find((v) => v.radius === q.radius && (v.kind === "vortex") === q.pull)?.color) ??
-    at(color, q.i);
-
   scene.add(o);
   const source = reflected ? undefined : at(units, q.i).source(q.id);
 
@@ -1240,6 +1250,7 @@ const makeSpell = (q: Spell, caster: Fighter, reflected: boolean) => {
     const live = source && q.life > 1.65 - 0.13 ? source : undefined;
     const flight = boltFlight(live);
     const style = q.kind ?? "flare";
+    const c = spellColors.get(style) ?? spellsFor(caster.kit)[0].color;
     const wind = style === "gale";
     const pool = spill(o, c, 1.62, -1.094);
     pool.scale.y = 1.6;
@@ -1263,10 +1274,6 @@ const makeSpell = (q: Spell, caster: Fighter, reflected: boolean) => {
         if (wind) {
           dissipate(o, tailFlow.opacity, c);
         } else {
-          if (tailFlow.core) {
-            tailFlow.core.visible = false;
-          }
-
           effect(o, 0.135, (u) => {
             tailFlow.opacity.value = (1 - u) ** 2;
             o.scale.z = 1 - 0.58 * u;
@@ -1296,10 +1303,10 @@ const makeSpell = (q: Spell, caster: Fighter, reflected: boolean) => {
     };
   }
 
-  const sigil = omen(o, q.radius, c, q.duration > 1, q.pull);
-  const windup = charge(o, q, c);
-  const element = q.duration > 1 ? "meteor" : "storm";
-  const arc = invocation(o, c, q.pull ? "vortex" : element);
+  const { kind, color: tint } = markedSpell(q);
+  const sigil = omen(o, q.radius, tint, kind === "meteor", q.pull);
+  const windup = charge(o, kind, tint);
+  const arc = invocation(o, tint, kind);
 
   return {
     o,
@@ -1326,13 +1333,15 @@ const makeSpell = (q: Spell, caster: Fighter, reflected: boolean) => {
 
 const objects = new Map<number, ReturnType<typeof makeSpell>>();
 
+const liveSpells = new Set<number>();
+
 const showSpells = (s: Game, t: number, follow: number) => {
-  const live = new Set<number>();
+  liveSpells.clear();
   let nearest = 169;
   shotLight.intensity = 0;
 
   for (const q of [...s.shots, ...s.marks]) {
-    live.add(q.id);
+    liveSpells.add(q.id);
     let spell = objects.get(q.id);
 
     if (!spell || spell.owner !== q.i) {
@@ -1362,7 +1371,7 @@ const showSpells = (s: Game, t: number, follow: number) => {
   }
 
   for (const [id, spell] of objects) {
-    if (!live.has(id)) {
+    if (!liveSpells.has(id)) {
       spell.finish();
       objects.delete(id);
     }
@@ -1446,7 +1455,13 @@ export const draw = (
 
   updateCamera(s, player, a, t, dt, look);
   updateCover(s.coverHp, cam, a);
-  bounds = panels.flatMap((panel) => (panel ? [panel.getBoundingClientRect()] : []));
+  bounds.length = 0;
+
+  for (const panel of panels) {
+    if (panel.hidden === false) {
+      bounds.push(panel.getBoundingClientRect());
+    }
+  }
 
   edge.scale.setScalar(s.r);
   arenaSize.value = s.r;
@@ -1476,6 +1491,8 @@ export const draw = (
     }
   }
 
+  contacts.beginFrame(dt, reducedMotion.matches);
+
   for (const [i, o] of units.entries()) {
     o.draw(s.p[i], dt, t, follow, s.coverHp, a);
   }
@@ -1502,8 +1519,9 @@ export const draw = (
     resize();
   }
 
+  scene.updateMatrixWorld();
   reflect(budget.mirror, dt);
-  lightArena(reducedMotion.matches);
+  lightArena(reducedMotion.matches, budget.overloaded);
 };
 
 const studio = new T.Scene();

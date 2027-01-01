@@ -2,7 +2,7 @@
 
 ## Automated combat
 
-The suite now includes 173 tests covering combat, motion, presentation, shoulder deformation and rendering. Across six fighters the tests equip all 720 ordered kits and exercise each of the 2,160 possible Q, E and R casts, including their cooldowns and effects. The simulation tests cover manual aim, grazing hits, projectile impact order, misses, stationary dash, ground targeting and spectator handoff. They cover simultaneous dash priority, reflection, knockback and recovery, round and match progression, draw replay, eight independent seats, multi-target Nova, all possible winners, bot leading and upgrade persistence. A reviewer also ran a 17-round progression and verified bystander interception.
+The suite now includes 186 tests covering combat, motion, presentation, shoulder deformation and rendering. Across six fighters the tests equip all 720 ordered kits and exercise each of the 2,160 possible Q, E and R casts, including their cooldowns and effects. The simulation tests cover manual aim, grazing hits, projectile impact order, misses, stationary dash, ground targeting and spectator handoff. They cover simultaneous dash priority, reflection, knockback and recovery, round and match progression, draw replay, eight independent seats, multi-target Nova, all possible winners, bot leading and upgrade persistence. A reviewer also ran a 17-round progression and verified bystander interception.
 
 ## Elemental effects
 
@@ -14,11 +14,13 @@ The suite now includes 173 tests covering combat, motion, presentation, shoulder
 
 Separate effects can coexist. A second application of the same effect refreshes the duration up to the longer of the two timers. Burn keeps its tick schedule. Ward clears all three. Knockouts and new rounds reset the timers.
 
-The simulation tests check actual hits, overlapping burns, reflected damage, lethal ticks, immunity, cleansing, guest prediction, host transfer and round resets. A separate run completed five eight-bot matches over 27 rounds with 145 simulated host transfers through serialized game state. The three-slot build uses room version 6. Clients send five input buttons and cooldowns and can choose one of four upgrades.
+The simulation tests check actual hits, overlapping burns, reflected damage, lethal ticks, immunity, cleansing, guest prediction, host transfer and round resets. A separate run completed five eight-bot matches over 27 rounds with 145 simulated host transfers through serialized game state. The three-slot build uses room version 6. Clients send five input buttons and can choose one of four upgrades. The host computes cooldowns and sends them to clients in world snapshots.
 
-Chromium tests verified that the three HUD countdowns appeared together and cleared at 960 × 540, 390 × 844 and 844 × 390. The eight-fighter render check covers simultaneous conditions, including two copies of a fighter with independent materials.
+Chromium tests verified that the three HUD countdowns appeared together and cleared at 960 × 540, 390 × 844 and 844 × 390. The eight-fighter render check starts a practice match and captures the page with all three conditions active and the Meteor timer halfway through its countdown. It checks that the bar tracks fractional health while the label rounds up, the countdown stays anchored at its left edge and expired effects disappear.
 
 ## Fighter motion
+
+The grounding test measures toe and heel height in world space for all six rigs, including partial corrections and facing changes. The shoulder tests measure edges with any nonzero shoulder, upper arm or forearm influence at either endpoint. A dodge test checks that the elbow bends relative to its animated pose.
 
 Three checks exercise the casting pass. All six rigs hold the hand above the head and finish the swing on each of the three mark timers. The palm light follows a moving hand, dims with reduced motion and clears on interruption. The overhead arc keeps its release point when the fighter blinks. Two independent frame reviews covered the side view, the player camera and wide attacks. They led to a tighter throw, a shorter wrist trail, synchronized overhead impacts and a brighter contact burst at range.
 
@@ -99,6 +101,19 @@ These single-run results compare the lighting build with the combat visibility p
 | ----------------- | --------------: | ---------------: | -------------------------: | ------------: | ----------------: |
 | Desktop 960 × 540 |  1,334 → 745 ms | 1,956 → 1,256 ms |             98.1 → 60.6 ms |     226 → 129 | 361,775 → 189,417 |
 | Touch 412 × 780   |    425 → 249 ms |   1,001 → 606 ms |             47.9 → 39.4 ms | 183.5 → 102.5 | 357,168 → 184,735 |
+
+### Review follow-up
+
+The follow-up compared commit `857978940` with the updated renderer on Chromium SwiftShader. The 46-frame runs above include the transition into the lowest quality tier. Median draws fell from 129 to 122 on desktop and from 102.5 to 97 on touch. Frame intervals were mixed. The desktop median went from 801 to 767 ms and its 95th percentile from 1,465 to 1,986 ms. Touch went from 277 to 345 ms at the median and from 738 to 844 ms at the 95th percentile.
+
+A second test isolated rendering cost after the transition. It ran both builds in one browser with the same seeded inputs as `lighting-check.mts`. Each build warmed up for nine draws at tick 142. The test then alternated which build drew first for 24 pairs at ticks 148 through 286, stepping by six. Each draw used a fixed 180 ms animation delta and ended with a one-pixel readback. The drawing buffers were the same size in each pair.
+
+| View              | Median render time with readback | Median draws | Faster frames |
+| ----------------- | -------------------------------: | -----------: | ------------: |
+| Desktop 960 × 540 |                     790 → 454 ms |  125 → 116.5 |      24 of 24 |
+| Touch 412 × 780   |                     305 → 216 ms |   101.5 → 95 |      23 of 24 |
+
+The lowest desktop tier disables multisampling on the HDR target while preserving bloom and grading. Higher tiers restore four samples. Stone uses fourfold anisotropic filtering on desktop and standard mipmaps on touch. Check thin edges and distant floor details on physical devices before drawing conclusions about visual quality or frame rate.
 
 The practice replay uses a separate input sequence and fixed time steps. Check Cael’s foot ring during Nova, then the opposing Meteor countdown, Dash availability and the warning clearing before impact. The clip demonstrates combat timing and visibility. Use the live test above for performance.
 

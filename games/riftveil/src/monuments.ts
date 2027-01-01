@@ -246,12 +246,10 @@ const footing = (arena: { value: number }, crystal: boolean) =>
 
 export const monuments = (
   scene: T.Scene,
-  pattern: T.Texture,
+  map: T.Texture,
   gradient: T.Texture,
   arena: { value: number },
 ) => {
-  const map = pattern;
-
   const shadow = footing(arena, false);
   const warm = footing(arena, true);
 
@@ -259,6 +257,9 @@ export const monuments = (
 
   const stone = monument(false);
   const amber = monument(true);
+  const damageColors = [0, 0xff_57_37, 0xff_a3_64, 0xff_ff_ff];
+  const strip = new T.TorusGeometry(0.96, 0.018, 5, 8).rotateX(PI / 2);
+  const brass = new T.MeshBasicMaterial({ color: 0xff_b9_56 });
 
   const groups = cover.map((c) => {
     const group = new T.Group();
@@ -268,7 +269,7 @@ export const monuments = (
     const mat = new T.MeshStandardMaterial({
       vertexColors: true,
       map,
-      bumpMap: pattern,
+      bumpMap: map,
       bumpScale: c.crystal ? 0.003 : 0.017,
       emissive: c.crystal ? 0x2a_0a_04 : 0x04_07_12,
     });
@@ -307,18 +308,16 @@ export const monuments = (
     halo.scale.setScalar(c.crystal ? 3.8 : 2.26);
     group.add(halo);
 
-    const bands = Array.from({ length: c.crystal ? 3 : 0 }, (_, i) => {
-      const strip = new T.Mesh(
-        new T.TorusGeometry(0.96, 0.018, 5, 8),
-        new T.MeshBasicMaterial({ color: 0xff_b9_56 }),
-      );
+    const bands = c.crystal ? new T.InstancedMesh(strip, brass, 3) : null;
 
-      strip.rotation.x = PI / 2;
-      strip.position.y = 0.6 + i * 0.14;
-      group.add(strip);
+    if (bands) {
+      for (let i = 0; i < bands.count; i += 1) {
+        bands.setMatrixAt(i, new T.Matrix4().makeTranslation(0, 0.6 + i * 0.14, 0));
+      }
 
-      return strip;
-    });
+      bands.computeBoundingSphere();
+      group.add(bands);
+    }
 
     scene.add(group);
 
@@ -332,16 +331,21 @@ export const monuments = (
     for (const [i, { group, mat, bands, c, body, ghost, halo }] of groups.entries()) {
       const hp = health[i] ?? 0;
       group.visible = hp > 0;
+
+      if (!group.visible) {
+        continue;
+      }
+
       const t = Math.min(1, ((c.x - a.x) * dx + (c.z - a.z) * dz) / (dx * dx + dz * dz));
       const gap = Math.hypot(a.x + t * dx - c.x, a.z + t * dz - c.z) - c.radius;
       const behind = t > 0 && gap < 0.56 + 0.84 * t;
       ghost.opacity = T.MathUtils.lerp(0.014, 0.22, T.MathUtils.smoothstep(gap, 0.56, 1.4));
       body.material = behind ? ghost : mat;
       halo.visible = !behind;
-      mat.color.setHex([0, 0xff_57_37, 0xff_a3_64, 0xff_ff_ff][c.crystal ? hp : 3] ?? 0xff_ff_ff);
 
-      for (const [j, b] of bands.entries()) {
-        b.visible = j < hp && !behind;
+      if (bands) {
+        mat.color.setHex(damageColors[hp] ?? 0xff_ff_ff);
+        bands.count = behind ? 0 : hp;
       }
     }
   };

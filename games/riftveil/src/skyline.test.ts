@@ -62,6 +62,22 @@ test("the skyline fits four draws and every glow surrounds a gold finial", () =>
   }
 });
 
+test("reduced motion leaves the initial and paused shard matrices untouched", () => {
+  const { shards, update } = build();
+  const { instanceMatrix } = shards;
+
+  for (const dt of [0, 1 / 60]) {
+    update(0, dt);
+    const initial = [...instanceMatrix.array];
+    const { version } = instanceMatrix;
+    assert.equal(version, dt === 0 ? 0 : 1);
+    update(0, 0);
+    update(9, 0);
+    assert.equal(instanceMatrix.version, version);
+    assert.deepEqual([...instanceMatrix.array], initial);
+  }
+});
+
 test("the shard batch bounds cover the full bob and spin without changing", () => {
   const { shards, update } = build();
   const { boundingSphere } = shards;

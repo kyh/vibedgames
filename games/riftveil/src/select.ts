@@ -1,7 +1,8 @@
 import "./loadout.css";
 import { sound } from "./audio.ts";
 import { asset } from "./asset.ts";
-import { heroes, heroFor, heroIndex, kitForSpells, spellsFor } from "./heroes.ts";
+import type { heroFor } from "./heroes.ts";
+import { heroes, heroIndex, kitForSpells, spellSlots } from "./heroes.ts";
 
 const glyphs = new Map([
   ["spark", "M16 1V6M16 26V31M1 16H6M26 16H31M7 16A9 9 0 1 0 25 16A9 9 0 1 0 7 16"],
@@ -90,13 +91,8 @@ export const selectKit = (
   inspect: (hero: number) => void,
 ) => {
   let index = heroIndex(initial);
-  const pool = heroFor(initial).spells.slice(2);
   const drafts = heroes.map(() => [0, 1, 2]);
-
-  let selected = spellsFor(initial)
-    .slice(2)
-    .map((spell) => pool.indexOf(spell));
-
+  let selected = spellSlots(initial);
   drafts[index] = selected;
   let slot = 0;
 

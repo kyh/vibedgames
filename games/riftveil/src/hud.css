@@ -222,6 +222,7 @@
   position: absolute;
   inset: auto 5% 0;
   height: 0.21em;
+  transform-origin: left;
   background: #ff8b55;
   box-shadow: 0 0 5px #ff3818;
 }
@@ -249,6 +250,8 @@
 }
 .enemy {
   position: absolute;
+  top: 0;
+  left: 0;
   transform: translate(-50%, -100%);
   text-shadow: var(--shadow);
   font-size: 0.85em;

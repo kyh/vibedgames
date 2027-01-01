@@ -114,9 +114,16 @@ export const radiance = (
   const scatter = pass(narrow.texture, pixel, soften);
   const display = pass(light.texture, pixel, grade, { bloom: { value: broad.texture }, strength });
 
-  return (reduced: boolean) => {
+  return (reduced: boolean, overloaded: boolean) => {
     renderer.getDrawingBufferSize(size);
     const { x, y } = size;
+    const samples = overloaded ? 0 : 4;
+
+    if (light.samples !== samples) {
+      light.dispose();
+      light.samples = samples;
+    }
+
     light.setSize(x, y);
     narrow.setSize(Math.ceil(x / 4), Math.ceil(y / 4));
     broad.setSize(Math.ceil(x / 8), Math.ceil(y / 8));

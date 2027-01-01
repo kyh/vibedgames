@@ -7,7 +7,7 @@ import {
   jumpHeight,
   jumpTime,
 } from "./arena.ts";
-import { markDuration, spellsFor } from "./heroes.ts";
+import { isGroundSpell, markedSpell, markDuration, spellsFor } from "./heroes.ts";
 import { advanceBurn, inflict, noEffects, recharge, effectTime } from "./elements.ts";
 import type { Effects } from "./elements.ts";
 
@@ -305,8 +305,6 @@ const closest = (s: Game, i: number) => {
 
   return best;
 };
-
-const isGroundSpell = (kind: string) => kind === "storm" || kind === "meteor" || kind === "vortex";
 
 const shouldCast = (
   spell: Spell,
@@ -911,9 +909,9 @@ const boltStats = new Map<string, [number, number]>([
 
 const detonate = (s: Game, q: Mark, alive: boolean[]) => {
   const owner = at(s.p, q.i);
-  const heavy = q.duration > 1;
-  const impact = heavy ? "meteor" : "storm";
-  event(s, "strike", q, q.i, q.radius, { spell: q.pull ? "vortex" : impact });
+  const { kind } = markedSpell(q);
+  const heavy = kind === "meteor";
+  event(s, "strike", q, q.i, q.radius, { spell: kind });
 
   for (const [j, a] of s.p.entries()) {
     if (
@@ -936,7 +934,7 @@ const detonate = (s: Game, q: Mark, alive: boolean[]) => {
         (heavy ? 29 : 21) + (q.bonus ?? 0),
         heavy ? 34 : 28,
         q.i,
-        impact,
+        kind,
       );
     }
   }

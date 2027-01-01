@@ -28,7 +28,17 @@ const sample = (skin: T.SkinnedMesh) => {
   const weight = geometry.getAttribute("skinWeight");
   const { index } = geometry;
   assert.ok(index);
-  const arm = skeleton.bones.map(({ name }) => /(?:Right|Left)(?:Arm|Shoulder)$/u.test(name));
+
+  const arm = skeleton.bones.map(({ name }) =>
+    /(?:Right|Left)(?:Arm|ForeArm|Shoulder)$/u.test(name),
+  );
+
+  const affected = Array.from({ length: joint.count }, (_, i) =>
+    [0, 1, 2, 3].some(
+      (j) => weight.getComponent(i, j) > 0 && arm[joint.getComponent(i, j)] === true,
+    ),
+  );
+
   const points = new Map<number, T.Vector3>();
   const edges: { a: T.Vector3; b: T.Vector3; length: number }[] = [];
 
@@ -45,7 +55,7 @@ const sample = (skin: T.SkinnedMesh) => {
     const i = index.getX(t);
     const k = index.getX(t % 3 === 2 ? t - 2 : t + 1);
 
-    if (arm[joint.getX(i)] === true && weight.getX(i)) {
+    if (affected[i] === true || affected[k] === true) {
       const a = point(i);
       const b = point(k);
       const length = a.distanceTo(b);

@@ -21,6 +21,9 @@ export const frameBudget = () => {
     get mirror() {
       return tier === 0;
     },
+    get overloaded() {
+      return tier === scales.length - 1;
+    },
     get scale() {
       return scales[tier] ?? 1;
     },

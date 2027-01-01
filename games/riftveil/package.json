@@ -8,7 +8,7 @@
     "clean": "rm -rf .turbo dist node_modules",
     "dev": "VITE_PARTY_HOST=http://localhost:8787 vite",
     "preview": "vite preview",
-    "test": "node --test src/sim.test.ts src/motion.test.ts src/presentation.test.ts src/shoulders.test.ts src/skyline.test.ts src/pacing.test.ts",
+    "test": "node --test src/sim.test.ts src/motion.test.ts src/presentation.test.ts src/shoulders.test.ts src/skyline.test.ts src/pacing.test.ts src/contact-stroke.test.ts",
     "typecheck": "tsrs --noEmit"
   },
   "dependencies": {

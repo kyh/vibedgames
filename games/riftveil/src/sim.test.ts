@@ -1,7 +1,15 @@
 import { GuestMotion } from "./prediction.ts";
 import { cover, jumpHeight, jumpTime } from "./arena.ts";
 import { predictMotion, ai, at, fresh, step, upgradesFor } from "./sim.ts";
-import { heroes, heroFor, heroIndex, kitCount, kitForSpells, spellsFor } from "./heroes.ts";
+import {
+  heroes,
+  heroFor,
+  heroIndex,
+  kitCount,
+  kitForSpells,
+  spellsFor,
+  spellSlots,
+} from "./heroes.ts";
 import { inputPacket, worldPacket, snapshot, latchInput } from "./wire.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -810,6 +818,7 @@ test("each fighter can equip and cast every ordered triple from a distinct six-s
 
           const kit = kitForSpells(index, q, e, r);
           ids.add(kit);
+          assert.deepEqual(spellSlots(kit), [q, e, r]);
           assert.equal(heroIndex(kit), index);
           assert.equal(heroFor(kit), hero);
           const equipped = spellsFor(kit);
@@ -868,19 +877,27 @@ test("a short R tap and its upgrade survive the relay and hit with the equipped 
 });
 
 test("bots lead a ground strike on R and can upgrade that slot", () => {
-  const s = duel();
+  const s = fresh(2, [kitForSpells(0, 0, 2, 1)]);
   s.round = 3;
-  s.time = 56;
+  s.phase = "pick";
+  s.time = 0;
+  step(s, [ai(s, 0)]);
+  assert.equal(s.phase, "ready");
   const caster = at(s.p, 0);
+  const upgrade = at(upgradesFor(caster), 3);
+  assert.equal(upgrade.slot, 4);
+  assert.equal(upgrade.spell.kind, "storm");
+  assert.equal(upgrade.rank, 2);
+
+  s.phase = "fight";
+  s.time = 56;
   const target = at(s.p, 1);
-  caster.kit = kitForSpells(0, 0, 2, 1);
-  caster.cd[2] = 2;
   target.dx = 5;
   const expectedX = target.x + target.dx * 0.24;
-  const input = ai(s, 0);
-  assert.equal(input.pick, 3);
-  step(s, [input]);
-  assert.equal(at(s.marks, 0).x, expectedX);
+  step(s, [ai(s, 0)]);
+  const mark = at(s.marks, 0);
+  assert.equal(mark.x, expectedX);
+  assert.equal(mark.bonus, 4);
   assert.equal(caster.cd[4], 6);
 });
 

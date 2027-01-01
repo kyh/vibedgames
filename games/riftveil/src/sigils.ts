@@ -1,6 +1,6 @@
 import { obstruction, cover } from "./arena.ts";
 import * as T from "three";
-import { spellsFor } from "./heroes.ts";
+import { isGroundSpell, spellsFor } from "./heroes.ts";
 import type { Fighter } from "./sim.ts";
 import type { sight } from "./aim.ts";
 
@@ -83,7 +83,7 @@ export const previews = (scene: T.Scene) => {
         continue;
       }
 
-      const aimed = ["storm", "vortex", "meteor"].includes(spell.kind);
+      const aimed = isGroundSpell(spell.kind);
       const offset = aimed ? look.range : 0;
       ring.color.value.setHex(spell.color);
       ring.plane.position.set(a.x + dx * offset, 0.034 + index * 0.006, a.z + dz * offset);

@@ -7,12 +7,13 @@ import { jumpHeight, jumpTime } from "./arena.ts";
 import { channels, sampleRate } from "./captures.ts";
 import { readTakes } from "./retarget.ts";
 import { castDuration } from "./casting.ts";
+import { footwork, soles } from "./footwork.ts";
 import { heroes, markDuration } from "./heroes.ts";
 import { channel } from "./channel.ts";
 import { boltFlight, handCast } from "./launch.ts";
 import { invocation } from "./invocation.ts";
 import { palmTrail } from "./palm-trail.ts";
-import { hitTime } from "./reaction.ts";
+import { bodyReaction, hitTime } from "./reaction.ts";
 import { loadRoster } from "./roster.ts";
 import { detailLayer, projectSilhouette, silhouetteLayer } from "./silhouette.ts";
 import { at, fresh } from "./sim.ts";
@@ -126,6 +127,38 @@ test("switching motion studies blends from the visible pose and a shot reclaims 
   }
 
   assert.ok(bonePosition(model, "RightHand").z > 0.45);
+});
+
+test("grounding corrects boot clearance vertically in world space on every rig", () => {
+  for (const [i, { name }] of heroes.entries()) {
+    const model = actor(i);
+    const hips = model.root.getObjectByName("mixamorigHips");
+    assert.ok(hips);
+    const feet = footwork(model.root, name);
+    const [toe, heel] = soles[name];
+
+    const clearance = () =>
+      Math.min(
+        ...["Left", "Right"].flatMap((side) => [
+          bonePosition(model, `${side}ToeBase`).y - toe,
+          bonePosition(model, `${side}Foot`).y - heel,
+        ]),
+      );
+
+    model.draw({ ...state(), x: 5, z: -3, fx: 0.6, fz: 0.8 }, 0, 0);
+
+    for (const height of [0.2, -0.2]) {
+      model.root.position.y = height;
+      const start = point(hips);
+      const gap = clearance();
+      feet.ground(hips, 0.5);
+      assert.ok(Math.abs(clearance() - 0.5 * gap) < 1e-6, name);
+      feet.ground(hips, 1);
+      assert.ok(Math.abs(clearance()) < 1e-6, name);
+      const drift = point(hips).sub(start);
+      assert.ok(Math.hypot(drift.x, drift.z) < 1e-6, name);
+    }
+  }
 });
 
 test("a planted cast always keeps a boot sole within three centimetres of the floor", () => {
@@ -1014,6 +1047,33 @@ test("linked shots plant the back toe, release on aim and alternate their follow
       const opening = shoot(0.45);
       assert.ok(Math.abs(lead - follow) > 0.33, hero.name);
       assert.ok(Math.abs(reset - opening) < 0.16, hero.name);
+    }
+  }
+});
+
+test("a dodge bends both elbows around their animated local axes", () => {
+  const a = { ...state(), dz: 5.6, chill: 0.45 };
+  const dodge = { x: 0, z: 1, lead: 1, plant: 0, hold: 1, lean: 1, stretch: 1, load: 1 };
+
+  for (const cast of [0, 0.5, 1]) {
+    const model = actor(0);
+    model.draw(a, 1 / 60, 0);
+    const reaction = bodyReaction(model.root, new T.AnimationClip());
+
+    const elbows = ["Left", "Right"].map((side) => {
+      const elbow = model.root.getObjectByName(`mixamorig${side}ForeArm`);
+      assert.ok(elbow);
+
+      return { elbow, start: elbow.quaternion.clone() };
+    });
+
+    reaction.pose(1 / 60, a, cast, dodge);
+
+    for (const [i, { elbow, start }] of elbows.entries()) {
+      const delta = start.invert().multiply(elbow.quaternion);
+      assert.ok(Math.hypot(delta.x, delta.y) < 1e-6);
+      const bend = 2 * Math.atan2(delta.z, delta.w);
+      assert.ok(Math.abs(bend - (i === 0 ? 0.29 : -0.59) * (1 - cast)) < 1e-6);
     }
   }
 });

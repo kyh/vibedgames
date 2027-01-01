@@ -105,14 +105,60 @@ const paint = (tint: number) => {
   return { color, material };
 };
 
-/** A close hit can resolve before a bolt has any visible flight frames. */
-export const contactStroke = (origin: T.Vector3, end: T.Vector3, tint: number) => {
-  const mesh = new T.Mesh(stroke("bolt"), paint(tint).material);
-  mesh.position.copy(origin);
-  mesh.lookAt(end);
-  mesh.scale.z = origin.distanceTo(end);
+/** Reserve one three-shot salvo per fighter for hits that resolve before visible flight. */
+export const contactPool = (scene: T.Scene) => {
+  const duration = 0.088;
+  let thickness = 0.78;
 
-  return mesh;
+  const strokes = Array.from({ length: 8 * 3 }, () => {
+    const { color, material } = paint(0);
+
+    return { mesh: new T.Mesh(bolt, material), color, age: 0 };
+  });
+
+  return {
+    emit(origin: T.Vector3, end: T.Vector3, tint: number) {
+      const slot = strokes.find(({ mesh }) => !mesh.parent);
+
+      if (!slot) {
+        return;
+      }
+
+      const { mesh, color } = slot;
+      slot.age = 0;
+      color.setHex(tint);
+      mesh.position.copy(origin);
+      mesh.lookAt(end);
+      mesh.scale.set(thickness, thickness, origin.distanceTo(end));
+      scene.add(mesh);
+    },
+    beginFrame(dt: number, quiet: boolean) {
+      thickness = quiet ? 0.35 : 0.78;
+
+      for (const slot of strokes) {
+        const { mesh } = slot;
+
+        if (!mesh.parent) {
+          continue;
+        }
+
+        slot.age += dt;
+
+        if (slot.age >= duration) {
+          mesh.removeFromParent();
+          continue;
+        }
+
+        const width = thickness * (1 - slot.age / duration) ** 2;
+        mesh.scale.set(width, width, mesh.scale.z);
+      }
+    },
+    reset() {
+      for (const { mesh } of strokes) {
+        mesh.removeFromParent();
+      }
+    },
+  };
 };
 
 interface Palm {
