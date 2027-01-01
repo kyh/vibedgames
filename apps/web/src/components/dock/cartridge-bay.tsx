@@ -4,7 +4,7 @@ import { animate, motion, useAnimate, usePresence } from "motion/react";
 import { useEffectEvent, useLayoutEffect, useRef } from "react";
 
 import { Cartridge, CARTRIDGE } from "#/components/cartridge/cartridge.tsx";
-import type { ClipOnLabel, Trip } from "#/components/dock/cartridge-trip.tsx";
+import type { ClipOnLabel, Trip } from "#/components/dock/cartridge-trip.ts";
 import type { FeaturedGame } from "#/components/game/data.ts";
 
 const SLOT_SCALE = 0.44;

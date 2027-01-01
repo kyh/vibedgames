@@ -9,7 +9,7 @@ import { EASE_OUT } from "@repo/ui/lib/motion";
 
 import { Cartridge } from "#/components/cartridge/cartridge.tsx";
 import { useRestingCartridge } from "#/components/discover/use-resting-cartridge.ts";
-import { prefersReducedMotion, useTrip } from "#/components/dock/cartridge-trip.tsx";
+import { prefersReducedMotion, useDock } from "#/components/dock/dock-provider.tsx";
 import type { FeaturedGame } from "#/components/game/data.ts";
 import { CATEGORY_LABELS, gameUrl } from "#/components/game/data.ts";
 
@@ -95,7 +95,7 @@ const ShelfCartridge = ({ game, eager, resting }: ShelfCartridgeProps) => {
   const placeRef = useRef<HTMLSpanElement>(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const { homeRef, insert, trip } = useTrip();
+  const { homeRef, insert, trip } = useDock();
   const { trigger } = useWebHaptics();
   const away = trip?.slug === game.slug;
   const held = hovered || focused || resting;
@@ -217,7 +217,7 @@ const gatherAround = (home: HTMLElement, list: HTMLElement) => {
 export const CartridgeShelf = ({ games }: { games: readonly FeaturedGame[] }) => {
   const listRef = useRef<HTMLUListElement>(null);
   const resting = useRestingCartridge(listRef);
-  const { homeRef, trip } = useTrip();
+  const { homeRef, trip } = useDock();
   const flyingHome = trip?.kind === "ejection" && trip.stage === "flying";
   const cleared = trip !== null && !flyingHome;
   const gathers = trip?.kind === "ejection" && trip.from === "game";

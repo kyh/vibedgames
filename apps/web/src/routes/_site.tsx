@@ -1,18 +1,18 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 import { GameStage } from "#/components/canvas/game-stage.tsx";
-import { TripProvider } from "#/components/dock/cartridge-trip.tsx";
+import { DockProvider } from "#/components/dock/dock-provider.tsx";
 import { SiteDock } from "#/components/dock/site-dock.tsx";
 import { GameChrome } from "#/components/game/game-chrome.tsx";
 import { SiteNav } from "#/components/site/site-nav.tsx";
 
 const SiteLayout = () => (
   <GameChrome>
-    <TripProvider>
+    <DockProvider>
       <Outlet />
       <GameStage />
       <SiteDock />
-    </TripProvider>
+    </DockProvider>
     <SiteNav />
   </GameChrome>
 );

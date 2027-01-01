@@ -2,11 +2,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
 import { SearchIcon, XIcon } from "lucide-react";
 import { motion, useIsPresent } from "motion/react";
-import { useEffect } from "react";
 
 import { Button } from "@repo/ui/components/button";
 
-import { useTrip } from "#/components/dock/cartridge-trip.tsx";
+import { useSearchInput } from "#/components/dock/use-search-input.ts";
 import type { GameCategory } from "#/components/game/data.ts";
 import { CATEGORY_LABELS, filterGames, GAME_CATEGORIES } from "#/components/game/data.ts";
 
@@ -19,15 +18,9 @@ const bringIntoView = (chosen: HTMLButtonElement | null) => {
   chosen?.scrollIntoView({ block: "nearest", inline: "nearest" });
 };
 
-/**
- * The dock over the shelf. The input is uncontrolled: the query lives in the
- * URL, which the router updates in a transition, and a controlled input would
- * drop keystrokes typed faster than that lands. A query set from elsewhere is
- * copied in, except while someone is typing.
- */
+/** The dock over the shelf: its search, and the categories. */
 export const SearchFace = ({ query, category }: SearchFaceProps) => {
   const navigate = useNavigate();
-  const { searchRef } = useTrip();
   const present = useIsPresent();
   const resultCount = filterGames({ category, query }).length;
 
@@ -39,20 +32,12 @@ export const SearchFace = ({ query, category }: SearchFaceProps) => {
     });
   };
 
-  const clearQuery = () => {
-    filter({ q: undefined });
-
-    if (searchRef.current) {
-      searchRef.current.value = "";
-      searchRef.current.focus();
-    }
-  };
-
-  useEffect(() => {
-    if (searchRef.current && searchRef.current !== document.activeElement) {
-      searchRef.current.value = query;
-    }
-  }, [searchRef, query]);
+  const { clear, inputProps } = useSearchInput({
+    onSearch: (q) => {
+      filter({ q });
+    },
+    query,
+  });
 
   return (
     <search className="block">
@@ -64,22 +49,13 @@ export const SearchFace = ({ query, category }: SearchFaceProps) => {
       >
         <SearchIcon className="text-muted-foreground size-4 shrink-0" />
         <input
-          ref={searchRef}
-          type="search"
+          {...inputProps}
           aria-label="Search games"
           placeholder="Search games"
-          defaultValue={query}
-          maxLength={100}
-          autoComplete="off"
-          enterKeyHint="search"
-          onChange={(event) => {
-            const { value } = event.target;
-            filter({ q: value === "" ? undefined : value });
-          }}
           className="placeholder:text-muted-foreground h-full min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm [&::-webkit-search-cancel-button]:hidden"
         />
         {query !== "" && (
-          <Button variant="ghost" size="icon-sm" aria-label="Clear search" onClick={clearQuery}>
+          <Button variant="ghost" size="icon-sm" aria-label="Clear search" onClick={clear}>
             <XIcon />
           </Button>
         )}
