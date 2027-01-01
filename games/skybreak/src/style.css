@@ -1187,6 +1187,17 @@ footer .help:is(:hover, :focus-visible) {
   color: var(--sun);
   background: none;
 }
+footer a.help {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  color: var(--sun);
+}
+@media (max-aspect-ratio: 1/1) {
+  footer .help svg {
+    display: none;
+  }
+}
 footer .help svg {
   color: var(--sun);
 }

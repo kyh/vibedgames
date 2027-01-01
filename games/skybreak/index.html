@@ -2,27 +2,1480 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#081323" />
-    <title>Skybreak — Platform Fighter</title>
-    <link rel="icon" href="./mark.svg" />
-    <link rel="preload" as="image" href="./art/cover.webp" />
-    <link rel="preload" as="image" href="./art/logo.webp" />
-    <link rel="preload" as="font" href="./fonts/anton.ttf" type="font/ttf" crossorigin />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Skybreak Rift" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#0b1020" />
+    <title>Skybreak Rift</title>
+    <meta
+      name="description"
+      content="Eight fighters. A new Daily Blitz every day. Play online duels, solo challenges, local battles and training."
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob: https://party.vibedgames.com wss://party.vibedgames.com; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23ffd83d'/></svg>"
+    />
+    <link rel="stylesheet" href="/engine/style.css" />
+    <link rel="stylesheet" href="/engine/menus.css" />
+    <script id="older">
+      /* Phones with an older browser lack these. Each is added only where it is missing, before the game loads. */
+      (function (g) {
+        function add(o, k, f) {
+          if (!o[k])
+            Object.defineProperty(o, k, {
+              value: f,
+              writable: true,
+              configurable: true,
+              enumerable: false,
+            });
+        }
+        function at(i) {
+          i = Math.trunc(i) || 0;
+          return this[i < 0 ? i + this.length : i];
+        }
+        [Array.prototype, String.prototype, Object.getPrototypeOf(Uint8Array.prototype)].forEach(
+          function (p) {
+            add(p, "at", at);
+          },
+        );
+        add(Object, "hasOwn", function (o, k) {
+          return Object.prototype.hasOwnProperty.call(o, k);
+        });
+        add(String.prototype, "replaceAll", function (a, b) {
+          return this.replace(
+            a instanceof RegExp
+              ? a
+              : new RegExp(String(a).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"),
+            b,
+          );
+        });
+        add(g, "structuredClone", function (v) {
+          var seen = new Map();
+          function copy(x) {
+            if (typeof x === "function" || typeof x === "symbol")
+              throw new TypeError("This cannot be copied");
+            if (x === null || typeof x !== "object") return x;
+            if (seen.has(x)) return seen.get(x);
+            var c,
+              kind = Object.prototype.toString.call(x);
+            if (ArrayBuffer.isView(x) && x.slice) {
+              c = x.slice();
+              seen.set(x, c);
+              return c;
+            }
+            if (kind === "[object ArrayBuffer]") {
+              c = x.slice(0);
+              seen.set(x, c);
+              return c;
+            }
+            if (kind === "[object Date]") {
+              c = new Date(x.getTime());
+              seen.set(x, c);
+              return c;
+            }
+            if (kind === "[object Map]") {
+              c = new Map();
+              seen.set(x, c);
+              x.forEach(function (w, k) {
+                c.set(copy(k), copy(w));
+              });
+              return c;
+            }
+            if (kind === "[object Set]") {
+              c = new Set();
+              seen.set(x, c);
+              x.forEach(function (w) {
+                c.add(copy(w));
+              });
+              return c;
+            }
+            c = Array.isArray(x) ? new Array(x.length) : {};
+            seen.set(x, c);
+            Object.keys(x).forEach(function (k) {
+              c[k] = copy(x[k]);
+            });
+            return c;
+          }
+          return copy(v);
+        });
+        /* Before Chrome 123 the dark line round a letter was drawn over the letter itself and left it hollow (style.css, .noline). */
+        var chrome = /Chrome\/(\d+)/.exec(g.navigator && g.navigator.userAgent);
+        if (chrome && +chrome[1] < 123) g.document.documentElement.classList.add("noline");
+      })(globalThis);
+    </script>
+
+    <script>
+      // No dependency on server profiles. Keep play available in storage-restricted frames.
+      for (const key of ["localStorage", "sessionStorage"]) {
+        try {
+          void window[key].length;
+        } catch {
+          const items = new Map();
+          Object.defineProperty(window, key, {
+            configurable: true,
+            value: {
+              getItem: (k) => items.get(String(k)) ?? null,
+              setItem: (k, v) => items.set(String(k), String(v)),
+              key: (i) => [...items.keys()][i] ?? null,
+              removeItem: (k) => items.delete(String(k)),
+              clear: () => items.clear(),
+              get length() {
+                return items.size;
+              },
+            },
+          });
+        }
+      }
+      {
+        const q = new URLSearchParams(location.search);
+        const modes = ["flat", "lite", "high"];
+        let mode = modes.find((k) => q.has(k));
+        if (!mode)
+          try {
+            mode = localStorage.getItem("skybreak:rift-quality");
+          } catch {}
+        if (!modes.includes(mode)) {
+          const g = document.createElement("canvas").getContext("webgl2");
+          const debug = g?.getExtension("WEBGL_debug_renderer_info");
+          const device = debug ? g.getParameter(debug.UNMASKED_RENDERER_WEBGL) : "";
+          mode = !g
+            ? "flat"
+            : /swiftshader|llvmpipe|software|lavapipe/i.test(device)
+              ? "lite"
+              : "high";
+          g?.getExtension("WEBGL_lose_context")?.loseContext();
+        }
+        globalThis.riftQuality = mode;
+      }
+    </script>
   </head>
   <body>
-    <main id="app">
-      <div id="wind" aria-hidden="true"></div>
-      <canvas id="arena" width="1280" height="720" aria-label="Skybreak fighting arena"></canvas>
-      <canvas id="portrait-score" width="1280" height="320" aria-label="Match status"></canvas>
-      <section id="menu" aria-label="Game menu"></section>
-      <div id="hud"></div>
-      <div id="touch"></div>
-      <div id="practice"></div>
-      <div id="reconnect" role="status"></div>
-      <div id="toolbar"></div>
-      <dialog id="dialog"></dialog>
-    </main>
-    <script type="module" src="/src/main.ts"></script>
+    <div id="rift-loader" role="status">
+      <img alt="Skybreak" src="./art/logo.webp" /><span>Loading arena</span>
+    </div>
+    <canvas id="view" aria-label="The game"></canvas
+    ><canvas id="flat" aria-label="The game, drawn flat" hidden></canvas>
+    <header>
+      <button id="me" title="6">You <b></b><kbd>6</kbd></button>
+      <button id="foe" title="7">Opponent <b></b><kbd>7</kbd></button>
+      <button id="stage" title="8">Stage <b></b><kbd>8</kbd></button>
+      <button id="act" title="T">Dummy <b></b><kbd>T</kbd></button>
+      <button id="di" title="Y">Dummy DI <b></b><kbd>Y</kbd></button>
+      <button id="pct" title="U">Damage <b></b><kbd>U</kbd></button>
+      <button id="boxes" title="H">Hitboxes <b></b><kbd>H</kbd></button>
+      <button id="lines" title="L">Launch Lines <b></b><kbd>L</kbd></button>
+      <button id="speed" title="5">Speed <b></b><kbd>5</kbd></button>
+      <button id="frame" title="B">Frame by Frame <b></b><kbd>B</kbd></button>
+      <button id="spot" title="N">Start Spot <b></b><kbd>N</kbd></button>
+      <button id="look" title="J">Picture <b></b><kbd>J</kbd></button>
+      <button id="panel" title="G">Keys <b></b><kbd>G</kbd></button>
+      <button id="tricks" title="F">Techniques <b></b><kbd>F</kbd></button>
+      <button id="reset" title="Enter">Reset<kbd>Enter</kbd></button>
+    </header>
+    <ol id="feed" aria-live="polite"></ol>
+    <p id="legend" class="legend" hidden>
+      <i class="hurt"></i>Can be hit<i class="safe"></i>Can't be hit<i class="hit"></i>Attack<i
+        class="grab"
+      ></i
+      >Grab
+    </p>
+    <section id="tricklist" aria-label="Techniques" hidden>
+      <p></p>
+      <ul></ul>
+    </section>
+    <div id="away0" class="away" hidden><i></i><img alt="" /></div>
+    <div id="away1" class="away" hidden><i></i><img alt="" /></div>
+    <div id="away2" class="away" hidden><i></i><img alt="" /></div>
+    <div id="away3" class="away" hidden><i></i><img alt="" /></div>
+    <b id="tag0" class="tag" hidden>P1</b><b id="tag1" class="tag" hidden>P2</b
+    ><b id="tag2" class="tag" hidden>P3</b><b id="tag3" class="tag" hidden>P4</b>
+    <div id="hud"><span id="p1"></span><span id="p2"></span></div>
+    <div id="match" hidden>
+      <div class="side" id="side0">
+        <img alt="" /><span class="pct"></span><span class="name"></span><span class="stocks"></span
+        ><b class="shard" hidden
+          ><s><i></i></s><em>Ultimate Ready!</em></b
+        >
+      </div>
+      <div id="clock"></div>
+      <div class="side" id="side1">
+        <img alt="" /><span class="pct"></span><span class="name"></span><span class="stocks"></span
+        ><b class="shard" hidden
+          ><s><i></i></s><em>Ultimate Ready!</em></b
+        >
+      </div>
+      <div class="side" id="side2" hidden>
+        <img alt="" /><span class="pct"></span><span class="name"></span><span class="stocks"></span
+        ><b class="shard" hidden
+          ><s><i></i></s><em>Ultimate Ready!</em></b
+        >
+      </div>
+      <div class="side" id="side3" hidden>
+        <img alt="" /><span class="pct"></span><span class="name"></span><span class="stocks"></span
+        ><b class="shard" hidden
+          ><s><i></i></s><em>Ultimate Ready!</em></b
+        >
+      </div>
+    </div>
+    <div id="banner" hidden></div>
+    <div id="arriving" role="status" hidden></div>
+    <button id="searching" tabindex="-1" hidden><b>Searching</b><span></span></button>
+    <div id="linesign" role="status" hidden><b></b><span></span></div>
+    <button id="challenger" tabindex="-1" hidden>
+      <b>A Challenger Is Searching!</b><span>Click to Join!</span>
+    </button>
+    <div id="trialgoal" hidden></div>
+    <div id="lesson" hidden>
+      <small id="lessonat"></small><b id="lessontitle"></b>
+      <p id="lessonsay"></p>
+      <div id="lessonway"></div>
+      <button id="lessonskip" tabindex="-1">Skip</button>
+    </div>
+    <div id="line" hidden>
+      <img alt="" />
+      <p><b></b><span></span></p>
+    </div>
+    <div id="shell">
+      <section id="pressscreen" class="screen" hidden>
+        <h1 class="logo"><img src="./art/logo.webp" alt="Skybreak" /></h1>
+        <p class="tag">Rift Edition</p>
+        <button id="pressany">
+          <span>Press Any Button</span><span class="tapping">Tap to Start</span>
+        </button>
+        <p class="pressboth keysonly">On your keyboard or controller</p>
+      </section>
+      <section id="title" class="screen">
+        <h1 class="logo"><img src="./art/logo.webp" alt="Skybreak" /></h1>
+        <p class="tag">Rift Edition</p>
+        <nav class="stack">
+          <button id="duel" class="big">Online Duel</button
+          ><button id="online" class="big">Daily Blitz</button
+          ><button id="play" class="big">Local Battle</button
+          ><button id="solo" class="big">Solo Challenges</button
+          ><button id="season" class="big" hidden>Season</button
+          ><button id="fighters" class="big">Fighters</button
+          ><button id="stories" class="big">Stories</button
+          ><button id="practice" class="big">Practice</button>
+        </nav>
+        <p id="menuhint" aria-live="polite"></p>
+        <button id="padcall" class="keysonly"><i></i><b></b><span></span></button>
+        <button id="playtest"><b>Open Playtest</b><span>Tell us what you think!</span></button>
+        <div id="rift-actions">
+          <button id="rift-quality" title="Graphics mode" aria-label="Change graphics mode">
+            3D</button
+          ><button id="rift-sound" aria-label="Turn on sound"></button
+          ><button id="rift-expand" aria-label="Enter fullscreen"></button>
+        </div>
+        <aside id="rift-today" aria-label="Daily Blitz matchup">
+          <div class="rift-pair">
+            <img alt="" id="rift-you" /><span>VS</span><img alt="" id="rift-rival" />
+          </div>
+          <div><b id="rift-names"></b><span id="rift-record"></span></div>
+        </aside>
+        <div id="tour" role="dialog" aria-live="polite" hidden>
+          <b id="tourname"></b>
+          <p id="toursay"></p>
+          <nav id="tournav"></nav>
+        </div>
+        <p class="shelf">
+          <button id="classic">Classic 2D</button> <button id="controller">Controller</button>
+          <button id="keyboard" class="keysonly">Keyboard</button>
+          <button id="volume">Sounds</button> <button id="news">What's New</button>
+          <button id="howto">How to Play</button> <button id="feedback">Feedback</button>
+          <button id="about">Credits</button> <button id="addhome" hidden>Get the App</button>
+          <button id="statsopen" hidden>Stats</button>
+          <button id="loreopen" hidden>Story Map</button> <button id="quitgame" hidden>Quit</button>
+        </p>
+      </section>
+      <section id="appscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="appback">Back</button>
+          <h2>Get the App</h2>
+          <span></span>
+        </div>
+        <p id="appsay" aria-live="polite"></p>
+        <div id="appdevices" class="chips"></div>
+        <button id="appgo" class="big go" hidden>Install</button>
+        <h3 id="appin"></h3>
+        <ol id="appsteps"></ol>
+      </section>
+      <section id="onlinescreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="onlineback">Back</button>
+          <h2>Online</h2>
+          <span id="account"
+            ><b id="yourcode"></b> <small id="youremail"></small>
+            <button id="myprofile" hidden>Profile</button>
+            <button id="signout" hidden>Sign Out</button
+            ><button id="tosignin" hidden>Sign In</button></span
+          >
+        </div>
+        <form id="askbox" class="signin" hidden>
+          <b id="asksay"></b><input id="askfield" maxlength="200" /><button id="askok" class="go">
+            Continue</button
+          ><button id="askother" type="button" hidden></button
+          ><button id="asknot" type="button">Cancel</button>
+        </form>
+        <div class="cols">
+          <div>
+            <div id="playonline">
+              <div class="modes">
+                <button id="munranked" class="mode">
+                  <b>Unranked</b><small>Jump into a quick battle!</small></button
+                ><button id="mranked" class="mode">
+                  <b>Ranked</b><small id="rankcard"></small></button
+                ><button id="mdirect" class="mode">
+                  <b>Direct</b><small>Battle a friend with a code!</small>
+                </button>
+              </div>
+              <div class="fighterrow">
+                <div class="hero" id="heroonline">
+                  <img alt="" />
+                  <div>
+                    <small></small><b></b>
+                    <p></p>
+                  </div>
+                </div>
+                <div id="pickonline" class="grid four"></div>
+              </div>
+              <p id="direct" hidden>
+                <span>Your code: <b id="mycode"></b> Share it with a friend, or enter theirs.</span>
+                <label for="invitecode" hidden>Friend's code</label>
+                <input
+                  id="invitecode"
+                  placeholder="NAME#123"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  maxlength="15"
+                />
+              </p>
+              <div id="searchbox" hidden>
+                <p id="searchtrouble" hidden></p>
+                <div id="searchyou"><img alt="" /><b></b></div>
+                <div id="searchsay">
+                  <h3 id="searchtitle"></h3>
+                  <b id="searchclock"></b
+                  ><i class="blades" aria-hidden="true"><u></u><u></u><u></u><u></u><u></u></i>
+                </div>
+                <p id="tip" hidden></p>
+              </div>
+              <nav>
+                <button id="ready" class="big go">Find Match</button
+                ><button id="playmeanwhile" hidden>Play While You Wait</button
+                ><button id="matchopts">Match Options</button>
+              </nav>
+            </div>
+            <p id="onlinestatus"></p>
+            <p id="whyaccount" hidden>
+              An account saves your rank and your heroes on every device.
+            </p>
+            <form id="signinbox" class="signin" autocomplete="on">
+              <input
+                id="email"
+                hidden
+                type="email"
+                placeholder="Email"
+                autocomplete="email"
+                maxlength="120"
+              /><input
+                id="password"
+                hidden
+                type="password"
+                placeholder="Password (8 or more)"
+                autocomplete="current-password"
+                maxlength="200"
+              /><input
+                id="yourname"
+                hidden
+                placeholder="Name (2 to 8 letters)"
+                maxlength="8"
+                autocomplete="nickname"
+              /><button id="google" type="button" hidden>
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <path
+                    fill="#EA4335"
+                    d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+                  />
+                  <path
+                    fill="#4285F4"
+                    d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+                  /></svg
+                >Sign In with Google</button
+              ><button id="signin" type="button">Sign In with Email</button
+              ><button id="signup" type="button">Sign Up</button
+              ><button id="signnot" type="button" hidden>Cancel</button
+              ><button id="forgot" type="button" hidden>Forgot Password</button>
+            </form>
+          </div>
+          <aside>
+            <div class="tabs">
+              <button id="tabladder" class="on">Ranked Ladder</button
+              ><button id="tabmine" hidden>Your AI</button>
+            </div>
+            <div id="ladderbox">
+              <div id="ladderof"></div>
+              <p id="ladderhow">The strongest players in ranked matches.</p>
+              <div class="row head">
+                <span>#</span><span>Player</span><span>Rank</span><span>Rating</span
+                ><span>W-L</span>
+              </div>
+              <ol id="ladder"></ol>
+            </div>
+            <section id="mine" hidden>
+              <p id="minesay"></p>
+              <p id="minedone" class="small"></p>
+              <nav>
+                <button id="minefight" hidden>Battle Your AI</button
+                ><label id="mineout" hidden
+                  ><input type="checkbox" id="mineon" /> Let it battle other AI players while you're
+                  away</label
+                >
+              </nav>
+              <div id="ailadderbox" hidden>
+                <h3>AI Ladder</h3>
+                <p id="aisay" class="small"></p>
+                <ol id="ailadder"></ol>
+              </div>
+            </section>
+          </aside>
+        </div>
+        <p class="small"><a target="_blank" rel="noopener">Privacy & Terms</a></p>
+      </section>
+      <section id="optscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="optback">Back</button>
+          <h2>Match Options</h2>
+          <span id="optmode"></span>
+        </div>
+        <div id="optlist">
+          <label id="ultbox"
+            ><input type="checkbox" id="ultson" /><span
+              >Ultimates <small>Used when your opponent has them on too.</small></span
+            ></label
+          >
+          <label id="quirkbox"
+            ><input type="checkbox" id="quirkson" /><span
+              >Stage quirks <small>Used when your opponent has them on too.</small></span
+            ></label
+          >
+          <label id="aibox"
+            ><input type="checkbox" id="aion" /><span
+              >Battle AI players <small>When no one else is around.</small></span
+            ></label
+          >
+          <label id="learnbox" hidden
+            ><input type="checkbox" id="learnon" /><span
+              >Help train the AI players
+              <small>They learn from your matches with them, without your name.</small></span
+            ></label
+          >
+        </div>
+      </section>
+      <section id="soundscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="soundback">Back</button>
+          <h2>Sounds</h2>
+          <span></span>
+        </div>
+        <div class="louder">
+          <b>Music</b><button id="musicless" aria-label="Music: softer">−</button
+          ><i id="musicbar"></i><span id="musicsay"></span
+          ><button id="musicmore" aria-label="Music: louder">+</button>
+        </div>
+        <div class="louder">
+          <b>Effects</b><button id="sfxless" aria-label="Effects: softer">−</button
+          ><i id="sfxbar"></i><span id="sfxsay"></span
+          ><button id="sfxmore" aria-label="Effects: louder">+</button>
+        </div>
+        <div class="louder">
+          <b>Crowd</b><button id="crowdless" aria-label="Crowd: softer">−</button
+          ><i id="crowdbar"></i><span id="crowdsay"></span
+          ><button id="crowdmore" aria-label="Crowd: louder">+</button>
+        </div>
+        <div class="louder">
+          <b>Announcer</b><button id="voiceless" aria-label="Announcer: softer">−</button
+          ><i id="voicebar"></i><span id="voicesay"></span
+          ><button id="voicemore" aria-label="Announcer: louder">+</button>
+        </div>
+        <nav><button id="alertway"></button></nav>
+        <h3>Songs</h3>
+        <div id="songlist"></div>
+        <p>You can change a stage's song on the stage select screen.</p>
+        <p>
+          Warning: this game has flashing lights. They may trigger seizures in people with
+          photosensitive epilepsy.
+        </p>
+        <nav><button id="calmer"></button></nav>
+      </section>
+      <section id="newsscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="newsback">Back</button>
+          <h2>What's New</h2>
+          <span></span>
+        </div>
+        <div id="newslist"></div>
+      </section>
+      <section id="seasonscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="seasonback">Back</button>
+          <h2 id="seasonname"></h2>
+          <span id="seasonleft"></span>
+        </div>
+        <div class="cols">
+          <div>
+            <h3>Who should join the battle?</h3>
+            <div id="ideas"></div>
+            <p id="votesay" aria-live="polite"></p>
+            <button id="voteplay" class="go" hidden></button>
+          </div>
+          <aside>
+            <h3>The Light of Each World</h3>
+            <p class="small">
+              Win online to make your fighter's world shine brighter. The next chapter begins in the
+              darkest one!
+            </p>
+            <ol id="worlds"></ol>
+          </aside>
+        </div>
+      </section>
+      <section id="setscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="setleave">Leave</button
+          ><button id="setstay" class="go" hidden>Keep Playing</button
+          ><button id="setquit" hidden></button>
+          <h2 id="setgame"></h2>
+          <span id="settime"></span>
+        </div>
+        <div class="versus">
+          <div class="hero" id="setyou">
+            <img alt="" />
+            <div>
+              <small></small><b></b>
+              <p></p>
+            </div>
+          </div>
+          <div class="hero right" id="setthem">
+            <img alt="" />
+            <div>
+              <small></small><b></b>
+              <p></p>
+            </div>
+          </div>
+        </div>
+        <p id="settold"></p>
+        <p id="setsay" role="status"><b></b><span></span></p>
+        <div id="setstages" class="grid four"></div>
+        <div id="setfighters" class="grid eight names"></div>
+        <nav><button id="setready" class="big go">Ready</button></nav>
+      </section>
+      <section id="padscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="padback">Back</button>
+          <h2>Controller</h2>
+          <span id="padname"></span>
+        </div>
+        <div id="padlist" class="chips" hidden></div>
+        <p id="padsay"></p>
+        <p id="padmore" hidden>
+          Press a button on any controller to see that one here. Set up each kind once: controllers
+          of the same kind share their layout.
+        </p>
+        <div id="pairguide" hidden>
+          <h3>How to Pair a Controller</h3>
+          <div id="pairkinds" class="chips"></div>
+          <ol id="pairsteps"></ol>
+          <p id="pairnote"></p>
+        </div>
+        <div class="padrow" id="padrow">
+          <div class="gate" id="gate1"><i></i></div>
+          <div class="gate small" id="gate2"><i></i></div>
+          <div id="padlights"></div>
+        </div>
+        <nav>
+          <button id="padteach" class="big go">Set Up Controller</button
+          ><button id="padskip" class="big" hidden>Skip</button
+          ><button id="padforget" class="big" hidden>Reset to Default</button
+          ><button id="padrumble" class="big" hidden>Rumble: On</button
+          ><button id="padinputs" class="big"></button
+          ><button id="padpair" class="big">How to Pair</button>
+        </nav>
+      </section>
+      <section id="keyscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="keyback">Back</button>
+          <h2>Keyboard</h2>
+          <span>Choose a lit key, then press a new one.</span>
+        </div>
+        <nav id="layouts"></nav>
+        <p id="keysay" aria-live="polite"></p>
+        <div id="deck"></div>
+        <p><button id="keyinputs"></button></p>
+      </section>
+      <section id="storyscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="storyback">Back</button>
+          <h2>Stories</h2>
+          <span></span>
+        </div>
+        <p id="storysay">
+          One star lit every world, until it broke. Each hero carries a piece of it, and more pieces
+          are out there.
+        </p>
+        <div id="storywho"></div>
+      </section>
+      <section id="comicscreen" class="screen" hidden></section>
+      <section id="guide" class="screen" hidden>
+        <div class="bar">
+          <button id="guideback">Back</button>
+          <div id="guidewho"></div>
+        </div>
+        <div class="who">
+          <h2 id="guidefighter"></h2>
+          <p id="guidetag"></p>
+          <p id="guidetrick"></p>
+          <p id="guideplan"></p>
+          <p id="guidefeel"></p>
+        </div>
+        <div class="list">
+          <div id="guidetabs" class="tabs"></div>
+          <div id="guidemoves"></div>
+        </div>
+        <article class="move">
+          <div>
+            <h3 id="guidename"></h3>
+            <div id="guideway"></div>
+            <p id="guidesay"></p>
+          </div>
+          <div id="guidefacts"></div>
+          <nav>
+            <button id="guideslow">Slow Motion</button><button id="guideboxes">Hitboxes</button
+            ><button id="guidequirks" hidden></button>
+          </nav>
+          <p id="guidelegend" class="legend" hidden>
+            <i class="hurt"></i>Can be hit<i class="safe"></i>Can't be hit<i class="hit"></i
+            >Attack<i class="grab"></i>Grab
+          </p>
+        </article>
+      </section>
+      <section id="select" class="screen joining" hidden>
+        <div class="bar">
+          <button id="back">Back</button>
+          <h2 id="selectsay" aria-live="polite"></h2>
+          <button id="learn">Move List</button>
+        </div>
+        <div class="rules" role="group" aria-label="Rules">
+          <button id="stocks"></button><button id="time"></button><button id="ults"></button
+          ><button id="quirks"></button><button id="mode" hidden></button
+          ><button id="friendly" hidden></button>
+        </div>
+        <div id="places" class="versus"><span class="vs" aria-hidden="true">VS</span></div>
+        <div id="ffaways">
+          <p id="ffapair" hidden>
+            <span id="ffapairsay"></span> <button id="ffasplit" tabindex="-1"></button>
+          </p>
+          <button id="ffatouch" tabindex="-1" hidden>Join with Touch</button>
+        </div>
+        <button id="tostage" class="big go">Choose Stage</button>
+        <div id="pickme" class="grid wall"></div>
+        <p id="ffasay" aria-live="polite"></p>
+      </section>
+      <section id="warnscreen" class="screen" hidden>
+        <h2>Flashing Lights</h2>
+        <p>
+          Warning: this game has flashing lights. They may trigger seizures in people with
+          photosensitive epilepsy.
+        </p>
+        <button id="calmwarn" class="big"></button><button id="warnok" class="big go">OK</button>
+      </section>
+      <section id="fightscreen" class="screen" hidden>
+        <h1 class="logo"><img src="./art/logo.webp" alt="Skybreak" /></h1>
+        <p class="tag">Rift Edition</p>
+        <button id="fightnow" class="big go">Fight!</button>
+        <div id="fightkeys" hidden></div>
+      </section>
+      <section id="agescreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="ageback" hidden>Back</button>
+          <h2>Welcome!</h2>
+          <span></span>
+        </div>
+        <p id="agesay"></p>
+        <div id="agepick"></div>
+        <p class="small">We ask everyone once. Your birthday stays on this device.</p>
+      </section>
+      <section id="welcome" class="screen" hidden>
+        <div>
+          <h1 class="logo"><img src="./art/logo.webp" alt="Skybreak" /></h1>
+          <p class="lead">
+            Many heroes. One last star. Launch your rivals off the stage to win it!
+          </p>
+          <div class="wfaces">
+            <img src="assets/cast/thorn.jpg" alt="Thorn" /><img
+              src="assets/cast/bolt.jpg"
+              alt="Bolt"
+            /><img src="assets/cast/vesper.jpg" alt="Vesper" /><img
+              src="assets/cast/kira.jpg"
+              alt="Kira"
+            /><img src="assets/cast/drakkar.jpg" alt="Drakkar" /><img
+              src="assets/cast/nova.jpg"
+              alt="Nova"
+            /><img src="assets/cast/crank.jpg" alt="Crank" /><img
+              src="assets/cast/gloop.jpg"
+              alt="Gloop"
+            />
+          </div>
+          <p>New here? This takes about two minutes.</p>
+        </div>
+        <div hidden>
+          <h2>How to Win</h2>
+          <div class="wthree">
+            <figure>
+              <svg viewBox="0 0 160 110" aria-hidden="true">
+                <g fill="none" stroke-linecap="round" stroke-width="7">
+                  <path stroke="#ffd83d" d="M38 40v28M38 48l26 2M38 68l-10 22M38 68l12 22" />
+                  <path
+                    stroke="#34e2c4"
+                    d="M104 42v28M104 50l14 8M104 50l-12 10M104 70l-8 20M104 70l10 20"
+                  />
+                </g>
+                <circle cx="38" cy="28" r="10" fill="#ffd83d" />
+                <circle cx="104" cy="30" r="10" fill="#34e2c4" />
+                <path fill="#fff" d="M78 34l4 9 10-3-6 9 8 7-10 1-2 10-6-8-9 5 3-10-9-5 10-2z" />
+                <text
+                  x="158"
+                  y="22"
+                  text-anchor="end"
+                  fill="#ff9a4a"
+                  font-size="22"
+                  font-weight="900"
+                >
+                  58%
+                </text>
+              </svg>
+              <figcaption><b>Hit</b>Every hit raises your opponent's damage.</figcaption>
+            </figure>
+            <figure>
+              <svg viewBox="0 0 160 110" aria-hidden="true">
+                <path d="M22 92h72" stroke="#7583b5" stroke-width="8" stroke-linecap="round" />
+                <path
+                  d="M58 78C82 66 104 48 122 28"
+                  stroke="#ffb03d"
+                  stroke-width="6"
+                  stroke-dasharray="2 13"
+                  stroke-linecap="round"
+                  fill="none"
+                />
+                <g stroke="#34e2c4" stroke-width="7" stroke-linecap="round">
+                  <path d="M126 26l-14 14M118 33l14 6M118 33l-12-6M112 40l-14 0M112 40l2 13" />
+                </g>
+                <circle cx="134" cy="18" r="10" fill="#34e2c4" />
+                <text
+                  x="42"
+                  y="40"
+                  text-anchor="middle"
+                  fill="#ff5a4a"
+                  font-size="24"
+                  font-weight="900"
+                >
+                  112%
+                </text>
+              </svg>
+              <figcaption><b>Launch</b>The higher the damage, the farther they fly.</figcaption>
+            </figure>
+            <figure>
+              <svg viewBox="0 0 160 110" aria-hidden="true">
+                <path d="M14 82h70" stroke="#7583b5" stroke-width="8" stroke-linecap="round" />
+                <path d="M160 14L96 58l64 26z" fill="#ff5ad0" />
+                <path d="M160 30l-40 26 40 14z" fill="#fff" />
+                <g fill="#34e2c4">
+                  <circle cx="22" cy="28" r="8" />
+                  <circle cx="44" cy="28" r="8" />
+                  <circle cx="66" cy="28" r="8" />
+                </g>
+                <path
+                  d="M60 22l12 12M72 22L60 34"
+                  stroke="#ff2f5e"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <figcaption>
+                <b>KO</b>Off the screen, they lose a stock. Take them all to win!
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+        <div hidden>
+          <h2>Your Controls</h2>
+          <div id="wcontrols"></div>
+        </div>
+        <div hidden>
+          <h2>Give It a Try!</h2>
+          <p class="lead">Eight quick lessons with a dummy that doesn't hit back.</p>
+        </div>
+        <nav id="wnav"></nav>
+        <p id="wdots" aria-hidden="true"></p>
+      </section>
+      <section id="feedbackscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="feedbackback">Back</button>
+          <h2>Feedback</h2>
+          <span></span>
+        </div>
+        <p class="lead">You play it, you shape it. Tell us what to build, fix, or balance next!</p>
+        <div class="fbcols">
+          <form id="fbform">
+            <p class="fbkid">
+              Write in your own words, but not who you are or where you live. The game takes out
+              names, places and numbers before anything is sent.
+            </p>
+            <div id="fbkinds" role="radiogroup" aria-label="Kind of feedback"></div>
+            <textarea id="fbtext" maxlength="800" rows="6" aria-label="Your feedback"></textarea>
+            <p id="fbabout" class="small"></p>
+            <div class="fbsend">
+              <button id="fbgo" class="big go" type="submit">Send</button
+              ><span id="fbsay" aria-live="polite"></span>
+            </div>
+          </form>
+          <div id="fbboard">
+            <h3>Community Requests</h3>
+            <p id="fbhow" class="small">
+              We read every message and group what players ask for. The most wanted come first.
+            </p>
+            <div id="fbasks"></div>
+          </div>
+        </div>
+      </section>
+      <section id="statsscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="statsback">Back</button>
+          <h2>Stats</h2>
+          <button id="statsagain">Refresh</button>
+        </div>
+        <div id="statsbody" hidden>
+          <div id="statswhose" class="tabs" role="group" aria-label="Whose numbers"></div>
+          <p id="statsapart" hidden></p>
+          <div id="statstiles"></div>
+          <p id="statsmore"></p>
+          <div id="statscharts"></div>
+          <section id="statsfrom" class="stchart" hidden>
+            <h3>Where Visitors Came From</h3>
+            <div class="stscroll"><table id="statssources"></table></div>
+          </section>
+          <details>
+            <summary>Every Day in Numbers</summary>
+            <div class="stscroll"><table id="statstable"></table></div>
+          </details>
+        </div>
+        <p id="statssay" aria-live="polite"></p>
+      </section>
+      <section id="lorescreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="loreback">Back</button>
+          <h2>Story Map</h2>
+        </div>
+        <p id="loresay" aria-live="polite"></p>
+        <div id="loreroom"></div>
+      </section>
+      <section id="profilescreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="profileback">Back</button>
+          <h2 id="profname"></h2>
+          <button id="profbattle" class="go" hidden>Battle</button>
+        </div>
+        <p id="profsay"></p>
+        <div id="profcard" hidden>
+          <div id="profkinds" class="tabs" role="group" aria-label="Match type"></div>
+          <div id="proftop">
+            <div id="profrank">
+              <div id="profstar"></div>
+              <div>
+                <b id="proftier"></b><strong id="profrating"></strong><span id="profplace"></span>
+              </div>
+            </div>
+            <div id="proffacts"></div>
+          </div>
+          <p id="profnone">
+            No battles counted yet. Fighter stats start with your next online match!
+          </p>
+          <div id="profstart" hidden>
+            <img id="profart" alt="" /><button id="profgo" class="big go">
+              Find Your First Match
+            </button>
+          </div>
+          <div id="profbody">
+            <div>
+              <h3>Fighters</h3>
+              <div id="proffighters"></div>
+            </div>
+            <div>
+              <h3 id="profmovesname"></h3>
+              <div id="profmoves"></div>
+            </div>
+          </div>
+          <div id="profrecent">
+            <h3>Latest Battles</h3>
+            <div id="profbattles"></div>
+          </div>
+          <button id="profdelete" hidden>Delete Account</button>
+        </div>
+      </section>
+      <section id="aboutscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="aboutback">Back</button>
+          <h2>Skybreak Rift</h2>
+          <span></span>
+        </div>
+        <div class="abouthead">
+          <h1>Eight fighters. One daily duel.</h1>
+          <p>
+            Skybreak Rift adapts the supplied Worldfall offline build bf90a34a. The original
+            gameplay, cast, worlds, music and stories belong to their creators. Skybreak adds Daily
+            Blitz, local records and VibedGames multiplayer.
+          </p>
+        </div>
+        <div hidden><button id="aboutfeedback">Feedback</button></div>
+        <div class="aboutlore">
+          <img src="assets/cast/nova.jpg" alt="" />
+          <div>
+            <h3>The Last Star</h3>
+            <p>
+              One star stood in every sky, and each world thought the star was its own. They called
+              it the Lodestar. Seven years ago, it broke.
+            </p>
+            <p>
+              A shard of it can keep a world alive, and it gives the hero who carries it a power.
+              But its light runs out of the broken sides. When it's gone, the world goes dark for
+              good. People call that worldfall.
+            </p>
+            <p>
+              At first there was enough light for everyone. The worlds argued over who should go
+              first until there was enough for one. Now their heroes fight for it, and every new
+              shard that turns up brings another world that needs it.
+            </p>
+            <nav>
+              <button id="abouttry" class="big go">How to Play</button
+              ><button id="aboutstories" class="big">Stories</button>
+            </nav>
+          </div>
+        </div>
+        <p>
+          Warning: this game has flashing lights. They may trigger seizures in people with
+          photosensitive epilepsy.
+        </p>
+        <p class="credits">
+          Crowd recordings:
+          <a
+            href="https://opengameart.org/content/free-crowd-cheering-sounds"
+            target="_blank"
+            rel="noopener"
+            >Free Crowd Cheering Sounds</a
+          >
+          by Gregor Quendel,
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener"
+            >CC BY 4.0</a
+          >, edited. The stage songs were made with Suno. The announcer is a synthetic voice made
+          with Qwen3-TTS. Some movements use data from
+          <a href="http://mocap.cs.cmu.edu" target="_blank" rel="noopener">mocap.cs.cmu.edu</a>,
+          created with funding from NSF EIA-0196217.
+        </p>
+      </section>
+      <section id="soloscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="soloback">Back</button>
+          <h2>Solo</h2>
+          <button id="replays">Replays</button>
+        </div>
+        <div class="solos">
+          <button id="shardrun" style="--c: #ffb03d">
+            <svg viewBox="0 0 120 80" aria-hidden="true">
+              <path d="M8 66h104" stroke="#ffffff30" stroke-width="4" stroke-linecap="round" />
+              <g fill="currentColor">
+                <path d="M16 60l6-12 6 12zM34 60l6-18 6 18zM52 60l6-26 6 26zM70 60l7-36 7 36z" />
+                <path d="M100 4l5 14 14 5-14 5-5 14-5-14-14-5 14-5z" />
+              </g></svg
+            ><b>Shard Run</b><small>Win seven battles, and turn up the heat!</small>
+          </button>
+          <button id="squad" style="--c: #7dd3fc">
+            <svg viewBox="0 0 120 80" aria-hidden="true">
+              <g fill="currentColor">
+                <circle cx="22" cy="26" r="9" />
+                <path d="M8 62c0-16 6-24 14-24s14 8 14 24z" />
+                <circle cx="60" cy="18" r="11" />
+                <path d="M42 62c0-20 8-30 18-30s18 10 18 30z" />
+                <circle cx="98" cy="26" r="9" />
+                <path d="M84 62c0-16 6-24 14-24s14 8 14 24z" />
+              </g>
+              <path d="M8 72h104" stroke="#ffffff50" stroke-width="5" stroke-linecap="round" /></svg
+            ><b>Squad Battle</b><small>Three heroes a side. The winner stays on!</small>
+          </button>
+          <button id="light" style="--c: #ffe08a">
+            <svg viewBox="0 0 120 80" aria-hidden="true">
+              <g fill="currentColor">
+                <path d="M60 4l9 22 23 2-18 15 6 23-20-13-20 13 6-23-18-15 23-2z" />
+                <g opacity=".45">
+                  <circle cx="14" cy="20" r="6" />
+                  <circle cx="106" cy="20" r="6" />
+                  <circle cx="14" cy="58" r="6" />
+                  <circle cx="106" cy="58" r="6" />
+                </g>
+              </g></svg
+            ><b>Last Light</b><small>Bring every hero. Each fights only once.</small>
+          </button>
+          <button id="crystals" style="--c: #5eead4">
+            <svg viewBox="0 0 120 80" aria-hidden="true">
+              <g fill="currentColor">
+                <path d="M34 8l14 26-14 30-14-30z" />
+                <path d="M78 26l5 9 11-3-7 9 9 8-12 1-2 12-7-10-10 6 4-11-11-5 12-3z" />
+              </g>
+              <path
+                d="M58 70h52M10 70h30"
+                stroke="#ffffff50"
+                stroke-width="5"
+                stroke-linecap="round"
+              /></svg
+            ><b>Crystal Break</b><small>Break ten crystals before the clock gets away!</small>
+          </button>
+          <button id="swarm" style="--c: #b794ff">
+            <svg viewBox="0 0 120 80" aria-hidden="true">
+              <g fill="currentColor">
+                <ellipse cx="60" cy="10" rx="6.5" ry="8.5" />
+                <path d="M60 19c-9 0-17 3-19 9l4 20 3 30h24l3-30 4-20c-2-6-10-9-19-9z" />
+                <path
+                  d="M42 27C32 34 28 44 25 56l-7 15 7-7 0 12 4-12 4 9-1-17c3-9 7-14 13-18zM78 27c10 7 14 17 17 29l7 15-7-7 0 12-4-12-4 9 1-17c-3-9-7-14-13-18z"
+                />
+              </g>
+              <g fill="#1b1430">
+                <circle cx="57.4" cy="9.5" r="1.7" />
+                <circle cx="62.6" cy="9.5" r="1.7" />
+              </g>
+              <path
+                d="M2 76c14-7 24 4 38 0s26 4 40 0 24 4 38 0"
+                fill="none"
+                stroke="#ffffff70"
+                stroke-width="5"
+                stroke-linecap="round"
+              /></svg
+            ><b>Night Watch</b><small>Mist monsters are coming. Hold out until morning!</small>
+          </button>
+          <button id="starlaunch" style="--c: #ff8fa3">
+            <svg viewBox="0 0 120 80" aria-hidden="true">
+              <path
+                d="M10 70C28 34 54 18 84 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="6"
+                stroke-linecap="round"
+                stroke-dasharray="2 12"
+              />
+              <path d="M94 4l5 12 13 2-10 9 3 13-11-7-12 7 3-13-9-9 13-2z" fill="currentColor" />
+              <path d="M6 74h34" stroke="#ffffff50" stroke-width="5" stroke-linecap="round" /></svg
+            ><b>Star Launch</b
+            ><small>Ten seconds to warm up. One hit to send it past the worlds!</small>
+          </button>
+          <button id="trials" style="--c: #c4a5ff">
+            <svg viewBox="0 0 120 80" aria-hidden="true">
+              <g fill="currentColor">
+                <path d="M60 6l9 19 21 3-15 14 4 21-19-10-19 10 4-21-15-14 21-3z" />
+                <path
+                  d="M20 44l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2zM100 44l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z"
+                  opacity=".6"
+                />
+              </g></svg
+            ><b>Trials</b><small>Twelve battles, each with a twist. Can you win every medal?</small>
+          </button>
+          <button id="hall" style="--c: #ffd83d">
+            <svg viewBox="0 0 120 80" aria-hidden="true">
+              <path
+                d="M10 74h100M16 66V24M40 66V24M80 66V24M104 66V24M8 18L60 4l52 14z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="6"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+              />
+              <path
+                d="M60 30l5 11 12 2-9 8 3 12-11-6-11 6 3-12-9-8 12-2z"
+                fill="currentColor"
+              /></svg
+            ><b>Hall of Heroes</b
+            ><small>Uncover every hero's portrait, one challenge at a time.</small>
+          </button>
+        </div>
+      </section>
+      <section id="coursescreen" class="screen sheet duel" hidden>
+        <div class="bar">
+          <button id="courseback">Back</button>
+          <h2>Crystal Break</h2>
+          <span></span>
+        </div>
+        <div id="coursewho" class="grid eight"></div>
+        <div class="runhead">
+          <img id="courseart" alt="" />
+          <div>
+            <small id="coursename"></small>
+            <h1 id="coursetime"></h1>
+            <p id="coursesay" aria-live="polite"></p>
+            <div id="coursemedals"></div>
+            <nav><button id="coursego" class="big go"></button></nav>
+          </div>
+        </div>
+      </section>
+      <section id="swarmscreen" class="screen sheet duel" hidden>
+        <div class="bar">
+          <button id="swarmback">Back</button>
+          <h2>Night Watch</h2>
+          <span class="swarmkind"
+            ><button id="swarmhundred">Until Morning</button
+            ><button id="swarmendless">Endless</button></span
+          >
+        </div>
+        <div id="swarmwho" class="grid eight"></div>
+        <div class="runhead">
+          <img id="swarmart" alt="" />
+          <div>
+            <small id="swarmname"></small>
+            <h1 id="swarmtime"></h1>
+            <p id="swarmsay" aria-live="polite"></p>
+            <p id="swarmwhy"></p>
+            <div id="swarmmedals" class="medals"></div>
+            <nav><button id="swarmgo" class="big go"></button></nav>
+          </div>
+        </div>
+      </section>
+      <section id="farscreen" class="screen sheet duel" hidden>
+        <div class="bar">
+          <button id="farback">Back</button>
+          <h2>Star Launch</h2>
+          <span></span>
+        </div>
+        <div id="farwho" class="grid eight"></div>
+        <div class="runhead">
+          <img id="farart" alt="" />
+          <div>
+            <small id="farname"></small>
+            <h1 id="fartime"></h1>
+            <p id="farsay" aria-live="polite"></p>
+            <nav><button id="fargo" class="big go"></button></nav>
+          </div>
+        </div>
+        <ol id="farroad"></ol>
+      </section>
+      <section id="trialscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="trialback">Back</button>
+          <h2>Trials</h2>
+          <span></span>
+        </div>
+        <div id="triallist" class="grid"></div>
+        <div id="trialcard">
+          <div>
+            <small id="trialwho"></small>
+            <h1 id="trialtitle"></h1>
+            <p id="trialsay"></p>
+            <p id="trialresult" aria-live="polite"></p>
+          </div>
+          <div>
+            <div id="trialmedals"></div>
+            <nav>
+              <button id="trialgo" class="big go"></button
+              ><button id="trialnext" class="big" hidden>Next Trial</button>
+            </nav>
+          </div>
+        </div>
+      </section>
+      <section id="lightscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="lightback">Back</button>
+          <h2>Last Light</h2>
+          <span id="lightbest"></span>
+        </div>
+        <div id="lightscore" hidden>
+          <small>You</small><b id="lightme">0</b><i>:</i><b id="lightfoe">0</b><small>Bot</small>
+        </div>
+        <h1 id="lighttitle"></h1>
+        <p id="lightsay" aria-live="polite"></p>
+        <div id="lightwho" class="grid eight"></div>
+        <nav>
+          <button id="lightgo" class="big go"></button
+          ><button id="lightquit" class="big" hidden>Give Up</button
+          ><span id="lightlevelbox"
+            >Bot level <button id="lightless" aria-label="Lower level">−</button
+            ><b id="lightlevel"></b
+            ><button id="lightmore" aria-label="Higher level">+</button></span
+          >
+        </nav>
+      </section>
+      <section id="squadscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="squadback">Back</button>
+          <h2>Squad Battle</h2>
+          <span id="squadbest"></span>
+        </div>
+        <div class="squads">
+          <div>
+            <small>Your squad</small>
+            <div id="squadmine" class="cards"></div>
+          </div>
+          <b class="vs">VS</b>
+          <div>
+            <small>Their squad</small>
+            <div id="squadtheirs" class="cards"></div>
+          </div>
+        </div>
+        <h1 id="squadtitle"></h1>
+        <p id="squadsay" aria-live="polite"></p>
+        <div id="squadwho" class="grid eight"></div>
+        <nav>
+          <button id="squadgo" class="big go"></button><button id="squadquit" class="big"></button
+          ><span id="squadlevelbox"
+            >Bot level <button id="squadless" aria-label="Lower level">−</button
+            ><b id="squadlevel"></b
+            ><button id="squadmore" aria-label="Higher level">+</button></span
+          >
+        </nav>
+      </section>
+      <section id="matchscreen" class="screen" hidden>
+        <div id="matchhead">
+          <h1 id="matchtitle"></h1>
+          <p id="matchsub"></p>
+        </div>
+        <div id="matchduel">
+          <div class="mside" id="matchyou">
+            <img alt="" />
+            <div><small></small><b></b></div>
+          </div>
+          <i id="matchvs" aria-hidden="true">VS</i>
+          <div class="mside right" id="matchthem">
+            <img alt="" />
+            <div><small></small><b></b></div>
+          </div>
+        </div>
+        <ol id="matchsteps">
+          <li id="matchstep0">Connecting</li>
+          <li id="matchstep1">Loading fighters</li>
+          <li id="matchstep2"></li>
+          <li id="matchstep3">Ready!</li>
+        </ol>
+        <p id="matchmore"></p>
+        <nav>
+          <button id="matchagain" class="big go" hidden>Try Again</button
+          ><button id="matchcancel" class="big">Cancel</button>
+        </nav>
+      </section>
+      <section id="rivalscreen" class="screen" hidden>
+        <div id="rivalart0"><img id="rivalart" alt="" /></div>
+        <div>
+          <small id="rivalsmall">One stock. Winner takes the bragging rights.</small>
+          <h1 id="rivaltitle">A rival appears!</h1>
+          <h2 id="rivalname"></h2>
+          <nav>
+            <button id="rivalgo" class="big go">Bring It On!</button
+            ><button id="rivalno" class="big">Not Now</button>
+          </nav>
+        </div>
+      </section>
+      <section id="hallscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="hallback">Back</button>
+          <h2>Hall of Heroes</h2>
+          <span id="hallcount"></span>
+        </div>
+        <div id="hallwall"></div>
+        <p id="hallsay" aria-live="polite"></p>
+      </section>
+      <section id="replayscreen" class="screen sheet" hidden>
+        <div class="bar">
+          <button id="replayback">Back</button>
+          <h2>Replays</h2>
+          <span></span>
+        </div>
+        <p id="replaygone" class="lead" hidden>
+          That replay is gone. Shared replays last two weeks!
+        </p>
+        <p id="replaynone" class="lead">
+          No replays yet. Finish a match and it will be waiting here!
+        </p>
+        <div id="replaylist"></div>
+        <p class="note">
+          Your last six matches are kept on this device until the next game update.
+        </p>
+      </section>
+      <section id="replaybar" class="screen" hidden>
+        <input
+          id="repline"
+          type="range"
+          min="0"
+          value="0"
+          aria-label="Place in the match"
+          tabindex="-1"
+        />
+        <nav>
+          <button id="reppause" class="go">Pause</button><button id="repless">-5 s</button
+          ><button id="repmore">+5 s</button><button id="repstep">Next Frame</button
+          ><button id="repspeed"></button><button id="repboxes">Hitboxes: Off</button
+          ><button
+            id="repcam"
+            title="Drag to turn, scroll or pinch to zoom, right drag or two fingers to move"
+          >
+            Camera: Auto</button
+          ><span id="repat"></span><button id="repphoto">Photo</button
+          ><button id="repshare">Share</button><button id="reptake">Practice From Here</button
+          ><button id="repquit">Done</button>
+        </nav>
+      </section>
+      <section id="runscreen" class="screen sheet duel" hidden>
+        <div class="bar">
+          <button id="runback">Back</button>
+          <h2>Shard Run</h2>
+          <span id="runbest"></span>
+        </div>
+        <div id="runwho" class="grid eight"></div>
+        <div class="runhead">
+          <img id="runart" alt="" />
+          <div>
+            <small id="runname"></small>
+            <h1 id="runtitle"></h1>
+            <div id="runheatbox">
+              <span>Heat</span><button id="runless" aria-label="Less heat">−</button
+              ><b id="runheat"></b><button id="runmore" aria-label="More heat">+</button
+              ><i id="runup"></i>
+              <div id="runbar"></div>
+            </div>
+            <div id="runsay" aria-live="polite"></div>
+            <nav>
+              <button id="rungo" class="big go"></button><button id="runquit" class="big"></button>
+            </nav>
+          </div>
+        </div>
+        <ol id="runroad"></ol>
+      </section>
+      <section id="stagescreen" class="screen" hidden>
+        <div class="bar">
+          <button id="stageback">Back</button><button id="start" class="big go">Battle!</button>
+        </div>
+        <div class="place">
+          <h1 id="stagename"></h1>
+          <p id="stagesub"></p>
+          <p id="stagequirk" hidden></p>
+          <button id="stagesong" title="Change the song" hidden></button>
+        </div>
+        <div id="pickstage" class="grid stages"></div>
+      </section>
+      <section id="results" class="screen" hidden>
+        <div id="rift-result" role="status" hidden></div>
+        <h1 id="winner"></h1>
+        <p id="matchline" hidden></p>
+        <p id="how"></p>
+        <div id="rankshow" hidden>
+          <div class="emblem"></div>
+          <div>
+            <b class="rname"></b
+            ><span class="rline"><b class="rnum"></b> <em class="rdelta" hidden></em></span>
+            <div class="rbar"><i></i></div>
+            <div class="rpips"></div>
+            <small class="rmore" aria-live="polite"></small>
+          </div>
+          <b id="rankword" hidden></b>
+        </div>
+        <div id="stats"></div>
+        <nav class="stack">
+          <button id="again" class="big go">Rematch</button
+          ><button id="rewatch" class="big" hidden>Watch Replay</button
+          ><button id="tomenu" class="big">Reselect Fighter</button
+          ><button id="tofeedback" class="big">Feedback</button
+          ><button id="totitle" class="big">Title Screen</button
+          ><button id="goon" class="big">Continue</button>
+        </nav>
+      </section>
+      <section id="pausemenu" class="screen" hidden>
+        <h2>Pause</h2>
+        <nav>
+          <button id="resume" class="big">Resume</button
+          ><button id="takeon" class="big go" hidden>Battle the Challenger</button
+          ><button id="stopsearch" hidden>Cancel Search</button
+          ><button id="pausekeys" class="keysonly">Keyboard</button
+          ><button id="pauseinputs" class="keysonly"></button
+          ><button id="sticks" class="touchonly"></button
+          ><button id="retry" hidden>Start Over</button><button id="rift-pause-sound">Sound</button
+          ><button id="pausefeedback">Feedback</button><button id="quit">Quit</button>
+        </nav>
+        <div id="pausetools" class="chips" hidden></div>
+      </section>
+    </div>
+    <section id="inputs" aria-hidden="true" hidden>
+      <div id="matchkeys"></div>
+      <div id="matchwords" hidden></div>
+      <div id="matchpad" hidden></div>
+    </section>
+    <section id="box" hidden>
+      <div id="keys"></div>
+      <div id="padpic" hidden></div>
+      <p id="moves"></p>
+      <p id="hint"><button id="defaults">Change Keys</button></p>
+    </section>
+    <p id="matchsay" role="status" aria-live="polite"></p>
+    <div id="touch" aria-label="Touch controls"></div>
+    <div id="flash" aria-hidden="true" hidden><i></i><i></i><i></i></div>
+    <canvas id="sparks" aria-hidden="true" hidden></canvas>
+    <div id="pause" hidden>Press any key to resume.</div>
+
+    <dialog id="duel-room" aria-labelledby="duel-heading">
+      <div class="duel-head">
+        <h2 id="duel-heading">Online Duel</h2>
+        <button id="duel-close">Back</button>
+      </div>
+      <p class="duel-rules">1 vs 1 &nbsp; / &nbsp; 3 lives &nbsp; / &nbsp; 4 minutes</p>
+      <div id="duel-picks" role="group" aria-label="Choose a fighter"></div>
+      <div id="duel-options">
+        <div id="duel-stage">
+          <img id="duel-scene" alt="" />
+          <label for="duel-map">Host’s arena</label>
+          <select id="duel-map"></select>
+        </div>
+        <div class="duel-actions">
+          <button id="duel-quick">Quick Match</button>
+          <button id="duel-create">Create Room</button>
+          <form id="duel-form">
+            <input
+              type="text"
+              id="duel-code"
+              placeholder="Room code"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              aria-label="Six-character room code"
+              maxlength="6"
+              required
+            /><button id="duel-join">Join</button>
+          </form>
+        </div>
+      </div>
+      <div id="duel-share" hidden>
+        <span>Room code</span><strong id="duel-pin"></strong><button id="duel-copy">Copy</button>
+      </div>
+      <p id="duel-status" role="status"></p>
+    </dialog>
+    <div id="duel-notice" role="status" hidden>Reconnecting…</div>
+    <script type="module" src="/src/rift/index.ts"></script>
   </body>
 </html>

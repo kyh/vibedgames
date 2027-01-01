@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#081323" />
+    <title>Skybreak — Platform Fighter</title>
+    <link rel="icon" href="./mark.svg" />
+    <link rel="preload" as="image" href="./art/cover.webp" />
+    <link rel="preload" as="image" href="./art/logo.webp" />
+    <link rel="preload" as="font" href="./fonts/anton.ttf" type="font/ttf" crossorigin />
+  </head>
+  <body>
+    <main id="app">
+      <div id="wind" aria-hidden="true"></div>
+      <canvas id="arena" width="1280" height="720" aria-label="Skybreak fighting arena"></canvas>
+      <canvas id="portrait-score" width="1280" height="320" aria-label="Match status"></canvas>
+      <section id="menu" aria-label="Game menu"></section>
+      <div id="hud"></div>
+      <div id="touch"></div>
+      <div id="practice"></div>
+      <div id="reconnect" role="status"></div>
+      <div id="toolbar"></div>
+      <dialog id="dialog"></dialog>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

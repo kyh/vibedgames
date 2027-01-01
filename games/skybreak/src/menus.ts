@@ -89,6 +89,7 @@ export const home = () =>
     <button type="button" class="help" data-action="learn">${icon("training")}Learn to play</button>
     <button type="button" class="help" data-action="help">${icon("gamepad")}Moves</button>
     <button type="button" class="help" data-action="keys">${icon("keyboard")}Keyboard</button>
+    <a class="help" href="./index.html${location.search}">Rift 3D</a>
     <span id="demo-label"><i></i> Exhibition <b>Kiro vs Bao</b></span>
   </footer>`;
 
