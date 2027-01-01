@@ -498,6 +498,29 @@ export const FLOWS = {
     signsInItself: true,
     summary: "Open a page that is not there, then leave it for Discover",
   },
+  "text-pages": {
+    files: [
+      "apps/web/src/components/site/prose.tsx",
+      "apps/web/src/routes/_site/docs.tsx",
+      "apps/web/src/routes/_site/contact.tsx",
+      "apps/web/src/routes/_site/install.index.tsx",
+    ],
+    route: "/install",
+    run: async ({ page }) => {
+      await page.waitForURL("**/install/cli");
+      await page.getByRole("link", { exact: true, name: "Docs" }).click();
+      await page.getByRole("link", { exact: true, name: "MCP tools" }).first().click();
+      await page.waitForURL("**/docs#mcp-tools");
+      const found = [await see(page, "Publish and manage games")];
+      await page.getByRole("link", { exact: true, name: "About" }).click();
+      found.push(await see(page, "What the platform provides"));
+      await page.getByRole("link", { exact: true, name: "Contact us" }).click();
+
+      return [...found, await see(page, "Open an issue")];
+    },
+    signsInItself: true,
+    summary: "Open the install page, then read the docs, About and Contact",
+  },
   "my-games": {
     files: [
       "apps/web/src/routes/_account/home.tsx",

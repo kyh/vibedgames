@@ -10,7 +10,7 @@ const namesHtml = (accept: string | null) =>
   );
 
 /**
- * What `/install` answers: the HTML page only to a client that names `text/html`
+ * What `/install` answers: the install page (at `/install/cli`) only to a client that names `text/html`
  * and wins it, which a browser does and an agent's fetcher or `curl` need not;
  * a 406 to one that refuses both representations; the agent markdown otherwise.
  */

@@ -7,7 +7,7 @@ import { aboutDoc } from "#/content/about.ts";
 import { contactDoc } from "#/content/contact.ts";
 import { docsDoc } from "#/content/docs.ts";
 import { homeDoc } from "#/content/home.ts";
-import { installCliDoc, installIndexDoc, installMcpDoc } from "#/content/install.ts";
+import { installCliDoc, installMcpDoc } from "#/content/install.ts";
 import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
 import { llmsTxt } from "#/content/llms.ts";
 import { notFoundMarkdown } from "#/content/not-found.ts";
@@ -24,7 +24,6 @@ const docs: Doc[] = [
   privacyDoc,
   termsDoc,
   docsDoc,
-  installIndexDoc,
   installCliDoc,
   installMcpDoc,
 ];

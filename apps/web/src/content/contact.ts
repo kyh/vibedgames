@@ -1,80 +1,66 @@
-import type { Block, Doc } from "#/lib/doc.ts";
+import type { Doc } from "#/lib/doc.ts";
 import { siteConfig } from "#/lib/site-config.ts";
-
-const directBlocks: Block[] = [];
-
-if (siteConfig.contact.email !== null && siteConfig.contact.email !== "") {
-  directBlocks.push({
-    kind: "p",
-    text: `Email: [${siteConfig.contact.email}](mailto:${siteConfig.contact.email})`,
-  });
-}
-
-if (siteConfig.contact.telephone !== null && siteConfig.contact.telephone !== "") {
-  directBlocks.push({ kind: "p", text: `Phone: ${siteConfig.contact.telephone}` });
-}
-
-if (siteConfig.contact.address) {
-  const a = siteConfig.contact.address;
-  directBlocks.push({
-    kind: "p",
-    text: `Postal address: ${[a.streetAddress, a.addressLocality, a.addressRegion, a.postalCode, a.addressCountry].filter(Boolean).join(", ")}`,
-  });
-}
 
 export const contactDoc: Doc = {
   description:
-    "How to reach the Vibedgames team: GitHub issues for bugs and support, discussions for questions, and the security and account channels.",
+    "How to reach the Vibedgames team: GitHub for bugs and questions, a private form for security reports, and email for your account.",
   lead: [
     {
       kind: "p",
-      text: "Vibedgames is developed in the open, and so is its support. Bugs, questions and feature requests are handled in public, where the maintainers monitor them — filing in the open means the answer is searchable by the next person, and by the next agent, instead of disappearing into a private inbox. Anything about your account or your personal information goes to email instead, and suspected vulnerabilities to the private security form.",
+      text: "Support happens in the open, so the answer is there for the next person, and for the next agent.",
     },
   ],
   path: "/contact",
   sections: [
     {
+      action: { href: `${siteConfig.issues}/new`, label: "Open an issue" },
       blocks: [
         {
           kind: "p",
-          text: `Open an issue at [${siteConfig.issues}](${siteConfig.issues}). Include the command you ran, the full output (add \`--json\` if it was a \`vg\` command), the CLI version from \`vg --version\`, and the game slug if a deploy is involved. Issues covering the CLI, the web app, the multiplayer package and the agent skills all belong in that one repository.`,
+          text: `Something broke, or something is missing. Include the command you ran, its full output, the version from \`vg --version\` and, if you were deploying, the game's address. Every open issue is at [github.com/kyh/vibedgames/issues](${siteConfig.issues}).`,
         },
       ],
       heading: "Bugs and feature requests",
     },
     {
+      action: { href: siteConfig.discussions, label: "Start a discussion" },
       blocks: [
         {
           kind: "p",
-          text: `Ask in [GitHub Discussions](${siteConfig.discussions}) for anything that is not a defect: which model endpoint to use, how to structure a multiplayer game, whether a genre is a good fit. If your agent is stuck, paste the transcript — the skills are versioned in the same repository, so a bad instruction is a fixable bug.`,
+          text: "Which model to use, how to structure a multiplayer game, whether a genre is a good fit. If your agent is stuck, paste the transcript: the skills are in the same repository, so a bad instruction is a bug we can fix.",
         },
       ],
       heading: "Questions and help building",
     },
     {
+      action: {
+        href: `${siteConfig.repository}/security/advisories/new`,
+        label: "Report privately",
+      },
       blocks: [
         {
           kind: "p",
-          text: `Report suspected vulnerabilities privately through GitHub's security advisory form on [${siteConfig.repository}](${siteConfig.repository}/security/advisories/new) rather than in a public issue. Please include reproduction steps and hold off on public disclosure until a fix has shipped. Reports about a specific deployed game — abuse, malware, or content that should not be hosted — should name the \`{slug}.vibedgames.com\` subdomain.`,
+          text: "Report a suspected vulnerability through the private form, never in a public issue. Include the steps to reproduce it, and hold off on telling others until a fix has shipped. To report a game for abuse, malware or content that should not be hosted, name its `{slug}.vibedgames.com` address.",
         },
       ],
-      heading: "Security reports",
+      heading: "Security and abuse",
     },
     {
+      action: { href: `mailto:${siteConfig.operator.email}`, label: "Email us" },
       blocks: [
         {
           kind: "p",
-          text: "Account settings, generation-credit balance and API keys live at [/settings](/settings) once you are signed in. For a copy of your data, account deletion or any other privacy request, email the address below from the one on your account; [Privacy](/privacy) describes exactly what is stored and how to have it removed.",
+          text: `Your credits and API keys are in [Settings](/settings). For a copy of your data, to delete your account or for any other privacy request, write to ${siteConfig.operator.email} from the address on your account. [Privacy](/privacy) says what we store.`,
         },
-        ...directBlocks,
       ],
       heading: "Account, data and billing",
     },
     {
+      action: { href: siteConfig.author.url, label: `Message ${siteConfig.twitter}` },
       blocks: [
         {
           kind: "p",
-          text: `Reach ${siteConfig.author.name} at [${siteConfig.twitter}](${siteConfig.author.url}) for press, partnership or platform-integration enquiries. Brand assets and the canonical description of the product are on the [About](/about) page.`,
+          text: `${siteConfig.author.name} answers press, partnership and integration enquiries on X. [About](/about) has the description of the product to quote.`,
         },
       ],
       heading: "Press and partnerships",

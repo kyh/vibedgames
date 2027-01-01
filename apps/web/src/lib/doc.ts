@@ -1,5 +1,12 @@
 import { siteConfig } from "#/lib/site-config.ts";
 
+/** One of a set of things to choose between: a name, what it is and, when it has a page, where. */
+export interface Card {
+  title: string;
+  text: string;
+  href?: string;
+}
+
 /**
  * Table cells are inline text like any other block's, one row per array; a
  * cell holds no line break, because a GFM pipe-table row cannot. A table's
@@ -9,12 +16,15 @@ import { siteConfig } from "#/lib/site-config.ts";
 export type Block =
   | { kind: "p"; text: string }
   | { kind: "ul"; items: string[] }
+  | { kind: "cards"; items: Card[] }
   | { kind: "table"; caption: string; head: string[]; rows: string[][] }
   | { kind: "code"; lang?: string; code: string };
 
 export interface Section {
   heading: string;
   blocks: Block[];
+  /** The one thing to do about this section: a button on the page, a link in markdown. */
+  action?: { label: string; href: string };
 }
 
 export interface Doc {
@@ -118,6 +128,9 @@ const absolutize = (text: string, baseUrl: string) =>
 const tableRow = (cells: string[], baseUrl: string) =>
   `| ${cells.map((cell) => absolutize(cell, baseUrl).replaceAll("|", String.raw`\|`)).join(" | ")} |`;
 
+const cardLine = ({ href, text, title }: Card) =>
+  `${href === undefined ? `**${title}**` : `[${title}](${href})`} — ${text}`;
+
 const blockToMarkdown = (block: Block, baseUrl: string) => {
   if (block.kind === "p") {
     return absolutize(block.text, baseUrl);
@@ -125,6 +138,10 @@ const blockToMarkdown = (block: Block, baseUrl: string) => {
 
   if (block.kind === "ul") {
     return block.items.map((item) => `- ${absolutize(item, baseUrl)}`).join("\n");
+  }
+
+  if (block.kind === "cards") {
+    return block.items.map((card) => `- ${absolutize(cardLine(card), baseUrl)}`).join("\n");
   }
 
   if (block.kind === "table") {
@@ -156,6 +173,10 @@ export const docToMarkdown = (doc: Doc, baseUrl: string = siteConfig.url) => {
     for (const block of section.blocks) {
       parts.push(blockToMarkdown(block, baseUrl));
     }
+
+    if (section.action) {
+      parts.push(absolutize(`[${section.action.label}](${section.action.href})`, baseUrl));
+    }
   }
 
   if (doc.endnote) {
@@ -186,6 +207,10 @@ export const docToText = (doc: Doc) => {
 
       if (block.kind === "ul") {
         parts.push(...block.items.map(stripInline));
+      }
+
+      if (block.kind === "cards") {
+        parts.push(...block.items.map((card) => stripInline(cardLine(card))));
       }
 
       if (block.kind === "table") {
