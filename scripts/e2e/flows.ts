@@ -263,6 +263,28 @@ export const FLOWS = {
     signsInItself: false,
     summary: "Allow an app on the consent screen, then disconnect it in settings",
   },
+  "connect-refused": {
+    files: [
+      "apps/web/src/routes/auth/error.tsx",
+      "apps/web/src/components/auth/auth-error.ts",
+      "apps/web/src/components/oauth/connect-failed.tsx",
+      "packages/service/src/identity/auth.ts",
+    ],
+    route: "/auth/login",
+    run: async ({ baseUrl, page }) => {
+      const query = new URLSearchParams({
+        client_id: "nobody",
+        redirect_uri: REDIRECT_URI,
+        response_type: "code",
+      });
+
+      await page.goto(`${baseUrl}/api/auth/oauth2/authorize?${query.toString()}`);
+
+      return [await see(page, "Couldn’t connect the app"), await see(page, "invalid_client")];
+    },
+    signsInItself: true,
+    summary: "Send an app nobody registered to connect, and land on our error page",
+  },
   "device-approve": {
     files: [
       "apps/web/src/routes/device.tsx",

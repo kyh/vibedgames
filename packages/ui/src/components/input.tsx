@@ -6,11 +6,13 @@ import { cn } from "cn";
 const inputClassName =
   "h-9 w-full min-w-0 rounded-full border border-input bg-field px-3 py-1 text-base outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive md:text-(length:--text-ui)/5";
 
+const filled =
+  "h-10 rounded-md bg-secondary text-center not-focus-visible:not-aria-invalid:border-transparent";
+
 const inputVariants = {
-  code: "text-center font-mono tracking-[0.3em]",
+  code: cn(filled, "font-mono tracking-[0.3em] uppercase"),
   default: "",
-  filled:
-    "h-10 rounded-md bg-secondary text-center not-focus-visible:not-aria-invalid:border-transparent",
+  filled,
   mono: "font-mono read-only:text-muted-foreground",
 };
 

@@ -3,6 +3,7 @@ import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 
 import { socialSignInProviders } from "#/auth/server.ts";
+import { AuthScreen } from "#/components/auth/auth-screen.tsx";
 
 const authSearchSchema = z.looseObject({
   callbackUrl: z.string().optional(),
@@ -17,11 +18,9 @@ const fetchSocialProviders = createServerFn({ method: "GET" }).handler(() =>
 );
 
 const AuthLayout = () => (
-  <main className="bg-card flex min-h-dvh items-center justify-center px-5 py-10">
-    <div className="w-full max-w-75">
-      <Outlet />
-    </div>
-  </main>
+  <AuthScreen>
+    <Outlet />
+  </AuthScreen>
 );
 
 export const Route = createFileRoute("/auth")({

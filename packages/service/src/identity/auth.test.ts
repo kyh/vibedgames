@@ -41,6 +41,22 @@ const withAuth = async (
 const codeIn = (email: Email | undefined) =>
   /\b(?<code>\d{6})\b/u.exec(email?.text ?? "")?.groups?.code;
 
+test("an app nobody registered lands on the site's error page, not better-auth's", async () => {
+  await withAuth(async (auth) => {
+    const refused = await auth.handler(
+      new Request(
+        "https://vibedgames.com/api/auth/oauth2/authorize?client_id=nobody&response_type=code&redirect_uri=https%3A%2F%2Fapp.example%2Fcallback",
+      ),
+    );
+
+    const location = new URL(refused.headers.get("location") ?? "", "https://vibedgames.com");
+
+    assert.equal(refused.status, 302);
+    assert.equal(location.pathname, "/auth/error");
+    assert.equal(location.searchParams.get("error"), "invalid_client");
+  });
+});
+
 test("without a mailer, sending a sign-in code is refused", async () => {
   await withAuth(
     async (auth) => {

@@ -5,6 +5,8 @@ import { getRequestHeaders } from "@tanstack/react-start/server";
 
 import { getServerContext } from "#/auth/server.ts";
 import { leaveFor } from "#/lib/leave-for.ts";
+import { AuthScreen } from "#/components/auth/auth-screen.tsx";
+import { ConnectFailed } from "#/components/oauth/connect-failed.tsx";
 import { OAuthConsent } from "#/components/oauth/oauth-consent.tsx";
 
 const consentSearchSchema = z.looseObject({
@@ -56,26 +58,19 @@ const ConsentPage = () => {
   const search = Route.useSearch();
 
   return (
-    <div className="relative flex min-h-dvh items-center justify-center px-4">
-      <div className="mx-auto flex w-full flex-col sm:w-95">
-        {client ? (
-          <OAuthConsent
-            clientName={client.name}
-            clientUri={client.uri}
-            redirectHost={redirectHost(search.redirect_uri)}
-            scopes={search.scope?.split(" ").filter(Boolean) ?? []}
-            account={account}
-          />
-        ) : (
-          <div className="text-center">
-            <h1 className="text-lg font-light">Invalid request</h1>
-            <p className="text-muted-foreground text-sm">
-              This app is not registered. Start connecting it again from the app.
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
+    <AuthScreen>
+      {client ? (
+        <OAuthConsent
+          clientName={client.name}
+          clientUri={client.uri}
+          redirectHost={redirectHost(search.redirect_uri)}
+          scopes={search.scope?.split(" ").filter(Boolean) ?? []}
+          account={account}
+        />
+      ) : (
+        <ConnectFailed code="invalid_client" />
+      )}
+    </AuthScreen>
   );
 };
 
