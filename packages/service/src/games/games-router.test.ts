@@ -77,6 +77,18 @@ const publish = async (deploymentId: string, source: boolean) =>
     { context },
   );
 
+const deployed = async (slug: string, paths: string[]) => {
+  await call(
+    gamesRouter.deploy,
+    {
+      files: ["index.html", ...paths].map((path) => ({ content: path, path })),
+      publish: true,
+      slug,
+    },
+    { context },
+  );
+};
+
 const liveIndex = async () => {
   const live = await db.query.game.findFirst({ where: { slug: "race" } });
   const file = await bucket.get(`games/${live?.id}/${live?.currentDeploymentId}/index.html`);
@@ -164,5 +176,18 @@ describe("games.deploy", () => {
     });
 
     assert.ok(refused, "a deploy removed as it published was told so");
+  });
+});
+
+describe("games.list", () => {
+  test("gives each game the cover its live deployment ships, if any", async () => {
+    await deployed("with-cover", ["og.webp", "og.png"]);
+    await deployed("without-cover", ["art/og.jpg"]);
+
+    const { games } = await call(gamesRouter.list, undefined, { context });
+    const coverOf = (slug: string) => games.find((item) => item.slug === slug)?.coverUrl;
+
+    assert.equal(coverOf("with-cover"), "https://with-cover.vibedgames.com/og.png");
+    assert.equal(coverOf("without-cover"), null);
   });
 });

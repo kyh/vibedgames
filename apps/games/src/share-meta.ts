@@ -22,9 +22,6 @@ export interface ShareMeta {
   imageUrl: string;
 }
 
-/** Conventional deployment-root image paths, in preference order. */
-export const OG_IMAGE_CANDIDATES = ["og.jpg", "og.png", "og.webp"];
-
 const escapeAttr = (value: string) =>
   value
     .replaceAll("&", "&amp;")

@@ -462,6 +462,44 @@ export const FLOWS = {
     signsInItself: true,
     summary: "Sign in with an emailed code, after one wrong code, then sign out",
   },
+  "my-games": {
+    files: [
+      "apps/web/src/routes/_account/home.tsx",
+      "apps/web/src/components/home/owned-cartridge.tsx",
+      "apps/web/src/components/home/owned-game.ts",
+      "apps/web/src/components/cartridge/cartridge.tsx",
+    ],
+    route: "/home",
+    run: async ({ baseUrl, page, stamp }) => {
+      const name = `E2E ${stamp}`;
+
+      const response = await page.request.post(`${baseUrl}/api/v1/games/deploy`, {
+        data: {
+          files: [{ content: "<!doctype html><title>E2E</title>", path: "index.html" }],
+          name,
+          publish: true,
+          slug: `e2e-${stamp}`,
+        },
+        headers: { origin: baseUrl },
+      });
+
+      if (!response.ok()) {
+        throw new Error(`no game to show: HTTP ${response.status()} ${await response.text()}`);
+      }
+
+      await page.reload();
+      await page.getByRole("link", { name: `Play ${name}` }).waitFor({ timeout: SEEN_WITHIN_MS });
+      await page.getByRole("button", { name: `Options for ${name}` }).click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+      const deleted = await see(page, "Game deleted");
+      await page.getByRole("link", { name: `Play ${name}` }).waitFor({ state: "detached" });
+
+      return [name, deleted];
+    },
+    signsInItself: false,
+    summary: "See a game you deployed on your shelf, then delete it from its menu",
+  },
   "profile-name": {
     files: [`${SETTINGS}/profile-settings.tsx`],
     route: "/settings",

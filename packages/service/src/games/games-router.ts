@@ -3,7 +3,12 @@ import { deployment, deploymentFile, game } from "@repo/db/drizzle-schema";
 import type { PresignedFile } from "@repo/contract/games/games-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { contentTypeForPath } from "@repo/contract/games/content-types";
-import { COVER_PATH, coverKey, gameOrigin } from "@repo/contract/games/game-origin";
+import {
+  COVER_PATH,
+  coverKey,
+  gameOrigin,
+  OG_IMAGE_CANDIDATES,
+} from "@repo/contract/games/game-origin";
 import type { Db } from "@repo/db/drizzle-client";
 import {
   fileSchema,
@@ -605,9 +610,29 @@ export const gamesRouter = {
 
     const byId = new Map(deployments.map((d) => [d.id, d]));
 
+    const covers = await context.db
+      .select({ gameId: game.id, path: deploymentFile.path })
+      .from(game)
+      .innerJoin(deploymentFile, eq(deploymentFile.deploymentId, game.currentDeploymentId))
+      .where(
+        and(
+          eq(game.userId, context.session.user.id),
+          inArray(deploymentFile.path, OG_IMAGE_CANDIDATES),
+        ),
+      );
+
+    const coverUrl = ({ id, slug }: { id: string; slug: string }) => {
+      const file = OG_IMAGE_CANDIDATES.find((path) =>
+        covers.some((cover) => cover.gameId === id && cover.path === path),
+      );
+
+      return file === undefined ? null : `${publicGameUrl(context.productionURL, slug)}/${file}`;
+    };
+
     return {
       games: games.map((g) =>
         Object.assign(g, {
+          coverUrl: coverUrl(g),
           deployment:
             g.currentDeploymentId === null ? null : (byId.get(g.currentDeploymentId) ?? null),
         }),
