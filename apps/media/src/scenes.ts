@@ -1,13 +1,25 @@
 import { DurableObject } from "cloudflare:workers";
 import type { blenderSessionInput } from "@repo/contract/asset/recipe-schema";
-import { MAX_RECIPE_OUTPUT_BYTES } from "@repo/contract/asset/recipe-schema";
 import type { z } from "zod";
 import { JobFailureError } from "./job-failure.ts";
 
 const missing = () => new Response("Unknown scene or revision.", { status: 404 });
-const CHUNK = 512 * 1024;
 
+const keyOf = (blob: string) => `scenes/${blob}.blend`;
+
+const R2_DELETE_LIMIT = 1000;
+
+const DROPPED = "";
+
+/**
+ * One owner's scenes: which revisions each has. The saved files are in R2. Those of before 2027 are
+ * still in `chunks`, from where an alarm moves them, one each time it rings. The alarm also deletes
+ * the files that `versions` lists under no scene, and rings again when that fails. A full database
+ * takes no new table, so this uses the ones that are there.
+ */
 export class BlenderScenes extends DurableObject<Env> {
+  private readonly moves = new Map<string, Promise<void>>();
+
   private get sql() {
     return this.ctx.storage.sql;
   }
@@ -18,6 +30,125 @@ export class BlenderScenes extends DurableObject<Env> {
  CREATE TABLE IF NOT EXISTS scenes(session_id TEXT PRIMARY KEY,name TEXT,revision INTEGER);
  CREATE TABLE IF NOT EXISTS versions(scene TEXT,rev INTEGER,blob TEXT,PRIMARY KEY(scene,rev));
  CREATE TABLE IF NOT EXISTS chunks(blob TEXT,idx INTEGER,data BLOB,PRIMARY KEY(blob,idx));`);
+
+    if (this.dropped().length > 0 || this.oldest() !== undefined) {
+      void ctx.blockConcurrencyWhile(async () => {
+        await ctx.storage.setAlarm(Date.now()).catch(() => null);
+      });
+    }
+  }
+
+  override async alarm() {
+    const dropped = this.dropped();
+    const blob = this.oldest();
+
+    if (dropped.length > 0) {
+      await this.env.GAMES_BUCKET.delete(dropped.map(keyOf));
+
+      for (const gone of dropped) {
+        this.sql.exec("DELETE FROM versions WHERE scene=? AND blob=?", DROPPED, gone);
+      }
+    }
+
+    if (blob !== undefined) {
+      await this.moveOut(blob);
+    }
+
+    if (dropped.length > 0 || blob !== undefined) {
+      await this.ctx.storage.setAlarm(Date.now());
+    }
+  }
+
+  private dropped() {
+    return this.sql
+      .exec<{ blob: string }>(
+        "SELECT blob FROM versions WHERE scene=? LIMIT ?",
+        DROPPED,
+        R2_DELETE_LIMIT,
+      )
+      .toArray()
+      .map((row) => row.blob);
+  }
+
+  private async drop(blobs: readonly string[]) {
+    for (const blob of blobs) {
+      this.sql.exec("DELETE FROM chunks WHERE blob=?", blob);
+      this.sql.exec(
+        "INSERT INTO versions SELECT ?,COALESCE(MAX(rev),0)+1,? FROM versions WHERE scene=?",
+        DROPPED,
+        blob,
+        DROPPED,
+      );
+    }
+
+    await this.ctx.storage.setAlarm(Date.now());
+  }
+
+  private oldest() {
+    return this.sql.exec<{ blob: string }>("SELECT blob FROM chunks LIMIT 1").toArray()[0]?.blob;
+  }
+
+  private used(blob: string) {
+    return (
+      this.sql
+        .exec("SELECT 1 FROM versions WHERE blob=? AND scene<>? LIMIT 1", blob, DROPPED)
+        .toArray().length > 0
+    );
+  }
+
+  private async moveOut(blob: string) {
+    const move = this.moves.get(blob) ?? this.move(blob);
+    this.moves.set(blob, move);
+
+    try {
+      await move;
+    } finally {
+      this.moves.delete(blob);
+    }
+  }
+
+  private async move(blob: string) {
+    const { bytes } = this.sql
+      .exec<{ bytes: number | null }>(
+        "SELECT SUM(LENGTH(data)) AS bytes FROM chunks WHERE blob=?",
+        blob,
+      )
+      .one();
+
+    if (bytes === null) {
+      return;
+    }
+
+    if (!this.used(blob)) {
+      this.sql.exec("DELETE FROM chunks WHERE blob=?", blob);
+
+      return;
+    }
+
+    const rows = this.sql.exec<{ data: ArrayBuffer }>(
+      "SELECT data FROM chunks WHERE blob=? ORDER BY idx",
+      blob,
+    );
+
+    const data = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        const row = rows.next();
+
+        if (row.done === true) {
+          controller.close();
+        } else {
+          controller.enqueue(new Uint8Array(row.value.data));
+        }
+      },
+    });
+
+    await this.env.GAMES_BUCKET.put(keyOf(blob), data.pipeThrough(new FixedLengthStream(bytes)));
+
+    this.sql.exec("DELETE FROM chunks WHERE blob=?", blob);
+
+    if (!this.used(blob)) {
+      await this.drop([blob]);
+    }
   }
 
   private head(id: string) {
@@ -39,7 +170,7 @@ export class BlenderScenes extends DurableObject<Env> {
     return { session_id: id, revision: rev };
   }
 
-  manage(input: z.output<typeof blenderSessionInput>) {
+  async manage(input: z.output<typeof blenderSessionInput>) {
     const { action, session_id: id = "" } = input;
 
     if (action === "list") {
@@ -66,13 +197,18 @@ export class BlenderScenes extends DurableObject<Env> {
     }
 
     if (action === "delete") {
+      const blobs = this.sql
+        .exec<{ blob: string }>(
+          "SELECT DISTINCT blob FROM versions WHERE scene=? AND blob<>'' AND blob NOT IN (SELECT blob FROM versions WHERE scene<>?)",
+          id,
+          id,
+        )
+        .toArray()
+        .map((version) => version.blob);
+
       this.sql.exec("DELETE FROM scenes WHERE session_id=?", id);
-      this.sql.exec(
-        "DELETE FROM chunks WHERE blob IN (SELECT blob FROM versions WHERE scene=?) AND blob NOT IN (SELECT blob FROM versions WHERE scene<>?)",
-        id,
-        id,
-      );
       this.sql.exec("DELETE FROM versions WHERE scene=?", id);
+      await this.drop(blobs);
 
       return Response.json({ deleted: id });
     }
@@ -99,7 +235,7 @@ export class BlenderScenes extends DurableObject<Env> {
     return revision;
   }
 
-  read(id: string, expected?: number) {
+  async read(id: string, expected?: number) {
     const revision = this.revision(id, expected);
 
     const blob = this.checkpoint(id, revision);
@@ -112,62 +248,36 @@ export class BlenderScenes extends DurableObject<Env> {
       return new Response(null, { headers: { "x-revision": String(revision) } });
     }
 
-    const rows = this.sql.exec<{ data: ArrayBuffer }>(
-      "SELECT data FROM chunks WHERE blob=? ORDER BY idx",
-      blob,
-    );
+    await this.moveOut(blob);
+    const saved = await this.env.GAMES_BUCKET.get(keyOf(blob));
 
-    return new Response(
-      new ReadableStream<Uint8Array>({
-        pull(controller) {
-          const row = rows.next();
+    if (saved === null) {
+      throw new JobFailureError("Missing scene snapshot.");
+    }
 
-          if (row.done === true) {
-            controller.close();
-          } else {
-            controller.enqueue(new Uint8Array(row.value.data));
-          }
-        },
-      }),
-      { headers: { "x-revision": String(revision) } },
-    );
+    return new Response(saved.body, { headers: { "x-revision": String(revision) } });
   }
 
-  async commit(id: string, base: number, stream: ReadableStream<Uint8Array>, deadline: number) {
+  async commit(
+    id: string,
+    base: number,
+    snapshot: { bytes: number; stream: ReadableStream<Uint8Array> },
+    deadline: number,
+  ) {
     const blob = crypto.randomUUID();
-    let total = 0;
-    let index = 0;
+    const signal = AbortSignal.timeout(Math.max(0, deadline - Date.now()));
 
     try {
-      const signal = AbortSignal.timeout(Math.max(0, deadline - Date.now()));
-      await stream.pipeTo(
-        new WritableStream<Uint8Array>({
-          write: (value: Uint8Array) => {
-            total += value.length;
-
-            if (total > MAX_RECIPE_OUTPUT_BYTES) {
-              throw new JobFailureError("Scene exceeds 64 MiB.");
-            }
-
-            for (let i = 0; i < value.length; i += CHUNK) {
-              this.sql.exec(
-                "INSERT INTO chunks VALUES(?,?,?)",
-                blob,
-                index,
-                value.slice(i, i + CHUNK),
-              );
-              index += 1;
-            }
-          },
-        }),
-        { signal },
+      await this.env.GAMES_BUCKET.put(
+        keyOf(blob),
+        snapshot.stream.pipeThrough(new FixedLengthStream(snapshot.bytes), { signal }),
       );
 
       if (Date.now() >= deadline) {
         throw new JobFailureError("Scene edit timed out before commit.");
       }
 
-      if (!total || this.head(id) !== base) {
+      if (snapshot.bytes === 0 || this.head(id) !== base) {
         throw new JobFailureError(
           "Empty snapshot or concurrent edit. Resume the scene before retrying.",
         );
@@ -175,7 +285,7 @@ export class BlenderScenes extends DurableObject<Env> {
 
       return this.append(id, base + 1, blob);
     } catch (error) {
-      this.sql.exec("DELETE FROM chunks WHERE blob=?", blob);
+      await this.env.GAMES_BUCKET.delete(keyOf(blob));
       throw error;
     }
   }

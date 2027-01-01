@@ -472,7 +472,7 @@ export const rigInput = z.object({
     .record(z.string(), rigPoint)
     .optional()
     .describe(
-      'Joints to move, by the names and in the coordinates `result.joints` returns: x to the character\'s left, y to its back, z up from the soles, as shares of its height. Example: {"LeftArm": [0.11, 0.02, 0.8]}',
+      "Joints to move, by the names and in the coordinates `result.joints` returns: x to the character's left and y to its back from the middle of the model's bounding box, z up from the soles, as shares of its height. Example: {\"LeftArm\": [0.11, 0.02, 0.8]}",
     ),
   model_url: mediaUrl(
     "The character GLB without a skeleton, on two legs, arms clear of the body in an A-pose or a T-pose",
@@ -957,7 +957,7 @@ const sceneJob = <T extends z.ZodObject>(title: string, description: string, inp
 export const RECIPES = {
   "blender-execute-code": sceneJob(
     "Execute Blender Python",
-    "Run a Python script in the session's offline Blender, which stays open between calls. bpy is available, and `from parts import *` gives helpers that build characters and props from measured parts (the blender skill's character reference). Saves a private revision on success.",
+    "Run a Python script in the session's offline Blender, which stays open between calls. bpy is available, and `from parts import *` gives helpers that build characters and props from measured parts (the blender skill's character reference). A script has 3 minutes: split a long bake into several calls. Saves a private revision on success.",
     z.object({
       ...scene,
       code: z

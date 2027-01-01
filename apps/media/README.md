@@ -74,7 +74,9 @@ Full design notes: [packages/recipes/AGENTS.md](../../packages/recipes/AGENTS.md
 ## Blender scenes
 
 The private `/scenes` route resolves the authenticated user to a SQLite-backed
-`BlenderScenes` Durable Object, which holds each scene's revisions. Session
+`BlenderScenes` Durable Object, which lists each scene's revisions; the saved
+files are in R2 under `scenes/`, a prefix nothing serves. Files saved before
+2027 start in its database, and an alarm moves them there one by one. Session
 management uses no container. Forks and restores share immutable blobs.
 Deletion frees revisions that no other scene references and stops the scene's
 container.
@@ -113,6 +115,6 @@ call. Failed calls are free, so the wake and warm time they used carry over to
 the next successful call. No $0.01 floor applies to scene calls.
 
 Allow up to 100 scenes per owner and 64 MiB per packed revision. History remains
-until deletion and counts toward the owner's Durable Object storage. Explicit
+until deletion. Explicit
 exports, renders and previews follow normal media storage and billing.
 Deploy media before web so the SCENES binding is available to new jobs.

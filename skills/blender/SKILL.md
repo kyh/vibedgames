@@ -5,7 +5,7 @@ description: "Create, edit, inspect, animate and export game assets in Blender: 
 
 # Use Blender for game assets
 
-Use this workflow when the user needs custom geometry, materials, rigs, lighting or an editable scene. If Blender is installed on this computer, use that: [`references/local.md`](references/local.md). Otherwise use a cloud scene, which the rest of this page describes. Each scene gets its own offline Blender 5.2 in the cloud, kept open between calls and put to sleep 3 minutes after the last one; the next call after that wakes it in a few seconds. Calls on one scene run one at a time, in order. Scene data survives in private snapshots. Python variables, temporary files and UI state do not: write each script as if Blender had just opened the scene.
+Use this workflow when the user needs custom geometry, materials, rigs, lighting or an editable scene. If Blender is installed on this computer, use that: [`references/local.md`](references/local.md). Otherwise use a cloud scene, which the rest of this page describes. Each scene gets its own offline Blender 5.2 in the cloud, kept open between calls and put to sleep 3 minutes after the last one; the next call after that wakes it in a few seconds. Calls on one scene run one at a time, in order. Scene data survives in private snapshots. Python variables, temporary files and UI state do not, nor do images and actions that nothing uses, unless you set `use_fake_user = True` on them: write each script as if Blender had just opened the scene.
 
 ## CLI and MCP
 
