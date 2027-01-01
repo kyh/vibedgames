@@ -16,7 +16,7 @@ Every command and its MCP tool. A tool is named for its command, with `_` for sp
 
 A dash means the command has no tool:
 
-- **It works on this machine:** a browser, project files or saved settings (`new`, `init`, `update`, `config`, `login`, `logout`, `completions`, `distribute`, `animation`, `check net`, `playtest`, `asset tilemap-editor`).
+- **It works on this machine:** a browser, project files or saved settings (`new`, `init`, `update`, `config`, `login`, `logout`, `completions`, `distribute`, `animation`, `check net`, `playtest`, `blender parts`, `asset tilemap-editor`).
 - **It is a pipeline of many steps:** `asset rebuild-object`, each step run from a shell on the project's files.
 - **It runs a model you name:** `generate run`, `models`, `schema` and `docs`. App directories refuse a tool that runs operations it does not list, so each `generate_*` tool runs one default model.
 - **It sells credit:** `credits buy` and `credits redeem`. App directories ban that.
@@ -45,21 +45,23 @@ Game art and audio on default models. `vg generate run` takes any other model.
 
 Private cloud scenes, plus one-step jobs on a model file.
 
-| Command                      | MCP tool                  | What it does                                                    |
-| ---------------------------- | ------------------------- | --------------------------------------------------------------- |
-| `vg blender session`         | `blender_session`         | Create, list, resume, fork, restore or delete a scene           |
-| `vg blender execute-code`    | `blender_execute_code`    | Run Python in the scene                                         |
-| `vg blender get-scene-info`  | `blender_get_scene_info`  | List the scene's objects, materials and animations              |
-| `vg blender preview`         | `blender_preview`         | Take pictures of the scene from several angles                  |
-| `vg blender search-assets`   | `blender_search_assets`   | Search Poly Haven for models, textures and HDRIs                |
-| `vg blender import-asset`    | `blender_import_asset`    | Bring in a model, an image or a Poly Haven asset                |
-| `vg blender render`          | `blender_render`          | Render a scene or a model file as an image or a turntable video |
-| `vg blender export`          | `blender_export`          | Export the scene, or convert an FBX or OBJ to GLB               |
-| `vg blender decimate`        | `blender_decimate`        | Make a lighter copy that keeps the look                         |
-| `vg blender bake`            | `blender_bake`            | Bake a detailed model's maps onto a game-ready one              |
-| `vg blender project-texture` | `blender_project_texture` | Paint pictures back onto a model                                |
-| `vg blender rig`             | `blender_rig`             | Give a character a skeleton and animate it                      |
-| `vg blender add-animations`  | `blender_add_animations`  | Add animations to a rigged character                            |
+| Command                      | MCP tool                  | What it does                                                      |
+| ---------------------------- | ------------------------- | ----------------------------------------------------------------- |
+| `vg blender session`         | `blender_session`         | Create, list, resume, fork, restore or delete a scene             |
+| `vg blender execute-code`    | `blender_execute_code`    | Run Python in the scene                                           |
+| `vg blender get-scene-info`  | `blender_get_scene_info`  | List the scene's objects, materials and animations                |
+| `vg blender preview`         | `blender_preview`         | Take pictures of the scene from several angles                    |
+| `vg blender search-assets`   | `blender_search_assets`   | Search Poly Haven for models, textures and HDRIs                  |
+| `vg blender import-asset`    | `blender_import_asset`    | Bring in a model, an image or a Poly Haven asset                  |
+| `vg blender render`          | `blender_render`          | Render a scene or a model file as an image or a turntable video   |
+| `vg blender export`          | `blender_export`          | Export the scene, or convert an FBX or OBJ to GLB                 |
+| `vg blender measure`         | `blender_measure`         | Lay a grid in metres over pictures, or check a model against them |
+| `vg blender parts`           | —                         | Write the helpers that build a model from measured parts          |
+| `vg blender decimate`        | `blender_decimate`        | Make a lighter copy that keeps the look                           |
+| `vg blender bake`            | `blender_bake`            | Bake a detailed model's maps onto a game-ready one                |
+| `vg blender project-texture` | `blender_project_texture` | Paint pictures back onto a model                                  |
+| `vg blender rig`             | `blender_rig`             | Give a character a skeleton and animate it                        |
+| `vg blender add-animations`  | `blender_add_animations`  | Add animations to a rigged character                              |
 
 ### 3D models
 

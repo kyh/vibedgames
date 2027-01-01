@@ -246,6 +246,24 @@ const glow = (c: number, size: number, parent: T.Object3D = scene) => {
   return a;
 };
 
+const groundGlow = (c: number, size: number) => {
+  const a = glow(c, size);
+
+  a.material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying float vHeight;")
+      .replace("gl_Position =", "vHeight = (inverse(viewMatrix) * mvPosition).y;\n\tgl_Position =");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vHeight;")
+      .replace(
+        "#include <map_fragment>",
+        "#include <map_fragment>\n\tdiffuseColor.a *= smoothstep(0., .5, vHeight);",
+      );
+  };
+
+  return a;
+};
+
 const rock = new T.MeshStandardMaterial({
   map: stone,
   color: 0x55_49_62,
@@ -877,7 +895,7 @@ const waveImpact = (e: Game["events"][number], c: number, kind: string) => {
       showBolts(x, z, c);
     }
 
-    const streak = glow(c, 1);
+    const streak = groundGlow(c, 1);
     streak.position.set(x, 1.1, z);
     effect(streak, 0.54, (u) => {
       streak.scale.set(13 * (1 - u), 0.15 + 0.66 * (1 - u), 1);
@@ -886,7 +904,7 @@ const waveImpact = (e: Game["events"][number], c: number, kind: string) => {
   }
 
   if (kind === "meteor") {
-    const contact = glow(0xff_ec_ae, 1);
+    const contact = groundGlow(0xff_ec_ae, 1);
     contact.renderOrder = 6;
     contact.position.set(x, 0.17, z);
     effect(contact, 0.94, (u) => {
@@ -895,7 +913,7 @@ const waveImpact = (e: Game["events"][number], c: number, kind: string) => {
     });
   }
 
-  const flash = glow(0xff_f6_e2, 1);
+  const flash = groundGlow(0xff_f6_e2, 1);
   flash.position.set(x, 0.48, z);
   effect(flash, 0.19, (t) => {
     flash.scale.set(8 * (1 - t), 3 * (1 - t), 1);
@@ -961,7 +979,7 @@ const burst = (e: Game["events"][number], me: number, caster: Fighter) => {
     shake = 0.11;
   }
 
-  const a = glow(ko ? 0xff_b8_69 : c, 5);
+  const a = groundGlow(ko ? 0xff_b8_69 : c, 5);
   a.position.set(x, 1, z);
   effect(a, 0.38, (t) => {
     a.scale.setScalar((big ? 8.5 : 3.8) * (1 - t));

@@ -14,6 +14,7 @@ import type { JsonValue, RecipeFiles } from "../recipe.ts";
 import { RecipeError } from "../recipe.ts";
 import MATERIALS from "./materials.py";
 import PRELUDE from "./prelude.py";
+import PARTS from "./parts.py";
 import SCENE from "./scene.py";
 import SCENE_HOST from "./scene_host.py";
 
@@ -128,6 +129,7 @@ export class SceneHost {
     mkdirSync(this.dir, { recursive: true });
     writeFileSync(path.join(this.dir, "prelude.py"), PRELUDE);
     writeFileSync(path.join(this.dir, "materials.py"), MATERIALS);
+    writeFileSync(path.join(this.dir, "parts.py"), PARTS);
     writeFileSync(path.join(this.dir, "scene.py"), SCENE);
     writeFileSync(path.join(this.dir, "scene_host.py"), SCENE_HOST);
 

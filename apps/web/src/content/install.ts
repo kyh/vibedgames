@@ -275,6 +275,7 @@ export const installMcp: Landing = {
           "blender_get_scene_info",
           "blender_preview",
           "blender_bake",
+          "blender_measure",
           "blender_decimate",
           "blender_project_texture",
           "blender_rig",

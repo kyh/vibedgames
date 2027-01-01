@@ -4,7 +4,7 @@ import os
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
@@ -103,6 +103,48 @@ def patches(o, size, white):
     return tuple(missed.T), tuple(good[nearest].T)
 
 
+def fewer(o, target):
+    only(o)
+    for _ in range(3):  # a ratio is a request, not a promise
+        count = triangles(o)
+        if count <= target:
+            break
+        cut = o.modifiers.new("fewer", "DECIMATE")
+        cut.ratio = target / count
+        cut.use_collapse_triangulate = True
+        o.modifiers.move(len(o.modifiers) - 1, 0)
+        bpy.ops.object.modifier_apply(modifier=cut.name)
+
+
+def drop_hidden(o):
+    """Removes faces no camera outside can see, such as a leg's top deep inside a coat.
+    What lies close to a visible face stays, for a moving part uncovers it."""
+    turns = np.arange(40) * math.pi * (3 - math.sqrt(5))
+    up = np.linspace(0.97, 0.12, 40)
+    rays = np.stack([np.cos(turns), np.sin(turns), up], 1)
+    rays[:, :2] *= np.sqrt(1 - up**2)[:, None]
+    mesh = bmesh.new()
+    mesh.from_mesh(o.data)
+    tree = BVHTree.FromBMesh(mesh)
+    seen, hidden = [], []
+    for face in mesh.faces:
+        around = face.normal.to_track_quat("Z", "Y").to_matrix()
+        start = face.calc_center_median() + face.normal * span * 1e-4
+        free = any(tree.ray_cast(start, around @ Vector(ray))[0] is None for ray in rays)
+        (seen if free else hidden).append(face)
+    if not seen:
+        mesh.free()
+        return
+    near = KDTree(len(seen))
+    for i, face in enumerate(seen):
+        near.insert(face.calc_center_median(), i)
+    near.balance()
+    deep = [f for f in hidden if near.find(f.calc_center_median())[2] > 0.05 * span]
+    bmesh.ops.delete(mesh, geom=deep, context="FACES")
+    mesh.to_mesh(o.data)
+    mesh.free()
+
+
 reset()
 objects, _ = import_model(IN["model_url"])
 drawn = [o for o in meshes(objects) if o.visible_get()]
@@ -148,16 +190,10 @@ if low.data.has_custom_normals:
     only(low)
     bpy.ops.mesh.customdata_custom_splitnormals_clear()
 
-only(low)
-for _ in range(3):  # a ratio is a request, not a promise
-    count = triangles(low)
-    if count <= P["triangles"]:
-        break
-    fewer = low.modifiers.new("fewer", "DECIMATE")
-    fewer.ratio = P["triangles"] / count
-    fewer.use_collapse_triangulate = True
-    low.modifiers.move(len(low.modifiers) - 1, 0)
-    bpy.ops.object.modifier_apply(modifier=fewer.name)
+if P.get("drop_hidden"):
+    fewer(low, max(P["triangles"], min(4 * P["triangles"], 200_000)))
+    drop_hidden(low)
+fewer(low, P["triangles"])
 
 for polygon in low.data.polygons:
     polygon.use_smooth = True

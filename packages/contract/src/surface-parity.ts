@@ -116,6 +116,7 @@ export const CAPABILITIES: Capabilities = {
 
   "blender add-animations": { procedures: [contract.asset.addAnimations] },
   "blender bake": { procedures: [contract.asset.bake] },
+  "blender measure": { procedures: [contract.asset.measure] },
   "blender decimate": { procedures: [contract.asset.decimate] },
   "blender project-texture": { procedures: [contract.asset.projectTexture] },
   "blender rig": { procedures: [contract.asset.rig] },
@@ -246,6 +247,8 @@ export const LOCAL_COMMANDS: CommandReasons = {
   animation: "drives the local Animation Lab browser session and saves evidence on this machine",
   "asset tilemap-editor": "an editor in this machine's browser, saving to the project's files",
   "check net": "needs the multiplayer server, which a sealed container cannot reach",
+  "blender parts":
+    "writes a Python module beside scripts for the Blender on this machine; cloud scenes have it",
   completions: "prints a completion script for this machine's shell",
   config: "reads and writes this machine's saved settings",
   distribute: "packages a build on this machine; the stores' accounts are the person's own",

@@ -59,4 +59,6 @@ bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_apply=True)
 
 Open the pictures and look at them before you go on. Fix, run again, and only then put the model in the game.
 
-Node materials don't survive a GLB: bake them first with [`worn.md`](../modules/worn.md). These also run here without a sign-in, as `vg blender <command>` with a `--model_url` that can be a local file: `decimate`, `bake`, `render` and `export`.
+Node materials don't survive a GLB: bake them first with [`worn.md`](../modules/worn.md). These also run here without a sign-in, as `vg blender <command>` with a `--model_url` that can be a local file: `measure`, `decimate`, `project-texture`, `rig`, `bake`, `render` and `export`.
+
+The helpers of [`character.md`](character.md) are built into cloud scenes only. Here, write them beside your scripts once with `vg blender parts --out tools/models/parts.py`, and start a script with `import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))`.

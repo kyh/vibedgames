@@ -7,6 +7,7 @@
 - **Breaking:** `vg blender low-poly` is `vg blender decimate`, `repaint` is `project-texture` and `look` is `preview`
 - **Breaking:** `vg asset inspect-image` replaces `sizes`, `sheet-probe`, `check-spritesheet` and `scale-image size`, and prints text or `--json`: `sizes --csv` is gone; `vg asset pixel-snapper --cols --rows` replaces `pixel-snapper-sheet`
 - `vg asset rebuild-object generate-threejs-factory` cleans the factory it writes; the `normalize-factory` command is gone
+- `vg blender measure` lays a grid in metres over pictures of a subject and checks a model against them, `vg blender parts` writes helpers that build from those sizes, and `project-texture --by_part` paints part by part
 - removed: `vg asset recover-component-frames`, `size-contract` and `build-sequence-gif`, which no skill used
 
 ## 0.16.0 — 2026-12-31

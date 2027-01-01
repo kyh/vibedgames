@@ -384,7 +384,48 @@ export const bakeInput = z.object({
   wait_seconds: waitSeconds,
 });
 
+export const measureInput = z.object({
+  area: z
+    .array(z.number())
+    .length(4)
+    .refine(([left = 0, bottom = 0, right = 0, top = 0]) => left < right && bottom < top, {
+      error: "give the lower numbers first: [from, bottom, to, top]",
+    })
+    .optional()
+    .describe(
+      "Zoom in: the lower and the upper number across, each followed by its height, [from, bottom, to, top] in metres as the grid shows them, such as [-0.2, 1.4, 0.2, 1.8] for a face; the same area is cut from every picture given, so for x and y that differ give front and side pictures in separate calls",
+    ),
+  back_url: mediaUrl("The subject from straight behind").optional(),
+  front_url: mediaUrl(
+    "The whole subject seen straight on, on a plain or transparent background",
+  ).optional(),
+  height_meters: z
+    .number()
+    .min(0.01)
+    .max(1000)
+    .default(1.8)
+    .describe("How tall the subject is, soles to highest point; 1.8 by default"),
+  left_url: mediaUrl("The subject's own left side").optional(),
+  model_url: mediaUrl(
+    "A GLB to compare with the pictures, facing -y in Blender as a scene exports it: red is where it sticks out of the picture, blue where it falls short",
+  ).optional(),
+  right_url: mediaUrl("The subject's own right side").optional(),
+  step_meters: z
+    .number()
+    .min(0.001)
+    .max(100)
+    .optional()
+    .describe("Distance between grid lines; chosen to stay readable by default"),
+  wait_seconds: waitSeconds,
+});
+
 export const decimateInput = z.object({
+  drop_hidden: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Remove faces deep inside the model that nobody can see, such as a body under a coat, so the triangles and texture go to what shows. For a model built from overlapping parts",
+    ),
   matte: z
     .boolean()
     .default(false)
@@ -436,6 +477,9 @@ export const rigInput = z.object({
   model_url: mediaUrl(
     "The character GLB without a skeleton, on two legs, arms clear of the body in an A-pose or a T-pose",
   ),
+  parts_url: mediaUrl(
+    "For a model built from separate parts: the GLB as the scene exported it, before `blender decimate` joined them. A part's name says which bones may move it (`pauldron@LeftArm` stays rigid, `sleeve@LeftArm,LeftForeArm` bends), and an empty named `joint LeftArm` places that joint",
+  ).optional(),
   preview: z
     .boolean()
     .default(true)
@@ -462,6 +506,12 @@ export const rigInput = z.object({
 
 export const projectTextureInput = z.object({
   back_url: mediaUrl("The same subject seen straight from behind").optional(),
+  by_part: z
+    .boolean()
+    .default(false)
+    .describe(
+      "For a model built from parts in flat colours, facing -y in Blender: each colour takes only the paint that belongs to its part, so a sleeve's edge never lands on the body behind it. Also draws `fit.png`: each picture beside the painted model, red where the model sticks out and blue where it falls short",
+    ),
   front_url: mediaUrl(
     "The whole subject seen straight on, in the model's pose, on a plain or transparent background; needed unless `only_changes` is set",
   ).optional(),
@@ -474,7 +524,7 @@ export const projectTextureInput = z.object({
     .max(1)
     .default(0.85)
     .describe(
-      "How much of its outline a picture must share with the model's: a front below this is refused, another view is left out; 0.85 by default",
+      "How much of its outline a picture must share with the model's: a front below this is refused, another view is left out (with `by_part`, refused too); 0.85 by default",
     ),
   model_url: mediaUrl("The GLB to paint; it needs UVs and a base colour texture"),
   only_changes: z
@@ -872,7 +922,7 @@ const sceneJob = <T extends z.ZodObject>(title: string, description: string, inp
 export const RECIPES = {
   "blender-execute-code": sceneJob(
     "Execute Blender Python",
-    "Run a Python script in the session's offline Blender, which stays open between calls. bpy is available. Saves a private revision on success.",
+    "Run a Python script in the session's offline Blender, which stays open between calls. bpy is available, and `from parts import *` gives helpers that build characters and props from measured parts (the blender skill's character reference). Saves a private revision on success.",
     z.object({
       ...scene,
       code: z
@@ -1044,6 +1094,15 @@ export const RECIPES = {
     input: bakeInput,
     tools: ["blender"],
   },
+  measure: {
+    description:
+      "Lays a grid in metres over straight-on pictures of a subject, so its parts can be built to size in Blender code: `measure.png` shows the pictures side by side with every line numbered. x runs to the subject's left (its middle is 0), y to its back, z up from the soles; a side picture shows y across, and the numbers mean the same in every picture. Zoom into a face or a hand with `area`. Pass `model_url` to check a model against the pictures: it colours where the outlines differ, and returns the overlap and how far the model sticks out past the picture's left and right edges at 20 heights.",
+    title: "Measure pictures to model from",
+    capSeconds: 120,
+    image: "blender",
+    input: measureInput,
+    tools: ["blender"],
+  },
   decimate: {
     description:
       "Makes a light copy of a detailed model in Blender in one step: fewer triangles, new UVs, and the original's colour and surface detail baked into one set of textures. Keeps the rig and clips. For a hero, generate at 300,000 triangles and bring it down to 30,000 here: sharper than generating at 30,000. `asset optimize --target_triangles` is free and enough down to about a fifth of the triangles; use this below that, where it tears.",
@@ -1055,7 +1114,7 @@ export const RECIPES = {
   },
   "project-texture": {
     description:
-      "Paints straight-on pictures of a subject back onto its model in Blender, and returns the GLB with the same mesh, UVs, rig and clips. Sharpens the face and details `generate 3d` blurs: give it the pictures the model was made from. For another outfit or colour scheme, edit those pictures without moving the outline, then project them. The front and back pictures do most of the work. To repair one smear or stray patch, edit it out of a `blender render --engine paint` picture of the model and pass that with `only_changes`. Returns how well each outline matched and the share painted; look at the result before using it.",
+      "Paints straight-on pictures of a subject back onto its model in Blender, and returns the GLB with the same mesh, UVs, rig and clips. Sharpens the face and details `generate 3d` blurs: give it the pictures the model was made from. For another outfit or colour scheme, edit those pictures without moving the outline, then project them. The front and back pictures do most of the work. For a model built in Blender code from parts in flat colours, set `by_part`. To repair one smear or stray patch, edit it out of a `blender render --engine paint` picture of the model and pass that with `only_changes`. Returns how well each outline matched and the share painted; look at the result before using it.",
     title: "Project pictures onto a model as its texture",
     capSeconds: 300,
     image: "blender",
@@ -1064,7 +1123,7 @@ export const RECIPES = {
   },
   rig: {
     description:
-      "Rigs a person or any two-legged character in Blender: finds the joints, builds a skeleton whose hands close, binds the mesh and puts animations on it, in one GLB with named clips. Takes any character GLB without a skeleton, such as one `generate 3d` made after `blender decimate`. Returns the joints it found, notes on what it had to guess, and `preview.png`, a row of moments per clip: look at it, and correct a bone in the wrong place with `joints`. Bones are named Hips, Spine, LeftArm, RightHand and so on; attach a weapon to the `RightGrip` node, whose +y runs along the handle. For an animal, or a body with a tail or wings, read the blender skill's creature-rig module.",
+      "Rigs a person or any two-legged character in Blender: finds the joints, builds a skeleton whose hands close, binds the mesh and puts animations on it, in one GLB with named clips. Takes any character GLB without a skeleton, such as one `generate 3d` made or one built from parts in a scene, after `blender decimate`. Returns the joints it found, notes on what it had to guess, and `preview.png`, a row of moments per clip: look at it, and correct a bone in the wrong place with `joints`. Bones are named Hips, Spine, LeftArm, RightHand and so on; attach a weapon to the `RightGrip` node, whose +y runs along the handle. For an animal, or a body with a tail or wings, read the blender skill's creature-rig module.",
     title: "Rig and animate a character",
     capSeconds: 300,
     image: "blender",

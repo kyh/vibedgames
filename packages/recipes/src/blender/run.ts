@@ -11,6 +11,9 @@ import ADD_ANIMATIONS from "./add_animations.py";
 import BAKE from "./bake.py";
 import FBX_TO_GLB from "./fbx_to_glb.py";
 import DECIMATE from "./decimate.py";
+import MEASURE from "./measure.py";
+import PAINT_PARTS from "./paint_parts.py";
+import PICTURES from "./pictures.py";
 import PRELUDE from "./prelude.py";
 import RENDER from "./render.py";
 import PROJECT_TEXTURE from "./project_texture.py";
@@ -24,7 +27,9 @@ const BLENDER_SCRIPTS = {
   bake: BAKE,
   "fbx-to-glb": FBX_TO_GLB,
   decimate: DECIMATE,
+  measure: MEASURE,
   render: RENDER,
+  "paint-parts": PAINT_PARTS,
   "project-texture": PROJECT_TEXTURE,
   rig: RIG,
 } as const;
@@ -41,6 +46,7 @@ export const runBlender = async (ctx: RecipeContext<unknown>, recipe: BlenderRec
   const result = path.join(ctx.work, "result.json");
 
   writeFileSync(path.join(ctx.work, "prelude.py"), PRELUDE);
+  writeFileSync(path.join(ctx.work, "pictures.py"), PICTURES);
   writeFileSync(script, BLENDER_SCRIPTS[recipe]);
 
   if (recipe === "rig") {

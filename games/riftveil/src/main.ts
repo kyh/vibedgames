@@ -12,6 +12,7 @@ import type { JsonValue } from "@vibedgames/multiplayer";
 import { PhysicalGamepad, attachDomGamepad } from "@vibedgames/gamepad/dom";
 import {
   createSoundToggle,
+  isEmbedded,
   notifyGameStarted,
   pauseGame,
   requireWebGL,
@@ -33,6 +34,8 @@ import {
 } from "./hud.ts";
 
 requireWebGL();
+
+document.body.classList.toggle("embedded", isEmbedded());
 
 const portable = Boolean(window.riftFiles);
 
