@@ -69,7 +69,7 @@ anything already answered; drill deeper wherever an answer is vague.
 8. **Scope — the MVP cut.** What ships in the first deploy, and (more
    important) what's explicitly OUT? Push back hard here; the first version
    should be playable end-to-end in one sitting of work.
-9. **Art direction.** Offer styles by name from `make-style` §1: realistic, cel,
+9. **Art direction.** Offer styles by name from `art-style` §1: realistic, cel,
    low-poly, comic, print, pixel, neon, one-bit or retro, narrowed to the three that suit the
    hook. Then the place and the hour ("salt desert, low sun"). Generated assets
    are cheap (`vg generate`), so ask for vibe and references, not asset lists.
@@ -104,8 +104,8 @@ anything already answered; drill deeper wherever an answer is vague.
 | Movement         | A few button moves, context moves (wall jump, slide), chained moves                          | `game-feel` (Movement depth)            |
 | Camera           | Locked, camera window, look-ahead, camera zones                                              | `game-feel` (Camera)                    |
 | Reason to return | Collections, social presence, daily rhythm, visible growth, replayability, prestige          | `game-balance` (Reasons to come back)   |
-| Art style        | Realistic, cel, low-poly, comic, print, pixel, neon, one-bit, retro                          | `make-style` §1, then the style's file  |
-| 2D pixel mood    | Cozy, moody, misty, crisp, retro, lush, pastel                                               | `pixel-look` §1                         |
+| Art style        | Realistic, cel, low-poly, comic, print, pixel, neon, one-bit, retro                          | `art-style` §1, then the style's file   |
+| 2D pixel mood    | Cozy, moody, misty, crisp, retro, lush, pastel                                               | `pixel-art-direction` §1                |
 | How art is made  | Pixel sprites, drawn vector shapes, generated 3D models, models built in Blender             | `pixel-art`, `vector-art`, `blender`    |
 | Playing together | Solo, quick match, room list, private link                                                   | `multiplayer` (Quick match)             |
 | Difficulty help  | Slower speed, extra health, skip a section                                                   | `onboarding` (Assist mode)              |
@@ -118,7 +118,7 @@ names, offer those. When a name is new to the user, say what it is in the same l
 When no unresolved branches remain, finalize `design/SPEC.md` (create the
 dir if needed; most of it should already exist from capture-as-you-go):
 hook, references, loop, controls, win/lose, progression, MVP cut list,
-art/audio direction (the style by its `make-style` name), multiplayer decision, title/slug — plus the riskiest
+art/audio direction (the style by its `art-style` name), multiplayer decision, title/slug — plus the riskiest
 assumption and its kill criterion, and the canonical term for each game
 concept. Keep it to one page — it's a compass, not a plan.
 
@@ -129,14 +129,14 @@ The SPEC is now the foundation, not the finish line. Point the user at the
 craft skills that turn a sound design into a game worth replaying, and pull
 each in at its moment rather than dumping them all at once:
 
-- **`write-design-doc`** — grow the SPEC into a full design document, when the
+- **`game-design-doc`** — grow the SPEC into a full design document, when the
   game is too big for one page or another agent will build it.
-- **`design-lenses`** — pressure-test whether the idea is actually fun before
+- **`game-design-review`** — pressure-test whether the idea is actually fun before
   building.
 - **`game-feel`** + **`vfx`** — make movement and impact feel good.
 - **`level-design`** + **`game-balance`** — shape the content and the
   difficulty curve.
-- **`make-style`** — turn the chosen style into the picture, before the first
+- **`art-style`** — turn the chosen style into the picture, before the first
   asset is generated.
 - **`onboarding`** — the first 30 seconds and teaching without a manual.
 - **`finish-it`** — hold scope to the MVP cut and actually ship.

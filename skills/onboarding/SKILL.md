@@ -141,7 +141,7 @@ Every answer is yes. Each "no" is a defect:
 
 ## Related skills
 
-- `design-lenses`: finds the problems this skill fixes.
+- `game-design-review`: finds the problems this skill fixes.
 - `level-design`: teaching through geometry.
 - `game-feel`: the juicy first input.
 - `game-playbook`: build order.

@@ -1,6 +1,6 @@
 # Build a model from measurements
 
-How to build a prop, vehicle, building or simple creature by hand in Blender from a picture or a brief. For a character read [`character.md`](character.md) instead: it builds one from measured parts, and its helpers (`from parts import *`) and `blender_measure` save time here too. For fur, a realistic face or a soft shape with no clear parts, generate the mesh (`model-catalog` → `references/3d.md`), or grow it from simple shapes with [`melt.md`](../modules/melt.md). Building by hand pays off where dimensions, moving parts or matching pieces matter.
+How to build a prop, vehicle, building or simple creature by hand in Blender from a picture or a brief. For a character read [`character.md`](character.md) instead: it builds one from measured parts, and its helpers (`from parts import *`) and `blender_measure` save time here too. For fur, a realistic face or a soft shape with no clear parts, generate the mesh (`ai-models` → `references/3d.md`), or grow it from simple shapes with [`melt.md`](../modules/melt.md). Building by hand pays off where dimensions, moving parts or matching pieces matter.
 
 Work in this order and don't skip ahead: size, big shapes, final shapes, moving parts, materials, export. Detail added to wrong proportions is thrown away.
 
@@ -96,7 +96,7 @@ Fix a gap by moving the part or changing the constant that placed it, never by f
 
 ## Try it at its limits
 
-Look at the worst poses the game will show, with `blender_look` in `frames` mode and every separate part visible:
+Look at the worst poses the game will show, with `blender_preview` in `frames` mode and every separate part visible:
 
 - **Character**: arms overhead, deep crouch, full stride, twist, two-handed grip on its real weapon.
 - **Vehicle**: full steering lock, suspension up and down, doors wide open, turret and barrel at both ends.

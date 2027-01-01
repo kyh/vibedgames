@@ -186,7 +186,7 @@ if (hit) {
 
 ### Things that collapse
 
-Buildings from pieces, with a graph of what holds what, falling groups and navigation that updates: `action-3d` → `modules/destruction.md`.
+Buildings from pieces, with a graph of what holds what, falling groups and navigation that updates: `3d-action` → `modules/destruction.md`.
 
 ### Cleanup
 

@@ -60,7 +60,7 @@ start image -> clip 1 -> extract last frame -> clip 2 -> extract last frame -> c
 Rules:
 
 - The last frame of one clip becomes the start image of the next clip:
-  `vg asset video-probe --video_url clip-01.mp4 --json` reports
+  `vg asset inspect-video --video_url clip-01.mp4 --json` reports
   `result.frame_count`; run it again with `--frames <frame_count - 1>` to
   export that frame as PNG.
 - Motion prompt stays short and physically specific.

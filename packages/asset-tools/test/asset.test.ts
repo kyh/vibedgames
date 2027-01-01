@@ -13,16 +13,9 @@ import { LuaParseError, parseLua } from "../src/asset/lua.ts";
 import { checkManifest, exportManifest } from "../src/asset/manifest.ts";
 import { parseFrame, prettyPath, toPythonJson, walkFiles } from "../src/asset/paths.ts";
 import { analyzeBaseline, probeSheet } from "../src/asset/sheet.ts";
-import { collectSizes, sizesToCsv } from "../src/asset/sizes.ts";
+import { inspectImage } from "../src/asset/inspect-image.ts";
 import { Bitmap } from "../src/image/raster.ts";
 import { frameGeometry, runQc } from "../src/sprite/qc.ts";
-import {
-  cellSizeOf,
-  DEFAULT_TOLERANCES,
-  FRAME_HEIGHT,
-  FRAME_WIDTH,
-  loadSizeContract,
-} from "../src/sprite/size-contract.ts";
 import { roundHalfToEven } from "../src/pymath.ts";
 
 const workspace = () => mkdtempSync(path.join(tmpdir(), "vg-asset-"));
@@ -121,7 +114,7 @@ const inkCellOutlines = (sheet: Bitmap, count: number, frame: number, file: stri
   sheet.toFile(file);
 };
 
-test("check-spritesheet flags an inked cell outline, and leaves clean art alone", () => {
+test("sheet QC flags an inked cell outline, and leaves clean art alone", () => {
   const dir = workspace();
   const clean = path.join(dir, "clean.png");
   const sheet = buildFigureSheet(clean, 4, 64);
@@ -141,7 +134,7 @@ test("check-spritesheet flags an inked cell outline, and leaves clean art alone"
   assert.equal(after.verdict, "warn", "a baked-in grid is a hard defect, not a hint");
 });
 
-test("check-spritesheet does not mistake a solid rectangular sprite for a drawn grid", () => {
+test("sheet QC does not mistake a solid rectangular sprite for a drawn grid", () => {
   const dir = workspace();
   const sheet = path.join(dir, "blocks.png");
   buildSheet(sheet, 4, 1, 32);
@@ -160,7 +153,7 @@ test("parseFrame accepts WxH and rejects anything else", () => {
   assert.throws(() => parseFrame("0x8"), /positive/u);
 });
 
-test("sheet-probe reports the grid and which cells hold art", () => {
+test("probeSheet reports the grid and which cells hold art", () => {
   const dir = workspace();
   const sheet = path.join(dir, "hero.png");
   buildSheet(sheet, 4, 2, 32, new Set(["3,1", "0,1"]));
@@ -177,7 +170,7 @@ test("sheet-probe reports the grid and which cells hold art", () => {
   assert.deepEqual(result.non_empty.at(-1), [3, 0]);
 });
 
-test("sheet-probe refuses a frame size that doesn't divide the sheet", () => {
+test("probeSheet refuses a frame size that doesn't divide the sheet", () => {
   const dir = workspace();
   const sheet = path.join(dir, "hero.png");
   buildSheet(sheet, 4, 2, 32);
@@ -223,19 +216,38 @@ test("sprite-baseline rounds half-way shifts the way Python does", () => {
   );
 });
 
-test("sizes walks a tree and renders CSV", () => {
+test("inspect-image reports a size alone until the frame size is known", () => {
   const dir = workspace();
-  buildSheet(path.join(dir, "b.png"), 2, 2, 16);
-  buildSheet(path.join(dir, "a.png"), 1, 1, 8);
+  const sheet = path.join(dir, "hero.png");
+  buildSheet(sheet, 4, 2, 32, new Set(["3,1", "0,1"]));
 
-  const rows = collectSizes(dir);
-  assert.equal(rows.length, 2);
-  assert.deepEqual(
-    rows.map((r) => `${r.width}x${r.height}`),
-    ["8x8", "32x32"],
-    "sorted by path, so a.png precedes b.png",
-  );
-  assert.match(sizesToCsv(rows), /^width,height,path\n8,8,/u);
+  assert.deepEqual(inspectImage(sheet, null), { height: 64, path: sheet, width: 128 });
+
+  const given = must(inspectImage(sheet, { height: 32, width: 32 }).sheet);
+  assert.deepEqual([given.columns, given.rows], [4, 2]);
+  assert.deepEqual(given.empty, [
+    [0, 1],
+    [3, 1],
+  ]);
+  assert.deepEqual(given.occupied.at(-1), [2, 1], "in reading order");
+  assert.equal(given.verdict, "warn");
+  assert.deepEqual(given.checks.find((c) => c.check === "empty")?.frames, [5, 8]);
+});
+
+test("inspect-image reads the frame size from the atlas beside a sheet, not from JSON that is no atlas", () => {
+  const dir = workspace();
+  const sheet = path.join(dir, "hero.png");
+  buildSheet(sheet, 4, 1, 32);
+  const beside = path.join(dir, "hero.json");
+
+  writeFileSync(beside, JSON.stringify({ prompt: "a hero" }));
+  assert.equal(inspectImage(sheet, null).sheet, undefined);
+
+  writeFileSync(beside, JSON.stringify({ frameHeight: 32, frameWidth: 32 }));
+  assert.equal(inspectImage(sheet, null).sheet, undefined, "no frame count");
+
+  writeFileSync(beside, JSON.stringify({ frameCount: 4, frameHeight: 32, frameWidth: 32 }));
+  assert.equal(inspectImage(sheet, null).sheet?.occupied.length, 4);
 });
 
 test("walkFiles sorts by path and ignores other extensions", () => {
@@ -470,41 +482,6 @@ test("--flag=value still works for a declared boolean", () => {
 test("repeated options keep their order", () => {
   const args = parseArgs(["--fill-rect", "a", "--fill-rect", "b"]);
   assert.deepEqual(getAll(args, "fill-rect"), ["a", "b"]);
-});
-
-test("a malformed runtimeCell is rejected where the message can name the file", () => {
-  const base = { kind: "sprite-size-contract" };
-  assert.deepEqual(cellSizeOf(loadSizeContract(base, "c.json")).length, 2);
-
-  for (const bad of ["64x64", [64], [64, 64, 64], ["64", "64"], [64, null], []]) {
-    assert.throws(
-      () => loadSizeContract({ ...base, runtimeCell: bad }, "contract.json"),
-      /runtimeCell must be \[width, height\] numbers.*contract\.json/u,
-      `accepted ${JSON.stringify(bad)}`,
-    );
-  }
-
-  const good = loadSizeContract({ ...base, runtimeCell: [96, 128.9] }, "c.json");
-  assert.deepEqual(cellSizeOf(good), [96, 128]);
-});
-
-test("a non-object tolerances is rejected rather than spread", () => {
-  assert.throws(
-    () => loadSizeContract({ kind: "sprite-size-contract", tolerances: 3 }, "c.json"),
-    /tolerances must be an object.*c\.json/u,
-  );
-
-  const merged = loadSizeContract(
-    { kind: "sprite-size-contract", tolerances: { visibleHeightPx: 9 } },
-    "c.json",
-  );
-
-  assert.deepEqual(merged.tolerances, { ...DEFAULT_TOLERANCES, visibleHeightPx: 9 });
-});
-
-test("cellSizeOf falls back rather than producing NaN", () => {
-  assert.deepEqual(cellSizeOf({}), [FRAME_WIDTH, FRAME_HEIGHT]);
-  assert.deepEqual(cellSizeOf({ runtimeCell: "nonsense" }), [FRAME_WIDTH, FRAME_HEIGHT]);
 });
 
 test("an option outside the declared surface is rejected", () => {

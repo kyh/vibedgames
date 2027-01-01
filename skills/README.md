@@ -16,14 +16,17 @@ add multiplayer, tune feel, ship. They are the terminology part of the platform'
 [philosophy](../AGENTS.md#philosophy): the studio's word for a thing, in the skill
 where that work is done, with the action and the number behind it.
 
-| Area           | Skills                                                                                                                                                                                                                                                                                                                                                                                        |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Craft          | `game-playbook` · `ask-me` · `write-design-doc` · `teach-me` · `game-feel` · `game-balance` · `game-ui` · `level-design` · `onboarding` · `animation` · `animation-lab` · `vector-art` · `motion-design` · `character-rigging` · `procedural-animation` · `vfx` · `audio` · `look` · `make-style` · `pixel-look` · `action-3d` · `design-lenses` · `finish-it` · `production` · `game-review` |
-| Engines        | `phaser` · `threejs`                                                                                                                                                                                                                                                                                                                                                                          |
-| Features       | `multiplayer` · `gamepad`                                                                                                                                                                                                                                                                                                                                                                     |
-| Generation     | `generate` · `model-catalog` · `model-prompting` · `pixel-art` · `character-design` · `cinematography` · `storytelling`                                                                                                                                                                                                                                                                       |
-| Asset pipeline | `animated-spritesheets` · `aseprite` · `asset-pipeline` · `blender` · `image-to-threejs` · `pixel-snapper`                                                                                                                                                                                                                                                                                    |
-| Tooling        | `vg-setup` · `deploy` · `distribute` · `fork` · `playtest` · `ship-ready` · `trailer`                                                                                                                                                                                                                                                                                                         |
+| Area                 | Skills                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Start and run a game | `game-playbook` · `ask-me` · `teach-me` · `production` · `finish-it`                                                                              |
+| Game design          | `game-design-doc` · `game-design-review` · `game-feel` · `game-balance` · `game-ui` · `game-review` · `level-design` · `onboarding` · `3d-action` |
+| Art                  | `art-direction` · `pixel-art-direction` · `art-style` · `pixel-art` · `vector-art` · `character-design` · `vfx`                                   |
+| Animation            | `sprite-animation` · `gameplay-animation` · `animation-lab`                                                                                       |
+| Sound                | `audio`                                                                                                                                           |
+| Things you make      | `spritesheets` · `cinematics` · `trailers` · `image-to-threejs` · `asset-pipeline`                                                                |
+| AI models            | `generate` · `ai-models`                                                                                                                          |
+| Engines and tools    | `phaser` · `threejs` · `blender` · `aseprite` · `multiplayer` · `gamepad`                                                                         |
+| Test and ship        | `playtest` · `ship-ready` · `deploy` · `distribute` · `fork` · `vg-setup`                                                                         |
 
 `game-playbook` is the entry point — the build order from a one-line idea to a
 shipped game; the rest are the deep modules it routes into.
@@ -49,9 +52,11 @@ Update the table above after adding or removing a skill. Run `pnpm skills:sync` 
 
 Every skill has the same shape, and `pnpm skills:sync` fails on one that doesn't.
 
-- **Name**: short and lowercase. A body of craft or a tool is a noun (`audio`,
-  `level-design`, `phaser`); something the user asks an agent to do is a verb
-  first (`deploy`, `ask-me`, `make-style`).
+- **Name**: what a game studio calls it, clear to someone who has read nothing else.
+  Skills of one kind are named alike, so look at the area's row above before naming a
+  new one: `game-design-doc` beside `game-design-review`, `sprite-animation` beside
+  `gameplay-animation`. A skill about a tool or a `vg` command has its name (`phaser`,
+  `deploy`). Say `ai-models`, not `models`: to a game developer a model is 3D.
 - **Frontmatter**: `name` and `description`, nothing else. The description says
   what the skill does, then "Use when …" in the words a person would type.
 - **Title**: one `#` line that says the job in plain words.

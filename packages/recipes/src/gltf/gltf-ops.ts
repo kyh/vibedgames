@@ -19,7 +19,7 @@ import { GltfInputError } from "./input-error.ts";
 
 export { GltfInputError } from "./input-error.ts";
 
-type Stats = RouterOutputs["asset"]["inspect"];
+type Stats = RouterOutputs["asset"]["inspectModel"];
 
 type OptimizeOptions = Omit<z.infer<typeof optimizeInput>, "model_url">;
 

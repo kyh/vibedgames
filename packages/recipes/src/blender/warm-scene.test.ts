@@ -50,7 +50,7 @@ test(
 
       const look = await scene.run(
         "look-1",
-        "blender-look",
+        "blender-preview",
         { max_size: 64, mode: "angles", shading: "solid", views: ["front"] },
         {},
         60,

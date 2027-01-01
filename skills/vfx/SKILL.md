@@ -193,6 +193,6 @@ before calling an effect invisible.
 ## Related skills
 
 - `game-feel`: hitstop/shake/flash that pair with these.
-- `animation`: sprite-frame FX timing.
+- `sprite-animation`: sprite-frame FX timing.
 - `pixel-art`: generating FX sprites on black for ADD.
 - `phaser`: particle/filter APIs.

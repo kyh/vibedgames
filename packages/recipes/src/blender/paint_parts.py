@@ -141,14 +141,14 @@ reset()
 objects, _ = import_model(IN["model_url"])
 sheets = lay_out(meshes(objects))
 if not sheets:
-    fail("the model has no base colour texture; run it through `blender low-poly` first")
+    fail("the model has no base colour texture; run it through `blender decimate` first")
 place = np.concatenate([s["place"][s["used"]] for s in sheets])
 normal = np.concatenate([s["normal"][s["used"]] for s in sheets])
 normal /= np.linalg.norm(normal, axis=1, keepdims=True) + 1e-9
 own = np.concatenate([s["old"][s["used"]][:, :3] for s in sheets])
 parts = palette(own)
 if len(parts) > 40:
-    fail("the model is already painted; `blender repaint` puts pictures on a painted model")
+    fail("the model is already painted; `blender project-texture` puts pictures on a painted model")
 belongs = nearest(own, parts)
 names = [name for name in ("front", "back", "left", "right") if IN.get(name + "_url")]
 

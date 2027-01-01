@@ -102,7 +102,7 @@ A common mistake is simulating things that want authored feel (a coin you walk t
 
 ## Controllers & camera
 
-A responsive controller and a camera that never hides the next decision are most of "game feel" in 3D. Recipes — transform-based WASD, Rapier kinematic character controller (autostep, snap-to-ground), third-person follow with lookahead, and frame-rate-independent smoothing — in [`controllers-and-camera.md`](controllers-and-camera.md). Feet or skates on ground that slopes, tilts or moves: `action-3d` → `modules/limb-ik.md`. Spots where the player stops for no visible reason: `playtest` → `modules/walk-level.md`.
+A responsive controller and a camera that never hides the next decision are most of "game feel" in 3D. Recipes — transform-based WASD, Rapier kinematic character controller (autostep, snap-to-ground), third-person follow with lookahead, and frame-rate-independent smoothing — in [`controllers-and-camera.md`](controllers-and-camera.md). Feet or skates on ground that slopes, tilts or moves: `3d-action` → `modules/limb-ik.md`. Spots where the player stops for no visible reason: `playtest` → `modules/walk-level.md`.
 
 The one rule to internalize now — **frame-rate-independent smoothing.** `camera.position.lerp(target, 0.1)` moves faster at 144fps than 30fps. Make the factor depend on `dt`:
 
@@ -122,7 +122,7 @@ Generated GLB models and sound effects only matter once they're _in the running 
 - `vg generate` → GLB → `GLTFLoader` → normalize scale → attach a collider sized to the model's bounds.
 - `vg generate` → SFX/music → Web Audio buffer pool → trigger on collision/jump/pickup (with the gesture-unlock dance mobile requires).
 
-Use the `model-catalog` skill for the models: `references/3d.md` for meshes, rigs and clips, `text-to-audio` for sound. Keep generation and integration separate concerns: generate to disk, then load like any other asset.
+Use the `ai-models` skill for the models: `references/3d.md` for meshes, rigs and clips, `text-to-audio` for sound. Keep generation and integration separate concerns: generate to disk, then load like any other asset.
 
 ---
 

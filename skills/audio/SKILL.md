@@ -18,7 +18,7 @@ evidence apart in every report:
 Count is not quality. Forty samples through a real chain, a voice budget and a
 no-repeat rule beat four hundred played raw into `ctx.destination`.
 
-Generation is `vg generate` (see `generate`, `model-catalog` →
+Generation is `vg generate` (see `generate`, `ai-models` →
 `references/text-to-audio.md`). Loading and the gesture unlock in a three.js
 scene: `threejs` → `references/generated-assets.md`. Recording and checking the
 mix without ears: [references/qa-without-ears.md](references/qa-without-ears.md).
@@ -131,7 +131,7 @@ source → voice gain → bus (music | ambience | sfx | weapons | voice | ui)
 - **Loudness per family, measured after encoding.** Group files (weapons, UI,
   footsteps, voice, music, ambience), give each family a loudness target, and
   normalise to it after the final codec. Measure integrated LUFS and true peak
-  with `vg asset video-probe`, which runs on this machine when ffmpeg is
+  with `vg asset inspect-video`, which runs on this machine when ffmpeg is
   installed, else hosted (`references/qa-without-ears.md`).
 - **Music streams.** Long tracks play through an `<audio>` element routed with
   `createMediaElementSource`, never fully decoded into an `AudioBuffer`.

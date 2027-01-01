@@ -102,7 +102,7 @@ const generateTools = {
   generate_pricing: asTool(appRouter.generate.pricing, {
     annotations: { ...readOnly, openWorldHint: true },
     description:
-      "A model's price per unit, which the generate tools bill against your credits; each generate tool names its model's endpoint id. One run can use many units: the model-catalog skill says what a 3D run costs. Blender and asset tools are not listed: they bill their seconds, mostly $0.01 to $0.02 a call.",
+      "A model's price per unit, which the generate tools bill against your credits; each generate tool names its model's endpoint id. One run can use many units: the ai-models skill says what a 3D run costs. Blender and asset tools are not listed: they bill their seconds, mostly $0.01 to $0.02 a call.",
     name: "generate_pricing",
     title: "Model pricing",
   }),
@@ -204,7 +204,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates a textured 3D game model (GLB) from a prompt, from an image in \`image_url\`, or from up to four views of one subject when \`back_url\`, \`left_url\` or \`right_url\` join it, so the sides you can't see in one picture aren't guessed (\`${MEDIA_MODELS.model3d.join("`, `")}\`; the last runs when \`left_url\` is given, and its model arrives 1 m tall facing +x, so turn it with asset_optimize's \`yaw_degrees: -90\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its GLB (\`model_urls.glb\`) to blender_low_poly, then blender_rig. Next: asset_optimize scales it, sets its pivot and triangle budget and compresses it for loading; asset_inspect checks the result. ${forGames} ${billed}`,
+        description: `Generates a textured 3D game model (GLB) from a prompt, from an image in \`image_url\`, or from up to four views of one subject when \`back_url\`, \`left_url\` or \`right_url\` join it, so the sides you can't see in one picture aren't guessed (\`${MEDIA_MODELS.model3d.join("`, `")}\`; the last runs when \`left_url\` is given, and its model arrives 1 m tall facing +x, so turn it with asset_optimize's \`yaw_degrees: -90\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its GLB (\`model_urls.glb\`) to blender_decimate, then blender_rig. Next: asset_optimize scales it, sets its pivot and triangle budget and compresses it for loading; asset_inspect_model checks the result. ${forGames} ${billed}`,
         name: "generate_3d",
         title: "Generate a 3D game model",
       }),
@@ -309,7 +309,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates a game video clip (a trailer shot, a cutscene) with sound from a prompt, or animates an image when \`image_url\` is given (Seedance 2.5: \`${MEDIA_MODELS.video.join("`, `")}\`). Video takes minutes: expect a \`request_id\` to follow with job_status. Next: asset_video_to_sheet tiles an animation or effect into a sprite sheet, asset_video_probe exports chosen frames, asset_trailer_render cuts clips into a trailer. ${forGames} ${billed}`,
+        description: `Generates a game video clip (a trailer shot, a cutscene) with sound from a prompt, or animates an image when \`image_url\` is given (Seedance 2.5: \`${MEDIA_MODELS.video.join("`, `")}\`). Video takes minutes: expect a \`request_id\` to follow with job_status. Next: asset_video_to_sheet tiles an animation or effect into a sprite sheet, asset_inspect_video exports chosen frames, asset_trailer_render cuts clips into a trailer. ${forGames} ${billed}`,
         name: "generate_video",
         title: "Generate a game video",
       }),
@@ -407,9 +407,9 @@ export const tools = {
     name: "fork",
     title: "Fork a game's source",
   }),
-  asset_inspect: asTool(appRouter.asset.inspect, {
+  asset_inspect_model: asTool(appRouter.asset.inspectModel, {
     annotations: { ...readOnly, openWorldHint: true },
-    name: "asset_inspect",
+    name: "asset_inspect_model",
     title: "Inspect a 3D model",
   }),
   asset_optimize: asTool(appRouter.asset.optimize, {
@@ -437,9 +437,9 @@ export const tools = {
     name: "blender_get_scene_info",
     title: "Inspect Blender scene",
   }),
-  blender_look: asTool(appRouter.asset.blenderLook, {
+  blender_preview: asTool(appRouter.asset.blenderPreview, {
     annotations: external,
-    name: "blender_look",
+    name: "blender_preview",
     title: "Preview Blender scene",
   }),
   blender_import_asset: asTool(appRouter.asset.blenderImportAsset, {
@@ -457,15 +457,15 @@ export const tools = {
     name: "blender_measure",
     title: "Measure pictures to model from",
   }),
-  blender_low_poly: asTool(appRouter.asset.lowPoly, {
+  blender_decimate: asTool(appRouter.asset.decimate, {
     annotations: external,
-    name: "blender_low_poly",
-    title: "Make a low-poly copy",
+    name: "blender_decimate",
+    title: "Decimate a model",
   }),
-  blender_repaint: asTool(appRouter.asset.repaint, {
+  blender_project_texture: asTool(appRouter.asset.projectTexture, {
     annotations: external,
-    name: "blender_repaint",
-    title: "Repaint a model from pictures",
+    name: "blender_project_texture",
+    title: "Project pictures onto a model",
   }),
   blender_rig: asTool(appRouter.asset.rig, {
     annotations: external,

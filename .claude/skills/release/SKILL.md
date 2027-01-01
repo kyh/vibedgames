@@ -118,6 +118,8 @@ A package npm has never seen can't be published by CI: a trusted publisher can o
 
 The directory takes a zip of `apps/openai-plugin/` (manifest + assets) with every skill in `skills/`. No API: the person uploads it.
 
+A change to the MCP tools alone needs no zip: once it is deployed, the person opens the plugin's MCP server in the dashboard and selects **Rescan**, or OpenAI's daily scan picks it up ([managing tool updates](https://developers.openai.com/plugins/deploy/submission#manage-mcp-tool-updates)). A new tool stays unavailable until approved. When skills name new or renamed tools, deploy those tools before the zip is published.
+
 1. Bump `version` in `apps/openai-plugin/plugin.json` (minor for new or removed skills, patch for edits). The directory refuses a version it already has. The floor is the dashboard's published version (platform.openai.com → Plugins), not the local file: it has run ahead of the repo before.
 2. Rewrite `extensions["com.openai"].publication.release_notes`: one or two sentences, from `git log` on `skills` and `apps/openai-plugin` since the last `openai-plugin@` tag. Plain product language; no "fal" (see AGENTS.md: end-user surfaces never name it).
 3. Check `review.test_cases` still name live tools: every `tools_triggered` must appear in `apps/web/src/lib/mcp-tools.ts`. A renamed tool fails review.

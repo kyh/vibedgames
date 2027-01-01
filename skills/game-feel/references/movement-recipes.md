@@ -43,7 +43,7 @@ const maxGap = runSpeed * airtime;
   launch the player out of the level.
 - **Stick to slopes going down**: grounded last frame and not jumping → probe
   down and snap. Step up ledges up to ~25% of body height. Release the snap on
-  a jump and on ramps meant to launch. In 3D: `action-3d` →
+  a jump and on ramps meant to launch. In 3D: `3d-action` →
   `references/world.md`.
 
 ## Speed and bursts

@@ -2,12 +2,7 @@ import { Bitmap } from "../image/raster.ts";
 import { roundHalfToEven } from "../pymath.ts";
 import type { Size } from "./paths.ts";
 
-/**
- * Grid operations over sprite sheets: probing which cells actually contain
- * art, and normalising where the visible sprite sits inside each cell.
- */
-
-export interface ProbeResult {
+interface ProbeResult {
   path: string;
   frame: { w: number; h: number };
   grid: { columns: number; rows: number };

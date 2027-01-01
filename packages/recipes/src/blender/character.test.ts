@@ -71,7 +71,7 @@ test(
       const parts = exported.file("scene.glb");
 
       const light = await run(
-        "low-poly",
+        "decimate",
         "light",
         { drop_hidden: true, size: 512, triangles: 12_000 },
         { model_url: parts },
@@ -96,7 +96,7 @@ test(
 
       const [measure, paint] = await Promise.all([
         run("measure", "measure", { height_meters: 1.8 }, { ...pictures, model_url: model }),
-        run("repaint", "paint", { by_part: true }, { ...pictures, model_url: model }),
+        run("project-texture", "paint", { by_part: true }, { ...pictures, model_url: model }),
       ]);
 
       assert.ok(measure.file("measure.png"));

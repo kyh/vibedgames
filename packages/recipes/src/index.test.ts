@@ -90,8 +90,8 @@ describe("recipes on local ffmpeg", { skip }, () => {
     rmSync(dir, { force: true, recursive: true });
   });
 
-  test("video-probe reports length, the cut, the silence-free audio and stills", async () => {
-    const { outputs, result } = await runRecipe("video-probe", {
+  test("inspect-video reports length, the cut, the silence-free audio and stills", async () => {
+    const { outputs, result } = await runRecipe("inspect-video", {
       files: { video_url: at("clip.mp4") },
       params: { frames: [0, 75] },
       tools,
@@ -226,8 +226,8 @@ describe("recipes on local ffmpeg", { skip }, () => {
     assert.ok(Math.abs(info.output.integrated + 16) < 1.5, `${info.output.integrated} LUFS`);
   });
 
-  test("video-probe measures an audio-only file", async () => {
-    const { result } = await runRecipe("video-probe", {
+  test("inspect-video measures an audio-only file", async () => {
+    const { result } = await runRecipe("inspect-video", {
       files: { video_url: at("take.wav") },
       params: {},
       tools,

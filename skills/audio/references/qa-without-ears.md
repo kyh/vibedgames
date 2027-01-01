@@ -78,7 +78,7 @@ The whole run's loudness comes from one probe, on this machine when ffmpeg
 is installed, else hosted:
 
 ```bash
-vg asset video-probe --video_url run.wav --field result.loudness
+vg asset inspect-video --video_url run.wav --field result.loudness
 # integrated (LUFS), true_peak (dBTP), lra (LU); result.silences lists the holes
 ```
 
@@ -161,7 +161,7 @@ before trusting its pass.
 ## 5. Spoken lines
 
 Run each voiced line through the game's final chain into a speech recogniser
-(`vg generate run fal-ai/wizper` or another endpoint from `model-catalog` →
+(`vg generate run fal-ai/wizper` or another endpoint from `ai-models` →
 `references/audio-to-text.md`) and compare the transcript with the script.
 Invented names fool recognisers; flag any line whose transcript differs.
 

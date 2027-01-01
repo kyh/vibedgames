@@ -38,7 +38,11 @@ describe("tool recipe", () => {
     const ran = await runRecipe("tool", {
       files: { input_urls: [input] },
       out,
-      params: { args: ["hero.png", "--out", "out"], input_names: ["hero.png"], tool: "sizes" },
+      params: {
+        args: ["hero.png", "--out", "out"],
+        input_names: ["hero.png"],
+        tool: "inspect-image",
+      },
       tools,
     });
 
@@ -48,7 +52,7 @@ describe("tool recipe", () => {
     );
     assert.equal(
       readFileSync(path.join(out, "out__args.txt"), "utf-8"),
-      "asset sizes hero.png --out out",
+      "asset inspect-image hero.png --out out",
     );
     assert.equal(readFileSync(path.join(out, "out__listing.txt"), "utf-8"), "hero.png,out");
     assert.deepEqual(ran.result, {
@@ -58,7 +62,7 @@ describe("tool recipe", () => {
       ],
       inputs: ["hero.png"],
       stderr: z.object({ stderr: z.string() }).parse(ran.result).stderr,
-      stdout: "ok sizes\n",
+      stdout: "ok inspect-image\n",
     });
   });
 
@@ -69,7 +73,7 @@ describe("tool recipe", () => {
     await runRecipe("tool", {
       files: { input_urls: [input, input] },
       out,
-      params: { args: [], tool: "sizes" },
+      params: { args: [], tool: "inspect-image" },
       tools,
     });
 
@@ -85,12 +89,12 @@ describe("tool recipe", () => {
     await assert.rejects(
       runRecipe("tool", {
         files: { input_urls: [] },
-        params: { args: ["--fail"], tool: "sizes" },
+        params: { args: ["--fail"], tool: "inspect-image" },
         tools,
       }),
       (error: Error) =>
         error.name === "RecipeError" &&
-        error.message.startsWith("vg asset sizes failed:\n") &&
+        error.message.startsWith("vg asset inspect-image failed:\n") &&
         error.message.includes("bad input: --fail"),
     );
   });
@@ -101,7 +105,7 @@ describe("tool recipe", () => {
     await assert.rejects(
       runRecipe("tool", {
         files: { input_urls: [input] },
-        params: { args: [], input_names: ["../x.png"], tool: "sizes" },
+        params: { args: [], input_names: ["../x.png"], tool: "inspect-image" },
         tools,
       }),
       /input_names\.0/u,
@@ -114,7 +118,7 @@ describe("tool recipe", () => {
     await assert.rejects(
       runRecipe("tool", {
         files: { input_urls: [] },
-        params: { args: [], tool: "sizes" },
+        params: { args: [], tool: "inspect-image" },
         tools: { ...tools, vg: undefined },
       }),
       /the vg CLI is not installed here/u,

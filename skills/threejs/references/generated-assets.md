@@ -4,7 +4,7 @@ Custom geometry follows the `blender` skill. Pass the GLB from `blender_export` 
 
 Generation and integration are separate concerns. **Generate to disk, then load like any other asset.** This reference closes the loop the generate skills stop at: a GLB or a sound effect that's actually loaded, placed, collidable, and triggered by gameplay.
 
-Making the model, rig and clips is the `model-catalog` skill's `references/3d.md`. For a hero prop that must **hinge, open, detach, or break** — or that you want as tweakable source code rather than a mesh file — use the `image-to-threejs` skill instead: it rebuilds a reference image as a procedural factory with a pivot/socket rig, and its decision table covers procedural vs generated vs kit GLBs. This file is only about getting the output _into the scene_.
+Making the model, rig and clips is the `ai-models` skill's `references/3d.md`. For a hero prop that must **hinge, open, detach, or break** — or that you want as tweakable source code rather than a mesh file — use the `image-to-threejs` skill instead: it rebuilds a reference image as a procedural factory with a pivot/socket rig, and its decision table covers procedural vs generated vs kit GLBs. This file is only about getting the output _into the scene_.
 
 ---
 
@@ -12,7 +12,7 @@ Making the model, rig and clips is the `model-catalog` skill's `references/3d.md
 
 ### 1. Generate to disk
 
-The rig-and-animate step for characters is in the `model-catalog` skill's `references/3d.md`; async runs and polling are the `generate` skill. This is the prop case:
+The rig-and-animate step for characters is in the `ai-models` skill's `references/3d.md`; async runs and polling are the `generate` skill. This is the prop case:
 
 ```bash
 vg generate 3d --prompt "a treasure chest, game asset" --target_polycount 8000 \
@@ -158,7 +158,7 @@ Two more routes at this decision point:
   - Colour lives in that shared colormap, so runtime `material.color`
     **multiplies** — it can only darken. Recolours are baked variants: edit
     a copy of the atlas image and swap it onto the material's `map` at load.
-  - Measure before placement: `vg asset inspect --model_url model.glb` reports
+  - Measure before placement: `vg asset inspect-model --model_url model.glb` reports
     the size in metres, triangles, textures and clips. Kenney streetlight
     arms run local −Z; generated vehicles and props face ±X — fix it once in the file
     with `vg asset optimize --model_url car.glb --yaw_degrees -90 --size 4.5

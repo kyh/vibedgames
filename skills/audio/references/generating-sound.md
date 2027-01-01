@@ -6,13 +6,13 @@ call of a batch: `vg generate schema <id> --json`, `vg generate pricing <id> --j
 
 Sound effects, music and speech: `vg generate sound|music|speech` (the
 defaults). Foley synced to a clip, dialogue between speakers, voice design,
-voice changing, stems, isolation, IR reverb and compression: model-catalog →
+voice changing, stems, isolation, IR reverb and compression: ai-models →
 `references/text-to-audio.md`.
 
-| Need                                    | Tool                    |
-| --------------------------------------- | ----------------------- |
-| Trim, fade, normalise and encode a take | `vg asset audio-master` |
-| Measure loudness, silences (EBU R128)   | `vg asset video-probe`  |
+| Need                                    | Tool                     |
+| --------------------------------------- | ------------------------ |
+| Trim, fade, normalise and encode a take | `vg asset audio-master`  |
+| Measure loudness, silences (EBU R128)   | `vg asset inspect-video` |
 
 ## Write the spec before buying
 

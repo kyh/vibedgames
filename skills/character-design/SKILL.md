@@ -12,7 +12,7 @@ Load the reference files when needed:
 - `references/prompt-patterns.md`
 - `references/examples.md`
 
-Load `model-catalog` alongside this skill for default endpoint choices.
+Load `ai-models` alongside this skill for default endpoint choices.
 
 The main objective is consistency. Keep the character anchor stable and change
 only the requested scene, expression, outfit, camera, or action.
@@ -28,7 +28,7 @@ Only ask for missing inputs that affect identity or model routing.
   set, action still, video shot, edit of an existing character.
 - References: source image, approved design, costume, pose, style board.
 - Consistency level: exploratory, pitch-ready, production continuity.
-- Model preference: `model-catalog` defaults unless the user names one.
+- Model preference: `ai-models` defaults unless the user names one.
 
 ## Genmedia workflow
 
@@ -60,21 +60,21 @@ words.
 
 ## Model routing
 
-Endpoints come from `model-catalog`, the one list kept current; this skill
+Endpoints come from `ai-models`, the one list kept current; this skill
 names the task, the catalog names the model. With no model named:
 
 - Concept, full body, turnaround, expression sheet: the image default
-  (`vg generate image`); alternatives by need in `model-catalog` →
+  (`vg generate image`); alternatives by need in `ai-models` →
   `references/text-to-image.md`.
 - Outfit, expression and pose edits that must keep identity: the image-edit
   default with the approved character in `--image_urls`
   (`references/image-to-image.md`).
 - Character video: approve a still first, then the image-to-video default
   (`references/image-to-video.md`; its "Fast / cheap" list for drafts).
-- Talking head or lip-sync: `asset-pipeline` →
+- Talking head or lip-sync: `cinematics` →
   `references/character-lipsync.md`.
-- A game sprite or 3D character: `pixel-art`, `animated-spritesheets` or
-  `model-catalog` → `references/3d.md`, which pick their own endpoints.
+- A game sprite or 3D character: `pixel-art`, `spritesheets` or
+  `ai-models` → `references/3d.md`, which pick their own endpoints.
 
 ## Done means
 

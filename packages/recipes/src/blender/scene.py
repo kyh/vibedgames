@@ -145,7 +145,7 @@ def render(scene, preview):
     render.image_settings.file_format = "PNG"
     if not preview or P["mode"] == "camera":
         if not scene.camera:
-            fail("Set scene.camera first or use blender_look in angles mode.")
+            fail("Set scene.camera first or use blender_preview in angles mode.")
         scene.frame_set(P.get("frame", scene.frame_current))
         if not preview and P["frames"] > 1:
             scene.frame_start = P["frame"]
@@ -245,8 +245,8 @@ def run(recipe, params, files, out):
         return inspect_scene(scene)
     if recipe == "blender-export":
         return export(scene)
-    if recipe in ("blender-render", "blender-look"):
-        render(scene, recipe == "blender-look")
+    if recipe in ("blender-render", "blender-preview"):
+        render(scene, recipe == "blender-preview")
         return {}
     if recipe == "blender-import-asset":
         return add_asset()

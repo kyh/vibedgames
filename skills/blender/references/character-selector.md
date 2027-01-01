@@ -1,6 +1,6 @@
 # Build a character selector
 
-Prepare the character assets with `generate` and `model-catalog` → `references/3d.md`. Use a Blender session for mesh or material corrections, then bundle the exported files with Three.js.
+Prepare the character assets with `generate` and `ai-models` → `references/3d.md`. Use a Blender session for mesh or material corrections, then bundle the exported files with Three.js.
 
 ## What it builds
 
@@ -19,8 +19,8 @@ All packaged into a single static HTML page with a Three.js scene. ~25–35 MB o
 
 ```
 1. Character image → full-body A-pose, per the riggable-character rules in
-   model-catalog's 3d.md (default image model)
-2. generate_3d (pose_mode: a-pose), then blender_low_poly → character mesh
+   ai-models's 3d.md (default image model)
+2. generate_3d (pose_mode: a-pose), then blender_decimate → character mesh
 3. blender_rig (clips: idle, idle_fold_arms, dance, ...) → one rigged GLB with every clip
 4. Image edit → companion creature, color-locked to the character palette
 5. generate_3d → static companion GLB (not rigged)
@@ -38,7 +38,7 @@ All packaged into a single static HTML page with a Three.js scene. ~25–35 MB o
    transition lines + radial flash on swap
 ```
 
-Steps 1–3 and 5 are the same `vg generate` / MCP calls the `3d.md` reference shows; endpoints not named here are the model-catalog defaults.
+Steps 1–3 and 5 are the same `vg generate` / MCP calls the `3d.md` reference shows; endpoints not named here are the ai-models defaults.
 
 ## Generate at build time, never from the deployed page
 
@@ -52,9 +52,9 @@ For a create-your-own mode, pre-generate a pool of extra characters with the sam
 | ----------------------- | -------------------------------- |
 | Per-character floor PBR | `fal-ai/patina/material/extract` |
 
-It is listed in model-catalog → `references/image-to-image.md` ("Normal, depth and PBR maps").
+It is listed in ai-models → `references/image-to-image.md` ("Normal, depth and PBR maps").
 
-Everything else (character image, 3D, rig and clips, companion edit, background video) runs on the model-catalog defaults, and its clip ids are in the `3d.md` reference.
+Everything else (character image, 3D, rig and clips, companion edit, background video) runs on the ai-models defaults, and its clip ids are in the `3d.md` reference.
 
 ## Three.js scene notes
 

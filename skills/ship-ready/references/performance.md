@@ -54,7 +54,7 @@ Write them before optimising, and keep them in one file:
    4K or retina display doesn't quadruple GPU cost.
 2. **Draws scale with materials, not objects.** Merge static geometry, instance
    repeats (`InstancedMesh`, `BatchedMesh`), put crowd animation on the GPU.
-3. **Nothing compiles during play.** Fixed light count (see `look` →
+3. **Nothing compiles during play.** Fixed light count (see `art-direction` →
    `references/lighting.md`), every material and pass warmed before the menu
    hands over (`renderer.compileAsync(scene, camera)` on WebGPU,
    `renderer.compile` on WebGL, then render one frame offscreen).

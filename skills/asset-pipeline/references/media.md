@@ -1,20 +1,19 @@
 # Multi-step game media
 
-Use the `generate` skill for individual calls and `model-catalog` for endpoint selection. Chain those calls here for dialogue, cutscenes, trailer footage and store art.
+Use the `generate` skill for individual calls and `ai-models` for endpoint selection. Chain those calls here for dialogue, cutscenes, trailer footage and store art.
 
 ## Recipes
 
-| Reference                                    | Use for                                                      |
-| -------------------------------------------- | ------------------------------------------------------------ |
-| [character-lipsync.md](character-lipsync.md) | A character speaking on screen (TTS → animated portrait)     |
-| [video-with-audio.md](video-with-audio.md)   | Narration, SFX, music or ambience on a silent clip           |
-| [recipes.md](recipes.md)                     | Multi-scene cutscene, character sequence, store/social batch |
+| Reference                                  | Use for                                            |
+| ------------------------------------------ | -------------------------------------------------- |
+| [video-with-audio.md](video-with-audio.md) | Narration, SFX, music or ambience on a silent clip |
+| [recipes.md](recipes.md)                   | Style exploration, store/social batch              |
 
 One-skill jobs are not recipes here: shot language and lighting →
-`cinematography`; a consistent character → `character-design`; a multi-shot
-sequence or storyboard → `storytelling`; a game trailer → `trailer`; in-game
-sound → `audio`; sprites → `pixel-art` / `animated-spritesheets`; 3D →
-`model-catalog` → `references/3d.md`. A recipe loads those skills when it
+`cinematics`; a consistent character → `character-design`; a multi-shot
+sequence, storyboard, cutscene or a character speaking on screen → `cinematics`; a game trailer → `trailers`; in-game
+sound → `audio`; sprites → `pixel-art` / `spritesheets`; 3D →
+`ai-models` → `references/3d.md`. A recipe loads those skills when it
 needs them.
 
 ## Custom pipelines

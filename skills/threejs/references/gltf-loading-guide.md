@@ -524,7 +524,7 @@ for (const track of clip.tracks) {
 }
 ```
 
-Bone names must match too (strip `mixamorig:` prefixes); anything beyond the root is a real retarget, checked joint by joint (`action-3d` → `references/characters.md`). The clips `vg blender rig` puts on a model share its rig and need none of this.
+Bone names must match too (strip `mixamorig:` prefixes); anything beyond the root is a real retarget, checked joint by joint (`3d-action` → `references/characters.md`). The clips `vg blender rig` puts on a model share its rig and need none of this.
 
 ### ❌ One submesh renders pitch black
 

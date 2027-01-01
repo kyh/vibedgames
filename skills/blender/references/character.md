@@ -4,15 +4,15 @@ You build the character yourself: measure pictures of it, write its parts as cod
 
 Costs about $0.35, nearly all of it pictures. Expect 60 to 150 parts and three to five rounds of looking.
 
-It suits people, robots, armour, uniforms, cartoon and stylised figures. Use `generate_3d` instead (`model-catalog` → `references/3d.md`) for a realistic human face seen close up, fur, or big loose hair, when the person wants it quickly, or when three rounds haven't brought the likeness.
+It suits people, robots, armour, uniforms, cartoon and stylised figures. Use `generate_3d` instead (`ai-models` → `references/3d.md`) for a realistic human face seen close up, fur, or big loose hair, when the person wants it quickly, or when three rounds haven't brought the likeness.
 
-| Step        | MCP tool                                             | Shell                                                         |
-| ----------- | ---------------------------------------------------- | ------------------------------------------------------------- |
-| 1. Pictures | `generate_image`                                     | `vg generate image`                                           |
-| 2. Measure  | `blender_measure`                                    | `vg blender measure`                                          |
-| 3. Build    | `blender_execute_code`, `blender_look`               | your own Blender ([`local.md`](local.md))                     |
-| 4. Compare  | `blender_export`, `blender_measure` with `model_url` | the same                                                      |
-| 5. Finish   | `blender_low_poly`, `blender_repaint`, `blender_rig` | `vg blender low-poly`, `vg blender repaint`, `vg blender rig` |
+| Step        | MCP tool                                                     | Shell                                                                 |
+| ----------- | ------------------------------------------------------------ | --------------------------------------------------------------------- |
+| 1. Pictures | `generate_image`                                             | `vg generate image`                                                   |
+| 2. Measure  | `blender_measure`                                            | `vg blender measure`                                                  |
+| 3. Build    | `blender_execute_code`, `blender_preview`                    | your own Blender ([`local.md`](local.md))                             |
+| 4. Compare  | `blender_export`, `blender_measure` with `model_url`         | the same                                                              |
+| 5. Finish   | `blender_decimate`, `blender_project_texture`, `blender_rig` | `vg blender decimate`, `vg blender project-texture`, `vg blender rig` |
 
 ## 1. Four pictures
 
@@ -162,7 +162,7 @@ for s, E in ((1, "Left"), (-1, "Right")):  # their left is +x
 
 ## 4. Compare, then correct
 
-1. `blender_look` with `mode: "angles"`, and once more with `target` on the head. Look for parts that float, sink in or point the wrong way.
+1. `blender_preview` with `mode: "angles"`, and once more with `target` on the head. Look for parts that float, sink in or point the wrong way.
 2. `blender_export` as GLB. Keep this URL: it is `model_url` here and `parts_url` for the rig.
 3. `blender_measure` with the pictures and that `model_url`. Under the pictures, or beside a single tall one, it draws the model on the same grid. In the pictures red is where the model sticks out, blue where it falls short, and `sticks_out` lists `[height, left edge, right edge]` in metres at 20 heights, as the picture shows left and right, minus where it falls short. Correct the cuts by those numbers.
 4. Repeat until the front overlaps by 0.93 or more and the other views by 0.88.
@@ -170,8 +170,8 @@ for s, E in ((1, "Left"), (-1, "Right")):  # their left is +x
 
 ## 5. Finish
 
-1. `blender_low_poly` with the exported GLB, `triangles: 30000` (or a tenth under its own count, when that is lower), `size: 2048`, `matte: true`, `drop_hidden: true`.
-2. `blender_repaint` with that result, the same pictures and `by_part: true`. Parts named `@Head` get extra texture for the face. Look at `fit.png` and at close renders of the face from the front and at three-quarters.
+1. `blender_decimate` with the exported GLB, `triangles: 30000` (or a tenth under its own count, when that is lower), `size: 2048`, `matte: true`, `drop_hidden: true`.
+2. `blender_project_texture` with that result, the same pictures and `by_part: true`. Parts named `@Head` get extra texture for the face. Look at `fit.png` and at close renders of the face from the front and at three-quarters.
 3. A part that took the wrong paint has too similar a colour to its neighbour, or sits too far from its place in the picture. Fix the script and run steps 1 and 2 again. A small smear goes away with `only_changes`.
 4. `blender_rig` with the painted GLB, `parts_url`, `height_meters` and the clips. Look at `preview.png`: a gap or a stretch is a wrong `@` list or a part that doesn't reach far enough inside its neighbour. Keep the clips' own poses: arms held out further to miss a wide body look like a mannequin's. For a wide body pick `death_back` over `death`.
 5. `asset_optimize` for the game.
