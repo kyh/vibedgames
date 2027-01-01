@@ -86,7 +86,7 @@ export const referencesRouter = {
     }
   }),
 
-  list: admin.list.handler(async ({ context }) => {
+  list: contributor.list.handler(async ({ context }) => {
     const rows = await context.db.query.reference.findMany({ orderBy: { createdAt: "desc" } });
 
     return { references: rows.map((row) => managedReferenceView(context, row)) };
@@ -116,7 +116,7 @@ export const referencesRouter = {
     };
   }),
 
-  update: admin.update.handler(async ({ context, input }) =>
+  update: contributor.update.handler(async ({ context, input }) =>
     managedReferenceView(context, await updateReference(context, input)),
   ),
 };

@@ -17,7 +17,7 @@ import { isFolder, referenceFiles } from "./reference-folder.ts";
 
 const USAGE = `Usage: pnpm reference:add [--details '<json>'] <path...>
 
-  Adds to the references library, in private: publish at /references?manage=true.
+  Adds to the references library, in private: \`pnpm reference:publish <id>\` shows them.
   A prefab or a model the library already has is replaced at once, live or not.
 
   <path>      a screenshot (PNG, JPEG or WebP, up to 5 MB), a recording of one
