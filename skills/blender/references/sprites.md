@@ -4,7 +4,7 @@ A rigged model with clips makes a 2D character: every frame is the same characte
 
 It gives the pre-rendered look: soft shading, real volume. It suits side-on, three-quarter and top-down games, and crowds of characters that must match. It does not look hand-drawn: for outlines, chosen clusters and squash, draw the frames instead.
 
-Get the model first: build it with [`character.md`](character.md), then `blender_rig` with the `clips` the game needs. Build for the size it will be seen at. At 64 px a big head, thick limbs and flat, bright, separate colours read; small features, dark cloth and thin props vanish.
+Get the model first: build it with [`character.md`](character.md), then `blender_rig` with every clip the sheet needs named in `clips` (the script below uses `idle`, `walk`, `run` and `jump`, and the tool adds only the first three by itself). Build for the size it will be seen at. At 64 px a big head, thick limbs and flat, bright, separate colours read; small features, dark cloth and thin props vanish.
 
 ## Make the sheet
 
