@@ -342,7 +342,7 @@ export const SKILL_EDITS: ReadonlyMap<string, readonly Edit[]> = new Map<string,
       ],
       [
         "     - hero character still (`pixel-art` Recipe 1) → its animations as pose\n       boards (`spritesheets`: one board per action, sliced and packed\n       into `spritesheet.png` + JSON with the exact frame size).\n",
-        "     - hero character: the person's frames, packed\n       into `spritesheet.png` + JSON with the exact frame size\n       (`asset-pipeline`).\n",
+        "     - hero character: built and rigged in `blender`, its clips rendered as one\n       sheet (`blender` → `references/sprites.md`), or the person's frames packed\n       into `spritesheet.png` + JSON with the exact frame size\n       (`asset-pipeline`).\n",
       ],
       [
         "no alpha pass needed. A generated video, sliced into a frame strip, makes\n       great fire/explosion (see `pixel-art` Recipe 5).",
@@ -367,11 +367,11 @@ export const SKILL_EDITS: ReadonlyMap<string, readonly Edit[]> = new Map<string,
       ],
       [
         "   - 2D still sprite or prop: `generate image --background transparent` (or\n     `generate remove-background`).\n",
-        "   - 2D still sprite or prop: drawn with `vector-art`, or the person's file →\n     `asset chroma-clean` when it has a flat background.\n",
+        "   - 2D still sprite or prop: drawn with `vector-art`, rendered from `blender`, or the person's file →\n     `asset chroma-clean` when it has a flat background.\n",
       ],
       [
         "   - Frame-animated 2D character: `asset sprite-prompt anchor` → `generate image`\n     (the anchor) → `asset sprite-prompt pose-board` → `generate image` with\n     the anchor as reference → `asset slice-spritesheet` → `load.spritesheet`\n     with the frame size its JSON reports (`spritesheets`).\n   - Emitted-light FX: `generate video` on black → `asset video-to-sheet`\n     (`pixel-art` Recipe 5).\n   - 3D character: `generate 3d` → `blender decimate`",
-        "   - Frame-animated 2D character: the person's frames → `asset pack-spritesheet`\n     (a sheet of poses first goes through `asset slice-spritesheet`) →\n     `load.spritesheet` with the frame size its JSON reports.\n   - Emitted-light FX: a clip on black → `asset video-to-sheet`, or `vfx` in code.\n   - 3D character: built in `blender` → `blender decimate`",
+        "   - Frame-animated 2D character: a rigged model's clips rendered as one sheet\n     (`blender` → `references/sprites.md`), or the person's frames → `asset pack-spritesheet`\n     (a sheet of poses first goes through `asset slice-spritesheet`) →\n     `load.spritesheet` with the frame size its JSON reports.\n   - Emitted-light FX: a clip on black → `asset video-to-sheet`, or `vfx` in code.\n   - 3D character: built in `blender` → `blender decimate`",
       ],
       [
         "   - 3D prop: `generate 3d` → `asset optimize`",
@@ -517,7 +517,10 @@ export const SKILL_EDITS: ReadonlyMap<string, readonly Edit[]> = new Map<string,
   [
     "sprite-animation/SKILL.md",
     [
-      ["Generating frames is pixel-art / spritesheets.", "Packing frames is asset-pipeline."],
+      [
+        "Generating frames is pixel-art / spritesheets.",
+        "Making frames is blender, packing them asset-pipeline.",
+      ],
       [
         "**Generated sheets use these budgets**: `spritesheets` passes\nthe count as `--frames` when it makes the board. If a sheet",
         "**Sheets use these budgets**: pass\nthe count as `--frames` to `vg asset slice-spritesheet`. If a sheet",

@@ -181,6 +181,7 @@ Every answer is yes:
 ## Related skills
 
 - `pixel-art` / `spritesheets`: generate the frames.
+- `blender` → `references/sprites.md`: render the frames from a rigged 3D character.
 - `pixel-art-direction`: palette, planes, boil and the look the motion sits in.
 - `vfx`: effects animation.
 - `game-feel`: hitstop, squash from code.

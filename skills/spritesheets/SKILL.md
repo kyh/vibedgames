@@ -14,6 +14,10 @@ action — then recovering/slicing it. This is the **image-generation** method.
 > morphs the character mid-clip. Trade-off: fewer frames (a model reliably lays
 > out ~4–12 grid cells, not a long strip), so motion is choppier — per-frame pose
 > labels + pixel-snapping make the few frames count.
+>
+> **Many actions or directions of one character?** Render them from a rigged model
+> instead (`blender` → `references/sprites.md`): every frame matches, in the
+> pre-rendered look rather than a drawn one.
 
 ## The happy path
 
