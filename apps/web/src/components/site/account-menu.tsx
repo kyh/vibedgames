@@ -154,8 +154,8 @@ export const AccountMenu = ({ account }: { account: Account }) => {
         aria-label="Account menu"
         render={<Button variant="ghost" size="icon" className="size-11 md:size-9" />}
       >
-        <span className="md:nav-surface absolute inset-0 rounded-full" />
-        <Avatar className="md:size-9 md:after:hidden">
+        <span className="nav-surface absolute inset-0 rounded-full" />
+        <Avatar className="size-11 after:hidden md:size-9">
           <AvatarFallback variant="control">
             {user ? initials(user) : <UserIcon className="size-4" />}
           </AvatarFallback>

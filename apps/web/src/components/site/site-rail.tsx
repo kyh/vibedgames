@@ -61,8 +61,9 @@ interface SiteRailProps {
  * The site's one navigation: a left rail with the logo on top, the three tabs
  * centred on their own glass and the account at the bottom. The page title
  * sits beside the logo and scrolls away with the content. Below `md`
- * (the boundary `useIsMobile` shares) the rail lies down into a top bar, whose
- * title opens the tabs as a {@link PageSheet}.
+ * (the boundary `useIsMobile` shares) the rail is two pieces floating at the top: the
+ * logo with the title, which opens the tabs as a {@link PageSheet}, and the account.
+ * The page shows, and can be touched, between and around them.
  */
 export const SiteRail = ({
   title,
@@ -86,17 +87,19 @@ export const SiteRail = ({
       </motion.p>
       <motion.div
         {...chromeMotion}
-        className="max-md:nav-surface md:w-rail fixed inset-x-0 top-0 flex h-rail items-center px-2 md:right-auto md:h-svh md:flex-col md:justify-between md:px-0 md:pt-2 md:pb-4"
+        className="md:w-rail pointer-events-none fixed inset-x-4 top-3 flex items-center justify-between gap-2 *:pointer-events-auto md:inset-x-0 md:top-0 md:right-auto md:h-svh md:flex-col md:gap-0 md:pt-2 md:pb-4"
       >
-        <Link
-          to="/discover"
-          aria-label="Vibedgames"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30"
-        >
-          <Logo className="h-4.5 w-auto md:h-4" />
-        </Link>
-        <div className="flex min-w-0 flex-1 md:hidden">
-          <PageSheet title={title} tabs={tabs} />
+        <div className="max-md:nav-surface flex min-w-0 items-center rounded-full max-md:pr-1.5 max-md:pl-1">
+          <Link
+            to="/discover"
+            aria-label="Vibedgames"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+          >
+            <Logo className="h-4.5 w-auto md:h-4" />
+          </Link>
+          <div className="flex min-w-0 md:hidden">
+            <PageSheet title={title} tabs={tabs} />
+          </div>
         </div>
         <nav
           aria-label="Main"

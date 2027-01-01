@@ -36,7 +36,7 @@ const AvatarFallback = ({
   variant = "default",
   ...props
 }: AvatarPrimitive.Fallback.Props & {
-  /** `control` sits in a button: it lights up on hover and, on desktop, takes the button's own ground. */
+  /** `control` sits in a button: it lights up on hover and takes the button's own ground. */
   variant?: "control" | "default";
 }) => (
   <AvatarPrimitive.Fallback
@@ -44,7 +44,7 @@ const AvatarFallback = ({
     className={cn(
       "flex size-full items-center justify-center rounded-full bg-muted text-sm text-muted-foreground group-data-[size=sm]/avatar:text-xs",
       variant === "control" &&
-        "transition-colors group-hover/button:text-foreground md:bg-transparent md:text-xs",
+        "transition-colors group-hover/button:text-foreground bg-transparent md:text-xs",
       className,
     )}
     {...props}

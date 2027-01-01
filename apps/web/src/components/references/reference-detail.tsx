@@ -195,11 +195,7 @@ export const ReferenceDetail = ({
   useKeys({ enabled: isPresent, next, onClose, onStep, previous });
 
   return (
-    <section
-      aria-label={name}
-      inert={!isPresent}
-      className="md:left-rail max-md:top-rail fixed inset-0 z-10"
-    >
+    <section aria-label={name} inert={!isPresent} className="md:left-rail fixed inset-0 z-10">
       <motion.div
         aria-hidden
         style={{ left: besideFeed }}
@@ -210,7 +206,7 @@ export const ReferenceDetail = ({
       />
       <div
         className={cn(
-          "absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain lg:overflow-visible",
+          "max-md:top-rail absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain lg:overflow-visible",
           !isPresent && "overflow-hidden",
         )}
       >
