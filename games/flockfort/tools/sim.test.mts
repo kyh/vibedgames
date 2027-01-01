@@ -42,11 +42,13 @@ import { Bots, findPath } from "../src/sim/bot.ts";
 import { makeField } from "../src/sim/lands.ts";
 import { faults } from "../src/sim/rules.ts";
 import { MID, TILE, at, denOf, nextSeed, seasonOf } from "../src/sim/map.ts";
+import { Lineup } from "../src/sim/lineup.ts";
 import { huntersAmong, seatRound } from "../src/sim/match.ts";
 import { fullHp, workOf } from "../src/sim/piece.ts";
 import { cast, pupsOf, unable } from "../src/sim/powers.ts";
 import { eyesOf, sees } from "../src/sim/sight.ts";
 import { Relief } from "../src/sim/relief.ts";
+import { Vignette } from "../src/sim/vignette.ts";
 import { World, canLearn, newUnit } from "../src/sim/world.ts";
 import { playRound } from "./match.mts";
 
@@ -892,6 +894,17 @@ describe("the play of the round", () => {
     assert.ok(Math.abs(built - 2.7) < 0.1, `built at ${built}`);
     assert.equal(JSON.stringify([...world.units]), before);
     assert.equal(replay.world.field, world.field);
+  });
+});
+
+describe("the scenes around a round", () => {
+  it("never enrages the wolves on the title or the pick screen, however long they run", () => {
+    for (const { now, world } of [new Vignette(), new Lineup()]) {
+      for (let later = 0; later < 900; later += 15) {
+        assert.equal(world.raging(now + later), false);
+        assert.equal(world.isNight(now + later), false);
+      }
+    }
   });
 });
 
