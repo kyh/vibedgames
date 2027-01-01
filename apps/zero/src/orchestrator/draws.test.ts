@@ -50,6 +50,7 @@ test("only the creative director sees the draws, and only until there is a conce
     threadPrompt({
       bb,
       messages: [],
+      skillsDir: "skills",
       state: newGame({ draws, ...extra }),
       thread: thread(role),
     }).includes(draws);

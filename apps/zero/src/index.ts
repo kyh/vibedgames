@@ -17,6 +17,7 @@ import {
   normalizeSlug,
   resolveWorkspace,
 } from "./config.ts";
+import { filmCommand } from "./film.ts";
 import { provisionalSlug } from "./game-name.ts";
 import { DEFAULT_MODEL, MODEL_NAMES, parseModel } from "./model.ts";
 import type { Model } from "./model.ts";
@@ -519,6 +520,7 @@ await runMain({
   },
   subCommands: {
     approve: approveCommand,
+    film: filmCommand,
     remember: rememberCommand,
     say: sayCommand,
     start: startCommand,

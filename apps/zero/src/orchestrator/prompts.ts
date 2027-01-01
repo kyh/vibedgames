@@ -5,6 +5,7 @@ import type { RoleName } from "../agents.ts";
 import { truncate } from "../run-setup.ts";
 import { readDirective } from "../state.ts";
 import type { AgentState, Blackboard } from "../state.ts";
+import { skillsReminder } from "../skills.ts";
 import { libraryDir } from "../steam-library.ts";
 import { memoryIndex, roleMemory } from "./memory.ts";
 import type { Message, Store, Thread } from "./store.ts";
@@ -82,11 +83,13 @@ const draws = (thread: Thread, state: AgentState) =>
 export const threadPrompt = ({
   bb,
   messages,
+  skillsDir,
   state,
   thread,
 }: {
   bb: Blackboard;
   messages: readonly Message[];
+  skillsDir: string;
   state: AgentState;
   thread: Thread;
 }) => {
@@ -101,6 +104,7 @@ export const threadPrompt = ({
       interrupted,
       inbox(messages),
       interrupted === "" ? "" : section("Your goal, for reference", thread.goal),
+      skillsReminder(thread.role, skillsDir),
       "Your copy of the game has what other threads landed since your last turn. End with a new report.",
     ]);
   }

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- fix: agents no longer open browser windows on your computer. Browsers from `vg playtest` and from Node scripts they write are made hidden and silent, whatever the script asks for, agents are told to do the same with any other, and hidden ones still draw on your graphics card
+- feat: agents judge movement and sound from a recording of the game, not from screenshots. `vgz film` records the tab and its Web Audio sound, and agents on Codex watch it with Codex's own video tool where your plan has it, which uploads the recording to OpenAI. Your other Codex apps stay off
+- feat: Zero installs `vg` and the skills when they are missing, tries a second time when that gets it none, and doesn't start a game without skills
+- feat: agents are told about their skills on every turn, hand them to their subagents, and name where in the game each one shows
+- fix: a skill that gets a new name no longer stops Zero from using the others
+- fix: after a failed review, Zero repairs what failed before it adds anything, and is told to call the next review when the repairs take long
+
 ## 0.6.0 — 2027-01-01
 
 - agents use the merged and renamed skills (44, was 49), such as `cinematics` and `art-direction`

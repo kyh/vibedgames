@@ -3,7 +3,8 @@ import { claudeBin, codexBin } from "./env.ts";
 import type { Reporter } from "./reporter.ts";
 import type { Runner } from "./runner.ts";
 
-const onPath = (bin: string) => {
+/** Whether a command line tool is installed here. */
+export const onPath = (bin: string) => {
   try {
     return spawnSync(bin, ["--version"], { stdio: "ignore", timeout: 15_000 }).error === undefined;
   } catch {
@@ -44,13 +45,5 @@ export const preflight = (runner: Runner, reporter: Reporter) => {
     return false;
   }
 
-  if (onPath("vg")) {
-    return true;
-  }
-
-  reporter.error(
-    "Install the vg CLI with npm install -g vibedgames or run pnpm dogfood in the repo.",
-  );
-
-  return false;
+  return true;
 };

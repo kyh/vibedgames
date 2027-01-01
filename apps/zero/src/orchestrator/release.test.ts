@@ -118,6 +118,28 @@ test("a game that engineers keep changing without a review is told to call one",
   store.close();
 });
 
+test("a long fix round after a failed review is told to call the next one", () => {
+  const store = openStore(mkdtempSync(path.join(tmpdir(), "zero-release-")));
+  const turn = { cost: 0, detail: "", ok: true, started: "", tokens: 0 };
+
+  settle(store, review(store, "older00", 0));
+
+  for (let n = 0; n < 9; n += 1) {
+    store.addTurn({ ...turn, role: "engineer", thread: 9 });
+  }
+
+  store.addTurn({ ...turn, role: "orchestrator", thread: 0 });
+  store.addTurn({ ...turn, role: "qa", thread: 4 });
+  assert.doesNotMatch(describeReviews(store), /review now/u);
+
+  store.addTurn({ ...turn, role: "artist", thread: 8 });
+  assert.match(describeReviews(store), /ended 10 turns since these verdicts\..* review now\./u);
+
+  store.addThread({ build: "newer00", goal: "Judge.", role: "player", title: "Play it" });
+  assert.doesNotMatch(describeReviews(store), /review now/u);
+  store.close();
+});
+
 test("only a finished review's pass is a candidate, once, and the user's later word overrides a fail", () => {
   const root = mkdtempSync(path.join(tmpdir(), "zero-release-"));
   const store = openStore(root);

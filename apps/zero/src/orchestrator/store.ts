@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { z } from "zod";
 
+import { CRITICS } from "../agents.ts";
 import { path } from "../node-path.ts";
 
 const ROLE_NAMES = [
@@ -250,6 +251,16 @@ export const openStore = (dir: string) => {
         turn.detail,
       );
     },
+    turnsSince: (at: string) =>
+      z
+        .object({ n: z.number() })
+        .parse(
+          db
+            .prepare(
+              "SELECT count(*) AS n FROM turns WHERE thread > 0 AND ended >= ? AND role NOT IN (SELECT value FROM json_each(?))",
+            )
+            .get(at, JSON.stringify(Object.keys(CRITICS))),
+        ).n,
     addVerdict: (verdict: Omit<Verdict, "at" | "id" | "role" | "state">) => {
       db.prepare(
         "INSERT INTO verdicts (at, thread, build, passed, scores, blockers, reason) VALUES (?, ?, ?, ?, ?, ?, ?)",

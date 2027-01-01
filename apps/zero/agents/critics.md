@@ -17,7 +17,8 @@ Build the game (`npm run build`) and serve it from your copy. For the bundled Vi
 
 - `vg playtest open <url>`, then `snapshot`, `eval` and `screenshot`. Hold keys with `keydown` and `keyup`; `press` is a tap. Release what you hold, even when you leave early. Events that must land in one frame go in one `eval`.
 - When a move needs timing you can't reach from outside, script it inside the page with an `eval` that runs on the game's own clock. A game you lost because your tool was slow says nothing about the game.
-- Frame rate counts only with `--headed` on a real GPU.
+- Film every run you judge, as the charter says under "Watching the game", and watch the film before you score. Screenshots can't show timing, motion or sound.
+- Frame rate counts when the renderer string names this computer's graphics card, which the hidden browser uses too. With SwiftShader it says nothing.
 
 ### Scores
 
