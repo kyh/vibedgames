@@ -2,7 +2,7 @@
 
 You build the character yourself: measure pictures of it, write its parts as code, paint the pictures onto them, rig it. No 3D generator. The parts stay separate until the end, so a shoulder plate turns with the arm instead of bending, and one wrong size is one number to change.
 
-Costs about $0.35, nearly all of it pictures. Expect 60 to 150 parts and three to five rounds of looking.
+Costs about $0.45, nearly all of it pictures. Expect 60 to 150 parts and three to five rounds of looking.
 
 It suits people, robots, armour, uniforms, cartoon and stylised figures. Use `generate_3d` instead (`ai-models` → `references/3d.md`) for a realistic human face seen close up, fur, or big loose hair, when the person wants it quickly, or when three rounds haven't brought the likeness.
 
@@ -18,7 +18,13 @@ It suits people, robots, armour, uniforms, cartoon and stylised figures. Use `ge
 
 When the person's picture is already a straight front view of the whole figure with the arms clear of the body, it is the front: use it unchanged. A redrawn front changes the face and the hat, and everything after copies the change.
 
-Draw the other views, one `generate_image` call each, started together, every one from the person's own picture and never from another drawn view. Ask for: seen straight on with no perspective, standing in an A-pose with the arms away from the body and the legs apart, fingers visible, mouth closed, the whole figure in the frame, even light, plain light grey background, no shadow on the ground. Name every item, its colour and which side it is on.
+The face is only a tenth of the front picture's height, and its paint is no sharper than that. So when the front is less than about 1500 pixels high, enlarge it: one `generate_image` call with the front as the only `image_urls`, `quality: high`, `options: {"image_size": {"width": 1536, "height": 2048}}` (keep its proportions, multiples of 16) and this prompt:
+
+> Enlarge this picture. Keep everything exactly where it is: the same pose, outline, framing, proportions, face, expression, colours, marks, lighting and plain backdrop, with nothing added, moved or restyled. Only bring out finer detail where the small picture is soft: single hairs, crisp eyes with clear irises, pupils and lids, skin texture, and the weave, stitching and trim of the clothes.
+
+Look at the two side by side, the face first. When they match, the enlarged one is the front from here on, for measuring and for painting. When anything moved or the face became someone else, keep the small one.
+
+Draw the other views, one `generate_image` call each, started together, every one from the person's own picture and never from another drawn view. Ask for the same size, and: seen straight on with no perspective, standing in an A-pose with the arms away from the body and the legs apart, fingers visible, mouth closed, the whole figure in the frame, even light, plain light grey background, no shadow on the ground. Name every item, its colour and which side it is on.
 
 A right view is only worth drawing when the two sides differ: without it, the painter in step 5 turns the left one round.
 

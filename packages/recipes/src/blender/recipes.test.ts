@@ -1249,6 +1249,188 @@ assert old[0] < 0.1 and new[0] < 0.5 and new[1] < 0.6, ("the seam bends or fades
     );
   });
 
+  test("a pupil drawn a little to the side stays as dark as the cloth of its colour", async () => {
+    await execute(
+      "pupils",
+      `
+from parts import *
+clear()
+BLACK, WHITE, SKIN = paint("black", "#18161a"), paint("white", "#f3f1ee"), paint("skin", "#c07850")
+box("coat", (-.3, .3), (-.2, .2), (0, 1.4), BLACK)
+box("head@Head", (-.15, .15), (-.15, .15), (1.4, 1.8), SKIN)
+for side in (-.07, .07):
+    box("eye@Head", (side - .035, side + .035), (-.17, -.1), (1.57, 1.63), WHITE)
+    box("pupil@Head", (side - .012, side + .012), (-.18, -.165), (1.588, 1.612), BLACK)
+bpy.ops.export_scene.gltf(filepath=${py("pupil-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 1024, triangles: 500 },
+      files: { model_url: at("pupil-parts.glb") },
+      out: at("pupil-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (url: string, name: string) => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 1024, transparent: false, view: "front" },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const front = await seen(model.path, "pupil-front");
+
+    const marks = `
+import bpy
+import numpy as np
+def picture(path):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    return image, np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+image, px = picture(${JSON.stringify(front)})
+dark = px[..., :3].max(-1) < 0.2
+dark[: int(np.nonzero(dark)[0].min() + np.ptp(np.nonzero(dark)[0]) * 0.93)] = False  # not the coat
+assert dark.sum() > 60, dark.sum()
+`;
+
+    await execute(
+      "pupils-drawn",
+      `${marks}
+ys, xs = np.nonzero(dark)
+middle = (xs.min() + xs.max()) / 2
+np.save(${py("pupils.npy")}, dark)
+for eye in (xs < middle, xs > middle):  # a brown iris where the model has its pupil
+    top, left = ys[eye].min() - 4, xs[eye].min() - 4
+    px[top : ys[eye].max() + 5, left : xs[eye].max() + 5, :3] = (0.42, 0.24, 0.12)
+image.pixels.foreach_set(px.ravel())
+image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, model_url: model.path },
+      out: at("pupil-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+    const shown = await seen(glb.path, "pupil-after");
+
+    await execute(
+      "pupils-compared",
+      `
+import bpy
+import numpy as np
+image = bpy.data.images.load(${JSON.stringify(shown)})
+w, h = image.size
+px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)[..., :3]
+pupil = np.median(px[np.load(${py("pupils.npy")})], axis=0)
+assert pupil.max() < 0.2, ("the pupils took the colour of the iris", pupil)
+`,
+    );
+  });
+
+  test("a large front picture gives a thin brow its single hairs", async () => {
+    await execute(
+      "haired",
+      `
+from parts import *
+clear()
+COAT, HAIR, SKIN = paint("coat", "#4060a0"), paint("hair", "#402818"), paint("skin", "#c07850")
+box("coat", (-.3, .3), (-.2, .2), (0, 1.4), COAT)
+box("head@Head", (-.15, .15), (-.15, .15), (1.4, 1.8), SKIN)
+box("hair@Head", (-.17, .17), (-.1, .17), (1.72, 1.85), HAIR)
+box("brow@Head", (-.1, .1), (-.17, -.1), (1.65, 1.664), HAIR)
+bpy.ops.export_scene.gltf(filepath=${py("haired-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 2048, triangles: 500 },
+      files: { model_url: at("haired-parts.glb") },
+      out: at("haired-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (url: string, name: string) => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 2048, transparent: false, view: "front" },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const front = await seen(model.path, "haired-front");
+
+    const hairs = `
+import bpy
+import numpy as np
+def picture(path):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    return image, np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+image, px = picture(${JSON.stringify(front)})
+`;
+
+    await execute(
+      "hairs-drawn",
+      `${hairs}
+hair = np.abs(px[..., :3] - np.array([0x40, 0x28, 0x18]) / 255).max(-1) < 0.03
+hair[int(np.nonzero(hair)[0].min()) + 30 :] = False  # the brow alone
+assert 1500 < hair.sum() < 6000, hair.sum()
+np.save(${py("hairs.npy")}, hair)
+drawn = hair.copy()
+for _ in range(6):  # a little thicker than it was built, so it runs over the skin
+    drawn[:-1] |= drawn[1:]
+    drawn[1:] |= drawn[:-1]
+px[drawn, :3] = np.array([0x40, 0x28, 0x18]) / 255
+pale = drawn & (np.indices(hair.shape)[1] % 4 < 2)
+px[pale, :3] = (0.4, 0.26, 0.17)
+image.pixels.foreach_set(px.ravel())
+image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, model_url: model.path },
+      out: at("haired-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+    const shown = await seen(glb.path, "haired-after");
+
+    await execute(
+      "hairs-compared",
+      `${hairs}
+hair = np.load(${py("hairs.npy")})
+rows, cols = np.nonzero(hair)
+middle = slice(rows.min() + 4, rows.max() - 3), slice(cols.min() + 8, cols.max() - 7)
+after = picture(${JSON.stringify(shown)})[1]
+drawn, kept = (np.diff(p[middle][..., 0], axis=1).std() for p in (px, after))
+assert kept > 0.35 * drawn, ("the single hairs are blurred away", drawn, kept)
+`,
+    );
+  });
+
   test("a fault edited out of the model's own picture is painted over, and nothing else", async () => {
     const { outputs } = await runRecipe("render", {
       params: { engine: "paint", size: 256, transparent: false, view: "front" },

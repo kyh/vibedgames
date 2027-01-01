@@ -48,6 +48,7 @@ MARK = 0.04  # how much darker than around it a side picture may paint what the 
 CHECK = 8  # how far apart the spots of a pattern lie at most, in picture pixels
 FLAT = 0.93  # the share of an unpainted model that has one of its parts' flat colours
 SMALL = 1500  # pixels; an eye, a button
+TINY = 0.03  # the size of an eye or a button, as a share of the height
 EDGE = 6  # how far hair or a hat spills over a face at most, in picture pixels
 SHINE = 0.02  # the light a matte surface mirrors in a studio, whatever its colour (linear)
 TONE = 1 / 75  # over how much of the height the tone of one picture passes into the next one's
@@ -316,6 +317,28 @@ def face_of(objects):
         return places.min(0) - 1e-3, places.max(0) + 1e-3, np.concatenate(colours)
 
 
+def bits(place, belongs):
+    """The spots on tiny things, such as a pupil or a button, whatever else has their colour."""
+    low, tall = place.min(0), np.ptp(place[:, 2])
+    cells = ((place - low) / (0.004 * tall)).astype(int)
+    keys, which = np.unique(np.c_[belongs, cells], axis=0, return_inverse=True)
+    left = {tuple(key): i for i, key in enumerate(keys.tolist())}
+    small = np.zeros(len(keys), bool)
+    near = [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)]
+    while left:
+        start, i = left.popitem()
+        found, edge = [i], [start]
+        while edge:
+            part, x, y, z = edge.pop()
+            for a, b, c in near:
+                other = (part, x + a, y + b, z + c)
+                if other in left:
+                    found.append(left.pop(other))
+                    edge.append(other)
+        small[found] = np.ptp(keys[found, 1:], axis=0).max() * 0.004 < TINY
+    return small[which.ravel()]
+
+
 def arms(objects, by):
     """Moves the parts that `blender decimate` marked as arms backwards, out of the body's way."""
     for o in objects:
@@ -377,6 +400,7 @@ if len(parts) > 40 or flat.mean() < FLAT:
         "leave by_part out"
     )
 belongs = nearest(own, parts)
+tiny = bits(place, belongs)
 on_face = np.zeros(len(own), bool)  # the head's own skin, not its hair or what is worn on it
 found, skin = face_of(meshes(objects)), None
 if found:
@@ -398,8 +422,25 @@ best = np.zeros(len(own), np.float32)
 largest = np.zeros(len(parts))  # pixels of each part in the picture that shows most of it
 faced = np.zeros(len(own), np.float32)  # how squarely any picture shows it
 in_front = np.zeros(len(own), bool)  # what the front picture shows, be it at a slant
-for name in [*names, *mirrored]:
-    pic, mask, whole, step = subject(IN[mirrored.get(name, name) + "_url"])
+rounds = [(name, False) for name in [*names, *mirrored]]
+at_head, spilt = np.zeros(len(own), bool), np.zeros((1, 1), bool)
+if found and "front" in names:
+    # A brow is only a few pixels thick, so a large front picture is gone over once more at twice
+    # the size, for the head alone: there, a small slip doesn't show as it does on a checked leg.
+    at_head = ((place >= low) & (place <= high)).all(1)
+    rounds.append(("front", True))
+for name, closer in rounds:
+    pic, mask, whole, step = subject(
+        IN[mirrored.get(name, name) + "_url"], 2048 if closer else 1200
+    )
+    grown = max(1, round(len(whole) / 1200)) / step
+    if closer:
+        if grown == 1:
+            continue
+        for i, (_, *shot, front) in enumerate(shots):
+            if front:
+                shots[i] = (shots[i][0], *(a[~at_head[shot[0]]] for a in shot), front)
+    margin = 2 if step > 1 or closer else 4  # edges are crisp in a large picture
     if name in mirrored:
         pic, mask, whole = (a[:, ::-1].copy() for a in (pic, mask, whole))
     rows, cols = extent(mask)
@@ -434,10 +475,10 @@ for name in [*names, *mirrored]:
     face = np.zeros(part.shape, bool)
     if name == "front" and on_face.any():
         # Sliding its patches about would squash a face, and its likeness is in its proportions.
-        low, high, left, right = (
+        under, over, left, right = (
             int(edge) for at in (up[on_face], across[on_face]) for edge in (at.min(), at.max() + 2)
         )
-        face[low:high, left:right] = part[low:high, left:right] == skin
+        face[under:over, left:right] = part[under:over, left:right] == skin
         still = 1 - np.clip(1.5 * blur(filled(face).astype(np.float32), 3), 0, 1)
         still[part != skin] = 1  # an eye or a brow still slides under its own paint
         dx, dy = dx * still, dy * still
@@ -454,8 +495,30 @@ for name in [*names, *mirrored]:
         likely[p][far] = -99
     mine = np.take_along_axis(likely, np.maximum(part, 0)[None], 0)[0]
     alien = spilled(likely, part, mine, name == "front", patterned, face, slid, parts)
+    if closer:  # the first round looked twice as far around each part
+        rough = spread(spilt, 1, np.logical_and)
+        at = (np.arange(n) / grown for n in alien.shape)
+        at = (np.minimum(a.astype(int), n - 1) for a, n in zip(at, rough.shape, strict=True))
+        rough, rows = rough[np.ix_(*at)], np.nonzero(face.any(1))[0]
+        rough[int(rows.mean()) if len(rows) else 0 :] = False  # the eyes and brows are fine
+        alien |= rough
+    elif name == "front":
+        spilt = alien
     good = (part >= 0) & ~alien
-    good &= ~spread(~inside, 4, np.logical_or)  # the rim of a picture is tinged by what is behind
+    # The rim of a picture is tinged by what is behind.
+    good &= ~spread(~inside, margin, np.logical_or)
+    # Backdrop also shows through loose hair and in the crook of a hand: flat patches of its colour.
+    # Where they are all over a part, they are its own pale checks.
+    bare = np.median(pic[~mask], axis=0)
+    off, unlike = np.abs(slid - bare).max(-1), ((parts - bare) ** 2).sum(-1) > 0.35**2
+    through = spread(off < 0.06, 1, np.logical_and) & unlike[part] & ~face
+    all_over = spread(through, CHECK, np.logical_or)
+    for p in np.nonzero(unlike)[0]:
+        if all_over[part == p].sum() > 0.6 * (part == p).sum():
+            through[part == p] = False
+    for _ in range(3):
+        through = spread(through, 1, np.logical_or) & (off < 0.15)
+    good &= ~spread(through, 1, np.logical_or)
     for p in range(len(parts)):
         # A sleeve before a coat of the same colour: right behind its outline lies the dark line
         # between the two, drawn a little off.
@@ -464,8 +527,6 @@ for name in [*names, *mirrored]:
             here = part[box] == p
             near = spread(np.where(here, depth[box], -1e9), 10, np.maximum) - 0.03 * view.tall
             good[box] &= ~here | (depth[box] > near)
-    solid = blur((good & ~spread(alien, 3, np.logical_or)).astype(np.float32), 1) > 0.75
-    solid = spread(spread(solid, 4, np.logical_and), 4, np.logical_or)  # no stray islands
     cell = (
         np.clip(up.round().astype(int), 0, mask.shape[0] - 1),
         np.clip(across.round().astype(int), 0, mask.shape[1] - 1),
@@ -481,17 +542,28 @@ for name in [*names, *mirrored]:
     drawn = np.ones_like(pic)
     for p in range(len(parts)):
         here = part == p
-        sure = here & solid
-        largest[p] = max(largest[p], here.sum())
-        if here.sum() < SMALL:  # an eye is all edge
-            sure = here & good
+        size = here.sum() / grown**2
+        largest[p] = max(largest[p], size)
+        box = around(here, 8)
+        if not box:
+            continue
+        sure = here & good
+        if size >= SMALL:  # an eye is all edge
+            # Only what is wrong within the part itself counts: a thin brow lies beside skin that
+            # its own paint ran over, and is still right.
+            wrong = here[box] & (
+                spread(alien[box] & here[box], margin - 1, np.logical_or) | ~good[box]
+            )
+            wrong |= here[box] & (blur(wrong.astype(np.float32), 1) > 0.25)
+            # No stray islands.
+            solid = spread(~spread(wrong, margin, np.logical_or), margin, np.logical_or)
+            sure[box] = here[box] & solid & ~wrong
         if not sure.any():
             continue
-        box = around(here, 8)
         full = slid[box], sure[box]
         full = carried(*(mirrored_in(*full) if p in patterned else full))
         drawn[box][here[box]] = full[here[box]]
-        mine = np.nonzero((belongs == p) & (angle > 0))[0]
+        mine = np.nonzero((belongs == p) & (angle > 0) & (at_head if closer else True))[0]
         if not len(mine):
             continue  # its pixels are all at too steep a slant
         x, y = across[mine], up[mine]
@@ -521,7 +593,7 @@ weight = np.zeros(len(own), np.float32)
 cell = TONE * np.ptp(place[:, 2])
 for p in range(len(parts)):
     mine = np.nonzero(belongs == p)[0]
-    some = [shot[1:] for shot in shots if shot[0] == p]
+    some = [shot[1:] for shot in shots if shot[0] == p and len(shot[1])]
     if not some:
         done[mine] = parts[p]
         continue
@@ -540,11 +612,14 @@ for p in range(len(parts)):
         done[spots] += detail * keep[:, None]
         weight[spots] += keep
     sure = np.clip(weight[mine] / 0.02, 0, 1)[:, None]
-    overall = tone(place[mine])
-    if largest[p] < SMALL:
-        # Most of a tiny part's pixels hold some of its neighbours: an eye's white would take the
-        # tint of the lid and the iris. The model's own colour is the better guess.
-        overall = 0.2 * overall + 0.8 * parts[p]
+    # Most of a tiny thing's pixels hold some of its neighbours: an eye's white would take the tint
+    # of the lid and the iris. What the pictures show of the rest of its part is the better guess,
+    # or the model's own colour where the part has nothing larger.
+    rest = ~tiny[spots]
+    usual = np.median(colour[rest], axis=0) if rest.sum() > SMALL < largest[p] else parts[p]
+    unsure = np.where(tiny[mine] | (largest[p] < SMALL), 0.8, 0)[:, None]
+    overall = (1 - unsure) * tone(place[mine]) + unsure * usual
+    sure = sure * np.where(tiny[mine], 0.35, 1)[:, None]
     done[mine] = overall + done[mine] / np.maximum(weight[mine], 1e-9)[:, None] * sure
 for p in patterned:
     # The inside of a checked trouser leg would stay plain: it takes the check of its outside.
