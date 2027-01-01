@@ -16,3 +16,6 @@ export const COVER_PATH = "/__vg/cover/";
 
 /** The storage key of one of a game's cover videos, beside its deployments. */
 export const coverKey = (gameId: string, file: string) => `games/${gameId}/cover/${file}`;
+
+/** Where a deployment keeps its cover image, at its root, in order of preference. */
+export const OG_IMAGE_CANDIDATES = ["og.jpg", "og.png", "og.webp"];

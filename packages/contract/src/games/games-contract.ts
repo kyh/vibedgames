@@ -42,6 +42,12 @@ const deploymentSummary = z.object({
 });
 
 const gameSummary = z.object({
+  coverUrl: z
+    .url()
+    .nullable()
+    .describe(
+      "The live deployment's cover image, its `og.jpg`, `og.png` or `og.webp`; null when it ships none",
+    ),
   createdAt: z.date(),
   currentDeploymentId: z.string().nullable(),
   deployment: deploymentSummary.nullable(),
