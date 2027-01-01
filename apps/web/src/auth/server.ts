@@ -54,6 +54,7 @@ const authFor = (
     auth = initAuth({
       allowedHosts,
       baseURL: baseUrl,
+      chatgpt: { clientId: env.CHATGPT_CLIENT_ID, clientSecret: env.CHATGPT_CLIENT_SECRET },
       claude: { clientId: env.CLAUDE_CLIENT_ID, clientSecret: env.CLAUDE_CLIENT_SECRET },
       db,
       google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
@@ -64,7 +65,7 @@ const authFor = (
       secret: env.BETTER_AUTH_SECRET,
     });
     byOrigin.set(baseUrl, auth);
-    // WARNING: init fetches (Claude discovery) belong to this request; without waitUntil a cached instance awaits them forever once it ends.
+    // WARNING: init fetches (Claude and OpenAI discovery) belong to this request; without waitUntil a cached instance awaits them forever once it ends.
     waitUntil(auth.$context);
   }
 
@@ -162,11 +163,14 @@ export const getServerContext = () => {
 export const socialSignInProviders = () => {
   const providers = getServerContext().auth.options.socialProviders ?? {};
   const env = getCloudflareEnv();
-  const claude = Boolean(env.CLAUDE_CLIENT_ID) && Boolean(env.CLAUDE_CLIENT_SECRET);
 
-  return (["google", "claude"] as const).filter((id) =>
-    id === "claude" ? claude : id in providers,
-  );
+  const configured = {
+    chatgpt: Boolean(env.CHATGPT_CLIENT_ID) && Boolean(env.CHATGPT_CLIENT_SECRET),
+    claude: Boolean(env.CLAUDE_CLIENT_ID) && Boolean(env.CLAUDE_CLIENT_SECRET),
+    google: "google" in providers,
+  };
+
+  return (["google", "claude", "chatgpt"] as const).filter((id) => configured[id]);
 };
 
 /**

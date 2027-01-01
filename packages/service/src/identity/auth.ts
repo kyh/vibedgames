@@ -19,6 +19,7 @@ import { z } from "zod";
 import type { Mailer } from "../email/mailer.ts";
 import { confirmEmailCode, signInCodeEmail } from "../email/templates.ts";
 import { authorizeDefaults } from "./authorize-defaults.ts";
+import { chatgptSignInOf, requireChatGPTIssuer } from "./chatgpt-sign-in.ts";
 import { claudeSignInOf, requireClaudeIssuer } from "./claude-sign-in.ts";
 import { fetchClientMetadataResource } from "./cimd-fetch.ts";
 import { oauthResources } from "./oauth-resources.ts";
@@ -48,6 +49,8 @@ export interface AuthOptions {
   google?: SocialProviderCredentials;
   /** Sign in with Claude, an OpenID provider rather than one of better-auth's social ones. */
   claude?: SocialProviderCredentials;
+  /** Sign in with ChatGPT, an OpenID provider like Claude. */
+  chatgpt?: SocialProviderCredentials;
   /** Sends sign-in and confirmation codes; without one, sending a code is refused. */
   mailer?: Mailer;
   /** One address that signs in with a fixed code and is never emailed. */
@@ -85,6 +88,7 @@ export const createAuth = (opts: AuthOptions) => {
   }
 
   const claude = configured(opts.claude);
+  const chatgpt = configured(opts.chatgpt);
 
   const auth = betterAuth({
     // WARNING: never enable crossSubDomainCookies: {slug}.vibedgames.com serves untrusted game code.
@@ -113,7 +117,12 @@ export const createAuth = (opts: AuthOptions) => {
         productionURL,
         secret: opts.oauthProxySecret,
       }),
-      genericOAuth({ config: claude === undefined ? [] : [claudeSignInOf(claude)] }),
+      genericOAuth({
+        config: [
+          ...(claude === undefined ? [] : [claudeSignInOf(claude)]),
+          ...(chatgpt === undefined ? [] : [chatgptSignInOf(chatgpt)]),
+        ],
+      }),
       bearer(),
       admin(),
       emailOTP({
@@ -204,6 +213,7 @@ const SIGN_IN_CODE_PATH = "/sign-in/email-otp";
 const guardSignInCodes = (mails: boolean) =>
   createAuthMiddleware(async (ctx) => {
     await requireClaudeIssuer(ctx);
+    await requireChatGPTIssuer(ctx);
 
     if (ctx.path === SIGN_IN_CODE_PATH) {
       await formCsrfMiddleware(ctx);

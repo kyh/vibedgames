@@ -12,6 +12,8 @@ const stripeSecrets = {
 };
 
 const socialSecrets = {
+  CHATGPT_CLIENT_ID: bindings.secret(),
+  CHATGPT_CLIENT_SECRET: bindings.secret(),
   CLAUDE_CLIENT_ID: bindings.secret(),
   CLAUDE_CLIENT_SECRET: bindings.secret(),
   GOOGLE_CLIENT_ID: bindings.secret(),
