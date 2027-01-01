@@ -396,6 +396,12 @@ export const measureInput = z.object({
       "Zoom in: the lower and the upper number across, each followed by its height, [from, bottom, to, top] in metres as the grid shows them, such as [-0.2, 1.4, 0.2, 1.8] for a face; the same area is cut from every picture given, so for x and y that differ give front and side pictures in separate calls",
     ),
   back_url: mediaUrl("The subject from straight behind").optional(),
+  fit: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Bend the model in `model_url` until its outline and its colour edges lie where the front and side pictures show them, and return it as `model.glb`, part names and joints kept. Each part swells, tapers or leans as a whole, by a few centimetres on a person. It corrects shapes; it cannot add what is missing",
+    ),
   front_url: mediaUrl(
     "The whole subject seen straight on, on a plain or transparent background",
   ).optional(),
@@ -1096,9 +1102,9 @@ export const RECIPES = {
   },
   measure: {
     description:
-      "Lays a grid in metres over straight-on pictures of a subject, so its parts can be built to size in Blender code: `measure.png` shows the pictures side by side with every line numbered. x runs to the subject's left (its middle is 0), y to its back, z up from the soles; a side picture shows y across, and the numbers mean the same in every picture. Zoom into a face or a hand with `area`. Pass `model_url` to check a model against the pictures: it draws the model on the same grid under the pictures (beside a tall one), colours where the outlines differ, and returns the overlap, `differs` (the largest patches where the model has something extra or missing, each with its place and thickness in metres) and how far the model sticks out past the picture's left and right edges at 20 heights. With `area` it also draws the model's own edges over the picture in cyan, so a nose or a collar in the wrong place shows.",
+      "Lays a grid in metres over straight-on pictures of a subject, so its parts can be built to size in Blender code: `measure.png` shows the pictures side by side with every line numbered. x runs to the subject's left (its middle is 0), y to its back, z up from the soles; a side picture shows y across, and the numbers mean the same in every picture. Zoom into a face or a hand with `area`. Pass `model_url` to check a model against the pictures: it draws the model on the same grid under the pictures (beside a tall one), colours where the outlines differ, and returns the overlap, `differs` (the largest patches where the model has something extra or missing, each with its place and thickness in metres) and how far the model sticks out past the picture's left and right edges at 20 heights. With `area` it also draws the model's own edges over the picture in cyan, so a nose or a collar in the wrong place shows. With `fit` it first bends the model to match the pictures, returns that as `model.glb`, and measures the result.",
     title: "Measure pictures to model from",
-    capSeconds: 120,
+    capSeconds: 240,
     image: "blender",
     input: measureInput,
     tools: ["blender"],

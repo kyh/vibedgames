@@ -11,7 +11,7 @@ It suits people, robots, armour, uniforms, cartoon and stylised figures. Use `ge
 | 1. Pictures | `generate_image`                                             | `vg generate image`                                                   |
 | 2. Measure  | `blender_measure`                                            | `vg blender measure`                                                  |
 | 3. Build    | `blender_execute_code`, `blender_preview`                    | your own Blender ([`local.md`](local.md))                             |
-| 4. Compare  | `blender_export`, `blender_measure` with `model_url`         | the same                                                              |
+| 4. Compare  | `blender_export`, `blender_measure` with `model_url`, `fit`  | the same                                                              |
 | 5. Finish   | `blender_decimate`, `blender_project_texture`, `blender_rig` | `vg blender decimate`, `vg blender project-texture`, `vg blender rig` |
 
 ## 1. Four pictures
@@ -76,7 +76,7 @@ What makes it good:
 - **A shoe is read from the side picture**: a cut at the heel, the arch, the ball and the tip, each with its own `low` and `high`. The sole lifts off the ground at the arch and under the toe, and the tip has its own shape: round, square, pointed or curled up. A flat slab under a round cap is the most common loss.
 - **Gathered cloth is folds, not shading.** A puffed hat, a full skirt, a bloused sleeve, a cushion: count the folds the front picture shows, double that, and pass `wave=pleats(count, depth)` with `around` at 12 or more per fold. `depth` of about 3 / count makes each fold a full half round, .05 a light ripple. Folds that are only painted on a smooth dome look like a mushroom.
 - **A hand is a palm, a thumb and the right number of fingers**, each a `limb` with a slight curl, fused at `voxel=.003`. Match the side picture for how thick it is.
-- **Parts overlap.** Push a sleeve's top well inside the torso, a neck into the collar, a leg up inside the skirt. Then nothing opens when it moves. Legs hidden under a skirt, a robe or an apron stay whole: the rig keeps them behind the cloth.
+- **Parts overlap.** Push a sleeve's top well inside the torso, a neck into the collar, a leg up inside the skirt. Then nothing opens when it moves. Poses uncover what the standing figure hides, so put a neck under the head, an ankle inside the shoe and hips under a long apron, each in its own colour. Legs hidden under a skirt, a robe or an apron stay whole: the rig keeps them behind the cloth.
 - **Neighbours need clearly different colours**, also where the picture has two shades of one: the painter tells parts apart by colour. Two parts of one material share a colour.
 
 ## Names tell the rig what moves
@@ -174,14 +174,15 @@ for s, E in ((1, "Left"), (-1, "Right")):  # their left is +x
 Stay in this step until the shape is right. Every round is the script, an export and `blender_measure` on the whole figure and on the head, front and side: under two minutes. Decimating, painting and rigging take longer than that and have to be done again after every change, so they come once, at the end.
 
 1. `blender_preview` with `mode: "angles"`, and once more with `target` on the head. Look for parts that float, sink in or point the wrong way.
-2. `blender_export` as GLB. Keep this URL: it is `model_url` here and `parts_url` for the rig.
+2. `blender_export` as GLB. Its URL is the `model_url` of the next steps.
 3. `blender_measure` with the pictures and that `model_url`. Under the pictures, or beside a single tall one, it draws the model on the same grid. In the pictures red is where the model sticks out, blue where it falls short, and `sticks_out` lists `[height, left edge, right edge]` in metres at 20 heights, as the picture shows left and right, minus where it falls short. Correct the cuts by those numbers.
-4. Then work down `differs`: the largest patches the model has too much of (`extra`) or lacks (`missing`), each with its place and how thick it is. Every one is a cut, a lock or a sole in the wrong place, and a silhouette lost there is a likeness lost. Two drawn views can disagree, so leave a patch that only one side picture asks for and the front contradicts. Repeat until the front overlaps by 0.93 or more, the other views by 0.88, and no patch on the head, the hat or the shoes is thicker than 1 cm.
+4. Then work down `differs`: the largest patches the model has too much of (`extra`) or lacks (`missing`), each with its place and how thick it is. Every one is a cut, a lock or a sole in the wrong place, and a silhouette lost there is a likeness lost. Two drawn views can disagree, so leave a patch that only one side picture asks for and the front contradicts. Stop when every part is there, sits in the right place and has the right kind of shape, and the front overlaps by about 0.92.
 5. Do the same on the head with `area`, front and side in separate calls. Now cyan lines draw the model's own edges over the picture (brow, lids, nose, lips, hairline, collar), and `sticks_out` and `differs` cover the area. Every line must lie on the thing it stands for: move the part by the distance you read off the grid. On the head no entry of `sticks_out` may stay above .005, and a patch of blue is a part that is missing or too small. Check the side as closely as the front, since a part can look right from the front and sit 2 cm too far forward. Then the chest, one hand and one foot. An outline says nothing about any of these, and this is where most of the likeness is won.
+6. `blender_measure` once more, with the front and side pictures and `fit: true`. It bends the parts the last few centimetres by itself: a crown that flares, a toe that curls, a waist, a jaw. It returns the bent parts as `model.glb`: use that URL from here on, for `blender_decimate` and as `parts_url`. Look at the sheet it draws. Where a part came out crooked its shape was too far off, so correct the script, export and `fit` again. Do that after every later change to the script too.
 
 ## 5. Finish
 
-1. `blender_decimate` with the exported GLB, `triangles: 30000` (or a tenth under its own count, when that is lower), `size: 2048`, `matte: true`, `drop_hidden: true`.
+1. `blender_decimate` with the bent GLB, `triangles: 30000` (or a tenth under its own count, when that is lower), `size: 2048`, `matte: true`, `drop_hidden: true`.
 2. `blender_project_texture` with that result, the same pictures and `by_part: true`. Parts named `@Head` get extra texture for the face. Look at `fit.png` and at close renders of the face from the front and at three-quarters.
 3. A part that took the wrong paint has too similar a colour to its neighbour, or sits too far from its place in the picture: a hem that ends above the drawn one leaves the trousers' pattern on the shoe. Fix the script and run steps 1 and 2 again. A small smear goes away with `only_changes`.
 4. `blender_rig` with the painted GLB, `parts_url`, `height_meters` and the clips. Look at `preview.png`: a gap or a stretch is a wrong `@` list or a part that doesn't reach far enough inside its neighbour. Keep the clips' own poses: arms held out further to miss a wide body look like a mannequin's. For a wide body pick `death_back` over `death`.

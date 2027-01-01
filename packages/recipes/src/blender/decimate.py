@@ -170,7 +170,7 @@ def drop_hidden(o):
     near.balance()
     far = [near.find(face.calc_center_median())[2] / span for face in hidden]
     # A raised arm draws the top of its sleeve a long way out of the coat.
-    deep = [f for f, by in zip(hidden, far, strict=True) if by > (0.15 if f[arm] else 0.05)]
+    deep = [f for f, by in zip(hidden, far, strict=True) if by > (0.15 if f[arm] else 0.08)]
     bmesh.ops.delete(mesh, geom=deep, context="FACES")
     mesh.to_mesh(o.data)
     mesh.free()
