@@ -215,6 +215,23 @@ export const Blocks = ({ blocks, tabIndex }: Focus & { blocks: Block[] }) => (
         return <Table key={key} block={block} tabIndex={tabIndex} />;
       }
 
+      if (block.kind === "points") {
+        return (
+          <ul key={key} className="divide-y border-y">
+            {block.items.map((point) => (
+              <li key={point.title} className="py-5">
+                <p className="text-2xl leading-tight font-medium -tracking-[0.02em] text-balance">
+                  {point.title}
+                </p>
+                <p className="text-muted-foreground mt-1.5 text-base leading-relaxed text-pretty">
+                  <Text text={point.text} tabIndex={tabIndex} />
+                </p>
+              </li>
+            ))}
+          </ul>
+        );
+      }
+
       if (block.kind === "cards") {
         return (
           <ul key={key} className="grid gap-3 sm:grid-cols-2">

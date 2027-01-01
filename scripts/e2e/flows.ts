@@ -513,7 +513,7 @@ export const FLOWS = {
       await page.waitForURL("**/docs#mcp-tools");
       const found = [await see(page, "Publish and manage games")];
       await page.getByRole("link", { exact: true, name: "About" }).click();
-      found.push(await see(page, "What the platform provides"));
+      found.push(await see(page, "Your agent works like a studio"));
       await page.getByRole("link", { exact: true, name: "Contact us" }).click();
 
       return [...found, await see(page, "Open an issue")];

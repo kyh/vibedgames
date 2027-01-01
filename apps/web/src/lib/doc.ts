@@ -1,9 +1,13 @@
 import { siteConfig } from "#/lib/site-config.ts";
 
-/** One of a set of things to choose between: a name, what it is and, when it has a page, where. */
-export interface Card {
+/** One of a few claims a page leads with: the claim, then a line that backs it up. */
+interface Point {
   title: string;
   text: string;
+}
+
+/** One of a set of things to choose between: a name, what it is and, when it has a page, where. */
+export interface Card extends Point {
   href?: string;
 }
 
@@ -17,6 +21,7 @@ export type Block =
   | { kind: "p"; text: string }
   | { kind: "ul"; items: string[] }
   | { kind: "cards"; items: Card[] }
+  | { kind: "points"; items: Point[] }
   | { kind: "table"; caption: string; head: string[]; rows: string[][] }
   | { kind: "code"; lang?: string; code: string };
 
@@ -131,7 +136,8 @@ const tableRow = (cells: string[], baseUrl: string) =>
 const cardLine = ({ href, text, title }: Card) =>
   `${href === undefined ? `**${title}**` : `[${title}](${href})`} — ${text}`;
 
-const blockToMarkdown = (block: Block, baseUrl: string) => {
+/** One block as markdown, for a text file that is not itself a {@link Doc}. */
+export const blockToMarkdown = (block: Block, baseUrl: string) => {
   if (block.kind === "p") {
     return absolutize(block.text, baseUrl);
   }
@@ -140,7 +146,7 @@ const blockToMarkdown = (block: Block, baseUrl: string) => {
     return block.items.map((item) => `- ${absolutize(item, baseUrl)}`).join("\n");
   }
 
-  if (block.kind === "cards") {
+  if (block.kind === "cards" || block.kind === "points") {
     return block.items.map((card) => `- ${absolutize(cardLine(card), baseUrl)}`).join("\n");
   }
 
@@ -209,7 +215,7 @@ export const docToText = (doc: Doc) => {
         parts.push(...block.items.map(stripInline));
       }
 
-      if (block.kind === "cards") {
+      if (block.kind === "cards" || block.kind === "points") {
         parts.push(...block.items.map((card) => stripInline(cardLine(card))));
       }
 

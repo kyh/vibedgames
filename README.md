@@ -3,16 +3,16 @@
 **Give your coding agent the abilities of a game studio.**
 
 Describe the game. Your agent designs it, makes the art and audio, adds
-multiplayer, playtests it and ships it to `{slug}.vibedgames.com`. No engine to
-learn, no servers to rent, no art pipeline to assemble.
+multiplayer, playtests it and ships it to `{slug}.vibedgames.com`.
 
 ## Philosophy
 
-Vibedgames helps AI agents build AAA-quality games. An agent needs three things to get there:
+Vibedgames helps AI agents build AAA-quality games. You describe the game, and your agent does the work:
 
-1. **Terminology.** The right studio term points an agent at the right work. Our [skills](./skills) teach it the terms, with the steps and numbers behind them.
-2. **Tools.** A game is more than code. The MCP server and the `vg` CLI let an agent generate art and audio, model in Blender, process assets and playtest the result.
-3. **References.** Agents do better with a finished example than a description of one: a prefab (ready-made code, such as an effect) or a rigged character to start from, or a capture of a game that shows how a moment should look and feel. Agents find them with `vg references search`, and anyone can browse them at [vibedgames.com/references](https://www.vibedgames.com/references).
+- **Your agent works like a studio.** The right studio term points an agent at the right work. Our [skills](./skills) teach it the terms, with the steps and numbers behind them.
+- **It makes more than code.** The MCP server and the `vg` CLI let an agent generate art and audio, model in Blender, process assets and playtest the result.
+- **It starts from finished examples.** Agents do better with a finished example than a description of one: a prefab (ready-made code, such as an effect) or a rigged character to start from, or a capture of a game that shows how a moment should look and feel. Agents find them with `vg references search`, and anyone can browse them at [vibedgames.com/references](https://www.vibedgames.com/references).
+- **You have nothing to assemble.** No engine to learn, no server to rent, no art pipeline to build.
 
 The [games](./games) are what comes out: they show what an agent can build on the platform, and they are how players find it.
 

@@ -1,3 +1,5 @@
+import { platformPoints } from "#/content/platform-points.ts";
+import { blockToMarkdown } from "#/lib/doc.ts";
 import { siteConfig } from "#/lib/site-config.ts";
 
 const { url } = siteConfig;
@@ -14,6 +16,8 @@ const { url } = siteConfig;
 export const llmsTxt = `# ${siteConfig.name}
 
 > ${siteConfig.summary}
+
+${blockToMarkdown(platformPoints, url)}
 
 ## When to use ${siteConfig.name}
 

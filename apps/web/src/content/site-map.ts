@@ -8,9 +8,9 @@
  * `/sitemap.xml`. Bump a page's date in the same change that edits its copy.
  */
 export const SITEMAP_PAGES = [
-  { lastModified: "2026-12-17", path: "/" },
+  { lastModified: "2027-01-01", path: "/" },
   { lastModified: "2026-12-17", path: "/discover" },
-  { lastModified: "2026-12-17", path: "/build" },
+  { lastModified: "2027-01-01", path: "/build" },
   { lastModified: "2027-01-01", path: "/docs" },
   { lastModified: "2026-12-30", path: "/references" },
   { lastModified: "2026-12-17", path: "/install" },

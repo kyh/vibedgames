@@ -1,4 +1,5 @@
 import type { Doc } from "#/lib/doc.ts";
+import { platformPoints } from "#/content/platform-points.ts";
 import { featuredGames, gameUrl } from "#/components/game/data.ts";
 import { siteConfig } from "#/lib/site-config.ts";
 
@@ -16,7 +17,12 @@ export const homeDoc: Doc = {
   lead: [
     {
       kind: "p",
-      text: "A person describes the game they want; their coding agent installs the `vg` CLI and the bundled game-studio skills, scaffolds the project, generates the sprites, music and sound effects, adds real-time multiplayer, and deploys the result to its own subdomain. There is no engine to learn, no server to rent, and no art pipeline to assemble. Deploys, hosting and multiplayer are free; only asset generation is metered.",
+      text: "Describe the game you want, and your coding agent does the work:",
+    },
+    platformPoints,
+    {
+      kind: "p",
+      text: "Deploys, hosting and multiplayer are free; only asset generation and cloud runs are metered.",
     },
     {
       kind: "p",

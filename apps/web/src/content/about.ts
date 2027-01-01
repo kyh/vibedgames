@@ -1,19 +1,11 @@
+import { platformPoints } from "#/content/platform-points.ts";
 import type { Doc } from "#/lib/doc.ts";
 import { siteConfig } from "#/lib/site-config.ts";
 
 export const aboutDoc: Doc = {
   description:
-    "Vibedgames helps AI agents build AAA-quality games, with the skills and tools a coding agent needs to work like a game studio.",
-  lead: [
-    {
-      kind: "p",
-      text: "Vibedgames seeds a coding agent with the abilities of a full game studio. A person describes the game they want; their agent installs the `vg` CLI and the bundled skills, scaffolds the project, generates the art and audio, wires up real-time multiplayer, and ships the result to a public URL. There is no engine to learn, no server to rent, and no art pipeline to assemble.",
-    },
-    {
-      kind: "p",
-      text: "The goal is AAA quality, and code alone does not get an agent there. It needs the terms a studio uses, so that it knows what to aim for: that is what the skills teach. It needs [references](/references), prefabs, 3D models and captures of games, because an example beats a description. And it needs tools for everything that is not code: art, audio, 3D models, and a way to play the result and see what is wrong. The [games on Discover](/discover) show what comes out.",
-    },
-  ],
+    "Vibedgames helps AI agents build AAA-quality games. You describe the game, and your agent does the work.",
+  lead: [platformPoints],
   path: "/about",
   sections: [
     {
