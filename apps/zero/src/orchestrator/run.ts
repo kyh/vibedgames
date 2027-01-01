@@ -279,6 +279,11 @@ export const runOrchestrator = async (opts: AgentOptions, reporter: Reporter) =>
         acted ||= activity.kind !== "init";
         reporter.activity(who.id, activity);
       },
+      onSession: (id) => {
+        if (who.id !== ZERO) {
+          store.updateThread(who.id, { session: id });
+        }
+      },
       onToolInput: (input) => {
         toolInputs.push(input);
       },
