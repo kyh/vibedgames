@@ -74,7 +74,16 @@ const makeStudio = () => {
       }
     };
 
-    return { closed, until };
+    const cut = async () => {
+      const timer = setInterval(() => {
+        child.kill("SIGTERM");
+      }, 200);
+
+      await closed;
+      clearInterval(timer);
+    };
+
+    return { closed, cut, until };
   };
 
   return { game, start, vgz };
@@ -164,6 +173,21 @@ describe("the orchestrator", { concurrency: true }, () => {
     await second.closed;
 
     assert.throws(() => vgz("say", "hello"), /Command failed/u);
+  });
+
+  it("resumes the session of an agent whose first turn was cut short", async () => {
+    const { game, start, vgz } = makeStudio();
+    const first = start("--idea", "a game to cut off");
+
+    await first.until("Halfway there.");
+    await first.cut();
+
+    const second = start();
+
+    await second.until("Finished t1.");
+    vgz("stop", "tiny");
+    await second.closed;
+    assert.match(readFileSync(path.join(game, ".vgzero", "prompts.log"), "utf-8"), /^t1 true$/mu);
   });
 
   it("says where the game stands before it stops", async () => {
