@@ -7,13 +7,11 @@ export const PASTE_IN_AGENT_TOAST = "Copied. Paste it into Claude, Cursor, or Co
 const RESET_MS = 2000;
 
 /**
- * Copies text and flashes which copy just landed. `copied` is the key of the
- * last successful copy (the text itself unless `copy` names one) for two
- * seconds, else null, so one hook serves a single button or a list of rows.
- * A failed copy toasts an error; a successful one toasts `successToast` when given.
+ * Copies text. `copied` is true for two seconds after a copy lands. A failed copy
+ * toasts an error; a successful one toasts `successToast` when given.
  */
 export const useCopyToClipboard = ({ successToast }: { successToast?: string } = {}) => {
-  const [copied, setCopied] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(
@@ -24,10 +22,10 @@ export const useCopyToClipboard = ({ successToast }: { successToast?: string } =
   );
 
   const copy = useCallback(
-    (text: string, key = text) => {
+    (text: string) => {
       const write = async () => {
         await navigator.clipboard.writeText(text);
-        setCopied(key);
+        setCopied(true);
 
         if (successToast !== undefined) {
           toast.success(successToast);
@@ -35,7 +33,7 @@ export const useCopyToClipboard = ({ successToast }: { successToast?: string } =
 
         clearTimeout(timerRef.current);
         timerRef.current = setTimeout(() => {
-          setCopied(null);
+          setCopied(false);
         }, RESET_MS);
       };
 

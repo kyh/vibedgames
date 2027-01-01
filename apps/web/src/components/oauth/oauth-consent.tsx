@@ -1,7 +1,6 @@
-import { Button } from "@repo/ui/components/button";
-
 import { authClient } from "#/auth/client.ts";
 import { AuthHeader } from "#/components/auth/auth-screen.tsx";
+import { AnswerButtons } from "#/components/oauth/answer-buttons.tsx";
 import { ScopeList } from "#/components/oauth/scope-list.tsx";
 import { useAnswer } from "#/lib/use-answer.ts";
 
@@ -27,12 +26,9 @@ export const OAuthConsent = ({
 }: OAuthConsentProps) => {
   const name = clientName ?? "An app";
 
-  const { answer, answered, sending } = useAnswer(
-    async (choice: "allow" | "deny") =>
-      await authClient.oauth2.consent({ accept: choice === "allow" }),
+  const request = useAnswer(
+    async (answer) => await authClient.oauth2.consent({ accept: answer === "accept" }),
   );
-
-  const locked = sending !== null || answered !== null;
 
   return (
     <div className="grid gap-6">
@@ -55,31 +51,7 @@ export const OAuthConsent = ({
           Allow only apps you trust. We don’t review them.
         </p>
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          size="form"
-          loading={sending === "deny"}
-          disabled={locked}
-          onClick={() => {
-            answer("deny");
-          }}
-        >
-          Deny
-        </Button>
-        <Button
-          type="button"
-          size="form"
-          loading={sending === "allow" || answered === "allow"}
-          disabled={locked}
-          onClick={() => {
-            answer("allow");
-          }}
-        >
-          Allow
-        </Button>
-      </div>
+      <AnswerButtons accept="Allow" {...request} />
     </div>
   );
 };

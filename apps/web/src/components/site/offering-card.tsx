@@ -1,8 +1,9 @@
 import { motion } from "motion/react";
-import { CheckIcon, ChevronRightIcon, CopyIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 
 import type { Offering } from "#/content/build.ts";
-import { RollingLabel } from "#/components/ui/rolling-text.tsx";
+import { CopyGlyph } from "#/components/ui/copy-button.tsx";
+import { RollingLine } from "#/components/ui/rolling-text.tsx";
 import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
 export const OfferingCard = ({ card, onActivate }: { card: Offering; onActivate?: () => void }) => {
@@ -29,20 +30,16 @@ export const OfferingCard = ({ card, onActivate }: { card: Offering; onActivate?
           <ChevronRightIcon className="size-3 opacity-60 transition-opacity group-hover:opacity-100" />
         </span>
         <span className="flex-1 opacity-70 transition-opacity group-hover:opacity-100">
-          <RollingLabel
-            words={[card.tag, "Paste in your agent"]}
-            index={copied === null ? 0 : 1}
-            fluid={false}
-          />
+          <RollingLine lines={[card.tag, "Paste in your agent"]} index={copied ? 1 : 0} />
         </span>
         <motion.span
-          key={copied === null ? "copy" : "check"}
+          key={copied ? "check" : "copy"}
           initial={{ opacity: 0, scale: 0.6 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ damping: 20, stiffness: 400, type: "spring" }}
           className="flex h-[1lh] shrink-0 items-center justify-center opacity-60 transition-opacity group-hover:opacity-100"
         >
-          {copied === null ? <CopyIcon className="size-3" /> : <CheckIcon className="size-3" />}
+          <CopyGlyph copied={copied} className="size-3" />
         </motion.span>
       </div>
     </button>

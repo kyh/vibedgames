@@ -14,7 +14,7 @@ Components are imported per-file (no barrel export):
 
 ```ts
 import { Button } from "@repo/ui/components/button";
-import { useIsMobile } from "@repo/ui/hooks/use-mobile";
+import { useShake } from "@repo/ui/hooks/use-shake";
 import { cn } from "cn";
 ```
 
@@ -26,6 +26,6 @@ Global styles + Tailwind theme:
 
 ## Contents
 
-- `src/components/` — badge, button, dialog, sheet, sidebar, field, input, OTP input, tooltip, avatar, skeleton, spinner, logo, …
-- `src/hooks/` — `use-mobile` (breakpoint detection), `use-shake` (error shake animation, reduced-motion aware), `use-delayed-flag` (show a pending indicator only once a request is slow)
+- `src/components/` — badge, button, dialog, drawer, tabs, field, input, OTP input, tooltip, avatar, skeleton, spinner, logo, …
+- `src/hooks/` — `use-shake` (error shake animation, reduced-motion aware), `use-delayed-flag` (show a pending indicator only once a request is slow)
 - `src/styles/globals.css` — Tailwind theme tokens

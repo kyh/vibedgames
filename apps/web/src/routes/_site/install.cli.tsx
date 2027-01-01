@@ -4,13 +4,12 @@ import { TerminalIcon } from "lucide-react";
 import { Logo } from "@repo/ui/components/logo";
 
 import { SectionAction } from "#/components/site/section-action.tsx";
-import { CopyButton, LandingPage, Showcase, TitleChip } from "#/components/site/sections.tsx";
+import { LandingPage, Showcase, TitleChip } from "#/components/site/sections.tsx";
 import { Hero } from "#/components/site/site-page.tsx";
+import { InstallPromptButton } from "#/components/ui/copy-button.tsx";
 import { installCli, installCliDoc } from "#/content/install.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
 import { headingId } from "#/lib/doc.ts";
-import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
-import { PASTE_IN_AGENT_TOAST } from "#/lib/use-copy-to-clipboard.ts";
 
 const SETUP_HREF = `#${headingId(installCli.setup.docHeading)}`;
 
@@ -41,12 +40,7 @@ const CliPage = () => (
         lead="Skills and the `vg` CLI that let Claude Code, Codex and Cursor scaffold, art-direct, add multiplayer to and deploy a game."
         actions={
           <>
-            <CopyButton
-              text={INSTALL_PROMPT}
-              label="Copy install prompt"
-              copiedLabel="Paste it in your agent"
-              toast={PASTE_IN_AGENT_TOAST}
-            />
+            <InstallPromptButton />
             <SectionAction action={{ href: SETUP_HREF, label: "See how it works" }} />
           </>
         }

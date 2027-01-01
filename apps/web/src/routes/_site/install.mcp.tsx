@@ -4,8 +4,9 @@ import { Logo } from "@repo/ui/components/logo";
 
 import { ClaudeIcon, CodexIcon, CursorIcon } from "#/components/ui/brand-icons.tsx";
 import { SectionAction } from "#/components/site/section-action.tsx";
-import { CopyButton, LandingPage, Showcase, TitleChip } from "#/components/site/sections.tsx";
+import { LandingPage, Showcase, TitleChip } from "#/components/site/sections.tsx";
 import { Hero } from "#/components/site/site-page.tsx";
+import { CopyButton } from "#/components/ui/copy-button.tsx";
 import { installMcp, installMcpDoc, MCP_URL } from "#/content/install.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
 import { headingId } from "#/lib/doc.ts";
@@ -13,6 +14,12 @@ import { headingId } from "#/lib/doc.ts";
 const SETUP_HREF = `#${headingId(installMcp.setup.docHeading)}`;
 
 const URL_TOAST = "Copied the server URL. Add it to your client as a remote MCP server.";
+
+const CopyServerUrl = () => (
+  <CopyButton text={MCP_URL} copiedLabel="Copied" toast={URL_TOAST}>
+    Copy server URL
+  </CopyButton>
+);
 
 const McpPage = () => (
   <LandingPage
@@ -43,12 +50,7 @@ const McpPage = () => (
         lead="The MCP server that lets ChatGPT, Claude, Codex and Cursor make game art and audio, playtest and deploy your game, with no shell needed."
         actions={
           <>
-            <CopyButton
-              text={MCP_URL}
-              label="Copy server URL"
-              copiedLabel="Copied"
-              toast={URL_TOAST}
-            />
+            <CopyServerUrl />
             <SectionAction action={{ href: SETUP_HREF, label: "See how to connect" }} />
           </>
         }
@@ -59,7 +61,7 @@ const McpPage = () => (
     }
     setupActions={
       <>
-        <CopyButton text={MCP_URL} label="Copy server URL" copiedLabel="Copied" toast={URL_TOAST} />
+        <CopyServerUrl />
         <SectionAction action={{ href: "/discover", label: "Browse games" }} />
       </>
     }

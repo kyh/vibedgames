@@ -36,7 +36,7 @@ export const SideNav = ({ children, current, label }: SideNavProps) => {
 /** Links of a {@link SideNav} that belong together, each styled by {@link sideNavLink}. */
 export const SideNavGroup = ({ children, title }: { children: React.ReactNode; title: string }) => (
   <div>
-    <p className="text-foreground/40 mb-2 px-3 text-2xs max-lg:hidden">{title}</p>
+    <p className="text-foreground/50 mb-2 px-3 text-2xs max-lg:hidden">{title}</p>
     <ul className="flex gap-1.5 lg:flex-col lg:gap-0.5">{children}</ul>
   </div>
 );

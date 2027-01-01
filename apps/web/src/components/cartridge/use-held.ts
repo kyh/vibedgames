@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { prefersReducedMotion } from "#/components/dock/dock-provider.tsx";
+import { prefersReducedMotion } from "#/lib/reduced-motion.ts";
 
 /** Whether a cartridge is under the mouse or has keyboard focus, when its clip plays. Spread `holdProps` on its link. */
 export const useHeld = () => {

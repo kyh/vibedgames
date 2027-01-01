@@ -1,15 +1,16 @@
 import { isGamePausedMessage, isGameStartedMessage, requestGamePause } from "@repo/embed/host";
 import type { MessageData } from "@repo/embed/host";
 import { AnimatePresence, motion } from "motion/react";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, use, useEffect, useEffectEvent, useState } from "react";
 
+import { gameFrame } from "#/components/canvas/game-frame.ts";
 import { featuredGames, gameUrl } from "#/components/game/data.ts";
 import { useGameParam, usePathname } from "#/lib/use-game-param.ts";
 
 const GameChromeHiddenContext = createContext(false);
 
 /** Whether the wrapper chrome is tucked away because a game is being played. */
-export const useGameChromeHidden = () => useContext(GameChromeHiddenContext);
+export const useGameChromeHidden = () => use(GameChromeHiddenContext);
 
 const DEFAULT_HIDDEN_AT = { y: 96 };
 
@@ -19,6 +20,13 @@ export const gameChromeMotion = (hidden: boolean, hiddenAt?: { x?: number; y?: n
   initial: false as const,
   transition: { bounce: 0, duration: 0.6, type: "spring" as const },
 });
+
+const GAME_ORIGINS = new Set(featuredGames.map(({ slug }) => new URL(gameUrl(slug)).origin));
+
+const LOCAL_ORIGINS = ["http://localhost:", "http://127.0.0.1:"];
+
+const isGame = (origin: string) =>
+  GAME_ORIGINS.has(origin) || LOCAL_ORIGINS.some((local) => origin.startsWith(local));
 
 interface GameChromeProps {
   children: React.ReactNode;
@@ -33,14 +41,8 @@ export const GameChrome = ({ children }: GameChromeProps) => {
   const pathname = usePathname();
   const game = useGameParam();
   const playing = pathname === "/";
-  const [hidden, setHidden] = useState(false);
-
-  const gameOrigins = useMemo(
-    () => new Set(featuredGames.map((item) => new URL(gameUrl(item.slug)).origin)),
-    [],
-  );
-
   const screen = `${pathname}:${game}`;
+  const [hidden, setHidden] = useState(false);
   const [shownFor, setShownFor] = useState(screen);
 
   if (shownFor !== screen) {
@@ -52,11 +54,7 @@ export const GameChrome = ({ children }: GameChromeProps) => {
     const listening = new AbortController();
 
     const handleMessage = (event: MessageEvent<MessageData>) => {
-      const localDevGame =
-        event.origin.startsWith("http://localhost:") ||
-        event.origin.startsWith("http://127.0.0.1:");
-
-      if (!localDevGame && !gameOrigins.has(event.origin)) {
+      if (!isGame(event.origin)) {
         return;
       }
 
@@ -76,38 +74,44 @@ export const GameChrome = ({ children }: GameChromeProps) => {
     return () => {
       listening.abort();
     };
-  }, [gameOrigins, playing]);
+  }, [playing]);
 
-  const pause = useCallback(() => {
-    const frame = document.querySelector<HTMLIFrameElement>("iframe[title='Game']");
+  const pause = () => {
+    const frame = gameFrame()?.contentWindow;
 
-    if (frame?.contentWindow) {
-      requestGamePause(frame.contentWindow);
+    if (frame) {
+      requestGamePause(frame);
     }
 
     setHidden(false);
-  }, []);
+  };
+
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      pause();
+    }
+  });
 
   useEffect(() => {
     const listening = new AbortController();
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        pause();
-      }
-    };
-
     if (hidden) {
-      window.addEventListener("keydown", onKeyDown, { signal: listening.signal });
+      window.addEventListener(
+        "keydown",
+        (event) => {
+          onKeyDown(event);
+        },
+        { signal: listening.signal },
+      );
     }
 
     return () => {
       listening.abort();
     };
-  }, [hidden, pause]);
+  }, [hidden]);
 
   return (
-    <GameChromeHiddenContext.Provider value={hidden}>
+    <GameChromeHiddenContext value={hidden}>
       {children}
       <AnimatePresence>
         {hidden && (
@@ -124,6 +128,6 @@ export const GameChrome = ({ children }: GameChromeProps) => {
           </motion.button>
         )}
       </AnimatePresence>
-    </GameChromeHiddenContext.Provider>
+    </GameChromeHiddenContext>
   );
 };

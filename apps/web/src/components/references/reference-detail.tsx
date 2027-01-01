@@ -1,133 +1,56 @@
-import { useEffect, useRef } from "react";
-import type {
-  ListedReference,
-  ReferenceDetail as Detail,
-} from "@repo/contract/references/references-schema";
-import { Badge } from "@repo/ui/components/badge";
-import { Button } from "@repo/ui/components/button";
-import { Link } from "@tanstack/react-router";
+import { useEffect, useEffectEvent, useRef } from "react";
+import type { ReferenceDetail as Detail } from "@repo/contract/references/references-schema";
 import { cn } from "cn";
 import type { MotionValue } from "motion/react";
 import { motion, useTransform } from "motion/react";
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, XIcon } from "lucide-react";
 
-import { CreatorAvatar } from "#/components/references/creator-avatar.tsx";
-import { ReferenceFacts } from "#/components/references/reference-facts.tsx";
 import { USUAL_ASPECT } from "#/components/references/reference-grid.tsx";
+import type { Outline, Steps } from "#/components/references/reference-panel.tsx";
+import { ReferencePanel } from "#/components/references/reference-panel.tsx";
 import { ReferencePlayer } from "#/components/references/reference-player.tsx";
-import { KIND_NAMES } from "#/components/references/reference-source.ts";
 import { StillImage } from "#/components/references/still-image.tsx";
 import { cardOf, useFlight } from "#/components/references/use-flight.ts";
-import { PASTE_IN_AGENT_TOAST, useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
 
-/** What the grid already knows of a reference: enough to show it before the rest has loaded. */
-export type Outline = Pick<
-  ListedReference,
-  "description" | "id" | "image_url" | "kind" | "name" | "tags" | "video_url"
-> &
-  Partial<Pick<ListedReference, "credit" | "game">>;
-
-const promptFor = ({ id, kind, name, video_url: videoUrl }: Outline) =>
-  ({
-    capture: `Study the Vibedgames capture "${name}" ${videoUrl === null ? "and give my game the same look" : "and give my game the same feel"}. Open it with \`vg references get ${id}\` (or the references_get tool)${videoUrl === null ? "." : " and read the timing off its frames."}`,
-    prefab: `Add the Vibedgames prefab "${name}" to my game. Get it with \`vg references get ${id}\` (or the references_get tool), then fit its colour, size and timing to the game.`,
-    model: `Use the Vibedgames model "${name}" in my game. Get it with \`vg references get ${id}\` (or the references_get tool), then play its animations by name and colour it to fit the game.`,
-  })[kind];
-
-const CopyPrompt = ({ prompt }: { prompt: string }) => {
-  const { copied, copy } = useCopyToClipboard({ successToast: PASTE_IN_AGENT_TOAST });
-
-  return (
-    <Button
-      onClick={() => {
-        copy(prompt);
-      }}
-    >
-      {copied === null ? (
-        <CopyIcon data-icon="inline-start" />
-      ) : (
-        <CheckIcon data-icon="inline-start" />
-      )}
-      Copy prompt
-    </Button>
-  );
-};
-
-const StepButton = ({
-  children,
-  id,
-  label,
-}: {
-  children: React.ReactNode;
-  id: string | undefined;
-  label: string;
-}) =>
-  id === undefined ? (
-    <Button size="icon-sm" variant="secondary" aria-label={label} disabled>
-      {children}
-    </Button>
-  ) : (
-    <Button
-      size="icon-sm"
-      variant="secondary"
-      nativeButton={false}
-      aria-label={label}
-      render={
-        <Link
-          to="/references/$id"
-          params={{ id }}
-          search
-          replace
-          resetScroll={false}
-          preload="render"
-        />
-      }
-    >
-      {children}
-    </Button>
-  );
-
-interface Steps {
-  next: string | undefined;
-  previous: string | undefined;
+interface Keys extends Steps {
+  enabled: boolean;
+  onClose: () => void;
+  onStep: (id: string) => void;
 }
 
-const useKeys = ({
-  enabled,
-  next,
-  onClose,
-  onStep,
-  previous,
-}: Steps & { enabled: boolean; onClose: () => void; onStep: (id: string) => void }) => {
+const useKeys = ({ enabled, next, onClose, onStep, previous }: Keys) => {
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+
+    if (event.key === "Escape") {
+      onClose();
+    }
+
+    const step = { ArrowLeft: previous, ArrowRight: next }[event.key];
+
+    if (step !== undefined && !(event.target instanceof HTMLInputElement)) {
+      onStep(step);
+    }
+  });
+
   useEffect(() => {
     const listening = new AbortController();
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      const typing = event.target instanceof HTMLInputElement;
-
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) {
-        return;
-      }
-
-      if (event.key === "Escape") {
-        onClose();
-      }
-
-      const step = { ArrowLeft: previous, ArrowRight: next }[event.key];
-
-      if (step !== undefined && !typing) {
-        onStep(step);
-      }
-    };
-
     if (enabled) {
-      window.addEventListener("keydown", onKeyDown, { signal: listening.signal });
+      window.addEventListener(
+        "keydown",
+        (event) => {
+          onKeyDown(event);
+        },
+        { signal: listening.signal },
+      );
     }
 
     return () => {
       listening.abort();
     };
-  }, [enabled, next, onClose, onStep, previous]);
+  }, [enabled]);
 };
 
 interface ReferenceDetailProps extends Steps {
@@ -161,7 +84,7 @@ export const ReferenceDetail = ({
   previous,
   progress,
 }: ReferenceDetailProps) => {
-  const { description, id, image_url: imageUrl, kind, name, tags, video_url: videoUrl } = outline;
+  const { id, image_url: imageUrl, name, video_url: videoUrl } = outline;
   const player = useRef<HTMLVideoElement>(null);
   const cardVideo = () => cardOf(feedRef.current, id)?.querySelector("video") ?? null;
 
@@ -257,60 +180,20 @@ export const ReferenceDetail = ({
             style={{ opacity: shown, x: behindFeed }}
             className="flex flex-col lg:h-full lg:bg-black/60"
           >
-            <div className="flex h-rail shrink-0 items-center justify-between px-4 lg:pr-6 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:bg-black max-lg:after:absolute max-lg:after:inset-x-0 max-lg:after:top-full max-lg:after:h-4 max-lg:after:bg-linear-to-b max-lg:after:from-black max-lg:after:to-transparent">
-              <Button size="icon-sm" variant="secondary" aria-label="Close" onClick={onClose}>
-                <XIcon />
-              </Button>
-              <div className="flex gap-2">
-                <StepButton id={previous} label="Previous reference">
-                  <ArrowLeftIcon />
-                </StepButton>
-                <StepButton id={next} label="Next reference">
-                  <ArrowRightIcon />
-                </StepButton>
-              </div>
-            </div>
-            <div
-              key={id}
-              className="space-y-8 px-4 pt-4 pb-10 lg:pr-6 select-text lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
-            >
-              <header className="flex flex-col items-center text-center text-sm">
-                <CreatorAvatar reference={outline} className="mb-4 size-12" />
-                <p className="text-muted-foreground font-medium">{KIND_NAMES[kind]}</p>
-                <h1 className="mt-0.5 text-base font-medium">{name}</h1>
-                <p className="mt-3 text-(length:--text-ui) leading-relaxed text-balance">
-                  {description}
-                </p>
-                {tags.length > 0 && (
-                  <ul aria-label="Tags" className="mt-4 flex flex-wrap justify-center gap-1.5">
-                    {tags.map((tag) => (
-                      <li key={tag} className="flex">
-                        <Badge>{tag}</Badge>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <div className="mt-5">
-                  <CopyPrompt prompt={promptFor(outline)} />
-                </div>
-              </header>
-              {detail && (
-                <ReferenceFacts
-                  reference={detail}
-                  onSeek={(seconds) => {
-                    if (player.current) {
-                      player.current.pause();
-                      player.current.currentTime = seconds;
-                    }
-                  }}
-                />
-              )}
-              {failed && (
-                <p className="text-muted-foreground text-center text-(length:--text-ui)">
-                  Couldn’t load the rest of it. Try reloading.
-                </p>
-              )}
-            </div>
+            <ReferencePanel
+              outline={outline}
+              detail={detail}
+              failed={failed}
+              next={next}
+              previous={previous}
+              onClose={onClose}
+              onSeek={(seconds) => {
+                if (player.current) {
+                  player.current.pause();
+                  player.current.currentTime = seconds;
+                }
+              }}
+            />
           </motion.div>
         </motion.div>
       </div>

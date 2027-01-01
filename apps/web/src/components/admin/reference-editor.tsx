@@ -1,15 +1,13 @@
-import { useId, useRef } from "react";
+import { useRef } from "react";
 import type { ManagedReference } from "@repo/contract/references/references-schema";
 import { Button } from "@repo/ui/components/button";
-import { Field, FieldContent, FieldDescription, FieldLabel } from "@repo/ui/components/field";
-import { Input } from "@repo/ui/components/input";
-import { Textarea } from "@repo/ui/components/textarea";
 import { toast } from "@repo/ui/components/toast-queue";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { cn } from "cn";
 
 import { AccountPage } from "#/components/account/account-page.tsx";
+import { FormField, FormTextarea } from "#/components/account/form-field.tsx";
 import { ReferenceStatus } from "#/components/admin/reference-status.tsx";
 import {
   referenceName,
@@ -18,53 +16,17 @@ import {
 } from "#/components/admin/use-manage-reference.ts";
 import { KIND_NAMES } from "#/components/references/reference-source.ts";
 import { aboutToText, captureToText, textToAbout, textToCapture } from "#/lib/capture-text.ts";
+import type { FormText } from "#/lib/form-text.ts";
+import { formText } from "#/lib/form-text.ts";
 import { formatDate } from "#/lib/format.ts";
 import { useORPC } from "#/lib/orpc.tsx";
 import { useRefreshReferences } from "#/lib/use-refresh-references.ts";
 
 type Capture = Extract<NonNullable<ManagedReference["reference"]>, { kind: "capture" }>;
 
-const TextField = ({
-  defaultValue,
-  hint,
-  label,
-  name,
-  rows,
-}: {
-  defaultValue: string;
-  hint?: string;
-  label: string;
-  name: string;
-  rows?: number;
-}) => {
-  const id = useId();
-
-  return (
-    <Field className="gap-1.5">
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <FieldContent>
-        {rows === undefined ? (
-          <Input id={id} name={name} defaultValue={defaultValue} />
-        ) : (
-          <Textarea id={id} name={name} defaultValue={defaultValue} rows={rows} />
-        )}
-        {hint !== undefined && <FieldDescription>{hint}</FieldDescription>}
-      </FieldContent>
-    </Field>
-  );
-};
-
 type Reference = NonNullable<ManagedReference["reference"]>;
 
-const readForm = (form: HTMLFormElement, kind: Reference["kind"]) => {
-  const data = new FormData(form);
-
-  const text = (field: string) => {
-    const value = data.get(field);
-
-    return value === null || value instanceof File ? "" : value;
-  };
-
+const readForm = (text: FormText, kind: Reference["kind"]) => {
   const about = {
     description: text("description"),
     name: text("name"),
@@ -91,19 +53,19 @@ const CaptureFields = ({ capture }: { capture: Capture }) => {
 
   return (
     <>
-      <TextField
+      <FormTextarea
         name="take"
         label="What to take from it"
         hint="One on each line"
         defaultValue={text.take}
         rows={4}
       />
-      <TextField name="prefabs" label="Prefabs that do this" defaultValue={text.prefabs} />
+      <FormField name="prefabs" label="Prefabs that do this" defaultValue={text.prefabs} />
       <div className="grid grid-cols-1 gap-x-3 gap-y-5 sm:grid-cols-2">
-        <TextField name="game" label="Game" defaultValue={capture.game ?? ""} />
-        <TextField name="creator" label="Creator" defaultValue={text.creator} />
-        <TextField name="creatorUrl" label="Link to the creator" defaultValue={text.creatorUrl} />
-        <TextField name="license" label="License, if any" defaultValue={text.license} />
+        <FormField name="game" label="Game" defaultValue={capture.game ?? ""} />
+        <FormField name="creator" label="Creator" defaultValue={text.creator} />
+        <FormField name="creatorUrl" label="Link to the creator" defaultValue={text.creatorUrl} />
+        <FormField name="license" label="License, if any" defaultValue={text.license} />
       </div>
     </>
   );
@@ -114,16 +76,16 @@ const Fields = ({ reference }: { reference: Reference }) => {
 
   return (
     <>
-      <TextField name="name" label="Name" defaultValue={reference.name} />
-      <TextField
+      <FormField name="name" label="Name" defaultValue={reference.name} />
+      <FormTextarea
         name="description"
         label="Description"
         defaultValue={reference.description}
         rows={3}
       />
-      <TextField name="tags" label="Tags" defaultValue={text.tags} />
+      <FormField name="tags" label="Tags" defaultValue={text.tags} />
       {reference.video_url !== null && (
-        <TextField
+        <FormTextarea
           name="timings"
           label="Timings"
           hint="One on each line, milliseconds first: 120 Hit lands"
@@ -273,7 +235,11 @@ const EditForm = ({ reference, row }: { reference: Reference; row: ManagedRefere
     }
 
     try {
-      update.mutate({ ...readForm(form.current, reference.kind), id: row.id, visibility });
+      update.mutate({
+        ...readForm(formText(form.current), reference.kind),
+        id: row.id,
+        visibility,
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Check the form");
     }

@@ -2,24 +2,12 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "re
 import type { ReferenceDetail } from "@repo/contract/references/references-schema";
 import { Button } from "@repo/ui/components/button";
 import { cn } from "cn";
-import {
-  motion,
-  useAnimationFrame,
-  useMotionValue,
-  useReducedMotion,
-  useTransform,
-} from "motion/react";
+import { motion, useAnimationFrame, useMotionValue, useTransform } from "motion/react";
 import { PauseIcon } from "lucide-react";
 
 import { PlayIcon } from "#/components/ui/play-icon.tsx";
-
-const play = async (video: HTMLVideoElement) => {
-  try {
-    await video.play();
-  } catch {
-    video.pause();
-  }
-};
+import { playVideo } from "#/lib/play-video.ts";
+import { useReducedMotion } from "#/lib/reduced-motion.ts";
 
 const paint = (from: HTMLVideoElement, onto: HTMLCanvasElement) => {
   onto.width = from.videoWidth;
@@ -46,11 +34,12 @@ export const ReferencePlayer = ({
   src,
   timings,
 }: ReferencePlayerProps) => {
-  const still = useReducedMotion() === true;
+  const still = useReducedMotion();
   const underlay = useRef<HTMLCanvasElement>(null);
   const scrubber = useRef<HTMLInputElement>(null);
   const clock = useRef<HTMLSpanElement>(null);
-  const [playing, setPlaying] = useState(!still);
+  const [isRunning, setIsRunning] = useState<boolean>();
+  const playing = isRunning ?? !still;
   const [length, setLength] = useState(0);
   const played = useMotionValue(0);
   const fill = useTransform(played, (part) => `inset(0 ${(1 - part) * 100}% 0 0 round 1rem)`);
@@ -69,8 +58,10 @@ export const ReferencePlayer = ({
   }, []);
 
   useEffect(() => {
-    if (ref.current && !still) {
-      void play(ref.current);
+    if (still) {
+      ref.current?.pause();
+    } else if (ref.current) {
+      void playVideo(ref.current);
     }
   }, [ref, still]);
 
@@ -88,7 +79,7 @@ export const ReferencePlayer = ({
     const video = ref.current;
 
     if (video?.paused === true) {
-      void play(video);
+      void playVideo(video);
     } else {
       video?.pause();
     }
@@ -107,10 +98,10 @@ export const ReferencePlayer = ({
         preload="auto"
         onClick={toggle}
         onPlay={() => {
-          setPlaying(true);
+          setIsRunning(true);
         }}
         onPause={() => {
-          setPlaying(false);
+          setIsRunning(false);
         }}
         onLoadedMetadata={({ currentTarget: { duration, videoHeight, videoWidth } }) => {
           setLength(duration);

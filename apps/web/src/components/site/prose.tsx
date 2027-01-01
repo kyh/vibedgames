@@ -1,7 +1,7 @@
 import { cn } from "cn";
-import { CheckIcon, CopyIcon } from "lucide-react";
 import { useId } from "react";
 
+import { CopyGlyph } from "#/components/ui/copy-button.tsx";
 import type { Block, Card, InlineNode } from "#/lib/doc.ts";
 import { parseInline } from "#/lib/doc.ts";
 import { useCopyToClipboard } from "#/lib/use-copy-to-clipboard.ts";
@@ -76,6 +76,7 @@ export const CARD = "bg-card shadow-surface rounded-2xl";
 
 const Table = ({ block, tabIndex }: Focus & { block: Extract<Block, { kind: "table" }> }) => {
   const captionId = useId();
+  const stacks = block.head.length === 2;
 
   return (
     <section
@@ -86,13 +87,13 @@ const Table = ({ block, tabIndex }: Focus & { block: Extract<Block, { kind: "tab
       <table
         className={cn(
           "text-muted-foreground w-full border-collapse text-left text-(length:--text-ui)/5",
-          block.head.length > 2 && "min-w-128",
+          !stacks && "min-w-128",
         )}
       >
         <caption id={captionId} className="sr-only">
           {block.caption}
         </caption>
-        <thead>
+        <thead className={cn(stacks && "max-sm:hidden")}>
           <tr className="border-b">
             {block.head.map((cell, j) => (
               <th
@@ -113,12 +114,21 @@ const Table = ({ block, tabIndex }: Focus & { block: Extract<Block, { kind: "tab
                   <th
                     key={j}
                     scope="row"
-                    className="text-foreground py-2.5 pr-2 pl-5 text-left align-top font-normal"
+                    className={cn(
+                      "text-foreground py-2.5 pr-2 pl-5 text-left align-top font-normal",
+                      stacks && "max-sm:block max-sm:pb-0",
+                    )}
                   >
                     <Text text={cell} tabIndex={tabIndex} />
                   </th>
                 ) : (
-                  <td key={j} className="py-2.5 pr-5 pl-2 align-top">
+                  <td
+                    key={j}
+                    className={cn(
+                      "py-2.5 pr-5 pl-2 align-top",
+                      stacks && "max-sm:block max-sm:pt-1 max-sm:pl-5",
+                    )}
+                  >
                     <Text text={cell} tabIndex={tabIndex} />
                   </td>
                 ),
@@ -168,23 +178,28 @@ export const CardTile = ({
 
 const Code = ({ code, tabIndex }: Focus & { code: string }) => {
   const { copied, copy } = useCopyToClipboard({ successToast: "Copied." });
-  const Glyph = copied === null ? CopyIcon : CheckIcon;
 
   return (
     <div className={cn(CARD, "flex items-start gap-1 pr-2")}>
-      <pre className="min-w-0 flex-1 overflow-x-auto py-4 pl-5 font-code text-(length:--text-ui)/5.5">
-        <code className="font-code">{code}</code>
-      </pre>
+      <section
+        aria-label={code.split("\n", 1)[0]}
+        tabIndex={tabIndex ?? 0}
+        className="min-w-0 flex-1 overflow-x-auto rounded-[inherit] py-4 pl-5"
+      >
+        <pre className="font-code text-(length:--text-ui)/5.5">
+          <code className="font-code">{code}</code>
+        </pre>
+      </section>
       <button
         type="button"
-        aria-label={copied === null ? "Copy code" : "Copied"}
+        aria-label={copied ? "Copied" : "Copy code"}
         tabIndex={tabIndex}
         onClick={() => {
           copy(code);
         }}
         className="text-muted-foreground hover:text-foreground focus-visible:ring-ring mt-2 flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors outline-none focus-visible:ring-2"
       >
-        <Glyph className="size-4" />
+        <CopyGlyph copied={copied} className="size-4" />
       </button>
     </div>
   );

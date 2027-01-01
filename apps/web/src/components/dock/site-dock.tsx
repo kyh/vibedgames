@@ -1,16 +1,17 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { cn } from "cn";
-import { AnimatePresence, motion, MotionConfig, useAnimate, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, MotionConfig, useAnimate } from "motion/react";
 import type { Transition, Variants } from "motion/react";
 import { useWebHaptics } from "web-haptics/react";
 
+import { gameFrame } from "#/components/canvas/game-frame.ts";
 import { CartridgeBay } from "#/components/dock/cartridge-bay.tsx";
 import { useDock } from "#/components/dock/dock-provider.tsx";
-import { gameFrame } from "#/components/dock/url-face.tsx";
 import type { Face } from "#/components/dock/use-dock-face.tsx";
 import { FACES, useDockFace } from "#/components/dock/use-dock-face.tsx";
 import { featuredGames } from "#/components/game/data.ts";
 import { gameChromeMotion, useGameChromeHidden } from "#/components/game/game-chrome.tsx";
+import { useReducedMotion } from "#/lib/reduced-motion.ts";
 
 const AT_BOTTOM = "absolute inset-x-0 bottom-4 mx-auto";
 
@@ -77,7 +78,7 @@ export const SiteDock = () => {
   const playing = useGameChromeHidden();
   const { homeRef, land, takeOff, trip } = useDock();
   const { trigger } = useWebHaptics();
-  const still = useReducedMotion() === true;
+  const still = useReducedMotion();
   const [surfaceRef, animateSurface] = useAnimate<HTMLDivElement>();
   const play = useSearch({ from: "/_site/", shouldThrow: false });
   const shown = useDockFace();

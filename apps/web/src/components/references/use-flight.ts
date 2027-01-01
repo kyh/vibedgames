@@ -1,6 +1,8 @@
 import { useEffectEvent, useLayoutEffect, useRef } from "react";
 import type { MotionValue } from "motion/react";
-import { animate, useMotionValue, usePresence, useReducedMotion, useTransform } from "motion/react";
+import { animate, useMotionValue, usePresence, useTransform } from "motion/react";
+
+import { useReducedMotion } from "#/lib/reduced-motion.ts";
 
 const SPRING = { bounce: 0.15, duration: 0.45, type: "spring" } as const;
 
@@ -66,7 +68,7 @@ interface Flight {
  */
 export const useFlight = ({ feedRef, id, onLanding, progress }: Flight) => {
   const [isPresent, remove] = usePresence();
-  const still = useReducedMotion() === true;
+  const still = useReducedMotion();
   const slotRef = useRef<HTMLDivElement>(null);
   const heading = useRef<{ id: string; to: 0 | 1 }>(null);
   const fade = useMotionValue(0);

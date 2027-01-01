@@ -2,8 +2,8 @@ import { useMatch, useRouter } from "@tanstack/react-router";
 import {
   createContext,
   createRef,
+  use,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useReducer,
@@ -13,6 +13,7 @@ import {
 import type { Insertion, Trip } from "#/components/dock/cartridge-trip.ts";
 import { tripReducer } from "#/components/dock/cartridge-trip.ts";
 import { featuredGames, gameSearchSchema } from "#/components/game/data.ts";
+import { prefersReducedMotion } from "#/lib/reduced-motion.ts";
 
 interface DockContextValue {
   trip: Trip | null;
@@ -38,10 +39,7 @@ const DockContext = createContext<DockContextValue>({
   trip: null,
 });
 
-export const useDock = () => useContext(DockContext);
-
-export const prefersReducedMotion = () =>
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const useDock = () => use(DockContext);
 
 interface Place {
   pathname: string;

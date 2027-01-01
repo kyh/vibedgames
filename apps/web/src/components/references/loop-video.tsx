@@ -1,14 +1,9 @@
 import { useEffect, useRef } from "react";
 import { cn } from "cn";
-import { useInView, useReducedMotion } from "motion/react";
+import { useInView } from "motion/react";
 
-const play = async (video: HTMLVideoElement) => {
-  try {
-    await video.play();
-  } catch {
-    video.pause();
-  }
-};
+import { playVideo } from "#/lib/play-video.ts";
+import { useReducedMotion } from "#/lib/reduced-motion.ts";
 
 /** A silent looping video that plays only while it is on screen, and not at all under reduced motion. */
 export const LoopVideo = ({
@@ -27,14 +22,14 @@ export const LoopVideo = ({
 }) => {
   const ref = useRef<HTMLVideoElement>(null);
   const seen = useInView(ref);
-  const still = useReducedMotion() === true;
+  const still = useReducedMotion();
   const plays = seen && !paused && !still;
 
   useEffect(() => {
     const video = ref.current;
 
     if (plays && video) {
-      void play(video);
+      void playVideo(video);
     } else {
       video?.pause();
     }
