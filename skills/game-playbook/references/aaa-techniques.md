@@ -30,7 +30,7 @@ Open the file in the second column before you write anything: most hold code tha
 | 8. Steady frames                            | `threejs` → `modules/scatter.md`; `ship-ready` → `references/performance.md`                                               | The slowest 1% of frames in the busiest fight stay under 16.7 ms on the weakest device you promise                      |
 | 9. Sound with a place                       | `audio` → `modules/spatial-mix.md`                                                                                         | With eyes shut you can point at the enemy, and hear when it steps behind a wall                                         |
 | 10. Small files, quick loading              | `threejs` → `modules/asset-loader.md`; `ship-ready` → `references/loading.md`                                              | The bytes before the menu are inside the budget, and memory returns after leaving an area                               |
-| 11. Bots that play it                       | `playtest` → `modules/walk-level.md`, `references/scripted-playtest.md`                                                    | On every level, open ground too, a bot finishes from the start, and every place it got stuck has a screenshot and a fix |
+| 11. Bots that play it                       | `playtest` → `modules/walk-level.md`, `references/scripted-playtest.md`                                                    | On every level, open ground too, a bot reaches every objective, and every place it got stuck has a screenshot and a fix |
 
 ## The first shot: read these, in this order
 
