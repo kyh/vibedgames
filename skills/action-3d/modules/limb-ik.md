@@ -116,7 +116,7 @@ export class PlantedFoot {
    * Call after the mixer, once per frame. `down` is whether the clip has this foot on the floor.
    * While it is, the foot stays on the spot where it landed, at the ground's own height. `ankle` is
    * the ankle's height above the sole. Set `slides` for skates, skis and sleds, which follow the
-   * surface but never hold a spot, and pass `carry`, how far the ground itself moved this frame, on
+   * surface but never hold a spot, and pass `carry`, how far the ground under this foot moved this frame, on
    * ice floes, lifts and ships.
    */
   update(
