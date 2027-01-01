@@ -1,5 +1,5 @@
-"""Straight-on pictures and a model seen from the same side: what `project-texture`, `paint_parts` and
-`measure` share."""
+"""Straight-on pictures and a model seen from the same side: what `project-texture`,
+`paint_parts` and `measure` share."""
 
 import math
 
