@@ -1,4 +1,5 @@
 import type { Doc } from "#/lib/doc.ts";
+import { platformBlocks } from "#/content/platform-points.ts";
 import { INSTALL_PROMPT } from "#/lib/install-prompt.ts";
 import { siteConfig } from "#/lib/site-config.ts";
 
@@ -75,6 +76,7 @@ export const buildDoc: Doc = {
   ],
   path: "/build",
   sections: [
+    { blocks: platformBlocks, heading: "What your agent needs" },
     {
       blocks: [
         {

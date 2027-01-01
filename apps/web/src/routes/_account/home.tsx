@@ -51,7 +51,11 @@ const NoGamesYet = () => {
           }}
         >
           Copy install prompt
-          {copied === null ? <CopyIcon /> : <CheckIcon />}
+          {copied === null ? (
+            <CopyIcon data-icon="inline-end" />
+          ) : (
+            <CheckIcon data-icon="inline-end" />
+          )}
         </Button>
       </EmptyContent>
     </Empty>
@@ -155,7 +159,7 @@ const GamesPage = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <section className="mx-auto max-w-3xl">
+      <section>
         <h1 className="sr-only">My games</h1>
 
         {list.isError && list.data === undefined ? (

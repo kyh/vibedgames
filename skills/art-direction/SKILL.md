@@ -10,8 +10,8 @@ look like and how to tell whether it does. Use `vector-art` for illustrated 2D a
 `pixel-art-direction` for pixel art. The `threejs` skill owns the API
 (materials, post, shadows, z-fighting fixes); this skill owns the decisions.
 Lighting specifics: [references/lighting.md](references/lighting.md). Each
-technique a reference or brief names (GI, CSM, GTAO, SSR, TAA, clear coat,
-volumetric fog…) as the three.js r187 class to use, its target, and the
+technique a reference or brief names (GI, HDRI, CSM, GTAO, SSR, TAA, clear coat,
+volumetric fog, surface imperfections, micro-bevels, panel seams, clutter…) as the three.js r187 class to use, its target, and the
 substitute for what the browser can't run (ray tracing, virtual shadow maps,
 virtual texturing): [references/rendering-techniques.md](references/rendering-techniques.md).
 What a big game has beside its light (models, wear, motion, sound, scale): `game-playbook` → `references/aaa-techniques.md`.

@@ -20,6 +20,7 @@ Use `vg blender <command>` in a shell. The MCP equivalent replaces spaces and hy
 - [`modules/building-kit.md`](modules/building-kit.md): a street of buildings from parameters, whole or ruined, in pieces that can collapse.
 - [`modules/clean-mesh.md`](modules/clean-mesh.md): a light copy of a heavy mesh with its detail baked in, and how many faces each kind of model gets.
 - [`modules/worn.md`](modules/worn.md): materials with worn edges, dirt and uneven roughness, baked for the game.
+- [`modules/panel-seams.md`](modules/panel-seams.md): the gaps between doors, hatches and plates, cut as real grooves, and the micro-bevel that makes hard edges catch light.
 - [`modules/silhouette.md`](modules/silhouette.md): the script that measures a model's outline against a reference picture.
 - [`modules/rig-check.md`](modules/rig-check.md): bends a rigged character into test poses, or steps through its clips, says where the mesh stretches, and repairs the weights there. For a rig from elsewhere, or when the preview of `blender_rig` shows stretching.
 - [`modules/clothes.md`](modules/clothes.md): gives a long coat or skirt its own bones and keeps it clear of the legs in every clip. `blender_rig` handles coats, skirts and capes by itself, so look at its preview first.

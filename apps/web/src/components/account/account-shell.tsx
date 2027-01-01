@@ -1,4 +1,5 @@
 import type { ShellUser } from "#/components/site/account-menu.tsx";
+import { PageColumn } from "#/components/site/site-page.tsx";
 import { SiteRail } from "#/components/site/site-rail.tsx";
 import { usePathname } from "#/lib/use-game-param.ts";
 
@@ -10,7 +11,7 @@ const TITLES = new Map([
 
 /**
  * Shared chrome for every logged-in page (/home, /settings, /admin). The rail's
- * width pads both sides so the page, which sets its own width, stays viewport-centred.
+ * width pads both sides so the page stays viewport-centred.
  * Deliberately no page-entrance animation: loading states are the skeletons'
  * job.
  */
@@ -23,6 +24,8 @@ export const AccountShell = ({
 }) => (
   <>
     <SiteRail title={TITLES.get(usePathname()) ?? ""} account={{ status: "signed-in", user }} />
-    <main className="px-6 pt-28 pb-16 md:px-rail-text">{children}</main>
+    <PageColumn width="narrow">
+      <main>{children}</main>
+    </PageColumn>
   </>
 );

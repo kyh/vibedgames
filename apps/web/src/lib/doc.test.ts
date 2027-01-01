@@ -150,3 +150,42 @@ describe("tables and endnotes", () => {
     assert.match(text, /A credit that belongs to no section\./u);
   });
 });
+
+describe("cards and actions", () => {
+  const linked = {
+    description: "D",
+    lead: [],
+    path: "/x",
+    sections: [
+      {
+        action: { href: "/contact", label: "Contact us" },
+        blocks: [
+          {
+            items: [
+              { href: "/docs", text: "The `vg` CLI.", title: "Docs" },
+              { text: "Playbooks.", title: "Skills" },
+            ],
+            kind: "cards",
+          },
+        ],
+        heading: "Next",
+      },
+    ],
+    title: "T",
+  } satisfies Doc;
+
+  test("a card is a list item led by its name, and an action is a link after the section", () => {
+    const markdown = docToMarkdown(linked, "https://example.com");
+
+    assert.ok(
+      markdown.includes(
+        "- [Docs](https://example.com/docs) — The `vg` CLI.\n- **Skills** — Playbooks.",
+      ),
+    );
+    assert.match(markdown, /\n\n\[Contact us\]\(https:\/\/example\.com\/contact\)\n$/u);
+  });
+
+  test("docToText keeps a card's name and text", () => {
+    assert.match(docToText(linked), /Docs — The vg CLI\.\n\nSkills — Playbooks\./u);
+  });
+});

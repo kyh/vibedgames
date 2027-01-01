@@ -10,7 +10,6 @@ const PAGE_TITLES = new Map([
   ["/contact", "Contact"],
   ["/discover", "Discover"],
   ["/docs", "Docs"],
-  ["/install", "Install"],
   ["/install/cli", "Install"],
   ["/install/mcp", "Install"],
   ["/references", "References"],

@@ -25,8 +25,8 @@ from a **Not in the browser** list; name the substitute.
 - **HDR rendering**: render into a half-float target so highlights above 1.0
   survive until tone mapping (`EffectComposer` and the WebGPU pipeline default
   to half float). Tone map once.
-- **Global illumination (GI)**: light bouncing off surfaces onto others (a
-  sunlit floor warms the wall). In the browser: baked lightmaps, light probes,
+- **Global illumination (GI) / bounce light**: light bouncing off surfaces onto
+  others (a sunlit floor warms the wall). In the browser: baked lightmaps, light probes,
   SSGI or VXGI below. Never fake it with a brighter ambient light.
 - **Multi-bounce GI**: more than one bounce. Comes free in offline bakes;
   real-time, accept one bounce plus a small ambient term.
@@ -39,9 +39,17 @@ from a **Not in the browser** list; name the substitute.
 - **Voxel GI**: the scene is voxelised and indirect light cone-traced.
   `VXGINode` (WebGPU-only); static geometry only (re-voxelising per frame is
   too slow).
-- **Image-based lighting (IBL)**: an environment map lights the scene.
-  `HDRLoader` or `EXRLoader` → `PMREMGenerator` → `scene.environment`. The
-  map is of this place (sky or a probe), never a stock studio HDR in a cave.
+- **HDRI lighting / image-based lighting (IBL)**: an environment map lights the
+  scene, and is what every glossy surface reflects. An HDRI is one photographed
+  in high dynamic range. `HDRLoader` or `EXRLoader` → `PMREMGenerator` →
+  `scene.environment`. The map is of this place (sky or a probe), never a stock
+  studio HDR in a cave. It casts no shadow: take its sun out and put a
+  `DirectionalLight` there (`threejs` → `references/advanced-topics.md`,
+  "HDRI lighting"). For a sky whose sun moves, use `makeSky` instead (`art-style`
+  → `modules/realism.md`).
+- **Rim lighting / back light / kicker**: a light behind the subject that draws
+  a bright line down its edge. A real light, or a Fresnel term on the material;
+  which one, and how strong: `references/lighting.md` → "Characters first".
 - **Area lights**: light from a rectangle (windows, panels). `RectAreaLight`
   plus `RectAreaLightUniformsLib` (WebGL) or `RectAreaLightTexturesLib`
   (WebGPU). No shadows; count it in the light budget.
@@ -127,6 +135,13 @@ Not in the browser: **virtual shadow maps**, **ray-traced shadows**, **RTAO**,
   `transmission`, `thickness`, `ior`. Costs an extra pass; few objects.
 - **Thin-film interference**: oil-slick or soap-bubble colours.
   `iridescence`, `iridescenceIOR`.
+- **Surface imperfections**: smudges, fingerprints, fine scratches and dust on
+  things that are otherwise clean. They live in the roughness, not the colour:
+  let it vary by 0.05–0.15 around the material's value, in patches the size of a
+  hand, with scratches along the direction of use. Right when a highlight
+  breaks up as the camera moves and the surface still looks clean from the
+  front; if you see blotches first, halve it. In three.js: `surface.rough` in
+  `art-style` → `modules/realism.md`. Needs something to reflect.
 - **Normal mapping**: fine surface detail in a tangent-space map. Bake from a
   detailed mesh with `vg blender bake`.
 - **Detail maps**: a second, tiled normal or albedo layer for close-up detail.
@@ -137,7 +152,7 @@ Not in the browser: **virtual shadow maps**, **ray-traced shadows**, **RTAO**,
   second sample at another scale and rotation through a noise mask.
 - **Decals**: projected details (scorch marks, bullet holes, grime).
   `DecalGeometry` with `polygonOffset`; pool and recycle them.
-- **Weathering / wear masks**: dirt and wear where they would collect, driven
+- **Weathering / edge wear / wear masks**: dirt and wear where they would collect, driven
   by a mask (curvature, vertex colour, AO) into albedo and roughness. A script
   that builds and bakes it: `blender` → `modules/worn.md`.
 - **Wetness / puddles**: wet surfaces are darker (albedo × 0.5–0.7) and
@@ -181,15 +196,17 @@ Not in the browser: **ray-traced reflections**.
 - **Physically based sky / atmospheric scattering**: sky colour from the sun's
   angle through air. `Sky` / `SkyMesh`. The sky sits inside the exposure range
   (changing it changes the screen).
-- **Aerial perspective**: distance fades toward the sky's horizon colour.
-  Fog takes the horizon colour (`FogExp2`); the sky dome has `fog = false`.
+- **Depth fog / aerial perspective**: distance fades toward the sky's horizon
+  colour. Fog takes the horizon colour (`FogExp2`); the sky dome has
+  `fog = false`. `FogExp2` hides half of a thing at 0.83 / `density` metres, so
+  pick the landmark that should be half gone and divide: 0.83 / 300 m = 0.0028.
 - **Height fog**: denser low down (valleys, swamps). A fog-shader patch on
   WebGL; TSL fog nodes on WebGPU.
 - **Volumetric fog / froxels / participating media**: fog that light passes
   through and lights. `VolumeNodeMaterial` (WebGPU-only), raymarched, small
   areas, low resolution. On WebGL: a half-size post pass that marches the
   sun's shadow map (`art-style` → `modules/realism.md`, `makeFrame`).
-- **God rays / light shafts**: visible beams of light. `GodraysNode`
+- **Volumetric light / god rays / light shafts**: visible beams of light. `GodraysNode`
   (WebGPU-only); on WebGL the fog pass above cuts them from the sun, and
   additive cards that fade with view angle do for lamps.
 - **Volumetric clouds**: raymarched cloud volumes. Too costly for most web
@@ -230,7 +247,8 @@ Not in the browser: **ray-traced reflections**.
 - **Motion blur**: blur along motion. `MotionBlur` (WebGPU, needs velocity).
   Off with reduced motion; never on the HUD.
 - **Bloom / glare**: bright light spreads. `UnrealBloomPass` or `BloomNode`,
-  threshold ~1.0 (linear) so only light sources and glints bloom.
+  threshold ~1.0 (linear) so only light sources and glints bloom, strength
+  0.3–0.4. Subtle means you miss it when it is off and don't notice it when on.
 - **Lens flare**: streaks and ghosts from a bright source. `Lensflare` or
   `LensflareNode`, on the sun only.
 - **Chromatic aberration**: colour fringes toward the edges.
@@ -285,8 +303,27 @@ Not in the browser: **ray-traced reflections**.
   every LOD.
 - **Silhouette detail**: polygons go where the outline is. Judge models by
   their silhouette at play distance; a faceted outline is the first tell.
-- **Bevelled edges / edge wear**: a small bevel (1–2% of the object's size)
-  so edges catch a highlight; bake it into the normal map on low-poly props.
+- **Micro-bevels / bevelled edges**: nothing real has a perfectly sharp edge, and
+  the thin highlight on a rounded one is what makes a box look made. Round it by
+  2–4 pixels as seen at play distance; at 1 pixel it can't be seen. One pixel is
+  2 × distance × tan(FOV / 2) / screen height: about 1 mm per metre away at
+  60° and 1080p, so 10–20 mm on a crate seen from 5 m. `RoundedBoxGeometry`, or a
+  Bevel modifier in Blender; on props with few triangles, bake it into the
+  normal map.
+- **Panel seams / panel lines / shut lines**: the gaps where separate parts meet
+  (car doors, hatches, hull plates, appliance fronts). They tell how a thing was
+  built and how big it is, so put them where it would open or be assembled,
+  never as a random grid. Cut a groove on anything close: `blender` →
+  `modules/panel-seams.md`. Elsewhere bake it, or draw it on a trim sheet
+  (`threejs` → `references/procedural-art.md`, "Surface detail that scales").
+- **Procedural clutter / set dressing**: the small things that show a place is
+  used: crates, papers, tools, cables, rubble, bottles. Place it by cause, from a
+  fixed seed: where people work, where things get put down, and where wind and
+  gravity leave them (foot of a wall, corners, under tables). Groups of 3–7
+  around one larger thing with bare floor between, two or three sizes, each
+  turned and seated on the surface, and never on the player's path or hiding a
+  pickup. Small pieces get no collider. Draw them with `threejs` →
+  `modules/scatter.md`.
 - **Cloth simulation**: flags and capes as a small CPU Verlet grid (a few
   hundred points) or vertex-shader wind for anything that need not collide.
 

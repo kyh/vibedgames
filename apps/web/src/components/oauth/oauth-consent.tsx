@@ -70,7 +70,6 @@ export const OAuthConsent = ({
         </Button>
         <Button
           type="button"
-          variant="brand"
           size="form"
           loading={sending === "allow" || answered === "allow"}
           disabled={locked}

@@ -29,7 +29,7 @@ export const PageSheet = ({ title, tabs }: PageSheetProps) => {
     <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
       <DrawerTrigger
         aria-label={`${title}, change page`}
-        render={<Button variant="quiet" size="title" className="min-w-0 shrink" />}
+        render={<Button variant="ghost" size="title" className="min-w-0 shrink" />}
       >
         <span className="truncate">{title}</span>
         <ChevronDownIcon className="size-4 shrink-0" />

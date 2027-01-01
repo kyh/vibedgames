@@ -3,15 +3,9 @@ import { TerminalIcon } from "lucide-react";
 
 import { Logo } from "@repo/ui/components/logo";
 
-import {
-  CopyPill,
-  Hero,
-  LandingPage,
-  PILL_PRIMARY,
-  PILL_SECONDARY,
-  Showcase,
-  TitleChip,
-} from "#/components/site/sections.tsx";
+import { SectionAction } from "#/components/site/section-action.tsx";
+import { CopyButton, LandingPage, Showcase, TitleChip } from "#/components/site/sections.tsx";
+import { Hero } from "#/components/site/site-page.tsx";
 import { installCli, installCliDoc } from "#/content/install.ts";
 import { docHandler, docHead, varyHeaders } from "#/lib/doc-route.ts";
 import { headingId } from "#/lib/doc.ts";
@@ -47,16 +41,13 @@ const CliPage = () => (
         lead="Skills and the `vg` CLI that let Claude Code, Codex and Cursor scaffold, art-direct, add multiplayer to and deploy a game."
         actions={
           <>
-            <CopyPill
+            <CopyButton
               text={INSTALL_PROMPT}
               label="Copy install prompt"
               copiedLabel="Paste it in your agent"
               toast={PASTE_IN_AGENT_TOAST}
-              className={PILL_PRIMARY}
             />
-            <a href={SETUP_HREF} className={PILL_SECONDARY}>
-              See how it works
-            </a>
+            <SectionAction action={{ href: SETUP_HREF, label: "See how it works" }} />
           </>
         }
       />

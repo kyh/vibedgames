@@ -66,17 +66,17 @@ const Timings = ({
         {timings.map(({ at_ms: at, what }) => (
           <li key={`${at}-${what}`}>
             <Button
-              variant="link-muted"
+              variant="link"
               size="inline"
               className="w-full items-baseline justify-start gap-3"
               onClick={() => {
                 onSeek(at / 1000);
               }}
             >
-              <span className="w-14 shrink-0 text-left font-mono text-xs tabular-nums">
+              <span className="text-muted-foreground w-14 shrink-0 text-left font-mono text-xs tabular-nums">
                 {at} ms
               </span>
-              <span className="text-left font-normal whitespace-normal">
+              <span className="text-muted-foreground group-hover/button:text-foreground text-left font-normal whitespace-normal">
                 <Text text={what} />
               </span>
             </Button>
