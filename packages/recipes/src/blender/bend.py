@@ -13,6 +13,7 @@ STEPS = ((6, 7, 4, 0.008), (4, 6, 5, 0.006), (4, 7, 2, 0.006), (3, 7, 3, 0.005),
 OUTLINE_FROM = 2
 SHADES = 10
 HOLD = 0.5
+STRETCH = 0.05  # the most anything may stretch or shrink in one step
 
 
 def shrink(a, n):
@@ -54,9 +55,15 @@ class Picture:
         self.foot = rows[0] / cell
         self.inside = shrink(self.mask, cell) > 0.5
         model = Model(parts)
-        # Parts of one flat colour are one kind. A part with a picture on it counts as plain.
-        shade = (model.paint[:, 0] * 6).round().astype(int) @ np.array([1, 8, 64])
-        shade[model.picture >= 0] = 0
+        # Parts of one colour are one kind. A part with a picture on it counts as its mean colour.
+        colour = model.paint.mean(1)
+        for n, image in enumerate(model.maps):
+            for part in np.unique(model.belongs[model.picture == n]):
+                mine = (model.picture == n) & (model.belongs == part)
+                size = image.shape[1], image.shape[0]
+                u, v = (colour[mine, :2] * size).astype(int).T
+                colour[mine] = image[v % size[1], u % size[0]].mean(0)
+        shade = (colour * 6).round().astype(int) @ np.array([1, 8, 64])
         known, kind = np.unique(shade, return_inverse=True)
         model.belongs = model.belongs * len(known) + kind.ravel()
         _, depth, which = model.seen(
@@ -189,7 +196,26 @@ class Picture:
             twin = np.clip(np.round(2 * self.middle - 1 - xx).astype(int), 0, w - 1)
             if (self.kind[yy, twin] == self.kind)[self.have].mean() > 0.85:
                 out = (out + out[yy, twin] * (-1, 1)) / 2
-        return out * self.metre
+        return self.eased(out) * self.metre
+
+    def eased(self, field):
+        """The field smoothed wherever it would stretch the model too much: loose hair beside a face
+        must not pull the face wide."""
+        weight = self.have.astype(np.float32) + 1e-3
+        for wider in (0.008, 0.016, 0.032, 0.064):
+            steep = np.zeros(self.have.shape, np.float32)
+            for axis in (0, 1):
+                up, across = np.gradient(field[..., axis])
+                along, lean = (up, across) if axis else (across, up)
+                steep = np.maximum(steep, np.maximum(np.abs(along), np.abs(lean) / 2))
+            much = np.clip(steep / STRETCH - 1, 0, 1) * self.have
+            if not much.any():
+                break
+            n = max(1, round(wider * self.tall / self.metre))
+            share = np.minimum(1, 2 * blur(spread(much, n, np.maximum).astype(np.float32), n))
+            calm = blur((field * weight[..., None]).astype(np.float32), n)
+            field = field + (calm / blur(weight, n)[..., None] - field) * share[..., None]
+        return field
 
     def at(self, field, points):
         """The field where the points are: across the picture as metres along x or y, and up."""
@@ -248,6 +274,11 @@ def bend(parts, pictures, tall, base):
                 "parts by `differs` until they overlap by 0.8, then use `fit`"
             )
         shift(parts, tall, base, lambda places, field=field: from_front(field, places))
+        if step == 0:
+            # A side drawn in another pose, such as with an arm held out, would only mislead.
+            for view in views.values():
+                view.look(parts, STEPS[0][0])
+            views = {name: view for name, view in views.items() if view.overlap() > 0.8}
         if views:
             fields = [(view, view.field(parts, step)) for view in views.values()]
             shift(parts, tall, base, lambda places, fields=fields: from_sides(fields, places))
