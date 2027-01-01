@@ -1,121 +1,190 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 
 import { z } from "zod";
 
 import { defineCommand } from "./cli.ts";
 import { zeroHome } from "./env.ts";
-import { FILM_PAGE } from "./film-page.ts";
+import { FILM_PAGE, TONE_SECONDS } from "./film-page.ts";
 import { asJsonObject, asString, parseJson } from "./json.ts";
 import { log } from "./log.ts";
 import { path } from "./node-path.ts";
 import { onPath } from "./preflight.ts";
 import { blackboard } from "./state.ts";
 
-const PIECE = 3 * 512 * 1024;
+const FPS = 60;
 
-const filmed = z
-  .object({ bytes: z.number(), mimeType: z.string(), seconds: z.number(), sound: z.boolean() })
-  .nullable();
+const PER_SECOND = 500;
+
+const SAMPLES = 96;
+
+const take = z.object({ file: z.string() });
+
+const sound = z.object({ data: z.string(), delay: z.number(), heard: z.boolean() }).nullable();
 
 const fail = (problem: string) => {
   log.error(problem);
   process.exit(1);
 };
 
-const playtest = (session: string, args: string[]) => {
-  const res = spawnSync(
-    "vg",
-    ["playtest", ...(session === "" ? [] : ["--session", session]), ...args],
-    { encoding: "utf-8", maxBuffer: 64 * 1024 * 1024, timeout: 180_000 },
-  );
+const run = (command: string, args: string[]) => {
+  const res = spawnSync(command, args, { maxBuffer: 256 * 1024 * 1024, timeout: 300_000 });
+  const said = [res.error?.message, res.stderr, res.stdout].map((part) => String(part ?? ""));
 
   return res.status === 0
     ? res.stdout
-    : fail(`vg playtest ${args[0]} failed: ${(res.stderr || res.stdout || "").trim()}`);
+    : fail(`${command} ${args[0]} failed: ${said.join(" ").trim().slice(-600)}`);
 };
+
+const playtest = (session: string, args: string[]) =>
+  String(run("vg", ["playtest", ...(session === "" ? [] : ["--session", session]), ...args]));
 
 const inPage = (session: string, call: string) => {
-  const answer = asJsonObject(
-    parseJson(
-      playtest(session, [
-        "eval",
-        `window.__FILM__ ? window.__FILM__.${call} : "no camera"`,
-        "--json",
-      ]),
-    ),
-  );
+  const script = `window.__FILM__ ? window.__FILM__.${call} : "no camera"`;
+  const answer = asJsonObject(parseJson(playtest(session, ["eval", script, "--json"])));
 
-  const result = asJsonObject(answer?.data)?.result ?? null;
-
-  return result === "no camera"
-    ? fail("This page has no camera. Open it with `vgz film open <url>`.")
-    : result;
+  return asJsonObject(answer?.data)?.result ?? null;
 };
 
-const open = (session: string, url: string) => {
-  const home = zeroHome();
-  const dir = home ?? fail("This command is for the agents Zero runs.");
-  const camera = path.join(blackboard(dir).dir, "bin", "film.js");
+const studio = (name: string) => {
+  const home = zeroHome() ?? fail("This command is for the agents Zero runs.");
+  const dir = path.join(blackboard(home).dir, "bin");
 
-  mkdirSync(path.dirname(camera), { recursive: true });
+  mkdirSync(dir, { recursive: true });
+
+  return path.join(dir, name);
+};
+
+const noteOf = (session: string) => studio(`film-${session.replaceAll(/\W/gu, "_")}.json`);
+
+const open = (session: string, url: string) => {
+  const camera = studio("film.js");
+
   writeFileSync(camera, FILM_PAGE);
   log.log(playtest(session, ["--init-script", camera, "open", url]).trim());
 };
 
-const start = (session: string) => {
-  const size = z.array(z.number()).nullable().parse(inPage(session, "frame()"));
+const start = (session: string, target: string) => {
+  const file = path.resolve(target);
 
-  if (size === null) {
-    fail("Already filming.");
-
-    return;
+  if (!onPath("ffmpeg")) {
+    fail("Filming needs ffmpeg, which is not installed here.");
   }
 
-  // WARNING: sharing the tab puts a bar over the page's bottom until the page gets its size again.
-  playtest(session, ["set", "viewport", ...size.map(String)]);
-  log.log(asString(inPage(session, "start()")) ?? "");
+  const answer = inPage(session, "start()");
+
+  if (answer !== "filming") {
+    fail(
+      answer === "no camera"
+        ? "This page has no camera. Open it with `vgz film open <url>`."
+        : "Already filming.",
+    );
+  }
+
+  mkdirSync(path.dirname(file), { recursive: true });
+  playtest(session, ["record", "start", `${file}.raw.mp4`, "--fps", String(FPS)]);
+
+  inPage(session, "mark()");
+  writeFileSync(noteOf(session), JSON.stringify({ file } satisfies z.infer<typeof take>));
+  log.log("Filming. Play now.");
 };
 
-const save = (session: string, file: string) => {
-  const film = filmed.parse(inPage(session, "stop()"));
+const decode = (file: string, format: string) =>
+  run("ffmpeg", ["-v", "error", "-t", "20", "-i", file, ...format.split(" "), "-"]);
 
-  if (film === null) {
-    fail("Nothing was being filmed. A page that reloads loses its film.");
+/** Where the first mark of about a length ends, or null when there is none. */
+export const afterMark = (marked: readonly boolean[], shortest: number, longest: number) => {
+  let length = 0;
+
+  for (const [at, here] of marked.entries()) {
+    if (!here && length >= shortest && length <= longest) {
+      return at;
+    }
+
+    length = here ? length + 1 : 0;
+  }
+
+  return null;
+};
+
+const pictureStart = (file: string) => {
+  const pixels = decode(file, `-vf fps=${FPS},crop=16:16:8:8,scale=1:1 -pix_fmt rgb24 -f rawvideo`);
+
+  const marked = Array.from({ length: pixels.length / 3 }, (_, n) => {
+    const [red = 0, green = 0, blue = 0] = pixels.subarray(n * 3, n * 3 + 3);
+
+    return red > 180 && green < 90 && blue > 180;
+  });
+
+  const frame = afterMark(marked, 2, FPS * 3);
+
+  return frame === null ? null : frame / FPS;
+};
+
+const soundStart = (file: string) => {
+  const bytes = decode(
+    file,
+    `-ac 1 -ar ${PER_SECOND * SAMPLES} -af ${"highpass=f=17000,".repeat(3)}anull -f s16le`,
+  );
+
+  const marked = Array.from({ length: Math.floor(bytes.length / (SAMPLES * 2)) }, (_, n) =>
+    Array.from({ length: SAMPLES }, (_sample, i) => bytes.readInt16LE((n * SAMPLES + i) * 2)).some(
+      (level) => Math.abs(level) > 1200,
+    ),
+  );
+
+  const at = afterMark(
+    marked,
+    PER_SECOND * (TONE_SECONDS - 0.05),
+    PER_SECOND * (TONE_SECONDS + 0.05),
+  );
+
+  return at === null ? null : at / PER_SECOND;
+};
+
+const stop = (session: string) => {
+  const note = noteOf(session);
+
+  if (!existsSync(note)) {
+    fail("Nothing is being filmed in this session.");
+  }
+
+  const { file } = take.parse(JSON.parse(readFileSync(note, "utf-8")));
+  const picture = `${file}.raw.mp4`;
+  const audio = `${file}.raw.webm`;
+  const answer = inPage(session, "stop()");
+
+  playtest(session, ["record", "stop"]);
+  rmSync(note);
+
+  const heard = sound.parse(asString(answer) === undefined ? answer : null);
+
+  writeFileSync(audio, Buffer.from(heard?.data ?? "", "base64"));
+
+  const seenFrom = pictureStart(picture);
+  const heardFrom = heard === null || heard.data === "" ? null : soundStart(audio);
+
+  if (heard === null || seenFrom === null || heardFrom === null) {
+    renameSync(picture, file);
+    rmSync(audio);
+    log.log(
+      `Saved ${file} without sound. ${heard?.data === "" ? "A page is silent until the first key or click." : "That happens when the page reloads while it is filmed."}`,
+    );
 
     return;
   }
 
-  const pieces: Buffer[] = [];
+  const inputs = ["-ss", String(seenFrom), "-i", picture, "-ss", String(heardFrom), "-i", audio];
 
-  for (let from = 0; from < film.bytes; from += PIECE) {
-    pieces.push(Buffer.from(asString(inPage(session, `read(${from}, ${PIECE})`)) ?? "", "base64"));
-  }
+  const late = Math.max(0, Math.round(heard.delay * 1000));
 
-  const target = path.resolve(file);
-  const raw = `${target}.raw`;
+  const output = `-af adelay=${late}:all=1 -map 0:v -map 1:a -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -shortest -movflags +faststart`;
 
-  mkdirSync(path.dirname(target), { recursive: true });
-  writeFileSync(onPath("ffmpeg") ? raw : target, Buffer.concat(pieces));
-
-  if (onPath("ffmpeg")) {
-    const args = ["-v", "error", "-y", "-i", raw, "-c:a", "aac", "-b:a", "192k"];
-
-    const picture = film.mimeType.includes("avc1") ? "copy" : "libx264";
-
-    args.push("-c:v", picture, "-movflags", "+faststart", "-f", "mp4", target);
-
-    const res = spawnSync("ffmpeg", args, { encoding: "utf-8" });
-
-    if (res.status !== 0) {
-      fail(`ffmpeg could not finish the film, which is in ${raw}: ${res.stderr.trim()}`);
-    }
-
-    rmSync(raw);
-  }
-
+  run("ffmpeg", ["-v", "error", "-y", ...inputs, ...output.split(" "), file]);
+  rmSync(picture);
+  rmSync(audio);
   log.log(
-    `Saved ${film.seconds.toFixed(1)} s to ${target}.${film.sound ? "" : " The game sent nothing to the speakers through Web Audio, so it is silent."}`,
+    `Saved ${file}.${heard.heard ? "" : " It is silent: the game sent nothing to the speakers through Web Audio."}`,
   );
 };
 
@@ -124,7 +193,7 @@ export const filmCommand = defineCommand({
     action: { description: "open, start or stop.", type: "positional" },
     session: { default: "", description: "The `vg playtest` session to film.", type: "string" },
     target: {
-      description: "For open: the game's address. For stop: the file, such as run.mp4.",
+      description: "For open: the game's address. For start: the file, such as run.mp4.",
       required: false,
       type: "positional",
     },
@@ -145,13 +214,13 @@ export const filmCommand = defineCommand({
       }
 
       case "start": {
-        start(session);
+        start(session, target === "" ? fail("Name the file, such as run.mp4.") : target);
 
         return;
       }
 
       case "stop": {
-        save(session, target === "" ? fail("Name the file, such as run.mp4.") : target);
+        stop(session);
 
         return;
       }

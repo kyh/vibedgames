@@ -45,14 +45,14 @@ Judge what moves or sounds from a recording, and not from screenshots. This film
 
 ```sh
 .vgzero/bin/vgz film open <url> --session <name>
-.vgzero/bin/vgz film start --session <name>
+.vgzero/bin/vgz film start <file.mp4> --session <name>
 # play it with vg playtest … --session <name>
-.vgzero/bin/vgz film stop <file.mp4> --session <name>
+.vgzero/bin/vgz film stop --session <name>
 ```
 
-Start it at any size, and don't reload while it films, or the film is lost. It hears Web Audio, which Phaser and Three.js use, and not a bare `<audio>` element.
+It needs ffmpeg. `start` takes a few seconds, so start before the moment you want. A page that reloads while it is filmed loses the sound, the sound begins with your first key or click as it does for a player, and a `set viewport` with a scale above 1 loses frames. Use no other way to record the screen: macOS would ask the user for permission. It hears Web Audio, which Phaser and Three.js use, and not a bare `<audio>` element.
 
-Then watch the film. If you have the video tool, give `get_metadata` the file's full path and then call `video_view`, which plays the sound too. Name the size and the frame rate yourself, because what it picks is too small to judge: 432 pixels high, about 2 frames a second for a whole run, and 15 to 30 around a hit, a jump or a cut. Without that tool, take frames from the film with ffmpeg and measure its sound. Either way, check what you think you saw in full-size frames or with a measurement before you call it a fault. Detail in the art, lettering and the interface still need full-size screenshots.
+Then watch the film. If you have the video tool, give `get_metadata` the file's full path and then call `video_view`, which plays the sound too. Name the size and the frame rate yourself, because what it picks is too small to judge: 432 pixels high, about 2 frames a second for a whole run, and 15 to 30 around a hit, a jump or a cut. Without the video tool, take frames from the film with ffmpeg and measure its sound. Either way, check what you think you saw in full-size frames or with a measurement before you call it a fault. Detail in the art, lettering and the interface still need full-size screenshots.
 
 ## Report
 

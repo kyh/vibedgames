@@ -7,9 +7,6 @@ const FILE = "hidden-browsers.cjs";
 
 const FLAGS = ["--headless=new", "--mute-audio"];
 
-// WARNING: a command with other arguments than the last one restarts its `vg playtest` browser.
-const PLAYTEST_FLAGS = [...FLAGS, "--auto-accept-this-tab-capture"];
-
 const HOOK = `"use strict";
 const childProcess = require("node:child_process");
 const { syncBuiltinESMExports } = require("node:module");
@@ -52,7 +49,7 @@ export const hiddenBrowsers = (dir: string) => {
   writeFileSync(file, HOOK);
 
   return {
-    AGENT_BROWSER_ARGS: [env.AGENT_BROWSER_ARGS, ...PLAYTEST_FLAGS].filter(Boolean).join(","),
+    AGENT_BROWSER_ARGS: [env.AGENT_BROWSER_ARGS, ...FLAGS].filter(Boolean).join(","),
     BROWSER: "none",
     NODE_OPTIONS: [env.NODE_OPTIONS, `--require ${JSON.stringify(file)}`].filter(Boolean).join(" "),
   };
