@@ -257,7 +257,7 @@ export const openStore = (dir: string) => {
         .parse(
           db
             .prepare(
-              "SELECT count(*) AS n FROM turns WHERE thread > 0 AND ended > ? AND role NOT IN (SELECT value FROM json_each(?))",
+              "SELECT count(*) AS n FROM turns WHERE thread > 0 AND ended >= ? AND role NOT IN (SELECT value FROM json_each(?))",
             )
             .get(at, JSON.stringify(Object.keys(CRITICS))),
         ).n,

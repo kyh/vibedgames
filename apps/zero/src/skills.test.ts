@@ -66,6 +66,8 @@ test("vg installs the skills beside the project's own, and a failed update keeps
   assert.match(later.problem ?? "", /is not a directory of skills/u);
 });
 
+const lineFor = (name: string) => `- ${path.join(".vgzero/.agents/skills", name, "SKILL.md")}`;
+
 test("a skill that got another name leaves the others in use", async (t) => {
   const workspace = tempDir(t);
   const home = tempDir(t);
@@ -86,8 +88,8 @@ test("a skill that got another name leaves the others in use", async (t) => {
 
   const brief = skillsBrief("visual", ".vgzero/.agents/skills", workspace);
 
-  assert.match(brief, /^- \.vgzero\/\.agents\/skills\/cinematics\/SKILL\.md$/mu);
-  assert.doesNotMatch(brief, /skills\/art-direction\//u);
+  assert.ok(brief.split("\n").includes(lineFor("cinematics")));
+  assert.ok(!brief.includes(lineFor("art-direction")));
   assert.match(brief, /another name now: art-direction\./u);
 });
 

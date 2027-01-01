@@ -24,9 +24,10 @@ const hide = (args) => [
 for (const name of ["spawn", "spawnSync", "execFile", "execFileSync"]) {
   const original = childProcess[name];
   const hidden = function (file, args, ...rest) {
-    return Array.isArray(args) && BROWSER.test(String(file))
+    if (!BROWSER.test(String(file))) return original.call(this, file, args, ...rest);
+    return Array.isArray(args)
       ? original.call(this, file, hide(args), ...rest)
-      : original.call(this, file, args, ...rest);
+      : original.call(this, file, hide([]), ...(args === undefined ? [] : [args]), ...rest);
   };
   childProcess[name] = Object.defineProperties(hidden, Object.getOwnPropertyDescriptors(original));
 }

@@ -39,7 +39,7 @@ You can start subagents of your own, and you should when a part of the goal stan
 
 ## Watching the game
 
-Somebody is using this computer while you work. Every browser you start stays hidden and silent: never ask for a window, with `--headed`, `headless: false`, `open` or anything else. Hidden Chrome draws on the same graphics card as a visible one.
+Somebody is using this computer while you work. Every browser you start stays hidden and silent: never ask for a window, with `--headed`, `headless: false`, the system's `open` or anything else, and give a browser you start from a shell or from Python `--headless=new --mute-audio` yourself. `vg playtest` and `vgz film` are always hidden. Hidden Chrome draws on the same graphics card as a visible one.
 
 Judge what moves or sounds from a recording, and not from screenshots. This films the game as the player sees it, with its sound:
 

@@ -14,7 +14,7 @@ The first agent creates a concept and reference board. Open `~/vibedgames/neon-d
 
 Zero ships the [sample catalog](../../games) and role prompts. Each time it starts, it runs `vg init --skills` in the game's `.vgzero/` folder, which installs or updates the [Vibedgames skills](../../skills) and `vg` itself, through `npx` if `vg` is not there yet. Git ignores that folder, and the project's own skills are left alone. Each specialist reads its [assigned skills](./src/skills.ts) before it works, is reminded of them on later turns, and Zero says so when one was not opened. If an update fails, agents use the copies already there. Zero does not start a game without skills.
 
-Agents never open a browser window on your computer, and their browsers are silent. They film the game with its sound (`vgz film`) and, on Codex plans that have its video tool, watch the film. That tool uploads the film to OpenAI. It is the only one of your Codex apps that agents get.
+Agents work in hidden, silent browsers. Zero makes sure of it for `vg playtest` and for Node scripts that agents write, and tells them to do the same with any other. They film the game with its sound (`vgz film`) and, on Codex plans that have its video tool, watch the film. That tool uploads the film to OpenAI. It is the only one of your Codex apps that agents get.
 
 The creative director uses browser captures or local references. Zero checks local media paths and renders the board from `board.json`. Keep the files together. The gameplay designer and visual director hand off `spec.md` and `visual.md` to production. Zero can commission new creative or visual work later.
 

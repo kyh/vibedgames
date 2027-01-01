@@ -19,9 +19,14 @@ const APP_SETTING = /^\s*\[*\s*(?:profiles\s*\..*\.\s*)?["']?apps["']?\s*(?:\.|\
 /**
  * The options that leave only Codex's video tool of all apps, given the user's `config.toml`. An
  * app that file turns on by name stays on whatever the default says, so each one is turned off by
- * name too. If the file sets apps in a way this can't read, all apps go, the video tool included.
+ * name too. If the file sets apps in a way this can't read, all apps go, the video tool included,
+ * and the same goes for a file that can't be read, which is null.
  */
-export const onlyVideoApp = (config: string) => {
+export const onlyVideoApp = (config: string | null) => {
+  if (config === null) {
+    return disable("apps");
+  }
+
   const settings = config.split("\n").filter((line) => APP_SETTING.test(line));
   const named = settings.flatMap((line) => APP_TABLE.exec(line)?.groups?.id ?? []);
 
@@ -40,7 +45,11 @@ export const onlyVideoApp = (config: string) => {
 const userConfig = () => {
   const file = path.join(codexHome() ?? path.join(homedir(), ".codex"), "config.toml");
 
-  return existsSync(file) ? readFileSync(file, "utf-8") : "";
+  try {
+    return existsSync(file) ? readFileSync(file, "utf-8") : "";
+  } catch {
+    return null;
+  }
 };
 
 /**

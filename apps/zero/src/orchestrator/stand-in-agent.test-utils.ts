@@ -15,7 +15,7 @@ const session = resumed ? (argv.at(-2) ?? "") : `session-${thread}-${process.pid
 const log = path.join(studio, thread === 0 ? "wakes.log" : "prompts.log");
 
 const CUT_OFF =
-  "-c apps._default.enabled=false -c apps.connector_openai_video_tool.enabled=true --disable plugins --disable computer_use --disable memories -c mcp_servers.mailbox.enabled=false";
+  /(?:--disable apps|-c apps\._default\.enabled=false .*-c apps\.connector_openai_video_tool\.enabled=true) --disable plugins --disable computer_use --disable memories -c mcp_servers\.mailbox\.enabled=false/u;
 
 const emit = (event: JsonValue) => {
   process.stdout.write(`${JSON.stringify(event)}\n`);
@@ -137,7 +137,7 @@ if (argv.includes("--version")) {
 } else if (argv.some((arg) => arg.startsWith("mcp_servers.from_plugin"))) {
   process.stderr.write("invalid transport in `mcp_servers.from_plugin`\n");
   process.exitCode = 1;
-} else if (argv.join(" ").includes(CUT_OFF)) {
+} else if (CUT_OFF.test(argv.join(" "))) {
   emit({ thread_id: session, type: "thread.started" });
 
   appendFileSync(log, `\nt${thread} ${resumed}\n${prompt}\n`);

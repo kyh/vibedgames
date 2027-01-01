@@ -39,6 +39,8 @@ enabled = false`;
 });
 
 test("apps set in another form are all turned off", () => {
+  assert.deepEqual(onlyVideoApp(null), NO_APPS);
+
   for (const config of [
     "apps = { connector_mail = { enabled = true } }",
     "apps.connector_mail.enabled = true",
