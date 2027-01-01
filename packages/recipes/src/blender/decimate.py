@@ -11,6 +11,7 @@ from mathutils.kdtree import KDTree
 
 from prelude import (
     ARM_MARK,
+    FACE_MARK,
     IN,
     OUT,
     SURFACE_MAPS,
@@ -35,6 +36,7 @@ from prelude import (
 
 HEAD_PART = "vibedgames_head_part"
 ARM_PART = "vg_arm"
+FACE_PART = "vg_face"
 PART = "vg_part"
 HEAD_SHARE = 1 / 3  # most of the texture that the front of the head may take
 
@@ -224,9 +226,11 @@ for number, o in enumerate(drawn):
         o.data = o.data.copy()
     bones = {bone.strip() for bone in o.name.split(".")[0].partition("@")[2].split(",")}
     limb = all(bone.endswith(("Arm", "Hand")) for bone in bones)
-    for name, told in ((HEAD_PART, bones == {"Head"}), (ARM_PART, limb), (PART, number * named)):
+    face = o.name.split(".")[0].partition("@")[0].strip().lower() in {"head", "face"}
+    told = {HEAD_PART: bones == {"Head"}, ARM_PART: limb, FACE_PART: face, PART: number * named}
+    for name, value in told.items():
         mark = o.data.attributes.new(name, "INT", "FACE").data
-        mark.foreach_set("value", [int(told)] * len(mark))
+        mark.foreach_set("value", [int(value)] * len(mark))
 if len(drawn) > 1:
     bpy.ops.object.join()
 high = bpy.context.view_layer.objects.active
@@ -359,10 +363,12 @@ for kind in ["normal", *kinds]:
 
 if named:
     apart([low], -1)
-    arms = grab(low.data.attributes[ARM_PART].data, "value", 1, np.int32).ravel()
-    mark = np.zeros(len(low.data.vertices), np.float32)
-    mark[grab(low.data.loops, "vertex_index", 1, np.int32).ravel()] = np.repeat(arms, 3)
-    low.data.attributes.new(ARM_MARK, "FLOAT", "POINT").data.foreach_set("value", mark)
+    at = grab(low.data.loops, "vertex_index", 1, np.int32).ravel()
+    for name, part in ((ARM_MARK, ARM_PART), (FACE_MARK, FACE_PART)):
+        mine = grab(low.data.attributes[part].data, "value", 1, np.int32).ravel()
+        mark = np.zeros(len(low.data.vertices), np.float32)
+        mark[at] = np.repeat(mine, 3)
+        low.data.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", mark)
 name = high.name
 after = triangles(low)
 bpy.data.objects.remove(high, do_unlink=True)

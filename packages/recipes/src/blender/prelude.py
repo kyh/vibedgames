@@ -21,6 +21,7 @@ P = ARGS["params"]
 IN = ARGS["files"]
 OUT = ARGS["out"]
 WORK = ARGS["work"]
+FACE_MARK = "_FACE"  # the vertices of the part named head or face
 ARM_MARK = "_ARM"  # the vertices of parts that only arms move; glTF keeps names that start with _
 
 
