@@ -132,7 +132,7 @@ const startThread = (
 
   if (BUILDERS.has(known) && skills.trim() === "") {
     fail(
-      "Say with --skills which skills this work needs, such as `--skills game-feel,vfx`: the ones on the Skills lines of the milestone and the sections it builds.",
+      "Say with --skills which skills this work needs, such as `--skills game-feel,vfx`: the ones on the milestone's Skills line that this thread's work needs.",
     );
   }
 
