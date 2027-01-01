@@ -214,6 +214,8 @@ export interface Scene {
   shown: number;
   /** Seeing stars. */
   dazed: boolean;
+  /** Enraged, as wolves are at the end of a round. */
+  rage: boolean;
 }
 
 interface Puppet {
@@ -489,6 +491,7 @@ export class Actor {
       perch: 0,
       now: 0.4,
       pace: 0,
+      rage: false,
       shown: 1,
       tight: false,
       toss: 0,
@@ -1103,7 +1106,8 @@ export class Actor {
       dt,
     );
     Actor.chew(puppet, Math.max(k.gape, k.call * 0.7, k.joy.up * 0.55), Math.max(0, k.call));
-    this.wear(puppet, this.feel(unit, s, { bite: k.bite, heave: k.work, wail: k.call }), now);
+    const mood = this.feel(unit, s, { bite: k.bite, heave: k.work, wail: k.call });
+    this.wear(puppet, s.rage ? Actor.seeRed(mood) : mood, now);
     this.stand(pose, s);
     this.place(pose, lift, reach.far, s.shown);
     this.present(unit, s, puppet.figure.tall * this.size + lift * 0.9);
@@ -1145,6 +1149,11 @@ export class Actor {
     const [x, y, z] = this.whole.figure.snout?.at ?? this.whole.figure.face.at;
 
     return this.whole.torso.localToWorld(new THREE.Vector3(x, y - 0.1, z + 0.55));
+  }
+
+  /** Where its ears are in the world, the one on its left first. */
+  ears() {
+    return this.whole.ears.map((ear) => ear.localToWorld(new THREE.Vector3(0, 0.25, 0)));
   }
 
   /** Where its jaws hold a catch, in the world. */
@@ -1294,6 +1303,10 @@ export class Actor {
     puppet.snout.position.set(x, y + gape * 0.1 + up * 0.42, z - up * 0.1);
     puppet.snout.scale.set(1 + gape * 0.06, 1 - gape * 0.1, 1);
     puppet.snout.rotation.x = -gape * 0.28 - up * 0.95;
+  }
+
+  private static seeRed(mood: Mood) {
+    return mood === "glad" || mood === "sad" || mood === "dizzy" ? mood : "rage";
   }
 
   private wear(puppet: Puppet, mood: Mood, now: number) {

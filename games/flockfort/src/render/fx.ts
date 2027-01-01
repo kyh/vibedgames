@@ -27,6 +27,7 @@ export const WOOL: Wash = ["#ffffff", "#cdd0f0"];
 const LEAF: Wash = ["#eaf59a", "#a5cf4a"];
 const BRUSH: Wash = ["#a9d85a", "#5f9f45"];
 const PINE: Wash = ["#4fae5f", "#2f7f63"];
+const STEAM: Wash = ["#ffffff", "#f2b3a2"];
 const FLASH: Wash = ["#fffdf0", "#ffcf4a"];
 const GOLD: Wash = ["#fff3b0", "#f7b733"];
 const HEART: Wash = ["#ff9db8", "#ec5f8a"];
@@ -1089,20 +1090,27 @@ export class Fx {
     );
   }
 
-  /** Fury coming off an enraged wolf. */
-  fume(x: number, z: number, now: number) {
-    const side = some(0.45, 0.95) * (Math.random() < 0.5 ? -1 : 1);
-    this.stroke("puff", ["#ffb340", "#e8442e"], now, {
-      drag: 1,
-      grow: 0.4,
-      life: some(0.5, 0.85),
-      size: some(0.38, 0.62),
+  /** Steam out of an enraged wolf's ear, blown up and away from its head. */
+  fume(
+    from: { x: number; y: number; z: number },
+    out: { x: number; z: number },
+    now: number,
+    size: number,
+  ) {
+    const far = Math.hypot(out.x, out.z) || 1;
+    const push = some(2.6, 3.8);
+    this.stroke("puff", STEAM, now, {
+      drag: 4,
+      grow: 2,
+      life: some(0.4, 0.6),
+      size: some(0.3, 0.46) * size,
       turn: some(0, TAU),
-      vx: side * 0.4,
-      vy: some(1.6, 2.8),
-      x: x + side,
-      y: some(0.4, 1.5),
-      z: z + 0.1,
+      vx: (out.x / far) * push + some(-0.3, 0.3),
+      vy: some(1.3, 2.1),
+      vz: (out.z / far) * push,
+      x: from.x,
+      y: from.y - lie(from.x, from.z),
+      z: from.z,
     });
   }
 

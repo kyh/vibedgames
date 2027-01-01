@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { Team } from "../sim/world.ts";
 import { FURS, PAINT as P } from "./palette.ts";
 
-export const MOODS = ["calm", "blink", "glad", "scared", "sad", "push", "dizzy"] as const;
+export const MOODS = ["calm", "blink", "glad", "scared", "sad", "push", "dizzy", "rage"] as const;
 
 export type Mood = (typeof MOODS)[number];
 
@@ -64,6 +64,26 @@ const openEye = (g: Pen, e: Eye) => {
   g.fill();
   oval(g, e.x, e.y, e.w, e.h);
   g.lineWidth = 6;
+  g.strokeStyle = P.ink;
+  g.stroke();
+};
+
+const redEye = (g: Pen, e: Eye) => {
+  const lit = g.createRadialGradient(e.x + e.look, e.y + e.h * 0.3, 4, e.x, e.y, e.h);
+  lit.addColorStop(0, "#ffd23f");
+  lit.addColorStop(0.42, "#ff5a24");
+  lit.addColorStop(1, "#d3122a");
+  oval(g, e.x, e.y, e.w, e.h);
+  g.fillStyle = lit;
+  g.fill();
+  oval(g, e.x + e.look, e.y + e.h * 0.24, e.w * 0.2, e.h * 0.42);
+  g.fillStyle = P.ink;
+  g.fill();
+  oval(g, e.x + e.look - e.w * 0.4, e.y + e.h * 0.1, e.w * 0.15, e.h * 0.12);
+  g.fillStyle = "#ffffff";
+  g.fill();
+  oval(g, e.x, e.y, e.w, e.h);
+  g.lineWidth = 8;
   g.strokeStyle = P.ink;
   g.stroke();
 };
@@ -303,7 +323,7 @@ const wolfFace = (g: Pen, mood: Mood, fur: string) => {
       y: 148,
     };
 
-    const fierce = mood === "push";
+    const fierce = mood === "push" || mood === "rage";
     const sly = mood === "calm" && side > 0;
 
     if (mood === "blink") {
@@ -312,6 +332,9 @@ const wolfFace = (g: Pen, mood: Mood, fur: string) => {
       spiral(g, e, side);
     } else if (mood === "glad") {
       shutEye(g, e, true);
+    } else if (mood === "rage") {
+      redEye(g, e);
+      lid(g, e, side, 16, 62, fur);
     } else {
       openEye(g, e);
 
