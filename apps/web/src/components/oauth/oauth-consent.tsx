@@ -1,6 +1,7 @@
 import { Button } from "@repo/ui/components/button";
 
 import { authClient } from "#/auth/client.ts";
+import { AuthHeader } from "#/components/auth/auth-screen.tsx";
 import { ScopeList } from "#/components/oauth/scope-list.tsx";
 import { useAnswer } from "#/lib/use-answer.ts";
 
@@ -34,34 +35,31 @@ export const OAuthConsent = ({
   const locked = sending !== null || answered !== null;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid gap-1 text-center">
-        <h1 className="text-lg font-light">Connect {name} to Vibedgames</h1>
-        <p className="text-muted-foreground text-sm">
-          Signed in as <strong className="select-text">{account}</strong>
+    <div className="grid gap-6">
+      <AuthHeader title={`Connect ${name} to Vibedgames`}>
+        Signed in as <span className="text-foreground select-text">{account}</span>
+      </AuthHeader>
+      <ScopeList name={name} scopes={scopes} />
+      {(redirectHost ?? clientUri ?? "") !== "" && (
+        <p className="text-muted-foreground text-center text-xs leading-relaxed wrap-anywhere">
+          You will be sent back to{" "}
+          <span className="text-foreground select-text">{redirectHost}</span>
+          {clientUri !== null && clientUri !== "" ? (
+            <>
+              {" "}
+              (<span className="select-text">{clientUri}</span>)
+            </>
+          ) : null}
+          .
+          <br />
+          Allow only apps you trust. We don’t review them.
         </p>
-      </div>
-      <div className="grid gap-3 text-sm">
-        <p>{name} will be able to:</p>
-        <ScopeList scopes={scopes} />
-        {(redirectHost ?? clientUri ?? "") !== "" && (
-          <p className="text-muted-foreground text-xs">
-            You will be sent back to{" "}
-            <span className="text-foreground select-text">{redirectHost}</span>
-            {clientUri !== null && clientUri !== "" ? (
-              <>
-                {" "}
-                (<span className="select-text">{clientUri}</span>)
-              </>
-            ) : null}
-            . Only allow apps you trust; anyone can register one.
-          </p>
-        )}
-      </div>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
+          size="form"
           loading={sending === "deny"}
           disabled={locked}
           onClick={() => {
@@ -72,6 +70,8 @@ export const OAuthConsent = ({
         </Button>
         <Button
           type="button"
+          variant="brand"
+          size="form"
           loading={sending === "allow" || answered === "allow"}
           disabled={locked}
           onClick={() => {

@@ -4,58 +4,66 @@ import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 
 import { authClient } from "#/auth/client.ts";
+import { AuthHeader } from "#/components/auth/auth-screen.tsx";
 import { ScopeList } from "#/components/oauth/scope-list.tsx";
 import { useAnswer } from "#/lib/use-answer.ts";
 
 type DeviceRequest =
-  | { state: "enter" | "expired" | "unknown" | "used"; userName: string }
+  | { state: "enter" }
+  | { state: "expired" | "unknown" | "used"; userCode: string }
   | {
+      account: string;
       clientName: string | null;
       scopes: string[];
       state: "pending";
       userCode: string;
-      userName: string;
     };
 
 const NOTICES = {
-  expired: "That code has expired. Run `vg login` again for a new one.",
-  unknown: "No device is waiting for that code. Check it against your terminal.",
-  used: "That code has already been answered.",
+  expired: "That code has expired. Run vg login again for a new one.",
+  unknown: "No device is waiting for that code. Check it, or run vg login again for a new one.",
+  used: "That code has already been used. Run vg login again for a new one.",
 } as const;
 
-const EnterCode = ({ notice }: { notice?: string }) => {
+const EnterCode = ({ initialCode = "", notice }: { initialCode?: string; notice?: string }) => {
   const router = useRouter();
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(initialCode);
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="grid gap-6"
       onSubmit={(event) => {
         event.preventDefault();
         void router.navigate({ search: { user_code: code.trim() }, to: "/device" });
       }}
     >
-      <div className="grid gap-1 text-center">
-        <h1 className="text-lg font-light">Connect a device</h1>
-        <p className="text-muted-foreground text-sm">Enter the code your terminal shows.</p>
+      <AuthHeader title="Connect a device">Enter the code your terminal shows.</AuthHeader>
+      <div className="mt-2 grid gap-2">
+        <Input
+          aria-label="Device code"
+          autoCapitalize="characters"
+          autoComplete="off"
+          variant="code"
+          required
+          pattern=".*[A-Za-z0-9].*"
+          title="The code your terminal shows"
+          aria-invalid={notice !== undefined}
+          aria-describedby={notice === undefined ? undefined : "code-notice"}
+          placeholder="ABCD2345"
+          value={code}
+          onChange={(event) => {
+            setCode(event.target.value);
+          }}
+        />
+        {notice !== undefined && (
+          <p id="code-notice" role="alert" className="text-destructive py-1 text-center text-sm">
+            {notice}
+          </p>
+        )}
+        <Button type="submit" variant="brand" size="form">
+          Continue
+        </Button>
       </div>
-      {notice !== undefined && notice !== "" && (
-        <p className="text-sm text-destructive">{notice}</p>
-      )}
-      <Input
-        aria-label="Device code"
-        autoCapitalize="characters"
-        autoComplete="off"
-        variant="code"
-        placeholder="ABCD2345"
-        value={code}
-        onChange={(event) => {
-          setCode(event.target.value);
-        }}
-      />
-      <Button type="submit" disabled={!code.trim()}>
-        Continue
-      </Button>
     </form>
   );
 };
@@ -75,49 +83,51 @@ export const DeviceApproval = ({ request }: { request: DeviceRequest }) => {
       : await authClient.device.deny({ userCode }),
   );
 
+  if (request.state === "enter") {
+    return <EnterCode />;
+  }
+
   if (request.state !== "pending") {
-    return <EnterCode notice={request.state === "enter" ? undefined : NOTICES[request.state]} />;
+    return (
+      <EnterCode
+        key={request.userCode}
+        initialCode={request.userCode}
+        notice={NOTICES[request.state]}
+      />
+    );
   }
 
   if (answered !== null) {
     return (
-      <div className="flex flex-col gap-2 text-center">
-        <h1 className="text-lg font-light">
-          {answered === "approve" ? "Device connected" : "Request denied"}
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          {answered === "approve"
-            ? "Return to your terminal; you can close this window."
-            : "Nothing was connected. You can close this window."}
-        </p>
-      </div>
+      <AuthHeader title={answered === "approve" ? "Device connected" : "Request denied"}>
+        {answered === "approve"
+          ? "Return to your terminal; you can close this window."
+          : "Nothing was connected. You can close this window."}
+      </AuthHeader>
     );
   }
 
   const name = request.clientName ?? "A device";
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid gap-1 text-center">
-        <h1 className="text-lg font-light">Connect {name}</h1>
-        <p className="text-muted-foreground text-sm">
-          Signed in as <strong>{request.userName}</strong>
-        </p>
-      </div>
-      <code className="rounded-md bg-white/10 px-4 py-3 text-center font-mono text-2xl tracking-[0.3em]">
-        {request.userCode}
-      </code>
-      <div className="grid gap-3 text-sm">
-        <p>{name} will be able to:</p>
-        <ScopeList scopes={request.scopes} />
-        <p className="text-muted-foreground text-xs">
+    <div className="grid gap-6">
+      <AuthHeader title={`Connect ${name}`}>
+        Signed in as <span className="text-foreground select-text">{request.account}</span>
+      </AuthHeader>
+      <div className="grid gap-3">
+        <code className="bg-secondary rounded-md py-3 pl-[0.3em] text-center font-mono text-2xl tracking-[0.3em] select-text">
+          {request.userCode}
+        </code>
+        <p className="text-center text-sm">
           Approve only if you started this from your own terminal and it shows this code.
         </p>
       </div>
+      <ScopeList name={name} scopes={request.scopes} />
       <div className="grid grid-cols-2 gap-2">
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
+          size="form"
           loading={sending === "deny"}
           disabled={sending !== null}
           onClick={() => {
@@ -128,6 +138,8 @@ export const DeviceApproval = ({ request }: { request: DeviceRequest }) => {
         </Button>
         <Button
           type="button"
+          variant="brand"
+          size="form"
           loading={sending === "approve"}
           disabled={sending !== null}
           onClick={() => {

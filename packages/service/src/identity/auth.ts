@@ -107,6 +107,7 @@ export const createAuth = (opts: AuthOptions) => {
     }),
     disabledPaths: ["/token"],
     hooks: { before: guardSignInCodes(mailer !== undefined) },
+    onAPIError: { errorURL: "/auth/error" },
     plugins: [
       oAuthProxy({
         currentURL: baseURL,

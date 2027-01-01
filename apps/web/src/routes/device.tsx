@@ -6,6 +6,7 @@ import { APIError } from "better-auth/api";
 
 import { getServerContext } from "#/auth/server.ts";
 import { leaveFor, signInHref } from "#/lib/leave-for.ts";
+import { AuthScreen } from "#/components/auth/auth-screen.tsx";
 import { DeviceApproval } from "#/components/oauth/device-approval.tsx";
 
 const deviceSearchSchema = z.object({ user_code: z.string().optional() });
@@ -30,7 +31,7 @@ const fetchDeviceRequest = createServerFn({ method: "GET" })
     }
 
     if (!userCode) {
-      return { state: "enter" as const, userName: session.user.name };
+      return { state: "enter" as const };
     }
 
     let request;
@@ -43,7 +44,7 @@ const fetchDeviceRequest = createServerFn({ method: "GET" })
 
       return {
         state: expired ? ("expired" as const) : ("unknown" as const),
-        userName: session.user.name,
+        userCode,
       };
     }
 
@@ -52,7 +53,7 @@ const fetchDeviceRequest = createServerFn({ method: "GET" })
       request.client_id === undefined ||
       request.client_id === ""
     ) {
-      return { state: "used" as const, userName: session.user.name };
+      return { state: "used" as const, userCode };
     }
 
     const client = await auth.api
@@ -60,11 +61,11 @@ const fetchDeviceRequest = createServerFn({ method: "GET" })
       .catch(() => null);
 
     return {
+      account: session.user.email,
       clientName: client?.client_name ?? null,
       scopes: (request.scope ?? "").split(" ").filter(Boolean),
       state: "pending" as const,
       userCode,
-      userName: session.user.name,
     };
   });
 
@@ -72,11 +73,9 @@ const DevicePage = () => {
   const data = Route.useLoaderData();
 
   return (
-    <div className="relative flex min-h-dvh items-center justify-center px-4">
-      <div className="mx-auto flex w-full flex-col sm:w-95">
-        <DeviceApproval request={data} />
-      </div>
-    </div>
+    <AuthScreen>
+      <DeviceApproval request={data} />
+    </AuthScreen>
   );
 };
 

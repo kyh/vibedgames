@@ -37,6 +37,7 @@ import { Route as SiteTermsRouteImport } from './routes/_site/terms'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 import { Route as ApiDownloadRouteImport } from './routes/api/download'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
+import { Route as AuthErrorRouteImport } from './routes/auth/error'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthRegisterRouteImport } from './routes/auth/register'
 import { Route as FilesSplatRouteImport } from './routes/files.$'
@@ -199,6 +200,11 @@ const ApiUploadRoute = ApiUploadRouteImport.update({
   path: '/api/upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthErrorRoute = AuthErrorRouteImport.update({
+  id: '/error',
+  path: '/error',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 const AuthLoginRoute = AuthLoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -337,6 +343,7 @@ export interface FileRoutesByFullPath {
   '/api/$': typeof ApiSplatRoute
   '/api/download': typeof ApiDownloadRoute
   '/api/upload': typeof ApiUploadRoute
+  '/auth/error': typeof AuthErrorRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/files/$': typeof FilesSplatRoute
@@ -385,6 +392,7 @@ export interface FileRoutesByTo {
   '/api/$': typeof ApiSplatRoute
   '/api/download': typeof ApiDownloadRoute
   '/api/upload': typeof ApiUploadRoute
+  '/auth/error': typeof AuthErrorRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/files/$': typeof FilesSplatRoute
@@ -436,6 +444,7 @@ export interface FileRoutesById {
   '/api/$': typeof ApiSplatRoute
   '/api/download': typeof ApiDownloadRoute
   '/api/upload': typeof ApiUploadRoute
+  '/auth/error': typeof AuthErrorRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/register': typeof AuthRegisterRoute
   '/files/$': typeof FilesSplatRoute
@@ -488,6 +497,7 @@ export interface FileRouteTypes {
     | '/api/$'
     | '/api/download'
     | '/api/upload'
+    | '/auth/error'
     | '/auth/login'
     | '/auth/register'
     | '/files/$'
@@ -536,6 +546,7 @@ export interface FileRouteTypes {
     | '/api/$'
     | '/api/download'
     | '/api/upload'
+    | '/auth/error'
     | '/auth/login'
     | '/auth/register'
     | '/files/$'
@@ -586,6 +597,7 @@ export interface FileRouteTypes {
     | '/api/$'
     | '/api/download'
     | '/api/upload'
+    | '/auth/error'
     | '/auth/login'
     | '/auth/register'
     | '/files/$'
@@ -840,6 +852,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/error': {
+      id: '/auth/error'
+      path: '/error'
+      fullPath: '/auth/error'
+      preLoaderRoute: typeof AuthErrorRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
     '/auth/login': {
       id: '/auth/login'
       path: '/login'
@@ -991,11 +1010,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthRouteRouteChildren {
+  AuthErrorRoute: typeof AuthErrorRoute
   AuthLoginRoute: typeof AuthLoginRoute
   AuthRegisterRoute: typeof AuthRegisterRoute
 }
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
+  AuthErrorRoute: AuthErrorRoute,
   AuthLoginRoute: AuthLoginRoute,
   AuthRegisterRoute: AuthRegisterRoute,
 }
