@@ -207,7 +207,7 @@ export const SKILL_EDITS: ReadonlyMap<string, readonly Edit[]> = new Map<string,
       ],
       [
         "with a `model_url` returned by generation, export or upload",
-        "with a `model_url` returned by export or upload",
+        "with the URL an export or upload returned as its `model_url`",
       ],
       [
         " in one call: the `ai-models` skill's `references/3d.md` lists its clips. Use `generate_3d` for a mesh from a prompt or pictures when building one would take too long. Follow generation jobs with `job_status` using `endpoint_id` and `request_id`.",

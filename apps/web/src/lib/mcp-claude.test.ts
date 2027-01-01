@@ -209,15 +209,17 @@ describe("/mcp/claude", () => {
     }
   });
 
-  test("rewords only phrases /mcp still uses", async () => {
+  test("rewords phrases /mcp still uses, and serves none of them", async () => {
     const full = JSON.stringify(await listTools(handleMcpRequest));
+    const claude = JSON.stringify(await listTools(handleClaudeMcpRequest));
 
-    assert.deepStrictEqual(
-      REWORDED.map(([phrase]) => phrase).filter(
-        (phrase) => !full.includes(JSON.stringify(phrase).slice(1, -1)),
-      ),
-      [],
-    );
+    for (const [phrase, replacement] of REWORDED) {
+      const [before, now] = [phrase, replacement].map((text) => JSON.stringify(text).slice(1, -1));
+
+      assert.ok(full.includes(before ?? ""), `/mcp no longer says "${phrase}"`);
+      assert.ok(!claude.includes(before ?? ""), `/mcp/claude still says "${phrase}"`);
+      assert.ok(claude.includes(now ?? ""), `/mcp/claude does not say "${replacement}"`);
+    }
   });
 
   test("challenges for its own address, so Claude finds its own sign-in metadata", async () => {
@@ -252,12 +254,14 @@ describe("the skills at /mcp/claude", () => {
     for (const [path, edits] of SKILL_EDITS) {
       assert.ok(served.has(path), `${path} is not served`);
 
-      for (const [passage] of edits) {
+      for (const [passage, replacement] of edits) {
         assert.strictEqual(
           source.get(path)?.split(passage).length,
           2,
           `${path} changed: update its edit in claude-skill-edits.ts for "${passage}"`,
         );
+        assert.ok(served.get(path)?.includes(passage) === false, `${path} still has "${passage}"`);
+        assert.ok(served.get(path)?.includes(replacement) === true, `${path}: "${replacement}"`);
       }
     }
   });
