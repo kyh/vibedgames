@@ -7,7 +7,7 @@ import { cn } from "cn";
 
 import type { FeaturedGame } from "#/components/game/data.ts";
 import { featuredGames, gameUrl } from "#/components/game/data.ts";
-import { CARD, CardTile, Text } from "#/components/site/prose.tsx";
+import { CARD, CardTile, Table, Text } from "#/components/site/prose.tsx";
 import { SectionAction } from "#/components/site/section-action.tsx";
 import { reelReducer } from "#/components/site/showcase-reel.ts";
 import { CardGrid, SectionTitle, SitePage } from "#/components/site/site-page.tsx";
@@ -242,13 +242,17 @@ const Features = ({ features }: { features: Landing["features"] }) => (
         <Text text={features.intro} />
       </p>
     )}
-    <CardGrid columns={features.cards.length === 4 ? 4 : 3}>
-      {features.cards.map((card) => (
-        <CardTile key={card.title} card={card}>
-          {card.tools && <ToolChips tools={card.tools} />}
-        </CardTile>
-      ))}
-    </CardGrid>
+    {features.content.kind === "table" ? (
+      <Table block={features.content} />
+    ) : (
+      <CardGrid columns={4}>
+        {features.content.items.map((card) => (
+          <CardTile key={card.title} card={card}>
+            {card.tools && <ToolChips tools={card.tools} />}
+          </CardTile>
+        ))}
+      </CardGrid>
+    )}
   </Section>
 );
 

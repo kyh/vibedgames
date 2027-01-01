@@ -15,6 +15,20 @@ export interface Card {
   href?: string;
 }
 
+/** Rows of a table that belong together, under a heading that runs across it. A table of one kind of thing has one group and no heading. */
+export interface TableGroup {
+  title?: string;
+  rows: string[][];
+}
+
+/** A table: one group of rows, or several under headings of their own. */
+export interface TableBlock {
+  kind: "table";
+  caption: string;
+  head: string[];
+  groups: TableGroup[];
+}
+
 /**
  * Table cells are inline text like any other block's, one row per array; a
  * cell holds no line break, because a GFM pipe-table row cannot. A table's
@@ -26,7 +40,7 @@ export type Block =
   | { kind: "ul"; items: string[] }
   | { kind: "cards"; items: Card[] }
   | { kind: "points"; items: Point[] }
-  | { kind: "table"; caption: string; head: string[]; rows: string[][] }
+  | TableBlock
   | { kind: "code"; lang?: string; code: string };
 
 export interface Section {
@@ -57,16 +71,17 @@ export interface Doc {
 export const p: (text: string) => Block = (text) => ({ kind: "p", text });
 export const ul: (...items: string[]) => Block = (...items) => ({ items, kind: "ul" });
 
+export const groupedTable: (caption: string, head: string[], groups: TableGroup[]) => TableBlock = (
+  caption,
+  head,
+  groups,
+) => ({ caption, groups, head, kind: "table" });
+
 export const table: (caption: string, head: string[], ...rows: string[][]) => Block = (
   caption,
   head,
   ...rows
-) => ({
-  caption,
-  head,
-  kind: "table",
-  rows,
-});
+) => groupedTable(caption, head, [{ rows }]);
 
 /**
  * The anchor id of a section heading, by GitHub's heading-slug rule
@@ -155,11 +170,16 @@ export const blockToMarkdown = (block: Block, baseUrl: string) => {
   }
 
   if (block.kind === "table") {
-    return [
-      tableRow(block.head, baseUrl),
-      `| ${block.head.map(() => "---").join(" | ")} |`,
-      ...block.rows.map((row) => tableRow(row, baseUrl)),
-    ].join("\n");
+    return block.groups
+      .map(({ rows, title }) =>
+        [
+          ...(title === undefined ? [] : [`### ${title}`, ""]),
+          tableRow(block.head, baseUrl),
+          `| ${block.head.map(() => "---").join(" | ")} |`,
+          ...rows.map((row) => tableRow(row, baseUrl)),
+        ].join("\n"),
+      )
+      .join("\n\n");
   }
 
   return [`\`\`\`${block.lang ?? ""}`, block.code, "```"].join("\n");
@@ -224,7 +244,12 @@ export const docToText = (doc: Doc) => {
       }
 
       if (block.kind === "table") {
-        parts.push(...[block.head, ...block.rows].map((row) => row.map(stripInline).join("\t")));
+        for (const { rows, title } of block.groups) {
+          parts.push(
+            ...(title === undefined ? [] : [title]),
+            ...[block.head, ...rows].map((row) => row.map(stripInline).join("\t")),
+          );
+        }
       }
 
       if (block.kind === "code") {
