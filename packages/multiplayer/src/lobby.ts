@@ -1,5 +1,6 @@
 import { PartySocket } from "partysocket";
 
+import { avoidedRooms, seatInLobby } from "./seat.ts";
 import { defaultHost } from "./server.ts";
 import type { JsonValue } from "./types.ts";
 import { LOBBY_PARTY } from "./types.ts";
@@ -91,11 +92,18 @@ export const listRooms = async (options: LobbyOptions) => {
  * matching at once fill one room instead of each opening their own. Pass the
  * `maxPlayers` the client will connect with, so a new room counts as full
  * before its players arrive; then connect with that `room`, the same `lobby`
- * and `maxPlayers`.
+ * and `maxPlayers`. A tab that reloaded out of a room with `keepSeat` gets that
+ * room back while its seat is held, and one a host removed isn't sent back.
  */
 export const quickMatch = async (options: LobbyOptions & { maxPlayers?: number }) => {
+  const held = seatInLobby(options.host ?? defaultHost(), options.lobby);
+
+  if (held !== null) {
+    return held;
+  }
+
   const { room } = await ask(options, {
-    body: JSON.stringify({ maxPlayers: options.maxPlayers ?? null }),
+    body: JSON.stringify({ avoid: avoidedRooms(), maxPlayers: options.maxPlayers ?? null }),
     headers: { "content-type": "application/json" },
     method: "POST",
   });

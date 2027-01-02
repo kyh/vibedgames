@@ -21,6 +21,13 @@ import {
   quickMatch,
 } from "@vibedgames/multiplayer";
 
+import {
+  gameOf,
+  RELAY_BUDGET_BYTES,
+  RELAY_GAME_BUDGET_BYTES,
+  RELAY_METER,
+} from "../src/relay-budget.ts";
+
 const OUTPUT = path.join(
   import.meta.dirname,
   "..",
@@ -32,6 +39,7 @@ const OUTPUT = path.join(
 );
 
 const BuiltWorkerSchema = z.looseObject({
+  env: z.looseObject({}),
   manifest: z.object({
     mainModule: z.string(),
     modules: z.record(z.string(), z.object({ type: z.string() })),
@@ -76,6 +84,20 @@ before(async () => {
 after(async () => {
   await miniflare.dispose();
 });
+
+interface RelayMeters {
+  VgRelayMeter: {
+    getByName: (name: string) => {
+      spend: (game: string, bytes: number) => Promise<boolean>;
+    };
+  };
+}
+
+const relayMeter = async (name: string, server = miniflare) => {
+  const { VgRelayMeter } = await server.getBindings<RelayMeters>();
+
+  return VgRelayMeter.getByName(name);
+};
 
 let roomCounter = 0;
 
@@ -258,6 +280,8 @@ interface JsonRecord {
   [key: string]: JsonValue;
 }
 
+const isJsonNumber = (value: JsonValue | undefined): value is number => typeof value === "number";
+
 const isJsonString = (value: JsonValue | undefined): value is string =>
   Object.prototype.toString.call(value) === "[object String]";
 
@@ -271,6 +295,7 @@ const toRecord = (value: JsonValue | undefined) => {
 
 interface WireMessage {
   type: string;
+  n: number | null;
   data: JsonValue | undefined;
 }
 
@@ -282,7 +307,7 @@ const parseWireMessage = (raw: string) => {
     throw new Error(`message without a type: ${raw}`);
   }
 
-  return { data: record.data, type };
+  return { data: record.data, n: isJsonNumber(record.n) ? record.n : null, type };
 };
 
 class RawClient {
@@ -292,7 +317,7 @@ class RawClient {
   closeCode: number | null = null;
   private readonly ws: WebSocket;
 
-  constructor(room: string, params: Record<string, string>) {
+  constructor(room: string, params: Record<string, string>, host = worker.host) {
     const id = params._pk;
 
     if (id === undefined || id === "") {
@@ -306,7 +331,7 @@ class RawClient {
       Object.entries(withToken).filter(([, value]) => value !== ""),
     ).toString();
 
-    this.ws = new WebSocket(`ws://${worker.host}/parties/vg-server/${room}?${query}`);
+    this.ws = new WebSocket(`ws://${host}/parties/vg-server/${room}?${query}`);
     this.ws.addEventListener("close", (event) => {
       this.closed = true;
       this.closeCode = event.code;
@@ -862,6 +887,203 @@ test("a page that unloads (1001) leaves at once: nothing can reclaim its seat", 
   } finally {
     observer.destroy();
   }
+});
+
+const playersIn = async (room: string, count: number, label: string) => {
+  await eventually(async () => {
+    const { playerCount } = await roomInfo(room);
+
+    return playerCount === count;
+  }, label);
+};
+
+const openPage = async (room: string, seat: { _pk: string; _reconnectToken: string }) => {
+  const query = new URLSearchParams({ ...seat, _keepSeat: "1" });
+
+  const response = await miniflare.dispatchFetch(
+    `http://localhost/parties/vg-server/${room}?${query.toString()}`,
+    { headers: { Upgrade: "websocket" } },
+  );
+
+  const socket = response.webSocket;
+  assert.ok(socket, "upgraded");
+  socket.accept();
+
+  return {
+    send: (message: JsonRecord) => {
+      socket.send(JSON.stringify(message));
+    },
+    unload: () => {
+      socket.close(1001, "going away");
+    },
+  };
+};
+
+const resumed = (client: RawClient) => toRecord(client.received("sync")[0]).resumed;
+
+test("a page with keepSeat holds its seat through a reload, and hands on the host role at once", async () => {
+  const room = uniqueRoom("reload");
+  const seat = { _pk: `a-reload-${process.pid}`, _reconnectToken: `tok-reload-${process.pid}` };
+  const page = await openPage(room, seat);
+  const friend = connect(room);
+  let back: RawClient | null = null;
+
+  try {
+    await waitFor(() => admitted(friend), "friend admitted");
+    assert.equal(friend.hostId, seat._pk, "the page hosts");
+    page.send({ data: { score: 7 }, type: "player_state_patch" });
+    await waitFor(() => friend.players[seat._pk]?.state?.score === 7, "friend sees the score");
+
+    page.unload();
+    await waitFor(() => friend.isHost, "the host role moves on without waiting for the page");
+    assert.equal(friend.players[seat._pk]?.connected, false, "the seat is held, marked away");
+
+    const reloaded = new RawClient(room, { ...seat, _keepSeat: "1" });
+    back = reloaded;
+    await waitFor(() => reloaded.synced(), "the reloaded page is in");
+    assert.equal(resumed(reloaded), true);
+    await waitFor(() => friend.players[seat._pk]?.connected === true, "friend sees it back");
+    assert.equal(friend.players[seat._pk]?.state?.score, 7, "with its state");
+    assert.equal(friend.isHost, true, "as a guest");
+  } finally {
+    back?.close(1000);
+    friend.destroy();
+  }
+});
+
+test("a new match frees the seats of pages that are away, and only those", async () => {
+  const room = uniqueRoom("new-match");
+  const seat = { _pk: `away-${process.pid}`, _reconnectToken: `tok-away-${process.pid}` };
+  const blip = { _pk: `blip-${process.pid}`, _reconnectToken: `tok-blip-${process.pid}` };
+  const host = connect(room);
+  let back: RawClient | null = null;
+
+  try {
+    await waitFor(() => admitted(host), "host admitted");
+    const page = await openPage(room, seat);
+    const dropped = new RawClient(room, blip);
+    await waitFor(() => Object.keys(host.players).length === 3, "everyone in");
+    page.unload();
+    dropped.close(4000);
+    await waitFor(
+      () => [seat._pk, blip._pk].every((id) => host.players[id]?.connected === false),
+      "both away",
+    );
+
+    host.startMatch();
+    await waitFor(() => !(seat._pk in host.players), "the page's seat is freed");
+    assert.ok(blip._pk in host.players, "a dropped connection keeps its seat");
+
+    const reloaded = new RawClient(room, { ...seat, _keepSeat: "1" });
+    back = reloaded;
+    await waitFor(() => reloaded.synced(), "the reloaded page is in");
+    assert.equal(resumed(reloaded), false, "as a new player");
+  } finally {
+    back?.close(1000);
+    host.destroy();
+  }
+});
+
+test("a room everyone reloaded out of waits for them, and starts over for a newcomer", async () => {
+  await runInOrder([true, false], async (returns) => {
+    const room = uniqueRoom(`everyone-away-${returns}`);
+    const seat = { _pk: `solo-${process.pid}`, _reconnectToken: `tok-solo-${process.pid}` };
+    const page = await openPage(room, seat);
+    page.send({ data: [[["level"], 9]], type: "state_patch" });
+    page.unload();
+    await playersIn(room, 1, "the seat is held");
+
+    const next = new RawClient(room, returns ? seat : { _pk: `newcomer-${process.pid}` });
+
+    try {
+      await waitFor(() => next.synced(), "admitted");
+      const sync = toRecord(next.received("sync")[0]);
+      assert.deepEqual(sync.state, returns ? { level: 9 } : {});
+      assert.equal(sync.hostId, next.id);
+      assert.equal(Object.keys(toRecord(sync.players)).length, 1);
+    } finally {
+      next.close(1000);
+    }
+  });
+});
+
+test("a host kicks a player, who stays out until it asks again; a guest can't", async () => {
+  const room = uniqueRoom("kick");
+  const lobby = uniqueLobby("kick");
+  const host = connect(room, { lobby });
+  let guest: MultiplayerClient | null = null;
+  let again: MultiplayerClient | null = null;
+
+  try {
+    await waitFor(() => admitted(host), "host admitted");
+    const target = connect(room, { lobby });
+    guest = target;
+    await waitFor(() => admitted(target), "guest admitted");
+    const { playerId } = target;
+    assert.ok(playerId !== null && host.playerId !== null);
+
+    target.kick(host.playerId);
+    host.kick(playerId, { reason: "idle" });
+    await waitFor(() => target.connectionStatus === "removed", "the guest is out");
+    assert.deepEqual(target.removal, { banned: false, reason: "idle" });
+    await waitFor(() => !(playerId in host.players), "the host sees the seat free");
+    assert.equal(host.connectionStatus, "connected", "the guest's own kick did nothing");
+
+    const retry = connect(room, { lobby });
+    again = retry;
+    await waitFor(() => admitted(retry), "a kick is not a ban");
+  } finally {
+    guest?.destroy();
+    again?.destroy();
+    host.destroy();
+  }
+});
+
+test("a ban holds the browser, not the page, through a held seat and until the room empties", async () => {
+  const room = uniqueRoom("ban");
+  const browser = `browser-${process.pid}`;
+  const seat = { _pk: `troll-${process.pid}`, _reconnectToken: `tok-troll-${process.pid}` };
+  const fresh = { _browserId: browser, _pk: `troll-2-${process.pid}` };
+  const host = connect(room);
+
+  try {
+    await waitFor(() => admitted(host), "host admitted");
+    const troll = new RawClient(room, { ...seat, _browserId: browser });
+    await waitFor(() => seat._pk in host.players, "troll in");
+    troll.close(4000);
+    await waitFor(() => host.players[seat._pk]?.connected === false, "its seat is held");
+
+    host.kick(seat._pk, { ban: true });
+    await waitFor(() => !(seat._pk in host.players), "the held seat is freed");
+
+    await runInOrder([{ ...seat, _browserId: "another" }, fresh], async (params) => {
+      const retry = new RawClient(room, params);
+      await waitFor(() => retry.closed, "turned away");
+      assert.equal(retry.closeCode, 4003);
+      assert.deepEqual(retry.received("removed"), [{ banned: true, reason: null }]);
+      assert.equal(retry.synced(), false);
+    });
+  } finally {
+    host.destroy();
+  }
+
+  await playersIn(room, 0, "the room emptied");
+  const later = new RawClient(room, fresh);
+  await waitFor(() => later.synced(), "an emptied room forgets its bans");
+  later.close(1000);
+});
+
+test("quick match never sends a player back to a room it was told to avoid", async () => {
+  const lobby = uniqueLobby("avoid");
+  const first = await quickMatch({ host: worker.origin, lobby });
+
+  const response = await fetch(`${worker.origin}/parties/vg-lobby/${lobby}`, {
+    body: JSON.stringify({ avoid: [first], maxPlayers: null }),
+    method: "POST",
+  });
+
+  const { room } = z.object({ room: z.string() }).parse(await response.json());
+  assert.notEqual(room, first);
 });
 
 test("player state fans out as keyed deltas; a client with no reconnect token is refused", async () => {
@@ -1963,5 +2185,74 @@ test("quick match fills one room before opening another, and skips a locked one"
     for (const client of clients) {
       client.destroy();
     }
+  }
+});
+
+test("a server without the relay's keys says so, and the room plays over the socket", async () => {
+  const room = uniqueRoom("no-relay");
+  const talker = new RawClient(room, { _pk: `talker-${process.pid}` });
+  const listener = new RawClient(room, { _pk: `listener-${process.pid}` });
+
+  try {
+    await waitFor(() => talker.synced() && listener.synced(), "both in");
+    assert.equal(talker.received("sync")[0]?.relay, false);
+
+    talker.send({ data: { sdp: "v=0" }, type: "relay_offer" });
+    talker.send({ data: { event: "say", payload: 1 }, n: 7, type: "emit" });
+    await waitFor(() => listener.messages.some(({ type }) => type === "event"), "the event");
+    assert.equal(listener.messages.find(({ type }) => type === "event")?.n, 7);
+    assert.deepEqual(talker.received("relay_answer"), []);
+  } finally {
+    talker.close();
+    listener.close();
+  }
+});
+
+test("the relay's meter keeps a game to its share, and everyone to the whole budget", async () => {
+  const meter = await relayMeter("meter");
+  assert.equal(await meter.spend("one", 0), true);
+  assert.equal(await meter.spend("one", RELAY_GAME_BUDGET_BYTES), false);
+  assert.equal(await meter.spend("two", 1), true, "another game goes on");
+  assert.equal(await meter.spend("two", RELAY_BUDGET_BYTES), false);
+  assert.equal(await meter.spend("three", 0), false, "nothing is left for anyone");
+});
+
+test("only a page on vibedgames.com has a share of its own", () => {
+  assert.equal(gameOf("https://strikeforce.vibedgames.com"), "strikeforce");
+  assert.equal(gameOf("https://strikeforce.vibedgames.com.example.com"), "elsewhere");
+  assert.equal(gameOf("http://localhost:5173"), "elsewhere");
+  assert.equal(gameOf(null), "elsewhere");
+});
+
+test("past the relay's budget a player is told to do without, and the room plays on", async () => {
+  const key = { type: "text", value: "key" };
+
+  const config = MiniflareWorkerConfigBaseSchema.parse({
+    ...built,
+    env: { ...built.env, REALTIME_APP_ID: key, REALTIME_APP_TOKEN: key },
+    manifest: { mainModule: built.manifest.mainModule, modules },
+  });
+
+  const server = new Miniflare({ workers: [{ config }] });
+
+  try {
+    const { host } = await server.ready;
+    const room = uniqueRoom("spent");
+    const talker = new RawClient(room, { _pk: "talker" }, host);
+    const listener = new RawClient(room, { _pk: "listener" }, host);
+    await waitFor(() => talker.synced() && listener.synced(), "both in");
+    assert.equal(talker.received("sync")[0]?.relay, true);
+
+    const meter = await relayMeter(RELAY_METER, server);
+    await meter.spend(gameOf(null), RELAY_GAME_BUDGET_BYTES);
+    talker.send({ data: { sdp: "v=0" }, type: "relay_offer" });
+    await waitFor(() => talker.messages.some(({ type }) => type === "relay_close"), "no relay");
+
+    talker.send({ data: { event: "say", payload: 1 }, n: 7, type: "emit" });
+    await waitFor(() => listener.messages.some(({ type }) => type === "event"), "the event");
+    talker.close();
+    listener.close();
+  } finally {
+    await server.dispose();
   }
 });

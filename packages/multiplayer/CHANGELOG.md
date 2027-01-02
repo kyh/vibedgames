@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.5.0 — unreleased
+
+**Breaking: `connectionStatus` can be `"removed"`**, and a game that lists every
+status needs a case for it. Deploy the matching party server first.
+
+- `keepSeat`: a page reload keeps the player's seat for a minute, and the same
+  tab gets its player id, state and claims back. `client.resumed` says so. Off
+  by default: a game has to go on from the state it finds.
+- `client.startMatch()` (host only) frees the seats of pages that are away, so
+  a seat never carries over into a new match.
+- `client.kick(id, { ban, reason })` (host only). The removed client stops
+  dialing and reads why from `client.removal`.
+- `quickMatch` goes back to a held seat's room, and never to a room that removed
+  this tab.
+- **The relay**: on a connection that loses packets, positions and events no longer wait
+  for the resend. Everything a player sends the others also goes through Cloudflare's
+  Realtime SFU on an unordered channel, and whichever copy lands first is applied, once
+  and in order. Nothing to change in a game; `relay: false` turns it off. A server without
+  the relay's keys, or a browser without WebRTC, plays over the WebSocket as before, and so does a room whose relay allowance runs out
+  mid-match.
+- The interpolation delay covers 95% of the time, not 95% of the updates. A route that
+  delivers in bursts now gets enough delay in a game that reads state once a frame, where
+  each burst looked like one rare late update.
+- Shared-state, player-state and event messages carry a number (`n`), and `sync` says
+  whether the server has a relay (`relay`).
+
 ## 0.4.0 — 2026-12-30
 
 - `host` and `party` are optional everywhere: a game that leaves them out joins rooms on

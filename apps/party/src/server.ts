@@ -6,6 +6,9 @@ import type {
   ClaimMap,
   PlayerLimit,
   PlayerMap,
+  RelayAudience,
+  RelayChannel,
+  Removal,
   RoomInfo,
   RoomRules,
   ServerMessage,
@@ -13,16 +16,22 @@ import type {
 } from "@vibedgames/multiplayer";
 import {
   applyPatch,
+  BROWSER_ID_QUERY_PARAM,
   EVICTION_TIMEOUT_MS,
   findStructuralIssue,
   HOST_LIVENESS_TIMEOUT_MS,
   isLobbyName,
+  KEEP_SEAT_QUERY_PARAM,
+  MAX_BANS,
   MAX_CLAIM_KEY_LENGTH,
   MAX_CLAIM_TTL_MS,
   MAX_CLAIMS,
   MAX_INPUT_BYTES,
   MAX_INPUT_LEAD_TICKS,
+  MAX_KICK_REASON_CHARS,
   MAX_MESSAGE_BYTES,
+  MAX_RELAY_ITEM_CHARS,
+  MAX_RELAY_PEERS,
   MAX_ROOM_CAP,
   MAX_ROOM_META_CHARS,
   MAX_TICK_HISTORY,
@@ -32,14 +41,23 @@ import {
   RECONNECT_GRACE_MS,
   readPatch,
   RECONNECT_TOKEN_QUERY_PARAM,
+  REMOVED_CLOSE_CODE,
   RESERVED_CLAIM_KEYS,
   ROOM_CAP_QUERY_PARAM,
   ROOM_RULES_QUERY_PARAM,
+  SEAT_HOLD_MS,
+  withinLimits,
 } from "@vibedgames/multiplayer";
+
 import { getColorById } from "./color.ts";
 import type { RoomReport } from "./lobby.ts";
+import { openSession, RelaySwitch } from "./relay.ts";
+import type { RelayApp, RelayPeer } from "./relay.ts";
+import { gameOf, RELAY_METER } from "./relay-budget.ts";
 
 export { VgLobby } from "./lobby.ts";
+
+export { VgRelayMeter } from "./relay-meter.ts";
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
@@ -55,11 +73,20 @@ const isJsonNumber = (value: JsonValue | undefined): value is number => Number.i
 const asStateMap = (value: JsonValue | undefined) =>
   value instanceof Object && !Array.isArray(value) ? value : undefined;
 
+const MAX_RELAY_ASKS = 256;
+const RELAY_PACKET_OVERHEAD_BYTES = 120;
+
+type RelayRequest =
+  | { type: "relay_offer"; sdp: string }
+  | { type: "relay_ready" }
+  | { type: "relay_drop"; id: number };
+
 type IncomingMessage =
-  | { type: "state_patch"; data: JsonValue | undefined }
-  | { type: "player_state_patch"; data: JsonValue | undefined }
+  | { type: "state_patch"; data: JsonValue | undefined; n: number | undefined }
+  | { type: "player_state_patch"; data: JsonValue | undefined; n: number | undefined }
   | {
       type: "emit";
+      n: number | undefined;
       data: {
         event: string;
         payload: JsonValue;
@@ -75,6 +102,9 @@ type IncomingMessage =
   | { type: "clear_claims"; prefix: string }
   | { type: "input"; v: JsonValue; n: number | null }
   | { type: "room_info"; locked: boolean | null; meta: StateMap | null }
+  | { type: "kick"; id: string; ban: boolean; reason: string | null }
+  | { type: "start_match" }
+  | { type: "relay"; request: RelayRequest }
   | { type: "unrecognized" };
 
 const isClaimKey = (value: JsonValue | undefined): value is string =>
@@ -96,6 +126,26 @@ const decodeRoomInfo: (data: StateMap) => IncomingMessage = (data) => {
   const { locked } = data;
 
   return { locked: locked === true || locked === false ? locked : null, meta, type: "room_info" };
+};
+
+const decodeRelayOffer: (data: StateMap) => IncomingMessage = ({ sdp }) =>
+  isJsonString(sdp)
+    ? { request: { sdp, type: "relay_offer" }, type: "relay" }
+    : { type: "unrecognized" };
+
+const decodeRelayDrop: (data: StateMap) => IncomingMessage = ({ id }) =>
+  isJsonNumber(id)
+    ? { request: { id, type: "relay_drop" }, type: "relay" }
+    : { type: "unrecognized" };
+
+const decodeKick: (data: StateMap) => IncomingMessage = ({ ban, id, reason }) => {
+  if (!isJsonString(id)) {
+    return { type: "unrecognized" };
+  }
+
+  const words = isJsonString(reason) ? reason.slice(0, MAX_KICK_REASON_CHARS) : null;
+
+  return { ban: ban === true, id, reason: words, type: "kick" };
 };
 
 const decodeRoomMessage: (
@@ -151,6 +201,10 @@ const decodeRoomMessage: (
       return decodeRoomInfo(data);
     }
 
+    case "kick": {
+      return decodeKick(data);
+    }
+
     default: {
       return { type: "unrecognized" };
     }
@@ -166,6 +220,7 @@ const decodeIncoming: (raw: JsonValue) => IncomingMessage = (raw) => {
 
   const data = asStateMap(message.data);
   const { type } = message;
+  const n = isJsonNumber(message.n) ? message.n : undefined;
 
   if (!isJsonString(type)) {
     return { type: "unrecognized" };
@@ -174,7 +229,7 @@ const decodeIncoming: (raw: JsonValue) => IncomingMessage = (raw) => {
   switch (type) {
     case "state_patch":
     case "player_state_patch": {
-      return { data: message.data, type };
+      return { data: message.data, n, type };
     }
 
     case "emit": {
@@ -189,13 +244,27 @@ const decodeIncoming: (raw: JsonValue) => IncomingMessage = (raw) => {
           payload: data.payload ?? null,
           to: data.to,
         },
+        n,
         type: "emit",
       };
     }
 
     case "heartbeat":
-    case "pong": {
+    case "pong":
+    case "start_match": {
       return { type };
+    }
+
+    case "relay_ready": {
+      return { request: { type }, type: "relay" };
+    }
+
+    case "relay_offer": {
+      return decodeRelayOffer(data ?? {});
+    }
+
+    case "relay_drop": {
+      return decodeRelayDrop(data ?? {});
     }
 
     default: {
@@ -220,6 +289,10 @@ const decodeIncoming: (raw: JsonValue) => IncomingMessage = (raw) => {
  * - `token`: the client's secret reconnection token (query param), kept so a
  *   transport drop can park the seat in the grace map keyed by something only
  *   the owner knows. Never sent to peers.
+ * - `browser`: the random id the player's browser keeps, which a ban holds.
+ *   Never sent to peers.
+ * - `keep`: the client takes its seat back after a reload, so its page going
+ *   away holds the seat rather than freeing it.
  */
 interface Presence {
   id: string;
@@ -228,10 +301,20 @@ interface Presence {
   seenAt: number;
   aliveAt: number;
   token: string;
+  browser: string | null;
+  keep: boolean;
+  /** Whose relay budget this player's traffic comes out of. */
+  game: string;
+  /** The player's session on the SFU, and whether it is connected (`relay.ts`). */
+  relay?: { session: string; ready: boolean };
+  /** Requests this connection has made of the SFU, each a call to Cloudflare. */
+  relayAsks?: number;
 }
 
 interface GraceEntry {
   token: string;
+  browser: string | null;
+  page: boolean;
   id: string;
   color: string;
   hue: string;
@@ -285,6 +368,8 @@ const CAP_KEY = "cap";
 const RULES_KEY = "rules";
 const INFO_KEY = "info";
 const ROOM_KEY = "room";
+const BANS_KEY = "bans";
+const MAX_BROWSER_ID_LENGTH = 64;
 const GRACE_PREFIX = "grace:";
 
 const graceKey = (token: string) => `${GRACE_PREFIX}${token}`;
@@ -356,6 +441,12 @@ const readReconnectToken = (ctx: ConnectionContext) => {
   const raw = searchParam(ctx, RECONNECT_TOKEN_QUERY_PARAM);
 
   return raw !== null && raw !== "" && raw.length > 0 ? raw : null;
+};
+
+const readBrowserId = (ctx: ConnectionContext) => {
+  const raw = searchParam(ctx, BROWSER_ID_QUERY_PARAM);
+
+  return raw !== null && raw !== "" && raw.length <= MAX_BROWSER_ID_LENGTH ? raw : null;
 };
 
 const isRuleKey = (value: JsonValue | undefined): value is string =>
@@ -457,36 +548,12 @@ const readRoomRules = (ctx: ConnectionContext) => {
   return Object.keys(rules).length > 0 ? rules : null;
 };
 
-const withinLimits = (patch: StateMap, limits: Record<string, PlayerLimit> | undefined) => {
-  if (!limits) {
-    return true;
-  }
-
-  for (const [key, limit] of Object.entries(limits)) {
-    if (!(key in patch)) {
-      continue;
-    }
-
-    const value = patch[key];
-
-    if (!isJsonNumber(value)) {
-      return false;
-    }
-
-    if (
-      (limit.min !== undefined && value < limit.min) ||
-      (limit.max !== undefined && value > limit.max)
-    ) {
-      return false;
-    }
-  }
-
-  return true;
-};
-
 export class VgServer extends Server {
   private shared: StateMap = {};
   private readonly snapshots = new Map<string, StateMap>();
+  private readonly newest = new Map<string, number>();
+  private readonly relay = new RelaySwitch();
+  private readonly relaySpend = new Map<string, number>();
   private hostId: string | null = null;
   private hostTerm: string | null = null;
   private firstBackInherits = false;
@@ -496,6 +563,7 @@ export class VgServer extends Server {
   // WARNING: never use getConnections() here: partyserver drops a player when any socket of theirs closes, a replaced one included.
   private readonly seated = new Map<string, Connection<Presence>>();
   private grace = new Map<string, GraceEntry>();
+  private bans: string[] = [];
   private claims = new Map<string, Claim>();
   private readonly positions = new Map<string, { x: number; y: number }>();
   private readonly views = new Map<string, Map<string, boolean>>();
@@ -511,6 +579,7 @@ export class VgServer extends Server {
     this.cap = (await this.ctx.storage.get<number | null>(CAP_KEY)) ?? null;
     this.rules = (await this.ctx.storage.get<RoomRules | null>(RULES_KEY)) ?? null;
     this.info = (await this.ctx.storage.get<RoomInfo>(INFO_KEY)) ?? UNPUBLISHED;
+    this.bans = (await this.ctx.storage.get<string[]>(BANS_KEY)) ?? [];
     const room = await this.ctx.storage.get<RoomSnapshot>(ROOM_KEY);
 
     if (room) {
@@ -557,6 +626,7 @@ export class VgServer extends Server {
 
     if (id !== null && id !== previous) {
       this.revealAllTo(id);
+      this.ctx.waitUntil(this.openRelayToHost(id));
     }
   }
 
@@ -791,10 +861,20 @@ export class VgServer extends Server {
       return;
     }
 
+    const browser = readBrowserId(ctx);
+
+    if (this.isBanned(token, browser)) {
+      VgServer.turnOut(connection, { banned: true, reason: null });
+
+      return;
+    }
+
     const reclaimed = this.grace.get(token);
 
     if (reclaimed) {
       await this.consumeGrace(reclaimed);
+    } else if (this.sockets().length === 0 && [...this.grace.values()].every(({ page }) => page)) {
+      await this.freeAwaySeats();
     }
 
     const requestedCap = readRoomCap(ctx);
@@ -804,13 +884,7 @@ export class VgServer extends Server {
       return;
     }
 
-    if (this.cap === null && requestedCap !== null) {
-      await this.setCap(requestedCap);
-    }
-
-    if (this.rules === null) {
-      await this.setRules(readRoomRules(ctx) ?? {});
-    }
+    await this.adoptRoomOptions(ctx, requestedCap);
 
     this.ensureTicker();
 
@@ -819,9 +893,12 @@ export class VgServer extends Server {
 
     const presence: Presence = {
       aliveAt: now,
+      browser,
       color,
+      game: gameOf(ctx.request.headers.get("Origin")),
       hue,
       id: connection.id,
+      keep: searchParam(ctx, KEEP_SEAT_QUERY_PARAM) === "1",
       seenAt: now,
       token,
     };
@@ -834,16 +911,7 @@ export class VgServer extends Server {
     );
 
     if (reclaimed && reclaimed.id !== connection.id) {
-      this.snapshots.delete(reclaimed.id);
-      this.forgetPlayer(reclaimed.id);
-      this.transferClaims(reclaimed.id, connection.id);
-      const leftMessage: ServerMessage = { data: { id: reclaimed.id }, type: "player_left" };
-      this.broadcast(JSON.stringify(leftMessage), [connection.id]);
-
-      if (this.hostId === reclaimed.id) {
-        await this.setHostId(connection.id);
-        this.announceHost(connection.id);
-      }
+      await this.renameSeat(reclaimed.id, connection.id);
     }
 
     void this.scheduleSweep();
@@ -862,6 +930,8 @@ export class VgServer extends Server {
         hostTerm: this.hostTerm,
         info: this.info,
         players: this.players(),
+        relay: this.relayApp() !== null,
+        resumed: reclaimed !== undefined,
         state: this.shared,
         tick: this.tickSync(),
         time: now,
@@ -899,25 +969,14 @@ export class VgServer extends Server {
 
       switch (message.type) {
         case "player_state_patch": {
-          const patch = VgServer.parsePatch(sender, message.data, "player_state_patch");
-
-          if (patch === null) {
-            break;
-          }
-
-          if (!withinLimits(patch, this.rules?.limits)) {
-            console.warn(`Dropping out-of-bounds player_state_patch from ${sender.id}`);
-            break;
-          }
-
-          const next = { ...this.snapshots.get(sender.id), ...patch };
-          this.snapshots.set(sender.id, next);
-          this.relayPlayerState(sender, patch, next);
+          this.countRelay(sender, rawMessage.length);
+          this.handlePlayerPatch(sender, message.data, message.n);
           break;
         }
 
         case "state_patch": {
-          this.handleStatePatch(sender, message.data);
+          this.countRelay(sender, rawMessage.length);
+          this.handleStatePatch(sender, message.data, message.n);
           break;
         }
 
@@ -963,9 +1022,25 @@ export class VgServer extends Server {
           break;
         }
 
+        case "relay": {
+          await this.handleRelay(sender, message.request);
+          break;
+        }
+
+        case "kick": {
+          await this.handleKick(sender, message);
+          break;
+        }
+
+        case "start_match": {
+          await this.handleStartMatch(sender);
+          break;
+        }
+
         case "emit": {
           VgServer.touch(sender, true);
-          this.relayEvent(sender, message.data);
+          this.countRelay(sender, rawMessage.length, message.data.to !== undefined);
+          this.relayEvent(sender, message);
           break;
         }
 
@@ -985,7 +1060,241 @@ export class VgServer extends Server {
     }
   }
 
-  private handleStatePatch(sender: Connection<Presence>, data: JsonValue | undefined) {
+  private async adoptRoomOptions(ctx: ConnectionContext, requestedCap: number | null) {
+    if (this.cap === null && requestedCap !== null) {
+      await this.setCap(requestedCap);
+    }
+
+    if (this.rules === null) {
+      await this.setRules(readRoomRules(ctx) ?? {});
+    }
+  }
+
+  private isBanned(token: string, browser: string | null) {
+    return this.bans.includes(token) || (browser !== null && this.bans.includes(browser));
+  }
+
+  private async renameSeat(from: string, to: string) {
+    this.snapshots.delete(from);
+    this.forgetPlayer(from);
+    this.transferClaims(from, to);
+    const leftMessage: ServerMessage = { data: { id: from }, type: "player_left" };
+    this.broadcast(JSON.stringify(leftMessage), [to]);
+
+    if (this.hostId === from) {
+      await this.setHostId(to);
+      this.announceHost(to);
+    }
+  }
+
+  private relayApp() {
+    const { REALTIME_APP_ID: id, REALTIME_APP_TOKEN: token } = this.env;
+
+    return id && token ? ({ id, token } satisfies RelayApp) : null;
+  }
+
+  private static setRelay(connection: Connection<Presence>, relay: Presence["relay"]) {
+    if (connection.state) {
+      connection.setState({ ...connection.state, relay });
+    }
+  }
+
+  private relayPeers(id: string) {
+    return this.sockets().flatMap((connection) =>
+      connection.id !== id && connection.state?.relay?.ready === true
+        ? [{ player: connection.id, session: connection.state.relay.session } satisfies RelayPeer]
+        : [],
+    );
+  }
+
+  private relaySessionOf(id: string) {
+    const relay = this.connectionOf(id)?.state?.relay;
+
+    return relay?.ready === true ? relay.session : null;
+  }
+
+  private async openRelayTo(
+    player: string,
+    session: string,
+    speakers: RelayPeer[],
+    audiences: RelayAudience[] = player === this.hostId ? ["all", "host"] : ["all"],
+  ) {
+    const app = this.relayApp();
+
+    if (app === null || speakers.length === 0) {
+      return;
+    }
+
+    await runInOrder(audiences, async (audience) => {
+      this.announceRelay(player, await this.relay.subscribe(app, session, speakers, audience));
+    });
+  }
+
+  private announceRelay(player: string, data: RelayChannel[]) {
+    const connection = this.connectionOf(player);
+
+    if (connection && data.length > 0) {
+      const message: ServerMessage = { data, type: "relay_open" };
+      VgServer.sendTo(connection, JSON.stringify(message));
+    }
+  }
+
+  private async handleRelay(sender: Connection<Presence>, request: RelayRequest) {
+    const app = this.relayApp();
+    const session = sender.state?.relay?.session;
+    const asks = (sender.state?.relayAsks ?? 0) + 1;
+
+    if (app === null || !sender.state || asks > MAX_RELAY_ASKS) {
+      return;
+    }
+
+    sender.setState({ ...sender.state, relayAsks: asks });
+
+    if (request.type === "relay_offer") {
+      await this.handleRelayOffer(app, sender, request.sdp);
+    } else if (request.type === "relay_ready") {
+      await this.handleRelayReady(app, sender);
+    } else if (session !== undefined) {
+      await this.relay.drop(app, session, request.id);
+    }
+  }
+
+  private countRelay(sender: Connection<Presence>, size: number, toHost = false) {
+    if (sender.state?.relay?.ready !== true || size > MAX_RELAY_ITEM_CHARS) {
+      return;
+    }
+
+    const peers = this.relayPeers(sender.id).length;
+    const near = sender.id === this.hostId ? peers : Math.min(peers, MAX_RELAY_PEERS);
+    const readers = toHost ? Math.min(near, 1) : near;
+    const { game } = sender.state;
+    const bytes = readers * (size + RELAY_PACKET_OVERHEAD_BYTES);
+    this.relaySpend.set(game, (this.relaySpend.get(game) ?? 0) + bytes);
+  }
+
+  private async mayRelay(game: string, bytes: number) {
+    return await this.env.VgRelayMeter.getByName(RELAY_METER).spend(game, bytes);
+  }
+
+  private async settleRelay() {
+    const spent = [...this.relaySpend];
+    this.relaySpend.clear();
+
+    await runInOrder(spent, async ([game, bytes]) => {
+      try {
+        if (!(await this.mayRelay(game, bytes))) {
+          this.closeRelayFor(game);
+        }
+      } catch (error) {
+        console.warn("Relay traffic not counted yet", error);
+        this.relaySpend.set(game, (this.relaySpend.get(game) ?? 0) + bytes);
+      }
+    });
+  }
+
+  private closeRelayFor(game: string) {
+    const message = JSON.stringify({ type: "relay_close" } satisfies ServerMessage);
+
+    for (const connection of this.sockets()) {
+      if (connection.state?.relay !== undefined && connection.state.game === game) {
+        VgServer.setRelay(connection, undefined);
+        VgServer.sendTo(connection, message);
+      }
+    }
+  }
+
+  private async handleRelayOffer(app: RelayApp, sender: Connection<Presence>, offer: string) {
+    if (!sender.state || !(await this.mayRelay(sender.state.game, 0))) {
+      const refusal: ServerMessage = { type: "relay_close" };
+      VgServer.sendTo(sender, JSON.stringify(refusal));
+
+      return;
+    }
+
+    const { answer, session } = await openSession(app, offer);
+    VgServer.setRelay(sender, { ready: false, session });
+    const message: ServerMessage = { data: { sdp: answer }, type: "relay_answer" };
+    VgServer.sendTo(sender, JSON.stringify(message));
+  }
+
+  private async handleRelayReady(app: RelayApp, sender: Connection<Presence>) {
+    const relay = sender.state?.relay;
+
+    if (relay === undefined || relay.ready) {
+      return;
+    }
+
+    const { session } = relay;
+    this.announceRelay(sender.id, await this.relay.publish(app, session));
+    const peers = this.relayPeers(sender.id);
+    VgServer.setRelay(sender, { ready: true, session });
+
+    const near =
+      peers.length < MAX_RELAY_PEERS || sender.id === this.hostId
+        ? peers
+        : peers.filter(({ player }) => player === this.hostId);
+
+    await Promise.all([
+      this.openRelayTo(sender.id, session, near),
+      ...near.map(async (peer) => {
+        await this.openRelayTo(peer.player, peer.session, [{ player: sender.id, session }]);
+      }),
+    ]);
+  }
+
+  private async openRelayToHost(host: string) {
+    const session = this.relaySessionOf(host);
+
+    try {
+      if (session !== null) {
+        const peers = this.relayPeers(host);
+        const crowded = peers.length > MAX_RELAY_PEERS;
+
+        await this.openRelayTo(host, session, peers, crowded ? ["all", "host"] : ["host"]);
+      }
+    } catch (error) {
+      console.warn("Relay not opened to the new host", error);
+    }
+  }
+
+  private async handleStartMatch(sender: Connection<Presence>) {
+    if (sender.id === this.hostId) {
+      await this.freeAwaySeats();
+    }
+  }
+
+  private handlePlayerPatch(
+    sender: Connection<Presence>,
+    data: JsonValue | undefined,
+    n: number | undefined,
+  ) {
+    const patch = VgServer.parsePatch(sender, data, "player_state_patch");
+
+    if (patch === null) {
+      return;
+    }
+
+    if (!withinLimits(patch, this.rules?.limits)) {
+      console.warn(`Dropping out-of-bounds player_state_patch from ${sender.id}`);
+
+      return;
+    }
+
+    const next = { ...this.snapshots.get(sender.id), ...patch };
+    this.snapshots.set(sender.id, next);
+
+    if (n !== undefined) {
+      this.newest.set(sender.id, n);
+    }
+
+    this.relayPlayerState(sender, patch, next, n);
+  }
+
+  private handleStatePatch(
+    sender: Connection<Presence>,
+    data: JsonValue | undefined,
+    n: number | undefined,
+  ) {
     if (sender.id !== this.hostId) {
       const echo: ServerMessage = { data: [[[], this.shared]], type: "state_patch" };
       sender.send(JSON.stringify(echo));
@@ -1006,7 +1315,7 @@ export class VgServer extends Server {
     }
 
     this.shared = applyPatch(this.shared, ops);
-    const relayed: ServerMessage = { data: ops, type: "state_patch" };
+    const relayed: ServerMessage = { data: ops, n, type: "state_patch" };
     this.broadcast(JSON.stringify(relayed), [sender.id]);
     this.markRoomDirty();
   }
@@ -1026,6 +1335,58 @@ export class VgServer extends Server {
     this.listSoon();
   }
 
+  private static turnOut(connection: Connection<Presence>, removal: Removal) {
+    const message: ServerMessage = { data: removal, type: "removed" };
+    VgServer.sendTo(connection, JSON.stringify(message));
+    connection.close(REMOVED_CLOSE_CODE, removal.banned ? "banned" : "kicked");
+  }
+
+  private async handleKick(
+    sender: Connection<Presence>,
+    { ban, id, reason }: Extract<IncomingMessage, { type: "kick" }>,
+  ) {
+    if (sender.id !== this.hostId || id === sender.id) {
+      return;
+    }
+
+    const connection = this.connectionOf(id);
+    const held = this.graceById(id);
+    const target = connection?.state ?? held;
+
+    if (!target) {
+      return;
+    }
+
+    if (ban) {
+      // WARNING: two tabs of one browser share its id, so a ban must never hold the host's own.
+      const browser = target.browser === sender.state?.browser ? null : target.browser;
+      const added = browser === null ? [target.token] : [target.token, browser];
+      this.bans = [...this.bans, ...added].slice(-MAX_BANS * 2);
+      await this.ctx.storage.put(BANS_KEY, this.bans);
+    }
+
+    if (connection) {
+      await this.removePlayer(connection);
+      VgServer.turnOut(connection, { banned: ban, reason });
+    } else if (held) {
+      await this.freeSeat(held);
+    }
+  }
+
+  private async freeSeat(entry: GraceEntry) {
+    await this.consumeGrace(entry);
+    await this.announceDeparture(entry.id);
+  }
+
+  private async freeAwaySeats() {
+    await runInOrder(
+      [...this.grace.values()].filter(({ page }) => page),
+      async (entry) => {
+        await this.freeSeat(entry);
+      },
+    );
+  }
+
   private listSoon() {
     if (this.rules?.lobby === undefined || this.lobbyTimer !== null) {
       return;
@@ -1036,12 +1397,14 @@ export class VgServer extends Server {
       const lobby = this.rules?.lobby;
 
       if (lobby !== undefined) {
-        this.tellLobby(lobby, {
+        const report = {
           capacity: this.cap,
           locked: this.info.locked,
           meta: this.info.meta,
           players: this.playerCount(),
-        });
+        };
+
+        this.tellLobby(lobby, this.sockets().length === 0 ? null : report);
       }
     }, LOBBY_REPORT_DEBOUNCE_MS);
   }
@@ -1062,10 +1425,11 @@ export class VgServer extends Server {
 
   private relayEvent(
     sender: Connection<Presence>,
-    data: Extract<IncomingMessage, { type: "emit" }>["data"],
+    { data, n }: Extract<IncomingMessage, { type: "emit" }>,
   ) {
     const eventMessage: ServerMessage = {
       data: { event: data.event, from: sender.id, payload: data.payload },
+      n,
       type: "event",
     };
 
@@ -1148,7 +1512,8 @@ export class VgServer extends Server {
     this.viewOf(recipient.id).set(subject, true);
 
     const state: ServerMessage = {
-      data: { id: subject, state: this.snapshots.get(subject) ?? {} },
+      data: { id: subject, state: this.snapshots.get(subject) ?? {}, whole: true },
+      n: this.newest.get(subject),
       type: "player_state",
     };
 
@@ -1187,9 +1552,15 @@ export class VgServer extends Server {
     }
   }
 
-  private relayPlayerState(sender: Connection<Presence>, patch: StateMap, next: StateMap) {
+  private relayPlayerState(
+    sender: Connection<Presence>,
+    patch: StateMap,
+    next: StateMap,
+    n: number | undefined,
+  ) {
     const delta = JSON.stringify({
       data: { id: sender.id, state: patch },
+      n,
       type: "player_state",
     } satisfies ServerMessage);
 
@@ -1232,6 +1603,7 @@ export class VgServer extends Server {
 
   private forgetPlayer(id: string) {
     this.positions.delete(id);
+    this.newest.delete(id);
     this.views.delete(id);
 
     for (const view of this.views.values()) {
@@ -1529,13 +1901,16 @@ export class VgServer extends Server {
   }
 
   async onClose(connection: Connection<Presence>, code: number) {
-    if (code === 1000 || code === 1001) {
+    await this.settleRelay();
+    const pageGone = code === 1001;
+
+    if (code === 1000 || (pageGone && connection.state?.keep !== true)) {
       await this.removePlayer(connection);
 
       return;
     }
 
-    await this.departPlayer(connection);
+    await this.departPlayer(connection, pageGone);
   }
 
   /**
@@ -1546,14 +1921,14 @@ export class VgServer extends Server {
    * the room cap. An errored transport is exactly what grace exists for.
    */
   async onError(connection: Connection<Presence>) {
-    await this.departPlayer(connection);
+    await this.departPlayer(connection, false);
   }
 
   private unseat(connection: Connection<Presence>) {
     return this.seated.get(connection.id) === connection && this.seated.delete(connection.id);
   }
 
-  private async departPlayer(connection: Connection<Presence>) {
+  private async departPlayer(connection: Connection<Presence>, page: boolean) {
     const presence = connection.state;
 
     if (!presence || !this.unseat(connection)) {
@@ -1564,11 +1939,13 @@ export class VgServer extends Server {
     const { token } = presence;
 
     const entry: GraceEntry = {
+      browser: presence.browser,
       color: presence.color,
       disconnectedAt: now,
-      expiresAt: now + RECONNECT_GRACE_MS,
+      expiresAt: now + (presence.keep ? SEAT_HOLD_MS : RECONNECT_GRACE_MS),
       hue: presence.hue,
       id: connection.id,
+      page,
       state: this.snapshots.get(connection.id) ?? {},
       token,
     };
@@ -1586,6 +1963,14 @@ export class VgServer extends Server {
 
     this.broadcast(JSON.stringify(droppedMessage), [connection.id]);
 
+    const next = this.nextHost();
+
+    if (page && this.hostId === connection.id && next !== null) {
+      await this.setHostId(next);
+      this.announceHost(next);
+    }
+
+    this.listSoon();
     await this.scheduleSweep();
   }
 
@@ -1600,6 +1985,7 @@ export class VgServer extends Server {
    */
   async onAlarm() {
     this.listSoon();
+    await this.settleRelay();
     const now = Date.now();
     const pingMessage = JSON.stringify({ type: "ping" } satisfies ServerMessage);
     const stale: Connection<Presence>[] = [];
@@ -1631,8 +2017,7 @@ export class VgServer extends Server {
     const lapsed = [...this.grace.values()].filter((entry) => entry.expiresAt <= now);
 
     await runInOrder(lapsed, async (entry) => {
-      await this.consumeGrace(entry);
-      await this.announceDeparture(entry.id);
+      await this.freeSeat(entry);
     });
 
     this.expireClaims(now);
@@ -1717,6 +2102,18 @@ export class VgServer extends Server {
     await this.announceDeparture(connection.id);
   }
 
+  private nextHost() {
+    let next: string | null = null;
+
+    for (const { id, state } of this.sockets()) {
+      if (state && (next === null || id < next)) {
+        next = id;
+      }
+    }
+
+    return next;
+  }
+
   private async announceDeparture(id: string) {
     this.snapshots.delete(id);
     this.forgetPlayer(id);
@@ -1729,30 +2126,17 @@ export class VgServer extends Server {
 
     this.broadcast(JSON.stringify(leftMessage), [id]);
 
-    let firstRemaining: string | null = null;
-    let remainingCount = 0;
-
-    for (const other of this.sockets()) {
-      if (other.id === id || !other.state) {
-        continue;
-      }
-
-      remainingCount += 1;
-
-      if (firstRemaining === null || other.id < firstRemaining) {
-        firstRemaining = other.id;
-      }
-    }
+    const next = this.nextHost();
 
     if (this.hostId === id) {
-      await this.setHostId(firstRemaining);
+      await this.setHostId(next);
 
-      if (firstRemaining !== null && firstRemaining !== "") {
-        this.announceHost(firstRemaining);
+      if (next !== null) {
+        this.announceHost(next);
       }
     }
 
-    if (remainingCount === 0 && this.grace.size === 0) {
+    if (next === null && this.grace.size === 0) {
       const lobby = this.rules?.lobby;
 
       if (lobby !== undefined) {
@@ -1769,6 +2153,7 @@ export class VgServer extends Server {
       await this.setInfo(UNPUBLISHED);
       this.shared = {};
       this.claims.clear();
+      this.bans = [];
       this.positions.clear();
       this.views.clear();
       this.stopTicker();
@@ -1779,7 +2164,7 @@ export class VgServer extends Server {
       }
 
       this.hostTerm = null;
-      await this.ctx.storage.delete([ROOM_KEY, HOST_TERM_KEY]);
+      await this.ctx.storage.delete([ROOM_KEY, HOST_TERM_KEY, BANS_KEY]);
       this.roomPersisted = false;
     } else {
       this.listSoon();

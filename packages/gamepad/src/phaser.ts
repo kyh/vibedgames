@@ -5,7 +5,18 @@ import { VirtualGamepad } from "./core.ts";
 import { preShow, safeAreaInset } from "./safe-area.ts";
 import { screenSpacePosition, screenSpaceTransform } from "./screen-space.ts";
 import type { ScreenSpaceTransform } from "./screen-space.ts";
-import type { AimState, StickState, VirtualGamepadOptions, VisibilityPolicy } from "./types.ts";
+import type {
+  StickLayout,
+  TouchStickState,
+  VirtualGamepadOptions,
+  VisibilityPolicy,
+} from "./types.ts";
+
+/** How one stick looks. */
+export interface PhaserStickStyle {
+  /** Knob color. Default: the overlay's tint. */
+  tint?: number;
+}
 
 export interface PhaserGamepadRenderOptions {
   /** Render depth of the overlay Graphics (default 95 — above the world,
@@ -19,15 +30,17 @@ export interface PhaserGamepadRenderOptions {
   /** Button label face, to match the game's own. `size` in game px fixes it for
    *  a pixel font; without one it follows the button's radius. */
   label?: { fontFamily: string; size?: number };
+  /** Looks by stick id, or `false` for a stick that is never drawn. */
+  sticks?: Record<string, PhaserStickStyle | false>;
 }
 
 export type PhaserGamepadOptions = VirtualGamepadOptions & {
-  /** Extra simultaneous pointers to register. Defaults to one per button plus
-   *  two for the stick + a spare, so simultaneous holds are never dropped. */
+  /** Extra simultaneous pointers to register. Defaults to one per button and
+   *  stick plus a spare, so simultaneous holds are never dropped. */
   extraPointers?: number;
-  /** When the overlay renders: "touch" after the first touch (default),
-   *  "coarse" pre-shown on touch-capable devices so fixed buttons are
-   *  discoverable, or "always". */
+  /** When the overlay renders: "coarse" pre-shown on phones and tablets so the
+   *  stick and buttons are discoverable (default), "touch" after the first
+   *  touch, or "always". */
   visible?: VisibilityPolicy;
   /** Built-in Graphics renderer config, or `false` to render it yourself from
    *  the exposed `pad`. */
@@ -42,16 +55,14 @@ export interface PhaserGamepad {
   readonly pad: VirtualGamepad;
   /** True once any touch has been seen this session (stays true). */
   readonly isTouch: boolean;
-  /** Current stick reading. */
-  getStick: () => StickState;
+  /** A stick's reading, by default the first stick's. */
+  getStick: (id?: string) => TouchStickState;
+  /** How a stick was held when its finger lifted this frame, else null. */
+  releasedStick: (id?: string) => TouchStickState | null;
   isButtonDown: (id: string) => boolean;
   /** Edge-triggered press since last `update()` (tap = one action). */
   justPressed: (id: string) => boolean;
   justReleased: (id: string) => boolean;
-  /** An aim button's live drag (see `ButtonOptions.aim`). */
-  getAim: (id: string) => AimState;
-  /** The drag an aim button had when released this frame, else null. */
-  releasedAim: (id: string) => AimState | null;
   /** Recolor the knob + buttons (e.g. to the local player's color). */
   setTint: (color: number) => void;
   /** Hide the overlay regardless of `visible` policy — e.g. behind a start
@@ -85,25 +96,64 @@ export const cameraView = (camera: Phaser.Cameras.Scene2D.Camera) => {
   };
 };
 
+interface Label {
+  key: string;
+  text: string;
+  x: number;
+  y: number;
+  radius: number;
+  strong: boolean;
+}
+
+const labelsOf = (pad: VirtualGamepad, sticks: StickLayout[]) => {
+  const out: Label[] = [];
+
+  for (const b of pad.getButtonLayout()) {
+    if (!b.rest && b.label !== undefined && b.label !== "") {
+      out.push({
+        key: `b:${b.id}`,
+        radius: b.radius,
+        strong: b.pressed,
+        text: b.label,
+        x: b.x,
+        y: b.y,
+      });
+    }
+  }
+
+  for (const s of sticks) {
+    if (s.label !== undefined && s.label !== "") {
+      out.push({
+        key: `s:${s.id}`,
+        radius: s.knobRadius,
+        strong: s.active,
+        text: s.label,
+        x: s.knobX,
+        y: s.knobY,
+      });
+    }
+  }
+
+  return out;
+};
+
 const syncLabels = (
   scene: Phaser.Scene,
   gfx: Phaser.GameObjects.Graphics,
-  pad: VirtualGamepad,
-  labels: Map<string, Phaser.GameObjects.Text>,
-  show: boolean,
+  labels: Label[],
+  texts: Map<string, Phaser.GameObjects.Text>,
   pin: ScreenSpaceTransform,
   face: PhaserGamepadRenderOptions["label"],
 ) => {
-  for (const b of pad.getButtonLayout()) {
-    if (b.rest || b.label === undefined || b.label === "") {
-      continue;
-    }
+  const shown = new Set<string>();
 
-    let text = labels.get(b.id);
+  for (const { key, radius, strong, text: content, x, y } of labels) {
+    shown.add(key);
+    let text = texts.get(key);
 
     if (!text) {
       text = scene.add
-        .text(0, 0, b.label, {
+        .text(0, 0, content, {
           color: "#ffffff",
           fontFamily: face?.fontFamily ?? "system-ui, sans-serif",
           fontStyle: face ? "normal" : "600",
@@ -111,54 +161,39 @@ const syncLabels = (
         .setOrigin(0.5)
         .setScrollFactor(0)
         .setDepth(gfx.depth + 1);
-      labels.set(b.id, text);
+      texts.set(key, text);
     }
 
-    text.setVisible(show);
-
-    if (!show) {
-      continue;
-    }
-
-    const at = screenSpacePosition(pin, b.x, b.y);
+    const at = screenSpacePosition(pin, x, y);
     text.setPosition(at.x, at.y).setRotation(pin.rotation).setScale(pin.scale);
-    text.setFontSize(face?.size ?? Math.round(b.radius * 0.42));
-    text.setAlpha(b.pressed ? 1 : 0.75);
+    text.setFontSize(face?.size ?? Math.round(radius * 0.42));
+    text.setAlpha(strong ? 1 : 0.75);
+  }
+
+  for (const [key, text] of texts) {
+    text.setVisible(shown.has(key));
   }
 };
 
-const drawGamepad = (g: Phaser.GameObjects.Graphics, pad: VirtualGamepad, tint: number) => {
-  const geom = pad.getStickGeometry();
-  const stick = pad.getStick();
+const drawStick = (g: Phaser.GameObjects.Graphics, stick: StickLayout, tint: number) => {
+  const { x, y, baseRadius, deadZone, knobX, knobY, knobRadius } = stick;
+  const fade = stick.active ? 1 : 0.75;
+  g.fillStyle(0xff_ff_ff, 0.05 * fade).fillCircle(x, y, baseRadius);
+  g.lineStyle(5, 0x00_00_00, 0.28 * fade).strokeCircle(x, y, baseRadius);
+  g.lineStyle(2, 0xff_ff_ff, 0.4 * fade).strokeCircle(x, y, baseRadius);
 
-  if (geom && stick.active) {
-    const { radius, deadZone, knobRadius } = geom;
-    const ax = stick.anchorX;
-    const ay = stick.anchorY;
-    const clamped = Math.min(stick.distance, radius);
-    const kx = stick.distance > 0.001 ? ax + (stick.dx / stick.distance) * clamped : ax;
-    const ky = stick.distance > 0.001 ? ay + (stick.dy / stick.distance) * clamped : ay;
-    g.fillStyle(0xff_ff_ff, 0.05).fillCircle(ax, ay, radius);
-    g.lineStyle(2, 0xff_ff_ff, 0.2).strokeCircle(ax, ay, radius);
-    g.fillStyle(0xff_ff_ff, 0.12).fillCircle(ax, ay, deadZone);
-    g.fillStyle(tint, 0.22).fillCircle(kx, ky, knobRadius);
-    g.lineStyle(2, tint, 0.85).strokeCircle(kx, ky, knobRadius);
+  if (stick.active) {
+    g.fillStyle(0xff_ff_ff, 0.12).fillCircle(x, y, deadZone);
   }
 
+  g.fillStyle(tint, 0.22 * fade).fillCircle(knobX, knobY, knobRadius);
+  g.lineStyle(5, 0x00_00_00, 0.28 * fade).strokeCircle(knobX, knobY, knobRadius);
+  g.lineStyle(2, tint, 0.85 * fade).strokeCircle(knobX, knobY, knobRadius);
+};
+
+const drawButtons = (g: Phaser.GameObjects.Graphics, pad: VirtualGamepad, tint: number) => {
   for (const b of pad.getButtonLayout()) {
     if (b.rest) {
-      continue;
-    }
-
-    if (b.aim?.active === true) {
-      const { radius, dx, dy } = b.aim;
-      const d = Math.hypot(dx, dy);
-      const k = d > radius ? radius / d : 1;
-      g.fillStyle(0xff_ff_ff, 0.05).fillCircle(b.x, b.y, radius + b.radius * 0.5);
-      g.lineStyle(2, 0xff_ff_ff, 0.2).strokeCircle(b.x, b.y, radius + b.radius * 0.5);
-      g.fillStyle(tint, 0.3).fillCircle(b.x + dx * k, b.y + dy * k, b.radius * 0.6);
-      g.lineStyle(2, tint, 0.95).strokeCircle(b.x + dx * k, b.y + dy * k, b.radius * 0.6);
-
       continue;
     }
 
@@ -172,7 +207,7 @@ const drawGamepad = (g: Phaser.GameObjects.Graphics, pad: VirtualGamepad, tint: 
 /**
  * Wire a {@link VirtualGamepad} to a Phaser scene: registers extra pointers,
  * forwards touch events (mouse is ignored so a desktop game keeps its own
- * cursor controls), and draws a screen-fixed joystick + buttons overlay.
+ * cursor controls), and draws a screen-fixed overlay of the sticks and buttons.
  *
  * The overlay is hit-tested in canvas pixels, so it is also *drawn* in canvas
  * pixels: every frame it counters the main camera's zoom and roll (see
@@ -196,12 +231,15 @@ export const attachVirtualGamepad: (
 ) => PhaserGamepad = (scene, options = {}) => {
   const pad = new VirtualGamepad(options);
   let isTouch = false;
-  const policy = options.visible ?? "touch";
+  const policy = options.visible ?? "coarse";
   const renderOpts = options.render === false ? null : (options.render ?? {});
   let tint = renderOpts?.tint ?? 0xff_ff_ff;
   let visible = true;
 
-  scene.input.addPointer(options.extraPointers ?? Math.max(2, (options.buttons?.length ?? 0) + 2));
+  scene.input.addPointer(
+    options.extraPointers ??
+      Math.max(2, (options.buttons?.length ?? 0) + (options.sticks?.length ?? 1) + 1),
+  );
 
   const syncViewport = () => {
     const { width, height } = scene.scale;
@@ -239,7 +277,11 @@ export const attachVirtualGamepad: (
   };
 
   const onUp = (p: Phaser.Input.Pointer) => {
-    pad.pointerUp(p.id);
+    if (p.wasCanceled) {
+      pad.pointerCancel(p.id);
+    } else {
+      pad.pointerUp(p.id);
+    }
   };
 
   scene.input.on(Input.Events.POINTER_DOWN, onDown);
@@ -267,11 +309,20 @@ export const attachVirtualGamepad: (
     gfx.clear();
     const show = visible && (isTouch || preShow(policy));
 
-    if (show) {
-      drawGamepad(gfx, pad, tint);
+    const sticks = show
+      ? pad.getStickLayout().filter((stick) => renderOpts?.sticks?.[stick.id] !== false)
+      : [];
+
+    for (const stick of sticks) {
+      const style = renderOpts?.sticks?.[stick.id];
+      drawStick(gfx, stick, (style === false ? undefined : style?.tint) ?? tint);
     }
 
-    syncLabels(scene, gfx, pad, labels, show, pin, renderOpts?.label);
+    if (show) {
+      drawButtons(gfx, pad, tint);
+    }
+
+    syncLabels(scene, gfx, show ? labelsOf(pad, sticks) : [], labels, pin, renderOpts?.label);
   };
 
   scene.events.on(Scenes.Events.PRE_RENDER, draw);
@@ -293,8 +344,7 @@ export const attachVirtualGamepad: (
 
       labels.clear();
     },
-    getAim: (id) => pad.getAim(id),
-    getStick: () => pad.getStick(),
+    getStick: (id) => pad.getStick(id),
     isButtonDown: (id) => pad.isButtonDown(id),
     get isTouch() {
       return isTouch;
@@ -302,7 +352,7 @@ export const attachVirtualGamepad: (
     justPressed: (id) => pad.justPressed(id),
     justReleased: (id) => pad.justReleased(id),
     pad,
-    releasedAim: (id) => pad.releasedAim(id),
+    releasedStick: (id) => pad.releasedStick(id),
     setTint: (color) => {
       tint = color;
     },
@@ -325,7 +375,9 @@ export const attachVirtualGamepad: (
   };
 };
 
-export { VirtualGamepad, stickDirection4, stickDirection8 } from "./core.ts";
+export { VirtualGamepad } from "./core.ts";
+
+export { stickDirection4, stickDirection8 } from "./direction.ts";
 
 export { PhysicalGamepad, isPadConnected } from "./physical.ts";
 
@@ -338,16 +390,15 @@ export type { PadButton, PhysicalGamepadOptions } from "./physical.ts";
 export type { CameraView, ScreenSpaceTransform } from "./screen-space.ts";
 
 export type {
-  AimOptions,
-  AimState,
   ButtonLayout,
   ButtonOptions,
   Dir4,
   Dir8,
   Inset,
-  StickGeometry,
+  StickLayout,
   StickOptions,
   StickState,
+  TouchStickState,
   Vec2,
   VirtualGamepadOptions,
   Viewport,

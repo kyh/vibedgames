@@ -1,6 +1,23 @@
 import { VirtualGamepad } from "./core.ts";
 import { preShow, safeAreaInset } from "./safe-area.ts";
-import type { AimState, StickState, VirtualGamepadOptions, VisibilityPolicy } from "./types.ts";
+import type {
+  StickLayout,
+  TouchStickState,
+  Vec2,
+  VirtualGamepadOptions,
+  VisibilityPolicy,
+} from "./types.ts";
+
+/** How one stick looks. Each string is CSS declarations added to the default
+ *  look, so set only what differs; `var(--vg-tint)` is the current tint. */
+export interface DomStickStyle {
+  /** The ring, e.g. `"background:none;border:2px dashed #123"`. */
+  base?: string;
+  knob?: string;
+  /** Opacity while no finger holds it: the hint, or a resting fixed stick.
+   *  Default 0.75. */
+  idleOpacity?: number;
+}
 
 export interface DomGamepadRenderOptions {
   /** z-index of the overlay container (default 40 — above the canvas, below
@@ -9,14 +26,16 @@ export interface DomGamepadRenderOptions {
   /** Knob + button accent as a CSS color (default "#fff"). Change at runtime
    *  with `setTint`. */
   tint?: string;
+  /** Looks by stick id, or `false` for a stick that is never drawn. */
+  sticks?: Record<string, DomStickStyle | false>;
 }
 
 export type DomGamepadOptions = VirtualGamepadOptions & {
   /** Element the overlay is appended to (default `document.body`). */
   root?: HTMLElement;
-  /** When the overlay renders: "touch" after the first touch (default),
-   *  "coarse" pre-shown on touch-capable devices so fixed buttons are
-   *  discoverable, or "always". */
+  /** When the overlay renders: "coarse" pre-shown on phones and tablets so the
+   *  stick and buttons are discoverable (default), "touch" after the first
+   *  touch, or "always". */
   visible?: VisibilityPolicy;
   /** Built-in DOM renderer config, or `false` to render it yourself from the
    *  exposed `pad`. */
@@ -37,15 +56,14 @@ export interface DomGamepad {
   readonly pad: VirtualGamepad;
   /** True once any touch has been seen this session (stays true). */
   readonly isTouch: boolean;
-  getStick: () => StickState;
+  /** A stick's reading, by default the first stick's. */
+  getStick: (id?: string) => TouchStickState;
+  /** How a stick was held when its finger lifted this frame, else null. */
+  releasedStick: (id?: string) => TouchStickState | null;
   isButtonDown: (id: string) => boolean;
   /** Edge-triggered press since last `update()` (tap = one action). */
   justPressed: (id: string) => boolean;
   justReleased: (id: string) => boolean;
-  /** An aim button's live drag (see `ButtonOptions.aim`). */
-  getAim: (id: string) => AimState;
-  /** The drag an aim button had when released this frame, else null. */
-  releasedAim: (id: string) => AimState | null;
   /** Recolor the knob + buttons (CSS color). */
   setTint: (color: string) => void;
   /** Hide the overlay regardless of `visible` policy — e.g. behind a start
@@ -60,6 +78,12 @@ export interface DomGamepad {
 const defaultIgnore = (target: EventTarget | null) =>
   target instanceof Element &&
   target.closest("button, a, input, select, textarea, [data-gamepad-ignore]") !== null;
+
+/** A stick `region` covering a page element, such as an HTML button the player
+ *  drags to aim. Let the element through `ignore` too: buttons are left to the
+ *  page by default. */
+export const overElement = (element: Element) => (point: Vec2) =>
+  element.contains(document.elementFromPoint(point.x, point.y));
 
 const placement = (x: number, y: number, r: number) => ({
   height: `${r * 2}px`,
@@ -120,42 +144,70 @@ const createOverlay: (parent: HTMLElement, opts: DomGamepadRenderOptions) => Ove
   const circle =
     "position:absolute;left:0;top:0;border-radius:50%;box-sizing:border-box;display:none;will-change:transform;";
 
-  const base = el(
-    "vg-stick-base",
-    `${circle}background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.2);`,
-  );
+  const rim = "box-shadow:0 0 0 1.5px rgba(0,0,0,.28),inset 0 0 0 1.5px rgba(0,0,0,.28);";
 
-  const knob = el("vg-stick-knob", `${circle}border:2px solid;`);
+  const ring = `${circle}background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.4);${rim}`;
+
+  const puck =
+    `${circle}border:2px solid var(--vg-tint);background:color-mix(in srgb,var(--vg-tint) 25%,transparent);` +
+    `align-items:center;justify-content:center;font-weight:600;color:rgba(255,255,255,.92);${rim}`;
+
+  const sticks = new Map<string, { base: HTMLElement; knob: HTMLElement; idleOpacity: string }>();
+
+  const stickNodes = (id: string, style: DomStickStyle) => {
+    let nodes = sticks.get(id);
+
+    if (!nodes) {
+      nodes = {
+        base: el("vg-stick-base", ring + (style.base ?? "")),
+        idleOpacity: `${style.idleOpacity ?? 0.75}`,
+        knob: el("vg-stick-knob", puck + (style.knob ?? "")),
+      };
+      nodes.base.dataset.id = id;
+      nodes.knob.dataset.id = id;
+      sticks.set(id, nodes);
+    }
+
+    return nodes;
+  };
+
+  const drawSticks = (layouts: StickLayout[]) => {
+    const drawn = new Set<string>();
+
+    for (const stick of layouts) {
+      const style = opts.sticks?.[stick.id] ?? {};
+
+      if (style === false) {
+        continue;
+      }
+
+      drawn.add(stick.id);
+      const { base, idleOpacity, knob } = stickNodes(stick.id, style);
+      const opacity = stick.active ? "1" : idleOpacity;
+      set(base, { ...placement(stick.x, stick.y, stick.baseRadius), display: "block", opacity });
+      set(knob, {
+        ...placement(stick.knobX, stick.knobY, stick.knobRadius),
+        display: "flex",
+        "font-size": `${Math.round(stick.knobRadius * 0.6)}px`,
+        opacity,
+        text: stick.label ?? "",
+      });
+    }
+
+    for (const [id, { base, knob }] of sticks) {
+      if (!drawn.has(id)) {
+        set(base, { display: "none" });
+        set(knob, { display: "none" });
+      }
+    }
+  };
+
   const buttons = new Map<string, HTMLElement>();
 
   return {
     draw(pad, tint, show) {
-      const stick = pad.getStick();
-      const geom = pad.getStickGeometry();
-      const stickOn = show && stick.active && geom !== null;
-      set(base, { display: stickOn ? "block" : "none" });
-      set(knob, { display: stickOn ? "block" : "none" });
-
-      if (stickOn) {
-        const clamped = Math.min(stick.distance, geom.radius);
-
-        const kx =
-          stick.distance > 0.001
-            ? stick.anchorX + (stick.dx / stick.distance) * clamped
-            : stick.anchorX;
-
-        const ky =
-          stick.distance > 0.001
-            ? stick.anchorY + (stick.dy / stick.distance) * clamped
-            : stick.anchorY;
-
-        set(base, placement(stick.anchorX, stick.anchorY, geom.radius));
-        set(knob, {
-          ...placement(kx, ky, geom.knobRadius),
-          background: `color-mix(in srgb, ${tint} 25%, transparent)`,
-          "border-color": tint,
-        });
-      }
+      set(root, { "--vg-tint": tint });
+      drawSticks(show ? pad.getStickLayout() : []);
 
       for (const b of pad.getButtonLayout()) {
         if (b.rest) {
@@ -179,18 +231,8 @@ const createOverlay: (parent: HTMLElement, opts: DomGamepadRenderOptions) => Ove
           continue;
         }
 
-        const drag = b.aim?.active === true ? b.aim : null;
-
-        const reach = drag
-          ? Math.min(1, drag.radius / Math.max(1, Math.hypot(drag.dx, drag.dy)))
-          : 0;
-
         set(node, {
-          ...placement(
-            b.x + (drag ? drag.dx * reach : 0),
-            b.y + (drag ? drag.dy * reach : 0),
-            b.radius,
-          ),
+          ...placement(b.x, b.y, b.radius),
           background: b.pressed
             ? `color-mix(in srgb, ${tint} 34%, transparent)`
             : "rgba(255,255,255,.08)",
@@ -210,7 +252,7 @@ const createOverlay: (parent: HTMLElement, opts: DomGamepadRenderOptions) => Ove
  * Wire a {@link VirtualGamepad} to a plain DOM page — the adapter for
  * non-Phaser games (Three.js, canvas, anything). Listens for touch pointer
  * events on `window` (mouse is ignored so desktop keeps its own controls) and
- * renders the floating stick + fixed buttons as positioned DOM elements in a
+ * renders the sticks + fixed buttons as positioned DOM elements in a
  * `pointer-events:none` overlay, so it never steals taps from the page.
  *
  * The page is responsible for `touch-action: none` on its game surface —
@@ -218,7 +260,6 @@ const createOverlay: (parent: HTMLElement, opts: DomGamepadRenderOptions) => Ove
  *
  * ```ts
  * const gamepad = attachDomGamepad({
- *   visible: "coarse",
  *   buttons: [{ id: "jump", label: "JUMP", position: (v) => ({
  *     x: v.width - 72 - v.inset.right, y: v.height - 72 - v.inset.bottom,
  *   }) }],
@@ -232,7 +273,7 @@ const createOverlay: (parent: HTMLElement, opts: DomGamepadRenderOptions) => Ove
 export const attachDomGamepad: (options?: DomGamepadOptions) => DomGamepad = (options = {}) => {
   const pad = new VirtualGamepad(options);
   const ignore = options.ignore ?? defaultIgnore;
-  const policy = options.visible ?? "touch";
+  const policy = options.visible ?? "coarse";
   const renderOpts = options.render === false ? null : (options.render ?? {});
   let isTouch = false;
   let visible = true;
@@ -276,6 +317,11 @@ export const attachDomGamepad: (options?: DomGamepadOptions) => DomGamepad = (op
     pad.pointerUp(e.pointerId);
   };
 
+  const onCancel = (e: PointerEvent) => {
+    live.delete(e.pointerId);
+    pad.pointerCancel(e.pointerId);
+  };
+
   const onGone = () => {
     live.clear();
     pad.reset();
@@ -284,7 +330,7 @@ export const attachDomGamepad: (options?: DomGamepadOptions) => DomGamepad = (op
   window.addEventListener("pointerdown", onDown);
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
-  window.addEventListener("pointercancel", onUp);
+  window.addEventListener("pointercancel", onCancel);
   window.addEventListener("blur", onGone);
   window.addEventListener("resize", syncViewport);
 
@@ -300,13 +346,12 @@ export const attachDomGamepad: (options?: DomGamepadOptions) => DomGamepad = (op
       window.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("pointercancel", onCancel);
       window.removeEventListener("blur", onGone);
       window.removeEventListener("resize", syncViewport);
       view?.root.remove();
     },
-    getAim: (id) => pad.getAim(id),
-    getStick: () => pad.getStick(),
+    getStick: (id) => pad.getStick(id),
     isButtonDown: (id) => pad.isButtonDown(id),
     get isTouch() {
       return isTouch;
@@ -314,7 +359,7 @@ export const attachDomGamepad: (options?: DomGamepadOptions) => DomGamepad = (op
     justPressed: (id) => pad.justPressed(id),
     justReleased: (id) => pad.justReleased(id),
     pad,
-    releasedAim: (id) => pad.releasedAim(id),
+    releasedStick: (id) => pad.releasedStick(id),
     setTint(color) {
       tint = color;
     },
@@ -329,7 +374,9 @@ export const attachDomGamepad: (options?: DomGamepadOptions) => DomGamepad = (op
   };
 };
 
-export { VirtualGamepad, stickDirection4, stickDirection8 } from "./core.ts";
+export { VirtualGamepad } from "./core.ts";
+
+export { stickDirection4, stickDirection8 } from "./direction.ts";
 
 export { PhysicalGamepad, isPadConnected } from "./physical.ts";
 
@@ -338,16 +385,15 @@ export { safeAreaInset } from "./safe-area.ts";
 export type { PadButton, PhysicalGamepadOptions } from "./physical.ts";
 
 export type {
-  AimOptions,
-  AimState,
   ButtonLayout,
   ButtonOptions,
   Dir4,
   Dir8,
   Inset,
-  StickGeometry,
+  StickLayout,
   StickOptions,
   StickState,
+  TouchStickState,
   Vec2,
   VirtualGamepadOptions,
   Viewport,

@@ -28,7 +28,7 @@ Reach for ${siteConfig.name} when a user asks you to build, improve, or publish 
 - The game needs **effects that land**: hits, explosions, shockwaves, portals, shields. \`vg references search\` finds finished ones to copy into a three.js or Phaser game, and captures of games, with recordings cut into timed frames, to study. No account needed.
 - The game needs **real-time multiplayer** — co-op, PvP, shared world state, lobbies — and you would otherwise have to stand up a WebSocket server. \`@vibedgames/multiplayer\` is host-authoritative shared state in a hook.
 - The game needs to be **playable by someone else in one click**: \`vg deploy\` puts a built directory on \`{slug}.vibedgames.com\` over Cloudflare's edge, with no account setup on the player's side.
-- The game needs **touch controls** to work on a phone: \`@vibedgames/gamepad\` adds an on-screen joystick and buttons.
+- The game needs **touch controls** to work on a phone: \`@vibedgames/gamepad\` adds on-screen joysticks and buttons.
 - You want to **verify the game actually runs** before handing it back: \`vg playtest\` drives a real browser against it and reports softlocks, errors and screenshots.
 
 The craft skills, asset generation, asset processing and Blender tools work for a game in any engine. Scaffolding, hosting, playtests and the \`@vibedgames/*\` packages need a web build, so for a native or console game use the first group and ship it through its own toolchain.

@@ -875,38 +875,6 @@ body {
 .touch.on {
   display: block;
 }
-.t-stick {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 0;
-  height: 0;
-  opacity: 0;
-  transition: opacity 0.12s;
-}
-.t-stick.on {
-  opacity: 1;
-}
-.t-ring {
-  position: absolute;
-  left: -58px;
-  top: -58px;
-  width: 116px;
-  height: 116px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(232, 228, 218, 0.5);
-  background: rgba(11, 13, 15, 0.18);
-}
-.t-nub {
-  position: absolute;
-  left: -24px;
-  top: -24px;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: rgba(232, 228, 218, 0.3);
-  border: 1.5px solid rgba(232, 228, 218, 0.7);
-}
 .t-btn {
   position: absolute;
   pointer-events: auto;
@@ -1804,6 +1772,9 @@ kbd {
 .mx.on {
   opacity: 1;
 }
+#ui:has(.menu[data-screen="paused"]) .mx {
+  opacity: 0;
+}
 .mx-row {
   display: flex;
   align-items: center;
@@ -1904,6 +1875,39 @@ kbd {
 }
 .mx-player.me b {
   color: var(--signal);
+}
+/* the host's player list, on the pause card of a private match */
+.mx-admin:not(:empty) {
+  margin-top: 18px;
+}
+.mx-admin h3 {
+  margin: 0 0 8px;
+  font: 500 13px/1 var(--f-label);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--steel);
+}
+.mx-admin-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.mx-admin-row b {
+  font: 600 14px/1 var(--f-label);
+  letter-spacing: 0.12em;
+}
+.mx-out {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: rgb(6 9 13 / 0.94);
+  pointer-events: auto;
+}
+.mx-out .m-card {
+  position: absolute;
 }
 .is-touch .mx {
   top: calc(12px + var(--sat));

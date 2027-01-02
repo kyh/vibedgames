@@ -955,7 +955,7 @@ clear()
 COAT, LEGS, APRON = paint("coat", "#eeeae0"), paint("legs", "#99928a"), paint("apron", "#26221e")
 SKIN, LEDGE = paint("skin", "#d99a30"), paint("ledge", "#3060c0")
 box("coat", (-.3, .3), (-.2, .2), (1.0, 1.7), COAT)
-box("legs", (-.25, .25), (-.15, .15), (0, .6), LEGS)
+box("legs", (-.25, .25), (-.15, .15), (0, .9), LEGS)
 box("apron", (-.32, .32), (-.22, .22), (.5, 1.0), APRON)
 for s in (1, -1):
     box("arm", tuple(sorted((s * .31, s * .42))), (-.08, .08), (.8, 1.6), SKIN)
@@ -1007,6 +1007,7 @@ for path in ${JSON.stringify(Object.values(pictures))}:
     rows, cols = np.nonzero(legs)
     assert legs.sum() > 5000
     px[legs, :3] = np.where(((x // 9 + y // 9) % 2)[legs][:, None], 0.13, 0.85)
+    px[legs & (y > np.percentile(rows, 99) - 16), :3] = np.array([0x26, 0x22, 0x1e]) / 255  # the apron's hem, drawn lower
     coat = np.abs(px[..., :3] - np.array([0xee, 0xea, 0xe0]) / 255).max(-1) < 0.05
     rows, cols = np.nonzero(coat)
     stain = coat & (np.hypot(x - cols.mean(), y - rows.mean()) < 22)
@@ -1060,6 +1061,44 @@ for before, after in zip(${JSON.stringify(Object.values(pictures))}, ${JSON.stri
     high = slice(int(h * .6), int(h * .9)), slice(int(w * .42), int(w * .58))
     stain = [(picture[high][..., 2] < 0.45).sum() for picture in (old, new)]
     assert stain[0] > 800 and stain[1] > 0.75 * stain[0], ("the stain shrank", before, stain)
+`,
+    );
+
+    await execute(
+      "under-the-apron",
+      `
+import bpy
+import numpy as np
+def faces(path):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=path)
+    o = next(o for o in bpy.data.objects if o.type == "MESH")
+    shader = next(n for n in o.active_material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    image = shader.inputs["Base Color"].links[0].from_node.image
+    w, h = image.size
+    px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)[..., :3]
+    uv = np.array([tuple(d.uv) for d in o.data.uv_layers.active.data])
+    at = np.array([tuple(o.matrix_world @ v.co) for v in o.data.vertices])
+    return px, [(uv[list(f.loop_indices)], at[list(f.vertices)]) for f in o.data.polygons]
+def look(px, uv):
+    h, w = px.shape[:2]
+    return px[(uv[..., 1] * h).astype(int).clip(0, h - 1), (uv[..., 0] * w).astype(int).clip(0, w - 1)]
+flat, spots = faces(${JSON.stringify(model.path)})
+new, _ = faces(${JSON.stringify(glb.path)})
+rng = np.random.default_rng(1)
+heights, light = [], []
+for uv, at in spots:
+    if np.abs(look(flat, uv.mean(0)) - np.array([0x99, 0x92, 0x8a]) / 255).max() > 0.05:
+        continue
+    area = np.linalg.norm(np.cross(at[1] - at[0], at[2] - at[0])) / 2
+    share = rng.dirichlet((1, 1, 1), int(area * 2e4) + 1)
+    heights.append((share @ at)[:, 2])
+    light.append(look(new, share @ uv).mean(-1))
+heights, light = np.concatenate(heights), np.concatenate(light)
+for low in (.42, .55, .7):
+    here = light[(heights > low) & (heights < low + .12)]
+    dark = (here < 0.35).mean()
+    assert len(here) > 500 and 0.2 < dark < 0.75, ("no checks under the apron", low, len(here), dark)
 `,
     );
 
@@ -1162,6 +1201,133 @@ assert old.sum() > 300 and kept > 0.75, ("the eyes or the hair are gone or moved
     );
   });
 
+  test("a part that a picture was drawn without keeps its own colour", async () => {
+    await execute(
+      "tailed",
+      `
+from parts import *
+clear()
+SKIN, HAIR, COAT = paint("skin", "#c89070"), paint("hair", "#1c1512"), paint("coat", "#4060a0")
+box("head", (-.15, .15), (-.15, .15), (1.4, 1.75), SKIN)
+box("cap", (-.2, .2), (-.17, .19), (1.66, 1.86), HAIR)
+box("back", (-.25, .25), (-.15, .15), (.9, 1.4), SKIN)
+box("tail", (-.06, .06), (.15, .21), (1.0, 1.7), HAIR)
+box("coat", (-.3, .3), (-.2, .2), (0, .9), COAT)
+bpy.ops.export_scene.gltf(filepath=${py("tailed-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 512, triangles: 500 },
+      files: { model_url: at("tailed-parts.glb") },
+      out: at("tailed-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (url: string, view: string, name: string) => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 768, transparent: false, view },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const [front, back] = await Promise.all([
+      seen(model.path, "front", "tailed-front"),
+      seen(model.path, "back", "tailed-back"),
+    ]);
+
+    await execute(
+      "tail-gone",
+      `
+import bpy
+import numpy as np
+image = bpy.data.images.load(${JSON.stringify(back)})
+w, h = image.size
+px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+hair = np.abs(px[..., :3] - np.array([0x1c, 0x15, 0x12]) / 255).max(-1) < 0.05
+rows = np.nonzero(hair.any(1))[0]
+hair[rows.min() + int(np.ptp(rows) * .76):] = False
+assert hair.sum() > 3000, hair.sum()
+px[hair, :3] = np.array([0xc8, 0x90, 0x70]) / 255
+image.pixels.foreach_set(px.ravel())
+image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { back_url: back, front_url: front, model_url: model.path },
+      out: at("tailed-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+
+    await execute(
+      "tail-kept",
+      `
+import bpy
+import numpy as np
+image = bpy.data.images.load(${JSON.stringify(await seen(glb.path, "back", "tailed-after"))})
+w, h = image.size
+px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)[..., :3].mean(-1)
+rows, cols = np.nonzero(px < 0.9)
+low, tall, middle = rows.min(), np.ptp(rows), (cols.min() + cols.max()) // 2
+tail = px[low + int(tall * .57) : low + int(tall * .85), middle - 10 : middle + 10]
+assert (tail < 0.25).mean() > 0.9, ("the tail took the skin's colour", float(tail.mean()))
+`,
+    );
+  });
+
+  test("a light copy keeps the legs under a skirt, and drops a body inside a coat", async () => {
+    await execute(
+      "skirted",
+      `
+from parts import *
+clear()
+LEGS, SKIRT, COAT = paint("legs", "#40a060"), paint("skirt", "#4060a0"), paint("coat", "#c04040")
+BODY = paint("body", "#e0c030")
+box("legs@Hips,Spine", (-.1, .1), (-.1, .1), (0, .9), LEGS)
+box("skirt@Hips,LeftUpLeg,RightUpLeg", (-.4, .4), (-.4, .4), (.3, 1.0), SKIRT)
+box("body@Spine", (-.1, .1), (-.1, .1), (1.2, 1.6), BODY)
+box("coat@Spine,Spine01", (-.4, .4), (-.4, .4), (1.0, 1.9), COAT)
+bpy.ops.export_scene.gltf(filepath=${py("skirted-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { drop_hidden: true, size: 256, triangles: 500 },
+      files: { model_url: at("skirted-parts.glb") },
+      out: at("skirted-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    await execute(
+      "legs-kept",
+      `
+import bpy
+import numpy as np
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=${JSON.stringify(model.path)})
+o = next(o for o in bpy.data.objects if o.type == "MESH")
+near = [o.matrix_world @ f.center for f in o.data.polygons]
+near = np.array([tuple(at) for at in near if max(abs(at.x), abs(at.y)) < .15 and at.z < 1.8])
+assert near[:, 2].max() < 1.1, ("the body inside the coat is still there", near[:, 2].max())
+assert near[:, 2].max() > .85, ("the legs end under the skirt", near[:, 2].max())
+`,
+    );
+  });
+
   test("a seam between two parts of one colour stays as straight as it was drawn", async () => {
     await execute(
       "seamed",
@@ -1249,26 +1415,26 @@ assert old[0] < 0.1 and new[0] < 0.5 and new[1] < 0.6, ("the seam bends or fades
     );
   });
 
-  test("a pupil drawn a little to the side stays as dark as the cloth of its colour", async () => {
+  test("a stud drawn a little to the side stays as dark as the cloth of its colour", async () => {
     await execute(
-      "pupils",
+      "studs",
       `
 from parts import *
 clear()
 BLACK, WHITE, SKIN = paint("black", "#18161a"), paint("white", "#f3f1ee"), paint("skin", "#c07850")
 box("coat", (-.3, .3), (-.2, .2), (0, 1.4), BLACK)
-box("head@Head", (-.15, .15), (-.15, .15), (1.4, 1.8), SKIN)
+box("shield@Head", (-.15, .15), (-.15, .15), (1.4, 1.8), SKIN)
 for side in (-.07, .07):
-    box("eye@Head", (side - .035, side + .035), (-.17, -.1), (1.57, 1.63), WHITE)
-    box("pupil@Head", (side - .012, side + .012), (-.18, -.165), (1.588, 1.612), BLACK)
-bpy.ops.export_scene.gltf(filepath=${py("pupil-parts.glb")}, export_format="GLB")
+    box("buckle@Head", (side - .035, side + .035), (-.17, -.1), (1.57, 1.63), WHITE)
+    box("stud@Head", (side - .012, side + .012), (-.18, -.165), (1.588, 1.612), BLACK)
+bpy.ops.export_scene.gltf(filepath=${py("stud-parts.glb")}, export_format="GLB")
 `,
     );
 
     const light = await runRecipe("decimate", {
       params: { size: 1024, triangles: 500 },
-      files: { model_url: at("pupil-parts.glb") },
-      out: at("pupil-light"),
+      files: { model_url: at("stud-parts.glb") },
+      out: at("stud-light"),
     });
 
     const [model] = light.outputs;
@@ -1287,7 +1453,7 @@ bpy.ops.export_scene.gltf(filepath=${py("pupil-parts.glb")}, export_format="GLB"
       return picture.path;
     };
 
-    const front = await seen(model.path, "pupil-front");
+    const front = await seen(model.path, "stud-front");
 
     const marks = `
 import bpy
@@ -1303,14 +1469,14 @@ assert dark.sum() > 60, dark.sum()
 `;
 
     await execute(
-      "pupils-drawn",
+      "studs-drawn",
       `${marks}
 ys, xs = np.nonzero(dark)
 middle = (xs.min() + xs.max()) / 2
-np.save(${py("pupils.npy")}, dark)
-for eye in (xs < middle, xs > middle):  # a brown iris where the model has its pupil
-    top, left = ys[eye].min() - 4, xs[eye].min() - 4
-    px[top : ys[eye].max() + 5, left : xs[eye].max() + 5, :3] = (0.42, 0.24, 0.12)
+np.save(${py("studs.npy")}, dark)
+for stud in (xs < middle, xs > middle):  # a brown stone where the model has its stud
+    top, left = ys[stud].min() - 4, xs[stud].min() - 4
+    px[top : ys[stud].max() + 5, left : xs[stud].max() + 5, :3] = (0.42, 0.24, 0.12)
 image.pixels.foreach_set(px.ravel())
 image.save()
 `,
@@ -1319,23 +1485,148 @@ image.save()
     const painted = await runRecipe("project-texture", {
       params: { by_part: true },
       files: { front_url: front, model_url: model.path },
-      out: at("pupil-painted"),
+      out: at("stud-painted"),
     });
 
     const glb = painted.outputs.find((item) => item.name === "model.glb");
     assert.ok(glb);
-    const shown = await seen(glb.path, "pupil-after");
+    const shown = await seen(glb.path, "stud-after");
 
     await execute(
-      "pupils-compared",
+      "studs-compared",
       `
 import bpy
 import numpy as np
 image = bpy.data.images.load(${JSON.stringify(shown)})
 w, h = image.size
 px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)[..., :3]
-pupil = np.median(px[np.load(${py("pupils.npy")})], axis=0)
-assert pupil.max() < 0.2, ("the pupils took the colour of the iris", pupil)
+dark = np.median(px[np.load(${py("studs.npy")})], axis=0)
+assert dark.max() < 0.2, ("the studs took the colour of the stone", dark)
+`,
+    );
+  });
+
+  test("eyes modelled beside the drawn ones don't show, and the picture's eyes do", async () => {
+    await execute(
+      "eyes",
+      `
+from parts import *
+clear()
+SKIN, WHITE, HAIR = paint("skin", "#c07850"), paint("white", "#f3f1ee"), paint("hair", "#4a2c18")
+box("coat", (-.3, .3), (-.2, .2), (0, 1.4), paint("coat", "#3a5f8a"))
+box("head@Head", (-.15, .15), (-.15, .15), (1.4, 1.8), SKIN)
+for side in (-.07, .07):
+    box("brow@Head", (side - .05, side + .05), (-.17, -.1), (1.68, 1.7), HAIR)
+    box("eye@Head", (side - .026, side + .026), (-.17, -.1), (1.58, 1.62), WHITE)
+    box("iris@Head", (side - .012, side + .012), (-.18, -.165), (1.588, 1.612), HAIR)
+bpy.ops.export_scene.gltf(filepath=${py("eye-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 1024, triangles: 500 },
+      files: { model_url: at("eye-parts.glb") },
+      out: at("eye-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (url: string, name: string) => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 1024, transparent: false, view: "front" },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const front = await seen(model.path, "eye-front");
+
+    const shared = `
+import bpy
+import numpy as np
+def picture(path):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    return image, np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+`;
+
+    await execute(
+      "eyes-drawn",
+      `${shared}
+image, px = picture(${JSON.stringify(front)})
+white = px[..., :3].min(-1) > 0.85
+subject = np.abs(px[..., :3] - px[2, 2, :3]).max(-1) > 0.1
+ys, xs = np.nonzero(white & subject)
+middle = (xs.min() + xs.max()) / 2
+eyes = [(ys[e].min(), ys[e].max() + 1, xs[e].min(), xs[e].max() + 1) for e in (xs < middle, xs > middle)]
+skin = px[eyes[0][0] - 12, eyes[0][2]].copy()
+for low, high, left, right in eyes:
+    px[low - 2 : high + 2, left - 2 : right + 2] = skin
+for low, high, left, right in eyes:  # lower and further right than the model has them
+    px[low - 8 : high - 8, left + 7 : right + 7] = (0.95, 0.94, 0.93, 1)
+    px[low - 4 : high - 12, left + 14 : right] = (0.1, 0.3, 0.6, 1)
+low, high, left, right = eyes[0][0], eyes[0][1], eyes[0][2], eyes[1][3]
+np.save(${py("eyes.npy")}, [low - 16, high + 8, left - 8, right + 16])
+image.pixels.foreach_set(px.ravel())
+image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, model_url: model.path },
+      out: at("eye-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+    const shown = await seen(glb.path, "eye-after");
+
+    await execute(
+      "eyes-compared",
+      `${shared}
+low, high, left, right = np.load(${py("eyes.npy")})
+drawn, shown = (picture(path)[1][..., :3] for path in (${JSON.stringify(front)}, ${JSON.stringify(shown)}))
+drawn = drawn[low:high, left:right]
+off = min(  # the camera is close enough to put what stands out a few pixels off
+    (np.abs(drawn - shown[low + by : high + by, left:right]).max(-1) > 0.2).mean() for by in range(-4, 5)
+)
+assert off < 0.06, ("the face has other eyes than the picture", off)
+`,
+    );
+  });
+
+  test("a crown closes without a knob, and its pleats sink into it", async () => {
+    await execute(
+      "crown",
+      `
+import math
+import bpy
+import numpy as np
+from parts import *
+clear()
+white = paint("white", "#ffffff")
+cuts = [((0, 0, z), (r, 0, 0), (0, r, 0)) for z, r in ((0, .1), (.1, .12), (.14, .1), (.15, .06))]
+def places(o):
+    at = np.array([o.matrix_world @ v.co for v in o.data.vertices])
+    return at, np.hypot(at[:, 0], at[:, 1])
+at, out = places(loft("plain", cuts, white, ends=(0, .5)))
+top = at[:, 2] > 0.1495
+assert at[:, 2].max() < 0.165, ("the crown ends in a knob", at[:, 2].max())
+rim = top & (out > 0.05)
+assert at[rim, 2].max() < 0.1535, ("the crown turns up where it was closing", at[rim, 2].max())
+
+at, out = places(loft("pleated", cuts, white, ends=(0, .5), wave=lambda angle, k: 1 - .06 * (math.cos(math.radians(angle * 8)) < 0)))
+ring = (out > 0.05) & (out < 0.1) & (at[:, 2] > 0.14) & (at[:, 2] < 0.152)
+angle = np.arctan2(at[:, 1], at[:, 0])
+ridge, crease = (at[ring & side, 2].mean() for side in (np.cos(8 * angle) > 0.5, np.cos(8 * angle) < -0.5))
+assert ridge - crease > 0.002, ("the pleats don't sink on the crown", ridge, crease)
 `,
     );
   });

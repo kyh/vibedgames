@@ -112,6 +112,39 @@ Phaser: create emitters once, fire with `explode(n, x, y)`.
 - **UI flourish**: same grammar smaller — scale 1→1.15→1 (`Back.Out`,
   200ms), 4–6 corner sparkles, brief tint-up.
 
+## Hits that differ by surface
+
+The same grey puff on metal, wood and dirt makes a world feel like one painted wall.
+What flies off tells the player what they hit, so change the **shape and motion**, not
+only the tint: with the colours removed you should still tell two surfaces apart.
+
+| Surface       | What flies                                             | How it moves                                                                        | What stays                           |
+| ------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------ |
+| Metal         | 8–14 thin sparks, white to orange, ADD                 | 7–12 m/s, along their flight: streaks that fall, bounce once, gone in 200–400 ms    | Bright scratch or dent               |
+| Stone, brick  | 4–8 chips and a dust puff in the stone's colour        | 2–5 m/s: chips tumble and bounce, the dust hangs 500–900 ms                         | Pale chipped hole                    |
+| Wood          | 5–9 long splinters, two or three big ones, little dust | 3–5 m/s, pointing every way from the first frame, spinning end over end, 500–800 ms | Dark hole with pale torn edges       |
+| Dirt, sand    | A fountain of clods and grains, no sparks              | Up rather than back at the shooter, falls straight down in 400–700 ms               | A small crater, darker than round it |
+| Water         | A thin column, a crown of drops, a ring                | Column up and back in 400–600 ms, the ring spreads for a second                     | Nothing                              |
+| Glass, ice    | 8–16 flat shards that glint as they turn               | Under 1.5 m/s: they drop almost straight down                                       | Cracks, then a hole                  |
+| Cloth, leaves | 3–6 scraps                                             | Flutter down for 1–2 s                                                              | A tear, or nothing                   |
+| A character   | The game's own hit mark (`game-feel` → "Impact")       | Along the blow                                                                      | The flinch                           |
+
+- **One table in code**: `surface → { burst, mark, sound }`. Tag each collider or
+  material with its surface once, and let every weapon, footstep and falling body read
+  the same table. Three to five surfaces are enough for most games.
+- **Anything untagged gets a dust puff in its own colour**, never sparks.
+- **Throw it off the surface**: a cone round the normal, leaning towards the mirrored
+  direction of the shot. A glancing hit throws long and low, a straight one wide.
+- **Size follows the blow, kind follows the surface.** A bigger gun throws more and
+  further, never something else.
+- **Draw it in the game's style.** In a paper world everything tears into scraps, in a
+  toy world into bricks: keep the differences in shape, speed and weight.
+- **A hit on a wall never looks like a hit on an enemy.** Keep the brightest colour and
+  the hit marker for the one that scores.
+- **The sound comes from the same row**: `audio` → "The mix". Marks are pooled
+  and the oldest goes first. `vg references get gunshot` (or `references_get`) is a finished
+  hit on stone to start from.
+
 ## Ambience — does it feel like a place?
 
 Combat FX make actions land; ambience makes the world exist (studios call it

@@ -1,7 +1,7 @@
 # @vibedgames/gamepad
 
-On-screen touch controls for browser games — a floating analog joystick plus
-action buttons. Framework-agnostic core, with drop-in adapters that wire the
+On-screen touch controls for browser games — any number of analog
+sticks plus action buttons. Framework-agnostic core, with drop-in adapters that wire the
 input and render the overlay for you: a [Phaser](https://phaser.io) adapter
 (`@vibedgames/gamepad/phaser`) and a DOM adapter (`@vibedgames/gamepad/dom`)
 for everything else — Three.js, raw canvas, plain pages.
@@ -19,7 +19,7 @@ import { attachVirtualGamepad } from "@vibedgames/gamepad/phaser";
 
 // in your scene's create():
 this.gamepad = attachVirtualGamepad(this, {
-  // a "rest" button (no position) — any finger that isn't the stick fires:
+  // a "rest" button (no position) — any finger that isn't on a stick fires:
   buttons: [{ id: "fire" }],
   onFirstTouch: () => this.hint?.remove(),
 });
@@ -33,6 +33,57 @@ if (stick.active && !stick.inDeadZone) {
 }
 if (this.gamepad.isButtonDown("fire")) this.shoot();
 ```
+
+### Sticks
+
+A game lists as many sticks as it wants and decides what each one does. No stick
+is the "left" or "right" one. Leave `sticks` out and you get one, `"move"`.
+
+```ts
+attachVirtualGamepad(this, {
+  sticks: [
+    { id: "move", region: ({ x }, { width }) => x < width / 2 },
+    { id: "aim", region: ({ x }, { width }) => x >= width / 2 },
+    { id: "grenade", position: ({ width, height }) => ({ x: width - 70, y: height - 70 }) },
+  ],
+});
+```
+
+Each touch goes to the first free stick, in that order, whose `region` holds it.
+
+- **Floating** (the default): the base appears where the finger lands and stays
+  there until it lifts, even when the finger runs past its edge. It is invisible
+  unless a finger is on it, so it never covers the game.
+- **Fixed**: give it a `position`. It is always drawn there, and a touch inside
+  its ring takes it. The drag counts from where the finger landed, so an
+  off-centre touch never lurches.
+
+Read one by id. `getStick()` with no id reads the first.
+
+| You want                | Read                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| Move, steer             | `getStick("move")`: `angle`, `magnitude` 0–1, `inDeadZone`                    |
+| Walk on a grid          | `stickDirection4(getStick("move"))`                                           |
+| Aim while held          | `getStick("aim")`: `active && !inDeadZone`, then `angle`                      |
+| Fire or cast on release | `releasedStick("aim")`: set only on the frame the finger lifts                |
+| Tap to auto-aim         | that release with `dragged` false                                             |
+| Cancel a shot           | that release with `dragged` true and back `inDeadZone`                        |
+| Turn a camera           | `getStick("look")`: add `travelX`, `travelY`, the finger's move in this frame |
+
+| Option                     | Default                                                        |
+| -------------------------- | -------------------------------------------------------------- |
+| `radius`                   | 64: the drag that gives full magnitude                         |
+| `deadZone`                 | 8                                                              |
+| `baseRadius`, `knobRadius` | `radius`, 26: what is drawn                                    |
+| `scale`                    | `(viewport) => number`, multiplies every size (tablets)        |
+| `region`                   | anywhere, or the ring of a fixed stick                         |
+| `position`                 | none: the stick floats                                         |
+| `hint`                     | the first stick hints in the bottom-left corner, others do not |
+| `label`                    | none: text on the knob                                         |
+
+The **hint** is a faint stick that shows a floating one exists, until the player
+first drags it. Keep it off your HUD with `hint: (viewport) => ({ x, y })`.
+Return null, or pass `false`, for none.
 
 The mouse is ignored on purpose, so a desktop build keeps whatever controls it
 already had — the gamepad is purely the touch overlay. `isTouch` flips true the
@@ -49,7 +100,6 @@ left to the page.
 import { attachDomGamepad } from "@vibedgames/gamepad/dom";
 
 const gamepad = attachDomGamepad({
-  visible: "coarse", // pre-show buttons on touch devices (default: after first touch)
   buttons: [
     {
       id: "jump",
@@ -97,41 +147,24 @@ attachVirtualGamepad(this, {
 ```
 
 Buttons with a `label` render it (text in the DOM adapter, a `Text` object in
-Phaser). Pass `visible: "coarse"` to either adapter to pre-show fixed buttons
-on touch-capable devices instead of waiting for the first touch — an invisible
-button is undiscoverable.
+Phaser). Both adapters show them on phones and tablets before the first touch,
+because an invisible button is undiscoverable: call `setVisible(false)` while a
+menu is up, or pass `visible: "touch"` to wait for a touch.
 
-### Aim buttons (twin-stick, drag-to-aim abilities)
+### Sticks on your own buttons (DOM)
 
-Add `aim: true` (or `{ radius, deadZone }`) to a fixed button and the finger
-that presses it drags out a direction from where it landed. Read the live drag
-with `getAim(id)` each frame, and the frame the finger lifts with
-`releasedAim(id)`. A release inside the dead zone is a tap, your cue to
-auto-aim or quick-cast.
+An HTML button can be dragged to aim: put a stick over it and let it through
+`ignore`, since touches on buttons are left to the page by default.
 
 ```ts
-const pad = attachVirtualGamepad(this, {
-  buttons: [
-    {
-      id: "fire",
-      aim: { radius: 70, deadZone: 12 },
-      position: ({ width, height }) => ({ x: width - 80, y: height - 80 }),
-      radius: 50,
-    },
-  ],
+import { attachDomGamepad, overElement } from "@vibedgames/gamepad/dom";
+
+attachDomGamepad({
+  ignore: (target) => target !== canvas && target !== superButton,
+  render: { sticks: { super: false } }, // the button is already drawn
+  sticks: [{ id: "super", region: overElement(superButton) }, { id: "move" }],
 });
-
-// update()
-const fire = pad.getAim("fire"); // { active, dx, dy, angle, magnitude, inDeadZone, … }
-if (fire.active && !fire.inDeadZone) this.shoot(fire.angle);
-
-const cast = pad.releasedAim("fire"); // non-null only on the lift frame
-if (cast?.inDeadZone) this.autoAimShot();
 ```
-
-The built-in renderers draw a drag ring and knob over a held aim button;
-`getButtonLayout()` exposes the same drag (`aim: { radius, dx, dy, active }`)
-for custom renderers.
 
 ### Grid movement
 
@@ -144,13 +177,37 @@ const dir = stickDirection4(this.gamepad.getStick()); // "up" | "down" | "left" 
 if (dir) this.step(dir);
 ```
 
+The direction is steady: a thumb trembling on a diagonal keeps the one it had.
+`stickDirection8` does the same for eight directions.
+
 ### Rendering
 
-The Phaser adapter draws the joystick + fixed buttons into a screen-fixed
+The Phaser adapter draws the sticks + fixed buttons into a screen-fixed
 `Graphics` object. Tune it with `render: { depth, tint, blendMode, label }`, recolor at
-runtime with `setTint(0xff00aa)`, hide it behind a start screen with
-`setVisible(false)` (input keeps working), or pass `render: false` and draw it
-yourself from `gamepad.pad` (see `getStickGeometry`, `getStick`, `getButtonLayout`).
+runtime with `setTint(0xff00aa)`, and hide it behind a start screen with
+`setVisible(false)` (input keeps working).
+
+Each stick can have its own look, or none, by id:
+
+```ts
+// Phaser
+render: { sticks: { aim: { tint: 0xff5533 }, look: false } }
+
+// DOM: CSS added to the default look
+render: {
+  sticks: {
+    aim: {
+      base: "background:none;border:2px dashed #123",
+      knob: "background:url(/crosshair.svg) center/cover;border:0",
+      idleOpacity: 0.4, // the hint, or a fixed stick at rest
+    },
+  },
+}
+```
+
+Or pass `render: false` and draw everything yourself from `gamepad.pad`:
+`getStickLayout()` lists the sticks there is something to draw for, and
+`getButtonLayout()` lists the buttons.
 
 ## Framework-agnostic core
 
@@ -170,10 +227,10 @@ pad.setViewport(window.innerWidth, window.innerHeight, safeAreaInset());
 window.addEventListener("pointerdown", (e) => pad.pointerDown(e.pointerId, e.clientX, e.clientY));
 window.addEventListener("pointermove", (e) => pad.pointerMove(e.pointerId, e.clientX, e.clientY));
 window.addEventListener("pointerup", (e) => pad.pointerUp(e.pointerId));
-window.addEventListener("pointercancel", (e) => pad.pointerUp(e.pointerId));
+window.addEventListener("pointercancel", (e) => pad.pointerCancel(e.pointerId));
 
 // each frame:
-pad.nextFrame(); // publish justPressed/justReleased edges
+pad.nextFrame(); // publish justPressed/justReleased edges, stick releases and travel
 const stick = pad.getStick();
 const jumping = pad.isButtonDown("jump");
 ```
@@ -187,12 +244,12 @@ down, or `pad.reset()` on blur, like the adapters do.
 Each `pointerDown` is routed in order:
 
 1. **Fixed buttons** — a touch inside a button's circle presses it.
-2. **The stick** — the first free touch anchors the floating stick.
+2. **Sticks**, in the order listed — the first free one whose `region` holds the
+   touch takes it.
 3. **A "rest" button** (a button with no `position`) — catches everything else.
 
-This covers both the twin-stick model (stick + a rest "fire" button: any
-second finger shoots) and the d-pad-style model (stick + a fixed action
-button).
+This covers twin sticks, a stick + a rest "fire" button (any second finger
+shoots), and a stick + a fixed action button.
 
 ## Physical controllers
 

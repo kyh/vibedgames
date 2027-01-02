@@ -8,7 +8,7 @@ import { HOTBAR } from "../systems/inventory.ts";
 import { itemIcon, itemName } from "../data/items.ts";
 import { MAX_ENERGY } from "../config.ts";
 import { drawSlot, drawVitals, woodFrame } from "../render/farm-hud-art.ts";
-import { hotbarGrid, hotbarKey, slotIconScale } from "../render/hotbar-layout.ts";
+import { hotbarGrid, hotbarKey, slotIconScale, stickHint } from "../render/hotbar-layout.ts";
 import { isPick } from "../systems/touch.ts";
 import { MineScene } from "./mine-scene.ts";
 
@@ -128,6 +128,7 @@ export class MineHudScene extends Scene {
 
     this.gamepad = attachVirtualGamepad(this, {
       render: { blendMode: BlendModes.NORMAL, depth: 40 },
+      sticks: [{ id: "move", hint: stickHint }],
       visible: "coarse",
     });
     this.mine.gamepad = this.gamepad;

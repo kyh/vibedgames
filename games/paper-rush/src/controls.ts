@@ -1,6 +1,7 @@
 import { isCoarsePointer } from "@repo/embed";
 import type { ControlsManifest } from "@repo/embed";
-import { PhysicalGamepad } from "@vibedgames/gamepad";
+import { PhysicalGamepad, attachDomGamepad, overElement } from "@vibedgames/gamepad/dom";
+import type { DomGamepad } from "@vibedgames/gamepad/dom";
 import { el } from "./kit.ts";
 import { chest, eye, visible } from "./motion.ts";
 import type { Input, Match } from "./sim.ts";
@@ -54,18 +55,13 @@ const directions = new Set([
 
 const boundPitch = (value: number) => Math.min(1.48, Math.max(-1.48, value));
 
-interface Finger {
-  id: number;
-  x: number;
-  y: number;
-}
+const PHONE_STICK = { baseRadius: 46, deadZone: 4, knobRadius: 20, radius: 33 };
+const BASE_WIDTH = PHONE_STICK.baseRadius * 2;
 
 export class Controller {
   readonly touch = isCoarsePointer();
   sensitivity = 1;
   private readonly game = el("game");
-  private readonly stick = el("stick");
-  private readonly knob = this.stick.querySelector("div");
   private readonly pressed = new Set<string>();
   private readonly taps = new Set<string>();
   private active = false;
@@ -73,12 +69,6 @@ export class Controller {
   private yaw = 0;
   private pitch = 0;
   private mouseHeld = false;
-  private shooting: number | null = null;
-  private aiming: Finger | null = null;
-  private moving: Finger | null = null;
-  private forward = 0;
-  private right = 0;
-
   private readonly pad = new PhysicalGamepad({
     bindings: {
       ability: ["y", "rb"],
@@ -88,10 +78,12 @@ export class Controller {
       shift: ["b", "lb"],
     },
   });
+  private readonly fingers: DomGamepad;
   private readonly pause: () => void;
 
   constructor(pause: () => void) {
     this.pause = pause;
+    this.fingers = this.attachSticks();
     document.addEventListener("pointerlockchange", () => {
       const wasLocked = this.locked;
       this.locked = document.pointerLockElement === this.game;
@@ -160,19 +152,62 @@ export class Controller {
     this.game.addEventListener("pointerdown", (e) => {
       this.pointerDown(e);
     });
-    window.addEventListener("pointermove", (e) => {
-      this.pointerMove(e);
-    });
-    window.addEventListener("pointerup", (e) => {
-      this.release(e.pointerId);
-    });
-    window.addEventListener("pointercancel", (e) => {
-      this.release(e.pointerId);
+  }
+
+  private static button({ target }: { target: EventTarget | null }) {
+    return target instanceof Element ? target.closest("button")?.id : undefined;
+  }
+
+  private attachSticks() {
+    return attachDomGamepad({
+      ignore: (target) => {
+        const button = Controller.button({ target });
+
+        return (
+          !this.active ||
+          !(target instanceof Node && this.game.contains(target)) ||
+          (button !== undefined && button !== "shoot")
+        );
+      },
+      render: {
+        sticks: {
+          look: false,
+          move: {
+            base: "background:#edeadd71;border:2px dashed #111c368c;box-shadow:none",
+            idleOpacity: 1,
+            knob: "background:#14286185;border-color:var(--ink);box-shadow:none",
+          },
+          shoot: false,
+        },
+        zIndex: 0,
+      },
+      root: el("sticks"),
+      sticks: [
+        {
+          hint: false,
+          id: "shoot",
+          region: overElement(el("shoot")),
+        },
+        {
+          ...PHONE_STICK,
+          hint: ({ height, width }) => {
+            const half = Controller.stickWidth(width, height) / 2;
+            const lift = width > height && height <= 480 ? 0.2 : 0.14;
+
+            return { x: width * 0.06 + half, y: height * (1 - lift) - half };
+          },
+          id: "move",
+          region: ({ x }, { width }) => x < width * 0.46,
+          scale: ({ height, width }) => Controller.stickWidth(width, height) / BASE_WIDTH,
+        },
+        { id: "look" },
+      ],
+      visible: "always",
     });
   }
 
-  private static button(e: MouseEvent) {
-    return e.target instanceof Element ? e.target.closest("button")?.id : undefined;
+  private static stickWidth(width: number, height: number) {
+    return Math.min(160, Math.max(BASE_WIDTH, Math.min(width, height) * 0.23));
   }
 
   private look(x: number, y: number, rate: number) {
@@ -199,84 +234,27 @@ export class Controller {
     }
 
     e.preventDefault();
-    const finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
-
-    if (button === "shoot") {
-      this.shooting = e.pointerId;
-      this.taps.add("fire");
-    }
-
-    if (button === undefined && finger.x < this.game.clientWidth * 0.46 && !this.moving) {
-      this.beginMove(finger);
-    } else {
-      this.aiming = finger;
-    }
   }
 
-  private beginMove(finger: Finger) {
-    const rect = this.stick.getBoundingClientRect();
-    const x = rect.x + rect.width / 2;
-    const y = rect.y + rect.height / 2;
+  private readFingers() {
+    this.fingers.update();
+    const rate = 3.6 / Math.max(320, Math.min(this.game.clientWidth, this.game.clientHeight));
 
-    if (Math.hypot(finger.x - x, finger.y - y) < rect.width * 0.55) {
-      this.moving = { id: finger.id, x, y };
-      this.pushStick(finger.x - x, finger.y - y);
-    } else {
-      this.moving = finger;
-      this.stick.style.transform = `translate(${finger.x - x}px,${finger.y - y}px)`;
-    }
-  }
-
-  private pushStick(dx: number, dy: number) {
-    const radius = Math.max(1, this.stick.clientWidth * 0.36);
-    const norm = Math.max(radius, Math.hypot(dx, dy));
-    this.right = dx / norm;
-    this.forward = -dy / norm;
-
-    if (this.knob) {
-      this.knob.style.transform = `translate(${this.right * radius}px,${-this.forward * radius}px)`;
-    }
-  }
-
-  private pointerMove(e: PointerEvent) {
-    if (this.moving?.id === e.pointerId) {
-      this.pushStick(e.clientX - this.moving.x, e.clientY - this.moving.y);
+    for (const id of ["look", "shoot"]) {
+      const { travelX, travelY } = this.fingers.getStick(id);
+      this.look(travelX, travelY, rate);
     }
 
-    if (this.aiming?.id === e.pointerId) {
-      const rate = 3.6 / Math.max(320, Math.min(this.game.clientWidth, this.game.clientHeight));
-      this.look(e.clientX - this.aiming.x, e.clientY - this.aiming.y, rate);
-      this.aiming.x = e.clientX;
-      this.aiming.y = e.clientY;
-    }
-  }
+    const { angle, magnitude } = this.fingers.getStick("move");
 
-  private release(id: number) {
-    if (this.shooting === id) {
-      this.shooting = null;
-    }
-
-    if (this.aiming?.id === id) {
-      this.aiming = null;
-    }
-
-    if (this.moving?.id === id) {
-      this.moving = null;
-      this.pushStick(0, 0);
-      this.stick.style.transform = "";
-    }
+    return { forward: -Math.sin(angle) * magnitude, right: Math.cos(angle) * magnitude };
   }
 
   private clear() {
     this.pressed.clear();
     this.taps.clear();
     this.mouseHeld = false;
-    this.shooting = null;
-    this.aiming = null;
-
-    if (this.moving) {
-      this.release(this.moving.id);
-    }
+    this.fingers.pad.reset();
   }
 
   reset() {
@@ -372,8 +350,14 @@ export class Controller {
 
   read(match: Match, dt: number) {
     this.look(this.axis("ArrowRight", "ArrowLeft"), this.axis("ArrowDown", "ArrowUp"), dt * 2.35);
+    const thumbstick = this.readFingers();
     const move = this.readPad(dt);
-    const thumb = this.shooting !== null || this.pad.isButtonDown("fire");
+
+    const thumb =
+      this.fingers.getStick("shoot").active ||
+      this.fingers.releasedStick("shoot") !== null ||
+      this.pad.isButtonDown("fire");
+
     const fire = this.mouseHeld || thumb || this.taps.has("fire");
 
     if (fire && (this.touch || thumb) && match.player.hp > 0) {
@@ -383,11 +367,11 @@ export class Controller {
     const input: Input = {
       ability: this.taps.has("ability"),
       fire,
-      forward: this.forward + move.forward + this.axis("KeyW", "KeyS"),
+      forward: thumbstick.forward + move.forward + this.axis("KeyW", "KeyS"),
       jump: this.taps.has("jump"),
       pitch: this.pitch,
       reload: this.taps.has("reload"),
-      right: this.right + move.right + this.axis("KeyD", "KeyA"),
+      right: thumbstick.right + move.right + this.axis("KeyD", "KeyA"),
       shift: this.taps.has("shift"),
       yaw: this.yaw,
     };

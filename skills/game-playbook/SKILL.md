@@ -333,7 +333,8 @@ This playbook is the index; when a step needs real depth, load the module:
 - `audio` — the mix: one master chain, buses, voice limits, take pools,
   loudness per family, generated banks, QA without ears.
 - `art-direction` — 3D art direction: reference as pass/fail statements, tone curve,
-  fog and horizon, grade, honest materials, lighting characters can read in.
+  fog and horizon, grade, honest materials, lighting characters can read in, and the
+  steps for improving an existing game's graphics in its own style.
 - `art-style` — which visual styles there are and how to make a game look like
   each: realistic, cel, low-poly, comic, woodblock print, pixelated, neon, 1-bit, PS1. One
   file per style, with code for three.js and Phaser. Choose before the first asset.

@@ -231,7 +231,7 @@ Not in the browser: **ray-traced reflections**.
 
 - **Tone mapping (ACES / AgX)**: maps HDR light to the screen.
   `ACESFilmicToneMapping`, `AgXToneMapping` or `NeutralToneMapping`, once,
-  never a second curve in post.
+  never a second curve in post. Which one: `../SKILL.md` §3.
 - **Exposure / eye adaptation**: `toneMappingExposure` set per map from a
   meter (≤ 1% blown pixels). Adaptation meters lit areas and adapts slowly
   (~1–2 s to brighten, ~3–5 s to darken). Owner: `art-direction` →
@@ -295,6 +295,9 @@ Not in the browser: **ray-traced reflections**.
   with `depthWrite = false` and sorting.
 - **Alpha to coverage**: `alphaToCoverage = true` with MSAA smooths cutout
   edges without sorting. Default for foliage cards.
+- **See-through walls and blocks**: many that overlap turn into grey soup, because
+  instances aren't sorted and each layer fades the one behind. Make them solid and
+  lower them until the player sees over, or fade only the one between camera and hero.
 - **Order-independent transparency**: correct overlap of transparent layers
   without sorting. `OITPassNode` (WebGPU-only, `NormalBlending`, no
   transmission); on WebGL, sort by distance and keep layers few.

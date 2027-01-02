@@ -4,19 +4,28 @@
 
 ```ts
 attachVirtualGamepad(this, {
-  stick: {
-    radius: 64, // drag distance (px) that maps to full magnitude
-    deadZone: 8, // no thrust / no re-aim within this drag (parked thumb)
-    knobRadius: 26, // visual puck size
-    // region: ({ x }, { width }) => x < width * 0.5, // where a touch may anchor the stick (SKILL.md → Touch routing)
-  },
-  // stick: false,   // disable the stick entirely (buttons-only)
-  // extraPointers defaults to buttons + 2, so simultaneous holds aren't dropped
-  visible: "coarse", // pre-show fixed buttons on touch devices (default "touch")
+  sticks: [
+    {
+      id: "move",
+      radius: 64, // drag distance (px) that maps to full magnitude
+      deadZone: 8, // no thrust / no re-aim within this drag (parked thumb)
+      // baseRadius: 64, // ring drawn, when it should differ from the drag
+      knobRadius: 26, // visual puck size
+      // scale: ({ width }) => (width > 900 ? 1.4 : 1), // every size at once, e.g. on tablets
+      // position: ({ height }) => ({ x: 110, y: height - 110 }), // fixed instead of floating
+      // hint: ({ width, height }) => ({ x: width * 0.2, y: height * 0.6 }), // first-use hint; false for none
+      // region: ({ x }, { width }) => x < width * 0.5, // which touches it takes (SKILL.md → Touch routing)
+      // label: "✛", // text on the knob
+    },
+  ],
+  // sticks: [],   // no stick (buttons-only)
+  // extraPointers defaults to one per button and stick plus a spare
+  // visible: "touch", // wait for the first touch (default "coarse": shown on phones and tablets)
   render: {
     depth: 95, // above the world, below a DOM HUD
     tint: 0xffffff, // knob + button color
     blendMode: Phaser.BlendModes.ADD, // ADD glows on dark scenes; NORMAL for bright
+    // sticks: { aim: { tint: 0xff5533 }, look: false }, // per stick; false draws nothing
   },
 });
 
@@ -24,8 +33,14 @@ attachVirtualGamepad(this, {
 this.gamepad.setTint(this.myPlayerColor());
 ```
 
+In the DOM adapter a stick's look is CSS added to the default:
+`render: { sticks: { aim: { base: "border-style:dashed", knob: "background:#f53", idleOpacity: 0.4 } } }`.
+`var(--vg-tint)` is the current tint.
+
 Pass `render: false` to suppress the built-in renderer and draw it yourself
-from `gamepad.pad` (`getStickGeometry()`, `getStick()`, `getButtonLayout()`).
+from `gamepad.pad`: `getStickLayout()` lists each stick there is something to
+draw for, with its base and knob positions, and `active: false` for a hint or a
+fixed stick at rest (draw it fainter); `getButtonLayout()` gives the buttons.
 
 `setVisible(false)` (either adapter) hides the overlay regardless of the
 `visible` policy — behind a start screen, say — and input keeps working while
@@ -33,10 +48,10 @@ hidden.
 
 ## Visibility
 
-By default the overlay renders only after the first touch. Fixed buttons that
-don't exist until you touch the screen are undiscoverable — pass
-`visible: "coarse"` (either adapter) to pre-show them on touch-capable
-devices. Desktop with a mouse still never sees them.
+By default the overlay shows on phones and tablets before the first touch:
+buttons that don't exist until you touch the screen are undiscoverable. Desktop
+with a mouse never sees it. `visible: "touch"` waits for the first touch, and
+`visible: "always"` shows it everywhere.
 
 ## Framework-agnostic core (custom routing / custom renderer)
 
@@ -54,15 +69,15 @@ pad.setViewport(window.innerWidth, window.innerHeight, safeAreaInset()); // re-c
 window.addEventListener("pointerdown", (e) => pad.pointerDown(e.pointerId, e.clientX, e.clientY));
 window.addEventListener("pointermove", (e) => pad.pointerMove(e.pointerId, e.clientX, e.clientY));
 window.addEventListener("pointerup", (e) => pad.pointerUp(e.pointerId));
-window.addEventListener("pointercancel", (e) => pad.pointerUp(e.pointerId));
+window.addEventListener("pointercancel", (e) => pad.pointerCancel(e.pointerId)); // fires nothing
 
 // each frame:
 pad.reconcile([...activePointerIds]); // drop touches whose up was missed
-pad.nextFrame(); // publish justPressed/justReleased edges
+pad.nextFrame(); // publish button edges, stick releases and travel
 const stick = pad.getStick();
 const dir = stickDirection8(stick); // 8-way, or stickDirection4 for grids
 const jumping = pad.isButtonDown("jump");
-// …then render the overlay yourself from pad.getStick()/getButtonLayout().
+// …then render the overlay yourself from pad.getStickLayout()/getButtonLayout().
 ```
 
 ## Drawing your own screen-fixed objects through a zoomed camera

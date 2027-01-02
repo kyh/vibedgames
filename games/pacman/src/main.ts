@@ -42,7 +42,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, IS_TOUCH ? 1.5 : 2));
 
 renderer.setSize(window.innerWidth, window.innerHeight);
 
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.NeutralToneMapping;
 
 renderer.toneMappingExposure = TONE_EXPOSURE;
 

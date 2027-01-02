@@ -6,7 +6,7 @@ import { WebSocketServer } from "ws";
 
 import { MultiplayerClient } from "../src/client.ts";
 import type { JsonValue } from "../src/types.ts";
-import { parseJson } from "../src/validation.ts";
+import { isJsonNumber, isJsonObject, parseJson } from "../src/validation.ts";
 
 test("a server that names no host term gets back everything its host holds, and deletes nothing", async () => {
   const server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
@@ -50,7 +50,9 @@ test("a server that names no host term gets back everything its host holds, and 
     client.redial();
     await once(changes, "heard");
 
-    assert.deepEqual(heardAfterRedial[0], { data: [[["score"], 2]], type: "state_patch" });
+    const [patch] = heardAfterRedial;
+    assert.ok(isJsonObject(patch) && isJsonNumber(patch.n), "the patch is numbered");
+    assert.deepEqual(patch, { data: [[["score"], 2]], n: patch.n, type: "state_patch" });
     assert.deepEqual(client.sharedState, { boss: "alive", loot: "sword", score: 2 });
   } finally {
     client.destroy();

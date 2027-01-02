@@ -77,7 +77,7 @@ export class MatchControl {
     const { net } = this;
     const status = net.connectionStatus;
 
-    if (status === "offline") {
+    if (status === "offline" || status === "removed") {
       return "solo";
     }
 

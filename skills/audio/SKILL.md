@@ -99,6 +99,11 @@ source → voice gain → bus (music | ambience | sfx | weapons | voice | ui)
   cannot hear them (`ship-ready` → accessibility).
 - **One confirmation channel.** Hit, critical and kill confirms never stack: a
   stronger verdict replaces a weaker one in flight.
+- **An impact is two sounds: what struck and what was struck.** Keep the weapon's own
+  layer the same and take the second from the surface: metal rings for 200–600 ms, stone
+  clicks with a scatter of grit, wood knocks short and hollow, dirt thuds with nothing
+  above ~1 kHz, water slaps then drips, glass cracks then tinkles. Footsteps read the same
+  surface. The table of surfaces is the one the effects use (`vfx` → "Hits that differ by surface").
 - **The player's body is quiet.** No breathing at rest, no groans on every
   step. Effort and pain sounds are short and rare.
 

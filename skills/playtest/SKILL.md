@@ -222,6 +222,7 @@ A diff catches a change; it can't tell you the frame was wrong to begin with. Fo
 - `vg asset compare-reference` — reference-vs-capture side-by-side plus blurred twin, for visual-parity review
 - `references/scripted-playtest.md` — diagnostics contract, metrics, difficulty/fairness runs
 - `modules/walk-level.md` — a bot for any 3D ground the player moves over freely, open fields and ice as much as rooms: it walks to every goal and a point every 4 m, and lists where they stop dead, snag, fall or can't go
+- `modules/step-clock.md` — game time that stands still between your commands, so an agent can play by hand and cold, and doesn't die of its own slowness
 - `references/autonomous-playtest.md` — `vg playtest run`: making a game playable by the model (`__GAME_PLAYTEST__`), flags, what the model sees, reading a run as a playtest
 - `references/canvas-determinism.md` — deterministic mode, readiness, flake triage, Phaser/Three.js specifics
 - `references/cli-cheatsheet.md` — the game-shaped subset of the `vg playtest` command surface

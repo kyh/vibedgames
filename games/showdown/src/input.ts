@@ -1,41 +1,23 @@
-import { PhysicalGamepad } from "@vibedgames/gamepad";
-import type { StickState } from "@vibedgames/gamepad";
-
-export interface Stick {
-  /** Pointer id currently holding this stick, or null when idle. */
-  id: number | null;
-  /** Deflection length, 0–1. */
-  mag: number;
-  /** True once the stick has been dragged past the dead zone. */
-  moved: boolean;
-  /** Screen position where the touch started (the stick's centre). */
-  ox: number;
-  oy: number;
-  /** Deflection, each axis -1..1 in screen space (y grows downward). */
-  x: number;
-  y: number;
-}
+import { PhysicalGamepad, attachDomGamepad, overElement } from "@vibedgames/gamepad/dom";
+import type { DomGamepad, StickState } from "@vibedgames/gamepad/dom";
 
 export type ShotKind = "attack" | "super";
 
-export interface Shot {
-  /** Dragged, then released back inside the dead zone: fire nothing. */
-  cancelled: boolean;
-  kind: ShotKind;
+/** A drag on a stick: where it points, and how far, 0–1. */
+export interface Drag {
   mag: number;
-  /** Released without dragging: the game auto-aims. */
-  tap: boolean;
+  /** Screen space: y grows downward. */
   x: number;
   y: number;
 }
 
-export interface Sticks {
-  aim: Stick;
-  move: Stick;
-  super: Stick;
+export interface Shot extends Drag {
+  /** Dragged, then released back inside the dead zone: fire nothing. */
+  cancelled: boolean;
+  kind: ShotKind;
+  /** Released without dragging: the game auto-aims. */
+  tap: boolean;
 }
-
-const allSticks = (sticks: Sticks) => [sticks.aim, sticks.move, sticks.super];
 
 export interface Axis {
   x: number;
@@ -63,26 +45,9 @@ const FALLBACK_KEY_CODES = new Map<string, string>([
 export const keyCode = (e: KeyboardEvent) =>
   e.code === "" ? (FALLBACK_KEY_CODES.get(e.key.toLowerCase()) ?? "") : e.code;
 
-const makeStick: () => Stick = () => ({
-  id: null,
-  mag: 0,
-  moved: false,
-  ox: 0,
-  oy: 0,
-  x: 0,
-  y: 0,
-});
-
-const resetStick = (stick: Stick) => {
-  stick.id = null;
-  stick.x = 0;
-  stick.y = 0;
-  stick.mag = 0;
-  stick.moved = false;
-};
-
 const STICK_RADIUS_PX = 58;
-export const STICK_DEAD_ZONE = 0.22;
+const STICK_DEAD_ZONE = 0.22;
+const SHOT_KINDS: readonly ShotKind[] = ["super", "attack"];
 const MOVE_ZONE_FRACTION = 0.45;
 const TOUCH_GRACE_MS = 900;
 
@@ -105,6 +70,12 @@ const stickDirection = (stick: StickState) => {
 
   return { x: stick.dx / stick.distance, z: stick.dy / stick.distance };
 };
+
+const dragOf = (stick: StickState) => ({
+  mag: Math.min(1, stick.distance / STICK_RADIUS_PX),
+  x: stick.dx,
+  y: stick.dy,
+});
 
 const padTouched = (pad: PhysicalGamepad) =>
   PAD_ACTIONS.some((action) => pad.justPressed(action)) ||
@@ -131,15 +102,73 @@ export class Input {
   aimMethod: "pointer" | "pad" = "pointer";
   onTouchMode: ((on: boolean) => void) | null = null;
   lastTouch = -1e9;
-  sticks: Sticks = { aim: makeStick(), move: makeStick(), super: makeStick() };
   shots: Shot[] = [];
   private readonly pad = new PhysicalGamepad({ bindings: PAD_BINDINGS });
+  private readonly touch: DomGamepad;
+  private attackStickUsed = false;
 
-  constructor(canvas: HTMLElement, superButton: HTMLElement, evadeButton: HTMLElement) {
+  constructor(
+    canvas: HTMLElement,
+    superButton: HTMLElement,
+    evadeButton: HTMLElement,
+    stickLayer: HTMLElement,
+  ) {
+    this.touch = this.attachSticks(canvas, superButton, stickLayer);
     this.bindKeyboard();
     this.bindMouse(canvas);
     this.bindTouch(canvas, superButton);
     this.bindEvadeButton(evadeButton);
+  }
+
+  private attachSticks(canvas: HTMLElement, superButton: HTMLElement, root: HTMLElement) {
+    const ring = "background:#173e3559;border:4px solid #fffc;box-shadow:none";
+    const knob = "border:4px solid var(--ink);box-shadow:0 4px #00000059;background:";
+
+    const sizes = {
+      baseRadius: 62,
+      deadZone: STICK_RADIUS_PX * STICK_DEAD_ZONE,
+      knobRadius: 29,
+      radius: STICK_RADIUS_PX,
+    };
+
+    return attachDomGamepad({
+      ignore: (target) =>
+        !this.enabled ||
+        !(target === canvas || (target instanceof Node && superButton.contains(target))),
+      render: {
+        sticks: {
+          attack: { base: ring, idleOpacity: 0.4, knob: `${knob}var(--ember)` },
+          move: { base: ring, idleOpacity: 0.4, knob: `${knob}var(--paper)` },
+          super: false,
+        },
+        zIndex: 0,
+      },
+      root,
+      sticks: [
+        {
+          ...sizes,
+          hint: false,
+          id: "super",
+          region: overElement(superButton),
+        },
+        {
+          ...sizes,
+          hint: ({ height, width }) => ({ x: Math.max(80, width * 0.14), y: height - 118 }),
+          id: "move",
+          region: ({ x }, { width }) => x < width * MOVE_ZONE_FRACTION,
+        },
+        {
+          ...sizes,
+          hint: ({ height, width }) =>
+            this.attackStickUsed
+              ? null
+              : { x: width - Math.max(104, width * 0.13), y: height - 128 },
+          id: "attack",
+          region: ({ x }, { width }) => x >= width * MOVE_ZONE_FRACTION,
+        },
+      ],
+      visible: "always",
+    });
   }
 
   private clear() {
@@ -149,10 +178,7 @@ export class Input {
     this.superReleased = false;
     this.evadePressed = false;
     this.shots.length = 0;
-
-    for (const stick of allSticks(this.sticks)) {
-      resetStick(stick);
-    }
+    this.touch.pad.reset();
   }
 
   /** Overlay events may swallow releases; neither side of a pause carries input. */
@@ -271,122 +297,55 @@ export class Input {
   }
 
   private bindTouch(canvas: HTMLElement, superButton: HTMLElement) {
-    canvas.addEventListener("pointerdown", (e) => {
-      this.beginTouch(e, "field");
-    });
-    superButton.addEventListener("pointerdown", (e) => {
-      this.beginTouch(e, "super");
-    });
+    const begin = (e: PointerEvent) => {
+      if (this.enabled && e.pointerType === "touch") {
+        this.setTouchMode(true);
+        e.preventDefault();
+      }
+    };
+
+    canvas.addEventListener("pointerdown", begin);
+    superButton.addEventListener("pointerdown", begin);
     superButton.addEventListener("click", () => {
       if (this.enabled && !this.recentTouch()) {
         this.shots.push({ cancelled: false, kind: "super", mag: 0, tap: true, x: 0, y: 0 });
       }
     });
-    window.addEventListener("pointermove", (e) => {
-      this.moveTouch(e);
-    });
 
-    const release = (e: PointerEvent) => {
-      this.endTouch(e);
+    const stamp = (e: PointerEvent) => {
+      if (e.pointerType === "touch") {
+        this.lastTouch = performance.now();
+      }
     };
 
-    window.addEventListener("pointerup", release);
-    window.addEventListener("pointercancel", release);
-  }
-
-  private stickForTouch(e: PointerEvent, zone: "field" | "super") {
-    if (zone === "super") {
-      return this.sticks.super;
-    }
-
-    return e.clientX < window.innerWidth * MOVE_ZONE_FRACTION ? this.sticks.move : this.sticks.aim;
-  }
-
-  private stickHeldBy(e: PointerEvent) {
-    return allSticks(this.sticks).find((stick) => stick.id === e.pointerId);
-  }
-
-  private beginTouch(e: PointerEvent, zone: "field" | "super") {
-    if (!this.enabled || e.pointerType !== "touch") {
-      return;
-    }
-
-    this.lastTouch = performance.now();
-
-    if (!this.touchMode) {
-      this.setTouchMode(true);
-    }
-
-    const stick = this.stickForTouch(e, zone);
-
-    if (stick.id !== null) {
-      return;
-    }
-
-    stick.id = e.pointerId;
-    stick.ox = e.clientX;
-    stick.oy = e.clientY;
-    stick.x = 0;
-    stick.y = 0;
-    stick.mag = 0;
-    stick.moved = false;
-    e.preventDefault();
-  }
-
-  private moveTouch(e: PointerEvent) {
-    if (e.pointerType !== "touch") {
-      return;
-    }
-
-    this.lastTouch = performance.now();
-    const stick = this.stickHeldBy(e);
-
-    if (!stick) {
-      return;
-    }
-
-    let dx = (e.clientX - stick.ox) / STICK_RADIUS_PX;
-    let dy = (e.clientY - stick.oy) / STICK_RADIUS_PX;
-    const len = Math.hypot(dx, dy);
-
-    if (len > 1) {
-      dx /= len;
-      dy /= len;
-    }
-
-    stick.x = dx;
-    stick.y = dy;
-    stick.mag = Math.min(1, len);
-
-    if (stick.mag > STICK_DEAD_ZONE) {
-      stick.moved = true;
+    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"] as const) {
+      window.addEventListener(type, stamp);
     }
   }
 
-  private endTouch(e: PointerEvent) {
-    if (e.pointerType !== "touch") {
-      return;
-    }
+  private queueShots() {
+    for (const kind of SHOT_KINDS) {
+      const stick = this.touch.releasedStick(kind);
 
-    this.lastTouch = performance.now();
-    const stick = this.stickHeldBy(e);
+      if (!stick) {
+        continue;
+      }
 
-    if (!stick) {
-      return;
-    }
-
-    if (stick !== this.sticks.move && e.type === "pointerup") {
+      this.attackStickUsed ||= kind === "attack";
       this.shots.push({
-        cancelled: stick.moved && stick.mag <= STICK_DEAD_ZONE,
-        kind: stick === this.sticks.super ? "super" : "attack",
-        mag: stick.mag,
-        tap: !stick.moved,
-        x: stick.x,
-        y: stick.y,
+        ...dragOf(stick),
+        cancelled: stick.dragged && stick.inDeadZone,
+        kind,
+        tap: !stick.dragged,
       });
     }
+  }
 
-    resetStick(stick);
+  /** The live drag of an aiming stick, or null while nothing is being aimed. */
+  aiming(kind: ShotKind) {
+    const stick = this.touch.getStick(kind);
+
+    return stick.active && !stick.inDeadZone ? dragOf(stick) : null;
   }
 
   setTouchMode(on: boolean) {
@@ -398,22 +357,23 @@ export class Input {
     this.fire = false;
 
     if (!on) {
-      for (const stick of allSticks(this.sticks)) {
-        resetStick(stick);
-      }
+      this.touch.pad.reset();
     }
 
     this.onTouchMode?.(on);
   }
 
   /**
-   * Poll the physical gamepad and fold it into the keyboard/mouse fields.
+   * Poll the touch sticks and the physical gamepad, and fold the gamepad into
+   * the keyboard/mouse fields.
    * Game must call this once per frame, before the paused early-return and
    * before any input read, so a START press still toggles pause while the
    * sim is frozen.
    */
   poll() {
     const { pad } = this;
+    this.touch.update();
+    this.queueShots();
     pad.update();
 
     if (!pad.connected || !this.enabled) {
@@ -504,15 +464,11 @@ export class Input {
       return { x: 0, z: 0 };
     }
 
-    const { move } = this.sticks;
-
-    if (move.id !== null && move.mag > STICK_DEAD_ZONE) {
-      const len = Math.hypot(move.x, move.y) || 1;
-
-      return { x: move.x / len, z: move.y / len };
-    }
-
-    return this.keyAxis() ?? stickDirection(this.pad.getStick("left")) ?? { x: 0, z: 0 };
+    return (
+      stickDirection(this.touch.getStick("move")) ??
+      this.keyAxis() ??
+      stickDirection(this.pad.getStick("left")) ?? { x: 0, z: 0 }
+    );
   }
 
   /** True once per release of the super key / right mouse button. */

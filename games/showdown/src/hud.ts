@@ -8,7 +8,6 @@ import { EVADE } from "./entities/evasion.ts";
 import type { Game } from "./game.ts";
 import { FLOATER_LIFE, createFloaters, spawnFloater, styleFloater } from "./hud-floaters.ts";
 import type { Floater } from "./hud-floaters.ts";
-import type { Stick } from "./input.ts";
 import { buildLobby } from "./hud-lobby.ts";
 import { buildBrawlerCards, markSelectedCard } from "./hud-menu.ts";
 import type { RunVerdict } from "./polish/best-run.ts";
@@ -43,57 +42,6 @@ const PROJECT_SCRATCH = new THREE.Vector3();
 const PROJECTED: Projected = { on: false, x: 0, y: 0 };
 
 const FLOATER_POOL = 36;
-const STICK_TRAVEL = 58;
-
-interface StickView {
-  el: HTMLElement;
-  held: boolean;
-  knob: HTMLElement | null;
-  kx: number;
-  ky: number;
-  x: number;
-  y: number;
-}
-
-const createStickView = (el: HTMLElement) => {
-  const knob = el.firstElementChild;
-
-  return {
-    el,
-    held: false,
-    knob: knob instanceof HTMLElement ? knob : null,
-    kx: Number.NaN,
-    ky: Number.NaN,
-    x: Number.NaN,
-    y: Number.NaN,
-  };
-};
-
-const positionStick = (view: StickView, stick: Stick, restX: number, restY: number) => {
-  const held = stick.id !== null;
-  const x = held ? stick.ox : restX;
-  const y = held ? stick.oy : restY;
-
-  if (x !== view.x || y !== view.y) {
-    view.x = x;
-    view.y = y;
-    view.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-  }
-
-  if (held !== view.held) {
-    view.held = held;
-    view.el.classList.toggle("on", held);
-  }
-
-  const kx = stick.x * STICK_TRAVEL;
-  const ky = stick.y * STICK_TRAVEL;
-
-  if (view.knob && (kx !== view.kx || ky !== view.ky)) {
-    view.kx = kx;
-    view.ky = ky;
-    view.knob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
-  }
-};
 
 const TOAST_MS = 3200;
 const FEED_MS = 3500;
@@ -156,8 +104,6 @@ export class Hud {
   private statsT = 0;
   private frames = 0;
   private fps = 0;
-  private touch = false;
-  private readonly sticks: { aim: StickView; move: StickView };
   private readonly hurtEl = mustGet("hurt");
   private readonly gasWarnEl = mustGet("gas-warn");
   private readonly feedEl = mustGet("feed");
@@ -169,30 +115,9 @@ export class Hud {
     this.overheadLayer = mustGet("overheads");
     this.floaterLayer = mustGet("floaters");
     this.floaters = createFloaters(this.floaterLayer, FLOATER_POOL);
-    this.sticks = {
-      aim: createStickView(mustGet("stick-aim")),
-      move: createStickView(mustGet("stick-move")),
-    };
     this.buildMenu();
     buildLobby(game, game.params);
     buildSettingsPanel(game);
-  }
-
-  setTouchMode(on: boolean) {
-    this.touch = on;
-    document.body.classList.toggle("touch", on);
-  }
-
-  private updateSticks() {
-    if (!this.touch) {
-      return;
-    }
-
-    const { sticks } = this.game.input;
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    positionStick(this.sticks.move, sticks.move, Math.max(80, w * 0.14), h - 118);
-    positionStick(this.sticks.aim, sticks.aim, w - Math.max(104, w * 0.13), h - 128);
   }
 
   private buildMenu() {
@@ -522,7 +447,6 @@ export class Hud {
     this.updateTopBar();
     this.updateSuperButton();
     this.updateEvadeButton();
-    this.updateSticks();
 
     if (this.bannerT > 0) {
       this.bannerT -= dt;

@@ -1,5 +1,5 @@
 import { PhysicalGamepad, attachVirtualGamepad } from "@vibedgames/gamepad/phaser";
-import type { AimState, PadButton, StickState } from "@vibedgames/gamepad/phaser";
+import type { PadButton, StickState } from "@vibedgames/gamepad/phaser";
 import { isOfflineRequested, MultiplayerClient } from "@vibedgames/multiplayer";
 import type { JsonValue, MultiplayerConnectionStatus } from "@vibedgames/multiplayer";
 import { isPlaytestRequested } from "@vibedgames/playtest";
@@ -77,12 +77,12 @@ const AIM_RESEND_RAD = 0.035;
 
 const AUTO_AIM_PAD = 220;
 
-/** Ids of the touch aim buttons the HUD lays out. */
+/** Ids of the touch sticks the HUD lays out: drag to aim, tap to auto-aim. */
 export const TOUCH_FIRE = "fire";
 export const TOUCH_DASH = "dash";
 const anyDown = (keys: Phaser.Input.Keyboard.Key[]) => keys.some((key) => key.isDown);
 
-const aimVec = (a: AimState) => ({ x: Math.cos(a.angle), y: Math.sin(a.angle) });
+const aimVec = (a: StickState) => ({ x: Math.cos(a.angle), y: Math.sin(a.angle) });
 
 export const touchAbilityId = (key: AbilityKey) => `ab-${key}`;
 
@@ -1205,34 +1205,36 @@ export class GameScene extends Scene {
   }
 
   private bindPad() {
-    const abilityButtons = ABILITY_KEYS.map((key) => ({
-      aim: { deadZone: 16, radius: 84 },
-      id: touchAbilityId(key),
-      position: () => this.touchSpot(touchAbilityId(key)),
-      radius: 32,
-    }));
+    const castStick = (id: string, sizes: { baseRadius: number; radius: number }) => ({
+      ...sizes,
+      deadZone: id === TOUCH_FIRE ? 12 : 16,
+      id,
+      knobRadius: id === TOUCH_FIRE ? 22 : 16,
+      position: () => this.touchSpot(id),
+    });
 
     this.pad = attachVirtualGamepad(this, {
-      buttons: [
-        {
-          aim: { deadZone: 12, radius: 70 },
-          id: TOUCH_FIRE,
-          position: () => this.touchSpot(TOUCH_FIRE),
-          radius: 50,
-        },
-        ...abilityButtons,
-        {
-          aim: { deadZone: 16, radius: 70 },
-          id: TOUCH_DASH,
-          position: () => this.touchSpot(TOUCH_DASH),
-          radius: 30,
-        },
-      ],
       onFirstTouch: () => {
         resumeAudio();
       },
       render: false,
-      stick: { deadZone: 10, knobRadius: 26, radius: 64, region: (p) => !this.inTouchCluster(p) },
+      sticks: [
+        castStick(TOUCH_FIRE, { baseRadius: 50, radius: 70 }),
+        ...ABILITY_KEYS.map((key) =>
+          castStick(touchAbilityId(key), { baseRadius: 32, radius: 84 }),
+        ),
+        castStick(TOUCH_DASH, { baseRadius: 30, radius: 70 }),
+        {
+          deadZone: 10,
+          hint: ({ width, height, inset }) => ({
+            x: inset.left + (height > width ? 110 : 212),
+            y: height - inset.bottom - (height > width ? 270 : 138),
+          }),
+          id: "move",
+          radius: 64,
+          region: (p) => !this.inTouchCluster(p),
+        },
+      ],
     });
   }
 
@@ -1291,7 +1293,8 @@ export class GameScene extends Scene {
 
     if (dx === 0 && dy === 0) {
       const d =
-        (this.pad ? stickDir16(this.pad.getStick()) : null) ?? stickDir16(this.physPad.getStick());
+        (this.pad ? stickDir16(this.pad.getStick("move")) : null) ??
+        stickDir16(this.physPad.getStick());
 
       if (d) {
         ({ dx, dy } = d);
@@ -1397,7 +1400,7 @@ export class GameScene extends Scene {
 
     for (const key of ABILITY_KEYS) {
       const id = touchAbilityId(key);
-      const released = pad.releasedAim(id);
+      const released = pad.releasedStick(id);
 
       if (released) {
         if (released.inDeadZone) {
@@ -1407,14 +1410,14 @@ export class GameScene extends Scene {
         }
       }
 
-      const live = pad.getAim(id);
+      const live = pad.getStick(id);
 
       if (live.active && !live.inDeadZone) {
         this.aimGuide = { dir: aimVec(live), key, mag: Math.max(0.2, live.magnitude) };
       }
     }
 
-    const dashRelease = pad.releasedAim(TOUCH_DASH);
+    const dashRelease = pad.releasedStick(TOUCH_DASH);
 
     if (dashRelease) {
       if (dashRelease.inDeadZone) {
@@ -1424,7 +1427,7 @@ export class GameScene extends Scene {
       }
     }
 
-    const dashLive = pad.getAim(TOUCH_DASH);
+    const dashLive = pad.getStick(TOUCH_DASH);
 
     if (dashLive.active && !dashLive.inDeadZone) {
       this.aimGuide = { dir: aimVec(dashLive), key: "dash", mag: 1 };
@@ -1477,7 +1480,7 @@ export class GameScene extends Scene {
   }
 
   private touchTrigger() {
-    const touch = this.pad?.getAim(TOUCH_FIRE);
+    const touch = this.pad?.getStick(TOUCH_FIRE);
 
     if (touch?.active !== true) {
       return null;

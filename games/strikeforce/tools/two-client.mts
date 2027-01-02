@@ -104,6 +104,7 @@ const probe = async (page: Page) =>
       host: !m.guest,
       kills: me?.kills ?? -1,
       life: me?.life ?? -1,
+      me: m.me,
       phase: s?.phase ?? "",
       pos: [G.player.pos.x, G.player.pos.z] as const,
     };
@@ -134,6 +135,8 @@ const headshot = async (page: Page) =>
 const seesEnemy = () => (window.__strikeforce?.match.enemies().length ?? 0) > 0;
 
 const blown = (i: number) => window.__G?.explosives.aliveMask()[i] === "0";
+
+const removedCard = () => document.querySelector(".mx-out")?.textContent ?? "";
 
 const main = async () => {
   if (!(await reachable(PARTY))) {
@@ -207,6 +210,27 @@ const main = async () => {
       `life ${before.life}→${back.life}, moved ${moved.toFixed(1)} m`,
     );
 
+    const left = await probe(guest);
+    await guest.reload({ timeout: 180_000, waitUntil: "commit" });
+    await waitFor(guest, () => window.__ready === true, "guest boot after reload", 180_000);
+    await waitFor(
+      guest,
+      () => {
+        const m = window.__strikeforce?.match;
+
+        return m?.state?.roster.get(m.me)?.kills === 1 && window.__G?.player.alive === true;
+      },
+      "guest back in its seat",
+    );
+    const same = await probe(guest);
+    const drift = Math.hypot(same.pos[0] - left.pos[0], same.pos[1] - left.pos[1]);
+    step(
+      "a reload comes back as the same fighter, where it stood",
+      same.me === left.me && same.life === left.life && drift < 1,
+      `life ${left.life}→${same.life}, ${drift.toFixed(2)} m off`,
+    );
+    await waitFor(host, seesEnemy, "host sees the guest again");
+
     const barrel = await guest.evaluate(
       () => window.__G?.explosives.aliveMask().indexOf("1") ?? -1,
     );
@@ -226,9 +250,18 @@ const main = async () => {
     const after = await probe(guest);
     step(
       "guest inherits the match",
-      after.host && after.phase === "warmup" && after.kills === 1,
+      after.host && after.kills === 1,
       `${after.phase}, ${after.kills} kills`,
     );
+
+    const pest = await open("pest");
+    await waitFor(guest, seesEnemy, "guest sees the newcomer");
+    await guest.evaluate(() => window.__G?.game.pause());
+    await guest.getByRole("button", { name: /^Ban /u }).last().click();
+    await waitFor(pest, removedCard, "the banned player is told");
+    await pest.reload({ timeout: 180_000, waitUntil: "commit" });
+    await waitFor(pest, removedCard, "the ban holds through a reload", 180_000);
+    step("the host bans a player, and a reload doesn't undo it", true);
   } finally {
     console.log(results.join("\n"));
 

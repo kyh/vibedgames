@@ -303,11 +303,14 @@ export class GameScene extends Scene {
       onFirstTouch: () => {
         this.enterTouchMode();
       },
-      stick: {
-        deadZone: JOYSTICK_DEAD_ZONE,
-        knobRadius: JOYSTICK_KNOB_RADIUS,
-        radius: JOYSTICK_RADIUS,
-      },
+      sticks: [
+        {
+          id: "move",
+          deadZone: JOYSTICK_DEAD_ZONE,
+          knobRadius: JOYSTICK_KNOB_RADIUS,
+          radius: JOYSTICK_RADIUS,
+        },
+      ],
     });
 
     if (IS_COARSE_POINTER) {
@@ -685,6 +688,7 @@ export class GameScene extends Scene {
     this.tickRespawn(now);
     this.seedOpeningRocks();
     this.gamepad.setTint(this.myTint());
+    this.gamepad.setVisible(this.link.started);
     this.gamepad.update();
     this.steerShip(dt);
     this.shops.tick(now);

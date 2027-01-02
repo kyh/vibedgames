@@ -6,6 +6,7 @@
 - **Breaking:** `vg deploy --source` is gone. Every deploy commits the project's source to the game's Git history. A new game is remixable (anyone can read and fork its source); `--no-remixable` keeps it to you, `--remixable` shares it again
 - `vg games source <slug> [--out dir]` lists or downloads a game's source; `vg games update <slug> [--name] [--remixable|--no-remixable]` renames a game or shares its source
 - `vg games list` shows which games are remixable and which are forks
+- `vg check net` turns WebRTC off in the pages it opens, so the multiplayer relay can't slip past the lag and loss it puts on the socket
 
 ## 0.17.0 — 2027-01-01
 

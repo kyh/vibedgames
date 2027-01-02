@@ -111,7 +111,7 @@ arrivals how long one sender's updates take to reach you — sender to server to
 you — so the delay only has to cover jitter. The clock also measures that
 jitter: each update must stay the newest until the next one lands, so it tracks
 each send interval plus how late the next update arrives (`hold()`, covering 95%
-of the last five seconds). An outage is not jitter: a burst landing over half
+of the last five seconds, by time rather than by update, so bursts count in full). An outage is not jitter: a burst landing over half
 a second later than the rest is left out, unless bursts keep coming, so one
 stall doesn't double the delay for the next ten seconds. The `Interpolator` renders at the larger of that and
 `delayMs`, and the buffer grows on a jittery route, or on a device busy enough
@@ -288,7 +288,7 @@ applies every player's intents, the host's included.
 ## Room metadata
 
 ```tsx
-const status = room.connectionStatus; // "connecting" | "connected" | "reconnecting" | "offline"
+const status = room.connectionStatus; // "connecting" | "connected" | "reconnecting" | "offline" | "removed"
 const players = Object.values(room.players);
 const myId = room.playerId;
 const actualRoom = room.room; // may be an overflow sibling — see below
@@ -381,8 +381,52 @@ state and this player's state carry over. A new client is the way back online.
 A dropped connection holds the player's seat, identity and state for 30s
 (`RECONNECT_GRACE_MS`) against a client-secret token, so a network blip is a
 pause rather than a leave + rejoin. A deliberate `destroy()` skips the grace
-window and leaves immediately, and so does closing or reloading the page: the
-token lives in the page's memory, so the server frees the seat at once.
+window and leaves immediately, and so does closing or reloading the page, unless
+the game sets `keepSeat`.
+
+### Keep a seat through a reload
+
+```ts
+const client = new MultiplayerClient({ room, keepSeat: true });
+
+if (client.resumed) spawnAt(client.players[client.playerId].state); // same player, mid-match
+client.startMatch(); // host only, as a new match begins
+```
+
+With `keepSeat`, the room holds the seat for `SEAT_HOLD_MS` (60 s) after the page
+goes away. The same tab, back in time, gets its player id, color, state and
+claims; `resumed` says so once it is connected. If it was the host, another
+player has taken over by then. After the minute, or in another tab, it joins as
+a new player. `quickMatch` returns to the held seat's room while it is held.
+
+A seat belongs to one match. `startMatch()` frees the seats of pages that are
+away, so nobody comes back into a game they never started; a player whose
+connection only dropped keeps theirs.
+
+It is off by default because the page that comes back remembers nothing. Turn it
+on once the game goes on from `players[playerId].state`, and starts any counter
+it sends (a life, an input number) from the value it left there. A closed tab
+holds its seat too, so leave through `destroy()` where a player chooses to quit.
+`connected` is `false` while a seat is held: take that body out of play rather
+than leaving it standing as a target.
+
+## Kick and ban
+
+```ts
+client.kick(id); // host only: out, but may come back
+client.kick(id, { ban: true, reason: "Team killing" });
+
+// in the removed player's client:
+client.connectionStatus; // "removed": it stops dialing
+client.removal; // { banned: true, reason: "Team killing" }
+```
+
+A ban lasts until the room empties and holds through a reload or a new tab: the
+room remembers a random id the browser keeps for the game. Players have no
+account here, so clearing site data or switching browser gets around it.
+`quickMatch` doesn't send a removed tab back to that room. In a quick-match room
+the host is whichever stranger came first, so offer these buttons only where
+players chose each other, such as a private room.
 
 The socket redials 250–500 ms after a drop, backing off 1.5× to at most 5 s.
 A link that goes silent without closing (a phone changing networks) is probed
@@ -396,6 +440,35 @@ world whole. If the room emptied, or a restart lost its world, the first player
 back becomes host and brings theirs.
 Peers never get a burst of stale frames. Events and claims do queue, and go out
 on reconnect.
+
+## Lost packets: the relay
+
+A WebSocket delivers in order, so one lost packet holds up everything behind it until it
+is resent: about a round trip during which other players stop moving. The relay gets round
+that, and a game does nothing for it.
+
+Every shared-state write, player-state write and event goes over the WebSocket as always,
+and a compressed copy goes through Cloudflare's Realtime SFU on a WebRTC channel that
+neither orders nor resends. Each packet repeats the last two messages, so a single loss
+costs nothing. Messages are numbered: a page applies each one once, in the order it was
+sent, from whichever path brings it first.
+
+- It opens by itself when a second player is in the room, a second or so after. Until
+  then, and whenever it can't open (no WebRTC, a firewall, a server without the keys), the
+  WebSocket carries the game alone.
+- `relay: false` in the options keeps a game off it.
+- On `party.vibedgames.com` each game has a monthly relay allowance. Past it, the relay
+  closes mid-match and the WebSocket plays on: nobody reconnects, and lost packets cost
+  a wait again.
+- Players never learn each other's address: both ends talk to Cloudflare.
+- A private event (`to`) goes only to the host's own channel, or stays on the WebSocket.
+- Copies skip the server, so the receiving page checks them itself: who the host is, the
+  shape, `limits` and `interest`. With `interest`, a modified client could still read the
+  positions of players out of its range.
+- It doesn't help what waits for the server's answer: claims, and the inputs of a tick
+  room.
+- It costs upload: in our games a guest sends 6-9 KB/s instead of 1-3, and a host 9-30
+  instead of 3-10. A message over `MAX_RELAY_ITEM_CHARS` goes by WebSocket only.
 
 ## Server time
 
@@ -530,7 +603,7 @@ game, setting `VITE_PARTY_HOST` changes the default for all of them.
 
 Speaks the Vibedgames party server's protocol
 ([`apps/party`](https://github.com/kyh/vibedgames/tree/main/apps/party)), which
-handles shared state, player state, events, capacity, reconnection, host
+handles shared state, player state, events, the relay, capacity, reconnection, host
 election, server time, claims, ticks, interest, limits, locks and lobbies
 generically — it never knows a game's shape.
 

@@ -221,6 +221,7 @@ export class FxPool {
       const mesh = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 48), mat);
       mesh.rotation.x = -Math.PI / 2;
       mesh.visible = false;
+      mesh.renderOrder = 3;
       scene.add(mesh);
       this.rings.push({ bornAt: -1, mat, mesh, r1: 1 });
     }

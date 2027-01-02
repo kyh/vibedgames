@@ -3,10 +3,12 @@ import * as THREE from "three";
 import {
   cellKey,
   COLORS,
+  FLOOR_Y,
   PELLET_BOB_AMP,
   PELLET_BOB_FREQ,
   PELLET_RADIUS,
 } from "../shared/constants.ts";
+import { softDiscTexture } from "./contact-shadows.ts";
 
 export interface PelletCell {
   col: number;
@@ -14,10 +16,13 @@ export interface PelletCell {
   phase: number;
 }
 
+const GLOW_RADIUS = 0.34;
+
 const f = (n: number) => (Number.isInteger(n) ? `${n}.0` : String(n));
 
 export class PelletField {
   private readonly mesh: THREE.InstancedMesh;
+  private readonly glow: THREE.InstancedMesh;
   private live: PelletCell[] = [];
   private readonly index = new Map<string, number>();
   private readonly dummy = new THREE.Object3D();
@@ -32,8 +37,8 @@ export class PelletField {
     const mat = new THREE.MeshStandardMaterial({
       color: COLORS.pellet,
       emissive: COLORS.pelletGlow,
-      emissiveIntensity: 0.35,
-      roughness: 0.4,
+      emissiveIntensity: 0.7,
+      roughness: 0.2,
     });
 
     const { time } = this;
@@ -54,7 +59,25 @@ export class PelletField {
     this.mesh = new THREE.InstancedMesh(geo, mat, capacity);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
-    scene.add(this.mesh);
+
+    this.glow = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(GLOW_RADIUS * 2, GLOW_RADIUS * 2)
+        .rotateX(-Math.PI / 2)
+        .translate(0, FLOOR_Y + 0.012, 0),
+      new THREE.MeshBasicMaterial({
+        color: COLORS.pelletSpill,
+        depthWrite: false,
+        map: softDiscTexture(0.3),
+        opacity: 0.85,
+        transparent: true,
+      }),
+      capacity,
+    );
+
+    this.glow.instanceMatrix = this.mesh.instanceMatrix;
+    this.glow.frustumCulled = false;
+    this.glow.renderOrder = 2;
+    scene.add(this.mesh, this.glow);
   }
 
   get count() {
@@ -116,6 +139,7 @@ export class PelletField {
 
   private commit() {
     this.mesh.count = this.live.length;
+    this.glow.count = this.live.length;
     this.mesh.instanceMatrix.needsUpdate = true;
     this.phase.needsUpdate = true;
   }

@@ -30,6 +30,12 @@ export type MultiplayerRoom<TShared = JsonRecord> = MultiplayerSnapshot & {
   goOffline: () => void;
   /** Host only: lock the room or set its meta; see `MultiplayerClient.setRoomInfo`. */
   setRoomInfo: (info: Partial<RoomInfo>) => void;
+  /** Host only: put a player out of the room, for good with `ban`; see `MultiplayerClient.kick`. */
+  kick: (id: string, options?: { ban?: boolean; reason?: string }) => void;
+  /** Host only: a new match begins; see `MultiplayerClient.startMatch`. */
+  startMatch: () => void;
+  /** This page took back the seat it held before a reload; see `MultiplayerClient.resumed`. */
+  resumed: boolean;
 };
 
 export type UseMultiplayerRoomConfig<TShared> = MultiplayerOptions & {
@@ -40,7 +46,7 @@ export const useMultiplayerRoom = <TShared extends JsonRecord = JsonRecord>(
   config: UseMultiplayerRoomConfig<TShared>,
 ) => {
   const rules = JSON.stringify([config.tickRate, config.interest, config.limits, config.lobby]);
-  const key = `${config.host}/${config.party}/${config.room}/${config.maxPlayers ?? ""}/${rules}/${config.offline === true}`;
+  const key = `${config.host}/${config.party}/${config.room}/${config.maxPlayers ?? ""}/${rules}/${config.offline === true}/${config.keepSeat === true}`;
   const [entry, setEntry] = useState<{ client: MultiplayerClient; key: string } | null>(null);
   let client = entry !== null && entry.key === key ? entry.client : null;
 
@@ -50,6 +56,7 @@ export const useMultiplayerRoom = <TShared extends JsonRecord = JsonRecord>(
       host: config.host,
       initialState: config.initialState,
       interest: config.interest,
+      keepSeat: config.keepSeat,
       limits: config.limits,
       lobby: config.lobby,
       maxPlayers: config.maxPlayers,
@@ -125,19 +132,44 @@ export const useMultiplayerRoom = <TShared extends JsonRecord = JsonRecord>(
     [client],
   );
 
+  const kick = useCallback(
+    (id: string, options?: { ban?: boolean; reason?: string }) => {
+      client.kick(id, options);
+    },
+    [client],
+  );
+
+  const startMatch = useCallback(() => {
+    client.startMatch();
+  }, [client]);
+
   return useMemo(
     () => ({
       ...snapshot,
       goOffline,
+      kick,
+      resumed: client.resumed,
       sendEvent,
       sendToHost,
       setRoomInfo,
+      startMatch,
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- the room holds JSON the server relays unchecked; TShared is the caller's claim about it, and the hook has no schema to check it with
       sharedState: snapshot.sharedState as TShared,
       updateMyState,
       updateSharedState,
     }),
-    [snapshot, updateSharedState, updateMyState, sendEvent, sendToHost, goOffline, setRoomInfo],
+    [
+      client,
+      snapshot,
+      updateSharedState,
+      updateMyState,
+      sendEvent,
+      sendToHost,
+      goOffline,
+      setRoomInfo,
+      kick,
+      startMatch,
+    ],
   );
 };
 

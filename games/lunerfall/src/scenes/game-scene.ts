@@ -525,16 +525,19 @@ export class GameScene extends Scene implements SceneHooks {
         depth: 90,
         label: { fontFamily: PIXEL_FONT, size: 8 },
       },
-      stick: {
-        deadZone: 8,
-        knobRadius: 14,
-        radius: 40,
-        region: (p, v) => {
-          const bounds = clusterBounds(cluster, v);
+      sticks: [
+        {
+          id: "move",
+          deadZone: 8,
+          knobRadius: 14,
+          radius: 40,
+          region: (p, v) => {
+            const bounds = clusterBounds(cluster, v);
 
-          return p.x < bounds.left || p.y < bounds.top;
+            return p.x < bounds.left || p.y < bounds.top;
+          },
         },
-      },
+      ],
       visible: "coarse",
     });
   }

@@ -36,6 +36,7 @@ from prelude import (
 
 HEAD_PART = "vibedgames_head_part"
 ARM_PART = "vg_arm"
+SKIRT_PART = "vg_skirt"
 FACE_PART = "vg_face"
 PART = "vg_part"
 HEAD_SHARE = 1 / 3  # most of the texture that the front of the head may take
@@ -144,21 +145,29 @@ def fewer(o, target):
 def drop_hidden(o):
     """Removes faces no camera outside can see, such as a leg's top deep inside a coat.
     What lies close to a visible face stays, for a moving part uncovers it, and so does what only
-    an arm covers: the side of a coat shows as soon as the arm lifts."""
+    an arm or a skirt covers: the side of a coat shows as soon as the arm lifts, and the legs in an
+    apron as soon as someone rolls over."""
     turns = np.arange(40) * math.pi * (3 - math.sqrt(5))
     up = np.linspace(0.97, 0.12, 40)
     rays = np.stack([np.cos(turns), np.sin(turns), up], 1)
     rays[:, :2] *= np.sqrt(1 - up**2)[:, None]
     mesh = bmesh.new()
     mesh.from_mesh(o.data)
-    tree = without_arms = BVHTree.FromBMesh(mesh)
-    arm = mesh.faces.layers.int.get(ARM_PART)
-    rest = [[v.index for v in face.verts] for face in mesh.faces if not face[arm]]
-    if 0 < len(rest) < len(mesh.faces):
-        without_arms = BVHTree.FromPolygons([v.co for v in mesh.verts], rest)
+    everything = BVHTree.FromBMesh(mesh)
+    arm, skirt, part = (mesh.faces.layers.int[name] for name in (ARM_PART, SKIRT_PART, PART))
+    corners = [v.co for v in mesh.verts]
+    skirts, without = {face[part] for face in mesh.faces if face[skirt]}, {}
+    for own in {None, *skirts}:  # a skirt still covers its own lining
+        rest = [
+            [v.index for v in face.verts]
+            for face in mesh.faces
+            if not face[arm] and (face[part] not in skirts or face[part] == own)
+        ]
+        without[own] = BVHTree.FromPolygons(corners, rest) if rest else everything
     seen, hidden = [], []
     for face in mesh.faces:
-        around_it = tree if face[arm] else without_arms
+        own = face[part] if face[skirt] else None
+        around_it = everything if face[arm] else without[own]
         around = face.normal.to_track_quat("Z", "Y").to_matrix()
         start = face.calc_center_median() + face.normal * span * 1e-4
         free = any(around_it.ray_cast(start, around @ Vector(ray))[0] is None for ray in rays)
@@ -227,7 +236,13 @@ for number, o in enumerate(drawn):
     bones = {bone.strip() for bone in o.name.split(".")[0].partition("@")[2].split(",")}
     limb = all(bone.endswith(("Arm", "Hand")) for bone in bones)
     face = o.name.split(".")[0].partition("@")[0].strip().lower() in {"head", "face"}
-    told = {HEAD_PART: bones == {"Head"}, ARM_PART: limb, FACE_PART: face, PART: number * named}
+    told = {
+        HEAD_PART: bones == {"Head"},
+        ARM_PART: limb,
+        SKIRT_PART: {"Hips", "LeftUpLeg", "RightUpLeg"} <= bones,
+        FACE_PART: face,
+        PART: number * named,
+    }
     for name, value in told.items():
         mark = o.data.attributes.new(name, "INT", "FACE").data
         mark.foreach_set("value", [int(value)] * len(mark))

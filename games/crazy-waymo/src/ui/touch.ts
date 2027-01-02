@@ -69,7 +69,18 @@ export const setupTouch = (input: InputState, onChat?: () => void) => {
 
   const gamepad: DomGamepad = attachDomGamepad({
     render: { tint: "#ffd147", zIndex: 6 },
-    stick: { deadZone: 7, knobRadius: 26, radius: STICK_RADIUS },
+    sticks: [
+      {
+        id: "move",
+        deadZone: 7,
+        hint: ({ width, height }) => ({
+          x: width * 0.33,
+          y: height * (height > width ? 0.5 : 0.6),
+        }),
+        knobRadius: 26,
+        radius: STICK_RADIUS,
+      },
+    ],
   });
 
   const cap = document.querySelector("#t-brake .cap");
@@ -86,6 +97,7 @@ export const setupTouch = (input: InputState, onChat?: () => void) => {
       cap.textContent = canReverse ? "REVERSE" : "BRAKE";
     },
     update() {
+      gamepad.setVisible(container.classList.contains("play"));
       gamepad.update();
       const stick = gamepad.getStick();
       input.setTouchSteer(stick.active && !stick.inDeadZone ? stick.dx / STICK_RADIUS : 0);

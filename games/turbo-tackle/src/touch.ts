@@ -43,24 +43,34 @@ export const touchPad = (touch: HTMLElement, field: HTMLElement, team: Team, jum
     },
     render: { tint: team === 0 ? "#8be0ff" : "#ffc4a6" },
     root,
-    stick: {
-      deadZone: 5,
-      knobRadius: 21,
-      radius: 42,
-      region: ({ x, y }, { width, height }) => {
-        if (!duo) {
-          return x < width * 0.55;
-        }
+    sticks: [
+      {
+        id: "move",
+        deadZone: 5,
+        hint: ({ width, height, inset }) =>
+          facing(team, width, height) === -1
+            ? { x: width - inset.right - 70, y: inset.top + 70 }
+            : {
+                x: (team === 1 ? width / 2 : inset.left) + 70,
+                y: height - (root.closest(".embedded") ? 98 : inset.bottom + 70),
+              },
+        knobRadius: 21,
+        radius: 42,
+        region: ({ x, y }, { width, height }) => {
+          if (!duo) {
+            return x < width * 0.55;
+          }
 
-        if (width <= height) {
-          return team === 0 ? x < width / 2 && y > height / 2 : x > width / 2 && y < height / 2;
-        }
+          if (width <= height) {
+            return team === 0 ? x < width / 2 && y > height / 2 : x > width / 2 && y < height / 2;
+          }
 
-        const left = (team * width) / 2;
+          const left = (team * width) / 2;
 
-        return x >= left && x < left + width / 4;
+          return x >= left && x < left + width / 4;
+        },
       },
-    },
+    ],
     visible: "coarse",
   });
 
@@ -76,7 +86,6 @@ export const touchPad = (touch: HTMLElement, field: HTMLElement, team: Team, jum
     update() {
       if (enabled) {
         pad.update();
-        root.classList.toggle("moving", pad.getStick().active);
       }
     },
     read() {

@@ -143,7 +143,7 @@ material.onBeforeCompile = (shader) => {
 material.customProgramCacheKey = () => "fresnel-rim";
 ```
 
-Use for shields, invulnerability states, and silhouette separation from a busy background. Cost: a few ALU ops, no extra passes.
+These values are for a shield or an invulnerable player, which should glow. To lift a character off a busy background, use strength 0.2–0.4 in the sky's or the room's colour. Cost: a few ALU ops, no extra passes.
 
 ### Scrolling emissive panels
 
@@ -202,6 +202,63 @@ material.customProgramCacheKey = () => "wind-sway";
 ```
 
 Grass cards, banners, antennae — background life only. **Never sway collidable/interactable geometry**; visuals drifting off the collider reads as a hitbox bug.
+
+### Floor shade from a grid map
+
+For a level that exists as an array: darkens the floor beside every wall, so walls stand on it. One draw, no shadow pass.
+
+```javascript
+/** `walls[row][col]` is true for a wall. `reach` is how far the shade spreads, in cells, at most 1. */
+function gridShade(walls, { dark = 0.55, perCell = 8, reach = 0.45 } = {}) {
+  const width = walls[0].length * perCell;
+  const height = walls.length * perCell;
+  const data = new Uint8Array(width * height * 4);
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const u = (x + 0.5) / perCell;
+      const v = (y + 0.5) / perCell;
+      let near = reach;
+
+      for (let row = Math.floor(v) - 1; row <= Math.floor(v) + 1; row++) {
+        for (let col = Math.floor(u) - 1; col <= Math.floor(u) + 1; col++) {
+          if (walls[row]?.[col]) {
+            const dx = Math.max(col - u, 0, u - col - 1);
+            const dy = Math.max(row - v, 0, v - row - 1);
+            near = Math.min(near, Math.hypot(dx, dy));
+          }
+        }
+      }
+
+      const at = (y * width + x) * 4;
+      data.fill(255, at, at + 3);
+      data[at + 3] = 255 * dark * (1 - near / reach) ** 2;
+    }
+  }
+
+  const map = new THREE.DataTexture(data, width, height);
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+
+  return map;
+}
+
+// Row 0 is at -Z and a cell is `cell` metres wide. The colour is a dark tone of the floor's own hue, never black.
+const shade = new THREE.Mesh(
+  new THREE.PlaneGeometry(walls[0].length * cell, walls.length * cell).rotateX(Math.PI / 2),
+  new THREE.MeshBasicMaterial({
+    color: 0x7a3040,
+    depthWrite: false,
+    map: gridShade(walls),
+    side: THREE.BackSide, // the turn that puts row 0 at -Z leaves the plane face down
+    transparent: true,
+  }),
+);
+shade.position.y = floorY + 0.01;
+```
+
+When a wall breaks, build the texture again.
 
 ### Floating hulls ride the water's own waves
 

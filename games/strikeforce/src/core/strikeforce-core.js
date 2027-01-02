@@ -3,6 +3,7 @@ import { braceCamera, createLegs, createPalmShadow, plantHand } from "./body.ts"
 import { advanceTraversal, planTraversal } from "./traversal.ts";
 import { district } from "./district.ts";
 import * as THREE from "three";
+import { attachDomGamepad, overElement } from "@vibedgames/gamepad/dom";
 
 const WORLD_NEAR = 0.16;
 
@@ -28385,7 +28386,7 @@ function gE(n) {
     (i.clear(),
       (u = 0),
       (W = false),
-      R && (R.btn.ads.classList.remove("active"), oe(), (A = -1), (N = -1)));
+      R && (R.btn.ads.classList.remove("active"), R.pad.pad.reset(), (I = false), (N = -1)));
   }
   (addEventListener("keydown", (ne) => {
     let ye = fE[ne.code];
@@ -28501,29 +28502,20 @@ function gE(n) {
   }
   let R = null,
     z = 0,
-    I = -1,
-    L = 0,
-    U = 0,
+    I = false,
     k = 0,
     C = 0,
-    A = -1,
-    F = 0,
-    H = 0,
     N = -1,
-    Z = 0,
-    Q = 0,
     W = false;
   function J() {
     let ne = document.createElement("div");
     ((ne.className = "touch"),
       (ne.innerHTML =
-        '<div class="t-stick"><i class="t-ring"></i><i class="t-nub"></i></div><button class="t-btn t-fire" data-a="fire" aria-label="Fire"><span>FIRE</span></button><button class="t-btn t-ads" data-a="ads" aria-label="Aim"><span>AIM</span></button><button class="t-btn t-reload" data-a="reload" aria-label="Reload"><span>RLD</span></button><button class="t-btn t-swap" data-a="swap" aria-label="Swap weapon"><span>SWAP</span></button><button class="t-btn t-jump" data-a="jump" aria-label="Jump"><span>JUMP</span></button><button class="t-btn t-interact" data-a="interact" aria-label="Interact"><span>USE</span></button><button class="t-btn t-pause" data-a="pause" aria-label="Pause"><span>II</span></button>'),
+        '<div class="t-sticks"></div><button class="t-btn t-fire" data-a="fire" aria-label="Fire"><span>FIRE</span></button><button class="t-btn t-ads" data-a="ads" aria-label="Aim"><span>AIM</span></button><button class="t-btn t-reload" data-a="reload" aria-label="Reload"><span>RLD</span></button><button class="t-btn t-swap" data-a="swap" aria-label="Swap weapon"><span>SWAP</span></button><button class="t-btn t-jump" data-a="jump" aria-label="Jump"><span>JUMP</span></button><button class="t-btn t-interact" data-a="interact" aria-label="Interact"><span>USE</span></button><button class="t-btn t-pause" data-a="pause" aria-label="Pause"><span>II</span></button>'),
       t.appendChild(ne));
     let ye = (Re) => ne.querySelector(Re),
       Te = {
         root: ne,
-        stick: ye(".t-stick"),
-        nub: ye(".t-nub"),
         btn: {
           fire: ye(".t-fire"),
           ads: ye(".t-ads"),
@@ -28545,9 +28537,7 @@ function gE(n) {
             ((W = !W), Ue.classList.toggle("active", W));
             return;
           }
-          (Re === "fire" && ((N = Ge.identifier), (Z = Ge.clientX), (Q = Ge.clientY)),
-            Ue.classList.add("active"),
-            v("touch", Re, true));
+          (Re === "fire" && (N = Ge.identifier), Ue.classList.add("active"), v("touch", Re, true));
         },
         { passive: false },
       );
@@ -28564,19 +28554,55 @@ function gE(n) {
       };
       (Ue.addEventListener("touchend", Ve, { passive: false }),
         Ue.addEventListener("touchcancel", Ve, { passive: false }),
-        Ue.addEventListener(
-          "touchmove",
-          (ze) => {
-            if ((ze.preventDefault(), Re === "fire"))
-              for (let Ge of ze.changedTouches)
-                Ge.identifier === N &&
-                  (G(Ge.clientX - Z, Ge.clientY - Q), (Z = Ge.clientX), (Q = Ge.clientY));
-          },
-          { passive: false },
-        ),
+        Ue.addEventListener("touchmove", (ze) => ze.preventDefault(), { passive: false }),
         Ue.addEventListener("contextmenu", (ze) => ze.preventDefault()));
     }
+    // [stick] move on the left, look on the rest, and look while holding fire
+    Te.pad = attachDomGamepad({
+      ignore: (Re) => !r || !(Re === e || Te.btn.fire.contains(Re)),
+      render: {
+        sticks: {
+          fire: false,
+          look: false,
+          move: {
+            base: "background:rgba(11,13,15,.18);border:1.5px solid rgba(232,228,218,.5);box-shadow:none",
+            idleOpacity: 0.7,
+            knob: "background:rgba(232,228,218,.3);border:1.5px solid rgba(232,228,218,.7);box-shadow:none",
+          },
+        },
+        zIndex: 0,
+      },
+      root: ye(".t-sticks"),
+      sticks: [
+        {
+          hint: false,
+          id: "fire",
+          region: overElement(Te.btn.fire),
+        },
+        {
+          hint: ({ height: Re, inset: Ue }) => ({ x: 184 + Ue.left, y: Re - 100 - Ue.bottom }),
+          id: "move",
+          knobRadius: 24,
+          radius: x1,
+          region: ({ x: Re }, { width: Ue }) => Re < Ue * 0.45,
+        },
+        { id: "look" },
+      ],
+      visible: "always",
+    });
     return Te;
+  }
+  // [stick] the thumbs' share of this frame
+  function thumbs() {
+    if (!R) return;
+    R.pad.update();
+    for (let ne of ["fire", "look"]) {
+      let ye = R.pad.getStick(ne);
+      G(ye.travelX, ye.travelY);
+    }
+    let { active: ne, distance: ye, dx: Te, dy: Re } = R.pad.getStick("move"),
+      Ue = Math.max(x1, ye);
+    ((I = ne), (k = Te / Ue), (C = -Re / Ue));
   }
   function G(ne, ye) {
     ((m.look.dx += ne * dE * m.sensitivity),
@@ -28592,9 +28618,6 @@ function gE(n) {
       x("touch"),
       d("touch"));
   }
-  function oe() {
-    ((I = -1), (k = C = 0), R && R.stick.classList.remove("on"));
-  }
   (addEventListener(
     "touchstart",
     () => {
@@ -28602,49 +28625,8 @@ function gE(n) {
     },
     { passive: true, capture: true },
   ),
-    e.addEventListener(
-      "touchstart",
-      (ne) => {
-        if ((ne.preventDefault(), !!r))
-          for (let ye of ne.changedTouches)
-            ye.clientX < innerWidth * 0.45 && I < 0
-              ? ((I = ye.identifier),
-                (L = ye.clientX),
-                (U = ye.clientY),
-                (k = C = 0),
-                R &&
-                  ((R.stick.style.transform = `translate3d(${L}px,${U}px,0)`),
-                  (R.nub.style.transform = "translate3d(0,0,0)"),
-                  R.stick.classList.add("on")))
-              : A < 0 && ((A = ye.identifier), (F = ye.clientX), (H = ye.clientY));
-      },
-      { passive: false },
-    ),
-    e.addEventListener(
-      "touchmove",
-      (ne) => {
-        if ((ne.preventDefault(), !!r))
-          for (let ye of ne.changedTouches)
-            if (ye.identifier === I) {
-              let Te = ye.clientX - L,
-                Re = ye.clientY - U,
-                Ue = Math.hypot(Te, Re);
-              (Ue > x1 && ((Te *= x1 / Ue), (Re *= x1 / Ue)),
-                (k = Te / x1),
-                (C = -Re / x1),
-                R &&
-                  (R.nub.style.transform = `translate3d(${Te.toFixed(1)}px,${Re.toFixed(1)}px,0)`));
-            } else
-              ye.identifier === A &&
-                (G(ye.clientX - F, ye.clientY - H), (F = ye.clientX), (H = ye.clientY));
-      },
-      { passive: false },
-    ));
-  let ee = (ne) => {
-    for (let ye of ne.changedTouches) ye.identifier === I ? oe() : ye.identifier === A && (A = -1);
-  };
-  (e.addEventListener("touchend", ee, { passive: false }),
-    e.addEventListener("touchcancel", ee, { passive: false }));
+    e.addEventListener("touchstart", (ne) => ne.preventDefault(), { passive: false }),
+    e.addEventListener("touchmove", (ne) => ne.preventDefault(), { passive: false }));
   let le = {
       jump: [0],
       crouch: [1, 4],
@@ -28770,6 +28752,7 @@ function gE(n) {
   function he(ne) {
     if (
       (re(ne),
+      thumbs(),
       l && performance.now() - l > 1200 && !m.locked && T(),
       r && _ && !m.locked && !m.touch && m.device === "kbm" && (m.mode === "drag" || l === 0))
     ) {
@@ -28785,7 +28768,7 @@ function gE(n) {
       ((ye = (i.has("right") ? 1 : 0) - (i.has("left") ? 1 : 0)),
         (Te = (i.has("forward") ? 1 : 0) - (i.has("back") ? 1 : 0)),
         (Re = i.has("sprint")),
-        I >= 0 && ((ye += k), (Te += C), Math.hypot(k, C) > 0.93 && C > 0.8 && (Re = true)),
+        I && ((ye += k), (Te += C), Math.hypot(k, C) > 0.93 && C > 0.8 && (Re = true)),
         (ye += O),
         (Te += q));
       let Ue = Math.hypot(ye, Te);

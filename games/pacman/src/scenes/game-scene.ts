@@ -12,17 +12,20 @@ import { FixedRate, isJsonNumber, isJsonObject, MultiplayerClient } from "@vibed
 import type { ClaimMap, JsonValue } from "@vibedgames/multiplayer";
 import { isPlaytestRequested } from "@vibedgames/playtest";
 import type { NetDiagnostics } from "@vibedgames/playtest";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 import { music } from "../audio/music.ts";
 import { mute, sfx } from "../audio/sfx.ts";
 import { restartHint } from "../controls.ts";
 import { IS_TOUCH } from "../input/input-mode.ts";
 import { buildControls, ensureStyle as ensureControlsStyle } from "../pause-overlay.ts";
+import { buildClinicRoom, buildFloorOcclusion } from "../render/clinic-room.ts";
+import { ContactShadows } from "../render/contact-shadows.ts";
 import { FxPool, REDUCED_MOTION } from "../render/fx-pool.ts";
+import { buildGummyWalls } from "../render/gummy-walls.ts";
 import { buildHeartGeometry } from "../render/heart.ts";
 import type { PelletCell } from "../render/pellet-field.ts";
 import { PelletField } from "../render/pellet-field.ts";
+import { addRim, plushMaterial } from "../render/plush.ts";
 import { PowerHalo } from "../render/power-halo.ts";
 import { TraumaCamera } from "../render/trauma-camera.ts";
 import { readPacSample } from "../net/pac-track.ts";
@@ -66,6 +69,7 @@ import {
   GHOST_BOB_STAGGER,
   GHOST_COLORS,
   GHOST_RESPAWN,
+  GHOST_RIM,
   GHOST_SCARED_SCALE,
   GHOST_SCARED_SPEED,
   GHOST_SPAWNS,
@@ -77,6 +81,7 @@ import {
   GRID_ROWS,
   HEART_PULSE_AMP,
   HEART_PULSE_FREQ,
+  HEART_SWAY,
   HEART_Y,
   HEMI_GROUND,
   HEMI_INTENSITY,
@@ -116,8 +121,6 @@ import {
   TRAUMA_POWER,
   TURN_LEFT,
   TURN_RIGHT,
-  WALL_OPACITY,
-  WALL_TINT_WOBBLE,
   cellKey,
   isOpen,
 } from "../shared/constants.ts";
@@ -240,7 +243,7 @@ const buildPacman = () => {
 
   const body = new THREE.Mesh(
     new THREE.SphereGeometry(PAC_RADIUS, 32, 32),
-    new THREE.MeshStandardMaterial({ color: COLORS.pacman, roughness: 0.5 }),
+    plushMaterial(COLORS.pacman),
   );
 
   body.castShadow = true;
@@ -255,7 +258,7 @@ const buildPacman = () => {
   mouth.visible = false;
   group.add(mouth);
 
-  const eyeMat = new THREE.MeshStandardMaterial({ color: COLORS.eye, roughness: 0.3 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: COLORS.eye, roughness: 0.15 });
 
   for (const side of [1, -1]) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 12), eyeMat);
@@ -280,12 +283,12 @@ const buildGhost = (color: number) => {
   const bob = new THREE.Group();
   group.add(bob);
 
-  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
+  const bodyMat = plushMaterial(color, GHOST_RIM);
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.24, 6, 20), bodyMat);
   body.castShadow = true;
   bob.add(body);
 
-  const darkMat = new THREE.MeshStandardMaterial({ color: COLORS.eye, roughness: 0.3 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: COLORS.eye, roughness: 0.15 });
 
   for (const side of [1, -1]) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), darkMat);
@@ -585,15 +588,19 @@ export class GameScene {
   private mouthBuiltBucket = -1;
   private readonly mouthGeoCache = new Map<number, THREE.SphereGeometry>();
   private readonly heartGeo = buildHeartGeometry(POWER_PELLET_RADIUS * 1.85);
-  private readonly powerMat = new THREE.MeshStandardMaterial({
-    color: COLORS.power,
-    emissive: COLORS.heartGlow,
-    emissiveIntensity: 0.4,
-    roughness: 0.5,
-  });
+  private readonly powerMat = addRim(
+    new THREE.MeshStandardMaterial({
+      color: COLORS.heartGlow,
+      emissive: COLORS.heartGlow,
+      emissiveIntensity: 0.35,
+      roughness: 0.18,
+    }),
+    0.4,
+  );
 
   private readonly fx: FxPool;
   private readonly powerHalo: PowerHalo;
+  private readonly contact: ContactShadows;
   private readonly shaker = new TraumaCamera();
   t = 0;
   private fovKick = 0;
@@ -646,7 +653,7 @@ export class GameScene {
       mute,
     });
     this.scene.background = new THREE.Color(COLORS.bg);
-    this.scene.fog = new THREE.Fog(COLORS.bg, FOG_NEAR, FOG_FAR);
+    this.scene.fog = new THREE.Fog(COLORS.fog, FOG_NEAR, FOG_FAR);
     const aspect = window.innerWidth / window.innerHeight;
     this.baseFov = fovForAspect(aspect);
     this.camera = new THREE.PerspectiveCamera(this.baseFov, aspect, 0.1, 1000);
@@ -694,6 +701,7 @@ export class GameScene {
 
     this.fx = new FxPool(this.scene);
     this.powerHalo = new PowerHalo(this.scene);
+    this.contact = new ContactShadows(this.scene);
     this.remotePacs = new RemotePacs(this.scene);
     this.best = readStoredScore(BEST_KEY);
     this.bindInput();
@@ -1028,6 +1036,10 @@ export class GameScene {
         return "RECONNECTING…";
       }
 
+      case "removed": {
+        return "REMOVED BY HOST";
+      }
+
       case "offline": {
         return "";
       }
@@ -1299,19 +1311,21 @@ export class GameScene {
 
     const cx = (GRID_COLS - 1) / 2;
     const cz = (GRID_ROWS - 1) / 2;
-    const half = Math.max(GRID_COLS, GRID_ROWS) / 2 + 6;
     const key = new THREE.DirectionalLight(KEY_COLOR, KEY_INTENSITY);
-    key.position.set(cx + 6, 16, cz - 6);
+    key.position.set(cx + 9, 16, cz - 9);
     key.target.position.set(cx, 0, cz);
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
-    key.shadow.camera.near = 1;
-    key.shadow.camera.far = 60;
-    key.shadow.camera.left = -half;
-    key.shadow.camera.right = half;
-    key.shadow.camera.top = half;
-    key.shadow.camera.bottom = -half;
-    key.shadow.normalBias = 0.03;
+    key.shadow.mapSize.set(2048, 2048);
+    const { camera } = key.shadow;
+    const halfWidth = ((GRID_COLS + GRID_ROWS) * Math.SQRT1_2) / 2;
+    camera.near = 1;
+    camera.far = 44;
+    camera.left = -halfWidth;
+    camera.right = halfWidth;
+    camera.top = halfWidth * 0.8 + 1;
+    camera.bottom = -halfWidth * 0.8 - 1;
+    key.shadow.normalBias = 0.05;
+    key.shadow.radius = 2;
     this.scene.add(key, key.target);
   }
 
@@ -1330,34 +1344,7 @@ export class GameScene {
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    const cells = mapCells(1);
-    const wallGeo = new RoundedBoxGeometry(0.97, 0.92, 0.97, 4, 0.14);
-
-    const wallMat = new THREE.MeshStandardMaterial({
-      color: 0xff_ff_ff,
-      depthWrite: false,
-      opacity: WALL_OPACITY,
-      roughness: 0.85,
-      transparent: true,
-    });
-
-    const walls = new THREE.InstancedMesh(wallGeo, wallMat, cells.length);
-    const dummy = new THREE.Object3D();
-    const tint = new THREE.Color();
-
-    for (const [i, { col, row }] of cells.entries()) {
-      const h = hash2(col, row);
-      dummy.position.set(col, 0.44, row);
-      dummy.scale.set(1, 0.94 + h * 0.1, 1);
-      dummy.updateMatrix();
-      walls.setMatrixAt(i, dummy.matrix);
-      tint.setHex(COLORS.wall).offsetHSL(0, 0, (h - 0.5) * 2 * WALL_TINT_WOBBLE);
-      walls.setColorAt(i, tint);
-    }
-
-    walls.castShadow = true;
-    walls.receiveShadow = true;
-    this.scene.add(walls);
+    this.scene.add(buildFloorOcclusion(), buildGummyWalls(mapCells(1), hash2), buildClinicRoom());
   }
 
   private resetBoard() {
@@ -1752,7 +1739,9 @@ export class GameScene {
     } else if (this.pelletField.collect(col, row)) {
       undo = { points: SCORE_PELLET, scaredBefore: null };
       this.addScore(SCORE_PELLET);
-      this.fx.puff(at, 6, COLORS.pellet, { sizeMax: 0.14, sizeMin: 0.06 });
+      const [dx, dz] = DIR_VECT[this.pac.dir];
+      at.set(this.pac.x + dx * 0.5, 0.6, this.pac.z + dz * 0.5);
+      this.fx.puff(at, 6, COLORS.pacman, { lift: 2, sizeMax: 0.05, sizeMin: 0.025, speed: 1.6 });
       this.comboIdx = this.t - this.lastPelletAt < COMBO_WINDOW_S ? this.comboIdx + 1 : 0;
       this.lastPelletAt = this.t;
       const semis = COMBO_SCALE[Math.min(this.comboIdx, COMBO_SCALE.length - 1)] ?? 0;
@@ -2123,7 +2112,27 @@ export class GameScene {
 
     this.renderGhosts(dt, tMs);
     this.renderHearts();
+    this.groundActors();
     this.pelletField.update(this.t);
+  }
+
+  private groundActors() {
+    this.contact.begin();
+    this.contact.put(this.pac.x, this.pac.z, 0.55);
+
+    for (const ghost of this.ghosts) {
+      this.contact.put(ghost.x, ghost.z, 0.5 * ghost.scale);
+    }
+
+    for (const heart of this.hearts.values()) {
+      this.contact.put(heart.mesh.position.x, heart.mesh.position.z, 0.36);
+    }
+
+    for (const pose of Object.values(this.remotePacs.drawnPoses())) {
+      this.contact.put(pose.x, pose.z, 0.46);
+    }
+
+    this.contact.end();
   }
 
   private renderGhosts(dt: number, tMs: number) {
@@ -2158,7 +2167,12 @@ export class GameScene {
     for (const heart of this.hearts.values()) {
       const pulse = 1 + HEART_PULSE_AMP * Math.sin(this.t * HEART_PULSE_FREQ + heart.phase);
       heart.mesh.scale.setScalar(pulse);
-      heart.mesh.rotation.y = this.t * 1.6 + heart.phase;
+      heart.mesh.rotation.y =
+        Math.atan2(
+          this.camera.position.x - heart.mesh.position.x,
+          this.camera.position.z - heart.mesh.position.z,
+        ) +
+        Math.sin(this.t * 1.6 + heart.phase) * HEART_SWAY;
       heart.mesh.position.y = HEART_Y + Math.sin(this.t * PELLET_BOB_FREQ + heart.phase) * 0.05;
     }
   }

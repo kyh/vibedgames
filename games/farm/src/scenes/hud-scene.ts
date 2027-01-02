@@ -27,7 +27,7 @@ import type { SkillId } from "../systems/skills.ts";
 import { ValleyMap } from "../render/valley-map.ts";
 import { bagIcon, drawSlot, drawVitals, weatherWindow, woodFrame } from "../render/farm-hud-art.ts";
 import { Sound } from "../render/audio.ts";
-import { hotbarGrid, hotbarKey, slotIconScale } from "../render/hotbar-layout.ts";
+import { hotbarGrid, hotbarKey, slotIconScale, stickHint } from "../render/hotbar-layout.ts";
 import { skillPerk } from "../render/skill-readout.ts";
 import { isPick } from "../systems/touch.ts";
 import { modalIntent, nextFocus } from "../ui/modal-focus.ts";
@@ -285,6 +285,7 @@ export class HudScene extends Scene {
     this.g.gamepad?.destroy();
     this.g.gamepad = attachVirtualGamepad(this, {
       render: { blendMode: BlendModes.NORMAL, depth: 90 },
+      sticks: [{ id: "move", hint: stickHint }],
       visible: "coarse",
     });
     this.events.once(Scenes.Events.SHUTDOWN, () => this.g.gamepad?.destroy());

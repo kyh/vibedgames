@@ -41,7 +41,7 @@ const PARTS = {
   core: "the main thing you do is satisfying each time, asks for a real decision, and gets better as you get better at it",
   depth:
     "the fifth run surprises you, with new situations and choices. A game that has shown everything in two minutes gets 4 at most",
-  fair: "better play wins more often, and every loss is the player's own. If a routine that ignores most of the screen doesn't lose, or a replayed win wins again, it is 4 at most",
+  fair: "better play wins more often, and every loss is the player's own. If a routine that ignores what is on the screen doesn't lose, or a replayed win wins again, it is 4 at most",
   feel: "every input answers at once, and the main action still feels good after a hundred times. If a hit that matters has no answer you can see and hear, or the main action does the same however well you do it, it is 5 at most",
   look: "stills beside the references. If the blind lineup picked out this game's pictures as amateur, it is 5 at most",
   motion:
@@ -78,7 +78,7 @@ const STUDIO = {
     emoji: "🚀",
   },
   skeptic: {
-    does: "You are the stranger who doubts the plan, as step 5 of the game-design-doc skill describes. Play what is there first and film it, then read `spec.md` and `visual.md`. Change neither. Report the flaws that would keep this from being a game people pay for, worst first, each with the line it comes from, and say which one or two matter most.",
+    does: "You are the stranger who doubts the plan, as step 5 of the game-design-doc skill describes. Start as the game-review skill's cold player: play what is there and film it before you open any document or the code, and write down the second at which you understood the goal and each rule, what you enjoyed, how the main action felt, and the second at which you would have quit. Then play once with the good choices but lazy in the part that is meant to be the skill, such as holding the key and waiting, or driving straight at the target: if that comes close to good play, the action itself isn't needed yet, and that is the flaw to report. A few runs are enough, because you judge the game and don't prove it. Only then read `spec.md` and `visual.md`. Change neither. A core that no bot can beat but that a newcomer doesn't get, or doesn't enjoy, has failed just the same. Report first what the newcomer in you enjoyed, which has to survive any repair. Then the flaws that would keep this from being a game people pay for, worst first, each with the line it comes from and the smallest change that would fix it, and say which one or two matter most. What made you want to quit is always one of them.",
     emoji: "🧐",
   },
   sound: {

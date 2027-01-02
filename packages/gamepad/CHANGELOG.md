@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.3.0 — 2027-01-02
+
+- Added: any number of sticks, by name. Each floats or sits at a `position`, and
+  has its own `region`, `hint`, sizes, `scale` and `label`.
+- Added: `releasedStick(id)` reports how a stick was held when its finger lifted,
+  and `dragged` on the reading tells a tap from a drag.
+- Added: `travelX` / `travelY` on a stick's reading, for turning a camera.
+- Added: `render.sticks` gives each stick its own look, or `false` for none.
+- Added: `overElement(element)` in the DOM adapter, a `region` that covers an
+  HTML button.
+- Added: `pointerCancel(id)` on the core. A touch the browser takes away, and
+  `reset()`, no longer count as a release, so they fire nothing.
+- **Breaking:** `sticks: [{ id: "move", … }]` replaces `stick: { … }`, and
+  `sticks: []` replaces `stick: false`. `getStick()` still reads the first one.
+- **Breaking:** aim buttons are gone: use a stick with a `position`. `getAim(id)`
+  is `getStick(id)` and `releasedAim(id)` is `releasedStick(id)`.
+- **Breaking:** `getStickLayout()` returns a list.
+
+## 0.2.0 — 2027-01-02
+
+- Added: a faint stick shows until the first use, then nothing is drawn unless a
+  thumb is down. `stick.hint` places it, or `false` turns it off. Hide the
+  overlay on menus with `setVisible(false)`, or the hint shows there.
+- Added: `dir4` and `dir8` on `StickState`. They, `stickDirection4()` and
+  `stickDirection8()` hold steady when the stick rests near a diagonal, for touch
+  sticks and physical controllers.
+- Changed: a dark edge around the stick, so it reads on pale backgrounds.
+- **Breaking:** `getStickLayout()` replaces `getStickGeometry()`, and the
+  `StickLayout` type replaces `StickGeometry`. It also returns the hint; check
+  `active` for a thumb.
+- **Breaking:** `visible` defaults to `"coarse"` instead of `"touch"`, so the
+  controls show on a phone before the first tap.
+
 ## 0.1.5 — 2026-12-30
 
 - Added: `render.label` on the Phaser adapter sets the button labels'

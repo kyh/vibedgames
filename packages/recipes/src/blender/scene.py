@@ -55,8 +55,9 @@ def inspect_scene(scene):
 def resolve(scene, names):
     if not names:
         return list(scene.objects)
-    if any(name not in scene.objects for name in names):
-        fail("Unknown object. Check blender_get_scene_info.")
+    unknown = [name for name in names if name not in scene.objects]
+    if unknown:
+        fail(f"Unknown object: {', '.join(unknown[:10])}. Check blender_get_scene_info.")
     return [scene.objects[name] for name in names]
 
 

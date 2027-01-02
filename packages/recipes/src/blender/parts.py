@@ -175,46 +175,62 @@ def loft(
     power = np.broadcast_to(np.asarray(square, float), (len(cuts),))
     along = _lengths(centre)
     at = np.unique(np.r_[np.linspace(0, along[-1], max(3, int(along[-1] / step) + 1)), along])
+    if wave:  # two rows all but in one place would cross in a crease
+        at = at[np.r_[True, np.diff(at) > step / 3]]
     rows = _curve(along, np.c_[centre, u, v, power], at)
     size = np.ones(len(rows))
     if not thick:
-        turns = np.radians(np.linspace(0, 88, 8)[1:])
         for end, inner, how_round in ((0, 1, ends[0]), (-1, -2, ends[1])):
             out = rows[end, :3] - rows[inner, :3]
-            out = out / np.linalg.norm(out)
-            reach = how_round * min(np.linalg.norm(rows[end, k : k + 3]) for k in (3, 6))
+            rise = np.linalg.norm(out)
+            wide, before = (
+                min(np.linalg.norm(rows[i, k : k + 3]) for k in (3, 6)) for i in (end, inner)
+            )
+            reach, start = how_round * wide, 0
+            if before > wide:
+                # A part that is closing already goes on as it was, or its crown ends in a knob.
+                slope = rise / (before - wide)
+                reach = min(reach, 0.45 * slope * wide)
+                start = math.asin(reach / wide / (slope - reach / wide))
+            turns = np.linspace(start, math.radians(88), 8)[1:]
+            less = np.cos(turns) / math.cos(start)
+            lift = (np.sin(turns) - math.sin(start)) / (1 - math.sin(start)) * reach
             cap = np.repeat(rows[[end]], len(turns), 0)
-            cap[:, :3] += np.sin(turns)[:, None] * reach * out
+            cap[:, :3] += lift[:, None] * out / rise
             first = end == 0
             rows = np.r_[cap[::-1], rows] if first else np.r_[rows, cap]
-            size = np.r_[np.cos(turns)[::-1], size] if first else np.r_[size, np.cos(turns)]
+            size = np.r_[less[::-1], size] if first else np.r_[size, less]
     if gap:
         angles = np.radians(np.linspace(gap[1], gap[0] + 360, around + 1))
     else:
         angles = np.linspace(0, 2 * np.pi, around, endpoint=False)
     cos, sin = np.cos(angles), -np.sin(angles)
 
+    folds = np.ones((len(rows), len(angles)))
+    if wave:
+        share = np.linspace(0, 1, len(rows))
+        folds = np.array([[wave(math.degrees(t), k) for t in angles] for k in share])
+
     def rings(less):
         points = []
         for i, row in enumerate(rows):
             a, b, bend = row[3:6], row[6:9], 2 / row[9]
-            fold = 1
-            if wave:
-                fold = np.array([wave(math.degrees(t), i / (len(rows) - 1)) for t in angles])
-            x = (
-                np.sign(cos)
-                * np.abs(cos) ** bend
-                * fold
-                * (1 - less / max(np.linalg.norm(a), 1e-6))
-            )
-            y = (
-                np.sign(sin)
-                * np.abs(sin) ** bend
-                * fold
-                * (1 - less / max(np.linalg.norm(b), 1e-6))
-            )
-            points.append(row[:3] + size[i] * (np.outer(x, a) + np.outer(y, b)))
-        return np.concatenate(points)
+            x, y = np.sign(cos) * np.abs(cos) ** bend, np.sign(sin) * np.abs(sin) ** bend
+            x = x * (1 - less / max(np.linalg.norm(a), 1e-6))
+            y = y * (1 - less / max(np.linalg.norm(b), 1e-6))
+            points.append(size[i] * (np.outer(x, a) + np.outer(y, b)))
+        out = np.array(points)
+        points = rows[:, None, :3] + out
+        if wave:
+            # A crease sinks into the surface: on the crown of a hat that is down, not inward.
+            ahead = np.gradient(points, axis=0)
+            turned = (np.roll(points, way, 1) for way in (-1, 1))
+            round_it = np.gradient(points, axis=1) if gap else np.subtract(*turned)
+            into = np.cross(ahead, round_it)
+            into /= np.maximum(np.linalg.norm(into, axis=2, keepdims=True), 1e-12)
+            into *= -np.sign((into * out).sum(2).mean())
+            points += into * ((1 - folds) * np.linalg.norm(out, axis=2))[..., None]
+        return points.reshape(-1, 3)
 
     n, count = len(angles), len(rows)
     spans = [(j, (j + 1) % n) for j in range(n - 1 if gap else n)]
@@ -281,7 +297,7 @@ def limb(name, points, material=None, flat=1.0, wide=(1, 0, 0), step=0.006, stra
     """A strand along (x, y, z, radius) points: a finger, a strap, a lock of hair, a moustache.
 
     flat: squeezes it, 0.3 for a ribbon; `wide` is the direction it stays broad in.
-    strands: 4 to 6 splits it into thin strands across `wide`, so hair reads as hair.
+    strands: 4 to 6 splits it into thin strands across `wide`, for fine, realistic hair.
     """
     rows = np.array(points, float)
     along = _lengths(rows[:, :3])

@@ -24,6 +24,13 @@ Clients connect via WebSocket. The server handles:
   reclaim. Deliberate leaves (`destroy()`, close code 1000) and pages that
   unload (a closed tab, a reload: the browser's 1001) skip the grace window
   entirely; the token lived in that page, so nothing could reclaim the seat.
+- **Kept seats** — a client that sends `_keepSeat` keeps its token for the tab,
+  so a 1001 holds its seat for `SEAT_HOLD_MS` (60 s) and hands the host role on
+  at once. `start_match`, host only, frees the seats of pages that are away. A
+  room left with held seats alone is unlisted; a newcomer starts it afresh.
+- **Kick and ban** — `kick`, host only, sends `removed` and closes with 4003. A
+  ban refuses that reconnect token and the browser's `_browserId` until the room
+  empties. Players have no account, so clearing site data gets around it.
 - **Host liveness** — clients heartbeat on a rAF interval (so a backgrounded tab
   stops); a host silent past `HOST_LIVENESS_TIMEOUT_MS` loses the role and the
   server elects a new one, rather than waiting out the TCP timeout. A separate
@@ -65,6 +72,23 @@ Clients connect via WebSocket. The server handles:
   re-decided with the whole state.
 - **Limits** — a `limits` rule drops player-state patches whose listed numeric
   keys fall outside their bounds.
+- **Relay** — clients copy what they send each other through a Cloudflare Realtime
+  SFU app, so a lost packet doesn't hold up the rest. `src/relay.ts` holds the
+  app's secret and makes the API calls: `relay_offer` opens a session
+  (`relay_answer`), `relay_ready` opens the channels (`relay_open`), `relay_drop`
+  closes one. A player speaks on two channels, `all` and `host`. Past
+  `MAX_RELAY_PEERS` in a room, a newcomer is paired with the host only. The
+  WebSocket still carries every message with its number `n`, which the server
+  passes through; game traffic on the relay never reaches the server.
+- **Relay budget** — Cloudflare has no spending limit for Realtime, so the server
+  keeps its own (`src/relay-budget.ts`): 850 GB over any 31 days for everyone,
+  under the 1,000 GB a month that is free, and 200 GB for one game. Rooms estimate
+  what they relay from the messages they see (it errs high) and report it to
+  `VgRelayMeter` every 30 s. Past a budget, `relay_close` shuts the relay in that
+  game's rooms mid-match and new offers get the same answer; the WebSocket, already
+  carrying every message, plays on. A game is the page's `*.vibedgames.com` name;
+  pages hosted elsewhere share one budget. It is an estimate, not a meter: a hacked
+  client that sends on the relay alone isn't counted.
 - **Persistence** — shared state and claims are written (debounced to 1 s,
   unconfirmed, ≤ 120 KB) so a room survives a restart mid-session.
 
@@ -150,3 +174,12 @@ pnpm dev:party
 ```
 
 Runs on `http://localhost:8787`.
+
+### The relay's keys
+
+The relay is off until the Worker has `REALTIME_APP_ID` and `REALTIME_APP_TOKEN`:
+the id and secret of a Realtime SFU app (`cf realtime sfu apps create`; ours is
+`vibedgames-relay`). Locally they go in the root `.env`. On the live Worker they are
+secrets, and deleting either one turns the relay off for everyone who joins after.
+Cloudflare bills what the SFU sends out, past a free monthly allowance; set a budget
+alert on the account as well.

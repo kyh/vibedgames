@@ -1,3 +1,5 @@
+import { attachDomGamepad } from "@vibedgames/gamepad/dom";
+import type { DomGamepad, StickState } from "@vibedgames/gamepad/dom";
 import { ensureTheme } from "../render/ui-theme.ts";
 import type { AbilityReadiness } from "../render/hud-readability.ts";
 import { CHAMP_BY_ID } from "../data/champions.ts";
@@ -6,16 +8,15 @@ import { ALL_ABILITY_KEYS } from "../sim/types.ts";
 import { iconUrl } from "../data/icon-art.ts";
 import type { AbilityKey } from "../sim/types.ts";
 
-interface Stick {
-  id: number;
-  baseX: number;
-  baseY: number;
-  dx: number;
-  dy: number;
-}
-
 const STICK_R = 60;
 const KNOB_R = 28;
+const ATTACK_DRAG = 0.2;
+
+const deflection = ({ distance, dx, dy }: StickState) => {
+  const reach = Math.max(STICK_R, distance);
+
+  return { x: dx / reach, y: dy / reach };
+};
 
 type BtnId = AbilityKey | "B" | "J";
 
@@ -73,46 +74,15 @@ const readinessLabel = (readiness: AbilityReadiness) => {
   return readiness.queued ? "QUEUED" : "";
 };
 
-const stickEl = () => {
-  const el = document.createElement("div");
-  el.style.cssText = `position:absolute;display:none;pointer-events:none`;
-  const base = document.createElement("div");
-  base.className = "base";
-  const knob = document.createElement("div");
-  knob.className = "knob";
-  el.append(base, knob);
-  base.style.cssText = `position:absolute;width:${STICK_R * 2}px;height:${STICK_R * 2}px;border-radius:50%;background:rgba(53,32,15,.28);border:4px solid rgba(255,255,255,.7);transform:translate(-50%,-50%)`;
-  knob.style.cssText = `position:absolute;width:${KNOB_R * 2}px;height:${KNOB_R * 2}px;border-radius:50%;background:#fff;box-shadow:0 4px 0 rgba(53,32,15,.55);transform:translate(-50%,-50%)`;
-
-  return { base, el, knob };
-};
-
-const place = ({ el, base, knob }: StickHandle, s: Stick | null) => {
-  if (!s) {
-    el.style.display = "none";
-
-    return;
-  }
-
-  el.style.display = "block";
-  base.style.left = `${s.baseX}px`;
-  base.style.top = `${s.baseY}px`;
-  knob.style.left = `${s.baseX + s.dx * STICK_R}px`;
-  knob.style.top = `${s.baseY + s.dy * STICK_R}px`;
-};
-
 export class TouchControls {
   active = false;
-  private move: Stick | null = null;
-  private aim: Stick | null = null;
   private queue: AbilityKey[] = [];
   private buy = false;
   private jump = false;
   private dash = false;
   private jumpAttack = false;
   private readonly layer: HTMLDivElement;
-  private readonly moveEl: StickHandle;
-  private readonly aimEl: StickHandle;
+  private readonly pad: DomGamepad;
   private readonly buttons = new Map<string, Btn>();
   private champBound = "";
 
@@ -122,9 +92,7 @@ export class TouchControls {
     this.layer.id = "ba-touch";
     this.layer.style.cssText =
       "position:fixed;inset:0;z-index:4;display:none;touch-action:none;pointer-events:none";
-    this.moveEl = stickEl();
-    this.aimEl = stickEl();
-    this.layer.append(this.moveEl.el, this.aimEl.el);
+    this.pad = this.attachSticks();
 
     const pad = document.createElement("div");
     pad.style.cssText =
@@ -195,13 +163,51 @@ export class TouchControls {
     document.body.append(this.layer);
 
     window.addEventListener("pointerdown", this.onDown, { passive: false });
-    window.addEventListener("pointermove", this.onMove, { passive: false });
-    window.addEventListener("pointerup", this.onUp);
-    window.addEventListener("pointercancel", this.onUp);
 
     if ("matchMedia" in window && window.matchMedia("(pointer:coarse)").matches) {
       this.activate();
     }
+  }
+
+  private attachSticks() {
+    const sizes = {
+      deadZone: STICK_R * ATTACK_DRAG,
+      knobRadius: KNOB_R,
+      radius: STICK_R,
+    };
+
+    const style = {
+      base: "background:rgba(53,32,15,.28);border:4px solid rgba(255,255,255,.7);box-shadow:none",
+      idleOpacity: 0.5,
+      knob: "background:#fff;border:0;box-shadow:0 4px 0 rgba(53,32,15,.55)",
+    };
+
+    return attachDomGamepad({
+      ignore: (target) => !TouchControls.steers(target),
+      render: { sticks: { look: style, move: style }, zIndex: 0 },
+      root: this.layer,
+      sticks: [
+        {
+          ...sizes,
+          hint: ({ height, width }) => ({ x: Math.max(110, width * 0.16), y: height * 0.56 }),
+          id: "move",
+          region: ({ x }, { width }) => x < width / 2,
+        },
+        { ...sizes, id: "look", region: ({ x }, { width }) => x >= width / 2 },
+      ],
+      visible: "always",
+    });
+  }
+
+  private static steers(target: EventTarget | null) {
+    const onUi = target instanceof Element && target.closest(INTERACTIVE_SEL) !== null;
+
+    return !onUi && !document.body.classList.contains("ba-mouse-mode");
+  }
+
+  /** Once per frame, before anything reads the sticks. */
+  update() {
+    this.pad.update();
   }
 
   /** The shop button shows only while the shop is in reach. */
@@ -287,83 +293,28 @@ export class TouchControls {
     }
 
     this.activate();
-    const t = e.target;
 
-    if (t instanceof Element && t.closest(INTERACTIVE_SEL)) {
-      return;
+    if (TouchControls.steers(e.target)) {
+      e.preventDefault();
     }
-
-    if (document.body.classList.contains("ba-mouse-mode")) {
-      return;
-    }
-
-    e.preventDefault();
-
-    if (e.clientX < window.innerWidth / 2) {
-      this.move ??= { baseX: e.clientX, baseY: e.clientY, dx: 0, dy: 0, id: e.pointerId };
-    } else {
-      this.aim ??= { baseX: e.clientX, baseY: e.clientY, dx: 0, dy: 0, id: e.pointerId };
-    }
-
-    this.render();
   };
-
-  private stickFor(pointerId: number) {
-    if (this.move?.id === pointerId) {
-      return this.move;
-    }
-
-    return this.aim?.id === pointerId ? this.aim : null;
-  }
-
-  private readonly onMove = (e: PointerEvent) => {
-    const s = this.stickFor(e.pointerId);
-
-    if (!s) {
-      return;
-    }
-
-    const dx = e.clientX - s.baseX;
-    const dy = e.clientY - s.baseY;
-    const len = Math.hypot(dx, dy) || 1;
-    const clamp = Math.min(len, STICK_R) / STICK_R;
-    s.dx = (dx / len) * clamp;
-    s.dy = (dy / len) * clamp;
-    this.render();
-  };
-
-  private readonly onUp = (e: PointerEvent) => {
-    if (this.move?.id === e.pointerId) {
-      this.move = null;
-    }
-
-    if (this.aim?.id === e.pointerId) {
-      this.aim = null;
-    }
-
-    this.render();
-  };
-
-  private render() {
-    place(this.moveEl, this.move);
-    place(this.aimEl, this.aim);
-  }
 
   moveVec() {
-    return this.move ? { x: this.move.dx, y: this.move.dy } : { x: 0, y: 0 };
+    return deflection(this.pad.getStick("move"));
   }
   /** Raw look-stick deflection (unit-clamped, y-down screen axes) or null if
    *  the right stick isn't held. The scene integrates this into yaw/pitch. */
   lookVec() {
-    return this.aim ? { x: this.aim.dx, y: this.aim.dy } : null;
+    const look = this.pad.getStick("look");
+
+    return look.active ? deflection(look) : null;
   }
   attackDown() {
-    return this.aim !== null && Math.hypot(this.aim.dx, this.aim.dy) > 0.2;
+    return !this.pad.getStick("look").inDeadZone;
   }
   /** An overlay can consume pointer-up; release the owned sticks and edges. */
   resetInput() {
-    this.move = null;
-    this.aim = null;
+    this.pad.pad.reset();
     this.queue = [];
     this.buy = false;
     this.jump = false;
@@ -373,8 +324,6 @@ export class TouchControls {
     for (const button of this.buttons.values()) {
       button.el.classList.remove("press");
     }
-
-    this.render();
   }
   consumeAbilities() {
     const out = this.queue;
@@ -408,10 +357,4 @@ export class TouchControls {
 
     return j;
   }
-}
-
-interface StickHandle {
-  el: HTMLDivElement;
-  base: HTMLDivElement;
-  knob: HTMLDivElement;
 }

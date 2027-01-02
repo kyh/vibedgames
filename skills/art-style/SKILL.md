@@ -79,7 +79,8 @@ there. Which way depends on the game:
 - **A new game**: choose before the first asset. Put the style's **Assets** line in
   every generation prompt, so the art arrives in the style.
 - **An existing game**: keep its models, levels and rules. Change light, materials
-  and finish first, then replace only the art that still looks foreign.
+  and finish first, then replace only the art that still looks foreign. To make it look better in the
+  style it has: `art-direction` → "7. Improving the look of an existing game".
 
 One style for the whole game. In three.js don't run both modules on one scene: each
 brings its own sky, light and finish.

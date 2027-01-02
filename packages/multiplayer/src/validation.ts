@@ -1,4 +1,4 @@
-import type { JsonRecord, JsonValue } from "./types.ts";
+import type { JsonRecord, JsonValue, PlayerLimit } from "./types.ts";
 
 /**
  * Minimal vendored Standard Schema v1 interface (the spec is designed to be
@@ -168,6 +168,14 @@ export const findStructuralIssue: (data: JsonValue) => string | null = (data) =>
 
   return findNestingIssue(data, 1);
 };
+
+/** Whether every key of `patch` a room's `limits` name is a number within its bounds. */
+export const withinLimits = (patch: JsonRecord, limits: Record<string, PlayerLimit> | undefined) =>
+  Object.entries(limits ?? {}).every(([key, { max = Infinity, min = -Infinity }]) => {
+    const value = patch[key];
+
+    return value === undefined || (isJsonNumber(value) && value >= min && value <= max);
+  });
 
 export interface SchemaViolation {
   /** Which registered schema flagged the data. */

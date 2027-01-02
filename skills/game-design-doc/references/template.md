@@ -241,7 +241,10 @@ Each one ends in something a person can play. One heading for each:
 - **Skills:** the ones to open for this milestone, in the order they are needed.
 - **Proof:** what the builder runs, and the result that counts as a pass. Then, on its
   own line, what only people can show. The builder reports that part as open and goes on.
-- **If it fails:** what is changed or cut. For M1: what would end the project.
+- **If it fails:** what is changed or cut. For M1: what the newcomer stumbled on is
+  repaired first, and played by another stranger. Only a core that a newcomer then still
+  doesn't get or doesn't enjoy ends the project. A scripted player that wins never does:
+  that is a repair, or a job for the next milestone's new situations.
 ```
 
 A good default order:
@@ -250,6 +253,22 @@ A good default order:
    depends on, with no menus and no art. `game-playbook`, the engine skill, `game-feel`,
    `playtest`. If it has to be judged on a phone, say how it gets there: the local
    network, or a test address, which is public and needs the person's yes.
+   Its Proof has three passes that weigh the same:
+   - dull play doesn't win as well as good play, neither when it ignores the board or the
+     threat, nor when it makes the good choices and is lazy in the part meant to be the
+     skill (name that part here; repeating a button press isn't it, unless timing is);
+   - a fresh agent who has read nothing plays it, as the cold player of `game-review`,
+     and knows within 30 seconds what the goal is and what the main action does. It gets
+     past each of the first two challenges, and after a loss it can say what to do
+     differently. Losing the same way three times means that the screen hides the rule
+     that matters: show that rule before changing the difficulty;
+   - that agent would go again, because the action itself feels good. If it would have quit
+     before it had seen the whole prototype, this pass failed, whatever it says about going
+     again, and the reason it quit is the first thing to repair.
+
+   Keep the proof as small as the prototype: a couple of scripted players, one filmed
+   run, no tests for code that is thrown away, and never longer than the building took.
+
 2. **One finished slice**: one level or one minute with its real look, sound and
    screens, from title to retry, laid out to teach as The first minute says. It proves the style and the cost of making assets.
    `art-style` and the direction skill first, then the asset skills, `audio`,

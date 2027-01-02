@@ -727,35 +727,22 @@ export class HudScene extends Scene {
     }
 
     gfx.clear();
-    const st = pad.getStick();
 
-    if (st.active) {
-      gfx.fillStyle(0x0a_1c_2c, 0.25).fillCircle(st.anchorX, st.anchorY, 64);
-      gfx.lineStyle(3, 0xff_e8_b0, 0.45).strokeCircle(st.anchorX, st.anchorY, 64);
-      const k = Math.min(1, 64 / Math.max(1, st.distance));
-      gfx.fillStyle(0xff_e8_b0, 0.7).fillCircle(st.anchorX + st.dx * k, st.anchorY + st.dy * k, 26);
-    }
-
-    const ids = ["fire", "dash", ...KEYS.map((k) => `ab-${k}`)];
-
-    for (const id of ids) {
-      const aim = pad.getAim(id);
-      const at = this.touchSpot(id);
-
-      if (!aim.active || !at) {
-        continue;
+    for (const stick of pad.pad.getStickLayout()) {
+      if (stick.id === "move") {
+        const { x, y, radius, knobX, knobY, knobRadius } = stick;
+        const fade = stick.active ? 1 : 0.5;
+        gfx.fillStyle(0x0a_1c_2c, 0.25 * fade).fillCircle(x, y, radius);
+        gfx.lineStyle(3, 0xff_e8_b0, 0.45 * fade).strokeCircle(x, y, radius);
+        gfx.fillStyle(0xff_e8_b0, 0.7 * fade).fillCircle(knobX, knobY, knobRadius);
+      } else if (stick.active) {
+        const color = pad.getStick(stick.id).inDeadZone ? 0xff_e8_b0 : 0xff_d3_6a;
+        gfx.lineStyle(2, color, 0.5).strokeCircle(stick.x, stick.y, stick.radius);
+        gfx.fillStyle(color, 0.85).fillCircle(stick.knobX, stick.knobY, stick.knobRadius);
       }
-
-      const reach = id === "fire" ? 70 : 84;
-      const k = Math.min(1, reach / Math.max(1, aim.distance));
-      const color = aim.inDeadZone ? 0xff_e8_b0 : 0xff_d3_6a;
-      gfx.lineStyle(2, color, 0.5).strokeCircle(at.x, at.y, reach);
-      gfx
-        .fillStyle(color, 0.85)
-        .fillCircle(at.x + aim.dx * k, at.y + aim.dy * k, id === "fire" ? 22 : 16);
     }
 
-    this.fireCircle?.setStrokeStyle(3, pad.getAim("fire").active ? 0xff_f6_dc : 0xff_d3_6a);
+    this.fireCircle?.setStrokeStyle(3, pad.getStick("fire").active ? 0xff_f6_dc : 0xff_d3_6a);
   }
 
   private buildAbilityGuide() {

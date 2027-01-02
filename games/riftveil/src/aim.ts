@@ -22,6 +22,11 @@ export const lookStick = (x: number, y: number, dt: number) => {
   turn(x * dt * 2.9, y * dt * 14);
 };
 
+/** A finger dragging the right half of the screen, by how far it moved. */
+export const lookDrag = (x: number, y: number) => {
+  turn((x * 6) / innerHeight, (y * 31) / innerHeight);
+};
+
 export const resetSight = (a: Fighter) => {
   sight.yaw = Math.atan2(a.fx, -a.fz);
   sight.range = 10;
@@ -37,9 +42,6 @@ export const freePointer = () => {
 
 export const bindAim = (canvas: HTMLElement, active: () => boolean) => {
   let tracking = false;
-  let finger: number | undefined;
-  let x = 0;
-  let y = 0;
 
   const capture = async () => {
     try {
@@ -53,40 +55,21 @@ export const bindAim = (canvas: HTMLElement, active: () => boolean) => {
     e.preventDefault();
   });
   canvas.addEventListener("pointerdown", (e) => {
-    if (!active()) {
+    if (!active() || e.pointerType !== "mouse") {
       return;
     }
 
-    if (e.pointerType === "mouse") {
-      if (e.button === 2) {
-        sight.focus = true;
-      }
-
-      if (!document.pointerLockElement && "requestPointerLock" in canvas) {
-        void capture();
-      }
-    } else if (e.clientX >= innerWidth / 2 && finger === undefined) {
-      finger = e.pointerId;
-      x = e.clientX;
-      y = e.clientY;
-      canvas.setPointerCapture(finger);
+    if (e.button === 2) {
+      sight.focus = true;
     }
-  });
-  canvas.addEventListener("lostpointercapture", (e) => {
-    if (e.pointerId === finger) {
-      finger = undefined;
+
+    if (!document.pointerLockElement && "requestPointerLock" in canvas) {
+      void capture();
     }
   });
   window.addEventListener("pointerup", (e) => {
     if (e.button === 2) {
       sight.focus = false;
-    }
-  });
-  canvas.addEventListener("pointermove", (e) => {
-    if (e.pointerId === finger && active()) {
-      turn(((e.clientX - x) * 6) / innerHeight, ((e.clientY - y) * 31) / innerHeight);
-      x = e.clientX;
-      y = e.clientY;
     }
   });
   canvas.addEventListener("mouseleave", () => {

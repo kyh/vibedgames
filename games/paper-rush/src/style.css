@@ -697,25 +697,6 @@ input {
   min-width: 44px;
   min-height: 44px;
 }
-#stick {
-  width: clamp(92px, 23vmin, 160px);
-  aspect-ratio: 1;
-  position: absolute;
-  left: 6%;
-  bottom: 14%;
-  display: grid;
-  place-items: center;
-  background: #edeadd71;
-  border: 2px dashed #111c368c;
-  border-radius: 50%;
-}
-#stick div {
-  width: 43%;
-  aspect-ratio: 1;
-  background: #14286185;
-  border-radius: 50%;
-  border: 2px solid var(--ink);
-}
 #game #shoot {
   width: 3.25em;
   height: 3.25em;
@@ -1212,11 +1193,6 @@ input {
   }
   #game:not(.touch) :is(#shift, #ability) {
     bottom: max(12vh, 72px);
-  }
-}
-@media (orientation: landscape) and (max-height: 480px) {
-  #stick {
-    bottom: 20%;
   }
 }
 @media (max-width: 650px) {
