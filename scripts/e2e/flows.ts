@@ -178,7 +178,7 @@ const signInAsAdmin = async (page: Page, baseUrl: string) => {
   }
 };
 
-/** Every flow `pnpm e2e` can drive, by name. `pnpm e2e --list` prints this map. */
+/** Every flow `node scripts/e2e/run.ts` can drive, by name. `node scripts/e2e/run.ts --list` prints this map. */
 export const FLOWS = {
   "api-key": {
     files: [`${SETTINGS}/api-key-settings.tsx`, "apps/web/src/components/account/form-dialog.tsx"],

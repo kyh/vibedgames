@@ -1849,7 +1849,7 @@ vec3 ocGerstner(vec2 p, float t) {
     return spawn;
   }
 
-  /** The `pnpm net:check` view: this taxi as drawn and every other player's as placed this frame. */
+  /** The `node apps/cli/scripts/net-check.ts` view: this taxi as drawn and every other player's as placed this frame. */
   netDiagnostics() {
     const { car, net } = this;
     const id = net?.playerId ?? null;

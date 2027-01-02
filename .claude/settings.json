@@ -6,9 +6,9 @@
       "Bash(pnpm db:local:*)",
       "Bash(pnpm db:push:*)",
       "Bash(pnpm db:seed-local:*)",
-      "Bash(pnpm dogfood:*)",
-      "Bash(pnpm e2e:*)",
-      "Bash(pnpm smoke:*)",
+      "Bash(node scripts/dogfood.ts:*)",
+      "Bash(node scripts/e2e/run.ts:*)",
+      "Bash(node scripts/smoke.ts:*)",
       "Bash(pnpm typecheck *)",
       "Bash(pnpm lint *)",
       "Bash(pnpm test *)",
@@ -22,7 +22,7 @@
       "mcp__claude-in-chrome__tabs_context_mcp",
       "mcp__claude-in-chrome__find",
       "mcp__claude-in-chrome__read_page",
-      "Bash(pnpm bootstrap:*)",
+      "Bash(node scripts/bootstrap.ts:*)",
       "Bash(pnpm dev:*)"
     ],
     "deny": [
@@ -34,8 +34,8 @@
       "Bash(*push:remote*)",
       "Bash(*cf d1 *)",
       "Bash(*wrangler *--remote*)",
-      "Bash(*admin:create*--remote*)",
-      "Bash(*invite:create*--remote*)",
+      "Bash(*create-admin*--remote*)",
+      "Bash(*create-invite*--remote*)",
       "Bash(*d1-execute*--remote*)",
       "Read(.env.production*)"
     ]

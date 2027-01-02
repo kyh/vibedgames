@@ -22,7 +22,7 @@ pnpm --filter @repo/lunerfall test        # headless sim + netcode harnesses (to
 pnpm --filter @repo/lunerfall test:online # two real clients (party server on :8787, Chromium)
 ```
 
-For the multiplayer skill's lag check, `?hero=` boots straight into a run and `?party=` names the room, so point it at the party param: `pnpm net:check "http://localhost:5192/?hero=axion" --room-param party`. It judges the guest, which draws the host's world through `Interpolator`; the host draws the guest from its own sim, played from the guest's input ticks, and `tools/netcode.mts` holds that copy to one tick a step under the same lag.
+For the multiplayer skill's lag check, `?hero=` boots straight into a run and `?party=` names the room, so point it at the party param: `node apps/cli/scripts/net-check.ts "http://localhost:5192/?hero=axion" --room-param party`. It judges the guest, which draws the host's world through `Interpolator`; the host draws the guest from its own sim, played from the guest's input ticks, and `tools/netcode.mts` holds that copy to one tick a step under the same lag.
 
 ## Routes
 

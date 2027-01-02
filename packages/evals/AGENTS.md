@@ -1,6 +1,6 @@
 # packages/evals — agent notes
 
-How `pnpm eval` works. When to run it is in the root `AGENTS.md` (Agent evals), which holds the repo-wide rules.
+How `node packages/evals/src/run.ts` works. When to run it is in the root `AGENTS.md` (Agent evals), which holds the repo-wide rules.
 
 - **Two modes.** `shell` is Claude Code or Codex after `vg init --skills` (skills on disk, a shell, the MCP server); `mcp` is a chat host like ChatGPT or claude.ai (the MCP server and no built-in tools, so skills come from the `skills` tool).
 - **Nothing is billed or published.** `src/mock-mcp.ts` stands in for `/mcp`: `initialize`, `tools/list`, `skills`, `games_browse` and the `references_*` tools go to `--upstream` (default the running `dev:web`, so the branch's own descriptions and skills are what the agent sees), and every other call is recorded and answered with a value built from the tool's `outputSchema` plus placeholder media it serves itself. `src/vg-shim.ts` sits ahead of `vg`, `vibedgames` and `npx vibedgames` on the agent's PATH: local commands (`asset`, `playtest`, `new`, `init`, …) run the real built CLI; `deploy`, `generate`, `credits` and the rest are recorded and answered.

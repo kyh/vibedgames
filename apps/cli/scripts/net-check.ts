@@ -51,7 +51,7 @@ type NumberOption =
 type Verdict = "never connected" | "too slow" | "not measurable" | "stalls" | "choppy" | "smooth";
 
 const USAGE =
-  "usage: pnpm net:check <url> [--seconds n] [--warmup n] [--latency ms] [--jitter ms] [--loss f] [--min-fps n] [--max-stalled n] [--max-starved n] [--max-frozen n] [--max-uneven n] [--max-missing n] [--load-timeout ms] [--room-param k=v] [--set-state s] [--viewport WxH] [--no-draw] [--json]";
+  "usage: node apps/cli/scripts/net-check.ts <url> [--seconds n] [--warmup n] [--latency ms] [--jitter ms] [--loss f] [--min-fps n] [--max-stalled n] [--max-starved n] [--max-frozen n] [--max-uneven n] [--max-missing n] [--load-timeout ms] [--room-param k=v] [--set-state s] [--viewport WxH] [--no-draw] [--json]";
 
 const NUMBER_FLAGS = new Map<string, NumberOption>([
   ["--jitter", "jitter"],
@@ -682,7 +682,7 @@ if ("help" in parsed) {
   try {
     process.exitCode = await check(parsed.options);
   } catch (error) {
-    console.error(`net:check failed: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`net-check failed: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 2;
   }
 }

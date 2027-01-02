@@ -11,7 +11,7 @@ import { z } from "zod";
 import { benchmarkChromium } from "./env.ts";
 
 const usage =
-  "pnpm eval:visual <arcade|puzzle|depth|rail> <baseline-dir> <candidate-dir> <new-output-dir> [--stepped]";
+  "node scripts/visual-benchmark.ts <arcade|puzzle|depth|rail> <baseline-dir> <candidate-dir> <new-output-dir> [--stepped]";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,

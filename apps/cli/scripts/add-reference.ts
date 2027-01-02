@@ -15,9 +15,9 @@ import { createClient } from "../src/lib/api.ts";
 import { uploadFile } from "../src/lib/media-upload.ts";
 import { isFolder, referenceFiles } from "./reference-folder.ts";
 
-const USAGE = `Usage: pnpm reference:add [--details '<json>'] <path...>
+const USAGE = `Usage: node apps/cli/scripts/add-reference.ts [--details '<json>'] <path...>
 
-  Adds to the references library, in private: \`pnpm reference:publish <id>\` shows them.
+  Adds to the references library, in private: \`node apps/cli/scripts/publish-reference.ts <id>\` shows them.
   A prefab or a model the library already has is replaced at once, live or not.
 
   <path>      a screenshot (PNG, JPEG or WebP, up to 5 MB), a recording of one

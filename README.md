@@ -141,19 +141,19 @@ skills/          The game-studio skills (served by /mcp, vg init --skills and th
 ## Local development
 
 ```sh
-pnpm install && pnpm bootstrap --yes  # .env, local D1 schema, seeded login
-pnpm dev                               # http://localhost:5173
+pnpm install && node scripts/bootstrap.ts --yes  # .env, local D1 schema, seeded login
+pnpm dev                                         # http://localhost:5173
 ```
 
-Seeded login: `user@vibedgames.com`, with a code from `pnpm sign-in-code`.
+Seeded login: `user@vibedgames.com`, with a code from `node packages/service/scripts/sign-in-code.ts`.
 
 ```sh
 pnpm dev:web | dev:party | dev:<game>  # one service or one example game
 pnpm build                             # build everything
 pnpm verify                            # typecheck + lint + format + knip + test (before every push)
 pnpm db:push                           # push schema to local D1
-pnpm eval:visual                       # see packages/evals/visual/README.md for inputs
-pnpm dogfood                           # link the local vg CLI + sync skills
+node scripts/visual-benchmark.ts       # see packages/evals/visual/README.md for inputs
+node scripts/dogfood.ts                # link the local vg CLI + sync skills
 ```
 
 Platform Workers deploy from Cloudflare Workers Builds on push to `main`.

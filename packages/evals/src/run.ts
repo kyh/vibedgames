@@ -9,7 +9,7 @@ import type { HostName, HostRun, Mode } from "./hosts.ts";
 import { startMockMcp } from "./mock-mcp.ts";
 import { createWorkspace, ensureCli } from "./workspace.ts";
 
-const USAGE = `Usage: pnpm eval [options]
+const USAGE = `Usage: node packages/evals/src/run.ts [options]
 
 Runs each eval case through your local Claude Code and Codex, on your own
 logins, against a mock Vibedgames MCP server: listings and skills come from

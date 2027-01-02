@@ -4,18 +4,22 @@
   "ignoreWorkspaces": ["games/*"],
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.ts"],
+      "entry": ["scripts/*.ts", "scripts/e2e/run.ts"],
       "ignoreBinaries": ["vite"]
     },
     "apps/cli": {
-      "entry": ["templates/*/src/main.{ts,tsx}", "templates/*/vite.config.ts"],
+      "entry": [
+        "scripts/{add-cover,add-reference,net-check,publish-reference}.ts",
+        "templates/*/src/main.{ts,tsx}",
+        "templates/*/vite.config.ts"
+      ],
       "ignoreBinaries": ["uv"]
     },
     "apps/zero": {
       "ignoreBinaries": ["vg"]
     },
     "apps/web": {
-      "entry": ["mcp-apps/gallery/main.tsx"]
+      "entry": ["mcp-apps/gallery/main.tsx", "scripts/og-video.ts"]
     },
     "apps/party": {
       "ignoreDependencies": ["wrangler"]
@@ -28,7 +32,10 @@
       "ignoreDependencies": ["vibedgames", "wrangler"]
     },
     "packages/evals": {
-      "entry": ["src/vg-shim.ts"]
+      "entry": ["src/run.ts", "src/vg-shim.ts"]
+    },
+    "packages/service": {
+      "entry": ["scripts/{create-invite,sign-in-code}.ts"]
     },
     "packages/recipes": {
       "ignoreBinaries": ["ruff"]

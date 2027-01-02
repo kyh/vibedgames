@@ -53,7 +53,7 @@ jobs:
       # Fails on a broken reference, a skill off the pattern in skills/README.md, or a stale symlink.
       - name: Skills
         run: |
-          pnpm skills:sync
+          node scripts/skills-sync.ts
           test -z "$(git status --porcelain .claude/skills)"
 
       - name: Blender scripts
@@ -82,13 +82,13 @@ jobs:
           cache: true
 
       - name: Bootstrap
-        run: pnpm bootstrap --yes
+        run: node scripts/bootstrap.ts --yes
 
       - name: Start the web app
         run: pnpm -F @repo/web dev > "$RUNNER_TEMP/web.log" 2>&1 &
 
       - name: Smoke
-        run: pnpm smoke
+        run: node scripts/smoke.ts
 
       - name: Web app log
         if: failure()

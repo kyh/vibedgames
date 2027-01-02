@@ -6,7 +6,7 @@
  * trailer is `apps/web/scripts/og-scene.html` (one continuous wireframe shot:
  * a hero travelling through five games that re-form into one another, ending
  * on the icon and its tagline) stepped frame by frame and encoded by
- * `apps/web/scripts/og-video.ts` (`pnpm -F @repo/web og:video`); the same
+ * `apps/web/scripts/og-video.ts` (`node apps/web/scripts/og-video.ts`); the same
  * scene draws the poster, and the same script renders the
  * cards from the pages' own titles. Re-run it after a
  * page title or the scene changes; `test/og-media.test.ts` holds every
@@ -31,7 +31,7 @@ export const siteVideo = {
 
 /**
  * The site-wide Open Graph image, shared by `/` and every non-prose page: the
- * painted brand illustration, kept by hand (`pnpm og:video` never writes it).
+ * painted brand illustration, kept by hand (`node apps/web/scripts/og-video.ts` never writes it).
  */
 export const SITE_IMAGE = "/og.jpg";
 
@@ -39,7 +39,7 @@ export const SITE_IMAGE = "/og.jpg";
 export const SITE_IMAGE_ALT =
   "The Vibedgames logo, a white V mark, at the centre of a painted game world: a jungle of floating platforms on the left, neon arcade cabinets and pipes on the right, coins and gems bursting out between them.";
 
-/** Prose pages that carry a card of their own, rendered by `pnpm og:video`. */
+/** Prose pages that carry a card of their own, rendered by `node apps/web/scripts/og-video.ts`. */
 export const PAGE_CARD_PATHS = [
   "/discover",
   "/build",

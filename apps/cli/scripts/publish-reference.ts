@@ -4,12 +4,12 @@ import { runInOrder } from "@repo/contract/run-in-order";
 
 import { createClient } from "../src/lib/api.ts";
 
-const USAGE = `Usage: pnpm reference:publish [--private] [<id...>]
+const USAGE = `Usage: node apps/cli/scripts/publish-reference.ts [--private] [<id...>]
 
   Publishes references: every agent's search finds them, and the site shows them.
   Without an id it lists the ones still private.
 
-  <id>        as \`pnpm reference:add\` prints it
+  <id>        as \`node apps/cli/scripts/add-reference.ts\` prints it
   --private   hides them again instead
 
   Signs in as \`vg\` does: an admin's \`vg login\`, or VG_TOKEN with an admin's API key.`;

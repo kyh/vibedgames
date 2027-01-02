@@ -34,23 +34,23 @@ shipped game; the rest are the deep modules it routes into.
 ## Editing them
 
 ```sh
-pnpm skills:sync    # symlink skills/* into .claude/skills/, check cross-skill references
-pnpm dogfood        # build + npm-link the local vg CLI, then skills:sync
-pnpm dogfood:reset  # undo the link
+node scripts/skills-sync.ts    # symlink skills/* into .claude/skills/, check cross-skill references
+node scripts/dogfood.ts        # build + npm-link the local vg CLI, then sync skills
+node scripts/dogfood-reset.ts  # undo the link
 ```
 
-`pnpm skills:sync` mirrors every `skills/*` into `.claude/skills/` as a
+`node scripts/skills-sync.ts` mirrors every `skills/*` into `.claude/skills/` as a
 relative symlink (creating new ones, removing stale ones) and validates
 cross-skill references. Those symlinks are committed, so a fresh clone — or a
 remote Claude Code session — resolves the skills with no setup; only the
 `npm link` step is per-machine.
 
-Update the table above after adding or removing a skill. Run `pnpm skills:sync` to verify the inventory and links, then commit the
+Update the table above after adding or removing a skill. Run `node scripts/skills-sync.ts` to verify the inventory and links, then commit the
 `.claude/skills/` change.
 
 ## The pattern
 
-Every skill has the same shape, and `pnpm skills:sync` fails on one that doesn't.
+Every skill has the same shape, and `node scripts/skills-sync.ts` fails on one that doesn't.
 
 - **Name**: what a game studio calls it, clear to someone who has read nothing else.
   Skills of one kind are named alike, so look at the area's row above before naming a

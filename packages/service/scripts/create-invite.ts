@@ -18,7 +18,7 @@ interface Args {
 }
 
 const usage =
-  "Usage: pnpm invite:create -- [--code <CODE>]\n" +
+  "Usage: node packages/service/scripts/create-invite.ts [--code <CODE>]\n" +
   "         [--count <n>] [--credit-usd <n>] [--max-uses <n|unlimited>] [--expires-days <n>] [--note <text>] [--remote]\n" +
   "\n" +
   "  --code <CODE>          Mint one code with this exact value (default: random).\n" +
