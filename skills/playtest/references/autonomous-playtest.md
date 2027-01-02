@@ -1,6 +1,6 @@
 # Autonomous Playtest: Let a Model Play It
 
-The scripted bot proves a game _can_ be played: held keys move the player, the objective is reachable, nothing throws. It cannot tell you whether a player who is _trying_ gets anywhere — whether the first hazard is readable, whether the objective is findable from what the game shows, whether a run ends in a wall or a win. That needs something that decides. `vg playtest run` is a playtester that decides its own inputs from the game state, several times a second, with no human involved.
+A build that draws can still be unplayable. Whether input moves the player, whether the first hazard is readable, whether the objective is findable from what the game shows, whether a run ends in a wall or a win: finding out needs something that plays. `vg playtest run` is a playtester that decides its own inputs from the game state, several times a second, with no human involved.
 
 ```sh
 vg playtest run --url 'http://localhost:5173/?test=1'
@@ -11,11 +11,11 @@ vg playtest run --url 'https://my-game.vibedgames.com/?test=1' --goal "Reach the
 
 The playtester runs **inside the game's page** as a two-layer loop: `vg playtest run` boots the game, injects a small agent, and waits. Nothing crosses to the CLI per decision.
 
-1. **Perception is code.** Several times a second the agent reads `window.__GAME_DIAGNOSTICS__` — the same contract the bot uses — and adds what the last inputs achieved: displacement, score delta, a short position trail, how many ticks in a row the player has been stuck.
+1. **Perception is code.** Several times a second the agent reads `window.__GAME_DIAGNOSTICS__` — the contract in [diagnostics-contract.md](diagnostics-contract.md) — and adds what the last inputs achieved: displacement, score delta, a short position trail, how many ticks in a row the player has been stuck.
 2. **Decision is the model.** That state goes straight from the page to `POST /api/playtest/decide` on the Vibedgames API, carrying a short-lived token the CLI minted for this run (`playtest.session`). The server holds the provider key and forwards one request to the decision model (`--model`, default `jev-latest`): typed questions in, calibrated probabilities out, no text. One call answers everything — a `choice` for which movement to hold, a yes/no (`noul`) per action, and a `score` for how close the player is to the goal (the model's own read, 0–1, reported as `progress`).
 3. **Execution is code, at two speeds.** The answer becomes properly-formed held keys and pointer events, dispatched in the page so every key of a chord lands in the same frame. If the chosen move carries a `reflex` in `__GAME_PLAYTEST__`, that function runs **every frame** while the move is the model's intent, and its inputs are what is held — the model sets intent a few times a second, the reflex turns it into input at 60 fps. That is what makes a fast game playable: nothing waits on a round trip.
 
-**The decision is the hold.** There is no fixed tick. The previous inputs stay down while the model answers, so the game runs continuously and the agent decides as fast as answers arrive — the model's own latency plus one hop to the API, typically 3–6 times a second. `--tick-ms` is a floor, not a period: the default (150 ms) only stops a very fast answer from playing at a jittery superhuman rate; raise it for a slower player. The report's `decisionsPerSecond` and `model.meanDecisionMs` say what a run actually did.
+**The decision is the hold.** There is no fixed tick. The previous inputs stay down while the model answers, so the game runs continuously and the agent decides as fast as answers arrive — the model's own latency plus one hop to the API, typically 3–6 times a second. `--tick-ms` is a floor, not a period: the default (150 ms) only stops a very fast answer from playing at a jittery superhuman rate; raise it for a slower player. A page that draws under 30 frames a second, as one without a GPU does, gets longer: each decision waits for the frames its `--tick-ms` would hold at 30 a second, up to 1.5 s, so the game has time to answer. The report's `decisionsPerSecond` and `model.meanDecisionMs` say what a run actually did.
 
 **The page is untrusted, and gets exactly one credential.** The token the agent carries is HMAC-signed, bound to your user, expires in 15 minutes, and is honoured by that one endpoint only — never by the rest of the API. A game that captured it could spend decision-model tokens in your name until it expired, and nothing else. Your session and API key never enter the page.
 
@@ -69,7 +69,7 @@ Rules of thumb: a few kilobytes at most (the whole object is sent each tick; a 5
 if (import.meta.env.DEV || isPlaytestRequested()) {
   // isPlaytestRequested() is `?test=1` in the URL
   publishTestHooks({
-    seed: (n) => game.restart(n), // reseed the RNG AND restart the run — see scripted-playtest.md
+    seed: (n) => game.restart(n), // reseed the RNG AND restart the run — see diagnostics-contract.md
     setState: (name) => {
       game.jumpTo(name); // 'active-play' skips the menu
       return { state: name }; // once applied
@@ -83,7 +83,7 @@ if (import.meta.env.DEV || isPlaytestRequested()) {
 
 **Keep camera, microphone and other permission-gated features off under `?test=1`.** A playtest browser denies them, the rejection lands as a console error, and any console error fails the run — for a reason that has nothing to do with whether the game plays. Skip hand-tracking auto-start when `isPlaytestRequested()` returns true.
 
-That gate is the rule for anything a test can change (`scripted-playtest.md` § Shipping the Hooks). `vg playtest run --game <slug>` opens the deployed URL as-is, so a gated game needs `--url https://<slug>.vibedgames.com/?test=1`; a `--where cloud` run adds `?test=1` itself.
+That gate is the rule for anything a test can change (`diagnostics-contract.md` § Shipping the Hooks). `vg playtest run --game <slug>` opens the deployed URL as-is, so a gated game needs `--url https://<slug>.vibedgames.com/?test=1`; a `--where cloud` run adds `?test=1` itself.
 
 ### 3. Describe the controls, in words the model chooses between
 
@@ -111,7 +111,7 @@ publishPlaytest({
 - **`reflex(game)`** on a move — optional, and the fast-game path. While the option is the model's current intent, the agent calls it every frame with the live diagnostics and holds what it returns: `{ keys?: string[], pointer?: { x, y, down? } | null }`. Put the per-frame skill here — tracking a ball, strafing around a target, leading a shot — and leave the model the judgment call of _when_ to do it. Actions the model chose stay held alongside. A paddle game can implement `track_ball` with `pointerTracker()` from `@vibedgames/playtest` — a cursor that walks towards a signed error each frame, clamped and rate-limited — fed `ball.x - player.x`; the model's part is choosing it over parking. Because the manifest is read live in the page, `reflex` can be a real function with closure state; it is simply absent from the JSON a `--controls` file can carry.
 - **`actions`** — one yes/no question each, held for the tick when the answer is ≥ 0.5, and **pressed again on every decision that says yes** — so a verb the game reads on the keydown edge (jump, fire, drop a bomb) fires each time. Keys only; a mouse-fire game puts `down: true` on its pointer moves instead.
 - **`minDisplacement`** — optional. The per-decision movement that proves input reaches the player, in the units of `player.x/y/z`. The default, `5`, is a pixel-scale number; a game that measures in world units (for example, a court a few units wide with a threshold of `0.05`) never moves 5 of anything in one decision and fails as "player did not respond to input" while playing perfectly. Set it to a fraction of what one decision's hold really moves the player. `--min-displacement` overrides it; the report echoes the gate as `minDisplacement`.
-- Combos the game needs held together are `move` options (`right_jump`); independent verbs are `actions`. A move chosen twice running is one continuous hold, not two presses — right for a direction, wrong for an edge-triggered key inside a combo. If the jump in `right_jump` only fires on keydown, the model has to alternate it with `right` to jump again; make the jump an action instead when it needs to repeat. Key names are [KeyboardEvent codes](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code) — `Key<A-Z>`, `Digit<0-9>`, arrows, `Space`, `Enter`, `Shift*`, and the rest the bot accepts.
+- Combos the game needs held together are `move` options (`right_jump`); independent verbs are `actions`. A move chosen twice running is one continuous hold, not two presses — right for a direction, wrong for an edge-triggered key inside a combo. If the jump in `right_jump` only fires on keydown, the model has to alternate it with `right` to jump again; make the jump an action instead when it needs to repeat. Key names are [KeyboardEvent codes](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code) — `Key<A-Z>`, `Digit<0-9>`, arrows, `Space`, `Enter`, `Shift*`, `Control*`, `Alt*`, `Tab`, `Escape` and the punctuation codes.
 
 Where raw input can't express the verb — placing a tower, choosing a card — add a hook to `__GAME_TEST_HOOKS__` and a diagnostic that shows the choices; the playtester can only pull levers that exist as input.
 
@@ -156,13 +156,14 @@ The same JSON works as a `--controls` file for a game you don't own or can't edi
 | `--seed <n>`                      | Seed passed to `__GAME_TEST_HOOKS__.seed()` / `?seed=` (default `12345`)                                                                     |
 | `--pin-move <name>`               | Hold one move for the whole run and never call the model — for tuning a reflex                                                               |
 | `--expect-progress`               | Assert the objective advances                                                                                                                |
+| `--out <png>`                     | Save a picture of the game as play starts                                                                                                    |
 | `--min-displacement <n>`          | The input-alive gate, in the game's `player` units (default `5`, pixel-scale). Overrides the manifest's `minDisplacement`                    |
 | `--model <id>`                    | Decision model id (default `jev-latest`)                                                                                                     |
 | `--headed`                        | Show the browser                                                                                                                             |
 | `--keep-open`                     | Leave the page open afterwards                                                                                                               |
 | `--json` / `--field <path>`       | The full report as JSON, or one value from it                                                                                                |
 
-Exit `0` = the game plays under the playtester, `1` = it doesn't (the report names which check failed), `2` = the harness itself failed (bad flags, no browser, the game never booted, the model unreachable). Not logged in exits `1` like every other command.
+Exit `0` = the game plays under the playtester, `1` = it doesn't (the report names which check failed; a blank screen or an uncaught error at the start ends the run before the model plays), `2` = the harness itself failed (bad flags, no browser, the game never booted, the model unreachable). Not logged in exits `1` like every other command.
 
 The page calls the API itself, so the two have to be able to reach each other: a local game against the deployed API works, a deployed game against the deployed API works, and a **deployed game against a `localhost` `VG_API_URL` does not** — Chrome refuses a public page a request to a loopback address. `run` says so up front (exit `2`) rather than failing every decision with "Failed to fetch".
 
@@ -182,9 +183,9 @@ Per-call state is capped at 64 KB and 32 questions server-side; a run of 60 deci
 
 ## Metrics and What They Mean
 
-The play metrics are the bot's, measured per decision instead of per scripted step; it passes at `framesAdvanced` > 100 (or > 10 per second of wall time, whichever is lower), displacement > 5 (or the scheme's `minDisplacement`) and `longestStuckRun` below 5, and warns below 0.3 mean confidence:
+The play metrics are measured per decision. A run passes at `framesAdvanced` > 100 (or 10 per second of wall time, or half of `pageFrames`, the frames the page itself drew, whichever is lowest: a machine with no GPU draws a few a second), displacement > 5 (or the scheme's `minDisplacement`) and `longestStuckRun` below 5, and warns below 0.3 mean confidence:
 
-- `framesAdvanced`, `maxTickDisplacement`, `longestStuckRun`, `consoleErrors`, `pageErrors` — the same gates as [scripted-playtest.md](scripted-playtest.md), and they fail for the same reasons. `maxTickDisplacement` is held to the scheme's `minDisplacement`. `longestStuckRun` fails at 5, not the bot's 3: the decision after a withdrawal is already in flight when it lands, so walking into one wall costs three stuck ticks by construction. A wedged playtester is one that kept going nowhere _after_ the withdrawals — geometry it can't read its way out of, which usually means the diagnostics don't describe the walls.
+- `framesAdvanced`, `maxTickDisplacement`, `longestStuckRun`, `consoleErrors`, `pageErrors` — a stalled loop is a crash or a freeze, no displacement is broken input (or a mouse game given keys), and both error lists must be empty. `maxTickDisplacement` is held to the scheme's `minDisplacement`. `longestStuckRun` fails at 5: the decision after a withdrawal is already in flight when it lands, so walking into one wall costs three stuck ticks by construction. A wedged playtester is one that kept going nowhere _after_ the withdrawals — geometry it can't read its way out of, which usually means the diagnostics don't describe the walls.
 - `scoreAfter > scoreBefore`, `tickOfFirstScore` — an assertion only under `--expect-progress`. A playtester that never scores under a well-written goal is a real finding about discoverability; under the default goal it's a warning.
 - `complete`, `completedAtTick` — the run stops when the game reports `complete`. Whether that was a win or a death is in the timeline's last entries and in your knowledge of the game.
 - `decisions` — histograms of `moves` and `actions`, `meanConfidence` for the move choice, `reflexFrames`: how many frames a reflex produced the held input (zero means no chosen move had one), and `progress` — `{ first, last, mean, max }` of the model's own 0–1 read of how close the player got to the goal. A run whose `score` never rose but whose `progress.last` beats `progress.first` did something the score field can't see; the warning says which case you have.
@@ -193,12 +194,12 @@ The play metrics are the bot's, measured per decision instead of per scripted st
 
 ## Reading a Run Like a Playtest
 
-The model playtester is not a benchmark; it is a cheap, tireless first player. Things it surfaces that the scripted sweep cannot:
+The model playtester is not a benchmark; it is a cheap, tireless first player. Things it surfaces:
 
 - **Onboarding:** does the objective get scored at all in 60 decisions under a goal that says what to do? If a model that has been told the rules can't find the score, a player who hasn't been told won't either.
 - **Readability:** run with the honest diagnostics, then add `nearestHazard` and run again. If `meanConfidence` jumps and deaths drop, that information is what a player needs to _see_ — check the art is showing it.
 - **Goals the score can't see:** "survive", "reach the door", "don't get caught" never move `score`. Watch `decisions.progress` across the timeline instead — a read that climbs then collapses at a fixed tick is the moment the game turns on the player.
-- **Difficulty:** run at the default cadence and at `--tick-ms 600`. A slower decision rate models a slower player; if both survive equally, the pressure is decorative. The scripted bot's `--reaction-delay` runs measure the same thing without any judgement in the loop — report both.
+- **Difficulty:** run at the default cadence and at `--tick-ms 600`. A slower decision rate models a slower player; if both survive equally, the pressure is decorative.
 - **Determinism:** same `--seed`, same controls, and the decisions still differ run to run — the model isn't deterministic, so compare distributions across a few runs, not single runs.
 
-Pair a model run with the scripted sweep, not instead of it: the sweep is deterministic and free; the playtester is for the questions that need someone trying.
+For a repeatable run, pin one move (`--pin-move`); to prove one exact route, play by hand ([diagnostics-contract.md](diagnostics-contract.md) § Playing by Hand).

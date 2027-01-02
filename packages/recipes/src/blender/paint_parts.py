@@ -54,8 +54,17 @@ SMALL = 1500  # pixels; an eye, a button
 SET_IN = 0.05  # the most that an eye or a brow measures, likewise
 TINY = 0.03  # the size of an eye or a button, as a share of the height
 EDGE = 6  # how far hair or a hat spills over a face at most, in picture pixels
+FINE = 16  # how much longer the fine end of a curl is than what shows clearly, likewise
 SHINE = 0.02  # the light a matte surface mirrors in a studio, whatever its colour (linear)
 TONE = 1 / 75  # over how much of the height the tone of one picture passes into the next one's
+FOLDS = (0.0008, 0.0014)  # from which depth on folds are modelled, as a share of the height
+STAIN = 0.15  # how far from the cloth around it paint is more than shading (natural log)
+ONE_SHEET = 0.08  # how much the surface turns within a few millimetres when nothing is stacked
+CREASE = 0.15  # how dark a modelled crease is painted
+BARE = 0.2  # how far skin in light and shade lies from its usual colour
+HALO = 5  # how far around a drawn button its shadow darkens the cloth, in picture pixels
+CLEARLY = 0.006  # how much better the outlines must agree for a picture to be laid anew
+FACE_OFF = 20  # how far a face may lie above or below the drawn one, in picture pixels
 
 
 def palette(own):
@@ -242,6 +251,30 @@ def spilled(likely, part, mine, front, patterned, face, pic, parts):
                 open_to = loose & ~face[box]
             for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 ran |= slide(ran, *step) & open_to
+        # The fine end of a curl is half skin, too pale to count as loose. Its colour lies between
+        # the two, where that of a mouth or a nostril is redder.
+        if within and p != skin:
+            way = parts[p] - parts[skin]
+            share = (pic[box] - parts[skin]) @ way / (way @ way + 1e-6)
+            beside_it = np.abs(pic[box] - parts[skin] - share[..., None] * way).max(-1)
+            fine = ~here[box] & face[box] & (share > 0.5) & (beside_it < 0.06)
+            for _ in range(FINE):
+                for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    ran |= slide(ran, *step) & fine
+            # Nor is a moustache that reaches up to the nose red there, or black as a nostril.
+            rim = here[box] & spread(~here[box], FINE, np.logical_or)
+            hues = [
+                c / (c.sum(-1, keepdims=True) + 1e-3) for c in (pic[box], parts[skin], parts[p])
+            ]
+            off = np.minimum(*(np.abs(hues[0] - hue).max(-1) for hue in hues[1:]))
+            bright = pic[box].sum(-1)
+            red = spread(rim & (off > 0.045) & (bright > 0.5), 4, np.logical_or)
+            red = ~spread(~red, 4, np.logical_or) & rim
+            deep = rim & (bright < 0.6 * parts[p].sum())
+            for _ in range(FINE):
+                red |= spread(red, 1, np.logical_or) & deep
+            red = spread(spread(red, 1, np.logical_and), 1, np.logical_or)
+            reached[box] |= red
         # The sliver of an eyeball that shows between the lids doesn't spill a whole eye.
         if ran.sum() < 4 * here.sum():
             reached[box] |= ran
@@ -334,19 +367,23 @@ class Tone:
             self.levels.append((size, sums, np.median(held[held > 0])))
 
     def __call__(self, at):
-        out, left = np.zeros((len(at), 3)), np.ones((len(at), 1))
+        out, left, bare = np.zeros((len(at), 3)), np.ones((len(at), 1)), np.arange(len(at))
         for size, sums, enough in self.levels:
-            spot = (at - self.low) / size + 1
+            spot = (at[bare] - self.low) / size + 1
             spot = np.clip(spot, 0, np.array(sums.shape[:3]) - 1.001)
             base = spot.astype(int)
             part = spot - base
-            here = np.zeros((len(at), 4))
+            here, cells = np.zeros((len(bare), 4)), sums.reshape(-1, 4)
+            first = np.ravel_multi_index(base.T, sums.shape[:3])
             for step in np.ndindex(2, 2, 2):
-                share = np.prod(np.where(step, part, 1 - part), 1, keepdims=True)
-                here += sums[tuple((base + step).T)] * share
+                x, y, z = (part[:, i] if on else 1 - part[:, i] for i, on in enumerate(step))
+                corner = first + np.ravel_multi_index(step, sums.shape[:3])
+                here += cells[corner] * (x * y * z)[:, None]
             sure = np.clip(here[:, 3:] / enough, 0, 1) if size != self.levels[-1][0] else 1
-            out += left * sure * here[:, :3] / np.maximum(here[:, 3:], 1e-9)
+            out[bare] += left * sure * here[:, :3] / np.maximum(here[:, 3:], 1e-9)
             left = left * (1 - sure)
+            rest = left[:, 0] > 0
+            left, bare = left[rest], bare[rest]
         return out
 
 
@@ -459,6 +496,8 @@ if found:
     low, high, colours = found
     skin = np.bincount(nearest(colours, parts)).argmax()
     on_face = (belongs == skin) & ((place >= low) & (place <= high)).all(1)
+    above = place[:, 2] >= low[2]
+    on_head = np.array([above[belongs == p].mean() > 0.6 for p in range(len(parts))])
 # The front comes last: the other pictures show best which parts are patterned.
 names = [name for name in ("back", "left", "right", "front") if IN.get(name + "_url")]
 
@@ -485,6 +524,28 @@ if found and "front" in names:
     rounds.append(("front", True))
 
 
+def taller(pic, mask, view):
+    """How much taller the model has to lie on the front picture for its face to lie on the drawn
+    one. The two are laid together by their soles and tops, and a hat a little short would pull the
+    face down with it: 5 mm is enough to give it two pairs of brows."""
+    up, across = view.y[on_face], view.x[on_face]
+    low, high, left, right = (int(edge) for n in (up, across) for edge in (n.min(), n.max() + 1))
+    # With some of the collar below it and the hair or hat above, since a plain skull has no marks.
+    low, high = max(0, low - FACE_OFF), min(len(pic), high + FACE_OFF)
+    at, off = np.ix_(range(low, high), range(left, right)), {}
+    for by in range(-FACE_OFF, FACE_OFF + 1):
+        rows = np.clip(np.arange(low, high) - by, 0, len(pic) - 1)
+        here = np.ix_(rows, range(left, right))
+        unlike = np.minimum(np.abs(view.paint[here] - pic[at]).sum(-1), 1)
+        both, one = view.have[here] & mask[at], view.have[here] | mask[at]
+        off[by] = np.where(both, unlike, one).mean()
+    by, soles = min(off, key=off.get), view.y.min()
+    return 1 + by / ((low + high) / 2 - soles) if abs(by) > 1 else 1
+
+
+grown_by = None  # as `taller` finds it
+
+
 def laid(name, closer=False):
     """A picture, and the model as it lies on it: its view, and how many pixels that is off."""
     pic, mask, whole, step = subject(
@@ -498,6 +559,18 @@ def laid(name, closer=False):
     if not len(rows) or not len(cols):
         fail(f"no subject found in the {name} picture; use a plain or transparent background")
     view = View(sheets, place, name, 0, mask.shape, rows, cols)
+    global grown_by
+    if grown_by is None:
+        grown_by = taller(pic, mask, view) if name == "front" and on_face.any() else 1
+    if grown_by != 1:
+        ends = rows[0], rows[0] + (rows[-1] - rows[0]) * grown_by
+        anew = View(sheets, place, name, 0, mask.shape, ends, cols)
+        # The outline has to ask for it too: a face can be unlike the drawn one in other ways.
+        was, now = ((seen & mask).sum() / (seen | mask).sum() for seen in (view.have, anew.have))
+        if name != "front" or now > was + CLEARLY:
+            view = anew
+        else:
+            grown_by = 1
 
     def fits(by, seen=view.have):
         slid = moved(seen, by)
@@ -533,13 +606,14 @@ def set_in(pic, view, aside):
     far = [((drawn - parts[p]) ** 2).sum(-1) for p in range(len(parts))]
     for p in hair:
         brow = box & ~eye & (part == p)
-        if brow.any() and (far[p] < far[skin])[brow].mean() > 0.5:
+        if brow.any() and (far[p] < far[skin])[brow].mean() > 0.35:
             box &= ~brow
     behind = (view.depth[up, across] - view.near) / view.tall
     near = spread(box, 2, np.logical_or)[up, across] & (behind < TINY)
     return at_head & near & np.isin(belongs, part[box])
 
 
+studs = [p for p in range(len(parts)) if (belongs == p).any() and tiny[belongs == p].mean() > 0.9]
 first, taught, known_front, eyes = None, None, None, np.zeros(1, bool)
 if "front" in names:
     first = laid("front")
@@ -629,6 +703,12 @@ for name, closer in rounds:
     elif name == "front":
         spilt = alien
     alien |= lacks
+    if skin is not None and name != "front":
+        # Dark hair that a side picture draws a little off its locks has skin between them. White
+        # hair has shadows of that colour, but shade makes nothing lighter.
+        bare = distances(slid, parts[[skin]])[0]
+        unlike = on_head & (parts[skin].mean() - parts.mean(1) > BARE)
+        alien |= astray(slid, part, parts) & unlike[part] & (bare < BARE)
     if name == "front" and eyes.any():  # dark as the hair, and still not the hair's
         here = np.zeros(part.shape, bool)
         last = np.array(part.shape)[:, None] - 1
@@ -647,6 +727,10 @@ for name, closer in rounds:
         over = alien & (part >= 0) & ~np.isin(part, [*checked]) & (likely.argmax(0) == q)
         over = ~spread(~spread(over, CHECK, np.logical_or), CHECK, np.logical_or)
         alien |= over & (part >= 0) & ~np.isin(part, [*checked])
+    # A button drawn a little off its own leaves its shadow and its soft rim on the cloth.
+    for q in studs:
+        drawn = spread(alien & (likely.argmax(0) == q), round(HALO * grown), np.logical_or)
+        alien |= drawn & (part >= 0) & (part != q) & ~face
     good = (part >= 0) & ~alien
     # The rim of a picture is tinged by what is behind.
     good &= ~spread(~inside, margin, np.logical_or)
@@ -776,7 +860,11 @@ for p in range(len(parts)):
             detail[on_face[spots]] *= 0.25 + 0.75 * np.clip(ahead, 0, 1)[:, None]
         done[spots] += detail * keep[:, None]
         weight[spots] += keep
-    sure = np.clip(weight[mine] / 0.02, 0, 1)[:, None]
+    # What only a slanted look shows is off in its light, and would end in a hard edge: the nearer
+    # to that end, the less of it. A face keeps its blush, and a check its lines.
+    soft = np.clip((weight[mine] - 0.03) / 0.12, 0, 1)
+    sure = np.where(on_face[mine] | (p in checked), np.clip(weight[mine] / 0.02, 0, 1), soft)
+    sure = sure[:, None]
     # Most of a tiny thing's pixels hold some of its neighbours: an eye's white would take the tint
     # of the lid and the iris. What the pictures show of the rest of its part is the better guess,
     # or the model's own colour where the part has nothing larger.
@@ -784,7 +872,9 @@ for p in range(len(parts)):
     usual = np.median(colour[rest], axis=0) if rest.sum() > SMALL < largest[p] else parts[p]
     unsure = np.where(tiny[mine] | (largest[p] < SMALL), 0.8, 0)[:, None]
     overall = (1 - unsure) * tone(place[mine]) + unsure * usual
-    sure = sure * np.where(tiny[mine], 0.35, 1)[:, None]
+    # On a button, away from any face, its own rim and shine are worth more than that risk.
+    faint = tiny[mine] & (at_head[mine] | ~at_head.any())
+    sure = sure * np.where(faint, 0.35, 1)[:, None]
     done[mine] = overall + done[mine] / np.maximum(weight[mine], 1e-9)[:, None] * sure
 for p in checked:
     # The inside of a checked trouser leg would stay plain: it takes the check of its outside. What
@@ -842,6 +932,42 @@ for p in checked:
                     lent[k] = donors[hit[1]]
         lent = lent[cell.ravel()]
         done[bare[lent >= 0]] = done[lent[lent >= 0]]
+# Folds drawn beside the modelled ones show twice. Where a part has its own, the pictures keep their
+# colour and their weave, and their shading moves into the creases of the model.
+for p in range(len(parts)):
+    mine = np.nonzero((belongs == p) & ~on_face & ~tiny)[0]
+    if p in checked or p == skin or len(mine) < SMALL:
+        continue
+    at, tall = place[mine], np.ptp(place[:, 2])
+
+    def smooth(values, cell, to, at=at[::3]):
+        """Averaged over the space around each spot; a third of them will do."""
+        values = np.broadcast_to(
+            values[::3] if values.ndim > 1 else values[::3, None], (len(at), 3)
+        )
+        return Tone(at, values, np.ones(len(at)), cell)(to)
+
+    sunk = ((at - smooth(at, 0.008 * tall, at)) * normal[mine]).sum(1) / tall
+    sunk -= smooth(sunk, 0.016 * tall, at)[:, 0]
+    deep = np.sqrt(np.maximum(smooth(sunk**2, 0.016 * tall, at)[:, 0], 0))
+    here = np.nonzero(deep > FOLDS[0])[0]
+    if not len(here):
+        continue
+    light = np.log(np.maximum(done[mine] @ (0.3, 0.59, 0.11), 0.02))
+    near, wide = (smooth(light, cell * tall, at[here])[:, 0] for cell in (0.003, 0.013))
+    sunk, deep, light = sunk[here], deep[here], light[here]
+    folded = np.clip((deep - FOLDS[0]) / (FOLDS[1] - FOLDS[0]), 0, 1)
+    drawn = 0.9 * (near - wide) - 0.8 * np.maximum(0, near - light - 0.03)
+    # Shading is faint: what stands out more is dirt, a scratch or trim, and stays. On one sheet of
+    # cloth, not stacked panels or locks, the darker marks are deep folds.
+    few = at[here[folded > 0.5]][::20]
+    bends = 1 - np.linalg.norm(smooth(normal[mine], 0.004 * tall, few), axis=1)
+    one_sheet = len(few) > 0 and np.median(bends) < ONE_SHEET
+    odd = (light - wide) * np.where(one_sheet & (light < wide), 0.3, 1)
+    drawn *= np.clip(2 - np.abs(odd) / STAIN, 0, 1)
+    sunk = np.clip(sunk / deep, -3, 1.5)
+    own_shade = CREASE * np.where(sunk < 0, sunk, 0.3 * sunk)
+    done[mine[here]] *= np.exp(folded * (own_shade - drawn))[:, None]
 # The pictures have their own shading, but where none of them shows a spot it would look bare. Not
 # too dark: a raised arm or chin brings such spots into the light, and a step what an apron hides.
 seen = np.clip(faced * (weight > 0) / 0.3, 0, 1)[:, None]

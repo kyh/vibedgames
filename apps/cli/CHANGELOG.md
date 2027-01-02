@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- `vg playtest scripted` no longer fails a working game on a slow machine, such as Vibedgames' servers: it holds each step until the page has drawn enough frames, and compares the game's frames with the page's
+- **Breaking:** `vg playtest canvas` and `vg playtest scripted` are gone; `vg playtest run` is the one playtest. It fails at once on a blank screen or an uncaught error, before the model plays; a game too slow to photograph gets a warning instead
+- `vg playtest run --out shot.png` saves a picture of the game as play starts
+- `vg playtest run` no longer fails a working game on a slow machine, such as Vibedgames' servers: it compares the game's frames with the page's, and each decision waits for a slow page to draw before the next. A browser too busy to answer is asked once more, then the run says the game is too heavy for the machine
 
 ## 0.18.0 — 2027-01-02
 

@@ -15,6 +15,7 @@ import {
   parseControls,
   readControlsArg,
 } from "../lib/playtest/controls.ts";
+import { BrokenGameError } from "../lib/playtest/broken-game-error.ts";
 import { HarnessError } from "../lib/playtest/errors.ts";
 import { buildReport, runInPage, verdict } from "../lib/playtest/run.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
@@ -57,6 +58,10 @@ const runArgs = {
     type: "string",
   },
   model: { default: "jev-latest", description: "Decision model id.", type: "string" },
+  out: {
+    description: "Save a picture of the game as play starts to this PNG.",
+    type: "string",
+  },
   pinMove: {
     description:
       "Hold this one move for the whole run and never call the model — for tuning a reflex deterministically, for free. The report's decisions are then yours, not the model's.",
@@ -89,6 +94,7 @@ interface ParsedArgs {
   keepOpen?: boolean;
   minDisplacement?: string;
   model: string;
+  out?: string;
   pinMove?: string;
   seed: string;
   tickMs: string;
@@ -114,6 +120,7 @@ interface Settings {
   keepOpen: boolean;
   minDisplacement: number | null;
   model: string;
+  out: string | null;
   pinMove: string | null;
   seed: number;
   target: string;
@@ -141,6 +148,10 @@ const settingsFrom = (args: ParsedArgs) => {
     throw new HarnessError("`--goal` must not be empty.");
   }
 
+  if (args.out?.trim() === "") {
+    throw new HarnessError("`--out` must not be empty.");
+  }
+
   if (args.model.trim() === "") {
     throw new HarnessError("`--model` must not be empty.");
   }
@@ -161,6 +172,7 @@ const settingsFrom = (args: ParsedArgs) => {
             "a positive number",
           ),
     model: args.model,
+    out: args.out ?? null,
     pinMove: args.pinMove ?? null,
     seed: numberArg(args.seed, "--seed", Number.isFinite, "a finite number"),
     target: isFilled(args.game) ? `game:${args.game ?? ""}` : (args.url ?? ""),
@@ -276,7 +288,7 @@ export const playtestRunCommand = defineCommand({
   args: runArgs,
   meta: {
     description:
-      "Let a model play the game and report how it went — reads the game's diagnostics each tick, decides what to hold, drives real input. Requires vg login or VG_TOKEN and the diagnostics contract (see the playtest skill). `--where cloud` plays the built game (`--build`, dist/ by default) on Vibedgames' servers instead of a browser here.",
+      "Let a model play the game and report how it went. Fails at once on a blank screen or an uncaught error. Reads the game's diagnostics each tick, decides what to hold, drives real input. Requires vg login or VG_TOKEN and the diagnostics contract (see the playtest skill). `--where cloud` plays the built game (`--build`, dist/ by default) on Vibedgames' servers instead of a browser here.",
     name: "run",
   },
   run: async ({ args, rawArgs }) => {
@@ -290,7 +302,7 @@ export const playtestRunCommand = defineCommand({
     if (where === "cloud") {
       const { runGameInCloud } = await import("./game-cloud.ts");
       const { rest } = takeFlag(takeFlag(rawArgs, "--where").rest, "--build");
-      await runGameInCloud("run", rest, args.build);
+      await runGameInCloud(rest, args.build);
 
       return;
     }
@@ -332,6 +344,7 @@ export const playtestRunCommand = defineCommand({
         url: settings.url,
       });
 
+      const pictureWarning = await browser.assertAlive(settings.out);
       const controls = chooseControls(settings, launched.manifest);
 
       if (settings.pinMove !== null && !Object.hasOwn(controls.move, settings.pinMove)) {
@@ -361,10 +374,27 @@ export const playtestRunCommand = defineCommand({
         target: settings.target,
       });
 
-      payload = { ...report, ...verdict(report, opts) };
+      const { failures, warnings } = verdict(report, opts);
+
+      payload = {
+        ...report,
+        failures,
+        warnings: pictureWarning === null ? warnings : [pictureWarning, ...warnings],
+      };
     } catch (error) {
       browser.stopAgent();
       const message = error instanceof Error ? error.message : String(error);
+
+      if (error instanceof BrokenGameError) {
+        if (
+          !writeStructured({ failures: [message], target: settings.target, warnings: [] }, args)
+        ) {
+          consola.error(`FAILED — ${message}`);
+        }
+
+        process.exit(1);
+      }
+
       consola.error(
         error instanceof HarnessError ? message : `playtest harness failed: ${message}`,
       );

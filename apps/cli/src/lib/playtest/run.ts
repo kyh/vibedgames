@@ -14,15 +14,25 @@ export const THRESHOLDS = {
   confidence: 0.3,
   displacement: 5,
   /**
-   * Frames a run must advance to count as alive — the bot's gate — capped by
-   * `minFps` × the run's wall time, because a model run can legitimately be
-   * a couple of seconds long where the scripted sweep is twelve.
+   * Frames a run must advance to count as alive, capped by `minFps` × the
+   * run's wall time, because a run can be a couple of seconds long, and by
+   * half the frames the page drew, because a machine with no GPU draws a few
+   * a second.
    */
   framesAdvanced: 100,
+  /**
+   * Frames a second each decision's inputs are held for. Only a page that
+   * draws slower than this waits past `tickMs`.
+   */
+  holdFps: 30,
   /** Decisions a rested no-input option stays out of the question. */
   idleRestTicks: 8,
   /** Idle decisions in a row (holding nothing, going nowhere) before the no-input option is rested. */
   idleRun: 3,
+  /** The longest one decision waits for a slow page. */
+  maxHoldMs: 1500,
+  /** The longest a whole run waits for a slow page: a hosted run is stopped at 300 s. */
+  maxRunHoldMs: 90_000,
   minFps: 10,
   /**
    * A window counts as "didn't move" below this fraction of the displacement
@@ -97,9 +107,11 @@ export const agentConfig = (opts: RunOptions, session: Session) => {
     decisionTimeoutMs: DECISION_TIMEOUT_MS,
     finalHoldMs: FINAL_HOLD_MS,
     goal: opts.controls.goal,
+    holdFrames: Math.ceil((opts.tickMs / 1000) * THRESHOLDS.holdFps),
     idleRestTicks: THRESHOLDS.idleRestTicks,
     idleRun: THRESHOLDS.idleRun,
     keyTable: keyTable(),
+    maxHoldMs: Math.min(THRESHOLDS.maxHoldMs, THRESHOLDS.maxRunHoldMs / opts.ticks),
     model: opts.model,
     motionEpsilon: motionEpsilon(opts.controls),
     move,
@@ -121,7 +133,10 @@ export const agentSource = (config: AgentConfig) =>
   `(${inPageAgent.toString()})(${JSON.stringify(config)}, (${browserEnv.toString()})())`;
 
 const budgetMs = (opts: RunOptions) =>
-  opts.ticks * (Math.max(opts.tickMs, 150) + DECISION_TIMEOUT_MS + 3500) + FINAL_HOLD_MS + 15_000;
+  opts.ticks * (Math.max(opts.tickMs, 150) + DECISION_TIMEOUT_MS + 3500) +
+  THRESHOLDS.maxRunHoldMs +
+  FINAL_HOLD_MS +
+  15_000;
 
 interface Metrics {
   distance: number;
@@ -195,6 +210,7 @@ export interface RunResult {
     outputTokens: number;
     totalDecisionMs: number;
   };
+  pageFrames: number;
   wallMs: number;
 }
 
@@ -304,6 +320,7 @@ export const resultFromAgent = (
       : null,
     lastWindow,
     metrics,
+    pageFrames: num(published.pageFrames),
     timeline,
     usage,
     wallMs: num(published.wallMs),
@@ -442,6 +459,7 @@ export const buildReport = (opts: RunOptions, input: ReportInputs) => {
       outputTokens: run.usage.outputTokens,
     },
     pageErrors: input.pageErrors,
+    pageFrames: run.pageFrames,
     scoreAfter: last ? last.score : before.score,
     scoreBefore: before.score,
     seed: input.seed,
@@ -467,11 +485,12 @@ export const verdict = (report: Report, opts: RunOptions) => {
   const framesRequired = Math.min(
     THRESHOLDS.framesAdvanced,
     Math.round((report.wallMs / 1000) * THRESHOLDS.minFps),
+    Math.floor(report.pageFrames / 2),
   );
 
   if (report.framesAdvanced <= framesRequired) {
     failures.push(
-      `game loop stalled (framesAdvanced ${report.framesAdvanced} over ${report.wallMs} ms)`,
+      `game loop stalled (framesAdvanced ${report.framesAdvanced} over ${report.wallMs} ms, while the page drew ${report.pageFrames})`,
     );
   }
 

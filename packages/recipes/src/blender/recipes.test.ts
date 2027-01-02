@@ -83,6 +83,18 @@ assert wrong < len(balls.data.polygons) / 50, wrong
   );
 };
 
+const hatted = (top: number, narrow: number, name: string) => `
+from parts import *
+clear()
+box("coat", (-.3, .3), (-.2, .2), (0, 1.3), paint("coat", "#3a5f8a"))
+box("head@Head", (-.15, .15), (-.15, .15), (1.28, 1.6), paint("skin", "#c07850"))
+hat = box("hat@Head", (-.18, .18), (-.18, .18), (1.58, ${top}), paint("hat", "#30343a"))
+for v in hat.data.vertices:
+    if v.co.z > 1.7:
+        v.co.x *= ${narrow}
+bpy.ops.export_scene.gltf(filepath=${py(`${name}.glb`)}, export_format="GLB")
+`;
+
 const projectTexture = async (picture: string, back = picture) =>
   await runRecipe("project-texture", {
     params: {},
@@ -1291,6 +1303,106 @@ assert ear > .05 and cheek < .5 * ear, ("marks on the cheek and the ear", cheek,
     );
   });
 
+  test("folds drawn beside the modelled ones move into the modelled ones", async () => {
+    await execute(
+      "folded",
+      `
+from parts import *
+clear()
+loft("skirt", [level(.9, -.3, .3, -.3, .3), level(0, -.5, .5, -.5, .5)], paint("cloth", "#e0d8c8"),
+     around=240, wave=pleats(12, .2))
+box("coat", (-.28, .28), (-.28, .28), (.9, 1.7), paint("coat", "#4060a0"))
+bpy.ops.export_scene.gltf(filepath=${py("folded-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 1024, triangles: 9000 },
+      files: { model_url: at("folded-parts.glb") },
+      out: at("folded-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (url: string, name: string) => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 768, transparent: false, view: "front" },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const front = await seen(model.path, "folded-front");
+
+    const bare = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, model_url: model.path },
+      out: at("folded-bare"),
+    });
+
+    const plain = bare.outputs.find((item) => item.name === "model.glb");
+    assert.ok(plain);
+    const own = await seen(plain.path, "folded-own");
+
+    const look = `
+import bpy
+import numpy as np
+def pale(path):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+    return image, px, px[..., 0] > px[..., 2]
+def rows(mask):
+    at = np.nonzero(mask.any(1))[0]
+    return slice(at[0] + int(np.ptp(at) * .4), at[0] + int(np.ptp(at) * .6))
+def across(px, mask):
+    here = rows(mask)
+    middle = (np.nonzero(mask.any(0))[0][[0, -1]].mean() + np.arange(-60, 61)).astype(int)
+    return px[here][:, middle, :3].mean((0, 2)), middle
+`;
+
+    await execute(
+      "folds-drawn",
+      `${look}
+_, px, mask = pale(${JSON.stringify(own)})
+line, middle = across(px, mask)
+ridge = int(line.argmax())
+assert line.max() - line.min() > .04, ("the modelled creases are not darker", line.min(), line.max())
+image, px, mask = pale(${JSON.stringify(front)})
+here = np.zeros(mask.shape, bool)
+here[:, middle[ridge] - 3 : middle[ridge] + 4] = True
+px[here & mask, :3] *= .85
+image.pixels.foreach_set(px.ravel())
+image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, model_url: model.path },
+      out: at("folded-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+
+    await execute(
+      "folds-compared",
+      `${look}
+old, new = (across(*pale(path)[1:])[0] for path in (${JSON.stringify(own)}, ${JSON.stringify(await seen(glb.path, "folded-after"))}))
+ridge = slice(old.argmax() - 1, old.argmax() + 2)
+left = float((old - new)[ridge].mean() / (.15 * old[ridge].mean()))
+assert left < .7, ("the drawn fold still shows beside the modelled ones", left)
+`,
+    );
+  });
+
   test("a part that a picture was drawn without keeps its own colour", async () => {
     await execute(
       "tailed",
@@ -1752,6 +1864,162 @@ assert back.mean() < 0.001, ("rows cross in a crease", back.mean())
     );
   });
 
+  test("a flare opens to its rim and stays flat on top, at the height asked for", async () => {
+    await execute(
+      "flared",
+      `
+import numpy as np
+from parts import *
+clear()
+white = paint("white", "#ffffff")
+neck, rim = level(1.5, -.1, .1, -.1, .1), slant((-.16, 1.66), (.16, 1.66), (-.15, 1.68), (.17, 1.64))
+o = flare("hat", neck, rim, 1.75, white, around=240, wave=pleats(12, .12))
+at = np.array([v.co for v in o.data.vertices])
+assert abs(at[:, 2].max() - 1.75) < .002, ("its height", at[:, 2].max())
+assert abs(np.ptp(at[:, 0]) - .32) < .02, ("its width", np.ptp(at[:, 0]))
+half = at[np.abs(at[:, 2] - 1.58) < .01]
+assert .24 < np.ptp(half[:, 0]) < .31, ("it doesn't open on the way up", np.ptp(half[:, 0]))
+middle = at[(np.hypot(at[:, 0], at[:, 1]) < .09) & (at[:, 2] > 1.6)]
+assert middle[:, 2].min() > 1.71, ("its top isn't flat", middle[:, 2].min())
+# Given its widest height and not its shoulder, the sides still go up straight.
+neck, rim = level(1.5, -.1, .1, -.1, .1), level(1.6, -.16, .16, -.16, .16)
+o = flare("low", neck, rim, 1.75, white, around=240)
+at = np.array([v.co for v in o.data.vertices])
+wide = lambda z: np.ptp(at[np.abs(at[:, 2] - z) < .008][:, 0])
+assert abs(at[:, 2].max() - 1.75) < .003, ("its height", at[:, 2].max())
+assert wide(1.69) > .29, ("it closes like a mushroom", wide(1.69))
+assert wide(1.6) < .3, ("it swells like a balloon", wide(1.6))
+`,
+    );
+  });
+
+  test("a button has a raised rim, and locks cover the back of a head", async () => {
+    await execute(
+      "buttoned",
+      `
+import numpy as np
+from parts import *
+clear()
+black, brown = paint("black", "#111111"), paint("brown", "#553322")
+chest = loft("chest", [level(z, -.2, .2, -.15, .15) for z in (.9, 1.1, 1.3)], black)
+o = button("button", (.05, 1.1), .014, chest, black)
+at = np.array([v.co for v in o.data.vertices])
+assert abs(np.ptp(at[:, 2]) - .028) < .002, ("its size", np.ptp(at[:, 2]))
+middle, out = at[-1], np.array((.05 / .2**2, -np.sqrt(1 - .25**2) / .15, 0))
+out /= np.linalg.norm(out)
+assert ((at - middle) @ out).max() > .002, "no rim stands out around its middle"
+try:
+    button("lost", (.5, 1.1), .014, chest, black)
+except ValueError:
+    pass
+else:
+    raise AssertionError("a button beside the coat")
+root, edge = level(1.6, -.08, .08, -.1, .1), level(1.45, -.1, .1, -.12, .12)
+hair = locks("lock", root, edge, 14, brown)
+at = np.concatenate([[v.co for v in o.data.vertices] for o in hair])
+assert len(hair) == 14 and at[:, 1].min() > -.06, ("hair on the face", at[:, 1].min())
+assert 1.42 < at[:, 2].min() < 1.47, ("where it ends", at[:, 2].min())
+angle = np.degrees(np.arctan2(at[:, 1], at[:, 0]))
+for z in (1.5, 1.55):
+    row = np.sort(angle[(np.abs(at[:, 2] - z) < .01) & (angle > 15) & (angle < 165)])
+    assert np.diff(row).max() < 6, ("the head shows between the locks", z, np.diff(row).max())
+`,
+    );
+  });
+
+  test("a hat keeps its shape in a fit, and a short one doesn't pull the face down", async () => {
+    await Promise.all([
+      execute("hat-drawn", hatted(1.9, 0.8, "hat-drawn")),
+      execute("hat-short", hatted(1.86, 1, "hat-short")),
+    ]);
+
+    const seen = async (url: string, name: string) => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 1024, transparent: false, view: "front" },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const [front, light] = await Promise.all([
+      seen(at("hat-drawn.glb"), "hat-front"),
+      runRecipe("decimate", {
+        params: { size: 1024, triangles: 500 },
+        files: { model_url: at("hat-short.glb") },
+        out: at("hat-light"),
+      }),
+    ]);
+
+    const shared = `
+import bpy
+import numpy as np
+def picture(path):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+    column = px[:, w // 2 - 20 : w // 2 + 20, :3].mean(1)
+    skin = np.nonzero((column[:, 0] - column[:, 2] > 0.15))[0]
+    return image, px, skin.min(), skin.max() + 1
+`;
+
+    await execute(
+      "mouth-drawn",
+      `${shared}
+image, px, low, high = picture(${JSON.stringify(front)})
+at, w = low + round(.4 * (high - low)), px.shape[1]
+px[at - 3 : at + 3, w // 2 - 30 : w // 2 + 30] = (.1, .05, .2, 1)
+image.pixels.foreach_set(px.ravel())
+image.save()
+`,
+    );
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const [bent, painted] = await Promise.all([
+      runRecipe("measure", {
+        params: { height_meters: 1.9, fit: true },
+        files: { front_url: front, model_url: at("hat-short.glb") },
+        out: at("hat-bent"),
+      }),
+      runRecipe("project-texture", {
+        params: { by_part: true },
+        files: { front_url: front, model_url: model.path },
+        out: at("hat-painted"),
+      }),
+    ]);
+
+    const [fitted, glb] = [bent, painted].map(({ outputs }) =>
+      outputs.find((item) => item.name === "model.glb"),
+    );
+
+    assert.ok(fitted && glb);
+    const shown = await seen(glb.path, "hat-after");
+
+    await execute(
+      "hat-compared",
+      `${shared}
+_, px, low, high = picture(${JSON.stringify(shown)})
+w = px.shape[1]
+face = px[low + 4 : high - 4, w // 2 - 20 : w // 2 + 20, :3].mean((1, 2))
+mouth = (np.argmin(face) + 4) / (high - low)
+assert abs(mouth - .4) < .03, ("the face slipped", mouth)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=${JSON.stringify(fitted.path)})
+[hat] = [o for o in bpy.context.scene.objects if o.name.startswith("hat@")]
+at = np.array([hat.matrix_world @ v.co for v in hat.data.vertices])
+middle = (at[:, 2].min() + at[:, 2].max()) / 2
+top, foot = (np.ptp(at[side, 0]) for side in (at[:, 2] > middle, at[:, 2] < middle))
+assert abs(top / foot - 1) < .01, ("the hat was bent to the outline", top, foot)
+`,
+    );
+  });
+
   test("an ear is one closed skin of the size asked for", async () => {
     await execute(
       "ears",
@@ -1863,6 +2131,204 @@ middle = slice(rows.min() + 4, rows.max() - 3), slice(cols.min() + 8, cols.max()
 after = picture(${JSON.stringify(shown)})[1]
 drawn, kept = (np.diff(p[middle][..., 0], axis=1).std() for p in (px, after))
 assert kept > 0.35 * drawn, ("the single hairs are blurred away", drawn, kept)
+`,
+    );
+  });
+
+  test("the end of a curl leaves no mark on a cheek, nor a nostril on a moustache", async () => {
+    await execute(
+      "curled",
+      `
+from parts import *
+clear()
+COAT, HAIR, SKIN = paint("coat", "#4060a0"), paint("hair", "#4a2f22"), paint("skin", "#dc9a76")
+box("coat", (-.3, .3), (-.2, .2), (0, 1.4), COAT)
+box("head@Head", (-.15, .15), (-.15, .15), (1.4, 1.8), SKIN)
+box("moustache@Head", (-.07, .07), (-.17, -.1), (1.52, 1.56), HAIR)
+bpy.ops.export_scene.gltf(filepath=${py("curled-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 1024, triangles: 500 },
+      files: { model_url: at("curled-parts.glb") },
+      out: at("curled-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (url: string, name: string) => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 2048, transparent: false, view: "front" },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const front = await seen(model.path, "curled-front");
+
+    const faces = `
+import bpy
+import numpy as np
+def picture(path):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    return image, np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+image, px = picture(${JSON.stringify(front)})
+`;
+
+    await execute(
+      "curled-drawn",
+      `${faces}
+hair, skin = (np.array(c) / 255 for c in ((0x4A, 0x2F, 0x22), (0xDC, 0x9A, 0x76)))
+ys, xs = np.nonzero(np.abs(px[..., :3] - hair).max(-1) < 0.03)
+low, high, left, right = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+np.save(${py("curled.npy")}, [low, high, left, right])
+px[high : high + 8, left + 2 : left + 22, :3] = hair  # a curl that the model has lower
+fine = 0.65 * hair + 0.35 * skin
+px[high + 3 : high + 5, left + 22 : left + 36, :3] = fine  # its end
+px[low - 70 : low - 50, left:right, :3] = fine  # so dark a beard is the skin's own
+middle = (left + right) // 2
+px[high - 14 : high, middle - 20 : middle + 20, :3] = (0.5, 0.2, 0.13)  # the lip under a nose
+px[high - 6 : high, middle - 16 : middle + 16, :3] = (0.12, 0.02, 0.01)  # and a nostril
+image.pixels.foreach_set(px.ravel())
+image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, model_url: model.path },
+      out: at("curled-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+    const shown = await seen(glb.path, "curled-after");
+
+    await execute(
+      "curled-compared",
+      `${faces}
+low, high, left, right = np.load(${py("curled.npy")})
+after = picture(${JSON.stringify(shown)})[1][..., :3]
+light = after[high + 1 : high + 24, left:right].sum(-1)
+dark = int((light < 0.8 * np.median(light)).sum())
+assert dark < 8, ("the curl's end is on the cheek", dark)
+hair = after[low + 4 : high - 4, left + 4 : right - 4]
+odd = np.abs(hair - np.median(hair, axis=(0, 1))).max(-1) > 0.1
+assert odd.mean() < 0.02, ("the nostril is on the moustache", float(odd.mean()))
+`,
+    );
+  });
+
+  test("skin drawn between dark locks stays off them, and a button keeps its shine", async () => {
+    await execute(
+      "locked",
+      `
+from parts import *
+clear()
+COAT, HAIR, SKIN = paint("coat", "#4060a0"), paint("hair", "#4a2f22"), paint("skin", "#dc9a76")
+BLACK = paint("black", "#1c1a1c")
+box("coat", (-.3, .3), (-.2, .2), (0, 1.4), COAT)
+box("button@Spine", (-.02, .02), (-.215, -.19), (1.08, 1.12), BLACK)
+box("head@Head", (-.15, .15), (-.15, .15), (1.4, 1.8), SKIN)
+box("hair@Head", (.14, .17), (-.03, .03), (1.55, 1.75), HAIR)
+bpy.ops.export_scene.gltf(filepath=${py("locked-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 1024, triangles: 500 },
+      files: { model_url: at("locked-parts.glb") },
+      out: at("locked-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (url: string, name: string, view: "front" | "left") => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 1024, transparent: false, view },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const [front, left] = await Promise.all([
+      seen(model.path, "locked-front", "front"),
+      seen(model.path, "locked-left", "left"),
+    ]);
+
+    const views = `
+import bpy
+import numpy as np
+def picture(path):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    return image, np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+def box(px, colour):
+    ys, xs = np.nonzero(np.abs(px[..., :3] - np.array(colour) / 255).max(-1) < 0.03)
+    return ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+hair, black = (0x4A, 0x2F, 0x22), (0x1C, 0x1A, 0x1C)
+side, side_px = picture(${JSON.stringify(left)})
+face, face_px = picture(${JSON.stringify(front)})
+`;
+
+    await execute(
+      "locked-drawn",
+      `${views}
+low, high, left, right = spot = box(side_px, hair)
+np.save(${py("locked-hair.npy")}, spot)
+skin = np.array((0xDC, 0x9A, 0x76)) / 255
+for x in range(left + 4, right - 6, 9):  # past every lock
+    side_px[low + 6 : high - 15, x : x + 4, :3] = skin
+side.pixels.foreach_set(side_px.ravel())
+side.save()
+low, high, left, right = spot = box(face_px, black)
+np.save(${py("locked-button.npy")}, spot)
+face_px[(low + high) // 2 : high - 4, left + 4 : right - 4, :3] = 0.42  # its shine
+face.pixels.foreach_set(face_px.ravel())
+face.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, left_url: left, model_url: model.path },
+      out: at("locked-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+
+    const [frontAfter, leftAfter] = await Promise.all([
+      seen(glb.path, "locked-front-after", "front"),
+      seen(glb.path, "locked-left-after", "left"),
+    ]);
+
+    await execute(
+      "locked-compared",
+      `${views}
+low, high, left, right = np.load(${py("locked-hair.npy")})
+after = picture(${JSON.stringify(leftAfter)})[1][low + 3 : high - 3, left + 2 : right - 2, :3]
+bare = float((after.sum(-1) > 1.2).mean())
+low, high, left, right = np.load(${py("locked-button.npy")})
+after = picture(${JSON.stringify(frontAfter)})[1][low + 4 : high - 4, left + 6 : right - 6, :3]
+half = len(after) // 2
+shine = float(np.median(after[half + 2 :]) - np.median(after[: half - 2]))
+assert bare < 0.01, ("skin is left on the hair", bare)
+assert shine > 0.17, ("the button is a flat disc", shine)
 `,
     );
   });

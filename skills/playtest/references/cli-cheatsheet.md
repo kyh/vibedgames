@@ -74,7 +74,7 @@ vg playtest mouse down left
 vg playtest scroll down 300
 ```
 
-Holding keys by hand (hold time, releasing, chords): `scripted-playtest.md` § Driving Keys by Hand.
+Holding keys by hand (hold time, releasing, chords): `diagnostics-contract.md` § Driving Keys by Hand.
 
 ## Read Game State
 

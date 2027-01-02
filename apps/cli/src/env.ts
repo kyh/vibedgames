@@ -53,6 +53,3 @@ export const agentBrowserSession = () => text(process.env.AGENT_BROWSER_SESSION)
 
 /** The decision endpoint a hosted playtest is handed. */
 export const hostedDecideUrl = () => text(process.env.VG_PLAYTEST_DECIDE_URL);
-
-/** Where Playwright is installed when the project has none. */
-export const renderModules = () => text(process.env.VG_RENDER_MODULES);
