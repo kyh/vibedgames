@@ -48,6 +48,7 @@ def joint(name, at):
 
 def level(z, left, right, front, back):
     """A flat cut at height z: x of its edges in the front picture, y of them in the side one."""
+    left, right = sorted((left, right))  # a mirrored limb has them the other way round
     centre = ((left + right) / 2, (front + back) / 2, z)
     return centre, ((right - left) / 2, 0, 0), (0, (back - front) / 2, 0)
 
@@ -55,6 +56,7 @@ def level(z, left, right, front, back):
 def slant(left, right, front, back):
     """A tilted cut, such as a collar: (x, z) of its left and right edge in the front picture,
     (y, z) of its front and back edge in the side one."""
+    left, right = sorted((left, right))  # a mirrored limb has them the other way round
     middle = (left[1] + right[1] + front[1] + back[1]) / 4
     return (
         ((left[0] + right[0]) / 2, (front[0] + back[0]) / 2, middle),
@@ -172,6 +174,27 @@ def pleats(count, depth=0.2, grow=0.7, at=None, flat=4.0):
     return wave
 
 
+def rolls(at, depth=0.07, lean=0.0):
+    """A `wave` of rounded bands one after the other along a part: a rolled-up sleeve, a slouched
+    boot. One loft with this beats a loft for each band: the pictures then leave their own drawn
+    folds out, and the two don't clash.
+
+    at: where the creases between the bands are, as shares of the part's length from its first cut
+    to its last, as the pictures draw them: (.35, .65) makes three bands. depth: how far a crease
+    cuts in, as a share of the radius. lean: how far a crease slants down the part in front and up
+    it behind, as a share of the length."""
+    creases = np.array(sorted(at), float)
+    bands = np.diff(np.r_[0, creases, 1])
+
+    def wave(degrees, along):
+        off = along - lean * math.sin(math.radians(degrees)) - creases
+        k = int(np.abs(off).argmin())
+        reach = 0.5 * bands[k + (off[k] > 0)]
+        return 1 - depth * max(0.0, 1 - abs(off[k]) / reach) ** 2.5
+
+    return wave
+
+
 def loft(
     name,
     cuts,
@@ -230,7 +253,7 @@ def loft(
     gone = _lengths(np.c_[rows[:, :3], size * np.linalg.norm(rows[:, 3:6], axis=1)])
     folds = np.ones((len(rows), len(angles)))
     if wave:
-        share = np.linspace(0, 1, len(rows))
+        share = _lengths(rows[:, :3]) / max(_lengths(rows[:, :3])[-1], 1e-6)
         folds = np.array([[wave(math.degrees(t), k) for t in angles] for k in share])
 
     def rings(less):
@@ -291,7 +314,7 @@ def loft(
 SHOULDER = 0.25  # how high a flare's top rises above its rim at most, as a share of its radius
 
 
-def flare(name, neck, rim, top, material=None, swell=0.2, **more):
+def flare(name, neck, rim, top, material=None, swell=0.2, on=None, **more):
     """Cloth that opens out from a band in nearly straight sides to a shoulder, and turns over it to
     a nearly flat top: a chef's hat, a beret. Folds run up to the shoulder and notch the outline,
     where a dome would pull them together in the middle.
@@ -301,7 +324,8 @@ def flare(name, neck, rim, top, material=None, swell=0.2, **more):
     points in the pictures, and as high as each side stays near that width: read it in the side
     picture, where a hat that leans back has its front shoulder close to the top and its back one
     well below. top: the height of the highest point. Where that leaves a dome above the rim, the
-    rim moves up. swell: how the sides open, from 0 a straight cone to 1 a ball.
+    rim moves up. swell: how the sides open, from 0 a straight cone to 1 a ball. on: cuts between
+    neck and rim, where the drawn sides are not that simple.
     The rest as in `loft`.
     """
     neck, rim = (np.array(cut, float) for cut in (neck, rim))
@@ -316,10 +340,17 @@ def flare(name, neck, rim, top, material=None, swell=0.2, **more):
     tucked[1:] *= 0.88
     tucked[0] -= up * 0.06 * np.linalg.norm(neck[1:], axis=1).min()
     sides = [tucked]
+    drawn = np.array([neck, *(on or []), rim], float)
+    high = (drawn[:, 0] - neck[0]) @ up
+    if (np.diff(high) <= 0).any():
+        raise ValueError(f"{name}: give the cuts of `on` from the neck up to the rim")
     for share in (0, 0.15, 0.35, 0.6, 0.85, 1):
         out = (1 - swell) * share + swell * math.sin(share * math.pi / 2)
         cut = neck + (rim - neck) * share
         cut[1:] = neck[1:] + (rim[1:] - neck[1:]) * out
+        if on:
+            cut = _curve(high, drawn.reshape(len(drawn), -1), np.array([share * high[-1]]))
+            cut = cut.reshape(3, 3)
         sides.append(cut)
     for attempt in range(3):  # folds and a leaning rim take some of the height
         over = float(np.clip(over, 0.1 * wide.min(), 0.6 * wide.min()))
@@ -404,51 +435,86 @@ def limb(name, points, material=None, flat=1.0, wide=(1, 0, 0), step=0.006, stra
 
 
 def locks(
-    name, root, edge, count, material=None, curl=0.02, between=(190, 350), on=None, thick=0.35
+    name, root, edge, count, material=None, curl=0.02, between=(190, 350), on=None, thick=0.012
 ):
-    """Smooth hair all around a head: `count` long locks side by side, each from under the hat or
-    the parting down to where the hair ends, their tips turning up and out.
+    """Smooth hair all around a head: one sheet from under the hat or the parting down to where the
+    hair ends, its edge in `count` tips that turn up and out. The pictures paint its strands.
 
-    root, edge: the cuts where the locks start and where they end, as in `loft`, with the hair's own
+    root, edge: the cuts where the hair starts and where it ends, as in `loft`, with the hair's own
     outline at the edge as read off the front and side pictures. between: from which angle to which,
     0 their left, 90 the front, 180 their right, 270 the back; the back of a head is (190, 350).
-    on: cuts between the two that the hair bulges out to. curl: how far the tips turn out.
-    thick: how far a lock stands out, as a share of its width.
+    on: cuts between the two that the hair bulges out to. curl: how far the tips turn out, 0 for
+    none. thick: how thick the sheet is.
     """
     cuts = np.array([root, *(on or []), edge], float)
     chance = np.random.RandomState(count)
     start, stop = between
-    made = []
-    for i in range(count):
-        at = math.radians(start + (stop - start) * (i + 0.5) / count)
-        line = cuts[:, 0] + math.cos(at) * cuts[:, 1] - math.sin(at) * cuts[:, 2]
-        out = line[-1] - cuts[-1, 0]
-        out = np.array((out[0], out[1], 0)) / np.linalg.norm(out[:2])
-        beside = np.cross((0, 0, 1), out)
-        round_ = np.linalg.norm(cuts[:, 1:, :2], axis=2).mean(1)
-        # Each overlaps its neighbours by half, or the head shows between them.
-        wide = round_.max() * math.radians(abs(stop - start)) / count * 0.85
-        # Every second one lies on top and ends higher up, so the curls sit in two rows.
-        top, down = i % 2, line[0] - line[-1]
-        wide = wide * (1 if top else 1.3)
-        short = (0.3 if top else 0) + chance.uniform(0, 0.08)
-        spots = _curve(_lengths(line), line, np.linspace(0, _lengths(line)[-1] * (1 - short), 6))
-        bow = chance.uniform(0.2, 0.45) * wide * (1 if (i // 2) % 2 else -1)
-        lift = wide * thick * (0.7 if top else 0)
-        rows = []
-        for k, spot in enumerate(spots):
-            sway = beside * bow * math.sin(k / 5 * 2 * math.pi)
-            rise = out * (lift * min(1, k / 2) - wide * thick * (k == 0))
-            rows.append((*(spot + sway + rise), wide * (0.8, 1, 1.05, 1.05, 1, 0.9)[k]))
-        tip, up = np.array(rows[-1][:3]), down / np.linalg.norm(down)
-        side = beside * (1 if bow > 0 else -1) * curl
-        rows += [
-            (*(tip + out * curl * 0.35 - up * curl * 0.35), wide * 0.72),
-            (*(tip + out * curl * 0.8 - up * curl * 0.25 + side * 0.15), wide * 0.5),
-            (*(tip + out * curl + up * curl * 0.2 + side * 0.3), wide * 0.28),
-            (*(tip + out * curl * 0.8 + up * curl * 0.5 + side * 0.35), wide * 0.1),
+    along = _lengths(cuts[:, 0])
+    down = np.linspace(0, 1, max(8, int(along[-1] / 0.005)))
+    rows = _curve(along, cuts.reshape(len(cuts), -1), down * along[-1]).reshape(-1, 3, 3)
+    fine = 10
+    angles = np.radians(np.linspace(start, stop, count * fine + 1))
+    way = np.cos(angles)[:, None] * rows[:, None, 1] - np.sin(angles)[:, None] * rows[:, None, 2]
+    # Its two side edges turn in to lie on the head: left standing off, they read as a hood.
+    edge_in = np.minimum(np.arange(len(angles)), np.arange(len(angles))[::-1]) / fine
+    far = np.linalg.norm(way, axis=2, keepdims=True)
+    tuck = np.minimum(0.1 + 1.6 * thick / np.maximum(far, 1e-6), 0.6)
+    sheet = rows[:, None, 0] + way * (1 - tuck * (1 - edge_in.clip(0, 1))[None, :, None] ** 2)
+    out = np.cross(np.gradient(sheet, axis=1), np.gradient(sheet, axis=0))
+    out /= np.linalg.norm(out, axis=2, keepdims=True)
+    out *= np.sign((out * way).sum())
+    # Each tip reaches down by its own length, with a shallow notch to the next.
+    reach = 1 - 0.6 * curl / along[-1] - chance.uniform(0, 0.14, count)
+    share = (np.arange(count * fine + 1) + 0.5) / fine - 0.5
+    lobe = 1 - np.abs(share - np.round(share).clip(0, count - 1)) * 2
+    long = np.interp(share, np.arange(count), reach) - 0.1 * (1 - lobe.clip(0, 1)) ** 2
+
+    def at(i, height):
+        """On the sheet at the angle with index i, this far down it."""
+        near = np.clip(height * (len(down) - 1), 0, len(down) - 1)
+        k = np.minimum(near.astype(int), len(down) - 2)
+        t = (near - k)[..., None]
+        return [v[k, i] * (1 - t) + v[k + 1, i] * t for v in (sheet, out)]
+
+    n, m = len(angles), len(down)
+    outer, outward = at(np.arange(n)[None], down[:, None] * long[None])
+    # It thins out towards its edge, and its tips stand a little proud of the notches.
+    proud = 0.35 * thick * (down[:, None] * (lobe[None] - 0.5))[..., None]
+    outer = outer + outward * proud
+    inner = outer - outward * thick * (1 - 0.75 * down[:, None, None] ** 3)
+    points = np.r_[outer.reshape(-1, 3), inner.reshape(-1, 3)]
+    faces = []
+    for base in (0, n * m):
+        corner = base + np.arange(m - 1)[:, None] * n + np.arange(n - 1)
+        faces += (
+            np.stack([corner, corner + 1, corner + n + 1, corner + n], -1).reshape(-1, 4).tolist()
+        )
+    rim = [*range(n), *(i * n + n - 1 for i in range(1, m))]
+    rim += [*((m - 1) * n + i for i in range(n - 2, -1, -1)), *(i * n for i in range(m - 2, 0, -1))]
+    faces += [(a, b, b + n * m, a + n * m) for a, b in zip(rim, [*rim[1:], rim[0]], strict=True)]
+    made = [_add(name, points, faces, material)]
+    wide = np.linalg.norm(sheet[-1, fine] - sheet[-1, 0]) * 0.5
+    for i in range(count if curl else 0):
+        k = i * fine + fine // 2
+        spots = np.array([0.55, 0.75, 0.92, 1.0]) * long[k]
+        line, up = at(np.full(4, k), spots)
+        side = sheet[-1, k + 1] - sheet[-1, k]
+        side = side / np.linalg.norm(side)
+        under = np.array([0.6, 0.45, 0.3, 0.2])[:, None] * wide
+        line = line - up * under
+        ahead = (line[-1] - line[-2]) / np.linalg.norm(line[-1] - line[-2])
+        outward_, big = up[-1], curl * chance.uniform(0.7, 1.25)
+        # They sweep to one side as they turn up: end on, a curl is a finger.
+        sway = side * big * (1 if i % 3 else -1)
+        ends = [
+            line[-1] + big * (0.15 * outward_ + 0.45 * ahead + 0.25 * sway / big),
+            line[-1] + big * (0.4 * outward_ + 0.6 * ahead + 0.7 * sway / big),
+            line[-1] + big * (0.65 * outward_ + 0.45 * ahead + 1.15 * sway / big),
+            line[-1] + big * (0.75 * outward_ + 0.1 * ahead + 1.4 * sway / big),
         ]
-        made.append(limb(name, rows, material, flat=thick, wide=tuple(beside)))
+        sizes = wide * np.array([0.5, 0.85, 1.0, 1.0, 0.85, 0.6, 0.33, 0.08])
+        strip = np.c_[np.r_[line, ends], sizes]
+        made.append(limb(name, strip, material, flat=0.4, wide=tuple(side)))
     return made
 
 
@@ -652,6 +718,81 @@ def plate(name, outline, onto, lift, material=None, view="front", bevel=0.0, dom
         print(f"{name}: {missed / n:.0%} of it lies past the edge of what it sits on")
     o = _add(name, [*top, *foot], faces, material)
     _crisp(o, 40)
+    return o
+
+
+def collar(name, low, high, notch, material=None, over=None, thick=0.008, corner=0.01):
+    """A standing collar, open in front: a band around the neck whose two ends stand clear of the
+    throat with rounded corners. A `loft` with a `gap` sinks its ends into the chin.
+
+    low, high: the cuts along its lower and its upper edge, as `slant`s. notch: the opening as read
+    off the front picture, ((x, x) at the lower edge, (x, x) at the upper one). over: the head and
+    the neck. Where they stick out through the band it leans out a little, and says by how much they
+    do, since the throat should be cut back instead. corner: how
+    round the upper corners of the two ends are.
+    """
+    cuts = np.array([low, high], float)
+    tall = np.linalg.norm(cuts[1, 0] - cuts[0, 0])
+    share = np.linspace(0, 1, 9)
+    rows = cuts[0] + share[:, None, None] * (cuts[1] - cuts[0])
+    sides = []
+    for side in zip(*(sorted(pair, reverse=True) for pair in notch), strict=True):
+        wide = [(x - cut[0, 0]) / cut[1, 0] for x, cut in zip(side, cuts, strict=True)]
+        if max(map(abs, wide)) > 0.95:
+            raise ValueError(f"{name}: the notch is as wide as the collar")
+        sides.append(np.degrees(np.arccos(wide)))
+    # From their right end around the back to their left one, as degrees with 90 in front.
+    start, stop = sides[1], sides[0] + 360
+    across = np.linspace(0, 1, 97)
+    angles = np.radians(start + across[:, None] * (stop - start))
+    around = np.linalg.norm(cuts[:, 1:], axis=2).mean() * np.abs(angles[-1, 0] - angles[0, 0])
+    off = np.minimum(across, 1 - across) * around
+    corner = min(corner, 0.5 * tall)
+    drop = corner - np.sqrt(np.maximum(corner**2 - np.maximum(corner - off, 0) ** 2, 0))
+    height = share * (1 - drop / tall)[:, None]
+    spread = np.array([np.interp(h, (0, 1), a) for h, a in zip(height, angles, strict=True)])
+    rows = cuts[0] + height[..., None, None] * (cuts[1] - cuts[0])
+    way = np.cos(spread)[..., None] * rows[:, :, 1] - np.sin(spread)[..., None] * rows[:, :, 2]
+    outer, flat = rows[:, :, 0] + way, way * (1, 1, 0)
+    flat /= np.linalg.norm(flat, axis=2, keepdims=True)
+    if over:
+        tree = _under(over, "front")[2]
+        push = np.zeros(height.shape)
+        for spot in np.ndindex(height.shape):
+            hit = tree.ray_cast(Vector(outer[spot] + flat[spot] * 0.5), Vector(-flat[spot]), 0.5)
+            if hit[0] is not None:
+                push[spot] = max(0, 0.5 - hit[3] + thick + 0.002)
+        front = push[:, 3:].max(1)
+        front = np.where(front < 0.5 * np.linalg.norm(cuts[0, 1]), front, 0)
+        # A chin may hang over the upper edge. Lower down, it buries the ends.
+        through = push[np.r_[:8, -8:0], 2:6].max() - thick - 0.002
+        if through > 0.005:
+            print(
+                f"{name}: the throat sticks out {through * 100:.0f} cm through its ends. Take that "
+                "off the front of the lowest cuts of the head and the neck"
+            )
+        # It leans out as a whole, not in dents, and its lower edge stays on the coat.
+        front = np.minimum(front, 0.01)
+        for _ in range(12):
+            soft = np.convolve(np.pad(front, 1, "edge"), (0.25, 0.5, 0.25), "valid")
+            front = np.maximum(front, soft)
+        outer = outer + flat * (front[:, None] * np.minimum(1, 2 * height))[..., None]
+    n, m = height.shape
+    # Its edges are rounded, as cloth folded over is.
+    soft = thick * 0.3 * (share[None] > 0.99)
+    points = np.r_[
+        (outer - flat * soft[..., None]).reshape(-1, 3),
+        (outer - flat * (thick - soft)[..., None]).reshape(-1, 3),
+    ]
+    faces = []
+    for base in (0, n * m):
+        at = base + np.arange(n - 1)[:, None] * m + np.arange(m - 1)
+        faces += np.stack([at, at + 1, at + m + 1, at + m], -1).reshape(-1, 4).tolist()
+    rim = [*range(m), *(i * m + m - 1 for i in range(1, n))]
+    rim += [*((n - 1) * m + j for j in range(m - 2, -1, -1)), *(i * m for i in range(n - 2, 0, -1))]
+    faces += [(a, b, b + n * m, a + n * m) for a, b in zip(rim, [*rim[1:], rim[0]], strict=True)]
+    o = _add(name, points, faces, material)
+    _crisp(o, 50)
     return o
 
 
