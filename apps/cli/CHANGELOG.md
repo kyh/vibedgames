@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.17.1 — 2027-01-02
 
 - `vg check net` turns WebRTC off in the pages it opens, so the multiplayer relay can't slip past the lag and loss it puts on the socket
+- `vg games list --json` has each game's `cover_url`
 
 ## 0.17.0 — 2027-01-01
 
