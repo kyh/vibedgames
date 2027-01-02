@@ -288,7 +288,7 @@ applies every player's intents, the host's included.
 ## Room metadata
 
 ```tsx
-const status = room.connectionStatus; // "connecting" | "connected" | "reconnecting" | "offline"
+const status = room.connectionStatus; // "connecting" | "connected" | "reconnecting" | "offline" | "removed"
 const players = Object.values(room.players);
 const myId = room.playerId;
 const actualRoom = room.room; // may be an overflow sibling — see below
@@ -381,8 +381,52 @@ state and this player's state carry over. A new client is the way back online.
 A dropped connection holds the player's seat, identity and state for 30s
 (`RECONNECT_GRACE_MS`) against a client-secret token, so a network blip is a
 pause rather than a leave + rejoin. A deliberate `destroy()` skips the grace
-window and leaves immediately, and so does closing or reloading the page: the
-token lives in the page's memory, so the server frees the seat at once.
+window and leaves immediately, and so does closing or reloading the page, unless
+the game sets `keepSeat`.
+
+### Keep a seat through a reload
+
+```ts
+const client = new MultiplayerClient({ room, keepSeat: true });
+
+if (client.resumed) spawnAt(client.players[client.playerId].state); // same player, mid-match
+client.startMatch(); // host only, as a new match begins
+```
+
+With `keepSeat`, the room holds the seat for `SEAT_HOLD_MS` (60 s) after the page
+goes away. The same tab, back in time, gets its player id, color, state and
+claims; `resumed` says so once it is connected. If it was the host, another
+player has taken over by then. After the minute, or in another tab, it joins as
+a new player. `quickMatch` returns to the held seat's room while it is held.
+
+A seat belongs to one match. `startMatch()` frees the seats of pages that are
+away, so nobody comes back into a game they never started; a player whose
+connection only dropped keeps theirs.
+
+It is off by default because the page that comes back remembers nothing. Turn it
+on once the game goes on from `players[playerId].state`, and starts any counter
+it sends (a life, an input number) from the value it left there. A closed tab
+holds its seat too, so leave through `destroy()` where a player chooses to quit.
+`connected` is `false` while a seat is held: take that body out of play rather
+than leaving it standing as a target.
+
+## Kick and ban
+
+```ts
+client.kick(id); // host only: out, but may come back
+client.kick(id, { ban: true, reason: "Team killing" });
+
+// in the removed player's client:
+client.connectionStatus; // "removed": it stops dialing
+client.removal; // { banned: true, reason: "Team killing" }
+```
+
+A ban lasts until the room empties and holds through a reload or a new tab: the
+room remembers a random id the browser keeps for the game. Players have no
+account here, so clearing site data or switching browser gets around it.
+`quickMatch` doesn't send a removed tab back to that room. In a quick-match room
+the host is whichever stranger came first, so offer these buttons only where
+players chose each other, such as a private room.
 
 The socket redials 250–500 ms after a drop, backing off 1.5× to at most 5 s.
 A link that goes silent without closing (a phone changing networks) is probed

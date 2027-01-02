@@ -164,7 +164,7 @@ no overlay reads as a bug:
 
 ```ts
 client.subscribe(() => {
-  // "connecting" (first dial) | "connected" | "reconnecting" (seat held) | "offline"
+  // "connecting" (first dial) | "connected" | "reconnecting" (seat held) | "offline" | "removed"
   const status = client.connectionStatus;
   showOverlay(status === "connecting" || status === "reconnecting", status);
 });
@@ -179,7 +179,30 @@ vanishing from `client.players`) is the real removal. Treat a missing
 buffered or replayed to the dropped player — only their seat and state
 survive. A deliberate `client.destroy()` leaves immediately, no grace window,
 and so does a tab that closes or reloads (the browser closes its socket with
-1001): the token died with the page, so the seat is freed at once.
+1001), unless the client set `keepSeat`.
+
+**A reload (`keepSeat: true`, 0.5.0 and later):** the room holds the seat for
+60 s (`SEAT_HOLD_MS`) and the same tab gets its player id, state and claims
+back. The page itself remembers nothing, so wire all of this before turning it
+on:
+
+- On the first connected frame read `client.resumed`. If true, place the player
+  from `client.players[client.playerId].state` instead of spawning. Read it
+  before your first `updateMyState`, which overwrites it.
+- Start every counter you send (life, warp, input number) from the value left in
+  that state. Peers and the host ignore numbers they have already passed.
+- The page may come back as the host of its own room: read the match from
+  `sharedState` before making a new one.
+- Hide and stop hitting a body whose `connected` is false. A closed tab holds its
+  seat for the minute too.
+- The host calls `client.startMatch()` as each match begins. It frees the seats
+  of pages that are away, so nobody returns into a match they never started.
+
+**Removing a player:** the host calls `client.kick(id, { ban, reason })`. The
+removed client's status is `"removed"` and `client.removal` says why: show it
+with a way to another match. A ban lasts until the room empties and is tied to
+the browser, so clearing site data gets around it. In a quick-match room the
+host is a stranger; show the buttons only in private rooms.
 
 **Your own drop:** keep the game loop running. While the socket is down the
 SDK sends no state patches or inputs; on reconnect it sends this player's
@@ -541,11 +564,13 @@ by Playwright. The traps, in the order they bite:
   `--disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding`.
 - **Closing a page or a context is a leave.** The browser closes its sockets
   with 1001, which the server takes as a leave, as when a player closes the
-  tab: the seat frees and a new host is elected at once. To test a drop that
+  tab: the seat frees and a new host is elected at once (with `keepSeat`, a new
+  host is elected at once and the seat stays for 60 s). To test a drop that
   holds the seat (`RECONNECT_GRACE_MS`, 30 s), blip the socket instead.
 - **A "blip" is `client.dropConnection()` then `client.redial()`**: the seat
   is held for `RECONNECT_GRACE_MS`. Close codes `1000` (`destroy()`) and `1001`
-  (a page unloading) are leaves and elect a new host immediately.
+  (a page unloading, without `keepSeat`) are leaves and elect a new host
+  immediately.
 - **Playwright does not throttle background tabs.** To test host migration,
   silence the host explicitly: blip it and keep it away past the 6 s liveness
   window, or close its page, which leaves at once.

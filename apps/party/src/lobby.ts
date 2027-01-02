@@ -1,6 +1,6 @@
 import { Server } from "partyserver";
 
-import type { JsonValue, RoomListing } from "@vibedgames/multiplayer";
+import type { RoomListing } from "@vibedgames/multiplayer";
 import { MAX_ROOM_CAP, parseJson } from "@vibedgames/multiplayer";
 
 /** How a room stands, as it reports itself to its lobby. */
@@ -17,17 +17,26 @@ const ENTRY_PREFIX = "room:";
 
 const entryKey = (room: string) => `${ENTRY_PREFIX}${room}`;
 
-const readCapacity = (body: string) => {
-  let cap: JsonValue | undefined;
-
+const parseBody = (body: string) => {
   try {
-    const parsed = parseJson(body);
-    cap = parsed instanceof Object && !Array.isArray(parsed) ? parsed.maxPlayers : undefined;
+    return parseJson(body);
   } catch {
     return null;
   }
+};
 
-  return Number.isSafeInteger(cap) && Number(cap) > 0 ? Math.min(Number(cap), MAX_ROOM_CAP) : null;
+const readMatch = (body: string) => {
+  const parsed = parseBody(body);
+
+  const { avoid, maxPlayers } =
+    parsed instanceof Object && !Array.isArray(parsed) ? parsed : { avoid: null, maxPlayers: null };
+
+  const capacity =
+    Number.isSafeInteger(maxPlayers) && Number(maxPlayers) > 0
+      ? Math.min(Number(maxPlayers), MAX_ROOM_CAP)
+      : null;
+
+  return { avoid: new Set(Array.isArray(avoid) ? avoid : []), capacity };
 };
 
 /**
@@ -93,7 +102,7 @@ export class VgLobby extends Server {
     }
 
     if (request.method === "POST") {
-      return Response.json({ room: this.match(readCapacity(await request.text())) });
+      return Response.json({ room: this.match(readMatch(await request.text())) });
     }
 
     return Response.json({ error: "method_not_allowed" }, { status: 405 });
@@ -124,7 +133,7 @@ export class VgLobby extends Server {
     return room.players + holds.length;
   }
 
-  private match(capacity: number | null) {
+  private match({ avoid, capacity }: ReturnType<typeof readMatch>) {
     const now = Date.now();
     let best: LobbyEntry | null = null;
     let bestTaken = -1;
@@ -132,7 +141,11 @@ export class VgLobby extends Server {
     for (const entry of this.live()) {
       const taken = this.taken(entry, now);
 
-      if (entry.locked || (entry.capacity !== null && taken >= entry.capacity)) {
+      if (
+        entry.locked ||
+        avoid.has(entry.room) ||
+        (entry.capacity !== null && taken >= entry.capacity)
+      ) {
         continue;
       }
 

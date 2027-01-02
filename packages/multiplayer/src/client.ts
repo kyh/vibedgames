@@ -3,6 +3,7 @@ import { PartySocket } from "partysocket";
 import { trackClient } from "./net-stats.ts";
 import { applyPatch, cloneJson, clonePatch, diffState, readPatch } from "./patch.ts";
 import { RemoteClock, relearnAllClocks } from "./remote-clock.ts";
+import { avoidRoom, clearSeat, randomId, readBrowserId, readSeat, saveSeat } from "./seat.ts";
 import { defaultHost, isOfflineRequested, ROOM_PARTY } from "./server.ts";
 import { ServerClock } from "./server-clock.ts";
 import type {
@@ -16,6 +17,7 @@ import type {
   PatchOp,
   Player,
   PlayerMap,
+  Removal,
   RoomInfo,
   RoomRules,
   SendEventOptions,
@@ -23,7 +25,9 @@ import type {
   TickSync,
 } from "./types.ts";
 import {
+  BROWSER_ID_QUERY_PARAM,
   HEARTBEAT_INTERVAL_MS,
+  KEEP_SEAT_QUERY_PARAM,
   MAX_INPUT_BYTES,
   MAX_TICK_HISTORY,
   OFFLINE_PLAYER_ID,
@@ -47,6 +51,7 @@ const SERVER_MESSAGE_TYPES = {
   player_left: true,
   player_state: true,
   player_visibility: true,
+  removed: true,
   room_full: true,
   room_info: true,
   state_patch: true,
@@ -130,6 +135,8 @@ export interface MultiplayerSnapshot {
   claims: ClaimMap;
   /** The room's lock and meta. See `MultiplayerClient.setRoomInfo`. */
   roomInfo: RoomInfo;
+  /** Why the host removed this player, or null. See `MultiplayerClient.kick`. */
+  removal: Removal | null;
 }
 
 /** A tick room's clock: tick `n` starts at server time `epoch + n * ms`. */
@@ -204,19 +211,15 @@ const pageFrames = () => {
   return request === undefined || cancel === undefined ? null : { cancel, request };
 };
 
-const cryptoHost: typeof globalThis & {
-  crypto?: { randomUUID?: () => string };
+interface PageEvents {
+  addEventListener: (type: string, listener: () => void) => void;
+  removeEventListener: (type: string, listener: () => void) => void;
+}
+
+const pageHost: typeof globalThis & {
+  document?: PageEvents & { visibilityState: string };
+  window?: PageEvents;
 } = globalThis;
-
-const generateReconnectToken = () => {
-  const uuid = cryptoHost.crypto?.randomUUID?.();
-
-  if (uuid) {
-    return uuid;
-  }
-
-  return `t-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
-};
 
 const isPrimitive = (value: JsonValue | undefined) => !(value instanceof Object);
 
@@ -264,7 +267,10 @@ export class MultiplayerClient {
   private remoteStateSeen = false;
   private readonly options: MultiplayerClientOptions;
   private cap: number | null;
-  private readonly reconnectToken = generateReconnectToken();
+  private readonly reconnectToken: string;
+  private readonly browserId: string;
+  private _removal: Removal | null = null;
+  private _resumed = false;
   private heartbeatRaf: number | null = null;
   private readonly frames: FrameClock | null;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
@@ -312,7 +318,10 @@ export class MultiplayerClient {
     this._onEvent = options.onEvent;
     this._onClaim = options.onClaim;
     this._onTick = options.onTick;
-    this._room = options.room;
+    const seat = options.keepSeat === true ? readSeat(this.seatKey()) : null;
+    this.reconnectToken = seat?.token ?? randomId();
+    this.browserId = readBrowserId();
+    this._room = seat?.room ?? options.room;
     this.cap =
       options.maxPlayers !== undefined && options.maxPlayers !== 0 && options.maxPlayers > 0
         ? Math.floor(options.maxPlayers)
@@ -325,8 +334,9 @@ export class MultiplayerClient {
     if (options.offline === true || isOfflineRequested()) {
       this.enterOffline();
     } else {
-      this.socket = this.dial();
+      this.socket = this.dial(seat?.id);
       this.startHeartbeat();
+      this.watchPage();
     }
 
     this.untrack = trackClient({
@@ -341,15 +351,64 @@ export class MultiplayerClient {
     });
   }
 
-  private dial() {
+  private seatKey() {
+    return { host: this.options.host ?? defaultHost(), room: this.options.room };
+  }
+
+  private readonly holdSeat = () => {
+    if (this._playerId !== null && this.admitted) {
+      saveSeat(this.seatKey(), {
+        id: this._playerId,
+        lobby: this.options.lobby ?? null,
+        room: this._room,
+        token: this.reconnectToken,
+      });
+    }
+  };
+
+  private readonly dropSeat = () => {
+    clearSeat(this.seatKey());
+  };
+
+  private readonly pageVisibility = () => {
+    if (this.options.keepSeat !== true) {
+      return;
+    }
+
+    if (pageHost.document?.visibilityState === "hidden") {
+      this.holdSeat();
+    } else {
+      this.dropSeat();
+    }
+  };
+
+  private watchPage() {
+    if (this.options.keepSeat === true) {
+      pageHost.window?.addEventListener("pagehide", this.holdSeat);
+      pageHost.window?.addEventListener("pageshow", this.dropSeat);
+      pageHost.document?.addEventListener("visibilitychange", this.pageVisibility);
+    }
+  }
+
+  private unwatchPage() {
+    if (this.options.keepSeat === true) {
+      pageHost.window?.removeEventListener("pagehide", this.holdSeat);
+      pageHost.window?.removeEventListener("pageshow", this.dropSeat);
+      pageHost.document?.removeEventListener("visibilitychange", this.pageVisibility);
+      this.dropSeat();
+    }
+  }
+
+  private dial(id: string | undefined) {
     const socket = new PartySocket({
       host: this.options.host ?? defaultHost(),
+      id,
       maxReconnectionDelay: MAX_REDIAL_MS,
       minReconnectionDelay: MIN_REDIAL_MS + Math.random() * MIN_REDIAL_MS,
       party: this.options.party ?? ROOM_PARTY,
       query: this.connectionQuery(),
       reconnectionDelayGrowFactor: REDIAL_GROWTH,
-      room: this.options.room,
+      room: this._room,
     });
 
     socket.addEventListener("open", this.handleTransport);
@@ -497,6 +556,8 @@ export class MultiplayerClient {
     const rules = roomRules(this.options);
 
     return {
+      [BROWSER_ID_QUERY_PARAM]: this.browserId,
+      [KEEP_SEAT_QUERY_PARAM]: this.options.keepSeat === true ? "1" : undefined,
       [RECONNECT_TOKEN_QUERY_PARAM]: this.reconnectToken,
       [ROOM_CAP_QUERY_PARAM]: this.cap === null ? undefined : String(this.cap),
       [ROOM_RULES_QUERY_PARAM]: rules ? JSON.stringify(rules) : undefined,
@@ -549,6 +610,18 @@ export class MultiplayerClient {
   get room() {
     return this._room;
   }
+  /**
+   * Whether this page took back the seat it held before a reload (`keepSeat`).
+   * Its player id, state and claims are the ones it left with: read
+   * `players[playerId].state` and go on from there instead of spawning.
+   */
+  get resumed() {
+    return this._resumed;
+  }
+  /** Why the host removed this player (`connectionStatus` is "removed"), or null. */
+  get removal() {
+    return this._removal;
+  }
   /** The room's lock and meta, as its host last published them. */
   get roomInfo() {
     return this._roomInfo;
@@ -570,6 +643,7 @@ export class MultiplayerClient {
       last.hostId === this._hostId &&
       last.playerId === this._playerId &&
       last.players === this._players &&
+      last.removal === this._removal &&
       last.room === this._room &&
       last.roomInfo === this._roomInfo &&
       last.sharedState === this._sharedState
@@ -583,6 +657,7 @@ export class MultiplayerClient {
       hostId: this._hostId,
       playerId: this._playerId,
       players: this._players,
+      removal: this._removal,
       room: this._room,
       roomInfo: this._roomInfo,
       sharedState: this._sharedState,
@@ -965,6 +1040,42 @@ export class MultiplayerClient {
     this.send({ data: info, type: "room_info" });
   }
 
+  /**
+   * Host only: put a player out of the room. Their client stops dialing with
+   * `connectionStatus` "removed", and `quickMatch` stops sending that page to
+   * this room. With `ban`, the room also refuses that browser until the room
+   * empties, a reload or a new tab included; clearing site data gets around
+   * it, since players have no account here. `reason` (at most
+   * MAX_KICK_REASON_CHARS) is shown to them through `removal`.
+   */
+  kick(id: string, options?: { ban?: boolean; reason?: string }) {
+    if (this._connectionStatus === "offline") {
+      return;
+    }
+
+    this.flushOutbox();
+    const data = { ban: options?.ban === true, id };
+    this.send({
+      data: options?.reason === undefined ? data : { ...data, reason: options.reason },
+      type: "kick",
+    });
+  }
+
+  /**
+   * Host only: a new match begins here. The seats held for pages that went
+   * away (`keepSeat`) belonged to the last one, so they are freed, and whoever
+   * comes back joins as a new player. A player whose connection blipped keeps
+   * their seat. Call it as the new match starts.
+   */
+  startMatch() {
+    if (this._connectionStatus === "offline") {
+      return;
+    }
+
+    this.flushOutbox();
+    this.send({ type: "start_match" });
+  }
+
   get onEvent() {
     return this._onEvent;
   }
@@ -1016,6 +1127,7 @@ export class MultiplayerClient {
     }
 
     this.hangUp();
+    this.unwatchPage();
     this.stopTimers();
     this.outbox.clear();
     this.sharedDirty = null;
@@ -1052,6 +1164,7 @@ export class MultiplayerClient {
 
     this.claimTimers.clear();
     this.hangUp();
+    this.unwatchPage();
     this.listeners.clear();
   }
 
@@ -1298,6 +1411,7 @@ export class MultiplayerClient {
     this._connectionStatus = "connected";
     this.admitted = true;
     this._playerId = this.socket?.id ?? null;
+    this.pageVisibility();
     this._hostId = data.hostId;
     this._players = data.players;
     const claimsBefore = this._claims;
@@ -1305,16 +1419,7 @@ export class MultiplayerClient {
     this._roomInfo = data.info;
     this.syncTicks(data.tick);
 
-    for (const timer of this.probeTimers) {
-      clearTimeout(timer);
-    }
-
-    this.probeTimers = TIME_PROBE_BURST_MS.map((delay) =>
-      setTimeout(() => {
-        this.probeTime();
-      }, delay),
-    );
-    this.lastProbeAt = performance.now();
+    this.startProbes();
 
     if (Object.keys(data.state).length > 0) {
       this.remoteStateSeen = true;
@@ -1349,19 +1454,42 @@ export class MultiplayerClient {
     this.maybeSeedInitialState(data.hostId);
     this.sendSharedDiff();
 
-    if (this._playerId !== null && this._playerId !== "" && Object.keys(this._myState).length > 0) {
+    this.syncMyState(!wasHere && data.resumed === true);
+    this.reportClaimChanges(claimsBefore);
+  }
+
+  private startProbes() {
+    for (const timer of this.probeTimers) {
+      clearTimeout(timer);
+    }
+
+    this.probeTimers = TIME_PROBE_BURST_MS.map((delay) =>
+      setTimeout(() => {
+        this.probeTime();
+      }, delay),
+    );
+    this.lastProbeAt = performance.now();
+  }
+
+  private syncMyState(resumed: boolean) {
+    const id = this._playerId;
+
+    if (id === null || id === "") {
+      return;
+    }
+
+    if (Object.keys(this._myState).length > 0) {
       this._players = {
         ...this._players,
-        [this._playerId]: {
-          ...this._players[this._playerId],
-          id: this._playerId,
-          state: this._myState,
-        },
+        [id]: { ...this._players[id], id, state: this._myState },
       };
       this.send({ data: this._myState, type: "player_state_patch" });
     }
 
-    this.reportClaimChanges(claimsBefore);
+    if (resumed) {
+      this._resumed = true;
+      this._myState = this._players[id]?.state ?? {};
+    }
   }
 
   private reportClaimChanges(before: ClaimMap) {
@@ -1509,20 +1637,7 @@ export class MultiplayerClient {
       }
 
       case "state_patch": {
-        if (!Array.isArray(message.data)) {
-          return false;
-        }
-
-        this.remoteStateSeen = true;
-        const merged = applyPatch(this._sharedState, message.data);
-
-        if (this.passesSchema("sharedState", "incoming", merged)) {
-          this._sharedState = merged;
-        }
-
-        this.shadow = applyPatch(this.shadow, clonePatch(message.data));
-
-        return true;
+        return this.applyStatePatch(message.data);
       }
 
       case "player_state": {
@@ -1579,6 +1694,12 @@ export class MultiplayerClient {
         return true;
       }
 
+      case "removed": {
+        this.leaveRemoved(message.data);
+
+        return true;
+      }
+
       case "room_full": {
         this.redirectTo(message.data.room, message.data.capacity);
 
@@ -1589,6 +1710,38 @@ export class MultiplayerClient {
         return true;
       }
     }
+  }
+
+  private applyStatePatch(ops: PatchOp[]) {
+    if (!Array.isArray(ops)) {
+      return false;
+    }
+
+    this.remoteStateSeen = true;
+    const merged = applyPatch(this._sharedState, ops);
+
+    if (this.passesSchema("sharedState", "incoming", merged)) {
+      this._sharedState = merged;
+    }
+
+    this.shadow = applyPatch(this.shadow, clonePatch(ops));
+
+    return true;
+  }
+
+  private leaveRemoved(removal: Removal) {
+    avoidRoom(this._room);
+    this.hangUp();
+    this.unwatchPage();
+    this.stopTimers();
+    this.outbox.clear();
+    this.sharedDirty = null;
+    this._connectionStatus = "removed";
+    this._removal = removal;
+    this._players = {};
+    this._hostId = null;
+    this._playerId = null;
+    this.ticks = null;
   }
 
   private mergePlayerState(id: string, state: JsonRecord) {

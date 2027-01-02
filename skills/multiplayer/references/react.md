@@ -64,7 +64,7 @@ const room = useMultiplayerRoom({
 ## Room metadata
 
 ```tsx
-const status = room.connectionStatus; // "connecting" | "connected" | "reconnecting" | "offline"
+const status = room.connectionStatus; // "connecting" | "connected" | "reconnecting" | "offline" | "removed"
 const players = Object.values(room.players);
 const myId = room.playerId;
 const actualRoom = room.room; // may be an overflow sibling when `maxPlayers` is set

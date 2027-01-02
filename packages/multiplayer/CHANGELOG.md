@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0 — unreleased
+
+**Breaking: `connectionStatus` can be `"removed"`**, and a game that lists every
+status needs a case for it. Deploy the matching party server first.
+
+- `keepSeat`: a page reload keeps the player's seat for a minute, and the same
+  tab gets its player id, state and claims back. `client.resumed` says so. Off
+  by default: a game has to go on from the state it finds.
+- `client.startMatch()` (host only) frees the seats of pages that are away, so
+  a seat never carries over into a new match.
+- `client.kick(id, { ban, reason })` (host only). The removed client stops
+  dialing and reads why from `client.removal`.
+- `quickMatch` goes back to a held seat's room, and never to a room that removed
+  this tab.
+
 ## 0.4.0 — 2026-12-30
 
 - `host` and `party` are optional everywhere: a game that leaves them out joins rooms on

@@ -74,7 +74,7 @@ const sections: Section[] = [
       ),
       ul(
         "**Essential.** One first-party cookie, set by us on the web app's own host (www.vibedgames.com, or vibedgames.com for a sign-in that started there), keeps you signed in to the web app. It is never sent to the game subdomains, so games cannot read it, and it expires when you sign out or after at most seven days without use. Our hosting provider, Cloudflare, may also set its own security cookies on vibedgames.com, for example when you pass one of its security checks. Similarly, the `vg` CLI saves your login in a file on your computer (`~/.config/vg/auth.json`), which `vg logout` deletes.",
-        "**Functionality / performance.** Some games save data in your browser’s web storage on their own subdomain: for example, the example games we publish remember your best score and your sound settings there. That data stays in your browser, and we do not receive it.",
+        "**Functionality / performance.** Some games save data in your browser’s web storage on their own subdomain: for example, the example games we publish remember your best score and your sound settings there. That data stays in your browser, and we do not receive it, except for one random identifier that a multiplayer game keeps there and sends to our multiplayer servers, so that a room can keep out a player its host has banned.",
       ),
       p(
         "We do not use analytics, advertising or social media cookies, web beacons or other tracking technologies.",
@@ -154,7 +154,7 @@ const sections: Section[] = [
         "Each game keeps only its current deployment: a new deploy replaces the old files and any source, and deleting a game deletes its files, its source and its records. Players’ browsers may keep copies of the files of games they have played.",
         `We do not store your prompts or the files a model generates for you; the AI model provider that handles a request keeps those under its own retention policies. We delete the files you upload, and the files our servers make from them (such as an optimized 3D model or a mastered audio track), ${KEEP_DAYS} days after they are stored. A \`vg asset\` recipe that runs on your machine sends us nothing. One that runs on our servers reads its inputs into a container that is deleted when the job ends, and we also keep the job’s record and results for up to seven days so they can be fetched. We pass playtest snapshots on to the AI model provider and do not keep them.`,
         `A Blender scene you make on our servers, with its earlier versions, stays until you delete it. We delete it ourselves once its latest version has been exported, or if it is empty, and you have not used it for ${KEEP_DAYS} days.`,
-        "We relay multiplayer messages without storing them. While players are in a room, we save a copy of the game state they share so the room survives a restart of our servers, and delete it when the room empties. If a player’s connection drops we hold their seat and last state for 30 seconds so they can rejoin.",
+        "We relay multiplayer messages without storing them. While players are in a room, we save a copy of the game state they share so the room survives a restart of our servers, and delete it when the room empties. If a player’s connection drops we hold their seat and last state for 30 seconds so they can rejoin, or for a minute in games that also let a player reload the page. A multiplayer game sends us a random identifier that it keeps in your browser. If the host of a room bans a player, the room keeps that player’s identifier so they cannot come straight back, and deletes it when the room empties.",
         "A bug report stays on GitHub as a public issue until you ask us to delete it.",
         "Waitlist entries stay until you ask us to remove them.",
       ),
@@ -578,7 +578,7 @@ export const privacyDoc: Doc = {
     ),
   ],
   lead: [
-    p("Effective as of December 30, 2026."),
+    p("Effective as of January 2, 2027."),
     p(
       `To view previous versions of this Privacy Policy, see its [history on GitHub](${siteConfig.repository}/commits/main/apps/web/src/content/privacy.ts).`,
     ),

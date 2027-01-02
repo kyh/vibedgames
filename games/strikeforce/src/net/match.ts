@@ -1,5 +1,5 @@
-import { FixedRate, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
-import type { JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
+import { FixedRate, isJsonNumber, isJsonObject, isJsonString } from "@vibedgames/multiplayer";
+import type { JsonRecord, JsonValue, MultiplayerClient } from "@vibedgames/multiplayer";
 import type { NetDiagnostics } from "@vibedgames/playtest";
 import { Vector3 } from "three";
 
@@ -66,6 +66,12 @@ export type Connector = () => Promise<MultiplayerClient>;
 export interface MatchOptions {
   /** Fighters the host tops the dock up to with bots (0: no bots). */
   botFill: number;
+  /**
+   * A match among people who share a code: its host may remove players. A
+   * quick match is hosted by whichever stranger came first, so it gets no such
+   * buttons.
+   */
+  hostRemoves: boolean;
 }
 
 const relayMarks = (game: StrikeforceGame) =>
@@ -106,6 +112,29 @@ const readShot = (payload: JsonValue, from: string) => {
   } satisfies HeardShot;
 };
 
+interface HeldBody {
+  alive: boolean;
+  life: number;
+  pos: Vector3;
+  yaw: number;
+}
+
+const heldBody = (state: JsonRecord | undefined) => {
+  const { a, l, x, y, yaw, z } = state ?? {};
+
+  if (
+    !isJsonNumber(l) ||
+    !isJsonNumber(x) ||
+    !isJsonNumber(y) ||
+    !isJsonNumber(z) ||
+    !isJsonNumber(yaw)
+  ) {
+    return null;
+  }
+
+  return { alive: a === 1, life: l, pos: new Vector3(x, y, z), yaw } satisfies HeldBody;
+};
+
 const shotDue = (shot: HeardShot, drawnAt: number | null, wall: number) =>
   shot.at === null || drawnAt === null || drawnAt >= shot.at || wall - shot.heard > SHOT_WAIT_MS;
 
@@ -116,6 +145,7 @@ export class Match implements NetHooks {
   }
   private readonly connector: Connector;
   private readonly botFill: number;
+  private readonly hostRemoves: boolean;
   private bots: Bots | null = null;
   private botRaw: JsonValue | undefined = undefined;
   private joining = false;
@@ -131,6 +161,8 @@ export class Match implements NetHooks {
   private seenState: GameState | null = null;
   private stateListener: ((state: GameState, game: StrikeforceGame) => void) | null = null;
   private placedLife = -1;
+  private heldSeen = false;
+  private held: HeldBody | null = null;
   private seenRound = -1;
   private seenPhase = "";
   private readonly matchRate = new FixedRate(MATCH_HZ);
@@ -164,7 +196,7 @@ export class Match implements NetHooks {
     const out: Point[] = [];
 
     for (const p of this.players?.all.values() ?? []) {
-      if (p.pose && this.view?.roster.get(p.id)?.alive === true) {
+      if (p.connected && p.pose && this.view?.roster.get(p.id)?.alive === true) {
         out.push(p.pose);
       }
     }
@@ -209,6 +241,7 @@ export class Match implements NetHooks {
   constructor(connector: Connector, options: MatchOptions) {
     this.connector = connector;
     this.botFill = options.botFill;
+    this.hostRemoves = options.hostRemoves;
   }
 
   private async connect() {
@@ -272,6 +305,14 @@ export class Match implements NetHooks {
     const elapsed = this.lastWall === null ? 0 : wall - this.lastWall;
     this.lastWall = wall;
 
+    if (client.connectionStatus === "removed") {
+      players.hide();
+      game.game.pause();
+      this.hud.removed(client.removal);
+
+      return;
+    }
+
     if (!client.serverClock.synced && client.connectionStatus !== "offline") {
       players.hide();
       this.showHud(client, game);
@@ -279,9 +320,10 @@ export class Match implements NetHooks {
       return;
     }
 
+    this.takeHeld(client);
     const host = this.isHost();
 
-    if (!host) {
+    if (!host || this.view === null) {
       this.readMatch(client);
       this.botRaw = client.sharedState[BOTS_KEY];
     }
@@ -313,6 +355,19 @@ export class Match implements NetHooks {
     this.showHud(client, game);
   }
 
+  private takeHeld(client: MultiplayerClient) {
+    if (this.heldSeen) {
+      return;
+    }
+
+    this.heldSeen = true;
+    this.held = client.resumed ? heldBody(client.players[this.me]?.state) : null;
+
+    if (this.held?.alive === false) {
+      this.placedLife = this.held.life;
+    }
+  }
+
   private showHud(client: MultiplayerClient, game: StrikeforceGame) {
     const { me } = this;
     this.hud.update({
@@ -320,6 +375,12 @@ export class Match implements NetHooks {
       match: this.view,
       me,
       now: client.serverNow(),
+      remove:
+        this.hostRemoves && client.isHost && game.game.state === "paused"
+          ? (id, ban) => {
+              client.kick(id, { ban });
+            }
+          : null,
       status: client.connectionStatus,
       title: !inMatch(game),
     });
@@ -331,7 +392,11 @@ export class Match implements NetHooks {
 
     const local = (id: string) => (host && roster && bots ? bots.pose(id, roster) : null);
 
-    players.draw((id) => roster?.has(id) === true, local, dt);
+    players.draw(
+      (id) => roster?.has(id) === true && players.all.get(id)?.connected !== false,
+      local,
+      dt,
+    );
   }
 
   private playHeard(game: StrikeforceGame, players: Players) {
@@ -491,7 +556,7 @@ export class Match implements NetHooks {
     }
 
     for (const p of this.players?.all.values() ?? []) {
-      if (!isBot(p.id) && p.reported && rules.roster.get(p.id)?.alive === true) {
+      if (!isBot(p.id) && p.connected && p.reported && rules.roster.get(p.id)?.alive === true) {
         out.push({ crouch: (p.pose?.crouch ?? 0) > 0.5, id: p.id, moving: true, pos: p.reported });
       }
     }
@@ -538,6 +603,7 @@ export class Match implements NetHooks {
         client.sendEvent(EV.kill, wire, { except: client.playerId ?? undefined });
         this.onKill(wire);
       } else if (e.kind === "start") {
+        client.startMatch();
         game.explosives.reset();
       }
     }
@@ -662,6 +728,18 @@ export class Match implements NetHooks {
   }
 
   private place(game: StrikeforceGame, me: Fighter) {
+    const { held } = this;
+    this.held = null;
+
+    if (held?.life === me.life) {
+      game.player.reset({ pos: held.pos, yaw: held.yaw });
+      game.player.health = me.hp;
+      game.weapon.reset();
+      this.placedLife = me.life;
+
+      return;
+    }
+
     const spawn = safestSpawn(this.spawns, this.enemies());
 
     if (spawn) {

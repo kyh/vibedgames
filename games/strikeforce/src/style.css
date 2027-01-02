@@ -1772,6 +1772,9 @@ kbd {
 .mx.on {
   opacity: 1;
 }
+#ui:has(.menu[data-screen="paused"]) .mx {
+  opacity: 0;
+}
 .mx-row {
   display: flex;
   align-items: center;
@@ -1872,6 +1875,39 @@ kbd {
 }
 .mx-player.me b {
   color: var(--signal);
+}
+/* the host's player list, on the pause card of a private match */
+.mx-admin:not(:empty) {
+  margin-top: 18px;
+}
+.mx-admin h3 {
+  margin: 0 0 8px;
+  font: 500 13px/1 var(--f-label);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--steel);
+}
+.mx-admin-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.mx-admin-row b {
+  font: 600 14px/1 var(--f-label);
+  letter-spacing: 0.12em;
+}
+.mx-out {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: rgb(6 9 13 / 0.94);
+  pointer-events: auto;
+}
+.mx-out .m-card {
+  position: absolute;
 }
 .is-touch .mx {
   top: calc(12px + var(--sat));

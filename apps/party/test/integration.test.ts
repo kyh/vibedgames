@@ -864,6 +864,203 @@ test("a page that unloads (1001) leaves at once: nothing can reclaim its seat", 
   }
 });
 
+const playersIn = async (room: string, count: number, label: string) => {
+  await eventually(async () => {
+    const { playerCount } = await roomInfo(room);
+
+    return playerCount === count;
+  }, label);
+};
+
+const openPage = async (room: string, seat: { _pk: string; _reconnectToken: string }) => {
+  const query = new URLSearchParams({ ...seat, _keepSeat: "1" });
+
+  const response = await miniflare.dispatchFetch(
+    `http://localhost/parties/vg-server/${room}?${query.toString()}`,
+    { headers: { Upgrade: "websocket" } },
+  );
+
+  const socket = response.webSocket;
+  assert.ok(socket, "upgraded");
+  socket.accept();
+
+  return {
+    send: (message: JsonRecord) => {
+      socket.send(JSON.stringify(message));
+    },
+    unload: () => {
+      socket.close(1001, "going away");
+    },
+  };
+};
+
+const resumed = (client: RawClient) => toRecord(client.received("sync")[0]).resumed;
+
+test("a page with keepSeat holds its seat through a reload, and hands on the host role at once", async () => {
+  const room = uniqueRoom("reload");
+  const seat = { _pk: `a-reload-${process.pid}`, _reconnectToken: `tok-reload-${process.pid}` };
+  const page = await openPage(room, seat);
+  const friend = connect(room);
+  let back: RawClient | null = null;
+
+  try {
+    await waitFor(() => admitted(friend), "friend admitted");
+    assert.equal(friend.hostId, seat._pk, "the page hosts");
+    page.send({ data: { score: 7 }, type: "player_state_patch" });
+    await waitFor(() => friend.players[seat._pk]?.state?.score === 7, "friend sees the score");
+
+    page.unload();
+    await waitFor(() => friend.isHost, "the host role moves on without waiting for the page");
+    assert.equal(friend.players[seat._pk]?.connected, false, "the seat is held, marked away");
+
+    const reloaded = new RawClient(room, { ...seat, _keepSeat: "1" });
+    back = reloaded;
+    await waitFor(() => reloaded.synced(), "the reloaded page is in");
+    assert.equal(resumed(reloaded), true);
+    await waitFor(() => friend.players[seat._pk]?.connected === true, "friend sees it back");
+    assert.equal(friend.players[seat._pk]?.state?.score, 7, "with its state");
+    assert.equal(friend.isHost, true, "as a guest");
+  } finally {
+    back?.close(1000);
+    friend.destroy();
+  }
+});
+
+test("a new match frees the seats of pages that are away, and only those", async () => {
+  const room = uniqueRoom("new-match");
+  const seat = { _pk: `away-${process.pid}`, _reconnectToken: `tok-away-${process.pid}` };
+  const blip = { _pk: `blip-${process.pid}`, _reconnectToken: `tok-blip-${process.pid}` };
+  const host = connect(room);
+  let back: RawClient | null = null;
+
+  try {
+    await waitFor(() => admitted(host), "host admitted");
+    const page = await openPage(room, seat);
+    const dropped = new RawClient(room, blip);
+    await waitFor(() => Object.keys(host.players).length === 3, "everyone in");
+    page.unload();
+    dropped.close(4000);
+    await waitFor(
+      () => [seat._pk, blip._pk].every((id) => host.players[id]?.connected === false),
+      "both away",
+    );
+
+    host.startMatch();
+    await waitFor(() => !(seat._pk in host.players), "the page's seat is freed");
+    assert.ok(blip._pk in host.players, "a dropped connection keeps its seat");
+
+    const reloaded = new RawClient(room, { ...seat, _keepSeat: "1" });
+    back = reloaded;
+    await waitFor(() => reloaded.synced(), "the reloaded page is in");
+    assert.equal(resumed(reloaded), false, "as a new player");
+  } finally {
+    back?.close(1000);
+    host.destroy();
+  }
+});
+
+test("a room everyone reloaded out of waits for them, and starts over for a newcomer", async () => {
+  await runInOrder([true, false], async (returns) => {
+    const room = uniqueRoom(`everyone-away-${returns}`);
+    const seat = { _pk: `solo-${process.pid}`, _reconnectToken: `tok-solo-${process.pid}` };
+    const page = await openPage(room, seat);
+    page.send({ data: [[["level"], 9]], type: "state_patch" });
+    page.unload();
+    await playersIn(room, 1, "the seat is held");
+
+    const next = new RawClient(room, returns ? seat : { _pk: `newcomer-${process.pid}` });
+
+    try {
+      await waitFor(() => next.synced(), "admitted");
+      const sync = toRecord(next.received("sync")[0]);
+      assert.deepEqual(sync.state, returns ? { level: 9 } : {});
+      assert.equal(sync.hostId, next.id);
+      assert.equal(Object.keys(toRecord(sync.players)).length, 1);
+    } finally {
+      next.close(1000);
+    }
+  });
+});
+
+test("a host kicks a player, who stays out until it asks again; a guest can't", async () => {
+  const room = uniqueRoom("kick");
+  const lobby = uniqueLobby("kick");
+  const host = connect(room, { lobby });
+  let guest: MultiplayerClient | null = null;
+  let again: MultiplayerClient | null = null;
+
+  try {
+    await waitFor(() => admitted(host), "host admitted");
+    const target = connect(room, { lobby });
+    guest = target;
+    await waitFor(() => admitted(target), "guest admitted");
+    const { playerId } = target;
+    assert.ok(playerId !== null && host.playerId !== null);
+
+    target.kick(host.playerId);
+    host.kick(playerId, { reason: "idle" });
+    await waitFor(() => target.connectionStatus === "removed", "the guest is out");
+    assert.deepEqual(target.removal, { banned: false, reason: "idle" });
+    await waitFor(() => !(playerId in host.players), "the host sees the seat free");
+    assert.equal(host.connectionStatus, "connected", "the guest's own kick did nothing");
+
+    const retry = connect(room, { lobby });
+    again = retry;
+    await waitFor(() => admitted(retry), "a kick is not a ban");
+  } finally {
+    guest?.destroy();
+    again?.destroy();
+    host.destroy();
+  }
+});
+
+test("a ban holds the browser, not the page, through a held seat and until the room empties", async () => {
+  const room = uniqueRoom("ban");
+  const browser = `browser-${process.pid}`;
+  const seat = { _pk: `troll-${process.pid}`, _reconnectToken: `tok-troll-${process.pid}` };
+  const fresh = { _browserId: browser, _pk: `troll-2-${process.pid}` };
+  const host = connect(room);
+
+  try {
+    await waitFor(() => admitted(host), "host admitted");
+    const troll = new RawClient(room, { ...seat, _browserId: browser });
+    await waitFor(() => seat._pk in host.players, "troll in");
+    troll.close(4000);
+    await waitFor(() => host.players[seat._pk]?.connected === false, "its seat is held");
+
+    host.kick(seat._pk, { ban: true });
+    await waitFor(() => !(seat._pk in host.players), "the held seat is freed");
+
+    await runInOrder([{ ...seat, _browserId: "another" }, fresh], async (params) => {
+      const retry = new RawClient(room, params);
+      await waitFor(() => retry.closed, "turned away");
+      assert.equal(retry.closeCode, 4003);
+      assert.deepEqual(retry.received("removed"), [{ banned: true, reason: null }]);
+      assert.equal(retry.synced(), false);
+    });
+  } finally {
+    host.destroy();
+  }
+
+  await playersIn(room, 0, "the room emptied");
+  const later = new RawClient(room, fresh);
+  await waitFor(() => later.synced(), "an emptied room forgets its bans");
+  later.close(1000);
+});
+
+test("quick match never sends a player back to a room it was told to avoid", async () => {
+  const lobby = uniqueLobby("avoid");
+  const first = await quickMatch({ host: worker.origin, lobby });
+
+  const response = await fetch(`${worker.origin}/parties/vg-lobby/${lobby}`, {
+    body: JSON.stringify({ avoid: [first], maxPlayers: null }),
+    method: "POST",
+  });
+
+  const { room } = z.object({ room: z.string() }).parse(await response.json());
+  assert.notEqual(room, first);
+});
+
 test("player state fans out as keyed deltas; a client with no reconnect token is refused", async () => {
   const room = uniqueRoom("deltas");
   const observer = new RawClient(room, { _pk: `obs-${process.pid}` });

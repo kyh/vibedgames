@@ -1036,6 +1036,10 @@ export class GameScene {
         return "RECONNECTING…";
       }
 
+      case "removed": {
+        return "REMOVED BY HOST";
+      }
+
       case "offline": {
         return "";
       }

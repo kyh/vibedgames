@@ -241,8 +241,14 @@ setSpawn(SPAWNS[idx]);
   make sure the new host can carry on from shared state alone (no state that
   lived only in the old host's locals), and test it by closing the host tab
   mid-match.
-- **Reload rejoins your seat.** Keep a per-player id in `localStorage` and
-  restore what the player had from shared state when they come back.
+- **Reload rejoins your seat.** Set `keepSeat: true`, go on from
+  `client.players[client.playerId].state` when `client.resumed`, and have the
+  host call `client.startMatch()` as each match begins, so a seat never carries
+  into a new one. Steps in
+  [references/architecture.md](references/architecture.md) → Reconnection UX.
+- **The host can remove a player** from a private room:
+  `client.kick(id, { ban: true })`. Leave it out of quick-match rooms, where the
+  host is a stranger.
 - **The match never pauses.** A player's menu, settings or idle tab never
   stops other players, timers or spawns. A player in the menu stays in the
   world (spectator or immune), with the world's sound ducked.
