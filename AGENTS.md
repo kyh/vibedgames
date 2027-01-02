@@ -42,11 +42,11 @@ elsewhere in this repo wins.
 ## Quickstart (headless)
 
 ```sh
-pnpm install && pnpm bootstrap --yes   # .env, local D1 schema, seeded logins
-pnpm dev:web                           # http://localhost:5173
+pnpm install && node scripts/bootstrap.ts --yes  # .env, local D1 schema, seeded logins
+pnpm dev:web                                     # http://localhost:5173
 ```
 
-`pnpm bootstrap` (`scripts/bootstrap.ts`) copies `.env.example` to `.env` if there is none, boots the dev Worker once if the local Miniflare D1 does not exist yet (`packages/db/drizzle.config.local.ts` resolves the SQLite file out of `apps/web/.cloudflare/state/v3/d1/miniflare-D1DatabaseObject/`, which only the dev Worker creates) and stops it again, then runs `pnpm db:push` and `pnpm db:seed-local`. Everything it touches is local: it never reads `.env.production*` and never reaches the remote D1. It is idempotent — re-run it any time, and after every schema change. Without `--yes` it asks once before starting, unless stdin or stdout is not a TTY.
+`scripts/bootstrap.ts` copies `.env.example` to `.env` if there is none, boots the dev Worker once if the local Miniflare D1 does not exist yet (`packages/db/drizzle.config.local.ts` resolves the SQLite file out of `apps/web/.cloudflare/state/v3/d1/miniflare-D1DatabaseObject/`, which only the dev Worker creates) and stops it again, then runs `pnpm db:push` and `pnpm db:seed-local`. Everything it touches is local: it never reads `.env.production*` and never reaches the remote D1. It is idempotent — re-run it any time, and after every schema change. Without `--yes` it asks once before starting, unless stdin or stdout is not a TTY.
 
 Liveness: `curl -s -o /dev/null -w '%{http_code}' localhost:5173/auth/login` → `200`. (`/` answers `307` — it redirects to a featured game — so don't use it as a health check.)
 
@@ -71,10 +71,10 @@ four values, or delete the lines. Never add them where this guide's own rules fo
 
 One file, two consumers. Everything lives in the repo-root `.env`; template is `.env.example`.
 
-| Consumer                                         | Reaches it via                                                  | Holds                                                                                                                                                                                             |
-| ------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the cf CLI, `pnpm sign-in-code`                  | `process.env`, loaded by each package's `with-env` (dotenv-cli) | `CLOUDFLARE_ACCOUNT_ID` / `_API_TOKEN`, `BETTER_AUTH_SECRET`                                                                                                                                      |
-| the dev Worker, via the Cloudflare `env` binding | `bindings.secret()` in `apps/web/cloudflare.config.ts`          | `BETTER_AUTH_SECRET`, `FAL_API_KEY`, `TYPESAFE_API_KEY`, `STRIPE_*`, `CLAUDE_*`, `GOOGLE_*`, `OAUTH_PROXY_SECRET`, `OPENAI_APPS_CHALLENGE`, `REVIEWER_*`, `RESEND_API_KEY`, `GITHUB_ISSUES_TOKEN` |
+| Consumer                                               | Reaches it via                                                                           | Holds                                                                                                                                                                                             |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the cf CLI, `packages/service/scripts/sign-in-code.ts` | `process.env`, loaded by each package's `with-env` (dotenv-cli), or by the script itself | `CLOUDFLARE_ACCOUNT_ID` / `_API_TOKEN`, `BETTER_AUTH_SECRET`                                                                                                                                      |
+| the dev Worker, via the Cloudflare `env` binding       | `bindings.secret()` in `apps/web/cloudflare.config.ts`                                   | `BETTER_AUTH_SECRET`, `FAL_API_KEY`, `TYPESAFE_API_KEY`, `STRIPE_*`, `CLAUDE_*`, `GOOGLE_*`, `OAUTH_PROXY_SECRET`, `OPENAI_APPS_CHALLENGE`, `REVIEWER_*`, `RESEND_API_KEY`, `GITHUB_ISSUES_TOKEN` |
 
 **The declared secrets are the whole mechanism.** Declaring a name with `bindings.secret()` makes the dev server fold `process.env` into the Worker binding and filter it down to exactly the declared names — so a secret that is in `.env` but not declared silently never reaches the Worker. Adding one means editing two places: `.env.example` and `cloudflare.config.ts` (the `Env` type is generated from it).
 
@@ -93,7 +93,7 @@ Do not reintroduce `apps/web/.dev.vars`. The dev server prefers it and stops rea
 | `dev-local-session-token-0000000000` | long-lived bearer token for the CLI and raw HTTP                          |
 | `DEV123`                             | credit code, $20, unlimited uses — redeem once per account in `/settings` |
 
-Sign-in is a six-digit code emailed to the address (better-auth `emailOTP`), never a password, and the same form signs a new address up. `pnpm sign-in-code [email]` (default `user@vibedgames.com`) prints a fresh code for it, so no inbox or log is needed: `packages/service/scripts/sign-in-code.ts` builds the real auth (`createAuth`) over the dev Worker's local D1, opened through Miniflare, and asks it for a code with `auth.api.sendVerificationOTP` and a mailer that keeps the message. It runs beside a live `pnpm dev:web` and never touches a remote database.
+Sign-in is a six-digit code emailed to the address (better-auth `emailOTP`), never a password, and the same form signs a new address up. `node packages/service/scripts/sign-in-code.ts [email]` (default `user@vibedgames.com`) prints a fresh code for it, so no inbox or log is needed: it builds the real auth (`createAuth`) over the dev Worker's local D1, opened through Miniflare, and asks it for a code with `auth.api.sendVerificationOTP` and a mailer that keeps the message. It runs beside a live `pnpm dev:web` and never touches a remote database.
 
 Five sample games are seeded onto the admin account, so `/home` is non-empty when signed in as `admin@vibedgames.com`, and they show up under Users in `/admin`. (The games themselves are served from the live prod subdomains; only the D1 rows are local.) `/` and `/discover` never read D1 — they render the hardcoded `featuredGames` array (`@repo/contract/games/featured-games`), so re-seeding cannot change them.
 
@@ -122,7 +122,7 @@ curl -s http://localhost:5173/mcp \
 # a real session cookie, for handing to a browser context
 curl -s -i -X POST http://localhost:5173/api/auth/sign-in/email-otp \
   -H 'content-type: application/json' -H 'Origin: http://localhost:5173' \
-  -d "{\"email\":\"user@vibedgames.com\",\"otp\":\"$(pnpm --silent sign-in-code)\"}" | grep -i set-cookie
+  -d "{\"email\":\"user@vibedgames.com\",\"otp\":\"$(node packages/service/scripts/sign-in-code.ts)\"}" | grep -i set-cookie
 ```
 
 Note better-auth rate-limits to 10 requests / 60s per IP, and sending or checking a code to 3 / 60s — a tight retry loop against `/api/auth/*` will start getting 429s.
@@ -175,7 +175,7 @@ Runtime smoke — with `pnpm dev:web` running on a bootstrapped D1:
 pnpm smoke    # anti-framing headers, sign-in by a code (and a foreign origin's refused), auth.me, credits.me, the seeded token, /mcp and its MCPJam conformance on both protocol eras, sign-out
 ```
 
-CI's `smoke` job runs the same against `pnpm -F @repo/web dev` on a fresh `pnpm bootstrap --yes`. `SMOKE_URL` points it elsewhere, but its code is minted in the local D1, so the signed-in steps run locally only.
+CI's `smoke` job runs the same against `pnpm -F @repo/web dev` on a fresh `node scripts/bootstrap.ts --yes`. `SMOKE_URL` points it elsewhere, but its code is minted in the local D1, so the signed-in steps run locally only.
 
 Evidence — with `pnpm dev:web` running on a bootstrapped D1, drive the real web UI and keep what it showed:
 
@@ -252,7 +252,7 @@ apps/
   cli/         # CLI tool (vibedgames — published to npm)
   zero/        # Autonomous agent that builds and runs a game (@vibedgames/zero)
   media/       # Worker + Containers running hosted asset recipes (@repo/media)
-  openai-plugin/ # ChatGPT/Codex plugin manifest (plugin.json, mcp.json, assets/); its `zip` script packs it with skills/
+  openai-plugin/ # ChatGPT/Codex plugin manifest (plugin.json, mcp.json, assets/); `scripts/zip.ts` packs it with skills/
 games/         # Bundled example games, one @repo/<name> package each (not platform code):
                # battle-arena, bonk-derby, crazy-waymo, farm, flappy-dragons, flockfort, kapow,
                # lunerfall, moba, pacman, paper-rush, pong, riftveil, showdown, skyreavers, starfall,
@@ -320,7 +320,7 @@ The surfaces here:
 - **Declare uniques as named unique indexes, never `.unique()`, and keep the composite PK named `deployment_file_pk`.** Otherwise drizzle-kit recreates the table and D1 cascades the drop through every child; refuse a `db:push-remote` plan that recreates a table. Details: `packages/db/AGENTS.md`.
 - **Every branch gets a Cloudflare Worker Preview of web from Workers Builds.** web builds a Preview per branch (`npx cf previews deploy`, named for the branch; Workers Builds accepts only a Preview command that invokes it), and Cloudflare posts its URLs on the PR and deletes it with the branch; the dashboard settings are in Deploys below. Previews inherit no bindings: each `cloudflare.config.ts` binds, when `isPreview`, `vibedgames-preview` (D1) and `vibedgames-games-preview` (R2) by name, and web's Preview command pushes the branch's schema to that database first. PR code never reaches prod D1 or the prod bucket. party and games build no Previews (why: Deploys). Preview secrets live in each Worker's Previews Base settings (**Settings** → **Variables and secrets**, Previews Base), not in GitHub.
 - **Multiplayer is host-authoritative, last-write-wins.** No conflict resolution. First player becomes host; if host leaves, reassigns. Good for turn-based and host-controlled games. Real-time feel comes from the SDK's netcode helpers, never a hand-rolled throttle or lerp. `FixedRate` drives send clocks. `Interpolator` renders remotes from sender-stamped updates. A guest's own body is predicted locally and corrected by `Reconciler`. Intents go to the host only, and the host handles its own locally. The party server relays a host's `state_patch` (path ops: the leaves that changed) to everyone but the host. Beyond relaying, the server runs only game-agnostic room services: server time (`serverNow()`, the timebase every stamp uses), first-come claims, ordered input ticks for lockstep/rollback, radius interest filtering, player-state limits, persistence of shared state and claims, host-set room locks and meta, and lobbies (`VgLobby`) that list the rooms naming them and quick-match players into the fullest open one. No back-compat in this protocol: SDK and server ship together, and a game that changes its own wire format versions its room ids.
-- **One copy of the skills, served three ways.** `skills/` is the only place a skill is edited. `/mcp` serves it over MCP's skills extension (how Claude and the Claude directory connector get skills; there is no Claude Code plugin or marketplace); `/.well-known/agent-skills/index.json` lists it as an Agent Skills discovery index (`apps/web/src/lib/agent-skills.ts`: a skill that is `SKILL.md` alone as `skill-md`, any other as a `.tar.gz` of its directory, dated the epoch so every isolate builds the bytes its digest names), which `vg init --skills` and `vg update` install from, checking each digest (`apps/cli/src/lib/skills-install.ts`); and `pnpm plugin:openai [out.zip]` (`apps/openai-plugin/scripts/zip.ts`) packs it with the OpenAI-only manifest in `apps/openai-plugin/` (`plugin.json`, `mcp.json`, `assets/`) into the zip the ChatGPT and Codex directory takes, because that listing counts only skills inside the zip: `plugin.json` at the zip root, `vibedgames-<version>.zip` by default. uicapsule follows the same `plugin:openai` contract, so keep it stable. The directories' checks allow only Markdown, text, JSON, YAML and raster images in a plugin, so skills ship no scripts: their tools are `vg asset <tool>` and `vg playtest <test>` (`apps/cli/src/commands/asset.ts`, `playtest-tests.ts`), with the Python ones and the tilemap editor's HTML in `apps/cli/assets/`. A skill never fetches or runs code from outside the package either (ChatGPT's plugin review flags it): `image-to-threejs`'s pipeline is img2threejs vendored into `apps/cli/assets/rebuild-object/` and run as `vg asset rebuild-object <step>`. Never edit it there: re-run `pnpm -F vibedgames vendor:rebuild-object <checkout>`, which copies it, rewrites every command it prints to a `vg` step and writes `steps.json`, then re-check the skill's `references/spec-contract.md` against the new version.
+- **One copy of the skills, served three ways.** `skills/` is the only place a skill is edited. `/mcp` serves it over MCP's skills extension (how Claude and the Claude directory connector get skills; there is no Claude Code plugin or marketplace); `/.well-known/agent-skills/index.json` lists it as an Agent Skills discovery index (`apps/web/src/lib/agent-skills.ts`: a skill that is `SKILL.md` alone as `skill-md`, any other as a `.tar.gz` of its directory, dated the epoch so every isolate builds the bytes its digest names), which `vg init --skills` and `vg update` install from, checking each digest (`apps/cli/src/lib/skills-install.ts`); and `node apps/openai-plugin/scripts/zip.ts [out.zip]` packs it with the OpenAI-only manifest in `apps/openai-plugin/` (`plugin.json`, `mcp.json`, `assets/`) into the zip the ChatGPT and Codex directory takes, because that listing counts only skills inside the zip: `plugin.json` at the zip root, `vibedgames-<version>.zip` by default. uicapsule's plugin zip follows the same contract, so keep it stable. The directories' checks allow only Markdown, text, JSON, YAML and raster images in a plugin, so skills ship no scripts: their tools are `vg asset <tool>` and `vg playtest <test>` (`apps/cli/src/commands/asset.ts`, `playtest-tests.ts`), with the Python ones and the tilemap editor's HTML in `apps/cli/assets/`. A skill never fetches or runs code from outside the package either (ChatGPT's plugin review flags it): `image-to-threejs`'s pipeline is img2threejs vendored into `apps/cli/assets/rebuild-object/` and run as `vg asset rebuild-object <step>`. Never edit it there: re-run `pnpm -F vibedgames vendor:rebuild-object <checkout>`, which copies it, rewrites every command it prints to a `vg` step and writes `steps.json`, then re-check the skill's `references/spec-contract.md` against the new version.
 - **`vg` publishes as one esbuild bundle with no dependencies.** A runtime dependency of the CLI goes in `devDependencies`. Details: `apps/cli/AGENTS.md`.
 - **`vg distribute` packages a build for everywhere that is not Vibedgames, and never uploads.** Details: `apps/cli/AGENTS.md`.
 - **A game tells the wrapper from any other frame by `window.name`.** The play view names its iframe `WRAPPER_FRAME_NAME` (`@repo/embed`), and `isEmbedded()` is true only there. A portal frames the same build and speaks none of the pause protocol, so "framed" alone must never be read as "the wrapper's Pause button is there".
@@ -392,7 +392,7 @@ The example games are not Workers: `.github/workflows/deploy-games.yml` runs `vg
 
 ## Common Commands
 
-Root `package.json` commands are the `kyh/init` template's, plus `db:*` and a `dev:*` per app and example game. Anything else runs as its own file (`node scripts/<file>.ts`) or through its workspace (`pnpm -F <package> <script>`): don't add an alias for it.
+Root `package.json` commands are the main ones for development: the checks, `smoke`, `e2e`, `db:*`, and a `dev:*` per app and example game. Anything else runs as its own file (`node scripts/<file>.ts`) or through its workspace (`pnpm -F <package> <script>`): don't add an alias for it.
 
 ```bash
 pnpm dev                                        # Run all (web, party, games worker, CLI watch build, db studio; excludes example games)
@@ -415,14 +415,14 @@ pnpm db:push-remote                             # Print the plan, then push sche
 pnpm db:studio                                  # drizzle-kit studio on the local D1
 pnpm db:seed-local                              # Seed local dev identity (packages/db/d1-execute.ts seed.sql)
 pnpm db:local                                   # push-local + seed-local (one-shot local DB setup)
-pnpm bootstrap                                  # .env from .env.example, init local D1 once, db:push + db:seed-local (--yes: no prompt)
-pnpm sign-in-code                               # Print a fresh sign-in code for user@vibedgames.com (or the email given)
+node scripts/bootstrap.ts                       # .env from .env.example, init local D1 once, db:push + db:seed-local (--yes: no prompt)
+node packages/service/scripts/sign-in-code.ts   # Print a fresh sign-in code for user@vibedgames.com (or the email given)
 node scripts/create-admin.ts                    # Insert an admin user (local D1; --remote asks first)
 node packages/service/scripts/create-invite.ts  # Mint credit codes (local D1; --remote asks first)
 node scripts/dogfood.ts                         # Link local vg CLI + sync skills
 node scripts/dogfood-reset.ts                   # Unlink local vg CLI
 node scripts/skills-sync.ts                     # Symlink skills/* into .claude/skills/ and check cross-skill references
-pnpm plugin:openai                              # Zip apps/openai-plugin with skills/ for the ChatGPT/Codex directory ([out.zip])
+node apps/openai-plugin/scripts/zip.ts          # Zip apps/openai-plugin with skills/ for the ChatGPT/Codex directory ([out.zip])
 node scripts/trailer-capture.ts                 # Capture trailer shots from one example game
 pnpm verify                                     # typecheck + lint + format + knip + test (run before every push)
 pnpm smoke                                      # Drive a running dev:web end to end: code sign-in, auth.me, credits, token, /mcp + MCPJam conformance (CI runs it)

@@ -15,6 +15,9 @@
       ],
       "ignoreBinaries": ["uv"]
     },
+    "apps/openai-plugin": {
+      "entry": ["scripts/zip.ts"]
+    },
     "apps/zero": {
       "ignoreBinaries": ["vg"]
     },
@@ -35,7 +38,7 @@
       "entry": ["src/run.ts", "src/vg-shim.ts"]
     },
     "packages/service": {
-      "entry": ["scripts/create-invite.ts"]
+      "entry": ["scripts/{create-invite,sign-in-code}.ts"]
     },
     "packages/recipes": {
       "ignoreBinaries": ["ruff"]

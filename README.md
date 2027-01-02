@@ -117,7 +117,7 @@ apps/
   party/         PartyServer: real-time multiplayer backend
   media/         Worker + Containers running hosted asset, playtest and check jobs
   zero/          Vibedgames Zero: a studio of agents that builds a game from one line (npm: @vibedgames/zero)
-  openai-plugin/ ChatGPT/Codex plugin manifest (pnpm plugin:openai packs it with skills/)
+  openai-plugin/ ChatGPT/Codex plugin manifest (node apps/openai-plugin/scripts/zip.ts packs it with skills/)
 games/           Example games
 packages/
   contract/      oRPC contract shared by the web app, CLI and MCP
@@ -141,11 +141,11 @@ skills/          The game-studio skills (served by /mcp, vg init --skills and th
 ## Local development
 
 ```sh
-pnpm install && pnpm bootstrap --yes  # .env, local D1 schema, seeded login
-pnpm dev                               # http://localhost:5173
+pnpm install && node scripts/bootstrap.ts --yes  # .env, local D1 schema, seeded login
+pnpm dev                                         # http://localhost:5173
 ```
 
-Seeded login: `user@vibedgames.com`, with a code from `pnpm sign-in-code`.
+Seeded login: `user@vibedgames.com`, with a code from `node packages/service/scripts/sign-in-code.ts`.
 
 ```sh
 pnpm dev:web | dev:party | dev:<game>  # one service or one example game

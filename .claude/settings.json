@@ -22,7 +22,7 @@
       "mcp__claude-in-chrome__tabs_context_mcp",
       "mcp__claude-in-chrome__find",
       "mcp__claude-in-chrome__read_page",
-      "Bash(pnpm bootstrap:*)",
+      "Bash(node scripts/bootstrap.ts:*)",
       "Bash(pnpm dev:*)"
     ],
     "deny": [

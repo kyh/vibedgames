@@ -11,10 +11,8 @@
     "db:studio": "pnpm -F db studio",
     "db:seed-local": "pnpm -F db exec node d1-execute.ts --file seed.sql",
     "db:local": "pnpm db:push && pnpm db:seed-local",
-    "sign-in-code": "pnpm --silent -F @repo/service sign-in-code",
     "smoke": "node scripts/smoke.ts",
     "e2e": "node scripts/e2e/run.ts",
-    "bootstrap": "node scripts/bootstrap.ts",
     "dev": "turbo watch studio dev --continue --filter=!./games/*",
     "dev:web": "turbo watch dev -F @repo/web...",
     "dev:party": "turbo watch dev -F @repo/party...",
@@ -44,7 +42,6 @@
     "test": "turbo run test",
     "format": "oxfmt --check",
     "lint:fix": "oxlint --fix",
-    "plugin:openai": "pnpm -F @repo/openai-plugin zip",
     "knip": "knip",
     "format:fix": "oxfmt --write",
     "verify": "pnpm typecheck && pnpm lint && pnpm format && pnpm knip && node scripts/skills-sync.ts && pnpm test"
