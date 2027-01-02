@@ -7,8 +7,8 @@
       "Bash(pnpm db:push:*)",
       "Bash(pnpm db:seed-local:*)",
       "Bash(node scripts/dogfood.ts:*)",
-      "Bash(node scripts/e2e/run.ts:*)",
-      "Bash(node scripts/smoke.ts:*)",
+      "Bash(pnpm e2e:*)",
+      "Bash(pnpm smoke:*)",
       "Bash(pnpm typecheck *)",
       "Bash(pnpm lint *)",
       "Bash(pnpm test *)",
@@ -22,7 +22,7 @@
       "mcp__claude-in-chrome__tabs_context_mcp",
       "mcp__claude-in-chrome__find",
       "mcp__claude-in-chrome__read_page",
-      "Bash(node scripts/bootstrap.ts:*)",
+      "Bash(pnpm bootstrap:*)",
       "Bash(pnpm dev:*)"
     ],
     "deny": [

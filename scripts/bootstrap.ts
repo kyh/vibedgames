@@ -186,7 +186,7 @@ const main = async () => {
   ok("schema pushed to the local D1");
   exec("pnpm db:seed-local");
   ok(
-    "seeded user@vibedgames.com and admin@vibedgames.com (sign in with `node packages/service/scripts/sign-in-code.ts <email>`)",
+    "seeded user@vibedgames.com and admin@vibedgames.com (sign in with `pnpm sign-in-code <email>`)",
   );
 
   console.log(

@@ -87,7 +87,7 @@ Liveness check: `/auth/login` returns 200 — `/` answers 307 (it redirects to a
 featured game). Seeded logins and headless auth recipes:
 [AGENTS.md](../../AGENTS.md).
 
-Social previews (`public/og/`): `node apps/web/scripts/og-video.ts` re-records the
+Social previews (`public/og/`): `pnpm -F @repo/web og:video` re-records the
 `og:video` trailer — `scripts/og-scene.html`, one continuous wireframe shot
 in which a single hero travels through a platformer, a bomberman grid, a
 paddle court, a 3D arena and a falling-block well, each game re-forming into

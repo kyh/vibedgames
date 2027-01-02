@@ -16,12 +16,12 @@ const BASE_URL = appUrl();
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
 
-const USAGE = `node scripts/e2e/run.ts --list          the feature map: every flow, its route and its files
-node scripts/e2e/run.ts <flow> [flow...]  drive those flows in Chromium
-node scripts/e2e/run.ts --all            drive every flow
+const USAGE = `pnpm e2e --list          the feature map: every flow, its route and its files
+pnpm e2e <flow> [flow...]  drive those flows in Chromium
+pnpm e2e --all            drive every flow
 
 Evidence lands in .evidence/<flow>/: before.png, after.png, a11y.txt, result.json.
-Needs the dev server (pnpm dev:web) on a bootstrapped local D1 (node scripts/bootstrap.ts --yes).`;
+Needs the dev server (pnpm dev:web) on a bootstrapped local D1 (pnpm bootstrap --yes).`;
 
 const isFlowName = (name: string): name is FlowName => Object.hasOwn(FLOWS, name);
 

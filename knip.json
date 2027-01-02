@@ -4,7 +4,7 @@
   "ignoreWorkspaces": ["games/*"],
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.ts", "scripts/e2e/run.ts"],
+      "entry": ["scripts/*.ts"],
       "ignoreBinaries": ["vite"]
     },
     "apps/cli": {
@@ -19,7 +19,7 @@
       "ignoreBinaries": ["vg"]
     },
     "apps/web": {
-      "entry": ["mcp-apps/gallery/main.tsx", "scripts/og-video.ts"]
+      "entry": ["mcp-apps/gallery/main.tsx"]
     },
     "apps/party": {
       "ignoreDependencies": ["wrangler"]
@@ -35,7 +35,7 @@
       "entry": ["src/run.ts", "src/vg-shim.ts"]
     },
     "packages/service": {
-      "entry": ["scripts/{create-invite,sign-in-code}.ts"]
+      "entry": ["scripts/create-invite.ts"]
     },
     "packages/recipes": {
       "ignoreBinaries": ["ruff"]

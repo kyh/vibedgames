@@ -10,7 +10,7 @@ node_modules
 # testing
 coverage
 
-# scripts/e2e/run.ts output
+# pnpm e2e output
 .evidence/
 
 # python (uv-run skill scripts)

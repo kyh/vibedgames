@@ -82,13 +82,13 @@ jobs:
           cache: true
 
       - name: Bootstrap
-        run: node scripts/bootstrap.ts --yes
+        run: pnpm bootstrap --yes
 
       - name: Start the web app
         run: pnpm -F @repo/web dev > "$RUNNER_TEMP/web.log" 2>&1 &
 
       - name: Smoke
-        run: node scripts/smoke.ts
+        run: pnpm smoke
 
       - name: Web app log
         if: failure()

@@ -5,7 +5,7 @@
 --  - dev user (admin)
 --  - credit code DEV123 ($20 per redemption, unlimited uses, once per account)
 --  - a long-lived session whose token is the CLI bearer (VG_TOKEN)
---  - browser-login accounts (sign in with a code from `node packages/service/scripts/sign-in-code.ts <email>`):
+--  - browser-login accounts (sign in with a code from `pnpm sign-in-code <email>`):
 --      user@vibedgames.com   (regular user)
 --      admin@vibedgames.com  (admin)
 --
@@ -33,7 +33,7 @@ VALUES (
 );
 
 -- Browser-login accounts. Sign-in is an emailed code, so a user row is the
--- whole account: `node packages/service/scripts/sign-in-code.ts <email>` writes a fresh code for it into
+-- whole account: `pnpm sign-in-code <email>` writes a fresh code for it into
 -- the local D1 and prints it.
 
 INSERT OR REPLACE INTO user (id, name, email, email_verified, role, created_at, updated_at)

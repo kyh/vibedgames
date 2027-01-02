@@ -141,11 +141,11 @@ skills/          The game-studio skills (served by /mcp, vg init --skills and th
 ## Local development
 
 ```sh
-pnpm install && node scripts/bootstrap.ts --yes  # .env, local D1 schema, seeded login
-pnpm dev                                         # http://localhost:5173
+pnpm install && pnpm bootstrap --yes  # .env, local D1 schema, seeded login
+pnpm dev                               # http://localhost:5173
 ```
 
-Seeded login: `user@vibedgames.com`, with a code from `node packages/service/scripts/sign-in-code.ts`.
+Seeded login: `user@vibedgames.com`, with a code from `pnpm sign-in-code`.
 
 ```sh
 pnpm dev:web | dev:party | dev:<game>  # one service or one example game
