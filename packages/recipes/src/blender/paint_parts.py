@@ -338,19 +338,23 @@ class Tone:
             self.levels.append((size, sums, np.median(held[held > 0])))
 
     def __call__(self, at):
-        out, left = np.zeros((len(at), 3)), np.ones((len(at), 1))
+        out, left, bare = np.zeros((len(at), 3)), np.ones((len(at), 1)), np.arange(len(at))
         for size, sums, enough in self.levels:
-            spot = (at - self.low) / size + 1
+            spot = (at[bare] - self.low) / size + 1
             spot = np.clip(spot, 0, np.array(sums.shape[:3]) - 1.001)
             base = spot.astype(int)
             part = spot - base
-            here = np.zeros((len(at), 4))
+            here, cells = np.zeros((len(bare), 4)), sums.reshape(-1, 4)
+            first = np.ravel_multi_index(base.T, sums.shape[:3])
             for step in np.ndindex(2, 2, 2):
-                share = np.prod(np.where(step, part, 1 - part), 1, keepdims=True)
-                here += sums[tuple((base + step).T)] * share
+                x, y, z = (part[:, i] if on else 1 - part[:, i] for i, on in enumerate(step))
+                corner = first + np.ravel_multi_index(step, sums.shape[:3])
+                here += cells[corner] * (x * y * z)[:, None]
             sure = np.clip(here[:, 3:] / enough, 0, 1) if size != self.levels[-1][0] else 1
-            out += left * sure * here[:, :3] / np.maximum(here[:, 3:], 1e-9)
+            out[bare] += left * sure * here[:, :3] / np.maximum(here[:, 3:], 1e-9)
             left = left * (1 - sure)
+            rest = left[:, 0] > 0
+            left, bare = left[rest], bare[rest]
         return out
 
 
@@ -854,29 +858,34 @@ for p in range(len(parts)):
         continue
     at, tall = place[mine], np.ptp(place[:, 2])
 
-    def smooth(values, cell, at=at):
-        """Averaged over the space around each spot."""
-        values = np.broadcast_to(values.reshape(len(at), -1), (len(at), 3))
-        return Tone(at, values, np.ones(len(at)), cell)(at)
+    def smooth(values, cell, to, at=at[::3]):
+        """Averaged over the space around each spot; a third of them will do."""
+        values = np.broadcast_to(
+            values[::3] if values.ndim > 1 else values[::3, None], (len(at), 3)
+        )
+        return Tone(at, values, np.ones(len(at)), cell)(to)
 
-    sunk = ((at - smooth(at, 0.008 * tall)) * normal[mine]).sum(1) / tall
-    sunk -= smooth(sunk, 0.016 * tall)[:, 0]
-    deep = np.sqrt(np.maximum(smooth(sunk**2, 0.016 * tall)[:, 0], 0))
-    folded = np.clip((deep - FOLDS[0]) / (FOLDS[1] - FOLDS[0]), 0, 1)
-    if not folded.any():
+    sunk = ((at - smooth(at, 0.008 * tall, at)) * normal[mine]).sum(1) / tall
+    sunk -= smooth(sunk, 0.016 * tall, at)[:, 0]
+    deep = np.sqrt(np.maximum(smooth(sunk**2, 0.016 * tall, at)[:, 0], 0))
+    here = np.nonzero(deep > FOLDS[0])[0]
+    if not len(here):
         continue
     light = np.log(np.maximum(done[mine] @ (0.3, 0.59, 0.11), 0.02))
-    near, wide = (smooth(light, cell * tall)[:, 0] for cell in (0.003, 0.013))
+    near, wide = (smooth(light, cell * tall, at[here])[:, 0] for cell in (0.003, 0.013))
+    sunk, deep, light = sunk[here], deep[here], light[here]
+    folded = np.clip((deep - FOLDS[0]) / (FOLDS[1] - FOLDS[0]), 0, 1)
     drawn = 0.9 * (near - wide) - 0.8 * np.maximum(0, near - light - 0.03)
     # Shading is faint: what stands out more is dirt, a scratch or trim, and stays. On one sheet of
     # cloth, not stacked panels or locks, the darker marks are deep folds.
-    bends = 1 - np.linalg.norm(smooth(normal[mine], 0.004 * tall), axis=1)
-    sheet = np.median(bends[folded > 0.5]) < ONE_SHEET if (folded > 0.5).any() else False
-    odd = (light - wide) * np.where(sheet & (light < wide), 0.3, 1)
+    few = at[here[folded > 0.5]][::20]
+    bends = 1 - np.linalg.norm(smooth(normal[mine], 0.004 * tall, few), axis=1)
+    one_sheet = len(few) > 0 and np.median(bends) < ONE_SHEET
+    odd = (light - wide) * np.where(one_sheet & (light < wide), 0.3, 1)
     drawn *= np.clip(2 - np.abs(odd) / STAIN, 0, 1)
-    sunk = np.clip(sunk / np.maximum(deep, 1e-6), -3, 1.5)
+    sunk = np.clip(sunk / deep, -3, 1.5)
     own_shade = CREASE * np.where(sunk < 0, sunk, 0.3 * sunk)
-    done[mine] *= np.exp(folded * (own_shade - drawn))[:, None]
+    done[mine[here]] *= np.exp(folded * (own_shade - drawn))[:, None]
 # The pictures have their own shading, but where none of them shows a spot it would look bare. Not
 # too dark: a raised arm or chin brings such spots into the light, and a step what an apron hides.
 seen = np.clip(faced * (weight > 0) / 0.3, 0, 1)[:, None]
