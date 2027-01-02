@@ -36,7 +36,8 @@ silhouettes. API details (shadow maps, acne, bias) are in `threejs` →
 - **A fixed pool of real lights.** The number of point/spot lights never
   changes during play (adding or removing lights recompiles shaders mid-game).
   Keep N lights in the scene and move them to the lamps that matter most near
-  the camera, fading intensity rather than swapping.
+  the camera, fading intensity rather than swapping. Size each by how far it must
+  reach, the sun's intensity × metres² (`threejs` → "Lighting").
 - **Emissive is not a light.** Anything that looks like it lights its
   surroundings does, through a pool light or baked light. Otherwise it reads
   as a sticker.

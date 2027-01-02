@@ -1,6 +1,6 @@
 ---
 name: art-direction
-description: "Art-direct a 3D game's image: turn a reference into pass/fail statements, one tone curve, sky/fog/horizon, lens, a grade per level, honest materials, lighting that keeps characters readable, exposure from a meter, shimmer-free detail. Use when it looks flat, washed out, plastic, too dark, like a prototype, or the person wants a cinematic or AAA look."
+description: "Art-direct a 3D game's image: turn a reference into pass/fail statements, one tone curve, sky/fog/horizon, lens, a grade per level, honest materials, lighting that keeps characters readable, exposure from a meter, shimmer-free detail, and an audit that improves an existing game's graphics in its own style. Use when it looks flat, washed out, plastic, too dark, like a prototype, or the person wants better graphics, or a cinematic or AAA look."
 ---
 
 # Direct the look
@@ -155,6 +155,47 @@ them, and for painterly looks it has no preset for:
   style has one, and nothing that boils frame to frame unless the motion is
   eased and intended.
 - Each place gets its own palette and landmark, not a recolour of the last.
+
+## 7. Improving the look of an existing game
+
+For "make the graphics better" on a game that already has a style. To change the
+style itself, use `art-style`.
+
+1. **Write down what stays**: the style in one sentence, the colours players know
+   things by, and the rules, speeds, colliders and controls. A flat or dark look may
+   be on purpose: ask the look page, the cover and the trailer before you "fix" it.
+2. **Capture before you read code.** The three frames of `art-style` → "2. Before you
+   change anything", ten seconds of recorded play, frame time and draw calls. Put
+   them beside two or three shipped games in the **same** style and beside the game's
+   own cover, which is the promise the game has to keep.
+3. **Audit the frames, not the source.** Answer each row from the pictures, mark it
+   **present**, **partial**, **missing** or **not suitable**, and only then find the
+   file and line that causes it.
+
+   | Area     | Ask of the frame                                                                                                   |
+   | -------- | ------------------------------------------------------------------------------------------------------------------ |
+   | Read     | Squint: is the hero the first thing you find, and the threat the second?                                           |
+   | Value    | Is there a real dark, a middle and a light, or does everything sit in one band?                                    |
+   | Light    | Can you point at where it comes from? Do lit and shaded sides differ in colour, not only brightness?               |
+   | Contact  | Does everything that stands on the ground darken it?                                                               |
+   | Surfaces | Could you name each material with the colours removed? Is any large area one flat colour the style didn't ask for? |
+   | Depth    | Do near, middle and far separate?                                                                                  |
+   | Edges    | Does the outline of the hero and the big shapes hold at play distance, or show as boxes and facets?                |
+   | Motion   | In the recording, does anything live without the player? Does anything crawl, flicker or pop?                      |
+   | Effects  | Does each hit, pickup and landing answer, and differently by what was hit (`vfx`)?                                 |
+   | HUD      | Does it look like part of this game (`game-ui`)?                                                                   |
+
+4. **Pick at most five changes.** Put first what fills most of the screen for most of
+   the play, and order the rest like this: what is broken, light and exposure, contact,
+   surfaces, depth, motion, effects, post last. Post on a badly lit scene only hides it.
+5. **Build one at a time, each behind its own switch**, and capture the same frames
+   after each. Show the pair to someone who doesn't know which is new: if they can't
+   tell, take it out; if they name the effect instead of the game, halve it.
+6. **Prove the game is the same.** Its tests pass, the readability list still holds in
+   the busiest frame, and frame time stays inside budget on the weakest device, with a
+   lower tier for what costs most (`ship-ready` → `references/performance.md`).
+7. **Hand over the pairs, the frame time before and after, and what is faked or left
+   out**, with the reason. A technique that isn't visible in the pairs isn't in the list.
 
 ## Done means
 
