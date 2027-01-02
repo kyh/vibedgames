@@ -2,7 +2,7 @@
   "name": "@vibedgames/playtest",
   "version": "0.3.0",
   "private": false,
-  "description": "Make a browser game playtestable: publish diagnostics, test hooks and a control manifest so `vg playtest` — and the model behind `vg playtest run` — can play it",
+  "description": "Make a browser game playtestable: publish diagnostics, test hooks and a control manifest so `vg playtest`, and the model behind it, can play it",
   "keywords": [
     "agent",
     "diagnostics",

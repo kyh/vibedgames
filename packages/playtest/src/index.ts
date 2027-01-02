@@ -128,7 +128,7 @@ const checkAction = (label: string, option: ActionOption) => {
 };
 
 /**
- * Publish `window.__GAME_PLAYTEST__`, checking the parts `vg playtest run`
+ * Publish `window.__GAME_PLAYTEST__`, checking the parts `vg playtest`
  * would otherwise reject at launch — a missing description, a pointer in
  * pixels — so the mistake surfaces in the game's own console first. Returns
  * the manifest.

@@ -166,7 +166,7 @@ pressure, racing rubber band, and showing intent in tactics.
 - **Prove a natural win before tuning feel.** Seeded simulated players at
   several skill tiers (random, novice, competent, expert) run the whole game
   headlessly; every stage must be reachable and finishable with the gear the
-  game gives. Then confirm with real-input runs (`vg playtest run`).
+  game gives. Then confirm with real-input runs (`vg playtest`).
 - **Simulated players act at human rates** first: reaction 200–300 ms, aim
   error that settles, finite APM. Numbers tuned on a perfect bot make a game
   too hard for people. And never soften the danger just so a test bot

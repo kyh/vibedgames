@@ -2,7 +2,7 @@
 
 Make a browser game playtestable. A game publishes three window globals — live
 diagnostics, test hooks, and a control manifest — and `vg playtest` can then
-measure it, script it, and hand the controls to a model (`vg playtest run`)
+measure it, script it, and hand the controls to a model (`vg playtest`)
 instead of guessing from pixels. This package types those globals and
 publishes them; it has no runtime dependency and no engine opinion (Phaser,
 Three.js, plain canvas all the same).
@@ -40,7 +40,7 @@ publishDiagnostics(() => ({
   canJump: game.player.grounded,
 }));
 
-// 2. + 3. Gated, so players never see them; `vg playtest run --url '…?test=1'` does.
+// 2. + 3. Gated, so players never see them; `vg playtest --url '…?test=1'` does.
 if (import.meta.env.DEV || isPlaytestRequested()) {
   publishTestHooks({
     seed: (n) => game.restart(n), // reseed AND restart
@@ -70,7 +70,7 @@ if (import.meta.env.DEV || isPlaytestRequested()) {
 Then:
 
 ```sh
-vg playtest run --url 'http://localhost:5173/?test=1'
+vg playtest --url 'http://localhost:5173/?test=1'
 ```
 
 ## The three globals
@@ -79,9 +79,9 @@ vg playtest run --url 'http://localhost:5173/?test=1'
 | ----------------------------- | ---------------------- | ------------------------------------------------------------ |
 | `window.__GAME_DIAGNOSTICS__` | `publishDiagnostics()` | every playtest, every frame; sent to the model each decision |
 | `window.__GAME_TEST_HOOKS__`  | `publishTestHooks()`   | `seed`, `setState`, screenshot freeze                        |
-| `window.__GAME_PLAYTEST__`    | `publishPlaytest()`    | `vg playtest run`, at launch (no `--controls` file needed)   |
+| `window.__GAME_PLAYTEST__`    | `publishPlaytest()`    | `vg playtest`, at launch (no `--controls` file needed)       |
 
-`publishPlaytest` checks the manifest the way `vg playtest run` would — a
+`publishPlaytest` checks the manifest the way `vg playtest` would — a
 missing description, a pointer given in pixels instead of viewport fractions,
 an action with no keys — and throws in the game's own console, so the mistake
 shows up before the CLI is involved.
@@ -97,7 +97,7 @@ the player, in the units of `player.x/y/z`).
 
 A model decides a few times a second. For a game that needs 60 fps hands, give
 the move that needs speed a `reflex`: while it is the model's current intent,
-`vg playtest run` calls it every frame with the live diagnostics and holds what
+`vg playtest` calls it every frame with the live diagnostics and holds what
 it returns. The model still chooses _when_.
 
 ```ts

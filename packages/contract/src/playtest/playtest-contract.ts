@@ -13,7 +13,7 @@ export const playtestContract = {
     .meta(
       documented({
         description:
-          "Asks the decision model typed questions (yes/no, choice, score) about a JSON game state and returns its answers verbatim. Backs `vg playtest run`.",
+          "Asks the decision model typed questions (yes/no, choice, score) about a JSON game state and returns its answers verbatim. Backs `vg playtest`.",
         errors: [412, 413, 429, 502],
         summary: "Ask the playtest decision model",
       }),
@@ -44,7 +44,7 @@ export const playtestContract = {
     .meta(requiresScope("playtest"))
     .meta(
       documented({
-        description: `${RECIPES["playtest-run"].description} Runs in a Vibedgames container and bills its compute time to credits (from $0.01); follow a returned job_id with job status. Backs \`vg playtest run --where cloud\`; with a shell, \`vg playtest run\` runs it on the user's machine.`,
+        description: `${RECIPES["playtest-run"].description} Runs in a Vibedgames container and bills its compute time to credits (from $0.01); follow a returned job_id with job status. Backs \`vg playtest --where cloud\`; with a shell, \`vg playtest\` runs it on the user's machine.`,
         errors: [400, 412, 429, 502],
         summary: RECIPES["playtest-run"].title,
       }),

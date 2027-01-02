@@ -11,7 +11,7 @@ import { GameBrowser } from "../lib/playtest/browser.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
 import { isJsonObject, isJsonString } from "../lib/types.ts";
 import type { JsonValue } from "../lib/types.ts";
-import { ensureAgentBrowser, projectSessionId } from "./playtest.ts";
+import { ensureAgentBrowser, projectSessionId } from "./playtest-browser.ts";
 
 const target = {
   character: { type: "positional", description: "Character id, from `vg animation list`." },

@@ -50,7 +50,7 @@ const PACE_MS = 10_000;
 
 const tooSlow = (seen: string) =>
   new HarnessError(
-    `the game draws too slowly on this machine to judge it: ${seen}. Run \`vg playtest run\` on a computer with a graphics card.`,
+    `the game draws too slowly on this machine to judge it: ${seen}. Run \`vg playtest\` on a computer with a graphics card.`,
   );
 
 interface GpuInfo {

@@ -2,11 +2,14 @@
 
 ## 0.19.0 — 2027-01-02
 
-- **Breaking:** `vg playtest canvas` and `vg playtest scripted` are gone; `vg playtest run` is the one playtest. It fails at once on a blank screen or an uncaught error, before the model plays
-- `vg playtest run --out shot.png` saves a picture of the game as play starts
-- `vg playtest run` no longer fails a working game on a slow machine, such as Vibedgames' servers: it compares the game's frames with the page's, and each decision waits for a slow page to draw before the next
-- `vg playtest run` stops without a verdict, exit 2, when a game draws under two frames a second: heavy 3D needs a computer with a graphics card
+- **Breaking:** `vg playtest` is the playtest: with no verb, a model plays the game and reports. `vg playtest canvas` and `vg playtest scripted` are gone. It fails at once on a blank screen or an uncaught error, before the model plays
+- **Breaking:** `vg playtest run` is `vg playtest`, and `vg playtest --game my-game` plays the deployed game where it used to open it: `vg playtest open --game my-game` does that now. `open`, `click`, `screenshot` and the other browser steps work as before, each verb before its own flags
+- `vg playtest --out shot.png` saves a picture of the game as play starts
+- `vg playtest` no longer fails a working game on a slow machine, such as Vibedgames' servers: it compares the game's frames with the page's, and each decision waits for a slow page to draw before the next
+- `vg playtest` stops without a verdict, exit 2, when a game draws under two frames a second: heavy 3D needs a computer with a graphics card
 - `vg blender project-texture` shades cloth on the model's own folds instead of painting a second set beside them, and keeps a side picture's marks off the cheeks
+- `vg blender project-texture` lets the front picture alone paint what it sees well, so a pocket or a stain no longer shows twice, and keeps curls and nostrils off a face with a moustache
+- `vg blender parts` adds flared hats, rimmed buttons and long locks of hair, and `vg blender measure --fit` moves a hat only as a whole
 
 ## 0.18.0 — 2027-01-02
 

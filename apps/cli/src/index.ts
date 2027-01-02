@@ -29,9 +29,13 @@ if (
   maybeScheduleAutoUpdate();
 }
 
-if (subcommand === "playtest" && process.argv.at(3) !== "run") {
-  const { runPlaytest } = await import("./commands/playtest.ts");
-  runPlaytest(process.argv.slice(3));
+if (subcommand === "playtest") {
+  const { isBrowserStep, runBrowserStep } = await import("./commands/playtest-browser.ts");
+  const args = process.argv.slice(3);
+
+  if (isBrowserStep(args)) {
+    runBrowserStep(args);
+  }
 }
 
 const assetTools = subcommand === "asset" ? await import("./commands/asset-tools.ts") : null;

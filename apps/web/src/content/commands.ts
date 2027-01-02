@@ -118,8 +118,10 @@ export const commandGroups: TableGroup[] = [
       ["`vg skills`", "List the game-studio skills, or read one"],
       ["`vg references search`", "Search prefabs, 3D models and captures of games"],
       ["`vg references get`", "Copy a prefab or a model into the game, or open a capture"],
-      ["`vg playtest run`", "Have a model play the game and report"],
-      ["`vg playtest`", "Drive a browser by hand: `open`, `click`, `press`, `screenshot` and more"],
+      [
+        "`vg playtest`",
+        "Have a model play the game and report; or drive the browser by hand with `open`, `click`, `screenshot` and more",
+      ],
       ["`vg animation`", "Check and film clips in the game's Animation Lab viewer"],
       ["`vg job status`", "Follow a long-running job, fetch its result or cancel it"],
     ],

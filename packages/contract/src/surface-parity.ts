@@ -200,7 +200,7 @@ export const CAPABILITIES: Capabilities = {
     },
     procedures: [contract.asset.status, contract.generate.status],
   },
-  "playtest run": {
+  playtest: {
     noFlag: {
       names: ["archive_url", "args", "site"],
       why: "the command packs --build and passes its other flags through as args",
@@ -248,7 +248,6 @@ export const LOCAL_COMMANDS: CommandReasons = {
   login: "saves a login on this machine; an MCP client signs in over OAuth",
   logout: "forgets this machine's saved login",
   new: "scaffolds a project's files on this machine",
-  playtest: "drives a browser on this machine, one action at a time",
   update: "updates the CLI and the skills on this machine",
 };
 
@@ -288,7 +287,7 @@ export const PROCEDURES_WITHOUT_COMMAND: readonly {
   },
   {
     procedures: [contract.playtest.decide, contract.playtest.session],
-    why: "steps inside a playtest run, which `vg playtest run` and playtest_run already are",
+    why: "steps inside a playtest run, which `vg playtest` already is",
   },
   {
     procedures: [contract.waitlist.join],

@@ -35,16 +35,7 @@ export const mainCommand = defineCommand({
     login: lazy(async () => await import("./commands/login.ts"), "loginCommand"),
     logout: lazy(async () => await import("./commands/logout.ts"), "logoutCommand"),
     new: lazy(async () => await import("./commands/new.ts"), "newCommand"),
-    playtest: async () => {
-      const { playtestCommand } = await import("./commands/playtest.ts");
-
-      return defineCommand({
-        meta: playtestCommand.meta,
-        subCommands: {
-          run: lazy(async () => await import("./commands/playtest-run.ts"), "playtestRunCommand"),
-        },
-      });
-    },
+    playtest: lazy(async () => await import("./commands/playtest.ts"), "playtestCommand"),
     references: lazy(async () => await import("./commands/references.ts"), "referencesCommand"),
     report: lazy(async () => await import("./commands/report.ts"), "reportCommand"),
     skills: lazy(async () => await import("./commands/skills.ts"), "skillsCommand"),

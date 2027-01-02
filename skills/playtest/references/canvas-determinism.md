@@ -144,7 +144,7 @@ window.__GAME_DIAGNOSTICS__.player = {
 
 ## Three.js Specifics
 
-- Report `player.z` as the depth axis; `vg playtest run` already accepts `z` in place of `y`.
+- Report `player.z` as the depth axis; `vg playtest` already accepts `z` in place of `y`.
 - Publish `renderer.info.render` as `{ calls, triangles }` — a draw-call spike is the cheapest early warning for a scene-graph regression.
 - `WebGPURenderer` initializes asynchronously and silently falls back to WebGL2 when no adapter exists. Wait for the first rendered frame before capturing anything, and check `vg playtest doctor --webgpu` if captures come out black.
 - Drive the fixed-timestep loop from an accumulator, not raw `deltaTime`, or physics results change with frame rate — which is exactly what a software rasterizer does to you.

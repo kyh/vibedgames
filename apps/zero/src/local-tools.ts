@@ -32,7 +32,7 @@ const VG = `\`vg\` is the studio's toolbox. Before you write or make something y
   - \`vg generate image|sound|music|speech|3d\` makes assets.
   - \`vg asset\` slices, packs, optimizes, inspects and compares them, and \`vg asset audio-master\` levels every sound.
   - \`vg blender\` models, rigs, bakes and renders.
-  - \`vg playtest\` plays the game in a browser, \`vg playtest run\` fails a blank or broken build at once, then lets a model play it.`;
+  - \`vg playtest\` fails a blank or broken build at once, then lets a model play it. \`vg playtest open\`, \`click\` and \`screenshot\` drive the browser by hand.`;
 
 /** What an agent is told about the programs on this computer and the Vibedgames account. */
 export const toolsBrief = (signedIn: boolean) => {
@@ -44,7 +44,7 @@ export const toolsBrief = (signedIn: boolean) => {
 
   const account = signedIn
     ? ""
-    : "`vg` is signed out, so what costs credit is refused: `vg generate` and the cloud scenes of `vg blender`. Don't try them and don't lower the bar. Make pictures and textures with your own image tool, 3D in Blender or in code, and sound from public-domain (CC0) recordings or rendered offline. Everything else in `vg` works without an account, `vg blender` on a local file too, except `vg playtest run`.";
+    : "`vg` is signed out, so what costs credit is refused: `vg generate` and the cloud scenes of `vg blender`. Don't try them and don't lower the bar. Make pictures and textures with your own image tool, 3D in Blender or in code, and sound from public-domain (CC0) recordings or rendered offline. Everything else in `vg` works without an account, `vg blender` on a local file too, except the run of `vg playtest` where a model plays; its browser steps (`open`, `click`, `screenshot`) work.";
 
   const list = [VG, account, ...lines]
     .flatMap((line) => (line === "" ? [] : [`- ${line}`]))

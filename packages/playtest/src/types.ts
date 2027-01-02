@@ -1,6 +1,6 @@
 /**
  * What a playtest reads every frame. Primitives only — never engine objects:
- * the whole thing is JSON-serialised and, under `vg playtest run`, sent to
+ * the whole thing is JSON-serialised and, under `vg playtest`, sent to
  * the decision model several times a second. Add whatever a player can see
  * that a decision needs (the nearest hazard as `dx`/`dy`, where the goal is,
  * `canJump`); the fields here are the ones every playtest relies on.
@@ -105,7 +105,7 @@ export interface ReflexInputs {
 
 /**
  * A per-frame controller for one move. While that move is the model's current
- * intent, `vg playtest run` calls the reflex every frame with the live
+ * intent, `vg playtest` calls the reflex every frame with the live
  * diagnostics and holds whatever it returns — the model decides *what* a few
  * times a second, the reflex does it at 60 fps. Return `null` to hold nothing.
  */
@@ -135,7 +135,7 @@ export interface ActionOption {
 }
 
 /**
- * What `vg playtest run` may do to the game, in the words the decision model
+ * What `vg playtest` may do to the game, in the words the decision model
  * chooses between. The same shape, minus `reflex`, works as a `--controls`
  * JSON file for a game you can't edit.
  */

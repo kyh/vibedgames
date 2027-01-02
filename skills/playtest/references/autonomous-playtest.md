@@ -1,15 +1,15 @@
 # Autonomous Playtest: Let a Model Play It
 
-A build that draws can still be unplayable. Whether input moves the player, whether the first hazard is readable, whether the objective is findable from what the game shows, whether a run ends in a wall or a win: finding out needs something that plays. `vg playtest run` is a playtester that decides its own inputs from the game state, several times a second, with no human involved.
+A build that draws can still be unplayable. Whether input moves the player, whether the first hazard is readable, whether the objective is findable from what the game shows, whether a run ends in a wall or a win: finding out needs something that plays. `vg playtest` is a playtester that decides its own inputs from the game state, several times a second, with no human involved.
 
 ```sh
-vg playtest run --url 'http://localhost:5173/?test=1'
-vg playtest run --url 'https://my-game.vibedgames.com/?test=1' --goal "Reach the flag on the right; pits kill, jump them" --json
+vg playtest --url 'http://localhost:5173/?test=1'
+vg playtest --game my-game --goal "Reach the flag on the right; pits kill, jump them" --json
 ```
 
 ## How It Works
 
-The playtester runs **inside the game's page** as a two-layer loop: `vg playtest run` boots the game, injects a small agent, and waits. Nothing crosses to the CLI per decision.
+The playtester runs **inside the game's page** as a two-layer loop: `vg playtest` boots the game, injects a small agent, and waits. Nothing crosses to the CLI per decision.
 
 1. **Perception is code.** Several times a second the agent reads `window.__GAME_DIAGNOSTICS__` — the contract in [diagnostics-contract.md](diagnostics-contract.md) — and adds what the last inputs achieved: displacement, score delta, a short position trail, how many ticks in a row the player has been stuck.
 2. **Decision is the model.** That state goes straight from the page to `POST /api/playtest/decide` on the Vibedgames API, carrying a short-lived token the CLI minted for this run (`playtest.session`). The server holds the provider key and forwards one request to the decision model (`--model`, default `jev-latest`): typed questions in, calibrated probabilities out, no text. One call answers everything — a `choice` for which movement to hold, a yes/no (`noul`) per action, and a `score` for how close the player is to the goal (the model's own read, 0–1, reported as `progress`).
@@ -83,7 +83,7 @@ if (import.meta.env.DEV || isPlaytestRequested()) {
 
 **Keep camera, microphone and other permission-gated features off under `?test=1`.** A playtest browser denies them, the rejection lands as a console error, and any console error fails the run — for a reason that has nothing to do with whether the game plays. Skip hand-tracking auto-start when `isPlaytestRequested()` returns true.
 
-That gate is the rule for anything a test can change (`diagnostics-contract.md` § Shipping the Hooks). `vg playtest run --game <slug>` opens the deployed URL as-is, so a gated game needs `--url https://<slug>.vibedgames.com/?test=1`; a `--where cloud` run adds `?test=1` itself.
+That gate is the rule for anything a test can change (`diagnostics-contract.md` § Shipping the Hooks). `vg playtest --game <slug>` and a `--where cloud` run add `?test=1` themselves; put it in a `--url` yourself.
 
 ### 3. Describe the controls, in words the model chooses between
 
@@ -105,7 +105,7 @@ publishPlaytest({
 // By hand: window.__GAME_PLAYTEST__ = { goal, move, actions }.
 ```
 
-`publishPlaytest` throws in the game's console on what `vg playtest run` would reject at launch — a missing description, a pointer in pixels, an action with no keys — and `publishPlaytest<MyDiagnostics>(…)` types every `reflex`'s argument as your own diagnostics shape. `vg playtest run` reads the manifest at launch and needs no `--controls`. When the model's decisions can't keep up with your game, don't ask for a faster model — give the move that needs speed a `reflex` (below). The descriptions are literally the criteria the model picks from, so write them as a coach would ("towards the flag", "clears pits"), and put the rules in `goal`: what wins, what kills, which way progress is, what the diagnostic fields mean. The model has no memory between ticks beyond the `recent` block the harness supplies — the goal is where continuity lives.
+`publishPlaytest` throws in the game's console on what `vg playtest` would reject at launch — a missing description, a pointer in pixels, an action with no keys — and `publishPlaytest<MyDiagnostics>(…)` types every `reflex`'s argument as your own diagnostics shape. `vg playtest` reads the manifest at launch and needs no `--controls`. When the model's decisions can't keep up with your game, don't ask for a faster model — give the move that needs speed a `reflex` (below). The descriptions are literally the criteria the model picks from, so write them as a coach would ("towards the flag", "clears pits"), and put the rules in `goal`: what wins, what kills, which way progress is, what the diagnostic fields mean. The model has no memory between ticks beyond the `recent` block the harness supplies — the goal is where continuity lives.
 
 - **`move`** — one `choice` question per tick; the chosen option's `keys` and/or `pointer` are held until the next decision. `pointer` is `{ x, y, down? }` in viewport fractions, for games that steer from the cursor (aim-and-thrust, twin-stick, point-to-move — a paddle game can park the cursor in five lanes). **Leave `none` out unless standing still is a real play.** Given a state that points nowhere, the model takes "hold nothing" at ~0.9 confidence, every tick — the run freezes, and the high confidence hides the actual finding, which is that the diagnostics said too little. Without it the model has to commit to a direction, and `meanConfidence` drops to where the warning can see it. If you do declare one, three idle decisions in a row rest it for eight so the run keeps exploring. (A one-move scheme still gets a `none` partner, because a choice needs two options.)
 - **`reflex(game)`** on a move — optional, and the fast-game path. While the option is the model's current intent, the agent calls it every frame with the live diagnostics and holds what it returns: `{ keys?: string[], pointer?: { x, y, down? } | null }`. Put the per-frame skill here — tracking a ball, strafing around a target, leading a shot — and leave the model the judgment call of _when_ to do it. Actions the model chose stay held alongside. A paddle game can implement `track_ball` with `pointerTracker()` from `@vibedgames/playtest` — a cursor that walks towards a signed error each frame, clamped and rate-limited — fed `ball.x - player.x`; the model's part is choosing it over parking. Because the manifest is read live in the page, `reflex` can be a real function with closure state; it is simply absent from the JSON a `--controls` file can carry.
@@ -137,18 +137,18 @@ The same JSON works as a `--controls` file for a game you don't own or can't edi
 
 **A reflex has to say when it is stuck.** The playtest cannot tell a reflex that is holding position on purpose from one wedged under a ledge, so reflex moves are never counted as stuck on their own — and an all-reflex game would push into the same wall for the whole run. Return `stuck: true` alongside the inputs while the reflex is trying to travel and going nowhere (no real displacement for ~50 frames): the move is then withdrawn after two still decisions like any other, the model has to pick another, and a run that stays wedged fails as wedged instead of passing silently. Try to shake loose inside the reflex as well — reverse and hop, back out and re-approach.
 
-**Tune a reflex without the model.** `vg playtest run --url 'http://localhost:5173/?test=1' --pin-move <name>` holds one move for the whole run and never calls the model: deterministic, free, and the same report. Get the reflex surviving on its own, then let the model choose between them.
+**Tune a reflex without the model.** `vg playtest --url 'http://localhost:5173/?test=1' --pin-move <name>` holds one move for the whole run and never calls the model: deterministic, free, and the same report. Get the reflex surviving on its own, then let the model choose between them.
 
 **How long is a run?** Start with the default 60 decisions. Check the report’s `decisionsPerSecond` and scale `--ticks` to cover one objective in your game.
 
 ## Flags
 
-`run` is the one `vg playtest` verb that belongs to `vg` rather than to agent-browser; `vg playtest run --help` is its reference, and every other `vg playtest …` still passes straight through to the binary.
+`vg playtest --help` is the reference for these flags. With a verb (`vg playtest open …`), everything passes straight through to agent-browser.
 
 | Flag                              | Meaning                                                                                                                                      |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--url <url>`                     | Where the game is served (mutually exclusive with `--game`)                                                                                  |
-| `--game <slug>`                   | Playtest the deployed game (follows `VG_API_URL`)                                                                                            |
+| `--game <slug>`                   | Playtest the deployed game at `?test=1` (follows `VG_API_URL`); no slug reads `vibedgames.json`                                              |
 | `--goal <text>`                   | What the playtester is trying to do — the single most useful flag. Overrides the manifest's or scheme's goal                                 |
 | `--controls <wasd\|arrows\|path>` | Control scheme: a preset, or a JSON file in the `__GAME_PLAYTEST__` shape. Default: the game's manifest, else `wasd`                         |
 | `--ticks <n>`                     | Decisions to make (default `60`); the run also stops when `complete` turns true                                                              |

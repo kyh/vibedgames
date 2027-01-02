@@ -1,7 +1,7 @@
 # @repo/media
 
 Cloudflare Worker + Containers that run hosted recipes: the cloud side of
-`vg blender`, `vg asset <recipe> --where cloud`, `vg playtest run --where cloud`,
+`vg blender`, `vg asset <recipe> --where cloud`, `vg playtest --where cloud`,
 and the `blender_*`, `asset_*` and `playtest_*` MCP tools.
 
 The same recipe code (`@repo/recipes`) runs on the user's machine when the tools

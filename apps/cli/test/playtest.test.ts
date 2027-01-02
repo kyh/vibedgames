@@ -4,9 +4,10 @@ import { afterEach, test } from "node:test";
 import {
   bareTokens,
   expandGameFlag,
+  isBrowserStep,
   resolveGameUrl,
   withScopedSession,
-} from "../src/commands/playtest.ts";
+} from "../src/commands/playtest-browser.ts";
 import { SLUG_RE } from "../src/lib/config-file.ts";
 import { stubEnv } from "./env.ts";
 import { makeCleanups } from "./_helpers.ts";
@@ -22,18 +23,6 @@ test("expandGameFlag leaves args untouched when --game is absent", () => {
   assert.deepEqual(expandGameFlag(argv, url), argv);
 });
 
-test("expandGameFlag adds `open` when no URL-taking verb precedes the flag", () => {
-  assert.deepEqual(expandGameFlag(["--game", "my-game"], url), [
-    "open",
-    "https://my-game.vibedgames.com",
-  ]);
-  assert.deepEqual(expandGameFlag(["--game", "my-game", "--headed"], url), [
-    "open",
-    "https://my-game.vibedgames.com",
-    "--headed",
-  ]);
-});
-
 test("expandGameFlag substitutes in place after an explicit verb", () => {
   assert.deepEqual(expandGameFlag(["open", "--game", "my-game"], url), [
     "open",
@@ -46,19 +35,42 @@ test("expandGameFlag substitutes in place after an explicit verb", () => {
   ]);
 });
 
-test("expandGameFlag does not mistake a valued global flag's value for the subcommand", () => {
-  assert.deepEqual(expandGameFlag(["--session", "p1", "--game", "my-game"], url), [
+test("expandGameFlag does not mistake a valued global flag's value for the verb", () => {
+  assert.deepEqual(expandGameFlag(["--session", "p1", "open", "--game", "my-game"], url), [
     "--session",
     "p1",
     "open",
     "https://my-game.vibedgames.com",
   ]);
-  assert.deepEqual(expandGameFlag(["--brand-new-flag", "v", "--game", "my-game"], url), [
-    "--brand-new-flag",
-    "v",
-    "open",
-    "https://my-game.vibedgames.com",
-  ]);
+});
+
+test("only flags has a model play; a verb drives the browser", () => {
+  for (const plays of [
+    [],
+    ["--help"],
+    ["--game", "my-game"],
+    ["--game", "open"],
+    ["--where", "cloud", "--build", "dist", "--json"],
+    ["--url", "http://localhost:5173/?test=1", "--headed", "--expect-progress", "--ticks", "5"],
+  ]) {
+    assert.equal(isBrowserStep(plays), false, plays.join(" "));
+  }
+
+  for (const step of [
+    ["open", "--game", "my-game"],
+    ["--session", "p1", "keydown", "KeyD"],
+    ["--headed", "screenshot", "shot.png"],
+    ["--json", "snapshot"],
+    ["skills", "get", "core"],
+    ["open", "--help"],
+  ]) {
+    assert.equal(isBrowserStep(step), true, step.join(" "));
+  }
+});
+
+test("a hosted job plays, whatever its arguments say", () => {
+  stubEnv(cleanups, { VG_PLAYTEST_DECIDE_URL: "http://decide.test/" });
+  assert.equal(isBrowserStep(["open", "http://example.com"]), false);
 });
 
 test("bareTokens sees past a valued global flag", () => {
@@ -103,7 +115,7 @@ test("expandGameFlag expands every --game, for multi-URL subcommands", () => {
 test("expandGameFlag treats a following flag as 'no slug given'", () => {
   const seen: (string | null)[] = [];
 
-  const out = expandGameFlag(["--game", "--headed"], (slug) => {
+  const out = expandGameFlag(["open", "--game", "--headed"], (slug) => {
     seen.push(slug);
 
     return url(slug);
@@ -115,7 +127,7 @@ test("expandGameFlag treats a following flag as 'no slug given'", () => {
 
 test("expandGameFlag passes an explicit slug through to URL resolution", () => {
   const seen: (string | null)[] = [];
-  expandGameFlag(["--game", "my-game"], (slug) => {
+  expandGameFlag(["open", "--game", "my-game"], (slug) => {
     seen.push(slug);
 
     return url(slug);
@@ -160,15 +172,10 @@ test("bareTokens keeps a known verb, and still drops an ordinary flag value", ()
 test("expandGameFlag accepts a slug that happens to be a verb", () => {
   for (const slug of ["open", "diff", "url", "goto", "navigate"]) {
     assert.deepEqual(
-      expandGameFlag(["--game", slug], () => `https://${slug}.vibedgames.com`),
+      expandGameFlag(["open", "--game", slug], () => `https://${slug}.vibedgames.com`),
       ["open", `https://${slug}.vibedgames.com`],
     );
   }
-
-  assert.deepEqual(
-    expandGameFlag(["open", "--game", "open"], () => "https://open.vibedgames.com"),
-    ["open", "https://open.vibedgames.com"],
-  );
 });
 
 const SESSION = () => "vg-abc123";
