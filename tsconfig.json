@@ -5,5 +5,6 @@
     "lib": ["ESNext", "DOM"],
     "types": ["node"]
   },
-  "include": ["scripts/**/*.ts"]
+  // sign-in-code.ts opens the local D1, whose types the service declares
+  "include": ["scripts/**/*.ts", "packages/service/src/worker-globals.d.ts"]
 }

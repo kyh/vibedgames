@@ -204,7 +204,7 @@ export class Match implements NetHooks {
     return out;
   }
 
-  /** `node apps/cli/scripts/net-check.ts`: own body and every other human's body as drawn this frame. */
+  /** `node scripts/net-check.ts`: own body and every other human's body as drawn this frame. */
   netDiagnostics() {
     const { client, game, players } = this;
     const id = client?.playerId;

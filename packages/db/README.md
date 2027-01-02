@@ -23,8 +23,8 @@ Edit schema → `pnpm db:push` → restart `dev:web` if the change doesn't show.
 
 ## Seed data (`seed.sql`)
 
-- `user@vibedgames.com` — regular user (browser login: `node packages/service/scripts/sign-in-code.ts` prints a code)
-- `admin@vibedgames.com` — admin, owns the sample games (`node packages/service/scripts/sign-in-code.ts admin@vibedgames.com`)
+- `user@vibedgames.com` — regular user (browser login: `node scripts/sign-in-code.ts` prints a code)
+- `admin@vibedgames.com` — admin, owns the sample games (`node scripts/sign-in-code.ts admin@vibedgames.com`)
 - `dev@vibedgames.local` — bearer-token identity (role `admin`)
 - long-lived session token `dev-local-session-token-0000000000`
 - credit code `DEV123`, $20, unlimited uses (once per account)

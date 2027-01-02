@@ -4,6 +4,6 @@
     "lib": ["ES2024"],
     "types": ["node"]
   },
-  "include": ["src", "scripts"],
+  "include": ["src"],
   "exclude": ["node_modules"]
 }

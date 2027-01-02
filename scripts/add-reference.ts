@@ -11,13 +11,13 @@ import { repeatWhile, runInOrder } from "@repo/contract/run-in-order";
 import { create as createTar } from "tar";
 import { z } from "zod";
 
-import { createClient } from "../src/lib/api.ts";
-import { uploadFile } from "../src/lib/media-upload.ts";
+import { createClient } from "../apps/cli/src/lib/api.ts";
+import { uploadFile } from "../apps/cli/src/lib/media-upload.ts";
 import { isFolder, referenceFiles } from "./reference-folder.ts";
 
-const USAGE = `Usage: node apps/cli/scripts/add-reference.ts [--details '<json>'] <path...>
+const USAGE = `Usage: node scripts/add-reference.ts [--details '<json>'] <path...>
 
-  Adds to the references library, in private: \`node apps/cli/scripts/publish-reference.ts <id>\` shows them.
+  Adds to the references library, in private: \`node scripts/publish-reference.ts <id>\` shows them.
   A prefab or a model the library already has is replaced at once, live or not.
 
   <path>      a screenshot (PNG, JPEG or WebP, up to 5 MB), a recording of one

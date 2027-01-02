@@ -51,7 +51,7 @@ type NumberOption =
 type Verdict = "never connected" | "too slow" | "not measurable" | "stalls" | "choppy" | "smooth";
 
 const USAGE =
-  "usage: node apps/cli/scripts/net-check.ts <url> [--seconds n] [--warmup n] [--latency ms] [--jitter ms] [--loss f] [--min-fps n] [--max-stalled n] [--max-starved n] [--max-frozen n] [--max-uneven n] [--max-missing n] [--load-timeout ms] [--room-param k=v] [--set-state s] [--viewport WxH] [--no-draw] [--json]";
+  "usage: node scripts/net-check.ts <url> [--seconds n] [--warmup n] [--latency ms] [--jitter ms] [--loss f] [--min-fps n] [--max-stalled n] [--max-starved n] [--max-frozen n] [--max-uneven n] [--max-missing n] [--load-timeout ms] [--room-param k=v] [--set-state s] [--viewport WxH] [--no-draw] [--json]";
 
 const NUMBER_FLAGS = new Map<string, NumberOption>([
   ["--jitter", "jitter"],

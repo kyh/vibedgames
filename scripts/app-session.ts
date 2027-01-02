@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
-const SIGN_IN_CODE = path.join(import.meta.dirname, "../packages/service/scripts/sign-in-code.ts");
+const SIGN_IN_CODE = path.join(import.meta.dirname, "sign-in-code.ts");
 
 /** The regular account `pnpm db:seed-local` creates. */
 export const SEEDED_EMAIL = "user@vibedgames.com";

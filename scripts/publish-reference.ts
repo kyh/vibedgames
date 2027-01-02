@@ -2,14 +2,14 @@ import { parseArgs } from "node:util";
 
 import { runInOrder } from "@repo/contract/run-in-order";
 
-import { createClient } from "../src/lib/api.ts";
+import { createClient } from "../apps/cli/src/lib/api.ts";
 
-const USAGE = `Usage: node apps/cli/scripts/publish-reference.ts [--private] [<id...>]
+const USAGE = `Usage: node scripts/publish-reference.ts [--private] [<id...>]
 
   Publishes references: every agent's search finds them, and the site shows them.
   Without an id it lists the ones still private.
 
-  <id>        as \`node apps/cli/scripts/add-reference.ts\` prints it
+  <id>        as \`node scripts/add-reference.ts\` prints it
   --private   hides them again instead
 
   Signs in as \`vg\` does: an admin's \`vg login\`, or VG_TOKEN with an admin's API key.`;

@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { MAX_INVITE_BATCH } from "@repo/contract/auth/auth-limits";
 
-import { buildInviteRows } from "../src/auth/invite-create.ts";
-import { usdToMicro } from "../src/credits/credit-ledger.ts";
+import { buildInviteRows } from "../packages/service/src/auth/invite-create.ts";
+import { usdToMicro } from "../packages/service/src/credits/credit-ledger.ts";
 
 interface Args {
   code: string | null;
@@ -18,7 +18,7 @@ interface Args {
 }
 
 const usage =
-  "Usage: node packages/service/scripts/create-invite.ts [--code <CODE>]\n" +
+  "Usage: node scripts/create-invite.ts [--code <CODE>]\n" +
   "         [--count <n>] [--credit-usd <n>] [--max-uses <n|unlimited>] [--expires-days <n>] [--note <text>] [--remote]\n" +
   "\n" +
   "  --code <CODE>          Mint one code with this exact value (default: random).\n" +

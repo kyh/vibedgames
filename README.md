@@ -145,7 +145,7 @@ pnpm install && pnpm bootstrap --yes  # .env, local D1 schema, seeded login
 pnpm dev                              # http://localhost:5173
 ```
 
-Seeded login: `user@vibedgames.com`, with a code from `node packages/service/scripts/sign-in-code.ts`.
+Seeded login: `user@vibedgames.com`, with a code from `node scripts/sign-in-code.ts`.
 
 ```sh
 pnpm dev:web | dev:party | dev:<game>  # one service or one example game

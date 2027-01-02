@@ -8,11 +8,7 @@
       "ignoreBinaries": ["vite"]
     },
     "apps/cli": {
-      "entry": [
-        "scripts/{add-cover,add-reference,net-check,publish-reference}.ts",
-        "templates/*/src/main.{ts,tsx}",
-        "templates/*/vite.config.ts"
-      ],
+      "entry": ["templates/*/src/main.{ts,tsx}", "templates/*/vite.config.ts"],
       "ignoreBinaries": ["uv"]
     },
     "apps/zero": {
@@ -33,9 +29,6 @@
     },
     "packages/evals": {
       "entry": ["src/run.ts", "src/vg-shim.ts"]
-    },
-    "packages/service": {
-      "entry": ["scripts/{create-invite,sign-in-code}.ts"]
     },
     "packages/recipes": {
       "ignoreBinaries": ["ruff"]

@@ -39,7 +39,7 @@ const readAbout = <T extends { id: string }>(
   return about.data;
 };
 
-/** Whether a path given to `node apps/cli/scripts/add-reference.ts` is a folder rather than a screenshot or a recording. */
+/** Whether a path given to `node scripts/add-reference.ts` is a folder rather than a screenshot or a recording. */
 export const isFolder = (given: string) => existsSync(given) && statSync(given).isDirectory();
 
 const codeOf = (folder: string, library: string) => {
