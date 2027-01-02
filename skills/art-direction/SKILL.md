@@ -83,8 +83,16 @@ Run these over the whole game before touching a single level's grade:
 
 - **Render linear, tone map once.** `renderer.toneMapping =
   ACESFilmicToneMapping` (or AgX/Neutral) and `outputColorSpace = SRGBColorSpace`,
-  and no second curve in a post pass. Colour textures are `SRGBColorSpace`;
+  and no second curve in a post pass. **Pick the curve by the palette**: ACES for
+  realistic and high-contrast games, `NeutralToneMapping` for pastel, toy, cartoon and
+  flat-colour ones. At exposure 1, ACES and AgX took a third to a half of the saturation
+  out of pastel pink, mint and sky blue; Neutral kept it. Set exposure and light again after a change of curve. Colour textures are `SRGBColorSpace`;
   data maps (normal, roughness, metalness, AO) stay linear.
+- **Washed out? Find which of these it is, in this order**: a curve that greys the
+  palette (above) or a second curve in a post pass; exposure or fill so high that every
+  surface sits in one band of brightness; grey or white fill and fog, where the shade
+  needs a colour; layers of see-through surfaces. Compare the average saturation
+  and brightness of a capture with the cover or reference, so you know how far off it is.
 - **The sky lives inside the exposure range.** If changing the sky's colour
   doesn't change the screen, it is clipped. Bring it into range.
 - **Fog is the horizon.** Fog takes the sky's horizon colour so distance
@@ -167,7 +175,11 @@ style itself, use `art-style`.
 2. **Capture before you read code.** The three frames of `art-style` → "2. Before you
    change anything", ten seconds of recorded play, frame time and draw calls. Put
    them beside two or three shipped games in the **same** style and beside the game's
-   own cover, which is the promise the game has to keep.
+   own cover, which is the promise the game has to keep. Take colour, light and finish
+   from the cover, and try its shapes at play distance before you copy them. To get the
+   **same moment** twice, seed the randomness and step the clock by hand, since a seed
+   alone drifts in real time (`trailers` → `references/capture-hooks.md`). The same
+   stepped run, logged before and after, proves in step 6 that the rules didn't move.
 3. **Audit the frames, not the source.** Answer each row from the pictures, mark it
    **present**, **partial**, **missing** or **not suitable**, and only then find the
    file and line that causes it.
@@ -188,7 +200,8 @@ style itself, use `art-style`.
 4. **Pick at most five changes.** Put first what fills most of the screen for most of
    the play, and order the rest like this: what is broken, light and exposure, contact,
    surfaces, depth, motion, effects, post last. Post on a badly lit scene only hides it.
-5. **Build one at a time, each behind its own switch**, and capture the same frames
+5. **Build one at a time, each behind its own switch** (a development flag, gone before
+   you ship; changes that only work together share one), and capture the same frames
    after each. Show the pair to someone who doesn't know which is new: if they can't
    tell, take it out; if they name the effect instead of the game, halve it.
 6. **Prove the game is the same.** Its tests pass, the readability list still holds in

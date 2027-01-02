@@ -280,7 +280,7 @@ fillLight.position.set(-5, 0, -5);
 scene.add(fillLight);
 ```
 
-In a game, add a rim/back light behind the player (opposite the camera) — it separates the character's silhouette from a busy background, which matters more than a prettier key light.
+In a game, separate the character's silhouette from a busy background before you make the key light prettier: a rim in the character's material (`references/graphics-recipes.md` → "Fresnel rim glow"), or in menus and dark scenes a real light behind them (`art-direction` → `references/lighting.md`).
 
 **Shadows** (advanced, use when needed):
 
