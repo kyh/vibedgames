@@ -170,7 +170,7 @@ export const packPiece = (p: Piece) => {
     PIECE_KINDS.indexOf(p.kind),
     p.x,
     p.y,
-    Math.ceil(p.hp),
+    Math.ceil(p.hp * 2) / 2,
     p.owner,
     p.tier,
     p.top === "" ? -1 : PIECE_KINDS.indexOf(p.top),

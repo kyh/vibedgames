@@ -84,9 +84,9 @@ const tallOf = (p: Piece) =>
 const SHOWN = 2.6;
 
 const BAR_VERT = `
-attribute float aPart;
+attribute vec2 aPart;
 varying vec2 vP;
-varying float vPart;
+varying vec2 vPart;
 void main() {
   vP = position.xy;
   vPart = aPart;
@@ -95,7 +95,7 @@ void main() {
 
 const BAR_FRAG = `
 varying vec2 vP;
-varying float vPart;
+varying vec2 vPart;
 float pill(vec2 p, vec2 half2) {
   vec2 q = abs(p) - half2 + half2.y;
   return length(max(q, 0.0)) - half2.y;
@@ -105,9 +105,12 @@ void main() {
   float w = fwidth(p.y);
   float body = pill(p, vec2(2.7, 0.5));
   float well = pill(p, vec2(2.5, 0.3));
-  vec3 full = vPart > 0.6 ? vec3(0.42, 0.78, 0.3) : vPart > 0.3 ? vec3(0.97, 0.7, 0.2) : vec3(0.92, 0.33, 0.26);
-  float left = step(p.x, -2.5 + 5.0 * vPart);
-  vec3 c = mix(vec3(0.23, 0.14, 0.25), mix(vec3(0.45, 0.33, 0.44), full, left), 1.0 - smoothstep(-w, w, well));
+  vec3 full = vPart.x > 0.6 ? vec3(0.42, 0.78, 0.3) : vPart.x > 0.3 ? vec3(0.97, 0.7, 0.2) : vec3(0.92, 0.33, 0.26);
+  float left = step(p.x, -2.5 + 5.0 * vPart.x);
+  float bite = (p.x + 2.5) / 5.0 * vPart.y;
+  float notch = abs(bite - floor(bite + 0.5)) * 5.0 / vPart.y;
+  float inner = (1.0 - smoothstep(-w, w, well)) * smoothstep(0.08 - w, 0.08 + w, notch);
+  vec3 c = mix(vec3(0.23, 0.14, 0.25), mix(vec3(0.45, 0.33, 0.44), full, left), inner);
   gl_FragColor = vec4(c, 1.0 - smoothstep(-w, w, body));
 }`;
 
@@ -142,15 +145,16 @@ const working = (kind: PieceKind, since: number) => {
   return { high: 1 + bounce * 0.2, wide: 1 - bounce * 0.12 };
 };
 
-/** Every fort piece on the field: pops up when built, flinches when bitten, wears a bar when hurt. */
+/** Every fort piece on the field: pops up when built, flinches when bitten, wears a bar when hurt, one notch a bite. */
 export class Forts {
   readonly group = new THREE.Group();
   private readonly meshes = new Map<string, THREE.InstancedMesh>();
   private readonly looks = new Map<number, Look>();
   private readonly upright = new Map<number, boolean>();
   private readonly known = new Set<number>();
+  private readonly memory = new Map<number, Piece>();
   private readonly bars: THREE.InstancedMesh;
-  private readonly parts = new THREE.InstancedBufferAttribute(new Float32Array(BARS), 1);
+  private readonly parts = new THREE.InstancedBufferAttribute(new Float32Array(BARS * 2), 2);
   private readonly stones: THREE.InstancedMesh;
   private readonly lines: THREE.InstancedMesh;
   private readonly links: Map<Join, THREE.InstancedMesh>;
@@ -253,6 +257,7 @@ export class Forts {
   reset() {
     this.looks.clear();
     this.known.clear();
+    this.memory.clear();
   }
 
   /** A piece did its work just now: it jumps to it. */
@@ -303,7 +308,7 @@ export class Forts {
       Object.assign(look, { hp: p.hp, top: p.top, topAt: now, wear });
     }
 
-    if (p.hp < look.hp - 1) {
+    if (p.hp < look.hp - 0.1) {
       look.hitAt = now;
       look.hurtAt = now;
     }
@@ -313,18 +318,36 @@ export class Forts {
     return look;
   }
 
-  private shows(p: Piece, mist: Mist) {
-    if (this.known.has(p.id)) {
-      return true;
+  /** Every piece the viewer knows of, as it stood when last seen. */
+  get remembered() {
+    return [...this.memory.values()];
+  }
+
+  private recall(world: World, mist: Mist) {
+    for (const p of world.pieces.values()) {
+      if (Forts.inSight(p, mist)) {
+        this.known.add(p.id);
+        this.memory.set(p.id, mist.live ? p : { ...p });
+      } else if (mist.live && this.known.has(p.id)) {
+        this.memory.set(p.id, p);
+      }
     }
 
+    for (const [id, p] of this.memory) {
+      if (!world.pieces.has(id) && (mist.live || Forts.inSight(p, mist))) {
+        this.memory.delete(id);
+        this.looks.delete(id);
+        this.known.delete(id);
+      }
+    }
+  }
+
+  private static inSight(p: Piece, mist: Mist) {
     const { size } = PIECES[p.kind];
 
     for (let cy = p.y; cy < p.y + size; cy += 1) {
       for (let cx = p.x; cx < p.x + size; cx += 1) {
         if (mist.sees(cx, cy)) {
-          this.known.add(p.id);
-
           return true;
         }
       }
@@ -404,17 +427,14 @@ export class Forts {
     clear: (x: number, y: number, z: number) => number,
   ) {
     this.survey(world);
+    this.recall(world, mist);
     const counts = new Map<string, number>();
     const dt = Math.max(0, Math.min(0.1, now - this.seenAt));
     this.seenAt = now;
     this.cracked = [];
     const hurt: { p: Piece; part: number; at: number }[] = [];
 
-    for (const p of world.pieces.values()) {
-      if (!this.shows(p, mist)) {
-        continue;
-      }
-
+    for (const p of this.memory.values()) {
       const part = Math.min(1, p.hp / fullHp(p));
       const look = this.lookOf(p, wearOf(p.kind, part), now);
       const wear = Forts.crumbling(p, look, wearOf(p.kind, part), now);
@@ -450,15 +470,8 @@ export class Forts {
     }
 
     this.barsOver(hurt, camera, clear);
-    this.stringUp(world, sees, now);
+    this.stringUp(sees, now);
     this.placeStones(world, mist);
-
-    for (const id of this.looks.keys()) {
-      if (!world.pieces.has(id)) {
-        this.looks.delete(id);
-        this.known.delete(id);
-      }
-    }
   }
 
   private crouch(p: Piece, look: Look, camera: THREE.Camera, dt: number) {
@@ -509,11 +522,11 @@ export class Forts {
     return lie(p.x + 0.5, p.y + 0.5) === lie(q.x + 0.5, q.y + 0.5);
   }
 
-  private stringUp(world: World, sees: Sees, now: number) {
+  private stringUp(sees: Sees, now: number) {
     const corner = new Map<number, Piece>();
 
-    for (const p of world.pieces.values()) {
-      if (isWall(p.kind) && this.known.has(p.id) && p.hp > fullHp(p) * 0.36) {
+    for (const p of this.memory.values()) {
+      if (isWall(p.kind) && p.hp > fullHp(p) * 0.36) {
         corner.set(p.x * 1000 + p.y, p);
       }
     }
@@ -686,7 +699,7 @@ export class Forts {
       this.size.set(wide, wide / 5.4, 1);
       this.m.compose(this.at, camera.quaternion, this.size);
       this.bars.setMatrixAt(i, this.m);
-      this.parts.setX(i, part);
+      this.parts.setXY(i, part, fullHp(p));
     }
 
     this.bars.count = last.length;

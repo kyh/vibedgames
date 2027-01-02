@@ -240,6 +240,7 @@ interface Leafy extends Spot {
   tile: number;
   duck: number;
   wantDuck: number;
+  down: boolean;
   fall: number;
 }
 
@@ -253,6 +254,8 @@ const KINDS = [
   () => bush(0),
   () => bush(1),
 ];
+
+const TREES_FIRST = -2;
 
 const FIR = 5;
 
@@ -332,7 +335,8 @@ export class Ground {
     const grown = KINDS.map((grow) => grow());
 
     this.leaves = grown.map((cut, i) => {
-      const mesh = new THREE.InstancedMesh(cut, leaf, i < BUSH ? 260 : 200);
+      const mesh = new THREE.InstancedMesh(cut, leaf, i < BUSH ? 260 : 320);
+      mesh.renderOrder = i < BUSH ? TREES_FIRST : 0;
       mesh.castShadow = true;
       mesh.receiveShadow = false;
       mesh.frustumCulled = false;
@@ -471,14 +475,24 @@ export class Ground {
     }
   }
 
+  /** Whether a tree stands between the camera and a body. */
+  screens(body: Body, eye: THREE.Vector3) {
+    return this.leafy.some(
+      (t) =>
+        t.kind < BUSH &&
+        t.fall < 0.9 &&
+        hides({ tall: 3.4 * t.lofty * t.size, wide: 1.1 * t.size, x: t.x, z: t.z }, eye, [body]),
+    );
+  }
+
   /**
-   * Draw the trees in reach of the camera: they bow low before a body or a fort piece, and are
-   * gone once bitten down.
+   * Draw the trees and bushes in reach of the camera. Trees stand, until they are bitten down. A bush
+   * shrinks under whoever pushes through it. What changes out of sight shows once it is in sight again.
    */
   sway(
     world: World,
     view: { eye: THREE.Vector3; sees: Sees },
-    behind: Body[],
+    { bodies, spots }: { bodies: Body[]; spots: (x: number, z: number) => boolean },
     now: number,
     dt: number,
   ) {
@@ -486,8 +500,15 @@ export class Ground {
       this.lookAt = now + 0.08;
 
       for (const t of this.leafy) {
-        const spot = { tall: 2.5 * t.lofty * t.size, wide: 0.85 * t.size, x: t.x, z: t.z };
-        t.wantDuck = t.kind < BUSH && hides(spot, view.eye, behind) ? 1 : 0;
+        const spot = { tall: t.lofty * t.size, wide: 0.6 * t.size, x: t.x, z: t.z };
+        t.wantDuck = t.kind >= BUSH && hides(spot, view.eye, bodies) ? 1 : 0;
+
+        if (t.tile >= 0 && spots(t.x, t.z)) {
+          t.down =
+            t.kind < BUSH
+              ? world.felled.has(t.tile)
+              : !world.bushAt(t.tile % GRID, Math.floor(t.z));
+        }
       }
     }
 
@@ -501,8 +522,7 @@ export class Ground {
     let cut = 0;
 
     for (const t of this.leafy) {
-      const down = t.tile >= 0 && world.felled.has(t.tile);
-      Ground.ease(t, down, dt);
+      Ground.ease(t, dt);
 
       if (!view.sees(t.x, t.z, 2.2 * t.size)) {
         continue;
@@ -510,9 +530,9 @@ export class Ground {
 
       const gone = 1 - t.fall ** 6;
       const duck = t.duck * t.duck * (3 - 2 * t.duck);
-      const wide = t.size * (1 - duck * 0.26) * gone;
-      const high = t.lofty * t.size * (1 - duck * 0.66) * gone;
-      q.setFromEuler(e.set(t.fall * 1.5, t.turn, 0));
+      const wide = t.size * (1 - duck * 0.2) * gone;
+      const high = t.lofty * t.size * (1 - duck * 0.62) * gone;
+      q.setFromEuler(e.set(t.kind < BUSH ? t.fall * 1.5 : 0, t.turn, 0));
       m.compose(where.set(t.x, lie(t.x, t.z), t.z), q, size.set(wide, high, wide));
       const n = counts[t.kind] ?? 0;
       const drawn = this.leaves[t.kind];
@@ -522,7 +542,7 @@ export class Ground {
         counts[t.kind] = n + 1;
       }
 
-      if (down && cut < 40) {
+      if (t.down && t.kind < BUSH && cut < 40) {
         const own = Math.sin(t.x * 12.9 + t.z * 78.2) * 43.7;
         const off = own - Math.floor(own);
         q.setFromEuler(e.set((off - 0.5) * 0.24, off * 40, 0));
@@ -542,13 +562,14 @@ export class Ground {
     this.stumps.instanceMatrix.needsUpdate = true;
   }
 
-  private static ease(t: Leafy, down: boolean, dt: number) {
+  private static ease(t: Leafy, dt: number) {
     t.duck += Math.max(-dt * 2.6, Math.min(dt * 5, t.wantDuck - t.duck));
-    t.fall += ((down ? 1 : 0) - t.fall) * Math.min(1, dt * (down ? 6 : 2.5));
+    t.fall += ((t.down ? 1 : 0) - t.fall) * Math.min(1, dt * (t.down ? 6 : 2.5));
   }
 
   private grow(world: World, rng: () => number) {
     const plant = (x: number, z: number, size: number, tile: number, kind: number) => ({
+      down: false,
       duck: 0,
       fall: 0,
       kind,
@@ -572,6 +593,15 @@ export class Ground {
           kindAt(p.x, p.y, rng()),
         ),
       );
+
+    for (const [tile, grown] of world.field.brush.entries()) {
+      if (grown === 1) {
+        const [x, z] = [(tile % GRID) + 0.5, Math.floor(tile / GRID) + 0.5];
+        const off = () => (rng() - 0.5) * 0.24;
+        const kind = BUSH + (rng() < 0.5 ? 1 : 0);
+        this.leafy.push(plant(x + off(), z + off(), 0.98 + rng() * 0.24, tile, kind));
+      }
+    }
 
     for (let i = 0; i < 300; i += 1) {
       const along = rng() * (GRID + 20) - 10;
@@ -818,7 +848,7 @@ export class Ground {
       toadstools(),
       this.paint,
       this.leafy
-        .filter((t, i) => t.tile >= 0 && i % 7 === 0)
+        .filter((t, i) => t.tile >= 0 && t.kind < BUSH && i % 7 === 0)
         .map((t) => ({ size: 0.7, turn: spin(), x: t.x + 0.45, z: t.z + 0.6 })),
     );
   }

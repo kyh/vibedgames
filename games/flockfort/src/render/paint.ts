@@ -82,6 +82,8 @@ export const world = {
   uGrain: { value: grain() },
   uMist: { value: new THREE.Texture() },
   uNight: { value: 0 },
+  /** 1 while a team looks on through the fog of war, 0 when all is shown. */
+  uVeil: { value: 0 },
 };
 
 /** Night falls over every painted surface, warm round the lights given (x, y, reach). */
@@ -105,11 +107,12 @@ const CALM = {
   uGlow: world.uGlow.value.map(() => new THREE.Vector3()),
   uMist: clear,
   uNight: 0,
+  uVeil: 0,
 };
 
 /** Run `draw` with the painted surfaces in clear daylight, out of the field's fog and night. */
 export const indoors = <T>(draw: () => T) => {
-  const { uBlend, uClock, uFocus, uGlow, uMist, uNight } = world;
+  const { uBlend, uClock, uFocus, uGlow, uMist, uNight, uVeil } = world;
 
   const outside = {
     uBlend: uBlend.value,
@@ -118,6 +121,7 @@ export const indoors = <T>(draw: () => T) => {
     uGlow: uGlow.value,
     uMist: uMist.value,
     uNight: uNight.value,
+    uVeil: uVeil.value,
   };
 
   const weather = (now: typeof outside) => {
@@ -127,6 +131,7 @@ export const indoors = <T>(draw: () => T) => {
     uGlow.value = now.uGlow;
     uMist.value = now.uMist;
     uNight.value = now.uNight;
+    uVeil.value = now.uVeil;
   };
 
   weather(CALM);
@@ -145,6 +150,7 @@ export const ATMOSPHERE = `
   uniform float uClock;
   uniform float uNight;
   uniform float uBlend;
+  uniform float uVeil;
   uniform vec3 uGlow[${GLOWS}];
   uniform vec3 uFocus;
   uniform float uKeep;
@@ -207,13 +213,19 @@ export const ATMOSPHERE = `
     vec2 beyond = max(abs(field - 0.5) - 0.5, 0.0) * ${GRID}.0;
     float ragged = (texture2D(uGrain, foot * 0.1).g - 0.5) * 0.42 + (texture2D(uGrain, foot * vec2(0.085, 0.1)).b - 0.5) * 0.2;
     vec4 fog = texture2D(uMist, field);
-    float seen = mix(smoothstep(0.47, 0.51, fog.r + ragged), smoothstep(0.47, 0.51, fog.b + ragged), uBlend);
-    seen = mix(seen, 0.55, smoothstep(0.0, 2.0, max(beyond.x, beyond.y)));
+    float off = max(beyond.x, beyond.y);
+    float seen = mix(smoothstep(0.38, 0.6, fog.r + ragged * 0.7), smoothstep(0.38, 0.6, fog.b + ragged * 0.7), uBlend);
+    seen = max(seen * (1.0 - smoothstep(0.0, 1.5, off)), step(0.4, uKeep));
+    float met = smoothstep(0.16, 0.66, fog.a + ragged) * (1.0 - smoothstep(4.0, 14.0, off));
     grey = dot(tone, vec3(0.3, 0.6, 0.1));
+    vec3 past = mix(vec3(grey), tone, 0.5 - 0.15 * uNight) * mix(vec3(0.2, 0.23, 0.36), vec3(0.24, 0.26, 0.32), uNight);
+    past *= 1.0 + smoothstep(0.16, 0.02, grey) * (1.0 - uNight);
+    vec3 never = vec3(0.007, 0.005, 0.017) + vec3(0.02, 0.022, 0.042) * min(grey, 0.5) * (1.0 - 0.6 * uNight);
+    vec3 veiled = mix(mix(never, past, met), tone, seen);
     float sandy = smoothstep(-0.04, 0.14, tone.r - tone.g);
     vec3 gone = mix(vec3(0.44, 0.62, 0.82), vec3(0.66, 0.58, 0.78), sandy);
     vec3 lost = max(mix(tone, vec3(grey), -0.06), 0.0) * mix(gone, vec3(0.5, 0.5, 0.62), uNight);
-    return mix(lost, tone, seen);
+    return mix(mix(tone, lost, 0.45 * smoothstep(0.0, 2.0, off)), veiled, uVeil);
   }`;
 
 export interface Finish {
@@ -350,6 +362,31 @@ export const FIELD: Finish = { keep: 0.16, whole: true };
 export const inkWidth = { value: 1 / 540 };
 
 const INK = 2.4;
+const TRACE = 4.2;
+
+const TRACED = 2;
+
+const swollen = (wide: number, near: number) => `
+  varying vec3 vAt;
+  varying vec3 vOut;
+  varying vec3 vEye;
+  uniform float uWide;
+  void main() {
+    vec4 at = modelMatrix * vec4(position, 1.0);
+    vAt = at.xyz;
+    vec4 seen = viewMatrix * at;
+    vec4 clip = projectionMatrix * seen;
+    vec3 out3 = normalize(normalMatrix * normal);
+    vOut = out3;
+    vEye = -seen.xyz;
+    vec2 push = normalize(out3.xy + vec2(0.00001));
+    float aspect = projectionMatrix[1][1] / projectionMatrix[0][0];
+    clip.xy += push * vec2(1.0 / aspect, 1.0) * uWide * ${f(wide)} * clip.w * min(1.0, length(out3.xy) * 1.6);
+    vec4 drawn = projectionMatrix * vec4(seen.xy, seen.z + ${f(near)}, 1.0);
+    float close = clamp(31.0 / max(1.0, -seen.z), 1.0, 2.2);
+    clip.z = (drawn.z / drawn.w + 0.0022 * close * close) * clip.w;
+    gl_Position = clip;
+  }`;
 
 /** The ink line round the cast: the same body again, inside out and a little larger. */
 export const inked = (color: string, near = 0) =>
@@ -374,25 +411,41 @@ export const inked = (color: string, near = 0) =>
       uInk: { value: new THREE.Color(color) },
       uWide: inkWidth,
     },
-    vertexShader: `
-      varying vec3 vAt;
-      varying vec3 vOut;
-      varying vec3 vEye;
-      uniform float uWide;
+    vertexShader: swollen(INK, near),
+  });
+
+/** The line round someone behind a tree: drawn only where the tree covers them, and never inside the body. */
+export const traced = (color: string, near = 0) => {
+  const material = new THREE.ShaderMaterial({
+    depthFunc: THREE.GreaterDepth,
+    depthWrite: false,
+    fragmentShader: `
+      uniform vec3 uInk;
       void main() {
-        vec4 at = modelMatrix * vec4(position, 1.0);
-        vAt = at.xyz;
-        vec4 seen = viewMatrix * at;
-        vec4 clip = projectionMatrix * seen;
-        vec3 out3 = normalize(normalMatrix * normal);
-        vOut = out3;
-        vEye = -seen.xyz;
-        vec2 push = normalize(out3.xy + vec2(0.00001));
-        float aspect = projectionMatrix[1][1] / projectionMatrix[0][0];
-        clip.xy += push * vec2(1.0 / aspect, 1.0) * uWide * ${f(INK)} * clip.w * min(1.0, length(out3.xy) * 1.6);
-        vec4 drawn = projectionMatrix * vec4(seen.xy, seen.z + ${f(near)}, 1.0);
-        float close = clamp(31.0 / max(1.0, -seen.z), 1.0, 2.2);
-        clip.z = (drawn.z / drawn.w + 0.0022 * close * close) * clip.w;
-        gl_Position = clip;
+        gl_FragColor = vec4(uInk, 1.0);
+        #include <colorspace_fragment>
       }`,
+    side: THREE.BackSide,
+    uniforms: { uInk: { value: new THREE.Color(color) }, uWide: inkWidth },
+    vertexShader: swollen(TRACE, near),
+  });
+
+  return Object.assign(material, {
+    stencilFunc: THREE.NotEqualStencilFunc,
+    stencilFuncMask: TRACED,
+    stencilRef: TRACED,
+    stencilWrite: true,
+    stencilWriteMask: 0,
+  });
+};
+
+/** Marks where a body is, seen or not, so that its traced line stays outside it. */
+export const tracing = () =>
+  Object.assign(new THREE.MeshBasicMaterial({ colorWrite: false }), {
+    depthTest: false,
+    depthWrite: false,
+    stencilRef: TRACED,
+    stencilWrite: true,
+    stencilWriteMask: TRACED,
+    stencilZPass: THREE.ReplaceStencilOp,
   });

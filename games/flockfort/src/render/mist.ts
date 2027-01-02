@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
 import { GRID, PIECES } from "../shared/constants.ts";
-import { PEN, at } from "../sim/map.ts";
-import { clearLine, eyesOf } from "../sim/sight.ts";
+import { COVER, PEN, at } from "../sim/map.ts";
+import { clearLine, eyesOf, inBush } from "../sim/sight.ts";
 import type { Eye } from "../sim/sight.ts";
 import type { Team, World } from "../sim/world.ts";
 import { world as painted } from "./paint.ts";
@@ -27,12 +27,19 @@ const SCRAP = 5;
 const STEP = 0.32;
 const HOLD = 0.55;
 
-/** The viewer team's sight, tile by tile. What is drawn cross-fades between looks, never snaps. */
+/** The viewer team's sight, tile by tile: in sight, seen before, or never seen. What is drawn cross-fades between looks, never snaps. */
 export class Mist {
   readonly seen = new Uint8Array(GRID * GRID).fill(1);
+  /** What is drawn lit: what is in sight, and the bushes there that may hide someone. */
+  readonly lit = new Uint8Array(GRID * GRID).fill(1);
+  /** What the team has laid eyes on this round: drawn dim once out of sight, and dark before. */
+  readonly met = new Uint8Array(GRID * GRID);
+  /** Whether the viewer always knows how its side's pieces stand, seen or not. */
+  live = true;
   private readonly lastSeen = new Float64Array(GRID * GRID).fill(-9);
   private readonly soft = new Float32Array(GRID * GRID).fill(1);
   private readonly shown = new Uint8Array(GRID * GRID).fill(1);
+  private readonly softMet = new Float32Array(GRID * GRID);
   private readonly trod = new Float32Array(GRID * GRID);
   private readonly worn = new Float32Array(GRID * GRID);
   private wornAt = 0;
@@ -42,19 +49,24 @@ export class Mist {
 
   reset() {
     this.found.clear();
+    this.met.fill(0);
     this.nextAt = 0;
     this.stepAt = -9;
     this.lastSeen.fill(-9);
   }
 
   update(world: World, team: Team | null, now: number, extra: { x: number; y: number } | null) {
+    this.live = team !== "wolf";
+    painted.uVeil.value = team === null ? 0 : 1;
+
     if (now >= this.nextAt || this.nextAt > now + 1) {
       this.nextAt = now + 0.1;
       this.cast(world, team, now, extra);
 
       for (let i = 0; i < this.seen.length; i += 1) {
-        if (this.seen[i] === 1) {
+        if (this.lit[i] === 1) {
           this.lastSeen[i] = now;
+          this.met[i] = 1;
         }
       }
     }
@@ -95,18 +107,20 @@ export class Mist {
   private advance(world: World, now: number, fresh: boolean) {
     this.tidy(now);
     this.tread(world);
-    this.soften();
+    Mist.soften(this.shown, this.soft);
+    Mist.soften(this.met, this.softMet);
 
     for (let i = 0; i < this.soft.length; i += 1) {
       const next = Math.round((this.soft[i] ?? 0) * 255);
       data[i * 4] = fresh ? next : (data[i * 4 + 2] ?? 0);
       data[i * 4 + 2] = next;
+      data[i * 4 + 3] = Math.round((this.softMet[i] ?? 0) * 255);
     }
 
     texture.needsUpdate = true;
   }
 
-  private soften() {
+  private static soften(from: Uint8Array, into: Float32Array) {
     for (let y = 0; y < GRID; y += 1) {
       for (let x = 0; x < GRID; x += 1) {
         let sum = 0;
@@ -115,11 +129,11 @@ export class Mist {
           for (let i = -1; i <= 1; i += 1) {
             const cx = Math.min(GRID - 1, Math.max(0, x + i));
             const cy = Math.min(GRID - 1, Math.max(0, y + j));
-            sum += (this.shown[at(cx, cy)] ?? 0) * (i === 0 ? 2 : 1) * (j === 0 ? 2 : 1);
+            sum += (from[at(cx, cy)] ?? 0) * (i === 0 ? 2 : 1) * (j === 0 ? 2 : 1);
           }
         }
 
-        this.soft[at(x, y)] = sum / 16;
+        into[at(x, y)] = sum / 16;
       }
     }
   }
@@ -202,14 +216,17 @@ export class Mist {
   ) {
     if (team === null) {
       this.seen.fill(1);
+      this.lit.fill(1);
 
       return;
     }
 
     this.seen.fill(0);
+    this.lit.fill(0);
 
     for (let row = PEN.y0; row < PEN.y1; row += 1) {
       this.seen.fill(1, at(PEN.x0, row), at(PEN.x1, row));
+      this.lit.fill(1, at(PEN.x0, row), at(PEN.x1, row));
     }
 
     const eyes = eyesOf(world, team, now);
@@ -220,6 +237,35 @@ export class Mist {
 
     for (const eye of eyes) {
       this.look(world, eye);
+    }
+
+    this.lightTrees(world);
+  }
+
+  private lightTrees(world: World) {
+    const { level } = world.field.relief;
+    const bright: number[] = [];
+
+    for (let y = 1; y < GRID - 1; y += 1) {
+      for (let x = 1; x < GRID - 1; x += 1) {
+        const i = at(x, y);
+
+        if (this.lit[i] === 1 || world.coverAt(x, y) !== COVER.solid) {
+          continue;
+        }
+
+        const beside = [i - 1, i + 1, i - GRID, i + GRID].some(
+          (j) => this.seen[j] === 1 && level[j] === level[i],
+        );
+
+        if (beside) {
+          bright.push(i);
+        }
+      }
+    }
+
+    for (const i of bright) {
+      this.lit[i] = 1;
     }
   }
 
@@ -234,7 +280,8 @@ export class Mist {
           Math.hypot(x + 0.5 - eye.x, y + 0.5 - eye.y) < eye.r &&
           clearLine(world, eye, x + 0.5, y + 0.5)
         ) {
-          this.seen[at(x, y)] = 1;
+          this.lit[at(x, y)] = 1;
+          this.seen[at(x, y)] = inBush(world, eye, x + 0.5, y + 0.5) ? 0 : 1;
         }
       }
     }

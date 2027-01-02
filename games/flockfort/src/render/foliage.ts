@@ -33,6 +33,8 @@ interface Lump {
   y: number;
   z: number;
   r: number;
+  /** Cut from fewer faces. */
+  plain?: boolean;
 }
 
 const TUFTS = 26;
@@ -115,7 +117,7 @@ export const crown = (lumps: Lump[], hue: number, leaves: number, size: number, 
   const up = new THREE.Vector3(0, 1, 0);
 
   for (const l of lumps) {
-    const mass = smoothed(new THREE.IcosahedronGeometry(1, IS_TOUCH ? 2 : 3));
+    const mass = smoothed(new THREE.IcosahedronGeometry(1, IS_TOUCH || l.plain === true ? 2 : 3));
     const at = mass.getAttribute("position");
 
     for (let i = 0; i < at.count; i += 1) {
@@ -350,20 +352,45 @@ export const tree = (build: number, hue: number) =>
 /** A fir: three skirts of needles, each over the next. */
 export const fir = (hue: number) => weld([...trunk(), spire(hue)]);
 
-export const bush = (hue: number) =>
-  weld([
-    crown(
-      [
-        { r: 0.56, x: 0, y: 0.42, z: 0 },
-        { r: 0.42, x: -0.56, y: 0.3, z: 0.12 },
-        { r: 0.44, x: 0.54, y: 0.32, z: 0.06 },
-      ],
-      hue,
-      260,
-      0.18,
-      31,
-    ),
+const BUSHES: Lump[][] = [
+  [
+    { plain: true, r: 0.52, x: 0, y: 0.44, z: 0 },
+    { plain: true, r: 0.4, x: -0.44, y: 0.3, z: 0.14 },
+    { plain: true, r: 0.42, x: 0.42, y: 0.32, z: 0.1 },
+  ],
+  [
+    { plain: true, r: 0.46, x: -0.2, y: 0.5, z: -0.04 },
+    { plain: true, r: 0.46, x: 0.3, y: 0.38, z: 0.02 },
+    { plain: true, r: 0.36, x: -0.1, y: 0.26, z: 0.4 },
+  ],
+];
+
+const BUSH_TONES = ["#14564f", "#23805a", "#4fab62"] as const;
+const BERRIES = 9;
+
+/** A berry bush a tile wide, low and round with no trunk, the same in every season: the one thing to hide in. */
+export const bush = (build: number) => {
+  const lumps = BUSHES[build] ?? [];
+
+  const berries = lumps.flatMap(({ r, x, y, z }, n) =>
+    Array.from({ length: BERRIES }, (_, i) => {
+      const a = i * 2.39996 + n * 1.7 + build;
+      const up = 0.16 + (i / BERRIES) * 0.78;
+      const out = Math.sqrt(1 - up * up) * r * 1.06;
+
+      return part(ball(0.075 + (i % 3) * 0.014, 6), i % 4 ? "#f0476a" : "#ff8b7a", {
+        at: [x + Math.cos(a) * out, y + up * r * 1.02, z + Math.sin(a) * out],
+        wash: 0.2,
+      });
+    }),
+  );
+
+  return weld([
+    leafy(crown(lumps, 0, 170, 0.2, 31 + build * 9), BUSH_TONES),
+    ...berries,
+    skirt(0.62, 18),
   ]);
+};
 
 const blades = (
   spots: { x: number; z: number; h: number; lean: number }[],

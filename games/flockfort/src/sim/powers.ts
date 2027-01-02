@@ -34,7 +34,7 @@ export const pupsOf = (world: World, unit: Unit) =>
 const slam = (world: World, unit: Unit, rank: number, now: number) => {
   world.after(now + 0.26, (then) => {
     for (const p of world.piecesNear(unit.x, unit.y, SLAM_WIDE)) {
-      world.damage(p, by([45, 75, 110], rank), unit, then);
+      world.damage(p, by([1, 1, 2], rank), unit, then);
       p.crackedUntil = then + CRACK_TIME;
     }
 
@@ -74,7 +74,7 @@ const inTheWay = (world: World, unit: Unit, x: number, y: number) => {
 
 const charge = (world: World, unit: Unit, rank: number, now: number, aim: Aim) => {
   const a = Math.atan2(aim.y - unit.y, aim.x - unit.x);
-  const force = by([126, 190, 280], rank);
+  const force = by([2, 3, 4], rank);
   const broken = new Set<number>();
   const felled = new Set<number>();
   const start = { x: unit.x, y: unit.y };
@@ -167,7 +167,7 @@ const quake = (world: World, unit: Unit, rank: number, now: number, aim: Aim) =>
     const a = i * 2.4;
     const r = Math.sqrt((i + 0.4) / count) * 7.4;
     world.drop(unit, spot.x + Math.cos(a) * r, spot.y + Math.sin(a) * r, now + 0.75 + i * 0.16, {
-      hurt: 170,
+      hurt: 2,
       wide: 2.6,
     });
   }

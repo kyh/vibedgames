@@ -34,7 +34,7 @@ import {
   tripped,
   wail,
 } from "./motion.ts";
-import { finish, inked, painted } from "./paint.ts";
+import { finish, inked, painted, traced, tracing } from "./paint.ts";
 import { PAINT, coat } from "./palette.ts";
 import { footing, lean, nearStairs } from "./lie.ts";
 import { smoothed } from "./shapes.ts";
@@ -119,6 +119,14 @@ const { uFade } = ghostInk.uniforms;
 if (uFade) {
   uFade.value = 0.75;
 }
+
+const traceMask = tracing();
+
+const traceLines = {
+  foe: traced(FOE, NEAR),
+  friend: traced(FRIEND, NEAR),
+  own: traced("#ffffff", NEAR),
+};
 
 const STILL = { crouch: 0, slump: 0, sway: 0, up: 0 };
 const NONE = { crouch: 0, up: 0 };
@@ -249,6 +257,8 @@ export class Actor {
   private readonly whole: Puppet;
   private readonly shorn: Puppet | null;
   private readonly masks: THREE.Mesh[] = [];
+  private readonly traces: THREE.Mesh[] = [];
+  private behind = false;
   private readonly meshes: { mesh: THREE.Mesh; role: "skin" | "ink" | "face" }[] = [];
   private readonly squash = new Spring(260, 27);
   private readonly earLag = new Spring(210, 13);
@@ -427,6 +437,17 @@ export class Actor {
     edge.renderOrder = 1;
     into.add(edge);
     this.meshes.push({ mesh: edge, role: "ink" });
+    const inner = new THREE.Mesh(geometry, traceMask);
+    inner.renderOrder = -1;
+    const friend = this.foe ? traceLines.foe : traceLines.friend;
+    const outer = new THREE.Mesh(outline(line), this.own ? traceLines.own : friend);
+    outer.renderOrder = -0.5;
+
+    for (const trace of [inner, outer]) {
+      trace.visible = false;
+      into.add(trace);
+      this.traces.push(trace);
+    }
 
     return mesh;
   }
@@ -476,6 +497,19 @@ export class Actor {
     };
 
     return puppet;
+  }
+
+  /** Show the line round it where trees cover it, unless it is a cloaked foe's. */
+  trace(covered: boolean) {
+    const on = covered && !(this.foe && this.faint);
+
+    if (on !== this.behind) {
+      this.behind = on;
+
+      for (const mesh of this.traces) {
+        mesh.visible = on;
+      }
+    }
   }
 
   /** Hold still for a portrait: no ring, no name, glad to be there. */
