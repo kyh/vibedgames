@@ -54,6 +54,8 @@ const directions = new Set([
 
 const boundPitch = (value: number) => Math.min(1.48, Math.max(-1.48, value));
 
+const STICK_HINT_DRAG = 0.25;
+
 interface Finger {
   id: number;
   x: number;
@@ -76,6 +78,7 @@ export class Controller {
   private shooting: number | null = null;
   private aiming: Finger | null = null;
   private moving: Finger | null = null;
+  private home = { x: 0, y: 0 };
   private forward = 0;
   private right = 0;
 
@@ -215,20 +218,39 @@ export class Controller {
 
   private beginMove(finger: Finger) {
     const rect = this.stick.getBoundingClientRect();
-    const x = rect.x + rect.width / 2;
-    const y = rect.y + rect.height / 2;
+    this.home = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    this.moving = finger;
+    this.stick.classList.add("held");
+    this.placeStick(finger);
+  }
 
-    if (Math.hypot(finger.x - x, finger.y - y) < rect.width * 0.55) {
-      this.moving = { id: finger.id, x, y };
-      this.pushStick(finger.x - x, finger.y - y);
-    } else {
-      this.moving = finger;
-      this.stick.style.transform = `translate(${finger.x - x}px,${finger.y - y}px)`;
+  private placeStick({ x, y }: { x: number; y: number }) {
+    this.stick.style.transform = `translate(${x - this.home.x}px,${y - this.home.y}px)`;
+  }
+
+  private stickRadius() {
+    return Math.max(1, this.stick.clientWidth * 0.36);
+  }
+
+  private dragStick(base: Finger, x: number, y: number) {
+    const radius = this.stickRadius();
+    const distance = Math.hypot(x - base.x, y - base.y);
+
+    if (distance > radius) {
+      base.x += (x - base.x) * (1 - radius / distance);
+      base.y += (y - base.y) * (1 - radius / distance);
+      this.placeStick(base);
     }
+
+    if (distance > radius * STICK_HINT_DRAG) {
+      this.stick.classList.add("used");
+    }
+
+    this.pushStick(x - base.x, y - base.y);
   }
 
   private pushStick(dx: number, dy: number) {
-    const radius = Math.max(1, this.stick.clientWidth * 0.36);
+    const radius = this.stickRadius();
     const norm = Math.max(radius, Math.hypot(dx, dy));
     this.right = dx / norm;
     this.forward = -dy / norm;
@@ -240,7 +262,7 @@ export class Controller {
 
   private pointerMove(e: PointerEvent) {
     if (this.moving?.id === e.pointerId) {
-      this.pushStick(e.clientX - this.moving.x, e.clientY - this.moving.y);
+      this.dragStick(this.moving, e.clientX, e.clientY);
     }
 
     if (this.aiming?.id === e.pointerId) {
@@ -263,6 +285,7 @@ export class Controller {
     if (this.moving?.id === id) {
       this.moving = null;
       this.pushStick(0, 0);
+      this.stick.classList.remove("held");
       this.stick.style.transform = "";
     }
   }

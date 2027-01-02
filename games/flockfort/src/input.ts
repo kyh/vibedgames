@@ -152,8 +152,7 @@ export class Input {
     this.touch = attachDomGamepad({
       buttons: [{ id: "tap" }],
       render: { tint: "#fff3d6" },
-      stick: { deadZone: 8, radius: 54 },
-      visible: "touch",
+      stick: { deadZone: 8, hint: false, radius: 54 },
     });
   }
 

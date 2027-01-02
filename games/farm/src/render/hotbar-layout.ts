@@ -1,3 +1,4 @@
+import type { Viewport } from "@vibedgames/gamepad/phaser";
 import { HOTBAR } from "../systems/inventory.ts";
 
 const MIN_TAP = 44;
@@ -35,5 +36,16 @@ export const hotbarGrid = (avail: number, maxSlot: number, pad: number) => {
     perRow,
     rows: Math.ceil(HOTBAR / perRow),
     slot: Math.min(maxSlot, sizeFor(perRow)),
+  };
+};
+
+/** Where the movement stick shows before its first use: above the hotbar and,
+ *  on a wide screen, right of the menu buttons. */
+export const stickHint = ({ width, height, inset }: Viewport) => {
+  const { slot, rows } = hotbarGrid(width - inset.left - inset.right - 24, 48, 4);
+
+  return {
+    x: inset.left + (height > width ? 100 : 178),
+    y: height - inset.bottom - rows * (slot + 4) - 88,
   };
 };

@@ -395,6 +395,9 @@ body.touch #super .core {
   top: 0;
   left: 0;
 }
+.stick.used {
+  opacity: 0;
+}
 .stick.on {
   opacity: 0.95;
 }

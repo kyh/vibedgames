@@ -907,6 +907,7 @@ export class Game {
 
   private driveMe(world: World, now: number, dt: number, host: boolean) {
     const { me } = this;
+    this.input.setTouchVisible(this.started && me?.alive === true);
 
     if (!me) {
       this.input.read();

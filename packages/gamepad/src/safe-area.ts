@@ -52,8 +52,5 @@ export const preShow = (policy: VisibilityPolicy) => {
     return false;
   }
 
-  return (
-    typeof window !== "undefined" &&
-    (window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window)
-  );
+  return typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 };

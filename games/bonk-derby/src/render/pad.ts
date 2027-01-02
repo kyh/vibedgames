@@ -13,7 +13,7 @@ export interface PadSpot {
   radius: number;
 }
 
-/** The thumb stick while a thumb is on it. */
+/** The thumb stick under a thumb, or the faint hint of it before first use. */
 export interface PadStick {
   x: number;
   y: number;
@@ -21,6 +21,7 @@ export interface PadStick {
   knobX: number;
   knobY: number;
   knobRadius: number;
+  active: boolean;
 }
 
 /** Where the touch controls sit. Null docks the cluster at the foot of the page. */
@@ -194,8 +195,15 @@ export class PadView {
 
   private drawStick(stick: PadStick | null, unit: number) {
     if (stick) {
-      this.base.ring(Math.round((stick.radius * 2) / unit), INK, 26, "base");
-      this.knob.ring(Math.round((stick.knobRadius * 2) / unit), this.tint, 150, this.tintKey);
+      const fade = stick.active ? 1 : 0.5;
+      const key = stick.active ? "held" : "hint";
+      this.base.ring(Math.round((stick.radius * 2) / unit), INK, 26 * fade, key);
+      this.knob.ring(
+        Math.round((stick.knobRadius * 2) / unit),
+        this.tint,
+        150 * fade,
+        `${this.tintKey}:${key}`,
+      );
       this.base.place(stick.x, stick.y, unit, true);
       this.knob.place(stick.knobX, stick.knobY, unit, true);
     } else {

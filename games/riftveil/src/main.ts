@@ -853,6 +853,7 @@ const readController = (dt: number) => {
 };
 
 const controls: (dt: number) => Input = (dt) => {
+  pad.setVisible(playing && !paused);
   pad.update();
   readController(dt);
   const stick = pad.getStick();

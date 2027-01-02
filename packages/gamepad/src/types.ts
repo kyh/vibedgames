@@ -21,11 +21,13 @@ export interface Viewport {
   inset: Inset;
 }
 
-/** When the overlay is shown: after the first touch (default), pre-shown on
- *  coarse-pointer devices so buttons are discoverable, or always. */
+/** When the overlay is shown: pre-shown on coarse-pointer devices so the stick
+ *  and buttons are discoverable (default), after the first touch, or always. */
 export type VisibilityPolicy = "touch" | "coarse" | "always";
 
-/** Tuning for the floating analog stick. All distances are screen-space px. */
+/** Tuning for the floating analog stick. It appears where the thumb lands, and
+ *  past its edge the base slides along with the thumb, so turning back is always
+ *  a short move. All distances are screen-space px. */
 export interface StickOptions {
   /** Drag distance from the anchor that maps to full magnitude (1.0). */
   radius?: number;
@@ -41,6 +43,13 @@ export interface StickOptions {
    * movement input. Default: anywhere.
    */
   region?: (point: Vec2, viewport: Viewport) => boolean;
+  /** Keep the base where the thumb landed instead of sliding it along.
+   *  Default false. */
+  locked?: boolean;
+  /** Where a faint stick is drawn until the player first drags it, so they can
+   *  see it exists; after that it shows only under a thumb. Default: the
+   *  bottom-left corner, clear of the safe area. `false` draws no hint. */
+  hint?: false | ((viewport: Viewport) => Vec2);
 }
 
 /** A button on the virtual gamepad. */
@@ -108,7 +117,8 @@ export interface VirtualGamepadOptions {
 export interface StickState {
   /** A finger is on the stick. */
   active: boolean;
-  /** Where the finger first landed. */
+  /** Centre of the stick's base: where the finger landed, moved along when the
+   *  thumb went past the edge (see `StickOptions.locked`). */
   anchorX: number;
   anchorY: number;
   /** Current finger position. */
@@ -117,7 +127,7 @@ export interface StickState {
   /** Current minus anchor. */
   dx: number;
   dy: number;
-  /** Raw drag distance from the anchor (un-clamped). */
+  /** Drag distance from the anchor: `radius` at most, unless `locked`. */
   distance: number;
   /** Drag heading in radians (`atan2(dy, dx)`, screen-space y-down); 0 idle. */
   angle: number;
@@ -125,13 +135,25 @@ export interface StickState {
   magnitude: number;
   /** Drag is within the dead zone — don't re-aim or thrust this frame. */
   inDeadZone: boolean;
+  /** The steadied direction `stickDirection4` reads. */
+  dir4: Dir4 | null;
+  /** The steadied direction `stickDirection8` reads. */
+  dir8: Dir8 | null;
 }
 
-/** Resolved stick tuning (defaults applied), for renderers. */
-export interface StickGeometry {
+/** Where and how large to draw the stick, for renderers. */
+export interface StickLayout {
+  /** Centre of the base. */
+  x: number;
+  y: number;
   radius: number;
   deadZone: number;
+  /** Centre of the knob, kept inside the base. */
+  knobX: number;
+  knobY: number;
   knobRadius: number;
+  /** A thumb holds it. False means this is the hint: draw it fainter. */
+  active: boolean;
 }
 
 /** Resolved button geometry + state, for renderers. */

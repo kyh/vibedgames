@@ -48,14 +48,6 @@
   visibility: hidden;
 }
 
-#touch .driver {
-  --paint: #267cde;
-  --rim: #a0e9ff;
-}
-#touch .away {
-  --paint: #d94731;
-  --rim: #ffcb9e;
-}
 #touch .vg-btn,
 #touch .vg-stick-base,
 #touch .vg-stick-knob {
@@ -85,26 +77,6 @@
   content: attr(data-id);
   font-size: 10px;
 }
-@media (pointer: coarse) {
-  #touch .driver:not(.moving)::before {
-    content: "";
-    position: absolute;
-    left: calc(max(15px, env(safe-area-inset-left)) + 6px);
-    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 8px);
-    width: 80px;
-    height: 80px;
-    border-radius: 50%;
-    border: 2px solid #deefff77;
-    background: radial-gradient(circle, var(--paint) 0 31%, var(--rim) 32% 35%, #04143188 36%);
-    opacity: 0.65;
-  }
-  .embedded #touch .home:not(.moving)::before {
-    bottom: max(58px, env(safe-area-inset-bottom));
-  }
-  #touch .away:not(.moving)::before {
-    left: calc(50% + 18px);
-  }
-}
 @media (orientation: portrait) {
   #touch .away .vg-btn {
     flex-direction: column-reverse;
@@ -112,8 +84,5 @@
   #touch .away .vg-btn::after,
   #touch .away .vg-btn::before {
     rotate: 180deg;
-  }
-  #touch .away:not(.moving)::before {
-    inset: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) auto auto;
   }
 }

@@ -45,6 +45,13 @@ export const touchPad = (touch: HTMLElement, field: HTMLElement, team: Team, jum
     root,
     stick: {
       deadZone: 5,
+      hint: ({ width, height, inset }) =>
+        facing(team, width, height) === -1
+          ? { x: width - inset.right - 70, y: inset.top + 70 }
+          : {
+              x: (team === 1 ? width / 2 : inset.left) + 70,
+              y: height - (root.closest(".embedded") ? 98 : inset.bottom + 70),
+            },
       knobRadius: 21,
       radius: 42,
       region: ({ x, y }, { width, height }) => {
@@ -76,7 +83,6 @@ export const touchPad = (touch: HTMLElement, field: HTMLElement, team: Team, jum
     update() {
       if (enabled) {
         pad.update();
-        root.classList.toggle("moving", pad.getStick().active);
       }
     },
     read() {
