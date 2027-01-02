@@ -101,7 +101,7 @@ vg playtest run --url 'https://my-game.vibedgames.com/?test=1' --json        # t
 vg playtest run --where cloud --build dist --out shot.png   # no browser here: Vibedgames plays the build on its servers
 ```
 
-It looks before it plays: an uncaught error or a screen that stays blank fails the run there, before the model is asked anything. `--out shot.png` keeps the picture it looked at.
+It looks before it plays: an uncaught error or a screen that stays blank fails the run there, before the model is asked anything. `--out shot.png` keeps the picture it looked at. A heavy 3D scene on a machine with no GPU can be too slow to photograph: the run then plays on and warns that a blank screen was not ruled out.
 
 With no shell, use the hosted tool. Pack the build with `tar -czf game.tgz -C dist .` so `index.html` is at the archive root, call `generate_upload`, PUT the archive to `uploadUrl` with the returned headers and pass `fileUrl` as `archive_url` to `playtest_run` (`args: ["--out", "shot.png", "--json"]`). Follow the returned `job_id` with `job_status`.
 
