@@ -314,18 +314,17 @@ def loft(
 SHOULDER = 0.25  # how high a flare's top rises above its rim at most, as a share of its radius
 
 
-def flare(name, neck, rim, top, material=None, swell=0.2, on=None, **more):
+def flare(name, neck, rim, top, material=None, swell=0.5, **more):
     """Cloth that opens out from a band in nearly straight sides to a shoulder, and turns over it to
     a nearly flat top: a chef's hat, a beret. Folds run up to the shoulder and notch the outline,
     where a dome would pull them together in the middle.
 
     neck: the cut along the band's top edge, a few millimetres wider than the band. The cloth tucks
-    in under it, so the edge is clean all round. rim: the cut at the shoulder, as wide as the widest
-    points in the pictures, and as high as each side stays near that width: read it in the side
-    picture, where a hat that leans back has its front shoulder close to the top and its back one
-    well below. top: the height of the highest point. Where that leaves a dome above the rim, the
-    rim moves up. swell: how the sides open, from 0 a straight cone to 1 a ball. on: cuts between
-    neck and rim, where the drawn sides are not that simple.
+    in under it, so the edge is clean all round. rim: the cut at the shoulder, where the sides turn
+    in over the top, as wide as the widest points in the pictures. A hat that leans back has its
+    front shoulder close to the top and its back one well below: read both in the side picture. top:
+    the height of the highest point. Where that leaves a dome above the rim, the rim moves up.
+    swell: how the sides open, from 0 a straight cone to 1 a ball.
     The rest as in `loft`.
     """
     neck, rim = (np.array(cut, float) for cut in (neck, rim))
@@ -340,17 +339,10 @@ def flare(name, neck, rim, top, material=None, swell=0.2, on=None, **more):
     tucked[1:] *= 0.88
     tucked[0] -= up * 0.06 * np.linalg.norm(neck[1:], axis=1).min()
     sides = [tucked]
-    drawn = np.array([neck, *(on or []), rim], float)
-    high = (drawn[:, 0] - neck[0]) @ up
-    if (np.diff(high) <= 0).any():
-        raise ValueError(f"{name}: give the cuts of `on` from the neck up to the rim")
     for share in (0, 0.15, 0.35, 0.6, 0.85, 1):
         out = (1 - swell) * share + swell * math.sin(share * math.pi / 2)
         cut = neck + (rim - neck) * share
         cut[1:] = neck[1:] + (rim[1:] - neck[1:]) * out
-        if on:
-            cut = _curve(high, drawn.reshape(len(drawn), -1), np.array([share * high[-1]]))
-            cut = cut.reshape(3, 3)
         sides.append(cut)
     for attempt in range(3):  # folds and a leaning rim take some of the height
         over = float(np.clip(over, 0.1 * wide.min(), 0.6 * wide.min()))
@@ -360,7 +352,24 @@ def flare(name, neck, rim, top, material=None, swell=0.2, on=None, **more):
             cut[0] += up * over * math.sin(turn)
             cut[1:] *= (1 - over * (1 - math.cos(turn)) / wide)[:, None]
             cuts.append(cut)
-        o = loft(name, cuts, material, **{"ends": (0, 0.12), **more})
+        end = len(sides) - 1
+        given = {"ends": (0, 0.12), **more}
+        if more.get("wave"):
+            # Creases start above the band, or its edge looks torn, and end past the shoulder, since
+            # meeting in the middle they make a pumpkin. No two are as deep, or it is a fluted cup.
+            heights = _lengths(np.array([cut[0] for cut in cuts]))
+            stops = heights[1] / heights[-1], heights[end] / heights[-1]
+
+            def gathered(degrees, along, stops=stops, full=more["wave"]):
+                band, shoulder = stops
+                deep = np.interp(along, [band, band + 0.2 * (shoulder - band)], [0, 1])
+                over = min(1, max(0, (along - shoulder) / (1 - shoulder) - 0.35) / 0.6)
+                turn = math.radians(degrees)
+                deep *= 1 + 0.25 * math.sin(3 * turn + 1) + 0.25 * math.sin(5 * turn + 2)
+                return 1 - (1 - full(degrees, along)) * deep * (1 - over * over * (3 - 2 * over))
+
+            given["wave"] = gathered
+        o = loft(name, cuts, material, **given)
         short = top - max(v.co.z for v in o.data.vertices)
         if abs(short) < 0.001 or attempt == 2:
             return o
