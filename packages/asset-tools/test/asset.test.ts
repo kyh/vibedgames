@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 import { getAll, getFlag, getString, parseArgs } from "../src/args.ts";
 import { must } from "./must.ts";
-import { checkManifest, MANIFEST_CANDIDATES } from "../src/asset/manifest.ts";
+import { checkManifest } from "../src/asset/manifest.ts";
 import { parseFrame, prettyPath, toPythonJson, walkFiles } from "../src/asset/paths.ts";
 import { analyzeBaseline, probeSheet } from "../src/asset/sheet.ts";
 import { inspectImage } from "../src/asset/inspect-image.ts";
@@ -251,13 +251,10 @@ test("manifest-check separates undeclared art from missing art", () => {
   const dir = workspace();
   buildSheet(path.join(dir, "declared.png"), 1, 1, 8);
   buildSheet(path.join(dir, "undeclared.png"), 1, 1, 8);
-  const manifest = path.join(dir, "assets_index.lua");
+  const manifest = path.join(dir, "assets_index.json");
   writeFileSync(
     manifest,
-    `return { sprites = {
-       { path = "declared.png" },
-       { path = "ghost.png" },
-     } }`,
+    JSON.stringify({ sprites: [{ path: "declared.png" }, { path: "ghost.png" }] }),
   );
 
   const report = checkManifest(manifest, dir);
@@ -269,37 +266,25 @@ test("manifest-check separates undeclared art from missing art", () => {
   assert.match(must(report.extra[0]), /ghost\.png$/u);
 });
 
-test("manifest-check looks for a JSON manifest before a Lua one", () => {
-  assert.equal(MANIFEST_CANDIDATES[0], "assets_index.json");
-  assert.ok(MANIFEST_CANDIDATES.includes("assets_index.lua"));
-});
-
 test("manifest-check reads JSON manifests and honours meta.root", () => {
   const dir = workspace();
-  buildSheet(path.join(dir, "hero.png"), 1, 1, 8);
+  mkdirSync(path.join(dir, "assets"));
+  buildSheet(path.join(dir, "assets", "hero.png"), 1, 1, 8);
   const manifest = path.join(dir, "assets_index.json");
-  writeFileSync(manifest, JSON.stringify({ meta: { root: "." }, sprites: [{ path: "hero.png" }] }));
+  writeFileSync(
+    manifest,
+    JSON.stringify({ meta: { root: "assets" }, sprites: [{ path: "hero.png" }] }),
+  );
   const report = checkManifest(manifest, dir);
   assert.deepEqual(report.missing, []);
   assert.deepEqual(report.extra, []);
 });
 
-test("manifest-check honours meta.root in Lua manifests too", () => {
+test("manifest-check refuses a manifest that is not JSON", () => {
   const dir = workspace();
-  mkdirSync(path.join(dir, "assets"), { recursive: true });
-  buildSheet(path.join(dir, "assets", "hero.png"), 1, 1, 8);
   const manifest = path.join(dir, "assets_index.lua");
-  writeFileSync(
-    manifest,
-    `return {
-       meta = { version = 1, root = "assets", defaultFps = 10 },
-       sprites = { { path = "hero.png" } },
-     }`,
-  );
-
-  const report = checkManifest(manifest, path.join(dir, "assets"));
-  assert.deepEqual(report.extra, [], "hero.png is declared and present, not absent");
-  assert.deepEqual(report.missing, [], "hero.png is on disk and declared, not undeclared");
+  writeFileSync(manifest, `return { sprites = { { path = "hero.png" } } }`);
+  assert.throws(() => checkManifest(manifest, dir), /must be JSON/u);
 });
 
 test("written PNGs are readable by the decoder that wrote them", () => {

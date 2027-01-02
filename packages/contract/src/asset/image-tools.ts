@@ -429,7 +429,7 @@ export const IMAGE_TOOLS = {
   },
   "manifest-check": {
     description:
-      "Checks an asset manifest (assets_index.json, or a Lua one) against the PNGs beside it: files it does not list, and listed files that are not there.",
+      "Checks an asset manifest (assets_index.json) against the PNGs beside it: files it does not list, and listed files that are not there.",
     input: manifestCheckInput,
     title: "Check an asset manifest",
   },

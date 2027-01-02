@@ -79,7 +79,7 @@ Private cloud scenes that stay open between calls.
 
 ### Sprites and images
 
-Image tools read PNG; `inspect-aseprite` reads `.aseprite` files, and `manifest-check` reads JSON or Lua.
+Image tools read PNG; `inspect-aseprite` reads `.aseprite` files, and `manifest-check` reads JSON.
 
 | Command                      | MCP tool                  | What it does                                                                                                      |
 | ---------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |

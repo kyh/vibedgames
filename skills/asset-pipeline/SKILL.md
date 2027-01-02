@@ -17,17 +17,12 @@ An asset index (manifest) is the single source of truth for game art — central
 
 Conventions that worked:
 
-- Write the manifest as **JSON**, `assets_index.json`: any web game loads it. A Lua project (Love2D) can keep a Lua table of the same shape.
+- Write the manifest as **JSON**, `assets_index.json`: any web game loads it.
 - Categorize by **how the asset is used**, not by size.
 - Pick a **tile size** first for tilesets, then derive `columns/rows`.
 - Treat sprite sheets as **sparse**: store **non-empty** `{col,row}` frames (alpha-based), don't assume a full grid.
 - Use **stable, sanitized keys**; keep `path` as on-disk truth (case + spaces preserved).
 - Always run a **coverage check** after asset changes.
-
-### Output formats
-
-- **JSON** (preferred) — universal, any engine.
-- **Lua table** — Love2D / Lua projects.
 
 ### Asset categories
 
@@ -135,7 +130,7 @@ Verify every PNG on disk appears in the manifest and vice versa.
 
 `missing` is art on disk the manifest never declares (it will never load);
 `extra` is art the manifest promises that nobody shipped (it 404s at runtime).
-Relative paths resolve through `meta.root`, in both JSON and Lua manifests.
+Relative paths resolve through `meta.root`.
 
 ```bash
 vg asset manifest-check
