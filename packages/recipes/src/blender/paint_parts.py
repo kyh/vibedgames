@@ -513,6 +513,7 @@ checked = set()  # parts with light and dark by turns all over
 best = np.zeros(len(own), np.float32)
 largest = np.zeros(len(parts))  # pixels of each part in the picture that shows most of it
 faced = np.zeros(len(own), np.float32)  # how squarely any picture shows it
+clear = np.zeros(len(own), np.float32)  # where the front picture has good paint
 in_front = np.zeros(len(own), bool)  # what the front picture shows, be it at a slant
 rounds = [(name, False) for name in [*names, *mirrored]]
 at_head, spilt = np.zeros(len(own), bool), np.zeros((1, 1), bool)
@@ -815,13 +816,21 @@ for name, closer in rounds:
             light = colour @ (0.3, 0.59, 0.11)
             light = light / (np.median(light[on_face[mine]]) + 1e-6)
             k[mostly & ((light < 0.75) | (light > 1.4))] = 0
+        if name == "front":
+            clear[mine] = np.maximum(clear[mine], sure[:, 0])
         k *= 0.5 if name in mirrored else 0.9 if name in {"left", "right"} else 1
-        best[mine] = np.maximum(best[mine], k)
         shots.append((p, mine, colour.astype(np.float32), k, name == "front"))
     drawn[have & ~mask] = drawn[have & ~mask] * 0.3 + np.array([0.7, 0, 0])
     drawn[mask & ~have] = [0.1, 0.25, 1]
     if name not in mirrored:
         tiles[name] = [pic, drawn]
+
+for _, spots, _, k, front in shots:
+    if not front:
+        # A stain or a pocket drawn in two pictures never lies in the same place in both.
+        ahead = np.clip((-normal[spots, 1] - 0.4) / 0.15, 0, 1)
+        k *= 1 - ahead * np.where(on_face[spots], 0, clear[spots])
+    best[spots] = np.maximum(best[spots], k)
 
 # The picture that sees a spot best gives its detail. Two pictures never have quite the same light,
 # so the tone passes from one to the next over a wider stretch.
