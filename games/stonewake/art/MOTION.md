@@ -1,6 +1,6 @@
 # Fighter assets and motion
 
-All six fighters use custom Meshy models built from Riftveil character art. Varr uses a new reference with red hair, an orange scarf, layered shoulder armor and separate knee guards. The illustrated selection portraits use the six in-game model renders as their reference. The [Animation Lab](../README.md#animation-viewer) shows the game meshes themselves.
+All six fighters use custom Meshy models built from character art. Varr uses a new reference with red hair, an orange scarf, layered shoulder armor and separate knee guards. The illustrated selection portraits use the six in-game model renders as their reference. The [Animation Lab](../README.md#animation-viewer) shows the game meshes themselves.
 
 | Fighter | Triangles | Meshy model task                     | Meshy rig task                       |
 | ------- | --------: | ------------------------------------ | ------------------------------------ |

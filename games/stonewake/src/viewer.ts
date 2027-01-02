@@ -446,7 +446,7 @@ export const startViewer = () => {
 
   const lab = createAnimationLab({
     ...stage,
-    title: "Riftveil Colosseum",
+    title: "Stonewake",
     canvas,
     characters: heroes.map((hero, i) => ({
       id: hero.name.toLowerCase(),

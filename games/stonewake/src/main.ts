@@ -444,7 +444,7 @@ const connect = async (id: string) => {
   guest.clear();
   net = new MultiplayerClient({
     offline: isPlaytestRequested(),
-    room: `riftveil-colosseum-v1-${id}`,
+    room: `stonewake-v1-${id}`,
     maxPlayers: 8,
     fallbackMs: 7500,
     onEvent: (type, data, from) => {

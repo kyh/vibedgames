@@ -80,4 +80,4 @@ const html = read("index.html")
   )
   .replace(/<link rel="stylesheet".*?>/u, () => `<style>${css}</style>`);
 
-writeFileSync(process.argv[2] ?? "dist/Riftveil.html", html);
+writeFileSync(process.argv[2] ?? "dist/Stonewake.html", html);

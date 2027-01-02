@@ -5,7 +5,7 @@ import { createDirector } from "./audio/director.ts";
 import { createMixer } from "./audio/mixer.ts";
 import type { CombatEvent } from "./state.ts";
 
-const savedSound = createMuteSetting("riftveil-colosseum");
+const savedSound = createMuteSetting("stonewake");
 
 const open = (playing: boolean) => {
   const ctx = new AudioContext({ latencyHint: "interactive" });

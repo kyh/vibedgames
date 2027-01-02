@@ -65,7 +65,7 @@ const sharing = (...held: readonly number[]) => {
   const found: number[] = [];
 
   for (const [i, face] of faces.entries()) {
-    if (held.every((corner) => face.some((c) => c === corner))) {
+    if (held.every((corner) => new Set<number>(face).has(corner))) {
       found.push(i);
     }
   }

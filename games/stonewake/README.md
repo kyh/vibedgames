@@ -1,12 +1,12 @@
-# Riftveil Colosseum
+# Stonewake
 
-The realistic version of [Riftveil](../riftveil), kept as a reference for its look: a sunny stone colosseum, slabs that break out of the floor, film grade and four fixed spells for each fighter. Riftveil itself went on in its anime style. This copy is not developed further and is not on Discover.
+A spell duel for eight in a sunny stone colosseum, with a realistic look: slabs break out of the floor, film grade, heavy blows, and four fixed spells for each fighter. It is kept as a reference for that look and is not developed further. It is not on Discover.
 
 Third-person spell combat for eight fighters. Every seat competes individually. One player hosts the simulation through the Vibedgames party relay. Humans can join an open seat during a match. Bots take open seats and take over for anyone who disconnects. The last surviving fighter wins each round. Win three rounds to take the match.
 
 ## Play
 
-Run `pnpm dev:riftveil-colosseum` at the repository root or `pnpm --filter @repo/riftveil-colosseum dev` and visit http://localhost:5211 with WebGL 2 enabled.
+Run `pnpm dev:stonewake` at the repository root or `pnpm --filter @repo/stonewake dev` and visit http://localhost:5211 with WebGL 2 enabled.
 
 - **Practice vs AI** pits you against seven bots.
 - **Create online match** opens the lobby. Copy the invite link (`?room=<code>`), share it, and choose **Start match** when ready. Both players need access to the same game URL. A localhost link only works on that computer.
@@ -28,7 +28,7 @@ Six fighters, each with an attack, a dodge and four spells that no one else has.
 
 A spell takes two steps. Press its number to take it in hand, and the ground shows where it will land. Click to cast it. A right click, Escape or the same number puts it away. Red means out of range. A cast that is refused costs nothing.
 
-## Sky Citadel
+## Sunlit Colosseum
 
 The arena is a round floor 44 metres across over a lake of lava. Twelve stone pillars stop bolts for good. Five crystals stop them too and shatter on the third hit. Spells that strike a marked place reach behind cover. A round lasts 75 seconds, and after the first 20 the floor falls away from the edge inwards.
 
@@ -62,7 +62,7 @@ The game starts silent. Turn sound on with the speaker on the title screen or th
 
 ## Build and check
 
-Run `pnpm build` here, then `node tools/portable.mts` to create `dist/Riftveil.html`. The web build can also be served from `dist` at the root of an HTTP site. `pnpm test` runs the tests for combat, motion and the arena.
+Run `pnpm build` here, then `node tools/portable.mts` to create `dist/Stonewake.html`. The web build can also be served from `dist` at the root of an HTTP site. `pnpm test` runs the tests for combat, motion and the arena.
 
 These need the development server and Chromium at `/usr/bin/chromium`. Set `TEST_URL` for another address.
 
