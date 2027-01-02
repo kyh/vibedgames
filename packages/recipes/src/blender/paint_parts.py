@@ -48,8 +48,10 @@ MARK = 0.04  # how much darker than around it a side picture may paint what the 
 CHECK = 8  # how far apart the spots of a pattern lie at most, in picture pixels
 CONTRAST = 0.25  # how much lighter the light checks of a part are than its dark ones
 DARKEST = 0.25  # the most that a crease no picture shows takes from a colour
+ON_FACE = 0.06  # the same on a face, where it would look like dirt beside the nose
 FLAT = 0.93  # the share of an unpainted model that has one of its parts' flat colours
 SMALL = 1500  # pixels; an eye, a button
+SET_IN = 0.05  # the most that an eye or a brow measures, likewise
 TINY = 0.03  # the size of an eye or a button, as a share of the height
 EDGE = 6  # how far hair or a hat spills over a face at most, in picture pixels
 SHINE = 0.02  # the light a matte surface mirrors in a studio, whatever its colour (linear)
@@ -368,10 +370,9 @@ def face_of(objects):
         return places.min(0) - 1e-3, places.max(0) + 1e-3, np.concatenate(colours)
 
 
-def bits(place, belongs):
+def bits(place, belongs, tall, size=TINY):
     """The spots on tiny things, such as a pupil or a button, whatever else has their colour."""
-    low, tall = place.min(0), np.ptp(place[:, 2])
-    cells = ((place - low) / (0.004 * tall)).astype(int)
+    cells = ((place - place.min(0)) / (0.004 * tall)).astype(int)
     keys, which = np.unique(np.c_[belongs, cells], axis=0, return_inverse=True)
     left = {tuple(key): i for i, key in enumerate(keys.tolist())}
     small = np.zeros(len(keys), bool)
@@ -386,7 +387,7 @@ def bits(place, belongs):
                 if other in left:
                     found.append(left.pop(other))
                     edge.append(other)
-        small[found] = np.ptp(keys[found, 1:], axis=0).max() * 0.004 < TINY
+        small[found] = np.ptp(keys[found, 1:], axis=0).max() * 0.004 < size
     return small[which.ravel()]
 
 
@@ -451,7 +452,7 @@ if len(parts) > 40 or flat.mean() < FLAT:
         "leave by_part out"
     )
 belongs = nearest(own, parts)
-tiny = bits(place, belongs)
+tiny = bits(place, belongs, np.ptp(place[:, 2]))
 on_face = np.zeros(len(own), bool)  # the head's own skin, not its hair or what is worn on it
 found, skin = face_of(meshes(objects)), None
 if found:
@@ -479,7 +480,8 @@ at_head, spilt = np.zeros(len(own), bool), np.zeros((1, 1), bool)
 if found and "front" in names:
     # A brow is only a few pixels thick, so a large front picture is gone over once more at twice
     # the size, for the head alone: there, a small slip doesn't show as it does on a checked leg.
-    at_head = ((place >= low) & (place <= high)).all(1)
+    ahead = np.array([0, 0.3 * (high[1] - low[1]), 0])  # an eyeball and a brow stand out from it
+    at_head = ((place >= low - ahead) & (place <= high)).all(1)
     rounds.append(("front", True))
 
 
@@ -506,15 +508,64 @@ def laid(name, closer=False):
     return pic, mask, whole, step, view, max(range(aside - 3, aside + 4), key=fits)
 
 
-taught, known_front = None, None
-if "front" in names and len(names) > 1:
+def set_in(pic, view, aside):
+    """The spots on small things with the face's skin all around them: its eyes, and its brows
+    unless they already lie where they were drawn."""
+    part = np.where(view.have, nearest(view.paint, parts), -1)
+    last = np.array(part.shape)[:, None] - 1
+    up, across = np.clip(np.round([view.y, view.x]).astype(int), 0, last)
+    (under, over), (left, right) = ((n[at_head].min(), n[at_head].max() + 1) for n in (up, across))
+    box = np.zeros(part.shape, bool)
+    box[under:over, left:right] = True
+    bare = box & (part == skin)
+    # Measured as the front shows them, since an eyeball and a brow also reach into the head.
+    ys, xs = np.nonzero(view.have & (part != skin))
+    if not len(ys):
+        return np.zeros(len(own), bool)
+    scale = np.ptp(view.y) / view.tall
+    small = bits(np.c_[xs, 0 * xs, ys] / scale, part[ys, xs], view.tall, SET_IN)
+    box[:] = False
+    box[ys[small], xs[small]] = True
+    box &= filled(bare) & filled(bare.T).T
+    hair = set(part[ys[~small], xs[~small]].tolist())
+    eye = spread(box & ~np.isin(part, [*hair]), 4, np.logical_or)
+    drawn = moved(pic, -aside)
+    far = [((drawn - parts[p]) ** 2).sum(-1) for p in range(len(parts))]
+    for p in hair:
+        brow = box & ~eye & (part == p)
+        if brow.any() and (far[p] < far[skin])[brow].mean() > 0.5:
+            box &= ~brow
+    behind = (view.depth[up, across] - view.near) / view.tall
+    near = spread(box, 2, np.logical_or)[up, across] & (behind < TINY)
+    return at_head & near & np.isin(belongs, part[box])
+
+
+first, taught, known_front, eyes = None, None, None, np.zeros(1, bool)
+if "front" in names:
     first = laid("front")
+    if found:
+        eyes = set_in(first[0], *first[4:])
+    if eyes.any():
+        # An eye modelled a little off the drawn one shows beside it, and the face has two. The
+        # picture has the better eyes, so what is small and set in the face is painted as its skin.
+        belongs[eyes], own[eyes], tiny[eyes], on_face[eyes] = skin, parts[skin], False, True
+        start = 0
+        for s in sheets:
+            end = start + int(s["used"].sum())
+            here = np.zeros(s["used"].shape, bool)
+            here[s["used"]] = eyes[start:end]
+            # Its margin in the texture shows at its edges.
+            here |= spread(here, 2, np.logical_or) & ~s["used"]
+            s["old"][here, :3] = parts[skin]
+            start = end
+        first = laid("front")
+if first and len(names) > 1:
     pic, mask, _, _, view, aside = first
     part = np.where(moved(view.have, aside), nearest(moved(view.paint, aside), parts), -1)
     taught = learn(coded(pic), part, mask & ~astray(pic, part, parts), len(parts))
     known_front = np.bincount(part[part >= 0], minlength=len(parts)) >= SMALL
 for name, closer in rounds:
-    lies = first if taught is not None and name == "front" and not closer else laid(name, closer)
+    lies = first if first and name == "front" and not closer else laid(name, closer)
     if not lies:
         continue
     pic, mask, whole, step, view, aside = lies
@@ -578,6 +629,11 @@ for name, closer in rounds:
     elif name == "front":
         spilt = alien
     alien |= lacks
+    if name == "front" and eyes.any():  # dark as the hair, and still not the hair's
+        here = np.zeros(part.shape, bool)
+        last = np.array(part.shape)[:, None] - 1
+        here[tuple(np.clip([up[eyes], across[eyes]], 0, last).astype(int))] = True
+        alien &= ~spread(here, 4, np.logical_or)
     for p in range(len(parts) if not closer else 0):  # a closer look is for the head
         box = around(part == p, 2 * CHECK)
         if box and (part == p).sum() > 4 * SMALL:
@@ -663,6 +719,13 @@ for name, closer in rounds:
         if name != "front" and "front" in names:
             # Two drawn faces never agree: what the front sees well, it paints alone.
             k *= 1 - on_face[mine] * np.clip(-1.5 * normal[mine, 1] - 0.15, 0, 1)
+        mostly = on_face[mine] & ((name != "front") | (-normal[mine, 1] < 0.45))
+        if mostly.any():
+            # Past the front of the face, what is dark is the tip of a lock, a brow or a moustache
+            # that the picture has a little off, and what is pale is a shine or the backdrop.
+            light = colour @ (0.3, 0.59, 0.11)
+            light = light / (np.median(light[on_face[mine]]) + 1e-6)
+            k[mostly & ((light < 0.75) | (light > 1.4))] = 0
         k *= 0.5 if name in mirrored else 0.9 if name in {"left", "right"} else 1
         best[mine] = np.maximum(best[mine], k)
         shots.append((p, mine, colour.astype(np.float32), k, name == "front"))
@@ -773,7 +836,8 @@ for sheet in sheets:
     count = int(filled.sum())
     here = slice(start, start + count)
     shade = (1 - creases(meshes(objects), sheet["image"])[filled])[:, None]
-    new[filled, :3] = done[here] * (1 - np.minimum(shade * (0.5 - 0.35 * seen[here]), DARKEST))
+    most = np.where(on_face[here], ON_FACE, DARKEST)[:, None]
+    new[filled, :3] = done[here] * (1 - np.minimum(shade * (0.5 - 0.35 * seen[here]), most))
     start += count
     for _ in range(8):  # past the edge of each island, or its seams show
         for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):
